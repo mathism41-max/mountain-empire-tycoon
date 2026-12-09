@@ -1,0 +1,202 @@
+--!strict
+-- StartKit.spec : kit du début guidé (DEC-110 ; Utilities/StartKitRules, Config/StartKit) : réveil lu dans les plaques achetées (bâche, enseigne, escalier, neige de l'enseigne), trouvailles déclarées « déjà vues » au serveur sans effet de jeu, lignes d'inspection (6 mots au plus, ni « grotte » ni « cristal »), portées 8 et 20 studs, battement d'ailes ± 35° et plané si « Réduire les mouvements », cadence de l'enseigne, contexte d'entrée Inspect. Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Cinematics = require(Shared.Config.Cinematics)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
+local InputActions = require(Shared.Config.InputActions)
+local Limits = require(Shared.Config.Limits)
+local SpotlightRules = require(Shared.Utilities.SpotlightRules)
+local StartKit = require(Shared.Config.StartKit)
+local StartKitRules = require(Shared.Utilities.StartKitRules)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
+
+-- Plaques de la voie Work dans l'ordre de la Config.
+local function workOrder(): { string }
+	local list = {}
+	for _, spec in EconomyProgression.Pads do
+		if spec.lane == "Work" then
+			table.insert(list, spec.id)
+		end
+	end
+	return list
+end
+
+local function after(id: string): string?
+	local list = workOrder()
+	local index = table.find(list, id)
+	return if index then list[index + 1] else nil
+end
+
+return function(test: TestKit.TestFn)
+	test("StartKit : les plaques du réveil existent dans la voie Work, dans l'ordre", function()
+		local list = workOrder()
+		local tarp = table.find(list, StartKitRules.TarpPad)
+		local sign = table.find(list, StartKitRules.SignPad)
+		local snow = table.find(list, StartKitRules.SignSnowPad)
+		assert(tarp and sign and snow, "plaques connues")
+		True(tarp < sign and sign < snow, "bâche, enseigne, neige du toit")
+		local previous = sign
+		for _, id in StartKitRules.StepPads do
+			local index = table.find(list, id)
+			assert(index, `marche {id}`)
+			True(index > previous, `{id} après la précédente`)
+			previous = index
+		end
+		True(previous < snow, "les 4 marches avant Venir 8")
+	end)
+
+	test("StartKit : réveil lu dans la plaque visible (rien avant, tout après le Réveil)", function()
+		local first = workOrder()[1]
+		local none = StartKitRules.Wake(first, "Awakening")
+		Equal(none.tarpFallen, false, "1re plaque visible : rien")
+		Equal(none.signLit, false)
+		Equal(none.stepsCleared, 0)
+		Equal(none.signSnowCleared, false)
+		local afterTarp = StartKitRules.Wake(after(StartKitRules.TarpPad), "Awakening")
+		Equal(afterTarp.tarpFallen, true, "piste ouverte : la bâche est tombée")
+		Equal(afterTarp.signLit, false)
+		local afterSign = StartKitRules.Wake(after(StartKitRules.SignPad), "Awakening")
+		Equal(afterSign.signLit, true, "Venir 3 acheté : enseigne allumée")
+		Equal(afterSign.stepsCleared, 0)
+		for count, id in StartKitRules.StepPads do
+			Equal(StartKitRules.Wake(after(id), "Awakening").stepsCleared, count, `après {id}`)
+		end
+		local all = StartKitRules.Wake("", "Awakening")
+		Equal(all.stepsCleared, 4, "voie Work vide : tout est réveillé")
+		Equal(all.signSnowCleared, true)
+		local free = StartKitRules.Wake(nil, "FreeBuild")
+		True(free.tarpFallen and free.signLit and free.signSnowCleared, "après le Réveil : tout")
+		Equal(free.stepsCleared, 4)
+		local unknown = StartKitRules.Wake(nil, nil)
+		Equal(unknown.tarpFallen, false, "profil pas publié : rien")
+		Equal(unknown.stepsCleared, 0)
+		Equal(StartKitRules.WorkBought("PlaqueInconnue", "", "Awakening"), false, "plaque inconnue")
+	end)
+
+	test(
+		"StartKit : trouvailles déclarées au serveur, sous la limite, jamais oubliées par « Revoir les aides »",
+		function()
+			for _, id in StartKitRules.Finds do
+				True(table.find(Cinematics.SeenIds, id) ~= nil, `{id} dans Cinematics.SeenIds`)
+				True(not SpotlightRules.IsNotion(id), `{id} n'est pas une aide du projecteur`)
+				True(StartKitRules.IsFind(id))
+			end
+			True(#Cinematics.SeenIds <= Limits.SchemaMaxCinematics, `{#Cinematics.SeenIds} identifiants ≤ limite`)
+			Equal(#StartKitRules.SecretIds, 3)
+			Equal(StartKitRules.IsFind("Heritage"), false)
+			Equal(StartKitRules.IsFind(42), false)
+			Equal(StartKitRules.FoundCount({ SecretSnowman = 1, SteveKey = 1 }), 1, "la clé n'est pas un secret")
+			Equal(StartKitRules.FoundCount({ SecretSnowman = 1, SecretCalendar = 2, SecretCarving = 3 }), 3)
+		end
+	)
+
+	test("StartKit : lignes d'inspection courtes, sans « grotte » ni « cristal », Steve affiché", function()
+		local lines = StartKit.Lines :: { [string]: string }
+		for _, id in StartKitRules.Finds do
+			local line = lines[id]
+			assert(line, `ligne de {id}`)
+			True(StartKitRules.LineAllowed(line), `{id} : « {line} »`)
+		end
+		True(StartKitRules.LineAllowed(StartKit.CalendarNote))
+		True(string.find(lines.SteveKey, "Steve", 1, true) ~= nil, "DEC-112 : Steve affiché")
+		True(string.find(lines.SteveKey, "Émile", 1, true) == nil, "aucun « Émile » affiché")
+		Equal(StartKitRules.WordCount("Gravé au couteau. Vers le haut."), 6)
+		Equal(StartKitRules.WordCount("Il est tout frais…"), 4)
+		Equal(StartKitRules.WordCount("  « Ce soir. »  "), 2, "guillemets seuls ignorés")
+		Equal(StartKitRules.LineAllowed("Une grotte au sommet"), false)
+		Equal(StartKitRules.LineAllowed("Un CRISTAL"), false)
+		Equal(StartKitRules.LineAllowed("un deux trois quatre cinq six sept"), false, "7 mots")
+		Equal(StartKitRules.LineAllowed(""), false)
+	end)
+
+	test("StartKit : portées d'inspection (8) et de scintillement (20)", function()
+		True(StartKitRules.CanInspect(0) and StartKitRules.CanInspect(8))
+		Equal(StartKitRules.CanInspect(8.01), false)
+		Equal(StartKitRules.CanInspect(0 / 0), false, "NaN")
+		Equal(StartKitRules.CanInspect(-1), false)
+		True(StartKitRules.CanSparkle(20))
+		Equal(StartKitRules.CanSparkle(20.5), false)
+		Equal(StartKitRules.CanSparkle(math.huge), false)
+	end)
+
+	test("StartKit : ailes ± 35° à 3 battements / s, plané si « Réduire les mouvements »", function()
+		local amplitude = math.rad(35)
+		Near(StartKitRules.WingAngle(1 / 12, false), amplitude, 1e-6, "quart de battement : en haut")
+		Near(StartKitRules.WingAngle(3 / 12, false), -amplitude, 1e-6, "trois quarts : en bas")
+		Near(StartKitRules.WingAngle(1 / 3, false), 0, 1e-6, "un battement entier")
+		local maxSeen = 0
+		for step = 0, 300 do
+			maxSeen = math.max(maxSeen, math.abs(StartKitRules.WingAngle(step / 97, false)))
+		end
+		True(maxSeen <= amplitude + 1e-9, "jamais au-delà de 35°")
+		Equal(StartKitRules.WingAngle(1 / 12, true), 0, "plané")
+		Equal(StartKitRules.WingAngle(0 / 0, false), 0, "temps invalide")
+		Near(StartKitRules.FoldAngle, math.rad(85), 1e-9, "ailes repliées")
+	end)
+
+	test("StartKit : vols bornés, plus lents si « Réduire les mouvements »", function()
+		Equal(StartKitRules.FlightSeconds(0, false), 0.6)
+		Equal(StartKitRules.FlightSeconds(1e6, false), 6)
+		True(StartKitRules.FlightSeconds(60, true) > StartKitRules.FlightSeconds(60, false))
+		Equal(StartKitRules.FlightSeconds(0 / 0, false), 0.6)
+	end)
+
+	test("StartKit : enseigne lettre par lettre (espaces sans délai), ampoules une à une", function()
+		local times = StartKitRules.LetterTimes("AB C")
+		Equal(#times, 4)
+		Near(times[1], 0, 1e-9)
+		Near(times[2], StartKitRules.LetterStep, 1e-9)
+		Near(times[3], 2 * StartKitRules.LetterStep, 1e-9, "l'espace")
+		Near(times[4], 2 * StartKitRules.LetterStep, 1e-9, "aucun délai après l'espace")
+		Equal(#StartKitRules.LetterTimes("ÉÉ"), 2, "une lettre accentuée compte pour une")
+		Equal(#StartKitRules.LetterTimes(string.rep("A", 40)), StartKitRules.MaxLetters)
+		local text = StartKit.SignText
+		True(utf8.len(text) ~= nil and (utf8.len(text) :: number) <= StartKitRules.MaxLetters, "nom de l'enseigne")
+		local letters = StartKitRules.LetterTimes(text)
+		True(letters[#letters] <= 3, "toutes les lettres en 3 s au plus (réveil 1 à 2 s + ampoules)")
+		local bulbs = StartKitRules.BulbTimes(9, 1)
+		Equal(#bulbs, 9)
+		Near(bulbs[1], 1, 1e-9)
+		Near(bulbs[9], 1 + 8 * StartKitRules.BulbStep, 1e-9)
+		Equal(#StartKitRules.BulbTimes(-3), 0)
+	end)
+
+	test("StartKit : calendrier cohérent, places des secrets à moins de 60 studs du départ", function()
+		True(StartKit.CalendarDay >= 1 and StartKit.CalendarDay <= StartKit.CalendarDays)
+		True(StartKit.CalendarFirstColumn >= 1 and StartKit.CalendarFirstColumn <= 7)
+		True(StartKit.CalendarFirstColumn - 1 + StartKit.CalendarDays <= 42, "6 lignes de 7")
+		local snowman = StartKit.Snowman
+		Equal(snowman.from, "Spawn")
+		True(math.sqrt(snowman.x ^ 2 + snowman.z ^ 2) <= 60, "bonhomme à moins de 60 studs du départ")
+	end)
+
+	test("StartKit : contexte Inspect (Carré / E, Sink, entre Heritage et Interact, inactif au départ)", function()
+		local contexts: { [string]: InputActions.ContextSpec } = {}
+		for _, context in InputActions.Contexts do
+			contexts[context.name] = context
+		end
+		local inspect, heritage, interact = contexts.Inspect, contexts.Heritage, contexts.Interact
+		assert(inspect and heritage and interact, "contextes")
+		Equal(inspect.enabledAtStart, false)
+		Equal(inspect.sink, true)
+		True(inspect.priority > heritage.priority and inspect.priority < interact.priority, "entre les deux")
+		local keys: { [string]: boolean } = {}
+		for _, action in inspect.actions do
+			Equal(action.name, "Inspect")
+			for _, binding in action.bindings do
+				keys[`{binding.device}:{binding.key}`] = true
+			end
+		end
+		True(keys["Gamepad:ButtonX"] and keys["KeyboardMouse:E"], "Carré / E")
+		for _, context in InputActions.Contexts do
+			if context.name ~= "Inspect" then
+				True(context.priority ~= inspect.priority, `priorité unique ({context.name})`)
+			end
+		end
+	end)
+end

@@ -127,6 +127,7 @@ export type ContextName =
 	| "Equip"
 	| "Repair"
 	| "Spotlight"
+	| "Inspect"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -191,6 +192,7 @@ export type ActionName =
 	| "EquipSlot6"
 	| "RepairHold"
 	| "SpotlightSkip"
+	| "Inspect"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -499,6 +501,28 @@ local InputActions: InputActionsConfig = deepFreeze({
 			actions = {
 				{
 					name = "Interact",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- U1 (DEC-110, point-techniques-debut §1 et §5) : « Inspecter » la clé de Steve ou un secret du départ
+			-- (Controllers/StartKitController). Actif SEULEMENT quand l'invite est à l'écran (trouvaille à moins de 8 studs,
+			-- joueur libre) ET qu'aucune invite d'Interact (plaque, guichet) ni de vestige (Heritage) n'est active : le
+			-- contrôleur ne l'allume pas sinon. Priorité 1 550 : entre Heritage (1 500) et Interact (1 600), Sink : Carré / E
+			-- ne lancent ni le vestige ni la dameuse. Pendant le gros plan, un 2e appui le passe. Tactile : l'invite elle-même.
+			name = "Inspect",
+			priority = 1550,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "Inspect",
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré

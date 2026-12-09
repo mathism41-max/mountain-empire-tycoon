@@ -12,6 +12,7 @@
 -- API :
 --   InputController.GetAction(name): InputAction?        -- nil si l'action n'existe pas (ex. Debug hors Studio)
 --   InputController.SetContext(name, enabled)
+--   InputController.IsContextEnabled(name): boolean   -- (StartKitController : pas d'« Inspecter » sous une autre invite)
 --   InputController.GetState(name): any                  -- Bool : boolean ; Direction1D : number ; Direction2D : Vector2
 --   InputController.BindUIButton(name, button): boolean  -- bouton tactile du HUD lié à une action (InputBinding.UIButton)
 --   InputController.GetDevice(): Device                  -- "Gamepad" | "KeyboardMouse" | "Touch"
@@ -233,6 +234,11 @@ function InputController.SetContext(name: InputActions.ContextName, enabled: boo
 	if context then
 		context.Enabled = enabled
 	end
+end
+
+function InputController.IsContextEnabled(name: InputActions.ContextName): boolean
+	local context = contexts[name]
+	return context ~= nil and context.Enabled == true
 end
 
 -- État courant d'une action (valeur neutre si jamais reçue : false, 0 ou Vector2.zero).

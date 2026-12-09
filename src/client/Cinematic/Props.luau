@@ -53,6 +53,8 @@ local ASSETS: { [string]: string } = table.freeze({
 	LeverCabinNew = "Cinematic/MET_Cine_LeverCabin_New",
 	BoothClosed = "Cinematic/MET_Cine_Booth_Closed",
 	BenchOld = "Cinematic/MET_Cine_Bench_Old",
+	-- Kit du début (DEC-110 §1) : la clé de Steve au ruban rouge (repères Grip, Jaw, Shine), revue aux plans 2 et 5.
+	SteveKey = "Story/MET_Story_SteveKey",
 })
 
 local COLORS = table.freeze({

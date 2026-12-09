@@ -9,6 +9,8 @@
 --   5 (31-38) moyen, de côté : l'avatar du joueur serre le boulon de la poulie rouillée ; vers 35 s les lampes de la
 --             ligne s'allument une à une et la poudre dorée tombe ;
 --   6 (38-44) large : le vrai téléski qui tourne, la gare historique au fond, fenêtre éclairée et silhouette.
+-- Kit du début (DEC-110 §1) : aux plans 2 et 5, la clé de Steve au ruban rouge (Story/MET_Story_SteveKey, trouvée sur la
+-- caisse du téléski par Controllers/StartKitController) remplace les clés à cliquet en pièces simples.
 -- Règles tenues ici : caméra fixe (avancée lente de Shot.push au plus), au plus 2 personnages par plan, TOUT change
 -- sous le noir ou le voile plein (Scene.update ne change la visibilité qu'au changement de plan, que le lecteur fait
 -- tomber dans la tenue de la transition), toutes les pièces sont ANCRÉES sauf les membres des personnages (reliés à la
@@ -813,6 +815,29 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 	local youngWrench, youngWrenchHead = wrench()
 	local playerWrench, playerWrenchHead = wrench()
+	-- Kit du début (DEC-110 §1, point-techniques-debut-2026-12-09) : la MÊME clé de Steve au ruban rouge dans la main
+	-- d'Émile jeune (plan 2) et dans celle de l'avatar (plan 5), mâchoires (repère Jaw) sur le boulon, manche vers la
+	-- paume. Modèle absent : les clés à cliquet en pièces simples ci-dessus.
+	local keyJaw: Vector3? = nil
+	local function steveKey(): Model?
+		local model = Props.FromAsset("SteveKey")
+		if model == nil then
+			return nil
+		end
+		model.Parent = Props.Folder()
+		local pivot = model:GetPivot()
+		local jaw = marker(model, "Jaw")
+		keyJaw = if jaw then pivot:PointToObjectSpace(jaw.Position) else Vector3.new(0.95, 0.07, 0)
+		for _, part in partsOf(model) do
+			part.CastShadow = false
+		end
+		return model
+	end
+	local youngKey = steveKey()
+	local playerKey = if youngKey then steveKey() else nil
+	if youngKey == nil then
+		note("clé de Steve (Story/MET_Story_SteveKey) absente : clés à cliquet en pièces simples")
+	end
 
 	-- Silhouette à la fenêtre de la gare historique (plan 6) : fenêtre est.
 	local oldModel = oldStationModel(ctx)
@@ -1259,6 +1284,17 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		silhouette = { 6 },
 		room = { 6 },
 	}
+	-- Clé de Steve à la place des clés à cliquet (mêmes plans).
+	if youngKey then
+		fades.youngKey = fadeable(youngKey)
+		VIS.youngKey = VIS.youngWrench
+		VIS.youngWrench, VIS.youngWrenchHead = {}, {}
+	end
+	if playerKey then
+		fades.playerKey = fadeable(playerKey)
+		VIS.playerKey = VIS.playerWrench
+		VIS.playerWrench, VIS.playerWrenchHead = {}, {}
+	end
 	-- Membres masqués de la copie de l'avatar (HumanoidRootPart) : setAlpha ne touche que les pièces visibles.
 	local SNOW_RATE = { 25, 0, 45, 60, 0, 0 }
 	local DUST_RATE = { 6, 6, 0, 0, 0, 0 }
@@ -1309,9 +1345,24 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		return pose
 	end
 	-- pose nil (mode « Anim ») : Transform réels posés par l'animation.
-	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart)
+	-- Clé de Steve : axe Grip -> Jaw (+X du modèle) de la paume vers le boulon, mâchoires posées sur le boulon.
+	local function placeKey(key: Model?, palm: Vector3?, tip: Vector3)
+		local jaw = keyJaw
+		if key == nil or jaw == nil then
+			return
+		end
+		local axis = tip - (palm or (tip + Vector3.new(-0.6, 0.6, 0)))
+		local x = if axis.Magnitude > 1e-3 then axis.Unit else Vector3.xAxis
+		local hint = if math.abs(x.Y) > 0.95 then Vector3.zAxis else Vector3.yAxis
+		local z = x:Cross(hint).Unit
+		local y = z:Cross(x).Unit
+		local rotation = CFrame.fromMatrix(Vector3.zero, x, y, z)
+		key:PivotTo(rotation + (tip - rotation:VectorToWorldSpace(jaw)))
+	end
+	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart, key: Model?)
 		local rig = item.rig
 		local palm = if rig then PoseRig.PalmPosition(rig, "Right", pose, item.pivot) else nil
+		placeKey(key, palm, bolt + Vector3.new(0, 0.12, 0))
 		if palm == nil then
 			handle.CFrame = CFrame.new(bolt + Vector3.new(0, 0.4, 0))
 			head.CFrame = CFrame.new(bolt + Vector3.new(0, 0.1, 0))
@@ -1354,9 +1405,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		if young.mode == "Pose" and young.rig and index <= 3 then
 			local pose = withStroke(poseWithBreath(young.pose, t, 0), Rules.StrokeAngle(CFG.Strokes.EmileBolt, t))
 			PoseRig.Apply(young.rig :: Rig, pose)
-			placeWrench(young, pose, youngWrench, youngWrenchHead)
+			placeWrench(young, pose, youngWrench, youngWrenchHead, youngKey)
 		elseif young.mode == "Anim" then
-			placeWrench(young, nil, youngWrench, youngWrenchHead)
+			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey)
 		end
 		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then
 			PoseRig.Apply(seated.rig :: Rig, poseWithBreath(seated.pose, t, 1.1))
@@ -1392,9 +1443,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		if playerActor.mode == "Pose" and playerActor.rig and index >= 4 then
 			local pose = withStroke(poseWithBreath(playerActor.pose, t, 0.6), Rules.StrokeAngle(CFG.Strokes.Player, t))
 			PoseRig.Apply(playerActor.rig :: Rig, pose)
-			placeWrench(playerActor, pose, playerWrench, playerWrenchHead)
+			placeWrench(playerActor, pose, playerWrench, playerWrenchHead, playerKey)
 		elseif playerActor.mode == "Anim" then
-			placeWrench(playerActor, nil, playerWrench, playerWrenchHead)
+			placeWrench(playerActor, nil, playerWrench, playerWrenchHead, playerKey)
 		end
 
 		-- Levier (action voulue du plan 4) et lampe de la cabane qui s'éteint au clac.

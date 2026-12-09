@@ -1,0 +1,67 @@
+--!strict
+-- StartKit (Config) : modèles, places et lignes du kit du début guidé (DEC-110 ; fiches docs/reports/import-debut-{souvenir,reveil,secrets,oiseau}-2026-12-09.md) : clé de Steve, bâche du panneau de départ, enseigne, escalier enneigé, 3 secrets, chocard guide. Propriétaire : lead-luau-developer (lignes affichées : à reprendre dans UI/Strings par ui-ux, relues par le narrative designer).
+--
+-- Places PROVISOIRES, à vérifier en Play (captures depuis le chemin du tutoriel) : elles se règlent ici seulement.
+-- Repères (`from`) :
+-- - "Lift" : repère de la ligne du téléski de Steve (Utilities/HeritageLiftRules.FrameOf : x = à droite vu depuis
+--   l'aval, z = vers l'amont), STUDS, depuis la gare aval (téléski du joueur s'il existe, sinon ligne conseillée du
+--   gabarit, PadPlaces.TemplateLiftLine) ;
+-- - "Spawn" / "WelcomeSign" : décalage en STUDS dans le repère de ValleyTemplate.Spawn / Spots.WelcomeSign (cran 0 :
+--   façade vers -Z ; les plaques « Venir » sont devant, côté -Z) ;
+-- - le calendrier se pose sur le flanc +X du guichet (modèle Station/Counter_Tickets), le flocon gravé sur le pylône
+--   Pylon_1 du téléski de Steve (modèle Lift_<id>), quand ils existent.
+-- `yaw` en degrés autour de la verticale (un modèle regarde -Z à 0).
+
+export type Place = { from: "Lift" | "Spawn" | "WelcomeSign", x: number, z: number, yaw: number }
+
+return table.freeze({
+	Assets = table.freeze({
+		Key = "Story/MET_Story_SteveKey",
+		Crate = "KitVillageProps/MET_Prop_Crate_A",
+		Tarp = "Wake/MET_Wake_StartTarp",
+		TarpFallen = "Wake/MET_Wake_StartTarp_Fallen",
+		Sign = "Wake/MET_Wake_StationSign",
+		Steps = "Wake/MET_Wake_SnowySteps",
+		Snowman = "Secrets/MET_Secret_FreshSnowman",
+		Calendar = "Secrets/MET_Secret_Calendar",
+		Carving = "Secrets/MET_Secret_PylonCarving",
+		Bird = "Animals/MET_Animal_Chough",
+	}),
+	-- Clé de Steve, sur une caisse à outils devant le moteur : à gauche de la ligne, en aval de la gare (la cabane du
+	-- levier est en (-17 ; -5), les lanternes à droite), sur le chemin de la plaque « Ouvrir le téléski ».
+	KeyCrate = table.freeze({ from = "Lift", x = -9, z = -10, yaw = 20 }) :: Place,
+	-- Repli (§1) : clé jamais ramassée au moment de la grande réparation -> elle attend au pied de la gare aval.
+	KeyFallback = table.freeze({ from = "Lift", x = -5, z = -3, yaw = 0 }) :: Place,
+	CrateFallbackSize = Vector3.new(2.4, 2.2, 1.8), -- caisse en pièces simples si le modèle manque
+	-- Enseigne de la station : portique derrière le panneau d'accueil (côté station), face vers les arrivants (-Z).
+	Sign = table.freeze({ from = "WelcomeSign", x = 0, z = 16, yaw = 0 }) :: Place,
+	-- Escalier de l'entrée : à côté du portique, le haut vers la station (+Z).
+	Steps = table.freeze({ from = "WelcomeSign", x = 15, z = 18, yaw = 0 }) :: Place,
+	-- Bâche tombée : décalage depuis le pied du panneau de départ (repère du panneau), côté aval.
+	TarpFallenOffset = Vector3.new(1.6, 0, 2.2),
+	-- Secrets à moins de 60 studs du départ (§5).
+	Snowman = table.freeze({ from = "Spawn", x = -34, z = 16, yaw = 160 }) :: Place,
+	CalendarHeight = 4, -- studs au-dessus du sol, sur le flanc du guichet
+	CarvingHeight = 3, -- studs au-dessus du sol, sur le 1er pylône
+	-- Oiseau : posé à côté de la plaque à acheter (décalage en studs dans le repère de la plaque), ou sur la clé.
+	BirdPerchOffset = Vector3.new(4.5, 0, 0),
+	BirdArc = 7, -- studs : hauteur de l'arc du vol au-dessus du plus haut des deux points
+	BirdWakeRadius = 220, -- studs : au-delà, l'oiseau n'est plus animé (économie)
+	-- Nom écrit sur l'enseigne (DEC-050 : aucun texte modélisé).
+	SignText = "STATION DE STEVE",
+	-- Calendrier arrêté (§5 secret 2) : 1er du mois sous la colonne `CalendarFirstColumn` (1..7), jour entouré.
+	-- PROVISOIRE : jour à confirmer par le narrative designer (date de la fermeture).
+	CalendarDays = 31,
+	CalendarFirstColumn = 4,
+	CalendarDay = 14,
+	-- Lignes d'inspection (une seule ligne, 6 mots au plus, ni « grotte » ni « cristal » : tests/unit/StartKit.spec).
+	Lines = table.freeze({
+		SteveKey = "La clé de Steve.",
+		SecretSnowman = "Il est tout frais…",
+		SecretCalendar = "Ce soir.",
+		SecretCarving = "Gravé au couteau. Vers le haut.",
+	}),
+	CalendarNote = "Ce soir.",
+	PromptText = "Inspecter",
+	CloseUpSeconds = 3,
+})

@@ -156,6 +156,8 @@ local EXPECTED_SPECS = {
 	"Spotlight.spec",
 	"NextAction.spec",
 	"Welcome.spec",
+	-- U1 (2026-12-10, DEC-110 §1, §4, §5) : kit du début (réveil de la station, clé de Steve, secrets, oiseau guide).
+	"StartKit.spec",
 }
 
 return function(): boolean
