@@ -14,6 +14,14 @@
 --   CinematicLoading.Due(plan, cursor, t, lead): (cursor, { Vector3 })   -- points à demander maintenant
 --   CinematicLoading.WorldReady(state): boolean   -- palier : profil, vallée occupée par le joueur, personnage, station
 --   CinematicLoading.NeedsCatchUp(done, seen, seenId): boolean   -- événement passé mais cinématique jamais vue
+--   CinematicLoading.Prune(queue, t, grace): ({ Entry }, number)  -- file sans les points déjà dépassés (+ nombre retiré)
+--   CinematicLoading.NewStats(): Stats                            -- bilan vide
+--   CinematicLoading.Summary(label, stats): string                -- ligne « [StreamKeeper] » de la sortie
+--
+-- Vérification du 2026-12-09 (demande du Studio Director : « StreamKeeper charge-t-il vraiment devant la caméra ? ») :
+-- une demande ne sert que si le moteur a fini de charger AVANT que la caméra passe au point (`at`). Les demandes
+-- encore en file quand la caméra est déjà passée sont abandonnées (Prune : la file ne prend plus de retard sur les
+-- points suivants), et chaque demande est classée « à temps » ou « en retard » (Stats, résumé à la fin).
 
 export type Entry = { at: number, point: Vector3 }
 
@@ -33,6 +41,17 @@ export type WorldState = {
 	occupiedByMe: boolean, -- vallée "Occupied" et OwnerUserId == ce joueur (station reconstruite par le serveur)
 	hasRoot: boolean, -- personnage et HumanoidRootPart présents
 	hasStation: boolean, -- dossier Station de la vallée présent chez le client
+}
+
+-- Bilan des demandes d'une cinématique (client/Cinematic/StreamKeeper).
+export type Stats = {
+	requested: number, -- demandes envoyées au moteur
+	onTime: number, -- terminées avant le passage de la caméra au point
+	late: number, -- terminées après son passage (zone peut-être vue vide)
+	failed: number, -- erreur du moteur (pcall)
+	dropped: number, -- abandonnées dans la file : la caméra était déjà passée
+	pending: number, -- encore en cours à la fin de la cinématique
+	maxWait: number, -- secondes : attente la plus longue d'une demande
 }
 
 local CinematicLoading = {}
@@ -98,6 +117,32 @@ end
 -- Rattrapage (2026-12-08) : l'événement a eu lieu (ex. village ouvert) mais la cinématique n'a jamais été vue.
 function CinematicLoading.NeedsCatchUp(done: boolean, seen: { [string]: true }, seenId: string): boolean
 	return done and seen[seenId] == nil
+end
+
+-- File d'attente : garde l'ordre, retire les points dont la caméra est passée depuis plus de `grace` s.
+function CinematicLoading.Prune(queue: { Entry }, t: number, grace: number): ({ Entry }, number)
+	local kept: { Entry } = {}
+	local dropped = 0
+	for _, entry in queue do
+		if entry.at + grace < t then
+			dropped += 1
+		else
+			table.insert(kept, entry)
+		end
+	end
+	return kept, dropped
+end
+
+function CinematicLoading.NewStats(): Stats
+	return { requested = 0, onTime = 0, late = 0, failed = 0, dropped = 0, pending = 0, maxWait = 0 }
+end
+
+function CinematicLoading.Summary(label: string, stats: Stats): string
+	local wait = if stats.maxWait == stats.maxWait then stats.maxWait else -1
+	return `[StreamKeeper] {label} : {stats.requested} demandes, {stats.onTime} à temps, {stats.late} en retard, {stats.failed} échecs, {stats.dropped} abandonnées (caméra déjà passée), {stats.pending} en cours à la fin, attente max {string.format(
+		"%.2f",
+		wait
+	)} s`
 end
 
 return table.freeze(CinematicLoading)

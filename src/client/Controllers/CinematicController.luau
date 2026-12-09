@@ -27,7 +27,7 @@
 --   CinematicController.Play(planId, options?): boolean   -- options = { short: boolean?, first: boolean? } ; false si
 --                                                          -- une cinématique joue déjà, plan inconnu ou vallée absente
 --   CinematicController.Skip()
---   CinematicController.IsPlaying(): boolean
+--   CinematicController.IsPlaying(): boolean   -- aussi pendant l'arrivée simple du retour (voile, fondu, titre)
 --   CinematicController.IsReducedMotion(): boolean
 --   CinematicController.IsArrivalDone(): boolean   -- arrivée du chargement finie (jouée, passée, désactivée ou
 --                                                   -- impossible) : le cadeau du jour attend ce moment (2026-12-07)
@@ -47,14 +47,27 @@
 -- (CinematicLoading.WorldReady : profil chargé, vallée occupée par le joueur, personnage, dossier Station ; au plus
 -- Cinematics.MilestoneReadyWait s), puis la fin de l'arrivée (au plus MilestoneArrivalWait s), puis qu'aucune
 -- cinématique ni fenêtre ne gèle le jeu. Si la séquence ne démarre pas (scène impossible), version « désactivée ».
--- Chargement pendant la lecture (retour PS5 du 2026-12-08) : SequencePlayer et l'ancien outil (ArrivalReturn) suivent
--- la trajectoire avec client/Cinematic/StreamKeeper (RequestStreamAroundAsync avant le passage de la caméra).
+-- Chargement pendant la lecture (retour PS5 du 2026-12-08) : SequencePlayer et l'ancien outil (plans de Config/Cinematics)
+-- suivent la trajectoire avec client/Cinematic/StreamKeeper (RequestStreamAroundAsync avant le passage de la caméra).
+--
+-- Arrivée sans caméra volante au RETOUR (2026-12-09, retour PS5 du créateur : bâtiments qui buguent ou disparaissent et
+-- neige qui lag pendant le survol ArrivalReturn ; décision du Studio Director) :
+-- - dès le démarrage du client, voile « carnet » (client/Cinematic/ArrivalScreen) ;
+-- - profil chargé, vallée occupée, station et personnage présents, puis chargement de la station
+--   (client/Cinematic/ArrivalLoader : RequestStreamAroundAsync autour de l'avatar et devant lui, modèles du dossier
+--   Station présents et préchargés, au plus Cinematics.Arrival.LoadTimeout s) ; ligne « [Arrival] » dans la sortie ;
+-- - caméra de jeu remise derrière l'avatar (SpawnCameraController.PlaceBehind), fondu, titre « Bon retour dans ta
+--   station » ~3 s par-dessus le jeu (sauf cinématiques désactivées), neige légère (densité réduite puis remontée).
+-- Elle compte comme une cinématique (Started / Ended avec id "ArrivalReturn", IsPlaying) jusqu'à la fin du titre :
+-- l'ordre des fenêtres au démarrage reste celui de docs/ui/HUD.md §8. Pas de touche « Passer » (rien à passer : le
+-- joueur peut bouger pendant le titre). Le PREMIER lancement garde l'ouverture « Opening », précédée du même
+-- chargement de la station derrière le voile (qui s'efface au démarrage de l'ouverture).
 --
 -- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
 -- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
 -- - « Opening » (21 s, avec musique ; refaite le 2026-12-07 après le 1er test PS5) remplace l'ancienne arrivée de 39 s
 --   au PREMIER lancement (identifiant « déjà vu » Arrival inchangé) ; elle finit exactement sur la caméra de jeu,
---   derrière l'avatar, regard vers la 1re plaque. Les retours gardent ArrivalReturn (ancien outil). Réglage
+--   derrière l'avatar, regard vers la 1re plaque. Les retours : arrivée simple (ci-dessus, depuis le 2026-12-09). Réglage
 --   « courtes » : « OpeningShort » (10 s) ; « désactivées » : fondu depuis le noir sur l'avatar tourné vers la plaque
 --   + bannière « Une lettre d'Émile » (3 s, non bloquante).
 -- - « Notebook » (8 s ; « NotebookShort » 3,5 s en réglage « courtes » ; « désactivées » : contours en fondu +
@@ -78,6 +91,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
+local ArrivalRules = require(Utilities:WaitForChild("ArrivalRules"))
 local CinematicLoading = require(Utilities:WaitForChild("CinematicLoading"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
@@ -94,6 +108,8 @@ local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
+local ArrivalLoader = require(CinematicFolder:WaitForChild("ArrivalLoader"))
+local ArrivalScreen = require(CinematicFolder:WaitForChild("ArrivalScreen"))
 local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
 local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
 local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
@@ -103,6 +119,7 @@ local VillageScene = require(CinematicFolder:WaitForChild("VillageScene"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+local SpawnCameraController = require(script.Parent:WaitForChild("SpawnCameraController"))
 
 export type Info = {
 	id: string, -- identifiant du plan (Config/Cinematics.Plans)
@@ -127,6 +144,8 @@ local GUI_NAME = "MET_Cinematic"
 local SETTINGS_WAIT = 6 -- secondes : SettingsController a lui-même un repli à 5 s
 local TITLE_SECONDS = 3.5 -- durée d'affichage du titre (premier lancement / retour)
 local ARRIVAL_MAX_SECONDS = 120 -- au-delà, l'arrivée est considérée comme finie (cadeau du jour, garde-fou)
+local ROOT_SETTLE_SECONDS = 0.3 -- attente du placement du personnage par le serveur avant les demandes de chargement
+local ARRIVAL_PAUSE_REASON = "Arrival" -- gel pendant le chargement du premier lancement (avant l'ouverture)
 local RAY_TOP = 2000 -- studs au-dessus de l'Origin d'où part le rayon du sol (au-dessus du massif : ≈ 830)
 
 -- Textes de repli (clés proposées pour UI/Strings.Cinematic, ui-ux).
@@ -137,6 +156,7 @@ local FALLBACK_TEXT: { [string]: string } = table.freeze({
 	KeyKeyboard = "Espace",
 	ArrivalTitle = "Ta vallée t'attend",
 	ReturnTitle = "Bon retour dans ta station",
+	ReturnLoading = "Ta station se prépare",
 	Welcome = "Bienvenue ! Suis le guide en bas de l'écran.",
 })
 
@@ -168,6 +188,7 @@ type Playback = {
 
 local playing: Playback? = nil
 local starting = false
+local arrivalPlaying: Info? = nil -- arrivée simple du retour en cours (voile, fondu, titre ; 2026-12-09)
 local arrivalDone = false -- arrivée du chargement terminée (ou abandonnée)
 local startedCount = 0 -- cinématiques réellement démarrées (Started) : un palier sait si la sienne a pu jouer
 
@@ -626,7 +647,7 @@ local function step(_dt: number)
 end
 
 function CinematicController.IsPlaying(): boolean
-	return playing ~= nil or starting or sequencePlaying ~= nil
+	return playing ~= nil or starting or sequencePlaying ~= nil or arrivalPlaying ~= nil
 end
 
 -- Secondes écoulées depuis la fin de la dernière cinématique (math.huge si aucune ; bulles de Léa, lot 3 du village).
@@ -684,7 +705,7 @@ local function run(planId: string, options: PlayOptions?): boolean
 		stream = StreamKeeper.New(timeline.duration, function(t: number): (Vector3, Vector3)
 			local frame = CinematicRules.Sample(timeline, t)
 			return frame.position, frame.look - frame.position
-		end),
+		end, planId),
 	}
 	playing = playback
 	InputController.ResetStates({ "SkipCinematic" })
@@ -986,7 +1007,7 @@ function CinematicController.SetNotebookSpotsProvider(provider: (() -> { { Noteb
 end
 
 function CinematicController.Play(planId: string, options: PlayOptions?): boolean
-	if playing ~= nil or starting or sequencePlaying ~= nil then
+	if playing ~= nil or starting or sequencePlaying ~= nil or arrivalPlaying ~= nil then
 		return false
 	end
 	if CinematicShots.Sequences[planId] ~= nil then
@@ -1033,38 +1054,136 @@ local function markArrivalDone()
 	CinematicController.ArrivalDone:Fire()
 end
 
-local function playArrival()
-	local loaded = waitFor(function()
-		return player:GetAttribute(ATTR.DataState) == "Loaded"
-	end, Cinematics.WaitTimeout)
-	if not loaded then
-		return
+-- Points demandés au moteur avant l'ouverture : l'avatar et ce que la caméra de jeu verra devant lui.
+local function arrivalFocus(refs: ValleyRefs): { Vector3 }
+	local root = rootPart()
+	if root == nil then
+		local spawnLocal = ValleyTemplate.Spawn * World.StudsPerMeter
+		return { (refs.origin * CFrame.new(spawnLocal.X, 0, spawnLocal.Y)).Position }
 	end
-	waitFor(SettingsController.IsLoaded, SETTINGS_WAIT)
-	local ready = waitFor(function()
-		return valleyRefs() ~= nil and rootPart() ~= nil
-	end, Cinematics.WaitTimeout)
-	if not ready then
-		warn("[Cinematic] Arrivée non jouée : vallée ou personnage absent")
-		return
+	local points = { root.Position }
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if look.Magnitude > 1e-3 then
+		table.insert(points, root.Position + look.Unit * Cinematics.Arrival.LookAhead)
 	end
-	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
-	local first = seen.Arrival == nil
-	local planId, short = CinematicRules.Choose("Arrival", first, SettingsController.Get().cinematics)
+	return points
+end
+
+local function snowSetting(): number?
+	if not SettingsController.IsLoaded() then
+		return nil
+	end
+	local graphics = (SettingsController.Get() :: any).graphics
+	return if typeof(graphics) == "table" and typeof(graphics.snow) == "number" then graphics.snow else nil
+end
+
+-- Chargement de la station derrière le voile (gel du jeu pendant l'attente), ligne « [Arrival] », puis caméra de jeu
+-- remise derrière l'avatar (le gel rend la caméra Custom).
+local function loadStation(refs: ValleyRefs, kind: string, reason: string)
+	BuildController.SetPaused(reason, true)
+	-- Le serveur pose le personnage sur son point d'apparition une image après son apparition (ValleyService).
+	task.wait(ROOT_SETTLE_SECONDS)
+	local ok, result = pcall(ArrivalLoader.Wait, refs.model, arrivalFocus(refs), kind)
+	if ok then
+		print(ArrivalRules.Summary(result))
+	else
+		warn(`[Arrival] {kind} : chargement interrompu : {result}`)
+	end
+	BuildController.SetPaused(reason, false)
+	RunService.RenderStepped:Wait()
+	SpawnCameraController.PlaceBehind()
+end
+
+-- Retour (2026-12-09, remplace le survol ArrivalReturn) : voile carnet pendant le chargement, fondu sur la caméra de
+-- jeu, titre « Bon retour dans ta station » ~3 s (sauf cinématiques désactivées), neige légère. Compte comme une
+-- cinématique (Started / Ended, IsPlaying) : HUD masqué, fenêtres et messages en attente jusqu'à la fin du titre
+-- (ordre au démarrage, docs/ui/HUD.md §8). Le joueur peut bouger pendant le titre (gel levé avant le fondu).
+local function playReturnArrival(refs: ValleyRefs, setting: number, short: boolean)
+	local info: Info = {
+		id = "ArrivalReturn",
+		short = short,
+		reduced = CinematicController.IsReducedMotion(),
+		first = false,
+		skipped = false,
+	}
+	local before = startedCount
+	arrivalPlaying = info -- IsPlaying vrai dès le chargement (paliers, carnet et fenêtres attendent)
+	local ok, err = pcall(function()
+		loadStation(refs, "retour", PAUSE_REASON)
+		-- Started APRÈS le chargement (≥ 0,9 s) : les contrôleurs qui l'écoutent (HUD, fenêtres) ont démarré ; le voile
+		-- est encore plein, le HUD se masque derrière lui.
+		CinematicController.Started:Fire(table.clone(info))
+		ArrivalScreen.Reveal({
+			title = if ArrivalRules.ShowTitle(setting) then text("ReturnTitle") else nil,
+			snowPercent = snowSetting(),
+		})
+	end)
+	if not ok then
+		warn(`[Arrival] retour : {err}`)
+		ArrivalScreen.HideCover()
+	end
+	BuildController.SetPaused(PAUSE_REASON, false)
+	arrivalPlaying = nil
+	lastEndedAt = os.clock()
+	if startedCount ~= before then
+		CinematicController.Ended:Fire(table.clone(info)) -- seulement après un Started (échec avant : ni l'un ni l'autre)
+	end
+end
+
+-- Premier lancement : même chargement de la station derrière le voile, puis l'ouverture (le voile s'efface quand elle
+-- démarre ; version « désactivée » : fondu depuis le noir et bannière).
+local function playFirstArrival(refs: ValleyRefs, planId: string?, short: boolean)
+	loadStation(refs, "premier lancement", ARRIVAL_PAUSE_REASON)
 	if planId == nil then
 		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
 		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
-		if first then
-			Net.FireServer(Network.Names.CinematicSeen, "Arrival")
-			playDisabled("Opening")
-		end
+		Net.FireServer(Network.Names.CinematicSeen, "Arrival")
+		playDisabled("Opening")
+		ArrivalScreen.HideCover()
 		return
 	end
-	if CinematicController.Play(planId, { short = short, first = first }) then
+	local connection = CinematicController.Started:Connect(function()
+		ArrivalScreen.HideCover()
+	end)
+	if CinematicController.Play(planId, { short = short, first = true }) then
 		-- Fin normale, passée ou échec du lancement (sans Ended) : l'arrivée est finie dès que plus rien ne joue.
 		waitFor(function()
 			return not CinematicController.IsPlaying()
 		end, ARRIVAL_MAX_SECONDS)
+	end
+	connection:Disconnect()
+	ArrivalScreen.HideCover()
+end
+
+local function playArrival()
+	-- Voile carnet dès le démarrage du client : rien du monde en cours de chargement n'est montré.
+	ArrivalScreen.ShowCover(text("ReturnLoading"))
+	local loaded = waitFor(function()
+		return player:GetAttribute(ATTR.DataState) == "Loaded"
+	end, Cinematics.WaitTimeout)
+	if not loaded then
+		ArrivalScreen.HideCover()
+		return
+	end
+	waitFor(SettingsController.IsLoaded, SETTINGS_WAIT)
+	-- Station reconstruite par le serveur (vallée occupée par ce joueur, dossier Station) et personnage présents.
+	if not waitFor(milestoneWorldReady, Cinematics.WaitTimeout) then
+		warn("[Arrival] monde incomplet (vallée occupée, station ou personnage) : arrivée quand même")
+	end
+	local refs = valleyRefs()
+	if refs == nil or rootPart() == nil then
+		warn("[Cinematic] Arrivée non jouée : vallée ou personnage absent")
+		ArrivalScreen.HideCover()
+		return
+	end
+	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+	local first = seen.Arrival == nil
+	local setting = SettingsController.Get().cinematics
+	local planId, short = CinematicRules.Choose("Arrival", first, setting)
+	if first then
+		playFirstArrival(refs, planId, short)
+	else
+		playReturnArrival(refs, setting, short)
 	end
 end
 

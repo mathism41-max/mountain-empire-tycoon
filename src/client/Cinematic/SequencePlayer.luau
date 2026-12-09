@@ -10,7 +10,9 @@
 -- CinematicShots.MinClearance au-dessus du sol réel), calques (ShotRules.Overlay, TextFrame), scène, sons.
 -- Chargement pendant la lecture (2026-12-08, retour PS5 : objets lointains qui disparaissaient) : StreamKeeper
 -- redemande le chargement autour des points de la trajectoire (caméra et point devant elle), Cinematics.StreamPath.Lead
--- secondes avant le passage de la caméra (échéancier pur : Utilities/CinematicLoading).
+-- secondes avant le passage de la caméra (échéancier pur : Utilities/CinematicLoading). Depuis le 2026-12-09 : les
+-- points des premières secondes sont attendus pendant le noir de départ (StreamKeeper.Prime, au plus PRIME_TIMEOUT s)
+-- et un bilan « [StreamKeeper] <séquence> : … à temps, … en retard » est écrit à la fin.
 -- Fin (Stop) : scène nettoyée (accessoires retirés, vraies pièces et éclairage rendus), caméra posée EXACTEMENT sur la
 -- caméra de jeu de la séquence, angle de vue du jeu rendu.
 -- Musique (ouverture, 2026-12-07) : CinematicShots.MusicId, son LOCAL (SoundService de ce client), préchargé pendant
@@ -106,6 +108,7 @@ local SKIP_FADE = Cinematics.SkipFade
 local FOCUS_MAX_OFFSET = 6 -- studs : au-delà, le point regardé capturé n'est pas celui du personnage
 local DEFAULT_FOCUS = Vector3.new(0, 1.5, 0)
 local MUSIC_NAME = "MET_CinematicMusic"
+local PRIME_TIMEOUT = 2 -- secondes : attente au plus des premiers points de la trajectoire (StreamKeeper.Prime)
 
 -- ===== Textes =====
 
@@ -377,7 +380,9 @@ function SequencePlayer.Begin(
 	local stream = StreamKeeper.New(ctx.sequence.duration, function(t: number): (Vector3, Vector3)
 		local frame = ShotRules.Sample(built, t, reduced)
 		return frame.position, frame.look - frame.position
-	end)
+	end, ctx.sequence.id)
+	-- 2026-12-09 : points des premières secondes chargés pendant le noir (au plus PRIME_TIMEOUT s).
+	StreamKeeper.Prime(stream, PRIME_TIMEOUT)
 	return {
 		id = ctx.sequence.id,
 		sequence = ctx.sequence,

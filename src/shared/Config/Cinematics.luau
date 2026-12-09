@@ -53,7 +53,8 @@ export type Plan = {
 }
 
 -- Genre de cinématique demandé par le jeu (CinematicRules.Choose). Paliers (alpha) : à ajouter ici.
--- Arrival : premier lancement -> séquence v2 « Opening » (Config/CinematicShots, B4) ; retour -> ArrivalReturn.
+-- Arrival : premier lancement -> séquence v2 « Opening » (Config/CinematicShots, B4) ; retour -> "ArrivalReturn", joué
+-- depuis le 2026-12-09 comme arrivée simple sans caméra volante (Arrival ci-dessous), plus comme le plan ArrivalReturn.
 -- Notebook : carnet d'Émile (séquences v2 « Notebook » / « NotebookShort »).
 -- SummitDiscovery / SummitComplete : paliers du grand chalet (GRAND_CHALET §2.2 point 4, §5.1 bloc 10 ; séquences v2
 -- « SummitDiscovery(Short) » / « SummitComplete(Short) », 8 s et 4 s, scène client/Cinematic/SummitScene).
@@ -86,6 +87,24 @@ export type CinematicsConfig = {
 		Lead: number, -- secondes d'avance sur le passage de la caméra
 		MaxInFlight: number, -- demandes simultanées au plus
 		RequestTimeout: number, -- secondes passées au moteur pour une demande
+	},
+	-- Arrivée au chargement (2026-12-09, décision du Studio Director après le retour PS5 « bâtiments qui buguent ou
+	-- disparaissent, neige qui lag » pendant ArrivalReturn) : écran carnet pendant le chargement de la station, fondu sur
+	-- la caméra de jeu, titre « Bon retour » ~3 s, neige légère (Utilities/ArrivalRules, client/Cinematic/Arrival*).
+	Arrival: {
+		LoadTimeout: number, -- secondes : attente au plus de la station (puis on continue quand même)
+		MinCover: number, -- secondes : écran de chargement gardé au moins ce temps
+		Settle: number, -- secondes de stabilité du nombre de modèles présents qui suffisent
+		StreamTimeout: number, -- secondes passées au moteur pour RequestStreamAroundAsync
+		LookAhead: number, -- studs : point demandé devant l'avatar (ce que la caméra de jeu verra)
+		CoverFade: number, -- secondes : fondu de l'écran de chargement vers le jeu
+		TitleIn: number, -- secondes : apparition du titre
+		TitleHold: number, -- secondes : titre pleinement visible
+		TitleOut: number, -- secondes : disparition du titre
+		SnowBaseRate: number, -- particules / s à pleine densité (réglage « Flocons et météo » à 100 %)
+		SnowStart: number, -- part de la densité au début du fondu (densité réduite)
+		SnowRamp: number, -- secondes pour revenir à pleine densité
+		SnowOut: number, -- secondes : arrêt progressif de la neige après le titre
 	},
 	MilestoneReadyWait: number, -- secondes d'attente au plus du monde (profil, vallée occupée, personnage, station)
 	MilestoneArrivalWait: number, -- secondes d'attente au plus de la fin de l'arrivée avant un palier
@@ -166,7 +185,9 @@ local ARRIVAL_FIRST: Plan = {
 	},
 }
 
--- Retours suivants (≈ 6,5 s ; courte ≈ 3 s) : survol de SA station telle qu'elle est aujourd'hui.
+-- Retours suivants (≈ 6,5 s ; courte ≈ 3 s) : survol de SA station telle qu'elle est aujourd'hui. PLUS JOUÉ depuis le
+-- 2026-12-09 (retour PS5 : bâtiments qui disparaissent pendant le survol) : remplacé par l'arrivée simple (Arrival
+-- ci-dessous, client/Cinematic/ArrivalScreen) ; gardé pour les tests de l'outil (Cinematic.spec).
 local ARRIVAL_RETURN: Plan = {
 	id = "ArrivalReturn",
 	keys = {
@@ -207,6 +228,21 @@ local Cinematics: CinematicsConfig = deepFreeze({
 		Lead = 3,
 		MaxInFlight = 3,
 		RequestTimeout = 4,
+	},
+	Arrival = {
+		LoadTimeout = 6,
+		MinCover = 0.6,
+		Settle = 1.2,
+		StreamTimeout = 4,
+		LookAhead = 200,
+		CoverFade = 0.9,
+		TitleIn = 0.5,
+		TitleHold = 2.2,
+		TitleOut = 0.6,
+		SnowBaseRate = 60,
+		SnowStart = 0.25,
+		SnowRamp = 4,
+		SnowOut = 2.5,
 	},
 	MilestoneReadyWait = 20,
 	MilestoneArrivalWait = 90,

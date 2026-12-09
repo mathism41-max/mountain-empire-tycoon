@@ -310,6 +310,10 @@ local ValleyAttributes = table.freeze({
 	BoundsMin = "BoundsMin", -- Vector3 : coin min du gabarit, repère local (caméra de construction)
 	BoundsMax = "BoundsMax", -- Vector3 : coin max du gabarit, repère local
 	SpawnLocal = "SpawnLocal", -- Vector2 : Spawn dans le plan local (zone interdite à la construction, R1)
+	-- number : Models du dossier Station juste après la reconstruction au chargement (écouteurs de ValleyOccupied),
+	-- 0 si libre. Pas mis à jour ensuite (constructions, démolitions) : sert seulement à l'arrivée du joueur
+	-- (client/Cinematic/ArrivalLoader, 2026-12-09). Absent : l'arrivée attend la stabilité du compte.
+	StationModels = "StationModels",
 })
 
 -- Attributs d'une Part de zone (Zones/*, tag World.ZoneTag), posés par l'outil greybox.
