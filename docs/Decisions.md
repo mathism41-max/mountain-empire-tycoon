@@ -1020,3 +1020,19 @@ Sources : `docs/reports/point-audit-externe-2026-12-09.md` et `point-audit-exter
 ### DEC-107 : pack de bienvenue (créateur, 2026-12-09 18:24 UTC)
 - Formule A validée : 20 min de recette de référence en €, 1 objet exclusif garanti, des thermos de vitesse, 99 Robux, sans coffre. Le créateur veut la rendre **plus alléchante en début de jeu**, et le Studio propose une version enrichie.
 - **Règle du Studio** : aucune potion de chance (chocolat) ni aucun boost de chance dans un produit Robux. Roblox range les « luck boosts bought with Robux » dans les objets aléatoires payants.
+
+### DEC-107 : pack « Pionnier » validé, et création des produits par le Studio (créateur, 2026-12-09 18:26 UTC)
+- **Pack « Pionnier » validé.** 99 Robux, une seule fois par joueur, 24 h en temps réel. Il contient :
+  - 20 min de recette d'un coup, au moins 500 € ;
+  - l'argent ×2 pendant 30 min ;
+  - une motoneige « Pionnier » exclusive (rouge et bois, traînée de flocons dorés) ;
+  - une enseigne dorée sur le guichet, visible par tout le serveur ;
+  - 3 thermos de vitesse.
+
+  À l'achat, une mise en scène : Émile accueille le joueur, une pluie de pièces tombe sur son solde, des confettis tombent, la motoneige arrive et un son de victoire retentit. Il n'y a ni coffre ni bonus de chance. L'économie simule le pack avant le code.
+- **Les produits Robux sont créés par le Studio**, avec `open_cloud_invoke` dans Studio : jeton temporaire de Studio, **aucune clé API**.
+  - **Préalable, fait par le créateur** : activer dans Studio, menu Assistant Settings → MCP Permissions, les autorisations des passes et des produits de développeur. Le Studio ne touche jamais lui-même à ces réglages.
+  - **Règles** :
+    - accord du créateur pour chaque produit, avec son nom, son prix et son image ;
+    - un produit ne se supprime pas, donc il est créé hors vente pour les essais ;
+    - les prix sont lus dans le jeu avec `GetProductInfo`.
