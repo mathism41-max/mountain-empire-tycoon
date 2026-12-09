@@ -24,6 +24,7 @@ local EXPECTED_SPECS = {
 	"CapabilityRules.spec", -- 2026-12-09 : voie B (plafonds +50 %, égalité en course, garde de vitesse, aucun effet sur l'argent)
 	"Carnet1.spec",
 	"CatalogOrder.spec", -- 2026-12-09 : instantané de l'ordre figé du catalogue, ajout à la fin seulement (QA v6 M3)
+	"CatalogRemap.spec", -- 2026-12-09 : migration du catalogue v6 -> v7 (schéma v23 / v24, objets retirés en éclats, `dk`, album)
 	"Characters.spec",
 	"Cinematic.spec",
 	"CinematicLoading.spec",

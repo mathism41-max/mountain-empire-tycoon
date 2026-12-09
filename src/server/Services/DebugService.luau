@@ -3113,19 +3113,19 @@ COMMANDS.RenownDryRun = function(target: unknown): Reply
 		local restored = RenownRules.Restore(PlayerData.DeepCopy(original) :: any)
 		return {
 			ok = true,
-			note = "profil déjà dans la courbe B (v18, v20 ou v22) : seule la restauration est simulée",
+			note = "profil déjà dans la courbe B (v18, v20, v22 ou v24) : seule la restauration est simulée",
 			restoredVersion = if restored then restored.schemaVersion else nil,
 			restoredCents = if restored then restored.cents else nil,
 		}
 	end
 	local migrated, err, dropped, corrections =
-		PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
+		PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 	if migrated == nil then
 		return { ok = false, error = `migration refusée : {tostring(err)}` }
 	end
 	local encoded18 = PlayerData.Encode(migrated)
 	-- Idempotence (TC-CB-02) : relire le profil migré ne change rien.
-	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
+	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 	local againDiff = if again then firstDiff(PlayerData.Encode(again), encoded18, "v18") else "relecture refusée"
 	-- Restauration (TC-CB-09) : copie rn.b -> forme v17 ; argent identique à l'original, prix payés jamais au-dessus.
 	local restored = RenownRules.Restore(PlayerData.DeepCopy(encoded18) :: any)

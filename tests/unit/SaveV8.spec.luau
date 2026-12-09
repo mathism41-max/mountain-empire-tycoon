@@ -380,9 +380,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 21)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 23)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 21)
+		Equal(data.schemaVersion, 23)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -395,7 +395,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 21)
+		Equal(data.schemaVersion, 23)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -417,7 +417,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 21)
+		Equal(fresh.schemaVersion, 23)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -430,7 +430,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 21)
+		Equal(fromV1.schemaVersion, 23)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -808,7 +808,7 @@ return function(test: TestKit.TestFn)
 		data.vn = VillageLevelRules.VnMax
 		-- Lot G1 (v16, DEC-089) : coffres, boutique, album, quêtes, courses, visiteurs légendaires au plafond du FORMAT
 		-- (LiveSave). Collection v6 (Utilities/CollectionSave, ECONOMIE_BOUTIQUE_V2 §17.12) au plafond : tout l'ordre figé
-		-- possédé, 3 étoiles et givré partout, 40 diamants au numéro de série maximal, sac de 5 objets, chaque emplacement
+		-- possédé, 3 étoiles et givré partout, 40 diamants au numéro de série maximal, sac de 6 objets (v7), chaque emplacement
 		-- d'équipement rempli, lanterne, clé, boule, boussole, easter eggs et carnet au maximum. Les places 114 à 256 de
 		-- l'ordre figé (pas encore attribuées) sont ajoutées à la mesure (catalogSlack).
 		local diamondCount = 0
@@ -825,7 +825,7 @@ return function(test: TestKit.TestFn)
 		local bagged = 0
 		for _, orderId in Catalog.Order do
 			local entry = Catalog.ById[orderId]
-			if entry.category == "Gadget" and bagged < CollectionSave.BagSlotsMax then
+			if table.find(Chest.BagCategories, entry.category) ~= nil and bagged < CollectionSave.BagSlotsMax then
 				bagged += 1
 				collection.bag[bagged] = orderId
 			end
@@ -851,6 +851,17 @@ return function(test: TestKit.TestFn)
 		collection.compass = { week = Limits.SchemaMaxDay, bits = caps.CompassBitsMax }
 		collection.eggs = caps.EggsMax
 		collection.notebook = caps.NotebookMax
+		-- Schéma v23 (catalogue v7, COFFRES_V7 §11.2) : aurore, charges de potions, fins des effets, pourboires et soirs
+		-- violets au plafond du FORMAT (au, pc, pa, tp, vp).
+		collection.auroraNext = 2 ^ 31 - 1
+		local potions: { [string]: number } = {}
+		for _, potionId in CollectionSave.PotionIds do
+			potions[potionId] = caps.PotionChargesMax
+		end
+		collection.potions = potions
+		collection.potionEnds = { cocoa1 = 2 ^ 31 - 1, cocoa2 = 2 ^ 31 - 1, speed = 2 ^ 31 - 1, poster = 2 ^ 31 - 1 }
+		collection.tip = { start = 2 ^ 31 - 1, count = caps.TipCountMax }
+		collection.purpleSeen = caps.PurpleSeenMax
 		-- Schéma v19 : historique des coffres plein (20 entrées, tous les bits à leur maximum : 74 bits par entrée).
 		local history = {}
 		for index = 1, CollectionSave.HistoryMax do
@@ -939,6 +950,11 @@ return function(test: TestKit.TestFn)
 		SameDeep(reread.collection.equip, collection.equip, "équipement relu")
 		SameDeep(reread.collection.bag, collection.bag, "sac relu")
 		SameDeep(reread.collection.stars, collection.stars, "étoiles relues")
+		SameDeep(reread.collection.potions, collection.potions, "charges de potions relues (v23)")
+		SameDeep(reread.collection.potionEnds, collection.potionEnds, "fins des potions relues (v23)")
+		SameDeep(reread.collection.tip, collection.tip, "fenêtre des pourboires relue (v23)")
+		Equal(reread.collection.auroraNext, collection.auroraNext, "aurore relue (v23)")
+		Equal(reread.collection.purpleSeen, collection.purpleSeen, "soirs violets relus (v23)")
 		Equal(#reread.collection.history, CollectionSave.HistoryMax, "historique des coffres relu (v19)")
 		Equal(reread.collection.history[1].serial, CollectionSave.SerialMax)
 		Equal(dropped, 0)
@@ -1052,11 +1068,11 @@ return function(test: TestKit.TestFn)
 		-- plein (restes 99, palier 10, niveaux sans fin au maximum, réserve 99 de chaque boost, copie de sauvegarde aux
 		-- plus longs entiers et facteur décimal). Budget inchangé (24 576 octets).
 		local data18, err18 =
-			PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
+			PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 		Nil(err18)
 		assert(data18, "profil v18 attendu")
 		local encoded18 = PlayerData.Encode(data18) :: any
-		Equal(encoded18.schemaVersion, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
+		Equal(encoded18.schemaVersion, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 		encoded18.cents = 8_999_999_999_999_999
 		for field, value in encoded18.stats do
 			if typeof(value) == "number" then

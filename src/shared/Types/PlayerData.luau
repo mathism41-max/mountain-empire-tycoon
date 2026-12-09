@@ -8,6 +8,7 @@
 local Alpha = require(script.Parent.Alpha)
 local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
+local CatalogRemap = require(script.Parent.Parent.Utilities.CatalogRemap)
 local ChairLine = require(script.Parent.Parent.Utilities.ChairLine)
 local CollectionSave = require(script.Parent.Parent.Utilities.CollectionSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
@@ -60,9 +61,22 @@ local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 local LEGACY_SCHEMA_VERSION = 17 -- économie d'avant la courbe B, collection non protégée (profils d'avant la v19)
 local COLLECTION_SCHEMA_VERSION = 19 -- économie d'avant la courbe B, collection v6 protégée
 local CURVE_B_SCHEMA_VERSION = 20 -- courbe B, collection v6 protégée
+--
+-- Schéma v23 / v24 (catalogue v7, DEC-100, docs/design/COFFRES_V7.md §11.2 ; spec de migration :
+-- docs/TechnicalArchitecture.md, « Coffres v7 : sauvegarde v23 / v24 ») : l'ordre figé du catalogue est REFAIT une
+-- seule fois (113 -> 122 places). La migration convertit la collection (b, st, fr, dm, bg, eq, hi ; objets retirés en
+-- éclats), les décors posés (`dk`) et l'album (Utilities/CatalogRemap), puis la collection porte les nouveaux champs
+-- `au`, `pc`, `pa`, `tp`, `vp` (absents = défauts). Nouvelle PAIRE : 23 = sans la courbe B, 24 = courbe B. Chaînes :
+-- 21 -> 23 ; 22 -> 24 ; 23 -> 24 (conversion de l'argent) ; donc 17 -> 19 -> 21 -> 23 (-> 24) et 18 -> 20 -> 22 -> 24.
+-- Un serveur v21 / v22 refuse un profil v23 / v24 (NewerVersion), et l'ordre plus long (`n` = 122) le refuse aussi.
 local MODELS_SCHEMA_VERSION = 21 -- économie d'avant la courbe B, modèles de station
-local MODELS_CURVE_B_SCHEMA_VERSION = Renown.CurrentSchemaVersion -- 22 : courbe B, modèles de station
-local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then MODELS_CURVE_B_SCHEMA_VERSION else MODELS_SCHEMA_VERSION
+local MODELS_CURVE_B_SCHEMA_VERSION = 22 -- courbe B, modèles de station
+local CATALOG_SCHEMA_VERSION = 23 -- économie d'avant la courbe B, catalogue v7
+local CATALOG_CURVE_B_SCHEMA_VERSION = Renown.CurrentSchemaVersion -- 24 : courbe B, catalogue v7
+local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then CATALOG_CURVE_B_SCHEMA_VERSION else CATALOG_SCHEMA_VERSION
+-- Longueur de l'ordre figé v6 : un profil d'avant la v23 qui porte déjà un ordre plus long (n > 113) a déjà été
+-- converti (enregistrement mal étiqueté) : il n'est PAS converti une seconde fois.
+local V6_ORDER_LENGTH = 113
 
 -- Courbe B (schéma v18, MA1) : totalEarned, customerEarned et bonusEarned sont en EUROS entiers (reste en centimes dans
 -- rn.rest), addition plafonnée à 2^53 - 1 ; lecture en centimes : RenownRules.EarnedCents(data, champ).
@@ -96,7 +110,7 @@ export type GiftSet = { [string]: number }
 
 -- Forme en mémoire (serveur).
 export type PlayerData = {
-	schemaVersion: number, -- CURRENT_SCHEMA_VERSION (21, ou 22 avec la courbe B)
+	schemaVersion: number, -- CURRENT_SCHEMA_VERSION (23, ou 24 avec la courbe B)
 	cents: number, -- solde en CENTIMES, entier 0..Limits.MaxCents (champ d'EconomyService)
 	startingBalanceGranted: boolean, -- solde de départ déjà versé (EconomyService)
 	station: Station.StationData,
@@ -272,6 +286,8 @@ PlayerData.COLLECTION_SCHEMA_VERSION = COLLECTION_SCHEMA_VERSION
 PlayerData.CURVE_B_SCHEMA_VERSION = CURVE_B_SCHEMA_VERSION
 PlayerData.MODELS_SCHEMA_VERSION = MODELS_SCHEMA_VERSION
 PlayerData.MODELS_CURVE_B_SCHEMA_VERSION = MODELS_CURVE_B_SCHEMA_VERSION
+PlayerData.CATALOG_SCHEMA_VERSION = CATALOG_SCHEMA_VERSION
+PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION = CATALOG_CURVE_B_SCHEMA_VERSION
 -- Versions qu'une conversion peut viser (MigrateTo) : 19 / 20 en jeu ; 17 / 18 pour simuler un serveur d'avant la v19
 -- (tests M1 et MET_Debug « SchemaProbe ») ou la bascule d'un profil v17 (tests de la courbe B).
 PlayerData.TARGET_VERSIONS = table.freeze({
@@ -281,6 +297,8 @@ PlayerData.TARGET_VERSIONS = table.freeze({
 	CURVE_B_SCHEMA_VERSION,
 	MODELS_SCHEMA_VERSION,
 	MODELS_CURVE_B_SCHEMA_VERSION,
+	CATALOG_SCHEMA_VERSION,
+	CATALOG_CURVE_B_SCHEMA_VERSION,
 })
 
 local INT_MAX = 2 ^ 53
@@ -808,6 +826,41 @@ local function migrateV20ToV22(d: { [string]: any }): { [string]: any }
 	return addModelsFields(d, MODELS_CURVE_B_SCHEMA_VERSION)
 end
 
+-- ===== Migrations v21 -> v23 et v22 -> v24 (catalogue v7, COFFRES_V7 §11.2) =====
+-- Convertit l'ordre figé v6 -> v7 (Utilities/CatalogRemap) : collection, décors posés, album. Aucun argent ; les objets
+-- retirés possédés deviennent des éclats. Le bilan part dans le champ TRANSITOIRE `_catalogV7` (jamais sauvegardé :
+-- reconcile ne le recopie pas), journalisé comme anomalie « catalogV7 » (et « removedLimited ») par l'appelant.
+-- Garde contre une double conversion : une collection dont l'ordre écrit `n` dépasse 113 est déjà en v7.
+local function toCatalogV7(d: { [string]: any }, toVersion: number): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = toVersion
+	local collection = out.collection
+	local n = if typeof(collection) == "table" then CollectionSave.OrderLength(collection) else nil
+	if typeof(collection) == "table" and (n == nil or n <= V6_ORDER_LENGTH) then
+		local remapped, report = CatalogRemap.Collection(collection)
+		out.collection = remapped
+		out._catalogV7 = report
+		local dk, cleared = CatalogRemap.Decor(out.dk)
+		if dk ~= nil then
+			out.dk = dk
+			report.dropped += cleared
+		end
+		local shop = CatalogRemap.Shop(out.shop)
+		if shop ~= nil then
+			out.shop = shop
+		end
+	end
+	return out
+end
+
+local function migrateV21ToV23(d: { [string]: any }): { [string]: any }
+	return toCatalogV7(d, CATALOG_SCHEMA_VERSION)
+end
+
+local function migrateV22ToV24(d: { [string]: any }): { [string]: any }
+	return toCatalogV7(d, CATALOG_CURVE_B_SCHEMA_VERSION)
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.) La migration v17 -> v18 dépend de l'horloge : ajoutée par migrationsAt(now).
 local MIGRATIONS: { [number]: Migration } = {
@@ -859,6 +912,23 @@ local function migrationsFor(now: number, targetVersion: number): { [number]: Mi
 		list[CURVE_B_SCHEMA_VERSION] = migrateV20ToV22
 		list[MODELS_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
 			return migrateToCurveB(d, now, MODELS_CURVE_B_SCHEMA_VERSION)
+		end
+	elseif targetVersion == CATALOG_SCHEMA_VERSION then
+		-- 17 -> 19 -> 21 -> 23 (un profil 18 / 20 / 22 de la courbe B est refusé avant, par MigrateTo).
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+		list[COLLECTION_SCHEMA_VERSION] = migrateV19ToV21
+		list[MODELS_SCHEMA_VERSION] = migrateV21ToV23
+	elseif targetVersion == CATALOG_CURVE_B_SCHEMA_VERSION then
+		-- 17 -> 19 -> 21 -> 23 -> 24 ; 18 -> 20 -> 22 -> 24 ; 21 -> 23 -> 24 ; 22 -> 24 ; 23 -> 24 (argent converti une
+		-- seule fois, copie `rn.b` avec la version d'avant : 23 ou 17).
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+		list[Renown.SchemaVersion] = migrateV18ToV20
+		list[COLLECTION_SCHEMA_VERSION] = migrateV19ToV21
+		list[CURVE_B_SCHEMA_VERSION] = migrateV20ToV22
+		list[MODELS_SCHEMA_VERSION] = migrateV21ToV23
+		list[MODELS_CURVE_B_SCHEMA_VERSION] = migrateV22ToV24
+		list[CATALOG_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
+			return migrateToCurveB(d, now, CATALOG_CURVE_B_SCHEMA_VERSION)
 		end
 	end
 	return list
@@ -1215,6 +1285,24 @@ local function reconcile(
 			corrected = "défauts ou bornées",
 		})
 	end
+	-- v23 / v24 : bilan de la conversion du catalogue v7 (champ transitoire de toCatalogV7, jamais sauvegardé).
+	local catalogV7 = raw._catalogV7
+	if typeof(catalogV7) == "table" then
+		if (catalogV7.removed or 0) > 0 or (catalogV7.dropped or 0) > 0 then
+			table.insert(corrections, {
+				field = "catalogV7",
+				original = `{catalogV7.removed or 0} objet(s) retiré(s), {catalogV7.dropped or 0} entrée(s) écartée(s)`,
+				corrected = `{catalogV7.shards or 0} éclat(s)`,
+			})
+		end
+		if catalogV7.removedLimited == true then
+			table.insert(corrections, {
+				field = "removedLimited",
+				original = "LtdCarnivalMask",
+				corrected = "retiré sans éclats",
+			})
+		end
+	end
 	local story, storyDropped = StoryRules.Sanitize(raw.story)
 	if storyDropped > 0 then
 		table.insert(corrections, {
@@ -1432,7 +1520,7 @@ function PlayerData.MigrateTo(
 	now: number,
 	targetVersion: number
 ): (PlayerData?, MigrationError?, number, { Correction }, number?)
-	assert(table.find(PlayerData.TARGET_VERSIONS, targetVersion) ~= nil, "[PlayerData] version visée : 17 à 22")
+	assert(table.find(PlayerData.TARGET_VERSIONS, targetVersion) ~= nil, "[PlayerData] version visée : 17 à 24")
 	if raw == nil then
 		local fresh = PlayerData.Default(now)
 		fresh.schemaVersion = targetVersion

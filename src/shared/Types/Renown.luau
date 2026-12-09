@@ -78,9 +78,10 @@ Renown.SchemaFrom = 17
 -- Schéma v19 (collection v6 protégée, DEC-097 point 29) : les versions vont désormais PAR PAIRES. Impaire = économie
 -- d'avant la courbe B (17, 19), paire >= 18 = courbe B (18, 20). Version courante : 19 si EconomyRenown.Enabled est
 -- faux, 20 sinon. Schéma v21 / v22 (modèles de station, DEC-098) : nouvelle paire, version courante 21 ou 22.
--- CurrentSchemaFrom : plus haute version d'avant la courbe B qu'une copie `rn.b` peut porter (21 -> 22).
-Renown.CurrentSchemaVersion = 22
-Renown.CurrentSchemaFrom = 21
+-- Schéma v23 / v24 (catalogue v7, COFFRES_V7 §11.2) : nouvelle paire, version courante 23 ou 24.
+-- CurrentSchemaFrom : plus haute version d'avant la courbe B qu'une copie `rn.b` peut porter (23 -> 24).
+Renown.CurrentSchemaVersion = 24
+Renown.CurrentSchemaFrom = 23
 
 -- La version porte-t-elle la courbe B (`rn`, cumuls en euros, plafond Guards.MaxCents) ? 18, 20, 22…
 function Renown.IsCurveB(version: number): boolean
