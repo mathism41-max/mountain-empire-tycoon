@@ -23,18 +23,24 @@
 --   BuildMenuRules.AutoLabel(preview): string                  -- « Décorer pour moi · 46 € »
 --   BuildMenuRules.AutoResult(result): string                  -- « 23 objets posés » (+ « 12 restent vides »)
 --   BuildMenuRules.RefusalText(code): string
---   BuildMenuRules.QuarterLine(tier, pct): string?            -- « Le Hameau du torrent ouvre : +4 % de visiteurs »
+--   BuildMenuRules.QuarterPct(tier): number?                   -- % du quartier lu dans Config/EconomyRenown.Quarters
+--   BuildMenuRules.QuarterLine(tier, pct?): string?           -- « Les Balcons s'éveillent : +4 % de visiteurs ! »
+--   BuildMenuRules.QuarterSheet(tier): string?                -- « Quartier : Les Balcons (+4 % de visiteurs) »
+--   BuildMenuRules.PlanName(id): string / PlanNote(id): string  -- Strings.Models.Plan (narration, CARNET_PLANS_EMILE)
 --   BuildMenuRules.TypeIcon(slotType): string / TypeName(slotType): string
 --   BuildMenuRules.RarityOrder / BuildMenuRules.Presses         -- ordre des raretés ; objectifs de pressions (§8)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("Format"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EconomyRenown = require(Shared:WaitForChild("Config"):WaitForChild("EconomyRenown"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local M = Strings.BuildMenu
+local Plans = Strings.Models
 
 export type Tab = "Build" | "Decor" | "Models"
 export type TabView = { label: string, icon: string, dot: boolean }
@@ -140,9 +146,19 @@ local function sortedModels(models: { ModelInfo }): { ModelInfo }
 	return list
 end
 
+-- Nom et note d'Émile d'un plan (clés de la narration `Models.Plan.<Id>.Name` / `.Note`) ; l'id si inconnu.
+function BuildMenuRules.PlanName(id: string): string
+	local plan = (Plans.Plan :: any)[id]
+	return if typeof(plan) == "table" and typeof(plan.Name) == "string" then plan.Name else id
+end
+
+function BuildMenuRules.PlanNote(id: string): string
+	local plan = (Plans.Plan :: any)[id]
+	return if typeof(plan) == "table" and typeof(plan.Note) == "string" then plan.Note else ""
+end
+
 local function modelName(model: ModelInfo): string
-	local names = (M.Models :: any)[model.id]
-	return if typeof(names) == "table" and typeof(names.name) == "string" then names.name else model.id
+	return BuildMenuRules.PlanName(model.id)
 end
 
 local function conditionText(model: ModelInfo): string
@@ -161,7 +177,7 @@ function BuildMenuRules.ModelCards(models: { ModelInfo }, state: ModelsState): {
 		table.insert(cards, {
 			icon = if unlocked then "Map" else "Lock",
 			name = modelName(model),
-			price = if current then M.CurrentPlan elseif unlocked then M.Free else M.Locked,
+			price = if current then M.CurrentPlan elseif unlocked then M.Free else Plans.Locked.Later,
 			state = if current then "Built" elseif unlocked then "Available" else "Soon",
 			sub = if unlocked then nil else conditionText(model),
 			recommended = false,
@@ -215,12 +231,11 @@ function BuildMenuRules.ModelSheet(model: ModelInfo?, state: ModelsState, now: n
 	if model == nil then
 		return "", {}
 	end
-	local names = (M.Models :: any)[model.id]
-	local idea = if typeof(names) == "table" and typeof(names.idea) == "string" then names.idea else ""
+	local note = BuildMenuRules.PlanNote(model.id)
 	local title = Strings.Fill(M.PlanTitle, { n = model.order, name = modelName(model) })
 	local lines: { string } = {}
-	if idea ~= "" then
-		table.insert(lines, idea)
+	if note ~= "" then
+		table.insert(lines, `« {note} »`) -- la note d'Émile au crayon, sur la page
 	end
 	local refusal = BuildMenuRules.AdoptRefusal(model, state, now)
 	if refusal == "Locked" then
@@ -500,17 +515,56 @@ function BuildMenuRules.RefusalText(code: string?): string
 	return if typeof(text) == "string" then text else M.Refusals.Other
 end
 
--- Quartiers de renommée (MODELES_STATION §9 bis) : paliers 6 à 10 ; % de visiteurs donné par le serveur.
-function BuildMenuRules.QuarterLine(tier: any, pct: any): string?
-	if typeof(tier) ~= "number" or typeof(pct) ~= "number" or pct ~= pct or pct <= 0 then
+-- Quartiers de renommée (MODELES_STATION §9 bis ; noms et annonces : CARNET_PLANS_EMILE §3.2 et §3.3, clés
+-- `Quarter.<n>.Name` / `.Opened`). Le % vient de Config/EconomyRenown.Quarters (régénéré par l'économie) ; celui de
+-- l'événement du serveur ne sert que si la Config n'a pas ce palier. Aucun nombre écrit dans les textes.
+function BuildMenuRules.QuarterPct(tier: any): number?
+	if typeof(tier) ~= "number" then
 		return nil
 	end
-	local name = (M.Quarters :: any)[math.floor(tier)]
-	if typeof(name) ~= "string" then
+	for _, quarter in (EconomyRenown :: any).Quarters or {} do
+		if quarter.tier == math.floor(tier) and typeof(quarter.visitorsPct) == "number" then
+			return quarter.visitorsPct
+		end
+	end
+	return nil
+end
+
+local function quarterTexts(tier: any, pct: any): ({ Name: string, Opened: string }?, string?)
+	if typeof(tier) ~= "number" then
+		return nil, nil
+	end
+	local texts = (Strings.Quarter :: any)[math.floor(tier)]
+	if typeof(texts) ~= "table" then
+		return nil, nil
+	end
+	local value = BuildMenuRules.QuarterPct(tier)
+	if value == nil and typeof(pct) == "number" then
+		value = pct
+	end
+	if value == nil or value ~= value or value <= 0 then
+		return nil, nil
+	end
+	local shown = if value == math.floor(value)
+		then tostring(value)
+		else (string.gsub(string.format("%.1f", value), "%.", ","))
+	return texts, shown
+end
+
+function BuildMenuRules.QuarterLine(tier: any, pct: any?): string?
+	local texts, shown = quarterTexts(tier, pct)
+	if texts == nil or shown == nil then
 		return nil
 	end
-	local shown = if pct == math.floor(pct) then tostring(pct) else (string.gsub(string.format("%.1f", pct), "%.", ","))
-	return Strings.Fill(M.QuarterOpens, { name = name, pct = shown })
+	return Strings.Fill(texts.Opened, { pct = shown })
+end
+
+function BuildMenuRules.QuarterSheet(tier: any): string?
+	local texts, shown = quarterTexts(tier, nil)
+	if texts == nil or shown == nil then
+		return nil
+	end
+	return Strings.Fill(M.QuarterSheet, { name = texts.Name, pct = shown })
 end
 
 -- ===== Objets en cartes (2e écran du Décor) =====

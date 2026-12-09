@@ -1859,6 +1859,17 @@ Strings.Story = deepFreeze({
 			-- Grand chalet (GRAND_CHALET §2.3, DEC-059) : 20 min sentier ouvert sans découverte (SummitService).
 			Summit = "Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
 		},
+		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
+		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).
+		PlanUnlock = {
+			TwoBanks = "Mille clients ! Émile avait gardé cette page pour ce jour-là.",
+			FirHamlets = "Des maisons dans les sapins, des igloos… Émile pensait aux enfants !",
+			Perched = "Tout le monde là-haut ! Émile disait que la vue valait le voyage.",
+			GrandRue = "Ho là ! Une vraie rue de village, comme Émile la dessinait.",
+			VillageSquare = "Une place pour se retrouver ! Émile aimait tant voir les gens ensemble.",
+			Lights = "Ta station la nuit, toute en lumières… Émile en rêvait.",
+			WholeValley = "La plus grande page du carnet ! À toi de remplir toute la vallée.",
+		},
 	},
 	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
 	Find = {
@@ -4378,8 +4389,8 @@ Strings.Snowmobile = deepFreeze({
 	TouchExit = "Descendre",
 })
 
--- Menu « Construire » à 3 onglets Bâtir · Décor · Modèles (DEC-098, docs/ui/CONSTRUIRE_MODELES.md ; noms des plans
--- et des quartiers : docs/design/MODELES_STATION.md §2.1 et §9 bis, noms de travail à relire par la narration).
+-- Menu « Construire » à 3 onglets Bâtir · Décor · Modèles (DEC-098, docs/ui/CONSTRUIRE_MODELES.md). Noms et notes des
+-- plans : Strings.Models ; quartiers : Strings.Quarter (docs/narrative/CARNET_PLANS_EMILE.md, accepté).
 -- Lus par UI/BuildMenuRules, UI/DecorPicker, UI/DecorAutoCard, UI/SnowCurtain et UI/BuildTray (cartes de plan).
 -- Longueurs : onglets 10 caractères, noms de plan 26, aides 16, lignes de fiche 60, annonces 60.
 Strings.BuildMenu = deepFreeze({
@@ -4392,41 +4403,15 @@ Strings.BuildMenu = deepFreeze({
 	PlanNumber = "Plan n° {n}",
 	CurrentPlan = "Mon plan",
 	Free = "Gratuit",
-	Locked = "Fermé",
-	UnlockLater = "Une page encore cachée",
-	LockedLine = "Page à retrouver : {condition}",
+	UnlockLater = "Quand la station sera prête",
+	LockedLine = "Marcel l'ouvrira avec : {condition}",
 	CurrentLine = "C'est le plan de ta station.",
 	AdoptLine = "Rien ne se perd : tout se déplace avec toi.",
 	CooldownLine = "La vallée se redessine : encore {seconds} s",
-	NewPlan = "Nouveau plan d'Émile !",
 	Preview = "Aperçu",
 	Adopt = "Adopter",
 	PreviewBanner = "Aperçu · {name}",
-	Adopted = "La station suit le {name}",
-	Models = {
-		Heritage = {
-			name = "Le plan d'Émile",
-			idea = "Tout se serre autour du guichet, comme Émile l'avait laissé.",
-		},
-		BuvetteStreet = {
-			name = "La rue de la buvette",
-			idea = "La station s'étire en rue, du guichet à la buvette.",
-		},
-		OldStation = {
-			name = "Côté gare d'Émile",
-			idea = "Le côté patrimoine : tout se tourne vers la vieille gare.",
-		},
-		TwoBanks = { name = "Les deux rives", idea = "Les grands bâtiments alternent des deux côtés de la rue." },
-		FirHamlets = { name = "Les hameaux des sapins", idea = "Des hameaux dans les sapins, igloos en lisière." },
-		Perched = { name = "La station perchée", idea = "Le cœur monte en altitude, terrasses au soleil." },
-		GrandRue = { name = "La Grand-Rue", idea = "Un vrai village-rue : lampadaires, guirlandes, façades." },
-		VillageSquare = { name = "La place du village", idea = "Tout regarde la place : patinoire et restaurant." },
-		Lights = { name = "Le village des lumières", idea = "La station de nuit : deux fois plus de lumières." },
-		WholeValley = {
-			name = "La vallée entière",
-			idea = "Le plus étendu : les hameaux occupent toute la vallée.",
-		},
-	},
+	Adopted = "Nouveau plan : {name}",
 	-- Conditions des plans fermés (clé `condition` de Config/StationModels, contrat provisoire §6.1 de la spec)
 	Unlock = {
 		Start = "Dès le début",
@@ -4565,16 +4550,69 @@ Strings.BuildMenu = deepFreeze({
 		Busy = "Un instant, la station travaille.",
 		Other = "Impossible pour le moment.",
 	},
-	-- Quartiers de renommée (MODELES_STATION §9 bis), par palier
-	Quarters = {
-		[6] = "Les Sorbiers",
-		[7] = "Le Hameau du torrent",
-		[8] = "Les Balcons de la vallée",
-		[9] = "Le Quartier de la gare",
-		[10] = "Le Bourg d'Émile",
-	},
-	QuarterOpens = "{name} ouvre : +{pct} % de visiteurs",
+	-- Fiche du palier (quartier de renommée, Strings.Quarter) ; {pct} : Config/EconomyRenown.Quarters
 	QuarterSheet = "Quartier : {name} (+{pct} % de visiteurs)",
+})
+
+-- Plans d'Émile (DEC-098, docs/narrative/CARNET_PLANS_EMILE.md §2 et §3.1, accepté) : clés de la narration
+-- `Models.Plan.<Id>.Name` / `.Note` (note d'Émile au crayon sur la page, 14 mots au plus), `Models.Locked.Later` (en
+-- haut des 7 pages « pour plus tard »), `Models.Unlocked` (annonce du déblocage). Noms : 26 caractères au plus.
+Strings.Models = deepFreeze({
+	Plan = {
+		Heritage = {
+			Name = "Autour du guichet",
+			Note = "Tout près du guichet : comme ça, personne ne se perd.",
+		},
+		BuvetteStreet = {
+			Name = "La rue de la buvette",
+			Note = "Une rue du guichet à la buvette. Ça sentira le chocolat chaud !",
+		},
+		OldStation = {
+			Name = "Côté vieille gare",
+			Note = "Tout tourné vers ma gare, là où arrivent les skieurs.",
+		},
+		TwoBanks = {
+			Name = "Les deux rives",
+			Note = "Une grande rue, des maisons des deux côtés : deux rives qui se font signe.",
+		},
+		FirHamlets = {
+			Name = "Les hameaux des sapins",
+			Note = "Des petits hameaux cachés dans les sapins. Des igloos au bord, pour les enfants.",
+		},
+		Perched = {
+			Name = "La station perchée",
+			Note = "Monter le cœur de la station tout là-haut. Quelle vue !",
+		},
+		GrandRue = {
+			Name = "La Grand-Rue",
+			Note = "Des façades bien alignées, des guirlandes d'un toit à l'autre.",
+		},
+		VillageSquare = {
+			Name = "La place du village",
+			Note = "Une place ronde : la patinoire d'un côté, le restaurant en face.",
+		},
+		Lights = {
+			Name = "Le village des lumières",
+			Note = "La nuit aussi, ma station doit briller. Deux fois plus de lumières !",
+		},
+		WholeValley = {
+			Name = "La vallée entière",
+			Note = "Un jour, des skieurs dans toute la vallée. Il faut rêver grand !",
+		},
+	},
+	Locked = { Later = "Plus tard" },
+	Unlocked = "Nouveau plan d'Émile : {plan}",
+})
+
+-- Quartiers de renommée (DEC-098, MODELES_STATION §9 bis ; CARNET_PLANS_EMILE §3.2 et §3.3, accepté) : clés de la
+-- narration `Quarter.<n>.Name` / `.Opened`, n = palier 6 à 10 ; une annonce par quartier (accord du verbe). {pct} vient
+-- de Config/EconomyRenown.Quarters (jamais de nombre écrit ici). Annonce : 8 mots au plus.
+Strings.Quarter = deepFreeze({
+	[6] = { Name = "Les Sorbiers", Opened = "Les Sorbiers s'éveillent : +{pct} % de visiteurs !" },
+	[7] = { Name = "Les Balcons", Opened = "Les Balcons s'éveillent : +{pct} % de visiteurs !" },
+	[8] = { Name = "Les Myrtilles", Opened = "Les Myrtilles s'éveillent : +{pct} % de visiteurs !" },
+	[9] = { Name = "Le Quartier du train", Opened = "Le Quartier du train s'éveille : +{pct} % de visiteurs !" },
+	[10] = { Name = "Le Pré d'Émile", Opened = "Le Pré d'Émile s'éveille : +{pct} % de visiteurs !" },
 })
 
 return table.freeze(Strings)

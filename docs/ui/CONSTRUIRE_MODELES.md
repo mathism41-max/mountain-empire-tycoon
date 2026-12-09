@@ -1,7 +1,7 @@
 # Menu « Construire » à 3 onglets : Bâtir · Décor · Modèles (DEC-098)
 
 Statut : **généré** le 2026-12-09 (ui-ux). Rien n'est branché ni vu en Play : le serveur des modèles n'existe pas encore. L'interface est codée contre le **contrat provisoire du §6**, que le Lead remplace par ses types (`src/shared/Types`) avant de brancher.
-Source : `docs/design/MODELES_STATION.md` (validé) §3 à §5, §8 (ligne ui-ux), §9 bis, §10 (critères 2 et 13). Remplace l'onglet Pistes et le choix de l'emplacement de `REFONTE_UI.md` §9.2 à §9.6 (le modèle donne la place).
+Source : `docs/design/MODELES_STATION.md` (validé) §3 à §5, §8 (ligne ui-ux), §9 bis, §10 (critères 2 et 13) ; noms, notes d'Émile, répliques de Marcel et annonces des quartiers : `docs/narrative/CARNET_PLANS_EMILE.md` (accepté, clés `Models.*`, `Quarter.<n>.*`, `Story.Marcel.PlanUnlock.<Id>`). Remplace l'onglet Pistes et le choix de l'emplacement de `REFONTE_UI.md` §9.2 à §9.6 (le modèle donne la place).
 Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (plateau, cartes de plan et d'objet), `DecorAutoCard.luau` (confirmation de « Décorer pour moi »), `SnowCurtain.luau` (rideau de 2 s), `Strings.BuildMenu`, ligne des quartiers dans `Refonte.luau`. Tests : `tests/unit/BuildMenu.spec.luau` (écrits, **non exécutés**).
 
 ## 1. Principes
@@ -37,11 +37,12 @@ Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (pl
 - **Carte de révélation** d'un objet de décor : « Poser » ouvre le 2e écran sur le meilleur emplacement de son type (`BuildMenuRules.BestSlotFor` : le plus important vide, sinon celui qui porte une base), l'objet révélé déjà choisi (2 pressions). Aucun emplacement de ce type : « Aucun emplacement libre : remplace un objet ».
 
 ### 2.3 Modèles (changer de modèle : 6 pressions au plus)
-- 10 cartes « **plan d'Émile** », dans l'ordre des pages (`BuildMenuRules.ModelCards`) : cartouche de cuir « Plan n° 4 » en écriture manuscrite, papier clair, nom manuscrit. États : « Mon plan » (bleu, actuel), « Gratuit » (vert, débloqué), « Fermé » + cadenas + condition (« le 1 000e client ») pour un plan pas encore retrouvé. Plan débloqué jamais ouvert : pastille « Nouveau ».
+- 10 cartes « **plan d'Émile** », dans l'ordre des pages (`BuildMenuRules.ModelCards`) : cartouche de cuir « Plan n° 4 » en écriture manuscrite, papier clair, nom manuscrit. États : « Mon plan » (bleu, actuel), « Gratuit » (vert, débloqué), « Plus tard » (de la main d'Émile, `Models.Locked.Later`) + cadenas + condition (« le 1 000e client ») pour une page que Marcel n'a pas encore ouverte. Plan débloqué jamais ouvert : pastille « Nouveau ». Noms : plan 1 « Autour du guichet », plan 3 « Côté vieille gare » (narration).
 - À l'ouverture de l'onglet : le **plan nouveau** est choisi s'il y en a un (il vient d'être annoncé), sinon le plan actuel (`FirstModel`).
-- Fiche : « Plan n° 4 · Les deux rives », l'idée en une phrase, puis selon l'état : « Rien ne se perd : tout se déplace avec toi. » / « Page à retrouver : le 1 000e client » / « C'est le plan de ta station. » / « La vallée se redessine : encore 12 s » / refus du serveur.
+- Fiche : « Plan n° 4 · Les deux rives », la note d'Émile entre guillemets (`Models.Plan.<Id>.Note`), puis selon l'état : « Rien ne se perd : tout se déplace avec toi. » / « Marcel l'ouvrira avec : le 1 000e client » / « C'est le plan de ta station. » / « La vallée se redessine : encore 12 s » / refus du serveur.
 - **Croix = Aperçu** (2e écran) : vue en hauteur de la vallée, bâtiments du modèle en fantômes, bandeau « Aperçu · Les deux rives » + `✕ Adopter · ◯ Retour`. L'aperçu dure 3 s et **se passe** : Croix adopte tout de suite.
-- **Croix = Adopter** : rideau de neige de 2 s (`SnowCurtain` : 0,5 s d'arrivée, 1 s couvert, 0,5 s de départ ; fondu simple si « Réduire les mouvements »), la station se redessine derrière, son d'achat, ligne « La station suit le plan Les deux rives ». Aucune autre confirmation (rien n'est définitif, aucun coût).
+- **Croix = Adopter** : rideau de neige de 2 s (`SnowCurtain` : 0,5 s d'arrivée, 1 s couvert, 0,5 s de départ ; fondu simple si « Réduire les mouvements »), la station se redessine derrière, son d'achat, ligne « Nouveau plan : Les deux rives ». Aucune autre confirmation (rien n'est définitif, aucun coût).
+- **Déblocage d'un plan** (narration §1 et §2.2) : la page glisse à l'écran en 3 s, non bloquante (« Nouveau plan d'Émile : Les deux rives », `Models.Unlocked`, note d'Émile, son de page), bouton « Voir » qui ouvre Modèles sur l'aperçu de ce plan ; puis, au prochain moment calme, la bulle de Marcel (`Story.Marcel.PlanUnlock.<Id>`, plans 4 à 10). Une fois par profil (champ `mu`). Vue à coder au branchement (textes prêts).
 - Refusé : secousse + phrase (`Strings.BuildMenu.Refusals`) : « Termine le damage d'abord. », « Après la course. », « Seul le propriétaire de la station peut faire ça. » (collaborateur, D8), attente de 20 s.
 
 ### 2.4 « Décorer pour moi » (3 pressions, depuis n'importe quel onglet)
@@ -61,8 +62,8 @@ Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (pl
 - **Triangle = Tout refaire** : 2e carte « Tout refaire ? Tes choix à la main seront aussi revus. » `✕ Oui, tout refaire · ◯ Annuler`.
 
 ### 2.5 Quartiers de renommée (§9 bis)
-- À l'achat de l'ouvreur des paliers 6 à 10, après la sortie des 8 maisons (3 s) : ligne « Le Hameau du torrent ouvre : +4 % de visiteurs » (famille Étoile de la file des messages, `Refonte` : événement `QuarterOpened`).
-- Fiche du palier : ligne « Quartier : Les Sorbiers (+3 % de visiteurs) » (`Strings.BuildMenu.QuarterSheet`) ; le compteur de clients par minute compte déjà les visiteurs (valeur du serveur).
+- À l'achat de l'ouvreur des paliers 6 à 10, après la sortie des 8 maisons (3 s) : ligne de la narration, une par quartier (accord du verbe) : « Les Sorbiers s'éveillent : +3 % de visiteurs ! », « Les Balcons s'éveillent », « Les Myrtilles s'éveillent », « Le Quartier du train s'éveille », « Le Pré d'Émile s'éveille » (`Strings.Quarter[n].Opened`, famille Étoile de la file des messages, `Refonte` : événement `QuarterOpened`). Le % vient **toujours** de `Config/EconomyRenown.Quarters` (`BuildMenuRules.QuarterPct`) : aucun nombre dans les textes.
+- Fiche du palier : ligne « Quartier : Les Sorbiers (+3 % de visiteurs) » (`BuildMenuRules.QuarterSheet`) ; le compteur de clients par minute compte déjà les visiteurs (valeur du serveur).
 
 ## 3. Objectifs de pressions (comptés depuis le jeu, Triangle compris)
 | Action | Pressions | Détail |
@@ -80,7 +81,7 @@ Sans L2 / R2, atteindre un plan au hasard parmi 10 demande jusqu'à 5 ← → (p
 
 ## 5. Accessibilité et lisibilité
 - Textes : nom de carte ≥ 20 px, prix ≥ 24 px, titre de la carte de confirmation 30 px, lignes 20 px (référence 720, UIScale). Zone sûre 64 / 36.
-- Rareté : mot + losanges + liseré. Plans fermés : cadenas + mot « Fermé » + condition.
+- Rareté : mot + losanges + liseré. Plans fermés : cadenas + « Plus tard » + condition.
 - « Réduire les mouvements » : rideau en fondu simple, aucune glissade de carte.
 
 ## 6. Contrat provisoire attendu du serveur (à remplacer par les types du Lead)
@@ -106,7 +107,7 @@ Sans L2 / R2, atteindre un plan au hasard parmi 10 demande jusqu'à 5 ← → (p
 | `DecorAuto` | `scope` ("Fill" ou "Redo") | `Collaborator`, `Busy` |
 | `DecorAutoPreview` | `scope` → `{ cost, slots, empty }` (RemoteFunction, calcul pur du §5) | — |
 - Résultats : `ActionResult` existant (`ok`, `reason`), plus `{ placed, empty }` pour `DecorAuto` (annonce `AutoResult`).
-- Événement de progression : `{ kind = "QuarterOpened", tier, pct }` ; `{ kind = "ModelUnlocked", id }` (page du carnet, « Nouveau plan d'Émile ! »).
+- Événement de progression : `{ kind = "QuarterOpened", tier }` (le % est lu dans la Config) ; `{ kind = "ModelUnlocked", id }` (page du carnet « Nouveau plan d'Émile : <nom> », puis réplique de Marcel au prochain moment calme, une fois par profil).
 
 ## 7. À brancher par le Lead (contrôleur `GuidedBuildController`)
 1. Onglets : `BuildMenuRules.Tabs()` à la place de `TAB_LABELS` / `TAB_ICONS` ; retirer l'onglet Pistes, Déplacer, Modifier et le choix de l'emplacement.
