@@ -48,6 +48,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
+local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -103,6 +104,8 @@ type Row = {
 	line: string,
 	gate: number?, -- DEC-085 : porte de niveau du joueur de la pastille suivante (dameuse), nil sinon
 	help: string, -- DEC-085 : aide de la ligne (dameuse), "" sinon
+	ready: boolean, -- pastille suivante achetable maintenant (prix payable) : cible des aides du projecteur
+	effectId: string, -- effet de la ligne (Config) : « LiftCapacity » = aide « + capacité »
 }
 
 local player = Players.LocalPlayer
@@ -416,8 +419,10 @@ local function render()
 		row.buy.Selectable = line ~= nil
 		row.detail.Visible = false
 		row.gate, row.help = nil, ""
+		row.ready, row.effectId = false, ""
 		if line then
 			row.line = line.id
+			row.effectId = line.effect
 			local count = math.clamp(lines[line.id] or 0, 0, #line.steps)
 			row.name.Text = (U.Lines :: any)[line.id] or line.id
 			StepBar.Set(row.bar, count, #line.steps)
@@ -457,6 +462,7 @@ local function render()
 			elseif ok and price then
 				row.buy.Text = RefonteView.MoneyShort(price)
 				row.buy.BackgroundColor3 = if cents >= price then B.Go else B.Off
+				row.ready = cents >= price
 			end
 		end
 	end
@@ -634,6 +640,8 @@ local function build(playerGui: Instance)
 			line = "",
 			gate = nil,
 			help = "",
+			ready = false,
+			effectId = "",
 		}
 		-- Ligne d'aide de la dameuse : suit la ligne choisie (manette) ou survolée (souris).
 		local function follow()
@@ -898,6 +906,25 @@ function UpgradePanel.Init(dependencies: Deps)
 			end
 		end)
 	end
+	-- Aides du projecteur (DEC-108, scénario §2) : « Plus beau = plus de clients » sur la 1re pastille payable,
+	-- « + capacité » sur une ligne de capacité payable (panneau ouvert ; le contrôleur décide du moment et du « vu »).
+	local function readyRow(capacityOnly: boolean): GuiObject?
+		if window == nil or not (window :: RefonteKit.Window).isOpen() then
+			return nil
+		end
+		for _, row in rows do
+			if row.frame.Visible and row.ready and (not capacityOnly or row.effectId == "LiftCapacity") then
+				return row.buy
+			end
+		end
+		return nil
+	end
+	SpotlightBridge.Track("HintUpgrade", function(): GuiObject?
+		return readyRow(false)
+	end)
+	SpotlightBridge.Track("HintCapacity", function(): GuiObject?
+		return readyRow(true)
+	end)
 	task.spawn(function()
 		while started do
 			local ok, err = pcall(step)

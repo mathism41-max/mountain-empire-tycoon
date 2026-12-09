@@ -35,6 +35,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SkillSheetRules = require(script.Parent:WaitForChild("SkillSheetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -652,6 +653,28 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 		respec = respec,
 	}
 	layoutTrees(false)
+	-- Aide du projecteur « Choisis ta 1re compétence » (DEC-108, scénario §2, 2e temps) : aucune compétence encore, au
+	-- moins un point ; le nœud achetable du sapin du milieu, sinon d'un voisin visible. L'onglet Arbre doit être affiché
+	-- (SpotlightBridge vérifie la visibilité réelle). Le 1er temps (icône « Ma station » du HUD) est au Lead.
+	SpotlightBridge.Track("HintSkill", function(): GuiObject?
+		local current = state()
+		if next(current.owned) ~= nil or current.points < 1 or current.level < TREE.OpenLevel then
+			return nil
+		end
+		for _, offset in { 0, -1, 1 } do
+			local branch = BRANCHES[center + offset]
+			local view = if branch then trees[branch] else nil
+			if view then
+				for _, id in view.order do
+					local nodeView = view.nodes[id]
+					if nodeView.button.Visible and canUnlock(id, current) then
+						return nodeView.button
+					end
+				end
+			end
+		end
+		return nil
+	end)
 end
 
 -- Texte de la condition d'achat d'un nœud.
