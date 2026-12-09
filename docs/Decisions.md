@@ -846,3 +846,18 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - Les répliques sont écrites par narrative-designer, une vingtaine environ, et les textes à l'écran sont faits par ui-ux.
   - Garde-fous proposés par le Studio, à simuler par l'économie : un pourboire au plus par visiteur toutes les 5 min, quelques secondes de revenu chacun, avec un plafond par heure. Cela évite de vider la station à coups de boules.
   - La réplique s'affiche même sans pourboire.
+
+### DEC-100 : 2e liste d'objets de coffre (créateur, 2026-12-09 16:48 UTC)
+Le créateur garde 8 objets. Aucun ne sert en course.
+- **Gears.**
+  - Bâton sauteur (Épique) : saut très haut.
+  - Grappin de montagne (Légendaire) : s'accrocher aux rochers et aux pylônes.
+  - Parapente (Mythique) : planer du sommet au village.
+  - Planche volante de l'aurore (Divin) : demande du créateur, elle **vole vraiment, et plus haut**. Ce n'est pas un simple flottement.
+- **Potions.**
+  - Chocolat chaud de chance (Commun) : plus de chances de variantes rares pendant 10 min. Il est **cumulable jusqu'à une limite**, fixée par l'économie.
+  - Thermos de vitesse (Rare) : skieur plus rapide pendant 10 min.
+  - Affiche publicitaire (Épique) : plus de clients pendant 15 min, permis par DEC-101.
+- **Matériel de station.** Canon à neige doré (Légendaire) : la neige reste parfaite plus longtemps.
+- **Refusés.** Guichet sculpté, compagnons géants, montures (bouquetin, renne).
+- **Compris comme refusés, à confirmer.** Effets d'arrivée, célébrations de victoire, disques de radio.
