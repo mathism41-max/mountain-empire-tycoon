@@ -7,12 +7,15 @@
 --   "Carry") (seulement les changements, au plus toutes les Config/Movement.Skis.WearSendInterval s). Sur skis, le
 --   SERVEUR pose WalkSpeed = plafond du sol (70 / 80 / 55 / 36) ; la glisse (SkiRules.Step) choisit une vitesse SOUS ce
 --   plafond et la donne à Humanoid:Move par l'amplitude du vecteur (SkiRules.MoveScale : 0..1), jamais au-delà.
--- - Humanoid:Move est rappelé à chaque image APRÈS le ControlModule de Roblox (BindToRenderStep, priorité
+-- - Humanoid:Move est rappelé à chaque image APRÈS les contrôles du personnage (BindToRenderStep, priorité
 --   Character + 1) : sur skis, la direction est la GLISSE (virage borné, élan gardé stick relâché), pas le stick brut.
 --   Ailleurs (à pied, à l'épaule, menus, construction, dameuse, assis, cinématique) : rien n'est réécrit, le
 --   personnage se déplace comme avant (marche 20, course 32, ×2 du début gardé hors neige, DEC-090).
--- - Stick : ControlModule (PlayerModule:GetControls():GetMoveVector(), relatif à la caméra) converti en monde. Sans
---   ControlModule : pas de glisse (à pied seulement), un avertissement.
+-- - Intention (un seul chemin) : Humanoid.MoveDirection lue au début de notre pas, donc après l'écriture des contrôles
+--   du personnage de cette image (ControlModule du PlayerModule s'il existe, contrôles du moteur sinon : le place de
+--   Play n'a pas de PlayerModule dans PlayerScripts) ; déjà en monde et relative à la caméra ; stick analogique,
+--   joystick tactile et clavier. Aucun require du PlayerModule. Écho de notre propre écriture reconnu
+--   (SkiRules.ReadIntent / WriteVector) : si les contrôles se taisent, la glisse se relâche au lieu de s'entretenir.
 -- - Mode (SkiRules.NextMode) : sur la neige (rayon SkiProbe : piste, Snow ou Glacier) après SnowEnterSeconds -> skis ;
 --   hors neige après SnowLeaveSeconds -> à pied ; montée plus raide que CarryGradeOn, lent -> à l'épaule. En l'air :
 --   ni changement de sol ni accélération de pente.
@@ -72,7 +75,7 @@ type SkiMode = SkiRules.SkiMode
 local SKIS = Movement.Skis
 local ATTR = ClientContract.PlayerAttributes
 local RENDER_STEP_NAME = "MET_Skis"
-local PLAYER_MODULE_WAIT_SECONDS = 10
+local DIAGNOSTIC_FRAMES = 30 -- images consécutives avant un avertissement de diagnostic (une seule fois)
 local PROMPT_REACH = World.MetersToStuds(SKIS.PromptReachMeters)
 local PROMPT_LEAVE = World.MetersToStuds(SKIS.PromptLeaveMeters)
 local PLANTED_DISTANCE = World.MetersToStuds(SKIS.PlantedDistanceMeters)
@@ -89,8 +92,6 @@ SkiController.Worn = Signal.new() :: Signal.Signal<()>
 SkiController.PromptExpired = Signal.new() :: Signal.Signal<()>
 SkiController.ModeChanged = Signal.new() :: Signal.Signal<SkiMode>
 
--- ControlModule du PlayerModule de Roblox : module du moteur sans type exporté (`any` assumé), lu seulement.
-local controls: any = nil
 local mode: SkiMode = "Foot"
 local sentMode: SkiMode = "Foot"
 local lastSentAt = -math.huge
@@ -105,49 +106,53 @@ local prompt = false
 local externalPrompt = false
 local fallbackGui: BillboardGui? = nil
 local lastWarnAt = -math.huge
--- Diagnostic Play : la glisse suppose que Humanoid:Move respecte l'amplitude du vecteur (déplacement analogique).
-local lastScale = 1
+local intent: SkiRules.IntentState = SkiRules.NewIntent()
+-- Diagnostics Play (hypothèses du moteur) : Humanoid:Move met MoveDirection à jour dans l'image, et respecte
+-- l'amplitude du vecteur (déplacement analogique).
+local syncMisses = 0
+local syncWarned = false
 local analogMisses = 0
 local analogWarned = false
+local echoWarned = false
 
-local function loadControls()
-	local ok, result = pcall(function(): any
-		local scripts = player:WaitForChild("PlayerScripts", PLAYER_MODULE_WAIT_SECONDS)
-		local module = if scripts then scripts:WaitForChild("PlayerModule", PLAYER_MODULE_WAIT_SECONDS) else nil
-		if module and module:IsA("ModuleScript") then
-			return (require(module) :: any):GetControls()
-		end
-		return nil
-	end)
-	if ok and result ~= nil then
-		controls = result
-	else
-		warn(`[Skis] ControlModule introuvable : pas de glisse (à pied seulement) ({result})`)
+-- Intention du joueur en monde horizontal (amplitude 0..1), écho de la glisse écarté.
+local function readIntent(humanoid: Humanoid, dt: number): Vector3
+	local direction = humanoid.MoveDirection
+	local x, z, nextIntent = SkiRules.ReadIntent(intent, direction.X, direction.Z, dt)
+	if not echoWarned and nextIntent.echoSeconds >= SkiRules.EchoSeconds then
+		echoWarned = true
+		warn("[Skis] Humanoid.MoveDirection ne bouge plus (contrôles du personnage muets) : glisse relâchée")
 	end
+	intent = nextIntent
+	return Vector3.new(x, 0, z)
 end
 
--- Stick en coordonnées monde horizontales (amplitude 0..1) ; nil sans ControlModule.
-local function worldMove(): Vector3?
-	local module = controls
-	if module == nil then
-		return nil
+-- Écrit la glisse (direction, amplitude 0..1) et vérifie les hypothèses du moteur sur MoveDirection.
+local function writeGlide(humanoid: Humanoid, scale: number)
+	local x, z, nextIntent = SkiRules.WriteVector(intent, glide.headingX, glide.headingZ, scale)
+	intent = nextIntent
+	humanoid:Move(Vector3.new(x, 0, z), false)
+	if x == 0 and z == 0 then
+		return
 	end
-	local ok, vector = pcall(function(): any
-		return module:GetMoveVector()
-	end)
-	if not ok or typeof(vector) ~= "Vector3" then
-		return nil
+	local after = humanoid.MoveDirection
+	local synced = SkiRules.SameDirection(after.X, after.Z, x, z)
+	if not syncWarned then
+		syncMisses = if synced then 0 else syncMisses + 1
+		if syncMisses >= DIAGNOSTIC_FRAMES then
+			syncWarned = true
+			warn("[Skis] Humanoid:Move ne met pas MoveDirection à jour dans l'image : intention des skis peu fiable")
+		end
 	end
-	local camera = Workspace.CurrentCamera
-	if camera == nil then
-		return Vector3.new(vector.X, 0, vector.Z)
+	if synced and not analogWarned and scale > 0.05 and scale < 0.6 then
+		analogMisses = if after.Magnitude > 0.95 then analogMisses + 1 else 0
+		if analogMisses >= DIAGNOSTIC_FRAMES then
+			analogWarned = true
+			warn(
+				"[Skis] Humanoid:Move ignore l'amplitude du vecteur : la glisse va au plafond du serveur (à corriger)"
+			)
+		end
 	end
-	local look = camera.CFrame.LookVector
-	local forward = Vector3.new(look.X, 0, look.Z)
-	forward = if forward.Magnitude > 1e-3 then forward.Unit else Vector3.new(0, 0, -1)
-	local right = Vector3.new(-forward.Z, 0, forward.X)
-	local world = right * vector.X + forward * -vector.Z
-	return if world.Magnitude > 1 then world.Unit else world
 end
 
 local function contextOf(humanoid: Humanoid): MovementRules.MoveContext
@@ -173,6 +178,7 @@ local function setMode(newMode: SkiMode)
 	mode = newMode
 	if newMode ~= "Skis" then
 		glide = { speed = 0, headingX = glide.headingX, headingZ = glide.headingZ }
+		intent = SkiRules.ClearWritten(intent)
 	end
 	SkiController.ModeChanged:Fire(newMode)
 end
@@ -348,25 +354,23 @@ local function step(dt: number)
 		stepGift(root, character, onFoot, grounded and surface.snow)
 	end
 
-	local move = worldMove()
-	local moving = move ~= nil and move.Magnitude > Movement.MoveDeadzone
+	local move = readIntent(humanoid, dt)
+	local moving = move.Magnitude > Movement.MoveDeadzone
 	local dirX, dirZ = glide.headingX, glide.headingZ
-	if move and moving then
+	if moving then
 		dirX, dirZ = move.X, move.Z
 	end
 	local previous = mode
-	local nextMode: SkiMode = if move == nil
-		then "Foot"
-		else SkiRules.NextMode(mode, {
-			owned = owned,
-			onFoot = onFoot,
-			held = planted ~= nil or giftPending,
-			snowSeconds = snowSeconds,
-			offSnowSeconds = offSnowSeconds,
-			grade = SkiRules.GradeAlong(probe.normal, dirX, dirZ),
-			moving = moving,
-			speed = glide.speed,
-		})
+	local nextMode: SkiMode = SkiRules.NextMode(mode, {
+		owned = owned,
+		onFoot = onFoot,
+		held = planted ~= nil or giftPending,
+		snowSeconds = snowSeconds,
+		offSnowSeconds = offSnowSeconds,
+		grade = SkiRules.GradeAlong(probe.normal, dirX, dirZ),
+		moving = moving,
+		speed = glide.speed,
+	})
 	if nextMode == "Skis" and previous ~= "Skis" then
 		-- On chausse en marchant : l'élan est gardé (vitesse horizontale actuelle), direction du regard sinon.
 		local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
@@ -377,7 +381,7 @@ local function step(dt: number)
 	setMode(nextMode)
 	sendMode(now)
 
-	if mode ~= "Skis" or move == nil then
+	if mode ~= "Skis" then
 		return
 	end
 	glide = SkiRules.Step(glide, {
@@ -392,18 +396,7 @@ local function step(dt: number)
 	if glide.speed > walk then
 		glide = { speed = math.max(walk, 0), headingX = glide.headingX, headingZ = glide.headingZ }
 	end
-	local scale = SkiRules.MoveScale(glide.speed, walk)
-	if not analogWarned and lastScale > 0.05 and lastScale < 0.6 then
-		analogMisses = if humanoid.MoveDirection.Magnitude > 0.95 then analogMisses + 1 else 0
-		if analogMisses >= 30 then
-			analogWarned = true
-			warn(
-				"[Skis] Humanoid:Move ignore l'amplitude du vecteur : la glisse va au plafond du serveur (à corriger)"
-			)
-		end
-	end
-	lastScale = scale
-	humanoid:Move(Vector3.new(glide.headingX, 0, glide.headingZ) * scale, false)
+	writeGlide(humanoid, SkiRules.MoveScale(glide.speed, walk))
 end
 
 -- ===== API =====
@@ -455,7 +448,6 @@ end
 function SkiController.Init() end
 
 function SkiController.Start()
-	task.spawn(loadControls)
 	Net.OnClientEvent(Network.Names.SkisGift, function()
 		onGift()
 	end)
@@ -463,6 +455,7 @@ function SkiController.Start()
 		-- Le serveur repart de « à pied » à chaque personnage : même état ici.
 		setMode("Foot")
 		sentMode = "Foot"
+		intent = SkiRules.NewIntent()
 		snowSeconds = 0
 		offSnowSeconds = 0
 	end)
@@ -472,7 +465,7 @@ function SkiController.Start()
 			removePlanted()
 		end
 	end)
-	-- Après le ControlModule (Input) et la caméra : notre Humanoid:Move est le dernier de l'image.
+	-- Après les contrôles du personnage (Input) et la caméra : notre Humanoid:Move est le dernier de l'image.
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Character.Value + 1, function(dt: number)
 		local ok, err = pcall(step, dt)
 		if not ok and os.clock() - lastWarnAt >= 5 then

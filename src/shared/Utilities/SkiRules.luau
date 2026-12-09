@@ -11,6 +11,8 @@
 -- - Glisse (Step) : le stick oriente la glisse (virage borné, plus lent à grande vitesse) ; pousser = viser la vitesse
 --   de la pente (plat 36 -> croisière 55 à la pente des bleues -> maximum à la pente des noires) ; la pente accélère ;
 --   stick relâché = chasse-neige doux jusqu'à l'arrêt ; stick tiré à l'opposé = freinage franc. Jamais au-delà du plafond.
+-- - Intention (ReadIntent / WriteVector) : stick lu dans Humanoid.MoveDirection, écho de notre propre écriture
+--   reconnu (décalage d'angle alterné) : contrôles muets -> intention nulle, jamais de glisse qui s'entretient seule.
 -- - Mode (NextMode) : "Skis" sur la neige (après SnowEnterSeconds), "Carry" (skis à l'épaule) en montée raide et lente,
 --   "Foot" hors de la neige (après SnowLeaveSeconds), sans skis, hors du contexte « à pied » ou pendant l'invite du
 --   premier chaussage. Les skis à l'épaule et à pied se montrent pareil (skis sur l'épaule) ; seule la vitesse change :
@@ -218,6 +220,112 @@ function SkiRules.MoveScale(speed: number, walkSpeed: number): number
 		return 0
 	end
 	return math.clamp(speed / walkSpeed, 0, 1)
+end
+
+-- ===== Intention du joueur (Humanoid.MoveDirection) =====
+-- Le client lit l'intention dans Humanoid.MoveDirection (monde, déjà relatif à la caméra), écrite par les contrôles du
+-- personnage (ControlModule du PlayerModule, ou contrôles du moteur quand le place n'a pas de PlayerModule) AVANT la
+-- glisse dans l'image. Risque : si les contrôles se taisent, MoveDirection garde NOTRE dernière écriture (la glisse se
+-- nourrirait d'elle-même). Parade : chaque écriture est tournée de ±EchoNudge (signe alterné, moyenne nulle,
+-- invisible) ; une lecture qui reproduit notre écriture précédente est un ÉCHO ; un écho continu pendant EchoSeconds =
+-- contrôles muets -> intention nulle (chasse-neige jusqu'à l'arrêt). Un stick réel ne peut pas reproduire deux
+-- écritures de signes opposés de suite.
+
+export type IntentState = {
+	writtenX: number, -- dernière écriture de la glisse (Humanoid:Move), 0 si aucune
+	writtenZ: number,
+	freshX: number, -- dernière intention lue qui n'était pas un écho
+	freshZ: number,
+	echoSeconds: number, -- durée continue d'écho
+	parity: boolean, -- signe du prochain décalage d'angle
+}
+
+local ECHO_NUDGE = 0.002 -- rad (0,11°) : décalage alterné de chaque écriture
+local ECHO_TOLERANCE = 0.0005 -- sinus de l'écart d'angle sous lequel deux directions sont « la même »
+local ECHO_SECONDS = 0.25 -- écho continu au-delà duquel les contrôles sont jugés muets
+
+SkiRules.EchoNudge = ECHO_NUDGE
+SkiRules.EchoTolerance = ECHO_TOLERANCE
+SkiRules.EchoSeconds = ECHO_SECONDS
+
+function SkiRules.NewIntent(): IntentState
+	return { writtenX = 0, writtenZ = 0, freshX = 0, freshZ = 0, echoSeconds = 0, parity = false }
+end
+
+-- Même direction horizontale (à ECHO_TOLERANCE près), les deux vecteurs non nuls. Faux pour NaN.
+function SkiRules.SameDirection(ax: number, az: number, bx: number, bz: number): boolean
+	if not (finite(ax) and finite(az) and finite(bx) and finite(bz)) then
+		return false
+	end
+	local la = math.sqrt(ax * ax + az * az)
+	local lb = math.sqrt(bx * bx + bz * bz)
+	if la < EPSILON or lb < EPSILON then
+		return false
+	end
+	local dot = (ax * bx + az * bz) / (la * lb)
+	local cross = math.abs(ax * bz - az * bx) / (la * lb)
+	return dot > 0 and cross <= ECHO_TOLERANCE
+end
+
+-- Intention (monde horizontal, amplitude 0..1) depuis Humanoid.MoveDirection (moveX, moveZ) lue avant la glisse.
+function SkiRules.ReadIntent(
+	state: IntentState,
+	moveX: number,
+	moveZ: number,
+	dt: number
+): (number, number, IntentState)
+	local mx = if finite(moveX) then moveX else 0
+	local mz = if finite(moveZ) then moveZ else 0
+	local length = math.sqrt(mx * mx + mz * mz)
+	if length > 1 then
+		mx, mz = mx / length, mz / length
+	end
+	local step = if finite(dt) then math.clamp(dt, 0, 0.25) else 0
+	local nextState = table.clone(state)
+	if SkiRules.SameDirection(mx, mz, state.writtenX, state.writtenZ) then
+		nextState.echoSeconds = state.echoSeconds + step
+		if nextState.echoSeconds >= ECHO_SECONDS then
+			return 0, 0, nextState -- contrôles muets : on relâche
+		end
+		return state.freshX, state.freshZ, nextState -- écho bref (image sautée) : dernière vraie intention
+	end
+	nextState.echoSeconds = 0
+	nextState.freshX, nextState.freshZ = mx, mz
+	return mx, mz, nextState
+end
+
+-- Vecteur à passer à Humanoid:Move : direction de glisse tournée de ±EchoNudge (signe alterné), amplitude `scale`.
+-- L'écriture est retenue pour reconnaître l'écho à l'image suivante. Sans glisse (scale 0) : vecteur nul.
+function SkiRules.WriteVector(
+	state: IntentState,
+	headingX: number,
+	headingZ: number,
+	scale: number
+): (number, number, IntentState)
+	local nextState = table.clone(state)
+	local amount = if finite(scale) then math.clamp(scale, 0, 1) else 0
+	local length = if finite(headingX) and finite(headingZ)
+		then math.sqrt(headingX * headingX + headingZ * headingZ)
+		else 0
+	if amount <= 0 or length < EPSILON then
+		nextState.writtenX, nextState.writtenZ = 0, 0
+		return 0, 0, nextState
+	end
+	local angle = if state.parity then ECHO_NUDGE else -ECHO_NUDGE
+	local c, s = math.cos(angle), math.sin(angle)
+	local hx, hz = headingX / length, headingZ / length
+	local x = (hx * c - hz * s) * amount
+	local z = (hx * s + hz * c) * amount
+	nextState.writtenX, nextState.writtenZ = x, z
+	nextState.parity = not state.parity
+	return x, z, nextState
+end
+
+-- Plus de glisse (mode quitté) : aucune écriture à reconnaître.
+function SkiRules.ClearWritten(state: IntentState): IntentState
+	local nextState = table.clone(state)
+	nextState.writtenX, nextState.writtenZ, nextState.echoSeconds = 0, 0, 0
+	return nextState
 end
 
 -- ===== Mode =====
