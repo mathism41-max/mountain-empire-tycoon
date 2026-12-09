@@ -23,7 +23,7 @@
 --   départ du joueur.
 --
 -- Zones sans boules (§16.5.6) et leur source côté serveur :
---   course en cours (tout le serveur)     -> SetRaceRunning(true / false), appelé par RaceService (lot G7, à brancher)
+--   course en cours (tout le serveur)     -> SetRaceRunning(true / false), appelé par Services/RaceService (BeginRun / EndRun)
 --   construction, cinématique, dialogue,  -> SnowballBusy (états du joueur LUI-MÊME ; ne peut que le restreindre)
 --   écran plein
 --   intérieurs, comptoirs, files des      -> volumes BasePart étiquetés Config/Snowball.NoSnowTag (à poser dans le place

@@ -20,6 +20,7 @@ local EXPECTED_SPECS = {
 	"BeautyTierUi.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
+	"CapabilityRules.spec", -- 2026-12-09 : voie B (plafonds +50 %, égalité en course, garde de vitesse, aucun effet sur l'argent)
 	"Carnet1.spec",
 	"Characters.spec",
 	"Cinematic.spec",
