@@ -19,7 +19,7 @@
 -- 2026-12-07 (accord du créateur) : dameuse garée = CreateGroomer(false) (modèle de l'Art, repli greybox), toit du
 -- garage relevé ; location = premier modèle importé de Config/Buildings `levelAssets[niveau]` puis `assets` (niv. 2 :
 -- L2_V2 ; niv. 1 : V3, puis v1, puis greybox), enseignes « Location » écrites par le jeu (`signs`, face calculée),
--- vitres *_Glass marquées NightGlowTag (Neon la nuit : pas encore branché).
+-- vitres *_Glass marquées NightGlowTag (Neon la nuit : Controllers/LightingController depuis U3, DEC-082).
 -- Les pièces texturées (SurfaceAppearance) ne portent aucun suffixe d'emplacement : jamais recolorées.
 -- Lot P8 : petits endroits (point photo, casiers, vin chaud, luge) = modèle de l'Art (`assets`, repli greybox), enseigne
 -- écrite par le jeu et collision limitée aux sols et plates-formes (`solidParts`, IsSolidPart).
@@ -520,8 +520,8 @@ local function addSign(model: Model, sign: Buildings.BuildingSign)
 	label.Parent = surface
 end
 
--- Vitres chaudes d'un modèle de l'Art (pièce *_Glass) : marquées pour l'éclairage de nuit (Neon la nuit). Le cycle
--- jour / nuit ne modifie pas encore l'éclairage (DayCycleController, lot 1) : rien ne lit ce tag pour l'instant.
+-- Vitres chaudes d'un modèle de l'Art (pièce *_Glass) : marquées pour l'éclairage de nuit. Lu côté client par
+-- Controllers/LightingController (U3, DEC-082) : néon ambre la nuit, allumées une à une au crépuscule.
 BuildingModels.NightGlowTag = "MET_NightGlow"
 
 local function tagNightGlow(model: Model)
