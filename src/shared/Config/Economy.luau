@@ -105,6 +105,13 @@ export type BeautyConfig = {
 	-- Version d'un bâtiment du lieu demandée par chaque palier (0 = aucune) ; lieu « Village » : niveau d'un commerce.
 	TierVersion: { number },
 	TierCap: number, -- clients en plus sur 100 au plus par lieu
+	-- BEAUTE_QUI_RAPPORTE v0.2 §2.3 (relecture QA M3) : apport du village à la beauté de la STATION borné à cette valeur
+	-- (la beauté complète du lieu « Village » sert à ses paliers). > 0 et <= PlaceCap.
+	VillageStationCap: number,
+	-- v0.2 §2.1 (relecture QA M5) : bâtiments ATTITRÉS (clé = identifiant d'une cible Looks d'EconomyProgression,
+	-- valeur = lieu de TierPlaces) : leur version compte pour Superbe / Carte postale de LEUR lieu, où qu'ils soient
+	-- (aucune distance), jamais pour un autre. Les points de beauté (+4 par version) suivent la règle des décors.
+	TierBuildings: { [string]: string },
 }
 
 -- Phase 3 (GDD v1.3 §10.2) : neige de la piste, par tronçons.
@@ -402,6 +409,9 @@ local Economy: EconomyConfig = deepFreeze({
 		TierPoints = { 1, 1, 2, 2 }, -- +1, +1, +2, +2 clients sur 100 (total 6 à Carte postale)
 		TierVersion = { 0, 0, 2, 3 }, -- Superbe : un bâtiment du lieu en version 2 ; Carte postale : en version 3
 		TierCap = 6,
+		-- BEAUTE_QUI_RAPPORTE v0.2 (relecture QA, valeurs : game-economy-designer).
+		VillageStationCap = 25, -- M3 : le village compte pour 25 au plus dans la beauté de la station
+		TierBuildings = { Counter = "Rental", TBar = "Base", Chair = "Base", Cafe = "Cafe" }, -- M5 : guichet -> location
 	},
 
 	-- Phase 3 (GDD v1.3 §10.2) : neige par tronçons de 20 m.
@@ -777,6 +787,17 @@ do
 		#beauty.TierPlaces == #beauty.Places + 1 and beauty.TierPlaces[#beauty.TierPlaces] == "Village",
 		"[Config.Economy] Beauty.TierPlaces : les 3 lieux puis Village"
 	)
+	-- v0.2 (QA M3, M5) : borne du village dans la station ; bâtiments attitrés à un des 3 lieux (jamais « Village »).
+	assert(
+		beauty.VillageStationCap > 0 and beauty.VillageStationCap <= beauty.PlaceCap,
+		"[Config.Economy] Beauty.VillageStationCap dans ]0, PlaceCap]"
+	)
+	for target, place in beauty.TierBuildings do
+		assert(
+			typeof(target) == "string" and table.find(beauty.Places, place) ~= nil,
+			`[Config.Economy] Beauty.TierBuildings.{target} : lieu de Beauty.Places`
+		)
+	end
 	local families: { [string]: boolean } = {}
 	for _, name in beauty.FamilyNames do
 		families[name] = true

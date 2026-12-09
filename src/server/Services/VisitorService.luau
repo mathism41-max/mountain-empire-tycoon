@@ -54,6 +54,7 @@
 --   VisitorService.DebugReset(player): boolean                  -- Studio : état vide (MET_Debug "VisitorsReset")
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   VisitorService.SetWelcomedForDebug(player, n): boolean      -- MET_Debug "Welcomed" (Studio, store _DEV ; QA m10)
 --   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
 --   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
 --   VisitorService.ServeTicket(player): number?                 -- refonte B2 : le joueur encaisse le 1er client (CounterService)
@@ -82,8 +83,10 @@
 -- - DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2.2) : env.beautyTiers = BeautyService.GetTierPoints (calcul serveur) ;
 --   achats « en plus » au même encaissement (VisitorRules.BeautyExtras, crédit « Customer », × Fête). Recette des
 --   paliers sur 5 minutes publiée en attributs BeautyEarn<Lieu> (centimes/min, affichage seulement). Garde « earnRate »
---   inchangée : au plus +6 clients sur 100 par lieu (≈ 4 % de la recette à 10 h, BEAUTE §2.4), dans la marge de 1,25
---   (pire rapport de l'arbre 1,102 × 1,06 ≈ 1,17).
+--   inchangée (journalisation seule) : au plus +6 clients sur 100 par lieu. Relecture QA m5 / BEAUTE v0.2 : les niveaux
+--   des commerces du village (part × prix qui remplace, × 1,157 sur la recette à 10 h) et les paliers de beauté
+--   (× 1,042) sont comptés par tools/validation/economy_earnrate_guard_check.py (contrôles 8 et 9) : pire seuil /
+--   recette = 1,55 (1,86 sans eux), toujours > 1 ; la dépense par skieur reste sous D(N).
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -1089,6 +1092,26 @@ function VisitorService.RaiseReputation(player: Player, target: number): boolean
 	rewardStars(player, gained, stars)
 	checkObjectives(player, data)
 	publishAttributes(sim)
+	return true
+end
+
+-- Relecture QA m10 : MET_Debug "Welcomed" (Studio ET store _DEV ou en mémoire : PlayerDataService.CanResetProfile) :
+-- fixe stats.skiersWelcomed (entier 0..INT_MAX) pour tester les plaques « N-ième client » (niveaux du village, 15 000 à
+-- 65 000) sans des heures de Play. Ce service reste le seul écrivain du champ ; aucun argent, aucune XP, aucun objectif
+-- évalué ici (VillageService relit le compteur à la seconde suivante). Synchrone. false si refusé.
+function VisitorService.SetWelcomedForDebug(player: Player, count: unknown): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not IS_STUDIO or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	if typeof(count) ~= "number" or count ~= count or count ~= math.floor(count) then
+		return false
+	end
+	if count < 0 or count > INT_MAX then
+		return false
+	end
+	profile.Data.stats.skiersWelcomed = count
+	PlayerDataService.MarkDirty(player)
 	return true
 end
 

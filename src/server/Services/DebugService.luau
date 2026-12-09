@@ -113,6 +113,11 @@
 --   D:Invoke("VillageLots", n?, cible?)            -> DEC-068 : pose les n premiers lotissements (0..6, 6 par défaut) SANS
 --                                                     débit NI XP, village complet posé d'abord s'il ne l'est pas (Studio)
 --   D:Invoke("VillageLotBuy", n, cible?)           -> DEC-068 : achat RÉEL du lotissement n (« Village_Lot<n> », débit, XP)
+--   D:Invoke("VillageLevels", n?, cible?)          -> DEC-087 (QA m10) : pose les n premières plaques de niveau des commerces
+--                                                     (0..12, 12 par défaut) SANS débit NI XP, village complet d'abord
+--                                                     (VillageService.SetLevelsForDebug ; Studio ET store _DEV)
+--   D:Invoke("Welcomed", n?, cible?)               -> QA m10 : fixe stats.skiersWelcomed à n (sans n : lecture) pour les
+--                                                     plaques « N-ième client » (Studio ET store _DEV ; aucun argent)
 --   D:Invoke("VillageBuy", n, site?, cible?)       -> achat RÉEL de la plaque n (PadService.BuyForDebug : débit, XP,
 --                                                    tous les contrôles sauf la distance)
 --   D:Invoke("VillageMove", bâtiment, site, cible?) -> VRAIE Remote VillageMove (bâtiment 1..5 : Station, Rink,
@@ -357,6 +362,8 @@ COMMANDS.Help = function(): Reply
 			"VillageReset [cible]  (village seul, profil intact)",
 			"VillageLots [n 0..6 = 6] [cible]  (DEC-068 : sans débit ni XP, village complet d'abord)",
 			"VillageLotBuy <n 1..6> [cible]  (DEC-068 : débit et XP réels, dans l'ordre)",
+			"VillageLevels [n 0..12 = 12] [cible]  (DEC-087 : niveaux des commerces sans débit ni XP, store _DEV)",
+			"Welcomed [n] [cible]  (clients accueillis : lecture, ou fixés à n ; store _DEV)",
 			"VillageBuy <n 1..25> [site 1|2] [cible]  (débit et XP réels)",
 			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
 			"Chest [cible]  (cabane : coffre, jour du chocolat, présence)",
@@ -2050,6 +2057,57 @@ COMMANDS.VillageLots = function(n: unknown, target: unknown): Reply
 	local reply = villageReply(player, VillageService.SetLotsForDebug(player, count), "hors Studio ou profil absent")
 	reply.xp = "aucune (lotissements posés sans débit ni XP)"
 	return reply
+end
+
+-- DEC-087 (relecture QA m10) : niveaux 2 et 3 des commerces posés dans l'ordre de la Config, sans débit ni XP.
+COMMANDS.VillageLevels = function(n: unknown, target: unknown): Reply
+	if target == nil and n ~= nil and typeof(n) ~= "number" then
+		n, target = nil, n -- un seul argument qui n'est pas un nombre : c'est la cible
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local count = if typeof(n) == "number" then n else 12
+	if count ~= count or count < 0 or count > 12 or count ~= math.floor(count) then
+		return { ok = false, error = "usage : VillageLevels [n 0..12] [cible]" }
+	end
+	local reply = villageReply(
+		player,
+		VillageService.SetLevelsForDebug(player, count),
+		"hors Studio, store ni _DEV ni en mémoire, ou profil absent"
+	)
+	reply.levels = player:GetAttribute(ClientContract.PlayerAttributes.VillageLevels)
+	reply.beautyVillage = player:GetAttribute(ClientContract.PlayerAttributes.BeautyVillage)
+	reply.tierVillage = player:GetAttribute(ClientContract.PlayerAttributes.BeautyTierVillage)
+	reply.xp = "aucune (plaques de niveau posées sans débit ni XP)"
+	return reply
+end
+
+-- Relecture QA m10 : clients accueillis (stats.skiersWelcomed) lus, ou fixés à n (VisitorService, seul écrivain).
+COMMANDS.Welcomed = function(n: unknown, target: unknown): Reply
+	if target == nil and n ~= nil and typeof(n) ~= "number" then
+		n, target = nil, n
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil absent" }
+	end
+	local before = profile.Data.stats.skiersWelcomed
+	local ok = true
+	if n ~= nil then
+		ok = VisitorService.SetWelcomedForDebug(player, n)
+	end
+	return {
+		ok = ok,
+		error = if ok then nil else "entier 0..2^31-1 attendu (Studio, store _DEV ou en mémoire, profil chargé)",
+		before = before,
+		welcomed = profile.Data.stats.skiersWelcomed,
+	}
 end
 
 COMMANDS.VillageLotBuy = function(n: unknown, target: unknown): Reply

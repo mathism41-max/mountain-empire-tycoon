@@ -633,6 +633,19 @@ function VillageRules.Effects(vg: number): Effects
 	return effects
 end
 
+-- BEAUTE v0.2 §3 (conseil du village) : beauté encore à gagner par les plaques du village NON achetées (0 : toutes).
+function VillageRules.BeautyLeft(vg: number): number
+	local key = if isInteger(vg, 0, VG_MAX) then vg else 0
+	local mask = VillageRules.Decode(key).mask
+	local left = 0
+	for index, spec in PLATES do
+		if not hasBit(mask, index) then
+			left += spec.beauty or 0
+		end
+	end
+	return left
+end
+
 -- Environnement lu par la simulation : % d'arrivées × (1 + arbre « arrivées du village », déjà plafonné) + lotissements
 -- (`vl`, DEC-068), part des
 -- commerces + arbre « part des boutiques du village » bornée à ShopShareMax, patience du poste de secours.

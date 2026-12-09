@@ -604,6 +604,16 @@ local function placeStorey(session: Session, building: string, storey: Village.V
 			descendant.CanCollide = false
 		end
 	end
+	-- Ré-import Art du 2026-12-09 : la cheminée du rez est cachée avec le toit ; le repère de fumée du rez (lu par
+	-- VillageLifeController sur le modèle du bâtiment) est déplacé sur le repère du même nom du module d'étage (sinon la
+	-- fumée sortirait du toit du module). Repère absent d'un côté : rien ne bouge.
+	for _, name in Village.LevelSmokeMarkers do
+		local own = VillageMarkers.Find(base, name)
+		local moved = VillageMarkers.Find(model, name)
+		if own and moved then
+			own.WorldCFrame = moved.WorldCFrame
+		end
+	end
 	return true
 end
 
@@ -875,10 +885,19 @@ end
 
 -- Beauté du village (§5.3) poussée vers BeautyService (recalcul seulement si elle change).
 -- DEC-087 : + 5 par plaque de niveau possédée, et niveau du meilleur commerce (paliers Superbe / Carte postale).
+-- QA m4 : une plaque de niveau orpheline (sauvegarde corrompue) ne compte pas. BEAUTE v0.2 §3 : beauté encore à gagner
+-- par les plaques du village et par les niveaux (attributs BeautyVillagePlatesLeft / BeautyVillageLevelsLeft, conseil).
 local function pushBeauty(player: Player, vg: number)
 	local data = profileData(player)
 	local vn = if data and typeof(data.vn) == "number" then data.vn else 0
-	local points = VillageRules.Effects(vg).beauty + VillageLevelRules.BeautyPoints(vn)
+	local platesLeft, levelsLeft = VillageRules.BeautyLeft(vg), VillageLevelRules.BeautyLeft(vn)
+	if player:GetAttribute(PATTR.BeautyVillagePlatesLeft) ~= platesLeft then
+		player:SetAttribute(PATTR.BeautyVillagePlatesLeft, platesLeft)
+	end
+	if player:GetAttribute(PATTR.BeautyVillageLevelsLeft) ~= levelsLeft then
+		player:SetAttribute(PATTR.BeautyVillageLevelsLeft, levelsLeft)
+	end
+	local points = VillageRules.Effects(vg).beauty + VillageLevelRules.BeautyPoints(vn, vg)
 	local ok, err = pcall(BeautyService.SetVillageBeauty, player, points, VillageLevelRules.MaxLevel(vg, vn))
 	if not ok then
 		warn(`[Village] Beauté du village non transmise : {err}`)

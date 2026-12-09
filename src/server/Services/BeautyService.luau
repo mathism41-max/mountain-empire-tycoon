@@ -29,6 +29,8 @@
 --   BeautyService.SetVillageBeauty(player, points, level?)  -- VillageService : beauté et meilleur niveau du village
 --   BeautyService.GetTiers(player): { [lieu]: PlaceTier }?  -- DEC-087 : paliers (Types/Beauty)
 --   BeautyService.GetTierPoints(player): { [lieu]: number }? -- DEC-087 : clients en plus sur 100 (VisitorService)
+--   BeautyService.Revision(player): number                  -- QA M4 : compteur de recalculs (cache des plaques Look_*)
+--   BeautyService.LookEffect(player, offer): (lieu, palier) -- QA M4 : lieu de l'objet et palier ouvert par l'achat
 -- Attributs Player : StationBeauty, BeautyBase, BeautyRental, BeautyCafe, BeautyVillage (ClientContract.PlayerAttributes).
 -- Village de montagne (VILLAGE.md §5.3) : BeautyRules.WithVillage ajoute la beauté du village à celle de la station.
 -- DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2, contrat Types/Beauty) : après chaque recalcul, palier de chaque lieu
@@ -38,6 +40,15 @@
 --   sauvegardé (tout se recalcule au chargement). Attributs BeautyTier<Lieu> et BeautyNeed<Lieu> ; ProgressEvent
 --   « BeautyTier » (place, count = palier, points) au GAIN d'un palier en jeu seulement (jamais au premier calcul).
 --   BeautyService.GetTierPoints(player) : clients en plus sur 100 par lieu, lus par VisitorService chaque seconde.
+-- Relecture QA (docs/reports/qa-beaute-village-2026-12-09.md) :
+-- - M1 : aucune bannière tant que la station de la session n'est pas restaurée (BeautyRules.TierSettled : 1re beauté du
+--   village reçue, remontées mesurées, hors quarantaine, ou TierSettleSeconds après ProfileLoaded) ; le calcul qui
+--   pose la base est muet ; un recalcul est programmé à la fin du délai de grâce. L'ordre de démarrage des services
+--   (Lifecycle, alphabétique) n'a donc plus d'effet sur les bannières.
+-- - m1 : attributs BeautyVersion<Lieu> (PlaceTier.version) pour l'aperçu de pose du client.
+-- - M4 : LookEffect (lieu et palier ouvert par une plaque d'apparence, BeautyRules.LookOpens) ; Revision sert de clé
+--   de cache à PadService (attributs LookPlace / LookOpensTier relus seulement après un recalcul).
+-- - v0.2 M3 / M5 : borne du village dans la station et bâtiments attitrés, dans BeautyRules (WithVillage, PlaceOfLook).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -81,6 +92,13 @@ local NEED_ATTRIBUTES: { [string]: string } = table.freeze({
 	Cafe = PATTR.BeautyNeedCafe,
 	Village = PATTR.BeautyNeedVillage,
 })
+-- QA m1 : version du meilleur bâtiment de chaque lieu (village : niveau du meilleur commerce).
+local VERSION_ATTRIBUTES: { [string]: string } = table.freeze({
+	Base = PATTR.BeautyVersionBase,
+	Rental = PATTR.BeautyVersionRental,
+	Cafe = PATTR.BeautyVersionCafe,
+	Village = PATTR.BeautyVersionVillage,
+})
 
 local BeautyService = {}
 
@@ -91,6 +109,9 @@ local villagePoints: { [Player]: number } = {} -- village de montagne (VillageSe
 local villageLevels: { [Player]: number } = {} -- DEC-087 : niveau du meilleur commerce du village (0..3)
 local tiersOf: { [Player]: { [string]: PlaceTier } } = {} -- DEC-087 : paliers de la dernière valeur calculée
 local tierEnvs: { [Player]: { [string]: number } } = {} -- DEC-087 : points par lieu (nil : aucun palier)
+local loadedAt: { [Player]: number } = {} -- QA M1 : os.clock() du chargement du profil
+local settled: { [Player]: boolean } = {} -- QA M1 : base de la session posée (bannières permises ensuite)
+local revisions: { [Player]: number } = {} -- QA M4 : recalculs faits (clé de cache des plaques Look_*)
 
 local function emptyResult(): BeautyResult
 	local places: { [string]: number } = {}
@@ -102,8 +123,9 @@ local function emptyResult(): BeautyResult
 	return { places = places, station = 0, assigned = assigned }
 end
 
--- Lieux existants et décorations, lus dans l'état serveur (jamais dans une requête du client).
-local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRules.PlaceAnchor })
+-- Lieux existants et décorations, lus dans l'état serveur (jamais dans une requête du client). 3e valeur (QA M1) :
+-- remontées du profil pas encore mesurées (vallée pas encore reconstruite).
+local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRules.PlaceAnchor }, number)
 	local decorations: { BeautyRules.DecorInput } = {}
 	local anchors: { BeautyRules.PlaceAnchor } = {}
 	-- Pied des pistes : gare aval du (premier) téléski mesuré, mesurée depuis le point de la zone des bâtiments le
@@ -112,7 +134,11 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 	local index = ValleyService.GetValleyIndex(player)
 	local zones = if index then ValleyService.GetZones(index, "Building") else nil
 	local base: LiftService.LiftSummary? = nil
+	local pending = 0
 	for _, lift in LiftService.Describe(player) or {} do
+		if lift.lengthMeters == nil then
+			pending += 1
+		end
 		if lift.lengthMeters ~= nil and (base == nil or (lift.kind == "TBar" and base.kind ~= "TBar")) then
 			base = lift
 		end
@@ -125,7 +151,7 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 		})
 	end
 	if ConstructionService.IsInMaintenance(player) then
-		return decorations, anchors
+		return decorations, anchors, pending
 	end
 	for _, record in ConstructionService.GetBuildings(player) or {} do
 		local spec = Buildings.Specs[record.kind]
@@ -142,7 +168,7 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 			table.insert(decorations, { kind = record.kind, x = record.x, z = record.z })
 		end
 	end
-	return decorations, anchors
+	return decorations, anchors, pending
 end
 
 local function publish(player: Player, result: BeautyResult)
@@ -161,13 +187,14 @@ local function checkObjectives(player: Player, station: number)
 	end
 end
 
--- DEC-087 : paliers des lieux, attributs (posés seulement s'ils changent), bannière au GAIN d'un palier (jamais au 1er
--- calcul de la session : un chargement ne rejoue pas les bannières).
+-- DEC-087 : paliers des lieux, attributs (posés seulement s'ils changent), bannière au GAIN d'un palier. QA M1 : jamais
+-- avant que la base de la session soit posée (`announce` faux : chargement en cours, BeautyRules.TierSettled).
 local function publishTiers(
 	player: Player,
 	result: BeautyResult,
 	anchors: { BeautyRules.PlaceAnchor },
-	looks: { BeautyRules.LookInput }
+	looks: { BeautyRules.LookInput },
+	announce: boolean
 )
 	local versions = BeautyRules.PlaceVersions(looks, anchors)
 	local tiers = BeautyRules.PlaceTiers(result, versions, villageLevels[player] or 0)
@@ -188,14 +215,17 @@ local function publishTiers(
 		if needAttribute and player:GetAttribute(needAttribute) ~= info.needVersion then
 			player:SetAttribute(needAttribute, info.needVersion)
 		end
-		local old = if before then before[place] else nil
-		if old and info.tier > old.tier then
-			Net.FireClient(
-				Network.Names.ProgressEvent,
-				player,
-				{ kind = "BeautyTier", place = place, count = info.tier, points = info.points }
-			)
+		local versionAttribute = VERSION_ATTRIBUTES[place]
+		if versionAttribute and player:GetAttribute(versionAttribute) ~= info.version then
+			player:SetAttribute(versionAttribute, info.version)
 		end
+	end
+	for _, info in BeautyRules.TierGains(before, tiers, announce) do
+		Net.FireClient(
+			Network.Names.ProgressEvent,
+			player,
+			{ kind = "BeautyTier", place = info.place, count = info.tier, points = info.points }
+		)
 	end
 end
 
@@ -204,24 +234,82 @@ function BeautyService.Recompute(player: Player): BeautyResult?
 	if PlayerDataService.GetProfile(player) == nil or player.Parent ~= Players then
 		return nil
 	end
-	local decorations, anchors = gather(player)
+	local decorations, anchors, pending = gather(player)
 	local profile = PlayerDataService.GetProfile(player)
 	local looks: { BeautyRules.LookInput }? = nil
+	local maintenance = ConstructionService.IsInMaintenance(player)
 	if profile then
 		local data = profile.Data
-		local objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player))
+		local objects = LookRules.ObjectsOf(data.station, maintenance)
 		looks = LookRules.BeautyItems(data.upgrades, objects)
 	end
 	local result = BeautyRules.WithVillage(BeautyRules.Compute(decorations, anchors, nil, looks), villagePoints[player])
 	local previous = results[player]
 	results[player] = result
+	revisions[player] = (revisions[player] or 0) + 1
 	publish(player, result)
-	publishTiers(player, result, anchors, looks or {})
+	-- QA M1 : bannières seulement si la base était posée AVANT ce calcul ; le calcul qui la pose est muet.
+	local wasSettled = settled[player] == true
+	publishTiers(player, result, anchors, looks or {}, wasSettled)
+	if not wasSettled then
+		local at = loadedAt[player]
+		local elapsed = if at then os.clock() - at else 0
+		local ready = BeautyRules.TierSettled({
+			villageKnown = villagePoints[player] ~= nil,
+			liftsPending = pending,
+			maintenance = maintenance,
+			elapsed = elapsed,
+		})
+		if ready then
+			settled[player] = true
+		end
+	end
 	if previous == nil or previous.station ~= result.station then
 		BeautyService.BeautyChanged:Fire(player, result.station)
 	end
 	checkObjectives(player, result.station)
 	return result
+end
+
+-- QA M4 : nombre de recalculs faits pour ce joueur (0 avant le 1er) : clé de cache des attributs des plaques Look_*.
+function BeautyService.Revision(player: Player): number
+	return revisions[player] or 0
+end
+
+-- QA M4 : (lieu de l'objet de la plaque ou "", palier ouvert par l'achat ou 0) pour une plaque d'apparence. Calcul
+-- serveur sur la station sauvegardée, avec la version de la plaque en plus (LookRules.WithVersion) ; le profil n'est
+-- pas modifié. Affichage seulement (attributs LookPlace / LookOpensTier posés par PadService).
+function BeautyService.LookEffect(player: Player, offer: LookRules.LookOffer): (string, number)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or player.Parent ~= Players then
+		return "", 0
+	end
+	local data = profile.Data
+	local decorations, anchors = gather(player)
+	local objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player))
+	local before = LookRules.BeautyItems(data.upgrades, objects)
+	local after = LookRules.BeautyItems(LookRules.WithVersion(data.upgrades, offer.key, offer.version), objects)
+	local position = LookRules.OfferPosition(offer)
+	local home: string? = nil
+	if position then
+		home = BeautyRules.PlaceOfLook({
+			key = offer.key,
+			position = position,
+			points = 0,
+			building = offer.target.scope ~= "Genre",
+			target = offer.target.id,
+		}, anchors)
+	end
+	local place, tier = BeautyRules.LookOpens({
+		decorations = decorations,
+		anchors = anchors,
+		before = before,
+		after = after,
+		village = villagePoints[player],
+		villageLevel = villageLevels[player],
+		home = home,
+	})
+	return place or "", tier
 end
 
 -- DEC-087 : paliers de chaque lieu (dernière valeur calculée ; nil avant le 1er calcul).
@@ -279,19 +367,31 @@ function BeautyService.Init() end
 function BeautyService.Start()
 	ConstructionService.BuildingsChanged:Connect(safeRecompute)
 	LiftService.LiftsChanged:Connect(safeRecompute)
-	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+	-- QA M1 : début de session ; un recalcul à la fin du délai de grâce pose la base (muet) si rien ne l'a posée avant.
+	local function beginSession(player: Player)
+		loadedAt[player] = os.clock()
+		settled[player] = nil
 		safeRecompute(player)
-	end)
+		task.delay(BeautyRules.TierSettleSeconds + 0.5, function()
+			if player.Parent == Players and settled[player] == nil then
+				safeRecompute(player)
+			end
+		end)
+	end
+	PlayerDataService.ProfileLoaded:Connect(beginSession)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		results[player] = nil
 		villagePoints[player] = nil
 		villageLevels[player] = nil
 		tiersOf[player] = nil
 		tierEnvs[player] = nil
+		loadedAt[player] = nil
+		settled[player] = nil
+		revisions[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		if PlayerDataService.GetProfile(player) then
-			safeRecompute(player)
+			beginSession(player)
 		end
 	end
 end
