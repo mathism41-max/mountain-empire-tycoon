@@ -1,0 +1,18 @@
+{
+ "name": "MET_Prop_CrateStack_A",
+ "triangles": 1979,
+ "parts": {
+  "MET_Prop_CrateStack_A_Scan": 1819,
+  "MET_Prop_CrateStack_A_Snow": 160
+ },
+ "size_studio": [
+  6.93,
+  3.32,
+  4.1
+ ],
+ "colliders": [
+  "Crates",
+  "Barrel"
+ ],
+ "date": "2026-12-09"
+}

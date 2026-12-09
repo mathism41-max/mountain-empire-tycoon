@@ -17,3 +17,10 @@ Thumbs.db
 desktop.ini
 .DS_Store
 __pycache__/
+# Ressources tierces brutes (≈ 66 Mo, retéléchargeables par tools/blender/fetch_thirdparty_cc0.py) : seules les licences sont versionnées
+/assets/thirdparty/**
+!/assets/thirdparty/**/
+!/assets/thirdparty/LICENSES.md
+!/assets/thirdparty/fetch_log.json
+!/assets/thirdparty/**/License.txt
+!/assets/thirdparty/**/polyhaven_info.json

@@ -1,0 +1,147 @@
+{
+ "date": "2026-12-09",
+ "shift_y_m": 0.3046,
+ "groomer_tris": 7662,
+ "kit_tris": {
+  "MET_GroomerKit_TrackCleats": 622,
+  "MET_GroomerKit_TillerFast": 524,
+  "MET_GroomerKit_V8Exhaust": 476,
+  "MET_GroomerKit_BladeWide": 664,
+  "MET_GroomerKit_TillerWings": 872,
+  "MET_GroomerKit_FinisherWide": 656,
+  "MET_GroomerKit_CabHeated": 412,
+  "MET_GroomerKit_CabPanorama": 208
+ },
+ "full": 11968,
+ "compat": {
+  "MET_Tree_GroomerWinch": [],
+  "MET_Tree_Beacon": []
+ },
+ "texture": {
+  "diff": "assets/textures/met/groom_tracks/groom_tracks_diff_1k_met.png",
+  "nor_gl": "assets/textures/met/groom_tracks/groom_tracks_nor_gl_1k_met.png",
+  "rough": "assets/textures/met/groom_tracks/groom_tracks_rough_1k_met.png"
+ },
+ "models": {
+  "MET_GroomerKit_TrackCleats": {
+   "size_studio": [
+    13.6,
+    3.47,
+    25.54
+   ],
+   "tris": 622,
+   "parts": 2,
+   "fbx": "assets/models/groomer_kit/track_cleats.fbx"
+  },
+  "MET_GroomerKit_TillerFast": {
+   "size_studio": [
+    13.6,
+    5.87,
+    31.83
+   ],
+   "tris": 524,
+   "parts": 5,
+   "fbx": "assets/models/groomer_kit/tiller_fast.fbx"
+  },
+  "MET_GroomerKit_V8Exhaust": {
+   "size_studio": [
+    13.6,
+    10.6,
+    25.54
+   ],
+   "tris": 476,
+   "parts": 4,
+   "fbx": "assets/models/groomer_kit/v8_exhaust.fbx"
+  },
+  "MET_GroomerKit_BladeWide": {
+   "size_studio": [
+    16.17,
+    4.61,
+    26.91
+   ],
+   "tris": 664,
+   "parts": 5,
+   "fbx": "assets/models/groomer_kit/blade_wide.fbx"
+  },
+  "MET_GroomerKit_TillerWings": {
+   "size_studio": [
+    22.0,
+    3.09,
+    25.54
+   ],
+   "tris": 872,
+   "parts": 9,
+   "fbx": "assets/models/groomer_kit/tiller_wings.fbx"
+  },
+  "MET_GroomerKit_FinisherWide": {
+   "size_studio": [
+    21.86,
+    2.28,
+    26.72
+   ],
+   "tris": 656,
+   "parts": 11,
+   "fbx": "assets/models/groomer_kit/finisher_wide.fbx"
+  },
+  "MET_GroomerKit_CabHeated": {
+   "size_studio": [
+    13.6,
+    13.78,
+    25.54
+   ],
+   "tris": 412,
+   "parts": 10,
+   "fbx": "assets/models/groomer_kit/cab_heated.fbx"
+  },
+  "MET_GroomerKit_CabPanorama": {
+   "size_studio": [
+    13.6,
+    11.25,
+    25.54
+   ],
+   "tris": 208,
+   "parts": 5,
+   "fbx": "assets/models/groomer_kit/cab_panorama.fbx"
+  },
+  "MET_GroomerKit_Tracks_W16": {
+   "size_studio": [
+    15.95,
+    0.23,
+    16.0
+   ],
+   "tris": 74,
+   "parts": 2,
+   "fbx": "assets/models/groomer_kit/tracks_w16.fbx"
+  },
+  "MET_GroomerKit_Tracks_W19": {
+   "size_studio": [
+    18.95,
+    0.23,
+    16.0
+   ],
+   "tris": 74,
+   "parts": 2,
+   "fbx": "assets/models/groomer_kit/tracks_w19.fbx"
+  },
+  "MET_GroomerKit_Tracks_W22": {
+   "size_studio": [
+    21.95,
+    0.23,
+    16.0
+   ],
+   "tris": 74,
+   "parts": 2,
+   "fbx": "assets/models/groomer_kit/tracks_w22.fbx"
+  },
+  "MET_GroomerKit_Tracks_W25": {
+   "size_studio": [
+    24.95,
+    0.23,
+    16.0
+   ],
+   "tris": 74,
+   "parts": 2,
+   "fbx": "assets/models/groomer_kit/tracks_w25.fbx"
+  }
+ }
+}

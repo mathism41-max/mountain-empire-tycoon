@@ -1,0 +1,30 @@
+{
+ "name": "MET_GroomerKit_CabPanorama",
+ "triangles": 208,
+ "parts": {
+  "MET_GroomerKit_CabPanorama_Anchor": 8,
+  "MET_GroomerKit_CabPanorama_GlassDark": 12,
+  "MET_GroomerKit_CabPanorama_Iron": 60,
+  "MET_GroomerKit_CabPanorama_Leds_Iron": 92,
+  "MET_GroomerKit_CabPanorama_Leds_LedWhite": 36
+ },
+ "size_studio": [
+  13.6,
+  11.25,
+  25.54
+ ],
+ "markers": {
+  "LedBar": [
+   0.0,
+   11.107,
+   -8.945
+  ],
+  "RearLeds": [
+   0.0,
+   10.214,
+   -2.659
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

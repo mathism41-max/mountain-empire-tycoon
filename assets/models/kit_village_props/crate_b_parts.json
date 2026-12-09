@@ -1,0 +1,17 @@
+{
+ "name": "MET_Prop_Crate_B",
+ "triangles": 499,
+ "parts": {
+  "MET_Prop_Crate_B_Scan": 419,
+  "MET_Prop_Crate_B_Snow": 80
+ },
+ "size_studio": [
+  1.89,
+  1.8,
+  4.15
+ ],
+ "colliders": [
+  "Crate"
+ ],
+ "date": "2026-12-09"
+}

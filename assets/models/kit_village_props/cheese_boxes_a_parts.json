@@ -1,0 +1,17 @@
+{
+ "name": "MET_Prop_CheeseBoxes_A",
+ "triangles": 404,
+ "parts": {
+  "MET_Prop_CheeseBoxes_A_Scan": 360,
+  "MET_Prop_CheeseBoxes_A_WoodLight": 44
+ },
+ "size_studio": [
+  1.21,
+  0.81,
+  0.73
+ ],
+ "colliders": [
+  "Stack"
+ ],
+ "date": "2026-12-09"
+}
