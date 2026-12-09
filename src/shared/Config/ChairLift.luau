@@ -1,0 +1,106 @@
+--!strict
+-- ChairLift (Config) : réglages du télésiège 4 places animé (kit MET_KitChair_* du lot H, DEC-099) : noms des modèles par apparence, géométrie du câble, espacement des sièges, places assises, distances de détail, embarquement des joueurs. Propriétaire : lead-luau-developer.
+-- Valeurs d'AFFICHAGE et de géométrie seulement : la vitesse de jeu vient de Config/EconomyAlpha.Chair (SpeedMps) par
+-- Utilities/VisitorRules.ChairRideSeconds (LiftService publie la vitesse réelle de la ligne, attribut ChairSpeed).
+-- Repères du kit (docs/reports/import-kit-chair-2026-12-09.md, « Contrat avec le code ») : câbles à ±5 studs, câble à
+-- 9,70 studs dans les gares et à 20 studs sur les pylônes, pince 8,50 studs au-dessus du repose-pieds (GripDrop),
+-- places Seat_1..4 à (±2,85 / ±0,95 ; 1,90 ; -0,10), embarquement Board (5 ; 1 ; -0,5) en gare aval, débarquement
+-- Unload (5 ; 1 ; -1) en gare amont, regard +X.
+
+export type ChairLiftConfig = {
+	AssetsFolder: string,
+	-- Apparence (LookRules : 1 = blocs, 2 = bois, 3 = réaliste) -> nom du modèle dans MET_Assets.<AssetsFolder>.
+	Seats: { [number]: string },
+	StationsBottom: { [number]: string },
+	StationsTop: { [number]: string },
+	Pylons: { [number]: string },
+	CableOffset: number, -- studs : demi-écart des câbles (= rayon des poulies)
+	StationCableHeight: number, -- studs au-dessus du sol des gares
+	PylonCableHeight: number, -- studs au-dessus du sol des pylônes
+	GripDrop: number, -- studs : pince -> repose-pieds (pivot du siège)
+	SeatSpacing: number, -- studs entre deux sièges (cible ; arrondi pour boucler juste)
+	BoardAlong: number, -- studs après le début de la montée (repère Board)
+	UnloadAlong: number, -- studs après la fin de la montée (repère Unload, dans le virage de la poulie amont)
+	SpeedRange: { min: number, max: number }, -- studs/s : bornes de la vitesse publiée (sécurité d'affichage)
+	SeatPlaces: { Vector3 }, -- places Seat_1..4 (repère du pivot du siège)
+	-- Garde-corps (siège réaliste) : ouvert en gare, fermé sur la ligne.
+	BarOpenDeg: number,
+	BarStationStuds: number, -- zone « gare » autour de chaque poulie (studs, en plus du demi-tour)
+	BarRampStuds: number,
+	-- Détail par distance de la caméra (budget PS5) : proche = chaque image ; moyen = MidHz par seconde ; au-delà de
+	-- FarStuds : siège retiré du monde. Ligne entière ignorée si la caméra est à plus de FarStuds de tous ses appuis.
+	NearStuds: number,
+	FarStuds: number,
+	MidHz: number,
+	ShadowStuds: number, -- ombre portée seulement en deçà
+	BoltCount: number, -- boulons tournants posés sur chaque poulie (rotation visible)
+	-- Joueurs (ChairRideService / ChairRideController).
+	BoardRadius: number, -- studs (plan) autour du point d'embarquement : le client demande à monter
+	BoardDwell: number, -- s immobile dans la zone avant la demande
+	BoardReach: number, -- studs : contrôle du serveur (personnage <-> point d'embarquement)
+	BoardLead: number, -- s : le siège attribué arrive au plus tôt après ce délai
+	RideGrace: number, -- s : l'attribution est retirée par le serveur après l'arrivée + ce délai
+	PlayerPlaces: { number }, -- ordre des places données aux joueurs (les visiteurs prennent les autres)
+	RootAboveSeat: number, -- studs : racine du personnage assis au-dessus de la place (à régler en Play)
+	UnloadStep: number, -- studs : pas latéral au débarquement (regard +X de la gare amont)
+}
+
+local ChairLift: ChairLiftConfig = table.freeze({
+	AssetsFolder = "KitChair",
+	Seats = table.freeze({
+		[1] = "MET_KitChair_Seat_A_Look1",
+		[2] = "MET_KitChair_Seat_A_Look2",
+		[3] = "MET_KitChair_Seat_A",
+	}),
+	StationsBottom = table.freeze({
+		[1] = "MET_KitChair_StationBottom_A_Look1",
+		[2] = "MET_KitChair_StationBottom_A_Look2",
+		[3] = "MET_KitChair_StationBottom_A",
+	}),
+	StationsTop = table.freeze({
+		[1] = "MET_KitChair_StationTop_A_Look1",
+		[2] = "MET_KitChair_StationTop_A_Look2",
+		[3] = "MET_KitChair_StationTop_A",
+	}),
+	Pylons = table.freeze({
+		[1] = "MET_KitChair_Pylon_A_Look1",
+		[2] = "MET_KitChair_Pylon_A_Look2",
+		[3] = "MET_KitChair_Pylon_A",
+	}),
+	CableOffset = 5,
+	StationCableHeight = 9.7,
+	PylonCableHeight = 20,
+	GripDrop = 8.5,
+	SeatSpacing = 40,
+	BoardAlong = 0.5,
+	UnloadAlong = 1,
+	SpeedRange = table.freeze({ min = 4, max = 30 }),
+	SeatPlaces = table.freeze({
+		Vector3.new(-2.85, 1.9, -0.1),
+		Vector3.new(-0.95, 1.9, -0.1),
+		Vector3.new(0.95, 1.9, -0.1),
+		Vector3.new(2.85, 1.9, -0.1),
+	}),
+	BarOpenDeg = 100,
+	BarStationStuds = 10,
+	BarRampStuds = 8,
+	NearStuds = 320,
+	FarStuds = 750,
+	MidHz = 4,
+	ShadowStuds = 160,
+	BoltCount = 8,
+	BoardRadius = 4,
+	BoardDwell = 0.4,
+	BoardReach = 9,
+	BoardLead = 1,
+	RideGrace = 3,
+	PlayerPlaces = table.freeze({ 4, 3, 2, 1 }),
+	RootAboveSeat = 1.6,
+	UnloadStep = 4,
+})
+
+assert(ChairLift.SeatSpacing > 0 and ChairLift.CableOffset > 0, "[Config.ChairLift] géométrie")
+assert(#ChairLift.SeatPlaces == 4 and #ChairLift.PlayerPlaces == 4, "[Config.ChairLift] 4 places")
+assert(ChairLift.NearStuds < ChairLift.FarStuds and ChairLift.MidHz > 0, "[Config.ChairLift] détail")
+
+return ChairLift

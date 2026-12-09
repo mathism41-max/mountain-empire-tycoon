@@ -261,6 +261,15 @@ local PlayerAttributes = table.freeze({
 	ModelsUnlocked = "ModelsUnlocked", -- string : ids débloqués séparés par « , »
 	ModelsSeen = "ModelsSeen", -- string : ids déjà annoncés (champ `mu`) séparés par « , »
 	ModelCooldownEnds = "ModelCooldownEnds", -- number : Workspace:GetServerTimeNow() de fin d'attente (0 = aucune)
+	-- DEC-099 (télésiège animé, Services/ChairRideService ; lecture : Controllers/ChairRideController et, pour les places
+	-- prises, ChairLiftController / VisitorController). string : siège attribué au joueur,
+	-- « <OwnerUserId>|<LiftId>|<siège k>|<place 1..4>|<heure d'embarquement (serveur)>|<heure d'arrivée> » ; absent :
+	-- pas sur le télésiège. Lecture seule : le serveur décide, le client ne fait qu'asseoir son personnage.
+	ChairRide = "ChairRide",
+	-- DEC-099, compagnons (Services/CompanionService ; lecture : Controllers/CompanionController). string : nom du modèle
+	-- du compagnon qui suit ce joueur (Config/Companions.Models) ; absent : aucun. Posé seulement si Features.Companions
+	-- est allumé, ou par la dérogation Studio « CompanionsOn » de MET_Debug.
+	Companion = "Companion",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -427,6 +436,12 @@ local LiftAttributes = table.freeze({
 	Colors = "Colors", -- string : « c1,c2,c3 » (phase 3, tranche B : couleurs des gares, CustomizeRules)
 	-- Alpha, lot 2 : genre de remontée, "TBar" (téléski) | "Chair" (télésiège). Absent sur un ancien serveur : "TBar".
 	LiftKind = "LiftKind",
+	-- DEC-099, télésiège animé (TrackModels.CreateLift, LiftService ; lu par Utilities/ChairCycle côté client et serveur).
+	-- Aucune position de siège n'est répliquée : chaque client calcule la boucle depuis ces attributs et l'heure du serveur.
+	ChairPath = "ChairPath", -- string : appuis du câble (monde, « x,y,z;… », ChairCycle.EncodePath), gare aval d'abord
+	ChairOffset = "ChairOffset", -- number : demi-écart des câbles (studs) = rayon des poulies
+	ChairSpeed = "ChairSpeed", -- number : vitesse du câble (studs/s), calée sur la montée des visiteurs
+	LookVersion = "LookVersion", -- number : apparence 1..3 (LookRules : blocs, bois, réaliste) des gares et des sièges
 })
 
 -- Vestiges d'Émile : Model Station/Heritage/Heritage_<Id> (HeritageService), un par vestige non dégagé. Lecture seule
@@ -462,6 +477,8 @@ local GroomerAttributes = table.freeze({
 -- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
 local GROOMER_TAG = "MET_Groomer"
+-- DEC-099 : tag CollectionService du Model d'un télésiège (LiftService) : sièges animés et embarquement des joueurs.
+local CHAIR_LIFT_TAG = "MET_ChairLift"
 
 -- Motoneige en route (Model Station/Rides/Snowmobile_<UserId>, SnowmobileService ; tag Types/Ride.Tag, diffusion
 -- atomique). Visuel seulement : chaque client en montre une copie lissée (SnowmobileController).
@@ -695,4 +712,5 @@ return table.freeze({
 	VillageAttributes = VillageAttributes,
 	SkillObjectAttributes = SkillObjectAttributes,
 	GroomerTag = GROOMER_TAG,
+	ChairLiftTag = CHAIR_LIFT_TAG,
 })

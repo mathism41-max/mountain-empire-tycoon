@@ -46,6 +46,12 @@
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
 --   LiftService.GetModel(player, id): Model?  -- modèle d'une remontée de SA station (UpgradeService : attribut Steps)
+--   LiftService.RefreshLook(player, id): (boolean, ActionError?)  -- DEC-099 : modèle refait à son apparence (LookService)
+-- DEC-099 (télésiège animé) : le télésiège prend le kit MET_KitChair_* de son apparence (LookRules : 1 blocs, 2 bois,
+-- 3 réaliste ; greybox si le kit manque), sans aucun siège côté serveur. Le Model porte la ligne (ChairPath, ChairOffset,
+-- TrackModels), la vitesse du câble (ChairSpeed, calée sur VisitorRules.ChairRideSeconds) et le tag ChairLiftTag :
+-- chaque client fait défiler les sièges sur l'horloge du serveur (ChairLiftController, Utilities/ChairCycle) ;
+-- ChairRideService y assoit les joueurs.
 --   LiftService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
@@ -56,6 +62,7 @@
 -- MET_Debug (LiftService.Place) garde la pose libre (Studio) pour le téléski ; le télésiège est TOUJOURS posé sur la
 -- ligne EmileChair (mission 2.1, DEC-098, point 6.8 : un seul, jamais ailleurs ; Utilities/ChairLine).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -70,7 +77,11 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
+local ChairCycle = require(Shared.Utilities.ChairCycle)
+local ChairLift = require(Shared.Config.ChairLift)
 local ChairLine = require(Shared.Utilities.ChairLine)
+local LookRules = require(Shared.Utilities.LookRules)
+local VisitorRules = require(Shared.Utilities.VisitorRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local Snowball = require(Shared.Config.Snowball)
@@ -168,6 +179,34 @@ local function applyLevel(model: Model, index: number, record: LiftRecord, metri
 	BuildingModels.AddLevelBadge(model, record.level, at)
 end
 
+-- DEC-099 : apparence du télésiège (LookRules : 1 + pastilles « Look » de l'objet ; 1 = blocs, 2 = bois, 3 = réaliste).
+local function chairLook(player: Player, record: LiftRecord): number
+	local profile = PlayerDataService.GetProfile(player)
+	local version = if profile then LookRules.BuildingVersion(profile.Data.upgrades, record.kind, record.id) else nil
+	return math.clamp(version or 1, 1, LookRules.MaxVersion)
+end
+
+-- DEC-099 : vitesse du câble calée sur la montée des visiteurs (VisitorRules.ChairRideSeconds, même longueur que la
+-- simulation) : un visiteur assis arrive en haut quand le serveur le fait descendre. Bornée (Config/ChairLift.SpeedRange).
+-- Tag ChairLiftTag : sièges animés (ChairLiftController) et embarquement des joueurs (ChairRideService).
+local function publishChair(model: Model, metrics: LiftMetrics)
+	local supports = TrackModels.ChairSupports(model)
+	local offset = model:GetAttribute(LATTR.ChairOffset)
+	local loop = if supports and typeof(offset) == "number"
+		then ChairCycle.Build(supports, offset, 1, ChairLift.SeatSpacing, ChairLift.BoardAlong, ChairLift.UnloadAlong)
+		else nil
+	if loop == nil then
+		countAnomaly("chairLineInvalid")
+		warn(`[Lift] Ligne du télésiège illisible ({model.Name}) : sièges non animés`)
+		return
+	end
+	local seconds = VisitorRules.ChairRideSeconds(metrics.lengthMeters)
+	local range = ChairLift.SpeedRange
+	local speed = math.clamp((loop.unloadS - loop.boardS) / math.max(1, seconds), range.min, range.max)
+	model:SetAttribute(LATTR.ChairSpeed, math.round(speed * 1000) / 1000)
+	CollectionService:AddTag(model, ClientContract.ChairLiftTag)
+end
+
 local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -198,6 +237,7 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		bottomLow = bottomLow,
 		topLow = topLow,
 		chair = record.kind == "Chair",
+		look = if record.kind == "Chair" then chairLook(player, record) else nil,
 	})
 	model.Name = `Lift_{record.id}`
 	model:SetAttribute(LATTR.LiftId, record.id)
@@ -217,6 +257,9 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	)
 	BuildingModels.ApplyColors(model, record.colors)
 	applyLevel(model, index, record, metrics)
+	if record.kind == "Chair" then
+		publishChair(model, metrics)
+	end
 	-- File d'attente au pied de la remontée : sans boules de neige (QA M4, §16.5.6). Boîte de LiftQueueSize centrée un
 	-- peu en aval de la gare de départ, dans l'axe de la ligne (aucune pièce ajoutée au modèle).
 	local queue = Snowball.LiftQueueSize
@@ -533,6 +576,39 @@ function LiftService.Describe(player: Player): { LiftSummary }?
 		})
 	end
 	return list
+end
+
+-- DEC-099 (LookService, plaque d'apparence du télésiège) : modèle refait à sa version actuelle (gares, pylônes, sièges
+-- du kit de cette apparence). Refus : NotOwner, Maintenance, Invalid (identifiant inconnu ou sans modèle).
+function LiftService.RefreshLook(player: Player, id: number): (boolean, ActionError?)
+	local profile = PlayerDataService.GetProfile(player)
+	local index, state = ownValley(player)
+	if profile == nil or index == nil or state == nil then
+		return false, "NotOwner"
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance"
+	end
+	local record: LiftRecord? = nil
+	for _, candidate in profile.Data.station.lifts do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	local old = if record then state.models[record.id] else nil
+	local metrics = if record then state.metrics[record.id] else nil
+	if record == nil or old == nil or metrics == nil then
+		return false, "Invalid"
+	end
+	local fresh = spawnModel(player, index, record, metrics)
+	if fresh == nil then
+		return false, "Invalid"
+	end
+	old:Destroy()
+	state.models[record.id] = fresh
+	LiftService.LiftsChanged:Fire(player)
+	return true, nil
 end
 
 -- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).
