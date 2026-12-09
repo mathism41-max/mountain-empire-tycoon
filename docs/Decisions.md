@@ -698,3 +698,17 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - Suite : l'économie écrit la liste v6 complète (nombres par rareté, chances du givré, du diamant givré et des objets secrets), la simule, puis la présente au créateur avant l'étape 3 (l'ouverture du coffre).
 20. Capacité pour chaque objet à partir d'Épique (créateur, 2026-12-09 12:35 UTC) : **chaque objet Épique, Légendaire, Mythique et Divin a une capacité en plus de son apparence**, quelle que soit sa catégorie (tenues, décor, monuments, effets, émotes…). Les capacités sont plus fortes à mesure que la rareté monte. Elles respectent la voie B (point 14) : seulement hors course, et jamais d'effet sur l'argent, la recette, la réputation ni l'XP. Les Communs et les Rares n'ont pas de capacité, sauf les trois validés au point 15 : la luge (+5 %), la marmotte (elle rapporte les boules) et le lagopède (il suit et réagit). Exception tranchée par le Studio Director le 2026-12-09, car le créateur avait parlé de « à partir d'Épique » sans retirer ce qu'il avait validé. Consigne transmise à l'économie pour la liste v6.
 21. La liste v6 est écrite (`ECONOMIE_BOUTIQUE_V2.md` §17, commit bad6172, simulation à 24 contrôles sur 24). Elle compte 106 objets : 30 Communs, 24 Rares, 18 Épiques, 16 Légendaires, 12 Mythiques et 6 Divines, plus 4 Limited et 3 objets secrets. Les chances sont de 2 % pour le givré, 1 sur 1 000 des Légendaires ou mieux pour le diamant givré, et environ 1 objet secret par an pour un joueur très actif. Les quêtes de la semaine donnent de meilleurs coffres : la Moyenne un coffre du sommet, la Difficile un coffre de l'aurore. Le joueur régulier peut ainsi tout avoir en environ 47 semaines. La liste a été présentée au créateur dans le doc « Liste v6 des objets de coffre ». Une question reste ouverte : la clé de glace, variante A ou B (B est recommandée). Aucune valeur de Config ne sera reportée avant son accord.
+
+### DEC-098 : réponses aux 3 questions de MODELES_STATION.md (créateur, 2026-12-09 12:58 UTC, « 1. Oui 2. Ton conseil 3. Oui on le fait »)
+- **Q1 : oui.** On ajoute des quartiers dans le bas de la vallée, sous la voie ferrée, et sur les bords du village. Le terrain est remodelé une seule fois, ce qui veut dire régénérer la carte. La station monte jusqu'à environ 180 emplacements de décor.
+- **Q2 : conseil suivi.** Le bouton « Retoucher les virages » n'est pas gardé au lancement : chaque modèle suit ses tracés. On le rouvrira si des joueurs le demandent.
+- **Q3 : oui.** Des paliers 6 à 10, un quartier de renommée de 8 maisons sort de la neige à chaque palier, gratuit et sans effet sur l'argent, soit 40 maisons en tout. C'est valable sous réserve d'une mesure de performance sur PS5 ; sinon, les maisons lointaines seront simplifiées.
+- Décidé par le Studio Director :
+  - les décors de base gardent leurs prix actuels ;
+  - un objet de coffre posé donne exactement la beauté de sa base (voie B).
+- MODELES_STATION.md passe de v0.1 à **validé**. Ordre de la suite :
+  1. ui-ux co-écrit le menu Bâtir · Décor · Modèles ;
+  2. le Lead écrit les contrats (`StationModelSpec`, `DecorSlotType`), le ConstructionService et la migration ;
+  3. l'Art fait les 10 plans vus de dessus et les kits d'emplacements ;
+  4. la narration refait le plan K3 et écrit les 7 pages du carnet.
+
