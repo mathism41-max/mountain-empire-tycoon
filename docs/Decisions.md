@@ -1135,3 +1135,8 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 3. **Un petit rappel « Demain : … »** affiché en douceur vers la fin d'une longue séance (après 25 min, une seule fois). Il touche aussi ceux qui partiront par le menu Roblox.
 
 **Calendrier** : rien n'est codé avant la cinématique. Tout est à intégrer au plan des 30 à 60 premières minutes et à l'étude des profils.
+- **Point 18 corrigé par le créateur (21:13, heure de Mathis)** : il remplace le « fonctionnement proposé » ci-dessus.
+  - Pas de bouton « Fin de séance » ni « Quitter » propre au jeu, et pas de bilan de séance.
+  - Au retour, la carte « Bon retour » (déjà existante) affiche seulement les gains faits pendant l'absence.
+  - Elle affiche en plus **une amélioration à faire** : la prochaine action conseillée (plaque, embauche, amélioration, étape de quête). Le joueur sait ainsi tout de suite quoi faire en revenant. Pas de pas au sol ni de guidage.
+  - Le rappel « Demain : … » (19) reste.
