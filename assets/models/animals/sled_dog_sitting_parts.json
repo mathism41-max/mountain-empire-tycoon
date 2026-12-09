@@ -1,0 +1,27 @@
+{
+ "name": "MET_Animal_SledDog_Sitting",
+ "triangles": 783,
+ "parts": {
+  "MET_Animal_SledDog_Sitting_Anchor": 8,
+  "MET_Animal_SledDog_Sitting_DogCoat": 252,
+  "MET_Animal_SledDog_Sitting_DogLight": 334,
+  "MET_Animal_SledDog_Sitting_DogNose": 120,
+  "MET_Animal_SledDog_Sitting_Fabric": 69
+ },
+ "size_studio": [
+  1.74,
+  2.87,
+  2.46
+ ],
+ "markers": {
+  "Head": [
+   0.0,
+   2.36,
+   -0.6
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

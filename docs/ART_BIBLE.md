@@ -832,3 +832,19 @@ Rare = **un accessoire en plus** (§47.3). Script `tools/blender/model_catalog_r
 | `JacketNight`, `SweaterNordic` | vêtements classiques : **en attente du gabarit officiel** Roblox | — |
 
 - **Nouvelles clés** : `Curtain`, `IceLight` ; `Leather`, `Brass`, `Rope` reprises.
+
+## 53. Chiens de traîneau du Refuge de la forêt (DEC-092, DEC-088, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/blender/model_sled_dogs.py` (bibliothèque `tools/blender/dog_kit.py`), fiche `docs/reports/import-sled-dogs-2026-12-09.md`, planches `assets/models/animals/sled_dogs_sheet.png`, `sled_dogs_robes.png`, `sled_dogs_chenil.png`. Modélisés par l'Art, aucune ressource extérieure.
+
+| Modèle | Pose | Size Studio (studs) | Triangles |
+|---|---|---|---|
+| `MET_Animal_SledDog_Lying` | couché (sphinx, tête levée) | 1,65 × 1,88 × 3,34 | 790 |
+| `MET_Animal_SledDog_Sitting` | assis | 1,74 × 2,87 × 2,46 | 783 |
+| `MET_Animal_SledDog_Standing` | debout, harnais facultatif (groupe `Harness`, caché par défaut ; repère `Tug`) | 0,89 × 2,59 × 3,59 | 1 009 |
+
+- **Chien nordique stylisé** (façon husky, aucune race ni marque copiée) : 1,75 stud au garrot (0,49 m, un tiers de l'avatar), oreilles dressées, queue en panache, masque clair, collier rouge signalétique.
+- **Méthode des formes organiques** (réutilisable pour d'autres animaux) : ellipsoïdes et chapelets de boules → metaball (surfaces fondues) → Decimate symétrique au budget (corps ≈ 560 triangles) → robe en 2 MeshParts par règle de dominance (dos sombre, ventre, pattes et masque clairs) → **normales personnalisées du corps entier** sur les deux pièces (ombrage continu à la frontière des couleurs, aucune arête vive) → collier et harnais en **coques** (tranche du corps coupée net, poussée de 0,03 à 0,05 stud). Yeux et truffe posés sur la surface par BVH.
+- **Robes par le code** (une couleur de `DogCoat` par chien, aucun nouveau modèle) : gris loup #5A6068, noir et blanc #2E3136, cuivre #8A5333, sable #8C7A63 ; `DogLight` crème #EEE9E0 ; `DogNose` #1E1B1A.
+- Repères `Dog_1` à `Dog_8` du chenil **déplacés** (model_refuge_foret.py) : 4 devant les portes, 4 entre la ligne d'attache et les niches tournés vers le traîneau ; aucun chien ne traverse une niche, un piquet, une gamelle ni la corde.
+- **Nouvelles clés** (finition, table `EXTRA`) : `DogCoat`, `DogLight`, `DogNose` ; `Fabric`, `Brass` reprises.
+- Statiques : une animation squelettique (galop) serait souhaitable pour l'attelage de la balade ; proposition dans la fiche, à décider.
