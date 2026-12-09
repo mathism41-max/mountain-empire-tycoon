@@ -121,3 +121,5 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 113_telepherique-3-paliers.jpg | Téléphérique, 3 paliers | Palier 1 déjà en teintes bois |
 | 114_tapis-roulant-3-paliers.jpg | Tapis roulant débutants, 3 paliers | Palier 1 déjà en teintes bois |
 | 115_portique-depart-pistes-3-paliers.jpg | Portique de départ des pistes, 3 paliers | **Au bout d'une file d'attente réaliste (poteaux rouges et cordons), le client paie au portique (DEC-078)** |
+| 116_plaque-achat-palier3-seulement.jpg | Plaque d'achat au sol, 3 paliers | **Pas de paliers : la version du palier 3 (sculptée, laiton, lanternes) dès le début du jeu, prix en € (DEC-079). Ignorer la ligne lumineuse : on garde les pas au sol déjà en place** |
+| 117_moniteur-de-ski.jpg | Moniteur de ski (PNJ), 4 vues et expressions | Modèle pour habiller le PNJ avec des vêtements du catalogue Roblox (DEC-079). Écusson : montagne seule, sans nom de marque (DEC-050) |

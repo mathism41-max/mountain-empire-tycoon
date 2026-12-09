@@ -522,3 +522,8 @@ Le palier 1 « blocs » des bâtiments et objets est fait de **blocs lisses coul
 ## DEC-078 — Portique de départ des pistes avec file d'attente (2026-12-09, choix du créateur relayé par le coordinateur)
 Le portique de départ des pistes (planche 115) se trouve **au bout d'une file d'attente réaliste**, délimitée par des **poteaux rouges reliés par des cordons**. **Le client paie au portique.** Étape pistes du plan (U3) : Art (portique 3 paliers, poteaux et cordons), Lead (file d'attente et passage des skieurs, encaissement au portique), ui-ux (retour visuel du paiement). Le partage entre le guichet d'accueil et le portique reste à préciser avec le créateur (voir le fil Plan Ultra).
 Références série 5 rangées dans `assets/references/objets/` (104 à 115) ; la 112 est le modèle du palier 1 (DEC-077).
+
+## DEC-079 — Plaque d'achat unique, pas au sol intouchables, moniteur de ski (2026-12-09, choix du créateur relayé par le coordinateur)
+1. **Plaque d'achat (planche 116)** : pas de 3 paliers. La version du palier 3 (sculptée, ornements en laiton, lanternes) est utilisée **dès le début du jeu**, avec le prix en €.
+2. **On ne touche surtout pas aux pas au sol** déjà en place pour guider le joueur. La ligne lumineuse dessinée sur la planche 116 est ignorée (confirme la règle de la planche 92).
+3. **Moniteur de ski (planche 117)** : PNJ, bon modèle pour l'habiller avec des vêtements du catalogue Roblox (gratuits de préférence, DEC-073). Écusson sans nom de marque (DEC-050).
