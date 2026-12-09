@@ -515,3 +515,6 @@ Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` 
 - **Réputation et niveau** s'affichent avec une petite barre qui se remplit.
 - **Pistes** : une piste bien large, comme sur la planche, rend très bien ; c'est le croquis de référence pour l'Art (étape pistes U3).
 - Le nom et le logo écrits en haut de la planche ne sont pas ceux du jeu : on ne les reprend pas.
+
+## DEC-077 — Palier 1 « blocs » en couleurs bois (2026-12-09, choix du créateur relayé par le coordinateur)
+Le palier 1 « blocs » des bâtiments et objets est fait de **blocs lisses couleur bois** : bruns unis, avec un peu de gris pierre et de blanc. **Jamais de couleurs vives** (bleu, rouge, jaune). Les planches qui montrent un palier 1 en couleurs vives (64, 68, 70, 71, 104 à 108…) ne servent que pour les formes. Les planches 104 à 108 arrivent avec le prochain lot de références. À reporter dans l'Art Bible par l'art-blender-artist.
