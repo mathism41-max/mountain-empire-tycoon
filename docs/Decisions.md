@@ -531,3 +531,6 @@ Références série 5 rangées dans `assets/references/objets/` (104 à 115) ; l
 
 ## DEC-080 — Les 7 grosses compétences finales validées (2026-12-09, créateur)
 Le créateur valide les 7 signatures B de l'arbre v2 (`docs/design/ARBRE_COMPETENCES_XP.md`, dd5bc41) : bus d'Émile (Accueil 40), heure de pointe (Remontées 50), service en terrasse (Services 70), ski de nuit (Pistes 50), polyvalence (Équipe 60), grande fête aux lanternes (Fêtes 60), ambassadeurs (Réputation 70). Niveaux gardés, à vérifier sur PS5 (si trop long, on les abaisse). Code du lot 1 (Accueil, Remontées, Services, Pistes) lancé.
+
+## DEC-081 — L'argent du jeu s'affiche avec un billet vert (2026-12-09, créateur)
+Le créateur remplace la pièce au sapin du style Carnet (DEC-076) par un **billet vert** pour l'icône de l'argent. Tout le reste du style Carnet est gardé. Art : `MET_Icon_Banknote.png` (sans motif de vraie monnaie). ui-ux : l'emplacement de l'argent du HUD utilise ce billet.
