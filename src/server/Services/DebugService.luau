@@ -171,6 +171,11 @@
 --                                                    Possession réelle : "StoryComplete", "Ch02M3"
 --   D:Invoke("SkisState", cible?)                  -> possession, mode, plafond, sol lu par le serveur, attributs,
 --                                                    WalkSpeed et anomalies du contrôle de vitesse
+--   D:Invoke("SkisFeel", reset?, cible?)           -> DEC-094 : sauts vus par le serveur, plus grande hauteur au-dessus
+--                                                    du dernier appui, envols trop hauts (limite), anomalies de vitesse
+--                                                    et de hauteur ; reset = true remet les compteurs à zéro. Mesures
+--                                                    du client (rotation max, inclinaison max, sauts, animations) :
+--                                                    attributs locaux SkiFeel* du Player (Explorer en vue Client)
 -- Alpha, lot 1 (socle technique : schéma v8, cycle jour / nuit, verrou, Remotes de l'alpha) :
 --   D:Invoke("Alpha", cible?)                      -> champs v8 du profil (forme disque), taille JSON du profil
 --   D:Invoke("DayCycle")                           -> état du cycle (jour, phase, secondes restantes, heure), attributs
@@ -399,6 +404,7 @@ COMMANDS.Help = function(): Reply
 			"StoryReset [cible]",
 			"Skis [on = true] [cible]  (don de debug des skis d'Émile, en mémoire ; rejoue la scène)",
 			"SkisState [cible]",
+			"SkisFeel [reset = false] [cible]  (sauts et hauteur vus par le serveur ; client : attributs SkiFeel*)",
 			"Alpha [cible]",
 			"DayCycle",
 			"DayCycleSkip <secondes>",
@@ -2441,6 +2447,29 @@ COMMANDS.SkisState = function(target: unknown): Reply
 		skis = SkiService.GetDebug(player),
 		walkSpeed = if humanoid then humanoid.WalkSpeed else nil,
 		anomalies = MovementService.GetAnomalies(),
+	}
+end
+
+-- DEC-094 : sensations du ski, côté serveur (sauts, hauteur au-dessus du dernier appui) ; le client publie le reste.
+COMMANDS.SkisFeel = function(first: unknown, second: unknown): Reply
+	local reset = false
+	local target = first
+	if typeof(first) == "boolean" then
+		reset = first
+		target = second
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return {
+		ok = true,
+		feel = SkiService.GetFeelDebug(player, reset),
+		anomalies = MovementService.GetAnomalies(),
+		skiAnomalies = SkiService.GetAnomalies(),
+		reset = reset,
+		note = "client : attributs locaux SkiFeelYawRateMax (°/s, <= 270), SkiFeelLeanMax (°, <= 20), SkiFeelJumps, "
+			.. "SkiFeelLandings, SkiFeelAnims, SkiFeelFxActive du Player (Explorer, vue Client)",
 	}
 end
 

@@ -1,6 +1,6 @@
 # Import — Chalet 2 « Refuge de la forêt » (DEC-092) — 2026-12-09
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio** le 2026-12-09 (MET_Sandbox, version 355, voir « Résultat de l'import » en fin de fiche) ; pas vérifié en jeu. Préparation : généré, exporté, FBX relu dans Blender.
 
 Chalet 2 de la liste validée (DEC-092, `docs/design/sources/apres-chalet-achats-v3.html`) : **7 morceaux** (fondations, murs en rondins, toit et cheminée, salle commune, relais des raquettes, chenil, poteau du sentier rapide), **3 styles extérieurs** (Rondins bruts gratuit, Cabane de trappeur, Grand lodge) et **3 styles intérieurs** (Salle commune gratuit, Coin du poêle, Scandinave clair) composés avec les kits intérieurs existants.
 Taille : boîte commune 72 × 58 × 56 studs (grand chalet : 64 × 48 × 48) ; corps 52 × 34 (grand chalet 44 × 30) ; faîte de la cheminée à 46 studs en style de base (grand chalet : 48 aux cheminées), **56 en Grand lodge**. Le refuge est plus grand en emprise et en volume ; en hauteur, il n'égale le grand chalet qu'en Grand lodge.
@@ -477,3 +477,33 @@ Base complète (6 morceaux + poteau) : 18 922 triangles, 77 MeshParts ; habillag
 - `SurfaceAppearance.Color` (teintes des styles) : rendu Blender par multiplication, **non vérifié dans Studio**.
 - Chiens : modélisés par l'Art dans un lot à part (fiche `import-sled-dogs-2026-12-09.md`), statiques ; repères `Dog_*` déplacés le 2026-12-09 pour ces modèles.
 - Hauteur du style de base (46) un peu sous les cheminées du grand chalet (48) : si le créateur veut un refuge plus haut dès la base, monter la pente du toit (42° → 48°) ou une rangée de rondins de plus.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur du 2026-12-09 09:28 UTC, « Ouiii », pour le lot chalets 2 et 3 + objets Rare)
+
+### Envoi Open Cloud
+Statut : **10 envoyés, 10 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image pour ce chalet. Aucun refus, aucun renvoi. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Refuge_01_Foundation` | 80513813558829 |
+| `MET_Refuge_02_LogWalls` | 134918270971222 |
+| `MET_Refuge_03_Roof` | 114054890956859 |
+| `MET_Refuge_04_CommonRoom` | 135916174900468 |
+| `MET_Refuge_05_SnowshoeRelay` | 73954251042226 |
+| `MET_Refuge_06_Kennel` | 124481654638813 |
+| `MET_Chalet_TrailPost` | 129273291775488 |
+| `MET_Refuge_LogPile` | 102870377405259 |
+| `MET_Refuge_Style_Trapper` | 96403877530718 |
+| `MET_Refuge_Style_GrandLodge` | 96044999047050 |
+
+`tools/blender/finish_refuge_foret_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 355). **Pas vérifié en jeu** (pas de Play) : pose des morceaux, styles et chantier = code (Lead).
+- Les 10 modèles sont rangés dans `ReplicatedStorage.MET_Assets.Buildings` (dossier existant, 25 → 43 modèles avec le chalet du lac). `FinishImport` : **10 tailles exactes au centième** (boîte commune 72,00 × 58,00 × 56,00 ; `TrailPost` 8,40 × 9,90 × 5,00 ; `LogPile` 14,28 × 3,35 × 4,00), facteur 3,5714 pour les 10, **MeshParts conformes pour les 10** (100 au total), aucun quart de tour, aucune MeshPart sans clé, rotation d'insertion 0. Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_refuge_foret_studio.luau`, sur les 10) : sortie `[MET] refuge de la forêt (chalet 2) : 10 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **30 SurfaceAppearance**, **68 Parts de collision**, **54 repères**, 0 pièce cachée, 0 vitre éteinte, attributs `ChaletId`, `Piece`, `Style`, `RoofLift` posés. Aucune SurfaceAppearance refusée, aucun avertissement. Aucune MeshPart ne collisionne (contrôle sur les 211 MeshParts du lot). Couleurs et matières relues par clé dans Studio : conformes au tableau de la fiche.
+- Contrôle visuel : `docs/reports/import-refuge-foret-studio-2026-12-09.jpg` (copies sur un sol de neige temporaire, caméra côté −Z ; de gauche à droite à l'écran : Grand lodge (habillage + toit soulevé de 9,6), Cabane de trappeur, Rondins bruts avec poteau du sentier rapide et pile de bûches). Façades (porche, portes, enseigne) vers −Z, rien à l'envers, textures de bois visibles, toit soulevé bien posé sur l'étage du lodge. Copies et sol supprimés après. Une seule capture (qualité d'édition par défaut, pas de paire haute/basse : je n'ai pas changé le réglage de qualité de Studio). Teintes de styles (`SurfaceAppearance.Color`) non testées : aucun code de style n'existe encore.
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition), comme les lots F à K (contrôle d'équivalence avec `insert_asset` déjà fait sur `Lamp_Classic`), dans `Workspace.MET_ImportStaging`. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique ligne à ligne dans les 3 scripts de ce lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs, écriture compacte) et la liste des 10 modèles au lieu de la sélection. Même résultat que le collage du fichier entier.
+- Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
+- Pas fait : chiens de traîneau (non modélisés), code de pose des morceaux, styles extérieurs et intérieurs (Lead).

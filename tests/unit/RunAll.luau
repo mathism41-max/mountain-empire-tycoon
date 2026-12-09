@@ -65,6 +65,7 @@ local EXPECTED_SPECS = {
 	"Settings.spec",
 	"SkillVisuals.spec",
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
+	"SkiFeel.spec", -- DEC-094 : sensations du ski (rotation, inclinaison, saut, gerbe)
 	"Snow.spec",
 	"Spots.spec",
 	"StationCodec.spec",
