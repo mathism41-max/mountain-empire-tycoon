@@ -220,6 +220,36 @@ function GroomerSheetRules.LinaChainDone(missions: { [string]: string }?): boole
 	return missions ~= nil and missions[GroomerRules.LinaMission] == "Done"
 end
 
+-- ===== Jour et nuit devant le garage (QA m1, 2026-12-09) =====
+
+-- Attente selon l'état du cycle (DayCycleRules.State : phase, secondsLeft) : (minutes avant la nuit, minutes avant le
+-- jour), au moins 1. Le jour : (n, nil) ; la nuit (GroomerRules.CanStartIn) : (nil, n) ; état INCONNU (cycle non
+-- publié, valeur invalide) : (nil, nil), traité comme le jour sans attente (le serveur décide de tout).
+function GroomerSheetRules.CycleWait(state: any?): (number?, number?)
+	if typeof(state) ~= "table" or typeof(state.phase) ~= "string" or not finite(state.secondsLeft) then
+		return nil, nil
+	end
+	local minutes = math.max(1, math.ceil(state.secondsLeft / 60))
+	if GroomerRules.CanStartIn(state.phase) then
+		return nil, minutes
+	end
+	return minutes, nil
+end
+
+-- Le panneau « Améliorer » du garage est proposé sauf la nuit CONNUE (`dayIn` : minutes avant le jour, nil sinon).
+function GroomerSheetRules.GarageOffered(dayIn: number?): boolean
+	return dayIn == nil
+end
+
+-- Ligne grisée au-dessus de « Damer la piste », la nuit : « Améliorer la dameuse : de jour (dans 4 min) » ; nil le
+-- jour ou si le cycle est inconnu (le panneau du garage est alors proposé normalement).
+function GroomerSheetRules.NightUpgradeLine(dayIn: number?): string?
+	if not finite(dayIn) then
+		return nil
+	end
+	return Strings.Fill(G.UpgradeAtDay, { minutes = math.max(1, math.ceil(dayIn :: number)) })
+end
+
 -- ===== Écran de conduite (UI/GroomerScreen) =====
 
 -- Titre : « Piste 2 / 5 · bleue » pendant un enchaînement, sinon « Dameuse · piste bleue » (ou « Dameuse »).
