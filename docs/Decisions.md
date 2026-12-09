@@ -604,3 +604,10 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
 
 ## DEC-096 — Catalogue cosmétique agrandi à ~100 objets (2026-12-09, créateur)
 « Oui » (2026-12-09 09:53 UTC) à la proposition : passer de 58 à environ 100 objets, 16 par catégorie au lieu de 9, en gardant la pyramide des raretés de DEC-091 : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4 (96 objets de coffre), Limited 4 ou plus (événements, toujours hors coffres). Les objets ajoutés sont surtout des variantes (couleurs, matières, effets) pour rester légers sur PS5. L'économie recalcule les chances par objet, la pitié et le temps de collection (contrôles A2, A7, A9 de ECONOMIE_BOUTIQUE_V2) avant tout code. Les objets déjà produits gardent leur rareté.
+
+## DEC-097 — Échelle de prestige des raretés, règle obligatoire (2026-12-09, créateur)
+« il faut ajouter en paramètre obligatoire que tout les objets soient évidemment de plus en plus satisfaisants lorsqu'on les débloque … chaque objet légendaire au-dessus des épiques, chaque objet mythique au-dessus de légendaire … que tout soit réaliste par rapport à la rareté » (2026-12-09 09:54 UTC).
+1. Chaque rareté est nettement au-dessus de la précédente, dans chaque catégorie : le Commun le plus beau reste sous le Rare le moins beau, et ainsi de suite jusqu'à Divine. Limited est à part (événements), au niveau Légendaire au moins.
+2. L'Art tient une grille de prestige notée (silhouette et taille, détail et matières, lumière, particules, mouvement ou animation, son) avec des paliers minimum par rareté ; chaque objet est noté sur une planche comparative par catégorie, et un objet sous le palier de sa rareté est refait ou changé de rareté.
+3. Le déblocage monte aussi : révélation, son, durée et effets de l'ouverture plus forts à chaque rareté (ui-ux et son).
+4. Réaliste : la rareté se voit dans l'objet lui-même (travail, matières, rareté réelle), pas seulement par une couleur ou un cadre.
