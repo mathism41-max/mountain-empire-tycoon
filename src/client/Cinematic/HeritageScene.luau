@@ -1020,7 +1020,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	note("plan 1 : plan large fixe depuis l'aval (kit, skieurs, Émile jeune)")
 	cams[2] = fixed(kitFoot, Vector3.new(-6.4, 5.0, 0.9), Vector3.new(0, 4.2, -4.8), shots[2].fov or 45)
 	cams[3] = fixed(benchFoot, Vector3.new(3, 3.4, -12), Vector3.new(-1.5, 2.8, 2.5), shots[3].fov or 45)
-	cams[4] = fixed(cabinFoot, Vector3.new(7.5, 5.2, -3.5), Vector3.new(0.4, 4.6, -1.4), shots[4].fov or 55) -- v2.1 : Émile de profil au levier
+	cams[4] = fixed(cabinFoot, Vector3.new(12.5, 6.0, -8.0), Vector3.new(0.2, 4.6, -1.2), shots[4].fov or 55) -- v2.1 : Émile de profil au levier
 	cams[5] = fixed(kitFoot, Vector3.new(-8.5, 4.0, -10), Vector3.new(0, 3.2, -3.8), shots[5].fov or 50)
 	-- Plan 6 : le téléski au premier plan, la fenêtre de la gare historique au fond, tous deux dans les 60 % centraux.
 	do
