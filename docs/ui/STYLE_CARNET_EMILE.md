@@ -105,7 +105,7 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 | 5 | Histoire : journal, cartes, invites des vestiges, répliques de Marcel, Guide des Neiges, carte de retour, sous-titres | 7 |
 | 6 | Paramètres (et mode geek) | 6 |
 | 7 | Construction et panneaux au sol : plateau, catalogue, nuancier, dameuse, plaques et bulles ; **plaque d'achat au sol unique (DEC-079)**, **les pas au sol de guidage ne changent pas** | 10 |
-| 8 | Prise en main (carrousel, cartes), textes flottants, retrait de l'ancienne charte | 5 |
+| 8 (carrousel ✔ 2026-12-09) | Prise en main (carrousel : fenêtre, boutons, aides de touches, sélection, zone des mini-scènes en papier, tuiles café et téléski en cuir + papier, jauge, pastilles `StepBar` palette "Carnet", arbre ; **fait**), textes flottants, retrait de l'ancienne charte | 5 |
 | — | Pose des textures et icônes de l'Art quand les ids arrivent | 2 |
 | | **Total** | **≈ 55 h** (≈ 50 h restantes) |
 
@@ -128,3 +128,4 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 7. Mobile (téléphone paysage) : colonne et joystick, Paramètres dans la barre de Roblox, étiquette lisible.
 8. Fête : contour doré de la plaque d'argent ; billets volants qui arrivent sur le billet vert ; réputation qui monte : la barre avance ; niveau 0 : plaque cachée.
 9. Réduire les mouvements : pas d'animation.
+10. Carrousel de prise en main (Paramètres › Interface › Revoir la prise en main) : plus aucun fond noir ; tuile du café (carte 1) et du téléski (carte 2) en cuir surpiqué + papier, icône inchangée ; pastilles, jauge, badge « Niv. 3 », nœuds de l'arbre lisibles sur le papier à 2-3 m ; sélection manette en contour Carnet.
