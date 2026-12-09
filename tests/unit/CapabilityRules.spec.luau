@@ -3,7 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Capabilities = require(ReplicatedStorage.Shared.Config.Capabilities)
+local ItemCapabilities = require(ReplicatedStorage.Shared.Config.ItemCapabilities)
 local CapabilityRules = require(ReplicatedStorage.Shared.Utilities.CapabilityRules)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Chest = require(ReplicatedStorage.Shared.Types.Chest)
@@ -38,7 +38,7 @@ return function(test: TestKit.TestFn)
 			if entry.category == "Ride" and entry.capability and entry.capability.kind == "RideSpeed" then
 				Equal(
 					CapabilityRules.RideItemPct(entry.id),
-					Capabilities.RideSpeedPct[entry.rarity],
+					ItemCapabilities.RideSpeedPct[entry.rarity],
 					`{entry.id} : échelle de sa rareté`
 				)
 			end
@@ -47,12 +47,15 @@ return function(test: TestKit.TestFn)
 
 	test("cumul hors course plafonné à +50 % ; en course : 0", function()
 		local all = { rideItem = "RideDogSled", globePct = 10, forgePct = 10, momentumPct = 20 }
-		Equal(CapabilityRules.RideBonusPct(all, false), Capabilities.RideCapPct, "20 + 10 + 10 + 20 = 60 -> 50")
+		Equal(CapabilityRules.RideBonusPct(all, false), ItemCapabilities.RideCapPct, "20 + 10 + 10 + 20 = 60 -> 50")
 		Equal(CapabilityRules.RideBonusPct({ rideItem = "SkisGoldLeaf", globePct = 10 }, false), 25)
 		Equal(CapabilityRules.RideBonusPct(all, true), 0, "course : égalité")
 		Equal(CapabilityRules.RideBonusPct({ globePct = 0 / 0, forgePct = -30, momentumPct = math.huge }, false), 0)
 		Near(CapabilityRules.AllowedSpeed(60, CapabilityRules.RideBonusPct(all, false)), 90, 1e-9)
-		True(CapabilityRules.AllowedSpeed(80, Capabilities.RideCapPct) <= 120, "120 studs/s au plus sur rouge et noire")
+		True(
+			CapabilityRules.AllowedSpeed(80, ItemCapabilities.RideCapPct) <= 120,
+			"120 studs/s au plus sur rouge et noire"
+		)
 	end)
 
 	test("à pied : bottes + raquettes au plus +50 % ; x2 du début : le plus fort, jamais cumulé", function()
@@ -92,7 +95,7 @@ return function(test: TestKit.TestFn)
 		guard, verdict = CapabilityRules.GuardStep(guard, 60, 90)
 		Equal(verdict, "Ok")
 		Equal(guard.strikes, 0)
-		for _ = 1, Capabilities.SpeedGuardStrikes - 1 do
+		for _ = 1, ItemCapabilities.SpeedGuardStrikes - 1 do
 			guard, verdict = CapabilityRules.GuardStep(guard, 200, 90)
 			Equal(verdict, "Suspect")
 		end
@@ -141,9 +144,9 @@ return function(test: TestKit.TestFn)
 		for _, kind in Chest.CapabilityList do
 			Equal(forbidden(kind), nil, `genre {kind}`)
 		end
-		-- 3. Config/Capabilities : seulement des pourcentages de vitesse et des marges de contrôle.
-		for field in Capabilities :: any do
-			Equal(forbidden(field), nil, `Config.Capabilities.{field}`)
+		-- 3. Config/ItemCapabilities : seulement des pourcentages de vitesse et des marges de contrôle.
+		for field in ItemCapabilities :: any do
+			Equal(forbidden(field), nil, `Config.ItemCapabilities.{field}`)
 		end
 		-- 4. CapabilityRules : API fermée, chaque résultat est une vitesse, une capacité ou l'état de la garde.
 		local api = {
@@ -164,6 +167,6 @@ return function(test: TestKit.TestFn)
 		end
 		-- 5. Une étoile ne renforce jamais une capacité : CapabilityRules ne lit ni étoiles ni givré (aucun paramètre),
 		-- et le bonus d'un objet est le même avec ou sans étoiles.
-		Equal(CapabilityRules.RideItemPct("SkisGoldLeaf"), Capabilities.RideSpeedPct.Legendary)
+		Equal(CapabilityRules.RideItemPct("SkisGoldLeaf"), ItemCapabilities.RideSpeedPct.Legendary)
 	end)
 end

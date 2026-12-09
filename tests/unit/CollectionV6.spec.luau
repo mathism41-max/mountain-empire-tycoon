@@ -4,7 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
-local Capabilities = require(ReplicatedStorage.Shared.Config.Capabilities)
+local ItemCapabilities = require(ReplicatedStorage.Shared.Config.ItemCapabilities)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Chest = require(ReplicatedStorage.Shared.Types.Chest)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
@@ -209,14 +209,14 @@ return function(test: TestKit.TestFn)
 					assert(capability, entry.id)
 					Equal(capability.kind, "RideSpeed", entry.id)
 					Equal(capability.speedPct, want[entry.rarity], `{entry.id} : vitesse hors course`)
-					Equal(Capabilities.RideSpeedPct[entry.rarity], want[entry.rarity], "Config/Capabilities")
+					Equal(ItemCapabilities.RideSpeedPct[entry.rarity], want[entry.rarity], "Config/ItemCapabilities")
 				end
 			end
 			local sled = find("RideDogSled")
 			Equal(sled.capability.perks[1], "Passenger")
 			local snowmobile = find("SnowmobileAurora")
 			Equal(table.concat(snowmobile.capability.perks, ","), "Passenger,Climb")
-			Equal(Capabilities.RideCapPct, 50, "plafond hors course §17.8")
+			Equal(ItemCapabilities.RideCapPct, 50, "plafond hors course §17.8")
 		end
 	)
 

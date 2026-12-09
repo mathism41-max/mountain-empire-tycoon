@@ -55,6 +55,7 @@ local EXPECTED_SPECS = {
 	"LightingQa.spec",
 	"LiveContracts.spec",
 	"Look.spec",
+	"ModuleNames.spec", -- 2026-12-09 : aucun module nommé comme un membre d'Instance (Config/Capabilities -> ItemCapabilities)
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",
