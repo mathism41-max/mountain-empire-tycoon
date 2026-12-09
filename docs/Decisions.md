@@ -654,3 +654,11 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
       - diamant givré : 1 ou 2 par an pour un joueur très actif ;
       - catégorie « Objets secrets » : environ 1 par an ;
       - 5 idées d'objets secrets : Lanterne d'Émile, Yéti en peluche, Boule à neige, Clé de glace, Boussole des sommets.
+16. Objets secrets (créateur, 2026-12-09 12:11 UTC) :
+    - La **Boussole des sommets** devient un objet **Mythique**. Elle pointe vers des coffres cachés qui n'apparaissent que pour son propriétaire.
+    - Les **3 objets secrets** retenus sont la Boule à neige, la Lanterne d'Émile et la Clé de glace. Le Yéti en peluche n'est pas retenu.
+    - **Boule à neige de la vallée** : quand on fait neiger, il y a **des bonus, comme les intempéries d'autres jeux Roblox**.
+    - **Lanterne d'Émile** : dès qu'on l'obtient, **une petite quête guide pas à pas** jusqu'aux gravures cachées, invisibles sans la lanterne. La cache secrète contient **le coffre le plus rare** (coffre de l'aurore).
+    - **Clé de glace** : elle ouvre une grotte **remplie de coffres Légendaires**.
+    - Chiffres, rythme de recharge et bonus exacts : proposés par le Studio Director, à valider, puis simulés par l'économie (D11 : aucun bonus sur l'argent, la recette, la réputation ni l'XP, point 14).
+    - Demande pour plus tard : faire la même recherche d'idées pour ajouter des objets dans chaque catégorie.
