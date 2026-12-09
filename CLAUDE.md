@@ -58,6 +58,12 @@ Ordre des phases : plan en 6 phases de `docs/Audit_2026-12-06.md` (ROADMAP.md es
 Intention comprise → agents mobilisés → ce qui a été fait → fichiers modifiés → vérifications réelles → limites et actions manuelles → prochaine étape proposée.
 Ne lui fais pas répéter une décision déjà notée dans `docs/Decisions.md`. Ne l'inonde pas de questions techniques que tu peux trancher.
 
+## Skills du studio (2026-12-09, accord du créateur)
+- Importées puis adaptées : roblox-data, roblox-ui, roblox-input, roblox-text, roblox-tooling, roblox-debugging, roblox-audio (roblox-brain, MIT ; gamedev-skills, Apache 2.0). Chaque dossier garde sa licence ; l'encadré « Adaptations Mountain Empire » prime sur le texte d'origine, et les décisions priment sur tout.
+- Relecture du code écrit par une IA : relecture-code-ia (agent QA, à chaque relecture de lot et script Gemini).
+- Import de modèles : import-blender-roblox ; le « oui » du créateur est obligatoire avant chaque lot (DEC-025).
+- Économie : tycoon-economy-balancing ; simulateurs `tools/validation/economy*.py` obligatoires avant tout changement de prix.
+
 ## Outils de l'environnement (audit du 2026-12-06, voir `docs/INSTALLATION_REPORT.md`)
 - Claude Code 2.1.337, Git 2.52, VS Code 1.148, Node 24, Python 3.13, Blender 5.3 (hors PATH : `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`), Roblox Studio installé.
 - Rojo 7.7.1, StyLua 2.6.0, Selene 0.33.0 dans `%LOCALAPPDATA%\RobloxTools\bin` (PATH utilisateur) ; plugin Rojo installé dans Studio. Rokit 1.2.0 installé mais `rokit install` échoue (réseau).
