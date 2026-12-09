@@ -15,6 +15,13 @@
   10.06
  ],
  "markers": {},
- "colliders": [],
+ "colliders": [
+  "Dome_Low",
+  "Dome_LowX",
+  "Dome_LowY",
+  "Dome_Mid",
+  "Dome_Top",
+  "Tunnel"
+ ],
  "date": "2026-12-09"
 }

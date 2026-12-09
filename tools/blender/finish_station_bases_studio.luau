@@ -37,6 +37,12 @@ type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hosts: { [strin
 local SPECS: { [string]: Spec } = {
 	MET_Decor_GardenIgloo_A = {
 		colliders = {
+			{ name = "Dome_Low", cf = CFrame.new(0, 0.6, 1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(5.200, 1.200, 5.200) },
+			{ name = "Dome_LowX", cf = CFrame.new(0, 0.6, 1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(6.800, 1.200, 2.800) },
+			{ name = "Dome_LowY", cf = CFrame.new(0, 0.6, 1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.800, 1.200, 6.800) },
+			{ name = "Dome_Mid", cf = CFrame.new(0, 1.8, 1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.300, 1.200, 4.300) },
+			{ name = "Dome_Top", cf = CFrame.new(0, 2.85, 1.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.660, 0.900, 2.660) },
+			{ name = "Tunnel", cf = CFrame.new(0, 0.625, -3.75, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.440, 1.250, 2.400) },
 		},
 		markers = {
 		},

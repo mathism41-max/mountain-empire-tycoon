@@ -33,9 +33,9 @@ Commande : Studio Director, DEC-098 point 3 (bases manquantes des modèles de st
 | `MET_Decor_GardenIgloo_A_WoodLight` | 20 | Wood | #8A5A34 | SurfaceAppearance `rough_wood` (1,00 m) |
 
 Pièces nommées pour le code :
-- Dôme de neige à 5 assises (joints à l'ombre, `SnowShade`), tunnel d'entrée vers +Y (façade), ouverture sombre `GlassDark`, fanion rouge `Fabric` sur un bâton `WoodLight`, trois boules de neige. Collision : la boîte du dôme suffit (CanCollide du dôme, le reste sans collision).
+- Dôme de neige à 5 assises (joints à l'ombre, `SnowShade`), tunnel d'entrée vers +Y (façade), ouverture sombre `GlassDark`, fanion rouge `Fabric` sur un bâton `WoodLight`, trois boules de neige. Collisions simples dans `Colliders` : 5 boîtes inscrites dans le dôme (couche basse en croix `Dome_Low`, `Dome_LowX`, `Dome_LowY` jusqu'à 1,2 stud, `Dome_Mid` jusqu'à 2,4, `Dome_Top` jusqu'à 3,3 ; aucun coin ne dépasse du dôme) et 1 dans le tunnel (`Tunnel`, 2,44 × 1,25 × 2,4) ; les MeshParts, les boules et le fanion ne collisionnent pas. (Avant le 2026-12-09 : aucune collision, igloo traversable.)
 
-Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne collisionne.
+Collisions : dossier `Colliders`, 6 Parts invisibles (Dome_Low, Dome_LowX, Dome_LowY, Dome_Mid, Dome_Top, Tunnel) ; aucune MeshPart ne collisionne.
 
 ## `MET_Landmark_SnowSculpture_A`
 
