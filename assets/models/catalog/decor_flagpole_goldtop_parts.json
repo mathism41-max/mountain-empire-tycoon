@@ -1,0 +1,24 @@
+{
+ "name": "MET_Decor_FlagPole_GoldTop",
+ "triangles": 324,
+ "parts": {
+  "MET_Decor_FlagPole_GoldTop_Anchor": 8,
+  "MET_Decor_FlagPole_GoldTop_Gold": 244,
+  "MET_Decor_FlagPole_GoldTop_Star_Gold": 36,
+  "MET_Decor_FlagPole_GoldTop_Star_GoldLight": 36
+ },
+ "size_studio": [
+  6.67,
+  23.87,
+  1.9
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   23.171,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

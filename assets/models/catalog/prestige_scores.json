@@ -1,0 +1,852 @@
+{
+ "bands": {
+  "Common": [
+   1,
+   3
+  ],
+  "Rare": [
+   4,
+   6
+  ],
+  "Epic": [
+   8,
+   10
+  ],
+  "Legendary": [
+   12,
+   14
+  ],
+  "Mythic": [
+   15,
+   17
+  ],
+  "Divine": [
+   18,
+   22
+  ]
+ },
+ "items": [
+  {
+   "category": "Decor",
+   "rarity": "Common",
+   "id": "BenchBirch",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Common",
+   "id": "FirRibbon",
+   "scores": {
+    "S": 0,
+    "D": 2,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 2,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Common",
+   "id": "LampLantern",
+   "scores": {
+    "S": 1,
+    "D": 1,
+    "L": 1,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Common",
+   "id": "SnowmanScarf",
+   "scores": {
+    "S": 1,
+    "D": 2,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Rare",
+   "id": "BenchCastIron",
+   "scores": {
+    "S": 1,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 4,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Rare",
+   "id": "LampDouble",
+   "scores": {
+    "S": 2,
+    "D": 2,
+    "L": 2,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 6,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Epic",
+   "id": "DeckchairPlaid",
+   "scores": {
+    "S": 2,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 5,
+   "under": [
+    "total 5 < 8",
+    "ni lumière ni particules ≥ 2"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Legendary",
+   "id": "LampCrown",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Decor",
+   "rarity": "Legendary",
+   "id": "FirGoldStar",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 14,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Facade",
+   "rarity": "Common",
+   "id": "RentalShutRed",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "base (recoloration)"
+  },
+  {
+   "category": "Facade",
+   "rarity": "Common",
+   "id": "ShopShutBlue",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "base (recoloration)"
+  },
+  {
+   "category": "Facade",
+   "rarity": "Common",
+   "id": "CafeAwnStripe",
+   "scores": {
+    "S": 1,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 2,
+   "under": [],
+   "note": "base (réemploi d'auvent)"
+  },
+  {
+   "category": "Facade",
+   "rarity": "Rare",
+   "id": "InnFlowerBox",
+   "scores": {
+    "S": 1,
+    "D": 2,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [
+    "total 3 < 4"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Facade",
+   "rarity": "Rare",
+   "id": "RentalCarved",
+   "scores": {
+    "S": 1,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 4,
+   "under": [],
+   "note": "pièce du kit"
+  },
+  {
+   "category": "Facade",
+   "rarity": "Epic",
+   "id": "CafeAlpine",
+   "scores": {
+    "S": 2,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 5,
+   "under": [
+    "total 5 < 8",
+    "ni lumière ni particules ≥ 2"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Facade",
+   "rarity": "Epic",
+   "id": "GroomerHangar",
+   "scores": {
+    "S": 2,
+    "D": 3,
+    "L": 2,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 7,
+   "under": [
+    "total 7 < 8"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Facade",
+   "rarity": "Legendary",
+   "id": "RestoChalet",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 14,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Facade",
+   "rarity": "Legendary",
+   "id": "InnGoldSign",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 14,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Outfit",
+   "rarity": "Common",
+   "id": "BeaniePompom",
+   "scores": {
+    "S": 1,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 2,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Outfit",
+   "rarity": "Common",
+   "id": "ScarfStripe",
+   "scores": {
+    "S": 1,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 2,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Outfit",
+   "rarity": "Epic",
+   "id": "HatFur",
+   "scores": {
+    "S": 2,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 5,
+   "under": [
+    "total 5 < 8"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Outfit",
+   "rarity": "Legendary",
+   "id": "HatTyrol",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 2,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 12,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Outfit",
+   "rarity": "Legendary",
+   "id": "CoatLoden",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": "bâton (manteau en attente)"
+  },
+  {
+   "category": "Skis",
+   "rarity": "Common",
+   "id": "SkisOak",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Common",
+   "id": "SkisRedStripe",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Common",
+   "id": "SkisFir",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Rare",
+   "id": "SkisGlacier",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [
+    "total 1 < 4",
+    "D < 2"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Rare",
+   "id": "SkisRetro1960",
+   "scores": {
+    "S": 1,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 4,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Epic",
+   "id": "SkisCarbon",
+   "scores": {
+    "S": 0,
+    "D": 2,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 2,
+   "under": [
+    "total 2 < 8",
+    "D < 3",
+    "ni lumière ni particules ≥ 2"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Legendary",
+   "id": "SkisGoldLeaf",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 2,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 12,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Skis",
+   "rarity": "Legendary",
+   "id": "SkisIvoryGold",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 2,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 12,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Effect",
+   "rarity": "Common",
+   "id": "TrailSnowPuff",
+   "scores": {
+    "S": 0,
+    "D": 0,
+    "L": 0,
+    "P": 1,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Common",
+   "id": "TrailSparkle",
+   "scores": {
+    "S": 0,
+    "D": 0,
+    "L": 0,
+    "P": 1,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Common",
+   "id": "LightsWarm",
+   "scores": {
+    "S": 0,
+    "D": 0,
+    "L": 1,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "guirlande du village (village_kit)"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Rare",
+   "id": "TrailFlakes",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 2,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [
+    "total 3 < 4"
+   ],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Rare",
+   "id": "LightsIcicle",
+   "scores": {
+    "S": 1,
+    "D": 1,
+    "L": 2,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 4,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Effect",
+   "rarity": "Epic",
+   "id": "TrailGoldDust",
+   "scores": {
+    "S": 0,
+    "D": 2,
+    "L": 1,
+    "P": 2,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 5,
+   "under": [
+    "total 5 < 8"
+   ],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Epic",
+   "id": "PartyLanterns",
+   "scores": {
+    "S": 1,
+    "D": 2,
+    "L": 1,
+    "P": 2,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 6,
+   "under": [
+    "total 6 < 8"
+   ],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Legendary",
+   "id": "FireGolden",
+   "scores": {
+    "S": 3,
+    "D": 2,
+    "L": 3,
+    "P": 3,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": "image de particule"
+  },
+  {
+   "category": "Effect",
+   "rarity": "Legendary",
+   "id": "LightsGolden",
+   "scores": {
+    "S": 2,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Common",
+   "id": "FlagFir",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Common",
+   "id": "FlagSnowflake",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Common",
+   "id": "FlagMountain",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Common",
+   "id": "PisteSignWood",
+   "scores": {
+    "S": 0,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 1,
+   "under": [],
+   "note": "base (recoloration)"
+  },
+  {
+   "category": "Sign",
+   "rarity": "Rare",
+   "id": "ArchGarland",
+   "scores": {
+    "S": 1,
+    "D": 2,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [
+    "total 3 < 4"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Rare",
+   "id": "GateBanners",
+   "scores": {
+    "S": 2,
+    "D": 1,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 3,
+   "under": [
+    "total 3 < 4",
+    "D < 2"
+   ],
+   "note": "mât à bannière (lot D)"
+  },
+  {
+   "category": "Sign",
+   "rarity": "Epic",
+   "id": "PisteSignIron",
+   "scores": {
+    "S": 1,
+    "D": 3,
+    "L": 0,
+    "P": 0,
+    "M": 0,
+    "Son": 0
+   },
+   "total": 4,
+   "under": [
+    "total 4 < 8",
+    "ni lumière ni particules ≥ 2"
+   ],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Legendary",
+   "id": "ArchLantern",
+   "scores": {
+    "S": 3,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 1,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": ""
+  },
+  {
+   "category": "Sign",
+   "rarity": "Legendary",
+   "id": "FlagGold",
+   "scores": {
+    "S": 2,
+    "D": 4,
+    "L": 3,
+    "P": 2,
+    "M": 2,
+    "Son": 0
+   },
+   "total": 13,
+   "under": [],
+   "note": ""
+  }
+ ],
+ "order_breaks": [
+  "Decor : Épique min 5 ≤ Rare max 6",
+  "Skis : Rare min 1 ≤ Commun max 1",
+  "Skis : Épique min 2 ≤ Rare max 4"
+ ]
+}

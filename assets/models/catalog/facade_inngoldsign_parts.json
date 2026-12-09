@@ -1,0 +1,42 @@
+{
+ "name": "MET_Facade_InnGoldSign",
+ "triangles": 1502,
+ "parts": {
+  "MET_Facade_InnGoldSign_Anchor": 8,
+  "MET_Facade_InnGoldSign_Gold": 888,
+  "MET_Facade_InnGoldSign_HangSign_Gold": 306,
+  "MET_Facade_InnGoldSign_HangSign_Iron": 24,
+  "MET_Facade_InnGoldSign_HangSign_WoodLight": 12,
+  "MET_Facade_InnGoldSign_Iron": 240,
+  "MET_Facade_InnGoldSign_Light": 24
+ },
+ "size_studio": [
+  56.0,
+  32.0,
+  40.0
+ ],
+ "markers": {
+  "Glint": [
+   -20.8,
+   9.0,
+   -8.8
+  ],
+  "HangSign": [
+   -20.8,
+   7.65,
+   -8.8
+  ],
+  "Lights_G1": [
+   -21.1,
+   5.1,
+   -7.17
+  ],
+  "Lights_G2": [
+   21.1,
+   5.1,
+   -7.17
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

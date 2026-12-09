@@ -1,0 +1,32 @@
+{
+ "name": "MET_Acc_HatTyrol",
+ "triangles": 680,
+ "parts": {
+  "MET_Acc_HatTyrol_Anchor": 8,
+  "MET_Acc_HatTyrol_FabricCream": 44,
+  "MET_Acc_HatTyrol_Feather": 28,
+  "MET_Acc_HatTyrol_Gold": 140,
+  "MET_Acc_HatTyrol_GoldLight": 20,
+  "MET_Acc_HatTyrol_Loden": 408,
+  "MET_Acc_HatTyrol_Red": 32
+ },
+ "size_studio": [
+  2.81,
+  1.56,
+  2.25
+ ],
+ "markers": {
+  "HatAttachment": [
+   0.0,
+   0.55,
+   0.0
+  ],
+  "Glint": [
+   -0.74,
+   0.42,
+   -0.18
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

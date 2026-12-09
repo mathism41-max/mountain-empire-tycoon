@@ -1,0 +1,33 @@
+{
+ "name": "MET_Acc_GuideStaff",
+ "triangles": 430,
+ "parts": {
+  "MET_Acc_GuideStaff_Anchor": 8,
+  "MET_Acc_GuideStaff_Brass": 40,
+  "MET_Acc_GuideStaff_Gold": 142,
+  "MET_Acc_GuideStaff_Horn": 48,
+  "MET_Acc_GuideStaff_Iron": 116,
+  "MET_Acc_GuideStaff_Lantern_Light": 12,
+  "MET_Acc_GuideStaff_LeatherDark": 36,
+  "MET_Acc_GuideStaff_WoodLight": 28
+ },
+ "size_studio": [
+  2.79,
+  6.33,
+  0.96
+ ],
+ "markers": {
+  "BodyBackAttachment": [
+   0.0,
+   3.4,
+   0.0
+  ],
+  "Glint": [
+   -0.289,
+   5.439,
+   0.35
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
