@@ -40,12 +40,15 @@ local BUILD_KINDS: { [string]: boolean } = {}
 for kind in StationModels.KindToBuilding do
 	BUILD_KINDS[kind] = true
 end
+-- Mission 2.1 (point 6.8) : le télésiège d'Émile se rouvre dans Bâtir, sur sa ligne fixe EmileChair (LiftService).
+BUILD_KINDS.Chair = true
 table.freeze(BUILD_KINDS)
 
 local SCOPES: { [string]: boolean } = table.freeze({ Fill = true, Redo = true })
 
 local VALIDATORS: { [string]: Validator } = {
-	-- (kind) genre de bâtiment placé par le modèle (Rental, Groomer, PhotoSpot, SkiLockers, MulledWineStand, KidsSledRun).
+	-- (kind) genre de bâtiment placé par le modèle (Rental, Groomer, PhotoSpot, SkiLockers, MulledWineStand, KidsSledRun),
+	-- ou "Chair" (télésiège d'Émile, toujours sur la ligne EmileChair).
 	BuildKind = function(...: unknown): boolean
 		return count(...) == 1 and Guard.OneOf((...), BUILD_KINDS)
 	end,

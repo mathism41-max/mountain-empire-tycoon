@@ -4,6 +4,7 @@
 -- tests/unit/StoryChapters.spec. Rien ne vient du client. Liste et sens des grandeurs : Types/Story (FactId).
 
 local Shared = script.Parent.Parent
+local ChairLine = require(script.Parent.ChairLine)
 local DayCycleRules = require(script.Parent.DayCycleRules)
 local Economy = require(Shared.Config.Economy)
 local EconomySummit = require(Shared.Config.EconomySummit)
@@ -126,6 +127,7 @@ function StoryFacts.Of(data: PlayerData.PlayerData, now: number, cycleNow: numbe
 		MinSnow = math.floor(minSnow),
 		MaxSnow = math.floor(maxSnow),
 		Garage = flag(data.onboarding.pads[GARAGE_PAD] ~= nil),
+		ChairBuilt = ChairLine.Built(data.station.lifts),
 	}
 end
 

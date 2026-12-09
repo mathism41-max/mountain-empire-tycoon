@@ -899,7 +899,8 @@ local REMOTES: Catalog = {
 	-- FeatureGate.IsOn("StationModels", joueur) est faux. INTENTIONS seulement : le serveur revérifie modèle débloqué,
 	-- emplacement du modèle adopté et ouvert (étape), objet possédé dans la Collection et du bon type, prix et solde.
 	-- Client -> serveur : (kind: genre de Types/StationModels.KindToBuilding) poser ce bâtiment sur la place que le
-	-- modèle adopté lui donne (ConstructionService.PlaceAtSpot ; prix du serveur). Réponse : ActionResult "BuildKind".
+	-- modèle adopté lui donne (ConstructionService.PlaceAtSpot ; prix du serveur), ou "Chair" : rouvrir le télésiège
+	-- d'Émile sur sa ligne fixe EmileChair (LiftService.PlaceOnLine ; un seul). Réponse : ActionResult "BuildKind".
 	BuildKind = {
 		kind = "RemoteEvent",
 		direction = "ToServer",

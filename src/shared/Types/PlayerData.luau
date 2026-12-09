@@ -8,6 +8,7 @@
 local Alpha = require(script.Parent.Alpha)
 local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
+local ChairLine = require(script.Parent.Parent.Utilities.ChairLine)
 local CollectionSave = require(script.Parent.Parent.Utilities.CollectionSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
@@ -769,9 +770,21 @@ end
 -- vides. Aucun décor déplacé, aucun argent, aucune perte : les champs existants ne changent pas. Idempotentes : un
 -- enregistrement mal étiqueté qui porte déjà ces champs les GARDE (rien n'est remis à zéro). Un serveur d'avant la
 -- v21 (19 / 20) refuse un profil v21 / v22 (NewerVersion), donc ne réécrit jamais un profil sans ses champs.
+-- Point 6.8 (mission 2.1, CHAPITRE_02 §9) : un télésiège posé ailleurs que sur la ligne EmileChair (pose libre d'avant
+-- B6, MET_Debug) y est remis (Utilities/ChairLine.MigrateRaw : gares seulement ; niveau, prix payé, couleurs,
+-- identifiant et sections gardés ; un télésiège en trop est retiré et remboursé par la reconstruction, plafond 1).
 local function addModelsFields(d: { [string]: any }, toVersion: number): { [string]: any }
 	local out = table.clone(d)
 	out.schemaVersion = toVersion
+	local station = out.station
+	if typeof(station) == "table" and typeof(station.l) == "table" then
+		local lifts, changed = ChairLine.MigrateRaw(station.l)
+		if changed then
+			local copy = table.clone(station)
+			copy.l = lifts
+			out.station = copy
+		end
+	end
 	if out.md == nil then
 		out.md = 0
 	end
