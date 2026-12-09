@@ -1176,3 +1176,9 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Règle : à l'obtention (coffre, cadeau, récompense) d'un objet de rareté **Mythic, Divine ou Limited**, une courte séquence se joue : le personnage R15 du joueur (DEC-115) fait un geste animé dans Blender, avec des effets de jeu (aura et particules en planches dessinées, traînées, flash de couleur, secousse de caméra, arrêt sur image), dans la couleur de la rareté. Elle se passe (bouton), respecte « Réduire les mouvements » et les effets photosensibles (pas de flash rapide).
 - Chaque séquence est scénarisée avec le créateur avant d'être faite (« que l'on va scripter ensemble »).
 - Dépend de : la chaîne d'animation R15 (Art), la skill d'effets « type animé » à écrire, l'écran RarityReveal existant (ui-ux).
+
+## DEC-117 — Une foule visible qui grandit avec la station (créateur, 2026-12-10 00:51 heure de Mathis)
+- Citation : « Je veux qu'on optimise pour qu'on les voit plus. Il faut qu'on ressente tout de même le fait que notre station grandit. C'est complètement obligatoire. Quitte à ne pas trop abuser sur les vêtements des PNJ. On pourra vraiment faire des beaux vêtements sur les PNJ essentiels. »
+- Règle : le nombre de visiteurs **affichés** croît avec la taille de la station (objectif 30 à 40 visibles et plus si la PS5 tient), mesuré au MicroProfiler. Le budget de 15 visibles du plan R15 n'est qu'un point de départ.
+- Moyens : visiteurs lointains simplifiés (pose figée, sans animation ni accessoires), tenues de foule simples (articles classiques du catalogue Roblox, peu d'accessoires, pas de vêtements « layered »).
+- Les PNJ essentiels (Steve, Marcel, le moniteur, l'enfant à la perche…) ont de belles tenues soignées.
