@@ -582,6 +582,9 @@ BOARD_PNG = os.path.join(TEXDIR, "MET_BoardTop_Artisan.png")
 os.makedirs(TEXDIR, exist_ok=True)
 T.save_png(tex_board(), BOARD_PNG)
 print(f"TEX {os.path.relpath(BOARD_PNG, root)} 512x128", flush=True)
+# Image deja envoyee le 2026-12-09 (import-glisse, Studio Director) : la finition la pose en TextureID sur `_BoardTop`
+# (couleur blanche), au lieu de la pose a la main constatee a l'import.
+V.TEXTURE_IDS["BoardTop"] = ("109238290921235", "MET_BoardTop_Artisan.png, envoyée le 2026-12-09")
 
 GLOW = {"Light": ("FFB65C", 2.2), "Ember": ("E8343F", 3.0)}
 

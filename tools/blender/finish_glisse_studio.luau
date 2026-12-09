@@ -37,6 +37,10 @@ local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	Fur = { color = "6E5A46", material = Enum.Material.Fabric },
 	Ember = { color = "E8343F", material = Enum.Material.Neon },
 }
+-- Images DÉJÀ envoyées, posées en TextureID (couleur blanche pour ne pas teinter l'image)
+local TEXIDS: { [string]: string } = {
+	BoardTop = "rbxassetid://109238290921235", -- MET_BoardTop_Artisan.png, envoyée le 2026-12-09
+}
 
 type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }
 type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hosts: { [string]: { [string]: CFrame } },
@@ -163,6 +167,11 @@ for _, root in Selection:Get() do
 			if tr then
 				part.Transparency = tr
 				part.CastShadow = false
+			end
+			local tex = TEXIDS[key]
+			if tex then
+				part.TextureID = tex
+				part.Color = Color3.new(1, 1, 1)
 			end
 			local ids = MAPS[key]
 			if ids and not part:FindFirstChildOfClass("SurfaceAppearance") then

@@ -249,3 +249,9 @@ Statut : **importé dans Studio** (MET_Sandbox, version 378). Pas encore « vér
 - Contrôle : les 4 chiens posés aux repères `Dog_*` du traîneau, Run joué avec un décalage, tirent bien vers l'avant. Captures `import-glisse-studio-2026-12-09.jpg`, `-detail-` et `-basse-` (qualité basse).
 - Rangement : `ReplicatedStorage.MET_Assets.Glisse` (le chien y est aussi). `MET_ImportStaging` vide.
 - La chapelle `MET_Landmark_Chapel_A` (easter egg de la cloche du soir) était déjà importée le 2026-12-06 (140495137126377, `MET_Assets.Landmarks`) : rien n'a été renvoyé.
+
+### Corrections des générateurs (Art, 2026-12-09, après l'import ; rien n'a été réexporté)
+
+- `finish_glisse_studio.luau` (régénéré par `model_glisse.py`, table `TEXTURE_IDS` de `village_kit.py`) pose maintenant l'image `MET_BoardTop_Artisan` (`rbxassetid://109238290921235`) en `TextureID` sur `_BoardTop`, couleur blanche. Les autres lots qui utilisent `village_kit.write_finish` ne changent pas (table vide par défaut).
+- Chien : Cause étudiée sur les FBX du dépôt (dump des nœuds par `io_scene_fbx.parse_fbx`) : réglages d'axes **identiques** pour les animaux de décor, les compagnons et le chien (GlobalSettings Y haut, nœuds racines à −90° en X, mêmes poses de liaison). Deux différences seulement : (a) le **premier nœud racine** du fichier (ordre alphabétique) est `_Rig` chez les animaux à socle (`Rig` < `Skin` < `Socle`), mais une **pièce fixe `_Anchor`** chez les compagnons et le chien, comme chez les bâtiments, qui arrivent tous avec un demi-tour ; (b) l'os `Root` est décalé en hauteur chez les animaux à socle. Hypothèse la plus probable : (a). **Non prouvée** (aucun banc d'import fait par l'Art).
+- `finish_glisse_dog_studio.luau` (régénéré par `glisse_dog.py`) mesure le sens sur l'os `Tail2` (Z attendu +1,15) et fait le demi-tour seulement s'il le faut, pivot au sol, repères `Head` et `Tug` sur ce pivot ; l'`Animator` est ajouté même sous un `AnimationController` existant.
