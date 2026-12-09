@@ -596,3 +596,8 @@ Validé dans le fil des achats d après-chalet (relayé le 2026-12-09 07:52 UTC)
 4. Figures en l air (vrille, grab) plus tard, après les courses.
 Animations : prendre en priorité des animations gratuites du Creator Store quand la licence et les permissions Roblox le permettent (et qu elles ne viennent pas d un autre jeu) ; sinon les créer. Toute publication d animation sur le compte du créateur reste soumise à son accord.
 Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivot brutal) doit être corrigée et vérifiée en Play avant d être annoncée comme réglée.
+
+## DEC-095 — Après-chalet : achats rapprochés, chacun satisfaisant (2026-12-09, créateur)
+« 1 mais je veux qu on reste sur un achat à chaque fois satisfaisant » (2026-12-09 09:09 UTC), docs/design/ARGENT_QUI_ACCELERE.md v2 §4 :
+1. On garde l attente courte entre deux achats (≤ 2,5 min pour le joueur central) ; les morceaux des chalets 2 et 3 restent abordables, la fin de partie repose surtout sur les niveaux sans fin.
+2. Chaque achat doit rester satisfaisant : effet visible et immédiat (revenu, beauté, objet posé, animation et son de l achat, annonce), jamais un achat « vide ». Les niveaux sans fin montrent leur gain (+x €/min) et marquent des paliers visibles.
