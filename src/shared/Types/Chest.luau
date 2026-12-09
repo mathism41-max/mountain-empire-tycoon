@@ -188,6 +188,56 @@ export type ChestDraw = {
 	secret: string?, -- objet secret gagné EN PLUS de l'objet (§17.6), jamais déjà possédé
 }
 
+-- Schéma v19 : entrée de l'historique des 20 dernières ouvertures (champ collection.history, Utilities/CollectionSave).
+export type HistoryEntry = Alpha.HistoryEntry
+
+-- Résultat d'une ouverture envoyé au client (Remote ChestResult) : un par coffre, dans l'ordre du lot
+-- (docs/ui/OUVERTURE_COFFRE.md §12.3). Le client écrit le nom et l'image d'après `id` (UI/Strings) ; `secret` : objet
+-- secret gagné EN PLUS (identifiant), jamais déjà possédé.
+export type OpenResult = {
+	id: string,
+	rarity: CosmeticRarity,
+	category: string,
+	duplicate: boolean,
+	shards: number,
+	stars: number,
+	starAdded: boolean,
+	pity: boolean,
+	variant: Variant,
+	serial: number?, -- diamant : 0 = « n° en attente » (le numéro arrive par ChestState, historique, et l'annonce)
+	secret: string?,
+	bagFull: boolean, -- objet à utiliser gagné alors que le sac est plein (il reste dans la Collection)
+}
+
+-- Charge utile de ChestResult (serveur -> client qui a ouvert) : genre, résultats, compteurs de pitié du genre AVANT
+-- l'ouverture (affichage de la plaque), état des coffres APRÈS (réserve décomptée avant l'envoi).
+export type OpenPayload = {
+	kind: ChestKind,
+	results: { OpenResult },
+	pityCounters: { number },
+}
+
+-- État des coffres pour ChestPicker et ChestHistory (Remote ChestState, serveur -> client propriétaire) : réserve par
+-- genre, compteurs de pitié par genre (ordre des règles de Config), chances des surprises, historique.
+export type PickerState = {
+	stock: { [string]: number },
+	pity: { [string]: { number } },
+	frost: number, -- probabilité (0..1)
+	diamond: number, -- probabilité (0..1)
+	secretOneIn: { [string]: number },
+	history: { HistoryEntry },
+}
+
+-- Rayon de lumière (Remote RarityBeam, serveur -> clients) : joueur qui a ouvert (UserId), rareté, diamant (rayon
+-- au-dessus de la station, vu par tout le serveur), délai avant l'affichage (s, durée de la scène du monde).
+export type BeamEvent = {
+	userId: number,
+	rarity: CosmeticRarity,
+	diamond: boolean,
+	delay: number,
+	at: Vector3?, -- diamant : point au pied du grand rayon (origine de la vallée du joueur) ; absent sinon
+}
+
 -- Refus (ActionResult.error) : "NotLoaded", "Unavailable" (drapeau éteint ou Config incomplète), "Invalid" (genre
 -- inconnu), "Locked" (genre pas encore en vente : ChestUnlock), "NoStock" (aucun coffre de ce genre en stock),
 -- "Funds", "Cap" (éclats ou stock au plafond du format).

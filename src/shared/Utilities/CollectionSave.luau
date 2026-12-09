@@ -16,20 +16,27 @@
 --   ky : clé de glace { semaine du dernier remplissage, coffres du sommet restants 0..4, coffre de glace restant 0..1 }
 --   kf : semaine du dernier coffre d'ami reçu ; gb : prochaine charge de la boule à neige (os.time() du serveur)
 --   bx : boussole { semaine, 3 bits des coffres cachés pris } ; ee : 5 easter eggs (bits) ; cn : carnet de nature (6 bits)
+--   n  : schéma v19 (DEC-097 point 29, relecture QA M2) : longueur de Config/Catalog.Order du serveur qui a écrit. Un
+--        serveur dont l'ordre est plus court REFUSE le profil (NewerVersion, Types/PlayerData.MigrateTo) au lieu de jeter
+--        les places qu'il ne connaît pas.
+--   hi : schéma v19 (DEC-097 point 28.2) : historique des 20 dernières ouvertures de coffres, 74 bits par entrée
+--        (os.time() 32, genre 2, place 12, version 2, numéro de série 24, doublon 1, objet secret 1), la plus ancienne
+--        d'abord
 -- Chaînes de bits : alphabet base 64 sûr pour JSON (A-Z a-z 0-9 - _), 6 bits par caractère, bit de poids faible
 -- d'abord, caractères nuls de fin retirés (un profil sans étoile écrit "").
 -- Décodage (mêmes principes que AlphaSave) : champ absent = défaut sans correction ; caractère hors alphabet = champ
 -- écarté et compté ; incohérences écartées prudemment (étoile, givré, diamant, sac ou équipement d'un objet non
 -- possédé ; objet du sac qui n'est pas un objet à utiliser ; équipement dans le mauvais emplacement).
--- Un ordre figé plus court que les bits lus (retour à une version plus ancienne du jeu) : les places inconnues sont
--- écartées et comptées. Avant d'allumer Config/Features.Chests, une version de schéma protégera ce cas (voir
--- docs/TechnicalArchitecture.md, collection v6).
+-- Un ordre figé plus court que les bits lus ne devrait plus arriver (refus par `n`, schéma v19) : les places inconnues
+-- restent écartées et comptées (profil abîmé).
+-- Codage et décodage ont les mêmes plafonds (relecture QA m7) : au-delà, le codage écarte et compte (EncodeDropped).
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local Limits = require(script.Parent.Parent.Config.Limits)
 
 export type KeyState = { week: number, summit: number, ice: number }
+export type HistoryEntry = Chest.HistoryEntry
 export type CompassState = { week: number, bits: number }
 
 -- Champs v6 de la collection (en mémoire), à côté de owned / applied / chests / shards / coopDay.
@@ -46,6 +53,7 @@ export type V6Fields = {
 	compass: CompassState,
 	eggs: number,
 	notebook: number,
+	history: { HistoryEntry }, -- schéma v19 : 20 dernières ouvertures, la plus ancienne d'abord
 }
 
 type Tally = { count: number }
@@ -66,11 +74,19 @@ local COMPASS_BITS_MAX = 7 -- 3 coffres cachés
 local KEY_SUMMIT_MAX = 4
 local KEY_ICE_MAX = 1
 local TIME_MAX = 2 ^ 31 - 1
+local HISTORY_MAX = 20
+local HISTORY_TIME_BITS = 32
+local HISTORY_KIND_BITS = 2
+local HISTORY_VARIANT_BITS = 2
+local HISTORY_BITS = HISTORY_TIME_BITS + HISTORY_KIND_BITS + INDEX_BITS + HISTORY_VARIANT_BITS + SERIAL_BITS + 2
+local VARIANTS: { Chest.Variant } = { "Normal", "Frost", "DiamondFrost" }
+local VARIANT_CODE: { [string]: number } = { Normal = 0, Frost = 1, DiamondFrost = 2 }
 
 local CollectionSave = {}
 
 CollectionSave.BagSlotsMax = 5
 CollectionSave.SerialMax = 2 ^ SERIAL_BITS - 1
+CollectionSave.HistoryMax = HISTORY_MAX
 
 -- ===== Chaînes de bits =====
 
@@ -180,7 +196,37 @@ function CollectionSave.Defaults(): V6Fields
 		compass = { week = 0, bits = 0 },
 		eggs = 0,
 		notebook = 0,
+		history = {},
 	}
+end
+
+-- Ajoute une ouverture à l'historique (COPIE) : la plus ancienne sort au-delà de HistoryMax.
+function CollectionSave.PushHistory(history: { HistoryEntry }, entry: HistoryEntry): { HistoryEntry }
+	local out = table.clone(history)
+	table.insert(out, entry)
+	while #out > HISTORY_MAX do
+		table.remove(out, 1)
+	end
+	return out
+end
+
+-- Longueur de l'ordre figé lue dans une collection CODÉE (nil : absente ou illisible, profil d'avant la v19).
+function CollectionSave.OrderLength(raw: unknown): number?
+	if typeof(raw) ~= "table" then
+		return nil
+	end
+	local n = (raw :: any).n
+	if typeof(n) ~= "number" or n ~= n or n < 0 then
+		return nil
+	end
+	return n
+end
+
+-- Relecture QA M2 : la collection codée a-t-elle été écrite par un serveur dont l'ordre figé est plus long que le
+-- nôtre ? (Types/PlayerData.MigrateTo refuse alors le profil : NewerVersion, aucune écriture.)
+function CollectionSave.IsNewerOrder(raw: unknown, orderLength: number?): boolean
+	local n = CollectionSave.OrderLength(raw)
+	return n ~= nil and n > (orderLength or #Catalog.Order)
 end
 
 -- ===== Codage =====
@@ -211,13 +257,37 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 		end
 	end
 	table.sort(overflow)
-	-- Diamants dans l'ordre du catalogue (sauvegardes comparables).
+	-- m7 : mêmes plafonds que le décodage (le surplus serait perdu sans bruit au chargement suivant).
+	while #overflow > Limits.SchemaMaxCollectionOverflow do
+		table.remove(overflow)
+	end
+	-- Diamants dans l'ordre du catalogue (sauvegardes comparables), SchemaMaxDiamonds au plus.
 	local diamondWriter = newWriter()
+	local diamondCount = 0
 	for position, id in order do
 		local serial = diamonds[id]
-		if serial ~= nil then
+		if serial ~= nil and diamondCount < Limits.SchemaMaxDiamonds then
+			diamondCount += 1
 			write(diamondWriter, position, INDEX_BITS)
 			write(diamondWriter, math.clamp(serial, 0, CollectionSave.SerialMax), SERIAL_BITS)
+		end
+	end
+	-- Historique des coffres (v19) : les HistoryMax plus récentes, entrées d'un objet inconnu écartées.
+	local history: { HistoryEntry } = collection.history or {}
+	local historyWriter = newWriter()
+	local first = math.max(1, #history - HISTORY_MAX + 1)
+	for index = first, #history do
+		local entry = history[index]
+		local position = Catalog.Index[entry.item]
+		local kindIndex = table.find(Chest.ChestKindList, entry.kind)
+		if position ~= nil and kindIndex ~= nil then
+			write(historyWriter, math.clamp(math.floor(entry.at), 0, 2 ^ HISTORY_TIME_BITS - 1), HISTORY_TIME_BITS)
+			write(historyWriter, kindIndex - 1, HISTORY_KIND_BITS)
+			write(historyWriter, position, INDEX_BITS)
+			write(historyWriter, VARIANT_CODE[entry.variant] or 0, HISTORY_VARIANT_BITS)
+			write(historyWriter, math.clamp(entry.serial or 0, 0, CollectionSave.SerialMax), SERIAL_BITS)
+			write(historyWriter, if entry.duplicate then 1 else 0, 1)
+			write(historyWriter, if entry.secret then 1 else 0, 1)
 		end
 	end
 	local bagWriter = newWriter()
@@ -243,7 +313,30 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 		bx = { compass.week, compass.bits },
 		ee = collection.eggs or 0,
 		cn = collection.notebook or 0,
+		hi = finish(historyWriter),
+		n = #order,
 	}
+end
+
+-- Nombre d'entrées que Encode écarterait pour rester dans les plafonds du décodage (relecture QA m7 ; anomalie à
+-- compter par l'appelant). 0 en fonctionnement normal.
+function CollectionSave.EncodeDropped(collection: { [string]: any }): number
+	local dropped = 0
+	local overflow = 0
+	for id in collection.owned or {} do
+		if Catalog.Index[id] == nil then
+			overflow += 1
+		end
+	end
+	dropped += math.max(0, overflow - Limits.SchemaMaxCollectionOverflow)
+	local diamonds = 0
+	for id in collection.diamonds or {} do
+		if Catalog.Index[id] ~= nil then
+			diamonds += 1
+		end
+	end
+	dropped += math.max(0, diamonds - Limits.SchemaMaxDiamonds)
+	return dropped
 end
 
 -- ===== Décodage =====
@@ -446,7 +539,47 @@ function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boo
 	end
 	fields.eggs = clampInt(raw.ee, 0, EGGS_MAX, tally)
 	fields.notebook = clampInt(raw.cn, 0, NOTEBOOK_MAX, tally)
+	fields.history = CollectionSave.DecodeHistory(raw.hi, tally)
 	return fields
+end
+
+-- Historique des coffres (v19) : entrées valides dans l'ordre, HistoryMax au plus ; entrée d'un genre, d'une place ou
+-- d'une version inconnus : écartée et comptée. Fin : entrée entièrement nulle (caractères nuls retirés au codage).
+function CollectionSave.DecodeHistory(value: unknown, tally: Tally): { HistoryEntry }
+	local history: { HistoryEntry } = {}
+	local r = reader(value, tally)
+	if r == nil then
+		return history
+	end
+	while bitsLeft(r) > 0 do
+		local at = read(r, HISTORY_TIME_BITS)
+		local kindIndex = read(r, HISTORY_KIND_BITS) + 1
+		local position = read(r, INDEX_BITS)
+		local variantCode = read(r, HISTORY_VARIANT_BITS)
+		local serial = read(r, SERIAL_BITS)
+		local duplicate = read(r, 1) == 1
+		local secret = read(r, 1) == 1
+		if at == 0 and position == 0 then
+			break
+		end
+		local item = Catalog.Order[position]
+		local kind = Chest.ChestKindList[kindIndex]
+		local variant = VARIANTS[variantCode + 1]
+		if item == nil or kind == nil or variant == nil or #history >= HISTORY_MAX then
+			tally.count += 1
+		else
+			table.insert(history, {
+				at = math.min(at, TIME_MAX),
+				kind = kind,
+				item = item,
+				variant = variant,
+				serial = serial,
+				duplicate = duplicate,
+				secret = secret,
+			})
+		end
+	end
+	return history
 end
 
 -- Un objet va-t-il dans cet emplacement d'équipement ? "Held" : objet à utiliser ; "Emote1".."Emote4" : émote ;
@@ -480,6 +613,7 @@ CollectionSave.Limits = table.freeze({
 	KeySummitMax = KEY_SUMMIT_MAX,
 	KeyIceMax = KEY_ICE_MAX,
 	DiamondChars = DIAMOND_CHARS,
+	HistoryBits = HISTORY_BITS,
 })
 
 return table.freeze(CollectionSave)

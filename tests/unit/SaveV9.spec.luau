@@ -32,7 +32,7 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v9 : version 9, profil neuf au Réveil, niveau 1, personne d'embauché, cadeau prêt", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 19)
 		local data = PlayerData.Default(NOW)
 		Equal(data.onboarding.phase, "Awakening")
 		Equal(data.onboarding.servedByHand, 0)
@@ -48,7 +48,7 @@ return function(test: TestKit.TestFn)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(migratedFrom, 8)
-		Equal(data.schemaVersion, 17)
+		Equal(data.schemaVersion, 19)
 		Equal(data.onboarding.phase, "FreeBuild")
 		local lea = data.crew.Tickets
 		assert(lea, "Léa attendue")

@@ -146,4 +146,21 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(ClientContract.PlayerAttributes.BagOn, "BagOn")
 	end)
+
+	test("QA m2 : recharge centrale des objets « Instant » (capacité, sinon 3 s)", function()
+		Equal(BagRules.InstantCooldown("GadgetThermos"), BagRules.DefaultInstantCooldown, "sans capacité : 3 s")
+		True(BagRules.InstantCooldown("GadgetSkyLantern") >= BagRules.DefaultInstantCooldown)
+		Equal(BagRules.CooldownLeft("GadgetThermos", nil, 100), 0, "jamais utilisé : prêt")
+		Equal(BagRules.CooldownLeft("GadgetThermos", 100, 101), BagRules.DefaultInstantCooldown - 1)
+		Equal(BagRules.CooldownLeft("GadgetThermos", 100, 100 + BagRules.DefaultInstantCooldown), 0)
+	end)
+
+	test("QA m1 : l'objet tenu doit rester celui de sa place", function()
+		local bag = { "GadgetThermos", "GadgetShovel", "", "", "" }
+		True(BagRules.HeldStillValid(bag, 4, 1, "GadgetThermos"))
+		True(not BagRules.HeldStillValid(bag, 4, 1, "GadgetShovel"), "autre objet rangé à sa place : rangé")
+		True(not BagRules.HeldStillValid(bag, 4, 3, "GadgetThermos"), "place vidée")
+		True(not BagRules.HeldStillValid(bag, 1, 2, "GadgetShovel"), "place au-delà de la taille du sac")
+		True(BagRules.HeldStillValid(bag, 4, nil, nil), "rien en main")
+	end)
 end

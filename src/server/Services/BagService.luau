@@ -4,18 +4,22 @@
 --
 -- Garanties :
 -- - ÉTEINT tant que Config/Features.Bag est faux : BagUse et BagAssign répondent "Unavailable", l'attribut BagOn reste
---   absent, rien n'est lu ni écrit.
+--   absent, rien n'est lu ni écrit. Dérogation Studio par joueur : MET_Debug « BagOn » (FeatureGate, store _DEV).
 -- - Le client n'envoie que des intentions (place, identifiant). Le serveur vérifie la possession, la catégorie
 --   (Gadget), la taille du sac (5e place : sac de guide équipé), la course (RaceService : rien en course), la motoneige
 --   (rien en balade) et la cadence (seau à jetons de Net + BagRules.UseGap).
 -- - Seul écrivain de profile.Data.collection.bag (mutation synchrone, puis MarkDirty). L'objet tenu en main est un
 --   état de SESSION (jamais sauvegardé) ; un lanceur tenu passe par SnowballService.SetEquipped.
 -- - Aucun effet sur l'argent, l'XP ni la réputation : ce service ne requiert aucun service d'économie ni d'XP.
--- - Objets « Instant » : chaque service d'objet s'enregistre par BagService.RegisterUse(genre de capacité, fonction) ;
---   aucun n'est encore branché (réponse "Unavailable").
+-- - Objets « Instant » : chaque service d'objet s'enregistre par BagService.RegisterUse(genre de capacité, fonction),
+--   ou par BagService.RegisterItemUse(identifiant, fonction) pour un objet sans capacité (Thermos, Pelle : effet visuel
+--   seul, DEC-097 point 30, Services/GadgetEffectService). Recharge CENTRALE (QA m2) : BagRules.CooldownLeft est vérifié
+--   ici, par joueur et par objet, AVANT l'effet ; aucun service d'objet n'a à la refaire.
+-- - Objet tenu (QA m1) : si sa place change (rangement, échange), il est rangé (lanceur retiré).
 --
 -- API publique :
 --   BagService.RegisterUse(kind, handler)       -- handler(player, itemId): boolean (effet d'un objet « Instant »)
+--   BagService.RegisterItemUse(itemId, handler) -- idem pour un objet précis sans capacité
 --   BagService.GetHeldItem(player): string?     -- objet tenu en main (session)
 --   BagService.Refresh(player)                  -- republie les attributs (après un changement d'équipement)
 --   BagService.GetRefusals(): { [string]: number }
@@ -28,11 +32,11 @@ local BagRules = require(Shared.Utilities.BagRules)
 local Catalog = require(Shared.Config.Catalog)
 local ClientContract = require(Shared.Types.ClientContract)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
-local Features = require(Shared.Config.Features)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Station = require(Shared.Types.Station)
 
+local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RaceService = require(script.Parent.RaceService)
 local SnowballService = require(script.Parent.SnowballService)
@@ -51,13 +55,19 @@ local PUBLIC_ERROR: { [string]: Station.ActionError } = {
 	Racing = "Locked",
 	Riding = "Busy",
 	TooSoon = "Busy",
+	Cooldown = "Busy",
 }
 
 local BagService = {}
 
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+
 local handlers: { [string]: UseHandler } = {}
+local itemHandlers: { [string]: UseHandler } = {}
 local heldSlot: { [Player]: number } = {}
+local heldItem: { [Player]: string } = {}
 local lastUseAt: { [Player]: number } = {}
+local instantAt: { [Player]: { [string]: number } } = {}
 local refusals: { [string]: number } = {}
 
 local function count(reason: string)
@@ -79,6 +89,14 @@ function BagService.RegisterUse(kind: string, handler: UseHandler)
 	handlers[kind] = handler
 end
 
+function BagService.RegisterItemUse(itemId: string, handler: UseHandler)
+	itemHandlers[itemId] = handler
+end
+
+local function enabled(player: Player): boolean
+	return FeatureGate.IsOn("Bag", player)
+end
+
 function BagService.GetRefusals(): { [string]: number }
 	return table.clone(refusals)
 end
@@ -96,13 +114,14 @@ end
 -- Pose l'objet tenu (0 = rien) et met le lanceur de boules à jour.
 local function setHeld(player: Player, slot: number, itemId: string?)
 	heldSlot[player] = if slot > 0 then slot else nil
+	heldItem[player] = if slot > 0 then itemId else nil
 	local gadget = if itemId ~= nil and slot > 0 then BagRules.SnowballGadget(itemId) else nil
 	SnowballService.SetEquipped(player, gadget)
 	player:SetAttribute(ATTR.BagInHand, slot)
 end
 
 function BagService.Refresh(player: Player)
-	if not Features.Bag then
+	if not enabled(player) then
 		return
 	end
 	local profile = PlayerDataService.GetProfile(player)
@@ -111,9 +130,9 @@ function BagService.Refresh(player: Player)
 	end
 	local collection = profile.Data.collection
 	local size = CollectionSave.BagSize(collection.equip)
-	-- Objet tenu qui n'est plus dans le sac (rangement, 5e place perdue) : rangé.
+	-- Objet tenu qui n'est plus dans sa place (rangement, échange, 5e place perdue) : rangé (QA m1).
 	local slot = heldSlot[player]
-	if slot ~= nil and (slot > size or (collection.bag[slot] or "") == "") then
+	if slot ~= nil and not BagRules.HeldStillValid(collection.bag, size, slot, heldItem[player]) then
 		setHeld(player, 0, nil)
 	end
 	player:SetAttribute(ATTR.BagOn, true)
@@ -174,17 +193,31 @@ local function onUse(player: Player, slot: unknown)
 	end
 	local entry = Catalog.ById[result.itemId]
 	local capability = if entry then entry.capability else nil
-	local handler = if capability then handlers[capability.kind] else nil
+	local handler = itemHandlers[result.itemId] or (if capability then handlers[capability.kind] else nil)
 	if handler == nil then
 		count("NoHandler")
 		Net.FireClient(Network.Names.ActionResult, player, { action = "BagUse", ok = false, error = "Unavailable" })
 		return
 	end
-	local ok, used = pcall(handler, player, result.itemId)
-	if not ok then
-		warn(`[Bag] Effet de {result.itemId} en erreur : {used}`)
+	-- QA m2 : recharge centrale, avant l'effet.
+	local used = instantAt[player]
+	if used == nil then
+		used = {}
+		instantAt[player] = used
 	end
-	reply(player, "BagUse", if ok and used == true then nil else "Empty")
+	if BagRules.CooldownLeft(result.itemId, used[result.itemId], now) > 0 then
+		count("Cooldown")
+		reply(player, "BagUse", "Cooldown")
+		return
+	end
+	local ok, done = pcall(handler, player, result.itemId)
+	if not ok then
+		warn(`[Bag] Effet de {result.itemId} en erreur : {done}`)
+	end
+	if ok and done == true then
+		used[result.itemId] = now
+	end
+	reply(player, "BagUse", if ok and done == true then nil else "Empty")
 end
 
 -- Drapeau éteint : refus propre "Unavailable" (comme AlphaGateService).
@@ -199,7 +232,7 @@ function BagService.Init() end
 
 function BagService.Start()
 	Net.OnServerEvent(Network.Names.BagUse, BagRules.IsUseRequest, function(player: Player, slot: unknown)
-		if not Features.Bag then
+		if not enabled(player) then
 			refuse(player, "BagUse")
 			return
 		end
@@ -209,16 +242,28 @@ function BagService.Start()
 		Network.Names.BagAssign,
 		BagRules.IsAssignRequest,
 		function(player: Player, itemId: unknown, slot: unknown)
-			if not Features.Bag then
+			if not enabled(player) then
 				refuse(player, "BagAssign")
 				return
 			end
 			onAssign(player, itemId, slot)
 		end
 	)
-	if not Features.Bag then
+	if not FeatureGate.IsOn("Bag") and not IS_STUDIO then
 		return
 	end
+	-- Dérogation Studio (MET_Debug « BagOn ») : attributs publiés ou retirés tout de suite.
+	FeatureGate.Changed:Connect(function(feature: string, player: Player, on: boolean)
+		if feature ~= "Bag" then
+			return
+		end
+		if on then
+			BagService.Refresh(player)
+		elseif not enabled(player) then
+			setHeld(player, 0, nil)
+			player:SetAttribute(ATTR.BagOn, nil)
+		end
+	end)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		BagService.Refresh(player)
 	end)
@@ -227,7 +272,9 @@ function BagService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		heldSlot[player] = nil
+		heldItem[player] = nil
 		lastUseAt[player] = nil
+		instantAt[player] = nil
 	end)
 end
 

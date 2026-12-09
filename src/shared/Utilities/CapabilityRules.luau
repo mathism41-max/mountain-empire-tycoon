@@ -146,8 +146,13 @@ end
 -- Garde de vitesse du serveur : `measured` (studs/s horizontaux mesurés par le serveur entre deux pas) comparé au
 -- plafond `allowed` (+ SpeedGuardSlack). "Ok" : remet les pas suspects à zéro (position sûre à retenir) ;
 -- "Suspect" : un pas de plus ; "Flag" : SpeedGuardStrikes pas d'affilée -> journaliser et ramener à la dernière
--- position sûre (jamais une sanction automatique). Une mesure invalide (NaN, infinie, négative) est ignorée ("Ok"
--- sans changer l'état) : une téléportation du serveur passe par NewGuard.
+-- position sûre (jamais une sanction automatique). Relecture QA m8 : une mesure INFINIE ou au-delà de
+-- SpeedAbsoluteFactor × le plafond (téléportation mesurée sur un pas très court) donne "Flag" tout de suite ; NaN ou une
+-- mesure négative sont ignorés ("Ok" sans changer l'état). L'appelant mesure sur un pas d'au moins MinGuardStep
+-- secondes ; une téléportation du serveur passe par NewGuard.
+CapabilityRules.SpeedAbsoluteFactor = 4
+CapabilityRules.MinGuardStep = 0.1 -- s
+
 function CapabilityRules.GuardStep(
 	state: GuardState,
 	measured: number,
@@ -155,8 +160,11 @@ function CapabilityRules.GuardStep(
 	config: ItemCapabilitiesConfig?
 ): (GuardState, GuardVerdict)
 	local c = config or ItemCapabilities
-	if measured ~= measured or measured == math.huge or measured < 0 or allowed ~= allowed or allowed <= 0 then
+	if measured ~= measured or measured < 0 or allowed ~= allowed or allowed <= 0 or allowed == math.huge then
 		return state, "Ok"
+	end
+	if measured == math.huge or measured > allowed * CapabilityRules.SpeedAbsoluteFactor then
+		return { strikes = 0 }, "Flag"
 	end
 	if measured <= allowed * (1 + c.SpeedGuardSlack) then
 		return { strikes = 0 }, "Ok"

@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17 ; courbe B « paliers de renommée » en v18, SEULEMENT si Config/EconomyRenown.Enabled = true), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17 ; courbe B « paliers de renommée » en v18, SEULEMENT si Config/EconomyRenown.Enabled = true ; collection v6 protégée en v19 / v20, versions par paires), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -8,6 +8,7 @@
 local Alpha = require(script.Parent.Alpha)
 local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
+local CollectionSave = require(script.Parent.Parent.Utilities.CollectionSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
 local Heritage = require(script.Parent.Heritage)
@@ -38,8 +39,17 @@ local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 -- Config/EconomyRenown.Enabled = true. Avec Enabled = false (aujourd'hui), la version courante reste 17 et rien ne change ;
 -- un profil v18 (bascule faite puis défaite) est REFUSÉ (NewerVersion, Kick, aucune écriture) : on ne revient jamais à
 -- l'ancienne économie sans la restauration écrite (docs/TechnicalArchitecture.md, courbe B, restauration).
-local LEGACY_SCHEMA_VERSION = 17
-local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then Renown.SchemaVersion else LEGACY_SCHEMA_VERSION
+--
+-- Schéma v19 (DEC-097 point 29, relecture QA security-collection-v6 M1 et M2) : la collection v6 (bits sur l'ordre
+-- figé, étoiles, givré, diamants, sac, équipement, historique des coffres) et la longueur `n` de l'ordre figé. Un
+-- serveur d'avant la v19 (17 ou 18) refuse un profil v19 / v20 (NewerVersion) au lieu d'écraser la collection, et un
+-- serveur dont l'ordre figé est plus court que `n` refuse aussi (NewerVersion). Comme la courbe B dépend d'une bascule,
+-- les versions vont PAR PAIRES (Renown.IsCurveB) : 19 = économie d'avant la courbe B, 20 = courbe B. Chaînes :
+-- 17 -> 19 ; 17 -> 19 -> 20 ; 18 -> 20 ; 19 -> 20 (conversion de l'argent). Un serveur réglé sur 19 refuse un profil 18.
+local LEGACY_SCHEMA_VERSION = 17 -- économie d'avant la courbe B, collection non protégée (profils d'avant la v19)
+local COLLECTION_SCHEMA_VERSION = 19 -- économie d'avant la courbe B, collection v6 protégée
+local CURVE_B_SCHEMA_VERSION = Renown.CurrentSchemaVersion -- 20 : courbe B, collection v6 protégée
+local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then CURVE_B_SCHEMA_VERSION else COLLECTION_SCHEMA_VERSION
 
 -- Courbe B (schéma v18, MA1) : totalEarned, customerEarned et bonusEarned sont en EUROS entiers (reste en centimes dans
 -- rn.rest), addition plafonnée à 2^53 - 1 ; lecture en centimes : RenownRules.EarnedCents(data, champ).
@@ -73,7 +83,7 @@ export type GiftSet = { [string]: number }
 
 -- Forme en mémoire (serveur).
 export type PlayerData = {
-	schemaVersion: number, -- CURRENT_SCHEMA_VERSION
+	schemaVersion: number, -- CURRENT_SCHEMA_VERSION (19, ou 20 avec la courbe B)
 	cents: number, -- solde en CENTIMES, entier 0..Limits.MaxCents (champ d'EconomyService)
 	startingBalanceGranted: boolean, -- solde de départ déjà versé (EconomyService)
 	station: Station.StationData,
@@ -237,6 +247,11 @@ local PlayerData = {}
 
 PlayerData.CURRENT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION
 PlayerData.LEGACY_SCHEMA_VERSION = LEGACY_SCHEMA_VERSION
+PlayerData.COLLECTION_SCHEMA_VERSION = COLLECTION_SCHEMA_VERSION
+PlayerData.CURVE_B_SCHEMA_VERSION = CURVE_B_SCHEMA_VERSION
+-- Versions qu'une conversion peut viser (MigrateTo) : 19 / 20 en jeu ; 17 / 18 pour simuler un serveur d'avant la v19
+-- (tests M1 et MET_Debug « SchemaProbe ») ou la bascule d'un profil v17 (tests de la courbe B).
+PlayerData.TARGET_VERSIONS = table.freeze({ 17, 18, COLLECTION_SCHEMA_VERSION, CURVE_B_SCHEMA_VERSION })
 
 local INT_MAX = 2 ^ 53
 
@@ -632,9 +647,11 @@ local function migrateV16ToV17(d: { [string]: any }): { [string]: any }
 	return out
 end
 
--- ===== Migration v17 -> v18 (courbe B, DEC-093 ; ARGENT_QUI_ACCELERE §23 ; relecture QA MA2 à MA4) =====
--- Appliquée SEULEMENT quand la version visée est 18 (EconomyRenown.Enabled = true, ou MET_Debug « RenownDryRun » en
--- lecture seule), dans le même UpdateAsync que le chargement (PlayerDataService.tryAcquire), une seule fois :
+-- ===== Migration v17 -> v18, puis v19 -> v20 depuis le schéma v19 (courbe B, DEC-093 ; ARGENT_QUI_ACCELERE §23 ;
+-- relecture QA MA2 à MA4) =====
+-- Appliquée SEULEMENT quand la version visée porte la courbe B (EconomyRenown.Enabled = true, ou MET_Debug
+-- « RenownDryRun » en lecture seule), dans le même UpdateAsync que le chargement (PlayerDataService.tryAcquire), une
+-- seule fois. La copie rn.b garde la version d'avant (17 ou 19) :
 -- - argent : RenownRules.MigrateMoney (t équivalent borné à la table, solde = min(floor(solde × F), max(solde, nouveau
 --   cumul), MaxCents) jamais sous l'ancien, cumuls au même rapport, puis en EUROS entiers + restes) ;
 -- - prix payé de chaque objet de la station = min(floor(paid × F), plafond B de l'objet : EconomyRules.RenownPaidCeiling) ;
@@ -645,12 +662,15 @@ end
 -- écriture ; restauration par RenownRules.Restore ou par l'historique des versions).
 -- Non convertis (aucun gain possible ; écrit pour la relecture) : `paid` du personnel (crew), référence hors ligne
 -- (away.refCents : ancienne échelle, le premier gain hors ligne après la bascule est donc plus petit), quêtes déjà tirées.
-local function migrateV17ToV18(d: { [string]: any }, now: number): { [string]: any }
+local function migrateToCurveB(d: { [string]: any }, now: number, toVersion: number): { [string]: any }
+	local fromVersion = d.schemaVersion
 	if d.rn ~= nil then
-		error("[PlayerData] enregistrement étiqueté v17 avec le champ v18 rn : migration refusée")
+		error(
+			`[PlayerData] enregistrement étiqueté v{fromVersion} avec le champ rn de la courbe B : migration refusée`
+		)
 	end
 	local out = table.clone(d)
-	out.schemaVersion = Renown.SchemaVersion
+	out.schemaVersion = toVersion
 	local stats = if typeof(d.stats) == "table" then table.clone(d.stats) else {}
 	local function int(value: unknown): number
 		return RenownRules.ToInt(value, 0, RenownRules.MaxSafe, 0)
@@ -683,11 +703,34 @@ local function migrateV17ToV18(d: { [string]: any }, now: number): { [string]: a
 		totalEarned = before.totalEarned,
 		customerEarned = before.customerEarned,
 		bonusEarned = before.bonusEarned,
-		version = LEGACY_SCHEMA_VERSION,
+		version = fromVersion,
 		factor = after.factor,
 	}
 	rn.rest = after.rest
 	out.rn = RenownRules.Encode(rn)
+	return out
+end
+
+local function migrateV17ToV18(d: { [string]: any }, now: number): { [string]: any }
+	return migrateToCurveB(d, now, Renown.SchemaVersion)
+end
+
+-- ===== Migration v17 -> v19 (collection v6 protégée, DEC-097 point 29 ; relecture QA M1, M2) =====
+-- Change seulement la version : la collection v6 est déjà lue telle quelle (bits, ancienne liste `o` migrée à la
+-- lecture), l'historique des coffres absent vaut une liste vide, et `n` (longueur de l'ordre figé) est écrit à la
+-- prochaine sauvegarde. AUCUN gain, aucune perte. Idempotente : un v19 réétiqueté v17 garde tout (pas de garde
+-- nécessaire, rien n'est remis à zéro). Un serveur d'avant la v19 refuse un profil v19 (NewerVersion).
+local function migrateV17ToV19(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = COLLECTION_SCHEMA_VERSION
+	return out
+end
+
+-- ===== Migration v18 -> v20 (courbe B déjà appliquée, collection v6 protégée) =====
+-- Change seulement la version (même règle que v17 -> v19) ; `rn` et l'argent en euros sont gardés tels quels.
+local function migrateV18ToV20(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = CURVE_B_SCHEMA_VERSION
 	return out
 end
 
@@ -712,10 +755,23 @@ local MIGRATIONS: { [number]: Migration } = {
 	[16] = migrateV16ToV17,
 }
 
-local function migrationsAt(now: number): { [number]: Migration }
+-- Chaîne vers une version visée (PlayerData.TARGET_VERSIONS). Les migrations de la courbe B dépendent de l'horloge.
+-- 17 : rien après v17 ; 18 : 17 -> 18 ; 19 : 17 -> 19 ; 20 : 17 -> 19 -> 20, 18 -> 20, 19 -> 20 (argent converti une
+-- seule fois, copie `rn.b` avec la version d'avant).
+local function migrationsFor(now: number, targetVersion: number): { [number]: Migration }
 	local list = table.clone(MIGRATIONS)
-	list[LEGACY_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
-		return migrateV17ToV18(d, now)
+	if targetVersion == Renown.SchemaVersion then
+		list[LEGACY_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
+			return migrateV17ToV18(d, now)
+		end
+	elseif targetVersion == COLLECTION_SCHEMA_VERSION then
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+	elseif targetVersion == CURVE_B_SCHEMA_VERSION then
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+		list[Renown.SchemaVersion] = migrateV18ToV20
+		list[COLLECTION_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
+			return migrateToCurveB(d, now, CURVE_B_SCHEMA_VERSION)
+		end
 	end
 	return list
 end
@@ -828,7 +884,7 @@ function PlayerData.Default(now: number): PlayerData
 		vn = 0,
 		ac = 0,
 		-- v18 : profil NEUF créé directement dans la courbe B (aucune copie : rien à restaurer).
-		rn = if CURRENT_SCHEMA_VERSION >= Renown.SchemaVersion then RenownRules.Defaults() else nil,
+		rn = if Renown.IsCurveB(CURRENT_SCHEMA_VERSION) then RenownRules.Defaults() else nil,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,
@@ -864,7 +920,15 @@ function PlayerData.RunMigrations(
 			return nil, "MigrationFailed"
 		end
 		local ok, result = pcall(step, data)
-		if not ok or typeof(result) ~= "table" or result.schemaVersion ~= fromVersion + 1 then
+		-- Une étape avance d'au moins une version sans dépasser la cible (17 -> 19 et 18 -> 20 sautent une version de
+		-- l'autre économie, voir CURRENT_SCHEMA_VERSION).
+		if
+			not ok
+			or typeof(result) ~= "table"
+			or not isInteger(result.schemaVersion)
+			or result.schemaVersion <= fromVersion
+			or result.schemaVersion > targetVersion
+		then
 			return nil, "MigrationFailed"
 		end
 		data = result
@@ -996,7 +1060,7 @@ local function reconcile(
 ): (PlayerData, number, { Correction })
 	local corrections: { Correction } = {}
 	-- v18 (courbe B) : solde jusqu'à Guards.MaxCents, cumuls en euros jusqu'à 2^53 - 1.
-	local renownProfile = targetVersion >= Renown.SchemaVersion
+	local renownProfile = Renown.IsCurveB(targetVersion)
 	local statMax = if renownProfile then RenownRules.MaxSafe else INT_MAX
 	local rawStats = subTable(raw.stats, "stats", corrections)
 	local rawPurchases = subTable(raw.processedPurchases, "processedPurchases", corrections)
@@ -1257,31 +1321,41 @@ function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationE
 	return PlayerData.MigrateTo(raw, now, CURRENT_SCHEMA_VERSION)
 end
 
--- Comme Migrate, vers une version VISÉE explicite : LEGACY_SCHEMA_VERSION (17) ou 18 (courbe B). Le jeu passe toujours
--- CURRENT_SCHEMA_VERSION (Migrate) ; la version 18 forcée ne sert qu'aux tests et au MET_Debug « RenownDryRun »
--- (simulation de la bascule en lecture seule, Studio). Un profil neuf (raw == nil) suit la version visée.
+-- Comme Migrate, vers une version VISÉE explicite (PlayerData.TARGET_VERSIONS). Le jeu passe toujours
+-- CURRENT_SCHEMA_VERSION (Migrate) ; les autres versions ne servent qu'aux tests et au MET_Debug (« RenownDryRun » :
+-- bascule simulée en lecture seule ; « SchemaProbe » : lecture par un serveur plus ancien). Un profil neuf
+-- (raw == nil) suit la version visée.
+-- Refus NewerVersion (Kick, aucune écriture) : version lue plus récente que la cible ; profil de la courbe B lu par une
+-- cible sans courbe B (18 lu en 19) ; ordre figé de la collection plus long que celui de ce serveur (M2).
 function PlayerData.MigrateTo(
 	raw: unknown,
 	now: number,
 	targetVersion: number
 ): (PlayerData?, MigrationError?, number, { Correction }, number?)
 	assert(
-		targetVersion == LEGACY_SCHEMA_VERSION or targetVersion == Renown.SchemaVersion,
-		"[PlayerData] version visée : 17 ou 18"
+		table.find(PlayerData.TARGET_VERSIONS, targetVersion) ~= nil,
+		"[PlayerData] version visée : 17, 18, 19 ou 20"
 	)
 	if raw == nil then
 		local fresh = PlayerData.Default(now)
 		fresh.schemaVersion = targetVersion
-		fresh.rn = if targetVersion >= Renown.SchemaVersion then RenownRules.Defaults() else nil
+		fresh.rn = if Renown.IsCurveB(targetVersion) then RenownRules.Defaults() else nil
 		return fresh, nil, 0, {}, nil
 	end
 	if typeof(raw) ~= "table" then
 		return nil, "InvalidRecord", 0, {}, nil
 	end
 	local fromVersion = (raw :: any).schemaVersion
-	local migrated, migrationError = PlayerData.RunMigrations(raw :: any, migrationsAt(now), targetVersion)
+	if isInteger(fromVersion) and Renown.IsCurveB(fromVersion) and not Renown.IsCurveB(targetVersion) then
+		return nil, "NewerVersion", 0, {}, nil
+	end
+	local migrated, migrationError =
+		PlayerData.RunMigrations(raw :: any, migrationsFor(now, targetVersion), targetVersion)
 	if migrated == nil then
 		return nil, migrationError, 0, {}, nil
+	end
+	if CollectionSave.IsNewerOrder(migrated.collection) then
+		return nil, "NewerVersion", 0, {}, nil
 	end
 	local data, dropped, corrections = reconcile(migrated, now, targetVersion)
 	local migratedFrom = if fromVersion < targetVersion then fromVersion :: number else nil

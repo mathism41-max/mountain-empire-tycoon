@@ -379,9 +379,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 19)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 17)
+		Equal(data.schemaVersion, 19)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -394,7 +394,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 17)
+		Equal(data.schemaVersion, 19)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -416,7 +416,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 17)
+		Equal(fresh.schemaVersion, 19)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -429,7 +429,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 17)
+		Equal(fromV1.schemaVersion, 19)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -850,6 +850,20 @@ return function(test: TestKit.TestFn)
 		collection.compass = { week = Limits.SchemaMaxDay, bits = caps.CompassBitsMax }
 		collection.eggs = caps.EggsMax
 		collection.notebook = caps.NotebookMax
+		-- Schéma v19 : historique des coffres plein (20 entrées, tous les bits à leur maximum : 74 bits par entrée).
+		local history = {}
+		for index = 1, CollectionSave.HistoryMax do
+			table.insert(history, {
+				at = 2 ^ 32 - 1,
+				kind = "Glow",
+				item = Catalog.Order[#Catalog.Order - (index % 4)],
+				variant = "DiamondFrost",
+				serial = CollectionSave.SerialMax,
+				duplicate = true,
+				secret = true,
+			})
+		end
+		collection.history = history :: any
 		data.chestPity = table.create(#LiveSave.Defaults().chestPity, Limits.SchemaMaxChestPity)
 		data.chestStock = table.create(#LiveSave.Defaults().chestStock, Limits.SchemaMaxChests)
 		data.shop = { day = Limits.SchemaMaxDay, bought = LiveSave.ShopBitsMax, album = LiveSave.AlbumBitsMax }
@@ -924,6 +938,8 @@ return function(test: TestKit.TestFn)
 		SameDeep(reread.collection.equip, collection.equip, "équipement relu")
 		SameDeep(reread.collection.bag, collection.bag, "sac relu")
 		SameDeep(reread.collection.stars, collection.stars, "étoiles relues")
+		Equal(#reread.collection.history, CollectionSave.HistoryMax, "historique des coffres relu (v19)")
+		Equal(reread.collection.history[1].serial, CollectionSave.SerialMax)
 		Equal(dropped, 0)
 		local fixed = fieldsOf(corrections)
 		for _, field in Alpha.V8Fields do
@@ -1032,11 +1048,12 @@ return function(test: TestKit.TestFn)
 		-- 2^53 - 1, chaque prix payé de la station à 13 chiffres (au-delà du plus gros prix B, 8,28 Md€), champ `rn`
 		-- plein (restes 99, palier 10, niveaux sans fin au maximum, réserve 99 de chaque boost, copie de sauvegarde aux
 		-- plus longs entiers et facteur décimal). Budget inchangé (24 576 octets).
-		local data18, err18 = PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, RenownRules.SchemaVersion)
+		local data18, err18 =
+			PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, PlayerData.CURVE_B_SCHEMA_VERSION)
 		Nil(err18)
 		assert(data18, "profil v18 attendu")
 		local encoded18 = PlayerData.Encode(data18) :: any
-		Equal(encoded18.schemaVersion, RenownRules.SchemaVersion)
+		Equal(encoded18.schemaVersion, PlayerData.CURVE_B_SCHEMA_VERSION)
 		encoded18.cents = 8_999_999_999_999_999
 		for field, value in encoded18.stats do
 			if typeof(value) == "number" then

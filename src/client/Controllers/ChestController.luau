@@ -1,0 +1,189 @@
+--!strict
+-- ChestController : branche l'ouverture des coffres de la collection v6 côté client : état du serveur (ChestState) -> UI/ChestPicker.SetData et UI/ChestHistory.SetData ; « Ouvrir » du menu -> intention ChestOpenKind(genre, nombre) ; résultats (ChestResult) -> UI/ChestOpening.Play ; réglage « Ouverture rapide » -> ChestOpening.SetPreferences. Propriétaire : lead-luau-developer.
+-- Spécification : docs/ui/OUVERTURE_COFFRE.md §7, §8, §11, §12. Serveur : Services/ChestService.
+--
+-- Règles :
+-- - Le client n'envoie qu'une INTENTION (genre, nombre 1..10) ; réserve, tirage, pitié et écriture : serveur. Les
+--   résultats arrivent DÉJÀ tirés ; ce contrôleur ne décide rien.
+-- - ÉTEINT tant que le serveur n'envoie pas ChestState (Features.Chests, ou dérogation Studio « ChestsOn ») : le menu
+--   reste vide (ChestPicker n'ouvre rien sans SetData) et aucune intention ne part.
+-- - Traduction du contrat du serveur (Types/Chest.OpenResult, HistoryEntry : identifiants seulement) vers celui de
+--   l'interface (UI/ChestStrips.Result, UI/ChestOpeningRules.HistoryEntry : `name`, `rarity`, `secret` booléen) :
+--   nom par UI/Strings.ItemName, rareté par Config/Catalog. Un objet secret gagné EN PLUS d'un objet est ajouté à la
+--   fin de la liste (`secret = true`) ; au-delà de 10 cartes, l'interface ne le montre pas (il est bien gagné et
+--   figure dans l'historique).
+-- - Rayons des AUTRES joueurs (Remote RarityBeam) -> UI/RarityBeam.Show (joueur, ou point au-dessus de sa station
+--   pour un diamant givré) ; le client limite la portée et le nombre (UI/RarityBeam).
+-- - Init des modules d'interface : UI/Refonte (ui-ux) initialise ChestOpening ; ChestPicker s'initialise à sa première
+--   ouverture. L'ouverture du menu (bouton, carnet) appartient à l'ui-ux.
+--
+-- API publique : aucune.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Types = Shared:WaitForChild("Types")
+local Catalog = require(Shared:WaitForChild("Config"):WaitForChild("Catalog"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Types:WaitForChild("Network"))
+
+local UI = script.Parent.Parent:WaitForChild("UI")
+local ChestHistory = require(UI:WaitForChild("ChestHistory"))
+local ChestOpening = require(UI:WaitForChild("ChestOpening"))
+local ChestPicker = require(UI:WaitForChild("ChestPicker"))
+local RarityBeam = require(UI:WaitForChild("RarityBeam"))
+local Strings = require(UI:WaitForChild("Strings"))
+
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+
+local CHEST_KINDS: { [string]: boolean } = { Pine = true, Alpine = true, Summit = true, Glow = true }
+
+local ChestController = {}
+
+local active = false
+
+local function call(label: string, fn: (...any) -> ...any, ...: any)
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		warn(`[Chest] {label} : {err}`)
+	end
+end
+
+-- Réglages : « Ouverture rapide » (format 3) et « Cinématiques courtes ».
+local function applySettings(settings: any)
+	local chests = if typeof(settings) == "table" then settings.chests else nil
+	local fast = typeof(chests) == "table" and chests.fastOpen == true
+	local short = typeof(settings) == "table" and settings.cinematics ~= nil and settings.cinematics ~= 0
+	call("ChestOpening.SetPreferences", ChestOpening.SetPreferences, { fast = fast, short = short })
+end
+
+local function rarityOf(id: string, fallback: unknown): string
+	if typeof(fallback) == "string" then
+		return fallback
+	end
+	local entry = Catalog.ById[id]
+	return if entry then entry.rarity else "Common"
+end
+
+-- Historique du serveur -> entrées de l'interface.
+local function historyRows(raw: { any }): { any }
+	local rows = {}
+	for _, entry in raw do
+		if typeof(entry) == "table" and typeof(entry.item) == "string" then
+			table.insert(rows, {
+				at = entry.at,
+				kind = entry.kind,
+				rarity = rarityOf(entry.item, nil),
+				name = Strings.ItemName(entry.item),
+				variant = if entry.variant ~= "Normal" then entry.variant else nil,
+				serial = if typeof(entry.serial) == "number" and entry.serial > 0 then entry.serial else nil,
+				secret = entry.secret == true,
+				duplicate = entry.duplicate == true,
+			})
+		end
+	end
+	return rows
+end
+
+-- Résultats du serveur -> cartes de l'interface (objet secret ajouté à la fin).
+local function resultCards(raw: { any }): { any }
+	local cards = {}
+	local secrets = {}
+	for _, result in raw do
+		if typeof(result) == "table" and typeof(result.id) == "string" then
+			local card = table.clone(result)
+			card.name = Strings.ItemName(result.id)
+			card.rarity = rarityOf(result.id, result.rarity)
+			card.secret = false
+			table.insert(cards, card)
+			if typeof(result.secret) == "string" then
+				table.insert(secrets, {
+					id = result.secret,
+					name = Strings.ItemName(result.secret),
+					rarity = rarityOf(result.secret, nil),
+					category = (Catalog.ById[result.secret] or {} :: any).category,
+					secret = true,
+					duplicate = false,
+				})
+			end
+		end
+	end
+	for _, card in secrets do
+		table.insert(cards, card)
+	end
+	return cards
+end
+
+local function onState(state: unknown)
+	if typeof(state) ~= "table" or typeof((state :: any).stock) ~= "table" then
+		return
+	end
+	active = true
+	call("ChestPicker.SetData", ChestPicker.SetData, state)
+	local history = (state :: any).history
+	if typeof(history) == "table" then
+		call("ChestHistory.SetData", ChestHistory.SetData, historyRows(history))
+	end
+end
+
+local function onResult(payload: unknown)
+	if typeof(payload) ~= "table" or typeof((payload :: any).results) ~= "table" then
+		return
+	end
+	local batch = payload :: any
+	local cards = resultCards(batch.results)
+	if #cards == 0 then
+		return
+	end
+	call("ChestOpening.Play", ChestOpening.Play, {
+		kind = if typeof(batch.kind) == "string" then batch.kind else nil,
+		results = cards,
+		pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
+	})
+end
+
+local function onBeam(raw: unknown)
+	if typeof(raw) ~= "table" then
+		return
+	end
+	local event = raw :: any
+	if typeof(event.rarity) ~= "string" or typeof(event.userId) ~= "number" then
+		return
+	end
+	local delay = if typeof(event.delay) == "number" and event.delay == event.delay
+		then math.clamp(event.delay, 0, 10)
+		else 0
+	if event.diamond == true then
+		local target: any = if typeof(event.at) == "Vector3" then event.at else Players:GetPlayerByUserId(event.userId)
+		if target ~= nil then
+			call("RarityBeam.Show", RarityBeam.Show, target, event.rarity, true, delay)
+		end
+		return
+	end
+	local opener = Players:GetPlayerByUserId(event.userId)
+	if opener ~= nil and opener ~= Players.LocalPlayer then
+		call("RarityBeam.Show", RarityBeam.Show, opener, event.rarity, false, delay)
+	end
+end
+
+local function send(kind: string, count: number)
+	if not active or not CHEST_KINDS[kind] then
+		return
+	end
+	local n = math.clamp(math.floor(count), 1, 10)
+	Net.FireServer(Network.Names.ChestOpenKind, kind, n)
+end
+
+function ChestController.Init() end
+
+function ChestController.Start()
+	call("ChestPicker.SetHandler", ChestPicker.SetHandler, send)
+	Net.OnClientEvent(Network.Names.ChestState, onState)
+	Net.OnClientEvent(Network.Names.ChestResult, onResult)
+	Net.OnClientEvent(Network.Names.RarityBeam, onBeam)
+	applySettings(SettingsController.Get())
+	SettingsController.Changed:Connect(applySettings)
+end
+
+return ChestController

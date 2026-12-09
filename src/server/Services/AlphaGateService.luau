@@ -42,8 +42,15 @@ local REFONTE_WIRED = #RefonteRequests.Names
 -- Branchées ailleurs (le service propriétaire enregistre son gestionnaire) : SpawnChoose -> SummitService (grand
 -- chalet, DEC-059 : "Base" et "Summit" ; "Chalet" refusé "Unavailable" tant que la cabane n'est pas branchée).
 -- DecorStore, DecorRestore -> TreehouseService (coffre de la cabane, lot V1-3 bis) ; SoloPlay, PublicJoin -> SoloService (V1-5).
-local WIRED_ELSEWHERE: { [string]: boolean } =
-	table.freeze({ SpawnChoose = true, DecorStore = true, DecorRestore = true, SoloPlay = true, PublicJoin = true })
+-- ChestOpenKind -> ChestService (collection v6 ; "Unavailable" tant que Features.Chests est éteint pour le joueur).
+local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
+	SpawnChoose = true,
+	DecorStore = true,
+	DecorRestore = true,
+	SoloPlay = true,
+	PublicJoin = true,
+	ChestOpenKind = true,
+})
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do
 	if not WIRED_ELSEWHERE[name] then

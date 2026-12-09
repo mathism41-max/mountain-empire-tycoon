@@ -124,6 +124,35 @@ function BagRules.Use(
 	return { kind = kind, itemId = itemId, held = kind == "Hold" and heldSlot ~= slot }, nil
 end
 
+-- Relecture QA m2 : recharge CENTRALE d'un objet « Instant » (BagService la vérifie avant tout effet) :
+-- capability.cooldown s'il est plus long, sinon DefaultInstantCooldown (objets à effet visuel seul : Thermos, Pelle).
+BagRules.DefaultInstantCooldown = 3 -- s
+
+function BagRules.InstantCooldown(itemId: string): number
+	local entry = Catalog.ById[itemId]
+	local capability = if entry then entry.capability else nil
+	local cooldown = if capability and capability.cooldown then capability.cooldown else 0
+	return math.max(cooldown, BagRules.DefaultInstantCooldown)
+end
+
+-- Secondes avant de pouvoir réutiliser l'objet (0 = prêt). `lastAt` : horloge du serveur de la dernière utilisation
+-- réussie de CET objet par CE joueur (nil = jamais).
+function BagRules.CooldownLeft(itemId: string, lastAt: number?, now: number): number
+	if lastAt == nil then
+		return 0
+	end
+	return math.max(0, lastAt + BagRules.InstantCooldown(itemId) - now)
+end
+
+-- Relecture QA m1 : l'objet tenu en main est-il encore celui de sa place ? Sinon BagService le range (le lanceur de
+-- l'ancien objet ne doit pas rester équipé après un rangement).
+function BagRules.HeldStillValid(bag: { string }, size: number, slot: number?, heldItem: string?): boolean
+	if slot == nil then
+		return heldItem == nil
+	end
+	return slot <= size and (bag[slot] or "") ~= "" and bag[slot] == heldItem
+end
+
 -- Lanceur de Config/Snowball.Gadgets pour un objet du sac tenu en main (capacité Launcher : 1 boule -> "Launcher",
 -- rafale -> "LauncherBurst") ; nil pour tout autre objet.
 function BagRules.SnowballGadget(itemId: string): string?

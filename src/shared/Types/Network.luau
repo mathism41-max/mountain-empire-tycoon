@@ -107,6 +107,9 @@ export type RemoteName =
 	| "BagUse"
 	| "BagAssign"
 	| "ServerAnnounce"
+	| "ChestResult"
+	| "ChestState"
+	| "RarityBeam"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -691,9 +694,10 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : acheter et ouvrir un coffre (genre)",
 	},
-	-- Client -> serveur : (kind: Types/Chest.ChestKind) ouvrir un coffre GAGNÉ de ce genre (stock : collection.chests
-	-- pour le pin, champ v16 chestStock pour les autres ; ChestService, G3). Même tirage, même pitié qu'un coffre acheté.
-	-- ChestOpen() (alpha, sans argument) reste l'ouverture d'un coffre en pin.
+	-- Client -> serveur : (kind: Types/Chest.ChestKind, count: entier 1..10 facultatif, 1 par défaut) ouvrir des coffres
+	-- GAGNÉS de ce genre (stock : collection.chests pour le pin, champ v16 chestStock pour les autres ; Services/
+	-- ChestService, collection v6). Nombre borné par la réserve ; même tirage, même pitié qu'un coffre acheté. Réponse :
+	-- ActionResult (refus) ou ChestResult (résultats) puis ChestState. ChestOpen() (alpha, sans argument) est inchangée.
 	ChestOpenKind = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -859,6 +863,29 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : annonce sur le serveur (diamant givré, neige dorée), affichage seulement",
 	},
+	-- Serveur -> client qui a ouvert : Types/Chest.OpenPayload { kind, results = { OpenResult }, pityCounters } (résultats
+	-- DÉJÀ tirés et écrits ; UI/ChestOpening.Play les montre). Affichage seulement.
+	ChestResult = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : résultats d'une ouverture de coffres (déjà tirés), affichage seulement",
+	},
+	-- Serveur -> client propriétaire : Types/Chest.PickerState { stock, pity, frost, diamond, secretOneIn, history }
+	-- (UI/ChestPicker.SetData, UI/ChestHistory.SetData) au chargement, après chaque ouverture et quand un numéro de série
+	-- arrive. Affichage seulement.
+	ChestState = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : réserve de coffres, garanties, chances et historique, affichage seulement",
+	},
+	-- Serveur -> clients : Types/Chest.BeamEvent { userId, rarity, diamond, delay, at? } (docs/ui/OUVERTURE_COFFRE.md §6,
+	-- §12.4). Légendaire ou mieux : aux AUTRES joueurs (le joueur voit le sien par ChestOpening) ; diamant givré : à tous,
+	-- joueur compris, rayon au-dessus de sa station (`at`). Un par lot ouvert (cadence de ChestOpenKind). Affichage seul.
+	RarityBeam = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : rayon de lumière d'un objet Légendaire ou mieux, affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -946,6 +973,9 @@ local NAMES = table.freeze({
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,
 	ServerAnnounce = "ServerAnnounce" :: RemoteName,
+	ChestResult = "ChestResult" :: RemoteName,
+	ChestState = "ChestState" :: RemoteName,
+	RarityBeam = "RarityBeam" :: RemoteName,
 })
 
 for name in NAMES do

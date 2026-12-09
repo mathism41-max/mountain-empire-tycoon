@@ -859,7 +859,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Sauvegarde =====
 
 	test("migration v11 -> v12 : vg = 0 (aucun gain), garde, aller-retour, corrections", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 19)
 		Equal(PlayerData.Default(NOW).vg, 0)
 		local record = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any
 		record.schemaVersion = 11
