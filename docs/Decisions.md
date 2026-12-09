@@ -576,3 +576,14 @@ En plus des 4 agents du mode Ultra (DEC-071), un agent art-blender-artist tourne
 « Oui pour l import d objet [et l] autre question » (2026-12-09 07:16 UTC) :
 1. Import dans le place de test des 58 objets des lots Art A à E (fiches import-kit-shop, import-kit-interior, import-kit-interior-c, import-kit-slope, import-pad-ornate) et ré-import de MET_Village_Shop et MET_Village_Resto_1 (fiche import-village-niveaux-reimport).
 2. Raretés (remplace les 8 du plan Ultra et le nom « Aurore » de DEC-090 pour la 8e rareté) : Commun (vert), Rare (bleu), Épique (violet), Légendaire (or), Mythique (rouge brillant, à ajuster), Divin (arc-en-ciel doré), Limited (noir caméléon brillant). Basique fusionnée dans Commun ; Divin remplace Céleste ; Limited remplace Aurore, objets d événements seulement, sans compte à rebours. Le coffre le plus cher garde le nom « coffre de l aurore ». Confirmé par « Oui pour les 7 raretés » (2026-12-09 07:17 UTC).
+
+## DEC-092 — Achats d après-chalet v3 avant la sortie (2026-12-09, créateur)
+Validé dans le fil des achats d après-chalet (relayé le 2026-12-09 07:52 UTC) : 61 achats (docs/design/sources/apres-chalet-achats-v3.html), avant la sortie. Chalet 2 « Refuge de la forêt » (7 morceaux) et chalet 3 « Chalet du lac gelé » (6 morceaux) sur la carte actuelle, chacun plus grand que le précédent ; 3 styles extérieurs + 3 intérieurs par chalet (le 1er gratuit, les autres achetés, changement gratuit ensuite).
+
+## DEC-093 — Argent qui accélère : courbe B, affluence, boosts gagnés ; import de 74 objets (2026-12-09, créateur)
+« Oui pour les deux » (2026-12-09 08:19 UTC), docs/design/ARGENT_QUI_ACCELERE.md §15 :
+1. Courbe B « paliers de renommée » (11 paliers, revenu qui double dans un palier, saut ×1,5 à ×1,67 à chaque palier ; repères : 1 000 €/min vers 23 min, 1 M€/min vers 3 h 30, ≈ 36 Md€/min à 29 h). Remplace la courbe 393 × (t/25)^0,9 et le tableau « Ordres de grandeur visés » de l audit (milliards atteints en une seule vallée vers 6 à 12 h).
+2. Les gros montants viennent de l affluence (chaque skieur visible représente un groupe de clients) ; les prix unitaires des clients restent crédibles. Les « prix crédibles » de DEC-012 ne s appliquent plus qu aux prix des clients, pas aux prix d achat.
+3. Boosts ×3/×4/×5 seulement gagnés en jeu (coffres, quêtes, pass saisonnier gratuit), le plus fort s applique, 30 min par jour au plus en plus de la Fête ; D11 inchangée (aucun multiplicateur vendu).
+4. Tous les prix sont recalés sur cette courbe (améliorations, village, chalets, coffres, vitrine, 61 achats d après-chalet). Toute conversion des sauvegardes du place publié reste soumise à l accord du créateur.
+5. Import dans le place de test des 74 objets des lots Art F, G, H, I, K (fiches import-kit-street, import-kit-town, import-kit-chair, import-kit-forest, import-kit-reward du 2026-12-09).
