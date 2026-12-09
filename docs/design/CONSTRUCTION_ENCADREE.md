@@ -4,6 +4,8 @@ Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contr
 Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet d'Émile, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
 Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, puis 57 une fois les emplacements lus dans la Config, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 puis 44 contrôles, tous passent** (§5.4) ; petits endroits : `economy_small_spots_sim.py`, **6 contrôles** (§5.5).
 
+> **2026-12-09, DEC-098** : remplacée en partie par `MODELES_STATION.md` (v0.1, en conception, à valider par le créateur) : modèles de station au lieu d'un emplacement par bâtiment, décor sur emplacements typés au lieu du décor libre, « changer de modèle » au lieu de « déplacer » et « démolir ». Les emplacements et les contrôles de ce document restent la base des modèles.
+
 ## 0. En bref
 - Les **bâtiments et les chalets** se construisent sur des **emplacements prédéfinis** : 2 à 4 par famille, le joueur en choisit un. Aucune grille, aucune rotation, aucune position envoyée par le client.
 - Les **remontées** suivent des **lignes prédéfinies**. Le téléski et le télésiège d'Émile ont une seule ligne (vestiges, réparés sur place). Les remontées neuves de l'après-alpha auront 2 ou 3 lignes chacune.
