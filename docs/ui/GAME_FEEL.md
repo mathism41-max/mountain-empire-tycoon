@@ -154,3 +154,20 @@ Amélioration possible (Lead, plus tard) : utiliser `result.id` pour placer l'ef
 5. Roblox « Réduire les mouvements » activé : plus de pop ni de secousse, textes en fondu.
 6. Clavier-souris et tactile : effets visuels et sons, aucune vibration.
 7. Critère 19 du GDD : vérifier chaque ligne du §2 une fois.
+
+## 8. Animations d'interface : `UI/Motion` (lot G2, 2026-12-09)
+
+Fusion du TweenUtils de Gemini V2 (`docs/gemini/PLAN_INTEGRATION_V2.md` §1). Règles pures : `UI/MotionRules`, testées par `tests/unit/Motion.spec.luau`.
+
+| Fonction | Rôle | Branché sur |
+|---|---|---|
+| `Motion.CountUp(label, de, à, { format?, duration? })` | Compteur qui défile (entiers ; `Format.Money` par défaut, formateur injecté), dans les deux sens, 0,45 s jusqu'à 100 € puis +0,15 s par facteur 10 (0,9 s au plus). Un 2e appel repart de la valeur affichée (`Motion.CountShown`). | Solde du HUD (`RefonteHud`, gains et achats) |
+| `Motion.FlyTo(objet, de, à, { arc?, duration?, accelerate?, shrink?, onArrive? })` | Objet qui vole en arc (Bézier). Positions dans le repère du parent : `Motion.ToLocal` (corrige l'échelle PS5). | Pièce/billet qui arrive au solde (`RefonteHud.FlyCoin` : guichet, employés, cadeau, sommet) ; **nouveau** : billet qui part du solde vers la plaque achetée (`RefonteHud.SpendNote`, appelé par `PadGuide` si la plaque est à l'écran) |
+| `Motion.Slide(gui, "Up"/"Down"/"Left"/"Right", { distance?, duration? })` | Panneau qui glisse à sa place. Sous un `UIListLayout`/`UIGridLayout` : fondu si CanvasGroup, sinon rien. | Prêt pour la boutique, les coffres, les quêtes (pas encore branché) |
+| `Motion.Cancel(objet)` | Arrête tout (compteur : valeur finale ; panneau : à sa place). | — |
+
+Non repris de Gemini : `FormaterCentimes` (doublon de `Format.Money`), `Pop` (2e UIScale qui écraserait l'échelle PS5 : le pop reste celui de Feedback), `Shake` (écrivait Position : la secousse reste la rotation de Feedback). Tables fortes nettoyées à la fin, à l'annulation et sur `Destroying` (jamais de clés faibles sur des Instances, revue QA m4).
+
+**Calme** (rien ne bouge, valeur finale tout de suite) : « Réduire les mouvements » de Roblox, OU Confort « réduire les secousses », OU effets d'action « Désactivés ». Le style Carnet d'Émile (DEC-076) ne change pas : même billet vert, mêmes sons (le billet de l'achat est muet, le son reste celui de « Purchase »).
+
+Test en Play : acheter une plaque à l'écran (billet du solde vers la plaque, solde qui descend en défilant), servir au guichet (pièce vers le solde, solde qui monte), puis activer « Réduire les mouvements » : plus de vol, solde direct.
