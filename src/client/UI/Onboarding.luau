@@ -43,6 +43,8 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -58,6 +60,7 @@ local C = Theme.Colors
 local O = Strings.Onboarding
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
+local K = CarnetTheme.Colors -- charte Carnet d'Émile (DEC-076)
 
 local SEEN_ID = "Onboarding" -- Config/Cinematics.SeenIds
 local DISPLAY_ORDER = 13 -- au-dessus du HUD (7) et de Marcel (8), sous la carte de retour (14) et les Paramètres
@@ -455,7 +458,7 @@ local function sceneTree(parent: Frame): Scene
 		Position = UDim2.fromOffset(40, 58),
 		Size = UDim2.fromOffset(300, 30),
 	})
-	-- Mini-sapin de 3 nœuds (forme de SkillTreeView) : le 1er est « Bouche-à-oreille » (Strings.Tree.Skills.ACC_01).
+	-- Mini-sapin de 3 nœuds (forme de SkillTreeView) : le 1er est la 1re compétence de l'Accueil (ACC_01, arbre v2).
 	local nodes: { Frame } = {}
 	local links: { Frame } = {}
 	for i = 1, 3 do
@@ -667,11 +670,11 @@ local function showCard(newIndex: number, direction: number)
 	for i, dot in dots do
 		local current = i == index
 		dot.Size = UDim2.fromOffset(if current then 14 else 10, if current then 14 else 10)
-		dot.BackgroundColor3 = if current then C.Lantern else C.Frost
+		dot.BackgroundColor3 = if current then K.Leather else K.PaperEdge
 	end
 	prevButton.Visible = index > 1
 	nextButton.Text = if last then O.Go else O.Next
-	nextButton.BackgroundColor3 = if last then C.Pine else C.Lantern
+	nextButton.BackgroundColor3 = if last then K.LevelFillLight else K.Brass
 	for i, scene in scenes do
 		scene.frame.Visible = i == index
 	end
@@ -834,6 +837,49 @@ end
 
 -- ===== Construction =====
 
+-- ===== Habillage « Carnet d'Émile » (DEC-076 ; Play du 2026-12-09 : le carrousel était resté en « Nuit de chalet ») =====
+
+-- Fenêtre : bord de cuir surpiqué, page de papier, coins de laiton, enseigne de cuir au titre manuscrit couleur fil.
+-- Un seul UIStroke par objet : le cadre « Wood » de RefonteKit est recoloré, jamais doublé.
+local function carnetWindow(win: RefonteKit.Window)
+	local frame = win.frame
+	CarnetKit.Leather(frame, nil, true)
+	local wood = frame:FindFirstChild("Wood") :: UIStroke?
+	if wood then
+		wood.Color = K.LeatherDark
+	end
+	local page = make("Frame", {
+		Name = "Page",
+		Position = UDim2.fromOffset(10, 10),
+		Size = UDim2.new(1, -20, 1, -20),
+		ZIndex = 21,
+	}, frame) :: Frame
+	CarnetKit.Paper(page)
+	CarnetKit.BrassCorners(frame)
+	local sign = frame:FindFirstChild("Sign") :: Frame?
+	if sign then
+		CarnetKit.Leather(sign, nil, true)
+		local edge = sign:FindFirstChild("Wood") :: UIStroke?
+		if edge then
+			edge.Color = K.BrassDark
+		end
+	end
+	win.title.FontFace = CarnetTheme.Fonts.Hand
+	win.title.TextColor3 = K.Stitch
+end
+
+-- Bouton secondaire : papier, bord de cuir, encre. Principal : laiton (dernière carte : vert sapin), encre.
+local function carnetButton(button: TextButton, primary: boolean)
+	button.BackgroundColor3 = if primary then K.Brass else K.PaperLight
+	button.TextColor3 = K.Ink
+	button.FontFace = CarnetTheme.Fonts.Hand
+	local edge = button:FindFirstChild("Wood") :: UIStroke?
+	if edge == nil then
+		edge = Components.stroke(button, K.Leather, 2, "Wood")
+	end
+	(edge :: UIStroke).Color = if primary then K.BrassDark else K.Leather
+end
+
 local function build(playerGui: Instance)
 	local created = Components.scaledScreen(
 		playerGui,
@@ -859,6 +905,7 @@ local function build(playerGui: Instance)
 	})
 	window = win
 	win.title.Text = O.Title
+	carnetWindow(win)
 	local veil = win.frame.Parent :: Frame
 	veil.BackgroundTransparency = 0.65 -- voile Nuit profonde à 35 % : le jeu reste visible derrière
 	local body = win.body -- 680 x 444
@@ -868,13 +915,14 @@ local function build(playerGui: Instance)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = VISUAL_POSITION,
 		Size = UDim2.fromOffset(VISUAL.X, VISUAL.Y),
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = K.LeatherDark, -- Carnet : écrin de cuir foncé (les mini-scènes gardent leurs teintes claires)
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 22,
 	}, body) :: Frame
 	Components.corner(visualFrame, 0.06)
+	Components.stroke(visualFrame, K.Brass, 2, "Brass")
 	local capture = make("ImageLabel", {
 		Name = "Capture",
 		Size = UDim2.fromScale(1, 1),
@@ -896,18 +944,19 @@ local function build(playerGui: Instance)
 	end
 	refreshCapture()
 
-	titleLabel = text(body, "", 34, C.Gold, {
+	titleLabel = text(body, "", 34, K.GoldInk, {
 		Name = "Title",
+		FontFace = CarnetTheme.Fonts.Hand,
 		Size = UDim2.new(1, 0, 0, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	textLabel = text(body, "", 26, C.Snow, {
+	textLabel = text(body, "", 26, K.Ink, {
 		Name = "Text",
 		Size = UDim2.new(1, 0, 0, 64),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
-	whereLabel = text(body, "", 20, C.Frost, {
+	whereLabel = text(body, "", 20, K.InkSoft, {
 		Name = "Where",
 		Size = UDim2.new(1, 0, 0, 24),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -941,7 +990,9 @@ local function build(playerGui: Instance)
 	})
 	for _, button in { prevButton, skipButton } do
 		RefonteKit.Wood(button, 2)
+		carnetButton(button, false)
 	end
+	carnetButton(nextButton, true)
 	-- Aides de touches (glyphe de manette, lettre au clavier, rien en tactile) au coin de chaque bouton.
 	local function badge(button: TextButton, padKey: Enum.KeyCode, letter: string?): RefonteKit.KeyBadge
 		return RefonteKit.KeyBadge(button, padKey, letter, {
@@ -968,14 +1019,14 @@ local function build(playerGui: Instance)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(12 + (i - 1) * 22, 16),
 			Size = UDim2.fromOffset(10, 10),
-			BackgroundColor3 = C.Frost,
+			BackgroundColor3 = K.PaperEdge,
 			BorderSizePixel = 0,
 			ZIndex = 25,
 		}, progress) :: Frame
 		Components.corner(dot, 0.5)
 		dots[i] = dot
 	end
-	countLabel = text(progress, "", 20, C.Frost, {
+	countLabel = text(progress, "", 20, K.InkSoft, {
 		Name = "Count",
 		Position = UDim2.fromOffset(0, 26),
 		Size = UDim2.fromOffset(90, 24),

@@ -234,6 +234,52 @@ end
 -- Texte affiché à la pression d'un médaillon verrouillé (jamais bloquer sans dire quoi faire, DEC-018).
 local LOCKED_TEXT: { [string]: string } = { Build = SC.BuildLocked }
 
+-- Play du 2026-12-09 : boosts, Vitesse ×2 et Coup de feu (colonne droite) étaient encore au style « Nuit de chalet ».
+-- Habillage Carnet (DEC-076) des tuiles existantes, sans changer leur place ni leur comportement : disque de cuir,
+-- anneau de laiton (UIStroke « Wood », recoloré par refreshBoosts / paintEarly), papier sous l'icône, nom au survol
+-- sur papier à l'encre, pastille de touche sur cuir foncé.
+local function carnetTile(entry: RefonteKit.IconTile)
+	local button = entry.button
+	button.AutoButtonColor = false
+	button.BackgroundColor3 = K.Leather
+	button.BackgroundTransparency = 0
+	local corner = (button:FindFirstChildOfClass("UICorner") or make("UICorner", {}, button)) :: UICorner
+	corner.CornerRadius = UDim.new(0.5, 0)
+	local ring = button:FindFirstChild("Wood") :: UIStroke?
+	if ring then
+		ring.Color = K.Brass
+		ring.Thickness = 3
+	end
+	local paper = make("Frame", {
+		Name = "Paper",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.74, 0.74),
+		BackgroundColor3 = K.Paper,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	}, button) :: Frame
+	Components.corner(paper, 0.5)
+	Components.stroke(paper, K.PaperEdge, 1.5, "Edge")
+	entry.icon.ZIndex = 2
+	entry.name.BackgroundColor3 = K.Paper
+	entry.name.BackgroundTransparency = 0
+	entry.name.TextColor3 = K.Ink
+	entry.name.FontFace = CarnetTheme.Fonts.Hand
+	Components.stroke(entry.name, K.Leather, 1.5, "Edge")
+	entry.key.frame.BackgroundColor3 = K.LeatherDark
+	entry.dot.BackgroundColor3 = K.RedInk
+end
+
+-- Étiquette papier de la colonne droite (stock d'un boost, Vitesse ×2, Coup de feu) : face papier, bord de cuir.
+local function carnetLabel(label: TextLabel)
+	label.BackgroundColor3 = K.Paper
+	label.BackgroundTransparency = 0
+	label.TextColor3 = K.Ink
+	label.FontFace = CarnetTheme.Fonts.BodyBold
+	Components.stroke(label, K.Leather, 1.5, "Edge")
+end
+
 -- Médaillon du carnet (écran MET_CarnetHud) : étiquette toujours visible, glyphe de la touche au coin, verrou.
 local function medallion(key: string, iconKey: string, padKey: Enum.KeyCode?, letter: string?): CarnetKit.Medallion
 	local parent = (carnet :: CarnetKit.Screen).root
@@ -477,25 +523,25 @@ local function refreshBoosts()
 		tiles[kind].button.Visible = not replaced
 		label.Visible = label.Text ~= "" and not replaced
 		label.TextColor3 = if left > 0 and left <= BOOST_WARN_SECONDS
-			then C.Lantern
-			elseif available then C.Gold
-			else C.Frost
+			then K.RedInk
+			elseif available then K.GoldInk
+			else K.LockedInk
 		boostGifts[kind].Visible = dayText
 		local padding = label:FindFirstChildOfClass("UIPadding")
 		if padding then
 			padding.PaddingLeft = UDim.new(0, if dayText then 28 else 6) -- place du pictogramme cadeau
 		end
-		-- Pendant l'effet : anneau doré sur la tuile (Lanterne les 10 dernières secondes), sinon cadre bois.
+		-- Pendant l'effet : anneau doré sur la tuile (encre rouge les 10 dernières secondes), sinon laiton (Carnet).
 		local entry = tiles[kind]
 		local ring = entry.button:FindFirstChild("Wood") :: UIStroke?
 		if ring then
 			ring.Color = if left > 0 and left <= BOOST_WARN_SECONDS
-				then C.Lantern
-				elseif left > 0 then C.Gold
-				else C.Wood
+				then K.RedInk
+				elseif left > 0 then K.Gold
+				else K.Brass
 		end
-		-- Épuisé : icône grisée (fond plus clair, image estompée), en plus du texte « quand il revient ».
-		entry.button.BackgroundTransparency = if available then Components.panelTransparency() else 0.4
+		-- Épuisé : icône estompée (cuir plus clair), en plus du texte « quand il revient ».
+		entry.button.BackgroundColor3 = if available then K.Leather else K.LeatherLight
 		local faded = if available then 0 else 0.55
 		for _, child in entry.icon:GetChildren() do
 			if child:IsA("TextLabel") then
@@ -515,9 +561,9 @@ local function refreshBoosts()
 		if active then
 			chip.Text = Strings.Fill(S.Hud.RushChip, { time = RefonteView.MinSec(left) })
 			chip.TextColor3 = if left <= BOOST_WARN_SECONDS
-				then C.Lantern
-				elseif RefonteView.BoostLeft("Party") > 0 then C.Frost
-				else C.Gold
+				then K.RedInk
+				elseif RefonteView.BoostLeft("Party") > 0 then K.InkSoft
+				else K.GoldInk
 		end
 		if chip.Visible ~= active then
 			chip.Visible = active
@@ -565,11 +611,11 @@ local function paintEarly(state: SpeedTileRules.TileState)
 	local on = state == "On"
 	local ring = entry.button:FindFirstChild("Wood") :: UIStroke?
 	if ring then
-		ring.Color = if on then C.Pine else C.Wood
+		ring.Color = if on then K.LevelFill else K.Brass
 	end
 	trails.Visible = on
 	label.Text = if on then S.Hud.EarlySpeedOn else S.Hud.EarlySpeed
-	label.TextColor3 = if on then C.Pine else C.Frost
+	label.TextColor3 = if on then K.ForestInk else K.Ink
 end
 
 local function setEarlyVisible(value: boolean)
@@ -581,7 +627,7 @@ local function setEarlyVisible(value: boolean)
 	label.Visible = value
 	if value then
 		entry.button.Position = UDim2.new(1, -MARGIN_X, 0, HudLayout.BoostY(2))
-		entry.button.BackgroundTransparency = Components.panelTransparency()
+		entry.button.BackgroundTransparency = 0 -- disque de cuir (Carnet)
 	end
 end
 
@@ -984,6 +1030,7 @@ local function build(playerGui: Instance)
 		entry.button.MouseLeave:Connect(function()
 			entry.name.Visible = false
 		end)
+		carnetTile(entry)
 		tiles[kind] = entry
 		-- Étiquette d'une ligne sous l'icône (120 × 26, 20 px), alignée sur son bord droit (constat 7) ; pictogramme
 		-- cadeau devant « Jour 2 ».
@@ -1005,6 +1052,7 @@ local function build(playerGui: Instance)
 			PaddingBottom = UDim.new(0, 2),
 		}, label)
 		Components.corner(label, 0.4)
+		carnetLabel(label)
 		boostGifts[kind] = Icons.Make(label, "Gift", {
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, -24, 0.5, 0),
@@ -1098,6 +1146,9 @@ local function build(playerGui: Instance)
 			PaddingBottom = UDim.new(0, 2),
 		}, label)
 		Components.corner(label, 0.4)
+		carnetLabel(label)
+		carnetTile(entry)
+		badge.BackgroundColor3 = K.LeatherDark
 		tiles.EarlySpeed = entry
 		earlyTile = entry
 		earlyLabel = label
@@ -1125,6 +1176,8 @@ local function build(playerGui: Instance)
 		PaddingBottom = UDim.new(0, 2),
 	}, chip)
 	Components.corner(chip, 0.4)
+	carnetLabel(chip)
+	chip.TextColor3 = K.GoldInk
 	rushChip = chip
 
 	-- Planche « Réveil de la station » (haut centre) + prochain achat (guidage permanent).

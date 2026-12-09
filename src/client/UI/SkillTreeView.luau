@@ -14,6 +14,12 @@
 -- - noms seulement dans la fiche de droite (Strings.Refonte.Tree.Skills).
 -- Règles : affichage indicatif avec SkillTreeRules.CanUnlock (attributs Level, SkillPoints, Skills, Mastery) ; le
 -- serveur décide (Remotes SkillUnlock(id), SkillRespec(), MasteryBuy(branch)). Aucune compétence ne coûte d'argent.
+-- Arbre v2, lot 1 (ui-ux, 2026-12-09 ; ARBRE v2 §2.3, §2.3 bis, §7.1 ; docs/ui/ARBRE_V2_UI.md) : fiche « avant → après »
+-- en unités du jeu, le % en petit (UI/SkillSheetRules.Lines, valeurs vivantes : ArrivalsPerMinute, Crew, LiftWaitTBar) ;
+-- « Tu verras : … » ; « Prochain palier : encore N achats » ; « Au bout de la branche : <game changer> · niv. N » dès
+-- l'ouverture ; palier ◆ / signature ★ sur la ligne de branche ; game changer : « Avant / Après » (§2.3 bis). Achat
+-- accepté : UI/TreeMoments (bannière, son de branche, vue de 2 s, repère clignotant) ; maillon 14 acheté au bon niveau :
+-- « Game changer disponible ! ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,7 +36,9 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local SkillSheetRules = require(script.Parent:WaitForChild("SkillSheetRules"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
 
 local C = Theme.Colors
 local T = Strings.Refonte.Tree
@@ -88,7 +96,10 @@ local sheet: {
 	icon: Frame,
 	name: TextLabel,
 	branch: TextLabel,
+	see: TextLabel,
 	effect: TextLabel,
+	milestone: TextLabel,
+	summit: TextLabel,
 	cost: TextLabel,
 	condition: TextLabel,
 	unlock: TextButton,
@@ -517,52 +528,81 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 		ZIndex = 21,
 	}, parent) :: Frame
 	Components.corner(card, 0.06)
+	-- v2 (fiche « avant → après ») : nom, branche et rang, « Tu verras », lignes d'effet, prochain palier, sommet, coût,
+	-- condition, Débloquer, Rendre mes ❄ (hauteur 410 px de référence).
 	local icon =
-		Icons.Make(card, "Star", { Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(64, 64), ZIndex = 22 })
+		Icons.Make(card, "Star", { Position = UDim2.fromOffset(16, 12), Size = UDim2.fromOffset(56, 56), ZIndex = 22 })
 	local name = Components.label(card, {
 		Name = "Name",
-		Position = UDim2.fromOffset(92, 14),
-		Size = UDim2.new(1, -104, 0, 40),
+		Position = UDim2.fromOffset(84, 8),
+		Size = UDim2.new(1, -96, 0, 34),
 		FontFace = Theme.Fonts.Bold,
 		ZIndex = 22,
-	}, 28)
+	}, 26)
 	local branchLabel = Components.label(card, {
 		Name = "Branch",
-		Position = UDim2.fromOffset(92, 54),
-		Size = UDim2.new(1, -104, 0, 26),
+		Position = UDim2.fromOffset(84, 42),
+		Size = UDim2.new(1, -96, 0, 24),
 		TextColor3 = C.Frost,
 		ZIndex = 22,
-	}, 20)
+	}, 18)
+	local see = Components.label(card, {
+		Name = "See",
+		Position = UDim2.fromOffset(16, 72),
+		Size = UDim2.new(1, -32, 0, 38),
+		TextColor3 = C.Frost,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 22,
+	}, 18)
+	-- Lignes « avant → après » : texte riche (le pourcentage en petit), taille fixe 20, retour à la ligne.
 	local effect = Components.label(card, {
 		Name = "Effect",
-		Position = UDim2.fromOffset(16, 96),
-		Size = UDim2.new(1, -32, 0, 84),
+		Position = UDim2.fromOffset(16, 112),
+		Size = UDim2.new(1, -32, 0, 92),
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Pine,
 		TextYAlignment = Enum.TextYAlignment.Top,
+		TextScaled = false,
+		TextSize = 20,
+		RichText = true,
 		ZIndex = 22,
-	}, 24)
+	}, 20)
+	local milestone = Components.label(card, {
+		Name = "Milestone",
+		Position = UDim2.fromOffset(16, 206),
+		Size = UDim2.new(1, -32, 0, 22),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+		ZIndex = 22,
+	}, 18)
+	local summit = Components.label(card, {
+		Name = "Summit",
+		Position = UDim2.fromOffset(16, 228),
+		Size = UDim2.new(1, -32, 0, 22),
+		TextColor3 = C.Glacier,
+		ZIndex = 22,
+	}, 18)
 	local cost = Components.label(card, {
 		Name = "Cost",
-		Position = UDim2.fromOffset(16, 186),
-		Size = UDim2.new(1, -32, 0, 34),
+		Position = UDim2.fromOffset(16, 252),
+		Size = UDim2.new(1, -32, 0, 26),
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Glacier,
 		ZIndex = 22,
-	}, 26)
+	}, 24)
 	local condition = Components.label(card, {
 		Name = "Condition",
-		Position = UDim2.fromOffset(16, 222),
-		Size = UDim2.new(1, -32, 0, 50),
+		Position = UDim2.fromOffset(16, 278),
+		Size = UDim2.new(1, -32, 0, 22),
 		TextColor3 = C.Frost,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		ZIndex = 22,
-	}, 20)
+	}, 18)
 	local unlock = RefonteKit.Button(card, T.Unlock, C.Pine, {
 		Name = "Unlock",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 282),
-		Size = UDim2.new(1, -32, 0, 52),
+		Position = UDim2.new(0.5, 0, 0, 302),
+		Size = UDim2.new(1, -32, 0, 48),
 		TextColor3 = C.NightDeep,
 		ZIndex = 23,
 	})
@@ -601,7 +641,10 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 		icon = icon,
 		name = name,
 		branch = branchLabel,
+		see = see,
 		effect = effect,
+		milestone = milestone,
+		summit = summit,
 		cost = cost,
 		condition = condition,
 		unlock = unlock,
@@ -636,29 +679,111 @@ local function conditionText(id: string, node: any, current: State): string
 	return ""
 end
 
+-- Texte riche sûr (les lignes viennent de Strings, aucun texte du joueur ; échappement par prudence).
+local function escape(text: string): string
+	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+end
+
+-- Valeurs vivantes de la fiche (attributs du joueur) : arrivées, guichet, attente au téléski.
+local function liveValues(): SkillSheetRules.Live
+	local crew = RefonteView.Crew().Tickets
+	return {
+		arrivalsPerMinute = RefonteView.Number(ATTR.ArrivalsPerMinute),
+		ticketsHired = crew ~= nil and crew.hired,
+		ticketsSpeed = if crew then crew.Speed else 0,
+		ticketsKindness = if crew then crew.Kindness else 0,
+		ticketsExtra = if crew then crew.Extra else 0,
+		liftWait = RefonteView.Number(ATTR.LiftWaitTBar),
+	}
+end
+
+-- Lignes de l'effet : « avant → après » (le % en petit), sinon le texte court ; game changer : « Avant / Après ».
+local function effectText(id: string, node: any, current: State): string
+	local lines = SkillSheetRules.Lines(id, current.owned, liveValues())
+	if #lines > 0 then
+		local parts: { string } = {}
+		for _, line in lines do
+			local text = escape(line.text)
+			if line.delta then
+				text ..= ` <font size="16" color="#C9D6EA">{escape(Strings.Fill(T.Sheet.Delta, { delta = line.delta }))}</font>`
+			end
+			table.insert(parts, text)
+		end
+		return table.concat(parts, "\n")
+	end
+	local _, effect = Strings.SkillText(id)
+	local changer = if node.stage == "SB" then (T.GameChangers :: any)[node.branch] else nil
+	if changer then
+		local before = escape(Strings.Fill(T.Sheet.Before, { text = changer.before }))
+		local after = escape(Strings.Fill(T.Sheet.After, { text = changer.after }))
+		return `<font size="17">{before}\n{after}</font>`
+	end
+	return escape(effect)
+end
+
+-- Rang dans la branche : « 3 · ◆ Palier », « ★ Signature · niv. 10 », « ★ Game changer · niv. 40 ».
+local function rankText(node: any): string
+	local S = T.Sheet
+	if node.stage == "SB" then
+		return `{S.GameChanger} · {Strings.Fill(T.Closed, { level = SkillTreeRules.MinLevel(node) })}`
+	elseif node.stage == "SA" then
+		return `{S.Signature} · {Strings.Fill(T.Closed, { level = SkillTreeRules.MinLevel(node) })}`
+	elseif node.milestone then
+		return `{node.index} · {S.Milestone}`
+	end
+	return tostring(node.index)
+end
+
+-- « Prochain palier : encore N achats » (ou « C'est un palier ») ; vide si la branche est finie.
+local function milestoneText(id: string, node: any, current: State): string
+	if current.owned[id] == nil and SkillTreeRules.IsHighlight(node) then
+		return T.Sheet.ThisMilestone
+	end
+	local count = SkillSheetRules.NextMilestone(node.branch, current.owned)
+	if count == nil then
+		return ""
+	end
+	return Strings.Fill(if count > 1 then T.Sheet.NextMilestonePlural else T.Sheet.NextMilestone, { n = count })
+end
+
+-- « Au bout de la branche : Le car d'Émile · niv. 40 » (dès l'ouverture de la branche ; caché une fois acquis).
+local function summitText(node: any, current: State): string
+	local summitId, level = SkillSheetRules.Summit(node.branch)
+	if node.stage == "SB" or current.owned[summitId] ~= nil or SkillTreeRules.GetNode(summitId) == nil then
+		return ""
+	end
+	local summitName = Strings.SkillText(summitId)
+	return Strings.Fill(T.Sheet.Summit, { name = summitName, level = level })
+end
+
 function SkillTreeView.RefreshSheet()
 	local current = state()
 	local id = focused
 	local node = if id then SkillTreeRules.GetNode(id) else nil
 	if id == nil or node == nil then
 		sheet.name.Text = ""
+		sheet.see.Text = ""
 		sheet.effect.Text = ""
+		sheet.milestone.Text = ""
+		sheet.summit.Text = ""
 		sheet.cost.Text = ""
 		sheet.condition.Text = ""
 		sheet.unlock.Visible = false
 		return
 	end
-	local name, effect = Strings.SkillText(id)
+	local name = Strings.SkillText(id)
 	local branchName = (T.Branches :: any)[node.branch] or node.branch
 	local has = current.owned[id] ~= nil
 	local masteryMode = node.stage == "SB" and has and complete(node.branch, current)
 	Icons.Set(sheet.icon, if node.stage == "SB" then "Star" else node.branch)
-	local stageLabel = if node.stage == "SA" or node.stage == "SB" then "★" else tostring(node.index)
-	sheet.branch.Text = `{branchName} · {stageLabel}`
+	sheet.branch.Text = `{branchName} · {rankText(node)}`
 	if masteryMode then
 		local count = current.mastery[node.branch] or 0
 		sheet.name.Text = T.Mastery
-		sheet.effect.Text = T.MasteryHelp
+		sheet.see.Text = ""
+		sheet.effect.Text = escape(T.MasteryHelp)
+		sheet.milestone.Text = ""
+		sheet.summit.Text = ""
 		sheet.cost.Text = Strings.Fill(T.Cost, { n = TREE.Cost.Mastery })
 		sheet.condition.Text = if count > 0 then Strings.Fill(T.MasteryCount, { n = count }) else ""
 		sheet.unlock.Visible = true
@@ -667,7 +792,11 @@ function SkillTreeView.RefreshSheet()
 		return
 	end
 	sheet.name.Text = name
-	sheet.effect.Text = effect
+	local visible = (T.Visible :: any)[id]
+	sheet.see.Text = if typeof(visible) == "string" then Strings.Fill(T.Sheet.See, { what = visible }) else ""
+	sheet.effect.Text = effectText(id, node, current)
+	sheet.milestone.Text = milestoneText(id, node, current)
+	sheet.summit.Text = summitText(node, current)
 	sheet.cost.Text = if has then T.Owned else Strings.Fill(T.Cost, { n = SkillTreeRules.Cost(node) })
 	sheet.condition.Text = if has then "" else conditionText(id, node, current)
 	local can = canUnlock(id, current)
@@ -786,6 +915,23 @@ function SkillTreeView.OnResult(result: any)
 			local view = if node then trees[node.branch] else nil
 			local nodeView = if view and id then view.nodes[id] else nil
 			Feedback.Play("SkillUnlock", { gui = if nodeView then nodeView.button else nil })
+			if id and node then
+				-- v2 : bannière, son de branche, vue de 2 s (paliers et signatures) ou repère clignotant (petits achats).
+				TreeMoments.OnUnlocked(id)
+				-- Maillon 14 acheté alors que le niveau du game changer est déjà atteint : « Game changer disponible ! ».
+				if node.index == 14 then
+					local owned = table.clone(state().owned)
+					owned[id] = 1
+					local level = RefonteView.Number(ATTR.Level)
+					local ready: { string } = {}
+					for _, branch in SkillSheetRules.GameChangersReady(owned, 0, level) do
+						if branch == node.branch then
+							table.insert(ready, branch)
+						end
+					end
+					TreeMoments.GameChangersReady(ready)
+				end
+			end
 		elseif result.action == "SkillRespec" then
 			Feedback.Play("Remove")
 			Components.call(deps.hud, "Toast", T.RespecDone)
