@@ -1,0 +1,20 @@
+{
+ "name": "MET_Decor_GardenIgloo_A",
+ "triangles": 754,
+ "parts": {
+  "MET_Decor_GardenIgloo_A_Anchor": 8,
+  "MET_Decor_GardenIgloo_A_Fabric": 1,
+  "MET_Decor_GardenIgloo_A_GlassDark": 27,
+  "MET_Decor_GardenIgloo_A_Snow": 272,
+  "MET_Decor_GardenIgloo_A_SnowShade": 426,
+  "MET_Decor_GardenIgloo_A_WoodLight": 20
+ },
+ "size_studio": [
+  7.69,
+  5.9,
+  10.06
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

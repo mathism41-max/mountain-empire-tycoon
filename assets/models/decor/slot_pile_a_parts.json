@@ -1,0 +1,17 @@
+{
+ "name": "MET_Decor_SlotPile_A",
+ "triangles": 88,
+ "parts": {
+  "MET_Decor_SlotPile_A_Anchor": 8,
+  "MET_Decor_SlotPile_A_Snow": 40,
+  "MET_Decor_SlotPile_A_SnowShade": 40
+ },
+ "size_studio": [
+  2.47,
+  0.55,
+  2.3
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
