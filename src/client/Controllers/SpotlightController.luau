@@ -29,6 +29,8 @@
 --   SpotlightController.Cancel(id)                                 -- écran : le bouton n'est plus là
 --   SpotlightController.Done(id)                                   -- écran : geste fait autrement (rare)
 --   SpotlightController.IsShowing(): boolean
+--   SpotlightController.MarkSeen(id)                               -- autre « déjà vu » (StartKitController : trouvailles),
+--                                                                  -- même file espacée (seau de CinematicSeen partagé)
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -60,6 +62,7 @@ local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
 local CATTR = ClientContract.CounterAttributes
 local POLL = 0.2
+local QUIET_AFTER_CINEMATIC = 10 -- s sans envoi d'aide après une cinématique (QA m3)
 local SEND_SPACING = 12 -- s entre deux « déjà vu » (seau de CinematicSeen : 1 jeton / 10 s)
 local HIRE_PAD = "HireTickets"
 -- Notions dont le geste fait SEUL est envoyé (il ne se relit pas dans l'état répliqué).
@@ -82,6 +85,7 @@ local skipFromButton = false
 local queue: { { id: string, ending: string? } } = {}
 local queued: { [string]: boolean } = {}
 local lastSent = -math.huge
+local cinematicAt = -math.huge -- dernière fois qu'une cinématique jouait (QA m3)
 local shown: string? = nil
 local shownPhase: SpotlightRules.Phase? = nil
 local screenHints = true -- réglage assist.screenHints (lecture défensive : section absente = Oui)
@@ -235,10 +239,16 @@ local function enqueue(id: string, ending: string?)
 end
 
 local function flush()
-	if #queue == 0 or not CinematicController.IsArrivalDone() then
+	local now = os.clock()
+	-- QA m3 : aucune aide envoyée pendant une cinématique ni QUIET_AFTER_CINEMATIC s après : le seau partagé de
+	-- CinematicSeen (2 jetons) reste plein pour l'accusé « Heritage » (fin de l'accueil sans attendre 90 s).
+	if CinematicController.IsPlaying() then
+		cinematicAt = now
 		return
 	end
-	local now = os.clock()
+	if #queue == 0 or not CinematicController.IsArrivalDone() or now - cinematicAt < QUIET_AFTER_CINEMATIC then
+		return
+	end
 	if now - lastSent < SEND_SPACING then
 		return
 	end
@@ -470,6 +480,22 @@ function SpotlightController.ReplayHints(): boolean
 	replayPending = true
 	replayAt = os.clock()
 	return true
+end
+
+-- Trouvailles du kit du début (StartKitController) : passent par la même file que les aides, jamais deux envois
+-- rapprochés. Un identifiant inconnu du serveur est ignoré par lui (CinematicRules.IsSeenId). Rappelable : l'appelant
+-- relance tant que l'attribut CinematicsSeen ne contient pas l'identifiant.
+function SpotlightController.MarkSeen(id: string)
+	if typeof(id) ~= "string" or id == "" then
+		return
+	end
+	for _, entry in queue do
+		if entry.id == id then
+			return -- déjà en file
+		end
+	end
+	queued[id] = nil -- relance (envoi perdu, file vidée par « Revoir les aides ») : le serveur ignore un doublon
+	enqueue(id, nil)
 end
 
 -- ===== Cycle de vie =====

@@ -9,6 +9,7 @@ local Alpha = require(script.Parent.Alpha)
 local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
 local CatalogRemap = require(script.Parent.Parent.Utilities.CatalogRemap)
+local Cinematics = require(script.Parent.Parent.Config.Cinematics)
 local ChairLine = require(script.Parent.Parent.Utilities.ChairLine)
 local CollectionSave = require(script.Parent.Parent.Utilities.CollectionSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
@@ -1155,7 +1156,16 @@ local function sanitizeSeen(value: unknown, corrections: { Correction }): SeenSe
 			invalid += 1
 		end
 	end
-	table.sort(keys)
+	-- QA m4 : en cas de surplus, les identifiants écrits par le serveur (« Heritage » : téléski restauré, accueil fini)
+	-- passent en premier ; puis ordre alphabétique (stable).
+	table.sort(keys, function(a: string, b: string): boolean
+		local serverA = table.find(Cinematics.ServerSeenIds, a) ~= nil
+		local serverB = table.find(Cinematics.ServerSeenIds, b) ~= nil
+		if serverA ~= serverB then
+			return serverA
+		end
+		return a < b
+	end)
 	local result: SeenSet = {}
 	for index, key in keys do
 		if index <= Limits.SchemaMaxCinematics then

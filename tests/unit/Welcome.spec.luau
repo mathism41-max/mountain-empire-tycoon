@@ -51,12 +51,21 @@ return function(test: TestKit.TestFn)
 		Equal(ClientContract.PlayerAttributes.WelcomeOver, "WelcomeOver")
 	end)
 
-	test("Welcome : une seule apparence pendant le Réveil, celle du guichet, après Léa", function()
-		True(not WelcomeRules.LookAllowed("Counter", true, false), "avant Léa : rien")
-		True(WelcomeRules.LookAllowed("Counter", true, true))
-		True(not WelcomeRules.LookAllowed("TBar", true, true), "les autres attendent")
-		True(WelcomeRules.LookAllowed("TBar", false, false), "après le Réveil : toutes")
-	end)
+	test(
+		"Welcome : une seule apparence pendant l'accueil, celle du guichet, après Léa ; toutes après (QA m5)",
+		function()
+			-- 2e argument : accueil en cours (Réveil ET pas fini).
+			True(not WelcomeRules.LookAllowed("Counter", true, false), "avant Léa : rien")
+			True(WelcomeRules.LookAllowed("Counter", true, true))
+			True(not WelcomeRules.LookAllowed("TBar", true, true), "les autres attendent la fin de la cinématique")
+			True(WelcomeRules.LookAllowed("TBar", false, false), "accueil fini ou Réveil fini : toutes")
+			-- Ouverture pendant le Réveil (avant le carnet) : dès Léa, et toutes après la fin de l'accueil.
+			True(not WelcomeRules.LookOpen(true, false, false), "accueil en cours, sans Léa : fermé")
+			True(WelcomeRules.LookOpen(true, false, true), "Léa : le guichet")
+			True(WelcomeRules.LookOpen(true, true, false), "accueil fini : ouvert même sans Léa")
+			True(not WelcomeRules.LookOpen(false, true, true), "hors Réveil : règle du carnet (LookRules.IsOpen)")
+		end
+	)
 
 	test("Welcome : 1er cadeau du jour à la fin de l'accueil ou à la 2e session", function()
 		True(not WelcomeRules.FirstGiftAllowed(true, false, 1), "1re session, accueil en cours")
@@ -81,12 +90,109 @@ return function(test: TestKit.TestFn)
 		True(ok, "valeur invalide : pas de blocage")
 	end)
 
+	test("Welcome (QA M1) : appui gardé unique, cadence revérifiée, jamais 2 clients par 2,5 s", function()
+		local SECONDS, SLACK = WelcomeRules.HandServeSeconds, WelcomeRules.HandServeSlack
+		-- Modèle de CounterService.onCounterServe : décision pure, appui gardé servi après `wait` (cadence revérifiée),
+		-- créneau retenu par HandServeSlot. File toujours pleine (chaque service trouve un client).
+		local function simulate(presses: { number }): { number }
+			local served: { number } = {}
+			local lastAt: number? = nil
+			local heldUntil: number? = nil
+			local function serve(at: number)
+				lastAt = WelcomeRules.HandServeSlot(lastAt, at)
+				table.insert(served, at)
+			end
+			local function fireHeld(upTo: number)
+				local due = heldUntil
+				if due ~= nil and due <= upTo then
+					heldUntil = nil
+					if WelcomeRules.HandServe(lastAt, due) then
+						serve(due)
+					end
+				end
+			end
+			for _, at in presses do
+				fireHeld(at)
+				local decision, wait = WelcomeRules.HandServeDecision(lastAt, at, heldUntil ~= nil)
+				if decision == "Serve" then
+					serve(at)
+				elseif decision == "Hold" then
+					heldUntil = at + wait
+				end
+			end
+			fireHeld(math.huge)
+			return served
+		end
+		-- Scénario du rapport QA : 0 ; 0,1 (gardé jusqu'à 2,5) ; 2,35 (ignoré : un appui est déjà gardé) ; 2,5.
+		local served = simulate({ 0, 0.1, 2.35, 2.5 })
+		Equal(served[1], 0)
+		Near(served[2], 2.5, 1e-9, "l'appui gardé part à 2,5 s")
+		True(#served <= 3, "pas de service supplémentaire à 2,35 s")
+		for index = 2, #served do
+			True(
+				served[index] - served[index - 1] >= SECONDS - SLACK - 1e-9,
+				`écart {served[index] - served[index - 1]}`
+			)
+		end
+		Equal((WelcomeRules.HandServeDecision(0, 0.1, true)), "Ignore")
+		Equal((WelcomeRules.HandServeDecision(0, 2.35, false)), "Serve", "dans la tolérance")
+		local decision, wait = WelcomeRules.HandServeDecision(0, 1, false)
+		Equal(decision, "Hold")
+		Near(wait, 1.5, 1e-9)
+		-- Tolérance non cumulable : un appui à 2,3 s compte pour le créneau de 2,5 s.
+		Equal(WelcomeRules.HandServeSlot(0, 2.3), 2.5)
+		Equal(WelcomeRules.HandServeSlot(0, 4), 4, "en retard : l'instant de l'appui")
+		Equal(WelcomeRules.HandServeSlot(nil, 7), 7)
+		Equal(WelcomeRules.HandServeSlot(0 / 0, 7), 7)
+		-- Martelages sur 60 s (régulier 4 Hz, irrégulier, macro 2,35 / 0,15) : au plus 1 client par 2,5 s.
+		local rng = Random.new(42)
+		local patterns: { { number } } = { {}, {}, {} }
+		for step = 0, 240 do
+			table.insert(patterns[1], step * 0.25)
+		end
+		local clock = 0
+		while clock < 60 do
+			table.insert(patterns[2], clock)
+			clock += rng:NextNumber(0.05, 0.9)
+		end
+		clock = 0
+		while clock < 60 do
+			table.insert(patterns[3], clock)
+			table.insert(patterns[3], clock + 2.35)
+			clock += 2.5
+		end
+		table.sort(patterns[3])
+		for index, presses in patterns do
+			local times = simulate(presses)
+			local horizon = presses[#presses]
+			for first = 1, #times do
+				for last = first + 1, #times do
+					-- Entre deux services, au moins (n - 1) créneaux de 2,5 s, moins une seule tolérance.
+					local span = times[last] - times[first]
+					True(
+						span >= (last - first) * SECONDS - SLACK - 1e-9,
+						`motif {index} : {last - first + 1} clients en {span} s`
+					)
+				end
+			end
+			True(
+				#times <= math.floor((horizon + SLACK) / SECONDS) + 2,
+				`motif {index} : {#times} clients en {horizon} s`
+			)
+		end
+	end)
+
 	test("Welcome : 3 clients équipés à l'ouverture, hors du motif « 1 sur 2 sans matériel »", function()
 		Equal(#WelcomeRules.OpeningSkiers, 3)
 		True(WelcomeRules.OpeningFresh(100, 130))
 		True(not WelcomeRules.OpeningFresh(100, 100 + WelcomeRules.OpeningFreshSeconds + 1), "trop ancien")
 		True(not WelcomeRules.OpeningFresh(nil, 100))
 		True(not WelcomeRules.OpeningFresh(200, 100), "dans le futur")
+		-- QA m2 : achetée avant cette session (retour rapide) : les 3 skieurs ne reviennent pas.
+		True(WelcomeRules.OpeningFresh(100, 130, 90), "achetée pendant la session")
+		True(WelcomeRules.OpeningFresh(100, 130, 100), "même seconde que le début de session")
+		True(not WelcomeRules.OpeningFresh(100, 130, 120), "achetée avant la reconnexion")
+		True(not WelcomeRules.OpeningFresh(100, 130, 0 / 0), "début de session illisible : rien")
 		local state = { visitors = {}, nextVisitorId = 1, arrivals = 0 } :: any
 		local added = VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
 		Equal(added, 3)

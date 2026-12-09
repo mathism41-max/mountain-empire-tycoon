@@ -16,8 +16,9 @@
 -- - DEC-058 : aucune plaque pour les PNJ (visiteurs, employés : réalistes dès le départ, Config/Characters) ; plus
 --   d'attribut VisitorLook.
 --
--- - U1 (ACCUEIL_10_MIN §3.5 point 6, Utilities/WelcomeRules.LookAllowed) : pendant le Réveil, UNE seule apparence
---   proposée, celle du guichet, dès l'embauche de Léa ; les autres gardent leur ouverture (carnet, LookRules.IsOpen).
+-- - U1 (ACCUEIL_10_MIN §3.5 point 6, Utilities/WelcomeRules.LookAllowed) : pendant l'ACCUEIL, UNE seule apparence
+--   proposée, celle du guichet, dès l'embauche de Léa ; après la fin de l'accueil (WelcomeService), toutes, même
+--   pendant le Réveil (QA m5, décision du Studio Director) ; après le Réveil : ouverture du carnet (LookRules.IsOpen).
 --
 -- API publique (serveur) :
 --   LookService.Shown(player): { ShownLook }                 -- plaques à poser (offre + place), vide avant le carnet
@@ -42,6 +43,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local UpgradeService = require(script.Parent.UpgradeService)
+local WelcomeService = require(script.Parent.WelcomeService)
 local ValleyService = require(script.Parent.ValleyService)
 
 export type ShownLook = { offer: LookRules.LookOffer, place: PadPlaces.PadPlace }
@@ -58,22 +60,23 @@ local function available(target: any, version: number): boolean
 	return LookRules.ModelAvailable(target, version, BuildingModels.HasAsset)
 end
 
--- U1 : (pendant le Réveil, Léa embauchée) -- voir WelcomeRules.LookAllowed.
-local function welcomeState(data: any): (boolean, boolean)
+-- U1 : (pendant le Réveil, accueil fini, Léa embauchée) -- voir WelcomeRules.LookAllowed / LookOpen.
+local function welcomeState(player: Player, data: any): (boolean, boolean, boolean)
 	local awakening = PadRules.IsActive(data.onboarding)
 	local crew = data.crew
-	return awakening, crew ~= nil and CrewRules.IsHired(crew.Tickets)
+	return awakening, WelcomeService.IsOver(player), crew ~= nil and CrewRules.IsHired(crew.Tickets)
 end
 
--- Offres permises pendant l'accueil (toutes après le Réveil).
-local function allowedOffers(data: any, offers: { LookRules.LookOffer }): { LookRules.LookOffer }
-	local awakening, leaHired = welcomeState(data)
-	if not awakening then
+-- Offres permises pendant l'accueil (QA m5 : toutes après la fin de l'accueil ou du Réveil).
+local function allowedOffers(player: Player, data: any, offers: { LookRules.LookOffer }): { LookRules.LookOffer }
+	local awakening, over, leaHired = welcomeState(player, data)
+	local welcoming = awakening and not over
+	if not welcoming then
 		return offers
 	end
 	local kept: { LookRules.LookOffer } = {}
 	for _, offer in offers do
-		if WelcomeRules.LookAllowed(offer.target.id, awakening, leaHired) then
+		if WelcomeRules.LookAllowed(offer.target.id, welcoming, leaHired) then
 			table.insert(kept, offer)
 		end
 	end
@@ -82,9 +85,9 @@ end
 
 -- Contexte des règles : valeurs du SERVEUR seulement.
 local function contextOf(player: Player, data: any): LookRules.OfferContext
-	local awakening, leaHired = welcomeState(data)
+	local awakening, over, leaHired = welcomeState(player, data)
 	return {
-		open = LookRules.IsOpen(data.onboarding, os.time()) or (awakening and leaHired),
+		open = LookRules.IsOpen(data.onboarding, os.time()) or WelcomeRules.LookOpen(awakening, over, leaHired),
 		upgrades = data.upgrades,
 		objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player)),
 		available = available,
@@ -94,7 +97,7 @@ end
 local function shownFor(player: Player, data: any): ({ ShownLook }, LookRules.OfferContext)
 	local context = contextOf(player, data)
 	local list: { ShownLook } = {}
-	local offers = allowedOffers(data, LookRules.Offers(context))
+	local offers = allowedOffers(player, data, LookRules.Offers(context))
 	if #offers == 0 then
 		return list, context
 	end
@@ -133,7 +136,7 @@ function LookService.Pin(player: Player, key: string?): boolean
 	if profile == nil then
 		return false
 	end
-	for _, offer in allowedOffers(profile.Data, LookRules.Offers(contextOf(player, profile.Data))) do
+	for _, offer in allowedOffers(player, profile.Data, LookRules.Offers(contextOf(player, profile.Data))) do
 		if offer.key == key then
 			pinned[player] = key
 			return true

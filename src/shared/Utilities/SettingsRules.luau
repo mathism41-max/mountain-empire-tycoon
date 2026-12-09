@@ -222,6 +222,13 @@ for _, section in SCHEMA do
 end
 local ENCODED_LENGTH = LENGTH_BY_VERSION[FORMAT_VERSION]
 
+-- QA m7 : formats plus récents acceptés par Decode (serveurs pas encore à jour) et longueur maximale lue.
+local MAX_FUTURE_FORMATS = 8
+local MAX_FUTURE_LENGTH = ENCODED_LENGTH + 40
+-- Queue d'un format plus récent, par table de réglages issue de Decode (clés faibles : rien ne fuit). Une table neuve
+-- (Validate, Merge, Defaults : réglages modifiés) n'en a pas et s'écrit au format courant.
+local futureTails: { [any]: { version: number, tail: { number } } } = setmetatable({}, { __mode = "k" }) :: any
+
 local function isInteger(value: unknown): boolean
 	return typeof(value) == "number"
 		and value == value
@@ -306,8 +313,9 @@ function SettingsRules.Defaults(): Settings
 end
 
 function SettingsRules.Encode(settings: Settings): { number }
+	local future = futureTails[settings :: any]
 	local encoded: { number } = table.create(ENCODED_LENGTH)
-	table.insert(encoded, FORMAT_VERSION)
+	table.insert(encoded, if future then future.version else FORMAT_VERSION)
 	for _, section in SCHEMA do
 		local source = sectionTable(settings :: any, section)
 		for _, field in section.fields do
@@ -321,6 +329,12 @@ function SettingsRules.Encode(settings: Settings): { number }
 			else
 				table.insert(encoded, value)
 			end
+		end
+	end
+	if future then
+		-- QA m7 : queue d'un format plus récent relue telle quelle (réglages pas modifiés dans cette session).
+		for _, value in future.tail do
+			table.insert(encoded, value)
 		end
 	end
 	return encoded
@@ -464,20 +478,43 @@ function SettingsRules.Decode(raw: unknown): (Settings, number)
 	end
 	local list = raw :: { [any]: any }
 	-- Format lu : 1..FORMAT_VERSION (un format plus ancien est converti : sections plus récentes = défauts).
+	-- QA m7 : un format PLUS RÉCENT (FORMAT_VERSION + 1 .. + MAX_FUTURE_FORMATS, serveur pas encore à jour pendant une
+	-- mise à jour Roblox) : ses ENCODED_LENGTH premiers entiers sont nos sections (toujours ajoutées à la fin) ; elles
+	-- sont lues sans correction et la queue inconnue est GARDÉE pour la réécriture (Encode), tant que les réglages ne
+	-- sont pas modifiés pendant la session.
 	local version = list[1]
-	if typeof(version) ~= "number" or LENGTH_BY_VERSION[version] == nil then
+	local future = isInteger(version) and version > FORMAT_VERSION and version <= FORMAT_VERSION + MAX_FUTURE_FORMATS
+	if typeof(version) ~= "number" or (LENGTH_BY_VERSION[version] == nil and not future) then
 		return settings, 1
 	end
-	local expectedLength = LENGTH_BY_VERSION[version]
+	local expectedLength = if future then ENCODED_LENGTH else LENGTH_BY_VERSION[version]
+	local maxLength = if future then MAX_FUTURE_LENGTH else expectedLength
 	local corrections = 0
 	local count = 0
 	for _ in list do
 		count += 1
-		if count > expectedLength then
+		if count > maxLength then
 			break
 		end
 	end
-	if count ~= expectedLength or #list ~= expectedLength then
+	local tail: { number }? = nil
+	if future then
+		if count < expectedLength or count > maxLength or #list ~= count then
+			corrections += 1 -- format futur illisible : nos sections lues au mieux, queue abandonnée
+		else
+			local kept: { number } = {}
+			for position = expectedLength + 1, count do
+				local value = list[position]
+				if not isInteger(value) then
+					kept = nil :: any
+					corrections += 1
+					break
+				end
+				table.insert(kept, value)
+			end
+			tail = kept
+		end
+	elseif count ~= expectedLength or #list ~= expectedLength then
 		corrections += 1 -- entrées en trop ou manquantes (les manquantes prennent leur défaut ci-dessous)
 	end
 	local index = 1
@@ -514,6 +551,9 @@ function SettingsRules.Decode(raw: unknown): (Settings, number)
 				end
 			end
 		end
+	end
+	if future and tail ~= nil then
+		futureTails[settings :: any] = { version = version :: number, tail = tail }
 	end
 	return settings, corrections
 end

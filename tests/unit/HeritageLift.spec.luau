@@ -94,6 +94,19 @@ return function(test: TestKit.TestFn)
 		True(found, "plaque TBar6 dans la Config")
 	end)
 
+	test("HeritageLift (QA m1) : le dernier boulon se serre près de la gare aval (serveur)", function()
+		local bottom = Vector2.new(100, 40)
+		local button = 45
+		local reach = button + HeritageLiftRules.BoltReachSlack
+		True(HeritageLiftRules.InBoltReach(Vector2.new(100, 40), bottom, button), "sur la gare")
+		True(HeritageLiftRules.InBoltReach(bottom + Vector2.new(reach, 0), bottom, button), "à la limite")
+		True(not HeritageLiftRules.InBoltReach(bottom + Vector2.new(reach + 0.1, 0), bottom, button), "trop loin")
+		True(not HeritageLiftRules.InBoltReach(nil, bottom, button), "sans personnage")
+		True(not HeritageLiftRules.InBoltReach(bottom, nil, button), "sans téléski")
+		True(not HeritageLiftRules.InBoltReach(Vector2.new(0 / 0, 0), bottom, button), "position NaN")
+		Equal(HeritageLiftRules.BoltReachSlack, 15)
+	end)
+
 	test("HeritageLift : le téléski de Steve est le premier téléski (plus petit identifiant)", function()
 		Nil(HeritageLiftRules.HeritageLiftId({}))
 		Nil(HeritageLiftRules.HeritageLiftId({ { id = 3, kind = "Chair" } }), "télésiège seul")

@@ -31,7 +31,10 @@
 --   CinematicRules.IsSeenId(id): boolean ; EncodeSeen(set): string ; DecodeSeen(text): { [string]: true }
 --   CinematicRules.ValidSeenArgs(id, ending?): boolean                 -- Remote CinematicSeen (nombre exact)
 --   CinematicRules.ValidReplayArgs(...): boolean                        -- Remote HintsReplay (aucun argument)
---   CinematicRules.Forget(set, ids): number                             -- retire `ids` de l'ensemble « déjà vu »
+--   CinematicRules.IsServerSeenId(id): boolean                          -- écrit par le serveur seulement (QA M2)
+--   CinematicRules.RoomFor(set, id, max): string?                       -- entrée à libérer pour un id serveur (QA m4)
+--   CinematicRules.Forget(set, ids): number                             -- oublie `ids` (valeur 0, QA m8)
+--   CinematicRules.IsSeenValue(value): boolean                          -- horodatage > 0
 
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
 local FunnelRules = require(script.Parent.FunnelRules)
@@ -379,28 +382,73 @@ function CinematicRules.ValidSeenArgs(id: unknown, ...: unknown): boolean
 	return CinematicRules.IsSeenId(id)
 end
 
+-- QA M2 : identifiant que seul le serveur écrit (Config/Cinematics.ServerSeenIds), jamais l'accusé d'un client.
+function CinematicRules.IsServerSeenId(id: unknown): boolean
+	return typeof(id) == "string" and table.find(Cinematics.ServerSeenIds, id) ~= nil
+end
+
+-- QA m4 : l'ensemble est plein (`max` entrées) et le serveur doit écrire `id` (ServerSeenIds) : entrée à retirer pour
+-- lui faire de la place, nil s'il y a déjà la place (ou s'il est déjà là). Ordre : d'abord un identifiant retiré de la
+-- Config (inconnu, sans effet), sinon une aide du projecteur (« Hint… », elle se remontre au pire une fois), sinon
+-- n'importe quel identifiant client ; jamais un identifiant serveur. Choix stable (ordre alphabétique).
+function CinematicRules.RoomFor(set: { [string]: any }, id: string, max: number): string?
+	if set[id] ~= nil then
+		return nil
+	end
+	local count = 0
+	local unknown, hint, other = nil :: string?, nil :: string?, nil :: string?
+	for key in set do
+		count += 1
+		if not CinematicRules.IsServerSeenId(key) then
+			if table.find(Cinematics.SeenIds, key) == nil then
+				if unknown == nil or key < unknown then
+					unknown = key
+				end
+			elseif string.sub(key, 1, 4) == "Hint" then
+				if hint == nil or key < hint then
+					hint = key
+				end
+			elseif other == nil or key < other then
+				other = key
+			end
+		end
+	end
+	if count < max then
+		return nil
+	end
+	return unknown or hint or other
+end
+
 -- Arguments de la Remote HintsReplay (DEC-108, « Revoir les aides ») : AUCUN (un `nil` explicite est refusé aussi).
 function CinematicRules.ValidReplayArgs(...: unknown): boolean
 	return select("#", ...) == 0
 end
 
--- « Revoir les aides » : retire de `set` (modifié sur place) les seuls identifiants de `ids` ; rend le nombre retiré.
+-- « Revoir les aides » : oublie dans `set` (modifié sur place) les seuls identifiants de `ids` ; rend le nombre oublié.
+-- QA m8 : l'entrée n'est pas retirée mais passée à 0 (« oubliée, déjà mesurée ») : elle n'est plus publiée au client
+-- (EncodeSeen, IsSeenValue), et la mesure « une fois par joueur » (TelemetryService.HintEnded) ne la recompte pas, même
+-- après une reconnexion. Aucune place nouvelle prise dans l'ensemble.
 function CinematicRules.Forget(set: { [string]: any }, ids: { string }): number
 	local removed = 0
 	for _, id in ids do
-		if set[id] ~= nil then
-			set[id] = nil
+		if CinematicRules.IsSeenValue(set[id]) then
+			set[id] = 0
 			removed += 1
 		end
 	end
 	return removed
 end
 
+-- Valeur d'une entrée qui compte comme « vu » : horodatage > 0 (0 = oublié par « Revoir les aides », nil = jamais vu).
+function CinematicRules.IsSeenValue(value: unknown): boolean
+	return typeof(value) == "number" and value > 0
+end
+
 -- Attribut : identifiants triés, séparés par des virgules ("" si aucun).
 function CinematicRules.EncodeSeen(set: { [string]: any }): string
 	local ids: { string } = {}
-	for id in set do
-		if typeof(id) == "string" then
+	for id, value in set do
+		if typeof(id) == "string" and value ~= 0 then -- 0 : aide oubliée (Forget), pas publiée
 			table.insert(ids, id)
 		end
 	end

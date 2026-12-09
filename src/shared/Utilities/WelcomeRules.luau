@@ -7,19 +7,23 @@
 -- Tant que l'accueil dure :
 -- - patience INFINIE et arrivées en pause à 12, comme avant Léa (même après Léa) ;
 -- - une seule apparence proposée : celle du guichet (LookTarget), et seulement après l'embauche de Léa (simulation :
---   Léa 2:30, apparence 2:58). Choix prudent du Lead : pendant TOUT le Réveil (même après la fin de l'accueil), seule
---   celle du guichet ; les autres gardent leur ouverture d'avant (carnet acheté, LookRules.IsOpen) ;
+--   Léa 2:30, apparence 2:58). Décision du Studio Director (QA m5, 2026-12-09) : cette limite ne vaut QUE pendant
+--   l'accueil (§3.5 point 6 : « toutes les autres attendent la fin de la cinématique ») ; après sa fin, toutes les
+--   apparences sont ouvertes, même pendant le Réveil (LookOpen) ;
 -- - le tout 1er cadeau du jour (20 €) attend la fin de l'accueil, ou la 2e session (§6) ;
 -- - le niveau du joueur n'est affiché qu'après LevelShownSeconds de jeu (DEC-110 C).
 --
 -- API :
 --   WelcomeRules.IsOver(input): boolean
 --   WelcomeRules.LevelVisible(playSeconds, over): boolean
---   WelcomeRules.LookAllowed(targetId, awakening, leaHired): boolean
+--   WelcomeRules.LookAllowed(targetId, welcoming, leaHired): boolean   -- welcoming = Réveil ET accueil pas fini
+--   WelcomeRules.LookOpen(awakening, over, leaHired): boolean          -- plaques d'apparence ouvertes pendant le Réveil
 --   WelcomeRules.FirstGiftAllowed(firstEver, over, sessionCount): boolean
 --   WelcomeRules.HandServe(lastAt, now): (allowed, waitSeconds)
+--   WelcomeRules.HandServeDecision(lastAt, now, held): ("Serve" | "Hold" | "Ignore", waitSeconds)
+--   WelcomeRules.HandServeSlot(lastAt, now): number    -- créneau à retenir comme `lastAt` après un encaissement
 --   WelcomeRules.OpeningSkiers : { number }   -- secondes de marche jusqu'au guichet des 3 clients de l'ouverture
---   WelcomeRules.OpeningFresh(boughtAt, now): boolean
+--   WelcomeRules.OpeningFresh(boughtAt, now, sessionStartedAt?): boolean
 
 export type OverInput = {
 	awakening: boolean, -- phase « Réveil » (PadRules.IsActive)
@@ -29,6 +33,8 @@ export type OverInput = {
 	acked: boolean, -- accusé « Heritage » reçu pendant cette session (fin de la cinématique)
 	now: number, -- os.time()
 }
+
+export type HandServeDecision = "Serve" | "Hold" | "Ignore"
 
 local WelcomeRules = {}
 
@@ -66,8 +72,15 @@ function WelcomeRules.LevelVisible(playSeconds: number, over: boolean): boolean
 	return over or (finite(playSeconds) and playSeconds >= WelcomeRules.LevelShownSeconds)
 end
 
-function WelcomeRules.LookAllowed(targetId: string, awakening: boolean, leaHired: boolean): boolean
-	return not awakening or (leaHired and targetId == WelcomeRules.LookTarget)
+-- `welcoming` : Réveil en cours ET accueil pas encore fini (QA m5). Sinon : toutes les apparences.
+function WelcomeRules.LookAllowed(targetId: string, welcoming: boolean, leaHired: boolean): boolean
+	return not welcoming or (leaHired and targetId == WelcomeRules.LookTarget)
+end
+
+-- Pendant le Réveil (avant le carnet, LookRules.IsOpen faux) : plaques d'apparence ouvertes dès Léa (le guichet seul,
+-- LookAllowed) et, après la fin de l'accueil, toutes (QA m5).
+function WelcomeRules.LookOpen(awakening: boolean, over: boolean, leaHired: boolean): boolean
+	return awakening and (leaHired or over)
 end
 
 -- Le tout 1er cadeau (cagnotte de Steve) : à la fin de l'accueil, ou dès la 2e session (le joueur parti avant la fin
@@ -88,11 +101,38 @@ function WelcomeRules.HandServe(lastAt: number?, now: number): (boolean, number)
 	return false, wait
 end
 
-function WelcomeRules.OpeningFresh(boughtAt: number?, now: number): boolean
+-- QA M1 (qa-accueil-2026-12-09) : décision d'un appui. Un appui est déjà GARDÉ (`held`) : celui-ci est ignoré (le
+-- gardé prend le prochain créneau ; sinon un 2e appui dans la tolérance passait en plus du gardé : 2 clients en 0,15 s).
+-- Sinon : servi tout de suite si la cadence le permet, gardé (servi après `wait` s, cadence revérifiée) sinon.
+function WelcomeRules.HandServeDecision(lastAt: number?, now: number, held: boolean): (HandServeDecision, number)
+	if held then
+		return "Ignore", 0
+	end
+	local allowed, wait = WelcomeRules.HandServe(lastAt, now)
+	if allowed then
+		return "Serve", 0
+	end
+	return "Hold", wait
+end
+
+-- Créneau retenu après un encaissement : un appui accepté dans la tolérance (jusqu'à HandServeSlack s en avance) compte
+-- pour le créneau prévu (lastAt + HandServeSeconds), pas pour l'instant de l'appui ; la tolérance ne s'accumule donc
+-- jamais (au plus 1 client par HandServeSeconds en moyenne ; écart minimal HandServeSeconds - HandServeSlack).
+function WelcomeRules.HandServeSlot(lastAt: number?, now: number): number
+	if lastAt == nil or not finite(lastAt) then
+		return now
+	end
+	return math.max(now, lastAt + WelcomeRules.HandServeSeconds)
+end
+
+-- `sessionStartedAt` (QA m2, facultatif) : la plaque doit avoir été achetée PENDANT cette session ; sinon un retour
+-- rapide (moins de OpeningFreshSeconds après l'achat) rejouait les 3 skieurs à chaque reconnexion.
+function WelcomeRules.OpeningFresh(boughtAt: number?, now: number, sessionStartedAt: number?): boolean
 	return boughtAt ~= nil
 		and finite(boughtAt)
 		and now >= boughtAt
 		and now - boughtAt <= WelcomeRules.OpeningFreshSeconds
+		and (sessionStartedAt == nil or (finite(sessionStartedAt) and boughtAt >= sessionStartedAt))
 end
 
 return table.freeze(WelcomeRules)

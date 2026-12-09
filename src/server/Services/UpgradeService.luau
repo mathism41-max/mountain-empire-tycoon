@@ -293,7 +293,8 @@ end
 function UpgradeService.StepOptions(player: Player): { { kind: string, line: string, price: number } }
 	local options: { { kind: string, line: string, price: number } } = {}
 	local profile = PlayerDataService.GetProfile(player)
-	if profile == nil then
+	-- QA m6 : profil en quarantaine -> aucune pastille conseillée (BuyStep la refuserait : "Maintenance").
+	if profile == nil or ConstructionService.IsInMaintenance(player) then
 		return options
 	end
 	local data = profile.Data

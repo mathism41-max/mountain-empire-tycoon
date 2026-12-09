@@ -212,7 +212,28 @@ end
 
 -- Remote HeritageBolt (seau et validation déjà passés par Net) : la réparation attend la sauvegarde et les lanternes,
 -- dans son propre fil (le gestionnaire rend la main tout de suite).
+-- QA m1 : le joueur est près de la gare aval de SON téléski de Steve (positions du serveur ; le client montre le bouton
+-- à ButtonDistance studs). Sans personnage ou sans téléski : refusé (le client renvoie toutes les 6 s).
+local function nearBottom(player: Player): boolean
+	local lifts = LiftService.Describe(player)
+	if lifts == nil then
+		return false
+	end
+	local id = HeritageLiftRules.HeritageLiftId(lifts)
+	local here = ValleyService.GetCharacterLocal(player)
+	for _, lift in lifts do
+		if lift.id == id then
+			return HeritageLiftRules.InBoltReach(here, lift.bottom, HeritageBoltRules.Tuning.ButtonDistance)
+		end
+	end
+	return false
+end
+
 local function onBolt(player: Player)
+	if PlayerDataService.GetProfile(player) ~= nil and pendingOf(player) and not nearBottom(player) then
+		refuse("TooFar")
+		return
+	end
 	task.spawn(HeritageCinematic.Repair, player)
 end
 

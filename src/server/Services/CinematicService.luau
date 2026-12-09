@@ -15,7 +15,11 @@
 --   l'accusé n'accélère que la fin d'une mission déjà ouverte par les règles du serveur.
 -- - HintsReplay (DEC-108, Paramètres > Aides > « Revoir les aides ») : AUCUN argument, 1 jeton / 30 s. Oublie les
 --   SEULS identifiants des aides du projecteur (SpotlightRules.Notions) : arrivée, réparation, histoire, Onboarding
---   gardés. Une aide revue n'est pas recomptée par TelemetryService.HintEnded (mesure « une fois par joueur »).
+--   gardés. Une aide oubliée garde une entrée à 0 (CinematicRules.Forget) : non publiée, jamais recomptée par
+--   TelemetryService.HintEnded (mesure « une fois par joueur », même après une reconnexion ; QA m8).
+-- - QA M2 (2026-12-09) : les identifiants de Config/Cinematics.ServerSeenIds (« Heritage ») ne sont écrits que par
+--   MarkSeen ; l'accusé d'un client ne fait partir le signal et la mesure que si l'entrée existe déjà. MarkSeen d'un
+--   identifiant serveur passe le plafond en libérant une entrée (QA m4, CinematicRules.RoomFor).
 -- - Lecture : attribut Player "CinematicsSeen" (CinematicRules.EncodeSeen), posé au chargement avant
 --   DataState = "Loaded" (ProfileLoaded) et après chaque ajout. Aucune Remote ToClient.
 --
@@ -53,8 +57,6 @@ local HINT_IDS: { string } = {}
 for _, spec in SpotlightRules.Notions do
 	table.insert(HINT_IDS, spec.id)
 end
--- Joueurs qui ont demandé « Revoir les aides » pendant la session : leurs aides revues ne sont pas recomptées.
-local replayed: { [Player]: true } = {}
 
 local function publish(player: Player, set: { [string]: number })
 	player:SetAttribute(ATTR.CinematicsSeen, CinematicRules.EncodeSeen(set))
@@ -75,17 +77,29 @@ local function onSeen(player: Player, id: unknown, ending: unknown)
 	end
 	local key = id :: string
 	local set = profile.Data.cinematicsSeen
+	local previous = set[key]
+	if CinematicRules.IsServerSeenId(key) then
+		-- QA M2 : « Heritage » n'est JAMAIS écrit par l'accusé d'un client (il restaure le téléski et termine l'accueil) ;
+		-- signal et mesure seulement si le serveur l'a déjà écrit (fin de la cinématique jouée après la réparation).
+		if not CinematicRules.IsSeenValue(previous) then
+			return
+		end
+		CinematicService.SeenReceived:Fire(player, key)
+		TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
+		return
+	end
 	local fresh = false
-	if set[key] == nil and countOf(set) < Limits.SchemaMaxCinematics then
+	if not CinematicRules.IsSeenValue(previous) and (previous ~= nil or countOf(set) < Limits.SchemaMaxCinematics) then
 		set[key] = os.time()
-		fresh = true
+		-- QA m8 : une aide oubliée par « Revoir les aides » (valeur 0) a déjà été mesurée : pas de 2e HintEnded.
+		fresh = previous == nil
 		publish(player, set)
 		PlayerDataService.MarkDirty(player)
 	end
 	CinematicService.SeenReceived:Fire(player, key)
 	-- DEC-107 G : mesure seulement (entonnoir d'arrivée, part des joueurs qui passent la cinématique).
 	TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
-	if fresh and not (replayed[player] and table.find(HINT_IDS, key) ~= nil) then
+	if fresh then
 		-- U1 (DEC-108, scénario §4) : aide du projecteur réussie ou passée, une fois par joueur et par notion.
 		TelemetryService.HintEnded(player, key, FunnelRules.Ending(ending))
 	end
@@ -96,7 +110,6 @@ local function onHintsReplay(player: Player)
 	if profile == nil then
 		return
 	end
-	replayed[player] = true
 	local set = profile.Data.cinematicsSeen
 	if CinematicRules.Forget(set, HINT_IDS) > 0 then
 		PlayerDataService.MarkDirty(player)
@@ -122,8 +135,19 @@ function CinematicService.MarkSeen(player: Player, id: string): boolean
 		return false
 	end
 	local set = profile.Data.cinematicsSeen
-	if set[id] ~= nil or countOf(set) >= Limits.SchemaMaxCinematics then
+	if CinematicRules.IsSeenValue(set[id]) then
 		return false
+	end
+	if set[id] == nil and countOf(set) >= Limits.SchemaMaxCinematics then
+		-- QA m4 : un identifiant serveur (« Heritage », la réparation) n'est jamais bloqué par le plafond : une entrée
+		-- retirée de la Config, sinon une aide, laisse sa place (CinematicRules.RoomFor).
+		local victim = if CinematicRules.IsServerSeenId(id)
+			then CinematicRules.RoomFor(set, id, Limits.SchemaMaxCinematics)
+			else nil
+		if victim == nil then
+			return false
+		end
+		set[victim] = nil
 	end
 	set[id] = os.time()
 	publish(player, set)
@@ -133,7 +157,7 @@ end
 
 function CinematicService.HasSeen(player: Player, id: string): boolean
 	local profile = PlayerDataService.GetProfile(player)
-	return profile ~= nil and profile.Data.cinematicsSeen[id] ~= nil
+	return profile ~= nil and CinematicRules.IsSeenValue(profile.Data.cinematicsSeen[id])
 end
 
 -- MET_Debug (Studio seulement) : vide l'ensemble pour rejouer l'arrivée du premier lancement au prochain chargement.
@@ -162,9 +186,6 @@ function CinematicService.Start()
 	-- Validation : CinematicRules.ValidSeenArgs (identifiant déclaré, au plus une façon de finir ; Analytics.spec).
 	Net.OnServerEvent(Network.Names.CinematicSeen, CinematicRules.ValidSeenArgs, onSeen)
 	Net.OnServerEvent(Network.Names.HintsReplay, CinematicRules.ValidReplayArgs, onHintsReplay)
-	Players.PlayerRemoving:Connect(function(player)
-		replayed[player] = nil
-	end)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)

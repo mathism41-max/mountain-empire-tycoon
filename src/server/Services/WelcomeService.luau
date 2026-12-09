@@ -84,7 +84,14 @@ function WelcomeService.Start()
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	CinematicService.SeenReceived:Connect(function(player: Player, id: string)
 		local state = states[player]
-		if state and id == HeritageCinematicConfig.SeenId then
+		if state == nil or id ~= HeritageCinematicConfig.SeenId then
+			return
+		end
+		-- QA M2 : l'accusé ne compte que si le SERVEUR a déjà écrit « Heritage » (réparation faite) ; CinematicService ne
+		-- l'émet déjà que dans ce cas, ceci protège en plus (état serveur seulement).
+		local profile = PlayerDataService.GetProfile(player)
+		local seenAt = if profile then (profile.Data :: any).cinematicsSeen[HeritageCinematicConfig.SeenId] else nil
+		if typeof(seenAt) == "number" and seenAt > 0 then
 			state.acked = true
 			evaluate(player)
 		end

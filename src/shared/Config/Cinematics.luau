@@ -110,6 +110,9 @@ export type CinematicsConfig = {
 	MilestoneArrivalWait: number, -- secondes d'attente au plus de la fin de l'arrivée avant un palier
 	WaitTimeout: number, -- secondes d'attente au plus du profil, de la vallée et du personnage
 	SeenIds: { string }, -- identifiants « déjà vu » acceptés par le serveur (Remote CinematicSeen)
+	-- QA M2 (2026-12-09) : identifiants de SeenIds écrits par le SERVEUR seulement (CinematicService.MarkSeen) ; l'accusé
+	-- CinematicSeen d'un client ne les écrit jamais (mesure et signal seulement s'ils existent déjà).
+	ServerSeenIds: { string },
 	Plans: { [string]: Plan },
 }
 
@@ -270,6 +273,17 @@ local Cinematics: CinematicsConfig = deepFreeze({
 		"HintSkill",
 		"HintSkillOpen",
 		"HintCapacity",
+		-- Kit du début (DEC-110 §1 et §5, Controllers/StartKitController) : trouvailles inspectées, aucun effet de jeu.
+		-- « Revoir les aides » ne les oublie pas (seules les aides du projecteur le sont).
+		"SteveKey",
+		"SecretSnowman",
+		"SecretCalendar",
+		"SecretCarving",
+	},
+	-- "Heritage" : sa présence restaure le téléski de Steve et termine l'accueil (WelcomeService) : jamais écrit par le
+	-- client. MarkSeen d'un de ces identifiants passe le plafond Limits.SchemaMaxCinematics (QA m4).
+	ServerSeenIds = {
+		"Heritage",
 	},
 	Plans = {
 		ArrivalFirst = ARRIVAL_FIRST,

@@ -498,7 +498,7 @@ local function serveByHand(player: Player)
 	if paid == nil then
 		return -- personne au comptoir : aucune réponse (REFONTE §6 bis)
 	end
-	lastServeAt[player] = os.clock()
+	lastServeAt[player] = WelcomeRules.HandServeSlot(lastServeAt[player], os.clock())
 	local xp = ProgressService.AwardFixed(player, "ClientManual")
 	PadService.CountServedByHand(player)
 	PlayEvents.Emit(player, "TicketServedByHand") -- lot G1 : forfait encaissé à la main (QUETES_V2 QJ03)
@@ -521,14 +521,15 @@ local function onCounterServe(player: Player, postArg: unknown)
 	if post ~= "Tickets" then
 		return
 	end
-	local allowed, wait = WelcomeRules.HandServe(lastServeAt[player], os.clock())
-	if allowed then
+	-- QA M1 : un appui déjà gardé -> celui-ci est ignoré ; l'appui gardé revérifie la cadence au moment de servir.
+	local decision, wait = WelcomeRules.HandServeDecision(lastServeAt[player], os.clock(), heldServe[player] == true)
+	if decision == "Serve" then
 		serveByHand(player)
-	elseif not heldServe[player] then
+	elseif decision == "Hold" then
 		heldServe[player] = true
 		task.delay(wait, function()
 			heldServe[player] = nil
-			if player.Parent ~= nil then
+			if player.Parent ~= nil and (WelcomeRules.HandServe(lastServeAt[player], os.clock())) then
 				serveByHand(player)
 			end
 		end)

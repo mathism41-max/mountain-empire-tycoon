@@ -21,6 +21,7 @@
 --   HeritageLiftRules.IsRestored(seen?, pads?): boolean
 --   HeritageLiftRules.RepairPending(seen?, pads?): boolean   -- plaque 3/3 payée, dernier boulon pas encore serré
 --   HeritageLiftRules.HeritageLiftId(lifts): number?
+--   HeritageLiftRules.InBoltReach(here?, bottom?, buttonDistance): boolean  -- QA m1 : boulon serré près de la gare aval
 --   HeritageLiftRules.FrameOf(bottom, top): Frame
 --   HeritageLiftRules.At(frame, x, z): Vector2
 --   HeritageLiftRules.CabinPlace(frame): Vector2
@@ -94,8 +95,9 @@ local function boltDone(seen: { [string]: any }?): boolean
 	return typeof(seen) == "table" and (seen :: any)[HeritageLiftRules.SeenId] ~= nil
 end
 
--- Restauré : plaque 3/3 payée ET dernier boulon serré (« Heritage » vu, écrit par le serveur). « Heritage » seul (accusé
--- forgé par un client, MET_Debug sans la plaque) ne restaure rien : il ne fait que sauter la cinématique pour lui.
+-- Restauré : plaque 3/3 payée ET dernier boulon serré (« Heritage » vu). « Heritage » n'est écrit QUE par le serveur
+-- (HeritageCinematic.Repair, MET_Debug en Studio) : l'accusé CinematicSeen d'un client ne l'écrit jamais
+-- (Config/Cinematics.ServerSeenIds, QA M2 du 2026-12-09). « Heritage » sans la plaque (MET_Debug) ne restaure rien.
 function HeritageLiftRules.IsRestored(seen: { [string]: any }?, pads: { [string]: any }?): boolean
 	return repairPaid(pads) and boltDone(seen)
 end
@@ -103,6 +105,18 @@ end
 -- Réparation en attente du joueur : plaque 3/3 payée, dernier boulon pas encore serré (grand bouton proposé).
 function HeritageLiftRules.RepairPending(seen: { [string]: any }?, pads: { [string]: any }?): boolean
 	return repairPaid(pads) and not boltDone(seen)
+end
+
+-- QA m1 (qa-accueil-2026-12-09) : le serveur n'accepte le dernier boulon que près de la gare aval (plan local, studs) :
+-- distance du bouton du client (HeritageBoltRules.Tuning.ButtonDistance) + BoltReachSlack (latence, glisse).
+HeritageLiftRules.BoltReachSlack = 15
+
+function HeritageLiftRules.InBoltReach(here: Vector2?, bottom: Vector2?, buttonDistance: number): boolean
+	if typeof(here) ~= "Vector2" or typeof(bottom) ~= "Vector2" then
+		return false
+	end
+	local distance = ((here :: Vector2) - (bottom :: Vector2)).Magnitude
+	return distance == distance and distance <= buttonDistance + HeritageLiftRules.BoltReachSlack
 end
 
 -- Premier téléski du joueur (plus petit identifiant de genre "TBar"), nil s'il n'en a pas.

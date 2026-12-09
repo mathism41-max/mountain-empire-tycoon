@@ -385,6 +385,50 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("QA m7 : un format plus récent (serveur pas à jour) garde nos réglages et sa queue inconnue", function()
+		local wide = widest()
+		local five = SettingsRules.Encode(wide)
+		five[1] = SettingsRules.FORMAT_VERSION + 1
+		table.insert(five, 1) -- 2 entiers d'une section future
+		table.insert(five, 7)
+		Equal(#five, SettingsRules.ENCODED_LENGTH + 2)
+		local decoded, fixed = SettingsRules.Decode(five)
+		Equal(fixed, 0, "pas une anomalie : rien n'est réécrit par défaut")
+		Equal(decoded.graphics.brightness, -20, "réglages connus gardés")
+		Equal(decoded.assist.simplePress, true)
+		Equal(decoded.social.snowballHits, E.SnowballHits.Nobody)
+		local rewritten = SettingsRules.Encode(decoded)
+		Equal(#rewritten, #five, "queue gardée à la réécriture")
+		for index, value in five do
+			Equal(rewritten[index], value, `entier {index}`)
+		end
+		-- Réglages modifiés dans la session (Merge -> table neuve) : écrits au format courant, queue abandonnée.
+		local ok, merged = SettingsRules.Merge(decoded, { audio = { music = 10 } })
+		True(ok)
+		local mergedEncoded = SettingsRules.Encode(merged :: any)
+		Equal(#mergedEncoded, SettingsRules.ENCODED_LENGTH)
+		Equal(mergedEncoded[1], SettingsRules.FORMAT_VERSION)
+		-- Format futur trop court ou queue illisible : nos sections lues au mieux, comptées comme correction.
+		local short = table.clone(five)
+		for _ = 1, 4 do
+			table.remove(short)
+		end
+		local _, shortFixed = SettingsRules.Decode(short)
+		True(shortFixed >= 1)
+		local badTail = table.clone(five)
+		badTail[#badTail] = 0.5
+		local badDecoded, badFixed = SettingsRules.Decode(badTail)
+		Equal(badFixed, 1)
+		Equal(badDecoded.graphics.brightness, -20)
+		Equal(#SettingsRules.Encode(badDecoded), SettingsRules.ENCODED_LENGTH, "queue illisible abandonnée")
+		-- Version beaucoup trop loin : défauts (comme avant).
+		local far = table.clone(five)
+		far[1] = 99
+		local farDecoded, farFixed = SettingsRules.Decode(far)
+		Equal(farFixed, 1)
+		True(SettingsRules.Equal(farDecoded, SettingsRules.Defaults()))
+	end)
+
 	test("attribut Settings : aller-retour, valeur illisible -> défauts", function()
 		local wide = widest()
 		local text = SettingsRules.ToAttribute(wide)

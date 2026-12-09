@@ -19,6 +19,10 @@ local VisitorRules = require(Shared.Utilities.VisitorRules)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
+local Limits = require(Shared.Config.Limits)
+local PlayerData = require(Shared.Types.PlayerData)
+
+local NOW = 1_800_000_000
 
 return function(test: TestKit.TestFn)
 	test("HintsReplay : intention sans argument, client -> serveur, 1 jeton / 30 s", function()
@@ -49,13 +53,62 @@ return function(test: TestKit.TestFn)
 		Equal(CinematicRules.Forget(set, hints), 3)
 		Equal(set.Arrival, 1, "arrivée gardée")
 		Equal(set.Onboarding, 2, "prise en main gardée")
-		Nil(set.HintPad)
-		Nil(set.HintSkillOpen)
-		Nil(set.HintCapacity)
+		-- QA m8 : oubliée = valeur 0 (déjà mesurée), plus publiée ni comptée comme vue.
+		Equal(set.HintPad, 0)
+		Equal(set.HintSkillOpen, 0)
+		Equal(set.HintCapacity, 0)
+		True(not CinematicRules.IsSeenValue(set.HintPad))
+		True(CinematicRules.IsSeenValue(set.Arrival))
+		Equal(CinematicRules.EncodeSeen(set), "Arrival,Onboarding", "aides oubliées non publiées")
 		Equal(CinematicRules.Forget(set, hints), 0, "deuxième demande : rien à oublier")
 		for _, id in hints do
 			True(string.sub(id, 1, 4) == "Hint", `{id} : identifiant d'aide`)
 		end
+	end)
+
+	test("QA M2 / m4 : « Heritage » écrit par le serveur seulement, jamais bloqué par le plafond", function()
+		True(CinematicRules.IsServerSeenId("Heritage"))
+		True(table.find(Cinematics.SeenIds, "Heritage") ~= nil, "toujours un identifiant connu (mesure)")
+		for _, id in Cinematics.ServerSeenIds do
+			True(table.find(Cinematics.SeenIds, id) ~= nil, `{id} déclaré dans SeenIds`)
+			Equal(string.sub(id, 1, 4) == "Hint", false, "aucune aide n'est un identifiant serveur")
+		end
+		True(not CinematicRules.IsServerSeenId("Arrival"))
+		True(not CinematicRules.IsServerSeenId(nil))
+		local max = Limits.SchemaMaxCinematics
+		-- Ensemble plein : d'abord un identifiant retiré de la Config, puis une aide, puis un autre ; jamais « Heritage ».
+		local full: { [string]: number } = { Arrival = 1, HintPad = 2, HintServe = 3 }
+		for index = 1, max - 4 do
+			full[`Old{string.format("%02d", index)}`] = 10 + index
+		end
+		full.Zed = 5
+		local count = 0
+		for _ in full do
+			count += 1
+		end
+		Equal(count, max)
+		Equal(CinematicRules.RoomFor(full, "Heritage", max), "Old01", "identifiant retiré de la Config d'abord")
+		local noUnknown: { [string]: number } = { Arrival = 1, FirstGlow = 2, HintServe = 3, HintPad = 4 }
+		Equal(CinematicRules.RoomFor(noUnknown, "Heritage", 4), "HintPad", "puis une aide (ordre alphabétique)")
+		Equal(CinematicRules.RoomFor({ Arrival = 1, FirstGlow = 2 }, "Heritage", 2), "Arrival", "puis un autre")
+		Nil(CinematicRules.RoomFor({ Arrival = 1 }, "Heritage", 4), "place libre : rien à retirer")
+		Nil(CinematicRules.RoomFor({ Heritage = 1 }, "Heritage", 1), "déjà là")
+		-- Relecture d'un profil en surplus : « Heritage » gardé en priorité (sinon le téléski redevient en ruine).
+		local encoded = PlayerData.Encode(PlayerData.Default(NOW)) :: any
+		encoded.startingBalanceGranted = true
+		local many: { [string]: number } = { Heritage = NOW - 10 }
+		for index = 1, max + 3 do
+			many[`A{string.format("%02d", index)}`] = index
+		end
+		encoded.cinematicsSeen = many
+		local data = PlayerData.Migrate(encoded, NOW)
+		assert(data, "profil attendu")
+		Equal(data.cinematicsSeen.Heritage, NOW - 10, "identifiant serveur gardé malgré le surplus")
+		local kept = 0
+		for _ in data.cinematicsSeen do
+			kept += 1
+		end
+		Equal(kept, max)
 	end)
 
 	test("File pleine du téléski : 3 skieurs pendant 10 s sans interruption", function()

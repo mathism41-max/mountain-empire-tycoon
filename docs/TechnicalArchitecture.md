@@ -1329,3 +1329,17 @@ Statut : **généré** (StyLua sur les fichiers modifiés, Rojo default et test,
 - **`EquipController`** : le refus de changer d'objet en pleine glisse appelle `EquipBar.Refuse()` (signe visuel de l'ui-ux) en même temps que le son.
 - Tests : `Assist.spec` (Remote, oubli des seules aides, file pleine), `Settings.spec` (format 4). Statut : **généré** (stylua et rojo build des deux projets ; aucun Play).
 - **À faire** : `Beauty.spec` critère 15 (liste des Remotes client -> serveur, fichier du Lead 1) doit accepter `HintsReplay`.
+
+## Correctifs QA de l'accueil (docs/reports/qa-accueil-2026-12-09.md, 2026-12-10)
+
+- **M1 encaissement à la main** : `WelcomeRules.HandServeDecision(lastAt, now, held)` (« Serve » / « Hold » / « Ignore » : un appui déjà gardé ignore les suivants) et `HandServeSlot` (un appui accepté dans la tolérance de 0,2 s compte pour le créneau prévu : la tolérance ne s'accumule pas). `CounterService` revérifie la cadence quand l'appui gardé part. Au plus 1 client par 2,5 s en moyenne, écart minimal 2,3 s (Welcome.spec, 3 martelages simulés).
+- **M2 accusé « Heritage »** : `Config/Cinematics.ServerSeenIds = { "Heritage" }` ; l'accusé `CinematicSeen` d'un client n'écrit jamais ces identifiants (signal et mesure seulement s'ils existent déjà) ; `WelcomeService` ne compte l'accusé que si le profil contient déjà « Heritage ».
+- **m1** : le boulon (`HeritageBolt`) n'est accepté qu'à `ButtonDistance + 15` studs de la gare aval du téléski de Steve (`HeritageLiftRules.InBoltReach`, positions du serveur) ; refus compté « TooFar ».
+- **m2** : les 3 skieurs de l'ouverture ne reviennent pas à une reconnexion rapide (`WelcomeRules.OpeningFresh(..., sessionStartedAt)`, début de la simulation).
+- **m3** : `SpotlightController` n'envoie aucune aide pendant une cinématique ni 10 s après (seau CinematicSeen gardé pour l'accusé « Heritage »).
+- **m4** : `MarkSeen` d'un identifiant serveur passe le plafond de 32 en libérant une entrée (`CinematicRules.RoomFor` : identifiant retiré de la Config, puis aide, puis autre) ; `sanitizeSeen` garde les identifiants serveur en priorité.
+- **m5** (décision du Studio Director) : une seule apparence (guichet) seulement PENDANT l'accueil ; après sa fin, toutes, même pendant le Réveil (`WelcomeRules.LookOpen`, `LookService`).
+- **m6** : `UpgradeService.StepOptions` vide en quarantaine.
+- **m7** : `SettingsRules.Decode` lit un format plus récent (jusqu'à +8) : nos sections sans correction, queue inconnue gardée et réécrite par `Encode` tant que les réglages ne sont pas modifiés (table de queues à clés faibles).
+- **m8** : « Revoir les aides » passe l'entrée à 0 au lieu de la retirer (`CinematicRules.Forget`, `IsSeenValue`) : non publiée, jamais remesurée par `HintEnded`, même après une reconnexion.
+- Statut : **généré** (stylua, rojo build des deux projets ; specs non exécutées ; aucun Play).

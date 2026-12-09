@@ -176,6 +176,7 @@ type Sim = {
 	beautyEarn: BeautyRules.EarnWindow, -- DEC-087 : recette des paliers de beauté des 5 dernières minutes, par lieu
 	openingChecked: boolean?, -- U1 : clients de l'ouverture déjà examinés pour cette session (1re seconde ouverte)
 	queueLongSince: number?, -- U1 (aide « + capacité ») : os.clock() du début de la file longue du téléski
+	startedAt: number, -- os.time() de la création de la simulation (début de session ; clients de l'ouverture, QA m2)
 }
 
 export type CounterView = {
@@ -775,7 +776,10 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 		sim.openingChecked = true
 		local onboarding = (data :: any).onboarding
 		local boughtAt = if onboarding then onboarding.pads.OpenTBar else nil
-		if WelcomeRules.OpeningFresh(if typeof(boughtAt) == "number" then boughtAt else nil, os.time()) then
+		-- QA m2 : achetée pendant CETTE session (création de la simulation) : pas rejoués à une reconnexion rapide.
+		local fresh =
+			WelcomeRules.OpeningFresh(if typeof(boughtAt) == "number" then boughtAt else nil, os.time(), sim.startedAt)
+		if fresh then
 			report.arrivals += VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
 		end
 	end
@@ -977,6 +981,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		totals = VisitorRules.NewReport(),
 		arrivalsShown = 0,
 		arrivalsBaseShown = 0,
+		startedAt = os.time(),
 		leftAt = 0,
 		groomLoss = GroomerRules.NewLossMeter(),
 		beautyEarn = BeautyRules.NewEarnWindow(BEAUTY_EARN_BUCKETS, BEAUTY_EARN_BUCKET_SECONDS),
