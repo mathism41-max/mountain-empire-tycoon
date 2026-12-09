@@ -40,6 +40,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RenownRules = require(Shared.Utilities.RenownRules)
 local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
 local Signal = require(Shared.Utilities.Signal)
 local SummitRules = require(Shared.Utilities.SummitRules)
@@ -241,7 +242,8 @@ local function scan(player: Player, silent: boolean): number
 	-- Grand chalet (GRAND_CHALET §4.1) : chaque bloc paie l'XP d'un nouvel objet, une seule fois (record « Summit » =
 	-- blocs possédés ; aucun bloc ne se démolit). Une seule clé de record (12 octets au pire dans la sauvegarde).
 	builds += XpRules.Bump(records.copies, "Summit", SummitRules.Count(data.gc), SummitRules.BlockCount)
-	local milestones = XpRules.RecordRevenue(records, data.stats.customerEarned)
+	-- Courbe B (profil v18) : cumul tenu en euros, lu en CENTIMES (plafonné à 2^53 - 1).
+	local milestones = XpRules.RecordRevenue(records, RenownRules.EarnedCents(data, "customerEarned"))
 	if silent then
 		return 0
 	end

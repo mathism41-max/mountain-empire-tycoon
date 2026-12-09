@@ -13,6 +13,7 @@
 -- - Forme disque compacte (TechnicalArchitecture §8 octodecies) : compétences en liste triée d'identifiants (sans
 --   horodatage ; relues avec la valeur 1), records en tables plates.
 
+local Limits = require(script.Parent.Parent.Config.Limits)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 local Station = require(script.Parent.Parent.Types.Station)
 
@@ -53,7 +54,8 @@ local SCHEMA = table.freeze({
 	MaxRevenueRank = 200,
 	MaxBoostStock = 99,
 	MaxDecorsOwed = 32,
-	MaxCents = 1e14,
+	-- Relecture QA MA6 : plus de copie en dur (1e14) : suit Limits.MaxCents (9e15 quand la courbe B est active).
+	MaxCents = Limits.MaxCents,
 })
 
 local RefonteSave = {}

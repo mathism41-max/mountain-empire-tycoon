@@ -18,8 +18,17 @@
 --   cumule pas avec la Fête : GetSpendMultiplier = max(Fête, Coup de feu), jamais ×3. OfflineService divise par ce
 --   multiplicateur : le Coup de feu est neutralisé dans la référence hors ligne comme la Fête.
 --
+-- Courbe B (DEC-093 point 3, ARGENT §21 ; SEULEMENT pour un profil v18, `rn` présent) : boosts GAGNÉS en jeu ×3 / ×4 / ×5
+-- (durées lues dans EconomyRenown.Boosts.Earned, jamais écrites en dur ; D11 : jamais vendus). Réserve et boost en cours
+-- dans rn.boosts (BoostService seul écrivain) ; un seul boost gagné à la fois, au plus Boosts.DailyCapSeconds par jour UTC
+-- en plus de la Fête. Multiplicateur appliqué = max(Fête, Coup de feu, boost gagné) <= Boosts.MaxMultiplier, JAMAIS leur
+-- produit (relecture QA m2, RenownRules.AppliedMultiplier) ; OfflineService divise toujours par GetSpendMultiplier : la
+-- référence hors ligne reste sans aucun boost. Aucune Remote encore (lot de la bascule, avec l'interface) : API serveur.
+--
 -- API publique (serveur) :
---   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon
+--   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon ; v18 : avec le boost gagné
+--   BoostService.GrantEarned(player, multiplier, count): number  -- v18 : boosts gagnés ajoutés à la réserve
+--   BoostService.ActivateEarned(player, multiplier): (boolean, string?, number?)  -- v18 : lance un boost gagné
 --   BoostService.IsActive(player, kind): boolean
 --   BoostService.Grant(player, kind, count): number   -- boosts réellement donnés (stock ou activation)
 --   BoostService.GrantFree(player, kind, seconds): number?  -- activation OFFERTE hors réserve (chocolat d'Émile) : fin
@@ -37,6 +46,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RenownRules = require(Shared.Utilities.RenownRules)
 local RushRules = require(Shared.Utilities.RushRules)
 
 local MovementService = require(script.Parent.MovementService)
@@ -111,10 +121,60 @@ function BoostService.StartPartyForAdmin(player: Player): number?
 end
 
 function BoostService.GetSpendMultiplier(player: Player): number
-	local boosts = boostsOf(player)
+	local boosts, data = boostsOf(player)
 	local now = os.time()
 	local party = if boosts then BoostRules.SpendMultiplier(boosts, now) else 1
-	return RushRules.SpendMultiplier(party, rushStates[player], now)
+	local applied = RushRules.SpendMultiplier(party, rushStates[player], now)
+	local rn = if data then data.rn else nil
+	if rn == nil then
+		return applied
+	end
+	-- Courbe B (m2) : le plus fort des trois, jamais le produit, au plus MaxMultiplier.
+	return RenownRules.AppliedMultiplier(applied, 1, RenownRules.ActiveEarned(rn.boosts, now))
+end
+
+-- Courbe B : attributs du boost gagné (réserve « n3,n4,n5 », multiplicateur en cours, fin).
+local function publishEarned(player: Player, rn: any)
+	local now = os.time()
+	local active = RenownRules.ActiveEarned(rn.boosts, now)
+	player:SetAttribute(PATTR.EarnedBoostStock, table.concat(rn.boosts.stock, ","))
+	player:SetAttribute(PATTR.EarnedBoostActive, if active > 1 then active else 0)
+	player:SetAttribute(PATTR.EarnedBoostEndsAt, if active > 1 then rn.boosts.endsAt else 0)
+end
+
+-- Courbe B : ajoute `count` boosts gagnés ×multiplier à la réserve (coffres, quêtes, piste gratuite du pass : services
+-- des lots G3 à G5 ; MET_Debug). Renvoie le nombre réellement ajouté (réserve bornée). 0 pour un profil v17.
+function BoostService.GrantEarned(player: Player, multiplier: number, count: number): number
+	local _, data = boostsOf(player)
+	local rn = if data then data.rn else nil
+	if rn == nil then
+		return 0
+	end
+	local out, added = RenownRules.GrantEarned(rn.boosts, multiplier, count)
+	if added > 0 then
+		rn.boosts = out
+		PlayerDataService.MarkDirty(player)
+		publishEarned(player, rn)
+	end
+	return added
+end
+
+-- Courbe B : lance un boost gagné de la réserve. Renvoie (lancé, refus, fin). Refus : "Unknown" | "Empty" | "Busy" |
+-- "DailyCap" | "Legacy" (profil v17). Pas de Remote : l'interface du lot de la bascule passera par une intention validée.
+function BoostService.ActivateEarned(player: Player, multiplier: number): (boolean, string?, number?)
+	local _, data = boostsOf(player)
+	local rn = if data then data.rn else nil
+	if rn == nil then
+		return false, "Legacy", nil
+	end
+	local ok, refusal, out, endsAt = RenownRules.ActivateEarned(rn.boosts, multiplier, os.time())
+	if not ok then
+		return false, refusal, nil
+	end
+	rn.boosts = out
+	PlayerDataService.MarkDirty(player)
+	publishEarned(player, rn)
+	return true, nil, endsAt
 end
 
 -- DEC-068 : Coup de feu actif ? (affichage, tests de jeu)
@@ -251,9 +311,18 @@ end
 local function tick()
 	local now = os.time()
 	for _, player in Players:GetPlayers() do
-		local boosts = boostsOf(player)
+		local boosts, data = boostsOf(player)
 		if boosts == nil then
 			continue
+		end
+		-- Courbe B : fin du boost gagné (attribut remis à 0, sans écriture si rien ne change).
+		local rn = if data then data.rn else nil
+		if
+			rn
+			and (player:GetAttribute(PATTR.EarnedBoostActive) or 0) > 0
+			and RenownRules.ActiveEarned(rn.boosts, now) <= 1
+		then
+			publishEarned(player, rn)
 		end
 		local seen = lastActive[player] or {}
 		lastActive[player] = seen
@@ -277,11 +346,17 @@ function BoostService.Start()
 	Net.OnServerEvent(Network.Names.BoostActivate, RefonteRequests.Validators.BoostActivate, onBoostActivate)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player, profile: PlayerDataService.Profile)
 		publish(player, profile.Data.boosts)
+		if profile.Data.rn then
+			publishEarned(player, profile.Data.rn)
+		end
 	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then
 			publish(player, profile.Data.boosts)
+			if profile.Data.rn then
+				publishEarned(player, profile.Data.rn)
+			end
 		end
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)

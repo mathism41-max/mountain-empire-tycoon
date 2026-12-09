@@ -164,6 +164,14 @@
 -- Lot V1-1 (gains hors ligne, DEC-066) :
 --   D:Invoke("Offline", cible?)                    -> `away` en mémoire, référence courante, règlement du chargement,
 --                                                    aperçu (SANS versement) pour 4 min, 1 h, 3 h ; `v1` décodé
+--   D:Invoke("RenownDryRun", cible?)              -> courbe B (DEC-093) : SIMULE la bascule EconomyRenown.Enabled = true
+--                                                    sur le profil chargé, EN LECTURE SEULE (rien n'est écrit, ni en
+--                                                    mémoire ni dans le DataStore) : migration v17 -> v18 (avant/après,
+--                                                    t équivalent, facteur, prix payés), palier, 2e passage
+--                                                    (idempotence), restauration par la copie, tailles JSON ; refusé
+--                                                    hors store "_DEV" ou en mémoire (PlayerDataService.CanResetProfile)
+--   D:Invoke("RenownJson")                          -> courbe B : aller-retour JSONEncode / JSONDecode de 9e15, 2^53 - 1 et
+--                                                    du plus gros cumul de la table ; tostring ; Format.MoneyShort
 --   D:Invoke("OfflineSimulate", secondes, cible?)  -> règlement RÉEL d'une absence simulée (crédit "Offline", Notice,
 --                                                    attributs) : l'argent reste dans le profil DEV après "Save"
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
@@ -273,6 +281,9 @@ local SkillVisualService = require(script.Parent.SkillVisualService)
 local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
+local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
+local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
+local RenownTier = require(ReplicatedStorage.Shared.Utilities.RenownTier)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -328,6 +339,8 @@ COMMANDS.Help = function(): Reply
 			"PlayEvents",
 			"SkillVisuals [cible]",
 			"SignatureReset [cible]",
+			"RenownDryRun [cible]  (courbe B : bascule simulée en lecture seule, store _DEV)",
+			"RenownJson  (courbe B : aller-retour JSON des grands montants)",
 			"StoreName",
 			"Valley [cible]",
 			"Valleys",
@@ -2846,6 +2859,183 @@ end
 
 COMMANDS.StoreName = function(): Reply
 	return { ok = true, storeName = PlayerDataService.GetStoreName() }
+end
+
+-- ===== Courbe B (DEC-093) : simulation de la bascule, LECTURE SEULE =====
+
+-- Égalité profonde (tables sans cycle) : chemin de la première différence, nil si égales.
+local function firstDiff(a: unknown, b: unknown, path: string): string?
+	if typeof(a) ~= typeof(b) then
+		return `{path} : {typeof(a)} ~= {typeof(b)}`
+	end
+	if typeof(a) ~= "table" then
+		return if a == b then nil else `{path} : {tostring(a)} ~= {tostring(b)}`
+	end
+	for key, value in a :: any do
+		local found = firstDiff(value, (b :: any)[key], `{path}.{tostring(key)}`)
+		if found then
+			return found
+		end
+	end
+	for key in b :: any do
+		if (a :: any)[key] == nil then
+			return `{path}.{tostring(key)} : absent ~= présent`
+		end
+	end
+	return nil
+end
+
+local function moneyLine(cents: number): string
+	return `{Format.MoneyShort(cents)} ({string.format("%d", cents)} c)`
+end
+
+-- Prix payés de la station codée : { genre#id = paid } (comparaison avant / après).
+local function paidOf(station: any): { [string]: number }
+	local out: { [string]: number } = {}
+	if typeof(station) ~= "table" then
+		return out
+	end
+	for key, index in { b = 7, s = 3, l = 8 } do
+		for _, entry in station[key] or {} do
+			if typeof(entry) == "table" and typeof(entry[index]) == "number" then
+				local kind = if key == "s" then "Slope" else tostring(entry[2])
+				out[`{kind}#{tostring(entry[1])}`] = entry[index]
+			end
+		end
+	end
+	return out
+end
+
+COMMANDS.RenownDryRun = function(target: unknown): Reply
+	if not PlayerDataService.CanResetProfile() then
+		return {
+			ok = false,
+			error = "refusé : seulement en Studio avec le store _DEV ou en mémoire (jamais en production)",
+		}
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local now = os.time()
+	-- Copie de la forme disque ACTUELLE : le profil vivant n'est jamais touché.
+	local original = PlayerData.DeepCopy((PlayerData.Encode(profile.Data)))
+	if original.schemaVersion >= RenownRules.SchemaVersion then
+		local restored = RenownRules.Restore(PlayerData.DeepCopy(original) :: any)
+		return {
+			ok = true,
+			note = "profil déjà en v18 (courbe B active) : seule la restauration est simulée",
+			restoredVersion = if restored then restored.schemaVersion else nil,
+			restoredCents = if restored then restored.cents else nil,
+		}
+	end
+	local migrated, err, dropped, corrections = PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, 18)
+	if migrated == nil then
+		return { ok = false, error = `migration refusée : {tostring(err)}` }
+	end
+	local encoded18 = PlayerData.Encode(migrated)
+	-- Idempotence (TC-CB-02) : relire le profil migré ne change rien.
+	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, 18)
+	local againDiff = if again then firstDiff(PlayerData.Encode(again), encoded18, "v18") else "relecture refusée"
+	-- Restauration (TC-CB-09) : copie rn.b -> forme v17 ; argent identique à l'original, prix payés jamais au-dessus.
+	local restored = RenownRules.Restore(PlayerData.DeepCopy(encoded18) :: any)
+	local restoredOk = restored ~= nil
+		and restored.schemaVersion == original.schemaVersion
+		and restored.cents == original.cents
+		and restored.stats.totalEarned == original.stats.totalEarned
+		and restored.stats.customerEarned == original.stats.customerEarned
+		and restored.stats.bonusEarned == original.stats.bonusEarned
+	local paidBefore, paidAfter = paidOf(original.station), paidOf(encoded18.station)
+	local paidRestored = if restored then paidOf(restored.station) else {}
+	local paidLines: { string } = {}
+	local paidAbove = 0
+	for key, before in paidBefore do
+		local after = paidAfter[key] or 0
+		local back = paidRestored[key] or 0
+		if back > before then
+			paidAbove += 1
+		end
+		if after ~= before then
+			table.insert(paidLines, `{key} : {Format.MoneyShort(before)} -> {Format.MoneyShort(after)} (retour {back})`)
+		end
+	end
+	table.sort(paidLines)
+	local rn = migrated.rn :: any
+	local backup = rn.backup
+	local minutes = RenownRules.MigrationPoint(original.stats.totalEarned or 0)
+	local info = RenownTier.Compute(migrated)
+	local fixedFields: { string } = {}
+	for _, fix in corrections do
+		table.insert(fixedFields, fix.field)
+	end
+	local size17 = #HttpService:JSONEncode(original)
+	local size18 = #HttpService:JSONEncode(encoded18)
+	return {
+		ok = true,
+		storeName = PlayerDataService.GetStoreName(),
+		written = false,
+		before = {
+			version = original.schemaVersion,
+			cents = moneyLine(original.cents),
+			totalEarned = moneyLine(original.stats.totalEarned),
+			customerEarned = moneyLine(original.stats.customerEarned),
+			bonusEarned = moneyLine(original.stats.bonusEarned),
+		},
+		after = {
+			version = migrated.schemaVersion,
+			cents = moneyLine(migrated.cents),
+			totalEarnedEuros = migrated.stats.totalEarned,
+			customerEarnedEuros = migrated.stats.customerEarned,
+			bonusEarnedEuros = migrated.stats.bonusEarned,
+			rest = { rn.rest.total, rn.rest.customer, rn.rest.bonus },
+			totalEarnedCents = moneyLine(RenownRules.EarnedCents(migrated, "totalEarned")),
+		},
+		equivalentMinutes = math.floor(minutes * 10) / 10,
+		factor = if backup then backup.factor else nil,
+		tier = info.tier,
+		tierName = (EconomyRenown.Tiers[info.tier + 1] or {}).name,
+		renown = info.renown,
+		revenueFactor = info.factor,
+		paidChanged = paidLines,
+		paidRestoredAboveOriginal = paidAbove,
+		idempotent = againDiff == nil,
+		idempotenceDiff = againDiff,
+		restoredMatches = restoredOk,
+		droppedOnMigration = dropped,
+		corrections = fixedFields,
+		jsonBytesV17 = size17,
+		jsonBytesV18 = size18,
+		jsonBytesRn = #HttpService:JSONEncode(encoded18.rn),
+	}
+end
+
+COMMANDS.RenownJson = function(): Reply
+	local values = {
+		maxCents = 9_000_000_000_000_000,
+		maxSafe = RenownRules.MaxSafe,
+		bigCumul = 1_529_094_697_571_622,
+		biggestPrice = 8_280_000_000_000,
+	}
+	local results = {}
+	local allOk = true
+	for name, value in values do
+		local json = HttpService:JSONEncode({ v = value })
+		local back = HttpService:JSONDecode(json).v
+		local same = back == value and math.floor(back) == back
+		allOk = allOk and same
+		results[name] = {
+			json = json,
+			exact = same,
+			tostring = tostring(value),
+			format = string.format("%d", value),
+			short = Format.MoneyShort(value),
+		}
+	end
+	return { ok = allOk, results = results }
 end
 
 function DebugService.Init()

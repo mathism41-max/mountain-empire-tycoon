@@ -29,7 +29,7 @@
 -- - Suite VIP (bloc Suite) : compteur de secondes de station OUVERTE (StationService.IsOpen, sa vallée occupée), en
 --   mémoire de session seulement (jamais hors ligne, repart de 0 à chaque session) ; relevé de l'attribut SERVEUR
 --   IncomePerMinute (VisitorService) toutes les Vip.SampleSeconds ; au seuil, UN crédit "Customer" de
---   SummitRules.VipPayout (moyenne des 10 relevés, bornée par Limits.MaxOfflineRefCents) et l'hôte posé sur la terrasse
+--   SummitRules.VipPayout (moyenne des 10 relevés, bornée par RenownTier.OfflineRefCap) et l'hôte posé sur la terrasse
 --   (modèle de visiteur P9, repli bloc gris SummitPlaceholder) pendant Vip.GuestSeconds. Aucune Remote.
 -- - Plafond hors ligne : SummitService.OfflineMaxSeconds(player, base) ; OfflineService (lot V1-1, DEC-066) lit
 --   directement SummitRules.OfflineMaxSeconds sur `gc` au chargement (même règle).
@@ -57,12 +57,12 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomySummit = require(Shared.Config.EconomySummit)
-local Limits = require(Shared.Config.Limits)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
+local RenownTier = require(Shared.Utilities.RenownTier)
 local Summit = require(Shared.Config.Summit)
 local SummitGeometry = require(Shared.Utilities.SummitGeometry)
 local SummitRequests = require(Shared.Utilities.SummitRequests)
@@ -793,7 +793,8 @@ end
 
 -- Un hôte arrive : UN crédit "Customer" (référence bornée), hôte visible, événement d'affichage. Renvoie le montant.
 local function payVip(player: Player, session: Session, data: any): number
-	local cents = SummitRules.VipPayout(session.vipSamples, Limits.MaxOfflineRefCents)
+	-- Relecture QA MA6 : plafond du palier pour un profil v18 (courbe B), garde-fou actuel sinon.
+	local cents = SummitRules.VipPayout(session.vipSamples, RenownTier.OfflineRefCap(data))
 	if cents > 0 and not EconomyService.Credit(player, cents, "Customer") then
 		cents = 0
 	end
@@ -1316,7 +1317,9 @@ function SummitService.GetDebugState(player: Player): { [string]: any }
 		vipSeconds = if session then math.floor(session.vipSeconds) else 0,
 		vipEvery = EconomySummit.Vip.EverySeconds,
 		vipSamples = if session then table.concat(session.vipSamples, ",") else "",
-		vipNextPayout = if session then SummitRules.VipPayout(session.vipSamples, Limits.MaxOfflineRefCents) else 0,
+		vipNextPayout = if session
+			then SummitRules.VipPayout(session.vipSamples, RenownTier.OfflineRefCap(data))
+			else 0,
 		vipGuest = if session then session.vipGuest ~= nil else false,
 		stationOpen = StationService.IsOpen(player),
 	}

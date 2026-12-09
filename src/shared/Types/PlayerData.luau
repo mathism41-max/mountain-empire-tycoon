@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17 ; courbe B « paliers de renommée » en v18, SEULEMENT si Config/EconomyRenown.Enabled = true), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -9,6 +9,7 @@ local Alpha = require(script.Parent.Alpha)
 local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -17,6 +18,8 @@ local Quest = require(script.Parent.Quest)
 local Race = require(script.Parent.Race)
 local Refonte = require(script.Parent.Refonte)
 local RefonteSave = require(script.Parent.Parent.Utilities.RefonteSave)
+local Renown = require(script.Parent.Renown)
+local RenownRules = require(script.Parent.Parent.Utilities.RenownRules)
 local Settings = require(script.Parent.Settings)
 local SettingsRules = require(script.Parent.Parent.Utilities.SettingsRules)
 local Shop = require(script.Parent.Shop)
@@ -31,10 +34,17 @@ local VillageRules = require(script.Parent.Parent.Utilities.VillageRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 17
+-- Courbe B (DEC-093, ARGENT_QUI_ACCELERE §23) : le schéma v18 n'est la version courante QUE si
+-- Config/EconomyRenown.Enabled = true. Avec Enabled = false (aujourd'hui), la version courante reste 17 et rien ne change ;
+-- un profil v18 (bascule faite puis défaite) est REFUSÉ (NewerVersion, Kick, aucune écriture) : on ne revient jamais à
+-- l'ancienne économie sans la restauration écrite (docs/TechnicalArchitecture.md, courbe B, restauration).
+local LEGACY_SCHEMA_VERSION = 17
+local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then Renown.SchemaVersion else LEGACY_SCHEMA_VERSION
 
+-- Courbe B (schéma v18, MA1) : totalEarned, customerEarned et bonusEarned sont en EUROS entiers (reste en centimes dans
+-- rn.rest), addition plafonnée à 2^53 - 1 ; lecture en centimes : RenownRules.EarnedCents(data, champ).
 export type Stats = {
-	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
+	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier) ; v18 : EUROS
 	totalSpent: number, -- CENTIMES dépensés (hors outil de debug), entier
 	playTimeSeconds: number, -- temps de jeu cumulé, entier
 	sessionCount: number,
@@ -126,6 +136,10 @@ export type PlayerData = {
 	-- Schéma v17 (chalets 2 et 3 de l'après-chalet, DEC-092) : un seul entier 0..2^29 - 1 (morceaux du Refuge et du
 	-- Lac, styles payants possédés, styles choisis ; Utilities/AfterChaletRules). Champ d'AfterChaletService.
 	ac: number,
+	-- Schéma v18 (courbe B, DEC-093 ; contrats Types/Renown, codage Utilities/RenownRules) : présent SEULEMENT dans un
+	-- profil v18 (EconomyRenown.Enabled = true au chargement) ; nil sinon. Copie de migration, restes des cumuls en euros,
+	-- palier affiché, niveaux sans fin, boosts gagnés.
+	rn: Renown.RenownData?,
 	-- Schéma v16 (intégration Gemini V2, DEC-089, docs/gemini/PLAN_INTEGRATION_V2.md §8 ; contrats Types/Chest, Shop,
 	-- Quest, Race, Legend ; codage Utilities/LiveSave). Aucun service ne les écrit tant que leur drapeau
 	-- Config/Features est éteint. Propriétaires prévus : chestPity, chestStock -> ChestService ; shop -> ShopService ; quests ->
@@ -181,6 +195,7 @@ export type EncodedPlayerData = {
 	vl: number, -- v14 : entier 0..63 (VillageRules, 6 lotissements)
 	vn: number, -- v15 : entier 0..4095 (VillageLevelRules, 12 plaques de niveau des commerces du village)
 	ac: number, -- v17 : entier 0..2^29 - 1 (AfterChaletRules, chalets 2 et 3 : morceaux et styles)
+	rn: { [string]: any }?, -- v18 seulement (RenownRules.Encode) ; absent en v17
 	-- v16 (formes compactes, Utilities/LiveSave.EncodedLiveFields) :
 	chestPity: { number },
 	chestStock: { number },
@@ -221,6 +236,7 @@ export type Migration = ({ [string]: any }) -> { [string]: any }
 local PlayerData = {}
 
 PlayerData.CURRENT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION
+PlayerData.LEGACY_SCHEMA_VERSION = LEGACY_SCHEMA_VERSION
 
 local INT_MAX = 2 ^ 53
 
@@ -616,8 +632,67 @@ local function migrateV16ToV17(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v17 -> v18 (courbe B, DEC-093 ; ARGENT_QUI_ACCELERE §23 ; relecture QA MA2 à MA4) =====
+-- Appliquée SEULEMENT quand la version visée est 18 (EconomyRenown.Enabled = true, ou MET_Debug « RenownDryRun » en
+-- lecture seule), dans le même UpdateAsync que le chargement (PlayerDataService.tryAcquire), une seule fois :
+-- - argent : RenownRules.MigrateMoney (t équivalent borné à la table, solde = min(floor(solde × F), max(solde, nouveau
+--   cumul), MaxCents) jamais sous l'ancien, cumuls au même rapport, puis en EUROS entiers + restes) ;
+-- - prix payé de chaque objet de la station = min(floor(paid × F), plafond B de l'objet : EconomyRules.RenownPaidCeiling) ;
+-- - copie des 5 valeurs d'avant (+ F) dans rn.b (RenownRules.Restore) ; rn.m = horodatage ; niveaux sans fin à 0.
+-- Idempotence : un profil v18 ne repasse jamais ici (RunMigrations s'arrête à la version visée). Garde contre la
+-- re-migration (comme v16 -> v17) : un enregistrement étiqueté v17 qui porte déjà `rn` est un v18 mal étiqueté ; le
+-- re-migrer multiplierait encore le solde (jusqu'à × 3 millions) : migration REFUSÉE (MigrationFailed, Kick, aucune
+-- écriture ; restauration par RenownRules.Restore ou par l'historique des versions).
+-- Non convertis (aucun gain possible ; écrit pour la relecture) : `paid` du personnel (crew), référence hors ligne
+-- (away.refCents : ancienne échelle, le premier gain hors ligne après la bascule est donc plus petit), quêtes déjà tirées.
+local function migrateV17ToV18(d: { [string]: any }, now: number): { [string]: any }
+	if d.rn ~= nil then
+		error("[PlayerData] enregistrement étiqueté v17 avec le champ v18 rn : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = Renown.SchemaVersion
+	local stats = if typeof(d.stats) == "table" then table.clone(d.stats) else {}
+	local function int(value: unknown): number
+		return RenownRules.ToInt(value, 0, RenownRules.MaxSafe, 0)
+	end
+	local before: Renown.MoneyBefore = {
+		cents = int(d.cents),
+		totalEarned = int(stats.totalEarned),
+		customerEarned = int(stats.customerEarned),
+		bonusEarned = int(stats.bonusEarned),
+	}
+	local after = RenownRules.MigrateMoney(before)
+	out.cents = after.cents
+	stats.totalEarned = after.totalEarned
+	stats.customerEarned = after.customerEarned
+	stats.bonusEarned = after.bonusEarned
+	out.stats = stats
+	if typeof(d.station) == "table" then
+		out.station = RenownRules.MapStationPaid(
+			d.station,
+			function(kind: unknown, level: unknown, paid: number): number
+				local levelNumber = if typeof(level) == "number" then level else nil
+				return RenownRules.MigratePaid(paid, after.factor, EconomyRules.RenownPaidCeiling(kind, levelNumber))
+			end
+		)
+	end
+	local rn = RenownRules.Defaults()
+	rn.migratedAt = now
+	rn.backup = {
+		cents = before.cents,
+		totalEarned = before.totalEarned,
+		customerEarned = before.customerEarned,
+		bonusEarned = before.bonusEarned,
+		version = LEGACY_SCHEMA_VERSION,
+		factor = after.factor,
+	}
+	rn.rest = after.rest
+	out.rn = RenownRules.Encode(rn)
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
--- migration depuis lui.)
+-- migration depuis lui.) La migration v17 -> v18 dépend de l'horloge : ajoutée par migrationsAt(now).
 local MIGRATIONS: { [number]: Migration } = {
 	[1] = migrateV1ToV2,
 	[2] = migrateV2ToV3,
@@ -636,6 +711,14 @@ local MIGRATIONS: { [number]: Migration } = {
 	[15] = migrateV15ToV16,
 	[16] = migrateV16ToV17,
 }
+
+local function migrationsAt(now: number): { [number]: Migration }
+	local list = table.clone(MIGRATIONS)
+	list[LEGACY_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
+		return migrateV17ToV18(d, now)
+	end
+	return list
+end
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
 -- seule une valeur qui n'est pas un nombre fini prend la valeur de repli. Toute valeur présente et modifiée
@@ -744,6 +827,8 @@ function PlayerData.Default(now: number): PlayerData
 		vl = 0,
 		vn = 0,
 		ac = 0,
+		-- v18 : profil NEUF créé directement dans la courbe B (aucune copie : rien à restaurer).
+		rn = if CURRENT_SCHEMA_VERSION >= Renown.SchemaVersion then RenownRules.Defaults() else nil,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,
@@ -904,8 +989,15 @@ end
 -- Complète et assainit une table au schéma courant (forme codée) et décode la station.
 -- Renvoie aussi le nombre d'objets de station écartés et la liste des champs corrigés (à journaliser par
 -- l'appelant).
-local function reconcile(raw: { [string]: any }, now: number): (PlayerData, number, { Correction })
+local function reconcile(
+	raw: { [string]: any },
+	now: number,
+	targetVersion: number
+): (PlayerData, number, { Correction })
 	local corrections: { Correction } = {}
+	-- v18 (courbe B) : solde jusqu'à Guards.MaxCents, cumuls en euros jusqu'à 2^53 - 1.
+	local renownProfile = targetVersion >= Renown.SchemaVersion
+	local statMax = if renownProfile then RenownRules.MaxSafe else INT_MAX
 	local rawStats = subTable(raw.stats, "stats", corrections)
 	local rawPurchases = subTable(raw.processedPurchases, "processedPurchases", corrections)
 	local purchases: { [string]: number } = {}
@@ -936,7 +1028,20 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		})
 	end
 	local function stat(field: string): number
-		return sanitizeInteger(rawStats[field], 0, INT_MAX, 0, `stats.{field}`, corrections)
+		return sanitizeInteger(rawStats[field], 0, statMax, 0, `stats.{field}`, corrections)
+	end
+	-- v18 : champ `rn` (RenownRules.Decode : absent -> défauts sans correction ; invalides bornés).
+	local rn: Renown.RenownData? = nil
+	if renownProfile then
+		local decoded, rnFixed = RenownRules.Decode(raw.rn)
+		rn = decoded
+		if rnFixed > 0 then
+			table.insert(corrections, {
+				field = "rn",
+				original = `{rnFixed} valeur(s) invalide(s)`,
+				corrected = "bornées",
+			})
+		end
 	end
 	-- v7 : vestiges (identifiants du catalogue, états -1 / 0 / id d'objet) et histoire (missions, trouvailles, compteurs).
 	local heritage, heritageDropped = HeritageRules.Sanitize(raw.heritage)
@@ -1058,8 +1163,8 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		corrections
 	)
 	local data: PlayerData = {
-		schemaVersion = CURRENT_SCHEMA_VERSION,
-		cents = sanitizeInteger(raw.cents, 0, Limits.MaxCents, 0, "cents", corrections),
+		schemaVersion = targetVersion,
+		cents = sanitizeInteger(raw.cents, 0, RenownRules.MaxCentsFor(targetVersion), 0, "cents", corrections),
 		-- E2-03 : repli TRUE (« déjà versé »), champ absent compris et journalisé. Seule la migration v1 -> v2 pose
 		-- explicitement false (aucun profil v1 n'a reçu de solde de départ). Un profil v2 dont le drapeau est
 		-- absent ou corrompu ne reçoit donc jamais une seconde fois les 180 € (D11 : pas d'argent hors clients).
@@ -1123,6 +1228,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		vl = vl,
 		vn = vn,
 		ac = ac,
+		rn = rn,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,
@@ -1148,19 +1254,37 @@ end
 --   Cinquième valeur : version lue sur disque si elle était ANTÉRIEURE à la version courante (profil migré),
 --   nil sinon (diagnostic).
 function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationError?, number, { Correction }, number?)
+	return PlayerData.MigrateTo(raw, now, CURRENT_SCHEMA_VERSION)
+end
+
+-- Comme Migrate, vers une version VISÉE explicite : LEGACY_SCHEMA_VERSION (17) ou 18 (courbe B). Le jeu passe toujours
+-- CURRENT_SCHEMA_VERSION (Migrate) ; la version 18 forcée ne sert qu'aux tests et au MET_Debug « RenownDryRun »
+-- (simulation de la bascule en lecture seule, Studio). Un profil neuf (raw == nil) suit la version visée.
+function PlayerData.MigrateTo(
+	raw: unknown,
+	now: number,
+	targetVersion: number
+): (PlayerData?, MigrationError?, number, { Correction }, number?)
+	assert(
+		targetVersion == LEGACY_SCHEMA_VERSION or targetVersion == Renown.SchemaVersion,
+		"[PlayerData] version visée : 17 ou 18"
+	)
 	if raw == nil then
-		return PlayerData.Default(now), nil, 0, {}, nil
+		local fresh = PlayerData.Default(now)
+		fresh.schemaVersion = targetVersion
+		fresh.rn = if targetVersion >= Renown.SchemaVersion then RenownRules.Defaults() else nil
+		return fresh, nil, 0, {}, nil
 	end
 	if typeof(raw) ~= "table" then
 		return nil, "InvalidRecord", 0, {}, nil
 	end
 	local fromVersion = (raw :: any).schemaVersion
-	local migrated, migrationError = PlayerData.RunMigrations(raw :: any, MIGRATIONS, CURRENT_SCHEMA_VERSION)
+	local migrated, migrationError = PlayerData.RunMigrations(raw :: any, migrationsAt(now), targetVersion)
 	if migrated == nil then
 		return nil, migrationError, 0, {}, nil
 	end
-	local data, dropped, corrections = reconcile(migrated, now)
-	local migratedFrom = if fromVersion < CURRENT_SCHEMA_VERSION then fromVersion :: number else nil
+	local data, dropped, corrections = reconcile(migrated, now, targetVersion)
+	local migratedFrom = if fromVersion < targetVersion then fromVersion :: number else nil
 	return data, nil, dropped, corrections, migratedFrom
 end
 
@@ -1226,6 +1350,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		vl = data.vl,
 		vn = data.vn,
 		ac = data.ac,
+		rn = if data.rn then RenownRules.Encode(data.rn) else nil,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,

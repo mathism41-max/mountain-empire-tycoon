@@ -54,6 +54,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RenownRules = require(Shared.Utilities.RenownRules)
 local Signal = require(Shared.Utilities.Signal)
 local StationLedger = require(Shared.Utilities.StationLedger)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
@@ -261,7 +262,10 @@ function UpgradeService.BuyStep(
 	local function pay(): boolean
 		return EconomyService.TryDebit(player, cost, "Step")
 	end
-	local paid = if record then StationLedger.AddPaidThenPay(record, cost, pay) else pay()
+	-- Courbe B (profil v18, relecture QA MA5, Refunds.TierOpeners = false) : la pastille qui OUVRE un palier (sections du
+	-- télésiège d'Émile, n° 3) n'entre pas dans `paid` : jamais remboursée, le palier reste acquis.
+	local opener = data.rn ~= nil and RenownRules.IsOpenerStep(objectKind, line, nextSteps)
+	local paid = if record and not opener then StationLedger.AddPaidThenPay(record, cost, pay) else pay()
 	if not paid then
 		if data.upgrades[key] == newLines then
 			setLines(data, key, before)

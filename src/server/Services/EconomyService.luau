@@ -46,6 +46,18 @@
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.SetEarnRateThreshold(player, cents)   -- VisitorService : seuil earnRate du joueur (§4 ter)
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   EconomyService.RefreshRenown(player)                   -- courbe B : palier et facteur recalculés (attributs)
+--   EconomyService.GetRenownFactor(player): number?        -- courbe B : facteur de recette client (nil en v17)
+--
+-- Courbe B (DEC-093, ARGENT_QUI_ACCELERE §22 et §26.2 ; SEULEMENT pour un profil v18, `rn` présent, c.-à-d.
+-- EconomyRenown.Enabled = true au chargement ; un profil v17 suit exactement le chemin d'avant) :
+-- - MA1 : un crédit qui ferait dépasser Limits.MaxCents (9e15) est ÉCRÊTÉ, jamais refusé (RenownRules.ClipCredit) :
+--   anomalie "balanceCap" (écrêtage), attribut ReserveFull = true (message « Réserve pleine », ui-ux) ;
+-- - MA1 : stats.totalEarned / customerEarned / bonusEarned en EUROS entiers + reste en centimes (rn.rest), addition
+--   plafonnée à 2^53 - 1 (RenownRules.AddEarned) ; on y compte le montant réellement crédité ;
+-- - largeCredit = max(300 €, 40 × R_ref) (R_ref posé par VisitorService avec le seuil) ; anomalie "refImplausible" si
+--   R_ref > 4 × revenu de fin du palier (MA5) ;
+-- - m4 : palier recalculé au chargement et après chaque débit (RenownTier.Compute) ; rn.tier = affichage seulement.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +69,9 @@ local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomyTypes = require(Shared.Types.Economy)
 local Format = require(Shared.Utilities.Format)
+local Limits = require(Shared.Config.Limits)
+local RenownRules = require(Shared.Utilities.RenownRules)
+local RenownTier = require(Shared.Utilities.RenownTier)
 local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -80,6 +95,10 @@ local warnedAnomalies: { [number]: { [string]: boolean } } = {}
 local earnWindows: { [Player]: { startedAt: number, earned: number, limit: number } } = {}
 -- Seuil « earnRate » du joueur (EconomyRules.EarnRateThresholdCents, VisitorService chaque seconde ; 2026-12-09).
 local thresholds: { [Player]: number } = {}
+-- Courbe B : référence R_ref (centimes / min) du joueur, posée avec le seuil (largeCredit en v18).
+local references: { [Player]: number } = {}
+-- Courbe B : facteur de recette client (RenownTier.Compute), recalculé par RefreshRenown ; absent pour un profil v17.
+local renownFactors: { [Player]: number } = {}
 
 local function recordAnomaly(userId: number, kind: string, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -132,12 +151,26 @@ end
 -- (EconomyRules.EarnRateThresholdCents : niveau, arbre, Fête, nocturne, Heure de pointe, car d'Émile ; §4 ter), posé
 -- chaque seconde par VisitorService. Serveur seulement (aucune Remote) ; valeur invalide -> seuil fixe de la Config.
 -- Jamais sous Economy.Guards.EarnedPerMinuteWarnCents (trackEarnRate).
-function EconomyService.SetEarnRateThreshold(player: Player, cents: number)
+-- Courbe B (profil v18) : `referenceCents` = R_ref du joueur (EconomyRules.RenownReferenceCents), pour largeCredit et la
+-- borne de vraisemblance MA5 ; ignoré pour un profil v17.
+function EconomyService.SetEarnRateThreshold(player: Player, cents: number, referenceCents: number?)
 	if cents ~= cents or cents <= 0 or cents == math.huge then
 		thresholds[player] = nil
 		return
 	end
 	thresholds[player] = cents
+	local profile = PlayerDataService.GetProfile(player)
+	local rn = if profile then profile.Data.rn else nil
+	if rn and referenceCents ~= nil and referenceCents == referenceCents and referenceCents > 0 then
+		references[player] = referenceCents
+		if not RenownRules.RefPlausible(referenceCents, rn.tier) then
+			recordAnomaly(
+				player.UserId,
+				"refImplausible",
+				`R_ref {Format.MoneyShort(referenceCents)}/min au-delà de la borne du palier {rn.tier}`
+			)
+		end
+	end
 	local window = earnWindows[player]
 	if window then
 		window.limit = math.max(window.limit, cents)
@@ -166,13 +199,36 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		return false
 	end
 	local data = profile.Data
-	local ok, newBalance, refusal = EconomyRules.ApplyCredit(data.cents, cents)
-	if not ok then
-		if refusal == "Cap" then
-			recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {cents} refusé (solde {data.cents})`)
+	local rn = data.rn
+	local newBalance: number
+	local credited = cents
+	if rn then
+		-- Courbe B (MA1) : écrêté au plafond, jamais refusé (un montant invalide reste refusé).
+		if not EconomyRules.IsValidAmount(cents) then
+			return false
 		end
-		return false
+		local clipped
+		newBalance, credited, clipped = RenownRules.ClipCredit(data.cents, cents, Limits.MaxCents)
+		if clipped then
+			recordAnomaly(
+				profile.UserId,
+				"balanceCap",
+				`crédit {reason} de {cents} écrêté à {credited} (solde {data.cents}, plafond {Limits.MaxCents})`
+			)
+		end
+	else
+		local ok, applied, refusal = EconomyRules.ApplyCredit(data.cents, cents)
+		if not ok then
+			if refusal == "Cap" then
+				recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {cents} refusé (solde {data.cents})`)
+			end
+			return false
+		end
+		newBalance = applied
 	end
+	local largeCreditCents = if rn
+		then RenownRules.LargeCreditCents(references[player] or 0)
+		else Economy.Guards.LargeCreditCents
 	-- Gains hors ligne : montant borné par leurs propres règles (OfflineRules : référence <= Limits.MaxOfflineRefCents,
 	-- 25 %, 2 h 30 au plus), versé une fois par chargement ; il dépasse toujours ce seuil, sans être une anomalie.
 	-- V1-2 : une prime d'objectif (montant lu dans Config/Economy.Objectives, une fois par sauvegarde, payeur réservé)
@@ -181,7 +237,7 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 	-- pas une anomalie non plus (au plus 4 500 €).
 	-- V1-4 : `expected` (nuit d'hôtel, montant calculé par V1Service) : ni « largeCredit » ni « earnRate ».
 	if
-		cents > Economy.Guards.LargeCreditCents
+		cents > largeCreditCents
 		and expected ~= true
 		and reason ~= "Offline"
 		and reason ~= "Objective"
@@ -193,12 +249,17 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		recordAnomaly(
 			profile.UserId,
 			"largeCredit",
-			`crédit {reason} de {Format.Money(cents)} (seuil {Format.Money(Economy.Guards.LargeCreditCents)})`
+			`crédit {reason} de {Format.Money(cents)} (seuil {Format.Money(largeCreditCents)})`
 		)
 	end
 	data.cents = newBalance
+	local stats = data.stats
 	if EconomyRules.CountsAsEarned(reason) then
-		data.stats.totalEarned += cents
+		if rn then
+			stats.totalEarned, rn.rest.total = RenownRules.AddEarned(stats.totalEarned, rn.rest.total, credited)
+		else
+			stats.totalEarned += cents
+		end
 		-- V1-G : la prime du Guide (bornée par la Config, une fois par niveau) n'alimente pas la garde « gains par
 		-- minute » : 4 500 € d'un coup n'est pas un signe d'abus.
 		-- Lot G1 : primes de quête, de visiteur légendaire et de médaille aussi (montants bornés par la Config).
@@ -206,12 +267,22 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 			trackEarnRate(player, cents)
 		end
 	end
-	if reason == "Customer" then
-		data.stats.customerEarned += cents
+	if rn then
+		if reason == "Customer" then
+			stats.customerEarned, rn.rest.customer =
+				RenownRules.AddEarned(stats.customerEarned, rn.rest.customer, credited)
+		elseif EconomyRules.CountsAsBonus(reason) then
+			stats.bonusEarned, rn.rest.bonus = RenownRules.AddEarned(stats.bonusEarned, rn.rest.bonus, credited)
+		end
+	elseif reason == "Customer" then
+		stats.customerEarned += cents
 	elseif EconomyRules.CountsAsBonus(reason) then
-		data.stats.bonusEarned += cents
+		stats.bonusEarned += cents
 	end
-	publish(player, newBalance, cents, reason)
+	publish(player, newBalance, credited, reason)
+	if rn then
+		player:SetAttribute(ATTR.ReserveFull, newBalance >= Limits.MaxCents)
+	end
 	return true
 end
 
@@ -377,9 +448,15 @@ function EconomyService.TryDebit(player: Player, cents: number, reason: DebitRea
 	end
 	data.cents = newBalance
 	if EconomyRules.CountsAsSpent(reason) then
-		data.stats.totalSpent += cents
+		data.stats.totalSpent = math.min(data.stats.totalSpent + cents, RenownRules.MaxSafe)
 	end
 	publish(player, newBalance, -cents, reason)
+	if data.rn then
+		player:SetAttribute(ATTR.ReserveFull, false)
+		-- m4 : un achat peut ouvrir un palier ; l'objet acheté est inscrit dans le même pas synchrone que le débit (avant
+		-- ou après lui selon le service) : palier recalculé juste après.
+		task.defer(EconomyService.RefreshRenown, player)
+	end
 	return true
 end
 
@@ -406,9 +483,43 @@ function EconomyService.ResetProfileForDebug(player: Player): boolean
 	data.stats.totalSpent = 0
 	data.stats.customerEarned = 0
 	data.stats.bonusEarned = 0
+	if data.rn then
+		data.rn.rest = { total = 0, customer = 0, bonus = 0 }
+	end
 	earnWindows[player] = nil
 	publish(player, data.cents, data.cents - before, "Debug")
 	return true
+end
+
+-- Courbe B (m4) : palier recalculé d'après les ouvreurs acquis (jamais du temps), gardé dans rn.tier pour l'affichage,
+-- attributs RenownTier, RenownFactor et ReserveFull. Sans effet pour un profil v17 (rn absent).
+function EconomyService.RefreshRenown(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	local rn = if profile then profile.Data.rn else nil
+	if profile == nil or rn == nil then
+		return
+	end
+	local info = RenownTier.Compute(profile.Data)
+	rn.tier = info.tier
+	renownFactors[player] = info.factor
+	player:SetAttribute(ATTR.RenownTier, info.tier)
+	player:SetAttribute(ATTR.RenownFactor, info.factor)
+	player:SetAttribute(ATTR.ReserveFull, profile.Data.cents >= Limits.MaxCents)
+end
+
+-- Courbe B : facteur de recette client du joueur (renommée × affluence × après-chalet) ; nil pour un profil v17 (aucun
+-- changement de recette). Lu par VisitorService à chaque encaissement et pour la garde.
+function EconomyService.GetRenownFactor(player: Player): number?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or profile.Data.rn == nil then
+		return nil
+	end
+	local factor = renownFactors[player]
+	if factor == nil then
+		EconomyService.RefreshRenown(player)
+		factor = renownFactors[player]
+	end
+	return factor
 end
 
 -- ===== Cycle de vie =====
@@ -429,6 +540,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		end
 	end
 	player:SetAttribute(ATTR.Cents, data.cents)
+	EconomyService.RefreshRenown(player)
 end
 
 function EconomyService.Init() end
@@ -438,6 +550,8 @@ function EconomyService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		earnWindows[player] = nil
 		thresholds[player] = nil
+		references[player] = nil
+		renownFactors[player] = nil
 		warnedAnomalies[player.UserId] = nil
 	end)
 	-- Rattrapage : profils déjà chargés avant cette connexion (ordre des Start non garanti).

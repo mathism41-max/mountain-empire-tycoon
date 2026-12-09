@@ -15,6 +15,7 @@ local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
+local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 local Story = require(ReplicatedStorage.Shared.Config.Story)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
@@ -945,5 +946,55 @@ return function(test: TestKit.TestFn)
 				`[SaveV8] Pire cas avec la refonte : {fullBytes} octets > budget {BUDGET_BYTES} (signalé, non corrigé)`
 			)
 		end
+		-- Courbe B (DEC-093, schéma v18) : même pire cas, migré en v18 (version forcée : la bascule reste à false), puis
+		-- chaque nombre de la courbe B au plus long : solde 8 999 999 999 999 999 (16 chiffres), cumuls et dépenses à
+		-- 2^53 - 1, chaque prix payé de la station à 13 chiffres (au-delà du plus gros prix B, 8,28 Md€), champ `rn`
+		-- plein (restes 99, palier 10, niveaux sans fin au maximum, réserve 99 de chaque boost, copie de sauvegarde aux
+		-- plus longs entiers et facteur décimal). Budget inchangé (24 576 octets).
+		local data18, err18 = PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, RenownRules.SchemaVersion)
+		Nil(err18)
+		assert(data18, "profil v18 attendu")
+		local encoded18 = PlayerData.Encode(data18) :: any
+		Equal(encoded18.schemaVersion, RenownRules.SchemaVersion)
+		encoded18.cents = 8_999_999_999_999_999
+		for field, value in encoded18.stats do
+			if typeof(value) == "number" then
+				encoded18.stats[field] = RenownRules.MaxSafe
+			end
+		end
+		encoded18.station = RenownRules.MapStationPaid(encoded18.station, function(): number
+			return 8_999_999_999_999
+		end)
+		local rnWorst = RenownRules.Defaults()
+		rnWorst.migratedAt = NOW
+		rnWorst.rest = { total = 99, customer = 99, bonus = 99 }
+		rnWorst.tier = 10
+		for line = 1, RenownRules.LineCount do
+			rnWorst.endless[line] = RenownRules.MaxEndlessLevels()
+		end
+		for index in rnWorst.boosts.stock do
+			rnWorst.boosts.stock[index] = RenownRules.MaxBoostStock
+		end
+		rnWorst.boosts.active = 5
+		rnWorst.boosts.endsAt = NOW + 540
+		rnWorst.boosts.day = NOW // 86_400
+		rnWorst.boosts.used = 1800
+		rnWorst.backup = {
+			cents = 99_999_999_999_999,
+			totalEarned = RenownRules.MaxSafe,
+			customerEarned = RenownRules.MaxSafe,
+			bonusEarned = RenownRules.MaxSafe,
+			version = 17,
+			factor = 1803993.4078123457,
+		}
+		encoded18.rn = RenownRules.Encode(rnWorst)
+		local bytes18 = #HttpService:JSONEncode({ data = encoded18, session = record.session })
+		local rnBytes = #HttpService:JSONEncode(encoded18.rn)
+		print(
+			`[SaveV8] Pire cas v18 (courbe B) : {bytes18} octets (v17 : {fullBytes}, +{bytes18 - fullBytes}), dont rn `
+				.. `{rnBytes} octets ; budget {BUDGET_BYTES}, marge {BUDGET_BYTES - bytes18}`
+		)
+		True(bytes18 < BUDGET_BYTES, `pire cas v18 : {bytes18} octets < budget {BUDGET_BYTES}`)
+		True(bytes18 < Limits.MaxEncodedBytes, "pire cas v18 sous le seuil d'anomalie")
 	end)
 end
