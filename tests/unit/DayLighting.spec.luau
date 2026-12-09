@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DayLighting = require(ReplicatedStorage.Shared.Config.DayLighting)
 local DayLightingRules = require(ReplicatedStorage.Shared.Utilities.DayLightingRules)
+local NightGlow = require(ReplicatedStorage.Shared.Utilities.NightGlow)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 local TestKit = require(script.Parent.TestKit)
 local Village = require(ReplicatedStorage.Shared.Config.Village)
@@ -228,6 +229,121 @@ return function(test: TestKit.TestFn)
 		-- Saut inverse (nuit -> jour) : elles s'éteignent aussi une à une.
 		True(DayLightingRules.LitDuring(8, 1, 1, 0.9), "encore allumée juste après le jour forcé")
 		True(not DayLightingRules.LitDuring(8, 1, catchUp, 0.9), "éteinte après le rattrapage")
+	end)
+
+	test("coucher clairement orangé sur au moins 1 h de jeu (planches 132 v2/v3, Play du 2026-12-09)", function()
+		local orange = 0
+		for i = 0, 240 do
+			local h = 16 + i * 0.0125 -- 16 h -> 19 h
+			local look = DayLightingRules.Sample(h)
+			local warmSun = look.ShiftTop.R > look.ShiftTop.B + 0.4
+			local warmFog = look.FogColor.R > look.FogColor.B + 0.2
+			local warmSky = look.FogDecay.R > look.FogDecay.B -- le Decay bleu rendait le ciel bleu-vert
+			if warmSun and warmFog and warmSky and look.Tint.R > look.Tint.B + 0.1 then
+				orange += 0.0125
+			end
+		end
+		True(orange >= 1, `plage orangée trop courte : {orange} h`)
+		for _, h in { 17.6, 18, 18.3 } do
+			local look = DayLightingRules.Sample(h)
+			True(look.FogDecay.R > look.FogDecay.B, `ciel chaud à {h} h (pas bleu-vert)`)
+			Equal(DayLightingRules.Stage(h), "Coucher", `étape à {h} h`)
+		end
+	end)
+
+	test("nuit lisible : neige bleutée mais claire, au moins comme la nuit du 2026-12-08", function()
+		local old = Color3.fromRGB(70, 82, 130) -- OutdoorAmbient de la « vraie nuit » déjà vue en Play
+		for _, h in { 20.5, 22, 1, 4 } do
+			local look = DayLightingRules.Sample(h)
+			local o = look.OutdoorAmbient
+			True(look.Brightness >= 0.9, `Brightness de nuit à {h} h`)
+			True(o.R >= old.R and o.G >= old.G and o.B >= old.B, `OutdoorAmbient plus sombre qu'avant à {h} h`)
+			True(0.3 * o.R + 0.59 * o.G + 0.11 * o.B >= 0.38, `premier plan trop sombre à {h} h`)
+			True(o.B > o.R + 0.1, `nuit bleutée à {h} h`)
+			True(look.Exposure >= 0, `exposition de nuit à {h} h`)
+		end
+	end)
+
+	test("vitres : AUCUNE vitre en néon la nuit = échec ; toutes après le rattrapage ; éteintes le jour", function()
+		local registry = NightGlow.new()
+		True(
+			NightGlow.IsStrong(registry),
+			"registre à références fortes (clés faibles vidées par le ramasse-miettes)"
+		)
+		local glowConfig = DayLighting.Glow
+		local parts: { Part } = {}
+		local seeds: { number } = {}
+		local function specOf(): NightGlow.Spec
+			return {
+				onColor = glowConfig.WarmColor,
+				offColor = Color3.fromHex("2B3A4F"),
+				offMaterial = Enum.Material.Glass,
+				dayMix = glowConfig.WindowDayMix,
+			}
+		end
+		for k = 1, 30 do
+			local part = Instance.new("Part")
+			part.Name = `Test_{k}_Glass` -- sans attribut GlowColor, comme MET_Building_Cafe_L2_Glass
+			part.Position = Vector3.new(k * 4, 10, -200)
+			part.Material = Enum.Material.Glass
+			part.Color = Color3.fromHex("2B3A4F")
+			local seed = DayLightingRules.Seed(part.Position)
+			NightGlow.Set(registry, part, true, specOf(), seed, DayLightingRules.IsLit(13, seed))
+			table.insert(parts, part)
+			table.insert(seeds, seed)
+		end
+		local function neon(): number
+			local n = 0
+			for _, part in parts do
+				if part.Material == Enum.Material.Neon then
+					n += 1
+				end
+			end
+			return n
+		end
+		Equal(neon(), 0, "jour (13 h) : aucune vitre en néon")
+		NightGlow.Step(registry, function(seed: number): boolean
+			return DayLightingRules.IsLit(22, seed)
+		end)
+		True(neon() > 0, "nuit (22 h) : au moins une vitre allumée")
+		Equal(neon(), #parts, "nuit (22 h) : toutes les vitres allumées")
+		Equal(NightGlow.Counts(registry).night, #parts)
+		True(colorGap(parts[1].Color, glowConfig.WarmColor) < 1e-3, "lueur ambre sans GlowColor")
+		-- Saut d'horloge 13 h -> 22 h (bouton admin, MET_LightingClock) : rattrapage une à une en CatchUpSeconds.
+		NightGlow.Step(registry, function(seed: number): boolean
+			return DayLightingRules.IsLit(13, seed)
+		end)
+		Equal(neon(), 0, "retour au jour")
+		local catchUp = DayLighting.Schedule.CatchUpSeconds
+		local partial = false
+		local since = 0
+		while since <= catchUp do
+			local at = since
+			NightGlow.Step(registry, function(seed: number): boolean
+				return DayLightingRules.LitDuring(22, 13, at, seed)
+			end)
+			local n = neon()
+			if n > 0 and n < #parts then
+				partial = true
+			end
+			since += 0.5
+		end
+		True(partial, "allumage une à une pendant le rattrapage")
+		Equal(neon(), #parts, "toutes allumées après le rattrapage")
+		-- Maison endormie (état logique éteint) : jamais en néon, aspect d'origine.
+		NightGlow.Set(registry, parts[1], false, specOf(), seeds[1], true)
+		Equal(parts[1].Material, Enum.Material.Glass, "éteinte logiquement")
+		-- Pièce sortie du monde : retirée du registre.
+		NightGlow.Step(registry, function(): boolean
+			return true
+		end, function(part: BasePart): boolean
+			return part ~= parts[2]
+		end)
+		True(not NightGlow.Has(registry, parts[2]), "pièce sortie retirée")
+		True(NightGlow.Has(registry, parts[3]), "les autres restent")
+		for _, part in parts do
+			part:Destroy()
+		end
 	end)
 
 	test("aspect d'une vitre : éteinte, discrète le jour, néon la nuit", function()

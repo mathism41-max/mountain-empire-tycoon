@@ -509,7 +509,9 @@ end
 local function setGlass(model: Instance, on: boolean)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and not isMine(part) then
+			-- Play du 2026-12-09 : des vitres `*_Glass` n'ont pas d'attribut GlowColor -> lueur ambre par défaut.
 			local glow = glowOf(part)
+				or (if string.sub(part.Name, -6) == "_Glass" then DayLighting.Glow.WarmColor else nil)
 			if glow then
 				local saved = glassSaved[part]
 				if saved == nil then

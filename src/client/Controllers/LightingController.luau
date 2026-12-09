@@ -43,6 +43,7 @@ local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("Bu
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
 local DayLightingRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayLightingRules"))
+local NightGlow = require(Shared:WaitForChild("Utilities"):WaitForChild("NightGlow"))
 local SkillVisuals = require(Shared:WaitForChild("Config"):WaitForChild("SkillVisuals"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
@@ -51,8 +52,6 @@ local SettingsController = require(script.Parent:WaitForChild("SettingsControlle
 
 type LightingLook = DayLighting.LightingLook
 type LevelConfig = DayLighting.LevelConfig
-type GlowState = DayLightingRules.GlowState
-
 -- Aspect d'une vitre ou d'une ampoule pilotée. L'aspect « éteint » (offColor, offMaterial) est celui du PREMIER appel
 -- pour cette pièce (l'original) ; les appels suivants ne changent que l'état et la lueur.
 export type GlowSpec = {
@@ -62,17 +61,6 @@ export type GlowSpec = {
 	offMaterial: Enum.Material,
 	dayMix: number?, -- le jour, allumée : offColor -> onColor à cette part, en offMaterial (défaut Glow.WindowDayMix)
 	group: Vector3?, -- position du bâtiment (graine commune + petit écart) ; nil : la pièce seule
-}
-
-type GlowEntry = {
-	on: boolean,
-	onColor: Color3,
-	onMaterial: Enum.Material,
-	offColor: Color3,
-	offMaterial: Enum.Material,
-	dayMix: number,
-	seed: number,
-	shown: GlowState?,
 }
 
 type LampLight = { light: Light, seed: number }
@@ -89,7 +77,9 @@ local LAMP_KIND = "Lamp"
 
 local LightingController = {}
 
-local entries: { [BasePart]: GlowEntry } = setmetatable({}, { __mode = "k" }) :: any
+-- Références FORTES (correctif du Play du 2026-12-09 : avec des clés faibles, le ramasse-miettes vidait le registre et
+-- plus aucune vitre ne s'allumait la nuit ; voir Utilities/NightGlow).
+local glow = NightGlow.new()
 local valleys: { [Instance]: ValleyLights } = {}
 local watchedValleys: { [Instance]: boolean } = {}
 local levelName: DayLightingRules.LevelName = "Full"
@@ -167,6 +157,7 @@ local function refreshLevel()
 	levelName = DayLightingRules.Level(SettingsController.Get(), robloxQuality())
 	level = if levelName == "Low" then CONFIG.Low else CONFIG.Full
 	script:SetAttribute("LightingLevel", levelName)
+	Lighting:SetAttribute("MET_LightingLevel", levelName)
 end
 
 -- ===== Lumière (Lighting, Atmosphere, Sky, effets) =====
@@ -202,10 +193,11 @@ local function applyLook(look: LightingLook)
 		if rays then
 			rays.Intensity = look.SunRays
 		end
-		local tint = Lighting:FindFirstChild(TINT_NAME)
-		if tint and tint:IsA("ColorCorrectionEffect") then
-			tint.TintColor = look.Tint
-		end
+	end
+	-- Teinte : une simple couleur, posée aussi en mode bas (le coucher orangé en dépend).
+	local tint = Lighting:FindFirstChild(TINT_NAME)
+	if tint and tint:IsA("ColorCorrectionEffect") then
+		tint.TintColor = look.Tint
 	end
 end
 
@@ -251,50 +243,18 @@ end
 
 -- ===== Vitres et ampoules =====
 
-local function paint(part: BasePart, entry: GlowEntry, state: GlowState)
-	entry.shown = state
-	if state == "Night" then
-		part.Color = entry.onColor
-		part.Material = entry.onMaterial
-	elseif state == "Day" then
-		part.Color = entry.offColor:Lerp(entry.onColor, entry.dayMix)
-		part.Material = entry.offMaterial
-	else
-		part.Color = entry.offColor
-		part.Material = entry.offMaterial
-	end
-end
-
-local function stateOf(entry: GlowEntry): GlowState
-	return DayLightingRules.GlowState(entry.on, litNow(entry.seed))
-end
-
 function LightingController.SetGlow(part: BasePart, on: boolean, spec: GlowSpec)
-	local entry = entries[part]
-	if entry == nil then
-		entry = {
-			on = on,
-			onColor = spec.onColor,
-			onMaterial = spec.onMaterial or Enum.Material.Neon,
-			offColor = spec.offColor,
-			offMaterial = spec.offMaterial,
-			dayMix = spec.dayMix or GLOW.WindowDayMix,
-			seed = seedAt(part.Position, spec.group),
-			shown = nil,
-		}
-		entries[part] = entry
-	end
-	local e = entry :: GlowEntry
-	e.on = on
-	e.onColor = spec.onColor
-	if spec.onMaterial then
-		e.onMaterial = spec.onMaterial
-	end
-	if spec.dayMix then
-		e.dayMix = spec.dayMix
-	end
+	-- Graine calculée au premier enregistrement seulement (la pièce ne bouge pas).
+	local entry = glow.entries[part]
+	local seed = if entry then entry.seed else seedAt(part.Position, spec.group)
 	-- Changement logique (achat, réveil) : appliqué tout de suite (les effets d'achat restent visibles).
-	paint(part, e, stateOf(e))
+	NightGlow.Set(glow, part, on, {
+		onColor = spec.onColor,
+		onMaterial = spec.onMaterial,
+		offColor = spec.offColor,
+		offMaterial = spec.offMaterial,
+		dayMix = spec.dayMix or GLOW.WindowDayMix,
+	}, seed, litNow(seed))
 end
 
 function LightingController.IsLitAt(at: Vector3, group: Vector3?): boolean
@@ -309,17 +269,16 @@ function LightingController.GetLevel(): DayLightingRules.LevelName
 	return levelName
 end
 
+local function inWorld(part: BasePart): boolean
+	return part:IsDescendantOf(Workspace)
+end
+
 local function glowStep()
-	for part, entry in entries do
-		if not part:IsDescendantOf(Workspace) then
-			entries[part] = nil
-		else
-			local state = stateOf(entry)
-			if state ~= entry.shown then
-				paint(part, entry, state)
-			end
-		end
-	end
+	NightGlow.Step(glow, litNow, inWorld)
+	local counts = NightGlow.Counts(glow)
+	local text = `{counts.night}/{counts.on} ({counts.total})`
+	script:SetAttribute("GlowNight", text)
+	Lighting:SetAttribute("MET_GlowNight", text)
 end
 
 local function glowColorOf(part: BasePart): Color3?
@@ -350,14 +309,15 @@ local function groupOf(part: BasePart): Vector3?
 	return if model then model:GetPivot().Position else nil
 end
 
--- Vitre `*_Glass` d'un bâtiment de la station (tag posé par BuildingModels, côté serveur) : toujours « allumée »
--- logiquement (le bâtiment existe) ; une pièce déjà pilotée (VillageLifeController) n'est pas reprise.
+-- Vitre `*_Glass` d'un bâtiment (tag BuildingModels.NightGlowTag posé par le serveur, ou nom `*_Glass` sous une
+-- vallée) : toujours « allumée » logiquement (le bâtiment existe), lueur GlowColor si présente, sinon ambre ; une pièce
+-- déjà pilotée (VillageLifeController : maisons endormies, étapes pas encore ouvertes) n'est pas reprise.
 local function onTaggedGlass(instance: Instance)
 	if not instance:IsA("BasePart") then
 		return
 	end
 	local part = instance :: BasePart
-	if entries[part] ~= nil or inSkillObject(part) then
+	if NightGlow.Has(glow, part) or inSkillObject(part) then
 		return
 	end
 	LightingController.SetGlow(part, true, {
@@ -374,7 +334,7 @@ end
 local function valleyLights(valley: Instance): ValleyLights
 	local entry = valleys[valley]
 	if entry == nil then
-		entry = { all = setmetatable({}, { __mode = "k" }) :: any, lamps = setmetatable({}, { __mode = "k" }) :: any }
+		entry = { all = {}, lamps = {} } -- références fortes (purgées par budgetStep)
 		valleys[valley] = entry
 	end
 	return entry :: ValleyLights
@@ -392,7 +352,7 @@ local function registerLamp(model: Model, valley: Instance)
 	local group = model:GetPivot().Position
 	local lights = valleyLights(valley)
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") and entries[descendant] == nil and isGlowBulb(descendant) then
+		if descendant:IsA("BasePart") and not NightGlow.Has(glow, descendant) and isGlowBulb(descendant) then
 			LightingController.SetGlow(descendant, true, {
 				onColor = glowColorOf(descendant)
 					or (if descendant.Material == Enum.Material.Neon then descendant.Color else GLOW.LanternColor),
@@ -411,6 +371,9 @@ end
 local function onValleyDescendant(instance: Instance, valley: Instance)
 	if instance:IsA("Light") then
 		valleyLights(valley).all[instance] = true
+	elseif instance:IsA("BasePart") and string.sub(instance.Name, -6) == "_Glass" then
+		-- Filet de sécurité : toute vitre `*_Glass` d'une vallée s'allume la nuit, avec ou sans tag ni GlowColor.
+		task.defer(onTaggedGlass, instance)
 	elseif instance:IsA("Model") and instance:GetAttribute(BATTR.Kind) == LAMP_KIND then
 		task.defer(function()
 			if instance.Parent then
@@ -506,17 +469,16 @@ end
 local lastReport: { [string]: any } = {}
 
 function LightingController.GetDebug(): { [string]: any }
-	local tracked = 0
-	for _ in entries do
-		tracked += 1
-	end
+	local counts = NightGlow.Counts(glow)
 	return {
 		clock = currentClock,
 		stage = currentStage,
 		level = levelName,
 		paused = paused,
 		blending = blendFrom ~= nil,
-		glowParts = tracked,
+		glowParts = counts.total,
+		glowOn = counts.on,
+		glowNight = counts.night,
 		valleys = lastReport,
 		budget = BUDGET.MaxLightsPerValley,
 	}
@@ -549,6 +511,7 @@ function LightingController.Start()
 				warn(`[Lighting] Erreur : {err}`)
 			end
 			script:SetAttribute("LightingStage", currentStage)
+			Lighting:SetAttribute("MET_LightingStage", currentStage)
 			task.wait(level.UpdateSeconds)
 		end
 	end)
