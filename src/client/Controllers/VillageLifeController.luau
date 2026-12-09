@@ -26,6 +26,10 @@
 --   garde sa lueur (néon) sans lumière ni fumée. Budget rendu à la destruction (purge des effets morts avant tout
 --   refus, et chaque seconde). Lumières coupées au-delà de LightsCutStuds de la caméra, fumée au-delà de
 --   ParticlesCutStuds (contrôle toutes les secondes).
+-- - Nuit (U3, DEC-082, 2026-12-09) : « allumé » ci-dessus est un état LOGIQUE. L'aspect des vitres et des ampoules est
+--   posé par LightingController.SetGlow (néon ambre la nuit, chacune à son tour au crépuscule ; lueur discrète sans
+--   néon le jour) et chaque PointLight ne s'allume que si LightingController.LightAllowed (nuit à sa graine, pas en
+--   mode bas). Les quotas ci-dessous ne changent pas ; aucune lumière en plus.
 -- - Voyageurs : à l'arrêt du train (front montant ; jamais avant la 1re étape de la gare : VillageRules.TravellersAtStop),
 --   si la caméra est à moins de Travellers.CutStuds de la gare, min(Max, Base + étapes de la gare) silhouettes (2
 --   pièces, ni collision ni requête) descendent sur le quai (repères `Alight_*` de l'Art), sortent par l'escalier ou
@@ -61,6 +65,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
+local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
 local CinematicLoading = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicLoading"))
 local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
@@ -72,6 +77,7 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local VillageScene = require(script.Parent.Parent:WaitForChild("Cinematic"):WaitForChild("VillageScene"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local LightingController = require(script.Parent:WaitForChild("LightingController"))
 local VillageController = require(script.Parent:WaitForChild("VillageController"))
 
 local VATTR = ClientContract.VillageAttributes
@@ -100,8 +106,16 @@ export type Milestone = "Open" | "Complete"
 
 type LightKind = "Plates" | "Lamps" | "Houses" | "Tree" | "Grandma"
 type Budget = { lights: { [string]: number }, emitters: number }
--- kind : genre de la lumière (nil : émetteur) ; adopted : lumière d'un modèle de l'Art (jamais détruite ici).
-type Effect = { inst: Light | ParticleEmitter, budget: Budget, kind: LightKind?, on: boolean, adopted: boolean }
+-- kind : genre de la lumière (nil : émetteur) ; adopted : lumière d'un modèle de l'Art (jamais détruite ici) ;
+-- group : position du bâtiment ou du lampadaire (graine d'allumage commune, LightingController, U3 DEC-082).
+type Effect = {
+	inst: Light | ParticleEmitter,
+	budget: Budget,
+	kind: LightKind?,
+	on: boolean,
+	adopted: boolean,
+	group: Vector3?,
+}
 type Walker = {
 	model: Model,
 	points: { Vector3 }, -- monde
@@ -280,7 +294,12 @@ local function apply(effect: Effect)
 	if eye and at then
 		near = (eye - at).Magnitude <= cut
 	end
-	effect.inst.Enabled = effect.on and near
+	-- U3 (DEC-082) : une lumière ne s'allume que la nuit, à son tour (graine), et pas en mode bas ; fumée inchangée.
+	local night = true
+	if effect.kind and at then
+		night = LightingController.LightAllowed(at, effect.group)
+	end
+	effect.inst.Enabled = effect.on and near and night
 end
 
 -- Retire un effet de la liste et rend son budget (sans rien détruire).
@@ -337,6 +356,12 @@ end
 
 -- M2 (revue QA) : la 1re lumière du modèle de l'Art est comptée dans le quota (et coupée à distance), les autres
 -- sont éteintes. Renvoie l'effet adopté (nil si aucune ou quota plein).
+-- U3 (DEC-082) : position du modèle qui porte `instance` (graine d'allumage commune à ses vitres et à sa lumière).
+local function groupOf(instance: Instance): Vector3?
+	local model = instance:FindFirstAncestorWhichIsA("Model")
+	return if model then model:GetPivot().Position else nil
+end
+
 local function adoptArtLights(model: Instance, valley: Instance, on: boolean, kind: LightKind): (Effect?, number)
 	local own = artLights(model)
 	local adopted: Effect? = nil
@@ -345,7 +370,8 @@ local function adoptArtLights(model: Instance, valley: Instance, on: boolean, ki
 			local budget = budgetOf(valley)
 			if lightRoom(budget, kind) then
 				budget.lights[kind] = (budget.lights[kind] or 0) + 1
-				local effect: Effect = { inst = light, budget = budget, kind = kind, on = on, adopted = true }
+				local effect: Effect =
+					{ inst = light, budget = budget, kind = kind, on = on, adopted = true, group = groupOf(light) }
 				table.insert(effects, effect)
 				apply(effect)
 				adopted = effect
@@ -372,7 +398,8 @@ local function addLight(valley: Instance, parent: Instance, on: boolean, kind: L
 	light.Shadows = false
 	light.Enabled = false
 	light.Parent = parent
-	local effect: Effect = { inst = light, budget = budget, kind = kind, on = on, adopted = false }
+	local effect: Effect =
+		{ inst = light, budget = budget, kind = kind, on = on, adopted = false, group = groupOf(parent) }
 	table.insert(effects, effect)
 	apply(effect)
 	return effect
@@ -478,6 +505,7 @@ local function glowOf(part: BasePart): Color3?
 end
 
 -- Vitres de l'Art (attribut GlowColor) : allumées = Color GlowColor + Neon ; éteintes = couleur et matière d'origine.
+-- U3 (DEC-082) : l'aspect est posé par LightingController (néon la nuit, à son tour ; le jour, lueur discrète).
 local function setGlass(model: Instance, on: boolean)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and not isMine(part) then
@@ -488,8 +516,13 @@ local function setGlass(model: Instance, on: boolean)
 					saved = { color = part.Color, material = part.Material }
 					glassSaved[part] = saved
 				end
-				part.Color = if on then glow else saved.color
-				part.Material = if on then Enum.Material.Neon else saved.material
+				LightingController.SetGlow(part, on, {
+					onColor = glow,
+					offColor = saved.color,
+					offMaterial = saved.material,
+					dayMix = DayLighting.Glow.WindowDayMix,
+					group = groupOf(part),
+				})
 			end
 		end
 	end
@@ -746,11 +779,18 @@ local function bulbsOf(lamp: Instance): { Bulb }
 	return list
 end
 
+-- U3 (DEC-082) : ampoules pilotées par LightingController (néon la nuit, à leur tour ; le jour, couleur sans néon).
 local function setBulbs(bulbs: { Bulb }, on: boolean)
 	for _, bulb in bulbs do
 		if bulb.part.Parent then
-			bulb.part.Color = if on then bulb.color else OFF_COLOR
-			bulb.part.Material = if on then bulb.material else Enum.Material.SmoothPlastic
+			LightingController.SetGlow(bulb.part, on, {
+				onColor = bulb.color,
+				onMaterial = Enum.Material.Neon,
+				offColor = OFF_COLOR,
+				offMaterial = Enum.Material.SmoothPlastic,
+				dayMix = DayLighting.Glow.BulbDayMix,
+				group = groupOf(bulb.part),
+			})
 		end
 	end
 end
@@ -764,9 +804,8 @@ local function setupLamps(model: Model, valley: Instance, fresh: boolean, delay:
 				own.Enabled = false -- M2 : lumières de lampadaire au quota Lamps seulement (les nôtres)
 			end
 			local bulbs = bulbsOf(child)
-			if fresh then
-				setBulbs(bulbs, false)
-			end
+			-- U3 : déjà allumé (pas d'effet d'achat) -> confié aussi à LightingController (néon la nuit seulement).
+			setBulbs(bulbs, not fresh)
 			local light: Effect? = nil
 			if k % LIFE.LampLightEvery == 0 then
 				local lightAnchor = anchors(child, "Lights_")[1]

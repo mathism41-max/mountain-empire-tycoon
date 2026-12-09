@@ -1,0 +1,589 @@
+--!strict
+-- LightingController : éclairage du cycle jour / nuit côté client (lumière interpolée entre étapes clés, fenêtres et lanternes ambre allumées une à une au crépuscule, budget des lumières par vallée, mode bas), affichage seulement. Propriétaire : lead-luau-developer.
+--
+-- DEC-082 : jour doré, soir orangé, nuit bleutée avec lanternes et fenêtres ambre. Réglages : Config/DayLighting ;
+-- règles pures : Utilities/DayLightingRules (tests/unit/DayLighting.spec). AUCUN réseau, aucune décision : l'heure vient
+-- de DayCycleController (attributs de Workspace + GetServerTimeNow, décalage admin compris : la nuit forcée par le
+-- bouton « Nuit » ou MET_Debug DayCycleSkip est donc suivie, comme les missions de nuit de l'histoire, U0-B).
+-- - Lumière : Lighting (ClockTime, Brightness, ExposureCompensation, Ambient, OutdoorAmbient, ColorShift), Atmosphere
+--   (Color, Decay seulement : Density / Offset / Haze / Glare restent à DistantViewController), Sky.StarCount, et en
+--   mode complet BloomEffect, SunRaysEffect, teinte de MET_ColorCorrection. Interpolée en continu (10 fois / s ; mode
+--   bas : 1 fois / s). Un saut d'horloge (bouton admin, fin de cinématique) se fond en TransitionSeconds.
+-- - Pause pendant les cinématiques (CinematicController.IsPlaying : la scène d'ouverture règle elle-même ClockTime et
+--   l'exposition), reprise par un fondu.
+-- - Vitres et ampoules (SetGlow) : état logique (bâtiment acheté, maison réveillée : décidé par l'appelant) x heure :
+--   « Night » = couleur de lueur en Neon, « Day » = mélange discret sans néon, « Off » = aspect d'origine. Chaque pièce
+--   a une graine stable (position du bâtiment + petit écart) : elles s'allument UNE À UNE entre Schedule.OnFrom et OnTo
+--   et s'éteignent le matin ; après un saut, rattrapage une à une sur CatchUpSeconds. Sources : VillageLifeController
+--   (fenêtres GlowColor, lampadaires, guirlandes), vitres `*_Glass` taguées BuildingModels.NightGlowTag (bâtiments de
+--   la station ; objets de l'arbre exclus, SkillVisualController), lampadaires du joueur (genre "Lamp").
+-- - PointLight : AUCUNE créée ici. LightAllowed(at) dit aux autres contrôleurs si une lumière peut s'allumer (nuit à sa
+--   graine, et pas en mode bas). Lumières des lampadaires du joueur : allumées la nuit, au plus
+--   Budget.MaxLightsPerValley - (lumières déjà allumées dans la vallée), les plus proches de la caméra d'abord, coupées
+--   au-delà de LampCutStuds. Toutes les lumières des vallées sont comptées (GetDebug, attributs du module).
+-- - Studio seulement : attribut Lighting.MET_ManualLighting = true -> plus aucune écriture dans Lighting (calibrage à
+--   la main) ; attribut numérique Lighting.MET_LightingClock (0..24) -> aperçu de cette heure (captures jour, coucher,
+--   nuit) ; absent ou négatif : heure du cycle.
+--
+-- API publique (client) :
+--   LightingController.SetGlow(part, on, spec)          -- vitre ou ampoule pilotée (spec : GlowSpec ci-dessous)
+--   LightingController.LightAllowed(at, group?): boolean -- une PointLight à `at` peut-elle être allumée maintenant ?
+--   LightingController.IsLitAt(at, group?): boolean      -- nuit à la graine de `at` (sans tenir compte du mode bas)
+--   LightingController.GetLevel(): "Full" | "Low"
+--   LightingController.GetDebug(): { [string]: any }     -- heure, étape, niveau, pièces suivies, lumières par vallée
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("BuildingModels"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
+local DayLightingRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayLightingRules"))
+local SkillVisuals = require(Shared:WaitForChild("Config"):WaitForChild("SkillVisuals"))
+local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+
+type LightingLook = DayLighting.LightingLook
+type LevelConfig = DayLighting.LevelConfig
+type GlowState = DayLightingRules.GlowState
+
+-- Aspect d'une vitre ou d'une ampoule pilotée. L'aspect « éteint » (offColor, offMaterial) est celui du PREMIER appel
+-- pour cette pièce (l'original) ; les appels suivants ne changent que l'état et la lueur.
+export type GlowSpec = {
+	onColor: Color3, -- lueur la nuit
+	onMaterial: Enum.Material?, -- défaut Neon
+	offColor: Color3, -- aspect éteint
+	offMaterial: Enum.Material,
+	dayMix: number?, -- le jour, allumée : offColor -> onColor à cette part, en offMaterial (défaut Glow.WindowDayMix)
+	group: Vector3?, -- position du bâtiment (graine commune + petit écart) ; nil : la pièce seule
+}
+
+type GlowEntry = {
+	on: boolean,
+	onColor: Color3,
+	onMaterial: Enum.Material,
+	offColor: Color3,
+	offMaterial: Enum.Material,
+	dayMix: number,
+	seed: number,
+	shown: GlowState?,
+}
+
+type LampLight = { light: Light, seed: number }
+type ValleyLights = { all: { [Light]: boolean }, lamps: { [Light]: LampLight } }
+
+local CONFIG = DayLighting
+local GLOW = CONFIG.Glow
+local BUDGET = CONFIG.Budget
+local BATTR = ClientContract.BuildingAttributes
+local MANUAL_ATTRIBUTE = "MET_ManualLighting"
+local CLOCK_ATTRIBUTE = "MET_LightingClock"
+local TINT_NAME = "MET_ColorCorrection" -- teinte de l'Art (tools/studio/BuildMountain) ; jamais celles des cinématiques
+local LAMP_KIND = "Lamp"
+
+local LightingController = {}
+
+local entries: { [BasePart]: GlowEntry } = setmetatable({}, { __mode = "k" }) :: any
+local valleys: { [Instance]: ValleyLights } = {}
+local watchedValleys: { [Instance]: boolean } = {}
+local levelName: DayLightingRules.LevelName = "Full"
+local level: LevelConfig = CONFIG.Full
+local shown: LightingLook? = nil -- dernier rendu appliqué
+local lastClock: number? = nil
+local blendFrom: LightingLook? = nil
+local blendAt = 0
+local jumpBefore: number? = nil -- heure juste avant le dernier saut
+local jumpAt: number? = nil -- os.clock() du dernier saut
+local paused = false
+local currentClock: number? = nil
+local currentStage = ""
+
+-- ===== Outils =====
+
+local function studioClock(): number?
+	if not RunService:IsStudio() then
+		return nil
+	end
+	local value = Lighting:GetAttribute(CLOCK_ATTRIBUTE)
+	if typeof(value) == "number" and value == value and value >= 0 and value < 24 then
+		return value
+	end
+	return nil
+end
+
+local function manualInStudio(): boolean
+	return RunService:IsStudio() and Lighting:GetAttribute(MANUAL_ATTRIBUTE) == true
+end
+
+-- Heure du cycle (aperçu Studio d'abord), nil tant que le serveur n'a pas publié le cycle.
+local function readClock(): number?
+	local preview = studioClock()
+	if preview then
+		return preview
+	end
+	local state = DayCycleController.GetState()
+	return if state then state.clockTime else nil
+end
+
+local function sinceJump(): number?
+	return if jumpAt then os.clock() - jumpAt else nil
+end
+
+-- Allumée maintenant à cette graine (rattrapage une à une après un saut) ; avant la publication du cycle : éteinte.
+local function litNow(seed: number): boolean
+	local clock = currentClock
+	if clock == nil then
+		return false
+	end
+	return DayLightingRules.LitDuring(clock, jumpBefore, sinceJump(), seed)
+end
+
+local function seedAt(at: Vector3, group: Vector3?): number
+	local own = DayLightingRules.Seed(at)
+	if group == nil then
+		return own
+	end
+	return DayLightingRules.GroupSeed(DayLightingRules.Seed(group), own, CONFIG.Schedule.GroupJitter)
+end
+
+local function robloxQuality(): number?
+	local ok, value = pcall(function(): any
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel
+	end)
+	if not ok or typeof(value) ~= "EnumItem" then
+		return nil
+	end
+	local n = (value :: EnumItem).Value
+	return if n >= 1 then n else nil
+end
+
+local function refreshLevel()
+	levelName = DayLightingRules.Level(SettingsController.Get(), robloxQuality())
+	level = if levelName == "Low" then CONFIG.Low else CONFIG.Full
+	script:SetAttribute("LightingLevel", levelName)
+end
+
+-- ===== Lumière (Lighting, Atmosphere, Sky, effets) =====
+
+local function applyLook(look: LightingLook)
+	Lighting.ClockTime = look.Sun
+	Lighting.Brightness = look.Brightness
+	Lighting.ExposureCompensation = look.Exposure
+	Lighting.Ambient = look.Ambient
+	Lighting.OutdoorAmbient = look.OutdoorAmbient
+	Lighting.ColorShift_Top = look.ShiftTop
+	Lighting.ColorShift_Bottom = look.ShiftBottom
+	-- Calibrage manuel de la brume (DistantViewController) : couleur de la brume laissée à la main aussi.
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere and not (RunService:IsStudio() and Lighting:GetAttribute("MET_ManualAtmosphere") == true) then
+		atmosphere.Color = look.FogColor
+		atmosphere.Decay = look.FogDecay
+	end
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if sky then
+		local stars = math.floor(look.Stars * level.StarFactor + 0.5)
+		if sky.StarCount ~= stars then
+			sky.StarCount = stars
+		end
+	end
+	if level.PostEffects then
+		local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+		if bloom then
+			bloom.Threshold = look.BloomThreshold
+			bloom.Intensity = look.BloomIntensity
+		end
+		local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+		if rays then
+			rays.Intensity = look.SunRays
+		end
+		local tint = Lighting:FindFirstChild(TINT_NAME)
+		if tint and tint:IsA("ColorCorrectionEffect") then
+			tint.TintColor = look.Tint
+		end
+	end
+end
+
+local function lightingStep()
+	local clock = readClock()
+	currentClock = clock
+	if clock == nil or not CONFIG.Enabled then
+		return
+	end
+	currentStage = DayLightingRules.Stage(clock)
+	local now = os.clock()
+	if DayLightingRules.IsJump(lastClock, clock) then
+		jumpBefore = lastClock
+		jumpAt = now
+		blendFrom = shown
+		blendAt = now
+	end
+	lastClock = clock
+	if CinematicController.IsPlaying() or manualInStudio() then
+		paused = true
+		return
+	end
+	if paused then
+		-- Reprise : fondu depuis le dernier rendu (la cinématique a remis ses propres valeurs).
+		paused = false
+		blendFrom = shown
+		blendAt = now
+	end
+	local target = DayLightingRules.Sample(clock)
+	local look = target
+	local from = blendFrom
+	if from then
+		local alpha = (now - blendAt) / math.max(0.01, CONFIG.TransitionSeconds)
+		if alpha >= 1 then
+			blendFrom = nil
+		else
+			look = DayLightingRules.LerpLook(from, target, DayLightingRules.Smooth(alpha))
+		end
+	end
+	applyLook(look)
+	shown = look
+end
+
+-- ===== Vitres et ampoules =====
+
+local function paint(part: BasePart, entry: GlowEntry, state: GlowState)
+	entry.shown = state
+	if state == "Night" then
+		part.Color = entry.onColor
+		part.Material = entry.onMaterial
+	elseif state == "Day" then
+		part.Color = entry.offColor:Lerp(entry.onColor, entry.dayMix)
+		part.Material = entry.offMaterial
+	else
+		part.Color = entry.offColor
+		part.Material = entry.offMaterial
+	end
+end
+
+local function stateOf(entry: GlowEntry): GlowState
+	return DayLightingRules.GlowState(entry.on, litNow(entry.seed))
+end
+
+function LightingController.SetGlow(part: BasePart, on: boolean, spec: GlowSpec)
+	local entry = entries[part]
+	if entry == nil then
+		entry = {
+			on = on,
+			onColor = spec.onColor,
+			onMaterial = spec.onMaterial or Enum.Material.Neon,
+			offColor = spec.offColor,
+			offMaterial = spec.offMaterial,
+			dayMix = spec.dayMix or GLOW.WindowDayMix,
+			seed = seedAt(part.Position, spec.group),
+			shown = nil,
+		}
+		entries[part] = entry
+	end
+	local e = entry :: GlowEntry
+	e.on = on
+	e.onColor = spec.onColor
+	if spec.onMaterial then
+		e.onMaterial = spec.onMaterial
+	end
+	if spec.dayMix then
+		e.dayMix = spec.dayMix
+	end
+	-- Changement logique (achat, réveil) : appliqué tout de suite (les effets d'achat restent visibles).
+	paint(part, e, stateOf(e))
+end
+
+function LightingController.IsLitAt(at: Vector3, group: Vector3?): boolean
+	return litNow(seedAt(at, group))
+end
+
+function LightingController.LightAllowed(at: Vector3, group: Vector3?): boolean
+	return level.PointLights and LightingController.IsLitAt(at, group)
+end
+
+function LightingController.GetLevel(): DayLightingRules.LevelName
+	return levelName
+end
+
+local function glowStep()
+	for part, entry in entries do
+		if not part:IsDescendantOf(Workspace) then
+			entries[part] = nil
+		else
+			local state = stateOf(entry)
+			if state ~= entry.shown then
+				paint(part, entry, state)
+			end
+		end
+	end
+end
+
+local function glowColorOf(part: BasePart): Color3?
+	local value = part:GetAttribute("GlowColor")
+	if typeof(value) == "Color3" then
+		return value
+	elseif typeof(value) == "string" then
+		local ok, color = pcall(Color3.fromHex, value)
+		return if ok then color else nil
+	end
+	return nil
+end
+
+-- Objets de l'arbre (SkillVisualController) : leur allumage leur appartient.
+local function inSkillObject(part: Instance): boolean
+	local node: Instance? = part.Parent
+	while node and node ~= Workspace do
+		if CollectionService:HasTag(node, SkillVisuals.Tag) then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+local function groupOf(part: BasePart): Vector3?
+	local model = part:FindFirstAncestorWhichIsA("Model")
+	return if model then model:GetPivot().Position else nil
+end
+
+-- Vitre `*_Glass` d'un bâtiment de la station (tag posé par BuildingModels, côté serveur) : toujours « allumée »
+-- logiquement (le bâtiment existe) ; une pièce déjà pilotée (VillageLifeController) n'est pas reprise.
+local function onTaggedGlass(instance: Instance)
+	if not instance:IsA("BasePart") then
+		return
+	end
+	local part = instance :: BasePart
+	if entries[part] ~= nil or inSkillObject(part) then
+		return
+	end
+	LightingController.SetGlow(part, true, {
+		onColor = glowColorOf(part) or GLOW.WarmColor,
+		offColor = part.Color,
+		offMaterial = part.Material,
+		dayMix = GLOW.WindowDayMix,
+		group = groupOf(part),
+	})
+end
+
+-- ===== Lampadaires du joueur et budget des lumières par vallée =====
+
+local function valleyLights(valley: Instance): ValleyLights
+	local entry = valleys[valley]
+	if entry == nil then
+		entry = { all = setmetatable({}, { __mode = "k" }) :: any, lamps = setmetatable({}, { __mode = "k" }) :: any }
+		valleys[valley] = entry
+	end
+	return entry :: ValleyLights
+end
+
+local function isGlowBulb(part: BasePart): boolean
+	if part.Material == Enum.Material.Neon or glowColorOf(part) ~= nil then
+		return true
+	end
+	local name = part.Name
+	return string.sub(name, -6) == "_Light" or string.sub(name, -6) == "_Glass"
+end
+
+local function registerLamp(model: Model, valley: Instance)
+	local group = model:GetPivot().Position
+	local lights = valleyLights(valley)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and entries[descendant] == nil and isGlowBulb(descendant) then
+			LightingController.SetGlow(descendant, true, {
+				onColor = glowColorOf(descendant)
+					or (if descendant.Material == Enum.Material.Neon then descendant.Color else GLOW.LanternColor),
+				offColor = GLOW.LampDarkColor,
+				offMaterial = Enum.Material.SmoothPlastic,
+				dayMix = GLOW.BulbDayMix,
+				group = group,
+			})
+		elseif descendant:IsA("Light") then
+			lights.lamps[descendant] = { light = descendant, seed = seedAt(group, nil) }
+			descendant.Enabled = false -- décidé au prochain contrôle du budget
+		end
+	end
+end
+
+local function onValleyDescendant(instance: Instance, valley: Instance)
+	if instance:IsA("Light") then
+		valleyLights(valley).all[instance] = true
+	elseif instance:IsA("Model") and instance:GetAttribute(BATTR.Kind) == LAMP_KIND then
+		task.defer(function()
+			if instance.Parent then
+				registerLamp(instance, valley)
+			end
+		end)
+	end
+end
+
+local function watchValley(valley: Instance)
+	if watchedValleys[valley] then
+		return
+	end
+	watchedValleys[valley] = true
+	valley.DescendantAdded:Connect(function(instance: Instance)
+		onValleyDescendant(instance, valley)
+	end)
+	for _, instance in valley:GetDescendants() do
+		onValleyDescendant(instance, valley)
+	end
+end
+
+local function valleysContainer(): Instance?
+	local map = Workspace:FindFirstChild(World.MapName)
+	return if map then map:FindFirstChild(World.ValleysFolderName) else nil
+end
+
+local function positionOf(light: Light): Vector3?
+	local parent = light.Parent
+	if parent == nil then
+		return nil
+	elseif parent:IsA("BasePart") then
+		return parent.Position
+	elseif parent:IsA("Attachment") then
+		return parent.WorldPosition
+	end
+	return nil
+end
+
+-- Une passe par seconde : compte les lumières de chaque vallée, puis allume les lumières des lampadaires du joueur dans
+-- ce qui reste du budget (les plus proches de la caméra d'abord).
+local function budgetStep()
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else nil
+	local report: { [string]: any } = {}
+	for valley, lights in valleys do
+		if not valley:IsDescendantOf(Workspace) then
+			valleys[valley] = nil
+			watchedValleys[valley] = nil
+		else
+			local total, othersOn = 0, 0
+			for light in lights.all do
+				if not light:IsDescendantOf(Workspace) then
+					lights.all[light] = nil
+					lights.lamps[light] = nil
+				else
+					total += 1
+					if lights.lamps[light] == nil and light.Enabled then
+						othersOn += 1
+					end
+				end
+			end
+			local list: { LampLight } = {}
+			local candidates: { DayLightingRules.LightCandidate } = {}
+			for _, lamp in lights.lamps do
+				local at = positionOf(lamp.light)
+				local distance = if eye and at then (eye - at).Magnitude else math.huge
+				table.insert(list, lamp)
+				table.insert(candidates, {
+					distance = distance,
+					wanted = level.PointLights and litNow(lamp.seed) and distance <= BUDGET.LampCutStuds,
+				})
+			end
+			local allowance = DayLightingRules.Allowance(BUDGET.MaxLightsPerValley, othersOn)
+			local picked = DayLightingRules.PickLights(candidates, allowance)
+			local lampsOn = 0
+			for index, lamp in list do
+				local on = picked[index] == true
+				if lamp.light.Enabled ~= on then
+					lamp.light.Enabled = on
+				end
+				if on then
+					lampsOn += 1
+				end
+			end
+			report[valley.Name] = { total = total, othersOn = othersOn, lamps = #list, lampsOn = lampsOn }
+			script:SetAttribute(`Lights_{valley.Name}`, `{othersOn + lampsOn}/{BUDGET.MaxLightsPerValley} ({total})`)
+		end
+	end
+	return report
+end
+
+local lastReport: { [string]: any } = {}
+
+function LightingController.GetDebug(): { [string]: any }
+	local tracked = 0
+	for _ in entries do
+		tracked += 1
+	end
+	return {
+		clock = currentClock,
+		stage = currentStage,
+		level = levelName,
+		paused = paused,
+		blending = blendFrom ~= nil,
+		glowParts = tracked,
+		valleys = lastReport,
+		budget = BUDGET.MaxLightsPerValley,
+	}
+end
+
+function LightingController.Init() end
+
+function LightingController.Start()
+	if not CONFIG.Enabled then
+		return
+	end
+	refreshLevel()
+	SettingsController.Changed:Connect(refreshLevel)
+	pcall(function()
+		UserSettings()
+			:GetService("UserGameSettings")
+			:GetPropertyChangedSignal("SavedQualityLevel")
+			:Connect(refreshLevel)
+	end)
+	local tag = BuildingModels.NightGlowTag
+	CollectionService:GetInstanceAddedSignal(tag):Connect(onTaggedGlass)
+	for _, instance in CollectionService:GetTagged(tag) do
+		onTaggedGlass(instance)
+	end
+	-- Lumière : pas court (interpolation continue).
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(lightingStep)
+			if not ok then
+				warn(`[Lighting] Erreur : {err}`)
+			end
+			script:SetAttribute("LightingStage", currentStage)
+			task.wait(level.UpdateSeconds)
+		end
+	end)
+	-- Vitres et ampoules : une à une.
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(glowStep)
+			if not ok then
+				warn(`[Lighting] Vitres : {err}`)
+			end
+			task.wait(level.GlowSeconds)
+		end
+	end)
+	-- Vallées (streaming) et budget des lumières.
+	task.spawn(function()
+		local round = 0
+		while true do
+			if round % 2 == 0 then
+				local container = valleysContainer()
+				if container then
+					for _, valley in container:GetChildren() do
+						watchValley(valley)
+					end
+				end
+			end
+			round += 1
+			local ok, result = pcall(budgetStep)
+			if ok then
+				lastReport = result
+			else
+				warn(`[Lighting] Budget : {result}`)
+			end
+			task.wait(BUDGET.CheckSeconds)
+		end
+	end)
+end
+
+return LightingController

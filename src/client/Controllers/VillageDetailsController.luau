@@ -8,7 +8,8 @@
 -- créées ici sont locales (préfixe « Detail_ ») ; un modèle déchargé (streaming) emporte ses effets.
 -- - Gare, étape 3 : `*_HourHand*` et `*_MinuteHand*` tournent autour de `ClockAxis` selon l'heure du cycle (pose de
 --   l'Art : 12 h 15) ; `Bell` : un coup toutes les BellEveryHours heures si la caméra est proche.
--- - Grand sapin : `*Garland*` et `*Star*` en Neon la nuit, éteints le jour (attribut local `Lit`).
+-- - Grand sapin : `*Garland*` et `*Star*` en Neon la nuit, éteints le jour (attribut local `Lit`) ; depuis U3
+--   (DEC-082), allumés à leur tour au crépuscule (LightingController.IsLitAt, graine du sapin).
 -- - Fontaine : `*_Frozen_*` (stalactites) en fondu à l'achat (sinon visibles d'emblée).
 -- - Poste de secours : `*_Cross_*` en Neon (attribut local `CrossLit`). Sans PointLight en plus (budget §10).
 -- - Kiosque : son en boucle au repère `Music` (identifiant vide : silence).
@@ -32,6 +33,7 @@ local VillageArtRules = require(Shared:WaitForChild("Utilities"):WaitForChild("V
 local VillageMarkers = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageMarkers"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local LightingController = require(script.Parent:WaitForChild("LightingController"))
 
 local VATTR = ClientContract.VillageAttributes
 local DETAILS = Village.Details
@@ -448,9 +450,11 @@ local function tick()
 			clearFigures(entry)
 			tracked[container] = nil
 		else
-			local near = cameraDistance(container:GetPivot().Position) <= DETAILS.CutStuds
+			local pivot = container:GetPivot().Position
+			local near = cameraDistance(pivot) <= DETAILS.CutStuds
 			updateClock(entry, clockTime, near)
-			updateTree(entry, night)
+			-- U3 (DEC-082) : guirlande allumée à son tour au crépuscule (graine du sapin), comme les autres lumières.
+			updateTree(entry, if phase then LightingController.IsLitAt(pivot) else night)
 			updateFigures(entry, near)
 		end
 	end
