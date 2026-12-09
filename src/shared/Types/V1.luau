@@ -177,7 +177,7 @@ export type AltBarEnv = {
 --   visibles seulement quand l'école / l'hôtel est commencé ; Icon = "School" / "Hotel" ; aucune prime ; ProgressEvent
 --   V1Plate { building = "SchoolL2" | "HotelL2", step 1..2, count } après chaque achat. Conditions de la plaque grise :
 --   école niv. 2 : "Clients30000", puis "NeedsHotelOpen", puis "NeedsSchoolOpen" (école pas finie) ; hôtel niv. 2 : "Clients40000",
---   puis "NeedsSchoolL2Done" (puis "NeedsHotelOpen"). Effet de l'école niv. 2 dès l'étape 1 (27 élèves/min, cours 10 €), puis 36 et 12 €
+--   puis "NeedsSchoolL2Done" (puis "NeedsHotelOpen"). Effet de l'école niv. 2 dès l'étape 1 (20 élèves/min, cours 10 €), puis 22 et 12,50 €
 --   à l'étape 2 (SchoolEnv, lu dans Config/EconomyAlpha) ; effet de l'hôtel niv. 2 seulement à l'étape 2 : +20 suites, +7 650 € par
 --   aube (nuit payée = ProgressEvent HotelNight, rooms = 44), +7 % d'arrivées au total. Annexes posées à côté du bâtiment fini
 --   (Config/V1Look.annex) : Station/V1/Plate_<plaque>, pièces School/MET_School_Annex_1 et _2, Hotel/MET_Hotel_Annex_1 et _2.

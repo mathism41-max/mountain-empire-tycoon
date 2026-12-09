@@ -1,5 +1,5 @@
 --!strict
--- V1Level2.spec : tests du lot V1-6 (DEC-060, DEC-066, CONTENU_V1 §3.6) : agrandissements de fin de V1. École niv. 2 (30 000e client et hôtel ouvert ; 10 000 € « 2e tapis et jardin des neiges » : 27 élèves/min, cours 10 € ; 14 000 € « Club des moniteurs » : 36 élèves/min, cours 12 €) et hôtel niv. 2 (40 000e client et école niv. 2 finie ; 24 000 € « Aile des suites » : rien ; 32 000 € « Spa et salon panoramique » : +20 suites à 450 €, 85 %, +7 650 € par aube, +3 % d'arrivées). Plaques toujours sur le site déjà retenu, bâtiment de base fini exigé, annexes (emprise, aucun octet de sauvegarde en plus). Propriétaire : lead-luau-developer.
+-- V1Level2.spec : tests du lot V1-6 (DEC-060, DEC-066, CONTENU_V1 §3.6) : agrandissements de fin de V1. École niv. 2 (30 000e client et hôtel ouvert ; 10 000 € « 2e tapis et jardin des neiges » : 20 élèves/min, cours 10 € ; 14 000 € « Club des moniteurs » : 22 élèves/min, cours 12,50 €) et hôtel niv. 2 (40 000e client et école niv. 2 finie ; 24 000 € « Aile des suites » : rien ; 32 000 € « Spa et salon panoramique » : +20 suites à 450 €, 85 %, +7 650 € par aube, +3 % d'arrivées). Plaques toujours sur le site déjà retenu, bâtiment de base fini exigé, annexes (emprise, aucun octet de sauvegarde en plus). Propriétaire : lead-luau-developer.
 -- Règles PURES (Utilities/V1Rules, V1Save, Config/V1Look) : aucun service. Le service (Services/V1Service : annexe posée au
 -- bon repère, avatars dégagés, plaques) se vérifie en Play (MET_Debug V1Steps SchoolL2 / HotelL2). Emprises : contrôle
 -- tools/studio/check_village_footprints.py (§11).
@@ -56,12 +56,12 @@ return function(test: TestKit.TestFn)
 		Equal(school.Needs, "HotelOpen")
 		Equal(school.Steps[1].Price, 1_000_000)
 		Equal(school.Steps[2].Price, 1_400_000)
-		Equal(school.Steps[1].StudentsPerMin, 27)
+		Equal(school.Steps[1].StudentsPerMin, 20)
 		Near(school.Steps[1].StudentShare :: number, 0.22, 1e-9)
 		Equal(school.Steps[1].LessonCents, 1_000)
-		Equal(school.Steps[2].StudentsPerMin, 36)
+		Equal(school.Steps[2].StudentsPerMin, 22)
 		Near(school.Steps[2].StudentShare :: number, 0.25, 1e-9)
-		Equal(school.Steps[2].LessonCents, 1_200)
+		Equal(school.Steps[2].LessonCents, 1_250)
 		Equal(hotel.UnlockSkiers, 40_000)
 		Equal(hotel.Needs, "SchoolL2Done")
 		Equal(hotel.Steps[1].Price, 2_400_000)
@@ -233,7 +233,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Effets =====
 
 	test(
-		"École : l'étape 1 de l'école niv. 2 sert tout de suite (27 élèves/min, cours 10 €), l'étape 2 passe à 36 et 12 €",
+		"École : l'étape 1 de l'école niv. 2 sert tout de suite (20 élèves/min, cours 10 €), l'étape 2 passe à 22 et 12,50 €",
 		function()
 			local v1 = base(1)
 			local before = V1Rules.SchoolEnv(v1) :: any
