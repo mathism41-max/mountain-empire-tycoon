@@ -1,0 +1,454 @@
+--!strict
+-- SpotlightController : quand montrer le projecteur du nouveau début (DEC-108) : notions du monde (plaque, guichet, embauche de Léa) lues dans l'état répliqué, notions d'interface demandées par les écrans (Request), délais juste à temps, petite flèche, « passer », drapeau « déjà vu » sauvegardé. Propriétaire : lead-luau-developer.
+--
+-- Règles pures : Utilities/SpotlightRules (tests/unit/Spotlight.spec). Affichage : UI/Spotlight (à relire par ui-ux).
+-- - Notions du monde, évaluées à 5 Hz, seulement joueur LIBRE (HeritageBoltController.IsFree) et arrivée finie :
+--   HintPad   : Réveil, aucune plaque achetée, plaque de chantier visible -> cible = Station/Pad_<id> ; fait = 1re plaque.
+--   HintServe : un client attend au guichet (FrontAt > 0) sans employé -> cible = Station/Counter_Tickets ; fait = un
+--               encaissement du joueur accepté (ActionResult « CounterServe »).
+--   HintHire  : plaque « Embaucher Léa » (HireTickets) visible et ouverte -> cible = la plaque ; fait = Léa embauchée.
+-- - Notions d'interface (HintUpgrade, HintSkill, HintCapacity) : un écran appelle SpotlightController.Request(id, bouton)
+--   quand le bouton est à l'écran (Cancel s'il disparaît) ; fait = le bouton est activé. Manette : la sélection est
+--   tenue sur ce bouton tant que le voile est là. Branchement par ui-ux (UpgradePanel, Ma station) : À FAIRE.
+-- - « Déjà vu » : identifiant de la notion envoyé par la Remote EXISTANTE CinematicSeen (2e argument : "Finished" ou
+--   "Skipped", mesure seulement), une file espacée de SEND_SPACING s (seau de la Remote : 2 jetons, 0,1 / s, partagé
+--   avec l'accusé de l'arrivée : jamais deux envois rapprochés, rien avant la fin de l'arrivée). Le geste fait SEUL n'est
+--   envoyé que pour les notions dont le geste ne se relit pas dans l'état (HintServe, notions d'interface) ; les
+--   autres se relisent (plaques achetées, équipe) à chaque session.
+-- - Passer : Rond MAINTENU SpotlightRules.SkipHoldSeconds (contexte d'entrée « Spotlight », Sink, actif seulement
+--   pendant l'aide), Retour arrière, ou le bouton « Passer ». Une aide passée ne revient jamais.
+-- - Pendant une cinématique, une fenêtre (aide du monde) ou la réparation jouée : rien.
+--
+-- API :
+--   SpotlightController.Request(id, target: GuiObject): boolean   -- écran : « ce bouton est là » (notion d'interface)
+--   SpotlightController.Cancel(id)                                 -- écran : le bouton n'est plus là
+--   SpotlightController.Done(id)                                   -- écran : geste fait autrement (rare)
+--   SpotlightController.IsShowing(): boolean
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Types = Shared:WaitForChild("Types")
+local Utilities = Shared:WaitForChild("Utilities")
+local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
+local ClientContract = require(Types:WaitForChild("ClientContract"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Types:WaitForChild("Network"))
+local SpotlightRules = require(Utilities:WaitForChild("SpotlightRules"))
+local World = require(Config:WaitForChild("World"))
+
+local UI = script.Parent.Parent:WaitForChild("UI")
+local Feedback = require(UI:WaitForChild("Feedback"))
+local Spotlight = require(UI:WaitForChild("Spotlight"))
+
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+local MenuController = require(script.Parent:WaitForChild("MenuController"))
+
+local ATTR = ClientContract.PlayerAttributes
+local PADATTR = ClientContract.PadAttributes
+local CATTR = ClientContract.CounterAttributes
+local POLL = 0.2
+local SEND_SPACING = 12 -- s entre deux « déjà vu » (seau de CinematicSeen : 1 jeton / 10 s)
+local HIRE_PAD = "HireTickets"
+-- Notions dont le geste fait SEUL est envoyé (il ne se relit pas dans l'état répliqué).
+local PERSIST_SELF: { [string]: boolean } =
+	{ HintServe = true, HintUpgrade = true, HintSkill = true, HintCapacity = true }
+
+type Target = { position: Vector3?, gui: GuiObject?, keyCode: Enum.KeyCode?, letter: string? }
+
+local player = Players.LocalPlayer
+
+local SpotlightController = {}
+
+local states: { [string]: SpotlightRules.State } = {}
+local requests: { [string]: GuiObject } = {}
+local requestDone: { [string]: boolean } = {}
+local servedByHand = false
+local skipHeld = false
+local skipSince: number? = nil
+local skipFromButton = false
+local queue: { { id: string, ending: string? } } = {}
+local queued: { [string]: boolean } = {}
+local lastSent = -math.huge
+local shown: string? = nil
+local shownPhase: SpotlightRules.Phase? = nil
+
+for _, spec in SpotlightRules.Notions do
+	states[spec.id] = SpotlightRules.New()
+end
+
+-- ===== Lecture de l'état répliqué =====
+
+local function seenSet(): { [string]: true }
+	return CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+end
+
+local function stationFolder(): Instance?
+	local index = player:GetAttribute(ATTR.ValleyIndex)
+	if typeof(index) ~= "number" then
+		return nil
+	end
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local valley = if container then container:FindFirstChild(World.ValleyPrefix .. index) else nil
+	return if valley then valley:FindFirstChild(World.StationName) else nil
+end
+
+local function pivotOf(instance: Instance?): Vector3?
+	if instance and instance:IsA("Model") then
+		return instance:GetPivot().Position
+	elseif instance and instance:IsA("BasePart") then
+		return instance.Position
+	end
+	return nil
+end
+
+local function visibleWork(): string?
+	local visible = player:GetAttribute(ATTR.PadsVisible)
+	if typeof(visible) ~= "string" then
+		return nil
+	end
+	local work = string.match(visible, "^([^,]*)")
+	return if work and work ~= "" then work else nil
+end
+
+local function padModel(station: Instance?, id: string): Instance?
+	local model = if station then station:FindFirstChild(`Pad_{id}`) else nil
+	if model and model:GetAttribute(PADATTR.State) == "Open" then
+		return model
+	end
+	return nil
+end
+
+local function leaHired(): boolean
+	local crew = player:GetAttribute(ATTR.Crew)
+	return typeof(crew) == "string" and string.find(crew, "Tickets=1", 1, true) ~= nil
+end
+
+local function guiVisible(object: GuiObject): boolean
+	if not object.Parent or not object.Visible then
+		return false
+	end
+	local screen = object:FindFirstAncestorWhichIsA("ScreenGui")
+	if screen and not screen.Enabled then
+		return false
+	end
+	local parent = object.Parent
+	while parent and parent:IsA("GuiObject") do
+		if not parent.Visible then
+			return false
+		end
+		parent = parent.Parent
+	end
+	return object.AbsoluteSize.X > 0 and object.AbsoluteSize.Y > 0
+end
+
+-- Pour chaque notion : (éligible, fait, cible).
+local function evaluate(): ({ [string]: boolean }, { [string]: boolean }, { [string]: Target })
+	local eligible: { [string]: boolean } = {}
+	local done: { [string]: boolean } = {}
+	local targets: { [string]: Target } = {}
+	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
+	local arrived = loaded and CinematicController.IsArrivalDone()
+	local free = arrived and HeritageBoltController.IsFree()
+	local quiet = free and player:GetAttribute(ATTR.HeritageBoltPending) ~= true
+	local station = stationFolder()
+	local bought = player:GetAttribute(ATTR.PadsBought)
+	local boughtCount = if typeof(bought) == "number" then bought else 0
+	local awakening = player:GetAttribute(ATTR.Phase) == "Awakening"
+
+	-- HintPad
+	done.HintPad = boughtCount >= 1 or (loaded and not awakening and player:GetAttribute(ATTR.Phase) ~= nil)
+	local work = visibleWork()
+	local pad = if work then padModel(station, work) else nil
+	local padAt = pivotOf(pad)
+	eligible.HintPad = quiet and awakening and boughtCount == 0 and padAt ~= nil
+	if padAt then
+		targets.HintPad = { position = padAt }
+	end
+
+	-- HintServe
+	done.HintServe = servedByHand
+	local counter = if station then station:FindFirstChild("Counter_Tickets") else nil
+	local counterAt = pivotOf(counter)
+	local front = if counter then counter:GetAttribute(CATTR.FrontAt) else nil
+	local waiting = typeof(front) == "number" and front > 0
+	eligible.HintServe = quiet and waiting and counter ~= nil and counter:GetAttribute(CATTR.Staffed) ~= true
+	if counterAt then
+		targets.HintServe = { position = counterAt, keyCode = Enum.KeyCode.ButtonX, letter = "E" }
+	end
+
+	-- HintHire
+	done.HintHire = leaHired()
+	local hire = padModel(station, HIRE_PAD)
+	local hireAt = pivotOf(hire)
+	eligible.HintHire = quiet and hireAt ~= nil
+	if hireAt then
+		targets.HintHire = { position = hireAt }
+	end
+
+	-- Notions d'interface : demandées par les écrans (la fenêtre est ouverte : pas besoin d'être « libre »).
+	for _, spec in SpotlightRules.Notions do
+		if spec.form == "Ui" then
+			local object = requests[spec.id]
+			done[spec.id] = requestDone[spec.id] == true
+			eligible[spec.id] = arrived
+				and object ~= nil
+				and guiVisible(object)
+				and not CinematicController.IsPlaying()
+				and not MenuController.IsOpen()
+			if object then
+				targets[spec.id] = { gui = object }
+			end
+		end
+	end
+	-- Les aides du monde se taisent dès qu'une fenêtre est ouverte (Refonte.IsWindowOpen) : couvert par IsFree.
+	return eligible, done, targets
+end
+
+-- ===== « Déjà vu » (file espacée) =====
+
+local function enqueue(id: string, ending: string?)
+	if queued[id] then
+		return
+	end
+	queued[id] = true
+	table.insert(queue, { id = id, ending = ending })
+end
+
+local function flush()
+	if #queue == 0 or not CinematicController.IsArrivalDone() then
+		return
+	end
+	local now = os.clock()
+	if now - lastSent < SEND_SPACING then
+		return
+	end
+	local entry = table.remove(queue, 1)
+	if entry == nil then
+		return
+	end
+	lastSent = now
+	if entry.ending then
+		Net.FireServer(Network.Names.CinematicSeen, entry.id, entry.ending)
+	else
+		Net.FireServer(Network.Names.CinematicSeen, entry.id)
+	end
+end
+
+-- ===== Affichage =====
+
+local function setSkipContext(on: boolean)
+	InputController.SetContext("Spotlight", on)
+	if not on then
+		skipHeld = false
+		skipSince = nil
+		InputController.ResetStates({ "SpotlightSkip" })
+		Spotlight.SetSkipProgress(0)
+	end
+end
+
+local function show(id: string, target: Target)
+	local spec = SpotlightRules.Spec(id)
+	if spec == nil then
+		return
+	end
+	if spec.form == "Ui" and target.gui then
+		Spotlight.ShowUi(id, target.gui, target.keyCode, target.letter)
+		if InputController.GetDevice() == "Gamepad" then
+			GuiService.SelectedObject = target.gui
+		end
+	elseif target.position then
+		Spotlight.ShowWorld(id, target.position, target.keyCode, target.letter)
+	else
+		return
+	end
+	shown = id
+	shownPhase = "Shown"
+	setSkipContext(true)
+	Feedback.Play("GuideHint")
+end
+
+local function hide()
+	if shown == nil then
+		return
+	end
+	shown = nil
+	shownPhase = nil
+	Spotlight.Hide()
+	setSkipContext(false)
+end
+
+local function onEvent(id: string, event: SpotlightRules.Event?, target: Target?)
+	if event == nil then
+		return
+	end
+	if event == "Shown" then
+		if target then
+			show(id, target)
+		end
+	elseif event == "Arrow" then
+		if shown == id then
+			shownPhase = "Arrow"
+			Spotlight.Shrink()
+		end
+	elseif event == "Hidden" then
+		if shown == id then
+			hide()
+		end
+	else
+		if shown == id then
+			hide()
+		end
+		local ending = SpotlightRules.Ending(event)
+		if event ~= "SelfDone" or PERSIST_SELF[id] then
+			enqueue(id, ending)
+		end
+		if event == "Succeeded" then
+			Feedback.PlayTone("PadReady", 0.5, 1.1)
+		end
+	end
+end
+
+local function tick()
+	local seen = seenSet()
+	local eligible, done, targets = evaluate()
+	local now = os.clock()
+	local skip = false
+	if shown ~= nil then
+		if skipFromButton then
+			skip = true
+		elseif skipHeld and skipSince then
+			local held = now - (skipSince :: number)
+			Spotlight.SetSkipProgress(held / SpotlightRules.SkipHoldSeconds)
+			skip = held >= SpotlightRules.SkipHoldSeconds
+		end
+	end
+	skipFromButton = false
+	for _, spec in SpotlightRules.Notions do
+		local id = spec.id
+		local state = states[id]
+		if seen[id] ~= nil or queued[id] then
+			if state.phase ~= "Done" then
+				states[id] = { phase = "Done", since = now }
+				if shown == id then
+					hide()
+				end
+			end
+			continue
+		end
+		local input = {
+			eligible = eligible[id] == true and not SpotlightRules.Blocks(states, id),
+			done = done[id] == true,
+			skip = skip and shown == id,
+		}
+		local nextState, event = SpotlightRules.Step(state, spec, now, input)
+		states[id] = nextState
+		onEvent(id, event, targets[id])
+		-- Cible du monde qui bouge (plaque recréée) : l'aide suit.
+		if shown == id and shownPhase ~= nil then
+			local target = targets[id]
+			if target and target.position then
+				Spotlight.MoveWorld(target.position)
+			end
+			-- Manette : la sélection reste sur le bouton éclairé (seul le trou répond).
+			if target and target.gui and InputController.GetDevice() == "Gamepad" and shownPhase == "Shown" then
+				if GuiService.SelectedObject ~= target.gui then
+					GuiService.SelectedObject = target.gui
+				end
+			end
+		end
+	end
+	flush()
+end
+
+-- ===== API =====
+
+function SpotlightController.Request(id: string, target: GuiObject): boolean
+	local spec = SpotlightRules.Spec(id)
+	if spec == nil or spec.form ~= "Ui" or typeof(target) ~= "Instance" or not target:IsA("GuiObject") then
+		return false
+	end
+	if requests[id] == target then
+		return true
+	end
+	requests[id] = target
+	if target:IsA("GuiButton") then
+		(target :: GuiButton).Activated:Once(function()
+			requestDone[id] = true
+		end)
+	end
+	return true
+end
+
+function SpotlightController.Cancel(id: string)
+	requests[id] = nil
+end
+
+function SpotlightController.Done(id: string)
+	if SpotlightRules.IsNotion(id) then
+		requestDone[id] = true
+	end
+end
+
+function SpotlightController.IsShowing(): boolean
+	return shown ~= nil
+end
+
+-- ===== Cycle de vie =====
+
+function SpotlightController.Init() end
+
+function SpotlightController.Start()
+	Spotlight.Init({})
+	Spotlight.SetDevice(InputController.GetDevice())
+	InputController.DeviceChanged:Connect(function(device)
+		Spotlight.SetDevice(device)
+	end)
+	Spotlight.SkipClicked:Connect(function()
+		skipFromButton = true
+	end)
+	local action = InputController.GetAction("SpotlightSkip")
+	if action then
+		action.Pressed:Connect(function()
+			if InputController.GetDevice() == "Gamepad" then
+				skipHeld = true
+				skipSince = os.clock()
+			else
+				skipFromButton = true -- Retour arrière : passer d'un appui
+			end
+		end)
+		action.Released:Connect(function()
+			skipHeld = false
+			skipSince = nil
+			Spotlight.SetSkipProgress(0)
+		end)
+	else
+		warn("[Spotlight] Action SpotlightSkip absente (Config/InputActions)")
+	end
+	local ok, err = pcall(Net.OnClientEvent, Network.Names.ActionResult, function(result: unknown)
+		if typeof(result) == "table" and (result :: any).action == "CounterServe" and (result :: any).ok == true then
+			servedByHand = true
+		end
+	end)
+	if not ok then
+		warn(`[Spotlight] ActionResult non suivi : {err}`)
+	end
+	task.spawn(function()
+		while true do
+			local okTick, errTick = pcall(tick)
+			if not okTick then
+				warn(`[Spotlight] {errTick}`)
+			end
+			task.wait(POLL)
+		end
+	end)
+end
+
+return SpotlightController

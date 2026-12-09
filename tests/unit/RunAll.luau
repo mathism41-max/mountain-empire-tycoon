@@ -152,6 +152,7 @@ local EXPECTED_SPECS = {
 	"MenusV2.spec",
 	-- U1 (2026-12-09, DEC-108, DEC-110, DEC-111) : réparation jouée, projecteur, prochaine action de « Bon retour ».
 	"HeritageBolt.spec",
+	"Spotlight.spec",
 }
 
 return function(): boolean

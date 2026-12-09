@@ -255,7 +255,21 @@ local Cinematics: CinematicsConfig = deepFreeze({
 	-- sinon montré une fois à la connexion suivante. Aucun effet de jeu. (Modification minimale hors zone, à relire : Lead.)
 	-- "Heritage" (DEC-109) : écrit par le SERVEUR à la grande réparation (Services/HeritageCinematic.Play) ; l'accusé du
 	-- client ne sert qu'à la mesure (façon de finir).
-	SeenIds = { "Arrival", "FirstGlow", "VillageOpen", "Onboarding", "Heritage" },
+	-- U1 (DEC-108, projecteur) : « Hint… » = aide de la notion déjà vue (Utilities/SpotlightRules.Notions), une fois par
+	-- notion, sans aucun effet de jeu (même garantie que les cinématiques : le client choisit seulement ce qu'il voit).
+	SeenIds = {
+		"Arrival",
+		"FirstGlow",
+		"VillageOpen",
+		"Onboarding",
+		"Heritage",
+		"HintPad",
+		"HintServe",
+		"HintHire",
+		"HintUpgrade",
+		"HintSkill",
+		"HintCapacity",
+	},
 	Plans = {
 		ArrivalFirst = ARRIVAL_FIRST,
 		ArrivalReturn = ARRIVAL_RETURN,

@@ -20,7 +20,9 @@
 --   s'éteignent en douceur une fois la cinématique lancée (ou au plus tard 20 s après).
 -- - Sons et vibrations : UI/Feedback (réglages du joueur ; vibration à la manette seulement ; aucun son en cinématique).
 --
--- API : aucune (contrôleur autonome). Studio : MET_Debug « HeritageBolt » / « HeritageBoltReset ».
+-- API :
+--   HeritageBoltController.IsFree(): boolean   -- joueur libre dehors (aussi pour Controllers/SpotlightController)
+-- Studio : MET_Debug « HeritageBolt » / « HeritageBoltReset ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -460,6 +462,15 @@ local function playLamps(count: number)
 	task.wait(if CinematicController.IsPlaying() then 4 else 0)
 	fadeGlows(glows)
 	lampsRunning = false
+end
+
+-- ===== API =====
+
+-- Joueur libre dehors (à pied, hors menu, fenêtre, construction, plateau, cinématique, dameuse, assis, motoneige) :
+-- même lecture que la barre d'objets ; aussi lue par Controllers/SpotlightController.
+function HeritageBoltController.IsFree(): boolean
+	local ok, value = pcall(readFree)
+	return ok and value == true
 end
 
 -- ===== Cycle de vie =====
