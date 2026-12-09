@@ -26,6 +26,11 @@
 -- Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §2.2) : le résultat (« Réparé », « Dégagé », refus du
 -- serveur) passe par la file unique UI/Notices (réponse immédiate, carte UI/MessageCard en haut) au lieu de remplacer
 -- l'invite pendant 3,5 s : plus de texte transitoire hors de la file, plus de chevauchement avec les autres messages.
+--
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 4) : invite en papier opaque bordé de laiton
+-- (refus : rouge d'encre ; confirmation avant de dégager : or foncé), nom du vestige manuscrit à l'encre, glyphe de
+-- touche sur une pastille de cuir (lisible sur le papier), raison du refus en rouge d'encre AVEC « Réparer : … »
+-- (jamais la couleur seule) ; repère de la buvette en étiquette de papier bordée de cuir.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,14 +47,16 @@ local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local World = require(Config:WaitForChild("World"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local H = Strings.Heritage
 local ATTR = ClientContract.PlayerAttributes
 local HATTR = ClientContract.HeritageAttributes
@@ -310,9 +317,9 @@ function HeritagePrompt.Refresh()
 	button.Visible = true
 	scaled.gui.Enabled = true
 	title.Text = Strings.HeritageName(current.id)
-	title.TextColor3 = C.Snow
+	title.TextColor3 = K.Ink
 	local image: string?, label = nil, ""
-	local noteText, noteColor = "", C.Frost
+	local noteText, noteColor = "", K.InkSoft
 	local dim = false
 	if current.action == "Locked" then
 		hint.frame.Visible = false
@@ -322,11 +329,11 @@ function HeritagePrompt.Refresh()
 		local blocked = repairBlocked(current.cost)
 		if blocked then
 			dim = true
-			noteText, noteColor = H.RepairTitle .. blocked, C.SignalText
+			noteText, noteColor = H.RepairTitle .. blocked, K.RedInk
 		end
 	elseif armedId == current.id then
 		image, label = confirmText()
-		noteText, noteColor = Strings.HeritageClearConfirm(current.id), C.Lantern
+		noteText, noteColor = Strings.HeritageClearConfirm(current.id), K.GoldInk
 		local cancel = cancelLabel()
 		if cancel ~= "" then
 			noteText ..= `  ·  {cancel}`
@@ -339,8 +346,8 @@ function HeritagePrompt.Refresh()
 	if current.action ~= "Locked" then
 		hint.frame.Visible = true
 		Components.setKeyHint(hint, image, label)
-		hint.text.TextColor3 = if dim then C.Frost else C.Snow
-		hint.text.TextTransparency = if dim then 0.35 else 0
+		hint.text.TextColor3 = if dim then K.LockedInk else K.Ink
+		hint.text.TextTransparency = 0 -- gris verrou lisible (4,8:1) : plus de transparence sur le papier
 	end
 	note.Text = noteText
 	note.TextColor3 = noteColor
@@ -348,7 +355,7 @@ function HeritagePrompt.Refresh()
 	button.Size = UDim2.fromOffset(560, if note.Visible then 128 else 92)
 	local stroke = button:FindFirstChild("Stroke")
 	if stroke and stroke:IsA("UIStroke") then
-		stroke.Color = if noteColor == C.SignalText then C.SignalStroke else C.Lantern
+		stroke.Color = if noteColor == K.RedInk then K.RedInk elseif noteColor == K.GoldInk then K.GoldDeep else K.Brass
 	end
 end
 
@@ -500,13 +507,13 @@ local function build(playerGui: Instance, current: Deps)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -176), -- au-dessus du bouton « Damer la piste » (GroomerScreen, -110)
 		Size = UDim2.fromOffset(560, 92),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, scaled.root) :: TextButton
 	Components.corner(button, 0.2)
-	Components.stroke(button, C.Lantern, 3)
+	Components.stroke(button, K.Brass, 3)
+	button.AutoButtonColor = false
+	CarnetKit.DressPanel(button, K.Brass, 3)
 	Components.make("UIPadding", {
 		PaddingLeft = UDim.new(0, 16),
 		PaddingRight = UDim.new(0, 16),
@@ -523,26 +530,31 @@ local function build(playerGui: Instance, current: Deps)
 		LayoutOrder = 1,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 34),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.Hand,
 		TextSize = 26,
-		TextColor3 = C.Snow,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = "",
 	}, button)
 	actionHint = Components.keyHint(button, { Name = "Action", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 34) }, 24)
 	local hint = actionHint :: Components.KeyHint
-	hint.text.FontFace = Theme.Fonts.Bold
+	hint.text.FontFace = F.BodyBold
+	hint.text.TextColor3 = K.Ink
 	hint.text.TextXAlignment = Enum.TextXAlignment.Left
+	-- Glyphe de manette sur une pastille de cuir (les glyphes clairs ne se lisent pas sur le papier).
+	hint.icon.BackgroundColor3 = K.LeatherDark
+	hint.icon.BackgroundTransparency = 0
+	Components.corner(hint.icon, 0.5)
 	noteLabel = Components.make("TextLabel", {
 		Name = "Note",
 		LayoutOrder = 3,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 40),
-		FontFace = Theme.Fonts.Medium,
+		FontFace = F.Body,
 		TextSize = 19,
 		TextWrapped = true,
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 		Visible = false,
@@ -563,16 +575,16 @@ local function build(playerGui: Instance, current: Deps)
 	}, playerGui) :: BillboardGui
 	local label = Components.make("TextLabel", {
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = 0.15,
-		FontFace = Theme.Fonts.Bold,
+		BackgroundColor3 = K.Paper,
+		BackgroundTransparency = 0,
+		FontFace = F.Hand,
 		TextSize = 20,
-		TextColor3 = C.Snow,
+		TextColor3 = K.Ink,
 		TextWrapped = true,
 		Text = "",
 	}, billboard) :: TextLabel
 	Components.corner(label, 0.2)
-	Components.stroke(label, C.Lantern, 2)
+	Components.stroke(label, K.Leather, 2)
 	marker = billboard
 	markerText = label
 end
