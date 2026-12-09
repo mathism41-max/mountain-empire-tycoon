@@ -1036,3 +1036,15 @@ Sources : `docs/reports/point-audit-externe-2026-12-09.md` et `point-audit-exter
     - accord du créateur pour chaque produit, avec son nom, son prix et son image ;
     - un produit ne se supprime pas, donc il est créé hors vente pour les essais ;
     - les prix sont lus dans le jeu avec `GetProductInfo`.
+
+## DEC-108 — Nouveau début de jeu guidé (créateur, 2026-12-09 19:48 heure de Mathis)
+Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), le créateur répond : « Oui, le nouveau début me va. Et pour ton idée d'ajouter la cinématique de 21 secondes après avoir réparé, je la valide aussi. […] Il faut calculer ce que le joueur va faire, ce qu'il aura besoin de savoir, les ressentis qu'il veut avoir. […] l'écran qui se grise et à l'endroit où il faut cliquer, tout est clair. […] Tout est guidé, mais pas invasif. »
+- **Le déroulé du §3 est validé** : premier geste avant 15 s, achat 1 gratuit, Léa vers 2 min, téléski d'Émile en fin d'accueil vers 9 min, récompense quotidienne puis pack à la fin.
+- **Cinématique** : un plan de 6 s au premier lancement. La cinématique de 21 s est rejouée en souvenir après la grande réparation du téléski. **Cela remplace DEC-107 K** (garder 21 s au début).
+- **Le carrousel est supprimé.** Chaque notion apparaît au moment où le joueur en a besoin, une seule fois.
+- **Projecteur** : l'écran se grise, sauf l'endroit où agir, avec une consigne courte.
+  - Il fonctionne à la manette, au tactile et au PC.
+  - On peut toujours le passer.
+  - Il n'apparaît qu'une fois par notion.
+  - Rien n'est invasif.
+- **Le scénario seconde par seconde** est dans `docs/reports/point-tuto-scenario-2026-12-09.md`. Il est montré au créateur avant tout code.
