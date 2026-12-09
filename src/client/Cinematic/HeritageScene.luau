@@ -378,7 +378,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- Repère du kit : LookVector vers l'aval (face −Z des modèles de l'Art), +Z = la ligne qui monte.
 	local kitFoot = realPivot(HeritageLiftRules.PulleyName) or CFrame.lookAt(liftBottom, liftBottom - up)
 	local cabinFoot = realPivot(HeritageLiftRules.CabinName)
-		or CFrame.new(ground((kitFoot * CABIN_OFFSET).Position)) * kitFoot.Rotation
+		or CFrame.new(ground((kitFoot * CABIN_OFFSET).Position))
+			* kitFoot.Rotation
+			* CFrame.Angles(0, HeritageLiftRules.CabinYaw, 0)
 	note(
 		if restored
 			then "téléski restauré du joueur : kit posé sur sa poulie, sa cabane et ses lanternes"

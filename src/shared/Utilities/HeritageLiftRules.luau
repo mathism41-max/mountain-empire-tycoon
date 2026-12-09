@@ -59,7 +59,12 @@ HeritageLiftRules.CableDropAlong = 4.5
 -- Cabane du levier (fiche lever_cabin_new_parts.json) : à droite de la poulie, un peu en aval. 9 (la cinématique v3
 -- disait 10) : son bord reste à 0,86 stud de la 1re plaque d'amélioration du téléski (PadPlaces : gare aval + (7 ; -4) m,
 -- dalle de 8 studs) et à 0,76 stud de la poulie (demi-largeur 4,6).
-HeritageLiftRules.CabinOffset = Vector2.new(9, -6)
+-- Play du 2026-12-09 (Studio Director) : à (9 ; -6), la cabane chevauchait les décors d'arbre REM_09 (écran de commande)
+-- et REM_06 (moteur révisé), posés au pied de chaque remontée (Config/SkillVisuals). Passée de l'autre côté de la
+-- ligne, à (-17 ; -5) : emplacement libre vérifié en Play (marge 0,5 stud), retournée (CabinYaw) pour que le levier
+-- regarde la ligne.
+HeritageLiftRules.CabinOffset = Vector2.new(-17, -5)
+HeritageLiftRules.CabinYaw = math.pi
 HeritageLiftRules.CabinSize = Vector2.new(7.28, 9.04)
 -- Lanternes de la ligne : greybox de la cinématique (poteau 0,7 × 16, tête 2,4) réduit à 0,6, ou modèle de l'Art.
 HeritageLiftRules.LampScale = 0.6

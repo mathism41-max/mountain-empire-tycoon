@@ -1013,7 +1013,9 @@ local function buildHeritage(
 
 	-- Cabane du levier (lampe de la cabane : PointLight la nuit, même budget que les lanternes).
 	local cabinAt = HeritageLiftRules.CabinPlace(frame)
-	local cabinFoot = CFrame.new(world(cabinAt, groundOf(cabinAt, shape.bottomHeight))) * kitFoot.Rotation
+	local cabinFoot = CFrame.new(world(cabinAt, groundOf(cabinAt, shape.bottomHeight)))
+		* kitFoot.Rotation
+		* CFrame.Angles(0, HeritageLiftRules.CabinYaw, 0)
 	local cabin = heritageAsset(HeritageLiftRules.Assets.Cabin)
 	if cabin then
 		cabin:PivotTo(cabinFoot)
