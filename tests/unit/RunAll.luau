@@ -126,6 +126,9 @@ local EXPECTED_SPECS = {
 	"StationModelRequests.spec",
 	"StationModels.spec",
 	"StoryTexts.spec",
+	-- Points 6.5 à 6.8 (2026-12-09) : décors visibles et quartiers, ligne du télésiège d'Émile (mission 2.1).
+	"ChairLine.spec",
+	"StationDecor.spec",
 }
 
 return function(): boolean
