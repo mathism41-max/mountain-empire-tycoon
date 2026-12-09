@@ -534,3 +534,6 @@ Le créateur valide les 7 signatures B de l'arbre v2 (`docs/design/ARBRE_COMPETE
 
 ## DEC-081 — L'argent du jeu s'affiche avec un billet vert (2026-12-09, créateur)
 Le créateur remplace la pièce au sapin du style Carnet (DEC-076) par un **billet vert** pour l'icône de l'argent. Tout le reste du style Carnet est gardé. Art : `MET_Icon_Banknote.png` (sans motif de vraie monnaie). ui-ux : l'emplacement de l'argent du HUD utilise ce billet.
+
+## DEC-082 — Éclairage du cycle jour/nuit (2026-12-09, créateur)
+Journée : lumière chaude et dorée de l'ART_BIBLE. Soir : lumière orangée de coucher de soleil. Nuit : lumière bleutée, avec des lanternes et des fenêtres ambre. Références : planches 132 (v1 à v3) dans `assets/references/objets/`. Le ciel rose-violet des planches n'est pas repris.

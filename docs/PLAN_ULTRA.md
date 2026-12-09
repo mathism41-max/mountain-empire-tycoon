@@ -90,7 +90,7 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 | **Courir** en poussant le joystick à fond (DEC-071) + **vitesse ×2** du début + **« Y aller » en trajet rapide** | Lead | A |
 | **Tuto guidé « point par point » refait** pour stimuler le joueur ; les petits objets améliorables (transat, banc…) n'y sont plus montrés (DEC-073) | ui-ux + Economy | B, D |
 | **Textes à l'écran plus agréables** : nouveau style des messages (cartes arrondies, icône, apparition douce), file unique, hauteur automatique, plus jamais de chevauchement ni de texte coupé | ui-ux | B |
-| **Refonte du style « Carnet d'Émile » (DEC-076)** : toutes les interfaces en papier crème, cuir brun, coins en laiton, écriture manuscrite ; emplacements de la planche 101, tout plus petit ; barres de réputation et de niveau ; nouvelle icône de pièce | ui-ux + Art (textures, icônes) | B, C |
+| **Refonte du style « Carnet d'Émile » (DEC-076)** : toutes les interfaces en papier crème, cuir brun, coins en laiton, écriture manuscrite ; emplacements de la planche 101, tout plus petit ; barres de réputation et de niveau ; argent en billet vert (DEC-081) | ui-ux + Art (textures, icônes) | B, C |
 | Courbe des distances du début : rapprocher les premières plaques (avec la refonte U3) | game-economy-designer | D |
 | Relecture + Play du parcours « nouveau joueur » | QA | Barrière |
 
@@ -116,12 +116,12 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 | **Plan de la refonte des emplacements** (vu de dessus, zones, distances), montré avant code | Economy + Studio Director | D |
 | Refonte de la carte et des emplacements dans `BuildMountain` et la Config | Lead | A |
 | **Pistes en 2 systèmes** (DEC-073) : tracé libre gardé en bas ; **pistes rouges et noires déjà dessinées** plus haut, avec un vrai level design, à débloquer et à améliorer | Economy (spec) puis Lead + Art | D, A, C |
-| **Pistes plus belles** : fin des bords moyens et de l'aspect cubique, bords damés, balises, panneaux, sapins, filets, lumières de nuit, traces, **portique de départ** ; **effets de neige autour des skieurs** | Art + Lead | C, A | Référence de largeur : la piste de la planche 101 (DEC-076).
+| **Pistes plus belles** : fin des bords moyens et de l'aspect cubique, bords damés, balises, panneaux, sapins, filets, lumières de nuit, traces, **portique de départ** ; **effets de neige autour des skieurs** | Art + Lead | C, A | Référence de largeur : la piste de la planche 101 (DEC-076). Planches 133 et 133_v2 : pistes larges, filets rouges, panneaux Bleue/Rouge/Noire, arche de départ, banderoles sans marque, éclairage de piste de nuit.
 | **Portique de départ au bout d'une file d'attente réaliste** (poteaux rouges et cordons), **2e paiement au portique, en plus du forfait au guichet, débloqué tard (proposé : avec les pistes rouges et noires du haut, vers le chapitre 5)** (DEC-078, planche 115) ; montant et moment simulés par l économie : file et passage des skieurs, encaissement, portique en 3 paliers, retour visuel du paiement | Lead + Art + ui-ux | A, C, B |
 | **Plaque d'achat unique** façon palier 3 de la planche 116 (sculptée, laiton, lanternes, prix en €) pour toutes les plaques, dès le début ; **pas au sol de guidage inchangés** (DEC-079) | Art + Lead | C, A |
 | **Télésièges animés** (sièges qui tournent, pinces, poulies, skieurs assis) et téléski animé | Art (modèles) + Lead (mouvement) | C, A |
 | Niveaux et beauté du télésiège (planche 67) | Art + Lead | C, A |
-| **Éclairage de nuit** et **transition jour/nuit** soignée (coucher de soleil, lumières qui s'allument une à une, ciel) | Lead | A |
+| **Éclairage de nuit** et **transition jour/nuit** soignée (coucher de soleil, lumières qui s'allument une à une, ciel) ; DEC-082 : jour doré, soir orangé, nuit bleutée avec lanternes et fenêtres ambre (planches 132 v1 à v3) | Lead | A |
 | Relecture perfs PS5 du nouveau monde | QA | Barrière |
 
 **Jalon PS5 n° 3** : nouvelle carte, pistes, progression, nuit.
