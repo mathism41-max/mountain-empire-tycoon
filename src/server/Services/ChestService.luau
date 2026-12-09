@@ -172,8 +172,8 @@ function ChestService.Open(
 		rig = if FeatureGate.OverridesAllowed() then rig else nil,
 	}, rng)
 	if batch.opened <= 0 then
-		-- Réserve vide ou genre inconnu : "Invalid" ; plafond des éclats : "Cap" (rien n'est écrit).
-		return nil, if batch.stopped == "Cap" then "Cap" else "Invalid"
+		-- Réserve vide : "NoStock" (QA m2) ; plafond des éclats : "Cap" ; genre inconnu : "Invalid" (rien n'est écrit).
+		return nil, if batch.stopped == "Cap" then "Cap" elseif batch.stopped == "Empty" then "NoStock" else "Invalid"
 	end
 	-- Écriture : un seul pas, sans yield.
 	local chests, chestStock = ChestOpenRules.WithStock(collection.chests, data.chestStock, kind, stock - batch.opened)
