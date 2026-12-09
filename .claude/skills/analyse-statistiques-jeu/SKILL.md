@@ -33,3 +33,9 @@ Lister les événements présents dans `src/` (recherche `AnalyticsService`), ce
 
 ## 5. Rapport
 `docs/reports/stats-<date>.md` : résumé en 5 lignes pour le créateur (en français simple), tableau des chiffres avec source et période, causes probables avec niveau de confiance, propositions (§2.5), données manquantes. Statut honnête : « chiffres lus dans <source> le <date> » ou « estimation ».
+
+## 6. Lien avec l'agent « vitrine du jeu » (demande du créateur, 2026-12-09)
+L'agent qui fera, le moment venu, les miniatures, l'icône, les vidéos, le titre et la description du jeu travaille à partir des chiffres de l'analyste. Les sous-agents ne se parlent pas directement : le Studio Director enchaîne analyste → vitrine → analyste. Le lien passe par un fichier :
+- **`docs/analytics/VITRINE.md`** (écrit par l'analyste à chaque bilan) : impressions et taux de clic de la page du jeu, taux de jeu qualifié (Acquisition), sources des nouveaux joueurs, rétention de 1re session à 5 et 10 min (une miniature qui promet autre chose que le jeu fait cliquer puis partir), résultats des tests de miniatures si Roblox en propose (vérifier l'outil disponible dans le Creator Hub avant d'en parler), par plateforme. Pour chaque élément de la vitrine : garder / changer / tester, avec la raison chiffrée.
+- L'agent vitrine lit ce fichier avant toute nouvelle miniature, vidéo ou description, et note ce qu'il a changé et à quelle date dans `docs/analytics/VITRINE_CHANGEMENTS.md`, pour que l'analyste mesure l'effet 7 jours après.
+- Rien n'est publié sur la page du jeu sans le « oui » du créateur.

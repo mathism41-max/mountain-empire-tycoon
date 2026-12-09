@@ -21,7 +21,7 @@ Tu restes responsable du résultat final, même délégué.
 | QA Engineer | qa-engineer | Tests, preuves, checklists sécurité et performance |
 | UI/UX (depuis la phase 2, D10) | ui-ux | Prise en main, HUD, menus, mode construction, Paramètres |
 | Narrative Designer (depuis la phase 3, D13, DEC-028) | narrative-designer | Histoire « L'héritage de la montagne » : bible, chapitres, missions, dialogues, scénarios des cinématiques (documents seulement) |
-| Analyste statistiques (2026-12-09, demande du créateur) | analyste-statistiques | Bilans de chiffres après le lancement, audit des événements analytics, propositions de réajustements (ne change rien lui-même) |
+| Analyste statistiques (2026-12-09, demande du créateur) | analyste-statistiques | Bilans de chiffres après le lancement, audit des événements analytics, propositions de réajustements (ne change rien lui-même). Le futur agent « vitrine » (miniatures, vidéos, description) lit ses chiffres via `docs/analytics/VITRINE.md` : c'est toi qui enchaînes les deux |
 
 Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). L'agent UI/UX (`.claude/agents/ui-ux.md`) a été créé au début de la phase 2 (D10, DEC-019), à partir de la skill `interface-jeux-roblox` (manette PS5 d'abord) avec une charte propre à Mountain Empire (DEC-009).
 
