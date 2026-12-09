@@ -20,6 +20,8 @@
 --   ChairCycle.SeatDistance(loop, k, t): number          -- abscisse du siège k à l'heure t (serveur)
 --   ChairCycle.NextSeat(loop, s, t): (number, number)    -- siège k qui passe à l'abscisse s au plus tôt après t, heure
 --   ChairCycle.NearestSeat(loop, s, t): number           -- siège k le plus proche de l'abscisse s à l'heure t
+--   ChairCycle.Assign(loop, from, taken, order, tries): Assignment? -- siège et place d'un joueur (serveur), nil si plein
+--   ChairCycle.RideDistance(loop, boardAt, t): number     -- abscisse d'un siège embarqué à boardAt (bornée à la montée)
 --   ChairCycle.BarOpen(loop, s, stationStuds, rampStuds): number -- 0 (fermé) .. 1 (ouvert, en gare)
 --   ChairCycle.WheelAngle(loop, wheel, t): number         -- angle (rad, autour de +Y) d'une poulie à l'heure t
 --   ChairCycle.EncodePath(points): string / ChairCycle.DecodePath(text): { Vector3 }?
