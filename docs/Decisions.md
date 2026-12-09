@@ -882,3 +882,16 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **Planches.**
   - La planche 197 (cadres de nom) montre les anciennes raretés : ne pas la suivre, elle sera refaite.
   - La planche 198 (canon à neige doré) est validée.
+
+## DEC-102 — Dameuse réaliste en jeu (créateur, 2026-12-09 17:13 UTC)
+- **Planches de référence** : 171 (dameuse en action) et 172 (fiche de Lina), dans `references_canva/`.
+- **Demandé.**
+  - Neige qui bouge et petites traces devant la lame avant.
+  - Traces de damage qui restent derrière la fraise.
+  - Intérieur de cabine visible, avec Lina au volant.
+  - Lumières : phares et gyrophares orange.
+- **Qui fait quoi.**
+  - Art : cabine vitrée avec intérieur, Lina assise, repères `Blade`, `Tiller`, `Headlight_*`, `Beacon_*`.
+  - Lead : particules devant la lame, traces derrière la fraise (texture ou bande posée sur la piste, qui reste un temps), lumières et gyrophares.
+  - Le tout dans le budget PS5 de l'Art Bible §55.3.
+- **Planification.** À faire avec l'animation (DEC-099), après le télésiège animé.
