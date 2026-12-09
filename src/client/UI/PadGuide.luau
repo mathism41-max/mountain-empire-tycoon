@@ -110,7 +110,7 @@ local LANTERN_OFF = Color3.fromHex("2B3A4F")
 export type Deps = {
 	send: (name: string, ...any) -> boolean, -- intention vers le serveur ; faux si la Remote n'est pas branchée
 	isBlocked: () -> boolean, -- fenêtre, cinématique, construction, conduite
-	hud: any?, -- RefonteHud : SetNext, Toast, ShakePrompt
+	hud: any?, -- RefonteHud : SetNext, Toast, ShakePrompt, SpendNote (billet de l'achat, lot G2)
 	guideToCounterSeconds: number?,
 	input: any?, -- InputController : GetDevice() (statut « Carré ou fais un pas »)
 	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (panneaux flottants)
@@ -1277,6 +1277,16 @@ function PadGuide.OnResult(result: any)
 			worldPosition = position,
 			text = if cost > 0 then `-{Format.Money(cost)}` else nil,
 		})
+		-- Lot G2 : un billet part du solde vers la plaque achetée (seulement si elle est à l'écran ; mêmes repères que
+		-- le guichet : point du viewport moins l'encart de Roblox).
+		local camera = Workspace.CurrentCamera
+		if cost > 0 and position and camera then
+			local point, onScreen = camera:WorldToViewportPoint(position + Vector3.new(0, 2, 0))
+			if onScreen and point.Z > 0 then
+				local screenPoint = Vector2.new(point.X, point.Y) - GuiService:GetGuiInset()
+				Components.call(deps.hud, "SpendNote", screenPoint, cost)
+			end
+		end
 		task.delay(0.4, function()
 			Feedback.Play("BuildRise", { worldPosition = position })
 		end)

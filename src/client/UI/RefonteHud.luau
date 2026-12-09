@@ -69,6 +69,7 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -169,7 +170,7 @@ local toastTop = MARGIN_Y + TOAST_BELOW_BAND
 
 local balanceFrame: Frame
 local balanceText: TextLabel
-local balanceValue: NumberValue
+local balanceTarget = 0 -- dernier solde visé par le compteur (centimes) ; la valeur affichée vient de Motion
 local skiersFrame: Frame
 local skiersText: TextLabel
 local skiersDelta: TextLabel
@@ -346,10 +347,6 @@ end
 
 -- ===== Solde (montant qui roule, rebond à chaque gain) =====
 
-local function showBalance(value: number)
-	balanceText.Text = Format.Money(math.floor(value + 0.5))
-end
-
 -- Fin de la fenêtre d'attente : la part du gain qu'aucune pièce n'a montrée flotte au solde (« +2,00 € »).
 local function flushGain()
 	gainScheduled = false
@@ -381,17 +378,17 @@ local function refreshBalance()
 			scheduleGain()
 		end
 	end
-	local previous = balanceValue.Value
-	if math.abs(cents - previous) < 0.5 then
+	-- Lot G2 : le solde défile (UI/Motion.CountUp, Format.Money) depuis la valeur DÉJÀ affichée (jamais de saut si
+	-- un 2e gain arrive pendant le défilement) ; premier solde et « Réduire les mouvements » : valeur directe.
+	local previous = Motion.CountShown(balanceText) or balanceTarget
+	if math.abs(cents - balanceTarget) < 0.5 then
 		return
 	end
-	if Components.reducedMotion() or previous == 0 then
-		balanceValue.Value = cents
-		return
-	end
-	TweenService:Create(balanceValue, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Value = cents,
-	}):Play()
+	balanceTarget = cents
+	Motion.CountUp(balanceText, previous, cents, {
+		format = Format.Money,
+		duration = if previous == 0 then 0 else nil,
+	})
 end
 
 -- ===== Skieurs présents =====
@@ -923,9 +920,8 @@ local function build(playerGui: Instance)
 	xpText = levelPlate.tabText
 	balanceFrame = moneyPlate.plate
 	balanceText = moneyPlate.value
-	balanceValue = make("NumberValue", { Name = "BalanceValue", Value = 0 }, moneyPlate.frame) :: NumberValue
-	balanceValue.Changed:Connect(showBalance)
-	showBalance(0)
+	balanceText.Text = Format.Money(0)
+	balanceTarget = 0 -- nouveau texte : le prochain solde lu s'affiche directement
 	skiersFrame = moneyPlate.tab
 	skiersText = moneyPlate.tabText
 	-- « +3 » sous le cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige.
@@ -1694,7 +1690,7 @@ end
 
 -- Pièce qui saute de `from` (pixels écran absolus) vers le solde, puis « +5,00 € » en Or sous le solde.
 -- `small` : pièce d'un employé (plus petite et MUETTE : son montant rejoint le « +x € » cumulé toutes les 3 s au
--- plus, relecture ui-ux constat 9).
+-- plus, relecture ui-ux constat 9). Lot G2 : le vol passe par UI/Motion.FlyTo (arc, « Réduire les mouvements »).
 function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	if not small then
 		RefonteHud.Explain(cents)
@@ -1705,11 +1701,9 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	end
 	local scale = (screen :: Components.ScaledScreen).scale.Scale
 	local origin = parent.AbsolutePosition
-	local function toLocal(point: Vector2): Vector2
-		return (point - origin) / math.max(scale, 0.01)
-	end
-	local target = toLocal(balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2))
-	local start = toLocal(from)
+	local balancePoint = balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2)
+	local target = Motion.ToLocal(balancePoint, origin, scale)
+	local start = Motion.ToLocal(from, origin, scale)
 	local size = if small then 26 else 40
 	local coin = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même billet vert que la plaque d'argent
 		Name = "FlyingCoin",
@@ -1718,33 +1712,51 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 		Size = UDim2.fromOffset(size, size),
 		ZIndex = 30,
 	})
-	local function land()
-		coin:Destroy()
-		-- 2026-12-08 : pièce d'un employé (small) sans son ; son d'encaissement réservé au geste du joueur.
-		if small then
-			Feedback.Play("CoinLandAuto", { gui = balanceFrame })
-		else
-			Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
-		end
-	end
-	if Components.reducedMotion() then
-		land()
+	-- Arc : courbe de Bézier quadratique (sommet 160 px au-dessus du point le plus haut), 0,5 s, accélère à la fin.
+	Motion.FlyTo(coin, start, target, {
+		duration = 0.5,
+		arc = 160,
+		onArrive = function()
+			coin:Destroy()
+			-- 2026-12-08 : pièce d'un employé (small) sans son ; son d'encaissement réservé au geste du joueur.
+			if small then
+				Feedback.Play("CoinLandAuto", { gui = balanceFrame })
+			else
+				Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
+			end
+		end,
+	})
+end
+
+-- Lot G2 : achat payé (plaque au sol) : un billet quitte le solde et vole vers l'objet acheté (`to`, pixels écran
+-- absolus) en rapetissant, pendant que le solde défile vers le bas (Motion.CountUp). Silencieux : son et vibration
+-- restent ceux de Feedback « Purchase ». Mode calme, HUD caché ou objet hors de l'écran : rien (le « -x € » flotte
+-- déjà sur l'objet).
+function RefonteHud.SpendNote(to: Vector2, cents: number)
+	local parent = root()
+	if parent == nil or not visible or typeof(cents) ~= "number" or cents <= 0 or Motion.IsCalm() then
 		return
 	end
-	-- Arc : courbe de Bézier quadratique (sommet au-dessus du point le plus haut), 0,5 s.
-	local control = Vector2.new((start.X + target.X) / 2, math.min(start.Y, target.Y) - 160)
-	local progress = make("NumberValue", { Value = 0 }, coin) :: NumberValue
-	progress.Changed:Connect(function(t: number)
-		local a = start:Lerp(control, t)
-		local b = control:Lerp(target, t)
-		local point = a:Lerp(b, t)
-		coin.Position = UDim2.fromOffset(point.X, point.Y)
-	end)
-	local tween = TweenService:Create(progress, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
-		Value = 1,
+	local scale = (screen :: Components.ScaledScreen).scale.Scale
+	local origin = parent.AbsolutePosition
+	local balancePoint = balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2)
+	local start = Motion.ToLocal(balancePoint, origin, scale)
+	local note = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même billet vert que la plaque d'argent
+		Name = "SpentNote",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(start.X, start.Y),
+		Size = UDim2.fromOffset(40, 40),
+		ZIndex = 30,
 	})
-	tween.Completed:Connect(land)
-	tween:Play()
+	Motion.FlyTo(note, start, Motion.ToLocal(to, origin, scale), {
+		duration = 0.45,
+		arc = 120,
+		accelerate = false, -- part vite du solde, se pose en douceur sur l'objet
+		shrink = 0.5,
+		onArrive = function()
+			note:Destroy()
+		end,
+	})
 end
 
 -- « +14 XP » qui monte sous le badge de niveau.
