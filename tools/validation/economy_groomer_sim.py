@@ -112,22 +112,45 @@ SLOPE_SETS = {
 FORBIDDEN = ("Money", "Cash", "Income", "Revenue", "Multiplier", "Xp", "Robux")
 
 
+CONFIG_EFFECT = {"Speed": "GroomerSpeedMps", "Width": "GroomerWear", "Comfort": "GroomerBoardSeconds"}
+
+
 def proposal_from_config():
-    """Upgrades.Groomer de la Config s'il existe (sinon None) : prix et effets réellement branchés."""
-    if "Groomer = {" not in PROG[PROG.index("Upgrades = {"):]:
+    """Upgrades.Groomer de la Config s'il existe (sinon None), lu par le lecteur de Config d'economy_progression_check.
+
+    Retour : {axe: {prices, gates, amounts, band, features, effect, family, xp, counts}} pour le contrôle 12."""
+    import economy_progression_check as PCK  # import tardif : même lecteur que les autres simulations
+    grm = PCK.load_config()["Upgrades"].get("Groomer")
+    if not grm:
         return None
-    blk = PROG[PROG.index("Upgrades = {"):]
-    blk = blk[blk.index("Groomer = {"):]
     out = {}
-    for axis in ("Speed", "Width", "Comfort"):
-        i = blk.find(f'id = "{axis}"')
-        if i < 0:
-            return None
-        seg = blk[i:i + 600]
-        steps = [int(x.replace("_", "")) for x in re.search(r"steps\s*=\s*\{([^}]*)\}", seg).group(1).split(",") if
-                 x.strip()]
-        out[axis] = steps
+    for ln in grm["lines"]:
+        out[ln["id"]] = dict(prices=list(ln["steps"]), gates=list(ln.get("playerLevels") or []),
+                             amounts=list(ln["perStep"]), band=list(ln.get("bandStuds") or []),
+                             features=list(ln.get("features") or []), effect=ln["effect"], family=grm["family"],
+                             xp=grm.get("xp"), counts=ln["countsForLevel"], levels=len(grm["levels"]))
     return out
+
+
+def config_matches_proposal(cfgp):
+    """Contrôle 12 : chaque valeur de la Config = la proposition (prix, portes, effets, bandes, fonctions, D11)."""
+    bad = []
+    if set(cfgp) != set(PROPOSAL):
+        return [f"lignes {sorted(cfgp)} au lieu de {sorted(PROPOSAL)}"]
+    for a, p in PROPOSAL.items():
+        c = cfgp[a]
+        want = dict(prices=p["prices"], gates=p["gates"], amounts=p.get("perStep", p.get("board")),
+                    band=p.get("band", []), features=p.get("features", []), effect=CONFIG_EFFECT[a])
+        for k, v in want.items():
+            got = c[k]
+            same = (len(got) == len(v) and all(abs(x - y) < 1e-9 if isinstance(y, float) else x == y
+                                                 for x, y in zip(got, v))) if isinstance(v, list) else got == v
+            if not same:
+                bad.append(f"{a}.{k} = {got} (proposition {v})")
+        if c["family"] != "None" or c["xp"] is not False or c["counts"] or c["levels"]:
+            bad.append(f"{a} : family/xp/countsForLevel/levels = {c['family']}/{c['xp']}/{c['counts']}/{c['levels']}"
+                       " (attendu None/false/false/0)")
+    return bad
 
 
 # ---------------------------------------------------------------------------
@@ -522,8 +545,10 @@ def main():
     chk("11. D11 : aucun effet d'argent, de multiplicateur, d'XP ni de Robux ; prix en euros du jeu, coût par passage 0",
         not any(f.lower() in k.lower() for k in keys for f in FORBIDDEN) and PASS_COST == 0)
     if cfgp:
-        chk("12. Config = proposition (prix des 3 lignes Upgrades.Groomer)",
-            all(cfgp[a] == PROPOSAL[a]["prices"] for a in PROPOSAL))
+        bad12 = config_matches_proposal(cfgp)
+        chk("12. Config = proposition (Upgrades.Groomer : prix, portes de niveau, effets par pastille, bandes de"
+            " stries, fonctions du confort ; famille None, sans XP, hors barre de niveau)"
+            + ("" if not bad12 else " : " + " ; ".join(bad12)), not bad12)
 
     print("\nRésultat : " + ("TOUS LES CONTRÔLES PASSENT" if all(results) else f"{results.count(False)} CONTRÔLE(S) EN ÉCHEC"))
     return 0 if all(results) else 1
