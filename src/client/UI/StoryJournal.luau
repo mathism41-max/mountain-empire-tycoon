@@ -122,6 +122,7 @@ local leftBody: Frame? = nil
 local leftChapter: TextLabel? = nil
 local leftTitle: TextLabel? = nil
 local leftStamp: TextLabel? = nil
+local pageHeader: Frame? = nil -- en-tête de la page de gauche (entrée en cascade)
 local spreadScale: UIScale? = nil
 local hintBar: MenuKit.HintBar? = nil
 local closeButton: MenuKit.CloseButton? = nil
@@ -752,23 +753,38 @@ local function findRow(parent: Instance, missionId: string, state: string)
 	}, row)
 end
 
--- Contenu d'une mission ouverte ou réussie (sans son titre) : but, texte du journal, « Facultative », ce qui s'est dit
--- (scène en cours), étapes, vieux panneaux, trouvaille, « Y aller ». `big` : page de gauche (textes plus grands).
-local function missionBody(parent: Instance, id: string, spec: any, state: string, big: boolean)
+-- Contenu d'une mission (page de gauche, sans son titre) : but en une ligne, « Facultative », étapes cochées,
+-- trouvaille, « Y aller », ce qui s'est dit (scène en cours), puis le texte du journal en petit, en dernier (passe
+-- anti-IA, MENUS_V2 §9 : l'action d'abord, l'histoire ensuite).
+local function missionBody(parent: Instance, id: string, spec: any, state: string)
 	local texts = Strings.StoryMission(id) or {}
 	if typeof(texts.Goal) == "string" then
 		local goal = text(parent, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 0, K.Ink)
 		goal.FontFace = F.BodyBold
-		goal.TextSize = if big then 22 else 20
-	end
-	local journalText = if state == "Done"
-		then texts.After or texts.JournalAfter
-		else texts.Before or texts.JournalBefore
-	if typeof(journalText) == "string" then
-		text(parent, journalText, if big then 20 else 18, if big then K.Ink else K.InkSoft)
+		goal.TextSize = 23
 	end
 	if spec.secret or spec.optional then
 		text(parent, J.Optional, 18, K.InkSoft)
+	end
+	if spec.objectives then
+		for _, objective in spec.objectives do
+			step(parent, objectiveText(objective), stepState(objective, state == "Done"))
+		end
+	elseif spec.clearVestiges then
+		local count, total = signsCleared()
+		step(
+			parent,
+			Strings.Fill(J.SignsProgress, { count = count, total = total }),
+			if count >= total then "Done" else "Current"
+		)
+	end
+	findRow(parent, id, state)
+	-- « Y aller » (narration CHAPITRE_02 §3, 2.S) : mission ouverte avec un texte Goto et une destination branchée.
+	if state == "Open" and typeof(texts.Goto) == "string" and deps and deps.gotoMission and gotoTarget == nil then
+		gotoTarget = id
+		brassButton(parent, texts.Goto, "ButtonX", function()
+			goToMission(id)
+		end)
 	end
 	-- Scène en cours (attente du serveur) : le dialogue reste lisible ici, avec les rumeurs ou indices déjà montrés.
 	if state == "Open" and spec.waitSeconds ~= nil then
@@ -790,51 +806,13 @@ local function missionBody(parent: Instance, id: string, spec: any, state: strin
 			end
 		end
 	end
-	if spec.objectives then
-		text(parent, J.Steps, 22, K.InkSoft, true)
-		for _, objective in spec.objectives do
-			step(parent, objectiveText(objective), stepState(objective, state == "Done"))
-		end
-	elseif spec.clearVestiges then
-		local count, total = signsCleared()
-		step(
-			parent,
-			Strings.Fill(J.SignsProgress, { count = count, total = total }),
-			if count >= total then "Done" else "Current"
-		)
+	local journalText = if state == "Done"
+		then texts.After or texts.JournalAfter
+		else texts.Before or texts.JournalBefore
+	if typeof(journalText) == "string" then
+		local story = text(parent, journalText, 18, K.InkSoft, true)
+		story.LayoutOrder += 1000 -- toujours en bas de la page
 	end
-	findRow(parent, id, state)
-	-- « Y aller » (narration CHAPITRE_02 §3, 2.S) : mission ouverte avec un texte Goto et une destination branchée.
-	if state == "Open" and typeof(texts.Goto) == "string" and deps and deps.gotoMission and gotoTarget == nil then
-		gotoTarget = id
-		brassButton(parent, texts.Goto, "ButtonX", function()
-			goToMission(id)
-		end)
-	end
-end
-
--- Fiche bristol d'une mission de la page de droite (secrète, secondaire, réussie) : trombone, « Mission secrète » tapé
--- à la machine, titre manuscrit, état écrit (« En cours », « Réussie ») puis le contenu.
-local function missionCard(parent: Instance, id: string, spec: any, state: string)
-	local texts = Strings.StoryMission(id) or {}
-	local box = card(parent, "Bristol")
-	-- Trombone sur le bord droit de la fiche (Play du 2026-12-09 : à gauche, il cachait le 1er mot du titre).
-	MenuKit.Paperclip(box.Parent :: Instance, UDim2.new(1, -40, 0, -14))
-	local stateWord = (J.States :: any)[state] or state
-	local prefix = if spec.secret then J.Secret elseif spec.optional then J.Side else nil
-	if prefix then
-		local tag = text(box, `{prefix}  ·  {stateWord}`, 18, K.RedInk)
-		tag.FontFace = F.Stamp
-	end
-	local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
-	text(
-		box,
-		if prefix then title else `{title}  —  {stateWord}`,
-		26,
-		if state == "Done" then K.ForestInk else K.Ink,
-		true
-	)
-	missionBody(box, id, spec, state, false)
 end
 
 -- En-tête de la page de gauche : ligne du chapitre, titre manuscrit, tampon (nil : aucun).
@@ -859,121 +837,320 @@ local function setHeader(chapterLine: string, title: string, stamp: string?, sta
 	end
 end
 
--- Chapitres : la mission en cours sur la page de gauche (sinon la fin du chapitre ou « À venir ») ; à droite, les
--- autres missions du chapitre, « À venir », le chapitre suivant, les Objectifs de la station, le grand chalet, le
--- village, les chapitres passés, puis « Comment ça marche ».
+-- ===== Onglet Histoire : sommaire à droite, la ligne choisie en grand à gauche (passe anti-IA, MENUS_V2 §9) =====
+-- Page de droite : UNE ligne par élément (signe + titre manuscrit), groupées sous le nom du chapitre ; aucun texte
+-- explicatif. Page de gauche : la ligne choisie (par défaut la mission en cours), titre énorme, tampon penché, but,
+-- étapes, trouvaille, « Y aller ». Manette : haut / bas parcourt le sommaire ; souris et toucher : clic sur la ligne.
+-- Signes : ● mission ouverte (rouge du tampon : la couleur d'accent du carnet), ✓ réussie, ○ à venir, ★ carte de
+-- progression (objectifs, grand chalet, village), ? « Comment ça marche ».
+
+type Entry = {
+	key: string,
+	title: string,
+	glyph: string,
+	chapterLine: string,
+	stamp: string?,
+	stampColor: Color3?,
+	render: (left: Frame) -> (),
+}
+
+local entries: { Entry } = {}
+local chosenKey: string? = nil
+local entryRows: { [string]: GuiObject } = {}
+
+local GLYPH_OPEN, GLYPH_DONE, GLYPH_LOCKED, GLYPH_CARD, GLYPH_HELP = "●", "✓", "○", "★", "?"
+
+-- Nom de chapitre dans le sommaire : petit, tapé à la machine, souligné au crayon (pas de boîte).
+local function sectionTag(parent: Instance, label: string)
+	local tag = text(parent, label, 18, K.InkSoft)
+	tag.FontFace = F.Stamp
+	Components.make("Frame", {
+		Name = "Pencil",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(0.5, 0, 0, 2),
+		BackgroundColor3 = K.InkSoft,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+	}, tag)
+end
+
+local chooseEntry: (key: string) -> ()
+
+-- Ligne du sommaire : signe + titre sur une ligne ; la ligne choisie est soulignée au crayon rouge, précédée de ▶.
+local function indexRow(parent: Instance, entry: Entry)
+	local chosen = entry.key == chosenKey
+	local row = Components.make("TextButton", {
+		Name = "Entry",
+		BackgroundTransparency = 1,
+		LayoutOrder = nextOrder(),
+		Size = UDim2.new(1, -insetOf(parent), 0, 38),
+		AutoButtonColor = false,
+		Selectable = false,
+		Text = "",
+	}, parent) :: TextButton
+	row:SetAttribute(Components.BlocksPointer, true)
+	local glyphInk = if entry.glyph == GLYPH_OPEN then K.RedInk else K.InkSoft
+	MenuKit.Text(row, {
+		Name = "Glyph",
+		Size = UDim2.fromOffset(30, 38),
+		FontFace = F.BodyBold,
+		TextSize = 22,
+		TextColor3 = if chosen then K.RedInk else glyphInk,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = if chosen then "▶" else entry.glyph,
+	})
+	local title = MenuKit.Text(row, {
+		Name = "Title",
+		Position = UDim2.fromOffset(34, 0),
+		Size = UDim2.new(1, -34, 1, 0),
+		FontFace = F.Hand,
+		TextSize = 23,
+		TextColor3 = if entry.glyph == GLYPH_LOCKED then K.InkSoft else K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = entry.title,
+	})
+	if chosen then
+		Components.make("Frame", {
+			Name = "Underline",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 34, 1, -2),
+			Size = UDim2.new(0.8, -34, 0, 3),
+			BackgroundColor3 = K.RedInk,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+		}, row)
+	end
+	row.Activated:Connect(function()
+		chooseEntry(entry.key)
+	end)
+	MenuKit.Interactive(row, title)
+	entryRows[entry.key] = row
+end
+
+-- Carte de progression (objectifs de la station, grand chalet, village) : `fill` l'écrit dans un cadre d'essai ; elle
+-- n'entre au sommaire que si elle a écrit quelque chose. Son 1er texte devient le titre (et quitte la carte).
+local function progressEntry(key: string, fill: (Instance) -> ()): Entry?
+	local probe = Instance.new("Frame")
+	local saved = order
+	fill(probe)
+	order = saved
+	local box = probe:FindFirstChildWhichIsA("Frame")
+	if box == nil then
+		probe:Destroy()
+		return nil
+	end
+	local first: TextLabel? = nil
+	for _, child in box:GetChildren() do
+		if child:IsA("TextLabel") and (first == nil or child.LayoutOrder < (first :: TextLabel).LayoutOrder) then
+			first = child
+		end
+	end
+	local title = if first then (first :: TextLabel).Text else key
+	probe:Destroy()
+	return {
+		key = key,
+		title = title,
+		glyph = GLYPH_CARD,
+		chapterLine = "",
+		render = function(left: Frame)
+			fill(left)
+			local card = left:FindFirstChildWhichIsA("Frame")
+			if card then
+				for _, child in card:GetChildren() do
+					if child:IsA("TextLabel") and child.Text == title then
+						child:Destroy()
+						break
+					end
+				end
+			end
+		end,
+	}
+end
+
+-- Chapitres : sommaire à droite (chapitre en cours, chapitre suivant, objectifs, grand chalet, village, chapitres
+-- passés, « Comment ça marche ») ; à gauche la ligne choisie (par défaut : la mission en cours, sinon la fin du
+-- chapitre ou « À venir »).
 local function fillStory(left: Frame, right: Frame)
 	local states = missions()
 	local chapterValue = call(deps and deps.story, "GetChapter")
 	local top = if typeof(chapterValue) == "number" and chapterValue >= 1
 		then math.clamp(math.floor(chapterValue), 1, Story.CurrentChapter)
 		else 1
-	local topTexts = Strings.StoryChapter(top) or {}
-	local topTitle = if typeof(topTexts.Title) == "string" then topTexts.Title else ""
 	local featured = MenuRules.FeaturedMission(Story.Order, states, Story.Missions, top, isMain)
-	local topDone = chapterDone(states, top)
+	table.clear(entries)
+	table.clear(entryRows)
+	local sections: { { label: string, from: number } } = {}
 
-	-- Page de gauche.
-	local shownLocked = false
-	local endShown = false
-	if featured then
-		local spec = Story.Missions[featured]
-		local texts = Strings.StoryMission(featured) or {}
-		setHeader(
-			topTitle,
-			if typeof(texts.Title) == "string" then texts.Title else J.Secret,
-			V2.Journal.Stamps.Open,
-			K.RedInk
-		)
-		if spec.secret or spec.optional then
-			local tag = text(left, if spec.secret then J.Secret else J.Side, 18, K.RedInk)
-			tag.FontFace = F.Stamp
-		end
-		missionBody(left, featured, spec, "Open", true)
-	elseif topDone and typeof(topTexts.End) == "string" then
-		setHeader(topTitle, topTexts.End, V2.Journal.Stamps.Done, K.ForestInk)
-		endShown = true
-		if typeof(topTexts.EndCh2Started) == "string" then
-			text(left, topTexts.EndCh2Started, 20, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
-		end
-		text(left, J.NeverRequired, 18, K.InkSoft)
-	else
-		setHeader(topTitle, J.States.Locked, V2.Journal.Stamps.Locked, K.InkSoft)
-		shownLocked = true
-		text(left, J.NextMission, 20, K.Ink)
-		text(left, J.NeverRequired, 18, K.InkSoft)
+	local function missionEntry(id: string, spec: any, state: string, chapterTitle: string)
+		local texts = Strings.StoryMission(id) or {}
+		local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
+		local stamp = if state == "Done" then V2.Journal.Stamps.Done else V2.Journal.Stamps.Open
+		table.insert(entries, {
+			key = id,
+			title = title,
+			glyph = if state == "Done" then GLYPH_DONE else GLYPH_OPEN,
+			chapterLine = chapterTitle,
+			stamp = stamp,
+			stampColor = if state == "Done" then K.ForestInk else K.RedInk,
+			render = function(page: Frame)
+				if spec.secret or spec.optional then
+					local tag = text(page, if spec.secret then J.Secret else J.Side, 18, K.RedInk)
+					tag.FontFace = F.Stamp
+				end
+				missionBody(page, id, spec, state)
+			end,
+		})
 	end
 
-	-- Page de droite : le chapitre en cours.
-	local function chapterMissions(chapter: number, skip: string?)
-		local lockedDone = chapter == top and shownLocked
+	local function chapter(number: number, current: boolean)
+		local chapterTexts = Strings.StoryChapter(number) or {}
+		local chapterTitle = if typeof(chapterTexts.Title) == "string" then chapterTexts.Title else ""
+		table.insert(sections, { label = chapterTitle, from = #entries + 1 })
+		local done = chapterDone(states, number)
+		local lockedShown = false
+		-- La mission en cours d'abord (chapitre en cours), puis les autres dans l'ordre de l'histoire.
+		if current and featured then
+			missionEntry(featured, Story.Missions[featured], "Open", chapterTitle)
+		end
 		for _, id in Story.Order do
 			local spec = Story.Missions[id]
-			if spec and spec.chapter == chapter and id ~= skip then
+			if spec and spec.chapter == number and id ~= featured then
 				local state = states[id] or "Locked"
 				if state ~= "Locked" then
-					missionCard(right, id, spec, state)
-				elseif isMain(spec) and not lockedDone then
-					lockedDone = true
-					local box = card(right, "Dashed")
-					text(box, J.States.Locked, 24, K.InkSoft, true)
-					text(box, J.NextMission, 18, K.Ink)
+					missionEntry(id, spec, state, chapterTitle)
+				elseif isMain(spec) and not lockedShown and not done then
+					lockedShown = true
+					table.insert(entries, {
+						key = `locked:{number}`,
+						title = J.States.Locked,
+						glyph = GLYPH_LOCKED,
+						chapterLine = chapterTitle,
+						stamp = V2.Journal.Stamps.Locked,
+						stampColor = K.InkSoft,
+						render = function(page: Frame)
+							text(page, J.NextMission, 20, K.Ink)
+							text(page, J.NeverRequired, 18, K.InkSoft)
+						end,
+					})
 				end
 			end
 		end
-	end
-	chapterMissions(top, featured)
-	if topDone and not endShown and typeof(topTexts.End) == "string" then
-		local box = card(right, "Gold")
-		text(box, topTexts.End, 24, K.GoldInk, true)
-		if typeof(topTexts.EndCh2Started) == "string" then
-			text(box, topTexts.EndCh2Started, 18, K.Ink)
+		if done and typeof(chapterTexts.End) == "string" then
+			table.insert(entries, {
+				key = `end:{number}`,
+				title = chapterTexts.End,
+				glyph = GLYPH_DONE,
+				chapterLine = chapterTitle,
+				stamp = V2.Journal.Stamps.Done,
+				stampColor = K.ForestInk,
+				render = function(page: Frame)
+					if typeof(chapterTexts.EndCh2Started) == "string" then
+						text(page, chapterTexts.EndCh2Started, 20, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
+					end
+					text(page, J.NeverRequired, 18, K.InkSoft)
+				end,
+			})
+		end
+		-- Chapitre suivant pas encore ouvert : « Chapitre 3 — La vieille remontée — À venir » + ce qui l'ouvre.
+		local nextTexts = Strings.StoryChapter(number + 1)
+		if current and number < Story.CurrentChapter and done and nextTexts then
+			local nextTitle = if typeof(nextTexts.Title) == "string" then nextTexts.Title else ""
+			table.insert(entries, {
+				key = `next:{number + 1}`,
+				title = Strings.Fill(J.ChapterLocked, { title = nextTitle }),
+				glyph = GLYPH_LOCKED,
+				chapterLine = nextTitle,
+				stamp = V2.Journal.Stamps.Locked,
+				stampColor = K.InkSoft,
+				render = function(page: Frame)
+					local spec = Story.Chapters[number + 1]
+					if typeof(nextTexts.Unlock) == "string" then
+						text(
+							page,
+							Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)),
+							20,
+							K.Ink
+						)
+					end
+				end,
+			})
 		end
 	end
-	-- Chapitre suivant pas encore ouvert : « Chapitre 3 — La vieille remontée — À venir » + ce qui l'ouvre.
-	local nextTexts = Strings.StoryChapter(top + 1)
-	if top < Story.CurrentChapter and topDone and nextTexts then
-		local box = card(right, "Dashed")
-		local nextTitle = if typeof(nextTexts.Title) == "string" then nextTexts.Title else ""
-		text(box, Strings.Fill(J.ChapterLocked, { title = nextTitle }), 24, K.InkSoft, true)
-		local spec = Story.Chapters[top + 1]
-		if typeof(nextTexts.Unlock) == "string" then
-			text(box, Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)), 20, K.Ink)
+
+	chapter(top, true)
+	-- Cartes de progression (seulement celles qui ont quelque chose à dire).
+	local progressFrom = #entries + 1
+	local progress: { { key: string, fill: (Instance) -> () } } = {
+		{ key = "v1", fill = fillV1 },
+		{ key = "summit", fill = fillSummit },
+		{ key = "village", fill = fillVillage },
+	}
+	for _, item in progress do
+		local entry = progressEntry(item.key, item.fill)
+		if entry then
+			table.insert(entries, entry)
 		end
 	end
-	fillV1(right)
-	fillSummit(right)
-	fillVillage(right)
-	-- Chapitres passés (du plus récent au 1er).
-	for chapter = top - 1, 1, -1 do
-		local chapterTexts = Strings.StoryChapter(chapter) or {}
-		if typeof(chapterTexts.Title) == "string" then
-			text(right, chapterTexts.Title, 28, K.GoldInk, true)
-		end
-		chapterMissions(chapter, nil)
-		if chapterDone(states, chapter) and typeof(chapterTexts.End) == "string" then
-			local box = card(right, "Gold")
-			text(box, chapterTexts.End, 22, K.GoldInk, true)
-			if typeof(chapterTexts.EndCh2Started) == "string" then
-				text(box, chapterTexts.EndCh2Started, 18, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
+	if #entries >= progressFrom then
+		table.insert(sections, { label = Strings.V1.Journal.Title, from = progressFrom })
+	end
+	for number = top - 1, 1, -1 do
+		chapter(number, false)
+	end
+	replayShown = Onboarding.IsReady()
+	table.insert(entries, {
+		key = "help",
+		title = J.HelpTitle,
+		glyph = GLYPH_HELP,
+		chapterLine = "",
+		render = function(page: Frame)
+			text(page, Strings.Story.Find.Help, 20, K.Ink)
+			text(page, J.NeverRequired, 18, K.InkSoft)
+			if replayShown then
+				brassButton(page, Strings.Onboarding.JournalLine, "ButtonY", replayOnboarding)
 			end
+		end,
+	})
+
+	-- Ligne choisie : celle d'avant si elle existe encore, sinon la 1re (la mission en cours).
+	local found = false
+	for _, entry in entries do
+		if entry.key == chosenKey then
+			found = true
 		end
 	end
-	if featured then
-		text(right, J.NeverRequired, 18, K.InkSoft)
+	if not found then
+		chosenKey = if #entries > 0 then entries[1].key else nil
 	end
-	local help = card(right, "Plain")
-	text(help, J.HelpTitle, 22, K.Leather, true)
-	text(help, Strings.Story.Find.Help, 18, K.Ink)
-	if Onboarding.IsReady() then
-		replayShown = true
-		brassButton(help, Strings.Onboarding.JournalLine, "ButtonY", replayOnboarding)
+
+	-- Sommaire (droite).
+	local sectionAt: { [number]: string } = {}
+	for _, section in sections do
+		if section.label ~= "" and sectionAt[section.from] == nil then
+			sectionAt[section.from] = section.label
+		end
+	end
+	for index, entry in entries do
+		if sectionAt[index] then
+			sectionTag(right, sectionAt[index])
+		end
+		indexRow(right, entry)
+	end
+
+	-- Page de gauche : la ligne choisie.
+	for _, entry in entries do
+		if entry.key == chosenKey then
+			setHeader(entry.chapterLine, entry.title, entry.stamp, entry.stampColor)
+			entry.render(left)
+		end
 	end
 end
 
 local function fillSouvenirs(left: Frame, right: Frame)
+	-- Passe anti-IA (MENUS_V2 §9) : plus de phrase d'introduction ; les souvenirs collés, une ligne chacun.
 	setHeader("", J.SouvenirsTitle, nil)
-	text(left, J.SouvenirsIntro, 18, K.InkSoft)
 	local count = souvenirCount()
 	if count == 0 then
 		text(left, J.SouvenirsEmpty, 20, K.Ink)
@@ -1000,17 +1177,17 @@ local function fillSouvenirs(left: Frame, right: Frame)
 			any = true
 			local texts = Strings.StoryMission(id) or {}
 			local title = if typeof(texts.Title) == "string" then texts.Title else id
-			-- Ticket de caisse : argent gagné en vert (2026-12-09).
-			local ticket = card(right, "Bristol")
-			local line = text(ticket, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.ForestInk)
+			-- Une ligne par trouvaille, sans boîte : argent gagné en vert (2026-12-09).
+			local line = text(right, `+{Format.Money(find.cents or 0)} · {title}`, 21, K.ForestInk)
 			line.FontFace = F.BodyBold
 		end
 	end
 	if not any and count == 0 then
 		text(right, J.FindPending, 18, K.InkSoft)
 	end
+	-- La règle honnête des trouvailles (GDD §11.3), en petit sous un trait de crayon.
 	local rule = card(right, "Plain")
-	text(rule, Strings.Story.Find.Help, 18, K.Ink)
+	text(rule, Strings.Story.Find.Help, 18, K.InkSoft)
 end
 
 local function fillLetter(left: Frame, right: Frame)
@@ -1053,7 +1230,11 @@ local function refreshHints()
 		return
 	end
 	local current = device()
-	bar.set(MenuRules.JournalHints(gotoTarget ~= nil, replayShown, HINT_WORDS), current, J.HintsTouch, V2.Hints.ClickOr)
+	local words = table.clone(HINT_WORDS)
+	if TABS[currentTab] == "Story" then
+		words.Scroll = V2.Hints.Choose -- Histoire : haut / bas parcourt le sommaire
+	end
+	bar.set(MenuRules.JournalHints(gotoTarget ~= nil, replayShown, words), current, J.HintsTouch, V2.Hints.ClickOr)
 	if closeButton then
 		closeButton.set(current)
 	end
@@ -1107,6 +1288,64 @@ function StoryJournal.Refresh()
 	refreshHints()
 end
 
+-- Entrée en cascade des pages (ouverture, changement d'onglet) : en-tête, page de gauche, sommaire.
+local function cascade()
+	MenuKit.Cascade({ pageHeader, leftList, list } :: { GuiObject? })
+end
+
+-- Garde la ligne choisie visible dans le sommaire (après la mise en page).
+local function revealChosen()
+	task.defer(function()
+		local scroll = list
+		local row = if chosenKey then entryRows[chosenKey :: string] else nil
+		if scroll == nil or row == nil or row.Parent == nil then
+			return
+		end
+		local top = row.AbsolutePosition.Y - scroll.AbsolutePosition.Y
+		local bottom = top + row.AbsoluteSize.Y
+		local view = scroll.AbsoluteWindowSize.Y
+		local factor = if screen then (screen :: Components.ScaledScreen).scale.Scale else 1
+		local y = scroll.CanvasPosition.Y
+		if top < 0 then
+			y += top - 40 * factor
+		elseif bottom > view then
+			y += bottom - view + 40 * factor
+		end
+		scroll.CanvasPosition = Vector2.new(0, math.max(0, y))
+	end)
+end
+
+chooseEntry = function(key: string)
+	if key == chosenKey then
+		return
+	end
+	chosenKey = key
+	if leftList then
+		(leftList :: ScrollingFrame).CanvasPosition = Vector2.zero
+	end
+	StoryJournal.Refresh()
+	revealChosen()
+	Feedback.Play("UiMove")
+end
+
+-- Haut / bas (manette, clavier) sur l'onglet Histoire : ligne précédente ou suivante du sommaire.
+local function moveChoice(direction: number)
+	local count = #entries
+	if count == 0 then
+		return
+	end
+	local current = 1
+	for index, entry in entries do
+		if entry.key == chosenKey then
+			current = index
+		end
+	end
+	local target = math.clamp(current + direction, 1, count)
+	if target ~= current then
+		chooseEntry(entries[target].key)
+	end
+end
+
 local function switchTab(index: number)
 	local count = #TABS
 	local target = ((index - 1) % count) + 1
@@ -1120,6 +1359,7 @@ local function switchTab(index: number)
 		end
 	end
 	StoryJournal.Refresh()
+	cascade()
 	-- La page tourne : petit repli des deux pages (aucun mouvement si « Réduire les mouvements »).
 	local scale = spreadScale
 	if scale and not Components.reducedMotion() then
@@ -1160,9 +1400,17 @@ local function onInputBegan(input: InputObject, processed: boolean)
 	elseif key == Enum.KeyCode.ButtonB then
 		StoryJournal.Close()
 	elseif key == Enum.KeyCode.DPadDown then
-		scrollBy(SCROLL_STEP)
+		if TABS[currentTab] == "Story" then
+			moveChoice(1)
+		else
+			scrollBy(SCROLL_STEP)
+		end
 	elseif key == Enum.KeyCode.DPadUp then
-		scrollBy(-SCROLL_STEP)
+		if TABS[currentTab] == "Story" then
+			moveChoice(-1)
+		else
+			scrollBy(-SCROLL_STEP)
+		end
 	elseif not processed then
 		-- Clavier (hors saisie du chat).
 		if key == Enum.KeyCode.Right then
@@ -1170,9 +1418,17 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		elseif key == Enum.KeyCode.Left then
 			switchTab(currentTab - 1)
 		elseif key == Enum.KeyCode.Down then
-			scrollBy(SCROLL_STEP)
+			if TABS[currentTab] == "Story" then
+				moveChoice(1)
+			else
+				scrollBy(SCROLL_STEP)
+			end
 		elseif key == Enum.KeyCode.Up then
-			scrollBy(-SCROLL_STEP)
+			if TABS[currentTab] == "Story" then
+				moveChoice(-1)
+			else
+				scrollBy(-SCROLL_STEP)
+			end
 		elseif key == Enum.KeyCode.Backspace then
 			StoryJournal.Close()
 		end
@@ -1385,6 +1641,7 @@ local function build(playerGui: Instance, current: Deps)
 		Size = UDim2.new(1, -(MARGIN_X + 32), 0, 92),
 		ZIndex = 4,
 	}, leftPage.frame) :: Frame
+	pageHeader = header
 	leftChapter = MenuKit.Text(header, {
 		Name = "Chapter",
 		Size = UDim2.new(1, -170, 0, 28),
@@ -1405,7 +1662,7 @@ local function build(playerGui: Instance, current: Deps)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 4,
 	})
-	Components.make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 38 }, leftTitle)
+	Components.make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 46 }, leftTitle)
 	leftStamp = MenuKit.Stamp(header, "", K.RedInk, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, -4),
@@ -1487,6 +1744,8 @@ function StoryJournal.Open()
 		Components.tween(box, 0.18, { Position = UDim2.fromScale(0.5, 0.5) })
 	end
 	StoryJournal.Refresh()
+	cascade()
+	revealChosen()
 	Feedback.Play("UiOpen")
 	StoryJournal.Opened:Fire()
 end
