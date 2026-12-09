@@ -587,6 +587,12 @@ Strings.Settings = table.freeze({
 			label = "Les boules de neige peuvent me toucher", -- libellé de DEC-097 point 10
 			help = "Ne change que ce qui peut te toucher : tu peux toujours lancer les tiennes.",
 		},
+		-- DEC-097 point 23.7 (ui-ux, 2026-12-09, docs/ui/OUVERTURE_COFFRE.md §8) : onglet Cinématiques, visible quand
+		-- la sauvegarde des réglages connaît le champ (section `chests`, à ajouter par le Lead).
+		fastOpen = {
+			label = "Ouverture rapide des coffres",
+			help = "Animations raccourcies : bandes ou carte tout de suite.",
+		},
 		geek = { label = "Infos techniques", help = "Pour les curieux : fluidité, réseau, mémoire." },
 		fps = { label = "Images par seconde", help = "Moyenne sur la dernière seconde." },
 		ping = { label = "Ping", help = "Délai du réseau vers le serveur." },
@@ -4052,6 +4058,65 @@ function Strings.AlbumPageName(key: string): string
 	end
 	return key
 end
+
+-- Ouverture des coffres (DEC-097 point 23, docs/ui/OUVERTURE_COFFRE.md). Compteur de garantie : ligne NEUTRE
+-- (ECONOMIE_BOUTIQUE_V2 §2.8 : aucun « plus que », aucun point d'exclamation, jamais à côté d'un bouton d'achat).
+-- Longueurs : ligne de garantie 44 caractères au plus, messages 60 au plus, boutons 18 au plus.
+Strings.Chest = deepFreeze({
+	Kinds = {
+		Pine = "Coffre en pin",
+		Alpine = "Coffre alpin",
+		Summit = "Coffre du sommet",
+		Glow = "Coffre de l'aurore",
+	},
+	PityIn = "{rarity} garanti dans {n} coffres", -- « Divin garanti dans 12 coffres » (exemple du créateur)
+	PityNext = "{rarity} garanti au prochain coffre",
+	OrBetter = "{rarity} ou mieux",
+	Batch = "× {n}", -- cartouche de laiton sur le coffre d'un lot
+	-- Bandes (ouverture multiple).
+	StripsTitle = "Ouverture de {n} coffres",
+	Skip = "Passer",
+	SkipHint = {
+		Gamepad = "◯ Passer",
+		KeyboardMouse = "Espace : passer",
+		Touch = "Passer",
+	},
+	-- Résumé.
+	SummaryTitle = "Tes trouvailles",
+	SummaryCount = "{n} objets",
+	InCollection = "Tout est rangé dans ta Collection.",
+	Best = "Le plus beau",
+	NewTag = "Nouveau",
+	StarTag = "+1 ★",
+	ShardsTag = "+{shards} éclats",
+	-- Pourquoi le coffre n'est pas ouvert tout de suite (UI/ChestOpening.BlockReason).
+	Blocked = {
+		Race = "Pas pendant une course : ton coffre t'attend.",
+		Cinematic = "Ton coffre s'ouvrira après la scène.",
+		Build = "Pas pendant la construction.",
+		Groomer = "Pas en conduisant la dameuse.",
+		Window = "Ferme d'abord la fenêtre ouverte.",
+		NoCharacter = "Attends d'être dans la vallée.",
+		Moving = "Arrête-toi pour ouvrir ton coffre.",
+	},
+	Waiting = "Ton coffre s'ouvrira juste après.",
+	-- Menu de choix (UI/ChestPicker).
+	PickerTitle = "Mes coffres",
+	Stock = "{n} en réserve",
+	Open = "Ouvrir",
+	OpenCount = "Ouvrir {n}",
+	Empty = "Aucun coffre en réserve. Les quêtes et le cadeau du jour en donnent.",
+	OddsTitle = "Chances de ce coffre",
+	OddsLine = "{rarity} : {pct}",
+	FrostOdds = "Givré : {pct}",
+	DiamondOdds = "Diamant givré : {pct} des Légendaires ou mieux",
+	SecretOdds = "Objet secret : 1 sur {n}",
+	PickerHint = {
+		Gamepad = "◀ ▶ : nombre · Croix : ouvrir · Rond : fermer",
+		KeyboardMouse = "◀ ▶ : nombre · clic : ouvrir · Retour arrière : fermer",
+		Touch = "◀ ▶ : nombre · touche un coffre pour l'ouvrir",
+	},
+})
 
 -- Annonces sur le serveur (DEC-097 points 14 à 16) : docs/ui/SAC_ET_REVELATION.md §4. 2 lignes au plus.
 Strings.Banner = deepFreeze({

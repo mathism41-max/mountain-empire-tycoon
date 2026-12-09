@@ -81,6 +81,8 @@ local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
+local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
+local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
@@ -188,10 +190,16 @@ local function send(name: string, ...: any): boolean
 	return result ~= false
 end
 
+-- Déblocage ou ouverture de coffre à l'écran (DEC-097 point 23 : coffre dans le monde, bandes, résumé) : compte
+-- comme une fenêtre pour le HUD, le sac, les messages et les annonces.
+local function revealOpen(): boolean
+	return RarityReveal.IsOpen() or ChestOpening.IsOpen()
+end
+
 -- ===== État « bloqué » (aucune invite ni guidage) =====
 
 local function computeBlocked(): boolean
-	if playing or RefonteKit.OpenCount() > 0 or RarityReveal.IsOpen() then
+	if playing or RefonteKit.OpenCount() > 0 or revealOpen() then
 		return true
 	end
 	if Components.call(deps.cinematic, "IsPlaying") == true then
@@ -318,7 +326,7 @@ end
 -- (SnowballController.SetBusy("Screen"), Types/Gadget.BusyBits) ; la porte de la touche R1 suit le même état.
 local function screenOpen(): boolean
 	return RefonteKit.OpenCount() > 0
-		or RarityReveal.IsOpen()
+		or revealOpen()
 		or GadgetBag.IsPicking()
 		or Components.call(deps.menu, "IsOpen") == true
 end
@@ -925,6 +933,39 @@ function Refonte.Init(dependencies: Deps)
 				or Components.call(deps.menu, "IsOpen") == true
 		end,
 	})
+	-- DEC-097 point 23 (docs/ui/OUVERTURE_COFFRE.md) : ouverture des coffres dans le monde, bandes, menu de choix.
+	-- Éteints : rien ne s'ouvre tant que le Lead n'appelle pas ChestOpening.Play (résultats du serveur) et
+	-- ChestPicker.SetData / SetHandler / Open.
+	ChestOpening.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		toast = function(text: string)
+			RefonteHud.Toast(text)
+		end,
+		isBusy = function(): boolean
+			return RefonteKit.OpenCount() > 0
+				or OfflineCard.IsOpen()
+				or Onboarding.IsOpen()
+				or modalPending()
+				or GadgetBag.IsPicking()
+				or Components.call(deps.menu, "IsOpen") == true
+		end,
+		isCinematic = function(): boolean
+			return playing or Components.call(deps.cinematic, "IsPlaying") == true
+		end,
+		isBuilding = function(): boolean
+			return Components.call(deps.build, "IsBuilding") == true or Components.call(deps.guided, "IsOpen") == true
+		end,
+	})
+	ChestPicker.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		toast = function(text: string)
+			RefonteHud.Toast(text)
+		end,
+	})
 	-- DEC-097 points 14 à 18 (docs/ui/SAC_ET_REVELATION.md) : sac, bouton tactile « Lancer », annonces du serveur.
 	-- Éteints : le sac attend l'attribut BagOn et GadgetBag.SetSlots, le bouton attend SnowballsOn, l'annonce attend
 	-- ServerBanner.Show (Remote du Lead).
@@ -940,7 +981,7 @@ function Refonte.Init(dependencies: Deps)
 			return not hudShown
 				or playing
 				or blockedCache
-				or RarityReveal.IsOpen()
+				or revealOpen()
 				or Components.call(deps.build, "IsBuilding") == true
 				or Components.call(deps.guided, "IsOpen") == true
 		end,
@@ -952,7 +993,7 @@ function Refonte.Init(dependencies: Deps)
 		isBusy = function(): boolean
 			return playing
 				or RefonteKit.OpenCount() > 0
-				or RarityReveal.IsOpen()
+				or revealOpen()
 				or Onboarding.IsOpen()
 				or Components.call(deps.cinematic, "IsPlaying") == true
 				or Components.call(deps.menu, "IsOpen") == true
@@ -987,7 +1028,7 @@ function Refonte.Init(dependencies: Deps)
 	-- (`modalPending`). Les retours d'action passent toujours. Fenêtres relues directement (RefonteKit.OpenCount) : la
 	-- copie `windowOpen` n'est rafraîchie qu'à 5 Hz.
 	Notices.AddGate("Toast", function(): boolean
-		return playing or RefonteKit.OpenCount() > 0 or Onboarding.IsOpen() or modalPending() or RarityReveal.IsOpen()
+		return playing or RefonteKit.OpenCount() > 0 or Onboarding.IsOpen() or modalPending() or revealOpen()
 	end)
 	Notices.AddGate("Card", function(): boolean
 		return playing or RefonteKit.OpenCount() > 0
@@ -1127,7 +1168,7 @@ function Refonte.UseBoost(kind: string)
 end
 
 function Refonte.IsWindowOpen(): boolean
-	return RefonteKit.OpenCount() > 0 or RarityReveal.IsOpen()
+	return RefonteKit.OpenCount() > 0 or revealOpen()
 end
 
 function Refonte.SetHudVisible(value: boolean)

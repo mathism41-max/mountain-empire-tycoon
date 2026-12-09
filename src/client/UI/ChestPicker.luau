@@ -1,0 +1,493 @@
+--!strict
+-- ChestPicker : menu de choix des coffres à ouvrir (DEC-097 point 23.1 : « le menu ne sert qu'à choisir les coffres à ouvrir »), avec le nombre (1 à 10), le compteur de garantie (point 23.6) et les chances affichées avant l'ouverture (ECONOMIE_BOUTIQUE_V2 §2.8). Propriétaire : ui-ux.
+-- Spécification : docs/ui/OUVERTURE_COFFRE.md §7. Règles pures : UI/ChestOpeningRules.
+-- - Affichage et intention seulement : « Ouvrir » appelle le rappel du Lead (SetHandler), qui envoie la Remote ; le
+--   serveur tire les résultats puis les renvoie à UI/ChestOpening.Play. ÉTEINT tant que le Lead n'appelle pas SetData.
+-- - Avant d'envoyer : UI/ChestOpening.BlockReason (course, cinématique, construction, dameuse, en mouvement) ; si
+--   bloqué, la raison s'écrit et la fenêtre reste ouverte.
+-- - Manette : une ligne par genre de coffre en réserve (haut / bas), croix gauche / droite = nombre, Croix = ouvrir,
+--   Rond = fermer. Clavier : flèches gauche / droite (ligne survolée), clic. Tactile : flèches ◀ ▶ et toucher la ligne.
+-- - Ligne de garantie NEUTRE (aucun « plus que », aucun point d'exclamation) ; les chances (total 100 %) restent
+--   toujours visibles à droite pour la ligne choisie.
+--
+-- API :
+--   ChestPicker.Init(deps)
+--   ChestPicker.SetData(data)        -- { stock = { [genre]: n }, pity = { [genre]: { compteurs } }?, frost = 0.02?,
+--                                    --   diamond = 0.001?, secretOneIn = { [genre]: n }? }
+--   ChestPicker.SetHandler(fn)       -- fn(kind, count) : envoie l'intention d'ouvrir (Lead)
+--   ChestPicker.Open() / Close() / IsOpen()
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
+local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyShop"))
+
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
+local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
+local C = Strings.Chest
+local R = Strings.Rarity
+local make = Components.make
+
+export type Data = {
+	stock: { [string]: number },
+	pity: { [string]: { number } }?,
+	frost: number?, -- chance du givré (0..1), affichée si fournie
+	diamond: number?, -- chance du diamant givré parmi les Légendaires ou mieux (0..1)
+	secretOneIn: { [string]: number }?, -- objet secret : 1 sur n, par genre
+}
+
+export type Deps = {
+	input: any?,
+	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?,
+	toast: ((text: string) -> ())?,
+}
+
+type Row = { kind: string, button: TextButton, count: TextLabel, openLabel: TextLabel }
+
+local DISPLAY_ORDER = 18
+local WINDOW_SIZE = Vector2.new(860, 540)
+local ROW_H = 92
+
+local ChestPicker = {}
+
+local deps: Deps = {}
+local data: Data? = nil
+local handler: ((kind: string, count: number) -> ())? = nil
+local built = false
+local gui: ScreenGui
+local window: any
+local list: Frame
+local empty: TextLabel
+local oddsTitle: TextLabel
+local oddsBody: TextLabel
+local hint: TextLabel
+local rows: { Row } = {}
+local counts: { [string]: number } = {}
+local focused: string? = nil
+local inputConnection: RBXScriptConnection? = nil
+
+local function stockOf(kind: string): number
+	local d = data
+	local value = if d then d.stock[kind] else nil
+	return if typeof(value) == "number" and value == value then math.max(0, math.floor(value)) else 0
+end
+
+local function chestSpec(kind: string): any
+	for _, spec in EconomyShop.Chests do
+		if spec.kind == kind then
+			return spec
+		end
+	end
+	return nil
+end
+
+local function maxFor(kind: string): number
+	return math.min(ChestOpeningRules.MaxBatch, stockOf(kind))
+end
+
+local function oddsText(kind: string): string
+	local spec = chestSpec(kind)
+	if spec == nil then
+		return ""
+	end
+	local lines: { string } = {}
+	for _, line in ChestOpeningRules.OddsLines(spec.odds) do
+		local name = RarityRevealRules.Name(line.rarity, R)
+		table.insert(
+			lines,
+			Strings.Fill(C.OddsLine, {
+				rarity = `{name} {RarityRevealRules.Pips(line.rarity)}`,
+				pct = ChestOpeningRules.Percent(line.value),
+			})
+		)
+	end
+	local d = data
+	if d then
+		local frost = d.frost
+		if typeof(frost) == "number" and frost > 0 then
+			table.insert(lines, Strings.Fill(C.FrostOdds, { pct = ChestOpeningRules.Percent(frost * 10_000) }))
+		end
+		local diamond = d.diamond
+		if typeof(diamond) == "number" and diamond > 0 then
+			table.insert(lines, Strings.Fill(C.DiamondOdds, { pct = ChestOpeningRules.Percent(diamond * 10_000) }))
+		end
+		local secrets = d.secretOneIn
+		local oneIn = if secrets then secrets[kind] else nil
+		if typeof(oneIn) == "number" and oneIn > 0 then
+			table.insert(lines, Strings.Fill(C.SecretOdds, { n = math.floor(oneIn) }))
+		end
+	end
+	-- Toutes les garanties du coffre (la ligne principale est aussi sur la ligne du coffre).
+	local counters = if d and d.pity then d.pity[kind] else nil
+	for _, pity in ChestOpeningRules.PityLines(spec.pity, counters, ChestOpeningRules.TopRarity(spec.odds)) do
+		table.insert(lines, ChestOpeningRules.PityText(pity, C, R))
+	end
+	return table.concat(lines, "\n")
+end
+
+local function showOdds(kind: string)
+	focused = kind
+	oddsTitle.Text = `{C.OddsTitle} · {(C.Kinds :: any)[kind] or kind}`
+	oddsBody.Text = oddsText(kind)
+end
+
+local function refreshRow(row: Row)
+	local n = counts[row.kind] or 1
+	row.count.Text = tostring(n)
+	row.openLabel.Text = if n > 1 then Strings.Fill(C.OpenCount, { n = n }) else C.Open
+end
+
+local function change(kind: string, delta: number)
+	local max = maxFor(kind)
+	if max <= 0 then
+		return
+	end
+	local before = counts[kind] or 1
+	local after = math.clamp(before + delta, 1, max)
+	if after ~= before then
+		counts[kind] = after
+		Feedback.Play("UiMove")
+		for _, row in rows do
+			if row.kind == kind then
+				refreshRow(row)
+			end
+		end
+	end
+end
+
+local function openKind(kind: string)
+	local send = handler
+	local count = math.clamp(counts[kind] or 1, 1, maxFor(kind))
+	if send == nil or maxFor(kind) <= 0 then
+		return
+	end
+	local reason = ChestOpening.BlockReason(true)
+	if reason then
+		Feedback.Play("UiBack")
+		local toast = deps.toast
+		if toast then
+			pcall(toast, ChestOpening.BlockText(reason))
+		end
+		hint.Text = ChestOpening.BlockText(reason)
+		return
+	end
+	Feedback.Play("UiConfirm")
+	window.close()
+	task.spawn(send, kind, count)
+end
+
+local function arrow(parent: Instance, text: string, x: number, onClick: () -> ()): TextButton
+	local button = make("TextButton", {
+		Name = "Arrow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, x, 0.5, 0),
+		Size = UDim2.fromOffset(44, 44), -- cible tactile ≥ 44 px
+		Text = text,
+		FontFace = F.BodyBold,
+		TextScaled = true,
+		TextColor3 = K.Ink,
+		BackgroundColor3 = K.PaperLight,
+		Selectable = false, -- la croix change le nombre : seules les lignes sont sélectionnables
+		AutoButtonColor = true,
+		ZIndex = 26,
+	}, parent) :: TextButton
+	Components.stroke(button, K.Leather, 2, "Edge")
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, button)
+	button:SetAttribute(Components.BlocksPointer, true)
+	button.Activated:Connect(onClick)
+	return button
+end
+
+local function buildRow(kind: string, order: number): Row
+	local button = RefonteKit.Button(list, "", K.Paper, {
+		Name = kind,
+		Size = UDim2.new(1, 0, 0, ROW_H),
+		LayoutOrder = order,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(button)
+	button.TextTransparency = 1
+	Components.label(button, {
+		Name = "Kind",
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(0.55, 0, 0, 32),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		Text = (C.Kinds :: any)[kind] or kind,
+		ZIndex = 25,
+	}, 28)
+	Components.label(button, {
+		Name = "Stock",
+		Position = UDim2.fromOffset(16, 40),
+		Size = UDim2.new(0.55, 0, 0, 22),
+		FontFace = F.BodyBold,
+		TextColor3 = K.InkSoft,
+		Text = Strings.Fill(C.Stock, { n = stockOf(kind) }),
+		ZIndex = 25,
+	}, 20)
+	local d = data
+	local pity = ChestOpening.PityLine(kind, if d and d.pity then d.pity[kind] else nil)
+	Components.label(button, {
+		Name = "Pity",
+		Position = UDim2.fromOffset(16, 62),
+		Size = UDim2.new(0.6, 0, 0, 22),
+		FontFace = F.Body,
+		TextColor3 = K.GoldInk,
+		Text = pity or "",
+		ZIndex = 25,
+	}, 20)
+	local stepper = make("Frame", {
+		Name = "Count",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -150, 0.5, 0),
+		Size = UDim2.fromOffset(150, 50),
+		BackgroundTransparency = 1,
+		ZIndex = 25,
+	}, button) :: Frame
+	arrow(stepper, "◀", 22, function()
+		change(kind, -1)
+	end)
+	local count = Components.label(stepper, {
+		Name = "Value",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(50, 40),
+		FontFace = F.Numbers,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 26,
+	}, 30)
+	arrow(stepper, "▶", 128, function()
+		change(kind, 1)
+	end)
+	local openLabel = Components.label(button, {
+		Name = "Open",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(128, 44),
+		BackgroundTransparency = 0,
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 25,
+	}, 24)
+	CarnetKit.Cartouche(openLabel, K.BrassDark, K.Brass)
+	button.Activated:Connect(function()
+		openKind(kind)
+	end)
+	button.SelectionGained:Connect(function()
+		showOdds(kind)
+	end)
+	button.MouseEnter:Connect(function()
+		showOdds(kind)
+	end)
+	local row: Row = { kind = kind, button = button, count = count, openLabel = openLabel }
+	refreshRow(row)
+	return row
+end
+
+local function build(playerGui: Instance)
+	local old = playerGui:FindFirstChild("MET_ChestPicker")
+	if old then
+		old:Destroy()
+	end
+	local screen = Components.scaledScreen(
+		playerGui,
+		"MET_ChestPicker",
+		DISPLAY_ORDER,
+		deps.getUiScalePreference or function(): number
+			return 1
+		end,
+		deps.uiScaleChanged
+	)
+	gui = screen.gui
+	window = RefonteKit.Window(screen.root, "ChestPicker", WINDOW_SIZE, {
+		onClose = function()
+			gui.Enabled = false
+			if inputConnection then
+				inputConnection:Disconnect()
+				inputConnection = nil
+			end
+		end,
+	})
+	CarnetKit.DressWindow(window)
+	window.title.Text = C.PickerTitle
+	local body = window.body :: Frame
+	list = make("Frame", {
+		Name = "List",
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, -300, 1, -64),
+		BackgroundTransparency = 1,
+		ZIndex = 23,
+	}, body) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		Padding = UDim.new(0, 10),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, list)
+	empty = Components.label(body, {
+		Name = "Empty",
+		Position = UDim2.fromOffset(0, 40),
+		Size = UDim2.new(1, -300, 0, 80),
+		FontFace = F.Body,
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = C.Empty,
+		Visible = false,
+		ZIndex = 23,
+	}, 24)
+	local odds = make("Frame", {
+		Name = "Odds",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(0, 280, 1, -64),
+		ZIndex = 23,
+	}, body) :: Frame
+	CarnetKit.Cartouche(odds, K.Leather, K.PaperLight)
+	oddsTitle = Components.label(odds, {
+		Name = "Title",
+		Position = UDim2.fromOffset(10, 6),
+		Size = UDim2.new(1, -20, 0, 30),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		ZIndex = 24,
+	}, 22)
+	oddsBody = Components.label(odds, {
+		Name = "Lines",
+		Position = UDim2.fromOffset(10, 40),
+		Size = UDim2.new(1, -20, 1, -48),
+		FontFace = F.Body,
+		TextColor3 = K.Ink,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 24,
+	}, 19)
+	hint = Components.label(body, {
+		Name = "Hint",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 30),
+		FontFace = F.Body,
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 23,
+	}, 20)
+	built = true
+end
+
+local function onInput(input: InputObject, processed: boolean)
+	if not window.isOpen() then
+		return
+	end
+	local key = input.KeyCode
+	local delta = if key == Enum.KeyCode.DPadLeft or (key == Enum.KeyCode.Left and not processed)
+		then -1
+		elseif key == Enum.KeyCode.DPadRight or (key == Enum.KeyCode.Right and not processed) then 1
+		else 0
+	if delta == 0 then
+		return
+	end
+	local selected = GuiService.SelectedObject
+	for _, row in rows do
+		if selected == row.button or (selected == nil and focused == row.kind) then
+			change(row.kind, delta)
+			return
+		end
+	end
+end
+
+function ChestPicker.Init(dependencies: Deps)
+	deps = dependencies
+	if built then
+		return
+	end
+	local player = Players.LocalPlayer
+	if not RunService:IsClient() or player == nil then
+		return
+	end
+	build(player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui"))
+end
+
+function ChestPicker.SetData(value: any)
+	if typeof(value) ~= "table" or typeof(value.stock) ~= "table" then
+		return
+	end
+	data = value :: Data
+	if built and window.isOpen() then
+		ChestPicker.Open() -- relit les réserves et les compteurs
+	end
+end
+
+function ChestPicker.SetHandler(fn: (kind: string, count: number) -> ())
+	handler = fn
+end
+
+-- Ouvre le menu (rien tant que le serveur n'a pas fourni les réserves : SetData).
+function ChestPicker.Open()
+	if data == nil then
+		return
+	end
+	if not built then
+		ChestPicker.Init(deps)
+	end
+	if not built then
+		return
+	end
+	for _, row in rows do
+		row.button:Destroy()
+	end
+	table.clear(rows)
+	local order = 0
+	for _, kind in Chest.ChestKindList do
+		if stockOf(kind) > 0 then
+			order += 1
+			counts[kind] = math.clamp(counts[kind] or 1, 1, maxFor(kind))
+			table.insert(rows, buildRow(kind, order))
+		end
+	end
+	empty.Visible = #rows == 0
+	if rows[1] then
+		showOdds(rows[1].kind)
+	else
+		oddsTitle.Text = ""
+		oddsBody.Text = ""
+	end
+	-- Voisins corrigés : haut / bas restent dans la liste.
+	for index, row in rows do
+		row.button.NextSelectionUp = if rows[index - 1] then rows[index - 1].button else nil
+		row.button.NextSelectionDown = if rows[index + 1] then rows[index + 1].button else nil
+	end
+	hint.Text = (C.PickerHint :: any)[RefonteKit.Device(deps.input)] or ""
+	gui.Enabled = true
+	window.open(if rows[1] then rows[1].button else nil)
+	if inputConnection == nil then
+		inputConnection = UserInputService.InputBegan:Connect(onInput)
+	end
+end
+
+function ChestPicker.Close()
+	if built and window.isOpen() then
+		window.close()
+	end
+end
+
+function ChestPicker.IsOpen(): boolean
+	return built and window.isOpen()
+end
+
+return ChestPicker

@@ -1,0 +1,478 @@
+--!strict
+-- ChestOpening.spec : ouverture des coffres (DEC-097 point 23, docs/ui/OUVERTURE_COFFRE.md) : UI/ChestOpeningRules (lumière du couvercle qui ne dépasse jamais le résultat, bandes fidèles aux chances, arrêt au milieu de l'objet gagné, résumé avec le meilleur en dernier, givré et diamant givré, rayon dès Légendaire, compteur de garantie neutre, chances affichées, blocages) et libellés de UI/Strings. Propriétaire : ui-ux (relecture lead-luau-developer).
+-- Écrite le 2026-12-09, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
+-- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Chest = require(ReplicatedStorage.Shared.Types.Chest)
+local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
+
+local function uiFolder(): Instance?
+	local mapped = ServerStorage:FindFirstChild("ClientUI")
+	if mapped then
+		return mapped
+	end
+	local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+	local client = if scripts then scripts:FindFirstChild("Client") else nil
+	return if client then client:FindFirstChild("UI") else nil
+end
+
+local function clientModule(name: string): any
+	local folder = uiFolder()
+	local found = if folder then folder:FindFirstChild(name) else nil
+	if found == nil or not found:IsA("ModuleScript") then
+		warn(`[ChestOpening.spec] UI/{name} introuvable : tests ignorés (mapper src/client/UI dans test.project.json)`)
+		return nil
+	end
+	return (require :: any)(found)
+end
+
+local CHEST_ORDER = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" }
+
+local function rankOf(id: string): number
+	return table.find(CHEST_ORDER, id) or 0
+end
+
+local function chestSpec(kind: string): any
+	for _, spec in EconomyShop.Chests do
+		if spec.kind == kind then
+			return spec
+		end
+	end
+	return nil
+end
+
+return function(test: TestKit.TestFn)
+	test("lot : 1 à 10 coffres, bandes dès 2", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.MaxBatch, 10)
+		Equal(Rules.ClampBatch(0), 1)
+		Equal(Rules.ClampBatch(3.7), 3)
+		Equal(Rules.ClampBatch(25), 10)
+		Equal(Rules.ClampBatch(0 / 0), 1, "NaN")
+		Equal(Rules.UseStrips(1), false)
+		Equal(Rules.UseStrips(2), true)
+		Equal(Rules.UseStrips(10), true)
+	end)
+
+	test("chances : tirage aux bornes des dix-millièmes", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		local odds = chestSpec("Pine").odds -- Common 8600, Rare 1100, Epic 250, Legendary 45, Mythic 5
+		Equal(Rules.DrawRarity(odds, 0), "Common")
+		Equal(Rules.DrawRarity(odds, 0.8599), "Common")
+		Equal(Rules.DrawRarity(odds, 0.8601), "Rare")
+		Equal(Rules.DrawRarity(odds, 0.99999), "Mythic")
+		Equal(Rules.DrawRarity(odds, 1), "Mythic", "roll 1 borné")
+		Nil(Rules.DrawRarity(nil, 0.5))
+		Nil(Rules.DrawRarity({}, 0.5))
+		Equal(Rules.LidBase(odds), "Common")
+		Equal(Rules.LidBase(chestSpec("Glow").odds), "Rare", "le coffre de l'aurore n'a pas de Commun")
+		Equal(Rules.TopRarity(odds), "Mythic")
+		Equal(Rules.TopRarity(chestSpec("Glow").odds), "Divine")
+	end)
+
+	test(
+		"lumière du couvercle : ne dépasse jamais le résultat, ne redescend jamais, finit dessus avant l'ouverture",
+		function()
+			local Rules = clientModule("ChestOpeningRules")
+			if Rules == nil then
+				return
+			end
+			for _, kind in Chest.ChestKindList do
+				local odds = chestSpec(kind).odds
+				local base = Rules.LidBase(odds)
+				for _, final in CHEST_ORDER do
+					if (odds[final] or 0) > 0 then
+						for seed = 1, 200 do
+							for _, fast in { false, true } do
+								local shake = 2
+								local steps = Rules.LidSteps(final, base, shake, Random.new(seed), fast)
+								True(#steps >= 1, "au moins une couleur")
+								Equal(steps[1].at, 0, "première couleur dès le début")
+								Equal(steps[#steps].rarity, final, `{kind}/{final} : finit sur la vraie rareté`)
+								True(#steps - 1 <= (if fast then 1 else 3), "montées bornées")
+								True(
+									rankOf(steps[1].rarity) >= rankOf(base),
+									"jamais sous la rareté la plus basse du coffre"
+								)
+								for index = 2, #steps do
+									Equal(
+										rankOf(steps[index].rarity),
+										rankOf(steps[index - 1].rarity) + 1,
+										"une rareté à la fois"
+									)
+									True(steps[index].at > steps[index - 1].at, "dans l'ordre")
+									True(steps[index].at < shake, "avant l'ouverture")
+								end
+								for _, s in steps do
+									True(rankOf(s.rarity) <= rankOf(final), "jamais au-dessus du résultat")
+								end
+							end
+						end
+					end
+				end
+			end
+			-- Un Commun d'un coffre en pin : une seule couleur, aucune montée.
+			Equal(#Rules.LidSteps("Common", "Common", 1, Random.new(3)), 1)
+			local steps = { { rarity = "Rare", at = 0 }, { rarity = "Epic", at = 1 } }
+			Equal(Rules.LidRarityAt(steps, 0.5), "Rare")
+			Equal(Rules.LidRarityAt(steps, 1), "Epic")
+		end
+	)
+
+	test("coffre dans le monde : durées, ouverture rapide, mouvements réduits", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		local previous = 0
+		for _, id in CHEST_ORDER do
+			local plan = Rules.WorldPlan(id)
+			Near(plan.total, plan.appear + plan.shake + plan.open, 1e-6, "total")
+			True(plan.shake >= previous, `{id} : le coffre tremble au moins aussi longtemps qu'à la rareté d'avant`)
+			previous = plan.shake
+			local fast = Rules.WorldPlan(id, { fast = true })
+			True(fast.total < plan.total or id == "Common", "ouverture rapide plus courte")
+			True(fast.total <= 1.1, "ouverture rapide : une seconde au plus")
+			local still = Rules.WorldPlan(id, { reducedMotion = true })
+			Equal(still.chestShake, false, "réduire les mouvements : le coffre ne tremble pas")
+			Equal(still.cameraTween, false, "réduire les mouvements : caméra en coupe franche")
+			True(still.lightFade > 0, "la lumière change en douceur")
+		end
+	end)
+
+	test("bandes : mise en page dans la zone sûre, 9 cartes visibles au plus, cadres réutilisés", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		for _, size in { Vector2.new(902, 528), Vector2.new(600, 400), Vector2.new(1500, 900) } do
+			for count = 1, 10 do
+				local l = Rules.StripLayout(count, size.X, size.Y)
+				True(l.visible % 2 == 1, "nombre impair : l'objet gagné au centre")
+				True(l.visible >= 5 and l.visible <= Rules.MaxVisible, "5 à 9 cartes visibles")
+				Equal(l.slots, l.visible + 2, "deux cadres de réserve")
+				Equal(l.pitch, l.cardW + 8)
+				Equal(l.viewW, l.visible * l.pitch - 8)
+				True(l.cardH >= 36, "carte lisible")
+				if size.Y >= 10 * 44 + 54 then
+					True(l.total <= size.Y, `{count} bandes tiennent en hauteur`)
+				end
+			end
+		end
+		True(Rules.StripLayout(2, 902, 528).pips, "2 bandes : losanges lisibles")
+	end)
+
+	test("bandes : arrêts décalés, ralentissement continu, résumé après la dernière", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		for count = 2, 10 do
+			for _, options in { {}, { fast = true }, { short = true } } do
+				local timing = Rules.StripTiming(count, options)
+				True(timing.scroll, "défilement")
+				for index = 2, count do
+					True(
+						Rules.StopAt(timing, index) > Rules.StopAt(timing, index - 1),
+						"chaque bande s'arrête après la précédente"
+					)
+				end
+				True(Rules.SummaryAt(timing, count) > Rules.StopAt(timing, count), "résumé après la dernière bande")
+			end
+			True(
+				Rules.SummaryAt(Rules.StripTiming(count, { fast = true }), count)
+					< Rules.SummaryAt(Rules.StripTiming(count), count),
+				"ouverture rapide plus courte"
+			)
+			Equal(
+				Rules.StripTiming(count, { reducedMotion = true }).scroll,
+				false,
+				"mouvements réduits : pas de défilement"
+			)
+		end
+		local spin, distance = 3, 1000
+		local last = -1
+		for step = 0, 40 do
+			local value = Rules.StripOffset(step * spin / 40, spin, distance)
+			True(value >= last, "jamais en arrière")
+			True(value <= distance + 1e-6, "jamais au-delà de l'arrêt (aucun rebond)")
+			last = value
+		end
+		Equal(Rules.StripOffset(0, spin, distance), 0)
+		Near(Rules.StripOffset(spin, spin, distance), distance, 1e-6)
+		Near(Rules.StripOffset(spin + 5, spin, distance), distance, 1e-6)
+		-- Ralentit : la 2e moitié du temps parcourt bien moins que la 1re.
+		True(distance - Rules.StripOffset(spin / 2, spin, distance) < Rules.StripOffset(spin / 2, spin, distance) / 4)
+		Equal(Rules.Crossed(0, 250, 100), 2)
+		Equal(Rules.Crossed(250, 250, 100), 0)
+	end)
+
+	test(
+		"bandes : l'objet gagné décidé par le serveur, remplissage fidèle aux chances, arrêt au milieu",
+		function()
+			local Rules = clientModule("ChestOpeningRules")
+			if Rules == nil then
+				return
+			end
+			local odds = chestSpec("Pine").odds
+			local random = Random.new(42)
+			local counts: { [string]: number } = {}
+			local fillers = 0
+			for _ = 1, 400 do
+				local strip = Rules.StripCards(odds, "Mythic", random)
+				Equal(#strip.cards, Rules.StripLength)
+				Equal(strip.cards[strip.win], "Mythic", "objet gagné à sa place")
+				True(strip.win <= #strip.cards - 4, "des cartes après l'objet gagné (fenêtre pleine à l'arrêt)")
+				for index, rarity in strip.cards do
+					True((odds[rarity] or 0) > 0, "uniquement des raretés du coffre")
+					if index ~= strip.win then
+						counts[rarity] = (counts[rarity] or 0) + 1
+						fillers += 1
+					end
+				end
+			end
+			for rarity, value in odds do
+				Near((counts[rarity] or 0) / fillers, value / 10_000, 0.02, `part de {rarity} dans le remplissage`)
+			end
+			-- Arrêt : le repère tombe dans le milieu de l'objet gagné (± 18 % de sa largeur), jamais au bord d'une carte.
+			local l = Rules.StripLayout(4, 902, 528)
+			local stopRandom = Random.new(7)
+			for _ = 1, 200 do
+				local offset = Rules.StopOffset(32, l.pitch, l.cardW, stopRandom)
+				True(math.abs(offset - 31 * l.pitch) <= Rules.StopJitter * l.cardW + 1e-6, "au milieu de la carte")
+				local center = Rules.Window(offset, l.pitch, l.slots)
+				Equal(center, 32, "l'objet gagné est dans le cadre du centre")
+			end
+			for _, jitter in { -0.18, 0, 0.18 } do
+				local center, shift = Rules.Window(31 * l.pitch + jitter * l.cardW, l.pitch, l.slots)
+				Equal(center, 32)
+				True(math.abs(shift) < l.pitch / 2, "décalage dans la demi-carte")
+			end
+		end
+	)
+
+	test("résumé : le meilleur en dernier (secret, rang, diamant, givré, nouveau)", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		local items = {
+			{ rarity = "Rare" },
+			{ rarity = "Legendary", variant = "DiamondFrost" },
+			{ rarity = "Common" },
+			{ rarity = "Legendary" },
+			{ rarity = "Epic", variant = "Frost" },
+			{ rarity = "Epic" },
+		}
+		local order = Rules.SummaryOrder(items)
+		Equal(#order, #items)
+		Equal(order[#order], 2, "diamant givré Légendaire en dernier")
+		Equal(order[#order - 1], 4, "puis le Légendaire")
+		Equal(order[1], 3, "le Commun d'abord")
+		True(Rules.Score({ rarity = "Epic", variant = "Frost" }) > Rules.Score({ rarity = "Epic" }), "givré au-dessus")
+		True(
+			Rules.Score({ rarity = "Rare", secret = true })
+				> Rules.Score({ rarity = "Divine", variant = "DiamondFrost" })
+		)
+		True(
+			Rules.Score({ rarity = "Rare" }) > Rules.Score({ rarity = "Rare", duplicate = true }),
+			"nouveau avant doublon"
+		)
+		local tie = Rules.SummaryOrder({ { rarity = "Rare" }, { rarity = "Rare" } })
+		Equal(tie[1], 1)
+		Equal(tie[2], 2, "égalité : ordre des coffres")
+		Equal(Rules.BestRarity(items), "Legendary")
+		Equal(Rules.BestFrost(items), 2)
+		Equal(
+			Rules.BestFrost({ { rarity = "Rare", variant = "DiamondFrost" } }),
+			1,
+			"diamant sous Légendaire = givré"
+		)
+		Equal(Rules.BestFrost({ { rarity = "Rare" } }), 0)
+	end)
+
+	test("givré et diamant givré : écran qui gèle, glace qui éclate, réglages respectés, gravure", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Nil(Rules.FrostPlan(0))
+		local frost = Rules.FrostPlan(1)
+		local diamond = Rules.FrostPlan(2)
+		Equal(frost.shatter, false, "givré : la glace fond")
+		True(frost.cover < 1, "givré : les bords de l'écran")
+		Equal(frost.engraveAt, -1, "givré : pas de numéro")
+		Equal(diamond.shatter, true, "diamant : la glace éclate")
+		Equal(diamond.cover, 1, "diamant : tout l'écran")
+		True(diamond.shards > 0 and diamond.cracks > frost.cracks)
+		Near(diamond.engraveAt, diamond.total, 1e-6, "numéro gravé après l'éclatement")
+		True(diamond.breakSound ~= nil and frost.breakSound == nil)
+		local still = Rules.FrostPlan(2, { reducedMotion = true })
+		Equal(still.shards, 0, "mouvements réduits : pas d'éclats qui volent")
+		Equal(still.engrave, 0, "mouvements réduits : numéro affiché d'un coup")
+		Equal(Rules.FrostPlan(2, { reduceFlashes = true }).flash, 0, "moins de flashs")
+		local off = Rules.FrostPlan(2, { visualEffects = "Off" })
+		Equal(off.shards, 0)
+		Equal(off.cracks, 0)
+		True(Rules.FrostPlan(2, { short = true }).total < diamond.total, "plus court")
+		Equal(Rules.Engrave("N° 12", 0), "")
+		Equal(Rules.Engrave("N° 12", 1), "N° 12")
+		Equal(Rules.Engrave("N° 12", 0.5), "N°", "UTF-8 : « ° » n'est jamais coupé")
+		Equal(Rules.Engrave("N° 12", 2), "N° 12")
+	end)
+
+	test("rayon de lumière : dès Légendaire, plus grand à chaque rareté, diamant sur tout le serveur", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Nil(Rules.BeamSpec("Common"))
+		Nil(Rules.BeamSpec("Rare"))
+		Nil(Rules.BeamSpec("Epic"))
+		local previous: any = nil
+		for _, id in { "Legendary", "Mythic", "Divine" } do
+			local spec = Rules.BeamSpec(id)
+			True(spec ~= nil, `{id} : rayon`)
+			True(spec.range < math.huge, "visible des joueurs proches seulement")
+			if previous then
+				True(spec.height > previous.height and spec.width > previous.width, `{id} : plus grand`)
+				True(spec.seconds > previous.seconds and spec.range > previous.range, `{id} : plus long, plus loin`)
+			end
+			previous = spec
+		end
+		True(Rules.BeamSpec("Limited") ~= nil, "Limited : au niveau Légendaire")
+		local diamond = Rules.BeamSpec("Epic", true)
+		Equal(diamond.range, math.huge, "diamant : tout le serveur")
+		True(diamond.height > previous.height)
+		Equal(Rules.BeamSpec("Divine").rainbow, true)
+		local still = Rules.BeamSpec("Divine", false, { reducedMotion = true })
+		Equal(still.pulse, false)
+		Equal(still.rainbow, false)
+		local off = Rules.BeamSpec("Legendary", false, { visualEffects = "Off" })
+		Near(off.width, Rules.BeamSpec("Legendary").width / 2, 1e-6)
+		Equal(off.light, false)
+		True(Rules.BeamVisible(Rules.BeamSpec("Legendary"), 100))
+		Equal(Rules.BeamVisible(Rules.BeamSpec("Legendary"), 10_000), false)
+		Equal(Rules.MaxBeams, 4)
+	end)
+
+	test("compteur de garantie : ligne neutre, chiffres de la Config", function()
+		local Rules = clientModule("ChestOpeningRules")
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
+			return
+		end
+		local glow = chestSpec("Glow") -- Mythic au 10e, Divine au 30e
+		local lines = Rules.PityLines(glow.pity, { 3, 18 }, Rules.TopRarity(glow.odds))
+		Equal(#lines, 2)
+		Equal(lines[1].remaining, 7)
+		Equal(lines[2].remaining, 12)
+		local headline = Rules.PityHeadline(lines)
+		Equal(headline.floor, "Divine")
+		Equal(Rules.PityText(headline, Strings.Chest, Strings.Rarity), "Divin garanti dans 12 coffres")
+		Equal(Rules.PityText(lines[1], Strings.Chest, Strings.Rarity), "Mythique ou mieux garanti dans 7 coffres")
+		local soon = Rules.PityLines(glow.pity, { 9, 29 }, "Divine")
+		Equal(Rules.PityText(soon[2], Strings.Chest, Strings.Rarity), "Divin garanti au prochain coffre")
+		local fresh = Rules.PityLines(glow.pity, nil, "Divine")
+		Equal(fresh[2].remaining, 30, "sans compteur : la règle entière")
+		local over = Rules.PityLines(glow.pity, { 50, 50 }, "Divine")
+		Equal(over[1].remaining, 1, "jamais moins d'un coffre")
+		Equal(#Rules.PityLines(nil, nil), 0)
+		-- Ton neutre (ECONOMIE_BOUTIQUE_V2 §2.8) : ni point d'exclamation, ni « plus que ».
+		for _, key in { "PityIn", "PityNext", "OrBetter" } do
+			local text = string.lower(Strings.Chest[key])
+			Nil(string.find(text, "!", 1, true), `{key} sans point d'exclamation`)
+			Nil(string.find(text, "plus que", 1, true), `{key} sans « plus que »`)
+		end
+		True(
+			(utf8.len(Rules.PityText(lines[1], Strings.Chest, Strings.Rarity)) :: number) <= 44,
+			"44 caractères au plus"
+		)
+	end)
+
+	test("chances affichées : pourcentages à la française, total 100 % pour chaque coffre", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.Percent(8600), "86 %")
+		Equal(Rules.Percent(45), "0,45 %")
+		Equal(Rules.Percent(5), "0,05 %")
+		Equal(Rules.Percent(50), "0,5 %")
+		Equal(Rules.Percent(10_000), "100 %")
+		Equal(Rules.Percent(0), "0 %")
+		for _, kind in Chest.ChestKindList do
+			local total = 0
+			local previous = 0
+			for _, line in Rules.OddsLines(chestSpec(kind).odds) do
+				total += line.value
+				True(rankOf(line.rarity) > previous, "ordre des raretés")
+				previous = rankOf(line.rarity)
+			end
+			Equal(total, Chest.OddsTotal, `{kind} : 100 %`)
+		end
+	end)
+
+	test("blocages : rien pendant une course, une cinématique, la construction, la dameuse", function()
+		local Rules = clientModule("ChestOpeningRules")
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
+			return
+		end
+		Nil(Rules.BlockReason({}))
+		Nil(Rules.BlockReason({ speed = 10 }))
+		Equal(Rules.BlockReason({ racing = true }), "Race")
+		Equal(Rules.BlockReason({ cinematic = true, racing = true }), "Cinematic", "la cinématique d'abord")
+		Equal(Rules.BlockReason({ building = true }), "Build")
+		Equal(Rules.BlockReason({ groomer = true }), "Groomer")
+		Equal(Rules.BlockReason({ window = true }), "Window")
+		Equal(Rules.BlockReason({ noCharacter = true }), "NoCharacter")
+		Equal(Rules.BlockReason({ airborne = true }), "Moving")
+		Equal(Rules.BlockReason({ speed = Rules.MovingSpeed + 1 }), "Moving")
+		for _, reason in { "Race", "Cinematic", "Build", "Groomer", "Window", "NoCharacter", "Moving" } do
+			local text = Strings.Chest.Blocked[reason]
+			True(typeof(text) == "string" and (utf8.len(text) :: number) <= 60, `message {reason}`)
+		end
+	end)
+
+	test("libellés : genres de coffres, bouton Passer, réglage Ouverture rapide", function()
+		local Strings = clientModule("Strings")
+		if Strings == nil then
+			return
+		end
+		for _, kind in Chest.ChestKindList do
+			True(typeof(Strings.Chest.Kinds[kind]) == "string", `nom du {kind}`)
+		end
+		for _, device in { "Gamepad", "KeyboardMouse", "Touch" } do
+			True(typeof(Strings.Chest.SkipHint[device]) == "string", `Passer ({device})`)
+			True(typeof(Strings.Chest.PickerHint[device]) == "string", `aide du menu ({device})`)
+		end
+		for _, key in { "Open", "Skip", "SummaryTitle" } do
+			True((utf8.len(Strings.Chest[key]) :: number) <= 18, `bouton {key}`)
+		end
+		local row = Strings.Settings.Rows.fastOpen
+		True(row ~= nil and typeof(row.label) == "string" and typeof(row.help) == "string", "ligne des Paramètres")
+		local Sounds = clientModule("FeedbackSounds")
+		local Rules = clientModule("ChestOpeningRules")
+		if Sounds == nil or Rules == nil then
+			return
+		end
+		for _, key in { "ChestThud", "ChestClimb", "ChestCreak", "ChestTick", "ChestStop", "IceCrack", "IceShatter" } do
+			True(typeof(Sounds[key]) == "string" and Sounds[key] ~= "", `son {key} relié`)
+		end
+		True(typeof(Sounds[Rules.FrostPlan(2).breakSound]) == "string", "son de l'éclatement")
+	end)
+end
