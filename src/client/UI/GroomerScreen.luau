@@ -59,6 +59,7 @@ local screen: Components.ScaledScreen? = nil
 local prompt: TextButton? = nil
 local promptHint: Components.KeyHint? = nil
 local promptStroke: UIStroke? = nil
+local nightUpgrade: TextLabel? = nil -- QA m1 : « Améliorer la dameuse : de jour (dans N min) », la nuit
 local drive: Frame? = nil
 local progressFill: Frame? = nil
 local progressText: TextLabel? = nil
@@ -216,6 +217,14 @@ function GroomerScreen.Refresh()
 			Components.setKeyHint(hint, if typeof(image) == "string" then image else nil, text)
 		end
 	end
+	-- QA m1 : la nuit, « Améliorer » du garage laisse Carré à « Damer la piste » (UI/UpgradePanel) ; une ligne grisée,
+	-- sans touche ni clic, dit quand il revient. Cycle inconnu : rien (le panneau du garage reste proposé).
+	local upgradeLine = nightUpgrade
+	if upgradeLine then
+		local text = if showPrompt then GroomerSheetRules.NightUpgradeLine(RefonteView.DayIn()) else nil
+		upgradeLine.Visible = text ~= nil
+		upgradeLine.Text = text or ""
+	end
 
 	-- Écran de conduite.
 	local driving = state ~= "" and not paused
@@ -329,6 +338,30 @@ local function build(playerGui: Instance, preference: () -> number)
 		GroomerScreen.Refresh()
 	end)
 	prompt = button
+
+	-- QA m1 : ligne grisée à DROITE du bouton (au-dessus : l'invite des vestiges, -176 ; dessous : l'invite du HUD).
+	-- 210 + 12 + 340 = 562 < 640 (moitié de la référence 1280) : reste dans l'écran. Un TextLabel : ne prend ni Carré
+	-- ni le clic.
+	local upgradeLine = Components.label(root, {
+		Name = "NightUpgrade",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0.5, 222, 1, -138),
+		Size = UDim2.fromOffset(340, 52),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = Components.panelTransparency(),
+		TextColor3 = C.Frost,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
+	}, 20)
+	Components.corner(upgradeLine, 0.2)
+	Components.stroke(upgradeLine, C.Locked, 2)
+	Components.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 12),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	}, upgradeLine)
+	nightUpgrade = upgradeLine
 
 	-- Écran de conduite : avancement en haut, aides en bas.
 	local panel = Components.make("Frame", {

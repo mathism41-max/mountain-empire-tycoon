@@ -814,7 +814,8 @@ local function step()
 	local bestDistance = OFFER_RADIUS
 	-- DEC-085 : la nuit, Carré devant le garage fait sortir la dameuse (UI/GroomerScreen, contexte Explore) : l'invite
 	-- « Améliorer » du garage (contexte Interact, prioritaire) ne lui prend plus la touche. Le jour, elle revient.
-	local night = RefonteView.NightIn() == nil
+	-- QA m1 : seule la nuit CONNUE retire l'invite ; cycle inconnu = jour (UI/GroomerScreen montre l'heure du retour).
+	local night = not GroomerSheetRules.GarageOffered(RefonteView.DayIn())
 	for _, target in targets() do
 		local distance = RefonteView.Flat(feet, target.position)
 		if night and target.kind == GroomerSheetRules.Kind then

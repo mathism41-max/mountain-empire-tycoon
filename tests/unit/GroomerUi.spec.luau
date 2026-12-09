@@ -192,4 +192,27 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.TouchThrottleText(true, false), G.TouchCruise)
 		Equal(Rules.TouchThrottleText(true, true), G.TouchStop)
 	end)
+
+	test("QA m1 : cycle inconnu = jour ; la nuit, le garage revient « de jour (dans N min) »", function()
+		-- (minutes avant la nuit, minutes avant le jour)
+		local nightIn, dayIn = Rules.CycleWait({ phase = "Day", secondsLeft = 61 })
+		Equal(nightIn, 2)
+		Equal(dayIn, nil)
+		nightIn, dayIn = Rules.CycleWait({ phase = "Night", secondsLeft = 10 })
+		Equal(nightIn, nil)
+		Equal(dayIn, 1)
+		nightIn, dayIn = Rules.CycleWait(nil)
+		True(nightIn == nil and dayIn == nil, "cycle non publié : ni jour ni nuit")
+		local unknowns: { any } = { {}, { phase = "Night" }, { phase = "Night", secondsLeft = 0 / 0 }, 42 }
+		for _, unknown in unknowns do
+			nightIn, dayIn = Rules.CycleWait(unknown)
+			True(nightIn == nil and dayIn == nil, "état inconnu : ni jour ni nuit")
+		end
+		True(Rules.GarageOffered(nil), "jour ou inconnu : panneau du garage proposé")
+		True(not Rules.GarageOffered(3), "nuit connue : Carré à la dameuse")
+		Equal(Rules.NightUpgradeLine(nil), nil)
+		Equal(Rules.NightUpgradeLine(4), "Améliorer la dameuse : de jour (dans 4 min)")
+		Equal(Rules.NightUpgradeLine(0.2), "Améliorer la dameuse : de jour (dans 1 min)")
+		True(not has(G.UpgradeAtDay, "Carré"), "la ligne ne promet aucune touche")
+	end)
 end

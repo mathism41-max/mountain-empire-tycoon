@@ -983,6 +983,9 @@ Strings.Groomer = deepFreeze({
 	Daytime = "La dameuse sort la nuit, comme dans une vraie station. Nuit dans {minutes} min.",
 	-- Bouton « Damer la piste » grisé le jour (GroomerScreen, StationBoardView, StationPanel ; RefonteView.NightIn).
 	WaitNight = "Damer : nuit dans {minutes} min",
+	-- QA m1 (2026-12-09) : la nuit, ligne grisée au-dessus de « Damer la piste » (ne prend pas Carré) ; le panneau
+	-- « Améliorer » du garage revient le jour (GroomerSheetRules.NightUpgradeLine, RefonteView.DayIn).
+	UpgradeAtDay = "Améliorer la dameuse : de jour (dans {minutes} min)",
 	Boarding = "La dameuse sort du garage…",
 	Arrived = "En haut ! Le passage se termine…",
 	Throttle = "avancer (maintenir)",

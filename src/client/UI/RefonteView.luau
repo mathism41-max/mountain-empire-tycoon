@@ -14,9 +14,9 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local DayCycleRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayCycleRules"))
 local EconomyAlpha = require(Shared:WaitForChild("Config"):WaitForChild("EconomyAlpha"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
-local GroomerRules = require(Shared:WaitForChild("Utilities"):WaitForChild("GroomerRules"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
+local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -170,10 +170,10 @@ function RefonteView.ServerNow(): number
 	return if ok then value else os.time()
 end
 
--- Minutes avant la nuit (au moins 1) si c'est le JOUR du cycle serveur ; nil la nuit ou si le cycle n'est pas publié.
--- Même calcul que DayCycleController.GetState (attributs de Workspace + DayCycleRules), affichage seulement : la
--- dameuse ne sort que la nuit (GroomerRules.CanStartIn, refus « Daytime »), le serveur décide.
-function RefonteView.NightIn(): number?
+-- État du cycle serveur (DayCycleRules.State), nil s'il n'est pas publié. Même calcul que DayCycleController.GetState
+-- (attributs de Workspace + DayCycleRules), affichage seulement : la dameuse ne sort que la nuit
+-- (GroomerRules.CanStartIn, refus « Daytime »), le serveur décide.
+local function cycleState(): any?
 	local anchor = Workspace:GetAttribute(WATTR.DayCycleAnchor)
 	local day = Workspace:GetAttribute(WATTR.DayLengthSeconds)
 	local night = Workspace:GetAttribute(WATTR.NightLengthSeconds)
@@ -191,10 +191,20 @@ function RefonteView.NightIn(): number?
 			DawnClock = defaults.DawnClock,
 			DuskClock = defaults.DuskClock,
 		})
-	if not ok or state == nil or GroomerRules.CanStartIn(state.phase) then
-		return nil
-	end
-	return math.max(1, math.ceil(state.secondsLeft / 60))
+	return if ok then state else nil
+end
+
+-- Minutes avant la nuit (au moins 1) si c'est le JOUR du cycle serveur ; nil la nuit ou si le cycle est inconnu.
+function RefonteView.NightIn(): number?
+	local nightIn, _ = GroomerSheetRules.CycleWait(cycleState())
+	return nightIn
+end
+
+-- Minutes avant le jour (au moins 1) si c'est la NUIT connue du cycle serveur ; nil le jour ou si le cycle est inconnu
+-- (QA m1 : « inconnu » se comporte comme le jour, le panneau du garage reste proposé).
+function RefonteView.DayIn(): number?
+	local _, dayIn = GroomerSheetRules.CycleWait(cycleState())
+	return dayIn
 end
 
 function RefonteView.Phase(): string
