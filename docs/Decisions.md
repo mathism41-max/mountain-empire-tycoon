@@ -1072,3 +1072,28 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
   - Il couvre la génération et la publication d'animations sur son compte, ainsi que l'import des lots de modèles dans MET_Sandbox.
   - Le Studio n'a plus à demander un « oui » par lot (cela assouplit DEC-025).
   - Restent obligatoires : la fiche d'import, le compte rendu de chaque lot au créateur et le place de test seulement.
+
+## DEC-110 — Recalibrage de l'accueil, 10 techniques des grands débuts, calendrier de cadeaux (créateur, 2026-12-09 20:41 heure de Mathis)
+- **ACCUEIL_10_MIN validé** (`docs/design/ACCUEIL_10_MIN.md` v1.1, commit 9274cf7) :
+  - 7 achats à 3:00 ;
+  - Léa à 2:30 (30 €) ;
+  - grande réparation en 3 étapes : pylône 35 €, câble 50 €, gare 75 € (6:38 → 8:20) ;
+  - cinématique juste après ;
+  - avant la réparation, seulement des plaques qui apprennent une base ;
+  - plaques 1 et 2 « Offert », non remboursées à la démolition.
+- **Les 3 choix validés** :
+  - **A.** Le cadeau du jour 1 devient le bonnet d'Émile (cosmétique). Les 20 € sont donnés à la fin de l'accueil, ou à la 2e session si le joueur part avant.
+  - **B.** L'encaissement à la main prend 2,5 s par client. Le joueur s'ajoute à Léa. À juger sur PS5.
+  - **C.** Le niveau n'est affiché qu'après 3:30.
+- **Les 10 techniques des grands débuts**, à intégrer au nouveau début et au plan des 30 premières minutes. Étude : https://claude.ai/artifact/MfvkK9niZdNeZtCEnQdyrY
+  1. **La réparation se joue** : on maintient R2 sur le dernier boulon, les pylônes s'allument un à un, puis la cinématique.
+  2. **2 ou 3 souvenirs d'Émile** à trouver avant 9 min.
+  3. **Une fin de chapitre vers 30 à 40 min** : une récompense et une question ouverte (une lettre scellée d'Émile).
+  4. **Un oiseau des montagnes qui guide**, en plus du faisceau, sans toucher aux pas au sol.
+  5. **Une musique et des vibrations de manette** qui réagissent aux actions.
+  6. **Un 2e « waouh » entre 15 et 30 min** : une navette débarque 15 à 20 clients et la musique change.
+  7. **La station se réveille à chaque achat** : la bâche tombe, l'enseigne se rallume, l'escalier est déneigé.
+  8. **Un but visible au loin** : le télésiège d'Émile à l'arrêt, et la caméra s'y pose 2 s quand Marcel en parle.
+  9. **3 à 5 secrets près du départ**, pour ceux qui attendent devant une plaque.
+  10. **Des clients chaleureux** : ils saluent et lâchent de petites répliques drôles.
+- **Le cadeau du jour 2 doit être exceptionnel.** Le créateur choisit avec le Studio le cadeau du jour 2 et ceux des jours suivants. Des propositions lui seront faites ; rien n'est codé avant son choix.
