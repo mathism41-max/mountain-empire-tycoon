@@ -80,6 +80,7 @@ local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -141,7 +142,12 @@ type Body = {
 	notebook: Part?,
 	bubble: BillboardGui,
 	bubbleText: TextLabel,
+	-- DEC-103 : bras qui salue dans la file (manche + moufle, caché hors du geste ; les modèles P9 n'ont pas de bras
+	-- séparés). Soudure réglée à l'épaule droite (repère de la racine).
+	wave: WaveArm?,
 }
+
+type WaveArm = { arm: BasePart, mitten: BasePart, weld: Weld, shoulder: CFrame, shown: boolean, angle: number }
 
 type Figure = {
 	block: Body, -- corps en blocs de ce figurant (toujours prêt)
@@ -248,6 +254,50 @@ local function weldTo(root: Part, part: BasePart, offset: CFrame)
 	weld.Parent = part
 end
 
+-- DEC-103 : bras qui salue (manche + moufle) soudé à l'épaule droite `shoulderPivot` (repère du pivot du corps), caché.
+local WAVE_ARM_LENGTH = 1.5
+local MITTEN_COLOR = Color3.fromHex("2A2F3A")
+
+local function newWaveArm(model: Model, root: BasePart, rootOffset: CFrame, shoulderPivot: Vector3): WaveArm
+	local arm = newPart("WaveArm", Vector3.new(0.42, WAVE_ARM_LENGTH, 0.42), MITTEN_COLOR, model)
+	arm.Transparency = 1
+	local mitten = newPart("WaveMitten", Vector3.new(0.5, 0.5, 0.5), MITTEN_COLOR, model, Enum.PartType.Ball)
+	mitten.Transparency = 1
+	local shoulder = rootOffset:Inverse() * CFrame.new(shoulderPivot)
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = arm
+	weld.C0 = shoulder * CFrame.new(0, -WAVE_ARM_LENGTH / 2, 0)
+	arm.CFrame = root.CFrame * weld.C0
+	weld.Parent = arm
+	mitten.CFrame = arm.CFrame * CFrame.new(0, -WAVE_ARM_LENGTH / 2 - 0.15, 0)
+	local hold = Instance.new("WeldConstraint")
+	hold.Part0 = arm
+	hold.Part1 = mitten
+	hold.Parent = mitten
+	return { arm = arm, mitten = mitten, weld = weld, shoulder = shoulder, shown = false, angle = 0 }
+end
+
+-- Montre le bras levé à `angle` (rad, autour de l'axe avant à l'épaule), ou le cache. N'écrit que ce qui change.
+local function setWave(body: Body, shown: boolean, angle: number, color: Color3?)
+	local wave = body.wave
+	if wave == nil or (not shown and not wave.shown) then
+		return
+	end
+	if wave.shown ~= shown then
+		wave.shown = shown
+		wave.arm.Transparency = if shown then 0 else 1
+		wave.mitten.Transparency = if shown then 0 else 1
+		if shown and color then
+			wave.arm.Color = color
+		end
+	end
+	if shown and math.abs(wave.angle - angle) > 0.01 then
+		wave.angle = angle
+		wave.weld.C0 = wave.shoulder * CFrame.Angles(0, 0, angle) * CFrame.new(0, -WAVE_ARM_LENGTH / 2, 0)
+	end
+end
+
 local function newBubble(model: Model, adornee: BasePart, offsetY: number): (BillboardGui, TextLabel)
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "Bubble"
@@ -298,6 +348,8 @@ local function newBlockBody(index: number): Body
 	end
 	local bubble, text = newBubble(model, head, 4.2)
 	model.PrimaryPart = root
+	local wave =
+		newWaveArm(model, root, CFrame.new(0, BLOCK_ROOT_HEIGHT, 0), Vector3.new(0.9, BLOCK_ROOT_HEIGHT + 0.8, 0))
 	-- Créé rangé (hors du Workspace) : showFigure le sort à sa première attribution. Les soudures gardent les
 	-- décalages posés par weldTo.
 	return {
@@ -320,6 +372,7 @@ local function newBlockBody(index: number): Body
 		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
+		wave = wave,
 	}
 end
 
@@ -360,6 +413,8 @@ local function newArtBody(path: string): Body?
 	local gear: { BasePart } = {}
 	local legs: { Leg } = {}
 	local top = 0
+	local jacketHigh: Vector3? = nil
+	local jacketLow: Vector3? = nil
 	for _, descendant in model:GetDescendants() do
 		if not descendant:IsA("BasePart") then
 			continue
@@ -371,6 +426,9 @@ local function newArtBody(path: string): Body?
 		part.CastShadow = false
 		local low, high = boundsIn(pivot, part)
 		top = math.max(top, high.Y)
+		if part.Name == "Jacket" then
+			jacketLow, jacketHigh = low, high
+		end
 		if part.Name == "Skis" or part.Name == "Poles" then
 			table.insert(gear, part)
 		end
@@ -401,6 +459,11 @@ local function newArtBody(path: string): Body?
 	local jacket = model:FindFirstChild("Jacket")
 	local skis = model:FindFirstChild("Skis")
 	local bubble, text = newBubble(model, root, top - rootOffset.Position.Y + BUBBLE_ABOVE_TOP)
+	-- DEC-103 : épaule droite = haut de la veste, côté +X (droite du visiteur, face -Z) ; repli sous la tête.
+	local shoulder = if jacketLow and jacketHigh
+		then Vector3.new(jacketHigh.X - 0.2, jacketHigh.Y - 0.3, (jacketLow.Z + jacketHigh.Z) / 2)
+		else Vector3.new(0.75, top - 1.4, 0)
+	local wave = newWaveArm(model, root, rootOffset, shoulder)
 	model.Name = `Visitor_{model:GetAttribute("Archetype") or "Art"}`
 	model.PrimaryPart = root
 	return {
@@ -423,6 +486,7 @@ local function newArtBody(path: string): Body?
 		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
+		wave = wave,
 	}
 end
 
@@ -538,6 +602,7 @@ end
 local function parkFigure(figure: Figure)
 	local body = figure.body
 	setInspectorLook(body, false)
+	setWave(body, false, 0)
 	body.bubble.Enabled = false
 	body.model.Parent = nil
 	if body ~= figure.block then
@@ -1221,7 +1286,17 @@ local function carvePoint(geo: Geometry, visitor: SnapshotVisitor, t: number, p:
 	return p + Vector2.new(-unit.Y, unit.X) * offset, offset, roll
 end
 
+-- DEC-103 : « réduire les mouvements » relu au plus une fois par seconde (gestes de la file coupés).
+local reducedMotion = false
+local reducedAt = 0
+
 local function update(dt: number)
+	local clockNow = os.clock()
+	if clockNow >= reducedAt then
+		reducedAt = clockNow + 1
+		local ok, value = pcall(CinematicController.IsReducedMotion)
+		reducedMotion = ok and value == true
+	end
 	local now = os.clock()
 	updateCoins(now)
 	local current, geo = snapshot, geometry
@@ -1343,6 +1418,7 @@ local function update(dt: number)
 			figure.facing = seatedPivot.Rotation
 			showFigure(figure)
 			poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			setWave(body, false, 0)
 			figure.position = seatedPivot.Position
 			figure.inside = false
 			body.bubble.Enabled = false
@@ -1385,6 +1461,7 @@ local function update(dt: number)
 		end
 		-- Gestes (VisitorMotion) : piétinement dans les files et en terrasse, inclinaison dans les virages, gorgée au café.
 		local posed = CFrame.new(position) * figure.facing
+		local gesture: VisitorMotion.Gesture, gestureProgress = "None", 0
 		if gestures and not walking then
 			local stage = visitor.stage
 			if QUEUE_STAGES[stage] or stage == S.Terrace then
@@ -1392,6 +1469,15 @@ local function update(dt: number)
 				posed = CFrame.new(position + figure.facing.RightVector * step)
 					* figure.facing
 					* CFrame.Angles(0, yaw, 0)
+			end
+			-- DEC-103 : petits gestes dans les files (salut, mains frottées contre le froid), jamais avec « réduire
+			-- les mouvements ».
+			if QUEUE_STAGES[stage] then
+				gesture, gestureProgress = VisitorMotion.QueueGesture(os.clock(), visitor.id, reducedMotion)
+			end
+			if gesture == "Rub" then
+				local hunch = VisitorMotion.RubAngles(gestureProgress, os.clock())
+				posed *= CFrame.Angles(-hunch * 0.08, VisitorMotion.Shiver(gestureProgress, os.clock()), 0)
 			end
 			if stage == S.Cafe or stage == S.Terrace then
 				posed *= CFrame.Angles(VisitorMotion.Sip(os.clock(), visitor.id), 0, 0)
@@ -1402,6 +1488,13 @@ local function update(dt: number)
 		end
 		showFigure(figure)
 		poseBody(body, posed, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		local jacketPart = body.jacket
+		setWave(
+			body,
+			gesture == "Wave",
+			if gesture == "Wave" then VisitorMotion.WaveAngle(gestureProgress, os.clock()) else 0,
+			if jacketPart then jacketPart.Color else nil
+		)
 		figure.position = position
 		noteInside(figure, geo, position, if seated then NO_FOOTPRINTS else footprints)
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil

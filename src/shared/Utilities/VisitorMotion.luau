@@ -99,4 +99,68 @@ function VisitorMotion.Sip(now: number, id: number): number
 	return VisitorMotion.SipPitch * math.sin(phase / 0.2 * math.pi)
 end
 
+-- ===== DEC-103 : petits gestes dans la file (affichage seulement) =====
+-- Chaque visiteur a un geste à lui (tiré de son identifiant) : salut de la main, mains frottées contre le froid, ou
+-- rien ; il le fait de temps en temps (GestureSeconds toutes les GesturePeriod secondes, décalé par visiteur).
+-- « Réduire les mouvements » : aucun geste (l'appelant passe reduced = true).
+VisitorMotion.GesturePeriod = 11
+VisitorMotion.GestureSeconds = 2.4
+VisitorMotion.WaveRaise = math.rad(150) -- bras levé (rotation autour de l'axe avant, à l'épaule)
+VisitorMotion.WaveSwing = math.rad(22) -- amplitude du salut
+VisitorMotion.WaveHz = 2.2
+VisitorMotion.RubPitch = math.rad(65) -- avant-bras ramenés devant le buste
+VisitorMotion.RubJitter = math.rad(7) -- petit frottement alterné
+VisitorMotion.RubHz = 3.5
+VisitorMotion.ShiverYaw = math.rad(2.5) -- frisson du corps (modèles sans bras séparés)
+
+export type Gesture = "None" | "Wave" | "Rub"
+
+-- Geste propre à ce visiteur (identifiant entier) : un tiers salue, un tiers se frotte les mains, un tiers rien.
+function VisitorMotion.GestureKind(id: number): Gesture
+	local n = math.floor(math.abs(id)) % 3
+	return if n == 0 then "Wave" elseif n == 1 then "Rub" else "None"
+end
+
+-- Geste en cours à l'heure `now` : (geste, avancement 0..1 dans la fenêtre) ; "None" hors fenêtre ou si réduit.
+function VisitorMotion.QueueGesture(now: number, id: number, reduced: boolean): (Gesture, number)
+	if reduced or now ~= now then
+		return "None", 0
+	end
+	local kind = VisitorMotion.GestureKind(id)
+	if kind == "None" then
+		return "None", 0
+	end
+	local offset = (math.floor(math.abs(id)) % 11) / 11 * VisitorMotion.GesturePeriod
+	local within = (now + offset) % VisitorMotion.GesturePeriod
+	if within > VisitorMotion.GestureSeconds then
+		return "None", 0
+	end
+	return kind, within / VisitorMotion.GestureSeconds
+end
+
+-- Enveloppe douce d'un geste (0 au début et à la fin, 1 au milieu) : le bras monte, salue, redescend.
+function VisitorMotion.GestureEnvelope(progress: number): number
+	local p = math.clamp(progress, 0, 1)
+	return math.clamp(math.min(p, 1 - p) / 0.2, 0, 1)
+end
+
+-- Angles du bras qui salue (repère de l'épaule : rotation autour de l'axe avant) à l'heure `now`.
+function VisitorMotion.WaveAngle(progress: number, now: number): number
+	local envelope = VisitorMotion.GestureEnvelope(progress)
+	local swing = VisitorMotion.WaveSwing * math.sin(now * VisitorMotion.WaveHz * 2 * math.pi)
+	return envelope * (VisitorMotion.WaveRaise + swing)
+end
+
+-- Mains frottées : (inclinaison des avant-bras vers l'avant, frottement alterné) ; modèles sans bras : frisson.
+function VisitorMotion.RubAngles(progress: number, now: number): (number, number)
+	local envelope = VisitorMotion.GestureEnvelope(progress)
+	local jitter = VisitorMotion.RubJitter * math.sin(now * VisitorMotion.RubHz * 2 * math.pi)
+	return envelope * VisitorMotion.RubPitch, envelope * jitter
+end
+
+function VisitorMotion.Shiver(progress: number, now: number): number
+	local envelope = VisitorMotion.GestureEnvelope(progress)
+	return envelope * VisitorMotion.ShiverYaw * math.sin(now * VisitorMotion.RubHz * 2 * math.pi)
+end
+
 return table.freeze(VisitorMotion)
