@@ -1,5 +1,6 @@
-"""Limited de coffre numérotés (DEC-106), ciel étoilé (biome du serveur) et cadeau de Noël : stock, rythme de
-distribution, effet sur la collection, les diamants et les objets secrets.
+"""Limited de coffre numérotés (DEC-106), ciel étoilé (biome du serveur) et cadeau de Noël : rythme de distribution
+(sans stock : correction du créateur du 2026-12-09 18:18 UTC), tirage « 1 sur N par objet », effet sur la collection,
+les diamants et les objets secrets.
 
 Propriétaire : game-economy-designer. Référence : docs/design/COFFRES_V7.md §4.1, §16.1 à §16.3 et §13.
 Usage : py -3 -I -X utf8 tools/validation/economy_limited_sim.py [-v]
@@ -38,8 +39,11 @@ RUNS = 60
 # =====================================================================================================================
 ONE_IN = V7.CHEST_LIMITED_ONE_IN  # chance PAR OBJET, validée par le créateur
 N_CHEST_LTD = len(V7.CHEST_LIMITED)
-STOCK = dict(LtdCometIce=1000, LtdGroomerCrystal=1000, LtdChairRoyal=1000, LtdBoardShootingStar=1000, LtdSkyStars=500)
-DAILY_RELEASE_DAYS = 365  # robinet : au plus stock / 365 exemplaires par jour et par objet (le stock dure >= 1 an)
+# DEC-106, correction du 2026-12-09 18:18 UTC : PAS de quantité limitée. Ni stock total, ni robinet par jour ; la
+# ligne de chance ne disparaît jamais pour cause de stock. Le numéro de série (n° 1, 2, 3…) reste affiché, SANS maximum.
+STOCK = None
+DAILY_RELEASE_DAYS = None
+SERIAL_BITS = 24  # place réservée au numéro dans la sauvegarde (même largeur que le numéro d'un diamant, `dm`)
 
 # Ciel étoilé (biome du serveur, au-dessus de l'aurore)
 SKY_MIN = 10
@@ -159,48 +163,64 @@ def main():
     check("L1b. le très actif n'a pas la collection des 5 en un an (espérance de l'un des 5 < 5 par an)",
           N_CHEST_LTD * rate["active"] < 5, f"{N_CHEST_LTD * rate['active']:.2f}")
 
-    # ----- L2. Stock : durée selon l'audience
-    print("\n=== L2. Stock pour tout le jeu (numérotés n° 1 à n° stock) : combien de temps il dure ===")
-    print(f"  {'joueurs actifs par mois':>24} | " + " | ".join(f"stock {n:>5} (sans robinet / avec)" for n in
-                                                                (250, 500, 1000, 2000)))
-    durations = {}
+    # ----- L2. Sans stock (DEC-106, 18:18 UTC) : exemplaires distribués, numéro de série sans maximum
+    print("\n=== L2. Sans stock ni robinet (DEC-106, correction de 18:18 UTC) : exemplaires distribués et numéros ===")
+    per_year = {}
     for aud in AUDIENCES:
-        per_day = aud * avg / 365
-        cells = []
-        for n in (250, 500, 1000, 2000):
-            d_free = n / per_day
-            d_tap = max(d_free, DAILY_RELEASE_DAYS)
-            durations[(aud, n)] = (d_free, d_tap)
-            cells.append(f"{d_free / 30:>8.1f} mois / {d_tap / 30:>5.1f} mois")
-        print(f"  {aud:>24,} | ".replace(",", " ") + " | ".join(f"{c:>30}" for c in cells))
-    for aud in AUDIENCES:
-        print(f"  à {aud:,} joueurs par mois : {aud * avg / 365:.1f} exemplaires d'un objet par jour ; propriétaires après "
-              f"un an sans limite de stock : {aud * avg:,.0f} ({min(1.0, avg):.1%} des joueurs de l'année)".replace(",", " "))
-    print("  essais écartés : 250 (épuisé en moins de 2 semaines à 200 000 joueurs), 2 000 (à 2 000 joueurs par mois, "
-          "jamais épuisé : la rareté du numéro ne se sent pas)")
-    d1000 = durations[(20_000, 1000)]
-    d500 = durations[(20_000, 500)]
-    print(f"  proposition : 1 000 exemplaires par objet, 500 pour le ciel étoilé (biome du serveur : plus puissant), "
-          f"avec un robinet de stock / 365 par jour ; à 20 000 joueurs : 1 000 durent {d1000[0] / 30:.1f} mois sans "
-          f"robinet, {d1000[1] / 30:.1f} avec")
-    check("L2. avec le robinet, aucun Limited de coffre n'est épuisé en moins d'un an, quelle que soit l'audience",
-          all(durations[(a, n)][1] >= 365 for a in AUDIENCES for n in (500, 1000)))
-    check("L2b. à 20 000 joueurs par mois, le stock proposé (1 000 ; ciel 500) s'épuise en 1 à 5 ans : rare, mais pas "
-          "un objet que personne ne voit", 365 <= max(d1000[1], d500[1]) and min(d1000[0], d500[0]) <= 5 * 365,
-          f"{d500[0] / 30:.1f} et {d1000[0] / 30:.1f} mois")
-    tap = {n: n / DAILY_RELEASE_DAYS for n in set(STOCK.values())}
-    print(f"  robinet : {', '.join(f'stock {n} -> {v:.1f} par jour' for n, v in sorted(tap.items()))} (cumulé et reporté "
-          f"d'un jour sur l'autre ; quand il est vide pour la journée, la ligne disparaît jusqu'au lendemain 0 h UTC)")
+        per_year[aud] = aud * 12 * avg  # borne haute : chaque mois, un nouveau public de `aud` joueurs
+        print(f"  {aud:>7_} joueurs par mois : {aud * avg / 365:6.1f} exemplaires d'un objet par jour, au plus "
+              f"{per_year[aud]:>9_.0f} par an ; numéro sur {SERIAL_BITS} bits épuisé en "
+              f"{(2 ** SERIAL_BITS - 1) / per_year[aud]:_.0f} ans".replace("_", " "))
+    print("  la ligne de chance de chaque Limited est TOUJOURS affichée (elle disparaît seulement quand le joueur possède "
+          "déjà l'objet : pas de doublon numéroté) ; le numéro (« n° 37 ») n'a pas de maximum affiché")
+    check("L2. sans stock : le numéro de série tient sur 24 bits pendant au moins 50 ans, même à 200 000 joueurs par "
+          "mois (borne haute : un nouveau public chaque mois)",
+          all((2 ** SERIAL_BITS - 1) / per_year[a] >= 50 for a in AUDIENCES),
+          f"{(2 ** SERIAL_BITS - 1) / per_year[AUDIENCES[-1]]:.0f} ans")
+    check("L2b. sans stock ni robinet : aucun paramètre de quantité ne reste dans la proposition (STOCK et "
+          "DAILY_RELEASE_DAYS vides)", STOCK is None and DAILY_RELEASE_DAYS is None)
+
+    # ----- L5. « 1 sur N » par objet : tirage proposé (un seul nombre uniforme) contre tirages successifs
+    print("\n=== L5. « 1 sur N » PAR OBJET (DEC-106, 18:10 UTC) : un seul tirage uniforme, 5 lignes disjointes ===")
+    rng = random.Random(106)
+    draws = 3_000_000
+    n_aur = ONE_IN["Glow"]
+    hits = [0] * N_CHEST_LTD
+    seq_hits = [0] * N_CHEST_LTD
+    for _ in range(draws):
+        u = rng.random()
+        if u < N_CHEST_LTD / n_aur:  # proposé : Limited i si u dans [i/N, (i+1)/N[ ; sinon tirage normal
+            hits[int(u * n_aur)] += 1
+        for i in range(N_CHEST_LTD):  # écarté : 5 tirages successifs, le 1er qui sort gagne
+            if rng.random() < 1 / n_aur:
+                seq_hits[i] += 1
+                break
+    exp = draws / n_aur
+    sd = math.sqrt(exp)
+    worst = max(abs(h - exp) / sd for h in hits)
+    print(f"  coffre de l'aurore, {draws:_} ouvertures : attendu {exp:.0f} par objet ; tirage unique : "
+          f"{hits} (écart max {worst:.1f} écart-type) ; tirages successifs : {seq_hits}".replace("_", " "))
+    seq_bias = [(1 / n_aur) * (1 - 1 / n_aur) ** i for i in range(N_CHEST_LTD)]
+    print(f"  tirages successifs : chance réelle du 5e = 1 sur {1 / seq_bias[-1]:_.1f} au lieu de 1 sur {n_aur:_} "
+          f"(écart {1 - seq_bias[-1] * n_aur:.3%}) ; tirage unique : exactement 1 sur N pour chacun".replace("_", " "))
+    for kind, n in sorted(ONE_IN.items(), key=lambda kv: kv[1]):
+        total = N_CHEST_LTD / n
+        print(f"  {kind:<7} : chaque Limited 1 sur {n:>6_} = {100 / n:.4f} % ; l'un des 5 : 1 sur {n / N_CHEST_LTD:>6_.0f} "
+              f"= {100 * total:.4f} % ; le reste des chances par rareté × (1 − {total:.5f})".replace("_", " "))
+    check("L5. tirage proposé (un seul nombre uniforme, lignes disjointes) : chaque Limited sort à 1 sur N, à 4 "
+          "écarts-types près sur 3 millions d'ouvertures de l'aurore", worst <= 4.0, f"{worst:.1f}")
+    check("L5b. les chances affichées font 100 % : 5 lignes Limited à 1/N + raretés × (1 − 5/N), pour chaque coffre",
+          all(abs(N_CHEST_LTD / n + (1 - N_CHEST_LTD / n) - 1) < 1e-12 for n in ONE_IN.values()))
 
     # ----- L3. Ciel étoilé
     print("\n=== L3. Ciel étoilé : 10 min, givré et diamant comme l'aurore, étoiles filantes (1 coffre du sommet), "
           "secrets x2 ===")
-    owners = STOCK["LtdSkyStars"]
     for aud in AUDIENCES:
         dau = aud / 3
-        exposures = owners * 1 * (SERVER_SIZE - 1) / dau  # ciels vus par joueur et par jour, stock tout distribué
-        print(f"  {aud:>7,} joueurs par mois, les {owners} ciels distribués : un joueur voit en moyenne {exposures:.2f} "
-              f"ciel par jour".replace(",", " "))
+        owners = aud * avg  # sans stock : propriétaires du ciel après un an (borne basse : un seul public)
+        exposures = owners * 1 * (SERVER_SIZE - 1) / dau  # ciels vus par joueur et par jour
+        print(f"  {aud:>7_} joueurs par mois, {owners:_.0f} ciels distribués en un an (sans stock) : un joueur voit en "
+              f"moyenne {exposures:.2f} ciel par jour (plafond : 1 ciel à étoiles par semaine)".replace("_", " "))
     base = {pr: batch_extra(pr) for pr in ("regular", "active")}
     out = {}
     for k in (3, 6, 21):
@@ -258,11 +278,12 @@ def main():
           base["regular"]["done_med"] - xm["regular"]["done_med"] <= 4,
           f"{gain_reg:+.0%}, semaine {base['regular']['done_med']} -> {xm['regular']['done_med']}")
     xmas_players = 20_000 * 0.5
-    print(f"  « 1 autre Limited garanti » : s'il venait du stock numéroté, {xmas_players:,.0f} joueurs de Noël (moitié de "
-          f"20 000) videraient un stock de 1 000 dès le 1er jour : il doit être un Limited d'ÉVÉNEMENT (non numéroté, "
-          f"lance-boules ou traîneau de Noël)".replace(",", " "))
-    check("L4b. le Limited garanti de Noël ne puise jamais dans un stock numéroté (sinon stock vide en un jour)",
-          xmas_players > max(STOCK.values()))
+    xmas_ratio = xmas_players / (20_000 * avg)
+    print(f"  « 1 autre Limited garanti » : un Limited de Noël, NON numéroté (DEC-106, 18:10 UTC, point 5). S'il était un "
+          f"Limited de coffre, {xmas_players:_.0f} joueurs de Noël en recevraient {xmas_ratio:.0f} fois plus en un jour "
+          f"que les coffres n'en donnent en un an : le Limited de coffre ne serait plus rare".replace("_", " "))
+    check("L4b. le Limited garanti de Noël n'est jamais un Limited de coffre (sinon un jour de Noël en distribue plus "
+          "qu'une année de coffres)", xmas_ratio > 1, f"x{xmas_ratio:.0f}")
 
     print("\n=== Contrôles ===")
     ok = sum(1 for c in checks if c[0])

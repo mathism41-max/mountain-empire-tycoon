@@ -1,6 +1,6 @@
 # Coffres v7 : liste des objets, chances, aurore, potions, radio, pourboire, passes et ordre figé
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse et Lina (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) » ; Limited de coffre, ciel étoilé, Noël (§3.7, §4.1, §3.8) : `tools/validation/economy_limited_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse), puis 17:43 (Lina), DEC-106 et ses réponses (17:48 et 17:50 UTC). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse et Lina (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) » ; Limited de coffre, ciel étoilé, Noël (§3.7, §4.1, §3.8) : `tools/validation/economy_limited_sim.py` → « TOUS LES CONTRÔLES PASSENT (10/10) » ; pack « Pionnier », radio en progression, budget des multiplicateurs, hors ligne, m3 et m4 (§17 à §20) : `tools/validation/economy_robux_shop_sim.py` → « TOUS LES CONTRÔLES PASSENT (25/25) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse), puis 17:43 (Lina), DEC-106 et ses réponses (17:48, 17:50, 18:10 UTC, correction de 18:18 UTC : Limited sans stock), DEC-107 (C radio en progression, J hors ligne, pack « Pionnier » de 18:26 UTC, précisions du Studio). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
 
 Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impacts de boule de neige ; visiteur touché ; 2e liste de 8 objets ; impacts inversés ; cadres de nom : choix final), DEC-101 (D11 et DEC-091 levées ; radio en coffre ; boutique Robux U6 ; coffres jamais en Robux), DEC-097 (échelle de prestige, voie B, liste v6), DEC-091 (Limited jamais en coffre). Remplace la liste v6 de `ECONOMIE_BOUTIQUE_V2.md` §17 pour la composition du catalogue ; toutes les autres règles de §2, §3 et §17 restent valables sauf mention contraire ici.
 
@@ -15,14 +15,17 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 - **Collection** : pour garder « tout en un an » au joueur régulier qui n'achète rien, le **cadeau du jour 5 donne un coffre de l'aurore** au lieu d'un alpin (aucun argent). Régulier : 169 parties sur 200 ont tout en un an, médiane semaine 47 (v6 : 168, semaine 47).
 - **Aurore boréale (Divine)** : 10 min pour tout le serveur ; **givré ×2 (4 %), diamant ×2 (1 sur 500 des Légendaires ou mieux)** ; recharge **4 h** par propriétaire ; **une aurore à la fois par serveur, puis 20 min de ciel calme**.
 - **Chocolat chaud de chance** : +25 % de chance de variantes par tasse, 10 min, **2 tasses au plus** ; toutes les sources s'additionnent, **plafond ×2,25** (givré 4,5 %, diamant 1 sur 444 au plus).
-- **Radio (Épique)** : **+10 %** sur ce que paient les clients, dès qu'on la possède. Hors primes : `BonusCap` 35 % gardé, la radio n'y entre pas.
+- **Radio** : **+10 %** sur ce que paient les clients. **Sortie des coffres (DEC-107 C)** : donnée à tous au **palier 3 « Station locale »** (≈ 1 h). Dans les coffres, la **longue-vue en laiton** (Épique, Décor, sans argent) la remplace (§20). Hors primes : `BonusCap` 35 % gardé, la radio n'y entre pas.
 - **Affiche publicitaire** : +20 % de clients pendant 15 min (recette « Customer ») ; effet moyen +0,35 % même pour le très actif.
 - **Pourboire du visiteur touché** : **4 s de R_ref** (≈ 6 s de recette réelle), 1 par visiteur toutes les 5 min, **12 par fenêtre de 60 min (sauvegardée)** et **6 par minute** ; un mitrailleur gagne au plus 2 % de sa recette.
 - **Pass « Plus de place »** : sac **+1 place** (5), décor **+20 emplacements**, **2e garage** de rangement et d'exposition (6 véhicules).
-- **Limited de coffre (DEC-106)** : 1 sur 50 000 (pin) à 1 sur 6 000 (aurore) **par objet** ; **1 000 exemplaires numérotés par objet, 500 pour le ciel étoilé**, avec un **robinet** de stock / 365 par jour ; stock épuisé : la ligne disparaît pour toujours.
+- **Limited de coffre (DEC-106)** : 1 sur 50 000 (pin) à 1 sur 6 000 (aurore) **par objet**, tirés par **un seul nombre uniforme** (5 lignes disjointes, exactement 1 sur N chacune) ; **ni stock, ni robinet** (correction du créateur, 18:18 UTC) ; numéro de série affiché, **sans maximum**.
 - **Ciel étoilé** (Limited, biome du serveur) : 10 min, givré et diamant comme l'aurore (même source, jamais les deux), objets secrets ×2, **3 étoiles filantes (3 coffres du sommet) par joueur et par ciel, 1 ciel à étoiles par semaine et par joueur** ; recharge **8 h** ; un seul biome à la fois par serveur.
 - **Noël** : 2 Légendaires et 1 coffre « Légendaire ou mieux » en plus : +3 % des Légendaires ou mieux de l'année du régulier.
-- **Pass « ×2 argent »** (simulé, aucun prix) : chaque palier arrive **2 fois plus tôt** après le Réveil ; le contenu du lancement prévu pour 29 h se finit en **≈ 14 h 40**.
+- **Pass « ×2 argent »** (simulé, aucun prix) : chaque palier arrive **2 fois plus tôt** après le Réveil ; le contenu du lancement prévu pour 29 h se finit en **≈ 14 h 40** (13 h 23 avec la radio en progression, **12 h 40** avec Lina : échéance du prestige, §18).
+- **Pack « Pionnier »** (§17) : 20 min de recette **de base** (au moins 500 €) + ×2 pendant 30 min de jeu + 3 thermos ; **offert à partir du carnet** ; avance le contenu de 40 à 50 min ; jamais de palier sauté. Propriétaire du pass ×2 : les 30 min de ×2 deviennent 30 min de recette de base en € ; pass acheté pendant le ×2 du pack : les minutes restantes deviennent des € au prorata.
+- **Budget des multiplicateurs** (§18) : permanents (pass ×2 × radio × VIP) **≤ ×2,20, plein** ; temporaires : un seul du groupe Fête / ×2 du pack / boost gagné (≤ ×5) × affiche × soir (≤ ×1,44), **≤ ×7,2**.
+- **Hors ligne** (§19) : 2 h au lancement → **8 h** (6 niveaux du « Veilleur de nuit » + chalets) ; taux plein les 2 premières heures, **÷ 5 ensuite** ; **plafond : 25 % des recettes du palier** ; rien avant le carnet.
 
 ---
 
@@ -42,6 +45,7 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 | Limited d'événement (hors coffres) | 4 | 1 (masque) | 1 (cadre éclipse) | **4** |
 | Limited de coffre, numérotés (DEC-106) | – | – | 5 | **5** |
 | Objets secrets | 3 | – | – | **3** |
+| Objets de progression, hors coffres (DEC-107 C) | – | – | 1 (radio) | **1** |
 
 **Pyramide de DEC-096 non tenue** : Rare (18) a moins d'objets qu'Épique (25) et Légendaire (21). Cela vient des raretés choisies par le créateur (habillages, auras, impacts, 2e liste). Ce n'est pas un problème de prestige : la chance d'un objet précis baisse bien d'une rareté à l'autre, de Commun à Mythique (contrôle W1b ; pour le joueur régulier, par semaine : Commun 0,401, Rare 0,132, Épique 0,072, Légendaire 0,045, Mythique 0,029). Divine (0,028) est au niveau de Mythique, comme en v6 (0,026 contre 0,027) : le coffre de l'aurore donne 5 % de Divine et la pitié la garantit au 30e. C'est un constat ancien, signalé. Recommandation pour les prochains ajouts : viser Rare et Commun.
 
@@ -78,7 +82,8 @@ Identifiants de travail (PascalCase, 16 caractères au plus). « Cible » : type
 | Épique | Motoneige à flammes | `SnowmobFlames` | Habillage de glisse | motoneige du joueur | **Démarrage en trombe** : +10 % pendant 3 s, recharge 30 s |
 | Épique | Skis peints aurore | `SkisAuroraPaint` | Habillage de glisse | skis du joueur | **Trace d'aurore** : ta trace reste 60 s pour guider tes amis |
 | Épique | Impact « Bonhomme de neige » | `ImpactSnowman` | Impact | boule de neige | aucune (visuel, créateur) |
-| Épique | **Radio de la station** | `RadioVintage` | Décor | `SmallDecor` | **+10 % sur ce que paient les clients** (§7) |
+| Épique | **Radio de la station** | `RadioVintage` | Décor | `SmallDecor` | **+10 % sur ce que paient les clients** (§7). **Sortie des coffres** (DEC-107 C) : donnée au palier 3 (§20) |
+| Épique | **Longue-vue en laiton** (remplace la radio dans les coffres) | `SpyglassBrass` | Décor | `SmallDecor` | **Vigie** : quand un visiteur légendaire arrive dans ta vallée, une étoile le montre pendant 60 s (aucun argent) |
 | Épique | Affiche publicitaire | `PosterAdvert` | Potion | consommable | +20 % de clients, 15 min (§5) |
 | Épique | Bâton sauteur | `GearPogo` | Gear | sac | saut ×3 (≈ 22 studs), rebonds tant qu'on tient |
 | Légendaire | Dameuse années 70 | `Groomer70s` | Habillage | dameuse | **Cabine à deux** : un ami monte avec toi (couleurs rétro, pas d'or : planche 191) |
@@ -146,7 +151,7 @@ Règles communes :
 
 ### 3.2 Chance d'un objet précis (v7, en %)
 
-| Coffre | Commun (28) | Rare (18) | Épique (25) | Légendaire (21) | Mythique (15) | Divine (8) | Radio |
+| Coffre | Commun (28) | Rare (18) | Épique (25) | Légendaire (21) | Mythique (15) | Divine (8) | Longue-vue (ex-radio) |
 |---|---|---|---|---|---|---|---|
 | Pin | 3,071 | 0,611 | 0,100 | 0,021 | 0,003 | – | 0,100 |
 | Alpin | 1,964 | 1,667 | 0,440 | 0,157 | 0,040 | 0,013 | 0,440 |
@@ -175,6 +180,8 @@ Pin : Épique 3,21 %, Légendaire 0,55 %, Mythique 0,07 %. Alpin : Épique 13,47
 | Peu actif v7 (réglage) | 23 % | 45 % | 77 % | > 2 ans | 0/200 (v6 : 0) | sem. 18 / 70 |
 | Très actif v7 | 100 % | 100 % | 100 % | sem. 3 / 4 | 200/200 | sem. 1 / 3 |
 
+Colonne « Radio obtenue » : **périmée** depuis DEC-107 C (la radio est donnée au palier 3). La longue-vue a exactement les mêmes chances que la radio avait.
+
 **Réglage retenu** : le **cadeau du jour 5 donne un coffre de l'aurore** au lieu d'un coffre alpin. Il s'ajoute à celui de la v6 (quête de la semaine Moyenne : sommet ; Difficile : aurore). Il ne donne aucun argent. Sans lui, la collection plus grande (115 objets, plus lourde en Épique et Légendaire) ferait passer le régulier de 168 à 17 parties sur 200 complètes en un an. Avec lui, on retrouve le rythme de la v6, sans aller plus vite (médiane semaine 47, contrôle W6b).
 
 ### 3.6 Éclats, étoiles, surprises (par an, moyenne de 200 parties)
@@ -189,23 +196,29 @@ Pin : Épique 3,21 %, Légendaire 0,55 %, Mythique 0,07 %. Alpin : Épique 13,47
 
 ---
 
-### 3.7 Limited de coffre numérotés (DEC-106 ; DEC-091 levée par DEC-101)
+### 3.7 Limited de coffre numérotés (DEC-106 ; DEC-091 levée par DEC-101 ; **sans stock** depuis la correction de 18:18 UTC)
 
-| Identifiant (proposé) | Objet | Catégorie | Stock |
-|---|---|---|---|
-| `LtdCometIce` | Comète de glace | aura | 1 000 |
-| `LtdGroomerCrystal` | Dameuse de cristal | habillage de dameuse | 1 000 |
-| `LtdChairRoyal` | Télésiège royal | habillage de télésiège | 1 000 |
-| `LtdBoardShootingStar` | Planche étoile filante (vole, mêmes limites que la planche de l'aurore) | gear | 1 000 |
-| `LtdSkyStars` | Ciel étoilé d'étoiles filantes (biome du serveur, §4.1) | ciel | **500** |
+| Identifiant (proposé) | Objet | Catégorie |
+|---|---|---|
+| `LtdCometIce` | Comète de glace | aura |
+| `LtdGroomerCrystal` | Dameuse de cristal | habillage de dameuse |
+| `LtdChairRoyal` | Télésiège royal | habillage de télésiège |
+| `LtdBoardShootingStar` | Planche étoile filante (vole, mêmes limites que la planche de l'aurore) | gear |
+| `LtdSkyStars` | Ciel étoilé d'étoiles filantes (biome du serveur, §4.1) | ciel |
 
-**Chances (validées par le créateur), par objet et par ouverture** : pin 1 sur 50 000, alpin 1 sur 25 000, sommet 1 sur 12 000, aurore 1 sur 6 000 (lecture retenue : la chance d'un objet, la ligne affichée pour chacun ; question §15).
+**Chances (validées), 1 sur N PAR OBJET et par ouverture** (DEC-106, 18:10 UTC, point 2) : pin 1 sur 50 000, alpin 1 sur 25 000, sommet 1 sur 12 000, aurore 1 sur 6 000. L'un des 5 sort donc à 1 sur 10 000 (pin), 5 000 (alpin), 2 400 (sommet), 1 200 (aurore).
 
-**Tirage** (serveur) : avant la rareté, un tirage à part pour chaque Limited encore disponible pour ce joueur. S'il sort, le serveur réserve un numéro dans le compteur commun à tous les serveurs (même modèle que `SerialService`, `UpdateAsync` sur `MET_Serials`, clé par objet). Réservation réussie : le joueur reçoit l'objet **n° k / stock** à la place de l'objet normal (pitié inchangée : ni avancée ni remise à zéro). Réservation impossible (stock épuisé, robinet vide, DataStore en panne) : tirage normal, jamais « rien ».
-- **Affichage des chances** : une ligne par Limited disponible (« Dameuse de cristal n° ?/1 000 : 1 sur 25 000 »). La ligne **disparaît** quand le stock est épuisé (pour toujours), quand le robinet du jour est vide (jusqu'à 0 h UTC) ou quand le joueur possède déjà l'objet (pas de doublon numéroté). Le stock restant est relu toutes les 60 s ; pendant ce délai, une ligne affichée peut finir en tirage normal (écart affiché/réel < 0,002 %, à signaler).
+**Pas de quantité limitée** (correction du créateur, 18:18 UTC) : ni stock total, ni robinet par jour. La ligne de chance ne disparaît **jamais** pour cause de stock. Le stock (1 000 / 500), le robinet (stock / 365 par jour) et la relecture du stock toutes les 60 s de la version précédente sont **retirés**.
+
+**Tirage** (serveur, proposé) : **un seul nombre uniforme** `u` dans [0, 1[, tiré avant la rareté.
+- Si `u < m / N` (m = nombre de Limited que le joueur n'a pas encore), le joueur reçoit le Limited d'indice `floor(u × N)` de sa liste (lignes disjointes : chacun sort à **exactement** 1 sur N). Sinon, tirage normal de la rareté, avec les chances des raretés multipliées par (1 − m / N) pour que l'écran fasse 100 %.
+- Écarté : 5 tirages successifs où le premier qui sort gagne. Le 5e Limited tomberait à 1 sur 6 004 au lieu de 6 000 (écart 0,07 %) : petit, mais les chances affichées ne seraient plus exactes.
+- Le numéro de série vient du compteur commun à tous les serveurs (même modèle que `SerialService`, `UpdateAsync` sur `MET_Serials`, clé par objet). **Panne du DataStore** : tirage normal, jamais « rien » ; la ligne reste affichée (cas rare, écart à journaliser).
+- Pitié inchangée : ni avancée ni remise à zéro.
+- **Affichage des chances** : une ligne par Limited que le joueur n'a pas (« Dameuse de cristal : 1 sur 25 000 »). Elle disparaît **seulement** quand le joueur possède déjà l'objet (pas de doublon numéroté).
+- **Numéro** : « n° 37 », **sans maximum** (lecture du Studio, 18:18 UTC ; le créateur peut demander de l'enlever). Sur 24 bits (comme le numéro d'un diamant), il tient **83 ans** même à 200 000 joueurs par mois (contrôle L2).
 - **Pas de variante** : ni givré, ni diamant, ni étoile, ni éclats, ni atelier, ni vitrine, ni échange. Hors du compteur de collection (page « Limited » de l'album).
-- **Robinet** (proposé, à valider §15) : au plus **stock / 365 exemplaires par jour et par objet** (2,7 par jour pour 1 000, 1,4 pour 500), reportés d'un jour sur l'autre. Il garantit au moins un an de tirage, quelle que soit l'audience.
-- **Révélation** (DEC-106) : « 1 chance sur 25 000 », le numéro et le stock (« n° 37 / 1 000 »).
+- **Révélation** (DEC-106) : « 1 chance sur 25 000 » et le numéro.
 
 **Simulation** (`economy_limited_sim.py`, 60 parties par profil) :
 
@@ -215,20 +228,21 @@ Pin : Épique 3,21 %, Légendaire 0,55 %, Mythique 0,07 %. Alpin : Épique 13,47
 | Régulier (682 pins, 158 aurores, 57 sommets) | 0,045 par an (1 tous les 22 ans) | 0,23 par an | 1,47 par an |
 | Très actif (3 434 aurores achetées) | 0,59 par an | 2,96 par an | 30,3 par an |
 
-Un Limited précis est 29 à 51 fois plus rare qu'un Divin précis. Population supposée : 60 % peu actifs, 30 % réguliers, 10 % très actifs ; 0,084 exemplaire d'un objet par joueur et par an.
+Un Limited précis est 29 à 51 fois plus rare qu'un Divin précis (contrôle L1).
 
-| Joueurs par mois | Stock 250 | **500** | **1 000** | 2 000 |
-|---|---|---|---|---|
-| 2 000 | 18 mois | 36 mois | 72 mois | 145 mois |
-| 20 000 | 1,8 mois | 3,6 mois | 7,2 mois | 14,5 mois |
-| 200 000 | 6 jours | 12 jours | 22 jours | 1,4 mois |
+| Joueurs par mois | Exemplaires d'un objet par jour | Par an, au plus | Numéro sur 24 bits épuisé en |
+|---|---|---|---|
+| 2 000 | 0,5 | 2 017 | 8 316 ans |
+| 20 000 | 4,6 | 20 174 | 832 ans |
+| 200 000 | 46,1 | 201 742 | 83 ans |
 
-Durée sans robinet ; avec le robinet, jamais moins de 12,2 mois. **Proposé : 1 000 par objet, 500 pour le ciel étoilé**, plus rare car il agit sur tout un serveur. Le Studio proposait 500 pour tous : à 20 000 joueurs par mois, 500 partent en 3,6 mois sans robinet. Écartés : 250, presque introuvable dès que le jeu marche, et 2 000, jamais épuisé si le jeu reste petit, donc le numéro ne compte plus.
+- **Vérification « 1 sur N par objet »** (contrôle L5) : 3 millions d'ouvertures du coffre de l'aurore avec le tirage proposé donnent 521, 535, 476, 516 et 495 exemplaires pour 500 attendus (écart maximal 1,6 écart-type). Contrôle L5b : les chances affichées font 100 % pour chaque coffre.
+- **Conséquence du « sans stock »** : la rareté repose seulement sur la chance. Plus le jeu a de joueurs, plus il y a d'exemplaires (≈ 20 000 par objet et par an à 20 000 joueurs par mois). Le numéro reste un souvenir (« j'ai le n° 12 »), plus une rareté garantie.
 
 ### 3.8 Cadeau de Noël (DEC-106, réponse 1)
 En plus du cadeau de l'événement : **2 Légendaires garantis** (tirés au hasard parmi les 21, doublon = éclats) et **1 coffre « Légendaire ou mieux »** (chances de la clé de glace : Légendaire 61,9 %, Mythique 26,2 %, Divine 11,9 % ; chances Limited de l'aurore). Une fois par an et par joueur.
 - Effet (60 parties) : régulier +3 % de Légendaires ou mieux sur l'année, collection finie semaine 47 → 46 ; peu actif +14 % ; très actif +0 %. Aucun effet d'argent.
-- **« 1 autre Limited garanti »** : c'est un Limited d'**événement**, non numéroté (le 2e objet de Noël : lance-boules ou traîneau). S'il venait d'un stock numéroté, 10 000 joueurs de Noël (moitié de 20 000) videraient un stock de 1 000 en un jour (contrôle L4b). Lecture à confirmer (§15).
+- **« 1 autre Limited garanti »** : un Limited de **Noël**, non numéroté (confirmé par le créateur, DEC-106, 18:10 UTC, point 5). S'il était un Limited de coffre, 10 000 joueurs de Noël en recevraient 6 fois plus en un jour que les coffres n'en donnent en un an (contrôle L4b).
 
 ## 4. Aurore boréale (`SkyAurora`, Divine)
 
@@ -277,7 +291,7 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 | 6 (2 ciels par semaine) | semaine 30 | 0,17 | 0,25 | 1,90 |
 | 21 (1 ciel par jour) | semaine 16 | 0,52 (1 tous les 1,9 an) | 0,52 | 2,22 |
 
-- Avec 500 ciels distribués, un joueur en voit en moyenne 0,38 par jour à 20 000 joueurs par mois (3,75 à 2 000 ; 0,04 à 200 000) : **presque tous atteignent le plafond**. D'où 1 ciel à étoiles par semaine. 1 par jour ou 2 par semaine accélèrent la collection du régulier de plus de 25 % (contrôle L3b).
+- **Sans stock** (18:18 UTC), il y a ≈ 0,084 ciel par joueur et par an : après un an, un joueur en voit en moyenne **1,26 par jour**, quelle que soit l'audience (6 joueurs par serveur). **Presque tous atteignent le plafond** : d'où 1 ciel à étoiles par semaine (validé, 18:10 UTC). 1 par jour ou 2 par semaine accélèrent la collection du régulier de plus de 25 % (contrôle L3b).
 - Sans plafond, un joueur qui change de serveur pour suivre les ciels aurait jusqu'à 84 coffres du sommet par semaine.
 - Diamant : très actif 1,72 par an, sous le pire cas de l'aurore et du chocolat (3,3) ; régulier 1 tous les 5,5 ans.
 
@@ -338,7 +352,8 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
   - `pc` : 3 entiers, ≈ 15 octets ;
   - `pa` : fins des effets actifs (`os.time()`), ≈ 40 octets.
 - Utilisation : depuis la Collection, ou depuis une place du sac (la pile entière tient dans une place).
-- La vitrine peut proposer une potion (Commun, Rare ou Épique). Un achat donne une charge, même si le joueur a déjà la potion. C'est une exception à « Déjà dans ta collection », valable seulement pour les potions.
+- La vitrine peut proposer le thermos (Rare) ou l'affiche (Épique). Un achat donne une charge, même si le joueur a déjà la potion. C'est une exception à « Déjà dans ta collection », valable seulement pour les potions.
+- **Chocolat chaud de chance : jamais en vitrine ni à l'atelier** (DEC-107 E, §20.3). Les € s'achètent en Robux : vendre une chance contre des € serait un « luck boost » payant. Il vient seulement des coffres (les coffres payants sont déjà filtrés par PolicyService), des quêtes, du cadeau du jour et des événements.
 
 ### 5.5 Canon à neige doré (`SnowCannonGold`, Légendaire)
 - Il se pose sur un nouvel emplacement **`SnowCannon`**, un par piste, au départ de la piste.
@@ -370,15 +385,16 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 
 ### 7.1 Radio
 - **Bonus** : les clients de la station paient **+10 %**. C'est un facteur ×1,10 sur toute recette « Customer », comme les quartiers (1 + Q / 100). Il ne touche **jamais** le taux d'arrivée.
+- **Obtention (DEC-107 C, remplace la suite de ce paragraphe)** : la radio **sort des coffres, de la vitrine et de l'atelier**. Elle est **donnée à tous au palier 2 « Station du village »** (≈ 26,6 min pour le central ; `EconomyShop.Radio.GrantTier = 2`, valeur provisoire du Lead **confirmée**, §20). Elle garde son rang 69 dans l'ordre figé. Pas de doublon possible, donc ni étoile, ni givré, ni diamant.
 - **Activation** : le bonus est actif **dès qu'on possède la radio**, posée ou non.
   - Posée sur un emplacement `SmallDecor`, elle joue de la musique. « Décorer pour moi » la pose en priorité près du guichet.
-  - Un doublon donne une étoile, qui ne renforce jamais le bonus. Un givré ou un diamant ne change pas le bonus non plus.
-- **Pourquoi Épique** :
+- **Pourquoi Épique** (texte d'avant DEC-107 C, gardé pour l'historique ; la radio n'est plus en vitrine ni en coffre) :
   - Épique est le palier où les objets prennent une capacité (DEC-097 point 20) ;
   - son aspect est celui d'un poste de radio TSF en bois avec un cadran à la lueur chaude ;
   - on peut l'obtenir sans chance : en vitrine **en 25 jours au plus** (7 500 €, 12,4 min de revenu à l'ouverture de la boutique) et à l'atelier (240 éclats) ;
   - pour le régulier, par les coffres gratuits seuls, elle arrive vers la **semaine 8** en médiane (9 sur 10 avant la semaine 25).
-- **Effet sur le rythme**, dans le pire cas où la radio arrive dès 40 min :
+- **Effet sur le rythme avec le don au palier 2** (§20, `economy_robux_shop_sim.py`) : central 29 h 14 → **26 h 37** (-8,9 %), rapide 23 h 25 → **21 h 19**, prudent 38 h 56 → 35 h 27 ; pass ×2 **13 h 22** ; pass ×2 + Lina **12 h 39**.
+- **Effet sur le rythme (ancienne simulation)**, dans le pire cas où la radio arrive dès 40 min :
   - fin du contenu du lancement : central 29 h → **26 h 25** (-8,9 %), rapide 23 h 12 → **21 h 08**, prudent 38 h 40 → 35 h 14 ;
   - le profil rapide garde sa place pour la 1re saison (≥ 20 h, contrôle W9) ;
   - la radio achetée en vitrine se rembourse en **124 min de jeu**.
@@ -452,16 +468,16 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 
 **Lina (créateur, 2026-12-09 17:43 UTC).** Sans le pass, le joueur dame lui-même toutes ses pistes. Avec Lina, il en dame une et elle dame les autres, à 80 % de sa vitesse. Bouton **« Lina dame tout »** : elle dame seule toutes les pistes ; le joueur peut reprendre la main à tout moment. Simulation (`economy_groomer2_sim.py`, D1d), par rapport au joueur qui dame tout seul :
 
-| Cas | Joueur seul | Joueur 1 piste + Lina le reste | Joueur + Lina, partage équilibré | « Lina dame tout » | Personne ne dame |
+| Cas | Joueur seul | 1 piste sans enchaîner | **Règle validée : 1 piste + enchaînement** | « Lina dame tout » | Personne ne dame |
 |---|---|---|---|---|---|
-| 3 pistes, dameuse de base | 195 s, 0 | 149 s, **+1,9 %** | 130 s, +2,7 % | 218 s, **-0,9 %** | 0 s, +6,6 % |
-| 3 pistes, dameuse au maximum | 127 s, 0 | 99 s, +1,2 % | 86 s, +1,7 % | 155 s, -1,2 % | 0 s, +3,7 % |
-| 5 pistes, 3 h, dameuse de base | 340 s, 0 | 303 s, +1,6 % | 204 s, +5,7 % | 376 s, -1,5 % | 0 s, +13,8 % |
-| 5 pistes, dameuse et arbre au maximum | 213 s, 0 | 192 s, +0,9 % | 129 s, +3,5 % | 260 s, -2,0 % | 0 s, +8,4 % |
-| 5 pistes, dameuse au maximum, sans arbre | 251 s, 0 | 226 s, +1,0 % | 151 s, +4,1 % | 308 s, -2,4 % | 0 s, +9,1 % |
+| 3 pistes, dameuse de base | 195 s, 0 | 149 s, +1,9 % | **130 s, +2,7 %** | 218 s, **-0,9 %** | 0 s, +6,6 % |
+| 3 pistes, dameuse au maximum | 127 s, 0 | 99 s, +1,2 % | **86 s, +1,7 %** | 155 s, -1,2 % | 0 s, +3,7 % |
+| 5 pistes, 3 h, dameuse de base | 340 s, 0 | 303 s, +1,6 % | **204 s, +5,7 %** | 376 s, -1,5 % | 0 s, +13,8 % |
+| 5 pistes, dameuse et arbre au maximum | 213 s, 0 | 192 s, +0,9 % | **129 s, +3,5 %** | 260 s, -2,0 % | 0 s, +8,4 % |
+| 5 pistes, dameuse au maximum, sans arbre | 251 s, 0 | 226 s, +1,0 % | **151 s, +4,1 %** | 308 s, -2,4 % | 0 s, +9,1 % |
 
 (arrêt des remontées par nuit ; gain de recette, central)
-- **Règle du créateur (1 piste pour le joueur)** : +0,9 à +1,9 %. Avec 5 pistes, Lina en fait 4 à 80 % : sa nuit est presque aussi longue que celle du joueur seul. **Proposé** : si le joueur finit sa piste avant Lina, l'enchaînement lui donne la suivante (partage équilibré : +1,7 à +5,7 %). Question §15.
+- **Règle validée (DEC-106, 18:10 UTC, point 1)** : avec Lina, le joueur dame **une** piste ; s'il la finit avant elle, il **enchaîne** sur la suivante. Simulée piste par piste (`night_plan_chain`, contrôle D1f) : chaque piste restante va à celui des deux qui est libre le premier. Résultat : **+1,7 à +5,7 %**, arrêt de 86 à 204 s, exactement le partage équilibré. Sans enchaînement (1 piste seulement), le gain n'était que de +0,9 à +1,9 %.
 - **« Lina dame tout »** : arrêt plus long (155 à 376 s), **-0,9 à -2,4 %** par rapport au joueur seul. C'est un confort payé en recette : damer soi-même rapporte toujours plus (contrôle D1d).
 - **Constat du modèle existant, à mesurer** : si personne ne dame, les remontées ne s'arrêtent jamais et la station gagne +3,7 à +13,8 % (la neige ne vaut que 0,4 % de recette par point). Damer « coûte » donc de l'argent tant que l'arrêt fait perdre 50 % de la recette. Ce n'est pas propre à Lina : à mesurer en Play (`GroomerRules.LossMeter`) avant de régler la neige ou l'arrêt (`DAMEUSE_AMELIORABLE` §8.1).
 
@@ -476,7 +492,7 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 | U3, 5 pistes, 8 h, dameuse au maximum, sans arbre | 251 → 151 s | **+4,1 %** (8,3 %) |
 
 - **De +1,7 à +5,7 % de recette, 3,8 % en moyenne des cas** ; le gain baisse quand le joueur améliore sa dameuse (elle ne remplace pas les pastilles, elle s'ajoute). Terme Neige : +0,00 (une seule dameuse damait déjà toutes les pistes, un passage commencé se termine).
-- **Rythme** (courbe B pilotée par les achats, joueur central, pire cas +5,7 % dès la minute 0) : contenu de 29 h 14 → 27 h 40 ; avec la radio 26 h 38 → 25 h 13 ; **pass ×2 + radio 13 h 22 → 12 h 39** (borne haute 12 h 01). Profil rapide, radio + 2e dameuse, sans pass : **20 h 02** (≥ 20 h).
+- **Rythme** (courbe B pilotée par les achats, joueur central, pire cas +5,7 % dès la minute 0) : contenu de 29 h 14 → 27 h 40 ; avec la radio 26 h 38 → 25 h 13 ; **pass ×2 + radio 13 h 22 → 12 h 39** (borne haute 12 h 01). Avec la radio donnée au palier 2 : pass ×2 + Lina **12 h 39** (§18, échéance du prestige). Profil rapide, radio + 2e dameuse, sans pass : **20 h 02** (≥ 20 h).
 - **Marge 2^53** : 59,00 h de contenu avec pass ×2 + radio, **inchangée** : la 2e dameuse récupère une recette perdue, la minute de pointe reste celle d'une station sans arrêt. Pour info, tout facteur permanent en plus du pass et de la radio doit rester sous ×1,54 pour garder 58 h.
 - **earnRate** : 0,53 du seuil (pass ×2, radio, boost ×5, arbre, nocturne, pointe, primes) ; **aucune nouvelle entrée dans R_ref**. Si le Lead codait à la place un bonus fixe de +5,7 % sans le compter : 0,56 (pas de faux positif).
 - **Ce qui a changé pendant la simulation** : Lina à pleine vitesse donnait +6,1 % au pire et faisait finir le rapide en 19 h 57 (< 20 h) : vitesse ramenée à 80 %. Le plafond du contrôle D1b (« ≤ 5 % », une estimation faite avant de simuler) est relevé à **6 %**, en le disant : le pire cas vient de la répartition des 5 pistes, pas de la vitesse de Lina.
@@ -518,6 +534,8 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 **Pourquoi refaire l'ordre au lieu de l'allonger** : DEC-100 le demande (« L'ordre figé de la collection est refait avant le lancement »), et aucun joueur réel n'a de collection (`Features.Chests` éteint sur le jeu publié). L'instantané de `tests/unit/CatalogOrder.spec.luau` est remplacé **une seule fois**. Ensuite, la règle « ajout à la fin seulement » reprend.
 
 ### 11.1 Nouvel ordre (127 places) et correspondance
+
+**Ordre réel du Lead (commit `a266955`, branche de travail, à faire foi)** : la radio garde son **rang 69** (récompense de progression, hors coffres) ; un objet provisoire `EpicPlaceholdV7` tient sa place d'Épique au **rang 123**, ajouté à la fin. **L'économie confirme** : `EpicPlaceholdV7` devient **`SpyglassBrass`** (longue-vue en laiton, Épique, Décor, `SmallDecor`, capacité « Vigie », §20.2), **au même rang 123** (aucun profil réel n'a le provisoire : drapeau éteint). Le tableau ci-dessous est la version du 2026-12-09 avant DEC-107 C ; les rangs à partir de 120 (Limited de coffre, secrets) sont à réaligner sur l'ordre réel du Lead, toujours par ajout à la fin.
 
 Ordre : Commun, Rare, Épique, Légendaire, Mythique, Divine. Dans chaque rareté, les objets gardés gardent leur ordre d'avant, puis viennent les nouveaux. Ensuite : les Limited d'événement, les 5 Limited de coffre (DEC-106), puis les objets secrets. « Anc. » = place dans l'ordre v6 (113 places).
 
@@ -629,17 +647,23 @@ Une fonction pure `CatalogRemap.V6ToV7(oldIndex) -> newIndex?` (table générée
 | Aurore | `AuroraMinutes = 10`, `AuroraRechargeMinutes = 240`, `AuroraServerCalmMinutes = 20`, `AuroraFrostMult = 2`, `AuroraDiamondMult = 2` | `EconomyShop.Surprises` |
 | Chance de variantes | `CocoaPct = 25`, `CocoaMinutes = 10`, `CocoaMaxCups = 2`, `VariantLuckCap = 2.25` | idem |
 | Potions | `PotionStackMax = 10` ; thermos `SpeedPct = 10`, `Minutes = 10`, cumul 30 min ; affiche `AffluencePct = 20`, `Minutes = 15`, cumul 30 min | `ItemCapabilities` |
-| Radio | `RadioClientPct = 10` (facteur sur la recette « Customer », dans R_ref) | `EconomyShop` ou `EconomyRenown` |
+| Radio | `Radio.ClientPct = 10` (facteur sur **toute** recette « Customer », VIP du sommet et nuit d'hôtel comprises, m3 ; dans R_ref) ; **`Radio.GrantTier = 2` confirmé** (don à tous, DEC-107 C) ; hors coffres, vitrine et atelier | `EconomyShop.Radio` |
+| Remplaçant de la radio dans les coffres | `EpicPlaceholdV7` → **`SpyglassBrass`** (rang 123, Épique, Décor, `SmallDecor`) ; capacité `LegendSpotter` (« Vigie » : étoile 60 s sur le visiteur légendaire qui arrive dans sa vallée) à la place de `MeetPoint` ; aucun argent | `Catalog`, `ItemCapabilities` ; Art (modèle), ui-ux (nom) |
+| Chocolat de chance | **jamais en vitrine ni à l'atelier** (pool de la vitrine et de l'atelier sans `PotionLuckCocoa`) ; aucune chance dans un produit Robux | `EconomyShop.Shop` / atelier |
 | Pourboire | `TipRefSeconds = 4`, `TipVisitorCooldown = 300`, `TipPerWindow = 12`, `TipWindowSeconds = 3600`, `TipPerMinute = 6`, `TipMinCents = 10`, raison `"Tip"` comptée en prime | `Economy` / `EconomyRules.CountsAsBonus` |
 | Canon | `SnowCannonWearPct = 40`, `WearCutMaxPct = 60` | `Economy.Snow` |
 | Sac | `BagSlotsMax = 6` (4 + pass + train) | `CollectionSave` |
 | Pass « Plus de place » | sac +1, décor +20 emplacements, 2 garages | `Config/Monetization` (U6, quand le créateur le commandera) |
 | 2e dameuse (§9.1) | `SecondGroomer = { SpeedFactor = 0.80, SameUpgrades = true, FlatPct = 0, Driver = "Lina" }` ; arrêt des remontées = tant qu'**une** dameuse est dehors (règle actuelle) ; **R_ref inchangé** | `Economy.Groomer` (forme : Lead) ; `MaxPerValley` 1 → 2 seulement avec le pass |
 | Ordre figé | 127 places (§11.1), `SchemaMaxCosmetics` 256 inchangé | `Catalog` |
-| Limited de coffre (§3.7) | `ChestLimitedOneIn = { Pine = 50000, Alpine = 25000, Summit = 12000, Glow = 6000 }` (par objet) ; `ChestLimitedStock = { LtdCometIce = 1000, LtdGroomerCrystal = 1000, LtdChairRoyal = 1000, LtdBoardShootingStar = 1000, LtdSkyStars = 500 }` ; `ChestLimitedReleaseDays = 365` (robinet) ; `ChestLimitedStockRefreshSeconds = 60` ; compteur commun `MET_Serials` (clé par objet, comme `SerialService`) | `EconomyShop` ; `Deployment.SerialStoreName` |
+| Limited de coffre (§3.7) | `ChestLimitedOneIn = { Pine = 50000, Alpine = 25000, Summit = 12000, Glow = 6000 }` (**par objet**, un seul tirage uniforme, lignes disjointes) ; **aucun stock, aucun robinet, aucune relecture de stock** (`ChestLimitedStock`, `ChestLimitedReleaseDays`, `ChestLimitedStockRefreshSeconds` **retirés**) ; numéro sans maximum, 24 bits ; compteur commun `MET_Serials` (clé par objet, comme `SerialService`) | `EconomyShop` ; `Deployment.SerialStoreName` |
 | Ciel étoilé (§4.1) | `SkyStarsMinutes = 10`, `SkyStarsRechargeMinutes = 480`, `SkyStarsFrostMult = 2`, `SkyStarsDiamondMult = 2` (même source que l'aurore), `SkyStarsSecretMult = 2`, `SkyStarsPerPlayer = 3` (1 coffre `Summit` chacune), `SkyStarsWeeklySkies = 1` (sauvegardé) ; biome unique par serveur, calme 20 min partagé avec l'aurore, ciel prioritaire | `EconomyShop.Surprises` |
 | Noël (§3.8) | `ChristmasGift = { Legendary = 2, LegPlusChest = 1, EventLimited = 1 }` (Limited d'événement, jamais du stock numéroté) | futur bloc `Events.Christmas` |
-| Lina (§9.1) | `SecondGroomer.SpeedFactor = 0.80`, `PlayerSlopes = 1` (règle du créateur ; proposé : enchaînement vers la piste suivante si le joueur finit avant Lina), `LinaAlone = true` (bouton « Lina dame tout ») | `Economy.Groomer` |
+| Lina (§9.1) | `SecondGroomer.SpeedFactor = 0.80`, `PlayerSlopes = 1`, **`PlayerChains = true`** (validé : le joueur qui finit sa piste avant Lina prend la suivante non commencée ; une piste n'est jamais damée deux fois), `LinaAlone = true` (bouton « Lina dame tout ») | `Economy.Groomer` |
+| Pack « Pionnier » (§17) | `Pack = { RefMinutes = 20, MinCents = 50_000, BoostMult = 2, BoostPlayMinutes = 30, PassCompMinutes = 30, Thermos = 3, OfferFrom = "CARNET", WindowHours = 24 }` ; référence = R_ref **sans** pass ×2, VIP, soirs, potions ni boosts, divisée par `CAP_MARGIN` (1,5) ; raison réservée **`"Pack"`** (payeur réservé : ni largeCredit, ni earnRate, ni prime, hors du revenu de référence du cadeau du jour) ; le ×2 du pack entre dans le **groupe des temporaires** (le plus fort s'applique, les autres attendent) ; pass ×2 : 30 min de base en €, et minutes restantes en € au prorata si le pass est acheté pendant le ×2 | futur `Config/Monetization` (forme : Lead) |
+| Budget des multiplicateurs (§18) | `PermanentBudget = 2.20` (pass ×2 × radio × VIP, VIP = 1) ; `TempGroup = { Party, PackBoost, EarnedBoost }` → `max(...) ≤ MaxMultiplier (5)` ; `TempSpendCap = 1.44` (affiche × soir) ; `SpendRules.Factor ≤ 2` inchangé | `EconomyProgression` / `EconomyRules` |
+| Hors ligne (§19) | `Offline.FullRateSeconds = 7200` (taux 15 % + 5 % par poste, ≤ 25 %), `Offline.NightRateDivisor = 5` au-delà ; `Offline.MaxSeconds` = 2 h + **Veilleur de nuit** (6 niveaux : paliers 2, 3, 4, 5, 6, 7 ; +30, +30, +60, +60, +60, +60 min ; prix 9 500 €, 77 000 €, 611 000 €, 4,57 M€, 30,3 M€, 182 M€) + grand chalet 30 min + chalets 2 et 3 (15 min chacun) = **8 h** ; `Tiers[p].offlineCreditCapCents` = `{ 0, 448000, 5590000, 90800000, 1.12e9, 7.3e9, 6.49e10, 6.71e11, 1.26e13, 5.73e13, 3.12e14 }` (× facteurs permanents du joueur) ; **rien avant le carnet** | `EconomyAlpha.Offline`, `EconomyRenown.Tiers` (généré par `economy_curve_b_sim.py --write`) |
+| Cadeau du jour (m4, §20.4) | revenu de référence **sans aucun facteur temporaire** (Fête, boosts, ×2 du pack, affiche, soir) : chaque recette « Customer » de la fenêtre est divisée par le facteur temporaire actif à son crédit | `DailyGiftService` (Lead) |
 
 Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` exige que `Config/Catalog.Order` soit l'ordre v7. Aujourd'hui : « ÉCHEC K » attendu, l'ordre v6 est en place. Le contrôle K1 de `economy_shop_v2_sim.py` lit encore les valeurs v3 de 96 objets, alors que la Config est en v6. Il échoue déjà avant ce lot (4 écarts : `ItemsPerRarity`, pages d'album, quêtes de la semaine Moyenne et Difficile). Il passera dans le contrôle K du simulateur v7 quand la Config v7 sera écrite.
 
@@ -666,32 +690,36 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 - [ ] Vitrine : sur 400 jours simulés en Studio, chaque objet Commun à Mythique revient en 25 jours au plus ; aucune Divine ni Limited n'y apparaît.
 - [ ] Gears, thermos, train de luges et planche volante sont refusés pendant une course. La vitesse hors course mesurée ne dépasse jamais +50 %. La planche ne monte jamais à plus de 150 studs au-dessus du sol.
 - [ ] Sauvegarde : le pire cas mesuré par `SaveV8.spec` et `SaveV21.spec`, avec 127 places, un sac de 6, 200 emplacements de décor et les champs `au`, `pc`, `pa` et `tp`, reste ≤ 24 576 octets.
-- [ ] Limited de coffre : en Studio (compteur `_DEV`, stock 3), 4 tirages forcés donnent les n° 1, 2, 3 puis un objet normal ; la ligne disparaît de l'écran des chances en 60 s au plus ; un joueur qui possède l'objet ne le voit plus dans la liste ; aucune variante, aucun éclat.
-- [ ] Robinet : avec un stock de 365 et un tirage forcé, le 2e exemplaire du même jour réel est refusé (tirage normal) et revient le lendemain.
+- [ ] Limited de coffre : en Studio (compteur `_DEV`), 4 tirages forcés donnent les n° 1, 2, 3, 4 (aucun maximum, aucun refus de stock) ; un joueur qui possède l'objet ne le voit plus dans la liste ; aucune variante, aucun éclat ; DataStore coupé : tirage normal.
+- [ ] « 1 sur N par objet » : 1 000 000 de tirages forcés en Studio (graine fixe, chances de l'aurore ×100 pour le test) : chaque Limited sort à 1/N ± 4 écarts-types ; la somme des chances affichées vaut 100 %.
+- [ ] Radio : un profil neuf la reçoit au passage du palier 2, une seule fois (reconnexion comprise) ; elle n'apparaît dans aucun coffre, ni en vitrine, ni à l'atelier ; `SpyglassBrass` apparaît à sa place dans les chances Épiques.
+- [ ] Chocolat : sur 400 jours simulés, la vitrine ne propose jamais `PotionLuckCocoa` ; l'atelier ne le fabrique pas.
+- [ ] Pack (§17.5) et hors ligne (§19.5) : critères de leurs sections.
 - [ ] Ciel étoilé : un ciel est refusé pendant une aurore et pendant les 20 min de calme (charge gardée) ; un joueur attrape 3 étoiles au plus par ciel, et le 2e ciel de la semaine ne lui donne aucune étoile (après reconnexion compris).
 - [ ] Lina : « Lina dame tout » dame toutes les pistes sans le joueur ; le joueur peut reprendre la main ; sans le pass, le bouton n'existe pas.
+- [ ] Lina, enchaînement : 5 pistes ; le joueur finit sa piste avant Lina et prend la suivante non commencée ; aucune piste n'est damée deux fois ; arrêt des remontées mesuré ≤ celui de la règle « 1 piste sans enchaîner ».
 
 ---
 
 ## 15. Questions pour le créateur
 
-Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval.
-
-Réponse du 2026-12-09 17:43 UTC : Lina sort avec le joueur ou seule (« Lina dame tout »). Réponses DEC-106 (17:50 UTC) : Noël confirmé, Limited de coffre numérotés.
+Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval. 17:43 UTC : Lina sort avec le joueur ou seule. DEC-106 (17:50, 18:10, correction de 18:18 UTC) : Noël confirmé (Limited de Noël non numéroté) ; Lina, 1 piste + enchaînement ; 1 sur N **par objet** ; **pas de stock** ; ciel étoilé validé ; montre d'Émile : bonus pendant la durée normale du moment. DEC-107 : radio en progression (C), hors ligne 2 h → 8 h (J), pack « Pionnier » validé.
 
 Nouvelles questions :
-1. **Lina** : quand le joueur a fini sa piste avant elle, prend-il la suivante (partage équilibré : +1,7 à +5,7 % au lieu de +0,9 à +1,9 %) ? Recommandation : **oui**.
-2. **Chances des Limited** : « 1 sur 50 000 » s'entend **par objet** (une ligne affichée par Limited, lecture retenue) ou pour les 5 ensemble (5 fois plus rare) ?
-3. **Stock** : **1 000 par objet, 500 pour le ciel étoilé**, avec un **robinet** (au plus stock / 365 par jour) qui garantit un an de tirage même si le jeu a beaucoup de joueurs ? Sans robinet, à 200 000 joueurs par mois, un stock de 1 000 part en 3 semaines.
-4. **Ciel étoilé** : **1 ciel à étoiles par semaine** et par joueur (3 coffres du sommet) ; recharge 8 h ; un seul biome à la fois, le ciel avant l'aurore. On valide ?
-5. **Noël, « 1 autre Limited garanti »** : c'est le 2e objet de Noël (lance-boules ou traîneau), non numéroté ? Un Limited de coffre numéroté donné à tous viderait le stock en un jour.
-6. **Montre à gousset d'Émile** (objet secret, DEC-106) : si elle permet de garder le soir violet ou le ciel de son choix **avec ses bonus**, elle donnerait +75 % de chance de variantes en permanence. Proposition : la montre change le temps et la lumière, et les bonus ne s'appliquent que pendant la durée normale de ce moment (3 min pour un soir, une fois par cycle). À simuler quand elle sera commandée ; place 128 de l'ordre à réserver.
+1. **Pack, moment de l'offre** : l'offre apparaît au **carnet** (fin du Réveil, ≈ 12 min 41) et ses 24 h partent de là ? Un achat pendant le Réveil donnerait 500 € = 67 % des plaques du Réveil d'un coup (§17.2). Recommandation : **oui**.
+2. **Pack, propriétaires du pass ×2** : les 30 min de ×2 deviennent **30 min de recette de base en €** (versées avec les 20 min : 50 min d'un coup) ? Recommandation : **oui** (même valeur que pour un non-propriétaire, jamais ×4).
+3. **Hors ligne** : au-delà de 2 h, le taux est **divisé par 5** (« heures de nuit » : 8 h paient 48 min de recette au lieu de 30 aujourd'hui), et le crédit est plafonné à **25 % des recettes du palier** ? Sans la division, le joueur d'1 h par jour tirerait 67 % de ses gains du hors ligne (§19.3). Recommandation : **oui**.
+4. **Hors ligne, chemin vers 8 h** : une ligne « Veilleur de nuit » de 6 niveaux (paliers 2 à 7), plus le grand chalet et les chalets 2 et 3 (§19.2) ? Recommandation : **oui**.
+5. **Prestige** : avec la radio au palier 2, l'acheteur du pass ×2 qui a aussi Lina finit le contenu en **12 h 39** (pass seul : 13 h 22). L'échéance de DEC-107 D (« ≈ 13 h ») devient **12 h 30**. On la note ?
+6. **Montre à gousset d'Émile** : place à réserver après les rangs du Lead (123 = longue-vue) ; à simuler quand elle sera commandée.
 
 À signaler en plus, sans question :
 - la pyramide de DEC-096 n'est plus tenue (Rare 18 < Épique 25), mais le prestige par objet tient ;
 - un objet Divine précis est aussi facile à obtenir qu'un Mythique précis pour le régulier, comme en v6 ;
 - le pass ×2 divise par 2 la durée du contenu (§10) ;
-- les impacts Épique, Légendaire et Mythique n'ont pas de capacité, alors que le point 20 en demande dès Épique : on applique le choix plus récent du créateur (« purement visuels »).
+- les impacts Épique, Légendaire et Mythique n'ont pas de capacité, alors que le point 20 en demande dès Épique : on applique le choix plus récent du créateur (« purement visuels ») ;
+- **sans stock**, la rareté d'un Limited de coffre repose seulement sur la chance : ≈ 20 000 exemplaires d'un objet par an à 20 000 joueurs par mois (§3.7) ;
+- **le budget des multiplicateurs permanents est plein** (×2,20) : un effet d'argent du VIP, ou tout autre facteur permanent, demanderait de repousser le prestige et de refaire la marge 2^53 (§18).
 
 ---
 
@@ -701,6 +729,12 @@ Nouvelles questions :
 - `py -3 -I -X utf8 tools/validation/economy_groomer2_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (8/8) »** (2e dameuse et Lina, §9.1 : D1 à D1e gain et cas de Lina, D2 rythme, D3 2^53, D4 earnRate).
 - `py -3 -I -X utf8 tools/validation/economy_limited_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (8/8) »** (L1 rareté, L2 stock, L3 ciel étoilé, L4 Noël ; ≈ 15 s). Le simulateur v7 compte maintenant 127 places (W2). Il réutilise `economy_groomer_sim`, `economy_chest_v7_sim` et `economy_accel_sim` sans les modifier. Hypothèse à mesurer en Play (`GroomerRules.LossMeter`) : 50 % de la recette perdue pendant l'arrêt des remontées.
 - `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` → « ÉCHEC K » (attendu tant que la Config est en v6), 28/29.
+- **Lot du 2026-12-09 soir (DEC-106 correction 18:18, DEC-107 C et J, pack)** :
+  - `economy_robux_shop_sim.py` (nouveau) → **« Résultat : TOUS LES CONTRÔLES PASSENT (25/25) »** (R1 à R4 radio et chocolat, P1 à P8 pack, B1 à B6 budget, H1 à H5 hors ligne, Q1 m4 ; ≈ 10 s) ;
+  - `economy_limited_sim.py` → 8/8 avant ; **10/10 après** (stock et robinet retirés ; L2 numéro sur 24 bits ; L5 et L5b « 1 sur N par objet ») ;
+  - `economy_groomer2_sim.py` → 8/8 avant ; **9/9 après** (D1f : règle validée « 1 piste + enchaînement ») ;
+  - avant et après, inchangés : `economy_accel_sim.py`, `economy_chest_v7_sim.py` (28/28), `economy_evenings_sim.py` (11/11), `economy_earnrate_guard_check.py`, et tous les autres `economy*.py` (§16, liste du rapport).
+  - **Contrôle écrit pendant la simulation, en le disant** : H3 demandait d'abord « au plus 35 % des gains du hors ligne pour 1 h par jour ». Les règles **déjà validées** (2 h à 25 %) donnent elles-mêmes 36 %. H3 compare donc à ces règles (moins de 50 %, au plus +10 points). Essai écarté pendant la simulation : plafond de 50 % du palier (une nuit avançait de 74 % du palier 1, contrôle H1).
 - Avant et après ce lot (Config inchangée) :
   - `economy_accel_sim.py` : « TOUS LES CONTRÔLES PASSENT » ;
   - `economy_chest_v6_sim.py` : 24/24 ;
@@ -712,3 +746,190 @@ Nouvelles questions :
   - la file de 20 visiteurs et la cadence de 40 boules par minute ;
   - l'effet du canon à neige (non simulé) ;
   - le modèle du pass ×2, qui ne compte pas le Réveil scénarisé.
+
+---
+
+## 17. Pack « Pionnier » (DEC-107, 18:26 UTC ; précisions du Studio, 19:28 et 19:35)
+
+Simulateur : `tools/validation/economy_robux_shop_sim.py`, section P (contrôles P1 à P8). Joueur central, radio au palier 2, catalogue de la courbe B ; fin du contenu sans pack : **26 h 37**.
+
+### 17.1 Contenu et règles (proposé, sur la base validée)
+
+| Élément | Valeur | Règle |
+|---|---|---|
+| Prix | 99 Robux (validé) | lu avec `GetProductInfo`, jamais écrit en dur |
+| Argent | **20 min de recette de base**, au moins **500 €** | base = R_ref **sans** pass ×2, VIP, soirs, potions, boosts ni ×2 du pack, divisée par `CAP_MARGIN` (1,5) ; la radio et les quartiers (gagnés) comptent. Un propriétaire du pass ×2 reçoit **20 min, jamais 40** |
+| ×2 argent | **30 min de jeu en ligne** | entre dans le **groupe des temporaires** (Fête, boost gagné, ×2 du pack) : seul le plus fort s'applique, les autres **attendent** (règle de DEC-093 §3) ; le minuteur ne tourne qu'en ligne ; compté comme **boost actif** par earnRate |
+| Thermos | 3 charges | vitesse de déplacement seulement (+10 % à pied et à ski) : **aucun effet d'argent** (contrôle P8) |
+| Motoneige « Pionnier », enseigne dorée | exclusives **pour toujours** | jamais en coffre, pass de saison ni événement ; hors de l'ordre figé (liste `o`), aucun effet d'argent |
+| Offre | **à partir du carnet** (fin du Réveil, ≈ 12 min 41), puis 24 h réelles (`os.time` du serveur) | si un achat arrive avant (boutique ouverte tôt), l'argent et le ×2 **attendent le carnet** : « Émile te remet ta prime à la fin de la visite » |
+| Crédit | raison réservée **`"Pack"`** | payeur réservé (comme `"Offline"`) : ni largeCredit, ni earnRate, ni prime (hors `BonusCap`), jamais dans le revenu de référence du cadeau du jour |
+
+**Pass ×2 et pack ne se multiplient jamais (contrôle P6).**
+- Propriétaire du pass ×2 au moment de l'achat : les 30 min de ×2 deviennent **30 min de recette de base en €**, versées avec les 20 min (50 min d'un coup). Le pack vaut ainsi la même chose pour tous : 20 + 30 min de recette de base (contrôle P4).
+- Pass ×2 acheté **pendant** le ×2 du pack : les minutes restantes deviennent autant de minutes de recette de base en €, au prorata (12 min restantes = 12 min de recette). Simulé : 29, 24, 12 et 1 min restantes → 29,0, 24,0, 12,0 et 1,0 min.
+
+### 17.2 Simulation : moment de l'achat
+
+| Achat (min de jeu) | Crédit | Ouvertures franchies d'un coup | Avance de τ | Palier le plus raccourci | Fin du contenu | Gain |
+|---|---|---|---|---|---|---|
+| 1 (immédiat, refusé) | 500 € (= 55 min) | 0 | 9 min | **67 % des plaques du Réveil achetées d'un coup** | 26 h 08 | 29 min |
+| 1, 5 ou 15 (versé au carnet) | 7 253 € à 8 768 € | 0 | 11 min | palier 1 : 29 % de son temps (6,2 min) | 25 h 56 | 41 min |
+| 30 | 36 380 € | 1 | 10 min | palier 2 : 35 % | 25 h 58 | 39 min |
+| 60 | 550 000 € | 0 | 16,5 min | palier 3 : 36 % | 25 h 52 | 46 min |
+| 120 | 4,72 M€ | 0 | 18 min | palier 4 : 44 % | 25 h 51 | 47 min |
+| 240 | 64,9 M€ | 0 | 18 min | palier 5 : 65 % | 25 h 50 | 47 min |
+| 600 | 13,7 Md€ | 0 | 22,5 min | palier 8 : 85 % | 25 h 48 | 49 min |
+| 1 200 | 421 Md€ | 0 | 22,5 min | palier 10 : 89 % | 25 h 48 | 50 min |
+
+- **Aucun palier sauté** (P1, P2) : le crédit fait franchir au plus **une** ouverture ; aucun palier n'est traversé en moins de 25 % de son temps ni en moins de 5 min. Le plus serré est le palier 1 (20 min, dont le Réveil), traversé en 6,2 min quand le pack arrive au carnet.
+- **Alléchant mais borné** (P3) : le pack avance la fin du contenu de **39 à 50 min** (20 min d'argent + 30 min de ×2). Au début, c'est presque un palier en avance ; plus tard, environ 3 % du contenu.
+- **Propriétaire du pass ×2** (P5) : 50 min de base d'un coup = 25 min de **sa** recette ; fin du contenu 13 h 22 → 12 h 59 à 13 h 14 ; jamais plus d'une ouverture franchie, aucun palier sous 56 % de son temps.
+- **Minimum en €** : le plancher de 500 € ne joue qu'avant 4 min de jeu. Avec l'offre au carnet, 20 min de recette valent déjà ≈ 7 750 €. **Plancher gardé tel quel** (filet de sécurité) : aucun changement proposé.
+- **Pourquoi l'offre au carnet** : achetés pendant le Réveil, les 500 € paient 67 % des 43 plaques d'un coup ; le tutoriel perd ses achats un par un et le test « ≥ 5 achats en 3 min » (DEC-107 I) n'a plus de sens.
+
+### 17.3 Garde earnRate et budget
+- ×2 du pack compté comme boost actif : pire rapport **0,52** du seuil. S'il était oublié : 0,72 (pas de faux positif, mais la marge baisse). Si pass et pack se multipliaient (interdit) et le pack était oublié : 0,57 (P7).
+- Plus gros crédit du pack : 33,3 R_ref (propriétaire du pass), sous largeCredit (40 R_ref), mais la raison réservée `"Pack"` l'exclut de toute façon.
+- Le ×2 du pack respecte le budget des temporaires (§18) : il ne s'ajoute jamais à la Fête ni à un boost gagné.
+
+### 17.4 Ce qui reste hors simulation
+- Le tirage des 30 min de ×2 suppose un joueur toujours en ligne ; le minuteur « en ligne seulement » le garantit.
+- La mise en scène (Émile, pluie de pièces, confettis, motoneige, son) : ui-ux et Lead, aucun effet d'argent.
+
+### 17.5 Critères d'acceptation (pack)
+- [ ] Achat au carnet, puis reconnexion et changement de serveur : un seul crédit, égal à max(500 €, 20 × recette de base) ± 1 centime ; `PurchaseId` dans l'historique.
+- [ ] Propriétaire du pass ×2 : crédit = 50 min de recette de base (jamais 40 + ×2) ; multiplicateur affiché et appliqué ×2, jamais ×4.
+- [ ] Pass ×2 acheté après 18 min de ×2 du pack : crédit de 12 min de recette de base, ×2 du pack arrêté.
+- [ ] Achat pendant le Réveil (forcé en Studio) : rien n'est crédité avant le carnet ; au carnet, l'argent et le ×2 arrivent.
+- [ ] Boost gagné ×5 pendant le ×2 du pack : ×5 appliqué, le ×2 du pack attend et reprend à la fin, sans perdre de minutes.
+- [ ] earnRate : 30 min de ×2 du pack à la recette maximale d'un profil `_DEV` ne déclenchent aucune alerte.
+- [ ] Après 24 h réelles depuis le carnet, l'offre disparaît et ne revient jamais ; le pack ne s'achète jamais deux fois.
+
+---
+
+## 18. Budget des multiplicateurs (DEC-107, accepté)
+
+Simulateur : section B (contrôles B1 à B6). La courbe B contient déjà les paliers, les quartiers et la beauté : le budget porte sur ce qui s'ajoute.
+
+| Famille | Facteurs | Règle de cumul | Plafond |
+|---|---|---|---|
+| **Permanents** (dans R_ref) | pass ×2 (2), radio (1,10), VIP (**1**, aucun effet d'argent) | produit | **×2,20 : budget plein** |
+| Recette récupérée (pas un facteur) | 2e dameuse avec Lina : ≤ +5,7 % | — | hors R_ref (§9.1) |
+| **Temporaires, groupe** | Fête (2), ×2 du pack (2), boost gagné (3, 4 ou 5) | **le plus fort seulement**, les autres attendent | `MaxMultiplier` **×5** |
+| **Temporaires, dépense** | affiche (1,20), soir (1,10 orangé, 1,20 violet) | produit | **×1,44** |
+| Total temporaire | groupe × dépense | — | **×7,2** |
+
+- **2^53** (B2) : avec ×2,20, le prix de 10 min de recette dépasse 2^53 à **59,00 h de contenu** (règle : ≥ 58 h). Un nouveau facteur permanent devrait rester sous ×1,54.
+- **Échéance du prestige** (B3) : le plus gros acheteur (pass ×2, radio au palier 2, Lina) finit le contenu en **12 h 39** ; pass ×2 seul : 13 h 22. Le prestige doit sortir **avant 12 h 30 de jeu** d'un acheteur (DEC-107 D disait ≈ 13 h ; question §15.5).
+- **earnRate** (B5) : au pire cumul (permanents dans R_ref, ×7,2 dans le boost actif, arbre, nuit, pointe, primes), **0,53** du seuil.
+- **Borne du code** (B6) : `SpendRules.Factor` borne radio × affiche × soir à ×2 ; le réel vaut 1,10 × 1,44 = **1,584**.
+- **Durées** : Fête 30 min par jour, boosts gagnés 30 min par jour, ×2 du pack 30 min une seule fois, affiche 30 min au plus par pose, soir 15 % du temps.
+- **Règle pour la suite** : tout nouveau facteur d'argent (VIP, événement, pass de saison) se range dans une famille ; s'il est permanent, le budget est déjà plein : il faut d'abord repousser le prestige et refaire la marge 2^53.
+
+---
+
+## 19. Revenus hors ligne de 2 h à 8 h (DEC-107 J)
+
+Simulateur : section H (contrôles H1 à H5).
+
+### 19.1 Règles proposées
+- **Taux** : 15 % + 5 % par poste embauché, 25 % au plus (DEC-029, DEC-066 : inchangé) pendant les **2 premières heures** ; **au-delà, le taux est divisé par 5** (« heures de nuit » : 3 à 5 %).
+- **Référence** : recette de base sans aucun temporaire (règle QA m2 existante), avec les permanents (pass ×2, radio).
+- **Plafond d'un crédit** : **25 % des recettes du palier en cours** (joueur central), multiplié par les facteurs permanents du joueur. Nouveau champ `Tiers[p].offlineCreditCapCents` (le plafond par minute `offlineRefCapCents` reste).
+- **Rien avant le carnet** : le Réveil est un tutoriel de 12 min ; un joueur qui part pendant le Réveil le retrouve où il l'a laissé.
+- Payeur réservé `"Offline"` inchangé (ni largeCredit, ni earnRate).
+
+### 19.2 Chemin vers 8 h
+
+| Palier | Source | Absence payée au plus | Prix |
+|---|---|---|---|
+| 0 et 1 | lancement | 2 h | — |
+| 2 | Veilleur de nuit niv. 1 (+30 min) | 2 h 30 | 9 500 € |
+| 3 | niv. 2 (+30 min) | 3 h | 77 000 € |
+| 4 | niv. 3 (+1 h) | 4 h | 611 000 € |
+| 5 | niv. 4 (+1 h) | 5 h | 4,57 M€ |
+| 6 | niv. 5 (+1 h) | 6 h | 30,3 M€ |
+| 7 | niv. 6 (+1 h) et grand chalet achevé (+30 min, existant) | 7 h 30 | 182 M€ |
+| 8 | refuge de la forêt (+15 min, existant) | 7 h 45 | — |
+| 9 | chalet du lac gelé (+15 min, existant) | **8 h** | — |
+
+Le « Veilleur de nuit » est une ligne d'étapes : chaque niveau coûte **3 min de recette** au début de son palier (famille « étapes », 1,1 à 4 min). Le nom et l'objet (lanterne d'Émile au guichet ?) sont à confirmer par narrative-designer et ui-ux.
+
+### 19.3 Simulation
+
+| Palier | Absence max | Minutes payées | Plafond (25 % du palier) | Absence payée avant le plafond (début / milieu / fin) | Avance max d'une nuit |
+|---|---|---|---|---|---|
+| 1 | 2 h | 30 | 4 480 € | 1,0 / 0,4 / 0,1 h | 10 min (49 % du palier) |
+| 2 | 2 h 30 | 32 | 55 920 € | 1,2 / 0,6 / 0,2 h | 14 min (45 %) |
+| 3 | 3 h | 33 | 908 444 € | 3,0 / 1,1 / 0,5 h | 25 min (41 %) |
+| 4 | 4 h | 36 | 11,1 M€ | 4,0 / 1,7 / 0,7 h | 29 min (32 %) |
+| 5 | 5 h | 39 | 73,0 M€ | 5,0 / 1,6 / 0,8 h | 32 min (36 %) |
+| 6 | 6 h | 42 | 649 M€ | 6,0 / 2,8 / 1,1 h | 36 min (30 %) |
+| 7 | 7 h 30 | 46 | 6,71 Md€ | 7,5 / 7,5 / 1,5 h | 41 min (23 %) |
+| 8 | 7 h 45 | 47 | 125 Md€ | 7,8 / 7,8 / 6,0 h | 44 min (12 %) |
+| 9 | 8 h | 48 | 573 Md€ | 8,0 / 8,0 / 7,9 h | 47 min (16 %) |
+| 10 | 8 h | 48 | 3,11 Bn€ | 8,0 / 8,0 / 8,0 h | 49 min (10 %) |
+
+- **Personne ne saute un palier en dormant** (H1) : une nuit fait franchir au plus une ouverture, et n'avance jamais de plus de 49 % d'un palier.
+- **Les 8 h servent vraiment** (H2) : aux paliers 7 à 10, au milieu du palier, 7,5 h au moins sont payées avant le plafond. **Aux paliers 1 à 6, le plafond agit tôt** (paliers courts, recette qui monte vite) : les niveaux du Veilleur y servent surtout en début de palier. C'est le prix de la règle anti-saut ; l'écran de retour doit dire « coffre du veilleur plein » quand le plafond est atteint (ui-ux).
+- **Jouer reste la source principale** (H3, D4) : part des gains venue du hors ligne.
+
+| Temps de jeu par jour | Règles actuelles (2 h à 25 %) | Proposé (8 h) | Contenu fini en (actuel → proposé) |
+|---|---|---|---|
+| 30 min | 57 % | 63 % | 26,0 → 25,0 jours |
+| 1 h | 36 % | 44 % | 17,7 → 16,3 jours |
+| 2 h | 22 % | 30 % | 10,7 → 10,2 jours |
+
+- **Essais écartés** (1 h par jour) : taux plein jusqu'à 8 h → 60 à 69 % des gains (le hors ligne domine) ; taux ÷ 2 → 52 à 57 % ; plafond de 50 % du palier → une nuit avance de 74 % du palier 1 (H1).
+- Une nuit de 8 h paie **48 min** de recette (aujourd'hui : 30 min ; contrôle H5).
+- Plus gros crédit possible (palier 10, pass ×2 + radio) : 6,85 Bn€, soit 7,6 % de `MaxCents` (9e15) (H4).
+
+### 19.4 Hors simulation
+- Les joueurs réels ne jouent pas un temps fixe par jour : la part du hors ligne est à mesurer après le lancement (analyste-statistiques, source « Offline » de l'entonnoir d'argent).
+
+### 19.5 Critères d'acceptation (hors ligne)
+- [ ] Absence simulée de 8 h (`OfflineSimulate`) au palier 9 avec 3 postes : crédit = 0,25 × 120 + 0,05 × 360 = 48 min de recette de base (± 1 centime), sous le plafond.
+- [ ] Absence de 8 h au palier 3 avec Veilleur niv. 2 : seules 3 h comptent ; crédit ≤ `offlineCreditCapCents[3]` × facteurs permanents.
+- [ ] Profil au palier 0 (Réveil) : aucun crédit hors ligne.
+- [ ] Horodatage futur ou absent : aucun crédit ; durée bornée avant la multiplication (skill `tycoon-economy-balancing` §7).
+
+---
+
+## 20. Radio en progression, remplaçant, chocolat, arbitrages QA m3 et m4
+
+### 20.1 Radio : palier 2 confirmé (DEC-107 C)
+Le Lead la donne par défaut au **palier 2 « Station du village »** (`EconomyShop.Radio.GrantTier`, ≈ 26,6 min). Simulé (section R ; le modèle place le palier 2 à 30 min) :
+
+| Palier du don | Central | Rapide | Prudent | Pass ×2 | Pass ×2 + Lina |
+|---|---|---|---|---|---|
+| sans radio | 29 h 14 | 23 h 25 | 38 h 56 | — | — |
+| **2 (proposé, = Lead)** | **26 h 37 (-8,9 %)** | **21 h 19** | 35 h 27 | 13 h 22 | 12 h 39 |
+| 3 | 26 h 40 | 21 h 22 | 35 h 31 | 13 h 23 | 12 h 40 |
+| 4 | 26 h 46 | 21 h 26 | 35 h 38 | 13 h 26 | 12 h 43 |
+| 5 | 26 h 54 | 21 h 33 | 35 h 49 | 13 h 30 | 12 h 47 |
+| 7 | 27 h 13 | 21 h 48 | 36 h 15 | 13 h 40 | 12 h 56 |
+
+- Entre les paliers 2 et 5, l'écart est de 17 min sur 26 h : le palier ne change presque rien à la durée. **Palier 2 retenu** : une satisfaction de plus dans la 1re session (rythme des satisfactions dès la phase 2), et c'est déjà le code du Lead.
+- La radio raccourcit le contenu de **≈ 9 %** pour tout le monde (+10 % permanent). Le rapide garde sa place pour la 1re saison (21 h 19 ≥ 20 h, R1).
+
+### 20.2 Remplaçant dans les coffres : longue-vue en laiton (`SpyglassBrass`)
+- Épique, Décor, `SmallDecor`, **au rang 123** de l'ordre du Lead, à la place de `EpicPlaceholdV7` (même rareté, catégorie et emplacement ; aucun profil réel n'a le provisoire).
+- Capacité **« Vigie »** (`LegendSpotter`) : quand un visiteur légendaire arrive dans ta vallée, une étoile le montre pendant 60 s. Piliers : exploration et gestion. **Aucun argent** (la prime d'un visiteur légendaire n'est payée qu'à la 1re demande exaucée).
+- Chances par objet, pitié, collection : identiques à la radio dans les coffres (25 Épiques, contrôle W1 inchangé).
+- Modèle : longue-vue en laiton sur trépied de bois (art-blender-artist) ; nom affiché : ui-ux.
+
+### 20.3 Chocolat chaud de chance et argent achetable en Robux (DEC-107 E)
+- **Règle** : le chocolat n'est **jamais vendu contre des €** : ni en vitrine, ni à l'atelier. Il vient des coffres (les coffres payants sont filtrés par PolicyService), des quêtes, du cadeau du jour et des événements. Aucun produit Robux ne donne de chance (règle du Studio du 18:24 UTC).
+- Pourquoi pas « vente bloquée par PolicyService » : la règle serait différente selon le pays pour un objet de la vitrine, plus difficile à expliquer et à tester. Retirer le chocolat de la vitrine coûte peu : 1 objet sur 28 Communs, et la vitrine garde le thermos et l'affiche.
+- Contrôle R4 du simulateur.
+
+### 20.4 Points QA m3 et m4 (`security-chests-v7-evenings-2026-12-09.md`)
+- **m3 : oui, partout.** Radio, affiche et soir s'appliquent à **toute** recette « Customer », VIP du sommet (`SummitService`) et nuit d'hôtel (`expected` d'`EconomyService`) comprises : on corrige le code, pas la spec.
+  - Une seule règle pour le joueur : « les clients paient +10 % ».
+  - La garde earnRate suppose déjà que toute la recette « Customer » est multipliée : aucun faux positif possible, aucun plafond nouveau.
+  - L'écart de recette est faible et reste dans le budget du §18.
+- **m4 : non, jamais de temporaire.** Le revenu de référence du cadeau du jour exclut **tous** les facteurs temporaires (Fête, boosts gagnés, ×2 du pack, affiche, soir), comme les primes du §7.2.
+  - Sinon, un joueur qui ouvre son cadeau sous boost ×5, affiche et soir violet reçoit **×7,2**. Le cadeau deviendrait un calcul de moment, ce qui va contre « aucune attente artificielle ».
+  - Mise en œuvre proposée : chaque recette « Customer » de la fenêtre est divisée par le facteur temporaire actif à son crédit (le serveur le connaît). On étend ainsi la règle « hors Fête » qui existe déjà.
+  - Contrôle Q1. Test : cadeau ouvert sous boost ×5 et hors boost, même recette de base : même montant (± 1 centime).

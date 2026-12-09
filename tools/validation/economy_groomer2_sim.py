@@ -89,6 +89,31 @@ def night_plan_one_plus_lina(lengths_q, m, tree_speed):
     return p1 + p2, max(c1, c2), pr1
 
 
+def night_plan_chain(lengths_q, m, tree_speed):
+    """Règle VALIDÉE (DEC-106, réponses de 18:10 UTC) : le joueur dame UNE piste (la 1re de l'ordre du serveur), Lina
+    (80 %) la suivante ; ensuite, chaque piste restante va à celui des deux qui est LIBRE le premier (le joueur qui
+    finit avant Lina enchaîne sur la suivante). Enchaînement en jeu, piste par piste, sans planification à l'avance."""
+    order = sorted(lengths_q, key=lambda x: (round(x[2], 2), -x[1]))
+    speed = m["speed"] * (1 + min(tree_speed, G.TREE_SPEED_CAP))
+    m2 = dict(m, speed=m["speed"] * AUTO_SPEED)
+    speeds = (speed, speed * AUTO_SPEED)
+    free_at, parts = [0.0, 0.0], [[], []]
+    for i, item in enumerate(order):
+        k = i if i < 2 else min((0, 1), key=lambda j: free_at[j])
+        parts[k].append(item)
+        free_at[k] += item[1] / speeds[k] + G.TRANSFER_S
+    plans, cabs, presses = [], [], 0
+    for k, part in enumerate(parts):
+        if not part:
+            cabs.append(0.0)
+            continue
+        p, c, pr = ONE(part, (m, m2)[k], tree_speed)
+        plans += p
+        cabs.append(c)
+        presses += pr
+    return plans, max(cabs), presses
+
+
 def night_plan_lina_alone(lengths_q, m, tree_speed):
     """Bouton « Lina dame tout » : Lina seule, à 80 %, toutes les pistes (enchaînement compris)."""
     m2 = dict(m, speed=m["speed"] * AUTO_SPEED, feats=set(m["feats"]) | {"Chain"})
@@ -168,10 +193,11 @@ def main():
     print("\n=== D1d. Lina (décision du créateur 2026-12-09 17:43 UTC) : arrêt des remontées et gain, par rapport au "
           "joueur qui dame tout seul ===")
     modes = (("joueur seul (sans le pass)", None),
-             ("joueur 1 piste + Lina le reste (règle du créateur)", night_plan_one_plus_lina),
+             ("joueur 1 piste + Lina le reste (sans enchaîner)", night_plan_one_plus_lina),
              ("joueur + Lina, partage équilibré (§9.1 v1)", night_plan_two),
              ("« Lina dame tout » (joueur absent)", night_plan_lina_alone),
-             ("personne ne dame", "none"))
+             ("personne ne dame", "none"),
+             ("RÈGLE VALIDÉE : 1 piste, enchaîne si avant Lina", night_plan_chain))
     lina = {}
     print(f"  {'cas':<50} " + " | ".join(f"{lab[:22]:>22}" for lab, _ in modes))
     for lab, tm, ss, m, tr in cases:
@@ -207,6 +233,16 @@ def main():
     check("D1e. le partage équilibré rapporte au moins autant que la règle « 1 piste pour le joueur » (le joueur qui "
           "finit avant Lina prend la piste suivante)",
           all(lina[(c[0], modes[2][0])][1] >= lina[(c[0], modes[1][0])][1] - 1e-9 for c in cases))
+    chain = [lina[(c[0], modes[5][0])] for c in cases]
+    print(f"  RÈGLE VALIDÉE (DEC-106, 18:10 UTC : 1 piste, enchaînement si le joueur finit avant Lina) : arrêt "
+          f"{min(x[0] for x in chain):.0f} à {max(x[0] for x in chain):.0f} s, gain {min(x[1] for x in chain):+.1%} à "
+          f"{max(x[1] for x in chain):+.1%} (pire cas utilisé pour D2 à D4 : partage équilibré, {gmax_c:+.1%})")
+    check("D1f. règle validée (1 piste + enchaînement) : rapporte au moins la règle « 1 piste » sans enchaîner, plus "
+          "que « Lina dame tout », et jamais plus que le pire cas utilisé pour le rythme, 2^53 et earnRate (D2 à D4)",
+          all(lina[(c[0], modes[5][0])][1] >= lina[(c[0], modes[1][0])][1] - 1e-9
+              and lina[(c[0], modes[5][0])][1] > lina[(c[0], modes[3][0])][1] for c in cases)
+          and max(x[1] for x in chain) <= gmax_c + 1e-9,
+          f"{min(x[1] for x in chain):+.1%} à {max(x[1] for x in chain):+.1%} ≤ {gmax_c:+.1%}")
 
     g = gmax_c  # pire cas central, appliqué dès la minute 0 (pass acheté au début ; en vrai : garage à 2 étoiles)
     gh = gmax_h
