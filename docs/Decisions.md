@@ -819,3 +819,17 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - Les 6 habillages d'installations, avec les raretés proposées par le Studio : panneaux gravés (Rare), sièges en bois rétro (Épique), sièges rouges (Épique), cabine à fresque (Épique), dameuse années 70 (Légendaire), dameuse dorée (Mythique).
 - **À revoir.** Les 4 impacts de boule de neige.
 - **Total.** 6 + 1 + 1 (train de luges) + 15 = 23 objets, autant que les 23 retirés.
+
+## DEC-101 — Boutique Robux : deux règles levées, premières offres retenues (2026-12-09 16:33 UTC, créateur)
+- **Règles levées par le créateur.**
+  1. D11 (DEC-012) n'interdit plus de vendre un multiplicateur. Un pass « ×2 argent », le plus vendu de Roblox, devient possible, ainsi que les bonus sur l'argent.
+  2. DEC-091 n'interdit plus les offres à durée limitée avec compte à rebours, ni les objets Limited achetables.
+- **Ce qui ne change pas.** Les coffres ne sont jamais vendus en Robux (DEC-097 point 14). Une offre minutée affiche un temps réel et non un temps de jeu (étude de l'Université de Sydney sur les achats trompeurs sur Roblox).
+- **Retenu pour la boutique Robux (U6).**
+  - Pass VIP : titre doré, tag de chat, belvédère VIP au sommet de la vallée.
+  - « Plus de place » : places de sac, emplacements de décor, 2e garage. À confirmer avec le créateur (« on changera de 3 choses »).
+  - Véhicules exclusifs, avec leurs habillages à débloquer par rareté.
+  - Pack de bienvenue : une seule fois par joueur, 24 h en temps réel, avec le paquet « Bundles » de Roblox.
+- **Radio.** C'est un objet de coffre, et non un achat Robux. Quand on l'obtient, elle augmente ce que les clients paient dans la station. C'est le premier objet de coffre qui touche l'argent ; l'économie (game-economy-designer) fixe la valeur avec les simulateurs.
+- **Reporté aux mises à jour.** Téléportation rapide, pass de saison, packs d'événement.
+- **À faire.** L'économie revoit le plafond des primes (`BonusCap` 35 %) et les documents qui citent D11 et DEC-091 comme interdits. Le Studio signale tout autre conflit au créateur.
