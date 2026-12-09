@@ -33,8 +33,8 @@
 --   CinematicRules.ValidReplayArgs(...): boolean                        -- Remote HintsReplay (aucun argument)
 --   CinematicRules.IsServerSeenId(id): boolean                          -- écrit par le serveur seulement (QA M2)
 --   CinematicRules.RoomFor(set, id, max): string?                       -- entrée à libérer pour un id serveur (QA m4)
---   CinematicRules.Forget(set, ids): number                             -- oublie `ids` (valeur 0, QA m8)
---   CinematicRules.IsSeenValue(value): boolean                          -- horodatage > 0
+--   CinematicRules.Forget(set, ids): number                             -- oublie `ids` (valeur Forgotten = -1, QA m8)
+--   CinematicRules.IsSeenValue(value): boolean                          -- SEULE lecture de « vu » : horodatage >= 0
 
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
 local FunnelRules = require(script.Parent.FunnelRules)
@@ -425,30 +425,35 @@ function CinematicRules.ValidReplayArgs(...: unknown): boolean
 end
 
 -- « Revoir les aides » : oublie dans `set` (modifié sur place) les seuls identifiants de `ids` ; rend le nombre oublié.
--- QA m8 : l'entrée n'est pas retirée mais passée à 0 (« oubliée, déjà mesurée ») : elle n'est plus publiée au client
+-- QA m8 : l'entrée n'est pas retirée mais passée à Forgotten (-1, « oubliée, déjà mesurée ») : plus publiée au client
 -- (EncodeSeen, IsSeenValue), et la mesure « une fois par joueur » (TelemetryService.HintEnded) ne la recompte pas, même
 -- après une reconnexion. Aucune place nouvelle prise dans l'ensemble.
 function CinematicRules.Forget(set: { [string]: any }, ids: { string }): number
 	local removed = 0
 	for _, id in ids do
 		if CinematicRules.IsSeenValue(set[id]) then
-			set[id] = 0
+			set[id] = CinematicRules.Forgotten
 			removed += 1
 		end
 	end
 	return removed
 end
 
--- Valeur d'une entrée qui compte comme « vu » : horodatage > 0 (0 = oublié par « Revoir les aides », nil = jamais vu).
+-- Revalidation QA 365a787 : l'oubli valait 0, mais 0 veut déjà dire « vu avant le suivi » (migration v4 -> v5 :
+-- Arrival = 0) ; ces profils auraient revu l'arrivée longue. L'oubli vaut donc -1 (PlayerData.sanitizeSeen l'accepte).
+CinematicRules.Forgotten = -1
+
+-- Valeur d'une entrée qui compte comme « vu » : horodatage >= 0 (0 = vu avant le suivi ; Forgotten = oublié par
+-- « Revoir les aides » ; nil = jamais vu). À utiliser PARTOUT où « vu » est lu côté serveur (profil).
 function CinematicRules.IsSeenValue(value: unknown): boolean
-	return typeof(value) == "number" and value > 0
+	return typeof(value) == "number" and (value :: number) >= 0
 end
 
 -- Attribut : identifiants triés, séparés par des virgules ("" si aucun).
 function CinematicRules.EncodeSeen(set: { [string]: any }): string
 	local ids: { string } = {}
 	for id, value in set do
-		if typeof(id) == "string" and value ~= 0 then -- 0 : aide oubliée (Forget), pas publiée
+		if typeof(id) == "string" and CinematicRules.IsSeenValue(value) then -- aide oubliée (Forget) : pas publiée
 			table.insert(ids, id)
 		end
 	end

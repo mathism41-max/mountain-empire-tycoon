@@ -91,7 +91,8 @@ local function onSeen(player: Player, id: unknown, ending: unknown)
 	local fresh = false
 	if not CinematicRules.IsSeenValue(previous) and (previous ~= nil or countOf(set) < Limits.SchemaMaxCinematics) then
 		set[key] = os.time()
-		-- QA m8 : une aide oubliée par « Revoir les aides » (valeur 0) a déjà été mesurée : pas de 2e HintEnded.
+		-- QA m8 : une aide oubliée par « Revoir les aides » (CinematicRules.Forgotten) a déjà été mesurée : pas de 2e
+		-- HintEnded.
 		fresh = previous == nil
 		publish(player, set)
 		PlayerDataService.MarkDirty(player)

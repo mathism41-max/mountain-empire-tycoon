@@ -1341,7 +1341,7 @@ Statut : **généré** (StyLua sur les fichiers modifiés, Rojo default et test,
 - **m5** (décision du Studio Director) : une seule apparence (guichet) seulement PENDANT l'accueil ; après sa fin, toutes, même pendant le Réveil (`WelcomeRules.LookOpen`, `LookService`).
 - **m6** : `UpgradeService.StepOptions` vide en quarantaine.
 - **m7** : `SettingsRules.Decode` lit un format plus récent (jusqu'à +8) : nos sections sans correction, queue inconnue gardée et réécrite par `Encode` tant que les réglages ne sont pas modifiés (table de queues à clés faibles).
-- **m8** : « Revoir les aides » passe l'entrée à 0 au lieu de la retirer (`CinematicRules.Forget`, `IsSeenValue`) : non publiée, jamais remesurée par `HintEnded`, même après une reconnexion.
+- **m8** : « Revoir les aides » passe l'entrée à `CinematicRules.Forgotten` (-1) au lieu de la retirer (`CinematicRules.Forget`) : non publiée, jamais remesurée par `HintEnded`, même après une reconnexion. Revalidation QA 365a787 (2026-12-10) : « vu » se lit PARTOUT avec `CinematicRules.IsSeenValue` (horodatage >= 0) : `HeritageLiftRules` (boulon serré), `WelcomeService` (fin de l'accueil, accusé), `TelemetryService` (arrivée vue), `CinematicService`, `EncodeSeen`. L'oubli valait d'abord 0, mais 0 veut déjà dire « vu avant le suivi » (migration v4 -> v5, `Arrival = 0`) : ces profils auraient revu l'arrivée longue ; `sanitizeSeen` accepte donc -1. Les oublis à 0 écrits en Studio entre b27b867 et ce correctif redeviennent « vus » (profils _DEV seulement). Test : `Assist.spec`.
 - Statut : **généré** (stylua, rojo build des deux projets ; specs non exécutées ; aucun Play).
 
 ## Correctifs QA de l'argent de l'accueil (docs/reports/qa-argent-accueil-2026-12-09.md, 2026-12-10)

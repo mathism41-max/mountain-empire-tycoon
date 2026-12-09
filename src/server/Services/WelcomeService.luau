@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local CinematicRules = require(Shared.Utilities.CinematicRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local HeritageCinematicConfig = require(Shared.Config.HeritageCinematic)
 local PadRules = require(Shared.Utilities.PadRules)
@@ -48,7 +49,7 @@ local function evaluate(player: Player)
 		state.over = WelcomeRules.IsOver({
 			awakening = PadRules.IsActive(data.onboarding),
 			playSeconds = playSeconds,
-			heritageSeenAt = if typeof(seenAt) == "number" then seenAt else nil,
+			heritageSeenAt = if CinematicRules.IsSeenValue(seenAt) then seenAt else nil,
 			sessionStartedAt = state.startedAt,
 			acked = state.acked,
 			now = os.time(),
@@ -91,7 +92,7 @@ function WelcomeService.Start()
 		-- l'émet déjà que dans ce cas, ceci protège en plus (état serveur seulement).
 		local profile = PlayerDataService.GetProfile(player)
 		local seenAt = if profile then (profile.Data :: any).cinematicsSeen[HeritageCinematicConfig.SeenId] else nil
-		if typeof(seenAt) == "number" and seenAt > 0 then
+		if CinematicRules.IsSeenValue(seenAt) then
 			state.acked = true
 			evaluate(player)
 		end

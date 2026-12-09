@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local CinematicRules = require(Shared.Utilities.CinematicRules)
+local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local Cinematics = require(Shared.Config.Cinematics)
 local ClientContract = require(Shared.Types.ClientContract)
 local Network = require(Shared.Types.Network)
@@ -53,10 +54,11 @@ return function(test: TestKit.TestFn)
 		Equal(CinematicRules.Forget(set, hints), 3)
 		Equal(set.Arrival, 1, "arrivée gardée")
 		Equal(set.Onboarding, 2, "prise en main gardée")
-		-- QA m8 : oubliée = valeur 0 (déjà mesurée), plus publiée ni comptée comme vue.
-		Equal(set.HintPad, 0)
-		Equal(set.HintSkillOpen, 0)
-		Equal(set.HintCapacity, 0)
+		-- QA m8 : oubliée = Forgotten (-1, déjà mesurée), plus publiée ni comptée comme vue.
+		Equal(CinematicRules.Forgotten, -1)
+		Equal(set.HintPad, CinematicRules.Forgotten)
+		Equal(set.HintSkillOpen, CinematicRules.Forgotten)
+		Equal(set.HintCapacity, CinematicRules.Forgotten)
 		True(not CinematicRules.IsSeenValue(set.HintPad))
 		True(CinematicRules.IsSeenValue(set.Arrival))
 		Equal(CinematicRules.EncodeSeen(set), "Arrival,Onboarding", "aides oubliées non publiées")
@@ -65,6 +67,35 @@ return function(test: TestKit.TestFn)
 			True(string.sub(id, 1, 4) == "Hint", `{id} : identifiant d'aide`)
 		end
 	end)
+
+	test(
+		"Revalidation QA 365a787 : « vu » se lit avec IsSeenValue partout ; 0 (vu avant le suivi) reste vu",
+		function()
+			Equal(CinematicRules.IsSeenValue(NOW), true, "horodatage")
+			Equal(CinematicRules.IsSeenValue(0), true, "migration v4 -> v5 : Arrival = 0, arrivée longue déjà vue")
+			Equal(CinematicRules.IsSeenValue(CinematicRules.Forgotten), false, "aide oubliée")
+			Equal(CinematicRules.IsSeenValue(nil), false, "jamais vue")
+			Equal(CinematicRules.IsSeenValue(0 / 0), false, "NaN")
+			Equal(CinematicRules.IsSeenValue("1"), false, "pas un nombre")
+			-- Ensemble migré (Arrival = 0) : l'arrivée reste publiée au client (sinon il rejouerait l'arrivée longue).
+			local migrated: { [string]: number } = { Arrival = 0, HintPad = 5 }
+			CinematicRules.Forget(migrated, { "HintPad" })
+			Equal(CinematicRules.EncodeSeen(migrated), "Arrival")
+			True(CinematicRules.DecodeSeen(CinematicRules.EncodeSeen(migrated)).Arrival ~= nil)
+			-- L'oubli survit à la sauvegarde (sanitizeSeen garde -1) et compte toujours comme « pas vu ».
+			local encoded = PlayerData.Encode(PlayerData.Default(NOW)) :: any
+			encoded.cinematicsSeen =
+				{ Arrival = 0, HintPad = CinematicRules.Forgotten, Heritage = CinematicRules.Forgotten }
+			local data = PlayerData.Migrate(encoded, NOW)
+			assert(data, "profil attendu")
+			Equal(data.cinematicsSeen.HintPad, CinematicRules.Forgotten, "oubli gardé (déjà mesuré)")
+			Equal(data.cinematicsSeen.Arrival, 0)
+			-- « Heritage » ou une aide à -1 ne termine ni la réparation ni l'accueil (HeritageLiftRules, WelcomeService).
+			Equal(HeritageLiftRules.IsRestored({ Heritage = CinematicRules.Forgotten }, { TBar6 = 1 }), false)
+			Equal(HeritageLiftRules.RepairPending({ Heritage = CinematicRules.Forgotten }, { TBar6 = 1 }), true)
+			Equal(HeritageLiftRules.IsRestored({ Heritage = 0 }, { TBar6 = 1 }), true, "0 = vu")
+		end
+	)
 
 	test("QA M2 / m4 : « Heritage » écrit par le serveur seulement, jamais bloqué par le plafond", function()
 		True(CinematicRules.IsServerSeenId("Heritage"))

@@ -30,6 +30,7 @@
 --   HeritageLiftRules.Boxes(frame, pylons?): { Box }        -- emprises au sol (contrôle des chevauchements, tests)
 --   HeritageLiftRules.PylonScale(extents): (number, number)  -- facteur d'échelle et hauteur du câble du pylône de l'Art
 
+local CinematicRules = require(script.Parent.CinematicRules)
 local HeritageCinematic = require(script.Parent.Parent.Config.HeritageCinematic)
 
 export type Frame = { bottom: Vector2, up: Vector2, right: Vector2, length: number, yaw: number }
@@ -92,7 +93,7 @@ local function repairPaid(pads: { [string]: any }?): boolean
 end
 
 local function boltDone(seen: { [string]: any }?): boolean
-	return typeof(seen) == "table" and (seen :: any)[HeritageLiftRules.SeenId] ~= nil
+	return typeof(seen) == "table" and CinematicRules.IsSeenValue((seen :: any)[HeritageLiftRules.SeenId])
 end
 
 -- Restauré : plaque 3/3 payée ET dernier boulon serré (« Heritage » vu). « Heritage » n'est écrit QUE par le serveur

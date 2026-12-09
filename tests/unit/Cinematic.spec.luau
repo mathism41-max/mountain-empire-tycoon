@@ -429,7 +429,8 @@ return function(test: TestKit.TestFn)
 	test("schéma v5 : cinématiques vues corrompues -> entrées invalides écartées, une correction", function()
 		local encoded = PlayerData.Encode(PlayerData.Default(NOW)) :: any
 		encoded.startingBalanceGranted = true
-		encoded.cinematicsSeen = { Arrival = -1, ["1bad"] = 5, Ok = 3, Frac = 1.5 }
+		-- -1 est l'oubli de « Revoir les aides » (CinematicRules.Forgotten) : -2 est invalide.
+		encoded.cinematicsSeen = { Arrival = -2, ["1bad"] = 5, Ok = 3, Frac = 1.5 }
 		local data, err, _, corrections = PlayerData.Migrate(encoded, NOW)
 		Nil(err)
 		assert(data, "profil attendu")

@@ -56,6 +56,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Analytics = require(Shared.Config.Analytics)
 local AnalyticsRules = require(Shared.Utilities.AnalyticsRules)
+local CinematicRules = require(Shared.Utilities.CinematicRules)
 local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -251,7 +252,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 			pads += 1
 		end
 		local fresh = FunnelRules.IsFreshProfile({
-			arrivalSeen = data.cinematicsSeen[Analytics.ArrivalCinematicId] ~= nil,
+			arrivalSeen = CinematicRules.IsSeenValue(data.cinematicsSeen[Analytics.ArrivalCinematicId]),
 			padsBought = pads,
 			awakening = data.onboarding.phase == "Awakening",
 		})

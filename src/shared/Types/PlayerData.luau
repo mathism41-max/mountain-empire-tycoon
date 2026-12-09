@@ -1150,7 +1150,8 @@ local function sanitizeSeen(value: unknown, corrections: { Correction }): SeenSe
 	local keys: { string } = {}
 	local invalid = 0
 	for key, seenAt in raw do
-		if isObjectiveKey(key) and isInteger(seenAt) and seenAt >= 0 and seenAt <= INT_MAX then
+		-- -1 : aide oubliée par « Revoir les aides » (CinematicRules.Forgotten, QA m8) ; 0 : vue avant le suivi (v5).
+		if isObjectiveKey(key) and isInteger(seenAt) and seenAt >= -1 and seenAt <= INT_MAX then
 			table.insert(keys, key)
 		else
 			invalid += 1
