@@ -19,6 +19,11 @@
 --   Legends      : visiteurs légendaires et Album des légendes (LegendService)
 --   Leaderboards : classements mondiaux (LeaderboardService, lot G6)
 --   Races        : descentes chronométrées (RaceService, lot G7 ; après les skis du joueur, DEC-089 point 3)
+-- Objets à utiliser (DEC-097 point 10 ; parties génériques gardées après le refus de la liste v5, 2026-12-09) :
+--   Snowballs    : boules de neige (boule à la main et lance-boules, Services/SnowballService, ECONOMIE_BOUTIQUE_V2
+--                  §16.5.6). Éteint : la Remote SnowballThrow est ignorée (refus "Disabled" compté), aucun trajet publié,
+--                  l'attribut Player SnowballsOn reste absent (le client ne propose pas le lancer). À allumer après :
+--                  textes et écran du réglage (ui-ux), relecture sécurité du QA, Play à 2 joueurs (critères §16.5.6).
 
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
@@ -28,6 +33,7 @@ export type FeaturesConfig = {
 	Legends: boolean,
 	Leaderboards: boolean,
 	Races: boolean,
+	Snowballs: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -38,6 +44,7 @@ local Features: FeaturesConfig = table.freeze({
 	Legends = false,
 	Leaderboards = false,
 	Races = false,
+	Snowballs = false,
 })
 
 return Features

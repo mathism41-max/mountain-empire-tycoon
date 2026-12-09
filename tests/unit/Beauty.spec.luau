@@ -570,6 +570,10 @@ return function(test: TestKit.TestFn)
 				AlbumCollect = true,
 				QuestCollect = true,
 				RaceCancel = true,
+				-- DEC-097 point 10 (liste v5) : boules de neige (origine et direction ; états du joueur lui-même) ; touches,
+				-- cadence et zones : serveur, aucun effet de jeu (Utilities/SnowballRules, Snowball.spec).
+				SnowballThrow = true,
+				SnowballBusy = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

@@ -1,11 +1,10 @@
 --!strict
--- CollectionV5.spec : contrats de la liste v5 des objets de collection (DEC-097 points 10 et 11 ; ECONOMIE_BOUTIQUE_V2 §16.6) : catégories Ride (« Glisse », ex-Skis) et Gadget (« Objets à utiliser »), album à 13 pages avec les bits des 12 premières INCHANGÉS, bases gratuites (données), base réservée PlayerSnowmobile refusée des coffres, lanceurs de Config/Snowball alignés sur la liste. Propriétaire : lead-luau-developer.
+-- CollectionV5.spec : contrats de la liste v5 des objets de collection (DEC-097 points 10 et 11 ; ECONOMIE_BOUTIQUE_V2 §16.6) : catégories Ride (« Glisse », ex-Skis) et Gadget (« Objets à utiliser »), album à 13 pages avec les bits des 12 premières INCHANGÉS, profils de lancer génériques. Liste v5 refusée par le créateur (2026-12-09) : seules les parties génériques restent (aucun objet réel, aucune base de la liste). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
 local Chest = require(ReplicatedStorage.Shared.Types.Chest)
-local CollectionBases = require(ReplicatedStorage.Shared.Config.CollectionBases)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local LiveChecks = require(ReplicatedStorage.Shared.Utilities.LiveChecks)
 local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
@@ -113,82 +112,32 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("bases gratuites v5 : données des 6 bases, PlayerSnowmobile réservée", function()
-		local sculpture = CollectionBases.ById.SnowSculpture
-		assert(sculpture, "SnowSculpture")
-		Equal(sculpture.kind, "Decor")
-		Equal(sculpture.family, "Landmark")
-		Equal(sculpture.footprint, Vector2.new(14, 14), "emprise du grand sapin")
-		True(sculpture.available)
-		local igloo = CollectionBases.ById.Igloo
-		assert(igloo, "Igloo")
-		Equal(igloo.kind, "Decor")
-		Equal(igloo.footprint, Vector2.new(10, 10))
-		for _, id in { "Snowball", "HandBell" } do
-			local entry = CollectionBases.ById[id]
-			assert(entry, id)
-			Equal(entry.kind, "Action", id)
-			True(entry.available, id)
-		end
-		for _, id in { "SkiSpray", "JumpLand" } do
-			local entry = CollectionBases.ById[id]
-			assert(entry, id)
-			Equal(entry.kind, "Effect", id)
-			True(entry.available, id)
-		end
-		local snowmobile = CollectionBases.ById.PlayerSnowmobile
-		assert(snowmobile, "PlayerSnowmobile réservé")
-		Equal(snowmobile.kind, "Vehicle")
-		Equal(snowmobile.available, false, "réservé jusqu'à la mise à jour de la motoneige")
-		for _, entry in CollectionBases.List do
-			True(AlphaSave.IsCatalogId(entry.id), `identifiant valide : {entry.id}`)
-		end
-		Equal(#CollectionBases.List, 7)
-	end)
-
-	test("Divine au lancement : la Motoneige de l'aurore (base réservée) est refusée des coffres", function()
+	test("LiveChecks : catégories Gadget et Ride acceptées, ancienne catégorie Skis refusée", function()
 		local c = thaw(EconomyShop)
 		c.Provisional = false
 		c.Items = {}
 		for _, spec in Rarities.List do
 			table.insert(c.Items, { id = `Item_{spec.id}`, rarity = spec.id, category = "Decor", base = "Bench" })
 		end
-		table.insert(c.Items, { id = "LauncherGold", rarity = "Legendary", category = "Gadget", base = "Snowball" })
-		table.insert(c.Items, { id = "SkisGoldLeaf", rarity = "Legendary", category = "Ride", base = "PlayerSkis" })
+		-- Identifiants d'essai (aucun objet réel : la liste des objets est à refaire avec le créateur).
+		table.insert(c.Items, { id = "TestGadget", rarity = "Legendary", category = "Gadget", base = "Snowball" })
+		table.insert(c.Items, { id = "TestRide", rarity = "Legendary", category = "Ride", base = "PlayerSkis" })
 		Equal(#LiveChecks.Chests(c), 0, "catégories Gadget et Ride acceptées")
-		table.insert(
-			c.Items,
-			{ id = "SnowmobileAurora", rarity = "Divine", category = "Ride", base = "PlayerSnowmobile" }
-		)
-		True(has(LiveChecks.Chests(c), "base réservée PlayerSnowmobile"), "motoneige refusée tant que réservée")
 		local skis = thaw(c)
-		skis.Items[#skis.Items] = { id = "SkisOld", rarity = "Divine", category = "Skis", base = "PlayerSkis" }
+		skis.Items[#skis.Items] = { id = "TestSkis", rarity = "Legendary", category = "Skis", base = "PlayerSkis" }
 		True(has(LiveChecks.Chests(skis), "objet invalide"), "ancienne catégorie Skis refusée")
 	end)
 
-	test(
-		"lanceurs de Config/Snowball = objets à utiliser de la liste v5 (un par rareté, d'Épique à Limited)",
-		function()
-			local expected = {
-				LauncherPine = "Epic",
-				LauncherGold = "Legendary",
-				LauncherEmber = "Mythic",
-				LauncherAurora = "Divine",
-				LtdNoelLauncher = "Limited",
-			}
-			local count = 0
-			for id, spec in Snowball.Gadgets do
-				count += 1
-				if id == Snowball.HandGadget then
-					Equal(id, "Snowball")
-					Nil(spec.rarity, "la boule à la main est gratuite")
-				else
-					Equal(spec.rarity, expected[id], id)
-					True(AlphaSave.IsCatalogId(id), `identifiant du catalogue : {id}`)
-				end
-			end
-			Equal(count, 6)
-			True(CollectionBases.ById[Snowball.HandGadget] ~= nil, "la boule à la main est une base gratuite")
+	test("profils de lancer génériques : main, lanceur, rafale ; aucun objet du catalogue ni rareté", function()
+		local count = 0
+		for id, spec in Snowball.Gadgets do
+			count += 1
+			True(AlphaSave.IsCatalogId(id), `identifiant court : {id}`)
+			Nil((spec :: any).rarity, `{id} : un profil n'a pas de rareté (l'objet de la future liste la portera)`)
 		end
-	)
+		Equal(count, 3)
+		Equal(Snowball.Gadgets[Snowball.HandGadget].balls, 1)
+		Equal(Snowball.Gadgets.Launcher.balls, 1)
+		Equal(Snowball.Gadgets.LauncherBurst.balls, 3)
+	end)
 end

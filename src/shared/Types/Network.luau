@@ -96,6 +96,9 @@ export type RemoteName =
 	| "RaceCancel"
 	| "ShopShowcase"
 	| "LeaderboardUpdate"
+	| "SnowballThrow"
+	| "SnowballBusy"
+	| "SnowballFlight"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -735,6 +738,39 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : top d'un classement (Types/Leaderboard.LeaderboardUpdate), affichage seulement",
 	},
+	-- ===== Boules de neige (liste v5, DEC-097 points 10 et 11 ; ECONOMIE_BOUTIQUE_V2 §16.5.6 ; Services/SnowballService,
+	-- ÉTEINT tant que Config/Features.Snowballs = false : intentions ignorées et comptées "Disabled") =====
+	-- Client -> serveur : (origin: Vector3, direction: Vector3) « je lance une boule » (schéma exact :
+	-- Utilities/SnowballRules.IsThrowRequest). INTENTION seulement : jamais un joueur visé, jamais un objet, jamais un
+	-- résultat. Le serveur vérifie : profil chargé, personnage présent, origine à moins de Config/Snowball.OriginMaxOffset
+	-- du HumanoidRootPart, zone sans boules (course, construction, cinématique, dialogue, intérieur, file, dameuse),
+	-- cadence du lanceur tenu (main 1 / s, lanceurs 1 tir ou 1 rafale / 1,5 s), 40 boules / min, 6 en vol (60 par
+	-- serveur) ; il simule le trajet et décide SEUL des touches (réglage de la cible, amis, zone de la cible). Refus
+	-- silencieux, comptés. Aucune réponse. Aucun effet sur l'argent, la satisfaction, l'XP ou la sauvegarde.
+	SnowballThrow = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 2 }),
+		description = "Client -> serveur : lancer une boule de neige (origine, direction ; intention, serveur décide)",
+	},
+	-- Client -> serveur : (flags: entier 0..Types/Gadget.BusyMax) états du joueur LUI-MÊME que le serveur ne voit pas
+	-- (bits Types/Gadget.BusyBits : construction, cinématique, dialogue, écran plein). Ne peut que restreindre ce joueur :
+	-- ses lancers sont refusés et les boules le traversent tant qu'un bit est posé. Seulement les changements, au plus
+	-- un envoi toutes les Config/Snowball.BusySendInterval s.
+	SnowballBusy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 4 }),
+		description = "Client -> serveur : états qui interdisent les boules pour ce joueur (construction, cinématique...)",
+	},
+	-- Serveur -> tous les clients : Types/Gadget.SnowballFlight (trajet et résultat décidés par le serveur), pour
+	-- l'affichage seulement (boule, gerbe, son ; réactions des sapins, bonshommes et figurants sans conséquence). Une
+	-- perte (événement non fiable) ne change rien au jeu.
+	SnowballFlight = {
+		kind = "UnreliableRemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : trajet d'une boule de neige (Types/Gadget.SnowballFlight), affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -811,6 +847,9 @@ local NAMES = table.freeze({
 	RaceCancel = "RaceCancel" :: RemoteName,
 	ShopShowcase = "ShopShowcase" :: RemoteName,
 	LeaderboardUpdate = "LeaderboardUpdate" :: RemoteName,
+	SnowballThrow = "SnowballThrow" :: RemoteName,
+	SnowballBusy = "SnowballBusy" :: RemoteName,
+	SnowballFlight = "SnowballFlight" :: RemoteName,
 })
 
 for name in NAMES do

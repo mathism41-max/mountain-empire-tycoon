@@ -51,13 +51,13 @@ export type ChestPity = { number }
 export type ChestStock = { number }
 
 -- Catégorie d'un objet (pages d'album par catégorie, ECONOMIE_BOUTIQUE_V2 §2.1, §3.3, §16.6.2). Identifiants publiés.
--- Liste v5 (DEC-097 points 10 et 11) :
--- - "Ride" (« Glisse ») remplace "Skis" : skis Légendaires et, avec la mise à jour de la motoneige, la motoneige
---   Divine. Renommage SANS risque pour la sauvegarde : le nom de catégorie n'est jamais sauvegardé (l'album garde
+-- Contrats génériques (2026-12-09 ; la liste v5 des objets a été refusée par le créateur, seules les catégories restent) :
+-- - "Ride" (« Glisse ») remplace "Skis" : apparences des skis et de la motoneige du joueur (présente au lancement,
+--   décision du créateur du 2026-12-09), quelle que soit leur rareté. Renommage SANS risque pour la sauvegarde : le nom de catégorie n'est jamais sauvegardé (l'album garde
 --   l'INDICE de sa page, bit index - 1 de `shop.album` ; la page « Glisse » reste la 10e, à la place de « Skis » ;
 --   collection.owned garde des identifiants d'objets). Vérifié le 2026-12-09 : aucun profil, aucun attribut, aucune
 --   Remote ne porte "Skis" comme catégorie (Config/EconomyShop.Items est vide, drapeaux Chests et Shop éteints).
--- - "Gadget" (« Objets à utiliser », nouvelle) : lance-boules de neige, clarines, cor des Alpes (§16.5.6, §16.6.5).
+-- - "Gadget" (« Objets à utiliser », nouvelle) : objets qu'on utilise (ex. lance-boules de neige, §16.5.6).
 --   Page d'album n° 13, ajoutée À LA FIN (Types/Shop.AlbumOrder).
 export type CatalogCategory = "Decor" | "Facade" | "Outfit" | "Ride" | "Effect" | "Sign" | "Gadget"
 
@@ -71,13 +71,12 @@ export type CatalogItem = {
 	base: string,
 }
 
--- Base GRATUITE d'un objet de collection (DEC-087 : aucun objet de coffre sans équivalent gratuit ; liste v5,
--- ECONOMIE_BOUTIQUE_V2 §16.6.2). Données : Config/CollectionBases. Le prix et les points de beauté d'une base de décor
+-- Base GRATUITE d'un objet de collection (DEC-087 : aucun objet de coffre sans équivalent gratuit). CONTRAT seulement :
+-- aucune donnée tant que la liste des objets n'est pas refaite (liste v5 refusée le 2026-12-09). Le prix et les points de beauté d'une base de décor
 -- sont des valeurs de l'économie (Config/Economy*, à simuler) : absents ici tant qu'ils ne sont pas fixés.
 -- kind : "Decor" (posé dans la station, emprise et famille de beauté), "Action" (objet à utiliser : boule à la main,
 -- cloche), "Effect" (effet du joueur : gerbe, réception), "Vehicle" (véhicule du joueur).
--- available = false : identifiant RÉSERVÉ (ex. PlayerSnowmobile, mise à jour de la motoneige) : aucun objet de coffre
--- dont c'est la base ne peut entrer dans Config/EconomyShop.Items (Utilities/LiveChecks.Chests le refuse).
+-- available = false : base pas encore jouable (un objet de coffre ne devrait pas reposer dessus).
 export type BaseKind = "Decor" | "Action" | "Effect" | "Vehicle"
 export type CollectionBase = {
 	id: string, -- <= 16 caractères (Utilities/AlphaSave.IsCatalogId) ; une base posée peut devenir un genre sauvegardé

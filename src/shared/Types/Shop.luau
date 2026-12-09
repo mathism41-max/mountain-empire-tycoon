@@ -66,7 +66,7 @@ export type ShopRefusal = "NotLoaded" | "Unavailable" | "Locked" | "Invalid" | "
 -- Clé d'une page d'album : "r:<rareté>" (page de rareté) ou "c:<catégorie>" (page de catégorie).
 export type AlbumPageKey = string
 
--- ORDRE FIGÉ des pages d'album (liste v5, DEC-097 points 10 et 11 ; ECONOMIE_BOUTIQUE_V2 §16.6.2) : la position est
+-- ORDRE FIGÉ des pages d'album (N pages, AJOUT À LA FIN seulement ; catégories du 2026-12-09) : la position est
 -- l'identifiant SAUVEGARDÉ (bit position - 1 de `shop.album`). Les 12 premières pages sont celles du lot G1 (DEC-089) ;
 -- la 10e s'appelait « Skis » et devient « Glisse » ("Ride") SANS changer de bit ; la 13e (« Objets à utiliser ») est
 -- ajoutée à la fin. Config/EconomyShop.Album doit suivre cet ordre (tests/unit/CollectionV5.spec) ; la récompense de
@@ -84,7 +84,8 @@ local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"c:Ride", -- bit 9 (ancienne page « Skis », même bit)
 	"c:Effect", -- bit 10
 	"c:Sign", -- bit 11
-	"c:Gadget", -- bit 12 (nouvelle, liste v5)
+	"c:Gadget", -- bit 12 (nouvelle, « Objets à utiliser »)
+	-- Pages suivantes (selon la future liste des objets) : ici, bits 13 à 29 (LiveSave.AlbumBitsMax = 30 pages).
 })
 
 -- Clé d'une page de la Config (nil si la page n'a ni rareté ni catégorie).
