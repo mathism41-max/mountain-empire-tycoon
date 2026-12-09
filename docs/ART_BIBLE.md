@@ -1072,3 +1072,57 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - `SOSPost_A` (356 tris) : borne d'appel à abri enneigé et armoire rouge ; **porte vierge** `_Sign_Red` : « SOS » et pictogramme en SurfaceGui posés par le jeu.
 - `DangerPole_A` (162 tris, 2 MeshParts) : jalon à bandes jaunes et noires ; `MET_Sign_Marker_A` ne peut pas l'obtenir par recoloration (une seule pièce `_Accent`, une seule bague blanche).
 - Réutilisés, non refaits : filets, matelas de pylône, barrières de file, jalon de piste.
+
+## 62. Échelle de la glisse, lot A (DEC-097 points 15 et 20, 2026-12-09)
+3 véhicules de glisse et 1 chien d'attelage animé. Scripts : `tools/blender/model_glisse.py` et `tools/blender/glisse_dog.py`. Fiche : `docs/reports/import-glisse-2026-12-09.md`. Planches : `assets/models/glisse/glisse_*.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Modèle | Rareté | Triangles | MeshParts | Studio (studs) | Prestige §55 |
+|---|---|---|---|---|---|
+| `MET_Glisse_Luge_A` | Rare | 1 192 | 5 | 1,42 × 1,52 × 4,5 | 4 |
+| `MET_Glisse_Snowboard_A` | Épique | 1 360 | 8 | 1,22 × 0,96 × 5,35 | 8 |
+| `MET_Glisse_DogSled_A` | Mythique | 2 792 | 10 | 2,54 × 3,75 × 27,07 (attelage compris) | 16 |
+| `MET_Animal_SledDog_Run` | — | 1 009 | 7 | 0,88 × 2,59 × 3,18 (corps) | — |
+
+- Échelle complète : luge (4) < snowboard (8) < skis Légendaires existants (12) < traîneau (16) ; la motoneige existante n'a pas encore de signature Divine (lot à venir). Skis et motoneige ne sont pas refaits.
+- **Luge** : patins de frêne cintrés, assise à lattes, corde de tirage. Clés `Primary` (bois #C9A574) et `Secondary` (tissu #B3262E), recolorables par Studio.
+- **Snowboard** : fixations à plaque de laiton, dessus peint « artisan » (`MET_BoardTop_Artisan.png`, 512 × 128 : noyer, filets de laiton et de fer, panneau de montagne, volutes, edelweiss) et semelle `BoardBase` #1E1B1A. Aucun nom ni logo (DEC-050).
+- **Traîneau à chiens** : bois et cuir, ridelles, lanterne. Le liseré Mythique et les braises (`Ember` Neon #E8343F, 3 repères sur l'hôte séparé `Embers`) suivent le §55.
+- **Attelage** : ligne de trait pour 4 chiens dans le modèle (groupe `Gangline`), avec les repères `Dog_WL/WR/LL/LR` et `Tug_*`. Le code pose les chiens.
+- **Chien** : `MET_Animal_SledDog_Run` a la même géométrie que les chiens de décor (statiques, sans os). Il a 17 os, 3 animations (Idle, Walk, galop Run) et 3 influences au plus par sommet.
+- **Repères communs** : `Seat`, `Passenger` (traîneau), `Runner_*`, `Trail`, `Foot_Front` et `Foot_Back` (snowboard).
+
+## 63. Compagnons, lot B (DEC-097 points 15 et 20, 2026-12-09)
+7 compagnons `MET_Companion_*` (11 236 triangles), soit un par rareté, avec 2 au choix pour le Commun. Script : `tools/blender/model_companions.py`. Fiche : `docs/reports/import-compagnons-2026-12-09.md`. Finition : `tools/blender/finish_companions_studio.luau`. Planches : `assets/models/companions/companions_{sheet,closeups,poses}.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Compagnon | Rareté | Studio X × Y × Z (studs) | Triangles | MeshParts | Signature | Prestige |
+|---|---|---|---|---|---|---|
+| Lagopède `Ptarmigan` | Commun | 0,76 × 1,24 × 1,84 | 884 | 2 | plumage d'hiver naturel | 2 |
+| Hermine `Ermine` | Commun | 0,48 × 0,90 × 2,27 | 1 680 | 2 | pelage d'hiver, bout de queue noir | 2 |
+| Marmotte `Marmot` | Rare | 1,00 × 1,03 × 2,49 | 1 928 | 2 | écharpe tricotée rouge peinte | 4 |
+| Chouette `Owl` | Épique | 1,02 × 1,59 × 1,06 | 1 390 | 4 | lanterne de fer forgé à cœur ambre | 8 |
+| Renard `Fox` | Légendaire | 0,67 × 1,91 × 4,01 | 1 920 | 4 | collier d'or, médaille à étoile qui se balance, `Glint` | 13 |
+| Chamois de braise `EmberChamois` | Mythique | 0,82 × 2,84 × 2,51 | 1 622 | 3 | pelage de charbon veiné de braise, cornes et crinière `Ember` | 15 |
+| Esprit de l'aurore `AuroraWolf` | Divine | 0,99 × 2,66 × 4,08 | 1 812 | 3 | loup translucide (`Glass` 0,35), crinière `_Aurora` animée | 20 |
+
+- **Méthode** : celle du §57. Chaque compagnon a une MeshPart `_Skin` peinte (512²), un squelette de 8 à 18 os et des animations en FBX séparés : Idle, Walk, Run et Joy pour tous, Fly en plus pour le lagopède et la chouette (30 animations).
+- **Reprises** : chouette et chamois reprennent la géométrie de `model_animals.py`. Marmotte et renard sont remodelés à quatre pattes, car la marmotte de décor est dressée et le renard assis.
+- **Taille compagnon** : de 0,9 à 2,8 studs de haut à côté d'un avatar de 5 studs, sans socle. Budget : 2 500 triangles et 6 MeshParts au plus (PS5).
+- **§2 bis** :
+  - tête vers −Z Roblox ;
+  - aucun demi-tour ;
+  - une **pièce fixe `_Anchor`** (boîte invisible au sol, centrée, non skinnée) dans chaque FBX, pour que le 3D Importer crée la RootPart même sans socle ;
+  - pas de `FinishImport` : on mesure sur les MeshParts sans `_Anchor`.
+- **Accessoires** : ce sont des MeshParts séparées, skinnées sur le même squelette, avec une clé de couleur chacune :
+  - `Iron` et `Light` pour la chouette ;
+  - `Gold` et `GoldLight` pour le renard ;
+  - `Ember` pour le chamois ;
+  - `Aurora` pour le loup.
+
+  C'est la **première fois dans le projet** que plusieurs MeshParts sont skinnées sur un seul squelette ; à vérifier d'abord sur le renard. En repli, une `RigidConstraint` sur l'os.
+- **Esprit de l'aurore : loup plutôt qu'aigle**, pour quatre raisons :
+  - une silhouette lisible en petit sous tous les angles, alors que des ailes translucides disparaissent ;
+  - il marche au sol dans le champ de la caméra ;
+  - sa capacité (« emmène jusqu'à un ami ») se lit d'elle-même : il ouvre le chemin ;
+  - il réutilise le squelette et les animations des quadrupèdes.
+- **Prestige** : la marche n'est pas comptée dans M, car c'est l'usage de base. M note seulement le mouvement en plus : médaille, braises, couleur de l'aurore. Épique et en dessous : aucune particule (§55.3).
+- **Lumière** : aucune PointLight posée par l'Art (DEC-082). La lumière éventuelle de la chouette (repère `LightPoint`, os `Body`) est une décision du Lead.
