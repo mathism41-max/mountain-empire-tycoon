@@ -535,6 +535,10 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 			ArrivalsBonus = 0.04,
 		},
 		-- §3.6 École niv. 2 : 30 000e client [5 h 29] et hôtel ouvert ; l'étape 1 sert tout de suite.
+		-- 2026-12-09 (CONTENU_V1 v0.3) : élèves 27 -> 20 et 36 -> 22 par minute, cours de l'étape 2 12 -> 12,50 €.
+		-- Depuis Léa x2 (a3084b0), le guichet ne bride plus les élèves : l'école niv. 2 rapportait +655 €/min au lieu
+		-- de +262 (1,24 x la courbe à 6 h 17). economy_v1_content_sim.py 22/24 -> 24/24 (max 1,149 à 6 h 04) ;
+		-- economy_village_levels_sim.py : 10 h >= 0,95 tenu grâce aux 12,50 € (à 12 € : échec).
 		SchoolL2 = {
 			UnlockSkiers = 30_000,
 			Needs = "HotelOpen",
@@ -542,16 +546,16 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 				{
 					Plate = "SchoolL2_1",
 					Price = 1_000_000,
-					StudentsPerMin = 27,
+					StudentsPerMin = 20,
 					StudentShare = 0.22,
 					LessonCents = 1_000,
 				},
 				{
 					Plate = "SchoolL2_2",
 					Price = 1_400_000,
-					StudentsPerMin = 36,
+					StudentsPerMin = 22,
 					StudentShare = 0.25,
-					LessonCents = 1_200,
+					LessonCents = 1_250,
 				},
 			},
 			OpenBonusCents = 0,
