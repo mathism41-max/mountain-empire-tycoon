@@ -976,3 +976,14 @@ La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en enti
   - Pendant 10 min, même chance de givre et de diamant que l'aurore.
   - Des étoiles filantes à attraper : chacune donne 1 coffre du sommet, 3 au plus par joueur et par ciel.
   - Objets secrets ×2.
+
+### DEC-106 : réponses du créateur aux simulations (2026-12-09 18:10 UTC)
+1. **Lina** : recommandation acceptée. Avec Lina, le joueur n'a qu'une piste à damer. S'il la finit avant elle, il peut enchaîner sur la suivante.
+2. **Chances des Limited de coffre** : « 1 sur N » s'applique **à chaque Limited**.
+3. **Stock** : le créateur a répondu « Plus de limite ». Le Studio comprend : pas de robinet par jour, et seulement le stock total (1 000 par objet, 500 pour le ciel étoilé). Cette lecture est à confirmer.
+4. **Ciel étoilé** : recommandation acceptée.
+   - Étoiles filantes à attraper une fois par semaine et par joueur, compteur sauvegardé.
+   - Recharge de 8 h.
+   - Un seul ciel spécial à la fois par serveur, et le ciel étoilé passe avant l'aurore.
+5. **Noël** : le Limited garanti est un Limited de Noël, non numéroté.
+6. **Montre d'Émile** : elle change le temps, et ses bonus ne s'activent que pour la durée normale du moment.
