@@ -602,6 +602,9 @@ return function(test: TestKit.TestFn)
 				-- serveur vérifie tout (profil, vallée occupée, plaque TBar6 payée, boulon pas encore serré) ; aucun argent
 				-- ni XP, seulement le « déjà vu » Heritage et la cinématique (HeritageCinematic.Repair, HeritageBolt.spec).
 				HeritageBolt = true,
+				-- DEC-108 : « Revoir les aides », sans argument (1 / 30 s) ; oublie seulement le « déjà vu » des aides du
+				-- projecteur, aucun effet de jeu (Assist.spec).
+				HintsReplay = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then
