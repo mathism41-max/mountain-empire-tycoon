@@ -4159,10 +4159,6 @@ Strings.Collection = deepFreeze({
 		CafeAwnStripe = "Café à l'auvent rayé",
 		RestoChalet = "Restaurant à la fresque",
 		InnGoldSign = "Auberge à l'enseigne",
-		PinFlake = "Pin's flocon",
-		PinChamois = "Pin's chamois",
-		PinChairlift = "Pin's du télésiège de Steve",
-		PinEdelweiss = "Pin's edelweiss",
 		StickerPeak = "Autocollant « Sommet »",
 		StickerGroomer = "Autocollant « Dameuse »",
 		StickerCocoa = "Autocollant « Chocolat chaud »",
@@ -4178,15 +4174,6 @@ Strings.Collection = deepFreeze({
 		PalMarmotBeanie = "Marmotte au bonnet tricoté",
 		RideSledWood = "Luge en bois",
 		RideSledRed = "Luge à patins rouges",
-		BeaniePompom = "Bonnet à pompon",
-		BeanieNordic = "Bonnet à flocons",
-		BeanieEarflap = "Bonnet à oreillettes",
-		ScarfStripe = "Écharpe rayée",
-		ScarfTartan = "Écharpe écossaise",
-		MittensKnit = "Moufles à flocon",
-		MittensLeather = "Moufles de cuir fourrées",
-		GogglesRetro = "Lunettes de glacier",
-		GogglesAmber = "Lunettes ambrées",
 		TrailFlakes = "Traîne de flocons",
 		TrailBlueMist = "Brume bleutée",
 		TrailStars = "Traîne d'étoiles",
@@ -4203,10 +4190,6 @@ Strings.Collection = deepFreeze({
 		PalOwlLantern = "Chouette à la lanterne",
 		RideBoardPine = "Snowboard de pin",
 		RideBoardCarved = "Snowboard gravé",
-		HatFur = "Chapka",
-		PackGuide = "Sac de guide",
-		PackSnowshoe = "Sac aux raquettes",
-		PackIceAxe = "Sac au piolet",
 		SprayIce = "Gerbe de glace",
 		SprayStars = "Gerbe d'étoiles",
 		EmoteCocoa = "Chocolat partagé",
@@ -4225,8 +4208,6 @@ Strings.Collection = deepFreeze({
 		ClockAutomaton = "Horloge aux automates",
 		FirGoldStar = "Grand sapin à l'étoile d'or",
 		Carousel = "Carrousel de chevaux de bois",
-		CoatLoden = "Manteau de guide 1960",
-		HatTyrol = "Chapeau tyrolien à l'edelweiss d'or",
 		FireGolden = "Feu d'artifice doré",
 		FireGoldComet = "Feu des comètes d'or",
 		EmoteGoldRain = "Pluie d'or",
@@ -4241,8 +4222,6 @@ Strings.Collection = deepFreeze({
 		BrazierSummit = "Grand brasero",
 		ForgeEmber = "Forge de braise",
 		SnowWheel = "Grande roue des neiges",
-		CrownRockCrystal = "Couronne des cimes", -- DEC-097 point 25 (était « Couronne de cristal »)
-		BootsEmber = "Bottes de braise",
 		LandEmber = "Réception de braises",
 		GadgetTorch = "Torche des flambeaux",
 		GadgetCompass = "Boussole des sommets",
@@ -4251,13 +4230,11 @@ Strings.Collection = deepFreeze({
 		PalAuroraSpirit = "Esprit de l'aurore", -- loup de lumière (DEC-097 point 26)
 		SnowmobileAurora = "Motoneige de l'aurore",
 		AuroraSpire = "Flèche de l'aurore",
-		CapeAurora = "Cape de l'aurore",
 		GadgetAuroraWand = "Baguette d'aurore",
 		LauncherAurora = "Lance-boules de l'aurore",
 		-- Limited (4)
 		LtdNoelLauncher = "Lance-boules de la nuit de Noël",
 		LtdNoelSleigh = "Traîneau de la nuit de Noël",
-		LtdCarnivalMask = "Masque du carnaval",
 		LtdCarnivalFloat = "Char du carnaval",
 		-- Objets secrets (3) ; la clé ouvre la « Salle de glace » (DEC-097 point 25)
 		SecretLantern = "Lanterne de Steve",
@@ -4297,6 +4274,33 @@ Strings.Collection = deepFreeze({
 		FrameAurora = "Cadre de nom aurore",
 		GearAuroraBoard = "Planche volante de l'aurore",
 		LtdFrameEclipse = "Cadre « Éclipse »",
+	},
+	-- Objets RETIRÉS du catalogue v7 (COFFRES_V7, « Retirés (23) » ; Utilities/CatalogRemap) : hors de Items (un nom
+	-- n'y existe que pour un objet de Config/Catalog.Order), gardés pour Strings.ItemName (historique, anciens textes).
+	Retired = {
+		PinFlake = "Pin's flocon",
+		PinChamois = "Pin's chamois",
+		PinChairlift = "Pin's du télésiège de Steve",
+		PinEdelweiss = "Pin's edelweiss",
+		BeaniePompom = "Bonnet à pompon",
+		BeanieNordic = "Bonnet à flocons",
+		BeanieEarflap = "Bonnet à oreillettes",
+		ScarfStripe = "Écharpe rayée",
+		ScarfTartan = "Écharpe écossaise",
+		MittensKnit = "Moufles à flocon",
+		MittensLeather = "Moufles de cuir fourrées",
+		GogglesRetro = "Lunettes de glacier",
+		GogglesAmber = "Lunettes ambrées",
+		HatFur = "Chapka",
+		PackGuide = "Sac de guide",
+		PackSnowshoe = "Sac aux raquettes",
+		PackIceAxe = "Sac au piolet",
+		CoatLoden = "Manteau de guide 1960",
+		HatTyrol = "Chapeau tyrolien à l'edelweiss d'or",
+		CrownRockCrystal = "Couronne des cimes", -- DEC-097 point 25 (était « Couronne de cristal »)
+		BootsEmber = "Bottes de braise",
+		CapeAurora = "Cape de l'aurore",
+		LtdCarnivalMask = "Masque du carnaval",
 	},
 	IceHall = "Salle de glace", -- lieu ouvert par la clé de glace (DEC-097 point 25 ; « grotte » interdite avant le ch. 8)
 	English = { -- traduction future (non affichée) : catégories et objets v7
@@ -4350,7 +4354,7 @@ Strings.Collection = deepFreeze({
 
 -- Nom affiché d'un objet de la collection (Config/Catalog) ; l'identifiant si inconnu.
 function Strings.ItemName(id: string): string
-	local name = (Strings.Collection.Items :: any)[id]
+	local name = (Strings.Collection.Items :: any)[id] or (Strings.Collection.Retired :: any)[id]
 	return if typeof(name) == "string" then name else id
 end
 
