@@ -134,7 +134,13 @@ return function(test: TestKit.TestFn)
 	test("UpgradeRules : effets multiplicatifs (arrivées, capacité, guichet) et additifs, barre de niveau", function()
 		local sign = UpgradeRules.Target("WelcomeSign") :: Refonte.UpgradeTargetSpec
 		local totals = UpgradeRules.ObjectTotals(sign, { Ads = 2, Transport = 1 })
-		Near(totals.Arrivals, 1.28 ^ 3, 1e-9, "3 pastilles : 1,28³")
+		-- ACCUEIL_10_MIN §12 : début des lignes Ads 0,33 et Transport 0,2592 (Config) ; effets multipliés.
+		local ads = UpgradeRules.Line(sign, "Ads") :: Refonte.UpgradeLineSpec
+		local transport = UpgradeRules.Line(sign, "Transport") :: Refonte.UpgradeLineSpec
+		Near(ads.perStep[1], 0.33, 1e-12)
+		Near(ads.perStep[2], 0.33, 1e-12)
+		Near(transport.perStep[1], 0.2592, 1e-12)
+		Near(totals.Arrivals, 1.33 * 1.33 * 1.2592, 1e-9, "3 pastilles : 1,33² × 1,2592")
 		local tbar = UpgradeRules.Target("TBar") :: Refonte.UpgradeTargetSpec
 		local lift = UpgradeRules.ObjectTotals(tbar, { Poles = 1, HeatedStation = 2 })
 		Near(lift.LiftCapacity, 1.25, 1e-9)
@@ -480,7 +486,7 @@ return function(test: TestKit.TestFn)
 	)
 
 	test("DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (cycle de 7 jours)", function()
-		-- Cycle : J1 argent + Vitesse (DEC-061), J2 Fête, J4 Vitesse, J6 argent + Fête.
+		-- Cycle : J1 argent (Vitesse retirée, DEC-110 A), J2 Fête, J4 Vitesse, J6 argent + Fête.
 		local offset, day = DailyRules.GiftsUntilBoost(1, "Party")
 		Equal(offset, 1)
 		Equal(day, 2)
@@ -494,14 +500,14 @@ return function(test: TestKit.TestFn)
 		Equal(offset, 2, "tour du cycle : J7 puis J1, puis J2")
 		Equal(day, 2)
 		offset, day = DailyRules.GiftsUntilBoost(5, "Speed")
-		Equal(offset, 3, "DEC-061 : J5, J6, J7 puis J1 (Vitesse dès le jour 1)")
-		Equal(day, 1)
+		Equal(offset, 6, "DEC-110 A : J5, J6, J7, J1, J2, J3 puis J4 (plus de Vitesse au jour 1)")
+		Equal(day, 4)
 		offset, day = DailyRules.GiftsUntilBoost(2, "Speed")
 		Equal(offset, 2, "J2, J3 puis J4")
 		Equal(day, 4)
 		offset, day = DailyRules.GiftsUntilBoost(0 / 0, "Speed")
-		Equal(offset, 0, "jour illisible : jour 1, qui donne la Vitesse (DEC-061)")
-		Equal(day, 1)
+		Equal(offset, 3, "jour illisible : lu comme jour 1, Vitesse au jour 4 (DEC-110 A)")
+		Equal(day, 4)
 		local none = table.clone(CONFIG) :: any
 		none.Daily = { Days = { { day = 1, moneyMinutes = 1 } } }
 		Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))
