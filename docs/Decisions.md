@@ -1011,3 +1011,8 @@ Sources : `docs/reports/point-audit-externe-2026-12-09.md` et `point-audit-exter
 - **J.** Revenus hors ligne : de 2 h à 8 h avec les améliorations, plafonnés à une fraction de palier. L'économie simule.
 - **K.** La cinématique de 21 s est gardée. On mesure la part des joueurs qui la passent : au-delà de 40 %, on la raccourcit.
 - Test de performance avant le gel : 6 stations pleines, PS5 à 60 images par seconde, téléphone d'entrée de gamme à 30.
+
+### DEC-106 : correction du point 3, stock des Limited (créateur, 2026-12-09 18:18 UTC)
+- **Pas de quantité limitée.** Les Limited de coffre ne gardent que leur probabilité (1 sur N par objet). Il n'y a ni stock total, ni limite par jour, et la ligne de chance ne disparaît jamais pour cause de stock.
+- La décision du 17:50 UTC sur le « stock limite » et la lecture du Studio de 18:10 sont annulées.
+- **Lecture du Studio** : le numéro de série (n° 1, 2, 3…) reste affiché, sans maximum, puisque la numérotation a été validée à 17:50. Le créateur le dira s'il préfère l'enlever.
