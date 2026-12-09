@@ -1146,3 +1146,10 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - **Cinématique « L'héritage »** : tout doit être bien modélisé (pas de décor cubique) : vraie cabane du levier, guichet en bois, banc bois et fonte, têtes des deux Steve refaites. Aucun personnage ne traverse un objet. Des bruitages accompagnent chaque action (clé à cliquet, banc, vent, levier, lampes, machinerie qui redémarre), sons gratuits de la bibliothèque Roblox.
 - **Gains d'argent** : affichés en **vert** (billets) au lieu de jaune.
 - **Interface** : le créateur trouve que les **menus** (pas la barre du haut ni les boutons à l'écran, qui lui plaisent) « font très IA » (couleurs approuvées). Une approche de refonte lui est proposée avant tout travail ; rien n'est refait sans son accord.
+
+## DEC-113 — Style des menus v2 : « Ma station » en panneau de la cabane du gardien (B), « Quêtes » en carnet de Steve (A) (créateur, 2026-12-09 23:05 heure de Mathis)
+- Le créateur a désigné deux maquettes de `docs/ui/maquettes/menus-v2/` : **B-station.png** et **A-quetes.png** (« Je veux que ce menu-là soit mis »).
+- Lecture retenue par le Studio Director : **Ma station** suit la direction B (planches de bois, titre gravé, onglets en flèches de direction, plaque de note, forfait épinglé, barres à voyants, ardoise « Bulletin du jour ») ; **Quêtes** suit la direction A (carnet ouvert sur cuir, onglets intercalaires, tampon « EN COURS », enveloppe de Steve, cases à cocher au crayon).
+- Commun aux deux (DEC-112) : bouton **Fermer** visible en haut à droite, Retour arrière au clavier (Échap est réservé par Roblox), Rond à la manette ; survol PC : soulèvement de 0,08 s + petit son.
+- Carte, Construire et Cadeaux : style à confirmer par le créateur (question posée le 2026-12-09).
+- Mise en œuvre : ui-ux (src/client/UI), images de matière par l'Art si nécessaire (MENUS_V2 §5.1), Construire avec le Lead (`BuildTray`).
