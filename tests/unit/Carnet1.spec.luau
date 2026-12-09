@@ -1,0 +1,235 @@
+--!strict
+-- Carnet1.spec : lot 1 du style « Carnet d'Émile » (DEC-076, docs/ui/STYLE_CARNET_EMILE.md) : règles PURES du HUD (UI/CarnetRules : barres de réputation et de niveau, place de Paramètres à côté des boutons de Roblox, plaques du haut, colonne de médaillons et états), contrastes des jetons (UI/CarnetTheme), textes (Strings.Carnet) et clés d'icônes. Propriétaire : ui-ux (relecture lead-luau-developer).
+-- Écrite le 2026-12-09, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
+-- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
+-- Modules client cherchés dans ServerStorage.ClientUI (test.project.json) puis dans StarterPlayerScripts.Client.UI.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
+
+local function uiFolder(): Instance?
+	local mapped = ServerStorage:FindFirstChild("ClientUI")
+	if mapped then
+		return mapped
+	end
+	local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+	local client = if scripts then scripts:FindFirstChild("Client") else nil
+	return if client then client:FindFirstChild("UI") else nil
+end
+
+local function clientModule(name: string): any
+	local folder = uiFolder()
+	local found = if folder then folder:FindFirstChild(name) else nil
+	if found == nil and name == "Strings" then
+		found = ServerStorage:FindFirstChild("ClientStrings")
+	end
+	if found == nil or not found:IsA("ModuleScript") then
+		warn(`[Carnet1.spec] UI/{name} introuvable : tests ignorés (mapper src/client/UI dans test.project.json)`)
+		return nil
+	end
+	return (require :: any)(found)
+end
+
+-- Contraste WCAG entre deux couleurs.
+local function luminance(color: Color3): number
+	local function channel(c: number): number
+		return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	return 0.2126 * channel(color.R) + 0.7152 * channel(color.G) + 0.0722 * channel(color.B)
+end
+
+local function contrast(a: Color3, b: Color3): number
+	local la, lb = luminance(a), luminance(b)
+	return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
+end
+
+return function(test: TestKit.TestFn)
+	test("réputation : barre vers la prochaine étoile (seuils DEC-068)", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		local thresholds = Economy.Reputation.Stars
+		Equal(#thresholds, 5, "5 étoiles")
+		local p = Rules.Reputation(61, 1, thresholds)
+		Near(p.share, (61 - 50) / (65 - 50), 1e-6, "1 étoile, 61 : entre 50 et 65")
+		Equal(p.nextAt, 65)
+		Equal(p.value, 61)
+		Equal(p.total, 5)
+		Equal(Rules.Reputation(45, 1, thresholds).share, 0, "sous le seuil acquis : barre vide, jamais négative")
+		Near(Rules.Reputation(25, 0, thresholds).share, 0.5, 1e-6, "0 étoile : de 0 à 50")
+		local full = Rules.Reputation(97, 5, thresholds)
+		Equal(full.share, 1, "toutes les étoiles : barre pleine")
+		Nil(full.nextAt)
+		local missing = Rules.Reputation(nil, nil, thresholds)
+		Equal(missing.share, 0, "attribut absent : barre vide")
+		Equal(missing.value, 0)
+		Equal(missing.stars, 0)
+		Equal(Rules.Reputation(0 / 0, 9, thresholds).stars, 5, "étoiles bornées, NaN ignoré")
+		Equal(Rules.Reputation(61.4, 1, thresholds).value, 61, "valeur arrondie")
+		Equal(Rules.Reputation(61.5, 1, thresholds).value, 62)
+	end)
+
+	test("niveau : barre d'XP", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		local share, known = Rules.Level(30, 120)
+		Near(share, 0.25, 1e-6)
+		True(known)
+		share, known = Rules.Level(10, 0)
+		Equal(share, 0, "XP du niveau inconnue : vide")
+		Equal(known, false)
+		Equal((Rules.Level(200, 100)), 1, "bornée à 1")
+		Equal((Rules.Level(-5, 100)), 0, "bornée à 0")
+	end)
+
+	test("échelle : même formule que le HUD", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		Near(Rules.Scale(1920, 1080, 0, 1), 1.5, 1e-6, "télé 1080p sans barre")
+		Near(Rules.Scale(1920, 1080, 58, 1), 1022 / 720, 1e-6, "PC : zone sous la barre de Roblox")
+		Near(Rules.Scale(1920, 1080, 0, 1.2), 1.8, 1e-6, "Taille de l'interface 120 %")
+		Equal(Rules.Scale(0, 0, 0, 1), 1, "écran pas encore mesuré")
+	end)
+
+	test("ligne du haut sans barre de Roblox (console) : zone sûre télé", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		local row = Rules.TopRow(1920, 1080, 1.5, nil)
+		Equal(row.mode, "Safe")
+		Equal(row.settings.x, 64, "Paramètres dans la zone sûre (5 %)")
+		Equal(row.settings.y, 36)
+		Equal(row.settings.w, 54)
+		Equal(row.money.x, 640 - (212 + 196 + 140 + 24) / 2, "plaques centrées")
+		Equal(row.money.y, 41, "milieu des plaques = milieu du médaillon")
+		Equal(row.reputation.x, row.money.x + 212 + 12)
+		Equal(row.level.x, row.reputation.x + 196 + 12)
+		True(row.bandBottom >= row.money.y + 44, "la bande couvre les plaques")
+		True(row.bandBottom >= row.settingsLabel.y + row.settingsLabel.h - 1e-6, "et l'étiquette de Paramètres")
+		Equal(row.overflow, false)
+		True(row.money.x >= row.settingsLabel.x + row.settingsLabel.w, "jamais sur l'étiquette de Paramètres")
+		-- Barre de hauteur nulle (console) : même résultat que sans barre.
+		Equal(Rules.TopRow(1920, 1080, 1.5, { x = 0, y = 0, w = 1920, h = 0 }).mode, "Safe")
+	end)
+
+	test("ligne du haut avec la barre de Roblox : Paramètres aligné sur ses boutons", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		local s = 1022 / 720
+		local row = Rules.TopRow(1920, 1080, s, { x = 200, y = 0, w = 1500, h = 58 })
+		Equal(row.mode, "Topbar")
+		Near(row.settings.x * s, 200 + 12, 1e-6, "juste après la zone des boutons de Roblox")
+		Near(row.settings.w * s, 44, 1e-6, "même taille que les boutons de Roblox")
+		Near((row.settings.y + row.settings.h / 2) * s, 29, 1e-6, "même ligne (milieu de la barre)")
+		True(row.money.y >= 4, "plaques jamais collées au bord")
+		True(row.money.x >= row.settings.x + row.settings.w, "plaques à droite de Paramètres")
+		-- Zone libre trop étroite : signalé (à voir en Play), jamais d'erreur.
+		Equal(Rules.TopRow(1920, 1080, s, { x = 600, y = 0, w = 100, h = 58 }).overflow, true)
+	end)
+
+	test("colonne gauche : ordre, resserrement, médaillons cachés", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		local keys = Rules.ColumnKeys(false)
+		Equal(#keys, 5)
+		Equal(keys[1], "Gift", "sans Boutique : le cadeau du jour prend sa case")
+		Equal(keys[2], "Build")
+		Equal(keys[3], "Map")
+		Equal(keys[4], "Station")
+		Equal(keys[5], "Journal")
+		Equal(Rules.ColumnKeys(true)[1], "Shop")
+		Equal(Rules.ColumnOrder[1], "Shop", "ordre de référence intact (ColumnKeys copie)")
+		local tops = Rules.Column(keys, 100, 720)
+		Equal(tops.Build - tops.Gift, 84, "pas normal")
+		True(tops.Gift >= 100 + 10, "sous la bande du haut")
+		local low = Rules.Column(keys, 100, 600)
+		Equal(low.Build - low.Gift, 70, "écran bas : pas resserré, jamais sous 70")
+		local three = Rules.Column({ "Gift", "Station", "Journal" }, 100, 720)
+		Equal(three.Station - three.Gift, 84, "médaillon caché : la colonne se resserre sans trou")
+		Nil(three.Map)
+		Equal(next(Rules.Column({}, 100, 720)), nil, "aucun médaillon")
+		Equal(Rules.ColumnCenterX(), 64 + 150 / 2, "l'étiquette la plus large tient dans la zone sûre")
+	end)
+
+	test("médaillons : états (verrou de Construire avant le carnet d'Émile)", function()
+		local Rules = clientModule("CarnetRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.MedallionState("Build", true, "Awakening"), "Locked")
+		Equal(Rules.MedallionState("Build", true, nil), "Locked", "phase inconnue : verrouillé, jamais ouvert")
+		Equal(Rules.MedallionState("Build", true, "FreeBuild"), "Normal")
+		Equal(Rules.MedallionState("Map", false, "FreeBuild"), "Hidden", "sans action : caché")
+		Equal(Rules.MedallionState("Gift", true, "Awakening"), "Normal")
+		Equal(Rules.LabelWidth("CARTE"), 5 * 11 + 20)
+		Equal(Rules.LabelWidth("AMÉLIORATIONS"), 150, "bornée à la largeur maximale")
+		Equal(Rules.SkiersKey(0), "SkiersOne", "« 0 skieur » au singulier")
+		Equal(Rules.SkiersKey(1), "SkiersOne")
+		Equal(Rules.SkiersKey(2), "SkiersMany")
+	end)
+
+	test("jetons : contrastes lisibles (WCAG 4,5:1 texte, 3:1 bord sur la neige)", function()
+		local Theme = clientModule("CarnetTheme")
+		if Theme == nil then
+			return
+		end
+		local K = Theme.Colors
+		for name, ink in { Ink = K.Ink, InkSoft = K.InkSoft, GoldInk = K.GoldInk, ForestInk = K.ForestInk } do
+			True(contrast(ink, K.Paper) >= 4.5, `{name} sur Papier`)
+		end
+		True(contrast(K.RedInk, K.Paper) >= 4.5, "RedInk sur Papier")
+		True(contrast(K.LockedInk, K.Paper) >= 4.5, "LockedInk sur Papier")
+		True(contrast(K.Ink, K.PaperShade) >= 4.5, "Ink sur le bas du dégradé")
+		True(contrast(K.Stitch, K.Leather) >= 4.5, "texte crème des cartouches sur le cuir")
+		True(contrast(K.Gold, K.Leather) >= 4.5, "or sur le cuir")
+		True(contrast(K.Leather, Color3.fromHex("F4F7FB")) >= 3, "bord de cuir visible sur la neige")
+		True(Theme.TextSizes.Label >= Theme.TextSizes.Floor, "étiquettes au plancher de 18")
+		True(Theme.Sizes.SafeX == 64 and Theme.Sizes.SafeY == 36, "zone sûre télé 5 %")
+	end)
+
+	test("textes et icônes du carnet", function()
+		local Strings = clientModule("Strings")
+		local Icons = clientModule("Icons")
+		local Rules = clientModule("CarnetRules")
+		if Strings == nil or Icons == nil or Rules == nil then
+			return
+		end
+		local C = Strings.Carnet
+		for _, key in { "Shop", "Gift", "Build", "Map", "Station", "Journal", "Settings" } do
+			local text = C.Medallions[key]
+			True(typeof(text) == "string" and text ~= "", `étiquette {key}`)
+			True((utf8.len(text) or 99) <= 13, `étiquette {key} : 13 caractères au plus`)
+		end
+		Equal(Strings.Fill(C.Tabs.SkiersMany, { n = 21 }), "21 SKIEURS")
+		Equal(Strings.Fill(C.Tabs.SkiersOne, { n = 1 }), "1 SKIEUR")
+		Equal(Strings.Fill(C.Tabs.Xp, { xp = 120, needed = 300 }), "120 / 300 XP")
+		Equal(Strings.Fill(C.Level, { level = 14 }), "NIV. 14")
+		True(#C.BuildLocked <= 120, "raison du verrou : une carte de message")
+		for _, key in
+			{ "MoneyCoin", "Boutique", "Map", "Gift", "Build", "Station", "Journal", "Settings", "Star", "Lock" }
+		do
+			True(Icons.Has(key), `icône {key}`)
+		end
+		Equal(
+			Icons.Get("MoneyCoin").drawn,
+			"BrassCoin",
+			"nouvelle pièce de laiton (provisoire avant l'image de l'Art)"
+		)
+	end)
+end

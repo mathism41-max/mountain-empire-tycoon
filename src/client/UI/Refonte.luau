@@ -725,6 +725,7 @@ function Refonte.Init(dependencies: Deps)
 		onGift = Refonte.ToggleRewards,
 		onJournal = deps.onJournal,
 		onStation = Refonte.ToggleStation,
+		onMap = Refonte.ToggleMap, -- DEC-076 : médaillon « Carte » (onglet Guide de Ma station en attendant la carte)
 		onSettings = deps.onSettings,
 		onBuild = deps.onBuild,
 		onBoost = Refonte.UseBoost,
@@ -912,6 +913,21 @@ function Refonte.ToggleStation()
 			elseif VillageUi.TakeStationDot() then "Village"
 			else nil
 		StationMenu.Open(first)
+	end
+end
+
+-- Médaillon « Carte » du HUD (DEC-076, STYLE_CARNET_EMILE §4.2) : en attendant une vraie carte, ouvre Ma station sur
+-- l'onglet Guide (liste des plaques avec « Y aller »). Pas de touche de manette pour l'instant (tactile et souris).
+function Refonte.ToggleMap()
+	if playing then
+		return
+	end
+	if StationMenu.IsOpen() then
+		StationMenu.Close()
+	else
+		DailyGift.Close()
+		UpgradePanel.Close()
+		StationMenu.Open("Guide")
 	end
 end
 

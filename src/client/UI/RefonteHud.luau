@@ -39,6 +39,15 @@
 --   Changed de SpeedController). Changement : son UiConfirm + pop (activée) ou UiBack (désactivée) ; 1re activation de la
 --   session : « Vitesse ×2 activée. L1 pour revenir à la normale. » ; skis reçus : fondu vers la droite (0,4 s), message
 --   Progrès, le boost revient. Règles pures : UI/SpeedTileRules.
+-- - Carnet d'Émile, lot 1 (ui-ux, 2026-12-09, DEC-076, docs/ui/STYLE_CARNET_EMILE.md §4) : écran MET_CarnetHud sans
+--   marge (repère de GuiService.TopbarInset) : Paramètres juste après les boutons de Roblox, même taille et même ligne
+--   (console : médaillon dans la zone sûre) ; plaques papier-cuir-laiton en haut au centre : argent (pièce de laiton,
+--   cartouche « 21 SKIEURS »), réputation (valeur, étoiles, petite barre vers la prochaine étoile, cartouche), niveau
+--   (« NIV. 14 », petite barre d'XP, cartouche « 120 / 300 XP ») ; colonne gauche de médaillons à étiquette toujours
+--   visible : Cadeaux (Boutique quand elle existera), Construire (verrouillé + raison avant le carnet), Carte (onglet
+--   Guide de Ma station en attendant la carte), Améliorations (Ma station), Quêtes (journal). Mêmes touches qu'avant.
+--   La planche du Réveil, le prochain achat, l'objectif et le message descendent sous la bande du haut. Règles pures :
+--   UI/CarnetRules ; briques : UI/CarnetKit ; jetons : UI/CarnetTheme. Boosts, invite et message : lot 2.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +62,9 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NoticeRules"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -65,7 +77,10 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
+local K = CarnetTheme.Colors
+local Z = CarnetTheme.Sizes
 local S = Strings.Refonte
+local SC = Strings.Carnet
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
@@ -73,7 +88,8 @@ local DISPLAY_ORDER = 7 -- au-dessus de MET_Hud, sous les fenêtres modales (Ref
 local MARGIN_X = HudLayout.MarginX -- 64 px, tous appareils (zone sûre TV 5 %)
 local MARGIN_Y = HudLayout.MarginY -- 36 px
 local TILE = HudLayout.Tile
-local TOAST_TOP = MARGIN_Y + 112 -- place du message (sous le prochain achat) ; plus bas si une carte est affichée
+local TOAST_BELOW_BAND = 112 -- place du message sous le haut de la planche (sous le prochain achat)
+local NEXT_BELOW_BAND = 64 -- prochain achat sous le haut de la planche
 local TOAST_GAP = 12 -- écart sous la carte (UI/Notices, NoticeRules.ToastTop)
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
 -- Colonne droite (étoiles, niveau, boosts) : même bord droit que tout le HUD ; étiquette d'une ligne sous la tuile,
@@ -96,7 +112,9 @@ export type Deps = {
 	onJournal: (() -> ())?,
 	onStation: (() -> ())?,
 	onSettings: (() -> ())?,
-	onBuild: (() -> ())?, -- B6, partie 4 : tuile « Construire » (menu encadré), visible après le carnet d'Émile
+	onBuild: (() -> ())?, -- B6, partie 4 : médaillon « Construire » (menu encadré), ouvert après le carnet d'Émile
+	onMap: (() -> ())?, -- DEC-076 : médaillon « Carte » (absent : médaillon caché, la colonne se resserre)
+	onShop: (() -> ())?, -- DEC-076 : médaillon « Boutique » (absent : la case montre le cadeau du jour)
 	onBoost: ((kind: string) -> ())?,
 	-- Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : tuile touchée (Refonte.ToggleSpeed, porte comprise) et
 	-- contrôleur (Controllers/SpeedController : IsOn, IsAvailable, Changed) ; absent : attributs lus directement.
@@ -134,6 +152,20 @@ local deps: Deps = {}
 local screen: Components.ScaledScreen? = nil
 local tiles: { [string]: RefonteKit.IconTile } = {}
 local namesShown: { [string]: boolean } = {}
+-- Carnet d'Émile (lot 1) : écran sans marge, plaques du haut, médaillons (étiquettes toujours visibles : « pinned »).
+local carnet: CarnetKit.Screen? = nil
+local carnetReady = false
+local moneyPlate: CarnetKit.Plate
+local repPlate: CarnetKit.Plate
+local levelPlate: CarnetKit.Plate
+local repValue: TextLabel
+local medallions: { [string]: CarnetKit.Medallion } = {}
+local medallionStates: { [string]: CarnetRules.MedallionState } = {}
+local handlers: { [string]: (() -> ())? } = {}
+local columnKeys: { string } = {}
+local pinned: { [string]: boolean } = {}
+local bandTop = MARGIN_Y -- haut de la planche du Réveil (repère de la racine du HUD), sous la bande du haut
+local toastTop = MARGIN_Y + TOAST_BELOW_BAND
 
 local balanceFrame: Frame
 local balanceText: TextLabel
@@ -171,7 +203,6 @@ local storyGoal: GoalInfo? = nil -- objectif de l'histoire (lot U0-B : « Pistes
 local toast: MessageCard.Card
 local levelFrame: Frame
 local levelText: TextLabel
-local xpFill: Frame
 local xpText: TextLabel
 local starsText: TextLabel
 local starsFrame: Frame
@@ -200,27 +231,30 @@ local function root(): Frame?
 	return if screen then screen.root else nil
 end
 
-local function tile(key: string, y: number, padKey: Enum.KeyCode?, letter: string?, onPress: (() -> ())?)
-	local parent = root() :: Frame
-	local created = RefonteKit.IconTile(parent, key, padKey, letter, {
-		Position = UDim2.fromOffset(MARGIN_X, y),
-		Size = UDim2.fromOffset(TILE, TILE),
-	})
+-- Texte affiché à la pression d'un médaillon verrouillé (jamais bloquer sans dire quoi faire, DEC-018).
+local LOCKED_TEXT: { [string]: string } = { Build = SC.BuildLocked }
+
+-- Médaillon du carnet (écran MET_CarnetHud) : étiquette toujours visible, glyphe de la touche au coin, verrou.
+local function medallion(key: string, iconKey: string, padKey: Enum.KeyCode?, letter: string?): CarnetKit.Medallion
+	local parent = (carnet :: CarnetKit.Screen).root
+	local label = (SC.Medallions :: any)[key]
+	local created =
+		CarnetKit.Medallion(parent, key, iconKey, padKey, letter, if typeof(label) == "string" then label else key)
 	created.button.Activated:Connect(function()
+		if medallionStates[key] == "Locked" then
+			Feedback.Play("Refuse", { gui = created.button })
+			Notices.Toast(LOCKED_TEXT[key] or SC.BuildLocked, { immediate = true, tone = "error" })
+			return
+		end
 		Feedback.Play("UiConfirm", { gui = created.button })
-		if onPress then
-			onPress()
+		local press = handlers[key]
+		if press then
+			press()
 		end
 	end)
-	created.button.MouseEnter:Connect(function()
-		created.name.Visible = true
-	end)
-	created.button.MouseLeave:Connect(function()
-		created.name.Visible = false
-	end)
-	local label = (S.Hud :: any)[key]
-	created.name.Text = if typeof(label) == "string" then label else key
-	tiles[key] = created
+	tiles[key] = created :: any
+	medallions[key] = created
+	pinned[key] = true
 	return created
 end
 
@@ -231,6 +265,9 @@ local function introduce(key: string)
 		return
 	end
 	namesShown[key] = true
+	if pinned[key] then
+		return -- médaillon du carnet : étiquette toujours visible
+	end
 	entry.name.Visible = true
 	task.delay(NAME_SECONDS, function()
 		entry.name.Visible = false
@@ -319,7 +356,7 @@ local function refreshSkiers()
 		value = player:GetAttribute(ATTR.VisitorCount)
 	end
 	local count = if typeof(value) == "number" then math.floor(value) else 0
-	skiersText.Text = tostring(count)
+	skiersText.Text = Strings.Fill((SC.Tabs :: any)[CarnetRules.SkiersKey(count)], { n = count })
 	if lastSkiers >= 0 and count > lastSkiers then
 		skiersDelta.Text = `+{count - lastSkiers}`
 		skiersDelta.Visible = true
@@ -339,23 +376,28 @@ local function refreshLevel()
 	if level <= 0 then
 		return
 	end
-	levelText.Text = tostring(level)
+	levelText.Text = Strings.Fill(SC.Level, { level = level })
 	local xp = RefonteView.Number(ATTR.Xp)
 	local needed = RefonteView.Number(ATTR.XpNeeded)
-	local share = if needed > 0 then math.clamp(xp / needed, 0, 1) else 0
-	Components.tween(xpFill, 0.3, { Size = UDim2.fromScale(share, 1) })
-	xpText.Text = if needed > 0 then `{xp} / {needed}` else ""
+	local share, known = CarnetRules.Level(xp, needed)
+	CarnetKit.SetBar(levelPlate.bar :: CarnetKit.Bar, share)
+	xpText.Text = if known then Strings.Fill(SC.Tabs.Xp, { xp = xp, needed = needed }) else SC.Tabs.XpUnknown
 	if lastLevel > 0 and level > lastLevel and deps.autoLevelUp then
 		RefonteHud.LevelUp(level, nil)
 	end
 	lastLevel = level
 end
 
+-- Plaque de réputation (DEC-076) : valeur, étoiles gagnées (DEC-068 : 5), petite barre vers la prochaine étoile.
 local function refreshStars()
-	-- DEC-068 : 5 étoiles (nombre de paliers de Config/Economy.Reputation.Stars), une seule ligne dans la colonne droite.
-	local total = #Economy.Reputation.Stars
-	local stars = math.clamp(math.floor(RefonteView.Number(ATTR.Stars)), 0, total)
-	starsText.Text = string.rep("★", stars) .. string.rep("☆", total - stars)
+	local progress = CarnetRules.Reputation(
+		player:GetAttribute(ATTR.Reputation),
+		player:GetAttribute(ATTR.Stars),
+		Economy.Reputation.Stars
+	)
+	repValue.Text = tostring(progress.value)
+	starsText.Text = string.rep("★", progress.stars) .. string.rep("☆", progress.total - progress.stars)
+	CarnetKit.SetBar(repPlate.bar :: CarnetKit.Bar, progress.share)
 end
 
 -- ===== Planche « Réveil de la station » =====
@@ -484,10 +526,12 @@ local function refreshBoosts()
 			end
 		end
 	end
-	-- Fête : contour doré du solde pendant l'effet (REFONTE §7).
-	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
+	-- Fête : contour doré de la plaque d'argent pendant l'effet (REFONTE §7).
+	local stroke = balanceFrame:FindFirstChild("Edge") :: UIStroke?
 	if stroke then
-		stroke.Color = if RefonteView.BoostLeft("Party") > 0 then C.Gold else C.Wood
+		local party = RefonteView.BoostLeft("Party") > 0
+		stroke.Color = if party then K.Gold else K.LeatherDark
+		stroke.Thickness = if party then 3 else CarnetTheme.Strokes.LeatherEdge
 	end
 end
 
@@ -619,7 +663,10 @@ end
 local function refreshGiftDot()
 	local readyAt = RefonteView.Number(ATTR.DailyReadyAt)
 	local known = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
-	RefonteKit.SetDot(tiles.Gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
+	local gift = tiles.Gift
+	if gift then
+		RefonteKit.SetDot(gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
+	end
 end
 
 -- ===== Guide des Neiges : ligne discrète pendant la visite (lot V1-G, CONTENU_V1 §3.10) =====
@@ -662,7 +709,7 @@ local function placeToast(cardBottom: number?)
 		local scale = math.max(current.scale.Scale, 0.01)
 		bottom = (cardBottom - current.root.AbsolutePosition.Y) / scale
 	end
-	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(TOAST_TOP, bottom, TOAST_GAP)))
+	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(toastTop, bottom, TOAST_GAP)))
 end
 
 -- ===== Planche : largeur selon la largeur utile (constat 1) =====
@@ -687,11 +734,95 @@ local function layoutBoard()
 	boardGoal.Position = UDim2.fromOffset(layout.goalX, 8)
 end
 
--- Tuile « Construire » : seulement en construction libre (le Réveil se joue aux boutons au sol).
+-- ===== Carnet d'Émile : bande du haut, colonne de médaillons (DEC-076, lot 1) =====
+
+-- Bas de la bande du haut (repère AbsolutePosition, le même pour les deux écrans) : plaques, cartouches, Paramètres
+-- et son étiquette. nil : carnet pas encore posé.
+local function carnetBottom(): number?
+	if not carnetReady then
+		return nil
+	end
+	local best: number? = nil
+	local objects: { GuiObject } = { moneyPlate.frame, repPlate.frame, levelPlate.frame }
+	local settings = medallions.Settings
+	if settings and settings.button.Visible then
+		table.insert(objects, settings.button)
+		table.insert(objects, settings.name)
+	end
+	for _, object in objects do
+		if object.Visible and object.AbsoluteSize.Y > 0 then
+			local bottom = object.AbsolutePosition.Y + object.AbsoluteSize.Y
+			best = if best then math.max(best, bottom) else bottom
+		end
+	end
+	return best
+end
+
+-- Planche du Réveil, objectif, prochain achat et message : sous la bande du haut (repère de la racine du HUD).
+local function layoutBand()
+	local current = screen
+	local bottom = carnetBottom()
+	if current == nil or bottom == nil or board == nil or goalChip == nil or nextChip == nil then
+		return
+	end
+	local scale = math.max(current.scale.Scale, 0.01)
+	local localBottom = (bottom - current.root.AbsolutePosition.Y) / scale
+	bandTop = math.max(MARGIN_Y, math.floor(localBottom + Z.BandGap + 0.5))
+	board.Position = UDim2.new(0.5, 0, 0, bandTop)
+	goalChip.Position = UDim2.new(0.5, 0, 0, bandTop)
+	nextChip.Position = UDim2.new(0.5, 0, 0, bandTop + NEXT_BELOW_BAND)
+	toastTop = bandTop + TOAST_BELOW_BAND
+end
+
+-- Paramètres, plaques et colonne (CarnetRules) : à chaque changement d'échelle, d'écran ou de barre de Roblox.
+local function layoutCarnet()
+	local current = carnet
+	if current == nil or not carnetReady then
+		return
+	end
+	local size = current.gui.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then
+		return
+	end
+	local scale = math.max(current.scale.Scale, 0.01)
+	local row = CarnetRules.TopRow(size.X, size.Y, scale, CarnetKit.TopbarRect())
+	moneyPlate.frame.Position = UDim2.fromOffset(row.money.x, row.money.y)
+	repPlate.frame.Position = UDim2.fromOffset(row.reputation.x, row.reputation.y)
+	levelPlate.frame.Position = UDim2.fromOffset(row.level.x, row.level.y)
+	local settings = medallions.Settings
+	if settings then
+		CarnetKit.SizeMedallion(settings, row.settings.w)
+		settings.button.Position = UDim2.fromOffset(row.settings.x, row.settings.y)
+	end
+	local shown: { string } = {}
+	for _, key in columnKeys do
+		if medallionStates[key] ~= "Hidden" then
+			table.insert(shown, key)
+		end
+	end
+	local x = CarnetRules.ColumnCenterX() - Z.Medallion / 2
+	for key, top in CarnetRules.Column(shown, row.bandBottom, size.Y / scale) do
+		medallions[key].button.Position = UDim2.fromOffset(x, top)
+	end
+	-- Les positions absolues se recalculent au prochain rendu : la bande suit (signal AbsolutePosition + différé).
+	task.defer(layoutBand)
+end
+
+-- États des médaillons (CarnetRules.MedallionState) ; la colonne se resserre si un médaillon apparaît ou disparaît.
 local function refreshBuildTile()
-	local entry = tiles.Build
-	if entry then
-		entry.button.Visible = RefonteView.Phase() == "FreeBuild"
+	local phase = RefonteView.Phase()
+	local moved = false
+	for key, entry in medallions do
+		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase)
+		local before = medallionStates[key]
+		if state ~= before then
+			moved = moved or before == nil or (state == "Hidden") ~= (before == "Hidden")
+			medallionStates[key] = state
+			CarnetKit.SetMedallionState(entry, state)
+		end
+	end
+	if moved then
+		layoutCarnet()
 	end
 end
 
@@ -710,88 +841,89 @@ local function build(playerGui: Instance)
 	screen = created
 	local parent = created.root
 
-	-- Colonne gauche : cadeau (croix droite / R), journal (croix gauche / J), Ma station (croix haut / N),
-	-- Paramètres (croix bas / P). Lettres choisies hors A, Q, Z, W, M (AZERTY / QWERTY, REFONTE §12).
-	local columnTop = 150
-	tile("Gift", columnTop, Enum.KeyCode.DPadRight, "R", deps.onGift)
-	tile("Journal", columnTop + 88, Enum.KeyCode.DPadLeft, "J", deps.onJournal)
-	tile("Station", columnTop + 176, Enum.KeyCode.DPadUp, "N", deps.onStation)
-	tile("Settings", columnTop + 264, Enum.KeyCode.DPadDown, "P", deps.onSettings)
-
-	-- « Construire » (bas droite, Triangle / B) : visible seulement en construction libre (après le carnet d'Émile).
-	-- Tactile et souris : la toucher ouvre ou ferme le menu (même effet que Triangle). Nom à gauche de l'icône.
-	local buildTile = RefonteKit.IconTile(parent, "Build", Enum.KeyCode.ButtonY, "B", {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -MARGIN_X, 1, -MARGIN_Y),
-		Size = UDim2.fromOffset(TILE, TILE),
-		Visible = false,
-	})
-	buildTile.name.AnchorPoint = Vector2.new(1, 0.5)
-	buildTile.name.Position = UDim2.new(0, -12, 0.5, 0)
-	buildTile.name.Text = S.Hud.Build
-	buildTile.button.Activated:Connect(function()
-		Feedback.Play("UiConfirm", { gui = buildTile.button })
-		if deps.onBuild then
-			deps.onBuild()
-		end
-	end)
-	buildTile.button.MouseEnter:Connect(function()
-		buildTile.name.Visible = true
-	end)
-	buildTile.button.MouseLeave:Connect(function()
-		buildTile.name.Visible = false
-	end)
-	tiles.Build = buildTile
-
-	-- Solde (bas gauche).
-	balanceFrame = Components.panel(parent, {
-		Name = "Balance",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN_X, 1, -MARGIN_Y),
-		Size = UDim2.fromOffset(260, 72), -- 64 -> 324 : libre de l'invite jusqu'à 120 % (relecture §2)
-	})
-	RefonteKit.Wood(balanceFrame)
-	Icons.Make(balanceFrame, "Coin", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0.04, 0.5),
-		Size = UDim2.fromOffset(48, 48),
-	})
-	balanceText = Components.label(balanceFrame, {
-		Name = "Amount",
-		Position = UDim2.fromOffset(64, 6),
-		Size = UDim2.new(1, -74, 1, -12),
-		FontFace = Theme.Fonts.Bold,
-	}, 40)
-	balanceValue = make("NumberValue", { Name = "BalanceValue", Value = 0 }, balanceFrame) :: NumberValue
+	-- Carnet d'Émile (DEC-076, lot 1) : écran sans marge (repère de GuiService.TopbarInset), à l'échelle du HUD.
+	local sheet =
+		CarnetKit.Screen(playerGui, "MET_CarnetHud", DISPLAY_ORDER, deps.getUiScalePreference or function(): number
+			return 1
+		end, deps.uiScaleChanged, layoutCarnet)
+	carnet = sheet
+	local croot = sheet.root
+	-- Plaques du haut : argent (cartouche des skieurs), réputation (barre vers la prochaine étoile), niveau (barre d'XP).
+	moneyPlate = CarnetKit.Plate(croot, "Money", Z.MoneyWidth, "MoneyCoin", nil)
+	repPlate =
+		CarnetKit.Plate(croot, "Reputation", Z.ReputationWidth, "Star", { fill = K.RepFill, light = K.RepFillLight })
+	levelPlate = CarnetKit.Plate(croot, "Level", Z.LevelWidth, nil, { fill = K.LevelFill, light = K.LevelFillLight })
+	levelPlate.frame.Visible = false
+	repPlate.tabText.Text = SC.Tabs.Reputation
+	repValue = repPlate.value
+	repValue.Size = UDim2.new(0, 44, 1, -(Z.BarHeight + 4))
+	starsText = Components.label(repPlate.face, {
+		Name = "Stars",
+		Position = UDim2.fromOffset(88, 2),
+		Size = UDim2.new(1, -94, 1, -(Z.BarHeight + 8)),
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.GoldInk,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 3,
+	}, 20)
+	starsFrame = repPlate.frame
+	levelFrame = levelPlate.frame
+	levelText = levelPlate.value
+	xpText = levelPlate.tabText
+	balanceFrame = moneyPlate.plate
+	balanceText = moneyPlate.value
+	balanceValue = make("NumberValue", { Name = "BalanceValue", Value = 0 }, moneyPlate.frame) :: NumberValue
 	balanceValue.Changed:Connect(showBalance)
 	showBalance(0)
-
-	-- Skieurs présents (au-dessus du solde).
-	skiersFrame = Components.panel(parent, {
-		Name = "Skiers",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN_X, 1, -(MARGIN_Y + 72 + 10)),
-		Size = UDim2.fromOffset(170, 44),
-	})
-	RefonteKit.Wood(skiersFrame, 2)
-	Icons.Make(skiersFrame, "Skier", {
-		Position = UDim2.fromOffset(8, 6),
-		Size = UDim2.fromOffset(32, 32),
-	})
-	skiersText = Components.label(skiersFrame, {
-		Name = "Count",
-		Position = UDim2.fromOffset(46, 4),
-		Size = UDim2.fromOffset(60, 36),
-		FontFace = Theme.Fonts.Bold,
-	}, 28)
-	skiersDelta = Components.label(skiersFrame, {
+	skiersFrame = moneyPlate.tab
+	skiersText = moneyPlate.tabText
+	-- « +3 » sous le cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige.
+	skiersDelta = Components.label(moneyPlate.frame, {
 		Name = "Delta",
-		Position = UDim2.fromOffset(104, 6),
-		Size = UDim2.fromOffset(60, 32),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Pine,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, 2),
+		Size = UDim2.fromOffset(56, 24),
+		BackgroundColor3 = K.Paper,
+		BackgroundTransparency = 0,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextColor3 = K.ForestInk,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
-	}, 24)
+		ZIndex = 3,
+	}, 20)
+	Components.corner(skiersDelta, 0.3)
+	Components.stroke(skiersDelta, K.Leather, 1.5, "Edge")
+
+	-- Paramètres (croix bas / P) : juste après les boutons de Roblox, posé par layoutCarnet.
+	handlers.Settings = deps.onSettings
+	medallion("Settings", "Settings", Enum.KeyCode.DPadDown, "P")
+	-- Colonne gauche (planche 101) : Cadeaux (Boutique quand elle existera), Construire, Carte, Améliorations, Quêtes.
+	-- Mêmes touches qu'avant : croix droite / R, Triangle / B, croix haut / N, croix gauche / J ; Carte : pas encore de
+	-- touche (tactile et souris seulement, proposition au Lead : STYLE_CARNET_EMILE §4.3). Lettres hors A, Q, Z, W, M.
+	handlers.Shop = deps.onShop
+	handlers.Gift = deps.onGift
+	handlers.Build = deps.onBuild
+	handlers.Map = deps.onMap
+	handlers.Station = deps.onStation
+	handlers.Journal = deps.onJournal
+	columnKeys = CarnetRules.ColumnKeys(deps.onShop ~= nil)
+	local looks: { [string]: { icon: string, pad: Enum.KeyCode?, letter: string? } } = {
+		Shop = { icon = "Boutique" },
+		Gift = { icon = "Gift", pad = Enum.KeyCode.DPadRight, letter = "R" },
+		Build = { icon = "Build", pad = Enum.KeyCode.ButtonY, letter = "B" },
+		Map = { icon = "Map" },
+		Station = { icon = "Station", pad = Enum.KeyCode.DPadUp, letter = "N" },
+		Journal = { icon = "Journal", pad = Enum.KeyCode.DPadLeft, letter = "J" },
+	}
+	for _, key in columnKeys do
+		local look = looks[key]
+		medallion(key, look.icon, look.pad, look.letter)
+	end
+	carnetReady = true
+	moneyPlate.frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutBand)
+	refreshBuildTile() -- états des médaillons, puis mise en page
+	layoutCarnet()
 
 	-- Lot V1-G : ligne discrète « Le Guide des Neiges est dans ta station » pendant la visite de l'inspecteur (3 min de
 	-- station ouverte). À droite de la colonne d'icônes, au-dessus des skieurs : ni l'invite du bas ni la planche du haut.
@@ -799,7 +931,7 @@ local function build(playerGui: Instance)
 	local guide = Components.panel(parent, {
 		Name = "GuideVisit",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN_X + TILE + 14, 1, -(MARGIN_Y + 72 + 10 + 44 + 10)),
+		Position = UDim2.new(0, MARGIN_X, 1, -MARGIN_Y), -- DEC-076 : le bas gauche est libre (solde en haut)
 		Size = UDim2.fromOffset(300, 56),
 		BackgroundTransparency = 0.25,
 		Visible = false,
@@ -1105,83 +1237,10 @@ local function build(playerGui: Instance)
 	toast = MessageCard.new(parent, {
 		name = "Toast",
 		anchor = Vector2.new(0.5, 0),
-		position = UDim2.new(0.5, 0, 0, TOAST_TOP),
+		position = UDim2.new(0.5, 0, 0, toastTop),
 		maxWidth = TOAST_MAX_W,
 		zIndex = 5,
 	})
-
-	-- Haut droite : une seule colonne (constats 1 et 2) : étoiles, puis niveau (badge + barre d'XP) juste dessous.
-	local stars = Components.panel(parent, {
-		Name = "Stars",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -MARGIN_X, 0, MARGIN_Y),
-		Size = UDim2.fromOffset(RIGHT_W, 56),
-	})
-	starsFrame = stars
-	RefonteKit.Wood(stars)
-	starsText = Components.label(stars, {
-		Name = "Stars",
-		Size = UDim2.fromScale(1, 1),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextWrapped = false, -- 5 étoiles : une seule ligne, le texte se réduit pour tenir dans la colonne (190 px)
-	}, 34)
-	levelFrame = Components.panel(parent, {
-		Name = "Level",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -MARGIN_X, 0, HudLayout.LevelTop()),
-		Size = UDim2.fromOffset(RIGHT_W, 56),
-		Visible = false,
-	})
-	RefonteKit.Wood(levelFrame)
-	local badge = make("Frame", {
-		Name = "Badge",
-		Position = UDim2.fromOffset(6, 4),
-		Size = UDim2.fromOffset(48, 48),
-		BackgroundColor3 = C.Gold,
-		BorderSizePixel = 0,
-	}, levelFrame) :: Frame
-	Components.corner(badge, 0.5)
-	levelText = Components.label(badge, {
-		Name = "Value",
-		Size = UDim2.fromScale(1, 1),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, 30)
-	Components.label(levelFrame, {
-		Name = "Caption",
-		Position = UDim2.fromOffset(62, 4),
-		Size = UDim2.fromOffset(40, 22),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Frost,
-		Text = "XP",
-	}, 20)
-	xpText = Components.label(levelFrame, {
-		Name = "Xp",
-		Position = UDim2.fromOffset(100, 4),
-		Size = UDim2.fromOffset(82, 24),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Snow,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, 20) -- 20 px Neige (constat 14 : 18 px Givre illisible à 2-3 m)
-	local xpTrack = make("Frame", {
-		Name = "XpTrack",
-		Position = UDim2.fromOffset(62, 32),
-		Size = UDim2.fromOffset(120, 12),
-		BackgroundColor3 = C.NightDeep,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-	}, levelFrame) :: Frame
-	Components.corner(xpTrack, 0.5)
-	xpFill = make("Frame", {
-		Name = "Fill",
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Glacier,
-		BorderSizePixel = 0,
-	}, xpTrack) :: Frame
-	Components.corner(xpFill, 0.5)
 
 	-- Invite contextuelle (bas centre) : « [Carré] Acheter · 20 € ». Tactile : l'invite est un bouton.
 	promptButton = make("TextButton", {
@@ -1251,6 +1310,9 @@ function RefonteHud.Init(dependencies: Deps)
 	local scaled = screen :: Components.ScaledScreen
 	local gui = scaled.gui
 	gui.Enabled = true
+	if carnet then
+		carnet.gui.Enabled = true
+	end
 	Notices.SetToastView({
 		show = showToast,
 		hide = function()
@@ -1262,6 +1324,11 @@ function RefonteHud.Init(dependencies: Deps)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBoard)
 	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBoard)
 	layoutBoard()
+	-- Bande du haut (carnet) : la planche, l'objectif, le prochain achat et le message restent dessous.
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBand)
+	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBand)
+	scaled.root:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutBand)
+	layoutBand()
 
 	local watched: { [string]: () -> () } = {
 		[ATTR.Cents] = refreshBalance,
@@ -1275,6 +1342,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
 		[ATTR.Stars] = refreshStars,
+		[ATTR.Reputation] = refreshStars, -- DEC-076 : barre vers la prochaine étoile
 		[ATTR.Phase] = function()
 			refreshBoard()
 			refreshBuildTile()
@@ -1335,6 +1403,9 @@ function RefonteHud.SetVisible(value: boolean)
 	visible = value
 	if screen then
 		screen.gui.Enabled = value
+	end
+	if carnet then
+		carnet.gui.Enabled = value
 	end
 	refreshBoard()
 end
@@ -1462,6 +1533,11 @@ function RefonteHud.SetDot(key: string, count: number)
 end
 
 function RefonteHud.Introduce(key: string)
+	local entry = tiles[key]
+	if pinned[key] and entry then
+		Feedback.Play("HudPop", { gui = entry.button })
+		return
+	end
 	introduce(key)
 end
 
@@ -1470,8 +1546,15 @@ end
 -- pas partie : le panneau du bouton tout proche y passe sans gêner.
 local function obstacles(): { GuiObject }
 	local list: { GuiObject } = { board, nextChip, goalChip, toast.frame, starsFrame, levelFrame }
+	if carnetReady then
+		table.insert(list, moneyPlate.frame)
+		table.insert(list, skiersDelta)
+	end
 	for _, entry in tiles do
 		table.insert(list, entry.button)
+	end
+	for _, entry in medallions do
+		table.insert(list, entry.name) -- étiquette sous le médaillon (hors du cadre du bouton)
 	end
 	for _, label in boostLabels do
 		table.insert(list, label)
@@ -1511,18 +1594,24 @@ function RefonteHud.Covers(minPoint: Vector2, maxPoint: Vector2, margin: number?
 	return false
 end
 
--- Bas de la planche « Réveil de la station » et de la place du prochain achat (pixels écran, repère de
--- AbsolutePosition), nil si la planche n'est pas affichée (hors Réveil) ou si le HUD n'est pas monté.
+-- Bas de la bande du haut (pixels écran, repère de AbsolutePosition) : plaques du carnet et Paramètres (DEC-076),
+-- plus la planche « Réveil de la station » et la place du prochain achat pendant le Réveil. nil si le HUD est caché
+-- ou pas monté.
 function RefonteHud.TopBandBottom(): number?
 	local current = screen
-	if current == nil or not visible or not board.Visible then
+	if current == nil or not visible then
 		return nil
 	end
-	-- La place du prochain achat compte même s'il est caché un instant (pas de carte qui saute).
-	return math.max(
-		board.AbsolutePosition.Y + board.AbsoluteSize.Y,
-		nextChip.AbsolutePosition.Y + nextChip.AbsoluteSize.Y
-	)
+	local bottom = carnetBottom()
+	if board.Visible then
+		-- La place du prochain achat compte même s'il est caché un instant (pas de carte qui saute).
+		local reveil = math.max(
+			board.AbsolutePosition.Y + board.AbsoluteSize.Y,
+			nextChip.AbsolutePosition.Y + nextChip.AbsoluteSize.Y
+		)
+		bottom = if bottom then math.max(bottom, reveil) else reveil
+	end
+	return bottom
 end
 
 -- Cadre du solde (cible des pièces qui volent, pop des gains).
@@ -1560,10 +1649,10 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	local function toLocal(point: Vector2): Vector2
 		return (point - origin) / math.max(scale, 0.01)
 	end
-	local target = toLocal(balanceFrame.AbsolutePosition + Vector2.new(36, balanceFrame.AbsoluteSize.Y / 2))
+	local target = toLocal(balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2))
 	local start = toLocal(from)
 	local size = if small then 26 else 40
-	local coin = Icons.Make(parent, "Coin", {
+	local coin = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même pièce que la plaque d'argent
 		Name = "FlyingCoin",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(start.X, start.Y),

@@ -33,6 +33,10 @@ local ICONS: { [string]: IconSpec } = {
 	Party = icon("🎉"),
 	Speed = icon("👟"),
 	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)
+	-- HUD « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §6) : images à l'encre de l'Art attendues ; repli ci-dessous.
+	MoneyCoin = drawn("BrassCoin"), -- nouvelle pièce de l'argent (laiton, « € » à l'encre), demandée par le créateur
+	Boutique = icon("🛒"),
+	Map = icon("🗺\u{FE0F}"),
 	Skier = icon("⛷\u{FE0F}"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
@@ -239,9 +243,69 @@ local function makeCoin(frame: Frame): Frame
 	return disc
 end
 
+-- Pièce de laiton du carnet d'Émile (provisoire, en attendant l'image de l'Art) : disque de laiton en dégradé, anneau
+-- frappé plus sombre, « € » à l'encre (Merriweather). Même place que la pièce d'or, carrée dans son cadre.
+local function makeBrassCoin(frame: Frame): Frame
+	local disc = Instance.new("Frame")
+	disc.Name = "Drawn"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromScale(0.9, 0.9)
+	disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	disc.BackgroundColor3 = Color3.fromHex("C9A24E")
+	disc.BorderSizePixel = 0
+	disc.ZIndex = frame.ZIndex
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = disc
+	local shine = Instance.new("UIGradient")
+	shine.Color = ColorSequence.new(Color3.fromHex("F1DC98"), Color3.fromHex("8E6A2C"))
+	shine.Rotation = 45
+	shine.Parent = disc
+	local rim = Instance.new("UIStroke")
+	rim.Color = Color3.fromHex("6E4E1C")
+	rim.Thickness = 1.5
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = disc
+	-- Anneau frappé : cercle intérieur à 14 % du bord.
+	local ring = Instance.new("Frame")
+	ring.Name = "Ring"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromScale(0.72, 0.72)
+	ring.BackgroundTransparency = 1
+	ring.ZIndex = frame.ZIndex
+	local ringCorner = Instance.new("UICorner")
+	ringCorner.CornerRadius = UDim.new(0.5, 0)
+	ringCorner.Parent = ring
+	local ringStroke = Instance.new("UIStroke")
+	ringStroke.Color = Color3.fromHex("7C5C26")
+	ringStroke.Thickness = 1
+	ringStroke.Transparency = 0.25
+	ringStroke.Parent = ring
+	ring.Parent = disc
+	local mark = Instance.new("TextLabel")
+	mark.Name = "Mark"
+	mark.BackgroundTransparency = 1
+	mark.Size = UDim2.fromScale(1, 1)
+	mark.FontFace = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+	mark.TextColor3 = Color3.fromHex("2F2216")
+	mark.TextScaled = true
+	mark.Text = "€"
+	mark.ZIndex = frame.ZIndex
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.24, 0)
+	padding.PaddingBottom = UDim.new(0.24, 0)
+	padding.Parent = mark
+	mark.Parent = disc
+	disc.Parent = frame
+	return disc
+end
+
 -- Pictogrammes dessinés en cadres Roblox, par genre (`drawn`).
 local DRAWN: { [string]: (Frame) -> Frame } = {
 	Coin = makeCoin,
+	BrassCoin = makeBrassCoin,
 }
 
 -- Change le pictogramme d'un cadre créé par Icons.Make.

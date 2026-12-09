@@ -2,6 +2,7 @@
 
 Propriétaire : ui-ux · Relecteurs : art-blender-artist (charte), lead-luau-developer (code) · Version 0.2 · 2026-12-06
 Statut : **proposition, à valider avec l'Art puis par le propriétaire** (DEC-009, D10). Remplace la v0.1 mise en pause par DEC-008.
+**2026-12-09 (DEC-076)** : le créateur a choisi le style « Carnet d'Émile » pour toutes les interfaces : voir `STYLE_CARNET_EMILE.md`. Cette charte « Nuit de chalet » reste valable pour les écrans pas encore migrés (ordre de migration : `STYLE_CARNET_EMILE.md` §7) ; ses règles d'accessibilité, de zone sûre et de manette restent.
 Base : skill `interface-jeux-roblox` (manette PS5 d'abord), **avec une charte propre à Mountain Empire** (aucune couleur, police ni forme reprise d'un autre jeu). Style de référence : `docs/ART_BIBLE.md` §1, §2, §15.
 
 ## 1. Idée directrice : « Nuit de chalet »
