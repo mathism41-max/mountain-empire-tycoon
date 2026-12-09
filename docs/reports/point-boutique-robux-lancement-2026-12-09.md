@@ -97,3 +97,40 @@ D'après le consultant, et vérifiés par nous dans la documentation Roblox.
 
 ## 6. Échéance liée au ×2
 Avec le ×2, un acheteur atteint la fin du contenu en environ 14 h 38. **Le prestige de la 1re mise à jour est une échéance** : il doit sortir dans les 2 semaines qui suivent le lancement. Sa conception commence dès la fin du gel.
+
+## 7. Ajouts après le 4e avis du consultant (2026-12-09, 18:30 UTC)
+
+**Réponse au consultant (prête à coller)**
+- Le profil est sauvegardé dans un DataStore maison (pas ProfileStore), avec un **verrou de session déjà en place**. Le verrou `{ jobId, sessionId, lockedAt }` est :
+  - posé au chargement dans le même `UpdateAsync` ;
+  - rafraîchi à chaque sauvegarde ;
+  - libéré au départ.
+- Un nouveau serveur attend que l'ancien ait relâché le profil : il réessaie toutes les 5 s pendant 30 s, puis le joueur est déconnecté avec un message. Les deux serveurs se préviennent par MessagingService pour accélérer, et le verrou expire seul au bout de 10 min si l'ancien serveur est tombé.
+- **Chaque sauvegarde vérifie dans son `UpdateAsync` que le verrou est toujours le sien.** Sinon, elle n'écrit rien et le joueur est déconnecté de l'ancien serveur. L'écrasement que vous décrivez est donc bloqué dans le code.
+- **Limite connue :** le verrou entre deux vrais serveurs n'a jamais été vérifié, car Studio n'a pas de JobId. Votre test de reconnexion rapide sur un autre serveur se fera donc sur le jeu publié, pendant la bêta. Comptez une heure de travail, pas une journée.
+
+**Ce qui change dans le plan**
+1. **Test de reconnexion rapide**, sur le jeu publié avec 2 serveurs : acheter, rejoindre tout de suite un autre serveur, puis vérifier l'argent, l'objet et l'historique au bout de 2 min. Même test pour un pass et pour un numéro de diamant.
+2. **3 pannes provoquées**, avec des interrupteurs serveur dans le menu admin. Ils ne fonctionnent que sur le place de test ou dans Studio, avec le store `_DEV` :
+   - `FailAfterGrant` : erreur juste après l'`UpdateAsync` du crédit, avant la réponse à Roblox ;
+   - `FailSave` : la sauvegarde échoue ;
+   - `FailPolicy` : PolicyService échoue, et le joueur doit être traité comme restreint.
+
+   **Mathis lance lui-même ces 3 scénarios au moins une fois.** On juge sur le profil observé, pas sur l'avis d'un agent.
+3. **Pack « Pionnier », précisions pour l'économie.**
+   - La recette de référence exclut le ×2, le VIP, les soirées, les potions et le boost de 30 min.
+   - Les thermos n'accélèrent que les déplacements (code du 9 décembre : +10 % à pied et sur les skis) : aucun effet sur l'argent.
+   - Le ×2 de 30 min du pack ne se cumule pas avec le pass ×2. L'économie propose une compensation pour les acheteurs du pass.
+   - **Règle : les objets du pack « Pionnier » restent exclusifs pour toujours.** Ils ne reviennent jamais dans un coffre, un pass de saison ou un événement.
+4. **Produits créés le 10/12.** Mathis coche les autorisations dans Studio, puis le Studio crée les produits hors vente le jour même, avec l'accord de Mathis pour chacun.
+5. **Indicateurs à lire chaque jour après la bêta**, à envoyer au consultant après 48 h :
+
+| Indicateur | Seuil d'alerte |
+|---|---|
+| Départs avant 60 s | au-dessus de 30 % |
+| Joueurs qui passent la cinématique | au-dessus de 40 % |
+| Nouveaux joueurs qui atteignent Léa | sous 60 % |
+| Heure médiane de l'embauche de Léa | après 4 min |
+| Joueurs signalés par earnRate | plus de 0 (vérifier un par un) |
+| Écart entre achats lancés et achats crédités | plus de 0 |
+| J1 de la bêta | sous 10 % |
