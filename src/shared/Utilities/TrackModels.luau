@@ -39,8 +39,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local ChairCycle = require(script.Parent.ChairCycle)
 local ChairLift = require(script.Parent.Parent.Config.ChairLift)
+local ClientContract = require(script.Parent.Parent.Types.ClientContract)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local DistantView = require(script.Parent.Parent.Config.DistantView)
+local HeritageLiftRules = require(script.Parent.HeritageLiftRules)
 local SnowRules = require(script.Parent.SnowRules)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -738,7 +740,395 @@ export type LiftShape = {
 	-- DEC-099 : apparence du télésiège (LookRules : 1 blocs, 2 bois, 3 réaliste) -> modèles MET_KitChair_* de cette
 	-- apparence (Config/ChairLift) ; greybox si l'un d'eux manque. nil = 1.
 	look: number?,
+	-- 2026-12-09 : téléski de Steve restauré (Utilities/HeritageLiftRules ; téléski seulement) : poulie d'Émile à la place
+	-- de la gare aval greybox, cabane du levier, lanternes, pylônes de l'Art, perches à hauteur de skieur.
+	heritage: boolean?,
+	-- Sol monde sous un point du plan local (serveur : rayon vertical) ; sert au décor restauré (repli : interpolation).
+	heightAt: ((Vector2) -> number?)?,
 }
+
+-- ===== Téléski de Steve restauré (Utilities/HeritageLiftRules ; retour du créateur du 2026-12-09) =====
+
+local HERITAGE_WARM = Color3.fromHex("FFB65C")
+local HERITAGE_IRON = Color3.fromHex("3A3A3A") -- = Props.Colors.Iron (lanterne greybox de la cinématique)
+local HERITAGE_RED = Color3.fromHex("B23A2E")
+local LAMP_KIND = "Lamp" -- LightingController : la nuit, tête en lueur et PointLight dans le budget de la vallée
+
+-- Copie d'un modèle de l'Art en décor : ancrée, sans collision ni contact ni requête (des boîtes « Collider » simples
+-- sont ajoutées à part), scripts retirés. nil si le modèle n'est pas importé.
+local function heritageAsset(spec: { folder: string, name: string }): Model?
+	local asset = TrackModels.FindAsset(spec.folder, spec.name)
+	if asset == nil then
+		return nil
+	end
+	local copy = asset:Clone()
+	local model: Model
+	if copy:IsA("Model") then
+		model = copy
+	else
+		model = Instance.new("Model")
+		copy.Parent = model
+		model.WorldPivot = (copy :: BasePart).CFrame
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+		elseif descendant:IsA("LuaSourceContainer") then
+			descendant:Destroy()
+		end
+	end
+	return model
+end
+
+-- Boîte de collision invisible (« collision simple » : l'avatar bute dessus, la visée de démolition la touche).
+local function addCollider(parent: Instance, cframe: CFrame, size: Vector3)
+	local part = addPart(parent, "Collider", size, cframe, COLORS.Metal, true)
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanQuery = true
+end
+
+-- Repère `name` (Attachment sous le dossier « Markers » des modèles de l'Art), nil s'il manque.
+local function markerOf(model: Instance?, name: string): CFrame?
+	local host = if model then model:FindFirstChild("Markers") else nil
+	local attachment = if host then host:FindFirstChild(name) else nil
+	return if attachment and attachment:IsA("Attachment") then attachment.WorldCFrame else nil
+end
+
+-- Lumière d'une lanterne : éteinte ici, allumée la nuit par LightingController (Model au genre "Lamp", budget de la
+-- vallée, les plus proches de la caméra d'abord, coupée en mode bas).
+local function lampLight(parent: BasePart)
+	local light = Instance.new("PointLight")
+	light.Color = HERITAGE_WARM
+	light.Range = 14
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = parent
+end
+
+-- Lanterne de la ligne posée au pied `at` (regarde la ligne) : le même greybox que la cinématique (poteau 0,7 × 16,
+-- tête 2,4 × 2, réduit à LampScale), ou le modèle de l'Art réduit de même. Poteau solide, tête sans collision.
+local function heritageLamp(parent: Instance, name: string, at: CFrame)
+	local scale = HeritageLiftRules.LampScale
+	local model = heritageAsset(HeritageLiftRules.Assets.Lamp)
+	local head: BasePart? = nil
+	local height = 17.8 * scale
+	if model then
+		model:PivotTo(at)
+		model:ScaleTo(model:GetScale() * scale)
+		local _, size = model:GetBoundingBox()
+		height = size.Y
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("Light") then
+				descendant.Enabled = false
+			elseif
+				descendant:IsA("BasePart")
+				and head == nil
+				and (descendant.Material == Enum.Material.Neon or string.find(descendant.Name, "Light", 1, true))
+			then
+				head = descendant
+			end
+		end
+		addCollider(model, at * CFrame.new(0, height / 2, 0), Vector3.new(0.8, height, 0.8))
+	else
+		model = Instance.new("Model")
+		local built = model :: Model
+		local post = addPart(
+			built,
+			"Post",
+			Vector3.new(0.7, 16, 0.7) * scale,
+			at * CFrame.new(0, 8 * scale, 0),
+			HERITAGE_IRON,
+			true
+		)
+		post.Material = Enum.Material.Metal
+		local bulb = addPart(
+			built,
+			"Head",
+			Vector3.new(2.4, 2, 2.4) * scale,
+			at * CFrame.new(0, 16.8 * scale, 0),
+			HERITAGE_WARM,
+			false
+		)
+		bulb.Material = Enum.Material.Neon
+		bulb.CanQuery = false
+		bulb.CastShadow = false
+		head = bulb
+		built.WorldPivot = at
+	end
+	local final = model :: Model
+	local hasLight = false
+	for _, descendant in final:GetDescendants() do
+		if descendant:IsA("PointLight") then
+			hasLight = true
+		end
+	end
+	if not hasLight then
+		local holder = head
+		if holder == nil then
+			holder = addPart(
+				final,
+				"LightHolder",
+				Vector3.new(0.3, 0.3, 0.3),
+				at * CFrame.new(0, height - 1, 0),
+				HERITAGE_WARM,
+				false
+			)
+			holder.Transparency = 1
+			holder.CanQuery = false
+		end
+		lampLight(holder :: BasePart)
+	end
+	final.Name = name
+	final:SetAttribute(ClientContract.BuildingAttributes.Kind, LAMP_KIND)
+	final.Parent = parent
+end
+
+-- Pylône restauré au pied `foot` (-Z vers le haut de la ligne) : MET_Lift_Pylon_A réduit (brins à ±CableHalfGap), ou
+-- greybox (mât, traverse, deux galets). Renvoie la hauteur du câble au-dessus du pied.
+local function heritagePylon(parent: Instance, name: string, foot: CFrame): number
+	local gap = HeritageLiftRules.CableHalfGap
+	local model = heritageAsset(HeritageLiftRules.Assets.Pylon)
+	if model then
+		local _, size = model:GetBoundingBox()
+		local scale, cable = HeritageLiftRules.PylonScale(size)
+		model:PivotTo(foot)
+		model:ScaleTo(model:GetScale() * scale)
+		addCollider(model, foot * CFrame.new(0, cable / 2, 0), Vector3.new(1.4, cable, 1.4))
+		model.Name = name
+		model.Parent = parent
+		return cable
+	end
+	local cable = HeritageLiftRules.PylonFallbackCable
+	local built = Instance.new("Model")
+	built.Name = name
+	addPart(
+		built,
+		"Mast",
+		Vector3.new(1.2, cable + 1, 1.2),
+		foot * CFrame.new(0, (cable + 1) / 2, 0),
+		COLORS.Metal,
+		true
+	)
+	addPart(
+		built,
+		"Crossbar",
+		Vector3.new(gap * 2 + 1.5, 0.6, 0.6),
+		foot * CFrame.new(0, cable + 0.9, 0),
+		COLORS.Metal,
+		false
+	)
+	for sign = -1, 1, 2 do
+		local wheel = addPart(
+			built,
+			"Wheel",
+			Vector3.new(0.4, 1.2, 1.2),
+			foot * CFrame.new(sign * gap, cable + 0.3, 0),
+			COLORS.Cable,
+			false
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+	end
+	built.WorldPivot = foot
+	built.Parent = parent
+	return cable
+end
+
+type HeritageSupport = { along: number, lateral: number, y: number, ground: number }
+
+-- Point d'une ligne de câble (appuis triés le long de la ligne) à la distance `along` : (latéral, hauteur, sol).
+local function cableAt(points: { HeritageSupport }, along: number): (number, number, number)
+	for index = 2, #points do
+		local a, b = points[index - 1], points[index]
+		if along <= b.along or index == #points then
+			local span = math.max(b.along - a.along, 1e-6)
+			local t = math.clamp((along - a.along) / span, 0, 1)
+			return a.lateral + (b.lateral - a.lateral) * t, a.y + (b.y - a.y) * t, a.ground + (b.ground - a.ground) * t
+		end
+	end
+	local only = points[1]
+	return only.lateral, only.y, only.ground
+end
+
+-- Décor du téléski restauré dans `model` (dossier HeritageKit + pylônes, câbles et perches de la ligne) : poulie à la
+-- gare aval, cabane du levier, lanternes, pylônes. Les places viennent de HeritageLiftRules (les mêmes que la
+-- cinématique). `topCable` : hauteur du câble à la gare amont (greybox).
+local function buildHeritage(
+	model: Model,
+	originCFrame: CFrame,
+	shape: LiftShape,
+	topCable: number,
+	hangerSpacing: number
+)
+	local frame = HeritageLiftRules.FrameOf(shape.bottom, shape.top)
+	local heightAt = shape.heightAt
+	local function groundOf(p: Vector2, fallback: number): number
+		local y = if heightAt then heightAt(p) else nil
+		return if typeof(y) == "number" and y == y then y else fallback
+	end
+	local function world(p: Vector2, y: number): Vector3
+		return worldAt(originCFrame, p, y)
+	end
+	local bottomWorld = world(shape.bottom, shape.bottomHeight)
+	local upWorld = originCFrame:VectorToWorldSpace(Vector3.new(frame.up.X, 0, frame.up.Y))
+	-- Repère du kit : regarde l'aval (face -Z des modèles de l'Art), +Z = la ligne qui monte (= HeritageScene).
+	local kitFoot = CFrame.lookAt(bottomWorld, bottomWorld - upWorld)
+	local kit = Instance.new("Folder")
+	kit.Name = HeritageLiftRules.KitFolder
+	kit.Parent = model
+	local gap = HeritageLiftRules.CableHalfGap
+
+	-- Poulie neuve d'Émile (à la place de la gare aval greybox).
+	local pulley = heritageAsset(HeritageLiftRules.Assets.Pulley)
+	if pulley then
+		pulley:PivotTo(kitFoot)
+		local box, size = pulley:GetBoundingBox()
+		addCollider(pulley, box, Vector3.new(size.X * 0.9, size.Y, size.Z * 0.9))
+	else
+		pulley = Instance.new("Model")
+		local built = pulley :: Model
+		addPart(built, "Mast", Vector3.new(1.2, 3.4, 1.2), kitFoot * CFrame.new(0, 1.7, 0), COLORS.Metal, true)
+		local wheel = addPart(
+			built,
+			"Wheel",
+			Vector3.new(0.6, 8.6, 8.6),
+			kitFoot * CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			HERITAGE_RED,
+			false
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+		built.WorldPivot = kitFoot
+	end
+	local pulleyModel = pulley :: Model
+	pulleyModel.Name = HeritageLiftRules.PulleyName
+	pulleyModel.Parent = kit
+	local drop = HeritageLiftRules.CableDropHeight
+	local along0 = HeritageLiftRules.CableDropAlong
+	local dropRight = (markerOf(pulleyModel, "CableDropRight") or kitFoot * CFrame.new(gap, drop, along0)).Position
+	local dropLeft = (markerOf(pulleyModel, "CableDropLeft") or kitFoot * CFrame.new(-gap, drop, along0)).Position
+
+	-- Cabane du levier (lampe de la cabane : PointLight la nuit, même budget que les lanternes).
+	local cabinAt = HeritageLiftRules.CabinPlace(frame)
+	local cabinFoot = CFrame.new(world(cabinAt, groundOf(cabinAt, shape.bottomHeight))) * kitFoot.Rotation
+	local cabin = heritageAsset(HeritageLiftRules.Assets.Cabin)
+	if cabin then
+		cabin:PivotTo(cabinFoot)
+		local box, size = cabin:GetBoundingBox()
+		addCollider(cabin, box, Vector3.new(size.X * 0.9, size.Y, size.Z * 0.9))
+	else
+		cabin = Instance.new("Model")
+		local built = cabin :: Model
+		local cabinSize = HeritageLiftRules.CabinSize
+		addPart(
+			built,
+			"Box",
+			Vector3.new(cabinSize.X - 1, 7, cabinSize.Y - 1),
+			cabinFoot * CFrame.new(0, 3.5, 0),
+			COLORS.Wood,
+			true
+		)
+		addPart(
+			built,
+			"Roof",
+			Vector3.new(cabinSize.X, 0.6, cabinSize.Y),
+			cabinFoot * CFrame.new(0, 7.3, 0),
+			COLORS.Roof,
+			false
+		)
+		built.WorldPivot = cabinFoot
+	end
+	local cabinModel = cabin :: Model
+	cabinModel.Name = HeritageLiftRules.CabinName
+	cabinModel.Parent = kit
+	local bulbAt = (markerOf(cabinModel, "LampBulb") or cabinFoot * CFrame.new(1.7, 7.1, -0.75)).Position
+	local cabinLight = Instance.new("Model")
+	cabinLight.Name = "HeritageCabinLight"
+	local holder =
+		addPart(cabinLight, "LightHolder", Vector3.new(0.3, 0.3, 0.3), CFrame.new(bulbAt), HERITAGE_WARM, false)
+	holder.Transparency = 1
+	holder.CanQuery = false
+	holder.CastShadow = false
+	lampLight(holder)
+	cabinLight.WorldPivot = CFrame.new(bulbAt)
+	cabinLight:SetAttribute(ClientContract.BuildingAttributes.Kind, LAMP_KIND)
+	cabinLight.Parent = kit
+
+	-- Lanternes de la ligne (plan 5 de la cinématique), tournées vers la ligne.
+	local rightWorld = kitFoot.RightVector
+	for index, at in HeritageLiftRules.LampPlaces(frame) do
+		local base = world(at, groundOf(at, shape.bottomHeight))
+		heritageLamp(kit, `{HeritageLiftRules.LampPrefix}{index}`, CFrame.lookAt(base, base - rightWorld))
+	end
+
+	-- Pylônes de la ligne : les câbles passent sous leurs galets.
+	local direction = upWorld
+	local function lateralOf(p: Vector3): (number, number)
+		local flat = BuildGeometry.ToLocal(originCFrame, p) - shape.bottom
+		return flat:Dot(frame.up), flat:Dot(frame.right)
+	end
+	local rightAlong, rightLateral = lateralOf(dropRight)
+	local leftAlong, leftLateral = lateralOf(dropLeft)
+	local lines: { [number]: { HeritageSupport } } = {
+		[1] = { { along = rightAlong, lateral = rightLateral, y = dropRight.Y, ground = shape.bottomHeight } },
+		[-1] = { { along = leftAlong, lateral = leftLateral, y = dropLeft.Y, ground = shape.bottomHeight } },
+	}
+	for index, pylon in shape.pylons do
+		local ground = shape.pylonHeights[index]
+		local base = world(pylon, ground)
+		local cable = heritagePylon(model, `Pylon_{index}`, CFrame.lookAt(base, base + direction))
+		local along = (pylon - shape.bottom):Dot(frame.up)
+		for side = -1, 1, 2 do
+			table.insert(lines[side], { along = along, lateral = side * gap, y = ground + cable, ground = ground })
+		end
+	end
+	for side = -1, 1, 2 do
+		table.insert(lines[side], {
+			along = frame.length,
+			lateral = side * CABLE_OFFSET,
+			y = shape.topHeight + topCable,
+			ground = shape.topHeight,
+		})
+	end
+	local percheSide = HeritageLiftRules.PercheSide
+	for side = -1, 1, 2 do
+		local points = lines[side]
+		for index = 2, #points do
+			local a, b = points[index - 1], points[index]
+			addBeam(
+				model,
+				if side == percheSide then "CableUp" else "CableDown",
+				world(HeritageLiftRules.At(frame, a.lateral, a.along), a.y),
+				world(HeritageLiftRules.At(frame, b.lateral, b.along), b.y),
+				0.25,
+				0.25,
+				COLORS.Cable
+			)
+		end
+	end
+	-- Perches (côté gauche) : tige du câble jusqu'à BarHeight au-dessus du sol, barre en travers de la ligne.
+	local percheLine = lines[percheSide]
+	for _, along in HeritageLiftRules.HangerDistances(frame.length, hangerSpacing) do
+		local lateral, y, fallback = cableAt(percheLine, along)
+		local p = HeritageLiftRules.At(frame, lateral, along)
+		local barY = groundOf(p, fallback) + HeritageLiftRules.BarHeight
+		local length = math.max(HeritageLiftRules.MinHanger, y - barY)
+		local head = world(p, y)
+		addPart(
+			model,
+			"Hanger",
+			Vector3.new(0.2, length, 0.2),
+			CFrame.new(head - Vector3.new(0, length / 2, 0)),
+			COLORS.Pole,
+			false
+		)
+		local bar = world(p, y - length)
+		addPart(model, "Bar", Vector3.new(1.8, 0.25, 0.25), CFrame.lookAt(bar, bar + direction), COLORS.Bar, false)
+	end
+end
 
 -- DEC-099 : modèle du kit du télésiège (gare aval, gare amont, pylône) de cette apparence, nil s'il n'est pas importé.
 local function chairKit(names: { [number]: string }, look: number): Instance?
@@ -822,7 +1212,11 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	end
 	local bottomSide, topSide = look.sizes.Bottom, look.sizes.Top
 	local bottomHouse, topHouse = look.bottomHouse, look.topHouse
-	addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
+	-- 2026-12-09 : téléski de Steve restauré : la poulie d'Émile remplace la gare aval greybox (et sa fondation).
+	local heritage = shape.heritage == true and not shape.chair
+	if not heritage then
+		addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
+	end
 	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide)
 	-- DEC-099 : télésiège avec le kit du lot H (les 3 modèles de l'apparence doivent être importés ; sinon greybox).
 	local lookIndex = math.clamp(math.round(shape.look or 1), 1, 3)
@@ -837,7 +1231,7 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		placeKit(kitTop :: Instance, stationCFrame(shape.top, shape.topHeight, 0), "TopStation", model)
 	end
 	-- Gare aval (plus grande, avec moteur) et gare amont (greybox).
-	if not useKit then
+	if not useKit and not heritage then
 		addPart(
 			model,
 			"BottomBase",
@@ -862,6 +1256,8 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			COLORS.Roof,
 			true
 		)
+	end
+	if not useKit then
 		addPart(
 			model,
 			"TopBase",
@@ -890,7 +1286,13 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	-- Points d'appui du câble : gare aval, pylônes, gare amont.
 	local supports: { { p: Vector2, y: number } } =
 		{ { p = shape.bottom, y = shape.bottomHeight + stationCableHeight } }
-	for index, pylon in shape.pylons do
+	if heritage then
+		-- Téléski restauré : poulie, cabane, lanternes, pylônes de l'Art, câbles et perches (buildHeritage).
+		buildHeritage(model, originCFrame, shape, stationCableHeight, look.hangerSpacing)
+		supports = {}
+	end
+	local greyboxPylons: { Vector2 } = if heritage then {} else shape.pylons
+	for index, pylon in greyboxPylons do
 		local ground = shape.pylonHeights[index]
 		if useKit then
 			placeKit(kitPylon :: Instance, stationCFrame(pylon, ground, 0), `Pylon_{index}`, model)
@@ -915,7 +1317,9 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		)
 		table.insert(supports, { p = pylon, y = ground + cableHeight + 0.3 })
 	end
-	table.insert(supports, { p = shape.top, y = shape.topHeight + stationCableHeight })
+	if not heritage then
+		table.insert(supports, { p = shape.top, y = shape.topHeight + stationCableHeight })
+	end
 	local hangerDistance = 0
 	for index = 2, #supports do
 		local a, b = supports[index - 1], supports[index]

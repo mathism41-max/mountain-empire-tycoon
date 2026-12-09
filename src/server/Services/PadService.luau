@@ -71,6 +71,7 @@ local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local LookRules = require(Shared.Utilities.LookRules)
+local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -642,6 +643,10 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	PlayerDataService.MarkDirty(player)
 	publish(player)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+	if padId == HeritageLiftRules.RepairPad then
+		-- 2026-12-09 : fin de la grande réparation : le téléski de Steve passe à son état restauré (persistant).
+		LiftService.RefreshHeritage(player)
+	end
 	return true, nil, spec.price, xp
 end
 

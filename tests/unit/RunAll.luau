@@ -146,6 +146,8 @@ local EXPECTED_SPECS = {
 	"ImageGrade.spec",
 	-- DEC-103 (2026-12-09) : petits détails du télésiège (bouffée, grincement, gestes de la file).
 	"LiftLife.spec",
+	-- 2026-12-09 (retour du créateur sur « L'héritage ») : téléski de Steve restauré et persistant.
+	"HeritageLift.spec",
 }
 
 return function(): boolean

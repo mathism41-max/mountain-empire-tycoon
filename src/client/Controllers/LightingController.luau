@@ -466,7 +466,11 @@ local function budgetStep()
 				table.insert(list, lamp)
 				table.insert(candidates, {
 					distance = distance,
-					wanted = level.PointLights and litNow(lamp.seed) and distance <= BUDGET.LampCutStuds,
+					-- MET_CineHidden : lumière cachée par une cinématique (HeritageScene), jamais rallumée pendant ce temps.
+					wanted = level.PointLights
+						and litNow(lamp.seed)
+						and distance <= BUDGET.LampCutStuds
+						and lamp.light:GetAttribute("MET_CineHidden") ~= true,
 				})
 			end
 			local allowance = DayLightingRules.Allowance(BUDGET.MaxLightsPerValley, othersOn)

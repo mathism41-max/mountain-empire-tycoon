@@ -47,6 +47,7 @@
 --   LiftService.Describe(player): { LiftSummary }?
 --   LiftService.GetModel(player, id): Model?  -- modèle d'une remontée de SA station (UpgradeService : attribut Steps)
 --   LiftService.RefreshLook(player, id): (boolean, ActionError?)  -- DEC-099 : modèle refait à son apparence (LookService)
+--   LiftService.RefreshHeritage(player, preview?): boolean  -- téléski de Steve restauré (HeritageLiftRules) ; preview : Studio
 -- DEC-099 (télésiège animé) : le télésiège prend le kit MET_KitChair_* de son apparence (LookRules : 1 blocs, 2 bois,
 -- 3 réaliste ; greybox si le kit manque), sans aucun siège côté serveur. Le Model porte la ligne (ChairPath, ChairOffset,
 -- TrackModels), la vitesse du câble (ChairSpeed, calée sur VisitorRules.ChairRideSeconds) et le tag ChairLiftTag :
@@ -65,6 +66,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local PadRules = require(Shared.Utilities.PadRules)
@@ -77,6 +79,7 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
+local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local ChairCycle = require(Shared.Utilities.ChairCycle)
 local ChairLift = require(Shared.Config.ChairLift)
 local ChairLine = require(Shared.Utilities.ChairLine)
@@ -136,6 +139,8 @@ LiftService.LiftsChanged = Signal.new() :: Signal.Signal<Player>
 
 local built: { [Player]: BuiltState } = {}
 local anomalies: { [string]: number } = {}
+-- Studio seulement (MET_Debug HeritageCinematic sans `real`) : aperçu du téléski restauré pour la session, rien d'écrit.
+local heritagePreview: { [Player]: boolean } = {}
 
 local function countAnomaly(kind: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -207,6 +212,28 @@ local function publishChair(model: Model, metrics: LiftMetrics)
 	CollectionService:AddTag(model, ClientContract.ChairLiftTag)
 end
 
+-- 2026-12-09 (retour du créateur sur « L'héritage ») : le téléski de Steve (premier téléski du joueur) est restauré dès
+-- la fin de la grande réparation (HeritageLiftRules.IsRestored : plaque TBar6 ou cinématique vue) : poulie d'Émile,
+-- cabane du levier, lanternes et pylônes de l'Art, PERSISTANTS (reconstruits à chaque chargement).
+local function heritageWanted(player: Player, record: LiftRecord): boolean
+	if record.kind ~= "TBar" then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local data = profile.Data
+	if HeritageLiftRules.HeritageLiftId(data.station.lifts) ~= record.id then
+		return false
+	end
+	if heritagePreview[player] == true then
+		return true
+	end
+	local onboarding = (data :: any).onboarding
+	return HeritageLiftRules.IsRestored(data.cinematicsSeen, if onboarding then onboarding.pads else nil)
+end
+
 local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -214,6 +241,7 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		return nil
 	end
 	local heightAt = heightFn(index)
+	local heritage = heritageWanted(player, record)
 	local pylonHeights: { number } = {}
 	for position, pylon in metrics.pylons do
 		-- Terrain manquant sous un pylône (improbable : la ligne a été vérifiée) : interpolation des gares.
@@ -238,8 +266,13 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		topLow = topLow,
 		chair = record.kind == "Chair",
 		look = if record.kind == "Chair" then chairLook(player, record) else nil,
+		heritage = heritage,
+		heightAt = if heritage then heightAt else nil,
 	})
 	model.Name = `Lift_{record.id}`
+	if heritage then
+		model:SetAttribute(LATTR.HeritageRestored, true)
+	end
 	model:SetAttribute(LATTR.LiftId, record.id)
 	model:SetAttribute(LATTR.LiftKind, record.kind)
 	model:SetAttribute(LATTR.OwnerUserId, player.UserId)
@@ -611,6 +644,39 @@ function LiftService.RefreshLook(player: Player, id: number): (boolean, ActionEr
 	return true, nil
 end
 
+-- Téléski de Steve : modèle refait s'il doit passer à l'état restauré (ou en sortir). Appelé par HeritageCinematic.Play
+-- (après « déjà vu ») et PadService (plaque TBar6) ; `preview` (Studio seulement, MET_Debug) : restauré pour la session
+-- sans rien écrire. Vrai si le modèle est (ou était déjà) dans le bon état.
+function LiftService.RefreshHeritage(player: Player, preview: boolean?): boolean
+	if preview == true and RunService:IsStudio() then
+		heritagePreview[player] = true
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	local state = built[player]
+	if profile == nil or state == nil then
+		return false
+	end
+	local id = HeritageLiftRules.HeritageLiftId(profile.Data.station.lifts)
+	local model = if id then state.models[id] else nil
+	if id == nil or model == nil then
+		return false
+	end
+	local record: LiftRecord? = nil
+	for _, candidate in profile.Data.station.lifts do
+		if candidate.id == id then
+			record = candidate
+		end
+	end
+	if record == nil then
+		return false
+	end
+	if (model:GetAttribute(LATTR.HeritageRestored) == true) == heritageWanted(player, record) then
+		return true
+	end
+	local ok = LiftService.RefreshLook(player, id)
+	return ok
+end
+
 -- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).
 function LiftService.GetModel(player: Player, id: number): Model?
 	local state = built[player]
@@ -865,6 +931,7 @@ end
 
 local function forget(player: Player)
 	built[player] = nil
+	heritagePreview[player] = nil
 end
 
 function LiftService.Init() end

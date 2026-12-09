@@ -1,0 +1,183 @@
+--!strict
+-- HeritageLiftRules : téléski de Steve restauré après la grande réparation (DEC-108, DEC-109) : quel téléski, à partir de quand, et où poser sa poulie, sa cabane du levier, ses lanternes, ses perches et ses pylônes (plan local de la vallée, STUDS). Mêmes places pour le monde (TrackModels.CreateLift, LiftService) et pour la cinématique « L'héritage » (client/Cinematic/HeritageScene) : ce que le joueur voit au plan 5 existe à la même place quand il réapparaît. Pur. Propriétaire : lead-luau-developer.
+--
+-- Retour du créateur (2026-12-09) : les lanternes allumées à la fin de la cinématique et la poulie restaurée
+-- disparaissaient au retour dans le jeu (décor local détruit), et la remontée ne montrait que des câbles. Désormais :
+-- - le téléski « de Steve » est le PREMIER téléski du joueur (plus petit identifiant de genre "TBar", comme
+--   UpgradeService.FirstOfKind : c'est lui que les pastilles TBar1..TBar8 améliorent, ligne EmileTBar) ;
+-- - il est « restauré » dès que la grande réparation est finie : plaque `TBar6` (3/3 « Gare », ACCUEIL_10_MIN §5)
+--   inscrite, ou cinématique « Heritage » marquée vue (HeritageCinematic.Play l'écrit juste après la réparation) ;
+-- - restauré, il porte : la poulie neuve d'Émile À LA PLACE de la gare aval greybox, la cabane du levier, les
+--   lanternes de la ligne (nombre et écarts de Config/HeritageCinematic.Lamps), de vrais pylônes (MET_Lift_Pylon_A
+--   réduit pour que ses galets tombent sur les brins de la poulie) et des perches qui descendent à hauteur de skieur.
+--
+-- Repère du kit (le même que la cinématique) : origine = gare aval au sol ; « right » = côté droit vu depuis l'aval
+-- (RightVector du CFrame qui REGARDE L'AVAL, celui des modèles de l'Art) ; « along » = vers le haut de la ligne.
+-- Un point du kit (x, z) est `bottom + right * x + up * z` ; dans un CFrame du kit, X = right et +Z = vers l'amont.
+--
+-- API :
+--   HeritageLiftRules.IsRestored(seen?, pads?): boolean
+--   HeritageLiftRules.HeritageLiftId(lifts): number?
+--   HeritageLiftRules.FrameOf(bottom, top): Frame
+--   HeritageLiftRules.At(frame, x, z): Vector2
+--   HeritageLiftRules.CabinPlace(frame): Vector2
+--   HeritageLiftRules.LampPlaces(frame): { Vector2 }
+--   HeritageLiftRules.HangerDistances(length, spacing): { number }
+--   HeritageLiftRules.Boxes(frame, pylons?): { Box }        -- emprises au sol (contrôle des chevauchements, tests)
+--   HeritageLiftRules.PylonScale(extents): (number, number)  -- facteur d'échelle et hauteur du câble du pylône de l'Art
+
+local HeritageCinematic = require(script.Parent.Parent.Config.HeritageCinematic)
+
+export type Frame = { bottom: Vector2, up: Vector2, right: Vector2, length: number, yaw: number }
+export type Box = { name: string, center: Vector2, size: Vector2, yaw: number }
+
+local HeritageLiftRules = {}
+
+-- Plaque qui termine la grande réparation (3/3 « Gare », docs/design/ACCUEIL_10_MIN.md §5).
+HeritageLiftRules.RepairPad = "TBar6"
+-- « Déjà vu » de la cinématique, écrit par le serveur juste après la réparation (HeritageCinematic.Play).
+HeritageLiftRules.SeenId = HeritageCinematic.SeenId
+-- Attribut du Model du téléski restauré (ClientContract.LiftAttributes.HeritageRestored).
+HeritageLiftRules.KitFolder = "HeritageKit"
+HeritageLiftRules.PulleyName = "HeritagePulley"
+HeritageLiftRules.CabinName = "HeritageCabin"
+HeritageLiftRules.LampPrefix = "HeritageLamp_"
+
+-- Modèles de l'Art (ReplicatedStorage.MET_Assets.<Dossier>.<Nom>) ; repli en volumes simples s'ils manquent.
+HeritageLiftRules.Assets = table.freeze({
+	Pulley = { folder = "Cinematic", name = "MET_Cine_Pulley_New" },
+	Cabin = { folder = "Cinematic", name = "MET_Cine_LeverCabin_New" },
+	Lamp = { folder = "Props", name = "MET_Prop_OldStreetLamp" },
+	Pylon = { folder = "Lift", name = "MET_Lift_Pylon_A" },
+})
+
+-- Poulie neuve (fiche assets/models/heritage_cine/pulley_new_parts.json, studs, repère du kit).
+HeritageLiftRules.PulleySize = Vector2.new(9.2, 17.2) -- emprise X × Z
+HeritageLiftRules.CableHalfGap = 4.13 -- brins à ±4,13 (repères CableDropLeft / CableDropRight)
+HeritageLiftRules.CableDropHeight = 3.95
+HeritageLiftRules.CableDropAlong = 4.5
+-- Cabane du levier (fiche lever_cabin_new_parts.json) : à droite de la poulie, un peu en aval. 9 (la cinématique v3
+-- disait 10) : son bord reste à 0,86 stud de la 1re plaque d'amélioration du téléski (PadPlaces : gare aval + (7 ; -4) m,
+-- dalle de 8 studs) et à 0,76 stud de la poulie (demi-largeur 4,6).
+HeritageLiftRules.CabinOffset = Vector2.new(9, -6)
+HeritageLiftRules.CabinSize = Vector2.new(7.28, 9.04)
+-- Lanternes de la ligne : greybox de la cinématique (poteau 0,7 × 16, tête 2,4) réduit à 0,6, ou modèle de l'Art.
+HeritageLiftRules.LampScale = 0.6
+HeritageLiftRules.LampSize = Vector2.new(1.6, 1.6) -- emprise de la tête (2,4 × 0,6 = 1,44) arrondie
+HeritageLiftRules.LampEndMargin = 12 -- studs : aucune lanterne à moins de 12 studs de la gare amont
+-- Perches (côté GAUCHE : les lanternes et la cabane sont à droite) : la 1re après la poulie, la barre à hauteur de skieur.
+HeritageLiftRules.PercheSide = -1 -- -1 = gauche (opposé à right)
+HeritageLiftRules.HangerFrom = 14 -- studs depuis la gare aval
+HeritageLiftRules.BarHeight = 2.6 -- studs au-dessus du sol
+HeritageLiftRules.MinHanger = 1.5 -- longueur minimale de la tige (câble trop bas près des gares)
+-- Pylône de l'Art MET_Lift_Pylon_A (fiche lift_pylon_FICHE.md, mètres Blender) : demi-largeur 1,65 m, brins à ±1,4 m,
+-- câble à 5,5 m pour 6,08 m de haut. Réduit pour que ses brins tombent sur ceux de la poulie (±4,13 studs).
+HeritageLiftRules.PylonStrandRatio = 1.4 / 1.65 -- brin / demi-largeur
+HeritageLiftRules.PylonCableRatio = 5.5 / 6.08 -- câble / hauteur
+HeritageLiftRules.PylonFallbackCable = 16 -- studs : câble du pylône greybox (≈ 6,4 m, réaliste pour un téléski)
+HeritageLiftRules.PylonDepth = 3.21 * (4.13 / 5.0) -- studs : profondeur du pylône réduit (emprise)
+
+function HeritageLiftRules.IsRestored(seen: { [string]: any }?, pads: { [string]: any }?): boolean
+	if typeof(seen) == "table" and (seen :: any)[HeritageLiftRules.SeenId] ~= nil then
+		return true
+	end
+	return typeof(pads) == "table" and (pads :: any)[HeritageLiftRules.RepairPad] ~= nil
+end
+
+-- Premier téléski du joueur (plus petit identifiant de genre "TBar"), nil s'il n'en a pas.
+function HeritageLiftRules.HeritageLiftId(lifts: { { id: number, kind: string } }): number?
+	local best: number? = nil
+	for _, lift in lifts do
+		if lift.kind == "TBar" and typeof(lift.id) == "number" and (best == nil or lift.id < best) then
+			best = lift.id
+		end
+	end
+	return best
+end
+
+function HeritageLiftRules.FrameOf(bottom: Vector2, top: Vector2): Frame
+	local along = top - bottom
+	local length = along.Magnitude
+	local up = if length > 1e-6 then along / length else Vector2.new(0, 1)
+	-- RightVector d'un CFrame qui regarde l'aval (-up) : (-up) × Y = (up.z, -up.x) dans le plan (x, z).
+	local right = Vector2.new(up.Y, -up.X)
+	-- Yaw de BuildGeometry.Rotate tel que l'axe X d'une emprise suive `right` et son axe Z suive `up`.
+	return { bottom = bottom, up = up, right = right, length = length, yaw = math.atan2(-right.Y, right.X) }
+end
+
+function HeritageLiftRules.At(frame: Frame, x: number, z: number): Vector2
+	return frame.bottom + frame.right * x + frame.up * z
+end
+
+function HeritageLiftRules.CabinPlace(frame: Frame): Vector2
+	local offset = HeritageLiftRules.CabinOffset
+	return HeritageLiftRules.At(frame, offset.X, offset.Y)
+end
+
+-- Lanternes : mêmes nombre, côté, départ et pas que la cinématique (Config/HeritageCinematic.Lamps) ; une ligne trop
+-- courte en garde moins (jamais au-delà de la gare amont).
+function HeritageLiftRules.LampPlaces(frame: Frame): { Vector2 }
+	local lamps = HeritageCinematic.Lamps
+	local list: { Vector2 } = {}
+	for index = 1, lamps.count do
+		local z = lamps.first + (index - 1) * lamps.step
+		if z > frame.length - HeritageLiftRules.LampEndMargin then
+			break
+		end
+		table.insert(list, HeritageLiftRules.At(frame, lamps.side, z))
+	end
+	return list
+end
+
+-- Distances (le long de la ligne) des perches : de HangerFrom jusqu'à 8 studs de la gare amont, tous les `spacing`.
+function HeritageLiftRules.HangerDistances(length: number, spacing: number): { number }
+	local list: { number } = {}
+	if spacing <= 0 then
+		return list
+	end
+	local d = HeritageLiftRules.HangerFrom
+	while d < length - 8 do
+		table.insert(list, d)
+		d += spacing
+	end
+	return list
+end
+
+-- Facteur d'échelle du pylône de l'Art (taille mesurée `extents`) pour que ses brins tombent à ±CableHalfGap, et
+-- hauteur du câble (studs au-dessus du pied) une fois réduit. Taille invalide : (1, PylonFallbackCable).
+function HeritageLiftRules.PylonScale(extents: Vector3): (number, number)
+	local halfStrand = extents.X / 2 * HeritageLiftRules.PylonStrandRatio
+	if not (halfStrand > 0.1) or not (extents.Y > 1) then
+		return 1, HeritageLiftRules.PylonFallbackCable
+	end
+	local scale = HeritageLiftRules.CableHalfGap / halfStrand
+	return scale, extents.Y * scale * HeritageLiftRules.PylonCableRatio
+end
+
+-- Emprises au sol du décor restauré (poulie, cabane, lanternes, pylônes donnés), orientées selon la ligne.
+function HeritageLiftRules.Boxes(frame: Frame, pylons: { Vector2 }?): { Box }
+	local boxes: { Box } = {
+		{ name = "Pulley", center = frame.bottom, size = HeritageLiftRules.PulleySize, yaw = frame.yaw },
+		{
+			name = "Cabin",
+			center = HeritageLiftRules.CabinPlace(frame),
+			size = HeritageLiftRules.CabinSize,
+			yaw = frame.yaw,
+		},
+	}
+	for index, at in HeritageLiftRules.LampPlaces(frame) do
+		table.insert(boxes, { name = `Lamp_{index}`, center = at, size = HeritageLiftRules.LampSize, yaw = frame.yaw })
+	end
+	local pylonWidth = (HeritageLiftRules.CableHalfGap / HeritageLiftRules.PylonStrandRatio) * 2
+	for index, at in pylons or {} do
+		table.insert(boxes, {
+			name = `Pylon_{index}`,
+			center = at,
+			size = Vector2.new(pylonWidth, HeritageLiftRules.PylonDepth),
+			yaw = frame.yaw,
+		})
+	end
+	return boxes
+end
+
+return table.freeze(HeritageLiftRules)

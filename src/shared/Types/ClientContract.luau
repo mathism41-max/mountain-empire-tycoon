@@ -478,6 +478,9 @@ local LiftAttributes = table.freeze({
 	ChairOffset = "ChairOffset", -- number : demi-écart des câbles (studs) = rayon des poulies
 	ChairSpeed = "ChairSpeed", -- number : vitesse du câble (studs/s), calée sur la montée des visiteurs
 	LookVersion = "LookVersion", -- number : apparence 1..3 (LookRules : blocs, bois, réaliste) des gares et des sièges
+	-- 2026-12-09 (retour du créateur sur « L'héritage ») : true sur le téléski de Steve restauré (poulie d'Émile, cabane
+	-- du levier, lanternes, pylônes de l'Art ; Utilities/HeritageLiftRules, TrackModels.CreateLift). Absent sinon.
+	HeritageRestored = "HeritageRestored",
 })
 
 -- Vestiges d'Émile : Model Station/Heritage/Heritage_<Id> (HeritageService), un par vestige non dégagé. Lecture seule

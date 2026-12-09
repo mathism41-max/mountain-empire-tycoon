@@ -103,6 +103,7 @@ end
 -- ===== Gare aval conseillée du gabarit (même calcul que le bouton OpenTBar : LiftRules.Suggest) =====
 
 local templateBottom: Vector2? = nil
+local templateTop: Vector2? = nil
 
 function PadPlaces.TemplateLiftBottom(): Vector2
 	local cached = templateBottom
@@ -123,8 +124,8 @@ function PadPlaces.TemplateLiftBottom(): Vector2
 		end
 	end
 	local guide = World.GuideSlope
-	local ok, bottom = pcall(function(): Vector2?
-		local b = LiftRules.Suggest({
+	local ok, bottom, top = pcall(function(): (Vector2?, Vector2?)
+		local b, t = LiftRules.Suggest({
 			zones = zones,
 			liftCount = 0,
 			slopes = { { points = guide } },
@@ -133,12 +134,20 @@ function PadPlaces.TemplateLiftBottom(): Vector2
 			allowSwap = true,
 			checkReach = false,
 		}, guide[1], guide[#guide])
-		return b
+		return b, t
 	end)
 	local guideEnd = ValleyTemplate.GuideSlope[#ValleyTemplate.GuideSlope]
 	local result = if ok and bottom then bottom / S else Vector2.new(liftMinX + 2, guideEnd.Y)
 	templateBottom = result
+	templateTop = if ok and top then top / S else nil
 	return result
+end
+
+-- Ligne conseillée du téléski du gabarit (gare aval, gare amont), en MÈTRES ; gare amont nil si le calcul échoue.
+-- Sert aux contrôles d'emprise du téléski de Steve restauré (tests/unit/HeritageLift.spec).
+function PadPlaces.TemplateLiftLine(): (Vector2, Vector2?)
+	local bottom = PadPlaces.TemplateLiftBottom()
+	return bottom, templateTop
 end
 
 -- ===== Objets =====

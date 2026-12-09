@@ -17,6 +17,8 @@
 --   HeritageCinematic.Prepare(player)
 --   HeritageCinematic.DebugPlay(player, options): boolean  -- Studio seulement (MET_Debug « HeritageCinematic »)
 --   HeritageCinematic.DebugProbe(player): boolean          -- Studio seulement (MET_Debug « HeritageProbe »)
+-- Monde : Play (et DebugPlay, pour la session) passe le téléski de Steve à son état restauré AVANT l'ordre de lancement
+-- (LiftService.RefreshHeritage) : le décor du plan 6 existe dans le monde quand le joueur réapparaît.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +29,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 
 local CinematicService = require(script.Parent.CinematicService)
+local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local HeritageCinematic = {}
@@ -52,6 +55,9 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 		return false
 	end
 	CinematicService.MarkSeen(player, HeritageConfig.SeenId)
+	-- 2026-12-09 (retour du créateur) : le téléski de Steve passe à son état restauré AVANT l'ordre (poulie, cabane,
+	-- lanternes, pylônes : Utilities/HeritageLiftRules) ; la cinématique le filme au plan 6 et il reste ensuite.
+	LiftService.RefreshHeritage(player)
 	local saved = PlayerDataService.SaveAsync(player)
 	if not saved then
 		-- La sauvegarde automatique reprendra « déjà vu » (MarkDirty) ; la cinématique se joue quand même.
@@ -65,11 +71,14 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 end
 
 -- Studio seulement : lance la cinématique sans la quête et sans rien écrire (options : skipAt 1..6, slowAudio,
--- aspect "4:3" | "16:9" | "19.5:9", short, anims). Le client ne lit ces options qu'en Studio.
+-- aspect "4:3" | "16:9" | "19.5:9", short, anims). Le client ne lit ces options qu'en Studio. Le téléski de Steve est
+-- montré restauré pour la SESSION (aperçu, LiftService.RefreshHeritage(player, true)) : il disparaît au prochain
+-- chargement si la grande réparation n'est pas faite (option `real` de MET_Debug : vraie réparation sauvegardée).
 function HeritageCinematic.DebugPlay(player: Player, options: { [string]: any }?): boolean
 	if not RunService:IsStudio() then
 		return false
 	end
+	LiftService.RefreshHeritage(player, true)
 	local raw = options or {}
 	fire(player, {
 		kind = "HeritageCinematic",

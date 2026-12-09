@@ -18,6 +18,16 @@
 -- téléski étant caché pendant les plans 2 à 5 ; plans 1 et 6 : le vrai téléski, le kit caché. Sans téléski : le kit
 -- partout, sur la ligne conseillée.
 -- Tout est LOCAL (vu par ce joueur seul) ; le serveur ne bouge rien.
+-- Correctif du 2026-12-09 (retour du créateur : décor tourné ailleurs, lanternes et poulie disparues au retour) :
+-- - les gares du téléski (attributs BottomX/Z, TopX/Z de LiftService) sont en STUDS du plan local : elles passaient par
+--   ctx.toWorld (MÈTRES x StudsPerMeter), d'où un kit posé 2,5 fois trop loin de l'origine (155 studs à côté du vrai
+--   téléski sur la vallée du créateur). Elles passent maintenant par world.origin sans échelle (liftToWorld) ;
+-- - le téléski choisi est le téléski restauré (attribut HeritageRestored), sinon le premier téléski du joueur (plus petit
+--   LiftId, comme le serveur), et non plus le premier trouvé dans l'arbre ;
+-- - téléski restauré (Utilities/HeritageLiftRules, posé par le serveur avant l'ordre de lancement) : le kit local se
+--   pose EXACTEMENT sur sa poulie, sa cabane et ses lanternes ; ses pylônes, câbles et perches restent visibles dans
+--   tous les plans (plus de câble local au ras du sol) ; au plan 6, le vrai téléski restauré, et les lanternes locales
+--   allumées aux places mêmes des vraies (cachées pendant toute la cinématique, elles restent ensuite).
 --
 -- API : HeritageScene.Build(ctx, tier, anims): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
 --   Scene.cameraAt(t): (CFrame, number)   -- caméra et angle de vue vertical (16/9) du plan à t
@@ -32,6 +42,7 @@ local Config = Shared:WaitForChild("Config")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageCinematic = require(Config:WaitForChild("HeritageCinematic"))
+local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageCinematicRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
@@ -77,9 +88,11 @@ local GOLD = Color3.fromHex("FFD27A")
 
 local DEFAULT_BOTTOM = Vector2.new(32, 12) -- mètres : ligne conseillée si le joueur n'a pas de téléski
 local DEFAULT_TOP = Vector2.new(34, 285)
-local CABIN_OFFSET = CFrame.new(10, 0, -6) -- cabane du levier : à droite de la poulie (vue de l'aval), un peu en aval
+-- Cabane du levier : à droite de la poulie (vue de l'aval), un peu en aval (même place que le monde restauré).
+local CABIN_OFFSET = CFrame.new(HeritageLiftRules.CabinOffset.X, 0, HeritageLiftRules.CabinOffset.Y)
 local CABLE_LENGTH = 200 -- studs : câble local du kit (sort du cadre)
 local CABLE_HEIGHT = 9 -- studs au-dessus du sol, après la montée depuis la poulie
+local CINE_HIDDEN = "MET_CineHidden" -- attribut d'une lumière cachée par la cinématique (lu par LightingController)
 local ALWAYS_HIDDEN_NAMES = { "chairlift", "gondola", "telecabine", "télécabine", "telesiege", "télésiège" }
 
 local player = Players.LocalPlayer
@@ -91,12 +104,18 @@ local function flat(v: Vector3): Vector3
 	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
 end
 
--- Premier téléski (perche) du joueur : (gare aval, gare amont, modèle) en mètres du repère de la vallée.
+-- Téléski de Steve : le téléski restauré du joueur (attribut HeritageRestored), sinon son premier téléski (plus petit
+-- LiftId, comme HeritageLiftRules.HeritageLiftId côté serveur). Renvoie (gare aval, gare amont, modèle) en STUDS du plan
+-- local (attributs de LiftService, ClientContract.LiftAttributes) ; sans téléski : la ligne conseillée.
 local function findLift(ctx: SceneContext): (Vector2, Vector2, Model?)
 	local station = ctx.world.station
+	local best: Model? = nil
+	local bestRestored, bestId = false, math.huge
+	local line: { Vector2 } = {}
 	if station then
 		for _, item in station:GetDescendants() do
 			if item:IsA("Model") and item:GetAttribute(LATTR.LiftId) ~= nil then
+				local id = item:GetAttribute(LATTR.LiftId)
 				local kind = item:GetAttribute(LATTR.LiftKind)
 				local owner = item:GetAttribute(LATTR.OwnerUserId)
 				local bx, bz = item:GetAttribute(LATTR.BottomX), item:GetAttribute(LATTR.BottomZ)
@@ -104,17 +123,34 @@ local function findLift(ctx: SceneContext): (Vector2, Vector2, Model?)
 				if
 					kind ~= "Chair"
 					and (owner == nil or owner == player.UserId)
+					and typeof(id) == "number"
 					and typeof(bx) == "number"
 					and typeof(bz) == "number"
 					and typeof(tx) == "number"
 					and typeof(tz) == "number"
 				then
-					return Vector2.new(bx, bz), Vector2.new(tx, tz), item
+					local restored = item:GetAttribute(LATTR.HeritageRestored) == true
+					if (restored and not bestRestored) or (restored == bestRestored and id < bestId) then
+						best, bestRestored, bestId = item, restored, id
+						line = { Vector2.new(bx, bz), Vector2.new(tx, tz) }
+					end
 				end
 			end
 		end
 	end
-	return DEFAULT_BOTTOM, DEFAULT_TOP, nil
+	if best then
+		return line[1], line[2], best
+	end
+	local s = ctx.world.studsPerMeter
+	return DEFAULT_BOTTOM * s, DEFAULT_TOP * s, nil
+end
+
+-- Point au sol d'un point du plan local en STUDS (gares des remontées) : repère de la vallée SANS échelle.
+local function liftToWorld(ctx: SceneContext, p: Vector2): Vector3
+	local world = ctx.world
+	local flatPoint = world.origin:PointToWorldSpace(Vector3.new(p.X, 0, p.Y))
+	local y = world.groundAt(flatPoint.X, flatPoint.Z)
+	return Vector3.new(flatPoint.X, if typeof(y) == "number" then y else world.origin.Y, flatPoint.Z)
 end
 
 local function marker(model: Instance?, name: string): CFrame?
@@ -201,6 +237,10 @@ local function hideOne(group: HideGroup, item: Instance)
 	then
 		group.saved[item] = (item :: any).Enabled;
 		(item :: any).Enabled = false
+		if item:IsA("Light") then
+			-- LightingController (lanternes du joueur et du téléski restauré) ne la rallume pas pendant la cinématique.
+			item:SetAttribute(CINE_HIDDEN, true)
+		end
 	end
 end
 
@@ -239,6 +279,9 @@ local function setHidden(group: HideGroup, hidden: boolean)
 					(item :: any).LocalTransparencyModifier = value
 				else
 					(item :: any).Enabled = value
+					if item:IsA("Light") then
+						item:SetAttribute(CINE_HIDDEN, nil)
+					end
 				end
 			end)
 		end
@@ -295,8 +338,8 @@ function HeritageScene.StreamPoints(ctx: SceneContext): { Vector3 }
 	local counter = ValleyTemplate.Spots.Counter
 	local old = Heritage.Specs.OldStation
 	return {
-		ctx.toWorld(bottom.X, bottom.Y),
-		ctx.toWorld((bottom.X + top.X) / 2, (bottom.Y + top.Y) / 2),
+		liftToWorld(ctx, bottom),
+		liftToWorld(ctx, (bottom + top) / 2),
 		ctx.toWorld(counter.x, counter.z),
 		ctx.toWorld(old.x, old.z),
 	}
@@ -319,14 +362,29 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 
 	-- ----- Repères -----
-	local bottomM, topM, liftModel = findLift(ctx)
+	local bottomS, topS, liftModel = findLift(ctx)
 	local realLift = liftModel ~= nil
-	local liftBottom = ground(ctx.toWorld(bottomM.X, bottomM.Y))
-	local liftTop = ctx.toWorld(topM.X, topM.Y)
+	local restored = liftModel ~= nil and liftModel:GetAttribute(LATTR.HeritageRestored) == true
+	local liftFrame = HeritageLiftRules.FrameOf(bottomS, topS)
+	local liftBottom = ground(liftToWorld(ctx, bottomS))
+	local liftTop = liftToWorld(ctx, topS)
 	local up = flat(liftTop - liftBottom) -- la ligne qui monte
+	-- Décor du téléski restauré (serveur) : le kit local se pose exactement sur lui.
+	local realKit = if restored and liftModel then liftModel:FindFirstChild(HeritageLiftRules.KitFolder) else nil
+	local function realPivot(name: string): CFrame?
+		local found = if realKit then realKit:FindFirstChild(name) else nil
+		return if found and found:IsA("Model") then found:GetPivot() else nil
+	end
 	-- Repère du kit : LookVector vers l'aval (face −Z des modèles de l'Art), +Z = la ligne qui monte.
-	local kitFoot = CFrame.lookAt(liftBottom, liftBottom - up)
-	local cabinFoot = CFrame.new(ground((kitFoot * CABIN_OFFSET).Position)) * kitFoot.Rotation
+	local kitFoot = realPivot(HeritageLiftRules.PulleyName) or CFrame.lookAt(liftBottom, liftBottom - up)
+	local cabinFoot = realPivot(HeritageLiftRules.CabinName)
+		or CFrame.new(ground((kitFoot * CABIN_OFFSET).Position)) * kitFoot.Rotation
+	note(
+		if restored
+			then "téléski restauré du joueur : kit posé sur sa poulie, sa cabane et ses lanternes"
+			elseif realLift then "téléski du joueur pas encore restauré : kit à sa gare aval, câble local"
+			else "pas de téléski : ligne conseillée"
+	)
 	local counterSpot = ValleyTemplate.Spots.Counter
 	local counterPos = ground(ctx.toWorld(counterSpot.x, counterSpot.z))
 	local downhill = flat((world.origin * CFrame.new(0, 0, -10)).Position - world.origin.Position)
@@ -424,12 +482,14 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	cabinHolder.Transparency = 1
 	cabinLight.Parent = cabinHolder
 
-	-- Câble local (deux brins) : des poulies d'Émile vers le haut de la ligne, en suivant le sol (sort du cadre).
+	-- Câble local (deux brins) : des poulies d'Émile vers le haut de la ligne, en suivant le sol (sort du cadre). Téléski
+	-- restauré : aucun câble local, ce sont ses vrais câbles, portés par ses pylônes, qui partent de la poulie.
 	local cableModel = Instance.new("Model")
 	cableModel.Name = "Prop_HeritageCable"
 	local dropLeft = (marker(pulleyRef, "CableDropLeft") or kitFoot * CFrame.new(-4.13, 3.95, 4.5)).Position
 	local dropRight = (marker(pulleyRef, "CableDropRight") or kitFoot * CFrame.new(4.13, 3.95, 4.5)).Position
-	for _, drop in { dropLeft, dropRight } do
+	local cableDrops: { Vector3 } = if restored then {} else { dropLeft, dropRight }
+	for _, drop in cableDrops do
 		local side = kitFoot:PointToObjectSpace(drop).X
 		local function point(d: number): Vector3
 			if d <= 4.5 then
@@ -459,16 +519,27 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 	cableModel.Parent = Props.Folder()
 
-	-- Lampes de la ligne (plans 5 et 6), allumées une à une. Locales : l'Art doit les ajouter au vrai téléski
-	-- restauré, sinon elles disparaissent à la fin (sous le noir).
+	-- Lampes de la ligne (plans 5 et 6), allumées une à une. Locales, posées aux places des lanternes PERSISTANTES du
+	-- téléski restauré (HeritageLiftRules.LampPlaces, posées par le serveur) : elles les remplacent pendant la
+	-- cinématique (les vraies sont cachées) et les vraies restent après.
 	local lamps: { { model: Model, lit: boolean, at: number } } = {}
 	local lampModel = Instance.new("Model")
 	lampModel.Name = "Prop_HeritageLamps"
 	lampModel.Parent = Props.Folder()
-	for index = 1, CFG.Lamps.count do
-		local base =
-			ground((kitFoot * CFrame.new(CFG.Lamps.side, 0, CFG.Lamps.first + (index - 1) * CFG.Lamps.step)).Position)
-		local lamp = Props.StreetLamp(CFrame.lookAt(base, base - kitFoot.RightVector))
+	local realLamps: { Instance } = {}
+	local lampFeet: { CFrame } = {}
+	for index, at in HeritageLiftRules.LampPlaces(liftFrame) do
+		local real = realKit and realKit:FindFirstChild(`{HeritageLiftRules.LampPrefix}{index}`)
+		if real and real:IsA("Model") then
+			table.insert(realLamps, real)
+			table.insert(lampFeet, real:GetPivot())
+		else
+			local base = ground(liftToWorld(ctx, at))
+			table.insert(lampFeet, CFrame.lookAt(base, base - kitFoot.RightVector))
+		end
+	end
+	for index, foot in lampFeet do
+		local lamp = Props.StreetLamp(foot)
 		lamp:ScaleTo(0.6)
 		lamp.Parent = lampModel
 		for _, light in lamp:GetDescendants() do
@@ -920,11 +991,51 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		end
 		return false
 	end)
+	-- Vrai téléski caché aux plans 1 à 5. Restauré : seule sa gare aval (poulie, cabane) est cachée ; ses pylônes, câbles,
+	-- perches et sa gare amont restent (la ligne du kit d'Émile), et ses lanternes sont cachées TOUTE la cinématique
+	-- (lampGroup : les lanternes locales, aux mêmes places, s'allument au plan 5 et restent allumées au plan 6).
+	local LINE_PARTS: { [string]: boolean } = {
+		CableUp = true,
+		CableDown = true,
+		Hanger = true,
+		Bar = true,
+		TopBase = true,
+		TopHouse = true,
+		TopRoof = true,
+		TopFoundation = true,
+		TopStation = true,
+	}
+	local function isRealLamp(item: Instance): boolean
+		for _, lamp in realLamps do
+			if item == lamp or item:IsDescendantOf(lamp) then
+				return true
+			end
+		end
+		return false
+	end
 	local liftGroup = newGroup(function(): { Instance }
 		return if liftModel then { liftModel } else {}
+	end, function(item: Instance): boolean
+		local real = liftModel
+		if not restored or real == nil then
+			return false
+		end
+		local top = topUnder(real, item)
+		if top == nil then
+			return true
+		end
+		local name = top.Name
+		return LINE_PARTS[name] == true
+			or string.sub(name, 1, 6) == "Pylon_"
+			or string.sub(name, 1, 9) == "Crossbar_"
+			or isRealLamp(item)
+	end)
+	local lampGroup = newGroup(function(): { Instance }
+		return realLamps
 	end, function()
 		return false
 	end)
+	setHidden(lampGroup, true)
 	local visitorsGroup = newGroup(function(): { Instance }
 		local visitors = Workspace:FindFirstChild("MET_Visitors")
 		return if visitors then { visitors } else {}
@@ -1108,7 +1219,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		pulleyRusty = if realLift then { 5 } else { 5 },
 		cabin = { 1, 2, 4 },
 		fallback = if realLift then { 1, 2, 4, 5 } else { 1, 2, 4, 5, 6 },
-		cable = if realLift then { 1, 2, 4, 5 } else { 1, 2, 4, 5, 6 },
+		cable = if restored then {} elseif realLift then { 1, 2, 4, 5 } else { 1, 2, 4, 5, 6 },
 		lamps = { 5, 6 },
 		young = { 1, 2 },
 		youngWrench = { 1, 2 },
@@ -1359,6 +1470,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local function cleanup()
 		setHidden(builtGroup, false)
 		setHidden(liftGroup, false)
+		setHidden(lampGroup, false)
 		setHidden(visitorsGroup, false)
 		setHidden(alwaysGroup, false)
 		AnimationBank.StopAll()
