@@ -1037,3 +1037,12 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/ble
 
 - **Nouvelles clés** (finition, table `EXTRA`) : `GoldLight` #FFD27A Neon, `Fresco` (blanc, Plaster, ColorMap de la fresque), `Loden` #3F4A3A, `Feather` #8C6A44, `Horn` #D8CBB0 ; `Gold`, `Brass`, `LeatherDark` reprises.
 - Groupes animables (§55.3) : `Star`, `HangSign`, `Lights`, `Lanterns`, `Garland`. Repères `Glint` (ou `Glint_1`, `Glint_2`, `Glint_L`, `Glint_R`).
+
+
+## 57. Animaux de décor animés, planche 163 (DEC-097 point 9, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèles, images et animations après le « oui » du créateur, DEC-025). Script `tools/blender/model_animals.py`, fiche `docs/reports/import-animaux-2026-12-09.md`, finition `tools/blender/finish_animals_studio.luau`, planches `assets/models/animals/animals_sheet.png`, `animals_closeups.png`, `animals_poses.png`.
+- 6 modèles : `MET_Animal_Chamois`, `MET_Animal_Ibex` (bouquetin), `MET_Animal_Fox` (renard assis), `MET_Animal_Marmot` (dressée), `MET_Animal_Birds` (2 mésanges charbonnières et 1 rouge-gorge sur une branche), `MET_Animal_Owl` (chouette type harfang sur une souche). 8 937 triangles en tout ; maillages skinnés de 860 à 2 008 triangles (≤ 2 500 ; oiseaux 1 392 ≤ 1 500).
+- Règles : **taille réelle et proportions vraies** (la planche 163 donne les couleurs et les poses, pas ses gros yeux) ; **une MeshPart skinnée par animal** avec une image de couleur 512² peinte par le script (pelage, motifs, bruit de poil ; `TextureID`, pas de SurfaceAppearance) ; socle fixe facultatif en MeshParts de la palette (`Rock`, `Snow`, `Bark`, `WoodLight`, `Fir`, `SnowShade`) ; aucune collision.
+- Squelettes simples (7 à 16 os, 3 influences au plus par sommet) et **3 animations en boucle par animal**, nommées `MET_Anim_<Animal>_<Action>` : `Idle` (respiration), `Look` (tête), `Ears` ou `Tail` ; oiseaux `Idle`, `Peck`, `Flutter` (petit envol) ; chouette `Idle`, `Look`, `Blink` (paupières). Seulement des rotations d'os (plus la hauteur du corps pour l'envol) : pas d'échelle animée.
+- Lecture par le code : `Idle` en boucle, les autres au hasard toutes les 6 à 15 s, à moins de 80 studs. Aucun son fourni par l'Art.
+- À vérifier au premier import : échelle et sens des os d'un modèle skinné (premier du projet), import des animations FBX dans l'éditeur d'animation.
