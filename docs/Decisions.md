@@ -741,3 +741,25 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - Le **conducteur peut fermer sa place passager** (m7).
     - **Pendant une balade, le sac est caché** et ses touches sont inactives, car L2 et R2 servent à conduire (m11).
     - **Les drapeaux Snowballs et Snowmobile restent éteints** tant que les 5 constats majeurs (M1 à M5) ne sont pas corrigés et relus.
+28. Propositions de l'ui-ux après l'ouverture des coffres (`docs/ui/OUVERTURE_COFFRE.md` §11). Choix du Studio Director, réversibles :
+    - retenus :
+      1. un bouton « Ouvrir encore » sur le résumé, seulement pour les coffres déjà en réserve (jamais d'achat) ;
+      2. l'historique des 20 dernières ouvertures dans la Collection ;
+      3. une vibration « battement de cœur » à l'arrêt de la bande du meilleur gain, coupée par le réglage des vibrations ;
+    - reporté : la vue 3D de l'objet gagné.
+- DEC-098, réponse du créateur (2026-12-09 13:34 UTC) : pour les quartiers de renommée, il choisit l'**option A**.
+  - Chaque quartier amène des visiteurs : +3, +4, +5, +6, puis +7 % aux paliers 6 à 10.
+  - Ces visiteurs font partie du saut de renommée que le palier donne déjà. Le rythme de l'argent reste celui de la courbe B.
+  - Détail dans `docs/design/MODELES_STATION.md` §9 bis.
+  - Travail à suivre :
+    - l'économie intègre `QUARTER_PCT` dans `economy_curve_b_sim.py`, puis régénère `EconomyRenown` ;
+    - le Lead applique le facteur (1 + Q / 100) à toute recette client, jamais au taux d'arrivée, et l'inclut dans R_ref.
+- DEC-098, narration (2026-12-09, `docs/narrative/CARNET_PLANS_EMILE.md`, `CINEMATIQUE_OUVERTURE_V2.md` v2.3). Choix du Studio Director, réversibles, présentés au créateur pour information :
+  - Le plan K3 de la cinématique montre 3 plans d'Émile en fantômes, puis « Choisis ton plan ! ».
+  - Les 7 plans suivants sont des pages « Plus tard » du carnet.
+  - Plans renommés :
+    - le plan 1 devient « Autour du guichet » ;
+    - le plan 3 devient « Côté vieille gare ».
+  - Quartiers des paliers 6 à 10 : Les Sorbiers, Les Balcons, Les Myrtilles, Le Quartier du train, Le Pré d'Émile.
+  - Annonce d'un quartier : « <quartier> s'éveille(nt) : +{pct} % de visiteurs ! ».
+  - Trois lieux d'histoire deviennent des points fixes, sans décor dans aucun plan : les empreintes du chapitre 2, les 6 pierres du flocon du chapitre 5 et le vieux garage des dameuses du chapitre 7.
