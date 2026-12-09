@@ -16,10 +16,13 @@
 --   BeautyTierRules.Earn(centsPerMinute): string            -- « ≈ +9 €/min » ("" si rien)
 --   BeautyTierRules.Line(state): string                     -- « Café · Superbe : +4 clients … (≈ +9 €/min) »
 --   BeautyTierRules.Advice(state): string                   -- ce qu'il manque pour le palier suivant
+--   BeautyTierRules.PlaceEarn(state): string                -- ligne courte d'un lieu « ★★☆☆ · ≈ +4 €/min » (QA m2)
+--   BeautyTierRules.LookStatus(points, place, opens, tierNow): string? -- plaque Look_* « +4 beauté → Superbe » (QA M4)
 --   BeautyTierRules.Focus(states): PlaceState?              -- lieu à montrer (version qui manque > plus faible > gain)
 --   BeautyTierRules.TotalEarn(states): number               -- centimes par minute, somme des lieux
 --   BeautyTierRules.Banner(place, tier, points): (string, string) -- (titre, texte) de la bannière de palier
---   BeautyTierRules.PreviewSuffix(beauty, gain, tier, need, place): string -- « · encore 5 pour Superbe »
+--   BeautyTierRules.PreviewSuffix(beauty, gain, tier, need, place, version?): string -- « · encore 5 pour Superbe »
+--   BeautyTierRules.VillageCapHelp(): string               -- « Le village compte pour 25 au plus … » (v0.2 M3)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,6 +44,10 @@ export type PlaceState = {
 	tier: number, -- 0..4
 	need: number, -- version qui manque (2 ou 3 ; village : niveau d'un commerce), 0 sinon
 	earn: number, -- centimes par minute (moyenne des 5 dernières minutes)
+	-- Village seulement (v0.2 §3, QA M2) : beauté encore à gagner par les plaques du village / par les niveaux des
+	-- commerces (attributs BeautyVillagePlatesLeft / BeautyVillageLevelsLeft) ; nil : serveur qui ne les publie pas.
+	platesLeft: number?,
+	levelsLeft: number?,
 }
 
 local BeautyTierRules = {}
@@ -146,7 +153,67 @@ function BeautyTierRules.Advice(state: PlaceState): string
 		end
 	end
 	local missing = math.max(1, math.ceil(BEAUTY.Tiers[tier + 1] - finite(state.beauty) - 1e-9))
-	return Strings.Fill(if state.place == "Village" then T.NextVillage else T.Next, { n = missing, tier = nextName })
+	if state.place ~= "Village" then
+		return Strings.Fill(T.Next, { n = missing, tier = nextName })
+	end
+	-- Village (v0.2 §3, QA M2) : plaques du village d'abord, puis niveaux des commerces ; si tout ce qui reste ne
+	-- suffit pas (ou s'il ne reste rien), jamais de promesse impossible.
+	local values = { n = missing, tier = nextName }
+	if state.platesLeft == nil and state.levelsLeft == nil then
+		return Strings.Fill(T.NextVillage, values)
+	end
+	local plates = math.max(0, finite(state.platesLeft))
+	local levels = math.max(0, finite(state.levelsLeft))
+	if plates + levels + 1e-9 < missing then
+		if tier <= 0 then
+			return Strings.Fill(T.LineNone, { place = placeName(state.place) })
+		end
+		return Strings.Fill(T.VillageBest, { place = placeName(state.place), tier = BeautyTierRules.Name(tier) })
+	end
+	return Strings.Fill(if plates > 0 then T.NextVillagePlates else T.NextVillage, values)
+end
+
+-- Ligne courte d'un lieu, à droite de sa jauge (QA m2) : étoiles, puis ce qu'il rapporte en ce moment s'il rapporte.
+function BeautyTierRules.PlaceEarn(state: PlaceState): string
+	local stars = BeautyTierRules.Stars(state.tier)
+	local earn = BeautyTierRules.Earn(state.earn)
+	if earn == "" then
+		return stars
+	end
+	return Strings.Fill(T.PlaceEarn, { stars = stars, earn = earn })
+end
+
+-- Aide de la carte Beauté (v0.2 M3) : le village compte pour Economy.Beauty.VillageStationCap au plus.
+function BeautyTierRules.VillageCapHelp(): string
+	local cap = (BEAUTY :: any).VillageStationCap
+	if typeof(cap) ~= "number" then
+		return ""
+	end
+	return Strings.Fill(T.VillageCap, { cap = cap })
+end
+
+-- Ligne d'état d'une plaque d'apparence « Look_* » (QA M4), lue dans ses attributs LookPlace / LookOpensTier :
+-- « +4 beauté → Superbe » (palier ouvert), « Look seulement » (hors des lieux, ou lieu déjà au plus haut palier),
+-- « +4 beauté » (le palier ne bouge pas encore : la version compte quand même pour plus tard). `tierNow` : palier
+-- actuel du lieu (BeautyTier<Lieu>). nil : serveur sans ces attributs (l'appelant garde l'affichage d'avant).
+function BeautyTierRules.LookStatus(points: any, place: any, opens: any, tierNow: any): string?
+	if typeof(opens) ~= "number" then
+		return nil
+	end
+	local n = math.max(0, math.floor(finite(points)))
+	local opened = BeautyTierRules.Clean(opens)
+	if opened > 0 then
+		local values = { points = n, tier = BeautyTierRules.Name(opened) }
+		local text = Strings.Fill(T.Look.Opens, values)
+		if (utf8.len(text) or 0) > 20 then
+			text = Strings.Fill(T.Look.OpensTight, values)
+		end
+		return text
+	end
+	if typeof(place) ~= "string" or place == "" or BeautyTierRules.Clean(tierNow) >= MAX_TIER or n <= 0 then
+		return T.Look.Only
+	end
+	return nil
 end
 
 -- Lieu à mettre en avant : d'abord un lieu bloqué par une version (il y a quelque chose de précis à faire), puis le
@@ -213,7 +280,16 @@ end
 
 -- Suite de l'aperçu de pose d'une décoration (« +22 Beauté (Café) » + « · Charmant ! » / « · encore 5 pour Superbe »).
 -- `tier` nil : serveur sans paliers, rien n'est ajouté. Un lieu bloqué par une version : la version qu'il faut.
-function BeautyTierRules.PreviewSuffix(beauty: any, gain: any, tier: any, need: any, place: string?): string
+-- `version` (QA m1, attribut BeautyVersion<Lieu>) : meilleure version d'un bâtiment du lieu (village : niveau du
+-- meilleur commerce) ; si elle suffit déjà au palier visé, « · Superbe ! » ; nil : serveur ancien, version demandée.
+function BeautyTierRules.PreviewSuffix(
+	beauty: any,
+	gain: any,
+	tier: any,
+	need: any,
+	place: string?,
+	version: any?
+): string
 	if tier == nil then
 		return ""
 	end
@@ -223,7 +299,8 @@ function BeautyTierRules.PreviewSuffix(beauty: any, gain: any, tier: any, need: 
 	end
 	local nextTier = current + 1
 	local nextName = BeautyTierRules.Name(nextTier)
-	local version = BEAUTY.TierVersion[nextTier] or 0
+	local required = BEAUTY.TierVersion[nextTier] or 0
+	local has = if typeof(version) == "number" then finite(version) else nil
 	local blocked = math.floor(finite(need))
 	local after = math.min(BEAUTY.PlaceCap, finite(beauty) + math.max(0, finite(gain)))
 	local function versionText(value: number): string
@@ -240,7 +317,8 @@ function BeautyTierRules.PreviewSuffix(beauty: any, gain: any, tier: any, need: 
 	end
 	local threshold = BEAUTY.Tiers[nextTier]
 	if after + 1e-9 >= threshold then
-		return if version > 0 then versionText(version) else Strings.Fill(T.Preview.Reach, { tier = nextName })
+		local missingVersion = required > 0 and (has == nil or has < required)
+		return if missingVersion then versionText(required) else Strings.Fill(T.Preview.Reach, { tier = nextName })
 	end
 	return Strings.Fill(T.Preview.Missing, { n = math.max(1, math.ceil(threshold - after - 1e-9)), tier = nextName })
 end

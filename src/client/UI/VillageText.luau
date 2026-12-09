@@ -141,15 +141,26 @@ function VillageText.Effect(spec: EconomyVillage.VillagePlateSpec, long: boolean
 		return rescueText(isLong)
 	end
 	local happy = if isLong and (spec.satisfaction or 0) > 0 then E.Happy else ""
+	-- v0.2 §2.6 : plaque à deux effets (clients ou commerce + beauté) : la beauté s'ajoute, forme serrée sur la plaque.
+	local beauty = spec.beauty or 0
+	local also = if isLong and beauty > 0 then Strings.Fill(E.AlsoBeautyLong, { points = beauty }) else ""
 	if spec.arrivalsPct then
-		return Strings.Fill(if isLong then E.ArrivalsLong else E.Arrivals, { pct = percent(spec.arrivalsPct) }) .. happy
+		local pct = percent(spec.arrivalsPct)
+		if not isLong and beauty > 0 then
+			return Strings.Fill(E.ArrivalsBeauty, { pct = pct, points = beauty })
+		end
+		return Strings.Fill(if isLong then E.ArrivalsLong else E.Arrivals, { pct = pct }) .. also .. happy
 	end
 	local shop = spec.shop
 	if shop then
+		local price = Format.Money(shop.priceCents)
+		if not isLong and beauty > 0 then
+			return Strings.Fill(E.ShopBeauty, { price = price, points = beauty })
+		end
 		return Strings.Fill(if isLong then E.ShopLong else E.Shop, {
-			price = Format.Money(shop.priceCents),
+			price = price,
 			share = percent(shop.sharePoints),
-		}) .. happy
+		}) .. also .. happy
 	end
 	if spec.beauty then
 		return Strings.Fill(if isLong then E.BeautyLong else E.Beauty, { points = spec.beauty }) .. happy

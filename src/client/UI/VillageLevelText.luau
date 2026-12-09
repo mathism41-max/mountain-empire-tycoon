@@ -114,7 +114,9 @@ function VillageLevelText.Built(plate: string?, count: number?, level: number?):
 				beauty = spec.beauty,
 			})
 	end
-	return title, Strings.Fill(L.BuiltStep, { name = name, effect = VillageLevelText.Effect(index, true) })
+	-- QA m11 : la 1re étape d'un niveau en 2 étapes donne aussi sa beauté au village (+5) : le message le dit.
+	local values = { name = name, effect = VillageLevelText.Effect(index, true), beauty = spec.beauty }
+	return title, Strings.Fill(if spec.beauty > 0 then L.BuiltStep else L.BuiltStepPlain, values)
 end
 
 -- « 45 000 » (espaces entre les milliers).

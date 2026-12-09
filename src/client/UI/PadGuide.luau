@@ -39,7 +39,9 @@
 -- Grand chalet (DEC-059, lot 2, 2026-12-07) : une plaque du sommet n'est JAMAIS choisie comme cible du guidage
 -- (empreintes, chevron, flèche de bord, prochain achat) quand SummitController.GuideAllows(id, position) est faux
 -- (rien avant la découverte, rien depuis la vallée : secret, D9). Sans contrôleur : jamais guidée. Icône « Chalet ».
--- Plaques d'apparence : « +4 beauté » dans la ligne d'état quand la plaque est prête (le nom reste court).
+-- Plaques d'apparence : « +4 beauté » dans la ligne d'état quand la plaque est prête (le nom reste court). Relecture
+-- QA M4 (attributs LookPlace / LookOpensTier de la plaque) : « +4 beauté → Superbe » ou « Look seulement », prête OU
+-- trop chère (comme le village) ; sinon (palier qui ne bouge pas encore, serveur sans ces attributs) comme avant.
 -- Village (DEC-062, revue QA A3, 2026-12-08) : plaque « Village_<n>_<A|B> » = nom court (« Gare : quai »), prix, et
 -- l'effet en clair dans la ligne d'état (« +5 % clients » ; poste de secours : effet réel du moment), prête OU trop
 -- chère (la barre dorée montre l'épargne) ; icône par bâtiment (UI/VillageText). « Montrer » (onglet Village) :
@@ -67,6 +69,7 @@ local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadMode
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
+local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -80,6 +83,7 @@ local VillageText = require(script.Parent:WaitForChild("VillageText"))
 local C = Theme.Colors
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
+local PADATTR = ClientContract.PadAttributes
 local make = Components.make
 
 local TICK = 0.1 -- s : maintien, flèche de bord
@@ -472,6 +476,19 @@ local function buyKeyName(): string
 	return if typeof(value) == "string" then value else names.Gamepad
 end
 
+-- QA M4 : ligne d'état d'une plaque d'apparence à beauté selon le palier qu'elle ouvre (UI/BeautyTierRules.LookStatus) ;
+-- nil : pas une plaque d'apparence à beauté, ou rien de plus à dire que « +4 beauté ».
+local function lookStatus(info: RefonteView.PadInfo): string?
+	local points = EconomyProgression.Looks.BeautyPerVersion
+	if Strings.LookBeauty(info.id, points) == nil then
+		return nil
+	end
+	local place = info.model:GetAttribute(PADATTR.LookPlace)
+	local tierAttr = if typeof(place) == "string" then (ATTR :: any)[`BeautyTier{place}`] else nil
+	local tierNow = if typeof(tierAttr) == "string" then player:GetAttribute(tierAttr) else nil
+	return BeautyTierRules.LookStatus(points, place, info.model:GetAttribute(PADATTR.LookOpensTier), tierNow)
+end
+
 -- Met à jour un panneau ; renvoie l'état d'affichage (Locked, TooExpensive, Ready, Holding). `rearm` : le joueur est
 -- sur ce bouton mais la marche est désarmée (bouton apparu sous ses pieds) : « Carré ou fais un pas ».
 local function renderView(view: PadView, cents: number, income: number, holding: number?, rearm: boolean): string
@@ -482,8 +499,11 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	end
 	local priceText = if info.price <= 0 then S.Prompt.Free else RefonteView.MoneyShort(info.price)
 	local status = ""
-	-- Village : l'effet en clair (A3) remplace « dans 1:20 » et « Prête » (la barre dorée montre l'épargne).
-	local villageEffect = if state == "TooExpensive" or state == "Ready" then VillageText.PadEffect(info.id) else nil
+	-- Village : l'effet en clair (A3) remplace « dans 1:20 » et « Prête » (la barre dorée montre l'épargne) ; de même
+	-- pour une plaque d'apparence qui ouvre un palier ou n'est qu'un look (QA M4).
+	local villageEffect = if state == "TooExpensive" or state == "Ready"
+		then VillageText.PadEffect(info.id) or lookStatus(info)
+		else nil
 	if state == "Locked" then
 		status = conditionText(info.condition)
 	elseif state == "TooExpensive" then

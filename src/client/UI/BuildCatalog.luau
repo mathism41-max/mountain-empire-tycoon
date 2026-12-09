@@ -292,7 +292,8 @@ local function refreshChip(status: any)
 				status.beautyGain,
 				player:GetAttribute(`BeautyTier{place}`),
 				player:GetAttribute(`BeautyNeed{place}`),
-				place
+				place,
+				player:GetAttribute(`BeautyVersion{place}`) -- QA m1 : version déjà là -> « · Superbe ! »
 			)
 			beautyLine.Text = Strings.BeautyPreview(status.beautyGain, place) .. suffix
 			beautyLine.TextColor3 = C.Pine
