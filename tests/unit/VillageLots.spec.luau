@@ -249,7 +249,8 @@ return function(test: TestKit.TestFn)
 			record.schemaVersion = 13
 			record.vl = nil
 			record.vn = nil
-			record.chestPity, record.shop, record.quests, record.races, record.legends = nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
+			record.chestPity, record.chestStock, record.shop, record.quests, record.races, record.legends =
+				nil, nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
 			local data, err, _, corrections, from = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 			Nil(err)
 			assert(data, "profil attendu")

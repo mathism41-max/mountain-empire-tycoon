@@ -24,7 +24,8 @@ local function v8Record(): { [string]: any }
 	record.v1 = nil -- champ v13 (V1)
 	record.vl = nil -- champ v14 (lotissements)
 	record.vn = nil -- champ v15 (niveaux des commerces du village)
-	record.chestPity, record.shop, record.quests, record.races, record.legends = nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
+	record.chestPity, record.chestStock, record.shop, record.quests, record.races, record.legends =
+		nil, nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
 	return record
 end
 
