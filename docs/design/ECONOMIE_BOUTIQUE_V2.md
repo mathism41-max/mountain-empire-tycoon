@@ -1,6 +1,6 @@
 # Économie de la boutique V2 : coffres, éclats, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v5 proposée, §16.6 : chaque rareté a ses objets propres, mobilier de rue en Commun seulement, motoneige Divine, DEC-097 point 10, à valider par le créateur** ; v4, §16.5 : hautes raretés = objets perso, décors spectaculaires et objets à utiliser, 3 points tranchés en DEC-097 point 10 ; v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v6 proposée, §17 : 106 objets de coffre (30 / 24 / 18 / 16 / 12 / 6), 11 catégories, une capacité par objet dès Épique (DEC-097 point 20), givré 2 %, diamant givré 1 sur 1 000 des Légendaires ou mieux, 3 objets secrets, simulée par `economy_chest_v6_sim.py` (24/24), à valider par le créateur ; v5 retirée par le créateur, DEC-097 point 12** ; v5 proposée, §16.6 : chaque rareté a ses objets propres, mobilier de rue en Commun seulement, motoneige Divine, DEC-097 point 10, à valider par le créateur** ; v4, §16.5 : hautes raretés = objets perso, décors spectaculaires et objets à utiliser, 3 points tranchés en DEC-097 point 10 ; v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
 
 Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0 de `docs/gemini/PLAN_INTEGRATION_V2.md`). Cadre : **DEC-089** (coffres en argent du jeu, jamais en Robux pour l'instant ; chances affichées ; doublons → éclats → objet choisi ; skis avant les courses), **DEC-090** (quêtes du jour sans argent, ×2 à pied gardé), **DEC-091** (7 raretés : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited ; Limited = objets d'événements seulement, sans compte à rebours ; coffre le plus cher = « coffre de l'aurore »), D11 (aucun bonus ni multiplicateur vendu, primes minoritaires, plafond 35 %), DEC-009 (cosmétique seulement), **DEC-087** (une variante garde exactement la beauté de l'objet gratuit), DEC-043 (rythme constant), DEC-065 (sauvegarde 24 Ko), Audit « Boutique et fidélisation » (règles des coffres). Sources narratives : `docs/narrative/QUETES_V2.md`, `docs/narrative/CLIENTS_VIP_V2.md`.
 
@@ -929,3 +929,384 @@ Fer forgé, laiton, bois sculpté, cuir travaillé, et une lueur ambre (lanterne
 
 #### 16.6.12 Simulation
 Aucune valeur de `Config/Economy*` n'a changé (mêmes nombres par rareté). Simulateurs relancés le 2026-12-09 : voir le rapport du lot (même résultat que la v4). À l'intégration : 13 pages d'album et catégorie `Ride` (K1), prix et beauté des bases gratuites, et, si la voie (b) de la motoneige est retenue, Divine à 3 objets au lancement.
+
+### 16.7 v5 retirée
+La liste v5 (§16.6) a été **retirée par le créateur** (DEC-097 point 12, 2026-12-09 11:36 UTC). Elle reste écrite pour l'historique ; la référence est maintenant la v6 (§17), à valider.
+
+---
+
+## 17. Liste v6 des objets de coffre (proposition, à présenter au créateur)
+
+**Statut : proposition simulée, à valider par le créateur. Rien n'est écrit en Config, rien n'est modélisé.** Sources : DEC-097 points 12 à 20 (réponses du créateur étape par étape), DEC-098 et `MODELES_STATION.md` annexe A (types d'emplacements), points 5, 8 et 10 (paliers visuels, particules dès Légendaire, chaque rareté a ses objets propres), D11. Simulation : `tools/validation/economy_chest_v6_sim.py` (24/24, §17.14).
+
+### 17.1 Ce qui est repris tel quel, ce qui est nouveau
+- **Validé par le créateur et repris exactement** : échelle de la glisse et ses vitesses (point 15) ; échelle des compagnons (point 15) ; 13 objets à utiliser et 5 easter eggs (point 17) ; boussole des sommets en Mythique et 3 objets secrets (points 16 et 17) ; monuments, émotes, titres, tenues réduites, effets, Communs moitié mobilier, moitié petits plaisirs (point 19) ; sac de 4 places (point 18) ; une capacité pour chaque objet Épique, Légendaire, Mythique et Divine, plus forte à chaque rareté (point 20) ; mobilier de rue en Commun seulement, particules dès Légendaire, mouvement dès Légendaire (points 5, 8, 10).
+- **Nouveau dans ce document** : les nombres par rareté, chaque objet de complément (marqué **(idée nouvelle)**), les capacités détaillées, toutes les chances, les règles de recharge des objets secrets, les étoiles, la sauvegarde.
+- **Écart à trancher** (question 3, §17.17) : le point 20 dit « les Communs et les Rares restent sans capacité ». Or le point 15 a validé la luge Rare (+5 %), la marmotte Rare (rapporte les boules de neige) et le lagopède Commun (suit et réagit). **Lecture retenue en attendant** : ces trois exceptions du point 15 restent ; tous les autres Communs et Rares n'ont aucune capacité.
+
+### 17.2 Catégories et nombres par rareté
+11 catégories (ids de travail pour `Types/Chest.CatalogCategory`, Lead) :
+
+| Catégorie | id | Commun | Rare | Épique | Légendaire | Mythique | Divine | Total |
+|---|---|---|---|---|---|---|---|---|
+| Compagnons | `Companion` | 2 | 2 | 2 | 1 | 1 | 1 | 9 |
+| Glisse | `Ride` | – | 2 | 2 | 2 | 1 | 1 | 8 |
+| Objets à utiliser | `Gadget` | – | 2 | 3 | 3 | 3 | 2 | 13 |
+| Monuments | `Monument` | – | – | – | 4 | 4 | 1 | 9 |
+| Décor et mobilier | `Decor` | 10 | 3 | 3 | – | – | – | 16 |
+| Façades et enseignes | `Facade` | 4 | – | – | – | – | – | 4 |
+| Tenues | `Outfit` | – | 9 | 4 | 2 | 2 | 1 | 18 |
+| Effets | `Effect` | – | 3 | 2 | 2 | 1 | – | 8 |
+| Émotes | `Emote` | 3 | 3 | 2 | 1 | – | – | 9 |
+| Titres | `Title` | 3 | – | – | 1 | – | – | 4 |
+| Petits plaisirs (pin's, autocollants) | `Trinket` | 8 | – | – | – | – | – | 8 |
+| **Total** | | **30** | **24** | **18** | **16** | **12** | **6** | **106** |
+
+Hors coffres : **4 Limited** (§17.4.7) et **3 objets secrets** (§17.9).
+
+**Pourquoi sortir du 30 / 24 / 18 / 12 / 8 / 4.** Les objets déjà validés par le créateur ne tiennent pas dans 12 Légendaires, 8 Mythiques et 4 Divines : rien qu'en objets validés, il y a 16 Légendaires (4 monuments, 2 tenues, skis, renard, feux, 3 objets à utiliser, émote et titre animés), 12 Mythiques et 6 Divines. Commun, Rare et Épique gardent leurs nombres. Total : **96 → 106**.
+
+**Effet sur le temps de collection** (simulé, 200 parties, §17.14) :
+
+| Joueur | v5 (96 objets) | v6 sans réglage | v6 avec le réglage proposé |
+|---|---|---|---|
+| Régulier, 1 h par jour, n'achète rien | tout en 46 semaines (médiane), 172 parties sur 200 en un an | **68 semaines** (9 sur 10 avant 78), 0 sur 200 en un an ; 42 % en 4 semaines, 93 % en un an | **47 semaines**, **168 sur 200** en un an |
+| Peu actif, 30 min 4 jours par semaine | 85 % en un an | 79 % en un an, tout après 2 ans | inchangé (il ne fait pas la quête Difficile) |
+| Très actif, 2 h par jour, 15 % des recettes en coffres | 2 semaines | 3 semaines (≈ 42 h de jeu) | inchangé |
+| Tout acheter en coffres de l'aurore | 185 min de revenu à 10 h | **255 min** | inchangé |
+
+**Réglage proposé** (question 2) : quête de la semaine Moyenne → **coffre du sommet** (au lieu d'alpin) et Difficile → **coffre de l'aurore** (au lieu du sommet). Aucun argent (D11 non touchée). Essais écartés : Difficile seule en aurore (111 sur 200, insuffisant) ; en plus, cadeau du jour 5 en aurore (200 sur 200, médiane 39 semaines : plus rapide que la v5, trop généreux).
+
+**Très actif** : il finit la collection de base en 3 semaines, comme en v5 (2 semaines). Son objectif à long terme devient le givré (83 par an), les étoiles (les 106 objets à 3 étoiles en un an), le diamant givré et les objets secrets. C'est le rôle de ces surprises.
+
+### 17.3 Profils de joueur utilisés (hypothèses)
+| Profil | Temps de jeu | Coffres par an | D'où viennent les coffres |
+|---|---|---|---|
+| Peu actif | 30 min, 4 jours par semaine | ≈ 425 | 4 cadeaux du jour, 2 quêtes du jour Difficiles, quêtes de la semaine Facile et Moyenne |
+| Régulier | 1 h par jour | ≈ 900 | calendrier gratuit de §2.6 (17 coffres par semaine) |
+| Très actif | 2 h par jour | ≈ 4 200 | calendrier gratuit + 63 coffres de l'aurore achetés par semaine (15 % des recettes, ≈ 2 min de revenu le coffre sur la courbe B) |
+
+### 17.4 Liste par rareté
+Colonnes : nom affiché · id (PascalCase, 16 caractères au plus) · catégorie · ce qu'on voit · ce qu'il fait (Commun et Rare) ou **capacité** (Épique et plus, point 20) · type d'emplacement (`MODELES_STATION.md` annexe A, identifiants exacts ; « – » = objet porté, équipé ou utilisé, sans emplacement). Signature de rareté de l'Art Bible §55 et DEC-097 inchangée : Commun et Rare sans lumière, sans mouvement, sans particule ; Épique = travail d'artisan et lueur chaude, sans mouvement ; Légendaire = or, scintillement doré, mouvement doux ; Mythique = forme unique, braises ; Divine = aurore animée, étincelles multicolores.
+
+**Force des capacités (point 20)**, une marche par rareté :
+
+| Rareté | Palier de capacité | Ce qu'elle peut faire | Portée et recharge |
+|---|---|---|---|
+| Épique | 1 · confort | une petite facilité pour soi ou un ami proche : vue claire, abri, une place de sac, marche, glisse +10 % | ≤ 20 studs ; aucune téléportation |
+| Légendaire | 2 · pratique et social | un repère, un appel ou une action partagée avec ses amis ; glisse +15 % ; saut plus haut | ≤ 60 studs, ou un repère vu dans toute la vallée |
+| Mythique | 3 · fort | un déplacement nouveau (double saut, élan, passager, raccourci), une découverte, un effet sur le groupe | toute la vallée ; recharge ≥ 5 min pour les effets de groupe |
+| Divine | 4 · spectaculaire | téléportation, vol plané, pont de lumière, grimper les pentes | tout le massif ; recharge ≥ 2 min |
+
+#### 17.4.1 Commun (30) : le mobilier de la station et les petits plaisirs
+Apparence seulement (sauf le lagopède, point 15). 14 objets de mobilier, façades et enseignes, 14 petits plaisirs, 2 compagnons.
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | Ce qu'il fait | Emplacement |
+|---|---|---|---|---|---|
+| Lagopède des neiges | `PalPtarmigan` | Compagnon | petit oiseau blanc qui trottine derrière soi | **suit et réagit** (point 15) : se cache dans la neige quand la dameuse passe, sautille aux émotes | – |
+| Lagopède moucheté **(idée nouvelle)** | `PalPtarmiganGry` | Compagnon | même oiseau, plumage gris moucheté | idem | – |
+| Banc de fonte | `BenchCastIron` | Décor | banc à pieds de fonte noire, lattes de mélèze | – | `Bench` |
+| Lampadaire à couronne | `LampCrown` | Décor | modélisé ; ramené à l'aspect Commun (laiton terne, sans scintillement) | – | `Lamp` |
+| Borne-lanterne **(idée nouvelle)** | `PathLightLantern` | Décor | petite lanterne de fer sur un piquet de bois | – | `PathLight` |
+| Guirlandes d'étoiles | `LightsGolden` | Décor | modélisées ; ampoules chaudes, sans scintillement | – | `Garland` |
+| Transat au plaid | `DeckchairPlaid` | Décor | transat de bois et plaid écossais | – | `Deckchair` |
+| Parasol à rayures **(idée nouvelle)** | `ParasolStripe` | Décor | parasol de toile rouge et crème | – | `Parasol` |
+| Drapeau brodé | `FlagGold` | Décor | modélisé ; drapeau brodé, mât de bois | – | `Flag` |
+| Arche aux lanternes | `ArchLantern` | Décor | modélisée ; arche de bois et lanternes éteintes le jour | – | `Arch` |
+| Râtelier aux skis peints **(idée nouvelle)** | `SkiRackPainted` | Décor | râtelier de bois et vieux skis peints | – | `SmallDecor` |
+| Sapin enrubanné | `FirRibbon` | Décor | petit sapin à rubans rouges (était en réserve) | – | `Fir` |
+| Location aux volets rouges | `RentalShutRed` | Façade | volets et balcons rouges | – | `Facade` |
+| Café à l'auvent rayé | `CafeAwnStripe` | Façade | auvent de toile rayée | – | `Facade` |
+| Restaurant à la fresque | `RestoChalet` | Façade | modélisé ; fresque alpine, sans or | – | `Facade` |
+| Auberge à l'enseigne | `InnGoldSign` | Façade (enseigne) | modélisée ; enseigne de fer, fixe | – | `Facade` |
+| Pin's flocon **(idée nouvelle)** | `PinFlake` | Petit plaisir | pin's émaillé sur la veste | – | – |
+| Pin's chamois **(idée nouvelle)** | `PinChamois` | Petit plaisir | idem | – | – |
+| Pin's du télésiège d'Émile **(idée nouvelle)** | `PinChairlift` | Petit plaisir | idem | – | – |
+| Pin's edelweiss **(idée nouvelle)** | `PinEdelweiss` | Petit plaisir | idem | – | – |
+| Autocollant « Sommet » **(idée nouvelle)** | `StickerPeak` | Petit plaisir | autocollant de casque (et sur la glisse) | – | – |
+| Autocollant « Dameuse » **(idée nouvelle)** | `StickerGroomer` | Petit plaisir | idem | – | – |
+| Autocollant « Chocolat chaud » **(idée nouvelle)** | `StickerCocoa` | Petit plaisir | idem | – | – |
+| Autocollant « Cœur des neiges » **(idée nouvelle)** | `StickerHeart` | Petit plaisir | idem | – | – |
+| Salut de la moufle **(idée nouvelle)** | `EmoteWave` | Émote | petite émote | – | – |
+| Pouce levé **(idée nouvelle)** | `EmoteThumb` | Émote | petite émote | – | – |
+| Se frotter les mains **(idée nouvelle)** | `EmoteRubHands` | Émote | petite émote | – | – |
+| « Skieur du dimanche » **(idée nouvelle)** | `TitleSunday` | Titre | titre simple sous le nom | – | – |
+| « Ami des marmottes » **(idée nouvelle)** | `TitleMarmot` | Titre | idem | – | – |
+| « Buveur de chocolat » **(idée nouvelle)** | `TitleCocoa` | Titre | idem | – | – |
+
+Types d'emplacement couverts en Commun : `Bench`, `Lamp`, `PathLight`, `Garland`, `Deckchair`, `Parasol`, `Flag`, `Arch`, `SmallDecor`, `Fir`, `Facade` (11 sur 15). `BenchBirch`, `LampLantern`, `LightsWarm`, `FlagFir`, `FlagSnowflake`, `PisteSignWood`, `ArchGarland`, `GateBanners`, `InnShutGreen`, etc. (v5) sortent du catalogue faute de place : ils peuvent devenir des **bases sans coffre** des emplacements (achats de la station), au choix du créateur.
+
+#### 17.4.2 Rare (24) : laine, cuir, toile et neige
+Apparence seulement, sauf la luge et la marmotte (point 15, question 3).
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | Ce qu'il fait | Emplacement |
+|---|---|---|---|---|---|
+| Marmotte | `PalMarmot` | Compagnon | marmotte qui court à côté de soi | **rapporte les boules de neige** (point 15) : court chercher la boule lancée et la rapporte (visuel, cadence de tir inchangée) + capacité Commun | – |
+| Marmotte au bonnet tricoté **(idée nouvelle)** | `PalMarmotBeanie` | Compagnon | idem, petit bonnet de laine | idem | – |
+| Luge en bois | `RideSledWood` | Glisse | luge de frêne à patins cintrés | **+5 %** de vitesse hors course (point 15) | – |
+| Luge à patins rouges **(idée nouvelle)** | `RideSledRed` | Glisse | luge peinte, sangle de cuir | idem | – |
+| Bonnet à pompon | `BeaniePompom` | Tenue | revers jacquard | – | – |
+| Bonnet à flocons | `BeanieNordic` | Tenue | motif nordique | – | – |
+| Bonnet à oreillettes | `BeanieEarflap` | Tenue | oreillettes et cordons | – | – |
+| Écharpe rayée | `ScarfStripe` | Tenue | franges | – | – |
+| Écharpe écossaise | `ScarfTartan` | Tenue | tartan rouge et vert | – | – |
+| Moufles à flocon | `MittensKnit` | Tenue | laine tricotée | – | – |
+| Moufles de cuir fourrées | `MittensLeather` | Tenue | cuir et fourrure | – | – |
+| Lunettes de glacier | `GogglesRetro` | Tenue | verres ronds, œillères | – | – |
+| Lunettes ambrées | `GogglesAmber` | Tenue | verres ambrés, sangle de cuir | – | – |
+| Traîne de flocons | `TrailFlakes` | Effet | traînée de flocons derrière la glisse | – | – |
+| Brume bleutée | `TrailBlueMist` | Effet | traînée de brume bleue | – | – |
+| Traîne d'étoiles | `TrailStars` | Effet | petites étoiles de neige | – | – |
+| Danse du chamois **(idée nouvelle)** | `DanceChamois` | Émote | danse sautillante | – | – |
+| Valse des moufles **(idée nouvelle)** | `DanceWaltz` | Émote | valse | – | – |
+| Gigue du bûcheron **(idée nouvelle)** | `DanceJig` | Émote | gigue | – | – |
+| Thermos | `GadgetThermos` | Objet à utiliser | thermos à sangle de cuir | on boit : vapeur, soupir d'aise (aucun effet) | – |
+| Pelle à igloo | `GadgetShovel` | Objet à utiliser | pelle de bois | on creuse : un petit mur de neige décoratif pendant 30 s, sans collision pour les autres | – |
+| Bonhomme skieur | `SnowmanSkier` | Décor | bonhomme aux skis de bois **(repris de la v5, à revalider)** | – | `Snowman` |
+| Famille de bonshommes | `SnowmanFamily` | Décor | trois bonshommes (repris de la v5, à revalider) | – | `Snowman` |
+| Grand sapin aux nœuds de laine **(idée nouvelle)** | `BigFirWool` | Décor | grand sapin décoré de nœuds de laine rouge | – | `BigFir` |
+
+#### 17.4.3 Épique (18) : le travail d'artisan, la lueur chaude, une capacité de confort
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | **Capacité** (palier 1) | Emplacement |
+|---|---|---|---|---|---|
+| Chouette harfang | `PalOwlSnowy` | Compagnon | chouette blanche aux yeux ambrés | **éclaire la nuit** (point 15) : lumière douce de 24 studs autour de soi + capacités Commun et Rare | – |
+| Chouette à la lanterne **(idée nouvelle)** | `PalOwlLantern` | Compagnon | chouette brune portant une petite lanterne de laiton | idem | – |
+| Snowboard de pin | `RideBoardPine` | Glisse | planche de bois verni, fixations de cuir | **+10 %** de vitesse hors course (point 15) | – |
+| Snowboard gravé **(idée nouvelle)** | `RideBoardCarved` | Glisse | planche gravée au fer | idem | – |
+| Chapka | `HatFur` | Tenue | modélisée ; fourrure et plaque de laiton | **vue claire dans la tempête** : la neige de la boule à neige (et une future tempête) ne brouille pas l'écran | – |
+| Sac de guide | `PackGuide` | Tenue | corde lovée, boucles de laiton | **+1 place de sac** (5 au lieu de 4) | – |
+| Sac aux raquettes | `PackSnowshoe` | Tenue | raquettes d'osier sanglées sur le sac | **raquettes** : +25 % à pied hors des pistes | – |
+| Sac au piolet | `PackIceAxe` | Tenue | piolet de bois sur le sac | **piolet** : grimpe les courts raccourcis rocheux balisés (prises taillées, posées par l'Art) | – |
+| Gerbe de glace | `SprayIce` | Effet | éclats de glace aux virages serrés | **carre de glace** : un virage serré fait perdre 30 % de vitesse en moins | – |
+| Gerbe d'étoiles | `SprayStars` | Effet | étoiles dorées aux virages | **trace d'étoiles** : ta trace reste visible 60 s (au lieu de 10) pour guider tes amis | – |
+| Chocolat partagé **(idée nouvelle)** | `EmoteCocoa` | Émote | on sort deux tasses fumantes | **émote à deux** : un ami à 10 studs peut la rejoindre | – |
+| Bonhomme express **(idée nouvelle)** | `EmoteSnowman` | Émote | on roule un bonhomme en 3 s | le bonhomme reste **5 min** : repère que tes amis voient sur leur boussole | – |
+| Appareil photo | `GadgetCamera` | Objet à utiliser | soufflet de cuir, laiton | **mode photo** (caméra libre à 30 studs, cadres) ; easter egg « carnet de nature » | – |
+| Clarine | `GadgetCowbell` | Objet à utiliser | clarine de laiton, collier brodé | **appel** : ton compagnon accourt, tes amis à 60 studs voient d'où vient le son (10 s) ; easter egg « clarine et chamois » | – |
+| Lance-boules en pin | `LauncherPine` | Objet à utiliser | §16.5.6 (planche 182g) | **portée 70 studs**, tir tendu (au lieu de 40 à la main) | – |
+| Igloo aux lanternes | `IglooLantern` | Décor | igloo, lanternes de laiton, lueur chaude | **abri** : 4 places assises, toi et tes amis vous y réchauffez (vue claire 5 min après) et pouvez y faire des émotes | `Igloo` |
+| Igloo à la porte forgée | `IglooForged` | Décor | porte de fer forgé, banc de peaux | idem | `Igloo` |
+| Grand sapin aux lanternes **(idée nouvelle)** | `BigFirLantern` | Décor | grand sapin à lanternes de laiton allumées | **point de rendez-vous** : tes amis peuvent le choisir comme destination « Y aller » | `BigFir` |
+
+#### 17.4.4 Légendaire (16) : l'or qui scintille et bouge, une capacité pratique ou sociale
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | **Capacité** (palier 2) | Emplacement |
+|---|---|---|---|---|---|
+| Renard au collier d'or | `PalFoxGold` | Compagnon | renard roux, collier d'or qui scintille | **flaire les secrets** (point 15) : s'arrête et pointe le museau vers la découverte cachée la plus proche (≤ 120 studs) ; ne montre jamais les gravures de la lanterne + capacités d'avant | – |
+| Skis à la feuille d'or | `SkisGoldLeaf` | Glisse | modélisés ; spatules gainées d'or, traînée d'or | **+15 %** hors course (point 15) | – |
+| Skis ivoire et or | `SkisIvoryGold` | Glisse | modélisés ; médaillons d'or | idem | – |
+| Statue d'or du chamois | `StatueChamois` | Monument | chamois de bronze doré, 4 lanternes qui vacillent | **point d'apparition** : on peut réapparaître à la statue et y revenir d'un geste depuis sa vallée (recharge 2 min) | `Monument` |
+| Horloge aux automates | `ClockAutomaton` | Monument | automates dorés qui dansent à chaque heure du jeu | **heure du rendez-vous** : une émote devant l'horloge invite tes amis du serveur à t'y rejoindre (« Y aller ») | `Monument` |
+| Grand sapin à l'étoile d'or | `FirGoldStar` | Monument | modélisé ; 31 studs, l'étoile tourne plus vite quand on approche | **veillée** : 8 places assises autour ; vue claire dans la tempête 10 min pour ceux qui s'y sont assis | `Monument` (31 studs : trop haut pour `BigFir`, 30) |
+| Carrousel de chevaux de bois | `Carousel` | Monument | chevaux de bois doré qui tournent | **on monte dessus** (point 19) : 6 places, toi, tes amis ou n'importe quel joueur | `Monument` |
+| Manteau de guide 1960 | `CoatLoden` | Tenue | bâton à lanterne modélisé | **guide** : tes amis qui te suivent à moins de 20 studs vont aussi vite que toi (jamais plus vite que leur propre plafond) | – |
+| Chapeau tyrolien à l'edelweiss d'or | `HatTyrol` | Tenue | modélisé ; l'edelweiss scintille au saut | **sauts plus hauts** : +25 % de hauteur de saut, à pied et sur la glisse | – |
+| Feu d'artifice doré | `FireGolden` | Effet | modélisé ; pluie d'or en saule | **feu à la main** : on peut le lancer une fois toutes les 10 min, même sans Fête | – |
+| Feu des comètes d'or **(idée nouvelle)** | `FireGoldComet` | Effet | comètes d'or qui se croisent | idem | – |
+| Pluie d'or **(idée nouvelle)** | `EmoteGoldRain` | Émote | pluie de paillettes d'or autour de soi | **émote collective** : jusqu'à 6 joueurs proches la rejoignent | – |
+| « Gardien de la vallée » **(idée nouvelle)** | `TitleKeeper` | Titre | titre animé, lettres d'or | **repère** : tes amis te voient à travers le relief (contour doré) jusqu'à 200 studs | – |
+| Lanterne volante | `GadgetSkyLantern` | Objet à utiliser | lanterne de papier doré qui s'élève | **repère** : marque un lieu pour tes amis, visible de toute la vallée pendant 2 min ; easter egg « cloche de la chapelle » | – |
+| Cor des Alpes doré | `HornGold` | Objet à utiliser | §16.5.6 ; bagues d'or | **appel de la montagne** : écho + tes amis du serveur voient d'où vient l'appel (15 s) ; easter egg « cor au sommet » | – |
+| Lance-boules doré | `LauncherGold` | Objet à utiliser | §16.5.6 | **rafale de 3** | – |
+
+#### 17.4.5 Mythique (12) : formes uniques et braises, une capacité forte
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | **Capacité** (palier 3) | Emplacement |
+|---|---|---|---|---|---|
+| Chamois de braise | `PalChamoisEmber` | Compagnon | chamois aux cornes rougeoyantes, braises au galop | **élan** (point 15) : +20 % pendant 2 s, recharge 15 s + capacités d'avant | – |
+| Traîneau à chiens | `RideDogSled` | Glisse | traîneau de bois et 4 chiens | **+20 %** hors course et **Passager** (point 15) : un joueur qui accepte monte avec toi | – |
+| Montgolfière captive | `Montgolfiere` | Monument | ballon rouge et crème, brûleur qui crache des braises | **on monte à bord** (point 19) avec 3 amis, à 60 studs ; d'en haut, les découvertes non trouvées de ta vallée scintillent 2 min | `Monument` |
+| Grand brasero | `BrazierSummit` | Monument | trépied de fer forgé géant, flammes et braises | **feu de rassemblement** : tes amis peuvent se téléporter au brasero depuis toute ta vallée (une fois toutes les 5 min) | `Monument` |
+| Forge de braise | `ForgeEmber` | Monument | enclume, soufflet, le marteau frappe à l'approche | **affûtage** : toi et tes amis à 20 studs, glisse +10 % pendant 10 min, une fois par heure | `Monument` |
+| Grande roue des neiges | `SnowWheel` | Monument | roue aux nacelles givrées, liseré braise | **on monte dans les nacelles** (point 19), 6 nacelles ; d'en haut, les belvédères et raccourcis du massif sont marqués sur ta carte | `Monument` (40 studs de haut au plus : à vérifier par l'Art) |
+| Couronne de cristal | `CrownRockCrystal` | Tenue | cristaux taillés, rubis qui pulse | **vision des cimes** : la nuit, tu vois comme en plein jour, et les découvertes non trouvées scintillent à 60 studs | – |
+| Bottes de braise | `BootsEmber` | Tenue | chaque pas laisse une braise | **pas de braise** : +25 % à pied partout hors course, aucune glissade sur la glace | – |
+| Réception de braises | `LandEmber` | Effet | cercle de braises à chaque réception | **double saut** hors course | – |
+| Torche des flambeaux | `GadgetTorch` | Objet à utiliser | torche de pisteur, flammes et braises | **flambeaux** : lumière de 40 studs ; tes amis à 30 studs reçoivent une torche pendant ta descente ; easter egg « flambeaux de la piste noire » | – |
+| Boussole des sommets | `GadgetCompass` | Objet à utiliser | boussole de laiton, aiguille de braise | **coffres cachés** (point 16) : 3 par semaine, visibles par toi seul (§17.9.4) | – |
+| Lance-boules de braise | `LauncherEmber` | Objet à utiliser | §16.5.6 | rafale de 3, **portée 90 studs**, braises à l'impact | – |
+
+#### 17.4.6 Divine (6) : l'aurore, une capacité spectaculaire
+
+| Nom affiché | id | Catégorie | Ce qu'on voit | **Capacité** (palier 4) | Emplacement |
+|---|---|---|---|---|---|
+| Esprit de l'aurore | `PalAuroraSpirit` | Compagnon | esprit de lumière aux couleurs d'aurore, en forme de lièvre variable (forme : idée nouvelle) | **emmène en un instant** (point 15) jusqu'à un ami du serveur ou jusqu'à l'objectif en cours (recharge 3 min) + capacités d'avant | – |
+| Motoneige de l'aurore | `SnowmobileAurora` | Glisse | carrosserie nuit et cristal, liseré `_Aurora`, ruban d'aurore dans la trace | **+25 %**, **Passager** et **Grimpe** (point 15) : remonte les pentes sans remontée | – |
+| Flèche de l'aurore | `AuroraSpire` | Monument | flèche de cristal d'où se déroule une aurore, carillon | **phare de l'aurore** : toi et tes amis revenez à la flèche en un instant depuis tout le massif (recharge 2 min) ; la nuit, l'aurore se voit de toute la vallée | `Monument` |
+| Cape de l'aurore | `CapeAurora` | Tenue | velours nuit, liseré `_Aurora`, étincelles | **vol plané** : en sautant d'une crête ou d'une bosse, on plane 6 s (chute ralentie) | – |
+| Baguette d'aurore | `GadgetAuroraWand` | Objet à utiliser | baguette de cristal, aurore au bout | **pont de lumière** : un pont de 20 studs pendant 15 s, que tes amis peuvent emprunter (recharge 60 s) | – |
+| Lance-boules de l'aurore | `LauncherAurora` | Objet à utiliser | §16.5.6 | rafale de 3, **arc lumineux, portée 110 studs** | – |
+
+#### 17.4.7 Limited (4) : noir irisé, au niveau Légendaire au moins, donc avec une capacité
+Règles de §2.9 inchangées (gagnés en jouant, jamais en coffre, en vitrine, à l'atelier ni en Robux).
+
+| Événement | Nom affiché | id | Catégorie | **Capacité** | Emplacement |
+|---|---|---|---|---|---|
+| Noël | Lance-boules de la nuit de Noël | `LtdNoelLauncher` | Objet à utiliser | rafale de 3 boules-flocons (validé, planche 182g), portée 70 | – |
+| Noël | Traîneau de la nuit de Noël **(idée nouvelle pour la v6)** | `LtdNoelSleigh` | Monument | on monte à bord à 4 ; grelots | `Monument` |
+| Carnaval | Masque du carnaval **(idée nouvelle pour la v6)** | `LtdCarnivalMask` | Tenue | émote collective du carnaval (jusqu'à 8 joueurs) | – |
+| Carnaval | Char du carnaval **(idée nouvelle pour la v6)** | `LtdCarnivalFloat` | Monument | défilé : on monte dessus à 4, il fait le tour de la place | `Monument` |
+
+**Types d'emplacement par rareté (contrôle avec l'annexe A)** : chaque objet de décor ou monument utilise un type de l'annexe A, dans les raretés qu'elle attend : `Bench`, `Lamp`, `Flag`, `Arch` en Commun seulement ; `PathLight` en Commun ; `Fir`, `Garland`, `Deckchair`, `Parasol`, `SmallDecor` en Commun ; `Snowman` et `BigFir` en Rare ; `Igloo` et `BigFir` en Épique ; `Monument` à partir de Légendaire seulement ; `Facade` en Commun. Aucun type n'est inventé. Types sans objet de coffre à une rareté où l'annexe en attend : `Fir`, `Garland`, `Deckchair`, `Parasol`, `SmallDecor` en Rare et Épique ; `PathLight` en Rare ; `Igloo` et `BigFir` en Légendaire (ces rangs restent remplis par les bases gratuites).
+
+### 17.5 Les échelles validées (rappel chiffré)
+| Rareté | Glisse (vitesse hors course) | Compagnon (capacités cumulées) | Lance-boules |
+|---|---|---|---|
+| Commun | – | lagopède : suit et réagit | (main : 40 studs, gratuit) |
+| Rare | luge en bois **+5 %** | marmotte : + rapporte les boules | – |
+| Épique | snowboard **+10 %** | chouette : + éclaire la nuit | pin : portée 70 |
+| Légendaire | skis **+15 %** | renard : + flaire les secrets | doré : rafale de 3 |
+| Mythique | traîneau à chiens **+20 %**, Passager | chamois de braise : + élan | braise : + portée 90 |
+| Divine | motoneige **+25 %**, Passager, Grimpe | esprit de l'aurore : + emmène en un instant | aurore : + arc, portée 110 |
+
+Pourcentages de la vitesse des skis offerts (§8 : croisière 55, maximum 70 en vert et bleu, 80 en rouge et noir) : la Divine atteint 100 studs/s au plus sur rouge et noire.
+
+### 17.6 Givré, diamant givré, objets secrets : chances
+Tirés par le serveur **après** l'objet, à chaque ouverture, et **affichés avant l'ouverture** (même liste pour l'affichage et le tirage, total 100 % pour l'objet).
+
+| Surprise | Règle | Chance | Très actif (≈ 4 200 coffres par an) | Régulier (≈ 900) | Peu actif (≈ 425) |
+|---|---|---|---|---|---|
+| **Givré** | l'objet tiré arrive en version givrée (apparence seulement) ; toutes raretés, tous coffres | **2 %** (1 sur 50) | 83 par an (1 tous les 4 jours) | 18 par an (1 toutes les 3 semaines) | 9 par an (1 toutes les 6 semaines) |
+| **Diamant givré** | seulement si l'objet tiré est Légendaire ou mieux ; numéro de série par objet (n° 1, 2…) et annonce sur le serveur | **1 sur 1 000** des Légendaires ou mieux, soit par coffre : pin 1 sur 200 000, alpin 1 sur 25 000, sommet 1 sur 6 667, aurore 1 sur 2 381 | **1,4 par an** (1,5 avec la clé de glace) | 1 tous les 27 ans | 1 tous les 40 ans |
+| **Objet secret** | un des secrets pas encore possédés, au hasard ; la ligne disparaît quand on a les 3 | pin 1 sur 13 000, alpin 1 sur 9 300, sommet 1 sur 5 100, aurore 1 sur 3 600 (même chance par minute de revenu payée : 1 sur 10 800) | **0,86 par an** | 1 tous les 10 ans | 1 tous les 31 ans |
+
+**Nombre d'ouvertures pour un joueur qui joue peu** (moyennes) : un givré = 50 coffres, n'importe lesquels ; un diamant givré ≈ **2 240 coffres de l'aurore** (44,6 % de Légendaire ou mieux, pitié comprise), ou ≈ 1 000 Légendaires ou mieux tirés ; un objet secret ≈ **3 600 coffres de l'aurore** ou 13 000 coffres en pin. Ce sont des surprises de joueur très actif : pour les autres, ce sont des histoires qu'on entend sur le serveur.
+
+- **1 sur 100 000** (proposition du créateur, point 14) : le très actif n'aurait un diamant que tous les 70 ans. Il a demandé de la baisser (point 15) : 1 sur 1 000 donne 1 ou 2 par an, comme demandé.
+- **Pourquoi par minute payée pour les secrets** : sinon, ouvrir des coffres en pin (les moins chers) serait la meilleure « ferme » à secrets.
+- **Boule à neige** : pendant sa neige, le **givré passe à 4 %** pour les coffres que son propriétaire ouvre ; le diamant et les secrets ne changent pas. L'écran du coffre affiche « Givré : 4 % (boule à neige) » tant qu'il neige.
+- **Diamant déjà possédé sur cet objet** : le tirage donne 1 000 éclats à la place (jamais « rien »).
+- **Givré sur un objet déjà givré** : doublon normal (étoile et éclats).
+- **Numéro de série** : compteur global par objet (le Lead : `UpdateAsync` sur une clé de compteur, store `_DEV` en test). Si le compteur ne répond pas, l'objet est donné tout de suite, « n° en attente », et le numéro est attribué à la reconnexion suivante (jamais perdu, jamais en double).
+- **Annonce** : sur le serveur seulement (« Léa a obtenu la Statue d'or du chamois en diamant givré, n° 3 »), une fois, sans son pour les joueurs en cinématique.
+
+### 17.7 Étoiles des doublons et éclats
+- **Un doublon donne une étoile ET ses éclats habituels** (§2.5 : 5 / 25 / 60 / 150 / 400 / 1 000). L'atelier ne change pas : 4 doublons d'une rareté = l'objet de ton choix, et la simulation des éclats reste juste.
+- **3 étoiles au plus** (3 doublons, soit 4 exemplaires). Après 3 étoiles, un doublon ne donne plus que ses éclats.
+- **3 étoiles = « effet d'étoile »**, dans le palier de la rareté (DEC-097) : Commun et Rare, une finition (étoile gravée, fil d'argent), sans lumière, sans mouvement ; Épique, une lueur chaude plus forte ; Légendaire et plus, une gerbe de particules en plus quand on l'utilise ou qu'on s'en approche. **Une étoile ne renforce jamais une capacité** (ni vitesse, ni portée, ni recharge).
+- Un objet fabriqué à l'atelier arrive à 0 étoile ; l'atelier ne vend ni étoile, ni givré, ni diamant.
+- Rythme simulé : en 2 ans, le régulier a **81 objets à 3 étoiles** (surtout des Communs et des Rares) ; le très actif a les 106 en un an.
+
+### 17.8 Vitesses et capacités : voie B (points 14 et 20)
+**Règles**
+1. Les vitesses et les capacités **ne s'appliquent que hors course**. Du départ à l'arrivée d'une course, chaque joueur a la vitesse des skis offerts, sans élan, sans double saut, sans téléportation ni vol plané ; une glisse à moteur ou à chiens est remplacée par les skis au départ.
+2. **Jamais d'effet sur l'argent, la recette, la réputation ni l'XP** : aucune capacité n'appelle un service d'argent, de visiteurs ou d'XP. Une capacité de découverte (renard, couronne, montgolfière) montre ce qui existe déjà ; elle n'ajoute aucune récompense.
+3. **Cumul des vitesses** : glisse + boule à neige (+10 %) + forge (+10 %) + élan (+20 %, 2 s), **plafond +50 %** au total (120 studs/s au plus sur rouge et noire). À pied : bottes (+25 %) et raquettes (+25 % hors piste) au plus +50 % ; le ×2 du début (DEC-090) ne se cumule pas : le plus fort s'applique.
+4. **Une seule capacité par emplacement d'équipement** : un compagnon, une glisse, une tête, un dos, un effet, un titre, un objet tenu ; deux sacs ne se cumulent pas.
+5. **Le serveur décide** : vitesse maximale autorisée par joueur (pour la garde contre la triche), recharges, portées, zones interdites (cinématiques, dialogues, intérieurs, construction, course). Le client n'envoie que des intentions.
+6. Téléportations (esprit de l'aurore, brasero, flèche, statue, horloge) : jamais vers la vallée d'un joueur qui refuse les visites, jamais pendant une course ni une cinématique.
+7. Les capacités **montent avec la rareté** (tableau des paliers, §17.4) ; Commun et Rare n'en ont pas (sauf les exceptions du point 15, question 3).
+
+### 17.9 Les objets secrets et la boussole
+Objets secrets : hors coffres de rareté, ni vitrine, ni atelier, ni éclats, ni échange. Apparence au niveau Divine au moins. Chacun ne s'obtient qu'une fois.
+
+#### 17.9.1 Lanterne d'Émile (`SecretLantern`)
+- Dès qu'on l'obtient, une **quête en 3 étapes** s'ouvre (textes : narrative-designer) : (1) allumer la lanterne aux vestiges de la station d'Émile ; (2) trouver les **4 gravures**, toutes à moins de 60 studs des vestiges, **invisibles sans la lanterne allumée** (visibles à 15 studs d'elle) ; la flamme change de couleur quand on approche ; (3) les 4 gravures ouvrent la **cache secrète** sous l'ancien guichet : **1 coffre de l'aurore** (le plus rare, point 16) et une page du journal.
+- **Une seule fois** par joueur. Durée visée : 8 à 12 min. Le renard ne montre pas les gravures.
+- Ensuite, la lanterne reste un objet à utiliser : lumière chaude de 20 studs, et elle rallume les gravures (souvenir).
+- Effet sur la collection : 1 coffre de l'aurore une fois, négligeable.
+
+#### 17.9.2 Boule à neige de la vallée (`SecretSnowGlobe`)
+- On la secoue : **il neige 10 min** sur sa vallée (tous les joueurs présents le voient), **recharge 2 h** par l'horloge du serveur, une charge au plus.
+- Pendant la neige : **givré ×2** (2 % → 4 %) sur les coffres que le propriétaire ouvre ; **+10 % de vitesse** hors course pour lui et ses amis présents ; **5 flocons dorés** à attraper par joueur, **1 éclat chacun** (5 éclats). Un joueur ne ramasse les flocons que d'une neige toutes les 2 h, quelle que soit la vallée.
+- **Réglage issu de la simulation** : à 24 éclats par neige (12 flocons de 2), les flocons faisaient 31 % des éclats du régulier et avançaient sa collection de 12 semaines ; 12 éclats : 18 %, 7 semaines ; **5 éclats : 8,6 %, 3 semaines**. Retenu : 5.
+- Givré : un joueur qui garde tous ses coffres pour la neige double ses givrés (régulier 18 → 36 par an, très actif 83 → 167). Le diamant ne bouge pas (1,40 → 1,45, bruit de tirage). Pas de casse : le givré est une apparence et la collection givrée complète reste un objectif de plusieurs années.
+
+#### 17.9.3 Clé de glace (`SecretIceKey`)
+- Elle ouvre la **grotte de glace** (dans le massif commun, porte de glace scellée ; elle ne s'ouvre que pour le porteur et les amis qu'il emmène).
+- **Variante B, recommandée** (question 1) : chaque semaine (lundi 00:00 UTC), **5 coffres** : 4 coffres du sommet + 1 « coffre de glace » **Légendaire ou mieux** (chances relatives de l'aurore : Légendaire 62 %, Mythique 26 %, Divine 12 %). C'est la lecture littérale de « 5 coffres qui donnent au moins un Légendaire ».
+- **Ami** : chaque ami qui entre avec le porteur reçoit **1 coffre du sommet**, une fois par semaine au plus, quelle que soit la grotte. Le porteur ne reçoit rien de plus.
+- Coffres non pris : ils attendent dans la grotte (5 au plus, aucune accumulation au-delà) ; rien n'est perdu, rien ne presse.
+- **Simulation** : le très actif a déjà tout quand la clé arrive ; diamants 1,40 → 1,54 par an (variante A, 5 Légendaires ou mieux : 1,61 à 1,74). Un régulier **très chanceux** qui aurait la clé dès la semaine 4 finit la collection en **29 semaines** au lieu de 68 (variante A : 16 semaines). Cette chance est faible : 1,6 % d'avoir la clé dans ses 6 premiers mois. La variante A casse le rythme d'un chanceux ; la variante B le garde raisonnable.
+
+#### 17.9.4 Boussole des sommets (`GadgetCompass`, Mythique, objet de coffre)
+- Chaque lundi, **3 coffres cachés** apparaissent pour son seul propriétaire : **2 coffres en pin et 1 alpin**, sur 3 cachettes tirées dans une liste fixe (≥ 20 cachettes du massif et de sa vallée). L'aiguille pointe vers le plus proche ; elle vibre à 30 studs.
+- Non trouvés : ils restent (3 au plus en attente).
+- **Réglage issu de la simulation** : avec 2 alpins + 1 sommet, la collection du régulier avançait de 13 semaines ; avec **2 pin + 1 alpin**, de 4 semaines (68 → 64). Retenu : 2 pin + 1 alpin.
+
+### 17.10 Sac de 4 places et parcours de l'objet gagné (points 17 et 18)
+- **Collection** : illimitée, c'est le stock (rien ne se perd).
+- **Sac** : 4 places, une par direction de la croix de la manette ; **5 avec le sac de guide** (la 5e se prend en maintenant une direction : à confirmer par ui-ux). Il reçoit les objets à utiliser.
+- **Carte de révélation** (durée ≈ 3 s Commun → 8 s Divine, toujours passable, DEC-097 point 6) : **Poser** (décor ou monument : ouvre « Décorer » avec les emplacements libres du bon type en surbrillance ; s'il n'y en a pas, l'objet attend dans la Collection), **Équiper** (glisse, compagnon, tenue, effet, titre, émote dans la roue des 4 émotes), **Mettre dans le sac** (objets à utiliser ; sac plein : remplacer un objet, qui retourne dans la Collection), **Plus tard** (Collection).
+- **Doublon** : une étoile (jusqu'à 3) et des éclats, sans prendre de place. **Givré** : l'apparence givrée se met ou s'enlève dans la Collection. **Diamant** : annonce sur le serveur, numéro de série affiché sur la carte et dans la Collection.
+
+### 17.11 Les 5 easter eggs (point 17)
+Chacun, la 1re fois : une page du « Carnet des secrets » et **1 coffre alpin** (5 en tout, négligeable). Aucun argent, aucune XP.
+
+| Easter egg | Objet | Ce qu'il faut faire | Ce qui se passe |
+|---|---|---|---|
+| Cor au sommet au coucher du soleil | Cor des Alpes doré | jouer au sommet entre 17 h 30 et 18 h 30 (heure du jeu) | triple écho, la montagne « répond » par un chant |
+| Carnet de nature | Appareil photo | photographier les 6 animaux sauvages (planche 163) | le carnet se complète, une page par animal |
+| Clarine et chamois | Clarine | sonner près de la harde de chamois, à l'aube | les chamois s'approchent et te suivent 1 min |
+| Cloche de la chapelle | Lanterne volante | lâcher la lanterne devant la chapelle, la nuit | la cloche sonne 3 coups, les lanternes du chemin s'allument (**la chapelle n'existe dans aucun document de conception : à placer par l'Art**) |
+| Flambeaux de la piste noire | Torche des flambeaux | descendre la piste noire de nuit, torche allumée | des pisteurs bordent la piste avec des torches (descente aux flambeaux) |
+
+### 17.12 Sauvegarde (DEC-065)
+- **Le format actuel ne tient pas** : `collection.o` est une liste d'identifiants (≈ 19 octets chacun). Avec 139 objets la 1re année (106 de coffre, 4 Limited, ≈ 26 exclusifs, 3 secrets), plus les étoiles, le givré et les diamants en tables par identifiant, le pire cas monterait à **≈ 26 500 octets** (au-dessus de 24 576).
+- **Format compact proposé** (Lead) : un **ordre figé du catalogue** (ajouts à la fin seulement) et des chaînes de bits en base 64 :
+
+| Champ | Contenu | Octets (pire cas) |
+|---|---|---|
+| `o` | objets possédés, 1 bit par place (256 places) | 50 |
+| `st` | étoiles, 2 bits par objet | 94 |
+| `fr` | givré, 1 bit par objet | 51 |
+| `dm` | diamants : 40 au plus × (indice 12 bits + numéro de série 24 bits) | 248 |
+| `bg` | sac, 5 indices | 27 |
+| `eq` | compagnon, glisse, objet tenu, titre, 4 émotes (indices) | 39 |
+| `ln` | lanterne : étape 0 à 3 + 4 gravures en bits | 8 |
+| `ky`, `kf` | clé : semaine, coffres pris, amis ; coffre d'ami reçu (semaine) | 30 |
+| `gb` | boule : prochaine charge (horloge du serveur) | 16 |
+| `bx`, `ee`, `cn` | boussole (semaine, 3 coffres en bits), easter eggs (5 bits), carnet de nature (6 bits) | 32 |
+| **Ajouts** | | **595** |
+
+- **Bilan** : pire cas v18 mesuré **23 035** octets ; `SaveV8.spec` y remplit déjà la liste `o` de 96 identifiants (≈ 1 824 octets), que le format compact remplace, ainsi que `gd` et `sm` (48 octets) : **≈ 21 758 / 24 576** (marge 2,8 Ko). Même si la liste n'était pas comptée : 23 630, sous le budget.
+- **`Limits.SchemaMaxCosmetics` doit passer de 96 à 256** : la 1re année compte déjà 139 objets, 155 à 5 ans (4 Limited par an), plus les ajouts de saison. À 256, le coût en bits est de 43 caractères. À faire par le Lead **avec** le format compact (sinon 256 identifiants coûteraient ≈ 4,9 Ko).
+- Champs de session, non sauvegardés : flocons ramassés, recharges des capacités, élan.
+
+### 17.13 Vitrine, album et Config (à reporter seulement après validation)
+- **Vitrine** : avec 12 Mythiques, l'offre Mythique sur 2 jours ferait revenir un Mythique en 42 jours (règle des 28 jours en échec). Proposé : **offre Mythique dimanche, mercredi et samedi**, Légendaire les 4 autres jours : 28 jours tout juste pour les deux (contrôle V3). Un 17e Légendaire ou un 13e Mythique demanderait une 7e vitrine.
+- **Album** : 6 pages de rareté + 11 pages de catégorie = 17 pages (≤ 30, ajout à la fin ; le Lead remappe les bits des pages de catégorie, aucun profil de production n'existe).
+- **Config, quand la v6 sera validée** (`Config/EconomyShop`, valeurs de l'économie) : `ItemsPerRarity` 30 / 24 / 18 / **16 / 12 / 6** ; jours de l'offre Mythique `{0, 3, 6}` ; récompenses des quêtes de la semaine Moyenne → `Summit`, Difficile → `Glow` (si la question 2 est acceptée) ; nouvelles valeurs `FrostChance = 0.02`, `DiamondChance = 0.001` (Légendaire ou mieux), `SecretChance` par coffre (13 000 / 9 300 / 5 100 / 3 600), `StarMax = 3`, objets secrets (§17.9). Chaque valeur aura son contrôle Config ↔ simulation (K1 du simulateur v2 et une section K du simulateur v6).
+- **Aucune valeur de Config n'est changée aujourd'hui** : la v6 n'est pas validée. Le simulateur v2 garde ses 57/57 (Config à 96 objets).
+
+### 17.14 Simulation
+Commande (exécutée localement le 2026-12-09) : `py -3 -I -X utf8 tools/validation/economy_chest_v6_sim.py` → **« TOUS LES CONTRÔLES PASSENT (24/24) »** (≈ 70 s, graines fixes). Il réutilise `economy_shop_v2_sim.py` (chances, pitié, éclats, prix dérivés de la courbe) sans le modifier. Contrôles : V1 nombres et liste, V2 secrets par minute payée, V3 vitrine, V4 coût de la collection, V5 collection par profil (avant / après, réglage), V6 givré, diamant, secrets, V7 boule à neige, V8 clé de glace, V9 boussole, V10 vitesses, V11 sauvegarde.
+Avant : `economy_shop_v2_sim.py` 57/57 (Config inchangée) ; il reste à 57/57 après ce lot.
+Hypothèses à confirmer en Play ou par les mesures : 63 coffres de l'aurore par semaine pour le très actif ; une neige de boule par session ; calendrier gratuit de §2.6 ; album non compté (prudent).
+
+### 17.15 Planches de référence pour l'Art (noms exacts ; numéros à confirmer par l'Art)
+- **183a Compagnons** : Lagopède des neiges (`PalPtarmigan`), Lagopède moucheté (`PalPtarmiganGry`), Marmotte (`PalMarmot`), Marmotte au bonnet tricoté (`PalMarmotBeanie`), Chouette harfang (`PalOwlSnowy`), Chouette à la lanterne (`PalOwlLantern`), Renard au collier d'or (`PalFoxGold`), Chamois de braise (`PalChamoisEmber`), Esprit de l'aurore (`PalAuroraSpirit`). Base : animaux de la planche 163.
+- **183b Glisse** : Luge en bois (`RideSledWood`), Luge à patins rouges (`RideSledRed`), Snowboard de pin (`RideBoardPine`), Snowboard gravé (`RideBoardCarved`), Skis à la feuille d'or (`SkisGoldLeaf`, modélisés), Skis ivoire et or (`SkisIvoryGold`, modélisés), Traîneau à chiens (`RideDogSled`), Motoneige de l'aurore (`SnowmobileAurora`).
+- **183c Objets à utiliser et objets secrets** : Thermos (`GadgetThermos`), Pelle à igloo (`GadgetShovel`), Appareil photo (`GadgetCamera`), Clarine (`GadgetCowbell`), Lanterne volante (`GadgetSkyLantern`), Cor des Alpes doré (`HornGold`), Torche des flambeaux (`GadgetTorch`), Boussole des sommets (`GadgetCompass`), Baguette d'aurore (`GadgetAuroraWand`) ; Lanterne d'Émile (`SecretLantern`), Boule à neige de la vallée (`SecretSnowGlobe`), Clé de glace (`SecretIceKey`). Les lance-boules restent sur la planche 182g.
+- **183d Monuments** : Statue d'or du chamois (`StatueChamois`), Horloge aux automates (`ClockAutomaton`), Grand sapin à l'étoile d'or (`FirGoldStar`, modélisé), Carrousel de chevaux de bois (`Carousel`), Montgolfière captive (`Montgolfiere`), Grand brasero (`BrazierSummit`), Forge de braise (`ForgeEmber`), Grande roue des neiges (`SnowWheel`), Flèche de l'aurore (`AuroraSpire`) ; Limited : Traîneau de la nuit de Noël (`LtdNoelSleigh`), Char du carnaval (`LtdCarnivalFloat`).
+- **183e Tenues** : Rare : bonnets (`BeaniePompom`, `BeanieNordic`, `BeanieEarflap`), écharpes (`ScarfStripe`, `ScarfTartan`), moufles (`MittensKnit`, `MittensLeather`), lunettes (`GogglesRetro`, `GogglesAmber`) ; Épique : Chapka (`HatFur`, modélisée), Sac de guide (`PackGuide`), Sac aux raquettes (`PackSnowshoe`), Sac au piolet (`PackIceAxe`) ; Légendaire : Manteau de guide 1960 (`CoatLoden`), Chapeau tyrolien (`HatTyrol`) ; Mythique : Couronne de cristal (`CrownRockCrystal`), Bottes de braise (`BootsEmber`) ; Divine : Cape de l'aurore (`CapeAurora`) ; Limited : Masque du carnaval (`LtdCarnivalMask`).
+- **183f Communs** : Banc de fonte, Lampadaire à couronne, Borne-lanterne, Guirlandes d'étoiles, Transat au plaid, Parasol à rayures, Drapeau brodé, Arche aux lanternes, Râtelier aux skis peints, Sapin enrubanné, 4 façades ; 4 pin's et 4 autocollants (ids au §17.4.1).
+- **183g Décor Rare et Épique** : Bonhomme skieur (`SnowmanSkier`), Famille de bonshommes (`SnowmanFamily`), Grand sapin aux nœuds de laine (`BigFirWool`), Igloo aux lanternes (`IglooLantern`), Igloo à la porte forgée (`IglooForged`), Grand sapin aux lanternes (`BigFirLantern`).
+- **183h Givré et diamant givré** : le traitement givré et le traitement diamant (numéro gravé) sur 6 objets témoins, un par rareté.
+- Sans planche (images, particules ou animations) : traînées, gerbes, feux, réception de braises, émotes, titres.
+
+### 17.16 Critères d'acceptation (testables)
+- [ ] La Config du catalogue compte 30 / 24 / 18 / 16 / 12 / 6 objets de coffre, chacun dans une seule rareté, et `economy_chest_v6_sim.py` passe (contrôle K à ajouter quand la Config sera écrite).
+- [ ] **Point 20** : chaque objet Épique, Légendaire, Mythique et Divine du catalogue a un champ `capability` non vide ; aucun Commun ni Rare n'en a un, sauf la luge, la marmotte et le lagopède (si la question 3 garde ces exceptions) ; le palier de capacité de chaque objet est égal au rang de sa rareté (Épique 1 → Divine 4). Vérifié au démarrage par `LiveChecks`.
+- [ ] Pendant une course (départ → arrivée), pour chaque glisse et chaque compagnon, la vitesse mesurée en Play est celle des skis offerts (± 2 %) ; élan, double saut, vol plané, téléportation et pont sont refusés.
+- [ ] Hors course, la vitesse maximale mesurée de chaque glisse est celle du §17.5 (± 3 %) ; tous les bonus cumulés ne dépassent jamais +50 %.
+- [ ] Utiliser chaque capacité 50 fois ne change ni le solde, ni `totalEarned`, ni la réputation, ni l'XP (comparaison de `stats` avant / après, `MET_Debug`).
+- [ ] Une téléportation vers un ami qui refuse les visites, pendant une cinématique ou une course est refusée par le serveur.
+- [ ] 100 000 ouvertures en Studio (graine fixe) : givré 2 % ± 0,2 ; diamant = 0,1 % des Légendaires ou mieux ± 0,03 ; secrets dans les proportions affichées ; jamais de diamant sur un Commun, Rare ou Épique.
+- [ ] Les chances affichées (rareté, givré, diamant, secret) sont exactement celles du tirage ; pendant la neige de la boule, l'écran affiche 4 % de givré et le tirage utilise 4 %.
+- [ ] Un joueur qui a les 3 objets secrets ne voit plus de ligne « objet secret » et n'en tire plus.
+- [ ] Un doublon donne une étoile (jusqu'à 3) et ses éclats du §2.5 ; au-delà de 3 étoiles, les éclats seulement ; une étoile ne change aucune capacité.
+- [ ] Diamant : numéro unique par objet, jamais en double entre deux serveurs (test de deux attributions simultanées) ; compteur indisponible → objet donné, numéro attribué plus tard.
+- [ ] Boule à neige : 10 min de neige, recharge 2 h par l'horloge du serveur ; au plus 5 éclats de flocons par joueur et par 2 h.
+- [ ] Clé de glace : 5 coffres par semaine (4 sommet + 1 Légendaire ou mieux), 5 en attente au plus ; un ami reçoit au plus 1 coffre du sommet par semaine.
+- [ ] Lanterne : les gravures ne se voient qu'à 15 studs de la lanterne allumée ; la cache donne 1 coffre de l'aurore une seule fois.
+- [ ] Boussole : 3 coffres par semaine (2 pin, 1 alpin), invisibles des autres joueurs, 3 en attente au plus.
+- [ ] Sac : 4 places, 5 avec le sac de guide ; un objet retiré du sac retourne dans la Collection.
+- [ ] Chaque décor et monument de coffre ne se pose que sur un emplacement de son type (annexe A) ; un `Monument` refuse tout objet sous Légendaire.
+- [ ] Sauvegarde : pire cas mesuré par `SaveV8.spec` ≤ 24 576 octets avec 256 places de collection, 40 diamants et tous les champs du §17.12 au plafond.
+
+### 17.17 Questions pour le créateur (3)
+1. **Clé de glace** : « 5 coffres qui donnent au moins un Légendaire » veut-il dire (A) 5 coffres tous Légendaires ou mieux, ou (B) 5 coffres dont un Légendaire ou mieux garanti (4 du sommet + 1) ? Et le coffre « par ami » va-t-il à l'ami ? **Recommandation : B, et le coffre va à l'ami.** Avec A, un joueur chanceux finirait sa collection 52 semaines plus tôt.
+2. **Collection plus grande (106 objets)** : on accepte les 106 et on garde « tout en un an » pour un joueur régulier qui n'achète rien. Pour cela, la quête de la semaine Moyenne donnerait un coffre du sommet et la Difficile un coffre de l'aurore, et l'offre Mythique passerait à 3 jours par semaine. **Recommandation : oui.** Sans ce réglage, il faut 68 semaines.
+3. **Point 20 contre point 15** : « Communs et Rares sans capacité », mais la luge Rare (+5 %), la marmotte Rare et le lagopède Commun ont une capacité validée. On garde ces trois exceptions ? **Recommandation : oui.** L'échelle de la glisse et celle des compagnons commencent avant Épique ; leurs effets sont petits (+5 %, un geste visuel).
