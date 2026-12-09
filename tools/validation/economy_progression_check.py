@@ -259,6 +259,25 @@ def main():
             (by_id[i].get("requires") or []) == r for i, r in ONB.PROPOSAL["requires"].items()))
         chk("la simulation de l'accueil achète les 43 boutons jusqu'au carnet", len(order) == 43 and
             order[-1][0] == "Notebook")
+        # DEC-110 (2026-12-09) : valeurs de l'accueil hors des Pads (Config/Economy, cadeau du jour), contrôle Config <-> sim.
+        eco_src = open(ECONOMY, encoding="utf-8").read()
+        start_m = re.search(r"\n\tStartingBalance = ([\d_]+)", eco_src)
+        start_c = int(start_m.group(1).replace("_", "")) if start_m else None
+        chk("DEC-108 : Economy.StartingBalance = départ de la proposition (10 €)",
+            start_c == ONB.PROPOSAL["start_cents"], f"{start_c} / {ONB.PROPOSAL['start_cents']}")
+        objs = {m.group(1): int(m.group(2).replace("_", "")) for m in re.finditer(
+            r'id = "(\w+)".*?reward = ([\d_]+)', eco_src.split("\tObjectives = {", 1)[1], re.S)}
+        obj_of = {"OpenSlope": "TraceSlope", "OpenTBar": "OpenStation", "RentalCabin": "BuildRental",
+                  "CafeCrepes": "BuildCafe"}
+        chk("DEC-108 : primes Economy.Objectives des 4 plaques = proposition (5, 10, 5, 40 €)", all(
+            objs.get(o) == ONB.PROPOSAL["primes"][p] for p, o in obj_of.items()),
+            ", ".join(f"{o} {objs.get(o)}/{ONB.PROPOSAL['primes'][p]}" for p, o in obj_of.items()))
+        chk("DEC-110 A : cadeau du jour 1 sans Vitesse (remplacée par le bonnet de Steve)",
+            cfg["Daily"]["Days"][0].get("speedSeconds") is None)
+        repair = [pid for pid, _ in order if pid in ONB.REPAIR]
+        chk("grande réparation dans l'ordre pylône, câble, gare ; TBar6 (gare) en dernier (HeritageLiftRules.RepairPad)",
+            repair == list(ONB.REPAIR) and ONB.REPAIR[-1] == "TBar6" and [p["id"] for p in work].index("TBar6") ==
+            max([p["id"] for p in work].index(i) for i in ONB.REPAIR), " -> ".join(repair))
     else:
         print("\n=== 3. Parcours conseillé v4 (étude §4.3 a) ===")
         order = V4_ORDER

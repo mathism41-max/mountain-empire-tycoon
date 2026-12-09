@@ -195,7 +195,19 @@ def economy_values():
     return out
 
 
+def dec108_applied(cfg):
+    """Vrai quand la Config applique l'ordre de l'accueil recalibré (economy_onboarding_sim.PROPOSAL)."""
+    return ONB is not None and hasattr(ONB, "PROPOSAL") and \
+        [p["id"] for p in cfg["Pads"] if p["lane"] == "Work"] == ONB.PROPOSAL["work"]
+
+
 def scenario_actuel(cfg, econ):
+    if dec108_applied(cfg):
+        # 2026-12-09 : la Config EST la proposition DEC-108. « ACTUEL » reste la référence d'avant (parcours v4 figé,
+        # 180 € de départ, primes d'avant), celle d'economy_onboarding_sim (AVANT), pour garder la comparaison.
+        sc = dict(ONB.build_scenario(cfg, cfg["Pads"], False))
+        sc.update(name="ACTUEL", cine_s=8, gift_at=8)
+        return sc
     pads = cfg["Pads"]
     by_id = {p["id"]: dict(p) for p in pads}
     obj = econ["Objectives"]
@@ -985,7 +997,9 @@ def main():
         print(f" [{'OK' if cond else 'ÉCHEC'}] {label}" + (f" : {detail}" if detail else ""))
 
     print("=== 1. Contrôles Config <-> simulation ===")
-    chk("argent de départ = Economy.StartingBalance", econ["StartingBalance"] == START_CENTS, eur(econ["StartingBalance"]))
+    # DEC-108 appliqué (2026-12-09) : le départ de la Config est celui de la proposition (10 €) ; sinon START_CENTS.
+    want_start = ONB.PROPOSAL["start_cents"] if dec108_applied(cfg) else START_CENTS
+    chk("argent de départ = Economy.StartingBalance", econ["StartingBalance"] == want_start, eur(econ["StartingBalance"]))
     chk("forfait = Economy.Prices.LiftPass", econ["LiftPass"] == PASS_CENTS)
     chk("marche des visiteurs = Economy.Visitors.WalkInSeconds", econ["WalkInSeconds"] == WALK_IN_S)
     pat = cfg["Patience"]

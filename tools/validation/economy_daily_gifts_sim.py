@@ -466,8 +466,10 @@ def main():
     chk("Config Boosts.Party (x2, 180 s, 1 800 s par jour)", party["Multiplier"] == PARTY_MULT and
         party["DurationSeconds"] == PARTY_S and party["DailyCapSeconds"] == PARTY_CAP_S)
     chk("Config Daily.FirstEverDay1Cents = 2 000", cfg["Daily"]["FirstEverDay1Cents"] == FIRST_EVER_EUR * 100)
-    chk("Config Daily : 7 jours, vitesse aux jours 1 et 4 (encore la version actuelle)",
-        len(cur) == 7 and cur[1]["speed"] > 0 and cur[4]["speed"] > 0)
+    # DEC-110 A (Config du 2026-12-09) : la vitesse du jour 1 est retirée (bonnet de Steve à la place) ; le jour 4 garde
+    # la sienne tant que le créateur n'a pas choisi le calendrier (CALENDRIER_CADEAUX).
+    chk("Config Daily : 7 jours, jour 1 sans vitesse (DEC-110 A), vitesse au jour 4 (encore la version actuelle)",
+        len(cur) == 7 and cur[1]["speed"] == 0 and cur[4]["speed"] > 0)
     chk("Config EconomyShop.DailyChests lu (7 coffres)", len(shop_chests) == 7, ", ".join(shop_chests))
     print(f"  écart signalé : DailyChests jour 5 = {shop_chests[4]} dans la Config, Glow dans COFFRES_V7 §13 "
           "(report du Lead attendu)")

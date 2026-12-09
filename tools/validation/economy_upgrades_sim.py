@@ -724,12 +724,20 @@ def main():
 
     # --- Contrôle 8 : prix et parts
     prices_ok, growth_ok, worst_g = True, True, (9, 0)
+    # Seule exception, écrite (DEC-108 / DEC-110, ACCUEIL_10_MIN §3.2, validé par le créateur) : les pastilles 3 et 4 de
+    # WelcomeSign/Ads sont deux plaques du Réveil à 20 € chacune (Welcome3 à 1:15, Welcome8 à 6:07). 21 € décalerait
+    # la gare de la grande réparation de 8:20 à 8:26 (simulé le 2026-12-09). Égalité permise là seulement, jamais une baisse.
+    equal_ok = {("WelcomeSign/Ads", 2)}
+    bad8 = []
     for ln in lines_a:
         ps = ln["prices"]
         if not all(isinstance(p, int) and p > 0 and p % 10 == 0 for p in ps):
             prices_ok = False
-        if any(ps[i] >= ps[i + 1] for i in range(len(ps) - 1)):
-            prices_ok = False
+            bad8.append(f"{ln['key']} centimes")
+        for i in range(len(ps) - 1):
+            if ps[i] > ps[i + 1] or (ps[i] == ps[i + 1] and (ln["key"], i) not in equal_ok):
+                prices_ok = False
+                bad8.append(f"{ln['key']}[{i + 1}] {ps[i]} -> {ps[i + 1]}")
         lb = next((x for x in lines_b if x["key"] == ln["key"]), None)
         start = len(lb["prices"]) if lb else 1
         for i in range(max(start, 1), len(ps)):
@@ -739,7 +747,8 @@ def main():
             worst_g = (min(worst_g[0], gr), max(worst_g[1], gr))
             if not 1.10 <= gr <= 1.605 and not ln["key"].endswith("/Extra"):  # 1,605 : arrondi à 0,10 €
                 growth_ok = False
-    check("8. prix entiers multiples de 0,10 €, strictement croissants par ligne", prices_ok)
+    check("8. prix entiers multiples de 0,10 €, strictement croissants par ligne (exception écrite : Ads 3 = Ads 4 = 20 €, "
+          "DEC-108)", prices_ok, ", ".join(bad8))
     check("8. croissance des nouvelles pastilles entre × 1,10 et × 1,60 (Renfort à part : gros effet)", growth_ok,
           f"× {worst_g[0]:.2f} à × {worst_g[1]:.2f}")
     common_pts = sum(L_a["SmallSpots/Common"]["amounts"])

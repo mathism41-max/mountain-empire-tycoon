@@ -1,6 +1,6 @@
 # Les 10 premières minutes recalibrées (DEC-108)
 
-Propriétaire : game-economy-designer. Version 1.1, 2026-12-09.
+Propriétaire : game-economy-designer. Version 1.2, 2026-12-09 (v1.1 validée par DEC-110 ; v1.2 : valeurs posées dans la Config, §12).
 
 Références :
 - DEC-108 (`docs/Decisions.md`) ;
@@ -12,7 +12,8 @@ Outils :
 - simulation : `tools/validation/economy_onboarding_sim.py` (20 contrôles) ;
 - contrôle de la Config : `tools/validation/economy_progression_check.py`. Il contrôle l'ordre v4 tant que la Config ne change pas, puis l'ordre DEC-108 dès que le Lead l'applique. Les deux cas ont été exécutés.
 
-Statut : **généré et exécuté localement** (simulation). Rien n'est appliqué dans la Config ni vérifié en jeu.
+Statut : **validé (DEC-110)** ; valeurs **posées dans la Config** le 2026-12-09 (§12), contrôlées par les simulateurs
+(exécuté localement). Les règles du §3.5 restent à coder par le Lead ; rien n'est vérifié en jeu.
 
 ---
 
@@ -387,3 +388,35 @@ Les clients de l'ouverture sont **indispensables**. Aucun client n'est perdu dan
 5. **Cadeau du jour 1** : aucun crédit avant la fin de la cinématique, puis 20 € et le bonnet. Un joueur parti avant la reçoit à sa 2e session.
 6. **Démolition** : démolir la piste ou le téléski « Offert » rembourse 0 €.
 7. **Joueur au guichet avec Léa** : une file de 10 clients se vide en 16 s environ (39/min), contre 40 s avec Léa seule.
+
+---
+
+## 12. Application dans la Config (v1.2, 2026-12-09, PLAN_ULTRA U1)
+
+Posé par le game-economy-designer (valeurs seulement) :
+
+| Fichier | Valeur | Avant | Après |
+|---|---|---|---|
+| `Config/EconomyProgression.Pads` | ordre de la voie Work | v4 | ordre du §3.1 (mêmes 33 identifiants) |
+| | prix et maintien des plaques | v4 | §3.2 (OpenSlope et OpenTBar 0 €, maintien 0 ; TBar8 maintien 0 ; TBar6 maintien 0,5) |
+| | `requires` des 10 petits plus | divers | `{ "TBar6" }` |
+| `Config/EconomyProgression.Upgrades` | début des lignes Ads, Transport, Partners, Poles, Motor, Cable | v4 | §3.2 |
+| `Config/EconomyProgression.Daily.Days[1]` | `speedSeconds = 300` | présent | **retiré** (DEC-110 A) |
+| `Config/Economy.StartingBalance` | | 18 000 | **1 000** |
+| `Config/Economy.Objectives` | BuildRental / BuildCafe | 1 500 / 3 000 | **500 / 4 000** |
+
+**Ordre de la grande réparation et sauvegardes.** Dans la Config v4, `TBar6` venait avant `TBar7` ; avec l'ordre du
+§3.1, il vient après `TBar7` et `TBar8`. Chaque plaque garde sa pastille dans sa ligne (`TBar7` = Poles 3,
+`TBar8` = Cable 2, `TBar6` = Motor 3), donc **aucun identifiant ne change et aucune migration n'est nécessaire** :
+`HeritageLiftRules.RepairPad = "TBar6"` désigne bien la 3e et dernière étape (la gare). Les plaques visibles sont « la
+1re non achetée de chaque voie » (`PadRules.Visible`) : une sauvegarde v4 en cours d'accueil reprend sans erreur
+(les plaques déjà achetées sont sautées). Contrôle ajouté dans `economy_progression_check.py`.
+
+**Restent au Lead** (ils demandent un changement de type, d'aide ou de règle, hors des valeurs) :
+1. Apparence v2 du guichet à **10 €** en gardant la version 3 à **250 €** : `look()` et l'assert « v3 = v2 × V3Factor »
+   l'interdisent aujourd'hui ; il faut une exception explicite (5e argument `v3`) et adapter l'assert.
+2. Bonnet de Steve au jour 1 : champ cosmétique dans `Refonte.DailyDaySpec`, objet `EmileBeanie` au catalogue, remise
+   par `DailyRules` ; les 20 € à la fin de l'accueil (ou à la 2e session).
+3. Les règles du §3.5 (plaques « Offert » à 0 € et remboursement nul, clients de l'ouverture, cadence de 2,5 s, joueur
+   qui s'ajoute à Léa, patience après l'accueil, une seule apparence avant la fin) et le niveau affiché après 3:30
+   (DEC-110 C).

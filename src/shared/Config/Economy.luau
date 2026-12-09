@@ -303,7 +303,7 @@ local function deepFreeze<T>(value: T): T
 end
 
 local Economy: EconomyConfig = deepFreeze({
-	StartingBalance = 18_000, -- 180,00 € = piste la plus longue (80 €) + téléski (100 €)
+	StartingBalance = 1_000, -- 10,00 € : DEC-108 / DEC-110, plaques 1 et 2 « Offert » (cadeau de Steve) ; ACCUEIL_10_MIN §3.4
 
 	Slope = {
 		BaseCost = 4_000, -- 40,00 €
@@ -515,13 +515,13 @@ local Economy: EconomyConfig = deepFreeze({
 		{
 			id = "BuildRental",
 			text = "Plus personne ne repart : construis la location",
-			reward = 1_500,
+			reward = 500, -- DEC-108 : 15 -> 5 € (ACCUEIL_10_MIN §3.4)
 			condition = "RentalPlaced",
 		},
 		{
 			id = "BuildCafe",
 			text = "Réchauffe tes skieurs : construis le café",
-			reward = 3_000,
+			reward = 4_000, -- DEC-108 : 30 -> 40 € (total 580 € inchangé)
 			condition = "CafePlaced",
 		},
 		{
