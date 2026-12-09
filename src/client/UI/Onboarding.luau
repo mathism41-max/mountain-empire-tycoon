@@ -200,15 +200,6 @@ local function tile(parent: Instance, iconKey: string, position: UDim2, size: nu
 	return frame, icon
 end
 
--- Cartouche de papier bordé de cuir (lignes d'amélioration, bulle d'attente) : un seul UIStroke par objet.
-local function cartouche(object: GuiObject, edge: Color3?)
-	object.BackgroundColor3 = K.Paper
-	object.BackgroundTransparency = 0
-	object.BorderSizePixel = 0
-	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Tab) }, object)
-	Components.stroke(object, edge or K.Leather, 2, "Edge")
-end
-
 -- Jauge « Beauté » (Components.gauge, faite pour la Nuit) repeinte à l'encre sur le papier : rail papier ombré cerclé
 -- de cuir (le contour « Focus » existant sert de bord : un seul UIStroke), remplissage vert sapin (setGauge).
 local function carnetGauge(gauge: Components.Gauge)
@@ -378,7 +369,7 @@ local function scenePips(parent: Frame): Scene
 			Size = UDim2.fromOffset(592, 38),
 			ZIndex = 24,
 		}, frame) :: Frame
-		cartouche(back)
+		CarnetKit.Cartouche(back)
 		text(back, label, 22, K.Ink, {
 			Position = UDim2.fromOffset(14, 0),
 			Size = UDim2.fromOffset(320, 38),
@@ -403,7 +394,7 @@ local function scenePips(parent: Frame): Scene
 		Size = UDim2.fromOffset(230, 34),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	cartouche(bubble, K.GoldDeep)
+	CarnetKit.Cartouche(bubble, K.GoldDeep)
 	local coins = text(frame, O.Scene.Coins, 26, K.GoldInk, {
 		FontFace = CarnetTheme.Fonts.Numbers,
 		Position = UDim2.fromOffset(430, 176),
@@ -877,54 +868,8 @@ end
 
 -- ===== Construction =====
 
--- ===== Habillage « Carnet d'Émile » (DEC-076 ; Play du 2026-12-09 : le carrousel était resté en « Nuit de chalet ») =====
-
--- Fenêtre : bord de cuir surpiqué, page de papier, coins de laiton, enseigne de cuir au titre manuscrit couleur fil.
--- Un seul UIStroke par objet : le cadre « Wood » de RefonteKit est recoloré, jamais doublé.
-local function carnetWindow(win: RefonteKit.Window)
-	local frame = win.frame
-	CarnetKit.Leather(frame, nil, true)
-	local wood = frame:FindFirstChild("Wood") :: UIStroke?
-	if wood then
-		wood.Color = K.LeatherDark
-	end
-	local page = make("Frame", {
-		Name = "Page",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.new(1, -20, 1, -20),
-		ZIndex = 21,
-	}, frame) :: Frame
-	CarnetKit.Paper(page)
-	CarnetKit.BrassCorners(frame)
-	local sign = frame:FindFirstChild("Sign") :: Frame?
-	if sign then
-		CarnetKit.Leather(sign, nil, true)
-		local edge = sign:FindFirstChild("Wood") :: UIStroke?
-		if edge then
-			edge.Color = K.BrassDark
-		end
-	end
-	win.title.FontFace = CarnetTheme.Fonts.Hand
-	win.title.TextColor3 = K.Stitch
-end
-
--- Bouton secondaire : papier, bord de cuir, encre. Principal : laiton (dernière carte : vert sapin), encre.
-local function carnetButton(button: TextButton, primary: boolean)
-	button.BackgroundColor3 = if primary then K.Brass else K.PaperLight
-	button.TextColor3 = K.Ink
-	button.FontFace = CarnetTheme.Fonts.Hand
-	local edge = button:FindFirstChild("Wood") :: UIStroke?
-	if edge == nil then
-		edge = Components.stroke(button, K.Leather, 2, "Wood")
-	end
-	(edge :: UIStroke).Color = if primary then K.BrassDark else K.Leather
-	-- Sélection manette : contour Carnet (CarnetTheme.Selection) au lieu de la Lanterne de la Nuit.
-	local selection = button.SelectionImageObject
-	local ring = if selection then selection:FindFirstChild("Lantern") else nil
-	if ring and ring:IsA("UIStroke") then
-		ring.Color = K.Selection
-	end
-end
+-- Habillage « Carnet d'Émile » (DEC-076) : CarnetKit.DressWindow / DressButton / DressKeyBadge (partagés depuis le
+-- 2026-12-09 avec la carte de retour et les sous-améliorations : mêmes fenêtres, mêmes boutons, mêmes pastilles).
 
 local function build(playerGui: Instance)
 	local created = Components.scaledScreen(
@@ -951,9 +896,7 @@ local function build(playerGui: Instance)
 	})
 	window = win
 	win.title.Text = O.Title
-	carnetWindow(win)
-	local veil = win.frame.Parent :: Frame
-	veil.BackgroundTransparency = 0.65 -- voile Nuit profonde à 35 % : le jeu reste visible derrière
+	CarnetKit.DressWindow(win) -- voile Nuit profonde à 35 % : le jeu reste visible derrière
 	local body = win.body -- 680 x 444
 
 	visualFrame = make("Frame", {
@@ -1036,9 +979,9 @@ local function build(playerGui: Instance)
 		ZIndex = 24,
 	})
 	for _, button in { prevButton, skipButton } do
-		carnetButton(button, false) -- bord de cuir posé par carnetButton (plus de cadre bois ni de 2e UICorner)
+		CarnetKit.DressButton(button, false) -- bord de cuir posé par DressButton (plus de cadre bois ni de 2e UICorner)
 	end
-	carnetButton(nextButton, true)
+	CarnetKit.DressButton(nextButton, true)
 	-- Aides de touches (glyphe de manette, lettre au clavier, rien en tactile) au coin de chaque bouton.
 	local function badge(button: TextButton, padKey: Enum.KeyCode, letter: string?): RefonteKit.KeyBadge
 		return RefonteKit.KeyBadge(button, padKey, letter, {

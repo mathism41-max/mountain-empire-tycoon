@@ -226,6 +226,50 @@ return function(test: TestKit.TestFn)
 		True(Theme.Sizes.SafeX == 64 and Theme.Sizes.SafeY == 36, "zone sûre télé 5 %")
 	end)
 
+	test("message, carte de retour, sous-améliorations : encres et pastilles Carnet (2026-12-09)", function()
+		local Theme = clientModule("CarnetTheme")
+		local MessageCard = clientModule("MessageCard")
+		local StepBar = clientModule("StepBar")
+		local Kit = clientModule("CarnetKit")
+		local Icons = clientModule("Icons")
+		if Theme == nil or MessageCard == nil or StepBar == nil or Kit == nil or Icons == nil then
+			return
+		end
+		local K = Theme.Colors
+		local snow = Color3.fromHex("F4F7FB")
+		-- Message (UI/MessageCard) : titre de la famille et texte à l'encre lisibles sur le papier, signet visible.
+		for _, kind in { "Success", "Error", "Story", "Objective", "Progress", "Money", "Info", "Inconnue" } do
+			local accent, icon = MessageCard.Style(kind)
+			local titleInk, bodyInk = MessageCard.Ink(kind)
+			True(contrast(titleInk, K.Paper) >= 4.5, `titre {kind} sur le papier`)
+			True(contrast(titleInk, K.PaperLight) >= 4.5, `titre {kind} sur le haut du papier`)
+			True(contrast(bodyInk, K.Paper) >= 4.5, `texte {kind} sur le papier`)
+			True(contrast(accent, K.Paper) >= 3, `signet {kind} visible (3:1, élément graphique)`)
+			True(Icons.Has(icon), `icône {kind}`)
+		end
+		local _, refused = MessageCard.Ink("Info", "error")
+		Equal(refused, K.RedInk, "refus : texte en rouge d'encre")
+		local _, plain = MessageCard.Ink("Info")
+		Equal(plain, K.Ink, "message ordinaire : encre")
+		True(contrast(K.LeatherDark, snow) >= 3, "bord de cuir du message visible sur la neige")
+		-- Boutons des fenêtres (carte de retour, sous-améliorations) : texte à l'encre sur chaque fond.
+		for name, face in Kit.ButtonColors do
+			True(contrast(K.Ink, face) >= 4.5, `encre sur le bouton {name}`)
+		end
+		True(contrast(K.Ink, K.RepFill) >= 4.5, "texte de la barre de niveau sur l'or")
+		True(contrast(K.Stitch, K.LeatherDark) >= 4.5, "titre de l'enseigne (fil sur cuir foncé)")
+		-- Pastilles des sous-améliorations = celles du carrousel (palette « Carnet ») : plein et vide bien distincts.
+		local full = StepBar.CellStyle(true, true, "Carnet")
+		local empty = StepBar.CellStyle(false, true, "Carnet")
+		Equal(full.color, K.GoldDeep, "pastille pleine : or foncé")
+		Equal(empty.color, K.PaperShade, "pastille vide : papier ombré")
+		True(empty.strokeOn and empty.stroke == K.Leather, "pastille vide cerclée de cuir")
+		True(contrast(full.color, empty.color) >= 1.5, "plein et vide distincts sans la couleur (luminosité)")
+		Equal(StepBar.CounterColor(true, "Carnet"), K.ForestInk, "ligne complète : encre verte")
+		Equal(StepBar.CounterColor(false, "Carnet"), K.GoldInk, "compteur : or d'encre")
+		True(contrast(K.GoldInk, K.Paper) >= 4.5, "compteur « 12 / 20 » lisible sur la cartouche")
+	end)
+
 	test("textes et icônes du carnet", function()
 		local Strings = clientModule("Strings")
 		local Icons = clientModule("Icons")

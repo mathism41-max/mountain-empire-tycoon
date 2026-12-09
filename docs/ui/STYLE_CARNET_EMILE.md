@@ -1,6 +1,6 @@
 # Style d'interface « Carnet d'Émile » (DEC-076)
 
-Propriétaire : ui-ux · Relecteurs : art-blender-artist (matières, icônes), lead-luau-developer (code) · Version 0.2 · 2026-12-09
+Propriétaire : ui-ux · Relecteurs : art-blender-artist (matières, icônes), lead-luau-developer (code) · Version 0.3 · 2026-12-09
 Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` (planche 101, choisie par le créateur). **Remplace** la consigne « garder l'interface actuelle » et, écran par écran, la charte « Nuit de chalet » (`STYLE_GUIDE.md`). On ignore les annotations de la planche (bulles bleu nuit, encadré « Détails des éléments ») et le nom écrit en haut.
 Statut du lot 1 : fusionné dans prototype-d3 et **vu en Play** (PC, 2026-12-09) ; correctifs 1b (colonne, Paramètres, chat, Or d'encre, billet vert) : **générés** (`stylua --check`, `rojo build`), pas encore vus en Play.
 
@@ -71,7 +71,7 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 | Journal (croix gauche / J) | Case 5 « **QUÊTES** » (même journal) | 1 ✔ |
 | Boosts Fête ×2 / Vitesse, Vitesse ×2 du début, Coup de feu (colonne droite) | Restent à droite (la colonne s'allège : étoiles et niveau sont partis) ; restylés en médaillons | 2 |
 | Planche du Réveil, prochain achat, objectif long | Haut centre **sous la bande** (déjà fait au lot 1), restylés en papier | 2 |
-| Message (carte `MessageCard`) | Sous la bande (fait), restylé en papier | 2 |
+| Message (carte `MessageCard`) | Sous la bande (fait), restylé en papier : fiche de papier opaque, bord de cuir, signet + anneau de la famille, titre en Kalam, texte à l'encre (refus en rouge d'encre) ; sert aussi aux répliques de Marcel et à la bannière des cinématiques | 2 ✔ |
 | Invite « [Carré] Acheter · 20 € » | Bas centre, au-dessus de la barre d'objets | 2 |
 | Guide des Neiges en visite | Bas gauche (fait), restylé | 2 |
 | Barre d'objets (planche) + « STATION : OUVERTE » (bas droite) | À créer à partir du plateau de construction et de l'attribut `StationOpen` | 2 |
@@ -99,15 +99,28 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 | Lot | Écrans | Heures |
 |---|---|---|
 | 1 ✔ | Thème, Paramètres, plaques du haut, colonne de médaillons | 5 |
-| 2 | Reste du HUD : boosts, planche du Réveil, prochain achat, objectif, message, invite, Guide des Neiges, barre d'objets, état de la station | 6 |
-| 3 | Fenêtre de base (`RefonteKit.Window`, boutons, aides de touches, sélection) → Cadeau du jour, Améliorations, sous-améliorations | 6 |
+| 2 (message ✔ 2026-12-09) | Reste du HUD : boosts, planche du Réveil, prochain achat, objectif, **message (`MessageCard` : fait)**, invite, Guide des Neiges, barre d'objets, état de la station | 6 |
+| 3 (base + sous-améliorations ✔ 2026-12-09) | Fenêtre de base (**`CarnetKit.DressWindow`, `DressButton`, `DressKeyBadge`, `Cartouche`, `DressTrack`, `ButtonColors` : faits**, tirés du carrousel) → Cadeau du jour, Améliorations, **sous-améliorations (`UpgradePanel` : fait, pastilles `StepBar` palette "Carnet")** | 6 |
 | 4 | Onglets de Ma station : Arbre, Équipe, Station, Guide, Chalet, Village | 8 |
-| 5 | Histoire : journal, cartes, invites des vestiges, répliques de Marcel, Guide des Neiges, carte de retour, sous-titres | 7 |
+| 5 (carte de retour ✔ 2026-12-09) | Histoire : journal, cartes, invites des vestiges, répliques de Marcel (carte `MessageCard` : faite), Guide des Neiges, **carte de retour (`OfflineCard` : faite)**, sous-titres | 7 |
 | 6 | Paramètres (et mode geek) | 6 |
 | 7 | Construction et panneaux au sol : plateau, catalogue, nuancier, dameuse, plaques et bulles ; **plaque d'achat au sol unique (DEC-079)**, **les pas au sol de guidage ne changent pas** | 10 |
 | 8 (carrousel ✔ 2026-12-09) | Prise en main (carrousel : fenêtre, boutons, aides de touches, sélection, zone des mini-scènes en papier, tuiles café et téléski en cuir + papier, jauge, pastilles `StepBar` palette "Carnet", arbre ; **fait**), textes flottants, retrait de l'ancienne charte | 5 |
 | — | Pose des textures et icônes de l'Art quand les ids arrivent | 2 |
 | | **Total** | **≈ 55 h** (≈ 50 h restantes) |
+
+### 7.1 Écrans encore en « Nuit de chalet » qui s'ouvrent dans les 10 premières minutes (relevé du 2026-12-09)
+Classés par ordre d'apparition probable ; à migrer avec `CarnetKit.DressWindow` / `DressButton` / `Cartouche` (même procédé que la carte de retour).
+1. `CinematicOverlay` : indice « Passer » et sous-titres de la cinématique d'arrivée (la bannière « Une lettre d'Émile » est déjà en papier via `MessageCard`).
+2. `RefonteHud` (lot 2) : planche du Réveil, prochain achat, invite « [Carré] Acheter · 20 € » (fond Nuit), boosts Fête / Vitesse.
+3. `PadGuide` : prochain achat et flèche au bord de l'écran (les pas au sol ne changent pas).
+4. `HeritagePrompt` : invite « Réparer / Dégager » près des vestiges, confirmation avant de dégager (buvette, mission 1.2).
+5. `CounterPrompt` : bulle du premier client, file « +4 », invite « [Carré] Encaisser ».
+6. `StoryHud` : ligne de la mission en cours et révélation des trouvailles d'Émile (enveloppe).
+7. `DailyGift` : fenêtre « Cadeau du jour » (7 jours) et boosts gratuits (fenêtre `RefonteKit.Window` : lot 3, la plus simple à suivre).
+8. `SpotPads` : invite « [Carré] Construire ici » et fenêtre des objets de la famille (après le carnet).
+9. `StoryJournal` (Quêtes, J) et `StationMenu` avec ses onglets (`SkillTreeView`, `CrewView`, `StationBoardView`, `GuideView`) : ouverts par la colonne de médaillons dès le début.
+10. `SettingsScreen` (lot 6) : l'écran lui-même ; et `BuildTray` / `BuildCatalog` / `BuildWorld` (lot 7) dès que Construire s'ouvre.
 
 ## 8. À venir
 - **U3 (DEC-078)** : retour visuel du paiement au portique de départ des pistes (le client paie au portique, au bout de la file) : même style que les bulles de gain existantes (billet + « +x € »), **pas de nouvel écran**.
@@ -129,3 +142,6 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 8. Fête : contour doré de la plaque d'argent ; billets volants qui arrivent sur le billet vert ; réputation qui monte : la barre avance ; niveau 0 : plaque cachée.
 9. Réduire les mouvements : pas d'animation.
 10. Carrousel de prise en main (Paramètres › Interface › Revoir la prise en main) : plus aucun fond noir ; tuile du café (carte 1) et du téléski (carte 2) en cuir surpiqué + papier, icône inchangée ; pastilles, jauge, badge « Niv. 3 », nœuds de l'arbre lisibles sur le papier à 2-3 m ; sélection manette en contour Carnet.
+11. Carte « Bon retour ! » (`MET_OfflineCard`, se reconnecter après quelques minutes hors ligne) : plus de bandeau rouge ni de fond bleu nuit ; enseigne de cuir au titre couleur fil, page de papier, coins de laiton, billet vert dans un médaillon, montant en vert d'encre, bouton « Super ! » vert clair à l'encre avec la pastille Croix en cuir (manette) ; Croix ferme, Rond ferme ; voile léger (le jeu reste visible).
+12. Message « Tu peux revoir ces conseils : Paramètres › Interface. » (passer le carrousel) et tous les messages du haut, les répliques de Marcel, la bannière des cinématiques : fiche de papier opaque bordée de cuir, signet coloré à gauche, anneau de l'icône, texte à l'encre lisible à 2-3 m ; entrée et sortie inchangées ; refus en rouge d'encre avec l'icône Attention.
+13. Sous-améliorations (Carré devant le téléski) : panneau à droite en cuir + papier, lignes en cartouches, **pastilles identiques au carrousel**, compteur « 12 / 20 » en or d'encre, bouton d'achat vert clair (possible) ou papier ombré (pas assez d'argent, 🔒, ✔), barre « Niveau n » or sur rail de papier, « Passer au niveau » en laiton ; Coup de feu (guichet), aide de la dameuse (garage), Déplacer et Couleurs lisibles ; sélection manette en contour Carnet ; L1 / R1 change de bâtiment.
