@@ -754,3 +754,12 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - Travail à suivre :
     - l'économie intègre `QUARTER_PCT` dans `economy_curve_b_sim.py`, puis régénère `EconomyRenown` ;
     - le Lead applique le facteur (1 + Q / 100) à toute recette client, jamais au taux d'arrivée, et l'inclut dans R_ref.
+- DEC-098, narration (2026-12-09, `docs/narrative/CARNET_PLANS_EMILE.md`, `CINEMATIQUE_OUVERTURE_V2.md` v2.3). Choix du Studio Director, réversibles, présentés au créateur pour information :
+  - Le plan K3 de la cinématique montre 3 plans d'Émile en fantômes, puis « Choisis ton plan ! ».
+  - Les 7 plans suivants sont des pages « Plus tard » du carnet.
+  - Plans renommés :
+    - le plan 1 devient « Autour du guichet » ;
+    - le plan 3 devient « Côté vieille gare ».
+  - Quartiers des paliers 6 à 10 : Les Sorbiers, Les Balcons, Les Myrtilles, Le Quartier du train, Le Pré d'Émile.
+  - Annonce d'un quartier : « <quartier> s'éveille(nt) : +{pct} % de visiteurs ! ».
+  - Trois lieux d'histoire deviennent des points fixes, sans décor dans aucun plan : les empreintes du chapitre 2, les 6 pierres du flocon du chapitre 5 et le vieux garage des dameuses du chapitre 7.
