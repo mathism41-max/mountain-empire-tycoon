@@ -36,10 +36,9 @@ type Row = {
 	key: string,
 	beauty: boolean,
 	frame: Frame,
-	marker: TextLabel?,
+	marker: TextLabel,
 	name: TextLabel,
 	segments: MenuKit.Segments,
-	stamp: TextLabel?,
 }
 
 local StationBoardView = {}
@@ -64,6 +63,7 @@ local LIST_X = 440
 local COL_W = 300
 local SERVICE_X = LIST_X + COL_W + 40
 local ROW_Y, ROW_STEP, ROW_H = 48, 44, 36
+local NAME_W = 156 -- « Pied des pistes », « Restauration » entiers en 20 px
 local LINE_Y = ROW_Y + 4 * ROW_STEP + 6 -- 230
 local DETAIL_Y = LINE_Y + 14
 
@@ -134,60 +134,36 @@ local function row(parent: Instance, key: string, index: number, label: string, 
 		Selectable = true,
 		ZIndex = Z,
 	}, parent) :: Frame
-	local marker: TextLabel? = nil
-	if beauty then
-		marker = text(frame, {
-			Name = "Marker",
-			Size = UDim2.fromOffset(16, ROW_H),
-			FontFace = F.BodyBold,
-			TextSize = 18,
-			TextColor3 = K.BrassLight,
-			Text = "▶",
-			Visible = false,
-			ZIndex = Z + 1,
-		})
-	end
+	-- Repère devant le nom (jamais la couleur seule) : ▶ laiton = lieu mis en avant, ! rouge = critère le plus faible.
+	local marker = text(frame, {
+		Name = "Marker",
+		Size = UDim2.fromOffset(16, ROW_H),
+		FontFace = F.BodyBold,
+		TextSize = 20,
+		TextColor3 = if beauty then K.BrassLight else L.RedInk,
+		Text = if beauty then "▶" else "!",
+		Visible = false,
+		ZIndex = Z + 1,
+	})
+	-- Une seule taille pour tous les noms (Play du 2026-12-10 : TextScaled rapetissait les noms longs), coupés proprement.
 	local name = text(frame, {
 		Name = "Name",
 		Position = UDim2.fromOffset(18, 0),
-		Size = UDim2.fromOffset(134, ROW_H),
+		Size = UDim2.fromOffset(NAME_W, ROW_H),
 		FontFace = F.BodyBold,
-		TextScaled = true,
+		TextSize = 20,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = label,
 		ZIndex = Z + 1,
 	})
-	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 22 }, name)
 	local segments = MenuKit.Segments(frame, SEGMENTS, {
-		Position = UDim2.fromOffset(160, 9),
-		Size = UDim2.fromOffset(COL_W - 164, ROW_H - 18),
+		Position = UDim2.fromOffset(24 + NAME_W, 9),
+		Size = UDim2.fromOffset(COL_W - 24 - NAME_W, ROW_H - 18),
 		ZIndex = Z + 1,
 	})
-	local stamp: TextLabel? = nil
-	if not beauty then
-		-- Tampon « À AMÉLIORER » penché sur les voyants du critère le plus faible (avec le rouge : jamais la couleur seule).
-		stamp = MenuKit.Stamp(frame, S.Weak, L.RedInk, {
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 4, 0.5, 0),
-			Size = UDim2.fromOffset(0, 28),
-			TextSize = 17,
-			Rotation = -6,
-			BackgroundColor3 = B.Plank,
-			BackgroundTransparency = 0,
-			Visible = false,
-			ZIndex = Z + 3,
-		})
-	end
-	return {
-		key = key,
-		beauty = beauty,
-		frame = frame,
-		marker = marker,
-		name = name,
-		segments = segments,
-		stamp = stamp,
-	}
+	return { key = key, beauty = beauty, frame = frame, marker = marker, name = name, segments = segments }
 end
 
 local function buildLeft(parent: Frame)
@@ -482,7 +458,8 @@ local function buildLists(parent: Frame)
 			AutomaticSize = Enum.AutomaticSize.Y,
 			FontFace = if index == 1 then F.BodyBold else F.Body,
 			TextSize = if index == 1 then 22 else 19,
-			TextWrapped = true,
+			TextWrapped = index ~= 1, -- 1re ligne : une seule ligne, coupée proprement
+			TextTruncate = if index == 1 then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None,
 			TextColor3 = if index == 1 then K.Stitch else B.InkSoftLight,
 			ZIndex = Z + 1,
 		})
@@ -613,6 +590,10 @@ renderDetail = function()
 	if entry == nil then
 		return
 	end
+	-- Une ligne : nom, valeur et effet (étoiles, €/min) ; le conseil en 2e ligne seulement sans bouton à l'écran (Play
+	-- du 2026-12-10 : la bande « à faire » et « Damer » disent déjà quoi faire).
+	local advice = ""
+	local adviceColor = B.InkSoftLight
 	if entry.beauty then
 		local data = report.places[key]
 		local value = if data and data.exists then tostring(math.floor(data.value + 0.5)) else "—"
@@ -621,31 +602,24 @@ renderDetail = function()
 			first ..= ` · {data.stars}`
 		end
 		setLine(1, first, K.Stitch)
-		local focused = report.tiers and report.beautyFocus == key
-		setLine(2, if focused then report.beautyTierLine else "", B.InkSoftLight)
-		if focused or not report.tiers then
-			setLine(3, report.beautyAdvice, onWood(report.beautyAdviceColor))
-		elseif key == "Village" then
-			setLine(3, report.beautyHelp, B.InkSoftLight)
-		else
-			setLine(3, "")
+		if (report.tiers and report.beautyFocus == key) or not report.tiers then
+			advice, adviceColor = report.beautyAdvice, onWood(report.beautyAdviceColor)
 		end
 	else
 		local value = tostring(math.floor((report.criteria[key] or 0) + 0.5))
 		local weak = key == report.weakest
-		setLine(1, `{entry.name.Text} {value}`, if weak then L.RedInk else K.Stitch)
-		setLine(
-			2,
-			if weak or report.weakest == nil then report.serviceAdvice else "",
-			onWood(report.serviceAdviceColor)
-		)
-		setLine(3, "")
-	end
-	for _, other in rows do
-		if other.marker == nil then
-			continue
+		local shown = if weak then Strings.Fill(S.WeakValue, { value = value }) else value
+		setLine(1, `{entry.name.Text} {shown}`, if weak then L.RedInk else K.Stitch)
+		if weak or report.weakest == nil then
+			advice, adviceColor = report.serviceAdvice, onWood(report.serviceAdviceColor)
 		end
-		(other.marker :: TextLabel).Visible = report.tiers and report.beautyFocus == other.key
+	end
+	setLine(2, if groomButton.Visible then "" else advice, adviceColor)
+	setLine(3, "")
+	for _, other in rows do
+		if other.beauty then
+			other.marker.Visible = report.tiers and report.beautyFocus == other.key
+		end
 	end
 end
 
@@ -764,7 +738,7 @@ function StationBoardView.Refresh()
 		end
 	end
 
-	-- Service : le critère le plus faible en rouge + tampon « À AMÉLIORER » (jamais la couleur seule).
+	-- Service : le critère le plus faible en rouge + « ! » (jamais la couleur seule) ; « à améliorer » dans son détail.
 	serviceHead.Text = report.serviceTitle
 	for _, name in CRITERIA do
 		local entry = rows[name]
@@ -772,9 +746,7 @@ function StationBoardView.Refresh()
 		local weak = name == report.weakest
 		setRow(entry, report.criteria[name] or 0, MenuRules.SegmentRole(weak, false, false))
 		entry.name.TextColor3 = if weak then L.RedInk else K.Stitch
-		if entry.stamp then
-			(entry.stamp :: TextLabel).Visible = weak
-		end
+		entry.marker.Visible = weak
 	end
 
 	-- Neige (une ligne) et la phrase « à faire » sur la bande de laiton.
