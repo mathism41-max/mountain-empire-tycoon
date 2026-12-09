@@ -620,11 +620,31 @@ function Props.Letter(text: string): Part
 	return paper
 end
 
+-- Pièce qui éclaire : « Head » (repli en pièces simples) ou « *_Light » (modèle de l'Art, MET_Prop_OldStreetLamp :
+-- _Timber, _Iron, _GlassDark, _Light ; aucune PointLight livrée).
+local function isLampPiece(part: BasePart): boolean
+	return part.Name == "Head" or string.sub(part.Name, -6) == "_Light"
+end
+
 -- Vieux lampadaire de l'ancienne piste (allumé ; Props.SetLight pour l'éteindre).
 function Props.StreetLamp(at: CFrame): Model
 	local model = Props.FromAsset("StreetLamp")
 	if model then
 		model:PivotTo(at)
+		-- Modèle de l'Art : la PointLight est posée ici, sur la pièce « *_Light » (sinon l'allumage n'éclaire rien).
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") and isLampPiece(descendant) then
+				if descendant:FindFirstChildWhichIsA("PointLight") == nil then
+					local light = Instance.new("PointLight")
+					light.Color = COLORS.Warm
+					light.Range = 45
+					light.Brightness = 3
+					light.Shadows = false
+					light.Parent = descendant
+				end
+				break
+			end
+		end
 		model.Parent = Props.Folder()
 		return model
 	end
@@ -649,7 +669,8 @@ function Props.StreetLamp(at: CFrame): Model
 	return model
 end
 
--- Allume / éteint les lumières (Neon -> métal, PointLight) d'un modèle.
+-- Allume / éteint les lumières (PointLight, SpotLight) d'un modèle et leur pièce : « Head » (repli : Neon -> métal)
+-- ou « *_Light » (modèle de l'Art : Neon chaud allumé, sa matière et sa couleur d'origine éteint, gardées en attributs).
 function Props.SetLight(model: Instance, on: boolean)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("PointLight") or descendant:IsA("SpotLight") then
@@ -657,6 +678,25 @@ function Props.SetLight(model: Instance, on: boolean)
 		elseif descendant:IsA("BasePart") and descendant.Name == "Head" then
 			descendant.Material = if on then Enum.Material.Neon else Enum.Material.Metal
 			descendant.Color = if on then COLORS.Warm else COLORS.Iron
+		elseif descendant:IsA("BasePart") and isLampPiece(descendant) then
+			if descendant:GetAttribute("MET_OffMaterial") == nil then
+				descendant:SetAttribute("MET_OffMaterial", descendant.Material.Name)
+				descendant:SetAttribute("MET_OffColor", descendant.Color)
+			end
+			if on then
+				descendant.Material = Enum.Material.Neon
+				descendant.Color = COLORS.Warm
+			else
+				local name = descendant:GetAttribute("MET_OffMaterial")
+				local color = descendant:GetAttribute("MET_OffColor")
+				local ok, material = pcall(function(): Enum.Material
+					return (Enum.Material :: any)[name]
+				end)
+				descendant.Material = if ok and material then material else Enum.Material.Glass
+				if typeof(color) == "Color3" then
+					descendant.Color = color
+				end
+			end
 		end
 	end
 end
