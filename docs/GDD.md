@@ -547,6 +547,8 @@ Au chapitre 1, les trouvailles d'argent restent **presque nulles (0 à 5 €)** 
 
 Le détail est dans `docs/design/ARGENT_QUI_ACCELERE.md` (v2, §17 à §25). Les valeurs sont dans `Config/EconomyRenown.luau`, avec **Enabled = false** : rien n'est branché, l'économie actuelle reste en vigueur.
 
+**Achats satisfaisants (DEC-095)** : ce que montre chaque achat, les étoiles de ligne (tous les 5 niveaux sans fin, ×2 pris sur les autres niveaux), les grands paliers (tous les 50), les jalons de 100 à 2 500 achats et le rythme des gros moments (1 toutes les 15 min, au plus 40 min d'écart) sont dans `docs/design/ACHATS_SATISFAISANTS.md` (proposée, simulée, rien dans la Config).
+
 | Repère (joueur central, contenu simulé) | Valeur |
 |---|---|
 | 1 000 €/min | 20 min |
