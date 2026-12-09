@@ -543,3 +543,10 @@ Pour le kit de petits objets (objectif « 100 % fidèle aux planches », PLAN_UL
 
 ## DEC-084 — Les kits d'assets réutilisables, méthode pour tout le jeu (2026-12-09, créateur)
 On crée beaucoup de kits d'assets réutilisables, puis on les réutilise et on les remodèle pour créer encore et encore. Priorité : agrandir et améliorer le village. Détails dans `docs/PLAN_ULTRA.md` §3 et dans l'agent Art.
+
+## DEC-085 — Import des objets, ressources gratuites et dameuse améliorable (2026-12-09, créateur)
+« Oui » du créateur (2026-12-09 02:53 UTC) aux trois demandes en cours :
+1. Import dans le place de test des objets du kit village n° 1 (`docs/reports/import-kit-village-2026-12-09.md`) et des 28 objets de l'arbre lot 2 (`docs/reports/import-arbre-lot2-2026-12-09.md`).
+2. Téléchargement des ressources CC0 listées dans `docs/reports/import-kit-village-2026-12-09.md` (Poly Haven enduit et toit, Kenney Holiday et Furniture, Quaternius Medieval Village, accessoires scannés Poly Haven), selon DEC-083.
+3. Dameuse améliorable, `docs/design/DAMEUSE_AMELIORABLE.md` §11, recommandations 1, 2, 3 et 5 retenues : lame large = neige damée qui tient plus longtemps ; régulateur et enchaînement ; améliorations ouvertes au fil des niveaux ; Lina apprend l'enchaînement dans la mission de damage. Point 4 (remontées arrêtées pendant le damage) : mesurer en Play d'abord.
+Les specs BEAUTE_QUI_RAPPORTE et VILLAGE_NIVEAUX ne sont pas couvertes par ce « oui » : elles restent en attente.
