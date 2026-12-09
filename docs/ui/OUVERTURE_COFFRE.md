@@ -1,0 +1,123 @@
+# Ouverture des coffres (DEC-097 point 23, étape 3)
+
+Statut : **généré** le 2026-12-09 (ui-ux). Rien n'est vu en Play. Tout est **éteint** tant que le serveur n'est pas branché (§12) : aucun écran ne s'ouvre sans un appel du Lead.
+Code (`src/client/UI/`) : `ChestOpeningRules` (règles pures, testées), `ChestOpening` (coffre dans le monde, orchestration), `ChestStrips` (bandes et résumé), `ChestPicker` (menu de choix), `FrostScreen` (givré, diamant givré), `RarityBeam` (rayon de lumière), retouches de `RarityReveal`, `Refonte` (initialisation), `SettingsScreen` (réglage), `Strings` (`Chest`, `Settings.Rows.fastOpen`), `FeedbackSounds` (7 sons provisoires). Tests : `tests/unit/ChestOpening.spec.luau` (écrits, **non exécutés**).
+Sources : DEC-097 points 17 à 23, `RARITY_REVEAL.md`, `SAC_ET_REVELATION.md`, ECONOMIE_BOUTIQUE_V2 §2.4 (pitié), §2.8 (honnêteté), §17 (liste v6, chances).
+
+## 1. Principe et honnêteté
+- Le **serveur tire tout avant l'animation** ; le client met en scène des résultats connus.
+- **Lumière du couvercle** : elle part d'une rareté au plus 3 crans sous le résultat (jamais sous la rareté la plus basse du coffre) et monte **d'un cran à la fois**, à des instants tirés au hasard. Elle ne dépasse **jamais** la vraie rareté, ne redescend jamais, et finit **toujours** dessus avant l'ouverture (test « lumière du couvercle »).
+- **Bandes** : toutes les cartes de remplissage sont tirées selon les **vraies chances** du coffre, sans retouche des voisines. La bande s'arrête **au milieu** de l'objet gagné (± 18 % de sa largeur), jamais au bord d'une carte : aucun « presque gagné ».
+- **Compteur de garantie** : ligne neutre, sans « plus que », sans point d'exclamation, sans clignotement, jamais à côté d'un bouton d'achat.
+
+## 2. Ouverture dans le monde (1 coffre, ou le coffre d'un lot)
+| Temps | Ce qu'on voit | Ce qu'on entend |
+|---|---|---|
+| 0 → 0,45 s | le coffre sort de la neige à 7 studs devant le personnage, face avant vers lui ; la caméra glisse pour cadrer le joueur et le coffre (le personnage ne bouge pas) | toc feutré à l'arrivée ; montée sonore dès Épique |
+| tremblement (0,6 s Commun → 2,8 s Divine, l'anticipation de RARITY_REVEAL) | le coffre tremble de plus en plus ; la fente lumineuse du couvercle prend une couleur, puis **monte** d'une rareté, parfois plusieurs fois | « ding » plus aigu à chaque montée, petite vibration |
+| 0,35 s | le couvercle bascule sur sa charnière, éclat de lumière | grincement du bois |
+| ensuite | 1 coffre : la révélation (`RarityReveal`) commence **à l'éclatement** ; lot : les bandes | sons de la rareté |
+
+- Le coffre reste en fond pendant la révélation ou les bandes, puis redescend dans la neige ; caméra et commandes sont rendues.
+- Coffre d'un lot : cartouche de laiton « × 10 » et lumière qui monte jusqu'à la **meilleure** rareté du lot.
+- **Plaque** au-dessus du coffre (papier bordé de cuir, en studs, rétrécit avec la distance) : compteur de garantie (§7).
+- **Passer** : Croix, Rond, Espace, bouton « Passer » (tactile, souris) dès 0,35 s : le couvercle s'ouvre tout de suite.
+- **Caméra** : seulement si elle est libre (mode Custom) ; coupe franche si « Réduire les mouvements ».
+- **Jamais** pendant une course, une cinématique, la construction, la dameuse ou une fenêtre ouverte ; ni en l'air ou lancé à plus de 24 studs/s. Le lot attend, un message l'explique une fois (« Pas pendant une course : ton coffre t'attend. »), puis il s'ouvre dès que c'est libre.
+
+## 3. Montée de la lumière : exemple
+Coffre du sommet (Commun à Divine), résultat Mythique : la lumière peut partir de Mythique (30 %), Légendaire (40 %), Épique (20 %) ou Rare (10 %), puis monter d'un cran à chaque tranche de 30 à 90 % du tremblement. Un Commun d'un coffre en pin : une seule couleur.
+
+## 4. Ouverture multiple (2 à 10 coffres)
+```
+              Ouverture de 6 coffres
+ ┌cuir──────────────────────────────┐
+ │[◆][◆][◆][◆][▼][◆][◆][◆][◆]       │  Rare ◆◆◇◇◇◇
+ │[◆][◆][◆][◆][▼][◆][◆][◆][◆]       │  ❄ Épique ◆◆◆◇◇◇
+ │ … une bande par coffre            │
+ └───────────────────────────────────┘
+                                         [◯ Passer]
+```
+- Une bande de **papier crème** dans un **cuir surpiqué** par coffre, toutes ensemble, les unes sous les autres ; **repère de laiton** en haut et en bas du centre. Cartes : papier teinté de la couleur de rareté, liseré de la même couleur, **losanges de rang** (« ◆◆◆◇◇◇ », ou « ◆3 » quand la carte est petite) ; image d'objet si le Lead fournit une réserve d'images par rareté (`SetPool`).
+- Départ rapide, **ralentissement continu**, arrêt net (aucun rebond, aucun recul). La bande n° i s'arrête 0,22 s après la précédente (3,2 s pour la 1re ; 10 bandes : 5,2 s). À l'arrêt : la carte gagnée se retourne (icône de l'objet, cadre épais, petit saut), son nom de rareté s'inscrit à droite sur un cartouche, son de la rareté (plus doux), vibration dès Épique ; « ? » pour un objet secret.
+- Tic de bois quand les cartes passent sous le repère (30 par seconde au plus, toutes bandes).
+- **Passer** (Rond, Croix sur le bouton choisi, Espace, Retour arrière, Échap si Roblox la laisse passer, bouton tactile) : directement au **résumé**.
+- **Performance PS5** : 9 cartes visibles au plus par bande ; **11 cadres réutilisés** par bande, construits une seule fois pour 10 bandes (110 cadres) ; à chaque image, une seule position écrite par bande ; le contenu d'un cadre n'est réécrit que quand une carte passe le repère ; l'icône de l'objet gagné n'est construite qu'à l'arrêt.
+- Taille : 2 bandes = cartes de 124 px de haut ; 10 bandes = 39 px (référence 720p ; 58 px sur une télé 1080p). Lisible par la couleur et le rang ; le **résumé** donne tout en clair.
+
+### Résumé
+- Titre « Tes trouvailles · 10 objets ». À gauche, la grille des autres gains (3 colonnes, du moins bon au meilleur) : icône, nom, rareté + losanges, « Nouveau » ou « +1 ★ · +25 éclats », ❄ / ◆. À droite, **le meilleur en dernier et en grand** : titre crié dès Légendaire, carte, ruban de rareté, cartouche givré / diamant (numéro gravé), « Le plus beau · Nouveau », et **ses boutons de carte** (Poser maintenant / Équiper / Mettre dans le sac + Plus tard, mêmes règles que `SAC_ET_REVELATION.md` §2). « Tout est rangé dans ta Collection. »
+- Ordre : objet secret > rang > diamant givré > givré > nouveau > doublon ; égalité : ordre des coffres.
+- Son, vibration, effet de givre et rayon **une seule fois**, pour le meilleur gain.
+- Manette : bouton principal choisi (actif après 0,4 s), Rond = Plus tard.
+
+## 5. Givré et diamant givré (`FrostScreen`)
+| | Givré | Diamant givré |
+|---|---|---|
+| Glace | gagne les **bords** de l'écran (0,45 s) | couvre **tout l'écran** (0,6 s) |
+| Craquements | 3 fissures blanches depuis un point d'impact, craquement | 7 fissures |
+| Fin | la glace fond (0,6 s) | la glace **éclate** : éclair blanc doux, 28 éclats qui tombent, son d'éclatement |
+| Après | — | le **numéro de série se grave** sur la carte, caractère par caractère (0,9 s) |
+- Une seule couche par-dessus tout, rien d'interactif. Passer efface la glace en 0,2 s et grave le numéro d'un coup.
+- Le **rayon au-dessus de la station visible sur tout le serveur** est envoyé par le Lead à tous les clients (§6) ; ce client ne l'invente pas.
+
+## 6. Rayon de lumière (dès Légendaire, `RarityBeam`)
+| | Légendaire | Mythique | Divine | Diamant givré (station) |
+|---|---|---|---|---|
+| Hauteur (studs) | 140 | 180 | 240 | 420 |
+| Largeur | 2,5 | 3,5 | 4,5 | 8 |
+| Durée | 4 s | 5 s | 6 s | 10 s |
+| Visible jusqu'à | 220 studs | 280 | 360 | tout le serveur |
+| Couleur | or | rouge | arc-en-ciel doré qui tourne | blanc glacier |
+- Deux faisceaux superposés (couleur + cœur blanc) qui font face à la caméra, fondus vers le haut, une lumière au pied. Il s'élargit en 0,35 s, respire doucement, s'efface en 1 s.
+- Le rayon suit le joueur (attaché à son personnage, aucune mise à jour par image). **4 rayons au plus** à la fois sur un client (le plus ancien part, jamais un rayon de diamant).
+- Le joueur qui ouvre voit le sien au moment de l'ouverture (`ChestOpening`, `ChestStrips`). Les **autres** le voient quand le serveur le leur annonce.
+- Réglages : Effets visuels Désactivés = rayon moitié moins large, sans lumière ni respiration ; Réduire les mouvements = ni respiration ni couleur qui tourne ; moins de flashs = apparition en 0,8 s.
+
+## 7. Compteur de garantie et menu de choix (`ChestPicker`)
+- Texte : « Divin garanti dans 12 coffres », « Mythique ou mieux garanti dans 7 coffres », « Divin garanti au prochain coffre ». Chiffres : règles de pitié de `Config/EconomyShop.Chests` et compteurs du joueur. Sur le coffre : la garantie la plus haute ; dans le menu : la plus haute sur la ligne, toutes dans le cadre des chances.
+- **Menu de choix** (fenêtre du carnet « Mes coffres ») : une ligne par genre de coffre **en réserve** (nom, « 3 en réserve », garantie, nombre ◀ 3 ▶, cartouche « Ouvrir 3 »). À droite, **les chances du coffre choisi** (total 100 %, « 0,45 % » à la française, givré, diamant et objet secret si le serveur les donne) : affichées avant l'ouverture (§2.8).
+- Manette : haut / bas = coffre, gauche / droite = nombre (1 à 10, borné par la réserve), Croix = ouvrir, Rond = fermer. Clavier : flèches, clic, Retour arrière. Tactile : flèches ◀ ▶ de 44 px, toucher la ligne.
+- Avant d'envoyer : mêmes blocages que §2 ; si bloqué, la raison s'écrit, la fenêtre reste ouverte. Sinon la fenêtre se ferme et l'intention part (Lead).
+- Vide : « Aucun coffre en réserve. Les quêtes et le cadeau du jour en donnent. »
+
+## 8. « Ouverture rapide » (Paramètres > Cinématiques, Oui / **Non**)
+- Pas de coffre dans le monde. 1 coffre : la carte de révélation tout de suite (plan court). 2 à 10 : les bandes en 1,3 s, décalage 0,06 s, puis le résumé.
+- Ligne cachée tant que la sauvegarde des réglages n'a pas le champ `chests.fastOpen` (Lead).
+
+## 9. Confort (comme RARITY_REVEAL §3)
+| Réglage | Effet |
+|---|---|
+| Réduire les mouvements | coffre qui ne tremble pas, apparaît sans monter de la neige, caméra en coupe franche ; bandes **sans défilement** (chaque bande apparaît arrêtée sur son objet, l'une après l'autre) ; pas d'éclats de glace (fondu), numéro affiché d'un coup ; rayon fixe |
+| Effets visuels Réduits / Désactivés | moins d'éclats / ni fissures ni éclats, glace réduite aux bords ; rayon fin sans lumière |
+| Moins de flashs | pas d'éclair à l'éclatement de la glace ; lumière du couvercle en fondu ; rayon qui apparaît lentement |
+| Cinématiques courtes | bandes 2,2 s ; glace 40 % plus courte ; révélation courte |
+| Sons, vibrations | par `UI/Feedback` (réglages du joueur) ; rien pendant une cinématique |
+
+## 10. Sons (provisoires, déjà dans le jeu, hauteur différente ; non écoutés)
+Arrivée du coffre (toc feutré), montée de la lumière (ding), couvercle (bois), tic des bandes, arrêt d'une bande (tampon), craquement de glace, éclatement. **7 sons à demander au créateur** (originaux ou bibliothèque gratuite de Roblox) : coffre qui se pose dans la neige 0,4 s ; montée de la lumière (note de cloche, 3 hauteurs) 0,3 s ; couvercle de bois et ferrures 0,6 s ; tic de bois très court 0,05 s ; tampon sur papier 0,2 s ; craquement de glace 0,5 s ; glace qui éclate en morceaux 1 s.
+
+## 11. Veille (genre « coffres à ouvrir ») : ajouts proposés, classés (aucune copie)
+Observé dans les jeux à coffres et à cartes (Roblox et consoles) : suspense avant l'ouverture, bandes ou cartes qui défilent, bouton pour aller vite, résumé des gains, compteur de garantie visible, chances consultables.
+1. **Fait** : passer à tout moment, résumé trié, compteur de garantie, chances affichées, ouverture rapide.
+2. **Proposé, petit** : « Ouvrir encore » sur le résumé (même coffre, même nombre) si la réserve le permet (une pression au lieu de trois). À valider : ne doit pas pousser à acheter, donc seulement pour des coffres **déjà en réserve**.
+3. **Proposé, moyen** : historique des 20 dernières ouvertures dans la Collection (lecture seule), utile aussi pour la confiance dans les chances.
+4. **Proposé, moyen** : vibration « battement de cœur » sur la dernière bande quand elle porte le meilleur gain du lot (ressenti PS5 ; vérifier que ce n'est pas un faux « presque gagné » : elle ne joue qu'à l'arrêt).
+5. **Plus tard** : vue 3D de l'objet gagné dans la carte (ViewportFrame), quand les modèles de l'Art seront prêts.
+
+## 12. Branchements à faire par le Lead (rien n'est écrit hors de `src/client/UI`)
+1. **Modèle du coffre** : `ReplicatedStorage.MET_Assets.Chests.<Pine|Alpine|Summit|Glow>` (Model, `PrimaryPart` = « Base », face avant = -Z, pièce ou modèle « Lid », `Attachment` « Hinge » sur l'arête arrière (axe X), pièce(s) « Glow » (Neon, la fente lumineuse), `PointLight` « LidLight » facultative). Sans modèle : coffre provisoire en pièces simples.
+2. **Remote d'ouverture multiple** : intention `ChestOpenKind(kind, count)` (1 à 10, borné par la réserve) depuis `ChestPicker.SetHandler(function(kind, count) … end)` ; le serveur tire les `count` résultats d'un coup (pitié par coffre, dans l'ordre), puis appelle côté client `ChestOpening.Play({ kind, results, pityCounters }, callbacks)`.
+3. **Données de chaque résultat** (`results[i]`) : `rarity`, `name` (affiché), `icon` ou `image`, `id`, `category`, `duplicate`, `shards`, `stars`, `starAdded`, `pity`, `variant` (« Frost » / « DiamondFrost »), `serial`, `secret`, `bagFull`. Rappels : `onPlace(i)`, `onEquip(i)`, `onBag(i, slot?)`, `onClosed()`.
+4. **Rayon** : Remote serveur → clients proches (rayon §6) quand un joueur obtient Légendaire ou mieux : `RarityBeam.Show(joueur, rareté, false, délai)` avec délai ≈ durée de la scène du monde (`ChestOpeningRules.WorldPlan(rareté).total`, 0 en ouverture rapide) ; **sans** le joueur lui-même (il voit déjà le sien). Diamant givré : à **tous** les clients, joueur compris, `RarityBeam.Show(positionAuDessusDeLaStation, rareté, true, délai)`, plus l'annonce existante (`ServerBanner`).
+5. **Compteur de pitié** : `pityCounters` du genre (champ v16 `chestPity`, avant l'ouverture) dans `Play`, et `ChestPicker.SetData({ stock = { Pine = n, … }, pity = { Pine = { … }, … }, frost = 0.02, diamond = 0.001, secretOneIn = { Pine = 13000, … } })` à chaque changement ; `ChestPicker.Open()` depuis le menu ou la Collection.
+6. **Réglage** : champ `chests.fastOpen` (booléen, défaut `false`) dans `Utilities/SettingsRules` (nouveau format), puis `ChestOpening.SetPreferences({ fast = …, short = cinematics == Courtes })` au chargement et à chaque changement.
+7. **Facultatif** : `lockControls(on)` dans les dépendances de `ChestOpening` (Refonte) pour geler les déplacements pendant la scène ; `ChestOpening.SetPool({ [rareté] = { "rbxassetid://…" } })` pour des images sur les cartes de remplissage.
+8. **Tests** : `ChestOpening.spec` ajouté à `EXPECTED_SPECS` (`tests/unit/RunAll.luau`).
+
+## 13. Contrôles en Play (Studio Director)
+1. Barre de commande (client) : `local O = require(game.Players.LocalPlayer.PlayerScripts.Client.UI.ChestOpening) ; O.Play({ kind = "Summit", results = { { rarity = "Mythic", name = "Essai" } }, pityCounters = { 3, 18 } })` : coffre devant le personnage, caméra, lumière qui monte, plaque « Mythique ou mieux garanti dans 22 coffres », révélation.
+2. Même appel avec 10 résultats variés (dont `variant = "DiamondFrost", serial = 12` sur un Légendaire) : bandes, arrêts décalés, résumé (meilleur à droite), glace qui éclate, gravure, rayon.
+3. Passer à chaque étape (manette, clavier, tactile). Réduire les mouvements, Effets visuels Désactivés, Taille de l'interface 80 / 100 / 120 %, fenêtre basse et 21:9 : rien de coupé.
+4. Pendant une course (`RaceTrack` non vide) : rien ne s'ouvre, message, ouverture à l'arrivée.
+5. Mesure de coût : MicroProfiler pendant 10 bandes (objectif < 1 ms de script client par image).

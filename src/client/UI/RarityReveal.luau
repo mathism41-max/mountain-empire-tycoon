@@ -34,6 +34,10 @@
 --                                         --   category?, action?, stars?, starAdded?, variant?, serial?, secret?,
 --                                         --   bagFull?, id? } ; callbacks : { onPlace?, onEquip?, onBag?(slot?), onClosed? }
 --   RarityReveal.Skip()                   -- saute à la carte finale (si passable)
+-- Ouverture des coffres (ui-ux, 2026-12-09, DEC-097 point 23, docs/ui/OUVERTURE_COFFRE.md) : item.fromChest = true
+--   quand le coffre a déjà tremblé dans le monde (UI/ChestOpening) : la révélation commence à l'éclatement, sans le
+--   coffre dessiné ; item.fast = true (Ouverture rapide) : plan court. Givré : l'écran gèle et craque ; diamant givré :
+--   tout l'écran devient de la glace qui éclate (UI/FrostScreen), puis le numéro de série se grave sur la carte.
 --   RarityReveal.Close()                  -- ferme (et vide la file)
 --   RarityReveal.IsOpen(): boolean
 
@@ -45,8 +49,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local FrostScreen = require(script.Parent:WaitForChild("FrostScreen"))
 local GadgetBag = require(script.Parent:WaitForChild("GadgetBag"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
@@ -77,6 +83,9 @@ export type Item = {
 	serial: number?, -- diamant givré : numéro de série (donné par le serveur)
 	secret: boolean?, -- objet secret : « ??? » jusqu'à l'éclatement
 	bagFull: boolean?, -- objet à utiliser et sac plein : « Mettre dans le sac » ouvre le choix de la place
+	-- Ouverture des coffres (DEC-097 point 23) :
+	fromChest: boolean?, -- le coffre a tremblé dans le monde (UI/ChestOpening) : début à l'éclatement
+	fast: boolean?, -- « Ouverture rapide » : plan court
 }
 
 export type Callbacks = {
@@ -163,6 +172,12 @@ local stepConnection: RBXScriptConnection? = nil
 local inputConnection: RBXScriptConnection? = nil
 local previousSelection: GuiObject? = nil
 local waiting = false
+local openedAt = 0 -- os.clock() de l'ouverture réelle (garde de « Passer », même si l'on commence à l'éclatement)
+local frostOptions: any = nil
+local engraveText: string? = nil -- diamant givré : numéro de série gravé caractère par caractère
+local engraveBase = ""
+local engraveFrom = 0
+local engraveFor = 0
 
 -- ===== Construction (une fois) =====
 
@@ -725,6 +740,14 @@ local function doBurst(p: RarityRevealRules.Plan)
 		end)
 	end
 	frostBurst(p)
+	if p.frost > 0 then
+		-- Givré : l'écran gèle et craque ; diamant givré : la glace couvre tout l'écran et éclate (UI/FrostScreen).
+		local frostPlan = FrostScreen.Play(p.frost, frostOptions)
+		if engraveText then
+			engraveFrom = os.clock() + (if frostPlan and frostPlan.engraveAt >= 0 then frostPlan.engraveAt else 0.4)
+			engraveFor = if frostPlan then frostPlan.engrave else 0.6
+		end
+	end
 	Feedback.PlayPulses(p.haptic, 1)
 	card.Visible = true
 	cardScale.Scale = if p.raySpeed > 0 then 0.6 else p.itemScale
@@ -854,6 +877,14 @@ local function step()
 		if not nameShown and RarityRevealRules.NameVisible(p, t) then
 			revealName()
 		end
+		local engraving = engraveText
+		if engraving and os.clock() >= engraveFrom then
+			local share = if engraveFor <= 0 then 1 else (os.clock() - engraveFrom) / engraveFor
+			variantBadge.Text = `{engraveBase} · {ChestOpeningRules.Engrave(engraving, share)}`
+			if share >= 1 then
+				engraveText = nil
+			end
+		end
 		if p.twinkle and os.clock() - twinkleClock > TWINKLE_STEP then
 			twinkleClock = os.clock()
 			twinkle()
@@ -907,13 +938,19 @@ local function start(entry: Entry)
 		local ok, value = pcall(isShort)
 		short = ok and value == true
 	end
-	local p = RarityRevealRules.Plan(entry.item.rarity, {
+	short = short or entry.item.fast == true
+	frostOptions = {
 		reducedMotion = options.reducedMotion,
 		visualEffects = options.visualEffects,
 		reduceFlashes = options.reduceFlashes,
 		reduceShake = options.reduceShake,
 		short = short,
-	}, { variant = entry.item.variant, secret = entry.item.secret })
+	}
+	local p = RarityRevealRules.Plan(
+		entry.item.rarity,
+		frostOptions,
+		{ variant = entry.item.variant, secret = entry.item.secret }
+	)
 	plan = p
 	burstDone, cardShown = false, false
 	rainLeft, rainClock = 0, 0
@@ -957,8 +994,12 @@ local function start(entry: Entry)
 	if variant then
 		local text = (R.Variant :: any)[variant] or ""
 		local serial = entry.item.serial
+		engraveText = nil
 		if variant == "DiamondFrost" and typeof(serial) == "number" and serial == serial and serial >= 1 then
-			text = `{text} · {Strings.Fill(R.Serial, { serial = math.floor(serial) })}`
+			-- Le numéro se grave après l'éclatement de la glace (step) ; d'ici là, la cartouche seule.
+			engraveBase = text
+			engraveText = Strings.Fill(R.Serial, { serial = math.floor(serial) })
+			engraveFrom = math.huge
 		end
 		variantBadge.Text = text
 		variantBadge.Visible = true
@@ -978,10 +1019,14 @@ local function start(entry: Entry)
 	buttons.Visible = false
 	veilGui.Enabled = true
 	fxGui.Enabled = true
-	if p.riseSound then
+	local fromChest = entry.item.fromChest == true
+	if p.riseSound and not fromChest then
 		Feedback.PlayTone(p.riseSound, p.soundVolume * 0.7, 1)
 	end
-	startClock = os.clock()
+	openedAt = os.clock()
+	-- Coffre déjà secoué dans le monde (UI/ChestOpening) : on commence à l'éclatement, sans le coffre dessiné.
+	startClock = if fromChest then os.clock() - p.build else os.clock()
+	chest.Visible = not fromChest
 	if gamepad() then
 		GuiService.SelectedObject = skipButton
 	end
@@ -1093,6 +1138,8 @@ function RarityReveal.Play(item: Item, callbacks: Callbacks?)
 			variant = item.variant,
 			serial = item.serial,
 			secret = item.secret,
+			fromChest = item.fromChest,
+			fast = item.fast,
 		})
 		return
 	end
@@ -1109,12 +1156,18 @@ function RarityReveal.Skip()
 	if p == nil or cardShown then
 		return
 	end
-	local t = os.clock() - startClock
-	if not RarityRevealRules.CanSkip(p, t) then
+	if not RarityRevealRules.CanSkip(p, os.clock() - openedAt) then
 		return
 	end
 	startClock = os.clock() - p.duration
 	doBurst(p)
+	-- Après l'éclatement (qui lance la glace s'il ne l'a pas encore fait) : la glace s'efface, le numéro est gravé.
+	FrostScreen.Finish()
+	local engraving = engraveText
+	if engraving then
+		variantBadge.Text = `{engraveBase} · {engraving}`
+		engraveText = nil
+	end
 	revealName()
 	rainLeft = 0
 	cardScale.Scale = p.itemScale
@@ -1175,6 +1228,8 @@ function RarityReveal.Close(advance: boolean?)
 	current = nil
 	plan = nil
 	primaryAction = nil
+	engraveText = nil
+	FrostScreen.Finish()
 	clearFx()
 	if advance == true and #queue > 0 and not busy() then
 		start(table.remove(queue, 1) :: Entry)

@@ -488,6 +488,30 @@ local function snowballHitsRow(): RowSpec
 	return row
 end
 
+-- DEC-097 point 23.7 (ui-ux, 2026-12-09, docs/ui/OUVERTURE_COFFRE.md §8) : « Ouverture rapide des coffres » (Oui / Non,
+-- défaut Non), onglet Cinématiques. La sauvegarde des réglages n'a pas encore ce champ (section `chests`, champ
+-- `fastOpen`, à ajouter par le Lead dans Utilities/SettingsRules) : la ligne reste cachée tant qu'il n'existe pas.
+local function fastOpenRow(): RowSpec
+	local row = sectionRow("chests", "fastOpen", "toggle", BOOL_VALUES, toggleFormat(YES_NO))
+	row.get = function(settings: Settings): any
+		local section = (settings :: any).chests
+		return typeof(section) == "table" and section.fastOpen == true
+	end
+	row.visible = function(settings: Settings): boolean
+		local section = (settings :: any).chests
+		return typeof(section) == "table" and typeof(section.fastOpen) == "boolean"
+	end
+	return row
+end
+
+local function cinematicsReset(): any
+	local defaults = (DEFAULTS :: any).chests
+	if typeof(defaults) == "table" and typeof(defaults.fastOpen) == "boolean" then
+		return { cinematics = DEFAULTS.cinematics, chests = { fastOpen = defaults.fastOpen } }
+	end
+	return { cinematics = DEFAULTS.cinematics }
+end
+
 local TABS: { TabSpec } = {
 	{
 		id = "Graphics",
@@ -665,10 +689,9 @@ local TABS: { TabSpec } = {
 					return replayOpening ~= nil
 				end,
 			},
+			fastOpenRow(),
 		},
-		reset = function(): any
-			return { cinematics = DEFAULTS.cinematics }
-		end,
+		reset = cinematicsReset,
 	},
 	{
 		-- Lot V1-5 : « Jouer seul » sur un serveur public, « Rejoindre un serveur public » sur un serveur réservé (UI/SoloUi).

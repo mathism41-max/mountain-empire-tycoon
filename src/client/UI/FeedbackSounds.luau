@@ -44,6 +44,14 @@ local TUNING: { [string]: Tuning } = {
 	BagUse = table.freeze({ volume = 0.5, pitch = 1.25 }), -- place du sac utilisée : petit coup de bois clair
 	JoyTick = table.freeze({ volume = 0.35, pitch = 1.5 }), -- U1 : tic d'un niveau sans fin (monte d'un demi-ton)
 	JoyFanfare = table.freeze({ volume = 0.8, pitch = 1.05 }), -- U6 : gros moment (fanfare courte)
+	-- DEC-097 point 23 (docs/ui/OUVERTURE_COFFRE.md §10) : PROVISOIRES, sons déjà présents à une autre hauteur.
+	ChestThud = table.freeze({ volume = 0.7, pitch = 0.8 }), -- le coffre sort de la neige et se pose
+	ChestClimb = table.freeze({ volume = 0.6, pitch = 1.0 }), -- la lumière du couvercle monte d'une rareté
+	ChestCreak = table.freeze({ volume = 0.8, pitch = 0.85 }), -- le couvercle s'ouvre (bois qui grince)
+	ChestTick = table.freeze({ volume = 0.22, pitch = 1.8 }), -- une carte passe sous le repère de la bande
+	ChestStop = table.freeze({ volume = 0.5, pitch = 1.2 }), -- une bande s'arrête (tampon sur le papier)
+	IceCrack = table.freeze({ volume = 0.7, pitch = 1.9 }), -- givre : la glace craque
+	IceShatter = table.freeze({ volume = 0.9, pitch = 1.6 }), -- diamant givré : la glace éclate
 }
 
 return table.freeze({
@@ -115,4 +123,12 @@ return table.freeze({
 	-- DEC-095 (UI/PurchaseJoy) :
 	JoyTick = "rbxassetid://9126267420", -- Tick : petit coup de bois (hauteur montante)
 	JoyFanfare = "rbxassetid://9125644661", -- Star : fanfare courte
+	-- DEC-097 point 23 (UI/ChestOpening, UI/ChestStrips, UI/FrostScreen) : PROVISOIRES, ids repris (Tuning).
+	ChestThud = "rbxassetid://9119310905", -- Place : toc feutré dans la neige
+	ChestClimb = "rbxassetid://9126073001", -- PlaceBeauty100 : ding (hauteur montante à chaque montée)
+	ChestCreak = "rbxassetid://9118835414", -- DailyOpen : bois qui glisse + grelots
+	ChestTick = "rbxassetid://9126267420", -- Tick : petit coup de bois
+	ChestStop = "rbxassetid://9119310905", -- Place : toc, plus aigu
+	IceCrack = "rbxassetid://9126267420", -- Tick : coup sec très aigu (en attendant un vrai craquement)
+	IceShatter = "rbxassetid://9119317909", -- Remove : souffle de poudreuse, plus aigu
 })
