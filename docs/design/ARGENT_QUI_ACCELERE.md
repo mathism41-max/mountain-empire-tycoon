@@ -1,8 +1,8 @@
-# L'argent qui accélère — nouvelle courbe de revenu (étape 1 : proposition)
+# L'argent qui accélère — nouvelle courbe de revenu (étape 1 : courbe ; étape 2 : prix recalés)
 
-Dernière mise à jour : 2026-12-09 (v1.1 : fin de partie portée à 29 h, d'après la liste v3 des 61 achats d'après-chalet)
-Propriétaire : game-economy-designer. Relecteur : lead-luau-developer.
-Statut : **proposition**. Aucune Config modifiée. L'étape 2 (recaler tous les prix) attend l'accord du créateur sur la courbe.
+Dernière mise à jour : 2026-12-09 (v2 : étape 2 de DEC-093, §17 à §25 ; v1.1 : fin de partie portée à 29 h)
+Propriétaire : game-economy-designer. Relecteurs : lead-luau-developer, 2e relecteur demandé (argent et sauvegarde).
+Statut : étape 1 **validée** (DEC-093 : courbe B, affluence, boosts gagnés). Étape 2 : **simulée** (`tools/validation/economy_curve_b_sim.py`, 19 contrôles sur 22, voir §25) ; valeurs écrites dans `src/shared/Config/EconomyRenown.luau` (**Enabled = false, Provisional = true** : rien n'est branché, les prix actuels restent en vigueur).
 Simulation : `tools/validation/economy_accel_sim.py`, **exécuté localement** le 2026-12-09 (17 contrôles OK).
 Graphique : `docs/design/ARGENT_QUI_ACCELERE_courbe.svg` (écrit par le simulateur avec `--svg`) et `ARGENT_QUI_ACCELERE_courbe.png` (la même image, rendue par Edge sans fenêtre ; matplotlib n'est pas installé).
 
@@ -329,3 +329,111 @@ Limites du modèle :
 - La courbe est **imposée** : elle ne résulte pas du contenu. L'étape 2 devra montrer que le contenu réel la porte.
 - Les profils prudent et rapide sont des changements d'échelle de temps (×0,75 et ×1,25).
 - L'affluence et la dépense par client sont des illustrations, pas des valeurs de Config.
+
+---
+
+# Étape 2 (DEC-093) : tous les prix recalés sur la courbe B
+
+## 17. Principe retenu
+
+- **Deux couches.** La couche de base est l'économie validée (Config actuelle, courbe « ACT » : table v4 puis 393 € × (t/25)^0,9). Elle n'est pas modifiée : les 22 simulateurs existants donnent toujours les mêmes sorties (§25). La couche B s'y ajoute : **recette = base × renommée[palier] × affluence × après-chalet**.
+- **Renommée** : multiplicateur de clients par skieur visible (D11 : l'argent vient toujours des clients servis). Elle change **à l'achat d'un ouvreur**, jamais avec le temps. Valeurs : ×2,31 (palier 1) à ×135 (palier 10), sauts de ×1,5 à ×2.
+- **Affluence** : 1 + la somme des **points d'affluence** possédés. Elle est **additive** : un produit de pourcentages s'emballait dans les essais. Rapportent des points : les **niveaux sans fin** (DEC-041 ; 6 lignes : panneau d'accueil, téléski, télésiège, guichet, location, café) et les achats « revenu », chalet 2 et chalet 3 de l'après-chalet. Dans un palier, chaque achat qui rapporte se rembourse dans le même temps au moment prévu (17 min au palier 1, 490 min au palier 10).
+- **Les objets de base ne donnent pas de points.** Ils gardent leur effet validé. Avec des points en plus, « tout sur les objets uniques » battait le joueur normal de 97 % à 2 h : c'était une stratégie dominante.
+- **B'** : c'est B de l'étape 1, avec les débuts de palier calés sur les ouvreurs réels du contenu (tableau §18).
+
+## 18. Paliers, ouvreurs et repères (joueur central réel)
+
+| Palier | Nom | Ouvreur | Début prévu | Début réel (central) | Revenu visé début → fin (€/min) | Renommée | Niveaux sans fin par ligne |
+|---|---|---|---|---|---|---|---|
+| 0 | Vestiges d'Émile | départ | 0 | 0 | courbe v4 | ×1 | — |
+| 1 | Station réparée | fin du Réveil (CARNET) | 12,7 min | 12,7 min | 300 → 2 000 | ×2,31 | 2 |
+| 2 | Station du village | télésiège, section 3 | 26,6 min | 26,4 min | 3 000 → 15 000 | ×3,46 | 8 |
+| 3 | Station locale | école (V1 School1) | 1 h 01 | 1 h 02 | 25 k → 120 k | ×5,77 | 16 |
+| 4 | Station régionale | hôtel 1 | 2 h 11 | 2 h 10 | 200 k → 1 M | ×9,62 | 17 |
+| 5 | Station réputée | toit du grand chalet | 3 h 28 | 3 h 27 | 1,5 M → 6 M | ×14,4 | 21 |
+| 6 | Station nationale | salon du grand chalet | 5 h 03 | 4 h 59 | 10 M → 40 M | ×24,1 | 26 |
+| 7 | Grande station | hôtel 4 | 7 h | 6 h 58 | 60 M → 300 M | ×36,1 | 40 |
+| 8 | Station internationale | après-chalet n° 21 | 10 h | 9 h 57 | 500 M → 3 Md | ×60,1 | 80 |
+| 9 | Station de légende | après-chalet n° 38 | 16 h | 15 h 57 | 4,5 Md → 12 Md | ×90,2 | 67 |
+| 10 | Maître de la vallée | après-chalet n° 42 | 21 h | 20 h 55 | 18 Md → 36 Md | ×135 | 107 |
+
+Repères du joueur central réel (contenu simulé) : 1 k€/min à 20 min ; 1 M€/min à 3 h 20 ; 1 Md€ gagné à 5 h 50 ; 40,6 Md€/min à 29 h. Le central finit le lancement à **29 h 03**, le prudent à 34 h 14 et le rapide à 25 h 18. Avec boosts tous les jours, le rapide finit à 15 h 39.
+
+Revenu réel du central divisé par B' (hors ±15 min autour d'un changement de palier) : 0,89 à 1,23. Le cumul gagné, divisé par celui de B', reste entre 0,94 et 1,18 (§25).
+
+## 19. Règles de prix (valeurs dans `Config/EconomyRenown.luau`)
+
+| Famille | Règle | Exemples (central) |
+|---|---|---|
+| Améliorations, V1, village, niveaux du village | prix actuel × F(t) × 0,4, avec F = B'(t) / ACT(t) à l'heure prévue | téléski niv. 3 : 3 000 € → 1,01 M€ ; hôtel 5 : 32 000 € → 191 M€ |
+| Grand chalet d'Émile | même règle, × 0,5 en plus (sa file est longue et ouvre les paliers 5 et 6) | fondations : 3 000 € → 7 370 € ; suite : 42 000 € → 41,4 M€ |
+| Lotissements | même règle, × 0,1 en plus (effet lent, ils doivent se rembourser) | lot 6 : 34 500 € → 3,90 M€ |
+| Apparence (versions 2 et 3) | même règle, × 0,3 en plus (beauté +3,8 % en tout) | comptoir v3 : 250 € → 388 € |
+| Ouvreur d'un palier | au plus 1,5 min de la recette de fin du palier d'avant | — |
+| Niveaux sans fin | tranche du palier p : prix(ligne i, niveau j) = 1er prix × raison^(6 j + i) ; un niveau toutes les 0,75 min prévues (1 min au palier 1) ; plafonné à la tranche du palier en cours | palier 1 : 242 € → 1 380 € ; palier 10 : 12,3 Md€ → 24,6 Md€ |
+| Après-chalet, étapes (61 achats, v3) | 12 % de la recette prévue depuis l'étape précédente | n° 1 : 55,1 M€ ; n° 21 : 197 M€ ; n° 42 : 16,3 Md€ |
+| Après-chalet, exceptions (n° 53 à 61) | 4 % de la recette prévue depuis l'exception précédente | n° 53 : 22,1 Md€ ; n° 61 « Maître de la vallée » : 82,8 Md€ |
+| Prix répétables (décor, petits endroits, pistes) et primes fixes | valeur actuelle × TierScale[palier du joueur] (×2,31 au palier 1 … ×1,34 million au palier 10) | — |
+| Achats du Réveil (avant 12,7 min) | inchangés | — |
+
+Le Réveil et la première session ne bougent pas (palier 0 = économie actuelle).
+
+## 20. Boutique, quêtes, visiteurs, hors ligne
+
+- **Coffres et vitrine** : prix = minutes de recette × revenu de début du palier du joueur, arrondi à 2 chiffres. Minutes : Pin 0,83, Alpin 1,16, Sommet 2,12, Aurore 3 ; vitrine Commun 0,83, Rare 4,13, Épique 12,4, Légendaire 33, Mythique 82,5. Le tableau par palier est dans `ECONOMIE_BOUTIQUE_V2.md` §15. Au palier 0, les prix actuels de `EconomyShop` restent valables (Provisional = true).
+- **Quêtes et visiteurs** : les objectifs en minutes de revenu (QH11 : 200 min) se calculent avec `Tiers[p].questRefCapCents` (1,5 × revenu de fin du palier), qui remplace `RefCapPerLevelCents × niveau`. Primes fixes × TierScale.
+- **Hors ligne** : `Tiers[p].offlineRefCapCents` (1,5 × fin du palier, par minute) remplace `Limits.MaxOfflineRefCents`. Les chalets 2 et 3 ajoutent des minutes d'absence (`offlineMinutes`, liste v3). Plus gros crédit possible : 2,43 Bn€, sous MaxCents.
+
+## 21. Boosts et Fête
+
+Boosts gagnés en jeu uniquement (D11 inchangée) : ×3 pendant 15 min, ×4 pendant 15 min, ×5 pendant 10 min. Seul le plus fort s'applique, les autres attendent. Au plus 30 min par jour UTC, en plus de la Fête ×2 (inchangée). Plafond des multiplicateurs : **×5**. Il remplace l'assertion « Fête ×2, jamais ×3 » et `SpendMax = 2`. Un ×5 de 10 min vaut au plus 42 min de recette.
+
+## 22. Gardes et limites (valeurs dans `EconomyRenown.Guards`)
+
+- `MaxCents` = 9e15 (90 Bn€, juste sous 2^53). Plus gros prix 82,8 Md€ ; solde max du rapide à 35 h : 25,8 Bn€ ; gagné en tout : 42,5 Bn€. Un prix de 10 min de B' dépasse 2^53 vers 65 h, saisons comprises.
+- `SchemaMaxQuestCount` = 2^53 − 1. QH11 au palier 10 : 10,8 Bn€.
+- earnRate : seuil = max(700 €, 1,25 × R_ref × A × boost × Nu × H + 4 × R_ref), avec R_ref = 1,5 × recette théorique (capacité × dépense max × renommée × affluence × après-chalet).
+- largeCredit : max(300 €, 40 × R_ref).
+
+## 23. Migration des sauvegardes (test d'abord ; publié : accord du créateur)
+
+On retrouve t, l'heure équivalente, à partir du totalEarned actuel sur le cumul de la courbe actuelle. Le solde est multiplié par F(t) (table `EconomyRenown.Migration`, croissante : ×1 avant 10 min, ×17 à 1 h, ×239 à 3 h, ×4 541 à 6 h). totalEarned devient le cumul de B' à t. Le palier se déduit des objets possédés, les niveaux sans fin démarrent à 0. À faire d'abord sur le place de test (`_DEV`).
+
+## 24. Demandes aux autres agents
+
+**Lead Luau Developer** (rien n'est branché : `EconomyRenown.Enabled = false`) :
+1. `src/shared/Config/Limits.luau:166` MaxCents 1e14 → 9e15 ; `:148` MaxOfflineRefCents → par palier (`Tiers[p].offlineRefCapCents`) ; `:140` SchemaMaxQuestCount → 2^53 − 1.
+2. `src/shared/Config/Economy.luau:676` LargeCreditCents, `:681` EarnedPerMinuteWarnCents, `:685` PerLevelCents, `:689` SpendMax 2 → 5 : remplacer par les formules de `EconomyRenown.Guards` (R_ref théorique avec renommée, affluence, après-chalet).
+3. `src/shared/Config/EconomyProgression.luau:1706-1710` : assertions « Fête ×2, jamais ×3 » et Coup de feu → plafond `Boosts.MaxMultiplier = 5`, boosts gagnés ×3/×4/×5, 30 min par jour.
+4. `src/shared/Config/EconomyShop.luau:234` RefCapPerLevelCents → `Tiers[p].questRefCapCents` ; prix des coffres et de la vitrine = `ShopMinutes × Tiers[p].refStartCents` (2 chiffres).
+5. `src/shared/Utilities/Format.luau:18` : ajouter `Format.MoneyShort` (k, M, Md, Bn ; au plus 9 caractères avant « € », jamais « e+ »). Aujourd'hui `RefonteView.MoneyShort` et `PadModels` (`:164`) ne font que l'arrondi.
+6. Côté visiteurs : brancher la renommée (multiplicateur de clients par skieur visible) et l'affluence (1 + points) sur toute recette client. Le palier se déduit des objets possédés et se sauvegarde, jamais calculé depuis le temps.
+7. Niveaux sans fin (6 lignes, tranches par palier, plafond à la tranche du palier en cours), règle « l'ouvreur demande la tranche complète », lecture des prix dans `EconomyRenown` quand `Enabled = true`. Garder la même clé et le même ordre que les Config d'origine.
+8. Migration par équivalence de temps (§23) : place de test d'abord ; le place publié demande l'accord du créateur.
+9. Specs qui figent des prix (`tests/unit/V1Level2.spec.luau`, `V1Offline.spec.luau`, `Economy.spec.luau`, `Reequilibrage.spec.luau`, `Summit*.spec.luau`, `Look.spec.luau`, etc.) : à revoir seulement quand `Enabled` passera à true. Tant qu'il est à false, elles restent justes.
+10. À terme : replier les valeurs dans les Config d'origine (plutôt qu'un module qui les remplace), une fois la couche B vérifiée en jeu.
+
+**ui-ux** : format court de l'argent (k, M, Md, Bn) partout ; revenu par minute dans le HUD ; annonce du changement de palier de renommée (nom du palier et saut de clients) ; affichage du gain d'un niveau sans fin (« +x €/min »).
+
+## 25. Vérification de l'étape 2
+
+Commande : `py -3 -I -X utf8 tools/validation/economy_curve_b_sim.py [-v] [--write]`. **Exécutée localement le 2026-12-09** : 19 contrôles sur 22 passent. Le K1 (Config identique au simulateur, hors mise en forme StyLua) passe.
+
+Ce qui passe :
+- Repères.
+- Rythme : central max 2,2 min sans achat, 217 achats/h avant 1 h et 82/h après 21 h ; prudent max 2,5 min (corrige le 5,3 min du §16).
+- Fins de partie : central 29 h 03, prudent 34 h 14, rapide 25 h 18.
+- Aucune stratégie dominante : renommée d'abord 57 à 99 % du joueur normal, sans-fin d'abord 99 à 101 %, sans sans-fin 0 à 1 %.
+- Village et beauté rentables : sans eux, on tombe à 7 à 13 % de la recette après 6 h. Chaque plaque, niveau, lotissement et apparence se rembourse en 60 min au plus, ou en moins de 3 fois un niveau sans fin.
+- 2^53, boosts, migration, format court.
+
+**Ce qui ne passe pas (statut honnête) :**
+1. **Fidélité dans un palier** : 0,89 à 1,23 pour une cible de 0,9 à 1,15. Le pire écart est à 1 h 30 (palier 3) : le joueur normal achète d'un coup les niveaux sans fin bon marché, donc sa recette monte plus vite que B' au début du palier.
+2. **Cumul** : 0,94 à 1,18 pour une cible de 0,85 à 1,15. Même cause, au palier 3.
+3. **Part des niveaux sans fin** : 81 à 92 % des dépenses aux paliers 7 à 10, pour une cible de 80 % au plus. Pour tenir 2,5 min sans achat, les étapes de l'après-chalet sont moins chères (12 % au lieu de 35 %). En fin de partie, l'argent part donc surtout dans les niveaux sans fin. Si le créateur veut des après-chalets plus « gros », les attentes remontent : 3,5 à 6 min avec 20 à 35 %.
+
+Autres limites :
+- 6 plaques du village n'ont aucun effet de recette dans le modèle validé (secours, fontaine, sapin, kiosque, lampadaires, igloo 2). Elles sont hors du contrôle de rentabilité.
+- Le joueur simulé prend toujours l'offre la moins chère. Ce n'est pas un miroir du serveur.
+- Les simulateurs existants donnent des sorties identiques avant et après : aucune Config d'origine n'est modifiée.

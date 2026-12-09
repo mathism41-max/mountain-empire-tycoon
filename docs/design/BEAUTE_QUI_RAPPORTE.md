@@ -1,6 +1,6 @@
 # La beauté qui rapporte vraiment (DEC-073 point 7, plan Ultra U2)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (règles, Config, BeautyService), ui-ux (affichage), qa-engineer (critères) · Dernière mise à jour : 2026-12-09 · Statut : **v0.2**. Règle **validée par le créateur (DEC-087)** et codée (fusion Lead `15a0fd3`, statut *généré*, rien n'est vérifié en jeu). La v0.2 tranche les constats d'équilibre de la relecture QA (`docs/reports/qa-beaute-village-2026-12-09.md` : M2, M3, M5, m5, m6, m9) **sans changer la règle validée** (4 paliers, jusqu'à +6 clients sur 100, les 2 derniers paliers demandent un bâtiment amélioré).
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (règles, Config, BeautyService), ui-ux (affichage), qa-engineer (critères) · Dernière mise à jour : 2026-12-09 (§8 : prix sur la courbe B, DEC-093) · Statut : **v0.2**. Règle **validée par le créateur (DEC-087)** et codée (fusion Lead `15a0fd3`, statut *généré*, rien n'est vérifié en jeu). La v0.2 tranche les constats d'équilibre de la relecture QA (`docs/reports/qa-beaute-village-2026-12-09.md` : M2, M3, M5, m5, m6, m9) **sans changer la règle validée** (4 paliers, jusqu'à +6 clients sur 100, les 2 derniers paliers demandent un bâtiment amélioré).
 
 Cadre : D11 (l'argent vient des clients, aucun multiplicateur vendu), DEC-027 (« décorer devient utile, pas seulement joli »), DEC-056 / DEC-058 (apparence en 3 versions, +4 de beauté par version), DEC-070 (Embellir), DEC-073 point 7 (« +4 beauté » ne veut rien dire), GDD §10.3 (beauté par lieu, 0 à 100).
 Simulation : `py -I -X utf8 tools/validation/economy_beauty_sim.py` → **« TOUS LES CONTRÔLES PASSENT » (19 contrôles), exécutée localement le 2026-12-09 (v0.2).**
@@ -204,3 +204,13 @@ Règles pures, ventes « en plus », branchement du village, attributs, Config `
 4. Rien à faire pour les 5 plaques du village : leur « +5 beauté » se lit déjà dans la Config (textes des plaques du village, `Effect.Beauty` / `Effect.BeautyLong`, `Strings.luau:3264-3265`) ; vérifier seulement que la ligne d'effet des plaques à 2 effets (Resto2, Rink2 : commerce + beauté) tient dans la plaque.
 
 **QA** : critères v0.2 du §5 ; TC-BEA-04 (location en B / C) ; relevé en Play de la beauté du village au village complet (attendu 50).
+
+## 8. Courbe B (DEC-093, étape 2) : prix de l'apparence et du village
+
+Source : `ARGENT_QUI_ACCELERE.md` §19 et §25 ; valeurs dans `Config/EconomyRenown.luau` (`Looks`, `VillagePlates`, `VillageLevels`, `VillageLots`). Ces valeurs ne sont pas branchées (`Enabled = false`).
+
+- **La règle de beauté validée (DEC-087) ne change pas.** Seuls les prix suivent la courbe B.
+- Prix de l'apparence = prix actuel × F(t) × 0,4 × **0,3**. L'apparence rapporte peu (+3,8 % en tout). Sans cette réduction, une version 3 mettait jusqu'à 168 min à se rembourser.
+- Résultat simulé, joueur central : les 34 achats d'apparence se remboursent en 4 à 127 min (médiane 18 min), contre 25 min pour un niveau sans fin du même palier. Plaques du village : 5 à 60 min ; niveaux du village : 24 à 49 min ; lotissements : 29 à 49 min.
+- Le joueur qui ignore le village et l'apparence ne garde que **7 à 13 %** de la recette du joueur normal après 6 h. La beauté et le village restent donc toujours rentables.
+- Limite : 6 plaques (secours, fontaine, sapin, kiosque, lampadaires, igloo 2) n'ont aucun effet de recette dans le modèle validé. Elles ne sont pas comptées dans la rentabilité.

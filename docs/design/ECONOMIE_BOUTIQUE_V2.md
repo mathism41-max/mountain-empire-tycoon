@@ -1,6 +1,6 @@
 # Économie de la boutique V2 : coffres, éclats, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (v2 : 7 raretés de DEC-091) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 56/56 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 56/56 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
 
 Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0 de `docs/gemini/PLAN_INTEGRATION_V2.md`). Cadre : **DEC-089** (coffres en argent du jeu, jamais en Robux pour l'instant ; chances affichées ; doublons → éclats → objet choisi ; skis avant les courses), **DEC-090** (quêtes du jour sans argent, ×2 à pied gardé), **DEC-091** (7 raretés : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited ; Limited = objets d'événements seulement, sans compte à rebours ; coffre le plus cher = « coffre de l'aurore »), D11 (aucun bonus ni multiplicateur vendu, primes minoritaires, plafond 35 %), DEC-009 (cosmétique seulement), **DEC-087** (une variante garde exactement la beauté de l'objet gratuit), DEC-043 (rythme constant), DEC-065 (sauvegarde 24 Ko), Audit « Boutique et fidélisation » (règles des coffres). Sources narratives : `docs/narrative/QUETES_V2.md`, `docs/narrative/CLIENTS_VIP_V2.md`.
 
@@ -460,3 +460,27 @@ Points 1 à 3 de la v1 : **tranchés** (DEC-090 : quêtes du jour sans argent, �
 1. **Limited** : 2 objets par événement (Noël, carnaval), gagnés en jouant (45 et 150 minutes de revenu pendant 14 jours au moins), jamais réédités, sans page d'album ; la date de fin peut être écrite une fois dans le journal, sans décompte. **Recommandation : oui.**
 2. **Commun à 500 €** (fusion de Basique 300 € et Commun 800 €), 54 objets de coffre (9 par catégorie). **Recommandation : oui.**
 3. **Refonte de l'économie à l'étude** (multiplicateur global, boosts) : les prix de ce document sont en minutes de revenu, donc un multiplicateur global se reporte en relançant la simulation. Les boosts payants n'y sont pas simulés (D11 en vigueur).
+
+## 15. Courbe B (DEC-093, étape 2) : prix par palier de renommée
+
+Source : `ARGENT_QUI_ACCELERE.md` §20. Valeurs dans `Config/EconomyRenown.luau` (`ShopMinutes`, `Tiers[p].refStartCents`, `questRefCapCents`). **Enabled = false** : les prix de `EconomyShop` ci-dessus restent ceux du palier 0 (`Provisional = true` inchangé).
+
+Règle : prix = minutes de recette du §2.2 et du §3.1 × revenu de début du palier du joueur, arrondi à 2 chiffres significatifs. La collection reste un objectif à chaque palier, et un coffre vaut toujours le même temps de jeu.
+
+| Palier | Pin | Alpin | Sommet | Aurore | Commun | Rare | Épique | Légendaire | Mythique |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | prix actuels | | | | | | | | |
+| 1 | 250 € | 350 € | 640 € | 900 € | 250 € | 1,2 k € | 3,7 k € | 9,9 k € | 25 k € |
+| 2 | 2,5 k € | 3,5 k € | 6,4 k € | 9 k € | 2,5 k € | 12 k € | 37 k € | 99 k € | 250 k € |
+| 3 | 21 k € | 29 k € | 53 k € | 75 k € | 21 k € | 100 k € | 310 k € | 820 k € | 2,1 M € |
+| 4 | 170 k € | 230 k € | 420 k € | 600 k € | 170 k € | 830 k € | 2,5 M € | 6,6 M € | 16 M € |
+| 5 | 1,2 M € | 1,7 M € | 3,2 M € | 4,5 M € | 1,2 M € | 6,2 M € | 19 M € | 50 M € | 120 M € |
+| 6 | 8,3 M € | 12 M € | 21 M € | 30 M € | 8,3 M € | 41 M € | 120 M € | 330 M € | 820 M € |
+| 7 | 50 M € | 70 M € | 130 M € | 180 M € | 50 M € | 250 M € | 740 M € | 2 Md € | 5 Md € |
+| 8 | 420 M € | 580 M € | 1,1 Md € | 1,5 Md € | 420 M € | 2,1 Md € | 6,2 Md € | 16 Md € | 41 Md € |
+| 9 | 3,7 Md € | 5,2 Md € | 9,5 Md € | 14 Md € | 3,7 Md € | 19 Md € | 56 Md € | 150 Md € | 370 Md € |
+| 10 | 15 Md € | 21 Md € | 38 Md € | 54 Md € | 15 Md € | 74 Md € | 220 Md € | 590 Md € | 1,5 Bn € |
+
+- **Quêtes** (§4) : objectifs en minutes de revenu (QH11 : 200 min) plafonnés par `Tiers[p].questRefCapCents` = 1,5 × revenu de fin du palier. Cette valeur remplace `RefCapPerLevelCents × niveau`. Les primes fixes en euros sont multipliées par `TierScale[p]`.
+- **Visiteurs légendaires** (§6) : primes fixes × `TierScale[p]`. Les primes en minutes suivent la recette.
+- **Part des primes D11 (§5)** : elle reste calculée en minutes de recette. Elle ne change donc pas, puisque les deux suivent la même échelle. Le nouveau simulateur ne l'a **pas** re-vérifiée : à faire quand le Lead branchera la couche B.
