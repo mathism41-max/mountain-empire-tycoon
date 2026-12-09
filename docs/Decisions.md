@@ -763,3 +763,10 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - Quartiers des paliers 6 à 10 : Les Sorbiers, Les Balcons, Les Myrtilles, Le Quartier du train, Le Pré d'Émile.
   - Annonce d'un quartier : « <quartier> s'éveille(nt) : +{pct} % de visiteurs ! ».
   - Trois lieux d'histoire deviennent des points fixes, sans décor dans aucun plan : les empreintes du chapitre 2, les 6 pierres du flocon du chapitre 5 et le vieux garage des dameuses du chapitre 7.
+- DEC-097, point 29 (2026-12-09, choix réversibles du Studio Director après la relecture QA `docs/reports/security-collection-v6-2026-12-09.md`) :
+  - **m9** : une course en cours ne coupe les boules de neige que pour les coureurs, qui n'en lancent pas et n'en reçoivent pas. Les autres joueurs du serveur continuent de jouer normalement.
+  - **m3** : l'annonce d'un objet diamant part au moment où son numéro est attribué, même si c'est à la session suivante, avec « n° X » dans le texte. Une seule annonce par objet.
+  - **M1 à M3** : à faire avant d'allumer Chests, Bag ou tout code qui écrit dans la collection :
+    - passer au schéma v19 ;
+    - sauvegarder la longueur de l'ordre figé, et refuser de charger un profil dont l'ordre est plus long que celui du serveur ;
+    - figer tout l'ordre dans un test : on ne peut qu'ajouter des objets à la fin.
