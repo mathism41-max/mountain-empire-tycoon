@@ -550,3 +550,6 @@ On crée beaucoup de kits d'assets réutilisables, puis on les réutilise et on 
 2. Téléchargement des ressources CC0 listées dans `docs/reports/import-kit-village-2026-12-09.md` (Poly Haven enduit et toit, Kenney Holiday et Furniture, Quaternius Medieval Village, accessoires scannés Poly Haven), selon DEC-083.
 3. Dameuse améliorable, `docs/design/DAMEUSE_AMELIORABLE.md` §11, recommandations 1, 2, 3 et 5 retenues : lame large = neige damée qui tient plus longtemps ; régulateur et enchaînement ; améliorations ouvertes au fil des niveaux ; Lina apprend l'enchaînement dans la mission de damage. Point 4 (remontées arrêtées pendant le damage) : mesurer en Play d'abord.
 Les specs BEAUTE_QUI_RAPPORTE et VILLAGE_NIVEAUX ne sont pas couvertes par ce « oui » : elles restent en attente.
+
+## DEC-086 — Import du kit dameuse, des accessoires de rue et de leurs textures (2026-12-09, créateur)
+« Oui » du créateur (2026-12-09 06:14 UTC) : import dans le place de test des 12 FBX de `docs/reports/import-groomer-kit-2026-12-09.md`, des 9 FBX de `docs/reports/import-kit-village-props-2026-12-09.md` et de leurs 13 images (atlas des accessoires, enduit, planches de toit, `groom_tracks`).
