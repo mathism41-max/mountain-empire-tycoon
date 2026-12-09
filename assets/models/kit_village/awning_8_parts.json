@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitV_Awning_8",
+ "triangles": 324,
+ "parts": {
+  "MET_KitV_Awning_8_Anchor": 8,
+  "MET_KitV_Awning_8_FabricCream": 112,
+  "MET_KitV_Awning_8_Iron": 48,
+  "MET_KitV_Awning_8_Snow": 44,
+  "MET_KitV_Awning_8_Stripe": 112
+ },
+ "size_studio": [
+  8.0,
+  2.67,
+  8.12
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   2.516,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

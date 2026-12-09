@@ -1,0 +1,28 @@
+{
+ "name": "MET_KitV_Lamp_Wall",
+ "triangles": 122,
+ "parts": {
+  "MET_KitV_Lamp_Wall_Anchor": 8,
+  "MET_KitV_Lamp_Wall_Iron": 102,
+  "MET_KitV_Lamp_Wall_Light": 12
+ },
+ "size_studio": [
+  0.69,
+  1.95,
+  2.79
+ ],
+ "markers": {
+  "Light_1": [
+   0.0,
+   0.55,
+   -1.05
+  ],
+  "Mount": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,23 @@
+{
+ "name": "MET_KitV_Plinth_Look1_Corner",
+ "triangles": 32,
+ "parts": {
+  "MET_KitV_Plinth_Look1_Corner_Anchor": 8,
+  "MET_KitV_Plinth_Look1_Corner_BlockStone": 12,
+  "MET_KitV_Plinth_Look1_Corner_Snow": 12
+ },
+ "size_studio": [
+  2.0,
+  1.68,
+  2.0
+ ],
+ "markers": {
+  "Corner": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

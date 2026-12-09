@@ -1,0 +1,16 @@
+{
+ "name": "MET_KitV_Shutters_A",
+ "triangles": 104,
+ "parts": {
+  "MET_KitV_Shutters_A_Anchor": 8,
+  "MET_KitV_Shutters_A_Timber": 96
+ },
+ "size_studio": [
+  6.68,
+  8.05,
+  0.88
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

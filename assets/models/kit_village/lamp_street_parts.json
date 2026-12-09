@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Lamp_Street",
+ "triangles": 296,
+ "parts": {
+  "MET_KitV_Lamp_Street_Anchor": 8,
+  "MET_KitV_Lamp_Street_Iron": 270,
+  "MET_KitV_Lamp_Street_Light": 12,
+  "MET_KitV_Lamp_Street_Snow": 6
+ },
+ "size_studio": [
+  2.01,
+  11.96,
+  1.24
+ ],
+ "markers": {
+  "Light_1": [
+   0.0,
+   10.5,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Pole"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,33 @@
+{
+ "name": "MET_KitV_House_A_Look1",
+ "triangles": 1128,
+ "parts": {
+  "MET_KitV_House_A_Look1_Anchor": 8,
+  "MET_KitV_House_A_Look1_BlockDark": 348,
+  "MET_KitV_House_A_Look1_BlockLight": 48,
+  "MET_KitV_House_A_Look1_BlockStone": 300,
+  "MET_KitV_House_A_Look1_BlockTimber": 60,
+  "MET_KitV_House_A_Look1_GlassDark": 60,
+  "MET_KitV_House_A_Look1_Snow": 264,
+  "MET_KitV_House_A_Look1_SnowShade": 40
+ },
+ "size_studio": [
+  27.0,
+  14.6,
+  22.0
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   0.0,
+   -11.4
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Step_1",
+  "Step_2",
+  "Step_3"
+ ],
+ "date": "2026-12-09"
+}

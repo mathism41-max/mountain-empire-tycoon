@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitV_Roof_LeanTo_8",
+ "triangles": 140,
+ "parts": {
+  "MET_KitV_Roof_LeanTo_8_Anchor": 8,
+  "MET_KitV_Roof_LeanTo_8_Snow": 40,
+  "MET_KitV_Roof_LeanTo_8_SnowShade": 32,
+  "MET_KitV_Roof_LeanTo_8_Timber": 48,
+  "MET_KitV_Roof_LeanTo_8_WoodDark": 12
+ },
+ "size_studio": [
+  7.99,
+  4.43,
+  14.46
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   3.475,
+   0.0
+  ],
+  "PostTop_L": [
+   -3.6,
+   0.491,
+   -6.0
+  ],
+  "PostTop_R": [
+   3.6,
+   0.491,
+   -6.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

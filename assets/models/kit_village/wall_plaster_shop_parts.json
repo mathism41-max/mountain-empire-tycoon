@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitV_Wall_Plaster_Shop",
+ "triangles": 176,
+ "parts": {
+  "MET_KitV_Wall_Plaster_Shop_Anchor": 8,
+  "MET_KitV_Wall_Plaster_Shop_Plaster": 48,
+  "MET_KitV_Wall_Plaster_Shop_Timber": 120
+ },
+ "size_studio": [
+  7.99,
+  10.0,
+  2.0
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Wall"
+ ],
+ "date": "2026-12-09"
+}

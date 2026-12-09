@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -479,3 +479,44 @@ Générés, exportés et relus dans Blender ; **pas encore importés**. Script `
 - **Signatures** : levier rouge et gyrophare `MET_Tree_RushLever`, gyrophare seul `MET_Tree_Beacon`, lampadaire de piste `MET_Tree_PisteLamp` (mât de bois, projecteur), cloche du guichet `MET_Tree_CounterBell` (bronze, corde). Pièces mobiles en groupes nommés (`Lever`, `Beacon`, `Bell`, `Head`, `Fan`) avec leurs repères d'axe.
 - **Accessoires** : kiosque de l'office du tourisme (bois, toit en pavillon, drapeau rouge à montagne blanche), 2 bornes de forfaits habillées de bois (écrans Neon bleu clair), ardoise vierge du plat du jour (texte en SurfaceGui), chaudron de vin chaud (trépied, braises, guirlande), canon à neige **version bois de la planche 111** (tour, tonneau cerclé, hélice), table d'orientation (pilier de pierre, plateau de laiton incliné).
 - Nouvelles clés (couleur et matière posées par la finition, table `EXTRA`) : `CarBlue` #2C5AA0 SmoothPlastic, `Screen` #8FD3F5 Neon, `Chalk` #2E3833 SmoothPlastic, `Brass` #B08D57 Metal, `Fire` #FF8A3A Neon.
+
+## 35. Kit village n° 1 : pièces modulaires (DEC-084, 2026-12-09)
+Premier kit réutilisable (priorité du créateur : agrandir et améliorer le village). Généré, exporté et relu dans Blender ; **pas encore importé**. Script `tools/blender/model_kit_village.py` (régénérable, rien à la main), sorties `assets/models/kit_village/` (86 FBX, `recipes.json`, `kit_summary.json`), source `assets/blender/kit_village/kit_village.blend`, fiche `docs/reports/import-kit-village-2026-12-09.md`, finition `tools/blender/finish_kit_village_studio.luau`. Planches : `kit_village_pieces.png` (80 pièces étiquetées, avatar de 5 studs), `kit_village_houses.png` (assemblages), `kit_village_street.png` (rue composée avec le kit). Inspirations : planches 43 (kit de façade), 81 (maisons en rondins, pierre, colombages), 112 (palier 1) ; rien de copié.
+
+### 35.1 Grille commune (règle de tous les kits de bâtiments à venir)
+| Règle | Valeur |
+|---|---|
+| Module horizontal | **4 studs** : murs de 8 (plein, fenêtre, porte, vitrine) et de 4 (plein) |
+| Étage | **10 studs** ; mur épais de 1 stud |
+| Socle de pierre | **1,5 stud** = seuil des portes = dessus des terrasses (`Deck_*`) = haut des marches (`Steps_Stone`) |
+| Ouvertures (dans un mur de 8) | fenêtre 3 × 4,5 (de 3,5 à 8) ; porte 4 × 7,5 ; vitrine 6 × 6,5 (de 1,5 à 8) |
+| Toits | pente 35°, débords 1,5, neige 0,6 ; portées 16 et 24 ; tronçons de 8 et 4 ; **haut des murs = pivot du toit + 2,05** (place des glaçons sous l'égout) |
+| Pivot | **le point d'accroche** : bas de la pièce, au milieu, dans le plan de la face extérieure du mur (extérieur = LookVector, −Z Roblox) ; **une fenêtre, des volets, une porte, une jardinière se posent au même CFrame que leur mur** ; angles : coin extérieur ; toits : plan du mur, faîtage le long du LookVector ; mobilier : centre au sol |
+| Points d'accroche nommés | Attachments `Snap_L`, `Snap_R`, `Snap_Up`, `WallTop`, `Ridge`, `Floor`, `Top`, `Bottom`, `Seat`, `Sign`, `Light_*`, `Fire_1`, `Smoke_1`, `Glow` |
+| Budgets mesurés | pièces **20 à 364 triangles** (moyenne 145, 80 pièces, 11 625 au total) ; maisons A 5 766, B 5 878, C 9 484 ; palier 1 de A 1 128 ; modules d'étage 4 098 et 4 484 |
+
+Le pivot est forcé par 2 micro-tétraèdres `_Anchor` (boîte symétrique) : `FinishImport` retombe exactement sur l'origine du script.
+
+### 35.2 Contenu
+- **Murs** : bois (bardage `WoodDark`, lisses `Timber`), pierre (`Stone`, linteau de bois), crépi à colombages (`Plaster` + `Timber`) × plein 8, plein 4, fenêtre, porte ; vitrines bois et crépi. **Angles** : poteau de bois, pierres de taille alternées. **Socle** 8, 4 et angle ; **bandeau d'étage** 8 et 4.
+- **Ouvertures** : fenêtre à croisillon (appui et linteau enneigés), vitrine (tablette), volets ouverts (`Timber`, recolorables), porte en planches, porte vitrée (boutique ou porte-fenêtre), jardinière à petits sapins.
+- **Toits** : deux pans (portées 16 et 24, tronçons 8 et 4, bouts à rives et pannes apparentes), croupe (portée 16), appentis, toit vitré de véranda ; pignons bois et crépi ; cheminée de pierre, conduit de poêle.
+- **Extérieurs** : marches de pierre, escalier de bois (sol → étage), balcon 8 × 4 sur consoles, garde-corps à balustres découpés 8 et 4, planchers de terrasse 4 × 4 et 8 × 4, pilotis, poteau de porche ; clôture à lisses, palissade, portillon, pilier de pierre ; enseignes **vierges** (murale, potence à 2 faces, éclairée) ; lampadaire de rue, lanterne murale ; table, chaise, banc, parasol, brasero (braises `Fire` en Neon), plaid, guirlande ; auvent rayé ; véranda (poteau, panneau vitré, toit vitré) ; pile de bûches.
+- **Palier 1 (DEC-077)** : murs plein 8 et 4, fenêtre et porte découpées au carré, angle, socle, dalle de toit à gradin enneigée, en clés `Block*`.
+- **Assemblages d'exemple, faits uniquement de pièces du kit** (fusionnés par matière, 8 à 14 MeshParts) : maison A (bois, pignon sur rue, terrasse à garde-corps), maison B (pierre, faîtage parallèle à la rue, volets vert sapin, bûcher en appentis), maison C (colombages, 2 étages, croupes, balcon, volets sang-de-bœuf, escalier sur palier), maison A au palier 1, **modules d'étage** 20 × 16 et 24 × 16 (VILLAGE_NIVEAUX §5, proposition non validée : à poser sur un rez existant, le code cache l'ancien toit).
+
+### 35.3 Nouvelles clés de palette (couleur et matière posées par la finition, table `EXTRA`)
+| Clé | Couleur | Matière | Usage |
+|---|---|---|---|
+| `Stripe` | #C8282E (défaut) | Fabric | toile rayée des auvents et parasols ; **couleur posée par le code** : rouge #C8282E, vert sapin #3C6B4E ou bleu nuit #2B3A55 |
+| `Pane` | #CFE3F0 | Glass | vitrage clair de véranda, transparence 0,45 |
+| `Oxblood` | #7B3328 | Wood | bois peint sang-de-bœuf (volets) |
+| `PaintFir` | #3C6B4E | Wood | bois peint vert sapin (volets) ; déjà dans `met_kit.PALETTE`, repris dans `EXTRA` |
+| `Fire` | #FF8A3A | Neon | braises des braseros |
+| `BlockDark` / `BlockLight` / `BlockTimber` / `BlockStone` | #6B4528 / #8A5A34 / #4A3020 / #8C8C88 | SmoothPlastic | palier 1 « blocs » (DEC-077) |
+
+### 35.4 Règles d'usage
+- **Village : bâtiments fusionnés** (une recette `Rec` du script = un modèle, une MeshPart par matière) ; le même bâtiment posé plusieurs fois partage ses maillages. L'assemblage par clones dans Studio (`recipes.json`) sert aux essais : 100 à 500 instances par maison.
+- Recolorer sans nouveau maillage : `Timber`, `Plaster`, `Concrete`, `Stripe`, `FabricCream`, `Block*`. Les pièces texturées gardent la couleur de leur image (teinte par `SurfaceAppearance.Color`, non vérifiée).
+- Règle PS5 du village (`VILLAGE.md` §9, 2 500 à 5 500 triangles par bâtiment) : tenue à peu près par A et B ; C (2 étages, escalier) la dépasse mais reste sous le plafond du §23.
+- Kits suivants proposés : intérieurs visibles, étals et présentoirs, kit des pistes (portique en 3 paliers, poteaux et cordons, DEC-078), kit de forêt.

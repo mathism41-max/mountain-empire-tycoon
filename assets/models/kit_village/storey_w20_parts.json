@@ -1,0 +1,44 @@
+{
+ "name": "MET_KitV_Storey_W20",
+ "triangles": 4098,
+ "parts": {
+  "MET_KitV_Storey_W20_Anchor": 8,
+  "MET_KitV_Storey_W20_Concrete": 72,
+  "MET_KitV_Storey_W20_Fir": 30,
+  "MET_KitV_Storey_W20_Glass": 84,
+  "MET_KitV_Storey_W20_Iron": 174,
+  "MET_KitV_Storey_W20_Snow": 1158,
+  "MET_KitV_Storey_W20_SnowShade": 156,
+  "MET_KitV_Storey_W20_Timber": 1028,
+  "MET_KitV_Storey_W20_WoodDark": 404,
+  "MET_KitV_Storey_W20_WoodLight": 984
+ },
+ "size_studio": [
+  23.5,
+  20.42,
+  24.48
+ ],
+ "markers": {
+  "Base": [
+   0.0,
+   2.0,
+   0.0
+  ],
+  "Balcony": [
+   2.0,
+   2.0,
+   -10.0
+  ],
+  "Smoke_1": [
+   -5.0,
+   19.6,
+   3.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Balcony",
+  "BalconyRail"
+ ],
+ "date": "2026-12-09"
+}

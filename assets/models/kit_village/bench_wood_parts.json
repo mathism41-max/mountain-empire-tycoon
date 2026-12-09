@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitV_Bench_Wood",
+ "triangles": 202,
+ "parts": {
+  "MET_KitV_Bench_Wood_Anchor": 8,
+  "MET_KitV_Bench_Wood_Iron": 90,
+  "MET_KitV_Bench_Wood_Snow": 44,
+  "MET_KitV_Bench_Wood_WoodLight": 60
+ },
+ "size_studio": [
+  5.6,
+  3.42,
+  2.26
+ ],
+ "markers": {
+  "Seat_1": [
+   -1.2,
+   1.75,
+   0.2
+  ],
+  "Seat_2": [
+   1.2,
+   1.75,
+   0.2
+  ]
+ },
+ "colliders": [
+  "Seat"
+ ],
+ "date": "2026-12-09"
+}

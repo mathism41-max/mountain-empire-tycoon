@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitV_Fence_Gate_4",
+ "triangles": 292,
+ "parts": {
+  "MET_KitV_Fence_Gate_4_Anchor": 8,
+  "MET_KitV_Fence_Gate_4_Iron": 36,
+  "MET_KitV_Fence_Gate_4_Snow": 40,
+  "MET_KitV_Fence_Gate_4_Timber": 144,
+  "MET_KitV_Fence_Gate_4_WoodLight": 64
+ },
+ "size_studio": [
+  4.6,
+  4.28,
+  0.72
+ ],
+ "markers": {
+  "Snap_L": [
+   -2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   3.8,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Gate"
+ ],
+ "date": "2026-12-09"
+}

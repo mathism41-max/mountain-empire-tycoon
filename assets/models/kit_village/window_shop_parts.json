@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitV_Window_Shop",
+ "triangles": 208,
+ "parts": {
+  "MET_KitV_Window_Shop_Anchor": 8,
+  "MET_KitV_Window_Shop_Concrete": 12,
+  "MET_KitV_Window_Shop_Glass": 12,
+  "MET_KitV_Window_Shop_Snow": 56,
+  "MET_KitV_Window_Shop_Timber": 24,
+  "MET_KitV_Window_Shop_WoodLight": 96
+ },
+ "size_studio": [
+  7.2,
+  8.8,
+  1.9
+ ],
+ "markers": {
+  "Glow": [
+   0.0,
+   4.75,
+   0.5
+  ],
+  "Display": [
+   0.0,
+   1.85,
+   0.8
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

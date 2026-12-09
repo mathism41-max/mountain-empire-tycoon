@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitV_Balcony_8",
+ "triangles": 168,
+ "parts": {
+  "MET_KitV_Balcony_8_Anchor": 8,
+  "MET_KitV_Balcony_8_SnowShade": 44,
+  "MET_KitV_Balcony_8_Timber": 68,
+  "MET_KitV_Balcony_8_WoodLight": 48
+ },
+ "size_studio": [
+  7.99,
+  2.15,
+  8.0
+ ],
+ "markers": {
+  "Floor": [
+   0.0,
+   2.0,
+   -2.0
+  ],
+  "Rail_Front": [
+   0.0,
+   2.0,
+   -3.75
+  ],
+  "Rail_L": [
+   -3.75,
+   2.0,
+   -2.0
+  ],
+  "Rail_R": [
+   3.75,
+   2.0,
+   -2.0
+  ]
+ },
+ "colliders": [
+  "Deck"
+ ],
+ "date": "2026-12-09"
+}

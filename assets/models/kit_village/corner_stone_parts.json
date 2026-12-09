@@ -1,0 +1,28 @@
+{
+ "name": "MET_KitV_Corner_Stone",
+ "triangles": 240,
+ "parts": {
+  "MET_KitV_Corner_Stone_Anchor": 8,
+  "MET_KitV_Corner_Stone_Concrete": 220,
+  "MET_KitV_Corner_Stone_Stone": 12
+ },
+ "size_studio": [
+  4.4,
+  10.0,
+  4.4
+ ],
+ "markers": {
+  "Corner": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

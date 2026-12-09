@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitV_Steps_Stone",
+ "triangles": 180,
+ "parts": {
+  "MET_KitV_Steps_Stone_Anchor": 8,
+  "MET_KitV_Steps_Stone_Concrete": 132,
+  "MET_KitV_Steps_Stone_SnowShade": 40
+ },
+ "size_studio": [
+  5.28,
+  1.5,
+  6.0
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   1.5,
+   -0.5
+  ],
+  "Bottom": [
+   0.0,
+   0.0,
+   -3.4
+  ]
+ },
+ "colliders": [
+  "Step_1",
+  "Step_2",
+  "Step_3"
+ ],
+ "date": "2026-12-09"
+}

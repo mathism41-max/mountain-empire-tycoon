@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitV_Stairs_Wood",
+ "triangles": 332,
+ "parts": {
+  "MET_KitV_Stairs_Wood_Anchor": 8,
+  "MET_KitV_Stairs_Wood_Concrete": 44,
+  "MET_KitV_Stairs_Wood_SnowShade": 20,
+  "MET_KitV_Stairs_Wood_Timber": 68,
+  "MET_KitV_Stairs_Wood_WoodLight": 192
+ },
+ "size_studio": [
+  17.77,
+  14.92,
+  5.79
+ ],
+ "markers": {
+  "Bottom": [
+   -8.1,
+   0.25,
+   0.0
+  ],
+  "Top": [
+   7.5,
+   11.5,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Ramp"
+ ],
+ "date": "2026-12-09"
+}

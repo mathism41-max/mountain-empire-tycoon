@@ -1,0 +1,74 @@
+{
+ "name": "MET_KitV_House_C",
+ "triangles": 9484,
+ "parts": {
+  "MET_KitV_House_C_Anchor": 8,
+  "MET_KitV_House_C_Concrete": 532,
+  "MET_KitV_House_C_Fir": 60,
+  "MET_KitV_House_C_Glass": 144,
+  "MET_KitV_House_C_Iron": 342,
+  "MET_KitV_House_C_Light": 12,
+  "MET_KitV_House_C_Oxblood": 768,
+  "MET_KitV_House_C_Plaster": 630,
+  "MET_KitV_House_C_Snow": 1652,
+  "MET_KitV_House_C_SnowShade": 312,
+  "MET_KitV_House_C_Stone": 276,
+  "MET_KitV_House_C_Timber": 2912,
+  "MET_KitV_House_C_WoodDark": 48,
+  "MET_KitV_House_C_WoodLight": 1788
+ },
+ "size_studio": [
+  33.28,
+  30.65,
+  28.77
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   0.0,
+   -11.4
+  ],
+  "Door_2": [
+   -14.4,
+   11.5,
+   -4.0
+  ],
+  "Stairs_Bottom": [
+   -14.4,
+   0.0,
+   13.6
+  ],
+  "Balcony": [
+   0.0,
+   11.5,
+   -10.0
+  ],
+  "Smoke_1": [
+   2.0,
+   29.9,
+   3.0
+  ],
+  "Lights_1": [
+   3.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Balcony",
+  "BalconyRail",
+  "Landing",
+  "LandingRail_W",
+  "LandingRail_N",
+  "StairRamp",
+  "Stilt_WS",
+  "Stilt_WN",
+  "Stilt_ES",
+  "Stilt_EN",
+  "Step_1",
+  "Step_2",
+  "Step_3"
+ ],
+ "date": "2026-12-09"
+}

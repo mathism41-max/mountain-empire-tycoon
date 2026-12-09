@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitV_Woodpile_4",
+ "triangles": 256,
+ "parts": {
+  "MET_KitV_Woodpile_4_Anchor": 8,
+  "MET_KitV_Woodpile_4_Bark": 180,
+  "MET_KitV_Woodpile_4_Snow": 44,
+  "MET_KitV_Woodpile_4_Timber": 24
+ },
+ "size_studio": [
+  4.54,
+  2.0,
+  2.46
+ ],
+ "markers": {},
+ "colliders": [
+  "Pile"
+ ],
+ "date": "2026-12-09"
+}

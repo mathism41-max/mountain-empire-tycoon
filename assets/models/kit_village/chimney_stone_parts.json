@@ -1,0 +1,24 @@
+{
+ "name": "MET_KitV_Chimney_Stone",
+ "triangles": 144,
+ "parts": {
+  "MET_KitV_Chimney_Stone_Anchor": 8,
+  "MET_KitV_Chimney_Stone_Concrete": 80,
+  "MET_KitV_Chimney_Stone_Snow": 44,
+  "MET_KitV_Chimney_Stone_Stone": 12
+ },
+ "size_studio": [
+  2.8,
+  9.15,
+  2.8
+ ],
+ "markers": {
+  "Smoke_1": [
+   0.0,
+   8.4,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

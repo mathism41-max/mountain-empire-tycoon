@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitV_Post_Timber",
+ "triangles": 120,
+ "parts": {
+  "MET_KitV_Post_Timber_Anchor": 8,
+  "MET_KitV_Post_Timber_Stone": 44,
+  "MET_KitV_Post_Timber_Timber": 68
+ },
+ "size_studio": [
+  3.64,
+  8.04,
+  1.2
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   8.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

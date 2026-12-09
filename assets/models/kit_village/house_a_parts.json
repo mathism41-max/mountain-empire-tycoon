@@ -1,0 +1,50 @@
+{
+ "name": "MET_KitV_House_A",
+ "triangles": 5766,
+ "parts": {
+  "MET_KitV_House_A_Anchor": 8,
+  "MET_KitV_House_A_Concrete": 464,
+  "MET_KitV_House_A_Fir": 60,
+  "MET_KitV_House_A_Glass": 96,
+  "MET_KitV_House_A_Iron": 210,
+  "MET_KitV_House_A_Light": 12,
+  "MET_KitV_House_A_Snow": 1264,
+  "MET_KitV_House_A_SnowShade": 136,
+  "MET_KitV_House_A_Stone": 396,
+  "MET_KitV_House_A_Timber": 1176,
+  "MET_KitV_House_A_WoodDark": 420,
+  "MET_KitV_House_A_WoodLight": 1524
+ },
+ "size_studio": [
+  30.0,
+  21.55,
+  26.08
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   1.5,
+   -9.2
+  ],
+  "Smoke_1": [
+   5.0,
+   19.9,
+   3.0
+  ],
+  "Lights_1": [
+   3.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Porch",
+  "PorchRail",
+  "PorchRail_L",
+  "Step_1",
+  "Step_2",
+  "Step_3"
+ ],
+ "date": "2026-12-09"
+}

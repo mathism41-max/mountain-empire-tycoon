@@ -1,0 +1,28 @@
+{
+ "name": "MET_KitV_Garland_8",
+ "triangles": 236,
+ "parts": {
+  "MET_KitV_Garland_8_Anchor": 8,
+  "MET_KitV_Garland_8_Garland_Light": 96,
+  "MET_KitV_Garland_8_Iron": 132
+ },
+ "size_studio": [
+  8.16,
+  1.75,
+  0.37
+ ],
+ "markers": {
+  "Hook_L": [
+   -4.0,
+   1.6,
+   0.0
+  ],
+  "Hook_R": [
+   4.0,
+   1.6,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

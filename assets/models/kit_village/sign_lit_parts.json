@@ -1,0 +1,36 @@
+{
+ "name": "MET_KitV_Sign_Lit",
+ "triangles": 284,
+ "parts": {
+  "MET_KitV_Sign_Lit_Anchor": 8,
+  "MET_KitV_Sign_Lit_Iron": 100,
+  "MET_KitV_Sign_Lit_Light": 40,
+  "MET_KitV_Sign_Lit_Sign_WoodLight": 44,
+  "MET_KitV_Sign_Lit_Snow": 44,
+  "MET_KitV_Sign_Lit_Timber": 48
+ },
+ "size_studio": [
+  7.32,
+  3.0,
+  3.74
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   1.0,
+   -0.325
+  ],
+  "Light_1": [
+   -2.2,
+   2.2,
+   -1.45
+  ],
+  "Light_2": [
+   2.2,
+   2.2,
+   -1.45
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

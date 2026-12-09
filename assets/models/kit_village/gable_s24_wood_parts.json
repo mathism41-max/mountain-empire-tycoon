@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitV_Gable_S24_Wood",
+ "triangles": 156,
+ "parts": {
+  "MET_KitV_Gable_S24_Wood_Anchor": 8,
+  "MET_KitV_Gable_S24_Wood_Concrete": 12,
+  "MET_KitV_Gable_S24_Wood_Glass": 12,
+  "MET_KitV_Gable_S24_Wood_Snow": 44,
+  "MET_KitV_Gable_S24_Wood_Timber": 36,
+  "MET_KitV_Gable_S24_Wood_WoodDark": 8,
+  "MET_KitV_Gable_S24_Wood_WoodLight": 36
+ },
+ "size_studio": [
+  23.99,
+  8.75,
+  2.0
+ ],
+ "markers": {
+  "Snap_Base": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Glow": [
+   0.0,
+   3.0,
+   -0.2
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

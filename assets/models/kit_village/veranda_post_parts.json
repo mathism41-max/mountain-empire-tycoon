@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitV_Veranda_Post",
+ "triangles": 96,
+ "parts": {
+  "MET_KitV_Veranda_Post_Anchor": 8,
+  "MET_KitV_Veranda_Post_Stone": 44,
+  "MET_KitV_Veranda_Post_Timber": 44
+ },
+ "size_studio": [
+  1.2,
+  10.0,
+  1.2
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

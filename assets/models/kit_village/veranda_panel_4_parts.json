@@ -1,0 +1,36 @@
+{
+ "name": "MET_KitV_Veranda_Panel_4",
+ "triangles": 104,
+ "parts": {
+  "MET_KitV_Veranda_Panel_4_Anchor": 8,
+  "MET_KitV_Veranda_Panel_4_Pane": 12,
+  "MET_KitV_Veranda_Panel_4_Timber": 48,
+  "MET_KitV_Veranda_Panel_4_WoodLight": 36
+ },
+ "size_studio": [
+  3.2,
+  10.0,
+  0.6
+ ],
+ "markers": {
+  "Snap_L": [
+   -2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Panel"
+ ],
+ "date": "2026-12-09"
+}

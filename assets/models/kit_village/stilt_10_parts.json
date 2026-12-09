@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Stilt_10",
+ "triangles": 44,
+ "parts": {
+  "MET_KitV_Stilt_10_Anchor": 8,
+  "MET_KitV_Stilt_10_Iron": 12,
+  "MET_KitV_Stilt_10_Stone": 12,
+  "MET_KitV_Stilt_10_Timber": 12
+ },
+ "size_studio": [
+  1.3,
+  10.0,
+  1.3
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Stilt"
+ ],
+ "date": "2026-12-09"
+}

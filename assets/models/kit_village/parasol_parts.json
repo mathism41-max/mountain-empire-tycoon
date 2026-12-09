@@ -1,0 +1,22 @@
+{
+ "name": "MET_KitV_Parasol",
+ "triangles": 86,
+ "parts": {
+  "MET_KitV_Parasol_Anchor": 8,
+  "MET_KitV_Parasol_FabricCream": 12,
+  "MET_KitV_Parasol_Iron": 20,
+  "MET_KitV_Parasol_Snow": 14,
+  "MET_KitV_Parasol_Stripe": 12,
+  "MET_KitV_Parasol_Timber": 20
+ },
+ "size_studio": [
+  6.28,
+  8.15,
+  6.28
+ ],
+ "markers": {},
+ "colliders": [
+  "Mast"
+ ],
+ "date": "2026-12-09"
+}

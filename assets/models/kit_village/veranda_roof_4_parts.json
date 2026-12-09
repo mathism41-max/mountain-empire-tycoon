@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitV_Veranda_Roof_4",
+ "triangles": 200,
+ "parts": {
+  "MET_KitV_Veranda_Roof_4_Anchor": 8,
+  "MET_KitV_Veranda_Roof_4_Pane": 12,
+  "MET_KitV_Veranda_Roof_4_Snow": 116,
+  "MET_KitV_Veranda_Roof_4_SnowShade": 16,
+  "MET_KitV_Veranda_Roof_4_Timber": 48
+ },
+ "size_studio": [
+  4.1,
+  3.14,
+  17.36
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   2.728,
+   0.0
+  ],
+  "FrontBeam": [
+   0.0,
+   0.55,
+   -8.2
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,36 @@
+{
+ "name": "MET_KitV_Plinth_8",
+ "triangles": 44,
+ "parts": {
+  "MET_KitV_Plinth_8_Anchor": 8,
+  "MET_KitV_Plinth_8_Concrete": 12,
+  "MET_KitV_Plinth_8_Snow": 12,
+  "MET_KitV_Plinth_8_Stone": 12
+ },
+ "size_studio": [
+  7.99,
+  1.66,
+  2.0
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   1.5,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Plinth"
+ ],
+ "date": "2026-12-09"
+}

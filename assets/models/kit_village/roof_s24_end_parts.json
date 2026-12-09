@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitV_Roof_S24_End",
+ "triangles": 208,
+ "parts": {
+  "MET_KitV_Roof_S24_End_Anchor": 8,
+  "MET_KitV_Roof_S24_End_Snow": 104,
+  "MET_KitV_Roof_S24_End_SnowShade": 16,
+  "MET_KitV_Roof_S24_End_Timber": 60,
+  "MET_KitV_Roof_S24_End_WoodDark": 20
+ },
+ "size_studio": [
+  27.9,
+  12.1,
+  3.5
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   2.05,
+   0.0
+  ],
+  "Ridge": [
+   0.0,
+   11.796,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
