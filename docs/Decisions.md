@@ -827,7 +827,7 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
 - **Ce qui ne change pas.** Les coffres ne sont jamais vendus en Robux (DEC-097 point 14). Une offre minutée affiche un temps réel et non un temps de jeu (étude de l'Université de Sydney sur les achats trompeurs sur Roblox).
 - **Retenu pour la boutique Robux (U6).**
   - Pass VIP : titre doré, tag de chat, belvédère VIP au sommet de la vallée.
-  - « Plus de place » : places de sac, emplacements de décor, 2e garage. À confirmer avec le créateur (« on changera de 3 choses »).
+  - « Plus de place » : places de sac, emplacements de décor, 2e garage. Confirmé par le créateur à 16:38 UTC.
   - Véhicules exclusifs, avec leurs habillages à débloquer par rareté.
   - Pack de bienvenue : une seule fois par joueur, 24 h en temps réel, avec le paquet « Bundles » de Roblox.
 - **Radio.** C'est un objet de coffre, et non un achat Robux. Quand on l'obtient, elle augmente ce que les clients paient dans la station. C'est le premier objet de coffre qui touche l'argent ; l'économie (game-economy-designer) fixe la valeur avec les simulateurs.
