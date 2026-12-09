@@ -1,6 +1,6 @@
 # Contenu de la V1 : école, bar d'altitude, cabane, hôtel, hors ligne, « Jouer seul »
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, services, sauvegarde, Remotes), ui-ux (plaques, fiches, carte de retour, bouton « Jouer seul »), art-blender-artist (modèles par étape), narrative-designer (chapitres 2 à 7, cinématiques de palier), qa-engineer (critères, abus du hors ligne, téléportation) · Dernière mise à jour : 2026-12-08 · Statut : **v0.2** — v0.1 **validée par le créateur (DEC-066)** ; ajout du **§3.10 Guide des Neiges, version simple** (DEC-066 point 5), PROPOSITION à valider (3 points en fin de §3.10)
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, services, sauvegarde, Remotes), ui-ux (plaques, fiches, carte de retour, bouton « Jouer seul »), art-blender-artist (modèles par étape), narrative-designer (chapitres 2 à 7, cinématiques de palier), qa-engineer (critères, abus du hors ligne, téléportation) · Dernière mise à jour : 2026-12-09 · Statut : **v0.3** (rééquilibrage de l'école niv. 2 après « Léa ×2 », §5.5 et §9) ; **v0.2** — v0.1 **validée par le créateur (DEC-066)** ; ajout du **§3.10 Guide des Neiges, version simple** (DEC-066 point 5), PROPOSITION à valider (3 points en fin de §3.10)
 
 Cadre : D1 (jouable seul, « Jouer seul » dès l'alpha), D2 (terrain fixe), D9 (chalets, avantages modestes, argent du jeu seulement), **D11** (l'argent vient des clients, aucun revenu « par seconde », boosts gratuits seulement, hors ligne plafonné), DEC-029 (choix de l'alpha), DEC-043 (rythme rapide et constant), DEC-047 (employés et cadeau du jour de la refonte), DEC-048 / DEC-051 (emplacements), DEC-056 / DEC-058 (paliers visuels, PNJ réalistes), DEC-059 (grand chalet ≈ 6 h), **DEC-060** (grands bâtiments en 2 ou 3 étapes, une plaque par étape ; « le côté satisfaisant du jeu est l'objectif principal »), DEC-062 / DEC-063 (village ≈ 2 h 56), **DEC-064** (améliorations rallongées, tout fini vers 6 h).
 Base reprise : `docs/design/PHASE4_ALPHA_SPEC.md` (validée DEC-029). Ce document **remet à jour ses chiffres** sur la courbe actuelle ; ce qu'il ne change pas reste valable (règles de sécurité, cabane visitable, « Jouer seul » §C1).
@@ -140,12 +140,13 @@ Règles communes à toutes les plaques V1 :
 
 | Bloc | Déblocage | Étape 1 | Étape 2 | Effet à la fin |
 |---|---|---|---|---|
-| **École niv. 2** | 30 000e client (≈ 5 h 29) et hôtel ouvert | « 2e tapis et jardin des neiges » **10 000 €** : 27 élèves/min (22 %), cours 10 € | « Club des moniteurs » **14 000 €** | **36 élèves/min** (25 %), cours **12 €** |
+| **École niv. 2** | 30 000e client (≈ 5 h 29) et hôtel ouvert | « 2e tapis et jardin des neiges » **10 000 €** : **20 élèves/min** (22 %), cours 10 € | « Club des moniteurs » **14 000 €** | **22 élèves/min** (25 %), cours **12,50 €** (v0.3 ; v0.2 : 27 puis 36 élèves, 12 €) |
 | **Hôtel niv. 2** | 40 000e client (≈ 6 h 34) et école niv. 2 finie | « Aile des suites » **24 000 €** : rien | « Spa et salon panoramique » **32 000 €** | **+20 suites à 450 €** (85 %) : +7 650 € par aube ; +3 % d'arrivées |
 
-- Moments (central) : école niv. 2 à 5 h 42 et 5 h 58 ; hôtel niv. 2 à 6 h 59 et 7 h 30. Rentabilité : 92 min et 147 min (contenu de fin : les améliorations sont finies à 6 h 25, il n'y a plus d'autre achat qui rapporte).
+- Moments (central) : école niv. 2 à 5 h 42 et 5 h 58 ; hôtel niv. 2 à 6 h 59 et 7 h 30. Rentabilité : 92 min et 147 min (v0.3 : 99 min et 146 min, §5.5) (contenu de fin : les améliorations sont finies à 6 h 25, il n'y a plus d'autre achat qui rapporte).
 - L'étape 1 de l'école niv. 2 sert tout de suite (même règle que l'école, point n° 1).
 - **Critères** : comme 3.2 et 3.5 avec ces valeurs ; l'hôtel niv. 2 paie 2 754 € + 7 650 € = 10 404 € par aube.
+  - [ ] (v0.3) École niv. 2, étape 1 : jamais plus de 20 élèves/min, cours de 10,00 € exactement ; étape 2 : jamais plus de 22 élèves/min, chaque élève crédite exactement 12,50 € (journal `Customer`).
 
 ### 3.7 Gains hors ligne (D11, DEC-029 point 5 : **repris sans écart**)
 - **Gain** = revenu de référence × taux × min(absence, plafond). Taux : **15 % + 5 % par poste d'employé embauché, au plus 25 %**. Plafond : **2 h** (**2 h 30** avec le grand chalet achevé, GRAND_CHALET §5). Rien sous **5 min** d'absence.
@@ -342,6 +343,35 @@ Résultat : TOUS LES CONTRÔLES PASSENT (24/24)
 ```
 Essais de mutation (même date) : primes × 2 → G3 échoue ; occupation jusqu'à 0,95 → G4 échoue (1,153) ; rattrapage 10 à 15 min → G5 échoue ; 3 flocons du joueur négligent à 2 h 25 → G2 échoue. L'attractivité du Guide ne change rien dans le modèle à 4 h (remontées saturées) : en jeu, elle sert aux joueurs qui ont agrandi leurs remontées, et une file plus longue fait baisser le critère Remontées (la note se régule seule).
 
+### 5.5 Rééquilibrage de l'école niv. 2 après « Léa ×2 » (v0.3, exécutée localement le 2026-12-09)
+**Cause.** Le commit a3084b0 (Léa 7,5 → 15 clients/min, Rapidité +0,15 → +0,25 par pastille, demande du créateur après son test PS5, **non remis en cause**) a fait sauter le goulot du guichet. Les élèves de l'école ne prennent pas les remontées : une fois le guichet libre, chaque élève de l'école niv. 2 est une recette en plus. Son gain est passé de **+262 à +655 €/min** ; la station montait à **1,242 × la courbe à 6 h 17** (1,252 avec le Guide). Contrôles en échec : « ne s'emballe pas » et G4 (seuil 1,15).
+
+**Changement (3 valeurs, école niv. 2 seulement).** Élèves/min : étape 1 **27 → 20**, étape 2 **36 → 22** ; cours de l'étape 2 **12 → 12,50 €**. Prix, déblocages, bar, hôtel, Guide : inchangés. Le compteur de guichet du modèle (7,5 de base) ne bride rien de 25 min à 10 h : avec 15 (valeur du jeu), résultats identiques (essai du 2026-12-09).
+
+| Repère (joueur central) | Avant (v0.2 + Léa ×2) | **Après (v0.3)** |
+|---|---|---|
+| Pic recette possible / courbe (25 min à 10 h) | 1,242 à 6 h 17 | **1,149 à 6 h 04** |
+| Pic avec les effets du Guide (soigneux) | 1,252 à 6 h 04 | **1,149 à 6 h 04** |
+| 6 h / 7 h / 8 h / 10 h | 1,23 / 1,14 / 1,09 / 0,89 | **1,13 / 1,06 / 1,00 / 0,82** |
+| École niv. 2 : gain, rentabilité | +655 €/min, 37 min | **+243 €/min, 99 min** (v0.2 avant Léa : +262, 92 min) |
+| Plaques école niv. 2, hôtel niv. 2, fin du contenu V1 | 5 h 42, 5 h 58, 6 h 59, 7 h 30 | **identiques** |
+| Améliorations finies ; plus long écart sans achat | 6 h 29 ; 3,9 min | **identiques** |
+| `economy_v1_content_sim.py` | 22/24 | **24/24** |
+| `economy_village_levels_sim.py` : 10 h ≥ 0,95 | OK (1,03) | **OK (0,95)** |
+
+**Rythme (DEC-043).** Rien ne bouge dans le temps : mêmes achats aux mêmes secondes, contenu V1 fini à 7 h 30, aucun écart plus long. La fin de partie n'est pas plus lente ; la station rapporte simplement moins vite au-dessus de la courbe.
+
+**Variantes écartées (même date).**
+| Variante | Résultat |
+|---|---|
+| Baisser seulement les cours (27 / 36 élèves à 3 €) | 22/24 (1,170) : le nombre d'élèves est le vrai levier |
+| 20 / 22 élèves, cours 12 € | 24/24 ici, mais `economy_village_levels_sim` échoue (10 h sous 0,95) |
+| 20 / 22 élèves, cours 13 € | 22/24 (1,151) |
+| Déblocage de l'école niv. 2 au 41 000e client (valeurs inchangées) | 24/24 mais 1re plaque à 6 h 51, contenu fini à 7 h 57 et 28 min sans plaque V1 après les améliorations : fin plus lente, refusé (DEC-043) |
+| Plus robuste, hors périmètre demandé : 20 / 22 élèves, cours 12 €, suites de l'hôtel niv. 2 450 → 500 € | 24/24 (1,146) et village 10 h OK ; touche un 2e bâtiment |
+
+**Limite.** Les deux contrôles se tiennent au plus juste (1,149 pour 1,15 ; 0,95 pour 0,95) : le pic de 6 h et le creux de 10 h dépendent du même gain. Tout ajout de recette après 5 h 30 devra passer par une plaque achetée **après** 6 h 15 (hôtel niv. 2, niveaux du village), pas par l'école niv. 2.
+
 ---
 
 ## 6. Points à trancher par Mathis (classés, avec ma recommandation)
@@ -370,3 +400,13 @@ Essais de mutation (même date) : primes × 2 → G3 échoue ; occupation jusqu'
 
 ## 8. Après la V1 (rien de supprimé)
 Nouveaux types d'améliorations (prix du forfait, carte de la buvette, prix des petits endroits, 4e renfort : **après le prochain test du créateur**, DEC-064) ; poste « Moniteur » avec ses qualités ; décoration de l'intérieur de la cabane ; refuge (chapitre 8) ; Guide des Neiges complet (coffre par niveau, multiplicateurs temporaires et leur plafond, indices pour repérer l'inspecteur) ; Mountain Pulse ; découvertes cachées et coffres ; visites et collaborateur (D8) ; éclairage nocturne (après correction du point 4 du §7) ; neige et poudreuse ; visiteurs légendaires ; saisons ; boutique (DEC-009 : conception seulement sur feu vert écrit).
+
+---
+
+## 9. Journal des modifications
+| Date | Version | Changement | Simulation |
+|---|---|---|---|
+| 2026-12-08 | v0.1 | Contenu V1 (école, bar, cabane, hôtel, agrandissements, hors ligne, « Jouer seul ») ; validée DEC-066 | 19/19 |
+| 2026-12-08 | v0.2 | §3.10 Guide des Neiges simple, hôtel à 3 flocons | 24/24 |
+| 2026-12-08 | — | Léa ×2 (a3084b0, demande du créateur, hors de ce document) : la station dépasse 1,15 × la courbe à 6 h 17 | 22/24 |
+| 2026-12-09 | v0.3 | École niv. 2 : élèves 27 → 20 et 36 → 22 par minute, cours de l'étape 2 12 → 12,50 € (§3.6, §5.5) ; reporté dans `Config/EconomyAlpha.V1.SchoolL2` ; reste à mettre à jour `tests/unit/V1Level2.spec.luau` (Lead) | 24/24 ; toutes les autres simulations inchangées et vertes (sauf `economy_sim.py`, en échec avant ce changement) |

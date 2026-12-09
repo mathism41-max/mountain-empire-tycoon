@@ -90,8 +90,11 @@ SCHOOL_STEPS = {
     "School1": (8.0, 0.10, 0.0),
     "School2": (14.0, 0.15, 0.0),
     "School3": (18.0, 0.20, 6.50),
-    "School4": (27.0, 0.22, 10.00),
-    "School5": (36.0, 0.25, 12.00),
+    # 2026-12-09 (v0.3) : 27 -> 20 et 36 -> 22 élèves/min, cours de l'étape 2 12 -> 12,50 €. Depuis Léa x2 (a3084b0),
+    # le guichet ne bride plus les élèves (+655 €/min au lieu de +262) : 1,242 x la courbe à 6 h 17, contrôles 1
+    # « ne s'emballe pas » et G4 en échec. Les 12,50 € tiennent « 10 h >= 0,95 » de economy_village_levels_sim.
+    "School4": (20.0, 0.22, 10.00),
+    "School5": (22.0, 0.25, 12.50),
 }
 BAR_SHARE, BAR_PRICE = 0.25, 4.50  # part des skieurs du télésiège qui s'arrêtent ; vin chaud ou soupe
 HOTEL = {  # bloc terminé -> (chambres en plus, prix de la nuit en €, arrivées en plus)
