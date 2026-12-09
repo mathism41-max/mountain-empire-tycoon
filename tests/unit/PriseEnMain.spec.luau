@@ -227,7 +227,7 @@ return function(test: TestKit.TestFn)
 	test("« Onboarding » est un « déjà vu » accepté par le serveur (Config/Cinematics.SeenIds)", function()
 		True(table.find(Cinematics.SeenIds, "Onboarding") ~= nil)
 		True(CinematicRules.IsSeenId("Onboarding"))
-		local set = CinematicRules.DecodeSeen(CinematicRules.EncodeSeen({ Arrival = true, Onboarding = true }))
+		local set = CinematicRules.DecodeSeen(CinematicRules.EncodeSeen({ Arrival = 1, Onboarding = 1 })) -- horodatages (IsSeenValue, 5a5251c)
 		True(set.Onboarding == true, "aller-retour de l'attribut CinematicsSeen")
 	end)
 
