@@ -98,6 +98,18 @@
 --   maintenu (manette : la croix seule garde Ma station, Paramètres, Quêtes et Cadeaux) ou quand l'appareil n'est pas
 --   une manette (clavier 1 à 5 directs). Les noms d'action sont uniques : une seule liaison par contexte pour 1..5.
 --   Tactile : toucher la place (UI/GadgetBag). En construction, Build (Sink) garde L2 et R2 : pas de sac.
+-- Barre d'objets équipables (demande du créateur, 2026-12-09 : « déséquiper le ski » ; Config/Equipment,
+-- Controllers/EquipController, UI/EquipBar) : contexte Equip (priorité 1 050 : au-dessus d'Explore, SOUS le sac ; sans
+-- Sink ; inactif au départ), activé par EquipController seulement quand la barre est proposée (au moins 2 objets : les
+-- mains libres et les skis ; joueur libre dehors : ni menu, ni construction, ni cinématique, ni dameuse, ni motoneige).
+-- - EquipNext : objet suivant (mains libres <-> skis), manette R2 : libre en exploration (aucune action d'Explore,
+--   d'Heritage ni d'Interact ; GadgetBag.spec le vérifie). La croix seule est prise (Ma station, Paramètres, Quêtes,
+--   Cadeaux), L1 (vitesse ×2), R1 (boules de neige), L3 (laissé libre, pas de bouton pour courir, Movement.spec),
+--   Triangle, Carré, Rond et Croix aussi. L2 + R2 reste la 5e place du sac (contexte Bag, Sink, prioritaire, actif
+--   seulement L2 maintenu). Pendant la dameuse et la motoneige, R2 accélère (contextes Sink prioritaires).
+-- - EquipSlot1..6 : clavier 1 à 6 (même place en AZERTY et QWERTY ; les chiffres de la rangée du haut). Quand le sac
+--   sera allumé (Config/Features.Bag), son contexte Bag (Sink, 1 700) garde 1 à 5 au clavier : les deux barres seront
+--   à fusionner avant (ui-ux + Lead). Tactile et souris : toucher / cliquer la place (UI/EquipBar).
 
 export type ContextName =
 	"Explore"
@@ -112,6 +124,7 @@ export type ContextName =
 	| "Admin"
 	| "BagHold"
 	| "Bag"
+	| "Equip"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -167,6 +180,13 @@ export type ActionName =
 	| "BagSlot3"
 	| "BagSlot4"
 	| "BagSlot5"
+	| "EquipNext"
+	| "EquipSlot1"
+	| "EquipSlot2"
+	| "EquipSlot3"
+	| "EquipSlot4"
+	| "EquipSlot5"
+	| "EquipSlot6"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -330,6 +350,66 @@ local InputActions: InputActionsConfig = deepFreeze({
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonL2" },
+					},
+				},
+			},
+		},
+		{
+			-- 2026-12-09 (demande du créateur) : barre d'objets équipables (EquipController -> UI/EquipBar) : mains libres
+			-- ou skis. Actif seulement quand la barre est proposée ; sous le sac (Bag, Sink) qui garde L2 + R2 et 1 à 5.
+			name = "Equip",
+			priority = 1050,
+			sink = false,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "EquipNext",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR2" }, -- gâchette droite : objet suivant
+					},
+				},
+				{
+					name = "EquipSlot1",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "One" },
+					},
+				},
+				{
+					name = "EquipSlot2",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Two" },
+					},
+				},
+				{
+					name = "EquipSlot3",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Three" },
+					},
+				},
+				{
+					name = "EquipSlot4",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Four" },
+					},
+				},
+				{
+					name = "EquipSlot5",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Five" },
+					},
+				},
+				{
+					name = "EquipSlot6",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Six" },
 					},
 				},
 			},

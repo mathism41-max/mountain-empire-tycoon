@@ -45,6 +45,7 @@ local EXPECTED_SPECS = {
 	"DistantView.spec",
 	"Domain.spec",
 	"Economy.spec",
+	"Equip.spec", -- 2026-12-09 : barre d'objets équipables (mains libres / skis), choix du joueur vs automatique
 	"Footings.spec",
 	"Forest.spec",
 	"GadgetBag.spec", -- 2026-12-09 : sac, carte de révélation v2, annonces, réglage des boules (DEC-097, ui-ux)

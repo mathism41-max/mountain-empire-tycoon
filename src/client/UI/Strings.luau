@@ -4657,4 +4657,25 @@ Strings.Quarter = deepFreeze({
 	[10] = { Name = "Le Pré de Steve", Opened = "Le Pré de Steve s'éveille : +{pct} % de visiteurs !" },
 })
 
+-- Barre d'objets équipables (demande du créateur, 2026-12-09 : « déséquiper le ski » ; Config/Equipment, UI/EquipBar,
+-- Controllers/EquipController). Écrit par le Lead Luau (exception accordée par le Studio Director) : À RELIRE par ui-ux.
+-- Items[id] : Name (légende de la place), Equip (verbe pour le prendre), Unequip (verbe pour le ranger). Aide de la
+-- touche « objet suivant » : « [R2] Déchausser » (skis choisis) / « [R2] Chausser » (mains libres). Anglais : English.
+Strings.Equip = deepFreeze({
+	Items = {
+		Hand = { Name = "Mains libres", Equip = "Mains libres", Unequip = "Mains libres" },
+		Skis = { Name = "Skis d'Émile", Equip = "Chausser", Unequip = "Déchausser" },
+	},
+	Worn = "Skis chaussés",
+	Removed = "Skis déchaussés : tu marches",
+	English = { -- traduction future (non affichée)
+		Items = {
+			Hand = { Name = "Free hands", Equip = "Free hands", Unequip = "Free hands" },
+			Skis = { Name = "Émile's skis", Equip = "Put on", Unequip = "Take off" },
+		},
+		Worn = "Skis on",
+		Removed = "Skis off: you're walking",
+	},
+})
+
 return table.freeze(Strings)

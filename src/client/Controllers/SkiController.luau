@@ -45,6 +45,12 @@
 -- - Mode (SkiRules.NextMode) : sur la neige (rayon SkiProbe : piste, Snow ou Glacier) après SnowEnterSeconds -> skis ;
 --   hors neige après SnowLeaveSeconds -> à pied ; montée plus raide que CarryGradeOn, lent -> à l'épaule. En l'air :
 --   ni changement de sol ni accélération de pente.
+-- - Choix du joueur (demande du créateur, 2026-12-09 : « je ne peux pas déséquiper mon ski ») : barre d'objets du bas
+--   (Controllers/EquipController, Config/Equipment) -> SetWanted(on, fromPlayer). Mains libres (wanted = false) : à
+--   pied même sur la neige (marche normale, intention SkisWear("Foot"), acceptée par le serveur partout) jusqu'à ce
+--   que le joueur reprenne les skis ; skis choisis (wanted = true, défaut) : l'automatique ci-dessus reprend. Le choix
+--   n'est pas sauvegardé. Skis choisis PAR LE JOUEUR pendant la scène du don (don en attente ou skis plantés) :
+--   chaussés tout de suite (le don est clos). Chausser par l'invite remet wanted = true (signal WantedChanged).
 -- - Scène du don (Remote SkisGift, réussite EN JEU de la mission 2.3 ; MET_Debug "Skis") : SkiRules.GiftStep décide.
 --   Dès que le joueur est prêt (sur la neige, à pied, hors cinématique), les skis sont plantés à
 --   Config/Movement.Skis.PlantedDistanceMeters devant lui (objet LOCAL `Ch02_Skis`, SkiModels.Planted ; sol devant lui,
@@ -83,6 +89,9 @@
 --   SkiController.Worn : Signal<()>                  -- 1er chaussage (sons « clac, clac », vibration, boîte C, aide)
 --   SkiController.PromptExpired : Signal<()>         -- invite ignorée (« Tes skis se chausseront tout seuls… »)
 --   SkiController.ModeChanged : Signal<(SkiMode)>
+--   SkiController.SetWanted(on, fromPlayer?): boolean -- choix du joueur (barre d'objets) : skis voulus ou mains libres
+--   SkiController.IsWanted(): boolean                -- skis voulus (défaut : vrai)
+--   SkiController.WantedChanged : Signal<(boolean)>  -- choix changé (barre, invite « Chausser », chaussage direct)
 --   SkiController.GetFeel(): SkiFeelRules.Feel       -- état des sensations de l'image (LECTURE SEULE, DEC-094)
 --   SkiController.GetJumpBlock(): SkiFeelRules.JumpBlock -- "Open" ou raison de la porte du saut fermée
 --   SkiController.Jumped : Signal<()>                -- saut sur skis (décollage)
@@ -142,6 +151,7 @@ SkiController.PromptChanged = Signal.new() :: Signal.Signal<boolean>
 SkiController.Worn = Signal.new() :: Signal.Signal<()>
 SkiController.PromptExpired = Signal.new() :: Signal.Signal<()>
 SkiController.ModeChanged = Signal.new() :: Signal.Signal<SkiMode>
+SkiController.WantedChanged = Signal.new() :: Signal.Signal<boolean>
 SkiController.Jumped = Signal.new() :: Signal.Signal<()>
 SkiController.Landed = Signal.new() :: Signal.Signal<number>
 
@@ -160,6 +170,8 @@ local externalPrompt = false
 local fallbackGui: BillboardGui? = nil
 local lastWarnAt = -math.huge
 local intent: SkiRules.IntentState = SkiRules.NewIntent()
+-- Choix du joueur (barre d'objets, EquipController) : skis voulus. Faux = mains libres, à pied même sur la neige.
+local wanted = true
 -- Diagnostics Play (hypothèses du moteur) : Humanoid:Move met MoveDirection à jour dans l'image ; la contrainte de
 -- glisse tient la vitesse réelle (sinon le Humanoid l'emporte et la glisse va au plafond).
 local syncMisses = 0
@@ -386,6 +398,14 @@ local function setMode(newMode: SkiMode)
 	SkiController.ModeChanged:Fire(newMode)
 end
 
+local function setWanted(value: boolean)
+	if wanted == value then
+		return
+	end
+	wanted = value
+	SkiController.WantedChanged:Fire(value)
+end
+
 local function sendMode(now: number)
 	if SkiRules.ShouldSend(mode, sentMode, lastSentAt, now) then
 		sentMode = mode
@@ -502,6 +522,7 @@ end
 local function wearNow(jump: boolean)
 	removePlanted()
 	gift = SkiRules.NewGift(false)
+	setWanted(true)
 	snowSeconds = math.max(snowSeconds, SKIS.SnowEnterSeconds)
 	offSnowSeconds = 0
 	local character = player.Character
@@ -594,10 +615,11 @@ end
 
 local function stateLine(): string
 	return string.format(
-		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s drive=%s jump=%s",
+		"steps=%d errors=%d owned=%s wanted=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s drive=%s jump=%s",
 		diag.steps,
 		diag.errors,
 		tostring(isOwned()),
+		tostring(wanted),
 		diag.context,
 		diag.ground,
 		snowSeconds,
@@ -632,7 +654,7 @@ local function checkStuck(dt: number, onFoot: boolean, onSnow: boolean, held: bo
 	if diag.stuckWarned then
 		return
 	end
-	if onFoot and onSnow and not held and mode == "Foot" then
+	if onFoot and onSnow and not held and wanted and mode == "Foot" then
 		diag.stuckSeconds += dt
 		if diag.stuckSeconds >= STUCK_SECONDS then
 			diag.stuckWarned = true
@@ -831,6 +853,7 @@ local function step(dt: number)
 		grade = SkiRules.GradeAlong(probe.normal, dirX, dirZ),
 		moving = moving,
 		speed = glide.speed,
+		wanted = wanted,
 	})
 	if nextMode == "Skis" and previous ~= "Skis" then
 		-- On chausse en marchant : l'élan est gardé (vitesse horizontale actuelle), direction du regard sinon.
@@ -970,6 +993,25 @@ function SkiController.SetExternalPrompt(on: boolean)
 	end
 end
 
+-- Choix du joueur dans la barre d'objets (EquipController) : `on` = skis voulus, faux = mains libres (à pied même sur
+-- la neige). `fromPlayer` : choix fait par le joueur (touche, toucher) ; pendant la scène du don (don en attente ou
+-- skis plantés), des skis choisis par le joueur sont chaussés tout de suite (petit saut, signal Worn, don clos). Un
+-- choix automatique (skis reçus, EquipController) ne court-circuite jamais la scène. Renvoie vrai si les skis viennent
+-- d'être chaussés par ce choix.
+function SkiController.SetWanted(on: boolean, fromPlayer: boolean?): boolean
+	if on and fromPlayer == true and isOwned() and (gift.pending or planted ~= nil) then
+		log("skis choisis dans la barre pendant la scène du don : chaussés tout de suite")
+		wearNow(true)
+		return true
+	end
+	setWanted(on)
+	return false
+end
+
+function SkiController.IsWanted(): boolean
+	return wanted
+end
+
 -- Chausse les skis plantés (invite proposée seulement). Petit saut ; le mode passe aux skis au pas suivant.
 function SkiController.Wear(): boolean
 	if not prompt then
@@ -985,6 +1027,7 @@ function SkiController.GetDebug(): { [string]: any }
 		steps = diag.steps,
 		errors = diag.errors,
 		owned = isOwned(),
+		wanted = wanted,
 		context = diag.context,
 		ground = diag.ground,
 		snowSeconds = snowSeconds,

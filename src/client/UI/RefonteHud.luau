@@ -1699,6 +1699,22 @@ function RefonteHud.TileGui(key: string): GuiObject?
 	return if entry then entry.button else nil
 end
 
+-- Invite contextuelle du bas quand elle est à l'écran (HUD visible), sinon nil. Lecture seule : UI/EquipBar se place
+-- au-dessus d'elle (barre d'objets, 2026-12-09, ajout du Lead Luau : À RELIRE par ui-ux).
+function RefonteHud.PromptGui(): GuiObject?
+	local current = screen
+	if current == nil or not visible or not current.gui.Enabled or promptButton == nil or not promptButton.Visible then
+		return nil
+	end
+	return promptButton
+end
+
+-- Vrai si le HUD est monté mais caché (cinématique, fenêtre, réglage) : UI/EquipBar se cache aussi (même ajout).
+function RefonteHud.IsHidden(): boolean
+	local current = screen
+	return current ~= nil and (not visible or not current.gui.Enabled)
+end
+
 -- Gain du solde déjà montré par une pièce (guichet, employés, cadeau) : il ne flottera pas une 2e fois au solde.
 function RefonteHud.Explain(cents: number)
 	if typeof(cents) ~= "number" or cents ~= cents or cents <= 0 then

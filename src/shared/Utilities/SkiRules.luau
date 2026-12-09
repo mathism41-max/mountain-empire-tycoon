@@ -14,8 +14,10 @@
 -- - Intention (ReadIntent / WriteVector) : stick lu dans Humanoid.MoveDirection, écho de notre propre écriture
 --   reconnu (décalage d'angle alterné) : contrôles muets -> intention nulle, jamais de glisse qui s'entretient seule.
 -- - Mode (NextMode) : "Skis" sur la neige (après SnowEnterSeconds), "Carry" (skis à l'épaule) en montée raide et lente,
---   "Foot" hors de la neige (après SnowLeaveSeconds), sans skis, hors du contexte « à pied » ou pendant l'invite du
---   premier chaussage (borné : GiftStep / PlantedStep). Les skis à l'épaule et à pied se montrent pareil (skis sur l'épaule) ; seule la vitesse change :
+--   "Foot" hors de la neige (après SnowLeaveSeconds), sans skis, hors du contexte « à pied », pendant l'invite du
+--   premier chaussage (borné : GiftStep / PlantedStep) ou quand le joueur a choisi les mains libres dans la barre
+--   d'objets (`wanted` = false, demande du créateur du 2026-12-09 : le choix du joueur prime sur l'automatique).
+--   Les skis à l'épaule et à pied se montrent pareil (skis sur l'épaule) ; seule la vitesse change :
 --   "Carry" = marche 20 / course 32 sans le ×2 du début (§8) ; "Foot" = vitesses à pied habituelles, ×2 du début gardé
 --   (DEC-090).
 -- - Contrôle de vitesse (SpeedVerdict) : déplacement horizontal d'une fenêtre comparé à la plus haute WalkSpeed écrite
@@ -58,6 +60,8 @@ export type ModeInput = {
 	grade: number, -- pente le long du déplacement voulu, ou de la glisse à l'arrêt (> 0 descente, < 0 montée)
 	moving: boolean, -- stick au-delà de la zone morte
 	speed: number, -- vitesse de glisse actuelle
+	wanted: boolean?, -- choix du joueur (barre d'objets, Config/Equipment) : false = mains libres, à pied même sur la
+	-- neige ; nil ou true = skis choisis, l'automatique décide (Controllers/EquipController, 2026-12-09)
 }
 
 export type Verdict = "Ok" | "Over" | "Jump"
@@ -378,7 +382,7 @@ end
 -- ===== Mode =====
 
 function SkiRules.NextMode(previous: SkiMode, input: ModeInput): SkiMode
-	if not input.owned or not input.onFoot or input.held then
+	if not input.owned or not input.onFoot or input.held or input.wanted == false then
 		return "Foot"
 	end
 	if input.offSnowSeconds > 0 then
