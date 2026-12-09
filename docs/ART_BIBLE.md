@@ -1065,3 +1065,10 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - Vérification préalable : la **poulie de renvoi** est déjà visible (gares `MET_KitChair_Station*`, repère `Bullwheel` ; gares de `lift/`) et la **cabine d'opérateur** existe (groupe `Cabin` de `MET_KitChair_StationBottom_A`, cabane du perchman de `lift/`) : non refaites. `MET_Story_OldCabin_1` (vestige) n'est pas touchée.
 - Cabine 8 places rouge, vitrage panoramique `GlassDark` (transparence 0,35, faces doublées), 2 vantaux côté +X (extérieur de la boucle), banquettes de bois visibles, porte-skis aux deux bouts, suspente cintrée vers +X, pince à 2 galets. **Repère `Grip`** à 14,6 studs (attribut `GripDrop`), même contrat que les sièges du télésiège. Sans collision (objet mobile).
 - Manque encore pour une vraie ligne : la **gare de télécabine** (planche 08, après l'alpha), car le câble des gares du télésiège (9,7 studs) est trop bas pour cette cabine.
+
+## 61. Kit sécurité et balisage, compléments, planche 158b (DEC-050, DEC-084, DEC-088, 2026-12-09)
+3 objets `MET_KitSafety_*` (1 282 triangles) : script `tools/blender/model_kit_safety.py`, fiche `docs/reports/import-kit-safety-2026-12-09.md`, planche `assets/models/kit_safety/kit_safety_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- `RescueSled_A` (764 tris) : traîneau de secours (akja) à coque orange fermée, main courante, sangles, brancards. **Croix blanche sur fond orange** : jamais de croix rouge sur fond blanc (emblème protégé), règle valable pour tout le secours du jeu.
+- `SOSPost_A` (356 tris) : borne d'appel à abri enneigé et armoire rouge ; **porte vierge** `_Sign_Red` : « SOS » et pictogramme en SurfaceGui posés par le jeu.
+- `DangerPole_A` (162 tris, 2 MeshParts) : jalon à bandes jaunes et noires ; `MET_Sign_Marker_A` ne peut pas l'obtenir par recoloration (une seule pièce `_Accent`, une seule bague blanche).
+- Réutilisés, non refaits : filets, matelas de pylône, barrières de file, jalon de piste.
