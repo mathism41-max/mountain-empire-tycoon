@@ -7,7 +7,7 @@ Usage : py -3 -I -X utf8 tools/validation/economy_satisfying_buys_sim.py [-v] [-
 Python 3 standard, déterministe (~20 s).
 
 N'ÉCRIT RIEN. Réutilise en LECTURE SEULE le simulateur de l'étape 2 (economy_curve_b_sim.py, importé comme module,
-non modifié : il est en relecture QA) : même catalogue, mêmes prix, même joueur glouton (prend toujours le moins
+jamais modifié par ce script) : même catalogue, mêmes prix, même joueur glouton (prend toujours le moins
 cher). On ajoute un journal par achat (recette avant / après, famille, palier) et on compare deux réglages :
 
   AVANT  = étape 2 telle quelle (aucun palier visuel, aucun changement de points).
@@ -251,7 +251,7 @@ def main():
     after = {n: LogPlayer(model, eff, chk, after=True).run() for n, (eff, chk) in B.PROFILES.items()}
     cb, ca = before["central"], after["central"]
     end_c = end_of(cb)
-    print("Achats satisfaisants (DEC-095) sur la courbe B de l'étape 2 (economy_curve_b_sim importé, non modifié)")
+    print("Achats satisfaisants (DEC-095) sur la courbe B de l'étape 2 (economy_curve_b_sim importé en lecture seule)")
     print(f"Décalage des paliers de ligne (niveau ≡ phase mod {LINE_EVERY}) : {LINE_PHASE} ; "
           f"grands paliers (mod {GRAND_EVERY}) : {GRAND_PHASE}\n")
     for n in before:

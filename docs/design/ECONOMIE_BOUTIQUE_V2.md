@@ -481,6 +481,6 @@ Règle : prix = minutes de recette du §2.2 et du §3.1 × revenu de début du p
 | 9 | 3,7 Md € | 5,2 Md € | 9,5 Md € | 14 Md € | 3,7 Md € | 19 Md € | 56 Md € | 150 Md € | 370 Md € |
 | 10 | 15 Md € | 21 Md € | 38 Md € | 54 Md € | 15 Md € | 74 Md € | 220 Md € | 590 Md € | 1,5 Bn € |
 
-- **Quêtes** (§4) : objectifs en minutes de revenu (QH11 : 200 min) plafonnés par `Tiers[p].questRefCapCents` = 1,5 × revenu de fin du palier. Cette valeur remplace `RefCapPerLevelCents × niveau`. Les primes fixes en euros sont multipliées par `TierScale[p]`.
+- **Quêtes** (§4) : objectifs en minutes de revenu (QH11 : 200 min) plafonnés par `Tiers[p].questRefCapCents` = 1,5 × revenu de fin du palier. Cette valeur remplace `RefCapPerLevelCents × niveau`. Les primes fixes en euros sont multipliées par `TierScale[p]`, **lu au moment du tirage de la quête et sauvegardé avec elle** (relecture QA m11 : sinon, attendre le palier suivant pour récupérer une quête rapporterait ×1,5 à ×2).
 - **Visiteurs légendaires** (§6) : primes fixes × `TierScale[p]`. Les primes en minutes suivent la recette.
 - **Part des primes D11 (§5)** : elle reste calculée en minutes de recette. Elle ne change donc pas, puisque les deux suivent la même échelle. Le nouveau simulateur ne l'a **pas** re-vérifiée : à faire quand le Lead branchera la couche B.

@@ -2,7 +2,7 @@
 
 **Version 1.6 · 2026-12-07** · alignée sur DEC-043 à DEC-051 (construction encadrée, cinématique v2.1, plaques carrées) et sur DEC-056 à DEC-060 (paliers visuels, PNJ réalistes, grand chalet avancé, grands bâtiments par étapes) ; voir §0 et le journal §12.
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 · Statut : **v1.7** (§13 : points de référence de la courbe B, DEC-093 étape 2, valeurs non branchées), après la **v1.6 proposée** (alignement documentaire sur DEC-056 à DEC-060 ; aucune valeur économique du GDD changée, les prix du grand chalet et des paliers visuels sont dans leurs specs), après la **v1.5** (alignement sur la refonte), sur une base **v1.4 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03 ; v1.3 : mécaniques de la phase 3, §10, validées (DEC-027) ; **v1.4 : héritage d'Émile, §11** (vieille buvette, dégagement, trouvailles des missions, rythme des chapitres, DEC-028 à DEC-031) et 4 écarts de la tranche A tranchés (§10.3, §10.6) ; journal des changements §12), à valider par le Studio Director
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 · Statut : **v1.8** (§13 : courbe B après relecture QA ; lien vers les achats satisfaisants, DEC-095), après la **v1.7** (§13 : points de référence de la courbe B, DEC-093 étape 2, valeurs non branchées), après la **v1.6 proposée** (alignement documentaire sur DEC-056 à DEC-060 ; aucune valeur économique du GDD changée, les prix du grand chalet et des paliers visuels sont dans leurs specs), après la **v1.5** (alignement sur la refonte), sur une base **v1.4 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03 ; v1.3 : mécaniques de la phase 3, §10, validées (DEC-027) ; **v1.4 : héritage d'Émile, §11** (vieille buvette, dégagement, trouvailles des missions, rythme des chapitres, DEC-028 à DEC-031) et 4 écarts de la tranche A tranchés (§10.3, §10.6) ; journal des changements §12), à valider par le Studio Director
 Cadre : `docs/Decisions.md` (D1 à D8, DEC-006, DEC-009 à DEC-016, dont **D11** : l'argent vient des clients ; DEC-040 à DEC-051 pour la refonte, §0) prime sur ce document. L'ancien modèle « station héritée à remettre en état » (`design/PHASE1_SPEC.md`, `ECONOMY_DESIGN.md`, en pause) est remplacé par celui-ci.
 Simulation : `py -I tools/validation/economy_d3_sim.py` (exécutée le 2026-12-06 après la séparation des longueurs piste / téléski, tous les contrôles passent). Le script est désormais un **miroir exact du serveur** (`VisitorRules`) : il rejoue les 3 mesures Studio du jalon 5 au centime près (85,00 € / 275,00 € / 291,50 €, réputation 42,50 / 61,33 / 67,62).
 
@@ -541,21 +541,22 @@ Au chapitre 1, les trouvailles d'argent restent **presque nulles (0 à 5 €)** 
 - **v1.6 (2026-12-07)** : alignement sur DEC-056 à DEC-060, **aucune valeur économique du GDD changée**.
   - §0 : deux lignes « ce qui prime » : paliers visuels (`PALIERS_VISUELS.md` v1.2, PNJ réalistes sans plaque, DEC-058) et grand chalet du sommet (`GRAND_CHALET.md` v1.1 validée, DEC-059).
   - §5 : le grand chalet du sommet passe d'« après l'alpha » à « avant l'alpha, après la réparation du télésiège d'Émile » (DEC-057, DEC-059 ; aucun prérequis) ; nouveau principe « grands bâtiments construits par étapes » (DEC-060 : 2 ou 3 étapes, une plaque par étape, chantier visible ; chiffrage avec chaque spec).
+- **v1.8 (2026-12-09)** : §13 mis à jour après la relecture QA de la courbe B (calage convergé, boosts ×4 12 min et ×5 9 min) et lien vers ACHATS_SATISFAISANTS (DEC-095). Aucune valeur des §6 et §10 changée.
 - **v1.7 (2026-12-09)** : nouveau §13, points de référence de la courbe B (DEC-093, étape 2). Aucune valeur des §6 et §10 n'est changée : elles restent celles du palier 0, la couche B n'est pas branchée.
 
 ## 13. Courbe de l'argent B, « paliers de renommée » (DEC-093) : points de référence
 
-Le détail est dans `docs/design/ARGENT_QUI_ACCELERE.md` (v2, §17 à §25). Les valeurs sont dans `Config/EconomyRenown.luau`, avec **Enabled = false** : rien n'est branché, l'économie actuelle reste en vigueur.
+Le détail est dans `docs/design/ARGENT_QUI_ACCELERE.md` (v2.1, §17 à §26 ; §26 = correctifs de la relecture QA du 2026-12-09). Les valeurs sont dans `Config/EconomyRenown.luau`, avec **Enabled = false** : rien n'est branché, l'économie actuelle reste en vigueur.
 
-**Achats satisfaisants (DEC-095)** : ce que montre chaque achat, les étoiles de ligne (tous les 5 niveaux sans fin, ×2 pris sur les autres niveaux), les grands paliers (tous les 50), les jalons de 100 à 2 500 achats et le rythme des gros moments (1 toutes les 15 min, au plus 40 min d'écart) sont dans `docs/design/ACHATS_SATISFAISANTS.md` (proposée, simulée, rien dans la Config).
+**Achats satisfaisants (DEC-095)** : ce que montre chaque achat, les étoiles de ligne (tous les 5 niveaux sans fin, ×2 pris sur les autres niveaux), les grands paliers (tous les 50), les jalons de 100 à 2 500 achats et le rythme des gros moments (1 toutes les 15 min, au plus 43 min d'écart) sont dans `docs/design/ACHATS_SATISFAISANTS.md` (proposée, simulée, rien dans la Config).
 
 | Repère (joueur central, contenu simulé) | Valeur |
 |---|---|
 | 1 000 €/min | 20 min |
 | 1 M€/min | 3 h 20 |
-| 1 Md€ gagné en tout | 5 h 50 |
-| Revenu à 29 h | 40,6 Md€/min |
-| Paliers de renommée 1 à 10 | 12,7 min · 26 min · 1 h 02 · 2 h 10 · 3 h 27 · 4 h 59 · 6 h 58 · 9 h 57 · 15 h 57 · 20 h 55 |
-| Fin du contenu du lancement | central 29 h 03 · prudent 34 h 14 · rapide 25 h 18 (15 h 39 avec boosts tous les jours) |
-| Plus longue attente sans achat | central 2,2 min · prudent 2,5 min |
-| Boosts | gagnés en jeu seulement, ×3 / ×4 / ×5, 30 min par jour, plafond ×5 (D11 inchangée) |
+| 1 Md€ gagné en tout | 5 h 55 |
+| Revenu à 29 h | 42,6 Md€/min |
+| Paliers de renommée 1 à 10 | 12,7 min · 26,6 min · 1 h 01 · 2 h 11 · 3 h 28 · 5 h 02 · 6 h 59 · 9 h 59 · 15 h 59 · 20 h 58 |
+| Fin du contenu du lancement | central 28 h 59 · prudent 34 h 08 · rapide 25 h 14 (15 h 37 avec boosts tous les jours) |
+| Plus longue attente sans achat | central 2,1 min · prudent 2,5 min |
+| Boosts | gagnés en jeu seulement, ×3 15 min / ×4 12 min / ×5 9 min (chacun ≤ 45 min de recette, mesuré), 30 min par jour, plafond ×5 (D11 inchangée) |
