@@ -79,6 +79,11 @@
 --   location) ; gestes des signatures (SignatureService.Tick avant les pas : +20 % sur toutes les remontées pendant
 --   l'Heure de pointe, × 1,20 la nuit avec la nocturne, car d'Émile REGROUPÉ via VisitorRules.AddGroup) ; groupes
 --   annoncés (ProgressEvent "Group"). Aucune nouvelle source d'argent : seulement des skieurs qui paient (D11).
+-- - DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2.2) : env.beautyTiers = BeautyService.GetTierPoints (calcul serveur) ;
+--   achats « en plus » au même encaissement (VisitorRules.BeautyExtras, crédit « Customer », × Fête). Recette des
+--   paliers sur 5 minutes publiée en attributs BeautyEarn<Lieu> (centimes/min, affichage seulement). Garde « earnRate »
+--   inchangée : au plus +6 clients sur 100 par lieu (≈ 4 % de la recette à 10 h, BEAUTE §2.4), dans la marge de 1,25
+--   (pire rapport de l'arbre 1,102 × 1,06 ≈ 1,17).
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -89,6 +94,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local AlphaTypes = require(Shared.Types.Alpha)
+local BeautyRules = require(Shared.Utilities.BeautyRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
@@ -154,6 +160,7 @@ type Sim = {
 	arrivalsBaseShown: number, -- même débit sans la nocturne : seul lui déclenche le message (2026-12-09)
 	leftAt: number, -- refonte : dernier événement « Trop d'attente ! » (au plus 1 par 5 s)
 	groomLoss: GroomerRules.LossMeter, -- DEC-085 (§8.1) : recette perdue pendant un damage (MET_Debug seulement)
+	beautyEarn: BeautyRules.EarnWindow, -- DEC-087 : recette des paliers de beauté des 5 dernières minutes, par lieu
 }
 
 export type CounterView = {
@@ -171,6 +178,15 @@ local STEP_SECONDS = 1
 local MAX_TIME_SCALE = 20
 local MAX_DEBUG_STEPS = 3600
 local INT_MAX = 2 ^ 31 - 1
+-- DEC-087 (BEAUTE_QUI_RAPPORTE §3) : « ≈ +x €/min » calculé sur les 5 dernières minutes (5 seaux de 60 s).
+local BEAUTY_EARN_BUCKETS = 5
+local BEAUTY_EARN_BUCKET_SECONDS = 60
+local BEAUTY_EARN_ATTRIBUTES: { [string]: string } = table.freeze({
+	Base = ClientContract.PlayerAttributes.BeautyEarnBase,
+	Rental = ClientContract.PlayerAttributes.BeautyEarnRental,
+	Cafe = ClientContract.PlayerAttributes.BeautyEarnCafe,
+	Village = ClientContract.PlayerAttributes.BeautyEarnVillage,
+})
 -- Objectifs évalués ici (conditions de visiteurs).
 local VISITOR_CONDITIONS: { [string]: boolean } =
 	table.freeze({ Reputation = true, ChocolatesServed = true, SkiersWelcomed = true })
@@ -441,6 +457,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	-- Phase 3 : beauté calculée par le serveur (BeautyService ; 0 pendant une quarantaine de reconstruction).
 	env.stationBeauty = BeautyService.GetStation(player)
 	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")
+	-- DEC-087 : paliers de beauté par lieu (clients en plus sur 100, calculés par BeautyService ; nil : aucun palier).
+	env.beautyTiers = BeautyService.GetTierPoints(player)
 	-- Bâtiments : rien pendant une quarantaine de reconstruction (modèles absents).
 	local smallKinds: { [string]: boolean } = {}
 	if not ConstructionService.IsInMaintenance(player) then
@@ -537,6 +555,14 @@ local function publishAttributes(sim: Sim)
 		})
 	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
+	-- DEC-087 : recette des paliers de beauté par lieu, centimes par minute (5 dernières minutes ; affichage seulement).
+	local now = os.clock()
+	for place, attribute in BEAUTY_EARN_ATTRIBUTES do
+		local perMinute = BeautyRules.EarnPerMinute(sim.beautyEarn, place, now)
+		if player:GetAttribute(attribute) ~= perMinute then
+			player:SetAttribute(attribute, perMinute)
+		end
+	end
 	-- V1-2 : élèves de la dernière minute (affichage des élèves au tapis, Controllers/SchoolController).
 	player:SetAttribute(PATTR.SchoolStudents, if sim.running then VisitorRules.StudentsRecent(state) else 0)
 	-- Arbre v2 (REM_SA) : attentes estimées des deux files (panneau « Télésiège 2 min · Téléski 5 min »).
@@ -724,6 +750,8 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	sim.passes += report.passes
 	sim.rentals += report.rentals
 	sim.cocoas += report.cocoas
+	-- DEC-087 : recette des paliers de beauté (affichage « ≈ +x €/min », déjà comprise dans report.earned).
+	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock())
 	-- 2. Recettes des clients : un seul crédit pour la seconde.
 	if report.earned > 0 and not EconomyService.Credit(player, report.earned, "Customer") then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(report.earned)} refusée (plafond ?)`)
@@ -875,6 +903,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		arrivalsBaseShown = 0,
 		leftAt = 0,
 		groomLoss = GroomerRules.NewLossMeter(),
+		beautyEarn = BeautyRules.NewEarnWindow(BEAUTY_EARN_BUCKETS, BEAUTY_EARN_BUCKET_SECONDS),
 	}
 	-- QA M1 : dette du car d'Émile gardée au départ (quitter et revenir ne l'efface plus).
 	VisitorRules.SetArrivalDebt(sim.state, SignatureService.TakeCarriedDebt(player))
@@ -1108,6 +1137,7 @@ function VisitorService.ServeTicket(player: Player): number?
 	accumulate(sim.totals, report)
 	sim.passes += report.passes
 	sim.rentals += report.rentals
+	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock()) -- DEC-087 (affichage)
 	if paid > 0 and not EconomyService.Credit(player, paid, "Customer") then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(paid)} refusé (plafond ?)`)
 	end

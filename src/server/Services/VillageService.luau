@@ -43,8 +43,18 @@
 --   ProgressEvent "VillageLot" (count, plate). Attribut Player : VillageLots (`vl`).
 -- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
 --   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
+-- Niveaux 2 et 3 des commerces (DEC-087, VILLAGE_NIVEAUX, contrat Types/VillageLevels) : champ `vn` (12 bits, schéma
+--   v15), SEUL écrivain. Une plaque « Village_N<n> » par commerce construit (VillageLevelRules.Visible), devant sa
+--   façade (VillageLevelRules.PadPoint), grise « Clients<N> » avant le N-ième client (boucle 1 / s, aucune Remote).
+--   Achat par PadBuy (BuyPad) : mêmes gardes que le village + VillageLevelRules.CheckBuy (ordre, N-ième client, prix
+--   de la Config, fonds), distance serveur, état avant argent sur `vn`, XP "BuildingLevel" (niveau fini) ou "Step"
+--   (1re étape d'un niveau en 2 étapes), une fois. Effets : VillageLevelRules.ShopOverrides dans VillageRules.Env (part
+--   et prix remplacés) ; beauté du village + 5 par plaque et meilleur niveau poussés à BeautyService (paliers).
+--   Pièces Station/Village/Level_<id> (kit village, sans collision ni lumière ; module d'étage seulement si le modèle
+--   porte le repère Village.LevelStoreyMarker). ProgressEvent "VillageLevel" (plate, count, level). Attribut Player :
+--   VillageLevels (`vn`). Studio : SetLevelsForDebug(player, n) ; ResetForDebug remet aussi `vn` à 0.
 -- Remote : VillageMove -> ActionResult. ProgressEvent : VillageOpened, VillagePlate (count, plate), PadsChanged.
--- Attribut Player : VillageState (`vg`), VillageLots (`vl`, DEC-068).
+-- Attribut Player : VillageState (`vg`), VillageLots (`vl`, DEC-068), VillageLevels (`vn`, DEC-087).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +74,7 @@ local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
+local VillageLevelRules = require(Shared.Utilities.VillageLevelRules)
 local VillageMarkers = require(Shared.Utilities.VillageMarkers)
 local VillageRequests = require(Shared.Utilities.VillageRequests)
 local VillageRules = require(Shared.Utilities.VillageRules)
@@ -98,6 +109,8 @@ type Session = {
 	scaffolds: { [string]: { Model } },
 	plates: { [string]: Model }, -- Station/Pad_Village_<n>_<A|B> et Pad_Village_Lot<n>
 	lots: { [number]: { Model } }, -- DEC-068 : n -> maisons du lotissement posées dans Station/Village
+	levels: { [number]: Model }, -- DEC-087 : n -> pièces de la plaque de niveau n (Station/Village/Level_<id>)
+	levelKey: string, -- DEC-087 : clé des plaques de niveau visibles (VillageLevelRules.VisibleKey), boucle 1 / s
 }
 
 type Decor = {
@@ -114,7 +127,14 @@ local sessions: { [Player]: Session } = {}
 local lockedUntil: { [Player]: number } = {}
 local decors: { [number]: Decor } = {}
 local groundCache: { [number]: { [string]: number } } = {} -- vallée -> clé de place -> hauteur MONDE du sol
-type EnvCache = { vg: number, vl: number, arrivals: number?, share: number?, env: VisitorTypes.VillageEnv }
+type EnvCache = {
+	vg: number,
+	vl: number,
+	vn: number,
+	arrivals: number?,
+	share: number?,
+	env: VisitorTypes.VillageEnv,
+}
 local envCache: { [Player]: EnvCache } = {}
 
 -- ===== Outils =====
@@ -542,6 +562,99 @@ local function clearBuildings(session: Session)
 		end
 	end
 	table.clear(session.lots)
+	for _, model in session.levels do
+		model:Destroy()
+	end
+	table.clear(session.levels)
+end
+
+-- ===== Niveaux 2 et 3 des commerces (DEC-087) =====
+
+-- Retire lumières, collisions et contacts d'une pièce de niveau (néon seulement : quotas de lumières inchangés ;
+-- aucune pièce ne bloque un avatar ni la plaque).
+local function quietLevelPiece(root: Instance)
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("Light") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+		end
+	end
+end
+
+-- Module d'étage (Config/Village.Levels[id].storey) : posé SEULEMENT si le modèle de la 1re étape du bâtiment porte le
+-- repère Village.LevelStoreyMarker ; le toit d'origine (pièces dont le nom contient LevelRoofPattern) est caché.
+local function placeStorey(session: Session, building: string, storey: Village.VillagePiece, container: Model): boolean
+	local first = VillageRules.StepsOf(building)[1]
+	local base = if first then session.pieces[first] else nil
+	local marker = if base then VillageMarkers.Find(base, Village.LevelStoreyMarker) else nil
+	if base == nil or marker == nil then
+		return false
+	end
+	local frame = marker.WorldCFrame * CFrame.new(0, -Village.LevelStoreyDrop, 0)
+	local model = makePiece("Storey", { asset = storey.asset, at = Vector3.zero, boxes = storey.boxes }, frame)
+	quietLevelPiece(model)
+	model.Parent = container
+	for _, descendant in base:GetDescendants() do
+		if descendant:IsA("BasePart") and string.find(descendant.Name, Village.LevelRoofPattern, 1, true) then
+			descendant.Transparency = 1
+			descendant.CanCollide = false
+		end
+	end
+	return true
+end
+
+-- Pose les pièces d'une plaque de niveau possédée sur son commerce (repère du bâtiment, site courant). `appearAt` > 0 :
+-- effet d'apparition joué par les clients (VillageController : enfant de Station/Village avec VillageAppearAt).
+local function placeLevel(session: Session, vg: number, index: number, appearAt: number)
+	local spec = VillageLevelRules.Spec(index)
+	if spec == nil or session.levels[index] then
+		return
+	end
+	local lookSpec = Village.Levels[spec.id]
+	if lookSpec == nil then
+		warn(`[Village] Aspect absent de Config/Village.Levels pour {spec.id}`)
+		return
+	end
+	local frame = buildingFrame(session.index, spec.building, VillageRules.SiteOf(vg, spec.building))
+	if frame == nil then
+		return
+	end
+	local container = Instance.new("Model")
+	container.Name = `Level_{spec.id}`
+	local placeholder = false
+	for k, piece in lookSpec.pieces do
+		local model, grey = makePiece(`Piece{k}`, piece, frame)
+		quietLevelPiece(model)
+		placeholder = placeholder or grey
+		model.Parent = container
+	end
+	if lookSpec.storey then
+		placeStorey(session, spec.building, lookSpec.storey, container)
+	end
+	container.WorldPivot = frame
+	container.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	container:SetAttribute(VATTR.Level, spec.id)
+	container:SetAttribute(VATTR.Building, spec.building)
+	container:SetAttribute(VATTR.Appear, lookSpec.appear)
+	container:SetAttribute(VATTR.AppearAt, appearAt)
+	if placeholder then
+		container:SetAttribute(VATTR.Placeholder, true)
+	end
+	container.Parent = session.folder
+	session.levels[index] = container
+end
+
+-- Plaques de niveau possédées dont le commerce est construit (le niveau suit le bâtiment déplacé : repère courant).
+local function placeLevels(session: Session, vg: number, vn: number)
+	for index = 1, VillageLevelRules.Count do
+		local spec = VillageLevelRules.Spec(index)
+		if spec and VillageLevelRules.Has(vn, index) and VillageLevelRules.Built(vg, spec.building) then
+			placeLevel(session, vg, index, 0)
+		end
+	end
 end
 
 -- ===== Lotissements (DEC-068) =====
@@ -625,6 +738,31 @@ local function lotPlateCFrame(index: number, n: number): CFrame?
 	return BuildGeometry.ObjectCFrame(origin, at, 0, y)
 end
 
+-- DEC-087 : repère de la plaque de niveau d'un commerce (devant sa façade, VillageLevelRules.PadPoint ; cran du site).
+local function levelPadCFrame(index: number, building: string, site: number): CFrame?
+	local spot = buildingSite(building, site)
+	local point = VillageLevelRules.PadPoint(building, site)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if spot == nil or point == nil or origin == nil then
+		return nil
+	end
+	local at = point * S
+	local y = groundY(index, at, `PadLevel#{building}#{site}`)
+	if y == nil then
+		return nil
+	end
+	return BuildGeometry.ObjectCFrame(origin, at, spot.rot, y)
+end
+
+-- DEC-087 : plaques de niveau visibles (une par commerce construit, grise avant le N-ième client).
+local function visibleLevels(data: any, vg: number): { VillageLevelRules.LevelPlate }
+	if data == nil then
+		return {}
+	end
+	local welcomed = if typeof(data.stats) == "table" then data.stats.skiersWelcomed else 0
+	return VillageLevelRules.Visible(vg, data.vn or 0, if typeof(welcomed) == "number" then welcomed else 0)
+end
+
 local function syncPlates(player: Player, session: Session, vg: number)
 	local station = ValleyService.GetStationFolder(session.index)
 	local wanted: { [string]: VillageRules.Plate } = {}
@@ -635,8 +773,15 @@ local function syncPlates(player: Player, session: Session, vg: number)
 	local data = profileData(player)
 	local nextLot = if data then VillageRules.NextLot(vg, data.vl) else nil
 	local lotPadId = if nextLot then VillageRules.LotPadId(nextLot) else nil
+	-- DEC-087 : plaques de niveau (état et condition mis à jour sur place quand le N-ième client arrive).
+	local levels: { [string]: VillageLevelRules.LevelPlate } = {}
+	local levelList = visibleLevels(data, vg)
+	for _, entry in levelList do
+		levels[entry.padId] = entry
+	end
+	session.levelKey = VillageLevelRules.VisibleKey(levelList)
 	for padId, model in session.plates do
-		if (wanted[padId] == nil and padId ~= lotPadId) or model.Parent == nil then
+		if (wanted[padId] == nil and padId ~= lotPadId and levels[padId] == nil) or model.Parent == nil then
 			model:Destroy()
 			session.plates[padId] = nil
 		end
@@ -687,6 +832,35 @@ local function syncPlates(player: Player, session: Session, vg: number)
 			session.plates[lotPadId] = model
 		end
 	end
+	for padId, entry in levels do
+		local model = session.plates[padId]
+		if model == nil and station then
+			local cframe = levelPadCFrame(session.index, entry.building, VillageRules.SiteOf(vg, entry.building))
+			if cframe then
+				local pad = PadModels.CreatePad("Work", cframe)
+				pad.Name = `Pad_{padId}`
+				pad:SetAttribute(PADATTR.PadId, padId)
+				pad:SetAttribute(PADATTR.OwnerUserId, player.UserId)
+				pad:SetAttribute(PADATTR.Lane, "Work")
+				pad:SetAttribute(PADATTR.Price, entry.price)
+				pad:SetAttribute(PADATTR.HoldSeconds, LookRules.HoldSeconds(entry.price))
+				pad:SetAttribute(PADATTR.Icon, "Village")
+				pad:SetAttribute(PADATTR.Size, PadRules.Side.Work)
+				pad:SetAttribute(VATTR.Level, entry.id)
+				pad.Parent = station
+				session.plates[padId] = pad
+				model = pad
+			end
+		end
+		if model then
+			if model:GetAttribute(PADATTR.State) ~= entry.state then
+				model:SetAttribute(PADATTR.State, entry.state)
+			end
+			if model:GetAttribute(PADATTR.Condition) ~= entry.condition then
+				model:SetAttribute(PADATTR.Condition, entry.condition)
+			end
+		end
+	end
 end
 
 local function clearPlates(session: Session)
@@ -699,8 +873,12 @@ end
 -- ===== État publié =====
 
 -- Beauté du village (§5.3) poussée vers BeautyService (recalcul seulement si elle change).
+-- DEC-087 : + 5 par plaque de niveau possédée, et niveau du meilleur commerce (paliers Superbe / Carte postale).
 local function pushBeauty(player: Player, vg: number)
-	local ok, err = pcall(BeautyService.SetVillageBeauty, player, VillageRules.Effects(vg).beauty)
+	local data = profileData(player)
+	local vn = if data and typeof(data.vn) == "number" then data.vn else 0
+	local points = VillageRules.Effects(vg).beauty + VillageLevelRules.BeautyPoints(vn)
+	local ok, err = pcall(BeautyService.SetVillageBeauty, player, points, VillageLevelRules.MaxLevel(vg, vn))
 	if not ok then
 		warn(`[Village] Beauté du village non transmise : {err}`)
 	end
@@ -711,6 +889,7 @@ local function publish(player: Player)
 	if data then
 		player:SetAttribute(PATTR.VillageState, data.vg)
 		player:SetAttribute(PATTR.VillageLots, data.vl)
+		player:SetAttribute(PATTR.VillageLevels, data.vn) -- DEC-087
 		pushBeauty(player, data.vg)
 	end
 end
@@ -736,6 +915,7 @@ local function rebuild(player: Player)
 			placeLot(session, n, false)
 		end
 	end
+	placeLevels(session, vg, data.vn or 0) -- DEC-087 : après les bâtiments (repère d'étage lu sur la 1re étape)
 	syncScaffolds(session, vg)
 	syncPlates(player, session, vg)
 	setHouses(session.index, VillageRules.HousesAwake(vg))
@@ -955,7 +1135,106 @@ local function buyLot(player: Player, n: number, skipReach: boolean?): (boolean,
 	return true, nil, price, xp
 end
 
+-- Achat d'une plaque de niveau (DEC-087, VILLAGE_NIVEAUX §1, §4) : mêmes gardes que `buy`, VillageLevelRules.CheckBuy
+-- (index, pas déjà possédée, prochaine plaque du commerce, commerce construit, niveau ou étape d'avant possédés,
+-- N-ième client atteint, fonds ; prix lu dans la Config), personnage à PlateReachStuds de la plaque. État avant argent
+-- sur `vn` (bit écrit puis défait, lui seul, si le débit échoue). XP une fois (le bit est le record) : "BuildingLevel"
+-- quand la plaque finit un niveau, "Step" pour la 1re étape d'un niveau en 2 étapes.
+local function buyLevel(player: Player, index: number, skipReach: boolean?): (boolean, any, number?, number?)
+	local data = profileData(player)
+	if data == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local session = sessions[player]
+	if
+		session == nil
+		or not ValleyService.IsOccupiedBy(player)
+		or ValleyService.GetValleyIndex(player) ~= session.index
+	then
+		return false, "NotOwner", nil, nil
+	end
+	if ConstructionService.IsInMaintenance(player) then
+		return false, "Maintenance", nil, nil
+	end
+	if isLocked(player) then
+		return false, "Busy", nil, nil
+	end
+	local vn = if typeof(data.vn) == "number" then data.vn else 0
+	local ok, refusal, price = VillageLevelRules.CheckBuy(data.vg, vn, index, data.stats.skiersWelcomed, data.cents)
+	if not ok or price == nil then
+		return false, refusal, price, nil
+	end
+	local spec = VillageLevelRules.Spec(index) :: EconomyVillage.VillageLevelSpec
+	local cframe = levelPadCFrame(session.index, spec.building, VillageRules.SiteOf(data.vg, spec.building))
+	if cframe == nil then
+		return false, "Invalid", price, nil
+	end
+	if skipReach ~= true then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local plate = cframe.Position + Vector3.new(0, 3, 0)
+		if
+			root == nil
+			or not root:IsA("BasePart")
+			or (root.Position - plate).Magnitude > EconomyVillage.PlateReachStuds
+		then
+			return false, "TooFar", price, nil
+		end
+	end
+	-- État avant argent : bit de la plaque écrit AVANT le débit, défait (lui seul, sur la valeur COURANTE) s'il échoue.
+	data.vn = VillageLevelRules.With(vn, index)
+	if not EconomyService.TryDebit(player, price, "Village") then
+		data.vn = VillageLevelRules.Without(data.vn, index)
+		return false, "Funds", price, nil
+	end
+	-- Payé -> sauvegarde, état publié, XP et beauté d'abord ; le visuel ensuite sous pcall ; les événements enfin.
+	PlayerDataService.MarkDirty(player)
+	player:SetAttribute(PATTR.VillageLevels, data.vn)
+	envCache[player] = nil
+	local xp = ProgressService.AwardFixed(player, VillageLevelRules.XpSource(index) :: any)
+	pushBeauty(player, data.vg)
+	local shown, err = pcall(function()
+		local spot = buildingSite(spec.building, VillageRules.SiteOf(data.vg, spec.building))
+		if spot then
+			eject(session.index, spot)
+		end
+		placeLevel(session, data.vg, index, Workspace:GetServerTimeNow())
+		syncPlates(player, session, data.vg)
+	end)
+	if not shown then
+		warn(`[Village] {player.UserId} : niveau {spec.id} payé, visuel en erreur : {err}`)
+	end
+	local count = VillageLevelRules.Owned(data.vn)
+	local level = VillageLevelRules.LevelOf(data.vg, data.vn, spec.building)
+	fireProgress(player, {
+		kind = "VillageLevel",
+		plate = spec.id,
+		count = count,
+		level = if spec.step == spec.steps then level else nil,
+	})
+	fireProgress(player, { kind = "PadsChanged" })
+	print(`[Village] {player.UserId} : niveau {spec.id} ({price} c), {count} / {VillageLevelRules.Count}`)
+	return true, nil, price, xp
+end
+
+-- DEC-087 : plaques de niveau visibles changées (N-ième client atteint) : plaques reposées, PadsChanged. 1 / s.
+local function checkLevels(player: Player)
+	local session = sessions[player]
+	local data = profileData(player)
+	if session == nil or data == nil then
+		return
+	end
+	local key = VillageLevelRules.VisibleKey(visibleLevels(data, data.vg))
+	if key ~= session.levelKey then
+		syncPlates(player, session, data.vg)
+		fireProgress(player, { kind = "PadsChanged" })
+	end
+end
+
 function VillageService.BuyPad(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
+	local levelIndex = VillageLevelRules.ParsePadId(padId)
+	if levelIndex ~= nil then
+		return buyLevel(player, levelIndex, skipReach)
+	end
 	local lot = VillageRules.ParseLotPadId(padId)
 	if lot ~= nil then
 		return buyLot(player, lot, skipReach)
@@ -1026,18 +1305,22 @@ function VillageService.GetEnv(player: Player): VisitorTypes.VillageEnv?
 	end
 	local tree = ProgressService.GetTreeTotals(player)
 	local arrivals, share = tree.VillageArrivals, tree.VillageShopShare
+	local vn = if typeof(data.vn) == "number" then data.vn else 0
 	local cached = envCache[player]
 	if
 		cached
 		and cached.vg == data.vg
 		and cached.vl == data.vl
+		and cached.vn == vn
 		and cached.arrivals == arrivals
 		and cached.share == share
 	then
 		return cached.env
 	end
-	local env = VillageRules.Env(data.vg, arrivals, share, data.vl) :: any
-	envCache[player] = { vg = data.vg, vl = data.vl, arrivals = arrivals, share = share, env = env }
+	-- DEC-087 : part et prix des niveaux 2 et 3 (remplacent ceux du village, avant la part de l'arbre).
+	local overrides = VillageLevelRules.ShopOverrides(data.vg, vn)
+	local env = VillageRules.Env(data.vg, arrivals, share, data.vl, overrides) :: any
+	envCache[player] = { vg = data.vg, vl = data.vl, vn = vn, arrivals = arrivals, share = share, env = env }
 	return env
 end
 
@@ -1062,7 +1345,16 @@ local function onOccupied(player: Player, index: number)
 	local folder = Instance.new("Folder")
 	folder.Name = Village.FolderName
 	folder.Parent = station
-	sessions[player] = { index = index, folder = folder, pieces = {}, scaffolds = {}, plates = {}, lots = {} }
+	sessions[player] = {
+		index = index,
+		folder = folder,
+		pieces = {},
+		scaffolds = {},
+		plates = {},
+		lots = {},
+		levels = {},
+		levelKey = "",
+	}
 	rebuild(player)
 	checkUnlock(player)
 end
@@ -1080,6 +1372,23 @@ local function onReleased(player: Player)
 end
 
 -- ===== Studio (MET_Debug) =====
+
+-- DEC-087 : niveau de chaque commerce (« Cafe=2 ») et plaques de niveau visibles.
+local function levelsDebug(data: any): string
+	local parts: { string } = {}
+	for _, building in VillageLevelRules.Buildings do
+		table.insert(parts, `{building}={VillageLevelRules.LevelOf(data.vg, data.vn or 0, building)}`)
+	end
+	return table.concat(parts, ", ")
+end
+
+local function levelPadsDebug(data: any): { string }
+	local list: { string } = {}
+	for _, entry in visibleLevels(data, data.vg) do
+		table.insert(list, `{entry.padId} {entry.id} ({entry.price} c) {entry.state} {entry.condition}`)
+	end
+	return list
+end
 
 function VillageService.GetDebugState(player: Player): { [string]: any }
 	local data = profileData(player)
@@ -1120,6 +1429,9 @@ function VillageService.GetDebugState(player: Player): { [string]: any }
 		sites = table.concat(sites, ", "),
 		housesAwake = VillageRules.HousesAwake(vg),
 		vl = data.vl, -- DEC-068 : lotissements possédés (bit n - 1)
+		vn = data.vn, -- DEC-087 : plaques de niveau possédées (bit n - 1)
+		levels = levelsDebug(data),
+		levelPads = levelPadsDebug(data),
 		lotsOwned = VillageRules.LotsOwned(data.vl),
 		nextLot = VillageRules.NextLot(vg, data.vl), -- le lotissement ouvert à l'achat (nil : village incomplet ou 6 / 6)
 		lotArrivalsPct = VillageRules.LotArrivalsPct(data.vl),
@@ -1191,6 +1503,35 @@ function VillageService.SetLotsForDebug(player: Player, n: number): boolean
 	return true
 end
 
+-- DEC-087 : pose les `n` premières plaques de niveau (ordre de la Config) SANS débit NI XP (le bit est le record),
+-- village complet (25 plaques, sites A) posé d'abord s'il ne l'est pas ; n = 0 retire les niveaux. La règle d'ordre
+-- (niveau d'avant fini) est respectée par construction (ordre de la Config). Même garde que SetPlatesForDebug.
+function VillageService.SetLevelsForDebug(player: Player, n: number): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil or typeof(n) ~= "number" then
+		return false
+	end
+	if not VillageRules.VillageComplete(data.vg) then
+		local vg = VillageRules.WithOpen(0)
+		for index = 1, VillageRules.PlateCount do
+			vg = VillageRules.WithPlate(vg, index)
+		end
+		setVg(player, data, vg)
+	end
+	local vn = 0
+	for index = 1, math.clamp(math.floor(n), 0, VillageLevelRules.Count) do
+		vn = VillageLevelRules.With(vn, index)
+	end
+	data.vn = vn
+	PlayerDataService.MarkDirty(player)
+	player:SetAttribute(PATTR.VillageLevels, vn)
+	envCache[player] = nil
+	pushBeauty(player, data.vg)
+	rebuild(player)
+	fireProgress(player, { kind = "PadsChanged" })
+	return true
+end
+
 -- Remet à zéro le village SEUL (vg = 0) ; le profil n'est pas touché. Le village se rouvre à la seconde suivante si
 -- le joueur a déjà 1 000 clients.
 -- M10 (revue QA) : comme les autres écritures de débogage du village, permis seulement si
@@ -1200,8 +1541,10 @@ function VillageService.ResetForDebug(player: Player): boolean
 	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil then
 		return false
 	end
-	setVg(player, data, 0)
 	data.vl = 0 -- DEC-068 : lotissements remis à zéro avec le village
+	data.vn = 0 -- DEC-087 : niveaux des commerces aussi
+	setVg(player, data, 0)
+	player:SetAttribute(PATTR.VillageLevels, 0)
 	rebuild(player)
 	fireProgress(player, { kind = "PadsChanged" })
 	return true
@@ -1268,6 +1611,10 @@ function VillageService.Start()
 				local ok, err = pcall(checkUnlock, player)
 				if not ok then
 					warn(`[Village] {err}`)
+				end
+				local levelsOk, levelsErr = pcall(checkLevels, player) -- DEC-087 : N-ième client des niveaux
+				if not levelsOk then
+					warn(`[Village] {levelsErr}`)
 				end
 			end
 		end

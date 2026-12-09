@@ -130,6 +130,9 @@ export type SimState = {
 	queueSaleRing: { number }?, -- service en terrasse : ventes dans les files des 60 derniers pas (anneau indexé par tick)
 	queueSaleRecent: number?, -- somme de l'anneau (au plus QueueSalesPerMinute sur 60 pas)
 	queueSaleAcc: number?, -- part de commande accumulée (déterministe)
+	-- DEC-087 (paliers de beauté) : commerce du village servi par le prochain achat « en plus » du lieu Village (tour de
+	-- rôle, index 0-basé dans env.village.shops). Les accumulateurs sont dans smallCredit (clés « _Beauty… »). Absent = 0.
+	beautyTurn: number?,
 }
 
 -- B6 (§5.5) : un petit endroit CONSTRUIT (un seul par genre), calculé par le serveur (VisitorService) à partir des
@@ -222,6 +225,9 @@ export type StationEnv = {
 	cafeServeAtOnce: number?, -- SER_SB : clients servis à la fois au café (2)
 	sharedQueues: boolean?, -- REM_SA : files partagées entre téléski et télésiège
 	queueSales: QueueSalesEnv?, -- SER_SB : le serveur vend dans les files des remontées
+	-- DEC-087 (Types/Beauty.TierPointsEnv, BeautyService) : clients en plus sur 100 par lieu à palier ("Base", "Rental",
+	-- "Cafe", "Village" ; 0..TierCap). nil ou 0 : rien ne change (VisitorRules.BeautyExtras).
+	beautyTiers: { [string]: number }?,
 }
 
 -- Arbre v2, SER_SB : ventes du serveur d'Émile dans les files des remontées (café requis).
@@ -260,6 +266,11 @@ export type StepReport = {
 	-- Village (§5.2) : achats aux commerces du village par genre (compris dans earned) et leur recette (centimes).
 	villageSales: { [string]: number },
 	villageCents: number,
+	-- DEC-087 : achats « en plus » des paliers de beauté, par lieu ("Base", "Rental", "Cafe", "Village") : nombre et
+	-- recette (centimes, compris dans earned ET dans les compteurs du lieu : smallSales / cocoas / villageSales).
+	-- Absents (nil) dans un bilan construit à la main : rien n'est compté.
+	beautySales: { [string]: number }?,
+	beautyCents: { [string]: number }?,
 	-- Contenu V1, lot V1-2 : élèves de l'école (clients encaissés partis au tapis au lieu des remontées) et recette
 	-- des cours (centimes, comprise dans earned, journal « Customer »).
 	students: number,

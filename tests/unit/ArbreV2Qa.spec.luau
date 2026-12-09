@@ -445,7 +445,7 @@ return function(test: TestKit.TestFn)
 
 	test("m11 : un VRAI profil de l'arbre v1 (codé, JSON, v9 migré) se charge avec l'arbre v2", function()
 		-- Profil sauvegardé à l'époque de l'arbre v1 (schéma v9, avant le grand chalet) : construit par le VRAI codec
-		-- (PlayerData.Encode), passé par JSON comme dans un DataStore, réétiqueté v9 sans les champs v11 à v14, puis
+		-- (PlayerData.Encode), passé par JSON comme dans un DataStore, réétiqueté v9 sans les champs v11 à v15, puis
 		-- décodé et migré (PlayerData.Migrate) jusqu'au schéma courant.
 		local NOW = 1_800_000_000
 		local original = PlayerData.Default(NOW - 3600)
@@ -463,7 +463,7 @@ return function(test: TestKit.TestFn)
 		local encoded = PlayerData.Encode(original) :: any
 		local onDisk = HttpService:JSONDecode(HttpService:JSONEncode(encoded))
 		onDisk.schemaVersion = 9
-		onDisk.gc, onDisk.vg, onDisk.v1, onDisk.vl = nil, nil, nil, nil
+		onDisk.gc, onDisk.vg, onDisk.v1, onDisk.vl, onDisk.vn = nil, nil, nil, nil, nil
 		True(typeof(onDisk.progress) == "table" and typeof(onDisk.progress.sk) == "table", "compétences sur disque")
 		local data, err, _, _, migratedFrom = PlayerData.Migrate(onDisk, NOW)
 		Nil(err)

@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v13 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v15 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -21,11 +21,12 @@ local Story = require(script.Parent.Story)
 local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local SummitRules = require(script.Parent.Parent.Utilities.SummitRules)
 local V1Save = require(script.Parent.Parent.Utilities.V1Save)
+local VillageLevelRules = require(script.Parent.Parent.Utilities.VillageLevelRules)
 local VillageRules = require(script.Parent.Parent.Utilities.VillageRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 14
+local CURRENT_SCHEMA_VERSION = 15
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -113,6 +114,10 @@ export type PlayerData = {
 	-- Schéma v14 (lotissements du village, DEC-068, docs/design/VILLAGE_V2_ETOILES.md §4) : un seul entier 0..63 (bit n - 1 =
 	-- lotissement n ; Utilities/VillageRules). Champ de VillageService.
 	vl: number,
+	-- Schéma v15 (niveaux 2 et 3 des commerces du village, DEC-087, docs/design/VILLAGE_NIVEAUX.md §4) : un seul entier
+	-- 0..4095 (bit n - 1 = plaque de niveau n de Config/EconomyVillage.Levels ; Utilities/VillageLevelRules). Champ de
+	-- VillageService.
+	vn: number,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -156,6 +161,7 @@ export type EncodedPlayerData = {
 	vg: number, -- v12 : entier 0..2^31 - 1 (VillageRules)
 	v1: number, -- v13 : entier 0..2^37 - 1 (V1Save ; bits 21-36 : jour du chocolat d'Émile, lot V1-3 bis)
 	vl: number, -- v14 : entier 0..63 (VillageRules, 6 lotissements)
+	vn: number, -- v15 : entier 0..4095 (VillageLevelRules, 12 plaques de niveau des commerces du village)
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -532,6 +538,22 @@ local function migrateV13ToV14(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v14 -> v15 (niveaux des commerces du village, DEC-087 ; VILLAGE_NIVEAUX §4) =====
+-- Ajoute `vn = 0` : aucun niveau 2 ou 3 (AUCUN gain rétroactif). Rien d'autre n'est touché. Garde contre la re-migration
+-- (comme v13 -> v14) : un enregistrement étiqueté v14 qui porte déjà `vn` est un v15 mal étiqueté ; le re-migrer
+-- effacerait des niveaux payés (jusqu'à 53 500 €, jamais remboursés) : migration REFUSÉE (MigrationFailed, Kick, aucune
+-- écriture ; restauration manuelle par l'historique). Un serveur plus ancien (v14) refuse un profil v15 (NewerVersion) :
+-- un retour en arrière du jeu ne peut pas effacer ces achats.
+local function migrateV14ToV15(d: { [string]: any }): { [string]: any }
+	if d.vn ~= nil then
+		error("[PlayerData] enregistrement étiqueté v14 avec le champ v15 vn : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 15
+	out.vn = 0
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -548,6 +570,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[11] = migrateV11ToV12,
 	[12] = migrateV12ToV13,
 	[13] = migrateV13ToV14,
+	[14] = migrateV14ToV15,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -654,6 +677,7 @@ function PlayerData.Default(now: number): PlayerData
 		vg = 0,
 		v1 = 0,
 		vl = 0,
+		vn = 0,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -917,6 +941,16 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = if issue == "orphan" then "gardé" else vl,
 		})
 	end
+	-- v15 : niveaux des commerces du village (VillageLevelRules.Sanitize : absent -> 0 sans correction ; une plaque sans
+	-- son prérequis est GARDÉE et signalée "levelOrphan" ; jamais de remboursement).
+	local vn, levelIssues = VillageLevelRules.Sanitize(raw.vn, vg)
+	for _, issue in levelIssues do
+		table.insert(corrections, {
+			field = "vn",
+			original = if issue == "orphan" then "levelOrphan" else `{issue} ({tostring(raw.vn)})`,
+			corrected = if issue == "orphan" then "gardé" else vn,
+		})
+	end
 	-- Point d'apparition « Sommet » sans le rez du grand chalet : front de neige (champ de la cabane, codage AlphaSave).
 	if alpha.chalet.spawn == "Summit" and not SummitRules.SpawnAllowed(gc) then
 		alpha.chalet.spawn = "Base"
@@ -994,6 +1028,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		vg = vg,
 		v1 = v1,
 		vl = vl,
+		vn = vn,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -1081,6 +1116,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		vg = data.vg,
 		v1 = data.v1,
 		vl = data.vl,
+		vn = data.vn,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

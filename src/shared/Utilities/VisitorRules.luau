@@ -71,6 +71,9 @@
 --   buvette et pack de l'arbre (TreeExtras, même règle déterministe que les petits endroits) ;
 -- - satisfaction + env.treeSatisfaction, attente sans malus + env.liftPatience ; usure × env.snowWearFactor, plancher
 --   env.snowFloor (neige de culture). Aucune nouvelle source d'argent : tout passe par des clients qui paient (D11).
+-- DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2.2 ; RIEN ne change si env.beautyTiers est nil) : à l'encaissement,
+--   achats « en plus » par lieu (BeautyExtras : petits endroits, skis de test, chocolat, commerces du village à tour de
+--   rôle), même règle déterministe que les petits endroits, × Fête ; comptés dans report.beautySales / beautyCents.
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -385,6 +388,8 @@ function VisitorRules.NewReport(): StepReport
 		smallCents = 0,
 		villageSales = {},
 		villageCents = 0,
+		beautySales = {},
+		beautyCents = {},
 		students = 0,
 		lessonCents = 0,
 		barSales = 0,
@@ -999,6 +1004,115 @@ function VisitorRules.TreeExtras(state: SimState, env: StationEnv, report: StepR
 	return total
 end
 
+-- DEC-087 (BEAUTE_QUI_RAPPORTE §2.2) : une vente « en plus » d'un palier de beauté (compteur déterministe
+-- state.smallCredit[key] += points / 100 ; une vente dès 1, exactement ⌊N × points / 100⌋ sur N clients).
+local function beautyCredit(state: SimState, key: string, points: number): boolean
+	if points ~= points or points <= 0 then
+		return false
+	end
+	local credit = (state.smallCredit[key] or 0) + clamp(points, 0, 100) / 100
+	local sold = credit >= 1 - EPSILON
+	if sold then
+		credit -= 1
+	end
+	state.smallCredit[key] = math.max(0, credit)
+	return sold
+end
+
+local function addBeauty(report: StepReport, place: string, cents: number)
+	local sales = report.beautySales
+	local money = report.beautyCents
+	if sales then
+		sales[place] = (sales[place] or 0) + 1
+	end
+	if money then
+		money[place] = (money[place] or 0) + cents
+	end
+end
+
+-- DEC-087 (BEAUTE_QUI_RAPPORTE §2.2, contrat Types/Beauty) : achats « en plus » des paliers de beauté d'un client
+-- ENCAISSÉ (simulé ou agrégé), au même encaissement que les petits endroits ; env.beautyTiers = clients en plus sur 100
+-- par lieu (BeautyService). Rien sans paliers ; station fermée : aucun encaissement, donc rien. × Fête (jamais × 3 :
+-- spendMultiplier est borné par BoostService). Aucune XP en plus, aucun argent direct (D11) :
+-- - "Base" : dans CHAQUE petit endroit construit, part + points (bornée à 100) au lieu de la part ; la vente en plus
+--   suit un compteur à part (« _BeautyBase<genre> ») qui ajoute (min(100, part + points) − min(100, part)) / 100 ;
+-- - "Rental" : un client DÉJÀ ÉQUIPÉ (needsRental faux) loue des skis de test au prix de la location (location
+--   construite) ; les clients qui louent déjà ne comptent pas ;
+-- - "Cafe" : un chocolat de plus au prix de la buvette (buvette construite), compté dans les chocolats servis ;
+-- - "Village" : un achat de plus dans les commerces du village, à tour de rôle (state.beautyTurn), au prix du commerce.
+-- Renvoie les centimes à ajouter au paiement.
+function VisitorRules.BeautyExtras(state: SimState, env: StationEnv, report: StepReport, needsRental: boolean): number
+	local tiers = env.beautyTiers
+	if tiers == nil then
+		return 0
+	end
+	local counter = env.counter
+	local multiplier = if counter then counter.spendMultiplier else 1
+	local function charge(cents: number): number
+		return math.max(0, math.floor(math.max(0, cents) * multiplier + 0.5))
+	end
+	local total = 0
+	-- Pied des pistes : petits endroits construits (un par genre).
+	local basePoints = tiers.Base or 0
+	local spots = if counter then counter.smallSpots else nil
+	if basePoints > 0 and spots then
+		local seen: { [string]: boolean } = {}
+		for _, spot in spots do
+			local share = spot.sharePoints
+			if not seen[spot.kind] and share == share then
+				seen[spot.kind] = true
+				local base = clamp(share, 0, 100)
+				local extra = clamp(base + basePoints, 0, 100) - base
+				if beautyCredit(state, "_BeautyBase" .. spot.kind, extra) then
+					local cents = charge(spot.priceCents)
+					total += cents
+					report.smallSales[spot.kind] = (report.smallSales[spot.kind] or 0) + 1
+					report.smallCents += cents
+					addBeauty(report, "Base", cents)
+				end
+			end
+		end
+	end
+	-- Location : skis de test d'un client déjà équipé.
+	local rentalPoints = tiers.Rental or 0
+	if rentalPoints > 0 and not needsRental and env.rentalLevel > 0 then
+		if beautyCredit(state, "_BeautyRental", rentalPoints) then
+			local cents = charge(if counter then counter.rentalPrice else PRICES.Rental)
+			total += cents
+			addBeauty(report, "Rental", cents)
+		end
+	end
+	-- Buvette : un chocolat de plus à l'encaissement.
+	local cafePoints = tiers.Cafe or 0
+	if cafePoints > 0 and env.cafeLevel > 0 then
+		if beautyCredit(state, "_BeautyCafe", cafePoints) then
+			-- Même prix que le chocolat servi au café (× BarPrice de l'arbre × Fête, un seul arrondi).
+			local cents = charge(VisitorRules.CafePrice(env.cafeLevel) * factorOf(env.cafePriceFactor))
+			total += cents
+			report.cocoas += 1
+			report.cocoaCents += cents
+			addBeauty(report, "Cafe", cents)
+		end
+	end
+	-- Village : un achat de plus, commerces à tour de rôle.
+	local villagePoints = tiers.Village or 0
+	local village = env.village
+	local shops = if village then village.shops else nil
+	if villagePoints > 0 and shops and #shops > 0 then
+		if beautyCredit(state, "_BeautyVillage", villagePoints) then
+			local turn = math.max(0, math.floor(state.beautyTurn or 0))
+			local shop = shops[turn % #shops + 1]
+			state.beautyTurn = (turn + 1) % #shops
+			local cents = charge(shop.priceCents)
+			total += cents
+			report.villageSales[shop.kind] = (report.villageSales[shop.kind] or 0) + 1
+			report.villageCents += cents
+			addBeauty(report, "Village", cents)
+		end
+	end
+	return total
+end
+
 -- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost).
 local function serveFront(state: SimState, env: StationEnv, report: StepReport): number?
 	local visitor = table.remove(state.ticketQueue, 1)
@@ -1011,6 +1125,7 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 		+ VisitorRules.SmallSpotSales(state, env, report)
 		+ VisitorRules.VillageShopSales(state, env, report)
 		+ VisitorRules.TreeExtras(state, env, report, visitor.needsRental)
+		+ VisitorRules.BeautyExtras(state, env, report, visitor.needsRental) -- DEC-087 : paliers de beauté
 	-- V1-2 : élève de l'école ? (cours payé au même encaissement ; il ne prendra aucune remontée).
 	local lesson = VisitorRules.TakeStudent(state, env, report)
 	if lesson ~= nil then

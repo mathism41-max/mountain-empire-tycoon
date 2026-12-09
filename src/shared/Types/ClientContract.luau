@@ -43,6 +43,24 @@ local PlayerAttributes = table.freeze({
 	BeautyRental = "BeautyRental", -- number : beauté du lieu « Location » 0..100 (BeautyService)
 	BeautyCafe = "BeautyCafe", -- number : beauté du lieu « Café » 0..100 (BeautyService)
 	BeautyVillage = "BeautyVillage", -- number : beauté du village 0..100, ajoutée à StationBeauty (BeautyService, lot 2)
+	-- DEC-087 (paliers de beauté par lieu, contrat Types/Beauty ; BeautyService, lecture seule côté client). Lieux :
+	-- Base, Rental, Cafe, Village. Palier 0..4 (★ Coquet, ★★ Charmant, ★★★ Superbe, ★★★★ Carte postale).
+	BeautyTierBase = "BeautyTierBase", -- number : palier du pied des pistes 0..4
+	BeautyTierRental = "BeautyTierRental", -- number : palier de la location 0..4
+	BeautyTierCafe = "BeautyTierCafe", -- number : palier de la buvette 0..4
+	BeautyTierVillage = "BeautyTierVillage", -- number : palier du village 0..4
+	-- number : version de bâtiment qui manque pour le palier suivant alors que la beauté suffit (2 ou 3 ; village : niveau
+	-- d'un commerce), 0 sinon (« encore la version réaliste de la buvette pour Carte postale »).
+	BeautyNeedBase = "BeautyNeedBase",
+	BeautyNeedRental = "BeautyNeedRental",
+	BeautyNeedCafe = "BeautyNeedCafe",
+	BeautyNeedVillage = "BeautyNeedVillage",
+	-- number : recette des achats « en plus » des paliers, en CENTIMES PAR MINUTE, moyenne des 5 dernières minutes
+	-- (VisitorService, posée au plus une fois par seconde et seulement si elle change) : « ≈ +6 €/min ».
+	BeautyEarnBase = "BeautyEarnBase",
+	BeautyEarnRental = "BeautyEarnRental",
+	BeautyEarnCafe = "BeautyEarnCafe",
+	BeautyEarnVillage = "BeautyEarnVillage",
 	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
 	-- string : les 4 critères de la note de service en entiers 0..100, « attente,accueil,restauration,entretien »
@@ -156,6 +174,9 @@ local PlayerAttributes = table.freeze({
 	VillageState = "VillageState",
 	-- DEC-068 : `vl` (lotissements possédés, entier 0..63, bit n - 1 = Lot<n> ; VillageRules.HasLot), posé avec VillageState.
 	VillageLots = "VillageLots",
+	-- DEC-087 : `vn` (niveaux 2 et 3 des commerces du village, entier 0..4095, bit n - 1 = Config/EconomyVillage.Levels[n] ;
+	-- Utilities/VillageLevelRules.Has / LevelOf), posé avec VillageState. Lecture seule (fiche « Village » : « Niveaux 3 / 12 »).
+	VillageLevels = "VillageLevels",
 	-- Gains hors ligne (OfflineService, lot V1-1, DEC-066 ; contrat complet : Types/V1.OfflineIncomeNotice). Posés UNE fois
 	-- au chargement, en même temps que la Remote Notice { kind = "OfflineIncome", cents, minutes } ; 0 sinon. Lecture
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
@@ -487,6 +508,10 @@ local VillageAttributes = table.freeze({
 	Awake = "VillageAwake", -- boolean : maison endormie réveillée (Valley_<i>/Village/Houses/House_<k>)
 	HousesAwake = "VillageHousesAwake", -- number : maisons réveillées (dossier Valley_<i>/Village)
 	RailLocalY = "VillageRailLocalY", -- number : hauteur du rail (studs, repère Origin) mesurée par le serveur
+	-- DEC-087 : niveau d'un commerce (Types/VillageLevels). Posé sur la plaque Station/Pad_Village_N<n> ET sur les pièces
+	-- posées Station/Village/Level_<id> (identifiant de Config/EconomyVillage.Levels). Les pièces de niveau n'ont PAS
+	-- l'attribut VillagePlate : ni lumière ni effet vivant du village (budget de lumières inchangé, néon seulement).
+	Level = "VillageLevel",
 })
 -- Arbre v2 (DEC-074, lot 1 ; SkillVisualService) : objet visible de chaque compétence acquise, Model posé dans
 -- Station/Skills (nom du Model = "<compétence>_<n° d'objet>_<n° de place>", Config/SkillVisuals ; tag
