@@ -302,6 +302,31 @@ return function(test: TestKit.TestFn)
 		Equal(VillageLevelRules.XpSource(index("CafeL3b")), "BuildingLevel")
 	end)
 
+	test("QA m4 : une plaque orpheline (sauvegarde corrompue) ne donne ni beauté ni part × prix", function()
+		-- CafeL3b seul : son prérequis (CafeL3a, lui-même après CafeL2) manque.
+		local orphan = vnOf({ "CafeL3b" })
+		Equal(VillageLevelRules.Effective(FULL, orphan), 0, "orpheline écartée")
+		Equal(VillageLevelRules.BeautyPoints(orphan, FULL), 0, "aucune beauté")
+		Equal(VillageLevelRules.BeautyPoints(orphan), 5, "sans vg : masque brut (compatibilité)")
+		Equal(next(VillageLevelRules.ShopOverrides(FULL, orphan)), nil, "aucune part × prix imposée")
+		-- Chaîne : CafeL3a sans CafeL2 est orpheline, donc CafeL3b (qui ne dépend que de CafeL3a) l'est aussi.
+		local chain = vnOf({ "CafeL3a", "CafeL3b" })
+		Equal(VillageLevelRules.Effective(FULL, chain), 0, "point fixe : toute la chaîne écartée")
+		-- Une plaque correcte reste, l'orpheline d'un autre commerce part.
+		local mixed = vnOf({ "CafeL2", "Shop1L3" })
+		Equal(VillageLevelRules.Effective(FULL, mixed), vnOf({ "CafeL2" }))
+		Equal(VillageLevelRules.BeautyPoints(mixed, FULL), 5)
+		-- Commerce pas construit : ses plaques ne comptent pas.
+		Equal(VillageLevelRules.BeautyPoints(vnOf({ "CafeL2" }), built({})), 0)
+		-- Sauvegarde complète et valide : rien ne change.
+		Equal(VillageLevelRules.Effective(FULL, 4095), 4095)
+		Equal(VillageLevelRules.BeautyPoints(4095, FULL), 60)
+		-- Beauté encore à gagner par les niveaux (conseil du village, BEAUTE v0.2 §3).
+		Equal(VillageLevelRules.BeautyLeft(0), 60)
+		Equal(VillageLevelRules.BeautyLeft(vnOf({ "CafeL2" })), 55)
+		Equal(VillageLevelRules.BeautyLeft(4095), 0)
+	end)
+
 	test("sauvegarde v15 : vn = 0 par migration, garde, assainissement, aller-retour, pire cas", function()
 		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
 		Equal(PlayerData.Default(NOW).vn, 0)

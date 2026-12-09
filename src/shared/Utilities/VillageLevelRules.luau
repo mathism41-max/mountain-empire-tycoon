@@ -192,6 +192,24 @@ function VillageLevelRules.Condition(vg: number, vn: number, index: number, welc
 	return ""
 end
 
+-- Relecture QA m4 : `vn` SANS les plaques orphelines (prérequis manquant : sauvegarde corrompue), pour les EFFETS
+-- seulement (beauté, part × prix) ; le champ sauvegardé n'est jamais modifié (Sanitize garde les orphelins). Point fixe :
+-- une plaque dont le prérequis n'est qu'une plaque orpheline est écartée aussi.
+function VillageLevelRules.Effective(vg: number, vn: number): number
+	local value = valueOf(vn)
+	local changed = true
+	while changed do
+		changed = false
+		for index = 1, COUNT do
+			if hasBit(value, index) and not VillageLevelRules.PrerequisiteMet(vg, value, index) then
+				value -= bit(index)
+				changed = true
+			end
+		end
+	end
+	return value
+end
+
 -- Prochaine plaque d'un commerce (la 1re non possédée), nil s'il a tout.
 function VillageLevelRules.NextOf(vn: number, building: string): number?
 	for _, index in VillageLevelRules.OfBuilding(building) do
@@ -331,9 +349,10 @@ end
 
 -- Remplacements des commerces (genre « Village<bâtiment> » -> part et prix) pour VillageRules.Env : seulement les
 -- commerces CONSTRUITS qui ont au moins un niveau. `effects` : VillageRules.Effects(vg) (parts et prix du village).
+-- QA m4 : plaques orphelines ignorées (VillageLevelRules.Effective).
 function VillageLevelRules.ShopOverrides(vg: number, vn: number): { [string]: ShopEffect }
 	local out: { [string]: ShopEffect } = {}
-	local value = valueOf(vn)
+	local value = VillageLevelRules.Effective(vg, vn)
 	if value == 0 then
 		return out
 	end
@@ -353,15 +372,28 @@ function VillageLevelRules.ShopOverrides(vg: number, vn: number): { [string]: Sh
 	return out
 end
 
--- Beauté du lieu Village apportée par les plaques de niveau possédées (+5 chacune, BEAUTE §2.3).
-function VillageLevelRules.BeautyPoints(vn: number): number
-	local value, total = valueOf(vn), 0
+-- Beauté du lieu Village apportée par les plaques de niveau possédées (+5 chacune, BEAUTE §2.3). QA m4 : avec `vg`, les
+-- plaques orphelines ne comptent pas (VillageLevelRules.Effective) ; sans `vg`, toutes les plaques du masque.
+function VillageLevelRules.BeautyPoints(vn: number, vg: number?): number
+	local value = if vg ~= nil then VillageLevelRules.Effective(vg, vn) else valueOf(vn)
+	local total = 0
 	for index, spec in LEVELS do
 		if hasBit(value, index) then
 			total += spec.beauty
 		end
 	end
 	return total
+end
+
+-- BEAUTE v0.2 §3 (conseil du village) : beauté encore à gagner par les plaques de niveau NON achetées (0 : toutes).
+function VillageLevelRules.BeautyLeft(vn: number): number
+	local value, left = valueOf(vn), 0
+	for index, spec in LEVELS do
+		if not hasBit(value, index) then
+			left += spec.beauty
+		end
+	end
+	return left
 end
 
 -- XP d'une plaque (ARBRE §1.2, VILLAGE_NIVEAUX §1 règle 5) : "BuildingLevel" quand la plaque finit un niveau (une fois

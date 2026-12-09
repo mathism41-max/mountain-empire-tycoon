@@ -154,6 +154,23 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	test("plaque sculptée (lot E, DEC-079) d'abord, repli sur les plaques P5 puis sur la dalle grise", function()
+		Equal(PadModels.PadAssets.Small, "Pads/MET_Pad_Ornate_Small")
+		Equal(PadModels.PadAssets.Work, "Pads/MET_Pad_Ornate_Work")
+		Equal(PadModels.PadFallbackAssets.Small, "Pads/MET_Pad_Small")
+		Equal(PadModels.PadFallbackAssets.Work, "Pads/MET_Pad_Work")
+		-- Clés du code présentes dans le modèle sculpté : _Light ne prend pas _WoodLight.
+		local model = Instance.new("Model")
+		for _, name in { "MET_Pad_Ornate_Small_WoodLight", "MET_Pad_Ornate_Small_Light", "MET_Pad_Ornate_Small_Ring" } do
+			local part = Instance.new("Part")
+			part.Name = name
+			part.Parent = model
+		end
+		Equal((PadModels.FindPiece(model, "Light") :: BasePart).Name, "MET_Pad_Ornate_Small_Light")
+		Equal((PadModels.FindPiece(model, "WoodLight") :: BasePart).Name, "MET_Pad_Ornate_Small_WoodLight")
+		model:Destroy()
+	end)
+
 	test("FindPiece : nom exact ou suffixe ; _Light ne prend pas _WoodLight", function()
 		local model = Instance.new("Model")
 		for _, name in { "MET_Pad_Small_WoodLight", "MET_Pad_Small_Light", "MET_Pad_Small_Ring" } do

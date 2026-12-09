@@ -18,8 +18,13 @@ local PadRules = require(script.Parent.PadRules)
 local PadModels = {}
 
 PadModels.AssetsFolder = "MET_Assets"
-local PAD_ASSETS: { [string]: string } = { Small = "Pads/MET_Pad_Small", Work = "Pads/MET_Pad_Work" }
+-- Lot E de l'Art (planche 116, DEC-079, docs/reports/import-pad-ornate-2026-12-09.md) : plaque sculptée dès le début du
+-- jeu, mêmes clés (_WoodLight, _Ring, _Light), même pivot, même enfoncement, mêmes côtés (6 et 8 studs). Repli sur les
+-- plaques P5 (PAD_FALLBACK_ASSETS) tant que le modèle sculpté n'est pas importé, puis sur la dalle greybox.
+local PAD_ASSETS: { [string]: string } = { Small = "Pads/MET_Pad_Ornate_Small", Work = "Pads/MET_Pad_Ornate_Work" }
+local PAD_FALLBACK_ASSETS: { [string]: string } = { Small = "Pads/MET_Pad_Small", Work = "Pads/MET_Pad_Work" }
 PadModels.PadAssets = table.freeze(PAD_ASSETS)
+PadModels.PadFallbackAssets = table.freeze(PAD_FALLBACK_ASSETS)
 -- B6 : plaque d'emplacement (plan d'Émile sur un pupitre au bord arrière ; fiche P6, place v154).
 PadModels.SpotPadAsset = "Pads/MET_Pad_Spot_A"
 PadModels.SpotPadSide = 8 -- studs : côté de la dalle (CONSTRUCTION_ENCADREE §6.1)
@@ -136,6 +141,7 @@ end
 -- Renvoie le Model (pivot = `ground`) et vrai si c'est le modèle de l'Art (faux : repli greybox carré).
 function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Model, boolean)
 	local asset = PadModels.FindAsset(PadModels.PadAssets[kind])
+		or PadModels.FindAsset(PadModels.PadFallbackAssets[kind])
 	if asset then
 		return placeAsset(asset, ground), true
 	end

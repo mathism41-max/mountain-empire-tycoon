@@ -61,6 +61,16 @@ local PlayerAttributes = table.freeze({
 	BeautyEarnRental = "BeautyEarnRental",
 	BeautyEarnCafe = "BeautyEarnCafe",
 	BeautyEarnVillage = "BeautyEarnVillage",
+	-- Relecture QA m1 : number, version du meilleur bâtiment du lieu (1..3 ; village : niveau du meilleur commerce 0..3)
+	-- = PlaceTier.version (Types/Beauty) ; l'aperçu de pose la compare à Economy.Beauty.TierVersion.
+	BeautyVersionBase = "BeautyVersionBase",
+	BeautyVersionRental = "BeautyVersionRental",
+	BeautyVersionCafe = "BeautyVersionCafe",
+	BeautyVersionVillage = "BeautyVersionVillage",
+	-- BEAUTE v0.2 §3 (conseil du village) : number, beauté encore à gagner par les plaques du village non achetées
+	-- (VillageService ; 0 = toutes achetées) et par les plaques de niveau des commerces non achetées (0 = toutes).
+	BeautyVillagePlatesLeft = "BeautyVillagePlatesLeft",
+	BeautyVillageLevelsLeft = "BeautyVillageLevelsLeft",
 	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
 	-- string : les 4 critères de la note de service en entiers 0..100, « attente,accueil,restauration,entretien »
@@ -237,11 +247,15 @@ local PadAttributes = table.freeze({
 	HoldSeconds = "HoldSeconds", -- number : 0 ou 0,5 (confort client au-delà de 50 €)
 	Icon = "Icon", -- string : clé d'icône pour l'ui-ux (genre de l'objet construit)
 	Size = "PadSize", -- number : côté de la dalle carrée en studs (6 petit plus, 8 chantier ; PadRules.ModelKind)
+	-- Relecture QA M4 (plaques d'apparence « Look_* » seulement ; BeautyService.LookEffect, affichage) :
+	LookPlace = "LookPlace", -- string : lieu de l'objet "Base" | "Rental" | "Cafe" ("" : hors des lieux)
+	LookOpensTier = "LookOpensTier", -- number : palier ouvert par l'achat 1..4 (au lieu LookPlace), 0 = look seulement
 })
 -- DEC-056 : PLAQUES D'APPARENCE (après le carnet d'Émile, 3 au plus) = mêmes Model Station/Pad_<PadId> et mêmes
 -- attributs, PadId « Look_<cible>_<version>[_<id d'objet>] » (Utilities/LookRules.ParsePadId : cible, version 2 ou 3) ;
 -- Lane "Work" (8 × 8, bâtiment ou remontée) ou "Small" (6 × 6) ; Icon = genre de l'objet ou identifiant de la cible ;
--- State toujours "Open". Achat par la même Remote PadBuy(padId).
+-- State toujours "Open". Achat par la même Remote PadBuy(padId). QA M4 : LookPlace et LookOpensTier (mis à jour à
+-- chaque recalcul de la beauté) : « +4 Beauté → Superbe : +2 clients sur 100 » ou « Look seulement ».
 
 -- Aperçu d'une plaque à venir (Model Station/PadPreview_<PadId>, PadService ; décision du créateur du 2026-12-07) : les
 -- 2 boutons suivants du parcours (PadRules.Shown), posés à l'emplacement de leur objet (Utilities/PadPlaces), anneau

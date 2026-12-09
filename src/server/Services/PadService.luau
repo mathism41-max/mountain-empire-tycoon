@@ -41,7 +41,8 @@
 -- DEC-056 (paliers visuels) : après le carnet d'Émile, 3e voie de plaques « Look » (LookService.Shown, construite à
 -- partir des cibles d'apparence, sans toucher à `Pads`) : mêmes modèles Station/Pad_<PadId> (PadId
 -- « Look_<cible>_<version>[_<id>] »), même Remote PadBuy ; un identifiant de ce format est acheté par LookService.Buy
--- (aucune inscription dans `onboarding`).
+-- (aucune inscription dans `onboarding`). Relecture QA M4 : attributs LookPlace / LookOpensTier de chaque plaque
+-- d'apparence (BeautyService.LookEffect), relus seulement après un recalcul de la beauté (BeautyService.Revision).
 -- Grand chalet (DEC-059) : plaques « Summit_<bloc>_<A|B> » posées par SummitService (Station/Pad_Summit_…), même Remote
 -- PadBuy : un identifiant de ce format est acheté par SummitService.BuyPad (aucune inscription dans `onboarding`).
 -- Village de montagne (DEC-062) : plaques « Village_<n>_<A|B> » posées par VillageService (Station/Pad_Village_…), même
@@ -78,6 +79,7 @@ local VillageRules = require(Shared.Utilities.VillageRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CrewService = require(script.Parent.CrewService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -112,7 +114,9 @@ local KIND_ALIAS: { [string]: string } = EconomyRules.PadKindAlias
 local PadService = {}
 
 -- Plaques posées d'un joueur, par bouton : modèle, aperçu ou non, et clé de place (recréée si la place change).
-type Plaque = { model: Model, preview: boolean, key: string }
+-- `beautyRevision` (QA M4, plaques d'apparence) : recalcul de la beauté dont les attributs LookPlace / LookOpensTier
+-- sont tirés.
+type Plaque = { model: Model, preview: boolean, key: string, beautyRevision: number? }
 local plaques: { [Player]: { [string]: Plaque } } = {}
 
 local function studs(spot: ValleyTemplate.Spot): Vector2
@@ -237,6 +241,28 @@ local function makeLookPlaque(player: Player, index: number, shown: LookService.
 	model:SetAttribute(PADATTR.Size, PadRules.Side[kind])
 	model.Parent = folder
 	return model
+end
+
+-- QA M4 : lieu de l'objet et palier ouvert par une plaque d'apparence, relus seulement après un recalcul de la beauté
+-- (au plus 3 plaques par joueur ; attributs posés seulement s'ils changent).
+local function updateLookEffect(player: Player, plaque: Plaque, offer: LookRules.LookOffer)
+	local revision = BeautyService.Revision(player)
+	if plaque.beautyRevision == revision then
+		return
+	end
+	plaque.beautyRevision = revision
+	local ok, place, tier = pcall(BeautyService.LookEffect, player, offer)
+	if not ok then
+		warn(`[Pad] Effet de beauté de {offer.padId} impossible : {place}`)
+		return
+	end
+	local model = plaque.model
+	if model:GetAttribute(PADATTR.LookPlace) ~= place then
+		model:SetAttribute(PADATTR.LookPlace, place)
+	end
+	if model:GetAttribute(PADATTR.LookOpensTier) ~= tier then
+		model:SetAttribute(PADATTR.LookOpensTier, tier)
+	end
 end
 
 -- Poste embauché par le menu Équipe : son bouton d'embauche est marqué fait, gratuitement (PadRules.MarkHiredPads).
@@ -375,6 +401,9 @@ local function publish(player: Player)
 			local condition = PadRules.Condition(spec, onboarding, data.stars)
 			plaque.model:SetAttribute(PADATTR.Condition, condition)
 			plaque.model:SetAttribute(PADATTR.State, if condition == "" then "Open" else "Locked")
+		end
+		if plaque and look then
+			updateLookEffect(player, plaque, look.offer)
 		end
 	end
 end

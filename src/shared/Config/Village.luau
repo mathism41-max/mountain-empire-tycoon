@@ -191,7 +191,9 @@ local BARREL = box(0, 1.2, 0, 2, 2.4, 2, WOOD)
 -- Boutique (MET_Village_Shop) : façade réelle vers z = -8,5 (porte en x = +5) ; auvent et étals côté vitrine (x < 0),
 -- jamais devant la porte ni sur la plaque (x -4..4, z -19..-11).
 local SHOP_AWNING = kit("Awning_8", Vector3.new(-5, 8, -12.5), { AWNING })
-local SHOP_SIGN = kit("Sign_Lit", Vector3.new(-5, 11, -9.6), { SIGN_LIT })
+-- Enseigne lumineuse du niveau 3 (toujours avec le module d'étage) : x = -6 (bord droit à -2,34) pour ne pas entrer
+-- dans le balcon du module W20 (x -2 à 6 ; ré-import Art du 2026-12-09) ; à -5, elle y entrait de 0,66 stud.
+local SHOP_SIGN = kit("Sign_Lit", Vector3.new(-6, 11, -9.6), { SIGN_LIT })
 local SHOP_STOREY = kit("Storey_W20", Vector3.zero, { box(0, 12, 0, 23.5, 20, 24.5, WOOD) })
 
 local LEVEL_LOOKS: { [string]: VillageLevelLook } = {
@@ -269,6 +271,8 @@ local Village = {
 	LevelStoreyMarker = "StoreyBase", -- repère du modèle de la 1re étape : bas du module d'étage (fiche du kit)
 	LevelStoreyDrop = 2, -- studs : pivot du module d'étage 2 studs sous son repère `Base` (fiche du kit)
 	LevelRoofPattern = "Roof", -- pièces du toit d'origine cachées quand le module d'étage est posé
+	-- Repères de fumée du rez déplacés sur ceux du module d'étage quand il est posé (ré-import Art du 2026-12-09).
+	LevelSmokeMarkers = table.freeze({ "Smoke_1", "Smoke_2" }) :: { string },
 	-- Plaque de niveau : devant la façade du commerce, à LevelPadGapStuds de son emprise ; LevelPadNudge (mètres,
 	-- repère de la vallée) l'écarte d'un lampadaire (restaurant, site B : lampadaire en (6,8 ; -250)).
 	LevelPadGapStuds = 1,

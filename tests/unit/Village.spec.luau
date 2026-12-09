@@ -198,7 +198,8 @@ return function(test: TestKit.TestFn)
 			Equal(#building.sites, if twoSites then 2 else 1, `{spec.building} : emplacements`)
 			True(VillageRules.PreviousOwned(state({}), k) == (spec.step == 1), `{spec.id} : étape {spec.step}`)
 		end
-		-- VILLAGE.md §4 : total 59 450 €, commerces 3,50 € par client encaissé, beauté +25, satisfaction +4.
+		-- VILLAGE.md §4 : total 59 450 €, commerces 3,50 € par client encaissé, beauté +50 (v1.2, relecture QA M2 :
+		-- +5 aussi sur Station3, Resto2, Inn2, Rink2, Inn3), satisfaction +4.
 		local total = 0
 		for _, spec in plates do
 			total += spec.price
@@ -210,7 +211,14 @@ return function(test: TestKit.TestFn)
 			perClient += shop.sharePoints * shop.priceCents / 100
 		end
 		Near(perClient, 350, 1e-9, "3,50 € par client")
-		Equal(full.beauty, 25)
+		Equal(full.beauty, 50)
+		Equal(
+			VillageRules.BeautyLeft(state(allBut({}))),
+			0,
+			"village complet : plus aucune beauté de plaque à gagner"
+		)
+		Equal(VillageRules.BeautyLeft(state({})), 50, "village vide : 50 à gagner")
+		Equal(VillageRules.BeautyLeft(state({ "Gate", "Fountain" })), 45, "fontaine achetée : 45")
 		Equal(full.satisfaction, 4)
 		Equal(full.patienceSeconds, 10)
 		-- Genres des commerces du village : jamais celui d'un petit endroit (crédits séparés dans la simulation).
@@ -602,7 +610,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Lot 2 : beauté, satisfaction, interface, effets vivants =====
 
 	test(
-		"lot 2 : beauté du village ajoutée à la station (+25 au plus), plafond 100, entrée non modifiée",
+		"lot 2 : beauté du village ajoutée à la station (bornée à 25, BEAUTE v0.2 M3), plafond 100, entrée non modifiée",
 		function()
 			local base = BeautyRules.Compute({}, {})
 			Equal(base.station, 0)
@@ -612,10 +620,10 @@ return function(test: TestKit.TestFn)
 			Nil(BeautyRules.WithVillage(base, 0).village)
 			Nil(BeautyRules.WithVillage(base, 0 / 0).village, "NaN ignoré")
 			local full = VillageRules.Effects(state(allBut({}))).beauty
-			Equal(full, 25, "fontaine, sapin, kiosque, éclairage, bar de glace : +5 chacun")
+			Equal(full, 50, "10 plaques à +5 (fontaine, sapin, kiosque, éclairage, bar de glace + 5 étapes v1.2)")
 			local result = BeautyRules.WithVillage(base, full)
-			Equal(result.village, 25)
-			Equal(result.station, 25)
+			Equal(result.village, 50, "le lieu « Village » garde sa beauté complète (paliers)")
+			Equal(result.station, 25, "la station n'en reçoit que 25 (Beauty.VillageStationCap)")
 			Equal(base.station, 0, "résultat d'entrée intact")
 			Nil(base.village)
 			local high = { places = base.places, station = 90, assigned = base.assigned }

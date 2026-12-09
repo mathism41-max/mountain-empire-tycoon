@@ -38,10 +38,23 @@ export type EarnWindow = {
 	buckets: { [TierPlace]: { number } }, -- centimes par seau (anneau de `count` seaux)
 	stamps: { number }, -- numéro de seau (os.clock() // bucketSeconds) de chaque case de l'anneau
 	count: number, -- seaux de l'anneau (5)
+	-- Relecture QA m3 : instant de la 1re recette d'un lieu dont la fenêtre était vide (début de la période couverte).
+	since: { [TierPlace]: number },
 }
 
 -- ProgressEvent « BeautyTier » (affichage seulement : bannière « Buvette Superbe ! +2 clients sur 100 … ») : envoyé
 -- au propriétaire quand un lieu GAGNE un palier en jeu (jamais au chargement, jamais à la perte d'un palier).
 -- Champs du ProgressEvent : place = lieu, count = nouveau palier (1..4), points = clients en plus sur 100.
+-- Relecture QA M1 : « jamais au chargement » quel que soit l'ordre de démarrage des services : aucune bannière tant
+-- que la station de la session n'est pas restaurée (BeautyRules.TierSettled : beauté du village reçue, remontées
+-- mesurées, hors quarantaine, ou 20 s après le chargement) ; le calcul qui pose cette base est lui-même muet.
+--
+-- Attributs du Player publiés par le serveur (ClientContract.PlayerAttributes, lecture seule) en plus des paliers :
+-- - BeautyVersion<Lieu> (QA m1) : PlaceTier.version (meilleure version d'un bâtiment du lieu ; village : niveau du
+--   meilleur commerce), pour l'aperçu de pose (« · Superbe ! » au lieu de « · Superbe avec la version Bois »).
+-- - BeautyVillagePlatesLeft / BeautyVillageLevelsLeft (v0.2 §3, conseil du village) : beauté encore à gagner par les
+--   plaques du village non achetées / par les plaques de niveau non achetées (0 = plus rien de ce côté).
+-- Attributs des plaques d'apparence `Look_*` (ClientContract.PadAttributes, QA M4) : LookPlace (lieu de l'objet, ""
+-- hors des lieux ; bâtiment attitré = son lieu) et LookOpensTier (palier ouvert par l'achat, 0 = « Look seulement »).
 
 return {}
