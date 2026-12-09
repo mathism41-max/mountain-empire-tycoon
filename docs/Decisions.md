@@ -686,3 +686,13 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - le joueur **choisit l'objet de chaque emplacement de décor**, avec un bouton « Décorer pour moi » ;
   - **quelques modèles au début**, les autres se débloquent en jouant ;
   - exigence répétée : pouvoir **remplir toute la vallée** pour avoir un vrai village énorme (rappel de DEC-043).
+19. L'étape 2c est validée (créateur, 2026-12-09 12:32 UTC, « Ok »).
+    - **Monuments à partir de Légendaire, dont certains à utiliser** :
+      - Légendaire : statue d'or du chamois, horloge aux automates, grand sapin à l'étoile d'or, carrousel de chevaux de bois (on monte dessus) ;
+      - Mythique : montgolfière captive (on monte à bord), grand brasero, forge de braise, grande roue des neiges (on monte dans les nacelles) ;
+      - Divine : flèche de l'aurore.
+    - **Émotes et titres en échelle** : petites émotes et titres simples en Commun, danses en Rare, émotes avec accessoire en Épique, émotes avec effets et titres animés à partir de Légendaire.
+    - **Tenues réduites** : Rare (bonnets, écharpes, moufles, lunettes), Épique (chapka, sacs avec piolet ou raquettes), Légendaire (manteau de guide 1960, chapeau tyrolien), Mythique (couronne de cristal, bottes de braise), Divine (cape de l'aurore).
+    - **Communs** : moitié mobilier, moitié petits plaisirs (pin's, autocollants de casque, petites émotes, titres simples).
+    - **Effets inchangés** : traînées (Rare), gerbes (Épique), feux d'artifice (Légendaire), réception de braises (Mythique).
+    - Suite : l'économie écrit la liste v6 complète (nombres par rareté, chances du givré, du diamant givré et des objets secrets), la simule, puis la présente au créateur avant l'étape 3 (l'ouverture du coffre).
