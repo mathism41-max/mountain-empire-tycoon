@@ -1,0 +1,33 @@
+{
+ "name": "MET_Tree_ControlDesk",
+ "triangles": 392,
+ "parts": {
+  "MET_Tree_ControlDesk_Anchor": 8,
+  "MET_Tree_ControlDesk_Iron": 80,
+  "MET_Tree_ControlDesk_PisteGreen": 28,
+  "MET_Tree_ControlDesk_Red": 28,
+  "MET_Tree_ControlDesk_Screen_Screen": 12,
+  "MET_Tree_ControlDesk_Snow": 44,
+  "MET_Tree_ControlDesk_Steel": 44,
+  "MET_Tree_ControlDesk_Timber": 36,
+  "MET_Tree_ControlDesk_White": 56,
+  "MET_Tree_ControlDesk_WoodDark": 44,
+  "MET_Tree_ControlDesk_WoodLight": 12
+ },
+ "size_studio": [
+  2.5,
+  5.41,
+  1.9
+ ],
+ "markers": {
+  "Screen_1": [
+   0.0,
+   4.1,
+   0.2
+  ]
+ },
+ "colliders": [
+  "Desk"
+ ],
+ "date": "2026-12-09"
+}

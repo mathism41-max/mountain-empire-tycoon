@@ -1,0 +1,22 @@
+{
+ "name": "MET_Tree_RedCushions",
+ "triangles": 428,
+ "parts": {
+  "MET_Tree_RedCushions_Anchor": 8,
+  "MET_Tree_RedCushions_Cushion_Fabric": 264,
+  "MET_Tree_RedCushions_Fabric": 44,
+  "MET_Tree_RedCushions_SnowShade": 40,
+  "MET_Tree_RedCushions_Timber": 60,
+  "MET_Tree_RedCushions_WoodLight": 12
+ },
+ "size_studio": [
+  4.12,
+  2.96,
+  3.2
+ ],
+ "markers": {},
+ "colliders": [
+  "Bench"
+ ],
+ "date": "2026-12-09"
+}

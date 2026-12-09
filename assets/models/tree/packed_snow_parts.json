@@ -1,0 +1,23 @@
+{
+ "name": "MET_Tree_PackedSnow",
+ "triangles": 140,
+ "parts": {
+  "MET_Tree_PackedSnow_Anchor": 8,
+  "MET_Tree_PackedSnow_Ice": 80,
+  "MET_Tree_PackedSnow_SnowPack": 52
+ },
+ "size_studio": [
+  10.08,
+  0.09,
+  14.84
+ ],
+ "markers": {
+  "Shine_1": [
+   0.0,
+   0.1,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

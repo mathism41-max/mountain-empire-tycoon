@@ -1,0 +1,36 @@
+{
+ "name": "MET_Tree_CashRegister",
+ "triangles": 552,
+ "parts": {
+  "MET_Tree_CashRegister_Anchor": 8,
+  "MET_Tree_CashRegister_Brass": 108,
+  "MET_Tree_CashRegister_Coins_Brass": 100,
+  "MET_Tree_CashRegister_Drawer_WoodLight": 60,
+  "MET_Tree_CashRegister_Iron": 44,
+  "MET_Tree_CashRegister_Paper": 12,
+  "MET_Tree_CashRegister_Timber": 56,
+  "MET_Tree_CashRegister_White": 120,
+  "MET_Tree_CashRegister_WoodDark": 44
+ },
+ "size_studio": [
+  3.5,
+  5.1,
+  2.7
+ ],
+ "markers": {
+  "Coins_1": [
+   0.0,
+   3.75,
+   -1.08
+  ],
+  "DrawerSlide": [
+   0.0,
+   3.45,
+   -0.8
+  ]
+ },
+ "colliders": [
+  "Stand"
+ ],
+ "date": "2026-12-09"
+}

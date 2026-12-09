@@ -1,0 +1,40 @@
+{
+ "name": "MET_Tree_CocoaTable",
+ "triangles": 482,
+ "parts": {
+  "MET_Tree_CocoaTable_Anchor": 8,
+  "MET_Tree_CocoaTable_Cocoa": 80,
+  "MET_Tree_CocoaTable_Iron": 72,
+  "MET_Tree_CocoaTable_Red": 80,
+  "MET_Tree_CocoaTable_Steel": 40,
+  "MET_Tree_CocoaTable_White": 80,
+  "MET_Tree_CocoaTable_WoodDark": 44,
+  "MET_Tree_CocoaTable_WoodLight": 78
+ },
+ "size_studio": [
+  2.7,
+  3.98,
+  2.7
+ ],
+ "markers": {
+  "Steam_1": [
+   -0.55,
+   3.76,
+   -0.35
+  ],
+  "Steam_2": [
+   0.45,
+   3.76,
+   -0.5
+  ],
+  "Steam_3": [
+   0.5,
+   3.76,
+   0.45
+  ]
+ },
+ "colliders": [
+  "Table"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,26 @@
+{
+ "name": "MET_Tree_HelmetShelf",
+ "triangles": 692,
+ "parts": {
+  "MET_Tree_HelmetShelf_Anchor": 8,
+  "MET_Tree_HelmetShelf_Iron": 48,
+  "MET_Tree_HelmetShelf_Lens": 96,
+  "MET_Tree_HelmetShelf_Red": 184,
+  "MET_Tree_HelmetShelf_Rubber": 44,
+  "MET_Tree_HelmetShelf_Snow": 44,
+  "MET_Tree_HelmetShelf_Timber": 24,
+  "MET_Tree_HelmetShelf_White": 184,
+  "MET_Tree_HelmetShelf_WoodDark": 24,
+  "MET_Tree_HelmetShelf_WoodLight": 36
+ },
+ "size_studio": [
+  6.3,
+  6.33,
+  2.0
+ ],
+ "markers": {},
+ "colliders": [
+  "Shelf"
+ ],
+ "date": "2026-12-09"
+}

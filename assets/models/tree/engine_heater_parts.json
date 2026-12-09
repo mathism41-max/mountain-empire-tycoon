@@ -1,0 +1,34 @@
+{
+ "name": "MET_Tree_EngineHeater",
+ "triangles": 412,
+ "parts": {
+  "MET_Tree_EngineHeater_Anchor": 8,
+  "MET_Tree_EngineHeater_Iron": 216,
+  "MET_Tree_EngineHeater_Red": 56,
+  "MET_Tree_EngineHeater_Rubber": 36,
+  "MET_Tree_EngineHeater_SnowShade": 40,
+  "MET_Tree_EngineHeater_Steel": 56
+ },
+ "size_studio": [
+  3.13,
+  5.78,
+  6.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   0.6,
+   5.75,
+   0.8
+  ],
+  "Hose_1": [
+   -0.5,
+   0.6,
+   -3.0
+  ]
+ },
+ "colliders": [
+  "Heater",
+  "Stack"
+ ],
+ "date": "2026-12-09"
+}

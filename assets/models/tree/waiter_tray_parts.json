@@ -1,0 +1,36 @@
+{
+ "name": "MET_Tree_WaiterTray",
+ "triangles": 296,
+ "parts": {
+  "MET_Tree_WaiterTray_Anchor": 8,
+  "MET_Tree_WaiterTray_Cocoa": 60,
+  "MET_Tree_WaiterTray_Crepe": 12,
+  "MET_Tree_WaiterTray_Red": 40,
+  "MET_Tree_WaiterTray_Steel": 60,
+  "MET_Tree_WaiterTray_White": 116
+ },
+ "size_studio": [
+  1.6,
+  0.49,
+  1.6
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Steam_1": [
+   -0.35,
+   0.51,
+   -0.25
+  ],
+  "Steam_2": [
+   0.25,
+   0.51,
+   -0.35
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

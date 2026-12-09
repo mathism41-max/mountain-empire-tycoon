@@ -1,0 +1,23 @@
+{
+ "name": "MET_Tree_PartsCrates",
+ "triangles": 728,
+ "parts": {
+  "MET_Tree_PartsCrates_Anchor": 8,
+  "MET_Tree_PartsCrates_Iron": 92,
+  "MET_Tree_PartsCrates_Rubber": 52,
+  "MET_Tree_PartsCrates_SnowShade": 40,
+  "MET_Tree_PartsCrates_Steel": 140,
+  "MET_Tree_PartsCrates_Timber": 252,
+  "MET_Tree_PartsCrates_WoodLight": 144
+ },
+ "size_studio": [
+  4.72,
+  2.76,
+  3.4
+ ],
+ "markers": {},
+ "colliders": [
+  "Crates"
+ ],
+ "date": "2026-12-09"
+}

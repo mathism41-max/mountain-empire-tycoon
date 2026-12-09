@@ -1,0 +1,34 @@
+{
+ "name": "MET_Tree_Loudspeaker",
+ "triangles": 408,
+ "parts": {
+  "MET_Tree_Loudspeaker_Anchor": 8,
+  "MET_Tree_Loudspeaker_Concrete": 44,
+  "MET_Tree_Loudspeaker_Iron": 200,
+  "MET_Tree_Loudspeaker_Rubber": 12,
+  "MET_Tree_Loudspeaker_Snow": 44,
+  "MET_Tree_Loudspeaker_Steel": 88,
+  "MET_Tree_Loudspeaker_Timber": 12
+ },
+ "size_studio": [
+  4.24,
+  9.18,
+  3.38
+ ],
+ "markers": {
+  "Notes": [
+   0.0,
+   9.8,
+   -0.6
+  ],
+  "Sound_1": [
+   0.0,
+   7.8,
+   -0.5
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

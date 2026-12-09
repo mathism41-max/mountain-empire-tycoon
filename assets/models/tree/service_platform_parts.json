@@ -1,0 +1,32 @@
+{
+ "name": "MET_Tree_ServicePlatform",
+ "triangles": 608,
+ "parts": {
+  "MET_Tree_ServicePlatform_Anchor": 8,
+  "MET_Tree_ServicePlatform_Red": 44,
+  "MET_Tree_ServicePlatform_Rope": 12,
+  "MET_Tree_ServicePlatform_Rubber": 36,
+  "MET_Tree_ServicePlatform_SnowShade": 40,
+  "MET_Tree_ServicePlatform_Timber": 276,
+  "MET_Tree_ServicePlatform_WoodLight": 192
+ },
+ "size_studio": [
+  5.13,
+  9.4,
+  7.6
+ ],
+ "markers": {
+  "Stand": [
+   0.0,
+   6.9,
+   -0.2
+  ]
+ },
+ "colliders": [
+  "Tower",
+  "RailF",
+  "RailL",
+  "RailR"
+ ],
+ "date": "2026-12-09"
+}

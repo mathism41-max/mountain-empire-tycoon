@@ -1,0 +1,35 @@
+{
+ "name": "MET_Tree_StampDesk",
+ "triangles": 264,
+ "parts": {
+  "MET_Tree_StampDesk_Anchor": 8,
+  "MET_Tree_StampDesk_Iron": 12,
+  "MET_Tree_StampDesk_Paper": 36,
+  "MET_Tree_StampDesk_Red": 24,
+  "MET_Tree_StampDesk_Stamp_Iron": 12,
+  "MET_Tree_StampDesk_Stamp_WoodLight": 68,
+  "MET_Tree_StampDesk_Timber": 60,
+  "MET_Tree_StampDesk_WoodLight": 44
+ },
+ "size_studio": [
+  2.6,
+  4.11,
+  1.83
+ ],
+ "markers": {
+  "StampPivot": [
+   0.75,
+   3.347,
+   -0.29
+  ],
+  "Invoice": [
+   -0.3,
+   3.528,
+   -0.079
+  ]
+ },
+ "colliders": [
+  "Desk"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,28 @@
+{
+ "name": "MET_Tree_PassDisplay",
+ "triangles": 312,
+ "parts": {
+  "MET_Tree_PassDisplay_Anchor": 8,
+  "MET_Tree_PassDisplay_Sign_WoodLight": 12,
+  "MET_Tree_PassDisplay_Timber": 92,
+  "MET_Tree_PassDisplay_White": 144,
+  "MET_Tree_PassDisplay_WoodDark": 12,
+  "MET_Tree_PassDisplay_WoodLight": 44
+ },
+ "size_studio": [
+  2.2,
+  5.4,
+  1.4
+ ],
+ "markers": {
+  "Display": [
+   0.0,
+   4.128,
+   -0.19
+  ]
+ },
+ "colliders": [
+  "Display"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,42 @@
+{
+ "name": "MET_Tree_PhotoTripod",
+ "triangles": 374,
+ "parts": {
+  "MET_Tree_PhotoTripod_Anchor": 8,
+  "MET_Tree_PhotoTripod_Flash_Light": 12,
+  "MET_Tree_PhotoTripod_GlassDark": 36,
+  "MET_Tree_PhotoTripod_Iron": 112,
+  "MET_Tree_PhotoTripod_Leather": 12,
+  "MET_Tree_PhotoTripod_SnowShade": 40,
+  "MET_Tree_PhotoTripod_Steel": 36,
+  "MET_Tree_PhotoTripod_Timber": 50,
+  "MET_Tree_PhotoTripod_WoodLight": 56,
+  "MET_Tree_PhotoTripod_WoolCharcoal": 12
+ },
+ "size_studio": [
+  2.54,
+  6.55,
+  2.8
+ ],
+ "markers": {
+  "Stand": [
+   0.0,
+   0.0,
+   1.7
+  ],
+  "Flash_1": [
+   0.34,
+   6.1,
+   -0.15
+  ],
+  "Lens_1": [
+   0.0,
+   4.85,
+   -1.3
+  ]
+ },
+ "colliders": [
+  "Tripod"
+ ],
+ "date": "2026-12-09"
+}
