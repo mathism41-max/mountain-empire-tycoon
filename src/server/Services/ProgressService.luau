@@ -20,6 +20,8 @@
 --   ProgressService.GetLevel(player): number?
 --   ProgressService.GetTreeTotals(player): { [string]: number }  -- effets de l'arbre, plafonnés (vide si absent)
 --   ProgressService.HasRule(player, rule): boolean
+--   ProgressService.GetSkills(player): { [string]: number }   -- compétences acquises (copie ; vide si absent)
+--   ProgressService.SkillsChanged : Signal<(Player)>         -- arbre v2 : achat, réattribution, chargement
 --   ProgressService.SetLevelForDebug(player, level): boolean  -- Studio
 --   ProgressService.AlignRecordsForDebug(player): boolean    -- Studio : records alignés sans XP
 -- Remotes : SkillUnlock(skillId), SkillRespec(), MasteryBuy(branch). Remote serveur -> client : ProgressEvent.
@@ -39,6 +41,7 @@ local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
+local Signal = require(Shared.Utilities.Signal)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local XpRules = require(Shared.Utilities.XpRules)
@@ -62,6 +65,10 @@ local MAX_DEBUG_LEVEL = 200
 type Session = { beautySeen: boolean, pendingXp: number, totals: { [string]: number } }
 
 local ProgressService = {}
+
+-- Arbre v2 (DEC-074) : compétences changées (achat, réattribution, chargement) : objets visibles (SkillVisualService),
+-- gestes des signatures (SignatureService). Aucun effet d'argent.
+ProgressService.SkillsChanged = Signal.new() :: Signal.Signal<Player>
 
 local sessions: { [Player]: Session } = {}
 
@@ -276,6 +283,11 @@ function ProgressService.GetTreeTotals(player: Player): { [string]: number }
 	return if session then session.totals else {}
 end
 
+function ProgressService.GetSkills(player: Player): { [string]: number }
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then table.clone(profile.Data.progress.skills) else {}
+end
+
 function ProgressService.HasRule(player: Player, rule: Refonte.SkillRule): boolean
 	local profile = PlayerDataService.GetProfile(player)
 	return profile ~= nil and SkillTreeRules.HasRule(profile.Data.progress.skills, rule)
@@ -350,6 +362,7 @@ local function onSkillUnlock(player: Player, skillIdArg: unknown)
 	publish(player, p)
 	PlayerDataService.MarkDirty(player)
 	sendResult(player, { action = "SkillUnlock", ok = true, skill = skillId, points = availablePoints(p) })
+	ProgressService.SkillsChanged:Fire(player)
 end
 
 local function onSkillRespec(player: Player)
@@ -363,6 +376,7 @@ local function onSkillRespec(player: Player)
 	publish(player, p)
 	PlayerDataService.MarkDirty(player)
 	sendResult(player, { action = "SkillRespec", ok = true, points = availablePoints(p) })
+	ProgressService.SkillsChanged:Fire(player)
 end
 
 local function onMasteryBuy(player: Player, branchArg: unknown)
@@ -406,6 +420,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	sessions[player] = { beautySeen = false, pendingXp = 0, totals = SkillTreeRules.Totals(p.skills) }
 	scan(player, true)
 	publish(player, data.progress)
+	ProgressService.SkillsChanged:Fire(player)
 end
 
 local function onBeautyChanged(player: Player, beauty: number)

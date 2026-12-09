@@ -69,7 +69,12 @@ export type VisitorRecord = {
 	counterWait: number?,
 	leftCounter: boolean?,
 	ghost: boolean?,
+	-- Arbre v2, SER_SB (service en terrasse) : a déjà commandé au serveur dans une file de remontée (une fois par visite).
+	waiterServed: boolean?,
 }
+
+-- Arbre v2 (DEC-074) : groupe d'arrivées livré pendant un pas (navette, car du week-end, car d'Émile).
+export type GroupArrival = { count: number, vehicle: string }
 
 -- État simulé d'UNE vallée (station d'un joueur). Déterministe : mêmes entrées -> mêmes sorties.
 export type SimState = {
@@ -113,6 +118,18 @@ export type SimState = {
 	studentRecent: number?,
 	-- Lot V1-3 (bar d'altitude) : part de client accumulée (un achat dès qu'elle atteint 1). Absent = 0.
 	barCredit: number?,
+	-- Arbre v2 (DEC-074, lot 1 ; tous absents = 0, rien ne change sans compétence) :
+	groupPending: number?, -- skieurs d'un groupe pas encore arrivés (arrivées en pause : ils attendent)
+	groupVehicle: string?, -- véhicule du dernier groupe annoncé
+	arrivalDebt: number?, -- car d'Émile : skieurs à reprendre sur les arrivées suivantes (regroupement, 0 en moyenne)
+	shuttleAcc: number?, -- navette : fraction de skieurs accumulée
+	shuttleClock: number?, -- navette : secondes de station ouverte depuis le dernier passage
+	shuttleCount: number?, -- navette : passages (alternance minibus / bus jaune)
+	weekendClock: number?, -- car du week-end : secondes de station ouverte depuis le dernier car
+	chairSeatAcc: number?, -- télésiège : fraction de place en plus (capacité de l'arbre et du levier)
+	queueSaleRing: { number }?, -- service en terrasse : ventes dans les files des 60 derniers pas (anneau indexé par tick)
+	queueSaleRecent: number?, -- somme de l'anneau (au plus QueueSalesPerMinute sur 60 pas)
+	queueSaleAcc: number?, -- part de commande accumulée (déterministe)
 }
 
 -- B6 (§5.5) : un petit endroit CONSTRUIT (un seul par genre), calculé par le serveur (VisitorService) à partir des
@@ -136,6 +153,13 @@ export type CounterEnv = {
 	liftPerMinute: number?, -- capacité du téléski (skieurs/min) ; nil = cadence du prototype (LiftInterval)
 	ghostStaySeconds: number?, -- présence d'un client agrégé après son encaissement (défaut 270 s)
 	smallSpots: { SmallSpotEnv }?, -- B6 (§5.5) : petits endroits construits (nil ou vide : aucun achat)
+	-- Arbre v2 (DEC-074, lot 1 ; nil = rien ne change). Calculés par le SERVEUR (VisitorService) :
+	shuttlePerMinute: number?, -- arrivées livrées par la NAVETTE (portée "Shuttle"), par groupes (Tree.SignatureRules.Shuttle)
+	shuttleVehicles: { string }?, -- véhicules de la navette en alternance ("ClubShuttle", "TrainShuttle")
+	weekendBus: boolean?, -- ACC_SA : car de WeekendBus.Skiers skieurs toutes les WeekendBus.IntervalSeconds (en plus)
+	arrivalFactor: number?, -- PIS_SB : × 1,20 la nuit (flux et navette ; pas les cars)
+	barExtra: SmallSpotEnv?, -- SER : part de la buvette de l'arbre (points) : achats au café à l'encaissement (café requis)
+	packExtra: SmallSpotEnv?, -- SER_08 : part du pack casque et bâtons (points, parmi les clients qui louent)
 }
 
 -- Village de montagne (DEC-062, docs/design/VILLAGE.md §5, §8 ; VillageService, Utilities/VillageRules.Env) : calculé
@@ -188,6 +212,24 @@ export type StationEnv = {
 	-- DEC-064 : satisfaction en plus des niveaux 3 et 4 du téléski (« Satisfaction+1 » chacun, UpgradeRules.LevelBonus),
 	-- ajoutée à chaque départ dans le même plafond 0..100 ; nil ou 0 sous le niveau 3.
 	liftSatisfaction: number?,
+	-- Arbre v2 (DEC-074, lot 1 ; nil = rien ne change). Calculés par le SERVEUR (VisitorService) :
+	treeSatisfaction: number?, -- satisfaction de l'arbre (plafond 6), ajoutée à chaque départ (plafond 0..100)
+	liftPatience: number?, -- secondes d'attente au téléski / télésiège SANS malus en plus (arbre + Gare chauffée)
+	chairCapacityFactor: number?, -- capacité du télésiège × (1 + arbre) × (1 + levier)
+	snowWearFactor: number?, -- usure par descente × (1 − SnowWear)
+	snowFloor: number?, -- PIS_SA : la neige ne descend jamais sous cette qualité (60)
+	cafePriceFactor: number?, -- prix de la buvette × (1 + BarPrice)
+	cafeServeAtOnce: number?, -- SER_SB : clients servis à la fois au café (2)
+	sharedQueues: boolean?, -- REM_SA : files partagées entre téléski et télésiège
+	queueSales: QueueSalesEnv?, -- SER_SB : le serveur vend dans les files des remontées
+}
+
+-- Arbre v2, SER_SB : ventes du serveur d'Émile dans les files des remontées (café requis).
+export type QueueSalesEnv = {
+	waitSeconds: number, -- attente au-delà de laquelle le skieur commande (20 s), une fois par visite
+	sharePoints: number, -- chance (points) : part de base de la buvette + arbre BarShare, bornée à 100
+	priceCents: number, -- prix du café (× BarPrice), AVANT la Fête
+	maxPerMinute: number, -- 12 ventes au plus sur 60 pas
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
@@ -225,6 +267,13 @@ export type StepReport = {
 	-- Lot V1-3 : achats au bar d'altitude (au sommet du télésiège) et leur recette (centimes, comprise dans earned).
 	barSales: number,
 	barCents: number,
+	-- Arbre v2 (DEC-074, lot 1) : groupes arrivés (navette, cars), ventes du serveur dans les files (comprises dans
+	-- cocoas, cocoaCents et earned), packs casque et bâtons (compris dans earned).
+	groups: { GroupArrival },
+	queueSales: number,
+	queueSaleCents: number,
+	packs: number,
+	packCents: number,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

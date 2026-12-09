@@ -122,6 +122,17 @@ local PlayerAttributes = table.freeze({
 	-- DEC-068 « Coup de feu au guichet » (BoostService ; horloge du serveur, comparer à workspace:GetServerTimeNow()) :
 	RushEndsAt = "RushEndsAt", -- number : fin du Coup de feu (secondes UNIX serveur), 0 = inactif
 	RushReadyAt = "RushReadyAt", -- number : instant où on peut le relancer (attente de 600 s après la fin), 0 = prêt
+	-- Arbre v2, signatures B du lot 1 (SignatureService, DEC-074 / DEC-080 ; horloge du serveur, comparer à
+	-- workspace:GetServerTimeNow() ; posés au chargement puis seulement s'ils changent ; affichage seulement) :
+	LeverEndsAt = "LeverEndsAt", -- number : fin de l'Heure de pointe en cours (chrono « 0:47 »), 0 = aucune
+	LeverReadyAt = "LeverReadyAt", -- number : le levier se tire de nouveau à cet instant (il remonte lentement), 0 = prêt
+	LeverBy = "LeverBy", -- string : "Player" | "Marcel" (dernière Heure de pointe) | "" (jamais)
+	BellReadyAt = "BellReadyAt", -- number : fin de la recharge de la cloche (anneau de recharge, 480 s), 0 = prête
+	BellArrivesAt = "BellArrivesAt", -- number : arrivée du car d'Émile en route (15 s), 0 = aucun car en route
+	BellRegrouping = "BellRegrouping", -- number : skieurs du dernier car encore à reprendre (> 0 : cloche pas prête)
+	NightSkiing = "NightSkiing", -- boolean : nocturne en cours (PIS_SB acquise et nuit) : toast « Nocturne ! » au front montant
+	LiftWaitTBar = "LiftWaitTBar", -- number : attente estimée au téléski (s), panneau « Files partagées » (REM_SA)
+	LiftWaitChair = "LiftWaitChair", -- number : attente estimée au télésiège (s), 0 sans télésiège
 	DailyNextDay = "DailyNextDay", -- number : prochain jour du cadeau (1..7)
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
@@ -380,6 +391,7 @@ export type ActionKind =
 	| "MasteryBuy"
 	| "BoostActivate"
 	| "DailyGiftOpen"
+	| "SignatureUse" -- arbre v2 (DEC-074) : cloche du car d'Émile, levier de l'Heure de pointe
 	-- Construction encadrée (B6) :
 	| "BuildAtSpot"
 	| "BuildMove"
@@ -423,7 +435,9 @@ export type ActionResult = {
 	skill: string?, -- SkillUnlock : compétence acquise
 	points: number?, -- SkillUnlock / SkillRespec / MasteryBuy : ❄ disponibles après l'action
 	boost: (Refonte.BoostKind | "Rush")?, -- BoostActivate ("Rush" : Coup de feu au guichet, DEC-068 ; refus "Busy" | "NotReady")
-	endsAt: number?, -- BoostActivate : nouvelle fin du boost (secondes UNIX serveur)
+	endsAt: number?, -- BoostActivate : nouvelle fin du boost ; SignatureUse "Lever" : fin de l'Heure de pointe ; "Bell" :
+	-- arrivée du car d'Émile (secondes UNIX serveur)
+	use: Refonte.SignatureUseKind?, -- SignatureUse : geste demandé ("Bell" | "Lever"), refus "Locked" | "Busy" | "NotReady" | "Unavailable"
 	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
 	spot: string?, -- BuildAtSpot / BuildMove : emplacement visé (accepté ou refusé)
@@ -460,6 +474,17 @@ local VillageAttributes = table.freeze({
 	HousesAwake = "VillageHousesAwake", -- number : maisons réveillées (dossier Valley_<i>/Village)
 	RailLocalY = "VillageRailLocalY", -- number : hauteur du rail (studs, repère Origin) mesurée par le serveur
 })
+-- Arbre v2 (DEC-074, lot 1 ; SkillVisualService) : objet visible de chaque compétence acquise, Model posé dans
+-- Station/Skills (nom = modèle de l'Art, Config/SkillVisuals). Lecture seule côté client (repère clignotant des petits
+-- achats, vue de 2 s des paliers : interface de l'ui-ux).
+local SkillObjectAttributes = table.freeze({
+	Skill = "SkillId", -- string : compétence (ex. "ACC_03")
+	Model = "SkillModel", -- string : nom du modèle de l'Art attendu (ex. "MET_Skill_ClubMinibus")
+	Placeholder = "SkillPlaceholder", -- boolean : blocs provisoires couleur bois (modèle de l'Art absent, DEC-077)
+	Lit = "SkillLit", -- boolean : lumières allumées (lampadaires de piste la nuit, gyrophares pendant l'Heure de pointe)
+	AppearAt = "SkillAppearAt", -- number : workspace:GetServerTimeNow() de l'achat (0 = reconstruction : pas d'effet)
+})
+
 -- Contenu V1 (lot V1-2, V1Service) : les étapes posées dans Station/V1 (Model « Plate_<V1PlateId> », et
 -- « Plate_SchoolGround » pour le terrain des débutants et son tapis) portent les MÊMES attributs VillagePlate,
 -- VillageBuilding, VillageAppear, VillageAppearAt et VillagePlaceholder que le village : la « sortie de neige »
@@ -481,5 +506,6 @@ return table.freeze({
 	CounterAttributes = CounterAttributes,
 	SummitAttributes = SummitAttributes,
 	VillageAttributes = VillageAttributes,
+	SkillObjectAttributes = SkillObjectAttributes,
 	GroomerTag = GROOMER_TAG,
 })

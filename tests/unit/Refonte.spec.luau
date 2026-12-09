@@ -49,6 +49,7 @@ local VALID: { [string]: Case } = {
 	MasteryBuy = args("EVE"),
 	BoostActivate = args("Party"),
 	DailyGiftOpen = args(),
+	SignatureUse = args("Bell"),
 }
 
 local INVALID: { [string]: { Case } } = {
@@ -71,6 +72,8 @@ local INVALID: { [string]: { Case } } = {
 	MasteryBuy = { args(), args("XYZ"), args("ACC", 1) },
 	BoostActivate = { args(), args("Money"), args("Party", 180), args(2) },
 	DailyGiftOpen = { args(1), args("Day7"), args(nil, nil) },
+	-- Arbre v2 : un geste seulement, jamais d'instant ni de nombre de skieurs.
+	SignatureUse = { args(), args("Bus"), args("bell"), args("Lever", 30), args(1), args("Bell", os.time()) },
 }
 
 return function(test: TestKit.TestFn)
@@ -305,21 +308,31 @@ return function(test: TestKit.TestFn)
 
 	test("plafonds : la somme de TOUTES les compétences ne dépasse jamais le plafond de chaque chiffre", function()
 		local caps = EconomyProgression.Tree.Caps
+		-- Arbre v2, lot 1 (DEC-074) : Accueil, Remontées, Services, Pistes en v2 ; Équipe, Fêtes, Réputation, Village
+		-- encore en v1. TRANSITOIRE : satisfaction brute 7 (Pistes +1 nouveau, Réputation v1 +4) ; Totals la ramène au
+		-- plafond de 6 ; le lot 2 (Réputation +3) rend la somme brute égale au plafond (§2.2).
 		for _, dayCycle in { false, true } do
 			local raw = SkillTreeRules.RawTotals(ownAll(), dayCycle)
 			for stat, value in raw do
 				local cap = caps[stat]
 				True(cap ~= nil, `{stat} sans plafond`)
-				True(value <= (cap :: number) + 1e-9, `{stat} : {value} > plafond {cap}`)
+				if stat == "Satisfaction" then
+					Near(value, 7, 1e-9, "satisfaction brute transitoire (lot 1)")
+				else
+					True(value <= (cap :: number) + 1e-9, `{stat} : {value} > plafond {cap}`)
+				end
 			end
 		end
-		-- Totaux du tableau §2.2 (arbre complet, sans cycle jour-nuit : repli de PIS_SB compté).
+		Near(SkillTreeRules.Totals(ownAll(), false).Satisfaction, 6, 1e-9, "satisfaction ramenée au plafond")
+		-- Totaux du tableau §2.2 v2 (le repli « +3 % sans cycle jour-nuit » de PIS_SB est retiré : même total).
 		local raw = SkillTreeRules.RawTotals(ownAll(), false)
 		local expected: { [string]: number } = {
-			Arrivals = 0.29, -- 26 % + repli du ski de nuit 3 % (dans le plafond de 30 %)
-			StaffSpeed = 0.34,
+			Arrivals = 0.28, -- Accueil 20 + Pistes 4 + Réputation v1 4 (lot 2 : Réputation 6 -> 30 %)
+			StaffSpeed = 0.30, -- Accueil 12 + Équipe 18
 			CounterPatience = 35,
-			LiftCapacity = 0.18,
+			CounterHelper = 0.30, -- ACC_06, le saisonnier
+			LiftCapacity = 0.12, -- toutes les remontées
+			LiftRepairSpeed = 0.50, -- REM_12 (pannes : autre lot)
 			LiftPatience = 30,
 			LiftUpgradeDiscount = 0.15,
 			ServiceUpgradeDiscount = 0.15,
@@ -333,8 +346,8 @@ return function(test: TestKit.TestFn)
 			SmallPrice = 0.03,
 			SnowWear = 0.30,
 			GroomerSpeed = 0.20,
-			SlopeNote = 4,
-			Satisfaction = 6,
+			SlopeNote = 5,
+			Satisfaction = 7, -- transitoire (voir plus haut)
 			PartySatisfaction = 2,
 			ReputationSpeed = 0.20,
 			Beauty = 0.10,
@@ -348,7 +361,7 @@ return function(test: TestKit.TestFn)
 		for stat, value in expected do
 			Near(raw[stat] or 0, value, 1e-9, stat)
 		end
-		Near(SkillTreeRules.RawTotals(ownAll(), true).Arrivals, 0.26, 1e-9, "avec cycle jour-nuit : 26 %")
+		Near(SkillTreeRules.RawTotals(ownAll(), true).Arrivals, 0.28, 1e-9, "avec ou sans cycle : même total (v2)")
 		-- EVE_11 pendant une Fête : 35 + 10 = 45 s ramené au plafond de 40 s.
 		local totals = SkillTreeRules.Totals(ownAll(), false)
 		Equal(SkillTreeRules.CounterPatienceBonus(totals, false), 35)
@@ -403,9 +416,9 @@ return function(test: TestKit.TestFn)
 			Equal(refusal("ACC_SA", ctx(50, 10, { ACC_01 = 1 })), "Previous", "SA après le maillon 6")
 			local six = { ACC_01 = 1, ACC_02 = 1, ACC_03 = 1, ACC_04 = 1, ACC_05 = 1, ACC_06 = 1 }
 			Equal(refusal("ACC_07", ctx(9, 10, six)), "Level", "étage II au niveau 10")
-			Equal(refusal("ACC_SA", ctx(14, 10, six)), "Level", "signature A d'Accueil au niveau 15")
-			Equal(refusal("ACC_SA", ctx(15, 1, six)), "Points", "signature : 2 ❄")
-			Equal(refusal("ACC_SA", ctx(15, 2, six)), nil)
+			Equal(refusal("ACC_SA", ctx(9, 10, six)), "Level", "v2 : signature A d'Accueil au niveau 10")
+			Equal(refusal("ACC_SA", ctx(10, 1, six)), "Points", "signature : 2 ❄")
+			Equal(refusal("ACC_SA", ctx(10, 2, six)), nil)
 			Equal(refusal("ACC_01", ctx(3, 0)), "Points")
 			Equal(refusal("ACC_01", ctx(3, 1)), nil, "1re compétence au niveau 3")
 			Equal(refusal("REP_07", ctx(20, 5, ownAll({ "REP" }))), "Owned")
@@ -413,7 +426,11 @@ return function(test: TestKit.TestFn)
 			Equal(refusal("REP_07", ctx(19, 5, repSix)), "BranchClosed", "Réputation : niveau 20")
 			Equal(refusal("REP_07", ctx(20, 5, repSix)), nil, "étage II d'une branche ouverte au niveau 20")
 			Equal(SkillTreeRules.MinLevel(SkillTreeRules.GetNode("REP_12") :: any), 30)
-			Equal(SkillTreeRules.MinLevel(SkillTreeRules.GetNode("EQU_SB") :: any), 100)
+			Equal(
+				SkillTreeRules.MinLevel(SkillTreeRules.GetNode("EQU_SB") :: any),
+				60,
+				"v2 : signature B d'Équipe au niveau 60"
+			)
 			Equal(SkillTreeRules.Previous(SkillTreeRules.GetNode("PIS_SB") :: any), "PIS_14")
 			Nil(SkillTreeRules.Previous(SkillTreeRules.GetNode("PIS_01") :: any))
 			Nil(SkillTreeRules.GetNode(5 :: any), "identifiant non textuel")
@@ -441,7 +458,7 @@ return function(test: TestKit.TestFn)
 	test(
 		"catalogue : chaque intention de la refonte est déclarée ToServer avec un débit, ProgressEvent ToClient",
 		function()
-			Equal(#RefonteRequests.Names, 10)
+			Equal(#RefonteRequests.Names, 11, "10 intentions + SignatureUse (arbre v2)")
 			for _, name in RefonteRequests.Names do
 				local spec = Network.Remotes[name]
 				assert(spec, `{name} absente du catalogue`)

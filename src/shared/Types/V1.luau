@@ -203,6 +203,7 @@ export type GuideInput = {
 	schoolSteps: number, -- étapes de l'école achetées d'affilée (0..3, `v1`)
 	altBarOpen: boolean, -- bar d'altitude ouvert (plaque AltBar2 de `v1`)
 	beauty: number, -- beauté de la station (BeautyService, village compris, 0..100)
+	slopeNote: number?, -- arbre v2 (PIS) : points ajoutés au critère Pistes (0..5, SkillTreeRules ; nil = 0)
 }
 
 -- Note détaillée : chaque critère 0..20 (arrondi au plus proche, demi vers le haut), score = somme (0..100).

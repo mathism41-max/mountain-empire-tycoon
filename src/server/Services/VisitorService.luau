@@ -71,6 +71,13 @@
 --   pour la station) + arbre SmallShare, bornée à SmallSpotShareMax ; prix × (1 + arbre SmallPrice). Les achats sont
 --   ajoutés au paiement du client (VisitorRules.SmallSpotSales, même crédit « Customer », aucune XP en plus) et
 --   annoncés au propriétaire (ProgressEvent "SmallSales" : « +x € » au-dessus du petit endroit, affichage seulement).
+-- - Arbre v2, lot 1 (DEC-074, TechnicalArchitecture « Arbre v2, lot 1 ») : effets des compétences (treeEnv :
+--   satisfaction, patience des files,
+--   capacité du télésiège, usure et plancher de la neige, prix et service de la buvette, files partagées, ventes dans
+--   les files ; counterEnv : navette par groupes, car du week-end, saisonnier, part de la buvette et pack, prix de la
+--   location) ; gestes des signatures (SignatureService.Tick avant les pas : +20 % sur toutes les remontées pendant
+--   l'Heure de pointe, × 1,20 la nuit avec la nocturne, car d'Émile REGROUPÉ via VisitorRules.AddGroup) ; groupes
+--   annoncés (ProgressEvent "Group"). Aucune nouvelle source d'argent : seulement des skieurs qui paient (D11).
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -111,6 +118,7 @@ local GuideService = require(script.Parent.GuideService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local SignatureService = require(script.Parent.SignatureService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -209,17 +217,44 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 	local everHired = CrewRules.EverHired(crew)
 	local partyActive = BoostService.IsActive(player, "Party")
 	local neverLeaves = ProgressService.HasRule(player, "NeverLeaves")
+	-- Arbre v2 (DEC-074) : la part « Shuttle » des arrivées vient par groupes (navette), le reste au fil de l'eau.
+	local skills = ProgressService.GetSkills(player)
+	local flowTree, shuttleTree = SkillTreeRules.ArrivalsSplit(skills, tree)
+	local upgradeArrivals = UpgradeRules.Effect(upgrades, "Arrivals")
+	local flow = UpgradeRules.ArrivalsPerMinute(upgradeArrivals, flowTree, env.attract or 1)
+	local all = UpgradeRules.ArrivalsPerMinute(upgradeArrivals, flowTree + shuttleTree, env.attract or 1)
+	local vehicles: { string } = {}
+	if SkillTreeRules.HasRule(skills, "ClubShuttle") then
+		table.insert(vehicles, "ClubShuttle")
+	end
+	if SkillTreeRules.HasRule(skills, "TrainShuttle") then
+		table.insert(vehicles, "TrainShuttle")
+	end
+	local cafePrice = if env.cafeLevel > 0
+		then math.floor(VisitorRules.CafePrice(env.cafeLevel) * (1 + (tree.BarPrice or 0)) + 0.5)
+		else 0
+	local rentalSpec = EconomyProgression.Staff.Rental
 	return {
-		arrivalsPerMinute = UpgradeRules.ArrivalsPerMinute(
-			UpgradeRules.Effect(upgrades, "Arrivals"),
-			tree.Arrivals or 0,
-			env.attract or 1
-		),
+		arrivalsPerMinute = flow,
+		shuttlePerMinute = if all > flow then all - flow else nil,
+		shuttleVehicles = if #vehicles > 0 then vehicles else nil,
+		weekendBus = if SkillTreeRules.HasRule(skills, "WeekendBus") then true else nil,
+		barExtra = if (tree.BarShare or 0) > 0 and cafePrice > 0
+			then { kind = "_TreeBar", sharePoints = tree.BarShare, priceCents = cafePrice }
+			else nil,
+		packExtra = if (tree.RentalPackShare or 0) > 0
+				and env.rentalLevel > 0
+				and rentalSpec
+				and rentalSpec.OfferPrice
+			then { kind = "_TreePack", sharePoints = tree.RentalPackShare, priceCents = rentalSpec.OfferPrice }
+			else nil,
 		staffPerMinute = CrewRules.PostRate(
 			"Tickets",
 			tickets,
 			UpgradeRules.Effect(upgrades, "CounterSpeed"),
-			tree.StaffSpeed or 0
+			tree.StaffSpeed or 0,
+			nil,
+			tree.CounterHelper -- ACC_06 : le saisonnier (0,30 caissier, seulement si le guichet est tenu)
 		),
 		patienceSeconds = CrewRules.CounterPatience({
 			everHired = everHired,
@@ -232,7 +267,8 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 		}),
 		pauseAt = if everHired then nil else EconomyProgression.Patience.QueueVisibleMax,
 		spendMultiplier = BoostService.GetSpendMultiplier(player),
-		rentalPrice = rentalPriceFor(env.rentalLevel, upgrades),
+		-- Arbre v2 (SER_02) : prix de la location × (1 + RentalPrice), plafonné (§2.2).
+		rentalPrice = math.floor(rentalPriceFor(env.rentalLevel, upgrades) * (1 + (tree.RentalPrice or 0)) + 0.5),
 		liftPerMinute = if env.liftLevel > 0
 			then UpgradeRules.LiftPerMinute(
 				VisitorRules.LiftInterval(env.liftLevel),
@@ -290,6 +326,33 @@ local function domainOf(player: Player): (DomainState, { [number]: { number } })
 		end
 	end
 	return { slopes = domainSlopes, lifts = domainLifts }, snowById
+end
+
+-- Arbre v2 (DEC-074, lot 1) : effets des compétences sur la station (nil = rien ne change). Les gestes des
+-- signatures (levier, nocturne) sont ajoutés ensuite par applySignature.
+local function treeEnv(player: Player, env: StationEnv)
+	local tree = ProgressService.GetTreeTotals(player)
+	local upgrades = UpgradeService.GetTotals(player)
+	env.treeSatisfaction = if (tree.Satisfaction or 0) > 0 then tree.Satisfaction else nil
+	-- Patience dans les files des remontées : arbre (REM) + Gare chauffée (pastille "LiftPatience" si elle existe).
+	local liftPatience = (tree.LiftPatience or 0) + UpgradeRules.Effect(upgrades, "LiftPatience")
+	env.liftPatience = if liftPatience > 0 then liftPatience else nil
+	-- Capacité de TOUTES les remontées : le téléski l'a déjà dans liftPerMinute ; le télésiège ici.
+	env.chairCapacityFactor = if (tree.LiftCapacity or 0) > 0 then 1 + tree.LiftCapacity else nil
+	env.snowWearFactor = if (tree.SnowWear or 0) > 0 then 1 - tree.SnowWear else nil
+	env.snowFloor = if ProgressService.HasRule(player, "ArtificialSnow") then Economy.Snow.GroomedLabel else nil
+	env.cafePriceFactor = if (tree.BarPrice or 0) > 0 then 1 + tree.BarPrice else nil
+	env.sharedQueues = if ProgressService.HasRule(player, "SharedQueues") then true else nil
+	if ProgressService.HasRule(player, "TerraceService") and env.cafeLevel > 0 then
+		local terrace = EconomyProgression.Tree.SignatureRules.TerraceService
+		env.cafeServeAtOnce = terrace.ServeAtOnce
+		env.queueSales = {
+			waitSeconds = terrace.QueueWaitSeconds,
+			sharePoints = terrace.BaseSharePoints, -- 30 points (simulation de l'économie, queue_wait_share)
+			priceCents = math.floor(VisitorRules.CafePrice(env.cafeLevel) * (1 + (tree.BarPrice or 0)) + 0.5),
+			maxPerMinute = terrace.QueueSalesPerMinute,
+		}
+	end
 end
 
 -- Lu à chaque seconde réelle (quelques objets au plus) : aucun abonnement à maintenir, toujours à jour.
@@ -376,7 +439,23 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	-- Lot V1-3 : bar d'altitude ouvert (achats au sommet du télésiège) ; nil sans bar.
 	env.altBar = V1Service.GetAltBarEnv(player)
 	env.counter = counterEnv(player, env, smallKinds)
+	treeEnv(player, env)
 	return env, slopeId, chairSlopeId, domain
+end
+
+-- Gestes des signatures de cette seconde (SignatureService.Tick) : +20 % sur toutes les remontées pendant l'Heure de
+-- pointe, × 1,20 les arrivées pendant la nocturne.
+local function applySignature(env: StationEnv, sig: SignatureService.TickResult)
+	local counter = env.counter
+	if sig.liftBonus > 0 then
+		if counter and counter.liftPerMinute then
+			counter.liftPerMinute *= 1 + sig.liftBonus
+		end
+		env.chairCapacityFactor = (env.chairCapacityFactor or 1) * (1 + sig.liftBonus)
+	end
+	if counter and sig.nightFactor > 1 then
+		counter.arrivalFactor = sig.nightFactor
+	end
 end
 
 -- ===== Profil : réputation, étoiles, objectifs =====
@@ -414,9 +493,11 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.OperatingLifts, if domain then DomainRules.OperatingLifts(domain) else 0)
 	-- Refonte : débit d'arrivées et skieurs présents (affichage seulement).
 	local counter = env.counter
+	-- Arbre v2 : navette comprise (moyenne), × nocturne.
 	local perMinute = if counter and sim.running
 		then math.round(
-			counter.arrivalsPerMinute
+			(counter.arrivalsPerMinute + (counter.shuttlePerMinute or 0))
+				* (counter.arrivalFactor or 1)
 				* VisitorRules.VillageArrivalFactor(env)
 				* VisitorRules.StarArrivalFactor(state.stars)
 				* 10
@@ -426,6 +507,13 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- V1-2 : élèves de la dernière minute (affichage des élèves au tapis, Controllers/SchoolController).
 	player:SetAttribute(PATTR.SchoolStudents, if sim.running then VisitorRules.StudentsRecent(state) else 0)
+	-- Arbre v2 (REM_SA) : attentes estimées des deux files (panneau « Télésiège 2 min · Téléski 5 min »).
+	local waitTBar, waitChair = 0, 0
+	if sim.running then
+		waitTBar, waitChair = VisitorRules.QueueWaits(state, env)
+	end
+	player:SetAttribute(PATTR.LiftWaitTBar, waitTBar)
+	player:SetAttribute(PATTR.LiftWaitChair, waitChair)
 	if perMinute > sim.arrivalsShown and sim.arrivalsShown > 0 then
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Arrivals", perMinute = perMinute })
 	end
@@ -539,12 +627,20 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	end
 	local data = profile.Data
 	local env, slopeId, chairSlopeId, domain = computeEnv(player)
+	-- Arbre v2 : gestes des signatures (levier, cloche, nocturne) ; recharge suspendue station fermée.
+	local runnable = VisitorRules.CanRun(env)
+	local sig = SignatureService.Tick(player, {
+		open = runnable,
+		maxQueue = VisitorRules.LongestLiftQueue(sim.state),
+		debt = VisitorRules.ArrivalDebt(sim.state),
+	})
+	applySignature(env, sig)
 	sim.env = env
 	sim.slopeId = slopeId
 	sim.chairSlopeId = chairSlopeId
 	sim.domain = domain
 	checkDomainObjectives(player, domain)
-	if not VisitorRules.CanRun(env) then
+	if not runnable then
 		if sim.running or #sim.state.visitors > 0 then
 			resetState(sim, data)
 		end
@@ -555,6 +651,13 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	sim.running = true
 	local state = sim.state
 	local report: StepReport = VisitorRules.NewReport()
+	-- ACC_SB : le car d'Émile arrive (30 skieurs REGROUPÉS : repris sur les arrivées suivantes, 0 en moyenne).
+	if sig.busSkiers > 0 then
+		local accepted = VisitorRules.AddGroup(state, sig.busSkiers, "EmileBus", true)
+		if accepted > 0 then
+			table.insert(report.groups, { count = accepted, vehicle = "EmileBus" })
+		end
+	end
 	for _ = 1, steps do
 		VisitorRules.Step(state, env, report)
 	end
@@ -571,10 +674,10 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	if chairSlopeId ~= nil and chairSlopeId == slopeId then
 		tbarDescents = report.descents
 	elseif chairSlopeId ~= nil and report.chairDescents > 0 then
-		SlopeService.ApplyWear(player, chairSlopeId, report.chairDescents)
+		SlopeService.ApplyWear(player, chairSlopeId, report.chairDescents, env.snowWearFactor, env.snowFloor)
 	end
 	if tbarDescents > 0 and slopeId ~= nil then
-		SlopeService.ApplyWear(player, slopeId, tbarDescents)
+		SlopeService.ApplyWear(player, slopeId, tbarDescents, env.snowWearFactor, env.snowFloor)
 	end
 	sim.passes += report.passes
 	sim.rentals += report.rentals
@@ -599,6 +702,14 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 		ProgressService.Refresh(player)
 	end
 	announceSmallSales(sim, report)
+	-- Arbre v2 : groupes arrivés (navette, cars) : « +6 skieurs ! » et véhicule (affichage seulement).
+	for _, group in report.groups do
+		Net.FireClient(
+			Network.Names.ProgressEvent,
+			player,
+			{ kind = "Group", count = group.count, vehicle = group.vehicle }
+		)
+	end
 	if report.counterLeft > 0 and os.clock() - sim.leftAt >= 5 then
 		sim.leftAt = os.clock()
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Left", post = "Tickets" })

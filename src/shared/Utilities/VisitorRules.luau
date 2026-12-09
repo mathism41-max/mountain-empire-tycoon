@@ -60,11 +60,23 @@
 --   Fête, puis va au terrain des débutants : ni téléski ni télésiège. Il reste présent comme un client agrégé
 --   (ghostStaySeconds) et n'est plus simulé : aucun effet sur la réputation (limite assumée, comme les agrégés) ;
 -- - report.students, report.lessonCents ; StudentsRecent (affichage du nombre d'élèves de la dernière minute).
+-- Arbre v2, lot 1 (DEC-074, DEC-080 ; ARBRE_COMPETENCES_XP v2 §2.3, §2.3 bis ; champs nil = RIEN ne change) :
+-- - navette (counter.shuttlePerMinute, portée "Shuttle") : groupes d'au moins Shuttle.MinGroup, au plus un passage par
+--   Shuttle.IntervalSeconds ; car du week-end (counter.weekendBus) : WeekendBus.Skiers en plus par IntervalSeconds ;
+--   car d'Émile (AddGroup « emprunté », service) : repris sur les arrivées suivantes (arrivalDebt, 0 en moyenne) ;
+--   groupes annoncés dans report.groups ; nocturne : flux et navette × counter.arrivalFactor ;
+-- - files partagées (env.sharedQueues), capacité du télésiège × env.chairCapacityFactor (crédit de places) ;
+-- - café : prix × env.cafePriceFactor, env.cafeServeAtOnce clients à la fois ; serveur dans les files
+--   (env.queueSales : une commande au plus par visite, au plus maxPerMinute sur 60 pas) ; à l'encaissement, part de la
+--   buvette et pack de l'arbre (TreeExtras, même règle déterministe que les petits endroits) ;
+-- - satisfaction + env.treeSatisfaction, attente sans malus + env.liftPatience ; usure × env.snowWearFactor, plancher
+--   env.snowFloor (neige de culture). Aucune nouvelle source d'argent : tout passe par des clients qui paient (D11).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
+local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local SnowRules = require(script.Parent.SnowRules)
 local VisitorTypes = require(script.Parent.Parent.Types.Visitor)
@@ -104,6 +116,13 @@ local EPSILON = 1e-9
 -- U0-A : agrégés visibles (marche + file du guichet) en même temps au plus, au-delà du plafond simulé. Instantané au
 -- pire cas : 13 + 6 × (80 + 20) = 613 octets < VisitorCodec.MaxBytes (900) ; testé par U0Guichet.spec.
 local COUNTER_WALKERS_MAX = 20
+-- Arbre v2 (DEC-074) : groupes (navette, cars) : au plus GROUP_MAX skieurs par groupe, GROUP_PENDING_MAX en attente
+-- (arrivées en pause), GROUP_RELEASE_PER_STEP livrés par pas ; files partagées : SHARED_MOVES_MAX skieurs par pas.
+local GROUP_MAX = 40
+local GROUP_PENDING_MAX = 60
+local GROUP_RELEASE_PER_STEP = 30
+local SHARED_MOVES_MAX = 4
+local SIGNATURE_RULES = EconomyProgression.Tree.SignatureRules
 
 local VisitorRules = {}
 
@@ -208,16 +227,35 @@ end
 
 -- Satisfaction (0..100) d'un visiteur qui repart normalement (GDD §5, §10.3) :
 -- Base + piste + Beauté + Neige - attente + bonus acquis (café, location niv. 2, pas de café).
+-- Arbre v2 (DEC-074) : `env.liftPatience` secondes d'attente en plus sans malus (patience dans les files : arbre et Gare
+-- chauffée), satisfaction de l'arbre `env.treeSatisfaction` (déjà plafonnée à 6 par SkillTreeRules).
 function VisitorRules.Satisfaction(visitor: VisitorRecord, env: StationEnv): number
 	local value = SAT.Base
 		+ VisitorRules.SlopeBonus(VisitorRules.SkiedLength(visitor, env))
 		+ VisitorRules.BeautyBonus(env)
 		+ VisitorRules.SnowBonus(env)
-		- VisitorRules.WaitMalus(visitor.wait)
+		- VisitorRules.WaitMalus(math.max(0, visitor.wait - VisitorRules.Positive(env.liftPatience)))
 		+ visitor.satExtra
 		+ VisitorRules.VillageSatisfaction(env)
 		+ VisitorRules.LiftLevelSatisfaction(env)
+		+ VisitorRules.Positive(env.treeSatisfaction)
 	return clamp(value, 0, 100)
+end
+
+-- Valeur optionnelle de l'environnement : nil, NaN ou négative -> 0.
+function VisitorRules.Positive(value: number?): number
+	if value == nil or value ~= value or value <= 0 or value == math.huge then
+		return 0
+	end
+	return value
+end
+
+-- Facteur optionnel (multiplicateur) : nil, NaN, <= 0 ou infini -> 1.
+local function factorOf(value: number?): number
+	if value == nil or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
 end
 
 -- DEC-064 : satisfaction en plus des niveaux 3 et 4 du téléski (env.liftSatisfaction, posé par VisitorService) ; 0 sinon.
@@ -351,6 +389,11 @@ function VisitorRules.NewReport(): StepReport
 		lessonCents = 0,
 		barSales = 0,
 		barCents = 0,
+		groups = {},
+		queueSales = 0,
+		queueSaleCents = 0,
+		packs = 0,
+		packCents = 0,
 	}
 end
 
@@ -580,12 +623,14 @@ local function finishDescent(
 )
 	local chair = env.chair
 	-- Phase 3 : chaque descente use la neige de tous les tronçons (copie de travail de la piste descendue).
+	-- Arbre v2 : usure × (1 − SnowWear), plancher de la neige de culture (PIS_SA).
+	local wear = factorOf(env.snowWearFactor)
 	if onChair and chair then
-		SnowRules.WearInPlace(chair.snow, 1)
+		SnowRules.WearInPlace(chair.snow, wear, env.snowFloor)
 		report.chairDescents += 1
 		visitor.skiedMeters = (visitor.skiedMeters or 0) + chair.slopeLengthMeters
 	else
-		SnowRules.WearInPlace(env.snow, 1)
+		SnowRules.WearInPlace(env.snow, wear, env.snowFloor)
 		visitor.skiedMeters = (visitor.skiedMeters or 0) + env.slopeLengthMeters
 	end
 	visitor.runs = (visitor.runs or 0) + 1
@@ -720,6 +765,30 @@ function VisitorRules.Present(state: SimState): number
 	return #state.visitors + state.ghostPresent
 end
 
+-- Arbre v2 (REM_SA, panneau « Files partagées ») : attente estimée en secondes dans la file du téléski et dans celle
+-- du télésiège (longueur × temps par skieur ; 0 sans file ou sans remontée). Affichage seulement.
+function VisitorRules.QueueWaits(state: SimState, env: StationEnv): (number, number)
+	local tbar = 0
+	if #state.liftQueue > 0 and tbarRunnable(env) then
+		local counter = env.counter
+		local perMinute = if counter and counter.liftPerMinute
+			then counter.liftPerMinute
+			else 60 / math.max(1, VisitorRules.LiftInterval(env.liftLevel))
+		tbar = if perMinute > 0 then math.round(#state.liftQueue * 60 / perMinute) else 0
+	end
+	local chair = 0
+	if #state.chairQueue > 0 and chairRunnable(env) then
+		local seats = CHAIR.Capacity * factorOf(env.chairCapacityFactor)
+		chair = math.round(#state.chairQueue / math.max(1, seats) * CHAIR.IntervalSeconds)
+	end
+	return tbar, chair
+end
+
+-- Arbre v2 (Heure de pointe, Marcel) : longueur de la plus longue file de remontée.
+function VisitorRules.LongestLiftQueue(state: SimState): number
+	return math.max(#state.liftQueue, #state.chairQueue)
+end
+
 -- Les arrivées attendent-elles au parking (file du guichet pleine avant la 1re embauche) ? Les clients encore en
 -- marche vers le guichet comptent déjà (en mode guichet, tout WalkIn finit dans la file) : la file ne dépasse jamais
 -- `pauseAt`.
@@ -845,6 +914,55 @@ function VisitorRules.StudentsRecent(state: SimState): number
 	return state.studentRecent or 0
 end
 
+-- Arbre v2 (DEC-074) : achat déterministe « en plus » à l'encaissement (même règle que les petits endroits :
+-- accumulateur state.smallCredit[key], exactement ⌊N × part⌋ achats sur N clients). Renvoie les centimes (× Fête).
+local function extraSale(state: SimState, env: StationEnv, key: string, spot: VisitorTypes.SmallSpotEnv?): number
+	if spot == nil then
+		return 0
+	end
+	local share = spot.sharePoints
+	if share ~= share or share <= 0 then
+		return 0
+	end
+	local credit = (state.smallCredit[key] or 0) + clamp(share, 0, 100) / 100
+	local cents = 0
+	if credit >= 1 - EPSILON then
+		credit -= 1
+		local counter = env.counter
+		local multiplier = if counter then counter.spendMultiplier else 1
+		cents = math.max(0, math.floor(math.max(0, spot.priceCents) * multiplier + 0.5))
+	end
+	state.smallCredit[key] = math.max(0, credit)
+	return cents
+end
+
+-- Arbre v2 : part de la buvette de l'arbre (SER, BarShare) et pack casque et bâtons (SER_08, parmi les clients qui
+-- louent) ; comptés dans les chocolats servis (statistique) et les packs. Renvoie les centimes à ajouter au paiement.
+function VisitorRules.TreeExtras(state: SimState, env: StationEnv, report: StepReport, needsRental: boolean): number
+	local counter = env.counter
+	if counter == nil then
+		return 0
+	end
+	local total = 0
+	if env.cafeLevel > 0 and counter.barExtra ~= nil then
+		local cents = extraSale(state, env, "_TreeBar", counter.barExtra)
+		if cents > 0 then
+			report.cocoas += 1
+			report.cocoaCents += cents
+			total += cents
+		end
+	end
+	if needsRental and env.rentalLevel > 0 and counter.packExtra ~= nil then
+		local cents = extraSale(state, env, "_TreePack", counter.packExtra)
+		if cents > 0 then
+			report.packs += 1
+			report.packCents += cents
+			total += cents
+		end
+	end
+	return total
+end
+
 -- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost).
 local function serveFront(state: SimState, env: StationEnv, report: StepReport): number?
 	local visitor = table.remove(state.ticketQueue, 1)
@@ -852,10 +970,11 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 		return nil
 	end
 	-- B6 (§5.5) : achats aux petits endroits ajoutés au paiement (même crédit « Customer », aucune XP en plus).
-	-- Village (§5.2) : commerces du village au même encaissement.
+	-- Village (§5.2) : commerces du village au même encaissement. Arbre v2 : buvette et pack de l'arbre.
 	local paid = VisitorRules.TicketPrice(env, visitor.needsRental)
 		+ VisitorRules.SmallSpotSales(state, env, report)
 		+ VisitorRules.VillageShopSales(state, env, report)
+		+ VisitorRules.TreeExtras(state, env, report, visitor.needsRental)
 	-- V1-2 : élève de l'école ? (cours payé au même encaissement ; il ne prendra aucune remontée).
 	local lesson = VisitorRules.TakeStudent(state, env, report)
 	if lesson ~= nil then
@@ -1029,6 +1148,150 @@ local function runCounter(
 	return earned
 end
 
+-- ===== Arbre v2 (DEC-074, lot 1) : groupes d'arrivées, files partagées, service en terrasse =====
+
+-- Groupe d'arrivées (navette, car du week-end, car d'Émile) : `count` skieurs mis en attente, livrés au pas suivant
+-- (pendant une pause des arrivées, ils attendent). `borrowed` (car d'Émile) : autant de skieurs sont REPRIS sur les
+-- arrivées suivantes (state.arrivalDebt) : le car regroupe, il n'ajoute rien en moyenne (ARBRE §2.3 bis). Renvoie le
+-- nombre accepté (borné à GROUP_MAX ; file d'attente bornée à GROUP_PENDING_MAX).
+function VisitorRules.AddGroup(state: SimState, count: number, vehicle: string, borrowed: boolean): number
+	if count ~= count or count < 1 or count == math.huge then
+		return 0
+	end
+	local pending = state.groupPending or 0
+	local accepted = math.min(math.floor(count), GROUP_MAX, math.max(0, GROUP_PENDING_MAX - pending))
+	if accepted <= 0 then
+		return 0
+	end
+	state.groupPending = pending + accepted
+	state.groupVehicle = vehicle
+	if borrowed then
+		state.arrivalDebt = (state.arrivalDebt or 0) + accepted
+	end
+	return accepted
+end
+
+-- Skieurs du car d'Émile pas encore repris sur les arrivées (0 = la cloche peut resservir, SignatureRules.RingBell).
+function VisitorRules.ArrivalDebt(state: SimState): number
+	return state.arrivalDebt or 0
+end
+
+-- Horloges de la navette et du car du week-end (secondes de station OUVERTE : un pas = une seconde). La navette accumule
+-- la part « Shuttle » des arrivées (× nuit, village, étoiles comme le flux) et passe au plus une fois par
+-- Shuttle.IntervalSeconds, avec au moins Shuttle.MinGroup skieurs. Arrivées en pause : rien ne s'accumule.
+local function stepGroups(state: SimState, env: StationEnv, report: StepReport, paused: boolean)
+	local counter = env.counter
+	if counter == nil then
+		return
+	end
+	local rules = SIGNATURE_RULES
+	local shuttle = VisitorRules.Positive(counter.shuttlePerMinute)
+	if shuttle > 0 then
+		if not paused then
+			state.shuttleAcc = (state.shuttleAcc or 0)
+				+ shuttle
+					* factorOf(counter.arrivalFactor)
+					* VisitorRules.VillageArrivalFactor(env)
+					* VisitorRules.StarArrivalFactor(state.stars)
+					/ 60
+		end
+		state.shuttleClock = (state.shuttleClock or 0) + 1
+		local acc = state.shuttleAcc or 0
+		if (state.shuttleClock or 0) >= rules.Shuttle.IntervalSeconds and acc >= rules.Shuttle.MinGroup - EPSILON then
+			local count = math.floor(acc + EPSILON)
+			local vehicles = counter.shuttleVehicles
+			local turn = state.shuttleCount or 0
+			local vehicle = if vehicles and #vehicles > 0 then vehicles[turn % #vehicles + 1] else "ClubShuttle"
+			local accepted = VisitorRules.AddGroup(state, count, vehicle, false)
+			state.shuttleAcc = math.max(0, acc - accepted)
+			state.shuttleClock = 0
+			state.shuttleCount = turn + 1
+			if accepted > 0 then
+				table.insert(report.groups, { count = accepted, vehicle = vehicle })
+			end
+		end
+	else
+		state.shuttleAcc = 0
+		state.shuttleClock = 0
+	end
+	if counter.weekendBus == true then
+		state.weekendClock = (state.weekendClock or 0) + 1
+		if (state.weekendClock or 0) >= rules.WeekendBus.IntervalSeconds then
+			state.weekendClock = 0
+			local accepted = VisitorRules.AddGroup(state, rules.WeekendBus.Skiers, "WeekendBus", false)
+			if accepted > 0 then
+				table.insert(report.groups, { count = accepted, vehicle = "WeekendBus" })
+			end
+		end
+	else
+		state.weekendClock = 0
+	end
+end
+
+-- REM_SA (files partagées) : quand une file est au moins 2 fois plus longue que l'autre (et la dépasse d'au moins 2),
+-- ses DERNIERS skieurs passent dans l'autre (attente gardée), au plus SHARED_MOVES_MAX par pas. Jamais d'aller-retour :
+-- un déplacement réduit l'écart de 2.
+local function shareQueues(state: SimState)
+	for _ = 1, SHARED_MOVES_MAX do
+		local tbar, chair = state.liftQueue, state.chairQueue
+		local long: { VisitorRecord }, short: { VisitorRecord }, stage: number
+		if #tbar >= 2 * math.max(1, #chair) and #tbar - #chair >= 2 then
+			long, short, stage = tbar, chair, S.ChairQueue
+		elseif #chair >= 2 * math.max(1, #tbar) and #chair - #tbar >= 2 then
+			long, short, stage = chair, tbar, S.LiftQueue
+		else
+			return
+		end
+		local visitor = table.remove(long) :: VisitorRecord
+		visitor.stage = stage
+		table.insert(short, visitor)
+	end
+end
+
+-- SER_SB : début de pas de l'anneau des ventes dans les files (fenêtre glissante de 60 pas).
+local function stepQueueSales(state: SimState)
+	local ring = state.queueSaleRing
+	if ring == nil then
+		return
+	end
+	local slot = state.tick % INCOME_WINDOW + 1
+	state.queueSaleRecent = math.max(0, (state.queueSaleRecent or 0) - ring[slot])
+	ring[slot] = 0
+end
+
+-- SER_SB : un skieur d'une file de remontée atteint QueueWaitSeconds : il commande au serveur (une fois par visite,
+-- chance = part de la buvette, déterministe ; au plus maxPerMinute ventes sur 60 pas). Renvoie les centimes (× Fête).
+local function queueSale(state: SimState, env: StationEnv, report: StepReport, visitor: VisitorRecord): number
+	local sales = env.queueSales
+	if sales == nil or env.cafeLevel <= 0 or visitor.waiterServed or visitor.wait < sales.waitSeconds then
+		return 0
+	end
+	visitor.waiterServed = true
+	local acc = (state.queueSaleAcc or 0) + clamp(VisitorRules.Positive(sales.sharePoints), 0, 100) / 100
+	if acc < 1 - EPSILON then
+		state.queueSaleAcc = acc
+		return 0
+	end
+	if (state.queueSaleRecent or 0) >= math.floor(sales.maxPerMinute + EPSILON) then
+		state.queueSaleAcc = 1 -- serveur débordé : la part n'est pas mise de côté
+		return 0
+	end
+	state.queueSaleAcc = math.max(0, acc - 1)
+	local ring: { number } = state.queueSaleRing or table.create(INCOME_WINDOW, 0)
+	state.queueSaleRing = ring
+	local slot = state.tick % INCOME_WINDOW + 1
+	ring[slot] += 1
+	state.queueSaleRecent = (state.queueSaleRecent or 0) + 1
+	local counter = env.counter
+	local multiplier = if counter then counter.spendMultiplier else 1
+	local cents = math.max(0, math.floor(math.max(0, sales.priceCents) * multiplier + 0.5))
+	report.queueSales += 1
+	report.queueSaleCents += cents
+	report.cocoas += 1
+	report.cocoaCents += cents
+	return cents
+end
+
 -- Clients agrégés : départs de cette seconde.
 local function releaseGhosts(state: SimState)
 	local slot = state.tick % GHOST_RING + 1
@@ -1051,18 +1314,38 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	stepSchool(state, env)
 	if counter then
 		releaseGhosts(state)
-		if VisitorRules.ArrivalsPaused(state, env) then
+		local paused = VisitorRules.ArrivalsPaused(state, env)
+		-- Arbre v2 : navette et car du week-end (groupes mis en attente, livrés ci-dessous).
+		stepGroups(state, env, report, paused)
+		if paused then
 			state.arrivalAcc = math.min(state.arrivalAcc, 1)
 		else
-			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) * VisitorRules.VillageArrivalFactor(env) * VisitorRules.StarArrivalFactor(
-				state.stars
-			) / 60
+			-- Arbre v2 : × nocturne (PIS_SB, counter.arrivalFactor) ; le car d'Émile est repris sur ce flux (arrivalDebt).
+			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) * factorOf(counter.arrivalFactor) * VisitorRules.VillageArrivalFactor(
+				env
+			) * VisitorRules.StarArrivalFactor(state.stars) / 60
 			while state.arrivalAcc >= 1 do
 				state.arrivalAcc -= 1
-				arrive(state, env, report, maxSimulated)
-				if VisitorRules.ArrivalsPaused(state, env) then
-					break
+				local debt = state.arrivalDebt or 0
+				if debt > 0 then
+					state.arrivalDebt = debt - 1 -- déjà arrivé avec le car d'Émile (regroupement)
+				else
+					arrive(state, env, report, maxSimulated)
+					if VisitorRules.ArrivalsPaused(state, env) then
+						break
+					end
 				end
+			end
+			-- Groupes en attente (navette, cars) : livrés ensemble, dans la limite de la pause des arrivées.
+			local released = 0
+			while
+				(state.groupPending or 0) > 0
+				and released < GROUP_RELEASE_PER_STEP
+				and not VisitorRules.ArrivalsPaused(state, env)
+			do
+				state.groupPending = (state.groupPending or 0) - 1
+				released += 1
+				arrive(state, env, report, maxSimulated)
 			end
 		end
 	else
@@ -1096,6 +1379,11 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	-- Refonte : capacité calculée par le serveur (skieurs/min, non entière) : crédit de perches.
 	-- 2026-12-08 : dameuse en route (env.liftsPaused) : aucune remontée n'embarque (la file attend, la piste se vide).
 	local liftsPaused = env.liftsPaused == true
+	-- Arbre v2, REM_SA : files partagées entre les deux remontées en service (avant l'embarquement).
+	if env.sharedQueues == true and tbarRunnable(env) and chairRunnable(env) then
+		shareQueues(state)
+	end
+	stepQueueSales(state)
 	local liftPerMinute = if counter then counter.liftPerMinute else nil
 	if liftsPaused then
 		state.liftClock = math.max(0, state.liftClock - 1)
@@ -1125,7 +1413,11 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	local chair = env.chair
 	if chair and not liftsPaused and state.chairClock <= 0 and #state.chairQueue > 0 then
 		local ride = VisitorRules.ChairRideSeconds(chair.lengthMeters)
-		for _ = 1, math.min(CHAIR.Capacity, #state.chairQueue) do
+		-- Arbre v2 : capacité × (1 + arbre) × (1 + levier) : une place en plus dès que la fraction cumulée atteint 1.
+		local seats = CHAIR.Capacity * factorOf(env.chairCapacityFactor) + (state.chairSeatAcc or 0)
+		local whole = math.floor(seats + EPSILON)
+		state.chairSeatAcc = math.clamp(seats - whole, 0, 1)
+		for _ = 1, math.min(whole, #state.chairQueue) do
 			setStage(table.remove(state.chairQueue, 1) :: VisitorRecord, S.Chair, ride)
 		end
 		state.chairClock = CHAIR.IntervalSeconds
@@ -1141,9 +1433,12 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		state.rentalBusy = seconds
 	end
 	if env.cafeLevel > 0 and state.cafeBusy == 0 and #state.cafeQueue > 0 then
-		local visitor = table.remove(state.cafeQueue, 1) :: VisitorRecord
 		local seconds = VisitorRules.CafeServiceSeconds(env.cafeLevel)
-		setStage(visitor, S.Cafe, seconds)
+		-- Arbre v2, SER_SB : 2 clients servis à la fois (débit ×2).
+		local atOnce = math.clamp(math.floor(factorOf(env.cafeServeAtOnce)), 1, 2)
+		for _ = 1, math.min(atOnce, #state.cafeQueue) do
+			setStage(table.remove(state.cafeQueue, 1) :: VisitorRecord, S.Cafe, seconds)
+		end
 		state.cafeBusy = seconds
 	end
 
@@ -1157,6 +1452,10 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		local stage = visitor.stage
 		if stage == S.LiftQueue or stage == S.ChairQueue then
 			visitor.wait += 1
+			-- Arbre v2, SER_SB : le serveur d'Émile passe dans la file (une commande au plus par visite).
+			if env.queueSales ~= nil then
+				earned += queueSale(state, env, report, visitor)
+			end
 			continue
 		elseif stage == S.RentalQueue or stage == S.CafeQueue or stage == S.TicketQueue then
 			continue
@@ -1204,8 +1503,12 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			finishDescent(state, env, report, visitor, true)
 		elseif stage == S.Cafe then
 			-- Refonte : × Fête (dépense des clients seulement, jamais plus que ×2).
+			-- Arbre v2 : × (1 + BarPrice) (env.cafePriceFactor).
 			local price = math.floor(
-				VisitorRules.CafePrice(env.cafeLevel) * (if counter then counter.spendMultiplier else 1) + 0.5
+				VisitorRules.CafePrice(env.cafeLevel)
+						* factorOf(env.cafePriceFactor)
+						* (if counter then counter.spendMultiplier else 1)
+					+ 0.5
 			)
 			earned += price
 			report.cocoas += 1

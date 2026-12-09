@@ -120,12 +120,15 @@ end
 
 -- Clients/min encaissés au poste : base × employés × équipement (produit des pastilles CounterSpeed) ×
 -- (1 + Rapidité × SpeedPerStep) × (1 + arbre StaffSpeed). 0 si personne.
+-- Arbre v2 (ACC_06, « le saisonnier ») : `helper` = part d'un caissier EN PLUS (arbre CounterHelper, déjà plafonné à
+-- 0,30), seulement quand le poste est tenu (il encaisse à côté de Léa) ; borné ici à [0 ; 0,30].
 function CrewRules.PostRate(
 	post: string,
 	record: CrewRecord?,
 	equipment: number,
 	treeSpeed: number,
-	config: ProgressionConfig?
+	config: ProgressionConfig?,
+	helper: number?
 ): number
 	local spec = (config or DEFAULT).Staff[post]
 	local count = CrewRules.StaffCount(record)
@@ -133,8 +136,9 @@ function CrewRules.PostRate(
 		return 0
 	end
 	local speed = math.max(0, math.floor(record.traits.Speed or 0))
+	local extra = if helper ~= nil and helper == helper then math.clamp(helper, 0, 0.30) else 0
 	return spec.BaseRatePerMinute
-		* count
+		* (count + extra)
 		* math.max(0, equipment)
 		* (1 + speed * spec.SpeedPerStep)
 		* (1 + math.max(0, treeSpeed))

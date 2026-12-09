@@ -191,8 +191,9 @@ function SkillTreeRules.IsBranchComplete(
 	return count > 0
 end
 
--- Somme BRUTE des effets des compétences acquises, par chiffre (sans plafond). `context` filtre les effets à portée
--- conditionnelle : "NoDayCycle" (repli de PIS_SB) compte seulement si `dayCycle` est faux.
+-- Somme BRUTE des effets des compétences acquises, par chiffre (sans plafond). `dayCycle` filtre les effets de portée
+-- "NoDayCycle" (comptés seulement si `dayCycle` est faux). v2 : plus aucune compétence ne porte cette portée (le repli
+-- de PIS_SB est retiré, DEC-074) ; le paramètre reste pour la compatibilité des appels.
 function SkillTreeRules.RawTotals(
 	owned: { [string]: number },
 	dayCycle: boolean?,
@@ -241,7 +242,8 @@ function SkillTreeRules.CounterPatienceBonus(
 	return math.min(value, c.Tree.Caps.CounterPatience)
 end
 
--- La compétence porte-t-elle cette règle qualitative (signatures) ?
+-- Une compétence acquise porte-t-elle cette règle qualitative (signatures) ? v2 : `rule` OU une des règles en plus
+-- (`rules` : ACC_SB porte EmileBus et NeverLeaves).
 function SkillTreeRules.HasRule(
 	owned: { [string]: number },
 	rule: Refonte.SkillRule,
@@ -250,11 +252,54 @@ function SkillTreeRules.HasRule(
 	local c = config or DEFAULT
 	for id in owned do
 		local node = SkillTreeRules.GetNode(id, c)
-		if node and node.rule == rule then
+		if node and (node.rule == rule or (node.rules ~= nil and table.find(node.rules, rule) ~= nil)) then
 			return true
 		end
 	end
 	return false
+end
+
+-- v2 (ARBRE §2.3, ACC_03 / ACC_09 / ACC_12) : part des arrivées de l'arbre (totaux PLAFONNÉS `totals.Arrivals`)
+-- livrée PAR GROUPES par la navette (effets de portée "Shuttle"), et le reste (flux continu). La somme des deux vaut
+-- toujours `totals.Arrivals` (plafond de 30 % compris : la navette est servie en premier, le flux prend le reste).
+-- Renvoie (flux, navette), fractions >= 0.
+function SkillTreeRules.ArrivalsSplit(
+	owned: { [string]: number },
+	totals: { [string]: number },
+	config: ProgressionConfig?
+): (number, number)
+	local c = config or DEFAULT
+	local total = math.max(0, totals.Arrivals or 0)
+	local shuttle = 0
+	for id in owned do
+		local node = SkillTreeRules.GetNode(id, c)
+		if node then
+			for _, effect in node.effects do
+				if effect.stat == "Arrivals" and effect.scope == "Shuttle" then
+					shuttle += effect.amount
+				end
+			end
+		end
+	end
+	shuttle = math.clamp(shuttle, 0, total)
+	return total - shuttle, shuttle
+end
+
+-- v2 (REM_12, DEC-071) : facteur de DURÉE d'une panne de remontée, 1 − LiftRepairSpeed (totaux plafonnés), borné à
+-- [0,5 ; 1]. Lu par le futur lot des pannes (aucune panne n'existe encore : chiffre prêt à être lu).
+function SkillTreeRules.RepairDurationFactor(totals: { [string]: number }, config: ProgressionConfig?): number
+	local c = config or DEFAULT
+	local cap = c.Tree.Caps.LiftRepairSpeed or 0
+	local speed = totals.LiftRepairSpeed or 0
+	if speed ~= speed then
+		speed = 0
+	end
+	return 1 - math.clamp(speed, 0, cap)
+end
+
+-- v2 : la compétence est-elle un palier ◆ (bannière « Palier ! », vue de 2 s) ou une signature (moment fort) ?
+function SkillTreeRules.IsHighlight(node: SkillNodeSpec): boolean
+	return node.milestone == true or node.stage == "SA" or node.stage == "SB"
 end
 
 return table.freeze(SkillTreeRules)

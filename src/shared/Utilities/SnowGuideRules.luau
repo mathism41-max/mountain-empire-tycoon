@@ -95,7 +95,9 @@ function SnowGuideRules.Score(input: GuideInput): GuideScore
 	local slopesCount = math.max(0, math.floor(finite(input.slopes, 0)))
 	local extra = math.clamp(slopesCount - 1, 0, W.MaxExtraSlopes)
 	local steps = math.clamp(math.floor(finite(input.schoolSteps, 0)), 0, #W.School)
-	local slopes = criterion(W.Snow * percent(input.snowQuality) / 100 + W.PerExtraSlope * extra)
+	-- Arbre v2 (PIS, « note des pistes ») : + slopeNote points (plafond de l'arbre 5) dans le critère, toujours <= 20.
+	local slopeNote = math.clamp(finite(input.slopeNote, 0), 0, 5)
+	local slopes = criterion(W.Snow * percent(input.snowQuality) / 100 + W.PerExtraSlope * extra + slopeNote)
 	local lifts = criterion(W.Lifts * percent(input.wait) / 100)
 	local welcome = criterion(W.Welcome * percent(input.welcome) / 100 + (if steps > 0 then W.School[steps] else 0))
 	local food = criterion(W.Food * percent(input.food) / 100 + (if input.altBarOpen == true then W.AltBar else 0))

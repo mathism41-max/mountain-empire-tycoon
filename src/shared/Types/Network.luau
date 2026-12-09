@@ -74,6 +74,7 @@ export type RemoteName =
 	| "MasteryBuy"
 	| "BoostActivate"
 	| "DailyGiftOpen"
+	| "SignatureUse"
 	| "ProgressEvent"
 	| "BuildAtSpot"
 	| "BuildMove"
@@ -594,6 +595,14 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : utiliser un boost gratuit (genre)",
 	},
+	-- Client -> serveur : (use: "Bell" | "Lever") arbre v2 (DEC-074) : sonner la cloche du car d'Émile (ACC_SB) ou tirer
+	-- le levier de l'Heure de pointe (REM_SB). Serveur : compétence acquise, vallée occupée, station ouverte, recharge.
+	SignatureUse = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : geste d'une signature B (cloche, levier)",
+	},
 	-- Client -> serveur : () ouvrir le cadeau du jour quand le serveur l'a rendu prêt (contenu décidé par le serveur).
 	DailyGiftOpen = {
 		kind = "RemoteEvent",
@@ -662,6 +671,7 @@ local NAMES = table.freeze({
 	MasteryBuy = "MasteryBuy" :: RemoteName,
 	BoostActivate = "BoostActivate" :: RemoteName,
 	DailyGiftOpen = "DailyGiftOpen" :: RemoteName,
+	SignatureUse = "SignatureUse" :: RemoteName,
 	ProgressEvent = "ProgressEvent" :: RemoteName,
 	BuildAtSpot = "BuildAtSpot" :: RemoteName,
 	BuildMove = "BuildMove" :: RemoteName,

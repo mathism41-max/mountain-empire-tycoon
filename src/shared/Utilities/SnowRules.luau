@@ -70,13 +70,17 @@ end
 
 -- Usure EN PLACE de `descents` descentes (WearPerDescent par descente et par tronçon, plancher 0). Équivaut à
 -- `descents` usures successives (le plancher est monotone). Renvoie la table.
-function SnowRules.WearInPlace(sections: { number }, descents: number): { number }
-	if descents <= 0 then
+-- Arbre v2 (DEC-074) : `descents` peut être fractionnaire (usure × (1 − SnowWear) de l'arbre) ; `floor` (PIS_SA, neige
+-- de culture : 60) : après le passage, aucun tronçon ne reste sous `floor` (les canons couvrent toute la piste).
+function SnowRules.WearInPlace(sections: { number }, descents: number, floor: number?): { number }
+	if descents ~= descents or descents <= 0 then
 		return sections
 	end
-	local wear = SNOW.WearPerDescent * descents
+	-- Arrondi au 1/256 (exact en virgule flottante ; inchangé pour un nombre entier de descentes, pas de 1/16).
+	local wear = math.floor(SNOW.WearPerDescent * descents * 256 + 0.5) / 256
+	local minimum = if floor ~= nil and floor == floor then math.clamp(floor, 0, 100) else 0
 	for index, value in sections do
-		sections[index] = math.max(0, value - wear)
+		sections[index] = math.max(minimum, value - wear)
 	end
 	return sections
 end
