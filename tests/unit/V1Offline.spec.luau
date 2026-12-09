@@ -320,7 +320,7 @@ return function(test: TestKit.TestFn)
 	test(
 		"schéma v13 : migration v12 -> v13 (v1 = 0, aucun gain hors ligne rétroactif), garde, aller-retour",
 		function()
-			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
+			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 21)
 			Equal(PlayerData.Default(NOW).v1, 0)
 			local record = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any
 			record.schemaVersion = 12

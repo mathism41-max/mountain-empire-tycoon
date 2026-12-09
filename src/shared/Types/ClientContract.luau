@@ -255,6 +255,12 @@ local PlayerAttributes = table.freeze({
 	BagSlots = "BagSlots", -- string : identifiants des 5 places séparés par « , » ("" = place vide)
 	BagSize = "BagSize", -- number : 4, ou 5 avec le sac de guide équipé (Utilities/CollectionSave.BagSize)
 	BagInHand = "BagInHand", -- number : place tenue en main (objet « Hold »), 0 = rien
+	-- Modèles de station (DEC-098, StationModelService ; absents tant que Features.StationModels est éteint pour ce
+	-- joueur ; contrat docs/ui/CONSTRUIRE_MODELES.md §6.2). Le détail (emplacements, objets) : Remote ModelsState.
+	StationModel = "StationModel", -- string : id du modèle adopté (Config/StationModels)
+	ModelsUnlocked = "ModelsUnlocked", -- string : ids débloqués séparés par « , »
+	ModelsSeen = "ModelsSeen", -- string : ids déjà annoncés (champ `mu`) séparés par « , »
+	ModelCooldownEnds = "ModelCooldownEnds", -- number : Workspace:GetServerTimeNow() de fin d'attente (0 = aucune)
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -347,6 +353,12 @@ local ValleyAttributes = table.freeze({
 	-- 0 si libre. Pas mis à jour ensuite (constructions, démolitions) : sert seulement à l'arrivée du joueur
 	-- (client/Cinematic/ArrivalLoader, 2026-12-09). Absent : l'arrivée attend la stabilité du compte.
 	StationModels = "StationModels",
+	-- Quartiers de renommée (DEC-098 §9 bis, point 6.6 ; Services/QuarterService, lu par Controllers/QuarterController) :
+	-- number : palier dont les quartiers sont ouverts (6..10 ; 0 ou absent : aucun quartier). Changé PENDANT la
+	-- session (achat de l'ouvreur) : les nouvelles maisons sortent de la neige en 3 s ; au chargement : posées tout de suite.
+	QuarterTier = "QuarterTier",
+	-- number : n° (StationModelSpec.order, 1..10) du plan dont les quartiers donnent les places des maisons.
+	QuarterModel = "QuarterModel",
 })
 
 -- Attributs d'une Part de zone (Zones/*, tag World.ZoneTag), posés par l'outil greybox.
@@ -539,6 +551,12 @@ export type ActionKind =
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"
+	-- Modèles de station (StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
+	| "BuildKind"
+	| "ModelAdopt"
+	| "DecorSet"
+	| "DecorClear"
+	| "DecorAuto"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
