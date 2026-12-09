@@ -1,0 +1,16 @@
+{
+ "name": "MET_KitVeg_DryGrass_B",
+ "triangles": 187,
+ "parts": {
+  "MET_KitVeg_DryGrass_B_DryGrass": 167,
+  "MET_KitVeg_DryGrass_B_Snow": 20
+ },
+ "size_studio": [
+  3.25,
+  3.5,
+  2.83
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

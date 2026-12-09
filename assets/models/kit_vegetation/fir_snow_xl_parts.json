@@ -1,0 +1,19 @@
+{
+ "name": "MET_KitVeg_FirSnow_XL",
+ "triangles": 636,
+ "parts": {
+  "MET_KitVeg_FirSnow_XL_Bark": 64,
+  "MET_KitVeg_FirSnow_XL_Fir": 198,
+  "MET_KitVeg_FirSnow_XL_Snow": 374
+ },
+ "size_studio": [
+  17.76,
+  43.11,
+  19.54
+ ],
+ "markers": {},
+ "colliders": [
+  "Trunk"
+ ],
+ "date": "2026-12-09"
+}

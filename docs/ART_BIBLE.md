@@ -1052,3 +1052,10 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - Faits (ce qui manquait) : `SkisPlanted_A` (paire dépareillée bleue et orange, bâtons croisés), `SkisPlanted_B` (paire rouge assortie, bâtons appuyés), `BootBench_A` (banc et 8 chaussures), `HelmetBoard_A` (panneau à lattes, 6 casques dont 3 avec masque, 6 masques sur 3 tablettes).
 - Réutilisés, non refaits : râteliers à skis (`MET_KitShop_SkiRack*`, `decor/ski_rack`), `WaxBench`, `HelmetShelf`, `BootRack`, `Skis_Wall`. Pas de râtelier à snowboards ni de snowboard (rien au lancement).
 - Skis unis à 3 chevrons blancs **génériques**, casques et masques unis : aucun logo ni motif de marque (DEC-050). Chaque couleur de ski est une MeshPart : recolorer dans Studio donne d'autres paires sans nouveau maillage.
+
+## 59. Kit végétation d'hiver, compléments, planche 161 v2 (DEC-084, DEC-088, 2026-12-09)
+7 objets `MET_KitVeg_*` (3 051 triangles) : script `tools/blender/model_kit_vegetation.py`, fiche `docs/reports/import-kit-vegetation-2026-12-09.md`, planche `assets/models/kit_vegetation/kit_vegetation_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- **5 tailles de sapins enneigés** : `FirSnow_XS` (1,5 m, 192 tris, 2 MeshParts) · `MET_Tree_Fir_S` (3 m) · `_M` (5 m) · `_L` (8 m) · `FirSnow_XL` (12 m, 636 tris, 3 MeshParts). XS et XL sortent du même générateur que S, M, L (`assets_p1.fir`).
+- **Mélèzes d'hiver dorés** `Larch_S/M/L` (5, 7,8 et 10,8 m ; 486 à 828 tris ; 2 MeshParts) : tronc fin jusqu'à la pointe, verticilles de touffes tombantes, nouvelle clé `Larch` #C8963E (Grass).
+- **Herbes sèches** `DryGrass_A` (basse, 134 tris) et `_B` (haute à épis, 187 tris) : clé `DryGrass` #C9A96B (Grass) et petit tas de neige ; 2 MeshParts, sans collision.
+- Pièces semées en grand nombre : pas de `_Anchor`, 2 MeshParts (le sapin géant en a 3 : son tronc brun se voit) ; collisions limitées au tronc des grands arbres.
