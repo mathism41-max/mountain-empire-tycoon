@@ -408,6 +408,17 @@ function EconomyService.IssueVipPayer(): (Player, number) -> boolean
 	end
 end
 
+-- Pourboires (TipService, COFFRES_V7 §8) : raison "Tip", prime (bonusEarned, dans BonusCap) ; montant calculé par
+-- TipService (TipRules : R_ref, plafonds par visiteur, par minute, par fenêtre de 60 min sauvegardée), jamais par le client.
+local tipPayerIssued = false
+function EconomyService.IssueTipPayer(): (Player, number) -> boolean
+	assert(not tipPayerIssued, "[Economy] IssueTipPayer déjà appelé : réservé à TipService")
+	tipPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Tip")
+	end
+end
+
 -- Remboursement TECHNIQUE d'un achat de coffre ("Chest") ou de boutique ("Shop") dont l'écriture a échoué APRÈS le
 -- débit (filet de sécurité de PLAN_INTEGRATION_V2 §3 point 1 : l'ordre « calculer sur une copie -> débiter -> écrire »
 -- ne laisse en principe aucune erreur possible après le débit). Raison "Refund" (ni recette ni prime) ; le montant est

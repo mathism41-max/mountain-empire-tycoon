@@ -297,7 +297,7 @@ end
 function SnowballRules.Outcome(kind: OutcomeKind, target: number, point: Vector3, time: number): BallOutcome
 	return {
 		kind = kind,
-		target = if kind == "Player" then target else 0,
+		target = if kind == "Player" or kind == "Visitor" then target else 0,
 		point = point,
 		time = math.max(0, time),
 	}

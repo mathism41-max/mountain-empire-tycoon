@@ -33,6 +33,7 @@ local Signal = require(Shared.Utilities.Signal)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local UpgradeService = require(script.Parent.UpgradeService)
 
 type CrewData = Refonte.CrewData
@@ -112,6 +113,9 @@ function CrewService.Hire(player: Player, post: string, padPrice: number?): (boo
 		return false, "Funds", cost, nil
 	end
 	print(`[Crew] {player.UserId} embauche au poste {post} ({cost} centimes)`)
+	if post == "Tickets" then
+		TelemetryService.Milestone(player, "LeaHired") -- DEC-107 G : entonnoir d'arrivée, étape « Léa embauchée »
+	end
 	return true, nil, cost, changed(player, data)
 end
 

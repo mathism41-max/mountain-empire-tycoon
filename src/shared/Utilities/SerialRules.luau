@@ -17,7 +17,7 @@ export type CounterRecord = { n: number, c: { [string]: number }, q: { string } 
 
 local SerialRules = {}
 
-SerialRules.MaxClaims = 2_000 -- ≈ 40 Ko par clé au plus (limite DataStore : 4 Mo)
+SerialRules.MaxClaims = 2_000 -- ≈ 70 Ko par clé au plus, mesuré par le QA (limite DataStore : 4 Mo)
 SerialRules.SerialMax = CollectionSave.SerialMax
 SerialRules.KeyPrefix = "serial_"
 

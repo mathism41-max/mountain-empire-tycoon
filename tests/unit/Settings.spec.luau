@@ -135,6 +135,9 @@ return function(test: TestKit.TestFn)
 		local noSocial = defaultsAny()
 		noSocial.social = nil
 		Equal(refusal(noSocial), "Missing:social")
+		local noChests = defaultsAny()
+		noChests.chests = nil
+		Equal(refusal(noChests), "Missing:chests", "format 3 : section chests obligatoire")
 		local noDevice = defaultsAny()
 		noDevice.controls.buildSensitivity.Touch = nil
 		Equal(refusal(noDevice), "Invalid:controls.buildSensitivity.Touch")
@@ -182,6 +185,8 @@ return function(test: TestKit.TestFn)
 			Nil(with({ "social", "snowballHits" }, E.SnowballHits.Nobody))
 			Equal(with({ "social", "snowballHits" }, 3), "Invalid:social.snowballHits")
 			Equal(with({ "social", "snowballHits" }, true), "Invalid:social.snowballHits")
+			Nil(with({ "chests", "fastOpen" }, true))
+			Equal(with({ "chests", "fastOpen" }, 1), "Invalid:chests.fastOpen")
 		end
 	)
 
@@ -213,10 +218,11 @@ return function(test: TestKit.TestFn)
 		Equal(okNotTable, false)
 	end)
 
-	test("codage compact : aller-retour, 38 entiers (format 2), moins de 300 octets", function()
-		Equal(SettingsRules.FORMAT_VERSION, 2)
-		Equal(SettingsRules.ENCODED_LENGTH, 38)
+	test("codage compact : aller-retour, 39 entiers (format 3), moins de 300 octets", function()
+		Equal(SettingsRules.FORMAT_VERSION, 3)
+		Equal(SettingsRules.ENCODED_LENGTH, 39)
 		Equal(SettingsRules.LENGTH_BY_VERSION[1], 37, "format 1 inchangé")
+		Equal(SettingsRules.LENGTH_BY_VERSION[2], 38, "format 2 inchangé")
 		local defaults = SettingsRules.Defaults()
 		local encoded = SettingsRules.Encode(defaults)
 		Equal(#encoded, SettingsRules.ENCODED_LENGTH)
@@ -272,15 +278,15 @@ return function(test: TestKit.TestFn)
 			local _, truncatedFixed = SettingsRules.Decode(truncated)
 			True(truncatedFixed >= 1, "entrée manquante comptée")
 			local intensity = SettingsRules.Encode(SettingsRules.Defaults())
-			-- Index de vibrationIntensity, en partant de la fin : social (1, format 2), comfort (3), audio (6), invertY (1),
-			-- buildSensitivity (3).
-			local intensityIndex = SettingsRules.ENCODED_LENGTH - 1 - 3 - 6 - 1 - 3
+			-- Index de vibrationIntensity, en partant de la fin : chests (1, format 3), social (1, format 2), comfort (3),
+			-- audio (6), invertY (1), buildSensitivity (3).
+			local intensityIndex = SettingsRules.ENCODED_LENGTH - 1 - 1 - 3 - 6 - 1 - 3
 			Equal(intensity[intensityIndex], 100, "index de vibrationIntensity")
 			intensity[intensityIndex] = 40
 			local intensityFixed = SettingsRules.Decode(intensity)
 			Equal(intensityFixed.controls.vibrationIntensity, 100, "hors de l'ensemble 25/50/75/100 : défaut")
 			local badHits = SettingsRules.Encode(SettingsRules.Defaults())
-			badHits[SettingsRules.ENCODED_LENGTH] = 7
+			badHits[SettingsRules.ENCODED_LENGTH - 1] = 7
 			local hitsFixed, hitsCount = SettingsRules.Decode(badHits)
 			Equal(hitsCount, 1)
 			Equal(hitsFixed.social.snowballHits, E.SnowballHits.Nobody, "hors bornes : borné à la dernière valeur")
@@ -295,19 +301,30 @@ return function(test: TestKit.TestFn)
 			local encoded = SettingsRules.Encode(wide)
 			local formatOne = table.clone(encoded)
 			formatOne[1] = 1
-			table.remove(formatOne) -- retire la section social (dernier entier)
+			table.remove(formatOne) -- retire la section chests (format 3)
+			table.remove(formatOne) -- retire la section social (format 2)
 			Equal(#formatOne, 37)
 			local decoded, corrections = SettingsRules.Decode(formatOne)
 			Equal(corrections, 0, "conversion, pas une anomalie")
-			Equal(decoded.v, 2)
+			Equal(decoded.v, SettingsRules.FORMAT_VERSION)
 			Equal(decoded.graphics.brightness, -20, "réglages du format 1 gardés")
 			Equal(decoded.controls.invertY, true)
 			Equal(decoded.audio.music, 100)
 			Equal(decoded.social.snowballHits, E.SnowballHits.Friends, "défaut : Amis seulement")
-			-- Réécrit au format 2.
+			Equal(decoded.chests.fastOpen, false, "format 3 : ouverture rapide à Non")
+			-- Format 2 (38 entiers) : relu sans correction, ouverture rapide à Non.
+			local formatTwo = table.clone(encoded)
+			formatTwo[1] = 2
+			table.remove(formatTwo)
+			Equal(#formatTwo, 38)
+			local fromTwo, twoFixed = SettingsRules.Decode(formatTwo)
+			Equal(twoFixed, 0)
+			Equal(fromTwo.social.snowballHits, E.SnowballHits.Nobody, "réglage du format 2 gardé")
+			Equal(fromTwo.chests.fastOpen, false)
+			-- Réécrit au format courant.
 			local rewritten = SettingsRules.Encode(decoded)
-			Equal(#rewritten, 38)
-			Equal(rewritten[1], 2)
+			Equal(#rewritten, SettingsRules.ENCODED_LENGTH)
+			Equal(rewritten[1], SettingsRules.FORMAT_VERSION)
 			-- Format 1 trop long ou trop court : compté comme anomalie, rien de perdu.
 			local longOne = table.clone(formatOne)
 			table.insert(longOne, 1)
@@ -365,7 +382,7 @@ return function(test: TestKit.TestFn)
 	-- ===== PlayerData v4 =====
 
 	test("PlayerData v4+ : profil neuf avec réglages par défaut", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 23)
 		local data = PlayerData.Default(NOW)
 		True(SettingsRules.Equal(data.settings, SettingsRules.Defaults()))
 	end)
@@ -387,8 +404,8 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0)
 		Equal(
 			data.schemaVersion,
-			17,
-			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17"
+			19,
+			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19"
 		)
 		True(SettingsRules.Equal(data.settings, SettingsRules.Defaults()))
 		Equal(data.cents, 12_345)
@@ -404,7 +421,7 @@ return function(test: TestKit.TestFn)
 		Nil(record.settings)
 		local fromV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 17)
+		Equal(fromV1.schemaVersion, 23)
 		True(SettingsRules.Equal(fromV1.settings, SettingsRules.Defaults()))
 	end)
 

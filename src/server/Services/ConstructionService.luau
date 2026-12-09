@@ -131,6 +131,8 @@
 --   ConstructionService.PlaceAtSpot(player, kind, spotId): (boolean, ActionError?, BuildingRecord?, number?)
 --   ConstructionService.PlaceAtSpotForPad(player, kind, spotId, price)   -- PadService seulement (bouton du Réveil)
 --   ConstructionService.Move(player, id, spotId): (boolean, ActionError?, BuildingRecord?)   -- gratuit
+--   ConstructionService.IsReady(player): boolean   -- station reconstruite dans sa vallée (DEC-098)
+--   ConstructionService.ApplySpots(player, { [id]: spotId }): (boolean, ActionError?, number)   -- modèles (DEC-098), atomique
 --   ConstructionService.RefreshLook(player, id): (boolean, ActionError?)  -- DEC-056 : modèle refait à sa version (LookService)
 --   ConstructionService.IsLookBusy(player, id): boolean                  -- DEC-056 : objet occupé (garage pendant un damage)
 --   ConstructionService.GetAnomalies(): { [string]: number }
@@ -761,6 +763,37 @@ function ConstructionService.PlaceAtSpotForPad(
 	return placeAtSpot(player, kind, spotId, price)
 end
 
+-- Pose `record` (déjà vérifié) sur `spot` : enregistrement, avatars écartés, modèle refait (ou recalé). Sans écriture
+-- du profil ni signal (l'appelant le fait une fois). Move et ApplySpots.
+local function relocate(player: Player, index: number, state: BuiltState, record: BuildingRecord, spot: Spots.SpotSpec)
+	local center = SpotRules.Center(spot)
+	record.x, record.z, record.rot, record.fineRot, record.spot = center.X, center.Y, spot.rot, 0, spot.id
+	clearAvatars(index, spot)
+	local old = state.models[record.id]
+	if old then
+		local fresh = replaceModel(player, index, record, old)
+		if fresh == old then
+			-- Modèle neuf impossible (terrain absent ?) : l'ancien est recalé sur la nouvelle place.
+			local origin = ValleyService.GetOriginCFrame(index)
+			local ground = ValleyService.ToWorld(index, center)
+			if origin and ground then
+				old:PivotTo(BuildGeometry.ObjectCFrame(origin, center, spot.rot, ground.Y - World.FootingSink))
+			end
+			old:SetAttribute(BATTR.X, record.x)
+			old:SetAttribute(BATTR.Z, record.z)
+			old:SetAttribute(BATTR.Rot, record.rot)
+			old:SetAttribute(BATTR.FineRot, 0)
+			old:SetAttribute(BATTR.Spot, record.spot)
+		end
+		state.models[record.id] = fresh
+	else
+		local model = spawnModel(player, index, record)
+		if model then
+			state.models[record.id] = model
+		end
+	end
+end
+
 -- Déplacement GRATUIT d'un bâtiment de SA station vers un emplacement libre de sa famille. Synchrone. Refus :
 -- NotLoaded, NotOwner, Maintenance, Invalid, Phase, SpotInvalid, SpotTaken, Busy (moins de 1 s depuis le dernier
 -- déplacement de cet objet). Renvoie (accepté, refus, enregistrement).
@@ -802,35 +835,78 @@ function ConstructionService.Move(
 		return false, "Busy", record -- S6-03 : garage pendant un damage (sa dameuse garée est dans l'ancien modèle)
 	end
 	moves[record.id] = now
-	local center = SpotRules.Center(spot)
-	record.x, record.z, record.rot, record.fineRot, record.spot = center.X, center.Y, spot.rot, 0, spot.id
-	clearAvatars(index, spot)
-	local old = state.models[record.id]
-	if old then
-		local fresh = replaceModel(player, index, record, old)
-		if fresh == old then
-			-- Modèle neuf impossible (terrain absent ?) : l'ancien est recalé sur la nouvelle place.
-			local origin = ValleyService.GetOriginCFrame(index)
-			local ground = ValleyService.ToWorld(index, center)
-			if origin and ground then
-				old:PivotTo(BuildGeometry.ObjectCFrame(origin, center, spot.rot, ground.Y - World.FootingSink))
-			end
-			old:SetAttribute(BATTR.X, record.x)
-			old:SetAttribute(BATTR.Z, record.z)
-			old:SetAttribute(BATTR.Rot, record.rot)
-			old:SetAttribute(BATTR.FineRot, 0)
-			old:SetAttribute(BATTR.Spot, record.spot)
-		end
-		state.models[record.id] = fresh
-	else
-		local model = spawnModel(player, index, record)
-		if model then
-			state.models[record.id] = model
-		end
-	end
+	relocate(player, index, state, record, spot)
 	PlayerDataService.MarkDirty(player)
 	ConstructionService.BuildingsChanged:Fire(player)
 	return true, nil, record
+end
+
+-- Modèles de station (DEC-098, StationModelService.Adopt) : déplace d'UN COUP plusieurs bâtiments de SA station
+-- (`moves` : id -> identifiant d'emplacement). Tout est vérifié AVANT d'écrire (genre accepté par l'emplacement, aucune
+-- place prise à la fin par deux objets, ni par un objet qui ne bouge pas, aucun objet occupé : garage pendant un
+-- damage) ; échanges de places permis. Gratuit, sans l'attente de 1 s de Move (le modèle a sa propre attente de 20 s).
+-- Refus : NotLoaded, NotOwner, Maintenance, Phase, Invalid, SpotInvalid, SpotTaken, Busy. Renvoie (accepté, refus,
+-- nombre d'objets déplacés).
+function ConstructionService.ApplySpots(player: Player, moves: { [number]: string }): (boolean, ActionError?, number)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", 0
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", 0
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", 0
+	end
+	local data = profile.Data
+	if PadRules.EffectivePhase(data.onboarding) ~= "FreeBuild" then
+		return false, "Phase", 0
+	end
+	local byId: { [number]: BuildingRecord } = {}
+	for _, record in data.station.buildings do
+		byId[record.id] = record
+	end
+	-- Place finale de chaque objet posé sur un emplacement.
+	local final: { [string]: number } = {}
+	local plan: { { record: BuildingRecord, spot: Spots.SpotSpec } } = {}
+	for id, spotId in moves do
+		local record = byId[id]
+		local spot = SpotRules.GetSpot(spotId)
+		if record == nil then
+			return false, "Invalid", 0
+		end
+		if spot == nil or SpotRules.PlacementOf(record.kind) ~= "Spot" or not SpotRules.Accepts(spot, record.kind) then
+			return false, "SpotInvalid", 0
+		end
+		if record.spot ~= spot.id then
+			if moveBusy and moveBusy(player, record) then
+				return false, "Busy", 0
+			end
+			table.insert(plan, { record = record, spot = spot })
+		end
+		if final[spot.id] ~= nil then
+			return false, "SpotTaken", 0
+		end
+		final[spot.id] = id
+	end
+	for _, record in data.station.buildings do
+		local spotId = record.spot
+		if moves[record.id] == nil and spotId ~= nil and final[spotId] ~= nil then
+			return false, "SpotTaken", 0 -- un objet qui ne bouge pas occupe une place visée
+		end
+	end
+	table.sort(plan, function(a, b)
+		return a.record.id < b.record.id
+	end)
+	for _, step in plan do
+		relocate(player, index, state, step.record, step.spot)
+	end
+	if #plan > 0 then
+		PlayerDataService.MarkDirty(player)
+		ConstructionService.BuildingsChanged:Fire(player)
+	end
+	return true, nil, #plan
 end
 
 -- S6-03 : contrôle « objet occupé » de Move (GroomerService.Init, une seule fois).
@@ -1212,6 +1288,11 @@ end
 
 -- Bâtiments en quarantaine de reconstruction (E3-03) : leurs modèles n'existent pas (VisitorService ne compte
 -- alors ni location, ni café, ni décoration).
+-- Station du joueur reconstruite dans sa vallée (modèles posés) : les déplacements et retraits sont possibles.
+function ConstructionService.IsReady(player: Player): boolean
+	return ownValley(player) ~= nil
+end
+
 function ConstructionService.IsInMaintenance(player: Player): boolean
 	local state = built[player]
 	return state ~= nil and state.quarantine ~= nil

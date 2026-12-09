@@ -35,6 +35,13 @@
 --   juste après NoteTeleport. Limite : un client modifié qui se téléporte de plus de TeleportStuds n'est pas ramené
 --   (aucun gain d'argent ni d'XP n'en dépend).
 --
+-- - Coffres v7, thermos de vitesse (COFFRES_V7 §5.2, Features.ItemsV7) : +10 % à pied, sur les skis et à la course,
+--   jamais en course (bonus 0), jamais assis ni en dameuse ; le x2 du début ou le boost Vitesse ne se cumulent pas (le
+--   plus fort s'applique) ; plafond ItemCapabilities.WalkCapPct / RideCapPct (+50 %). Source du bonus posée par
+--   ItemsV7Service (SetSpeedBonusSource : ItemsV7Service.SpeedBonus, course lue par RaceService), relue une fois par
+--   seconde (début, fin du thermos, course) : une écriture seulement quand le bonus change. Le contrôle de vitesse réelle
+--   compare toujours à la plus haute WalkSpeed écrite ici (le thermos y est donc compris).
+--
 -- API publique (serveur) :
 --   MovementService.SetSpeedBoost(player, active)   -- BoostService (état du boost Vitesse) ; recalcule la vitesse
 --   MovementService.Refresh(player)                  -- recalcule et applique ; republie le ×2 du début (U0-B : à appeler
@@ -46,6 +53,8 @@
 --   MovementService.GetSkiMode(player): SkiMode      -- dernier mode reçu de SkiService ("Foot" par défaut)
 --   MovementService.NoteTeleport(player)             -- un service vient de déplacer le personnage (contrôle de vitesse)
 --   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump"
+--   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
+--   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
 
 local Players = game:GetService("Players")
@@ -53,6 +62,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local ItemCapabilities = require(Shared.Config.ItemCapabilities)
 local Movement = require(Shared.Config.Movement)
 local MovementRules = require(Shared.Utilities.MovementRules)
 local Net = require(Shared.Net)
@@ -91,6 +101,10 @@ local skiCaps: { [Player]: number } = {}
 local peaks: { [Player]: number } = {} -- plus haute WalkSpeed écrite depuis le début de la fenêtre de contrôle
 local tracks: { [Player]: Track } = {}
 local anomalies: { [string]: number } = { speedPulled = 0, speedOver = 0, speedJump = 0 }
+-- Coffres v7 : source du bonus du thermos (ItemsV7Service) et dernier bonus lu par joueur.
+local bonusSource: ((Player) -> number)? = nil
+local bonuses: { [Player]: number } = {}
+local BONUS_POLL_SECONDS = 1
 
 -- Seule écriture de WalkSpeed : note aussi la plus haute valeur de la fenêtre (contrôle de vitesse).
 local function setWalkSpeed(player: Player, humanoid: Humanoid, speed: number)
@@ -138,14 +152,34 @@ local function publishEarly(player: Player)
 	end
 end
 
+-- Coffres v7 : bonus du thermos (fraction), lu à la source ; 0 sans source ou hors "OnFoot".
+local function readBonus(player: Player): number
+	local source = bonusSource
+	if source == nil then
+		return 0
+	end
+	local ok, value = pcall(source, player)
+	if not ok or typeof(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then
+		return 0
+	end
+	return value
+end
+
 local function targetSpeed(player: Player, humanoid: Humanoid): number
 	local context = contextOf(player, humanoid)
 	local skiMode = skiModes[player] or "Foot"
+	local bonus = if context == "OnFoot" then bonuses[player] or 0 else 0
 	if skiMode == "Skis" and context == "OnFoot" then
-		-- Sur skis : plafond du sol relu par le serveur ; ni course, ni boost, ni admin ×2.
-		return skiCaps[player] or Movement.Skis.FlatSpeed
+		-- Sur skis : plafond du sol relu par le serveur ; ni course, ni boost, ni admin ×2 ; thermos (coffres v7).
+		local cap = skiCaps[player] or Movement.Skis.FlatSpeed
+		return MovementRules.PotionSpeed(cap, cap, bonus, ItemCapabilities.RideCapPct)
 	end
 	local earlyOn = early[player] == true and earlyAvailable(player) and skiMode ~= "Carry"
+	local plain = MovementRules.WalkSpeed({
+		sprint = sprinting[player] == true,
+		speedBoost = false,
+		context = context,
+	})
 	local speed = MovementRules.WalkSpeed({
 		sprint = sprinting[player] == true,
 		speedBoost = boosted[player] == true or earlyOn,
@@ -155,7 +189,7 @@ local function targetSpeed(player: Player, humanoid: Humanoid): number
 	if player:GetAttribute("AdminSpeed") == true then
 		speed *= 2
 	end
-	return speed
+	return MovementRules.PotionSpeed(plain, speed, bonus, ItemCapabilities.WalkCapPct)
 end
 
 -- Recalcule la vitesse voulue ; la rampe (boucle de Start) l'atteint en douceur. `instant` : posée tout de suite
@@ -239,6 +273,26 @@ end
 
 function MovementService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
+end
+
+-- Coffres v7 : source du bonus du thermos (ItemsV7Service). nil la retire (bonus 0 au prochain relevé).
+function MovementService.SetSpeedBonusSource(source: ((Player) -> number)?)
+	bonusSource = source
+end
+
+function MovementService.GetSpeedBonus(player: Player): number
+	return bonuses[player] or 0
+end
+
+-- Relevé du bonus du thermos : recalcule la vitesse seulement si le bonus a changé.
+local function pollBonuses()
+	for _, player in Players:GetPlayers() do
+		local bonus = readBonus(player)
+		if (bonuses[player] or 0) ~= bonus then
+			bonuses[player] = if bonus > 0 then bonus else nil
+			apply(player, false)
+		end
+	end
 end
 
 -- ===== Contrôle de la vitesse réelle =====
@@ -372,6 +426,17 @@ function MovementService.Start()
 		skiCaps[player] = nil
 		peaks[player] = nil
 		tracks[player] = nil
+		bonuses[player] = nil
+	end)
+	-- Coffres v7 : thermos de vitesse (début, fin, course), un relevé par seconde.
+	task.spawn(function()
+		while true do
+			task.wait(BONUS_POLL_SECONDS)
+			local ok, err = pcall(pollBonuses)
+			if not ok then
+				warn(`[Movement] Thermos : {err}`)
+			end
+		end
 	end)
 	-- Rampe : un pas toutes les SpeedRampStep s ; la table est vide hors transition (coût nul).
 	task.spawn(function()
