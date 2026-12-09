@@ -1,0 +1,2735 @@
+================================================================================
+MOUNTAIN EMPIRE TYCOON — PACK COMPLET DES SCRIPTS LUAU (V2)
+Contenu :
+  1. TweenUtils.lua (Client — ReplicatedStorage)
+  2. RateLimiter.lua (Serveur — ServerScriptService)
+  3. CoffreService.lua (Serveur — ServerScriptService)
+  4. BoutiqueJourService.lua (Serveur — ServerScriptService)
+  5. QueteService.lua (Serveur — ServerScriptService)
+  6. ClassementService.lua (Serveur — ServerScriptService)
+  7. CourseService.lua (Serveur — ServerScriptService)
+================================================================================
+
+
+================================================================================
+[FICHIER 1 / 7] : TweenUtils.lua
+EMPLACEMENT : ReplicatedStorage/Modules/Client/TweenUtils.lua
+================================================================================
+--!strict
+-- TweenUtils.lua
+-- Module client Luau autonome pour les animations d'interface satisfaisantes
+-- de « Mountain Empire Tycoon » (optimisé manette PS5, PC et mobile).
+-- Règle : Pop anime un UIScale dédié nommé "PopScale" sans écraser un UIScale existant.
+
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local TweenUtils = {}
+
+export type DirectionSlide = "Haut" | "Bas" | "Gauche" | "Droite"
+
+local NOM_POP_SCALE = "PopScale"
+
+local DEFAUT_POP_ECHELLE = 1.14
+local DEFAUT_POP_DUREE = 0.26
+local DEFAUT_SLIDE_DISTANCE = 48
+local DEFAUT_SLIDE_DUREE = 0.28
+local DEFAUT_COUNTUP_DUREE = 0.45
+local DEFAUT_FLYTO_DUREE = 0.60
+local DEFAUT_SHAKE_INTENSITE = 8
+local DEFAUT_SHAKE_DUREE = 0.32
+
+-- Tables à clés faibles (__mode = "k") pour éviter toute fuite mémoire sur les GuiObject détruits
+local tweensActifs: { [Instance]: Tween } = setmetatable({}, { __mode = "k" }) :: any
+local positionsBase: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+local annulationsCountUp: { [TextLabel]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+local nettoyeursConnectes: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function surveillerDestruction(objet: Instance)
+	if nettoyeursConnectes[objet] then
+		return
+	end
+	nettoyeursConnectes[objet] = true
+	objet.Destroying:Connect(function()
+		local tw = tweensActifs[objet]
+		if tw ~= nil then
+			tw:Cancel()
+			tweensActifs[objet] = nil
+		end
+		if objet:IsA("GuiObject") then
+			positionsBase[objet] = nil
+		end
+		if objet:IsA("TextLabel") and annulationsCountUp[objet] ~= nil then
+			annulationsCountUp[objet]()
+			annulationsCountUp[objet] = nil
+		end
+	end)
+end
+
+local function arreterTweenPrecedent(objet: Instance)
+	local precedent = tweensActifs[objet]
+	if precedent ~= nil then
+		precedent:Cancel()
+		tweensActifs[objet] = nil
+	end
+end
+
+local function enregistrerTween(objet: Instance, tween: Tween)
+	surveillerDestruction(objet)
+	tweensActifs[objet] = tween
+	tween.Completed:Connect(function()
+		if tweensActifs[objet] == tween then
+			tweensActifs[objet] = nil
+		end
+	end)
+end
+
+-- Formateur par défaut prenant des centimes entiers (ex: 1250050 -> "12 500,50 €" ou "12 500 €" si rond)
+function TweenUtils.FormaterCentimes(centimes: number): string
+	local totalCentimes = math.floor(centimes + 0.5)
+	local signe = if totalCentimes < 0 then "-" else ""
+	local absCentimes = math.abs(totalCentimes)
+	local eurosEntiers = math.floor(absCentimes / 100)
+	local resteCentimes = absCentimes % 100
+
+	local chaineEuros = tostring(eurosEntiers)
+	local eurosFormates = chaineEuros:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^%s+", "")
+
+	if resteCentimes == 0 then
+		return signe .. eurosFormates .. " €"
+	end
+	return string.format("%s%s,%02d €", signe, eurosFormates, resteCentimes)
+end
+
+-- Récupère ou crée l'instance UIScale dédiée nommée "PopScale" sans toucher aux autres UIScale
+local function obtenirOuCreerPopScale(gui: GuiObject): UIScale
+	local existant = gui:FindFirstChild(NOM_POP_SCALE)
+	if existant ~= nil and existant:IsA("UIScale") then
+		return existant
+	end
+
+	local popScale = Instance.new("UIScale")
+	popScale.Name = NOM_POP_SCALE
+	popScale.Scale = 1
+	popScale.Parent = gui
+	return popScale
+end
+
+-- Fait rebondir un élément d'interface via son UIScale dédié "PopScale"
+function TweenUtils.Pop(gui: GuiObject, echelleMax: number?, duree: number?): Tween
+	arreterTweenPrecedent(gui)
+
+	local echelle = echelleMax or DEFAUT_POP_ECHELLE
+	local temps = duree or DEFAUT_POP_DUREE
+
+	local popScale = obtenirOuCreerPopScale(gui)
+	popScale.Scale = echelle
+
+	local info = TweenInfo.new(temps, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(popScale, info, { Scale = 1 })
+	enregistrerTween(gui, tween)
+	tween:Play()
+
+	return tween
+end
+
+-- Fait glisser un menu ou panneau vers sa position d'origine depuis une direction donnée
+function TweenUtils.Slide(
+	gui: GuiObject,
+	direction: DirectionSlide,
+	distance: number?,
+	duree: number?
+): Tween
+	arreterTweenPrecedent(gui)
+	surveillerDestruction(gui)
+
+	local dist = distance or DEFAUT_SLIDE_DISTANCE
+	local temps = duree or DEFAUT_SLIDE_DUREE
+
+	if positionsBase[gui] == nil then
+		positionsBase[gui] = gui.Position
+	end
+	local positionFinale = positionsBase[gui]
+
+	local decalageX = 0
+	local decalageY = 0
+	if direction == "Haut" then
+		decalageY = dist
+	elseif direction == "Bas" then
+		decalageY = -dist
+	elseif direction == "Gauche" then
+		decalageX = dist
+	elseif direction == "Droite" then
+		decalageX = -dist
+	end
+
+	gui.Position = UDim2.new(
+		positionFinale.X.Scale,
+		positionFinale.X.Offset + decalageX,
+		positionFinale.Y.Scale,
+		positionFinale.Y.Offset + decalageY
+	)
+
+	local info = TweenInfo.new(temps, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(gui, info, { Position = positionFinale })
+	enregistrerTween(gui, tween)
+	tween:Play()
+
+	return tween
+end
+
+-- Fait défiler progressivement un compteur numérique (par défaut en centimes entiers)
+function TweenUtils.CountUp(
+	textLabel: TextLabel,
+	de: number,
+	a: number,
+	duree: number?,
+	formateur: ((number) -> string)?
+): () -> ()
+	surveillerDestruction(textLabel)
+	if annulationsCountUp[textLabel] ~= nil then
+		annulationsCountUp[textLabel]()
+	end
+
+	local tempsTotal = math.max(0.01, duree or DEFAUT_COUNTUP_DUREE)
+	local formatFn = formateur or TweenUtils.FormaterCentimes
+	local tempsEcoule = 0
+	local actif = true
+	local connexion: RBXScriptConnection? = nil
+
+	local function arreter()
+		if not actif then
+			return
+		end
+		actif = false
+		if connexion ~= nil then
+			connexion:Disconnect()
+			connexion = nil
+		end
+		if annulationsCountUp[textLabel] == arreter then
+			annulationsCountUp[textLabel] = nil
+		end
+	end
+
+	annulationsCountUp[textLabel] = arreter
+	textLabel.Text = formatFn(de)
+
+	if a > de then
+		TweenUtils.Pop(textLabel, 1.12, 0.22)
+	end
+
+	connexion = RunService.Heartbeat:Connect(function(dt: number)
+		if not actif or textLabel.Parent == nil then
+			arreter()
+			return
+		end
+
+		tempsEcoule = math.min(tempsTotal, tempsEcoule + dt)
+		local alpha = tempsEcoule / tempsTotal
+		local progression = 1 - (1 - alpha) * (1 - alpha)
+		local valeurCourante = math.floor(de + (a - de) * progression + 0.5)
+		textLabel.Text = formatFn(valeurCourante)
+
+		if tempsEcoule >= tempsTotal then
+			textLabel.Text = formatFn(a)
+			arreter()
+		end
+	end)
+
+	return arreter
+end
+
+-- Envoie une icône UI (pièce, clé, étoile) vers une cible avec accélération finale
+function TweenUtils.FlyTo(
+	objet: GuiObject,
+	cible: GuiObject | UDim2,
+	duree: number?,
+	surArrivee: (() -> ())?
+): Tween
+	arreterTweenPrecedent(objet)
+
+	local temps = duree or DEFAUT_FLYTO_DUREE
+	local positionCible: UDim2
+
+	if typeof(cible) == "UDim2" then
+		positionCible = cible
+	else
+		local guiCible = cible :: GuiObject
+		local parent = objet.Parent
+		if parent ~= nil and parent:IsA("GuiBase2d") then
+			local centreAbsolu = guiCible.AbsolutePosition + (guiCible.AbsoluteSize * 0.5)
+			local posLocale = centreAbsolu - parent.AbsolutePosition
+			positionCible = UDim2.fromOffset(posLocale.X, posLocale.Y)
+		else
+			positionCible = guiCible.Position
+		end
+	end
+
+	local info = TweenInfo.new(temps, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	local tween = TweenService:Create(objet, info, { Position = positionCible })
+	enregistrerTween(objet, tween)
+
+	tween.Completed:Connect(function(playbackState: Enum.PlaybackState)
+		if playbackState == Enum.PlaybackState.Completed and surArrivee ~= nil then
+			surArrivee()
+		end
+	end)
+
+	tween:Play()
+	return tween
+end
+
+-- Secoue légèrement un élément UI (tampon PAYÉ, achat refusé, ouverture de coffre)
+function TweenUtils.Shake(gui: GuiObject, intensite: number?, duree: number?): () -> ()
+	arreterTweenPrecedent(gui)
+	surveillerDestruction(gui)
+
+	local amplitude = intensite or DEFAUT_SHAKE_INTENSITE
+	local tempsTotal = math.max(0.05, duree or DEFAUT_SHAKE_DUREE)
+
+	if positionsBase[gui] == nil then
+		positionsBase[gui] = gui.Position
+	end
+	local origine = positionsBase[gui]
+
+	local tempsEcoule = 0
+	local actif = true
+	local connexion: RBXScriptConnection? = nil
+
+	local function arreter()
+		if not actif then
+			return
+		end
+		actif = false
+		if connexion ~= nil then
+			connexion:Disconnect()
+			connexion = nil
+		end
+		if gui.Parent ~= nil then
+			gui.Position = origine
+		end
+	end
+
+	connexion = RunService.Heartbeat:Connect(function(dt: number)
+		if not actif or gui.Parent == nil then
+			arreter()
+			return
+		end
+
+		tempsEcoule += dt
+		if tempsEcoule >= tempsTotal then
+			arreter()
+			return
+		end
+
+		local amortissement = 1 - (tempsEcoule / tempsTotal)
+		local oscillation = math.sin(tempsEcoule * 55) * amplitude * amortissement
+		gui.Position = UDim2.new(
+			origine.X.Scale,
+			origine.X.Offset + oscillation,
+			origine.Y.Scale,
+			origine.Y.Offset
+		)
+	end)
+
+	return arreter
+end
+
+-- Réinitialise l'ancre mémorisée si l'interface est repositionnée volontairement
+function TweenUtils.MettreAJourAncre(gui: GuiObject)
+	surveillerDestruction(gui)
+	positionsBase[gui] = gui.Position
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function TweenUtils._ExecuterTests()
+	assert(TweenUtils.FormaterCentimes(0) == "0 €", "0 centime doit afficher 0 €")
+	assert(TweenUtils.FormaterCentimes(750000) == "7 500 €", "750000 centimes doit afficher 7 500 €")
+	assert(TweenUtils.FormaterCentimes(12550) == "125,50 €", "12550 centimes doit afficher 125,50 €")
+
+	local cadre = Instance.new("Frame")
+	local scaleResponsive = Instance.new("UIScale")
+	scaleResponsive.Name = "ResponsiveScale"
+	scaleResponsive.Scale = 0.85
+	scaleResponsive.Parent = cadre
+
+	TweenUtils.Pop(cadre, 1.2, 0.05)
+
+	local popScale = cadre:FindFirstChild("PopScale")
+	assert(popScale ~= nil and popScale:IsA("UIScale"), "Un UIScale nommé PopScale doit être créé")
+	assert(scaleResponsive.Scale == 0.85, "Le UIScale existant ne doit jamais être écrasé")
+
+	cadre.Position = UDim2.fromOffset(100, 200)
+	TweenUtils.MettreAJourAncre(cadre)
+	TweenUtils.Slide(cadre, "Haut", 50, 0.05)
+	assert(cadre.Position.Y.Offset == 250, "Slide Haut doit décaler le départ de +50 px")
+
+	cadre:Destroy()
+end
+
+return TweenUtils
+================================================================================
+FIN DE : TweenUtils.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 2 / 7] : RateLimiter.lua
+EMPLACEMENT : ServerScriptService/Modules/RateLimiter.lua
+================================================================================
+--!strict
+-- RateLimiter.lua
+-- Module serveur autonome de limitation de débit (fenêtre glissante + pénalité temporaire)
+-- avec branchement automatique sur PlayerRemoving via RateLimiter.Brancher(Players).
+
+local RateLimiter = {}
+RateLimiter.__index = RateLimiter
+
+export type ConfigLimite = {
+	maxAppels: number, -- Nombre maximum d'appels autorisés dans la fenêtre
+	fenetreSecondes: number, -- Durée de la fenêtre en secondes
+	penaliteSecondes: number?, -- Blocage temporaire optionnel en cas d'abus répété
+}
+
+type EtatJoueurLimite = {
+	horodatages: { number },
+	bloqueJusqua: number,
+	infractions: number,
+}
+
+export type RateLimiterInstance = typeof(setmetatable(
+	{} :: {
+		_nom: string,
+		_maxAppels: number,
+		_fenetreSecondes: number,
+		_penaliteSecondes: number,
+		_etats: { [number]: EtatJoueurLimite },
+	},
+	RateLimiter
+))
+
+-- Registre faible des limiteurs instanciés pour le nettoyage automatique global
+local instancesActives: { [RateLimiterInstance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local connexionsBranchees: { [any]: RBXScriptConnection } = setmetatable({}, { __mode = "k" }) :: any
+
+function RateLimiter.new(nom: string, config: ConfigLimite): RateLimiterInstance
+	assert(config.maxAppels >= 1, "maxAppels doit être >= 1")
+	assert(config.fenetreSecondes > 0, "fenetreSecondes doit être > 0")
+
+	local self = setmetatable({
+		_nom = nom,
+		_maxAppels = config.maxAppels,
+		_fenetreSecondes = config.fenetreSecondes,
+		_penaliteSecondes = config.penaliteSecondes or 0,
+		_etats = {},
+	}, RateLimiter)
+
+	instancesActives[self] = true
+	return self
+end
+
+-- Branche le nettoyage automatique sur Players.PlayerRemoving pour tous les limiteurs créés
+function RateLimiter.Brancher(playersService: any): RBXScriptConnection?
+	local service = playersService or game:GetService("Players")
+	if connexionsBranchees[service] ~= nil then
+		return connexionsBranchees[service]
+	end
+
+	local connexion = service.PlayerRemoving:Connect(function(player: any)
+		local userId = player.UserId
+		if typeof(userId) == "number" then
+			for limiteur, _ in pairs(instancesActives) do
+				limiteur:NettoyerJoueur(userId)
+			end
+		end
+	end)
+
+	connexionsBranchees[service] = connexion
+	return connexion
+end
+
+-- Vérifie si le joueur (userId) est autorisé à exécuter l'action à `maintenant`
+function RateLimiter:Autoriser(userId: number, timestampOptionnel: number?): (boolean, number)
+	local maintenant = timestampOptionnel or os.clock()
+	local etat = self._etats[userId]
+
+	if etat == nil then
+		etat = {
+			horodatages = {},
+			bloqueJusqua = 0,
+			infractions = 0,
+		}
+		self._etats[userId] = etat
+	end
+
+	local etatJoueur = etat :: EtatJoueurLimite
+
+	if maintenant < etatJoueur.bloqueJusqua then
+		return false, etatJoueur.bloqueJusqua - maintenant
+	end
+
+	local limiteBasse = maintenant - self._fenetreSecondes
+	local liste = etatJoueur.horodatages
+	while #liste > 0 and liste[1] <= limiteBasse do
+		table.remove(liste, 1)
+	end
+
+	if #liste >= self._maxAppels then
+		etatJoueur.infractions += 1
+		if self._penaliteSecondes > 0 and etatJoueur.infractions >= 3 then
+			etatJoueur.bloqueJusqua = maintenant + self._penaliteSecondes
+			etatJoueur.infractions = 0
+			return false, self._penaliteSecondes
+		end
+		local attente = (liste[1] + self._fenetreSecondes) - maintenant
+		return false, math.max(0.01, attente)
+	end
+
+	table.insert(liste, maintenant)
+	return true, 0
+end
+
+-- Libère les données d'un joueur spécifique
+function RateLimiter:NettoyerJoueur(userId: number)
+	self._etats[userId] = nil
+end
+
+-- Réinitialise tous les compteurs
+function RateLimiter:ReinitialiserTout()
+	self._etats = {}
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function RateLimiter._ExecuterTests()
+	local limiteur = RateLimiter.new("TestGuichet", {
+		maxAppels = 3,
+		fenetreSecondes = 2.0,
+		penaliteSecondes = 5.0,
+	})
+
+	local uid = 9001
+	assert((limiteur:Autoriser(uid, 10.0)) == true, "1er appel autorisé")
+	assert((limiteur:Autoriser(uid, 10.2)) == true, "2e appel autorisé")
+	assert((limiteur:Autoriser(uid, 10.4)) == true, "3e appel autorisé")
+
+	local ok4, attente = limiteur:Autoriser(uid, 10.5)
+	assert(ok4 == false and attente > 1.4, "4e appel dans la fenêtre doit être bloqué")
+
+	assert((limiteur:Autoriser(uid, 12.01)) == true, "Appel autorisé après glissement de la fenêtre")
+
+	local callbacksQuitter: { (any) -> () } = {}
+	local fauxPlayers = {
+		PlayerRemoving = {
+			Connect = function(_, fn: (any) -> ())
+				table.insert(callbacksQuitter, fn)
+				return {
+					Disconnect = function() end,
+				}
+			end,
+		},
+	}
+
+	RateLimiter.Brancher(fauxPlayers)
+	assert(#callbacksQuitter == 1, "Brancher doit connecter PlayerRemoving")
+
+	callbacksQuitter[1]({ UserId = uid })
+	assert(limiteur._etats[uid] == nil, "Le joueur doit être purgé automatiquement au départ")
+	assert((limiteur:Autoriser(uid, 12.02)) == true, "Le joueur peut agir immédiatement après nettoyage")
+end
+
+return RateLimiter
+================================================================================
+FIN DE : RateLimiter.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 3 / 7] : CoffreService.lua
+EMPLACEMENT : ServerScriptService/Modules/CoffreService.lua
+================================================================================
+--!strict
+-- CoffreService.lua
+-- Module serveur autonome : tirage de coffres, pity par joueur, fusion 3->1,
+-- coffre gratuit quotidien (UTC) et verrou anti-concurrence par joueur.
+-- Règles : aucun DataStore, argent en centimes entiers via callback debiter(joueur, centimes, source).
+
+local CoffreService = {}
+
+export type Rarete =
+	"Basique"
+	| "Commun"
+	| "Rare"
+	| "Epique"
+	| "Legendaire"
+	| "Mythique"
+	| "Celeste"
+	| "LueurBleue"
+
+export type CoffreId = "Pin" | "Alpin" | "Sommet" | "Lueur"
+
+export type TableProbabilites = { [Rarete]: number }
+
+export type ConfigCoffre = {
+	id: CoffreId,
+	nom: string,
+	prixCentimes: number, -- Montant entier en centimes d'euro
+	probabilites: TableProbabilites,
+}
+
+export type EtatPity = {
+	Epique: number,
+	Legendaire: number,
+	Mythique: number,
+	Celeste: number,
+	LueurBleue: number,
+}
+
+export type EtatCoffreJoueur = {
+	inventaire: { [string]: number }, -- itemId -> quantité possédée (>= 1)
+	pity: EtatPity,
+	dernierJourCoffreGratuitUtc: number, -- math.floor(timestampUtc / 86400), -1 par défaut
+	histoireTerminee: boolean,
+}
+
+export type ResultatTirageRarete = {
+	rarete: Rarete,
+	pityDeclenche: boolean,
+}
+
+export type ResultatCoffre = {
+	succes: boolean,
+	erreur: string?,
+	rareteObtenue: Rarete?,
+	itemIdObtenu: string?,
+	estDoublon: boolean?,
+	pityDeclenche: boolean?,
+}
+
+export type FonctionDebiter = (joueur: any, centimes: number, source: string) -> boolean
+export type GenerateurAleatoire = () -> number
+
+local SECONDES_PAR_JOUR = 86400
+
+local ORDRE_RARETES: { Rarete } = {
+	"Basique",
+	"Commun",
+	"Rare",
+	"Epique",
+	"Legendaire",
+	"Mythique",
+	"Celeste",
+	"LueurBleue",
+}
+
+local RANG_RARETE: { [Rarete]: number } = {
+	Basique = 1,
+	Commun = 2,
+	Rare = 3,
+	Epique = 4,
+	Legendaire = 5,
+	Mythique = 6,
+	Celeste = 7,
+	LueurBleue = 8,
+}
+
+local SEUILS_PITY: { { rarete: Rarete, seuil: number } } = {
+	{ rarete = "LueurBleue", seuil = 200 },
+	{ rarete = "Celeste", seuil = 120 },
+	{ rarete = "Mythique", seuil = 60 },
+	{ rarete = "Legendaire", seuil = 25 },
+	{ rarete = "Epique", seuil = 10 },
+}
+
+local CONFIGS_COFFRES: { [CoffreId]: ConfigCoffre } = {
+	Pin = {
+		id = "Pin",
+		nom = "Coffre en Pin",
+		prixCentimes = 25000, -- 250 €
+		probabilites = {
+			Basique = 0.55,
+			Commun = 0.30,
+			Rare = 0.12,
+			Epique = 0.025,
+			Legendaire = 0.0045,
+			Mythique = 0.0005,
+			Celeste = 0,
+			LueurBleue = 0,
+		},
+	},
+	Alpin = {
+		id = "Alpin",
+		nom = "Coffre Alpin",
+		prixCentimes = 120000, -- 1 200 €
+		probabilites = {
+			Basique = 0.15,
+			Commun = 0.45,
+			Rare = 0.27,
+			Epique = 0.10,
+			Legendaire = 0.025,
+			Mythique = 0.0045,
+			Celeste = 0.0005,
+			LueurBleue = 0,
+		},
+	},
+	Sommet = {
+		id = "Sommet",
+		nom = "Coffre du Sommet",
+		prixCentimes = 450000, -- 4 500 €
+		probabilites = {
+			Basique = 0,
+			Commun = 0.15,
+			Rare = 0.40,
+			Epique = 0.30,
+			Legendaire = 0.11,
+			Mythique = 0.032,
+			Celeste = 0.007,
+			LueurBleue = 0.001,
+		},
+	},
+	Lueur = {
+		id = "Lueur",
+		nom = "Coffre de la Lueur",
+		prixCentimes = 1500000, -- 15 000 €
+		probabilites = {
+			Basique = 0,
+			Commun = 0,
+			Rare = 0.20,
+			Epique = 0.38,
+			Legendaire = 0.26,
+			Mythique = 0.11,
+			Celeste = 0.04,
+			LueurBleue = 0.01,
+		},
+	},
+}
+
+-- Verrou mémoire par joueur pendant la résolution atomique d'une ouverture/fusion
+local verrousOuverture: { [number]: boolean } = {}
+
+local function obtenirCleVerrou(joueur: any): number
+	if type(joueur) == "table" and type(joueur.UserId) == "number" then
+		return joueur.UserId
+	end
+	if typeof(joueur) == "Instance" and joueur:IsA("Player") then
+		return joueur.UserId
+	end
+	return 0
+end
+
+function CoffreService.CreerEtatInitial(): EtatCoffreJoueur
+	return {
+		inventaire = {
+			skis_basique = 1,
+			bonnet_basique = 1,
+		},
+		pity = {
+			Epique = 0,
+			Legendaire = 0,
+			Mythique = 0,
+			Celeste = 0,
+			LueurBleue = 0,
+		},
+		dernierJourCoffreGratuitUtc = -1,
+		histoireTerminee = false,
+	}
+end
+
+function CoffreService.MigrerEtat(ancien: any): EtatCoffreJoueur
+	local etat = CoffreService.CreerEtatInitial()
+	if type(ancien) ~= "table" then
+		return etat
+	end
+
+	if type(ancien.inventaire) == "table" then
+		for itemId, qte in pairs(ancien.inventaire) do
+			if type(itemId) == "string" and type(qte) == "number" and qte >= 1 then
+				etat.inventaire[itemId] = math.floor(qte)
+			end
+		end
+	end
+
+	if type(ancien.pity) == "table" then
+		etat.pity.Epique = math.max(0, math.floor(tonumber(ancien.pity.Epique) or 0))
+		etat.pity.Legendaire = math.max(0, math.floor(tonumber(ancien.pity.Legendaire) or 0))
+		etat.pity.Mythique = math.max(0, math.floor(tonumber(ancien.pity.Mythique) or 0))
+		etat.pity.Celeste = math.max(0, math.floor(tonumber(ancien.pity.Celeste) or 0))
+		etat.pity.LueurBleue = math.max(0, math.floor(tonumber(ancien.pity.LueurBleue) or 0))
+	end
+
+	if type(ancien.dernierJourCoffreGratuitUtc) == "number" then
+		etat.dernierJourCoffreGratuitUtc = math.floor(ancien.dernierJourCoffreGratuitUtc)
+	end
+
+	if type(ancien.histoireTerminee) == "boolean" then
+		etat.histoireTerminee = ancien.histoireTerminee
+	end
+
+	return etat
+end
+
+function CoffreService.ObtenirConfigsCoffres(): { [CoffreId]: ConfigCoffre }
+	return CONFIGS_COFFRES
+end
+
+function CoffreService.ObtenirJourUtc(timestampUtc: number): number
+	return math.floor(timestampUtc / SECONDES_PAR_JOUR)
+end
+
+function CoffreService.PeutOuvrirCoffreGratuit(etat: EtatCoffreJoueur, timestampUtc: number): boolean
+	return CoffreService.ObtenirJourUtc(timestampUtc) > etat.dernierJourCoffreGratuitUtc
+end
+
+-- Tire une rareté et met à jour les compteurs pity dans `etatPity`
+function CoffreService.TirerRarete(
+	coffreId: CoffreId,
+	etatPity: EtatPity,
+	rng: GenerateurAleatoire?
+): ResultatTirageRarete
+	local config = CONFIGS_COFFRES[coffreId]
+	assert(config ~= nil, "Coffre inconnu : " .. tostring(coffreId))
+
+	local alea = rng or math.random
+
+	if config.probabilites.Epique > 0 then
+		etatPity.Epique += 1
+	end
+	if config.probabilites.Legendaire > 0 then
+		etatPity.Legendaire += 1
+	end
+	if config.probabilites.Mythique > 0 then
+		etatPity.Mythique += 1
+	end
+	if config.probabilites.Celeste > 0 then
+		etatPity.Celeste += 1
+	end
+	if config.probabilites.LueurBleue > 0 then
+		etatPity.LueurBleue += 1
+	end
+
+	local rareteChoisie: Rarete? = nil
+	local pityDeclenche = false
+
+	for _, entree in ipairs(SEUILS_PITY) do
+		local r = entree.rarete
+		if config.probabilites[r] > 0 and (etatPity :: any)[r] >= entree.seuil then
+			rareteChoisie = r
+			pityDeclenche = true
+			break
+		end
+	end
+
+	if rareteChoisie == nil then
+		local tirage = alea()
+		local cumul = 0
+		for _, r in ipairs(ORDRE_RARETES) do
+			local proba = config.probabilites[r]
+			if proba > 0 then
+				cumul += proba
+				if tirage <= cumul then
+					rareteChoisie = r
+					break
+				end
+			end
+		end
+		if rareteChoisie == nil then
+			for i = #ORDRE_RARETES, 1, -1 do
+				local r = ORDRE_RARETES[i]
+				if config.probabilites[r] > 0 then
+					rareteChoisie = r
+					break
+				end
+			end
+		end
+	end
+
+	local rareteFinale = rareteChoisie :: Rarete
+	local rangObtenu = RANG_RARETE[rareteFinale]
+
+	if rangObtenu >= RANG_RARETE.Epique then
+		etatPity.Epique = 0
+	end
+	if rangObtenu >= RANG_RARETE.Legendaire then
+		etatPity.Legendaire = 0
+	end
+	if rangObtenu >= RANG_RARETE.Mythique then
+		etatPity.Mythique = 0
+	end
+	if rangObtenu >= RANG_RARETE.Celeste then
+		etatPity.Celeste = 0
+	end
+	if rangObtenu >= RANG_RARETE.LueurBleue then
+		etatPity.LueurBleue = 0
+	end
+
+	return {
+		rarete = rareteFinale,
+		pityDeclenche = pityDeclenche,
+	}
+end
+
+local function choisirItemDansCatalogue(
+	catalogueParRarete: { [Rarete]: { string } },
+	rarete: Rarete,
+	inventaire: { [string]: number },
+	prioriserNonPossedes: boolean,
+	rng: GenerateurAleatoire?
+): string
+	local pool = catalogueParRarete[rarete]
+	assert(pool ~= nil and #pool > 0, "Catalogue vide pour la rareté : " .. rarete)
+	local alea = rng or math.random
+
+	if prioriserNonPossedes then
+		local nonPossedes: { string } = {}
+		for _, itemId in ipairs(pool) do
+			if (inventaire[itemId] or 0) == 0 then
+				table.insert(nonPossedes, itemId)
+			end
+		end
+		if #nonPossedes > 0 then
+			local index = math.clamp(math.floor(alea() * #nonPossedes) + 1, 1, #nonPossedes)
+			return nonPossedes[index]
+		end
+	end
+
+	local index = math.clamp(math.floor(alea() * #pool) + 1, 1, #pool)
+	return pool[index]
+end
+
+-- Ouvre un coffre payant en centimes via le callback `debiter` avec verrou par joueur
+function CoffreService.OuvrirCoffre(
+	joueur: any,
+	etat: EtatCoffreJoueur,
+	coffreId: CoffreId,
+	catalogueParRarete: { [Rarete]: { string } },
+	debiter: FonctionDebiter,
+	rng: GenerateurAleatoire?
+): ResultatCoffre
+	local config = CONFIGS_COFFRES[coffreId]
+	if config == nil then
+		return { succes = false, erreur = "Coffre invalide" }
+	end
+
+	local cleVerrou = obtenirCleVerrou(joueur)
+	if verrousOuverture[cleVerrou] then
+		return { succes = false, erreur = "Ouverture déjà en cours" }
+	end
+
+	verrousOuverture[cleVerrou] = true
+	local okExec, resultat = pcall(function(): ResultatCoffre
+		local debitOk = debiter(joueur, config.prixCentimes, "Coffre_" .. coffreId)
+		if not debitOk then
+			return { succes = false, erreur = "Fonds insuffisants" }
+		end
+
+		local tirage = CoffreService.TirerRarete(coffreId, etat.pity, rng)
+		local itemId = choisirItemDansCatalogue(catalogueParRarete, tirage.rarete, etat.inventaire, false, rng)
+		local qteAvant = etat.inventaire[itemId] or 0
+		etat.inventaire[itemId] = qteAvant + 1
+
+		return {
+			succes = true,
+			rareteObtenue = tirage.rarete,
+			itemIdObtenu = itemId,
+			estDoublon = qteAvant >= 1,
+			pityDeclenche = tirage.pityDeclenche,
+		}
+	end)
+	verrousOuverture[cleVerrou] = nil
+
+	if not okExec then
+		return { succes = false, erreur = "Erreur interne lors de l'ouverture du coffre" }
+	end
+	return resultat
+end
+
+-- Ouvre le coffre gratuit quotidien (table Alpin) avec verrou par joueur
+function CoffreService.OuvrirCoffreGratuit(
+	joueur: any,
+	etat: EtatCoffreJoueur,
+	timestampUtc: number,
+	catalogueParRarete: { [Rarete]: { string } },
+	rng: GenerateurAleatoire?
+): ResultatCoffre
+	local cleVerrou = obtenirCleVerrou(joueur)
+	if verrousOuverture[cleVerrou] then
+		return { succes = false, erreur = "Ouverture déjà en cours" }
+	end
+
+	verrousOuverture[cleVerrou] = true
+	local okExec, resultat = pcall(function(): ResultatCoffre
+		if not CoffreService.PeutOuvrirCoffreGratuit(etat, timestampUtc) then
+			return { succes = false, erreur = "Coffre gratuit déjà récupéré aujourd'hui" }
+		end
+
+		etat.dernierJourCoffreGratuitUtc = CoffreService.ObtenirJourUtc(timestampUtc)
+		local tirage = CoffreService.TirerRarete("Alpin", etat.pity, rng)
+		local itemId = choisirItemDansCatalogue(catalogueParRarete, tirage.rarete, etat.inventaire, false, rng)
+		local qteAvant = etat.inventaire[itemId] or 0
+		etat.inventaire[itemId] = qteAvant + 1
+
+		return {
+			succes = true,
+			rareteObtenue = tirage.rarete,
+			itemIdObtenu = itemId,
+			estDoublon = qteAvant >= 1,
+			pityDeclenche = tirage.pityDeclenche,
+		}
+	end)
+	verrousOuverture[cleVerrou] = nil
+
+	if not okExec then
+		return { succes = false, erreur = "Erreur interne lors du coffre gratuit" }
+	end
+	return resultat
+end
+
+-- Fusionne 3 doublons d'une même rareté en 1 objet de rareté immédiatement supérieure
+function CoffreService.FusionnerDoublons(
+	joueur: any,
+	etat: EtatCoffreJoueur,
+	rareteSource: Rarete,
+	doublonsChoisis: { string },
+	catalogueParRarete: { [Rarete]: { string } },
+	rng: GenerateurAleatoire?
+): ResultatCoffre
+	local cleVerrou = obtenirCleVerrou(joueur)
+	if verrousOuverture[cleVerrou] then
+		return { succes = false, erreur = "Opération déjà en cours" }
+	end
+
+	verrousOuverture[cleVerrou] = true
+	local okExec, resultat = pcall(function(): ResultatCoffre
+		local rangSource = RANG_RARETE[rareteSource]
+		if rangSource == nil or rangSource >= RANG_RARETE.LueurBleue then
+			return { succes = false, erreur = "Impossible de fusionner la rareté maximale" }
+		end
+
+		local rareteCible = ORDRE_RARETES[rangSource + 1]
+		if rareteCible == "LueurBleue" and not etat.histoireTerminee then
+			return { succes = false, erreur = "Terminez l'histoire pour fusionner vers Lueur bleue" }
+		end
+
+		if #doublonsChoisis ~= 3 then
+			return { succes = false, erreur = "Il faut exactement 3 doublons pour fusionner" }
+		end
+
+		local poolSource = catalogueParRarete[rareteSource] or {}
+		local appartientPool: { [string]: boolean } = {}
+		for _, id in ipairs(poolSource) do
+			appartientPool[id] = true
+		end
+
+		local consommation: { [string]: number } = {}
+		for _, itemId in ipairs(doublonsChoisis) do
+			if not appartientPool[itemId] then
+				return { succes = false, erreur = "Objet incompatible avec la rareté source" }
+			end
+			consommation[itemId] = (consommation[itemId] or 0) + 1
+		end
+
+		for itemId, qteAConsommer in pairs(consommation) do
+			local possedes = etat.inventaire[itemId] or 0
+			if possedes - qteAConsommer < 1 then
+				return { succes = false, erreur = "Doublons insuffisants pour " .. itemId }
+			end
+		end
+
+		for itemId, qteAConsommer in pairs(consommation) do
+			etat.inventaire[itemId] -= qteAConsommer
+		end
+
+		local itemObtenu = choisirItemDansCatalogue(catalogueParRarete, rareteCible, etat.inventaire, true, rng)
+		local qteAvant = etat.inventaire[itemObtenu] or 0
+		etat.inventaire[itemObtenu] = qteAvant + 1
+
+		return {
+			succes = true,
+			rareteObtenue = rareteCible,
+			itemIdObtenu = itemObtenu,
+			estDoublon = qteAvant >= 1,
+			pityDeclenche = false,
+		}
+	end)
+	verrousOuverture[cleVerrou] = nil
+
+	if not okExec then
+		return { succes = false, erreur = "Erreur interne lors de la fusion" }
+	end
+	return resultat
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function CoffreService._ExecuterTests()
+	local catalogueTest: { [Rarete]: { string } } = {
+		Basique = { "skis_basique", "bonnet_basique" },
+		Commun = { "skis_commun", "bonnet_commun" },
+		Rare = { "skis_rare" },
+		Epique = { "skis_epique" },
+		Legendaire = { "skis_legendaire" },
+		Mythique = { "skis_mythique" },
+		Celeste = { "skis_celeste" },
+		LueurBleue = { "skis_lueur" },
+	}
+
+	for id, cfg in pairs(CoffreService.ObtenirConfigsCoffres()) do
+		assert(math.floor(cfg.prixCentimes) == cfg.prixCentimes, "Prix doit être un entier en centimes")
+		local somme = 0
+		for _, p in pairs(cfg.probabilites) do
+			somme += p
+		end
+		assert(math.abs(somme - 1.0) < 1e-6, "Somme des probabilités != 1 pour " .. id)
+	end
+
+	local fauxJoueur = { UserId = 777 }
+	local soldeCentimes = 500000 -- 5 000 €
+	local debiterTest = function(_j: any, montant: number, _src: string): boolean
+		if soldeCentimes < montant then
+			return false
+		end
+		soldeCentimes -= montant
+		return true
+	end
+
+	local etat = CoffreService.CreerEtatInitial()
+	local rngBasique = function()
+		return 0.01
+	end
+
+	for _ = 1, 9 do
+		local r = CoffreService.OuvrirCoffre(fauxJoueur, etat, "Pin", catalogueTest, debiterTest, rngBasique)
+		assert(r.succes and r.rareteObtenue == "Basique", "Basique attendu avant seuil pity")
+	end
+	assert(soldeCentimes == 500000 - 9 * 25000, "Débit exact en centimes attendu")
+
+	local r10 = CoffreService.OuvrirCoffre(fauxJoueur, etat, "Pin", catalogueTest, debiterTest, rngBasique)
+	assert(r10.succes and r10.rareteObtenue == "Epique" and r10.pityDeclenche == true, "Pity Épique au 10e tirage")
+
+	verrousOuverture[777] = true
+	local rVerrou = CoffreService.OuvrirCoffre(fauxJoueur, etat, "Pin", catalogueTest, debiterTest, rngBasique)
+	assert(rVerrou.succes == false and rVerrou.erreur == "Ouverture déjà en cours", "Verrou doit bloquer")
+	verrousOuverture[777] = nil
+
+	etat.inventaire["skis_basique"] = 4
+	local rFusion = CoffreService.FusionnerDoublons(
+		fauxJoueur,
+		etat,
+		"Basique",
+		{ "skis_basique", "skis_basique", "skis_basique" },
+		catalogueTest
+	)
+	assert(rFusion.succes and rFusion.rareteObtenue == "Commun", "Fusion 3 Basique -> 1 Commun")
+	assert(etat.inventaire["skis_basique"] == 1, "1 exemplaire original conservé")
+
+	local migre = CoffreService.MigrerEtat({ inventaire = { skis_rare = 2 }, pity = { Epique = 4 } })
+	assert(migre.inventaire["skis_rare"] == 2 and migre.pity.Epique == 4, "Migration préserve les données")
+end
+
+return CoffreService
+================================================================================
+FIN DE : CoffreService.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 4 / 7] : BoutiqueJourService.lua
+EMPLACEMENT : ServerScriptService/Modules/BoutiqueJourService.lua
+================================================================================
+--!strict
+-- BoutiqueJourService.lua
+-- Module serveur autonome gérant la rotation quotidienne déterministe (00:00 UTC)
+-- de la boutique du jour (6 emplacements dont 1 offre spéciale -25 %) et l'album.
+-- Règles : aucun DataStore, argent en centimes entiers via callbacks debiter / crediter.
+
+local BoutiqueJourService = {}
+
+export type Rarete =
+	"Basique"
+	| "Commun"
+	| "Rare"
+	| "Epique"
+	| "Legendaire"
+	| "Mythique"
+	| "Celeste"
+	| "LueurBleue"
+
+export type DefinitionObjet = {
+	id: string,
+	nom: string,
+	categorie: string,
+	rarete: Rarete,
+}
+
+export type EmplacementBoutique = {
+	index: number,
+	itemId: string,
+	rarete: Rarete,
+	prixBaseCentimes: number,
+	prixFinalCentimes: number,
+	estOffreSpeciale: boolean,
+	reductionPourcent: number,
+}
+
+export type VitrineDuJour = {
+	jourUtc: number,
+	emplacements: { EmplacementBoutique },
+}
+
+export type RecompensePage = {
+	centimes: number,
+	cles: number,
+	titre: string?,
+}
+
+export type EtatBoutiqueJoueur = {
+	boutiqueJourUtc: number,
+	emplacementsAchetesAujourdhui: { [number]: boolean },
+	pagesAlbumReclamees: { [string]: boolean },
+}
+
+export type FonctionDebiter = (joueur: any, centimes: number, source: string) -> boolean
+export type FonctionCrediter = (joueur: any, centimes: number, source: string) -> ()
+
+local SECONDES_PAR_JOUR = 86400
+
+-- Prix catalogue en centimes entiers (exclusivement Basique à Mythique en boutique du jour)
+local PRIX_CENTIMES_PAR_RARETE: { [Rarete]: number } = {
+	Basique = 15000, -- 150 €
+	Commun = 45000, -- 450 €
+	Rare = 150000, -- 1 500 €
+	Epique = 480000, -- 4 800 €
+	Legendaire = 1500000, -- 15 000 €
+	Mythique = 3000000, -- 30 000 €
+	Celeste = 0, -- Non vendable en boutique du jour
+	LueurBleue = 0, -- Non vendable en boutique du jour
+}
+
+-- Récompenses de pages par rareté en centimes entiers (plafonnées sous 10 min de revenu)
+local RECOMPENSES_PAGES_RARETE: { [Rarete]: RecompensePage } = {
+	Basique = { centimes = 60000, cles = 1 }, -- 600 €
+	Commun = { centimes = 150000, cles = 2 }, -- 1 500 €
+	Rare = { centimes = 350000, cles = 3 }, -- 3 500 €
+	Epique = { centimes = 700000, cles = 4 }, -- 7 000 €
+	Legendaire = { centimes = 1200000, cles = 5, titre = "Collectionneur d'Or" }, -- 12 000 €
+	Mythique = { centimes = 1800000, cles = 6 }, -- 18 000 €
+	Celeste = { centimes = 2200000, cles = 8 }, -- 22 000 €
+	LueurBleue = { centimes = 2500000, cles = 10, titre = "Couronne de la Lueur bleue" }, -- 25 000 €
+}
+
+function BoutiqueJourService.CreerEtatInitial(): EtatBoutiqueJoueur
+	return {
+		boutiqueJourUtc = -1,
+		emplacementsAchetesAujourdhui = {},
+		pagesAlbumReclamees = {},
+	}
+end
+
+function BoutiqueJourService.MigrerEtat(ancien: any): EtatBoutiqueJoueur
+	local etat = BoutiqueJourService.CreerEtatInitial()
+	if type(ancien) ~= "table" then
+		return etat
+	end
+
+	if type(ancien.boutiqueJourUtc) == "number" then
+		etat.boutiqueJourUtc = math.floor(ancien.boutiqueJourUtc)
+	end
+	if type(ancien.emplacementsAchetesAujourdhui) == "table" then
+		for k, v in pairs(ancien.emplacementsAchetesAujourdhui) do
+			local idx = tonumber(k)
+			if idx ~= nil and v == true then
+				etat.emplacementsAchetesAujourdhui[math.floor(idx)] = true
+			end
+		end
+	end
+	if type(ancien.pagesAlbumReclamees) == "table" then
+		for k, v in pairs(ancien.pagesAlbumReclamees) do
+			if type(k) == "string" and v == true then
+				etat.pagesAlbumReclamees[k] = true
+			end
+		end
+	end
+
+	return etat
+end
+
+local function creerGenerateurDeterministe(graine: number): () -> number
+	local etat = math.abs(math.floor(graine)) % 2147483647
+	if etat == 0 then
+		etat = 1234567
+	end
+	return function(): number
+		etat = (etat * 48271) % 2147483647
+		return etat / 2147483647
+	end
+end
+
+function BoutiqueJourService.ObtenirJourUtc(timestampUtc: number): number
+	return math.floor(timestampUtc / SECONDES_PAR_JOUR)
+end
+
+-- Génère la vitrine quotidienne de 6 objets identique pour tous les serveurs
+function BoutiqueJourService.GenererVitrine(
+	timestampUtc: number,
+	catalogue: { DefinitionObjet }
+): VitrineDuJour
+	local jourUtc = BoutiqueJourService.ObtenirJourUtc(timestampUtc)
+	local rng = creerGenerateurDeterministe(jourUtc * 7919 + 104729)
+
+	local parRarete: { [Rarete]: { DefinitionObjet } } = {
+		Basique = {},
+		Commun = {},
+		Rare = {},
+		Epique = {},
+		Legendaire = {},
+		Mythique = {},
+		Celeste = {},
+		LueurBleue = {},
+	}
+
+	for _, obj in ipairs(catalogue) do
+		if parRarete[obj.rarete] ~= nil then
+			table.insert(parRarete[obj.rarete], obj)
+		end
+	end
+
+	for _, liste in pairs(parRarete) do
+		table.sort(liste, function(a, b)
+			return a.id < b.id
+		end)
+	end
+
+	local utilises: { [string]: boolean } = {}
+	local function piocherDansRarete(r: Rarete): DefinitionObjet
+		local pool = parRarete[r]
+		assert(#pool > 0, "Aucun objet disponible pour la rareté " .. r)
+		local disponibles: { DefinitionObjet } = {}
+		for _, item in ipairs(pool) do
+			if not utilises[item.id] then
+				table.insert(disponibles, item)
+			end
+		end
+		local source = if #disponibles > 0 then disponibles else pool
+		local idx = math.clamp(math.floor(rng() * #source) + 1, 1, #source)
+		local choisi = source[idx]
+		utilises[choisi.id] = true
+		return choisi
+	end
+
+	local estDimancheUtc = ((jourUtc + 4) % 7) == 0
+	local rareteSpeciale: Rarete = if estDimancheUtc and #parRarete.Mythique > 0
+		then "Mythique"
+		else "Legendaire"
+
+	local planSlots: { { rarete: Rarete, speciale: boolean, reduction: number } } = {
+		{ rarete = if rng() < 0.5 then "Basique" else "Commun", speciale = false, reduction = 0 },
+		{ rarete = if rng() < 0.5 then "Basique" else "Commun", speciale = false, reduction = 0 },
+		{ rarete = "Rare", speciale = false, reduction = 0 },
+		{ rarete = "Rare", speciale = false, reduction = 0 },
+		{ rarete = "Epique", speciale = false, reduction = 0 },
+		{ rarete = rareteSpeciale, speciale = true, reduction = 25 },
+	}
+
+	local emplacements: { EmplacementBoutique } = {}
+	for i, spec in ipairs(planSlots) do
+		local obj = piocherDansRarete(spec.rarete)
+		local prixBase = PRIX_CENTIMES_PAR_RARETE[spec.rarete]
+		local prixFinal = math.floor((prixBase * (100 - spec.reduction)) / 100)
+		table.insert(emplacements, {
+			index = i,
+			itemId = obj.id,
+			rarete = spec.rarete,
+			prixBaseCentimes = prixBase,
+			prixFinalCentimes = prixFinal,
+			estOffreSpeciale = spec.speciale,
+			reductionPourcent = spec.reduction,
+		})
+	end
+
+	return {
+		jourUtc = jourUtc,
+		emplacements = emplacements,
+	}
+end
+
+-- Achète l'un des 6 emplacements de la boutique du jour via `debiter`
+function BoutiqueJourService.AcheterEmplacement(
+	joueur: any,
+	etatBoutique: EtatBoutiqueJoueur,
+	inventaire: { [string]: number },
+	indexEmplacement: number,
+	timestampUtc: number,
+	catalogue: { DefinitionObjet },
+	debiter: FonctionDebiter
+): (boolean, string?, EmplacementBoutique?)
+	local vitrine = BoutiqueJourService.GenererVitrine(timestampUtc, catalogue)
+	if etatBoutique.boutiqueJourUtc ~= vitrine.jourUtc then
+		etatBoutique.boutiqueJourUtc = vitrine.jourUtc
+		etatBoutique.emplacementsAchetesAujourdhui = {}
+	end
+
+	local slot = vitrine.emplacements[indexEmplacement]
+	if slot == nil then
+		return false, "Emplacement invalide", nil
+	end
+	if etatBoutique.emplacementsAchetesAujourdhui[indexEmplacement] then
+		return false, "Déjà acheté aujourd'hui", nil
+	end
+	if (inventaire[slot.itemId] or 0) >= 1 then
+		return false, "Objet déjà acquis dans l'album", nil
+	end
+
+	local debitOk = debiter(joueur, slot.prixFinalCentimes, "BoutiqueJour_" .. slot.itemId)
+	if not debitOk then
+		return false, "Euros insuffisants", nil
+	end
+
+	inventaire[slot.itemId] = 1
+	etatBoutique.emplacementsAchetesAujourdhui[indexEmplacement] = true
+	return true, nil, slot
+end
+
+-- Réclame la récompense d'une page d'album complète ("Rarete:Rare" ou "Categorie:Skis")
+function BoutiqueJourService.ReclamerPageAlbum(
+	joueur: any,
+	etatBoutique: EtatBoutiqueJoueur,
+	inventaire: { [string]: number },
+	clePage: string,
+	catalogue: { DefinitionObjet },
+	crediter: FonctionCrediter
+): (boolean, string?, RecompensePage?)
+	if etatBoutique.pagesAlbumReclamees[clePage] then
+		return false, "Page déjà réclamée", nil
+	end
+
+	local typePage, valeur = string.match(clePage, "^([^:]+):(.+)$")
+	if typePage == nil or valeur == nil then
+		return false, "Clé de page invalide", nil
+	end
+
+	local totalRequis = 0
+	local possedes = 0
+	for _, obj in ipairs(catalogue) do
+		local correspond = (typePage == "Rarete" and obj.rarete == valeur)
+			or (typePage == "Categorie" and obj.categorie == valeur)
+		if correspond then
+			totalRequis += 1
+			if (inventaire[obj.id] or 0) >= 1 then
+				possedes += 1
+			end
+		end
+	end
+
+	if totalRequis == 0 or possedes < totalRequis then
+		return false, "Page incomplète", nil
+	end
+
+	local recompense: RecompensePage
+	if typePage == "Rarete" then
+		recompense = RECOMPENSES_PAGES_RARETE[valeur :: Rarete] or { centimes = 60000, cles = 1 }
+	else
+		recompense = { centimes = 150000, cles = 1 } -- 1 500 €
+	end
+
+	etatBoutique.pagesAlbumReclamees[clePage] = true
+	crediter(joueur, recompense.centimes, "AlbumPage_" .. clePage)
+	return true, nil, recompense
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function BoutiqueJourService._ExecuterTests()
+	local catalogueTest: { DefinitionObjet } = {
+		{ id = "skis_1", nom = "Skis Frêne", categorie = "Skis", rarete = "Basique" },
+		{ id = "luge_1", nom = "Luge Bois", categorie = "Luge", rarete = "Basique" },
+		{ id = "skis_2", nom = "Skis Alpins", categorie = "Skis", rarete = "Commun" },
+		{ id = "luge_2", nom = "Luge Pelle", categorie = "Luge", rarete = "Commun" },
+		{ id = "skis_3", nom = "Skis Glacier", categorie = "Skis", rarete = "Rare" },
+		{ id = "luge_3", nom = "Luge Double", categorie = "Luge", rarete = "Rare" },
+		{ id = "skis_4", nom = "Skis Aurore", categorie = "Skis", rarete = "Epique" },
+		{ id = "skis_5", nom = "Skis Or", categorie = "Skis", rarete = "Legendaire" },
+		{ id = "skis_6", nom = "Skis Rubis", categorie = "Skis", rarete = "Mythique" },
+	}
+
+	local ts = 86400 * 20400 + 3600
+	local v1 = BoutiqueJourService.GenererVitrine(ts, catalogueTest)
+	local v2 = BoutiqueJourService.GenererVitrine(ts + 7200, catalogueTest)
+	assert(#v1.emplacements == 6, "6 emplacements attendus")
+	assert(v1.emplacements[6].estOffreSpeciale == true and v1.emplacements[6].reductionPourcent == 25, "Offre -25 %")
+	for i = 1, 6 do
+		assert(v1.emplacements[i].itemId == v2.emplacements[i].itemId, "Vitrine identique pour tous")
+	end
+
+	local fauxJoueur = { UserId = 888 }
+	local soldeCentimes = 2000000 -- 20 000 €
+	local debiter = function(_j: any, m: number, _s: string): boolean
+		if soldeCentimes < m then
+			return false
+		end
+		soldeCentimes -= m
+		return true
+	end
+	local crediter = function(_j: any, m: number, _s: string)
+		soldeCentimes += m
+	end
+
+	local etat = BoutiqueJourService.CreerEtatInitial()
+	local inventaire: { [string]: number } = {}
+
+	local ok, err, slot = BoutiqueJourService.AcheterEmplacement(fauxJoueur, etat, inventaire, 6, ts, catalogueTest, debiter)
+	assert(ok and err == nil and slot ~= nil, "Achat offre spéciale réussi")
+	assert(soldeCentimes == 2000000 - (slot :: EmplacementBoutique).prixFinalCentimes, "Débit centimes exact")
+
+	inventaire["skis_4"] = 1
+	local okPage, _, rec = BoutiqueJourService.ReclamerPageAlbum(fauxJoueur, etat, inventaire, "Rarete:Epique", catalogueTest, crediter)
+	assert(okPage and rec ~= nil and rec.centimes == 700000, "Page Épique crédite 7 000 € (700 000 centimes)")
+end
+
+return BoutiqueJourService
+================================================================================
+FIN DE : BoutiqueJourService.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 5 / 7] : QueteService.lua
+EMPLACEMENT : ServerScriptService/Modules/QueteService.lua
+================================================================================
+--!strict
+-- QueteService.lua
+-- Module serveur autonome gérant les quêtes quotidiennes (00:00 UTC) et hebdomadaires
+-- (lundi 00:00 UTC), la progression par événement et le versement des récompenses.
+-- Règles : aucun DataStore, argent en centimes entiers via callback crediter(joueur, centimes, source).
+
+local QueteService = {}
+
+export type DifficulteQuete = "Facile" | "Moyen" | "Difficile"
+export type TypeQuete = "Quotidienne" | "Hebdomadaire"
+
+export type RecompenseQuete = {
+	xp: number,
+	cles: number,
+	centimes: number, -- Montant entier en centimes d'euro
+}
+
+export type DefinitionQuete = {
+	id: string,
+	typeQuete: TypeQuete,
+	texte: string,
+	evenement: string,
+	objectif: number,
+	recompense: RecompenseQuete,
+	difficulte: DifficulteQuete,
+}
+
+export type QueteActive = {
+	id: string,
+	typeQuete: TypeQuete,
+	texte: string,
+	evenement: string,
+	progression: number,
+	objectif: number,
+	recompense: RecompenseQuete,
+	difficulte: DifficulteQuete,
+	terminee: boolean,
+	reclamee: boolean,
+}
+
+export type EtatQuetesJoueur = {
+	idJourUtc: number,
+	idSemaineUtc: number,
+	quotidiennes: { QueteActive },
+	hebdomadaires: { QueteActive },
+}
+
+export type ResultatReclamation = {
+	succes: boolean,
+	erreur: string?,
+	recompense: RecompenseQuete?,
+}
+
+export type FonctionCrediter = (joueur: any, centimes: number, source: string) -> ()
+export type GenerateurAleatoire = () -> number
+
+local SECONDES_PAR_JOUR = 86400
+local SECONDES_PAR_SEMAINE = 604800
+-- Le 1er janvier 1970 00:00:00 UTC était un jeudi ; le lundi suivant est à +4 jours (345600 s).
+local DECALAGE_LUNDI_UTC = 4 * SECONDES_PAR_JOUR
+
+function QueteService.ObtenirIdJourUtc(timestampUtc: number): number
+	return math.floor(timestampUtc / SECONDES_PAR_JOUR)
+end
+
+function QueteService.ObtenirIdSemaineUtc(timestampUtc: number): number
+	return math.floor((timestampUtc - DECALAGE_LUNDI_UTC) / SECONDES_PAR_SEMAINE)
+end
+
+function QueteService.CreerEtatInitial(): EtatQuetesJoueur
+	return {
+		idJourUtc = -1,
+		idSemaineUtc = -1,
+		quotidiennes = {},
+		hebdomadaires = {},
+	}
+end
+
+local function migrerListeQuetes(listeBrute: any): { QueteActive }
+	local resultat: { QueteActive } = {}
+	if type(listeBrute) ~= "table" then
+		return resultat
+	end
+
+	for _, item in ipairs(listeBrute) do
+		if type(item) == "table" and type(item.id) == "string" and type(item.evenement) == "string" then
+			local recBrute = if type(item.recompense) == "table" then item.recompense else {}
+			local centimes = 0
+			if type(recBrute.centimes) == "number" then
+				centimes = math.max(0, math.floor(recBrute.centimes))
+			elseif type(recBrute.euros) == "number" then
+				centimes = math.max(0, math.floor(recBrute.euros * 100 + 0.5))
+			end
+
+			local objectif = math.max(1, math.floor(tonumber(item.objectif) or 1))
+			local progression = math.clamp(math.floor(tonumber(item.progression) or 0), 0, objectif)
+			local typeQ: TypeQuete = if item.typeQuete == "Hebdomadaire" then "Hebdomadaire" else "Quotidienne"
+			local diffQ: DifficulteQuete = if item.difficulte == "Moyen" or item.difficulte == "Difficile"
+				then item.difficulte
+				else "Facile"
+
+			table.insert(resultat, {
+				id = item.id,
+				typeQuete = typeQ,
+				texte = tostring(item.texte or ""),
+				evenement = item.evenement,
+				progression = progression,
+				objectif = objectif,
+				recompense = {
+					xp = math.max(0, math.floor(tonumber(recBrute.xp) or 0)),
+					cles = math.max(0, math.floor(tonumber(recBrute.cles) or 0)),
+					centimes = centimes,
+				},
+				difficulte = diffQ,
+				terminee = progression >= objectif or item.terminee == true,
+				reclamee = item.reclamee == true,
+			})
+		end
+	end
+
+	return resultat
+end
+
+function QueteService.MigrerEtat(ancien: any): EtatQuetesJoueur
+	local etat = QueteService.CreerEtatInitial()
+	if type(ancien) ~= "table" then
+		return etat
+	end
+
+	if type(ancien.idJourUtc) == "number" then
+		etat.idJourUtc = math.floor(ancien.idJourUtc)
+	end
+	if type(ancien.idSemaineUtc) == "number" then
+		etat.idSemaineUtc = math.floor(ancien.idSemaineUtc)
+	end
+
+	etat.quotidiennes = migrerListeQuetes(ancien.quotidiennes)
+	etat.hebdomadaires = migrerListeQuetes(ancien.hebdomadaires)
+	return etat
+end
+
+local function instancierQuete(def: DefinitionQuete): QueteActive
+	return {
+		id = def.id,
+		typeQuete = def.typeQuete,
+		texte = def.texte,
+		evenement = def.evenement,
+		progression = 0,
+		objectif = def.objectif,
+		recompense = {
+			xp = def.recompense.xp,
+			cles = def.recompense.cles,
+			centimes = math.floor(def.recompense.centimes),
+		},
+		difficulte = def.difficulte,
+		terminee = false,
+		reclamee = false,
+	}
+end
+
+-- Tire 3 quêtes (1 Facile, 1 Moyen, 1 Difficile) sans doublon d'ID ni d'événement
+local function tirerTroisQuetes(
+	catalogue: { DefinitionQuete },
+	typeCible: TypeQuete,
+	rng: GenerateurAleatoire?
+): { QueteActive }
+	local alea = rng or math.random
+	local difficultes: { DifficulteQuete } = { "Facile", "Moyen", "Difficile" }
+	local resultat: { QueteActive } = {}
+	local idsUtilises: { [string]: boolean } = {}
+	local evenementsUtilises: { [string]: boolean } = {}
+
+	for _, diff in ipairs(difficultes) do
+		local candidatesStrictes: { DefinitionQuete } = {}
+		local candidatesSouples: { DefinitionQuete } = {}
+
+		for _, def in ipairs(catalogue) do
+			if def.typeQuete == typeCible and def.difficulte == diff and not idsUtilises[def.id] then
+				table.insert(candidatesSouples, def)
+				if not evenementsUtilises[def.evenement] then
+					table.insert(candidatesStrictes, def)
+				end
+			end
+		end
+
+		local pool = if #candidatesStrictes > 0 then candidatesStrictes else candidatesSouples
+		assert(#pool > 0, "Catalogue insuffisant pour tirer " .. typeCible .. " / " .. diff)
+
+		local idx = math.clamp(math.floor(alea() * #pool) + 1, 1, #pool)
+		local choisie = pool[idx]
+		idsUtilises[choisie.id] = true
+		evenementsUtilises[choisie.evenement] = true
+		table.insert(resultat, instancierQuete(choisie))
+	end
+
+	return resultat
+end
+
+-- Vérifie le passage à minuit UTC (quotidiennes) et lundi minuit UTC (hebdomadaires)
+function QueteService.VerifierEtReinitialiser(
+	etat: EtatQuetesJoueur,
+	catalogue: { DefinitionQuete },
+	timestampUtc: number,
+	rng: GenerateurAleatoire?
+): (boolean, boolean)
+	local jourActuel = QueteService.ObtenirIdJourUtc(timestampUtc)
+	local semaineActuelle = QueteService.ObtenirIdSemaineUtc(timestampUtc)
+	local resetQuotidien = false
+	local resetHebdo = false
+
+	if jourActuel > etat.idJourUtc then
+		etat.idJourUtc = jourActuel
+		etat.quotidiennes = tirerTroisQuetes(catalogue, "Quotidienne", rng)
+		resetQuotidien = true
+	end
+
+	if semaineActuelle > etat.idSemaineUtc then
+		etat.idSemaineUtc = semaineActuelle
+		etat.hebdomadaires = tirerTroisQuetes(catalogue, "Hebdomadaire", rng)
+		resetHebdo = true
+	end
+
+	return resetQuotidien, resetHebdo
+end
+
+-- Incrémente toutes les quêtes actives correspondant à l'événement
+function QueteService.Incrementer(
+	etat: EtatQuetesJoueur,
+	evenement: string,
+	quantite: number,
+	catalogueOptionnel: { DefinitionQuete }?,
+	timestampUtcOptionnel: number?,
+	rng: GenerateurAleatoire?
+): { QueteActive }
+	if quantite <= 0 then
+		return {}
+	end
+
+	if catalogueOptionnel ~= nil and timestampUtcOptionnel ~= nil then
+		QueteService.VerifierEtReinitialiser(etat, catalogueOptionnel, timestampUtcOptionnel, rng)
+	end
+
+	local ajoutEntier = math.floor(quantite)
+	local nouvellementTerminees: { QueteActive } = {}
+
+	local function mettreAJourListe(liste: { QueteActive })
+		for _, quete in ipairs(liste) do
+			if not quete.terminee and quete.evenement == evenement then
+				quete.progression = math.min(quete.objectif, quete.progression + ajoutEntier)
+				if quete.progression >= quete.objectif then
+					quete.terminee = true
+					table.insert(nouvellementTerminees, quete)
+				end
+			end
+		end
+	end
+
+	mettreAJourListe(etat.quotidiennes)
+	mettreAJourListe(etat.hebdomadaires)
+
+	return nouvellementTerminees
+end
+
+-- Réclame la récompense d'une quête terminée et appelle `crediter(joueur, centimes, source)`
+function QueteService.ReclamerRecompense(
+	joueur: any,
+	etat: EtatQuetesJoueur,
+	queteId: string,
+	crediter: FonctionCrediter
+): ResultatReclamation
+	local function chercher(liste: { QueteActive }): QueteActive?
+		for _, q in ipairs(liste) do
+			if q.id == queteId then
+				return q
+			end
+		end
+		return nil
+	end
+
+	local quete = chercher(etat.quotidiennes) or chercher(etat.hebdomadaires)
+	if quete == nil then
+		return { succes = false, erreur = "Quête introuvable" }
+	end
+	if not quete.terminee then
+		return { succes = false, erreur = "Quête non terminée" }
+	end
+	if quete.reclamee then
+		return { succes = false, erreur = "Récompense déjà réclamée" }
+	end
+
+	quete.reclamee = true
+	if quete.recompense.centimes > 0 then
+		crediter(joueur, quete.recompense.centimes, "Quete_" .. quete.id)
+	end
+
+	return {
+		succes = true,
+		recompense = {
+			xp = quete.recompense.xp,
+			cles = quete.recompense.cles,
+			centimes = quete.recompense.centimes,
+		},
+	}
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function QueteService._ExecuterTests()
+	local catalogueTest: { DefinitionQuete } = {
+		{
+			id = "Q_J01",
+			typeQuete = "Quotidienne",
+			texte = "Servir 10 clients",
+			evenement = "ClientServi",
+			objectif = 10,
+			recompense = { xp = 100, cles = 0, centimes = 15000 },
+			difficulte = "Facile",
+		},
+		{
+			id = "Q_J16",
+			typeQuete = "Quotidienne",
+			texte = "Servir 15 cafés",
+			evenement = "CafeServi",
+			objectif = 15,
+			recompense = { xp = 240, cles = 1, centimes = 55000 },
+			difficulte = "Moyen",
+		},
+		{
+			id = "Q_J31",
+			typeQuete = "Quotidienne",
+			texte = "Servir 5 VIP",
+			evenement = "VipServi",
+			objectif = 5,
+			recompense = { xp = 600, cles = 2, centimes = 180000 },
+			difficulte = "Difficile",
+		},
+		{
+			id = "Q_H01",
+			typeQuete = "Hebdomadaire",
+			texte = "Servir 150 clients",
+			evenement = "ClientServi",
+			objectif = 150,
+			recompense = { xp = 900, cles = 2, centimes = 280000 },
+			difficulte = "Facile",
+		},
+		{
+			id = "Q_H08",
+			typeQuete = "Hebdomadaire",
+			texte = "Encaisser en Fête ×2",
+			evenement = "EurosFete",
+			objectif = 1800000,
+			recompense = { xp = 1800, cles = 4, centimes = 650000 },
+			difficulte = "Moyen",
+		},
+		{
+			id = "Q_H16",
+			typeQuete = "Hebdomadaire",
+			texte = "Construire 3 morceaux du chalet",
+			evenement = "MorceauChaletConstruit",
+			objectif = 3,
+			recompense = { xp = 3800, cles = 8, centimes = 1800000 },
+			difficulte = "Difficile",
+		},
+	}
+
+	local etat = QueteService.CreerEtatInitial()
+	local dimanche = 10 * 86400 + 43200
+	local resetJ, resetH = QueteService.VerifierEtReinitialiser(etat, catalogueTest, dimanche)
+	assert(resetJ and resetH, "Reset initial attendu")
+	assert(#etat.quotidiennes == 3 and #etat.hebdomadaires == 3, "3 quêtes quotidiennes et 3 hebdomadaires")
+
+	local terminees = QueteService.Incrementer(etat, "ClientServi", 10)
+	assert(#terminees == 1 and terminees[1].id == "Q_J01", "Q_J01 terminée")
+	assert(etat.hebdomadaires[1].progression == 10, "Q_H01 progresse en parallèle")
+
+	local fauxJoueur = { UserId = 555 }
+	local soldeCentimes = 0
+	local crediter = function(_j: any, m: number, _s: string)
+		soldeCentimes += m
+	end
+
+	local rec = QueteService.ReclamerRecompense(fauxJoueur, etat, "Q_J01", crediter)
+	assert(rec.succes and soldeCentimes == 15000, "150 € (15 000 centimes) crédités via callback")
+	assert(QueteService.ReclamerRecompense(fauxJoueur, etat, "Q_J01", crediter).succes == false, "Double réclamation interdite")
+
+	local lundi = 11 * 86400
+	local rJ2, rH2 = QueteService.VerifierEtReinitialiser(etat, catalogueTest, lundi)
+	assert(rJ2 and rH2, "Le lundi 00:00 UTC réinitialise les deux")
+
+	local migre = QueteService.MigrerEtat({
+		idJourUtc = 20000,
+		quotidiennes = {
+			{ id = "OLD_1", evenement = "ClientServi", progression = 5, objectif = 10, recompense = { euros = 200, xp = 50, cles = 1 } },
+		},
+	})
+	assert(migre.quotidiennes[1].recompense.centimes == 20000, "Migration euros -> centimes entiers")
+end
+
+return QueteService
+================================================================================
+FIN DE : QueteService.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 6 / 7] : ClassementService.lua
+EMPLACEMENT : ServerScriptService/Modules/ClassementService.lua
+================================================================================
+--!strict
+-- ClassementService.lua
+-- Module serveur autonome gérant les 4 classements (serveur en direct + mondial OrderedDataStore) :
+-- 1. StationRiche (cumul des gains en centimes entiers)
+-- 2. ClientsServis (total clients servis)
+-- 3. RecordDescenteMs (meilleur chrono en millisecondes entières, tri croissant)
+-- 4. NiveauJoueur (niveau entier)
+-- Contraintes : valeurs entières strictes, au plus 1 écriture par joueur et par classement
+-- toutes les 60 secondes, retries sécurisés avec pcall.
+
+local DataStoreService = game:GetService("DataStoreService")
+
+local ClassementService = {}
+
+export type CategorieClassement =
+	"StationRiche"
+	| "ClientsServis"
+	| "RecordDescenteMs"
+	| "NiveauJoueur"
+
+export type EntreeClassement = {
+	userId: number,
+	nom: string,
+	valeur: number, -- Toujours un entier >= 0 (centimes, clients, ms, ou niveau)
+	rang: number,
+}
+
+export type InterfaceOrderedDataStore = {
+	SetAsync: (self: any, cle: string, valeur: number) -> any,
+	GetSortedAsync: (self: any, croissant: boolean, taillePage: number) -> any,
+}
+
+local CATEGORIES_VALIDES: { [CategorieClassement]: { nomStore: string, ordreCroissant: boolean } } = {
+	StationRiche = { nomStore = "MET_Top_StationRiche_v1", ordreCroissant = false },
+	ClientsServis = { nomStore = "MET_Top_ClientsServis_v1", ordreCroissant = false },
+	RecordDescenteMs = { nomStore = "MET_Top_RecordDescenteMs_v1", ordreCroissant = true },
+	NiveauJoueur = { nomStore = "MET_Top_NiveauJoueur_v1", ordreCroissant = false },
+}
+
+local INTERVALLE_ECRITURE_SEC = 60
+local MAX_TENTATIVES_DATASTORE = 3
+local DELAI_RETRY_BASE_SEC = 0.5
+
+-- Cache en direct des joueurs connectés au serveur
+local scoresServeur: { [CategorieClassement]: { [number]: { nom: string, valeur: number } } } = {
+	StationRiche = {},
+	ClientsServis = {},
+	RecordDescenteMs = {},
+	NiveauJoueur = {},
+}
+
+-- Horodatage (os.clock) de la dernière écriture OrderedDataStore par catégorie et userId
+local derniereEcritureParJoueur: { [CategorieClassement]: { [number]: number } } = {
+	StationRiche = {},
+	ClientsServis = {},
+	RecordDescenteMs = {},
+	NiveauJoueur = {},
+}
+
+-- Cache mondial en mémoire
+local cacheMondial: { [CategorieClassement]: { EntreeClassement } } = {
+	StationRiche = {},
+	ClientsServis = {},
+	RecordDescenteMs = {},
+	NiveauJoueur = {},
+}
+
+local storesCache: { [CategorieClassement]: InterfaceOrderedDataStore } = {}
+local fournisseurPersonnalise: ((string) -> InterfaceOrderedDataStore)? = nil
+
+-- Permet d'injecter un faux OrderedDataStore pour les tests unitaires hors ligne
+function ClassementService.DefinirFournisseurDataStore(fn: ((string) -> InterfaceOrderedDataStore)?)
+	fournisseurPersonnalise = fn
+	storesCache = {}
+end
+
+local function obtenirOrderedDataStore(categorie: CategorieClassement): InterfaceOrderedDataStore?
+	if storesCache[categorie] ~= nil then
+		return storesCache[categorie]
+	end
+
+	local config = CATEGORIES_VALIDES[categorie]
+	if config == nil then
+		return nil
+	end
+
+	if fournisseurPersonnalise ~= nil then
+		local storeTest = fournisseurPersonnalise(config.nomStore)
+		storesCache[categorie] = storeTest
+		return storeTest
+	end
+
+	local ok, store = pcall(function()
+		return DataStoreService:GetOrderedDataStore(config.nomStore)
+	end)
+	if ok and store ~= nil then
+		storesCache[categorie] = store :: any
+		return store :: any
+	end
+	return nil
+end
+
+-- Vérifie qu'une valeur est un entier fini positif ou nul compatible OrderedDataStore
+local function validerEntierScore(valeur: number): number?
+	if typeof(valeur) ~= "number" then
+		return nil
+	end
+	if valeur ~= valeur or valeur == math.huge or valeur == -math.huge then
+		return nil
+	end
+	if valeur < 0 then
+		return nil
+	end
+	return math.floor(valeur)
+end
+
+-- Met à jour le score en direct sur le serveur (sans appel DataStore)
+function ClassementService.MettreAJourScoreServeur(
+	categorie: CategorieClassement,
+	userId: number,
+	nomJoueur: string,
+	valeurBrute: number
+): boolean
+	local config = CATEGORIES_VALIDES[categorie]
+	if config == nil then
+		return false
+	end
+
+	local valeurEntiere = validerEntierScore(valeurBrute)
+	if valeurEntiere == nil then
+		return false
+	end
+
+	local existant = scoresServeur[categorie][userId]
+	if existant ~= nil then
+		if config.ordreCroissant then
+			if valeurEntiere >= existant.valeur then
+				return false
+			end
+		else
+			if valeurEntiere <= existant.valeur then
+				existant.nom = nomJoueur
+				return false
+			end
+		end
+	end
+
+	scoresServeur[categorie][userId] = {
+		nom = nomJoueur,
+		valeur = valeurEntiere,
+	}
+	return true
+end
+
+-- Retourne le classement trié des joueurs actuellement présents sur le serveur
+function ClassementService.ObtenirTopServeur(
+	categorie: CategorieClassement,
+	limite: number?
+): { EntreeClassement }
+	local config = CATEGORIES_VALIDES[categorie]
+	if config == nil then
+		return {}
+	end
+
+	local maxLignes = math.clamp(limite or 10, 1, 50)
+	local liste: { EntreeClassement } = {}
+
+	for userId, info in pairs(scoresServeur[categorie]) do
+		table.insert(liste, {
+			userId = userId,
+			nom = info.nom,
+			valeur = info.valeur,
+			rang = 0,
+		})
+	end
+
+	table.sort(liste, function(a, b)
+		if a.valeur ~= b.valeur then
+			if config.ordreCroissant then
+				return a.valeur < b.valeur
+			else
+				return a.valeur > b.valeur
+			end
+		end
+		return a.userId < b.userId
+	end)
+
+	local resultat: { EntreeClassement } = {}
+	for i = 1, math.min(maxLignes, #liste) do
+		local entree = liste[i]
+		entree.rang = i
+		table.insert(resultat, entree)
+	end
+
+	return resultat
+end
+
+-- Écrit dans l'OrderedDataStore (au plus 1 fois toutes les 60 s par joueur, retries pcall)
+function ClassementService.EcrireScoreMondial(
+	categorie: CategorieClassement,
+	userId: number,
+	valeurBrute: number,
+	horlogeOptionnelle: number?,
+	ignorerAttenteRetry: boolean?
+): (boolean, string?)
+	local config = CATEGORIES_VALIDES[categorie]
+	if config == nil then
+		return false, "Catégorie inconnue"
+	end
+
+	local valeurEntiere = validerEntierScore(valeurBrute)
+	if valeurEntiere == nil then
+		return false, "Valeur entière invalide"
+	end
+
+	local maintenant = horlogeOptionnelle or os.clock()
+	local derniere = derniereEcritureParJoueur[categorie][userId]
+	if derniere ~= nil and (maintenant - derniere) < INTERVALLE_ECRITURE_SEC then
+		return false, "Limite de 60 secondes non écoulée"
+	end
+
+	local store = obtenirOrderedDataStore(categorie)
+	if store == nil then
+		return false, "OrderedDataStore indisponible"
+	end
+
+	local cle = tostring(userId)
+	local succesFinal = false
+	local derniereErreur = ""
+
+	for tentative = 1, MAX_TENTATIVES_DATASTORE do
+		local ok, err = pcall(function()
+			store:SetAsync(cle, valeurEntiere)
+		end)
+		if ok then
+			succesFinal = true
+			break
+		else
+			derniereErreur = tostring(err)
+			if tentative < MAX_TENTATIVES_DATASTORE and not ignorerAttenteRetry then
+				task.wait(DELAI_RETRY_BASE_SEC * tentative)
+			end
+		end
+	end
+
+	if succesFinal then
+		derniereEcritureParJoueur[categorie][userId] = maintenant
+		return true, nil
+	end
+
+	return false, "Échec OrderedDataStore après retries : " .. derniereErreur
+end
+
+-- Lit le top mondial depuis OrderedDataStore avec retries pcall et met à jour le cache
+function ClassementService.ActualiserTopMondial(
+	categorie: CategorieClassement,
+	taillePage: number?,
+	ignorerAttenteRetry: boolean?
+): (boolean, { EntreeClassement })
+	local config = CATEGORIES_VALIDES[categorie]
+	if config == nil then
+		return false, {}
+	end
+
+	local store = obtenirOrderedDataStore(categorie)
+	if store == nil then
+		return false, cacheMondial[categorie]
+	end
+
+	local nbLignes = math.clamp(taillePage or 10, 1, 50)
+	local pagesObtenues: any = nil
+
+	for tentative = 1, MAX_TENTATIVES_DATASTORE do
+		local ok, resultat = pcall(function()
+			return store:GetSortedAsync(config.ordreCroissant, nbLignes)
+		end)
+		if ok and resultat ~= nil then
+			pagesObtenues = resultat
+			break
+		end
+		if tentative < MAX_TENTATIVES_DATASTORE and not ignorerAttenteRetry then
+			task.wait(DELAI_RETRY_BASE_SEC * tentative)
+		end
+	end
+
+	if pagesObtenues == nil then
+		return false, cacheMondial[categorie]
+	end
+
+	local okPage, donneesPage = pcall(function()
+		return pagesObtenues:GetCurrentPage()
+	end)
+	if not okPage or type(donneesPage) ~= "table" then
+		return false, cacheMondial[categorie]
+	end
+
+	local nouveauTop: { EntreeClassement } = {}
+	for rang, entree in ipairs(donneesPage) do
+		local uid = tonumber(entree.key) or 0
+		local val = math.floor(tonumber(entree.value) or 0)
+		local infoServeur = scoresServeur[categorie][uid]
+		local nomAffiche = if infoServeur ~= nil then infoServeur.nom else ("Joueur #" .. tostring(uid))
+
+		table.insert(nouveauTop, {
+			userId = uid,
+			nom = nomAffiche,
+			valeur = val,
+			rang = rang,
+		})
+	end
+
+	cacheMondial[categorie] = nouveauTop
+	return true, nouveauTop
+end
+
+function ClassementService.ObtenirCacheMondial(categorie: CategorieClassement): { EntreeClassement }
+	return cacheMondial[categorie] or {}
+end
+
+function ClassementService.RetirerJoueurServeur(userId: number)
+	for categorie, _ in pairs(CATEGORIES_VALIDES) do
+		scoresServeur[categorie][userId] = nil
+	end
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function ClassementService._ExecuterTests()
+	local donneesSimulees: { [string]: number } = {}
+	local tentativesSimulateur = 0
+
+	ClassementService.DefinirFournisseurDataStore(function(_nomStore: string)
+		return {
+			SetAsync = function(_, cle: string, valeur: number)
+				tentativesSimulateur += 1
+				if tentativesSimulateur == 1 then
+					error("Erreur réseau simulée")
+				end
+				donneesSimulees[cle] = valeur
+			end,
+			GetSortedAsync = function(_, _croissant: boolean, _taille: number)
+				return {
+					GetCurrentPage = function()
+						local liste = {}
+						for k, v in pairs(donneesSimulees) do
+							table.insert(liste, { key = k, value = v })
+						end
+						table.sort(liste, function(a, b)
+							return a.value > b.value
+						end)
+						return liste
+					end,
+				}
+			end,
+		}
+	end)
+
+	ClassementService.MettreAJourScoreServeur("StationRiche", 101, "Alice", 500000)
+	ClassementService.MettreAJourScoreServeur("StationRiche", 102, "Bob", 1250000)
+	local topServeur = ClassementService.ObtenirTopServeur("StationRiche", 10)
+	assert(#topServeur == 2 and topServeur[1].userId == 102 and topServeur[1].rang == 1, "Bob doit être 1er")
+
+	local okEcrit, errEcrit = ClassementService.EcrireScoreMondial("StationRiche", 102, 1250000.9, 100.0, true)
+	assert(okEcrit and errEcrit == nil, "Écriture doit réussir après retry")
+	assert(donneesSimulees["102"] == 1250000, "La valeur stockée doit être un entier tronqué")
+
+	local okSpam, errSpam = ClassementService.EcrireScoreMondial("StationRiche", 102, 1300000, 130.0, true)
+	assert(okSpam == false and errSpam ~= nil, "Une 2e écriture avant 60 s doit être bloquée")
+
+	local okApres60s, _ = ClassementService.EcrireScoreMondial("StationRiche", 102, 1300000, 161.0, true)
+	assert(okApres60s == true, "Écriture autorisée après 60 s")
+
+	local okLecture, topMondial = ClassementService.ActualiserTopMondial("StationRiche", 10, true)
+	assert(okLecture and #topMondial == 1 and topMondial[1].valeur == 1300000, "Lecture mondiale valide")
+
+	ClassementService.DefinirFournisseurDataStore(nil)
+	ClassementService.RetirerJoueurServeur(101)
+	ClassementService.RetirerJoueurServeur(102)
+end
+
+return ClassementService
+================================================================================
+FIN DE : ClassementService.lua
+================================================================================
+
+
+================================================================================
+[FICHIER 7 / 7] : CourseService.lua
+EMPLACEMENT : ServerScriptService/Modules/CourseService.lua
+================================================================================
+--!strict
+-- CourseService.lua
+-- Module serveur autonome gérant les courses chronométrées sur les 3 pistes du lancement
+-- (Piste_1, Piste_2, Piste_3 — sans piste noire ni nom de couleur).
+-- Règles :
+--   1. Argent en centimes entiers versé via callback crediter(joueur, centimes, source).
+--   2. Aucun DataStore : expose CreerEtatInitial() et MigrerEtat(ancien).
+--   8. Sécurité 100 % serveur : les portes de slalom et lignes d'arrivée sont détectées
+--      côté serveur à partir de HumanoidRootPart.Position (jamais annoncées par le client).
+
+local CourseService = {}
+
+export type PisteId = "Piste_1" | "Piste_2" | "Piste_3"
+export type MedailleCourse = "Aucune" | "Bronze" | "Argent" | "Or"
+
+export type ZoneServeur = {
+	centre: Vector3,
+	rayon: number,
+}
+
+export type ConfigPiste = {
+	id: PisteId,
+	nom: string,
+	zoneDepart: ZoneServeur,
+	portes: { ZoneServeur }, -- Portes de slalom ordonnées 1..N
+	zoneArrivee: ZoneServeur,
+	tempsMinPhysiqueMs: number, -- Anti-triche vitesse / téléportation
+	seuilOrMs: number,
+	seuilArgentMs: number,
+	seuilBronzeMs: number,
+	recompenseOrCentimes: number,
+	recompenseArgentCentimes: number,
+	recompenseBronzeCentimes: number,
+}
+
+export type SessionCourseActive = {
+	pisteId: PisteId,
+	departHorloge: number,
+	prochainePorteAttendue: number,
+	portesValidees: number,
+	portesManquees: number,
+}
+
+export type EtatCoursesJoueur = {
+	recordsPistesMs: { [string]: number }, -- pisteId -> meilleur chrono total en ms
+	meilleuresMedailles: { [string]: MedailleCourse },
+	coursesTermineesTotal: number,
+	medaillesOrTotal: number,
+}
+
+export type ResultatFinCourse = {
+	valide: boolean,
+	erreur: string?,
+	pisteId: PisteId,
+	tempsBrutMs: number,
+	penaliteMs: number,
+	tempsFinalMs: number,
+	portesValidees: number,
+	portesManquees: number,
+	medaille: MedailleCourse,
+	nouveauRecord: boolean,
+	gainCentimes: number,
+}
+
+export type FonctionCrediter = (joueur: any, centimes: number, source: string) -> ()
+
+local PENALITE_PORTE_MANQUEE_MS = 2000 -- +2,00 s par porte manquée
+
+-- Sessions en cours en mémoire serveur (userId -> SessionCourseActive)
+local sessionsActives: { [number]: SessionCourseActive } = {}
+
+-- Configuration par défaut des 3 pistes de lancement (surchargable via DefinirConfigsPistes)
+local configsPistes: { [PisteId]: ConfigPiste } = {
+	Piste_1 = {
+		id = "Piste_1",
+		nom = "Piste du Vallon",
+		zoneDepart = { centre = Vector3.new(0, 120, -100), rayon = 14 },
+		portes = {
+			{ centre = Vector3.new(10, 100, -180), rayon = 16 },
+			{ centre = Vector3.new(-10, 80, -260), rayon = 16 },
+			{ centre = Vector3.new(10, 60, -340), rayon = 16 },
+			{ centre = Vector3.new(-10, 40, -420), rayon = 16 },
+			{ centre = Vector3.new(0, 20, -500), rayon = 16 },
+		},
+		zoneArrivee = { centre = Vector3.new(0, 5, -580), rayon = 18 },
+		tempsMinPhysiqueMs = 12000, -- 12 s minimum physique
+		seuilOrMs = 24000,
+		seuilArgentMs = 32000,
+		seuilBronzeMs = 45000,
+		recompenseOrCentimes = 35000, -- 350 €
+		recompenseArgentCentimes = 20000, -- 200 €
+		recompenseBronzeCentimes = 10000, -- 100 €
+	},
+	Piste_2 = {
+		id = "Piste_2",
+		nom = "Piste des Sapins",
+		zoneDepart = { centre = Vector3.new(150, 240, -150), rayon = 14 },
+		portes = {
+			{ centre = Vector3.new(165, 210, -250), rayon = 15 },
+			{ centre = Vector3.new(135, 180, -350), rayon = 15 },
+			{ centre = Vector3.new(170, 150, -450), rayon = 15 },
+			{ centre = Vector3.new(140, 120, -550), rayon = 15 },
+			{ centre = Vector3.new(165, 90, -650), rayon = 15 },
+			{ centre = Vector3.new(145, 60, -750), rayon = 15 },
+			{ centre = Vector3.new(155, 30, -850), rayon = 15 },
+		},
+		zoneArrivee = { centre = Vector3.new(150, 8, -940), rayon = 18 },
+		tempsMinPhysiqueMs = 20000, -- 20 s minimum physique
+		seuilOrMs = 38000,
+		seuilArgentMs = 48000,
+		seuilBronzeMs = 65000,
+		recompenseOrCentimes = 50000, -- 500 €
+		recompenseArgentCentimes = 30000, -- 300 €
+		recompenseBronzeCentimes = 15000, -- 150 €
+	},
+	Piste_3 = {
+		id = "Piste_3",
+		nom = "Grande Descente des Crêtes",
+		zoneDepart = { centre = Vector3.new(-180, 420, -200), rayon = 14 },
+		portes = {
+			{ centre = Vector3.new(-160, 380, -320), rayon = 14 },
+			{ centre = Vector3.new(-200, 340, -440), rayon = 14 },
+			{ centre = Vector3.new(-155, 300, -560), rayon = 14 },
+			{ centre = Vector3.new(-205, 260, -680), rayon = 14 },
+			{ centre = Vector3.new(-160, 220, -800), rayon = 14 },
+			{ centre = Vector3.new(-195, 180, -920), rayon = 14 },
+			{ centre = Vector3.new(-165, 140, -1040), rayon = 14 },
+			{ centre = Vector3.new(-190, 100, -1160), rayon = 14 },
+			{ centre = Vector3.new(-175, 60, -1280), rayon = 14 },
+			{ centre = Vector3.new(-185, 25, -1400), rayon = 14 },
+		},
+		zoneArrivee = { centre = Vector3.new(-180, 6, -1520), rayon = 18 },
+		tempsMinPhysiqueMs = 32000, -- 32 s minimum physique
+		seuilOrMs = 55000,
+		seuilArgentMs = 70000,
+		seuilBronzeMs = 95000,
+		recompenseOrCentimes = 75000, -- 750 €
+		recompenseArgentCentimes = 45000, -- 450 €
+		recompenseBronzeCentimes = 22000, -- 220 €
+	},
+}
+
+local RANG_MEDAILLE: { [MedailleCourse]: number } = {
+	Aucune = 0,
+	Bronze = 1,
+	Argent = 2,
+	Or = 3,
+}
+
+function CourseService.CreerEtatInitial(): EtatCoursesJoueur
+	return {
+		recordsPistesMs = {},
+		meilleuresMedailles = {},
+		coursesTermineesTotal = 0,
+		medaillesOrTotal = 0,
+	}
+end
+
+function CourseService.MigrerEtat(ancien: any): EtatCoursesJoueur
+	local etat = CourseService.CreerEtatInitial()
+	if type(ancien) ~= "table" then
+		return etat
+	end
+
+	if type(ancien.recordsPistesMs) == "table" then
+		for pisteId, ms in pairs(ancien.recordsPistesMs) do
+			if type(pisteId) == "string" and type(ms) == "number" and ms > 0 then
+				etat.recordsPistesMs[pisteId] = math.floor(ms)
+			end
+		end
+	end
+
+	if type(ancien.meilleuresMedailles) == "table" then
+		for pisteId, med in pairs(ancien.meilleuresMedailles) do
+			if type(pisteId) == "string" and RANG_MEDAILLE[med] ~= nil then
+				etat.meilleuresMedailles[pisteId] = med
+			end
+		end
+	end
+
+	if type(ancien.coursesTermineesTotal) == "number" then
+		etat.coursesTermineesTotal = math.max(0, math.floor(ancien.coursesTermineesTotal))
+	end
+	if type(ancien.medaillesOrTotal) == "number" then
+		etat.medaillesOrTotal = math.max(0, math.floor(ancien.medaillesOrTotal))
+	end
+
+	return etat
+end
+
+function CourseService.DefinirConfigsPistes(nouvellesConfigs: { [PisteId]: ConfigPiste })
+	configsPistes = nouvellesConfigs
+end
+
+function CourseService.ObtenirConfigsPistes(): { [PisteId]: ConfigPiste }
+	return configsPistes
+end
+
+function CourseService.ObtenirSessionActive(userId: number): SessionCourseActive?
+	return sessionsActives[userId]
+end
+
+local function obtenirUserIdEtPositionServeur(joueur: any): (number?, Vector3?)
+	if typeof(joueur) == "Instance" and joueur:IsA("Player") then
+		local char = joueur.Character
+		if char == nil then
+			return joueur.UserId, nil
+		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp == nil or not hrp:IsA("BasePart") then
+			return joueur.UserId, nil
+		end
+		return joueur.UserId, hrp.Position
+	end
+
+	if type(joueur) == "table" and type(joueur.UserId) == "number" then
+		return joueur.UserId, joueur.PositionServeur
+	end
+
+	return nil, nil
+end
+
+local function estDansZone(position: Vector3, zone: ZoneServeur): boolean
+	return (position - zone.centre).Magnitude <= zone.rayon
+end
+
+-- Démarre une course uniquement si le joueur se trouve physiquement dans la zone de départ côté serveur
+function CourseService.DemarrerCourse(
+	joueur: any,
+	pisteId: PisteId,
+	horlogeServeurOptionnelle: number?
+): (boolean, string?)
+	local piste = configsPistes[pisteId]
+	if piste == nil then
+		return false, "Piste inconnue"
+	end
+
+	local userId, posServeur = obtenirUserIdEtPositionServeur(joueur)
+	if userId == nil or posServeur == nil then
+		return false, "Position serveur introuvable"
+	end
+
+	if not estDansZone(posServeur, piste.zoneDepart) then
+		return false, "Vous devez être sous le portique de départ"
+	end
+
+	local maintenant = horlogeServeurOptionnelle or os.clock()
+	sessionsActives[userId] = {
+		pisteId = pisteId,
+		departHorloge = maintenant,
+		prochainePorteAttendue = 1,
+		portesValidees = 0,
+		portesManquees = 0,
+	}
+
+	return true, nil
+end
+
+function CourseService.AbandonnerCourse(userId: number)
+	sessionsActives[userId] = nil
+end
+
+-- Met à jour côté serveur le franchissement des portes et de l'arrivée depuis la position réelle du joueur
+function CourseService.MettreAJourPositionServeur(
+	joueur: any,
+	etatJoueur: EtatCoursesJoueur,
+	crediter: FonctionCrediter,
+	horlogeServeurOptionnelle: number?
+): ResultatFinCourse?
+	local userId, posServeur = obtenirUserIdEtPositionServeur(joueur)
+	if userId == nil or posServeur == nil then
+		return nil
+	end
+
+	local session = sessionsActives[userId]
+	if session == nil then
+		return nil
+	end
+
+	local piste = configsPistes[session.pisteId]
+	if piste == nil then
+		sessionsActives[userId] = nil
+		return nil
+	end
+
+	local totalPortes = #piste.portes
+
+	-- 1. Détection serveur des portes de slalom (y compris si le joueur en saute une et franchit la suivante)
+	if session.prochainePorteAttendue <= totalPortes then
+		for indexPorte = session.prochainePorteAttendue, totalPortes do
+			if estDansZone(posServeur, piste.portes[indexPorte]) then
+				local sautees = indexPorte - session.prochainePorteAttendue
+				session.portesManquees += sautees
+				session.portesValidees += 1
+				session.prochainePorteAttendue = indexPorte + 1
+				break
+			end
+		end
+	end
+
+	-- 2. Détection serveur de la ligne d'arrivée
+	if not estDansZone(posServeur, piste.zoneArrivee) then
+		return nil
+	end
+
+	if session.prochainePorteAttendue <= totalPortes then
+		session.portesManquees += (totalPortes - session.prochainePorteAttendue + 1)
+	end
+
+	local maintenant = horlogeServeurOptionnelle or os.clock()
+	local tempsBrutMs = math.max(0, math.floor((maintenant - session.departHorloge) * 1000 + 0.5))
+	local penaliteMs = session.portesManquees * PENALITE_PORTE_MANQUEE_MS
+	local tempsFinalMs = tempsBrutMs + penaliteMs
+
+	sessionsActives[userId] = nil
+
+	-- 3. Vérification anti-triche : temps minimum physiquement réalisable
+	if tempsBrutMs < piste.tempsMinPhysiqueMs then
+		return {
+			valide = false,
+			erreur = "Chrono invalide (temps inférieur au minimum physique)",
+			pisteId = piste.id,
+			tempsBrutMs = tempsBrutMs,
+			penaliteMs = penaliteMs,
+			tempsFinalMs = tempsFinalMs,
+			portesValidees = session.portesValidees,
+			portesManquees = session.portesManquees,
+			medaille = "Aucune",
+			nouveauRecord = false,
+			gainCentimes = 0,
+		}
+	end
+
+	-- 4. Attribution de la médaille et des centimes
+	local medaille: MedailleCourse = "Aucune"
+	local gainCentimes = 0
+	if tempsFinalMs <= piste.seuilOrMs then
+		medaille = "Or"
+		gainCentimes = piste.recompenseOrCentimes
+	elseif tempsFinalMs <= piste.seuilArgentMs then
+		medaille = "Argent"
+		gainCentimes = piste.recompenseArgentCentimes
+	elseif tempsFinalMs <= piste.seuilBronzeMs then
+		medaille = "Bronze"
+		gainCentimes = piste.recompenseBronzeCentimes
+	else
+		gainCentimes = 4000 -- 40 € prime de participation
+	end
+
+	local ancienRecord = etatJoueur.recordsPistesMs[piste.id]
+	local nouveauRecord = false
+	if ancienRecord == nil or tempsFinalMs < ancienRecord then
+		etatJoueur.recordsPistesMs[piste.id] = tempsFinalMs
+		nouveauRecord = true
+	end
+
+	local ancienneMedaille = etatJoueur.meilleuresMedailles[piste.id] or "Aucune"
+	if RANG_MEDAILLE[medaille] > RANG_MEDAILLE[ancienneMedaille] then
+		etatJoueur.meilleuresMedailles[piste.id] = medaille
+	end
+
+	etatJoueur.coursesTermineesTotal += 1
+	if medaille == "Or" then
+		etatJoueur.medaillesOrTotal += 1
+	end
+
+	if gainCentimes > 0 then
+		crediter(joueur, gainCentimes, "Course_" .. piste.id .. "_" .. medaille)
+	end
+
+	return {
+		valide = true,
+		pisteId = piste.id,
+		tempsBrutMs = tempsBrutMs,
+		penaliteMs = penaliteMs,
+		tempsFinalMs = tempsFinalMs,
+		portesValidees = session.portesValidees,
+		portesManquees = session.portesManquees,
+		medaille = medaille,
+		nouveauRecord = nouveauRecord,
+		gainCentimes = gainCentimes,
+	}
+end
+
+-- ============================================================================
+-- TESTS UNITAIRES
+-- ============================================================================
+function CourseService._ExecuterTests()
+	local etatJoueur = CourseService.CreerEtatInitial()
+	local soldeCentimes = 0
+	local crediter = function(_j: any, montant: number, _src: string)
+		soldeCentimes += montant
+	end
+
+	local piste1 = CourseService.ObtenirConfigsPistes().Piste_1
+	local fauxJoueur = {
+		UserId = 321,
+		PositionServeur = Vector3.new(999, 999, 999),
+	}
+
+	local okLoin, _ = CourseService.DemarrerCourse(fauxJoueur, "Piste_1", 10.0)
+	assert(okLoin == false, "Doit refuser le départ loin du portique")
+
+	fauxJoueur.PositionServeur = piste1.zoneDepart.centre
+	local okDep, _ = CourseService.DemarrerCourse(fauxJoueur, "Piste_1", 10.0)
+	assert(okDep == true, "Départ valide sous le portique")
+
+	local portesAVisiter = { 1, 3, 4, 5 }
+	for idx, numPorte in ipairs(portesAVisiter) do
+		fauxJoueur.PositionServeur = piste1.portes[numPorte].centre
+		local resInter = CourseService.MettreAJourPositionServeur(fauxJoueur, etatJoueur, crediter, 10.0 + idx * 3.0)
+		assert(resInter == nil, "La course continue avant l'arrivée")
+	end
+
+	fauxJoueur.PositionServeur = piste1.zoneArrivee.centre
+	local resFin = CourseService.MettreAJourPositionServeur(fauxJoueur, etatJoueur, crediter, 28.0)
+	assert(resFin ~= nil and resFin.valide == true, "Course validée côté serveur")
+	assert(resFin.portesValidees == 4 and resFin.portesManquees == 1, "4 portes validées, 1 manquée détectée")
+	assert(resFin.penaliteMs == 2000 and resFin.tempsFinalMs == 20000, "20 000 ms au total")
+	assert(resFin.medaille == "Or" and resFin.nouveauRecord == true, "Médaille d'or et nouveau record")
+	assert(soldeCentimes == 35000, "350 € (35 000 centimes) crédités via callback")
+
+	fauxJoueur.PositionServeur = piste1.zoneDepart.centre
+	CourseService.DemarrerCourse(fauxJoueur, "Piste_1", 100.0)
+	fauxJoueur.PositionServeur = piste1.zoneArrivee.centre
+	local resTriche = CourseService.MettreAJourPositionServeur(fauxJoueur, etatJoueur, crediter, 101.0)
+	assert(resTriche ~= nil and resTriche.valide == false, "Téléportation rejetée par tempsMinPhysiqueMs")
+end
+
+return CourseService
+================================================================================
+FIN DE : CourseService.lua
+================================================================================
