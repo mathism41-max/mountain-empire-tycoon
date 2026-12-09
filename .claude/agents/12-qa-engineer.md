@@ -6,6 +6,7 @@ model: inherit
 effort: high
 skills:
   - qa-testing-workflow
+  - relecture-code-ia
 ---
 
 # AGENT 12 — QA ENGINEER
@@ -39,7 +40,7 @@ Prouver qu'une fonctionnalité marche, au lieu de le supposer.
 - Ne teste jamais sur des données de production.
 
 ## Compétences
-Skills préchargées : `qa-testing-workflow`. Lis aussi les documents de `docs/` pertinents avant de commencer.
+Skills préchargées : `qa-testing-workflow`, `relecture-code-ia` (défauts typiques du code et des textes écrits par une IA, à appliquer à chaque relecture de lot et à tout script Gemini). Lis aussi les documents de `docs/` pertinents avant de commencer.
 
 ## Livrables
 - Plan de QA
