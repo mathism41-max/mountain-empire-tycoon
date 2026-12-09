@@ -552,6 +552,15 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		setLamp(lamp, false)
 		table.insert(lamps, { model = lamp, lit = false, at = CFG.Lamps.from + (index - 1) * CFG.Lamps.interval })
 	end
+	-- Tête de chaque lanterne (haut de son emprise), visée par la caméra du plan 5.
+	local lampHeads: { Vector3 } = {}
+	for index, item in lamps do
+		local box, size = item.model:GetBoundingBox()
+		lampHeads[index] = box.Position + Vector3.new(0, size.Y * 0.45, 0)
+	end
+	local function lampHead(index: number): Vector3
+		return lampHeads[index]
+	end
 
 	-- ----- Personnages (rigs R15 de l'Art, sinon mannequins) -----
 	local youngStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, hat = COLORS.Navy, scarf = COLORS.Red }
@@ -1185,6 +1194,18 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		local cam = cams[index]
 		local push = if ctx.reduced then 0 else math.min(shot.push, CFG.MaxPush)
 		local cf = cam.cf + cam.cf.LookVector * (push * Rules.PushU(shot, t))
+		-- Plan 5 (créateur, 2026-12-09) : la caméra se tourne un peu vers le haut et suit les lanternes à mesure
+		-- qu'elles s'allument (de la 1re à la dernière), sans bouger de place. Coupé si « Réduire les mouvements ».
+		if index == 5 and not ctx.reduced and #lamps > 0 then
+			local follow = Rules.LampFollow(t, CFG.Lamps, #lamps)
+			if follow.weight > 0 then
+				local first = lampHead(1)
+				local last = lampHead(#lamps)
+				local along = first:Lerp(last, follow.along)
+				local base = cf.Position + cf.LookVector * (first - cf.Position).Magnitude
+				cf = CFrame.lookAt(cf.Position, base:Lerp(along, follow.weight))
+			end
+		end
 		return cf, cam.fov
 	end
 

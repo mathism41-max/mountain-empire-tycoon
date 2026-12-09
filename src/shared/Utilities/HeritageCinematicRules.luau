@@ -628,4 +628,21 @@ function Rules.ParseOptions(raw: unknown, aspects: { [string]: number }, shotCou
 	return options
 end
 
+-- Plan 5 : regard qui suit les lanternes. `along` (0 à 1) va de la 1re à la dernière lanterne au rythme des allumages ;
+-- `weight` (0 à LampFollowMax) mélange le regard de base et la lanterne visée, lissé (Ramp), tenu jusqu'à la fin du plan.
+Rules.LampFollowMax = 0.4
+function Rules.LampFollow(
+	t: number,
+	lamps: { from: number, interval: number },
+	count: number
+): { along: number, weight: number }
+	if count <= 0 then
+		return { along = 0, weight = 0 }
+	end
+	local lastAt = lamps.from + (count - 1) * lamps.interval
+	local alongU = if count > 1 then Rules.Ramp(t, lamps.from, lastAt) else 0
+	local weightU = Rules.Ramp(t, lamps.from - 0.3, lastAt + 0.6)
+	return { along = alongU, weight = Rules.LampFollowMax * weightU }
+end
+
 return table.freeze(Rules)

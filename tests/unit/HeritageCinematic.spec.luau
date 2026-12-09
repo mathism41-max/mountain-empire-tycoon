@@ -585,4 +585,19 @@ return function(test: TestKit.TestFn)
 		True(CinematicRules.IsSeenId(Config.SeenId))
 		Equal(heritage().seenId, Config.SeenId)
 	end)
+
+	test("Plan 5 : la caméra suit les lanternes, un peu, pendant les allumages", function()
+		local lamps = Config.Lamps
+		local lastAt = lamps.from + (lamps.count - 1) * lamps.interval
+		local before = Rules.LampFollow(lamps.from - 1, lamps, lamps.count)
+		Equal(before.weight, 0, "immobile avant la 1re lanterne")
+		local after = Rules.LampFollow(lastAt + 1, lamps, lamps.count)
+		Near(after.along, 1, 1e-6, "vise la dernière lanterne à la fin")
+		Near(after.weight, Rules.LampFollowMax, 1e-6, "tenu jusqu'à la fin du plan")
+		True(Rules.LampFollowMax > 0 and Rules.LampFollowMax <= 0.5, "un petit peu seulement")
+		local mid = Rules.LampFollow((lamps.from + lastAt) / 2, lamps, lamps.count)
+		True(mid.along > 0 and mid.along < 1, "suit les allumages")
+		True(lastAt + 0.6 <= Config.Shots[6].from, "mouvement fini avant le plan 6")
+		Equal(Rules.LampFollow(lastAt, lamps, 0).weight, 0, "aucune lanterne : aucun mouvement")
+	end)
 end
