@@ -36,6 +36,8 @@ Ordre de priorité : Art Bible (`docs/ART_BIBLE.md`, surtout §20, §21, §23) >
 - **Animations** : chaque `anim_<animal>_<action>.fbx` s'envoie directement par Open Cloud avec `assetType "Animation"` (pas besoin de l'éditeur d'animation). Vérifier avec `KeyframeSequenceProvider:GetKeyframeSequenceAsync` (noms des Poses = noms des os) puis `Animator:LoadAnimation` + `Animator:StepAnimations` en Édition (attendre `Length > 0`).
 - **Pas de `FinishImport`** : la `RootPart` invisible du squelette (≈ 7 studs) fausse la mesure. Finition à la main : `ScaleTo(1/0,28)`, mesure sur les MeshParts seulement, palette, ancrage, sans collision, `TextureID` de la peau, dossier `Animations`.
 - **Pas de demi-tour** : la tête arrive déjà côté −Z. Contrôle visuel obligatoire (la position des os ne suffit pas).
+- **Constaté le 2026-12-09 sur les 7 compagnons et le chien de traîneau** : la tête est arrivée côté **+Z**. Toujours mesurer la position de l'os `Head` (et regarder une capture). Si elle est à +Z : `model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.pi, 0))`, puis `model.PrimaryPart.PivotOffset = CFrame.Angles(0, math.pi, 0)` (le pivot regarde alors la tête), attribut `MET_FacadeFix = "180"`, et poser ou replacer `Markers` sur le nouveau pivot.
+- **`Animator` absent** : l'importeur crée un `AnimationController` sans `Animator` ; l'ajouter s'il manque (les scripts de finition ne le font que s'ils créent eux-mêmes l'`AnimationController`).
 - **Modèle sans pièce fixe** (ex. le renard sans socle) : les os arrivent sous la MeshPart, sans `RootPart`, et la MeshPart est couchée ; ne jamais le tourner autour de son pivot d'origine (il se renverse). Translation seule, puis rotation autour d'un point choisi.
 
 ## 3. Interdits et limites
