@@ -128,16 +128,53 @@ export type CollectionBase = {
 	source: string, -- référence du document qui la décrit
 }
 
--- Résultat d'un tirage (ChestRules.Draw, lot G3) : calculé sur une COPIE de la pitié ; appliqué seulement après le
--- débit (achat) ou le retrait du stock (coffre gagné).
+-- Version de l'objet tiré (ECONOMIE_BOUTIQUE_V2 §17.6) : normale, givrée (apparence), diamant givré (Légendaire ou
+-- mieux, numéro de série par objet).
+export type Variant = "Normal" | "Frost" | "DiamondFrost"
+
+-- Chances AFFICHÉES et TIRÉES d'une ouverture (Utilities/ChestRules.Odds) : la même table sert à l'écran du coffre et
+-- au tirage (Audit « Boutique et fidélisation », §17.6 : « même liste pour l'affichage et le tirage »).
+-- rarities : poids entiers sur `total` dans l'ordre de Config/Rarities (pitié appliquée) ; frostOneIn : 1 chance sur N
+-- (2 %, 4 % pendant la neige de la boule) ; diamondOneIn : 1 sur N des objets de rang >= diamondMinRank ;
+-- secretOneIn : 1 sur N par ouverture, 0 = aucune ligne (les 3 secrets possédés, ou coffre de glace).
+export type OddsLine = { rarity: CosmeticRarity, weight: number }
+export type OpenOdds = {
+	kind: ChestKind,
+	ice: boolean, -- coffre de glace (clé de glace, variante B) : Légendaire ou mieux, sans pitié ni secret
+	rarities: { OddsLine },
+	total: number,
+	pityFloor: CosmeticRarity?, -- la garantie impose cette rareté ou mieux à cette ouverture
+	frostOneIn: number,
+	diamondOneIn: number,
+	diamondMinRank: number,
+	secretOneIn: number,
+}
+
+-- État de la collection lu par le tirage (champs de Alpha.CollectionData, schéma compact v6) : jamais modifié par
+-- ChestRules.Draw (ChestRules.Apply rend une copie).
+export type DrawState = {
+	owned: { [string]: boolean },
+	stars: { [string]: number }, -- 1..StarMax (absent = 0)
+	frost: { [string]: boolean },
+	diamonds: { [string]: number }, -- numéro de série, 0 = « n° en attente »
+}
+
+-- Résultat d'un tirage (ChestRules.Draw) : calculé sur une COPIE de la pitié ; appliqué seulement après le débit (achat)
+-- ou le retrait du stock (coffre gagné), par ChestRules.Apply.
 export type ChestDraw = {
 	kind: ChestKind,
 	rarity: CosmeticRarity,
 	item: string,
-	duplicate: boolean, -- objet déjà possédé : converti en éclats
-	shards: number, -- éclats gagnés (0 si nouvel objet)
+	duplicate: boolean, -- objet déjà possédé : une étoile (jusqu'à StarMax) ET ses éclats (§17.7)
+	shards: number, -- éclats gagnés (doublon, diamant déjà possédé)
 	pity: boolean, -- la garantie a choisi la rareté
-	nextPity: ChestPity, -- compteurs après ce tirage (à écrire après le débit)
+	nextPity: ChestPity, -- compteurs après ce tirage (à écrire après le débit) ; inchangés pour un coffre de glace
+	variant: Variant,
+	frostNew: boolean, -- la version givrée de cet objet est débloquée par ce tirage
+	diamondNew: boolean, -- diamant givré attribué : numéro de série à demander (SerialService), « n° en attente »
+	stars: number, -- étoiles de l'objet après ce tirage
+	starAdded: boolean,
+	secret: string?, -- objet secret gagné EN PLUS de l'objet (§17.6), jamais déjà possédé
 }
 
 -- Refus (ActionResult.error) : "NotLoaded", "Unavailable" (drapeau éteint ou Config incomplète), "Invalid" (genre
@@ -154,7 +191,6 @@ local CHEST_KINDS: { [string]: boolean } = table.freeze({ Pine = true, Alpine = 
 local CHEST_KIND_LIST: { ChestKind } = table.freeze({ "Pine", "Alpine", "Summit", "Glow" } :: { ChestKind })
 -- Genres rangés dans `chestStock` (le pin reste dans collection.chests).
 local STOCK_KINDS: { ChestKind } = table.freeze({ "Alpine", "Summit", "Glow" } :: { ChestKind })
--- Ordre des pages de catégorie de l'album (Types/Shop.AlbumOrder) : ne jamais réordonner, ajouter à la fin.
 -- Ordre des pages de catégorie de l'album (Types/Shop.AlbumOrder, bits 6 à 16) : ne jamais réordonner, ajouter à la fin.
 -- Liste v6 : les 5 premières gardent leur bit ; "Companion" prend le bit de l'ancienne "Sign" (jamais récupérée).
 local CATEGORY_LIST: { CatalogCategory } = table.freeze({

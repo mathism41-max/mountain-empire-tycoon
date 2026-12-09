@@ -283,6 +283,37 @@ function LiveChecks.Chests(config: any?): { string }
 	for _, problem in LiveChecks.Catalog(c) do
 		table.insert(problems, problem)
 	end
+	-- Surprises (§17.6, §17.7) : « 1 sur N » entiers, étoiles sur 2 bits (sauvegarde), coffre de glace Légendaire ou mieux.
+	local surprises = c.Surprises
+	if
+		surprises == nil
+		or not isInt(surprises.FrostOneIn, 2, 1_000_000)
+		or not isInt(surprises.FrostGlobeOneIn, 2, surprises.FrostOneIn)
+		or not isInt(surprises.DiamondOneIn, 2, 1_000_000)
+		or RANK[surprises.DiamondMinRarity] == nil
+		or not isInt(surprises.DiamondOwnedShards, 1, Limits.SchemaMaxShards)
+		or not isInt(surprises.StarMax, 1, 3)
+	then
+		table.insert(problems, "Surprises : valeurs invalides (givré, diamant, étoiles)")
+	else
+		for _, kind in Chest.ChestKindList do
+			if not isInt(surprises.SecretOneIn[kind], 2, 10_000_000) then
+				table.insert(problems, `Surprises.SecretOneIn.{kind} invalide`)
+			end
+		end
+	end
+	local iceTotal = 0
+	for rarity, odds in c.IceChestOdds or {} do
+		local r = RANK[rarity]
+		if r == nil or r < RANK.Legendary or not SPEC[rarity].inChests or not isInt(odds, 0, Chest.OddsTotal) then
+			table.insert(problems, `IceChestOdds : {tostring(rarity)} invalide (Légendaire ou mieux)`)
+		else
+			iceTotal += odds
+		end
+	end
+	if iceTotal <= 0 then
+		table.insert(problems, "IceChestOdds : vide")
+	end
 	for _, rarity in Alpha.RarityList do
 		if drawable[rarity] and (items[rarity] or 0) == 0 then
 			table.insert(problems, `Items : aucun objet de rareté tirable {rarity}`)

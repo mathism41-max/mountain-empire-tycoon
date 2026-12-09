@@ -27,6 +27,20 @@ export type EconomyShopConfig = {
 	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§17.2 : 106 objets de coffre + 4 Limited, liste v6)
 	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v6) ; vérifié par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
+	-- Surprises de chaque ouverture (§17.6, liste v6, DEC-097 point 22) : « 1 sur N », entiers (tirage exact,
+	-- affichage = même table, Utilities/ChestRules.Odds).
+	Surprises: {
+		FrostOneIn: number, -- givré : 1 sur 50 (2 %), toutes raretés, tous coffres
+		FrostGlobeOneIn: number, -- pendant la neige de la boule à neige du propriétaire : 1 sur 25 (4 %)
+		DiamondOneIn: number, -- diamant givré : 1 sur 1 000 des objets de rang >= DiamondMinRarity
+		DiamondMinRarity: CosmeticRarity,
+		DiamondOwnedShards: number, -- diamant déjà possédé sur cet objet : éclats à la place (jamais « rien »)
+		SecretOneIn: { [ChestKind]: number }, -- objet secret par ouverture (même chance par minute de revenu payée)
+		StarMax: number, -- étoiles des doublons (§17.7) ; au-delà, les éclats seulement
+	},
+	-- Coffre de glace (clé de glace, variante B, DEC-097 point 22) : Légendaire ou mieux, chances relatives de l'aurore ;
+	-- ne touche aucune pitié, sans objet secret.
+	IceChestOdds: Chest.ChestOdds,
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
 	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
 	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
@@ -154,6 +168,17 @@ local EconomyShop: EconomyShopConfig = {
 			{ { floor = "Mythic", nth = 10 }, { floor = "Divine", nth = 30 } }
 		),
 	}),
+	-- §17.6 et §17.7 (liste v6, DEC-097 point 22 ; simulation economy_chest_v6_sim.py V6, V7).
+	Surprises = table.freeze({
+		FrostOneIn = 50,
+		FrostGlobeOneIn = 25,
+		DiamondOneIn = 1_000,
+		DiamondMinRarity = "Legendary",
+		DiamondOwnedShards = 1_000,
+		SecretOneIn = table.freeze({ Pine = 13_000, Alpine = 9_300, Summit = 5_100, Glow = 3_600 }),
+		StarMax = 3,
+	}),
+	IceChestOdds = table.freeze({ Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({
@@ -198,10 +223,11 @@ local EconomyShop: EconomyShopConfig = {
 			Legendary = 2_000_000,
 			Mythic = 5_000_000,
 		}),
-		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche et le mercredi (DEC-096, §3.1)
+		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € les jours de MythicOfferWeekdays (§3.1)
 		OfferRarity = "Legendary",
 		SundayOfferRarity = "Mythic",
-		MythicOfferWeekdays = table.freeze({ 0, 3 }), -- dimanche et mercredi (UTC), DEC-096
+		-- §17.13 (liste v6, DEC-097 point 22) : dimanche, mercredi et samedi (UTC) ; 12 Mythiques reviennent en 28 jours.
+		MythicOfferWeekdays = table.freeze({ 0, 3, 6 }),
 		RotationMaxDays = 28,
 		OpensWith = "Pine",
 	}),
@@ -239,8 +265,9 @@ local EconomyShop: EconomyShopConfig = {
 			}),
 			Weekly = table.freeze({
 				Easy = reward(2, 0.30, 0, "Pine"),
-				Medium = reward(3, 0.50, 0, "Alpine"),
-				Hard = reward(5, 0.80, 0, "Summit"),
+				-- §17.2 (liste v6, DEC-097 point 22) : Moyenne -> coffre du sommet, Difficile -> coffre de l'aurore.
+				Medium = reward(3, 0.50, 0, "Summit"),
+				Hard = reward(5, 0.80, 0, "Glow"),
 			}),
 		}),
 		RefFloorCents = 2_000,

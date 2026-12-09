@@ -26,6 +26,7 @@ local EXPECTED_SPECS = {
 	"CinematicLoading.spec",
 	"CinematicV2.spec",
 	"Collision.spec",
+	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
 	"CollectionV6.spec", -- 2026-12-09 : catalogue v6 (106 + 4 + 3 objets), capacités, album à 17 pages, tirage, sauvegarde compacte
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
