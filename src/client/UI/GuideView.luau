@@ -271,7 +271,7 @@ function GuideView.Refresh()
 		row.button.LayoutOrder = rank
 		row.name.Text = entry.name
 		Icons.Set(row.icon, if entry.state == "Locked" then "Lock" else entry.icon)
-		local price = if entry.price <= 0 then G.Free else RefonteView.MoneyShort(entry.price)
+		local price = if entry.price <= 0 then Strings.Refonte.Prompt.Offered else RefonteView.MoneyShort(entry.price)
 		local word = if entry.state == "Ready"
 			then G.Ready
 			elseif entry.state == "TooExpensive" then Strings.Fill(

@@ -2352,6 +2352,10 @@ Strings.Refonte = table.freeze({
 	Prompt = table.freeze({
 		Buy = "Acheter",
 		Free = "Gratuit",
+		-- Plaque gratuite (DEC-110 : plaques 1 et 2 « Offert ») : prix affiché sur la plaque, l'invite, la ligne « À
+		-- acheter ensuite », le Guide et la Carte. Aussi lu par PadService (2e Lead).
+		Offered = "Offert",
+		OfferedEnglish = "Free gift", -- traduction future (non affichée)
 		Serve = "Encaisser",
 		Upgrade = "Améliorer",
 		Hold = "Reste dessus…",

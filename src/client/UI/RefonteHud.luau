@@ -1497,7 +1497,7 @@ function RefonteHud.SetPrompt(prompt: Prompt?)
 	if prompt.detail then
 		promptPrice.Text = prompt.detail
 	elseif prompt.price then
-		promptPrice.Text = if prompt.price <= 0 then S.Prompt.Free else RefonteView.MoneyShort(prompt.price)
+		promptPrice.Text = if prompt.price <= 0 then S.Prompt.Offered else RefonteView.MoneyShort(prompt.price)
 	else
 		promptPrice.Text = ""
 	end
@@ -1559,7 +1559,7 @@ function RefonteHud.SetNext(info: NextInfo?)
 	if cents == nil then
 		nextText.Text = info.name
 	else
-		local price = if cents <= 0 then S.Prompt.Free else RefonteView.MoneyShort(cents)
+		local price = if cents <= 0 then S.Prompt.Offered else RefonteView.MoneyShort(cents)
 		nextText.Text = `{info.name} · {price}`
 	end
 	nextText.TextColor3 = if info.ready then K.ForestInk else K.Ink

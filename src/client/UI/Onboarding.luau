@@ -667,7 +667,7 @@ local function cardWhere(card: any): string
 		local price = info.price
 		local name = info.name
 		if typeof(price) == "number" then
-			name ..= " · " .. (if price <= 0 then Strings.Refonte.Prompt.Free else RefonteView.MoneyShort(price))
+			name ..= " · " .. (if price <= 0 then Strings.Refonte.Prompt.Offered else RefonteView.MoneyShort(price))
 		end
 		return Strings.Fill(card.Where, { name = name })
 	end

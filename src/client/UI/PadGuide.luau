@@ -508,7 +508,7 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	if holding and state == "Ready" then
 		state = "Holding"
 	end
-	local priceText = if info.price <= 0 then S.Prompt.Free else RefonteView.MoneyShort(info.price)
+	local priceText = if info.price <= 0 then S.Prompt.Offered else RefonteView.MoneyShort(info.price)
 	local status = ""
 	-- Village : l'effet en clair (A3) remplace « dans 1:20 » et « Prête » (la barre dorée montre l'épargne) ; de même
 	-- pour une plaque d'apparence qui ouvre un palier ou n'est qu'un look (QA M4).
