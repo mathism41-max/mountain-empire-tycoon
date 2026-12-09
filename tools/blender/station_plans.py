@@ -137,6 +137,31 @@ class Placer:
                        z=(r[1] + r[3]) / 2, rot=0, type="Arch"))) and C.clear_of(r, self.obstacles, True) is None
         return C.clear_of(r, self.obstacles) is None
 
+    def story_ok(self, r, t):
+        """Critère 20 tel que le teste tests/unit/StationModels.spec.luau : centre de l'emplacement à au moins
+        marge + demi-diagonale de l'emprise de chaque point fixe de l'histoire (QA 2026-12-09, Arch_01 du plan 5)."""
+        cx, cz = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        w, d = C.type_size_m(t)
+        rad = math.hypot(w, d) / 2 + 0.01
+        for ob in self.obstacles:
+            if ob["cat"] != "story":
+                continue
+            g = ob["geom"]
+            if ob["kind"] == "disc":
+                free = math.dist((cx, cz), g[0]) - g[1]
+            elif ob["kind"] == "seg":
+                (ax, az), (bx, bz), h = g
+                vx, vz = bx - ax, bz - az
+                tt = max(0.0, min(1.0, ((cx - ax) * vx + (cz - az) * vz) / max(vx * vx + vz * vz, 1e-9)))
+                free = math.dist((cx, cz), (ax + vx * tt, az + vz * tt)) - h
+            else:
+                dx = max(g[0] - cx, 0.0, cx - g[2])
+                dz = max(g[1] - cz, 0.0, cz - g[3])
+                free = math.hypot(dx, dz) - ob["gap"]
+            if free < rad:
+                return False
+        return True
+
     def add(self, t, x, z, rot, stage, host, kit, **extra):
         self.count[t] = self.count.get(t, 0) + 1
         s = dict(id=f"{t}_{self.count[t]:02d}", type=t, x=round(x, 2), z=round(z, 2), rot=rot, stage=stage, host=host,
@@ -155,6 +180,30 @@ class Placer:
         if not self.free(r, t):
             return None
         return self.add(t, x, z, rot, stage, host, kit)
+
+    def relocate_story(self, ring_fn):
+        """Critère 20 (QA 2026-12-09) : un emplacement déjà posé dont le centre est trop près d'un point fixe de
+        l'histoire au sens du test Luau est déplacé APRÈS coup vers la place libre la plus proche (mêmes zones de son
+        étape, même cran, libre de tout obstacle et de tous les autres emplacements) ; les autres ne bougent pas.
+        Renvoie [(id, ancienne position, nouvelle position)]."""
+        moved = []
+        for rect, s in list(self.rects):
+            if self.story_ok(rect, s["type"]):
+                continue
+            t, w_d = s["type"], C.type_size_m(s["type"])
+            self.rects = [(rr, ss) for rr, ss in self.rects if ss is not s]
+            areas = STAGE_AREAS[s["stage"]]
+            for x, z in ring_fn((s["x"], s["z"])):
+                x, z = round(x, 2), round(z, 2)
+                r = C.rect_c(x, z, w_d[0], w_d[1], s["rot"])
+                if any(C.inside(r, C.AREAS[a]) for a in areas) and self.free(r, t) and self.story_ok(r, t):
+                    moved.append((s["id"], (s["x"], s["z"]), (x, z)))
+                    s["x"], s["z"] = x, z
+                    self.rects.append((r, s))
+                    break
+            else:
+                raise SystemExit(f"{self.plan['id']} : pas de place libre pour {s['id']} hors des points fixes")
+        return moved
 
 
 def face_rot(dx, dz):
@@ -408,6 +457,8 @@ def place_plan(mid):
                     break
             if not placed:
                 raise SystemExit(f"{mid} {stage} : pas de place pour {t}")
+    for sid, old, new in pl.relocate_story(lambda c: ring(c, 0.5, 60.0, 0.25)):
+        print(f"MOVED {mid} {sid} {old} -> {new} (critère 20, point fixe de l'histoire)", flush=True)
     # rattachement : un décor « du plan » à moins de 5 m d'une façade de bâtiment (bâtiment du plan, du village,
     # maison de quartier, chalet) l'accompagne ; son kit ne change pas
     hosts = [(b[0], C.rect_c(b[2], b[3], b[5], b[6], b[4])) for b in blist]

@@ -108,7 +108,7 @@ AREAS = {
 RAIL = (-190.0, -362.0, 190.0, -354.0)
 BOTTOM_TOP = -366.0
 QUARTER_TIERS = (6, 7, 8, 9, 10)
-QUARTER_NAMES = {6: "Les Sorbiers", 7: "Les Balcons", 8: "Les Myrtilles", 9: "Le Quartier du train", 10: "Le Pré d'Émile"}
+QUARTER_NAMES = {6: "Les Sorbiers", 7: "Les Balcons", 8: "Les Myrtilles", 9: "Le Quartier du train", 10: "Le Pré de Steve"}  # DEC-112 : nom affiché
 HOUSE_STUDS = 24.0  # maison de quartier : même emprise que les maisons de lotissement (24 x 24 studs)
 
 

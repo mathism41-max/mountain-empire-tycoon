@@ -357,7 +357,7 @@
   },
   {
    "tier": 10,
-   "name": "Le Pré d'Émile",
+   "name": "Le Pré de Steve",
    "layout": "cluster",
    "center": [
     100.0,
@@ -1566,6 +1566,18 @@
    "lieu": ""
   },
   {
+   "id": "Arch_01",
+   "type": "Arch",
+   "x": -101.46,
+   "z": -76.27,
+   "rot": 0,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 91,
+   "lieu": ""
+  },
+  {
    "id": "Bench_12",
    "type": "Bench",
    "x": -103.17,
@@ -1574,7 +1586,7 @@
    "stage": "E4",
    "host": "Hotel_A",
    "kit": "Plan",
-   "importance": 91,
+   "importance": 92,
    "lieu": ""
   },
   {
@@ -1586,7 +1598,7 @@
    "stage": "E6",
    "host": "Village_IglooB",
    "kit": "Porte",
-   "importance": 92,
+   "importance": 93,
    "lieu": ""
   },
   {
@@ -1598,7 +1610,7 @@
    "stage": "E2",
    "host": "plan",
    "kit": "Bosquet",
-   "importance": 93,
+   "importance": 94,
    "lieu": ""
   },
   {
@@ -1610,7 +1622,7 @@
    "stage": "E2",
    "host": "plan",
    "kit": "Plan",
-   "importance": 94,
+   "importance": 95,
    "lieu": ""
   },
   {
@@ -1622,7 +1634,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Bosquet",
-   "importance": 95,
+   "importance": 96,
    "lieu": ""
   },
   {
@@ -1634,7 +1646,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Porte",
-   "importance": 96,
+   "importance": 97,
    "lieu": ""
   },
   {
@@ -1646,7 +1658,7 @@
    "stage": "E4",
    "host": "Hotel_A",
    "kit": "Allée",
-   "importance": 97,
+   "importance": 98,
    "lieu": ""
   },
   {
@@ -1658,7 +1670,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Bosquet",
-   "importance": 98,
+   "importance": 99,
    "lieu": ""
   },
   {
@@ -1670,7 +1682,7 @@
    "stage": "E8",
    "host": "Lake",
    "kit": "Terrasse",
-   "importance": 99,
+   "importance": 100,
    "lieu": ""
   },
   {
@@ -1682,7 +1694,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Porte",
-   "importance": 100,
+   "importance": 101,
    "lieu": ""
   },
   {
@@ -1694,7 +1706,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Allée",
-   "importance": 101,
+   "importance": 102,
    "lieu": ""
   },
   {
@@ -1706,7 +1718,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Porte",
-   "importance": 102,
+   "importance": 103,
    "lieu": ""
   },
   {
@@ -1718,7 +1730,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Porte",
-   "importance": 103,
+   "importance": 104,
    "lieu": ""
   },
   {
@@ -1730,7 +1742,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Porte",
-   "importance": 104,
+   "importance": 105,
    "lieu": ""
   },
   {
@@ -1742,7 +1754,7 @@
    "stage": "E3",
    "host": "School_B",
    "kit": "Place",
-   "importance": 105,
+   "importance": 106,
    "lieu": ""
   },
   {
@@ -1754,7 +1766,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Porte",
-   "importance": 106,
+   "importance": 107,
    "lieu": ""
   },
   {
@@ -1774,7 +1786,7 @@
     51.5,
     -343.9
    ],
-   "importance": 107,
+   "importance": 108,
    "lieu": ""
   },
   {
@@ -1786,7 +1798,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Porte",
-   "importance": 108,
+   "importance": 109,
    "lieu": ""
   },
   {
@@ -1798,7 +1810,7 @@
    "stage": "E8",
    "host": "Village_StationB",
    "kit": "Allée",
-   "importance": 109,
+   "importance": 110,
    "lieu": ""
   },
   {
@@ -1810,7 +1822,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Porte",
-   "importance": 110,
+   "importance": 111,
    "lieu": ""
   },
   {
@@ -1822,7 +1834,7 @@
    "stage": "E3",
    "host": "School_B",
    "kit": "Allée",
-   "importance": 111,
+   "importance": 112,
    "lieu": ""
   },
   {
@@ -1834,7 +1846,7 @@
    "stage": "E6",
    "host": "Village_IglooB",
    "kit": "Bosquet",
-   "importance": 112,
+   "importance": 113,
    "lieu": ""
   },
   {
@@ -1846,7 +1858,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Porte",
-   "importance": 113,
+   "importance": 114,
    "lieu": ""
   },
   {
@@ -1858,7 +1870,7 @@
    "stage": "E3",
    "host": "School_B",
    "kit": "Porte",
-   "importance": 114,
+   "importance": 115,
    "lieu": ""
   },
   {
@@ -1878,7 +1890,7 @@
     92.5,
     -323.9
    ],
-   "importance": 115,
+   "importance": 116,
    "lieu": ""
   },
   {
@@ -1890,7 +1902,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Porte",
-   "importance": 116,
+   "importance": 117,
    "lieu": ""
   },
   {
@@ -1902,7 +1914,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Porte",
-   "importance": 117,
+   "importance": 118,
    "lieu": ""
   },
   {
@@ -1914,7 +1926,7 @@
    "stage": "E2",
    "host": "plan",
    "kit": "Bosquet",
-   "importance": 118,
+   "importance": 119,
    "lieu": ""
   },
   {
@@ -1926,7 +1938,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Porte",
-   "importance": 119,
+   "importance": 120,
    "lieu": ""
   },
   {
@@ -1938,7 +1950,7 @@
    "stage": "E2",
    "host": "plan",
    "kit": "Plan",
-   "importance": 120,
+   "importance": 121,
    "lieu": ""
   },
   {
@@ -1950,7 +1962,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Porte",
-   "importance": 121,
+   "importance": 122,
    "lieu": ""
   },
   {
@@ -1962,7 +1974,7 @@
    "stage": "E3",
    "host": "School_B",
    "kit": "Porte",
-   "importance": 122,
+   "importance": 123,
    "lieu": ""
   },
   {
@@ -1974,7 +1986,7 @@
    "stage": "E7",
    "host": "Q7",
    "kit": "Bosquet",
-   "importance": 123,
+   "importance": 124,
    "lieu": ""
   },
   {
@@ -1986,7 +1998,7 @@
    "stage": "E6",
    "host": "Q6",
    "kit": "Bosquet",
-   "importance": 124,
+   "importance": 125,
    "lieu": ""
   },
   {
@@ -1998,18 +2010,6 @@
    "stage": "E3",
    "host": "School_B",
    "kit": "Bosquet",
-   "importance": 125,
-   "lieu": ""
-  },
-  {
-   "id": "Arch_01",
-   "type": "Arch",
-   "x": -138.74,
-   "z": -90.08,
-   "rot": 0,
-   "stage": "E1",
-   "host": "School_B",
-   "kit": "Plan",
    "importance": 126,
    "lieu": ""
   },
