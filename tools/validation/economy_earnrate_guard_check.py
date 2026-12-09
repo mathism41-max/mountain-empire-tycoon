@@ -32,6 +32,9 @@ Contrôles (sortie « TOUS LES CONTRÔLES PASSENT » attendue) :
     ni Heure de pointe, couverts par Nu et H) / A du serveur <= marge 1,25 ; avec 112 nœuds jouables (aujourd'hui) et
     128 (village ouvert, aucun nœud VIL acquis : pire cas). Lit TreeMaxGain et Margin dans Config/Economy.
  7. Bout à bout (scénario central) : recette × gain réel de l'arbre <= seuil(N, A du serveur), sans Fête ni signature.
+ 8. (QA m5, 2026-12-09, DEC-087) Idem × niveaux du village (part × prix, ×1,157 à 10 h) × paliers de beauté (profil
+    « pressé », ×1,042) : recette <= seuil. Lit economy_village_levels_sim et economy_beauty_sim.
+ 9. (QA m5) D(N) couvre la dépense par skieur avec ces deux nouveautés (car d'Émile), central, 25 min à 10 h.
 """
 from __future__ import annotations
 
@@ -189,6 +192,39 @@ def end_to_end(results):
     return worst
 
 
+def dec087_factors():
+    """(QA m5, 2026-12-09) Facteurs des nouveautés DEC-087 à chaque repère, scénario central : niveaux du village
+    (part × prix qui remplace, economy_village_levels_sim) et paliers de beauté (profil « pressé », le plus fort,
+    economy_beauty_sim). Renvoie {minute: (facteur niveaux, facteur paliers)} en part de la recette du modèle V1."""
+    import economy_beauty_sim as BS  # import tardif : modèle V1 complet, plus lent
+    vl = BS.VL
+    st = vl.Station()
+    bea = BS.Beauty(st.sc["village_buys"])
+    bought = {pid: t for t, pid in vl.buy_timeline("central")[0]}
+    out = {}
+    for m in MARKS:
+        inc, d = st.at(m)
+        owned = {pid for pid, tb in bought.items() if tb <= m * 60}
+        levels = d["served"] * vl.delta_per_client(owned)
+        tiers = BS.served_at(st, m) * sum(BS.per_client(st, bea, "pressé", m, {p for t, p in bea.levels if t <= m}).values())
+        out[m] = (1 + levels / inc, 1 + tiers / inc)
+    return out
+
+
+def end_to_end_dec087(results, fac):
+    """Comme end_to_end, recette × facteurs DEC-087 (niveaux du village et paliers de beauté)."""
+    _, _, st, _ = SIM.simulate("central")
+    worst = None
+    for r in results:
+        n = level_at(st["levels_t"], r["m"] * 60)
+        lv, bt = fac[r["m"]]
+        inc = US.income(r["m"], SIM.SCENARIOS["central"]) * r["g"] * lv * bt
+        thr = threshold(n, a=r["a"], f=1.0, nu=1.0, h=1.0, bus=False)
+        if worst is None or thr / inc < worst[0]:
+            worst = (thr / inc, r, n, inc, thr, lv, bt)
+    return worst
+
+
 def ref(n):
     return R_PER_LEVEL * n
 
@@ -281,6 +317,29 @@ def main():
     print(f"  bout à bout (central) : pire seuil / recette = {slack:.2f} ({r['kind']}, {r['pol']}, {US.mmss(r['m'] * 60)},"
           f" niveau {n}, recette {inc:,.0f} €/min, seuil {thr:,.0f} €)".replace(",", " "))
     chk("bout à bout : recette avec l'arbre <= seuil (A du serveur, sans Fête ni signature)", slack >= 1.0)
+
+    print("\nNouveautés DEC-087 (QA m5) : niveaux du village et paliers de beauté, en plus de l'arbre (central)")
+    fac = dec087_factors()
+    print("  " + " · ".join(f"{US.mmss(m * 60)} ×{lv:.3f} ×{bt:.3f}" for m, (lv, bt) in fac.items()
+                            if m in (60, 180, 300, 480, 600)) + "  (niveaux × paliers)")
+    slack2, r, n, inc, thr, lv, bt = end_to_end_dec087(res, fac)
+    print(f"  bout à bout avec DEC-087 : pire seuil / recette = {slack2:.2f} ({r['kind']}, {r['pol']}, "
+          f"{US.mmss(r['m'] * 60)}, niveau {n}, recette {inc:,.0f} €/min dont niveaux ×{lv:.3f} et paliers ×{bt:.3f},"
+          f" seuil {thr:,.0f} €)".replace(",", " "))
+    chk("bout à bout avec les niveaux du village et les paliers de beauté : recette <= seuil (sans Fête ni signature)",
+        slack2 >= 1.0)
+    _, _, st_c, _ = SIM.simulate("central")
+    worst_sp = []
+    for m in MARKS:
+        if m < 25:
+            continue
+        n = level_at(st_c["levels_t"], m * 60)
+        lv, bt = fac[m]
+        per = US.income(m, SIM.SCENARIOS["central"]) / US.served_curve(m, SIM.SCENARIOS["central"]) * lv * bt
+        if per > spend(n):
+            worst_sp.append((m, n, round(per, 2), spend(n)))
+    chk("D(N) couvre la dépense par skieur avec les niveaux et les paliers (car d'Émile, central, 25 min à 10 h)",
+        not worst_sp, worst_sp[:3])
 
     print("\nRésultat : " + ("TOUS LES CONTRÔLES PASSENT" if all(results) else f"{results.count(False)} CONTRÔLE(S) EN ÉCHEC"))
     return 0 if all(results) else 1
