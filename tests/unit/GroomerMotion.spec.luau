@@ -136,7 +136,7 @@ return function(test: TestKit.TestFn)
 			Equal(run.snaps, 0, `aucun recalage à {speed} m/s`)
 			True(run.lateralMax < 0.5, `déplacement de côté par image < 0,5 stud à {speed} m/s ({run.lateralMax})`)
 			True(
-				run.yawRateMax <= math.deg(GroomerRules.MaxYawRate) + 1e-6,
+				run.yawRateMax <= math.deg(GroomerRules.MaxYawRate) + 1e-3, -- Vector2 en simple précision
 				`rotation <= {math.deg(GroomerRules.MaxYawRate)} °/s à {speed} m/s ({run.yawRateMax})`
 			)
 			True(run.offsetMax > 3, "le stick décale bien la dameuse")
@@ -199,17 +199,17 @@ return function(test: TestKit.TestFn)
 	test("TurnToward : jamais plus vite que MaxYawRate, converge, indépendant de la cadence", function()
 		local from, goal = Vector2.new(0, 1), Vector2.new(1, 0) -- 90°
 		local h = GroomerRules.TurnToward(from, goal, FRAME)
-		True(angleBetween(from, h) <= GroomerRules.MaxYawRate * FRAME + 1e-9, "1 image : bornée")
+		True(angleBetween(from, h) <= GroomerRules.MaxYawRate * FRAME + 1e-5, "1 image : bornée")
 		local pose = from
 		for _ = 1, 180 do
 			pose = GroomerRules.TurnToward(pose, goal, FRAME)
 		end
 		True(angleBetween(pose, goal) < math.rad(0.5), "rejoint en 3 s")
 		local big = GroomerRules.TurnToward(from, goal, 10)
-		True(angleBetween(from, big) <= GroomerRules.MaxYawRate * GroomerRules.MaxStepSeconds + 1e-9, "pause : bornée")
+		True(angleBetween(from, big) <= GroomerRules.MaxYawRate * GroomerRules.MaxStepSeconds + 1e-5, "pause : bornée")
 		Equal(GroomerRules.TurnToward(from, goal, 0 / 0), from, "dt NaN : inchangé")
 		local fast = GroomerRules.TurnToward(from, goal, FRAME, GroomerRules.BoardYawRate)
-		True(angleBetween(from, fast) <= GroomerRules.BoardYawRate * FRAME + 1e-9, "vitesse de sortie du garage")
+		True(angleBetween(from, fast) <= GroomerRules.BoardYawRate * FRAME + 1e-5, "vitesse de sortie du garage")
 	end)
 
 	test(
