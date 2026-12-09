@@ -270,8 +270,3 @@ Pour le lot 4 : `LauncherEmber` = variante du même kit (recoloration laque roug
 - Lance-boules : la planche 182g montre un Épique **violet** ; la spécification (§16.5.6) et le nom (« en pin ») demandent **bois de pin, fer forgé, pierre violette** : l'Art a suivi la spécification. À trancher par le créateur si la planche doit primer (recoloration seule, sans nouvel envoi).
 - Pin's de 0,5 stud : lisible de près (vue très rapprochée de la planche), simple tache de couleur à 20 studs. Le chamois et le télésiège sont des silhouettes simplifiées (relief plat), pas des gravures fines.
 - Kit des sacs : la boîte d'import (`FinishImport`) contient les raquettes et le piolet ; le pivot des 3 sacs est donc le même (centre du kit), pas le centre de chaque sac : le repère `BodyBackAttachment` est juste pour les trois.
-
-## Choix du créateur (2026-12-09)
-- **LauncherPine est violet**, comme sur la planche 182g : le violet est la couleur de l'Épique.
-- Le corps (clé `Pine`) devient `Violet` 7B3FB0 en SmoothPlastic, et la pierre (clé `GemViolet`) devient `VioletLight` D2A8FF en Neon.
-- C'est une simple recoloration dans le script de finition, sans nouvel envoi. La planche Blender montre encore l'ancienne couleur bois.

@@ -140,10 +140,7 @@ local VARIANTS: { [string]: { Variant } } = {
 		{
 			name = "MET_Collection_LauncherPine",
 			drop = { "Noel" },
-			-- Épique = violet (planche 182g, choix du créateur du 2026-12-09) : corps violet, pierre plus claire.
 			keys = {
-				Pine = { key = "Violet", color = "7B3FB0", material = Enum.Material.SmoothPlastic },
-				GemViolet = { key = "VioletLight", color = "D2A8FF", material = Enum.Material.Neon },
 			},
 			attrs = { HoldAttach = "RightGripAttachment", HoldPose = "TwoHands", CollectionId = "LauncherPine", Rarity = "Epic", SlotType = "Hold" },
 			hosts = {
