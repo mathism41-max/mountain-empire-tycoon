@@ -1,5 +1,5 @@
 --!strict
--- CollectionV6.spec : catalogue v6 de la collection (DEC-097 points 20 à 26 ; ECONOMIE_BOUTIQUE_V2 §17) : 106 objets de coffre (30/24/18/16/12/6), 4 Limited, 3 objets secrets, 11 catégories, album à 17 pages, emplacements (annexe A), capacités (palier = rang, exceptions du point 15, échelle de la glisse), ordre figé de la sauvegarde ; profils de lancer génériques. Propriétaire : lead-luau-developer.
+-- CollectionV6.spec : catalogue de la collection, passé en v7 le 2026-12-09 (DEC-100, COFFRES_V7 §1.3 et §11 ; DEC-097 points 20 à 26) : 115 objets de coffre (28/18/25/21/15/8), 4 Limited, 3 objets secrets, 18 catégories, album à 24 pages, impacts sans capacité, potions au palier 0, emplacements (annexe A), capacités (palier = rang, exceptions du point 15, échelle de la glisse), ordre figé de la sauvegarde ; profils de lancer génériques. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -53,8 +53,8 @@ local function find(id: string): any
 end
 
 return function(test: TestKit.TestFn)
-	test("catalogue v6 : 30/24/18/16/12/6 objets de coffre et 4 Limited, chacun dans une seule rareté", function()
-		local want = { Common = 30, Rare = 24, Epic = 18, Legendary = 16, Mythic = 12, Divine = 6, Limited = 4 }
+	test("catalogue v7 : 28/18/25/21/15/8 objets de coffre et 4 Limited, chacun dans une seule rareté", function()
+		local want = { Common = 28, Rare = 18, Epic = 25, Legendary = 21, Mythic = 15, Divine = 8, Limited = 4 }
 		local counts: { [string]: number } = {}
 		local seen: { [string]: boolean } = {}
 		for _, entry in EconomyShop.Items do
@@ -66,7 +66,7 @@ return function(test: TestKit.TestFn)
 			Equal(counts[rarity] or 0, count, rarity)
 			Equal(EconomyShop.ItemsPerRarity[rarity], count, `ItemsPerRarity.{rarity}`)
 		end
-		Equal(#EconomyShop.Items, 110, "106 objets de coffre + 4 Limited")
+		Equal(#EconomyShop.Items, 119, "115 objets de coffre + 4 Limited")
 		Equal(#Catalog.Secrets, 3, "3 objets secrets")
 		for _, entry in Catalog.Secrets do
 			Nil(seen[entry.id], `{entry.id} : secret hors des objets de coffre`)
@@ -74,12 +74,15 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"catalogue v6 : noms des points 25 et 26 (Hermine, Couronne des cimes) ; lagopède moucheté retiré",
+		"catalogue v7 : Hermine gardée ; lagopède moucheté, tenues, pin's et masque du carnaval retirés (DEC-100)",
 		function()
 			True(find("PalStoat") ~= nil, "Hermine (PalStoat)")
 			Nil(find("PalPtarmiganGry"), "lagopède moucheté retiré (point 26)")
 			Nil(Catalog.Index.PalPtarmiganGry, "jamais dans l'ordre figé")
-			True(find("CrownRockCrystal") ~= nil, "Couronne des cimes (identifiant inchangé)")
+			Nil(find("CrownRockCrystal"), "Couronne des cimes retirée avec les tenues (v7)")
+			Nil(find("PinFlake"), "pin's retirés (v7)")
+			Nil(find("LtdCarnivalMask"), "masque du carnaval retiré, remplacé par le cadre éclipse")
+			True(find("LtdFrameEclipse") ~= nil, "cadre éclipse (Limited du carnaval)")
 			True(find("PalAuroraSpirit") ~= nil, "esprit de l'aurore (loup)")
 			True(
 				Catalog.SecretIds.SecretIceKey and Catalog.SecretIds.SecretLantern and Catalog.SecretIds.SecretSnowGlobe
@@ -87,20 +90,27 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("11 catégories, nombres par catégorie du §17.2", function()
-		Equal(#Chest.CategoryList, 11)
+	test("18 catégories, nombres par catégorie (COFFRES_V7 §1.3)", function()
+		Equal(#Chest.CategoryList, 18)
 		local want = {
 			Companion = 9,
-			Ride = 8,
-			Gadget = 13,
+			Ride = 9,
+			Gadget = 14,
 			Monument = 9,
-			Decor = 16,
+			Decor = 17,
 			Facade = 4,
-			Outfit = 18,
+			Impact = 4,
 			Effect = 8,
 			Emote = 9,
 			Title = 4,
-			Trinket = 8,
+			Trinket = 4,
+			Skin = 6,
+			Aura = 5,
+			Frame = 2,
+			RideSkin = 3,
+			Potion = 3,
+			Gear = 4,
+			Equipment = 1,
 		}
 		local counts: { [string]: number } = {}
 		for _, entry in EconomyShop.Items do
@@ -114,37 +124,41 @@ return function(test: TestKit.TestFn)
 		end
 		Nil(Chest.Categories.Sign, "« Enseignes » n'est plus une catégorie (façades)")
 		Nil(Chest.Categories.Skis, "« Skis » n'est plus une catégorie")
+		Nil(Chest.Categories.Outfit, "« Tenues » retirées (v7)")
 	end)
 
-	test("album : 17 pages ; les bits 0 à 10 et 12 inchangés ; la Config suit l'ordre figé", function()
-		Equal(Shop.AlbumPageCount, 17)
-		local kept = {
-			"r:Common",
-			"r:Rare",
-			"r:Epic",
-			"r:Legendary",
-			"r:Mythic",
-			"r:Divine",
-			"c:Decor",
-			"c:Facade",
-			"c:Outfit",
-			"c:Ride",
-			"c:Effect",
-		}
-		for index, key in kept do
-			Equal(Shop.AlbumOrder[index], key, `page {index} (bit {index - 1})`)
+	test(
+		"album : 24 pages ; bit 8 « Impacts » (remis à 0 par la migration v23) ; la Config suit l'ordre figé",
+		function()
+			Equal(Shop.AlbumPageCount, 24)
+			local kept = {
+				"r:Common",
+				"r:Rare",
+				"r:Epic",
+				"r:Legendary",
+				"r:Mythic",
+				"r:Divine",
+				"c:Decor",
+				"c:Facade",
+				"c:Impact",
+				"c:Ride",
+				"c:Effect",
+			}
+			for index, key in kept do
+				Equal(Shop.AlbumOrder[index], key, `page {index} (bit {index - 1})`)
+			end
+			Equal(Shop.AlbumOrder[13], "c:Gadget", "Objets à utiliser : bit 12 inchangé")
+			Equal(#EconomyShop.Album, Shop.AlbumPageCount)
+			for index, albumPage in EconomyShop.Album do
+				Equal(Shop.AlbumPageKey(albumPage), Shop.AlbumOrder[index], `Config/EconomyShop.Album[{index}]`)
+				Nil((albumPage :: any).cents, "aucun argent dans l'album")
+			end
+			for index, category in Chest.CategoryList do
+				Equal(Shop.AlbumOrder[6 + index], `c:{category}`, "pages de catégorie dans l'ordre de CategoryList")
+			end
+			True(LiveSave.AlbumBitsMax >= 2 ^ 24 - 1, "format : 30 pages au plus")
 		end
-		Equal(Shop.AlbumOrder[13], "c:Gadget", "Objets à utiliser : bit 12 inchangé")
-		Equal(#EconomyShop.Album, Shop.AlbumPageCount)
-		for index, albumPage in EconomyShop.Album do
-			Equal(Shop.AlbumPageKey(albumPage), Shop.AlbumOrder[index], `Config/EconomyShop.Album[{index}]`)
-			Nil((albumPage :: any).cents, "aucun argent dans l'album")
-		end
-		for index, category in Chest.CategoryList do
-			Equal(Shop.AlbumOrder[6 + index], `c:{category}`, "pages de catégorie dans l'ordre de CategoryList")
-		end
-		True(LiveSave.AlbumBitsMax >= 2 ^ 17 - 1, "format : 30 pages au plus")
-	end)
+	)
 
 	test("emplacements (annexe A) : décor, façade et monument sur un type admis à leur rareté", function()
 		for _, entry in EconomyShop.Items do
@@ -165,39 +179,53 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("capacités (point 20) : palier = rang d'Épique à Divine ; Commun et Rare sans, sauf point 15", function()
-		local tier0: { [string]: boolean } = {}
-		for _, entry in EconomyShop.Items do
-			local rank = RANK[entry.rarity]
-			local capability = entry.capability
-			if entry.rarity == "Limited" then
-				assert(capability, `{entry.id} : Limited avec capacité`)
-				True(capability.tier >= 2, `{entry.id} : niveau Légendaire au moins`)
-			elseif rank >= RANK.Epic then
-				assert(capability, `{entry.id} : capacité obligatoire`)
-				Equal(capability.tier, rank - 2, `{entry.id} : palier`)
-			elseif capability ~= nil then
-				Equal(capability.tier, 0, `{entry.id} : exception du point 15 au palier 0`)
-				tier0[entry.id] = true
+	test(
+		"capacités (point 20) : palier = rang d'Épique à Divine ; Commun et Rare sans, sauf point 15 et potions ; impacts sans",
+		function()
+			local tier0: { [string]: boolean } = {}
+			for _, entry in EconomyShop.Items do
+				local rank = RANK[entry.rarity]
+				local capability = entry.capability
+				if Chest.NoCapabilityCategories[entry.category] then
+					Nil(capability, `{entry.id} : impact sans capacité`)
+				elseif entry.rarity == "Limited" then
+					assert(capability, `{entry.id} : Limited avec capacité`)
+					True(capability.tier >= 2, `{entry.id} : niveau Légendaire au moins`)
+				elseif rank >= RANK.Epic then
+					assert(capability, `{entry.id} : capacité obligatoire`)
+					Equal(capability.tier, rank - 2, `{entry.id} : palier`)
+				elseif capability ~= nil then
+					Equal(capability.tier, 0, `{entry.id} : exception du point 15 au palier 0`)
+					tier0[entry.id] = true
+				end
+				if capability then
+					True(Chest.Capabilities[capability.kind] == true, `{entry.id} : genre {capability.kind}`)
+				end
 			end
-			if capability then
-				True(Chest.Capabilities[capability.kind] == true, `{entry.id} : genre {capability.kind}`)
+			local exceptions = {
+				"PalPtarmigan",
+				"PalStoat",
+				"PalMarmot",
+				"PalMarmotBeanie",
+				"RideSledWood",
+				"RideSledRed",
+				"PotionLuckCocoa",
+				"PotionSpeed",
+			}
+			local count = 0
+			for _ in tier0 do
+				count += 1
+			end
+			Equal(count, #exceptions, "exactement les exceptions du point 15 et les 2 potions Commun / Rare")
+			for _, id in exceptions do
+				True(tier0[id] == true, id)
+			end
+			for _, entry in Catalog.Secrets do
+				assert(entry.capability, entry.id)
+				True(entry.capability.tier >= 2, `{entry.id} : secret au niveau Divine au moins`)
 			end
 		end
-		local exceptions = { "PalPtarmigan", "PalStoat", "PalMarmot", "PalMarmotBeanie", "RideSledWood", "RideSledRed" }
-		local count = 0
-		for _ in tier0 do
-			count += 1
-		end
-		Equal(count, #exceptions, "exactement les exceptions du point 15")
-		for _, id in exceptions do
-			True(tier0[id] == true, id)
-		end
-		for _, entry in Catalog.Secrets do
-			assert(entry.capability, entry.id)
-			True(entry.capability.tier >= 2, `{entry.id} : secret au niveau Divine au moins`)
-		end
-	end)
+	)
 
 	test(
 		"échelle de la glisse (point 15) : +5/+10/+15/+20/+25 %, Passager et Grimpe, sous le plafond de +50 %",
@@ -220,24 +248,28 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("objets à utiliser : un usage chacun (Instant ou En main), les 5 lance-boules en main", function()
-		local gadgets = 0
-		for _, entry in EconomyShop.Items do
-			if entry.category == "Gadget" then
-				if entry.rarity ~= "Limited" then
-					gadgets += 1
+	test(
+		"objets du sac (Gadget, Gear, Potion) : un usage chacun, les lance-boules en main, potions consommables",
+		function()
+			local gadgets = 0
+			for _, entry in EconomyShop.Items do
+				if Chest.BagCategories[entry.category] then
+					if entry.category == "Gadget" and entry.rarity ~= "Limited" then
+						gadgets += 1
+					end
+					True(Chest.UseKinds[entry.use :: string] == true, `{entry.id} : usage`)
+					Equal(entry.use == "Consumable", entry.category == "Potion", `{entry.id} : Consumable = potion`)
+					Nil(entry.equip, `{entry.id} : pas d'équipement`)
+					if string.sub(entry.id, 1, 8) == "Launcher" then
+						Equal(entry.use, "Hold", `{entry.id} : en main`)
+					end
+				else
+					Nil(entry.use, `{entry.id} : pas d'usage`)
 				end
-				True(Chest.UseKinds[entry.use :: string] == true, `{entry.id} : usage`)
-				Nil(entry.equip, `{entry.id} : pas d'équipement`)
-				if string.sub(entry.id, 1, 8) == "Launcher" then
-					Equal(entry.use, "Hold", `{entry.id} : en main`)
-				end
-			else
-				Nil(entry.use, `{entry.id} : pas d'usage`)
 			end
+			Equal(gadgets, 14, "14 objets à utiliser (v7)")
 		end
-		Equal(gadgets, 13, "13 objets à utiliser (point 17)")
-	end)
+	)
 
 	test("ordre figé : complet, unique, identifiants courts, dans le format (256 places)", function()
 		True(#Catalog.Order <= Limits.SchemaMaxCatalog, "256 places au plus")
@@ -255,11 +287,12 @@ return function(test: TestKit.TestFn)
 		for _, entry in Catalog.Secrets do
 			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)
 		end
-		-- Places gelées (sauvegarde) : quelques repères qui ne doivent JAMAIS bouger.
+		-- Places gelées (sauvegarde v23) : repères qui ne bougent plus (ordre refait UNE fois en v7, Utilities/CatalogRemap).
 		Equal(Catalog.Order[1], "PalPtarmigan")
 		Equal(Catalog.Order[2], "PalStoat")
-		Equal(Catalog.Order[106], "LauncherAurora")
-		Equal(Catalog.Order[113], "SecretIceKey")
+		Equal(Catalog.Order[112], "LauncherAurora")
+		Equal(Catalog.Order[122], "SecretIceKey")
+		Equal(#Catalog.Order, 122)
 	end)
 
 	test("LiveChecks.Catalog : la Config réelle passe ; chaque règle refuse une fiche fautive", function()
@@ -280,7 +313,7 @@ return function(test: TestKit.TestFn)
 		True(
 			has(
 				broken(function(c)
-					at(c, "HatFur").capability = nil
+					at(c, "AuraFlurry").capability = nil
 				end),
 				"capacité obligatoire"
 			),
@@ -289,7 +322,7 @@ return function(test: TestKit.TestFn)
 		True(
 			has(
 				broken(function(c)
-					at(c, "BeaniePompom").capability = { kind = "ClearView", tier = 0 }
+					at(c, "TrailFlakes").capability = { kind = "ClearView", tier = 0 }
 				end),
 				"exceptions du point 15"
 			),
@@ -350,7 +383,7 @@ return function(test: TestKit.TestFn)
 				end),
 				"ordre figé"
 			),
-			"objet absent de l'ordre figé (et 31 Communs)"
+			"objet absent de l'ordre figé (et 29 Communs)"
 		)
 		True(
 			has(
@@ -362,6 +395,52 @@ return function(test: TestKit.TestFn)
 			"objet à utiliser sans usage"
 		)
 	end)
+
+	test(
+		"v7 : impact avec capacité, capacité d'argent hors radio / affiche et potion Épique au palier 0 refusés",
+		function()
+			local function broken(mutate: (any) -> ()): { string }
+				local c = thaw(EconomyShop)
+				mutate(c)
+				return LiveChecks.Catalog(c)
+			end
+			local function at(c: any, id: string): any
+				for _, entry in c.Items do
+					if entry.id == id then
+						return entry
+					end
+				end
+				error(id)
+			end
+			True(
+				has(
+					broken(function(c)
+						at(c, "ImpactPof").capability = { kind = "ClearView", tier = 0 }
+					end),
+					"impact"
+				),
+				"impact avec capacité"
+			)
+			True(
+				has(
+					broken(function(c)
+						at(c, "AuraFlurry").capability = { kind = "ClientSpend", tier = 1, effectPct = 10 }
+					end),
+					"argent"
+				),
+				"capacité d'argent sur une aura"
+			)
+			True(
+				has(
+					broken(function(c)
+						at(c, "PosterAdvert").capability.tier = 0
+					end),
+					"palier"
+				),
+				"affiche (Épique) au palier 0"
+			)
+		end
+	)
 
 	test("profils de lancer génériques : main, lanceur, rafale ; aucun objet du catalogue ni rareté", function()
 		local count = 0

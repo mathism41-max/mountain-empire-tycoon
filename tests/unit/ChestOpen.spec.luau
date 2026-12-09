@@ -126,7 +126,7 @@ return function(test: TestKit.TestFn)
 			for _, result in batch.results do
 				local other = result.id ~= "GadgetThermos" and result.id ~= "GadgetShovel"
 				if not checked and result.category == "Gadget" and not result.duplicate and other then
-					Equal(result.bagFull, true, "4 places pleines sans sac de guide : la 5e est fermée")
+					Equal(result.bagFull, true, "4 places pleines sans train de luges (v7) : la 5e est fermée")
 					checked = true
 				end
 			end

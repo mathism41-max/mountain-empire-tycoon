@@ -73,11 +73,11 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("capacités actives : objets possédés et équipés, aucune en course", function()
-		local owned = { PalFoxGold = true, PackGuide = true, SkisGoldLeaf = true }
-		local equip = { Companion = "PalFoxGold", Back = "PackGuide", Ride = "SkisGoldLeaf", Head = "LampCrown" }
+		local owned = { PalFoxGold = true, AuraFlurry = true, SkisGoldLeaf = true }
+		local equip = { Companion = "PalFoxGold", Aura = "AuraFlurry", Ride = "SkisGoldLeaf", Title = "LampCrown" }
 		local active = CapabilityRules.Active(equip, owned, false)
 		True(active.SecretScent ~= nil, "renard doré")
-		True(active.BagSlot ~= nil, "sac de guide")
+		True(active.WalkSpeed ~= nil, "aura de bourrasque (v7)")
 		True(active.RideSpeed ~= nil, "skis")
 		local count = 0
 		for _ in active do

@@ -34,7 +34,7 @@ local EXPECTED_SPECS = {
 	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
 	"ChestOpen.spec", -- 2026-12-09 : ouverture de 1 à 10 coffres gagnés (réserve, plafond des éclats, sac, historique, ChestOpenKind)
 	"CollectionSave.spec", -- 2026-12-09 : format compact de la collection v6 (bits, migration, décodage défensif)
-	"CollectionV6.spec", -- 2026-12-09 : catalogue v6 (106 + 4 + 3 objets), capacités, album à 17 pages, tirage, sauvegarde compacte
+	"CollectionV6.spec", -- 2026-12-09 : catalogue v7 (115 + 4 + 3 objets, 18 catégories), capacités, album à 24 pages, impacts, potions
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
