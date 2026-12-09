@@ -1,0 +1,38 @@
+{
+ "name": "MET_Collection_LauncherKit",
+ "triangles": 1756,
+ "parts": {
+  "MET_Collection_LauncherKit_Anchor": 8,
+  "MET_Collection_LauncherKit_Forged": 552,
+  "MET_Collection_LauncherKit_GemViolet": 128,
+  "MET_Collection_LauncherKit_Iron": 292,
+  "MET_Collection_LauncherKit_Noel_Crystal": 48,
+  "MET_Collection_LauncherKit_Noel_Fabric": 244,
+  "MET_Collection_LauncherKit_Noel_Holly": 180,
+  "MET_Collection_LauncherKit_Pine": 304
+ },
+ "size_studio": [
+  0.85,
+  1.69,
+  3.27
+ ],
+ "markers": {
+  "Grip": [
+   0.012,
+   0.4,
+   0.37
+  ],
+  "SupportGrip": [
+   0.012,
+   0.48,
+   -0.81
+  ],
+  "Muzzle": [
+   0.012,
+   1.05,
+   -1.675
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

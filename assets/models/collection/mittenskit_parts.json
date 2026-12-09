@@ -1,0 +1,32 @@
+{
+ "name": "MET_Collection_MittensKit",
+ "triangles": 1464,
+ "parts": {
+  "MET_Collection_MittensKit_Anchor": 8,
+  "MET_Collection_MittensKit_LeftFur_Fur": 192,
+  "MET_Collection_MittensKit_LeftKnit_FabricCream": 300,
+  "MET_Collection_MittensKit_Left_WoolRed": 236,
+  "MET_Collection_MittensKit_RightFur_Fur": 192,
+  "MET_Collection_MittensKit_RightKnit_FabricCream": 300,
+  "MET_Collection_MittensKit_Right_WoolRed": 236
+ },
+ "size_studio": [
+  4.69,
+  1.44,
+  1.76
+ ],
+ "markers": {
+  "RightGripAttachment": [
+   1.5,
+   0.45,
+   0.0
+  ],
+  "LeftGripAttachment": [
+   -1.5,
+   0.45,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

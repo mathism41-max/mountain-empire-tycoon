@@ -22,10 +22,10 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 | 14 | `CafeAwnStripe` | Café à l'auvent rayé | Façade | Commun | Facade | existe déjà | `assets/models/kit_village/awning_8.fbx`, `MET_KitV_Awning_8` (importé) : pose et couleurs des rayures à régler sur le café. |
 | 15 | `RestoChalet` | Restaurant à la fresque | Façade | Commun | Facade | à adapter | Depuis `assets/models/catalog/facade_restochalet.fbx` (Légendaire v5), fresque peinte sans or. **Lot 1 livré** : `assets/models/collection/restochalet.fbx` (exécuté localement, non importé). |
 | 16 | `InnGoldSign` | Auberge à l'enseigne | Façade | Commun | Facade | à adapter | Depuis `assets/models/catalog/facade_inngoldsign.fbx` (Légendaire v5), enseigne de bois sur potence de fer. **Lot 1 livré** : `assets/models/collection/inngoldsign.fbx` (exécuté localement, non importé). |
-| 17 | `PinFlake` | Pin's flocon | Pin's | Commun | Badge | à modéliser | Un seul maillage de pin's (disque émaillé, environ 100 triangles) partagé par les 4 pin's + 1 image par motif. |
-| 18 | `PinChamois` | Pin's chamois | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake + image. |
-| 19 | `PinChairlift` | Pin's du télésiège d'Émile | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake + image (télésiège d'Émile, sans marque). |
-| 20 | `PinEdelweiss` | Pin's edelweiss | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake + image. |
+| 17 | `PinFlake` | Pin's flocon | Pin's | Commun | Badge | à modéliser | Un seul maillage de pin's partagé par les 4 pin's ; motif **en relief**, aucune image. **Lot 3 livré** : kit `assets/models/collection/pinkit.fbx` → `MET_Collection_PinFlake` (318 triangles) (exécuté localement, non importé). |
+| 18 | `PinChamois` | Pin's chamois | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake, chamois en relief. **Lot 3 livré** : kit `pinkit.fbx` → `MET_Collection_PinChamois` (258 triangles) (exécuté localement, non importé). |
+| 19 | `PinChairlift` | Pin's du télésiège d'Émile | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake, télésiège d'Émile en relief, sans marque. **Lot 3 livré** : kit `pinkit.fbx` → `MET_Collection_PinChairlift` (246 triangles) (exécuté localement, non importé). |
+| 20 | `PinEdelweiss` | Pin's edelweiss | Pin's | Commun | Badge | à modéliser | Même maillage que PinFlake, edelweiss en relief. **Lot 3 livré** : kit `pinkit.fbx` → `MET_Collection_PinEdelweiss` (322 triangles) (exécuté localement, non importé). |
 | 21 | `StickerPeak` | Autocollant « Sommet » | Autocollant | Commun | Badge | pas de modèle | Image seule (Decal posé sur le badge ou le sac). |
 | 22 | `StickerGroomer` | Autocollant « Dameuse » | Autocollant | Commun | Badge | pas de modèle | Image seule, dameuse sans marque. |
 | 23 | `StickerCocoa` | Autocollant « Chocolat chaud » | Autocollant | Commun | Badge | pas de modèle | Image seule. |
@@ -45,8 +45,8 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 | 37 | `BeanieEarflap` | Bonnet à oreillettes | Tenue | Rare | Head | à modéliser | Bonnet à oreillettes et cordons (laine). |
 | 38 | `ScarfStripe` | Écharpe rayée | Tenue | Rare | Neck | existe déjà | `assets/models/catalog/acc_scarfstripe.fbx` (1,66 × 0,45 × 1,78), **non importé**. |
 | 39 | `ScarfTartan` | Écharpe écossaise | Tenue | Rare | Neck | à adapter | Maillage de ScarfStripe + image tartan (motif inventé). |
-| 40 | `MittensKnit` | Moufles à flocon | Tenue | Rare | Hands | à modéliser | Paire de moufles (2 accessoires de main), laine avec flocon en image. |
-| 41 | `MittensLeather` | Moufles de cuir fourrées | Tenue | Rare | Hands | à adapter | Depuis MittensKnit une fois modélisées : matière cuir + revers de fourrure. |
+| 40 | `MittensKnit` | Moufles à flocon | Tenue | Rare | Hands | à modéliser | Paire de moufles (2 accessoires de main), laine avec flocon **en relief** (aucune image). **Lot 3 livré** : kit `assets/models/collection/mittenskit.fbx` → `MET_Collection_MittensKnit` (1 072 triangles) (exécuté localement, non importé). |
+| 41 | `MittensLeather` | Moufles de cuir fourrées | Tenue | Rare | Hands | à adapter | Depuis MittensKnit : matière cuir + revers de fourrure. **Lot 3 livré** : kit `mittenskit.fbx` → `MET_Collection_MittensLeather` (856 triangles) (exécuté localement, non importé). |
 | 42 | `GogglesRetro` | Lunettes de glacier | Tenue | Rare | Face | à modéliser | Lunettes de glacier (verres ronds, œillères de cuir). |
 | 43 | `GogglesAmber` | Lunettes ambrées | Tenue | Rare | Face | à adapter | `assets/models/characters/char_goggles.fbx` : verres ambrés. |
 | 44 | `TrailFlakes` | Traîne de flocons | Effet | Rare | Effect | pas de modèle | Particules. |
@@ -65,16 +65,16 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 | 57 | `RideBoardPine` | Snowboard de pin | Glisse | Épique | Ride | existe déjà | `assets/models/glisse/snowboard_a.fbx`, `MET_Glisse_Snowboard_A` (importé, v378). |
 | 58 | `RideBoardCarved` | Snowboard gravé | Glisse | Épique | Ride | à adapter | `snowboard_a.fbx` + image gravée sur le dessus. |
 | 59 | `HatFur` | Chapka | Tenue | Épique | Head | existe déjà | `assets/models/catalog/acc_hatfur.fbx`, `MET_Acc_HatFur` (importé, v358). |
-| 60 | `PackGuide` | Sac de guide | Tenue | Épique | Back | à modéliser | Un sac à dos commun aux 3 sacs + corde de guide. |
-| 61 | `PackSnowshoe` | Sac aux raquettes | Tenue | Épique | Back | à modéliser | Sac commun + paire de raquettes. |
-| 62 | `PackIceAxe` | Sac au piolet | Tenue | Épique | Back | à modéliser | Sac commun + piolet. |
+| 60 | `PackGuide` | Sac de guide | Tenue | Épique | Back | à modéliser | Un sac à dos commun aux 3 sacs + corde de guide. **Lot 3 livré** : kit `assets/models/collection/packkit.fbx` → `MET_Collection_PackGuide` (1 048 triangles) (exécuté localement, non importé). |
+| 61 | `PackSnowshoe` | Sac aux raquettes | Tenue | Épique | Back | à modéliser | Sac commun + paire de raquettes. **Lot 3 livré** : kit `packkit.fbx` → `MET_Collection_PackSnowshoe` (1 196 triangles) (exécuté localement, non importé). |
+| 62 | `PackIceAxe` | Sac au piolet | Tenue | Épique | Back | à modéliser | Sac commun + piolet. **Lot 3 livré** : kit `packkit.fbx` → `MET_Collection_PackIceAxe` (766 triangles) (exécuté localement, non importé). |
 | 63 | `SprayIce` | Gerbe de glace | Effet | Épique | Effect | pas de modèle | Particules. |
 | 64 | `SprayStars` | Gerbe d'étoiles | Effet | Épique | Effect | pas de modèle | Particules. |
 | 65 | `EmoteCocoa` | Chocolat partagé | Émote | Épique | Emote | pas de modèle | Animation ; la tasse peut reprendre une tasse des kits existants. |
 | 66 | `EmoteSnowman` | Bonhomme express | Émote | Épique | Emote | pas de modèle | Animation ; le repère posé peut reprendre `assets/models/decor/snowman.fbx`. |
 | 67 | `GadgetCamera` | Appareil photo | Gadget | Épique | Instant | à adapter | `assets/models/tree/photo_tripod.fbx`, `MET_Tree_PhotoTripod` (importé, v324) : appareil seul, tenu en main. |
 | 68 | `GadgetCowbell` | Clarine | Gadget | Épique | Instant | à adapter | `assets/models/kit_shop/cowbells_8.fbx`, `MET_KitShop_CowBells_8` (importé, v340) : une seule clarine avec sa courroie. |
-| 69 | `LauncherPine` | Lance-boules en pin | Gadget | Épique | Hold | à modéliser | Lance-boules en pin : maillage de base des 5 lance-boules (3 matières). |
+| 69 | `LauncherPine` | Lance-boules en pin | Gadget | Épique | Hold | à modéliser | Lance-boules en pin : maillage de base des 5 lance-boules (4 matières : pin, fer, fer forgé, pierre). **Lot 3 livré** : kit `assets/models/collection/launcherkit.fbx` → `MET_Collection_LauncherPine` (1 276 triangles) (exécuté localement, non importé). |
 | 70 | `IglooLantern` | Igloo aux lanternes | Décor | Épique | Igloo | à adapter | `assets/models/decor/garden_igloo_a.fbx`, `MET_Decor_GardenIgloo_A` (importé, v384, 7,69 × 5,9 × 10,06) + lanternes, lueur Neon, aucune PointLight. **Lot 2 livré** : `assets/models/collection/igloolantern.fbx` (exécuté localement, non importé). |
 | 71 | `IglooForged` | Igloo à la porte forgée | Décor | Épique | Igloo | à adapter | `garden_igloo_a.fbx` + porte en fer forgé. **Lot 2 livré** : `assets/models/collection/iglooforged.fbx` (exécuté localement, non importé). |
 | 72 | `BigFirLantern` | Grand sapin aux lanternes | Décor | Épique | BigFir | à adapter | Silhouette de BigFirWool (lot 1) + lanternes de fer, lueur Neon. **Lot 2 livré** : `assets/models/collection/bigfirlantern.fbx` (exécuté localement, non importé). |
@@ -93,7 +93,7 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 | 85 | `TitleKeeper` | « Gardien de la vallée » | Titre | Légendaire | Title | pas de modèle | Texte. |
 | 86 | `GadgetSkyLantern` | Lanterne volante | Gadget | Légendaire | Instant | à modéliser | Lanterne volante de papier (lueur Neon). |
 | 87 | `HornGold` | Cor des Alpes doré | Gadget | Légendaire | Instant | à modéliser | Cor des Alpes (long tube bois, pavillon et bagues d'or). |
-| 88 | `LauncherGold` | Lance-boules doré | Gadget | Légendaire | Hold | à adapter | Depuis LauncherPine : matières or et laiton. |
+| 88 | `LauncherGold` | Lance-boules doré | Gadget | Légendaire | Hold | à adapter | Depuis LauncherPine : matières or et laiton (recoloration du kit, aucun nouvel envoi). **Lot 3 livré** : kit `launcherkit.fbx` → `MET_Collection_LauncherGold` (1 276 triangles) (exécuté localement, non importé). |
 | 89 | `PalChamoisEmber` | Chamois de braise | Compagnon | Mythique | Companion | existe déjà | `assets/models/companions/ember_chamois.fbx`, `MET_Assets.Companions` (importé, v378). |
 | 90 | `RideDogSled` | Traîneau à chiens | Glisse | Mythique | Ride | existe déjà | `assets/models/glisse/dogsled_a.fbx`, `MET_Glisse_DogSled_A` (importé, v378). |
 | 91 | `Montgolfiere` | Montgolfière captive | Monument | Mythique | Monument | à modéliser | Montgolfière captive (enveloppe, nacelle, amarres). |
@@ -105,14 +105,14 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 | 97 | `LandEmber` | Réception de braises | Effet | Mythique | Effect | pas de modèle | Particules. |
 | 98 | `GadgetTorch` | Torche des flambeaux | Gadget | Mythique | Hold | à adapter | `assets/models/kit_slope/torch_a.fbx`, `MET_KitSlope_Torch_A` (1,84 × 7,3 × 1,84) raccourcie à une torche tenue (environ 3 studs). |
 | 99 | `GadgetCompass` | Boussole des sommets | Gadget | Mythique | Instant | à modéliser | Boussole de laiton. |
-| 100 | `LauncherEmber` | Lance-boules de braise | Gadget | Mythique | Hold | à adapter | Depuis LauncherPine : matières braise. |
+| 100 | `LauncherEmber` | Lance-boules de braise | Gadget | Mythique | Hold | à adapter | Depuis LauncherPine : matières braise. Lot 4 : variante du kit `launcherkit.fbx` (recoloration, aucun nouvel envoi). |
 | 101 | `PalAuroraSpirit` | Esprit de l'aurore | Compagnon | Divin | Companion | existe déjà | `assets/models/companions/aurora_wolf.fbx`, `MET_Assets.Companions` (importé, v378). |
 | 102 | `SnowmobileAurora` | Motoneige de l'aurore | Glisse | Divin | Ride | à adapter | `assets/models/vehicles/snowmobile.fbx`, `MET_Vehicle_Snowmobile` (importé, v370) : carénage aux couleurs de l'aurore. |
 | 103 | `AuroraSpire` | Flèche de l'aurore | Monument | Divin | Monument | à modéliser | Flèche de l'aurore. |
 | 104 | `CapeAurora` | Cape de l'aurore | Tenue | Divin | Back | à modéliser | Cape (maillage souple, une matière). |
 | 105 | `GadgetAuroraWand` | Baguette d'aurore | Gadget | Divin | Instant | à modéliser | Baguette d'aurore. |
-| 106 | `LauncherAurora` | Lance-boules de l'aurore | Gadget | Divin | Hold | à adapter | Depuis LauncherPine : matières aurore. |
-| 107 | `LtdNoelLauncher` | Lance-boules de la nuit de Noël | Gadget | Limited | Hold | à adapter | Depuis LauncherPine : rouge et vert de Noël. |
+| 106 | `LauncherAurora` | Lance-boules de l'aurore | Gadget | Divin | Hold | à adapter | Depuis LauncherPine : matières aurore. Lot 4 : ailes, auréole et pièce `_Aurora` en plus (nouveau groupe du kit). |
+| 107 | `LtdNoelLauncher` | Lance-boules de la nuit de Noël | Gadget | Limited | Hold | à adapter | Depuis LauncherPine : fer noirci irisé, étoile de cristal, houx rouge et vert. **Lot 3 livré** : kit `launcherkit.fbx` (groupe `Noel`) → `MET_Collection_LtdNoelLauncher` (1 748 triangles) (exécuté localement, non importé). |
 | 108 | `LtdNoelSleigh` | Traîneau de la nuit de Noël | Monument | Limited | Monument | à modéliser | Traîneau de la nuit de Noël (4 places). **Lot 2 livré** : `assets/models/collection/ltdnoelsleigh.fbx` (exécuté localement, non importé). |
 | 109 | `LtdCarnivalMask` | Masque du carnaval | Tenue | Limited | Face | à modéliser | Masque du carnaval. |
 | 110 | `LtdCarnivalFloat` | Char du carnaval | Monument | Limited | Monument | à modéliser | Char du carnaval (4 places). |
@@ -122,13 +122,13 @@ Statuts : **existe déjà** (chemin dans `assets/` ou nom dans `MET_Assets`) ; *
 
 ## Totaux par statut
 
-| Statut | Objets | Dont livrés au lot 1 | Reste à faire |
-|---|---|---|---|
-| existe déjà | 21 | 0 | — |
-| à adapter | 29 | 6 | 23 |
-| à modéliser | 38 | 6 | 32 |
-| pas de modèle | 25 | 0 | — |
-| **Total** | **113** | **12** | **55** |
+| Statut | Objets | Livrés au lot 1 | Livrés au lot 2 | Livrés au lot 3 | Reste à faire |
+|---|---|---|---|---|---|
+| existe déjà | 21 | 0 | 0 | 0 | — |
+| à adapter | 29 | 6 | 5 | 3 | 15 |
+| à modéliser | 38 | 6 | 4 | 9 | 19 |
+| pas de modèle | 25 | 0 | 0 | 0 | — |
+| **Total** | **113** | **12** | **9** | **12** | **34** |
 
 Parmi les « existe déjà », 8 ne sont pas encore importés : `FirRibbon`, `BeaniePompom`, `ScarfStripe`, `SkisGoldLeaf`, `SkisIvoryGold`, `FirGoldStar`, `CoatLoden`, `HatTyrol`.
 
@@ -143,6 +143,8 @@ Parmi les « existe déjà », 8 ne sont pas encore importés : `FirRibbon`, `Be
 3. **Le reste** (36) : `PalMarmotBeanie` (à adapter), `RideSledRed` (à adapter), `BeanieNordic` (à adapter), `BeanieEarflap` (à modéliser), `ScarfTartan` (à adapter), `MittensKnit` (à modéliser), `MittensLeather` (à adapter), `GogglesRetro` (à modéliser), `GogglesAmber` (à adapter), `GadgetThermos` (à adapter), `GadgetShovel` (à modéliser), `PalOwlLantern` (à adapter), `RideBoardCarved` (à adapter), `PackGuide` (à modéliser), `PackSnowshoe` (à modéliser), `PackIceAxe` (à modéliser), `GadgetCamera` (à adapter), `GadgetCowbell` (à adapter), `LauncherPine` (à modéliser), `GadgetSkyLantern` (à modéliser), `HornGold` (à modéliser), `LauncherGold` (à adapter), `CrownRockCrystal` (à modéliser), `BootsEmber` (à modéliser), `GadgetTorch` (à adapter), `GadgetCompass` (à modéliser), `LauncherEmber` (à adapter), `SnowmobileAurora` (à adapter), `CapeAurora` (à modéliser), `GadgetAuroraWand` (à modéliser), `LauncherAurora` (à adapter), `LtdNoelLauncher` (à adapter), `LtdCarnivalMask` (à modéliser), `SecretLantern` (à adapter), `SecretSnowGlobe` (à modéliser), `SecretIceKey` (à modéliser).
    - Ordre conseillé : maillages de base partagés d'abord (LauncherPine pour les 5 lance-boules, sac commun pour les 3 sacs, MittensKnit pour les 2 paires de moufles), puis les variantes par recoloration ou image.
    - Date : LtdNoelLauncher dépend de LauncherPine ; les deux sont à livrer avant le 25 décembre, avec LtdNoelSleigh.
+   - **Lot 3 (2026-12-09, livré, exécuté localement)** : 12 objets en **4 kits** (`launcherkit.fbx`, `packkit.fbx`, `mittenskit.fbx`, `pinkit.fbx`) : LauncherPine, LtdNoelLauncher, LauncherGold ; PackGuide, PackSnowshoe, PackIceAxe ; MittensKnit, MittensLeather ; PinFlake, PinChamois, PinChairlift, PinEdelweiss. La finition `tools/blender/finish_collection_lot3_studio.luau` clone chaque kit en objets de la collection (mêmes MeshId). Fiche `docs/reports/import-collection-lot3-2026-12-09.md`. Aucune image nouvelle.
+   - **Lot 4 proposé** : LauncherEmber (variante du kit, recoloration), LauncherAurora (ailes et pièce `_Aurora` : groupe en plus), puis l'ordre du reste (PalMarmotBeanie, RideSledRed, BeanieNordic, BeanieEarflap, ScarfTartan, GogglesRetro, GogglesAmber, GadgetThermos, GadgetShovel…) et les monuments Mythiques (Montgolfiere, BrazierSummit, ForgeEmber, SnowWheel).
 
 ## Limites
 
