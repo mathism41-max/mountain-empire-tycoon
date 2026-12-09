@@ -936,3 +936,9 @@ La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en enti
 2. **Fréquence.** Un soir violet sur 6.
 3. **Annonce.** Le soir violet est annoncé une minute avant (« Le ciel rosit… »).
 4. **Album.** Ajout d'un souvenir dans l'album, par exemple « Vu 10 soirs violets ». Il est cosmétique.
+
+### COFFRES_V7 : 2e dameuse avec Lina (créateur, 2026-12-09 17:43 UTC)
+- **Sans Lina** (pass « Plus de place » pas encore obtenu) : le joueur dame lui-même toutes ses pistes, 1, 2 ou 3, pour qu'elles soient à 100 %.
+- **Avec Lina** : elle sort avec le joueur, à 80 % de sa vitesse, et dame les autres pistes. Le joueur n'en fait plus qu'une.
+- **Bouton « Lina dame tout »** : quand le joueur ne veut plus damer, Lina dame toute seule toutes les pistes. Le joueur peut toujours reprendre la main et damer lui-même.
+- **À faire** : l'économie re-simule le cas « Lina seule » (à 80 % de la vitesse, l'arrêt des remontées dure plus longtemps), puis le Lead le branche après la v7.
