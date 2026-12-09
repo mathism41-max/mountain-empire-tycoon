@@ -1048,3 +1048,9 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
   - Il n'apparaît qu'une fois par notion.
   - Rien n'est invasif.
 - **Le scénario seconde par seconde** est dans `docs/reports/point-tuto-scenario-2026-12-09.md`. Il est montré au créateur avant tout code.
+- **Validé par le créateur le 2026-12-09 à 19:52, heure de Mathis** : le scénario de `point-tuto-scenario-2026-12-09.md`, c'est-à-dire :
+  - le projecteur ;
+  - le téléski relancé en cubes vers 50 s ;
+  - la grande réparation vers 9 min, avec la cinématique de 21 s.
+
+  Les points de la 2e réponse du consultant y sont intégrés (§6). Le code est prévu du 10 au 12/12, en commençant par l'économie.
