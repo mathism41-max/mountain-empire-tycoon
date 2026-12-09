@@ -61,13 +61,11 @@ HeritageLiftRules.PulleySize = Vector2.new(9.2, 17.2) -- emprise X × Z
 HeritageLiftRules.CableHalfGap = 4.13 -- brins à ±4,13 (repères CableDropLeft / CableDropRight)
 HeritageLiftRules.CableDropHeight = 3.95
 HeritageLiftRules.CableDropAlong = 4.5
--- Cabane du levier (fiche lever_cabin_new_parts.json) : à droite de la poulie, un peu en aval. 9 (la cinématique v3
--- disait 10) : son bord reste à 0,86 stud de la 1re plaque d'amélioration du téléski (PadPlaces : gare aval + (7 ; -4) m,
--- dalle de 8 studs) et à 0,76 stud de la poulie (demi-largeur 4,6).
--- Play du 2026-12-09 (Studio Director) : à (9 ; -6), la cabane chevauchait les décors d'arbre REM_09 (écran de commande)
--- et REM_06 (moteur révisé), posés au pied de chaque remontée (Config/SkillVisuals). Passée de l'autre côté de la
--- ligne, à (-17 ; -5) : emplacement libre vérifié en Play (marge 0,5 stud), retournée (CabinYaw) pour que le levier
--- regarde la ligne.
+-- Cabane du levier (fiche lever_cabin_new_parts.json) : à GAUCHE de la ligne (vu depuis l'aval), un peu en aval de la
+-- gare, en (-17 ; -5), retournée d'un demi-tour (CabinYaw = pi) pour que le levier regarde la ligne. Play du 2026-12-09
+-- (Studio Director) : l'ancienne place, à droite en (9 ; -6), chevauchait les décors d'arbre REM_09 (écran de commande)
+-- et REM_06 (moteur révisé) posés au pied de chaque remontée (Config/SkillVisuals) ; la nouvelle est libre, vérifiée en
+-- Play (marge 0,5 stud), et contrôlée contre ces décors et les emplacements des 10 plans par HeritageLift.spec.
 HeritageLiftRules.CabinOffset = Vector2.new(-17, -5)
 HeritageLiftRules.CabinYaw = math.pi
 HeritageLiftRules.CabinSize = Vector2.new(7.28, 9.04)
@@ -75,7 +73,8 @@ HeritageLiftRules.CabinSize = Vector2.new(7.28, 9.04)
 HeritageLiftRules.LampScale = 0.6
 HeritageLiftRules.LampSize = Vector2.new(1.6, 1.6) -- emprise de la tête (2,4 × 0,6 = 1,44) arrondie
 HeritageLiftRules.LampEndMargin = 12 -- studs : aucune lanterne à moins de 12 studs de la gare amont
--- Perches (côté GAUCHE : les lanternes et la cabane sont à droite) : la 1re après la poulie, la barre à hauteur de skieur.
+-- Perches (côté GAUCHE, opposé aux lanternes ; la cabane est aussi à gauche mais en aval de la gare, avant la 1re
+-- perche) : la 1re après la poulie, la barre à hauteur de skieur.
 HeritageLiftRules.PercheSide = -1 -- -1 = gauche (opposé à right)
 HeritageLiftRules.HangerFrom = 14 -- studs depuis la gare aval
 HeritageLiftRules.BarHeight = 2.6 -- studs au-dessus du sol

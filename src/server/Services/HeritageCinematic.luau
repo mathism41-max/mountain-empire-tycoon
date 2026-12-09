@@ -92,7 +92,11 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	CinematicService.MarkSeen(player, HeritageConfig.SeenId)
 	-- 2026-12-09 (retour du créateur) : le téléski de Steve passe à son état restauré AVANT l'ordre (poulie, cabane,
 	-- lanternes, pylônes : Utilities/HeritageLiftRules) ; la cinématique le filme au plan 6 et il reste ensuite.
-	LiftService.RefreshHeritage(player)
+	local refreshed, why = LiftService.RefreshHeritage(player)
+	if not refreshed then
+		-- LiftService journalise l'échec (anomalie heritageRefresh) et refait une tentative 2 s plus tard.
+		warn(`[HeritageCinematic] téléski de Steve non restauré avant la cinématique pour {player.UserId} : {why}`)
+	end
 	publishPending(player)
 	local saved = PlayerDataService.SaveAsync(player)
 	if not saved then
@@ -174,7 +178,12 @@ function HeritageCinematic.Repair(player: Player): (boolean, string?)
 		repairing[player] = nil
 		return refuse("SeenFull")
 	end
-	LiftService.RefreshHeritage(player)
+	local refreshed, why = LiftService.RefreshHeritage(player)
+	if not refreshed then
+		-- Restauration acquise (sauvegardée plus bas) ; LiftService refait une tentative 2 s plus tard. Les lanternes du
+		-- client attendent le modèle restauré jusqu'à 3 s (HeritageBoltController) ; sinon la cinématique part quand même.
+		warn(`[HeritageCinematic] {player.UserId} : téléski non reconstruit tout de suite après le boulon : {why}`)
+	end
 	publishPending(player)
 	print(`[HeritageCinematic] {player.UserId} serre le dernier boulon : téléski de Steve restauré`)
 	local saved = PlayerDataService.SaveAsync(player)

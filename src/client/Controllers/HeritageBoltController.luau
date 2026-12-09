@@ -8,6 +8,8 @@
 --   motoneige ; même lecture que Controllers/EquipController) : grand bouton à moins de Tuning.ButtonDistance studs de
 --   la gare aval du téléski de Steve, repère discret au-dessus d'elle plus loin. Contexte d'entrée « Repair » (Sink,
 --   R2 / F) actif SEULEMENT pendant que le grand bouton est à l'écran : R2 ne change pas d'objet (EquipNext).
+--   QA M1 (EquipRules.CanSwitch, 16 studs/s) : le grand bouton n'est proposé qu'à l'arrêt ou au pas (même garde que la
+--   barre d'objets) ; un skieur qui passe en pleine glisse garde R2 pour la barre, qui lui répond son « non » doux.
 -- - Maintien : HeritageBoltRules.Step à chaque image tant que le bouton est là (une seule connexion Heartbeat, coupée
 --   dès qu'il disparaît) ; « clac » (son Tick, hauteur qui monte) et petite vibration à chaque cran, vibration continue
 --   qui monte (Rumble), coup sec et son d'amélioration à la fin ; lâcher fait redescendre l'anneau.
@@ -35,6 +37,7 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
+local EquipRules = require(Utilities:WaitForChild("EquipRules"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local HeritageBoltRules = require(Utilities:WaitForChild("HeritageBoltRules"))
 local HeritageLiftRules = require(Utilities:WaitForChild("HeritageLiftRules"))
@@ -55,6 +58,7 @@ local GroomerController = require(script.Parent:WaitForChild("GroomerController"
 local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local SkiController = require(script.Parent:WaitForChild("SkiController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
@@ -302,7 +306,8 @@ local function poll()
 		applyOffer(nil, nil)
 		return
 	end
-	local free = readFree()
+	-- Garde de la glisse (QA M1) : pas de grand bouton (donc pas de R2 capté) en pleine descente.
+	local free = readFree() and EquipRules.CanSwitch(SkiController.GetMode(), SkiController.GetSpeed())
 	local distance: number? = nil
 	local markerAt: Vector3? = nil
 	if free then
