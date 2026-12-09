@@ -15,6 +15,7 @@ local EXPECTED_SPECS = {
 	"B6Fixes.spec",
 	"Beauty.spec",
 	"BeautyTiers.spec",
+	"BeautyTierUi.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
 	"Carnet1.spec",

@@ -15,6 +15,9 @@
 --   3 cartes ; clavier : flèches gauche / droite. La case choisie remplace les 3 cartes par une carte de détail (nom,
 --   icône, prix, effet ; achetée = coche, ouverte = prête ou « encore … », fermée = ce qui l'ouvre). Vue par défaut :
 --   les 3 cartes des prochains achats. Lecture seule (Config/EconomyVillage, VillageRules, attributs).
+-- - DEC-087 (2026-12-09) : 2e ligne du résumé = niveaux des commerces (UI/VillageLevelText.Summary : « Commerces :
+--   niveaux 3 / 12 · prochain niveau : 45 000 clients » ou la plaque prête), lue dans l'attribut VillageLevels et les
+--   plaques Station/Pad_Village_N<n> répliquées. On achète toujours sur place (plaque devant le commerce).
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +35,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local C = Theme.Colors
@@ -315,8 +319,8 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 	summary = Components.label(parent, {
 		Name = "Summary",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 8),
-		Size = UDim2.fromOffset(640, 30),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.fromOffset(640, 46), -- 2 lignes : village (ou lotissements), puis niveaux des commerces (DEC-087)
 		TextColor3 = C.Glacier,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 22,
@@ -643,6 +647,21 @@ local function browseHint(): string
 		else V.Detail.BrowseKeyboard
 end
 
+-- Plaques de niveau répliquées (Station/Pad_Village_N<n>) : état et condition posés par le serveur.
+local function levelPads(): { VillageLevelText.PadView }
+	local list: { VillageLevelText.PadView } = {}
+	for _, info in RefonteView.Pads() do
+		local index = VillageLevelText.IndexOf(info.id)
+		if index then
+			table.insert(
+				list,
+				{ index = index, state = info.serverState, condition = info.condition, price = info.price }
+			)
+		end
+	end
+	return list
+end
+
 function VillageView.Refresh()
 	if page == nil then
 		return
@@ -663,6 +682,12 @@ function VillageView.Refresh()
 			V.LotsSummary,
 			{ n = VillageRules.LotsOwned(vl), total = lotsTotal, pct = VillageText.LotsPercent(vl) }
 		)
+	end
+
+	-- DEC-087 : 2e ligne « Commerces : niveaux 3 / 12 · prochain niveau : 45 000 clients » (plaques Village_N<n>).
+	local levelLine = VillageLevelText.Summary(RefonteView.Number(ATTR.VillageLevels), levelPads())
+	if levelLine ~= "" then
+		summary.Text ..= "\n" .. levelLine
 	end
 
 	local shown = cellsShown(vg)

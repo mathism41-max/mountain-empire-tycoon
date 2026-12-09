@@ -45,6 +45,8 @@
 --   l'ActionResult « VillageMove » et les ProgressEvent « VillageOpened » / « VillagePlate » (message d'une ligne,
 --   pastille sur Ma station, qui s'ouvre alors sur l'onglet Village) ; onglet « Village » de Ma station (UI/VillageView :
 --   « Montrer », « Déplacer »). Aucun contrôleur requis : intentions par `send`, état lu dans l'attribut VillageState.
+-- - DEC-087 (ui-ux 2026-12-09, docs/ui/BEAUTE_PALIERS_UI.md) : ProgressEvent « BeautyTier » -> UI/BeautyUi (bannière de
+--   palier) ; « VillageLevel » -> UI/VillageUi (message « Niveaux 3 / 12 »). Les deux rafraîchissent Ma station.
 -- - Contenu V1 (lot V1-2, ui-ux 2026-12-08) : UI/V1Ui reçoit le ProgressEvent « V1Plate » (message d'une ligne après chaque
 --   plaque de l'école de ski) et annonce les primes « 3e piste » et « école ouverte » (attributs ObjectivesDone, ThirdSlopeGoal).
 -- - Astuce de course : après 8 s de marche continue sans jamais avoir couru (2 fois par session au plus, 2 min d'écart ;
@@ -76,6 +78,7 @@ local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
+local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
@@ -440,8 +443,11 @@ local function onProgress(event: any)
 			Notices.Priority.Money, -- famille Argent (U1)
 			20
 		)
-	elseif kind == "VillageOpened" or kind == "VillagePlate" or kind == "VillageLot" then
-		VillageUi.OnProgress(event)
+	elseif kind == "VillageOpened" or kind == "VillagePlate" or kind == "VillageLot" or kind == "VillageLevel" then
+		VillageUi.OnProgress(event) -- VillageLevel (DEC-087) : « Niveaux 3 / 12 », part × prix du niveau
+		StationMenu.Refresh()
+	elseif kind == "BeautyTier" then
+		BeautyUi.OnProgress(event) -- DEC-087 : bannière « ★★★ Superbe ! » au gain d'un palier de beauté
 		StationMenu.Refresh()
 	elseif kind == "V1Plate" then
 		V1Ui.OnProgress(event) -- contenu V1 (école, bar, cabane, hôtel) : message d'une ligne
@@ -822,6 +828,7 @@ function Refonte.Init(dependencies: Deps)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})
+	BeautyUi.Init({ hud = RefonteHud })
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,

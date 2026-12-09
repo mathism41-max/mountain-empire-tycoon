@@ -867,6 +867,7 @@ Strings.Beauty = deepFreeze({
 		Base = "Pied des pistes",
 		Rental = "Location",
 		Cafe = "Café",
+		Village = "Village", -- DEC-087 : 4e lieu à paliers (Economy.Beauty.TierPlaces)
 	},
 	-- Lieu le plus faible (panneau de la station) : ce qu'il manque, en une phrase.
 	Weakest = {
@@ -884,6 +885,51 @@ Strings.Beauty = deepFreeze({
 	OutOfPlaces = "Hors des lieux : 0", -- aperçu de pose d'une décoration à plus de 30 m de tout lieu
 	Magnificent = "Lieu magnifique !",
 	PointsSuffix = " beauté", -- « +16 beauté » sous une décoration du catalogue
+})
+
+-- DEC-087 : paliers de beauté par lieu (docs/design/BEAUTE_QUI_RAPPORTE.md §2-§3 ; docs/ui/BEAUTE_PALIERS_UI.md).
+-- Textes assemblés par UI/BeautyTierRules (règles pures, testées par BeautyTierUi.spec). Règle du §3 : chaque chiffre
+-- de beauté est suivi de ce qu'il fait, en unités du jeu (« clients sur 100 »), et d'un montant en direct (€/min).
+Strings.BeautyTiers = deepFreeze({
+	-- Palier 1..4 (Config/Economy.Beauty.Tiers : 25, 50, 75, 100).
+	Names = { "Coquet", "Charmant", "Superbe", "Carte postale" },
+	StarOn = "★",
+	StarOff = "☆",
+	-- Ce que le palier fait acheter dans le lieu ; {n} = clients en plus sur 100 (cumulés : 1, 2, 4, 6).
+	Effect = {
+		Base = "+{n} clients sur 100 achètent aux petits stands",
+		Rental = "+{n} skieurs équipés sur 100 louent des skis de test",
+		Cafe = "+{n} clients sur 100 prennent un chocolat",
+		Village = "+{n} clients sur 100 font un achat de plus au village",
+	},
+	Earn = "≈ +{amount}/min", -- {amount} : « 9 € », « 0,40 € »
+	Line = "{place} · {tier} : {effect}",
+	LineEarn = "{place} · {tier} : {effect} ({earn})",
+	LineNone = "{place} : pas encore de palier (Coquet à 25 de beauté)",
+	Next = "Encore {n} beauté pour {tier} : décore autour",
+	NextVillage = "Encore {n} beauté pour {tier} : améliore les commerces du village",
+	Max = "{place} : Carte postale, le plus beau palier !",
+	-- BeautyNeed<Lieu> > 0 : la beauté suffit, il manque la version d'un bâtiment du lieu ({version} : « Bois »,
+	-- « Réaliste », noms de Strings.Refonte.Pads.Look.Versions) ; village : un commerce au niveau {level}.
+	Need = {
+		Base = "Passe un bâtiment du pied des pistes en version « {version} » pour {tier}",
+		Rental = "Passe un bâtiment de la location en version « {version} » pour {tier}",
+		Cafe = "Passe un bâtiment du café en version « {version} » pour {tier}",
+		Village = "Monte un commerce du village au niveau {level} pour {tier}",
+	},
+	VersionNames = { [2] = "Bois", [3] = "Réaliste" }, -- = Strings.Refonte.Pads.Look.Versions
+	-- Titre de la carte Beauté (Ma station, onglet Station) quand les paliers rapportent : « Beauté 87 · rapporte ≈ +14 €/min ».
+	Title = "{title} · rapporte {earn}",
+	-- Bannière au gain d'un palier (ProgressEvent « BeautyTier ») : titre « ★★★ Superbe ! », texte « Café : +4 clients… ».
+	BannerTitle = "{stars} {tier} !",
+	Banner = "{place} : {effect}",
+	-- Suite de l'aperçu de pose d'une décoration (« +22 Beauté (Café) » + …).
+	Preview = {
+		Reach = " · {tier} !",
+		ReachVersion = " · {tier} avec la version « {version} »",
+		ReachLevel = " · {tier} avec un commerce niveau {level}",
+		Missing = " · encore {n} pour {tier}",
+	},
 })
 
 -- « +22 Beauté (Café) » : aperçu de pose d'une décoration (BeautyRules.PlacementPreview, indicatif).
@@ -3344,6 +3390,73 @@ Strings.Village = deepFreeze({
 	},
 })
 
+-- DEC-087 : niveaux 2 et 3 des commerces du village (docs/design/VILLAGE_NIVEAUX.md §1-§2, §4 ; Types/VillageLevels).
+-- Plaques « Village_N<n> » : n = rang dans Config/EconomyVillage.Levels (`Order` en est la COPIE : UI/VillageLevelText
+-- prévient si elles divergent). Textes assemblés par UI/VillageLevelText (règles pures, BeautyTierUi.spec).
+Strings.VillageLevels = deepFreeze({
+	Order = {
+		"CafeL2",
+		"Shop1L2",
+		"Shop2L2",
+		"Shop3L2",
+		"RestoL2",
+		"CafeL3a",
+		"CafeL3b",
+		"Shop1L3",
+		"Shop2L3",
+		"Shop3L3",
+		"RestoL3a",
+		"RestoL3b",
+	},
+	-- Nom court sur la plaque (≤ 18 caractères, lisible à 3 m) : « commerce : ajout ».
+	Short = {
+		CafeL2 = "Café : terrasse",
+		Shop1L2 = "Souvenirs : auvent",
+		Shop2L2 = "Sport : auvent",
+		Shop3L2 = "Fromages : auvent",
+		RestoL2 = "Resto : étage",
+		CafeL3a = "Café : véranda",
+		CafeL3b = "Salon de thé",
+		Shop1L3 = "Souvenirs : étage",
+		Shop2L3 = "Sport : fartage",
+		Shop3L3 = "Fromages : cave",
+		RestoL3a = "Resto : panorama",
+		RestoL3b = "Resto : table chef",
+	},
+	-- Nom complet (messages, onglet Village).
+	Full = {
+		CafeL2 = "Café du village : terrasse chauffée",
+		Shop1L2 = "Boutique de souvenirs : vitrine et auvent",
+		Shop2L2 = "Boutique de sport : vitrine et auvent",
+		Shop3L2 = "Boutique fromages : vitrine et auvent",
+		RestoL2 = "Restaurant : salle à l'étage",
+		CafeL3a = "Café du village : véranda vitrée",
+		CafeL3b = "Café du village : salon de thé et poêle",
+		Shop1L3 = "Boutique de souvenirs : étage et enseigne lumineuse",
+		Shop2L3 = "Boutique de sport : étage et atelier de fartage",
+		Shop3L3 = "Boutique fromages : étage et cave d'affinage",
+		RestoL3a = "Restaurant : terrasse panoramique",
+		RestoL3b = "Restaurant : cheminée et table du chef",
+	},
+	-- Effet en clair (part × prix À LA FIN du niveau, qui remplace celui d'avant). Court : ligne d'état de la plaque.
+	Effect = "{share} sur 100 · {price}",
+	EffectHalf = "Étape 1/2 · moitié du gain",
+	EffectLong = "{share} clients sur 100 achètent à {price}",
+	EffectHalfLong = "étape 1 / 2, la moitié du gain tout de suite, puis {share} clients sur 100 à {price}",
+	-- Messages d'une ligne après l'achat (ProgressEvent « VillageLevel »), titre de la carte : « Niveaux 3 / 12 ».
+	BuiltTitle = "Niveaux {count} / {total}",
+	Built = "{name} : niveau {level} ! {effect} · +{beauty} beauté au village",
+	BuiltStep = "{name} · {effect}",
+	AllDone = "Les {shops} commerces sont au niveau 3 : le village brille !",
+	-- 2e ligne du résumé de l'onglet Village (Ma station).
+	Summary = "Commerces : niveaux {count} / {total}",
+	SummaryReady = "Commerces : niveaux {count} / {total} · prête : {name} ({price})",
+	SummaryNext = "Commerces : niveaux {count} / {total} · prochain niveau : {clients} clients",
+	SummaryDone = "Commerces : niveaux {total} / {total}, tous au niveau 3",
+	-- Refus « Locked » d'une plaque de niveau (repli : Strings.V1Locked selon la condition « Clients<N> »).
+	NeedClients = "Pas encore : accueille {count} clients pour ouvrir ce niveau.",
+})
+
 -- Village en anglais (doublage ou traduction future, comme Strings.CinematicEnglish).
 Strings.VillageEnglish = deepFreeze({
 	Opened = "{count} guests! The village is waking up: go down and see!",
@@ -3651,6 +3764,13 @@ function Strings.PadName(id: string): string
 	local villageId = Strings.VillagePlateId(id)
 	if villageId then
 		return Strings.VillageName(villageId)
+	end
+	-- DEC-087 : niveau d'un commerce « Village_N<n> » -> « Café : terrasse » (effet dans la ligne d'état).
+	local levelDigits = string.match(id, "^Village_N([1-9]%d?)$")
+	local levelId = if levelDigits then (Strings.VillageLevels.Order :: any)[tonumber(levelDigits)] else nil
+	if typeof(levelId) == "string" then
+		local short = (Strings.VillageLevels.Short :: any)[levelId]
+		return if typeof(short) == "string" then short else levelId
 	end
 	-- Lotissement (DEC-068) : « Village_Lot<n> » -> « Les Mélèzes ».
 	local _, lotId = Strings.VillageLotId(id)

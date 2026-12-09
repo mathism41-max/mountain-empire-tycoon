@@ -19,7 +19,8 @@
 --   VillageUi.Move(rank: number)               -- « Déplacer » le grand bâtiment `rank` de l'autre côté de la rue
 --   VillageUi.IsMoving(): boolean              -- déplacement envoyé, réponse attendue
 --   VillageUi.OnResult(result)                 -- ActionResult « VillageMove »
---   VillageUi.OnProgress(event)                -- ProgressEvent « VillageOpened », « VillagePlate »
+--   VillageUi.OnProgress(event)                -- ProgressEvent « VillageOpened », « VillagePlate », « VillageLot »,
+--                                              -- « VillageLevel » (DEC-087 : niveaux des commerces)
 --   VillageUi.TakeStationDot(): boolean        -- vrai une fois après l'ouverture (Ma station s'ouvre sur Village)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +37,7 @@ local Notices = require(script.Parent:WaitForChild("Notices"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local V = Strings.Village
@@ -260,11 +262,31 @@ local function onLot(count: number, plate: string?)
 	)
 end
 
+-- DEC-087 : plaque de niveau achetée (ProgressEvent « VillageLevel » { plate, count, level }) : message d'une ligne
+-- titré « Niveaux 3 / 12 » (niveau fini : part × prix et beauté ; 1re étape d'un niveau en 2 étapes : moitié du gain).
+local function onLevel(event: any)
+	local title, text = VillageLevelText.Built(
+		if typeof(event.plate) == "string" then event.plate else nil,
+		if typeof(event.count) == "number" then event.count else nil,
+		if typeof(event.level) == "number" then event.level else nil
+	)
+	Feedback.Play("Star", { gui = hudCall("TileGui", "Station") })
+	Notices.Toast(text, {
+		key = "VillageLevel",
+		priority = Notices.Priority.Star,
+		kind = "Success",
+		title = title,
+		icon = VillageLevelText.Icon(VillageLevelText.PlateIndex(event.plate)),
+	})
+end
+
 function VillageUi.OnProgress(event: any)
 	if typeof(event) ~= "table" then
 		return
 	end
-	if event.kind == "VillageLot" and typeof(event.count) == "number" then
+	if event.kind == "VillageLevel" then
+		onLevel(event)
+	elseif event.kind == "VillageLot" and typeof(event.count) == "number" then
 		onLot(event.count, if typeof(event.plate) == "string" then event.plate else nil)
 	elseif event.kind == "VillageOpened" then
 		onOpened()

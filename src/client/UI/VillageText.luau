@@ -1,5 +1,6 @@
 --!strict
 -- VillageText : textes calculés du village de montagne (nom, icône et effet en clair d'une plaque, effet réel du poste de secours, état lu dans VillageState). Propriétaire : ui-ux.
+-- DEC-087 : plaques de niveau des commerces « Village_N<n> » (effet court : UI/VillageLevelText).
 -- Contenu V1 (lot V1-2) : même rôle pour les plaques d'école « V1_School1..3_<A|B> » (V1Plate*, V1Effect).
 -- Spécification : docs/ui/VILLAGE_UI.md ; docs/design/VILLAGE.md v1.1 §3.1, §3.2 (règle 1 : « Gare : quai · 400 € ·
 -- +5 % clients »), §5.4 (poste de secours : +10 s, jamais au-delà de 80 s au total, effet réel affiché).
@@ -18,6 +19,7 @@ local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Vill
 
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 
 local V = Strings.Village
 local E = Strings.Village.Effect
@@ -265,6 +267,12 @@ end
 
 -- Effet court d'une plaque au sol (nil : ni plaque du village ni plaque V1, ou aucun effet).
 function VillageText.PadEffect(padId: string): string?
+	-- DEC-087 : niveau d'un commerce « Village_N<n> » : « 30 sur 100 · 2,50 € » (UI/VillageLevelText).
+	local levelIndex = VillageLevelText.IndexOf(padId)
+	if levelIndex then
+		local effect = VillageLevelText.Effect(levelIndex)
+		return if effect ~= "" then effect else nil
+	end
 	local lotIndex, lot = VillageText.LotOf(padId)
 	if lotIndex and lot then
 		return VillageText.LotEffect(lot)
