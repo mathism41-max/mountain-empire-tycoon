@@ -92,10 +92,12 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
+local SignatureUi = require(script.Parent:WaitForChild("SignatureUi"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
+local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
@@ -206,7 +208,8 @@ end
 
 -- ===== Invite contextuelle =====
 
--- Invite choisie (même ordre pour l'affichage et pour Carré) : "Serve" | "Pad" | "Spot" | "Summit" | "Upgrade" | nil.
+-- Invite choisie (même ordre pour l'affichage et pour Carré) : "Serve" | "Pad" | "Spot" | "Signature" | "Summit" |
+-- "Upgrade" | nil. Arbre v2 : « Sonner la cloche » / « Tirer le levier » près de l'objet (UI/SignatureUi).
 local function chooseKind(): string?
 	if blockedCache then
 		return nil
@@ -225,6 +228,9 @@ local function chooseKind(): string?
 	end
 	if SpotPads.GetOffer() then
 		return "Spot"
+	end
+	if SignatureUi.GetOffer() then
+		return "Signature"
 	end
 	if summitOffer then
 		return "Summit"
@@ -263,6 +269,18 @@ local function refreshPrompt()
 				ready = RefonteView.Number(ATTR.Cents) >= spot.price,
 				onPress = Refonte.Interact,
 			})
+		elseif kind == "Signature" then
+			local offer = SignatureUi.GetOffer()
+			if offer then
+				RefonteHud.SetPrompt({
+					verb = offer.verb,
+					ready = offer.ready,
+					detail = offer.detail,
+					onPress = Refonte.Interact,
+				})
+			else
+				kind = nil
+			end
 		elseif kind == "Summit" and summitOffer then
 			RefonteHud.SetPrompt({
 				verb = summitOffer.verb,
@@ -315,6 +333,7 @@ local OWNERS: { [string]: string } = {
 	DecorRestore = "V1",
 	SoloPlay = "Solo", -- « Jouer seul » et retour public (lot V1-5)
 	PublicJoin = "Solo",
+	SignatureUse = "Signature", -- arbre v2 : cloche du car d'Émile, levier de l'Heure de pointe
 }
 
 local function onResult(result: any)
@@ -346,6 +365,8 @@ local function onResult(result: any)
 		V1Ui.OnResult(result)
 	elseif owner == "Solo" then
 		SoloUi.OnResult(result)
+	elseif owner == "Signature" then
+		SignatureUi.OnResult(result)
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -388,12 +409,16 @@ local function onProgress(event: any)
 	if kind == "LevelUp" and typeof(event.level) == "number" then
 		RefonteHud.LevelUp(event.level, if typeof(event.points) == "number" then event.points else nil)
 		StationMenu.Refresh()
+		SignatureUi.OnLevel(event.level) -- « Game changer disponible ! » (14 maillons acquis, niveau atteint)
 	elseif kind == "Xp" and typeof(event.xp) == "number" then
 		RefonteHud.FloatXp(event.xp)
 	elseif kind == "Arrivals" and typeof(event.perMinute) == "number" then
 		local perMinute = string.gsub(string.format("%.1f", event.perMinute), "%.", ",")
 		RefonteHud.Info(Strings.Fill(S.Hud.Arrivals, { perMinute = perMinute }), "Arrivals", INFO, INFO_WAIT)
 	elseif kind == "Group" and typeof(event.count) == "number" then
+		if SignatureUi.OnGroup(event) then
+			return -- arbre v2 : carte selon le véhicule (navette, car du week-end, car d'Émile)
+		end
 		RefonteHud.Info(Strings.Fill(S.Hud.Group, { count = event.count }), "Group", INFO, INFO_WAIT)
 	elseif kind == "Left" then
 		RefonteHud.Info(S.Hud.Left, "Left", INFO, INFO_WAIT)
@@ -781,6 +806,22 @@ function Refonte.Init(dependencies: Deps)
 	})
 	UpgradePanel.Init(common :: any)
 	SpotPads.Init(common :: any)
+	-- Arbre v2, lot 1 : moments forts de l'arbre (bannière, vue sur l'endroit) et gestes des signatures B.
+	TreeMoments.Init({
+		input = deps.input,
+		cinematic = deps.cinematic,
+		hideMenu = StationMenu.SetHidden,
+		menuOpen = StationMenu.IsOpen,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
+	SignatureUi.Init({
+		send = send,
+		hud = RefonteHud,
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,
@@ -832,10 +873,12 @@ function Refonte.Init(dependencies: Deps)
 		SpotPads.Close()
 		MarcelLine.Hide()
 		RefonteHud.SetVisible(false)
+		SignatureUi.SetVisible(false)
 	end)
 	Components.connect(deps.cinematic, "Ended", function()
 		playing = false
 		RefonteHud.SetVisible(true)
+		SignatureUi.SetVisible(true)
 	end)
 	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
 	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)
@@ -871,6 +914,8 @@ function Refonte.Interact()
 		PadGuide.Activate()
 	elseif kind == "Spot" then
 		SpotPads.OpenOffer()
+	elseif kind == "Signature" then
+		SignatureUi.Activate()
 	elseif kind == "Summit" then
 		SummitUi.Activate()
 	elseif kind == "Upgrade" then
@@ -949,6 +994,7 @@ end
 
 function Refonte.SetHudVisible(value: boolean)
 	RefonteHud.SetVisible(value)
+	SignatureUi.SetVisible(value)
 end
 
 return Refonte

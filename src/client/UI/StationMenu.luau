@@ -62,6 +62,7 @@ local StationMenu = {}
 
 local deps: Deps
 local window: RefonteKit.Window? = nil
+local stationGui: ScreenGui? = nil -- écran de la fenêtre (caché pendant la vue d'un palier de l'arbre, UI/TreeMoments)
 local tab = 1
 local tabLabels: { TextLabel } = {}
 local pages: { [string]: Frame } = {}
@@ -181,6 +182,7 @@ local function build(playerGui: Instance)
 		deps.uiScaleChanged
 	)
 	screen.gui.Enabled = true
+	stationGui = screen.gui
 	local win = RefonteKit.Window(screen.root, "Station", Vector2.new(1120, 600), {
 		onTab = function(direction: number)
 			Feedback.Play("UiTab")
@@ -357,6 +359,15 @@ end
 function StationMenu.Close()
 	if window then
 		window.close()
+	end
+end
+
+-- Arbre v2 (UI/TreeMoments) : cache l'écran pendant la vue de 2 s sur l'endroit d'un palier, sans fermer la fenêtre
+-- (le jeu reste gelé, l'onglet Arbre et la sélection sont rendus à la fin).
+function StationMenu.SetHidden(hidden: boolean)
+	local gui = stationGui
+	if gui then
+		gui.Enabled = not hidden
 	end
 end
 

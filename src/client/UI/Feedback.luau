@@ -511,6 +511,7 @@ local HAPTIC_MIN_INTERVAL = 0.08 -- deux vibrations ne se chevauchent jamais
 local MAX_FLOATS = 6 -- textes flottants simultanés
 local FLOAT_SECONDS = 1.1
 local FLOAT_RISE_PX = 70
+local FLOAT_MARGIN_PX = 8 -- texte flottant jamais à moins de 8 px du bord de l'écran du retour
 local POP_SECONDS = 0.09
 local SHAKE_DEGREES = 3
 local BASE_SCALE_ATTR = "MET_FeedbackBaseScale"
@@ -790,11 +791,13 @@ local function floatLabel(parent: Instance, text: string, color: Color3): TextLa
 	return label
 end
 
-local function animateFloat(label: TextLabel, still: boolean, cleanup: Instance)
+-- `downward` : le texte descend au lieu de monter (élément collé en haut de l'écran : il ne sort jamais de l'écran).
+local function animateFloat(label: TextLabel, still: boolean, cleanup: Instance, downward: boolean?)
 	activeFloats += 1
 	local stroke = label:FindFirstChildOfClass("UIStroke")
 	if not still then
-		local target = label.Position - UDim2.fromOffset(0, FLOAT_RISE_PX)
+		local rise = if downward then -FLOAT_RISE_PX * 0.6 else FLOAT_RISE_PX
+		local target = label.Position - UDim2.fromOffset(0, rise)
 		TweenService:Create(label, TweenInfo.new(FLOAT_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = target,
 		}):Play()
@@ -826,13 +829,27 @@ local function floatOnScreen(text: string, color: Color3, gui: GuiObject?, still
 	local label = floatLabel(holder, text, color)
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Size = UDim2.fromScale(0.22, 0.07)
+	local downward = false
 	if gui and gui.Parent then
-		local center = gui.AbsolutePosition + gui.AbsoluteSize / 2
-		label.Position = UDim2.fromOffset(center.X, gui.AbsolutePosition.Y + gui.AbsoluteSize.Y)
+		-- Play du 2026-12-09 : « +N XP » sous la plaque de niveau (tout en haut) montait hors de l'écran. Positions
+		-- relatives à l'écran du retour (zone sûre comprise) ; si la montée sortait de la zone visible (marge 8 px), le
+		-- texte descend sous l'élément au lieu de monter, et reste dans l'écran sur les côtés.
+		local origin = root.AbsolutePosition
+		local area = root.AbsoluteSize
+		local center = gui.AbsolutePosition + gui.AbsoluteSize / 2 - origin
+		local top = gui.AbsolutePosition.Y + gui.AbsoluteSize.Y - origin.Y
+		local height = area.Y * 0.07
+		local halfWidth = area.X * 0.11
+		downward = top - FLOAT_RISE_PX < FLOAT_MARGIN_PX
+		local x = if area.X > 2 * (halfWidth + FLOAT_MARGIN_PX)
+			then math.clamp(center.X, halfWidth + FLOAT_MARGIN_PX, area.X - halfWidth - FLOAT_MARGIN_PX)
+			else center.X
+		local y = math.clamp(top, FLOAT_MARGIN_PX, math.max(FLOAT_MARGIN_PX, area.Y - height - FLOAT_RISE_PX))
+		label.Position = UDim2.fromOffset(x, y)
 	else
 		label.Position = UDim2.fromScale(0.5, 0.3)
 	end
-	animateFloat(label, still, holder)
+	animateFloat(label, still, holder, downward)
 end
 
 -- ===== Visuel : monde =====

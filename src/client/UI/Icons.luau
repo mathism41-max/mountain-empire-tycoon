@@ -11,6 +11,8 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 -- `drawn` : pictogramme dessiné en cadres Roblox quand l'emoji n'existe pas dans la police de Roblox (« 🪙 » s'affiche
 -- en petit rectangle : la pièce encaissée était invisible, vu en Play le 2026-12-07).
+-- `image` + `drawn` (billet vert) : l'image de l'Art passe devant, le dessin reste DESSOUS en repli tant que l'image
+-- n'est pas chargée (ImageLabel.IsLoaded), puis se cache ; si l'image ne charge jamais, le dessin reste visible.
 export type IconSpec = { image: string, glyph: string, drawn: string? }
 
 local function icon(glyph: string): IconSpec
@@ -25,7 +27,8 @@ end
 -- branches de l'arbre, qualités des employés.
 local ICONS: { [string]: IconSpec } = {
 	-- HUD
-	Gift = icon("🎁"),
+	-- Play du 2026-12-09 : le cadeau s'affichait comme un « T » (emoji non rendu) : paquet dessiné en cadres.
+	Gift = drawn("Gift"),
 	Journal = icon("📖"),
 	Station = icon("🌲"),
 	Settings = icon("⚙\u{FE0F}"),
@@ -35,10 +38,11 @@ local ICONS: { [string]: IconSpec } = {
 	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)
 	-- HUD « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §6) : images à l'encre de l'Art attendues ; repli ci-dessous.
 	-- Argent du HUD : BILLET VERT (choix du créateur, 2026-12-09) ; clé gardée « MoneyCoin » (plaque, billets volants).
-	-- Image de l'Art attendue : MET_Icon_Banknote.png ; en attendant, rectangle vert dessiné (makeBanknote).
-	MoneyCoin = drawn("Banknote"),
+	-- Image de l'Art MET_Icon_Banknote (importée le 2026-12-09, id 108817597489004) ; repli : billet dessiné
+	-- (makeBanknote), visible tant que l'image n'est pas chargée.
+	MoneyCoin = { image = "rbxassetid://108817597489004", glyph = "", drawn = "Banknote" },
 	Boutique = icon("🛒"),
-	Map = icon("🗺\u{FE0F}"),
+	Map = drawn("Map"), -- Play du 2026-12-09 : 🗺 peu lisible : carte pliée dessinée en cadres
 	Skier = icon("⛷\u{FE0F}"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
@@ -47,6 +51,11 @@ local ICONS: { [string]: IconSpec } = {
 	Check = icon("✔\u{FE0F}"),
 	Notebook = icon("📒"),
 	Lantern = icon("🏮"),
+	-- Arbre v2, lot 1 (signatures B, groupes d'arrivées, nocturne) : emoji Unicode 6.0 (police de Roblox).
+	Bell = icon("🔔"), -- cloche du guichet (car d'Émile, ACC_SB)
+	Beacon = icon("🚨"), -- gyrophare de l'Heure de pointe (levier, REM_SB)
+	Bus = icon("🚌"), -- navettes, car du week-end, car d'Émile
+	Moon = icon("🌙"), -- nocturne (Ski de nuit, PIS_SB)
 	-- Familles de messages (UI/MessageCard, PRISE_EN_MAIN_ULTRA §2.3) : refus et réplique de Marcel (emoji anciens).
 	Warning = icon("❗"),
 	Marcel = icon("👴"),
@@ -304,10 +313,107 @@ local function makeBanknote(frame: Frame): Frame
 	return note
 end
 
+-- Petit rectangle (pièce d'un pictogramme dessiné), en fraction de son parent.
+local function piece(parent: Instance, name: string, color: Color3, position: UDim2, size: UDim2, z: number): Frame
+	local part = Instance.new("Frame")
+	part.Name = name
+	part.Position = position
+	part.Size = size
+	part.BackgroundColor3 = color
+	part.BorderSizePixel = 0
+	part.ZIndex = z
+	part.Parent = parent
+	return part
+end
+
+local INK = Color3.fromHex("3B2416") -- contour d'encre des icônes de l'Art (fiche d'import du 2026-12-09)
+
+local function inked(frame: GuiObject, thickness: number)
+	local edge = Instance.new("UIStroke")
+	edge.Color = INK
+	edge.Thickness = thickness
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = frame
+end
+
+-- Paquet cadeau dessiné (Play du 2026-12-09 : l'emoji s'affichait en « T ») : boîte rouge brique, couvercle, ruban
+-- et nœud de laiton, contour d'encre (mêmes teintes que MET_Icon_Gift de l'Art, en attendant son envoi).
+local function makeGift(frame: Frame): Frame
+	local z = frame.ZIndex
+	local box = Instance.new("Frame")
+	box.Name = "Drawn"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(0.86, 0.86)
+	box.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	box.BackgroundTransparency = 1
+	box.ZIndex = z
+	local red, redLight, brass = Color3.fromHex("A8402F"), Color3.fromHex("C45A44"), Color3.fromHex("C9A04E")
+	local body = piece(box, "Body", red, UDim2.fromScale(0.12, 0.42), UDim2.fromScale(0.76, 0.54), z)
+	inked(body, 1.5)
+	local lid = piece(box, "Lid", redLight, UDim2.fromScale(0.06, 0.28), UDim2.fromScale(0.88, 0.17), z)
+	inked(lid, 1.5)
+	piece(box, "RibbonDown", brass, UDim2.fromScale(0.43, 0.28), UDim2.fromScale(0.14, 0.68), z)
+	for index, x in { 0.24, 0.52 } do
+		local loop = piece(box, `Bow{index}`, brass, UDim2.fromScale(x, 0.08), UDim2.fromScale(0.24, 0.22), z)
+		loop.Rotation = if index == 1 then -18 else 18
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = loop
+		inked(loop, 1)
+	end
+	box.Parent = frame
+	return box
+end
+
+-- Carte pliée dessinée (Play du 2026-12-09 : 🗺 peu lisible) : 3 volets de papier alternés, sentier vert, repère
+-- rouge cerclé de crème, contour d'encre.
+local function makeMap(frame: Frame): Frame
+	local z = frame.ZIndex
+	local map = Instance.new("Frame")
+	map.Name = "Drawn"
+	map.AnchorPoint = Vector2.new(0.5, 0.5)
+	map.Position = UDim2.fromScale(0.5, 0.5)
+	map.Size = UDim2.fromScale(0.9, 0.7)
+	map.BackgroundTransparency = 1
+	map.ZIndex = z
+	local shades = { Color3.fromHex("F1E6CC"), Color3.fromHex("DCC79A"), Color3.fromHex("F1E6CC") }
+	for index, color in shades do
+		local panel = piece(
+			map,
+			`Panel{index}`,
+			color,
+			UDim2.fromScale((index - 1) / 3, if index == 2 then 0.06 else 0),
+			UDim2.fromScale(1 / 3, 0.94),
+			z
+		)
+		inked(panel, 1.5)
+	end
+	-- Sentier : trois traits verts en zigzag.
+	local green = Color3.fromHex("56744A")
+	for index, spec in { { 0.08, 0.7, 20 }, { 0.36, 0.5, -25 }, { 0.62, 0.42, 15 } } do
+		local trail =
+			piece(map, `Trail{index}`, green, UDim2.fromScale(spec[1], spec[2]), UDim2.fromScale(0.28, 0.07), z)
+		trail.Rotation = spec[3]
+	end
+	local pin = piece(map, "Pin", Color3.fromHex("A8402F"), UDim2.fromScale(0.74, 0.16), UDim2.fromScale(0.2, 0.26), z)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = pin
+	local rim = Instance.new("UIStroke")
+	rim.Color = Color3.fromHex("F1E6CC")
+	rim.Thickness = 1.5
+	rim.Parent = pin
+	map.Parent = frame
+	return map
+end
+
 -- Pictogrammes dessinés en cadres Roblox, par genre (`drawn`).
 local DRAWN: { [string]: (Frame) -> Frame } = {
 	Coin = makeCoin,
 	Banknote = makeBanknote,
+	Gift = makeGift,
+	Map = makeMap,
 }
 
 -- Change le pictogramme d'un cadre créé par Icons.Make.
@@ -316,11 +422,57 @@ function Icons.Set(frame: Frame, key: string?)
 	local image = frame:FindFirstChild("Image") :: ImageLabel?
 	local glyph = frame:FindFirstChild("Glyph") :: TextLabel?
 	local drawnFrame = frame:FindFirstChild("Drawn") :: Frame?
-	local maker = if spec.image == "" and spec.drawn ~= nil then DRAWN[spec.drawn :: string] else nil
+	local maker = if spec.drawn ~= nil then DRAWN[spec.drawn :: string] else nil
 	if spec.image == "" and spec.drawn ~= nil and maker == nil then
 		spec = ICONS.Star -- genre dessiné inconnu : étoile (jamais une pièce par défaut)
 	end
-	if maker ~= nil and spec.drawn ~= nil then
+	-- Image de l'Art AVEC un dessin de repli (billet vert) : dessin dessous, image dessus ; le dessin se cache quand
+	-- l'image est chargée (IsLoaded), et reste si elle ne charge jamais (id refusé, réseau).
+	if spec.image ~= "" and maker ~= nil and spec.drawn ~= nil then
+		if drawnFrame and drawnFrame:GetAttribute("DrawnKind") ~= spec.drawn then
+			drawnFrame:Destroy()
+			drawnFrame = nil
+		end
+		if drawnFrame == nil then
+			local created = maker(frame)
+			created:SetAttribute("DrawnKind", spec.drawn)
+			drawnFrame = created
+		end
+		if image == nil then
+			local created = Instance.new("ImageLabel")
+			created.Name = "Image"
+			created.BackgroundTransparency = 1
+			created.Size = UDim2.fromScale(1, 1)
+			created.ScaleType = Enum.ScaleType.Fit
+			created.Parent = frame
+			image = created
+		end
+		local art = image :: ImageLabel
+		art.Image = spec.image
+		art.ZIndex = frame.ZIndex + 1
+		art.Visible = true
+		if glyph then
+			glyph.Visible = false
+		end
+		frame:SetAttribute("ImageFallback", true)
+		local function sync()
+			local current = frame:FindFirstChild("Drawn")
+			if frame:GetAttribute("ImageFallback") == true and current and current:IsA("GuiObject") then
+				current.Visible = not art.IsLoaded
+			end
+		end
+		if art:GetAttribute("FallbackWired") ~= true then
+			art:SetAttribute("FallbackWired", true)
+			art:GetPropertyChangedSignal("IsLoaded"):Connect(sync)
+		end
+		sync()
+		return
+	end
+	frame:SetAttribute("ImageFallback", nil)
+	if image then
+		image.ZIndex = frame.ZIndex
+	end
+	if spec.image == "" and maker ~= nil and spec.drawn ~= nil then
 		-- Un cadre déjà dessiné d'un autre genre est refait (attribut DrawnKind).
 		if drawnFrame and drawnFrame:GetAttribute("DrawnKind") ~= spec.drawn then
 			drawnFrame:Destroy()
