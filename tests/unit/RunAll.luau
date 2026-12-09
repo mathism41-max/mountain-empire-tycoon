@@ -15,6 +15,7 @@ local EXPECTED_SPECS = {
 	"ArbreV2Qa.spec",
 	"ArbreV2Ui.spec",
 	"B6Fixes.spec",
+	"BagRules.spec", -- 2026-12-09 : sac de la collection v6 (intentions, rangement, utilisation, annonces, touches)
 	"Beauty.spec",
 	"BeautyTiers.spec",
 	"BeautyTierUi.spec",

@@ -580,6 +580,10 @@ return function(test: TestKit.TestFn)
 				SnowmobileDrive = true,
 				SnowmobileExit = true,
 				SnowmobileBoard = true,
+				-- Collection v6 (point 6) : sac (place 1..5, identifiant du catalogue) ; possession, taille, course et
+				-- cadence : serveur, aucun effet sur l'argent ni l'XP (Utilities/BagRules, BagRules.spec).
+				BagUse = true,
+				BagAssign = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

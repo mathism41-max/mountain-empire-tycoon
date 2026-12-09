@@ -34,6 +34,12 @@
 --                  (Config/Snowmobile.Unlock). À allumer après : déblocage validé, textes et écran de conduite (ui-ux),
 --                  relecture sécurité du QA, Play à 2 joueurs (passager).
 
+-- Collection v6 (point 6, docs/ui/SAC_ET_REVELATION.md) :
+--   Bag          : sac de 4 ou 5 objets à utiliser (Services/BagService, Controllers/BagController ; Remotes BagUse,
+--                  BagAssign). Éteint : les Remotes répondent "Unavailable", l'attribut Player BagOn reste absent (la
+--                  barre ne s'affiche pas, aucune touche du sac ne fait rien). À allumer après : Features.Chests (les
+--                  objets du sac viennent des coffres), noms des objets (ui-ux), relecture sécurité du QA, Play.
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -45,6 +51,7 @@ export type FeaturesConfig = {
 	Snowballs: boolean,
 	Wildlife: boolean,
 	Snowmobile: boolean,
+	Bag: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -58,6 +65,7 @@ local Features: FeaturesConfig = table.freeze({
 	Snowballs = false,
 	Wildlife = false,
 	Snowmobile = false,
+	Bag = false,
 })
 
 return Features

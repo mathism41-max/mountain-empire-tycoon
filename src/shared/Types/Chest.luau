@@ -159,6 +159,17 @@ export type DrawState = {
 	diamonds: { [string]: number }, -- numéro de série, 0 = « n° en attente »
 }
 
+-- Annonce sur le serveur (Remote ServerAnnounce, collection v6 point 6 ; affichage : UI/ServerBanner). Le serveur limite
+-- la cadence (Utilities/BagRules.AnnounceGap). `itemId` : identifiant du catalogue (le client écrit son nom).
+export type AnnounceKind = "DiamondFrost" | "GoldenSnow"
+export type ServerAnnounce = {
+	kind: AnnounceKind,
+	playerName: string, -- DisplayName (déjà filtré par Roblox)
+	userId: number,
+	itemId: string?, -- diamant givré
+	serial: number?, -- diamant givré : numéro de série (0 = en attente : non annoncé)
+}
+
 -- Résultat d'un tirage (ChestRules.Draw) : calculé sur une COPIE de la pitié ; appliqué seulement après le débit (achat)
 -- ou le retrait du stock (coffre gagné), par ChestRules.Apply.
 export type ChestDraw = {
