@@ -61,6 +61,15 @@ export type LimitsConfig = {
 	SchemaMaxLikesGiven: number, -- « j'aime » donnés mémorisés (1 par station et par jour)
 	SchemaMaxLikes: number, -- « j'aime » reçus, au plus
 	SchemaMaxReturnStack: number, -- récompenses de retour non montrées, au plus
+	-- Schéma v16 (lot G1, DEC-089 ; Utilities/LiveSave) : plafonds du FORMAT des champs chestPity, shop, quests, races,
+	-- legends (le pire cas de SaveV8.spec les remplit tous).
+	SchemaMaxPityRules: number, -- compteurs de garantie sauvegardés (règles de pitié de Config/EconomyShop.Chests : 7)
+	SchemaMaxChestPity: number, -- valeur d'un compteur de garantie 0..SchemaMaxChestPity
+	SchemaMaxDay: number, -- jour UTC (os.time() // 86 400) ou semaine sauvegardés 0..SchemaMaxDay
+	SchemaMaxQuestCount: number, -- objectif et progression d'une quête 0..SchemaMaxQuestCount (centimes compris)
+	SchemaMaxRaceTracks: number, -- pistes chronométrées sauvegardées, au plus
+	SchemaMaxRaceMs: number, -- meilleur temps sauvegardé 0..SchemaMaxRaceMs (ms)
+	SchemaMaxRaceFinished: number, -- descentes valides terminées, au plus
 	CatalogIdMaxLength: number, -- longueur d'un identifiant de catalogue sauvegardé (collection, découverte, mobilier)
 	ChaletCoordinateLimit: number, -- |x|, |y|, |z| en studs, repère LOCAL de la cabane
 	MaxOfflineRefCents: number, -- revenu de référence hors ligne, centimes PAR MINUTE, au plus
@@ -112,7 +121,9 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxStaffGrade = 8,
 	SchemaMaxChaletItems = 40,
 	SchemaMaxStoredDecor = 40,
-	SchemaMaxCosmetics = 64,
+	-- Lot G1 (DEC-089, DEC-091) : 64 -> 96 (55 objets de coffre + ≈ 24 exclusifs : visiteurs, courses, chapitres).
+	-- Relèvement seulement : aucune sauvegarde existante n'est tronquée.
+	SchemaMaxCosmetics = 96,
 	SchemaMaxApplied = 60, -- = SchemaMaxBuildings
 	SchemaMaxDiscoveries = 32,
 	SchemaMaxChests = 99,
@@ -123,6 +134,13 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxLikesGiven = 32,
 	SchemaMaxLikes = 1_000_000_000,
 	SchemaMaxReturnStack = 3,
+	SchemaMaxPityRules = 8,
+	SchemaMaxChestPity = 1_000,
+	SchemaMaxDay = 999_999, -- an 4707 : 6 chiffres
+	SchemaMaxQuestCount = 9_999_999_999, -- 10 chiffres : couvre 180 min x Limits.MaxOfflineRefCents (2,7e8 centimes)
+	SchemaMaxRaceTracks = 8,
+	SchemaMaxRaceMs = 3_600_000, -- 1 h
+	SchemaMaxRaceFinished = 999_999_999,
 	CatalogIdMaxLength = 16, -- budget de taille v8 (< 16 Ko au pire cas de l'alpha, test SaveV8.spec)
 	ChaletCoordinateLimit = 128,
 	-- DEC-066 point 8 (CONTENU_V1 §3.7) : 15 000 €/min, jamais atteint avant ≈ 24 h de jeu (courbe validée : 2 323 €/min

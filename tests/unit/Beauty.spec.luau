@@ -556,6 +556,14 @@ return function(test: TestKit.TestFn)
 				SummitParty = true,
 				-- DEC-062 : village (bâtiment et site ; achat par PadBuy ; VillageRequests, Village.spec).
 				VillageMove = true,
+				-- DEC-089 (lot G1) : genre de coffre, indices d'emplacement / de page / de quête, abandon ; prix, tirage,
+				-- récompense, temps : serveur (Utilities/LiveRequests, LiveContracts.spec).
+				ChestBuy = true,
+				ChestOpenKind = true,
+				ShopBuy = true,
+				AlbumCollect = true,
+				QuestCollect = true,
+				RaceCancel = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

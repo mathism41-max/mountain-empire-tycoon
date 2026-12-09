@@ -172,6 +172,7 @@ local World = require(Shared.Config.World)
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -492,6 +493,11 @@ local function place(
 	ConstructionService.BuildingsChanged:Fire(player)
 	if spec.objective then
 		ObjectiveService.Complete(player, spec.objective)
+	end
+	-- Lot G1 : décoration NEUVE (jamais sortie du coffre de la cabane), comptée si elle est encore là 2 min plus tard
+	-- (QUETES_V2 QJ06 : la boucle poser / démolir ne compte pas).
+	if present and spec.category == "Decor" and restored == nil then
+		PlayEvents.DecorPlaced(player, record.id)
 	end
 	return true, nil, record, price, cleared
 end

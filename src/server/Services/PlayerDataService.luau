@@ -52,6 +52,9 @@
 -- champs v8 de l'alpha (domain, staff, away, returnReward, chalet, collection, discoveries, guide, social) ->
 -- PlayerDataService au lot 1 (remise à zéro Studio seulement), puis le service de chaque lot (Types/Alpha ; `away` ->
 -- OfflineService depuis le lot V1-1, DEC-066) ; v1 (schéma v13, contenu de la V1) -> services des lots V1-2 à V1-6 ;
+-- champs v16 (lot G1, DEC-089 ; Utilities/LiveSave) : chestPity -> ChestService, shop -> ShopService, quests ->
+-- QuestService, races -> RaceService, legends -> LegendService (aucun n'existe encore : drapeaux Config/Features
+-- éteints, valeurs par défaut gardées telles quelles) ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")

@@ -191,6 +191,24 @@ local PlayerAttributes = table.freeze({
 	-- « Jouer seul », lot V1-5 (SoloService ; contrat : Types/V1). Lecture seule côté client.
 	ServerKind = "ServerKind", -- string : "Public" | "Solo" (serveur réservé : « Rejoindre un serveur public » à la place de « Jouer seul »)
 	ChestContents = "ChestContents", -- string : genres rangés dans le coffre de la cabane, séparés par « , » (ordre des places) ; "" = vide
+	-- Lot G1 (DEC-089 ; contrats seulement : posés par les services des lots G3 à G7 quand leur drapeau s'allume, absents
+	-- avant ; l'interface tolère nil). Lecture seule côté client.
+	-- string : compteurs de pitié « n1,…,n7 » (ordre des genres de Config/EconomyShop.Chests puis de leurs règles),
+	-- affichés « Garanti : Épique ou mieux au plus tard au 10e coffre (encore 4) »
+	ChestPity = "ChestPity",
+	ChestStock = "ChestStock", -- string : coffres gagnés en stock « pin,alpin,sommet,aurore » (genres ChestKindList)
+	ShopBought = "ShopBought", -- number : bits des emplacements de la vitrine achetés aujourd'hui (bit index - 1)
+	AlbumCollected = "AlbumCollected", -- number : bits des pages d'album récupérées (bit index - 1)
+	-- string : quêtes « id:objectif:progression:récupérée(0|1) » séparées par « , » (3 quotidiennes puis 3 hebdomadaires ;
+	-- "" = tableau pas encore ouvert)
+	Quests = "Quests",
+	QuestsResetAt = "QuestsResetAt", -- number : secondes UNIX serveur du prochain tirage quotidien
+	Legends = "Legends", -- number : Album des légendes (15 bits « venu » + 15 bits « exaucé », Utilities/LiveSave)
+	LegendHere = "LegendHere", -- string : visiteur légendaire présent ("V01".."V15") ou ""
+	LegendProgress = "LegendProgress", -- string : « progression/objectif » de sa demande, "" sans visiteur
+	RaceTrack = "RaceTrack", -- string : piste de la descente en cours, "" sinon
+	RaceStartedAt = "RaceStartedAt", -- number : workspace:GetServerTimeNow() du départ (chrono affiché), 0 sinon
+	RaceBests = "RaceBests", -- string : « piste:meilleurMs:médaille » séparés par « , »
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -434,6 +452,13 @@ export type ActionKind =
 	| "SummitParty"
 	-- Village de montagne (VillageService) :
 	| "VillageMove"
+	-- Lot G1 (DEC-089, Utilities/LiveRequests ; refusées "Unavailable" tant que les lots G3 à G7 ne les ont pas branchées) :
+	| "ChestBuy"
+	| "ChestOpenKind"
+	| "ShopBuy"
+	| "AlbumCollect"
+	| "QuestCollect"
+	| "RaceCancel"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -482,6 +507,16 @@ export type ActionResult = {
 	-- Coffre de la cabane (lot V1-3 bis, TreehouseService) : DecorStore / DecorRestore.
 	slot: number?, -- place du coffre (rangement : la nouvelle place ; repose : la place demandée)
 	stored: number?, -- décorations dans le coffre après l'action (sur Limits.Alpha.MaxStoredDecor)
+	-- Lot G1 (DEC-089) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement. ChestBuy : cost, chest, item (détail du
+	-- tirage par Notice "ChestBought") ; ChestOpenKind : chest, item ; ShopBuy : cost, slot, item ; AlbumCollect :
+	-- page, chests, shards (jamais d'argent) ; QuestCollect : quest, cents (quêtes de la semaine seulement), chests, xp.
+	chest: string?, -- Types/Chest.ChestKind
+	item: string?, -- identifiant du catalogue de collection obtenu
+	page: number?, -- indice de page d'album
+	quest: string?, -- identifiant de quête (Config/Quests)
+	cents: number?, -- CENTIMES versés (prime d'une quête de la semaine)
+	chests: number?, -- coffres ajoutés au stock (genre : `chest`)
+	shards: number?, -- éclats donnés (page d'album, quête du jour)
 }
 
 -- Grand chalet du sommet (SummitService) : Models posés dans Station/Summit. Bloc : Model « Block_<id> » (pivot =

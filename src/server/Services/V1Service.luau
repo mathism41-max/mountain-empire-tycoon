@@ -70,6 +70,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
@@ -590,6 +591,7 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		settleOpenBonus(player, data)
 	end
 	fireProgress(player, { kind = "V1Plate", building = building, step = step, plate = plate, count = count })
+	PlayEvents.Emit(player, "BigStepBought") -- lot G1 : école, bar d'altitude, cabane, hôtel (QUETES_V2 QH13)
 	fireProgress(player, { kind = "PadsChanged" })
 	print(`[V1] {player.UserId} : plaque {plate} ({price} c), {building} {count} étape(s), site {site}`)
 	return true, nil, price, xp
@@ -762,6 +764,7 @@ local function payNight(player: Player, dayIndex: number): number
 		warn(`[V1] {player.UserId} : nuit d'hôtel de {cents} c non versée`)
 		return 0
 	end
+	PlayEvents.Emit(player, "HotelNight") -- lot G1 : nuit payée à l'aube (QUETES_V2 QJ26)
 	local rooms = 0
 	for _, block in hotel.blocks do
 		rooms += block.rooms

@@ -62,6 +62,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LookRules = require(Shared.Utilities.LookRules)
 local LiftService = require(script.Parent.LiftService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -276,6 +277,7 @@ function UpgradeService.BuyStep(
 		refreshSharedSteps(player) -- DEC-085 : aussi l'attribut Steps du garage (pastilles de la dameuse)
 	end
 	UpgradeService.StepsChanged:Fire(player, key)
+	PlayEvents.UpgradeBought(player, fixture == "Groomer") -- lot G1 : pastille payée (QUETES_V2 QJ04, QJ09)
 	local xp = ProgressService.Refresh(player)
 	return true, nil, cost, nextSteps, xp
 end
@@ -337,6 +339,7 @@ function UpgradeService.BuyLevel(player: Player, objectId: unknown): (boolean, A
 	cache[player] = nil
 	PlayerDataService.MarkDirty(player)
 	UpgradeService.StepsChanged:Fire(player, kind)
+	PlayEvents.UpgradeBought(player, false) -- lot G1 : niveau d'installation payé
 	ProgressService.Refresh(player)
 	return true, nil, price, kind, level + 1
 end
@@ -399,6 +402,7 @@ function UpgradeService.BuyLook(
 	end
 	PlayerDataService.MarkDirty(player)
 	UpgradeService.StepsChanged:Fire(player, key)
+	PlayEvents.UpgradeBought(player, false) -- lot G1 : pastille d'apparence payée
 	local xp = ProgressService.Refresh(player)
 	return true, nil, xp
 end

@@ -50,6 +50,7 @@ local World = require(Shared.Config.World)
 
 local CrewService = require(script.Parent.CrewService)
 local PadService = require(script.Parent.PadService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -488,6 +489,7 @@ local function onCounterServe(player: Player, postArg: unknown)
 	end
 	local xp = ProgressService.AwardFixed(player, "ClientManual")
 	PadService.CountServedByHand(player)
+	PlayEvents.Emit(player, "TicketServedByHand") -- lot G1 : forfait encaissé à la main (QUETES_V2 QJ03)
 	Net.FireClient(
 		Network.Names.ActionResult,
 		player,

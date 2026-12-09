@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v15 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v16 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -11,10 +11,14 @@ local Economy = require(script.Parent.Parent.Config.Economy)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local LiveSave = require(script.Parent.Parent.Utilities.LiveSave)
+local Quest = require(script.Parent.Quest)
+local Race = require(script.Parent.Race)
 local Refonte = require(script.Parent.Refonte)
 local RefonteSave = require(script.Parent.Parent.Utilities.RefonteSave)
 local Settings = require(script.Parent.Settings)
 local SettingsRules = require(script.Parent.Parent.Utilities.SettingsRules)
+local Shop = require(script.Parent.Shop)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local Story = require(script.Parent.Story)
@@ -26,7 +30,7 @@ local VillageRules = require(script.Parent.Parent.Utilities.VillageRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 15
+local CURRENT_SCHEMA_VERSION = 16
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -118,6 +122,16 @@ export type PlayerData = {
 	-- 0..4095 (bit n - 1 = plaque de niveau n de Config/EconomyVillage.Levels ; Utilities/VillageLevelRules). Champ de
 	-- VillageService.
 	vn: number,
+	-- Schéma v16 (intégration Gemini V2, DEC-089, docs/gemini/PLAN_INTEGRATION_V2.md §8 ; contrats Types/Chest, Shop,
+	-- Quest, Race, Legend ; codage Utilities/LiveSave). Aucun service ne les écrit tant que leur drapeau
+	-- Config/Features est éteint. Propriétaires prévus : chestPity, chestStock -> ChestService ; shop -> ShopService ; quests ->
+	-- QuestService ; races -> RaceService ; legends -> LegendService.
+	chestPity: { number }, -- compteurs de pitié des coffres (règles de Config/EconomyShop.Chests, dans l'ordre)
+	chestStock: { number }, -- coffres gagnés en stock (Types/Chest.StockKinds ; le pin reste dans collection.chests)
+	shop: Shop.ShopData, -- jour, emplacements achetés ce jour, pages d'album récupérées
+	quests: Quest.QuestData, -- quêtes tirées (identifiant, objectif, progression, récupérée), jamais de texte
+	races: Race.RaceData, -- records et médailles par piste, descentes valides
+	legends: number, -- Album des légendes : 15 bits « venu » + 15 bits « exaucé »
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -162,6 +176,13 @@ export type EncodedPlayerData = {
 	v1: number, -- v13 : entier 0..2^37 - 1 (V1Save ; bits 21-36 : jour du chocolat d'Émile, lot V1-3 bis)
 	vl: number, -- v14 : entier 0..63 (VillageRules, 6 lotissements)
 	vn: number, -- v15 : entier 0..4095 (VillageLevelRules, 12 plaques de niveau des commerces du village)
+	-- v16 (formes compactes, Utilities/LiveSave.EncodedLiveFields) :
+	chestPity: { number },
+	chestStock: { number },
+	shop: { number },
+	quests: { [string]: any },
+	races: { [string]: any },
+	legends: number,
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -554,6 +575,26 @@ local function migrateV14ToV15(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v15 -> v16 (coffres, boutique, quêtes, courses, Album des légendes ; DEC-089, lot G1) =====
+-- Ajoute les 5 champs v16 à leurs valeurs par défaut (forme disque, Utilities/LiveSave) : aucune garantie entamée,
+-- aucun achat, aucune quête, aucun record, aucun visiteur venu (AUCUN gain rétroactif). Rien d'autre n'est touché.
+-- Garde contre la re-migration (comme v14 -> v15) : un enregistrement étiqueté v15 qui porte déjà un champ v16 est un
+-- v16 mal étiqueté ; le re-migrer effacerait des compteurs de garantie, des pages d'album récupérées ou des records :
+-- migration REFUSÉE (MigrationFailed, Kick, aucune écriture ; restauration manuelle par l'historique). Un serveur plus
+-- ancien (v15) refuse un profil v16 (NewerVersion).
+local function migrateV15ToV16(d: { [string]: any }): { [string]: any }
+	if LiveSave.HasAnyField(d) then
+		error("[PlayerData] enregistrement étiqueté v15 avec un champ v16 : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 16
+	local encoded = LiveSave.Encode(LiveSave.Defaults())
+	for _, field in LiveSave.V16Fields do
+		out[field] = (encoded :: any)[field]
+	end
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -571,6 +612,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[12] = migrateV12ToV13,
 	[13] = migrateV13ToV14,
 	[14] = migrateV14ToV15,
+	[15] = migrateV15ToV16,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -633,6 +675,7 @@ end
 function PlayerData.Default(now: number): PlayerData
 	local alpha = AlphaSave.Defaults()
 	local refonte = RefonteSave.Defaults()
+	local live = LiveSave.Defaults()
 	return {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
 		cents = 0,
@@ -678,6 +721,12 @@ function PlayerData.Default(now: number): PlayerData
 		v1 = 0,
 		vl = 0,
 		vn = 0,
+		chestPity = live.chestPity,
+		chestStock = live.chestStock,
+		shop = live.shop,
+		quests = live.quests,
+		races = live.races,
+		legends = live.legends,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -951,6 +1000,16 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = if issue == "orphan" then "gardé" else vn,
 		})
 	end
+	-- v16 : coffres, boutique, quêtes, courses, Album des légendes (LiveSave.Decode : absents -> défauts sans correction ;
+	-- invalides bornés ou écartés ; jamais de gain).
+	local live, liveFixes = LiveSave.Decode(raw)
+	for _, fix in liveFixes do
+		table.insert(corrections, {
+			field = fix.field,
+			original = `{fix.fixed} valeur(s) invalide(s) ou en surplus`,
+			corrected = "bornées ou écartées",
+		})
+	end
 	-- Point d'apparition « Sommet » sans le rez du grand chalet : front de neige (champ de la cabane, codage AlphaSave).
 	if alpha.chalet.spawn == "Summit" and not SummitRules.SpawnAllowed(gc) then
 		alpha.chalet.spawn = "Base"
@@ -1029,6 +1088,12 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		v1 = v1,
 		vl = vl,
 		vn = vn,
+		chestPity = live.chestPity,
+		chestStock = live.chestStock,
+		shop = live.shop,
+		quests = live.quests,
+		races = live.races,
+		legends = live.legends,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -1082,6 +1147,14 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	local station, dropped = StationCodec.Encode(data.station)
 	local alpha = AlphaSave.Encode(data)
 	local refonte = RefonteSave.Encode(data)
+	local live = LiveSave.Encode({
+		chestPity = data.chestPity,
+		chestStock = data.chestStock,
+		shop = data.shop,
+		quests = data.quests,
+		races = data.races,
+		legends = data.legends,
+	})
 	return {
 		schemaVersion = data.schemaVersion,
 		cents = data.cents,
@@ -1117,6 +1190,12 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		v1 = data.v1,
 		vl = data.vl,
 		vn = data.vn,
+		chestPity = live.chestPity,
+		chestStock = live.chestStock,
+		shop = live.shop,
+		quests = live.quests :: any,
+		races = live.races :: any,
+		legends = live.legends,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

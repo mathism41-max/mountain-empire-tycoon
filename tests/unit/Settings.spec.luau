@@ -306,7 +306,7 @@ return function(test: TestKit.TestFn)
 	-- ===== PlayerData v4 =====
 
 	test("PlayerData v4+ : profil neuf avec réglages par défaut", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
 		local data = PlayerData.Default(NOW)
 		True(SettingsRules.Equal(data.settings, SettingsRules.Defaults()))
 	end)
@@ -329,7 +329,7 @@ return function(test: TestKit.TestFn)
 		Equal(
 			data.schemaVersion,
 			15,
-			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15"
+			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16"
 		)
 		True(SettingsRules.Equal(data.settings, SettingsRules.Defaults()))
 		Equal(data.cents, 12_345)
@@ -345,7 +345,7 @@ return function(test: TestKit.TestFn)
 		Nil(record.settings)
 		local fromV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 15)
+		Equal(fromV1.schemaVersion, 16)
 		True(SettingsRules.Equal(fromV1.settings, SettingsRules.Defaults()))
 	end)
 

@@ -128,6 +128,7 @@ local GroomerService = require(script.Parent.GroomerService)
 local GuideService = require(script.Parent.GuideService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SignatureService = require(script.Parent.SignatureService)
 local SlopeService = require(script.Parent.SlopeService)
@@ -736,6 +737,9 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	local stats = data.stats
 	stats.skiersWelcomed = math.min(INT_MAX, stats.skiersWelcomed + report.arrivals)
 	stats.chocolatesServed = math.min(INT_MAX, stats.chocolatesServed + report.cocoas) -- 2es tasses comprises
+	-- Lot G1 (DEC-089) : arrivées (de nuit, pendant une Fête), chocolats, locations, élèves, achats au village comptés
+	-- pour les quêtes et les visiteurs légendaires (Services/PlayEvents ; aucune quête tant que le drapeau est éteint).
+	PlayEvents.FromVisitorReport(player, report)
 	-- Phase 3 : usure de la neige sauvegardée (une par descente terminée), avant tout mouvement d'argent.
 	-- Lot 2 : descentes du télésiège sur SA piste ; même piste que le téléski : une seule usure cumulée.
 	local tbarDescents = report.descents - report.chairDescents

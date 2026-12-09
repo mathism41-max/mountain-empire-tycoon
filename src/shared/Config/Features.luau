@@ -7,13 +7,37 @@
 --
 -- AlphaDomain (lot 2, spec phase 4 §3 A1, DEC-029 point 3) : 2e et 3e piste, télésiège dans le 2e couloir de
 -- remontée, forfait domaine (5 € / 8 €), attractivité, 80 visiteurs simulés par vallée.
+--
+-- Intégration Gemini V2 (lot G1, DEC-089, docs/gemini/PLAN_INTEGRATION_V2.md) : un drapeau par système, ÉTEINT par
+-- défaut. Éteint = la Remote du système est refusée "Unavailable" (AlphaGateService), aucune donnée n'est lue ni
+-- écrite (les champs v16 gardent leurs valeurs par défaut), Services/PlayEvents compte les événements sans rien
+-- en faire. Un drapeau ne s'allume qu'après : le lot du service (G3 à G7), sa relecture QA (argent, sauvegarde,
+-- missions, boutique : DEC-071 point 5), une Config NON provisoire (Utilities/LiveChecks) et un Play.
+--   Chests       : coffres achetés en euros du jeu, pity, éclats (ChestService, lot G3)
+--   Shop         : boutique du jour et album (ShopService, lot G4 ; dépend du catalogue de G3)
+--   Quests       : quêtes quotidiennes et hebdomadaires (QuestService, lot G5)
+--   Legends      : visiteurs légendaires et Album des légendes (LegendService)
+--   Leaderboards : classements mondiaux (LeaderboardService, lot G6)
+--   Races        : descentes chronométrées (RaceService, lot G7 ; après les skis du joueur, DEC-089 point 3)
 
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
+	Chests: boolean,
+	Shop: boolean,
+	Quests: boolean,
+	Legends: boolean,
+	Leaderboards: boolean,
+	Races: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
 	AlphaDomain = true,
+	Chests = false,
+	Shop = false,
+	Quests = false,
+	Legends = false,
+	Leaderboards = false,
+	Races = false,
 })
 
 return Features

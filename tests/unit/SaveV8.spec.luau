@@ -12,6 +12,7 @@ local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgre
 local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 local Story = require(ReplicatedStorage.Shared.Config.Story)
@@ -373,9 +374,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 15)
+		Equal(data.schemaVersion, 16)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -388,7 +389,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 15)
+		Equal(data.schemaVersion, 16)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -410,7 +411,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 15)
+		Equal(fresh.schemaVersion, 16)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -423,7 +424,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 15)
+		Equal(fromV1.schemaVersion, 16)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -783,6 +784,35 @@ return function(test: TestKit.TestFn)
 		-- Niveaux des commerces du village (v15, DEC-087) : 12 bits = plafond du FORMAT et pire cas de jeu (`,"vn":4095`,
 		-- 10 octets) ; village complet : aucune plaque de niveau orpheline, aucune correction.
 		data.vn = VillageLevelRules.VnMax
+		-- Lot G1 (v16, DEC-089) : coffres, boutique, album, quêtes, courses, visiteurs légendaires au plafond du FORMAT
+		-- (LiveSave) ; collection possédée au plafond du schéma (Limits.SchemaMaxCosmetics = 96 : coffres + exclusifs).
+		for i = 25, Limits.SchemaMaxCosmetics do
+			owned[id("Variant", i)] = true
+		end
+		data.chestPity = table.create(#LiveSave.Defaults().chestPity, Limits.SchemaMaxChestPity)
+		data.chestStock = table.create(#LiveSave.Defaults().chestStock, Limits.SchemaMaxChests)
+		data.shop = { day = Limits.SchemaMaxDay, bought = LiveSave.ShopBitsMax, album = LiveSave.AlbumBitsMax }
+		local function fullQuests(prefix: string): { any }
+			local list = {}
+			for i = 1, 3 do
+				local count = Limits.SchemaMaxQuestCount
+				table.insert(list, { id = `{prefix}{20 + i}`, target = count, progress = count, collected = true })
+			end
+			return list
+		end
+		data.quests = {
+			day = Limits.SchemaMaxDay,
+			week = Limits.SchemaMaxDay,
+			daily = fullQuests("QJ"),
+			weekly = fullQuests("QH"),
+			flags = 2 ^ 16 - 1,
+		}
+		local raceTracks = {}
+		for i = 1, Limits.SchemaMaxRaceTracks do
+			raceTracks[`Track_0{i}`] = { bestMs = Limits.SchemaMaxRaceMs, medal = 3 }
+		end
+		data.races = { tracks = raceTracks, finished = Limits.SchemaMaxRaceFinished }
+		data.legends = LiveSave.LegendsMax
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -820,6 +850,17 @@ return function(test: TestKit.TestFn)
 		Equal(reread.vl, VillageRules.VlMax, "lotissements relus à l'identique")
 		Nil(fixed.vn, "aucune correction vn au pire cas de jeu")
 		Equal(reread.vn, VillageLevelRules.VnMax, "niveaux du village relus à l'identique")
+		for _, field in LiveSave.V16Fields do
+			Nil(fixed[field], `aucune correction {field} au pire cas (v16)`)
+		end
+		SameDeep(reread.quests, data.quests, "quêtes relues à l'identique")
+		SameDeep(reread.races, data.races, "courses relues à l'identique")
+		Equal(reread.legends, LiveSave.LegendsMax, "album des légendes relu à l'identique")
+		local v16Bytes = 0
+		for _, field in LiveSave.V16Fields do
+			v16Bytes += #HttpService:JSONEncode(field) + 1 + #HttpService:JSONEncode((encoded :: any)[field]) + 1
+		end
+		print(`[SaveV8] Champs v16 (lot G1) au plafond du format : {v16Bytes} octets`)
 		Equal(
 			reread.away.refCents,
 			Limits.MaxOfflineRefCents,

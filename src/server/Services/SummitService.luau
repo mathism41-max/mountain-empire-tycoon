@@ -74,6 +74,7 @@ local World = require(Shared.Config.World)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
@@ -926,6 +927,9 @@ function SummitService.Buy(
 	local xp = ProgressService.Refresh(player)
 	local count = SummitRules.Count(marked)
 	fireProgress(player, { kind = "SummitBlock", count = count, block = block.id })
+	-- Lot G1 : bloc du grand chalet (QUETES_V2 QJ23, QH13).
+	PlayEvents.Emit(player, "ChaletBlockBought")
+	PlayEvents.Emit(player, "BigStepBought")
 	fireProgress(player, { kind = "PadsChanged" })
 	print(`[Summit] {player.UserId} : bloc {block.id} ({price} c), {count} / {SummitRules.BlockCount}, site {site}`)
 	return true, nil, price, xp
