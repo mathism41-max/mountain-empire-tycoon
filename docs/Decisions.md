@@ -965,3 +965,14 @@ La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en enti
   L'effet « waouh » est voulu, comme dans les jeux Roblox à succès. Cela relève de ui-ux et du son, dans l'échelle de DEC-097 point 3.
 - **Nouvel objet secret : la montre à gousset d'Émile.** Elle permet de choisir un seul temps parmi ceux du jeu (moment de la journée, soir orangé ou violet, météo), avec les bonus qui vont avec, pour sa vallée.
 - **Nombre d'exemplaires limité** (proposition du Studio) : pas encore tranché.
+
+### DEC-106 : réponses du créateur (2026-12-09 17:50 UTC)
+1. **Cadeau de Noël confirmé** : un 2e Limited garanti, 2 Légendaires garantis et 1 coffre légendaire en plus.
+2. **Limited de coffre numérotés, en nombre d'exemplaires limité pour tout le jeu** : oui. Quand le stock est épuisé, l'objet ne sort plus jamais.
+   - Le nombre d'exemplaires est à fixer par l'économie ; le Studio propose 500.
+   - Le comptage est fait pour tous les serveurs à la fois, sur le modèle de `SerialService`.
+3. **Carnet perdu d'Émile et edelweiss de givre** (objets secrets) : gardés pour plus tard.
+- **Bonus proposé pour le ciel étoilé, à simuler.**
+  - Pendant 10 min, même chance de givre et de diamant que l'aurore.
+  - Des étoiles filantes à attraper : chacune donne 1 coffre du sommet, 3 au plus par joueur et par ciel.
+  - Objets secrets ×2.
