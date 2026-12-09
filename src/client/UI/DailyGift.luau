@@ -76,7 +76,8 @@ local focalText: TextLabel
 local focalKey = ""
 local previewIndex: number? = nil -- ticket survolé ou choisi (nil : le jour du jour)
 -- Inclinaison des 7 tickets (degrés) : papiers posés à la main, jamais alignés en grille (MENUS_V2 §9).
-local TILTS = { -3, 2, -1.5, 3, -2, 1.5, -3.5 }
+local TILTS = { -7, 4, -3, 6, -5, 3, -8 }
+local DROPS = { 6, 0, 10, 2, 12, 4, 0 } -- tickets posés à des hauteurs différentes
 local boostRows: { [string]: BoostRow } = {}
 local pending = false
 local hintBar: MenuKit.HintBar? = nil
@@ -165,8 +166,9 @@ local function refresh()
 		local style = CarnetRules.DayCard(taken, current, ready, index == 7)
 		card.check.Visible = taken
 		card.frame.BackgroundColor3 = style.face
-		card.stroke.Color = style.edge
-		card.stroke.Thickness = style.thickness
+		-- Jour du jour : bord or épais ; les autres : un simple bord de papier (pas de case encadrée).
+		card.stroke.Color = if current then style.edge else K.PaperEdge
+		card.stroke.Thickness = if current then style.thickness else 1
 		card.scale.Scale = style.scale
 	end
 	showFocal(previewIndex or today)
@@ -176,11 +178,9 @@ local function refresh()
 		claim.Visible = true
 		claim.Text = D.Claim
 		later.Text = D.Later
-		later.Position = UDim2.new(0.5, 130, 0, 300)
 	else
 		claim.Visible = false
 		later.Text = D.Close
-		later.Position = UDim2.new(0.5, 0, 0, 340)
 		local left = RefonteView.GiftWait() -- au plus 10 min pendant l'accueil (DEC-110)
 		countdown.Text = if known then Strings.Fill(D.NextIn, { time = RefonteView.Clock(left) }) else ""
 	end
@@ -194,9 +194,13 @@ local function refresh()
 		end
 		row.state.Text = table.concat(parts, " · ")
 		row.use.Active = count > 0
-		-- Stock vide : papier ombré, texte toujours à l'encre (l'état est écrit : « Stock : 0 »).
-		row.use.BackgroundColor3 = if count > 0 then CarnetKit.ButtonColors.Go else CarnetKit.ButtonColors.Off
-		row.use.TextColor3 = K.Ink
+		-- Réserve vide : mot grisé (l'état est écrit : « En réserve : 0 »).
+		row.use.TextColor3 = if count > 0 then K.ForestInk else K.InkSoft
+		local underline = row.use:FindFirstChild("Underline") :: Frame?
+		if underline then
+			underline.BackgroundColor3 = row.use.TextColor3
+			underline.BackgroundTransparency = if count > 0 then 0 else 0.6
+		end
 	end
 	refreshHints(ready)
 	local leftToday = player:GetAttribute(ATTR.PartyLeftToday)
@@ -234,7 +238,7 @@ local function build(playerGui: Instance)
 		local style = CarnetRules.DayCard(false, false, false, big)
 		local card = make("Frame", {
 			Name = `Day{index}`,
-			Position = UDim2.fromOffset(x, 8),
+			Position = UDim2.fromOffset(x, 4 + DROPS[index]),
 			Size = UDim2.fromOffset(width, if big then 108 else 100),
 			Rotation = TILTS[index],
 			Selectable = true,
@@ -252,12 +256,13 @@ local function build(playerGui: Instance)
 			TextColor3 = style.titleInk,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = if big then "7" else tostring(index),
+			Visible = false, -- Play du 2026-12-10 : tickets sans texte (le jour s'écrit en grand quand on le montre)
 			ZIndex = 23,
 		}, 22)
 		local iconKey = dayContent(spec)
 		Icons.Make(card, iconKey, {
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 32),
+			Position = UDim2.new(0.5, 0, 0.5, if big then -31 else -27),
 			Size = UDim2.fromOffset(if big then 62 else 54, if big then 62 else 54),
 			ZIndex = 23,
 		})
@@ -364,6 +369,7 @@ local function build(playerGui: Instance)
 		TextSize = 24,
 		TextColor3 = K.InkSoft,
 		Text = D.Later,
+		Visible = false, -- Play du 2026-12-10 : en double avec l'aide « Retour Plus tard » et « Fermer » en haut
 		ZIndex = 24,
 	}, body) :: TextButton
 	make("Frame", {
@@ -424,11 +430,12 @@ local function build(playerGui: Instance)
 			Size = UDim2.fromOffset(500, 72),
 			ZIndex = 22,
 		}, body) :: Frame
-		Icons.Make(row, kind, { Position = UDim2.fromOffset(0, 6), Size = UDim2.fromOffset(60, 60), ZIndex = 23 })
+		-- Une ligne (Play du 2026-12-10) : icône, nom, réserve, puis le mot « Utiliser » souligné (pas de bouton-boîte).
+		Icons.Make(row, kind, { Position = UDim2.fromOffset(0, 12), Size = UDim2.fromOffset(48, 48), ZIndex = 23 })
 		local name = Components.label(row, {
 			Name = "Name",
-			Position = UDim2.fromOffset(72, 4),
-			Size = UDim2.fromOffset(250, 34),
+			Position = UDim2.fromOffset(58, 18),
+			Size = UDim2.fromOffset(190, 36),
 			FontFace = F.Hand,
 			TextColor3 = K.Ink,
 			Text = (Strings.Refonte.Hud :: any)[kind],
@@ -436,20 +443,34 @@ local function build(playerGui: Instance)
 		}, 26)
 		local state = Components.label(row, {
 			Name = "State",
-			Position = UDim2.fromOffset(72, 38),
-			Size = UDim2.fromOffset(250, 26),
+			Position = UDim2.fromOffset(252, 22),
+			Size = UDim2.fromOffset(130, 30),
 			FontFace = F.BodyBold,
 			TextColor3 = K.GoldInk,
 			ZIndex = 23,
 		}, 19)
-		local use = RefonteKit.Button(row, D.Use, CarnetKit.ButtonColors.Go, {
+		local use = make("TextButton", {
 			Name = "Use",
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -14, 0.5, 0),
-			Size = UDim2.fromOffset(140, 52),
+			Position = UDim2.new(1, -6, 0.5, 0),
+			Size = UDim2.fromOffset(110, 44),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			FontFace = F.Hand,
+			TextSize = 26,
+			TextColor3 = K.ForestInk,
+			Text = D.Use,
 			ZIndex = 24,
-		})
-		CarnetKit.DressButton(use, true)
+		}, row) :: TextButton
+		make("Frame", {
+			Name = "Underline",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, -4),
+			Size = UDim2.new(0.8, 0, 0, 2),
+			BackgroundColor3 = K.ForestInk,
+			BorderSizePixel = 0,
+			ZIndex = 24,
+		}, use)
 		-- Ce que fait le boost : seulement au survol ou à la sélection de « Utiliser » (à la place du nom).
 		local help = if kind == "Party" then D.PartyHelp else D.SpeedHelp
 		local title = name.Text
@@ -548,7 +569,7 @@ function DailyGift.Open()
 	previewIndex = nil
 	refresh()
 	Feedback.Play("DailyOpen")
-	win.open(if claim.Visible then claim else later)
+	win.open(if claim.Visible then claim else boostRows.Party.use)
 	-- Entrée en cascade (MENUS_V2 §9) : les 7 tickets, puis le cadeau du jour.
 	local items: { GuiObject? } = {}
 	for _, card in cards do
@@ -628,7 +649,7 @@ function DailyGift.OnResult(result: any)
 	end
 	refresh()
 	if window then
-		window.select(if boostKind then boostRows[boostKind].use else later)
+		window.select(if boostKind then boostRows[boostKind].use else boostRows.Party.use)
 	end
 end
 
