@@ -987,3 +987,27 @@ La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en enti
    - Un seul ciel spécial à la fois par serveur, et le ciel étoilé passe avant l'aurore.
 5. **Noël** : le Limited garanti est un Limited de Noël, non numéroté.
 6. **Montre d'Émile** : elle change le temps, et ses bonus ne s'activent que pour la durée normale du moment.
+
+## DEC-107 — Suites de l'audit externe (créateur, 2026-12-09 19:15 heure de Mathis)
+Sources : `docs/reports/point-audit-externe-2026-12-09.md` et `point-audit-externe-2-2026-12-09.md`. Le créateur suit toutes les recommandations du Studio, sauf B, E et F ci-dessous.
+- **A.** Liste de coupe faite d'ici le 11/12. **Gel le 15 ou le 16/12** : ce qui n'est pas validé en jeu attend la 1re mise à jour (les interrupteurs le permettent).
+- **B (choix du créateur).** **Toute la boutique Robux est au lancement**, donc elle entre dans la liste de ce qu'on garde et doit être testée avant le gel. Elle comprend :
+  - le VIP ;
+  - « Plus de place » ;
+  - les véhicules exclusifs ;
+  - le pack de bienvenue ;
+  - le ×2.
+- **C.** La radio sort des coffres. Elle est donnée à tous par la progression (un palier) et garde ses +10 %. Un autre objet Épique la remplace dans les coffres.
+- **D.** Le ×2 argent permanent est gardé. Le **prestige** arrive à la 1re mise à jour, avant qu'un acheteur du ×2 atteigne environ 13 h de jeu.
+- **E (choix du créateur).** **Les produits Robux peuvent donner des €.** Il faut donc :
+  - un contrôle PolicyService (`ArePaidRandomItemsRestricted`) avant tout achat de coffre en € ;
+  - dans les pays concernés, des coffres seulement par des chemins gratuits (cadeau du jour, quêtes, récompenses) ;
+  - les chances affichées ;
+  - la déclaration des objets aléatoires payants dans le questionnaire de classification.
+- **F (choix du créateur).** **Bêta publique** vers le 12/12. Le Studio aide pour les démarches d'éligibilité aux moins de 16 ans avec un guide pas à pas (`docs/reports/guide-eligibilite-moins-16-ans-2026-12-09.md`). Ce qui demande l'identité du créateur (vérification, 2FA, paiement) est fait par lui seul : le Studio ne demande jamais de document.
+- **G.** Suivi des joueurs avec l'entonnoir Roblox, en priorité avant la bêta.
+- **H.** Faisceau de guidage actif d'office, avec une option pour le couper. Il est intégré au travail sur le tuto.
+- **I.** 3 tests chronométrés avec des inconnus, du 13 au 15/12, dont 2 sur téléphone. Puis Léa avant 3 min et au moins 5 achats en 3 min, selon les tests.
+- **J.** Revenus hors ligne : de 2 h à 8 h avec les améliorations, plafonnés à une fraction de palier. L'économie simule.
+- **K.** La cinématique de 21 s est gardée. On mesure la part des joueurs qui la passent : au-delà de 40 %, on la raccourcit.
+- Test de performance avant le gel : 6 stations pleines, PS5 à 60 images par seconde, téléphone d'entrée de gamme à 30.
