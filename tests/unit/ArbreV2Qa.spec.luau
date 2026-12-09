@@ -307,23 +307,107 @@ return function(test: TestKit.TestFn)
 		Equal(bell8.readyAt, 20_000)
 		Equal(lever8.readyAt, 20_000)
 		Equal(lever8.by, "Player")
-		-- Pire boucle « Jouer seul » / « Retour public » : au plus un car par 480 s (la garantie « 0 en moyenne »).
+		-- Pire boucle « Jouer seul » / « Retour public » : au plus un car par 480 s ET, QA m13, la dette du car suit le
+		-- joueur (dette de pire cas posée à l'arrivée) : skieurs du car jamais rendus <= un car (« 0 en moyenne »).
+		local busSize = config.EmileBus.Skiers
+		local repayPerStep = 5 -- skieurs rendus toutes les 5 s (arrivées rapides : la dette se vide vite)
 		local t, rings = 0, 0
+		local brought, repaid = 0, 0
 		local bellState = SignatureRules.NewBell()
+		local sim = VisitorRules.NewState(50, 0)
 		for _ = 1, 40 do
-			local ok, _, rung = SignatureRules.RingBell(bellState, t, true, 0)
-			if ok and rung then
-				rings += 1
-				bellState = rung
+			-- 20 s de jeu par pas de 5 s : sonner dès que possible, la dette se rend.
+			for _ = 1, 4 do
+				local ok, _, rung = SignatureRules.RingBell(bellState, t, true, VisitorRules.ArrivalDebt(sim))
+				if ok and rung then
+					rings += 1
+					bellState = rung
+					brought += busSize -- le car : 30 skieurs « empruntés » aux arrivées suivantes
+					VisitorRules.SetArrivalDebt(sim, VisitorRules.ArrivalDebt(sim) + busSize)
+				end
+				local paid = math.min(VisitorRules.ArrivalDebt(sim), repayPerStep)
+				repaid += paid
+				VisitorRules.SetArrivalDebt(sim, VisitorRules.ArrivalDebt(sim) - paid)
+				t += 5
 			end
-			-- Changement de serveur 20 s plus tard (état perdu), arrivée 40 s après.
-			local departedAt = t + 20
+			-- Changement de serveur (état et dette de ce serveur perdus), arrivée 40 s après.
+			local departedAt = t
 			t = departedAt + 40
 			local _, guarded =
 				SignatureRules.ArrivalGuard(SignatureRules.NewLever(), SignatureRules.NewBell(), departedAt, t)
 			bellState = guarded
+			sim = VisitorRules.NewState(50, 0) -- nouveau serveur : dette repartie de 0...
+			-- ... puis posée par la garde (SignatureService : max avec la dette courante).
+			local floor = SignatureRules.ArrivalGuardDebt(departedAt, t)
+			Equal(floor, busSize, "dette de pire cas = taille du car")
+			VisitorRules.SetArrivalDebt(sim, math.max(VisitorRules.ArrivalDebt(sim), floor))
 		end
 		True(rings <= math.floor(t / cooldown) + 1, `cars : {rings} en {t} s`)
+		True(rings >= 1, "au moins un car sonné")
+		local unpaid = brought - repaid
+		True(unpaid <= busSize, `skieurs jamais rendus : {unpaid} (au plus un car d'avance)`)
+		True(unpaid <= VisitorRules.ArrivalDebt(sim), "tout ce qui n'est pas rendu reste dû")
+	end)
+
+	test("m13 : dette de pire cas seulement quand la garde s'applique (entrées défensives)", function()
+		local config = EconomyProgression.Tree.SignatureRules
+		Equal(SignatureRules.ArrivalGuardDebt(10_000, 10_040), config.EmileBus.Skiers, "40 s après un départ")
+		Equal(SignatureRules.ArrivalGuardDebt(10_000, 10_000 + config.EmileBus.CooldownSeconds - 1), 30)
+		Equal(SignatureRules.ArrivalGuardDebt(10_000, 10_000 + config.EmileBus.CooldownSeconds), 0, "480 s : rien")
+		Equal(SignatureRules.ArrivalGuardDebt(99_999, 10_000), 30, "départ dans le futur : maintenant")
+		for _, departed in { 0, -5, 0 / 0, math.huge } do
+			Equal(SignatureRules.ArrivalGuardDebt(departed, 10_000), 0, `départ invalide {departed}`)
+		end
+		Equal(SignatureRules.ArrivalGuardDebt(nil, 10_000), 0, "nil")
+		Equal(SignatureRules.ArrivalGuardDebt(10_000, 0 / 0), 0, "horloge NaN")
+		-- Taille du car lue dans la Config (réglage injecté).
+		local custom = table.clone(config) :: any
+		custom.EmileBus = { Skiers = 12, CooldownSeconds = 480, DelaySeconds = 15 }
+		Equal(SignatureRules.ArrivalGuardDebt(10_000, 10_040, custom), 12)
+		-- Bornée par VisitorRules (au plus une file de groupes).
+		local state = VisitorRules.NewState(50, 0)
+		VisitorRules.SetArrivalDebt(state, math.max(VisitorRules.ArrivalDebt(state), 30))
+		Equal(VisitorRules.ArrivalDebt(state), 30)
+	end)
+
+	test("m12 : état gardé par ce serveur repris tel quel seulement sans jeu ailleurs depuis", function()
+		local leftAt = 50_000
+		Equal(SignatureRules.CarriedSlackSeconds, 2)
+		-- Retour direct sur ce serveur : départ lu au chargement = départ d'ici (+ 1 s d'arrondi) -> exact.
+		True(SignatureRules.CarriedStateExact(leftAt, leftAt), "même instant")
+		True(SignatureRules.CarriedStateExact(leftAt, leftAt + 2), "2 s d'écart")
+		True(SignatureRules.CarriedStateExact(leftAt, leftAt - 30), "départ plus ancien")
+		-- « Jouer seul » puis retour : le serveur réservé a écrit un départ plus récent -> garde appliquée.
+		True(not SignatureRules.CarriedStateExact(leftAt, leftAt + 3), "3 s : joué ailleurs")
+		True(not SignatureRules.CarriedStateExact(leftAt, leftAt + 500), "joué ailleurs 500 s")
+		-- Inconnu ou invalide : exact (ArrivalGuard l'ignorerait).
+		for _, departed in { 0, -1, 0 / 0, math.huge } do
+			True(SignatureRules.CarriedStateExact(leftAt, departed), `départ {departed}`)
+		end
+		True(SignatureRules.CarriedStateExact(leftAt, nil), "nil")
+		True(SignatureRules.CarriedStateExact(0 / 0, leftAt + 500), "leftAt NaN")
+		-- Scénario TC-SIG-20 : sonnée sur A à t0, « Jouer seul » à t0 + 20 (état gardé par A), sonnée sur le serveur
+		-- réservé vers t0 + 500, « Retour public » vers A à t0 + 540 : A reprend son état (prête à t0 + 480) MAIS la garde
+		-- s'y applique -> cloche refusée jusqu'à t0 + 540 + 480 (départ du serveur réservé).
+		local config = EconomyProgression.Tree.SignatureRules
+		local t0 = 100_000
+		local _, _, rungA = SignatureRules.RingBell(nil, t0, true, 0)
+		assert(rungA)
+		local carriedBell = rungA
+		local carriedLever = SignatureRules.NewLever()
+		local leftA = t0 + 20
+		local departedReserved = t0 + 540
+		local now = t0 + 541
+		True((SignatureRules.RingBell(carriedBell, now, true, 0)), "sans m12 : cloche prête trop tôt")
+		True(not SignatureRules.CarriedStateExact(leftA, departedReserved), "joué ailleurs : garde")
+		local _, guarded = SignatureRules.ArrivalGuard(carriedLever, carriedBell, departedReserved, now)
+		True(not (SignatureRules.RingBell(guarded, now, true, 0)), "avec m12 : cloche refusée")
+		Equal(guarded.readyAt, departedReserved + config.EmileBus.CooldownSeconds)
+		Equal(
+			SignatureRules.ArrivalGuardDebt(departedReserved, now),
+			config.EmileBus.Skiers,
+			"dette posée aussi (m13)"
+		)
 	end)
 
 	test("M1 : dette du car reprise après un départ (assainie, bornée)", function()

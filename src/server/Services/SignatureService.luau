@@ -11,6 +11,10 @@
 --   si le dernier instant de présence LU AU CHARGEMENT (OfflineService.GetArrivalDepartedAt, `away.departedAt` déjà
 --   sauvegardé, horloge serveur) date de moins de 480 s, cloche et levier sont supposés utilisés à cet instant
 --   (SignatureRules.ArrivalGuard). Rien de plus n'est sauvegardé ; jamais de TeleportData (falsifiable).
+--   QA m12 : un état gardé par CE serveur n'est repris tel quel que si le joueur n'a joué nulle part depuis son départ
+--   (SignatureRules.CarriedStateExact : départ lu au chargement <= départ d'ici + 2 s) ; sinon la garde s'y applique aussi.
+--   QA m13 (décision du Studio Director) : quand la garde s'applique, dette de pire cas = taille du car
+--   (SignatureRules.ArrivalGuardDebt, joueur qui a la cloche), rendue à VisitorService par TickResult.arrivalDebt.
 -- - AUCUN argent ni XP (D11) : la cloche REGROUPE des arrivées (le car est repris sur les arrivées suivantes,
 --   VisitorRules.AddGroup « emprunté »), le levier donne +20 % de capacité aux remontées 60 s (Marcel : 40 s), la
 --   nocturne × 1,20 les arrivées la nuit. Tout passe par des skieurs qui paient.
@@ -69,6 +73,7 @@ export type TickResult = {
 	liftBonus: number, -- + capacité de TOUTES les remontées (0 ou 0,20)
 	nightFactor: number, -- × arrivées (1 ou 1,20)
 	busSkiers: number, -- skieurs du car d'Émile qui arrive à cette seconde (0 sinon)
+	arrivalDebt: number, -- QA m13 : dette de pire cas posée par la garde d'arrivée (une seule fois ; 0 sinon)
 }
 
 type Session = {
@@ -79,11 +84,14 @@ type Session = {
 	debt: number, -- dernière dette connue du car (refus de la cloche)
 	open: boolean, -- QA m2 : la simulation tourne (VisitorRules.CanRun, lu au dernier Tick) : même règle que Tick
 	groupRoom: number, -- QA m4 : places libres dans la file des groupes au dernier Tick
-	arrivalChecked: boolean, -- QA M4 : garde d'arrivée appliquée (ou inutile : état repris de la mémoire du serveur)
+	arrivalChecked: boolean, -- QA M4 : garde d'arrivée examinée (profil chargé)
+	carriedLeftAt: number?, -- QA m12 : état repris de la mémoire de ce serveur, gardé au départ à cet instant
+	pendingDebt: number, -- QA m13 : dette de pire cas à rendre au prochain Tick (0 = rien)
 }
 
 -- QA M1 : état d'un joueur parti, gardé en mémoire du SERVEUR (par UserId, jamais sauvegardé) jusqu'à `untilAt`.
-type Carry = { lever: LeverState, bell: BellState, debt: number, untilAt: number }
+-- QA m12 : `leftAt` = os.time() du départ (comparé au départ lu au chargement suivant).
+type Carry = { lever: LeverState, bell: BellState, debt: number, untilAt: number, leftAt: number }
 
 local PATTR = ClientContract.PlayerAttributes
 local USE_RULE: { [string]: Refonte.SkillRule } = table.freeze({ Bell = "EmileBus", Lever = "RushHour" })
@@ -107,13 +115,17 @@ local function newSession(): Session
 		open = false,
 		groupRoom = math.huge,
 		arrivalChecked = false,
+		carriedLeftAt = nil,
+		pendingDebt = 0,
 	}
 end
 
 -- QA M4 : arrivée SANS état gardé en mémoire de ce serveur (changement de serveur, « Jouer seul » / « Retour public ») :
 -- si le dernier instant de présence lu au chargement (OfflineService, `away.departedAt`, horloge serveur) date de moins
 -- de la recharge de la cloche, cloche et levier sont supposés utilisés à cet instant (SignatureRules.ArrivalGuard).
--- Attend que le profil soit chargé (nil) ; appliquée une seule fois par session.
+-- QA m12 : aussi sur un état gardé par ce serveur si le joueur a joué ailleurs depuis (SignatureRules.CarriedStateExact).
+-- QA m13 : dette de pire cas (SignatureRules.ArrivalGuardDebt) si le joueur a la cloche, rendue au prochain Tick.
+-- Attend que le profil soit chargé (nil) ; examinée une seule fois par session.
 local function applyArrivalGuard(player: Player, session: Session)
 	if session.arrivalChecked then
 		return
@@ -123,6 +135,10 @@ local function applyArrivalGuard(player: Player, session: Session)
 		return -- profil pas encore chargé : nouvel essai au prochain appel
 	end
 	session.arrivalChecked = true
+	local leftAt = session.carriedLeftAt
+	if leftAt ~= nil and SignatureRules.CarriedStateExact(leftAt, departedAt) then
+		return -- état exact de ce serveur, aucun jeu ailleurs depuis : aucune supposition
+	end
 	local now = os.time()
 	local lever, bell = SignatureRules.ArrivalGuard(session.lever, session.bell, departedAt, now)
 	if bell.readyAt ~= session.bell.readyAt or lever.readyAt ~= session.lever.readyAt then
@@ -133,18 +149,21 @@ local function applyArrivalGuard(player: Player, session: Session)
 	end
 	session.lever = lever
 	session.bell = bell
+	if ProgressService.HasRule(player, "EmileBus") then
+		session.pendingDebt = math.max(session.pendingDebt, SignatureRules.ArrivalGuardDebt(departedAt, now))
+	end
 end
 
 -- QA m5 : jamais de session pour un joueur déjà parti (Tick ou ProfileLoaded tardifs) : l'appelant vérifie
 -- `player.Parent`. Une session neuve reprend l'état gardé au départ (QA M1), sauf la dette, reprise par VisitorService.
--- Sans état gardé : garde d'arrivée (QA M4).
+-- Garde d'arrivée (QA M4) sans état gardé, ou sur l'état gardé si le joueur a joué ailleurs depuis (QA m12).
 local function sessionOf(player: Player): Session
 	local session = sessions[player]
 	if session == nil then
 		session = newSession()
 		local carry = carried[player.UserId]
 		if carry and carry.untilAt > os.time() then
-			session.arrivalChecked = true -- état exact de ce serveur : aucune supposition
+			session.carriedLeftAt = carry.leftAt -- QA m12 : exact seulement sans jeu ailleurs depuis (applyArrivalGuard)
 			session.lever = carry.lever
 			session.bell = carry.bell
 			-- Repris une seule fois : seule la dette reste (TakeCarriedDebt).
@@ -153,6 +172,7 @@ local function sessionOf(player: Player): Session
 				bell = SignatureRules.NewBell(),
 				debt = carry.debt,
 				untilAt = carry.untilAt,
+				leftAt = carry.leftAt,
 			}
 		end
 		sessions[player] = session
@@ -173,6 +193,7 @@ local function forget(player: Player)
 		bell = session.bell,
 		debt = session.debt,
 		untilAt = SignatureRules.CarryUntil(session.lever, session.bell, now, CARRY_KEEP_SECONDS),
+		leftAt = now,
 	}
 	carried[player.UserId] = carry
 end
@@ -208,13 +229,16 @@ end
 
 -- Une seconde de station : recharge suspendue si fermée, car qui arrive, Marcel, bonus du levier, nocturne.
 function SignatureService.Tick(player: Player, info: TickInfo): TickResult
-	local result: TickResult = { liftBonus = 0, nightFactor = 1, busSkiers = 0 }
+	local result: TickResult = { liftBonus = 0, nightFactor = 1, busSkiers = 0, arrivalDebt = 0 }
 	if player.Parent == nil then
 		return result -- QA m5 : joueur parti, aucune session recréée
 	end
 	local now = os.time()
 	purgeCarried(now)
 	local session = sessionOf(player)
+	-- QA m13 : dette de pire cas de la garde d'arrivée, rendue une seule fois (VisitorService la pose).
+	result.arrivalDebt = session.pendingDebt
+	session.pendingDebt = 0
 	local elapsed = math.max(0, now - session.lastTick)
 	session.lastTick = now
 	session.debt = if info.debt == info.debt then math.max(0, info.debt) else 0

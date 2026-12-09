@@ -232,6 +232,33 @@ function SignatureRules.ArrivalGuard(
 	return leverOut, bellOut
 end
 
+-- QA m13 (décision du Studio Director, 2026-12-09) : quand ArrivalGuard s'applique (départ de moins de
+-- `EmileBus.CooldownSeconds`), le car supposé sonné au départ a peut-être déjà amené ses `Skiers` skieurs sur l'ancien
+-- serveur, dont la dette est perdue : dette de PIRE CAS = taille du car (reprise sur les arrivées suivantes,
+-- VisitorRules.SetArrivalDebt), 0 sinon. Mêmes entrées défensives qu'ArrivalGuard.
+function SignatureRules.ArrivalGuardDebt(departedAt: number?, now: number, config: SignatureRulesConfig?): number
+	if not validNow(now) or not validNow(departedAt) or (departedAt :: number) <= 0 then
+		return 0
+	end
+	local c = cfg(config)
+	local at = math.min(departedAt :: number, now)
+	return if now - at < c.EmileBus.CooldownSeconds then c.EmileBus.Skiers else 0
+end
+
+-- QA m12 : état gardé en mémoire de CE serveur (départ à `leftAt`) repris au retour. Il est EXACT si le joueur n'a joué
+-- nulle part entre-temps : le dernier instant de présence lu au chargement (`departedAt`, sauvegardé par le serveur
+-- quitté en dernier) ne dépasse pas `leftAt` de plus de 2 s (OfflineService s'arrête au départ). Sinon (« Jouer seul »
+-- puis retour sur ce serveur), ArrivalGuard s'applique AUSSI à l'état repris. Entrées absentes ou invalides : exact
+-- (ArrivalGuard les ignorerait de toute façon).
+SignatureRules.CarriedSlackSeconds = 2
+
+function SignatureRules.CarriedStateExact(leftAt: number, departedAt: number?): boolean
+	if not validNow(leftAt) or not validNow(departedAt) or (departedAt :: number) <= 0 then
+		return true
+	end
+	return (departedAt :: number) <= leftAt + SignatureRules.CarriedSlackSeconds
+end
+
 function SignatureRules.BellReadyAtAttribute(state: BellState?, now: number): number
 	return if state ~= nil and state.readyAt > now then state.readyAt else 0
 end

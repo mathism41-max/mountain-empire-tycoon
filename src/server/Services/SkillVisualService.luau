@@ -8,6 +8,9 @@
 -- - Emplacements, orientations, modèles : Config/SkillVisuals ; places calculées par Utilities/SkillVisualRules (mêmes
 --   règles que tests/unit/SkillVisuals.spec). Modèle « MET_Assets/<asset> » s'il est importé
 --   (BuildingModels.CreateFromAsset), sinon Parts provisoires sans collision ni requête.
+-- - Lot 2 (docs/reports/import-arbre-lot2-2026-12-09.md) : personnel joué par les figurants P9 (`look` : à pied, skis
+--   et bâtons retirés, abaissé de SoleHeight, recoloré), 2e modèle soudé (`attach` : figurant sur le repère Stand,
+--   plateau du serveur), effets au sol alignés sur la normale du relief (`ground`). Seulement avec le modèle de l'Art.
 -- - Relecture QA M2 : AUCUNE lumière ajoutée, et toute Light d'un modèle réutilisé est RETIRÉE (Neon seulement) : le
 --   quota partagé de 24 PointLight par vallée (village) n'est pas entamé. L'allumage (Neon / matière éteinte) est
 --   fait par le client (Controllers/SkillVisualController) d'après l'attribut SkillLit, posé ici au changement.
@@ -131,6 +134,100 @@ local function sanitize(model: Model)
 	end
 end
 
+-- Lot 2 : figurant P9 À PIED (fiche import-arbre-lot2, « PNJ proposés ») : skis et bâtons retirés, abaissé de son
+-- attribut SoleHeight (studs, borné 0..1), veste (Jacket) et couvre-chef (Helmet ou Beanie) recolorés si `look` le dit.
+-- `figure` : copie du modèle P9 (pivot au sol entre les pieds, PrimaryPart = Jacket : GetPivot / PivotTo seulement).
+local function walkFigure(figure: Instance, look: SkillVisuals.Look)
+	if not figure:IsA("Model") then
+		return
+	end
+	for _, descendant in figure:GetDescendants() do
+		if descendant:IsA("BasePart") and (descendant.Name == "Skis" or descendant.Name == "Poles") then
+			descendant:Destroy()
+		end
+	end
+	local sole = figure:GetAttribute("SoleHeight")
+	if typeof(sole) == "number" and sole == sole and sole > 0 then
+		figure:PivotTo(figure:GetPivot() * CFrame.new(0, -math.clamp(sole, 0, 1), 0))
+	end
+	local jacket = figure:FindFirstChild("Jacket", true)
+	if look.coat and jacket and jacket:IsA("BasePart") then
+		jacket.Color = look.coat
+	end
+	local hat = figure:FindFirstChild("Helmet", true) or figure:FindFirstChild("Beanie", true)
+	if look.hat and hat and hat:IsA("BasePart") then
+		hat.Color = look.hat
+	end
+end
+
+local function isFigurePath(path: string): boolean
+	return string.sub(path, 1, 11) == "Characters/"
+end
+
+-- Repère `name` (Attachment sous la Part `Markers`) d'un modèle posé à l'origine : CFrame dans le repère du modèle,
+-- réduite à sa position et à son cap horizontal (l'axe vertical du repère n'est jamais supposé).
+local function markerFrame(model: Model, name: string): CFrame?
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Attachment") and descendant.Name == name then
+			local parent = descendant.Parent
+			if parent and parent.Name == "Markers" then
+				local frame = descendant.WorldCFrame
+				local flat = Vector3.new(frame.LookVector.X, 0, frame.LookVector.Z)
+				if flat.Magnitude < 1e-3 then
+					return CFrame.new(frame.Position)
+				end
+				return CFrame.lookAt(frame.Position, frame.Position + flat.Unit)
+			end
+		end
+	end
+	return nil
+end
+
+-- Lot 2 : 2e modèle soudé (`attach`), sur le repère du modèle de l'Art s'il existe, sinon en `attach.at` (studs).
+-- Absent du jeu : rien. Le modèle principal est encore à l'origine (WorldPivot = CFrame.new()).
+local function addAttach(model: Model, visual: Visual)
+	local attach = visual.attach
+	if attach == nil then
+		return
+	end
+	local extra = BuildingModels.CreateFromAsset("Attach", { attach.asset })
+	if extra == nil then
+		return
+	end
+	local look = visual.look
+	if look and isFigurePath(attach.asset) then
+		local inner = extra:FindFirstChild("Asset")
+		if inner then
+			walkFigure(inner, look)
+		end
+	end
+	local at = if attach.marker then markerFrame(model, attach.marker) else nil
+	extra:PivotTo(at or CFrame.new(attach.at))
+	extra.Parent = model
+end
+
+-- Lot 2 : effet au sol (`ground`) aligné sur la normale du relief au centre (avant gardé dans le plan de la pente),
+-- remonté de 0,05 stud (fiche PackedSnow) ; sans relief touché : pose à plat d'avant.
+local GROUND_LIFT = 0.05
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+
+local function onRelief(flat: CFrame): CFrame
+	groundParams.FilterDescendantsInstances = { Workspace.Terrain }
+	local hit = Workspace:Raycast(flat.Position + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), groundParams)
+	if hit == nil or hit.Normal.Y < 0.5 then
+		return flat
+	end
+	local up = hit.Normal
+	local forward = flat.LookVector - up * flat.LookVector:Dot(up)
+	if forward.Magnitude < 1e-3 then
+		return flat
+	end
+	forward = forward.Unit
+	local right = forward:Cross(up)
+	return CFrame.fromMatrix(hit.Position + up * GROUND_LIFT, right, up, -forward)
+end
+
 -- Poteau de bois sous l'objet (gyrophare de la dameuse) : de y = -pole à 0 dans le repère du modèle.
 local function addPole(model: Model, pole: number)
 	local part = Instance.new("Part")
@@ -228,6 +325,15 @@ local function create(
 	local art = if asset then BuildingModels.CreateFromAsset(key, { asset }) else nil
 	local model = art or placeholder(visual.shape)
 	model.Name = key
+	if art then
+		-- Lot 2 : personnel joué par un figurant P9 (à pied, recoloré) ; 2e modèle soudé (figurant sur Stand, plateau).
+		local look = visual.look
+		local inner = art:FindFirstChild("Asset")
+		if look and asset and isFigurePath(asset) and inner then
+			walkFigure(inner, look)
+		end
+		addAttach(art, visual)
+	end
 	sanitize(model)
 	local pole = visual.pole
 	if pole and pole > 0 then
@@ -250,9 +356,10 @@ local function create(
 	elseif visual.motion == "Bell" then
 		model:SetAttribute(SATTR.PulseAt, 0)
 	end
-	model:PivotTo(
-		CFrame.new(ground + Vector3.new(0, want.place.y, 0)) * origin.Rotation * CFrame.Angles(0, want.place.yaw, 0)
-	)
+	local pose = CFrame.new(ground + Vector3.new(0, want.place.y, 0))
+		* origin.Rotation
+		* CFrame.Angles(0, want.place.yaw, 0)
+	model:PivotTo(if visual.ground and art then onRelief(pose) else pose)
 	model:AddTag(SkillVisuals.Tag)
 	local entry: Entry = {
 		model = model,
