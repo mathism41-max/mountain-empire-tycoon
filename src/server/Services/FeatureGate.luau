@@ -1,5 +1,5 @@
 --!strict
--- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn ; DEC-097 point 30). Propriétaire : lead-luau-developer.
+-- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn, ItemsV7On, EveningsOn ; DEC-097 point 30). Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - Hors Studio, ou si le store n'est ni "_DEV" ni en mémoire (PlayerDataService.CanResetProfile), une dérogation est
@@ -27,14 +27,14 @@ local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
-export type Feature = "Chests" | "Bag" | "Renown" | "StationModels" | "Companions"
+export type Feature = "Chests" | "Bag" | "Renown" | "StationModels" | "Companions" | "ItemsV7" | "Evenings"
 
 local FeatureGate = {}
 
 FeatureGate.Changed = Signal.new() :: Signal.Signal<Feature, Player, boolean>
 
 local overrides: { [string]: { [Player]: boolean } } =
-	{ Chests = {}, Bag = {}, Renown = {}, StationModels = {}, Companions = {} }
+	{ Chests = {}, Bag = {}, Renown = {}, StationModels = {}, Companions = {}, ItemsV7 = {}, Evenings = {} }
 local cleanup: RBXScriptConnection? = nil
 
 local function configFlag(feature: Feature): boolean
@@ -46,6 +46,10 @@ local function configFlag(feature: Feature): boolean
 		return Features.StationModels
 	elseif feature == "Companions" then
 		return Features.Companions
+	elseif feature == "ItemsV7" then
+		return Features.ItemsV7
+	elseif feature == "Evenings" then
+		return Features.Evenings
 	end
 	return RenownRules.Enabled
 end

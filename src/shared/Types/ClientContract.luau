@@ -270,6 +270,17 @@ local PlayerAttributes = table.freeze({
 	-- du compagnon qui suit ce joueur (Config/Companions.Models) ; absent : aucun. Posé seulement si Features.Companions
 	-- est allumé, ou par la dérogation Studio « CompanionsOn » de MET_Debug.
 	Companion = "Companion",
+	-- Coffres v7 (Features.ItemsV7 ou dérogation « ItemsV7On » ; Services/PotionService, AuroraService, LuckService).
+	-- Lecture seule, affichage seulement (écran du coffre, HUD) ; le serveur décide de tout.
+	CocoaCups = "CocoaCups", -- number : tasses de chocolat actives (0..2)
+	CocoaEnds = "CocoaEnds", -- string : « <fin tasse 1>|<fin tasse 2> » (os.time(), 0 = vide)
+	SpeedPotionEnds = "SpeedPotionEnds", -- number : fin du thermos (os.time(), 0 = aucun)
+	PosterEnds = "PosterEnds", -- number : fin de l'affiche (os.time(), 0 = aucune)
+	PotionCharges = "PotionCharges", -- string : « <chocolat>|<thermos>|<affiche> » charges restantes
+	AuroraNext = "AuroraNext", -- number : os.time() du retour de la charge d'aurore (0 = prête ; propriétaire seulement)
+	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
+	SpendFactor = "SpendFactor", -- number : facteur de la recette « Customer » (radio × affiche × soir), affichage
+	PurpleSeen = "PurpleSeen", -- number : soirs violets vus (souvenir d'album à Config/Evenings.PurpleSeenGoal)
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -345,6 +356,17 @@ local WorldAttributes = table.freeze({
 	DayCycleOffset = "DayCycleOffset", -- number : décalage d'horloge (0 ; Studio : MET_Debug DayCycleSkip)
 	DayPhase = "DayPhase", -- string : "Day" | "Night" (mis à jour au changement de phase)
 	DayIndex = "DayIndex", -- number : numéro du jour de jeu
+	-- DEC-105 (Services/EveningService ; lecture : Controllers/EveningSkyController et HUD de ui-ux). Absents quand
+	-- Features.Evenings est éteint (et sans dérogation Studio « EveningsOn »).
+	Evening = "Evening", -- string : "Orange" | "Purple" pendant le soir, "" sinon
+	EveningEnds = "EveningEnds", -- number : os.time() de fin du soir en cours (0 hors soir)
+	EveningNext = "EveningNext", -- string : soir suivant ("Orange" | "Purple")
+	EveningNextAt = "EveningNextAt", -- number : os.time() de son début
+	EveningAnnounce = "EveningAnnounce", -- boolean : soir violet dans moins d'une minute (« Le ciel rosit… »)
+	-- Coffres v7, aurore (Services/AuroraService ; lecture : Controllers/EveningSkyController). Absents drapeau éteint.
+	AuroraUntil = "AuroraUntil", -- number : os.time() de fin de l'aurore du serveur (0 = aucune)
+	AuroraCalmUntil = "AuroraCalmUntil", -- number : fin du ciel calme (aucune nouvelle aurore avant)
+	AuroraOwner = "AuroraOwner", -- string : DisplayName de qui a lancé l'aurore ("" = aucune)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et

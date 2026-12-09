@@ -54,6 +54,17 @@
 --                  « CompanionsOn » (FeatureGate, store _DEV). À allumer après : l'équipement d'un compagnon par le menu
 --                  de la collection (ui-ux), relecture QA, Play à 2 joueurs (compagnon de l'autre joueur visible).
 
+-- Coffres v7 et soirs (2026-12-09, DEC-100, DEC-101, DEC-105 ; docs/design/COFFRES_V7.md, docs/design/SOIREES.md) :
+--   ItemsV7      : nouveaux objets du catalogue v7 : aurore (SkyAurora), potions (chocolat, thermos, affiche), radio,
+--                  pourboires, chance de variantes (Services/LuckService, AuroraService, PotionService, TipService,
+--                  CustomerSpend). Éteint : aucun effet, aucune charge dépensée, recette inchangée ; le catalogue et la
+--                  sauvegarde v23 / v24 restent actifs (ils ne dépendent d'aucun drapeau). Dérogation Studio : MET_Debug
+--                  « ItemsV7On ». À allumer après : relecture QA (argent, sauvegarde), textes (ui-ux), Play à 2 joueurs.
+--   Evenings     : soirs orangés et violets (Services/EveningService, Controllers/EveningSkyController). Éteint : aucun
+--                  attribut de soir, aucun bonus, ciel inchangé. Dérogation Studio : MET_Debug « EveningsOn » (le ciel
+--                  du serveur passe en soir pour tous ; les bonus seulement pour le joueur qui a la dérogation).
+--                  À allumer après : relecture QA (argent), bandeau et icône du HUD (ui-ux), Play.
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -68,6 +79,8 @@ export type FeaturesConfig = {
 	Bag: boolean,
 	StationModels: boolean,
 	Companions: boolean,
+	ItemsV7: boolean,
+	Evenings: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -84,6 +97,8 @@ local Features: FeaturesConfig = table.freeze({
 	Bag = false,
 	StationModels = false,
 	Companions = false,
+	ItemsV7 = false,
+	Evenings = false,
 })
 
 return Features

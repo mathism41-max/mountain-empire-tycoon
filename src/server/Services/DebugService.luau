@@ -306,6 +306,8 @@ local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
 local StationModelDebug = require(script.Parent.StationModelDebug)
+local EveningService = require(script.Parent.EveningService)
+local ItemsV7Service = require(script.Parent.ItemsV7Service)
 local ChairRideService = require(script.Parent.ChairRideService)
 local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
@@ -3232,6 +3234,9 @@ StationModelDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 -- DEC-099 (animation) : télésiège animé (ChairRide, ChairBoard) et compagnons (CompanionsOn, Companion).
 ChairRideService.Register(COMMANDS, resolvePlayer, noPlayer)
 CompanionService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Coffres v7 (ItemsV7On, Potion, AuroraReset, ItemsV7) et soirs (EveningsOn, Evening ; DEC-105).
+ItemsV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
+EveningService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3247,6 +3252,12 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in CompanionService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ItemsV7Service.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in EveningService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

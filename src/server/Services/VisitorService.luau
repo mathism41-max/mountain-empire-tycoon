@@ -123,6 +123,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local BeautyService = require(script.Parent.BeautyService)
 local BoostService = require(script.Parent.BoostService)
 local CrewService = require(script.Parent.CrewService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
@@ -512,12 +513,15 @@ end
 -- Courbe B (DEC-093, ARGENT §17 ; D11 : l'argent vient toujours des clients servis) : recette client × facteur de
 -- recette du profil (renommée du palier × affluence × après-chalet : chaque skieur visible représente un groupe de
 -- clients). Profil v17 : montant inchangé. Entier, arrondi en dessous, borné au plafond du solde.
+-- Coffres v7 et soirs (DEC-101, DEC-105) : × CustomerSpend.Factor (radio, affiche, soir ; 1 drapeaux éteints). C'est
+-- de la recette client (raison "Customer"), jamais une prime : BonusCap n'est pas touché, le taux d'arrivée non plus.
 local function renownRevenue(player: Player, cents: number): number
 	local factor = EconomyService.GetRenownFactor(player)
-	if factor == nil or cents <= 0 then
+	local spend = CustomerSpend.Factor(player)
+	if (factor == nil and spend == 1) or cents <= 0 then
 		return cents
 	end
-	return math.floor(math.min(cents * factor, Limits.MaxCents))
+	return math.floor(math.min(cents * (factor or 1) * spend, Limits.MaxCents))
 end
 
 local function publishAttributes(sim: Sim)
@@ -564,6 +568,7 @@ local function publishAttributes(sim: Sim)
 	-- (largeCredit, borne MA5) ; nil pour un profil v17 : formule d'avant.
 	local renownFactor = EconomyService.GetRenownFactor(player)
 	local playerLevel = ProgressService.GetLevel(player) or 1
+	local permanentSpend = CustomerSpend.Permanent(player)
 	EconomyService.SetEarnRateThreshold(
 		player,
 		EconomyRules.EarnRateThresholdCents({
@@ -574,8 +579,10 @@ local function publishAttributes(sim: Sim)
 			rush = SignatureService.IsLeverActive(player),
 			bus = ProgressService.HasRule(player, "EmileBus"),
 			renownFactor = renownFactor,
+			permanentFactor = permanentSpend,
+			tempFactor = CustomerSpend.Temporary(player),
 		}),
-		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) else nil
+		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) * permanentSpend else nil
 	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- DEC-087 : recette des paliers de beauté par lieu, centimes par minute (5 dernières minutes ; affichage seulement).

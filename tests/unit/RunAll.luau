@@ -39,6 +39,7 @@ local EXPECTED_SPECS = {
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
 	"DayCycle.spec",
+	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
 	"DayLighting.spec",
 	"DistantView.spec",
 	"Domain.spec",
@@ -46,6 +47,7 @@ local EXPECTED_SPECS = {
 	"Footings.spec",
 	"Forest.spec",
 	"GadgetBag.spec", -- 2026-12-09 : sac, carte de révélation v2, annonces, réglage des boules (DEC-097, ui-ux)
+	"ItemsV7.spec", -- 2026-12-09 : potions, aurore, radio, affiche, pourboire (COFFRES_V7 §4, §5, §7, §8)
 	"Groomer.spec",
 	"GroomerUpgrades.spec", -- DEC-085 : dameuse améliorable
 	"GroomerUi.spec", -- DEC-085 : interface de la dameuse améliorable (ui-ux)

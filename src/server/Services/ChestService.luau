@@ -17,6 +17,8 @@
 --   joueurs (le client limite la portée) ; diamant givré : à TOUS, joueur compris, au-dessus de sa vallée.
 -- - Plafond des éclats : le lot s'arrête avant le coffre en trop (il reste en réserve) ; aucun coffre perdu.
 -- - Neige de la boule à neige : pas encore de service (globe = false : givré à sa chance normale).
+-- - v7 (COFFRES_V7 §4, §5 ; SOIREES §4.1) : chance de variantes lue À L'HEURE DU TIRAGE (LuckService : aurore du
+--   serveur, tasses de chocolat du joueur, soir orangé ou violet ; plafond ×2,25). Potions : charges (`potions`).
 --
 -- API publique :
 --   ChestService.Open(player, kind, count, rig?): (BatchResult?, string?) -- chemin de la Remote (et de MET_Debug)
@@ -47,6 +49,7 @@ local SettingsService = require(script.Parent.SettingsService)
 local ValleyService = require(script.Parent.ValleyService)
 local BagService = require(script.Parent.BagService)
 local FeatureGate = require(script.Parent.FeatureGate)
+local LuckService = require(script.Parent.LuckService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SerialService = require(script.Parent.SerialService)
 
@@ -87,6 +90,7 @@ local function pickerState(player: Player): Chest.PickerState?
 		owned = data.collection.owned,
 		history = data.collection.history,
 		globe = false,
+		luck = LuckService.For(player),
 	})
 end
 
@@ -160,6 +164,7 @@ function ChestService.Open(
 			stars = collection.stars,
 			frost = collection.frost,
 			diamonds = collection.diamonds,
+			charges = collection.potions,
 		},
 		shards = collection.shards,
 		pity = data.chestPity,
@@ -168,6 +173,7 @@ function ChestService.Open(
 		equip = collection.equip,
 		now = os.time(),
 		globe = false,
+		luck = LuckService.For(player),
 		-- CH-1 (QA security-chests-v19) : forçage seulement en Studio ET sur un store de test (DEC-097 point 30).
 		rig = if FeatureGate.OverridesAllowed() then rig else nil,
 	}, rng)
@@ -183,6 +189,7 @@ function ChestService.Open(
 	collection.stars = batch.state.stars
 	collection.frost = batch.state.frost
 	collection.diamonds = batch.state.diamonds
+	collection.potions = batch.state.charges or collection.potions
 	collection.shards = batch.shards
 	collection.history = batch.history
 	collection.bag = batch.bag
