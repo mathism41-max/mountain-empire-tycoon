@@ -1,0 +1,19 @@
+{
+ "name": "MET_Village_Quarter6_B_Far",
+ "triangles": 84,
+ "parts": {
+  "MET_Village_Quarter6_B_Far_Anchor": 8,
+  "MET_Village_Quarter6_B_Far_Glass": 36,
+  "MET_Village_Quarter6_B_Far_Snow": 8,
+  "MET_Village_Quarter6_B_Far_Timber": 12,
+  "MET_Village_Quarter6_B_Far_WoodDark": 20
+ },
+ "size_studio": [
+  24.0,
+  20.0,
+  24.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
