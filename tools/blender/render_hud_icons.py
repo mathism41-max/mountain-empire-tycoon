@@ -1,6 +1,6 @@
 # render_hud_icons.py : icones du HUD (priorite 1, retour des testeurs DEC-073 point 7). Proprietaire : art-blender-artist.
 # Usage : blender --background --factory-startup --python tools/blender/render_hud_icons.py -- <racine> [Cle Cle ...]
-#   sans cle : les 15 icones (dont Banknote, 2026-12-09) + le medaillon vide + la planche de controle.
+#   sans cle : les 17 icones (dont Banknote, FreeHands, SteveSkis, 2026-12-09) + le medaillon vide + la planche de controle.
 # Sorties : assets/textures/ui/icons/MET_Icon_<Cle>.png (512 x 512, RGBA, fond transparent, sans texte)
 #           assets/textures/ui/icons/MET_Icon_Medallion.png (medaillon vide cuir et laiton, 512 x 512)
 #           assets/textures/ui/icons/_planche.png (les 15 a 72 et 36 px : medaillon, fonds clair et sombre)
@@ -638,12 +638,82 @@ def icon_banknote(root):
     root.rotation_euler = (R(10), 0, R(-16))
 
 
+
+# 2026-12-09 : barre d'objets (src/client/UI/EquipBar.luau, emojis remplaces) : « mains libres » et « skis de Steve ».
+def icon_freehands(root):
+    """Main ouverte, paume vers nous, doigts un peu ecartes, poignet de laine rouge tricotee (mains libres)."""
+    skin, cuff, rib = mat("Skin", 0.55), mat("Red", 0.8), mat("Red", 0.8, hexs="8F3527")
+    box("Palm", (1.78, 0.62, 1.72), (0, 0, -0.32), skin, parent=root, bevel=0.32, seg=4)
+    fingers = [(-0.62, 1.38, R(-15)), (-0.2, 1.62, R(-4)), (0.22, 1.5, R(6)), (0.6, 1.12, R(17))]
+    for k, (x, ln, ang) in enumerate(fingers):
+        b = Vector((x, 0, 0.36))
+        d = Vector((math.sin(ang), 0, math.cos(ang)))
+        c = b + d * (ln / 2)
+        cyl(f"Finger{k}", 0.215, ln, tuple(c), skin, rot=(0, ang, 0), parent=root, bevel=0.0, verts=32)
+        sphere(f"Tip{k}", 0.215, tuple(b + d * ln), skin, parent=root)
+        sphere(f"Knuckle{k}", 0.255, tuple(b), skin, parent=root)
+    ta = R(-58)
+    tb = Vector((-0.8, 0, -0.6))
+    td = Vector((math.sin(ta), 0, math.cos(ta)))
+    cyl("Thumb", 0.25, 1.1, tuple(tb + td * 0.55), skin, rot=(0, ta, 0), parent=root, bevel=0.0, verts=32)
+    sphere("ThumbTip", 0.25, tuple(tb + td * 1.1), skin, parent=root)
+    sphere("ThumbBase", 0.36, tuple(tb), skin, scale=(1, 0.8, 1.15), parent=root)
+    cyl("Cuff", 0.98, 0.82, (0, 0.05, -1.55), cuff, parent=root, bevel=0.12, verts=48)
+    for k in range(5):
+        x = -0.68 + k * 0.34
+        box(f"Rib{k}", (0.1, 0.12, 0.74), (x, -0.98 + abs(x) * 0.3, -1.55), rib, parent=root, bevel=0.03)
+    root.rotation_euler = (R(6), 0, R(-10))
+
+
+def _ski(name, m, parent, length=4.8, width=0.66, thick=0.15, bend=1.0, rise=0.42):
+    """Ski de bois le long de Z local (talon en bas), spatule relevee vers -Y (vers la camera) et arrondie."""
+    bm = bmesh.new()
+    n = 28
+    z0, z1 = -length / 2, length / 2
+    ring = []
+    for i in range(n + 1):
+        t = i / n
+        z = z0 + (z1 - z0) * t
+        u = max(0.0, (z - (z1 - bend)) / bend)          # 0 -> 1 sur la spatule
+        y = -rise * u * u
+        w = width if u < 0.4 else width * max(0.16, math.sqrt(max(0.0, 1 - ((u - 0.4) / 0.62) ** 2)))
+        if t < 0.04:                                       # talon arrondi
+            w = width * (0.82 + 0.18 * t / 0.04)
+        zz = z - 0.12 * u * u                              # la spatule se recourbe un peu vers l'arriere
+        ring.append([bm.verts.new((sx * w / 2, y + sy * thick / 2, zz)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    for i in range(n):
+        a, b = ring[i], ring[i + 1]
+        for j in range(4):
+            bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
+    bm.faces.new(list(reversed(ring[0])))
+    bm.faces.new(ring[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _finish(name, bm, m, (0, 0, 0), (0, 0, 0), (1, 1, 1), parent, 0.035, 2, True, harden=False)
+
+
+def icon_steveskis(root):
+    """Les vieux skis de Steve croises : bois verni miel, fine bande rouge, fixation a cable (acier) et lanieres de cuir."""
+    wood, stripe, steel, leather = mat("WoodLight", 0.5), mat("Red", 0.5), mat("SteelLight", 0.3), mat("Leather", 0.6)
+    for k, (ang, dy) in enumerate(((R(27), 0.0), (R(-27), -0.2))):
+        ski = bpy.data.objects.new(f"Ski{k}", None)
+        bpy.context.scene.collection.objects.link(ski)
+        ski.parent = root
+        ski.rotation_euler = (0, ang, 0)
+        ski.location = (0, dy, 0)
+        _ski(f"Board{k}", wood, ski)
+        box(f"Stripe{k}", (0.15, 0.04, 3.2), (0, -0.085, -0.6), stripe, parent=ski, bevel=0.0)
+        box(f"Toe{k}", (0.74, 0.2, 0.42), (0, -0.15, -0.85), steel, parent=ski, bevel=0.05)
+        box(f"Heel{k}", (0.36, 0.12, 0.3), (0, -0.12, -1.75), steel, parent=ski, bevel=0.04)
+        box(f"Strap{k}", (0.8, 0.14, 0.16), (0, -0.2, -0.53), leather, parent=ski, bevel=0.04)
+    root.rotation_euler = (R(-14), 0, R(8))
+
 ICONS = {
     "Gift": (icon_gift, 1.0), "Journal": (icon_journal, 1.0), "Station": (icon_station, 1.0),
     "Settings": (icon_settings, 0.96), "Build": (icon_build, 1.0), "Party": (icon_party, 1.0),
     "Speed": (icon_speed, 1.0), "Coin": (icon_coin, 0.96), "Skier": (icon_skier, 0.98), "Flake": (icon_flake, 1.0),
     "Lock": (icon_lock, 0.96), "Star": (icon_star, 1.0), "Notebook": (icon_notebook, 1.0),
     "Lantern": (icon_lantern, 1.0), "Banknote": (icon_banknote, 0.98),
+    "FreeHands": (icon_freehands, 0.96), "SteveSkis": (icon_steveskis, 1.0),
 }
 
 
@@ -903,7 +973,7 @@ def rounded_rect(h, w, rad):
     return np.clip(rad - d + 0.5, 0, 1)
 
 
-def make_sheet(keys):
+def make_sheet(keys, out_name="_planche.png"):
     icons = {k: load_px(os.path.join(OUT, f"MET_Icon_{k}.png")) for k in keys}
     med = load_px(os.path.join(OUT, "MET_Icon_Medallion.png"))
     pad, cell = 24, 96
@@ -936,13 +1006,15 @@ def make_sheet(keys):
             else:
                 paste(resample(icons[k], s), pad + i * cell + (cell - s) // 2, y + (hgt - s) // 2)
         y -= 8
-    out = os.path.join(OUT, "_planche.png")
+    out = os.path.join(OUT, out_name) if not os.path.isabs(out_name) else out_name
     save_px(sheet, out)
     print(f"SHEET {out} | {W}x{H} | ordre : {', '.join(keys)}", flush=True)
 
 
 ORDER = ["Gift", "Journal", "Station", "Settings", "Build", "Party", "Speed", "Coin", "Skier", "Flake", "Lock",
-         "Star", "Notebook", "Lantern", "Banknote"]
+         "Star", "Notebook", "Lantern", "Banknote", "FreeHands", "SteveSkis"]
+# Barre d'objets (2026-12-09) : copies 256 px dans assets/ui/icons/ (images a envoyer) + planche dediee.
+EQUIP = ["FreeHands", "SteveSkis"]
 todo = ONLY or ORDER
 for k in todo:
     if k == "Medallion":
@@ -953,4 +1025,13 @@ if not ONLY:
     make_medallion()
 if os.path.exists(os.path.join(OUT, "MET_Icon_Medallion.png")) and all(os.path.exists(os.path.join(OUT, f"MET_Icon_{k}.png")) for k in ORDER):
     make_sheet(ORDER)
+if all(os.path.exists(os.path.join(OUT, f"MET_Icon_{k}.png")) for k in EQUIP) and any(k in todo for k in EQUIP):
+    out256 = os.path.join(ROOT, "assets", "ui", "icons")
+    os.makedirs(out256, exist_ok=True)
+    for k in EQUIP:
+        p = os.path.join(out256, f"MET_Icon_{k}.png")
+        save_px(resample(load_px(os.path.join(OUT, f"MET_Icon_{k}.png")), 256), p)
+        print(f"ICON256 {k} -> {p} | 256x256", flush=True)
+    if os.path.exists(os.path.join(OUT, "MET_Icon_Medallion.png")):
+        make_sheet(EQUIP, os.path.join(out256, "_planche_barre_objets.png"))
 print("DONE", flush=True)
