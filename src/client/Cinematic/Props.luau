@@ -47,6 +47,12 @@ local ASSETS: { [string]: string } = table.freeze({
 	LeverRusty = "Cinematic/MET_Cine_Lever_Rusty",
 	ChaletWindow = "Cinematic/MET_Cine_ChaletWindow_Lit",
 	Perche = "Cinematic/MET_Cine_Perche_New",
+	-- Lot v3 (2026-12-09, retour du créateur : décors « cubiques », tête d'Émile) : préférés aux anciens s'ils existent.
+	EmileOldV2 = "Characters/MET_Char_EmileOld_R15_v2",
+	EmileYoungV2 = "Characters/MET_Char_EmileYoung_R15_v2",
+	LeverCabinNew = "Cinematic/MET_Cine_LeverCabin_New",
+	BoothClosed = "Cinematic/MET_Cine_Booth_Closed",
+	BenchOld = "Cinematic/MET_Cine_Bench_Old",
 })
 
 local COLORS = table.freeze({

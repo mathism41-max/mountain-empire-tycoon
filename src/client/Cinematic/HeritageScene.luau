@@ -347,7 +347,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 	local pulleyNew = kit("PulleyNew", kitFoot)
 	local pulleyRusty = kit("PulleyRusty", kitFoot)
-	local cabin = kit("LeverNew", cabinFoot)
+	local cabin = if Props.FromAsset("LeverCabinNew")
+		then kit("LeverCabinNew", cabinFoot)
+		else kit("LeverNew", cabinFoot)
 	local pulleyRef = pulleyNew or pulleyRusty
 	local fallbackKit = Instance.new("Model")
 	fallbackKit.Name = "Prop_HeritageKitFallback"
@@ -397,7 +399,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local lampParts: { BasePart } = {}
 	if cabin then
 		for _, part in partsOf(cabin) do
-			if string.find(part.Name, "_Lever_", 1, true) then
+			-- Fin du nom seulement (« …_Lever_Steel ») : le modèle s'appelle lui-même « MET_Cine_Lever_New », toutes ses pièces
+			-- contiennent « _Lever_ » et la cabane entière basculait avec la poignée (retour du créateur, v2.1).
+			if string.find(part.Name, "_Lever_[^_]+$") then
 				table.insert(handleParts, part)
 				table.insert(handleRel, leverAxis:ToObjectSpace(part.CFrame))
 			elseif string.find(part.Name, "_Lamp_", 1, true) then
@@ -480,7 +484,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local youngStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, hat = COLORS.Navy, scarf = COLORS.Red }
 	local oldStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, scarf = COLORS.Red, skin = COLORS.SkinOld }
 	local function character(assetName: string, fallback: string, style: Props.MannequinStyle): Model
-		local model = Props.FromAsset(assetName)
+		local model = Props.FromAsset(assetName .. "V2") or Props.FromAsset(assetName)
 		if model then
 			model.Parent = Props.Folder()
 			return model
@@ -559,7 +563,10 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- Émile âgé sur le banc (plan 3).
 	local bench: Instance
 	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
-	local benchAsset = if assets then assets:FindFirstChild("MET_KitV_Bench_Wood", true) else nil
+	local benchAsset: Instance? = Props.FromAsset("BenchOld")
+	if benchAsset == nil then
+		benchAsset = if assets then assets:FindFirstChild("MET_KitV_Bench_Wood", true) else nil
+	end
 	local seat: Vector3
 	if benchAsset and (benchAsset:IsA("Model") or benchAsset:IsA("BasePart")) then
 		local clone = benchAsset:Clone()
@@ -619,38 +626,45 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- Guichet fermé derrière le banc (plan 3).
 	local booth = Instance.new("Model")
 	booth.Name = "Prop_HeritageBooth"
-	Props.Part(
-		booth,
-		"Counter",
-		Vector3.new(8, 3.2, 2),
-		counterFoot * CFrame.new(0, 1.6, 1),
-		COLORS.Wood,
-		Enum.Material.WoodPlanks
-	)
-	Props.Part(
-		booth,
-		"Back",
-		Vector3.new(8, 7, 0.6),
-		counterFoot * CFrame.new(0, 3.5, 4.2),
-		COLORS.WoodLight,
-		Enum.Material.WoodPlanks
-	)
-	Props.Part(
-		booth,
-		"Roof",
-		Vector3.new(9, 0.5, 5),
-		counterFoot * CFrame.new(0, 7.2, 2.2),
-		COLORS.Brown,
-		Enum.Material.Wood
-	)
-	Props.Part(
-		booth,
-		"Shutter",
-		Vector3.new(7.6, 3.6, 0.2),
-		counterFoot * CFrame.new(0, 5.0, 0.2),
-		COLORS.Shutter,
-		Enum.Material.Metal
-	)
+	local boothAsset = Props.FromAsset("BoothClosed")
+	if boothAsset then
+		boothAsset:PivotTo(counterFoot * CFrame.new(0, 0, 2.2))
+		boothAsset.Parent = booth
+	end
+	if boothAsset == nil then
+		Props.Part(
+			booth,
+			"Counter",
+			Vector3.new(8, 3.2, 2),
+			counterFoot * CFrame.new(0, 1.6, 1),
+			COLORS.Wood,
+			Enum.Material.WoodPlanks
+		)
+		Props.Part(
+			booth,
+			"Back",
+			Vector3.new(8, 7, 0.6),
+			counterFoot * CFrame.new(0, 3.5, 4.2),
+			COLORS.WoodLight,
+			Enum.Material.WoodPlanks
+		)
+		Props.Part(
+			booth,
+			"Roof",
+			Vector3.new(9, 0.5, 5),
+			counterFoot * CFrame.new(0, 7.2, 2.2),
+			COLORS.Brown,
+			Enum.Material.Wood
+		)
+		Props.Part(
+			booth,
+			"Shutter",
+			Vector3.new(7.6, 3.6, 0.2),
+			counterFoot * CFrame.new(0, 5.0, 0.2),
+			COLORS.Shutter,
+			Enum.Material.Metal
+		)
+	end
 	booth.Parent = Props.Folder()
 
 	-- Émile âgé au levier (plan 4) : main droite sur la poignée ; le bras suit la poignée pendant qu'il tire.
@@ -688,7 +702,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	if playerRig then
 		local err
 		playerPose, playerPivot, err =
-			PoseRig.SolveReach(playerRig, playerPose, playerPivot, bolt + Vector3.new(0, 0.2, 0), 1.5)
+			PoseRig.SolveReach(playerRig, playerPose, playerPivot, bolt + Vector3.new(0, 0.65, 0), 1.5) -- v2.1 : mains de l avatar plus grosses, au-dessus de la jante (photo du créateur)
 		note(`avatar : paume à {string.format("%.2f", err)} stud du boulon`)
 	end
 	local playerActor = actor("Player", playerModel, playerRig, playerPivot, playerPose)
