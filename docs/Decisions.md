@@ -870,3 +870,14 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **Planche 191, deux écarts.** On suit la fiche, pas le dessin :
   - la dameuse années 70 prend des couleurs rétro (pas d'or) ;
   - la « cabine du téléski » est une cabine de téléski, pas une télécabine.
+
+### DEC-100 : cadres de nom plus rares (créateur, 2026-12-09 17:03 UTC)
+- **Décision.** Les cadres de nom animés n'existent plus qu'en **Mythique, Divin et Limited**. Il n'y en a plus en Rare ni en Légendaire.
+- **Rappel DEC-091.** Un Limited ne sort jamais d'un coffre : le cadre Limited vient d'un événement.
+- **Répartition proposée par le Studio, à confirmer.**
+  - Givré : Mythique.
+  - Aurore : Divin.
+  - Doré : Limited, comme objet de l'événement de Noël.
+- **Planches.**
+  - La planche 197 (cadres de nom) montre les anciennes raretés : ne pas la suivre, elle sera refaite.
+  - La planche 198 (canon à neige doré) est validée.
