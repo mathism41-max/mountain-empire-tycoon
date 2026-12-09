@@ -901,3 +901,15 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **Portée.** Elle vaut pour tout le projet et pour tous les agents (Art, programmeur, interface). Elle s'applique à chaque livrable.
 - **Limites.** Elle se fait toujours dans le budget PS5 et mobile (Art Bible §55.3) et avec l'option « réduire les mouvements ».
 - **Pourquoi (complément du créateur, 17:15 UTC).** À concept égal, ce qui sépare un bon jeu Roblox d'un mauvais, ce sont les petits détails : des objets qui bougent, des animations, des effets, du son. Une grande partie est déjà prévue, mais il tient à le rappeler : chaque livrable doit être relu sous cet angle.
+
+## DEC-104 — Filtre d'image et cinématique de réparation (créateur, 2026-12-09 17:20 UTC)
+- **Filtre d'image** (« comme dans les bons jeux Roblox ») : un rendu un peu plus net, plus contrasté et légèrement plus sombre.
+  - On règle les effets d'image : ColorCorrection, Bloom, SunRays et Atmosphere, plus DepthOfField seulement pendant les cinématiques.
+  - On prépare 2 ou 3 réglages qui s'accordent avec le cycle jour/nuit existant. Le créateur choisira au prochain test PS5 ; une commande admin permet de passer de l'un à l'autre en jeu.
+  - Les performances sur PS5 sont surveillées.
+- **Cinématique de réparation** (planche 179), plan validé :
+  - scène en 3D dans le jeu, en 6 temps, de 10 à 15 s, avec un bouton pour la passer ;
+  - la caméra suit un tracé ;
+  - le mécanicien est un avatar R15 animé ;
+  - particules et sons ;
+  - le tableau passe du rouge au vert, puis les visiteurs applaudissent.
