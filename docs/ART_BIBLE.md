@@ -1059,3 +1059,9 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - **Mélèzes d'hiver dorés** `Larch_S/M/L` (5, 7,8 et 10,8 m ; 486 à 828 tris ; 2 MeshParts) : tronc fin jusqu'à la pointe, verticilles de touffes tombantes, nouvelle clé `Larch` #C8963E (Grass).
 - **Herbes sèches** `DryGrass_A` (basse, 134 tris) et `_B` (haute à épis, 187 tris) : clé `DryGrass` #C9A96B (Grass) et petit tas de neige ; 2 MeshParts, sans collision.
 - Pièces semées en grand nombre : pas de `_Anchor`, 2 MeshParts (le sapin géant en a 3 : son tronc brun se voit) ; collisions limitées au tronc des grands arbres.
+
+## 60. Cabine de télécabine moderne, planche 153b (et 07) (DEC-084, DEC-088, 2026-12-09)
+`MET_KitGondola_Cabin_A` (1 238 triangles, 7 MeshParts) : script `tools/blender/model_kit_gondola.py`, fiche `docs/reports/import-kit-gondola-2026-12-09.md`, planche `assets/models/kit_gondola/kit_gondola_sheet.png`. Statut : **généré, exporté, FBX relu** ; rien d'importé.
+- Vérification préalable : la **poulie de renvoi** est déjà visible (gares `MET_KitChair_Station*`, repère `Bullwheel` ; gares de `lift/`) et la **cabine d'opérateur** existe (groupe `Cabin` de `MET_KitChair_StationBottom_A`, cabane du perchman de `lift/`) : non refaites. `MET_Story_OldCabin_1` (vestige) n'est pas touchée.
+- Cabine 8 places rouge, vitrage panoramique `GlassDark` (transparence 0,35, faces doublées), 2 vantaux côté +X (extérieur de la boucle), banquettes de bois visibles, porte-skis aux deux bouts, suspente cintrée vers +X, pince à 2 galets. **Repère `Grip`** à 14,6 studs (attribut `GripDrop`), même contrat que les sièges du télésiège. Sans collision (objet mobile).
+- Manque encore pour une vraie ligne : la **gare de télécabine** (planche 08, après l'alpha), car le câble des gares du télésiège (9,7 studs) est trop bas pour cette cabine.

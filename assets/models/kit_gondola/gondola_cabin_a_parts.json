@@ -1,0 +1,42 @@
+{
+ "name": "MET_KitGondola_Cabin_A",
+ "triangles": 1238,
+ "parts": {
+  "MET_KitGondola_Cabin_A_Anchor": 8,
+  "MET_KitGondola_Cabin_A_GlassDark": 48,
+  "MET_KitGondola_Cabin_A_Iron": 300,
+  "MET_KitGondola_Cabin_A_Red": 426,
+  "MET_KitGondola_Cabin_A_Rubber": 164,
+  "MET_KitGondola_Cabin_A_Steel": 244,
+  "MET_KitGondola_Cabin_A_Timber": 48
+ },
+ "size_studio": [
+  7.49,
+  14.79,
+  7.42
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   14.6,
+   0.0
+  ],
+  "Door": [
+   4.8,
+   0.0,
+   0.0
+  ],
+  "Seat_A": [
+   0.0,
+   1.8,
+   -2.2
+  ],
+  "Seat_B": [
+   0.0,
+   1.8,
+   2.2
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
