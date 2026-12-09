@@ -408,8 +408,8 @@ return function(test: TestKit.TestFn)
 		True(LiveSave.LegendSatisfied(fields.legends, 1), "tampon gardé")
 	end)
 
-	test("schéma v16 : migration v15 -> v16 (défauts, aucune correction), garde contre la re-migration", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
+	test("schéma v16 : migration v15 -> v17 (défauts, aucune correction), garde contre la re-migration", function()
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
 		local original = PlayerData.Default(NOW - 100)
 		original.startingBalanceGranted = true
 		local record = HttpService:JSONDecode(HttpService:JSONEncode(PlayerData.Encode(original))) :: any
@@ -419,7 +419,7 @@ return function(test: TestKit.TestFn)
 		local current, currentErr, _, currentCorrections = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 		Nil(currentErr)
 		assert(current, "profil attendu")
-		Equal(current.schemaVersion, 16)
+		Equal(current.schemaVersion, 17)
 		local currentFixed = fieldsOf(currentCorrections)
 		for _, field in LiveSave.V16Fields do
 			Nil(currentFixed[field], `aucune correction {field}`)
@@ -429,10 +429,11 @@ return function(test: TestKit.TestFn)
 		for _, field in LiveSave.V16Fields do
 			v15[field] = nil
 		end
+		v15.ac = nil -- champ v17 (chalets 2 et 3, DEC-092)
 		local migrated, err, _, corrections, migratedFrom = PlayerData.Migrate(v15, NOW)
 		Nil(err)
 		assert(migrated, "profil attendu")
-		Equal(migrated.schemaVersion, 16)
+		Equal(migrated.schemaVersion, 17)
 		Equal(migratedFrom, 15)
 		Equal(migrated.legends, 0)
 		Equal(#migrated.quests.daily, 0)
@@ -450,6 +451,7 @@ return function(test: TestKit.TestFn)
 					relabeled[other] = nil
 				end
 			end
+			relabeled.ac = nil -- champ v17 (chalets 2 et 3, DEC-092)
 			local data, relabelErr = PlayerData.Migrate(relabeled, NOW)
 			Nil(data, `v16 réétiqueté v15 (champ {field}) : refusé`)
 			Equal(relabelErr, "MigrationFailed")

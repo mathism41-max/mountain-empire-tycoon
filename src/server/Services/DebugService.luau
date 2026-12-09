@@ -109,6 +109,13 @@
 --   D:Invoke("SummitOpenSeconds", s, cible?)       -> secondes « sentier ouvert » de la session (indice à 1 200 s)
 --   D:Invoke("SummitBuy" | "SummitTravel" | "SummitMove" | "SummitParty" | "SpawnChoose", args..., cible?)
 --                                                  -> VRAIE Remote (Net.DebugDispatch : débit, validation, contrôles)
+--   Chalets 2 et 3 de l'après-chalet (DEC-092, AfterChaletService ; profil jamais remis à zéro) :
+--   D:Invoke("AfterChalet", cible?)                -> `ac` décodé (morceaux, styles, plaques, poteaux, modèles posés)
+--   D:Invoke("AfterChaletPieces", chalet, n, cible?) -> n premiers morceaux de "Refuge" | "Lake" SANS débit ni XP
+--                                                  (Studio ; le Refuge est complété avant le Lac)
+--   D:Invoke("AfterChaletReset", cible?)           -> chalets 2 et 3 SEULS remis à zéro (ac = 0)
+--   D:Invoke("AfterChaletBuy", chalet, n, cible?)  -> VRAIE Remote PadBuy("<chalet>_<n>") (débit, distance, ordre)
+--   D:Invoke("AfterChaletStyle", chalet, side, style, cible?) -> VRAIE Remote ChaletStyle (débit si achat)
 --   D:Invoke("Village", cible?)                    -> `vg` décodé (ouvert, plaques, plaques visibles, sites, effets)
 --   D:Invoke("VillageOpen", cible?)                -> village ouvert sans les 1 000 clients (Studio)
 --   D:Invoke("VillageBuyAll", n?, site?, cible?)   -> pose les n premières plaques (25 par défaut) SANS débit NI XP
@@ -232,6 +239,7 @@ local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
 local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 
+local AfterChaletService = require(script.Parent.AfterChaletService)
 local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
@@ -373,6 +381,11 @@ COMMANDS.Help = function(): Reply
 			"SummitMove <site 1|2> [cible]",
 			"SummitParty [cible]",
 			"SpawnChoose <Base|Summit|Chalet> [cible]",
+			"AfterChalet [cible]",
+			"AfterChaletPieces <Refuge|Lake> <n> [cible]  (sans débit ni XP)",
+			"AfterChaletReset [cible]  (chalets 2 et 3 seuls)",
+			"AfterChaletBuy <Refuge|Lake> <n> [cible]  (vraie Remote PadBuy, distance comprise)",
+			"AfterChaletStyle <Refuge|Lake> <Ext|Int> <1..3> [cible]  (vraie Remote ChaletStyle)",
 			"Village [cible]",
 			"VillageOpen [cible]",
 			"VillageBuyAll [n 0..25 = 25] [site 1|2] [cible]  (sans débit ni XP)",
@@ -2050,6 +2063,72 @@ end
 
 COMMANDS.SpawnChoose = function(choice: unknown, target: unknown): Reply
 	return summitDispatch(Network.Names.SpawnChoose, { choice }, target)
+end
+
+-- ===== Chalets 2 et 3 de l'après-chalet (DEC-092) =====
+-- Jamais de remise à zéro du profil : AfterChaletReset ne touche que `ac`.
+
+local function afterReply(player: Player, done: boolean?, why: string?): Reply
+	local reply = AfterChaletService.GetDebugState(player)
+	if done ~= nil then
+		reply.ok = reply.ok and done
+		reply.error = if done then reply.error else (why or "refusé")
+	end
+	return reply
+end
+
+COMMANDS.AfterChalet = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return afterReply(player)
+end
+
+COMMANDS.AfterChaletPieces = function(chalet: unknown, n: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if (chalet ~= "Refuge" and chalet ~= "Lake") or typeof(n) ~= "number" then
+		return { ok = false, error = "usage : AfterChaletPieces <Refuge|Lake> <n> [cible]" }
+	end
+	return afterReply(player, AfterChaletService.SetPiecesForDebug(player, chalet, n), "hors Studio ou profil absent")
+end
+
+COMMANDS.AfterChaletReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return afterReply(player, AfterChaletService.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+-- Intention par la VRAIE Remote (débit, schéma, contrôles du serveur) ; le résultat part en ActionResult au client.
+local function afterDispatch(name: string, args: { unknown }, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local dispatched, why = Net.DebugDispatch(name, player, table.unpack(args))
+	local reply = afterReply(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
+end
+
+COMMANDS.AfterChaletBuy = function(chalet: unknown, n: unknown, target: unknown): Reply
+	if typeof(chalet) ~= "string" or typeof(n) ~= "number" then
+		return { ok = false, error = "usage : AfterChaletBuy <Refuge|Lake> <n> [cible]" }
+	end
+	return afterDispatch(Network.Names.PadBuy, { `{chalet}_{n}` }, target)
+end
+
+COMMANDS.AfterChaletStyle = function(chalet: unknown, side: unknown, style: unknown, target: unknown): Reply
+	return afterDispatch(Network.Names.ChaletStyle, { chalet, side, style }, target)
 end
 
 -- ===== Village de montagne (DEC-062, lot 1) =====

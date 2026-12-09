@@ -1,11 +1,12 @@
 --!strict
--- PlayerData : schéma v16 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
 -- Référence : docs/TechnicalArchitecture.md §5. Stockage : PlayerDataService (enveloppe StoredRecord).
 
 local Alpha = require(script.Parent.Alpha)
+local AfterChaletRules = require(script.Parent.Parent.Utilities.AfterChaletRules)
 local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local Heritage = require(script.Parent.Heritage)
@@ -30,7 +31,7 @@ local VillageRules = require(script.Parent.Parent.Utilities.VillageRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 16
+local CURRENT_SCHEMA_VERSION = 17
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -122,6 +123,9 @@ export type PlayerData = {
 	-- 0..4095 (bit n - 1 = plaque de niveau n de Config/EconomyVillage.Levels ; Utilities/VillageLevelRules). Champ de
 	-- VillageService.
 	vn: number,
+	-- Schéma v17 (chalets 2 et 3 de l'après-chalet, DEC-092) : un seul entier 0..2^29 - 1 (morceaux du Refuge et du
+	-- Lac, styles payants possédés, styles choisis ; Utilities/AfterChaletRules). Champ d'AfterChaletService.
+	ac: number,
 	-- Schéma v16 (intégration Gemini V2, DEC-089, docs/gemini/PLAN_INTEGRATION_V2.md §8 ; contrats Types/Chest, Shop,
 	-- Quest, Race, Legend ; codage Utilities/LiveSave). Aucun service ne les écrit tant que leur drapeau
 	-- Config/Features est éteint. Propriétaires prévus : chestPity, chestStock -> ChestService ; shop -> ShopService ; quests ->
@@ -176,6 +180,7 @@ export type EncodedPlayerData = {
 	v1: number, -- v13 : entier 0..2^37 - 1 (V1Save ; bits 21-36 : jour du chocolat d'Émile, lot V1-3 bis)
 	vl: number, -- v14 : entier 0..63 (VillageRules, 6 lotissements)
 	vn: number, -- v15 : entier 0..4095 (VillageLevelRules, 12 plaques de niveau des commerces du village)
+	ac: number, -- v17 : entier 0..2^29 - 1 (AfterChaletRules, chalets 2 et 3 : morceaux et styles)
 	-- v16 (formes compactes, Utilities/LiveSave.EncodedLiveFields) :
 	chestPity: { number },
 	chestStock: { number },
@@ -595,6 +600,22 @@ local function migrateV15ToV16(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v16 -> v17 (chalets 2 et 3 de l'après-chalet, DEC-092) =====
+-- Ajoute `ac = 0` : aucun morceau, aucun style payant, styles gratuits choisis (AUCUN gain rétroactif). Rien d'autre
+-- n'est touché. Garde contre la re-migration (comme v14 -> v15) : un enregistrement étiqueté v16 qui porte déjà `ac`
+-- est un v17 mal étiqueté ; le re-migrer effacerait des morceaux et des styles payés (jamais remboursés) : migration
+-- REFUSÉE (MigrationFailed, Kick, aucune écriture ; restauration manuelle par l'historique). Un serveur plus ancien
+-- (v16) refuse un profil v17 (NewerVersion) : un retour en arrière du jeu ne peut pas effacer ces achats.
+local function migrateV16ToV17(d: { [string]: any }): { [string]: any }
+	if d.ac ~= nil then
+		error("[PlayerData] enregistrement étiqueté v16 avec le champ v17 ac : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 17
+	out.ac = 0
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -613,6 +634,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[13] = migrateV13ToV14,
 	[14] = migrateV14ToV15,
 	[15] = migrateV15ToV16,
+	[16] = migrateV16ToV17,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -721,6 +743,7 @@ function PlayerData.Default(now: number): PlayerData
 		v1 = 0,
 		vl = 0,
 		vn = 0,
+		ac = 0,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,
@@ -1000,6 +1023,17 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = if issue == "orphan" then "gardé" else vn,
 		})
 	end
+	-- v17 : chalets 2 et 3 (AfterChaletRules.Sanitize : absent -> 0 sans correction ; un morceau sans le précédent est
+	-- GARDÉ et signalé "afterChaletOrphan" ; un style choisi non possédé revient au style gratuit ; jamais de
+	-- remboursement).
+	local ac, afterIssues = AfterChaletRules.Sanitize(raw.ac)
+	for _, issue in afterIssues do
+		table.insert(corrections, {
+			field = "ac",
+			original = if issue == "orphan" then "afterChaletOrphan" else `{issue} ({tostring(raw.ac)})`,
+			corrected = if issue == "orphan" then "gardé" else ac,
+		})
+	end
 	-- v16 : coffres, boutique, quêtes, courses, Album des légendes (LiveSave.Decode : absents -> défauts sans correction ;
 	-- invalides bornés ou écartés ; jamais de gain).
 	local live, liveFixes = LiveSave.Decode(raw)
@@ -1088,6 +1122,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		v1 = v1,
 		vl = vl,
 		vn = vn,
+		ac = ac,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,
@@ -1190,6 +1225,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		v1 = data.v1,
 		vl = data.vl,
 		vn = data.vn,
+		ac = data.ac,
 		chestPity = live.chestPity,
 		chestStock = live.chestStock,
 		shop = live.shop,

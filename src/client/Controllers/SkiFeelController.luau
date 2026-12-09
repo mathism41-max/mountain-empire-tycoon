@@ -21,8 +21,8 @@
 --   "Skis" et vitesse observée), UN ParticleEmitter (gerbe : virage serré ou freinage, SkiFeelRules.SprayRate) et UNE
 --   Trail (ruban sous les skis) sur la HumanoidRootPart, créés à la demande, gardés désactivés, détruits avec le
 --   personnage. Actifs seulement pour les FxMaxSkiers skieurs les plus proches à moins de FxRange de la caméra
---   (SkiFeelRules.FxRanks). Texture : SkiFeel.SprayTexture (texture du moteur tant que l'image du projet n'est pas
---   envoyée).
+--   (SkiFeelRules.FxRanks). Texture : SkiFeel.SprayTexture (image du projet MET_FX_Snowflake6, envoyée le
+--   2026-12-09).
 -- - Diagnostic : attributs LOCAUX du Player (SkiFeel.Diag : rotation max °/s, inclinaison max °, sauts, réceptions,
 --   état des animations, effets actifs), écrits au plus toutes les DiagInterval s s'ils changent ; lisibles dans
 --   l'Explorer en vue Client. Studio : attribut `Command` de ce ModuleScript : "Reset" (remet les maxima à zéro), "Dump"

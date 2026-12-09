@@ -8,6 +8,7 @@ local TestKit = require(script.Parent.TestKit)
 
 -- Specs attendues (jalons 1-5 D3, phases 2 et 3, vestiges et histoire du chapitre 1, alpha, refonte B1, passe PS5 P5) : une spec absente (fichier non synchronisé, renommé) compte comme un échec.
 local EXPECTED_SPECS = {
+	"AfterChalet.spec",
 	"AlphaSocle.spec",
 	"Arrival.spec", -- 2026-12-09 : arrivée sans caméra volante (chargement de la station, fondu, titre, neige)
 	"ArbreV2.spec",

@@ -190,6 +190,10 @@ local PlayerAttributes = table.freeze({
 	-- DEC-087 : `vn` (niveaux 2 et 3 des commerces du village, entier 0..4095, bit n - 1 = Config/EconomyVillage.Levels[n] ;
 	-- Utilities/VillageLevelRules.Has / LevelOf), posé avec VillageState. Lecture seule (fiche « Village » : « Niveaux 3 / 12 »).
 	VillageLevels = "VillageLevels",
+	-- Chalets 2 et 3 de l'après-chalet (AfterChaletService, DEC-092 ; posé au chargement puis à chaque changement) :
+	-- `ac` de la sauvegarde (entier 0..2^29 - 1 ; Utilities/AfterChaletRules : Has, Selected, OwnsStyle, Posts). Lecture
+	-- seule côté client (tableau « Styles » de l'ui-ux).
+	AfterChaletState = "AfterChaletState",
 	-- Gains hors ligne (OfflineService, lot V1-1, DEC-066 ; contrat complet : Types/V1.OfflineIncomeNotice). Posés UNE fois
 	-- au chargement, en même temps que la Remote Notice { kind = "OfflineIncome", cents, minutes } ; 0 sinon. Lecture
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
@@ -478,6 +482,8 @@ export type ActionKind =
 	| "SummitParty"
 	-- Village de montagne (VillageService) :
 	| "VillageMove"
+	-- Chalets 2 et 3 de l'après-chalet (AfterChaletService, DEC-092) :
+	| "ChaletStyle"
 	-- Lot G1 (DEC-089, Utilities/LiveRequests ; refusées "Unavailable" tant que les lots G3 à G7 ne les ont pas branchées) :
 	| "ChestBuy"
 	| "ChestOpenKind"
@@ -543,6 +549,10 @@ export type ActionResult = {
 	cents: number?, -- CENTIMES versés (prime d'une quête de la semaine)
 	chests: number?, -- coffres ajoutés au stock (genre : `chest`)
 	shards: number?, -- éclats donnés (page d'album, quête du jour)
+	-- Chalets 2 et 3 (DEC-092) : ChaletStyle (cost = prix débité, 0 pour un style déjà possédé).
+	chalet: string?, -- "Refuge" | "Lake"
+	side: string?, -- "Ext" | "Int"
+	style: number?, -- 1..3
 }
 
 -- Grand chalet du sommet (SummitService) : Models posés dans Station/Summit. Bloc : Model « Block_<id> » (pivot =
