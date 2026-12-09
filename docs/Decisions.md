@@ -571,3 +571,8 @@ En plus des 4 agents du mode Ultra (DEC-071), un agent art-blender-artist tourne
 1. Les quêtes du jour ne donnent pas d argent (XP, éclats, coffre).
 2. Avec les skis du joueur, la vitesse ×2 à pied hors des pistes est gardée jusqu à la motoneige (complète DEC-071).
 3. La 8e rareté des coffres s appelle « Aurore » (pas « Lueur bleue », pour garder le secret des chapitres 8 à 10).
+
+## DEC-091 — Import du lot Art A-E et 7 raretés (2026-12-09, créateur)
+« Oui pour l import d objet [et l] autre question » (2026-12-09 07:16 UTC) :
+1. Import dans le place de test des 58 objets des lots Art A à E (fiches import-kit-shop, import-kit-interior, import-kit-interior-c, import-kit-slope, import-pad-ornate) et ré-import de MET_Village_Shop et MET_Village_Resto_1 (fiche import-village-niveaux-reimport).
+2. Raretés (remplace les 8 du plan Ultra et le nom « Aurore » de DEC-090 pour la 8e rareté) : Commun (vert), Rare (bleu), Épique (violet), Légendaire (or), Mythique (rouge brillant, à ajuster), Divin (arc-en-ciel doré), Limited (noir caméléon brillant). Basique fusionnée dans Commun ; Divin remplace Céleste ; Limited remplace Aurore, objets d événements seulement, sans compte à rebours. Le coffre le plus cher garde le nom « coffre de l aurore ». Lecture du message par le Studio Director, à corriger si le créateur dit autre chose.
