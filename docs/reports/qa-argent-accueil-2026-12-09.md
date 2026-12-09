@@ -152,3 +152,21 @@ Preuve attendue pour chaque cas : la ligne de la sortie Studio. Statut actuel de
 - Aucun Play, aucune spec Luau exécutée.
 - Pas de test sur PS5 ni en ligne.
 - Affichage « Offert » non vu à l'écran.
+
+## 6. Revalidation du 2026-12-10 (correctifs e3cb393 du 2e Lead)
+
+Statut : **généré** (relecture du diff et des appels ; aucun test lancé, aucun Play). Revalidation faite par l'agent QA de la relecture qa-accueil.
+
+| Défaut | Verdict | Preuve |
+|---|---|---|
+| m1 plaque gratuite par erreur | **Fermé** | `FreePads = { OpenSlope, OpenTBar, Notebook }` et un assert au chargement de `EconomyProgression` : prix entier > 0, ou 0 seulement si FreePads. `EconomyRules.PayDecision` : 0 accepté **uniquement** avec la raison `"Pad"` ; NaN, négatif ou décimal refusés. Les 4 appels de `TryPay` (`ConstructionService.luau:471` et `:720`, `LiftService.luau:393`, `SlopeService.luau:385`) passent tous `"Pad"` et seulement quand `fromPad` ou `padPrice` est donné : aucune pose gratuite n'est cassée. Test `PayDecision` ajouté dans Economy.spec. |
+| m2 « Offert » | Fermé | `PadModels.PriceText(0)` renvoie « Offert » (miroir de `Strings.Refonte.Prompt.Offered`). |
+| m3 test de TryPay | Fermé en partie | La règle pure est testée ; `TryPay` lui-même n'est vérifiable qu'en Play (TC-ACC-02/03). |
+| m4 anti-blocage | Fermé | Test `StartingBalance >= 1re plaque Work payante`. |
+| m6 commentaires 180 € | Fermé | DebugService indique « 10,00 € » et `Economy.StartingBalance`. |
+| O1 blocage NoSlope | Fermé | `PadRules.LostGifts` + `dropLostGifts` dans `publish` : pendant le Réveil seulement, jamais pendant un achat (`buying[player]`, effet sous `pcall`, drapeau retiré au départ). Une plaque à 0 € reprise ne donne pas d'XP fixe (la voie Work n'appelle que `ProgressService.Refresh`, objectifs payés une fois) : pas de boucle de gain. |
+| **ResetProfile en production** | **Impossible** | Trois verrous : (1) DebugService n'existe pas hors Studio ; (2) `COMMANDS.ResetProfile` exige `IsStudio()` et `CanResetProfile()` (`DebugService.luau:1552`) ; (3) `PlayerDataService.ResetAllForDebug` revérifie `CanResetProfile()` : `IsStudio()`, données actives, store en mémoire ou nom terminé par `_DEV`. En Studio, `Init` choisit toujours `MET_PlayerData_DEV`, jamais `MET_PlayerData`. Limite connue : Studio, avec l'accès aux API activé, écrit le store `_DEV` du jeu publié, qui reste le store de test. |
+
+Remarque : `ResetAllForDebug` vide le profil sur place, mais l'état **en mémoire** des services (WelcomeService `over`, CounterService `lastServeAt`, HeritageCinematic) n'est pas remis à zéro. Il faut relancer Play après `ResetProfile`, comme le dit le commentaire du Lead (étape 4 de la procédure : « Rejoindre ou recharger »).
+
+Reste à faire par l'humain : TC-ACC-01 à 10 en Play, et `RunAll` (Economy, PadP5).

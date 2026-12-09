@@ -125,3 +125,26 @@ Résultat obtenu : **non exécuté** (à faire en Play par le Studio Director ou
 ## Ce qui n'a pas pu être vérifié
 
 Aucun Play, ni Studio, ni PS5. Ressenti du maintien et du projecteur non jugé. Vibrations et sons non entendus. Modules UI (RepairButton, Spotlight, NextActionLine) non relus en détail : ils sont dans la zone ui-ux. Le mélange de versions de serveurs (m7) n'a pas été reproduit.
+
+## Revalidation du 2026-12-10 (correctifs b27b867 du 2e Lead)
+
+Statut : **généré**. Relecture du diff et des fichiers, plus un modèle Python de M1. Aucun test lancé, aucun Play.
+
+| Défaut | Verdict | Preuve |
+|---|---|---|
+| **M1** encaissement doublé | **Fermé (modèle)** | `WelcomeRules.HandServeDecision` ignore tout appui tant qu'un appui est gardé. Le rappel `task.delay` revérifie `HandServe` avant de servir (`CounterService.luau:524-534`). `HandServeSlot` retient le créneau prévu (`lastAt + 2,5`) et non l'instant de l'appui : la tolérance de 0,2 s ne s'accumule pas. Modèle `counter_fixed.py` (scratchpad), sortie : `4 Hz: 25 en 60 s ; martelage irregulier: 25 ; macro (ancien abus): 25, plus petit ecart 2.50 s ; 2000 essais aleatoires : maximum 25`. 25 = un service à t = 0 plus 24 par minute. Avant le correctif : 38 et 49. |
+| **M2** « Heritage » forgé | **Fermé** | `CinematicService.onSeen` (ligne 81 environ) : pour un identifiant de `Cinematics.ServerSeenIds`, retour **sans écriture** si le serveur ne l'a pas déjà écrit (`IsSeenValue(previous)`). Signal et mesure seulement s'il existe. `WelcomeService.luau:91-97` revérifie dans le profil serveur (`seenAt > 0`). Seul `MarkSeen` (serveur) l'écrit. `Forget` (HintsReplay) ne touche que les aides. |
+| m1 boulon loin | Fermé | `onBolt` refuse `"TooFar"` au-delà de 45 + 15 studs. Repères cohérents : `record.bottom` (plan local, studs, la même source que `BottomX/BottomZ` du client) et `ValleyService.GetCharacterLocal` (même `ToLocal`). **Effet sur la procédure** : `MET_Debug HeritageBolt` passe désormais par ce contrôle ; le personnage doit se tenir près de la gare aval. |
+| m2 skieurs d'ouverture | Fermé | `OpeningFresh(..., sim.startedAt)` : la plaque doit être achetée pendant la session. |
+| m3 seau partagé | Fermé côté client | Aucun « déjà vu » d'aide n'est envoyé pendant une cinématique ni dans les 10 s qui suivent. Les 2 jetons restent donc libres pour l'accusé « Heritage ». |
+| m4 plafond | **Fermé, sans risque pour l'identifiant serveur** | `RoomFor` exclut toute clé `IsServerSeenId` des victimes (ordre : inconnue, puis aide, puis autre identifiant client). `MarkSeen` ne l'appelle que pour un identifiant serveur. `sanitizeSeen` trie les identifiants serveur en premier : « Heritage » survit à une troncature. Effet de bord accepté : en dernier recours, un identifiant client (« Arrival », « Onboarding ») peut être évincé, et l'écran correspondant revient une fois. Ce cas n'arrive qu'avec 32 entrées, dont des identifiants retirés (16 identifiants déclarés aujourd'hui). |
+| m5 apparence | Fermé (décision du Studio Director) | `allowedOffers` filtre seulement si `awakening and not over` ; `LookOpen` ouvre toutes les apparences après la fin de l'accueil. |
+| m6 quarantaine | Fermé | `StepOptions` renvoie une liste vide en maintenance. |
+| m7 format plus récent | **Fermé** | `Decode` accepte les formats `FORMAT_VERSION + 1` à `+ 8` : nos 41 entiers sont lus sans correction, la queue inconnue est gardée dans une table à clés faibles et réécrite telle quelle par `Encode` si les réglages ne changent pas. Toute modification (`SettingsService` remplace la table) écrit le format courant. L'identité de la table est conservée de `PlayerData` (Decode, ligne 1248) jusqu'à `Encode` (ligne 1589) : aucune copie entre les deux. Test ajouté dans `Settings.spec` (format 5 gardé, queue illisible abandonnée, version 99 remise aux défauts). |
+| m8 mesure | Fermé | `Forget` passe l'entrée à 0 au lieu de la retirer. 0 n'est pas publié (`EncodeSeen`) ; la réécriture ne relance pas `HintEnded` (`fresh = previous == nil`). |
+
+Observations restantes (mineures, sans action urgente) :
+- Lecture incohérente de la valeur 0 : `HeritageLiftRules.boltDone` (`~= nil`) et `WelcomeService.evaluate` (`typeof number`) comptent une valeur 0 comme « vu », alors que `HasSeen` et `IsSeenValue` exigent > 0. « Heritage » ne peut valoir 0 que par une sauvegarde corrompue (`Forget` ne le touche pas). Proposition (Lead) : utiliser `CinematicRules.IsSeenValue` partout.
+- Les 4 nouveaux identifiants du kit du début (SteveKey, Secret\*) peuvent être écrits par le client. Aucun code serveur ne les lit (vérifié par grep) : pas d'effet de jeu.
+
+Reste à faire par l'humain : jouer TC-ACC-01 (étapes 3, 7 et 9 surtout) et `RunAll` (Welcome, Settings, Assist, HeritageLift), puis coller la sortie ici.
