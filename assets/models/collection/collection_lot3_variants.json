@@ -1,0 +1,362 @@
+{
+ "MET_Collection_LauncherPine": {
+  "kit": "MET_Collection_LauncherKit",
+  "cid": "LauncherPine",
+  "rarity": "Epic",
+  "slot": "Hold",
+  "drop": [
+   "Noel"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_LauncherPine_Forged": 552,
+   "MET_Collection_LauncherPine_GemViolet": 128,
+   "MET_Collection_LauncherPine_Iron": 292,
+   "MET_Collection_LauncherPine_Pine": 304
+  },
+  "triangles": 1276,
+  "size": [
+   0.82,
+   1.45,
+   3.27
+  ],
+  "low": [
+   0.01,
+   0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_LauncherGold": {
+  "kit": "MET_Collection_LauncherKit",
+  "cid": "LauncherGold",
+  "rarity": "Legendary",
+  "slot": "Hold",
+  "drop": [
+   "Noel"
+  ],
+  "keys": {
+   "Pine": "Gold",
+   "Forged": "Brass",
+   "Iron": "GoldDark",
+   "GemViolet": "GoldLight"
+  },
+  "parts": {
+   "MET_Collection_LauncherGold_Brass": 552,
+   "MET_Collection_LauncherGold_GoldLight": 128,
+   "MET_Collection_LauncherGold_GoldDark": 292,
+   "MET_Collection_LauncherGold_Gold": 304
+  },
+  "triangles": 1276,
+  "size": [
+   0.82,
+   1.45,
+   3.27
+  ],
+  "low": [
+   0.01,
+   0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_LtdNoelLauncher": {
+  "kit": "MET_Collection_LauncherKit",
+  "cid": "LtdNoelLauncher",
+  "rarity": "Limited",
+  "slot": "Hold",
+  "drop": [],
+  "keys": {
+   "Pine": "NightIron",
+   "Forged": "Iris",
+   "GemViolet": "Crystal"
+  },
+  "parts": {
+   "MET_Collection_LtdNoelLauncher_Iris": 552,
+   "MET_Collection_LtdNoelLauncher_Crystal": 128,
+   "MET_Collection_LtdNoelLauncher_Iron": 292,
+   "MET_Collection_LtdNoelLauncher_Noel_Crystal": 48,
+   "MET_Collection_LtdNoelLauncher_Noel_Fabric": 244,
+   "MET_Collection_LtdNoelLauncher_Noel_Holly": 180,
+   "MET_Collection_LtdNoelLauncher_NightIron": 304
+  },
+  "triangles": 1748,
+  "size": [
+   0.85,
+   1.69,
+   3.27
+  ],
+  "low": [
+   0.0,
+   0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_PackGuide": {
+  "kit": "MET_Collection_PackKit",
+  "cid": "PackGuide",
+  "rarity": "Epic",
+  "slot": "Back",
+  "drop": [
+   "Snowshoes",
+   "IceAxe"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_PackGuide_Brass": 168,
+   "MET_Collection_PackGuide_Canvas": 136,
+   "MET_Collection_PackGuide_LeatherDark": 368,
+   "MET_Collection_PackGuide_Light": 12,
+   "MET_Collection_PackGuide_Rope_Rope": 364
+  },
+  "triangles": 1048,
+  "size": [
+   2.03,
+   2.43,
+   2.42
+  ],
+  "low": [
+   -0.09,
+   -0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_PackSnowshoe": {
+  "kit": "MET_Collection_PackKit",
+  "cid": "PackSnowshoe",
+  "rarity": "Epic",
+  "slot": "Back",
+  "drop": [
+   "Rope",
+   "IceAxe"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_PackSnowshoe_Brass": 168,
+   "MET_Collection_PackSnowshoe_Canvas": 136,
+   "MET_Collection_PackSnowshoe_LeatherDark": 368,
+   "MET_Collection_PackSnowshoe_Light": 12,
+   "MET_Collection_PackSnowshoe_Snowshoes_Rope": 176,
+   "MET_Collection_PackSnowshoe_Snowshoes_WoodLight": 336
+  },
+  "triangles": 1196,
+  "size": [
+   2.2,
+   2.19,
+   2.42
+  ],
+  "low": [
+   0.0,
+   -0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_PackIceAxe": {
+  "kit": "MET_Collection_PackKit",
+  "cid": "PackIceAxe",
+  "rarity": "Epic",
+  "slot": "Back",
+  "drop": [
+   "Rope",
+   "Snowshoes"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_PackIceAxe_Brass": 168,
+   "MET_Collection_PackIceAxe_Canvas": 136,
+   "MET_Collection_PackIceAxe_IceAxe_Steel": 62,
+   "MET_Collection_PackIceAxe_IceAxe_WoodLight": 20,
+   "MET_Collection_PackIceAxe_LeatherDark": 368,
+   "MET_Collection_PackIceAxe_Light": 12
+  },
+  "triangles": 766,
+  "size": [
+   2.08,
+   2.23,
+   2.43
+  ],
+  "low": [
+   -0.06,
+   -0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_MittensKnit": {
+  "kit": "MET_Collection_MittensKit",
+  "cid": "MittensKnit",
+  "rarity": "Rare",
+  "slot": "Hands",
+  "drop": [
+   "LeftFur",
+   "RightFur"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_MittensKnit_LeftKnit_FabricCream": 300,
+   "MET_Collection_MittensKnit_Left_WoolRed": 236,
+   "MET_Collection_MittensKnit_RightKnit_FabricCream": 300,
+   "MET_Collection_MittensKnit_Right_WoolRed": 236
+  },
+  "triangles": 1072,
+  "size": [
+   4.39,
+   1.44,
+   1.58
+  ],
+  "low": [
+   0.0,
+   -0.0,
+   -0.05
+  ]
+ },
+ "MET_Collection_MittensLeather": {
+  "kit": "MET_Collection_MittensKit",
+  "cid": "MittensLeather",
+  "rarity": "Rare",
+  "slot": "Hands",
+  "drop": [
+   "LeftKnit",
+   "RightKnit"
+  ],
+  "keys": {
+   "WoolRed": "LeatherTan"
+  },
+  "parts": {
+   "MET_Collection_MittensLeather_LeftFur_Fur": 192,
+   "MET_Collection_MittensLeather_Left_LeatherTan": 236,
+   "MET_Collection_MittensLeather_RightFur_Fur": 192,
+   "MET_Collection_MittensLeather_Right_LeatherTan": 236
+  },
+  "triangles": 856,
+  "size": [
+   4.69,
+   1.37,
+   1.76
+  ],
+  "low": [
+   0.0,
+   -0.0,
+   -0.0
+  ]
+ },
+ "MET_Collection_PinFlake": {
+  "kit": "MET_Collection_PinKit",
+  "cid": "PinFlake",
+  "rarity": "Common",
+  "slot": "Badge",
+  "drop": [
+   "Chamois",
+   "Chairlift",
+   "Edelweiss"
+  ],
+  "keys": {},
+  "parts": {
+   "MET_Collection_PinFlake_EnamelNight": 14,
+   "MET_Collection_PinFlake_Flake_White": 180,
+   "MET_Collection_PinFlake_Pewter": 124
+  },
+  "triangles": 318,
+  "size": [
+   0.5,
+   0.5,
+   0.08
+  ],
+  "low": [
+   0.0,
+   0.01,
+   0.01
+  ]
+ },
+ "MET_Collection_PinChamois": {
+  "kit": "MET_Collection_PinKit",
+  "cid": "PinChamois",
+  "rarity": "Common",
+  "slot": "Badge",
+  "drop": [
+   "Flake",
+   "Chairlift",
+   "Edelweiss"
+  ],
+  "keys": {
+   "EnamelNight": "Cream"
+  },
+  "parts": {
+   "MET_Collection_PinChamois_Chamois_Hide": 80,
+   "MET_Collection_PinChamois_Chamois_InkDark": 40,
+   "MET_Collection_PinChamois_Cream": 14,
+   "MET_Collection_PinChamois_Pewter": 124
+  },
+  "triangles": 258,
+  "size": [
+   0.5,
+   0.5,
+   0.09
+  ],
+  "low": [
+   0.0,
+   0.01,
+   0.01
+  ]
+ },
+ "MET_Collection_PinChairlift": {
+  "kit": "MET_Collection_PinKit",
+  "cid": "PinChairlift",
+  "rarity": "Common",
+  "slot": "Badge",
+  "drop": [
+   "Flake",
+   "Chamois",
+   "Edelweiss"
+  ],
+  "keys": {
+   "EnamelNight": "EnamelSky"
+  },
+  "parts": {
+   "MET_Collection_PinChairlift_Chairlift_PaintFir": 48,
+   "MET_Collection_PinChairlift_Chairlift_Pewter": 36,
+   "MET_Collection_PinChairlift_Chairlift_White": 24,
+   "MET_Collection_PinChairlift_EnamelSky": 14,
+   "MET_Collection_PinChairlift_Pewter": 124
+  },
+  "triangles": 246,
+  "size": [
+   0.5,
+   0.5,
+   0.09
+  ],
+  "low": [
+   0.0,
+   0.01,
+   0.01
+  ]
+ },
+ "MET_Collection_PinEdelweiss": {
+  "kit": "MET_Collection_PinKit",
+  "cid": "PinEdelweiss",
+  "rarity": "Common",
+  "slot": "Badge",
+  "drop": [
+   "Flake",
+   "Chamois",
+   "Chairlift"
+  ],
+  "keys": {
+   "EnamelNight": "EnamelFir"
+  },
+  "parts": {
+   "MET_Collection_PinEdelweiss_Edelweiss_White": 136,
+   "MET_Collection_PinEdelweiss_Edelweiss_Yellow": 48,
+   "MET_Collection_PinEdelweiss_EnamelFir": 14,
+   "MET_Collection_PinEdelweiss_Pewter": 124
+  },
+  "triangles": 322,
+  "size": [
+   0.5,
+   0.5,
+   0.11
+  ],
+  "low": [
+   0.0,
+   0.01,
+   -0.0
+  ]
+ }
+}

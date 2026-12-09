@@ -1,0 +1,30 @@
+{
+ "name": "MET_Collection_PackKit",
+ "triangles": 1650,
+ "parts": {
+  "MET_Collection_PackKit_Anchor": 8,
+  "MET_Collection_PackKit_Brass": 168,
+  "MET_Collection_PackKit_Canvas": 136,
+  "MET_Collection_PackKit_IceAxe_Steel": 62,
+  "MET_Collection_PackKit_IceAxe_WoodLight": 20,
+  "MET_Collection_PackKit_LeatherDark": 368,
+  "MET_Collection_PackKit_Light": 12,
+  "MET_Collection_PackKit_Rope_Rope": 364,
+  "MET_Collection_PackKit_Snowshoes_Rope": 176,
+  "MET_Collection_PackKit_Snowshoes_WoodLight": 336
+ },
+ "size_studio": [
+  2.2,
+  2.43,
+  2.43
+ ],
+ "markers": {
+  "BodyBackAttachment": [
+   0.061,
+   1.1,
+   -0.115
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

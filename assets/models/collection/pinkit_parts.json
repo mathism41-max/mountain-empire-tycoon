@@ -1,0 +1,36 @@
+{
+ "name": "MET_Collection_PinKit",
+ "triangles": 738,
+ "parts": {
+  "MET_Collection_PinKit_Anchor": 8,
+  "MET_Collection_PinKit_Chairlift_PaintFir": 48,
+  "MET_Collection_PinKit_Chairlift_Pewter": 36,
+  "MET_Collection_PinKit_Chairlift_White": 24,
+  "MET_Collection_PinKit_Chamois_Hide": 80,
+  "MET_Collection_PinKit_Chamois_InkDark": 40,
+  "MET_Collection_PinKit_Edelweiss_White": 136,
+  "MET_Collection_PinKit_Edelweiss_Yellow": 48,
+  "MET_Collection_PinKit_EnamelNight": 14,
+  "MET_Collection_PinKit_Flake_White": 180,
+  "MET_Collection_PinKit_Pewter": 124
+ },
+ "size_studio": [
+  0.5,
+  0.51,
+  0.11
+ ],
+ "markers": {
+  "BodyFrontAttachment": [
+   0.5,
+   -0.09,
+   0.054
+  ],
+  "PinBack": [
+   0.0,
+   0.26,
+   0.054
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
