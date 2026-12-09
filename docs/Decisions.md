@@ -559,3 +559,9 @@ Les specs BEAUTE_QUI_RAPPORTE et VILLAGE_NIVEAUX ne sont pas couvertes par ce «
 
 ## DEC-088 — Un 5e agent permanent pour l Art (2026-12-09, créateur)
 En plus des 4 agents du mode Ultra (DEC-071), un agent art-blender-artist tourne en continu : il modélise toutes les planches de référence envoyées (assets/references/), dans ses seules zones (assets/, tools/blender/, ART_BIBLE, fiches d import), sans toucher au code ni aux fichiers des autres. Les imports dans Studio restent groupés aux moments de test, et chaque lot d import attend toujours le « oui » du créateur.
+
+## DEC-089 — Coffres, éclats et skis du joueur (2026-12-09, créateur)
+« Je valide les 3 » (2026-12-09 06:39 UTC), plan docs/gemini/PLAN_INTEGRATION_V2.md §9 :
+1. Coffres achetés avec l argent du jeu (jamais en Robux pour l instant), chances affichées ; remplace « aucun achat » de DEC-029 / Audit. 8 raretés du plan Ultra conservées.
+2. Doublons transformés en éclats, échangés contre l objet voulu.
+3. Les skis du joueur sont avancés (avant les courses) pour que les courses soient au lancement.
