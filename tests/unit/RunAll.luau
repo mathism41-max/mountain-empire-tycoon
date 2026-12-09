@@ -133,6 +133,8 @@ local EXPECTED_SPECS = {
 	"ChairCycle.spec",
 	"Companions.spec",
 	"VisitorMotion.spec",
+	-- DEC-102 (2026-12-09) : dameuse réaliste (neige devant la lame, traces, phares, gyrophares, son).
+	"GroomerFx.spec",
 }
 
 return function(): boolean
