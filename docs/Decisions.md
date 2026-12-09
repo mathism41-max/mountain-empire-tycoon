@@ -860,4 +860,4 @@ Le créateur garde 8 objets. Aucun ne sert en course.
   - Affiche publicitaire (Épique) : plus de clients pendant 15 min, permis par DEC-101.
 - **Matériel de station.** Canon à neige doré (Légendaire) : la neige reste parfaite plus longtemps.
 - **Refusés.** Guichet sculpté, compagnons géants, montures (bouquetin, renne).
-- **Compris comme refusés, à confirmer.** Effets d'arrivée, célébrations de victoire, disques de radio.
+- **Refusés (confirmé à 16:51 UTC).** Effets d'arrivée, célébrations de victoire, disques de radio.
