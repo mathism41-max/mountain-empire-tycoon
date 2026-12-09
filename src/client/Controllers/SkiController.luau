@@ -16,7 +16,19 @@
 --   vitesse réelle reste valable : consigne <= WalkSpeed). Désactivée à pied, à l'épaule, assis, en dameuse, en
 --   cinématique, au moindre échec du pas. Contre un mur : glisse ramenée à la vitesse réelle (SkiRules.Reconcile).
 --   Repli : contrainte impossible à créer -> un avertissement, glisse au plafond du serveur comme avant.
---   Humanoid:Move reçoit toujours la direction de la glisse (animation de course, orientation du personnage).
+--   Humanoid:Move reçoit toujours la direction de la glisse (arrêt quand la glisse est nulle).
+-- - Sensations (DEC-094, Config/SkiFeel, règles pures Utilities/SkiFeelRules) :
+--   - Rotation du corps : en mode Skis, Humanoid.AutoRotate est coupé (valeur rendue à la sortie du mode, à chaque
+--     échec du pas et à chaque personnage) et le lacet de la HumanoidRootPart suit la direction de glisse, lissé et
+--     borné à SkiFeel.MaxYawRate (SkiFeelRules.StepYaw) : plus de pivot d'un coup. Une rotation venue d'ailleurs
+--     (téléportation du jeu) de plus de YAW_RESYNC rad est adoptée, pas annulée.
+--   - Saut (Croix / Espace : saut natif du Humanoid, contrôles du personnage ; aucune action d'entrée nouvelle) : l'état
+--     Jumping n'est activé (SetStateEnabled) que si SkiFeelRules.CanJump (au sol, sur la neige, JumpCooldown écoulé,
+--     LandSettle après une réception) ; au décollage, la vitesse verticale est imposée à SkiFeelRules.JumpSpeed
+--     (JumpHeight, gravité du Workspace) ; l'horizontale reste tenue par la contrainte de glisse (jamais au-delà de la
+--     WalkSpeed du serveur). Réception : Humanoid.FloorMaterial redevient solide après plus de MIN_AIR_SECONDS en l'air.
+--     Signaux Jumped / Landed(airSeconds). Le serveur contrôle la hauteur (SkiService, SkiFeelRules.RiseVerdict).
+--   - État publié pour SkiFeelController (animations, inclinaison, genoux, gerbe) : GetFeel() (SkiFeelRules.Feel).
 -- - Humanoid:Move est rappelé à chaque image APRÈS les contrôles du personnage (BindToRenderStep, priorité
 --   Character + 1) : sur skis, la direction est la GLISSE (virage borné, élan gardé stick relâché), pas le stick brut.
 --   Ailleurs (à pied, à l'épaule, menus, construction, dameuse, assis, cinématique) : rien n'est réécrit, le
@@ -67,6 +79,9 @@
 --   SkiController.Worn : Signal<()>                  -- 1er chaussage (sons « clac, clac », vibration, boîte C, aide)
 --   SkiController.PromptExpired : Signal<()>         -- invite ignorée (« Tes skis se chausseront tout seuls… »)
 --   SkiController.ModeChanged : Signal<(SkiMode)>
+--   SkiController.GetFeel(): SkiFeelRules.Feel       -- état des sensations de l'image (LECTURE SEULE, DEC-094)
+--   SkiController.Jumped : Signal<()>                -- saut sur skis (décollage)
+--   SkiController.Landed : Signal<(number)>          -- réception après un saut ou une bosse (secondes en l'air)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,6 +98,8 @@ local MovementRules = require(Utilities:WaitForChild("MovementRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
+local SkiFeel = require(Config:WaitForChild("SkiFeel"))
+local SkiFeelRules = require(Utilities:WaitForChild("SkiFeelRules"))
 local SkiModels = require(Utilities:WaitForChild("SkiModels"))
 local SkiProbe = require(Utilities:WaitForChild("SkiProbe"))
 local SkiRules = require(Utilities:WaitForChild("SkiRules"))
@@ -120,6 +137,8 @@ SkiController.PromptChanged = Signal.new() :: Signal.Signal<boolean>
 SkiController.Worn = Signal.new() :: Signal.Signal<()>
 SkiController.PromptExpired = Signal.new() :: Signal.Signal<()>
 SkiController.ModeChanged = Signal.new() :: Signal.Signal<SkiMode>
+SkiController.Jumped = Signal.new() :: Signal.Signal<()>
+SkiController.Landed = Signal.new() :: Signal.Signal<number>
 
 local mode: SkiMode = "Foot"
 local sentMode: SkiMode = "Foot"
@@ -150,6 +169,45 @@ local driveAttachment: Attachment? = nil
 local driveFailure: string? = nil -- échec de création pour ce personnage (repli : glisse au plafond)
 local driveWarned = false
 local driveOn = false -- mis à vrai par le pas de rendu quand il a piloté la contrainte
+-- Sensations (DEC-094) : Humanoid pris en main sur skis (AutoRotate coupé, saut filtré), rendu à la sortie du mode.
+local YAW_RESYNC = 0.5 -- rad : rotation venue d'ailleurs (téléportation) adoptée au lieu d'être annulée
+local MIN_AIR_SECONDS = 0.15 -- s en l'air au-delà desquelles un retour au sol est une réception
+local JUMPING = Enum.HumanoidStateType.Jumping
+local BRAKE_THRESHOLDS = table.freeze({
+	deadzone = Movement.MoveDeadzone,
+	brakeDot = SKIS.BrakeDot,
+	pivotSpeed = SKIS.PivotSpeed,
+})
+local feelOn = false -- mis à vrai par le pas de rendu quand il a piloté le corps (mode Skis)
+type BodyHold = {
+	humanoid: Humanoid?,
+	autoRotate: boolean, -- valeur d'AutoRotate à rendre
+	jumpGate: boolean?, -- dernier SetStateEnabled(Jumping) écrit (nil : jamais écrit)
+	yaw: number, -- lacet du corps (rad)
+	jumpConnection: RBXScriptConnection?,
+	jumpSeen: boolean, -- état Jumping signalé (StateChanged), à traiter au prochain pas
+	lastJumpAt: number,
+	airSince: number?, -- os.clock() du départ du sol (nil : au sol)
+}
+local body: BodyHold = {
+	humanoid = nil,
+	autoRotate = true,
+	jumpGate = nil,
+	yaw = 0,
+	jumpConnection = nil,
+	jumpSeen = false,
+	lastJumpAt = -math.huge,
+	airSince = nil,
+}
+local feel: SkiFeelRules.Feel = {
+	active = false,
+	speed = 0,
+	yawRate = 0,
+	brake = 0,
+	grounded = true,
+	onSnow = false,
+	landedAt = -math.huge,
+}
 -- Diagnostic de l'état (Studio) : lu par l'attribut State et GetDebug.
 local diag = {
 	steps = 0,
@@ -573,6 +631,109 @@ local function checkStuck(dt: number, onFoot: boolean, onSnow: boolean, held: bo
 	end
 end
 
+-- ===== Sensations : rotation du corps et saut (DEC-094) =====
+
+-- Rend le Humanoid tenu (AutoRotate d'origine, saut réactivé). Sans effet si rien n'est tenu.
+local function releaseBody()
+	local humanoid = body.humanoid
+	body.humanoid = nil
+	if body.jumpConnection then
+		body.jumpConnection:Disconnect()
+		body.jumpConnection = nil
+	end
+	if humanoid and humanoid.Parent then
+		if humanoid.AutoRotate ~= body.autoRotate then
+			humanoid.AutoRotate = body.autoRotate
+		end
+		if body.jumpGate == false then
+			humanoid:SetStateEnabled(JUMPING, true)
+		end
+	end
+	body.jumpGate = nil
+	body.jumpSeen = false
+	body.airSince = nil
+	feel.active = false
+	feel.yawRate = 0
+	feel.brake = 0
+end
+
+-- Prend le Humanoid en main pour le mode Skis (une fois par Humanoid).
+local function holdBody(humanoid: Humanoid, root: BasePart)
+	if body.humanoid == humanoid then
+		return
+	end
+	releaseBody()
+	body.humanoid = humanoid
+	body.autoRotate = humanoid.AutoRotate
+	body.yaw = SkiFeelRules.YawOf(root.CFrame.LookVector.X, root.CFrame.LookVector.Z)
+	body.jumpSeen = false
+	body.airSince = nil
+	body.jumpConnection = humanoid.StateChanged:Connect(function(_old: Enum.HumanoidStateType, new)
+		if new == JUMPING then
+			body.jumpSeen = true
+		end
+	end)
+	humanoid.AutoRotate = false
+end
+
+-- Corps tourné vers la glisse, lissé et borné (SkiFeelRules.StepYaw).
+local function stepYaw(root: BasePart, dt: number)
+	local look = root.CFrame.LookVector
+	local current = SkiFeelRules.YawOf(look.X, look.Z)
+	if math.abs(SkiFeelRules.WrapAngle(current - body.yaw)) > YAW_RESYNC then
+		body.yaw = current -- rotation imposée par le jeu (téléportation) : adoptée
+	end
+	local target = SkiFeelRules.YawOf(glide.headingX, glide.headingZ)
+	local yaw, rate = SkiFeelRules.StepYaw(body.yaw, target, dt)
+	body.yaw = yaw
+	feel.yawRate = rate
+	if math.abs(SkiFeelRules.WrapAngle(current - yaw)) > 1e-4 then
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0)
+	end
+end
+
+-- Saut filtré (au sol, sur la neige, délais), hauteur imposée au décollage, réception.
+local function stepJump(humanoid: Humanoid, root: BasePart, onSnow: boolean, now: number)
+	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air
+	if not grounded and body.airSince == nil then
+		body.airSince = now
+	elseif grounded and body.airSince ~= nil then
+		local air = now - (body.airSince :: number)
+		body.airSince = nil
+		if air >= MIN_AIR_SECONDS then
+			feel.landedAt = now
+			SkiController.Landed:Fire(air)
+		end
+	end
+	feel.grounded = grounded
+	feel.onSnow = onSnow
+
+	local jumping = body.jumpSeen or humanoid:GetState() == JUMPING
+	body.jumpSeen = false
+	if jumping and now - body.lastJumpAt >= SkiFeel.JumpCooldown then
+		body.lastJumpAt = now
+		local velocity = root.AssemblyLinearVelocity
+		if velocity.Y > 0 then
+			-- Décollage du saut natif : hauteur des skis (l'horizontale reste à la contrainte de glisse).
+			local up = SkiFeelRules.JumpSpeed(SkiFeel.JumpHeight, Workspace.Gravity)
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, up, velocity.Z)
+		end
+		SkiController.Jumped:Fire()
+	end
+
+	local allowed = SkiFeelRules.CanJump({
+		skiing = true,
+		grounded = grounded,
+		onSnow = onSnow,
+		sinceJump = now - body.lastJumpAt,
+		sinceLanding = now - feel.landedAt,
+	})
+	if body.jumpGate ~= allowed then
+		body.jumpGate = allowed
+		humanoid:SetStateEnabled(JUMPING, allowed)
+	end
+end
+
 -- ===== Glisse =====
 
 local function step(dt: number)
@@ -682,15 +843,31 @@ local function step(dt: number)
 	if constraint then
 		applyDrive(constraint, root, walk, actualSpeed)
 	end
+	-- Sensations (DEC-094) : corps tourné en douceur, saut filtré, état publié pour SkiFeelController.
+	holdBody(humanoid, root)
+	stepYaw(root, dt)
+	stepJump(humanoid, root, onSnow, now)
+	feel.speed = glide.speed
+	feel.brake = SkiFeelRules.BrakeAmount(glide.speed, move.X, move.Z, glide.headingX, glide.headingZ, BRAKE_THRESHOLDS)
+	feel.active = true
+	feelOn = true
 end
 
 -- Pas de rendu protégé : la 1re erreur est journalisée en entier (pile), les suivantes au plus toutes les 5 s.
 local function guardedStep(dt: number)
 	driveOn = false
+	feelOn = false
 	local ok, err = xpcall(step, debug.traceback, dt)
 	if not ok or not driveOn then
 		-- Hors du mode Skis ou pas de rendu en échec : aucune force sur le personnage.
 		local releaseOk, releaseErr = pcall(releaseDrive)
+		if not releaseOk and ok then
+			ok, err = false, releaseErr
+		end
+	end
+	if not ok or not feelOn then
+		-- Hors du mode Skis ou pas de rendu en échec : AutoRotate et saut rendus au Humanoid.
+		local releaseOk, releaseErr = pcall(releaseBody)
 		if not releaseOk and ok then
 			ok, err = false, releaseErr
 		end
@@ -791,7 +968,18 @@ function SkiController.GetDebug(): { [string]: any }
 		plantFailure = diag.plantFailure,
 		drive = describeDrive(),
 		driveFailure = driveFailure,
+		feelActive = feel.active,
+		yawRate = math.deg(feel.yawRate),
+		brake = feel.brake,
+		grounded = feel.grounded,
+		jumpGate = body.jumpGate,
+		autoRotateHeld = body.humanoid ~= nil,
 	}
+end
+
+-- État des sensations de l'image (lecture seule : la même table est mise à jour à chaque pas).
+function SkiController.GetFeel(): SkiFeelRules.Feel
+	return feel
 end
 
 function SkiController.Init() end
@@ -810,6 +998,9 @@ function SkiController.Start()
 		-- Nouveau personnage : nouvelle contrainte au prochain passage sur skis (nouvel essai après un échec).
 		destroyDrive()
 		driveFailure = nil
+		-- L'ancien Humanoid n'est plus tenu (le nouveau a ses valeurs par défaut).
+		releaseBody()
+		feel.landedAt = -math.huge
 	end)
 	player:GetAttributeChangedSignal(ATTR.SkisOwned):Connect(function()
 		if not isOwned() then
