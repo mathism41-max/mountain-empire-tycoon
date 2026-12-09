@@ -377,6 +377,16 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+local function countModels(folder: Instance): number
+	local count = 0
+	for _, child in folder:GetChildren() do
+		if child:IsA("Model") then
+			count += 1
+		end
+	end
+	return count
+end
+
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
 	if PlayerDataService.GetProfile(player) ~= profile or player.Parent ~= Players then
 		return
@@ -398,6 +408,8 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	end
 	-- Écouteurs synchrones (ConstructionService : reconstruction) AVANT l'apparition du personnage.
 	ValleyService.ValleyOccupied:Fire(player, index)
+	-- Arrivée (2026-12-09) : nombre de modèles de la station reconstruite, attendus par l'écran de chargement du client.
+	valley.model:SetAttribute(VATTR.StationModels, countModels(valley.station))
 	spawnPlayer(player, state)
 end
 
@@ -418,6 +430,7 @@ local function onPlayerRemoving(player: Player)
 		end
 		valley.state = "Free"
 		valley.owner = nil
+		valley.model:SetAttribute(VATTR.StationModels, 0)
 		publishValley(valley)
 	end
 	ValleyService.ValleyReleased:Fire(player, state.index)

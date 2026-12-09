@@ -128,4 +128,36 @@ return function(test: TestKit.TestFn)
 		local seen = CinematicRules.DecodeSeen("Arrival,VillageOpen")
 		Equal(CinematicLoading.NeedsCatchUp(true, seen, "VillageOpen"), false, "déjà vue : rien")
 	end)
+
+	test("Prune : points dépassés retirés, ordre gardé (2026-12-09)", function()
+		local queue: { CinematicLoading.Entry } = {
+			{ at = 1, point = Vector3.new(1, 0, 0) },
+			{ at = 2, point = Vector3.new(2, 0, 0) },
+			{ at = 4, point = Vector3.new(4, 0, 0) },
+			{ at = 6, point = Vector3.new(6, 0, 0) },
+		}
+		local kept, dropped = CinematicLoading.Prune(queue, 3, 0.5)
+		Equal(dropped, 2, "at 1 et 2 dépassés de plus de 0,5 s")
+		Equal(#kept, 2)
+		Equal(kept[1].at, 4, "ordre gardé")
+		Equal(kept[2].at, 6)
+		local same, none = CinematicLoading.Prune(queue, 2.4, 0.5)
+		Equal(none, 1, "at 2 encore dans la marge à t = 2,4")
+		Equal(#same, 3)
+		local empty, zero = CinematicLoading.Prune({}, 10, 0.5)
+		Equal(#empty, 0)
+		Equal(zero, 0)
+	end)
+
+	test("Summary : ligne de bilan lisible", function()
+		local stats = CinematicLoading.NewStats()
+		Equal(stats.requested, 0)
+		stats.requested, stats.onTime, stats.late, stats.dropped, stats.maxWait = 10, 7, 2, 1, 1.234
+		local line = CinematicLoading.Summary("Opening", stats)
+		True(string.find(line, "[StreamKeeper] Opening", 1, true) ~= nil, line)
+		True(string.find(line, "10 demandes, 7 à temps, 2 en retard", 1, true) ~= nil, line)
+		True(string.find(line, "1.23 s", 1, true) ~= nil, line)
+		stats.maxWait = 0 / 0
+		True(string.find(CinematicLoading.Summary("X", stats), "-1.00 s", 1, true) ~= nil, "NaN affiché -1")
+	end)
 end

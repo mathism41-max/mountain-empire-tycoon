@@ -9,6 +9,13 @@
 -- (SpawnView.Choose, même test que le serveur). Seulement en caméra Custom suivant l'avatar (jamais pendant une
 -- cinématique ni en construction). N'envoie rien au serveur. Attribut LOCAL du joueur « SpawnCameraFixes » (nombre de
 -- corrections, lisible dans l'Explorer du client en Play) et une ligne « [Spawn] » dans la sortie.
+--
+-- PlaceBehind (2026-12-09, arrivée sans caméra volante : CinematicController) : juste avant le fondu d'ouverture, pose
+-- la caméra de jeu derrière l'avatar, dans le sens de son regard s'il est dégagé, sinon selon le premier regard dégagé
+-- (même test). Caméra Custom seulement ; renvoie false si rien n'a été posé.
+--
+-- API (client) :
+--   SpawnCameraController.PlaceBehind(): boolean
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -92,6 +99,27 @@ local function watch(character: Model)
 		player:SetAttribute(FIX_ATTRIBUTE, fixes)
 		print(`[Spawn] Caméra sortie de {culprit:GetFullName()} : replacée derrière l'avatar`)
 	end)
+end
+
+function SpawnCameraController.PlaceBehind(): boolean
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local camera = Workspace.CurrentCamera
+	if character == nil or root == nil or not root:IsA("BasePart") or humanoid == nil or camera == nil then
+		return false
+	end
+	if camera.CameraType ~= Enum.CameraType.Custom then
+		return false
+	end
+	local rootPart = root :: BasePart
+	local rayParams, overlap = paramsFor(character)
+	local look = SpawnView.Choose(rootPart.Position, rootPart.CFrame.LookVector, function(h: Vector3, c: Vector3)
+		return blocked(h, c, rayParams, overlap) == nil
+	end) or SpawnView.FlatLook(rootPart.CFrame.LookVector)
+	local head, point = SpawnView.CameraPoint(rootPart.Position, look)
+	camera.CFrame = CFrame.lookAt(point, head)
+	return true
 end
 
 function SpawnCameraController.Init() end
