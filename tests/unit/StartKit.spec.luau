@@ -199,4 +199,19 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	end)
+
+	test("Play du 2026-12-10 : bâche sur le panneau le plus proche de la plaque, pivot du chocard", function()
+		local pad = Vector3.new(-955, 6, -1514)
+		local top = Vector3.new(-935, 130, -823)
+		local near = Vector3.new(-940, 8, -1490)
+		Equal(StartKitRules.NearestIndex({ top, near }, pad), 2, "pas le premier trouvé")
+		Equal(StartKitRules.NearestIndex({ near, top }, pad), 1)
+		Equal(StartKitRules.NearestIndex({ top }, pad), 1, "un seul panneau")
+		Equal(StartKitRules.NearestIndex({}, pad), nil, "aucun panneau")
+		Equal(StartKitRules.NearestIndex({ Vector3.new(0 / 0, 0, 0), top }, pad), 2, "NaN ignoré")
+		local center, size = Vector3.new(-950, 10, -1500), Vector3.new(2, 1.5, 1.2)
+		Equal(StartKitRules.PivotNeedsFix(Vector3.zero, center, size), true, "pivot à l'origine du monde")
+		Equal(StartKitRules.PivotNeedsFix(center - Vector3.new(0, 0.75, 0), center, size), false, "pied de l'oiseau")
+		Equal(StartKitRules.PivotNeedsFix(center, center, size), false, "centre")
+	end)
 end

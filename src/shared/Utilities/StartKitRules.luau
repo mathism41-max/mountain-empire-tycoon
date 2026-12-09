@@ -18,6 +18,8 @@
 --   StartKitRules.FoldAngle : number                        -- ailes repliées (posé)
 --   StartKitRules.LetterTimes(text) ; BulbTimes(count)      -- instants du réveil de l'enseigne
 --   StartKitRules.FlightSeconds(distance, reduced): number
+--   StartKitRules.NearestIndex(points, target): number?      -- point le plus proche (bâche : panneau près de la plaque)
+--   StartKitRules.PivotNeedsFix(pivot, center, size): boolean -- pivot d'un modèle loin de ses pièces (WorldPivot non posé)
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 
@@ -201,6 +203,28 @@ function StartKitRules.BulbTimes(count: number, startAt: number?): { number }
 		table.insert(times, start + (index - 1) * StartKitRules.BulbStep)
 	end
 	return times
+end
+
+-- Play du 2026-12-10 : la bâche se posait sur le panneau du premier Slope_<id> trouvé, au HAUT d'une piste loin de la
+-- plaque OpenSlope. Index du point le plus proche de `target` (premier en cas d'égalité ; NaN ignorés ; nil si vide).
+function StartKitRules.NearestIndex(points: { Vector3 }, target: Vector3): number?
+	local best: number? = nil
+	local bestDistance = math.huge
+	for index, point in points do
+		local distance = (point - target).Magnitude
+		if distance == distance and distance < bestDistance then
+			best, bestDistance = index, distance
+		end
+	end
+	return best
+end
+
+-- Même Play : le chocard (GuideBird) avait son pivot à l'origine du monde (WorldPivot jamais posé sur l'oiseau). Vrai
+-- si le pivot est hors de la boîte des pièces agrandie de moitié (centre `center`, taille `size`).
+function StartKitRules.PivotNeedsFix(pivot: Vector3, center: Vector3, size: Vector3): boolean
+	local offset = pivot - center
+	local half = size * 0.75 + Vector3.new(0.5, 0.5, 0.5)
+	return math.abs(offset.X) > half.X or math.abs(offset.Y) > half.Y or math.abs(offset.Z) > half.Z
 end
 
 return table.freeze(StartKitRules)

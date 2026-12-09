@@ -47,6 +47,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local EconomyProgression = require(Config:WaitForChild("EconomyProgression"))
 local HeritageLiftRules = require(Utilities:WaitForChild("HeritageLiftRules"))
 local PadPlaces = require(Utilities:WaitForChild("PadPlaces"))
 local StartKit = require(Config:WaitForChild("StartKit"))
@@ -667,22 +668,50 @@ end
 
 -- ===== Réveil : bâche du panneau de départ =====
 
+-- Plaque « Ouvrir la piste » (OpenSlope) dans le monde : PadPlaces (pied du tracé conseillé), même si elle est déjà
+-- achetée (la plaque n'existe plus).
+local function tarpPadAt(valley: Valley): Vector3?
+	local spec = nil
+	for _, pad in EconomyProgression.Pads do
+		if pad.id == StartKitRules.TarpPad then
+			spec = pad
+			break
+		end
+	end
+	local place = if spec then PadPlaces.Place(spec) else nil
+	if place == nil then
+		return nil
+	end
+	local studs = PadPlaces.Studs(place)
+	return ground((valley.origin * CFrame.new(studs.X, 0, studs.Y)).Position)
+end
+
+-- Play du 2026-12-10 : le panneau de départ LE PLUS PROCHE de la plaque OpenSlope (StartKitRules.NearestIndex), et non
+-- celui du premier Slope_<id> ; sans plaque connue : le plus petit identifiant, comme avant.
 local function startSign(valley: Valley): Model?
 	local station = valley.station
 	if station == nil then
 		return nil
 	end
-	local best: Instance? = nil
-	local bestId = math.huge
+	local signs: { Model } = {}
+	local points: { Vector3 } = {}
+	local first: Model? = nil
+	local firstId = math.huge
 	for _, child in station:GetChildren() do
 		local id = tonumber(string.match(child.Name, "^Slope_(%d+)$"))
-		if id and id < bestId then
-			best, bestId = child, id
+		local ends = if id then child:FindFirstChild("Ends") else nil
+		local sign = if ends then ends:FindFirstChild("PisteSign") else nil
+		if id and sign and sign:IsA("Model") then
+			table.insert(signs, sign)
+			table.insert(points, sign:GetPivot().Position)
+			if id < firstId then
+				first, firstId = sign, id
+			end
 		end
 	end
-	local ends = if best then best:FindFirstChild("Ends") else nil
-	local sign = if ends then ends:FindFirstChild("PisteSign") else nil
-	return if sign and sign:IsA("Model") then sign else nil
+	local target = tarpPadAt(valley)
+	local index = if target then StartKitRules.NearestIndex(points, target) else nil
+	return if index then signs[index] else first
 end
 
 local function placeFallen(kit: WakeKit, sign: Model): Model?
@@ -1480,6 +1509,12 @@ local function buildBird(): Bird?
 		return nil
 	end
 	model.Name = "GuideBird"
+	-- Play du 2026-12-10 : pivot de l'asset resté à l'origine du monde -> posé au pied de l'oiseau (bas de la boîte),
+	-- pour que GetPivot (distances, caméra, autres lecteurs) dise où il est. Gardé à jour à chaque image (renderBird).
+	local box, size = model:GetBoundingBox()
+	if StartKitRules.PivotNeedsFix(model:GetPivot().Position, box.Position, size) then
+		model.WorldPivot = CFrame.new(box.Position - Vector3.new(0, size.Y / 2, 0))
+	end
 	local pivot = model:GetPivot()
 	local parts: { BasePart } = {}
 	local offsets: { CFrame } = {}
@@ -1538,6 +1573,9 @@ local function renderBird(b: Bird, pivot: CFrame, angle: number, fold: boolean)
 		cframes[index] = pivot * local3
 	end
 	Workspace:BulkMoveTo(b.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	if b.model.PrimaryPart == nil then
+		b.model.WorldPivot = pivot -- BulkMoveTo ne déplace pas le pivot d'un modèle sans PrimaryPart
+	end
 end
 
 local function yawToward(from: Vector3, to: Vector3, fallback: number): number
