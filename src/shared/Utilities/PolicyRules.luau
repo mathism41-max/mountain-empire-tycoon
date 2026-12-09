@@ -63,10 +63,11 @@ local LUCK_KINDS: { [string]: boolean } = table.freeze({ VariantLuck = true })
 
 -- L'objet donne-t-il de la chance (variantes, tirages) ?
 function PolicyRules.IsLuckItem(item: CatalogItem?): boolean
-	if item == nil or item.capability == nil then
+	local capability = if item ~= nil then item.capability else nil
+	if capability == nil then
 		return false
 	end
-	local kind = item.capability.kind
+	local kind = capability.kind
 	return typeof(kind) == "string" and (LUCK_KINDS[kind] == true or string.find(kind, "Luck", 1, true) ~= nil)
 end
 
