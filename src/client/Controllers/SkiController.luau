@@ -22,12 +22,16 @@
 --     échec du pas et à chaque personnage) et le lacet de la HumanoidRootPart suit la direction de glisse, lissé et
 --     borné à SkiFeel.MaxYawRate (SkiFeelRules.StepYaw) : plus de pivot d'un coup. Une rotation venue d'ailleurs
 --     (téléportation du jeu) de plus de YAW_RESYNC rad est adoptée, pas annulée.
---   - Saut (Croix / Espace : saut natif du Humanoid, contrôles du personnage ; aucune action d'entrée nouvelle) : l'état
---     Jumping n'est activé (SetStateEnabled) que si SkiFeelRules.CanJump (au sol, sur la neige, JumpCooldown écoulé,
---     LandSettle après une réception) ; au décollage, la vitesse verticale est imposée à SkiFeelRules.JumpSpeed
---     (JumpHeight, gravité du Workspace) ; l'horizontale reste tenue par la contrainte de glisse (jamais au-delà de la
---     WalkSpeed du serveur). Réception : Humanoid.FloorMaterial redevient solide après plus de MIN_AIR_SECONDS en l'air.
---     Signaux Jumped / Landed(airSeconds). Le serveur contrôle la hauteur (SkiService, SkiFeelRules.RiseVerdict).
+--   - Saut (Croix / Espace : Humanoid.Jump, posé par les contrôles du personnage s'ils le font, et par l'action SkiJump
+--     de SkiJumpController, active seulement sur skis) : l'état Jumping n'est activé (SetStateEnabled) que si
+--     SkiFeelRules.JumpBlock == "Open" (au sol, sur TOUTE neige : piste ou hors-piste, rayon SkiProbe ou
+--     FloorMaterial de neige ; JumpCooldown écoulé, LandSettle après une réception). Raison de la porte fermée :
+--     attribut local du Player SkiFeel.Diag.JumpBlock (SkiFeelJumpBlock), GetJumpBlock(), `jump=` de l'attribut State.
+--     Correctif du Play du 2026-12-09 : « jamais sauté » (+inf) ne ferme plus la porte. Au décollage et pendant
+--     JumpFixSeconds, la vitesse verticale est ramenée à SkiFeelRules.JumpSpeed (JumpHeight, gravité du Workspace) si
+--     l'impulsion native manque ou dépasse ; l'horizontale reste tenue par la contrainte de glisse (jamais au-delà de
+--     la WalkSpeed du serveur). Réception : Humanoid.FloorMaterial redevient solide après plus de MIN_AIR_SECONDS en
+--     l'air. Signaux Jumped / Landed(airSeconds). Le serveur contrôle la hauteur (SkiService, RiseVerdict).
 --   - État publié pour SkiFeelController (animations, inclinaison, genoux, gerbe) : GetFeel() (SkiFeelRules.Feel).
 -- - Humanoid:Move est rappelé à chaque image APRÈS les contrôles du personnage (BindToRenderStep, priorité
 --   Character + 1) : sur skis, la direction est la GLISSE (virage borné, élan gardé stick relâché), pas le stick brut.
@@ -80,6 +84,7 @@
 --   SkiController.PromptExpired : Signal<()>         -- invite ignorée (« Tes skis se chausseront tout seuls… »)
 --   SkiController.ModeChanged : Signal<(SkiMode)>
 --   SkiController.GetFeel(): SkiFeelRules.Feel       -- état des sensations de l'image (LECTURE SEULE, DEC-094)
+--   SkiController.GetJumpBlock(): SkiFeelRules.JumpBlock -- "Open" ou raison de la porte du saut fermée
 --   SkiController.Jumped : Signal<()>                -- saut sur skis (décollage)
 --   SkiController.Landed : Signal<(number)>          -- réception après un saut ou une bosse (secondes en l'air)
 
@@ -173,6 +178,8 @@ local driveOn = false -- mis à vrai par le pas de rendu quand il a piloté la c
 local YAW_RESYNC = 0.5 -- rad : rotation venue d'ailleurs (téléportation) adoptée au lieu d'être annulée
 local MIN_AIR_SECONDS = 0.15 -- s en l'air au-delà desquelles un retour au sol est une réception
 local JUMPING = Enum.HumanoidStateType.Jumping
+local JUMP_BLOCK_ATTRIBUTE = SkiFeel.Diag.JumpBlock
+local SNOW_MATERIALS = SkiRules.SnowMaterials
 local BRAKE_THRESHOLDS = table.freeze({
 	deadzone = Movement.MoveDeadzone,
 	brakeDot = SKIS.BrakeDot,
@@ -187,6 +194,8 @@ type BodyHold = {
 	jumpConnection: RBXScriptConnection?,
 	jumpSeen: boolean, -- état Jumping signalé (StateChanged), à traiter au prochain pas
 	lastJumpAt: number,
+	jumpFixUntil: number, -- os.clock() jusqu'où la vitesse verticale du décollage est corrigée
+	jumpBlock: SkiFeelRules.JumpBlock, -- dernière raison calculée (et publiée en attribut)
 	airSince: number?, -- os.clock() du départ du sol (nil : au sol)
 }
 local body: BodyHold = {
@@ -197,6 +206,8 @@ local body: BodyHold = {
 	jumpConnection = nil,
 	jumpSeen = false,
 	lastJumpAt = -math.huge,
+	jumpFixUntil = -math.huge,
+	jumpBlock = "NotSkiing",
 	airSince = nil,
 }
 local feel: SkiFeelRules.Feel = {
@@ -583,7 +594,7 @@ end
 
 local function stateLine(): string
 	return string.format(
-		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s drive=%s",
+		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s drive=%s jump=%s",
 		diag.steps,
 		diag.errors,
 		tostring(isOwned()),
@@ -596,7 +607,8 @@ local function stateLine(): string
 		mode,
 		sentMode,
 		diag.plantFailure or "-",
-		describeDrive()
+		describeDrive(),
+		body.jumpBlock
 	)
 end
 
@@ -633,6 +645,14 @@ end
 
 -- ===== Sensations : rotation du corps et saut (DEC-094) =====
 
+-- Raison de la porte du saut : attribut local du Player, écrit seulement au changement.
+local function setJumpBlock(block: SkiFeelRules.JumpBlock)
+	body.jumpBlock = block
+	if player:GetAttribute(JUMP_BLOCK_ATTRIBUTE) ~= block then
+		player:SetAttribute(JUMP_BLOCK_ATTRIBUTE, block)
+	end
+end
+
 -- Rend le Humanoid tenu (AutoRotate d'origine, saut réactivé). Sans effet si rien n'est tenu.
 local function releaseBody()
 	local humanoid = body.humanoid
@@ -651,7 +671,9 @@ local function releaseBody()
 	end
 	body.jumpGate = nil
 	body.jumpSeen = false
+	body.jumpFixUntil = -math.huge
 	body.airSince = nil
+	setJumpBlock("NotSkiing")
 	feel.active = false
 	feel.yawRate = 0
 	feel.brake = 0
@@ -712,22 +734,30 @@ local function stepJump(humanoid: Humanoid, root: BasePart, onSnow: boolean, now
 	body.jumpSeen = false
 	if jumping and now - body.lastJumpAt >= SkiFeel.JumpCooldown then
 		body.lastJumpAt = now
-		local velocity = root.AssemblyLinearVelocity
-		if velocity.Y > 0 then
-			-- Décollage du saut natif : hauteur des skis (l'horizontale reste à la contrainte de glisse).
-			local up = SkiFeelRules.JumpSpeed(SkiFeel.JumpHeight, Workspace.Gravity)
-			root.AssemblyLinearVelocity = Vector3.new(velocity.X, up, velocity.Z)
-		end
+		body.jumpFixUntil = now + SkiFeel.JumpFixSeconds
 		SkiController.Jumped:Fire()
 	end
+	if now <= body.jumpFixUntil then
+		-- Hauteur des skis : l'impulsion native peut manquer (porte refermée dans l'image du décollage), arriver après
+		-- notre lecture ou être plus forte (JumpHeight du personnage). Corrigée une fois, puis la gravité agit
+		-- (la vitesse reste au-dessus de la moitié de `up` pendant JumpFixSeconds). L'horizontale reste à la contrainte.
+		local up = SkiFeelRules.JumpSpeed(SkiFeel.JumpHeight, Workspace.Gravity)
+		local velocity = root.AssemblyLinearVelocity
+		if up > 0 and (velocity.Y < up * 0.5 or velocity.Y > up + 0.5) then
+			root.AssemblyLinearVelocity = Vector3.new(velocity.X, up, velocity.Z)
+		end
+	end
 
-	local allowed = SkiFeelRules.CanJump({
+	local block = SkiFeelRules.JumpBlock({
 		skiing = true,
 		grounded = grounded,
 		onSnow = onSnow,
+		floorSnow = SNOW_MATERIALS[humanoid.FloorMaterial.Name] == true,
 		sinceJump = now - body.lastJumpAt,
 		sinceLanding = now - feel.landedAt,
 	})
+	setJumpBlock(block)
+	local allowed = block == "Open"
 	if body.jumpGate ~= allowed then
 		body.jumpGate = allowed
 		humanoid:SetStateEnabled(JUMPING, allowed)
@@ -973,8 +1003,14 @@ function SkiController.GetDebug(): { [string]: any }
 		brake = feel.brake,
 		grounded = feel.grounded,
 		jumpGate = body.jumpGate,
+		jumpBlock = body.jumpBlock,
 		autoRotateHeld = body.humanoid ~= nil,
 	}
+end
+
+-- Porte du saut au dernier pas : "Open" (saut possible) ou la raison qui la ferme (SkiFeelRules.JumpBlock).
+function SkiController.GetJumpBlock(): SkiFeelRules.JumpBlock
+	return body.jumpBlock
 end
 
 -- État des sensations de l'image (lecture seule : la même table est mise à jour à chaque pas).

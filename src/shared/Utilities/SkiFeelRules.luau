@@ -19,7 +19,8 @@
 --   SkiFeelRules.LandingFlex(sinceLanding, config?): number   -- flexion de réception (décroît jusqu'à 0)
 --   SkiFeelRules.BrakeAmount(speed, mx, mz, hx, hz, thresholds, config?): number -- 0..1 (chasse-neige / freinage)
 --   SkiFeelRules.AnimWeights(brake): (number, number)         -- poids (position, chasse-neige), somme 1
---   SkiFeelRules.CanJump(input, config?): boolean
+--   SkiFeelRules.JumpBlock(input, config?): JumpBlock         -- "Open" ou raison de la porte fermée (diagnostic)
+--   SkiFeelRules.CanJump(input, config?): boolean            -- JumpBlock(input) == "Open"
 --   SkiFeelRules.JumpSpeed(height, gravity): number           -- vitesse verticale de décollage (studs/s)
 --   SkiFeelRules.RiseLimit(config?): number                   -- hauteur max. au-dessus du dernier appui (serveur)
 --   SkiFeelRules.RiseVerdict(rise, config?): "Ok" | "High"
@@ -37,13 +38,22 @@ type Config = SkiFeel.SkiFeelConfig
 export type Verdict = "Ok" | "High"
 
 -- Saut autorisé ? (client, SkiController)
+-- Temps écoulés : +inf (aucun saut, aucune réception depuis le chaussage) = « il y a très longtemps », porte ouverte ;
+-- NaN ou valeur non numérique = 0 (porte fermée par prudence). Correctif du Play du 2026-12-09 : l'ancienne lecture
+-- ramenait +inf à 0, la porte restait fermée pour toujours (aucun saut ne pouvait jamais être le premier).
 export type JumpInput = {
 	skiing: boolean, -- mode "Skis" (contexte « à pied », skis chaussés)
 	grounded: boolean, -- Humanoid.FloorMaterial ~= Air
-	onSnow: boolean, -- sol lu (SkiProbe) : neige ou piste
-	sinceJump: number, -- s depuis le dernier saut
-	sinceLanding: number, -- s depuis la dernière réception
+	onSnow: boolean, -- sol lu (SkiProbe) : neige ou piste (ruban), quelle que soit la couleur
+	floorSnow: boolean?, -- Humanoid.FloorMaterial est un matériau de neige (SkiRules.SnowMaterials) : repli quand le
+	-- rayon manque le sol (bosse, bord du ruban) alors que le personnage est debout sur la neige
+	sinceJump: number, -- s depuis le dernier saut (+inf : jamais)
+	sinceLanding: number, -- s depuis la dernière réception (+inf : jamais)
 }
+
+-- Porte du saut : "Open", ou la PREMIÈRE raison qui la ferme (dans cet ordre). Diagnostic : attribut local du Player
+-- SkiFeel.Diag.JumpBlock.
+export type JumpBlock = "Open" | "NotSkiing" | "Air" | "NoSnow" | "Cooldown" | "Landing"
 
 -- État des sensations publié par SkiController à chaque image (lu par SkiFeelController ; lecture seule).
 export type Feel = {
@@ -179,13 +189,33 @@ function SkiFeelRules.AnimWeights(brake: number): (number, number)
 	return 1 - b, b
 end
 
-function SkiFeelRules.CanJump(input: JumpInput, config: Config?): boolean
+-- Temps écoulé : +inf gardé (jamais arrivé), NaN / non numérique -> 0.
+local function elapsed(value: unknown): number
+	if typeof(value) == "number" and value == value then
+		return value
+	end
+	return 0
+end
+
+-- Sauts sur TOUTE neige (piste de n'importe quelle couleur ou hors-piste), jamais hors neige ni en l'air.
+function SkiFeelRules.JumpBlock(input: JumpInput, config: Config?): JumpBlock
 	local c = config or SkiFeel
-	return input.skiing == true
-		and input.grounded == true
-		and input.onSnow == true
-		and num(input.sinceJump, 0) >= c.JumpCooldown
-		and num(input.sinceLanding, 0) >= c.LandSettle
+	if input.skiing ~= true then
+		return "NotSkiing"
+	elseif input.grounded ~= true then
+		return "Air"
+	elseif input.onSnow ~= true and input.floorSnow ~= true then
+		return "NoSnow"
+	elseif elapsed(input.sinceJump) < c.JumpCooldown then
+		return "Cooldown"
+	elseif elapsed(input.sinceLanding) < c.LandSettle then
+		return "Landing"
+	end
+	return "Open"
+end
+
+function SkiFeelRules.CanJump(input: JumpInput, config: Config?): boolean
+	return SkiFeelRules.JumpBlock(input, config) == "Open"
 end
 
 -- Vitesse verticale pour monter de `height` studs sous la gravité `gravity` : sqrt(2 g h). Invalide -> 0.

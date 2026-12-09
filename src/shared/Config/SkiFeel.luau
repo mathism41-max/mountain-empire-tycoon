@@ -33,7 +33,8 @@ export type SkiFeelConfig = {
 	KneeAxisSign: number, -- 1 ou -1 : sens de la flexion (à inverser si les genoux plient à l'envers en Play)
 	LandingFlex: number, -- rad : flexion ajoutée à la réception d'un saut
 	LandingSeconds: number, -- s : retour à zéro de la flexion de réception
-	-- ===== Saut (Croix / Espace : saut du Humanoid, autorisé seulement au sol sur la neige) =====
+	-- ===== Saut (Croix / Espace : saut du Humanoid, autorisé seulement au sol sur la neige ; appui livré par les contrôles
+	-- du personnage ET par l'action SkiJump de SkiJumpController, active seulement sur skis) =====
 	JumpHeight: number, -- studs : hauteur du saut sur skis (vitesse verticale imposée au décollage)
 	JumpCooldown: number, -- s : écart minimal entre deux sauts
 	LandSettle: number, -- s : temps au sol après une réception avant de pouvoir ressauter
@@ -60,7 +61,16 @@ export type SkiFeelConfig = {
 	FxRange: number, -- studs : effets coupés au-delà de cette distance de la caméra
 	FxMaxSkiers: number, -- effets actifs pour au plus ce nombre de skieurs (les plus proches)
 	-- ===== Diagnostic (attributs LOCAUX du Player, écrits par le client ; lisibles dans l'Explorer en vue Client) =====
-	Diag: { YawRateMax: string, LeanMax: string, Jumps: string, Landings: string, Anims: string, FxActive: string },
+	Diag: {
+		YawRateMax: string,
+		LeanMax: string,
+		Jumps: string,
+		Landings: string,
+		Anims: string,
+		FxActive: string,
+		JumpBlock: string,
+		JumpPresses: string,
+	},
 	DiagInterval: number, -- s : écriture des attributs au plus à ce rythme (seulement s'ils changent)
 }
 
@@ -118,6 +128,12 @@ local SkiFeel: SkiFeelConfig = table.freeze({
 		Landings = "SkiFeelLandings", -- number : réceptions
 		Anims = "SkiFeelAnims", -- string : état des 3 animations ("Stance=ok Brake=ok Jump=ok", "…=missing")
 		FxActive = "SkiFeelFxActive", -- number : skieurs dont les effets sont actifs (<= FxMaxSkiers)
+		-- string : porte du saut (SkiFeelRules.JumpBlock) : "Open" | "NotSkiing" | "Air" | "NoSnow" | "Cooldown" |
+		-- "Landing" ; écrit par SkiController à chaque changement.
+		JumpBlock = "SkiFeelJumpBlock",
+		-- number : appuis Croix / Espace reçus sur skis par l'action SkiJump (SkiJumpController) ; 0 alors que la
+		-- touche est pressée = l'Input Action System ne livre pas l'appui (contexte d'un menu prioritaire, liaison).
+		JumpPresses = "SkiFeelJumpPresses",
 	}),
 	DiagInterval = 0.5,
 })
