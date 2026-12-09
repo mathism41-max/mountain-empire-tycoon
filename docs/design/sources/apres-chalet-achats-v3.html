@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Achats d'après-chalet</title>
+<meta name="claude:search" content="Proposition de 61 achats pour un jeu de gestion de station de ski, débloqués après le grand chalet du sommet. Un escalier de prix montre la progression, suivi d'un tableau filtrable par type (revenu ou cosmétique), prix, effet et moment de jeu. Présenté comme un carnet de montagne manuscrit.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carnet d'Émile, chaleureux, notes à la main, clair pour un débutant
+   IDEA: une page du carnet où Émile note la liste des achats, comme une montée vers le sommet
+   PICTURE: un escalier de 34 marches (prix) qui grimpe du chalet vers la couronne
+   COLOUR and TYPE: papier kraft, encre bleu nuit, vert billet pour les revenus, bois pour le cosmétique; Caveat + Nunito
+   LAYOUT: titre et escalier en tête, rythme en 3 encadrés, tableau filtrable, questions */
+:root{color-scheme:light dark;--bg:light-dark(#efe4cf,#1b1a17);--paper:light-dark(#f7efdf,#24221d);--ink:light-dark(#1f2a3a,#ece3d0);--soft:light-dark(#5b6472,#b3aa98);--line:light-dark(#d6c6a6,#3d3930);--rev:light-dark(#2f7d4a,#6cc48a);--cos:light-dark(#9a5b2c,#d9a06b);--both:light-dark(#2b5f8a,#7fb2dc);--gold:light-dark(#9a7410,#e2c35a);--sty:light-dark(#7a4f8f,#c49ad8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.page{background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 0 var(--line),0 18px 40px -24px #0006;background-image:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px)}
+h1,h2{font-family:Caveat,cursive;font-weight:700;line-height:1.05;text-wrap:balance;margin:0 0 10px}
+h1{font-size:clamp(36px,5vw,52px)}h2{font-size:34px;margin-top:8px}
+.lead{font-size:17px;max-width:68ch;margin:0 0 6px}.small{font-size:13px;color:var(--soft)}
+.top{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:clamp(18px,3vw,36px)}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px}.key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:6px}
+.num{border-left:3px solid var(--line);padding:2px 12px}.num b{display:block;font-family:Caveat,cursive;font-size:36px;line-height:1}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.note{padding:18px 20px}.note h3{font-family:Caveat,cursive;font-size:28px;margin:0 0 4px;line-height:1.1}
+.note p{margin:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.filters button{font:600 16px Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button:focus-visible{outline:3px solid var(--both);outline-offset:2px}
+table{width:100%;border-collapse:collapse;background:var(--paper)}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:800}
+td.n,th.n{text-align:right;white-space:nowrap}td.p{font-weight:800;white-space:nowrap;text-align:right}
+td.nm{font-weight:800}.t{display:inline-block;font-size:13px;font-weight:800;padding:1px 9px;border-radius:10px;color:#fff;white-space:nowrap}
+.t.R{background:var(--rev)}.t.C{background:var(--cos)}.t.S{background:var(--sty)}.t\32{background:var(--both)}.t\33{background:var(--both)}.t.E{background:var(--gold)}.anim{color:var(--gold);font-weight:800}
+:root[data-theme=dark] .t,.t{color:light-dark(#fff,#1b1a17)}
+.eur{color:var(--rev);font-weight:800;white-space:nowrap}
+ol.q li{margin-bottom:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}td.p,td.n{text-align:start}}
+@media(prefers-reduced-motion:no-preference){.step{animation:up .5s ease-out both}@keyframes up{from{opacity:0;transform:translateY(8px)}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<div class="band"><div class="wrap page">
+ <div class="top">
+  <div>
+   <h1>Après le grand chalet : 61 achats et 2 nouveaux chalets</h1>
+   <p class="lead">Version 3, avec tes retours. Les chalets 2 et 3 reprennent le plan du grand chalet : ils se construisent morceau par morceau, et chacun fait tout ce que fait le précédent, plus des choses en plus. Chaque chalet a 3 styles extérieurs et 3 styles intérieurs tout faits, à choisir comme les appartements de GTA. Les gros flex restent dans les coffres. La liste finit par 9 achats d'exception avec un moment animé en 3D.</p>
+   <div class="key"><span><i style="background:var(--rev)"></i>Revenu (plus de clients ou de dépenses)</span><span><i style="background:var(--cos)"></i>Cosmétique (ça se voit)</span><span><i style="background:var(--sty)"></i>Style de chalet</span><span><i style="background:var(--both)"></i>Chalets 2 et 3, morceau par morceau</span><span><i style="background:var(--gold)"></i>Exception (moment animé)</span></div>
+  </div>
+  <div class="fig" id="fig" role="img" aria-label="Escalier des 61 achats, de 15 000 € à 1,2 million d'euros"><svg id="s"></svg></div>
+  <div class="nums">
+   <div class="num"><b>61 achats</b>17 revenus, 10 cosmétiques, 12 styles, 13 morceaux de chalets, 9 exceptions</div>
+   <div class="num"><b>15 000 € → 1,2 M€</b>aux prix d'aujourd'hui, avant la refonte de l'économie</div>
+   <div class="num"><b>4 → 25 min</b>entre deux achats jusqu'à ≈ 21 h de jeu, puis 40 à 65 min pour les exceptions</div>
+   <div class="num"><b>≈ +35 %</b>de recettes clients en tout avec les revenus et les chalets</div>
+  </div>
+  <p class="small">Proposition, rien n'est codé. Simulation rapide sur la courbe validée (393 € × (t/25)^0,9 par minute, joueur central, 70 % de l'argent pour cette liste, sans boost). La v1 de cette page avait une erreur de calcul qui rendait les moments trop rapides : c'est corrigé ici. Les boosts raccourcissent encore les attentes.</p>
+ </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h2>Les 3 chalets, du plus simple au plus complet</h2>
+ <div class="cols">
+  <div class="page note"><h3>1. Grand chalet du sommet</h3><p>Déjà prévu : 11 morceaux, gains hors ligne +30 min, suite VIP. Après sa fin : terrasse, boutique, table gastronomique, bains, gala (dans la liste).</p></div>
+  <div class="page note"><h3>2. Refuge de la forêt</h3><p>Tout ce que fait le 1er (il se construit pareil et ajoute du hors ligne, +15 min), <b>plus</b> : un nouveau type de client (randonneurs en raquettes), les chiens de traîneau, et un sentier rapide pour passer du refuge au grand chalet en un instant.</p></div>
+  <div class="page note"><h3>3. Chalet du lac gelé</h3><p>Tout ce que font les deux autres (hors ligne +15 min, sentier rapide), <b>plus</b> : un 2e nouveau client (les patineurs), les cabanes de pêche sous la glace, et le salon des 3 chalets, qui donne un bonus d'ensemble et ouvre les achats d'exception.</p></div>
+ </div>
+ <h2>Les styles, le plus simple possible</h2>
+ <p class="lead">Dans chaque chalet, un tableau « Styles » avec 2 lignes : extérieur et intérieur, 3 choix chacun. Le 1er style est gratuit, les 2 autres s'achètent (12 achats en tout, dans la liste). Une fois achetés, on change gratuitement quand on veut, et le chalet se transforme avec un petit effet de neige. L'intérieur se voit par les fenêtres pour l'instant, et en entier quand la vue de l'intérieur des bâtiments arrivera.</p>
+ <div class="page" style="background-image:none;padding:6px 10px"><table class="stack"><thead><tr><th>Chalet</th><th>Extérieur 1 (gratuit) · 2 · 3</th><th>Intérieur 1 (gratuit) · 2 · 3</th></tr></thead><tbody>
+  <tr><td class="nm">Grand chalet</td><td>Bois d'Émile · Pierre et ardoise · Palace alpin</td><td>Chalet familial · Refuge cosy · Luxe alpin</td></tr>
+  <tr><td class="nm">Refuge de la forêt</td><td>Rondins bruts · Cabane de trappeur · Grand lodge</td><td>Salle commune · Coin du poêle · Scandinave clair</td></tr>
+  <tr><td class="nm">Chalet du lac gelé</td><td>Pêcheur · Maison de verre · Manoir du lac</td><td>Ponton · Salon panoramique · Grand salon des glaces</td></tr>
+ </tbody></table></div>
+ <h2>Le rythme</h2>
+ <div class="cols">
+  <div class="page note"><h3>6 h 15 à 8 h : le grand chalet</h3><p>Un achat toutes les 4 à 10 min : décors, revenus, et les 4 styles du grand chalet.</p></div>
+  <div class="page note"><h3>8 h à 21 h : les 2 autres chalets</h3><p>Un achat toutes les 10 à 25 min. Le refuge puis le lac gelé se construisent morceau par morceau, entre des revenus, des décors et leurs styles.</p></div>
+  <div class="page note"><h3>Après 21 h : les exceptions</h3><p>9 achats d'exception, 40 à 65 min chacun, chacun avec un moment animé en 3D d'environ 10 s. Le dernier lance la cinématique de fin de partie.</p></div>
+ </div>
+ <p class="small" style="margin-top:12px">D11 respectée : chaque revenu passe par les clients. Chaque achat de revenu vaut +1,5 %, chaque nouveau type de client +2 %, le salon des 3 chalets +3 %, affichés en « clients sur 100 » et en € par minute, comme la beauté qui rapporte. Tous ces achats se voient chez toi par les autres joueurs, mais restent réalistes.</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h2>La liste, du moins cher au plus cher</h2>
+ <div class="filters" role="group" aria-label="Filtrer par type">
+  <button id="f-all" aria-pressed="true" data-f="all">Tout (61)</button>
+  <button id="f-r" aria-pressed="false" data-f="R">Revenus</button>
+  <button id="f-c" aria-pressed="false" data-f="C">Cosmétiques</button>
+  <button id="f-s" aria-pressed="false" data-f="S">Styles</button>
+  <button id="f-h" aria-pressed="false" data-f="H">Chalets 2 et 3</button>
+  <button id="f-e" aria-pressed="false" data-f="E">Exceptions</button>
+ </div>
+ <div class="page" style="background-image:none;padding:6px 10px">
+ <table class="stack" id="tab"><thead><tr><th class="n">N°</th><th>Nom</th><th>Type</th><th class="n">Prix</th><th>Effet ou ce qu'on voit</th><th class="n">Moment visé</th><th class="n">Recettes à réunir</th></tr></thead><tbody id="rows"></tbody></table>
+ </div>
+ <p class="small">« Moment visé » : temps de jeu total du joueur central. « Recettes à réunir » : prix divisé par ce que la station encaisse par minute à ce moment-là.</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+ <h2>Les boosts (première idée)</h2>
+ <p class="lead">Un boost multiplie ce que les clients paient, pendant un temps (D11 respectée). On ne cumule pas : le plus fort s'applique, et le temps restant des autres attend.</p>
+ <ul class="lead">
+  <li><b>×2, 10 min</b> : gratuit, comme aujourd'hui (cadeau du jour, cabane).</li>
+  <li><b>×3, 15 min</b> : dans les coffres, à partir de la rareté « rare ».</li>
+  <li><b>×4, 15 min</b> : dans la boutique du jour, en quantité limitée.</li>
+  <li><b>×5, 10 min</b> : récompense du pass saisonnier (paliers hauts) et des événements.</li>
+ </ul>
+ <p class="small">Les versions en Robux restent à décider à la discussion Robux avant le lancement (D11 pendant le dev). Un ×3 de 15 min fait gagner environ 30 min de jeu : un achat de fin de liste arrive alors 2 fois plus vite.</p>
+ <h2>Ce que j'ai évité exprès</h2>
+ <p class="lead">Pas de télécabine, de 2e vallée, de sommet immense, de prestige ni de compagnon : ça reste pour les mises à jour. Pas de nouveaux niveaux du village ou de l'hôtel (déjà faits), pas d'objets d'avatar, pas de « prix du forfait », et pas de gros flex (feu d'artifice, statue dorée, montgolfières, aurore) : ils partent dans les coffres.</p>
+ <h2>Questions pour toi, Mathis</h2>
+ <ol class="q lead">
+  <li><b>Les styles.</b> Est-ce que les noms et l'idée « 2 lignes, 3 choix, le 1er gratuit » te vont ? Les planches d'art viendront après.</li>
+  <li><b>Les moments animés.</b> On choisit la liste finale des 9 exceptions ensemble plus tard, comme tu l'as dit.</li>
+  <li><b>Les prix</b> seront tous recalés quand la nouvelle courbe « argent qui accélère » sera prête.</li>
+ </ol>
+</div></div>
+
+<script>{
+const D=[["Plaque gravée du chalet", "C", 15000, "Un panneau de bois sculpté à ton nom devant la porte, avec une lanterne qui s'allume le soir.", "6 h 15", 3], ["Terrasse du grand chalet ouverte aux skieurs", "R", 15000, "1 skieur sur 5 qui arrive au sommet prend un chocolat chaud. Tables, braseros, tasses fumantes.|+1,5 % · ≈ +68 €/min", "6 h 19", 3], ["Fumée de cheminée colorée", "C", 15000, "3 couleurs au choix, et des étincelles le soir.", "6 h 24", 3], ["Casiers chauffés au pied des pistes", "R", 18000, "1 skieur sur 10 loue un casier à 3 €. Des casiers en bois qui s'ouvrent et se ferment.|+1,5 % · ≈ +70 €/min", "6 h 30", 4], ["Grand chalet · extérieur « Pierre et ardoise »", "S", 18000, "2e style extérieur : base en pierre, toit d'ardoise, grandes baies vitrées.", "6 h 35", 4], ["Navette du soir village ↔ hôtel", "R", 20000, "Un petit bus fait la boucle : plus de clients du soir restent dîner au village.|+1,5 % · ≈ +72 €/min", "6 h 41", 4], ["Jardin d'hiver du chalet", "C", 22000, "Sapins décorés, bonhomme de neige et une allée de lanternes jusqu'à la porte.", "6 h 47", 4], ["Balade aux flambeaux", "R", 25000, "Le soir, une file de clients monte vers le chalet avec des flambeaux (5 € la balade).|+1,5 % · ≈ +74 €/min", "6 h 54", 5], ["Grand chalet · intérieur « Refuge cosy »", "S", 25000, "2e style intérieur : plaids, poêle en fonte, lumière chaude, visible par les fenêtres.", "7 h 01", 5], ["Atelier de fartage express", "R", 28000, "1 skieur sur 8 fait farter ses skis (6 €). Un établi avec des étincelles.|+1,5 % · ≈ +76 €/min", "7 h 09", 5], ["Bassin nordique du chalet", "C", 30000, "Un bain chaud en bois sur la terrasse, de la vapeur, deux PNJ qui s'y prélassent.", "7 h 17", 5], ["Cours particuliers du soir", "R", 35000, "Un moniteur emmène des petits groupes sous les projecteurs (10 € l'élève).|+1,5 % · ≈ +79 €/min", "7 h 26", 6], ["Grand chalet · extérieur « Palace alpin »", "S", 35000, "3e style extérieur : tourelle, balcons dorés, drapeaux au vent.", "7 h 35", 6], ["Boutique du sommet", "R", 40000, "1 skieur sur 12 achète un souvenir du sommet à 12 €. Petite échoppe collée au chalet.|+1,5 % · ≈ +82 €/min", "7 h 44", 7], ["Illuminations du chalet", "C", 45000, "Guirlandes sur le toit et la façade, qui s'allument au coucher du soleil avec un petit carillon.", "7 h 55", 7], ["Grand chalet · intérieur « Luxe alpin »", "S", 45000, "3e style intérieur : grande cheminée de pierre, fauteuils en cuir, lustre en bois de cerf.", "8 h 06", 7], ["Refuge de la forêt · fondations", "2", 50000, "Le chantier du 2e chalet s'ouvre dans la forêt de sapins : échafaudages, tas de bois.", "8 h 17", 8], ["Refuge de la forêt · murs en rondins", "2", 50000, "Les murs en rondins montent, morceau par morceau.", "8 h 28", 8], ["Luge sur rail du sommet", "R", 55000, "Un rail en bois serpente entre les sapins, du chalet au village (4 €, 1 client sur 6).|+1,5 % · ≈ +91 €/min", "8 h 40", 8], ["Refuge de la forêt · toit et cheminée", "2", 60000, "Le toit se couvre de neige, la cheminée fume.", "8 h 53", 9], ["Refuge de la forêt · salle commune", "2", 70000, "Le refuge ouvre : grand poêle, longues tables. Comme le grand chalet, il ajoute du temps de gains hors ligne.|hors ligne +15 min", "9 h 08", 10], ["Sculpture de glace d'Émile", "C", 70000, "Une statue de glace de 6 m devant le grand chalet, sculptée sous tes yeux en 30 s.", "9 h 22", 10], ["Refuge de la forêt · relais des raquettes", "2", 70000, "Nouveau : un nouveau type de client, les randonneurs en raquettes, qui louent, mangent et dorment au refuge.|+2 % (nouveaux clients) · ≈ +132 €/min", "9 h 35", 9], ["Refuge de la forêt · chenil", "2", 80000, "Nouveau : les chiens de traîneau. Des balades à 8 € partent du refuge vers le village.|+1,5 % · ≈ +102 €/min", "9 h 50", 10], ["Table gastronomique du grand chalet", "R", 80000, "Menu à 45 € pour 1 client sur 30. Grande salle vitrée, bougies.|+1,5 % · ≈ +104 €/min", "10 h 05", 10], ["Refuge · extérieur « Cabane de trappeur »", "S", 90000, "2e style extérieur : peaux, bois brut, lanternes à pétrole.", "10 h 21", 11], ["Refuge de la forêt · sentier rapide", "2", 100000, "Nouveau : un poteau au refuge et un au grand chalet. On passe de l'un à l'autre en un instant.", "10 h 38", 12], ["Veillées au coin du feu", "R", 100000, "Un grand feu de camp et un conteur gardent les clients du soir plus longtemps.|+1,5 % · ≈ +111 €/min", "10 h 55", 12], ["Refuge · intérieur « Coin du poêle »", "S", 120000, "2e style intérieur : bancs couverts de peaux, poêle au centre, bois empilé.", "11 h 14", 13], ["Pont suspendu illuminé", "C", 120000, "Une passerelle de cordes et de lanternes entre le grand chalet et le rocher voisin. On peut la traverser.", "11 h 33", 13], ["Scène du sommet", "R", 120000, "Un concert chaque soir de jeu, billet à 10 €. Lumières et foule qui danse.|+1,5 % · ≈ +120 €/min", "11 h 51", 13], ["Refuge · extérieur « Grand lodge »", "S", 150000, "3e style extérieur : deux étages, grande baie, balcon tout autour.", "12 h 13", 15], ["Refuge · intérieur « Scandinave clair »", "S", 150000, "3e style intérieur : bois blond, grandes fenêtres, coussins blancs.", "12 h 35", 15], ["Carte de fidélité de la vallée", "R", 150000, "Des habitués reviennent plus souvent, avec un petit badge au-dessus de la tête.|+1,5 % d'arrivées · ≈ +130 €/min", "12 h 56", 14], ["Chalet du lac gelé · pilotis", "3", 150000, "Le chantier du 3e chalet s'ouvre au bord du lac gelé, sur des pilotis.", "13 h 16", 14], ["Chalet du lac gelé · murs de pierre et de bois", "3", 180000, "Les murs montent, morceau par morceau.", "13 h 40", 16], ["Tour de l'horloge d'Émile", "C", 180000, "Une tour sur la place, avec un carillon qui sonne les heures du jeu.", "14 h 03", 16], ["Chalet du lac gelé · toit et grande verrière", "3", 180000, "Le chalet ouvre, avec une verrière sur le lac. Hors ligne en plus, comme les deux autres.|hors ligne +15 min", "14 h 25", 16], ["Chalet du lac gelé · ponton et patinoire", "3", 200000, "Nouveau : des patineurs, un nouveau type de client, louent des patins et prennent un chocolat sur le ponton.|+2 % (nouveaux clients) · ≈ +196 €/min", "14 h 50", 17], ["Grand hall d'accueil", "R", 200000, "4 guichets dans une halle en bois et verre : la file des heures de pointe avance 2 fois plus vite.|+1,5 % · ≈ +150 €/min", "15 h 13", 16], ["Chalet du lac gelé · cabanes de pêche", "3", 220000, "Nouveau : des cabanes de pêche sous la glace, une activité payante qui attire du monde.|+1,5 % · ≈ +154 €/min", "15 h 38", 17], ["Chalet du lac gelé · salon des 3 chalets", "3", 220000, "Nouveau : quand les 3 chalets sont finis, un bonus d'ensemble, et le sentier rapide relie aussi le lac. Ouvre les achats d'exception.|+3 % · ≈ +315 €/min", "16 h 02", 17], ["Lac gelé · extérieur « Maison de verre »", "S", 250000, "2e style extérieur : grandes vitres, toit plat enneigé, lumières dans le lac.", "16 h 28", 18], ["Bains d'altitude publics", "R", 250000, "Des bassins fumants sous le grand chalet, entrée à 15 € (planche 34).|+1,5 % · ≈ +165 €/min", "16 h 54", 18], ["Lac gelé · intérieur « Salon panoramique »", "S", 280000, "2e style intérieur : canapés face au lac, cheminée suspendue.", "17 h 21", 19], ["Chemin de lanternes des 3 chalets", "C", 280000, "Un sentier de lanternes relie tes 3 chalets ; elles s'allument une à une le soir.", "17 h 48", 19], ["Gala de la vallée", "R", 300000, "Chaque soir de jeu, une grande soirée au grand chalet : tapis rouge, clients chics.|+1,5 % · ≈ +177 €/min", "18 h 17", 19], ["Lac gelé · extérieur « Manoir du lac »", "S", 350000, "3e style extérieur : pierre claire, tourelles, ponton de bois sculpté.", "18 h 48", 22], ["Lac gelé · intérieur « Grand salon des glaces »", "S", 350000, "3e style intérieur : lustre de cristal, parquet clair, bleu glacier.", "19 h 19", 21], ["Kiosque à musique de la place", "C", 350000, "Un kiosque en bois sculpté, avec une petite fanfare de PNJ le week-end.", "19 h 50", 21], ["Phare des neiges", "R", 350000, "Une lumière douce sur le pic, qui attire les skieurs du soir.|+1,5 % d'arrivées · ≈ +195 €/min", "20 h 19", 20], ["Navette de motoneiges", "R", 400000, "Des motoneiges emmènent les clients pressés au sommet (12 € la course).|+1,5 % · ≈ +200 €/min", "20 h 52", 22], ["Grand sapin de la vallée", "E", 550000, "Un sapin de 30 m sur la place.|Moment animé : il s'illumine en spirale, du pied jusqu'à l'étoile.", "21 h 35", 30], ["Train à crémaillère du chalet", "E", 600000, "Le petit train du village monte jusqu'au grand chalet.|Moment animé : le premier voyage, caméra qui suit le train dans la pente.", "22 h 20", 31], ["Fontaine de glace de la place", "E", 700000, "Une fontaine monumentale sur la place du village.|Moment animé : les jets d'eau gèlent et deviennent une sculpture.", "23 h 12", 35], ["Défilé des dameuses illuminées", "E", 700000, "Chaque soir, 5 dameuses décorées descendent en file.|Moment animé : le premier défilé, de nuit, en musique.", "24 h 01", 34], ["Fresque des saisons", "E", 800000, "Une grande fresque peinte sur la façade du grand chalet.|Moment animé : elle apparaît coup de pinceau par coup de pinceau.", "24 h 56", 38], ["Mise en lumière de la vallée", "E", 900000, "Tous tes bâtiments ont un éclairage de fête le soir.|Moment animé : une vague de lumière court du village au sommet.", "25 h 56", 41], ["Musée vivant d'Émile", "E", 900000, "La toute première station d'Émile restaurée en musée.|Moment animé : Émile et Marcel coupent le ruban.", "26 h 54", 40], ["Tremplin de la vallée", "E", 1000000, "Un grand tremplin de saut à ski, avec ses gradins.|Moment animé : le premier saut d'un champion, au ralenti.", "27 h 56", 43], ["Maître de la vallée", "E", 1200000, "Le dernier achat : titre « Maître de la vallée » au-dessus de ton nom.|Moment animé : la cinématique de fin de partie, à écrire ensemble.", "29 h 08", 49]];
+const L={R:"Revenu",C:"Cosmétique",S:"Style",2:"Chalet 2",3:"Chalet 3",E:"Exception"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=n=>n.toLocaleString("fr-FR")+" €";
+const dur=m=>m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0");
+const rows=document.getElementById("rows");
+function render(f){rows.innerHTML=D.map((d,i)=>[d,i]).filter(([d])=>f==="all"||d[1]===f||(f==="H"&&(d[1]==="2"||d[1]==="3"))).map(([d,i])=>{const [txt,gain]=d[3].split("|");return `<tr><td class="n">${i+1}</td><td class="nm">${esc(d[0])}</td><td><span class="t ${d[1]}">${L[d[1]]}</span></td><td class="p">${eur(d[2])}</td><td>${esc(txt)}${gain?`<br><span class="${d[1]==="E"?"anim":"eur"}">${esc(gain)}</span>`:""}</td><td class="n">${d[4]}</td><td class="n">${dur(d[5])}</td></tr>`}).join("")}
+render("all");
+document.querySelectorAll(".filters button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".filters button").forEach(x=>x.setAttribute("aria-pressed",x===b));render(b.dataset.f)}));
+const s=document.getElementById("s");
+const col=t=>({R:"var(--rev)",C:"var(--cos)",S:"var(--sty)",2:"var(--both)",3:"var(--both)",E:"var(--gold)"})[t];
+function draw(){const W=s.clientWidth,H=s.clientHeight;if(!W)return;const pl=W<520?8:64,pr=8,pt=40,pb=28,n=D.length,bw=(W-pl-pr)/n,lo=Math.log10(10000),hi=Math.log10(2000000);
+const y=v=>H-pb-(Math.log10(v)-lo)/(hi-lo)*(H-pt-pb);
+let g="";if(W>=520)[1e4,1e5,1e6].forEach(v=>{g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-dasharray="3 5"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--soft)">${v>=1e6?v/1e6+" M€":v/1e3+" k€"}</text>`});
+D.forEach((d,i)=>{const x=pl+i*bw,yy=y(d[2]);g+=`<g class="step" style="animation-delay:${i*25}ms"><rect x="${x+1}" y="${yy}" width="${bw-2}" height="${H-pb-yy}" rx="2" fill="${col(d[1])}" opacity=".9"><title>${i+1}. ${esc(d[0])} : ${eur(d[2])}</title></rect><rect x="${x+1}" y="${yy}" width="${bw-2}" height="3" fill="#fff" opacity=".45"/></g>`});
+const cx=pl+bw*.5,cy=y(D[0][2])-6;
+g+=`<g transform="translate(${cx},${cy})"><path d="M-14 0V-14L0-26L14-14V0Z" fill="var(--cos)" stroke="var(--ink)" stroke-width="1.5"/><path d="M-18-12L0-30L18-12" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><rect x="-4" y="-9" width="8" height="9" fill="var(--ink)"/></g>`;
+const kx=pl+bw*(n-.5),ky=y(D[n-1][2])-8;
+g+=`<g transform="translate(${kx},${ky})"><path d="M-12 0L-14-16L-6-8L0-20L6-8L14-16L12 0Z" fill="#d9a82a" stroke="var(--ink)" stroke-width="1.5"/></g>`;
+if(W>=520){g+=`<text x="${cx+20}" y="${cy-6}" font-family="Caveat,cursive" font-size="22" fill="var(--ink)">fin du grand chalet, 6 h 10</text><text x="${kx-22}" y="${ky-6}" text-anchor="end" font-family="Caveat,cursive" font-size="22" fill="var(--ink)">Maître de la vallée, ≈ 29 h</text>`}
+g+=`<line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--ink)"/><text x="${pl}" y="${H-8}" font-size="13" fill="var(--soft)">n° 1</text><text x="${W-pr}" y="${H-8}" text-anchor="end" font-size="13" fill="var(--soft)">${W>=520?"n° 61 · prix ×10 à chaque ligne":"n° 61"}</text>`;
+s.innerHTML=g}
+const ro=new ResizeObserver(draw);ro.observe(s);
+}</script>
+</body></html>
