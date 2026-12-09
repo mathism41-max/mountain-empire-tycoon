@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ConfigChecks = require(ReplicatedStorage.Shared.Utilities.ConfigChecks)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local StationLedger = require(ReplicatedStorage.Shared.Utilities.StationLedger)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
@@ -82,7 +84,7 @@ return function(test: TestKit.TestFn)
 		for name, value in prices do
 			True(isPositiveInteger(value), `{name} doit être un entier > 0`)
 		end
-		Equal(Economy.StartingBalance, 18_000, "180,00 €")
+		Equal(Economy.StartingBalance, 1_000, "10,00 € (DEC-108, ACCUEIL_10_MIN §12)")
 		Equal(Economy.Slope.BaseCost, 4_000)
 		Equal(Economy.Slope.CostPerMeter, 10)
 		Equal(Economy.Lift.Cost, 10_000)
@@ -99,11 +101,24 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"Config : le solde de départ couvre la piste la plus longue + le téléski (anti-blocage, GDD §5)",
+		"Config : départ = 10 € et plaques OpenSlope / OpenTBar à 0 € (anti-blocage, ACCUEIL_10_MIN §12)",
 		function()
 			local longestSlope = Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * Economy.Slope.MaxLength
-			Equal(longestSlope, 8_000, "80,00 €")
-			Equal(Economy.StartingBalance, longestSlope + Economy.Lift.Cost)
+			Equal(longestSlope, 8_000, "80,00 € (pose libre, hors accueil)")
+			Equal(Economy.StartingBalance, 1_000)
+			-- Anti-blocage : la piste et le téléski de l'accueil sont offerts ; une nouvelle partie n'a besoin d'aucun
+			-- argent pour les poser (EconomyRules.IsValidPrice(0) : aucun débit, prix payé 0).
+			local free = 0
+			for _, pad in EconomyProgression.Pads do
+				if pad.id == "OpenSlope" or pad.id == "OpenTBar" then
+					free += 1
+					Equal(pad.price, 0, `{pad.id} offert`)
+					True(EconomyRules.IsValidPrice(pad.price), `{pad.id} : prix accepté par le serveur`)
+				elseif pad.effect ~= "Notebook" then -- le carnet d'Émile n'est pas un achat (aucun objet)
+					True(pad.price > 0, `{pad.id} : seules les plaques d'ouverture sont offertes`)
+				end
+			end
+			Equal(free, 2, "OpenSlope et OpenTBar trouvées")
 		end
 	)
 
@@ -114,8 +129,8 @@ return function(test: TestKit.TestFn)
 			local expected = {
 				500,
 				1_000,
-				1_500,
-				3_000,
+				500, -- BuildRental : DEC-108, ACCUEIL_10_MIN §12 (15 -> 5 €)
+				4_000, -- BuildCafe : 30 -> 40 €
 				4_000,
 				4_000,
 				5_000,
@@ -232,6 +247,40 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyRules.IsValidAmount(Limits.MaxCents + 1), false, "au-delà du plafond")
 	end)
 
+	test(
+		"prix d'achat (plaques « Offert », ACCUEIL_10_MIN §12) : 0 accepté, jamais négatif ni décimal",
+		function()
+			True(EconomyRules.IsValidPrice(0), "offert")
+			True(EconomyRules.IsValidPrice(1))
+			True(EconomyRules.IsValidPrice(Limits.MaxCents))
+			Equal(EconomyRules.IsValidPrice(-1), false, "négatif")
+			Equal(EconomyRules.IsValidPrice(-0.5), false, "négatif décimal")
+			Equal(EconomyRules.IsValidPrice(0.5), false, "non entier")
+			Equal(EconomyRules.IsValidPrice(0 / 0), false, "NaN")
+			Equal(EconomyRules.IsValidPrice(math.huge), false, "infini")
+			Equal(EconomyRules.IsValidPrice("0"), false, "chaîne")
+			Equal(EconomyRules.IsValidPrice(nil), false, "nil")
+			Equal(EconomyRules.IsValidPrice(Limits.MaxCents + 1), false, "au-delà du plafond")
+			-- Le MOUVEMENT d'argent reste > 0 : un prix 0 ne débite rien (EconomyService.TryPay ne passe pas par ApplyDebit).
+			local ok, balance, refusal = EconomyRules.ApplyDebit(1_000, 0)
+			Equal(ok, false)
+			Equal(balance, 1_000, "solde inchangé")
+			Equal(refusal, "InvalidAmount")
+			-- Payé 0 : remboursement 0 à la démolition, et la démolition passe sans aucun crédit.
+			Equal(EconomyRules.RefundFor("Slope", 1, 0, false), 0, "piste offerte : rien à rendre")
+			Equal(EconomyRules.RefundFor("TBar", 1, 0, false), 0, "téléski offert : rien à rendre")
+			local list = { { id = 1, paid = 0 } }
+			local credited = 0
+			local removed = StationLedger.RemoveThenRefund(list, list[1], 0, function(amount: number): boolean
+				credited += amount
+				return false -- un crédit appelé ici serait refusé : il ne doit pas l'être
+			end)
+			True(removed, "retiré sans crédit")
+			Equal(#list, 0)
+			Equal(credited, 0, "aucun crédit pour un objet offert")
+		end
+	)
+
 	test("débit refusé si solde insuffisant, solde inchangé (pas de débit partiel)", function()
 		local ok, balance, refusal = EconomyRules.ApplyDebit(1_000, 1_001)
 		Equal(ok, false)
@@ -303,27 +352,30 @@ return function(test: TestKit.TestFn)
 		local completed: { [string]: number } = {}
 		local ok, balance = completeSim(completed, 0, "BuildRental")
 		True(ok)
-		Equal(balance, 1_500)
+		Equal(balance, 500)
 		local again, balanceAgain, refusal = completeSim(completed, balance, "BuildRental")
 		Equal(again, false)
-		Equal(balanceAgain, 1_500, "aucune seconde prime")
+		Equal(balanceAgain, 500, "aucune seconde prime")
 		Equal(refusal, "AlreadyCompleted")
 	end)
 
-	test("objectifs : ordre libre, chacun payé une fois, total 11 880,00 € (V1-2 à V1-4 et DEC-068 comprises)", function()
-		local completed: { [string]: number } = {}
-		local balance = 0
-		-- Ordre inverse de l'affichage, puis une seconde passe complète.
-		for pass = 1, 2 do
-			for index = #Economy.Objectives, 1, -1 do
-				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
-				balance = newBalance
+	test(
+		"objectifs : ordre libre, chacun payé une fois, total 11 880,00 € (V1-2 à V1-4 et DEC-068 comprises)",
+		function()
+			local completed: { [string]: number } = {}
+			local balance = 0
+			-- Ordre inverse de l'affichage, puis une seconde passe complète.
+			for pass = 1, 2 do
+				for index = #Economy.Objectives, 1, -1 do
+					local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
+					balance = newBalance
+				end
+				Equal(balance, 1_188_000, `après la passe {pass}`)
 			end
-			Equal(balance, 1_188_000, `après la passe {pass}`)
+			Equal(EconomyRules.CompletedCount(completed), #Economy.Objectives)
+			Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
 		end
-		Equal(EconomyRules.CompletedCount(completed), #Economy.Objectives)
-		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
-	end)
+	)
 
 	test("objectif inconnu ou mal typé refusé (Unknown)", function()
 		local completed: { [string]: number } = {}
@@ -373,7 +425,7 @@ return function(test: TestKit.TestFn)
 		True(ok)
 		Equal(reentrantRefusal, "AlreadyCompleted")
 		Equal(payments, 1, "un seul paiement")
-		Equal(balance, 3_000, "30,00 € une seule fois")
+		Equal(balance, 4_000, "40,00 € une seule fois")
 		Equal(completed.BuildCafe, NOW)
 	end)
 
@@ -425,7 +477,7 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyRules.SlopeCost(150.2), 5_510, "150,2 m -> 151 m")
 		Equal(EconomyRules.SlopeCost(250), 6_500, "250 m = 65 € (parcours conseillé)")
 		Equal(EconomyRules.SlopeCost(400), 8_000, "400 m = 80 €")
-		Equal(Economy.StartingBalance, EconomyRules.SlopeCost(Economy.Slope.MaxLength) + Economy.Lift.Cost)
+		Equal(EconomyRules.SlopeCost(Economy.Slope.MaxLength), 8_000, "piste la plus longue (pose libre)")
 	end)
 
 	test("prix catalogue actuel par genre et niveau (FullPrice)", function()

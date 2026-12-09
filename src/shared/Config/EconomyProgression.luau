@@ -325,14 +325,26 @@ add(branch("VIL", {
 -- 2026-12-07 : 10 ×). Cible d'apparence : `v2` en centimes entiers.
 local LOOK_V3_FACTOR = 10
 
-local function look(id: string, scope: Refonte.LookScope, v2: number, kinds: { string }?): Refonte.LookTargetSpec
-	return { id = id, scope = scope, kinds = kinds, steps = { v2, v2 * LOOK_V3_FACTOR } }
+-- Exception (ACCUEIL_10_MIN §12, Lead Luau avec l'accord du Studio Director du 2026-12-09) : 5e argument `v3` = prix
+-- de la version 3 posé à part ; seulement pour les cibles de LOOK_V3_EXCEPTIONS (contrôlé au chargement).
+local LOOK_V3_EXCEPTIONS: { [string]: boolean } = {
+	Counter = true, -- guichet : version 2 à 10 € dans l'accueil, version 3 gardée à 250 €
+}
+
+local function look(
+	id: string,
+	scope: Refonte.LookScope,
+	v2: number,
+	kinds: { string }?,
+	v3: number?
+): Refonte.LookTargetSpec
+	return { id = id, scope = scope, kinds = kinds, steps = { v2, v3 or v2 * LOOK_V3_FACTOR } }
 end
 
 -- Cibles d'apparence (PALIERS_VISUELS §3.1), prix de la version 2 en centimes. Liste hors de la table principale :
 -- tools/validation/economy_progression_check.py ne lit pas les appels de fonction.
 local LOOK_TARGETS: { Refonte.LookTargetSpec } = {
-	look("Counter", "Fixture", 2500), -- guichet d'Émile : 25 €
+	look("Counter", "Fixture", 1000, nil, 25000), -- guichet d'Émile : 10 € (ACCUEIL_10_MIN §12), version 3 : 250 €
 	look("WelcomeSign", "Fixture", 2000), -- panneau d'accueil : 20 €
 	look("TBar", "Object", 6000, { "TBar" }), -- téléski d'Émile : 60 €
 	look("Cafe", "Object", 5000, { "Cafe" }), -- vieille buvette : 50 €
@@ -1636,6 +1648,7 @@ local EconomyProgression: ProgressionConfig = {
 		BeautyPerVersion = 4,
 		MaxShown = 3,
 		V3Factor = LOOK_V3_FACTOR,
+		V3Exceptions = LOOK_V3_EXCEPTIONS,
 		Targets = LOOK_TARGETS, -- liste au-dessus (LOOK_TARGETS), prix de la version 2 de chaque cible
 	},
 }
@@ -1791,12 +1804,14 @@ do
 		)
 		assert(not lookIds[target.id], `[Config.EconomyProgression] Looks : cible en double {target.id}`)
 		lookIds[target.id] = true
+		-- Version 3 = version 2 × V3Factor ; seules les cibles de V3Exceptions ont un prix posé à part (toujours plus
+		-- cher que la version 2).
+		local v3Ok = if looks.V3Exceptions[target.id] == true
+			then target.steps[2] > target.steps[1]
+			else target.steps[2] == target.steps[1] * looks.V3Factor
 		assert(
-			#target.steps == 2
-				and isPositiveInteger(target.steps[1])
-				and isPositiveInteger(target.steps[2])
-				and target.steps[2] == target.steps[1] * looks.V3Factor,
-			`[Config.EconomyProgression] Looks.{target.id} : version 3 = version 2 × V3Factor, centimes entiers`
+			#target.steps == 2 and isPositiveInteger(target.steps[1]) and isPositiveInteger(target.steps[2]) and v3Ok,
+			`[Config.EconomyProgression] Looks.{target.id} : version 3 = version 2 × V3Factor (ou exception), centimes entiers`
 		)
 		if target.scope == "Object" or target.scope == "Genre" then
 			local kinds = target.kinds

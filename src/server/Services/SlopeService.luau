@@ -327,6 +327,9 @@ local function placeSlope(
 	flat: unknown,
 	padPrice: number?
 ): (boolean, ActionError?, SlopeRecord?, number?, SlopeMetrics?)
+	if padPrice ~= nil and not EconomyRules.IsValidPrice(padPrice) then
+		return false, "Invalid", nil, nil, nil
+	end
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil, nil
@@ -377,7 +380,11 @@ local function placeSlope(
 		}
 		return newRecord
 	end, function(): boolean
-		return EconomyService.TryDebit(player, price, if padPrice then "Pad" else "Slope")
+		-- Plaque « Offert » (ACCUEIL_10_MIN §12) : prix 0 du bouton, aucun débit, prix payé 0 (remboursement 0).
+		if padPrice ~= nil then
+			return EconomyService.TryPay(player, price, "Pad")
+		end
+		return EconomyService.TryDebit(player, price, "Slope")
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price, measured

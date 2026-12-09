@@ -222,14 +222,21 @@ return function(test: TestKit.TestFn)
 		Equal((visible.Work :: Refonte.PadSpec).id, "OpenSlope")
 		Equal((visible.Small :: Refonte.PadSpec).id, "DecorFir")
 		Equal(PadRules.VisibleAttribute(visible), "OpenSlope,DecorFir")
-		Equal(PadRules.Condition(visible.Small :: Refonte.PadSpec, fresh, 0), "Requires", "sapin après la location")
+		Equal(
+			PadRules.Condition(visible.Small :: Refonte.PadSpec, fresh, 0),
+			"Requires",
+			"sapin après la gare (TBar6, ACCUEIL_10_MIN §12)"
+		)
 		Equal(select(2, PadRules.CanBuy("DecorFir", fresh, 0)), "Locked")
 		Equal(select(2, PadRules.CanBuy("OpenTBar", fresh, 0)), "Locked", "pas le 1er de sa voie")
 		Equal(select(2, PadRules.CanBuy("Nope", fresh, 0)), "Invalid")
 		True((PadRules.CanBuy("OpenSlope", fresh, 0)))
 		local later = onboarding({ OpenSlope = 1, OpenTBar = 2, RentalCabin = 3 })
 		Equal(select(2, PadRules.CanBuy("OpenSlope", later, 0)), "Owned")
-		True((PadRules.CanBuy("DecorFir", later, 0)), "sapin ouvert après la location")
+		-- ACCUEIL_10_MIN §12 : les petits plus attendent la fin de la grande réparation (requires TBar6), plus la location.
+		Equal(select(2, PadRules.CanBuy("DecorFir", later, 0)), "Locked", "sapin encore fermé après la location")
+		local repaired = onboarding({ OpenSlope = 1, OpenTBar = 2, RentalCabin = 3, TBar6 = 4 })
+		True((PadRules.CanBuy("DecorFir", repaired, 0)), "sapin ouvert après la gare (TBar6)")
 		Equal(PadRules.BoughtCount(later), 3)
 		local done = onboarding({}, "FreeBuild")
 		Equal(select(2, PadRules.CanBuy("OpenSlope", done, 0)), "Phase")
@@ -282,7 +289,14 @@ return function(test: TestKit.TestFn)
 				smalls += 1
 			end
 			True(
-				spec.price == math.floor(spec.price) and (spec.price > 0 or spec.effect == "Notebook"),
+				spec.price == math.floor(spec.price)
+					and (
+						spec.price > 0
+						or spec.effect == "Notebook"
+						-- ACCUEIL_10_MIN §12 : piste et téléski de l'accueil « Offert » (EconomyRules.IsValidPrice)
+						or spec.id == "OpenSlope"
+						or spec.id == "OpenTBar"
+					),
 				`prix {spec.id}`
 			)
 			Equal(spec.holdSeconds, if spec.price > 5000 then 0.5 else 0, `maintien {spec.id}`)

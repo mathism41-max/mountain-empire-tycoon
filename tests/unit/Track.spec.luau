@@ -67,6 +67,11 @@ end
 -- Piste de référence de la procédure MET_Debug (TechnicalArchitecture §8 quater) et téléski relié.
 local SLOPE_FLAT = sc({ 18, 300, -40, 200, -20, 100, 18, 15 })
 local LIFT_BOTTOM, LIFT_TOP = v(45, 15), v(45, 300)
+-- Solde explicite des contextes de pose (180 €, l'ancien départ) : depuis ACCUEIL_10_MIN §12, le départ est de 10 €
+-- et la piste et le téléski de l'accueil sont offerts (plaques OpenSlope / OpenTBar) ; ces tests vérifient la pose
+-- libre, qui doit rester possible avec un solde courant.
+local BALANCE = 18_000
+
 local SPAWN = v(0, -100)
 
 local function slopeContext(overrides: { [string]: any }?): SlopeRules.SlopeContext
@@ -75,7 +80,7 @@ local function slopeContext(overrides: { [string]: any }?): SlopeRules.SlopeCont
 		slopeCount = 0,
 		lifts = {},
 		heightAt = greyboxHeight,
-		balance = Economy.StartingBalance,
+		balance = BALANCE, -- solde de pose libre (180 €) : le départ de 10 € passe par les plaques offertes
 		checkReach = true,
 		reachFrom = SPAWN,
 	}
@@ -93,7 +98,7 @@ local function liftContext(overrides: { [string]: any }?): LiftRules.LiftContext
 		liftCount = 0,
 		slopes = {},
 		heightAt = greyboxHeight,
-		balance = Economy.StartingBalance,
+		balance = BALANCE, -- solde de pose libre (180 €) : le départ de 10 € passe par les plaques offertes
 		allowSwap = true,
 		checkReach = true,
 		reachFrom = SPAWN,

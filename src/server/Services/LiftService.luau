@@ -334,6 +334,10 @@ local function placeLift(
 	padPrice: number?,
 	onLine: boolean?
 ): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
+	-- Prix d'une plaque (PadService, Config) : 0 = offert, jamais négatif ni décimal (EconomyRules.IsValidPrice).
+	if padPrice ~= nil and not EconomyRules.IsValidPrice(padPrice) then
+		return false, "Invalid", nil, nil, nil
+	end
 	-- Lot 2 : genre optionnel (défaut "TBar"), dans le catalogue fermé Station.LiftKinds.
 	local kindValue: unknown = if kindArg == nil then "TBar" else kindArg
 	if not Guard.OneOf(kindValue, Station.LiftKinds) then
@@ -384,7 +388,11 @@ local function placeLift(
 			{ id = id, kind = kind, bottom = measured.bottom, top = measured.top, level = 1, paid = price }
 		return newRecord
 	end, function(): boolean
-		return EconomyService.TryDebit(player, price, if padPrice then "Pad" else "Lift")
+		-- Plaque « Offert » (ACCUEIL_10_MIN §12) : prix 0 du bouton, aucun débit, prix payé 0 (remboursement 0).
+		if padPrice ~= nil then
+			return EconomyService.TryPay(player, price, "Pad")
+		end
+		return EconomyService.TryDebit(player, price, "Lift")
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price, measured

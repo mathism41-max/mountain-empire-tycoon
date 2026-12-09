@@ -43,6 +43,7 @@
 --   EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Player, number) -> boolean
 --                                                                      -- une seule fois PAR propriétaire (G3, G4)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
+--   EconomyService.TryPay(player, cents, reason: DebitReason): boolean -- prix d'achat du serveur, 0 = offert
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.SetEarnRateThreshold(player, cents)   -- VisitorService : seuil earnRate du joueur (§4 ter)
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -439,6 +440,18 @@ function EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Play
 		end
 		return true
 	end
+end
+
+-- Paiement d'un achat au prix FIXÉ PAR LE SERVEUR (Config, jamais un nombre du client) : 0 = offert (ACCUEIL_10_MIN
+-- §12 : plaques OpenSlope / OpenTBar) -> accepté sans débit ni signal (profil chargé, raison connue, "Debug" jamais
+-- offert) ; sinon TryDebit (un prix négatif, NaN ou décimal y est refusé). Synchrone.
+function EconomyService.TryPay(player: Player, cents: number, reason: DebitReason): boolean
+	if cents == 0 then
+		return PlayerDataService.GetProfile(player) ~= nil
+			and EconomyTypes.DebitReasons[reason] == true
+			and reason ~= "Debug"
+	end
+	return EconomyService.TryDebit(player, cents, reason)
 end
 
 -- Débite `cents` (entier > 0) si le solde suffit. Synchrone (vérification et débit sans yield). false si profil

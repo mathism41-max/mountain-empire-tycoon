@@ -306,8 +306,9 @@ return function(test: TestKit.TestFn)
 
 	-- ===== S6-01 / S6-02 / DEC-054 : plafond calculé du prix payé =====
 
-	test("S6-01 : téléski, tous les boutons achetés (30 590 c) : aucun bornage pour un joueur sain", function()
-		True(padSum("TBar") >= 30_590, `boutons du téléski : {padSum("TBar")}`)
+	test("S6-01 : téléski, tous les boutons achetés (21 930 c) : aucun bornage pour un joueur sain", function()
+		-- ACCUEIL_10_MIN §12 : OpenTBar offert (0) + TBar1..8 (TBar7 pylône, TBar8 câble, TBar6 gare) = 219,30 €.
+		Equal(padSum("TBar"), 21_930, "boutons du téléski : 219,30 €")
 		True((EconomyRules.PaidCeiling("TBar", 1) :: number) >= padSum("TBar"), "pose + pastilles >= boutons")
 		local paid = padSum("TBar")
 		local fixed, corrected = EconomyRules.ClampPaid("TBar", 1, paid)
@@ -323,6 +324,7 @@ return function(test: TestKit.TestFn)
 				tbarOpen = pad.price
 			end
 		end
+		Equal(tbarOpen, 0, "OpenTBar offert (ACCUEIL_10_MIN §12) : le plafond garde le prix catalogue de la pose")
 		local tbar1 = math.max(Economy.Lift.Cost, tbarOpen) + panelSteps("TBar", 1) + lookSteps("TBar")
 		Equal(EconomyRules.PaidCeiling("TBar", 1), tbar1, "téléski niv. 1 : pose + lignes + apparence (DEC-056)")
 		local tbarLevel2 = (EconomyProgression.Upgrades :: any).TBar.levels[1].price

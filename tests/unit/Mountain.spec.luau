@@ -40,6 +40,11 @@ local function templateZone(kind: string): ValleyTemplate.ZoneSpec
 	error(`zone {kind} absente du gabarit`)
 end
 
+-- Solde explicite des contextes de pose (180 €, l'ancien départ) : depuis ACCUEIL_10_MIN §12, le départ est de 10 €
+-- et la piste et le téléski de l'accueil sont offerts (plaques OpenSlope / OpenTBar) ; ces tests vérifient la pose
+-- libre, qui doit rester possible avec un solde courant.
+local BALANCE = 18_000
+
 return function(test: TestKit.TestFn)
 	-- ===== Échelle : une seule constante =====
 
@@ -193,7 +198,7 @@ return function(test: TestKit.TestFn)
 			slopeCount = 0,
 			lifts = {},
 			heightAt = heightAt,
-			balance = Economy.StartingBalance,
+			balance = BALANCE, -- solde de pose libre (180 €) : le départ de 10 € passe par les plaques offertes
 			checkReach = true,
 			reachFrom = scaled.spawn,
 			liftZones = zonesOf("Lift"),

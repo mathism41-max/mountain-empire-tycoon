@@ -467,7 +467,10 @@ local function place(
 			data.giftsPending -= 1
 			return true
 		end
-		return EconomyService.TryDebit(player, price, if fromPad then "Pad" else spec.debitReason)
+		if fromPad then
+			return EconomyService.TryPay(player, price, "Pad") -- plaque « Offert » : 0, aucun débit
+		end
+		return EconomyService.TryDebit(player, price, spec.debitReason)
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price
@@ -615,7 +618,7 @@ function ConstructionService.PlaceForPad(
 	rot: number,
 	price: number
 ): (boolean, ActionError?, BuildingRecord?, number?)
-	if not EconomyRules.IsValidAmount(price) then
+	if not EconomyRules.IsValidPrice(price) then -- 0 = plaque « Offert »
 		return false, "Invalid", nil, nil
 	end
 	local ok, refusal, record, cost = place(player, kind, x, z, rot, 0, { price = price, pad = true })
@@ -713,7 +716,10 @@ local function placeAtSpot(
 		}
 		return newRecord
 	end, function(): boolean
-		return EconomyService.TryDebit(player, cost, if padPrice ~= nil then "Pad" else spec.debitReason)
+		if padPrice ~= nil then
+			return EconomyService.TryPay(player, cost, "Pad") -- plaque « Offert » : 0, aucun débit
+		end
+		return EconomyService.TryDebit(player, cost, spec.debitReason)
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, cost
@@ -757,7 +763,7 @@ function ConstructionService.PlaceAtSpotForPad(
 	spotId: string,
 	price: number
 ): (boolean, ActionError?, BuildingRecord?, number?)
-	if not EconomyRules.IsValidAmount(price) then
+	if not EconomyRules.IsValidPrice(price) then -- 0 = plaque « Offert »
 		return false, "Invalid", nil, nil
 	end
 	return placeAtSpot(player, kind, spotId, price)

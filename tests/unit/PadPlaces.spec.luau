@@ -353,13 +353,31 @@ return function(test: TestKit.TestFn)
 		Equal(shown[2].spec.id, "OpenTBar", "1re suivante")
 		Equal(shown[3].spec.id, "RentalCabin", "2e suivante")
 		True(shown[2].preview and shown[3].preview, "suivantes en aperçu")
-		-- Le petit plus courant (requires rempli) garde son panneau normal ; il reste alors 1 aperçu.
+		-- ACCUEIL_10_MIN §12 : les petits plus attendent la gare (requires TBar6). Après la location, le sapin n'est
+		-- donc pas courant : le chantier courant et les 2 chantiers suivants en aperçu.
 		local after = PadRules.Shown(onboarding({ OpenSlope = 1, OpenTBar = 1, RentalCabin = 1 }))
 		Equal(#after, 3, "3 plaques")
 		Equal(after[1].spec.id, "Welcome1", "chantier courant")
-		Equal(after[2].spec.id, "DecorFir", "petit plus courant")
-		Equal(after[2].preview, false, "petit plus achetable")
-		Equal(after[3].spec.id, "Welcome2", "aperçu")
+		Equal(after[1].preview, false, "chantier achetable")
+		Equal(after[2].spec.id, "Welcome2", "1er aperçu")
+		Equal(after[3].spec.id, "Welcome3", "2e aperçu")
+		True(after[2].preview and after[3].preview, "aperçus")
+		-- Le petit plus courant (requires rempli : gare réparée) garde son panneau normal ; il reste alors 1 aperçu.
+		local repaired: { [string]: number } = {}
+		for _, spec in PADS do
+			if spec.lane == "Work" then
+				repaired[spec.id] = 1
+			end
+			if spec.id == "TBar6" then
+				break
+			end
+		end
+		local afterRepair = PadRules.Shown(onboarding(repaired))
+		Equal(#afterRepair, 3, "3 plaques")
+		Equal(afterRepair[1].spec.id, "CafeCrepes", "chantier courant après la gare")
+		Equal(afterRepair[2].spec.id, "DecorFir", "petit plus courant")
+		Equal(afterRepair[2].preview, false, "petit plus achetable")
+		Equal(afterRepair[3].preview, true, "aperçu")
 		Equal(#PadRules.Shown({ phase = "FreeBuild", pads = {}, servedByHand = 0 }), 0, "rien après le carnet")
 	end)
 

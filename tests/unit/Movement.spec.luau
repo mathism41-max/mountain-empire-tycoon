@@ -157,9 +157,13 @@ return function(test: TestKit.TestFn)
 		True(keys["KeyboardMouse:G"], "G")
 	end)
 
-	test("Cadeau du jour 1 : argent ET boost Vitesse (DEC-061), jour 4 inchangé", function()
+	test("Cadeau du jour 1 : argent seulement, Vitesse retirée (DEC-110 A), jour 4 inchangé", function()
 		local day1 = EconomyProgression.Daily.Days[1]
-		Equal(day1.speedSeconds, 300)
+		Equal(
+			day1.speedSeconds,
+			nil,
+			"DEC-110 A : Vitesse du jour 1 invisible (déplacement ×2 déjà actif), retirée"
+		)
 		Equal(day1.moneyMinCents, 2000)
 		Equal(EconomyProgression.Daily.Days[4].speedSeconds, 300)
 		local daily: Refonte.DailyData =
@@ -169,7 +173,7 @@ return function(test: TestKit.TestFn)
 		local result = gift :: Refonte.DailyGiftResult
 		Equal(result.day, 1)
 		Equal(result.cents, 2000, "argent du tout 1er jour")
-		Equal(result.speed, 1, "un boost Vitesse en plus")
+		Equal(result.speed, 0, "aucun boost Vitesse (DEC-110 A)")
 		Equal(result.party, 0)
 	end)
 end

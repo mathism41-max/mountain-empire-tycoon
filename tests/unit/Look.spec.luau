@@ -74,36 +74,51 @@ end
 return function(test: TestKit.TestFn)
 	-- ===== Config (prix du game-economy-designer) =====
 
-	test("Config : version 3 = version 2 × V3Factor (10), prix de la spec, 3 plaques, +4 beauté", function()
-		Equal(LOOKS.V3Factor, 10, "facteur unique de la version 3")
-		Equal(LOOKS.MaxShown, 3)
-		Equal(LOOKS.BeautyPerVersion, 4)
-		for _, target in LOOKS.Targets do
-			Equal(#target.steps, 2, `{target.id} : 2 pastilles (versions 2 et 3)`)
-			Equal(target.steps[2], target.steps[1] * LOOKS.V3Factor, `{target.id} : version 3`)
+	test(
+		"Config : version 3 = version 2 × V3Factor (10) sauf le guichet, prix de la spec, 3 plaques, +4 beauté",
+		function()
+			Equal(LOOKS.V3Factor, 10, "facteur unique de la version 3")
+			Equal(LOOKS.MaxShown, 3)
+			Equal(LOOKS.BeautyPerVersion, 4)
+			-- ACCUEIL_10_MIN §12 : SEUL le guichet a une version 3 posée à part (10 € puis 250 €).
+			local exceptions = 0
+			for id in LOOKS.V3Exceptions do
+				exceptions += 1
+				Equal(id, "Counter", "seule exception : le guichet")
+			end
+			Equal(exceptions, 1)
+			for _, target in LOOKS.Targets do
+				Equal(#target.steps, 2, `{target.id} : 2 pastilles (versions 2 et 3)`)
+				if LOOKS.V3Exceptions[target.id] then
+					True(target.steps[2] > target.steps[1], `{target.id} : version 3 plus chère`)
+				else
+					Equal(target.steps[2], target.steps[1] * LOOKS.V3Factor, `{target.id} : version 3`)
+				end
+			end
+			Equal(stepsOf("Counter")[2], 25_000, "guichet : version 3 gardée à 250 €")
+			local expected: { [string]: number } = {
+				Counter = 1_000,
+				WelcomeSign = 2_000,
+				TBar = 6_000,
+				Cafe = 5_000,
+				Groomer = 4_000,
+				PhotoSpot = 3_000,
+				SkiLockers = 2_000,
+				KidsSledRun = 4_000,
+				MulledWineStand = 6_000,
+				Chair = 15_000,
+				FirSmall = 1_000,
+				Bench = 1_000,
+			}
+			for id, price in expected do
+				Equal(stepsOf(id)[1], price, `{id} : prix de la version 2`)
+			end
+			-- DEC-058 : aucune cible d'apparence pour les PNJ (visiteurs, employés).
+			for _, id in { "Visitors", "StaffTickets", "StaffRental", "StaffBar" } do
+				Nil(LookRules.Target(id), `{id} : pas de plaque d'apparence (PNJ réalistes dès le départ)`)
+			end
 		end
-		local expected: { [string]: number } = {
-			Counter = 2_500,
-			WelcomeSign = 2_000,
-			TBar = 6_000,
-			Cafe = 5_000,
-			Groomer = 4_000,
-			PhotoSpot = 3_000,
-			SkiLockers = 2_000,
-			KidsSledRun = 4_000,
-			MulledWineStand = 6_000,
-			Chair = 15_000,
-			FirSmall = 1_000,
-			Bench = 1_000,
-		}
-		for id, price in expected do
-			Equal(stepsOf(id)[1], price, `{id} : prix de la version 2`)
-		end
-		-- DEC-058 : aucune cible d'apparence pour les PNJ (visiteurs, employés).
-		for _, id in { "Visitors", "StaffTickets", "StaffRental", "StaffBar" } do
-			Nil(LookRules.Target(id), `{id} : pas de plaque d'apparence (PNJ réalistes dès le départ)`)
-		end
-	end)
+	)
 
 	test(
 		"Config : réalistes dès le départ (location, dameuse, Marcel, Émile) ; téléski niv. 2 sans Look",

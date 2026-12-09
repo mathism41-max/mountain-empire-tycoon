@@ -22,8 +22,15 @@ local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKi
 local FLOOR_NEW = 13_000
 
 -- Annexe A, prix en centimes : lignes complètes ; `before` = nombre de pastilles d'avant DEC-064 (début inchangé).
-type Annex =
-	{ kind: string, line: string, before: number, prices: { number }, oldEffect: { number }, newEffect: number, largerOk: boolean? }
+type Annex = {
+	kind: string,
+	line: string,
+	before: number,
+	prices: { number },
+	oldEffect: { number },
+	newEffect: number,
+	largerOk: boolean?,
+}
 
 local ANNEX: { Annex } = {
 	{
@@ -31,10 +38,10 @@ local ANNEX: { Annex } = {
 		line = "Ads",
 		before = 5,
 		prices = {
-			300,
-			430,
 			600,
-			3490,
+			1200,
+			2000,
+			2000,
 			10900,
 			14720,
 			19870,
@@ -52,7 +59,7 @@ local ANNEX: { Annex } = {
 			728060,
 			982880,
 		},
-		oldEffect = { 0.28, 0.28, 0.28, 0.28, 0.15 },
+		oldEffect = { 0.33, 0.33, 0.33, 0.2592, 0.15 },
 		newEffect = 0.015,
 	},
 	{
@@ -60,10 +67,10 @@ local ANNEX: { Annex } = {
 		line = "Transport",
 		before = 5,
 		prices = {
-			860,
+			900,
 			1730,
 			2460,
-			4960,
+			4000,
 			16900,
 			22310,
 			29450,
@@ -81,7 +88,7 @@ local ANNEX: { Annex } = {
 			824010,
 			1087690,
 		},
-		oldEffect = { 0.28, 0.28, 0.28, 0.28, 0.15 },
+		oldEffect = { 0.2592, 0.2592, 0.2592, 0.2592, 0.15 },
 		newEffect = 0.015,
 	},
 	{
@@ -110,7 +117,7 @@ local ANNEX: { Annex } = {
 			808850,
 			970620,
 		},
-		oldEffect = { 0.28, 0.28, 0.15, 0.15, 0.15 },
+		oldEffect = { 0.2592, 0.2592, 0.15, 0.15, 0.15 },
 		newEffect = 0.015,
 	},
 	{
@@ -120,7 +127,7 @@ local ANNEX: { Annex } = {
 		prices = {
 			500,
 			1520,
-			4650,
+			3500,
 			13000,
 			20150,
 			31230,
@@ -142,9 +149,9 @@ local ANNEX: { Annex } = {
 		line = "Motor",
 		before = 4,
 		prices = {
-			720,
+			700,
 			2210,
-			3200,
+			7500,
 			9770,
 			14170,
 			20550,
@@ -167,8 +174,8 @@ local ANNEX: { Annex } = {
 		line = "Cable",
 		before = 2,
 		prices = {
-			1050,
-			6740,
+			1000,
+			5000,
 			13000,
 			19500,
 			29250,
@@ -399,7 +406,12 @@ return function(test: TestKit.TestFn)
 				for index, price in line.steps do
 					True(price > 0 and price % 10 == 0, `{row.kind}.{row.line} {index} : centimes multiples de 10`)
 					if index > 1 then
-						True(price > line.steps[index - 1], `{row.kind}.{row.line} {index} : croissant`)
+						-- Exception écrite de l'économiste (ACCUEIL_10_MIN §12) : Ads 3 = Ads 4 (20 €), SEULEMENT ces deux-là.
+						if row.kind == "WelcomeSign" and row.line == "Ads" and index == 4 then
+							Equal(price, line.steps[3], "WelcomeSign.Ads 4 = Ads 3 (exception de l'accueil)")
+						else
+							True(price > line.steps[index - 1], `{row.kind}.{row.line} {index} : croissant`)
+						end
 					end
 					if index > row.before then
 						True(price >= FLOOR_NEW, `{row.kind}.{row.line} {index} : plancher 130 €`)

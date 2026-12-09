@@ -36,6 +36,17 @@ function EconomyRules.IsValidAmount(cents: unknown): boolean
 		and math.floor(cents) == cents
 end
 
+-- Prix d'un ACHAT fixé par le serveur (Config) : entier fini de 0 à Limits.MaxCents. 0 = offert (ACCUEIL_10_MIN §12,
+-- plaques OpenSlope / OpenTBar « Offert ») : rien n'est débité, prix payé 0, remboursement 0 à la démolition.
+-- Négatif, NaN, infini ou décimal : refusé. Les mouvements d'argent eux-mêmes restent > 0 (IsValidAmount).
+function EconomyRules.IsValidPrice(cents: unknown): boolean
+	return typeof(cents) == "number"
+		and cents == cents
+		and cents >= 0
+		and cents <= Limits.MaxCents
+		and math.floor(cents) == cents
+end
+
 -- Crédit : renvoie (accepté, nouveau solde, refus). Refus si montant invalide ou si le solde dépasserait
 -- Limits.MaxCents (le solde reste inchangé).
 function EconomyRules.ApplyCredit(balance: number, cents: unknown): (boolean, number, MoneyRefusal?)

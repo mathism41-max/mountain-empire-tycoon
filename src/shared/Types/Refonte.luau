@@ -251,13 +251,17 @@ export type LookTargetSpec = {
 	id: string,
 	scope: LookScope,
 	kinds: { string }?, -- Object / Genre : genres d'objet couverts (BuildingKind, ou "TBar" / "Chair" pour une remontée)
-	steps: { number }, -- prix de la version 2 puis de la version 3 (= version 2 × LookConfig.V3Factor), centimes entiers > 0
+	steps: { number }, -- prix de la version 2 puis de la version 3 (= version 2 × LookConfig.V3Factor, sauf
+	-- LookConfig.V3Exceptions), centimes entiers > 0
 }
 
 export type LookConfig = {
 	BeautyPerVersion: number, -- points de beauté par version au-dessus de 1, au lieu de l'objet (PNJ : aucun)
 	MaxShown: number, -- plaques d'apparence visibles à la fois dans la vallée (les moins chères)
 	V3Factor: number, -- prix de la version 3 = prix de la version 2 × V3Factor (un seul nombre, décision du créateur : 10)
+	-- Cibles dont la version 3 a un prix POSÉ à part (5e argument de `look`, Config/EconomyProgression) : version 3 >
+	-- version 2, sans le facteur. ACCUEIL_10_MIN §12 : guichet (Counter) 10 € puis 250 €.
+	V3Exceptions: { [string]: boolean },
 	Targets: { LookTargetSpec },
 }
 
@@ -506,6 +510,10 @@ export type DailyDaySpec = {
 	partySeconds: number?, -- Fête offerte (durée)
 	speedSeconds: number?, -- Vitesse offerte (durée)
 	decor: ("Common" | "Rare")?, -- décoration de la liste du calendrier (commune) ou rare (exclusive)
+	-- U1 (ACCUEIL_10_MIN §6, DEC-110 A) : objet cosmétique offert (identifiant, ex. "EmileBeanie"), aucun effet d'argent.
+	-- Champ PRÉVU seulement : pas encore donné par DailyGiftService (objet absent du catalogue ; DEC-100 « aucun
+	-- vêtement » à concilier avec le bonnet de Steve, décision du créateur attendue).
+	cosmetic: string?,
 }
 
 -- Champ sauvegardé `daily` (propriétaire prévu : DailyGiftService, B2). Jour manqué : rien n'est perdu, on reprend
