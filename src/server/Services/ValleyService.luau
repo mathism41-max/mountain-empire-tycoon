@@ -51,6 +51,7 @@
 --   ValleyService.GetAvatarsLocal(index): { Vector2 }          -- personnages de TOUS les joueurs, plan local (R2)
 --   ValleyService.SetSpawnResolver(resolver)                   -- point d'apparition libre (ConstructionService, R1)
 --   ValleyService.SetSpawnOverride(override)                   -- point d'apparition choisi (SummitService : « Sommet »)
+--   ValleyService.SetValleyAttribute(index, name, value)       -- attribut répliqué du Model de la vallée (QuarterService)
 --
 -- Critère 19c (risques QA R1, R2, 2026-12-06) : attribut de vallée SpawnLocal (Vector2) pour l'aperçu client ;
 -- à chaque apparition (arrivée, mort, Reset), le résolveur enregistré (ConstructionService) peut proposer un
@@ -500,6 +501,17 @@ end
 
 function ValleyService.IsInZone(index: number, kind: ZoneKind, p: Vector2): boolean
 	return BuildGeometry.PointInAnyZone(ValleyService.GetZones(index, kind), p)
+end
+
+-- Point 6.6 : attribut répliqué du Model de la vallée (ClientContract.ValleyAttributes : QuarterTier, QuarterModel).
+-- Nom limité à ces attributs : les autres sont posés par ce service seul.
+local SETTABLE: { [string]: boolean } = { [VATTR.QuarterTier] = true, [VATTR.QuarterModel] = true }
+function ValleyService.SetValleyAttribute(index: number, name: string, value: number?)
+	local valley = valleys[index]
+	assert(SETTABLE[name], `[Valley] attribut {name} non modifiable hors de ValleyService`)
+	if valley then
+		valley.model:SetAttribute(name, value)
+	end
 end
 
 function ValleyService.GetStationFolder(index: number): Folder?

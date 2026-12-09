@@ -353,6 +353,12 @@ local ValleyAttributes = table.freeze({
 	-- 0 si libre. Pas mis à jour ensuite (constructions, démolitions) : sert seulement à l'arrivée du joueur
 	-- (client/Cinematic/ArrivalLoader, 2026-12-09). Absent : l'arrivée attend la stabilité du compte.
 	StationModels = "StationModels",
+	-- Quartiers de renommée (DEC-098 §9 bis, point 6.6 ; Services/QuarterService, lu par Controllers/QuarterController) :
+	-- number : palier dont les quartiers sont ouverts (6..10 ; 0 ou absent : aucun quartier). Changé PENDANT la
+	-- session (achat de l'ouvreur) : les nouvelles maisons sortent de la neige en 3 s ; au chargement : posées tout de suite.
+	QuarterTier = "QuarterTier",
+	-- number : n° (StationModelSpec.order, 1..10) du plan dont les quartiers donnent les places des maisons.
+	QuarterModel = "QuarterModel",
 })
 
 -- Attributs d'une Part de zone (Zones/*, tag World.ZoneTag), posés par l'outil greybox.
