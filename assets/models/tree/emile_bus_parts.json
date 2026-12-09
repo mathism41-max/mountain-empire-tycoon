@@ -1,0 +1,48 @@
+{
+ "name": "MET_Tree_EmileBus",
+ "triangles": 2968,
+ "parts": {
+  "MET_Tree_EmileBus_Anchor": 8,
+  "MET_Tree_EmileBus_Cream": 156,
+  "MET_Tree_EmileBus_GlassDark": 372,
+  "MET_Tree_EmileBus_Iron": 740,
+  "MET_Tree_EmileBus_Leather": 88,
+  "MET_Tree_EmileBus_Light": 72,
+  "MET_Tree_EmileBus_Red": 592,
+  "MET_Tree_EmileBus_Rubber": 208,
+  "MET_Tree_EmileBus_Steel": 520,
+  "MET_Tree_EmileBus_Timber": 44,
+  "MET_Tree_EmileBus_WoodLight": 168
+ },
+ "size_studio": [
+  9.42,
+  12.75,
+  32.0
+ ],
+ "markers": {
+  "Door_1": [
+   5.5,
+   0.0,
+   -6.3
+  ],
+  "Lights_FL": [
+   -3.1,
+   4.7,
+   -13.9
+  ],
+  "Lights_FR": [
+   3.1,
+   4.7,
+   -13.9
+  ],
+  "Exhaust": [
+   -2.5,
+   1.57,
+   16.0
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

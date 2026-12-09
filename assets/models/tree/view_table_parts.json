@@ -1,0 +1,29 @@
+{
+ "name": "MET_Tree_ViewTable",
+ "triangles": 496,
+ "parts": {
+  "MET_Tree_ViewTable_Anchor": 8,
+  "MET_Tree_ViewTable_Brass": 122,
+  "MET_Tree_ViewTable_Concrete": 60,
+  "MET_Tree_ViewTable_Iron": 154,
+  "MET_Tree_ViewTable_Snow": 16,
+  "MET_Tree_ViewTable_SnowShade": 80,
+  "MET_Tree_ViewTable_Stone": 56
+ },
+ "size_studio": [
+  4.27,
+  4.46,
+  3.87
+ ],
+ "markers": {
+  "Viewer": [
+   0.0,
+   0.0,
+   -3.0
+  ]
+ },
+ "colliders": [
+  "Table"
+ ],
+ "date": "2026-12-09"
+}

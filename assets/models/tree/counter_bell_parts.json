@@ -1,0 +1,40 @@
+{
+ "name": "MET_Tree_CounterBell",
+ "triangles": 432,
+ "parts": {
+  "MET_Tree_CounterBell_Anchor": 8,
+  "MET_Tree_CounterBell_Bell_Brass": 208,
+  "MET_Tree_CounterBell_Bell_Iron": 56,
+  "MET_Tree_CounterBell_Bell_Rope": 32,
+  "MET_Tree_CounterBell_Snow": 8,
+  "MET_Tree_CounterBell_Stone": 44,
+  "MET_Tree_CounterBell_Timber": 68,
+  "MET_Tree_CounterBell_WoodDark": 8
+ },
+ "size_studio": [
+  1.4,
+  8.25,
+  5.62
+ ],
+ "markers": {
+  "BellPivot": [
+   0.0,
+   7.05,
+   -1.8
+  ],
+  "Ring_1": [
+   0.0,
+   6.45,
+   -1.8
+  ],
+  "Prompt": [
+   0.0,
+   0.0,
+   -3.2
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

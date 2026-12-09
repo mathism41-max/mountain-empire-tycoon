@@ -1,0 +1,46 @@
+{
+ "name": "MET_Tree_Minibus",
+ "triangles": 1820,
+ "parts": {
+  "MET_Tree_Minibus_Anchor": 8,
+  "MET_Tree_Minibus_GlassDark": 144,
+  "MET_Tree_Minibus_Iron": 764,
+  "MET_Tree_Minibus_Light": 88,
+  "MET_Tree_Minibus_PisteGreen": 24,
+  "MET_Tree_Minibus_Red": 24,
+  "MET_Tree_Minibus_Rubber": 208,
+  "MET_Tree_Minibus_Steel": 168,
+  "MET_Tree_Minibus_White": 392
+ },
+ "size_studio": [
+  8.62,
+  10.0,
+  19.04
+ ],
+ "markers": {
+  "Door_1": [
+   5.1,
+   0.0,
+   -2.4
+  ],
+  "Lights_FL": [
+   -2.0,
+   3.8,
+   -9.3
+  ],
+  "Lights_FR": [
+   2.0,
+   3.8,
+   -9.3
+  ],
+  "Exhaust": [
+   -2.2,
+   1.25,
+   9.55
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

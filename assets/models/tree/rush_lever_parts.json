@@ -1,0 +1,45 @@
+{
+ "name": "MET_Tree_RushLever",
+ "triangles": 470,
+ "parts": {
+  "MET_Tree_RushLever_Anchor": 8,
+  "MET_Tree_RushLever_Beacon_Orange": 66,
+  "MET_Tree_RushLever_Concrete": 44,
+  "MET_Tree_RushLever_Iron": 92,
+  "MET_Tree_RushLever_Lever_Red": 76,
+  "MET_Tree_RushLever_Lever_Steel": 40,
+  "MET_Tree_RushLever_Snow": 44,
+  "MET_Tree_RushLever_Steel": 100
+ },
+ "size_studio": [
+  1.78,
+  7.23,
+  2.95
+ ],
+ "markers": {
+  "LeverPivot": [
+   0.0,
+   3.95,
+   -0.72
+  ],
+  "LeverTip": [
+   0.0,
+   5.4,
+   -1.27
+  ],
+  "Beacon_1": [
+   0.55,
+   6.8,
+   0.2
+  ],
+  "Prompt": [
+   0.0,
+   0.0,
+   -2.3
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,28 @@
+{
+ "name": "MET_Tree_PisteLamp",
+ "triangles": 312,
+ "parts": {
+  "MET_Tree_PisteLamp_Anchor": 8,
+  "MET_Tree_PisteLamp_Concrete": 28,
+  "MET_Tree_PisteLamp_Iron": 104,
+  "MET_Tree_PisteLamp_Lamp_Light": 12,
+  "MET_Tree_PisteLamp_Snow": 116,
+  "MET_Tree_PisteLamp_Timber": 44
+ },
+ "size_studio": [
+  1.9,
+  17.0,
+  6.24
+ ],
+ "markers": {
+  "Light_1": [
+   0.0,
+   15.5,
+   -2.55
+  ]
+ },
+ "colliders": [
+  "Mast"
+ ],
+ "date": "2026-12-09"
+}

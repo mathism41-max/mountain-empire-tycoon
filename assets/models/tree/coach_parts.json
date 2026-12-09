@@ -1,0 +1,46 @@
+{
+ "name": "MET_Tree_Coach",
+ "triangles": 2132,
+ "parts": {
+  "MET_Tree_Coach_Anchor": 8,
+  "MET_Tree_Coach_CarBlue": 276,
+  "MET_Tree_Coach_GlassDark": 240,
+  "MET_Tree_Coach_Iron": 876,
+  "MET_Tree_Coach_Light": 88,
+  "MET_Tree_Coach_Red": 24,
+  "MET_Tree_Coach_Rubber": 312,
+  "MET_Tree_Coach_Steel": 216,
+  "MET_Tree_Coach_White": 92
+ },
+ "size_studio": [
+  10.22,
+  13.7,
+  40.0
+ ],
+ "markers": {
+  "Door_1": [
+   5.9,
+   0.0,
+   -17.95
+  ],
+  "Lights_FL": [
+   -3.4,
+   2.8,
+   -19.8
+  ],
+  "Lights_FR": [
+   3.4,
+   2.8,
+   -19.8
+  ],
+  "Exhaust": [
+   -3.0,
+   1.35,
+   20.05
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}
