@@ -243,6 +243,13 @@ RARITY_RANK = {"Base": 0, "Common": 1, "Rare": 2, "Epic": 3, "Legendary": 4, "Li
 RESERVE_CAP = 60  # bases gardées hors emplacements (= Limits.SchemaMaxBuildings : rien de l'ancien profil n'est perdu)
 CURRENT_WORST = 22_700  # pire cas actuel estimé (v17 mesuré 22 230 + champ rn de la courbe B + marge), octets
 BUDGET = 24_576
+# Mesures du 2026-12-09 (Studio Director, d'après tests/unit/SaveV21.spec et docs/reports/qa-tests-en-echec-2026-12-09.md) :
+# - champs v21 (md, mu, dk, dr) au pire cas, MESURÉS dans Studio : 1 216 octets (l'estimation de S1 disait 937) ;
+# - pire cas complet de la sauvegarde avec Limits.SchemaMaxDiamonds passé de 40 à 64 : ≈ 23 691 octets (calculé).
+# S1 retient la plus grande des deux valeurs (estimation, mesure) : une estimation trop basse ne passe plus en silence.
+MEASURED_V21_WORST = 1_216
+MEASURED_TOTAL_WORST_64_DIAMONDS = 23_691
+SCHEMA_MAX_DIAMONDS = 64  # Config/Limits.SchemaMaxDiamonds (contrôlé plus bas)
 
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -707,9 +714,16 @@ def main() -> int:
         left -= n
     payload = json.dumps({"md": 255, "mu": 1023, "dk": dk}, separators=(",", ":"))
     added = len(payload) - 2 + 1  # sans les accolades, avec la virgule devant
-    total = CURRENT_WORST + added
-    chk(f"S1 : pire cas {entries} entrées de décor = +{added} octets ; {CURRENT_WORST} + {added} = {total} <= {BUDGET}",
-        total <= BUDGET and left == 0)
+    v21 = max(added, MEASURED_V21_WORST)
+    total = CURRENT_WORST + v21
+    chk(f"S1 : pire cas {entries} entrées de décor = +{added} octets estimés, {MEASURED_V21_WORST} mesurés en Studio "
+        f"(on garde {v21}) ; {CURRENT_WORST} + {v21} = {total} <= {BUDGET}", total <= BUDGET and left == 0)
+    limits_src = open(os.path.join(ROOT, "src", "shared", "Config", "Limits.luau"), encoding="utf-8").read()
+    m_dia = re.search(r"\n\tSchemaMaxDiamonds = (\d+)", limits_src)
+    dia = int(m_dia.group(1)) if m_dia else None
+    chk(f"S1 : budget total avec SchemaMaxDiamonds = {dia} (Config/Limits) : pire cas calculé "
+        f"{MEASURED_TOTAL_WORST_64_DIAMONDS} <= {BUDGET} (marge {BUDGET - MEASURED_TOTAL_WORST_64_DIAMONDS} octets)",
+        dia == SCHEMA_MAX_DIAMONDS and MEASURED_TOTAL_WORST_64_DIAMONDS <= BUDGET)
     dk_bytes = len(json.dumps({"dk": dk}, separators=(",", ":"))) - 2
     print("       pire cas par type : " + ", ".join(f"{t} {n}" for t, n in max_per_type.items())
           + f" ; champ dk {dk_bytes} octets")
