@@ -217,6 +217,8 @@ Modèle 1 à l'étape E2 (51 emplacements), un banc épinglé, 19 objets de coff
 3. **Quartiers de renommée** : à chaque palier, du 6 au 10, un quartier de 8 maisons sort de la neige, gratuit et sans effet d'argent (la vallée se peuple avec ta renommée, 40 maisons en tout). **Ma recommandation : oui**, sous réserve de la mesure de performance sur PS5 (le village passerait d'environ 148 000 à 180 000 triangles ; maisons lointaines simplifiées sinon). *Réponse : oui (12:58 UTC), puis précision (12:59 UTC) : chaque quartier amène des visiteurs ; « sans effet d'argent » est remplacé par le §9 bis.*
 
 ## 9 bis. Quartiers de renommée : des visiteurs en plus à chaque palier (proposé, v1.1)
+
+**Réponse du créateur (2026-12-09 13:34 UTC) : option A**. Les visiteurs des quartiers sont pris dans le saut de renommée du palier, et le rythme ne change pas.
 Demande du créateur (2026-12-09 12:59 UTC) : « Il faut juste que les maison et les cartier rapporte évidement à chaque palier plus de visiteur ». Piliers : construction (la vallée se remplit), gestion (plus de clients). D1 : rien ne dépend d'un autre joueur. D11 : l'argent vient toujours des clients servis ; un quartier amène des **clients**, jamais un multiplicateur d'argent. Aucun Robux.
 
 ### 9 bis.1 Pour le joueur

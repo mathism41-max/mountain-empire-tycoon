@@ -747,3 +747,10 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
       2. l'historique des 20 dernières ouvertures dans la Collection ;
       3. une vibration « battement de cœur » à l'arrêt de la bande du meilleur gain, coupée par le réglage des vibrations ;
     - reporté : la vue 3D de l'objet gagné.
+- DEC-098, réponse du créateur (2026-12-09 13:34 UTC) : pour les quartiers de renommée, il choisit l'**option A**.
+  - Chaque quartier amène des visiteurs : +3, +4, +5, +6, puis +7 % aux paliers 6 à 10.
+  - Ces visiteurs font partie du saut de renommée que le palier donne déjà. Le rythme de l'argent reste celui de la courbe B.
+  - Détail dans `docs/design/MODELES_STATION.md` §9 bis.
+  - Travail à suivre :
+    - l'économie intègre `QUARTER_PCT` dans `economy_curve_b_sim.py`, puis régénère `EconomyRenown` ;
+    - le Lead applique le facteur (1 + Q / 100) à toute recette client, jamais au taux d'arrivée, et l'inclut dans R_ref.
