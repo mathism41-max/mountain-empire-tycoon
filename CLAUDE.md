@@ -33,7 +33,7 @@ Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (no
 **Décisions D1 à D8 (`docs/Decisions.md`, DEC-007) et les décisions du créateur ajoutées ensuite (D9 à D13) : elles priment sur tout le reste.** D7 est levée (DEC-025) ; D13 remplace DEC-016 (la vallée du joueur démarre avec les vestiges de la station d'Émile). Documents actifs : `docs/GDD.md`, `docs/TechnicalArchitecture.md`, `docs/Decisions.md` (+ `docs/INSTALLATION_REPORT.md`, `docs/Audit_2026-12-06.md` en référence). Les autres documents sont en pause.
 ## Règles de délégation
 - Ne lance jamais tous les agents pour une tâche simple. Une question simple : réponds toi-même.
-- **Maximum 4 agents en parallèle** (mode Ultra, DEC-071), tous sur Opus effort haut ; Play à la fin de chaque lot ; relecture par un 2e agent seulement pour les systèmes sensibles (sauvegarde, argent, missions, boutique). Feuille de route : `docs/PLAN_ULTRA.md`.
+- **Maximum 4 agents en parallèle** (mode Ultra, DEC-071), **plus 1 agent Art permanent** qui modélise les planches de référence en continu (DEC-088), tous sur Opus effort haut ; Play à la fin de chaque lot ; relecture par un 2e agent seulement pour les systèmes sensibles (sauvegarde, argent, missions, boutique). Feuille de route : `docs/PLAN_ULTRA.md`.
 - Un propriétaire par fichier/module (`.claude/rules/file-ownership.md`). Deux agents ne modifient jamais les mêmes fichiers en même temps.
 - Les contrats d'interface (types dans `src/shared/Types`) sont écrits par le Lead Luau Developer **avant** que d'autres agents codent contre eux.
 - Jamais deux agents qui programment indépendamment le même système.

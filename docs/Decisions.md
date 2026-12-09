@@ -556,3 +556,6 @@ Les specs BEAUTE_QUI_RAPPORTE et VILLAGE_NIVEAUX ne sont pas couvertes par ce «
 
 ## DEC-087 — La beauté rapporte et niveaux du village validés (2026-12-09, créateur)
 « Oui au deux » du créateur (2026-12-09 06:15 UTC) : `docs/design/BEAUTE_QUI_RAPPORTE.md` (4 paliers ★ à ★★★★, jusqu à +6 % d acheteurs, les 2 derniers paliers demandent un bâtiment amélioré) et `docs/design/VILLAGE_NIVEAUX.md` (niveaux 2 et 3 du café, du restaurant et des 3 boutiques : 12 plaques, 53 500 €). À coder.
+
+## DEC-088 — Un 5e agent permanent pour l Art (2026-12-09, créateur)
+En plus des 4 agents du mode Ultra (DEC-071), un agent art-blender-artist tourne en continu : il modélise toutes les planches de référence envoyées (assets/references/), dans ses seules zones (assets/, tools/blender/, ART_BIBLE, fiches d import), sans toucher au code ni aux fichiers des autres. Les imports dans Studio restent groupés aux moments de test, et chaque lot d import attend toujours le « oui » du créateur.
