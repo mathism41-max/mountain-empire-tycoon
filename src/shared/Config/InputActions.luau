@@ -281,7 +281,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "SnowmobileSummon",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonL2" }, -- provisoire (DEC-097 point 12)
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond (DEC-097 point 24 : L2 et R2 vont au sac ; Rond sert aussi à descendre)
 						{ device = "KeyboardMouse", key = "H" }, -- même place en AZERTY et QWERTY
 					},
 				},
