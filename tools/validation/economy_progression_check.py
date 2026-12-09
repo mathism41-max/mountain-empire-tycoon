@@ -11,6 +11,8 @@ Contrôles :
    au-delà de 50 €, carnet gratuit en dernier, `requires` vers un chantier antérieur.
 3. Le parcours conseillé v4 (43 achats, ordre, prix, catégories d'XP de skilltree_xp_sim.V4_PURCHASES) est jouable
    avec « un bouton visible par voie » : chaque achat est la tête de sa voie au moment où il a lieu.
+   DEC-108 : dès que la Config prend l'ordre de l'accueil recalibré (economy_onboarding_sim.PROPOSAL), c'est ce
+   parcours qui est contrôlé (prix, conditions, ordre rejoué par la simulation de l'accueil).
 4. Cohérence boutons <-> sous-améliorations <-> employés (prix identiques, pastilles prises dans l'ordre).
 5. Sous-améliorations : longueurs, centimes entiers, prix croissants par ligne, barres de niveau réalisables.
 DEC-064 (lignes allongées, lead-luau-developer 2026-12-08) : les contrôles 1, 4 et 5 portent sur le DÉBUT des lignes (les
@@ -221,8 +223,11 @@ def main():
         f"{len(pads)} = {len(work)} + {len(small)}")
     chk("identifiants uniques, format ^%a[%w_]*$, ≤ 24", len(by_id) == len(pads) and all(
         ID_RE.match(p["id"]) and len(p["id"]) <= 24 for p in pads))
-    chk("prix en centimes entiers > 0 (0 pour le carnet seulement)", all(
-        isinstance(p["price"], int) and (p["price"] > 0) != (p["effect"] == "Notebook") for p in pads))
+    # DEC-108 : les plaques 1 et 2 (piste et téléski d'Émile) peuvent être « Offert » (0 €, départ à 10 €).
+    free_ok = {"Notebook"} | ({"OpenSlope", "OpenTBar"} if by_id.get("OpenSlope", {}).get("price") == 0 else set())
+    chk("prix en centimes entiers > 0 (0 pour le carnet, et pour les plaques 1-2 « Offert » de DEC-108)", all(
+        isinstance(p["price"], int) and (p["price"] > 0) != (p["effect"] == "Notebook" or p["id"] in free_ok - {"Notebook"})
+        for p in pads))
     chk("maintien 0,5 s au-delà de 50 €, sinon 0", all(
         p["holdSeconds"] == (0.5 if p["price"] > 5000 else 0) for p in pads))
     chk("carnet d'Émile : dernier chantier, gratuit", work[-1]["effect"] == "Notebook" and work[-1]["price"] == 0
@@ -235,17 +240,37 @@ def main():
         and (p["effect"] == "Step") == bool(p.get("line"))
         and (p["effect"] in ("Hire", "Renfort")) == bool(p.get("post")) and p.get("spot") for p in pads))
 
-    # 3. Parcours v4 jouable avec un bouton visible par voie ---------------------------------------------------
-    print("\n=== 3. Parcours conseillé v4 (étude §4.3 a) ===")
-    chk("mêmes 43 boutons et mêmes prix que la timeline v4",
-        sorted((p["id"], p["price"]) for p in pads) == sorted(V4_ORDER))
-    cats = [c for _, c in SIM.parse_purchases()][:43]
-    mine = [EFFECT_CATEGORY[by_id[i]["effect"]] for i, _ in V4_ORDER]
-    chk("catégories d'XP = skilltree_xp_sim.V4_PURCHASES (43 premiers achats)", cats == mine,
-        ", ".join(f"{i}:{a}/{b}" for (i, _), a, b in zip(V4_ORDER, cats, mine) if a != b))
+    # 3. Parcours conseillé jouable avec un bouton visible par voie -------------------------------------------------
+    # DEC-108 (2026-12-09) : tant que la Config garde l'ordre v4, on contrôle le parcours v4 ; dès que le Lead applique
+    # l'ordre de l'accueil recalibré (economy_onboarding_sim.PROPOSAL), on contrôle CE parcours-là (prix et conditions
+    # de la proposition, ordre d'achat rejoué par la simulation de l'accueil).
+    import economy_onboarding_sim as ONB  # import tardif : ce module importe lui-même celui-ci
+    dec108 = [p["id"] for p in work] == ONB.PROPOSAL["work"]
+    if dec108:
+        print("\n=== 3. Parcours de l'accueil recalibré (DEC-108, economy_onboarding_sim.py) ===")
+        sc108 = ONB.build_scenario(cfg, pads, True)
+        res108 = ONB.simulate(sc108)
+        order = [(pid, price) for _, pid, price, *_ in res108["log"] if pid != "LookCounter"]
+        chk("mêmes 43 boutons et mêmes prix que la proposition DEC-108",
+            sorted((p["id"], p["price"]) for p in pads) == sorted((i, sc108["by_id"][i]["price"]) for i in by_id),
+            ", ".join(f"{p['id']} {p['price']}/{sc108['by_id'][p['id']]['price']}" for p in pads
+                      if p["price"] != sc108["by_id"][p["id"]]["price"]))
+        chk("conditions des petits plus = proposition DEC-108", all(
+            (by_id[i].get("requires") or []) == r for i, r in ONB.PROPOSAL["requires"].items()))
+        chk("la simulation de l'accueil achète les 43 boutons jusqu'au carnet", len(order) == 43 and
+            order[-1][0] == "Notebook")
+    else:
+        print("\n=== 3. Parcours conseillé v4 (étude §4.3 a) ===")
+        order = V4_ORDER
+        chk("mêmes 43 boutons et mêmes prix que la timeline v4",
+            sorted((p["id"], p["price"]) for p in pads) == sorted(V4_ORDER))
+        cats = [c for _, c in SIM.parse_purchases()][:43]
+        mine = [EFFECT_CATEGORY[by_id[i]["effect"]] for i, _ in V4_ORDER]
+        chk("catégories d'XP = skilltree_xp_sim.V4_PURCHASES (43 premiers achats)", cats == mine,
+            ", ".join(f"{i}:{a}/{b}" for (i, _), a, b in zip(V4_ORDER, cats, mine) if a != b))
     bought, heads, ok_seq, bad = set(), {"Work": 0, "Small": 0}, True, ""
     lanes = {"Work": work, "Small": small}
-    for pid, _ in V4_ORDER:
+    for pid, _ in order:
         p = by_id[pid]
         lane = lanes[p["lane"]]
         head = lane[heads[p["lane"]]] if heads[p["lane"]] < len(lane) else None
@@ -257,14 +282,19 @@ def main():
         bought.add(pid)
     chk("chaque achat est la tête de sa voie (un chantier et un petit plus visibles)", ok_seq, bad)
     total = sum(p["price"] for p in pads)
-    chk("total des 43 boutons = 1 101,40 € (somme des 13 tranches de la timeline v4)", total == 110140, f"{total / 100:.2f} €")
+    if dec108:
+        chk("DEC-108 : plaques payées = 929,80 € (1 101,40 € moins les 171,60 € offerts)", total == 92980,
+            f"{total / 100:.2f} €")
+    else:
+        chk("total des 43 boutons = 1 101,40 € (somme des 13 tranches de la timeline v4)", total == 110140,
+            f"{total / 100:.2f} €")
 
     # 4. Cohérence boutons <-> sous-améliorations <-> employés ------------------------------------------------
     print("\n=== 4. Boutons = pastilles des objets (ARBRE §3.3) ===")
     ups = cfg["Upgrades"]
     taken = {}
     ok4, bad4 = True, []
-    for pid, _ in V4_ORDER:
+    for pid, _ in order:
         p = by_id[pid]
         if p["effect"] == "Step":
             lines = {ln["id"]: ln for ln in ups[p["target"]]["lines"]}
@@ -285,14 +315,35 @@ def main():
             ok4 &= cfg["Staff"][p["post"]]["ExtraSteps"][0] == p["price"]
     chk("Step = pastille suivante de sa ligne ; LevelUp = prix du niveau ; Hire / Renfort = Staff", ok4, ", ".join(bad4))
     welcome = [s for ln in ups["WelcomeSign"]["lines"] for s in zip(ln["steps"], ln["perStep"])]
-    first10 = sorted(s for s in welcome if s[1] == 0.28)
-    chk("« Faire venir du monde » : 10 pastilles à +28 % (boutons) puis 5 à +15 % (109 à 630 €)",
-        len(first10) == 10 and sorted(s[0] for s in welcome if s[1] == 0.15) == [10900, 16900, 26200, 40600, 63000]
-        and sorted(s[0] for s in first10) == sorted(r10(3 * 1.42 ** k) for k in range(10)))
+    late = sorted(s[0] for s in welcome if s[1] == 0.15) == [10900, 16900, 26200, 40600, 63000]
+    if dec108:
+        # DEC-108 : les 10 pastilles des boutons = prix de la proposition ; +40 % pour Welcome1-3, +23,18 % ensuite
+        # (produit 11,808 contre 1,28¹⁰ = 11,806 : même station au carnet).
+        pads_w = {p["id"]: p for p in pads if p["effect"] == "Step" and p["target"] == "WelcomeSign"}
+        taken_w, ok_w = {}, True
+        for pid, _ in order:
+            p = pads_w.get(pid)
+            if p is None:
+                continue
+            ln = next(x for x in ups["WelcomeSign"]["lines"] if x["id"] == p["line"])
+            k = taken_w.get(p["line"], 0)
+            taken_w[p["line"]] = k + 1
+            ok_w &= abs(ln["perStep"][k] - ONB.PROPOSAL["arrivals"][pid]) < 1e-9
+        chk("« Faire venir du monde » (DEC-108) : 10 pastilles des boutons aux effets de la proposition, puis 5 à +15 %",
+            ok_w and len(pads_w) == 10 and late)
+    else:
+        first10 = sorted(s for s in welcome if s[1] == 0.28)
+        chk("« Faire venir du monde » : 10 pastilles à +28 % (boutons) puis 5 à +15 % (109 à 630 €)",
+            len(first10) == 10 and late
+            and sorted(s[0] for s in first10) == sorted(r10(3 * 1.42 ** k) for k in range(10)))
     tbar = [s for ln in ups["TBar"]["lines"] if ln["effect"] == "LiftCapacity"
             for s, a in zip(ln["steps"], ln["perStep"]) if a == 0.25]  # DEC-064 : les nouvelles valent +2,5 %
-    chk("téléski : 9 paliers +25 % (5 € × 1,45ⁿ, valeurs de l'étude)", sorted(tbar) ==
-        [500, 720, 1050, 1520, 2210, 3200, 4650, 6740, 9770])
+    if dec108:
+        chk("téléski (DEC-108) : 9 paliers +25 %, prix ronds 5, 7, 10 € et réparation 35, 50, 75 €", sorted(tbar) ==
+            [500, 700, 1000, 1520, 2210, 3500, 5000, 7500, 9770])
+    else:
+        chk("téléski : 9 paliers +25 % (5 € × 1,45ⁿ, valeurs de l'étude)", sorted(tbar) ==
+            [500, 720, 1050, 1520, 2210, 3200, 4650, 6740, 9770])
 
     # 5. Sous-améliorations -------------------------------------------------------------------------------------
     print("\n=== 5. Sous-améliorations (Upgrades, ARBRE §3.4) ===")
