@@ -21,8 +21,19 @@
 --   (freezeWatch : elle devient la valeur à rendre, le personnage reste à 0) : la course ne rend jamais de vitesse
 --   pendant un gel. Réapparition : vitesse posée directement dès le Humanoid présent, course oubliée (le client renvoie
 --   son état).
--- - Limite connue (Roblox) : le personnage est simulé par son client ; un client modifié peut changer sa WalkSpeed
---   localement. Aucun gain d'argent ni d'XP n'en dépend (pas d'anti-triche de vitesse ici).
+-- - Skis du joueur (DEC-089 point 3, DEC-090 ; Services/SkiService décide le mode et le plafond) : SetSkis(player, mode,
+--   cap). "Skis" (à pied, libre) : WalkSpeed = plafond du sol relu par le SERVEUR (70 / 80 / 55 / 36), posé tout de
+--   suite (pas de rampe) ; la course, les boosts et l'admin ×2 n'ajoutent rien ; le client module sa glisse SOUS ce
+--   plafond (amplitude de Humanoid:Move, Controllers/SkiController) sans jamais écrire WalkSpeed. "Carry" (skis à
+--   l'épaule en montée raide) : marche 20 / course 32, boost Vitesse minuté gardé, ×2 du début suspendu (§8). "Foot" :
+--   inchangé (×2 du début gardé hors de la neige, DEC-090). Dameuse et assis restent prioritaires.
+-- - Contrôle de la vitesse réelle (lot des skis, Config/Movement.SpeedCheck) : toutes les WindowSeconds s, le
+--   déplacement HORIZONTAL de la HumanoidRootPart est comparé à la plus haute WalkSpeed écrite ici pendant la fenêtre
+--   (SkiRules.SpeedVerdict : × Tolerance + SlackStuds). Strikes fenêtres de suite en excès -> personnage ramené à sa
+--   dernière position correcte (compté : GetAnomalies). Saut > TeleportStuds en une fenêtre = téléportation du jeu
+--   (base remise à zéro, pas de faute). Ignoré : assis (télésiège), dameuse, mort, PlatformStand, racine ancrée,
+--   juste après NoteTeleport. Limite : un client modifié qui se téléporte de plus de TeleportStuds n'est pas ramené
+--   (aucun gain d'argent ni d'XP n'en dépend).
 --
 -- API publique (serveur) :
 --   MovementService.SetSpeedBoost(player, active)   -- BoostService (état du boost Vitesse) ; recalcule la vitesse
@@ -30,6 +41,11 @@
 --                                                     au déblocage d'un outil, skis) ; sans effet si rien ne change
 --   MovementService.IsSprinting(player): boolean     -- intention reçue (pas forcément appliquée : dameuse, assis)
 --   MovementService.IsEarlySpeedOn(player): boolean  -- ×2 du début activé
+--   MovementService.SetSkis(player, mode, cap)       -- SkiService : mode des skis ("Foot" | "Skis" | "Carry") et
+--                                                     plafond du sol (studs/s) ; WalkSpeed posée tout de suite
+--   MovementService.GetSkiMode(player): SkiMode      -- dernier mode reçu de SkiService ("Foot" par défaut)
+--   MovementService.NoteTeleport(player)             -- un service vient de déplacer le personnage (contrôle de vitesse)
+--   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump"
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
 
 local Players = game:GetService("Players")
@@ -41,12 +57,28 @@ local Movement = require(Shared.Config.Movement)
 local MovementRules = require(Shared.Utilities.MovementRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local SkiRules = require(Shared.Utilities.SkiRules)
 
 local GroomerService = require(script.Parent.GroomerService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local HUMANOID_WAIT_SECONDS = 10
 local ATTR = ClientContract.PlayerAttributes
+local CHECK = Movement.SpeedCheck
+local HORIZONTAL = Vector3.new(1, 0, 1)
+local WARN_INTERVAL = 60 -- s : au plus un avertissement par joueur ramené
+
+type SkiMode = SkiRules.SkiMode
+
+-- Contrôle de la vitesse réelle : base de la fenêtre en cours.
+type Track = {
+	character: Model,
+	at: number, -- os.clock() du début de la fenêtre
+	position: Vector3, -- position de la racine au début de la fenêtre
+	anchor: Vector3, -- dernière position correcte (retour en cas d'excès)
+	strikes: number,
+	warnedAt: number,
+}
 
 local MovementService = {}
 
@@ -54,6 +86,17 @@ local sprinting: { [Player]: boolean } = {}
 local boosted: { [Player]: boolean } = {}
 local early: { [Player]: boolean } = {}
 local targets: { [Player]: number } = {} -- vitesse voulue pendant une transition (rampe en cours)
+local skiModes: { [Player]: SkiMode } = {}
+local skiCaps: { [Player]: number } = {}
+local peaks: { [Player]: number } = {} -- plus haute WalkSpeed écrite depuis le début de la fenêtre de contrôle
+local tracks: { [Player]: Track } = {}
+local anomalies: { [string]: number } = { speedPulled = 0, speedOver = 0, speedJump = 0 }
+
+-- Seule écriture de WalkSpeed : note aussi la plus haute valeur de la fenêtre (contrôle de vitesse).
+local function setWalkSpeed(player: Player, humanoid: Humanoid, speed: number)
+	humanoid.WalkSpeed = speed
+	peaks[player] = math.max(peaks[player] or 0, speed)
+end
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
@@ -96,10 +139,17 @@ local function publishEarly(player: Player)
 end
 
 local function targetSpeed(player: Player, humanoid: Humanoid): number
+	local context = contextOf(player, humanoid)
+	local skiMode = skiModes[player] or "Foot"
+	if skiMode == "Skis" and context == "OnFoot" then
+		-- Sur skis : plafond du sol relu par le serveur ; ni course, ni boost, ni admin ×2.
+		return skiCaps[player] or Movement.Skis.FlatSpeed
+	end
+	local earlyOn = early[player] == true and earlyAvailable(player) and skiMode ~= "Carry"
 	local speed = MovementRules.WalkSpeed({
 		sprint = sprinting[player] == true,
-		speedBoost = boosted[player] == true or (early[player] == true and earlyAvailable(player)),
-		context = contextOf(player, humanoid),
+		speedBoost = boosted[player] == true or earlyOn,
+		context = context,
 	})
 	-- 2026-12-08 : vitesse x2 du menu admin (AdminService, créateur seulement ; attribut posé par le serveur).
 	if player:GetAttribute("AdminSpeed") == true then
@@ -121,7 +171,7 @@ local function apply(player: Player, instant: boolean)
 		targets[player] = nil
 	elseif instant then
 		targets[player] = nil
-		humanoid.WalkSpeed = speed
+		setWalkSpeed(player, humanoid, speed)
 	else
 		targets[player] = speed
 	end
@@ -138,7 +188,7 @@ local function stepRamps(dt: number)
 		end
 		local nextSpeed = MovementRules.StepToward(humanoid.WalkSpeed, target, maxDelta)
 		if humanoid.WalkSpeed ~= nextSpeed then
-			humanoid.WalkSpeed = nextSpeed
+			setWalkSpeed(player, humanoid, nextSpeed)
 		end
 		if nextSpeed == target then
 			targets[player] = nil
@@ -167,6 +217,102 @@ function MovementService.IsEarlySpeedOn(player: Player): boolean
 	return early[player] == true and earlyAvailable(player)
 end
 
+-- Skis (SkiService) : mode et plafond du sol. Vitesse posée tout de suite à chaque changement (la glisse est déjà
+-- douce côté client ; une rampe ici ralentirait l'entrée sur la piste et freinerait net la sortie).
+function MovementService.SetSkis(player: Player, mode: SkiMode, cap: number)
+	if skiModes[player] == mode and (mode ~= "Skis" or skiCaps[player] == cap) then
+		return
+	end
+	skiModes[player] = mode
+	skiCaps[player] = cap
+	apply(player, true)
+end
+
+function MovementService.GetSkiMode(player: Player): SkiMode
+	return skiModes[player] or "Foot"
+end
+
+-- Un service vient de déplacer le personnage (téléportation du jeu) : la fenêtre de contrôle repart de là.
+function MovementService.NoteTeleport(player: Player)
+	tracks[player] = nil
+end
+
+function MovementService.GetAnomalies(): { [string]: number }
+	return table.clone(anomalies)
+end
+
+-- ===== Contrôle de la vitesse réelle =====
+
+local function exempt(player: Player, humanoid: Humanoid, root: BasePart): boolean
+	return humanoid.Health <= 0
+		or humanoid.Sit
+		or humanoid.PlatformStand
+		or root.Anchored
+		or GroomerService.IsDriving(player)
+end
+
+local function checkPlayer(player: Player, now: number)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
+		tracks[player] = nil
+		return
+	end
+	local walk = humanoid.WalkSpeed
+	local peak = math.max(peaks[player] or 0, walk)
+	peaks[player] = walk -- la fenêtre suivante repart de la valeur actuelle
+	local track = tracks[player]
+	local position = root.Position
+	if track == nil or track.character ~= character or exempt(player, humanoid, root) then
+		tracks[player] = {
+			character = character,
+			at = now,
+			position = position,
+			anchor = position,
+			strikes = 0,
+			warnedAt = if track then track.warnedAt else -math.huge,
+		}
+		return
+	end
+	local distance = ((position - track.position) * HORIZONTAL).Magnitude
+	local verdict = SkiRules.SpeedVerdict(distance, now - track.at, peak)
+	track.at = now
+	track.position = position
+	if verdict == "Jump" then
+		anomalies.speedJump += 1
+		track.anchor = position
+		track.strikes = 0
+	elseif verdict == "Over" then
+		anomalies.speedOver += 1
+		track.strikes += 1
+		if track.strikes >= CHECK.Strikes then
+			anomalies.speedPulled += 1
+			track.strikes = 0
+			local back = track.anchor
+			character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
+			root.AssemblyLinearVelocity = Vector3.zero
+			track.position = back
+			if now - track.warnedAt >= WARN_INTERVAL then
+				track.warnedAt = now
+				warn(
+					`[Movement] {player.Name} plus rapide que sa vitesse permise : ramené ({math.floor(distance)} studs)`
+				)
+			end
+		end
+	else
+		track.strikes = 0
+		track.anchor = position
+	end
+end
+
+local function checkSpeeds()
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		checkPlayer(player, now)
+	end
+end
+
 local function onSprintSet(player: Player, onArg: unknown)
 	sprinting[player] = onArg == true -- schéma déjà vérifié par Net (un booléen)
 	MovementService.Refresh(player)
@@ -182,6 +328,7 @@ end
 local function onCharacterAdded(player: Player, character: Model)
 	sprinting[player] = false
 	targets[player] = nil
+	tracks[player] = nil
 	task.spawn(function()
 		local humanoid = character:WaitForChild("Humanoid", HUMANOID_WAIT_SECONDS)
 		if humanoid and humanoid:IsA("Humanoid") and player.Character == character then
@@ -221,6 +368,10 @@ function MovementService.Start()
 		boosted[player] = nil
 		early[player] = nil
 		targets[player] = nil
+		skiModes[player] = nil
+		skiCaps[player] = nil
+		peaks[player] = nil
+		tracks[player] = nil
 	end)
 	-- Rampe : un pas toutes les SpeedRampStep s ; la table est vide hors transition (coût nul).
 	task.spawn(function()
@@ -232,6 +383,18 @@ function MovementService.Start()
 			end
 		end
 	end)
+	-- Contrôle de la vitesse réelle (lot des skis) : une mesure par joueur toutes les WindowSeconds s.
+	if CHECK.Enabled then
+		task.spawn(function()
+			while true do
+				task.wait(CHECK.WindowSeconds)
+				local ok, err = pcall(checkSpeeds)
+				if not ok then
+					warn(`[Movement] Contrôle de vitesse : {err}`)
+				end
+			end
+		end)
+	end
 end
 
 return MovementService

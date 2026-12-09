@@ -31,6 +31,8 @@
 --     l'ancien solde, la carte d'objectif, la ligne du guide, l'aide d'exploration et l'engrenage).
 --   - Contexte Interact (Sink) actif seulement quand Refonte propose une invite (InteractTargetChanged), hors fenêtre
 --     et hors cinématique. Interact (Carré / E) -> Refonte.Interact (encaisser > bouton au sol > améliorer).
+--   - Skis d'Émile (scène du chapitre 2, SkiController) : l'invite « Chausser » active aussi le contexte Interact
+--     (SkiController.PromptChanged) et passe AVANT la refonte : Interact -> SkiController.Wear tant qu'elle est proposée.
 --   - ToggleRewards (croix droite / R) -> Refonte.ToggleRewards ; ToggleStationPanel (croix haut / N) ->
 --     Refonte.ToggleStation (« Ma station ») quand Refonte est monté, sinon l'ancien StationPanel.Toggle. Onglet
 --     « Tableau » de Ma station -> l'ancien panneau de la station (BoardChanged, affiché par HudController).
@@ -77,6 +79,7 @@ local GroomerController = require(script.Parent:WaitForChild("GroomerController"
 local HeritageController = require(script.Parent:WaitForChild("HeritageController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local SkiController = require(script.Parent:WaitForChild("SkiController"))
 local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local StoryController = require(script.Parent:WaitForChild("StoryController"))
 local SummitController = require(script.Parent:WaitForChild("SummitController"))
@@ -452,8 +455,7 @@ end
 -- Contexte Interact (Sink sur Carré / E) seulement quand une invite de la refonte existe, hors fenêtre et cinématique.
 local function syncInteractContext()
 	local ok, target = refonteCall("GetInteractTarget")
-	local active = ok
-		and typeof(target) == "string"
+	local active = (SkiController.HasPrompt() or (ok and typeof(target) == "string"))
 		and not refonteWindow
 		and not paletteFromWorld
 		and not CinematicController.IsPlaying()
@@ -496,6 +498,9 @@ local function crossAllowed(): boolean
 end
 
 local function interact()
+	if SkiController.HasPrompt() and SkiController.Wear() then
+		return -- skis d'Émile chaussés (scène du chapitre 2) : la pression ne sert à rien d'autre
+	end
 	refonteCall("Interact")
 	syncRefonteWindow() -- Carré devant un bâtiment ouvre le panneau des améliorations
 end
@@ -696,6 +701,10 @@ function UiController.Start()
 
 	-- Refonte (étape B4) : HUD à icônes, invites, fenêtres ; en dernier (l'ancien HUD reste si elle échoue).
 	mountRefonte()
+	-- Invite « Chausser » des skis d'Émile : contexte Interact (Carré / E) tant qu'elle est proposée.
+	SkiController.PromptChanged:Connect(function(_on: boolean)
+		syncInteractContext()
+	end)
 	player:GetAttributeChangedSignal(ClientContract.PlayerAttributes.Phase):Connect(syncPhase)
 	syncPhase()
 

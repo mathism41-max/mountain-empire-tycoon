@@ -1,0 +1,294 @@
+--!strict
+-- Skis.spec : skis du joueur (DEC-089 point 3, DEC-090, ECONOMIE_BOUTIQUE_V2 §8, SCENE_CH02_SKIS_D_EMILE §4) : Config/Movement.Skis, Utilities/SkiRules (possession, sol, plafonds, pente, glisse jamais au-delà du plafond, freinage, virage borné, mode chaussé / à l'épaule / à pied, schéma de SkisWear, contrôle de la vitesse réelle), Remotes SkisWear / SkisGift, attributs du Player. Propriétaire : lead-luau-developer.
+-- Règles PURES : aucun service. SkiService (plafond lu sous les pieds, modèle porté), SkiController (Humanoid:Move,
+-- scène du don) et le contrôle de vitesse de MovementService se vérifient en Play. Écrite le 2026-12-09, NON exécutée à
+-- la livraison.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Movement = require(Shared.Config.Movement)
+local Network = require(Shared.Types.Network)
+local SkiRules = require(Shared.Utilities.SkiRules)
+local Story = require(Shared.Config.Story)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, True, Near = TestKit.Equal, TestKit.True, TestKit.Near
+
+local SKIS = Movement.Skis
+local DT = 1 / 60
+
+-- Normale d'un plan qui descend de `grade` (fraction) vers +X.
+local function slopeNormal(grade: number): Vector3
+	return Vector3.new(grade, 1, 0).Unit
+end
+
+local function glideFor(
+	seconds: number,
+	state: SkiRules.GlideState,
+	moveX: number,
+	moveZ: number,
+	normal: Vector3?,
+	cap: number
+): (SkiRules.GlideState, number)
+	local maxSeen = 0
+	for _ = 1, math.floor(seconds / DT) do
+		state = SkiRules.Step(state, { moveX = moveX, moveZ = moveZ, normal = normal, cap = cap, dt = DT })
+		maxSeen = math.max(maxSeen, state.speed)
+	end
+	return state, maxSeen
+end
+
+local function modeInput(overrides: { [string]: any }): SkiRules.ModeInput
+	local input: { [string]: any } = {
+		owned = true,
+		onFoot = true,
+		held = false,
+		snowSeconds = 1,
+		offSnowSeconds = 0,
+		grade = 0,
+		moving = true,
+		speed = 0,
+	}
+	for key, value in overrides do
+		input[key] = value
+	end
+	return input :: any
+end
+
+return function(test: TestKit.TestFn)
+	test(
+		"Config/Movement.Skis (§8) : 36 / 55 / 70 / 80, épaule 20 / 32, mission 2.3, ×2 du début gardé",
+		function()
+			True(table.isfrozen(SKIS))
+			Equal(SKIS.FlatSpeed, 36)
+			Equal(SKIS.CruiseSpeed, 55)
+			Equal(SKIS.MaxSpeedGentle, 70)
+			Equal(SKIS.MaxSpeedSteep, 80)
+			Equal(SKIS.CarryWalkSpeed, Movement.BaseWalkSpeed)
+			Equal(SKIS.CarryRunSpeed, Movement.SprintSpeed)
+			Equal(SKIS.GrantMission, "Ch02M3")
+			True(Story.Missions[SKIS.GrantMission] ~= nil, "mission de don connue de Config/Story")
+			True(SKIS.KeepEarlySpeedOnFoot, "DEC-090")
+			Equal(Movement.EarlySpeedUntil, nil, "DEC-090 : le ×2 du début reste jusqu'à la motoneige")
+			Equal(SKIS.CruiseGrade, 0.15, "croisière à la pente des bleues")
+			Equal(SKIS.SteepGrade, 0.40, "maximum à la pente des noires")
+		end
+	)
+
+	test("possession : mission 2.3 réussie ou don de debug, rien d'autre", function()
+		True(SkiRules.Owns({ Ch02M3 = 1_700_000_000 }, nil))
+		Equal(SkiRules.Owns({ Ch02M2 = 1 }, nil), false)
+		Equal(SkiRules.Owns({}, false), false)
+		Equal(SkiRules.Owns(nil, nil), false, "profil absent")
+		True(SkiRules.Owns(nil, true), "don de debug")
+	end)
+
+	test("sol et plafond : piste 70 / 80, neige hors piste 55, hors neige 36", function()
+		local function cap(material: string?, difficulty: string?): number
+			return SkiRules.MaxSpeed(SkiRules.Surface({ material = material, slopeDifficulty = difficulty }))
+		end
+		Equal(cap("Snow", "Green"), 70)
+		Equal(cap("Snow", "Blue"), 70)
+		Equal(cap("Snow", "Red"), 80)
+		Equal(cap("SmoothPlastic", "Black"), 80, "la couleur du ruban suffit")
+		Equal(cap("Snow", nil), SKIS.MaxSpeedOffPiste)
+		Equal(cap("Glacier", nil), SKIS.MaxSpeedOffPiste)
+		Equal(cap("Snow", "Violet"), SKIS.MaxSpeedOffPiste, "couleur inconnue : hors piste")
+		Equal(cap("Cobblestone", nil), SKIS.FlatSpeed)
+		Equal(cap(nil, nil), SKIS.FlatSpeed)
+		Equal(SkiRules.Surface({ material = "Rock" }).snow, false)
+		True(SkiRules.Surface({ material = "Snow" }).snow)
+	end)
+
+	test("pente le long d'une direction : descente > 0, montée < 0, travers 0", function()
+		local normal = slopeNormal(0.3)
+		Near(SkiRules.GradeAlong(normal, 1, 0), 0.3, 1e-9)
+		Near(SkiRules.GradeAlong(normal, -1, 0), -0.3, 1e-9)
+		Near(SkiRules.GradeAlong(normal, 0, 1), 0, 1e-9)
+		Near(SkiRules.GradeAlong(normal, 2, 0), 0.3, 1e-9, "direction non unitaire")
+		Equal(SkiRules.GradeAlong(nil, 1, 0), 0, "en l'air")
+		Equal(SkiRules.GradeAlong(normal, 0, 0), 0, "sans direction")
+		Equal(SkiRules.GradeAlong(normal, 0 / 0, 1), 0, "NaN")
+	end)
+
+	test("vitesse visée : plat 36, croisière 55 à 15 %, maximum à 40 %, jamais au-delà du plafond", function()
+		Equal(SkiRules.TargetSpeed(0, 80, 1), 36)
+		Near(SkiRules.TargetSpeed(0.15, 80, 1), 55, 1e-9)
+		Near(SkiRules.TargetSpeed(0.40, 80, 1), 80, 1e-9)
+		Near(SkiRules.TargetSpeed(0.60, 80, 1), 80, 1e-9)
+		Near(SkiRules.TargetSpeed(0.40, 70, 1), 70, 1e-9, "bleue raide : 70")
+		Near(SkiRules.TargetSpeed(0.40, 55, 1), 55, 1e-9, "hors piste : 55")
+		Near(SkiRules.TargetSpeed(0, 80, 0.5), 18, 1e-9, "stick à moitié")
+		True(SkiRules.TargetSpeed(-0.2, 80, 1) < 36, "montée : plus lent")
+		Equal(SkiRules.TargetSpeed(0 / 0, 80, 1), 36, "pente NaN : plat")
+		for grade = -0.5, 1, 0.05 do
+			for _, cap in { 36, 55, 70, 80 } do
+				True(SkiRules.TargetSpeed(grade, cap, 1) <= cap, `pente {grade}, plafond {cap}`)
+			end
+		end
+	end)
+
+	test("glisse : la pente accélère, plafond jamais dépassé, plat à 36", function()
+		local start: SkiRules.GlideState = { speed = 0, headingX = 1, headingZ = 0 }
+		local red, redMax = glideFor(12, start, 1, 0, slopeNormal(0.32), 80)
+		True(red.speed > 55 and red.speed <= 80, `rouge : {red.speed}`)
+		True(redMax <= 80, "jamais au-delà de 80")
+		local black, blackMax = glideFor(12, start, 1, 0, slopeNormal(0.6), 80)
+		Near(black.speed, 80, 1e-6, "noire raide : 80")
+		True(blackMax <= 80)
+		local blue, blueMax = glideFor(12, start, 1, 0, slopeNormal(0.6), 70)
+		Near(blue.speed, 70, 1e-6, "bleue : 70 au plus")
+		True(blueMax <= 70)
+		local flat = glideFor(8, start, 1, 0, slopeNormal(0), 80)
+		Near(flat.speed, 36, 1e-6, "plat : 36")
+		-- La pente accélère plus que le plat.
+		local early = glideFor(1, start, 1, 0, slopeNormal(0.32), 80)
+		local earlyFlat = glideFor(1, start, 1, 0, slopeNormal(0), 80)
+		True(early.speed > earlyFlat.speed, "descente plus vive que le plat")
+		-- Plafond qui baisse (sortie de la rouge sur la verte) : on redescend sous le nouveau plafond tout de suite.
+		local slower = SkiRules.Step(
+			{ speed = 80, headingX = 1, headingZ = 0 },
+			{ moveX = 1, moveZ = 0, normal = slopeNormal(0.1), cap = 70, dt = DT }
+		)
+		True(slower.speed <= 70)
+	end)
+
+	test("glisse : stick relâché = chasse-neige jusqu'à l'arrêt ; stick opposé = freinage franc", function()
+		local state: SkiRules.GlideState = { speed = 45, headingX = 1, headingZ = 0 }
+		local glided = glideFor(45 / SKIS.GlideDecel + 0.1, state, 0, 0, slopeNormal(0.3), 80)
+		Equal(glided.speed, 0, "arrêt")
+		Equal(glided.headingX, 1, "direction gardée")
+		local braked = SkiRules.Step(state, { moveX = -1, moveZ = 0, normal = slopeNormal(0.3), cap = 80, dt = 0.1 })
+		Near(braked.speed, 45 - SKIS.BrakeDecel * 0.1, 1e-9)
+		Equal(braked.headingX, 1, "freiner ne fait pas demi-tour")
+		True(SKIS.BrakeDecel > SKIS.GlideDecel)
+		-- Presque arrêté : on pivote vers le stick (pas de freinage).
+		local pivot = SkiRules.Step(
+			{ speed = 2, headingX = 1, headingZ = 0 },
+			{ moveX = -1, moveZ = 0, normal = slopeNormal(0), cap = 80, dt = DT }
+		)
+		Near(pivot.headingX, -1, 1e-9)
+	end)
+
+	test("glisse : virage borné, plus lent à grande vitesse", function()
+		local fast = SkiRules.Step(
+			{ speed = 70, headingX = 1, headingZ = 0 },
+			{ moveX = 0, moveZ = 1, normal = slopeNormal(0.3), cap = 80, dt = 0.1 }
+		)
+		local turned = math.acos(math.clamp(fast.headingX, -1, 1))
+		Near(turned, SkiRules.TurnRate(70) * 0.1, 1e-6)
+		True(SkiRules.TurnRate(70) < SkiRules.TurnRate(10), "plus vif à basse vitesse")
+		Near(fast.headingX * fast.headingX + fast.headingZ * fast.headingZ, 1, 1e-9, "direction unitaire")
+	end)
+
+	test("glisse : entrées absurdes sans NaN ni vitesse négative", function()
+		local nan = 0 / 0
+		local out = SkiRules.Step(
+			{ speed = nan, headingX = nan, headingZ = 0 },
+			{ moveX = nan, moveZ = 1, normal = nil, cap = nan, dt = nan }
+		)
+		True(out.speed == out.speed and out.speed >= 0)
+		True(out.headingX == out.headingX and out.headingZ == out.headingZ)
+		local huge = SkiRules.Step(
+			{ speed = 1e9, headingX = 0, headingZ = 0 },
+			{ moveX = 1, moveZ = 0, normal = slopeNormal(0.5), cap = 80, dt = 10 }
+		)
+		True(huge.speed <= 80, "vitesse ramenée sous le plafond, pas de temps borné")
+	end)
+
+	test("amplitude de Humanoid:Move : vitesse / WalkSpeed du serveur, bornée 0..1", function()
+		Near(SkiRules.MoveScale(35, 70), 0.5, 1e-9)
+		Equal(SkiRules.MoveScale(90, 80), 1, "jamais au-delà de la WalkSpeed du serveur")
+		Equal(SkiRules.MoveScale(30, 0), 0, "personnage figé")
+		Equal(SkiRules.MoveScale(0 / 0, 70), 0)
+		Equal(SkiRules.MoveScale(-5, 70), 0)
+	end)
+
+	test("mode : neige -> skis (après le délai), hors neige -> à pied, montée raide -> épaule", function()
+		Equal(SkiRules.NextMode("Foot", modeInput({ owned = false })), "Foot", "sans skis")
+		Equal(SkiRules.NextMode("Skis", modeInput({ onFoot = false })), "Foot", "menu, dameuse, assis…")
+		Equal(SkiRules.NextMode("Foot", modeInput({ held = true })), "Foot", "skis plantés : invite d'abord")
+		Equal(SkiRules.NextMode("Foot", modeInput({ snowSeconds = SKIS.SnowEnterSeconds / 2 })), "Foot", "trop tôt")
+		Equal(SkiRules.NextMode("Foot", modeInput({ snowSeconds = SKIS.SnowEnterSeconds })), "Skis")
+		Equal(
+			SkiRules.NextMode("Skis", modeInput({ snowSeconds = 0, offSnowSeconds = SKIS.SnowLeaveSeconds / 2 })),
+			"Skis",
+			"petit trou : skis gardés"
+		)
+		Equal(
+			SkiRules.NextMode("Skis", modeInput({ snowSeconds = 0, offSnowSeconds = SKIS.SnowLeaveSeconds })),
+			"Foot",
+			"rue pavée : déchaussés"
+		)
+		Equal(
+			SkiRules.NextMode("Foot", modeInput({ snowSeconds = 0, offSnowSeconds = 0.01 })),
+			"Foot",
+			"hors neige à pied"
+		)
+		local steep = -(SKIS.CarryGradeOn + 0.05)
+		Equal(SkiRules.NextMode("Skis", modeInput({ grade = steep, speed = 2 })), "Carry", "montée raide, lent")
+		Equal(SkiRules.NextMode("Skis", modeInput({ grade = steep, speed = 30 })), "Skis", "élan : on glisse encore")
+		Equal(
+			SkiRules.NextMode("Skis", modeInput({ grade = steep, moving = false })),
+			"Skis",
+			"arrêté : skis gardés"
+		)
+		local between = -(SKIS.CarryGradeOff + SKIS.CarryGradeOn) / 2
+		Equal(SkiRules.NextMode("Carry", modeInput({ grade = between })), "Carry", "hystérésis")
+		Equal(
+			SkiRules.NextMode("Carry", modeInput({ grade = -SKIS.CarryGradeOff / 2 })),
+			"Skis",
+			"replat : rechaussés"
+		)
+		Equal(SkiRules.NextMode("Carry", modeInput({ grade = 0.2 })), "Skis", "descente")
+		Equal(
+			SkiRules.NextMode("Carry", modeInput({ snowSeconds = 0, offSnowSeconds = 1 })),
+			"Foot",
+			"hors neige : à pied (×2 du début de nouveau possible)"
+		)
+	end)
+
+	test("SkisWear : exactement une chaîne connue ; envoi des changements seulement", function()
+		True(SkiRules.IsValidWearRequest("Skis"))
+		True(SkiRules.IsValidWearRequest("Carry"))
+		True(SkiRules.IsValidWearRequest("Foot"))
+		Equal(SkiRules.IsValidWearRequest("Fly"), false)
+		Equal(SkiRules.IsValidWearRequest(1), false)
+		Equal(SkiRules.IsValidWearRequest(true), false)
+		Equal(SkiRules.IsValidWearRequest(), false)
+		Equal(SkiRules.IsValidWearRequest("Skis", 80), false, "aucune vitesse acceptée")
+		Equal(SkiRules.IsValidWearRequest(nil), false)
+		True(SkiRules.ShouldSend("Skis", "Foot", 0, SKIS.WearSendInterval))
+		Equal(SkiRules.ShouldSend("Skis", "Foot", 0, SKIS.WearSendInterval / 2), false, "trop tôt")
+		Equal(SkiRules.ShouldSend("Skis", "Skis", 0, 10), false, "pas de changement")
+	end)
+
+	test("Remotes et attributs : SkisWear (seau >= cadence du client), SkisGift serveur -> client", function()
+		local wear = Network.Remotes.SkisWear
+		Equal(wear.direction, "ToServer")
+		local limit = wear.rateLimit :: Network.RateLimit
+		True(limit.refillPerSecond >= 1 / SKIS.WearSendInterval, "un client honnête n'est jamais rejeté")
+		Equal(Network.Names.SkisWear, "SkisWear")
+		local gift = Network.Remotes.SkisGift
+		Equal(gift.direction, "ToClient")
+		Equal(gift.rateLimit, nil)
+		Equal(ClientContract.PlayerAttributes.SkisOwned, "SkisOwned")
+		Equal(ClientContract.PlayerAttributes.SkisMode, "SkisMode")
+	end)
+
+	test("contrôle de vitesse réelle : marge sur la WalkSpeed du serveur, téléportation, skis à 80", function()
+		local check = Movement.SpeedCheck
+		local window = check.WindowSeconds
+		Equal(SkiRules.SpeedVerdict(20 * window, window, 20), "Ok", "marche")
+		Equal(SkiRules.SpeedVerdict(80 * window, window, 80), "Ok", "skis au maximum")
+		Equal(SkiRules.SpeedVerdict(40 * window * 1.05, window, 40), "Ok", "×2 du début, petite marge")
+		Equal(SkiRules.SpeedVerdict(40 * window, window, 20), "Over", "deux fois la marche")
+		Equal(SkiRules.SpeedVerdict(check.TeleportStuds + 1, window, 20), "Jump", "téléportation du jeu")
+		Equal(SkiRules.SpeedVerdict(0 / 0, window, 20), "Ok", "mesure absurde ignorée")
+		Equal(SkiRules.SpeedVerdict(10, 0, 20), "Ok", "fenêtre vide")
+		True(check.TeleportStuds > SKIS.MaxSpeedSteep * window * check.Tolerance + check.SlackStuds)
+		True(check.Strikes >= 2, "une téléportation courte du jeu ne ramène personne")
+	end)
+end

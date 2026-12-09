@@ -151,6 +151,9 @@ local PlayerAttributes = table.freeze({
 	-- DEC-071 point 3 (lot U0-A, MovementService ; lecture : Controllers/SpeedController, bouton du HUD de l'ui-ux) :
 	EarlySpeedOn = "EarlySpeedOn", -- boolean : vitesse ×2 du début activée (état du serveur)
 	EarlySpeedAvailable = "EarlySpeedAvailable", -- boolean : ×2 du début encore disponible (outil pas débloqué)
+	-- Skis du joueur (DEC-089 point 3, DEC-090 ; Services/SkiService ; lecture : Controllers/SkiController, ui-ux) :
+	SkisOwned = "SkisOwned", -- boolean : skis d'Émile possédés (mission 2.3 réussie)
+	SkisMode = "SkisMode", -- string : "Foot" | "Skis" | "Carry" (état accepté par le serveur)
 	PartyLeftToday = "PartyLeftToday", -- number : secondes de Fête encore activables ce jour réel
 	-- DEC-068 « Coup de feu au guichet » (BoostService ; horloge du serveur, comparer à workspace:GetServerTimeNow()) :
 	RushEndsAt = "RushEndsAt", -- number : fin du Coup de feu (secondes UNIX serveur), 0 = inactif

@@ -162,6 +162,12 @@
 --   D:Invoke("StoryAck", id?, cible?)              -> accusé de cinématique par la VRAIE Remote CinematicSeen
 --                                                    (défaut "FirstGlow" : sans effet si la 1.3 n'est pas ouverte)
 --   D:Invoke("StoryReset", cible?)                 -> histoire vide, secondes ouvertes à 0 (Studio)
+-- Skis du joueur (DEC-089 point 3, DEC-090) :
+--   D:Invoke("Skis", on?, cible?)                  -> donne (on = true, défaut) ou retire le don de debug des skis
+--                                                    (en mémoire, Studio) ; un don rejoue la scène (Remote SkisGift).
+--                                                    Possession réelle : "StoryComplete", "Ch02M3"
+--   D:Invoke("SkisState", cible?)                  -> possession, mode, plafond, sol lu par le serveur, attributs,
+--                                                    WalkSpeed et anomalies du contrôle de vitesse
 -- Alpha, lot 1 (socle technique : schéma v8, cycle jour / nuit, verrou, Remotes de l'alpha) :
 --   D:Invoke("Alpha", cible?)                      -> champs v8 du profil (forme disque), taille JSON du profil
 --   D:Invoke("DayCycle")                           -> état du cycle (jour, phase, secondes restantes, heure), attributs
@@ -248,6 +254,8 @@ local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
 local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
+local MovementService = require(script.Parent.MovementService)
+local SkiService = require(script.Parent.SkiService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -385,6 +393,8 @@ COMMANDS.Help = function(): Reply
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
 			"StoryReset [cible]",
+			"Skis [on = true] [cible]  (don de debug des skis d'Émile, en mémoire ; rejoue la scène)",
+			"SkisState [cible]",
 			"Alpha [cible]",
 			"DayCycle",
 			"DayCycleSkip <secondes>",
@@ -542,6 +552,7 @@ COMMANDS.Anomalies = function(): Reply
 		signature = SignatureService.GetRefusals(),
 		signatureCarried = SignatureService.CarriedCount(),
 		signatureArrivalGuards = SignatureService.ArrivalGuardCount(), -- QA M4 : arrivées avec recharges posées
+		movement = MovementService.GetAnomalies(), -- lot des skis : contrôle de la vitesse réelle
 	}
 end
 
@@ -2355,6 +2366,37 @@ COMMANDS.StoryComplete = function(mission: unknown, target: unknown): Reply
 	reply.error = why
 	reply.before = before
 	return reply
+end
+
+-- Skis du joueur : don de debug (en mémoire, Studio) ; la possession réelle vient de la mission 2.3.
+COMMANDS.Skis = function(first: unknown, second: unknown): Reply
+	local on = true
+	local target = first
+	if typeof(first) == "boolean" then
+		on = first
+		target = second
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local ok = SkiService.GrantForDebug(player, on)
+	return { ok = ok, skis = SkiService.GetDebug(player) }
+end
+
+COMMANDS.SkisState = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	return {
+		ok = true,
+		skis = SkiService.GetDebug(player),
+		walkSpeed = if humanoid then humanoid.WalkSpeed else nil,
+		anomalies = MovementService.GetAnomalies(),
+	}
 end
 
 COMMANDS.StoryAck = function(id: unknown, target: unknown): Reply
