@@ -1,0 +1,30 @@
+{
+ "name": "MET_Boost_Hourglass",
+ "triangles": 1288,
+ "parts": {
+  "MET_Boost_Hourglass_Anchor": 8,
+  "MET_Boost_Hourglass_Glass": 288,
+  "MET_Boost_Hourglass_Gold": 608,
+  "MET_Boost_Hourglass_GoldLight": 144,
+  "MET_Boost_Hourglass_Sand_GoldLight": 240
+ },
+ "size_studio": [
+  1.84,
+  2.65,
+  1.84
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   1.31,
+   0.0
+  ],
+  "SandPivot": [
+   0.0,
+   1.31,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,47 @@
+{
+ "name": "MET_Vehicle_ShuttleVan",
+ "triangles": 2280,
+ "parts": {
+  "MET_Vehicle_ShuttleVan_Anchor": 8,
+  "MET_Vehicle_ShuttleVan_CarBlue": 112,
+  "MET_Vehicle_ShuttleVan_GlassDark": 144,
+  "MET_Vehicle_ShuttleVan_Iron": 964,
+  "MET_Vehicle_ShuttleVan_Light": 88,
+  "MET_Vehicle_ShuttleVan_Red": 108,
+  "MET_Vehicle_ShuttleVan_Rubber": 208,
+  "MET_Vehicle_ShuttleVan_Steel": 168,
+  "MET_Vehicle_ShuttleVan_Timber": 88,
+  "MET_Vehicle_ShuttleVan_White": 392
+ },
+ "size_studio": [
+  8.62,
+  10.93,
+  19.04
+ ],
+ "markers": {
+  "Door_1": [
+   5.1,
+   0.0,
+   -2.4
+  ],
+  "Lights_FL": [
+   -2.0,
+   3.8,
+   -9.3
+  ],
+  "Lights_FR": [
+   2.0,
+   3.8,
+   -9.3
+  ],
+  "Exhaust": [
+   -2.2,
+   1.25,
+   9.55
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

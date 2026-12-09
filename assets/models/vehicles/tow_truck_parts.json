@@ -1,0 +1,46 @@
+{
+ "name": "MET_Vehicle_TowTruck",
+ "triangles": 1736,
+ "parts": {
+  "MET_Vehicle_TowTruck_Amber": 176,
+  "MET_Vehicle_TowTruck_Anchor": 8,
+  "MET_Vehicle_TowTruck_GlassDark": 36,
+  "MET_Vehicle_TowTruck_Iron": 572,
+  "MET_Vehicle_TowTruck_Light": 88,
+  "MET_Vehicle_TowTruck_Red": 216,
+  "MET_Vehicle_TowTruck_Rubber": 208,
+  "MET_Vehicle_TowTruck_Steel": 184,
+  "MET_Vehicle_TowTruck_Yellow": 248
+ },
+ "size_studio": [
+  8.3,
+  9.58,
+  21.9
+ ],
+ "markers": {
+  "Door_1": [
+   5.0,
+   0.0,
+   -3.0
+  ],
+  "Lights_FL": [
+   -2.7,
+   3.9,
+   -9.95
+  ],
+  "Lights_FR": [
+   2.7,
+   3.9,
+   -9.95
+  ],
+  "Exhaust": [
+   -2.0,
+   1.6,
+   9.8
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}
