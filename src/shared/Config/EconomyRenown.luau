@@ -67,7 +67,7 @@ local EconomyRenown = {
 	Tiers = {
 		{
 			id = 0,
-			name = "Vestiges d'Émile",
+			name = "Vestiges de Steve",
 			opener = nil,
 			affluence = 1.000000,
 			quarterVisitorsPct = 0,
@@ -960,7 +960,7 @@ local EconomyRenown = {
 		{
 			n = 22,
 			kind = "Cosmetic",
-			name = "Sculpture de glace d'Émile",
+			name = "Sculpture de glace de Steve",
 			priceCents = 69_400_000_000,
 			tier = 8,
 			affluencePct = 0,
@@ -1125,7 +1125,7 @@ local EconomyRenown = {
 		{
 			n = 37,
 			kind = "Cosmetic",
-			name = "Tour de l'horloge d'Émile",
+			name = "Tour de l'horloge de Steve",
 			priceCents = 725_000_000_000,
 			tier = 8,
 			affluencePct = 0,
@@ -1367,7 +1367,7 @@ local EconomyRenown = {
 		{
 			n = 59,
 			kind = "Exception",
-			name = "Musée vivant d'Émile",
+			name = "Musée vivant de Steve",
 			priceCents = 6_400_000_000_000,
 			tier = 10,
 			affluencePct = 0,

@@ -50,7 +50,8 @@ local function lot1Nodes(): { any }
 end
 
 -- Anciens textes v1 qui ne doivent plus apparaître (noms retirés, règles changées).
-local V1_GONE_NAMES = { "Bouche-à-oreille", "La file d'Émile", "Banc de la file", "Neige d'altitude" }
+local V1_GONE_NAMES =
+	{ "Bouche-à-oreille", "La file d'Émile", "La file de Steve", "Banc de la file", "Neige d'altitude" }
 local V1_GONE_EFFECTS: { [string]: string } = {
 	ACC_03 = "+3 % d'arrivées",
 	ACC_SA = "Toutes les 12 min de station ouverte, un car de 8 skieurs arrive d'un coup",

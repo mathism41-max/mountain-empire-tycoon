@@ -372,8 +372,8 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 	HintFade = 0.4,
 	LightResumeSeconds = 1,
 	Shots = {
-		{ code = 1, from = 0, to = 8, title = "La station d'Emile", fov = 50, push = 1.5 },
-		{ code = 2, from = 8, to = 15, title = "Emile au boulon", fov = 45, push = 1.0 },
+		{ code = 1, from = 0, to = 8, title = "La station de Steve", fov = 50, push = 1.5 },
+		{ code = 2, from = 8, to = 15, title = "Steve au boulon", fov = 45, push = 1.0 },
 		{ code = 3, from = 15, to = 23, title = "Le banc", fov = 45, push = 1.0 },
 		{ code = 4, from = 23, to = 31, title = "Le levier", fov = 55, push = 0.8 },
 		{ code = 5, from = 31, to = 38, title = "A toi", fov = 50, push = 1.0 },
@@ -406,8 +406,8 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 			key = "Sub1",
 			at = 1.0,
 			out = 6.65,
-			fr = "Il y a 30 ans, Émile faisait vivre cette station.",
-			en = "Thirty years ago, Émile kept this resort alive.",
+			fr = "Il y a 30 ans, Steve faisait vivre cette station.",
+			en = "Thirty years ago, Steve kept this resort alive.",
 		},
 		{
 			key = "Sub2",

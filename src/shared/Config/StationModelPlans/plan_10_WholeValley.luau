@@ -85,7 +85,7 @@ return {
 		},
 		{
 			tier = 10,
-			name = "Le Pré d'Émile",
+			name = "Le Pré de Steve",
 			layout = "cluster",
 			houses = {
 				{ "Q10_1", 88, -382, 0, "Q10_B" },

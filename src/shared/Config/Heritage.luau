@@ -115,7 +115,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- bâtiments ; même emprise que le café (elle DEVIENT le café niv. 1 à cette place).
 		Buvette = {
 			id = "Buvette",
-			displayName = "Vieille buvette d'Émile",
+			displayName = "Vieille buvette de Steve",
 			role = "Buvette",
 			x = 60,
 			z = -70,
@@ -129,7 +129,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- Vieille clôture : décor, dans la zone des bâtiments (loin du Spawn et de l'arrivée de la piste conseillée).
 		Fence = {
 			id = "Fence",
-			displayName = "Clôture d'Émile",
+			displayName = "Clôture de Steve",
 			role = "Fence",
 			x = -60,
 			z = -20,
@@ -145,7 +145,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- réparées aux chapitres 2 et 3, DEC-049). Ligne aérienne : les pistes passent dessous.
 		OldChairlift = {
 			id = "OldChairlift",
-			displayName = "Vieux télésiège d'Émile",
+			displayName = "Vieux télésiège de Steve",
 			role = "Chairlift",
 			x = -125,
 			z = 140,
