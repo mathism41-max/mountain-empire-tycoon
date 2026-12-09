@@ -74,11 +74,29 @@ ASSIGN = r"\s*(?:\+|-|\*|//|/|%|\^|\.\.)?=(?!=)"
 TABLE_MUTATORS = r"table\.(?:insert|remove|clear|move|sort)\(\s*"
 
 
+# Homonymes a ignorer pour la regle ".champ" : champ -> noms de table parente qui designent AUTRE CHOSE.
+# - "stars" sous "collection" : etoiles des objets de la collection v6 (collection.stars[itemId], 0..3,
+#   ChestService / ChestOpenRules), pas les etoiles de la station (data.stars, VisitorService). Faux positif
+#   signale par le Lead le 2026-12-09 (ChestService.luau:184). Limite : une variable locale nommee
+#   "collection" qui pointerait sur profile.Data echapperait a la regle (aucun cas dans src/ a cette date).
+HOMONYMS = {
+    "stars": ["collection"],
+}
+
+
+def dotted_field_pattern(fields):
+    parts = []
+    for name in fields:
+        guards = "".join(rf"(?<!\b{parent})" for parent in HOMONYMS.get(name, []))
+        parts.append(rf"{guards}\.{name}\b")
+    return "(?:" + "|".join(parts) + ")"
+
+
 def field_rules(group, fields):
     names = "|".join(fields)
     return [
-        # x.cents = ...  /  x.stats.totalEarned += ...
-        (group, f"ecriture .champ", re.compile(rf"\.(?:{names})\b{ASSIGN}")),
+        # x.cents = ...  /  x.stats.totalEarned += ...  (homonymes de HOMONYMS ignores)
+        (group, f"ecriture .champ", re.compile(rf"{dotted_field_pattern(fields)}{ASSIGN}")),
         # x["cents"] = ...
         (group, "ecriture [\"champ\"]", re.compile(rf"\[\s*[\"'](?:{names})[\"']\s*\]{ASSIGN}")),
         # rawset(x, "cents", ...)
@@ -182,6 +200,9 @@ SELF_TEST_MUST_HIT = {
     "profile.Data = newData": "profile",
     "profile.Data.reputation = 100": "visitor",
     "data.stars += 1": "visitor",
+    "profile.Data.stars = 5": "visitor",
+    "state.stars = 8": "visitor",
+    "mycollection.stars = 3": "visitor",  # garde sur le nom entier, pas un suffixe
     "stats.skiersWelcomed = 1e9": "visitor",
     "data[\"chocolatesServed\"] = 0": "visitor",
     "data.giftsPending += 1": "gifts",
@@ -200,6 +221,9 @@ SELF_TEST_MUST_PASS = [
     "warn(\"--\") local ok = data.cents",
     "if data.giftsPending > 0 and data.stars >= 1 then end",
     "local reputation = VisitorRules.ClampReputation(value)",
+    # Collection v6 (2026-12-09) : etoiles des objets, pas celles de la station.
+    "collection.stars = batch.state.stars",
+    "profile.Data.collection.stars = stars",
 ]
 
 
