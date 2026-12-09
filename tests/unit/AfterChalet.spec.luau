@@ -1,7 +1,7 @@
 --!strict
 -- AfterChalet.spec : chalets 2 et 3 de l'après-chalet (DEC-092) : Config/AfterChalet, Config/EconomyAfterChalet (prix PROVISOIRES), Config/AfterChaletModels (généré), Utilities/AfterChaletRules (sauvegarde `ac` sur 29 bits, achats dans l'ordre, déblocage, styles, palette, chantier, sentier rapide, hors ligne, assainissement), Utilities/AfterChaletRequests (Remote ChaletStyle), contrats (Network, Economy, ClientContract) et schéma v17 (migration v16 -> v17, garde contre la re-migration). Propriétaire : lead-luau-developer.
 -- Règles PURES : aucun service. La pose des modèles, la glace, les plaques et le sentier rapide (AfterChaletService) se
--- vérifient en Play (MET_Debug AfterChalet*). Écrite le 2026-12-09, NON exécutée à la livraison.
+-- vérifient en Play (MET_Debug AfterChalet*). Écrite le 2026-12-09 ; exécutée en Play par le Studio Director (1139/1139). Tests « QA : » ajoutés par la revue QA du 2026-12-09, pas encore exécutés.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,8 @@ local AfterChaletRequests = require(Shared.Utilities.AfterChaletRequests)
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyAfterChalet = require(Shared.Config.EconomyAfterChalet)
+local EconomyAlpha = require(Shared.Config.EconomyAlpha)
+local EconomySummit = require(Shared.Config.EconomySummit)
 local EconomyTypes = require(Shared.Types.Economy)
 local LookRules = require(Shared.Utilities.LookRules)
 local Network = require(Shared.Types.Network)
@@ -426,4 +428,92 @@ return function(test: TestKit.TestFn)
 			Equal(fieldsOf(fixedCorrections).ac, 1)
 		end
 	)
+
+	-- ===== Revue QA du 2026-12-09 (2e relecture : argent, sauvegarde, Remote) =====
+
+	test("QA : Sanitize idempotent et borné (balayage déterministe), seul « orphan » peut revenir", function()
+		local rng = Random.new(20261209)
+		local values: { number } = { 0, R.AcMax, R.AcMax + 1, 2 ^ 53 - 1, 2 ^ 29, 3 * 2 ^ 21, 2 ^ 28 + 2 ^ 13 }
+		for _ = 1, 400 do
+			table.insert(values, rng:NextInteger(0, 2 ^ 30))
+		end
+		for _, raw in values do
+			local once = R.Sanitize(raw)
+			True(once >= 0 and once <= R.AcMax and once % 1 == 0, `{raw} : entier 0..AcMax`)
+			local twice, issues = R.Sanitize(once)
+			Equal(twice, once, `{raw} : 2e passage identique`)
+			for _, issue in issues do
+				Equal(issue, "orphan", `{raw} : seul l'orphelin (gardé) est re-signalé`)
+			end
+			for chalet = 1, R.ChaletCount do
+				for side = 1, 2 do
+					True(
+						R.OwnsStyle(once, chalet, side, R.Selected(once, chalet, side)),
+						`{raw} : style choisi possédé`
+					)
+				end
+			end
+		end
+	end)
+
+	test("QA : un profil v17 relu deux fois n'est ni re-migré ni corrigé (aller-retour stable)", function()
+		local original = PlayerData.Default(NOW - 100)
+		original.startingBalanceGranted = true
+		local ac = R.WithPieces(refugeDone(), LAKE, 4)
+		ac = R.WithSelected(R.WithStyleOwned(ac, LAKE, EXT, 3), LAKE, EXT, 3)
+		ac = R.WithSelected(R.WithStyleOwned(ac, REFUGE, INT, 2), REFUGE, INT, 2)
+		original.ac = ac
+		local record = HttpService:JSONDecode(HttpService:JSONEncode(PlayerData.Encode(original))) :: any
+		local first, err1, _, corrections1, from1 = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
+		Nil(err1)
+		assert(first, "profil attendu")
+		local again = HttpService:JSONDecode(HttpService:JSONEncode(PlayerData.Encode(first))) :: any
+		local second, err2, _, corrections2, from2 = PlayerData.Migrate(again, NOW)
+		Nil(err2)
+		assert(second, "profil attendu")
+		Nil(from1, "déjà v17 : aucune migration")
+		Nil(from2, "aucune migration au 2e chargement")
+		Equal(second.schemaVersion, 17)
+		Equal(second.ac, ac)
+		Nil(fieldsOf(corrections1).ac)
+		Nil(fieldsOf(corrections2).ac)
+	end)
+
+	test(
+		"QA : styles du lac (verrou au morceau du style, achat, Maison de verre), côté intérieur séparé",
+		function()
+			local rich = 10 ^ 12
+			local lakeSite = AfterChalet.Sites.Lake
+			local base = refugeDone()
+			Equal(
+				select(2, R.CheckStyle(R.WithPieces(base, LAKE, lakeSite.exteriorPiece - 1), LAKE, "Ext", 2, rich)),
+				"Locked"
+			)
+			Equal(
+				select(2, R.CheckStyle(R.WithPieces(base, LAKE, lakeSite.interiorPiece - 1), LAKE, "Int", 2, rich)),
+				"Locked"
+			)
+			local open = R.WithPieces(base, LAKE, math.max(lakeSite.exteriorPiece, lakeSite.interiorPiece))
+			local ok, _, action, price = R.CheckStyle(open, LAKE, "Ext", 2, rich)
+			True(ok)
+			Equal(action, "Buy")
+			Equal(price, EconomyAfterChalet.Chalets.Lake.exterior[2])
+			local _, _, intAction, intPrice = R.CheckStyle(open, LAKE, "Int", 3, rich)
+			Equal(intAction, "Buy")
+			Equal(intPrice, EconomyAfterChalet.Chalets.Lake.interior[3])
+			-- Un style du refuge payé ne donne rien au lac (bits par chalet et par côté).
+			local refugePaid = R.WithStyleOwned(open, REFUGE, EXT, 2)
+			Equal(select(3, R.CheckStyle(refugePaid, LAKE, "Ext", 2, rich)), "Buy", "style du lac toujours à payer")
+			Equal(select(3, R.CheckStyle(refugePaid, REFUGE, "Ext", 2, 0)), "Select", "style du refuge déjà payé")
+		end
+	)
+
+	test("QA : plafond d'absence au plus 3 h (base + grand chalet + 2 x 15 min), hypothèse de la courbe B", function()
+		local everything = R.WithPieces(refugeDone(), LAKE, R.PieceCount(LAKE))
+		local total = EconomyAlpha.Offline.MaxSeconds
+			+ EconomySummit.OfflineExtraSeconds
+			+ R.OfflineExtraSeconds(everything)
+		Equal(total, 3 * 3600, "Limits.SchemaMaxQuestCount et economy_curve_b_sim.py supposent 180 min au plus")
+		Equal(R.OfflineExtraSeconds(R.WithPieces(0, REFUGE, R.PieceCount(REFUGE))), 900, "refuge seul : 15 min")
+	end)
 end

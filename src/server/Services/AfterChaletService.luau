@@ -43,6 +43,7 @@ local AfterChaletModels = require(Shared.Config.AfterChaletModels)
 local AfterChaletRequests = require(Shared.Utilities.AfterChaletRequests)
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local ClientContract = require(Shared.Types.ClientContract)
+local EconomyAfterChalet = require(Shared.Config.EconomyAfterChalet)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -73,6 +74,8 @@ local RAY_LENGTH = 420
 local ROOT_LIFT = 3 -- studs : racine du personnage au-dessus du sol à l'arrivée du sentier rapide
 local SNOW_COLOR = Color3.fromRGB(244, 247, 251) -- #F4F7FB (neige de l'Art Bible)
 local PUFF_COUNT = 80
+-- Poteau du sentier rapide (refuge, lac, sommet) : nom du contrat de l'Art (Config/AfterChaletModels), une seule source.
+local TRAIL_POST_ASSET = AfterChaletModels.Refuge.trailPost or "MET_Chalet_TrailPost"
 
 type ChaletView = {
 	pieces: { [number]: Model }, -- morceau n -> Model posé
@@ -104,6 +107,9 @@ terrainParams.FilterType = Enum.RaycastFilterType.Include
 local assetCache: { [string]: Instance } = {}
 local warned: { [string]: boolean } = {}
 local mapsCache: { [string]: SurfaceAppearance } = {}
+-- QA 2026-12-09 : clé texturée introuvable mémorisée (sinon chaque pièce de chaque reconstruction reparcourait tout
+-- MET_Assets par GetDescendants ; les imports se font hors Play, MET_Assets ne change pas pendant une session).
+local mapsMissing: { [string]: boolean } = {}
 
 -- ===== Outils =====
 
@@ -303,6 +309,9 @@ local function mapsOf(key: string): SurfaceAppearance?
 	if cached and cached.Parent then
 		return cached
 	end
+	if mapsMissing[key] then
+		return nil
+	end
 	local root = ReplicatedStorage:FindFirstChild("MET_Assets")
 	if root == nil then
 		return nil
@@ -317,6 +326,7 @@ local function mapsOf(key: string): SurfaceAppearance?
 			end
 		end
 	end
+	mapsMissing[key] = true
 	return nil
 end
 
@@ -537,7 +547,7 @@ local function buildChalet(session: Session, chalet: number, ac: number)
 		end
 	end
 	-- Poteau du sentier rapide de ce chalet (au repère du morceau qui le porte).
-	local trailPost = models.trailPost or "MET_Chalet_TrailPost"
+	local trailPost = models.trailPost or TRAIL_POST_ASSET
 	if AfterChaletRules.Has(ac, chalet, site.trailPostPiece) then
 		local holder = view.pieces[site.trailPostMarkerPiece]
 		local cf = markerFrame(holder, frame, id, site.trailPostMarker)
@@ -559,7 +569,7 @@ local function buildSummitPost(session: Session, ac: number)
 		return
 	end
 	local cf = summitPostFrame(session)
-	local model = if cf then placeAsset("MET_Chalet_TrailPost", cf, "TrailPost_Summit", "poteau du sommet") else nil
+	local model = if cf then placeAsset(TRAIL_POST_ASSET, cf, "TrailPost_Summit", "poteau du sommet") else nil
 	if model then
 		model:SetAttribute("TrailPost", "Summit")
 		model.Parent = session.folder
@@ -1003,15 +1013,23 @@ function AfterChaletService.GetDebugState(player: Player): { [string]: any }
 		posts = table.concat(AfterChaletRules.Posts(ac), ","),
 		summitPost = if session then session.summitPost ~= nil else false,
 		offlineExtraSeconds = AfterChaletRules.OfflineExtraSeconds(ac),
-		provisionalPrices = true,
+		provisionalPrices = EconomyAfterChalet.Provisional,
 	}
 end
 
 -- Pose les `n` premiers morceaux de `chaletId` SANS débit (Studio) ; le Refuge est complété avant le Lac.
+-- Studio ET store de test ou en mémoire (PlayerDataService.CanResetProfile, comme VillageService) : jamais d'écriture
+-- de débogage dans le store de production, même quand Studio a l'accès aux API (revue QA du 2026-12-09).
 function AfterChaletService.SetPiecesForDebug(player: Player, chaletId: unknown, n: unknown): boolean
 	local data = profileData(player)
 	local chalet = AfterChaletRules.IndexOf(chaletId)
-	if not IS_STUDIO or data == nil or chalet == nil or typeof(n) ~= "number" then
+	if
+		not IS_STUDIO
+		or not PlayerDataService.CanResetProfile()
+		or data == nil
+		or chalet == nil
+		or typeof(n) ~= "number"
+	then
 		return false
 	end
 	local ac = data.ac
@@ -1025,10 +1043,10 @@ function AfterChaletService.SetPiecesForDebug(player: Player, chaletId: unknown,
 	return true
 end
 
--- Remet à zéro les chalets 2 et 3 SEULS (ac = 0 : morceaux, styles achetés et choisis).
+-- Remet à zéro les chalets 2 et 3 SEULS (ac = 0 : morceaux, styles achetés et choisis). Même garde que ci-dessus.
 function AfterChaletService.ResetForDebug(player: Player): boolean
 	local data = profileData(player)
-	if not IS_STUDIO or data == nil then
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil then
 		return false
 	end
 	setAc(player, data, 0)
