@@ -122,3 +122,21 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 
 - Rien n'est importé.
 - La liste des 5 secrets attend la relecture du narrative designer : si un secret change, le modèle peut changer aussi.
+
+## Résultat de l'import (Studio Director, 2026-12-10 00:05 heure de Mathis)
+Statut : **importé dans Studio** (MET_Sandbox, place version 432). Pas encore vérifié en jeu. Accord : « Oui pour animation et l'import dorénavant » (créateur).
+Kit du début, 9 modèles, tous approuvés par la modération :
+| Modèle | Asset | Taille mesurée (studs) |
+|---|---|---|
+| MET_Story_SteveKey | 109235792402303 | 3,54 × 0,25 × 1,00 (X +2 %, arrondi d'un objet plat mis à l'échelle sur 0,25) |
+| MET_Wake_StartTarp | 118818722174241 | 3,00 × 7,15 × 1,23 |
+| MET_Wake_StartTarp_Fallen | 74047416137341 | 3,37 × 0,63 × 2,19 |
+| MET_Wake_StationSign | 128465786565305 | 19,00 × 11,81 × 2,60 |
+| MET_Wake_SnowySteps | 102955800757205 | 6,60 × 4,17 × 6,20 |
+| MET_Secret_FreshSnowman | 106815558881019 | 4,06 × 4,91 × 3,58 |
+| MET_Secret_Calendar | 106614817927607 | 2,10 × 3,36 × 0,74 |
+| MET_Secret_PylonCarving | 82730447992812 | 1,80 × 2,80 × 0,40 |
+| MET_Animal_Chough | 110585507116552 | 5,79 × 1,79 × 2,99 |
+- FinishImport : nombres de MeshParts conformes, aucune clé de palette inconnue, aucun demi-tour retiré, liens de package coupés. Dossiers créés : `MET_Assets.Wake`, `Secrets`, `Story` (Animals existait).
+- Finitions (`tools/studio/FinishDebut_*.luau`, copies exactes des scripts de l'Art) : sorties `[MET]` : souvenir 1, réveil 4, secrets 3, oiseau 1 modèle(s) finis (repères, collisions, ampoules éteintes de l'enseigne).
+- Capture : `import-debut-studio-2026-12-10.jpg`. Aperçu supprimé, `MET_ImportStaging` vide.
