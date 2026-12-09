@@ -105,7 +105,7 @@ local FALLBACK: { [string]: string } = table.freeze({
 	-- DEC-085 : fin d'une session enchaînée ({count} pistes) ; réplique de Lina PROVISOIRE (texte : narrative-designer,
 	-- clé GroomerRules.LinaChainTextKey = "Groomer.LinaChain", à poser dans UI/Strings.Groomer par l'ui-ux).
 	DoneChain = "{count} pistes damées !",
-	LinaChain = "Lina : « Marmotte et moi, on enchaîne les pistes sans rentrer au garage. » (Enchaînement appris)",
+	LinaChain = "Lina : « Un secret de pilote : Marmotte et moi, on enchaîne les pistes sans rentrer au garage. Toi aussi, tu peux : une seule pression, et ta dameuse damera toutes les pistes de la nuit. Profite du ciel étoilé, je te laisse faire ! » Enchaînement appris.",
 })
 
 local GroomerController = {}

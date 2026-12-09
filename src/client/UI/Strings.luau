@@ -1005,9 +1005,9 @@ Strings.Groomer = deepFreeze({
 	NextSlope = "Prochaine sortie : la piste {color}",
 	AllGroomed = "Toutes tes pistes sont damées !",
 	-- DEC-085 (dameuse améliorable, UI/GroomerSheetRules) : fin d'une session enchaînée (GroomerController remplace
-	-- {count}), réplique de Lina quand elle apprend l'enchaînement (PROVISOIRE : texte définitif du narrative-designer).
+	-- {count}), réplique de Lina quand elle apprend l'enchaînement (texte du narrative-designer, chapitre 7 v1.1).
 	DoneChain = "{count} pistes damées !",
-	LinaChain = "Lina : « Pas besoin de rentrer au garage entre deux pistes : enchaîne-les ! » Enchaînement appris.",
+	LinaChain = "Lina : « Un secret de pilote : Marmotte et moi, on enchaîne les pistes sans rentrer au garage. Toi aussi, tu peux : une seule pression, et ta dameuse damera toutes les pistes de la nuit. Profite du ciel étoilé, je te laisse faire ! » Enchaînement appris.",
 	-- Écran de conduite : régulateur (voyant ● allumé / ○ prêt, jamais la couleur seule) et enchaînement.
 	CruiseOn = "● Régulateur",
 	CruiseOff = "○ Régulateur",
