@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Shared
 local Movement = require(Shared.Config.Movement)
 local SkiFeel = require(Shared.Config.SkiFeel)
 local SkiFeelRules = require(Shared.Utilities.SkiFeelRules)
+local SkiRules = require(Shared.Utilities.SkiRules)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Near = TestKit.Equal, TestKit.True, TestKit.Near
@@ -166,6 +167,66 @@ return function(test: TestKit.TestFn)
 		Equal(SkiFeelRules.JumpSpeed(0, G), 0)
 		Equal(SkiFeelRules.JumpSpeed(4, -1), 0)
 		Equal(SkiFeelRules.JumpSpeed(0 / 0, G), 0)
+	end)
+
+	-- Bug du Play du 2026-12-09 : SkiController passe `now - (-math.huge)` = +inf tant qu'aucun saut ni aucune réception
+	-- n'a eu lieu ; l'ancienne règle lisait +inf comme 0 -> porte fermée pour toujours (SkiFeelJumps = 0).
+	test("saut : premier saut possible (jamais sauté ni reçu = +inf), porte ouverte sur toute neige", function()
+		local never = -math.huge
+		local now = 1234.5
+		local first = jumpInput({ sinceJump = now - never, sinceLanding = now - never })
+		Equal(first.sinceJump, math.huge, "le contrôleur passe bien +inf")
+		Equal(SkiFeelRules.JumpBlock(first), "Open", "premier saut : porte ouverte")
+		True(SkiFeelRules.CanJump(first))
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceJump = math.huge, sinceLanding = 0 })), "Landing")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceJump = 0, sinceLanding = math.huge })), "Cooldown")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceJump = -math.huge })), "Cooldown", "-inf : fermé")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceLanding = 0 / 0 })), "Landing", "NaN : fermé par prudence")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceJump = "x" :: any })), "Cooldown", "non numérique : fermé")
+
+		-- onSnow tel que SkiController le calcule : sol lu par le rayon ET SkiRules.Surface(hit).snow.
+		local function onSnowFor(hit: SkiRules.GroundHit): boolean
+			return SkiRules.Surface(hit).snow
+		end
+		for _, difficulty in { "Green", "Blue", "Red", "Black" } do
+			local snow = onSnowFor({ material = "SmoothPlastic", slopeDifficulty = difficulty })
+			Equal(
+				SkiFeelRules.JumpBlock(jumpInput({ onSnow = snow, sinceJump = math.huge, sinceLanding = math.huge })),
+				"Open",
+				`piste {difficulty}`
+			)
+		end
+		for _, material in { "Snow", "Glacier" } do
+			local snow = onSnowFor({ material = material, slopeDifficulty = nil })
+			Equal(
+				SkiFeelRules.JumpBlock(jumpInput({ onSnow = snow, sinceJump = math.huge, sinceLanding = math.huge })),
+				"Open",
+				`hors-piste {material}`
+			)
+		end
+		for _, material in { "Rock", "Grass", "Concrete", "WoodPlanks" } do
+			local snow = onSnowFor({ material = material, slopeDifficulty = nil })
+			Equal(
+				SkiFeelRules.JumpBlock(jumpInput({ onSnow = snow, floorSnow = false, sinceJump = math.huge })),
+				"NoSnow",
+				`jamais hors neige : {material}`
+			)
+		end
+		-- Rayon qui manque le sol (bosse) mais personnage debout sur la neige (FloorMaterial) : saut permis.
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ onSnow = false, floorSnow = true })), "Open", "repli FloorMaterial")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ onSnow = false, floorSnow = nil })), "NoSnow")
+		True(SkiRules.SnowMaterials.Snow and SkiRules.SnowMaterials.Glacier, "matériaux de neige du repli")
+		Equal(SkiRules.SnowMaterials.Rock, nil)
+
+		-- Ordre des raisons (la première qui ferme la porte est publiée).
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ skiing = false, grounded = false, onSnow = false })), "NotSkiing")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ grounded = false, onSnow = false })), "Air")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ onSnow = false, sinceJump = 0 })), "NoSnow")
+		Equal(SkiFeelRules.JumpBlock(jumpInput({ sinceJump = 0, sinceLanding = 0 })), "Cooldown")
+
+		Equal(SkiFeel.Diag.JumpBlock, "SkiFeelJumpBlock")
+		Equal(SkiFeel.Diag.JumpPresses, "SkiFeelJumpPresses")
+		True(SkiFeel.JumpFixSeconds > 0 and SkiFeel.JumpFixSeconds < SkiFeel.JumpCooldown, "correction avant le délai")
 	end)
 
 	test("serveur : un saut normal passe, un envol bien plus haut est signalé", function()
