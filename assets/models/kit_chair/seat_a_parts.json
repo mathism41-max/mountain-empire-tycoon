@@ -3,12 +3,12 @@
  "triangles": 1640,
  "parts": {
   "MET_KitChair_Seat_A_Anchor": 8,
-  "MET_KitChair_Seat_A_Bar_CushionDark": 176,
   "MET_KitChair_Seat_A_Bar_Iron": 56,
+  "MET_KitChair_Seat_A_Bar_SeatDark": 176,
   "MET_KitChair_Seat_A_Bar_Steel": 276,
-  "MET_KitChair_Seat_A_Cushion": 352,
-  "MET_KitChair_Seat_A_CushionDark": 104,
   "MET_KitChair_Seat_A_Iron": 56,
+  "MET_KitChair_Seat_A_SeatDark": 104,
+  "MET_KitChair_Seat_A_SeatRed": 352,
   "MET_KitChair_Seat_A_Steel": 612
  },
  "size_studio": [

@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -730,7 +730,7 @@ Liste, ordre et couleurs de départ : `Config/Rarities` (source unique). Ce para
 
 | Objet `MET_KitChair_…` | Palier 3 / 2 / 1 (triangles) | Rôle |
 |---|---|---|
-| `Seat_A` (+ `_Look2`, `_Look1`) | 1 640 / 920 / 80 | siège 4 places de 7,6 studs : coussins rouges `Cushion` et noirs `CushionDark`, garde-corps `Bar` relevable ; banc de bois ; blocs |
+| `Seat_A` (+ `_Look2`, `_Look1`) | 1 640 / 920 / 80 | siège 4 places de 7,6 studs : coussins rouges `SeatRed` et noirs `SeatDark`, garde-corps `Bar` relevable ; banc de bois ; blocs |
 | `Pylon_A` (+ 2 paliers) | 1 572 / 468 / 68 | pylône tubulaire, 2 balanciers de 4 galets, échelle, passerelle, protection rouge unie (groupe `Pad`) |
 | `StationBottom_A` (+ 2 paliers) | 3 210 / 1 912 / 188 | gare aval 16 × 16 : poulie horizontale, charpente et piliers de pierre, portillons `Gates`, cabine du perchman `Cabin` |
 | `StationTop_A` (+ 2 paliers) | 1 956 / 936 / 140 | gare amont 12 × 12 : poulie de retour, même charpente, sans cabine |
@@ -738,4 +738,21 @@ Liste, ordre et couleurs de départ : `Config/Rarities` (source unique). Ce para
 - **Grille du télésiège** : câbles à ±5 studs (écart 10), à 20 studs sur les pylônes et à 9,7 studs dans les gares ; pince du siège 8,5 studs au-dessus de son repose-pieds (repère `Grip`, attribut `GripDrop`). −Z Roblox = haut de la ligne (convention de `TrackModels`) ; câble montant à +X. Ces valeurs **remplacent** celles du greybox (`cableOffset` 3,5, `stationCableHeight` 12) : proposition au Lead dans la fiche.
 - **Public côté aval** : pour les gares, la face vue par le public est +Z Roblox (l'inverse des bâtiments du village, qui regardent −Z) ; l'enseigne vierge est sous le pignon aval.
 - **Paliers** : mêmes emprises et mêmes repères aux 3 paliers ; palier 1 en `Block*` et `White` (DEC-077).
-- **Nouvelles clés** : `Cushion` #C8282E (Fabric), `CushionDark` #1E1F24 (Leather) ; `Screen` reprise du lot D.
+- **Nouvelles clés** : `SeatRed` #C8282E (Fabric), `SeatDark` #1E1F24 (Leather) (noms distincts de `Cushion`, crème, des intérieurs) ; `Screen` reprise du lot D.
+
+## 49. Kit de la forêt et des rochers, lot I (planches 135 et 54 ; DEC-084, DEC-088, 2026-12-09)
+20 objets `MET_KitForest_*` (4 935 triangles) : script `tools/blender/model_kit_forest.py` (formes tirées au hasard avec une graine fixe), fiche `docs/reports/import-kit-forest-2026-12-09.md`, planches `assets/models/kit_forest/kit_forest_sheet.png` et `kit_forest_lisiere.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objets `MET_KitForest_…` | Triangles | Rôle |
+|---|---|---|
+| `Rock_S_A/B/C`, `Rock_M_A/B/C`, `Rock_L_A/B/C` | 76 à 116 | rochers isolés à facettes, 3 tailles × 3 variantes (planche 54) |
+| `Rock_Cluster` | 454 | amas : un gros bloc et 7 éclats |
+| `Cliff_Straight_A/B`, `Cliff_Corner_A/B` | 178 à 264 | falaises de 16 studs bout à bout (bords plats à ±8, repères `End_L`, `End_R`), angles droits |
+| `Spur_A` | 118 | éperon de 14 studs (repère `Peak`) |
+| `Log_Fallen`, `Stump_Split` | 228, 204 | tronc couché enneigé, souche à racines (planche 135) |
+| `Bush_S/M/L` | 533 à 948 | buissons enneigés, sans collision (planche 135) |
+
+- **Style « plat » de la planche 54** : roche `RockFlat` #8C8C88 en **ombrage plat** (facettes visibles, aucun lissage), neige #F4F7FB (clé `Snow`) en calotte qui suit les facettes. Matière Rock de Roblox, aucune SurfaceAppearance.
+- **Falaises** : face sculptée vers +Z Roblox, dos plat contre le talus de Terrain (la falaise habille le relief, elle ne le remplace pas, §27).
+- **Réutilisation** : tourner et mettre à l'échelle (0,8 à 1,3) les 9 rochers pour en tirer des dizaines sans nouveau maillage (DEC-084).
+- **Nouvelles clés** : `RockFlat` #8C8C88 (Rock, ombrage plat), `EndGrain` #C99A62 (Wood), `Shrub` #2C4A33 (Grass) (distinct de `Leaf`, plante d'intérieur).

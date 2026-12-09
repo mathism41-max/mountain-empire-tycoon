@@ -1,0 +1,21 @@
+{
+ "name": "MET_KitForest_Log_Fallen",
+ "triangles": 228,
+ "parts": {
+  "MET_KitForest_Log_Fallen_Anchor": 8,
+  "MET_KitForest_Log_Fallen_Bark": 64,
+  "MET_KitForest_Log_Fallen_EndGrain": 72,
+  "MET_KitForest_Log_Fallen_Snow": 44,
+  "MET_KitForest_Log_Fallen_SnowShade": 40
+ },
+ "size_studio": [
+  8.95,
+  2.05,
+  2.79
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

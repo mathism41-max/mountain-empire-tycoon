@@ -1,0 +1,222 @@
+{
+ "MET_KitForest_Rock_S_A": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   3.12,
+   1.54,
+   2.61
+  ],
+  "kb": 25,
+  "role": "rocher isolé S, variante A (planche 54)"
+ },
+ "MET_KitForest_Rock_S_B": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   3.65,
+   1.21,
+   2.33
+  ],
+  "kb": 25,
+  "role": "rocher isolé S, variante B (planche 54)"
+ },
+ "MET_KitForest_Rock_S_C": {
+  "tris": 76,
+  "parts": 3,
+  "size": [
+   2.74,
+   1.86,
+   2.61
+  ],
+  "kb": 25,
+  "role": "rocher isolé S, variante C (planche 54)"
+ },
+ "MET_KitForest_Rock_M_A": {
+  "tris": 92,
+  "parts": 3,
+  "size": [
+   5.55,
+   2.81,
+   4.39
+  ],
+  "kb": 25,
+  "role": "rocher isolé M, variante A (planche 54)"
+ },
+ "MET_KitForest_Rock_M_B": {
+  "tris": 102,
+  "parts": 3,
+  "size": [
+   6.6,
+   2.37,
+   3.63
+  ],
+  "kb": 26,
+  "role": "rocher isolé M, variante B (planche 54)"
+ },
+ "MET_KitForest_Rock_M_C": {
+  "tris": 88,
+  "parts": 3,
+  "size": [
+   5.07,
+   3.22,
+   4.85
+  ],
+  "kb": 25,
+  "role": "rocher isolé M, variante C (planche 54)"
+ },
+ "MET_KitForest_Rock_L_A": {
+  "tris": 110,
+  "parts": 3,
+  "size": [
+   9.98,
+   5.14,
+   7.55
+  ],
+  "kb": 26,
+  "role": "rocher isolé L, variante A (planche 54)"
+ },
+ "MET_KitForest_Rock_L_B": {
+  "tris": 116,
+  "parts": 3,
+  "size": [
+   11.37,
+   4.09,
+   6.49
+  ],
+  "kb": 26,
+  "role": "rocher isolé L, variante B (planche 54)"
+ },
+ "MET_KitForest_Rock_L_C": {
+  "tris": 108,
+  "parts": 3,
+  "size": [
+   7.74,
+   6.09,
+   8.75
+  ],
+  "kb": 26,
+  "role": "rocher isolé L, variante C (planche 54)"
+ },
+ "MET_KitForest_Rock_Cluster": {
+  "tris": 454,
+  "parts": 3,
+  "size": [
+   9.79,
+   4.49,
+   7.87
+  ],
+  "kb": 41,
+  "role": "amas de rochers (planche 54)"
+ },
+ "MET_KitForest_Cliff_Straight_A": {
+  "tris": 182,
+  "parts": 3,
+  "size": [
+   16.22,
+   12.14,
+   7.07
+  ],
+  "kb": 29,
+  "role": "falaise droite de 16 studs, A (planche 54)"
+ },
+ "MET_KitForest_Cliff_Straight_B": {
+  "tris": 178,
+  "parts": 3,
+  "size": [
+   16.22,
+   11.99,
+   8.04
+  ],
+  "kb": 29,
+  "role": "falaise droite de 16 studs, B"
+ },
+ "MET_KitForest_Cliff_Corner_A": {
+  "tris": 264,
+  "parts": 3,
+  "size": [
+   16.23,
+   12.45,
+   16.21
+  ],
+  "kb": 32,
+  "role": "falaise d'angle, A (planche 54)"
+ },
+ "MET_KitForest_Cliff_Corner_B": {
+  "tris": 236,
+  "parts": 3,
+  "size": [
+   16.0,
+   11.71,
+   16.16
+  ],
+  "kb": 31,
+  "role": "falaise d'angle, B"
+ },
+ "MET_KitForest_Spur_A": {
+  "tris": 118,
+  "parts": 3,
+  "size": [
+   8.73,
+   14.2,
+   4.54
+  ],
+  "kb": 27,
+  "role": "éperon rocheux (planche 54)"
+ },
+ "MET_KitForest_Log_Fallen": {
+  "tris": 228,
+  "parts": 5,
+  "size": [
+   8.95,
+   2.05,
+   2.79
+  ],
+  "kb": 36,
+  "role": "tronc couché enneigé (planche 135)"
+ },
+ "MET_KitForest_Bush_S": {
+  "tris": 533,
+  "parts": 3,
+  "size": [
+   3.65,
+   1.7,
+   3.06
+  ],
+  "kb": 43,
+  "role": "petit buisson enneigé (planche 135)"
+ },
+ "MET_KitForest_Bush_M": {
+  "tris": 738,
+  "parts": 3,
+  "size": [
+   5.3,
+   2.44,
+   4.48
+  ],
+  "kb": 51,
+  "role": "buisson enneigé moyen"
+ },
+ "MET_KitForest_Bush_L": {
+  "tris": 948,
+  "parts": 3,
+  "size": [
+   6.09,
+   3.19,
+   7.13
+  ],
+  "kb": 59,
+  "role": "grand buisson enneigé"
+ },
+ "MET_KitForest_Stump_Split": {
+  "tris": 204,
+  "parts": 4,
+  "size": [
+   3.06,
+   2.3,
+   3.2
+  ],
+  "kb": 32,
+  "role": "souche à racines et éclat (planche 135)"
+ }
+}

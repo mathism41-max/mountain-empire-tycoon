@@ -18,7 +18,7 @@ Planches de contrôle : `assets/models/kit_chair/kit_chair_sheet.png` (objets é
 - Export : `assets/models/kit_chair/pylon_a.fbx` (81 Ko) → `MET_KitChair_Pylon_A`
 - Export : `assets/models/kit_chair/pylon_a_look2.fbx` (40 Ko) → `MET_KitChair_Pylon_A_Look2`
 - Export : `assets/models/kit_chair/pylon_a_look1.fbx` (23 Ko) → `MET_KitChair_Pylon_A_Look1`
-- Export : `assets/models/kit_chair/stationbottom_a.fbx` (164 Ko) → `MET_KitChair_StationBottom_A`
+- Export : `assets/models/kit_chair/stationbottom_a.fbx` (165 Ko) → `MET_KitChair_StationBottom_A`
 - Export : `assets/models/kit_chair/stationbottom_a_look2.fbx` (119 Ko) → `MET_KitChair_StationBottom_A_Look2`
 - Export : `assets/models/kit_chair/stationbottom_a_look1.fbx` (41 Ko) → `MET_KitChair_StationBottom_A_Look1`
 - Export : `assets/models/kit_chair/stationtop_a.fbx` (105 Ko) → `MET_KitChair_StationTop_A`
@@ -40,16 +40,16 @@ Planches de contrôle : `assets/models/kit_chair/kit_chair_sheet.png` (objets é
 | MeshPart | Triangles | Matière Roblox | Couleur | Texture |
 |---|---|---|---|---|
 | `MET_KitChair_Seat_A_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
-| `MET_KitChair_Seat_A_Bar_CushionDark` | 176 | Leather | #1E1F24 | — |
 | `MET_KitChair_Seat_A_Bar_Iron` | 56 | Metal | #2A2D33 | — |
+| `MET_KitChair_Seat_A_Bar_SeatDark` | 176 | Leather | #1E1F24 | — |
 | `MET_KitChair_Seat_A_Bar_Steel` | 276 | Metal | #8E959C | — |
-| `MET_KitChair_Seat_A_Cushion` | 352 | Fabric | #C8282E | — |
-| `MET_KitChair_Seat_A_CushionDark` | 104 | Leather | #1E1F24 | — |
 | `MET_KitChair_Seat_A_Iron` | 56 | Metal | #2A2D33 | — |
+| `MET_KitChair_Seat_A_SeatDark` | 104 | Leather | #1E1F24 | — |
+| `MET_KitChair_Seat_A_SeatRed` | 352 | Fabric | #C8282E | — |
 | `MET_KitChair_Seat_A_Steel` | 612 | Metal | #8E959C | — |
 
 Pièces nommées pour le code :
-- Siège 4 places, palier 3 (planches 06, 67) : cadre tubulaire d'acier coudé, 4 coussins rouges (`_Cushion`) à séparations et dossier noirs (`_CushionDark`), accoudoirs, pince sur le câble.
+- Siège 4 places, palier 3 (planches 06, 67) : cadre tubulaire d'acier coudé, 4 coussins rouges (`_SeatRed`) à séparations et dossier noirs (`_SeatDark`), accoudoirs, pince sur le câble.
 - **Pivot** au bas du siège (repose-pieds), centré ; **repère `Grip`** = point d'accroche sur le câble, 8,50 studs au-dessus (attribut `GripDrop`) : CFrame du siège = CFrame du point de câble × CFrame.new(0, −8,50, 0). Avant du siège = sens de la marche (−Z Roblox).
 - **Garde-corps** : groupe `Bar` (barre, bras, 4 repose-pieds) modélisé **abaissé** ; pour le relever, tourner les pièces `_Bar_` autour de l'axe X du repère `BarHinge`, de 0 à 100° (angle positif : la barre monte et passe au-dessus des têtes). Repères `Seat_1` à `Seat_4` : places des passagers (assis, regard vers l'avant).
 
@@ -540,7 +540,7 @@ Attributs posés sur le Model : `CableHeight` = 9.7, `CableOffset` = 5.0.
    - `FinishImport { name = "MET_KitChair_StationTop_A_Look2", folder = "KitChair", x = 17.36, y = 18.36, z = 14.6, parts = 9 }`
    - `FinishImport { name = "MET_KitChair_StationTop_A_Look1", folder = "KitChair", x = 14, y = 14.4, z = 13.2, parts = 5 }`
 3. Sélectionner le ou les Models, coller `tools/blender/finish_kit_chair_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
-4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `Cushion`, `CushionDark`, `Screen`, `Void` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
+4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `SeatRed`, `SeatDark`, `Screen`, `Void` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
 5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).
 
 ## Limites

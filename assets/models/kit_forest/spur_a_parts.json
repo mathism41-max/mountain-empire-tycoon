@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitForest_Spur_A",
+ "triangles": 118,
+ "parts": {
+  "MET_KitForest_Spur_A_Anchor": 8,
+  "MET_KitForest_Spur_A_RockFlat": 72,
+  "MET_KitForest_Spur_A_Snow": 38
+ },
+ "size_studio": [
+  8.73,
+  14.2,
+  4.54
+ ],
+ "markers": {
+  "Peak": [
+   0.9,
+   14.0,
+   0.2
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

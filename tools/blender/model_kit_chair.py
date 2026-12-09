@@ -44,8 +44,8 @@ SEAT_W = 7.6         # largeur du siege 4 places
 DECK = 1.0           # dessus du quai des gares
 
 KEYS = {
-    "Cushion": ("C8282E", "Fabric", 0.80, 0.0, False, "coussins rouges du siege 4 places (planche 06)"),
-    "CushionDark": ("1E1F24", "Leather", 0.60, 0.0, False, "dossier et separations noirs du siege (planche 06)"),
+    "SeatRed": ("C8282E", "Fabric", 0.80, 0.0, False, "coussins rouges du siege 4 places (planche 06)"),
+    "SeatDark": ("1E1F24", "Leather", 0.60, 0.0, False, "dossier et separations noirs du siege (planche 06)"),
     "Screen": ("4FA3D9", "Neon", 0.30, 0.0, False, "ecran des bornes des portillons (lueur bleue, comme le lot D)"),
     "Void": ("FF00FF", "SmoothPlastic", 1.0, 0.0, False, "piece de travail supprimee avant export (jamais exportee)"),
 }
@@ -114,15 +114,15 @@ def b_chair_3(a):
     hanger(a, "Steel")
     W = SEAT_W
     a.bx("Steel", (-W / 2, -1.0, 1.15), (W / 2, 1.0, 1.4))
-    a.bx("CushionDark", (-W / 2, -1.35, 1.4), (W / 2, -1.05, 4.0), bevel=0.06)
+    a.bx("SeatDark", (-W / 2, -1.35, 1.4), (W / 2, -1.05, 4.0), bevel=0.06)
     for x in PLACES:
-        a.bx("Cushion", (x - 0.86, -0.95, 1.4), (x + 0.86, 0.95, 1.85), bevel=0.1, smooth=True)
-        a.box("Cushion", (1.72, 0.3, 2.15), (x, -0.92, 2.95), rot=(R(-6), 0, 0), bevel=0.1, smooth=True)
+        a.bx("SeatRed", (x - 0.86, -0.95, 1.4), (x + 0.86, 0.95, 1.85), bevel=0.1, smooth=True)
+        a.box("SeatRed", (1.72, 0.3, 2.15), (x, -0.92, 2.95), rot=(R(-6), 0, 0), bevel=0.1, smooth=True)
     for x in (-1.9, 0.0, 1.9):
-        a.bx("CushionDark", (x - 0.06, -1.05, 1.4), (x + 0.06, 0.9, 1.9))
+        a.bx("SeatDark", (x - 0.06, -1.05, 1.4), (x + 0.06, 0.9, 1.9))
     for sx in (-1, 1):
         x = sx * (W / 2 + 0.05)
-        a.bx("CushionDark", (x - 0.12, -1.0, 1.4), (x + 0.12, 0.8, 2.6))
+        a.bx("SeatDark", (x - 0.12, -1.0, 1.4), (x + 0.12, 0.8, 2.6))
         tube(a, "Steel", [(x, -0.9, 2.7), (x, 0.8, 2.7)], 0.1)
     # garde-corps et repose-pieds (groupe Bar, pivot BarHinge, abaisse)
     g = a.group
@@ -135,12 +135,12 @@ def b_chair_3(a):
     tube(a, "Steel", [(-xs, 1.7, 2.9), (xs, 1.7, 2.9)], 0.12)
     for x in PLACES:
         tube(a, "Steel", [(x, 1.7, 2.9), (x, 1.8, 0.4)], 0.08, seg=6)
-        a.bx("CushionDark", (x - 0.75, 1.6, 0.0), (x + 0.75, 2.3, 0.28), bevel=0.04)
+        a.bx("SeatDark", (x - 0.75, 1.6, 0.0), (x + 0.75, 2.3, 0.28), bevel=0.04)
     a.group = g
     return dict(cols=None, markers=chair_markers((0.0, hy, hz)),
                 attrs={"GripDrop": GRIP, "BarOpenDeg": 100},
                 groups_doc=["Siège 4 places, palier 3 (planches 06, 67) : cadre tubulaire d'acier coudé, 4 coussins rouges "
-                            "(`_Cushion`) à séparations et dossier noirs (`_CushionDark`), accoudoirs, pince sur le câble.",
+                            "(`_SeatRed`) à séparations et dossier noirs (`_SeatDark`), accoudoirs, pince sur le câble.",
                             "**Pivot** au bas du siège (repose-pieds), centré ; **repère `Grip`** = point d'accroche sur le "
                             f"câble, {V.fr(GRIP)} studs au-dessus (attribut `GripDrop`) : CFrame du siège = CFrame du point "
                             f"de câble × CFrame.new(0, −{V.fr(GRIP)}, 0). Avant du siège = sens de la marche (−Z Roblox).",

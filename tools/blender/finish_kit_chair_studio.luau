@@ -41,8 +41,8 @@ local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	BlockLight = { color = "8A5A34", material = Enum.Material.SmoothPlastic },
 	BlockTimber = { color = "4A3020", material = Enum.Material.SmoothPlastic },
 	BlockStone = { color = "8C8C88", material = Enum.Material.SmoothPlastic },
-	Cushion = { color = "C8282E", material = Enum.Material.Fabric },
-	CushionDark = { color = "1E1F24", material = Enum.Material.Leather },
+	SeatRed = { color = "C8282E", material = Enum.Material.Fabric },
+	SeatDark = { color = "1E1F24", material = Enum.Material.Leather },
 	Screen = { color = "4FA3D9", material = Enum.Material.Neon },
 	Void = { color = "FF00FF", material = Enum.Material.SmoothPlastic },
 }

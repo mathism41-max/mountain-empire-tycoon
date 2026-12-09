@@ -101,8 +101,8 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | Planche | Objet | Statut | Ce qui existe | Ce qui manque |
 |---|---|---|---|---|
 | 19 | Sapins 3, 6, 10 m | faite | `MET_Tree_Fir_S/M/L`, sapins enneigés | — |
-| 135 | Forêt de sapins | partielle | sapins, souches, rochers | tronc couché, buissons enneigés |
-| 54 | Kit de rochers et falaises | partielle | 5 rochers, 2 falaises | reprise au style de la planche (« plus plat », texturé) |
+| 135 | Forêt de sapins | faite | sapins, souches, rochers ; lot I : `MET_KitForest_Log_Fallen`, `Bush_S/M/L`, `Stump_Split` (générés, non importés) | — |
+| 54 | Kit de rochers et falaises | faite | 5 rochers, 2 falaises (P3) ; lot I au style de la planche : 9 rochers `MET_KitForest_Rock_*`, amas, 2 falaises droites, 2 d'angle, éperon (générés, non importés) | falaises encore assez massives : à juger en Studio avec la matière Rock |
 | 136, 137b, 131c, 131d | Panorama, cascade gelée, sommets, Vallée Blanche | hors modélisation (repères de carte) | silhouette du massif, sommets lointains | cascade gelée (décor de la MàJ 3) |
 
 ### Histoire
@@ -140,7 +140,7 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 | 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | **fait** : 19 objets `MET_KitStreet_*`, 16 714 triangles (120 à 4 356), FBX relus |
 | 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | **fait** : 5 bâtiments (5 664 à 9 970 triangles) et 7 pièces nouvelles `MET_KitTown_*`, 43 388 triangles, FBX relus |
 | 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | **fait** : 12 objets `MET_KitChair_*` (sièges, pylônes, gares aval et amont, 3 paliers chacun), 13 090 triangles (68 à 3 210), FBX relus |
-| 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | à faire |
+| 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | **fait** : 20 objets `MET_KitForest_*` (9 rochers, amas, 4 falaises, éperon, tronc, 3 buissons, souche), 4 935 triangles (76 à 948), FBX relus |
 | 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
 | 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) ; avancé avant H à la demande du Studio Director | **fait** : 4 coffres et 7 objets de podium `MET_KitReward_*`, 12 005 triangles (148 à 2 774), FBX relus |
 | après le lancement | L et suivants | 02, 03, 72, 95 (véhicules), 23 (snowpark), 25 (parking), 26, 29, 113, 67b, 08, 07 (téléphérique, télécabine), 39, 41, 16, 83, 87, 88, 24, 127 (fêtes), 105, 106, 108, 110 (paliers des commerces) | MàJ 3 à 7 | à faire |

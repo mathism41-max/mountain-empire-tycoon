@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitForest_Cliff_Straight_B",
+ "triangles": 178,
+ "parts": {
+  "MET_KitForest_Cliff_Straight_B_Anchor": 8,
+  "MET_KitForest_Cliff_Straight_B_RockFlat": 84,
+  "MET_KitForest_Cliff_Straight_B_Snow": 86
+ },
+ "size_studio": [
+  16.22,
+  11.99,
+  8.04
+ ],
+ "markers": {
+  "End_L": [
+   -8.0,
+   0.0,
+   0.0
+  ],
+  "End_R": [
+   8.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

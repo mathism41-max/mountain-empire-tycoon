@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitForest_Rock_Cluster",
+ "triangles": 454,
+ "parts": {
+  "MET_KitForest_Rock_Cluster_Anchor": 8,
+  "MET_KitForest_Rock_Cluster_RockFlat": 302,
+  "MET_KitForest_Rock_Cluster_Snow": 144
+ },
+ "size_studio": [
+  9.79,
+  4.49,
+  7.87
+ ],
+ "markers": {},
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}
