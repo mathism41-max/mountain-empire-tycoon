@@ -57,6 +57,7 @@ local Signal = require(Shared.Utilities.Signal)
 local Story = require(Shared.Config.Story)
 local StoryFacts = require(Shared.Utilities.StoryFacts)
 local StoryRules = require(Shared.Utilities.StoryRules)
+local RenownRules = require(Shared.Utilities.RenownRules)
 local StoryTypes = require(Shared.Types.Story)
 
 local CinematicService = require(script.Parent.CinematicService)
@@ -162,8 +163,8 @@ local function complete(player: Player, profile: PlayerDataService.Profile, sess
 		pity = story.pity,
 		revenueCents = StoryRules.RecentRevenue(session.sum, session.filled),
 		openSeconds = data.stats.openSeconds,
-		customerEarned = data.stats.customerEarned,
-		bonusEarned = data.stats.bonusEarned,
+		customerEarned = RenownRules.EarnedCents(data, "customerEarned"),
+		bonusEarned = RenownRules.EarnedCents(data, "bonusEarned"),
 	})
 	local paid = false
 	if draw.money then
@@ -362,6 +363,8 @@ function StoryService.GetSnapshot(player: Player): { [string]: any }?
 	local data = profile.Data
 	local stats = data.stats
 	local revenue = StoryRules.RecentRevenue(session.sum, session.filled)
+	local customerEarned = RenownRules.EarnedCents(data, "customerEarned")
+	local bonusEarned = RenownRules.EarnedCents(data, "bonusEarned")
 	local input = inputOf(profile, session)
 	local facts = input.facts or {}
 	local skiers = facts.Skiers or 0
@@ -387,9 +390,9 @@ function StoryService.GetSnapshot(player: Player): { [string]: any }?
 		windowCents = session.sum,
 		recentRevenue = revenue,
 		recentRevenueText = Format.Money(revenue),
-		customerEarned = stats.customerEarned,
-		bonusEarned = stats.bonusEarned,
-		bonusCap = StoryRules.BonusCap(stats.customerEarned, stats.bonusEarned),
+		customerEarned = customerEarned,
+		bonusEarned = bonusEarned,
+		bonusCap = StoryRules.BonusCap(customerEarned, bonusEarned),
 	}
 end
 
