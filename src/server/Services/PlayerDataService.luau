@@ -39,7 +39,7 @@
 --                                                         -- stores (SerialService) suivent la MÊME règle
 --   PlayerDataService.CanResetProfile(): boolean          -- MET_Debug "ResetProfile" permis ? (Studio ET store
 --                                                         -- en mémoire ou suffixé Deployment.DevSuffix)
---   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
+--   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "collectionDropped" | "encodedSize" | "sanitized"
 --   PlayerDataService.GetReleaseStats(): { [string]: any } -- MessagingService : activé, sujet, compteurs (diagnostic)
 --   PlayerDataService.ResetAlphaForDebug(player): boolean  -- Studio : champs v8 (alpha) remis à neuf
 -- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
@@ -72,6 +72,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
 local Limits = require(Shared.Config.Limits)
 local AlphaSave = require(Shared.Utilities.AlphaSave)
+local CollectionSave = require(Shared.Utilities.CollectionSave)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
 local PlayerData = require(Shared.Types.PlayerData)
 local SessionRelease = require(Shared.Utilities.SessionRelease)
@@ -664,6 +665,15 @@ local function writeSnapshot(state: SessionState, release: boolean): boolean
 	end
 	if dropped > 0 then
 		recordAnomaly(profile.UserId, "stationDropped", `{dropped} objet(s) de station non codable(s) à la sauvegarde`)
+	end
+	-- QA security-chests-v19 m3 : entrées de la collection écartées par les plafonds du codage (0 en temps normal).
+	local collectionDropped = CollectionSave.EncodeDropped(data.collection :: any)
+	if collectionDropped > 0 then
+		recordAnomaly(
+			profile.UserId,
+			"collectionDropped",
+			`{collectionDropped} entrée(s) de la collection écartée(s) au codage (plafonds)`
+		)
 	end
 	checkEncodedSize(profile.UserId, { data = snapshot, session = newSessionLock(profile.SessionId, now) })
 

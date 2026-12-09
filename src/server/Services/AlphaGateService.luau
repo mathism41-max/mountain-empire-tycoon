@@ -25,6 +25,8 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 
+local RegionPolicyService = require(script.Parent.RegionPolicyService)
+
 -- Remotes encore sans service : schéma de chacune. Chaque lot (alpha) ou l'étape B2 (refonte) retire ici ce qu'il
 -- branche.
 local VALIDATORS: { [string]: (...unknown) -> boolean } = {}
@@ -42,8 +44,15 @@ local REFONTE_WIRED = #RefonteRequests.Names
 -- Branchées ailleurs (le service propriétaire enregistre son gestionnaire) : SpawnChoose -> SummitService (grand
 -- chalet, DEC-059 : "Base" et "Summit" ; "Chalet" refusé "Unavailable" tant que la cabane n'est pas branchée).
 -- DecorStore, DecorRestore -> TreehouseService (coffre de la cabane, lot V1-3 bis) ; SoloPlay, PublicJoin -> SoloService (V1-5).
-local WIRED_ELSEWHERE: { [string]: boolean } =
-	table.freeze({ SpawnChoose = true, DecorStore = true, DecorRestore = true, SoloPlay = true, PublicJoin = true })
+-- ChestOpenKind -> ChestService (collection v6 ; "Unavailable" tant que Features.Chests est éteint pour le joueur).
+local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
+	SpawnChoose = true,
+	DecorStore = true,
+	DecorRestore = true,
+	SoloPlay = true,
+	PublicJoin = true,
+	ChestOpenKind = true,
+})
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do
 	if not WIRED_ELSEWHERE[name] then
@@ -72,7 +81,16 @@ function AlphaGateService.Start()
 		if GATED[name] and Network.Remotes[name] ~= nil then
 			Net.OnServerEvent(name, validator, function(player: Player)
 				refusals[name] = (refusals[name] or 0) + 1
-				Net.FireClient(Network.Names.ActionResult, player, AlphaRequests.GatedReply(name))
+				local reply = AlphaRequests.GatedReply(name)
+				-- DEC-107 E : un achat de coffre en € est refusé "RegionRestricted" (PolicyService) AVANT toute autre
+				-- raison. Le service qui branchera ChestBuy (ChestService, G3) DOIT garder ce contrôle avant le débit.
+				if name == Network.Names.ChestBuy then
+					local allowed, refusal = RegionPolicyService.CheckPaidChest(player)
+					if not allowed then
+						reply.error = refusal :: any
+					end
+				end
+				Net.FireClient(Network.Names.ActionResult, player, reply)
 			end)
 		elseif not GATED[name] then
 			continue

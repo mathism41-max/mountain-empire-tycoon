@@ -1,5 +1,5 @@
 --!strict
--- CatalogOrder.spec : INSTANTANÉ de l'ordre figé du catalogue (Config/Catalog.Order, 113 places au 2026-12-09). La position de chaque identifiant est sauvegardée (bits de la collection, Utilities/CollectionSave) : échanger, retirer ou insérer une ligne ferait passer les possessions, étoiles, givrés, diamants et numéros de série d'un objet à un autre. Seul l'AJOUT À LA FIN est permis (relecture QA collection v6, M3 ; DEC-097 point 29). Propriétaire : lead-luau-developer.
+-- CatalogOrder.spec : INSTANTANÉ de l'ordre figé du catalogue (Config/Catalog.Order v7, 122 places, COFFRES_V7 §11.1 ; remplacé UNE SEULE FOIS le 2026-12-09, DEC-100 : profils d'avant la v23 convertis par Utilities/CatalogRemap). La position de chaque identifiant est sauvegardée (bits de la collection, Utilities/CollectionSave) : échanger, retirer ou insérer une ligne ferait passer les possessions, étoiles, givrés, diamants et numéros de série d'un objet à un autre. Seul l'AJOUT À LA FIN est permis (relecture QA collection v6, M3 ; DEC-097 point 29). Propriétaire : lead-luau-developer.
 -- Ajouter des objets : les écrire à la fin de ORDER, puis les ajouter à la fin de SNAPSHOT ci-dessous. Ne JAMAIS modifier
 -- une ligne existante de SNAPSHOT.
 
@@ -16,36 +16,40 @@ local SNAPSHOT: { string } = {
 	"PathLightLantern", "LightsGolden", "DeckchairPlaid", "ParasolStripe",
 	"FlagGold", "ArchLantern", "SkiRackPainted", "FirRibbon",
 	"RentalShutRed", "CafeAwnStripe", "RestoChalet", "InnGoldSign",
-	"PinFlake", "PinChamois", "PinChairlift", "PinEdelweiss",
 	"StickerPeak", "StickerGroomer", "StickerCocoa", "StickerHeart",
 	"EmoteWave", "EmoteThumb", "EmoteRubHands", "TitleSunday",
-	"TitleMarmot", "TitleCocoa", "PalMarmot", "PalMarmotBeanie",
-	"RideSledWood", "RideSledRed", "BeaniePompom", "BeanieNordic",
-	"BeanieEarflap", "ScarfStripe", "ScarfTartan", "MittensKnit",
-	"MittensLeather", "GogglesRetro", "GogglesAmber", "TrailFlakes",
-	"TrailBlueMist", "TrailStars", "DanceChamois", "DanceWaltz",
-	"DanceJig", "GadgetThermos", "GadgetShovel", "SnowmanSkier",
-	"SnowmanFamily", "BigFirWool", "PalOwlSnowy", "PalOwlLantern",
-	"RideBoardPine", "RideBoardCarved", "HatFur", "PackGuide",
-	"PackSnowshoe", "PackIceAxe", "SprayIce", "SprayStars",
+	"TitleMarmot", "TitleCocoa", "ImpactPof", "PotionLuckCocoa",
+	"PalMarmot", "PalMarmotBeanie", "RideSledWood", "RideSledRed",
+	"TrailFlakes", "TrailBlueMist", "TrailStars", "DanceChamois",
+	"DanceWaltz", "DanceJig", "GadgetThermos", "GadgetShovel",
+	"SnowmanSkier", "SnowmanFamily", "BigFirWool", "SignCarvedWood",
+	"AuraFrost", "PotionSpeed", "PalOwlSnowy", "PalOwlLantern",
+	"RideBoardPine", "RideBoardCarved", "SprayIce", "SprayStars",
 	"EmoteCocoa", "EmoteSnowman", "GadgetCamera", "GadgetCowbell",
 	"LauncherPine", "IglooLantern", "IglooForged", "BigFirLantern",
-	"PalFoxGold", "SkisGoldLeaf", "SkisIvoryGold", "StatueChamois",
-	"ClockAutomaton", "FirGoldStar", "Carousel", "CoatLoden",
-	"HatTyrol", "FireGolden", "FireGoldComet", "EmoteGoldRain",
-	"TitleKeeper", "GadgetSkyLantern", "HornGold", "LauncherGold",
+	"ChairWoodRetro", "ChairRed", "TBarFresco", "AuraFlurry",
+	"AuraHearth", "SnowmobFlames", "SkisAuroraPaint", "ImpactSnowman",
+	"RadioVintage", "PosterAdvert", "GearPogo", "PalFoxGold",
+	"SkisGoldLeaf", "SkisIvoryGold", "StatueChamois", "ClockAutomaton",
+	"FirGoldStar", "Carousel", "FireGolden", "FireGoldComet",
+	"EmoteGoldRain", "TitleKeeper", "GadgetSkyLantern", "HornGold",
+	"LauncherGold", "Groomer70s", "AuraPolarStar", "SnowmobChrome",
+	"ImpactAvalanche", "RideSledTrain", "GearGrapple", "SnowCannonGold",
 	"PalChamoisEmber", "RideDogSled", "Montgolfiere", "BrazierSummit",
-	"ForgeEmber", "SnowWheel", "CrownRockCrystal", "BootsEmber",
-	"LandEmber", "GadgetTorch", "GadgetCompass", "LauncherEmber",
-	"PalAuroraSpirit", "SnowmobileAurora", "AuroraSpire", "CapeAurora",
-	"GadgetAuroraWand", "LauncherAurora", "LtdNoelLauncher", "LtdNoelSleigh",
-	"LtdCarnivalMask", "LtdCarnivalFloat", "SecretLantern", "SecretSnowGlobe",
-	"SecretIceKey",
+	"ForgeEmber", "SnowWheel", "LandEmber", "GadgetTorch",
+	"GadgetCompass", "LauncherEmber", "GroomerGold", "AuraBlizzard",
+	"FrameEmberIce", "ImpactIceStatue", "GearParaglider", "PalAuroraSpirit",
+	"SnowmobileAurora", "AuroraSpire", "GadgetAuroraWand", "LauncherAurora",
+	"SkyAurora", "FrameAurora", "GearAuroraBoard", "LtdNoelLauncher",
+	"LtdNoelSleigh", "LtdCarnivalFloat", "LtdFrameEclipse", "SecretLantern",
+	"SecretSnowGlobe", "SecretIceKey",
+	-- 123 : DEC-107 C (objet Épique provisoire à la place de la radio dans les coffres ; la radio garde le 69).
+	"EpicPlaceholdV7",
 }
 
 return function(test: TestKit.TestFn)
 	test(
-		"ordre figé : les 113 premières places sont identiques à l'instantané (ajout à la fin seulement)",
+		"ordre figé : les 123 premières places sont identiques à l'instantané (ajout à la fin seulement)",
 		function()
 			True(#Catalog.Order >= #SNAPSHOT, `l'ordre a perdu des places : {#Catalog.Order} < {#SNAPSHOT}`)
 			for position, id in SNAPSHOT do

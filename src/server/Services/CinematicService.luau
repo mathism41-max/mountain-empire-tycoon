@@ -3,8 +3,9 @@
 --
 -- Garanties (docs/TechnicalArchitecture.md §8 decies) :
 -- - Seul service qui écrit profile.Data.cinematicsSeen (ajout synchrone d'une entrée, puis MarkDirty).
--- - CinematicSeen : seau de 2 jetons rechargé de 0,1 / s (Net + RateLimiter), un seul argument, identifiant de
---   Config/Cinematics.SeenIds (CinematicRules.IsSeenId). Déjà vue : rien n'est écrit. Plafond Limits.SchemaMaxCinematics.
+-- - CinematicSeen : seau de 2 jetons rechargé de 0,1 / s (Net + RateLimiter), identifiant de Config/Cinematics.SeenIds
+--   (CinematicRules.IsSeenId), plus un 2e argument facultatif (DEC-107 G : "Finished" | "Skipped" | "Off", transmis
+--   à TelemetryService pour la mesure seulement). Déjà vue : rien n'est écrit. Plafond Limits.SchemaMaxCinematics.
 -- - AUCUN effet sur la simulation, l'économie, la construction ou les objectifs : seul le client lit cet indicateur
 --   (premier lancement : arrivée longue ; ensuite : arrivée courte). Un client qui ment ne gagne rien : il choisit
 --   seulement quelle cinématique il voit.
@@ -30,9 +31,11 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 local ATTR = ClientContract.PlayerAttributes
 
@@ -52,15 +55,20 @@ local function countOf(set: { [string]: number }): number
 	return count
 end
 
--- Validation Net (sous pcall) : exactement un argument, identifiant déclaré.
+-- Validation Net (sous pcall) : identifiant déclaré, puis AU PLUS un 2e argument (DEC-107 G / K) : façon de finir
+-- "Finished" | "Skipped" | "Off" (Utilities/FunnelRules.Ending). Rien d'autre.
 local function validateSeen(id: unknown, ...: unknown): boolean
-	if select("#", ...) > 0 then
+	local extra = select("#", ...)
+	if extra > 1 then
+		return false
+	end
+	if extra == 1 and FunnelRules.Ending((...)) == nil then
 		return false
 	end
 	return CinematicRules.IsSeenId(id)
 end
 
-local function onSeen(player: Player, id: unknown)
+local function onSeen(player: Player, id: unknown, ending: unknown)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or not CinematicRules.IsSeenId(id) then
 		return
@@ -73,6 +81,8 @@ local function onSeen(player: Player, id: unknown)
 		PlayerDataService.MarkDirty(player)
 	end
 	CinematicService.SeenReceived:Fire(player, key)
+	-- DEC-107 G : mesure seulement (entonnoir d'arrivée, part des joueurs qui passent la cinématique).
+	TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)

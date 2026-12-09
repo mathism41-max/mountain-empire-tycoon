@@ -15,6 +15,7 @@ export type Validator = (...unknown) -> boolean
 
 local MAX_SLOTS = 8 -- bits du champ shop.bought (LiveSave)
 local MAX_PAGES = 30 -- bits du champ shop.album (LiveSave)
+local MAX_BATCH = Chest.MaxOpenBatch -- coffres ouverts d'un coup au plus (constante unique, QA m5)
 
 local function count(...: unknown): number
 	return select("#", ...)
@@ -25,9 +26,14 @@ local VALIDATORS: { [string]: Validator } = {
 	ChestBuy = function(...: unknown): boolean
 		return count(...) == 1 and Guard.OneOf((...), Chest.ChestKinds)
 	end,
-	-- (kind) ouvrir un coffre gagné de ce genre (stock : serveur).
+	-- (kind, count?) ouvrir 1 à 10 coffres gagnés de ce genre (stock : serveur ; count absent = 1).
 	ChestOpenKind = function(...: unknown): boolean
-		return count(...) == 1 and Guard.OneOf((...), Chest.ChestKinds)
+		local n = count(...)
+		local kind, amount = ...
+		if n == 1 then
+			return Guard.OneOf(kind, Chest.ChestKinds)
+		end
+		return n == 2 and Guard.OneOf(kind, Chest.ChestKinds) and Guard.Integer(amount, 1, MAX_BATCH)
 	end,
 	-- (slot entier 1..8). Objet et prix : vitrine du serveur.
 	ShopBuy = function(...: unknown): boolean

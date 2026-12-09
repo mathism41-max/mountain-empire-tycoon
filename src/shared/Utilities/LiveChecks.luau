@@ -94,10 +94,12 @@ local function checkItem(entry: any, secret: boolean, problems: { string })
 	elseif entry.slot ~= nil then
 		table.insert(problems, `{label} : emplacement sur un objet non posé`)
 	end
-	-- Objet du sac / objet porté.
-	if entry.category == "Gadget" then
+	-- Objet du sac (v7 : Gadget, Gear, Potion) / objet porté. Une potion est toujours « Consumable », et seule une potion.
+	if Chest.BagCategories[entry.category] then
 		if not Chest.UseKinds[entry.use] or entry.equip ~= nil then
-			table.insert(problems, `{label} : objet à utiliser sans usage (Instant ou Hold)`)
+			table.insert(problems, `{label} : objet du sac sans usage (Instant, Hold ou Consumable)`)
+		elseif (entry.use == "Consumable") ~= (entry.category == "Potion") then
+			table.insert(problems, `{label} : « Consumable » réservé aux potions`)
 		end
 	elseif placedItem then
 		if entry.use ~= nil or entry.equip ~= nil then
@@ -110,6 +112,13 @@ local function checkItem(entry: any, secret: boolean, problems: { string })
 	-- aucune, sauf les exceptions du point 15 au palier 0.
 	local capability = entry.capability
 	local inChests = SPEC[entry.rarity].inChests and not secret
+	-- v7 : impacts « purement visuels » (créateur, 16:35 UTC) : jamais de capacité, à toute rareté.
+	if Chest.NoCapabilityCategories[entry.category] then
+		if capability ~= nil then
+			table.insert(problems, `{label} : un impact n'a pas de capacité (visuel seulement)`)
+		end
+		return
+	end
 	if capability == nil then
 		if rank >= EPIC_RANK or not inChests then
 			table.insert(problems, `{label} : capacité obligatoire (point 20)`)
@@ -128,8 +137,18 @@ local function checkItem(entry: any, secret: boolean, problems: { string })
 		if capability.tier ~= rank - 2 then
 			table.insert(problems, `{label} : palier {capability.tier} au lieu de {rank - 2} (point 20)`)
 		end
-	elseif capability.tier ~= 0 or not Chest.Tier0Kinds[capability.kind] then
-		table.insert(problems, `{label} : Commun ou Rare avec capacité hors des exceptions du point 15`)
+	elseif
+		capability.tier ~= 0
+		or not (
+			Chest.Tier0Kinds[capability.kind]
+			or (entry.category == "Potion" and Chest.PotionTier0Kinds[capability.kind])
+		)
+	then
+		table.insert(problems, `{label} : Commun ou Rare avec capacité hors des exceptions du point 15 et des potions`)
+	end
+	-- DEC-101 : les capacités d'argent (radio, affiche) ne sont que celles de la liste fermée Chest.MoneyKinds.
+	if Chest.MoneyKinds[capability.kind] and entry.id ~= "RadioVintage" and entry.id ~= "PosterAdvert" then
+		table.insert(problems, `{label} : capacité d'argent réservée à la radio et à l'affiche (DEC-101)`)
 	end
 	for _, field in { "speedPct", "effectPct", "range", "cooldown", "duration", "count" } do
 		if not isAmount(capability[field], MAX_CAPABILITY_AMOUNT) then
@@ -164,7 +183,9 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	local problems: { string } = {}
 	local seenIds: { [string]: boolean } = {}
 	local counts: { [string]: number } = {}
-	local function visit(entry: any, secret: boolean)
+	-- `reward` (DEC-107 C) : récompense de progression (Catalog.Rewards), contrôlée comme un objet de coffre de sa rareté
+	-- mais jamais comptée dans ItemsPerRarity (elle n'est pas tirable) et jamais présente dans Items.
+	local function visit(entry: any, secret: boolean, reward: boolean?)
 		if not AlphaSave.IsCatalogId(entry.id) or seenIds[entry.id] then
 			table.insert(problems, `Items : objet invalide ou en double ({tostring(entry.id)})`)
 			return
@@ -173,7 +194,7 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 		if k.Index[entry.id] == nil then
 			table.insert(problems, `{entry.id} : absent de l'ordre figé (Config/Catalog.Order)`)
 		end
-		if not secret and RANK[entry.rarity] ~= nil then
+		if not secret and not reward and RANK[entry.rarity] ~= nil then
 			counts[entry.rarity] = (counts[entry.rarity] or 0) + 1
 		end
 		checkItem(entry, secret, problems)
@@ -183,6 +204,9 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	end
 	for _, entry in k.Secrets do
 		visit(entry, true)
+	end
+	for _, entry in k.Rewards or {} do
+		visit(entry, false, true)
 	end
 	if #k.Secrets ~= 3 then
 		table.insert(problems, `Secrets : {#k.Secrets} objets au lieu de 3 (§17.9)`)
@@ -202,6 +226,22 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	end
 	if #k.Order > Limits.SchemaMaxCatalog then
 		table.insert(problems, `Order : {#k.Order} places, format limité à {Limits.SchemaMaxCatalog}`)
+	end
+	-- Relecture QA m7 : chaque objet qui peut devenir diamant givré doit tenir dans le format (SchemaMaxDiamonds).
+	local diamondRank = RANK[c.Surprises and c.Surprises.DiamondMinRarity or ""]
+	if diamondRank ~= nil then
+		local eligible = 0
+		for _, entry in c.Items do
+			if (RANK[entry.rarity] or 0) >= diamondRank then
+				eligible += 1
+			end
+		end
+		if eligible > Limits.SchemaMaxDiamonds then
+			table.insert(
+				problems,
+				`Diamants : {eligible} objets peuvent devenir diamant, format limité à {Limits.SchemaMaxDiamonds}`
+			)
+		end
 	end
 	return problems
 end
@@ -293,6 +333,23 @@ function LiveChecks.Chests(config: any?): { string }
 		or RANK[surprises.DiamondMinRarity] == nil
 		or not isInt(surprises.DiamondOwnedShards, 1, Limits.SchemaMaxShards)
 		or not isInt(surprises.StarMax, 1, 3)
+		-- v7 (COFFRES_V7 §4, §5.1) : aurore, chocolat, plafond des variantes, charges des potions.
+		or not isInt(surprises.AuroraMinutes, 1, 60)
+		or not isInt(surprises.AuroraRechargeMinutes, 1, 10_080)
+		or not isInt(surprises.AuroraServerCalmMinutes, 0, 1_440)
+		or typeof(surprises.AuroraFrostMult) ~= "number"
+		or surprises.AuroraFrostMult < 1
+		or typeof(surprises.AuroraDiamondMult) ~= "number"
+		or surprises.AuroraDiamondMult < 1
+		or typeof(surprises.GlobeFrostMult) ~= "number"
+		or surprises.GlobeFrostMult < 1
+		or not isInt(surprises.CocoaPct, 0, 100)
+		or not isInt(surprises.CocoaMinutes, 1, 60)
+		or not isInt(surprises.CocoaMaxCups, 1, 4)
+		or typeof(surprises.VariantLuckCap) ~= "number"
+		or surprises.VariantLuckCap < 1
+		or surprises.VariantLuckCap > 3
+		or not isInt(surprises.PotionStackMax, 1, 15)
 	then
 		table.insert(problems, "Surprises : valeurs invalides (givré, diamant, étoiles)")
 	else
@@ -351,12 +408,18 @@ function LiveChecks.Shop(config: any?): { string }
 			table.insert(problems, `Prices : {rarity} jamais en vitrine (Config/Rarities)`)
 		end
 	end
-	local offers = 0
+	-- v7 (COFFRES_V7 §6) : chaque emplacement porte au moins une rareté ; une offre porte UNE rareté, au plus une offre
+	-- par rareté.
+	local offerRarities: { [string]: boolean } = {}
 	for index, slot in s.Slots do
-		if slot.offer then
-			offers += 1
-		elseif #slot.rarities == 0 then
+		if #slot.rarities == 0 then
 			table.insert(problems, `Slots[{index}] : aucune rareté`)
+		elseif slot.offer then
+			local rarity = slot.rarities[1]
+			if #slot.rarities ~= 1 or offerRarities[rarity] then
+				table.insert(problems, `Slots[{index}] : une offre porte une seule rareté, une offre par rareté`)
+			end
+			offerRarities[rarity] = true
 		end
 		for _, rarity in slot.rarities do
 			if s.Prices[rarity] == nil then
@@ -364,26 +427,11 @@ function LiveChecks.Shop(config: any?): { string }
 			end
 		end
 	end
-	if offers > 1 then
-		table.insert(problems, "Slots : une seule offre du jour")
-	end
-	if s.Prices[s.OfferRarity] == nil or s.Prices[s.SundayOfferRarity] == nil then
-		table.insert(problems, "Offre du jour : rareté sans prix")
-	end
 	if not isInt(s.OfferDiscountPercent, 0, 90) then
 		table.insert(problems, "OfferDiscountPercent hors 0..90")
 	end
 	if not isInt(s.RotationMaxDays, 1, 366) then
 		table.insert(problems, "RotationMaxDays invalide")
-	end
-	-- DEC-096 : jours de l'offre Mythique (0..6, sans doublon).
-	local weekdaySeen: { [number]: boolean } = {}
-	for _, weekday in s.MythicOfferWeekdays do
-		if not isInt(weekday, 0, 6) or weekdaySeen[weekday] then
-			table.insert(problems, "MythicOfferWeekdays : jours 0..6 sans doublon")
-		else
-			weekdaySeen[weekday] = true
-		end
 	end
 	if not Chest.ChestKinds[s.OpensWith] then
 		table.insert(problems, "OpensWith : genre de coffre inconnu")

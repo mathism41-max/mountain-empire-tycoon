@@ -41,6 +41,7 @@ export type CreditReason =
 	| "Quest"
 	| "Vip"
 	| "Race"
+	| "Tip" -- v7 (COFFRES_V7 §8) : pourboire du visiteur touché par une boule de neige ; prime (BonusCap), TipService
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
@@ -149,6 +150,7 @@ local CREDIT_REASONS: { [string]: boolean } = table.freeze({
 	Quest = true,
 	Vip = true,
 	Race = true,
+	Tip = true,
 })
 local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Slope = true,

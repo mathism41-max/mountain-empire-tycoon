@@ -572,7 +572,8 @@ local function finish(playback: Playback, skipped: boolean)
 	lastEndedAt = os.clock()
 	local seenId = playback.timeline.seenId
 	if seenId and playback.info.first then
-		Net.FireServer(Network.Names.CinematicSeen, seenId)
+		-- DEC-107 G / K : façon de finir (mesure seulement, TelemetryService).
+		Net.FireServer(Network.Names.CinematicSeen, seenId, if skipped then "Skipped" else "Finished")
 	end
 	local info = table.clone(playback.info)
 	info.skipped = skipped
@@ -784,7 +785,8 @@ local function finishSequence(playback: SequencePlayback, skipped: boolean)
 	lastEndedAt = os.clock()
 	local seenId = playback.sequence.seenId
 	if seenId and (playback.info.first or playback.markSeen) then
-		Net.FireServer(Network.Names.CinematicSeen, seenId)
+		-- DEC-107 G / K : façon de finir (mesure seulement, TelemetryService).
+		Net.FireServer(Network.Names.CinematicSeen, seenId, if skipped then "Skipped" else "Finished")
 	end
 	if skipped then
 		SequencePlayer.FadeBack()
@@ -977,7 +979,7 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 			local sequence = CinematicShots.Sequences[kind]
 			local seenId = if sequence then sequence.seenId else nil
 			if markSeen and seenId then
-				Net.FireServer(Network.Names.CinematicSeen, seenId)
+				Net.FireServer(Network.Names.CinematicSeen, seenId, "Off")
 			end
 		else
 			local before = startedCount
@@ -1137,7 +1139,7 @@ local function playFirstArrival(refs: ValleyRefs, planId: string?, short: boolea
 	if planId == nil then
 		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
 		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
-		Net.FireServer(Network.Names.CinematicSeen, "Arrival")
+		Net.FireServer(Network.Names.CinematicSeen, "Arrival", "Off")
 		playDisabled("Opening")
 		ArrivalScreen.HideCover()
 		return
