@@ -230,7 +230,9 @@ Règle : une réplique de Léa est une **bulle au-dessus d'elle** (comme Marcel 
 
 ---
 
-## 4. Ce qui change dans le chapitre 1 (propositions ; `CHAPITRE_01_HERITAGE.md` sera réécrit en v2 après validation)
+## 4. Ce qui change dans le chapitre 1 (propositions)
+
+> **2026-12-09** : ces changements sont intégrés dans `CHAPITRE_01_HERITAGE.md` **v2.0** (avec DEC-098). Pour le chapitre 1, c'est ce document-là qui fait foi désormais ; ce §4 reste pour l'historique des choix.
 
 ### 4.1 Nouveau découpage des missions
 | Mission | Temps (étude, parcours conseillé) | Étapes (boutons de l'étude §4.3) | Fin, et trouvaille d'Émile |
