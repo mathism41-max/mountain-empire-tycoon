@@ -50,7 +50,9 @@ local cursor: EveningRules.Cursor? = nil
 local current: EveningRules.EveningKind? = nil
 local currentCycle = -1
 local forced: EveningRules.EveningKind? = nil -- MET_Debug « Evening » (Studio) : soir imposé
-local counted: { [Player]: number } = {} -- dernier cycle violet compté par joueur (session)
+-- Dernier cycle violet compté, par UserId, GARDÉ après la sortie du joueur (QA m1 : une reconnexion pendant le même soir
+-- ne recompte pas). Un nombre par joueur passé sur ce serveur : coût négligeable.
+local counted: { [number]: number } = {}
 
 local function worldOn(): boolean
 	return Features.Evenings or FeatureGate.AnyOverride(FEATURE)
@@ -79,9 +81,9 @@ local function clearWorld()
 	end
 end
 
--- Soir violet vu : +1 (borné), une fois par cycle et par session.
+-- Soir violet vu : +1 (borné), une fois par cycle et par joueur sur ce serveur (reconnexion comprise).
 local function countPurple(player: Player, cycle: number)
-	if counted[player] == cycle or not FeatureGate.IsOn(FEATURE, player) then
+	if counted[player.UserId] == cycle or not FeatureGate.IsOn(FEATURE, player) then
 		return
 	end
 	local profile = PlayerDataService.GetProfile(player)
@@ -89,7 +91,7 @@ local function countPurple(player: Player, cycle: number)
 	if typeof(collection) ~= "table" then
 		return
 	end
-	counted[player] = cycle
+	counted[player.UserId] = cycle
 	local seen = typeof(collection.purpleSeen) == "number" and collection.purpleSeen or 0
 	collection.purpleSeen = math.min(seen + 1, CollectionSave.Limits.PurpleSeenMax)
 	PlayerDataService.MarkDirty(player)
@@ -177,9 +179,6 @@ EveningService.Help = {
 function EveningService.Init() end
 
 function EveningService.Start()
-	Players.PlayerRemoving:Connect(function(player: Player)
-		counted[player] = nil
-	end)
 	-- Rejeu du calendrier depuis SeedCycle une seule fois ici (≈ 72 cycles par jour, un hachage chacun).
 	local ok, err = pcall(tick)
 	if not ok then
