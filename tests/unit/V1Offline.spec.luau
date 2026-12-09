@@ -95,8 +95,8 @@ return function(test: TestKit.TestFn)
 		Equal(math.round(hotel.Rooms * hotel.Occupancy * hotel.NightCents), 275_400, "2 754,00 € par aube")
 		local suites = v.HotelL2 :: any
 		Equal(math.round(suites.Rooms * suites.Occupancy * suites.NightCents), 765_000, "+7 650,00 € par aube")
-		Equal(v.SchoolL2.Steps[2].StudentsPerMin, 36)
-		Equal(v.SchoolL2.Steps[2].LessonCents, 1_200)
+		Equal(v.SchoolL2.Steps[2].StudentsPerMin, 22)
+		Equal(v.SchoolL2.Steps[2].LessonCents, 1_250)
 		True(table.isfrozen(v.School.Steps[1]), "Config gelée")
 	end)
 
