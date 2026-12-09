@@ -1,0 +1,19 @@
+{
+ "name": "MET_KitForest_Rock_L_A",
+ "triangles": 110,
+ "parts": {
+  "MET_KitForest_Rock_L_A_Anchor": 8,
+  "MET_KitForest_Rock_L_A_RockFlat": 70,
+  "MET_KitForest_Rock_L_A_Snow": 32
+ },
+ "size_studio": [
+  9.98,
+  5.14,
+  7.55
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitForest_Cliff_Corner_A",
+ "triangles": 264,
+ "parts": {
+  "MET_KitForest_Cliff_Corner_A_Anchor": 8,
+  "MET_KitForest_Cliff_Corner_A_RockFlat": 136,
+  "MET_KitForest_Cliff_Corner_A_Snow": 120
+ },
+ "size_studio": [
+  16.23,
+  12.45,
+  16.21
+ ],
+ "markers": {
+  "End_L": [
+   -8.0,
+   0.0,
+   0.0
+  ],
+  "End_R": [
+   0.0,
+   0.0,
+   -8.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

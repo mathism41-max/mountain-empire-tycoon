@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitForest_Stump_Split",
+ "triangles": 204,
+ "parts": {
+  "MET_KitForest_Stump_Split_Anchor": 8,
+  "MET_KitForest_Stump_Split_Bark": 124,
+  "MET_KitForest_Stump_Split_EndGrain": 36,
+  "MET_KitForest_Stump_Split_Snow": 36
+ },
+ "size_studio": [
+  3.06,
+  2.3,
+  3.2
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

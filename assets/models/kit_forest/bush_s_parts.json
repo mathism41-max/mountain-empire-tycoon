@@ -1,0 +1,17 @@
+{
+ "name": "MET_KitForest_Bush_S",
+ "triangles": 533,
+ "parts": {
+  "MET_KitForest_Bush_S_Anchor": 8,
+  "MET_KitForest_Bush_S_Shrub": 425,
+  "MET_KitForest_Bush_S_Snow": 100
+ },
+ "size_studio": [
+  3.65,
+  1.7,
+  3.06
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

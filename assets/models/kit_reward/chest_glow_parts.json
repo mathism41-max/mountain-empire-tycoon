@@ -1,0 +1,73 @@
+{
+ "name": "MET_KitReward_Chest_Glow",
+ "triangles": 2774,
+ "parts": {
+  "MET_KitReward_Chest_Glow_Anchor": 8,
+  "MET_KitReward_Chest_Glow_Aurora": 24,
+  "MET_KitReward_Chest_Glow_Inner_Rarity": 20,
+  "MET_KitReward_Chest_Glow_Inner_Timber": 12,
+  "MET_KitReward_Chest_Glow_Iron": 40,
+  "MET_KitReward_Chest_Glow_Lid_Aurora": 240,
+  "MET_KitReward_Chest_Glow_Lid_Glow": 248,
+  "MET_KitReward_Chest_Glow_Lid_NightWood": 164,
+  "MET_KitReward_Chest_Glow_Lid_Silver": 492,
+  "MET_KitReward_Chest_Glow_Lid_Timber": 84,
+  "MET_KitReward_Chest_Glow_Lock_Iron": 84,
+  "MET_KitReward_Chest_Glow_Lock_Silver": 50,
+  "MET_KitReward_Chest_Glow_NightWood": 144,
+  "MET_KitReward_Chest_Glow_Shards_Crystal": 40,
+  "MET_KitReward_Chest_Glow_Silver": 1052,
+  "MET_KitReward_Chest_Glow_Timber": 72
+ },
+ "size_studio": [
+  5.87,
+  5.35,
+  4.28
+ ],
+ "markers": {
+  "Hinge": [
+   0.0,
+   2.95,
+   1.7
+  ],
+  "Burst": [
+   0.0,
+   2.75,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   3.55,
+   0.0
+  ],
+  "Reveal": [
+   0.0,
+   7.08,
+   -0.4
+  ],
+  "Sparkle_L": [
+   -2.9,
+   3.75,
+   -0.3
+  ],
+  "Sparkle_R": [
+   2.9,
+   3.75,
+   -0.3
+  ],
+  "Lock": [
+   0.0,
+   2.105,
+   -2.0
+  ],
+  "Cam": [
+   0.0,
+   7.68,
+   -14.4
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

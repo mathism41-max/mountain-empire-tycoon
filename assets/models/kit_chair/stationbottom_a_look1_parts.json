@@ -1,0 +1,56 @@
+{
+ "name": "MET_KitChair_StationBottom_A_Look1",
+ "triangles": 188,
+ "parts": {
+  "MET_KitChair_StationBottom_A_Look1_Anchor": 8,
+  "MET_KitChair_StationBottom_A_Look1_BlockDark": 12,
+  "MET_KitChair_StationBottom_A_Look1_BlockLight": 36,
+  "MET_KitChair_StationBottom_A_Look1_BlockStone": 84,
+  "MET_KitChair_StationBottom_A_Look1_Cabin_BlockDark": 12,
+  "MET_KitChair_StationBottom_A_Look1_Cabin_BlockLight": 12,
+  "MET_KitChair_StationBottom_A_Look1_Cabin_BlockStone": 12,
+  "MET_KitChair_StationBottom_A_Look1_White": 12
+ },
+ "size_studio": [
+  27.8,
+  15.4,
+  17.2
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   9.7,
+   0.0
+  ],
+  "Cable_L": [
+   -5.0,
+   9.7,
+   -8.0
+  ],
+  "Cable_R": [
+   5.0,
+   9.7,
+   -8.0
+  ],
+  "Board": [
+   5.0,
+   1.0,
+   -0.5
+  ],
+  "Queue": [
+   4.5,
+   0.0,
+   12.0
+  ],
+  "Sign": [
+   0.0,
+   14.3,
+   8.7
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

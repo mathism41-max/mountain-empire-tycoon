@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -671,3 +671,88 @@ Règle pour tout bâtiment du village qui peut recevoir un module d'étage (`MET
 - **Bâtiments** : `TownHall` 24 × 16 (9 970), `ShopChalet_A` 24 × 16 (9 860), `ShopChalet_B` 20 × 16 (9 152), `House_D` 16 × 16 (5 664), `House_E` 24 × 16 (6 274). Tous sous le plafond de §23 (10 000).
 - **Économie de triangles** : volets côté rue et sur les côtés visibles seulement, fenêtres arrière sans volets ; palissade et portillon du jardinet de `House_E` posés à part (repère `Garden`).
 - **Nouvelles clés** : `Cork` #A8784A (Fabric) ; `Brass` et `BannerNavy` reprises.
+
+## 46. Kit des récompenses : coffres, podium, trophées, lot K (planches 91 et 42 ; DEC-084, DEC-088, DEC-089 à DEC-091, 2026-12-09)
+11 objets `MET_KitReward_*` (12 005 triangles) : script `tools/blender/model_kit_reward.py`, fiche `docs/reports/import-kit-reward-2026-12-09.md`, planches `assets/models/kit_reward/kit_reward_sheet.png`, `kit_reward_coffres.png` (chaque coffre fermé puis ouvert) et `kit_reward_podium.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet `MET_KitReward_…` | Triangles | Taille Studio X × Y × Z (studs) | Rôle |
+|---|---|---|---|
+| `Chest_Pine` | 1 048 | 3,5 × 2,7 × 2,7 | coffre en pin (`Pine`) : petit coffre de la planche 91, bois clair texturé, fer, neige sur le couvercle |
+| `Chest_Alpine` | 1 880 | 4,9 × 3,3 × 3,7 | coffre alpin (`Alpine`) : coffre moyen, planches sombres, 4 cerclages rivetés, poignées, cadenas |
+| `Chest_Summit` | 2 442 | 5,5 × 4,4 × 4,1 | coffre du sommet (`Summit`) : grand coffre, acajou `WoodRed`, dorures, volutes, flocon doré, pieds boules |
+| `Chest_Glow` | 2 774 | 5,9 × 5,4 × 4,3 | **coffre de l'aurore** (`Glow`, DEC-091) : bois laqué `NightWood`, argent, flocon et cimier de cristal Lueur, liserés `Aurora` |
+| `Podium_A` | 872 | 19,7 × 3,2 × 7,9 | podium à 3 marches, chiffres 1-2-3 dorés en relief, marches à l'arrière |
+| `Trophy_Gold` / `_Silver` / `_Bronze` | 724 chacun | hauteur 2,6 / 2,2 / 1,9 | coupes tournées à anses sur socle, plaque vierge |
+| `TrophyTable_A`, `Timer_A`, `Barrier_8` | 148, 313, 356 | — | table à bandeau vierge, chronomètre sur trépied (écrans `Display` vierges), barrière de bois de 8 |
+
+- Les tailles incluent la boîte symétrique `_Anchor` (le cadenas avance : la profondeur Studio est plus grande que la caisse). Les coffres sont des objets « héros » vus en gros plan à l'ouverture : budget 1 500 à 2 900 triangles, au-dessus des 800 d'un petit objet de décor.
+- **Le 4e coffre** n'a pas de planche : il prolonge la gradation de la planche 91 (bois simple → fer → or → **argent, nuit et lumière**). Le bleu nuit `NightWood` #1E2A4A, l'argent et la Lueur `Glow` #6FD0FF le rattachent à l'histoire (lueur bleue du sommet) sans reprendre de rareté.
+- **Ouverture animable (contrat)** : couvercle = toutes les pièces `_Lid_` (pivot `Hinge`, axe X, 0 à 105°, angle positif) ; cadenas = `_Lock_` (Alpine, Summit, Glow) ; lit lumineux `_Inner_Rarity` (Neon, couleur de la rareté tirée) ; éclats `_Shards_Crystal` (cachés) ; repères `Burst`, `Light`, `Reveal`, `Sparkle_L`, `Sparkle_R`, `Lock`, `Cam`. Attributs `ChestKind`, `LidOpenDeg`.
+- **Pas de pièces d'or** dans les coffres (la planche en montre) : un coffre donne une apparence ou des éclats, jamais de l'argent ; le lit lumineux et les éclats de cristal les remplacent.
+- **Chiffres du podium** : seul texte modélisé du jeu (chiffres universels, pas une marque, DEC-050). Vu de face, la 2e place est à gauche (+X du modèle), la 3e à droite.
+- **Nouvelles clés** (table `EXTRA` de la finition) : `Gold` #E2B03C, `Silver` #D5DBE3, `Bronze` #B0703A (Metal) ; `WoodRed` #6E3222, `NightWood` #1E2A4A (Wood) ; `Rarity` #F2EBD3, `Aurora` #59E8B5 (Neon, couleur posée par le code) ; `Crystal` #BFE9FF (Ice) ; `Display` #0E0F12 (SmoothPlastic) ; `Brass`, `BannerNavy` reprises.
+
+## 47. Traitement visuel des 7 raretés (proposition de l'Art, DEC-091, 2026-12-09 ; à valider, mise en œuvre ui-ux et Lead)
+Liste, ordre et couleurs de départ : `Config/Rarities` (source unique). Ce paragraphe dit **comment chaque rareté se voit**, dans l'interface « Carnet d'Émile » (DEC-076 : cuir, papier crème, laiton) et dans la scène d'ouverture des coffres (§46). Rien n'est codé ni importé.
+
+### 47.1 Principes
+- **La rareté se lit à 3 indices à la fois**, jamais à la couleur seule (daltonisme, écran de télévision) : la couleur, la **forme du cadre** (de plus en plus ouvragé) et le **mouvement** (aucun de Commun à Rare, de plus en plus vivant ensuite). Le nom de la rareté est toujours écrit sous l'objet.
+- **Le cadre reste dans la charte** : carte de cuir à coins de laiton ; la rareté s'exprime par une **pierre sertie** en haut du cadre, un **liseré** intérieur et le **fond** de la carte. Le laiton n'est jamais remplacé par du plastique vif.
+- **Dans le monde**, un objet de collection posé ne porte **aucun halo permanent** (beauté identique à l'objet gratuit, DEC-087 ; budget PS5) : sa rareté se voit à sa finition (matières, détails) ; seuls Divin et Limited ont un effet discret intégré à l'objet (§47.3).
+- **Honnêteté** (ECONOMIE_BOUTIQUE_V2 §2.8) : la couleur de la rareté n'apparaît dans la scène d'ouverture qu'**une fois le couvercle ouvert** ; aucun « faux départ » (une lueur dorée qui retombe en vert est interdite).
+- **Contraste** : comme le vert, l'or et la Lueur de la charte (§29), chaque couleur est **bordée de sombre** (#3B2416 brun encre ou #1B2A4E nuit) sur la neige et le papier.
+
+### 47.2 Tableau par rareté (cartes de l'album, vitrine, résultat d'un coffre)
+
+| Rareté | Couleur (départ) | Cadre et pierre | Fond de la carte | Lueur et mouvement (UI) | Ouverture de coffre (scène §46) |
+|---|---|---|---|---|---|
+| Commun | vert #60BA60 | cuir simple, coins de laiton, pierre ronde verte mate | papier crème uni | aucun | lit `Rarity` vert, PointLight 1 (portée 8), 6 étincelles |
+| Rare | bleu #4682DC | + filet de laiton intérieur, pierre ronde bleue facettée (petit reflet blanc) | crème, coin bleu pâle en dégradé (UIGradient 0 → 15 %) | aucun | bleu, PointLight 1,5, 10 étincelles |
+| Épique | violet #9650C8 | + coins de laiton ouvragés (volutes, comme les plaques §42), pierre ovale violette | dégradé violet très léger par le bas | reflet lent sur la pierre (un passage toutes les 4 s) | violet, PointLight 2, gerbe courte au repère `Burst` |
+| Légendaire | or #E2B03C | double filet doré, pierre taillée en étoile, petit flocon doré en cimier | crème doré (dégradé or 0 → 25 %) | **brillance** : bande de lumière qui traverse le cadre (Offset d'un UIGradient qui glisse, 1,2 s toutes les 3 s), UIStroke or | or, PointLight 2,5, gerbe + 16 étincelles, flocon doré qui monte au repère `Reveal` |
+| Mythique | rouge brillant, proposé #E8343F (plus clair et plus saturé que #DC323C de la Config ; « à ajuster », DEC-091) | cadre doré à flammes stylisées aux coins, pierre rubis à 2 tons (#E8343F → #FF7A5C) | dégradé rouge profond → crème | brillance + **pulsation** lente de la pierre (luminosité 85 → 100 %, 1,6 s), UIStroke rouge à dégradé | rouge, PointLight 3, gerbe haute, braises montantes (ParticleEmitter, 20 au plus) |
+| Divin | arc-en-ciel doré | cadre d'or à rayons (soleil), pierre de cristal clair qui renvoie les couleurs | crème lumineux, rayons dorés très légers | **arc-en-ciel doré** : UIGradient à 7 clés (or #F0C85A, pêche #F6C3A0, rose #EFB3C8, lilas #CDB8EE, ciel #A9D3F2, menthe #B5E8CF, or #F0C85A), **pastel tiré vers l'or** (saturation 35 à 50 %, jamais un arc-en-ciel criard), Rotation qui tourne (8 s par tour) sur le liseré et la pierre ; brillance or comme Légendaire | lit `Rarity` dont la couleur parcourt les 7 clés (4 s par tour), PointLight or, Beam vertical doré au repère `Burst`, étincelles multicolores (ColorSequence des 7 clés) |
+| Limited | noir caméléon brillant | cadre de **fer noirci** à rivets (pas de laiton : il se distingue de tout le reste), pierre d'onyx | noir #141418 grainé (papier assombri) | **caméléon** : liseré et pierre en UIGradient sombre à reflets irisés (violet #4B2A7A, sarcelle #0F6B6B, vert #1F6B3A, cuivre #7A4A22) qui **glisse lentement** (12 s) + un éclat blanc fin en diagonale toutes les 5 s ; étiquette « Limited » et nom de l'événement (sans date ni décompte, ECONOMIE_BOUTIQUE_V2 §2.9) | **pas de coffre** (Limited ne sort jamais d'un coffre) : remise par l'événement, même mise en scène que Divin, en noir irisé |
+
+### 47.3 Effets dans le monde (objets posés), budget PS5
+- **Commun à Mythique** : aucun effet ajouté. La différence vient de l'objet lui-même (exemple pour un banc : Commun = autre bois, Rare = coussins et plaid, Épique = fer forgé ouvragé, Légendaire = dorures et lanterne, Mythique = forme unique). Règle pour l'Art : un objet plus rare a **plus de détails et de matières**, pas plus de lumières.
+- **Divin** : une seule pièce `_Aurora` (Neon) par objet, dont la couleur parcourt doucement les 7 clés de l'arc-en-ciel doré (un seul script client pour tous les objets Divins posés, 10 mises à jour par seconde au plus, arrêt au-delà de 120 studs).
+- **Limited** : matière sombre brillante (`Foil` ou `Glass` sombre, Reflectance 0,2 à 0,3, **à vérifier en qualité basse**) et liseré Neon dont la teinte glisse entre les 4 couleurs irisées (même script que Divin, plus lent). `Highlight` **déconseillé** dans le monde (coût, limite d'instances) : seulement dans l'album ou l'aperçu.
+- Aucune PointLight ajoutée par un objet de collection posé (quota de lumières, DEC-082) ; aucune particule permanente.
+
+### 47.4 Faisabilité dans Roblox
+- Sûr : `UIGradient` (Color, Transparency, Offset, Rotation animables par TweenService ou Heartbeat), `UIStroke` avec `UIGradient`, `ImageLabel` en 9-slice pour les cadres de cuir, Neon, `ParticleEmitter` avec `ColorSequence`, `Beam`, `PointLight`, `ViewportFrame` (sans lumière dynamique : la couleur Neon y reste visible).
+- **À vérifier dans Studio avant de produire** : le rendu des matières `Foil` / `Glass` sombres en qualité basse (Limited) ; l'existence d'une teinte réglable sur `SurfaceAppearance` (sinon, la pièce animée des objets Divins et Limited n'a pas de SurfaceAppearance : seulement Neon et couleur).
+- Images à produire par l'Art après validation : 7 pierres (PNG 128², fond transparent), 4 cadres 9-slice (cuir simple, cuir à filet, or ouvragé, fer noirci), 1 texture de papier noir grainé, dans le style des icônes du HUD (§15, `tools/blender/render_hud_icons.py`).
+
+## 48. Kit du télésiège 4 places, lot H (planches 67, 27, 05, 06 ; DEC-056, DEC-077, DEC-084, DEC-088, 2026-12-09)
+12 objets `MET_KitChair_*` (13 090 triangles) : script `tools/blender/model_kit_chair.py`, fiche `docs/reports/import-kit-chair-2026-12-09.md`, planches `assets/models/kit_chair/kit_chair_sheet.png` et `kit_chair_ligne.png` (ligne composée). Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet `MET_KitChair_…` | Palier 3 / 2 / 1 (triangles) | Rôle |
+|---|---|---|
+| `Seat_A` (+ `_Look2`, `_Look1`) | 1 640 / 920 / 80 | siège 4 places de 7,6 studs : coussins rouges `SeatRed` et noirs `SeatDark`, garde-corps `Bar` relevable ; banc de bois ; blocs |
+| `Pylon_A` (+ 2 paliers) | 1 572 / 468 / 68 | pylône tubulaire, 2 balanciers de 4 galets, échelle, passerelle, protection rouge unie (groupe `Pad`) |
+| `StationBottom_A` (+ 2 paliers) | 3 210 / 1 912 / 188 | gare aval 16 × 16 : poulie horizontale, charpente et piliers de pierre, portillons `Gates`, cabine du perchman `Cabin` |
+| `StationTop_A` (+ 2 paliers) | 1 956 / 936 / 140 | gare amont 12 × 12 : poulie de retour, même charpente, sans cabine |
+
+- **Grille du télésiège** : câbles à ±5 studs (écart 10), à 20 studs sur les pylônes et à 9,7 studs dans les gares ; pince du siège 8,5 studs au-dessus de son repose-pieds (repère `Grip`, attribut `GripDrop`). −Z Roblox = haut de la ligne (convention de `TrackModels`) ; câble montant à +X. Ces valeurs **remplacent** celles du greybox (`cableOffset` 3,5, `stationCableHeight` 12) : proposition au Lead dans la fiche.
+- **Public côté aval** : pour les gares, la face vue par le public est +Z Roblox (l'inverse des bâtiments du village, qui regardent −Z) ; l'enseigne vierge est sous le pignon aval.
+- **Paliers** : mêmes emprises et mêmes repères aux 3 paliers ; palier 1 en `Block*` et `White` (DEC-077).
+- **Nouvelles clés** : `SeatRed` #C8282E (Fabric), `SeatDark` #1E1F24 (Leather) (noms distincts de `Cushion`, crème, des intérieurs) ; `Screen` reprise du lot D.
+
+## 49. Kit de la forêt et des rochers, lot I (planches 135 et 54 ; DEC-084, DEC-088, 2026-12-09)
+20 objets `MET_KitForest_*` (4 935 triangles) : script `tools/blender/model_kit_forest.py` (formes tirées au hasard avec une graine fixe), fiche `docs/reports/import-kit-forest-2026-12-09.md`, planches `assets/models/kit_forest/kit_forest_sheet.png` et `kit_forest_lisiere.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objets `MET_KitForest_…` | Triangles | Rôle |
+|---|---|---|
+| `Rock_S_A/B/C`, `Rock_M_A/B/C`, `Rock_L_A/B/C` | 76 à 116 | rochers isolés à facettes, 3 tailles × 3 variantes (planche 54) |
+| `Rock_Cluster` | 454 | amas : un gros bloc et 7 éclats |
+| `Cliff_Straight_A/B`, `Cliff_Corner_A/B` | 178 à 264 | falaises de 16 studs bout à bout (bords plats à ±8, repères `End_L`, `End_R`), angles droits |
+| `Spur_A` | 118 | éperon de 14 studs (repère `Peak`) |
+| `Log_Fallen`, `Stump_Split` | 228, 204 | tronc couché enneigé, souche à racines (planche 135) |
+| `Bush_S/M/L` | 533 à 948 | buissons enneigés, sans collision (planche 135) |
+
+- **Style « plat » de la planche 54** : roche `RockFlat` #8C8C88 en **ombrage plat** (facettes visibles, aucun lissage), neige #F4F7FB (clé `Snow`) en calotte qui suit les facettes. Matière Rock de Roblox, aucune SurfaceAppearance.
+- **Falaises** : face sculptée vers +Z Roblox, dos plat contre le talus de Terrain (la falaise habille le relief, elle ne le remplace pas, §27).
+- **Réutilisation** : tourner et mettre à l'échelle (0,8 à 1,3) les 9 rochers pour en tirer des dizaines sans nouveau maillage (DEC-084).
+- **Nouvelles clés** : `RockFlat` #8C8C88 (Rock, ombrage plat), `EndGrain` #C99A62 (Wood), `Shrub` #2C4A33 (Grass) (distinct de `Leaf`, plante d'intérieur).

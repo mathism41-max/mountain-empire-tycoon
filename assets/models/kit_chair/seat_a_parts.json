@@ -1,0 +1,53 @@
+{
+ "name": "MET_KitChair_Seat_A",
+ "triangles": 1640,
+ "parts": {
+  "MET_KitChair_Seat_A_Anchor": 8,
+  "MET_KitChair_Seat_A_Bar_Iron": 56,
+  "MET_KitChair_Seat_A_Bar_SeatDark": 176,
+  "MET_KitChair_Seat_A_Bar_Steel": 276,
+  "MET_KitChair_Seat_A_Iron": 56,
+  "MET_KitChair_Seat_A_SeatDark": 104,
+  "MET_KitChair_Seat_A_SeatRed": 352,
+  "MET_KitChair_Seat_A_Steel": 612
+ },
+ "size_studio": [
+  8.6,
+  8.85,
+  4.6
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   8.5,
+   0.0
+  ],
+  "Seat_1": [
+   -2.85,
+   1.9,
+   -0.1
+  ],
+  "Seat_2": [
+   -0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_3": [
+   0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_4": [
+   2.85,
+   1.9,
+   -0.1
+  ],
+  "BarHinge": [
+   0.0,
+   5.4,
+   1.3
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

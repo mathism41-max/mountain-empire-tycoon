@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitReward_Barrier_8",
+ "triangles": 356,
+ "parts": {
+  "MET_KitReward_Barrier_8_Anchor": 8,
+  "MET_KitReward_Barrier_8_Timber": 168,
+  "MET_KitReward_Barrier_8_WoodLight": 180
+ },
+ "size_studio": [
+  8.0,
+  3.4,
+  2.0
+ ],
+ "markers": {
+  "End_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "End_R": [
+   4.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,51 @@
+{
+ "name": "MET_KitChair_StationTop_A_Look2",
+ "triangles": 936,
+ "parts": {
+  "MET_KitChair_StationTop_A_Look2_Anchor": 8,
+  "MET_KitChair_StationTop_A_Look2_Concrete": 12,
+  "MET_KitChair_StationTop_A_Look2_Iron": 300,
+  "MET_KitChair_StationTop_A_Look2_Sign_WoodLight": 44,
+  "MET_KitChair_StationTop_A_Look2_Snow": 116,
+  "MET_KitChair_StationTop_A_Look2_SnowShade": 60,
+  "MET_KitChair_StationTop_A_Look2_Steel": 80,
+  "MET_KitChair_StationTop_A_Look2_Stone": 12,
+  "MET_KitChair_StationTop_A_Look2_WoodLight": 304
+ },
+ "size_studio": [
+  17.36,
+  18.36,
+  14.6
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   9.7,
+   0.0
+  ],
+  "Cable_L": [
+   -5.0,
+   9.7,
+   6.0
+  ],
+  "Cable_R": [
+   5.0,
+   9.7,
+   6.0
+  ],
+  "Unload": [
+   5.0,
+   1.0,
+   -1.0
+  ],
+  "Sign": [
+   0.0,
+   13.9,
+   6.1
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

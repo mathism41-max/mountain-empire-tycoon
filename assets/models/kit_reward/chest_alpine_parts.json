@@ -1,0 +1,68 @@
+{
+ "name": "MET_KitReward_Chest_Alpine",
+ "triangles": 1880,
+ "parts": {
+  "MET_KitReward_Chest_Alpine_Anchor": 8,
+  "MET_KitReward_Chest_Alpine_Inner_Rarity": 20,
+  "MET_KitReward_Chest_Alpine_Inner_Timber": 12,
+  "MET_KitReward_Chest_Alpine_Iron": 612,
+  "MET_KitReward_Chest_Alpine_Lid_Iron": 632,
+  "MET_KitReward_Chest_Alpine_Lid_Timber": 72,
+  "MET_KitReward_Chest_Alpine_Lid_WoodDark": 152,
+  "MET_KitReward_Chest_Alpine_Lock_Iron": 128,
+  "MET_KitReward_Chest_Alpine_Shards_Crystal": 40,
+  "MET_KitReward_Chest_Alpine_Timber": 60,
+  "MET_KitReward_Chest_Alpine_WoodDark": 144
+ },
+ "size_studio": [
+  4.87,
+  3.25,
+  3.68
+ ],
+ "markers": {
+  "Hinge": [
+   0.0,
+   2.0,
+   1.4
+  ],
+  "Burst": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   2.6,
+   0.0
+  ],
+  "Reveal": [
+   0.0,
+   5.72,
+   -0.4
+  ],
+  "Sparkle_L": [
+   -2.4,
+   2.8,
+   -0.3
+  ],
+  "Sparkle_R": [
+   2.4,
+   2.8,
+   -0.3
+  ],
+  "Lock": [
+   0.0,
+   1.23,
+   -1.7
+  ],
+  "Cam": [
+   0.0,
+   6.32,
+   -13.1
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

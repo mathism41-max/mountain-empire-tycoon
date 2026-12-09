@@ -1,0 +1,70 @@
+{
+ "name": "MET_KitReward_Chest_Summit",
+ "triangles": 2442,
+ "parts": {
+  "MET_KitReward_Chest_Summit_Anchor": 8,
+  "MET_KitReward_Chest_Summit_Gold": 1052,
+  "MET_KitReward_Chest_Summit_Inner_Rarity": 20,
+  "MET_KitReward_Chest_Summit_Inner_Timber": 12,
+  "MET_KitReward_Chest_Summit_Iron": 40,
+  "MET_KitReward_Chest_Summit_Lid_Gold": 696,
+  "MET_KitReward_Chest_Summit_Lid_Timber": 72,
+  "MET_KitReward_Chest_Summit_Lid_WoodRed": 152,
+  "MET_KitReward_Chest_Summit_Lock_Gold": 50,
+  "MET_KitReward_Chest_Summit_Lock_Iron": 84,
+  "MET_KitReward_Chest_Summit_Shards_Crystal": 40,
+  "MET_KitReward_Chest_Summit_Timber": 72,
+  "MET_KitReward_Chest_Summit_WoodRed": 144
+ },
+ "size_studio": [
+  5.47,
+  4.41,
+  4.08
+ ],
+ "markers": {
+  "Hinge": [
+   0.0,
+   2.75,
+   1.6
+  ],
+  "Burst": [
+   0.0,
+   2.55,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   3.35,
+   0.0
+  ],
+  "Reveal": [
+   0.0,
+   6.71,
+   -0.4
+  ],
+  "Sparkle_L": [
+   -2.7,
+   3.55,
+   -0.3
+  ],
+  "Sparkle_R": [
+   2.7,
+   3.55,
+   -0.3
+  ],
+  "Lock": [
+   0.0,
+   1.905,
+   -1.9
+  ],
+  "Cam": [
+   0.0,
+   7.31,
+   -13.9
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

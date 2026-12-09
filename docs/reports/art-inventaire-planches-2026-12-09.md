@@ -14,15 +14,15 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 02 | Motoneige de service | à faire | — | motoneige + traîneau (§26 lot B) |
 | 03 | Quad de service | à faire | — | quad |
 | 04 | Gare de téléski | partielle | `MET_Lift_StationBottom_A` / `_Top_A` (P1, antérieurs à la planche) | reprise fidèle à la planche (cabine du perchman, enrouleurs) |
-| 05 | Pylône de télésiège | à faire | `MET_Lift_Pylon_A` est un pylône de téléski | pylône tubulaire à balanciers |
-| 06 | Siège de télésiège 4 places | à faire | `MET_Lift_ChairSeat_A` = vieux siège 2 places d'Émile | siège 4 places, pince, garde-corps |
+| 05 | Pylône de télésiège | faite | lot H : `MET_KitChair_Pylon_A` (+ `_Look2`, `_Look1`), 2 balanciers de 4 galets (générés, non importés) | — |
+| 06 | Siège de télésiège 4 places | faite | lot H : `MET_KitChair_Seat_A` (+ `_Look2`, `_Look1`), garde-corps `Bar` relevable, pince `Grip` (générés, non importés) | — |
 | 07 | Cabine de télécabine 8 places | à faire | — | cabine, suspente, pince |
 | 08 | Gare de télécabine | à faire | — | gare (après l'alpha) |
 | 20 | Panneaux et balises de piste | faite | `MET_Sign_Piste_*`, `MET_Sign_Marker_A`, `MET_Sign_Pennant_A`, `MET_Sign_Directions_A` | — |
 | 21 | Portique de départ de piste | faite | `MET_Sign_StartGate_A` (P4) | — (version 3 paliers : planche 115) |
 | 22 | Filets et matelas | faite | `MET_Decor_SafetyNet_A`, `MET_Lift_PylonPad_A`, filet à neige, ganivelle | — |
 | 23 | Modules de snowpark | à faire | — | kicker, box, rail, table (§26 lot B) |
-| 27 | Gare de départ de télésiège | à faire | — | abri, poulie, portillons, cabine du perchman |
+| 27 | Gare de départ de télésiège | faite | lot H : `MET_KitChair_StationBottom_A` (+ `_Look2`, `_Look1`), poulie, portillons `Gates`, cabine `Cabin` ; gare amont `MET_KitChair_StationTop_A` (+ 2 paliers) (générés, non importés) | — |
 | 28 | Gare d'arrivée au sommet | partielle | table d'orientation `MET_Tree_ViewTable`, station météo P4 | gare, éperon, terrasse, longue-vue |
 | 29 | Téléphérique (cabine 40 places) | à faire | — | cabine, chariot, pylône en treillis |
 | 37 | Canon à neige | faite | `MET_Equip_SnowCannon_A` (P2), canon bois `MET_Tree_SnowCannon` | — |
@@ -30,7 +30,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 52 | Vieux télésiège d'Émile (3 morceaux) | partielle | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` | poulie rouillée, moteur d'origine (avant réparation) |
 | 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) | palier 1 blocs, palier 3 fidèle |
 | 66b, 114 | Tapis roulant 3 paliers | partielle | `MET_School_Carpet_A` (≈ palier 2) | paliers 1 et 3 |
-| 67 | Télésiège 3 paliers | à faire | — | gares et sièges des 3 paliers (U3 : télésièges animés) |
+| 67 | Télésiège 3 paliers | faite | lot H : gares, pylônes et sièges des 3 paliers `MET_KitChair_*` (générés, non importés) | contrat du greybox à ajuster par le Lead (écart des câbles 10, câble des gares à 9,7) |
 | 67b (+ v2, v3, v4), 112 | Télécabine 3 paliers | à faire | — | après l'alpha ; 112 = modèle de référence du palier 1 (DEC-077) |
 | 72 | Dameuse et motoneige 3 paliers | partielle | dameuse réaliste (décision : réaliste dès le départ) | motoneige des 3 paliers |
 | 111 | Canon à neige 3 paliers | partielle | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2) | palier 1 blocs bois |
@@ -60,7 +60,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 39 | Hélicoptère de secours | à faire | — | après l'alpha |
 | 40 | Village d'igloos | faite | `MET_Village_Igloo`, `MET_Village_IceBar` | — |
 | 41 | Chiens de traîneau | à faire | — | après l'alpha |
-| 42 | Podium de compétition | à faire | `MET_Sign_FinishArch_A` | podium, chronomètre, trophées (MàJ 2, courses) |
+| 42 | Podium de compétition | faite | `MET_Sign_FinishArch_A`, `MET_KitSlope_BannerArch_A` ; lot K : `MET_KitReward_Podium_A`, `Trophy_Gold` / `_Silver` / `_Bronze`, `TrophyTable_A`, `Timer_A`, `Barrier_8` (générés, non importés) | — |
 | 49 | Jardin des neiges | partielle | jardin de `MET_School_Annex_1` | arches et tapis dédiés |
 | 65, 65b | Garage d'Émile / atelier de réparation | partielle | garage v2 et v3 | atelier de réparation (65b) |
 | 71, 45 | Hôtel (3 paliers) / hôtel standard | faite | `MET_Hotel_1/2/3`, `MET_Village_Inn_1/2/3`, `MET_Village_Lodge` | — |
@@ -101,8 +101,8 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | Planche | Objet | Statut | Ce qui existe | Ce qui manque |
 |---|---|---|---|---|
 | 19 | Sapins 3, 6, 10 m | faite | `MET_Tree_Fir_S/M/L`, sapins enneigés | — |
-| 135 | Forêt de sapins | partielle | sapins, souches, rochers | tronc couché, buissons enneigés |
-| 54 | Kit de rochers et falaises | partielle | 5 rochers, 2 falaises | reprise au style de la planche (« plus plat », texturé) |
+| 135 | Forêt de sapins | faite | sapins, souches, rochers ; lot I : `MET_KitForest_Log_Fallen`, `Bush_S/M/L`, `Stump_Split` (générés, non importés) | — |
+| 54 | Kit de rochers et falaises | faite | 5 rochers, 2 falaises (P3) ; lot I au style de la planche : 9 rochers `MET_KitForest_Rock_*`, amas, 2 falaises droites, 2 d'angle, éperon (générés, non importés) | falaises encore assez massives : à juger en Studio avec la matière Rock |
 | 136, 137b, 131c, 131d | Panorama, cascade gelée, sommets, Vallée Blanche | hors modélisation (repères de carte) | silhouette du massif, sommets lointains | cascade gelée (décor de la MàJ 3) |
 
 ### Histoire
@@ -113,7 +113,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 84 | Vieille cabine verte de 1960 | à faire | — | cabine n° 1 (vestiges) |
 | 85 | Objets de l'histoire | partielle | carnet `MET_Tree_EmileNotebook`, plans `MET_Tree_EmilePlans` | enveloppe à cachet, lettre, journal en cuir, carte et photo anciennes, lanterne en laiton (U4) |
 | 86 | Lueur bleue au sommet | à faire | — | balise de la Lueur (effet + support) |
-| 91 | 3 coffres (bois, fer, doré) | à faire | — | coffres (MàJ 1, U5, lot K) ; la planche montre 3 raretés, le jeu en a 8 : prévoir une variante par rareté, la 8e s'appelle « Aurore » (DEC-090) |
+| 91 | 3 coffres (bois, fer, doré) | faite | lot K : `MET_KitReward_Chest_Pine`, `_Alpine`, `_Summit` (planche) et `_Glow` (coffre de l'aurore, sans planche), ouverture animable (générés, non importés) | — ; **correction** : les 3 coffres de la planche ne sont pas des raretés. Le jeu a **4 genres de coffres** (Pine, Alpine, Summit, Glow = « coffre de l'aurore ») et **7 raretés** (DEC-091 : Commun, Rare, Épique, Légendaire, Mythique, Divin, Limited ; plus de rareté « Aurore »). La rareté tirée se voit à la couleur du lit lumineux du coffre et au cadre de la carte (Art Bible §47), pas par une variante de coffre |
 | 89 | Storyboard | hors modélisation | — | — |
 
 ### Personnages (hors modélisation sauf personnages de l'histoire)
@@ -139,10 +139,10 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 | 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | **fait** : 2 tailles, 1 440 triangles chacune, FBX relus |
 | 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | **fait** : 19 objets `MET_KitStreet_*`, 16 714 triangles (120 à 4 356), FBX relus |
 | 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | **fait** : 5 bâtiments (5 664 à 9 970 triangles) et 7 pièces nouvelles `MET_KitTown_*`, 43 388 triangles, FBX relus |
-| 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | à faire |
-| 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | à faire |
+| 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | **fait** : 12 objets `MET_KitChair_*` (sièges, pylônes, gares aval et amont, 3 paliers chacun), 13 090 triangles (68 à 3 210), FBX relus |
+| 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | **fait** : 20 objets `MET_KitForest_*` (9 rochers, amas, 4 falaises, éperon, tronc, 3 buissons, souche), 4 935 triangles (76 à 948), FBX relus |
 | 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
-| 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) | à faire |
+| 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) ; avancé avant H à la demande du Studio Director | **fait** : 4 coffres et 7 objets de podium `MET_KitReward_*`, 12 005 triangles (148 à 2 774), FBX relus |
 | après le lancement | L et suivants | 02, 03, 72, 95 (véhicules), 23 (snowpark), 25 (parking), 26, 29, 113, 67b, 08, 07 (téléphérique, télécabine), 39, 41, 16, 83, 87, 88, 24, 127 (fêtes), 105, 106, 108, 110 (paliers des commerces) | MàJ 3 à 7 | à faire |
 
 ## 3. Ressources gratuites (DEC-083)
@@ -156,4 +156,5 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 ## 4. Suivi
 
 - 2026-12-09 : lots C, D, E faits (générés, exportés, FBX relus ; rien d'importé). Repère `StoreyBase` et toit « Roof » ajoutés à `MET_Village_Shop` et `MET_Village_Resto_1` (ré-import : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`). Suivant : lot F (rue du village).
-- 2026-12-09 : lots F (rue du village, 19 objets) et G (mairie, 2 chalets à boutiques, 2 maisons, 7 pièces nouvelles) faits (générés, exportés, FBX relus ; rien d'importé). Fiches : `docs/reports/import-kit-street-2026-12-09.md`, `docs/reports/import-kit-town-2026-12-09.md`. À retenir pour le lot K : planche 91 (3 coffres) à décliner sur les 8 raretés, dont la 8e « Aurore » (DEC-090). Suivant : lot H (télésiège).
+- 2026-12-09 : lots F (rue du village, 19 objets) et G (mairie, 2 chalets à boutiques, 2 maisons, 7 pièces nouvelles) faits (générés, exportés, FBX relus ; rien d'importé). Fiches : `docs/reports/import-kit-street-2026-12-09.md`, `docs/reports/import-kit-town-2026-12-09.md`. ~~À retenir pour le lot K : planche 91 (3 coffres) à décliner sur les 8 raretés, dont la 8e « Aurore » (DEC-090).~~ Note périmée, remplacée par DEC-091 (voir ligne suivante). Suivant : lot H (télésiège).
+- 2026-12-09 : **correction (DEC-091)** : 7 raretés (Commun vert, Rare bleu, Épique violet, Légendaire or, Mythique rouge brillant, Divin arc-en-ciel doré, Limited noir caméléon brillant), plus de rareté « Aurore » ; « coffre de l'aurore » = nom du coffre le plus cher (id `Glow`). Lot K fait (4 coffres `Pine`, `Alpine`, `Summit`, `Glow` à ouverture animable, podium, trophées, chronomètre, barrière ; fiche `docs/reports/import-kit-reward-2026-12-09.md`) ; traitement visuel des 7 raretés proposé en Art Bible §47 ; proposition de catalogue des 54 objets de coffre et 4 Limited : `docs/reports/art-catalogue-cosmetiques-2026-12-09.md`.
