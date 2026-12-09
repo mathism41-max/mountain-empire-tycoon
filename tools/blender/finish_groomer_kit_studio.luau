@@ -29,7 +29,7 @@ local MAPS: { [string]: { string } } = {
 	WoodDark = { "rbxassetid://117065670730789", "rbxassetid://112264497717864", "rbxassetid://74853260293236" }, -- wood_plank_wall, 1 image = 2.33 m
 	WoodLight = { "rbxassetid://74725062607424", "rbxassetid://137362725913208", "rbxassetid://76947827820908" }, -- rough_wood, 1 image = 1.0 m
 	Stone = { "rbxassetid://130650596302026", "rbxassetid://133584089845373", "rbxassetid://82038028687924" }, -- rustic_stone_wall_02, 1 image = 1.5 m
-	Groom = { "", "", "" }, -- groom_tracks (couleur, normale OpenGL, rugosité), 1 image = 2.24 m : coller ici les 3 IDs après l'envoi des images
+	Groom = { "rbxassetid://89733793488346", "rbxassetid://116960762862147", "rbxassetid://105378263032606" }, -- groom_tracks (couleur, normale OpenGL, rugosité), 1 image = 2.24 m
 }
 -- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)
 local EXTRA: { [string]: { color: string, material: Enum.Material } } = {

@@ -447,3 +447,36 @@ Dameuse complète (base 7662 + 8 pièces, sans les ancres) : **11968 triangles**
 - La bande L4 (25 studs) est plus large que la machine (22 studs ailes dépliées) : garder, ou plafonner la bande à 22 (décision game design).
 - Pièces sans collision : si le créateur veut que la lame élargie bloque l'avatar au garage, ajouter une Part (le garage de 20 studs laisse 2 studs de chaque côté de la lame de 16).
 - Les `_Primary` / `_Accent` du kit ne suivent la couleur choisie que s'ils sont rangés dans le Model de la dameuse (ApplyColors parcourt ses descendants : à confirmer par le Lead).
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-086)
+Statut : **15 envoyés, 15 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, créateur 12118595570) : 12 modèles (type Model) et 3 images (type Image). Aucun refus, aucune limite de débit. Le filtre de texte de Roblox a remplacé par des `#` le nom affiché de 10 modèles (`displayName` de l'asset seulement) ; sans conséquence : les modèles sont rangés sous leur vrai nom dans Studio.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_GroomerKit_TrackCleats` | 78315334812159 |
+| `MET_GroomerKit_TillerFast` | 114531307918348 |
+| `MET_GroomerKit_V8Exhaust` | 86104584621512 |
+| `MET_GroomerKit_BladeWide` | 82094230236830 |
+| `MET_GroomerKit_TillerWings` | 77695510146900 |
+| `MET_GroomerKit_FinisherWide` | 106678322324598 |
+| `MET_GroomerKit_CabHeated` | 70564014757129 |
+| `MET_GroomerKit_CabPanorama` | 112097247019634 |
+| `MET_GroomerKit_Tracks_W16` | 75359958101388 |
+| `MET_GroomerKit_Tracks_W19` | 125676463674600 |
+| `MET_GroomerKit_Tracks_W22` | 128383031055914 |
+| `MET_GroomerKit_Tracks_W25` | 76150984155690 |
+
+| Image `groom_tracks` | Asset ID |
+|---|---|
+| `groom_tracks_diff_1k_met.png` (ColorMap) | 89733793488346 |
+| `groom_tracks_nor_gl_1k_met.png` (NormalMap) | 116960762862147 |
+| `groom_tracks_rough_1k_met.png` (RoughnessMap) | 105378263032606 |
+
+IDs collés dans `MAPS.Groom` de `tools/blender/finish_groomer_kit_studio.luau` (seule modification du fichier).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 334). **Pas vérifié en jeu** : aucun code ne pose encore ces pièces sur la dameuse (le Lead doit les brancher selon « Pose sur la dameuse » et les paliers).
+- `insert_asset` des 12 modèles dans `MET_ImportStaging`, puis `FinishImport` vers `ReplicatedStorage.MET_Assets.Vehicles` (dossier existant, à côté de `MET_Vehicle_Groomer_A`) : **12 tailles dans ± 2 %**, **nombre de MeshParts conforme pour les 12**, aucun quart de tour, lien de package coupé, aucune clé de palette inconnue. Plus grands écarts : les 4 bandes `Tracks_W*` sont 0,4 à 0,6 % trop petites en X et Z (ex. `W25` 24,84 x 0,23 x 15,93 au lieu de 24,95 x 0,23 x 16,00 ; facteur 3,556 au lieu de 3,571, dû à la mise à l'échelle sur une hauteur de 0,23 stud arrondie) ; `FinisherWide` 21,82 x 2,28 x 26,67 au lieu de 21,86 x 2,28 x 26,72 (0,2 %). Les autres au centième près. Non corrigé (dans la tolérance) ; le Lead peut poser les bandes bout à bout tous les 15,93 studs ou les étirer de 0,45 %.
+- Finition (contenu de `tools/blender/finish_groomer_kit_studio.luau`, collé avec la sélection posée sur les 12 modèles) : sortie `[MET] kit de la dameuse : 12 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **4 SurfaceAppearance** (une `_Groom` par bande), **0 Part de collision** (prévu : pièces sans collision), **14 repères** (`Spray_1..3`, `Smoke_1..2`, `Hinge_L/R` x 2, `Radio`, `Voyant`, `Antenna`, `LedBar`, `RearLeds`), 2 groupes cachés (`Spray` de `TillerFast`, `Fog` de `CabHeated`), attribut `FoldDegrees` = 90 sur `TillerWings` et `FinisherWide`. Aucune SurfaceAppearance refusée, aucun avertissement d'IDs vides.
+- Contrôle visuel : `docs/reports/import-groomer-kit-studio-2026-12-09.jpg` (copie temporaire sur un plateau de neige provisoire, supprimée après) : deux `MET_Vehicle_Groomer_A` équipées au même pivot, l'une en « vitesse + confort » (`TrackCleats`, `TillerFast`, `V8Exhaust`, `CabHeated`), l'autre en « largeur » (`TrackCleats`, `BladeWide`, `TillerWings`, `FinisherWide`, `CabPanorama`), et les 4 bandes derrière. Pièces bien placées sur la machine, avant vers −Z, rien à l'envers. Stries des bandes peu lisibles à cette distance. Une seule capture (qualité d'édition par défaut), pas de paire haute/basse qualité.
+- `MET_ImportStaging` vidé, aucun autre objet du place modifié, pas de Play, pas de publication.

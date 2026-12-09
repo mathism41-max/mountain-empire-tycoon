@@ -273,3 +273,40 @@ Les accessoires se combinent sans nouveau maillage (DEC-084) : ils partagent l'a
 - Atlas : 512 px par scan (256 en hauteur pour le seau et les boîtes à fromage) : assez pour des objets de 0,2 à 1,2 m vus à hauteur d'avatar ; à monter à 1 024 seulement si un gros plan l'exige.
 - Les textures `white_stucco_02` et `dark_planks` sont prêtes mais pas encore branchées dans les murs et toits du kit village (passe suivante, accord du Studio Director).
 - Charrette et bûches modélisées : le Medieval Village MegaKit de Quaternius aurait pu les fournir, mais son téléchargement passe par itch.io (fenêtre d'achat « prix libre »).
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-086)
+Statut : **19 envoyés, 19 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, créateur 12118595570) : 9 modèles (type Model), 4 images d'atlas et 6 images d'enduit et de planches (type Image). Aucun refus, aucune limite de débit.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Prop_Barrel_A` | 126882240937196 |
+| `MET_Prop_Crate_A` | 113652605931800 |
+| `MET_Prop_Crate_B` | 102044727493170 |
+| `MET_Prop_Bucket_A` | 72909811449763 |
+| `MET_Prop_CheeseBoxes_A` | 118920155822074 |
+| `MET_Prop_Sled_A` | 124166267986425 |
+| `MET_Prop_HandCart_A` | 85535021549338 |
+| `MET_Prop_LogHorse_A` | 88281345847896 |
+| `MET_Prop_CrateStack_A` | 108701746325144 |
+
+| Image | Asset ID |
+|---|---|
+| `met_props_atlas_color_1k.png` (ColorMap) | 107458899485818 |
+| `met_props_atlas_normal_1k.png` (NormalMap) | 82513019672286 |
+| `met_props_atlas_roughness_1k.png` (RoughnessMap) | 136070703745149 |
+| `met_props_atlas_metalness_1k.png` (MetalnessMap) | 75779707029676 |
+| `white_stucco_02_diff_1k_met.png` | 94116632422243 |
+| `white_stucco_02_nor_gl_1k_met.png` | 127803601172607 |
+| `white_stucco_02_rough_1k_met.png` | 136411240984368 |
+| `dark_planks_diff_1k_met.png` | 126337459237118 |
+| `dark_planks_nor_gl_1k_met.png` | 140033437282835 |
+| `dark_planks_rough_1k_met.png` | 112109682760692 |
+
+IDs de l'atlas collés dans `MAPS.Scan` de `tools/blender/finish_kit_village_props_studio.luau` (seule modification du fichier). Les IDs `white_stucco_02` (clé `Plaster`) et `dark_planks` (sous-faces de toit) ne sont collés dans aucun script : ils attendent la passe de branchement du kit village (voir Limites).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 334). **Pas vérifié en jeu** : aucun code ne place encore ces accessoires (le Lead doit les brancher dans le village). Les images d'enduit et de planches sont envoyées mais posées sur aucun objet.
+- Dossier `ReplicatedStorage.MET_Assets.KitVillageProps` créé (il n'existait pas). `insert_asset` des 9 modèles dans `MET_ImportStaging`, puis `FinishImport` vers ce dossier : **9 tailles dans ± 2 %**, **nombre de MeshParts conforme pour les 9**, facteur entre 3,557 et 3,589, aucun quart de tour, lien de package coupé, aucune clé de palette inconnue. Plus grand écart : `Crate_A` 2,94 x 1,38 x 1,44 au lieu de 2,92 x 1,38 x 1,45 (0,7 %) ; autres écarts d'arrondi (`Sled_A` 2,56 x 1,54 x 4,10, `CrateStack_A` 6,94 x 3,32 x 4,11).
+- Finition (contenu de `tools/blender/finish_kit_village_props_studio.luau`, collé avec la sélection posée sur les 9 modèles) : sortie `[MET] kit village, accessoires de rue : 9 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **10 SurfaceAppearance** (1 par modèle, 2 pour `CheeseBoxes_A`), **11 Parts de collision invisibles**, 0 repère, 0 pièce cachée. Aucune SurfaceAppearance refusée, aucun avertissement d'IDs vides.
+- Contrôle visuel : `docs/reports/import-kit-village-props-studio-2026-12-09.jpg` (copie des 9 accessoires en rang sur un plateau de neige provisoire, caméra côté −Z ; copie supprimée après). Rien à l'envers, atlas des scans visible (bois, cercles de fer, bidons), neige sur les couvercles. Une seule capture (qualité d'édition par défaut), pas de paire haute/basse qualité.
+- `MET_ImportStaging` vidé, aucun autre objet du place modifié, pas de Play, pas de publication.
