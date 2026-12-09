@@ -735,3 +735,9 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - le 2e compagnon Commun est l'**Hermine** (`PalStoat`), à la place du « lagopède moucheté », qui était une idée nouvelle ;
     - l'**Esprit de l'aurore** prend la forme d'un **loup** de lumière translucide, plus lisible en petit qu'un lièvre.
     - Liste v6 corrigée dans §17.
+27. Choix du Studio Director pour la relecture QA du 2026-12-09 (`docs/reports/security-snowball-snowmobile-2026-12-09.md`). Ce sont des choix réversibles :
+    - **Pas de lancer de boule de neige en motoneige.** À ski, la tolérance d'origine du lancer grandit avec la vitesse (M1).
+    - **Réciprocité** : un joueur réglé sur « Personne » ne peut pas non plus lancer de boules sur les autres. Un joueur « occupé » ne lance pas (m1).
+    - Le **conducteur peut fermer sa place passager** (m7).
+    - **Pendant une balade, le sac est caché** et ses touches sont inactives, car L2 et R2 servent à conduire (m11).
+    - **Les drapeaux Snowballs et Snowmobile restent éteints** tant que les 5 constats majeurs (M1 à M5) ne sont pas corrigés et relus.
