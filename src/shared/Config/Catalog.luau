@@ -175,11 +175,12 @@ local ITEMS: { CatalogItem } = table.freeze({
 	worn("SkisAuroraPaint", "Epic", "RideSkin", "SkinSkis", cap("StarTrail", 1, { duration = 60 })),
 	worn("ImpactSnowman", "Epic", "Impact", "Impact"),
 	-- DEC-107 C : la radio (RadioVintage) SORT des coffres (liste REWARDS ci-dessous, donnée par la progression). Sa place
-	-- d'Épique est tenue par un objet PROVISOIRE, à remplacer par un vrai objet Épique (économie, Art, ui-ux) : même
-	-- catégorie et même emplacement que la radio, capacité « point de rendez-vous » (comme BigFirLantern), aucun argent.
-	-- Identifiant limité à 16 caractères (Limits.CatalogIdMaxLength) : "EpicPlaceholdV7". Son rang dans l'ordre figé est
-	-- NEUF (123, ajouté à la fin) : le rang 69 de la radio n'est jamais réutilisé.
-	placed("EpicPlaceholdV7", "Epic", "Decor", "SmallDecor", cap("MeetPoint", 1)),
+	-- d'Épique est tenue par la longue-vue en laiton (COFFRES_V7 §20.2) : même catégorie et même emplacement que la radio,
+	-- capacité « point de rendez-vous » (comme BigFirLantern), aucun argent. Identifiant limité à 16 caractères
+	-- (Limits.CatalogIdMaxLength). Son rang dans l'ordre figé est NEUF (123, ajouté à la fin) : le rang 69 de la radio
+	-- n'est jamais réutilisé. Relecture QA m5 : renommée depuis l'identifiant provisoire « EpicPlaceholdV7 » AVANT tout
+	-- profil réel (drapeaux Chests et ItemsV7 éteints : aucune sauvegarde ne porte le rang 123).
+	placed("SpyglassBrass", "Epic", "Decor", "SmallDecor", cap("MeetPoint", 1)),
 	-- Affiche (§5.3, DEC-101) : +20 % de clients pendant 15 min (facteur sur la recette « Customer »).
 	bagged("PosterAdvert", "Epic", "Potion", "Consumable", cap("Affluence", 1, { effectPct = 20, duration = 900 })),
 	bagged("GearPogo", "Epic", "Gear", "Hold", cap("PogoJump", 1, { effectPct = 200, range = 22 })),
@@ -436,8 +437,9 @@ local ORDER: { string } = table.freeze({
 	"SecretLantern",
 	"SecretSnowGlobe",
 	"SecretIceKey",
-	-- 123 : DEC-107 C, objet Épique PROVISOIRE qui tient la place de la radio dans les coffres (la radio garde le 69).
-	"EpicPlaceholdV7",
+	-- 123 : DEC-107 C, longue-vue en laiton (COFFRES_V7 §20.2), Épique qui tient la place de la radio dans les coffres
+	-- (la radio garde le 69).
+	"SpyglassBrass",
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
 
@@ -465,6 +467,12 @@ for _, entry in REWARDS do
 end
 table.freeze(REWARD_IDS)
 
+-- Noms de REPLI (relecture QA m5) : affichés tant que UI/Strings (ui-ux, propriétaire des noms) n'a pas le sien ; jamais
+-- l'identifiant brut à l'écran pour un objet de cette liste. Les noms définitifs restent dans Strings.Collection.Items.
+local FALLBACK_NAMES: { [string]: string } = table.freeze({
+	SpyglassBrass = "Longue-vue en laiton",
+})
+
 return table.freeze({
 	Items = ITEMS,
 	Secrets = SECRETS,
@@ -474,4 +482,5 @@ return table.freeze({
 	Order = ORDER,
 	Index = INDEX,
 	ById = BY_ID,
+	FallbackNames = FALLBACK_NAMES,
 })

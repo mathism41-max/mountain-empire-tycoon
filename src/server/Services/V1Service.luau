@@ -74,6 +74,7 @@ local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
 
@@ -760,7 +761,11 @@ local function payNight(player: Player, dayIndex: number): number
 		return 0
 	end
 	lastNightPaid[player] = dayIndex
-	if not pay(player, cents) then
+	-- DEC-107 G : recette « Customer:Hotel » annoncée avant le crédit (relecture QA AN-02 ; mesure seulement).
+	local paid = TelemetryService.WithCustomerNote(player, { sku = "Customer:Hotel" }, function()
+		return pay(player, cents)
+	end)
+	if not paid then
 		warn(`[V1] {player.UserId} : nuit d'hôtel de {cents} c non versée`)
 		return 0
 	end

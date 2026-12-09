@@ -752,11 +752,12 @@ local REMOTES: Catalog = {
 	-- DEC-107 G : Client -> serveur : ("Open") la boutique Robux s'ouvre, ou ("View", produit) un produit est regardé
 	-- (produit de la liste FERMÉE Config/Analytics.ShopProducts ; Utilities/FunnelRules.ValidShopIntent, nombre exact
 	-- d'arguments). Mesure SEULEMENT (Services/TelemetryService, entonnoir boutique) : aucun achat, aucun prix, aucun
-	-- effet de jeu ; l'identifiant de visite est tiré par le serveur. Pas de réponse.
+	-- effet de jeu ; l'identifiant de visite est tiré par le serveur. Pas de réponse. Relecture QA AN-03 : débit bas
+	-- (3 appels, puis 1 toutes les 5 s), et quota par joueur dans TelemetryService (AnalyticsRules.ShopAllow).
 	ShopFunnel = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
-		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 1 }),
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.2 }),
 		description = "Client -> serveur : boutique ouverte / produit regardé (mesure seulement)",
 	},
 	-- Serveur -> client : Types/Shop.Showcase (vitrine du jour, identique sur tous les serveurs), à l'arrivée et au

@@ -792,12 +792,20 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	-- DEC-087 : recette des paliers de beauté (affichage « ≈ +x €/min », déjà comprise dans report.earned).
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock())
 	-- 2. Recettes des clients : un seul crédit pour la seconde (courbe B : × facteur de recette, renownRevenue).
+	-- DEC-107 G : recettes par type de bâtiment (mesure seulement) : répartition annoncée AVANT le crédit, appliquée au
+	-- montant réellement crédité (écrêtage au plafond compris ; relecture QA AN-02, m1).
 	local earned = renownRevenue(player, report.earned)
-	if earned > 0 and not EconomyService.Credit(player, earned, "Customer") then
+	if
+		earned > 0
+		and not TelemetryService.WithCustomerNote(
+			player,
+			{ parts = AnalyticsRules.ReportParts(report :: any) },
+			function()
+				return EconomyService.Credit(player, earned, "Customer")
+			end
+		)
+	then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(earned)} refusée (plafond ?)`)
-	elseif earned > 0 then
-		-- DEC-107 G : recettes par type de bâtiment (mesure seulement, regroupée par minute).
-		TelemetryService.CustomerIncome(player, AnalyticsRules.ReportParts(report :: any), earned)
 	end
 	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
 	if realSecond == true then
@@ -1203,10 +1211,13 @@ function VisitorService.ServeTicket(player: Player): number?
 	sim.rentals += report.rentals
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock()) -- DEC-087 (affichage)
 	local cashed = renownRevenue(player, paid)
-	if cashed > 0 and not EconomyService.Credit(player, cashed, "Customer") then
+	if
+		cashed > 0
+		and not TelemetryService.WithCustomerNote(player, { sku = "Customer:ServedByHand" }, function() -- DEC-107 G
+			return EconomyService.Credit(player, cashed, "Customer")
+		end)
+	then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(cashed)} refusé (plafond ?)`)
-	elseif cashed > 0 then
-		TelemetryService.CustomerIncomeSku(player, "Customer:ServedByHand", cashed) -- DEC-107 G (mesure seulement)
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)

@@ -1,5 +1,5 @@
 --!strict
--- CatalogRemap : conversion PURE des sauvegardes de l'ordre figé v6 (113 places) vers l'ordre v7 (122 places, COFFRES_V7 §11) : collection (b, st, fr, dm, bg, eq, hi, éclats), décors posés (`dk`) et album. Propriétaire : lead-luau-developer.
+-- CatalogRemap : conversion PURE des sauvegardes de l'ordre figé v6 (113 places) vers l'ordre v7 (123 places depuis DEC-107 C, COFFRES_V7 §11 ; tableaux de #Catalog.Order places) : collection (b, st, fr, dm, bg, eq, hi, éclats), décors posés (`dk`) et album. Propriétaire : lead-luau-developer.
 --
 -- Appelé UNE fois par profil, par la migration v21 -> v23 / v22 -> v24 (Types/PlayerData). Un profil v23 / v24 est déjà
 -- dans l'ordre v7 : ce module ne doit jamais lui être appliqué.

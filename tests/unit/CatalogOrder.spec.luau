@@ -43,8 +43,9 @@ local SNAPSHOT: { string } = {
 	"SkyAurora", "FrameAurora", "GearAuroraBoard", "LtdNoelLauncher",
 	"LtdNoelSleigh", "LtdCarnivalFloat", "LtdFrameEclipse", "SecretLantern",
 	"SecretSnowGlobe", "SecretIceKey",
-	-- 123 : DEC-107 C (objet Épique provisoire à la place de la radio dans les coffres ; la radio garde le 69).
-	"EpicPlaceholdV7",
+	-- 123 : DEC-107 C (longue-vue en laiton, Épique à la place de la radio dans les coffres ; la radio garde le 69).
+	-- Relecture QA m5 : renommée depuis « EpicPlaceholdV7 » avant tout profil réel (drapeaux Chests et ItemsV7 éteints).
+	"SpyglassBrass",
 }
 
 return function(test: TestKit.TestFn)

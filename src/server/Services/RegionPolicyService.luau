@@ -39,7 +39,7 @@ local RETRY_DELAYS = { 5, 15 } -- s entre deux essais (après le premier, imméd
 local RegionPolicyService = {}
 
 local states: { [Player]: PolicyRules.PolicyState } = {}
-local stats = { calls = 0, failures = 0, restricted = 0, allowed = 0, refusals = 0 }
+local stats = { calls = 0, failures = 0, gaveUp = 0, restricted = 0, allowed = 0, refusals = 0 }
 
 local function publish(player: Player)
 	if player.Parent ~= Players then
@@ -81,8 +81,12 @@ local function query(player: Player)
 		end
 		stats.failures += 1
 	end
-	-- Toutes les tentatives ont échoué : le joueur reste restreint pour la session (prudence, DEC-107 E).
-	warn(`[RegionPolicy] PolicyService sans réponse pour {player.UserId} : coffres payants fermés pour la session`)
+	-- Toutes les tentatives ont échoué : le joueur reste restreint pour la session (prudence, DEC-107 E). Relecture QA
+	-- m8 : aucun identifiant de joueur dans la sortie (compteur `gaveUp`, MET_Debug « Policy »).
+	stats.gaveUp += 1
+	warn(
+		`[RegionPolicy] PolicyService sans réponse : coffres payants fermés pour la session ({stats.gaveUp} joueur(s))`
+	)
 end
 
 local function onPlayerAdded(player: Player)

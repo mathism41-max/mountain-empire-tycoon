@@ -64,11 +64,13 @@ local CURVE_B_SCHEMA_VERSION = 20 -- courbe B, collection v6 protégée
 --
 -- Schéma v23 / v24 (catalogue v7, DEC-100, docs/design/COFFRES_V7.md §11.2 ; spec de migration :
 -- docs/TechnicalArchitecture.md, « Coffres v7 : sauvegarde v23 / v24 ») : l'ordre figé du catalogue est REFAIT une
--- seule fois (113 -> 122 places). La migration convertit la collection (b, st, fr, dm, bg, eq, hi ; objets retirés en
--- éclats), les décors posés (`dk`) et l'album (Utilities/CatalogRemap), puis la collection porte les nouveaux champs
--- `au`, `pc`, `pa`, `tp`, `vp` (absents = défauts). Nouvelle PAIRE : 23 = sans la courbe B, 24 = courbe B. Chaînes :
+-- seule fois (113 -> 123 places : 122 du catalogue v7, plus SpyglassBrass ajoutée à la fin par DEC-107 C). La
+-- migration convertit la collection (b, st, fr, dm, bg, eq, hi ; objets retirés en éclats), les décors posés (`dk`) et
+-- l'album (Utilities/CatalogRemap), puis la collection porte les nouveaux champs `au`, `pc`, `pa`, `tp`, `vp` (absents
+-- = défauts). Nouvelle PAIRE : 23 = sans la courbe B, 24 = courbe B. Chaînes :
 -- 21 -> 23 ; 22 -> 24 ; 23 -> 24 (conversion de l'argent) ; donc 17 -> 19 -> 21 -> 23 (-> 24) et 18 -> 20 -> 22 -> 24.
--- Un serveur v21 / v22 refuse un profil v23 / v24 (NewerVersion), et l'ordre plus long (`n` = 122) le refuse aussi.
+-- Un serveur v21 / v22 refuse un profil v23 / v24 (NewerVersion), et l'ordre plus long (`n` = 123) le refuse aussi ; un
+-- serveur à 122 places refuse de même un profil écrit avec `n` = 123 (CollectionSave.IsNewerOrder).
 local MODELS_SCHEMA_VERSION = 21 -- économie d'avant la courbe B, modèles de station
 local MODELS_CURVE_B_SCHEMA_VERSION = 22 -- courbe B, modèles de station
 local CATALOG_SCHEMA_VERSION = 23 -- économie d'avant la courbe B, catalogue v7

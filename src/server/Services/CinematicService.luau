@@ -55,19 +55,6 @@ local function countOf(set: { [string]: number }): number
 	return count
 end
 
--- Validation Net (sous pcall) : identifiant déclaré, puis AU PLUS un 2e argument (DEC-107 G / K) : façon de finir
--- "Finished" | "Skipped" | "Off" (Utilities/FunnelRules.Ending). Rien d'autre.
-local function validateSeen(id: unknown, ...: unknown): boolean
-	local extra = select("#", ...)
-	if extra > 1 then
-		return false
-	end
-	if extra == 1 and FunnelRules.Ending((...)) == nil then
-		return false
-	end
-	return CinematicRules.IsSeenId(id)
-end
-
 local function onSeen(player: Player, id: unknown, ending: unknown)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or not CinematicRules.IsSeenId(id) then
@@ -120,7 +107,8 @@ end
 function CinematicService.Init() end
 
 function CinematicService.Start()
-	Net.OnServerEvent(Network.Names.CinematicSeen, validateSeen, onSeen)
+	-- Validation : CinematicRules.ValidSeenArgs (identifiant déclaré, au plus une façon de finir ; Analytics.spec).
+	Net.OnServerEvent(Network.Names.CinematicSeen, CinematicRules.ValidSeenArgs, onSeen)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)

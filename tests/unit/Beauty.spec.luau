@@ -595,6 +595,9 @@ return function(test: TestKit.TestFn)
 				DecorAutoPreview = true,
 				-- DEC-099 : télésiège animé (booléen seul ; siège, place, heure : serveur ; aucun argent ni XP ; ChairCycle.spec).
 				ChairRide = true,
+				-- DEC-107 G : entonnoir de la boutique Robux ("Open" | "View", produit de la liste fermée) ; mesure
+				-- seulement, aucun effet de jeu (Utilities/FunnelRules.ValidShopIntent, Analytics.spec).
+				ShopFunnel = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

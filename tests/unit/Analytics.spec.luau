@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Analytics = require(ReplicatedStorage.Shared.Config.Analytics)
 local AnalyticsRules = require(ReplicatedStorage.Shared.Utilities.AnalyticsRules)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local CinematicRules = require(ReplicatedStorage.Shared.Utilities.CinematicRules)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local FunnelRules = require(ReplicatedStorage.Shared.Utilities.FunnelRules)
 local LiveChecks = require(ReplicatedStorage.Shared.Utilities.LiveChecks)
@@ -179,6 +180,60 @@ return function(test: TestKit.TestFn)
 		local remote = Network.Remotes.ShopFunnel
 		Equal(remote.direction, "ToServer")
 		True(remote.rateLimit ~= nil, "seau obligatoire")
+		local rate = remote.rateLimit :: any
+		Equal(rate.capacity, 3, "relecture QA AN-03 : 3 appels")
+		Equal(rate.refillPerSecond, 0.2, "puis 1 toutes les 5 s")
+	end)
+
+	test("boutique : quota par joueur, une nouvelle visite toutes les 30 s, 12 envois par minute (AN-03)", function()
+		local quota = AnalyticsRules.NewShopQuota(0)
+		local spacing = Analytics.ShopQuota.NewVisitSeconds
+		True(AnalyticsRules.ShopAllow(quota, 0, true), "1re ouverture")
+		Equal(AnalyticsRules.ShopAllow(quota, 2, true), false, "ouverture rapprochée : refusée")
+		Equal(AnalyticsRules.ShopAllow(quota, spacing - 0.5, true), false)
+		True(AnalyticsRules.ShopAllow(quota, spacing, true), "nouvelle visite après le délai")
+		local views = 0
+		while AnalyticsRules.ShopAllow(quota, spacing + 1, false) do
+			views += 1
+		end
+		Equal(views + 2, Analytics.ShopQuota.EventsPerMinute, "plafond par minute, ouvertures comprises")
+		Equal(AnalyticsRules.ShopAllow(quota, 59, false), false, "même minute : toujours refusé")
+		True(AnalyticsRules.ShopAllow(quota, 61, false), "minute suivante : rouvert")
+		Equal(AnalyticsRules.ShopAllow(quota, 0 / 0, false), false, "heure invalide")
+		-- Pire cas d'un client modifié : 1 ouverture par seconde et un produit par appel pendant 10 minutes.
+		local cheat = AnalyticsRules.NewShopQuota(0)
+		local sent = 0
+		for second = 0, 599 do
+			if AnalyticsRules.ShopAllow(cheat, second, second % 2 == 0) then
+				sent += 1
+			end
+		end
+		True(sent <= 10 * Analytics.ShopQuota.EventsPerMinute, `{sent} envois en 10 min`)
+	end)
+
+	test("budget : une boutique qui spamme laisse toujours sa part aux entonnoirs et aux départs (AN-03)", function()
+		for _, players in { 1, 5 } do
+			local capacity = AnalyticsRules.Capacity(players)
+			local bucket = AnalyticsRules.NewBucket(0, players)
+			local shop = 0
+			while AnalyticsRules.Take(bucket, 0, players, "Shop") do
+				shop += 1
+			end
+			True(shop <= capacity * (1 - Analytics.Budget.ShopReserve), `boutique : {shop} jetons sur {capacity}`)
+			local funnel = 0
+			while AnalyticsRules.Take(bucket, 0, players, "Funnel") do
+				funnel += 1
+			end
+			True(
+				funnel >= math.floor(capacity * Analytics.Budget.ShopReserve),
+				`départs et entonnoir : {funnel} jetons gardés`
+			)
+			-- Une minute plus tard, la boutique reprend mais le départ d'un autre joueur passe toujours.
+			while AnalyticsRules.Take(bucket, 60, players, "Shop") do
+			end
+			True(AnalyticsRules.Take(bucket, 60, players, "Funnel"), "départ d'un autre joueur envoyé")
+		end
+		True(Analytics.Budget.ShopReserve > Analytics.Budget.EconomyReserve, "la boutique passe après l'argent")
 	end)
 
 	-- ===== Argent =====
@@ -210,6 +265,52 @@ return function(test: TestKit.TestFn)
 		Equal(next(AnalyticsRules.Split(parts, 0)), nil)
 		Equal(next(AnalyticsRules.Split(parts, 0 / 0)), nil)
 	end)
+
+	test(
+		"recettes : annonce puis montant RÉELLEMENT crédité (écrêtage compris), somme exacte (AN-02, m1)",
+		function()
+			local parts =
+				AnalyticsRules.ReportParts({ earned = 1000, cocoaCents = 200, smallCents = 100, packCents = 150 })
+			local function sum(shares: { [string]: number }): number
+				local total = 0
+				for sku, value in shares do
+					True(AnalyticsRules.IncomeSkus[sku] == true, `SKU de la liste fermée : {sku}`)
+					True(value > 0 and value % 1 == 0, "entier > 0")
+					total += value
+				end
+				return total
+			end
+			-- Demandé 2 333 c, écrêté au plafond à 987 c : les parts portent sur 987 (jamais sur le montant demandé).
+			Equal(sum(AnalyticsRules.CustomerShares({ parts = parts }, 987)), 987, "écrêtage : somme = crédité")
+			Equal(sum(AnalyticsRules.CustomerShares({ parts = parts }, 2333)), 2333)
+			local hotel = AnalyticsRules.CustomerShares({ sku = "Customer:Hotel" }, 450_000)
+			Equal(hotel["Customer:Hotel"], 450_000, "nuit d'hôtel classée")
+			Equal(sum(hotel), 450_000)
+			Equal(AnalyticsRules.CustomerShares({ sku = "Customer:SummitVip" }, 12)["Customer:SummitVip"], 12)
+			Equal(AnalyticsRules.CustomerShares(nil, 30)["Customer:Other"], 30, "sans annonce : Other, jamais perdu")
+			Equal(AnalyticsRules.CustomerShares({ sku = "Inconnu" :: any }, 30)["Customer:Other"], 30)
+			Equal(next(AnalyticsRules.CustomerShares({ sku = "Customer:Hotel" }, 0)), nil, "rien crédité : rien")
+			Equal(next(AnalyticsRules.CustomerShares(nil, 0 / 0)), nil)
+			-- Somme de toutes les sources sur une suite de crédits = somme des montants crédités.
+			local totals: { [string]: number } = {}
+			local credited = 0
+			for index, amount in { 101, 2333, 7, 450_000, 1 } do
+				local note = if index % 2 == 0 then { sku = "Customer:Hotel" } :: AnalyticsRules.CustomerNote else nil
+				if index == 1 or index == 5 then
+					note = { parts = parts }
+				end
+				credited += amount
+				for sku, value in AnalyticsRules.CustomerShares(note, amount) do
+					AnalyticsRules.Add(totals, AnalyticsRules.Key("Source", "Gameplay", sku), value)
+				end
+			end
+			local reported = 0
+			for _, value in totals do
+				reported += value
+			end
+			Equal(reported, credited, "sources = crédité")
+		end
+	)
 
 	test("argent : raisons classées (Customer à part, Debug jamais), dépenses = achats", function()
 		local flow, kind, sku = AnalyticsRules.Classify("Starting", 500)
@@ -297,10 +398,54 @@ return function(test: TestKit.TestFn)
 		Equal(PolicyRules.IsRestricted(state), false)
 	end)
 
+	test("CinematicSeen : identifiant déclaré, puis au plus une façon de finir valide (m7)", function()
+		True(CinematicRules.ValidSeenArgs("Arrival"))
+		True(CinematicRules.ValidSeenArgs("Arrival", "Finished"))
+		True(CinematicRules.ValidSeenArgs("Arrival", "Skipped"))
+		True(CinematicRules.ValidSeenArgs("Arrival", "Off"))
+		Equal(CinematicRules.ValidSeenArgs("Arrival", "Passée"), false, "façon de finir inconnue")
+		Equal(CinematicRules.ValidSeenArgs("Arrival", nil), false, "nil explicite refusé")
+		Equal(CinematicRules.ValidSeenArgs("Arrival", "Finished", 1), false, "3e argument refusé")
+		Equal(CinematicRules.ValidSeenArgs("Arrival", 1), false)
+		Equal(CinematicRules.ValidSeenArgs("Inconnue"), false, "identifiant non déclaré")
+		Equal(CinematicRules.ValidSeenArgs("Inconnue", "Finished"), false)
+		Equal(CinematicRules.ValidSeenArgs(42), false)
+		Equal(CinematicRules.ValidSeenArgs(), false)
+	end)
+
+	test(
+		"chance jamais vendue contre des € : chocolat et toute capacité « Luck » hors vitrine et atelier (m3)",
+		function()
+			local cocoa = Catalog.ById.PotionLuckCocoa
+			assert(cocoa, "chocolat présent")
+			True(PolicyRules.IsLuckItem(cocoa))
+			Equal(PolicyRules.SellableForEuros(cocoa), false, "COFFRES_V7 §20.3")
+			Equal(PolicyRules.SellableForEuros(nil), false, "objet inconnu")
+			True(PolicyRules.SellableForEuros(Catalog.ById.PotionSpeed), "thermos : vendable")
+			True(PolicyRules.SellableForEuros(Catalog.ById.PosterAdvert), "affiche : vendable")
+			local future =
+				{ id = "X", rarity = "Rare", category = "Potion", capability = { kind = "TipLuck", tier = 0 } }
+			True(PolicyRules.IsLuckItem(future :: any), "toute capacité dont le nom contient Luck")
+			local pool = PolicyRules.EuroShopPool(EconomyShop.Items)
+			local luck = 0
+			for _, item in EconomyShop.Items do
+				if PolicyRules.IsLuckItem(item) then
+					luck += 1
+				end
+			end
+			True(luck >= 1, "au moins le chocolat")
+			Equal(#pool, #EconomyShop.Items - luck)
+			for _, item in pool do
+				Equal(PolicyRules.IsLuckItem(item), false, `objet à chance dans la vitrine : {item.id}`)
+				True(item.id ~= "PotionLuckCocoa")
+			end
+		end
+	)
+
 	-- ===== Radio (DEC-107 C) =====
 
 	test(
-		"radio : hors des coffres, récompense de progression au rang 69 ; un Épique provisoire la remplace",
+		"radio : hors des coffres, récompense de progression au rang 69 ; la longue-vue en laiton la remplace",
 		function()
 			local radio = EconomyShop.Radio.ItemId
 			for _, entry in EconomyShop.Items do
@@ -309,10 +454,13 @@ return function(test: TestKit.TestFn)
 			True(Catalog.RewardIds[radio] == true)
 			True(Catalog.ById[radio] ~= nil, "possession, pose et capacité gardées")
 			Equal(Catalog.Index[radio], 69, "rang d'origine : un joueur qui la possède la garde")
-			local placeholder = Catalog.ById.EpicPlaceholdV7
-			assert(placeholder, "objet provisoire présent")
-			Equal(placeholder.rarity, "Epic")
-			Equal(Catalog.Index.EpicPlaceholdV7, #Catalog.Order, "rang neuf, à la fin")
+			local spyglass = Catalog.ById.SpyglassBrass
+			assert(spyglass, "longue-vue présente (relecture QA m5)")
+			Equal(spyglass.rarity, "Epic")
+			Equal(Catalog.Index.SpyglassBrass, 123, "même rang neuf 123, à la fin")
+			Equal(Catalog.Index.SpyglassBrass, #Catalog.Order)
+			Nil(Catalog.ById.EpicPlaceholdV7, "identifiant provisoire disparu")
+			Equal(Catalog.FallbackNames.SpyglassBrass, "Longue-vue en laiton", "jamais l'identifiant à l'écran")
 			local epics = 0
 			for _, entry in EconomyShop.Items do
 				if entry.rarity == "Epic" then

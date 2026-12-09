@@ -8,20 +8,27 @@
 -- - Entonnoir d'arrivée (LogOnboardingFunnelStepEvent) : étapes de Config/Analytics.OnboardingSteps, chacune UNE fois
 --   par joueur (drapeau onboarding.funnel, Utilities/FunnelRules), envoyées dans l'ordre. Profil d'avant l'entonnoir :
 --   jamais suivi. Étapes : 1 arrivée (premier chargement d'un profil neuf), 2 fin de la cinématique (accusé
---   CinematicSeen "Arrival", finie, passée ou désactivée : événements personnalisés distincts), 3 et 4 : 1er et 5e
+--   CinematicSeen "Arrival", finie, passée ou désactivée : événements personnalisés distincts, gardés dans la session
+--   et retentés au tour suivant si le budget les refuse, relecture QA m2), 3 et 4 : 1er et 5e
 --   achat (toute dépense en €, hors Debug), 5 Léa embauchée (CrewService, poste Tickets), 6 1re remontée (le joueur
 --   embarque sur un télésiège, ChairRideService).
 -- - Départs : LogCustomEvent « LeftUnder60s » (0 à 60 s) ou « Left61To180s » (61 à 180 s), valeur = secondes,
 --   CustomField01 = "FirstSession" | "Returning" | "NotLoaded". Rien pendant l'arrêt du serveur (BindToClose).
 -- - Argent (LogEconomyEvent, monnaie unique « Euros ») : cumuls par joueur, flux, type de transaction et SKU, envoyés
 --   toutes les Analytics.FlushSeconds s et au départ, au plus MaxEconomyEventsPerFlush par joueur (le reste en
---   « Other »). Recettes « Customer » par type de bâtiment (AnalyticsRules.ReportParts / Split) ; autres raisons par
---   EconomyService.BalanceChanged. CustomField01 = palier de renommée (« Tier n »).
+--   « Other »). TOUT passe par EconomyService.BalanceChanged (montant RÉELLEMENT crédité, écrêtage au plafond compris).
+--   Recettes « Customer » : l'appelant annonce la répartition avant le crédit (WithCustomerNote : parts d'un StepReport
+--   ou SKU), découpée par AnalyticsRules.CustomerShares ; sans annonce : « Customer:Other » (relecture QA AN-02, m1).
+--   CustomField01 = palier de renommée (« Tier n »). Solde et palier : derniers connus gardés dans la session, pour
+--   l'envoi du départ, quand le profil est déjà libéré (relecture QA AN-04).
 -- - Boutique Robux (LogFunnelStepEvent, entonnoir répétable) : Remote ShopFunnel ("Open" | "View", produit de la liste
---   fermée) ; identifiant de visite tiré par le SERVEUR (GUID) ; « achat lancé » et « achat crédité » par
+--   fermée) ; identifiant de visite tiré par le SERVEUR (GUID) ; quota PAR JOUEUR (AnalyticsRules.ShopAllow : une
+--   nouvelle visite toutes les 30 s, 12 envois par minute ; le reste compté « shopQuota ») et priorité « Shop » avec
+--   plancher (relecture QA AN-03) ; « achat lancé » et « achat crédité » (priorité « Funnel ») par
 --   ShopPurchaseStarted / ShopPurchaseCredited (service de la boutique Robux, à venir : ProcessReceipt).
 -- - Débit : seau à jetons du serveur (AnalyticsRules.Take), les entonnoirs et départs passent avant l'argent. Un envoi
---   refusé par le budget est retenté au tour suivant (entonnoir, argent), sinon compté (« budget »).
+--   refusé par le budget est retenté au tour suivant (entonnoir, argent, façon de finir la cinématique), sinon compté
+--   (« budget »).
 -- - Studio : RIEN n'est envoyé (Roblox ne reçoit pas les événements de Studio) ; tout est écrit dans le journal, et
 --   chaque étape, départ ou pas de boutique est aussi imprimé dans la sortie (« [Analytics] »).
 -- - Aucune dépendance vers les services qui l'appellent (pas de cycle) : PlayerDataService et EconomyService seulement.
@@ -29,8 +36,9 @@
 -- API publique (serveur) :
 --   TelemetryService.Milestone(player, "LeaHired" | "FirstLift")
 --   TelemetryService.CinematicEnded(player, seenId, ending?)          -- CinematicService (accusé valide)
---   TelemetryService.CustomerIncome(player, parts, credited)          -- VisitorService (pas de simulation)
---   TelemetryService.CustomerIncomeSku(player, sku, credited)         -- encaissement à la main, VIP du sommet
+--   TelemetryService.WithCustomerNote(player, note, credit): boolean  -- annonce la répartition, puis crédite :
+--       note = { parts = ReportParts(report) } (VisitorService) ou { sku = "Customer:..." } (encaissement à la main,
+--       VIP du sommet, nuit d'hôtel) ; `credit` appelle EconomyService (synchrone) et renvoie son résultat.
 --   TelemetryService.ShopPurchaseStarted(player, product)             -- boutique Robux (à venir)
 --   TelemetryService.ShopPurchaseCredited(player, product)            -- boutique Robux, après l'attribution sauvegardée
 --   TelemetryService.Register(commands, resolvePlayer, noPlayer) / Help -- MET_Debug
@@ -56,7 +64,9 @@ type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
 type FunnelState = FunnelRules.FunnelState
 type Priority = AnalyticsRules.Priority
+type CustomerNote = AnalyticsRules.CustomerNote
 
+type PendingCustom = { name: string, value: number, ending: string, tries: number }
 type Visit = { id: string, openedAt: number, lastAt: number, viewed: { [string]: boolean } }
 type Session = {
 	joinedAt: number,
@@ -64,6 +74,11 @@ type Session = {
 	totals: { [string]: number },
 	visit: Visit?,
 	pending: { [string]: string }, -- produit -> identifiant de la visite où l'achat a été lancé
+	shopQuota: AnalyticsRules.ShopQuota, -- quota de boutique du joueur (AN-03)
+	customerNote: CustomerNote?, -- annonce du crédit « Customer » en cours (AN-02), effacée après le crédit
+	lastBalance: number?, -- dernier solde connu (AN-04)
+	lastTier: number?, -- dernier palier de renommée connu (AN-04)
+	cinematic: PendingCustom?, -- façon de finir la cinématique, en attente d'envoi (m2)
 }
 type JournalLine = { [string]: any }
 
@@ -75,7 +90,10 @@ local TelemetryService = {}
 local sessions: { [Player]: Session } = {}
 local bucket = AnalyticsRules.NewBucket(os.clock(), 0)
 local journal: { JournalLine } = {}
-local counters = { sent = 0, studio = 0, budget = 0, errors = 0, disabled = 0, outOfVisit = 0 }
+local counters =
+	{ sent = 0, studio = 0, budget = 0, errors = 0, disabled = 0, outOfVisit = 0, shopQuota = 0, cinematicLost = 0 }
+-- Essais au plus pour la façon de finir la cinématique (un appel qui échoue toujours n'est pas retenté sans fin).
+local CINEMATIC_TRIES = 5
 local shuttingDown = false
 
 -- Envoi réel permis ? (drapeau, hors Studio, store du jeu résolu : place de production ou de test)
@@ -154,8 +172,32 @@ local function store(profile: any, state: FunnelState)
 	profile.Data.onboarding.funnel = FunnelRules.Encode(state)
 end
 
+-- Façon de finir la cinématique d'arrivée (relecture QA m2) : gardée dans la session tant qu'elle n'est pas partie ;
+-- retentée à chaque flushFunnel (budget refusé ou appel en échec), au plus CINEMATIC_TRIES fois.
+local function sendCinematic(player: Player, session: Session)
+	local pending = session.cinematic
+	if pending == nil then
+		return
+	end
+	pending.tries += 1
+	local line = { kind = "Custom", name = pending.name, value = pending.value, field = pending.ending }
+	local ok = emit(player, "Funnel", line, function()
+		AnalyticsService:LogCustomEvent(player, pending.name, pending.value, { [CF1] = pending.ending })
+	end)
+	if ok then
+		session.cinematic = nil
+	elseif pending.tries >= CINEMATIC_TRIES then
+		session.cinematic = nil
+		counters.cinematicLost += 1
+	end
+end
+
 -- Envoie les étapes atteintes, dans l'ordre ; s'arrête au premier refus du budget (retenté au tour suivant).
 local function flushFunnel(player: Player)
+	local session = sessions[player]
+	if session then
+		sendCinematic(player, session)
+	end
 	local profile, state = funnelOf(player)
 	if profile == nil or state == nil then
 		return
@@ -193,6 +235,11 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	local data = profile.Data :: any
 	local state = FunnelRules.Decode(data.onboarding.funnel)
 	local session = sessions[player]
+	if session then
+		-- AN-04 : solde et palier connus dès le chargement (le départ peut arriver avant tout mouvement d'argent).
+		session.lastBalance = data.cents
+		session.lastTier = RenownTier.TierOf(data)
+	end
 	if not state.started then
 		local pads = 0
 		for _ in data.onboarding.pads do
@@ -237,48 +284,64 @@ function TelemetryService.CinematicEnded(player: Player, seenId: string, ending:
 		return
 	end
 	store(profile, after)
-	if ending ~= nil then
-		local session = sessions[player]
-		local seconds = if session then math.floor(os.clock() - session.joinedAt) else 0
-		local name = Analytics.CinematicEvents[ending]
-		emit(player, "Funnel", { kind = "Custom", name = name, value = seconds }, function()
-			AnalyticsService:LogCustomEvent(player, name, seconds, { [CF1] = ending })
-		end)
+	local session = sessions[player]
+	if ending ~= nil and session ~= nil then
+		-- m2 : mise en file dans la session, envoyée tout de suite par flushFunnel, retentée si le budget la refuse.
+		session.cinematic = {
+			name = Analytics.CinematicEvents[ending],
+			value = math.floor(os.clock() - session.joinedAt),
+			ending = ending,
+			tries = 0,
+		}
 	end
 	flushFunnel(player)
 end
 
 -- ===== Argent =====
 
-local function addTotal(player: Player, flow: "Source" | "Sink", transaction: string, sku: string, amount: number)
+-- AN-02 : annonce la répartition du crédit « Customer » que `credit` va faire (EconomyService, SYNCHRONE : Signal
+-- appelle les écouteurs tout de suite), puis l'efface, que le crédit passe ou non. onBalanceChanged découpe le montant
+-- RÉELLEMENT crédité (écrêtage au plafond compris) selon cette annonce. Renvoie le résultat de `credit`.
+function TelemetryService.WithCustomerNote(player: Player, note: CustomerNote, credit: () -> boolean): boolean
 	local session = sessions[player]
-	if session == nil then
-		return
+	if session then
+		session.customerNote = note
 	end
-	AnalyticsRules.Add(session.totals, AnalyticsRules.Key(flow, transaction, sku), amount)
+	local ok, result = pcall(credit)
+	if session then
+		session.customerNote = nil
+	end
+	if not ok then
+		error(result, 0)
+	end
+	return result == true
 end
 
-function TelemetryService.CustomerIncome(player: Player, parts: { [string]: number }, credited: number)
+local function onBalanceChanged(player: Player, newCents: number, delta: number, reason: string)
 	local session = sessions[player]
-	if session == nil then
-		return
+	if session then
+		session.lastBalance = newCents -- AN-04
 	end
-	for sku, amount in AnalyticsRules.Split(parts, credited) do
-		AnalyticsRules.Add(session.totals, AnalyticsRules.Key("Source", "Gameplay", sku), amount)
-	end
-end
-
-function TelemetryService.CustomerIncomeSku(player: Player, sku: AnalyticsRules.IncomeSku, credited: number)
-	addTotal(player, "Source", "Gameplay", sku, credited)
-end
-
-local function onBalanceChanged(player: Player, _newCents: number, delta: number, reason: string)
 	if delta < 0 and reason ~= "Debug" then
 		update(player, FunnelRules.AddPurchase)
 	end
+	if session == nil then
+		return
+	end
+	if reason == "Customer" then
+		-- AN-02 / m1 : `delta` est le montant crédité (après l'écrêtage) ; somme des parts = delta (CustomerShares).
+		local note = session.customerNote
+		session.customerNote = nil
+		if delta > 0 then
+			for sku, amount in AnalyticsRules.CustomerShares(note, delta) do
+				AnalyticsRules.Add(session.totals, AnalyticsRules.Key("Source", "Gameplay", sku), amount)
+			end
+		end
+		return
+	end
 	local flow, transaction, sku = AnalyticsRules.Classify(reason, delta)
 	if flow and transaction and sku then
-		addTotal(player, flow, transaction, sku, math.abs(delta))
+		AnalyticsRules.Add(session.totals, AnalyticsRules.Key(flow, transaction, sku), math.abs(delta))
 	end
 end
 
@@ -288,9 +351,14 @@ local function flushEconomy(player: Player, session: Session, final: boolean)
 	end
 	local entries = AnalyticsRules.Collapse(session.totals, Analytics.MaxEconomyEventsPerFlush)
 	table.clear(session.totals)
-	local balance = EconomyService.GetBalance(player) or 0
+	-- AN-04 : au départ, PlayerDataService a déjà libéré le profil (state.removing) : derniers solde et palier connus.
 	local profile = PlayerDataService.GetProfile(player)
-	local tier = if profile then RenownTier.TierOf(profile.Data) else 0
+	if profile then
+		session.lastBalance = profile.Data.cents
+		session.lastTier = RenownTier.TierOf(profile.Data)
+	end
+	local balance = session.lastBalance or 0
+	local tier = session.lastTier or 0
 	local fields = { [CF1] = `Tier {tier}` }
 	for _, entry in entries do
 		local euros = AnalyticsRules.Euros(entry.cents)
@@ -319,10 +387,13 @@ end
 
 -- ===== Boutique Robux (entonnoir répétable) =====
 
+-- Étapes 1 et 2 (déclarées par le client) : priorité « Shop » (plancher, AN-03) ; 3 et 4 (serveur, achat réel) :
+-- « Funnel ».
 local function shopStep(player: Player, visitId: string, step: number, product: string?)
 	local name = Analytics.ShopSteps[step]
 	local fields = if product then { [CF1] = product } else nil
-	emit(player, "Funnel", { kind = "Shop", step = step, name = name, sku = product, visit = visitId }, function()
+	local priority: Priority = if step <= 2 then "Shop" else "Funnel"
+	emit(player, priority, { kind = "Shop", step = step, name = name, sku = product, visit = visitId }, function()
 		AnalyticsService:LogFunnelStepEvent(player, Analytics.ShopFunnelName, visitId, step, name, fields)
 	end)
 end
@@ -344,7 +415,12 @@ local function onShopIntent(player: Player, step: unknown, product: unknown)
 	local now = os.clock()
 	local visit = activeVisit(session, now)
 	if step == "Open" then
-		if visit and now - visit.openedAt < Analytics.ShopReopenSeconds then
+		if visit and now - visit.openedAt < Analytics.ShopQuota.NewVisitSeconds then
+			visit.lastAt = now -- ouverture rapprochée : la visite en cours continue (AN-03)
+			return
+		end
+		if not AnalyticsRules.ShopAllow(session.shopQuota, now, true) then
+			counters.shopQuota += 1
 			return
 		end
 		local fresh: Visit = { id = HttpService:GenerateGUID(false), openedAt = now, lastAt = now, viewed = {} }
@@ -357,6 +433,10 @@ local function onShopIntent(player: Player, step: unknown, product: unknown)
 		end
 		visit.lastAt = now
 		if visit.viewed[product] then
+			return
+		end
+		if not AnalyticsRules.ShopAllow(session.shopQuota, now, false) then
+			counters.shopQuota += 1
 			return
 		end
 		visit.viewed[product] = true
@@ -399,7 +479,19 @@ local function onPlayerAdded(player: Player)
 	if sessions[player] ~= nil then
 		return
 	end
-	sessions[player] = { joinedAt = os.clock(), status = "NotLoaded", totals = {}, visit = nil, pending = {} }
+	local now = os.clock()
+	sessions[player] = {
+		joinedAt = now,
+		status = "NotLoaded",
+		totals = {},
+		visit = nil,
+		pending = {},
+		shopQuota = AnalyticsRules.NewShopQuota(now),
+		customerNote = nil,
+		lastBalance = nil,
+		lastTier = nil,
+		cinematic = nil,
+	}
 end
 
 local function onPlayerRemoving(player: Player)
@@ -417,6 +509,7 @@ local function onPlayerRemoving(player: Player)
 				AnalyticsService:LogCustomEvent(player, name, seconds, { [CF1] = status })
 			end)
 		end
+		sendCinematic(player, session) -- m2 : dernier essai si la façon de finir attend encore
 	end
 	sessions[player] = nil
 end
@@ -463,6 +556,10 @@ function TelemetryService.Register(
 					status = session.status,
 					pendingEconomy = table.clone(session.totals),
 					visit = if session.visit then session.visit.id else nil,
+					lastBalance = session.lastBalance,
+					lastTier = session.lastTier,
+					cinematicPending = if session.cinematic then session.cinematic.name else nil,
+					shopQuotaUsed = session.shopQuota.used,
 				}
 				else nil,
 			journal = lines,

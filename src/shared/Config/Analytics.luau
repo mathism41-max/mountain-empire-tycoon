@@ -31,10 +31,14 @@ export type AnalyticsConfig = {
 	ShopSteps: { string }, -- 1 ouverture, 2 produit vu, 3 achat lancé, 4 achat crédité
 	ShopProducts: { ShopProduct }, -- produits que le client peut déclarer « vus » (liste fermée)
 	ShopVisitSeconds: number, -- une visite sans activité expire après ce délai
-	ShopReopenSeconds: number, -- deux ouvertures plus rapprochées comptent comme une seule visite
+	-- Quota PAR JOUEUR des envois de la boutique déclarés par le client (relecture QA AN-03) : au plus une nouvelle
+	-- visite toutes les NewVisitSeconds s (une ouverture plus rapprochée continue la visite en cours), et au plus
+	-- EventsPerMinute envois (ouvertures et produits vus) par minute. Le reste est compté (« shopQuota »), jamais envoyé.
+	ShopQuota: { NewVisitSeconds: number, EventsPerMinute: number },
 	-- Budget d'envoi du serveur (seau à jetons, par minute) : BaseShare + PerPlayer × joueurs présents. L'argent ne
-	-- prend jamais les EconomyReserve derniers pour cent (réservés aux entonnoirs et aux départs).
-	Budget: { BaseShare: number, PerPlayer: number, EconomyReserve: number },
+	-- prend jamais les EconomyReserve derniers pour cent, la boutique jamais les ShopReserve derniers pour cent :
+	-- l'entonnoir d'arrivée, la fin de la cinématique et les départs gardent toujours leur part (relecture QA AN-03).
+	Budget: { BaseShare: number, PerPlayer: number, EconomyReserve: number, ShopReserve: number },
 	JournalSize: number, -- lignes gardées pour MET_Debug « Analytics »
 }
 
@@ -79,8 +83,8 @@ local Analytics: AnalyticsConfig = table.freeze({
 		"Vehicle4",
 	}),
 	ShopVisitSeconds = 600,
-	ShopReopenSeconds = 2,
-	Budget = table.freeze({ BaseShare = 20, PerPlayer = 20, EconomyReserve = 0.3 }),
+	ShopQuota = table.freeze({ NewVisitSeconds = 30, EventsPerMinute = 12 }),
+	Budget = table.freeze({ BaseShare = 20, PerPlayer = 20, EconomyReserve = 0.3, ShopReserve = 0.5 }),
 	JournalSize = 200,
 })
 

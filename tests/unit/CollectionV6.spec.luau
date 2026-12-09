@@ -295,7 +295,7 @@ return function(test: TestKit.TestFn)
 		-- DEC-107 C : la radio sort des coffres (récompense de progression, rang 69 gardé), son remplaçant provisoire
 		-- prend un rang NEUF à la fin.
 		Equal(Catalog.Order[69], "RadioVintage")
-		Equal(Catalog.Order[123], "EpicPlaceholdV7")
+		Equal(Catalog.Order[123], "SpyglassBrass")
 		Equal(#Catalog.Order, 123)
 		for _, entry in Catalog.Rewards do
 			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)

@@ -29,8 +29,10 @@
 --   CinematicRules.Ease(u) / CinematicRules.Smooth(u)                   -- sinus entrée-sortie / smoothstep, [0,1]
 --   CinematicRules.StationCenter(points): Vector2?                      -- moyenne des positions locales (studs)
 --   CinematicRules.IsSeenId(id): boolean ; EncodeSeen(set): string ; DecodeSeen(text): { [string]: true }
+--   CinematicRules.ValidSeenArgs(id, ending?): boolean                 -- Remote CinematicSeen (nombre exact)
 
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
+local FunnelRules = require(script.Parent.FunnelRules)
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local Settings = require(script.Parent.Parent.Types.Settings)
 
@@ -359,6 +361,20 @@ function CinematicRules.IsSeenId(id: unknown): boolean
 		return false
 	end
 	return table.find(Cinematics.SeenIds, id) ~= nil
+end
+
+-- Arguments de la Remote CinematicSeen (validation Net, sous pcall) : identifiant déclaré, puis AU PLUS un 2e argument
+-- (DEC-107 G / K) : façon de finir "Finished" | "Skipped" | "Off" (FunnelRules.Ending). Un `nil` explicite en 2e
+-- position est refusé. Relecture QA m7 : règle sortie de CinematicService pour être testée (Analytics.spec).
+function CinematicRules.ValidSeenArgs(id: unknown, ...: unknown): boolean
+	local extra = select("#", ...)
+	if extra > 1 then
+		return false
+	end
+	if extra == 1 and FunnelRules.Ending((...)) == nil then
+		return false
+	end
+	return CinematicRules.IsSeenId(id)
 end
 
 -- Attribut : identifiants triés, séparés par des virgules ("" si aucun).

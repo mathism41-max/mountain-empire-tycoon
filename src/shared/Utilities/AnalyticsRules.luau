@@ -1,20 +1,23 @@
 --!strict
--- AnalyticsRules : budget d'envoi vers AnalyticsService (seau à jetons, priorité aux entonnoirs), recettes « Customer » réparties par type de bâtiment, regroupement des événements d'argent par minute ; calcul PUR. Propriétaire : lead-luau-developer.
+-- AnalyticsRules : budget d'envoi vers AnalyticsService (seau à jetons, priorité aux entonnoirs, plancher de la boutique), quota de boutique par joueur, recettes « Customer » réparties par type de bâtiment, regroupement des événements d'argent par minute ; calcul PUR. Propriétaire : lead-luau-developer.
 -- DEC-107 G. Valeurs : Config/Analytics. Testé : tests/unit/Analytics.spec.
 --
 -- Budget : Roblox accepte 120 + 20 × CCU requêtes par minute. Le serveur se donne BaseShare + PerPlayer × joueurs
 -- présents (prudent : on ne sait pas combien de serveurs partagent la base de 120). L'argent ne prend jamais les
--- EconomyReserve derniers pour cent du seau : un entonnoir ou un départ passe toujours avant.
+-- EconomyReserve derniers pour cent du seau, la boutique (intentions du client) jamais les ShopReserve derniers pour
+-- cent : un entonnoir ou un départ passe toujours avant (relecture QA AN-03). Quota de boutique PAR JOUEUR : ShopAllow.
 --
--- Recettes « Customer » (DEC-107 G, « recettes par type de bâtiment ») : VisitorService donne son StepReport et le
--- montant RÉELLEMENT crédité (après la courbe B et les facteurs de dépense) ; la part de chaque lieu est
--- proportionnelle à sa recette brute dans le rapport, en centimes entiers, et la somme des parts vaut exactement le
--- montant crédité (plus forts restes). Le guichet (forfaits et locations) reçoit le reste du rapport.
+-- Recettes « Customer » (DEC-107 G, « recettes par type de bâtiment ») : l'appelant ANNONCE la répartition avant le
+-- crédit (CustomerNote : parts d'un StepReport, ou un SKU), puis TelemetryService découpe le montant RÉELLEMENT
+-- crédité, lu dans EconomyService.BalanceChanged (après la courbe B, les facteurs de dépense ET l'écrêtage au plafond ;
+-- relecture QA AN-02 et m1) : CustomerShares. La part de chaque lieu est proportionnelle à sa recette brute dans le
+-- rapport, en centimes entiers, et la somme des parts vaut exactement le montant crédité (plus forts restes). Le
+-- guichet (forfaits et locations) reçoit le reste du rapport. Crédit sans annonce : « Customer:Other ».
 
 local Analytics = require(script.Parent.Parent.Config.Analytics)
 
 export type Bucket = { tokens: number, at: number }
-export type Priority = "Funnel" | "Economy"
+export type Priority = "Funnel" | "Economy" | "Shop"
 
 -- SKU des recettes « Customer » (au plus 100 SKU par expérience : liste fermée).
 export type IncomeSku =
@@ -27,6 +30,14 @@ export type IncomeSku =
 	| "Customer:RentalPacks"
 	| "Customer:ServedByHand"
 	| "Customer:SummitVip"
+	| "Customer:Hotel"
+	| "Customer:Other"
+
+-- Annonce d'un crédit « Customer » : parts brutes d'un StepReport (ReportParts) OU un SKU unique.
+export type CustomerNote = { parts: { [string]: number }?, sku: IncomeSku? }
+
+-- Quota de boutique d'un joueur (état modifié EN PLACE par ShopAllow).
+export type ShopQuota = { windowAt: number, used: number, lastOpenAt: number? }
 
 -- Clé d'un cumul d'argent : "<Source|Sink>|<type de transaction>|<SKU>".
 export type EntryKey = string
@@ -52,7 +63,10 @@ function AnalyticsRules.Take(bucket: Bucket, now: number, players: number, prior
 	bucket.tokens = math.min(capacity, bucket.tokens + elapsed * capacity / 60)
 	bucket.at = now
 	local need = cost or 1
-	local floor = if priority == "Economy" then capacity * Analytics.Budget.EconomyReserve else 0
+	local floor = if priority == "Economy"
+		then capacity * Analytics.Budget.EconomyReserve
+		elseif priority == "Shop" then capacity * Analytics.Budget.ShopReserve
+		else 0
 	if bucket.tokens - need < floor then
 		return false
 	end
@@ -139,6 +153,69 @@ function AnalyticsRules.Split(parts: { [string]: number }, credited: number): { 
 		end
 	end
 	return out
+end
+
+local INCOME_SKUS: { [string]: boolean } = table.freeze({
+	["Customer:Tickets"] = true,
+	["Customer:Cafe"] = true,
+	["Customer:SmallSpots"] = true,
+	["Customer:Village"] = true,
+	["Customer:SkiSchool"] = true,
+	["Customer:SummitBar"] = true,
+	["Customer:RentalPacks"] = true,
+	["Customer:ServedByHand"] = true,
+	["Customer:SummitVip"] = true,
+	["Customer:Hotel"] = true,
+	["Customer:Other"] = true,
+})
+AnalyticsRules.IncomeSkus = INCOME_SKUS
+
+-- Parts du montant `credited` RÉELLEMENT crédité (BalanceChanged, écrêtage compris) selon l'annonce de l'appelant.
+-- Somme exacte (centimes entiers). Sans annonce, ou annonce invalide : tout dans « Customer:Other ».
+function AnalyticsRules.CustomerShares(note: CustomerNote?, credited: number): { [string]: number }
+	local amount = cents(credited)
+	if amount == 0 then
+		return {}
+	end
+	if note ~= nil and typeof(note.parts) == "table" then
+		return AnalyticsRules.Split(note.parts :: { [string]: number }, amount)
+	end
+	local sku = if note ~= nil then note.sku else nil
+	if typeof(sku) == "string" and INCOME_SKUS[sku] == true then
+		return { [sku] = amount }
+	end
+	return { ["Customer:Other"] = amount }
+end
+
+-- ===== Quota de boutique par joueur (relecture QA AN-03) =====
+
+function AnalyticsRules.NewShopQuota(now: number): ShopQuota
+	return { windowAt = now, used = 0, lastOpenAt = nil }
+end
+
+-- Un envoi de boutique déclaré par le client est-il permis ? `opening` : nouvelle visite. Au plus une nouvelle visite
+-- toutes les ShopQuota.NewVisitSeconds s, au plus ShopQuota.EventsPerMinute envois par minute (fenêtre fixe). Prend
+-- la place si permis.
+function AnalyticsRules.ShopAllow(quota: ShopQuota, now: number, opening: boolean): boolean
+	if typeof(now) ~= "number" or now ~= now then
+		return false
+	end
+	if now - quota.windowAt >= 60 or now < quota.windowAt then
+		quota.windowAt = now
+		quota.used = 0
+	end
+	local lastOpen = quota.lastOpenAt
+	if opening and lastOpen ~= nil and now >= lastOpen and now - lastOpen < Analytics.ShopQuota.NewVisitSeconds then
+		return false
+	end
+	if quota.used >= Analytics.ShopQuota.EventsPerMinute then
+		return false
+	end
+	quota.used += 1
+	if opening then
+		quota.lastOpenAt = now
+	end
+	return true
 end
 
 -- ===== Cumuls par minute =====

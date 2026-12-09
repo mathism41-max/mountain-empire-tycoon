@@ -47,7 +47,8 @@ local function isOn(): boolean
 	return player:GetAttribute(ATTR.BagOn) == true and not riding()
 end
 
--- Nom affiché d'un objet : Strings.Collection.Items[id] quand l'ui-ux l'aura écrit ; sinon l'identifiant.
+-- Nom affiché d'un objet : Strings.Collection.Items[id] quand l'ui-ux l'aura écrit ; sinon le nom de repli de la Config
+-- (Catalog.FallbackNames, relecture QA m5) ; sinon l'identifiant.
 local function itemName(itemId: string): string
 	local collection = (Strings :: any).Collection
 	local items = if typeof(collection) == "table" then collection.Items else nil
@@ -55,7 +56,10 @@ local function itemName(itemId: string): string
 	if typeof(name) == "table" then
 		name = name.Name
 	end
-	return if typeof(name) == "string" then name else itemId
+	if typeof(name) == "string" then
+		return name
+	end
+	return Catalog.FallbackNames[itemId] or itemId
 end
 
 -- Attributs du serveur -> vues des places.
