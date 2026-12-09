@@ -222,6 +222,53 @@ function SkiRules.MoveScale(speed: number, walkSpeed: number): number
 	return math.clamp(speed / walkSpeed, 0, 1)
 end
 
+-- ===== Pilotage de la vitesse réelle (contrainte de glisse du client) =====
+-- Humanoid:Move NORMALISE son vecteur (constaté en Play le 2026-12-09) : l'amplitude ne règle pas la vitesse. Sur
+-- skis, le client tient la vitesse HORIZONTALE de son personnage par une LinearVelocity (plan horizontal, force
+-- bornée) dont la consigne vient d'ici : jamais au-delà de la WalkSpeed écrite par le serveur.
+
+-- Vitesse horizontale visée (vx, vz) en studs/s : direction de glisse, vitesse bornée à [0, walkSpeed]. NaN -> 0.
+function SkiRules.DriveVelocity(speed: number, headingX: number, headingZ: number, walkSpeed: number): (number, number)
+	if not finite(speed) or not finite(walkSpeed) or not finite(headingX) or not finite(headingZ) then
+		return 0, 0
+	end
+	local length = math.sqrt(headingX * headingX + headingZ * headingZ)
+	local amount = math.clamp(speed, 0, math.max(walkSpeed, 0))
+	if length < EPSILON or amount <= 0 then
+		return 0, 0
+	end
+	return headingX / length * amount, headingZ / length * amount
+end
+
+-- Force maximale de la contrainte : masse de l'assemblage × DriveAccel (bornée : pas de force infinie contre un mur
+-- ou un objet libre). Masse invalide -> 0 (contrainte inerte : le Humanoid se déplace seul, plafond du serveur).
+function SkiRules.DriveForce(mass: number): number
+	if not finite(mass) or mass <= 0 then
+		return 0
+	end
+	return mass * SKIS.DriveAccel
+end
+
+-- Glisse ramenée à la vitesse horizontale réelle (+ DriveSlack) : contre un mur, la consigne ne reste pas à 80 studs/s
+-- (pas de poussée continue dans l'obstacle ; la glisse repart de la vitesse réelle). Jamais négative ; mesure invalide
+-- -> glisse inchangée.
+function SkiRules.Reconcile(speed: number, actualSpeed: number): number
+	local current = if finite(speed) then math.max(speed, 0) else 0
+	if not finite(actualSpeed) then
+		return current
+	end
+	return math.min(current, math.max(actualSpeed, 0) + SKIS.DriveSlack)
+end
+
+-- Diagnostic : la contrainte ne retient pas la glisse (vitesse réelle au-dessus de la consigne de plus de DriveSlack
+-- alors que la consigne est nettement sous la WalkSpeed : sinon on ne distingue pas la contrainte du Humanoid).
+function SkiRules.DriveLeaks(target: number, actualSpeed: number, walkSpeed: number): boolean
+	if not finite(target) or not finite(actualSpeed) or not finite(walkSpeed) then
+		return false
+	end
+	return target < walkSpeed - SKIS.DriveSlack and actualSpeed > target + SKIS.DriveSlack
+end
+
 -- ===== Intention du joueur (Humanoid.MoveDirection) =====
 -- Le client lit l'intention dans Humanoid.MoveDirection (monde, déjà relatif à la caméra), écrite par les contrôles du
 -- personnage (ControlModule du PlayerModule, ou contrôles du moteur quand le place n'a pas de PlayerModule) AVANT la

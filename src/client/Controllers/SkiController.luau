@@ -6,7 +6,17 @@
 -- - Le client n'écrit JAMAIS WalkSpeed et n'envoie aucune vitesse : il envoie l'INTENTION SkisWear("Foot" | "Skis" |
 --   "Carry") (seulement les changements, au plus toutes les Config/Movement.Skis.WearSendInterval s). Sur skis, le
 --   SERVEUR pose WalkSpeed = plafond du sol (70 / 80 / 55 / 36) ; la glisse (SkiRules.Step) choisit une vitesse SOUS ce
---   plafond et la donne à Humanoid:Move par l'amplitude du vecteur (SkiRules.MoveScale : 0..1), jamais au-delà.
+--   plafond, jamais au-delà.
+-- - Vitesse réelle (correctif du Play du 2026-12-09 : Humanoid:Move NORMALISE son vecteur, l'amplitude ne règle rien) :
+--   en mode Skis seulement, une LinearVelocity LOCALE (`MET_SkiDrive`, attachement dédié sur la HumanoidRootPart ;
+--   VelocityConstraintMode Plane, axes monde X et Z, RelativeTo World) tient la vitesse HORIZONTALE du personnage à la
+--   consigne SkiRules.DriveVelocity (glisse bornée à la WalkSpeed du serveur). Force bornée (SkiRules.DriveForce :
+--   masse × DriveAccel) ; l'axe vertical reste libre (gravité, sauts, pente). Le client possède le réseau de son
+--   personnage : le mouvement se réplique, l'instance non (le serveur ne voit que la position, et son contrôle de
+--   vitesse réelle reste valable : consigne <= WalkSpeed). Désactivée à pied, à l'épaule, assis, en dameuse, en
+--   cinématique, au moindre échec du pas. Contre un mur : glisse ramenée à la vitesse réelle (SkiRules.Reconcile).
+--   Repli : contrainte impossible à créer -> un avertissement, glisse au plafond du serveur comme avant.
+--   Humanoid:Move reçoit toujours la direction de la glisse (animation de course, orientation du personnage).
 -- - Humanoid:Move est rappelé à chaque image APRÈS les contrôles du personnage (BindToRenderStep, priorité
 --   Character + 1) : sur skis, la direction est la GLISSE (virage borné, élan gardé stick relâché), pas le stick brut.
 --   Ailleurs (à pied, à l'épaule, menus, construction, dameuse, assis, cinématique) : rien n'est réécrit, le
@@ -35,10 +45,12 @@
 -- - Diagnostic (Studio seulement, lisible depuis n'importe quel contexte client, y compris execute_luau dont le
 --   `require` peut renvoyer une COPIE non démarrée du module) : attribut `State` (chaîne, mise à jour au plus toutes
 --   les 0,25 s) sur ce ModuleScript (PlayerScripts.Client.Controllers.SkiController) : pas de rendu exécutés, possession,
---   contexte, sol, secondes sur la neige, don, skis plantés, invite, mode local / envoyé, dernier échec de plantation.
+--   contexte, sol, secondes sur la neige, don, skis plantés, invite, mode local / envoyé, dernier échec de plantation,
+--   contrainte de glisse (drive=on(consigne) | off | fallback).
 --   Attribut `Command` (Studio) : "Wear" (chausser tout de suite), "Gift" (rejouer le don localement), "Reset" (oublier
 --   le don et les skis plantés), "Dump" (imprimer l'état) ; remis à nil après lecture. Journaux `[Skis]` : une ligne par
---   événement (don, plantation, échec, chaussage direct, invite ignorée), jamais à chaque image.
+--   événement (don, plantation, échec, chaussage direct, invite ignorée, contrainte impossible ou qui ne retient pas la
+--   glisse), jamais à chaque image.
 --
 -- API (contrat pour l'ui-ux, UI/Strings : Story.Ch02.Skis.*) :
 --   SkiController.IsOwned(): boolean                 -- attribut SkisOwned (serveur)
@@ -124,13 +136,20 @@ local externalPrompt = false
 local fallbackGui: BillboardGui? = nil
 local lastWarnAt = -math.huge
 local intent: SkiRules.IntentState = SkiRules.NewIntent()
--- Diagnostics Play (hypothèses du moteur) : Humanoid:Move met MoveDirection à jour dans l'image, et respecte
--- l'amplitude du vecteur (déplacement analogique).
+-- Diagnostics Play (hypothèses du moteur) : Humanoid:Move met MoveDirection à jour dans l'image ; la contrainte de
+-- glisse tient la vitesse réelle (sinon le Humanoid l'emporte et la glisse va au plafond).
 local syncMisses = 0
 local syncWarned = false
-local analogMisses = 0
-local analogWarned = false
+local leakFrames = 0
+local leakWarned = false
 local echoWarned = false
+-- Contrainte de glisse (LinearVelocity locale, plan horizontal) : créée à la demande, désactivée hors du mode Skis.
+local DRIVE_NAME = "MET_SkiDrive"
+local driveConstraint: LinearVelocity? = nil
+local driveAttachment: Attachment? = nil
+local driveFailure: string? = nil -- échec de création pour ce personnage (repli : glisse au plafond)
+local driveWarned = false
+local driveOn = false -- mis à vrai par le pas de rendu quand il a piloté la contrainte
 -- Diagnostic de l'état (Studio) : lu par l'attribut State et GetDebug.
 local diag = {
 	steps = 0,
@@ -160,31 +179,113 @@ local function readIntent(humanoid: Humanoid, dt: number): Vector3
 	return Vector3.new(x, 0, z)
 end
 
--- Écrit la glisse (direction, amplitude 0..1) et vérifie les hypothèses du moteur sur MoveDirection.
+-- Écrit la direction de la glisse (Humanoid:Move normalise : l'amplitude ne sert qu'à dire « arrêt » quand elle est
+-- nulle) et vérifie que MoveDirection suit dans l'image.
 local function writeGlide(humanoid: Humanoid, scale: number)
 	local x, z, nextIntent = SkiRules.WriteVector(intent, glide.headingX, glide.headingZ, scale)
 	intent = nextIntent
 	humanoid:Move(Vector3.new(x, 0, z), false)
-	if x == 0 and z == 0 then
+	if (x == 0 and z == 0) or syncWarned then
 		return
 	end
 	local after = humanoid.MoveDirection
-	local synced = SkiRules.SameDirection(after.X, after.Z, x, z)
-	if not syncWarned then
-		syncMisses = if synced then 0 else syncMisses + 1
-		if syncMisses >= DIAGNOSTIC_FRAMES then
-			syncWarned = true
-			warn("[Skis] Humanoid:Move ne met pas MoveDirection à jour dans l'image : intention des skis peu fiable")
-		end
+	syncMisses = if SkiRules.SameDirection(after.X, after.Z, x, z) then 0 else syncMisses + 1
+	if syncMisses >= DIAGNOSTIC_FRAMES then
+		syncWarned = true
+		warn("[Skis] Humanoid:Move ne met pas MoveDirection à jour dans l'image : intention des skis peu fiable")
 	end
-	if synced and not analogWarned and scale > 0.05 and scale < 0.6 then
-		analogMisses = if after.Magnitude > 0.95 then analogMisses + 1 else 0
-		if analogMisses >= DIAGNOSTIC_FRAMES then
-			analogWarned = true
-			warn(
-				"[Skis] Humanoid:Move ignore l'amplitude du vecteur : la glisse va au plafond du serveur (à corriger)"
+end
+
+-- ===== Contrainte de glisse =====
+
+local function destroyDrive()
+	if driveConstraint then
+		driveConstraint:Destroy()
+		driveConstraint = nil
+	end
+	if driveAttachment then
+		driveAttachment:Destroy()
+		driveAttachment = nil
+	end
+end
+
+-- Contrainte prête sur `root` (créée au besoin), ou nil (repli : création impossible pour ce personnage).
+local function ensureDrive(root: BasePart): LinearVelocity?
+	local current = driveConstraint
+	if current and current.Parent == root and driveAttachment and driveAttachment.Parent == root then
+		return current
+	end
+	destroyDrive()
+	if driveFailure then
+		return nil
+	end
+	local ok, err = pcall(function()
+		local attachment = Instance.new("Attachment")
+		attachment.Name = DRIVE_NAME
+		driveAttachment = attachment
+		local constraint = Instance.new("LinearVelocity")
+		constraint.Name = DRIVE_NAME
+		driveConstraint = constraint
+		constraint.Enabled = false
+		constraint.Attachment0 = attachment
+		constraint.RelativeTo = Enum.ActuatorRelativeTo.World
+		constraint.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		constraint.PrimaryTangentAxis = Vector3.xAxis
+		constraint.SecondaryTangentAxis = Vector3.zAxis
+		constraint.ForceLimitsEnabled = true
+		constraint.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+		constraint.MaxForce = 0
+		constraint.PlaneVelocity = Vector2.zero
+		attachment.Parent = root
+		constraint.Parent = root
+	end)
+	if ok then
+		return driveConstraint
+	end
+	destroyDrive()
+	driveFailure = tostring(err)
+	if not driveWarned then
+		driveWarned = true
+		warn(`[Skis] contrainte de glisse impossible ({driveFailure}) : repli, la glisse va au plafond du serveur`)
+	end
+	return nil
+end
+
+local function releaseDrive()
+	local constraint = driveConstraint
+	if constraint and constraint.Enabled then
+		constraint.Enabled = false
+	end
+	leakFrames = 0
+end
+
+-- Pilote la vitesse horizontale réelle (consigne bornée à `walk`) et vérifie qu'elle tient (avertissement unique).
+local function applyDrive(constraint: LinearVelocity, root: BasePart, walk: number, actualSpeed: number)
+	local vx, vz = SkiRules.DriveVelocity(glide.speed, glide.headingX, glide.headingZ, walk)
+	constraint.PlaneVelocity = Vector2.new(vx, vz)
+	local force = SkiRules.DriveForce(root.AssemblyMass)
+	if math.abs(constraint.MaxForce - force) > 1 then
+		constraint.MaxForce = force
+	end
+	if not constraint.Enabled then
+		constraint.Enabled = true
+	end
+	driveOn = true
+	if leakWarned then
+		return
+	end
+	leakFrames = if SkiRules.DriveLeaks(glide.speed, actualSpeed, walk) then leakFrames + 1 else 0
+	if leakFrames >= DIAGNOSTIC_FRAMES then
+		leakWarned = true
+		warn(
+			string.format(
+				"[Skis] la contrainte ne retient pas la glisse (réelle %.0f, consigne %.0f, WalkSpeed %.0f, force %.0f) : DriveAccel à relever",
+				actualSpeed,
+				glide.speed,
+				walk,
+				force
 			)
-		end
+		)
 	end
 end
 
@@ -410,9 +511,21 @@ local function describeGift(): string
 	return "none"
 end
 
+-- "on" (consigne en studs/s) | "off" | "fallback" (création impossible : glisse au plafond du serveur).
+local function describeDrive(): string
+	if driveFailure then
+		return "fallback"
+	end
+	local constraint = driveConstraint
+	if constraint and constraint.Enabled then
+		return string.format("on(%.0f)", constraint.PlaneVelocity.Magnitude)
+	end
+	return "off"
+end
+
 local function stateLine(): string
 	return string.format(
-		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s",
+		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s drive=%s",
 		diag.steps,
 		diag.errors,
 		tostring(isOwned()),
@@ -424,7 +537,8 @@ local function stateLine(): string
 		tostring(prompt),
 		mode,
 		sentMode,
-		diag.plantFailure or "-"
+		diag.plantFailure or "-",
+		describeDrive()
 	)
 end
 
@@ -541,6 +655,16 @@ local function step(dt: number)
 	if mode ~= "Skis" then
 		return
 	end
+	local constraint = ensureDrive(root)
+	local actualSpeed = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+	if constraint then
+		-- Contre un obstacle, la consigne repart de la vitesse réelle (pas de poussée continue dans un mur).
+		glide = {
+			speed = SkiRules.Reconcile(glide.speed, actualSpeed),
+			headingX = glide.headingX,
+			headingZ = glide.headingZ,
+		}
+	end
 	glide = SkiRules.Step(glide, {
 		moveX = move.X,
 		moveZ = move.Z,
@@ -553,12 +677,24 @@ local function step(dt: number)
 	if glide.speed > walk then
 		glide = { speed = math.max(walk, 0), headingX = glide.headingX, headingZ = glide.headingZ }
 	end
+	-- Direction (et arrêt) au Humanoid ; vitesse réelle par la contrainte. Repli sans contrainte : plafond du serveur.
 	writeGlide(humanoid, SkiRules.MoveScale(glide.speed, walk))
+	if constraint then
+		applyDrive(constraint, root, walk, actualSpeed)
+	end
 end
 
 -- Pas de rendu protégé : la 1re erreur est journalisée en entier (pile), les suivantes au plus toutes les 5 s.
 local function guardedStep(dt: number)
+	driveOn = false
 	local ok, err = xpcall(step, debug.traceback, dt)
+	if not ok or not driveOn then
+		-- Hors du mode Skis ou pas de rendu en échec : aucune force sur le personnage.
+		local releaseOk, releaseErr = pcall(releaseDrive)
+		if not releaseOk and ok then
+			ok, err = false, releaseErr
+		end
+	end
 	if not ok then
 		diag.errors += 1
 		if not diag.firstErrorLogged then
@@ -653,6 +789,8 @@ function SkiController.GetDebug(): { [string]: any }
 		mode = mode,
 		sentMode = sentMode,
 		plantFailure = diag.plantFailure,
+		drive = describeDrive(),
+		driveFailure = driveFailure,
 	}
 end
 
@@ -669,6 +807,9 @@ function SkiController.Start()
 		intent = SkiRules.NewIntent()
 		snowSeconds = 0
 		offSnowSeconds = 0
+		-- Nouveau personnage : nouvelle contrainte au prochain passage sur skis (nouvel essai après un échec).
+		destroyDrive()
+		driveFailure = nil
 	end)
 	player:GetAttributeChangedSignal(ATTR.SkisOwned):Connect(function()
 		if not isOwned() then

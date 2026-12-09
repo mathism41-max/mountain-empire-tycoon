@@ -79,6 +79,9 @@ export type SkisConfig = {
 	-- Robustesse de la scène (SkiRules.GiftStep, réglages du Lead) :
 	GiftWaitingSeconds: number, -- don reçu hors de la neige depuis ce temps : signal GiftWaiting (une fois)
 	GiftWearAfterSeconds: number, -- plantation impossible pendant ce temps prêt cumulé : skis chaussés directement
+	-- Pilotage de la vitesse réelle sur skis (LinearVelocity du client, plan horizontal ; SkiRules.DriveVelocity) :
+	DriveAccel: number, -- studs/s² : force maximale de la contrainte = masse × DriveAccel (domine la marche du Humanoid)
+	DriveSlack: number, -- studs/s : glisse ramenée à la vitesse réelle + cette marge (mur) ; seuil du diagnostic
 }
 
 export type SpeedCheckConfig = {
@@ -138,6 +141,8 @@ local Movement: MovementConfig = table.freeze({
 		PromptReachMeters = 4,
 		GiftWaitingSeconds = 1,
 		GiftWearAfterSeconds = 2,
+		DriveAccel = 2000,
+		DriveSlack = 10,
 	}),
 	SpeedCheck = table.freeze({
 		Enabled = true,
@@ -190,6 +195,12 @@ assert(
 		and Movement.Skis.GiftWearAfterSeconds > 0
 		and Movement.Skis.GiftWearAfterSeconds < Movement.Skis.PromptSeconds,
 	"[Config.Movement] skis : délais de la scène du don > 0 (chaussage direct avant la fin de l'invite)"
+)
+assert(
+	Movement.Skis.DriveAccel > Movement.Skis.BrakeDecel
+		and Movement.Skis.DriveSlack > 0
+		and Movement.Skis.DriveSlack < Movement.Skis.FlatSpeed,
+	"[Config.Movement] skis : contrainte plus forte que le freinage, 0 < marge < plat"
 )
 assert(
 	Movement.SpeedCheck.Tolerance >= 1
