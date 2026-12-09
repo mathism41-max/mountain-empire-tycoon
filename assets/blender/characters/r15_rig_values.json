@@ -1,0 +1,319 @@
+{
+ "measured": false,
+ "source": "rig R15 « bloc » classique (echelle 1) : centres des pieces = TemplateR15.rbxm (releve publie avec l'add-on RBXMonkey 3.1.3, operators/template_r15_bones.json, ecart <= 0,001 stud) ; partage C0 / C1 des articulations = attachments R15 classiques, non publies dans la doc officielle : a confirmer par le releve Studio",
+ "units": "studs, repere Roblox (Y haut, -Z avant)",
+ "hrp_center": [
+  0.0,
+  3.0,
+  0.0
+ ],
+ "sizes": {
+  "HumanoidRootPart": [
+   2.0,
+   2.0,
+   1.0
+  ],
+  "LowerTorso": [
+   2.0,
+   0.4,
+   1.0
+  ],
+  "UpperTorso": [
+   2.0,
+   1.6,
+   1.0
+  ],
+  "Head": [
+   1.2,
+   1.2,
+   1.2
+  ],
+  "LeftUpperArm": [
+   1.0,
+   1.169,
+   1.0
+  ],
+  "LeftLowerArm": [
+   1.0,
+   1.052,
+   1.0
+  ],
+  "LeftHand": [
+   1.0,
+   0.3,
+   1.0
+  ],
+  "RightUpperArm": [
+   1.0,
+   1.169,
+   1.0
+  ],
+  "RightLowerArm": [
+   1.0,
+   1.052,
+   1.0
+  ],
+  "RightHand": [
+   1.0,
+   0.3,
+   1.0
+  ],
+  "LeftUpperLeg": [
+   1.0,
+   1.217,
+   1.0
+  ],
+  "LeftLowerLeg": [
+   1.0,
+   1.193,
+   1.0
+  ],
+  "LeftFoot": [
+   1.0,
+   0.3,
+   1.0
+  ],
+  "RightUpperLeg": [
+   1.0,
+   1.217,
+   1.0
+  ],
+  "RightLowerLeg": [
+   1.0,
+   1.193,
+   1.0
+  ],
+  "RightFoot": [
+   1.0,
+   0.3,
+   1.0
+  ]
+ },
+ "motors": [
+  {
+   "motor": "Root",
+   "part0": "HumanoidRootPart",
+   "part1": "LowerTorso",
+   "c0": [
+    0,
+    -1.0,
+    0
+   ],
+   "c1": [
+    0,
+    -0.2,
+    0
+   ]
+  },
+  {
+   "motor": "Waist",
+   "part0": "LowerTorso",
+   "part1": "UpperTorso",
+   "c0": [
+    0,
+    0.2,
+    0
+   ],
+   "c1": [
+    0,
+    -0.8,
+    0
+   ]
+  },
+  {
+   "motor": "Neck",
+   "part0": "UpperTorso",
+   "part1": "Head",
+   "c0": [
+    0,
+    0.8,
+    0
+   ],
+   "c1": [
+    0,
+    -0.5,
+    0
+   ]
+  },
+  {
+   "motor": "LeftShoulder",
+   "part0": "UpperTorso",
+   "part1": "LeftUpperArm",
+   "c0": [
+    -1.0,
+    0.563,
+    0
+   ],
+   "c1": [
+    0.5,
+    0.394,
+    0
+   ]
+  },
+  {
+   "motor": "LeftElbow",
+   "part0": "LeftUpperArm",
+   "part1": "LeftLowerArm",
+   "c0": [
+    0,
+    -0.334,
+    0
+   ],
+   "c1": [
+    0,
+    0.2589,
+    0
+   ]
+  },
+  {
+   "motor": "LeftWrist",
+   "part0": "LeftLowerArm",
+   "part1": "LeftHand",
+   "c0": [
+    0,
+    -0.501,
+    0
+   ],
+   "c1": [
+    0,
+    0.125,
+    0
+   ]
+  },
+  {
+   "motor": "RightShoulder",
+   "part0": "UpperTorso",
+   "part1": "RightUpperArm",
+   "c0": [
+    1.0,
+    0.563,
+    0
+   ],
+   "c1": [
+    -0.5,
+    0.394,
+    0
+   ]
+  },
+  {
+   "motor": "RightElbow",
+   "part0": "RightUpperArm",
+   "part1": "RightLowerArm",
+   "c0": [
+    0,
+    -0.334,
+    0
+   ],
+   "c1": [
+    0,
+    0.2589,
+    0
+   ]
+  },
+  {
+   "motor": "RightWrist",
+   "part0": "RightLowerArm",
+   "part1": "RightHand",
+   "c0": [
+    0,
+    -0.501,
+    0
+   ],
+   "c1": [
+    0,
+    0.125,
+    0
+   ]
+  },
+  {
+   "motor": "LeftHip",
+   "part0": "LowerTorso",
+   "part1": "LeftUpperLeg",
+   "c0": [
+    -0.5,
+    -0.2,
+    0
+   ],
+   "c1": [
+    0,
+    0.421,
+    0
+   ]
+  },
+  {
+   "motor": "LeftKnee",
+   "part0": "LeftUpperLeg",
+   "part1": "LeftLowerLeg",
+   "c0": [
+    0,
+    -0.408,
+    0
+   ],
+   "c1": [
+    0,
+    0.3721,
+    0
+   ]
+  },
+  {
+   "motor": "LeftAnkle",
+   "part0": "LeftLowerLeg",
+   "part1": "LeftFoot",
+   "c0": [
+    0,
+    -0.547,
+    0
+   ],
+   "c1": [
+    0,
+    0.1021,
+    0
+   ]
+  },
+  {
+   "motor": "RightHip",
+   "part0": "LowerTorso",
+   "part1": "RightUpperLeg",
+   "c0": [
+    0.5,
+    -0.2,
+    0
+   ],
+   "c1": [
+    0,
+    0.421,
+    0
+   ]
+  },
+  {
+   "motor": "RightKnee",
+   "part0": "RightUpperLeg",
+   "part1": "RightLowerLeg",
+   "c0": [
+    0,
+    -0.408,
+    0
+   ],
+   "c1": [
+    0,
+    0.3721,
+    0
+   ]
+  },
+  {
+   "motor": "RightAnkle",
+   "part0": "RightLowerLeg",
+   "part1": "RightFoot",
+   "c0": [
+    0,
+    -0.547,
+    0
+   ],
+   "c1": [
+    0,
+    0.1021,
+    0
+   ]
+  }
+ ]
+}
