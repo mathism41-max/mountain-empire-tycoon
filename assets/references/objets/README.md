@@ -129,3 +129,7 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 134, 134_v2 (kit d'éclairage) | Lampadaire, guirlande, torche ou brasero, lanterne, projecteur de piste | Chaque objet en version jour et en version nuit (lumière allumée la nuit, DEC-082 : lanternes et fenêtres ambre). Bannières des lampadaires **sans nom de marque** (DEC-050) |
 | 135 (forêt de sapins) | Sapins en 3 tailles (petit, moyen, grand), souches et tronc couché, buissons enneigés, rochers enneigés | Kit de décor pour remplir la forêt autour des pistes |
 | 136 (panorama de la montagne) | Lac, village, sommet avec antenne, pistes | Repère pour la refonte de la carte. Ciel rose-violet non repris : lumière dorée en jeu (DEC-082). Bannières sans nom de marque (DEC-050) |
+
+## Série 6 (validée par le créateur le 2026-12-09)
+109 patinoire 3 paliers, 137 lac et cascade gelés, 138 vue d'ensemble, 139 arbre de compétences, 140 réputation et niveau, 142 PNJ en 3 versions, 143 à 150 kits modulaires (murs, toits, fenêtres et volets, portes, balcons, cheminées, déco « Embellir », assemblage de 6 maisons).
+Remarques du créateur : 139 et 140, l'icône pièce est à remplacer par le billet vert ; noms et points de la 139 = exemples seulement (arbre réel à revoir avec le créateur) ; 150 « L-shaped » = « en L » ; 142 version blocs = référence seulement, les PNJ restent réalistes. Le nom « ALPIKA » des bandeaux n'est pas un nom de jeu retenu (rien de marqué dans les modèles, DEC-050).
