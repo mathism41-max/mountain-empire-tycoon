@@ -69,13 +69,16 @@ export type ThrowRefusal =
 -- "Melt"   : un personnage de l'histoire (Émile, Marcel, Léa) : la boule fond avant de le toucher ;
 -- "World"  : le décor ou le sol (gerbe au sol ; les réactions des sapins, bonshommes et figurants sont jouées par les
 --            clients, sans conséquence) ;
--- "None"   : rien dans la portée (la boule retombe en fin de course).
-export type OutcomeKind = "Player" | "Melt" | "World" | "None"
+-- "None"   : rien dans la portée (la boule retombe en fin de course) ;
+-- "Visitor": coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : un visiteur dessiné par les clients, touché selon le calcul
+--            du SERVEUR (Services/VisitorHitService) ; `target` = identifiant d'affichage du visiteur (0..65535). Le
+--            pourboire éventuel est décidé à l'arrivée par TipService, jamais par le client.
+export type OutcomeKind = "Player" | "Melt" | "World" | "None" | "Visitor"
 
 -- Résultat d'une boule. AUCUN champ d'argent, de satisfaction, d'XP ou de récompense (tests/unit/Snowball.spec).
 export type BallOutcome = {
 	kind: OutcomeKind,
-	target: number, -- UserId du joueur touché, 0 sinon
+	target: number, -- UserId du joueur touché ("Player"), identifiant du visiteur ("Visitor"), 0 sinon
 	point: Vector3, -- point d'impact (ou de fin de course)
 	time: number, -- s de vol jusqu'à l'impact
 }
@@ -97,6 +100,15 @@ export type SnowballFlight = {
 	gadget: GadgetId,
 	origin: Vector3,
 	balls: { FlightBall },
+}
+
+-- Coffres v7 : charge de la Remote ToClient VisitorReply (Services/VisitorHitService -> Controllers/VisitorController).
+-- Affichage seulement : bulle au-dessus du visiteur et pièce « +0,40 € » si `cents` > 0 (déjà versé par le serveur).
+export type VisitorReply = {
+	valley: number, -- vallée du visiteur
+	visitor: number, -- identifiant d'affichage du visiteur
+	reply: string, -- clé de texte PROVISOIRE (TipService.ReplyKeys : "Tip.Reply.Tip" | "Tip.Reply.NoTip" | "Tip.Reply.Evening")
+	cents: number, -- pourboire versé au lanceur (0 : aucun ; envoyé au lanceur seul, 0 pour les autres)
 }
 
 local BUSY_BITS = table.freeze({

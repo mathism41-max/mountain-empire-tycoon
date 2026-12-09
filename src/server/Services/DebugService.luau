@@ -308,6 +308,8 @@ local CollectionDebug = require(script.Parent.CollectionDebug)
 local StationModelDebug = require(script.Parent.StationModelDebug)
 local EveningService = require(script.Parent.EveningService)
 local ItemsV7Service = require(script.Parent.ItemsV7Service)
+local VisitorHitService = require(script.Parent.VisitorHitService)
+local WornV7Service = require(script.Parent.WornV7Service)
 local ChairRideService = require(script.Parent.ChairRideService)
 local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
@@ -3237,6 +3239,9 @@ CompanionService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Coffres v7 (ItemsV7On, Potion, AuroraReset, ItemsV7) et soirs (EveningsOn, Evening ; DEC-105).
 ItemsV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
 EveningService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Coffres v7, suite : visiteurs touchés (VisitorHits), auras et impacts portés (Aura, Impact).
+VisitorHitService.Register(COMMANDS, resolvePlayer, noPlayer)
+WornV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3258,6 +3263,12 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in EveningService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in VisitorHitService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in WornV7Service.Help do
 				table.insert(reply.commands, line)
 			end
 		end

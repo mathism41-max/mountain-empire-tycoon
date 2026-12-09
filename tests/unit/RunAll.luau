@@ -117,6 +117,7 @@ local EXPECTED_SPECS = {
 	"VillageLevels.spec",
 	"VillageLots.spec",
 	"Visitor.spec",
+	"VisitorHit.spec", -- 2026-12-09 : coffres v7, visiteurs touchés (serveur), thermos, auras et impacts (DEC-097)
 	"Wildlife.spec", -- 2026-12-09 : animaux sauvages animés du décor, éteints
 	-- Point 6 du Studio Director (2026-12-09) : specs de l'interface ui-ux (modèles, plans, noms, motoneige, histoire) et
 	-- des modèles de station (types et plans, sauvegarde v21 / v22, Remotes).

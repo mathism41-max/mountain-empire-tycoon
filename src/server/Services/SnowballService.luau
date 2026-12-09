@@ -22,7 +22,11 @@
 --   Un lanceur reste touchable ExposedSeconds après son dernier tir, quels que soient ses états déclarés (QA m1).
 --   Personnages de l'histoire (étiquette Config/Snowball.StoryCharacterTag) :
 --   la boule fond ("Melt").
--- - AUCUNE conséquence : ce service ne lit ni n'écrit l'argent, la satisfaction, la recette, l'XP, la sauvegarde, la
+-- - Coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : un visiteur dessiné par les clients peut être touché. La sonde
+--   (SetVisitorProbe, posée par Services/VisitorHitService) calcule côté SERVEUR la position des visiteurs ; si elle
+--   trouve un visiteur avant le décor, le résultat est "Visitor" et, à l'arrivée de la boule, le rappel de la sonde est
+--   appelé (pourboire décidé par TipService). Sans sonde (drapeau éteint pour le lanceur) : comportement inchangé.
+-- - AUCUNE conséquence directe : ce service ne lit ni n'écrit l'argent, la satisfaction, la recette, l'XP, la sauvegarde, la
 --   vitesse, la position ou la santé de quiconque. Il ne requiert ni EconomyService, ni VisitorService, ni aucun
 --   service d'argent. Seule sortie : la Remote ToClient SnowballFlight (affichage), à tous les clients.
 -- - État en mémoire seulement (cadence, états déclarés, amitiés, lanceur tenu) : rien n'est sauvegardé ; nettoyé au
@@ -52,6 +56,7 @@
 --   SnowballService.GetRefusals(): { [string]: number }              -- refus comptés par motif (MET_Debug)
 --   SnowballService.GetDebugState(player): { [string]: any }         -- MET_Debug "Snowballs"
 --   SnowballService.SetDebugOverride(player, on): boolean            -- Studio : drapeau ignoré pour ce joueur
+--   SnowballService.SetVisitorProbe(factory?)                        -- coffres v7 : sonde des visiteurs (VisitorHitService)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -78,6 +83,14 @@ type FlightBall = Gadget.FlightBall
 type ThrowRefusal = Gadget.ThrowRefusal
 type ThrowState = SnowballRules.ThrowState
 
+-- Coffres v7 : sonde des visiteurs d'un tir. `test(from, to, t0, t1)` renvoie la fraction 0..1 du segment où la boule
+-- touche un visiteur et son identifiant (nil : aucun) ; `landed(visitorId, point)` est appelé à l'arrivée de la boule.
+export type VisitorProbe = {
+	test: (from: Vector3, to: Vector3, t0: number, t1: number) -> (number?, number),
+	landed: (visitorId: number, point: Vector3) -> (),
+}
+export type VisitorProbeFactory = (thrower: Player, origin: Vector3) -> VisitorProbe?
+
 local ATTR = ClientContract.PlayerAttributes
 local GROOMER_ON_BOARD: { [string]: boolean } = { Boarding = true, Driving = true }
 local IS_STUDIO = RunService:IsStudio()
@@ -103,6 +116,7 @@ local refusals: { [string]: number } = {}
 local lastThrowAt: { [Player]: number } = {}
 local overrides: { [Player]: boolean } = {} -- Studio seulement
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
+local visitorProbeFactory: VisitorProbeFactory? = nil
 
 local function enabled(player: Player?): boolean
 	return Features.Snowballs == true or (IS_STUDIO and player ~= nil and overrides[player] == true)
@@ -246,13 +260,28 @@ local function isStoryCharacter(part: Instance): boolean
 end
 
 -- Ce qu'une boule rencontre (serveur seul). Le résultat ne porte que kind, target, point, time (Types/Gadget).
-local function resolveBall(origin: Vector3, velocity: Vector3, spec: GadgetSpec, params: RaycastParams): BallOutcome
+local function resolveBall(
+	origin: Vector3,
+	velocity: Vector3,
+	spec: GadgetSpec,
+	params: RaycastParams,
+	probe: VisitorProbe?
+): BallOutcome
 	local duration = SnowballRules.FlightTime(spec)
 	local segments = SnowballRules.Segments(origin, velocity, Snowball.Gravity, duration, Snowball.Samples)
 	for _, segment in segments do
 		local delta = segment.to - segment.from
 		if delta.Magnitude > 0 then
 			local hit = Workspace:Spherecast(segment.from, Snowball.BallRadius, delta, params)
+			-- Coffres v7 : un visiteur touché AVANT le décor sur ce segment (sonde du serveur, jamais le client).
+			if probe ~= nil then
+				local limit = if hit ~= nil then math.clamp(hit.Distance / delta.Magnitude, 0, 1) else 1
+				local fraction, visitorId = probe.test(segment.from, segment.to, segment.t0, segment.t1)
+				if fraction ~= nil and fraction <= limit then
+					local hitAt = segment.t0 + (segment.t1 - segment.t0) * fraction
+					return SnowballRules.Outcome("Visitor", visitorId, segment.from + delta * fraction, hitAt)
+				end
+			end
 			if hit ~= nil then
 				local fraction = math.clamp(hit.Distance / delta.Magnitude, 0, 1)
 				local hitAt = segment.t0 + (segment.t1 - segment.t0) * fraction
@@ -322,12 +351,30 @@ local function onThrow(player: Player, rawOrigin: unknown, rawDirection: unknown
 	params.FilterDescendantsInstances = excludedCharacters(player, now)
 	local balls: { FlightBall } = {}
 	local landTimes: { number } = {}
+	local probe: VisitorProbe? = nil
+	local factory = visitorProbeFactory
+	if factory ~= nil then
+		local ok, result = pcall(factory, player, origin)
+		probe = if ok then result else nil
+		if not ok then
+			refuse("ProbeError")
+		end
+	end
 	for index, unit in SnowballRules.BurstDirections(direction, spec.balls) do
 		local velocity = unit * spec.speed
 		local delay = (index - 1) * spec.burstSpacing
-		local outcome = resolveBall(origin, velocity, spec, params)
+		local outcome = resolveBall(origin, velocity, spec, params, probe)
 		table.insert(balls, SnowballRules.FlightBall(velocity, delay, outcome))
 		landTimes[index] = now + delay + outcome.time
+		if outcome.kind == "Visitor" and probe ~= nil then
+			local landed, visitorId, point = probe.landed, outcome.target, outcome.point
+			task.delay(delay + outcome.time, function()
+				local ok, err = pcall(landed, visitorId, point)
+				if not ok then
+					warn(`[Snowball] Visiteur touché : {err}`)
+				end
+			end)
+		end
 	end
 	SnowballRules.Commit(state, spec, now, landTimes)
 	lastThrowAt[player] = now
@@ -494,6 +541,12 @@ function SnowballService.SetDebugOverride(player: Player, on: boolean): boolean
 		player:SetAttribute(ATTR.SnowballGadget, nil)
 	end
 	return true
+end
+
+-- Coffres v7 : sonde des visiteurs (Services/VisitorHitService) ; nil la retire. La fabrique renvoie nil quand le
+-- drapeau ItemsV7 est éteint pour ce lanceur (les boules traversent alors les figurants, comme avant).
+function SnowballService.SetVisitorProbe(factory: VisitorProbeFactory?)
+	visitorProbeFactory = factory
 end
 
 function SnowballService.Init() end

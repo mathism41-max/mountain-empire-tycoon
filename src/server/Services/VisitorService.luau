@@ -59,6 +59,9 @@
 --   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
 --   VisitorService.ServeTicket(player): number?                 -- refonte B2 : le joueur encaisse le 1er client (CounterService)
 --   VisitorService.GetCounterView(player): CounterView?         -- refonte B2 : file du guichet (attributs du comptoir)
+--   VisitorService.GetLiveVisitors(owner): ({ SnapshotVisitor }?, number, number) -- coffres v7 : visiteurs de la
+--     station telle qu'envoyée aux clients (VisitorRules.SnapshotVisitors), accélération et secondes depuis le dernier
+--     pas (VisitorHitService : boules qui touchent un visiteur). nil : station fermée ou absente.
 --   VisitorService.GroupArrived : Signal<(Player, string)>  -- arbre v2 : groupe arrivé (véhicule animé, SkillVisualService)
 -- - Refonte B2 (DEC-042, DEC-046, DEC-047 ; §8 novodecies) : MODE GUICHET (env.counter) pour toutes les stations.
 --   Le client paie au guichet (forfait + location éventuelle, × Fête) : encaissé par le JOUEUR (ServeTicket, crédit
@@ -317,6 +320,7 @@ local sims: { [Player]: Sim } = {}
 local anomalies: { [string]: number } = {}
 local warned: { [string]: boolean } = {}
 local timeScale = 1
+local lastTickAt = os.clock() -- coffres v7 : heure du dernier pas (extrapolation des trajets, GetLiveVisitors)
 
 local function countAnomaly(kind: string, player: Player, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -890,6 +894,7 @@ local function replicate()
 end
 
 local function tickAll()
+	lastTickAt = os.clock()
 	for player, sim in sims do
 		local ok, err = pcall(tickSim, sim, timeScale, true)
 		if not ok then
@@ -1218,6 +1223,16 @@ function VisitorService.GetCounterView(player: Player): CounterView?
 		patience = counter.patienceSeconds,
 		staffCount = CrewRules.StaffCount(crew.Tickets),
 	}
+end
+
+-- Coffres v7 (VisitorHitService) : visiteurs de la station de `owner` tels qu'envoyés aux clients, accélération et
+-- secondes depuis le dernier pas. Lecture seule (liste neuve) ; nil si la station est fermée ou absente.
+function VisitorService.GetLiveVisitors(owner: Player): ({ VisitorTypes.SnapshotVisitor }?, number, number)
+	local sim = sims[owner]
+	if sim == nil or not sim.running then
+		return nil, 0, 0
+	end
+	return VisitorRules.SnapshotVisitors(sim.state, sim.env), timeScale, os.clock() - lastTickAt
 end
 
 function VisitorService.GetAnomalies(): { [string]: number }

@@ -99,6 +99,7 @@ export type RemoteName =
 	| "SnowballThrow"
 	| "SnowballBusy"
 	| "SnowballFlight"
+	| "VisitorReply"
 	| "SnowmobileStart"
 	| "SnowmobileDrive"
 	| "SnowmobileExit"
@@ -792,6 +793,15 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : trajet d'une boule de neige (Types/Gadget.SnowballFlight), affichage seulement",
 	},
+	-- Coffres v7 (COFFRES_V7 §8 ; Services/VisitorHitService, ÉTEINT tant que Config/Features.ItemsV7 = false) :
+	-- Serveur -> clients de la vallée : (reply: Types/Gadget.VisitorReply) réplique d'un visiteur touché par une boule
+	-- et pourboire déjà versé par le serveur (affichage : bulle et pièce). Aucune Remote ToServer : le client ne désigne
+	-- jamais un visiteur.
+	VisitorReply = {
+		kind = "UnreliableRemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : réplique d'un visiteur touché par une boule (Types/Gadget.VisitorReply)",
+	},
 	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
 	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
@@ -1043,6 +1053,7 @@ local NAMES = table.freeze({
 	SnowballThrow = "SnowballThrow" :: RemoteName,
 	SnowballBusy = "SnowballBusy" :: RemoteName,
 	SnowballFlight = "SnowballFlight" :: RemoteName,
+	VisitorReply = "VisitorReply" :: RemoteName,
 	SnowmobileStart = "SnowmobileStart" :: RemoteName,
 	SnowmobileDrive = "SnowmobileDrive" :: RemoteName,
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,

@@ -281,6 +281,10 @@ local PlayerAttributes = table.freeze({
 	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
 	SpendFactor = "SpendFactor", -- number : facteur de la recette « Customer » (radio × affiche × soir), affichage
 	PurpleSeen = "PurpleSeen", -- number : soirs violets vus (souvenir d'album à Config/Evenings.PurpleSeenGoal)
+	-- Coffres v7, objets portés (Services/WornV7Service ; lecture : Controllers/WornFxController). string : id du
+	-- catalogue équipé ET possédé à la place "Aura" / "Impact" (Config/WornFx) ; absent : aucun ou drapeau éteint.
+	Aura = "Aura",
+	Impact = "Impact",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
