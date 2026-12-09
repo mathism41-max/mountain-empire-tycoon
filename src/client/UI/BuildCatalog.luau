@@ -23,6 +23,9 @@
 --   Ancien BuildController sans ces champs : repli sur le nombre d'objets posés (1 piste, 1 téléski).
 -- - Défilement (corrigé le 2026-12-07, vu en jeu : l'arche restait coupée au bord droit) : toile calculée à la main,
 --   cases placées en fractions de la toile, marge en fin de toile.
+-- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 10) : cases en papier opaque bordé de cuir
+--   (case choisie : papier clair cerclé d'or d'encre), prix à l'encre (rouge d'encre si le solde manque), bulle d'aperçu
+--   en papier ; la barre qui porte le catalogue est habillée aussi (CarnetKit.DressLive) ; palette CarnetTheme.FromNight.
 --
 -- API (branchement par le Lead Luau dans HudController.buildBuildBar ; voir docs/ui/PHASE3_UI.md §6) :
 --   BuildCatalog.Mount(bar: Frame, deps: Deps): Frame   -- remplace l'ancien cadre « Catalog » de la barre (caché)
@@ -42,12 +45,14 @@ local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Econ
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local ATTR = ClientContract.PlayerAttributes
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength)
 local CHAIR_SPEC = DomainRules.LiftSpec("Chair")
@@ -361,11 +366,11 @@ function BuildCatalog.Refresh()
 		local text, color, dimmed = entryState(kind, open, cents, status)
 		cell.price.Text = text
 		cell.price.TextColor3 = color
-		cell.button.BackgroundTransparency = if dimmed then 0.55 else Components.panelTransparency()
+		cell.button.BackgroundTransparency = if dimmed then 0.35 else 0 -- carnet : papier opaque (grisé : voilé)
 		cell.name.TextTransparency = if dimmed then 0.3 else 0
 		local selected = kind == status.kind
 		cell.selection.Enabled = selected
-		cell.button.BackgroundColor3 = if selected then C.NightDeep else C.Night
+		cell.button.BackgroundColor3 = if selected then C.NightDeep else CarnetTheme.Colors.PaperShade
 	end
 	if status.kind ~= lastSelected then
 		lastSelected = status.kind
@@ -408,7 +413,7 @@ local function entryCell(parent: Instance, kind: string, order: number, build: a
 		AutoButtonColor = true,
 		Selectable = false,
 		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
+		BackgroundTransparency = 0,
 		Size = UDim2.fromScale(CELL_WIDTH, 0.95),
 	}, parent) :: TextButton
 	button:SetAttribute(Components.BlocksPointer, true)
@@ -561,6 +566,7 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 	end
 	frame.CanvasSize = UDim2.fromScale(total, 1)
 	chip = buildChip(bar)
+	CarnetKit.DressLive(bar) -- carnet : barre, cases et bulle en papier et cuir (défauts de l'ancienne charte)
 
 	local build = dependencies.build
 	if typeof(build) == "table" and typeof(build.StateChanged) == "table" then

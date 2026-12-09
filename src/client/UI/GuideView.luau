@@ -26,9 +26,10 @@ local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local G = Strings.Guide
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make

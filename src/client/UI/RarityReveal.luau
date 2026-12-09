@@ -1,0 +1,813 @@
+--!strict
+-- RarityReveal : mise en scène du déblocage d'un objet de collection selon sa rareté (DEC-097 : de plus en plus satisfaisant à chaque rareté, vrai palier entre Rare et Épique, son propre à chaque rareté, ≈ 3 s Commun, 5 s Légendaire, 8 s Divine, toujours passable). Propriétaire : ui-ux.
+-- Spécification : docs/ui/RARITY_REVEAL.md. Règles pures (durées, temps forts, lumière, particules, sons, vibrations) :
+-- UI/RarityRevealRules (testées par tests/unit/RarityReveal.spec). Style « Carnet d'Émile » (DEC-076) pour la carte.
+-- Prêt pour le lot coffres G3 : AUCUN écran d'ouverture n'existe encore ; le futur ChestController (Lead) appelle
+-- RarityReveal.Play(...) avec le RÉSULTAT du tirage fait par le serveur (Types/Chest.ChestDraw), jamais avant.
+-- Règles :
+-- - Affichage seulement : aucun réseau, aucune donnée de jeu, aucun tirage. « Poser maintenant » (U10) appelle le
+--   rappel `onPlace` fourni par l'appelant (le Lead décide de l'intention à envoyer).
+-- - Toujours passable : Croix / clic / toucher / Espace / Rond sautent à la carte finale dès 0,35 s (l'appui qui a
+--   ouvert le coffre ne passe rien) ; la carte attend « Super ! » (Croix) ou Rond : le joueur lit son objet.
+-- - Temps de l'interface (os.clock), jamais celui du jeu ; « Réduire les mouvements » de Roblox, Effets visuels et
+--   Confort (UI/Feedback.VisualOptions) adoucissent le plan (RarityRevealRules.Plan) ; sons et vibrations passent par
+--   UI/Feedback (réglages Sons et Vibrations respectés, rien pendant une cinématique).
+-- - Plusieurs déblocages d'affilée : file d'attente, un à la fois.
+-- - Jamais la couleur seule : nom de la rareté, losanges de rang (◆◆◆◇◇◇) et titre crié dès Légendaire.
+--
+-- API :
+--   RarityReveal.Init(deps)
+--   RarityReveal.Play(item, callbacks?)   -- item : { rarity, name, icon?, image?, duplicate?, shards?, pity?, canPlace? }
+--   RarityReveal.Skip()                   -- saute à la carte finale (si passable)
+--   RarityReveal.Close()                  -- ferme (et vide la file)
+--   RarityReveal.IsOpen(): boolean
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
+local R = Strings.Rarity
+local make = Components.make
+
+export type Item = {
+	rarity: string, -- identifiant de Config/Rarities
+	name: string, -- nom affiché de l'objet (déjà traduit par l'appelant)
+	icon: string?, -- clé de UI/Icons (repli : cadeau)
+	image: string?, -- image de l'objet (rbxassetid://…), prioritaire sur l'icône
+	duplicate: boolean?, -- déjà possédé : converti en éclats
+	shards: number?,
+	pity: boolean?, -- rareté choisie par la garantie
+	canPlace: boolean?, -- objet de décor : bouton « Poser maintenant » (U10)
+}
+
+export type Callbacks = {
+	onPlace: (() -> ())?,
+	onClosed: (() -> ())?,
+}
+
+export type Deps = {
+	input: any?, -- InputController : GetDevice()
+	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?,
+	isShort: (() -> boolean)?, -- réglage « Cinématiques courtes » (D12)
+}
+
+local DISPLAY_ORDER = 30 -- au-dessus des fenêtres (12 à 20), sous rien d'autre du jeu
+local STAGE = Vector2.new(640, 330) -- centre de la scène (référence 1280 × 720)
+local CARD_SIZE = Vector2.new(360, 400)
+local GOLD = Color3.fromHex("F0C85A")
+
+local player = Players.LocalPlayer
+
+local RarityReveal = {}
+
+type Entry = { item: Item, callbacks: Callbacks? }
+
+local deps: Deps = {}
+local built = false
+local veilGui: ScreenGui
+local fxGui: ScreenGui
+local veil: Frame
+local tint: Frame
+local flash: Frame
+local stage: Frame
+local fx: Frame -- particules et anneaux (vidé à chaque déblocage)
+local rays: Frame
+local beam: Frame
+local chest: Frame
+local card: Frame
+local cardScale: UIScale
+local itemHolder: Frame
+local nameLabel: TextLabel
+local ribbon: Frame
+local ribbonLabel: TextLabel
+local ribbonStroke: UIStroke
+local cardStroke: UIStroke
+local noteLabel: TextLabel
+local shout: TextLabel
+local skipButton: TextButton
+local buttons: Frame
+local continueButton: TextButton
+local placeButton: TextButton
+
+local queue: { Entry } = {}
+local current: Entry? = nil
+local plan: RarityRevealRules.Plan? = nil
+local startClock = 0
+local burstDone = false
+local cardShown = false
+local rainLeft = 0
+local rainClock = 0
+local stepConnection: RBXScriptConnection? = nil
+local inputConnection: RBXScriptConnection? = nil
+local previousSelection: GuiObject? = nil
+
+-- ===== Construction (une fois) =====
+
+local function gamepad(): boolean
+	return RefonteKit.Device(deps.input) == "Gamepad"
+end
+
+local function build(playerGui: Instance)
+	veilGui = make("ScreenGui", {
+		Name = "MET_RarityRevealVeil",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = DISPLAY_ORDER,
+		Enabled = false,
+	}) :: ScreenGui
+	pcall(function()
+		(veilGui :: any).ScreenInsets = Enum.ScreenInsets.None -- le voile couvre tout l'écran (rien d'interactif)
+	end)
+	veil = make("Frame", {
+		Name = "Veil",
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+	}, veilGui) :: Frame
+	tint = make("Frame", {
+		Name = "Tint",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+	}, veilGui) :: Frame
+	make("UIGradient", { -- teinte plus forte au centre (lumière de l'objet)
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 0.7),
+		}),
+	}, tint)
+	flash = make("Frame", {
+		Name = "Flash",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+	}, veilGui) :: Frame
+	veilGui.Parent = playerGui
+
+	local screen = Components.scaledScreen(
+		playerGui,
+		"MET_RarityReveal",
+		DISPLAY_ORDER + 1,
+		deps.getUiScalePreference or function(): number
+			return 1
+		end,
+		deps.uiScaleChanged
+	)
+	fxGui = screen.gui
+	local root = screen.root
+	-- Toucher ou cliquer n'importe où : passer (puis rien : la carte attend son bouton).
+	local catcher = make("TextButton", {
+		Name = "Catcher",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "",
+		Selectable = false,
+		AutoButtonColor = false,
+	}, root) :: TextButton
+	catcher.Activated:Connect(function()
+		RarityReveal.Skip()
+	end)
+	stage = make("Frame", {
+		Name = "Stage",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(STAGE.X, STAGE.Y),
+		Size = UDim2.fromOffset(900, 900),
+		BackgroundTransparency = 1,
+		SelectionGroup = true,
+	}, root) :: Frame
+	beam = make("Frame", {
+		Name = "Beam",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(220, 900),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+	}, stage) :: Frame
+	make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, beam)
+	rays = make("Frame", {
+		Name = "Rays",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(900, 900),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, stage) :: Frame
+	fx = make("Frame", {
+		Name = "Fx",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, stage) :: Frame
+	-- Coffre (médaillon de cuir à cœur de papier, icône Cadeau tant que l'Art n'a pas livré les coffres).
+	chest = make("Frame", {
+		Name = "Chest",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(170, 170),
+		ZIndex = 4,
+	}, stage) :: Frame
+	CarnetKit.Leather(chest, 85, nil, true)
+	local chestFace = make("Frame", {
+		Name = "Face",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.74, 0.74),
+		ZIndex = 4,
+	}, chest) :: Frame
+	CarnetKit.Paper(chestFace, 64, true)
+	Icons.Make(chestFace, "Gift", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.62, 0.62),
+		ZIndex = 5,
+	})
+	-- Carte finale (papier bordé de cuir, liseré de la couleur de rareté).
+	card = make("Frame", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(CARD_SIZE.X, CARD_SIZE.Y),
+		Visible = false,
+		ZIndex = 8,
+	}, stage) :: Frame
+	CarnetKit.Paper(card, 10)
+	cardStroke = Components.stroke(card, K.Leather, 4, "RarityEdge")
+	cardScale = make("UIScale", { Scale = 1 }, card) :: UIScale
+	itemHolder = make("Frame", {
+		Name = "Item",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 24),
+		Size = UDim2.fromOffset(200, 200),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	}, card) :: Frame
+	nameLabel = Components.label(card, {
+		Name = "ItemName",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 232),
+		Size = UDim2.new(1, -32, 0, 40),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 9,
+	}, 30)
+	ribbon = make("Frame", {
+		Name = "Ribbon",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 280),
+		Size = UDim2.new(1, -40, 0, 50),
+		ZIndex = 9,
+	}, card) :: Frame
+	CarnetKit.Leather(ribbon, 8, true)
+	ribbonStroke = Components.stroke(ribbon, K.Brass, 3, "RarityRibbon")
+	ribbonLabel = Components.label(ribbon, {
+		Name = "Rarity",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 10,
+	}, 30)
+	noteLabel = Components.label(card, {
+		Name = "Note",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 340),
+		Size = UDim2.new(1, -32, 0, 44),
+		FontFace = F.Body,
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 9,
+	}, 22)
+	shout = Components.label(root, {
+		Name = "Shout",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromOffset(STAGE.X, STAGE.Y - CARD_SIZE.Y / 2 - 8),
+		Size = UDim2.fromOffset(900, 80),
+		FontFace = F.Hand,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeColor3 = K.LeatherDark,
+		TextStrokeTransparency = 0,
+		Visible = false,
+		ZIndex = 12,
+	}, 72)
+	-- « ◯ Passer » pendant l'animation (sélectionné à la manette : Croix passe aussi).
+	skipButton = RefonteKit.Button(root, `◯ {R.Skip}`, K.PaperLight, {
+		Name = "Skip",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -CarnetTheme.Sizes.SafeX, 1, -CarnetTheme.Sizes.SafeY),
+		Size = UDim2.fromOffset(170, 48),
+		ZIndex = 14,
+	})
+	CarnetKit.DressButton(skipButton)
+	skipButton.Activated:Connect(function()
+		RarityReveal.Skip()
+	end)
+	buttons = make("Frame", {
+		Name = "Buttons",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(STAGE.X, STAGE.Y + CARD_SIZE.Y / 2 + 18),
+		Size = UDim2.fromOffset(560, 56),
+		BackgroundTransparency = 1,
+		Visible = false,
+		SelectionGroup = true,
+		ZIndex = 14,
+	}, root) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 16),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, buttons)
+	continueButton = RefonteKit.Button(buttons, R.Continue, CarnetKit.ButtonColors.Go, {
+		Name = "Continue",
+		Size = UDim2.fromOffset(220, 56),
+		LayoutOrder = 1,
+		ZIndex = 15,
+	})
+	CarnetKit.DressButton(continueButton)
+	continueButton.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	continueButton.Activated:Connect(function()
+		Feedback.Play("UiConfirm")
+		RarityReveal.Close(true)
+	end)
+	placeButton = RefonteKit.Button(buttons, R.PlaceNow, CarnetKit.ButtonColors.Primary, {
+		Name = "PlaceNow",
+		Size = UDim2.fromOffset(260, 56),
+		LayoutOrder = 2,
+		ZIndex = 15,
+	})
+	CarnetKit.DressButton(placeButton, true)
+	placeButton.Activated:Connect(function()
+		local entry = current
+		Feedback.Play("UiConfirm")
+		RarityReveal.Close(true)
+		local callback = if entry and entry.callbacks then entry.callbacks.onPlace else nil
+		if callback then
+			task.spawn(callback)
+		end
+	end)
+	fxGui.Enabled = false
+	built = true
+end
+
+-- ===== Effets =====
+
+local function tween(instance: Instance, seconds: number, goal: { [string]: any }, style: Enum.EasingStyle?)
+	TweenService
+		:Create(instance, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal)
+		:Play()
+end
+
+local function clearFx()
+	for _, child in fx:GetChildren() do
+		child:Destroy()
+	end
+	for _, child in rays:GetChildren() do
+		child:Destroy()
+	end
+end
+
+-- Couleur du moment : fixe, ou qui tourne (Divine : arc-en-ciel doré ; Limited : caméléon), sauf mouvements réduits.
+local function colorAt(p: RarityRevealRules.Plan, t: number): Color3
+	if not p.rainbow or p.raySpeed == 0 then
+		return p.color
+	end
+	local hue = (t * 0.12) % 1
+	if p.limited then
+		return Color3.fromHSV(hue, 0.55, 0.75)
+	end
+	return GOLD:Lerp(Color3.fromHSV(hue, 0.6, 1), 0.55)
+end
+
+local function spark(color: Color3, from: Vector2, to: Vector2, seconds: number, size: number)
+	local dot = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(from.X, from.Y),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		Rotation = 45,
+		ZIndex = 6,
+	}, fx) :: Frame
+	tween(dot, seconds, { Position = UDim2.fromOffset(to.X, to.Y), BackgroundTransparency = 1, Rotation = 225 })
+	task.delay(seconds + 0.05, function()
+		dot:Destroy()
+	end)
+end
+
+local function burstSparks(p: RarityRevealRules.Plan)
+	local center = Vector2.new(450, 450)
+	local random = Random.new()
+	for index = 1, p.particles do
+		local angle = (index / math.max(1, p.particles)) * math.pi * 2 + random:NextNumber(-0.2, 0.2)
+		local distance = random:NextNumber(160, 260 + 12 * p.rank)
+		local target = center + Vector2.new(math.cos(angle), math.sin(angle)) * distance
+		local color = if index % 3 == 0 then K.PaperLight else p.color
+		spark(color, center, target, random:NextNumber(0.6, 1.1), random:NextNumber(6, 10 + p.rank))
+	end
+end
+
+local function shockwaves(p: RarityRevealRules.Plan)
+	for index = 1, p.shockwave do
+		task.delay((index - 1) * 0.12, function()
+			local ring = make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(120, 120),
+				BackgroundTransparency = 1,
+				ZIndex = 5,
+			}, fx) :: Frame
+			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
+			local edge = Components.stroke(ring, p.color, 6, "Ring")
+			local size = 520 + 80 * index
+			tween(ring, 0.7, { Size = UDim2.fromOffset(size, size) })
+			tween(edge, 0.7, { Transparency = 1, Thickness = 1 })
+			task.delay(0.75, function()
+				ring:Destroy()
+			end)
+		end)
+	end
+end
+
+local function makeRays(p: RarityRevealRules.Plan)
+	local bars = math.max(0, math.floor(p.rays / 2))
+	for index = 1, bars do
+		local bar = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(26, 900),
+			BackgroundColor3 = p.color,
+			BorderSizePixel = 0,
+			Rotation = (index - 1) * 180 / bars,
+			ZIndex = 2,
+		}, rays) :: Frame
+		make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.4, 0.55),
+				NumberSequenceKeypoint.new(0.5, 0.35),
+				NumberSequenceKeypoint.new(0.6, 0.55),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, bar)
+	end
+end
+
+local function setItem(item: Item)
+	for _, child in itemHolder:GetChildren() do
+		child:Destroy()
+	end
+	if typeof(item.image) == "string" and item.image ~= "" then
+		make("ImageLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = item.image,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 9,
+		}, itemHolder)
+	else
+		Icons.Make(itemHolder, if Icons.Has(item.icon) then item.icon else "Gift", { ZIndex = 9 })
+	end
+end
+
+local function note(item: Item): string
+	local parts: { string } = {}
+	if item.duplicate then
+		local shards = if typeof(item.shards) == "number" and item.shards == item.shards then item.shards else 0
+		table.insert(parts, Strings.Fill(R.Duplicate, { shards = math.max(0, math.floor(shards)) }))
+	else
+		table.insert(parts, R.New)
+	end
+	if item.pity then
+		table.insert(parts, R.Pity)
+	end
+	return table.concat(parts, " · ")
+end
+
+-- ===== Temps forts =====
+
+local function doBurst(p: RarityRevealRules.Plan)
+	if burstDone then
+		return
+	end
+	burstDone = true
+	chest.Visible = false
+	if p.flash > 0 then
+		flash.BackgroundTransparency = 1 - p.flash
+		tween(flash, 0.45, { BackgroundTransparency = 1 })
+	end
+	burstSparks(p)
+	shockwaves(p)
+	rainLeft = p.sparkleRain
+	Feedback.PlayTone(p.sound, p.soundVolume, p.soundPitch)
+	local extra = p.extraSound
+	if extra then
+		task.delay(0.25, function()
+			if plan == p then
+				Feedback.PlayTone(extra, p.soundVolume * 0.8, 1)
+			end
+		end)
+	end
+	Feedback.PlayPulses(p.haptic, 1)
+	card.Visible = true
+	cardScale.Scale = if p.raySpeed > 0 then 0.6 else p.itemScale
+	tween(cardScale, 0.4, { Scale = p.itemScale }, Enum.EasingStyle.Back)
+	ribbonLabel.TextSize = p.titleSize
+	if p.titleShout then
+		shout.Visible = true
+		shout.TextTransparency = 1
+		tween(shout, 0.35, { TextTransparency = 0 })
+	end
+	if p.beam then
+		beam.BackgroundTransparency = 0.15
+	end
+end
+
+local function showCard()
+	if cardShown then
+		return
+	end
+	cardShown = true
+	skipButton.Visible = false
+	buttons.Visible = true
+	local entry = current
+	placeButton.Visible = entry ~= nil
+		and entry.item.canPlace == true
+		and entry.callbacks ~= nil
+		and entry.callbacks.onPlace ~= nil
+	if gamepad() then
+		GuiService.SelectedObject = continueButton
+	end
+end
+
+local function step()
+	local p = plan
+	if p == nil then
+		return
+	end
+	local t = os.clock() - startClock
+	local phase = RarityRevealRules.Phase(p, t)
+	local color = colorAt(p, t)
+	if phase == "Build" then
+		local share = math.clamp(t / math.max(0.01, p.build), 0, 1)
+		veil.BackgroundTransparency = 1 - (1 - p.veil) * share
+		tint.BackgroundTransparency = 1 - p.tint * share
+		if p.chestShakes > 0 then
+			-- Le coffre tremble de plus en plus fort : `chestShakes` coups pendant l'anticipation.
+			local wobble = math.sin(share * p.chestShakes * math.pi * 2) * (4 + 10 * share)
+			chest.Rotation = wobble
+		end
+		if p.beam then
+			beam.BackgroundTransparency = 1 - 0.5 * share
+		end
+	else
+		doBurst(p)
+		veil.BackgroundTransparency = p.veil
+		tint.BackgroundTransparency = 1 - p.tint
+		if p.screenShake > 0 and phase == "Burst" then
+			local left = 1 - (t - p.build) / math.max(0.01, p.burst)
+			local amount = p.screenShake * math.max(0, left)
+			stage.Position = UDim2.fromOffset(
+				STAGE.X + math.random(-100, 100) / 100 * amount,
+				STAGE.Y + math.random(-100, 100) / 100 * amount
+			)
+		else
+			stage.Position = UDim2.fromOffset(STAGE.X, STAGE.Y)
+		end
+		if p.raySpeed > 0 then
+			rays.Rotation = (t * p.raySpeed) % 360
+		end
+		if p.itemMotion then
+			-- Légendaire et plus seulement (DEC-097 point 5) : l'objet flotte et se balance.
+			itemHolder.Rotation = math.sin(t * 1.6) * 6
+			itemHolder.Position = UDim2.new(0.5, 0, 0, 24 + math.sin(t * 2.2) * 6)
+		end
+		if rainLeft > 0 and os.clock() - rainClock > 0.06 then
+			rainClock = os.clock()
+			rainLeft -= 1
+			local x = math.random(150, 750)
+			spark(
+				if rainLeft % 2 == 0 then color else GOLD,
+				Vector2.new(x, 40),
+				Vector2.new(x + math.random(-40, 40), 860),
+				1.6,
+				7
+			)
+		end
+		if phase == "Card" then
+			showCard()
+		end
+	end
+	tint.BackgroundColor3 = color
+	beam.BackgroundColor3 = color
+	cardStroke.Color = color
+	ribbonStroke.Color = color
+	shout.TextColor3 = if p.limited then K.Stitch else color
+	for _, bar in rays:GetChildren() do
+		if bar:IsA("Frame") then
+			bar.BackgroundColor3 = color
+		end
+	end
+end
+
+-- ===== Entrées =====
+
+local function onInput(input: InputObject, processed: boolean)
+	if current == nil then
+		return
+	end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.ButtonB or (key == Enum.KeyCode.Backspace and not processed) then
+		if cardShown then
+			RarityReveal.Close(true)
+		else
+			RarityReveal.Skip()
+		end
+	elseif (key == Enum.KeyCode.Space or key == Enum.KeyCode.Return) and not processed then
+		if cardShown then
+			RarityReveal.Close(true)
+		else
+			RarityReveal.Skip()
+		end
+	end
+end
+
+-- ===== Déroulé =====
+
+local function start(entry: Entry)
+	current = entry
+	local options = Feedback.VisualOptions()
+	local short = false
+	local isShort = deps.isShort
+	if isShort then
+		local ok, value = pcall(isShort)
+		short = ok and value == true
+	end
+	local p = RarityRevealRules.Plan(entry.item.rarity, {
+		reducedMotion = options.reducedMotion,
+		visualEffects = options.visualEffects,
+		reduceFlashes = options.reduceFlashes,
+		reduceShake = options.reduceShake,
+		short = short,
+	})
+	plan = p
+	burstDone, cardShown = false, false
+	rainLeft, rainClock = 0, 0
+	clearFx()
+	makeRays(p)
+	rays.Rotation = 0
+	beam.BackgroundTransparency = 1
+	veil.BackgroundTransparency = 1
+	tint.BackgroundTransparency = 1
+	flash.BackgroundTransparency = 1
+	chest.Visible = true
+	chest.Rotation = 0
+	card.Visible = false
+	shout.Visible = false
+	shout.Text = (R.Shout :: any)[p.rarity] or ""
+	shout.TextSize = p.titleSize + 8
+	stage.Position = UDim2.fromOffset(STAGE.X, STAGE.Y)
+	itemHolder.Rotation = 0
+	itemHolder.Position = UDim2.new(0.5, 0, 0, 24)
+	setItem(entry.item)
+	nameLabel.Text = entry.item.name
+	ribbonLabel.Text = `{RarityRevealRules.Name(p.rarity, R)}  {RarityRevealRules.Pips(p.rarity)}`
+	noteLabel.Text = note(entry.item)
+	cardStroke.Thickness = 2 + p.rank
+	skipButton.Visible = true
+	buttons.Visible = false
+	veilGui.Enabled = true
+	fxGui.Enabled = true
+	if p.riseSound then
+		Feedback.PlayTone(p.riseSound, p.soundVolume * 0.7, 1)
+	end
+	startClock = os.clock()
+	if gamepad() then
+		GuiService.SelectedObject = skipButton
+	end
+end
+
+function RarityReveal.Init(dependencies: Deps)
+	deps = dependencies
+	if built then
+		return
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
+	build(playerGui)
+end
+
+function RarityReveal.Play(item: Item, callbacks: Callbacks?)
+	if typeof(item) ~= "table" or typeof(item.name) ~= "string" then
+		return
+	end
+	if not built then
+		RarityReveal.Init(deps)
+	end
+	local entry: Entry = { item = item, callbacks = callbacks }
+	if current ~= nil then
+		table.insert(queue, entry)
+		return
+	end
+	previousSelection = GuiService.SelectedObject
+	if stepConnection == nil then
+		stepConnection = RunService.RenderStepped:Connect(function()
+			local ok, err = pcall(step)
+			if not ok then
+				warn(`[RarityReveal] {err}`)
+				RarityReveal.Close()
+			end
+		end)
+	end
+	if inputConnection == nil then
+		inputConnection = UserInputService.InputBegan:Connect(onInput)
+	end
+	start(entry)
+end
+
+-- Saute à la carte finale (sons de la rareté joués s'ils ne l'ont pas encore été).
+function RarityReveal.Skip()
+	local p = plan
+	if p == nil or cardShown then
+		return
+	end
+	local t = os.clock() - startClock
+	if not RarityRevealRules.CanSkip(p, t) then
+		return
+	end
+	startClock = os.clock() - p.duration
+	doBurst(p)
+	rainLeft = 0
+	cardScale.Scale = p.itemScale
+	shout.TextTransparency = 0
+	step()
+end
+
+-- `advance` : passe au déblocage suivant de la file (sinon la file est vidée).
+function RarityReveal.Close(advance: boolean?)
+	local entry = current
+	if entry == nil then
+		return
+	end
+	current = nil
+	plan = nil
+	clearFx()
+	if advance == true and #queue > 0 then
+		local nextEntry = table.remove(queue, 1) :: Entry
+		start(nextEntry)
+	else
+		table.clear(queue)
+		veilGui.Enabled = false
+		fxGui.Enabled = false
+		if stepConnection then
+			stepConnection:Disconnect()
+			stepConnection = nil
+		end
+		if inputConnection then
+			inputConnection:Disconnect()
+			inputConnection = nil
+		end
+		local selected = GuiService.SelectedObject
+		if selected == nil or selected:IsDescendantOf(fxGui) then
+			GuiService.SelectedObject = if previousSelection and previousSelection.Parent
+				then previousSelection
+				else nil
+		end
+		previousSelection = nil
+	end
+	local callback = if entry.callbacks then entry.callbacks.onClosed else nil
+	if callback then
+		task.spawn(callback)
+	end
+end
+
+function RarityReveal.IsOpen(): boolean
+	return current ~= nil
+end
+
+return RarityReveal

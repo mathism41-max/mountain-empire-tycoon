@@ -17,9 +17,10 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local StationPanel = require(script.Parent:WaitForChild("StationPanel"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local make = Components.make
 
 local PLACES = { "Base", "Rental", "Cafe", "Village" } -- Village : seulement avec les paliers (DEC-087)

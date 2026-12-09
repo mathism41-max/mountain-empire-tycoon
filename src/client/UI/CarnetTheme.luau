@@ -43,6 +43,44 @@ CarnetTheme.Colors = table.freeze({
 	LevelFillLight = Color3.fromHex("78B060"),
 	-- Sélection manette (fenêtres, lot 3) : contour 3 px + agrandissement 5 %
 	Selection = Color3.fromHex("FFD27A"),
+	-- Informations (ancien Glacier) sur le papier : bleu d'encre, 5,8:1 sur le Papier (formule WCAG, calculé).
+	BlueInk = Color3.fromHex("245A86"),
+})
+
+-- Migration des écrans « Nuit de chalet » (STYLE_CARNET_EMILE §7.1 n° 9 et 10, 2026-12-09) : MÊMES clés que
+-- UI/Theme.Colors, valeurs du carnet. Un écran migré remplace `local C = Theme.Colors` par
+-- `local C = CarnetTheme.FromNight` : les fonds sombres deviennent du papier, les textes clairs de l'encre, les accents
+-- des encres foncées (lisibles sur le papier ET comme fond sous un texte papier clair). Les couples fond sombre / texte
+-- clair qui restent (enseignes, onglet actif) sont repris à la main ; ce qui n'a pas de couleur explicite (défauts de
+-- Components.label, panneaux) est habillé par CarnetKit.DressLive.
+local Colors = CarnetTheme.Colors
+CarnetTheme.FromNight = table.freeze({
+	Night = Colors.Paper,
+	NightDeep = Colors.PaperLight,
+	Snow = Colors.Ink,
+	Frost = Colors.InkSoft,
+	Lantern = Colors.GoldInk,
+	Gold = Colors.GoldInk,
+	Pine = Colors.ForestInk,
+	SignalText = Colors.RedInk,
+	SignalStroke = Colors.RedInk,
+	Glacier = Colors.BlueInk,
+	Wood = Colors.Leather,
+	WoodLight = Colors.LeatherLight,
+	SignRed = Colors.Leather,
+	Glow = Colors.Brass,
+	Locked = Colors.LockedInk,
+})
+
+-- Encres claires (texte posé sur un fond sombre : cuir, encre or, vert d'encre), même rôle que les encres foncées.
+CarnetTheme.LightInks = table.freeze({
+	Ink = Colors.Stitch,
+	InkSoft = Color3.fromHex("D9C79C"),
+	GoldInk = Colors.Gold,
+	ForestInk = Color3.fromHex("A8D98F"),
+	RedInk = Color3.fromHex("F2A39A"),
+	BlueInk = Color3.fromHex("A9CFF0"),
+	LockedInk = Color3.fromHex("C9C0B0"),
 })
 
 -- Polices gratuites de Roblox (aucun import, STYLE_CARNET_EMILE §3) :

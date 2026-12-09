@@ -1035,6 +1035,47 @@ function Feedback.Play(eventName: EventName, context: Context?)
 	pcall(playHaptic, profile, strength)
 end
 
+-- Son seul (clé de UI/FeedbackSounds), avec les réglages du joueur (Sons, volume Effets ou Interface) : mises en scène
+-- longues qui enchaînent plusieurs sons (UI/RarityReveal, DEC-097 ; UI/PurchaseJoy, DEC-095). `volume` 0..1,
+-- `pitch` 0,5..2 (le Tuning de la clé s'applique en plus). Rien pendant une cinématique.
+function Feedback.PlayTone(key: string, volume: number?, pitch: number?, group: ("Effects" | "Interface")?)
+	if suppressed then
+		return
+	end
+	local profile = {
+		sound = key,
+		group = group or "Effects",
+		volume = math.clamp(volume or 1, 0, 1),
+		pitchJitter = 0,
+	}
+	pcall(playSound, profile :: any, 1, pitch or 1)
+end
+
+-- Vibration seule (impulsions { motor, intensity, ms, gapMs? }), avec les réglages du joueur ; manette seulement.
+function Feedback.PlayPulses(pulses: { any }, strength: number?)
+	if suppressed or #pulses == 0 then
+		return
+	end
+	pcall(playHaptic, { haptic = pulses } :: any, math.clamp(strength or 1, 0, 1))
+end
+
+export type VisualOptions = {
+	visualEffects: VisualLevel,
+	reduceFlashes: boolean,
+	reduceShake: boolean,
+	reducedMotion: boolean,
+}
+
+-- Réglages visuels lus par les mises en scène longues (UI/RarityReveal) : Effets visuels, Confort, Réduire les mouvements.
+function Feedback.VisualOptions(): VisualOptions
+	return {
+		visualEffects = settings.visualEffects,
+		reduceFlashes = settings.reduceFlashes,
+		reduceShake = settings.reduceShake,
+		reducedMotion = reducedMotion(),
+	}
+end
+
 -- Cinématiques (CinematicController, 2026-12-07) : pendant qu'une cinématique joue, aucun retour de jeu (textes
 -- flottants « +3,00 € », « +1 XP », particules, sons, vibrations) ; ceux déjà à l'écran sont cachés.
 function Feedback.SetSuppressed(on: boolean)

@@ -5,9 +5,14 @@
 -- Affichage SEULEMENT : le contrôleur (Client/Controllers/GuidedBuildController) décide de tout et donne des vues toutes
 -- faites (TrayView, BannerView). Aucun réseau. Manette d'abord : rien n'est sélectionnable (GuiService), les touches sont
 -- lues par le contexte d'entrée Tray ; souris et tactile : cartes, onglets et aides du bandeau sont des boutons.
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 10) : plateau et bandeau en papier opaque bordé
+-- de cuir (CarnetKit.DressLive), onglet actif en cuir au fil crème, prix en pastille d'encre (vert = possible, bleu =
+-- construit, gris = bientôt, papier = trop cher : toujours avec le mot) ; palette CarnetTheme.FromNight.
 
 local Players = game:GetService("Players")
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -15,7 +20,8 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
+local K = CarnetTheme.Colors
 local make = Components.make
 
 local DISPLAY_ORDER = 11 -- au-dessus du HUD de la refonte (7), sous les fenêtres modales (12)
@@ -384,7 +390,7 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		BackgroundColor3 = C.Glow,
 		BackgroundTransparency = 0,
 		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 6,
@@ -583,12 +589,13 @@ local function build(playerGui: Instance)
 		Position = UDim2.new(0.5, 0, 1, -(MARGIN_Y + BANNER_H + 10)),
 		Size = UDim2.fromOffset(0, PILL_H),
 		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.1,
+		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 3,
 	}, 24)
 	Components.corner(pill, 0.4)
+	Components.stroke(pill, K.Leather, 2, "Edge") -- papier sur la neige : toujours bordé de cuir
 	pad(pill, 16, 4)
 	local function refreshBadges()
 		local current = RefonteKit.Device(deps.input)
@@ -656,8 +663,9 @@ function BuildTray.ShowTray(view: TrayView)
 			Icons.Set(refs.icon, tab.icon)
 			refs.dot.Visible = tab.dot
 			local active = index == view.activeTab
-			refs.button.BackgroundColor3 = if active then C.SignRed else C.NightDeep
-			refs.label.TextColor3 = if active then C.Snow else C.Frost
+			refs.button.BackgroundColor3 = if active then K.Leather else K.PaperLight
+			refs.label.TextColor3 = if active then K.Stitch else K.Ink
+			refs.label.FontFace = CarnetTheme.Fonts.Hand
 		end
 	end
 	local count = #view.cards
@@ -734,6 +742,10 @@ function BuildTray.Init(dependencies: Deps)
 	deps = dependencies
 	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
 	build(playerGui)
+	local built = screen
+	if built then
+		CarnetKit.DressLive(built.root) -- carnet : papier opaque, cuir, encres (défauts et cartes reconstruites)
+	end
 end
 
 return BuildTray

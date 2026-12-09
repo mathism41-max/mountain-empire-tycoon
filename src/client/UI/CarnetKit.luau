@@ -15,6 +15,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
@@ -603,6 +604,107 @@ function CarnetKit.DressTrack(track: Frame, fill: Frame?, color: Color3?)
 	if fill then
 		fill.BackgroundColor3 = color or K.RepFill
 	end
+end
+
+-- ===== Migration d'un écran « Nuit de chalet » entier (STYLE_CARNET_EMILE §7.1 n° 9 et 10) =====
+-- Ce qui garde une couleur de l'ancienne charte (défauts de Components.label, RefonteKit, panneaux) est habillé ici :
+-- fonds Nuit -> papier (opaque : le papier translucide sur la neige ne se lit pas), bois -> cuir, contours -> cuir,
+-- laiton ou sélection Carnet ; textes -> encre du même rôle, foncée sur le papier, claire sur le cuir
+-- (CarnetRules.InkFor). Les couleurs déjà du carnet ne bougent pas. Voiles (Nuit profonde très translucide) gardés.
+
+local NIGHT = Theme.Colors
+
+-- Fond réel sous un objet : lui-même, sinon le premier parent peint (repli : papier de la page).
+local function backgroundOf(object: Instance): Color3?
+	local node: Instance? = object
+	while node and node:IsA("GuiObject") do
+		local gui = node :: GuiObject
+		if gui.BackgroundTransparency < 0.5 then
+			return gui.BackgroundColor3
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function dressOne(object: Instance)
+	if object:IsA("GuiObject") then
+		local gui = object :: GuiObject
+		local selection = gui.SelectionImageObject -- hors de l'arbre : contour de sélection recoloré ici
+		local ring = if selection then selection:FindFirstChild("Lantern") else nil
+		if ring and ring:IsA("UIStroke") then
+			ring.Color = K.Selection
+		end
+		if gui.BackgroundTransparency < 1 then
+			local mapped = CarnetRules.Background(gui.BackgroundColor3, NIGHT)
+			if mapped then
+				local veil = gui.BackgroundColor3 == NIGHT.NightDeep and gui.BackgroundTransparency >= 0.4
+				gui.BackgroundColor3 = mapped
+				if not veil then
+					gui.BackgroundTransparency = 0
+				end
+			end
+		end
+		if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+			local text = object :: any
+			local role = CarnetRules.TextRole(text.TextColor3, NIGHT)
+			if role then
+				text.TextColor3 = CarnetRules.InkFor(role, backgroundOf(object))
+			end
+		end
+	elseif object:IsA("UIStroke") then
+		local stroke = object :: UIStroke
+		local color = stroke.Color
+		-- (Les contours de sélection manette sont hors de l'arbre : SelectionImageObject, traité plus haut.)
+		if color == NIGHT.Lantern or color == NIGHT.Gold or color == NIGHT.Glow then
+			stroke.Color = K.Brass
+		elseif color == NIGHT.Wood or color == NIGHT.Snow or color == NIGHT.Frost or color == NIGHT.WoodLight then
+			stroke.Color = K.Leather
+		elseif color == NIGHT.NightDeep or color == NIGHT.Night then
+			stroke.Color = K.LeatherDark
+		elseif color == NIGHT.Pine then
+			stroke.Color = K.ForestInk
+		elseif color == NIGHT.SignalStroke or color == NIGHT.SignalText or color == NIGHT.SignRed then
+			stroke.Color = K.RedInk
+		elseif color == NIGHT.Glacier then
+			stroke.Color = K.BlueInk
+		elseif color == NIGHT.Locked then
+			stroke.Color = K.LockedInk
+		end
+	end
+end
+
+-- Habille `root` et tout ce qui s'y ajoute ensuite (lignes reconstruites, cartes) : une fois par racine.
+function CarnetKit.DressLive(root: Instance)
+	if root:GetAttribute("MET_CarnetLive") then
+		return
+	end
+	root:SetAttribute("MET_CarnetLive", true)
+	dressOne(root)
+	for _, descendant in root:GetDescendants() do
+		dressOne(descendant)
+	end
+	root.DescendantAdded:Connect(function(descendant: Instance)
+		-- Différé : les propriétés posées juste après le parent (Components.label) sont lues à jour.
+		task.defer(function()
+			if descendant.Parent then
+				dressOne(descendant)
+			end
+		end)
+	end)
+end
+
+-- Onglet de fenêtre (étiquette) : actif = cuir au fil crème ; sinon papier clair à l'encre, bord de cuir.
+function CarnetKit.DressTab(label: TextLabel, active: boolean)
+	label.BackgroundColor3 = if active then K.Leather else K.PaperLight
+	label.BackgroundTransparency = 0
+	label.TextColor3 = if active then K.Stitch else K.Ink
+	label.FontFace = F.Hand
+	local edge = label:FindFirstChild("Edge") :: UIStroke?
+	if edge == nil then
+		edge = Components.stroke(label, K.Leather, 2, "Edge")
+	end
+	(edge :: UIStroke).Color = if active then K.BrassDark else K.Leather
 end
 
 -- ===== Écran plein, sans marge (repère de GuiService.TopbarInset), mis à l'échelle =====

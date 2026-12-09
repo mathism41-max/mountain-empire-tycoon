@@ -3804,6 +3804,15 @@ function Strings.PadName(id: string): string
 	if v1Plate then
 		return Strings.V1Name(v1Plate)
 	end
+	-- DEC-092 (relecture QA M2) : morceau des chalets 2 et 3 « Refuge_<n> » / « Lake_<n> » -> « Refuge : murs ».
+	local chalet, piece = string.match(id, "^(%a+)_(%d)$")
+	if chalet == "Refuge" or chalet == "Lake" then
+		local names = (Strings.Chalets.Pieces :: any)[chalet]
+		local name = if names then names[tonumber(piece)] else nil
+		if typeof(name) == "string" then
+			return name
+		end
+	end
 	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId) : nom court qui
 	-- dit l'avantage (« Salon · soirées ») ; repli : nom complet, puis l'identifiant du bloc.
 	local block = string.match(id, "^Summit_(%a%w*)_[AB]$")
@@ -3867,6 +3876,137 @@ Strings.Carnet = deepFreeze({
 	Level = "NIV. {level}",
 	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).
 	BuildLocked = "Construire s'ouvre avec le carnet d'Émile : achète d'abord les boutons au sol.",
+})
+
+-- Chalets 2 et 3 (DEC-092 ; relecture QA M2 et M3 du 2026-12-09) : noms courts des plaques (20 caractères au plus,
+-- jamais de « _ »), onglet « Styles » de Ma station (UI/ChaletStylesView) et refus de la Remote ChaletStyle.
+Strings.Chalets = deepFreeze({
+	Pieces = {
+		Refuge = {
+			"Refuge : fondations",
+			"Refuge : murs",
+			"Refuge : toit",
+			"Refuge : salle",
+			"Refuge : raquettes",
+			"Refuge : chenil",
+			"Refuge : sentier",
+		},
+		Lake = { "Lac : pilotis", "Lac : murs", "Lac : verrière", "Lac : patinoire", "Lac : pêche", "Lac : salon" },
+	},
+	Names = { Refuge = "Refuge de la forêt", Lake = "Chalet du lac gelé" },
+	Tab = "Styles",
+	Sides = { Ext = "Extérieur", Int = "Intérieur" },
+	Empty = "Les styles s'ouvrent quand un chalet a son toit : achète ses morceaux sur les plaques.",
+	Help = "Le premier style est offert. Un autre s'achète une fois, puis se choisit gratuitement.",
+	Chosen = "✔ Choisi",
+	Owned = "Choisir",
+	Free = "Offert",
+	Buy = "Acheter · {price}",
+	Funds = "Il manque {price}",
+	Locked = "🔒 Après : {piece}",
+	Changed = "{chalet} : style « {style} » !",
+	Bought = "{chalet} : style « {style} » acheté !",
+	Errors = {
+		Locked = "Ce chalet n'est pas encore assez construit pour ce style.",
+		Owned = "Ce style est déjà choisi.",
+		Funds = "Pas assez d'argent pour ce style.",
+		TooFar = "Approche-toi du chalet pour changer son style.",
+		NotOwner = "Seul le propriétaire de la vallée peut changer les styles.",
+		Maintenance = "Les styles sont en pause pendant une maintenance. Réessaie dans un moment.",
+		NotLoaded = "Ta station se charge encore. Réessaie dans un instant.",
+		Invalid = "Ce style n'existe pas.",
+		Default = "Impossible de changer ce style pour l'instant.",
+	},
+})
+
+-- Raretés de la collection (DEC-089 à DEC-091, DEC-097 ; docs/ui/RARITY_REVEAL.md). Noms repris de Config/Rarities
+-- (liste du créateur) ; « Shout » : titre crié des raretés Légendaire et plus (capitales accentuées écrites à la main,
+-- string.upper ne les connaît pas). Longueurs : nom 12 caractères au plus, ligne d'éclats 40 au plus.
+Strings.Rarity = deepFreeze({
+	Names = {
+		Common = "Commun",
+		Rare = "Rare",
+		Epic = "Épique",
+		Legendary = "Légendaire",
+		Mythic = "Mythique",
+		Divine = "Divin",
+		Limited = "Limitée",
+	},
+	Shout = {
+		Legendary = "LÉGENDAIRE !",
+		Mythic = "MYTHIQUE !",
+		Divine = "DIVIN !",
+		Limited = "ÉDITION LIMITÉE !",
+	},
+	New = "Nouveau !",
+	Duplicate = "Déjà dans ta collection : +{shards} éclats",
+	Pity = "Garanti !",
+	Skip = "Passer",
+	Continue = "Super !",
+	PlaceNow = "Poser maintenant", -- U10 (ACHATS_SATISFAISANTS §8) : objet de décor obtenu
+	Opening = "Ouverture…",
+})
+
+-- Achats satisfaisants (DEC-095, docs/design/ACHATS_SATISFAISANTS.md §8, docs/ui/ACHATS_SATISFAISANTS_UI.md).
+-- Montants déjà mis en forme par UI/PurchaseJoyRules (« 37,9 M € »). Aucun compte à rebours, aucun « plus que n
+-- achats » (U9). Longueurs : titre de bandeau 40 caractères au plus, ligne 60 au plus.
+Strings.Joy = deepFreeze({
+	Gain = "+{amount}/min",
+	Income = "Recette : {amount}/min", -- U2 : 4 chiffres pendant 2 s
+	Effects = {
+		Patience = "+{value} s de patience",
+		Seats = "+{value} places",
+		Beauty = "+{value} beauté",
+		Arrivals = "+{value} skieurs/min",
+		OfflineMinutes = "+{value} min d'absence payées",
+		Style = "Nouveau style",
+	},
+	Lines = { -- Config/EconomyRenown.EndlessLines
+		WelcomeSign = "Accueil",
+		TBar = "Téléski",
+		Chair = "Télésiège",
+		Counter = "Guichet",
+		Rental = "Location",
+		Cafe = "Café",
+	},
+	LineStar = "★ {stars} · {line} · {gain}",
+	LineStarTitle = "Nouvelle étoile !",
+	NextStar = "Prochaine étoile dans {n} niveaux",
+	NextStarOne = "Prochaine étoile au prochain niveau",
+	LineShare = "{line} : {amount}/min",
+	-- Grands paliers de ligne (§3.3) : un élément de décor ajouté au bâtiment, dans cet ordre.
+	Grand = {
+		"fanions",
+		"guirlande lumineuse",
+		"enseigne sculptée",
+		"drapeaux de la station",
+		"lanternes dorées",
+		"enseigne dorée",
+		"sapin illuminé",
+		"couronne d'Émile",
+	},
+	GrandTitle = "{line} · grand palier {n}",
+	GrandText = "Nouveau décor : {decor}",
+	NextGrand = "Prochain grand palier : {decor} au niveau {level}",
+	BuyAll = "{levels} niveaux · {gain}",
+	BuyAllStars = "{levels} niveaux · {gain} · {stars} ★",
+	RenownTitle = "Palier de renommée : {name}",
+	RenownText = "Clients ×{mult}",
+	Chalets = { "Grand chalet", "Refuge de la forêt", "Chalet du lac gelé" },
+	ChaletPiece = "{chalet} · {count} / {total}",
+	ChaletOpened = "{chalet} ouvre ses portes !",
+	StyleTitle = "Nouveau style !",
+	StyleText = "{owned} / {total} styles",
+	ExceptionTitle = "Grand achat n° {n} !",
+	PartOpened = "Nouveaux niveaux ouverts : partie {part} / {parts}",
+	MilestoneTitle = "{count}e achat !",
+	MilestoneChest = "{chest} offert",
+	Chests = {
+		Pine = "Coffre en pin",
+		Alpine = "Coffre alpin",
+		Summit = "Coffre Sommet",
+		Glow = "Coffre de l'aurore",
+	},
 })
 
 return table.freeze(Strings)

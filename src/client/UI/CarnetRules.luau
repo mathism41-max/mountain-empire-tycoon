@@ -249,4 +249,73 @@ function CarnetRules.DayCard(taken: boolean, current: boolean, ready: boolean, b
 	}
 end
 
+-- ===== Migration « Nuit de chalet » -> carnet (CarnetKit.DressLive, STYLE_CARNET_EMILE §7.1 n° 9 et 10) =====
+
+-- Luminance relative (formule WCAG).
+function CarnetRules.Luminance(color: Color3): number
+	local function channel(c: number): number
+		return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+	end
+	return 0.2126 * channel(color.R) + 0.7152 * channel(color.G) + 0.0722 * channel(color.B)
+end
+
+-- Fond sombre (cuir, encres) : le texte posé dessus prend l'encre claire du même rôle.
+function CarnetRules.IsDark(color: Color3): boolean
+	return CarnetRules.Luminance(color) < 0.18
+end
+
+export type InkRole = "Ink" | "InkSoft" | "GoldInk" | "ForestInk" | "RedInk" | "BlueInk" | "LockedInk"
+
+-- Rôle d'une couleur de texte de l'ancienne charte (UI/Theme.Colors passée en `night`), nil si ce n'en est pas une.
+function CarnetRules.TextRole(color: Color3, night: { [string]: Color3 }): InkRole?
+	if color == night.Snow or color == night.NightDeep or color == night.Night then
+		return "Ink"
+	elseif color == night.Frost then
+		return "InkSoft"
+	elseif color == night.Lantern or color == night.Gold then
+		return "GoldInk"
+	elseif color == night.Pine then
+		return "ForestInk"
+	elseif color == night.SignalText or color == night.SignalStroke or color == night.SignRed then
+		return "RedInk"
+	elseif color == night.Glacier or color == night.Glow then
+		return "BlueInk"
+	elseif color == night.Locked then
+		return "LockedInk"
+	end
+	return nil
+end
+
+-- Encre d'un rôle selon le fond réel : foncée sur le papier, claire sur le cuir ou une encre foncée.
+function CarnetRules.InkFor(role: InkRole, background: Color3?): Color3
+	local dark = background ~= nil and CarnetRules.IsDark(background)
+	local table_ = if dark then CarnetTheme.LightInks else CarnetTheme.Colors
+	return (table_ :: any)[role]
+end
+
+-- Fond de l'ancienne charte -> fond du carnet (nil : pas une couleur de fond de l'ancienne charte).
+function CarnetRules.Background(color: Color3, night: { [string]: Color3 }): Color3?
+	local K = CarnetTheme.Colors
+	if color == night.Night then
+		return K.Paper
+	elseif color == night.NightDeep then
+		return K.PaperLight
+	elseif color == night.Wood or color == night.SignRed then
+		return K.Leather
+	elseif color == night.WoodLight then
+		return K.LeatherLight
+	elseif color == night.Lantern or color == night.Gold or color == night.Glow then
+		return K.Brass
+	elseif color == night.Pine then
+		return K.LevelFillLight
+	elseif color == night.Locked then
+		return K.PaperShade
+	elseif color == night.Glacier then
+		return K.BlueInk
+	elseif color == night.Snow or color == night.Frost then
+		return K.PaperLight
+	end
+	return nil
+end
+
 return table.freeze(CarnetRules)
