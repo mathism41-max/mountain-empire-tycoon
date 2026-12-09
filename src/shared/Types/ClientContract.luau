@@ -475,14 +475,24 @@ local VillageAttributes = table.freeze({
 	RailLocalY = "VillageRailLocalY", -- number : hauteur du rail (studs, repère Origin) mesurée par le serveur
 })
 -- Arbre v2 (DEC-074, lot 1 ; SkillVisualService) : objet visible de chaque compétence acquise, Model posé dans
--- Station/Skills (nom = modèle de l'Art, Config/SkillVisuals). Lecture seule côté client (repère clignotant des petits
--- achats, vue de 2 s des paliers : interface de l'ui-ux).
+-- Station/Skills (nom du Model = "<compétence>_<n° d'objet>_<n° de place>", Config/SkillVisuals ; tag
+-- Config/SkillVisuals.Tag). Lecture seule côté client (repère clignotant des petits achats, vue de 2 s des paliers :
+-- interface de l'ui-ux ; mouvements et lumières : Controllers/SkillVisualController).
 local SkillObjectAttributes = table.freeze({
 	Skill = "SkillId", -- string : compétence (ex. "ACC_03")
-	Model = "SkillModel", -- string : nom du modèle de l'Art attendu (ex. "MET_Skill_ClubMinibus")
+	Model = "SkillModel", -- string : identifiant stable de l'objet (ex. "MET_Skill_ACC03_MinibusClub", jamais renommé)
 	Placeholder = "SkillPlaceholder", -- boolean : blocs provisoires couleur bois (modèle de l'Art absent, DEC-077)
-	Lit = "SkillLit", -- boolean : lumières allumées (lampadaires de piste la nuit, gyrophares pendant l'Heure de pointe)
+	-- boolean (seulement les objets qui s'allument) : Neon allumé (lampadaires la nuit, gyrophares pendant l'Heure de
+	-- pointe) ; AUCUNE PointLight (relecture QA M2).
+	Lit = "SkillLit",
 	AppearAt = "SkillAppearAt", -- number : workspace:GetServerTimeNow() de l'achat (0 = reconstruction : pas d'effet)
+	-- 2026-12-09 (Controllers/SkillVisualController, mouvements côté client, aucun coût serveur) :
+	Motion = "SkillMotion", -- string : Config/SkillVisuals.Motion ("Lever", "Beacon", "Bell", "Cannon", "Vehicle")
+	Vehicle = "SkillVehicle", -- string : véhicule du groupe (Types/Refonte.GroupVehicle) pour Motion "Vehicle"
+	ArriveAt = "SkillArriveAt", -- number : heure serveur où le véhicule est garé (arrivée animée avant ; 0 = garé)
+	Slot = "SkillSlot", -- Vector3 : place du véhicule (mètres, repère local de la vallée ; y = 0)
+	Yaw = "SkillYaw", -- number : cap de la place (radians, repère local de la vallée)
+	PulseAt = "SkillPulseAt", -- number : heure serveur du dernier coup de cloche (Motion "Bell")
 })
 
 -- Contenu V1 (lot V1-2, V1Service) : les étapes posées dans Station/V1 (Model « Plate_<V1PlateId> », et

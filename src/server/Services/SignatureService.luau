@@ -10,6 +10,12 @@
 --   VisitorRules.AddGroup « emprunté »), le levier donne +20 % de capacité aux remontées 60 s (Marcel : 40 s), la
 --   nocturne × 1,20 les arrivées la nuit. Tout passe par des skieurs qui paient.
 -- - États en MÉMOIRE de session (jamais sauvegardés) : rien n'est ajouté au profil (budget DEC-065 inchangé).
+--   Relecture QA du 2026-12-09 : M1, au départ du joueur, cloche, levier et skieurs du car à reprendre sont GARDÉS en
+--   mémoire du serveur par UserId (SignatureRules.CarryUntil, au moins 15 min) puis rendus à son retour (dette :
+--   TakeCarriedDebt, lue par VisitorService) ; m1 rendre ses ❄ arrête l'Heure de pointe mais garde le repos ; m2 la
+--   cloche et le levier suivent la même règle d'ouverture que Tick (VisitorRules.CanRun) ; m4 le car n'arrive que si
+--   la file des groupes peut le recevoir (sinon il attend ; cloche refusée « Busy ») ; m5 aucune session recréée pour
+--   un joueur parti.
 -- - Station fermée : la recharge attend (les instants à venir sont décalés chaque seconde) ; rien n'est perdu.
 -- - « Rendre mes ❄ » retire l'effet en cours (le levier s'arrête) ; un car déjà en route arrive quand même.
 -- - Pas de NightArrivalFactor d'EconomyAlpha (0,6) sur la refonte : la nuit ne change rien sans PIS_SB.
@@ -17,7 +23,9 @@
 -- API publique (serveur) :
 --   SignatureService.Tick(player, info): TickResult   -- appelé par VisitorService chaque seconde (avant les pas)
 --   SignatureService.IsLeverActive(player): boolean   -- Heure de pointe en cours (gyrophares : SkillVisualService)
---   SignatureService.GetRefusals(): { [string]: number }   -- "<geste>:<refus>" -> nombre (diagnostic)
+--   SignatureService.GetRefusals(): { [string]: number }   -- "<geste>:<refus>" -> nombre (diagnostic, MET_Debug)
+--   SignatureService.TakeCarriedDebt(player): number   -- dette du car gardée au départ (une fois, VisitorService)
+--   SignatureService.CarriedCount(): number   -- états gardés pour des joueurs partis (diagnostic)
 -- Remote : SignatureUse. Attributs Player (ClientContract.PlayerAttributes) : LeverEndsAt, LeverReadyAt, LeverBy,
 -- BellReadyAt, BellArrivesAt, BellRegrouping, NightSkiing.
 
@@ -35,7 +43,6 @@ local SignatureRules = require(Shared.Utilities.SignatureRules)
 local DayCycleService = require(script.Parent.DayCycleService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
-local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type LeverState = Refonte.LeverState
@@ -46,6 +53,7 @@ export type TickInfo = {
 	open: boolean, -- station ouverte et simulation en marche
 	maxQueue: number, -- plus longue file de remontée (VisitorRules.LongestLiftQueue)
 	debt: number, -- skieurs du dernier car encore à reprendre (VisitorRules.ArrivalDebt)
+	groupRoom: number?, -- QA m4 : places libres dans la file des groupes (VisitorRules.GroupRoom) ; nil = sans limite
 }
 
 export type TickResult = {
@@ -60,29 +68,87 @@ type Session = {
 	overSince: number?, -- file > AutoQueue depuis (Marcel)
 	lastTick: number, -- os.time() du dernier Tick (décalage station fermée)
 	debt: number, -- dernière dette connue du car (refus de la cloche)
+	open: boolean, -- QA m2 : la simulation tourne (VisitorRules.CanRun, lu au dernier Tick) : même règle que Tick
+	groupRoom: number, -- QA m4 : places libres dans la file des groupes au dernier Tick
 }
+
+-- QA M1 : état d'un joueur parti, gardé en mémoire du SERVEUR (par UserId, jamais sauvegardé) jusqu'à `untilAt`.
+type Carry = { lever: LeverState, bell: BellState, debt: number, untilAt: number }
 
 local PATTR = ClientContract.PlayerAttributes
 local USE_RULE: { [string]: Refonte.SkillRule } = table.freeze({ Bell = "EmileBus", Lever = "RushHour" })
+-- QA M1 : durée minimale de garde après le départ (skieurs du car encore à reprendre).
+local CARRY_KEEP_SECONDS = 900
 
 local SignatureService = {}
 
 local sessions: { [Player]: Session } = {}
+local carried: { [number]: Carry } = {}
 local refusals: { [string]: number } = {}
 
+local function newSession(): Session
+	return {
+		lever = SignatureRules.NewLever(),
+		bell = SignatureRules.NewBell(),
+		overSince = nil,
+		lastTick = os.time(),
+		debt = 0,
+		open = false,
+		groupRoom = math.huge,
+	}
+end
+
+-- QA m5 : jamais de session pour un joueur déjà parti (Tick ou ProfileLoaded tardifs) : l'appelant vérifie
+-- `player.Parent`. Une session neuve reprend l'état gardé au départ (QA M1), sauf la dette, reprise par VisitorService.
 local function sessionOf(player: Player): Session
 	local session = sessions[player]
 	if session == nil then
-		session = {
-			lever = SignatureRules.NewLever(),
-			bell = SignatureRules.NewBell(),
-			overSince = nil,
-			lastTick = os.time(),
-			debt = 0,
-		}
+		session = newSession()
+		local carry = carried[player.UserId]
+		if carry and carry.untilAt > os.time() then
+			session.lever = carry.lever
+			session.bell = carry.bell
+			-- Repris une seule fois : seule la dette reste (TakeCarriedDebt).
+			carried[player.UserId] = {
+				lever = SignatureRules.NewLever(),
+				bell = SignatureRules.NewBell(),
+				debt = carry.debt,
+				untilAt = carry.untilAt,
+			}
+		end
 		sessions[player] = session
 	end
 	return session
+end
+
+local function forget(player: Player)
+	local session = sessions[player]
+	sessions[player] = nil
+	if session == nil then
+		return
+	end
+	local now = os.time()
+	local carry: Carry = {
+		lever = session.lever,
+		bell = session.bell,
+		debt = session.debt,
+		untilAt = SignatureRules.CarryUntil(session.lever, session.bell, now, CARRY_KEEP_SECONDS),
+	}
+	carried[player.UserId] = carry
+end
+
+-- Purge des états gardés expirés (au plus une passe par minute).
+local lastPurge = 0
+local function purgeCarried(now: number)
+	if now - lastPurge < 60 then
+		return
+	end
+	lastPurge = now
+	for userId, carry in carried do
+		if carry.untilAt <= now then
+			carried[userId] = nil
+		end
+	end
 end
 
 local function setIfChanged(player: Player, name: string, value: any)
@@ -102,12 +168,20 @@ end
 
 -- Une seconde de station : recharge suspendue si fermée, car qui arrive, Marcel, bonus du levier, nocturne.
 function SignatureService.Tick(player: Player, info: TickInfo): TickResult
+	local result: TickResult = { liftBonus = 0, nightFactor = 1, busSkiers = 0 }
+	if player.Parent == nil then
+		return result -- QA m5 : joueur parti, aucune session recréée
+	end
 	local now = os.time()
+	purgeCarried(now)
 	local session = sessionOf(player)
 	local elapsed = math.max(0, now - session.lastTick)
 	session.lastTick = now
 	session.debt = if info.debt == info.debt then math.max(0, info.debt) else 0
-	local result: TickResult = { liftBonus = 0, nightFactor = 1, busSkiers = 0 }
+	session.open = info.open
+	session.groupRoom = if info.groupRoom ~= nil and info.groupRoom == info.groupRoom
+		then math.max(0, info.groupRoom)
+		else math.huge
 	if not info.open then
 		-- Station fermée : la recharge attend (rien n'est perdu), Marcel ne surveille pas.
 		session.lever = SignatureRules.HoldLever(session.lever, now, elapsed) or session.lever
@@ -118,7 +192,8 @@ function SignatureService.Tick(player: Player, info: TickInfo): TickResult
 		return result
 	end
 	-- Car d'Émile en route : il arrive même si la compétence a été rendue entre-temps.
-	local skiers, bell = SignatureRules.BellArrival(session.bell, now)
+	-- QA m4 : il n'arrive que si la file des groupes peut recevoir tous ses skieurs (sinon il attend une seconde).
+	local skiers, bell = SignatureRules.BellArrival(session.bell, now, nil, session.groupRoom)
 	session.bell = bell or session.bell
 	result.busSkiers = skiers
 	if ProgressService.HasRule(player, "RushHour") then
@@ -131,9 +206,11 @@ function SignatureService.Tick(player: Player, info: TickInfo): TickResult
 			end
 		end
 		result.liftBonus = SignatureRules.LeverBonus(session.lever, now)
-	elseif SignatureRules.LeverActive(session.lever, now) or session.lever.readyAt > now then
-		-- Compétence rendue : l'effet en cours s'arrête (ARBRE §2.3 bis).
-		session.lever = SignatureRules.NewLever()
+	elseif SignatureRules.LeverActive(session.lever, now) then
+		-- Compétence rendue : l'effet en cours s'arrête (ARBRE §2.3 bis) ; QA m1 : le repos (readyAt) est GARDÉ.
+		session.lever = SignatureRules.StopLever(session.lever, now)
+		session.overSince = nil
+	else
 		session.overSince = nil
 	end
 	local night = DayCycleService.IsNight()
@@ -150,6 +227,27 @@ end
 
 function SignatureService.GetRefusals(): { [string]: number }
 	return table.clone(refusals)
+end
+
+-- QA M1 : skieurs du car d'Émile encore à reprendre, gardés au départ du joueur ; lus UNE fois par VisitorService à la
+-- création de sa simulation (0 ensuite, ou si rien n'est gardé).
+function SignatureService.TakeCarriedDebt(player: Player): number
+	local carry = carried[player.UserId]
+	if carry == nil or carry.untilAt <= os.time() then
+		return 0
+	end
+	local debt = carry.debt
+	carry.debt = 0
+	return if debt == debt and debt > 0 then debt else 0
+end
+
+-- Diagnostic (MET_Debug) : nombre d'états gardés pour des joueurs partis.
+function SignatureService.CarriedCount(): number
+	local count = 0
+	for _ in carried do
+		count += 1
+	end
+	return count
 end
 
 local function onUse(player: Player, useArg: unknown)
@@ -188,10 +286,19 @@ local function onUse(player: Player, useArg: unknown)
 		reply(false, "Locked", nil)
 		return
 	end
-	local open = StationService.IsOpen(player)
+	if player.Parent == nil then
+		return
+	end
+	-- QA m2 : même règle que Tick (la simulation tourne : VisitorRules.CanRun), pas StationService.IsOpen.
 	local session = sessionOf(player)
+	local open = session.open
 	local now = os.time()
 	if use == "Bell" then
+		-- QA m4 : refus clair si la file des groupes ne peut pas recevoir le car (aucune recharge consommée).
+		if open and session.groupRoom < SignatureRules.BusSkiers() then
+			reply(false, "Busy", nil)
+			return
+		end
 		local ok, refusal, state = SignatureRules.RingBell(session.bell, now, open, session.debt)
 		if ok and state then
 			session.bell = state
@@ -222,13 +329,14 @@ function SignatureService.Init() end
 function SignatureService.Start()
 	Net.OnServerEvent(Network.Names.SignatureUse, RefonteRequests.Validators.SignatureUse, onUse)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		if player.Parent == nil then
+			return -- QA m5
+		end
 		local session = sessionOf(player)
 		publish(player, session, os.time())
 		setIfChanged(player, PATTR.NightSkiing, false)
 	end)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		sessions[player] = nil
-	end)
+	Players.PlayerRemoving:Connect(forget)
 end
 
 return SignatureService

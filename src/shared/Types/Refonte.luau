@@ -371,7 +371,7 @@ export type SignatureRulesConfig = {
 		ServeAtOnce: number, -- 2 clients à la fois au café
 		QueueWaitSeconds: number, -- un skieur qui attend plus de 20 s commande au serveur (une fois par visite)
 		QueueSalesPerMinute: number, -- 12 ventes par minute au plus dans les files
-		BaseSharePoints: number, -- chance de commander au serveur dans une file (30 points = queue_wait_share 0,3 de la simulation de l'économie)
+		BaseSharePoints: number, -- part de base de la buvette (comptoir 40 + poêle 5 = 45) ; chance dans une file = base + pastilles Cafe/Terrace + arbre BarShare, bornée à 100 (VisitorRules.TerraceSharePoints)
 	},
 	NightSkiing: { NightArrivals: number }, -- +0,20 d'arrivées pendant la nuit
 }

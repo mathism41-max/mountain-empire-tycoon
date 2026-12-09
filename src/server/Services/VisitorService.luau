@@ -58,6 +58,7 @@
 --   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
 --   VisitorService.ServeTicket(player): number?                 -- refonte B2 : le joueur encaisse le 1er client (CounterService)
 --   VisitorService.GetCounterView(player): CounterView?         -- refonte B2 : file du guichet (attributs du comptoir)
+--   VisitorService.GroupArrived : Signal<(Player, string)>  -- arbre v2 : groupe arrivé (véhicule animé, SkillVisualService)
 -- - Refonte B2 (DEC-042, DEC-046, DEC-047 ; §8 novodecies) : MODE GUICHET (env.counter) pour toutes les stations.
 --   Le client paie au guichet (forfait + location éventuelle, × Fête) : encaissé par le JOUEUR (ServeTicket, crédit
 --   "Customer" immédiat) ou par les employés (débit CrewRules.PostRate, dans le crédit de la seconde). Patience
@@ -90,6 +91,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local AlphaTypes = require(Shared.Types.Alpha)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -99,6 +101,7 @@ local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local VisitorTypes = require(Shared.Types.Visitor)
+local Signal = require(Shared.Utilities.Signal)
 
 local CrewRules = require(Shared.Utilities.CrewRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
@@ -146,6 +149,7 @@ type Sim = {
 	packet: buffer?, -- instantané codé de la seconde en cours (partagé entre les spectateurs)
 	totals: StepReport, -- bilan cumulé depuis la création de l'état (diagnostic MET_Debug)
 	arrivalsShown: number, -- refonte : dernier débit d'arrivées publié (événement « Nouveau : x skieurs/min »)
+	arrivalsBaseShown: number, -- même débit sans la nocturne : seul lui déclenche le message (2026-12-09)
 	leftAt: number, -- refonte : dernier événement « Trop d'attente ! » (au plus 1 par 5 s)
 }
 
@@ -169,6 +173,9 @@ local VISITOR_CONDITIONS: { [string]: boolean } =
 	table.freeze({ Reputation = true, ChocolatesServed = true, SkiersWelcomed = true })
 
 local VisitorService = {}
+
+-- Arbre v2 : groupe arrivé (navette, car du week-end, car d'Émile) : affichage seulement (SkillVisualService).
+VisitorService.GroupArrived = Signal.new() :: Signal.Signal<Player, string>
 
 -- Refonte : prix de la location au niveau du bâtiment (effet « RentalPrice=n » de Upgrades.Rental.levels) + pastilles.
 local function rentalPriceFor(rentalLevel: number, upgradeTotals: { [string]: number }): number
@@ -346,9 +353,20 @@ local function treeEnv(player: Player, env: StationEnv)
 	if ProgressService.HasRule(player, "TerraceService") and env.cafeLevel > 0 then
 		local terrace = EconomyProgression.Tree.SignatureRules.TerraceService
 		env.cafeServeAtOnce = terrace.ServeAtOnce
+		-- Chance de commander (2026-12-09) : base 45 + pastilles de la ligne Cafe/Terrace (buvette la plus ancienne,
+		-- comme CrewService) + arbre BarShare, bornée à 100.
+		local cafeId = UpgradeService.FirstOfKind(player, "Cafe")
+		local cafeLines = if cafeId then UpgradeService.GetLines(player, UpgradeRules.KeyFor(cafeId)) else nil
+		local cafeTarget = UpgradeRules.Target("Cafe")
+		local terraceLine = if cafeTarget then UpgradeRules.Line(cafeTarget, "Terrace") else nil
 		env.queueSales = {
 			waitSeconds = terrace.QueueWaitSeconds,
-			sharePoints = terrace.BaseSharePoints, -- 30 points (simulation de l'économie, queue_wait_share)
+			sharePoints = VisitorRules.TerraceSharePoints(
+				terrace.BaseSharePoints,
+				if cafeLines then cafeLines.Terrace or 0 else 0,
+				if terraceLine then terraceLine.perStep else {},
+				tree.BarShare or 0
+			),
 			priceCents = math.floor(VisitorRules.CafePrice(env.cafeLevel) * (1 + (tree.BarPrice or 0)) + 0.5),
 			maxPerMinute = terrace.QueueSalesPerMinute,
 		}
@@ -492,18 +510,25 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.Attractiveness, math.round((env.attract or 1) * 100) / 100)
 	player:SetAttribute(PATTR.OperatingLifts, if domain then DomainRules.OperatingLifts(domain) else 0)
 	-- Refonte : débit d'arrivées et skieurs présents (affichage seulement).
-	local counter = env.counter
 	-- Arbre v2 : navette comprise (moyenne), × nocturne.
-	local perMinute = if counter and sim.running
-		then math.round(
-			(counter.arrivalsPerMinute + (counter.shuttlePerMinute or 0))
-				* (counter.arrivalFactor or 1)
-				* VisitorRules.VillageArrivalFactor(env)
-				* VisitorRules.StarArrivalFactor(state.stars)
-				* 10
-		) / 10
-		else 0
+	local perMinute = if sim.running then VisitorRules.ArrivalsShown(env, state.stars, true) else 0
+	-- Même débit SANS la nocturne : le message « Nouveau : x skieurs/min » ne suit que les vraies hausses.
+	local baseline = if sim.running then VisitorRules.ArrivalsShown(env, state.stars, false) else 0
 	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
+	-- Garde « earnRate » d'EconomyService (§4 ter) : seuil du joueur à cette seconde, chaque facteur seulement s'il est
+	-- vrai maintenant (Fête en cours, nocturne qui joue, Heure de pointe, car d'Émile acquis).
+	local counter = env.counter
+	EconomyService.SetEarnRateThreshold(
+		player,
+		EconomyRules.EarnRateThresholdCents({
+			level = ProgressService.GetLevel(player) or 1,
+			treeShare = SkillTreeRules.PlayableShare(ProgressService.GetSkills(player)),
+			spendMultiplier = BoostService.GetSpendMultiplier(player),
+			night = counter ~= nil and (counter.arrivalFactor or 1) > 1,
+			rush = SignatureService.IsLeverActive(player),
+			bus = ProgressService.HasRule(player, "EmileBus"),
+		})
+	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- V1-2 : élèves de la dernière minute (affichage des élèves au tapis, Controllers/SchoolController).
 	player:SetAttribute(PATTR.SchoolStudents, if sim.running then VisitorRules.StudentsRecent(state) else 0)
@@ -514,10 +539,12 @@ local function publishAttributes(sim: Sim)
 	end
 	player:SetAttribute(PATTR.LiftWaitTBar, waitTBar)
 	player:SetAttribute(PATTR.LiftWaitChair, waitChair)
-	if perMinute > sim.arrivalsShown and sim.arrivalsShown > 0 then
+	-- Correctif du 2026-12-09 : une hausse qui vient SEULEMENT de la nocturne (nuit qui tombe) n'est pas annoncée.
+	if VisitorRules.ShouldAnnounceArrivals(sim.arrivalsBaseShown, baseline) then
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Arrivals", perMinute = perMinute })
 	end
 	sim.arrivalsShown = perMinute
+	sim.arrivalsBaseShown = baseline
 end
 
 -- Lot 2 : accroche des objectifs du domaine (conditions SlopeCount, SlopeColors, ChairOpen). Aucun objectif de la
@@ -584,7 +611,10 @@ end
 -- ===== Pas de simulation =====
 
 local function resetState(sim: Sim, data: PlayerData)
+	-- QA M1 (2026-12-09) : les skieurs du car d'Émile encore à reprendre survivent à la remise à zéro.
+	local debt = VisitorRules.ArrivalDebt(sim.state)
 	sim.state = VisitorRules.NewState(data.reputation, data.stars)
+	VisitorRules.SetArrivalDebt(sim.state, debt)
 	sim.passes, sim.rentals, sim.cocoas = 0, 0, 0
 	sim.totals = VisitorRules.NewReport()
 end
@@ -633,6 +663,7 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 		open = runnable,
 		maxQueue = VisitorRules.LongestLiftQueue(sim.state),
 		debt = VisitorRules.ArrivalDebt(sim.state),
+		groupRoom = VisitorRules.GroupRoom(sim.state),
 	})
 	applySignature(env, sig)
 	sim.env = env
@@ -709,6 +740,7 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 			player,
 			{ kind = "Group", count = group.count, vehicle = group.vehicle }
 		)
+		VisitorService.GroupArrived:Fire(player, group.vehicle)
 	end
 	if report.counterLeft > 0 and os.clock() - sim.leftAt >= 5 then
 		sim.leftAt = os.clock()
@@ -811,8 +843,11 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		packet = nil,
 		totals = VisitorRules.NewReport(),
 		arrivalsShown = 0,
+		arrivalsBaseShown = 0,
 		leftAt = 0,
 	}
+	-- QA M1 : dette du car d'Émile gardée au départ (quitter et revenir ne l'efface plus).
+	VisitorRules.SetArrivalDebt(sim.state, SignatureService.TakeCarriedDebt(player))
 	sims[player] = sim
 	checkObjectives(player, data)
 	publishAttributes(sim)

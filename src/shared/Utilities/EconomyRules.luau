@@ -470,4 +470,58 @@ function EconomyRules.ParseCompletedList(value: unknown): { [string]: boolean }
 	return done
 end
 
+-- ===== Garde « earnRate » proportionnelle au niveau (correctif du 2026-12-09, joueur niveau 100 : 718 € en < 60 s) =====
+-- Formule de l'économie (docs/design/ARBRE_COMPETENCES_XP.md §4 ter, tools/validation/economy_earnrate_guard_check.py),
+-- en euros par fenêtre de 60 s, N = niveau du joueur :
+--   seuil(N) = max(700 €, 1,25 × [R(N) × A × F × Nu × H + 30 × D(N) × A × F] + 580 €)
+--   R(N) = 60 € × N ; D(N) = 15 € + 0,20 € × N ; 30 = skieurs du car d'Émile ; 580 € = primes d'une même minute.
+-- Chaque facteur ne compte que s'il est vrai pour CE joueur À CET INSTANT (variante conseillée) : A = 1 + 0,45 × part
+-- de l'arbre jouable acquise, F = multiplicateur de dépense en cours (Fête, Coup de feu ; au plus 2), Nu = 1,20 si la
+-- nocturne joue, H = 1,20 pendant l'Heure de pointe, terme du car seulement avec la signature. Calculé par le SERVEUR
+-- (VisitorService, chaque seconde) : le client n'y a aucun accès. Valeurs de l'économie (game-economy-designer)
+-- recopiées ici ; à déplacer dans Config/Economy (Guards) par leur propriétaire si elles doivent changer.
+EconomyRules.EarnRateGuard = table.freeze({
+	FloorCents = 70_000, -- = Economy.Guards.EarnedPerMinuteWarnCents (jamais plus strict qu'avant)
+	PerLevelCents = 6_000, -- R(N) = 60 € × N
+	SpendBaseCents = 1_500, -- D(N) = 15 € + 0,20 € × N
+	SpendPerLevelCents = 20,
+	TreeMaxGain = 0.45, -- A au plus 1,45
+	SpendMax = 2, -- F : Fête, jamais × 3
+	NightFactor = 1.20, -- Nu
+	RushFactor = 1.20, -- H
+	BusSkiers = 30, -- car d'Émile
+	PrimesCents = 58_000, -- toutes les primes en argent dans la même minute
+	Margin = 1.25,
+})
+
+export type EarnRateInput = {
+	level: number, -- niveau du joueur (N)
+	treeShare: number, -- 0..1 : part de l'arbre jouable acquise (A = 1 + TreeMaxGain × part)
+	spendMultiplier: number, -- F en cours (borné à [1, SpendMax])
+	night: boolean, -- nocturne en cours (signature acquise ET nuit)
+	rush: boolean, -- Heure de pointe en cours
+	bus: boolean, -- signature du car d'Émile acquise
+}
+
+local function finiteOr(value: number, fallback: number): number
+	if typeof(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
+		return fallback
+	end
+	return value
+end
+
+-- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous FloorCents, entrées invalides bornées.
+function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
+	local G = EconomyRules.EarnRateGuard
+	local level = math.clamp(math.floor(finiteOr(input.level, 1)), 1, 10_000)
+	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
+	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax)
+	local nu = if input.night == true then G.NightFactor else 1
+	local h = if input.rush == true then G.RushFactor else 1
+	local reference = G.PerLevelCents * level
+	local spend = G.SpendBaseCents + G.SpendPerLevelCents * level
+	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
+	return math.max(G.FloorCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
+end
+
 return table.freeze(EconomyRules)

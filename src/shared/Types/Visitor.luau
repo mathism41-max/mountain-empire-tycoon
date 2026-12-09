@@ -227,7 +227,7 @@ export type StationEnv = {
 -- Arbre v2, SER_SB : ventes du serveur d'Émile dans les files des remontées (café requis).
 export type QueueSalesEnv = {
 	waitSeconds: number, -- attente au-delà de laquelle le skieur commande (20 s), une fois par visite
-	sharePoints: number, -- chance (points) : part de base de la buvette + arbre BarShare, bornée à 100
+	sharePoints: number, -- chance (points) : part de base de la buvette + pastilles Cafe/Terrace + arbre BarShare, bornée à 100
 	priceCents: number, -- prix du café (× BarPrice), AVANT la Fête
 	maxPerMinute: number, -- 12 ventes au plus sur 60 pas
 }
