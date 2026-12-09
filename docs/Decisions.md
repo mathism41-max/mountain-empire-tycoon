@@ -1016,3 +1016,7 @@ Sources : `docs/reports/point-audit-externe-2026-12-09.md` et `point-audit-exter
 - **Pas de quantité limitée.** Les Limited de coffre ne gardent que leur probabilité (1 sur N par objet). Il n'y a ni stock total, ni limite par jour, et la ligne de chance ne disparaît jamais pour cause de stock.
 - La décision du 17:50 UTC sur le « stock limite » et la lecture du Studio de 18:10 sont annulées.
 - **Lecture du Studio** : le numéro de série (n° 1, 2, 3…) reste affiché, sans maximum, puisque la numérotation a été validée à 17:50. Le créateur le dira s'il préfère l'enlever.
+
+### DEC-107 : pack de bienvenue (créateur, 2026-12-09 18:24 UTC)
+- Formule A validée : 20 min de recette de référence en €, 1 objet exclusif garanti, des thermos de vitesse, 99 Robux, sans coffre. Le créateur veut la rendre **plus alléchante en début de jeu**, et le Studio propose une version enrichie.
+- **Règle du Studio** : aucune potion de chance (chocolat) ni aucun boost de chance dans un produit Robux. Roblox range les « luck boosts bought with Robux » dans les objets aléatoires payants.
