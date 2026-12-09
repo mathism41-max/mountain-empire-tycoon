@@ -12,6 +12,11 @@
 -- disparaît : les onglets viennent de la vue, BuildMenuRules.Tabs) ; carte « plan d'Émile » (CardView.plan : n° de page en
 -- cartouche de cuir, papier clair, nom manuscrit) ; carte d'objet de coffre (CardView.rarity : liseré de la couleur de
 -- rareté, toujours avec le mot et les losanges) ; plateau sans onglets (choix d'objet du Décor) : glyphes L1 / R1 cachés.
+-- Vignettes des plans (ui-ux, 2026-12-09, CONSTRUIRE_MODELES §2.3) : la carte « plan d'Émile » montre la page du carnet
+-- (UI/PlanImages, ids de UI/PlanPageRules.Images) en 4:3 sur le papier de la carte ; le texte va dans les bandes
+-- laissées libres par l'Art (haut : « Mon plan », « Gratuit » ou « Plus tard » manuscrit ; bas : le nom) ; page
+-- verrouillée pâlie par l'UI (PlanPageRules.LockedPale) avec cadenas et condition sur le dessin. Image absente ou en
+-- échec : mise en page à icône d'avant (repli).
 
 local Players = game:GetService("Players")
 
@@ -20,6 +25,8 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local PlanImages = require(script.Parent:WaitForChild("PlanImages"))
+local PlanPageRules = require(script.Parent:WaitForChild("PlanPageRules"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -39,6 +46,9 @@ local SHEET_W = 350
 local BANNER_H = 64
 local PILL_H = 40
 local RAISE = 8
+-- Page du carnet sur une carte de plan : 144 × 108 (4:3), 22 px sous le haut de la carte. Bandes libres de l'image :
+-- 17 px en haut (+ 22 de papier) et 20 px en bas (+ 20 de papier) : PlanPageRules.Bands(108).
+local PAGE_W, PAGE_H, PAGE_Y = 144, 108, 22
 
 export type CardState = "Available" | "TooExpensive" | "Built" | "Soon"
 
@@ -51,6 +61,7 @@ export type CardView = {
 	recommended: boolean,
 	isNew: boolean,
 	plan: number?, -- DEC-098 : carte « plan d'Émile » (onglet Modèles) : n° de page en cartouche de cuir, papier clair
+	planId: string?, -- id du plan : vignette de la page du carnet (repli sur l'icône si elle manque)
 	rarity: string?, -- DEC-098 : objet de coffre (choix d'objet du Décor) : liseré de la couleur de rareté en haut
 }
 
@@ -97,6 +108,7 @@ type CardRefs = {
 	ribbon: TextLabel,
 	newDot: TextLabel,
 	planTag: TextLabel,
+	page: ImageLabel,
 	rarityBand: Frame,
 	stroke: UIStroke,
 	scale: UIScale,
@@ -434,6 +446,18 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		ZIndex = 6,
 	}, 18)
 	Components.corner(planTag, 0.3)
+	-- Page du carnet (vignette du plan) : sous les textes de la carte (ZIndex 3 < 4), invisible hors des cartes de plan.
+	local page = make("ImageLabel", {
+		Name = "PlanPage",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, PAGE_Y),
+		Size = UDim2.fromOffset(PAGE_W, PAGE_H),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = "",
+		Visible = false,
+		ZIndex = 3,
+	}, button) :: ImageLabel
 	local rarityBand = make("Frame", {
 		Name = "RarityBand",
 		Position = UDim2.fromOffset(6, 4),
@@ -453,6 +477,7 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		ribbon = ribbon,
 		newDot = newDot,
 		planTag = planTag,
+		page = page,
 		rarityBand = rarityBand,
 		stroke = stroke,
 		scale = scale,
@@ -647,6 +672,12 @@ local function build(playerGui: Instance)
 	end
 	Components.connect(deps.input, "DeviceChanged", refreshBadges)
 	refreshBadges()
+	-- Une vignette en échec : la carte repasse à la mise en page à icône (repli).
+	PlanImages.OnFailed(function()
+		if lastTray and tray.Visible then
+			BuildTray.ShowTray(lastTray)
+		end
+	end)
 end
 
 -- ===== Rendu =====
@@ -687,6 +718,46 @@ local function paintCard(refs: CardRefs, view: CardView?, index: number, selecte
 		elseif state == "Soon" then C.NightDeep
 		else C.Night
 	refs.name.FontFace = if plan ~= nil then CarnetTheme.Fonts.Hand else Theme.Fonts.Bold
+	-- Page du carnet (vignette) ou mise en page à icône (toutes les autres cartes, et repli si l'image manque).
+	local image = if plan ~= nil then PlanImages.Get(view.planId) else nil
+	local look = PlanPageRules.CardLook(state, image)
+	local paged = look.image ~= nil
+	refs.page.Visible = paged
+	refs.page.Image = look.image or ""
+	refs.page.ImageTransparency = look.imageTransparency
+	if paged then
+		refs.button.BackgroundColor3 = K.Paper -- même papier que la page : la vignette s'y fond
+		-- Haut : « Mon plan » / « Gratuit » en pastille, ou « Plus tard » de la main d'Émile (sans pastille).
+		refs.price.Position = UDim2.new(0.5, 0, 0, 14)
+		refs.price.Size = UDim2.fromOffset(112, 24)
+		refs.price.BackgroundTransparency = if look.later then 1 else 0
+		refs.price.FontFace = if look.later then CarnetTheme.Fonts.Hand else Theme.Fonts.Bold
+		if look.later then
+			refs.price.TextColor3 = K.Ink
+		end
+		-- Bas : le nom dans la bande du bas ; milieu (page pâlie seulement) : cadenas et condition sur le dessin.
+		refs.name.Position = UDim2.fromOffset(6, PAGE_Y + PAGE_H - 20)
+		refs.name.Size = UDim2.new(1, -12, 0, 26)
+		refs.icon.Visible = look.later
+		refs.icon.Position = UDim2.new(0.5, 0, 0, 44)
+		refs.icon.Size = UDim2.fromOffset(26, 26)
+		refs.sub.Position = UDim2.fromOffset(8, 72)
+		refs.sub.Size = UDim2.new(1, -16, 0, 36)
+		refs.sub.TextColor3 = K.Ink
+	else
+		refs.price.Position = UDim2.new(0.5, 0, 0, 98)
+		refs.price.Size = UDim2.new(1, -16, 0, 28)
+		refs.price.BackgroundTransparency = 0
+		refs.price.FontFace = Theme.Fonts.Bold
+		refs.name.Position = UDim2.fromOffset(6, 72)
+		refs.name.Size = UDim2.new(1, -12, 0, 24)
+		refs.icon.Visible = true
+		refs.icon.Position = UDim2.new(0.5, 0, 0, 10)
+		refs.icon.Size = UDim2.fromOffset(60, 60)
+		refs.sub.Position = UDim2.fromOffset(4, 127)
+		refs.sub.Size = UDim2.new(1, -8, 0, 20)
+		refs.sub.TextColor3 = C.Frost
+	end
 	refs.stroke.Enabled = selected
 	refs.scale.Scale = if selected then 1.05 else 1
 	local x = 20 + (refs.button.LayoutOrder - 1) * (CARD + CARD_GAP)

@@ -72,6 +72,7 @@ export type Card = {
 	recommended: boolean,
 	isNew: boolean,
 	plan: number?, -- n° du plan d'Émile (carte au style du carnet)
+	planId: string?, -- id du plan : vignette de la page (UI/PlanImages, UI/PlanPageRules.Images), repli si absente
 	rarity: string?,
 }
 
@@ -183,6 +184,7 @@ function BuildMenuRules.ModelCards(models: { ModelInfo }, state: ModelsState): {
 			recommended = false,
 			isNew = unlocked and not current and not seen,
 			plan = model.order,
+			planId = model.id,
 		})
 	end
 	return cards

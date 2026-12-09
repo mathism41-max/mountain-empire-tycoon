@@ -4615,6 +4615,10 @@ Strings.Models = deepFreeze({
 	},
 	Locked = { Later = "Plus tard" },
 	Unlocked = "Nouveau plan d'Émile : {plan}",
+	-- Page « Nouveau plan d'Émile » (UI/PlanUnlockPage, docs/ui/CONSTRUIRE_MODELES.md §2.6) : titre sur le cuir (22
+	-- caractères au plus) et bouton qui ouvre Modèles sur l'aperçu du plan (manette : Triangle, clavier : B).
+	PageTitle = "Nouveau plan d'Émile",
+	See = "Voir",
 })
 
 -- Quartiers de renommée (DEC-098, MODELES_STATION §9 bis ; CARNET_PLANS_EMILE §3.2 et §3.3, accepté) : clés de la
