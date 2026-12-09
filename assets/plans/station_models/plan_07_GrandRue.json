@@ -1,0 +1,2731 @@
+{
+ "id": "GrandRue",
+ "order": 7,
+ "name": "La Grand-Rue",
+ "name_en": "Main Street",
+ "unlock": "Village complet (25 plaques)",
+ "fallback_tier": 5,
+ "style": "lumière",
+ "buildings": {
+  "Rental": "Rental_A",
+  "Groomer": "Groomer_B",
+  "Photo": "Shop_3",
+  "Lockers": "Shop_4",
+  "Wine": "Shop_1",
+  "Sled": "Sled_B",
+  "School": "School_A",
+  "Hotel": "Hotel_B",
+  "AltBar": "AltBar_B",
+  "Treehouse": "Treehouse_A"
+ },
+ "village_sites": {
+  "Station": "B",
+  "Rink": "A",
+  "Resto": "A",
+  "Inn": "B",
+  "Igloo": "B"
+ },
+ "slopes": {
+  "1": "K",
+  "2": "C",
+  "3": "K"
+ },
+ "quarters": [
+  {
+   "tier": 6,
+   "name": "Les Sorbiers",
+   "layout": "row",
+   "center": [
+    96.0,
+    -318.0
+   ],
+   "houses": [
+    {
+     "id": "Q6_1",
+     "x": 76.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q6_B"
+    },
+    {
+     "id": "Q6_2",
+     "x": 76.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q6_A"
+    },
+    {
+     "id": "Q6_3",
+     "x": 89.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q6_B"
+    },
+    {
+     "id": "Q6_4",
+     "x": 89.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q6_A"
+    },
+    {
+     "id": "Q6_5",
+     "x": 102.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q6_B"
+    },
+    {
+     "id": "Q6_6",
+     "x": 102.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q6_A"
+    },
+    {
+     "id": "Q6_7",
+     "x": 115.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q6_B"
+    },
+    {
+     "id": "Q6_8",
+     "x": 115.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q6_A"
+    }
+   ],
+   "lanes": [
+    [
+     70.0,
+     -320.0,
+     122.0,
+     -316.0
+    ]
+   ]
+  },
+  {
+   "tier": 7,
+   "name": "Les Balcons",
+   "layout": "row",
+   "center": [
+    -96.0,
+    -318.0
+   ],
+   "houses": [
+    {
+     "id": "Q7_1",
+     "x": -115.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q7_B"
+    },
+    {
+     "id": "Q7_2",
+     "x": -115.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q7_A"
+    },
+    {
+     "id": "Q7_3",
+     "x": -102.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q7_B"
+    },
+    {
+     "id": "Q7_4",
+     "x": -102.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q7_A"
+    },
+    {
+     "id": "Q7_5",
+     "x": -89.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q7_B"
+    },
+    {
+     "id": "Q7_6",
+     "x": -89.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q7_A"
+    },
+    {
+     "id": "Q7_7",
+     "x": -76.5,
+     "z": -310.7,
+     "rot": 0,
+     "variant": "Q7_B"
+    },
+    {
+     "id": "Q7_8",
+     "x": -76.5,
+     "z": -325.3,
+     "rot": 12,
+     "variant": "Q7_A"
+    }
+   ],
+   "lanes": [
+    [
+     -122.0,
+     -320.0,
+     -70.0,
+     -316.0
+    ]
+   ]
+  },
+  {
+   "tier": 8,
+   "name": "Les Myrtilles",
+   "layout": "row",
+   "center": [
+    -100.0,
+    -393.0
+   ],
+   "houses": [
+    {
+     "id": "Q8_1",
+     "x": -119.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q8_B"
+    },
+    {
+     "id": "Q8_2",
+     "x": -119.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q8_A"
+    },
+    {
+     "id": "Q8_3",
+     "x": -106.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q8_B"
+    },
+    {
+     "id": "Q8_4",
+     "x": -106.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q8_A"
+    },
+    {
+     "id": "Q8_5",
+     "x": -93.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q8_B"
+    },
+    {
+     "id": "Q8_6",
+     "x": -93.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q8_A"
+    },
+    {
+     "id": "Q8_7",
+     "x": -80.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q8_B"
+    },
+    {
+     "id": "Q8_8",
+     "x": -80.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q8_A"
+    }
+   ],
+   "lanes": [
+    [
+     -126.0,
+     -395.0,
+     -74.0,
+     -391.0
+    ]
+   ]
+  },
+  {
+   "tier": 9,
+   "name": "Le Quartier du train",
+   "layout": "row",
+   "center": [
+    0.0,
+    -393.0
+   ],
+   "houses": [
+    {
+     "id": "Q9_1",
+     "x": -19.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q9_B"
+    },
+    {
+     "id": "Q9_2",
+     "x": -19.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q9_A"
+    },
+    {
+     "id": "Q9_3",
+     "x": -6.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q9_B"
+    },
+    {
+     "id": "Q9_4",
+     "x": -6.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q9_A"
+    },
+    {
+     "id": "Q9_5",
+     "x": 6.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q9_B"
+    },
+    {
+     "id": "Q9_6",
+     "x": 6.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q9_A"
+    },
+    {
+     "id": "Q9_7",
+     "x": 19.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q9_B"
+    },
+    {
+     "id": "Q9_8",
+     "x": 19.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q9_A"
+    }
+   ],
+   "lanes": [
+    [
+     -26.0,
+     -395.0,
+     26.0,
+     -391.0
+    ]
+   ]
+  },
+  {
+   "tier": 10,
+   "name": "Le Pré d'Émile",
+   "layout": "row",
+   "center": [
+    100.0,
+    -393.0
+   ],
+   "houses": [
+    {
+     "id": "Q10_1",
+     "x": 80.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q10_B"
+    },
+    {
+     "id": "Q10_2",
+     "x": 80.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q10_A"
+    },
+    {
+     "id": "Q10_3",
+     "x": 93.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q10_B"
+    },
+    {
+     "id": "Q10_4",
+     "x": 93.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q10_A"
+    },
+    {
+     "id": "Q10_5",
+     "x": 106.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q10_B"
+    },
+    {
+     "id": "Q10_6",
+     "x": 106.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q10_A"
+    },
+    {
+     "id": "Q10_7",
+     "x": 119.5,
+     "z": -385.7,
+     "rot": 0,
+     "variant": "Q10_B"
+    },
+    {
+     "id": "Q10_8",
+     "x": 119.5,
+     "z": -400.3,
+     "rot": 12,
+     "variant": "Q10_A"
+    }
+   ],
+   "lanes": [
+    [
+     74.0,
+     -395.0,
+     126.0,
+     -391.0
+    ]
+   ]
+  }
+ ],
+ "slots": [
+  {
+   "id": "Garland_01",
+   "type": "Garland",
+   "x": 20.0,
+   "z": -48.0,
+   "rot": 0,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Bunting1",
+   "a": [
+    16.0,
+    -48.0
+   ],
+   "b": [
+    24.0,
+    -48.0
+   ],
+   "importance": 1,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Bench_01",
+   "type": "Bench",
+   "x": 69.0,
+   "z": -62.0,
+   "rot": 12,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Bench1",
+   "importance": 2,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Deckchair_01",
+   "type": "Deckchair",
+   "x": 73.0,
+   "z": -62.0,
+   "rot": 12,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Deckchair1",
+   "importance": 3,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Flag_01",
+   "type": "Flag",
+   "x": 0.0,
+   "z": -60.0,
+   "rot": 0,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "FlagPole1",
+   "importance": 4,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Lamp_01",
+   "type": "Lamp",
+   "x": 10.0,
+   "z": -40.0,
+   "rot": 0,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Lantern1",
+   "importance": 5,
+   "lieu": "Rental"
+  },
+  {
+   "id": "SmallDecor_01",
+   "type": "SmallDecor",
+   "x": 77.0,
+   "z": -62.0,
+   "rot": 12,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Sled1",
+   "importance": 6,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Fir_01",
+   "type": "Fir",
+   "x": -15.0,
+   "z": -75.0,
+   "rot": 0,
+   "stage": "E0",
+   "host": "reveil",
+   "kit": "Réveil",
+   "reveil": "Fir1",
+   "importance": 7,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_03",
+   "type": "PathLight",
+   "x": -6.99,
+   "z": -170.33,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House11",
+   "kit": "Lieu Village",
+   "importance": 8,
+   "lieu": "Village"
+  },
+  {
+   "id": "Lamp_06",
+   "type": "Lamp",
+   "x": 7.4,
+   "z": -172.2,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Cafe",
+   "kit": "Terrasse",
+   "importance": 9,
+   "lieu": "Village"
+  },
+  {
+   "id": "Bench_02",
+   "type": "Bench",
+   "x": -1.24,
+   "z": -37.94,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Lieu Rental",
+   "importance": 10,
+   "lieu": "Rental"
+  },
+  {
+   "id": "PathLight_01",
+   "type": "PathLight",
+   "x": -12.99,
+   "z": -44.61,
+   "rot": 18,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Lieu Rental",
+   "importance": 11,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Lamp_05",
+   "type": "Lamp",
+   "x": -7.19,
+   "z": -173.51,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_Shop1",
+   "kit": "Lieu Village",
+   "importance": 12,
+   "lieu": "Village"
+  },
+  {
+   "id": "Garland_02",
+   "type": "Garland",
+   "x": 60.0,
+   "z": -78.3,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Heritage_Buvette",
+   "kit": "Terrasse",
+   "a": [
+    56.5,
+    -78.3
+   ],
+   "b": [
+    63.5,
+    -78.3
+   ],
+   "importance": 13,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Bench_04",
+   "type": "Bench",
+   "x": -1.0,
+   "z": -52.6,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Porte",
+   "importance": 14,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Fir_02",
+   "type": "Fir",
+   "x": -6.09,
+   "z": -36.07,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Lieu Rental",
+   "importance": 15,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Snowman_01",
+   "type": "Snowman",
+   "x": -9.72,
+   "z": -52.67,
+   "rot": 12,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Lieu Rental",
+   "importance": 16,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Parasol_01",
+   "type": "Parasol",
+   "x": 50.02,
+   "z": -70.56,
+   "rot": 18,
+   "stage": "E1",
+   "host": "Heritage_Buvette",
+   "kit": "Lieu Cafe",
+   "importance": 17,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Lamp_02",
+   "type": "Lamp",
+   "x": 50.11,
+   "z": -68.54,
+   "rot": 18,
+   "stage": "E1",
+   "host": "Heritage_Buvette",
+   "kit": "Lieu Cafe",
+   "importance": 18,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Fir_03",
+   "type": "Fir",
+   "x": 59.94,
+   "z": -60.0,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Heritage_Buvette",
+   "kit": "Lieu Cafe",
+   "importance": 19,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Lamp_04",
+   "type": "Lamp",
+   "x": 3.0,
+   "z": -51.8,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Porte",
+   "importance": 20,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Arch_01",
+   "type": "Arch",
+   "x": -7.31,
+   "z": -56.26,
+   "rot": 12,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Plan",
+   "importance": 21,
+   "lieu": "Rental"
+  },
+  {
+   "id": "SmallDecor_03",
+   "type": "SmallDecor",
+   "x": -14.2,
+   "z": -53.0,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Rental_A",
+   "kit": "Porte",
+   "importance": 22,
+   "lieu": "Rental"
+  },
+  {
+   "id": "Deckchair_02",
+   "type": "Deckchair",
+   "x": 63.8,
+   "z": -81.8,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Heritage_Buvette",
+   "kit": "Terrasse",
+   "importance": 23,
+   "lieu": "Cafe"
+  },
+  {
+   "id": "Garland_03",
+   "type": "Garland",
+   "x": 8.7,
+   "z": -180.2,
+   "rot": 6,
+   "stage": "E2",
+   "host": "Village_Cafe",
+   "kit": "Terrasse",
+   "a": [
+    8.7,
+    -176.7
+   ],
+   "b": [
+    8.7,
+    -183.7
+   ],
+   "importance": 24,
+   "lieu": "Village"
+  },
+  {
+   "id": "Bench_03",
+   "type": "Bench",
+   "x": 45.2,
+   "z": -20.0,
+   "rot": 12,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Lieu Base",
+   "importance": 25,
+   "lieu": "Base"
+  },
+  {
+   "id": "Lamp_03",
+   "type": "Lamp",
+   "x": 62.05,
+   "z": -8.78,
+   "rot": 6,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Lieu Base",
+   "importance": 26,
+   "lieu": "Base"
+  },
+  {
+   "id": "PathLight_02",
+   "type": "PathLight",
+   "x": 62.59,
+   "z": -6.84,
+   "rot": 6,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Lieu Base",
+   "importance": 27,
+   "lieu": "Base"
+  },
+  {
+   "id": "Garland_06",
+   "type": "Garland",
+   "x": -8.7,
+   "z": -153.8,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House3",
+   "kit": "Allée",
+   "a": [
+    -8.7,
+    -157.3
+   ],
+   "b": [
+    -8.7,
+    -150.3
+   ],
+   "importance": 28,
+   "lieu": "Village"
+  },
+  {
+   "id": "Garland_07",
+   "type": "Garland",
+   "x": 8.7,
+   "z": -153.8,
+   "rot": 6,
+   "stage": "E2",
+   "host": "Village_House4",
+   "kit": "Allée",
+   "a": [
+    8.7,
+    -150.3
+   ],
+   "b": [
+    8.7,
+    -157.3
+   ],
+   "importance": 29,
+   "lieu": "Village"
+  },
+  {
+   "id": "Fir_04",
+   "type": "Fir",
+   "x": 49.16,
+   "z": -21.54,
+   "rot": 12,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Lieu Base",
+   "importance": 30,
+   "lieu": "Base"
+  },
+  {
+   "id": "Garland_10",
+   "type": "Garland",
+   "x": -19.2,
+   "z": -218.0,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RinkA",
+   "kit": "Allée",
+   "a": [
+    -19.2,
+    -221.5
+   ],
+   "b": [
+    -19.2,
+    -214.5
+   ],
+   "importance": 31,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_05",
+   "type": "Bench",
+   "x": -19.75,
+   "z": -173.14,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House11",
+   "kit": "Lieu Village",
+   "importance": 32,
+   "lieu": "Village"
+  },
+  {
+   "id": "SmallDecor_02",
+   "type": "SmallDecor",
+   "x": 54.81,
+   "z": -20.43,
+   "rot": 12,
+   "stage": "E1",
+   "host": "plan",
+   "kit": "Lieu Base",
+   "importance": 33,
+   "lieu": "Base"
+  },
+  {
+   "id": "Bench_12",
+   "type": "Bench",
+   "x": -17.1,
+   "z": -207.6,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RinkA",
+   "kit": "Porte",
+   "importance": 34,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_04",
+   "type": "SmallDecor",
+   "x": 10.8,
+   "z": -200.6,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Shop2",
+   "kit": "Porte",
+   "importance": 35,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_18",
+   "type": "Bench",
+   "x": 20.59,
+   "z": -170.5,
+   "rot": 18,
+   "stage": "E6",
+   "host": "Village_House12",
+   "kit": "Plan",
+   "importance": 36,
+   "lieu": "Village"
+  },
+  {
+   "id": "Lamp_07",
+   "type": "Lamp",
+   "x": -7.4,
+   "z": -197.8,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Shop3",
+   "kit": "Porte",
+   "importance": 37,
+   "lieu": "Village"
+  },
+  {
+   "id": "SmallDecor_05",
+   "type": "SmallDecor",
+   "x": -10.8,
+   "z": -199.0,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Shop3",
+   "kit": "Porte",
+   "importance": 38,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_06",
+   "type": "Fir",
+   "x": -20.6,
+   "z": -177.73,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_Shop1",
+   "kit": "Lieu Village",
+   "importance": 39,
+   "lieu": "Village"
+  },
+  {
+   "id": "Deckchair_06",
+   "type": "Deckchair",
+   "x": -10.2,
+   "z": -237.8,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RestoA",
+   "kit": "Terrasse",
+   "importance": 40,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_02",
+   "type": "BigFir",
+   "x": -22.53,
+   "z": -165.37,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House11",
+   "kit": "Lieu Village",
+   "importance": 41,
+   "lieu": "Village"
+  },
+  {
+   "id": "BigFir_07",
+   "type": "BigFir",
+   "x": 22.51,
+   "z": -177.89,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot2_4",
+   "kit": "Bosquet",
+   "importance": 42,
+   "lieu": "Village"
+  },
+  {
+   "id": "Lamp_15",
+   "type": "Lamp",
+   "x": -17.9,
+   "z": -202.0,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_RinkA",
+   "kit": "Porte",
+   "importance": 43,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_17",
+   "type": "Bench",
+   "x": -24.63,
+   "z": -176.55,
+   "rot": 12,
+   "stage": "E6",
+   "host": "Village_Lot1_4",
+   "kit": "Plan",
+   "importance": 44,
+   "lieu": "Village"
+  },
+  {
+   "id": "PathLight_04",
+   "type": "PathLight",
+   "x": 7.51,
+   "z": -145.29,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_House2",
+   "kit": "Allée",
+   "importance": 45,
+   "lieu": "Village"
+  },
+  {
+   "id": "Parasol_02",
+   "type": "Parasol",
+   "x": 19.9,
+   "z": -198.41,
+   "rot": 12,
+   "stage": "E2",
+   "host": "Village_Shop2",
+   "kit": "Plan",
+   "importance": 46,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_02",
+   "type": "Flag",
+   "x": 22.35,
+   "z": -153.24,
+   "rot": 12,
+   "stage": "E2",
+   "host": "Village_House4",
+   "kit": "Place",
+   "importance": 47,
+   "lieu": "Village"
+  },
+  {
+   "id": "Bench_06",
+   "type": "Bench",
+   "x": -20.5,
+   "z": -149.68,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House3",
+   "kit": "Plan",
+   "importance": 48,
+   "lieu": "Village"
+  },
+  {
+   "id": "Fir_05",
+   "type": "Fir",
+   "x": 19.0,
+   "z": -89.0,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Shop_3",
+   "kit": "Porte",
+   "importance": 49,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_05",
+   "type": "Garland",
+   "x": 8.7,
+   "z": -141.8,
+   "rot": 6,
+   "stage": "E2",
+   "host": "Village_House2",
+   "kit": "Allée",
+   "a": [
+    8.7,
+    -138.3
+   ],
+   "b": [
+    8.7,
+    -145.3
+   ],
+   "importance": 50,
+   "lieu": "Village"
+  },
+  {
+   "id": "Garland_08",
+   "type": "Garland",
+   "x": -8.7,
+   "z": -248.0,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RestoA",
+   "kit": "Terrasse",
+   "a": [
+    -8.7,
+    -251.5
+   ],
+   "b": [
+    -8.7,
+    -244.5
+   ],
+   "importance": 51,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_14",
+   "type": "Garland",
+   "x": -32.0,
+   "z": -170.9,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot1_1",
+   "kit": "Allée",
+   "a": [
+    -35.5,
+    -170.9
+   ],
+   "b": [
+    -28.5,
+    -170.9
+   ],
+   "importance": 52,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_08",
+   "type": "Bench",
+   "x": -23.41,
+   "z": -147.9,
+   "rot": 18,
+   "stage": "E2",
+   "host": "Village_House1",
+   "kit": "Plan",
+   "importance": 53,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_09",
+   "type": "Lamp",
+   "x": -25.41,
+   "z": -192.9,
+   "rot": 0,
+   "stage": "E2",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 54,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_03",
+   "type": "Monument",
+   "x": -31.05,
+   "z": -154.96,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot1_1",
+   "kit": "Place",
+   "importance": 55,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_01",
+   "type": "BigFir",
+   "x": 16.52,
+   "z": -94.42,
+   "rot": 0,
+   "stage": "E1",
+   "host": "Shop_3",
+   "kit": "Bosquet",
+   "importance": 56,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_03",
+   "type": "Deckchair",
+   "x": 9.49,
+   "z": -134.52,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_House2",
+   "kit": "Plan",
+   "importance": 57,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_13",
+   "type": "Bench",
+   "x": -23.88,
+   "z": -247.42,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RestoA",
+   "kit": "Plan",
+   "importance": 58,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_01",
+   "type": "Monument",
+   "x": 16.16,
+   "z": -252.39,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_House6",
+   "kit": "Place",
+   "importance": 59,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_04",
+   "type": "Garland",
+   "x": 0.0,
+   "z": -131.9,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Gate",
+   "kit": "Allée",
+   "a": [
+    -3.5,
+    -131.9
+   ],
+   "b": [
+    3.5,
+    -131.9
+   ],
+   "importance": 60,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_16",
+   "type": "Lamp",
+   "x": 8.55,
+   "z": -256.51,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_House6",
+   "kit": "Allée",
+   "importance": 61,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_04",
+   "type": "Flag",
+   "x": -40.36,
+   "z": -215.69,
+   "rot": 18,
+   "stage": "E4",
+   "host": "Village_RinkA",
+   "kit": "Place",
+   "importance": 62,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_10",
+   "type": "Lamp",
+   "x": -8.37,
+   "z": -126.47,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Gate",
+   "kit": "Allée",
+   "importance": 63,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_08",
+   "type": "Lamp",
+   "x": 7.4,
+   "z": -281.6,
+   "rot": 0,
+   "stage": "E2",
+   "host": "Village_Rescue",
+   "kit": "Porte",
+   "importance": 64,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_19",
+   "type": "Lamp",
+   "x": -7.4,
+   "z": -281.6,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lodge1",
+   "kit": "Porte",
+   "importance": 65,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_19",
+   "type": "Bench",
+   "x": -20.76,
+   "z": -279.65,
+   "rot": 6,
+   "stage": "E6",
+   "host": "Village_Lodge1",
+   "kit": "Plan",
+   "importance": 66,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_21",
+   "type": "Lamp",
+   "x": 20.59,
+   "z": -279.9,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Rescue",
+   "kit": "Allée",
+   "importance": 67,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_03",
+   "type": "Snowman",
+   "x": 127.31,
+   "z": -86.74,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Hotel_B",
+   "kit": "Bosquet",
+   "importance": 68,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_08",
+   "type": "PathLight",
+   "x": 120.77,
+   "z": -108.69,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Hotel_B",
+   "kit": "Allée",
+   "importance": 69,
+   "lieu": ""
+  },
+  {
+   "id": "Parasol_04",
+   "type": "Parasol",
+   "x": -74.68,
+   "z": -63.5,
+   "rot": 0,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Plan",
+   "importance": 70,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_13",
+   "type": "Fir",
+   "x": 22.51,
+   "z": -287.29,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lodge2",
+   "kit": "Bosquet",
+   "importance": 71,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_12",
+   "type": "Fir",
+   "x": -23.48,
+   "z": -287.48,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot3_4",
+   "kit": "Bosquet",
+   "importance": 72,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_09",
+   "type": "Garland",
+   "x": 125.0,
+   "z": -107.1,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Hotel_B",
+   "kit": "Allée",
+   "a": [
+    121.5,
+    -107.1
+   ],
+   "b": [
+    128.5,
+    -107.1
+   ],
+   "importance": 73,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_15",
+   "type": "Fir",
+   "x": 77.32,
+   "z": -169.72,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot2_3",
+   "kit": "Bosquet",
+   "importance": 74,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_11",
+   "type": "PathLight",
+   "x": 78.11,
+   "z": -173.53,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot2_6",
+   "kit": "Allée",
+   "importance": 75,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_22",
+   "type": "Lamp",
+   "x": -78.59,
+   "z": -174.7,
+   "rot": 0,
+   "stage": "E6",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 76,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_11",
+   "type": "Bench",
+   "x": 129.0,
+   "z": -109.2,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Hotel_B",
+   "kit": "Porte",
+   "importance": 77,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_14",
+   "type": "Fir",
+   "x": -81.48,
+   "z": -178.08,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_Lot5_4",
+   "kit": "Bosquet",
+   "importance": 78,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_06",
+   "type": "SmallDecor",
+   "x": -85.8,
+   "z": -62.6,
+   "rot": 0,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Porte",
+   "importance": 79,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_09",
+   "type": "Fir",
+   "x": -78.06,
+   "z": -87.64,
+   "rot": 0,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Bosquet",
+   "importance": 80,
+   "lieu": ""
+  },
+  {
+   "id": "Igloo_01",
+   "type": "Igloo",
+   "x": -87.0,
+   "z": -70.0,
+   "rot": 18,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Bosquet",
+   "importance": 81,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_09",
+   "type": "Bench",
+   "x": -85.4,
+   "z": -79.0,
+   "rot": 6,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Porte",
+   "importance": 82,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_13",
+   "type": "Lamp",
+   "x": 139.4,
+   "z": -108.4,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Hotel_B",
+   "kit": "Porte",
+   "importance": 83,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_07",
+   "type": "PathLight",
+   "x": -7.12,
+   "z": -306.74,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_House7",
+   "kit": "Allée",
+   "importance": 84,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_12",
+   "type": "Lamp",
+   "x": -84.6,
+   "z": -86.2,
+   "rot": 0,
+   "stage": "E3",
+   "host": "School_A",
+   "kit": "Porte",
+   "importance": 85,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_07",
+   "type": "SmallDecor",
+   "x": 22.8,
+   "z": -305.2,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_InnB",
+   "kit": "Porte",
+   "importance": 86,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_04",
+   "type": "BigFir",
+   "x": -11.94,
+   "z": -309.56,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_House7",
+   "kit": "Bosquet",
+   "importance": 87,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_07",
+   "type": "Bench",
+   "x": -103.41,
+   "z": -22.9,
+   "rot": 18,
+   "stage": "E2",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 88,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_05",
+   "type": "Monument",
+   "x": 101.59,
+   "z": -242.9,
+   "rot": 18,
+   "stage": "E8",
+   "host": "plan",
+   "kit": "Place",
+   "importance": 89,
+   "lieu": ""
+  },
+  {
+   "id": "Parasol_05",
+   "type": "Parasol",
+   "x": 26.99,
+   "z": -319.65,
+   "rot": 6,
+   "stage": "E4",
+   "host": "Village_InnB",
+   "kit": "Plan",
+   "importance": 90,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_15",
+   "type": "PathLight",
+   "x": -106.11,
+   "z": -239.07,
+   "rot": 0,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 91,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_07",
+   "type": "Snowman",
+   "x": 103.51,
+   "z": -250.29,
+   "rot": 12,
+   "stage": "E8",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 92,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_22",
+   "type": "Bench",
+   "x": -106.59,
+   "z": -242.1,
+   "rot": 6,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 93,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_29",
+   "type": "Lamp",
+   "x": 105.93,
+   "z": -248.89,
+   "rot": 0,
+   "stage": "E8",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 94,
+   "lieu": ""
+  },
+  {
+   "id": "Parasol_06",
+   "type": "Parasol",
+   "x": -110.4,
+   "z": -214.6,
+   "rot": 0,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Terrasse",
+   "importance": 95,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_23",
+   "type": "Lamp",
+   "x": -110.6,
+   "z": -221.2,
+   "rot": 0,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Terrasse",
+   "importance": 96,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_26",
+   "type": "Bench",
+   "x": 109.05,
+   "z": -241.28,
+   "rot": 6,
+   "stage": "E8",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 97,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_17",
+   "type": "Garland",
+   "x": 111.9,
+   "z": -218.0,
+   "rot": 6,
+   "stage": "E8",
+   "host": "Lake",
+   "kit": "Terrasse",
+   "a": [
+    111.9,
+    -214.5
+   ],
+   "b": [
+    111.9,
+    -221.5
+   ],
+   "importance": 98,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_07",
+   "type": "Deckchair",
+   "x": -111.6,
+   "z": -201.4,
+   "rot": 18,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Terrasse",
+   "importance": 99,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_08",
+   "type": "Deckchair",
+   "x": -111.6,
+   "z": -234.6,
+   "rot": 18,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Terrasse",
+   "importance": 100,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_15",
+   "type": "Garland",
+   "x": -113.5,
+   "z": -218.0,
+   "rot": 18,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Terrasse",
+   "a": [
+    -113.5,
+    -221.5
+   ],
+   "b": [
+    -113.5,
+    -214.5
+   ],
+   "importance": 101,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_09",
+   "type": "SmallDecor",
+   "x": 101.2,
+   "z": -269.6,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Porte",
+   "importance": 102,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_06",
+   "type": "Snowman",
+   "x": -110.63,
+   "z": -243.95,
+   "rot": 12,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 103,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_10",
+   "type": "BigFir",
+   "x": 110.13,
+   "z": -246.97,
+   "rot": 0,
+   "stage": "E8",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 104,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_14",
+   "type": "Lamp",
+   "x": 7.4,
+   "z": -332.0,
+   "rot": 0,
+   "stage": "E4",
+   "host": "Village_InnB",
+   "kit": "Porte",
+   "importance": 105,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_08",
+   "type": "BigFir",
+   "x": -113.95,
+   "z": -239.37,
+   "rot": 0,
+   "stage": "E7",
+   "host": "Refuge",
+   "kit": "Bosquet",
+   "importance": 106,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_10",
+   "type": "SmallDecor",
+   "x": 101.31,
+   "z": -277.77,
+   "rot": 18,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Plan",
+   "importance": 107,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_12",
+   "type": "Garland",
+   "x": 103.7,
+   "z": -282.0,
+   "rot": 6,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Allée",
+   "a": [
+    103.7,
+    -278.5
+   ],
+   "b": [
+    103.7,
+    -285.5
+   ],
+   "importance": 108,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_16",
+   "type": "Bench",
+   "x": 101.6,
+   "z": -286.0,
+   "rot": 6,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Porte",
+   "importance": 109,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_20",
+   "type": "Lamp",
+   "x": 102.4,
+   "z": -293.2,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Porte",
+   "importance": 110,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_22",
+   "type": "Fir",
+   "x": 50.05,
+   "z": -337.78,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Bosquet",
+   "importance": 111,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_09",
+   "type": "Deckchair",
+   "x": 129.4,
+   "z": -199.0,
+   "rot": 6,
+   "stage": "E8",
+   "host": "Lake",
+   "kit": "Terrasse",
+   "importance": 112,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_26",
+   "type": "Lamp",
+   "x": 40.6,
+   "z": -342.6,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Porte",
+   "importance": 113,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_09",
+   "type": "BigFir",
+   "x": 56.04,
+   "z": -336.84,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Bosquet",
+   "importance": 114,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_23",
+   "type": "Bench",
+   "x": 51.0,
+   "z": -341.8,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Porte",
+   "importance": 115,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_13",
+   "type": "Garland",
+   "x": 89.5,
+   "z": -320.2,
+   "rot": 12,
+   "stage": "E6",
+   "host": "Q6",
+   "kit": "Allée",
+   "a": [
+    93.0,
+    -320.2
+   ],
+   "b": [
+    86.0,
+    -320.2
+   ],
+   "importance": 116,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_12",
+   "type": "SmallDecor",
+   "x": 59.4,
+   "z": -341.4,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Porte",
+   "importance": 117,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_18",
+   "type": "Garland",
+   "x": 55.0,
+   "z": -343.9,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Allée",
+   "a": [
+    58.5,
+    -343.9
+   ],
+   "b": [
+    51.5,
+    -343.9
+   ],
+   "importance": 118,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_28",
+   "type": "Lamp",
+   "x": 62.64,
+   "z": -341.2,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Allée",
+   "importance": 119,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_13",
+   "type": "PathLight",
+   "x": 121.7,
+   "z": -284.45,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Village_IglooB",
+   "kit": "Allée",
+   "importance": 120,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_25",
+   "type": "Bench",
+   "x": 64.9,
+   "z": -341.38,
+   "rot": 6,
+   "stage": "E8",
+   "host": "Village_StationB",
+   "kit": "Plan",
+   "importance": 121,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_12",
+   "type": "PathLight",
+   "x": 95.8,
+   "z": -325.0,
+   "rot": 0,
+   "stage": "E6",
+   "host": "Q6",
+   "kit": "Allée",
+   "importance": 122,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_16",
+   "type": "Garland",
+   "x": -102.5,
+   "z": -320.2,
+   "rot": 12,
+   "stage": "E7",
+   "host": "Q7",
+   "kit": "Allée",
+   "a": [
+    -99.0,
+    -320.2
+   ],
+   "b": [
+    -106.0,
+    -320.2
+   ],
+   "importance": 123,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_24",
+   "type": "Lamp",
+   "x": -92.39,
+   "z": -332.04,
+   "rot": 0,
+   "stage": "E7",
+   "host": "Q7",
+   "kit": "Allée",
+   "importance": 124,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_05",
+   "type": "Snowman",
+   "x": 95.59,
+   "z": -332.49,
+   "rot": 12,
+   "stage": "E6",
+   "host": "Q6",
+   "kit": "Bosquet",
+   "importance": 125,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_11",
+   "type": "SmallDecor",
+   "x": -96.41,
+   "z": -332.49,
+   "rot": 12,
+   "stage": "E7",
+   "host": "Q7",
+   "kit": "Plan",
+   "importance": 126,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_16",
+   "type": "Fir",
+   "x": -101.68,
+   "z": -332.96,
+   "rot": 0,
+   "stage": "E7",
+   "host": "Q7",
+   "kit": "Bosquet",
+   "importance": 127,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_13",
+   "type": "SmallDecor",
+   "x": 1.42,
+   "z": -378.57,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q9",
+   "kit": "Plan",
+   "importance": 128,
+   "lieu": ""
+  },
+  {
+   "id": "Parasol_07",
+   "type": "Parasol",
+   "x": -2.62,
+   "z": -378.74,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q9",
+   "kit": "Plan",
+   "importance": 129,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_17",
+   "type": "PathLight",
+   "x": -0.2,
+   "z": -400.0,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q9",
+   "kit": "Allée",
+   "importance": 130,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_08",
+   "type": "Snowman",
+   "x": -98.58,
+   "z": -378.57,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Bosquet",
+   "importance": 131,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_27",
+   "type": "Lamp",
+   "x": 99.39,
+   "z": -378.51,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q10",
+   "kit": "Allée",
+   "importance": 132,
+   "lieu": ""
+  },
+  {
+   "id": "Igloo_04",
+   "type": "Igloo",
+   "x": -3.76,
+   "z": -408.55,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Q9",
+   "kit": "Bosquet",
+   "importance": 133,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_07",
+   "type": "Flag",
+   "x": -102.62,
+   "z": -378.74,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Place",
+   "importance": 134,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_20",
+   "type": "Fir",
+   "x": 2.23,
+   "z": -408.84,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q9",
+   "kit": "Bosquet",
+   "importance": 135,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_24",
+   "type": "Bench",
+   "x": 103.41,
+   "z": -378.91,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q10",
+   "kit": "Plan",
+   "importance": 136,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_19",
+   "type": "Garland",
+   "x": -106.5,
+   "z": -395.2,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Allée",
+   "a": [
+    -103.0,
+    -395.2
+   ],
+   "b": [
+    -110.0,
+    -395.2
+   ],
+   "importance": 137,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_18",
+   "type": "PathLight",
+   "x": 99.8,
+   "z": -400.0,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q10",
+   "kit": "Allée",
+   "importance": 138,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_16",
+   "type": "PathLight",
+   "x": -100.2,
+   "z": -400.0,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Allée",
+   "importance": 139,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_07",
+   "type": "Fir",
+   "x": -174.4,
+   "z": 82.4,
+   "rot": 0,
+   "stage": "E3",
+   "host": "Treehouse_A",
+   "kit": "Porte",
+   "importance": 140,
+   "lieu": ""
+  },
+  {
+   "id": "Igloo_05",
+   "type": "Igloo",
+   "x": 96.24,
+   "z": -408.55,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Q10",
+   "kit": "Bosquet",
+   "importance": 141,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_19",
+   "type": "Fir",
+   "x": -97.77,
+   "z": -408.84,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Bosquet",
+   "importance": 142,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_21",
+   "type": "Fir",
+   "x": 102.23,
+   "z": -408.84,
+   "rot": 0,
+   "stage": "E8",
+   "host": "Q10",
+   "kit": "Bosquet",
+   "importance": 143,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_10",
+   "type": "Bench",
+   "x": -174.8,
+   "z": 94.0,
+   "rot": 18,
+   "stage": "E3",
+   "host": "Treehouse_A",
+   "kit": "Porte",
+   "importance": 144,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_06",
+   "type": "Monument",
+   "x": -105.83,
+   "z": -411.08,
+   "rot": 12,
+   "stage": "E8",
+   "host": "Q8",
+   "kit": "Place",
+   "importance": 145,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_06",
+   "type": "PathLight",
+   "x": -184.25,
+   "z": 83.37,
+   "rot": 0,
+   "stage": "E3",
+   "host": "Treehouse_A",
+   "kit": "Allée",
+   "importance": 146,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_03",
+   "type": "Flag",
+   "x": -188.59,
+   "z": 87.63,
+   "rot": 18,
+   "stage": "E3",
+   "host": "Treehouse_A",
+   "kit": "Place",
+   "importance": 147,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_08",
+   "type": "Fir",
+   "x": -190.1,
+   "z": 92.59,
+   "rot": 0,
+   "stage": "E3",
+   "host": "Treehouse_A",
+   "kit": "Bosquet",
+   "importance": 148,
+   "lieu": ""
+  },
+  {
+   "id": "SmallDecor_08",
+   "type": "SmallDecor",
+   "x": 147.9,
+   "z": 246.59,
+   "rot": 12,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 149,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_17",
+   "type": "Lamp",
+   "x": 150.93,
+   "z": 246.11,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 150,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_05",
+   "type": "BigFir",
+   "x": 146.59,
+   "z": 252.1,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 151,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_09",
+   "type": "PathLight",
+   "x": -175.63,
+   "z": 196.05,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 152,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_15",
+   "type": "Bench",
+   "x": -178.24,
+   "z": 197.65,
+   "rot": 18,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 153,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_10",
+   "type": "Fir",
+   "x": -178.41,
+   "z": 202.1,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 154,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_05",
+   "type": "Deckchair",
+   "x": -157.0,
+   "z": 301.4,
+   "rot": 18,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Terrasse",
+   "importance": 155,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_02",
+   "type": "Monument",
+   "x": -167.06,
+   "z": 297.36,
+   "rot": 12,
+   "stage": "E5",
+   "host": "AltBar_B",
+   "kit": "Place",
+   "importance": 156,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_11",
+   "type": "Lamp",
+   "x": -156.0,
+   "z": 306.8,
+   "rot": 0,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Terrasse",
+   "importance": 157,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_05",
+   "type": "PathLight",
+   "x": -157.56,
+   "z": 307.26,
+   "rot": 0,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Allée",
+   "importance": 158,
+   "lieu": ""
+  },
+  {
+   "id": "Garland_11",
+   "type": "Garland",
+   "x": -158.9,
+   "z": 310.0,
+   "rot": 18,
+   "stage": "E5",
+   "host": "AltBar_B",
+   "kit": "Allée",
+   "a": [
+    -158.9,
+    306.5
+   ],
+   "b": [
+    -158.9,
+    313.5
+   ],
+   "importance": 159,
+   "lieu": ""
+  },
+  {
+   "id": "Parasol_03",
+   "type": "Parasol",
+   "x": -155.8,
+   "z": 313.4,
+   "rot": 0,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Terrasse",
+   "importance": 160,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_05",
+   "type": "Flag",
+   "x": -170.73,
+   "z": 304.81,
+   "rot": 18,
+   "stage": "E5",
+   "host": "AltBar_B",
+   "kit": "Place",
+   "importance": 161,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_10",
+   "type": "PathLight",
+   "x": -157.27,
+   "z": 315.19,
+   "rot": 0,
+   "stage": "E5",
+   "host": "AltBar_B",
+   "kit": "Allée",
+   "importance": 162,
+   "lieu": ""
+  },
+  {
+   "id": "Deckchair_04",
+   "type": "Deckchair",
+   "x": -157.0,
+   "z": 318.6,
+   "rot": 18,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Terrasse",
+   "importance": 163,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_02",
+   "type": "Snowman",
+   "x": -172.37,
+   "z": 308.53,
+   "rot": 18,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Bosquet",
+   "importance": 164,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_11",
+   "type": "Fir",
+   "x": -162.04,
+   "z": 319.81,
+   "rot": 0,
+   "stage": "E5",
+   "host": "AltBar_B",
+   "kit": "Bosquet",
+   "importance": 165,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_03",
+   "type": "BigFir",
+   "x": -173.4,
+   "z": 313.42,
+   "rot": 0,
+   "stage": "E3",
+   "host": "AltBar_B",
+   "kit": "Bosquet",
+   "importance": 166,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_14",
+   "type": "Bench",
+   "x": 147.9,
+   "z": 376.59,
+   "rot": 12,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 167,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_18",
+   "type": "Lamp",
+   "x": 150.93,
+   "z": 376.11,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 168,
+   "lieu": ""
+  },
+  {
+   "id": "BigFir_06",
+   "type": "BigFir",
+   "x": 146.59,
+   "z": 382.1,
+   "rot": 0,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 169,
+   "lieu": ""
+  },
+  {
+   "id": "Flag_06",
+   "type": "Flag",
+   "x": -174.07,
+   "z": 396.11,
+   "rot": 12,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Place",
+   "importance": 170,
+   "lieu": ""
+  },
+  {
+   "id": "Snowman_04",
+   "type": "Snowman",
+   "x": -178.24,
+   "z": 397.65,
+   "rot": 18,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 171,
+   "lieu": ""
+  },
+  {
+   "id": "Igloo_02",
+   "type": "Igloo",
+   "x": -178.41,
+   "z": 402.1,
+   "rot": 18,
+   "stage": "E5",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 172,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_21",
+   "type": "Bench",
+   "x": 24.35,
+   "z": 511.76,
+   "rot": 12,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 173,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_18",
+   "type": "Fir",
+   "x": 19.9,
+   "z": 511.59,
+   "rot": 0,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 174,
+   "lieu": ""
+  },
+  {
+   "id": "PathLight_14",
+   "type": "PathLight",
+   "x": 25.95,
+   "z": 514.37,
+   "rot": 0,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 175,
+   "lieu": ""
+  },
+  {
+   "id": "Bench_20",
+   "type": "Bench",
+   "x": -25.3,
+   "z": 510.6,
+   "rot": 12,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Plan",
+   "importance": 176,
+   "lieu": ""
+  },
+  {
+   "id": "Lamp_25",
+   "type": "Lamp",
+   "x": -22.63,
+   "z": 511.05,
+   "rot": 0,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Allée",
+   "importance": 177,
+   "lieu": ""
+  },
+  {
+   "id": "Igloo_03",
+   "type": "Igloo",
+   "x": 18.59,
+   "z": 517.1,
+   "rot": 18,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 178,
+   "lieu": ""
+  },
+  {
+   "id": "Fir_17",
+   "type": "Fir",
+   "x": -18.05,
+   "z": 514.37,
+   "rot": 0,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Bosquet",
+   "importance": 179,
+   "lieu": ""
+  },
+  {
+   "id": "Monument_04",
+   "type": "Monument",
+   "x": -25.41,
+   "z": 517.1,
+   "rot": 18,
+   "stage": "E7",
+   "host": "plan",
+   "kit": "Place",
+   "importance": 180,
+   "lieu": ""
+  }
+ ]
+}

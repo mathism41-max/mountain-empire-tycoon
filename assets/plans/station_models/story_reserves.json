@@ -1,0 +1,104 @@
+{
+ "units": "m (repère de la vallée)",
+ "note": "seg : (a, b) et demi-largeur ; disc : centre et rayon ; rect : (x0, z0, x1, z1) et marge",
+ "reserves": {
+  "Empreintes du chapitre 2 (ligne)": {
+   "kind": "seg",
+   "geom": [
+    [
+     -170.0,
+     150.0
+    ],
+    [
+     -150.0,
+     230.0
+    ]
+   ],
+   "margin": 4.0
+  },
+  "Empreintes du chapitre 2 (arrêt net, neige lisse)": {
+   "kind": "disc",
+   "geom": [
+    -150.0,
+    230.0
+   ],
+   "margin": 6.0
+  },
+  "Pierre du flocon 1 (lisière, entre les cabanes A et B)": {
+   "kind": "disc",
+   "geom": [
+    -178.0,
+    120.0
+   ],
+   "margin": 4.0
+  },
+  "Pierre du flocon 2 (gare aval du télésiège d'Émile)": {
+   "kind": "disc",
+   "geom": [
+    -143.0,
+    -6.0
+   ],
+   "margin": 4.0
+  },
+  "Pierre du flocon 3 (gare amont, bord du replat du bar)": {
+   "kind": "disc",
+   "geom": [
+    -160.0,
+    327.0
+   ],
+   "margin": 4.0
+  },
+  "Pierre du flocon 4 (pierre d'Émile, replat du sommet)": {
+   "kind": "disc",
+   "geom": [
+    0.0,
+    505.0
+   ],
+   "margin": 4.0
+  },
+  "Pierre du flocon 5 (crête du cirque, hors gabarit)": {
+   "kind": "disc",
+   "geom": [
+    15.0,
+    575.0
+   ],
+   "margin": 4.0
+  },
+  "Pierre du flocon 6 (rocher fendu, bord du massif commun)": {
+   "kind": "disc",
+   "geom": [
+    -40.0,
+    650.0
+   ],
+   "margin": 6.0
+  },
+  "Vieux garage des dameuses (chapitre 7, forêt du 2e couloir)": {
+   "kind": "rect",
+   "geom": [
+    -187.0,
+    39.0,
+    -173.0,
+    51.0
+   ],
+   "margin": 3.0
+  },
+  "Gravures de la lanterne": {
+   "kind": "disc",
+   "geom": [
+    -158.0,
+    -60.0
+   ],
+   "margin": 30.0
+  }
+ },
+ "bottom_sculpt": {
+  "rect": [
+   -150,
+   -422,
+   150,
+   -366
+  ],
+  "height": -22.0,
+  "note": "bas de la vallée, sous la voie ferrée (MODELES_STATION §9 Q1)"
+ }
+}
