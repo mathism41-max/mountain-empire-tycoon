@@ -99,6 +99,7 @@ type RowWidget = {
 	value: TextLabel,
 	help: TextLabel,
 	stroke: UIStroke,
+	mark: TextLabel, -- ▶ laiton devant la ligne choisie (passe anti-IA : plus de carte autour de la ligne)
 	fill: Frame?,
 	prev: TextButton?,
 	next: TextButton?,
@@ -991,17 +992,16 @@ local function setFocus(widget: RowWidget?)
 	end
 	if previous and previous.button.Parent ~= nil then
 		previous.stroke.Enabled = false
-		previous.button.BackgroundColor3 = K.PaperShade
-		previous.button.BackgroundTransparency = 0.45
+		previous.mark.Visible = false
+		previous.label.FontFace = Theme.Fonts.Medium
 		if previous.spec.kind ~= "info" then
 			previous.help.Visible = false
 		end
 	end
 	focused = widget
 	if widget then
-		widget.stroke.Enabled = true
-		widget.button.BackgroundColor3 = K.PaperLight
-		widget.button.BackgroundTransparency = 0
+		widget.mark.Visible = true
+		widget.label.FontFace = Theme.Fonts.Bold
 		widget.help.Visible = true
 	end
 end
@@ -1111,12 +1111,12 @@ local function stepRow(widget: RowWidget, delta: number, wrap: boolean): boolean
 end
 
 local function arrowButton(parent: Instance, text: string, props: { [string]: any }): TextButton
+	-- Flèche dessinée à même le papier (◀ ▶ en laiton foncé), sans pavé autour (passe anti-IA, MENUS_V2 §9).
 	local button = make("TextButton", {
 		Text = text,
 		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Frost,
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.3,
+		TextColor3 = K.GoldInk,
+		BackgroundTransparency = 1,
 		AutoButtonColor = true,
 		Selectable = false, -- la manette sélectionne la ligne entière
 		Size = UDim2.fromOffset(ARROW_W - 8, 48),
@@ -1137,8 +1137,7 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 		LayoutOrder = order,
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = K.PaperShade,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = 1, -- passe anti-IA : pas de carte ; un trait de crayon sépare les lignes
 		Size = UDim2.new(1, -8, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Selectable = interactive,
@@ -1168,6 +1167,16 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 		Size = UDim2.new(1, 0, 0, ROW_H),
 		LayoutOrder = 1,
 	}, button) :: Frame
+	local mark = textLabel(top, {
+		Name = "Mark",
+		Text = "▶",
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = K.GoldInk,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -20, 0.5, 0),
+		Size = UDim2.fromOffset(18, 24),
+		Visible = false,
+	}, SIZES.Small)
 	local label = textLabel(top, {
 		Name = "Label",
 		Text = rowLabel(spec),
@@ -1186,39 +1195,20 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 	local prev: TextButton? = nil
 	local nextButton: TextButton? = nil
 	if interactive then
-		prev = arrowButton(valueArea, "<", { Name = "Prev", Position = UDim2.new(0, 0, 0.5, 0) })
-		nextButton = arrowButton(valueArea, ">", {
+		prev = arrowButton(valueArea, "◀", { Name = "Prev", Position = UDim2.new(0, 0, 0.5, 0) })
+		nextButton = arrowButton(valueArea, "▶", {
 			Name = "Next",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
 		})
-		local isRange = spec.kind == "range"
+		-- Un seul signe par réglage (MENUS_V2 §9) : la valeur écrite, sans jauge en plus.
 		value = textLabel(valueArea, {
 			Name = "Text",
 			FontFace = Theme.Fonts.Bold,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Position = UDim2.fromOffset(ARROW_W, 0),
-			Size = UDim2.new(1, -2 * ARROW_W, if isRange then 0.62 else 1, 0),
+			Size = UDim2.new(1, -2 * ARROW_W, 1, 0),
 		}, SIZES.Body)
-		if isRange then
-			local track = make("Frame", {
-				Name = "Track",
-				BackgroundColor3 = C.NightDeep,
-				BackgroundTransparency = 0,
-				BorderSizePixel = 0,
-				Position = UDim2.new(0, ARROW_W + 6, 0.7, 0),
-				Size = UDim2.new(1, -2 * ARROW_W - 12, 0, 8),
-			}, valueArea) :: Frame
-			corner(track, 4)
-			make("UIStroke", { Color = C.Frost, Thickness = 1, Transparency = 0.5 }, track)
-			fill = make("Frame", {
-				Name = "Fill",
-				BackgroundColor3 = C.Lantern,
-				BorderSizePixel = 0,
-				Size = UDim2.fromScale(0, 1),
-			}, track)
-			corner(fill :: Frame, 4)
-		end
 	else
 		value = textLabel(valueArea, {
 			Name = "Text",
@@ -1241,6 +1231,14 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 		Visible = not interactive, -- lignes d'information : explication toujours visible
 	}, SIZES.Small)
 	make("UIPadding", { PaddingBottom = UDim.new(0, 8) }, help)
+	make("Frame", {
+		Name = "Pencil",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = K.InkSoft,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+	}, button)
 
 	local widget: RowWidget = {
 		spec = spec,
@@ -1249,6 +1247,7 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 		value = value,
 		help = help,
 		stroke = stroke,
+		mark = mark,
 		fill = fill,
 		prev = prev,
 		next = nextButton,
@@ -1723,7 +1722,7 @@ local function build(playerGui: PlayerGui)
 		Text = S.Title,
 		Size = UDim2.new(1, -190, 0, HEADER_H),
 		ZIndex = 2,
-	}, SIZES.Title)
+	}, 44) -- titre énorme (MENUS_V2 §9)
 	MenuKit.Engrave(title) -- titre crème cerné sur la planche du haut (taille de texte préférée gardée)
 	topClose = MenuKit.CloseButton(
 		box,
