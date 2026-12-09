@@ -547,3 +547,37 @@ Collisions : dossier `Colliders`, 1 Parts invisibles (Body) ; aucune MeshPart ne
 - Balustres : jours en forme de vase dessinés par le profil des planches voisines (pas de trou percé dans chaque planche) : lecture fidèle à 10 studs, plus simple que la planche de près.
 - Cadres : photo vierge (aplat sépia), aucune image envoyée.
 - Aucun bâtiment n'a encore d'intérieur visitable : la pose dépend du code (pièces ouvertes) et du Studio Director.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **17 envoyés, 17 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucune image à envoyer. Aucun refus.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitIn_Bed_Double` | 71021779993236 |
+| `MET_KitIn_Nightstand_Lamp` | 92292875455282 |
+| `MET_KitIn_Wardrobe` | 139090360382500 |
+| `MET_KitIn_Skis_Wall` | 78222677864852 |
+| `MET_KitIn_Frame_L` | 133021638628382 |
+| `MET_KitIn_Frame_S` | 108765450787250 |
+| `MET_KitIn_Plant_Pot` | 93749359630397 |
+| `MET_KitIn_Sheepskin` | 134976899369283 |
+| `MET_KitIn_Lantern_Storm` | 108378571513458 |
+| `MET_KitIn_FloorLamp` | 104510468507417 |
+| `MET_KitIn_Railing_Carved_8` | 100291082215445 |
+| `MET_KitIn_Mezzanine_8` | 137666319452361 |
+| `MET_KitIn_Mezzanine_Post` | 86299800401022 |
+| `MET_KitIn_CheeseCellar_Rack` | 121913507145601 |
+| `MET_KitIn_WaxBench` | 92583908893097 |
+| `MET_KitIn_HelmetShelf` | 95656600181567 |
+| `MET_KitIn_BootRack` | 71386823313877 |
+
+`tools/blender/finish_kit_interior_c_studio.luau` non modifié (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu**.
+- Rangement dans `ReplicatedStorage.MET_Assets.KitInterior` (avec le lot précédent). `FinishImport` : **16 tailles dans ± 2 %**, **MeshParts conformes pour les 17**, aucun quart de tour, lien de package coupé, aucune MeshPart sans clé. Écarts d'arrondi : `BootRack` 5,45 au lieu de 5,44, `Mezzanine_Post` 4,76 au lieu de 4,77.
+- **Écart signalé, non corrigé** : `MET_KitIn_Sheepskin` mesure 4,64 x 0,20 x 3,17 au lieu de 4,55 x 0,20 x 3,11 (+2,0 % et +1,9 %) ; `FinishImport` le marque « ÉCART DE TAILLE : à vérifier ». Cause probable : mise à l'échelle sur une hauteur de 0,20 stud arrondie (facteur 3,644 au lieu de 3,571). Pas un quart de tour. L'Art peut renvoyer la hauteur exacte, ou le Lead réduire le modèle de 2 % (`ScaleTo(0.98)`).
+- Finition (`finish_kit_interior_c_studio.luau`, sélection sur les 17) : sortie `[MET] kit intérieurs, suite (lot C) : 17 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **20 SurfaceAppearance**, **13 Parts de collision**, **17 repères**, 0 pièce cachée. Aucune SurfaceAppearance refusée.
+- Contrôle visuel : `docs/reports/import-kit-interior-c-studio-2026-12-09.jpg` (copie des 17 objets en 2 rangs, caméra côté −Z, supprimée après). Rien à l'envers, façades vers la caméra (armoire, lit, étagères) ; la balustrade est masquée par la mezzanine sur cette vue. Une seule capture (qualité d'édition par défaut).
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les 7 scripts du lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS` et `EXTRA` recopiées du script (mêmes valeurs, écriture compacte). Le résultat est le même que le collage du fichier entier.
+- `MET_ImportStaging` vidé, pas de Play, pas de publication.

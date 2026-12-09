@@ -422,3 +422,31 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 - Ressources gratuites (DEC-083) : le Furniture Kit de Kenney n'est pas dans le dépôt et son style (low poly) est trop simple pour la planche 55 ; tout est modélisé.
 - Plaid : carreaux suggérés par 6 bandes sombres (pas de texture écossaise) ; une vraie texture demanderait une image à envoyer.
 - Intérieurs : aucun bâtiment du village n'a encore d'intérieur visitable ; la place de ces meubles dépend du code (pièces à ouvrir) et du Studio Director.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **12 envoyés, 12 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucune image à envoyer. Aucun refus.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitIn_Fireplace_Stone` | 108502436435937 |
+| `MET_KitIn_Stove_Iron` | 123269631586370 |
+| `MET_KitIn_Armchair_Club` | 113820467202041 |
+| `MET_KitIn_Sofa_Plaid` | 118319465630048 |
+| `MET_KitIn_CoffeeTable` | 82492942369520 |
+| `MET_KitIn_Rug_8` | 97269902379912 |
+| `MET_KitIn_Bookcase` | 119312831119812 |
+| `MET_KitIn_TableLong` | 102954269390383 |
+| `MET_KitIn_BenchLong` | 105888077913993 |
+| `MET_KitIn_Chair_Inn` | 103554545629403 |
+| `MET_KitIn_Buffet` | 120981465735886 |
+| `MET_KitIn_Chandelier_Antler` | 96396230658348 |
+
+`tools/blender/finish_kit_interior_studio.luau` non modifié (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu** : aucun bâtiment n'a d'intérieur qui les pose.
+- Dossier `ReplicatedStorage.MET_Assets.KitInterior` créé. `insert_asset` des 12 modèles, puis `FinishImport` : **12 tailles dans ± 2 %**, **MeshParts conformes pour les 12**, facteur 3,570 à 3,573, aucun quart de tour, lien de package coupé, aucune MeshPart sans clé. Seul écart : `Sofa_Plaid` 7,43 au lieu de 7,42 (0,1 %).
+- Finition (`finish_kit_interior_studio.luau`, sélection sur les 12) : sortie `[MET] kit intérieurs : 12 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **15 SurfaceAppearance**, **10 Parts de collision**, **15 repères**, 0 pièce cachée. Aucune SurfaceAppearance refusée ; avertissements « clé inconnue » d'ApplyPalette sur les clés EXTRA, attendus.
+- Contrôle visuel : `docs/reports/import-kit-interior-studio-2026-12-09.jpg` (copie des 12 meubles en 2 rangs, caméra côté −Z, supprimée après). Rien à l'envers, façades vers la caméra (feu de la cheminée, assises du canapé) ; la bibliothèque est masquée par la cheminée sur cette vue. Une seule capture (qualité d'édition par défaut).
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les 7 scripts du lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS` et `EXTRA` recopiées du script (mêmes valeurs, écriture compacte). Le résultat est le même que le collage du fichier entier.
+- `MET_ImportStaging` vidé, pas de Play, pas de publication.

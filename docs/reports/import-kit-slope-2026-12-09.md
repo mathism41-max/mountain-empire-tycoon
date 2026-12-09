@@ -555,3 +555,34 @@ Collisions : dossier `Colliders`, 2 Parts invisibles (Body_1, Body_2) ; aucune M
 - Panneaux directionnels et filets de la planche 115 : déjà dans le dépôt (`MET_Sign_Directions_A`, `MET_Decor_SafetyNet_A`), non refaits.
 - Rives du portique : dents simples (pas de sculpture fine) ; aisseliers droits (courbes sur la planche).
 - Tourniquet : la rotation et le passage des skieurs sont du code (Lead, DEC-078) ; le modèle fournit le groupe `Arms` et l'axe.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **15 envoyés, 15 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucune image à envoyer. Aucun refus.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitSlope_StartGate_A` | 70567824523909 |
+| `MET_KitSlope_StartGate_A_Look2` | 112991577369531 |
+| `MET_KitSlope_StartGate_A_Look1` | 119563054213736 |
+| `MET_KitSlope_Turnstile_A` | 76025931490664 |
+| `MET_KitSlope_Turnstile_A_Look2` | 101664337125258 |
+| `MET_KitSlope_Turnstile_A_Look1` | 84417028545709 |
+| `MET_KitSlope_QueuePost_Red` | 111687512897469 |
+| `MET_KitSlope_QueueRope_8` | 127753497859924 |
+| `MET_KitSlope_QueueRope_4` | 71696667039087 |
+| `MET_KitSlope_BannerArch_A` | 96668950389879 |
+| `MET_KitSlope_BannerPole_A` | 82549577732567 |
+| `MET_KitSlope_SlalomGate_A` | 101037187030357 |
+| `MET_KitSlope_Floodlight_A` | 109235783575100 |
+| `MET_KitSlope_Torch_A` | 81203496157238 |
+| `MET_KitSlope_LampBanner_A` | 107272755762196 |
+
+`tools/blender/finish_kit_slope_studio.luau` non modifié (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu** : rotation du tourniquet et pose sur les pistes = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitSlope` créé. `FinishImport` : **15 tailles dans ± 2 %**, **MeshParts conformes pour les 15**, facteur 3,570 à 3,575, aucun quart de tour, lien de package coupé, aucune MeshPart sans clé. Écarts d'arrondi : `StartGate_A` 22,74 au lieu de 22,75, `Turnstile_A_Look2` 5,29 au lieu de 5,28.
+- Finition (`finish_kit_slope_studio.luau`, sélection sur les 15) : sortie `[MET] kit des pistes (lot D) : 15 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **11 SurfaceAppearance**, **21 Parts de collision**, **40 repères**, 0 pièce cachée. Aucune SurfaceAppearance refusée. Aucune MeshPart `_Void` dans les modèles (la clé magenta de la table EXTRA ne sert pas).
+- Contrôle visuel : `docs/reports/import-kit-slope-studio-2026-12-09.jpg` (copie des 15 objets, petits devant, portiques et arche derrière, caméra côté −Z, supprimée après). Rien à l'envers, toits enneigés en haut, projecteurs et lanternes visibles. Une seule capture (qualité d'édition par défaut).
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les 7 scripts du lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS` et `EXTRA` recopiées du script (mêmes valeurs, écriture compacte). Le résultat est le même que le collage du fichier entier.
+- `MET_ImportStaging` vidé, pas de Play, pas de publication.

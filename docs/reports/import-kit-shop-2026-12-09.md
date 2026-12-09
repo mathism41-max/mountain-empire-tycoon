@@ -458,3 +458,30 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 - Cartes postales : ciel et sommet modélisés (aucune image) ; une vraie illustration demanderait une image à envoyer.
 - Étagères de vitrine : posées pour le mur à vitrine du kit n° 1 ; les vitrines des bâtiments plus anciens (`MET_Village_Shop`, `MET_Village_ShopVitrine_*`) ont leurs propres dimensions : vérifier la place avant de les y mettre.
 - Bocaux : verre `Glass` opaque teinté (pas de transparence posée).
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **12 envoyés, 12 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucune image à envoyer (les SurfaceAppearance reprennent les IDs déjà envoyés de `MAPS`). Aucun refus, aucune limite de débit. Le filtre de texte de Roblox a remplacé la description par des `#` (sans conséquence).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitShop_SkiRack_A` | 72403362864294 |
+| `MET_KitShop_SkiRack_A_Look2` | 80640116860634 |
+| `MET_KitShop_SkiRack_A_Look1` | 108266369772970 |
+| `MET_KitShop_SouvenirRack_A` | 121914551566023 |
+| `MET_KitShop_SouvenirRack_A_Look2` | 139407648433177 |
+| `MET_KitShop_SouvenirRack_A_Look1` | 82702799985706 |
+| `MET_KitShop_PostcardSpinner_A` | 99262877505194 |
+| `MET_KitShop_CheeseShelf_A` | 73412070473040 |
+| `MET_KitShop_BreadShelf_A` | 108731527593616 |
+| `MET_KitShop_CowBells_8` | 71797055267544 |
+| `MET_KitShop_CheeseStall_A` | 76439233202670 |
+| `MET_KitShop_SignOrnate_A` | 99484844825495 |
+
+`tools/blender/finish_kit_shop_studio.luau` non modifié (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu** : aucun code ne pose encore ces objets.
+- Dossier `ReplicatedStorage.MET_Assets.KitShop` créé (il n'existait pas). `insert_asset` des 12 modèles dans `MET_ImportStaging`, puis `FinishImport` : **12 tailles exactes au centième**, **nombre de MeshParts conforme pour les 12**, facteur 3,568 à 3,575, aucun quart de tour, lien de package coupé, aucune MeshPart sans clé.
+- Finition (contenu de `finish_kit_shop_studio.luau`, collé avec la sélection posée sur les 12 modèles) : sortie `[MET] kit étals et vitrines : 12 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **14 SurfaceAppearance**, **9 Parts de collision**, **20 repères**, 1 pièce cachée (`CrestBread` de `SignOrnate_A`). Aucune SurfaceAppearance refusée. ApplyPalette affiche « clé inconnue » pour les clés de la table EXTRA (`Block*`, `Knit*`, `Plush*`, `CardSky`, `Cheese`, `Bread*`, `Brass`, `Honey`, `Jam`, `Chalk`), comme prévu au point 4 : la finition leur pose couleur et matière.
+- Contrôle visuel : `docs/reports/import-kit-shop-studio-2026-12-09.jpg` (copie des 12 objets en 2 rangs sur un plateau de neige provisoire, caméra côté −Z ; copie supprimée après). Rien à l'envers, façades vers la caméra, bois texturé. Une seule capture (qualité d'édition par défaut), pas de paire haute/basse qualité.
+- `MET_ImportStaging` vidé, pas de Play, pas de publication.

@@ -74,3 +74,23 @@ plancher du module tombe exactement sur le haut des murs. Le balcon du module d�
 - Rien n'est ré-importé ; positions non vérifiées en Play.
 - Les fiches régénérées `docs/reports/import-village-shop-2026-12-09.md` et `import-village-resto-2026-12-09.md`
   décrivent les 4 (et 2) modèles des scripts ; seuls `MET_Village_Shop` et `MET_Village_Resto_1` sont à renvoyer.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **2 envoyés, 2 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Un seul envoi par objet ; les autres modèles du village n'ont pas été renvoyés.
+
+| Modèle | Nouvel asset ID | Ancien |
+|---|---|---|
+| `MET_Village_Shop` | 100030792812406 | 112222850776581 |
+| `MET_Village_Resto_1` | 93926757013222 | 99039387663208 |
+
+Scripts de finition non modifiés (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu** : le Play de l'étape 5 (`SetLevelsForDebug`) n'a pas été fait (consigne : pas de Play pour ce lot) ; à faire au prochain jalon.
+- Anciens modèles renommés `ReplicatedStorage.MET_Assets.Village.MET_Village_Shop_Old` et `MET_Village_Resto_1_Old` (gardés dans le même dossier, hors du nom lu par le jeu ; à supprimer après validation).
+- `FinishImport` vers `Village` : `MET_Village_Shop` **24,00 x 23,00 x 20,00, 21 MeshParts sur 21** ; `MET_Village_Resto_1` **40,00 x 27,00 x 32,00, 24 MeshParts sur 24** ; facteur 3,5714, aucun quart de tour, lien de package coupé, aucune MeshPart sans clé.
+- Finition : contenu de `finish_village_shop_studio.luau` (sélection sur `MET_Village_Shop` seul) puis de `finish_village_resto_studio.luau` (sélection sur `MET_Village_Resto_1` seul). Sorties `[MET] boutiques du village : 1 modèle(s) finis` et `[MET] restaurant du village : 1 modèle(s) finis`, sans avertissement de SurfaceAppearance. Boutique : 6 SurfaceAppearance, 2 Parts de collision, 6 repères ; restaurant : 6 SurfaceAppearance, 5 Parts de collision, 9 repères, attribut `Stage` = 1.
+- `Markers.StoreyBase` présent : boutique (0 ; 11 ; 1), restaurant (0 ; 14 ; 6), conformes au tableau. Pièces dont le nom contient « Roof » : 9 pour la boutique (8 du toit + `RoofGarland_Light`), 8 pour le restaurant.
+- Contrôle (copie dans Workspace, supprimée après) : `docs/reports/import-village-niveaux-reimport-studio-2026-12-09.jpg`. De gauche à droite : restaurant avec `MET_KitV_Storey_W24`, restaurant seul, boutique avec `MET_KitV_Storey_W20`, boutique seule. Pour les versions à étage : pièces « Roof » cachées à la main, module posé au repère − 2 studs (pivot du module à y = 9 pour la boutique, 12 pour le restaurant). Rien ne flotte à cette distance (ni neige, ni cheminée, ni guirlande). Une seule capture (qualité d'édition par défaut), pas de paire haute/basse.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les 7 scripts du lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS` et `EXTRA` recopiées du script (mêmes valeurs, écriture compacte). Le résultat est le même que le collage du fichier entier.
+- `MET_ImportStaging` vidé, aucun autre objet du place modifié, pas de publication.

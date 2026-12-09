@@ -108,3 +108,21 @@ Collisions : dossier `Colliders`, 5 Parts invisibles (Plate, Pillar_BL, Pillar_F
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Le branchement dans le jeu est du code (Lead) : tant que `PadModels.PAD_ASSETS` n'est pas changé, les plaques P5 restent affichées.
 - 4 lanternes par plaque : au plus 3 plaques visibles par joueur (`PadRules.MaxShown`) = 12 verres Neon, aucune lumière de plus (une PointLight par plaque comme avant).
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-091)
+Statut : **2 envoyés, 2 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucune image à envoyer. Aucun refus.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Pad_Ornate_Small` | 113257280546048 |
+| `MET_Pad_Ornate_Work` | 86462390496122 |
+
+`tools/blender/finish_pad_ornate_studio.luau` non modifié (aucun ID à coller).
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 340). **Pas vérifié en jeu** : tant que `PadModels.PAD_ASSETS` n'est pas changé (Lead), les plaques P5 restent affichées.
+- Rangement dans `ReplicatedStorage.MET_Assets.Pads` (dossier existant, anciens `MET_Pad_Small` / `MET_Pad_Work` intacts). `FinishImport` : **2 tailles exactes** (7,04 x 3,00 x 7,04 et 9,04 x 3,00 x 9,04), **8 MeshParts sur 8** pour les deux, facteur 3,5714, lien de package coupé.
+- Finition (`finish_pad_ornate_studio.luau`) : sortie `[MET] plaques d'achat sculptées (lot E) : 2 modèle(s) finis`, une ligne par modèle ; **3 SurfaceAppearance, 5 Parts de collision (dalle + 4 piliers), 5 repères** (`Light_1..4`, `Price`) par plaque. Aucune SurfaceAppearance refusée.
+- Contrôle visuel : `docs/reports/import-pad-ornate-studio-2026-12-09.jpg` (copie des 2 plaques, caméra côté −Z, supprimée après). Fronton à l'arrière, 4 lanternes allumées, liseré lumineux visible. Une seule capture (qualité d'édition par défaut).
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les 7 scripts du lot) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS` et `EXTRA` recopiées du script (mêmes valeurs, écriture compacte). Le résultat est le même que le collage du fichier entier.
+- `MET_ImportStaging` vidé, pas de Play, pas de publication.
