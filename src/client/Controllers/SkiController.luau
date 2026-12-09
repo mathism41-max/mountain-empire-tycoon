@@ -12,22 +12,33 @@
 --   Ailleurs (à pied, à l'épaule, menus, construction, dameuse, assis, cinématique) : rien n'est réécrit, le
 --   personnage se déplace comme avant (marche 20, course 32, ×2 du début gardé hors neige, DEC-090).
 -- - Intention (un seul chemin) : Humanoid.MoveDirection lue au début de notre pas, donc après l'écriture des contrôles
---   du personnage de cette image (ControlModule du PlayerModule s'il existe, contrôles du moteur sinon : le place de
---   Play n'a pas de PlayerModule dans PlayerScripts) ; déjà en monde et relative à la caméra ; stick analogique,
---   joystick tactile et clavier. Aucun require du PlayerModule. Écho de notre propre écriture reconnu
---   (SkiRules.ReadIntent / WriteVector) : si les contrôles se taisent, la glisse se relâche au lieu de s'entretenir.
+--   du personnage de cette image (ControlModule du PlayerModule s'il existe, contrôles du moteur sinon) ; déjà en monde
+--   et relative à la caméra ; stick analogique, joystick tactile et clavier. Aucun require du PlayerModule. Écho de
+--   notre propre écriture reconnu (SkiRules.ReadIntent / WriteVector) : si les contrôles se taisent, la glisse se
+--   relâche au lieu de s'entretenir.
 -- - Mode (SkiRules.NextMode) : sur la neige (rayon SkiProbe : piste, Snow ou Glacier) après SnowEnterSeconds -> skis ;
 --   hors neige après SnowLeaveSeconds -> à pied ; montée plus raide que CarryGradeOn, lent -> à l'épaule. En l'air :
 --   ni changement de sol ni accélération de pente.
--- - Scène du don (Remote SkisGift, réussite EN JEU de la mission 2.3 ; MET_Debug "Skis") : dès que le joueur est sur la
---   neige, à pied et hors cinématique, les skis sont plantés à Config/Movement.Skis.PlantedDistanceMeters devant lui
---   (objet LOCAL `Ch02_Skis`, SkiModels.Planted). Tant qu'ils sont plantés, pas de chaussage automatique. Invite
---   « Chausser » à PromptReachMeters : action Interact (Carré / E, contexte Interact activé par UiController) ou
---   bouton tactile (repli provisoire ci-dessous, ou interface de l'ui-ux). Chausser : petit saut, skis aux pieds,
---   signal Worn. Ignorée : après PromptSeconds s ou à PromptLeaveMeters m, les skis disparaissent (signal
---   PromptExpired) et se chausseront tout seuls. La mission est réussie dans tous les cas (le serveur a déjà donné).
+-- - Scène du don (Remote SkisGift, réussite EN JEU de la mission 2.3 ; MET_Debug "Skis") : SkiRules.GiftStep décide.
+--   Dès que le joueur est prêt (sur la neige, à pied, hors cinématique), les skis sont plantés à
+--   Config/Movement.Skis.PlantedDistanceMeters devant lui (objet LOCAL `Ch02_Skis`, SkiModels.Planted ; sol devant lui,
+--   repli : sol sous ses pieds). Pas prêt depuis GiftWaitingSeconds : signal GiftWaiting (une fois). Plantation
+--   impossible pendant GiftWearAfterSeconds de temps prêt : skis chaussés DIRECTEMENT (signal Worn). Tant qu'ils sont
+--   plantés, pas de chaussage automatique (SkiRules.PlantedStep) ; invite « Chausser » à PromptReachMeters : action
+--   Interact (Carré / E, contexte Interact activé par UiController) ou bouton tactile (repli provisoire ci-dessous, ou
+--   interface de l'ui-ux). Chausser : petit saut, skis aux pieds, signal Worn. Ignorée (PromptSeconds s,
+--   PromptLeaveMeters m, ou modèle planté disparu) : les skis disparaissent (signal PromptExpired) et se chausseront
+--   tout seuls. Aucun état bloqué : « à pied forcé » (held) dure au plus GiftWearAfterSeconds + PromptSeconds s de
+--   temps prêt. La mission est réussie dans tous les cas (le serveur a déjà donné).
 -- - Repli provisoire d'invite (tant que l'ui-ux n'a pas branché la sienne par SetExternalPrompt(true)) : BillboardGui
 --   sur les skis plantés, bouton « [touche] Chausser les skis » (toucher ou clic -> Wear).
+-- - Diagnostic (Studio seulement, lisible depuis n'importe quel contexte client, y compris execute_luau dont le
+--   `require` peut renvoyer une COPIE non démarrée du module) : attribut `State` (chaîne, mise à jour au plus toutes
+--   les 0,25 s) sur ce ModuleScript (PlayerScripts.Client.Controllers.SkiController) : pas de rendu exécutés, possession,
+--   contexte, sol, secondes sur la neige, don, skis plantés, invite, mode local / envoyé, dernier échec de plantation.
+--   Attribut `Command` (Studio) : "Wear" (chausser tout de suite), "Gift" (rejouer le don localement), "Reset" (oublier
+--   le don et les skis plantés), "Dump" (imprimer l'état) ; remis à nil après lecture. Journaux `[Skis]` : une ligne par
+--   événement (don, plantation, échec, chaussage direct, invite ignorée), jamais à chaque image.
 --
 -- API (contrat pour l'ui-ux, UI/Strings : Story.Ch02.Skis.*) :
 --   SkiController.IsOwned(): boolean                 -- attribut SkisOwned (serveur)
@@ -37,6 +48,7 @@
 --   SkiController.GetPromptAdornee(): BasePart?      -- pièce des skis plantés (ancrage de l'invite de l'ui-ux)
 --   SkiController.Wear(): boolean                    -- chausse les skis plantés (Interact, bouton tactile)
 --   SkiController.SetExternalPrompt(on: boolean)     -- l'ui-ux affiche sa propre invite : repli masqué
+--   SkiController.GetDebug(): { [string]: any }      -- état interne (diagnostic)
 --   SkiController.GiftStarted : Signal<()>           -- don reçu en jeu (« Tu as reçu les skis d'Émile ! », boîtes A et B)
 --   SkiController.GiftWaiting : Signal<()>           -- don reçu hors de la neige (« Tes skis t'attendent… »)
 --   SkiController.PromptChanged : Signal<(boolean)>  -- invite proposée / retirée
@@ -74,8 +86,13 @@ type SkiMode = SkiRules.SkiMode
 
 local SKIS = Movement.Skis
 local ATTR = ClientContract.PlayerAttributes
+local IS_STUDIO = RunService:IsStudio()
 local RENDER_STEP_NAME = "MET_Skis"
 local DIAGNOSTIC_FRAMES = 30 -- images consécutives avant un avertissement de diagnostic (une seule fois)
+local STUCK_SECONDS = 3 -- sur la neige, à pied, libre, mais toujours « Foot » : avertissement (une seule fois)
+local STATE_ATTRIBUTE = "State" -- diagnostic (Studio) : état interne lisible sur ce ModuleScript
+local COMMAND_ATTRIBUTE = "Command" -- diagnostic (Studio) : "Wear" | "Gift" | "Reset" | "Dump"
+local STATE_INTERVAL = 0.25
 local PROMPT_REACH = World.MetersToStuds(SKIS.PromptReachMeters)
 local PROMPT_LEAVE = World.MetersToStuds(SKIS.PromptLeaveMeters)
 local PLANTED_DISTANCE = World.MetersToStuds(SKIS.PlantedDistanceMeters)
@@ -99,7 +116,7 @@ local glide: SkiRules.GlideState = { speed = 0, headingX = 0, headingZ = -1 }
 local snowSeconds = 0
 local offSnowSeconds = 0
 local lastCap = SKIS.FlatSpeed
-local giftPending = false -- don reçu, skis pas encore plantés (hors neige)
+local gift: SkiRules.GiftState = SkiRules.NewGift(false) -- don reçu, skis pas encore plantés (pending)
 local planted: Model? = nil
 local plantedAt = 0
 local prompt = false
@@ -114,6 +131,22 @@ local syncWarned = false
 local analogMisses = 0
 local analogWarned = false
 local echoWarned = false
+-- Diagnostic de l'état (Studio) : lu par l'attribut State et GetDebug.
+local diag = {
+	steps = 0,
+	errors = 0,
+	context = "?",
+	ground = "?", -- "Green" | … | "OffPiste" | "NoSnow" | "Air"
+	plantFailure = nil :: string?,
+	stuckSeconds = 0,
+	stuckWarned = false,
+	stateWrittenAt = -math.huge,
+	firstErrorLogged = false,
+}
+
+local function log(text: string)
+	print(`[Skis] {text}`)
+end
 
 -- Intention du joueur en monde horizontal (amplitude 0..1), écho de la glisse écarté.
 local function readIntent(humanoid: Humanoid, dt: number): Vector3
@@ -260,8 +293,9 @@ local function buildFallbackPrompt(adornee: BasePart)
 	fallbackGui = gui
 end
 
--- Plante les skis devant le joueur, sur le sol (rayon depuis le haut). Faux si aucun sol trouvé.
-local function plant(root: BasePart, character: Model): boolean
+-- Plante les skis devant le joueur, sur le sol (rayon depuis le haut ; repli : `groundBelow`, le sol sous ses pieds).
+-- Renvoie (réussi, raison de l'échec).
+local function plant(root: BasePart, character: Model, groundBelow: Vector3?): (boolean, string?)
 	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	look = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
 	local spot = root.Position + look * PLANTED_DISTANCE
@@ -270,56 +304,170 @@ local function plant(root: BasePart, character: Model): boolean
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
 	local result = Workspace:Raycast(spot + Vector3.new(0, 6, 0), Vector3.new(0, -20, 0), params)
-	if result == nil then
-		return false
+	local ground = if result then result.Position else groundBelow
+	if ground == nil then
+		return false, "NoGround"
 	end
-	local model = SkiModels.Planted(result.Position, -look, ReplicatedStorage)
+	local ok, created = pcall(SkiModels.Planted, ground, -look, ReplicatedStorage)
+	if not ok then
+		return false, `Model: {created}`
+	end
+	local model = created :: Model
+	local part = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if part == nil then
+		model:Destroy()
+		return false, "NoPart"
+	end
 	model.Parent = Workspace
 	planted = model
 	plantedAt = os.clock()
-	local adornee = promptAdornee()
-	if adornee then
-		buildFallbackPrompt(adornee)
+	buildFallbackPrompt(part)
+	if result == nil then
+		log("sol introuvable devant le joueur : skis plantés à ses pieds")
 	end
-	return true
+	return true, nil
+end
+
+-- Skis aux pieds tout de suite (invite acceptée, plantation impossible, commande de debug) : le don est clos.
+local function wearNow(jump: boolean)
+	removePlanted()
+	gift = SkiRules.NewGift(false)
+	snowSeconds = math.max(snowSeconds, SKIS.SnowEnterSeconds)
+	offSnowSeconds = 0
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if jump and humanoid then
+		humanoid.Jump = true
+	end
+	SkiController.Worn:Fire()
 end
 
 local function onGift()
 	removePlanted()
-	giftPending = true
+	gift = SkiRules.NewGift(true)
+	diag.plantFailure = nil
+	log(`don reçu (possédés : {isOwned()}, sol : {diag.ground}, contexte : {diag.context})`)
 	SkiController.GiftStarted:Fire()
 end
 
--- Avancement de la scène : plantation quand c'est possible, invite à portée, abandon après le délai ou la distance.
-local function stepGift(root: BasePart, character: Model, onFoot: boolean, onSnow: boolean)
-	if giftPending and planted == nil then
-		if onFoot and onSnow and not CinematicController.IsPlaying() then
-			if plant(root, character) then
-				giftPending = false
+-- Avancement de la scène (SkiRules.GiftStep / PlantedStep) : jamais d'état bloqué.
+local function stepGift(root: BasePart, character: Model, onFoot: boolean, onSnow: boolean, below: Vector3?, dt: number)
+	local cinematic = CinematicController.IsPlaying()
+	if gift.pending and planted == nil then
+		local action, nextGift =
+			SkiRules.GiftStep(gift, { onFoot = onFoot, onSnow = onSnow, cinematic = cinematic, dt = dt })
+		gift = nextGift
+		if action == "Plant" then
+			local ok, why = plant(root, character, below)
+			if ok then
+				gift = SkiRules.NewGift(false)
+				diag.plantFailure = nil
+				log(`skis plantés (invite à {SKIS.PromptReachMeters} m, {SKIS.PromptSeconds} s)`)
+			elseif why ~= diag.plantFailure then
+				diag.plantFailure = why
+				warn(`[Skis] plantation impossible ({why}) : chaussage direct après {SKIS.GiftWearAfterSeconds} s`)
 			end
+		elseif action == "Waiting" then
+			log("don reçu hors de la neige (ou pas à pied) : skis en attente")
+			SkiController.GiftWaiting:Fire()
+		elseif action == "WearNow" then
+			warn(`[Skis] skis chaussés directement (plantation impossible : {diag.plantFailure or "?"})`)
+			wearNow(false)
 		end
 		return
 	end
-	local adornee = promptAdornee()
-	if adornee == nil then
+	local model = planted
+	if model == nil then
 		return
 	end
-	local distance = (adornee.Position - root.Position).Magnitude
-	if os.clock() - plantedAt >= SKIS.PromptSeconds or distance >= PROMPT_LEAVE then
+	local adornee = promptAdornee()
+	local verdict = SkiRules.PlantedStep({
+		valid = model.Parent ~= nil and adornee ~= nil,
+		ageSeconds = os.clock() - plantedAt,
+		distance = if adornee then (adornee.Position - root.Position).Magnitude else math.huge,
+		reach = PROMPT_REACH,
+		leave = PROMPT_LEAVE,
+		onFoot = onFoot,
+		cinematic = cinematic,
+	})
+	if verdict == "Expire" then
 		removePlanted()
+		log("invite ignorée (délai, distance ou skis disparus) : chaussage automatique sur la neige")
 		SkiController.PromptExpired:Fire()
 		return
 	end
-	setPrompt(onFoot and distance <= PROMPT_REACH and not CinematicController.IsPlaying())
+	setPrompt(verdict == "Prompt")
+end
+
+-- ===== Diagnostic =====
+
+local function describeGift(): string
+	if planted then
+		return `planted({string.format("%.0f", os.clock() - plantedAt)}s)`
+	elseif gift.pending then
+		return `pending(ready {string.format("%.1f", gift.readySeconds)}s)`
+	end
+	return "none"
+end
+
+local function stateLine(): string
+	return string.format(
+		"steps=%d errors=%d owned=%s ctx=%s ground=%s snow=%.2f off=%.2f gift=%s prompt=%s mode=%s sent=%s plantFail=%s",
+		diag.steps,
+		diag.errors,
+		tostring(isOwned()),
+		diag.context,
+		diag.ground,
+		snowSeconds,
+		offSnowSeconds,
+		describeGift(),
+		tostring(prompt),
+		mode,
+		sentMode,
+		diag.plantFailure or "-"
+	)
+end
+
+local function publishState(force: boolean)
+	if not IS_STUDIO then
+		return
+	end
+	local now = os.clock()
+	if not force and now - diag.stateWrittenAt < STATE_INTERVAL then
+		return
+	end
+	diag.stateWrittenAt = now
+	local line = stateLine()
+	if script:GetAttribute(STATE_ATTRIBUTE) ~= line then
+		script:SetAttribute(STATE_ATTRIBUTE, line)
+	end
+end
+
+-- Sur la neige, à pied, libre, sans scène en cours, mais toujours « Foot » : ne doit pas arriver (une fois).
+local function checkStuck(dt: number, onFoot: boolean, onSnow: boolean, held: boolean)
+	if diag.stuckWarned then
+		return
+	end
+	if onFoot and onSnow and not held and mode == "Foot" then
+		diag.stuckSeconds += dt
+		if diag.stuckSeconds >= STUCK_SECONDS then
+			diag.stuckWarned = true
+			warn(`[Skis] sur la neige depuis {STUCK_SECONDS} s mais toujours à pied : {stateLine()}`)
+		end
+	else
+		diag.stuckSeconds = 0
+	end
 end
 
 -- ===== Glisse =====
 
 local function step(dt: number)
+	diag.steps += 1
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if character == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
+		diag.context = "NoCharacter"
 		setMode("Foot")
 		return
 	end
@@ -327,11 +475,14 @@ local function step(dt: number)
 	local owned = isOwned()
 	if not owned then
 		-- Sans skis : aucun rayon, aucune réécriture du déplacement.
+		diag.context = "NotOwned"
 		setMode("Foot")
 		sendMode(now)
 		return
 	end
-	local onFoot = contextOf(humanoid) == "OnFoot"
+	local context = contextOf(humanoid)
+	diag.context = context
+	local onFoot = context == "OnFoot"
 	local exclude: { Instance } = { character }
 	if planted then
 		table.insert(exclude, planted)
@@ -340,6 +491,7 @@ local function step(dt: number)
 	local grounded = probe.normal ~= nil
 	local surface = SkiRules.Surface(probe.hit)
 	if grounded then
+		diag.ground = if surface.difficulty then surface.difficulty elseif surface.snow then "OffPiste" else "NoSnow"
 		if surface.snow then
 			snowSeconds += dt
 			offSnowSeconds = 0
@@ -348,10 +500,13 @@ local function step(dt: number)
 			snowSeconds = 0
 		end
 		lastCap = SkiRules.MaxSpeed(surface)
+	else
+		diag.ground = "Air"
 	end
+	local onSnow = grounded and surface.snow
 
-	if giftPending or planted then
-		stepGift(root, character, onFoot, grounded and surface.snow)
+	if gift.pending or planted then
+		stepGift(root, character, onFoot, onSnow, probe.position, dt)
 	end
 
 	local move = readIntent(humanoid, dt)
@@ -361,10 +516,11 @@ local function step(dt: number)
 		dirX, dirZ = move.X, move.Z
 	end
 	local previous = mode
+	local held = planted ~= nil or gift.pending
 	local nextMode: SkiMode = SkiRules.NextMode(mode, {
 		owned = owned,
 		onFoot = onFoot,
-		held = planted ~= nil or giftPending,
+		held = held,
 		snowSeconds = snowSeconds,
 		offSnowSeconds = offSnowSeconds,
 		grade = SkiRules.GradeAlong(probe.normal, dirX, dirZ),
@@ -380,6 +536,7 @@ local function step(dt: number)
 	end
 	setMode(nextMode)
 	sendMode(now)
+	checkStuck(dt, onFoot, onSnow, held)
 
 	if mode ~= "Skis" then
 		return
@@ -397,6 +554,47 @@ local function step(dt: number)
 		glide = { speed = math.max(walk, 0), headingX = glide.headingX, headingZ = glide.headingZ }
 	end
 	writeGlide(humanoid, SkiRules.MoveScale(glide.speed, walk))
+end
+
+-- Pas de rendu protégé : la 1re erreur est journalisée en entier (pile), les suivantes au plus toutes les 5 s.
+local function guardedStep(dt: number)
+	local ok, err = xpcall(step, debug.traceback, dt)
+	if not ok then
+		diag.errors += 1
+		if not diag.firstErrorLogged then
+			diag.firstErrorLogged = true
+			lastWarnAt = os.clock()
+			warn(`[Skis] erreur dans le pas de rendu : {err}`)
+		elseif os.clock() - lastWarnAt >= 5 then
+			lastWarnAt = os.clock()
+			warn(`[Skis] erreur dans le pas de rendu ({diag.errors} en tout) : {err}`)
+		end
+	end
+	publishState(false)
+end
+
+-- Commandes de diagnostic (Studio) : attribut Command de ce ModuleScript, remis à nil après lecture.
+local function onCommand()
+	local command = script:GetAttribute(COMMAND_ATTRIBUTE)
+	if command == nil then
+		return
+	end
+	script:SetAttribute(COMMAND_ATTRIBUTE, nil)
+	if command == "Wear" then
+		log("commande Wear : skis chaussés tout de suite")
+		wearNow(false)
+	elseif command == "Gift" then
+		onGift()
+	elseif command == "Reset" then
+		removePlanted()
+		gift = SkiRules.NewGift(false)
+		log("commande Reset : don et skis plantés oubliés")
+	elseif command == "Dump" then
+		log(stateLine())
+	else
+		warn(`[Skis] commande inconnue : {command} (Wear, Gift, Reset, Dump)`)
+	end
+	publishState(true)
 end
 
 -- ===== API =====
@@ -434,23 +632,36 @@ function SkiController.Wear(): boolean
 	if not prompt then
 		return false
 	end
-	removePlanted()
-	snowSeconds = math.max(snowSeconds, SKIS.SnowEnterSeconds)
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if humanoid then
-		humanoid.Jump = true
-	end
-	SkiController.Worn:Fire()
+	wearNow(true)
 	return true
+end
+
+function SkiController.GetDebug(): { [string]: any }
+	return {
+		line = stateLine(),
+		steps = diag.steps,
+		errors = diag.errors,
+		owned = isOwned(),
+		context = diag.context,
+		ground = diag.ground,
+		snowSeconds = snowSeconds,
+		offSnowSeconds = offSnowSeconds,
+		giftPending = gift.pending,
+		giftReadySeconds = gift.readySeconds,
+		planted = planted ~= nil,
+		prompt = prompt,
+		mode = mode,
+		sentMode = sentMode,
+		plantFailure = diag.plantFailure,
+	}
 end
 
 function SkiController.Init() end
 
 function SkiController.Start()
-	Net.OnClientEvent(Network.Names.SkisGift, function()
-		onGift()
-	end)
+	-- Le pas de rendu d'abord : il tourne même si une connexion plus bas échoue.
+	-- Après les contrôles du personnage (Input) et la caméra : notre Humanoid:Move est le dernier de l'image.
+	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Character.Value + 1, guardedStep)
 	player.CharacterAdded:Connect(function()
 		-- Le serveur repart de « à pied » à chaque personnage : même état ici.
 		setMode("Foot")
@@ -461,18 +672,21 @@ function SkiController.Start()
 	end)
 	player:GetAttributeChangedSignal(ATTR.SkisOwned):Connect(function()
 		if not isOwned() then
-			giftPending = false
+			gift = SkiRules.NewGift(false)
 			removePlanted()
 		end
 	end)
-	-- Après les contrôles du personnage (Input) et la caméra : notre Humanoid:Move est le dernier de l'image.
-	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Character.Value + 1, function(dt: number)
-		local ok, err = pcall(step, dt)
-		if not ok and os.clock() - lastWarnAt >= 5 then
-			lastWarnAt = os.clock()
-			warn(`[Skis] {err}`)
-		end
+	if IS_STUDIO then
+		script:GetAttributeChangedSignal(COMMAND_ATTRIBUTE):Connect(onCommand)
+		publishState(true)
+	end
+	-- Les événements tirés avant cette connexion sont mis en file par le moteur et livrés à la connexion.
+	local ok, err = pcall(Net.OnClientEvent, Network.Names.SkisGift, function()
+		onGift()
 	end)
+	if not ok then
+		warn(`[Skis] écoute du don (SkisGift) impossible : {err}`)
+	end
 end
 
 return SkiController

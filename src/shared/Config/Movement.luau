@@ -76,6 +76,9 @@ export type SkisConfig = {
 	PromptSeconds: number, -- invite ignorée : les skis plantés disparaissent après 30 s
 	PromptLeaveMeters: number, -- … ou à 20 m des skis
 	PromptReachMeters: number, -- portée de l'invite « Chausser » (Carré / E / toucher)
+	-- Robustesse de la scène (SkiRules.GiftStep, réglages du Lead) :
+	GiftWaitingSeconds: number, -- don reçu hors de la neige depuis ce temps : signal GiftWaiting (une fois)
+	GiftWearAfterSeconds: number, -- plantation impossible pendant ce temps prêt cumulé : skis chaussés directement
 }
 
 export type SpeedCheckConfig = {
@@ -133,6 +136,8 @@ local Movement: MovementConfig = table.freeze({
 		PromptSeconds = 30,
 		PromptLeaveMeters = 20,
 		PromptReachMeters = 4,
+		GiftWaitingSeconds = 1,
+		GiftWearAfterSeconds = 2,
 	}),
 	SpeedCheck = table.freeze({
 		Enabled = true,
@@ -179,6 +184,12 @@ assert(
 assert(
 	Movement.Skis.BrakeDecel > Movement.Skis.GlideDecel and Movement.Skis.GlideDecel > 0 and Movement.Skis.Drag > 0,
 	"[Config.Movement] skis : freinage > chasse-neige > 0"
+)
+assert(
+	Movement.Skis.GiftWaitingSeconds > 0
+		and Movement.Skis.GiftWearAfterSeconds > 0
+		and Movement.Skis.GiftWearAfterSeconds < Movement.Skis.PromptSeconds,
+	"[Config.Movement] skis : délais de la scène du don > 0 (chaussage direct avant la fin de l'invite)"
 )
 assert(
 	Movement.SpeedCheck.Tolerance >= 1

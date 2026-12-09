@@ -5,7 +5,7 @@
 -- (vitesses de ECONOMIE_BOUTIQUE_V2 §8 ; réglages de sensation proposés par le Lead) et Config/Movement.SpeedCheck.
 -- - Possession (Owns) : mission Config/Movement.Skis.GrantMission ("Ch02M3") réussie dans le profil (story.done), ou
 --   don de debug de la session (Studio). Aucun champ de sauvegarde nouveau (budget DEC-065 : 0 octet).
--- - Sol (Surface) : piste (couleur lue sur le modèle "Slope"), neige hors piste (matériau Snow ou Glacier, terrain ou
+-- - Sol (Surface) : piste (couleur lue sur le modèle de piste "Slope_<id>"), neige hors piste (matériau Snow ou Glacier, terrain ou
 --   Part), ou pas de neige (pavés, bois, intérieurs).
 -- - Plafond (MaxSpeed) : verte / bleue 70, rouge / noire 80, hors piste MaxSpeedOffPiste (55), hors neige le plat (36).
 -- - Glisse (Step) : le stick oriente la glisse (virage borné, plus lent à grande vitesse) ; pousser = viser la vitesse
@@ -15,7 +15,7 @@
 --   reconnu (décalage d'angle alterné) : contrôles muets -> intention nulle, jamais de glisse qui s'entretient seule.
 -- - Mode (NextMode) : "Skis" sur la neige (après SnowEnterSeconds), "Carry" (skis à l'épaule) en montée raide et lente,
 --   "Foot" hors de la neige (après SnowLeaveSeconds), sans skis, hors du contexte « à pied » ou pendant l'invite du
---   premier chaussage. Les skis à l'épaule et à pied se montrent pareil (skis sur l'épaule) ; seule la vitesse change :
+--   premier chaussage (borné : GiftStep / PlantedStep). Les skis à l'épaule et à pied se montrent pareil (skis sur l'épaule) ; seule la vitesse change :
 --   "Carry" = marche 20 / course 32 sans le ×2 du début (§8) ; "Foot" = vitesses à pied habituelles, ×2 du début gardé
 --   (DEC-090).
 -- - Contrôle de vitesse (SpeedVerdict) : déplacement horizontal d'une fenêtre comparé à la plus haute WalkSpeed écrite
@@ -35,7 +35,7 @@ export type Surface = { snow: boolean, difficulty: Difficulty? }
 -- Ce qu'un rayon vers le bas a touché (lu par le client ou le serveur, passé ici sous forme simple).
 export type GroundHit = {
 	material: string?, -- nom d'Enum.Material (ex. "Snow"), nil = rien touché
-	slopeDifficulty: string?, -- attribut Difficulty du modèle "Slope" de la pièce touchée (ruban de piste)
+	slopeDifficulty: string?, -- attribut Difficulty du modèle de piste ("Slope_<id>") de la pièce touchée (ruban de piste)
 }
 
 -- État de la glisse (client). heading : direction horizontale unitaire (x, z) ; speed : studs/s >= 0.
@@ -353,6 +353,76 @@ function SkiRules.NextMode(previous: SkiMode, input: ModeInput): SkiMode
 		return "Carry"
 	end
 	return "Skis"
+end
+
+-- ===== Scène du don (chapitre 2) =====
+-- Garantie : jamais d'état bloqué. Don reçu -> plantation dès que le joueur est prêt (à pied, sur la neige, hors
+-- cinématique) ; si la plantation échoue pendant GiftWearAfterSeconds de temps prêt CUMULÉ -> chaussage direct.
+-- Skis plantés -> invite jusqu'à PromptSeconds s ou PromptLeaveMeters m, puis abandon (chaussage automatique) ; un
+-- modèle planté disparu ou sans pièce est abandonné aussitôt. Le mode reste « à pied » (held) au plus
+-- GiftWearAfterSeconds + PromptSeconds s de temps prêt.
+
+export type GiftState = {
+	pending: boolean, -- don reçu, skis pas encore plantés
+	pendingSeconds: number, -- depuis la réception du don
+	readySeconds: number, -- temps prêt (à pied, neige, hors cinématique) cumulé sans plantation réussie
+	waitingSent: boolean, -- GiftWaiting déjà émis (« Tes skis t'attendent… »)
+}
+
+export type GiftInput = { onFoot: boolean, onSnow: boolean, cinematic: boolean, dt: number }
+
+-- "Plant" : essayer de planter maintenant ; "Waiting" : don reçu hors de la neige (une fois) ; "WearNow" : la
+-- plantation échoue depuis trop longtemps, chausser directement (le don est clos).
+export type GiftAction = "None" | "Plant" | "Waiting" | "WearNow"
+
+export type PlantedInput = {
+	valid: boolean, -- modèle planté toujours dans le monde, avec une pièce d'ancrage
+	ageSeconds: number, -- depuis la plantation
+	distance: number, -- studs entre les skis plantés et le joueur
+	reach: number, -- studs : portée de l'invite
+	leave: number, -- studs : au-delà, les skis disparaissent
+	onFoot: boolean,
+	cinematic: boolean,
+}
+
+export type PlantedVerdict = "Expire" | "Prompt" | "Wait"
+
+function SkiRules.NewGift(pending: boolean): GiftState
+	return { pending = pending, pendingSeconds = 0, readySeconds = 0, waitingSent = false }
+end
+
+function SkiRules.GiftStep(state: GiftState, input: GiftInput): (GiftAction, GiftState)
+	if not state.pending then
+		return "None", state
+	end
+	local dt = if finite(input.dt) then math.clamp(input.dt, 0, 0.25) else 0
+	local nextState = table.clone(state)
+	nextState.pendingSeconds = state.pendingSeconds + dt
+	if input.onFoot and input.onSnow and not input.cinematic then
+		if state.readySeconds >= SKIS.GiftWearAfterSeconds then
+			return "WearNow", SkiRules.NewGift(false)
+		end
+		nextState.readySeconds = state.readySeconds + dt
+		return "Plant", nextState
+	end
+	if not state.waitingSent and nextState.pendingSeconds >= SKIS.GiftWaitingSeconds then
+		nextState.waitingSent = true
+		return "Waiting", nextState
+	end
+	return "None", nextState
+end
+
+function SkiRules.PlantedStep(input: PlantedInput): PlantedVerdict
+	if not input.valid or not finite(input.ageSeconds) or input.ageSeconds >= SKIS.PromptSeconds then
+		return "Expire"
+	end
+	if not finite(input.distance) or input.distance >= input.leave then
+		return "Expire"
+	end
+	if input.onFoot and not input.cinematic and input.distance <= input.reach then
+		return "Prompt"
+	end
+	return "Wait"
 end
 
 -- Schéma de SkisWear (Net, sous pcall) : exactement une chaîne "Foot" | "Skis" | "Carry".
