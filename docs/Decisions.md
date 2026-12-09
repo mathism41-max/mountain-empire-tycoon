@@ -722,3 +722,4 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     5. **Rayon de lumière** visible des joueurs proches dès Légendaire.
     6. **Compteur de garantie** sur le coffre, par exemple « Divine garanti dans 12 coffres ».
     7. **Option « Ouverture rapide »** dans les Paramètres.
+24. Manette du sac : **A** (créateur, 2026-12-09 13:04 UTC, « À avec la possibilité de revoir la décision »). Les places du sac s'utilisent en maintenant L2 et en appuyant sur la croix, et R2 donne la 5e place. Les raccourcis de la croix seule ne changent pas : Ma station, Paramètres, Quêtes, Cadeaux. Le créateur peut revenir sur ce choix après l'avoir essayé : la variante B (la croix seule) est déjà prête et s'active par le réglage `GadgetBagRules.GamepadMode = "Direct"`.
