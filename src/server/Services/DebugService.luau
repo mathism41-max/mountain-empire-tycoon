@@ -69,7 +69,10 @@
 --   D:Invoke("Paint", id, c1, c2, c3, cible?)      -> couleurs (0..8) d'un bâtiment ou du téléski, par la VRAIE Remote
 --                                                    BuildPaint (Net.DebugDispatch : débit, validation, handler)
 --   D:Invoke("Groomer", cible?)                    -> passage en cours (phase, avancement, tronçons, accélérateur,
---                                                    avatar ancré), dernier passage (raison, durée mesurée), neige
+--                                                    avatar ancré), dernier passage (raison, durée mesurée), neige ;
+--                                                    DEC-085 : machine (vitesse, sortie, régulateur, enchaînement),
+--                                                    pistes de la session (leg / legs), groomLoss (§8.1 : recette
+--                                                    perdue pendant un damage, fenêtre fermée 60 s après la reprise)
 --   D:Invoke("GroomerStart", cible?)               -> « Damer la piste » par la VRAIE Remote GroomerStart
 --   D:Invoke("GroomerHold", secondes, cible?)      -> accélérateur maintenu n s par la VRAIE Remote GroomerDrive
 --                                                    (une intention toutes les 0,2 s, puis relâché)
@@ -1636,6 +1639,8 @@ local function groomerReply(player: Player, dispatched: boolean?, why: string?):
 	reply.snow = table.clone(snow)
 	reply.snowMean = SnowRules.Mean(snow)
 	reply.currentObjective = player:GetAttribute(ATTR.CurrentObjective)
+	-- DEC-085 (spec §8.1) : recette perdue pendant les damages (dernière fenêtre : loss, share d'un cycle, lost).
+	reply.groomLoss = VisitorService.GetGroomLoss(player)
 	return reply
 end
 

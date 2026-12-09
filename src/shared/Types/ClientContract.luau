@@ -62,6 +62,11 @@ local PlayerAttributes = table.freeze({
 	GroomerNextColor = "GroomerNextColor", -- string : couleur de cette piste ("Green" | "Blue" | "Red" | "Black"), "" = aucune
 	GroomerSlope = "GroomerSlope", -- number : piste du passage EN COURS (GroomerService), 0 à pied
 	GroomerColor = "GroomerColor", -- string : couleur de la piste du passage en cours, "" à pied
+	-- DEC-085 (dameuse améliorable, GroomerService) : posés au départ de la session, remis à false / 0 à pied.
+	GroomerCruiseReady = "GroomerCruiseReady", -- boolean : régulateur disponible pour cette session (Confort 1)
+	GroomerCruise = "GroomerCruise", -- boolean : régulateur ENGAGÉ (voyant vert « Régulateur » de l'écran de conduite)
+	GroomerLeg = "GroomerLeg", -- number : piste en cours dans la session (« Piste 2 / 5 »), 0 à pied
+	GroomerLegs = "GroomerLegs", -- number : pistes prévues dans la session (1 sans enchaînement), 0 à pied
 	-- Vestiges d'Émile et histoire (schéma v7, GDD v1.4 §11). Posés au chargement AVANT DataState = "Loaded", puis à
 	-- chaque changement. Lecture par l'interface seulement (aucune autorité).
 	Heritage = "Heritage", -- string : « Id=Ruin|Repaired|Cleared » dans l'ordre de Config/Heritage (HeritageRules.ToAttribute)
@@ -337,6 +342,9 @@ local HeritageAttributes = table.freeze({
 local GroomerAttributes = table.freeze({
 	OwnerUserId = "OwnerUserId", -- number
 	Phase = "Phase", -- string : "Boarding" | "Driving" | "Done"
+	-- DEC-085 : machine de la session (visuel : bande de stries, pièces de l'Art).
+	BandStuds = "BandStuds", -- number : largeur de la bande de stries derrière la dameuse (13,6 / 16 / 19 / 22 / 25)
+	Kit = "Kit", -- string : pastilles de la dameuse « Comfort=n,Speed=n,Width=n » (UpgradeRules.StepsAttribute)
 })
 -- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
@@ -421,6 +429,7 @@ export type ActionResult = {
 	fineRot: number?, -- BuildPlace accepté : degrés ajoutés au cran enregistrés
 	progress: number?, -- GroomerExit : avancement du passage 0..1 au moment de la sortie
 	completed: boolean?, -- GroomerExit : piste entièrement damée pendant ce passage
+	slopes: number?, -- GroomerExit (DEC-085) : pistes entièrement damées pendant la session (enchaînement : 1..n)
 	objectId: number?, -- HeritageRepair accepté : identifiant de l'objet de station qui remplace le vestige (le café)
 	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",

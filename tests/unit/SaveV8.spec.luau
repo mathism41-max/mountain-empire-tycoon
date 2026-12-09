@@ -256,6 +256,7 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 	local upgrades: { [string]: { [string]: number } } = {}
 	local nextObject = 300_100
 	local keyOfKind: { [string]: string } = {}
+	local objectKeyOfKind: { [string]: string } = {}
 	local function keyFor(kind: string): string
 		local key = keyOfKind[kind]
 		if key == nil then
@@ -266,6 +267,20 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 				key = `o{nextObject}`
 			end
 			keyOfKind[kind] = key
+		end
+		return key :: string
+	end
+	-- DEC-085 : un objet de station dont le genre est AUSSI une installation fixe (garage "Groomer" : apparence sous
+	-- "o<id>", pastilles de la dameuse sous "Groomer") a sa propre clé d'objet : les deux clés existent au pire cas.
+	local function objectKeyFor(kind: string): string
+		if UpgradeRules.FixtureIds[kind] == nil then
+			return keyFor(kind)
+		end
+		local key = objectKeyOfKind[kind]
+		if key == nil then
+			nextObject += 1
+			key = `o{nextObject}`
+			objectKeyOfKind[kind] = key
 		end
 		return key :: string
 	end
@@ -287,7 +302,10 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 	end
 	for _, look in config.Looks.Targets do
 		local kinds = look.kinds
-		local key = if look.scope == "Genre" then look.id else keyFor(if kinds then kinds[1] else look.id)
+		local key = if look.scope == "Genre"
+			then look.id
+			elseif look.scope == "Object" then objectKeyFor(if kinds then kinds[1] else look.id)
+			else keyFor(if kinds then kinds[1] else look.id)
 		local lines = upgrades[key] or {}
 		lines.Look = #look.steps
 		upgrades[key] = lines
@@ -840,6 +858,18 @@ return function(test: TestKit.TestFn)
 			local size = #HttpService:JSONEncode((fullEncoded :: any)[field])
 			print(`[SaveV8] Refonte, champ {field} : {size} octets`)
 		end
+		-- DEC-085 : dameuse améliorable au maximum (3 lignes pleines, clé "Groomer") comprise dans le pire cas, relue à
+		-- l'identique ; sa taille est imprimée (aucune migration : champ `upgrades` existant).
+		local groomerLines = (fullEncoded :: any).upgrades.Groomer
+		assert(groomerLines, "clé Groomer au pire cas")
+		local groomerTarget = (EconomyProgression.Upgrades :: any).Groomer
+		for _, line in groomerTarget.lines do
+			Equal(groomerLines[line.id], #line.steps, `Groomer.{line.id} plein`)
+			Equal((fullReread :: any).upgrades.Groomer[line.id], #line.steps, `Groomer.{line.id} relu`)
+		end
+		local groomerBytes = #HttpService:JSONEncode({ Groomer = groomerLines })
+		True(groomerBytes <= 48, `clé Groomer : {groomerBytes} octets`)
+		print(`[SaveV8] Dameuse améliorable (DEC-085), clé Groomer : {groomerBytes} octets`)
 		-- Lot V1-1 (DEC-065, DEC-066) : le VRAI pire cas (refonte + V1 + référence hors ligne relevée) tient dans le budget
 		-- de 24 576 octets (simulation CONTENU_V1 : 19 965 octets).
 		True(fullBytes < BUDGET_BYTES, `pire cas complet (refonte + V1) : {fullBytes} octets < budget {BUDGET_BYTES}`)

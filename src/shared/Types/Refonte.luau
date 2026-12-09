@@ -132,7 +132,17 @@ export type StaffPostConfig = {
 -- Objets qui ont des lignes de pastilles. Nouveaux genres de bâtiment proposés (B2, modèles de l'Art) : "Counter"
 -- (guichet d'Émile), "WelcomeSign" (panneau d'accueil « Faire venir du monde »), "SmallSpots" (petits endroits :
 -- luge des enfants, point photo, casiers, vin chaud). "Rental", "Cafe" (buvette), "TBar", "Chair" existent déjà.
-export type UpgradeTargetKind = "WelcomeSign" | "TBar" | "Counter" | "Rental" | "Cafe" | "SmallSpots" | "Chair"
+-- DEC-085 (docs/design/DAMEUSE_AMELIORABLE.md v0.1) : "Groomer" = la DAMEUSE du joueur (installation fixe attachée au
+-- joueur, clé "Groomer" du champ `upgrades`, identifiant réservé Limits.MaxId − 3 ; achetée depuis le panneau du garage).
+export type UpgradeTargetKind =
+	"WelcomeSign"
+	| "TBar"
+	| "Counter"
+	| "Rental"
+	| "Cafe"
+	| "SmallSpots"
+	| "Chair"
+	| "Groomer"
 
 -- Familles de remise de l'arbre (§2.2 : −15 % au plus par famille).
 export type DiscountFamily = "Lifts" | "Services" | "Staff" | "None"
@@ -150,6 +160,10 @@ export type UpgradeEffect =
 	| "SmallShare" -- part des petits endroits (+3 points)
 	| "Opens" -- ouvre un service (crêpes, comptoir, petit endroit)
 	| "Satisfaction" -- satisfaction (+1)
+	-- DEC-085, dameuse améliorable (lus par GroomerRules.Machine, jamais par la simulation des visiteurs directement) :
+	| "GroomerSpeedMps" -- m/s ajoutés à la vitesse de la machine (+0,8 par pastille ; plafond machine 8,4 m/s)
+	| "GroomerWear" -- part d'usure de la neige en moins (+0,075 par pastille ; plafond 0,30 ; combiné à l'arbre >= 0,5)
+	| "GroomerBoardSeconds" -- VALEUR ABSOLUE : sortie du garage en secondes au dernier niveau acheté (10 -> 8, 6, 5, 4)
 
 export type UpgradeLineSpec = {
 	id: string, -- identifiant sauvegardé de la ligne (ex. "Poles", "Motor", "Cable", "Ads")
@@ -159,6 +173,11 @@ export type UpgradeLineSpec = {
 	minLevel: number?, -- niveau du bâtiment requis (ex. Rental « Guichets et matériel » : niv. 2)
 	stars: number?, -- étoiles requises (Gare chauffée ★★)
 	countsForLevel: boolean, -- la pastille compte dans la barre « Niveau 2 : x / N »
+	-- DEC-085 (dameuse) : PORTE par pastille = niveau du JOUEUR requis pour acheter la pastille n (même longueur que
+	-- steps). Absente : aucune porte de niveau du joueur. Refus "Locked" sinon (UpgradeRules.CheckStep).
+	playerLevels: { number }?,
+	bandStuds: { number }?, -- dameuse, ligne Largeur : largeur de la bande de stries (studs) après la pastille n
+	features: { GroomerFeature }?, -- dameuse, ligne Confort : fonction débloquée par la pastille n
 }
 
 export type UpgradeLevelSpec = {
@@ -173,6 +192,31 @@ export type UpgradeTargetSpec = {
 	family: DiscountFamily,
 	lines: { UpgradeLineSpec },
 	levels: { UpgradeLevelSpec },
+	-- DEC-085 : false = ses pastilles ne rapportent AUCUNE XP (dameuse : spec §4, D11). Absent = XP comme avant.
+	xp: boolean?,
+}
+
+-- ===== 4 ter. Dameuse améliorable (DEC-085, docs/design/DAMEUSE_AMELIORABLE.md v0.1) =====
+-- Fonctions débloquées par la ligne Confort : régulateur (plus besoin de tenir R2), enchaînement des pistes (une
+-- pression = toutes les pistes de la nuit ; aussi appris par Lina à la mission 7.1), cabine chauffée et radio, cabine
+-- panoramique (choix de la caméra). Effets serveur : Cruise et Chain ; Cab et Panorama : affichage (client).
+export type GroomerFeature = "Cruise" | "Chain" | "Cab" | "Panorama"
+
+-- Machine du joueur calculée par GroomerRules.Machine (pastilles de la clé "Groomer" + leçon de Lina), figée au
+-- départ d'une session (un achat pendant la conduite compte à la session suivante, spec §7).
+export type GroomerMachine = {
+	speedLevel: number, -- pastilles Vitesse 0..3
+	widthLevel: number, -- pastilles Largeur 0..4
+	comfortLevel: number, -- pastilles Confort 0..4
+	speedMps: number, -- vitesse de la MACHINE (m/s, avant l'arbre), 6 .. 8,4
+	wearCut: number, -- usure de la neige en moins due à la largeur, 0 .. 0,30
+	bandStuds: number, -- largeur de la bande de stries (studs) : 13,6 sans pastille, puis 16 / 19 / 22 / 25
+	boardSeconds: number, -- sortie du garage (s) : 10, puis 8 / 6 / 5 / 4 (jamais sous 4)
+	cruise: boolean, -- régulateur (Confort 1)
+	chain: boolean, -- enchaînement (Confort 2, OU appris par Lina)
+	chainFromLina: boolean, -- enchaînement appris par Lina (mission 7.1) sans la pastille Confort 2
+	cab: boolean, -- cabine chauffée et radio (Confort 3)
+	panorama: boolean, -- cabine panoramique (Confort 4)
 }
 
 -- Champ sauvegardé `upgrades` (propriétaire prévu : UpgradeService, B2) : clé d'objet -> ligne -> pastilles achetées.
@@ -510,6 +554,9 @@ export type ProgressEventKind =
 	| "VillageOpened" -- 1 000e client (une fois par profil) : cinématique d'ouverture et 1res plaques (lot 2 : client)
 	| "VillagePlate" -- count, plate : plaque posée (count = plaques possédées ; plate = identifiant), « n / 25 »
 	| "VillageLot" -- DEC-068 : lotissement acheté (count = lotissements possédés 1..6, plate = "Lot<n>") ; ne déclenche PAS « Le village renaît »
+	-- DEC-085 (spec §8.2, point 5) : Lina apprend l'enchaînement des pistes au joueur (mission 7.1 réussie sans la
+	-- pastille Confort 2). `key` = clé de texte de la réplique (PROVISOIRE, texte : narrative-designer). Une fois.
+	| "GroomerLesson"
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -525,6 +572,7 @@ export type ProgressEvent = {
 	block: string?, -- "SummitBlock" : identifiant du bloc posé (Config/EconomySummit)
 	plate: string?, -- "VillagePlate" : identifiant de la plaque posée (Config/EconomyVillage)
 	vehicle: GroupVehicle?, -- "Group" (v2) : véhicule qui amène le groupe (toast « Un car arrive ! », objet visible)
+	key: string?, -- "GroomerLesson" : clé de texte de la réplique (UI/Strings, ui-ux)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })
