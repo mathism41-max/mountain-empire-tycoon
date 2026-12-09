@@ -40,6 +40,8 @@ Ordre de priorité : Art Bible (`docs/ART_BIBLE.md`, surtout §20, §21, §23) >
 - **`Animator` absent** : l'importeur crée un `AnimationController` sans `Animator` ; l'ajouter s'il manque (les scripts de finition ne le font que s'ils créent eux-mêmes l'`AnimationController`).
 - **Modèle sans pièce fixe** (ex. le renard sans socle) : les os arrivent sous la MeshPart, sans `RootPart`, et la MeshPart est couchée ; ne jamais le tourner autour de son pivot d'origine (il se renverse). Translation seule, puis rotation autour d'un point choisi.
 
+> Depuis le 2026-12-09 (commit 8afc3a0), les scripts de finition des modèles animés mesurent eux-mêmes l'os de la tête et ne font le demi-tour que si elle pointe vers +Z. Ils créent aussi l'`Animator` s'il manque (`tools/blender/rig_finish.py`).
+
 ## 3. Interdits et limites
 - Aucun objet existant supprimé, renommé ou remplacé sans accord ; aucune réécriture massive.
 - Pas de Play, de publication ni d'écriture DataStore pendant un import.
