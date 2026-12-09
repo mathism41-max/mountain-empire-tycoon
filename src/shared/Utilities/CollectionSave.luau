@@ -614,6 +614,7 @@ CollectionSave.Limits = table.freeze({
 	KeyIceMax = KEY_ICE_MAX,
 	DiamondChars = DIAMOND_CHARS,
 	HistoryBits = HISTORY_BITS,
+	HistoryKindBits = HISTORY_KIND_BITS, -- genres de coffre codables : 2 ^ HistoryKindBits (QA m7, testé)
 })
 
 return table.freeze(CollectionSave)

@@ -5,6 +5,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Chest = require(ReplicatedStorage.Shared.Types.Chest)
 local CollectionSave = require(ReplicatedStorage.Shared.Utilities.CollectionSave)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
@@ -90,6 +91,17 @@ return function(test: TestKit.TestFn)
 		end
 		local v20 = PlayerData.MigrateTo(PlayerData.DeepCopy(record19), NOW, 20)
 		assert(v20, "v19 -> v20 attendu")
+		-- QA security-chests-v19 m9 (a) : 19 -> 20 garde toute la collection (objets, étoiles, givrés, diamants, historique).
+		local before19 = PlayerData.MigrateTo(PlayerData.DeepCopy(record19), NOW, 19)
+		assert(before19, "v19 relu")
+		Equal(ownedCount(v20.collection.owned), ownedCount(before19.collection.owned), "objets gardés en 19 -> 20")
+		for id in before19.collection.owned do
+			True(v20.collection.owned[id], `{id} gardé en 19 -> 20`)
+			Equal(v20.collection.stars[id], before19.collection.stars[id], `{id} : étoiles`)
+			Equal(v20.collection.frost[id], before19.collection.frost[id], `{id} : givré`)
+			Equal(v20.collection.diamonds[id], before19.collection.diamonds[id], `{id} : diamant et numéro`)
+		end
+		Equal(#v20.collection.history, #before19.collection.history, "historique gardé en 19 -> 20")
 		local record20 = HttpService:JSONDecode(HttpService:JSONEncode(PlayerData.Encode(v20))) :: any
 		Equal(record20.schemaVersion, 20)
 		for _, older in { 17, 18, 19 } do
@@ -164,6 +176,10 @@ return function(test: TestKit.TestFn)
 		Equal(v20.cents, v18.cents, "solde v18 gardé (jamais converti deux fois)")
 		assert(v20.rn and v20.rn.backup)
 		Equal(v20.rn.backup.version, 17, "copie d'origine gardée")
+		-- QA m11 : restaurer ce v20 (issu d'un v18) donne un v19 (collection protégée), jamais un v17.
+		local restoredFrom18 = RenownRules.Restore(PlayerData.Encode(v20) :: any)
+		assert(restoredFrom18, "restauration du v20 issu d'un v18")
+		Equal(restoredFrom18.schemaVersion, 19, "version de la paire sans courbe B")
 		-- Un v19 réétiqueté qui porte déjà `rn` : 19 -> 20 refusé (jamais × F deux fois).
 		local bad = PlayerData.DeepCopy(v18Record)
 		bad.schemaVersion = 19
@@ -200,10 +216,10 @@ return function(test: TestKit.TestFn)
 				at = NOW + index,
 				kind = if index % 2 == 0 then "Pine" else "Glow",
 				item = Catalog.Order[(index % #Catalog.Order) + 1],
-				variant = if index % 3 == 0 then "Frost" else "Normal",
-				serial = 0,
+				variant = if index % 7 == 0 then "DiamondFrost" elseif index % 3 == 0 then "Frost" else "Normal",
+				serial = if index % 7 == 0 then index * 1_001 else 0, -- QA m9 (b) : numéros et secrets relus
 				duplicate = index % 4 == 0,
-				secret = false,
+				secret = index % 5 == 0,
 			})
 		end
 		Equal(#list, CollectionSave.HistoryMax, "la plus ancienne sort")
@@ -223,7 +239,10 @@ return function(test: TestKit.TestFn)
 			Equal(back.item, entry.item)
 			Equal(back.variant, entry.variant)
 			Equal(back.duplicate, entry.duplicate)
+			Equal(back.serial, entry.serial, `entrée {index} : numéro de série`)
+			Equal(back.secret, entry.secret, `entrée {index} : objet secret`)
 		end
+		True(#Chest.ChestKindList <= 2 ^ CollectionSave.Limits.HistoryKindBits, "QA m7 : genres codables")
 		-- Décodage défensif : chaîne hors alphabet -> rien, compté.
 		local tally = { count = 0 }
 		Equal(#CollectionSave.DecodeHistory("!!", tally), 0)
