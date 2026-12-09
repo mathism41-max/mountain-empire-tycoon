@@ -87,6 +87,7 @@ return function(test: TestKit.TestFn)
 		True(HeritageBoltRules.NotchPitch(6) > HeritageBoltRules.NotchPitch(1), "crans : plus aigu en montant")
 		True(HeritageBoltRules.LampPitch(5) > HeritageBoltRules.LampPitch(1), "lanternes : gamme montante")
 		True(HeritageBoltRules.LampPitch(99) <= 2, "hauteur bornée (Feedback 0,5..2)")
+		True(HeritageBoltRules.NotchPitch(99) <= 2, "crans : hauteur bornée")
 	end)
 
 	test("HeritageBolt : lanternes une à une, durée bornée, défensif", function()

@@ -94,12 +94,12 @@ end
 
 -- « Clac » du cran `notch` (1..Notches) : 0,9 puis monte d'une note par cran (borné 0,5..2 par Feedback).
 function HeritageBoltRules.NotchPitch(notch: number): number
-	return 0.9 * semitone(notch)
+	return math.min(2, 0.9 * semitone(notch)) -- borne de Feedback (0,5..2) : plus de 9 crans restent à 2
 end
 
 -- Note de piano de la lanterne `index` : gamme montante en remontant la ligne (0,8 au pied).
 function HeritageBoltRules.LampPitch(index: number): number
-	return 0.8 * semitone(index)
+	return math.min(2, 0.8 * semitone(index)) -- 24 lanternes au plus : le haut de la gamme plafonne à 2
 end
 
 -- Instants d'allumage des `count` lanternes (depuis l'annonce du serveur) et durée totale avant l'ordre de la
