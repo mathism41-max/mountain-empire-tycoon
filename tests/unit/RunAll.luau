@@ -115,6 +115,17 @@ local EXPECTED_SPECS = {
 	"VillageLots.spec",
 	"Visitor.spec",
 	"Wildlife.spec", -- 2026-12-09 : animaux sauvages animés du décor, éteints
+	-- Point 6 du Studio Director (2026-12-09) : specs de l'interface ui-ux (modèles, plans, noms, motoneige, histoire) et
+	-- des modèles de station (types et plans, sauvegarde v21 / v22, Remotes).
+	"BuildMenu.spec",
+	"CollectionNames.spec",
+	"PlanThumbs.spec",
+	"PlanUnlockPage.spec",
+	"SaveV21.spec",
+	"SnowmobileUi.spec",
+	"StationModelRequests.spec",
+	"StationModels.spec",
+	"StoryTexts.spec",
 }
 
 return function(): boolean
