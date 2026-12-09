@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitSlope_Torch_A",
+ "triangles": 324,
+ "parts": {
+  "MET_KitSlope_Torch_A_Anchor": 8,
+  "MET_KitSlope_Torch_A_Flame_Fire": 68,
+  "MET_KitSlope_Torch_A_Iron": 84,
+  "MET_KitSlope_Torch_A_Snow": 44,
+  "MET_KitSlope_Torch_A_Stone": 12,
+  "MET_KitSlope_Torch_A_Timber": 12,
+  "MET_KitSlope_Torch_A_WoodDark": 96
+ },
+ "size_studio": [
+  1.84,
+  7.3,
+  1.84
+ ],
+ "markers": {
+  "Fire": [
+   0.0,
+   6.4,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

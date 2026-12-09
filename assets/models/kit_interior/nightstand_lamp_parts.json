@@ -1,0 +1,27 @@
+{
+ "name": "MET_KitIn_Nightstand_Lamp",
+ "triangles": 408,
+ "parts": {
+  "MET_KitIn_Nightstand_Lamp_Anchor": 8,
+  "MET_KitIn_Nightstand_Lamp_Brass": 56,
+  "MET_KitIn_Nightstand_Lamp_Glass": 44,
+  "MET_KitIn_Nightstand_Lamp_WoodDark": 108,
+  "MET_KitIn_Nightstand_Lamp_WoodLight": 192
+ },
+ "size_studio": [
+  2.4,
+  4.33,
+  2.2
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   3.98,
+   0.15
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

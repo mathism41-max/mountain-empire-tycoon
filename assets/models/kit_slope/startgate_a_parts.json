@@ -1,0 +1,66 @@
+{
+ "name": "MET_KitSlope_StartGate_A",
+ "triangles": 1552,
+ "parts": {
+  "MET_KitSlope_StartGate_A_Anchor": 8,
+  "MET_KitSlope_StartGate_A_Concrete": 88,
+  "MET_KitSlope_StartGate_A_Iron": 252,
+  "MET_KitSlope_StartGate_A_Light": 24,
+  "MET_KitSlope_StartGate_A_SignB_WoodLight": 12,
+  "MET_KitSlope_StartGate_A_Sign_WoodLight": 44,
+  "MET_KitSlope_StartGate_A_Snow": 292,
+  "MET_KitSlope_StartGate_A_SnowShade": 168,
+  "MET_KitSlope_StartGate_A_Stone": 24,
+  "MET_KitSlope_StartGate_A_Timber": 264,
+  "MET_KitSlope_StartGate_A_WoodDark": 376
+ },
+ "size_studio": [
+  22.75,
+  19.11,
+  8.54
+ ],
+ "markers": {
+  "Gate_1": [
+   -4.6,
+   0.0,
+   0.0
+  ],
+  "Gate_2": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Gate_3": [
+   4.6,
+   0.0,
+   0.0
+  ],
+  "Sign": [
+   0.0,
+   13.1,
+   -2.7
+  ],
+  "Sign_B": [
+   0.0,
+   9.45,
+   -2.35
+  ],
+  "Lights_1": [
+   -6.4,
+   7.0,
+   -2.1
+  ],
+  "Lights_2": [
+   6.4,
+   7.0,
+   -2.1
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2",
+  "Body_3",
+  "Body_4"
+ ],
+ "date": "2026-12-09"
+}

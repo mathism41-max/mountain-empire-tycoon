@@ -4,19 +4,27 @@
  "parts": {
   "MET_Village_Resto_1_Anchor": 8,
   "MET_Village_Resto_1_Bark": 140,
-  "MET_Village_Resto_1_Concrete": 448,
-  "MET_Village_Resto_1_Glass": 192,
+  "MET_Village_Resto_1_Concrete": 356,
+  "MET_Village_Resto_1_Glass": 180,
   "MET_Village_Resto_1_Iron": 276,
   "MET_Village_Resto_1_Light": 24,
   "MET_Village_Resto_1_Plaster": 22,
-  "MET_Village_Resto_1_Roof": 112,
+  "MET_Village_Resto_1_Roof_Concrete": 92,
+  "MET_Village_Resto_1_Roof_Glass": 12,
+  "MET_Village_Resto_1_Roof_Roof": 88,
+  "MET_Village_Resto_1_Roof_Snow": 172,
+  "MET_Village_Resto_1_Roof_SnowShade": 144,
+  "MET_Village_Resto_1_Roof_Stone": 12,
+  "MET_Village_Resto_1_Roof_Timber": 96,
+  "MET_Village_Resto_1_Roof_WoodDark": 8,
   "MET_Village_Resto_1_Sign_WoodLight": 44,
-  "MET_Village_Resto_1_Snow": 472,
-  "MET_Village_Resto_1_SnowShade": 252,
+  "MET_Village_Resto_1_Slate": 24,
+  "MET_Village_Resto_1_Snow": 300,
+  "MET_Village_Resto_1_SnowShade": 108,
   "MET_Village_Resto_1_Steel": 62,
-  "MET_Village_Resto_1_Stone": 132,
-  "MET_Village_Resto_1_Timber": 552,
-  "MET_Village_Resto_1_WoodDark": 140,
+  "MET_Village_Resto_1_Stone": 120,
+  "MET_Village_Resto_1_Timber": 456,
+  "MET_Village_Resto_1_WoodDark": 132,
   "MET_Village_Resto_1_WoodLight": 254
  },
  "size_studio": [
@@ -25,6 +33,16 @@
   32.0
  ],
  "markers": {
+  "StoreyBase": [
+   0.0,
+   14.0,
+   6.0
+  ],
+  "Smoke_1": [
+   -6.0,
+   24.2,
+   9.5
+  ],
   "Sign": [
    0.0,
    8.9,
@@ -50,11 +68,6 @@
    3.6,
    2.0
   ],
-  "Smoke_1": [
-   -6.0,
-   24.2,
-   9.5
-  ],
   "Door": [
    0.0,
    0.0,
@@ -73,5 +86,5 @@
   "Firewood",
   "MenuBoard"
  ],
- "date": "2026-12-08"
+ "date": "2026-12-09"
 }

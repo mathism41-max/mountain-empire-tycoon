@@ -1,0 +1,16 @@
+{
+ "name": "MET_KitIn_Sheepskin",
+ "triangles": 356,
+ "parts": {
+  "MET_KitIn_Sheepskin_Anchor": 8,
+  "MET_KitIn_Sheepskin_Fleece": 348
+ },
+ "size_studio": [
+  4.55,
+  0.2,
+  3.11
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

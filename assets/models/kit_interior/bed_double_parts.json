@@ -1,0 +1,28 @@
+{
+ "name": "MET_KitIn_Bed_Double",
+ "triangles": 504,
+ "parts": {
+  "MET_KitIn_Bed_Double_Anchor": 8,
+  "MET_KitIn_Bed_Double_Cushion": 88,
+  "MET_KitIn_Bed_Double_Duvet": 204,
+  "MET_KitIn_Bed_Double_Timber": 12,
+  "MET_KitIn_Bed_Double_WoodDark": 132,
+  "MET_KitIn_Bed_Double_WoodLight": 60
+ },
+ "size_studio": [
+  7.04,
+  5.6,
+  9.84
+ ],
+ "markers": {
+  "Sleep": [
+   0.0,
+   2.7,
+   1.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

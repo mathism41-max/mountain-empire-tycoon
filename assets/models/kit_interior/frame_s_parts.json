@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitIn_Frame_S",
+ "triangles": 120,
+ "parts": {
+  "MET_KitIn_Frame_S_Anchor": 8,
+  "MET_KitIn_Frame_S_Cushion": 12,
+  "MET_KitIn_Frame_S_Iron": 40,
+  "MET_KitIn_Frame_S_Picture_Sepia": 12,
+  "MET_KitIn_Frame_S_WoodDark": 48
+ },
+ "size_studio": [
+  1.6,
+  1.8,
+  0.46
+ ],
+ "markers": {
+  "Picture": [
+   0.0,
+   0.7,
+   -0.12
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

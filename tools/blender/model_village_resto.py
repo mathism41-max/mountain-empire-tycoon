@@ -16,6 +16,11 @@ import met_kit as K
 from met_kit import R
 import village_kit as V
 
+# DEC-087 : le toit de la salle est le groupe `Roof` (cache par le code sous le module d'etage) ; l'ardoise du toit de la
+# cuisine et du chevalet prend la cle `Slate` (meme couleur et matiere que `Roof`) pour que son nom ne contienne pas « Roof ».
+V.VILLAGE_KEYS["Slate"] = ("3B3F46", "Slate", 0.80, 0.0, True, "ardoise hors toit principal (nom sans « Roof », DEC-087)")
+K.PALETTE.setdefault("Slate", V.VILLAGE_KEYS["Slate"])
+
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
 DO_RENDER = "--no-render" not in argv
@@ -58,8 +63,10 @@ def build_resto1(a):
                 sx, sy = (1 if x > 0 else -1), (1 if y > 0 else -1)
                 a.bx("Concrete", (x - sx * lx if sx > 0 else x - 0.12, y - sy * ly if sy > 0 else y - 0.12, z),
                      (x + 0.12 if sx > 0 else x + lx, y + 0.12 if sy > 0 else y + ly, z + 1.4))
-    # toit pignon sur rue, neige, rives, glacons
+    # toit pignon sur rue, neige, rives, glacons : groupe `Roof` (DEC-087), repere `StoreyBase` au haut des murs
     cy = (YF + YB) / 2
+    markers["StoreyBase"] = ((0.0, cy, EAVE), (0, 1, 0))
+    a.group = "Roof"
     a.gable_roof(2 * BX, YF - YB, EAVE, PITCH, overhang=OV, thick=0.55, snow=0.9, ridge_axis="Y", cx=0.0, cy=cy,
                  roof_key="Roof", snow_key="Snow", gable_key="WoodDark")
     eave_z = EAVE - math.tan(R(PITCH)) * OV
@@ -70,12 +77,15 @@ def build_resto1(a):
     for x in (-6.0, 0.0, 6.0):                                                   # pannes apparentes du pignon
         z = roof_z(x) - 0.05
         a.bx("Timber", (x - 0.35, YF - 0.2, z - 0.7), (x + 0.35, yfr - 0.25, z), grain=(0, 1, 0))
+    V.window(a, "F", YF, 0.0, 15.4, 2.2, 2.6, frame="Timber")
+    smoke = V.chimney(a, CHIM[0], CHIM[1], roof_z(CHIM[0]) - 1.0, 23.4, w=2.0)
+    markers["Smoke_1"] = (smoke, None)
+    a.group = None
     # facade : porte vitree au centre, deux grandes baies de la salle, fenetres a volets et fenetre de pignon
     V.door(a, "F", YF, 0.0, 3.4, 7.0, z0=0.6, leaf="Timber", frame="Timber")
     for x in (-6.6, 6.6):
         V.window(a, "F", YF, x, 1.8, 6.2, 4.6, frame="Timber", sill="Stone")
         V.window(a, "F", YF, x, 10.0, 2.4, 2.8, frame="WoodLight", shutters=(None, True))
-    V.window(a, "F", YF, 0.0, 15.4, 2.2, 2.6, frame="Timber")
     for face, plane in (("L", -BX),):
         for s in (-9.0, -2.5):
             V.window(a, face, plane, s, 2.2, 3.6, 4.0, frame="Timber", sill="Stone")
@@ -95,7 +105,7 @@ def build_resto1(a):
     a.bx("Plaster", (kx0, ky0, 1.1), (kx1, ky1, 6.6))
     a.prism_y("Plaster", [(kx0, 6.6), (kx1, 6.6), (kx1, 6.7), (kx0, 8.55)], ky0, ky1)
     a.bx("Timber", (kx1 - 0.35, ky1 - 0.35, 1.1), (kx1 + 0.35, ky1 + 0.35, 6.6), grain=(0, 0, 1))
-    a.prism_y("Roof", [(kx0 - 0.1, 9.0), (kx1 + 0.9, 6.75), (kx1 + 0.9, 6.25), (kx0 - 0.1, 8.5)], ky0 - 0.7, ky1 + 0.7)
+    a.prism_y("Slate", [(kx0 - 0.1, 9.0), (kx1 + 0.9, 6.75), (kx1 + 0.9, 6.25), (kx0 - 0.1, 8.5)], ky0 - 0.7, ky1 + 0.7)
     a.prism_y("Snow", [(kx0 - 0.05, 8.98), (kx1 + 0.85, 6.73), (kx1 + 0.85, 7.3), (kx0 - 0.05, 9.6)], ky0 - 0.65, ky1 + 0.65)
     V.icicles_y(a, ky0 - 0.3, ky1 + 0.3, kx1 + 0.7, 6.35, 6, hmax=1.0, seed=3)
     V.window(a, "F", ky1, 15.3, 2.0, 4.4, 3.2, frame="Timber", sill="Stone", cross=False)     # cuisine eclairee
@@ -108,8 +118,6 @@ def build_resto1(a):
     markers["Steam"] = ((hx, hy, 11.0), None)
     markers["Lights_3"] = ((15.3, ky1 + 1.0, 3.6), None)
     # cheminee de la salle, bois de chauffage, congeres, ardoise de menu vierge sur chevalet
-    smoke = V.chimney(a, CHIM[0], CHIM[1], roof_z(CHIM[0]) - 1.0, 23.4, w=2.0)
-    markers["Smoke_1"] = (smoke, None)
     V.firewood(a, 15.5, ky0 - 0.75, 0.0, length=5.0, rows=2, axis="X")
     for c, s in (((-BX - 0.4, -12.0, 0), (1.3, 3.5, 0.9)), ((-3.0, YB - 0.4, 0), (6.0, 1.3, 1.0)),
                  ((18.4, -1.4, 0), (1.2, 1.6, 0.8))):
@@ -118,7 +126,7 @@ def build_resto1(a):
     for dx in (-0.5, 0.5):
         a.beam("WoodLight", (ex + dx, ey, 0.0), (ex + dx * 0.6, ey - 0.25, 3.9), 0.14, 0.14)
     a.beam("WoodLight", (ex, ey - 0.9, 0.0), (ex, ey - 0.3, 3.5), 0.12, 0.12)
-    a.box("Roof", (1.6, 0.1, 2.0), (ex, ey + 0.06, 2.6), rot=(R(-6), 0, 0))
+    a.box("Slate", (1.6, 0.1, 2.0), (ex, ey + 0.06, 2.6), rot=(R(-6), 0, 0))
     a.box("WoodLight", (1.8, 0.14, 0.14), (ex, ey + 0.1, 1.55))
     markers["Door"] = ((0.0, YF + 2.2, 0.0), (0, 1, 0))
     markers["Pile_1"] = ((9.0, 9.5, 0.0), (0, 1, 0))

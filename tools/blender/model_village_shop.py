@@ -81,8 +81,12 @@ def build_shop(a):
     # enseigne (panneau vierge) sous l'egout du pignon
     sc = V.sign_board(a, (-0.5, YF + 0.14, 9.55), 9.0, 1.5)
     markers["Sign"] = (sc, (0, 1, 0))
-    # toit a forte pente, pignon sur rue (faitage selon Y), rives sombres, glacons sur les egouts
+    # toit a forte pente, pignon sur rue (faitage selon Y), rives sombres, glacons sur les egouts.
+    # DEC-087 : tout ce qui est au-dessus du haut des murs (EAVE) est dans le groupe `Roof` (guirlande : `RoofGarland`),
+    # cache par le code quand le module d'etage du kit village est pose sur le repere `StoreyBase`.
     cy = (YB + YF) / 2
+    markers["StoreyBase"] = ((0.0, cy, EAVE), (0, 1, 0))
+    a.group = "Roof"
     a.gable_roof(2 * BX, YF - YB, EAVE, PITCH, overhang=OV, thick=0.5, snow=0.8, ridge_axis="Y", cx=0.0, cy=cy,
                  roof_key="Roof", snow_key="Snow", gable_key="WoodDark")
     yfr = cy + (YF - YB) / 2 + OV
@@ -92,22 +96,22 @@ def build_shop(a):
     for s in (-1, 1):
         V.icicles_y(a, cy - (YF - YB) / 2 - OV + 0.4, yfr - 0.4, s * (BX + OV - 0.25), eave_z + 0.15, 9, hmax=1.3, seed=s)
     # guirlande d'ampoules sous les rives (groupe Garland : le code l'allume a l'achat)
-    g = a.group
-    a.group = "Garland"
+    a.group = "RoofGarland"
     for s in (-1, 1):
         for i in range(9):
             t = (i + 0.5) / 9
             x = s * (BX + OV - 0.6) * (1 - t)
             a.uvsphere("Light", 0.17, (x, yfr - 0.55, roof_z(x) - 0.35 - 0.25 * math.sin(math.pi * ((i * 3) % 9) / 9)),
                        seg=4, rings=3, smooth=False)
-    a.group = g
-    # fenetre du pignon (chaude), fenetres laterales du rez
+    # fenetre du pignon (chaude) et cheminee : dans le toit
+    a.group = "Roof"
     V.window(a, "F", YF, 0.0, 13.0, 1.8, 2.2, frame="Timber")
-    for face, plane in (("R", BX), ("L", -BX)):
-        V.window(a, face, plane, -1.5, 3.2, 2.4, 2.8, frame="WoodLight")
-    # cheminee
     smoke = V.chimney(a, CHIM[0], CHIM[1], roof_z(CHIM[0]) - 1.0, 20.6)
     markers["Smoke_1"] = (smoke, None)
+    a.group = None
+    # fenetres laterales du rez
+    for face, plane in (("R", BX), ("L", -BX)):
+        V.window(a, face, plane, -1.5, 3.2, 2.4, 2.8, frame="WoodLight")
     # lanterne murale a droite de la porte
     bulb = V.wall_lantern(a, "F", YF, 7.55, 5.4)
     markers["Lights_1"] = (bulb, None)
@@ -121,8 +125,13 @@ def build_shop(a):
     return dict(cols=cols, markers=markers, expect=(24.0, 23.0, 20.0),
                 groups_doc=["`MET_Village_Shop_Sign_WoodLight` : panneau vierge (9 × 1,5 studs) sous l'égout du pignon, face "
                             "vers −Z : enseigne « Boutique » et pictogramme (souvenirs, skis, fromage) en SurfaceGui `Face = Front`.",
-                            "`MET_Village_Shop_Garland_Light` : 18 ampoules sous les rives du pignon (le code l'allume à l'achat ; "
-                            "pas de PointLight dessus).",
+                            "`MET_Village_Shop_RoofGarland_Light` : 18 ampoules sous les rives du pignon (le code l'allume à "
+                            "l'achat ; pas de PointLight dessus ; le nom contient toujours `Garland`).",
+                            "**Toit = groupe `Roof`** (DEC-087, niveaux du village) : pans, neige, pignon, rives, glaçons, fenêtre "
+                            "du pignon, cheminée et guirlande (`RoofGarland`) ont « Roof » dans leur nom ; le code les cache quand "
+                            "il pose le module d'étage `MET_KitV_Storey_W20` sur le repère `StoreyBase` (haut des murs, 11 "
+                            "studs, milieu du corps 19 × 15 ; pivot du module 2 studs plus bas, `Village.LevelStoreyDrop`). Rien "
+                            "d'autre ne contient « Roof ».",
                             "`_Glass` : fond de vitrine et vitres chaudes #FFB65C ; `Lights_2` (dans la vitrine) pour une "
                             "PointLight douce, `Lights_1` pour la lanterne de la porte.",
                             "`Door` : point au sol devant la porte, tourné vers la rue (PNJ qui entrent et sortent)."])

@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitSlope_SlalomGate_A",
+ "triangles": 260,
+ "parts": {
+  "MET_KitSlope_SlalomGate_A_Accent": 56,
+  "MET_KitSlope_SlalomGate_A_Anchor": 8,
+  "MET_KitSlope_SlalomGate_A_Sign_Accent": 12,
+  "MET_KitSlope_SlalomGate_A_White": 184
+ },
+ "size_studio": [
+  3.28,
+  6.58,
+  0.28
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   4.95,
+   -0.05
+  ],
+  "Pass": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

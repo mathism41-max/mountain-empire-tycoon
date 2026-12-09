@@ -1,0 +1,36 @@
+{
+ "name": "MET_KitSlope_Turnstile_A",
+ "triangles": 384,
+ "parts": {
+  "MET_KitSlope_Turnstile_A_Anchor": 8,
+  "MET_KitSlope_Turnstile_A_Arms_Iron": 28,
+  "MET_KitSlope_Turnstile_A_Arms_Steel": 60,
+  "MET_KitSlope_Turnstile_A_Iron": 68,
+  "MET_KitSlope_Turnstile_A_PisteGreen": 40,
+  "MET_KitSlope_Turnstile_A_PisteRed": 28,
+  "MET_KitSlope_Turnstile_A_Screen": 24,
+  "MET_KitSlope_Turnstile_A_Steel": 116,
+  "MET_KitSlope_Turnstile_A_Stone": 12
+ },
+ "size_studio": [
+  5.28,
+  5.6,
+  3.2
+ ],
+ "markers": {
+  "Pass": [
+   2.3,
+   0.0,
+   0.0
+  ],
+  "Scan": [
+   0.0,
+   5.15,
+   -1.5
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

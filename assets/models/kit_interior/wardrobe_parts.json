@@ -1,0 +1,21 @@
+{
+ "name": "MET_KitIn_Wardrobe",
+ "triangles": 216,
+ "parts": {
+  "MET_KitIn_Wardrobe_Anchor": 8,
+  "MET_KitIn_Wardrobe_Brass": 40,
+  "MET_KitIn_Wardrobe_Timber": 12,
+  "MET_KitIn_Wardrobe_WoodDark": 108,
+  "MET_KitIn_Wardrobe_WoodLight": 48
+ },
+ "size_studio": [
+  5.4,
+  8.2,
+  2.8
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

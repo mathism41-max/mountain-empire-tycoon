@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitIn_Mezzanine_8",
+ "triangles": 200,
+ "parts": {
+  "MET_KitIn_Mezzanine_8_Anchor": 8,
+  "MET_KitIn_Mezzanine_8_Timber": 84,
+  "MET_KitIn_Mezzanine_8_WoodDark": 12,
+  "MET_KitIn_Mezzanine_8_WoodLight": 96
+ },
+ "size_studio": [
+  9.1,
+  12.05,
+  8.2
+ ],
+ "markers": {
+  "Rail": [
+   0.0,
+   12.0,
+   -3.78
+  ],
+  "Floor": [
+   0.0,
+   12.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Deck",
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

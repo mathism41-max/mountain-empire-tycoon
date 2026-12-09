@@ -1,0 +1,40 @@
+{
+ "name": "MET_KitSlope_BannerArch_A",
+ "triangles": 344,
+ "parts": {
+  "MET_KitSlope_BannerArch_A_Anchor": 8,
+  "MET_KitSlope_BannerArch_A_BannerNavy": 88,
+  "MET_KitSlope_BannerArch_A_Iron": 24,
+  "MET_KitSlope_BannerArch_A_Sign_BannerNavy": 44,
+  "MET_KitSlope_BannerArch_A_Snow": 44,
+  "MET_KitSlope_BannerArch_A_SnowShade": 40,
+  "MET_KitSlope_BannerArch_A_White": 96
+ },
+ "size_studio": [
+  22.86,
+  13.05,
+  3.16
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   11.4,
+   -0.55
+  ],
+  "Sign_Back": [
+   0.0,
+   11.4,
+   0.55
+  ],
+  "Finish": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

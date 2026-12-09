@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitIn_FloorLamp",
+ "triangles": 179,
+ "parts": {
+  "MET_KitIn_FloorLamp_Anchor": 8,
+  "MET_KitIn_FloorLamp_Brass": 48,
+  "MET_KitIn_FloorLamp_Glass": 44,
+  "MET_KitIn_FloorLamp_WoodDark": 79
+ },
+ "size_studio": [
+  1.9,
+  7.4,
+  2.04
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   6.8,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
