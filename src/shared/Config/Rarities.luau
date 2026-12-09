@@ -42,7 +42,7 @@ local LIST: { RaritySpec } = table.freeze({
 	rarity("Epic", "Épique", Color3.fromRGB(150, 80, 200), "Solid", true, true), -- violet
 	rarity("Legendary", "Légendaire", Color3.fromRGB(226, 176, 60), "Shine", true, true), -- or
 	rarity("Mythic", "Mythique", Color3.fromRGB(220, 50, 60), "Shine", true, true), -- rouge brillant (à ajuster)
-	rarity("Divine", "Divine", Color3.fromRGB(240, 200, 90), "Rainbow", true, false), -- arc-en-ciel doré
+	rarity("Divine", "Divin", Color3.fromRGB(240, 200, 90), "Rainbow", true, false), -- arc-en-ciel doré
 	rarity("Limited", "Limitée", Color3.fromRGB(20, 20, 24), "Chameleon", false, false), -- noir caméléon brillant
 })
 
