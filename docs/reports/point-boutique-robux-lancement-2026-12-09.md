@@ -151,3 +151,14 @@ Avec le ×2, un acheteur atteint la fin du contenu en environ 14 h 38. **Le pres
 - **Lead** : commande de test `FillValleys` (6 stations pleines), seulement dans Studio et sur le place de test.
 - **Économie** : la compensation pour les acheteurs du pass ×2, déjà demandée.
 - **Bêta** : test de charge au redémarrage, une fois au moins, avec Mathis qui publie la mise à jour.
+
+## 9. Ajouts après le 6e avis du consultant (2026-12-09, 18:40 UTC)
+Le consultant n'a plus d'objection sur la sauvegarde ni sur la boutique.
+1. **Reprise du verrou** : le profil est lu dans le même `UpdateAsync` que celui qui prend le verrou. C'est déjà le cas au chargement normal, et la reprise utilisera le même chemin. Perte maximale : 120 s de progression, ou 10 s après une action importante.
+2. **Pass ×2 acheté pendant le ×2 de 30 min du pack** : les minutes restantes sont converties en recette de référence, au prorata (12 min restantes donnent 12 min de recette). Transmis à l'économie.
+3. **Achats rapides** : `MarkDirty` regroupe déjà les écritures (au plus une toutes les 10 s par joueur). Test à faire : 5 plaques en 10 s donnent une seule écriture, à compter dans le journal MET_Debug.
+4. **Réglages de repli pour la performance**, prêts dès maintenant dans la liste de coupe et activables par interrupteur :
+   - **rendu mobile allégé** : distance d'affichage plus courte, vallées voisines en décor simplifié ;
+   - **moins de PNJ visibles** par station, seulement à l'affichage ; le revenu reste calculé côté serveur ;
+   - **filtres d'image coupés** sur les petits appareils (le préréglage « Actuel » de DEC-104 existe déjà).
+5. **Suite** : envoyer au consultant les résultats des performances (13 et 14/12), ceux des tests avec des inconnus (13 au 15/12) et les 7 indicateurs après 48 h de bêta. La décision de gel se prend ensuite.
