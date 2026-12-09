@@ -406,7 +406,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	local env = VisitorRules.EmptyEnv()
 	env.open = StationService.IsOpen(player)
 	-- 2026-12-08 : dameuse en route -> remontées à l'arrêt pendant le passage (VisitorRules, piste vidée).
-	env.liftsPaused = GroomerService.IsDriving(player)
+	-- 2026-12-09 : sauf réglage Studio « remontées en marche » (MET_Debug GroomerNight, GroomerService.PausesLifts).
+	env.liftsPaused = GroomerService.PausesLifts(player)
 	local domain, snowById = domainOf(player)
 	local slopeId: number? = nil
 	local chairSlopeId: number? = nil

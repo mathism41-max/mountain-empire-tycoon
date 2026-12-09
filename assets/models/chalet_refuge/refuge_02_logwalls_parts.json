@@ -1,0 +1,67 @@
+{
+ "name": "MET_Refuge_02_LogWalls",
+ "triangles": 9048,
+ "parts": {
+  "MET_Refuge_02_LogWalls_Anchor": 8,
+  "MET_Refuge_02_LogWalls_Fir": 84,
+  "MET_Refuge_02_LogWalls_Glass": 300,
+  "MET_Refuge_02_LogWalls_Iron": 240,
+  "MET_Refuge_02_LogWalls_Light": 24,
+  "MET_Refuge_02_LogWalls_Logs_WoodLight": 4344,
+  "MET_Refuge_02_LogWalls_Shutters_Timber": 576,
+  "MET_Refuge_02_LogWalls_Sign_WoodLight": 44,
+  "MET_Refuge_02_LogWalls_Snow": 832,
+  "MET_Refuge_02_LogWalls_SnowShade": 64,
+  "MET_Refuge_02_LogWalls_Stone": 24,
+  "MET_Refuge_02_LogWalls_Timber": 528,
+  "MET_Refuge_02_LogWalls_WoodDark": 120,
+  "MET_Refuge_02_LogWalls_WoodLight": 1860
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -3.9,
+   6.8,
+   -14.05
+  ],
+  "Lights_2": [
+   3.9,
+   6.8,
+   -14.05
+  ],
+  "Door_1": [
+   0.0,
+   3.6,
+   -14.2
+  ],
+  "Sign": [
+   0.0,
+   16.0,
+   -19.3
+  ],
+  "Inside": [
+   0.0,
+   3.6,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Wall_F_L",
+  "Wall_F_R",
+  "Wall_F_Top",
+  "Wall_B",
+  "Wall_L",
+  "Wall_R",
+  "Loft_A",
+  "Loft_B",
+  "PorchPost_L",
+  "PorchPost_R",
+  "PorchRoof_L",
+  "PorchRoof_R"
+ ],
+ "date": "2026-12-09"
+}

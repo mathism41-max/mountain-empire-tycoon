@@ -1,0 +1,17 @@
+{
+ "name": "MET_Skis_Retro_Kit",
+ "triangles": 344,
+ "parts": {
+  "MET_Skis_Retro_Kit_Anchor": 8,
+  "MET_Skis_Retro_Kit_Brass": 48,
+  "MET_Skis_Retro_Kit_Leather": 288
+ },
+ "size_studio": [
+  1.3,
+  0.64,
+  5.22
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

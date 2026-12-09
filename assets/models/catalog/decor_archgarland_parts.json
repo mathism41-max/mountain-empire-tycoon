@@ -1,0 +1,17 @@
+{
+ "name": "MET_Decor_ArchGarland",
+ "triangles": 1352,
+ "parts": {
+  "MET_Decor_ArchGarland_Anchor": 8,
+  "MET_Decor_ArchGarland_Fir": 672,
+  "MET_Decor_ArchGarland_Red": 672
+ },
+ "size_studio": [
+  27.28,
+  14.3,
+  3.61
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

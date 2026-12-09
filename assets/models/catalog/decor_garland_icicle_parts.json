@@ -1,0 +1,28 @@
+{
+ "name": "MET_Decor_Garland_Icicle",
+ "triangles": 430,
+ "parts": {
+  "MET_Decor_Garland_Icicle_Anchor": 8,
+  "MET_Decor_Garland_Icicle_Iron": 292,
+  "MET_Decor_Garland_Icicle_Lights_IceLight": 130
+ },
+ "size_studio": [
+  8.24,
+  2.64,
+  0.24
+ ],
+ "markers": {
+  "Hook_L": [
+   -4.0,
+   2.6,
+   0.0
+  ],
+  "Hook_R": [
+   4.0,
+   2.6,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

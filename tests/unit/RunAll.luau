@@ -36,6 +36,8 @@ local EXPECTED_SPECS = {
 	"Groomer.spec",
 	"GroomerUpgrades.spec", -- DEC-085 : dameuse améliorable
 	"GroomerUi.spec", -- DEC-085 : interface de la dameuse améliorable (ui-ux)
+	"GroomerMotion.spec", -- 2026-12-09 : mouvement continu, figurants qui s'écartent
+	"SpawnView.spec", -- 2026-12-09 : caméra dégagée à l'apparition (cabane)
 	"Guard.spec",
 	"Guichet1208.spec",
 	"Guide.spec",

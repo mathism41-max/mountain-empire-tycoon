@@ -68,6 +68,7 @@ local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local ClientContract = require(Shared.Types.ClientContract)
 local Signal = require(Shared.Utilities.Signal)
 local SilhouetteRules = require(Shared.Utilities.SilhouetteRules)
+local SpawnView = require(Shared.Utilities.SpawnView)
 local Station = require(Shared.Types.Station)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -258,6 +259,31 @@ local function ensureAssigned(player: Player): number?
 	return nil
 end
 
+-- 2026-12-09 (écran noir au démarrage, apparition « Cabane ») : regard choisi pour que la caméra, posée derrière
+-- l'avatar, ne soit dans aucune pièce qui collisionne (SpawnView). Position inchangée ; aucun bâtiment déplacé.
+local function clearView(character: Model, cframe: CFrame): CFrame
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character }
+	rayParams.RespectCanCollide = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+	local look, tries = SpawnView.Choose(cframe.Position, cframe.LookVector, function(head: Vector3, camera: Vector3)
+		return Workspace:Raycast(head, camera - head, rayParams) == nil
+			and #Workspace:GetPartBoundsInRadius(camera, 0.5, overlap) == 0
+	end)
+	if look == nil then
+		warn(`[Valley] Apparition : aucun regard ne dégage la caméra autour de {cframe.Position}`)
+		return cframe
+	end
+	if tries > 1 then
+		print(`[Valley] Apparition : regard tourné ({tries - 1} essai(s)) pour dégager la caméra`)
+	end
+	return CFrame.lookAt(cframe.Position, cframe.Position + look)
+end
+
 local function placeCharacter(player: Player, character: Model)
 	local state = players[player]
 	if state == nil then
@@ -275,11 +301,12 @@ local function placeCharacter(player: Player, character: Model)
 		if not ok then
 			warn(`[Valley] Point d'apparition choisi non calculé pour {player.UserId} : {chosen}`)
 		elseif typeof(chosen) == "CFrame" then
-			character:PivotTo(chosen)
+			character:PivotTo(clearView(character, chosen))
 			return
 		end
 	end
-	character:PivotTo(ValleyService.GetFreeSpawnCFrame(player) or (valley.spawn.CFrame + Vector3.new(0, 4, 0)))
+	local spawn = ValleyService.GetFreeSpawnCFrame(player) or (valley.spawn.CFrame + Vector3.new(0, 4, 0))
+	character:PivotTo(clearView(character, spawn))
 end
 
 -- Point d'apparition du front de neige de la vallée du joueur, RÉSOLU (R1 : un bâtiment sauvegardé avant la zone

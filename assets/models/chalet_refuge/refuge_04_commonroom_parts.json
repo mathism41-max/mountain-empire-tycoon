@@ -1,0 +1,73 @@
+{
+ "name": "MET_Refuge_04_CommonRoom",
+ "triangles": 1502,
+ "parts": {
+  "MET_Refuge_04_CommonRoom_Anchor": 8,
+  "MET_Refuge_04_CommonRoom_Brass": 168,
+  "MET_Refuge_04_CommonRoom_Cream": 212,
+  "MET_Refuge_04_CommonRoom_GlassDark": 168,
+  "MET_Refuge_04_CommonRoom_Hearth_Fire": 12,
+  "MET_Refuge_04_CommonRoom_Iron": 282,
+  "MET_Refuge_04_CommonRoom_Light": 36,
+  "MET_Refuge_04_CommonRoom_Stone": 100,
+  "MET_Refuge_04_CommonRoom_Timber": 72,
+  "MET_Refuge_04_CommonRoom_WoodDark": 228,
+  "MET_Refuge_04_CommonRoom_WoodLight": 216
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -14.0,
+   8.85,
+   -2.0
+  ],
+  "Lights_2": [
+   -14.0,
+   8.85,
+   8.0
+  ],
+  "Lights_3": [
+   16.0,
+   8.85,
+   -3.0
+  ],
+  "Hearth": [
+   5.0,
+   5.7,
+   1.4
+  ],
+  "Host": [
+   -16.0,
+   3.6,
+   18.4
+  ],
+  "Counter": [
+   -16.0,
+   3.6,
+   13.9
+  ],
+  "StairTop": [
+   21.6,
+   13.6,
+   17.9
+  ],
+  "Spawn_Inside": [
+   0.0,
+   3.6,
+   -6.0
+  ]
+ },
+ "colliders": [
+  "Stove",
+  "StoveBench_L",
+  "StoveBench_R",
+  "Flue",
+  "Counter",
+  "Stairs"
+ ],
+ "date": "2026-12-09"
+}

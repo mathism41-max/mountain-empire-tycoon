@@ -1,0 +1,52 @@
+{
+ "name": "MET_Refuge_Style_Trapper",
+ "triangles": 2120,
+ "parts": {
+  "MET_Refuge_Style_Trapper_Anchor": 8,
+  "MET_Refuge_Style_Trapper_Bark": 600,
+  "MET_Refuge_Style_Trapper_Bone": 156,
+  "MET_Refuge_Style_Trapper_Fur": 136,
+  "MET_Refuge_Style_Trapper_Hide": 156,
+  "MET_Refuge_Style_Trapper_Iron": 624,
+  "MET_Refuge_Style_Trapper_Lamp_Light": 112,
+  "MET_Refuge_Style_Trapper_Rope": 72,
+  "MET_Refuge_Style_Trapper_Snow": 88,
+  "MET_Refuge_Style_Trapper_Timber": 96,
+  "MET_Refuge_Style_Trapper_WoodDark": 36,
+  "MET_Refuge_Style_Trapper_WoodLight": 36
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Lamp_1": [
+   -10.4,
+   9.9,
+   -19.2
+  ],
+  "Lamp_2": [
+   10.4,
+   9.9,
+   -19.2
+  ],
+  "Lamp_3": [
+   -25.2,
+   9.3,
+   -14.0
+  ],
+  "Lamp_4": [
+   25.2,
+   9.3,
+   -14.0
+  ]
+ },
+ "colliders": [
+  "Bench",
+  "Barrel",
+  "Wood_L",
+  "Wood_R"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,24 @@
+{
+ "name": "MET_Facade_Curtains_A",
+ "triangles": 556,
+ "parts": {
+  "MET_Facade_Curtains_A_Anchor": 8,
+  "MET_Facade_Curtains_A_Brass": 172,
+  "MET_Facade_Curtains_A_Curtain": 352,
+  "MET_Facade_Curtains_A_Rope": 24
+ },
+ "size_studio": [
+  4.75,
+  4.97,
+  1.24
+ ],
+ "markers": {
+  "WindowBottom": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

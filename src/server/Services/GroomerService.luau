@@ -16,8 +16,9 @@
 --   SlopeService.GroomSections au fur et à mesure (refus hors piste, MarkDirty) : quitter à mi-chemin, démolir le
 --   garage, retracer la piste ou se déconnecter GARDE les tronçons déjà damés.
 -- - Avatar (critère 14) : pendant le passage, HumanoidRootPart ANCRÉ et posé chaque image sur le siège de la cabine
---   (Attachment "DriverSeat"), Humanoid assis ; dameuse en route sans collision (elle traverse avatars et
---   figurants, rien n'est poussé ni bloqué). À la fin, quelle qu'en soit la raison, l'avatar est désancré et reposé
+--   (Attachment "DriverSeat"), Humanoid assis ; dameuse en route sans collision (rien n'est poussé ni bloqué ;
+--   depuis le 2026-12-09, les figurants s'écartent devant elle côté client ; les avatars des joueurs restent
+--   traversés). À la fin, quelle qu'en soit la raison, l'avatar est désancré et reposé
 --   DEVANT l'ouverture du garage (GroomerRules.ExitPoint), sur un point libre de toute emprise et avec du terrain
 --   (ConstructionRules.FindSpawnPoint) ; garage hangar ouvert sur l'avant et les côtés (BuildingModels).
 -- - Fin : demande du joueur (Exit), piste damée puis pause de GroomerRules.FinishSeconds (Completed), garage démoli
@@ -34,6 +35,13 @@
 --   garage ; une seule pause « Pistes damées ! » à la fin ; piste démolie ou retracée en route : piste suivante.
 --   Remontées arrêtées pendant toute la session (règle actuelle, §8.1 mesuré par VisitorService). Lina (mission 7.1
 --   réussie sans Confort 2) : ProgressEvent "GroomerLesson" (clé de texte provisoire GroomerRules.LinaChainTextKey).
+-- - 2026-12-09 (test du créateur : « petites téléportations à gauche et à droite », « pivote d'un seul coup ») : la
+--   pose est un état SERVEUR continu (session.motion, GroomerRules « Mouvement continu ») : direction de la piste lissée
+--   (corde à ± 8 m au lieu du segment du tracé), stick = vitesse de décalage proportionnelle à l'avance (au lieu d'un
+--   décalage immédiat), regard tourné à 60°/s au plus (90°/s à la sortie du garage). Seul ce service écrit la pose ;
+--   le client n'en montre qu'une copie lissée. Diagnostics : attributs Diag* du Model, `motion` de MET_Debug "Groomer"
+--   et du dernier passage, ligne de bilan dans la sortie. Les figurants s'écartent côté client (VisitorController,
+--   GroomerRules.YieldOffset) : ce sont des Parts locales, aucune collision serveur n'est possible avec eux.
 --
 -- API publique (serveur seulement) :
 --   GroomerService.StartDrive(player): (boolean, ActionError?)
@@ -42,6 +50,8 @@
 --   GroomerService.IsDriving(player): boolean
 --   GroomerService.GetDebugState(player): { [string]: any }           -- MET_Debug "Groomer"
 --   GroomerService.DebugHold(player, seconds): boolean                -- Studio : maintient l'accélérateur par la vraie Remote
+--   GroomerService.PausesLifts(player): boolean                       -- remontées à l'arrêt (VisitorService)
+--   GroomerService.SetDebugKeepLifts(player, on): boolean             -- Studio : remontées en marche pendant le damage
 --   GroomerService.DriveEnded : Signal<(Player, { reason: string, progress: number, completed: boolean })>
 -- Remotes : GroomerStart, GroomerDrive, GroomerExit (Net : débit, validation) -> ActionResult (GroomerStart,
 -- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
@@ -67,6 +77,7 @@ local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local World = require(Shared.Config.World)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
@@ -119,6 +130,10 @@ type Session = {
 	connections: { RBXScriptConnection },
 	published: { state: string, progress: number, throttle: boolean, cruise: boolean },
 	completed: boolean,
+	-- 2026-12-09 (mouvement continu) : pose réelle tenue ici seulement, horloge de la dernière pose, diagnostics publiés.
+	motion: GroomerRules.Motion,
+	lastPose: number,
+	diagAt: number,
 }
 
 local PATTR = ClientContract.PlayerAttributes
@@ -127,6 +142,7 @@ local GARAGE_KIND = "Groomer"
 local RIBBON_CLEARANCE = 0.3 -- studs au-dessus du sol (ruban à 0,25)
 local PITCH_PROBE = 6 -- studs devant / derrière pour l'inclinaison de la dameuse
 local EXIT_LIFT = 3.5 -- studs au-dessus du sol pour reposer l'avatar
+local DIAG_SECONDS = 0.5 -- s entre deux publications des diagnostics sur le Model (attributs Diag*)
 
 local GroomerService = {}
 
@@ -135,6 +151,9 @@ GroomerService.DriveEnded = Signal.new() :: Signal.Signal<Player, EndInfo>
 local sessions: { [Player]: Session } = {}
 -- Dernier passage terminé par joueur (MET_Debug, critère 3 : durée mesurée).
 local lastRuns: { [Player]: { [string]: any } } = {}
+-- Studio (MET_Debug "GroomerNight") : remontées laissées en marche pendant le damage, pour voir des skieurs croiser
+-- la dameuse. Jamais hors Studio (SetDebugKeepLifts refuse).
+local keepLifts: { [Player]: boolean } = {}
 
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	if player.Parent == Players then
@@ -219,13 +238,41 @@ local function publishLegs(player: Player, session: Session)
 	player:SetAttribute(PATTR.GroomerLegs, session.legs)
 end
 
--- Position et regard actuels de la dameuse en route, dans le plan local de la vallée.
+-- Position et regard actuels de la dameuse en route, dans le plan local de la vallée (pose tenue par le serveur).
 local function currentFlatPose(session: Session): (Vector2, Vector2)
+	local motion = session.motion
+	if motion.ready then
+		return motion.pos, motion.heading
+	end
 	local pivot = session.model:GetPivot()
 	local localPos = session.origin:PointToObjectSpace(pivot.Position)
 	local look = session.origin:VectorToObjectSpace(pivot.LookVector)
 	local dir = Vector2.new(look.X, look.Z)
 	return Vector2.new(localPos.X, localPos.Z), if dir.Magnitude > 1e-3 then dir.Unit else Vector2.new(0, 1)
+end
+
+-- Diagnostics du mouvement (MET_Debug, attributs Diag* du Model, bilan de fin) : arrondis lisibles.
+local function motionDiag(motion: GroomerRules.Motion): { [string]: any }
+	return {
+		frames = motion.frames,
+		snaps = motion.snaps,
+		lateralJumpMax = math.round(motion.lateralJumpMax * 1000) / 1000,
+		yawRateMax = math.round(motion.yawRateMax * 10) / 10,
+		offset = math.round(motion.offset * 100) / 100,
+	}
+end
+
+local function publishDiag(session: Session, now: number)
+	if now - session.diagAt < DIAG_SECONDS then
+		return
+	end
+	session.diagAt = now
+	local diag = motionDiag(session.motion)
+	local model = session.model
+	model:SetAttribute(GATTR.DiagSnaps, diag.snaps)
+	model:SetAttribute(GATTR.DiagLateralJump, diag.lateralJumpMax)
+	model:SetAttribute(GATTR.DiagYawRate, diag.yawRateMax)
+	model:SetAttribute(GATTR.DiagOffset, diag.offset)
 end
 
 -- Enchaînement : passe à la piste suivante de la session (transfert de GroomerRules.TransferSeconds depuis la
@@ -269,6 +316,7 @@ end
 -- Avance un passage d'une image : tronçons damés, pose, attributs. Renvoie true si le passage est terminé.
 local function update(player: Player, session: Session, now: number): boolean
 	local drive = session.drive
+	local before = drive.progress
 	local groomed = GroomerRules.Step(drive, now)
 	if #groomed > 0 then
 		session.legGroomed += SlopeService.GroomSections(player, session.slopeId, groomed)
@@ -289,20 +337,41 @@ local function update(player: Player, session: Session, now: number): boolean
 			drive = session.drive
 		end
 	end
-	local cframe: CFrame
+	-- 2026-12-09 (mouvement continu, GroomerRules « Mouvement continu ») : une seule pose, tenue ici ; position continue
+	-- (direction de la piste lissée, décalage intégré à vitesse bornée), regard tourné à vitesse bornée.
+	local dt = math.clamp(now - session.lastPose, 0, GroomerRules.MaxStepSeconds)
+	session.lastPose = now
+	local motion = session.motion
+	local fallbackY: number
 	if drive.phase == "Boarding" then
-		-- Sortie du garage ou transfert (enchaînement) : durée propre à ce passage.
+		-- Sortie du garage ou transfert (enchaînement) : durée propre à ce passage ; arrivée sur l'axe de la piste.
 		local t = (now - drive.startedAt) / math.max(drive.boardEnd - drive.startedAt, 1e-3)
 		local p, dir =
 			GroomerRules.BoardingPose(session.boardFrom, session.boardFromDir, session.boardTo, session.boardToDir, t)
-		cframe = poseCFrame(session, p, dir, session.path.heights[1])
+		motion.offset = 0
+		GroomerRules.StepMotion(motion, p, dir, dt, GroomerRules.BoardYawRate, false)
+		fallbackY = session.path.heights[1]
 	else
-		local p, height, dir = GroomerRules.PoseAt(session.path, drive.progress)
-		local right = Vector2.new(-dir.Y, dir.X)
-		local offset = GroomerRules.LateralOffset(drive.lateral, session.ribbonWidth)
-		cframe = poseCFrame(session, p + right * offset, dir, height)
+		-- Avance réelle de cette image (studs/s) : le décalage ne bouge qu'en roulant, comme un vrai véhicule.
+		local forward = if dt > 0 and drive.progress > before
+			then (drive.progress - before) * World.StudsPerMeter / dt
+			else 0
+		local p, height, heading, offset = GroomerRules.DrivingTarget(
+			session.path,
+			drive.progress,
+			motion.offset,
+			GroomerRules.SteerInput(GroomerRules.EffectiveSteer(drive, now)),
+			forward,
+			GroomerRules.LateralRoom(session.ribbonWidth),
+			dt
+		)
+		motion.offset = offset
+		GroomerRules.StepMotion(motion, p, heading, dt, GroomerRules.MaxYawRate, true)
+		fallbackY = height
 	end
+	local cframe = poseCFrame(session, motion.pos, motion.heading, fallbackY)
 	session.model:PivotTo(cframe)
+	publishDiag(session, now)
 	if session.root.Parent ~= nil then
 		seatCharacter(session)
 	end
@@ -392,6 +461,7 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		return false
 	end
 	sessions[player] = nil
+	keepLifts[player] = nil -- réglage Studio valable pour UN passage
 	for _, connection in session.connections do
 		connection:Disconnect()
 	end
@@ -402,6 +472,7 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		completed = session.completed,
 		slopes = session.slopesDone,
 	}
+	local diag = motionDiag(session.motion)
 	lastRuns[player] = {
 		reason = reason,
 		progress = info.progress,
@@ -418,6 +489,8 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		slopes = session.slopesDone,
 		legs = session.leg,
 		sessionSeconds = os.clock() - session.startedAt,
+		-- 2026-12-09 : sauts de la pose pendant la conduite (attendu : snaps 0, lateralJumpMax < 1, yawRateMax <= 60).
+		motion = diag,
 	}
 	pcall(releaseCharacter, player, session)
 	session.model:Destroy()
@@ -456,7 +529,9 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 	end
 	print(
 		`[Groomer] Passage de {player.UserId} terminé ({reason}) : {math.floor(info.progress * 100)} %, `
-			.. `{drive.passed}/{drive.sectionCount} tronçon(s) traversé(s), {info.slopes} piste(s) damée(s)`
+			.. `{drive.passed}/{drive.sectionCount} tronçon(s) traversé(s), {info.slopes} piste(s) damée(s) ; `
+			.. `pose : {diag.snaps} recalage(s), saut de côté max {diag.lateralJumpMax} studs/image, `
+			.. `rotation max {diag.yawRateMax}°/s ({diag.frames} images)`
 	)
 	GroomerService.DriveEnded:Fire(player, info)
 	return true
@@ -578,6 +653,9 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		connections = {},
 		published = { state = "", progress = -1, throttle = false, cruise = false },
 		completed = false,
+		motion = GroomerRules.NewMotion(),
+		lastPose = now,
+		diagAt = 0,
 	}
 	sessions[player] = session
 	-- U0-B (P3) : piste du passage en cours, pour l'écran de conduite (ui-ux) ; remis à 0 / "" par finish.
@@ -667,10 +745,29 @@ function GroomerService.GetDebugState(player: Player): { [string]: any }
 		state.legs = session.legs
 		state.slopesDone = session.slopesDone
 		state.machine = table.clone(session.machine)
+		-- 2026-12-09 : mouvement continu (direction en vigueur, sauts mesurés depuis le départ).
+		state.steer = GroomerRules.EffectiveSteer(drive, now)
+		state.motion = motionDiag(session.motion)
 	else
 		state.machine = machineOf(player) -- machine du prochain départ
 	end
+	state.keepLifts = keepLifts[player] == true
 	return state
+end
+
+-- Remontées du joueur à l'arrêt (VisitorService : env.liftsPaused) : pendant le passage, sauf réglage Studio.
+function GroomerService.PausesLifts(player: Player): boolean
+	return sessions[player] ~= nil and keepLifts[player] ~= true
+end
+
+-- Studio seulement (MET_Debug "GroomerNight") : laisser tourner les remontées pendant le damage (skieurs sur la
+-- piste pour vérifier qu'ils s'écartent). Refusé hors Studio.
+function GroomerService.SetDebugKeepLifts(player: Player, on: boolean): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	keepLifts[player] = if on == true then true else nil
+	return true
 end
 
 -- Studio : maintient l'accélérateur `seconds` secondes en passant par la VRAIE Remote (Net.DebugDispatch : même
@@ -682,12 +779,17 @@ function GroomerService.DebugHold(player: Player, seconds: unknown): boolean
 	local duration = math.min(seconds, 600)
 	task.spawn(function()
 		local stopAt = os.clock() + duration
+		-- 2026-12-09 : garde la direction en vigueur (le stick du joueur n'est pas remis à 0 par le maintien).
+		local function steerOf(): number
+			local session = sessions[player]
+			return if session then GroomerRules.EffectiveSteer(session.drive, os.clock()) else 0
+		end
 		while os.clock() < stopAt and sessions[player] ~= nil do
-			Net.DebugDispatch(Network.Names.GroomerDrive, player, true, 0)
+			Net.DebugDispatch(Network.Names.GroomerDrive, player, true, steerOf())
 			task.wait(GroomerRules.ResendSeconds)
 		end
 		if sessions[player] ~= nil then
-			Net.DebugDispatch(Network.Names.GroomerDrive, player, false, 0)
+			Net.DebugDispatch(Network.Names.GroomerDrive, player, false, steerOf())
 		end
 	end)
 	return true
@@ -803,6 +905,7 @@ function GroomerService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		finish(player, "Left", false)
 		lastRuns[player] = nil
+		keepLifts[player] = nil
 	end)
 	RunService.Heartbeat:Connect(onHeartbeat)
 end

@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitIn_Oars_Net",
+ "triangles": 492,
+ "parts": {
+  "MET_KitIn_Oars_Net_Anchor": 8,
+  "MET_KitIn_Oars_Net_Float": 256,
+  "MET_KitIn_Oars_Net_Iron": 12,
+  "MET_KitIn_Oars_Net_Rope": 144,
+  "MET_KitIn_Oars_Net_Timber": 24,
+  "MET_KitIn_Oars_Net_WoodLight": 48
+ },
+ "size_studio": [
+  7.69,
+  6.09,
+  1.11
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

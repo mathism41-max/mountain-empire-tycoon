@@ -1,0 +1,42 @@
+{
+ "name": "MET_Chalet_TrailPost",
+ "triangles": 578,
+ "parts": {
+  "MET_Chalet_TrailPost_Anchor": 8,
+  "MET_Chalet_TrailPost_Glow_Glow": 76,
+  "MET_Chalet_TrailPost_Iron": 102,
+  "MET_Chalet_TrailPost_Light": 12,
+  "MET_Chalet_TrailPost_Sign_WoodLight": 16,
+  "MET_Chalet_TrailPost_Snow": 94,
+  "MET_Chalet_TrailPost_Stone": 112,
+  "MET_Chalet_TrailPost_Timber": 122,
+  "MET_Chalet_TrailPost_WoodLight": 36
+ },
+ "size_studio": [
+  8.4,
+  9.9,
+  5.0
+ ],
+ "markers": {
+  "Teleport": [
+   0.0,
+   0.0,
+   -3.2
+  ],
+  "Light": [
+   -1.6,
+   6.2,
+   0.0
+  ],
+  "Sign": [
+   2.0,
+   6.9,
+   -0.12
+  ]
+ },
+ "colliders": [
+  "Post",
+  "Base"
+ ],
+ "date": "2026-12-09"
+}

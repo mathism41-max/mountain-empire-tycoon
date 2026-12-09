@@ -404,6 +404,11 @@ local GroomerAttributes = table.freeze({
 	-- QA M2 (2026-12-09) : couleurs du garage « c1,c2,c3 » (CustomizeRules.ColorsText) : le client recolore les pièces
 	-- du kit de l'Art qu'il pose sur sa copie lissée (Controllers/GroomerKitController).
 	Colors = "Colors",
+	-- 2026-12-09 (mouvement continu, diagnostics lisibles en Play, toutes les 0,5 s ; GroomerRules.Motion) :
+	DiagSnaps = "DiagSnaps", -- number : images de conduite où la pose serveur a sauté (attendu : 0)
+	DiagLateralJump = "DiagLateralJump", -- number : plus grand déplacement de côté en une image (studs, attendu < 1)
+	DiagYawRate = "DiagYawRate", -- number : plus grande vitesse de rotation (degrés/s, plafond 60)
+	DiagOffset = "DiagOffset", -- number : décalage latéral actuel par rapport à l'axe de la piste (studs)
 })
 -- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).

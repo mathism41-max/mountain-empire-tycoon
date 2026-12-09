@@ -68,6 +68,29 @@ export type Drive = {
 	-- DEC-085 : vitesse du passage (m/s, machine × arbre, plafonnée ; absente = ancienne règle) et régulateur.
 	speed: number?,
 	cruise: boolean?,
+	-- 2026-12-09 (mouvement continu) : la direction tient jusqu'à cet instant sans renouvellement (absent = 0).
+	lateralUntil: number?,
+}
+
+-- 2026-12-09 (mouvement continu) : pose réelle de la dameuse tenue par le SERVEUR (plan local de la vallée) et
+-- diagnostics (sauts d'une image mesurés pendant la conduite, pas pendant la sortie du garage).
+export type Motion = {
+	ready: boolean, -- false avant la 1re pose (la 1re pose est prise telle quelle)
+	pos: Vector2, -- studs
+	heading: Vector2, -- unitaire : regard de la dameuse
+	offset: number, -- studs : décalage latéral par rapport à l'axe de la piste (+ = vers `right` de PathFrame)
+	frames: number, -- images mesurées (conduite)
+	snaps: number, -- images où la pose a sauté (> SnapLateral studs de côté ou > SnapYaw de rotation)
+	lateralJumpMax: number, -- studs : plus grand déplacement de côté en une image (conduite)
+	yawRateMax: number, -- degrés/s : plus grande vitesse de rotation (conduite)
+}
+
+-- Obstacle pour l'écart des figurants : emprise d'une dameuse dans un plan (studs).
+export type Footprint = {
+	center: Vector2, -- centre de l'emprise
+	forward: Vector2, -- unitaire : avant de la dameuse
+	halfWidth: number,
+	halfLength: number,
 }
 
 local GroomerRules = {}
@@ -80,6 +103,7 @@ GroomerRules.ExitClearance = 6 -- studs devant l'ouverture du garage où le joue
 GroomerRules.HalfWidth = 6.5 -- demi-largeur de la dameuse greybox (studs, échelle du kit)
 GroomerRules.SpeedMps = GROOMER.SpeedMps
 GroomerRules.BoardSeconds = GROOMER.BoardSeconds
+GroomerRules.SteerHoldSeconds = 0.6 -- 2026-12-09 : une intention de direction tient au plus 0,6 s
 
 -- DEC-085 : plafonds de la spec §6 et constantes de la dameuse améliorable.
 GroomerRules.UpgradeKey = "Groomer" -- clé du champ `upgrades` (UpgradeRules.FixtureIds.Groomer)
@@ -360,6 +384,7 @@ function GroomerRules.NewDrive(lengthMeters: number, now: number, speedBonus: nu
 		passed = 0,
 		throttleUntil = 0,
 		lateral = 0,
+		lateralUntil = 0,
 		lastStep = now,
 		doneAt = nil,
 	}
@@ -382,6 +407,7 @@ function GroomerRules.NewLeg(previous: Drive, lengthMeters: number, now: number)
 		passed = 0,
 		throttleUntil = if previous.cruise == true and previous.throttleUntil == math.huge then math.huge else 0,
 		lateral = 0,
+		lateralUntil = 0,
 		lastStep = now,
 		doneAt = nil,
 	}
@@ -399,7 +425,18 @@ function GroomerRules.Intent(drive: Drive, now: number, throttle: boolean, later
 	else
 		drive.throttleUntil = if throttle then now + GroomerRules.ThrottleHoldSeconds else 0
 	end
-	drive.lateral = math.clamp(lateral, -1, 1)
+	drive.lateral = math.clamp(if lateral == lateral then lateral else 0, -1, 1)
+	-- 2026-12-09 : la direction est une intention à durée limitée, comme l'accélérateur (une intention « tout droit »
+	-- perdue ne fait pas dériver la dameuse jusqu'au bord).
+	drive.lateralUntil = now + GroomerRules.SteerHoldSeconds
+end
+
+-- Direction en vigueur à `now` (-1..1) : la dernière intention si elle n'a pas expiré, sinon 0.
+function GroomerRules.EffectiveSteer(drive: Drive, now: number): number
+	if now < (drive.lateralUntil or 0) then
+		return drive.lateral
+	end
+	return 0
 end
 
 -- Régulateur engagé (voyant « Régulateur ») ?
@@ -667,10 +704,223 @@ function GroomerRules.ExitPoint(center: Vector2, depth: number, turn: number): V
 	return center + GroomerRules.FrontDirection(turn) * (depth / 2 + GroomerRules.ExitClearance)
 end
 
--- Décalage latéral visuel (stick gauche) en studs, borné pour que la dameuse reste sur le ruban de `ribbonWidth`.
+-- Marge latérale (studs) dont la dameuse dispose de chaque côté de l'axe du ruban de `ribbonWidth`.
+function GroomerRules.LateralRoom(ribbonWidth: number): number
+	local width = if ribbonWidth == ribbonWidth then ribbonWidth else 0
+	return math.max(0, width / 2 - GroomerRules.HalfWidth - 1)
+end
+
+-- ANCIENNE règle (gardée pour comparaison et tests) : stick -> décalage IMMÉDIAT. C'était la cause des « petites
+-- téléportations à gauche et à droite » (2026-12-09) : le décalage sautait de toute la marge en une image.
 function GroomerRules.LateralOffset(lateral: number, ribbonWidth: number): number
-	local room = math.max(0, ribbonWidth / 2 - GroomerRules.HalfWidth - 1)
-	return math.clamp(if lateral == lateral then lateral else 0, -1, 1) * room
+	return math.clamp(if lateral == lateral then lateral else 0, -1, 1) * GroomerRules.LateralRoom(ribbonWidth)
+end
+
+-- ===== Mouvement continu (2026-12-09, test du créateur : « petites téléportations à gauche et à droite » en
+-- tournant, « pivote d'un seul coup » dans les virages) =====
+-- Causes établies dans le code d'avant : (1) le regard était la direction du SEGMENT courant du tracé (PoseAt), qui
+-- change d'un coup à chaque point de contrôle (virage de 30 à 90° en une image), posé tel quel par CFrame.lookAt ;
+-- (2) le stick donnait directement le décalage (LateralOffset : stick plein = toute la marge en une image), appliqué
+-- perpendiculairement à ce segment : saut de côté au moindre mouvement du stick, et à chaque angle du tracé dès que
+-- le décalage n'était pas nul. La copie lissée du client (SmoothPose) ne faisait qu'étaler ces sauts sur ~0,3 s.
+-- Désormais (serveur seul juge, aucune position venant du client) :
+--   - direction de la piste = corde entre les points à ± TangentWindowMeters (continue le long du tracé) ;
+--   - le stick est une VITESSE de décalage proportionnelle à l'avance (SteerRatio : comme un vrai véhicule, rien ne
+--     bouge de côté à l'arrêt) ; relâcher garde la trajectoire ; décalage borné à la marge du ruban ;
+--   - le regard rejoint la direction visée en douceur (YawResponse) sans jamais dépasser MaxYawRate ;
+--   - diagnostics : images mesurées, « recalages » (sauts de plus de SnapLateral studs ou SnapYaw), sauts maximaux.
+GroomerRules.TangentWindowMeters = 8
+GroomerRules.SteerRatio = 0.45 -- studs de côté par stud parcouru, stick au maximum (≈ 24°)
+GroomerRules.SteerDeadzone = 0.15
+GroomerRules.RecenterSpeed = 6 -- studs/s : retour dans la marge si elle rétrécit (jamais un saut)
+GroomerRules.MaxYawRate = math.rad(60) -- rad/s en conduite
+GroomerRules.BoardYawRate = math.rad(90) -- rad/s pendant la sortie du garage et les transferts
+GroomerRules.YawResponse = 6 -- 1/s : douceur du regard (retard ~0,17 s)
+GroomerRules.SnapLateral = 1 -- studs en une image : compté comme recalage
+GroomerRules.SnapYaw = math.rad(10) -- rad en une image : compté comme recalage
+
+local function wrapAngle(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+local function angleOf(v: Vector2): number
+	return math.atan2(v.Y, v.X)
+end
+
+-- Stick -> direction (-1..1) : zone morte puis remise à l'échelle ; NaN = 0.
+function GroomerRules.SteerInput(lateral: number): number
+	local value = math.clamp(if lateral == lateral then lateral else 0, -1, 1)
+	local magnitude = math.abs(value)
+	if magnitude <= GroomerRules.SteerDeadzone then
+		return 0
+	end
+	return math.sign(value) * (magnitude - GroomerRules.SteerDeadzone) / (1 - GroomerRules.SteerDeadzone)
+end
+
+-- Point de l'axe, hauteur et direction CONTINUE de la piste à `meters` du bas.
+function GroomerRules.PathFrame(path: Path, meters: number): (Vector2, number, Vector2)
+	local s = math.clamp(if meters == meters then meters else 0, 0, path.total)
+	local point, height, segment = GroomerRules.PoseAt(path, s)
+	local window = GroomerRules.TangentWindowMeters
+	local ahead = GroomerRules.PoseAt(path, math.min(path.total, s + window))
+	local behind = GroomerRules.PoseAt(path, math.max(0, s - window))
+	return point, height, unitOr(ahead - behind, segment)
+end
+
+-- Nouveau décalage (studs) après `dt` : vitesse de côté = direction × SteerRatio × avance (studs/s), bornée à la
+-- marge `room` ; au-delà de la marge (ruban plus étroit), retour à RecenterSpeed au plus.
+function GroomerRules.SteerOffset(offset: number, steer: number, forwardStuds: number, room: number, dt: number): number
+	local current = if offset == offset then offset else 0
+	if not (dt > 0) then
+		return current
+	end
+	local limit = math.max(0, if room == room then room else 0)
+	local forward = math.max(0, if forwardStuds == forwardStuds then forwardStuds else 0)
+	local stick = math.clamp(if steer == steer then steer else 0, -1, 1)
+	if math.abs(current) > limit then
+		local back = GroomerRules.RecenterSpeed * dt
+		return math.sign(current) * math.max(limit, math.abs(current) - back)
+	end
+	return math.clamp(current + stick * GroomerRules.SteerRatio * forward * dt, -limit, limit)
+end
+
+-- Pose visée en conduite : (position, hauteur de l'axe, regard visé, nouveau décalage). Le regard suit la piste,
+-- incliné par la vitesse de côté (on voit la dameuse braquer quand on tourne).
+function GroomerRules.DrivingTarget(
+	path: Path,
+	meters: number,
+	offset: number,
+	steer: number,
+	forwardStuds: number,
+	room: number,
+	dt: number
+): (Vector2, number, Vector2, number)
+	local center, height, tangent = GroomerRules.PathFrame(path, meters)
+	local nextOffset = GroomerRules.SteerOffset(offset, steer, forwardStuds, room, dt)
+	local right = Vector2.new(-tangent.Y, tangent.X)
+	local slip = 0
+	if dt > 0 and forwardStuds > 0.5 then
+		slip = math.clamp((nextOffset - offset) / dt / forwardStuds, -GroomerRules.SteerRatio, GroomerRules.SteerRatio)
+	end
+	return center + right * nextOffset, height, unitOr(tangent + right * slip, tangent), nextOffset
+end
+
+-- Regard suivant : rejoint `target` en douceur, jamais plus vite que `maxRate` (rad/s, MaxYawRate par défaut).
+function GroomerRules.TurnToward(heading: Vector2, target: Vector2, dt: number, maxRate: number?): Vector2
+	local from = unitOr(heading, unitOr(target, Vector2.new(0, 1)))
+	local goal = unitOr(target, from)
+	if not (dt > 0) then
+		return from
+	end
+	local diff = wrapAngle(angleOf(goal) - angleOf(from))
+	local step = diff * (1 - math.exp(-GroomerRules.YawResponse * math.min(dt, 1)))
+	local limit = (maxRate or GroomerRules.MaxYawRate) * math.min(dt, GroomerRules.MaxStepSeconds)
+	step = math.clamp(step, -limit, limit)
+	local angle = angleOf(from) + step
+	return Vector2.new(math.cos(angle), math.sin(angle))
+end
+
+function GroomerRules.NewMotion(): Motion
+	return {
+		ready = false,
+		pos = Vector2.zero,
+		heading = Vector2.new(0, 1),
+		offset = 0,
+		frames = 0,
+		snaps = 0,
+		lateralJumpMax = 0,
+		yawRateMax = 0,
+	}
+end
+
+-- Avance la pose réelle d'une image : position = `targetPos` (continue par construction), regard tourné vers
+-- `targetHeading` à vitesse bornée. `measure` : compter les diagnostics (conduite). 1re image : pose prise telle quelle.
+function GroomerRules.StepMotion(
+	motion: Motion,
+	targetPos: Vector2,
+	targetHeading: Vector2,
+	dt: number,
+	maxRate: number?,
+	measure: boolean?
+)
+	if not motion.ready then
+		motion.ready = true
+		motion.pos = targetPos
+		motion.heading = unitOr(targetHeading, Vector2.new(0, 1))
+		return
+	end
+	local previous = motion.heading
+	local heading = GroomerRules.TurnToward(previous, targetHeading, dt, maxRate)
+	if measure then
+		local delta = targetPos - motion.pos
+		local lateral = math.abs(delta:Dot(Vector2.new(-heading.Y, heading.X)))
+		local yaw = math.abs(wrapAngle(angleOf(heading) - angleOf(previous)))
+		motion.frames += 1
+		motion.lateralJumpMax = math.max(motion.lateralJumpMax, lateral)
+		if dt > 0 then
+			motion.yawRateMax = math.max(motion.yawRateMax, math.deg(yaw) / dt)
+		end
+		if lateral > GroomerRules.SnapLateral or yaw > GroomerRules.SnapYaw then
+			motion.snaps += 1
+		end
+	end
+	motion.pos = targetPos
+	motion.heading = heading
+end
+
+-- ===== Figurants qui s'écartent devant la dameuse (2026-12-09, « on traverse encore les PNJ ») =====
+-- Cause établie : les figurants (VisitorController) sont des Parts LOCALES au client, ancrées et sans collision,
+-- posées chaque image sur leur trajet ; la dameuse est un modèle serveur ancré sans collision, déplacé sur rails.
+-- Aucune physique ne peut donc les séparer (ni CollisionGroup ni CanCollide n'y changent rien : rien ne simule de
+-- contact entre deux objets ancrés). Le client écarte donc les figurants : un figurant dans le couloir de la
+-- dameuse (devant elle sur YieldAheadStuds, sur son emprise, derrière sur YieldBehindStuds) est poussé de côté
+-- jusqu'à demi-largeur + YieldMargin, progressivement à l'approche (YieldFullStuds avant l'avant : écart complet).
+GroomerRules.YieldMargin = 3 -- studs au-delà du flanc
+GroomerRules.YieldAheadStuds = 40 -- studs devant l'avant où l'écart commence
+GroomerRules.YieldFullStuds = 8 -- studs devant l'avant où l'écart est complet
+GroomerRules.YieldBehindStuds = 10 -- studs derrière l'arrière où le figurant reprend sa place
+
+-- Déplacement (même plan que les arguments) à ajouter à `point` pour l'écarter de la dameuse, et côté utilisé (+1 à
+-- droite, -1 à gauche, 0 : rien à faire). Côté : `side` s'il est donné (le figurant garde le côté choisi tant qu'il
+-- s'écarte : jamais de passage d'un flanc à l'autre à travers la dameuse), sinon celui où se trouve déjà le point
+-- (à droite si pile dans l'axe).
+function GroomerRules.YieldOffset(point: Vector2, footprint: Footprint, side: number?): (Vector2, number)
+	local forward = unitOr(footprint.forward, Vector2.new(0, 1))
+	local right = Vector2.new(-forward.Y, forward.X)
+	local d = point - footprint.center
+	local x, z = d:Dot(right), d:Dot(forward)
+	local need = footprint.halfWidth + GroomerRules.YieldMargin
+	local chosen: number = if side == 1 then 1 elseif side == -1 then -1 elseif x >= 0 then 1 else -1
+	-- Hors du couloir (assez loin d'un flanc ou de l'autre) : rien à faire.
+	if x ~= x or z ~= z or math.abs(x) >= need then
+		return Vector2.zero, 0
+	end
+	local front = footprint.halfLength
+	local weight: number
+	if z > front + GroomerRules.YieldFullStuds then
+		weight = 1
+			- (z - front - GroomerRules.YieldFullStuds)
+				/ (GroomerRules.YieldAheadStuds - GroomerRules.YieldFullStuds)
+	elseif z < -front then
+		weight = 1 - (-front - z) / GroomerRules.YieldBehindStuds
+	else
+		weight = 1
+	end
+	if weight <= 0 then
+		return Vector2.zero, 0
+	end
+	weight = math.clamp(weight, 0, 1)
+	weight = weight * weight * (3 - 2 * weight)
+	return right * ((chosen * need - x) * weight), chosen
+end
+
+-- Le point est-il DANS l'emprise de la dameuse (sans marge) ? Diagnostic « PNJ traversé ».
+function GroomerRules.InFootprint(point: Vector2, footprint: Footprint): boolean
+	local forward = unitOr(footprint.forward, Vector2.new(0, 1))
+	local d = point - footprint.center
+	local x = d:Dot(Vector2.new(-forward.Y, forward.X))
+	local z = d:Dot(forward)
+	return math.abs(x) < footprint.halfWidth and math.abs(z) < footprint.halfLength
 end
 
 return table.freeze(GroomerRules)

@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitIn_Chandelier_Crystal",
+ "triangles": 1266,
+ "parts": {
+  "MET_KitIn_Chandelier_Crystal_Anchor": 8,
+  "MET_KitIn_Chandelier_Crystal_Brass": 508,
+  "MET_KitIn_Chandelier_Crystal_Cream": 240,
+  "MET_KitIn_Chandelier_Crystal_Crystal": 354,
+  "MET_KitIn_Chandelier_Crystal_Iron": 12,
+  "MET_KitIn_Chandelier_Crystal_Light": 144
+ },
+ "size_studio": [
+  4.83,
+  4.9,
+  4.83
+ ],
+ "markers": {
+  "Mount": [
+   0.0,
+   4.9,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   1.4,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
