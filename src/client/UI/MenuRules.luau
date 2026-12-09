@@ -157,6 +157,16 @@ function MenuRules.GiftHints(ready: boolean, words: { [string]: string }): { Hin
 	}
 end
 
+-- Aides de la Carte (carnet A) : Croix pose le repère de la ligne choisie (ou le retire), haut / bas parcourt la liste,
+-- Rond ferme. `words` : Goto, Scroll, Close.
+function MenuRules.MapHints(words: { [string]: string }): { Hint }
+	return {
+		{ pads = { "ButtonA" }, keys = {}, text = words.Goto },
+		{ pads = { "DPadUp", "DPadDown" }, keys = { words.Wheel }, text = words.Scroll },
+		{ pads = { "ButtonB" }, keys = { "Backspace" }, text = words.Close },
+	}
+end
+
 -- Touches d'une aide pour l'appareil (manette : boutons ; clavier : touches ; tactile : aucune).
 function MenuRules.HintKeys(hint: Hint, device: string?): { string }
 	if device == "Gamepad" then

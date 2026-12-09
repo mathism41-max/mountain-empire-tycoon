@@ -4830,6 +4830,20 @@ Strings.MenusV2 = deepFreeze({
 			Locked = "À VENIR",
 		},
 	},
+	-- Carte (A, MENUS_V2 §4.3) : double page du carnet. Gauche : croquis de la vallée (provisoire tant que l'image de
+	-- l'Art n'est pas livrée ; aucun numéro ni repère dessus sans l'accord du créateur) ; droite : la liste du Guide.
+	Map = {
+		Title = "Carte",
+		SketchTitle = "La vallée",
+		SketchNote = "Croquis provisoire : le dessin de la vallée arrive bientôt.",
+		SketchHelp = "Les pas lumineux te guident sur place : choisis où aller sur la page de droite.",
+		Peaks = "Les sommets",
+		Slopes = "Les pistes",
+		Village = "Le village",
+		Base = "Le pied des pistes",
+		Pin = "Pense-bête",
+		HintsTouch = "Touche une ligne pour y aller",
+	},
 	English = { -- traduction future (non affichée)
 		Close = "Close",
 		Keys = { Backspace = "Back", BackspaceLong = "Backspace", Click = "click", Wheel = "wheel" },
@@ -4876,6 +4890,18 @@ Strings.MenusV2 = deepFreeze({
 			Title = "Quests",
 			LetterTitle = "Steve's letter",
 			Stamps = { Open = "IN PROGRESS", Done = "DONE", Locked = "COMING" },
+		},
+		Map = {
+			Title = "Map",
+			SketchTitle = "The valley",
+			SketchNote = "Temporary sketch: the valley drawing is coming soon.",
+			SketchHelp = "Glowing footprints guide you there: pick a place on the right page.",
+			Peaks = "The peaks",
+			Slopes = "The slopes",
+			Village = "The village",
+			Base = "The base area",
+			Pin = "Reminder",
+			HintsTouch = "Tap a line to go there",
 		},
 	},
 })

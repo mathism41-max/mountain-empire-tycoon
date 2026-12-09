@@ -168,6 +168,9 @@ return function(test: TestKit.TestFn)
 		local words2 = { Choose = "Choisir", Later = "Plus tard", Close = "Fermer" }
 		Equal(texts(Rules.GiftHints(true, words2)), "Choisir|Plus tard", "cadeau prêt : Rond = plus tard")
 		Equal(texts(Rules.GiftHints(false, words2)), "Choisir|Fermer", "cadeau déjà pris : Rond = fermer")
+		local map = Rules.MapHints({ Goto = "Y aller", Wheel = "molette", Scroll = "défiler", Close = "Fermer" })
+		Equal(texts(map), "Y aller|défiler|Fermer", "carte")
+		Equal(table.concat(Rules.HintKeys(map[3], "KeyboardMouse"), ","), "Backspace", "carte : Retour arrière")
 	end)
 
 	test("carnet : mission mise en avant (principale ouverte, sinon la 1re ouverte, sinon rien)", function()
@@ -225,6 +228,8 @@ return function(test: TestKit.TestFn)
 		Equal(M.Station.Title, "MA STATION", "titre gravé")
 		Equal(M.Journal.Title, "Quêtes", "titre du carnet")
 		Equal(M.Journal.Stamps.Open, "EN COURS", "tampon")
+		Equal(M.Map.Title, "Carte", "titre de la carte")
+		True(M.English.Map ~= nil, "carte : anglais prévu")
 		True(M.English ~= nil and M.English.Close == "Close", "anglais prévu")
 		for _, value in { M.Station.Bulletin, M.Journal.LetterTitle, M.Hints.Replay } do
 			True(string.find(value, "Émile") == nil, "Steve, pas Émile (DEC-112)")

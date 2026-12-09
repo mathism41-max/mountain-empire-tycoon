@@ -84,6 +84,7 @@ local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local BuildMenuRules = require(script.Parent:WaitForChild("BuildMenuRules"))
+local MapBook = require(script.Parent:WaitForChild("MapBook"))
 local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
@@ -895,6 +896,7 @@ function Refonte.Init(dependencies: Deps)
 	PadGuide.Init(guideDeps :: any)
 	CounterPrompt.Init(common :: any)
 	DailyGift.Init(common :: any)
+	MapBook.Init(common :: any)
 	OfflineCard.Init({
 		input = deps.input,
 		getUiScalePreference = deps.getUiScalePreference,
@@ -916,6 +918,7 @@ function Refonte.Init(dependencies: Deps)
 		closeWindows = function()
 			DailyGift.Close()
 			StationMenu.Close()
+			MapBook.Close()
 			UpgradePanel.Close()
 			SpotPads.Close()
 		end,
@@ -1071,6 +1074,7 @@ function Refonte.Init(dependencies: Deps)
 		closeWindows = function()
 			DailyGift.Close()
 			StationMenu.Close()
+			MapBook.Close()
 			UpgradePanel.Close()
 			SpotPads.Close()
 		end,
@@ -1111,6 +1115,7 @@ function Refonte.Init(dependencies: Deps)
 			dailyShown = false -- coupé par la cinématique : il réapparaît après
 		end
 		DailyGift.Close()
+		MapBook.Close()
 		OfflineCard.Interrupt() -- revient après la cinématique
 		Onboarding.Interrupt() -- idem (jamais marqué « vu » par une interruption)
 		StationMenu.Close()
@@ -1182,6 +1187,7 @@ function Refonte.ToggleRewards()
 		DailyGift.Close()
 	else
 		StationMenu.Close()
+		MapBook.Close()
 		UpgradePanel.Close()
 		DailyGift.Open()
 	end
@@ -1196,6 +1202,7 @@ function Refonte.ToggleStation()
 		StationMenu.Close()
 	else
 		DailyGift.Close()
+		MapBook.Close()
 		UpgradePanel.Close()
 		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
 		-- Juste après l'ouverture du village : ouverture sur l'onglet « Village » (« Montrer »).
@@ -1207,18 +1214,20 @@ function Refonte.ToggleStation()
 	end
 end
 
--- Médaillon « Carte » du HUD (DEC-076, STYLE_CARNET_EMILE §4.2) : en attendant une vraie carte, ouvre Ma station sur
--- l'onglet Guide (liste des plaques avec « Y aller »). Pas de touche de manette pour l'instant (tactile et souris).
+-- Médaillon « Carte » du HUD (DEC-076 ; menus v2 DEC-113, MENUS_V2 §4.3) : ouvre la Carte en double page du carnet
+-- (UI/MapBook : croquis de la vallée + liste du Guide avec « Y aller »). Pas de touche de manette pour l'instant
+-- (tactile et souris) ; l'onglet Guide de Ma station garde le même contenu.
 function Refonte.ToggleMap()
 	if playing then
 		return
 	end
-	if StationMenu.IsOpen() then
-		StationMenu.Close()
+	if MapBook.IsOpen() then
+		MapBook.Close()
 	else
 		DailyGift.Close()
+		StationMenu.Close()
 		UpgradePanel.Close()
-		StationMenu.Open("Guide")
+		MapBook.Open()
 	end
 end
 
