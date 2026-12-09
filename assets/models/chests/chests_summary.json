@@ -1,0 +1,46 @@
+{
+ "MET_Chest_Pine_A": {
+  "kind": "Pine",
+  "tris": 844,
+  "parts": 4,
+  "size": [
+   3.52,
+   3.02,
+   2.65
+  ],
+  "kb": 42
+ },
+ "MET_Chest_Alpine_A": {
+  "kind": "Alpine",
+  "tris": 1430,
+  "parts": 6,
+  "size": [
+   4.56,
+   3.36,
+   2.86
+  ],
+  "kb": 66
+ },
+ "MET_Chest_Summit_A": {
+  "kind": "Summit",
+  "tris": 1534,
+  "parts": 6,
+  "size": [
+   4.9,
+   3.8,
+   3.5
+  ],
+  "kb": 68
+ },
+ "MET_Chest_Glow_A": {
+  "kind": "Glow",
+  "tris": 1822,
+  "parts": 6,
+  "size": [
+   5.06,
+   4.01,
+   3.47
+  ],
+  "kb": 78
+ }
+}

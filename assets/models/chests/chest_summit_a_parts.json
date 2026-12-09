@@ -1,0 +1,39 @@
+{
+ "name": "MET_Chest_Summit_A",
+ "kind": "Summit",
+ "triangles": 1534,
+ "parts": {
+  "MET_Chest_Summit_A_Base_Stone": 264,
+  "MET_Chest_Summit_A_Base_WoodDark": 204,
+  "MET_Chest_Summit_A_Glow_Light": 60,
+  "MET_Chest_Summit_A_Hinge_Silver": 598,
+  "MET_Chest_Summit_A_Lid_Snow": 204,
+  "MET_Chest_Summit_A_Lid_WoodDark": 204
+ },
+ "size_studio": [
+  4.9,
+  3.8,
+  3.5
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.23,
+   0.0
+  ],
+  "BeamOrigin": [
+   0.0,
+   2.8,
+   0.0
+  ],
+  "LidHinge": [
+   0.0,
+   2.52,
+   1.41
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
