@@ -1,0 +1,37 @@
+{
+ "name": "MET_Chest_Pine_A",
+ "kind": "Pine",
+ "triangles": 844,
+ "parts": {
+  "MET_Chest_Pine_A_Base_WoodLight": 276,
+  "MET_Chest_Pine_A_Glow_Light": 60,
+  "MET_Chest_Pine_A_Hinge_Iron": 380,
+  "MET_Chest_Pine_A_Lid_WoodLight": 128
+ },
+ "size_studio": [
+  3.52,
+  3.02,
+  2.65
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.2,
+   0.025
+  ],
+  "BeamOrigin": [
+   0.0,
+   2.77,
+   0.025
+  ],
+  "LidHinge": [
+   0.0,
+   2.49,
+   1.235
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

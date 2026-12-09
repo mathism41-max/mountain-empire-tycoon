@@ -1126,3 +1126,17 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
   - il réutilise le squelette et les animations des quadrupèdes.
 - **Prestige** : la marche n'est pas comptée dans M, car c'est l'usage de base. M note seulement le mouvement en plus : médaille, braises, couleur de l'aurore. Épique et en dessous : aucune particule (§55.3).
 - **Lumière** : aucune PointLight posée par l'Art (DEC-082). La lumière éventuelle de la chouette (repère `LightPoint`, os `Body`) est une décision du Lead.
+
+## 64. Coffres de la boutique v2 : modèles d'ouverture (OUVERTURE_COFFRE §12, ECONOMIE_BOUTIQUE_V2 §2.2, 2026-12-09)
+4 objets `MET_Chest_<Genre>_A` (5 630 triangles) : script `tools/blender/model_chests.py`, fiche `docs/reports/import-coffres-2026-12-09.md`, planches `assets/models/chests/chests_sheet.png` (fermé et ouvert à 105°, avatar de 5 studs) et `chests_lowq.png` (couleurs plates, approximation de la qualité basse). Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet | Triangles | MeshParts | Taille Studio X × Y × Z (studs) | Matières |
+|---|---|---|---|---|
+| `MET_Chest_Pine_A` | 844 | 4 | 3,52 × 3,02 × 2,65 | pin clair `WoodLight`, fer ; couvercle plat, patins |
+| `MET_Chest_Alpine_A` | 1 430 | 6 | 4,56 × 3,36 × 2,86 | `WoodDark`, fer, 3 edelweiss (relief ; celui du couvercle incrusté de `WoodLight`) ; couvercle en voûte |
+| `MET_Chest_Summit_A` | 1 534 | 6 | 4,90 × 3,80 × 3,50 | socle et piliers `Stone`, `WoodDark`, argent `Silver`, givre `Snow` ; voûte haute |
+| `MET_Chest_Glow_A` | 1 822 | 6 | 5,06 × 4,01 × 3,47 | glace `Crystal` (socle, piliers, couvercle, cimier), `NightWood`, `Silver`, rubans `Aurora` allumés |
+
+- **Crescendo** lisible par trois indices à la fois : taille, silhouette (plat → voûte → voûte haute givrée sur pierre → voûte de glace à cimier) et matière. Règle pour un futur coffre : un cran de plus sur chacun des trois.
+- **Contrat** (`ChestOpening`) : pièces `<Modèle>_<Groupe>_<Clé>`, groupes `Base`, `Lid`, `Hinge` (ferrures fixes), `Glow` (lit et fente Neon, éteint #16171D au repos). La finition renomme les pièces (`Base`, `Lid` = Model pivoté sur la charnière, `Glow`, `HingeIron`…), pose l'Attachment `Hinge` et les repères `LidHinge`, `GlowCenter`, `BeamOrigin`, puis range le modèle sous son genre (`MET_Assets.Chests.Pine`…).
+- Ces modèles ne remplacent pas les coffres de décor du §46 (kit des récompenses).

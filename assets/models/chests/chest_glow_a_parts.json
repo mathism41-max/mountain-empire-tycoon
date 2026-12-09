@@ -1,0 +1,39 @@
+{
+ "name": "MET_Chest_Glow_A",
+ "kind": "Glow",
+ "triangles": 1822,
+ "parts": {
+  "MET_Chest_Glow_A_Base_Crystal": 148,
+  "MET_Chest_Glow_A_Base_NightWood": 204,
+  "MET_Chest_Glow_A_Glow_Light": 60,
+  "MET_Chest_Glow_A_Hinge_Silver": 998,
+  "MET_Chest_Glow_A_Lid_Aurora": 360,
+  "MET_Chest_Glow_A_Lid_Crystal": 52
+ },
+ "size_studio": [
+  5.06,
+  4.01,
+  3.47
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.23,
+   0.0
+  ],
+  "BeamOrigin": [
+   0.0,
+   2.8,
+   0.0
+  ],
+  "LidHinge": [
+   0.0,
+   2.52,
+   1.485
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

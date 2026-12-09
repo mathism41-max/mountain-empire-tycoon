@@ -75,10 +75,25 @@ def b_garden_igloo(a):
         for v in bm.verts:
             v.co.y -= 1.05
     S.center_box(a)
-    return dict(cols=V.Cols(), markers={}, groups_doc=[
+    # 2026-12-09 (retour d'import, place v384) : 0 collision donnait un igloo traversable. Boîtes invisibles inscrites
+    # dans le dôme (rayon 3,9, centre y = -1,05) et le tunnel (rayon 1,75, de y = 2,55 à 4,95) ; boules et fanion libres.
+    # Chaque coin reste dans le dome (distance au centre <= rayon du dome a la hauteur du haut de la boite) : couche basse
+    # en croix (carre + 2 bras, coins a 3,68 pour un rayon de 3,71 a z = 1,2), puis 2 carres de plus en plus petits.
+    cy = -1.05
+    cols = V.Cols()
+    cols.add("Dome_Low", (-2.6, cy - 2.6, 0.0), (2.6, cy + 2.6, 1.2))
+    cols.add("Dome_LowX", (-3.4, cy - 1.4, 0.0), (3.4, cy + 1.4, 1.2))
+    cols.add("Dome_LowY", (-1.4, cy - 3.4, 0.0), (1.4, cy + 3.4, 1.2))
+    cols.add("Dome_Mid", (-2.15, cy - 2.15, 1.2), (2.15, cy + 2.15, 2.4))
+    cols.add("Dome_Top", (-1.33, cy - 1.33, 2.4), (1.33, cy + 1.33, 3.3))
+    cols.add("Tunnel", (-1.22, r - 0.3 + cy, 0.0), (1.22, r - 0.3 + cy + 2.4, 1.25))
+    return dict(cols=cols, markers={}, groups_doc=[
         "Dôme de neige à 5 assises (joints à l'ombre, `SnowShade`), tunnel d'entrée vers +Y (façade), ouverture "
-        "sombre `GlassDark`, fanion rouge `Fabric` sur un bâton `WoodLight`, trois boules de neige. Collision : la "
-        "boîte du dôme suffit (CanCollide du dôme, le reste sans collision)."])
+        "sombre `GlassDark`, fanion rouge `Fabric` sur un bâton `WoodLight`, trois boules de neige. Collisions simples "
+        "dans `Colliders` : 5 boîtes inscrites dans le dôme (couche basse en croix `Dome_Low`, `Dome_LowX`, `Dome_LowY` "
+        "jusqu'à 1,2 stud, `Dome_Mid` jusqu'à 2,4, `Dome_Top` jusqu'à 3,3 ; aucun coin ne dépasse du dôme) et 1 dans le "
+        "tunnel (`Tunnel`, 2,44 × 1,25 × 2,4) ; les MeshParts, les boules et le fanion ne collisionnent pas. "
+        "(Avant le 2026-12-09 : aucune collision, igloo traversable.)"])
 
 
 def b_snow_sculpture(a):
