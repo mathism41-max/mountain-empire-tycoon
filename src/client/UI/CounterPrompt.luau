@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -345,6 +346,9 @@ function CounterPrompt.OnResult(result: any)
 	lastServe = now
 	local paid = if typeof(result.paid) == "number" and result.paid == result.paid then result.paid else 0
 	Feedback.Play("Serve", { pitch = 1 + chain * CHAIN_STEP })
+	-- DEC-110 B : un client toutes les 2,5 s à la main ; l'anneau de l'invite montre quand le suivant sera servi (un
+	-- appui pendant ce temps est gardé par le serveur, jamais perdu).
+	Components.call(deps.hud, "ServeRing", WelcomeRules.HandServeSeconds)
 	local post = if typeof(result.post) == "string" then result.post else nil
 	if paid > 0 then
 		flyFromCounter(post, paid, false)

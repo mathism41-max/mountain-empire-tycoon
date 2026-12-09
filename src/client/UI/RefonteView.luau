@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 local DayCycleRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayCycleRules"))
 local EconomyAlpha = require(Shared:WaitForChild("Config"):WaitForChild("EconomyAlpha"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
@@ -168,6 +169,17 @@ function RefonteView.ServerNow(): number
 		return Workspace:GetServerTimeNow()
 	end)
 	return if ok then value else os.time()
+end
+
+-- Secondes avant le prochain cadeau du jour (DailyReadyAt - maintenant) À AFFICHER. Pendant l'accueil (WelcomeOver
+-- absent), au plus 10 min (WelcomeRules.MaxPlaySeconds, DEC-110) : le 1er cadeau attend la fin de l'accueil, qui arrive
+-- au plus tard à 10:00 de jeu ; on n'affiche jamais une attente plus longue que celle-là. Affichage seulement.
+function RefonteView.GiftWait(): number
+	local left = RefonteView.Number(ATTR.DailyReadyAt) - RefonteView.ServerNow()
+	if player:GetAttribute(ATTR.WelcomeOver) ~= true then
+		left = math.min(left, WelcomeRules.MaxPlaySeconds)
+	end
+	return left
 end
 
 -- État du cycle serveur (DayCycleRules.State), nil s'il n'est pas publié. Même calcul que DayCycleController.GetState

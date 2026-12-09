@@ -181,7 +181,7 @@ local function refresh()
 		claim.Visible = false
 		later.Text = D.Close
 		later.Position = UDim2.new(0.5, 0, 0, 340)
-		local left = RefonteView.Number(ATTR.DailyReadyAt) - RefonteView.ServerNow()
+		local left = RefonteView.GiftWait() -- au plus 10 min pendant l'accueil (DEC-110)
 		countdown.Text = if known then Strings.Fill(D.NextIn, { time = RefonteView.Clock(left) }) else ""
 	end
 	local stock = RefonteView.BoostStock()

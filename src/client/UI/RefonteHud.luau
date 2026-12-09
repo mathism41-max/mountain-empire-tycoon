@@ -217,6 +217,13 @@ local promptKey: RefonteKit.KeyBadge
 local promptVerb: TextLabel
 local promptPrice: TextLabel
 local promptHold: Frame
+-- Anneau de l'encaissement à la main (DEC-110 B, WelcomeRules.HandServeSeconds) : 12 points autour de la touche, allumés
+-- un à un pendant 2,5 s après chaque client servi ; plein = le client suivant peut être servi.
+local serveRing: Frame
+local serveDots: { Frame } = {}
+local serveTween: Tween? = nil
+local serveValue: NumberValue? = nil
+local SERVE_DOTS = 12
 local currentPrompt: Prompt? = nil
 
 local lastLevel = 0
@@ -420,7 +427,14 @@ end
 
 local function refreshLevel()
 	local level = RefonteView.Number(ATTR.Level)
-	levelFrame.Visible = level > 0
+	-- DEC-110 C : la jauge de niveau reste cachée tant que le serveur n'a pas posé LevelVisible (3:30 de jeu ou fin de
+	-- l'accueil, Utilities/WelcomeRules.LevelVisible).
+	local shown = level > 0 and player:GetAttribute(ATTR.LevelVisible) == true
+	levelFrame.Visible = shown
+	if not shown then
+		lastLevel = level -- aucune fête de niveau rattrapée au moment où la jauge apparaît
+		return
+	end
 	if level <= 0 then
 		return
 	end
@@ -493,7 +507,7 @@ local function emptyBoostText(kind: "Party" | "Speed"): (string, boolean)
 	if offset > 0 then
 		return Strings.Fill(S.Hud.BoostDay, { day = day }), true
 	end
-	local wait = RefonteView.Number(ATTR.DailyReadyAt) - RefonteView.ServerNow()
+	local wait = RefonteView.GiftWait() -- au plus 10 min pendant l'accueil (DEC-110)
 	if wait <= 0 then
 		return S.Hud.BoostInGift, false
 	end
@@ -708,13 +722,52 @@ local function refreshEarlySpeed()
 	end
 end
 
+-- Pulsation de l'icône du cadeau (fin de l'accueil, DEC-110 : le 1er cadeau ne s'ouvre pas tout seul, l'icône
+-- respire jusqu'à ce que le joueur l'ouvre). Seul élément qui respire du HUD ; rien avec « Réduire les mouvements ».
+local giftPulseWanted = false
+local giftPulse: Tween? = nil
+
+local function refreshGiftPulse(ready: boolean)
+	local gift = tiles.Gift
+	if gift == nil then
+		return
+	end
+	local on = giftPulseWanted and ready and not Components.reducedMotion()
+	if on == (giftPulse ~= nil) then
+		return
+	end
+	local scale = gift.button:FindFirstChild("GiftPulse") :: UIScale?
+	if scale == nil then
+		scale = make("UIScale", { Name = "GiftPulse", Scale = 1 }, gift.button) :: UIScale
+	end
+	local target = scale :: UIScale
+	if on then
+		local tween = TweenService:Create(
+			target,
+			TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Scale = 1.12 }
+		)
+		giftPulse = tween
+		tween:Play()
+	else
+		local tween = giftPulse
+		giftPulse = nil
+		if tween then
+			tween:Cancel()
+		end
+		target.Scale = 1
+	end
+end
+
 local function refreshGiftDot()
 	local readyAt = RefonteView.Number(ATTR.DailyReadyAt)
 	local known = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
+	local ready = known and readyAt <= RefonteView.ServerNow()
 	local gift = tiles.Gift
 	if gift then
-		RefonteKit.SetDot(gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
+		RefonteKit.SetDot(gift, if ready then 1 else 0)
 	end
+	refreshGiftPulse(ready)
 end
 
 -- ===== Guide des Neiges : ligne discrète pendant la visite (lot V1-G, CONTENU_V1 §3.10) =====
@@ -1336,6 +1389,28 @@ local function build(playerGui: Instance)
 		Size = UDim2.fromOffset(48, 48),
 	})
 	CarnetKit.DressKeyBadge(promptKey)
+	serveRing = make("Frame", {
+		Name = "ServeRing",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.fromOffset(48, 48),
+		Visible = false,
+		ZIndex = promptButton.ZIndex + 3,
+	}, promptButton) :: Frame
+	for index = 1, SERVE_DOTS do
+		local angle = (index - 1) / SERVE_DOTS * math.pi * 2
+		local dot = make("Frame", {
+			Name = `Dot{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, math.sin(angle) * 30, 0.5, -math.cos(angle) * 30),
+			Size = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = K.PaperShade,
+			BorderSizePixel = 0,
+			ZIndex = promptButton.ZIndex + 3,
+		}, serveRing) :: Frame
+		Components.corner(dot, 0.5)
+		serveDots[index] = dot
+	end
 	promptVerb = Components.label(promptButton, {
 		Name = "Verb",
 		Position = UDim2.fromOffset(70, 8),
@@ -1414,6 +1489,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.SkiersPresent] = refreshSkiers,
 		[ATTR.VisitorCount] = refreshSkiers,
 		[ATTR.Level] = refreshLevel,
+		[ATTR.LevelVisible] = refreshLevel, -- DEC-110 C : jauge cachée tant qu'il est absent
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
 		[ATTR.Stars] = refreshStars,
@@ -1509,6 +1585,44 @@ function RefonteHud.SetPrompt(prompt: Prompt?)
 	promptVerb.TextColor3 = if prompt.ready then K.Ink else K.InkSoft
 	promptHold.Size = UDim2.fromScale(math.clamp(prompt.hold or 0, 0, 1), 1)
 	promptKey.set(device())
+	if prompt.verb ~= S.Prompt.Serve then
+		serveRing.Visible = false -- l'anneau n'appartient qu'à l'invite du guichet
+	end
+end
+
+-- Anneau de l'encaissement à la main : se remplit en `seconds` (un client servi vient de partir). Les points
+-- s'allument un à un (aucune boucle par image : un seul Tween sur une valeur) ; plein, l'anneau s'efface.
+function RefonteHud.ServeRing(seconds: number)
+	if serveRing == nil or seconds ~= seconds or seconds <= 0 then
+		return
+	end
+	if serveTween then
+		serveTween:Cancel()
+	end
+	local value = serveValue
+	if value == nil then
+		local created = Instance.new("NumberValue")
+		created.Changed:Connect(function(progress: number)
+			local lit = math.floor(progress * SERVE_DOTS + 1e-6)
+			for index, dot in serveDots do
+				dot.BackgroundColor3 = if index <= lit then K.GoldDeep else K.PaperShade
+			end
+			if progress >= 1 then
+				serveRing.Visible = false
+			end
+		end)
+		serveValue = created
+		value = created
+	end
+	local number = value :: NumberValue
+	number.Value = 0
+	serveRing.Visible = true
+	for _, dot in serveDots do
+		dot.BackgroundColor3 = K.PaperShade
+	end
+	local tween = TweenService:Create(number, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Value = 1 })
+	serveTween = tween
+	tween:Play()
 end
 
 -- Secousse de l'invite (achat refusé : trop cher).
@@ -1598,6 +1712,12 @@ end
 function RefonteHud.SetStoryGoal(info: GoalInfo?)
 	storyGoal = info
 	applyGoal()
+end
+
+-- Fait respirer l'icône du cadeau tant qu'il est prêt (`on`), ou l'arrête (cadeau ouvert).
+function RefonteHud.PulseGift(on: boolean)
+	giftPulseWanted = on
+	refreshGiftDot()
 end
 
 function RefonteHud.SetDot(key: string, count: number)

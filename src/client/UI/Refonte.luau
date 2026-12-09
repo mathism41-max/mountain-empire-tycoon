@@ -170,6 +170,10 @@ local playing = false
 local target: string? = nil
 local windowOpen = false
 local dailyShown = false
+-- DEC-110 : l'accueil s'est fini PENDANT cette session (WelcomeOver absent une fois le profil chargé, puis posé) : le
+-- 1er cadeau ne s'ouvre pas tout seul, son icône respire jusqu'à ce que le joueur l'ouvre.
+local welcomeSeenRunning = false
+local welcomeEndedNow = false
 local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
 local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
@@ -587,6 +591,9 @@ end
 local function tryAutoDaily()
 	if dailyShown then
 		return
+	end
+	if welcomeEndedNow then
+		return -- l'icône respire (RefonteHud.PulseGift) : le joueur ouvre le cadeau quand il veut
 	end
 	local readyKnown = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
 	local open = DailyRules.ShouldAutoOpen({
@@ -1132,6 +1139,24 @@ function Refonte.Init(dependencies: Deps)
 	end)
 	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
 	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)
+	-- Fin de l'accueil (ClientContract.WelcomeOver) : vue absente une fois le profil chargé, puis posée -> pas
+	-- d'ouverture automatique du cadeau, l'icône respire (DEC-110, retour du créateur).
+	local function watchWelcome()
+		if player:GetAttribute(ATTR.DataState) ~= "Loaded" then
+			return
+		end
+		if player:GetAttribute(ATTR.WelcomeOver) == true then
+			if welcomeSeenRunning and not welcomeEndedNow then
+				welcomeEndedNow = true
+				RefonteHud.PulseGift(true)
+			end
+		else
+			welcomeSeenRunning = true
+		end
+	end
+	player:GetAttributeChangedSignal(ATTR.WelcomeOver):Connect(watchWelcome)
+	player:GetAttributeChangedSignal(ATTR.DataState):Connect(watchWelcome)
+	watchWelcome()
 
 	task.spawn(function()
 		while started do
@@ -1189,6 +1214,7 @@ function Refonte.ToggleRewards()
 		StationMenu.Close()
 		MapBook.Close()
 		UpgradePanel.Close()
+		RefonteHud.PulseGift(false)
 		DailyGift.Open()
 	end
 end
