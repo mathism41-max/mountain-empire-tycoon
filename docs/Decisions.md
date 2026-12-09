@@ -680,3 +680,9 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
 - Va plus loin que DEC-048 et DEC-051 : on ne choisit plus un emplacement par bâtiment, mais un modèle d'ensemble ; le décor n'est plus libre dans une zone, il se pose sur les emplacements prévus par le modèle.
 - Précisions demandées au créateur le 2026-12-09 : ce que couvrent les modèles (village seul ou station entière, avec remontées et pistes) ; changement de modèle en cours de partie ; emplacements de décor typés ; déblocage des modèles.
 - Suite prévue : un document de conception (game-economy-designer et ui-ux), puis le Lead pour les contrats et la migration des profils (objets posés rattachés au modèle le plus proche), et l'Art pour les modèles de village. Ce chantier est séparé de la liste des objets de coffre, mais lié à elle : chaque objet de décor de coffre visera un type d'emplacement.
+- Réponses du créateur (12:30 UTC) :
+  - les modèles couvrent **toute la station** (village, remontées et pistes), et le Studio Director a carte blanche pour les imaginer ;
+  - on peut **changer de modèle à tout moment** : tout se replace et rien n'est perdu ;
+  - le joueur **choisit l'objet de chaque emplacement de décor**, avec un bouton « Décorer pour moi » ;
+  - **quelques modèles au début**, les autres se débloquent en jouant ;
+  - exigence répétée : pouvoir **remplir toute la vallée** pour avoir un vrai village énorme (rappel de DEC-043).
