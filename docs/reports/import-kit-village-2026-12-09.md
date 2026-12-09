@@ -2586,3 +2586,103 @@ Creator Store de Roblox : aucun modèle proposé ici (origine souvent impossible
 - Murs en crépi sans texture PBR (matière Roblox `Plaster`) : une texture d'enduit CC0 est proposée ci-dessus.
 - Teinter une pièce texturée (`WoodDark`, `WoodLight`, `Stone`) suppose `SurfaceAppearance.Color` : non vérifié dans Studio.
 - Intérieurs, râtelier, étal et présentoir de VILLAGE_NIVEAUX §5 : non faits (kit suivant).
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-085)
+Statut : **86 envoyés, 86 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucun refus, aucun échec, aucune limite de débit rencontrée.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitV_Wall_Wood_Plain8` | 73430504456675 |
+| `MET_KitV_Wall_Wood_Plain4` | 84168408217129 |
+| `MET_KitV_Wall_Wood_Window` | 130116626406572 |
+| `MET_KitV_Wall_Wood_Door` | 101251408046382 |
+| `MET_KitV_Wall_Stone_Plain8` | 107208343070495 |
+| `MET_KitV_Wall_Stone_Plain4` | 125152499185994 |
+| `MET_KitV_Wall_Stone_Window` | 73256388820423 |
+| `MET_KitV_Wall_Stone_Door` | 72514711445937 |
+| `MET_KitV_Wall_Plaster_Plain8` | 119816024262754 |
+| `MET_KitV_Wall_Plaster_Plain4` | 93461524764799 |
+| `MET_KitV_Wall_Plaster_Window` | 100248475303601 |
+| `MET_KitV_Wall_Plaster_Door` | 137151123344729 |
+| `MET_KitV_Wall_Wood_Shop` | 75297031810211 |
+| `MET_KitV_Wall_Plaster_Shop` | 135929448915661 |
+| `MET_KitV_Corner_Timber` | 121414488073449 |
+| `MET_KitV_Corner_Stone` | 82680711160075 |
+| `MET_KitV_Plinth_8` | 123131115085248 |
+| `MET_KitV_Plinth_4` | 76997269691964 |
+| `MET_KitV_Plinth_Corner` | 123120440043935 |
+| `MET_KitV_Band_8` | 88403532468951 |
+| `MET_KitV_Band_4` | 93613426194482 |
+| `MET_KitV_Window_A` | 105429524557427 |
+| `MET_KitV_Window_Shop` | 116224742203531 |
+| `MET_KitV_Shutters_A` | 95202541062937 |
+| `MET_KitV_Door_Plank` | 104884292579425 |
+| `MET_KitV_Door_Glazed` | 140234298455630 |
+| `MET_KitV_FlowerBox` | 129911309551205 |
+| `MET_KitV_Gable_S16_Wood` | 105460590602353 |
+| `MET_KitV_Gable_S16_Plaster` | 115532613122492 |
+| `MET_KitV_Roof_S16_Mid8` | 109164698165907 |
+| `MET_KitV_Roof_S16_Mid4` | 115752001009160 |
+| `MET_KitV_Roof_S16_End` | 86251824260228 |
+| `MET_KitV_Gable_S24_Wood` | 92801590093466 |
+| `MET_KitV_Gable_S24_Plaster` | 118974428011737 |
+| `MET_KitV_Roof_S24_Mid8` | 96162444189852 |
+| `MET_KitV_Roof_S24_Mid4` | 118080560230025 |
+| `MET_KitV_Roof_S24_End` | 128552370600820 |
+| `MET_KitV_Roof_S16_Hip` | 135914453803612 |
+| `MET_KitV_Roof_LeanTo_8` | 84242005260249 |
+| `MET_KitV_Chimney_Stone` | 135191902695971 |
+| `MET_KitV_Chimney_Stove` | 72171068299091 |
+| `MET_KitV_Steps_Stone` | 75983745739925 |
+| `MET_KitV_Stairs_Wood` | 82841840102309 |
+| `MET_KitV_Balcony_8` | 85291784819687 |
+| `MET_KitV_Railing_8` | 89267423656721 |
+| `MET_KitV_Railing_4` | 104051974913827 |
+| `MET_KitV_Deck_4x4` | 124074945899401 |
+| `MET_KitV_Deck_8x4` | 93027860918783 |
+| `MET_KitV_Stilt_10` | 108116087380775 |
+| `MET_KitV_Post_Timber` | 131049134261992 |
+| `MET_KitV_Fence_Rail_8` | 124143729982524 |
+| `MET_KitV_Fence_Picket_8` | 85021955491390 |
+| `MET_KitV_Fence_Gate_4` | 132212650630558 |
+| `MET_KitV_Fence_Pillar_Stone` | 126707262746784 |
+| `MET_KitV_Sign_Board` | 76086277908815 |
+| `MET_KitV_Sign_Hanging` | 104496364226949 |
+| `MET_KitV_Sign_Lit` | 129587721446842 |
+| `MET_KitV_Lamp_Street` | 131385423772353 |
+| `MET_KitV_Lamp_Wall` | 100773038744711 |
+| `MET_KitV_Table_Terrace` | 104720454452332 |
+| `MET_KitV_Chair_Terrace` | 76109559944064 |
+| `MET_KitV_Bench_Wood` | 102617734002409 |
+| `MET_KitV_Parasol` | 113274304790524 |
+| `MET_KitV_Brasero` | 133186348831361 |
+| `MET_KitV_Plaid` | 116182851466942 |
+| `MET_KitV_Garland_8` | 109350247870059 |
+| `MET_KitV_Awning_8` | 112367331806857 |
+| `MET_KitV_Veranda_Post` | 136719816945455 |
+| `MET_KitV_Veranda_Panel_4` | 105820927968272 |
+| `MET_KitV_Veranda_Roof_4` | 102513414454164 |
+| `MET_KitV_Woodpile_4` | 109780565242428 |
+| `MET_KitV_Wall_Look1_Plain8` | 116821106349622 |
+| `MET_KitV_Wall_Look1_Plain4` | 90729167776416 |
+| `MET_KitV_Wall_Look1_Window` | 105925199451339 |
+| `MET_KitV_Wall_Look1_Door` | 123021741868971 |
+| `MET_KitV_Corner_Look1` | 93161663449302 |
+| `MET_KitV_Plinth_Look1_8` | 88168287648130 |
+| `MET_KitV_Plinth_Look1_Corner` | 121317365708240 |
+| `MET_KitV_Roof_Look1_S24_Mid8` | 96901312222561 |
+| `MET_KitV_Roof_Look1_S24_End` | 93405717161942 |
+| `MET_KitV_House_A` | 138558590242531 |
+| `MET_KitV_House_B` | 81604945411219 |
+| `MET_KitV_House_C` | 105517384934761 |
+| `MET_KitV_House_A_Look1` | 126097726962679 |
+| `MET_KitV_Storey_W20` | 90387892006916 |
+| `MET_KitV_Storey_W24` | 123356285608723 |
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 328). **Pas vérifié en jeu** : aucun code ne place encore ces modèles (le Lead doit les brancher, par exemple dans le village et le mode construction).
+- Dossier `ReplicatedStorage.MET_Assets.KitVillage` créé (il n'existait pas). `insert_asset` des 86 modèles dans `MET_ImportStaging`, puis `FinishImport` vers ce dossier : **86 tailles conformes** (aucune erreur ; plus grands écarts, tous d'arrondi et sous 0,2 % : `Veranda_Roof_4` 4,11 x 3,14 x 17,38 au lieu de 4,10 x 3,14 x 17,36, `Awning_8` 8,01 x 2,67 x 8,13 au lieu de 8,00 x 2,67 x 8,12, `Sign_Lit` x 7,33 au lieu de 7,32, `Lamp_Street` x 2,02 au lieu de 2,01, `House_A` 30,01 x 21,55 x 26,09 au lieu de 30,00 x 21,55 x 26,08, toits S16 x 19,89 au lieu de 19,90, toits S24 x 27,91 au lieu de 27,90, `Roof_S16_Hip` z 16,64 au lieu de 16,65, `Roof_LeanTo_8` z 14,45 au lieu de 14,46), **nombre de MeshParts conforme pour les 86**, facteur d'échelle entre 3,569 et 3,577 (0,28 m/stud), aucun quart de tour, lien de package coupé, pivot au sol au centre.
+- Palette : les avertissements « clé inconnue » d'ApplyPalette ne portent que sur des clés de la table `EXTRA` (`Stripe`, `Fire`, `Pane`, `Oxblood`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`) ; la finition les a posées.
+- Finition (contenu de `tools/blender/finish_kit_village_studio.luau`, collé tel quel avec la sélection posée sur les 86 modèles) : sortie `[MET] kit village 1 : 86 modèle(s) finis`, une ligne `[MET] <nom> : ...` par modèle ; total **68 SurfaceAppearance, 89 Parts de collision invisibles, 185 repères** (Attachments sous `Markers`), recomptés dans Studio après coup et identiques aux tables du script. Aucune SurfaceAppearance refusée, aucune MeshPart qui collisionne, 0 pièce cachée et 0 vitre éteinte (aucun modèle de ce lot n'en prévoit), transparence 0,45 sur les vitres `Pane` de la véranda.
+- Contrôle visuel : `docs/reports/import-kit-village-studio-2026-12-09.jpg` (copie des 86 modèles rangés par taille sur un plateau de neige provisoire, petits objets devant, maisons au fond, caméra côté −Z ; copie supprimée après la capture). Façades et fenêtres éclairées des maisons tournées vers la caméra, rien à l'envers, textures bois et pierre visibles. Vue d'ensemble seulement : les petits objets sont trop petits sur l'image pour juger leurs détails. Une seule capture (qualité d'édition par défaut), pas de paire haute/basse qualité.
+- `MET_ImportStaging` vidé, aucun autre objet du place modifié, pas de Play, pas de publication.
