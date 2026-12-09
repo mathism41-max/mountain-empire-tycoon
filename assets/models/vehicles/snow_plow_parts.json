@@ -1,0 +1,48 @@
+{
+ "name": "MET_Vehicle_SnowPlow",
+ "triangles": 2100,
+ "parts": {
+  "MET_Vehicle_SnowPlow_Amber": 132,
+  "MET_Vehicle_SnowPlow_Anchor": 8,
+  "MET_Vehicle_SnowPlow_GlassDark": 36,
+  "MET_Vehicle_SnowPlow_Iron": 708,
+  "MET_Vehicle_SnowPlow_Light": 88,
+  "MET_Vehicle_SnowPlow_Orange": 336,
+  "MET_Vehicle_SnowPlow_Red": 120,
+  "MET_Vehicle_SnowPlow_Rubber": 312,
+  "MET_Vehicle_SnowPlow_Steel": 312,
+  "MET_Vehicle_SnowPlow_White": 48
+ },
+ "size_studio": [
+  14.16,
+  12.2,
+  36.68
+ ],
+ "markers": {
+  "Door_1": [
+   5.7,
+   0.0,
+   -6.0
+  ],
+  "Lights_FL": [
+   -3.0,
+   5.9,
+   -12.7
+  ],
+  "Lights_FR": [
+   3.0,
+   5.9,
+   -12.7
+  ],
+  "Exhaust": [
+   3.75,
+   11.6,
+   -4.0
+  ]
+ },
+ "colliders": [
+  "Hull",
+  "Blade"
+ ],
+ "date": "2026-12-09"
+}

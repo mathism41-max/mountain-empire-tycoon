@@ -1,0 +1,39 @@
+{
+ "name": "MET_Vehicle_Snowmobile",
+ "triangles": 1276,
+ "parts": {
+  "MET_Vehicle_Snowmobile_Anchor": 8,
+  "MET_Vehicle_Snowmobile_Glass": 12,
+  "MET_Vehicle_Snowmobile_Iron": 344,
+  "MET_Vehicle_Snowmobile_Light": 88,
+  "MET_Vehicle_Snowmobile_Red": 264,
+  "MET_Vehicle_Snowmobile_Rubber": 240,
+  "MET_Vehicle_Snowmobile_Steel": 320
+ },
+ "size_studio": [
+  3.95,
+  4.54,
+  12.2
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   2.55,
+   0.8
+  ],
+  "Lights_F": [
+   0.0,
+   1.85,
+   -4.6
+  ],
+  "Exhaust": [
+   0.6,
+   1.2,
+   5.9
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

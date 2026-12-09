@@ -1,0 +1,39 @@
+{
+ "name": "MET_Vehicle_TrackQuad",
+ "triangles": 1504,
+ "parts": {
+  "MET_Vehicle_TrackQuad_Amber": 28,
+  "MET_Vehicle_TrackQuad_Anchor": 8,
+  "MET_Vehicle_TrackQuad_Iron": 460,
+  "MET_Vehicle_TrackQuad_Light": 88,
+  "MET_Vehicle_TrackQuad_Rubber": 228,
+  "MET_Vehicle_TrackQuad_Steel": 336,
+  "MET_Vehicle_TrackQuad_Yellow": 356
+ },
+ "size_studio": [
+  4.94,
+  5.22,
+  8.44
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   3.05,
+   0.6
+  ],
+  "Lights_F": [
+   0.0,
+   2.4,
+   -4.0
+  ],
+  "Exhaust": [
+   0.8,
+   1.6,
+   4.0
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

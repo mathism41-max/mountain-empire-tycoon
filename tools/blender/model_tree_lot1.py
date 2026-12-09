@@ -187,7 +187,8 @@ def veh_info(W, L2, H, door_y, lights, exhaust, extra_doc=None, extra_markers=No
 
 # =========================================================================================================
 # 1. Minibus du ski-club (ACC-03) : blanc, bande verte, coffre a skis sur le toit
-def build_minibus(a):
+def build_minibus(a, roof="box", band="PisteGreen"):
+    """roof = "box" (coffre a skis, ACC-03) ou "rack" (galerie, bagages et skis : variante navette de la planche 178)."""
     L2, W, H, r, tw = 9.5, 3.6, 8.8, 1.2, 0.7
     zb, z0 = 2.75, 0.7
     yf, yr = 9.25, -9.25
@@ -200,7 +201,7 @@ def build_minibus(a):
     for s in (-1, 1):
         cab = [(4.6, 5.4), (6.45, 5.4), (5.05, 7.6), (4.6, 7.6)]
         side_poly(a, "GlassDark", s, W, cab)
-        side_box(a, "PisteGreen", s, W, -9.0, 7.0, 3.9, 4.45)
+        side_box(a, band, s, W, -9.0, 7.0, 3.9, 4.45)
         if s < 0:
             for y0, y1 in panes(-8.6, 4.35, 4):
                 side_box(a, "GlassDark", s, W, y0, y1, 5.4, 7.6)
@@ -229,8 +230,30 @@ def build_minibus(a):
         a.bx("Steel", (s * 2.3 - 0.12, -7.6, H - 0.05), (s * 2.3 + 0.12, 3.2, H + 0.25))
     for y in (-5.5, 1.0):
         a.bx("Iron", (-2.5, y - 0.15, H + 0.25), (2.5, y + 0.15, H + 0.4))
-    a.hull("Iron", rsec(-6.4, 1.45, H + 0.4, H + 1.2, 0.35) + rsec(2.0, 1.45, H + 0.4, H + 1.2, 0.35)
-           + rsec(-6.9, 1.1, H + 0.5, H + 1.05, 0.25) + rsec(2.5, 1.1, H + 0.5, H + 1.05, 0.25), smooth=True)
+    if roof == "box":
+        a.hull("Iron", rsec(-6.4, 1.45, H + 0.4, H + 1.2, 0.35) + rsec(2.0, 1.45, H + 0.4, H + 1.2, 0.35)
+               + rsec(-6.9, 1.1, H + 0.5, H + 1.05, 0.25) + rsec(2.5, 1.1, H + 0.5, H + 1.05, 0.25), smooth=True)
+    else:
+        # galerie tubulaire (cadre, ridelles, traverses) ; 3 valises, sac, paire de skis
+        zr = H + 0.75
+        for s in (-1, 1):
+            a.beam("Iron", (s * 2.75, -8.0, zr), (s * 2.75, 3.8, zr), 0.16, 0.16)
+            a.beam("Iron", (s * 2.75, -8.0, zr + 0.5), (s * 2.75, 3.8, zr + 0.5), 0.12, 0.12)
+            for y in (-8.0, -4.0, 0.0, 3.8):
+                a.beam("Iron", (s * 2.75, y, zr), (s * 2.75, y, zr + 0.5), 0.1, 0.1)
+            for y in (-7.6, 3.4):
+                a.beam("Iron", (s * 2.3, y, H + 0.4), (s * 2.75, y, zr), 0.14, 0.14)
+        for y in (-8.0, -5.6, -3.2, -0.8, 1.6, 3.8):
+            a.beam("Iron", (-2.75, y, zr), (2.75, y, zr), 0.12, 0.12)
+        a.beam("Iron", (-2.75, 3.8, zr + 0.5), (2.75, 3.8, zr + 0.5), 0.12, 0.12)
+        for (x0, y0, x1, y1, h, k) in ((-2.4, -7.6, -0.3, -4.6, 1.3, "Timber"), (0.1, -7.4, 2.4, -4.9, 1.05, "CarBlue"),
+                                       (-2.3, -4.2, 0.2, -1.2, 1.15, "CarBlue"), (0.5, -4.0, 2.4, -1.6, 0.95, "Timber")):
+            a.bx(k, (x0, y0, zr + 0.08), (x1, y1, zr + 0.08 + h), bevel=0.12)
+            a.bx("Iron", ((x0 + x1) / 2 - 0.35, y0 - 0.12, zr + h - 0.1), ((x0 + x1) / 2 + 0.35, y0, zr + h + 0.02))
+        a.cyl("Red", 0.5, 2.2, (-1.2, -0.2, zr + 0.55), rot=(0, R(90), 0), seg=10)
+        for x in (1.1, 1.5):
+            a.bx("Red", (x - 0.16, -0.8, zr + 0.12), (x + 0.16, 3.7, zr + 0.2))
+            a.bx("Red", (x - 0.16, 3.4, zr + 0.2), (x + 0.16, 3.8, zr + 0.5))
     center_box(a)
     return veh_info(W, L2, H, 2.4, (2.0, yf + 0.05, 3.8), (-2.2, yr - 0.3, 1.25))
 
@@ -993,22 +1016,24 @@ FICHE = dict(
             "habillés en vêtements du catalogue, DEC-073), comme décidé pour le moniteur."])
 
 
-models = V.run_pipeline(root, "model_tree_lot1.py", "lot1", "Arbre de compétences v2, lot 1 (objets visibles)", SPECS,
-                        render_fn=render, do_render=DO_RENDER, fiche=FICHE, finish_title="arbre v2 lot 1",
-                        category="tree", fiche_prefix="import-arbre", finish_prefix="finish_tree")
+MAIN = __name__ == "__main__"   # False quand le module est importe pour ses outils (model_vehicles_station.py)
+if MAIN:
+  models = V.run_pipeline(root, "model_tree_lot1.py", "lot1", "Arbre de compétences v2, lot 1 (objets visibles)", SPECS,
+                          render_fn=render, do_render=DO_RENDER, fiche=FICHE, finish_title="arbre v2 lot 1",
+                          category="tree", fiche_prefix="import-arbre", finish_prefix="finish_tree")
 
-# Fiche reecrite avec le tableau de synthese mesure (nom, role, taille Studio, pivot, triangles, MeshParts)
-rows = ["| Modèle | Compétence | Size Studio X × Y × Z (studs) | Triangles / budget | MeshParts | Fichier |", "|---|---|---|---|---|---|"]
-for m in models:
-    x, y, z = m["rr"]["size_studio"]
-    rows.append(f"| `{m['name']}` | {ROLE[m['name']]} | {V.fr(x)} × {V.fr(y)} × {V.fr(z)} | {m['rr']['triangles']} / {m['budget']} | "
-                f"{len(m['rr']['parts'])} | `{m['fbx']}` |")
-total = sum(m["rr"]["triangles"] for m in models)
-rows += ["", f"Total : **{total} triangles** pour {len(models)} modèles. Y = hauteur ; Z = profondeur (avant vers −Z). "
-         "Pivot de chacun : centre de la boîte, au sol (y = 0)."]
-d = dict(title="Arbre de compétences v2, lot 1 (objets visibles)", script="model_tree_lot1.py", blend="assets/blender/tree/lot1.blend",
-         models=models, renders=["assets/models/tree/lot1_sheet.png"] if DO_RENDER else [], finish="finish_tree_lot1_studio.luau")
-d.update(FICHE)
-d["sections"] = [("Synthèse (mesurée sur les FBX relus)", rows)]
-V.write_fiche(os.path.join(root, "docs", "reports", f"import-arbre-lot1-{V.TODAY}.md"), d)
-print(f"FICHE_SUMMARY total_tris={total} models={len(models)}", flush=True)
+  # Fiche reecrite avec le tableau de synthese mesure (nom, role, taille Studio, pivot, triangles, MeshParts)
+  rows = ["| Modèle | Compétence | Size Studio X × Y × Z (studs) | Triangles / budget | MeshParts | Fichier |", "|---|---|---|---|---|---|"]
+  for m in models:
+      x, y, z = m["rr"]["size_studio"]
+      rows.append(f"| `{m['name']}` | {ROLE[m['name']]} | {V.fr(x)} × {V.fr(y)} × {V.fr(z)} | {m['rr']['triangles']} / {m['budget']} | "
+                  f"{len(m['rr']['parts'])} | `{m['fbx']}` |")
+  total = sum(m["rr"]["triangles"] for m in models)
+  rows += ["", f"Total : **{total} triangles** pour {len(models)} modèles. Y = hauteur ; Z = profondeur (avant vers −Z). "
+           "Pivot de chacun : centre de la boîte, au sol (y = 0)."]
+  d = dict(title="Arbre de compétences v2, lot 1 (objets visibles)", script="model_tree_lot1.py", blend="assets/blender/tree/lot1.blend",
+           models=models, renders=["assets/models/tree/lot1_sheet.png"] if DO_RENDER else [], finish="finish_tree_lot1_studio.luau")
+  d.update(FICHE)
+  d["sections"] = [("Synthèse (mesurée sur les FBX relus)", rows)]
+  V.write_fiche(os.path.join(root, "docs", "reports", f"import-arbre-lot1-{V.TODAY}.md"), d)
+  print(f"FICHE_SUMMARY total_tris={total} models={len(models)}", flush=True)
