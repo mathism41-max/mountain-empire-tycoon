@@ -770,3 +770,9 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - passer au schéma v19 ;
     - sauvegarder la longueur de l'ordre figé, et refuser de charger un profil dont l'ordre est plus long que celui du serveur ;
     - figer tout l'ordre dans un test : on ne peut qu'ajouter des objets à la fin.
+- DEC-097, point 30 (2026-12-09). Choix réversibles du Studio Director, après le rapport QA `docs/reports/qa-jalon-coffres-plans-preparation-2026-12-09.md` :
+  - **J8** : le Thermos et la Pelle reçoivent un **effet visuel simple**, sans aucun effet de jeu :
+    - le Thermos fait boire l'avatar et dégage de la vapeur ;
+    - la Pelle soulève une gerbe de neige devant le joueur.
+    Ils restent utilisables depuis le sac.
+  - **B7 et B9** : pas d'allumage global sur la place de test. On utilise des **dérogations Studio** de `MET_Debug` (`RenownOn`, `ChestsOn`, `BagOn`). Elles ne valent qu'en Studio et sur les profils `_DEV`, comme les dérogations existantes.
