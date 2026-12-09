@@ -1,0 +1,134 @@
+{
+ "MET_KitChair_Seat_A": {
+  "tris": 1640,
+  "parts": 8,
+  "size": [
+   8.6,
+   8.85,
+   4.6
+  ],
+  "kb": 90,
+  "role": "siège 4 places, palier 3 (planches 06, 67)"
+ },
+ "MET_KitChair_Seat_A_Look2": {
+  "tris": 920,
+  "parts": 4,
+  "size": [
+   8.3,
+   8.85,
+   2.9
+  ],
+  "kb": 58,
+  "role": "siège banc de bois, palier 2"
+ },
+ "MET_KitChair_Seat_A_Look1": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   8.6,
+   8.8,
+   3.2
+  ],
+  "kb": 23,
+  "role": "siège en blocs, palier 1 (DEC-077)"
+ },
+ "MET_KitChair_Pylon_A": {
+  "tris": 1572,
+  "parts": 9,
+  "size": [
+   11.6,
+   19.97,
+   5.6
+  ],
+  "kb": 81,
+  "role": "pylône tubulaire à balanciers, palier 3 (planche 05)"
+ },
+ "MET_KitChair_Pylon_A_Look2": {
+  "tris": 468,
+  "parts": 5,
+  "size": [
+   11.2,
+   20.0,
+   2.9
+  ],
+  "kb": 40,
+  "role": "pylône simple, palier 2"
+ },
+ "MET_KitChair_Pylon_A_Look1": {
+  "tris": 68,
+  "parts": 3,
+  "size": [
+   11.6,
+   20.0,
+   2.6
+  ],
+  "kb": 23,
+  "role": "pylône en blocs, palier 1"
+ },
+ "MET_KitChair_StationBottom_A": {
+  "tris": 3210,
+  "parts": 23,
+  "size": [
+   30.53,
+   21.34,
+   18.85
+  ],
+  "kb": 164,
+  "role": "gare aval, palier 3 (planches 27, 67)"
+ },
+ "MET_KitChair_StationBottom_A_Look2": {
+  "tris": 1912,
+  "parts": 18,
+  "size": [
+   30.19,
+   20.71,
+   18.6
+  ],
+  "kb": 119,
+  "role": "gare aval, palier 2"
+ },
+ "MET_KitChair_StationBottom_A_Look1": {
+  "tris": 188,
+  "parts": 8,
+  "size": [
+   27.8,
+   15.4,
+   17.2
+  ],
+  "kb": 41,
+  "role": "gare aval, palier 1 blocs"
+ },
+ "MET_KitChair_StationTop_A": {
+  "tris": 1956,
+  "parts": 12,
+  "size": [
+   18.03,
+   18.99,
+   14.85
+  ],
+  "kb": 105,
+  "role": "gare amont, palier 3"
+ },
+ "MET_KitChair_StationTop_A_Look2": {
+  "tris": 936,
+  "parts": 9,
+  "size": [
+   17.36,
+   18.36,
+   14.6
+  ],
+  "kb": 69,
+  "role": "gare amont, palier 2"
+ },
+ "MET_KitChair_StationTop_A_Look1": {
+  "tris": 140,
+  "parts": 5,
+  "size": [
+   14.0,
+   14.4,
+   13.2
+  ],
+  "kb": 32,
+  "role": "gare amont, palier 1 blocs"
+ }
+}

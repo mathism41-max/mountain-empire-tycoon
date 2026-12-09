@@ -1,0 +1,33 @@
+{
+ "name": "MET_KitChair_Pylon_A_Look2",
+ "triangles": 468,
+ "parts": {
+  "MET_KitChair_Pylon_A_Look2_Anchor": 8,
+  "MET_KitChair_Pylon_A_Look2_Concrete": 44,
+  "MET_KitChair_Pylon_A_Look2_Iron": 136,
+  "MET_KitChair_Pylon_A_Look2_Rubber": 64,
+  "MET_KitChair_Pylon_A_Look2_Steel": 216
+ },
+ "size_studio": [
+  11.2,
+  20.0,
+  2.9
+ ],
+ "markers": {
+  "Cable_L": [
+   -5.0,
+   20.0,
+   0.0
+  ],
+  "Cable_R": [
+   5.0,
+   20.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitChair_Pylon_A",
+ "triangles": 1572,
+ "parts": {
+  "MET_KitChair_Pylon_A_Anchor": 8,
+  "MET_KitChair_Pylon_A_Concrete": 44,
+  "MET_KitChair_Pylon_A_Iron": 472,
+  "MET_KitChair_Pylon_A_Pad_Fabric": 44,
+  "MET_KitChair_Pylon_A_Pad_Iron": 48,
+  "MET_KitChair_Pylon_A_Rubber": 160,
+  "MET_KitChair_Pylon_A_Snow": 44,
+  "MET_KitChair_Pylon_A_SnowShade": 20,
+  "MET_KitChair_Pylon_A_Steel": 732
+ },
+ "size_studio": [
+  11.6,
+  19.97,
+  5.6
+ ],
+ "markers": {
+  "Cable_L": [
+   -5.0,
+   20.0,
+   0.0
+  ],
+  "Cable_R": [
+   5.0,
+   20.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

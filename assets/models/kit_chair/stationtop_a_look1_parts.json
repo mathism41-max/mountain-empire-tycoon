@@ -1,0 +1,47 @@
+{
+ "name": "MET_KitChair_StationTop_A_Look1",
+ "triangles": 140,
+ "parts": {
+  "MET_KitChair_StationTop_A_Look1_Anchor": 8,
+  "MET_KitChair_StationTop_A_Look1_BlockDark": 12,
+  "MET_KitChair_StationTop_A_Look1_BlockLight": 24,
+  "MET_KitChair_StationTop_A_Look1_BlockStone": 84,
+  "MET_KitChair_StationTop_A_Look1_White": 12
+ },
+ "size_studio": [
+  14.0,
+  14.4,
+  13.2
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   9.7,
+   0.0
+  ],
+  "Cable_L": [
+   -5.0,
+   9.7,
+   6.0
+  ],
+  "Cable_R": [
+   5.0,
+   9.7,
+   6.0
+  ],
+  "Unload": [
+   5.0,
+   1.0,
+   -1.0
+  ],
+  "Sign": [
+   0.0,
+   13.3,
+   6.7
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

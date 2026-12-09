@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitChair_Pylon_A_Look1",
+ "triangles": 68,
+ "parts": {
+  "MET_KitChair_Pylon_A_Look1_Anchor": 8,
+  "MET_KitChair_Pylon_A_Look1_BlockLight": 24,
+  "MET_KitChair_Pylon_A_Look1_BlockStone": 36
+ },
+ "size_studio": [
+  11.6,
+  20.0,
+  2.6
+ ],
+ "markers": {
+  "Cable_L": [
+   -5.0,
+   20.0,
+   0.0
+  ],
+  "Cable_R": [
+   5.0,
+   20.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

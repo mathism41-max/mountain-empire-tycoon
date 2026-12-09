@@ -1,0 +1,43 @@
+{
+ "name": "MET_KitChair_Seat_A_Look1",
+ "triangles": 80,
+ "parts": {
+  "MET_KitChair_Seat_A_Look1_Anchor": 8,
+  "MET_KitChair_Seat_A_Look1_BlockLight": 24,
+  "MET_KitChair_Seat_A_Look1_BlockStone": 48
+ },
+ "size_studio": [
+  8.6,
+  8.8,
+  3.2
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   8.5,
+   0.0
+  ],
+  "Seat_1": [
+   -2.85,
+   1.9,
+   -0.1
+  ],
+  "Seat_2": [
+   -0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_3": [
+   0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_4": [
+   2.85,
+   1.9,
+   -0.1
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

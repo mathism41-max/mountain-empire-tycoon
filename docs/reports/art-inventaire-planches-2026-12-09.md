@@ -14,15 +14,15 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 02 | Motoneige de service | à faire | — | motoneige + traîneau (§26 lot B) |
 | 03 | Quad de service | à faire | — | quad |
 | 04 | Gare de téléski | partielle | `MET_Lift_StationBottom_A` / `_Top_A` (P1, antérieurs à la planche) | reprise fidèle à la planche (cabine du perchman, enrouleurs) |
-| 05 | Pylône de télésiège | à faire | `MET_Lift_Pylon_A` est un pylône de téléski | pylône tubulaire à balanciers |
-| 06 | Siège de télésiège 4 places | à faire | `MET_Lift_ChairSeat_A` = vieux siège 2 places d'Émile | siège 4 places, pince, garde-corps |
+| 05 | Pylône de télésiège | faite | lot H : `MET_KitChair_Pylon_A` (+ `_Look2`, `_Look1`), 2 balanciers de 4 galets (générés, non importés) | — |
+| 06 | Siège de télésiège 4 places | faite | lot H : `MET_KitChair_Seat_A` (+ `_Look2`, `_Look1`), garde-corps `Bar` relevable, pince `Grip` (générés, non importés) | — |
 | 07 | Cabine de télécabine 8 places | à faire | — | cabine, suspente, pince |
 | 08 | Gare de télécabine | à faire | — | gare (après l'alpha) |
 | 20 | Panneaux et balises de piste | faite | `MET_Sign_Piste_*`, `MET_Sign_Marker_A`, `MET_Sign_Pennant_A`, `MET_Sign_Directions_A` | — |
 | 21 | Portique de départ de piste | faite | `MET_Sign_StartGate_A` (P4) | — (version 3 paliers : planche 115) |
 | 22 | Filets et matelas | faite | `MET_Decor_SafetyNet_A`, `MET_Lift_PylonPad_A`, filet à neige, ganivelle | — |
 | 23 | Modules de snowpark | à faire | — | kicker, box, rail, table (§26 lot B) |
-| 27 | Gare de départ de télésiège | à faire | — | abri, poulie, portillons, cabine du perchman |
+| 27 | Gare de départ de télésiège | faite | lot H : `MET_KitChair_StationBottom_A` (+ `_Look2`, `_Look1`), poulie, portillons `Gates`, cabine `Cabin` ; gare amont `MET_KitChair_StationTop_A` (+ 2 paliers) (générés, non importés) | — |
 | 28 | Gare d'arrivée au sommet | partielle | table d'orientation `MET_Tree_ViewTable`, station météo P4 | gare, éperon, terrasse, longue-vue |
 | 29 | Téléphérique (cabine 40 places) | à faire | — | cabine, chariot, pylône en treillis |
 | 37 | Canon à neige | faite | `MET_Equip_SnowCannon_A` (P2), canon bois `MET_Tree_SnowCannon` | — |
@@ -30,7 +30,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 52 | Vieux télésiège d'Émile (3 morceaux) | partielle | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` | poulie rouillée, moteur d'origine (avant réparation) |
 | 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) | palier 1 blocs, palier 3 fidèle |
 | 66b, 114 | Tapis roulant 3 paliers | partielle | `MET_School_Carpet_A` (≈ palier 2) | paliers 1 et 3 |
-| 67 | Télésiège 3 paliers | à faire | — | gares et sièges des 3 paliers (U3 : télésièges animés) |
+| 67 | Télésiège 3 paliers | faite | lot H : gares, pylônes et sièges des 3 paliers `MET_KitChair_*` (générés, non importés) | contrat du greybox à ajuster par le Lead (écart des câbles 10, câble des gares à 9,7) |
 | 67b (+ v2, v3, v4), 112 | Télécabine 3 paliers | à faire | — | après l'alpha ; 112 = modèle de référence du palier 1 (DEC-077) |
 | 72 | Dameuse et motoneige 3 paliers | partielle | dameuse réaliste (décision : réaliste dès le départ) | motoneige des 3 paliers |
 | 111 | Canon à neige 3 paliers | partielle | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2) | palier 1 blocs bois |
@@ -139,7 +139,7 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 | 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | **fait** : 2 tailles, 1 440 triangles chacune, FBX relus |
 | 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | **fait** : 19 objets `MET_KitStreet_*`, 16 714 triangles (120 à 4 356), FBX relus |
 | 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | **fait** : 5 bâtiments (5 664 à 9 970 triangles) et 7 pièces nouvelles `MET_KitTown_*`, 43 388 triangles, FBX relus |
-| 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | à faire |
+| 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | **fait** : 12 objets `MET_KitChair_*` (sièges, pylônes, gares aval et amont, 3 paliers chacun), 13 090 triangles (68 à 3 210), FBX relus |
 | 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | à faire |
 | 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
 | 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) ; avancé avant H à la demande du Studio Director | **fait** : 4 coffres et 7 objets de podium `MET_KitReward_*`, 12 005 triangles (148 à 2 774), FBX relus |

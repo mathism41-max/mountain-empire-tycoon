@@ -1,0 +1,87 @@
+{
+ "name": "MET_KitChair_StationBottom_A",
+ "triangles": 3210,
+ "parts": {
+  "MET_KitChair_StationBottom_A_Anchor": 8,
+  "MET_KitChair_StationBottom_A_Cabin_Concrete": 68,
+  "MET_KitChair_StationBottom_A_Cabin_Glass": 36,
+  "MET_KitChair_StationBottom_A_Cabin_Iron": 138,
+  "MET_KitChair_StationBottom_A_Cabin_Light": 12,
+  "MET_KitChair_StationBottom_A_Cabin_Snow": 184,
+  "MET_KitChair_StationBottom_A_Cabin_Stone": 12,
+  "MET_KitChair_StationBottom_A_Cabin_Timber": 60,
+  "MET_KitChair_StationBottom_A_Cabin_WoodDark": 108,
+  "MET_KitChair_StationBottom_A_Cabin_WoodLight": 84,
+  "MET_KitChair_StationBottom_A_Concrete": 188,
+  "MET_KitChair_StationBottom_A_Gates_Iron": 252,
+  "MET_KitChair_StationBottom_A_Iron": 636,
+  "MET_KitChair_StationBottom_A_Light": 24,
+  "MET_KitChair_StationBottom_A_Rubber": 240,
+  "MET_KitChair_StationBottom_A_Screen": 36,
+  "MET_KitChair_StationBottom_A_Sign_WoodLight": 44,
+  "MET_KitChair_StationBottom_A_Snow": 292,
+  "MET_KitChair_StationBottom_A_SnowShade": 140,
+  "MET_KitChair_StationBottom_A_Steel": 224,
+  "MET_KitChair_StationBottom_A_Stone": 60,
+  "MET_KitChair_StationBottom_A_Timber": 276,
+  "MET_KitChair_StationBottom_A_WoodDark": 88
+ },
+ "size_studio": [
+  30.53,
+  21.34,
+  18.85
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   9.7,
+   0.0
+  ],
+  "Cable_L": [
+   -5.0,
+   9.7,
+   -8.0
+  ],
+  "Cable_R": [
+   5.0,
+   9.7,
+   -8.0
+  ],
+  "Board": [
+   5.0,
+   1.0,
+   -0.5
+  ],
+  "Queue": [
+   4.5,
+   0.0,
+   12.0
+  ],
+  "Sign": [
+   0.0,
+   14.9,
+   8.1
+  ],
+  "Light_1": [
+   -7.4,
+   11.45,
+   7.55
+  ],
+  "Light_2": [
+   7.4,
+   11.45,
+   7.55
+  ],
+  "Light_3": [
+   12.9,
+   4.8,
+   5.85
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2",
+  "Body_3"
+ ],
+ "date": "2026-12-09"
+}
