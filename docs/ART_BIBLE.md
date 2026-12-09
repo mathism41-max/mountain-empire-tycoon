@@ -816,3 +816,19 @@ Maison sur pilotis de rondins posée sur la glace, rez en pierre côté rive, bo
 - Aucune nouvelle texture : les 3 scans CC0 déjà envoyés (wood_plank_wall, rough_wood, rustic_stone_wall_02).
 - Enseignes, bannières et panneaux **vierges** (DEC-050) : le jeu pose emblèmes et textes.
 - **Nouvelles clés** (finition, table `EXTRA`) : `Hide`, `Fur`, `Bone`, `Pane` (vitrage clair, transparence 0,45), `Oxblood`, `Crystal` (transparence 0,3), `Float` ; `Brass`, `Fire`, `Cream`, `Straw`, `RugRed`, `PaintFir`, `PaintBlue`, `Ice`, `Rope` reprises.
+
+## 52. Objets Rare du catalogue (proposition, ids non gelés ; DEC-087, DEC-091, 2026-12-09)
+Rare = **un accessoire en plus** (§47.3). Script `tools/blender/model_catalog_rare.py`, fiche `docs/reports/import-catalog-rare-2026-12-09.md`, planches `assets/models/catalog/catalog_rare_sheet.png` et `catalog_rare_contexte.png`.
+
+| Objet | Réalisation | Triangles |
+|---|---|---|
+| `InnFlowerBox` | `MET_Facade_Curtains_A` (rideaux de velours #8E2A2A, embrasses, tringle de laiton, derrière la vitre) + jardinières `MET_KitStreet_Planter_Long` | 556 |
+| `LightsIcicle` | `MET_Decor_Garland_Icicle` : module de 8 studs, 12 glaçons `IceLight` bleu pâle (Neon, aucune PointLight) | 430 |
+| `ArchGarland` | `MET_Decor_ArchGarland` au CFrame de l'arche d'accueil : festons de sapin, 8 nœuds rouges, spirales sur les poteaux | 1 352 |
+| `SkisRetro1960` | `MET_Skis_Retro_Kit` (lanières de cuir, laiton) au CFrame des skis + `MET_SkiTop_Retro1960.png` (noyer, filets crème) | 344 |
+| `SkisGlacier` | `MET_SkiTop_Glacier.png` (bleu profond vers blanc glace, givre) | image |
+| `TrailFlakes` | `MET_FX_Snowflake6.png` (flocon à 6 branches, 128 × 128) | image |
+| `BenchCastIron`, `LampDouble`, `RentalCarved`, `GateBanners` | réemplois des lots C, D et F | — |
+| `JacketNight`, `SweaterNordic` | vêtements classiques : **en attente du gabarit officiel** Roblox | — |
+
+- **Nouvelles clés** : `Curtain`, `IceLight` ; `Leather`, `Brass`, `Rope` reprises.
