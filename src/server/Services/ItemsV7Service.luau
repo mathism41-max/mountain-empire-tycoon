@@ -8,7 +8,8 @@
 --   propriétaire, une aurore par serveur, ciel calme). Calculer sur des COPIES -> écrire le profil -> MarkDirty.
 -- - Sauvegarde : collection.potions (`pc`), collection.potionEnds (`pa`), collection.auroraNext (`au`).
 -- - Argent : AUCUN crédit ici. L'affiche est lue par Services/CustomerSpend, le chocolat et l'aurore par
---   Services/LuckService (tirage des coffres), le thermos par SpeedBonus (MovementService, branchement à faire).
+--   Services/LuckService (tirage des coffres), le thermos par SpeedBonus (source posée dans MovementService au Start ;
+--   course lue par RaceService : bonus 0).
 -- - Drapeau éteint : chaque utilisation est refusée (false -> BagService répond « Empty ») sans rien dépenser ;
 --   aucun attribut publié. Dérogation Studio par joueur : MET_Debug « ItemsV7On » (FeatureGate, store _DEV).
 --
@@ -33,7 +34,9 @@ local PotionRules = require(Shared.Utilities.PotionRules)
 local BagService = require(script.Parent.BagService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local FeatureGate = require(script.Parent.FeatureGate)
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local RaceService = require(script.Parent.RaceService)
 
 type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
@@ -295,6 +298,10 @@ function ItemsV7Service.Init()
 end
 
 function ItemsV7Service.Start()
+	-- Thermos de vitesse (COFFRES_V7 §5.2) : MovementService relit ce bonus une fois par seconde ; 0 en course.
+	MovementService.SetSpeedBonusSource(function(player: Player): number
+		return ItemsV7Service.SpeedBonus(player, RaceService.IsRacing(player))
+	end)
 	task.spawn(function()
 		while true do
 			task.wait(REFRESH_SECONDS)
