@@ -35,6 +35,8 @@ return PlotService
 - Modules et types : `PascalCase`. Fonctions publiques : `PascalCase`. Locales et paramètres : `camelCase`. Constantes : `UPPER_SNAKE_CASE`.
 - Les `GetService` en tête de fichier, dans l'ordre alphabétique.
 
+- **Jamais un nom de module ou d'enfant égal à une propriété d'Instance** (`Name`, `Parent`, `Archivable`, `Capabilities`, `Sandboxed`, `ClassName`…) : `Dossier.Capabilities` lit la propriété, pas l'enfant, et `require` échoue (constaté le 2026-12-09 : 33 services hors service). En cas de doute, `Dossier:FindFirstChild("Nom")` ou un nom préfixé (`ItemCapabilities`).
+
 ## Typage
 - `--!strict` partout. Les types partagés vivent dans `src/shared/Types`. Pas de `any` sans commentaire justificatif.
 - Les tables de configuration (`src/shared/Config`) sont typées et gelées avec `table.freeze`.
