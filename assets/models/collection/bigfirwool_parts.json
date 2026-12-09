@@ -1,0 +1,20 @@
+{
+ "name": "MET_Collection_BigFirWool",
+ "triangles": 1014,
+ "parts": {
+  "MET_Collection_BigFirWool_Bark": 28,
+  "MET_Collection_BigFirWool_Fabric": 546,
+  "MET_Collection_BigFirWool_Fir": 154,
+  "MET_Collection_BigFirWool_Snow": 286
+ },
+ "size_studio": [
+  13.29,
+  28.07,
+  13.73
+ ],
+ "markers": {},
+ "colliders": [
+  "Trunk"
+ ],
+ "date": "2026-12-09"
+}

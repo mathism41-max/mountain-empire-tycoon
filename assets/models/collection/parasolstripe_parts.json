@@ -1,0 +1,21 @@
+{
+ "name": "MET_Collection_ParasolStripe",
+ "triangles": 310,
+ "parts": {
+  "MET_Collection_ParasolStripe_Fabric": 12,
+  "MET_Collection_ParasolStripe_FabricCream": 12,
+  "MET_Collection_ParasolStripe_Iron": 20,
+  "MET_Collection_ParasolStripe_Snow": 14,
+  "MET_Collection_ParasolStripe_Timber": 252
+ },
+ "size_studio": [
+  7.76,
+  8.48,
+  7.76
+ ],
+ "markers": {},
+ "colliders": [
+  "Pole"
+ ],
+ "date": "2026-12-09"
+}

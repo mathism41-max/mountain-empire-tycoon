@@ -1,0 +1,29 @@
+{
+ "name": "MET_Collection_LightsGolden",
+ "triangles": 592,
+ "parts": {
+  "MET_Collection_LightsGolden_Anchor": 8,
+  "MET_Collection_LightsGolden_Brass": 252,
+  "MET_Collection_LightsGolden_Iron": 236,
+  "MET_Collection_LightsGolden_Light": 96
+ },
+ "size_studio": [
+  8.24,
+  2.64,
+  0.28
+ ],
+ "markers": {
+  "Hook_L": [
+   -4.0,
+   2.6,
+   0.0
+  ],
+  "Hook_R": [
+   4.0,
+   2.6,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

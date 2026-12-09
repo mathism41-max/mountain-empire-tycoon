@@ -1,0 +1,26 @@
+{
+ "name": "MET_Collection_LampCrown",
+ "triangles": 464,
+ "parts": {
+  "MET_Collection_LampCrown_Brass": 220,
+  "MET_Collection_LampCrown_Iron": 218,
+  "MET_Collection_LampCrown_Light": 12,
+  "MET_Collection_LampCrown_Snow": 14
+ },
+ "size_studio": [
+  1.57,
+  12.94,
+  1.57
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   11.198,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

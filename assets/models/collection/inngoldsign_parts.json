@@ -1,0 +1,29 @@
+{
+ "name": "MET_Collection_InnGoldSign",
+ "triangles": 308,
+ "parts": {
+  "MET_Collection_InnGoldSign_Anchor": 8,
+  "MET_Collection_InnGoldSign_Iron": 200,
+  "MET_Collection_InnGoldSign_Sign_WoodLight": 44,
+  "MET_Collection_InnGoldSign_Snow": 56
+ },
+ "size_studio": [
+  56.0,
+  32.0,
+  40.0
+ ],
+ "markers": {
+  "Sign": [
+   -20.72,
+   7.75,
+   -8.476
+  ],
+  "SignBack": [
+   -20.88,
+   7.75,
+   -8.476
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
