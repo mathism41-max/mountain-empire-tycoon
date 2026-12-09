@@ -334,7 +334,9 @@ function RenownRules.Restore(encoded: { [string]: any }): { [string]: any }?
 	end
 	local out = table.clone(encoded)
 	out.rn = nil
-	out.schemaVersion = backup.version
+	-- QA security-chests-v19 m11 : version de la PAIRE sans courbe B (18 -> 17, 20 -> 19, 22 -> 21), jamais plus
+	-- ancienne : un v20 issu d'un v18 revient en v19 (collection protégée), pas en v17.
+	out.schemaVersion = version - 1
 	out.cents = backup.cents
 	local stats = if typeof(encoded.stats) == "table" then table.clone(encoded.stats) else {}
 	stats.totalEarned = backup.totalEarned
