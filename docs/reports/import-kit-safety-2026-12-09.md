@@ -123,3 +123,20 @@ Total : 1282 triangles. Y = hauteur ; Z = profondeur (avant vers −Z).
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Texte « SOS » et pictogramme : SurfaceGui à poser par le code (Lead ou UI) sur `_Sign_Red`, Face = Front.
 - Traîneau non attelé : pas de point d'attelage modélisé sur la motoneige ; repère `Pull` pour un pisteur à pied.
+
+## Résultat de l'import (2026-12-09, Studio Director)
+
+Statut : **importé dans Studio** (MET_Sandbox, place v373). Accord du créateur : « Oui », 2026-12-09 12:39 UTC (4 kits, 15 modèles).
+
+| Modèle | Asset ID | Size mesurée (studs) | MeshParts | Finition |
+|---|---|---|---|---|
+| MET_KitSafety_RescueSled_A | 136847705952606 | 3.33 × 3.00 × 15.04 | 5 | 1 collision, 2 repères |
+| MET_KitSafety_SOSPost_A | 106172565650954 | 3.12 × 8.37 × 2.40 | 6 | 2 collisions, 2 repères |
+| MET_KitSafety_DangerPole_A | 84032267140726 | 0.22 × 6.32 × 0.22 | 2 | 0 collision |
+
+- Envoi Open Cloud : un seul envoi par FBX, modération « Approved » pour tous.
+- `FinishImport` : écart de taille ≤ 0,5 % sur les 3 axes, aucun quart de tour, aucune clé de palette inconnue ; rangés dans `ReplicatedStorage.MET_Assets.KitSafety` (dossier créé).
+- Script de finition exécuté sur le dossier : sortie `[MET]` conforme aux nombres de collisions et de repères de cette fiche.
+- Captures (copies sur sol temporaire, supprimées ensuite) : `docs/reports/import-kits-4-studio-2026-12-09.jpg` et `import-kits-4-studio-detail-2026-12-09.jpg` ; façades vers −Z, rien à l'envers. Capture en qualité basse non faite.
+- `MET_ImportStaging` vide et retiré. Pas encore posés dans le monde ni vérifiés en jeu.
+

@@ -76,3 +76,18 @@ Total : 1238 triangles. Y = hauteur ; Z = profondeur (avant vers −Z).
 - **Gare de télécabine non faite** (planche 08, prévue après l'alpha) : avec un câble à 14,60 studs au-dessus du bas de la cabine, les gares du télésiège (câble à 9,7 studs) ne conviennent pas ; une ligne de télécabine demande sa propre gare (câble ≈ 15 studs, quai au niveau du plancher). Les pylônes du télésiège (câble à 20 studs) peuvent porter la cabine : bas de cabine à ≈ 5,4 studs du sol au pylône.
 - Pas de variantes palier 1 et 2 (planches 67b et 112) : à faire avec la gare, si la télécabine entre dans le jeu.
 - Vitrage en faces simples doublées (pas d'épaisseur) ; à contrôler en qualité basse avec la transparence 0,35.
+
+## Résultat de l'import (2026-12-09, Studio Director)
+
+Statut : **importé dans Studio** (MET_Sandbox, place v373). Accord du créateur : « Oui », 2026-12-09 12:39 UTC (4 kits, 15 modèles).
+
+| Modèle | Asset ID | Size mesurée (studs) | MeshParts | Finition |
+|---|---|---|---|---|
+| MET_KitGondola_Cabin_A | 110632743045344 | 7.49 × 14.79 × 7.42 | 7 | 0 collision, 4 repères |
+
+- Envoi Open Cloud : un seul envoi par FBX, modération « Approved » pour tous.
+- `FinishImport` : écart de taille ≤ 0,5 % sur les 3 axes, aucun quart de tour, aucune clé de palette inconnue ; rangés dans `ReplicatedStorage.MET_Assets.KitGondola` (dossier créé).
+- Script de finition exécuté sur le dossier : sortie `[MET]` conforme aux nombres de collisions et de repères de cette fiche.
+- Captures (copies sur sol temporaire, supprimées ensuite) : `docs/reports/import-kits-4-studio-2026-12-09.jpg` et `import-kits-4-studio-detail-2026-12-09.jpg` ; façades vers −Z, rien à l'envers. Capture en qualité basse non faite.
+- `MET_ImportStaging` vide et retiré. Pas encore posés dans le monde ni vérifiés en jeu.
+

@@ -173,3 +173,21 @@ Total : 4342 triangles. Y = hauteur ; Z = profondeur (avant vers −Z).
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Pas de variante palier 1 « blocs » (DEC-077) : ces objets sont du décor de la location et de l'école (palier 2 et 3) ; à demander si un palier 1 en a besoin.
 - Chevrons blancs en faces simples (2 triangles, un seul côté visible : le dessus du ski).
+
+## Résultat de l'import (2026-12-09, Studio Director)
+
+Statut : **importé dans Studio** (MET_Sandbox, place v373). Accord du créateur : « Oui », 2026-12-09 12:39 UTC (4 kits, 15 modèles).
+
+| Modèle | Asset ID | Size mesurée (studs) | MeshParts | Finition |
+|---|---|---|---|---|
+| MET_KitSki_SkisPlanted_A | 129473035509702 | 4.13 × 5.04 × 1.36 | 7 | 0 SA, 1 collision, 1 repère |
+| MET_KitSki_SkisPlanted_B | 76126121958189 | 1.94 × 5.01 × 2.01 | 6 | 0 SA, 1 collision, 1 repère |
+| MET_KitSki_BootBench_A | 86017151395861 | 8.00 × 3.09 × 2.21 | 8 | 1 SA, 1 collision, 2 repères |
+| MET_KitSki_HelmetBoard_A | 107341996559212 | 6.34 × 7.70 × 3.21 | 9 | 1 SA, 1 collision, 1 repère |
+
+- Envoi Open Cloud : un seul envoi par FBX, modération « Approved » pour tous.
+- `FinishImport` : écart de taille ≤ 0,5 % sur les 3 axes, aucun quart de tour, aucune clé de palette inconnue ; rangés dans `ReplicatedStorage.MET_Assets.KitSki` (dossier créé).
+- Script de finition exécuté sur le dossier : sortie `[MET]` conforme aux nombres de collisions et de repères de cette fiche.
+- Captures (copies sur sol temporaire, supprimées ensuite) : `docs/reports/import-kits-4-studio-2026-12-09.jpg` et `import-kits-4-studio-detail-2026-12-09.jpg` ; façades vers −Z, rien à l'envers. Capture en qualité basse non faite.
+- `MET_ImportStaging` vide et retiré. Pas encore posés dans le monde ni vérifiés en jeu.
+

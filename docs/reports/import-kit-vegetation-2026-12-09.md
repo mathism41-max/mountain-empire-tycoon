@@ -190,3 +190,24 @@ Total : 3051 triangles. Y = hauteur ; Z = profondeur (avant vers −Z).
 - Sans `_Anchor` : FinishImport pose le pivot au centre de la boîte au sol ; le tronc peut en être décalé de quelques dixièmes de stud (sans conséquence pour de la végétation semée).
 - Brins d'herbe en faces fines : rendu à vérifier en qualité basse (ils peuvent scintiller de loin ; prévoir une distance d'affichage courte côté code, ou les réserver au premier plan).
 - Non demandés, non faits : sapins sans neige et nouveaux buissons de la planche (les buissons du kit forêt font 533 à 948 triangles : une version ≤ 300 est possible si besoin).
+
+## Résultat de l'import (2026-12-09, Studio Director)
+
+Statut : **importé dans Studio** (MET_Sandbox, place v373). Accord du créateur : « Oui », 2026-12-09 12:39 UTC (4 kits, 15 modèles).
+
+| Modèle | Asset ID | Size mesurée (studs) | MeshParts | Finition |
+|---|---|---|---|---|
+| MET_KitVeg_FirSnow_XS | 106728957928503 | 3.00 × 5.61 × 3.43 | 2 | 0 collision |
+| MET_KitVeg_FirSnow_XL | 91495864681265 | 17.76 × 43.11 × 19.54 | 3 | 1 collision |
+| MET_KitVeg_Larch_S | 105188635500984 | 8.54 × 17.82 × 8.16 | 2 | 1 collision |
+| MET_KitVeg_Larch_M | 115008454368141 | 14.28 × 27.72 × 14.59 | 2 | 1 collision |
+| MET_KitVeg_Larch_L | 118326638090746 | 16.29 × 38.61 × 16.29 | 2 | 1 collision |
+| MET_KitVeg_DryGrass_A | 92337473991324 | 3.16 × 1.93 × 2.80 | 2 | 0 collision |
+| MET_KitVeg_DryGrass_B | 99191107879336 | 3.25 × 3.50 × 2.83 | 2 | 0 collision |
+
+- Envoi Open Cloud : un seul envoi par FBX, modération « Approved » pour tous.
+- `FinishImport` : écart de taille ≤ 0,5 % sur les 3 axes, aucun quart de tour, aucune clé de palette inconnue ; rangés dans `ReplicatedStorage.MET_Assets.KitVegetation` (dossier créé).
+- Script de finition exécuté sur le dossier : sortie `[MET]` conforme aux nombres de collisions et de repères de cette fiche.
+- Captures (copies sur sol temporaire, supprimées ensuite) : `docs/reports/import-kits-4-studio-2026-12-09.jpg` et `import-kits-4-studio-detail-2026-12-09.jpg` ; façades vers −Z, rien à l'envers. Capture en qualité basse non faite.
+- `MET_ImportStaging` vide et retiré. Pas encore posés dans le monde ni vérifiés en jeu.
+
