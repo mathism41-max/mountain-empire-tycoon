@@ -43,11 +43,15 @@ local FORBIDDEN = {
 	"score",
 }
 
+-- Compare mot par mot (camelCase, chiffres, « _ ») : « MaxPerMinute » ne doit pas trouver « xp » à cheval sur deux mots.
 local function forbiddenIn(text: string): string?
-	local lower = string.lower(text)
-	for _, word in FORBIDDEN do
-		if string.find(lower, word, 1, true) ~= nil then
-			return word
+	local spaced = string.gsub(text, "(%l)(%u)", "%1 %2")
+	spaced = string.gsub(spaced, "(%u)(%u%l)", "%1 %2")
+	for token in string.gmatch(string.lower(spaced), "%a+") do
+		for _, word in FORBIDDEN do
+			if string.sub(token, 1, #word) == word then
+				return word
+			end
 		end
 	end
 	return nil
