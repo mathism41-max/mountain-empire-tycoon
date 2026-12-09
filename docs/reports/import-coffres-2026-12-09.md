@@ -184,3 +184,32 @@ Collisions : dossier `Colliders`, 1 Part invisible `Body` (caisse, socle et couv
 - Le givre du coffre du sommet est en matière `Snow` (opaque) ; la glace du coffre de l'aurore en `Ice` sans transparence (choix sûr en qualité basse).
 - Edelweiss et flocons : relief simple (bractées en pyramides), pas de sculpture fine ; la lisibilité de l'edelweiss sombre sur bois sombre dépend de la lumière (vérifier en Studio).
 - Aucun son, aucune animation dans le FBX : l'ouverture est jouée par `ChestOpening`.
+
+## Résultat de l'import (2026-12-09, 14:36 à 14:45 UTC, Studio Director, accord du créateur à 14:36 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version **388** du place). Pas encore vérifié en jeu : `ChestOpening.Play` n'est pas encore branché.
+
+| Objet | Asset ID | Modération | Taille après FinishImport | Rangé sous |
+|---|---|---|---|---|
+| `MET_Chest_Pine_A` | 116258945573141 | Approved | 3,52 × 3,02 × 2,65 | `MET_Assets.Chests.Pine` |
+| `MET_Chest_Alpine_A` | 79059559930146 | Approved | 4,56 × 3,36 × 2,86 | `MET_Assets.Chests.Alpine` |
+| `MET_Chest_Summit_A` | 112947147984610 | Approved | 4,90 × 3,80 × 3,50 | `MET_Assets.Chests.Summit` |
+| `MET_Chest_Glow_A` | 122376023871180 | Approved | 5,06 × 4,01 × 3,47 | `MET_Assets.Chests.Glow` |
+
+- Le dossier `MET_Assets.Chests` a été créé. Les tailles correspondent à la fiche, sans écart, et le nombre de MeshParts est conforme.
+- Sortie de la finition :
+
+  | Coffre | MeshParts | SurfaceAppearance | Pièces du couvercle |
+  |---|---|---|---|
+  | Pine | 4 | 2 | 1 |
+  | Alpine | 6 | 3 | 3 |
+  | Summit | 6 | 3 | 2 |
+  | Glow | 6 | 0 | 2 |
+
+  Chaque coffre a aussi 1 collision et 3 repères, et les 4 sont renommés selon leur genre. Les 5 « clés de palette inconnues » du coffre Glow sont attendues : la table `EXTRA` les pose.
+- Contrôle visuel sur des copies, supprimées ensuite :
+  - le couvercle `Lid` a été tourné de +105° autour de son pivot, et il bascule bien **vers l'arrière** sur la charnière ;
+  - le lit `Glow` prend la couleur de la rareté et se voit couvercle ouvert ;
+  - les rubans d'aurore sont allumés au repos.
+- Captures : `import-coffres-studio-2026-12-09.jpg` (qualité haute) et `import-coffres-studio-bas-2026-12-09.jpg` (qualité basse). Les 4 coffres restent bien distincts en qualité basse.
+- Pas fait : l'essai par `O.Play` (§13 de OUVERTURE_COFFRE), qui attend le branchement de `ChestOpenKind` par le Lead.
