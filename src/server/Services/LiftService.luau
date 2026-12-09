@@ -213,7 +213,7 @@ local function publishChair(model: Model, metrics: LiftMetrics)
 end
 
 -- 2026-12-09 (retour du créateur sur « L'héritage ») : le téléski de Steve (premier téléski du joueur) est restauré dès
--- la fin de la grande réparation (HeritageLiftRules.IsRestored : plaque TBar6 ou cinématique vue) : poulie d'Émile,
+-- la fin de la grande réparation JOUÉE (HeritageLiftRules.IsRestored : plaque TBar6 ET dernier boulon serré, U1) : poulie d'Émile,
 -- cabane du levier, lanternes et pylônes de l'Art, PERSISTANTS (reconstruits à chaque chargement).
 local function heritageWanted(player: Player, record: LiftRecord): boolean
 	if record.kind ~= "TBar" then
@@ -644,8 +644,8 @@ function LiftService.RefreshLook(player: Player, id: number): (boolean, ActionEr
 	return true, nil
 end
 
--- Téléski de Steve : modèle refait s'il doit passer à l'état restauré (ou en sortir). Appelé par HeritageCinematic.Play
--- (après « déjà vu ») et PadService (plaque TBar6) ; `preview` (Studio seulement, MET_Debug) : restauré pour la session
+-- Téléski de Steve : modèle refait s'il doit passer à l'état restauré (ou en sortir). Appelé par HeritageCinematic.Repair
+-- et .Play (après « déjà vu ») ; `preview` (Studio seulement, MET_Debug) : restauré pour la session
 -- sans rien écrire. Vrai si le modèle est (ou était déjà) dans le bon état.
 function LiftService.RefreshHeritage(player: Player, preview: boolean?): boolean
 	if preview == true and RunService:IsStudio() then

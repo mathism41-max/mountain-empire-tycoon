@@ -109,6 +109,10 @@
 --                                                  -> joue « L'héritage d'Émile » sans la quête (rien n'est écrit) ;
 --                                                    { real = true } : chemin réel (déjà vu + sauvegarde, puis ordre)
 --   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
+--   D:Invoke("HeritageBolt", cible?)               -> U1 : dernier boulon serré par la VRAIE Remote (Net.DebugDispatch) :
+--                                                    téléski restauré, lanternes, cinématique (plaque TBar6 requise)
+--   D:Invoke("HeritageBoltReset", cible?)          -> U1 : oublie « Heritage » vu (le bouton revient si TBar6 est payée ;
+--                                                    le téléski repasse non restauré au prochain rafraîchissement)
 --   D:Invoke("HeritageProbe", cible?)              -> mesure RMS des 2 morceaux (sortie du client, ≈ 65 s)
 --   D:Invoke("Heritage", cible?)                   -> état de chaque vestige (Ruin / Repaired + objet / Cleared),
 --                                                    attribut Heritage, modèles présents, position du personnage
@@ -429,6 +433,8 @@ COMMANDS.Help = function(): Reply
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
 			'HeritageCinematic { skipAt = 1..6, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, anims = true, real = true } [cible]',
 			"HeritagePrepare [cible]",
+			"HeritageBolt [cible]  (VRAIE Remote : réparation jouée, U1)",
+			"HeritageBoltReset [cible]  (Studio : oublie « Heritage » vu)",
 			"HeritageProbe [cible]",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
@@ -1671,6 +1677,33 @@ COMMANDS.HeritageCinematic = function(options: unknown, target: unknown): Reply
 		options = raw,
 		note = "voir la sortie : lignes « [Heritage] » (départ, plans, écart image/son, cadre, fin)",
 	}
+end
+
+-- U1 (DEC-110 technique 1) : dernier boulon serré par la VRAIE chaîne (seau, validation, HeritageCinematic.Repair).
+COMMANDS.HeritageBolt = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local accepted, reason = Net.DebugDispatch(Network.Names.HeritageBolt, player)
+	return {
+		ok = accepted,
+		reason = reason,
+		pending = player:GetAttribute(ATTR.HeritageBoltPending),
+		refusals = HeritageCinematic.GetRefusals(),
+		note = "lanternes puis cinématique ; refus éventuel dans `refusals` (NotPending : plaque TBar6 non payée ou déjà fait)",
+	}
+end
+
+COMMANDS.HeritageBoltReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local ok = CinematicService.ResetProfileForDebug(player, "Heritage")
+	HeritageCinematic.OnRepairPadBought(player)
+	LiftService.RefreshHeritage(player)
+	return { ok = ok, pending = player:GetAttribute(ATTR.HeritageBoltPending) }
 end
 
 COMMANDS.HeritagePrepare = function(target: unknown): Reply

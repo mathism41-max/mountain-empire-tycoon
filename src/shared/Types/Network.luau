@@ -41,6 +41,7 @@ export type RemoteName =
 	| "AdminCommand"
 	| "HeritageRepair"
 	| "HeritageClear"
+	| "HeritageBolt"
 	| "StoryEvent"
 	| "StaffHire"
 	| "StaffFire"
@@ -308,6 +309,18 @@ local REMOTES: Catalog = {
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
 		description = "Client -> serveur : dégager un vestige d'Émile de sa vallée (identifiant)",
+	},
+	-- U1 (DEC-110 technique 1) : client -> serveur, AUCUN argument (Utilities/HeritageBoltRules.ValidBoltArgs) : « j'ai
+	-- serré le dernier boulon » (maintien du grand bouton fini). Services/HeritageCinematic.Repair : profil chargé,
+	-- réparation EN ATTENTE (plaque TBar6 payée, « Heritage » pas encore vu : HeritageLiftRules.RepairPending), SA vallée
+	-- occupée, pas déjà en cours. Aucun argent ni prix : la plaque est déjà payée ; l'effet est le téléski restauré
+	-- (décor), « Heritage » vu et sauvegardé, puis la cinématique. Très rare : seau de 1 jeton rechargé de 0,2 / s.
+	-- Pas de réponse ActionResult : l'attribut Player HeritageBoltPending retombe, puis ProgressEvent « HeritageRepaired ».
+	HeritageBolt = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : dernier boulon du téléski de Steve serré (intention sans argument)",
 	},
 	-- Serveur -> client : événement d'histoire (Types/Story.StoryEvent) : mission ouverte, mission réussie et sa
 	-- trouvaille. Affichage seulement ; l'état durable est dans les attributs StoryMissions / StoryFinds.
@@ -1009,6 +1022,7 @@ local NAMES = table.freeze({
 	AdminCommand = "AdminCommand" :: RemoteName,
 	HeritageRepair = "HeritageRepair" :: RemoteName,
 	HeritageClear = "HeritageClear" :: RemoteName,
+	HeritageBolt = "HeritageBolt" :: RemoteName,
 	StoryEvent = "StoryEvent" :: RemoteName,
 	StaffHire = "StaffHire" :: RemoteName,
 	StaffFire = "StaffFire" :: RemoteName,

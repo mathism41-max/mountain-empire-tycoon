@@ -583,6 +583,9 @@ export type ProgressEventKind =
 	-- sauvegardé, le drapeau « déjà vue » aussi, avant l'envoi) :
 	| "HeritagePrepare" -- étape 2 de la grande réparation : précharger musique, gestes et décor (aucune image)
 	| "HeritageCinematic" -- jouer la cinématique (heritage = options de débogage en Studio seulement)
+	-- U1 (DEC-110 technique 1) : dernier boulon serré, téléski restauré et sauvegardé ; count = lanternes de la ligne à
+	-- allumer une à une (Utilities/HeritageBoltRules.LampTimes) avant l'ordre « HeritageCinematic ».
+	| "HeritageRepaired"
 	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
 
 export type ProgressEvent = {

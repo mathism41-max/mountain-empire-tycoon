@@ -51,13 +51,23 @@ local function overlaps(a: Box, b: Box): boolean
 end
 
 return function(test: TestKit.TestFn)
-	test("HeritageLift : restauré après la grande réparation (TBar6) ou la cinématique vue", function()
+	test("HeritageLift : restauré après la réparation jouée (TBar6 + boulon)", function()
+		local seen = { [HeritageCinematic.SeenId] = 1 }
 		True(not HeritageLiftRules.IsRestored(nil, nil), "profil vide")
 		True(not HeritageLiftRules.IsRestored({}, {}), "rien de fait")
 		True(not HeritageLiftRules.IsRestored({ Onboarding = 1 }, { TBar7 = 1, TBar8 = 1 }), "réparation pas finie")
-		True(HeritageLiftRules.IsRestored({ [HeritageCinematic.SeenId] = 1 }, nil), "cinématique vue")
-		True(HeritageLiftRules.IsRestored(nil, { TBar6 = 1 }), "plaque 3/3 « Gare »")
+		-- U1 (DEC-110 technique 1) : la plaque seule met la réparation EN ATTENTE ; « Heritage » seul (accusé forgé) ne
+		-- restaure rien.
+		True(not HeritageLiftRules.IsRestored(nil, { TBar6 = 1 }), "plaque 3/3 payée, boulon pas serré")
+		True(not HeritageLiftRules.IsRestored(seen, nil), "« Heritage » vu sans la plaque")
+		True(HeritageLiftRules.IsRestored(seen, { TBar6 = 1 }), "plaque payée et boulon serré")
+		True(HeritageLiftRules.RepairPending(nil, { TBar6 = 1 }), "en attente du boulon")
+		True(HeritageLiftRules.RepairPending({ Onboarding = 1 }, { TBar6 = 1, TBar7 = 1 }), "en attente (autres vues)")
+		True(not HeritageLiftRules.RepairPending(seen, { TBar6 = 1 }), "déjà serré")
+		True(not HeritageLiftRules.RepairPending(nil, { TBar7 = 1, TBar8 = 1 }), "plaque 3/3 pas payée")
+		True(not HeritageLiftRules.RepairPending(nil, nil), "profil vide")
 		Equal(HeritageLiftRules.RepairPad, "TBar6")
+		Equal(HeritageLiftRules.PreparePad, "TBar8")
 		local found = false
 		for _, spec in EconomyProgression.Pads do
 			if spec.id == HeritageLiftRules.RepairPad then

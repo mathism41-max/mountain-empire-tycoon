@@ -218,6 +218,13 @@ local PlayerAttributes = table.freeze({
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
 	OfflineIncomeCents = "OfflineIncomeCents", -- number : CENTIMES versés au chargement de cette session (0 = rien)
 	OfflineIncomeMinutes = "OfflineIncomeMinutes", -- number : minutes d'absence comptées (plafond 120, 150 avec le chalet)
+	-- DEC-111 point 18 corrigé (Services/NextActionService) : prochaine action conseillée de la carte « Bon retour »,
+	-- posée UNE fois au chargement d'un joueur qui REVIENT (absence d'au moins NextActionRules.MinAbsenceSeconds) ;
+	-- absente sinon. Chaîne « genre|identifiant|prix » (Utilities/NextActionRules.Encode / Decode). Lecture seule.
+	NextAction = "NextAction",
+	-- U1 (DEC-110 technique 1, Services/HeritageCinematic) : true tant que la grande réparation est payée (plaque TBar6)
+	-- et que le dernier boulon n'est pas serré (grand bouton « Maintiens pour réparer ») ; absent sinon.
+	HeritageBoltPending = "HeritageBoltPending",
 	-- Contenu V1, lot V1-2 (V1Service, VisitorService ; contrat : Types/V1). Lecture seule côté client.
 	V1State = "V1State", -- number : entier `v1` du profil (Utilities/V1Save.Decode : plaques V1, sites)
 	SchoolStudents = "SchoolStudents", -- number : élèves passés au tapis de l'école sur les 60 dernières secondes

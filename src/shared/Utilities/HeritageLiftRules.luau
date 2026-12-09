@@ -5,8 +5,10 @@
 -- disparaissaient au retour dans le jeu (décor local détruit), et la remontée ne montrait que des câbles. Désormais :
 -- - le téléski « de Steve » est le PREMIER téléski du joueur (plus petit identifiant de genre "TBar", comme
 --   UpgradeService.FirstOfKind : c'est lui que les pastilles TBar1..TBar8 améliorent, ligne EmileTBar) ;
--- - il est « restauré » dès que la grande réparation est finie : plaque `TBar6` (3/3 « Gare », ACCUEIL_10_MIN §5)
---   inscrite, ou cinématique « Heritage » marquée vue (HeritageCinematic.Play l'écrit juste après la réparation) ;
+-- - il est « restauré » quand la grande réparation est finie ET JOUÉE (DEC-110 technique 1, U1 du 2026-12-09) : plaque
+--   `TBar6` (3/3 « Gare », ACCUEIL_10_MIN §5) inscrite ET dernier boulon serré par le joueur (le serveur marque alors la
+--   cinématique « Heritage » vue : HeritageCinematic.Repair). Plaque payée sans boulon serré = réparation EN ATTENTE
+--   (RepairPending : grand bouton « Maintiens pour réparer », Controllers/HeritageBoltController) ;
 -- - restauré, il porte : la poulie neuve d'Émile À LA PLACE de la gare aval greybox, la cabane du levier, les
 --   lanternes de la ligne (nombre et écarts de Config/HeritageCinematic.Lamps), de vrais pylônes (MET_Lift_Pylon_A
 --   réduit pour que ses galets tombent sur les brins de la poulie) et des perches qui descendent à hauteur de skieur.
@@ -17,6 +19,7 @@
 --
 -- API :
 --   HeritageLiftRules.IsRestored(seen?, pads?): boolean
+--   HeritageLiftRules.RepairPending(seen?, pads?): boolean   -- plaque 3/3 payée, dernier boulon pas encore serré
 --   HeritageLiftRules.HeritageLiftId(lifts): number?
 --   HeritageLiftRules.FrameOf(bottom, top): Frame
 --   HeritageLiftRules.At(frame, x, z): Vector2
@@ -35,7 +38,9 @@ local HeritageLiftRules = {}
 
 -- Plaque qui termine la grande réparation (3/3 « Gare », docs/design/ACCUEIL_10_MIN.md §5).
 HeritageLiftRules.RepairPad = "TBar6"
--- « Déjà vu » de la cinématique, écrit par le serveur juste après la réparation (HeritageCinematic.Play).
+-- Plaque 2/3 « Câble » : le client précharge la cinématique (HeritageCinematic.Prepare).
+HeritageLiftRules.PreparePad = "TBar8"
+-- « Déjà vu » de la cinématique, écrit par le serveur quand le joueur serre le dernier boulon (HeritageCinematic.Repair).
 HeritageLiftRules.SeenId = HeritageCinematic.SeenId
 -- Attribut du Model du téléski restauré (ClientContract.LiftAttributes.HeritageRestored).
 HeritageLiftRules.KitFolder = "HeritageKit"
@@ -82,11 +87,23 @@ HeritageLiftRules.PylonCableRatio = 5.5 / 6.08 -- câble / hauteur
 HeritageLiftRules.PylonFallbackCable = 16 -- studs : câble du pylône greybox (≈ 6,4 m, réaliste pour un téléski)
 HeritageLiftRules.PylonDepth = 3.21 * (4.13 / 5.0) -- studs : profondeur du pylône réduit (emprise)
 
-function HeritageLiftRules.IsRestored(seen: { [string]: any }?, pads: { [string]: any }?): boolean
-	if typeof(seen) == "table" and (seen :: any)[HeritageLiftRules.SeenId] ~= nil then
-		return true
-	end
+local function repairPaid(pads: { [string]: any }?): boolean
 	return typeof(pads) == "table" and (pads :: any)[HeritageLiftRules.RepairPad] ~= nil
+end
+
+local function boltDone(seen: { [string]: any }?): boolean
+	return typeof(seen) == "table" and (seen :: any)[HeritageLiftRules.SeenId] ~= nil
+end
+
+-- Restauré : plaque 3/3 payée ET dernier boulon serré (« Heritage » vu, écrit par le serveur). « Heritage » seul (accusé
+-- forgé par un client, MET_Debug sans la plaque) ne restaure rien : il ne fait que sauter la cinématique pour lui.
+function HeritageLiftRules.IsRestored(seen: { [string]: any }?, pads: { [string]: any }?): boolean
+	return repairPaid(pads) and boltDone(seen)
+end
+
+-- Réparation en attente du joueur : plaque 3/3 payée, dernier boulon pas encore serré (grand bouton proposé).
+function HeritageLiftRules.RepairPending(seen: { [string]: any }?, pads: { [string]: any }?): boolean
+	return repairPaid(pads) and not boltDone(seen)
 end
 
 -- Premier téléski du joueur (plus petit identifiant de genre "TBar"), nil s'il n'en a pas.

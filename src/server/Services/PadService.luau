@@ -88,6 +88,7 @@ local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CrewService = require(script.Parent.CrewService)
 local EconomyService = require(script.Parent.EconomyService)
+local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local LookService = require(script.Parent.LookService)
@@ -643,9 +644,10 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	PlayerDataService.MarkDirty(player)
 	publish(player)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
-	if padId == HeritageLiftRules.RepairPad then
-		-- 2026-12-09 : fin de la grande réparation : le téléski de Steve passe à son état restauré (persistant).
-		LiftService.RefreshHeritage(player)
+	if padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad then
+		-- U1 (DEC-110 technique 1) : la plaque 3/3 « Gare » met la réparation EN ATTENTE (le joueur serre le dernier
+		-- boulon : HeritageCinematic.Repair restaure alors le téléski, puis la cinématique) ; la 2/3 précharge.
+		HeritageCinematic.OnPadBought(player, padId)
 	end
 	return true, nil, spec.price, xp
 end

@@ -125,6 +125,8 @@ export type ContextName =
 	| "BagHold"
 	| "Bag"
 	| "Equip"
+	| "Repair"
+	| "Spotlight"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -187,6 +189,8 @@ export type ActionName =
 	| "EquipSlot4"
 	| "EquipSlot5"
 	| "EquipSlot6"
+	| "RepairHold"
+	| "SpotlightSkip"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -499,6 +503,50 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
 						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- U1 (DEC-110 technique 1) : réparation jouée du téléski de Steve (Controllers/HeritageBoltController). Actif
+			-- SEULEMENT quand le grand bouton « Maintiens pour réparer » est à l'écran (réparation en attente, joueur libre,
+			-- près de la gare aval). Sink et priorité 1 800 (au-dessus du sac 1 700, d'Interact 1 600 et de la barre
+			-- d'objets 1 050) : R2 serre le boulon et ne change PAS d'objet (EquipNext) ni de place du sac ; F ne déclenche
+			-- rien d'autre. Sous Build (2 000) : jamais actif en construction (le contrôleur le coupe). Souris et tactile :
+			-- maintenir le bouton lui-même (UI/RepairButton).
+			name = "Repair",
+			priority = 1800,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "RepairHold",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR2" }, -- R2 maintenu (vibration qui monte)
+						{ device = "KeyboardMouse", key = "F" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- U1 (DEC-108, projecteur) : aide à l'écran (UI/Spotlight, Controllers/SpotlightController). Actif SEULEMENT
+			-- pendant qu'une aide est montrée. Passer : MAINTENIR Rond (0,6 s) à la manette, Retour arrière au clavier
+			-- (Échap est réservé par Roblox), bouton « Passer » au tactile et à la souris. Sink, priorité 2 400 (sous la
+			-- cinématique 2 500) : Rond ne ferme pas une fenêtre ni ne lance la motoneige pendant l'aide.
+			name = "Spotlight",
+			priority = 2400,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "SpotlightSkip",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond maintenu
+						{ device = "KeyboardMouse", key = "Backspace" },
 					},
 				},
 			},

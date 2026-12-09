@@ -1,7 +1,16 @@
 --!strict
 -- HeritageCinematic (serveur) : ordre de lancement de la cinématique « L'héritage d'Émile » (DEC-109) après la grande réparation du téléski (DEC-108) ; « déjà vu » écrit et sauvegardé AVANT l'ordre (risques 8 et 9). Propriétaire : lead-luau-developer.
 --
--- Contrat (à appeler par la quête de la grande réparation, PAS encore codée) :
+-- U1 (2026-12-09, DEC-108, DEC-110 technique 1) : la grande réparation est JOUÉE. La plaque 3/3 « Gare » (TBar6,
+-- PadService) met la réparation EN ATTENTE (attribut Player HeritageBoltPending, OnRepairPadBought) ; le joueur serre le
+-- dernier boulon (grand bouton maintenu, Controllers/HeritageBoltController) et envoie l'intention HeritageBolt (aucun
+-- argument). Repair(player) : « Heritage » marqué vu (ce qui RESTAURE le téléski : HeritageLiftRules.IsRestored), décor
+-- refait (LiftService.RefreshHeritage), sauvegarde ATTENDUE, puis ProgressEvent « HeritageRepaired » (count = lanternes)
+-- et, HeritageBoltRules.LampTimes(count) secondes plus tard (lanternes allumées une à une chez le client), l'ordre de la
+-- cinématique. Un départ pendant les lanternes ne perd rien (déjà réparé et sauvegardé ; cinématique revue au journal).
+-- La plaque 2/3 « Câble » (TBar8) déclenche Prepare (préchargement).
+--
+-- Contrat d'origine (Play, gardé pour MET_Debug « HeritageCinematic { real = true } ») :
 --   1. le service de la quête RÉPARE le téléski (état du monde, argent, sauvegarde de ses propres données) ;
 --   2. puis appelle HeritageCinematic.Play(player) : ici, « déjà vu » est écrit (CinematicService.MarkSeen), la
 --      sauvegarde est demandée et ATTENDUE (PlayerDataService.SaveAsync), et seulement ensuite l'ordre part au client
@@ -15,30 +24,56 @@
 -- API publique (serveur) :
 --   HeritageCinematic.Play(player, force?): boolean   -- yield (sauvegarde) ; faux si profil absent ou déjà vue (sauf force)
 --   HeritageCinematic.Prepare(player)
+--   HeritageCinematic.Repair(player): (boolean, string?)  -- yield ; dernier boulon serré (Remote HeritageBolt, MET_Debug)
+--   HeritageCinematic.OnRepairPadBought(player)          -- PadService : plaque TBar6 payée (réparation en attente)
+--   HeritageCinematic.OnPadBought(player, padId)         -- PadService : TBar6 (en attente) ou TBar8 (préchargement)
 --   HeritageCinematic.DebugPlay(player, options): boolean  -- Studio seulement (MET_Debug « HeritageCinematic »)
 --   HeritageCinematic.DebugProbe(player): boolean          -- Studio seulement (MET_Debug « HeritageProbe »)
 -- Monde : Play (et DebugPlay, pour la session) passe le téléski de Steve à son état restauré AVANT l'ordre de lancement
 -- (LiftService.RefreshHeritage) : le décor du plan 6 existe dans le monde quand le joueur réapparaît.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local HeritageBoltRules = require(Shared.Utilities.HeritageBoltRules)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
+local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 
 local CinematicService = require(script.Parent.CinematicService)
 local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ValleyService = require(script.Parent.ValleyService)
+
+local PATTR = ClientContract.PlayerAttributes
 
 local HeritageCinematic = {}
 
-function HeritageCinematic.Init() end
-function HeritageCinematic.Start() end
+-- Réparation en cours (entre l'intention et l'ordre de la cinématique) : une 2e intention est ignorée.
+local repairing: { [Player]: boolean } = {}
+local refusals: { [string]: number } = {}
 
 local function fire(player: Player, event: { [string]: any })
 	Net.FireClient(Network.Names.ProgressEvent, player, event)
+end
+
+local function pendingOf(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local data = profile.Data
+	local onboarding = (data :: any).onboarding
+	return HeritageLiftRules.RepairPending(data.cinematicsSeen, if onboarding then onboarding.pads else nil)
+end
+
+-- Attribut HeritageBoltPending : true en attente, absent sinon (relu au chargement et après chaque changement).
+local function publishPending(player: Player)
+	player:SetAttribute(PATTR.HeritageBoltPending, if pendingOf(player) then true else nil)
 end
 
 function HeritageCinematic.Prepare(player: Player)
@@ -58,6 +93,7 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	-- 2026-12-09 (retour du créateur) : le téléski de Steve passe à son état restauré AVANT l'ordre (poulie, cabane,
 	-- lanternes, pylônes : Utilities/HeritageLiftRules) ; la cinématique le filme au plan 6 et il reste ensuite.
 	LiftService.RefreshHeritage(player)
+	publishPending(player)
 	local saved = PlayerDataService.SaveAsync(player)
 	if not saved then
 		-- La sauvegarde automatique reprendra « déjà vu » (MarkDirty) ; la cinématique se joue quand même.
@@ -68,6 +104,130 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	end
 	fire(player, { kind = "HeritageCinematic" })
 	return true
+end
+
+-- ===== Réparation jouée (U1, DEC-110 technique 1) =====
+
+local function refuse(reason: string): (boolean, string?)
+	refusals[reason] = (refusals[reason] or 0) + 1
+	return false, reason
+end
+
+-- Nombre de lanternes de la ligne restaurée (celles du décor : HeritageLiftRules.LampPlaces), 0 si le modèle manque.
+local function lampCount(player: Player): number
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return 0
+	end
+	local id = HeritageLiftRules.HeritageLiftId(profile.Data.station.lifts)
+	local model = if id then LiftService.GetModel(player, id) else nil
+	local kit = if model then model:FindFirstChild(HeritageLiftRules.KitFolder) else nil
+	if kit == nil then
+		return 0
+	end
+	local count = 0
+	for _, child in kit:GetChildren() do
+		if string.sub(child.Name, 1, #HeritageLiftRules.LampPrefix) == HeritageLiftRules.LampPrefix then
+			count += 1
+		end
+	end
+	return math.min(count, HeritageBoltRules.Tuning.MaxLamps)
+end
+
+-- Plaque payée par PadService : TBar6 -> réparation en attente (bouton) ; TBar8 -> préchargement de la cinématique.
+function HeritageCinematic.OnPadBought(player: Player, padId: string)
+	if padId == HeritageLiftRules.RepairPad then
+		HeritageCinematic.OnRepairPadBought(player)
+	elseif padId == HeritageLiftRules.PreparePad then
+		HeritageCinematic.Prepare(player)
+	end
+end
+
+function HeritageCinematic.OnRepairPadBought(player: Player)
+	publishPending(player)
+	if pendingOf(player) then
+		HeritageCinematic.Prepare(player) -- au cas où la plaque 2/3 a été achetée dans une autre session
+	end
+end
+
+-- Dernier boulon serré. Ordre sûr : « Heritage » vu (= téléski restauré) -> décor refait -> sauvegarde ATTENDUE ->
+-- annonce des lanternes -> ordre de la cinématique. Refus : "NotLoaded", "Busy", "NotPending", "NotOwner", "SeenFull",
+-- "Left".
+function HeritageCinematic.Repair(player: Player): (boolean, string?)
+	if PlayerDataService.GetProfile(player) == nil then
+		return refuse("NotLoaded")
+	end
+	if repairing[player] then
+		return refuse("Busy")
+	end
+	if not pendingOf(player) then
+		publishPending(player)
+		return refuse("NotPending")
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		return refuse("NotOwner")
+	end
+	repairing[player] = true
+	CinematicService.MarkSeen(player, HeritageConfig.SeenId)
+	if pendingOf(player) then
+		-- « Déjà vu » refusé (ensemble plein, Limits.SchemaMaxCinematics) : rien n'a changé, le bouton reste proposé.
+		repairing[player] = nil
+		return refuse("SeenFull")
+	end
+	LiftService.RefreshHeritage(player)
+	publishPending(player)
+	print(`[HeritageCinematic] {player.UserId} serre le dernier boulon : téléski de Steve restauré`)
+	local saved = PlayerDataService.SaveAsync(player)
+	if not saved then
+		warn(`[HeritageCinematic] sauvegarde après la réparation non confirmée pour {player.UserId}`)
+	end
+	if player.Parent == nil then
+		repairing[player] = nil
+		return refuse("Left")
+	end
+	local count = lampCount(player)
+	fire(player, { kind = "HeritageRepaired", count = count })
+	local _, total = HeritageBoltRules.LampTimes(count)
+	task.wait(total)
+	repairing[player] = nil
+	if player.Parent == nil then
+		return true, nil -- réparé et sauvegardé ; la cinématique se revoit depuis le journal
+	end
+	fire(player, { kind = "HeritageCinematic" })
+	return true, nil
+end
+
+function HeritageCinematic.GetRefusals(): { [string]: number }
+	return table.clone(refusals)
+end
+
+-- Remote HeritageBolt (seau et validation déjà passés par Net) : la réparation attend la sauvegarde et les lanternes,
+-- dans son propre fil (le gestionnaire rend la main tout de suite).
+local function onBolt(player: Player)
+	task.spawn(HeritageCinematic.Repair, player)
+end
+
+local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+	if PlayerDataService.GetProfile(player) ~= profile then
+		return
+	end
+	publishPending(player)
+end
+
+function HeritageCinematic.Init() end
+
+function HeritageCinematic.Start()
+	Net.OnServerEvent(Network.Names.HeritageBolt, HeritageBoltRules.ValidBoltArgs, onBolt)
+	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	for _, player in Players:GetPlayers() do
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			onProfileLoaded(player, profile)
+		end
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		repairing[player] = nil
+	end)
 end
 
 -- Studio seulement : lance la cinématique sans la quête et sans rien écrire (options : skipAt 1..6, slowAudio,
