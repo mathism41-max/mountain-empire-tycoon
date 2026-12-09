@@ -1,0 +1,33 @@
+{
+ "name": "MET_Cine_Perche_New",
+ "triangles": 332,
+ "parts": {
+  "MET_Cine_Perche_New_Iron": 172,
+  "MET_Cine_Perche_New_Red": 44,
+  "MET_Cine_Perche_New_Rubber": 60,
+  "MET_Cine_Perche_New_Steel": 56
+ },
+ "size_studio": [
+  0.8,
+  18.21,
+  0.9
+ ],
+ "markers": {
+  "Clamp": [
+   0.0,
+   19.54,
+   0.0
+  ],
+  "Disc": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "Grip": [
+   0.0,
+   2.75,
+   0.0
+  ]
+ },
+ "date": "2026-12-09"
+}

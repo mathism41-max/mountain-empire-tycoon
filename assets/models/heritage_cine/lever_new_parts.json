@@ -1,0 +1,58 @@
+{
+ "name": "MET_Cine_Lever_New",
+ "triangles": 1164,
+ "parts": {
+  "MET_Cine_Lever_New_Anchor": 8,
+  "MET_Cine_Lever_New_Box_Iron": 384,
+  "MET_Cine_Lever_New_Box_Red": 48,
+  "MET_Cine_Lever_New_Box_White": 96,
+  "MET_Cine_Lever_New_Lamp_Light": 244,
+  "MET_Cine_Lever_New_Lever_Steel": 216,
+  "MET_Cine_Lever_New_Wall_GlassDark": 12,
+  "MET_Cine_Lever_New_Wall_WoodDark": 60,
+  "MET_Cine_Lever_New_Wall_WoodLight": 96
+ },
+ "size_studio": [
+  6.8,
+  8.0,
+  7.2
+ ],
+ "markers": {
+  "LeverAxis": [
+   0.32,
+   3.6,
+   -0.62
+  ],
+  "LeverGrip": [
+   0.32,
+   5.116,
+   -0.298
+  ],
+  "Gauge": [
+   -0.85,
+   4.45,
+   -0.9
+  ],
+  "LampBulb": [
+   1.7,
+   7.1,
+   -0.75
+  ],
+  "PilotLamp": [
+   -1.0,
+   4.95,
+   -0.85
+  ],
+  "Stand": [
+   1.071,
+   0.18,
+   -2.5
+  ],
+  "CamLever": [
+   2.6,
+   5.0,
+   -3.2
+  ]
+ },
+ "date": "2026-12-09"
+}

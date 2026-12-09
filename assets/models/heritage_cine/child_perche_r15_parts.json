@@ -1,0 +1,28 @@
+{
+ "name": "MET_Char_ChildPerche_R15",
+ "triangles": 3492,
+ "parts": {
+  "MET_Char_ChildPerche_R15_Head_Skin": 948,
+  "MET_Char_ChildPerche_R15_LeftFoot_Helmet": 232,
+  "MET_Char_ChildPerche_R15_LeftHand_Beanie": 216,
+  "MET_Char_ChildPerche_R15_LeftLowerArm_Jacket": 116,
+  "MET_Char_ChildPerche_R15_LeftLowerLeg_Jacket": 156,
+  "MET_Char_ChildPerche_R15_LeftUpperArm_Jacket": 136,
+  "MET_Char_ChildPerche_R15_LeftUpperLeg_Jacket": 136,
+  "MET_Char_ChildPerche_R15_LowerTorso_Jacket": 220,
+  "MET_Char_ChildPerche_R15_RightFoot_Helmet": 232,
+  "MET_Char_ChildPerche_R15_RightHand_Beanie": 216,
+  "MET_Char_ChildPerche_R15_RightLowerArm_Jacket": 116,
+  "MET_Char_ChildPerche_R15_RightLowerLeg_Jacket": 156,
+  "MET_Char_ChildPerche_R15_RightUpperArm_Jacket": 136,
+  "MET_Char_ChildPerche_R15_RightUpperLeg_Jacket": 136,
+  "MET_Char_ChildPerche_R15_UpperTorso_Jacket": 340
+ },
+ "size_studio": [
+  1.25,
+  4.21,
+  3.3
+ ],
+ "markers": {},
+ "date": "2026-12-09"
+}
