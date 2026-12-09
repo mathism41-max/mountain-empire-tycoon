@@ -42,3 +42,33 @@ Deux morceaux de la bibliothèque musicale Roblox (APM), gratuits et sous licenc
 | 12/12 | QA | Les 10 preuves ci-dessus |
 | 13/12 | Créateur | Test sur PS5 (et sur téléphone si possible) |
 | 14/12 au soir | — | **Repli** : si ce n'est pas prêt et beau, on part avec la cinématique de 21 s, et celle-ci vient dans la 1re mise à jour. |
+
+## 4. Animations générées et publiées (2026-12-09, 19:17-19:30 UTC, accord permanent du créateur)
+
+Elles ont été faites avec l'outil `generate_animation` de Studio dans MET_Sandbox, et publiées sur le compte du créateur. Les KeyframeSequences sont rangées dans `ServerStorage.RBX_ASSISTANT_ANIMGEN`. L'outil a aussi posé un mannequin de test, `Workspace.Rig`, à retirer avant l'enregistrement final.
+
+| Geste (découpage §7) | ID | Durée |
+|---|---|---|
+| EmileYoung_TightenBolt | 88079814400421 | 4 s |
+| EmileYoung_WaveBack | 120055611428383 | 3 s |
+| EmileYoung_LookUpSmile | 107351889894360 | 2 s |
+| EmileYoung_GiveTicket | 105339965893276 | 2 s |
+| EmileYoung_LeanWait (boucle) | 100369448753242 | 3 s |
+| Child_TBarRide_Wave | 91302808427786 | 3 s |
+| Skier_TBarRide (boucle) | 95380784070011 | 2 s |
+| EmileOld_BenchSit | 135558050595432 | 6 s |
+| EmileOld_Walk (boucle) | 90556900249765 | 2 s |
+| EmileOld_PullLever | 121225008004569 | 4 s |
+| EmileOld_StepToPylon_HandOn | 102536368143113 | 4 s |
+| EmileOld_WindowWatch + StepBack | 81863500624091 | 4 s |
+| Player_TightenBolt | 111343616831276 | 4 s |
+| Player_PullLever | 139522143083205 | 4 s |
+
+Statut : générées et publiées. Elles n'ont pas encore été vues en jeu.
+
+**Points du §10 du découpage, tranchés par le Studio Director** :
+- on garde le déclin sur plusieurs hivers ;
+- le « vieux chalet » est la gare historique, fenêtre côté est ;
+- la silhouette reste ambiguë, sans effet de fantôme, avec une touche de rouge à l'écharpe ;
+- Émile et le joueur ont les mêmes gants et la même clé ;
+- la durée passe à 45,5 s.
