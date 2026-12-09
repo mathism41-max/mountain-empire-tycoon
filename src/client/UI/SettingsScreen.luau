@@ -1652,8 +1652,8 @@ local function build(playerGui: PlayerGui)
 	local sheetTop = 7 + HEADER_H + GAP + TABS_H + GAP - 6
 	local sheet = make("Frame", {
 		Name = "Sheet",
-		Position = UDim2.fromOffset(13, sheetTop),
-		Size = UDim2.new(1, -26, 1, -(sheetTop + 7)),
+		Position = UDim2.fromOffset(5, sheetTop), -- 8 px plus large que le contenu de chaque côté
+		Size = UDim2.new(1, -10, 1, -(sheetTop + 3)),
 		BackgroundColor3 = K.Paper,
 		BorderSizePixel = 0,
 		ZIndex = 2,
@@ -1682,7 +1682,7 @@ local function build(playerGui: PlayerGui)
 		Size = UDim2.new(1, -190, 0, HEADER_H),
 		ZIndex = 2,
 	}, SIZES.Title)
-	MenuKit.Engrave(title) -- titre gravé dans la planche du haut (taille de texte préférée gardée)
+	MenuKit.Engrave(title) -- titre crème cerné sur la planche du haut (taille de texte préférée gardée)
 	topClose = MenuKit.CloseButton(
 		box,
 		{
@@ -1793,6 +1793,8 @@ local function build(playerGui: PlayerGui)
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, FOOTER_H),
 	}, box) :: Frame
+	-- Marges dans la feuille (Play du 2026-12-09 : « Clic ou flèches… » collé au bord gauche).
+	make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 8) }, footer)
 	local hints = make("Frame", {
 		Name = "Hints",
 		BackgroundTransparency = 1,
