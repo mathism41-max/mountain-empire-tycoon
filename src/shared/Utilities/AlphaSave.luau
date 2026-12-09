@@ -74,6 +74,12 @@ function AlphaSave.DefaultCollection(): Alpha.CollectionData
 		compass = v6.compass,
 		eggs = v6.eggs,
 		notebook = v6.notebook,
+		history = v6.history,
+		auroraNext = v6.auroraNext,
+		potions = v6.potions,
+		potionEnds = v6.potionEnds,
+		tip = v6.tip,
+		purpleSeen = v6.purpleSeen,
 	}
 end
 
@@ -267,6 +273,12 @@ local function decodeCollection(raw: unknown, tally: Tally): Alpha.CollectionDat
 		compass = v6.compass,
 		eggs = v6.eggs,
 		notebook = v6.notebook,
+		history = v6.history,
+		auroraNext = v6.auroraNext,
+		potions = v6.potions,
+		potionEnds = v6.potionEnds,
+		tip = v6.tip,
+		purpleSeen = v6.purpleSeen,
 	}
 end
 
@@ -547,6 +559,13 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 			bx = compact.bx,
 			ee = compact.ee,
 			cn = compact.cn,
+			hi = compact.hi,
+			n = compact.n,
+			au = compact.au,
+			pc = compact.pc,
+			pa = compact.pa,
+			tp = compact.tp,
+			vp = compact.vp,
 		},
 		discoveries = table.clone(fields.discoveries),
 		guide = { f = guide.flakes, b = guide.best, v = guide.nextVisitIn, l = guide.boostLeft, p = guide.boostPct },

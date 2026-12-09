@@ -26,6 +26,7 @@
 --   BeautyService.GetStation(player): number               -- beauté de la station 0..100
 --   BeautyService.GetPlace(player, place): number          -- beauté d'un lieu 0..100
 --   BeautyService.Recompute(player): BeautyRules.BeautyResult?
+--   BeautyService.SetDecorProvider(fn)                      -- DEC-098 : décors des emplacements (StationModelService)
 --   BeautyService.SetVillageBeauty(player, points, level?)  -- VillageService : beauté et meilleur niveau du village
 --   BeautyService.GetTiers(player): { [lieu]: PlaceTier }?  -- DEC-087 : paliers (Types/Beauty)
 --   BeautyService.GetTierPoints(player): { [lieu]: number }? -- DEC-087 : clients en plus sur 100 (VisitorService)
@@ -125,6 +126,14 @@ end
 
 -- Lieux existants et décorations, lus dans l'état serveur (jamais dans une requête du client). 3e valeur (QA M1) :
 -- remontées du profil pas encore mesurées (vallée pas encore reconstruite).
+-- Modèles de station (DEC-098) : décors posés sur les emplacements du modèle adopté (genre de base, position locale en
+-- studs), remis par StationModelService.Start ; nil tant que le drapeau StationModels est éteint pour ce joueur.
+local decorProvider: ((player: Player) -> { BeautyRules.DecorInput }?)? = nil
+
+function BeautyService.SetDecorProvider(provider: (player: Player) -> { BeautyRules.DecorInput }?)
+	decorProvider = provider
+end
+
 local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRules.PlaceAnchor }, number)
 	local decorations: { BeautyRules.DecorInput } = {}
 	local anchors: { BeautyRules.PlaceAnchor } = {}
@@ -167,6 +176,11 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 		elseif spec.category ~= "Service" then
 			table.insert(decorations, { kind = record.kind, x = record.x, z = record.z })
 		end
+	end
+	local provider = decorProvider
+	local extra = if provider then provider(player) else nil
+	for _, decor in extra or {} do
+		table.insert(decorations, decor)
 	end
 	return decorations, anchors, pending
 end

@@ -73,11 +73,11 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("capacités actives : objets possédés et équipés, aucune en course", function()
-		local owned = { PalFoxGold = true, PackGuide = true, SkisGoldLeaf = true }
-		local equip = { Companion = "PalFoxGold", Back = "PackGuide", Ride = "SkisGoldLeaf", Head = "LampCrown" }
+		local owned = { PalFoxGold = true, AuraFlurry = true, SkisGoldLeaf = true }
+		local equip = { Companion = "PalFoxGold", Aura = "AuraFlurry", Ride = "SkisGoldLeaf", Title = "LampCrown" }
 		local active = CapabilityRules.Active(equip, owned, false)
 		True(active.SecretScent ~= nil, "renard doré")
-		True(active.BagSlot ~= nil, "sac de guide")
+		True(active.WalkSpeed ~= nil, "aura de bourrasque (v7)")
 		True(active.RideSpeed ~= nil, "skis")
 		local count = 0
 		for _ in active do
@@ -110,6 +110,14 @@ return function(test: TestKit.TestFn)
 		local same, ignored = CapabilityRules.GuardStep(guard, 0 / 0, 90)
 		Equal(ignored, "Ok")
 		Equal(same, guard, "mesure invalide ignorée")
+		-- QA m8 : mesure infinie ou au-delà de 4 × le plafond : signalement immédiat ; négative : ignorée.
+		local _, infinite = CapabilityRules.GuardStep(CapabilityRules.NewGuard(), math.huge, 90)
+		Equal(infinite, "Flag", "vitesse infinie")
+		local _, jump =
+			CapabilityRules.GuardStep(CapabilityRules.NewGuard(), 90 * CapabilityRules.SpeedAbsoluteFactor + 1, 90)
+		Equal(jump, "Flag", "téléportation mesurée")
+		local _, negative = CapabilityRules.GuardStep(CapabilityRules.NewGuard(), -5, 90)
+		Equal(negative, "Ok")
 	end)
 
 	test("PREUVE : aucune capacité ne touche l'argent, l'XP ni la réputation", function()
@@ -163,6 +171,8 @@ return function(test: TestKit.TestFn)
 			Active = true,
 			NewGuard = true,
 			GuardStep = true,
+			SpeedAbsoluteFactor = true, -- QA m8 : constantes de la garde (nombres, aucun effet de jeu)
+			MinGuardStep = true,
 		}
 		for name in CapabilityRules :: any do
 			True(api[name] == true, `CapabilityRules.{name} : fonction attendue`)

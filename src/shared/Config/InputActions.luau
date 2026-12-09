@@ -119,6 +119,7 @@ export type ActionName =
 	| "AdminClose"
 	| "AdminParty"
 	| "AdminMission"
+	| "AdminFilter"
 	| "ToggleBuild"
 	| "Confirm"
 	| "Cancel"
@@ -770,6 +771,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonL1" },
 						{ device = "KeyboardMouse", key = "Four" },
+					},
+				},
+				{
+					-- DEC-104 : filtre d'image suivant (ImageGradeController, affichage local seulement).
+					name = "AdminFilter",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR1" },
+						{ device = "KeyboardMouse", key = "Five" },
 					},
 				},
 				{

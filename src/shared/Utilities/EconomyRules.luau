@@ -78,6 +78,7 @@ function EconomyRules.CountsAsBonus(reason: EconomyTypes.CreditReason): boolean
 		or reason == "Quest"
 		or reason == "Vip"
 		or reason == "Race"
+		or reason == "Tip" -- v7 (COFFRES_V7 §7.2, §8) : pourboires dans le plafond des primes
 end
 
 function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean
@@ -575,6 +576,11 @@ export type EarnRateInput = {
 	-- Courbe B (profil v18 seulement ; nil pour un profil v17 : formule d'avant, inchangée) : facteur de recette du profil
 	-- (RenownTier.RevenueFactor : renommée × affluence × après-chalet).
 	renownFactor: number?,
+	-- Coffres v7 et soirs (DEC-101, DEC-105 ; Utilities/SpendRules, Services/CustomerSpend) : facteur PERMANENT de la
+	-- recette client (radio) compté dans la référence, facteur TEMPORAIRE (affiche × soir) compté avec le boost actif.
+	-- nil = 1 (formule d'avant, inchangée).
+	permanentFactor: number?,
+	tempFactor: number?,
 }
 
 local function finiteOr(value: number, fallback: number): number
@@ -582,6 +588,15 @@ local function finiteOr(value: number, fallback: number): number
 		return fallback
 	end
 	return value
+end
+
+-- Facteurs v7 de la recette client (bornés à [1, 2] : une entrée fautive ne peut pas ouvrir la garde au-delà).
+function EconomyRules.PermanentSpendFactor(input: EarnRateInput): number
+	return math.clamp(finiteOr(input.permanentFactor or 1, 1), 1, 2)
+end
+
+function EconomyRules.TempSpendFactor(input: EarnRateInput): number
+	return math.clamp(finiteOr(input.tempFactor or 1, 1), 1, 2)
 end
 
 -- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous le plancher (Guards.EarnedPerMinuteWarnCents),
@@ -593,11 +608,12 @@ function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
 	local G = Economy.Guards.EarnRate
 	local level = math.clamp(math.floor(finiteOr(input.level, 1)), 1, 10_000)
 	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
-	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax)
+	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax) * EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local reference = G.PerLevelCents * level
-	local spend = G.SpendBaseCents + G.SpendPerLevelCents * level
+	local permanent = EconomyRules.PermanentSpendFactor(input)
+	local reference = G.PerLevelCents * level * permanent
+	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
 	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
 end
@@ -623,10 +639,12 @@ function EconomyRules.RenownEarnRateThresholdCents(input: EarnRateInput): number
 	local factor = math.clamp(finiteOr(input.renownFactor or 1, 1), 1, 1e12)
 	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
 	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, EconomyRenown.Boosts.MaxMultiplier)
+		* EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local reference = EconomyRules.RenownReferenceCents(level, factor)
-	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * factor
+	local permanent = EconomyRules.PermanentSpendFactor(input)
+	local reference = EconomyRules.RenownReferenceCents(level, factor) * permanent
+	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * factor * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
 	local threshold = R.EarnRateMargin * peak + R.PrimesMinutes * reference
 	return math.max(R.EarnRateFloorCents, math.floor(math.min(threshold, RenownRules.MaxSafe) + 0.5))

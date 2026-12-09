@@ -39,7 +39,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("rangement : possession, catégorie, 5e place, échange, rien de perdu", function()
-		local c = collectionWith({ "GadgetThermos", "LauncherPine", "PalStoat", "PackGuide" })
+		local c = collectionWith({ "GadgetThermos", "LauncherPine", "PalStoat", "RideSledTrain" })
 		local bag, err = BagRules.Assign(c, 1, "GadgetThermos")
 		assert(bag, err)
 		Equal(bag[1], "GadgetThermos")
@@ -50,11 +50,11 @@ return function(test: TestKit.TestFn)
 		local _, notGadget = BagRules.Assign(c, 2, "PalStoat")
 		Equal(notGadget, "NotGadget")
 		local _, locked = BagRules.Assign(c, 5, "LauncherPine")
-		Equal(locked, "SlotLocked", "5e place sans le sac de guide")
-		c.equip.Back = "PackGuide"
+		Equal(locked, "SlotLocked", "5e place sans le train de luges (v7)")
+		c.equip.Ride = "RideSledTrain" -- avantage BagSlot (COFFRES_V7 §9)
 		local five = BagRules.Assign(c, 5, "LauncherPine")
 		assert(five)
-		Equal(five[5], "LauncherPine", "5e place avec le sac de guide")
+		Equal(five[5], "LauncherPine", "5e place avec le train de luges")
 		c.bag = { "GadgetThermos", "LauncherPine", "", "", "" }
 		local swapped = BagRules.Assign(c, 2, "GadgetThermos")
 		assert(swapped)
@@ -145,5 +145,22 @@ return function(test: TestKit.TestFn)
 			end
 		end
 		Equal(ClientContract.PlayerAttributes.BagOn, "BagOn")
+	end)
+
+	test("QA m2 : recharge centrale des objets « Instant » (capacité, sinon 3 s)", function()
+		Equal(BagRules.InstantCooldown("GadgetThermos"), BagRules.DefaultInstantCooldown, "sans capacité : 3 s")
+		True(BagRules.InstantCooldown("GadgetSkyLantern") >= BagRules.DefaultInstantCooldown)
+		Equal(BagRules.CooldownLeft("GadgetThermos", nil, 100), 0, "jamais utilisé : prêt")
+		Equal(BagRules.CooldownLeft("GadgetThermos", 100, 101), BagRules.DefaultInstantCooldown - 1)
+		Equal(BagRules.CooldownLeft("GadgetThermos", 100, 100 + BagRules.DefaultInstantCooldown), 0)
+	end)
+
+	test("QA m1 : l'objet tenu doit rester celui de sa place", function()
+		local bag = { "GadgetThermos", "GadgetShovel", "", "", "" }
+		True(BagRules.HeldStillValid(bag, 4, 1, "GadgetThermos"))
+		True(not BagRules.HeldStillValid(bag, 4, 1, "GadgetShovel"), "autre objet rangé à sa place : rangé")
+		True(not BagRules.HeldStillValid(bag, 4, 3, "GadgetThermos"), "place vidée")
+		True(not BagRules.HeldStillValid(bag, 1, 2, "GadgetShovel"), "place au-delà de la taille du sac")
+		True(BagRules.HeldStillValid(bag, 4, nil, nil), "rien en main")
 	end)
 end

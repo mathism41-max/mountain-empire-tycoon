@@ -6,8 +6,11 @@
 -- (7 raretés de Config/Rarities ; coffre de l'aurore = "Glow").
 -- Remplace Config/EconomyAlpha.Chests (4 raretés de l'alpha, jamais branché ; retiré au lot G3 avec AlphaSocle.spec).
 -- CONTRAT : aucun service ne lit ce module tant que les drapeaux Config/Features sont éteints. Utilities/LiveChecks
--- refuse de les allumer tant que le catalogue `Items` (liste v6 : 106 objets de coffre + 4 Limited, Config/Catalog,
--- DEC-097 points 21 et 22) est incohérent.
+-- refuse de les allumer tant que le catalogue `Items` (liste v7 : 115 objets de coffre + 4 Limited, Config/Catalog,
+-- docs/design/COFFRES_V7.md §13) est incohérent.
+-- v7 (COFFRES_V7 §13, réponses du créateur du 2026-12-09 17:31 UTC) : ItemsPerRarity, vitrine (offre Légendaire ET
+-- offre Mythique chaque jour), cadeau du jour 5 = coffre de l'aurore, aurore boréale, chocolat chaud, plafond ×2,25 des
+-- variantes, radio (+10 % « Customer »), pourboire du visiteur touché, album à 24 pages.
 -- Montants en CENTIMES entiers ; minutes de revenu de référence en nombres (0,5 autorisé). Gelée.
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
@@ -24,8 +27,8 @@ export type RewardSpec = { refMinutes: number, chest: ChestKind? }
 
 export type EconomyShopConfig = {
 	Provisional: boolean,
-	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§17.2 : 106 objets de coffre + 4 Limited, liste v6)
-	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v6) ; vérifié par LiveChecks
+	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (COFFRES_V7 §1.1 : 115 objets de coffre + 4 Limited)
+	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v7) ; vérifié par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
 	-- Surprises de chaque ouverture (§17.6, liste v6, DEC-097 point 22) : « 1 sur N », entiers (tirage exact,
 	-- affichage = même table, Utilities/ChestRules.Odds).
@@ -37,6 +40,35 @@ export type EconomyShopConfig = {
 		DiamondOwnedShards: number, -- diamant déjà possédé sur cet objet : éclats à la place (jamais « rien »)
 		SecretOneIn: { [ChestKind]: number }, -- objet secret par ouverture (même chance par minute de revenu payée)
 		StarMax: number, -- étoiles des doublons (§17.7) ; au-delà, les éclats seulement
+		-- v7 (COFFRES_V7 §4, §5.1) : chance de variantes (givré, diamant). Sources ADDITIONNÉES (en %), puis plafond :
+		--   givré   = max(aurore, boule à neige) + chocolat + soir ; diamant = aurore + chocolat + soir ;
+		--   multiplicateur = min(1 + somme / 100, VariantLuckCap). Les objets secrets ne sont jamais touchés.
+		AuroraMinutes: number, -- aurore boréale : durée pour tout le serveur
+		AuroraRechargeMinutes: number, -- recharge par propriétaire (une charge au plus, sauvegardée `au`)
+		AuroraServerCalmMinutes: number, -- ciel calme après une aurore : aucune autre ne peut partir (charge gardée)
+		AuroraFrostMult: number, -- givré ×2 pendant l'aurore (+100 %)
+		AuroraDiamondMult: number, -- diamant ×2 pendant l'aurore (+100 %)
+		GlobeFrostMult: number, -- neige de la boule à neige : givré ×2 (+100 %), ne se cumule pas avec l'aurore
+		CocoaPct: number, -- chocolat chaud : +25 % par tasse active
+		CocoaMinutes: number,
+		CocoaMaxCups: number, -- tasses actives au plus (une 3e est refusée, sans être perdue)
+		VariantLuckCap: number, -- plafond du multiplicateur de variantes (×2,25 : givré 4,5 %, diamant 1 sur 444)
+		PotionStackMax: number, -- charges d'une potion ; au-delà, un doublon donne ses éclats
+	},
+	-- v7 (COFFRES_V7 §7, DEC-101, validé par le créateur le 2026-12-09 17:31 UTC) : radio de la station.
+	Radio: {
+		ItemId: string, -- objet du catalogue qui porte la capacité ClientSpend
+		ClientPct: number, -- +10 % sur toute recette « Customer » dès qu'on la possède (posée ou non) ; compté dans R_ref
+	},
+	-- v7 (COFFRES_V7 §8) : pourboire du visiteur touché par une boule de neige (prime, raison "Tip", dans BonusCap).
+	Tip: {
+		RefSeconds: number, -- montant : RefSeconds secondes de revenu de référence (R_ref)
+		RoundDownCents: number, -- arrondi vers le bas
+		MinCents: number, -- au moins
+		VisitorCooldownSeconds: number, -- 1 pourboire au plus par visiteur toutes les 5 min
+		PerWindow: number, -- 12 par fenêtre de 60 min (SAUVEGARDÉE : `tp`)
+		WindowSeconds: number,
+		PerMinute: number, -- 6 par minute au plus (session)
 	},
 	-- Coffre de glace (clé de glace, variante B, DEC-097 point 22) : Légendaire ou mieux, chances relatives de l'aurore ;
 	-- ne touche aucune pitié, sans objet secret.
@@ -47,14 +79,11 @@ export type EconomyShopConfig = {
 	ChestSources: { [string]: ChestKind }, -- autres coffres gagnés (§2.6)
 	Shop: {
 		SlotCount: number,
+		-- v7 (COFFRES_V7 §6) : un emplacement « offer » porte SA rareté (une offre Légendaire et une offre Mythique chaque
+		-- jour, à -OfferDiscountPercent) ; `MythicOfferWeekdays` et `SundayOfferRarity` sont retirés.
 		Slots: { Shop.SlotSpec },
 		Prices: { [CosmeticRarity]: number }, -- CENTIMES ; absent = jamais en vitrine
 		OfferDiscountPercent: number,
-		OfferRarity: CosmeticRarity,
-		SundayOfferRarity: CosmeticRarity, -- rareté de l'offre les jours de MythicOfferWeekdays
-		-- DEC-096 (boutique v3 §3.1) : jours UTC (0 = dimanche ... 6 = samedi, os.date("!*t").wday - 1) où l'offre du jour
-		-- prend la rareté SundayOfferRarity ; lu par la rotation (lot G3).
-		MythicOfferWeekdays: { number },
 		RotationMaxDays: number,
 		OpensWith: ChestKind, -- la boutique s'ouvre avec ce coffre (1 000e client)
 	},
@@ -124,15 +153,15 @@ local EconomyShop: EconomyShopConfig = {
 	-- §4.3) ; (2) mettre à jour tests/unit/LiveContracts.spec (il attend « Provisional » pour chaque système).
 	Provisional = true,
 	ItemsPerRarity = table.freeze({
-		Common = 30, -- §17.2 (liste v6, DEC-097 point 22) : 106 objets de coffre ; avant 30/24/18/12/8/4 (DEC-096)
-		Rare = 24,
-		Epic = 18,
-		Legendary = 16,
-		Mythic = 12,
-		Divine = 6,
-		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (1re année) ; hors coffres et hors vitrine
+		Common = 28, -- COFFRES_V7 §1.1 (DEC-100) : 115 objets de coffre ; v6 : 30/24/18/16/12/6
+		Rare = 18,
+		Epic = 25,
+		Legendary = 21,
+		Mythic = 15,
+		Divine = 8,
+		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (char, cadre « éclipse ») ; hors coffres
 	}),
-	Items = Catalog.Items, -- liste v6 (§17.4) ; ordre figé de la sauvegarde : Config/Catalog.Order
+	Items = Catalog.Items, -- liste v7 (COFFRES_V7 §1.3) ; ordre figé de la sauvegarde : Config/Catalog.Order
 	-- §2.2 à §2.4 : prix, mise en vente, chances sur 10 000, pitié (« garanti au plus tard au N-ième coffre »).
 	Chests = table.freeze({
 		chest(
@@ -177,6 +206,28 @@ local EconomyShop: EconomyShopConfig = {
 		DiamondOwnedShards = 1_000,
 		SecretOneIn = table.freeze({ Pine = 13_000, Alpine = 9_300, Summit = 5_100, Glow = 3_600 }),
 		StarMax = 3,
+		-- COFFRES_V7 §13 (economy_chest_v7_sim.py, contrôles W8 à W8d).
+		AuroraMinutes = 10,
+		AuroraRechargeMinutes = 240,
+		AuroraServerCalmMinutes = 20,
+		AuroraFrostMult = 2,
+		AuroraDiamondMult = 2,
+		GlobeFrostMult = 2, -- = FrostOneIn / FrostGlobeOneIn (boule à neige, liste v6)
+		CocoaPct = 25,
+		CocoaMinutes = 10,
+		CocoaMaxCups = 2,
+		VariantLuckCap = 2.25,
+		PotionStackMax = 10,
+	}),
+	Radio = table.freeze({ ItemId = "RadioVintage", ClientPct = 10 }),
+	Tip = table.freeze({
+		RefSeconds = 4,
+		RoundDownCents = 10,
+		MinCents = 10,
+		VisitorCooldownSeconds = 300,
+		PerWindow = 12,
+		WindowSeconds = 3_600,
+		PerMinute = 6,
 	}),
 	IceChestOdds = table.freeze({ Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
@@ -197,24 +248,25 @@ local EconomyShop: EconomyShopConfig = {
 		Mythic = 1_600,
 		Divine = 4_000,
 	}),
-	-- §2.6 : pin les jours 1 à 4 et 6, alpin le jour 5, AURORE le jour 7 (DEC-096 : avant sommet ; sans ce changement, le
-	-- joueur qui n'achète rien n'a que 94 % des 96 objets en un an, médiane) (remplaceront les « decor » des jours 5 et 7
-	-- de Config/EconomyProgression.Daily au lot G3, quand les coffres s'ouvriront : rien n'est retiré avant).
-	DailyChests = table.freeze({ "Pine", "Pine", "Pine", "Pine", "Alpine", "Pine", "Glow" } :: { ChestKind }),
+	-- §2.6 : pin les jours 1 à 4 et 6, AURORE les jours 5 et 7. COFFRES_V7 §3.5 : jour 5 alpin -> aurore (sans lui, le
+	-- régulier qui n'achète rien passe de 168 à 17 parties sur 200 complètes en un an ; aucun argent). Remplaceront les
+	-- « decor » des jours 5 et 7 de Config/EconomyProgression.Daily au lot G3, quand les coffres s'ouvriront.
+	DailyChests = table.freeze({ "Pine", "Pine", "Pine", "Pine", "Glow", "Pine", "Glow" } :: { ChestKind }),
 	ChestSources = table.freeze({
 		ChapterEnd = "Alpine", -- fin des chapitres 2 à 7 (+ objet exclusif du chapitre)
 		GuideFirstNote = "Alpine", -- Guide des Neiges, 2 à 5 flocons, 1re fois
 	} :: { [string]: ChestKind }),
-	-- §3.1 : 6 vitrines (2 Commun, 2 Rare, 1 Épique, 1 offre à -25 %), aucun compte à rebours.
+	-- COFFRES_V7 §6 : 6 vitrines (2 Commun, 1 Rare, 1 Épique, 1 offre Légendaire et 1 offre Mythique à -25 % CHAQUE
+	-- jour ; retour en 25 jours au plus), aucun compte à rebours. Divine et Limited jamais en vitrine.
 	Shop = table.freeze({
 		SlotCount = 6,
 		Slots = table.freeze({
 			table.freeze({ rarities = table.freeze({ "Common" }), offer = false }),
 			table.freeze({ rarities = table.freeze({ "Common" }), offer = false }),
 			table.freeze({ rarities = table.freeze({ "Rare" }), offer = false }),
-			table.freeze({ rarities = table.freeze({ "Rare" }), offer = false }),
 			table.freeze({ rarities = table.freeze({ "Epic" }), offer = false }),
-			table.freeze({ rarities = table.freeze({}), offer = true }),
+			table.freeze({ rarities = table.freeze({ "Legendary" }), offer = true }),
+			table.freeze({ rarities = table.freeze({ "Mythic" }), offer = true }),
 		} :: { Shop.SlotSpec }),
 		Prices = table.freeze({
 			Common = 50_000,
@@ -223,19 +275,16 @@ local EconomyShop: EconomyShopConfig = {
 			Legendary = 2_000_000,
 			Mythic = 5_000_000,
 		}),
-		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € les jours de MythicOfferWeekdays (§3.1)
-		OfferRarity = "Legendary",
-		SundayOfferRarity = "Mythic",
-		-- §17.13 (liste v6, DEC-097 point 22) : dimanche, mercredi et samedi (UTC) ; 12 Mythiques reviennent en 28 jours.
-		MythicOfferWeekdays = table.freeze({ 0, 3, 6 }),
+		OfferDiscountPercent = 25, -- Légendaire 15 000 €, Mythique 37 500 € (COFFRES_V7 §6, prix inchangés)
 		RotationMaxDays = 28,
 		OpensWith = "Pine",
 	}),
-	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis une page par catégorie (Types/Chest.CategoryList) ;
-	-- JAMAIS d'argent. AUCUNE page Limited (un événement manqué ne doit bloquer aucune récompense) ; les pages de catégorie
-	-- ne comptent que les objets de coffre. Indice SAUVEGARDÉ (bit) : ordre de Types/Shop.AlbumOrder.
-	-- Liste v6 (§17.13, DEC-097 point 22) : 6 pages de rareté + 11 pages de catégorie = 17 pages. Récompense des pages
-	-- de catégorie : 1 coffre du sommet, comme les 6 du lot G1 (simulation v6 : album non compté, prudent).
+	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis une page par catégorie, dans l'ordre FIGÉ des
+	-- bits de Types/Shop.AlbumOrder ; JAMAIS d'argent. AUCUNE page Limited (un événement manqué ne doit bloquer aucune
+	-- récompense) ; les pages de catégorie ne comptent que les objets de coffre.
+	-- Liste v7 (COFFRES_V7 §1.4) : 6 pages de rareté + 18 pages de catégorie = 24 pages. Bit 8 (« Tenues ») réattribué à
+	-- « Impacts » (aucun profil réel n'a de page : drapeau Shop éteint ; la migration v23 / v24 efface ce bit).
+	-- Récompense des pages de catégorie : 1 coffre du sommet (simulation v7 : album non compté, prudent).
 	Album = table.freeze({
 		page("Common", nil, { Summit = 1 }, 0, false),
 		page("Rare", nil, { Summit = 2 }, 0, false),
@@ -245,7 +294,7 @@ local EconomyShop: EconomyShopConfig = {
 		page("Divine", nil, {}, 2_500, true), -- + cadre doré de l'album (cosmétique)
 		page(nil, "Decor", { Summit = 1 }, 0, false),
 		page(nil, "Facade", { Summit = 1 }, 0, false),
-		page(nil, "Outfit", { Summit = 1 }, 0, false),
+		page(nil, "Impact", { Summit = 1 }, 0, false), -- bit 8 (ancienne page « Tenues », jamais récupérée)
 		page(nil, "Ride", { Summit = 1 }, 0, false), -- « Glisse » (ancienne page « Skis », bit 9 inchangé)
 		page(nil, "Effect", { Summit = 1 }, 0, false),
 		page(nil, "Companion", { Summit = 1 }, 0, false), -- bit 11 (ancienne page « Enseignes », jamais récupérée)
@@ -254,6 +303,13 @@ local EconomyShop: EconomyShopConfig = {
 		page(nil, "Emote", { Summit = 1 }, 0, false),
 		page(nil, "Title", { Summit = 1 }, 0, false),
 		page(nil, "Trinket", { Summit = 1 }, 0, false),
+		page(nil, "Skin", { Summit = 1 }, 0, false), -- bits 17 à 23 : catégories v7
+		page(nil, "Aura", { Summit = 1 }, 0, false),
+		page(nil, "Frame", { Summit = 1 }, 0, false),
+		page(nil, "RideSkin", { Summit = 1 }, 0, false),
+		page(nil, "Potion", { Summit = 1 }, 0, false),
+		page(nil, "Gear", { Summit = 1 }, 0, false),
+		page(nil, "Equipment", { Summit = 1 }, 0, false),
 	}),
 	-- §4.1 : quêtes du jour SANS argent (DEC-090) ; quêtes de la semaine 2 / 3 / 5 min de revenu de référence.
 	Quests = table.freeze({
