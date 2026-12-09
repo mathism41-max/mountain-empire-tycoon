@@ -861,3 +861,12 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **Matériel de station.** Canon à neige doré (Légendaire) : la neige reste parfaite plus longtemps.
 - **Refusés.** Guichet sculpté, compagnons géants, montures (bouquetin, renne).
 - **Refusés (confirmé à 16:51 UTC).** Effets d'arrivée, célébrations de victoire, disques de radio.
+
+### DEC-100 : précisions du créateur sur les planches v7 (2026-12-09 17:01 UTC)
+- **Impacts de boule de neige inversés.**
+  - Mythique : la cible devient une **statue de glace** qui se brise.
+  - Légendaire : **mini-avalanche** qui enfouit jusqu'au cou.
+- **Habillages de motoneige et de skis, auras.** Le rendu en jeu doit être le plus proche possible des planches 191 à 194 (`references_canva/`). Tous les effets nécessaires sont attendus : particules, lumières, traînées. Le jeu doit rester fluide sur PS5 (budget de l'Art Bible §55.3).
+- **Planche 191, deux écarts.** On suit la fiche, pas le dessin :
+  - la dameuse années 70 prend des couleurs rétro (pas d'or) ;
+  - la « cabine du téléski » est une cabine de téléski, pas une télécabine.
