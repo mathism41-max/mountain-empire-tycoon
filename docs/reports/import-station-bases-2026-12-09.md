@@ -132,3 +132,9 @@ Statut : **importé dans Studio** (MET_Sandbox, version **384** du place). Pas e
   - tas : rien.
 - **À corriger par l'Art** : la fiche dit « la boîte du dôme suffit », mais aucune collision n'est posée sur l'igloo. Les joueurs le traversent tant qu'aucune boîte n'est ajoutée.
 - Capture : `import-bases-studio-2026-12-09.jpg`. La sculpture se lit comme un ours : le créateur la garde ainsi (« C’est bon pour l’ours », 2026-12-09 14:19 UTC).
+
+### Correctif des collisions de l'igloo (2026-12-09, Studio Director)
+- Le dossier `Colliders`, resté vide après le premier passage, a été supprimé.
+- La nouvelle finition (commit 9e5c3d3) a ensuite été appliquée.
+- L'igloo a maintenant 6 Parts de collision invisibles : `Dome_Low`, `Dome_LowX`, `Dome_LowY`, `Dome_Mid`, `Dome_Top` et `Tunnel`.
+- Place enregistré en **version 385**.
