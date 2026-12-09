@@ -927,3 +927,12 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 1. La **radio** est validée : Épique, +10 % sur la recette des clients.
 2. Le **2e garage** sert à ranger des véhicules. Il peut aussi accueillir une **2e dameuse qui rapporte de l'argent**. L'économie doit simuler son effet.
 3. Le **cadre de nom « éclipse »** (Limited) se gagne au carnaval.
+
+### DEC-105 : soirées validées (créateur, 2026-12-09 17:33 UTC)
+La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en entier.
+1. **Bonus validés.**
+   - Soir orangé : chance de variantes +25 %, dépense des clients +10 %, pourboire ×1,5.
+   - Soir violet : chance de variantes +75 %, dépense des clients +20 %, pourboire ×2, et un visiteur légendaire au début du soir.
+2. **Fréquence.** Un soir violet sur 6.
+3. **Annonce.** Le soir violet est annoncé une minute avant (« Le ciel rosit… »).
+4. **Album.** Ajout d'un souvenir dans l'album, par exemple « Vu 10 soirs violets ». Il est cosmétique.
