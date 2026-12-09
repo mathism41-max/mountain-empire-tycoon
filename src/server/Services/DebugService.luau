@@ -293,6 +293,7 @@ COMMANDS.Help = function(): Reply
 			"Rejections",
 			"Anomalies",
 			"SkillVisuals [cible]",
+			"SignatureReset [cible]",
 			"StoreName",
 			"Valley [cible]",
 			"Valleys",
@@ -528,6 +529,7 @@ COMMANDS.Anomalies = function(): Reply
 		-- QA m8 (2026-12-09) : refus de la Remote SignatureUse ("<geste>:<refus>") et états gardés au départ (M1).
 		signature = SignatureService.GetRefusals(),
 		signatureCarried = SignatureService.CarriedCount(),
+		signatureArrivalGuards = SignatureService.ArrivalGuardCount(), -- QA M4 : arrivées avec recharges posées
 	}
 end
 
@@ -538,6 +540,16 @@ COMMANDS.SkillVisuals = function(target: unknown): Reply
 		return noPlayer(target)
 	end
 	return { ok = true, skillVisuals = SkillVisualService.GetDebug(player) }
+end
+
+-- QA M4 (2026-12-09) : en Studio, relancer Play moins de 8 min après l'arrêt pose la recharge de la cloche (garde
+-- d'arrivée). Remet cloche et levier du joueur à « prêts » (Studio seulement, aucun argent, rien de sauvegardé).
+COMMANDS.SignatureReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return { ok = SignatureService.ResetForDebug(player) }
 end
 
 -- ===== Jalon 3 : vallées et construction =====

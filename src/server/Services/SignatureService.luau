@@ -5,7 +5,12 @@
 -- - SERVEUR AUTORITAIRE : le client n'envoie qu'un geste (Remote SignatureUse("Bell" | "Lever"), schéma exact
 --   RefonteRequests, seau de débit Network). Le serveur vérifie profil chargé ("NotLoaded"), vallée du joueur occupée
 --   ("NotOwner"), compétence acquise ("Locked"), station ouverte ("Unavailable"), recharge ("NotReady"), geste en
---   cours ("Busy"). Chaque refus est compté (GetRefusals, diagnostic MET_Debug) en plus des rejets de Net.
+--   cours ("Busy"), file des groupes pleine ("Full", cloche seulement, QA m9). Chaque refus est compté (GetRefusals,
+--   diagnostic MET_Debug) en plus des rejets de Net.
+-- - QA M4 (2026-12-09) : arrivée sans état gardé par ce serveur (« Jouer seul » / « Retour public », autre serveur) :
+--   si le dernier instant de présence LU AU CHARGEMENT (OfflineService.GetArrivalDepartedAt, `away.departedAt` déjà
+--   sauvegardé, horloge serveur) date de moins de 480 s, cloche et levier sont supposés utilisés à cet instant
+--   (SignatureRules.ArrivalGuard). Rien de plus n'est sauvegardé ; jamais de TeleportData (falsifiable).
 -- - AUCUN argent ni XP (D11) : la cloche REGROUPE des arrivées (le car est repris sur les arrivées suivantes,
 --   VisitorRules.AddGroup « emprunté »), le levier donne +20 % de capacité aux remontées 60 s (Marcel : 40 s), la
 --   nocturne × 1,20 les arrivées la nuit. Tout passe par des skieurs qui paient.
@@ -14,8 +19,8 @@
 --   mémoire du serveur par UserId (SignatureRules.CarryUntil, au moins 15 min) puis rendus à son retour (dette :
 --   TakeCarriedDebt, lue par VisitorService) ; m1 rendre ses ❄ arrête l'Heure de pointe mais garde le repos ; m2 la
 --   cloche et le levier suivent la même règle d'ouverture que Tick (VisitorRules.CanRun) ; m4 le car n'arrive que si
---   la file des groupes peut le recevoir (sinon il attend ; cloche refusée « Busy ») ; m5 aucune session recréée pour
---   un joueur parti.
+--   la file des groupes peut le recevoir (sinon il attend ; cloche refusée « Full », QA m9) ; m5 aucune session
+--   recréée pour un joueur parti.
 -- - Station fermée : la recharge attend (les instants à venir sont décalés chaque seconde) ; rien n'est perdu.
 -- - « Rendre mes ❄ » retire l'effet en cours (le levier s'arrête) ; un car déjà en route arrive quand même.
 -- - Pas de NightArrivalFactor d'EconomyAlpha (0,6) sur la refonte : la nuit ne change rien sans PIS_SB.
@@ -26,11 +31,14 @@
 --   SignatureService.GetRefusals(): { [string]: number }   -- "<geste>:<refus>" -> nombre (diagnostic, MET_Debug)
 --   SignatureService.TakeCarriedDebt(player): number   -- dette du car gardée au départ (une fois, VisitorService)
 --   SignatureService.CarriedCount(): number   -- états gardés pour des joueurs partis (diagnostic)
+--   SignatureService.ArrivalGuardCount(): number   -- QA M4 : arrivées où des recharges ont été posées (diagnostic)
+--   SignatureService.ResetForDebug(player): boolean   -- MET_Debug "SignatureReset", Studio seulement
 -- Remote : SignatureUse. Attributs Player (ClientContract.PlayerAttributes) : LeverEndsAt, LeverReadyAt, LeverBy,
 -- BellReadyAt, BellArrivesAt, BellRegrouping, NightSkiing.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
@@ -41,6 +49,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SignatureRules = require(Shared.Utilities.SignatureRules)
 
 local DayCycleService = require(script.Parent.DayCycleService)
+local OfflineService = require(script.Parent.OfflineService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -70,6 +79,7 @@ type Session = {
 	debt: number, -- dernière dette connue du car (refus de la cloche)
 	open: boolean, -- QA m2 : la simulation tourne (VisitorRules.CanRun, lu au dernier Tick) : même règle que Tick
 	groupRoom: number, -- QA m4 : places libres dans la file des groupes au dernier Tick
+	arrivalChecked: boolean, -- QA M4 : garde d'arrivée appliquée (ou inutile : état repris de la mémoire du serveur)
 }
 
 -- QA M1 : état d'un joueur parti, gardé en mémoire du SERVEUR (par UserId, jamais sauvegardé) jusqu'à `untilAt`.
@@ -85,6 +95,7 @@ local SignatureService = {}
 local sessions: { [Player]: Session } = {}
 local carried: { [number]: Carry } = {}
 local refusals: { [string]: number } = {}
+local arrivalGuards = 0 -- QA M4 : arrivées où la garde a posé des recharges (diagnostic)
 
 local function newSession(): Session
 	return {
@@ -95,17 +106,45 @@ local function newSession(): Session
 		debt = 0,
 		open = false,
 		groupRoom = math.huge,
+		arrivalChecked = false,
 	}
+end
+
+-- QA M4 : arrivée SANS état gardé en mémoire de ce serveur (changement de serveur, « Jouer seul » / « Retour public ») :
+-- si le dernier instant de présence lu au chargement (OfflineService, `away.departedAt`, horloge serveur) date de moins
+-- de la recharge de la cloche, cloche et levier sont supposés utilisés à cet instant (SignatureRules.ArrivalGuard).
+-- Attend que le profil soit chargé (nil) ; appliquée une seule fois par session.
+local function applyArrivalGuard(player: Player, session: Session)
+	if session.arrivalChecked then
+		return
+	end
+	local departedAt = OfflineService.GetArrivalDepartedAt(player)
+	if departedAt == nil then
+		return -- profil pas encore chargé : nouvel essai au prochain appel
+	end
+	session.arrivalChecked = true
+	local now = os.time()
+	local lever, bell = SignatureRules.ArrivalGuard(session.lever, session.bell, departedAt, now)
+	if bell.readyAt ~= session.bell.readyAt or lever.readyAt ~= session.lever.readyAt then
+		arrivalGuards += 1
+		print(
+			`[Signature] {player.UserId} : arrivée {now - math.min(departedAt, now)} s après un départ, recharges posées`
+		)
+	end
+	session.lever = lever
+	session.bell = bell
 end
 
 -- QA m5 : jamais de session pour un joueur déjà parti (Tick ou ProfileLoaded tardifs) : l'appelant vérifie
 -- `player.Parent`. Une session neuve reprend l'état gardé au départ (QA M1), sauf la dette, reprise par VisitorService.
+-- Sans état gardé : garde d'arrivée (QA M4).
 local function sessionOf(player: Player): Session
 	local session = sessions[player]
 	if session == nil then
 		session = newSession()
 		local carry = carried[player.UserId]
 		if carry and carry.untilAt > os.time() then
+			session.arrivalChecked = true -- état exact de ce serveur : aucune supposition
 			session.lever = carry.lever
 			session.bell = carry.bell
 			-- Repris une seule fois : seule la dette reste (TakeCarriedDebt).
@@ -118,6 +157,7 @@ local function sessionOf(player: Player): Session
 		end
 		sessions[player] = session
 	end
+	applyArrivalGuard(player, session)
 	return session
 end
 
@@ -241,6 +281,25 @@ function SignatureService.TakeCarriedDebt(player: Player): number
 	return if debt == debt and debt > 0 then debt else 0
 end
 
+-- Diagnostic (QA M4) : nombre d'arrivées où la garde d'arrivée a posé des recharges depuis le démarrage du serveur.
+function SignatureService.ArrivalGuardCount(): number
+	return arrivalGuards
+end
+
+-- MET_Debug "SignatureReset" (Studio SEULEMENT) : cloche et levier prêts, aucun car en route, aucune Heure de pointe
+-- (après une relance de Play, la garde d'arrivée QA M4 pose sinon jusqu'à 8 min de recharge). Rien n'est sauvegardé.
+function SignatureService.ResetForDebug(player: Player): boolean
+	if not RunService:IsStudio() or player.Parent == nil or PlayerDataService.GetProfile(player) == nil then
+		return false
+	end
+	local session = sessionOf(player)
+	session.lever = SignatureRules.NewLever()
+	session.bell = SignatureRules.NewBell()
+	session.overSince = nil
+	publish(player, session, os.time())
+	return true
+end
+
 -- Diagnostic (MET_Debug) : nombre d'états gardés pour des joueurs partis.
 function SignatureService.CarriedCount(): number
 	local count = 0
@@ -294,12 +353,10 @@ local function onUse(player: Player, useArg: unknown)
 	local open = session.open
 	local now = os.time()
 	if use == "Bell" then
-		-- QA m4 : refus clair si la file des groupes ne peut pas recevoir le car (aucune recharge consommée).
-		if open and session.groupRoom < SignatureRules.BusSkiers() then
-			reply(false, "Busy", nil)
-			return
-		end
-		local ok, refusal, state = SignatureRules.RingBell(session.bell, now, open, session.debt)
+		-- QA m9 : la place dans la file des groupes est testée par RingBell, EN DERNIER (cloche prête) : refus distinct
+		-- "Full", aucune recharge consommée ; "Busy" ne veut plus dire que « un car est déjà en route ».
+		local ok, refusal, state =
+			SignatureRules.RingBell(session.bell, now, open, session.debt, nil, session.groupRoom)
 		if ok and state then
 			session.bell = state
 			publish(player, session, now)

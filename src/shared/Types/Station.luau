@@ -150,6 +150,7 @@ export type ActionError =
 	| "NotReady" -- cadeau du jour pas encore prêt (20 h)
 	| "NoStock" -- aucun boost gratuit en réserve
 	| "Points" -- pas assez de ❄
+	| "Full" -- arbre v2 (QA m9) : cloche prête mais la file des groupes ne peut pas recevoir le car d'Émile
 	-- Construction encadrée (B6, CONSTRUCTION_ENCADREE §5.1 et §5.2) :
 	| "SpotInvalid" -- emplacement inconnu, d'une famille qui n'accepte pas ce genre, ou genre qui ne se pose pas là
 	| "SpotTaken" -- emplacement déjà occupé par un objet vivant

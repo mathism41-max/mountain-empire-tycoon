@@ -197,6 +197,25 @@ export type OfflineIncomeConfig = {
 export type GuardsConfig = {
 	LargeCreditCents: number, -- un crédit unique au-delà est journalisé ("largeCredit")
 	EarnedPerMinuteWarnCents: number, -- gains Customer + Objective + StoryFind sur une fenêtre de 60 s au-delà : "earnRate"
+	-- (c'est aussi le PLANCHER de la garde proportionnelle : jamais plus stricte qu'avant)
+	EarnRate: EarnRateGuardConfig, -- garde « earnRate » proportionnelle au niveau (ARBRE §4 ter, Utilities/EconomyRules)
+}
+
+-- Garde « earnRate » proportionnelle (docs/design/ARBRE_COMPETENCES_XP.md §4 ter ; relecture QA m10 du 2026-12-09 :
+-- déplacée d'Utilities/EconomyRules sans changer une valeur). Seuil par fenêtre de 60 s, N = niveau du joueur :
+--   max(EarnedPerMinuteWarnCents, Margin × [PerLevelCents × N × A × F × Nu × H + BusSkiers × D(N) × A × F] + PrimesCents)
+--   D(N) = SpendBaseCents + SpendPerLevelCents × N ; A = 1 + TreeMaxGain × part de l'arbre ; F borné à [1, SpendMax].
+export type EarnRateGuardConfig = {
+	PerLevelCents: number, -- R(N) = 60 € × N
+	SpendBaseCents: number, -- D(N) = 15 € + 0,20 € × N
+	SpendPerLevelCents: number,
+	TreeMaxGain: number, -- A au plus 1 + TreeMaxGain
+	SpendMax: number, -- F : Fête, jamais × 3
+	NightFactor: number, -- Nu (nocturne en cours)
+	RushFactor: number, -- H (Heure de pointe en cours)
+	BusSkiers: number, -- skieurs du car d'Émile (terme compté seulement avec la signature)
+	PrimesCents: number, -- toutes les primes en argent dans la même minute
+	Margin: number,
 }
 
 -- GDD v1.4 §11.1 et §11.5 (DEC-030, DEC-031) : vestiges d'Émile. Réparer la vieille buvette = poser le café niv. 1 à
@@ -634,6 +653,20 @@ local Economy: EconomyConfig = deepFreeze({
 		-- GDD v1.4 §11.5 : les trouvailles d'Émile sont comptées avec les primes dans cette garde (valeur inchangée, à
 		-- revoir en alpha).
 		EarnedPerMinuteWarnCents = 70_000,
+		-- ARBRE §4 ter (game-economy-designer, tools/validation/economy_earnrate_guard_check.py) : valeurs reprises
+		-- telles quelles d'Utilities/EconomyRules.EarnRateGuard (relecture QA m10, 2026-12-09 : structure seulement).
+		EarnRate = {
+			PerLevelCents = 6_000,
+			SpendBaseCents = 1_500,
+			SpendPerLevelCents = 20,
+			TreeMaxGain = 0.45,
+			SpendMax = 2,
+			NightFactor = 1.20,
+			RushFactor = 1.20,
+			BusSkiers = 30,
+			PrimesCents = 58_000,
+			Margin = 1.25,
+		},
 	},
 
 	-- GDD v1.4 §11.5 (validé : DEC-030, DEC-031, DEC-032).
