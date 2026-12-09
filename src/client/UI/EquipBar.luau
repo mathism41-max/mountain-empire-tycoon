@@ -28,6 +28,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
 
 export type Device = "Gamepad" | "KeyboardMouse" | "Touch"
 
@@ -225,7 +226,9 @@ local function draw()
 		local image = if device == "Gamepad" and h.padKey then Components.gamepadImage(h.padKey) else nil
 		hintPad.Image = image or ""
 		hintPad.Visible = image ~= nil
-		local letter = if device == "Gamepad" then (if image == nil then "R2" else nil) else h.key
+		-- Sans icône de Roblox pour cette manette : nom du bouton lu dans Strings (relecture ui-ux m5, 2026-12-09).
+		local padName = if h.padKey then (Strings.MenusV2.Pads :: any)[h.padKey.Name] or h.padKey.Name else nil
+		local letter = if device == "Gamepad" then (if image == nil then padName else nil) else h.key
 		hintKey.Text = letter or ""
 		hintKey.Visible = letter ~= nil
 		hintFrame.Visible = hintFrame.Visible and (image ~= nil or letter ~= nil)
