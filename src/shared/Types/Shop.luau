@@ -36,7 +36,7 @@ export type Showcase = {
 }
 
 -- Composition d'un emplacement (Config/EconomyShop.Shop.Slots) : raretés possibles ; offer = offre du jour (rareté
--- OfferRarity, ou SundayOfferRarity les jours UTC de MythicOfferWeekdays : dimanche et mercredi, DEC-096).
+-- OfferRarity, ou SundayOfferRarity les jours UTC de MythicOfferWeekdays : dimanche, mercredi et samedi, §17.13).
 export type SlotSpec = { rarities: { CosmeticRarity }, offer: boolean }
 
 -- Page d'album (Config/EconomyShop.Album ; l'indice dans la liste est l'identifiant SAUVEGARDÉ : bit index - 1 du
@@ -69,7 +69,7 @@ export type AlbumPageKey = string
 -- ORDRE FIGÉ des pages d'album (N pages, AJOUT À LA FIN seulement ; catégories du 2026-12-09) : la position est
 -- l'identifiant SAUVEGARDÉ (bit position - 1 de `shop.album`). Les 12 premières pages sont celles du lot G1 (DEC-089) ;
 -- la 10e s'appelait « Skis » et devient « Glisse » ("Ride") SANS changer de bit ; la 13e (« Objets à utiliser ») est
--- ajoutée à la fin. Config/EconomyShop.Album doit suivre cet ordre (tests/unit/CollectionV5.spec) ; la récompense de
+-- ajoutée à la fin ; liste v6 : 17 pages (bit 11 remappé, §17.13). Config/EconomyShop.Album suit cet ordre (CollectionV6.spec) ; la récompense de
 -- chaque page reste une valeur de l'économie. Ajouter une page = l'ajouter À LA FIN ici et dans la Config.
 local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"r:Common", -- bit 0
@@ -83,9 +83,13 @@ local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"c:Outfit", -- bit 8
 	"c:Ride", -- bit 9 (ancienne page « Skis », même bit)
 	"c:Effect", -- bit 10
-	"c:Sign", -- bit 11
-	"c:Gadget", -- bit 12 (nouvelle, « Objets à utiliser »)
-	-- Pages suivantes (selon la future liste des objets) : ici, bits 13 à 29 (LiveSave.AlbumBitsMax = 30 pages).
+	"c:Companion", -- bit 11 (liste v6 ; ancienne page « Enseignes », jamais récupérée : drapeau Shop éteint)
+	"c:Gadget", -- bit 12 (« Objets à utiliser »)
+	"c:Monument", -- bit 13 (liste v6)
+	"c:Emote", -- bit 14
+	"c:Title", -- bit 15
+	"c:Trinket", -- bit 16 (« Petits plaisirs »)
+	-- Pages suivantes : ici, bits 17 à 29 (LiveSave.AlbumBitsMax = 30 pages).
 })
 
 -- Clé d'une page de la Config (nil si la page n'a ni rareté ni catégorie).
@@ -100,6 +104,6 @@ end
 
 return table.freeze({
 	AlbumOrder = ALBUM_ORDER,
-	AlbumPageCount = #ALBUM_ORDER, -- 13
+	AlbumPageCount = #ALBUM_ORDER, -- 17 (liste v6)
 	AlbumPageKey = albumPageKey,
 })

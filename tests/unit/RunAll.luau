@@ -15,11 +15,13 @@ local EXPECTED_SPECS = {
 	"ArbreV2Qa.spec",
 	"ArbreV2Ui.spec",
 	"B6Fixes.spec",
+	"BagRules.spec", -- 2026-12-09 : sac de la collection v6 (intentions, rangement, utilisation, annonces, touches)
 	"Beauty.spec",
 	"BeautyTiers.spec",
 	"BeautyTierUi.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
+	"CapabilityRules.spec", -- 2026-12-09 : voie B (plafonds +50 %, égalité en course, garde de vitesse, aucun effet sur l'argent)
 	"Carnet1.spec",
 	"Characters.spec",
 	"Cinematic.spec",
@@ -27,7 +29,9 @@ local EXPECTED_SPECS = {
 	"CinematicV2.spec",
 	"Collision.spec",
 	"ChestOpening.spec", -- 2026-12-09 : ouverture des coffres (DEC-097 point 23, ui-ux) : lumière, bandes, résumé, garantie
-	"CollectionV5.spec", -- 2026-12-09 : contrats génériques de la collection : catégories Ride et Gadget, album à N pages
+	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
+	"CollectionSave.spec", -- 2026-12-09 : format compact de la collection v6 (bits, migration, décodage défensif)
+	"CollectionV6.spec", -- 2026-12-09 : catalogue v6 (106 + 4 + 3 objets), capacités, album à 17 pages, tirage, sauvegarde compacte
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
@@ -69,6 +73,7 @@ local EXPECTED_SPECS = {
 	"SaveV6.spec",
 	"SaveV7.spec",
 	"SaveV8.spec",
+	"SerialRules.spec", -- 2026-12-09 : numéros de série des diamants givrés (collection v6, point 4)
 	"SaveV9.spec",
 	"Settings.spec",
 	"SkillVisuals.spec",

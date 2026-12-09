@@ -9,6 +9,9 @@ local AfterChaletRules = require(ReplicatedStorage.Shared.Utilities.AfterChaletR
 local Alpha = require(ReplicatedStorage.Shared.Types.Alpha)
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Chest = require(ReplicatedStorage.Shared.Types.Chest)
+local CollectionSave = require(ReplicatedStorage.Shared.Utilities.CollectionSave)
 local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
@@ -202,13 +205,13 @@ local function richAlpha(data: PlayerData.PlayerData)
 	data.staff = { SnowGroomer = { grade = 3, hired = true }, Waiter = { grade = 2, hired = false } }
 	data.away = { departedAt = NOW - 3_600, refCents = 12_345, roles = 2, wasOpen = true, teleport = false }
 	data.returnReward = { anchorAt = NOW - 50_000, unseen = 2 }
-	data.collection = {
-		owned = { FirLights = true, BenchCarved = true, LampLantern = true },
-		applied = { { objectId = 5, variant = "FirLights" } },
-		chests = 4,
-		shards = 135,
-		coopDay = 20_833,
-	}
+	local collection = AlphaSave.DefaultCollection()
+	collection.owned = { FirLights = true, BenchCarved = true, LampLantern = true }
+	collection.applied = { { objectId = 5, variant = "FirLights" } }
+	collection.chests = 4
+	collection.shards = 135
+	collection.coopDay = 20_833
+	data.collection = collection
 	data.chalet = {
 		ownedAt = NOW - 2_000,
 		paid = 240_000,
@@ -498,8 +501,13 @@ return function(test: TestKit.TestFn)
 		end
 		table.insert(items, { 999, "Chair", 9_999, 0, 0, 0, 5_000, "" }) -- hors de la cabane
 		record.chalet = { o = NOW - 10, p = 240_000, s = 1, n = 1, i = items, r = { { "Hotel", 100, 0, "", 0, 0, 0 } } }
+		-- Ancienne liste `o` (profil d'avant la v6) : les identifiants de l'ordre figé sont MIGRÉS (bits à la prochaine
+		-- sauvegarde), les autres gardés jusqu'à SchemaMaxCollectionOverflow.
 		local owned = {}
-		for i = 1, Limits.SchemaMaxCosmetics + 3 do
+		for _, orderId in Catalog.Order do
+			table.insert(owned, orderId)
+		end
+		for i = 1, Limits.SchemaMaxCollectionOverflow + 3 do
 			table.insert(owned, `Item{i}`)
 		end
 		table.insert(owned, "Item1") -- doublon
@@ -543,7 +551,11 @@ return function(test: TestKit.TestFn)
 		for _ in data.collection.owned do
 			ownedCount += 1
 		end
-		Equal(ownedCount, Limits.SchemaMaxCosmetics)
+		Equal(
+			ownedCount,
+			#Catalog.Order + Limits.SchemaMaxCollectionOverflow,
+			"ordre figé migré + hors ordre au plafond"
+		)
 		Equal(#data.collection.applied, 1, "un seul objet 7, variante non possédée écartée")
 		Equal(data.collection.applied[1].variant, "Item2")
 		Equal(data.collection.chests, Limits.SchemaMaxChests, "coffres bornés")
@@ -710,16 +722,23 @@ return function(test: TestKit.TestFn)
 		data.away =
 			{ departedAt = NOW, refCents = Limits.MaxOfflineRefCents, roles = 3, wasOpen = true, teleport = false }
 		data.returnReward = { anchorAt = NOW, unseen = 3 }
+		-- Liste v6 : variantes = identifiants HORS de l'ordre figé (liste `o`, 16 au plus, 16 caractères : le plus cher).
+		local variants = Limits.SchemaMaxCollectionOverflow
 		local owned: { [string]: boolean } = {}
-		for i = 1, 24 do
+		for i = 1, variants do
 			owned[id("Variant", i)] = true
 		end
 		local applied: { Alpha.AppliedVariant } = {}
 		for i = 1, Limits.MaxBuildings do
-			table.insert(applied, { objectId = 100_000 + i, variant = id("Variant", (i - 1) % 24 + 1) })
+			table.insert(applied, { objectId = 100_000 + i, variant = id("Variant", (i - 1) % variants + 1) })
 		end
-		data.collection =
-			{ owned = owned, applied = applied, chests = Limits.SchemaMaxChests, shards = 999_999, coopDay = 20_833 }
+		local collection = AlphaSave.DefaultCollection()
+		collection.owned = owned
+		collection.applied = applied
+		collection.chests = Limits.SchemaMaxChests
+		collection.shards = 999_999
+		collection.coopDay = 20_833
+		data.collection = collection
 		local items: { Alpha.ChaletItem } = {}
 		for i = 1, Limits.Alpha.MaxChaletItems do
 			table.insert(items, {
@@ -730,7 +749,7 @@ return function(test: TestKit.TestFn)
 				z = -127.5,
 				rot = 23,
 				paid = 50_000,
-				variant = id("Variant", i % 24 + 1),
+				variant = id("Variant", i % variants + 1),
 			})
 		end
 		local stored: { Alpha.StoredDecor } = {}
@@ -739,7 +758,7 @@ return function(test: TestKit.TestFn)
 				kind = "BollardLight",
 				paid = 150_000,
 				gifted = false,
-				variant = id("Variant", i),
+				variant = id("Variant", (i - 1) % variants + 1),
 				colors = { 8, 8, 8 },
 			})
 		end
@@ -787,10 +806,50 @@ return function(test: TestKit.TestFn)
 		-- 10 octets) ; village complet : aucune plaque de niveau orpheline, aucune correction.
 		data.vn = VillageLevelRules.VnMax
 		-- Lot G1 (v16, DEC-089) : coffres, boutique, album, quêtes, courses, visiteurs légendaires au plafond du FORMAT
-		-- (LiveSave) ; collection possédée au plafond du schéma (Limits.SchemaMaxCosmetics = 96 : coffres + exclusifs).
-		for i = 25, Limits.SchemaMaxCosmetics do
-			owned[id("Variant", i)] = true
+		-- (LiveSave). Collection v6 (Utilities/CollectionSave, ECONOMIE_BOUTIQUE_V2 §17.12) au plafond : tout l'ordre figé
+		-- possédé, 3 étoiles et givré partout, 40 diamants au numéro de série maximal, sac de 5 objets, chaque emplacement
+		-- d'équipement rempli, lanterne, clé, boule, boussole, easter eggs et carnet au maximum. Les places 114 à 256 de
+		-- l'ordre figé (pas encore attribuées) sont ajoutées à la mesure (catalogSlack).
+		local diamondCount = 0
+		for _, orderId in Catalog.Order do
+			owned[orderId] = true
+			collection.stars[orderId] = 3
+			collection.frost[orderId] = true
+			if diamondCount < Limits.SchemaMaxDiamonds then
+				collection.diamonds[orderId] = CollectionSave.SerialMax
+				diamondCount += 1
+			end
 		end
+		Equal(diamondCount, Limits.SchemaMaxDiamonds, "40 diamants")
+		local bagged = 0
+		for _, orderId in Catalog.Order do
+			local entry = Catalog.ById[orderId]
+			if entry.category == "Gadget" and bagged < CollectionSave.BagSlotsMax then
+				bagged += 1
+				collection.bag[bagged] = orderId
+			end
+		end
+		Equal(bagged, CollectionSave.BagSlotsMax, "sac plein")
+		local usedEquip: { [string]: boolean } = {}
+		for _, slot in Chest.EquipSlotList do
+			for index = #Catalog.Order, 1, -1 do -- places les plus hautes : 3 chiffres en base 64, le plus cher
+				local orderId = Catalog.Order[index]
+				if not usedEquip[orderId] and CollectionSave.Fits(Catalog.ById[orderId], slot) then
+					collection.equip[slot] = orderId
+					usedEquip[orderId] = true
+					break
+				end
+			end
+			True(collection.equip[slot] ~= nil, `emplacement {slot} rempli`)
+		end
+		local caps = CollectionSave.Limits
+		collection.lantern = caps.LanternMax
+		collection.key = { week = Limits.SchemaMaxDay, summit = caps.KeySummitMax, ice = caps.KeyIceMax }
+		collection.friendWeek = Limits.SchemaMaxDay
+		collection.globeNext = 2 ^ 31 - 1
+		collection.compass = { week = Limits.SchemaMaxDay, bits = caps.CompassBitsMax }
+		collection.eggs = caps.EggsMax
+		collection.notebook = caps.NotebookMax
 		data.chestPity = table.create(#LiveSave.Defaults().chestPity, Limits.SchemaMaxChestPity)
 		data.chestStock = table.create(#LiveSave.Defaults().chestStock, Limits.SchemaMaxChests)
 		data.shop = { day = Limits.SchemaMaxDay, bought = LiveSave.ShopBitsMax, album = LiveSave.AlbumBitsMax }
@@ -839,24 +898,32 @@ return function(test: TestKit.TestFn)
 		True(bytes < Limits.MaxEncodedBytes, "sous le seuil d'anomalie")
 		local gcSlack = #tostring(SummitRules.GcMax) - #tostring(gc)
 		True(bytes + gcSlack < BUDGET_BYTES, "gc au plafond du format : toujours sous le budget")
-		-- Contrats de la collection (2026-12-09) : déjà comptés ci-dessus : réglage des boules de neige
-		-- (`settings` au format 2, +1 entier) et 13 pages d'album (shop.album au plafond du FORMAT, 30 bits). PRÉVUS,
-		-- pas encore au schéma : objet à utiliser équipé (`gd`) et apparence de la motoneige (`sm`), identifiants de
-		-- longueur maximale : ajoutés à la mesure pour garder la marge (ECONOMIE_BOUTIQUE_V2 §16.6.2 : ≈ +50 octets).
-		local longestId = string.rep("x", Limits.CatalogIdMaxLength)
-		local plannedFields = #`,"gd":"{longestId}"` + #`,"sm":"{longestId}"`
+		-- Liste v6 (§17.12) : objet tenu et glisse équipés sont DANS `eq` (les anciens champs prévus `gd` et `sm` ne
+		-- sont plus nécessaires). Places 114 à 256 de l'ordre figé : bits `b` et `fr` (1 bit) et `st` (2 bits).
+		local places = #Catalog.Order
+		local function chars(bits: number): number
+			return math.ceil(bits / 6)
+		end
+		local catalogSlack = 2 * (chars(Limits.SchemaMaxCatalog) - chars(places))
+			+ (chars(2 * Limits.SchemaMaxCatalog) - chars(2 * places))
+		local collectionBytes = #HttpService:JSONEncode((encoded :: any).collection)
 		print(
-			`[SaveV8] Pire cas : {bytes} octets ; + champs prévus de la collection ({plannedFields}) = {bytes + plannedFields}`
-				.. ` / {BUDGET_BYTES}`
+			`[SaveV8] Pire cas : {bytes} octets ; collection v6 {collectionBytes} octets ; + places 114 à 256 `
+				.. `({catalogSlack}) = {bytes + catalogSlack} / {BUDGET_BYTES}`
 		)
 		True(
-			bytes + gcSlack + plannedFields < BUDGET_BYTES,
-			"champs prévus de la collection compris : toujours sous le budget"
+			bytes + gcSlack + catalogSlack < BUDGET_BYTES,
+			"ordre figé à 256 places compris : toujours sous le budget"
 		)
 		-- Le pire cas de jeu tient dans les plafonds du FORMAT : rien n'est écarté ni corrigé à la relecture.
 		local reread, err, dropped, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
 		Nil(err)
 		assert(reread, "profil attendu")
+		-- Collection v6 relue à l'identique.
+		SameDeep(reread.collection.diamonds, collection.diamonds, "diamants et numéros relus")
+		SameDeep(reread.collection.equip, collection.equip, "équipement relu")
+		SameDeep(reread.collection.bag, collection.bag, "sac relu")
+		SameDeep(reread.collection.stars, collection.stars, "étoiles relues")
 		Equal(dropped, 0)
 		local fixed = fieldsOf(corrections)
 		for _, field in Alpha.V8Fields do
@@ -1009,6 +1076,9 @@ return function(test: TestKit.TestFn)
 				.. `{rnBytes} octets ; budget {BUDGET_BYTES}, marge {BUDGET_BYTES - bytes18}`
 		)
 		True(bytes18 < BUDGET_BYTES, `pire cas v18 : {bytes18} octets < budget {BUDGET_BYTES}`)
+		-- Liste v6 : même pire cas v18 avec l'ordre figé à 256 places (DEC-065 : <= 24 576 octets).
+		print(`[SaveV8] Pire cas v18 + ordre figé à 256 places : {bytes18 + catalogSlack} octets / {BUDGET_BYTES}`)
+		True(bytes18 + catalogSlack < BUDGET_BYTES, "pire cas v18 avec 256 places de collection sous le budget")
 		True(bytes18 < Limits.MaxEncodedBytes, "pire cas v18 sous le seuil d'anomalie")
 	end)
 end

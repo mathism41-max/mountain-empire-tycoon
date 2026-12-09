@@ -265,7 +265,8 @@ return function(test: TestKit.TestFn)
 			items = {},
 			stored = { { kind = "Bench", paid = 1_500, gifted = false, variant = variant, colors = { 3, 0, 8 } } },
 		}, CABIN)
-		data.collection = { owned = { BenchCarved = true }, applied = rest, chests = 0, shards = 0, coopDay = 0 }
+		data.collection.owned = { BenchCarved = true }
+		data.collection.applied = rest
 		local loaded = reload(data)
 		local entry = loaded.chalet.stored[1]
 		assert(entry, "entrée du coffre attendue")

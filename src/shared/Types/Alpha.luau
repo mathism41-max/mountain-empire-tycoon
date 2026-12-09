@@ -149,12 +149,31 @@ export type AppliedVariant = { objectId: number, variant: string }
 -- Champ v8 `collection` (propriétaire prévu : ChestService). owned : identifiants possédés (ensemble). chests : coffres
 -- gagnés non ouverts. shards : éclats. coopDay : indice du jour (os.time() // 86 400) du dernier coffre de
 -- coopération (au plus 1 par jour, D1). Aucun achat (DEC-009).
+-- Liste v6 (DEC-097 points 21 et 22, ECONOMIE_BOUTIQUE_V2 §17.12) : champs ajoutés au MÊME champ `collection`, codés
+-- en bits sur l'ordre figé de Config/Catalog.Order par Utilities/CollectionSave (sous-clés b, o, st, fr, dm, bg, eq, ln,
+-- ky, kf, gb, bx, ee, cn). Propriétaires prévus : ChestService (owned, stars, frost, diamonds, shards), SerialService
+-- (numéros de série), BagService (bag, equip), services des objets secrets (lantern, key, friendWeek, globeNext),
+-- boussole et easter eggs (compass, eggs, notebook). Aucun n'écrit tant que Config/Features.Chests est éteint.
+export type KeyState = { week: number, summit: number, ice: number }
+export type CompassState = { week: number, bits: number }
 export type CollectionData = {
 	owned: { [string]: boolean },
 	applied: { AppliedVariant },
 	chests: number,
 	shards: number,
 	coopDay: number,
+	stars: { [string]: number }, -- étoiles des doublons 1..3 (absent = 0)
+	frost: { [string]: boolean }, -- version givrée débloquée
+	diamonds: { [string]: number }, -- diamant givré : numéro de série ; 0 = « n° en attente » (SerialService)
+	bag: { string }, -- sac : 5 places (la 5e avec le sac de guide), "" = vide ; objets à utiliser possédés
+	equip: { [string]: string }, -- Types/Chest.EquipSlotList -> identifiant possédé (compagnon, glisse, tenue…)
+	lantern: number, -- lanterne d'Émile : étape 0..3 (bits 0-1) + 4 gravures (bits 2-5)
+	key: KeyState, -- clé de glace : semaine du dernier remplissage, coffres qui attendent dans la Salle de glace
+	friendWeek: number, -- semaine du dernier coffre d'ami reçu (1 par semaine au plus)
+	globeNext: number, -- boule à neige : os.time() du serveur de la prochaine charge (0 = prête)
+	compass: CompassState, -- boussole des sommets : semaine, 3 bits des coffres cachés pris
+	eggs: number, -- 5 easter eggs (bits)
+	notebook: number, -- carnet de nature : 6 animaux photographiés (bits)
 }
 
 -- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->
@@ -310,11 +329,25 @@ export type EncodedChalet = {
 	r: { { number | string } },
 }
 export type EncodedCollection = {
-	o: { string }, -- identifiants possédés, triés
+	o: { string }, -- identifiants possédés HORS de l'ordre figé, triés (v8 : tous les identifiants ; migrés à la lecture)
 	a: { [string]: { number } }, -- variante -> identifiants des objets de la station qui la portent
 	c: number,
 	s: number,
 	k: number,
+	-- Liste v6 (Utilities/CollectionSave ; absents d'un profil d'avant la v6 : défauts) :
+	b: string?, -- possédés, 1 bit par place de l'ordre figé
+	st: string?,
+	fr: string?,
+	dm: string?,
+	bg: string?,
+	eq: string?,
+	ln: number?,
+	ky: { number }?,
+	kf: number?,
+	gb: number?,
+	bx: { number }?,
+	ee: number?,
+	cn: number?,
 }
 export type EncodedGuide = { f: number, b: number, v: number, l: number, p: number }
 export type EncodedSocial = { r: number, g: { [string]: number } }

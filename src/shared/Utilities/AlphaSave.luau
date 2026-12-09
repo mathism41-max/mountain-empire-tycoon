@@ -14,6 +14,7 @@
 --   relevé (« déjà récompensé », même logique que E5-01 pour les étoiles).
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
+local CollectionSave = require(script.Parent.CollectionSave)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local RenownRules = require(script.Parent.RenownRules)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -52,6 +53,30 @@ end
 
 -- ===== Défauts =====
 
+-- Collection vide (v8 + champs v6 de Utilities/CollectionSave).
+function AlphaSave.DefaultCollection(): Alpha.CollectionData
+	local v6 = CollectionSave.Defaults()
+	return {
+		owned = {},
+		applied = {},
+		chests = 0,
+		shards = 0,
+		coopDay = 0,
+		stars = v6.stars,
+		frost = v6.frost,
+		diamonds = v6.diamonds,
+		bag = v6.bag,
+		equip = v6.equip,
+		lantern = v6.lantern,
+		key = v6.key,
+		friendWeek = v6.friendWeek,
+		globeNext = v6.globeNext,
+		compass = v6.compass,
+		eggs = v6.eggs,
+		notebook = v6.notebook,
+	}
+end
+
 function AlphaSave.Defaults(): AlphaFields
 	return {
 		domain = { nightLightsPaid = 0, lastDawnPaid = 0 },
@@ -59,7 +84,7 @@ function AlphaSave.Defaults(): AlphaFields
 		away = { departedAt = 0, refCents = 0, roles = 0, wasOpen = false, teleport = false },
 		returnReward = { anchorAt = 0, unseen = 0 },
 		chalet = { ownedAt = 0, paid = 0, spawn = "Base", nextId = 1, items = {}, stored = {} },
-		collection = { owned = {}, applied = {}, chests = 0, shards = 0, coopDay = 0 },
+		collection = AlphaSave.DefaultCollection(),
 		discoveries = {},
 		guide = { flakes = 0, best = 0, nextVisitIn = 0, boostLeft = 0, boostPct = 0 },
 		social = { likesReceived = 0, likesGiven = {} },
@@ -193,16 +218,9 @@ end
 
 local function decodeCollection(raw: unknown, tally: Tally): Alpha.CollectionData
 	local r = asTable(raw, tally)
-	local owned: { [string]: boolean } = {}
-	local ownedCount = 0
-	for _, id in asList(r.o, tally) do
-		if AlphaSave.IsCatalogId(id) and not owned[id] and ownedCount < Limits.SchemaMaxCosmetics then
-			owned[id] = true
-			ownedCount += 1
-		else
-			tally.count += 1
-		end
-	end
+	-- Liste v6 : bits `b` sur l'ordre figé + liste `o` (hors ordre ; profil v8 : migration à la lecture).
+	local owned = CollectionSave.DecodeOwned(r, tally)
+	local v6 = CollectionSave.DecodeExtras(r, owned, tally)
 	-- Variantes appliquées, groupées par variante sur disque ({ [variante] = { objectId, ... } }) : variantes parcourues
 	-- dans l'ordre alphabétique (résultat déterministe), un objet au plus une fois, variante possédée seulement.
 	local applied: { Alpha.AppliedVariant } = {}
@@ -237,6 +255,18 @@ local function decodeCollection(raw: unknown, tally: Tally): Alpha.CollectionDat
 		chests = clampInt(r.c, 0, Limits.SchemaMaxChests, 0, tally),
 		shards = clampInt(r.s, 0, Limits.SchemaMaxShards, 0, tally),
 		coopDay = clampInt(r.k, 0, INT_MAX, 0, tally),
+		stars = v6.stars,
+		frost = v6.frost,
+		diamonds = v6.diamonds,
+		bag = v6.bag,
+		equip = v6.equip,
+		lantern = v6.lantern,
+		key = v6.key,
+		friendWeek = v6.friendWeek,
+		globeNext = v6.globeNext,
+		compass = v6.compass,
+		eggs = v6.eggs,
+		notebook = v6.notebook,
 	}
 end
 
@@ -446,11 +476,7 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 	for role, record in fields.staff do
 		staff[role] = if record.hired then record.grade else -record.grade
 	end
-	local owned: { string } = {}
-	for id in fields.collection.owned do
-		table.insert(owned, id)
-	end
-	table.sort(owned)
+	local compact = CollectionSave.Encode(fields.collection :: any)
 	local applied: { [string]: { number } } = {}
 	for _, entry in fields.collection.applied do
 		local group = applied[entry.variant]
@@ -503,11 +529,24 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 			r = stored,
 		},
 		collection = {
-			o = owned,
+			o = compact.o,
 			a = applied,
 			c = fields.collection.chests,
 			s = fields.collection.shards,
 			k = fields.collection.coopDay,
+			b = compact.b,
+			st = compact.st,
+			fr = compact.fr,
+			dm = compact.dm,
+			bg = compact.bg,
+			eq = compact.eq,
+			ln = compact.ln,
+			ky = compact.ky,
+			kf = compact.kf,
+			gb = compact.gb,
+			bx = compact.bx,
+			ee = compact.ee,
+			cn = compact.cn,
 		},
 		discoveries = table.clone(fields.discoveries),
 		guide = { f = guide.flakes, b = guide.best, v = guide.nextVisitIn, l = guide.boostLeft, p = guide.boostPct },

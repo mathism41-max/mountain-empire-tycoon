@@ -755,7 +755,7 @@ function SnowmobileService.SetRideStats(player: Player, value: RideStats?)
 	end
 end
 
--- Course chronométrée en cours pour ce joueur (futur RaceService) : égalité, et pas de motoneige pendant la course.
+-- Course chronométrée en cours pour ce joueur (Services/RaceService.BeginRun / EndRun) : égalité, et pas de motoneige pendant la course.
 function SnowmobileService.SetRacing(player: Player, value: boolean)
 	racing[player] = if value == true then true else nil
 	if value == true then

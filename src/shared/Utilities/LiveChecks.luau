@@ -8,6 +8,8 @@
 
 local AlphaSave = require(script.Parent.AlphaSave)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
+local Capabilities = require(script.Parent.Parent.Config.Capabilities)
+local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Features = require(script.Parent.Parent.Config.Features)
@@ -53,6 +55,155 @@ function LiveChecks.PityCount(config: any?): number
 		total += #spec.pity
 	end
 	return total
+end
+
+-- Nombre positif ou nul fini (champ numérique d'une capacité).
+local function isAmount(value: unknown, max: number): boolean
+	return value == nil or (typeof(value) == "number" and value == value and value >= 0 and value <= max)
+end
+
+local RIDE_RANK_MIN = 2 -- la glisse commence en Rare (luge)
+local DIVINE_RANK = 6
+local EPIC_RANK = 3
+local LIMITED_TIER_MIN = 2 -- Limited et objets secrets : au niveau Légendaire au moins
+local MAX_CAPABILITY_AMOUNT = 86_400
+local TELEPORT_KINDS: { [string]: boolean } =
+	table.freeze({ Teleport = true, SpireTeleport = true, GatherTeleport = true, SpawnPoint = true })
+local TELEPORT_COOLDOWN_MIN = 120 -- §17.4 : recharge >= 2 min pour les déplacements
+
+-- Une fiche du catalogue (objet de coffre, Limited ou secret) : problèmes ajoutés à `problems`.
+local function checkItem(entry: any, secret: boolean, problems: { string })
+	local label = tostring(entry.id)
+	local rank = RANK[entry.rarity]
+	if rank == nil or not Chest.Categories[entry.category] then
+		table.insert(problems, `{label} : rareté ou catégorie inconnue`)
+		return
+	end
+	-- Emplacement : obligatoire et du bon type pour les objets posés, absent sinon (MODELES_STATION annexe A).
+	local placedItem = Chest.PlacedCategories[entry.category] == true
+	if placedItem then
+		local ranks = Chest.SlotRanks[entry.slot]
+		if ranks == nil then
+			table.insert(problems, `{label} : type d'emplacement inconnu ({tostring(entry.slot)})`)
+		elseif rank < ranks[1] or rank > ranks[2] then
+			table.insert(problems, `{label} : emplacement {entry.slot} interdit à la rareté {entry.rarity}`)
+		end
+		if entry.category == "Monument" and entry.slot ~= "Monument" then
+			table.insert(problems, `{label} : un monument se pose sur un emplacement Monument`)
+		end
+	elseif entry.slot ~= nil then
+		table.insert(problems, `{label} : emplacement sur un objet non posé`)
+	end
+	-- Objet du sac / objet porté.
+	if entry.category == "Gadget" then
+		if not Chest.UseKinds[entry.use] or entry.equip ~= nil then
+			table.insert(problems, `{label} : objet à utiliser sans usage (Instant ou Hold)`)
+		end
+	elseif placedItem then
+		if entry.use ~= nil or entry.equip ~= nil then
+			table.insert(problems, `{label} : objet posé avec usage ou équipement`)
+		end
+	elseif entry.use ~= nil or not Chest.EquipFamilies[entry.equip] then
+		table.insert(problems, `{label} : équipement inconnu ({tostring(entry.equip)})`)
+	end
+	-- Capacité (DEC-097 point 20) : palier = rang - 2 d'Épique à Divine ; Limited et secrets >= 2 ; Commun et Rare :
+	-- aucune, sauf les exceptions du point 15 au palier 0.
+	local capability = entry.capability
+	local inChests = SPEC[entry.rarity].inChests and not secret
+	if capability == nil then
+		if rank >= EPIC_RANK or not inChests then
+			table.insert(problems, `{label} : capacité obligatoire (point 20)`)
+		end
+		return
+	end
+	if not Chest.Capabilities[capability.kind] or not isInt(capability.tier, 0, 4) then
+		table.insert(problems, `{label} : capacité inconnue ou palier invalide`)
+		return
+	end
+	if not inChests then
+		if capability.tier < LIMITED_TIER_MIN then
+			table.insert(problems, `{label} : palier {capability.tier} sous Légendaire (Limited ou secret)`)
+		end
+	elseif rank >= EPIC_RANK then
+		if capability.tier ~= rank - 2 then
+			table.insert(problems, `{label} : palier {capability.tier} au lieu de {rank - 2} (point 20)`)
+		end
+	elseif capability.tier ~= 0 or not Chest.Tier0Kinds[capability.kind] then
+		table.insert(problems, `{label} : Commun ou Rare avec capacité hors des exceptions du point 15`)
+	end
+	for _, field in { "speedPct", "effectPct", "range", "cooldown", "duration", "count" } do
+		if not isAmount(capability[field], MAX_CAPABILITY_AMOUNT) then
+			table.insert(problems, `{label} : capacité, {field} invalide`)
+		end
+	end
+	if capability.perks ~= nil then
+		if typeof(capability.perks) ~= "table" or entry.category ~= "Ride" then
+			table.insert(problems, `{label} : perks réservés à la glisse`)
+		end
+	end
+	-- Glisse : l'échelle validée exacte (point 15), sans dépasser le plafond hors course.
+	if capability.kind == "RideSpeed" then
+		local want = Capabilities.RideSpeedPct[entry.rarity]
+		if entry.category ~= "Ride" or rank < RIDE_RANK_MIN or rank > DIVINE_RANK or capability.speedPct ~= want then
+			table.insert(problems, `{label} : vitesse de glisse hors de l'échelle du point 15`)
+		end
+	elseif capability.speedPct ~= nil and capability.speedPct > Capabilities.RideCapPct then
+		table.insert(problems, `{label} : bonus de vitesse au-dessus du plafond`)
+	end
+	if TELEPORT_KINDS[capability.kind] and (capability.cooldown or 0) < TELEPORT_COOLDOWN_MIN then
+		table.insert(problems, `{label} : déplacement sans recharge de 2 min au moins`)
+	end
+end
+
+-- Catalogue v6 (Config/Catalog, ECONOMIE_BOUTIQUE_V2 §17) : identifiants valides et uniques, nombres par rareté de
+-- ItemsPerRarity, emplacements, équipements, usages et capacités (point 20), 3 objets secrets hors des raretés tirées,
+-- ordre figé de la sauvegarde complet, sans doublon, dans le format (Limits.SchemaMaxCatalog).
+function LiveChecks.Catalog(config: any?, catalog: any?): { string }
+	local c = config or EconomyShop
+	local k = catalog or Catalog
+	local problems: { string } = {}
+	local seenIds: { [string]: boolean } = {}
+	local counts: { [string]: number } = {}
+	local function visit(entry: any, secret: boolean)
+		if not AlphaSave.IsCatalogId(entry.id) or seenIds[entry.id] then
+			table.insert(problems, `Items : objet invalide ou en double ({tostring(entry.id)})`)
+			return
+		end
+		seenIds[entry.id] = true
+		if k.Index[entry.id] == nil then
+			table.insert(problems, `{entry.id} : absent de l'ordre figé (Config/Catalog.Order)`)
+		end
+		if not secret and RANK[entry.rarity] ~= nil then
+			counts[entry.rarity] = (counts[entry.rarity] or 0) + 1
+		end
+		checkItem(entry, secret, problems)
+	end
+	for _, entry in c.Items do
+		visit(entry, false)
+	end
+	for _, entry in k.Secrets do
+		visit(entry, true)
+	end
+	if #k.Secrets ~= 3 then
+		table.insert(problems, `Secrets : {#k.Secrets} objets au lieu de 3 (§17.9)`)
+	end
+	for _, rarity in Alpha.RarityList do
+		local want = c.ItemsPerRarity[rarity] or 0
+		if (counts[rarity] or 0) ~= want then
+			table.insert(problems, `Items : {counts[rarity] or 0} objets {rarity} au lieu de {want} (ItemsPerRarity)`)
+		end
+	end
+	local orderSeen: { [string]: boolean } = {}
+	for position, id in k.Order do
+		if not AlphaSave.IsCatalogId(id) or orderSeen[id] or k.Index[id] ~= position then
+			table.insert(problems, `Order : identifiant invalide ou en double ({tostring(id)})`)
+		end
+		orderSeen[id] = true
+	end
+	if #k.Order > Limits.SchemaMaxCatalog then
+		table.insert(problems, `Order : {#k.Order} places, format limité à {Limits.SchemaMaxCatalog}`)
+	end
+	return problems
 end
 
 -- Coffres : un genre par entrée dans l'ordre ChestKindList, prix entiers > 0, chances entières à 10 000, pitié
@@ -124,23 +275,44 @@ function LiveChecks.Chests(config: any?): { string }
 		table.insert(problems, "Pitié : trop de compteurs pour le format")
 	end
 	local items: { [string]: number } = {}
-	local seenIds: { [string]: boolean } = {}
 	for _, item in c.Items do
-		if
-			not AlphaSave.IsCatalogId(item.id)
-			or seenIds[item.id]
-			or RANK[item.rarity] == nil
-			or not Chest.Categories[item.category]
-			or typeof(item.base) ~= "string"
-		then
-			table.insert(problems, `Items : objet invalide ou en double ({tostring(item.id)})`)
-		else
-			seenIds[item.id] = true
+		if RANK[item.rarity] ~= nil then
 			items[item.rarity] = (items[item.rarity] or 0) + 1
 		end
 	end
-	if #c.Items > Limits.SchemaMaxCosmetics then
-		table.insert(problems, `Items : {#c.Items} objets, format limité à {Limits.SchemaMaxCosmetics}`)
+	for _, problem in LiveChecks.Catalog(c) do
+		table.insert(problems, problem)
+	end
+	-- Surprises (§17.6, §17.7) : « 1 sur N » entiers, étoiles sur 2 bits (sauvegarde), coffre de glace Légendaire ou mieux.
+	local surprises = c.Surprises
+	if
+		surprises == nil
+		or not isInt(surprises.FrostOneIn, 2, 1_000_000)
+		or not isInt(surprises.FrostGlobeOneIn, 2, surprises.FrostOneIn)
+		or not isInt(surprises.DiamondOneIn, 2, 1_000_000)
+		or RANK[surprises.DiamondMinRarity] == nil
+		or not isInt(surprises.DiamondOwnedShards, 1, Limits.SchemaMaxShards)
+		or not isInt(surprises.StarMax, 1, 3)
+	then
+		table.insert(problems, "Surprises : valeurs invalides (givré, diamant, étoiles)")
+	else
+		for _, kind in Chest.ChestKindList do
+			if not isInt(surprises.SecretOneIn[kind], 2, 10_000_000) then
+				table.insert(problems, `Surprises.SecretOneIn.{kind} invalide`)
+			end
+		end
+	end
+	local iceTotal = 0
+	for rarity, odds in c.IceChestOdds or {} do
+		local r = RANK[rarity]
+		if r == nil or r < RANK.Legendary or not SPEC[rarity].inChests or not isInt(odds, 0, Chest.OddsTotal) then
+			table.insert(problems, `IceChestOdds : {tostring(rarity)} invalide (Légendaire ou mieux)`)
+		else
+			iceTotal += odds
+		end
+	end
+	if iceTotal <= 0 then
+		table.insert(problems, "IceChestOdds : vide")
 	end
 	for _, rarity in Alpha.RarityList do
 		if drawable[rarity] and (items[rarity] or 0) == 0 then

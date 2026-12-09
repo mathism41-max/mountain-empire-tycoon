@@ -246,6 +246,11 @@ local PlayerAttributes = table.freeze({
 	SnowmobileReady = "SnowmobileReady", -- boolean : « Prendre la motoneige » possible (drapeau allumé ET débloquée)
 	SnowmobileState = "SnowmobileState", -- string : "" (à pied) | "Driving" | "Passenger" (Types/Ride.RideState)
 	SnowmobileSpeed = "SnowmobileSpeed", -- number : vitesse du serveur (studs/s, entier, signée) pendant la conduite
+	-- Sac (collection v6, Services/BagService ; lecture : Controllers/BagController -> UI/GadgetBag). Lecture seule.
+	BagOn = "BagOn", -- boolean : le sac est proposé (Config/Features.Bag allumé ET profil chargé)
+	BagSlots = "BagSlots", -- string : identifiants des 5 places séparés par « , » ("" = place vide)
+	BagSize = "BagSize", -- number : 4, ou 5 avec le sac de guide équipé (Utilities/CollectionSave.BagSize)
+	BagInHand = "BagInHand", -- number : place tenue en main (objet « Hold »), 0 = rien
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -524,6 +529,9 @@ export type ActionKind =
 	| "SnowmobileStart"
 	| "SnowmobileBoard"
 	| "SnowmobileExit"
+	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
+	| "BagUse"
+	| "BagAssign"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {

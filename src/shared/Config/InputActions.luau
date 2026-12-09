@@ -88,6 +88,15 @@
 --   SnowmobileController seulement pendant une balade : SnowmobileThrottle (R2 ; Z / flèche haut), SnowmobileBrake
 --   (L2 ; S / flèche bas : freine puis recule), SnowmobileSteer (stick gauche ; Q / D, flèches gauche / droite),
 --   SnowmobileExit (Rond ; X ou Retour arrière). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*).
+-- Collection v6, point 6 (sac, docs/ui/SAC_ET_REVELATION.md §1, mode Hold de UI/GadgetBagRules ; Controllers/
+-- BagController ; inactif tant que Config/Features.Bag est éteint : l'attribut BagOn reste absent) :
+-- - Contexte BagHold (priorité 1 100, sans Sink, inactif au départ ; activé par BagController quand le sac est proposé
+--   en exploration) : BagModifier = L2 maintenu (libre en exploration ; la motoneige est sur Rond).
+-- - Contexte Bag (priorité 1 700 : au-dessus d'Interact, sous Build ; Sink ; inactif au départ) : BagSlot1..4 = croix
+--   haut, droite, bas, gauche ; BagSlot5 = R2 ; clavier 1 à 5. Activé par BagController seulement pendant que L2 est
+--   maintenu (manette : la croix seule garde Ma station, Paramètres, Quêtes et Cadeaux) ou quand l'appareil n'est pas
+--   une manette (clavier 1 à 5 directs). Les noms d'action sont uniques : une seule liaison par contexte pour 1..5.
+--   Tactile : toucher la place (UI/GadgetBag). En construction, Build (Sink) garde L2 et R2 : pas de sac.
 
 export type ContextName =
 	"Explore"
@@ -100,6 +109,8 @@ export type ContextName =
 	| "Snowmobile"
 	| "Debug"
 	| "Admin"
+	| "BagHold"
+	| "Bag"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -146,6 +157,12 @@ export type ActionName =
 	| "SnowmobileBrake"
 	| "SnowmobileSteer"
 	| "SnowmobileExit"
+	| "BagModifier"
+	| "BagSlot1"
+	| "BagSlot2"
+	| "BagSlot3"
+	| "BagSlot4"
+	| "BagSlot5"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -292,6 +309,74 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
 						{ device = "KeyboardMouse", key = "F6" },
+					},
+				},
+			},
+		},
+		{
+			-- Collection v6, point 6 : L2 maintenu = sac déplié (BagController), exploration seulement.
+			name = "BagHold",
+			priority = 1100,
+			sink = false,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "BagModifier",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL2" },
+					},
+				},
+			},
+		},
+		{
+			-- Collection v6, point 6 : places du sac (BagController -> UI/GadgetBag.UseSlot). Sink : L2 + croix n'ouvre
+			-- pas aussi Ma station, les Paramètres, les Quêtes ou les Cadeaux.
+			name = "Bag",
+			priority = 1700,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "BagSlot1",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadUp" },
+						{ device = "KeyboardMouse", key = "One" },
+					},
+				},
+				{
+					name = "BagSlot2",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadRight" },
+						{ device = "KeyboardMouse", key = "Two" },
+					},
+				},
+				{
+					name = "BagSlot3",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadDown" },
+						{ device = "KeyboardMouse", key = "Three" },
+					},
+				},
+				{
+					name = "BagSlot4",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadLeft" },
+						{ device = "KeyboardMouse", key = "Four" },
+					},
+				},
+				{
+					name = "BagSlot5",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR2" }, -- 5e place (sac de guide équipé)
+						{ device = "KeyboardMouse", key = "Five" },
 					},
 				},
 			},

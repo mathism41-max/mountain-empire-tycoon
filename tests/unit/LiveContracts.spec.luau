@@ -66,14 +66,10 @@ local function thaw(value: any): any
 	return copy
 end
 
--- Config de la boutique V2 rendue utilisable : non provisoire, un objet par rareté.
+-- Config de la boutique V2 rendue utilisable : non provisoire, catalogue v6 réel (Config/Catalog).
 local function validShop(): any
 	local c = thaw(EconomyShop)
 	c.Provisional = false
-	c.Items = {}
-	for _, spec in Rarities.List do
-		table.insert(c.Items, { id = `Item_{spec.id}`, rarity = spec.id, category = "Decor", base = "Bench" })
-	end
 	return c
 end
 
@@ -121,7 +117,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Coffres =====
 
 	test(
-		"coffres : 4 genres, chances entières à 10 000, pitié ordonnée ; seul manque le catalogue (Art)",
+		"coffres : 4 genres, chances entières à 10 000, pitié ordonnée ; catalogue v6 complet (seul Provisional reste)",
 		function()
 			Equal(#EconomyShop.Chests, #Chest.ChestKindList)
 			for index, spec in EconomyShop.Chests do
@@ -134,10 +130,7 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(LiveChecks.PityCount(), 7, "7 compteurs de pitié (§2.4)")
 			for _, problem in LiveChecks.Chests() do
-				True(
-					problem == "Provisional" or string.find(problem, "aucun objet", 1, true) ~= nil,
-					`problème inattendu : {problem}`
-				)
+				Equal(problem, "Provisional", "seul problème restant")
 			end
 			Equal(#LiveChecks.Chests(validShop()), 0, "catalogue fourni : aucun problème")
 		end
@@ -150,7 +143,13 @@ return function(test: TestKit.TestFn)
 			badTotal.Chests[1].odds.Common -= 1
 			True(#LiveChecks.Chests(badTotal) > 0, "total 9 999")
 			local empty = validShop()
-			table.remove(empty.Items, 3) -- plus d'objet Épique
+			local kept = {}
+			for _, entry in empty.Items do
+				if entry.rarity ~= "Epic" then
+					table.insert(kept, entry)
+				end
+			end
+			empty.Items = kept -- plus d'objet Épique
 			True(#LiveChecks.Chests(empty) > 0, "Épique tirable sans objet")
 			local order = validShop()
 			order.Chests[2].pity = { { floor = "Legendary", nth = 10 }, { floor = "Epic", nth = 40 } }

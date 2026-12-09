@@ -6,11 +6,12 @@
 -- (7 raretés de Config/Rarities ; coffre de l'aurore = "Glow").
 -- Remplace Config/EconomyAlpha.Chests (4 raretés de l'alpha, jamais branché ; retiré au lot G3 avec AlphaSocle.spec).
 -- CONTRAT : aucun service ne lit ce module tant que les drapeaux Config/Features sont éteints. Utilities/LiveChecks
--- refuse de les allumer tant que le catalogue `Items` (96 objets de coffre + 4 Limited, DEC-096, fourni par l'Art) est vide ou
--- incohérent.
+-- refuse de les allumer tant que le catalogue `Items` (liste v6 : 106 objets de coffre + 4 Limited, Config/Catalog,
+-- DEC-097 points 21 et 22) est incohérent.
 -- Montants en CENTIMES entiers ; minutes de revenu de référence en nombres (0,5 autorisé). Gelée.
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
+local Catalog = require(script.Parent.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local Legend = require(script.Parent.Parent.Types.Legend)
 local Quest = require(script.Parent.Parent.Types.Quest)
@@ -23,9 +24,23 @@ export type RewardSpec = { refMinutes: number, chest: ChestKind? }
 
 export type EconomyShopConfig = {
 	Provisional: boolean,
-	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§2.1 : 96 objets de coffre + Limited, DEC-096)
-	Items: { Chest.CatalogItem }, -- catalogue réel (Art) ; vide : coffres et boutique refusés par LiveChecks
+	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§17.2 : 106 objets de coffre + 4 Limited, liste v6)
+	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v6) ; vérifié par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
+	-- Surprises de chaque ouverture (§17.6, liste v6, DEC-097 point 22) : « 1 sur N », entiers (tirage exact,
+	-- affichage = même table, Utilities/ChestRules.Odds).
+	Surprises: {
+		FrostOneIn: number, -- givré : 1 sur 50 (2 %), toutes raretés, tous coffres
+		FrostGlobeOneIn: number, -- pendant la neige de la boule à neige du propriétaire : 1 sur 25 (4 %)
+		DiamondOneIn: number, -- diamant givré : 1 sur 1 000 des objets de rang >= DiamondMinRarity
+		DiamondMinRarity: CosmeticRarity,
+		DiamondOwnedShards: number, -- diamant déjà possédé sur cet objet : éclats à la place (jamais « rien »)
+		SecretOneIn: { [ChestKind]: number }, -- objet secret par ouverture (même chance par minute de revenu payée)
+		StarMax: number, -- étoiles des doublons (§17.7) ; au-delà, les éclats seulement
+	},
+	-- Coffre de glace (clé de glace, variante B, DEC-097 point 22) : Légendaire ou mieux, chances relatives de l'aurore ;
+	-- ne touche aucune pitié, sans objet secret.
+	IceChestOdds: Chest.ChestOdds,
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
 	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
 	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
@@ -109,15 +124,15 @@ local EconomyShop: EconomyShopConfig = {
 	-- §4.3) ; (2) mettre à jour tests/unit/LiveContracts.spec (il attend « Provisional » pour chaque système).
 	Provisional = true,
 	ItemsPerRarity = table.freeze({
-		Common = 30, -- §2.1 (DEC-096) : 96 objets de coffre = 16 par catégorie (6 catégories) ; avant 54
+		Common = 30, -- §17.2 (liste v6, DEC-097 point 22) : 106 objets de coffre ; avant 30/24/18/12/8/4 (DEC-096)
 		Rare = 24,
 		Epic = 18,
-		Legendary = 12,
-		Mythic = 8,
-		Divine = 4,
+		Legendary = 16,
+		Mythic = 12,
+		Divine = 6,
 		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (1re année) ; hors coffres et hors vitrine
 	}),
-	Items = table.freeze({}), -- à remplir avec l'Art (lot G2/G3) : chaque objet est l'apparence d'un objet gratuit
+	Items = Catalog.Items, -- liste v6 (§17.4) ; ordre figé de la sauvegarde : Config/Catalog.Order
 	-- §2.2 à §2.4 : prix, mise en vente, chances sur 10 000, pitié (« garanti au plus tard au N-ième coffre »).
 	Chests = table.freeze({
 		chest(
@@ -153,6 +168,17 @@ local EconomyShop: EconomyShopConfig = {
 			{ { floor = "Mythic", nth = 10 }, { floor = "Divine", nth = 30 } }
 		),
 	}),
+	-- §17.6 et §17.7 (liste v6, DEC-097 point 22 ; simulation economy_chest_v6_sim.py V6, V7).
+	Surprises = table.freeze({
+		FrostOneIn = 50,
+		FrostGlobeOneIn = 25,
+		DiamondOneIn = 1_000,
+		DiamondMinRarity = "Legendary",
+		DiamondOwnedShards = 1_000,
+		SecretOneIn = table.freeze({ Pine = 13_000, Alpine = 9_300, Summit = 5_100, Glow = 3_600 }),
+		StarMax = 3,
+	}),
+	IceChestOdds = table.freeze({ Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({
@@ -197,19 +223,19 @@ local EconomyShop: EconomyShopConfig = {
 			Legendary = 2_000_000,
 			Mythic = 5_000_000,
 		}),
-		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche et le mercredi (DEC-096, §3.1)
+		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € les jours de MythicOfferWeekdays (§3.1)
 		OfferRarity = "Legendary",
 		SundayOfferRarity = "Mythic",
-		MythicOfferWeekdays = table.freeze({ 0, 3 }), -- dimanche et mercredi (UTC), DEC-096
+		-- §17.13 (liste v6, DEC-097 point 22) : dimanche, mercredi et samedi (UTC) ; 12 Mythiques reviennent en 28 jours.
+		MythicOfferWeekdays = table.freeze({ 0, 3, 6 }),
 		RotationMaxDays = 28,
 		OpensWith = "Pine",
 	}),
-	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis 6 pages de catégorie ; JAMAIS d'argent.
-	-- AUCUNE page Limited (un événement manqué ne doit bloquer aucune récompense) ; les pages de catégorie ne comptent que
-	-- les objets de coffre. Indice SAUVEGARDÉ (bit) : liste figée au lancement, ordre de Types/Shop.AlbumOrder.
-	-- Liste v5 (DEC-097 point 11, forme seulement, Lead) : la 10e page « Skis » devient « Glisse » ("Ride"), même bit.
-	-- La 13e page « Objets à utiliser » ("Gadget") s'ajoutera À LA FIN quand l'économie aura fixé et simulé sa
-	-- récompense (economy_shop_v2_sim.py, ALBUM_CATEGORIES = 7, contrôle K1).
+	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis une page par catégorie (Types/Chest.CategoryList) ;
+	-- JAMAIS d'argent. AUCUNE page Limited (un événement manqué ne doit bloquer aucune récompense) ; les pages de catégorie
+	-- ne comptent que les objets de coffre. Indice SAUVEGARDÉ (bit) : ordre de Types/Shop.AlbumOrder.
+	-- Liste v6 (§17.13, DEC-097 point 22) : 6 pages de rareté + 11 pages de catégorie = 17 pages. Récompense des pages
+	-- de catégorie : 1 coffre du sommet, comme les 6 du lot G1 (simulation v6 : album non compté, prudent).
 	Album = table.freeze({
 		page("Common", nil, { Summit = 1 }, 0, false),
 		page("Rare", nil, { Summit = 2 }, 0, false),
@@ -222,7 +248,12 @@ local EconomyShop: EconomyShopConfig = {
 		page(nil, "Outfit", { Summit = 1 }, 0, false),
 		page(nil, "Ride", { Summit = 1 }, 0, false), -- « Glisse » (ancienne page « Skis », bit 9 inchangé)
 		page(nil, "Effect", { Summit = 1 }, 0, false),
-		page(nil, "Sign", { Summit = 1 }, 0, false),
+		page(nil, "Companion", { Summit = 1 }, 0, false), -- bit 11 (ancienne page « Enseignes », jamais récupérée)
+		page(nil, "Gadget", { Summit = 1 }, 0, false),
+		page(nil, "Monument", { Summit = 1 }, 0, false),
+		page(nil, "Emote", { Summit = 1 }, 0, false),
+		page(nil, "Title", { Summit = 1 }, 0, false),
+		page(nil, "Trinket", { Summit = 1 }, 0, false),
 	}),
 	-- §4.1 : quêtes du jour SANS argent (DEC-090) ; quêtes de la semaine 2 / 3 / 5 min de revenu de référence.
 	Quests = table.freeze({
@@ -234,8 +265,9 @@ local EconomyShop: EconomyShopConfig = {
 			}),
 			Weekly = table.freeze({
 				Easy = reward(2, 0.30, 0, "Pine"),
-				Medium = reward(3, 0.50, 0, "Alpine"),
-				Hard = reward(5, 0.80, 0, "Summit"),
+				-- §17.2 (liste v6, DEC-097 point 22) : Moyenne -> coffre du sommet, Difficile -> coffre de l'aurore.
+				Medium = reward(3, 0.50, 0, "Summit"),
+				Hard = reward(5, 0.80, 0, "Glow"),
 			}),
 		}),
 		RefFloorCents = 2_000,

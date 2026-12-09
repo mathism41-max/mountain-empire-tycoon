@@ -103,6 +103,9 @@ export type RemoteName =
 	| "SnowmobileDrive"
 	| "SnowmobileExit"
 	| "SnowmobileBoard"
+	| "BagUse"
+	| "BagAssign"
+	| "ServerAnnounce"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -815,6 +818,37 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : monter derrière un ami sur sa motoneige (capacité Passager)",
 	},
+	-- ===== Sac et annonces (collection v6, point 6 ; Services/BagService, Utilities/BagRules ; ÉTEINT tant que
+	-- Config/Features.Bag = false : réponse ActionResult "Unavailable", rien d'autre) =====
+	-- Client -> serveur : (slot: entier 1..5) « j'utilise la place n » (schéma : BagRules.IsUseRequest). INTENTION
+	-- seulement. Le serveur vérifie : drapeau, profil chargé, place dans la taille du sac (4, 5 avec le sac de guide),
+	-- objet POSSÉDÉ dans cette place, pas en course (RaceService), cadence (BagRules.UseGap par joueur). Objet « Hold » :
+	-- pris en main / rangé (lanceurs : SnowballService.SetEquipped) ; « Instant » : effet du service de l'objet (aucun
+	-- n'est branché : "Unavailable"). Réponse : ActionResult. Aucun effet sur l'argent, l'XP ni la réputation.
+	BagUse = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : utiliser l'objet d'une place du sac (intention)",
+	},
+	-- Client -> serveur : (itemId: identifiant du catalogue ou "" pour vider, slot: entier 1..5) « je range cet objet
+	-- dans cette place » (BagRules.IsAssignRequest). Le serveur vérifie : drapeau, profil chargé, place dans la taille du
+	-- sac, objet possédé de la catégorie Gadget (objets secrets compris). Déjà dans une autre place : échange. Réponse :
+	-- ActionResult. Rien n'est perdu : l'ancien objet reste dans la Collection.
+	BagAssign = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : ranger un objet de la Collection dans une place du sac",
+	},
+	-- Serveur -> tous les clients : Types/Chest.ServerAnnounce { kind, playerName, userId, itemId?, serial? } (diamant
+	-- givré, neige dorée). Cadence limitée par le SERVEUR (BagRules.AnnounceGap : une annonce par minute et par serveur,
+	-- les suivantes sont oubliées) ; le client applique en plus UI/ServerBannerRules. Affichage seulement.
+	ServerAnnounce = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : annonce sur le serveur (diamant givré, neige dorée), affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -898,6 +932,9 @@ local NAMES = table.freeze({
 	SnowmobileDrive = "SnowmobileDrive" :: RemoteName,
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
+	BagUse = "BagUse" :: RemoteName,
+	BagAssign = "BagAssign" :: RemoteName,
+	ServerAnnounce = "ServerAnnounce" :: RemoteName,
 })
 
 for name in NAMES do
