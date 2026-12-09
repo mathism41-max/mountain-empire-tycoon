@@ -47,9 +47,9 @@ Contrôles :
  F1. Points fixes de l'histoire (CARNET_PLANS_EMILE §4, accepté par le Studio Director le 2026-12-09) : la ligne des
      empreintes géantes du chapitre 2, les 6 pierres du flocon du chapitre 5 et le vieux garage des dameuses du
      chapitre 7 sont dans la liste des points fixes (8 entrées) ; aucun emplacement de bâtiment de la Config
-     (ValleyTemplate, emprise tournée) à moins de FIXED_MARGIN_M d'un point dont la position est connue. Les points
-     sans position (pierres 1, 2, 5, 6, garage) sont affichés « à poser » (Lead et Art) ; les emplacements de décor
-     et les pistes seront contrôlés par le Lead quand Config/StationModels les aura.
+     (ValleyTemplate, emprise tournée) à moins de FIXED_MARGIN_M d'un point fixe (positions relues par la narration,
+     commit bceef38 ; pierre 4 = Config/Summit.Cairn, lue dans la Config) ; les emplacements de décor et les pistes
+     seront contrôlés par le Lead quand Config/StationModels les aura.
  S1. Sauvegarde : pire cas du nouveau champ (modèle, déblocages annoncés, décor par type) + pire cas actuel estimé
      <= 24 576 octets (DEC-065).
 """
@@ -385,18 +385,21 @@ def choose(lists: dict, model_slots: dict, slot_id: str, obj) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Points fixes de l'histoire (§2.3 ; CARNET_PLANS_EMILE §4). (nom, forme, points en mètres ou None si la position
-# reste à poser par le Lead et l'Art). Forme : "segment" (a, b) ou "point" (a,).
+# Points fixes de l'histoire (§2.3 ; CARNET_PLANS_EMILE §4 ; positions relues par la narration, commit bceef38).
+# (nom, forme, points en mètres). Forme : "segment" (a, b), "point" (a,) ou "rect" ((x0, z0), (x1, z1)).
 FIXED_MARGIN_M = 5.0
+SUMMIT = read("Summit.luau")
+_cairn = re.search(r"\bCairn = Vector2\.new\((-?[\d.]+), (-?[\d.]+)\)", SUMMIT)
+CAIRN = (float(_cairn.group(1)), float(_cairn.group(2)))  # pierre d'Émile = pierre 4 du flocon (Config/Summit.Cairn)
 STORY_FIXED = [
     ("Empreintes géantes (chapitre 2)", "segment", ((-170.0, 150.0), (-150.0, 230.0))),
-    ("Pierre du flocon 1 (lisière, ≈ 30 m de la cabane)", "point", None),
-    ("Pierre du flocon 2 (gare du bas du télésiège d'Émile, x ≈ −125)", "point", None),
-    ("Pierre du flocon 3 (gare du haut)", "point", ((-125.0, 330.0),)),
-    ("Pierre du flocon 4 (pierre d'Émile, replat du sommet)", "point", ((0.0, 505.0),)),
-    ("Pierre du flocon 5 (crête du cirque)", "point", None),
-    ("Pierre du flocon 6 (rocher fendu, bord du massif commun)", "point", None),
-    ("Vieux garage des dameuses (chapitre 7, forêt du 2e couloir)", "point", None),
+    ("Pierre du flocon 1 (lisière)", "point", ((-178.0, 120.0),)),
+    ("Pierre du flocon 2 (gare du bas du télésiège d'Émile)", "point", ((-143.0, -6.0),)),
+    ("Pierre du flocon 3 (gare du haut)", "point", ((-160.0, 327.0),)),
+    ("Pierre du flocon 4 (pierre d'Émile, Config/Summit.Cairn)", "point", (CAIRN,)),
+    ("Pierre du flocon 5 (crête du cirque)", "point", ((15.0, 575.0),)),
+    ("Pierre du flocon 6 (rocher fendu, bord du massif commun)", "point", ((-40.0, 650.0),)),
+    ("Vieux garage des dameuses (chapitre 7)", "rect", ((-187.0, 39.0), (-173.0, 51.0))),
 ]
 
 
@@ -416,6 +419,12 @@ def dist_point_rect(px, pz, r):
 
 
 def dist_fixed_rect(shape, pts, r):
+    if shape == "rect":
+        (ax0, az0), (ax1, az1) = pts
+        x0, x1, z0, z1 = r
+        dx = max(x0 - ax1, 0.0, ax0 - x1)
+        dz = max(z0 - az1, 0.0, az0 - z1)
+        return (dx * dx + dz * dz) ** 0.5
     if shape == "point":
         return dist_point_rect(pts[0][0], pts[0][1], r)
     (ax, az), (bx, bz) = pts
@@ -681,9 +690,8 @@ def main() -> int:
         f"emplacement de bâtiment à moins de {FIXED_MARGIN_M:g} m des {len(known)} positions connues "
         f"(le plus proche : {closest[1]} à {closest[0]:.1f} m de « {closest[2]} »)",
         len(STORY_FIXED) == 8 and names.count("Pierre du flocon") == 6 and "Empreintes" in names
-        and "garage" in names and len(SPOT_GEOM) == len(EMPLACEMENTS) and not near, "; ".join(near))
-    print("       à poser par le Lead et l'Art (puis à ajouter à F1) : "
-          + ", ".join(n for n, _sh, pts in STORY_FIXED if not pts))
+        and "garage" in names and len(known) == len(STORY_FIXED) and CAIRN == (0.0, 514.0)
+        and len(SPOT_GEOM) == len(EMPLACEMENTS) and not near, "; ".join(near))
 
     # S1 sauvegarde
     max_per_type = {t: max(cumulative(cs, 8).get(t, 0) for cs in all_counts.values()) for t in TYPES}
