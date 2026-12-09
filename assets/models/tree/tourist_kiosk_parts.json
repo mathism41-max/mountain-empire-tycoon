@@ -1,0 +1,49 @@
+{
+ "name": "MET_Tree_TouristKiosk",
+ "triangles": 918,
+ "parts": {
+  "MET_Tree_TouristKiosk_Anchor": 8,
+  "MET_Tree_TouristKiosk_Brass": 20,
+  "MET_Tree_TouristKiosk_Flag_Fabric": 12,
+  "MET_Tree_TouristKiosk_Flag_White": 16,
+  "MET_Tree_TouristKiosk_Iron": 162,
+  "MET_Tree_TouristKiosk_Light": 12,
+  "MET_Tree_TouristKiosk_Paper": 168,
+  "MET_Tree_TouristKiosk_Roof": 6,
+  "MET_Tree_TouristKiosk_Sign_WoodLight": 44,
+  "MET_Tree_TouristKiosk_Snow": 6,
+  "MET_Tree_TouristKiosk_SnowShade": 128,
+  "MET_Tree_TouristKiosk_Stone": 88,
+  "MET_Tree_TouristKiosk_Timber": 108,
+  "MET_Tree_TouristKiosk_WoodDark": 60,
+  "MET_Tree_TouristKiosk_WoodLight": 80
+ },
+ "size_studio": [
+  9.9,
+  18.6,
+  9.1
+ ],
+ "markers": {
+  "Light_1": [
+   2.85,
+   4.65,
+   -3.95
+  ],
+  "Visitor": [
+   0.0,
+   0.0,
+   -4.6
+  ],
+  "Flag_1": [
+   -4.3,
+   18.2,
+   2.3
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Counter",
+  "Pole"
+ ],
+ "date": "2026-12-09"
+}

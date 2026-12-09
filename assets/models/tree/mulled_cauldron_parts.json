@@ -1,0 +1,53 @@
+{
+ "name": "MET_Tree_MulledCauldron",
+ "triangles": 1101,
+ "parts": {
+  "MET_Tree_MulledCauldron_Anchor": 8,
+  "MET_Tree_MulledCauldron_Bark": 60,
+  "MET_Tree_MulledCauldron_Fire_Fire": 20,
+  "MET_Tree_MulledCauldron_Garland_Light": 108,
+  "MET_Tree_MulledCauldron_Iron": 386,
+  "MET_Tree_MulledCauldron_Red": 56,
+  "MET_Tree_MulledCauldron_Snow": 20,
+  "MET_Tree_MulledCauldron_SnowShade": 40,
+  "MET_Tree_MulledCauldron_Stone": 175,
+  "MET_Tree_MulledCauldron_Timber": 84,
+  "MET_Tree_MulledCauldron_White": 56,
+  "MET_Tree_MulledCauldron_Wine": 44,
+  "MET_Tree_MulledCauldron_WoodLight": 44
+ },
+ "size_studio": [
+  8.4,
+  7.7,
+  5.2
+ ],
+ "markers": {
+  "Smoke_1": [
+   0.0,
+   3.3,
+   0.0
+  ],
+  "Fire_1": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "Garland_1": [
+   0.0,
+   5.792,
+   -1.6
+  ],
+  "Server": [
+   0.0,
+   0.0,
+   2.6
+  ]
+ },
+ "colliders": [
+  "Pot",
+  "Table",
+  "Post1",
+  "Post2"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,31 @@
+{
+ "name": "MET_Tree_DishBoard",
+ "triangles": 530,
+ "parts": {
+  "MET_Tree_DishBoard_Anchor": 8,
+  "MET_Tree_DishBoard_Board_Chalk": 12,
+  "MET_Tree_DishBoard_Iron": 78,
+  "MET_Tree_DishBoard_Light": 12,
+  "MET_Tree_DishBoard_Snow": 8,
+  "MET_Tree_DishBoard_Timber": 136,
+  "MET_Tree_DishBoard_White": 36,
+  "MET_Tree_DishBoard_WoodDark": 8,
+  "MET_Tree_DishBoard_WoodLight": 232
+ },
+ "size_studio": [
+  4.7,
+  7.85,
+  1.8
+ ],
+ "markers": {
+  "Board": [
+   0.0,
+   3.35,
+   -0.2
+  ]
+ },
+ "colliders": [
+  "Board"
+ ],
+ "date": "2026-12-09"
+}

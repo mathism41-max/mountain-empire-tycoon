@@ -1,0 +1,49 @@
+{
+ "name": "MET_Tree_TicketKiosks",
+ "triangles": 568,
+ "parts": {
+  "MET_Tree_TicketKiosks_Anchor": 8,
+  "MET_Tree_TicketKiosks_Concrete": 88,
+  "MET_Tree_TicketKiosks_Iron": 136,
+  "MET_Tree_TicketKiosks_Light": 24,
+  "MET_Tree_TicketKiosks_Screen1_Screen": 12,
+  "MET_Tree_TicketKiosks_Screen2_Screen": 12,
+  "MET_Tree_TicketKiosks_Snow": 88,
+  "MET_Tree_TicketKiosks_SnowShade": 40,
+  "MET_Tree_TicketKiosks_Steel": 24,
+  "MET_Tree_TicketKiosks_Timber": 48,
+  "MET_Tree_TicketKiosks_WoodDark": 88
+ },
+ "size_studio": [
+  5.5,
+  5.42,
+  1.74
+ ],
+ "markers": {
+  "Screen_1": [
+   -1.8,
+   3.86,
+   -0.76
+  ],
+  "Visitor_1": [
+   -1.8,
+   0.0,
+   -2.2
+  ],
+  "Screen_2": [
+   1.8,
+   3.86,
+   -0.76
+  ],
+  "Visitor_2": [
+   1.8,
+   0.0,
+   -2.2
+  ]
+ },
+ "colliders": [
+  "Kiosk1",
+  "Kiosk2"
+ ],
+ "date": "2026-12-09"
+}

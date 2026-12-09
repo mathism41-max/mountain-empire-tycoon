@@ -1,0 +1,51 @@
+{
+ "name": "MET_Tree_ShuttleBus",
+ "triangles": 1688,
+ "parts": {
+  "MET_Tree_ShuttleBus_Anchor": 8,
+  "MET_Tree_ShuttleBus_GlassDark": 252,
+  "MET_Tree_ShuttleBus_Iron": 624,
+  "MET_Tree_ShuttleBus_Light": 88,
+  "MET_Tree_ShuttleBus_Red": 24,
+  "MET_Tree_ShuttleBus_Rubber": 208,
+  "MET_Tree_ShuttleBus_Steel": 144,
+  "MET_Tree_ShuttleBus_White": 68,
+  "MET_Tree_ShuttleBus_Yellow": 272
+ },
+ "size_studio": [
+  10.32,
+  11.4,
+  34.0
+ ],
+ "markers": {
+  "Door_1": [
+   5.8,
+   0.0,
+   -14.55
+  ],
+  "Lights_FL": [
+   -3.3,
+   2.3,
+   -16.8
+  ],
+  "Lights_FR": [
+   3.3,
+   2.3,
+   -16.8
+  ],
+  "Exhaust": [
+   -3.0,
+   1.15,
+   17.05
+  ],
+  "Door_2": [
+   5.8,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

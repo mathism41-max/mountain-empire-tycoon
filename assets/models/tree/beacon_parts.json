@@ -1,0 +1,23 @@
+{
+ "name": "MET_Tree_Beacon",
+ "triangles": 182,
+ "parts": {
+  "MET_Tree_Beacon_Anchor": 8,
+  "MET_Tree_Beacon_Beacon_Orange": 66,
+  "MET_Tree_Beacon_Iron": 108
+ },
+ "size_studio": [
+  1.0,
+  1.74,
+  1.0
+ ],
+ "markers": {
+  "Beacon_1": [
+   0.0,
+   1.25,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

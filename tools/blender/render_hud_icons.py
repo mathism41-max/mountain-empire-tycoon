@@ -1,9 +1,9 @@
 # render_hud_icons.py : icones du HUD (priorite 1, retour des testeurs DEC-073 point 7). Proprietaire : art-blender-artist.
 # Usage : blender --background --factory-startup --python tools/blender/render_hud_icons.py -- <racine> [Cle Cle ...]
-#   sans cle : les 14 icones + le medaillon vide + la planche de controle.
+#   sans cle : les 15 icones (dont Banknote, 2026-12-09) + le medaillon vide + la planche de controle.
 # Sorties : assets/textures/ui/icons/MET_Icon_<Cle>.png (512 x 512, RGBA, fond transparent, sans texte)
 #           assets/textures/ui/icons/MET_Icon_Medallion.png (medaillon vide cuir et laiton, 512 x 512)
-#           assets/textures/ui/icons/_planche.png (les 14 a 72 et 36 px : medaillon, fonds clair et sombre)
+#           assets/textures/ui/icons/_planche.png (les 15 a 72 et 36 px : medaillon, fonds clair et sombre)
 # Style « Carnet d'Emile » (DEC-076, planche assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg) :
 #   pictogramme dessine facon gravure a l'encre : petits objets 3D construits ici, rendus en aplats a 3 tons
 #   (ombre, moyen, lumiere ; reflet brosse sur le laiton et l'acier), hachures diagonales a l'encre dans les ombres,
@@ -38,6 +38,7 @@ C = {
     "Jacket": "52708F", "Skin": "E0B795", "Helmet": "F2EBDD", "Ice": "E6EDEF", "BootLeather": "8E5B34",
     "PaintFir": "4F6B45", "Flame": "FFF1C9", "Leather": "6B4128", "LeatherLight": "8A5634", "Cream": "F1E6CC",
     "Felt": "5A3A24",
+    "Note": "5E8E57", "NoteDeep": "3E6A3E", "NoteLight": "9CC08A",   # billet vert (decision du createur, 2026-12-09)
 }
 METAL = {"Gold", "GoldDeep", "Brass", "BrassDeep", "Steel", "SteelLight", "Iron", "IronDark"}
 SHADE = (0.66, 0.86, 1.04)     # tons ombre / moyen / lumiere (multiplicateurs de la couleur de base)
@@ -598,12 +599,51 @@ def icon_lantern(root):
     root.rotation_euler = (R(10), 0, R(32))
 
 
+def icon_banknote(root):
+    """Billet vert (decision du createur, 2026-12-09) : liasse de 3 billets en eventail, billet de devant detaille.
+    Aucun dessin de vraie monnaie : ni chiffre, ni symbole d'euro ou de dollar, ni portrait, ni drapeau ; embleme = montagne."""
+    note, deep, light, cream = mat("Note", 0.6), mat("NoteDeep", 0.6), mat("NoteLight", 0.6), mat("Paper", 0.8)
+    W, H = 3.9, 1.9
+
+    def holder(name, ang, loc):
+        e = bpy.data.objects.new(name, None)
+        bpy.context.scene.collection.objects.link(e)
+        e.parent = root
+        e.location = loc
+        e.rotation_euler = (0, R(ang), 0)
+        return e
+
+    for k, (ang, loc) in enumerate(((-17, (0.30, 0.34, 0.42)), (-8, (0.16, 0.17, 0.2)))):
+        h = holder(f"Back{k}", ang, loc)
+        box(f"NoteB{k}", (W, 0.09, H), (0, 0, 0), deep if k == 0 else note, parent=h, bevel=0.035, seg=2)
+    f = holder("Front", 3, (0, 0, 0))
+    box("NoteF", (W, 0.1, H), (0, 0, 0), note, parent=f, bevel=0.035, seg=2)
+    y = -0.07
+    # cadre interieur en relief (4 filets)
+    for nm, sz, lc in (("FrT", (W - 0.42, 0.04, 0.09), (0, y, H / 2 - 0.2)), ("FrB", (W - 0.42, 0.04, 0.09), (0, y, -H / 2 + 0.2)),
+                       ("FrL", (0.09, 0.04, H - 0.4), (-W / 2 + 0.21, y, 0)), ("FrR", (0.09, 0.04, H - 0.4), (W / 2 - 0.21, y, 0))):
+        box(nm, sz, lc, deep, parent=f, bevel=0.015, seg=1)
+    # medaillon ovale creme et montagne de la station (embleme invente, sans texte)
+    sphere("Oval", 1.0, (0, y - 0.01, 0), cream, scale=(0.78, 0.05, 0.6), parent=f)
+    prism("Peak", [(-0.55, -0.32), (-0.18, 0.2), (-0.02, 0.02), (0.2, 0.38), (0.55, -0.32)], 0.05, deep,
+          loc=(0, y - 0.07, -0.02), parent=f, bevel=0.012)
+    prism("PeakSnow", [(0.07, 0.17), (0.2, 0.38), (0.33, 0.17), (0.2, 0.22)], 0.05, cream,
+          loc=(0, y - 0.1, -0.02), parent=f, bevel=0.0)
+    # rosaces dans les coins (cercles clairs), bandes guillochees verticales de part et d'autre de l'ovale
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cyl(f"Ros{sx}{sz}", 0.2, 0.04, (sx * (W / 2 - 0.55), y - 0.01, sz * (H / 2 - 0.5)), light, rot=(R(90), 0, 0),
+                parent=f, bevel=0.01, seg=1, verts=24)
+        box(f"Band{sx}", (0.16, 0.04, H - 0.75), (sx * 1.12, y - 0.005, 0), light, parent=f, bevel=0.015, seg=1)
+    root.rotation_euler = (R(10), 0, R(-16))
+
+
 ICONS = {
     "Gift": (icon_gift, 1.0), "Journal": (icon_journal, 1.0), "Station": (icon_station, 1.0),
     "Settings": (icon_settings, 0.96), "Build": (icon_build, 1.0), "Party": (icon_party, 1.0),
     "Speed": (icon_speed, 1.0), "Coin": (icon_coin, 0.96), "Skier": (icon_skier, 0.98), "Flake": (icon_flake, 1.0),
     "Lock": (icon_lock, 0.96), "Star": (icon_star, 1.0), "Notebook": (icon_notebook, 1.0),
-    "Lantern": (icon_lantern, 1.0),
+    "Lantern": (icon_lantern, 1.0), "Banknote": (icon_banknote, 0.98),
 }
 
 
@@ -902,7 +942,7 @@ def make_sheet(keys):
 
 
 ORDER = ["Gift", "Journal", "Station", "Settings", "Build", "Party", "Speed", "Coin", "Skier", "Flake", "Lock",
-         "Star", "Notebook", "Lantern"]
+         "Star", "Notebook", "Lantern", "Banknote"]
 todo = ONLY or ORDER
 for k in todo:
     if k == "Medallion":
