@@ -1,0 +1,36 @@
+{
+ "name": "MET_Skis_Emile_Pole",
+ "triangles": 404,
+ "parts": {
+  "MET_Skis_Emile_Pole_Anchor": 8,
+  "MET_Skis_Emile_Pole_Brass": 28,
+  "MET_Skis_Emile_Pole_Iron": 28,
+  "MET_Skis_Emile_Pole_Leather": 284,
+  "MET_Skis_Emile_Pole_SkiWood": 28,
+  "MET_Skis_Emile_Pole_Steel": 28
+ },
+ "size_studio": [
+  0.53,
+  0.57,
+  3.74
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   0.3,
+   1.64
+  ],
+  "Tip": [
+   0.0,
+   0.3,
+   -1.85
+  ],
+  "Basket": [
+   0.0,
+   0.3,
+   -1.49
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
