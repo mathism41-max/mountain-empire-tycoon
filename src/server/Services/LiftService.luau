@@ -646,20 +646,28 @@ end
 
 -- Téléski de Steve : modèle refait s'il doit passer à l'état restauré (ou en sortir). Appelé par HeritageCinematic.Repair
 -- et .Play (après « déjà vu ») ; `preview` (Studio seulement, MET_Debug) : restauré pour la session
--- sans rien écrire. Vrai si le modèle est (ou était déjà) dans le bon état.
-function LiftService.RefreshHeritage(player: Player, preview: boolean?): boolean
-	if preview == true and RunService:IsStudio() then
-		heritagePreview[player] = true
-	end
+-- sans rien écrire. Vrai si le modèle est (ou était déjà) dans le bon état ; sinon faux et la raison ("NotLoaded",
+-- "NoLift", "Maintenance", "Invalid"...).
+-- QA M3 (2026-12-09) : un échec n'est plus silencieux. Il est journalisé (warn « [Lift] téléski de Steve non
+-- restauré ») et compté (anomalie "heritageRefresh") ; si la vallée n'était pas prête ou si le modèle n'a pas pu être
+-- refait, UNE 2e tentative est faite RETRY_HERITAGE_SECONDS plus tard (les appelants n'ont rien à gérer). Pas de 2e
+-- tentative si le joueur n'a aucun téléski (rien à restaurer) ni pendant une quarantaine (Maintenance : la reconstruction
+-- de la vallée relira l'état voulu).
+local RETRY_HERITAGE_SECONDS = 2
+
+local function refreshHeritageOnce(player: Player): (boolean, string?)
 	local profile = PlayerDataService.GetProfile(player)
 	local state = built[player]
 	if profile == nil or state == nil then
-		return false
+		return false, "NotLoaded"
 	end
 	local id = HeritageLiftRules.HeritageLiftId(profile.Data.station.lifts)
-	local model = if id then state.models[id] else nil
-	if id == nil or model == nil then
-		return false
+	if id == nil then
+		return false, "NoLift"
+	end
+	local model = state.models[id]
+	if model == nil then
+		return false, "NoModel"
 	end
 	local record: LiftRecord? = nil
 	for _, candidate in profile.Data.station.lifts do
@@ -668,13 +676,42 @@ function LiftService.RefreshHeritage(player: Player, preview: boolean?): boolean
 		end
 	end
 	if record == nil then
-		return false
+		return false, "NoLift"
 	end
 	if (model:GetAttribute(LATTR.HeritageRestored) == true) == heritageWanted(player, record) then
-		return true
+		return true, nil
 	end
-	local ok = LiftService.RefreshLook(player, id)
-	return ok
+	local ok, err = LiftService.RefreshLook(player, id)
+	return ok, if ok then nil else (err or "Invalid")
+end
+
+local function heritageFailed(player: Player, reason: string, attempt: number)
+	countAnomaly("heritageRefresh")
+	warn(`[Lift] téléski de Steve non restauré pour {player.Name} : {reason} (essai {attempt})`)
+end
+
+function LiftService.RefreshHeritage(player: Player, preview: boolean?): (boolean, string?)
+	if preview == true and RunService:IsStudio() then
+		heritagePreview[player] = true
+	end
+	local ok, reason = refreshHeritageOnce(player)
+	if ok then
+		return true, nil
+	end
+	local why = reason or "Invalid"
+	heritageFailed(player, why, 1)
+	if why ~= "NoLift" and why ~= "Maintenance" and why ~= "NotOwner" then
+		task.delay(RETRY_HERITAGE_SECONDS, function()
+			if player.Parent == nil then
+				return
+			end
+			local again, againWhy = refreshHeritageOnce(player)
+			if not again then
+				heritageFailed(player, againWhy or "Invalid", 2)
+			end
+		end)
+	end
+	return false, why
 end
 
 -- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).

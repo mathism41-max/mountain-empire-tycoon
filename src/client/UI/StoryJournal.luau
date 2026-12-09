@@ -114,6 +114,11 @@ local screen: Components.ScaledScreen? = nil
 local panel: Frame? = nil
 local list: ScrollingFrame? = nil -- page de droite
 local leftList: ScrollingFrame? = nil -- page de gauche (sous l'en-tête)
+-- Colonnes de contenu dans chaque liste (Play du 2026-12-09) : un texte posé directement dans le ScrollingFrame ne
+-- revenait pas à la ligne et la toile pleine largeur passait sous la barre de défilement ; tout le contenu va dans une
+-- colonne de largeur fixée (toile moins la barre), à hauteur automatique.
+local listBody: Frame? = nil
+local leftBody: Frame? = nil
 local leftChapter: TextLabel? = nil
 local leftTitle: TextLabel? = nil
 local leftStamp: TextLabel? = nil
@@ -322,8 +327,8 @@ local function clearFrame(frame: Instance?)
 end
 
 local function clearList()
-	clearFrame(list)
-	clearFrame(leftList)
+	clearFrame(listBody)
+	clearFrame(leftBody)
 	order = 0
 	gotoTarget = nil
 	replayShown = false
@@ -813,7 +818,8 @@ end
 local function missionCard(parent: Instance, id: string, spec: any, state: string)
 	local texts = Strings.StoryMission(id) or {}
 	local box = card(parent, "Bristol")
-	MenuKit.Paperclip(box.Parent :: Instance, UDim2.new(0, 22, 0, -14))
+	-- Trombone sur le bord droit de la fiche (Play du 2026-12-09 : à gauche, il cachait le 1er mot du titre).
+	MenuKit.Paperclip(box.Parent :: Instance, UDim2.new(1, -40, 0, -14))
 	local stateWord = (J.States :: any)[state] or state
 	local prefix = if spec.secret then J.Secret elseif spec.optional then J.Side else nil
 	if prefix then
@@ -856,7 +862,7 @@ end
 -- Chapitres : la mission en cours sur la page de gauche (sinon la fin du chapitre ou « À venir ») ; à droite, les
 -- autres missions du chapitre, « À venir », le chapitre suivant, les Objectifs de la station, le grand chalet, le
 -- village, les chapitres passés, puis « Comment ça marche ».
-local function fillStory(left: ScrollingFrame, right: ScrollingFrame)
+local function fillStory(left: Frame, right: Frame)
 	local states = missions()
 	local chapterValue = call(deps and deps.story, "GetChapter")
 	local top = if typeof(chapterValue) == "number" and chapterValue >= 1
@@ -965,7 +971,7 @@ local function fillStory(left: ScrollingFrame, right: ScrollingFrame)
 	end
 end
 
-local function fillSouvenirs(left: ScrollingFrame, right: ScrollingFrame)
+local function fillSouvenirs(left: Frame, right: Frame)
 	setHeader("", J.SouvenirsTitle, nil)
 	text(left, J.SouvenirsIntro, 18, K.InkSoft)
 	local count = souvenirCount()
@@ -1007,7 +1013,7 @@ local function fillSouvenirs(left: ScrollingFrame, right: ScrollingFrame)
 	text(rule, Strings.Story.Find.Help, 18, K.Ink)
 end
 
-local function fillLetter(left: ScrollingFrame, right: ScrollingFrame)
+local function fillLetter(left: Frame, right: Frame)
 	setHeader("", V2.Journal.LetterTitle, nil)
 	local letter = Strings.Story.Letter
 	local paper = card(left, "Letter") -- la lettre de Steve : feuille bordée de cuir, scotchée sur la page
@@ -1079,7 +1085,9 @@ end
 function StoryJournal.Refresh()
 	local right = list
 	local left = leftList
-	if right == nil or left == nil or not isOpen then
+	local rightBody = listBody
+	local leftColumn = leftBody
+	if right == nil or left == nil or rightBody == nil or leftColumn == nil or not isOpen then
 		return
 	end
 	local keepRight = right.CanvasPosition
@@ -1087,11 +1095,11 @@ function StoryJournal.Refresh()
 	clearList()
 	local tab = TABS[currentTab]
 	if tab == "Story" then
-		fillStory(left, right)
+		fillStory(leftColumn, rightBody)
 	elseif tab == "Souvenirs" then
-		fillSouvenirs(left, right)
+		fillSouvenirs(leftColumn, rightBody)
 	else
-		fillLetter(left, right)
+		fillLetter(leftColumn, rightBody)
 	end
 	right.CanvasPosition = keepRight
 	left.CanvasPosition = keepLeft
@@ -1173,12 +1181,12 @@ end
 
 -- ===== Construction =====
 
-local function scrollList(parent: Instance, name: string, props: { [string]: any }): ScrollingFrame
+local function scrollList(parent: Instance, name: string, props: { [string]: any }): (ScrollingFrame, Frame)
 	local scroll = Components.make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		CanvasSize = UDim2.fromScale(1, 0),
+		CanvasSize = UDim2.fromScale(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, -- la barre ne recouvre jamais le texte
@@ -1192,14 +1200,22 @@ local function scrollList(parent: Instance, name: string, props: { [string]: any
 		(scroll :: any)[key] = value
 	end
 	scroll.Parent = parent
+	-- Colonne : toute la largeur visible moins la barre (6) et une marge (8) ; les textes y reviennent à la ligne.
+	local column = Components.make("Frame", {
+		Name = "Column",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -14, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 4,
+	}, scroll) :: Frame
 	Components.make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 12),
-	}, scroll)
-	Components.make("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 14) }, scroll)
-	scroll:SetAttribute(INSET_ATTR, LIST_INSET)
-	return scroll
+	}, column)
+	Components.make("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 14) }, column)
+	column:SetAttribute(INSET_ATTR, LIST_INSET)
+	return scroll, column
 end
 
 local function build(playerGui: Instance, current: Deps)
@@ -1397,11 +1413,11 @@ local function build(playerGui: Instance, current: Deps)
 		Visible = false,
 		ZIndex = 6,
 	})
-	leftList = scrollList(leftPage.frame, "LeftContent", {
+	leftList, leftBody = scrollList(leftPage.frame, "LeftContent", {
 		Position = UDim2.fromOffset(MARGIN_X + 14, 104),
 		Size = UDim2.new(1, -(MARGIN_X + 14 + 10), 1, -112),
 	})
-	list = scrollList(rightPage.frame, "Content", {
+	list, listBody = scrollList(rightPage.frame, "Content", {
 		Position = UDim2.fromOffset(28, 0),
 		Size = UDim2.new(1, -40, 1, -6),
 	})
