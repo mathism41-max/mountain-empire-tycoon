@@ -1191,3 +1191,10 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - **Juste après (A), dans l'ordre dicté par les chiffres** : coffres, raretés, album, Limited ; classements ; courses ; soirées ; compagnons ; boules de neige ; pannes avec réparation ; cinématiques des chapitres 2 à 7 ; pistes rouges et noires et portique ; musique ; séquences DEC-116. S'il reste du temps avant le gel, des éléments rapides déjà codés (soirées, classements) peuvent être allumés au lancement.
 - **Plus tard (T)** : MàJ 3 à 7 du plan Ultra (2e vallée, sommet, chapitres 8 à 10, social, vallées solo, pass de saison) et modèles fidèles aux planches.
 - Plan d'action : 4 agents + l'Art (DEC-071, DEC-088), Play à chaque lot, relecture QA obligatoire de tout ce qui touche l'argent et les achats.
+
+## DEC-119 — Cadeaux des jours 1 et 2 (créateur, 2026-12-10 02:06 heure de Mathis)
+- Citation : « Jour 1. B. Jour 2. B. » (réponse aux propositions du Studio ; avant : « il faut que le cadeau du premier jour soit lui aussi vraiment exceptionnel. Moins que celui du jour 2, mais fort »).
+- **Jour 1** : le **coffre de glace de Steve**, Épique ou mieux garanti, ouvert avec une mise en scène. Remplace le bonnet de DEC-110 A. Les 20 € de Steve restent versés à la fin de l'accueil (ou à la 2e session).
+- **Jour 2** : la **clé de glace de Steve**, un coffre Légendaire ou mieux garanti (chances de `EconomyShop.IceChestOdds` : Légendaire 62 %, Mythique 26 %, Divin 12 %, docs/design/CALENDRIER_CADEAUX.md §3 C).
+- Dépend des coffres au lancement (DEC-118, coffres allumés). L'économie vérifie avec `economy_daily_gifts_sim.py` et la règle « pas plus vite » (COFFRES_V7 §3.5) ; la clé de glace du 14e cadeau est à revoir en conséquence.
+- Jours 3 à 7 : la proposition du Studio du 2026-12-10 reste à confirmer par le créateur (pas de chien ni de skis au calendrier pour l'instant).
