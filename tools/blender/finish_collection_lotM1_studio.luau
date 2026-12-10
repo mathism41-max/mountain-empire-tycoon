@@ -5,6 +5,8 @@
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
 --   FinishImport { name = "MET_Collection_BrazierSummit", folder = "Collection", x = 12.37, y = 17.01, z = 12.2, parts = 5 }
 --   FinishImport { name = "MET_Collection_SnowWheel", folder = "Collection", x = 20.64, y = 27.56, z = 9.85, parts = 5 }
+--   FinishImport { name = "MET_Collection_Montgolfiere", folder = "Collection", x = 13.76, y = 36, z = 13.76, parts = 5 }
+--   FinishImport { name = "MET_Collection_ForgeEmber", folder = "Collection", x = 13.4, y = 13.67, z = 11.6, parts = 5 }
 --   FinishImport { name = "MET_Collection_GearParaglider", folder = "Collection", x = 13.59, y = 12.07, z = 4.27, parts = 5 }
 --   FinishImport { name = "MET_Collection_AuroraSpire", folder = "Collection", x = 11.58, y = 23.25, z = 12.6, parts = 5 }
 --   FinishImport { name = "MET_Collection_GearAuroraBoard", folder = "Collection", x = 3.82, y = 1.34, z = 9.4, parts = 5 }
@@ -119,6 +121,76 @@ local SPECS: { [string]: Spec } = {
 		attrs = {
 			CabinCount = 6,
 			CollectionId = "SnowWheel",
+			Rarity = "Mythic",
+			SlotType = "Monument",
+		},
+	},
+	MET_Collection_Montgolfiere = {
+		colliders = {
+			{ name = "Floor", cf = CFrame.new(0, 0.15, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(5.000, 0.300, 5.000) },
+			{ name = "Wall_X", cf = CFrame.new(2.35, 1.25, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.300, 2.500, 5.000) },
+			{ name = "Wall_x", cf = CFrame.new(-2.35, 1.25, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.300, 2.500, 5.000) },
+			{ name = "Wall_Y", cf = CFrame.new(0, 1.25, -2.35, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.400, 2.500, 0.300) },
+			{ name = "Wall_y", cf = CFrame.new(0, 1.25, 2.35, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.400, 2.500, 0.300) },
+		},
+		markers = {
+			Burner = CFrame.lookAt(Vector3.new(0, 6.2, 0), Vector3.new(0, 7.2, 0)),
+			Board = CFrame.lookAt(Vector3.new(0, 0, -3.4), Vector3.new(0, 0, -2.4)),
+			BalloonPivot = CFrame.lookAt(Vector3.new(0, 0, 0), Vector3.new(0, 0, -1)),
+			Seat_1 = CFrame.lookAt(Vector3.new(-1.2, 0.3, -1.2), Vector3.new(-1.2, 0.3, -2.2)),
+			Seat_2 = CFrame.lookAt(Vector3.new(1.2, 0.3, -1.2), Vector3.new(1.2, 0.3, -2.2)),
+			Seat_3 = CFrame.lookAt(Vector3.new(-1.2, 0.3, 1.2), Vector3.new(-1.2, 0.3, 0.2)),
+			Seat_4 = CFrame.lookAt(Vector3.new(1.2, 0.3, 1.2), Vector3.new(1.2, 0.3, 0.2)),
+			TetherTop_1 = CFrame.new(2.55, 2.3, -2.55),
+			Tether_1 = CFrame.new(6.6, 0, -6.6),
+			TetherTop_2 = CFrame.new(-2.55, 2.3, -2.55),
+			Tether_2 = CFrame.new(-6.6, 0, -6.6),
+			TetherTop_3 = CFrame.new(-2.55, 2.3, 2.55),
+			Tether_3 = CFrame.new(-6.6, 0, 6.6),
+			TetherTop_4 = CFrame.new(2.55, 2.3, 2.55),
+			Tether_4 = CFrame.new(6.6, 0, 6.6),
+		},
+		hosts = {
+			Embers = {
+				Ember_1 = CFrame.new(0, 7, 0),
+				Ember_2 = CFrame.new(0, 9.5, 0),
+			},
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			CollectionId = "Montgolfiere",
+			Rarity = "Mythic",
+			SlotType = "Monument",
+		},
+	},
+	MET_Collection_ForgeEmber = {
+		colliders = {
+			{ name = "Slab", cf = CFrame.new(0, 0.25, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(13.400, 0.500, 11.600) },
+			{ name = "Hearth", cf = CFrame.new(-2.6, 1.95, 2.4, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(5.500, 2.900, 3.900) },
+			{ name = "Chimney", cf = CFrame.new(-2.6, 10.4, 2.6, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 6.000, 1.400) },
+			{ name = "AnvilBlock", cf = CFrame.new(2.6, 1.9, -1.6, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.200, 2.800, 2.200) },
+			{ name = "Bellows", cf = CFrame.new(-4.1, 1.9, -1.15, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 2.800, 3.000) },
+		},
+		markers = {
+			HammerPivot = CFrame.lookAt(Vector3.new(0.3, 4.1, -1.7), Vector3.new(0.3, 4.1, -2.7)),
+			Strike = CFrame.lookAt(Vector3.new(2.45, 3.75, -1.65), Vector3.new(2.45, 4.75, -1.65)),
+			Fire = CFrame.lookAt(Vector3.new(-2.6, 3.5, 2.4), Vector3.new(-2.6, 4.5, 2.4)),
+			SharpenCenter = CFrame.lookAt(Vector3.new(0, 0.5, -2.5), Vector3.new(0, 0.5, -3.5)),
+		},
+		hosts = {
+			Embers = {
+				Ember_1 = CFrame.new(2.45, 3.85, -1.6),
+				Ember_2 = CFrame.new(-2.6, 3.7, 2.4),
+				Ember_3 = CFrame.new(-2.6, 13.8, 2.6),
+			},
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			CollectionId = "ForgeEmber",
 			Rarity = "Mythic",
 			SlotType = "Monument",
 		},

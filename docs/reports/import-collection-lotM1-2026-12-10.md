@@ -1,14 +1,16 @@
-# Import — Collection v7, lot M1 : 6 objets 3D Mythiques et Divins — 2026-12-10
+# Import — Collection v7, lot M1 : 8 objets 3D Mythiques et Divins — 2026-12-10
 
 Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
 
 Commande : Studio Director, 2026-12-10 (agent Art permanent, DEC-088, demande du créateur) : **les plus rares d'abord** : parmi les 15 Mythiques et 8 Divins, les objets qui sont des **objets 3D** (pas les auras, effets, titres, cadres ni impacts). Travail préparatoire : **rien n'entre dans la version jouée ce soir**.
 
-**6 objets, 6 FBX** : `BrazierSummit`, `SnowWheel`, `GearParaglider` (Mythiques), `AuroraSpire`, `GearAuroraBoard`, `GadgetAuroraWand` (Divins). Choix : `RideDogSled` (`MET_Glisse_DogSled_A`) et `PalAuroraSpirit` (`AuroraWolf`, compagnons) ont **déjà un modèle importé** (audit du 2026-12-09) : pas de nouveau maillage, seulement leur **carte** (rendu des FBX du dépôt).
+**8 objets, 8 FBX** : `BrazierSummit`, `SnowWheel`, `Montgolfiere`, `ForgeEmber` (monuments), `GearParaglider` (Mythiques), `AuroraSpire`, `GearAuroraBoard`, `GadgetAuroraWand` (Divins). Choix : `RideDogSled` (`MET_Glisse_DogSled_A`) et `PalAuroraSpirit` (`AuroraWolf`, compagnons) ont **déjà un modèle importé** (audit du 2026-12-09) : pas de nouveau maillage, seulement leur **carte** (rendu des FBX du dépôt).
 
 Budget demandé : **≤ 2 000 triangles (visé < 1 500) et ≤ 5 MeshParts par objet**, une matière par MeshPart, collisions séparées (Parts simples de la finition). Signatures (Art Bible §55.2, §55.3) : **Mythique** = forme unique, liseré Neon rouge brillant `Ember` #E8343F, repères de braises (Part séparée `Embers`) ; **Divin** = **une seule pièce `_Aurora`** (Neon, couleur animée par le code sur les 7 clés de l'arc-en-ciel doré, §47.2), cristal et or, repères `Glint` et poussière de cristal. Aucune PointLight (DEC-082), aucun texte ni logo (DEC-050), aucune image nouvelle (pierre et bois sombre reprennent les textures déjà envoyées).
 
 **Cartes 512 × 512** (fond transparent, cadrage 3/4) : `assets/icons/collection/<Id>.png`, pour la future bande d'ouverture des coffres. Sur les cartes des Divins, la pièce `_Aurora` montre les 7 clés de l'arc-en-ciel doré réparties le long de la pièce (instantané de l'animation) ; dans le jeu, la pièce a une couleur à la fois.
+
+Cartes des 3 Mythiques et Divins **déjà modélisés** (même cadrage, même éclairage, FBX du dépôt relus, rien de remodelé) : `PalChamoisEmber`, `RideDogSled` (traîneau et 4 chiens `MET_Animal_SledDog_Standing` aux repères `Dog_*`), `PalAuroraSpirit` (loup translucide) : `tools/blender/render_collection_cards.py` (réutilisable pour les cartes de tous les objets qui ont déjà un modèle).
 
 ## Fichiers
 
@@ -16,6 +18,8 @@ Budget demandé : **≤ 2 000 triangles (visé < 1 500) et ≤ 5 MeshParts par o
 - Source : `assets/blender/collection/collection_lotM1.blend`
 - Export : `assets/models/collection/braziersummit.fbx` (92 Ko) → `MET_Collection_BrazierSummit`
 - Export : `assets/models/collection/snowwheel.fbx` (62 Ko) → `MET_Collection_SnowWheel`
+- Export : `assets/models/collection/montgolfiere.fbx` (64 Ko) → `MET_Collection_Montgolfiere`
+- Export : `assets/models/collection/forgeember.fbx` (55 Ko) → `MET_Collection_ForgeEmber`
 - Export : `assets/models/collection/gearparaglider.fbx` (60 Ko) → `MET_Collection_GearParaglider`
 - Export : `assets/models/collection/auroraspire.fbx` (68 Ko) → `MET_Collection_AuroraSpire`
 - Export : `assets/models/collection/gearauroraboard.fbx` (58 Ko) → `MET_Collection_GearAuroraBoard`
@@ -24,6 +28,8 @@ Budget demandé : **≤ 2 000 triangles (visé < 1 500) et ≤ 5 MeshParts par o
 - Image de contrôle : `assets/models/collection/collection_lotM1_porte.png`
 - Image de contrôle : `assets/icons/collection/BrazierSummit.png`
 - Image de contrôle : `assets/icons/collection/SnowWheel.png`
+- Image de contrôle : `assets/icons/collection/Montgolfiere.png`
+- Image de contrôle : `assets/icons/collection/ForgeEmber.png`
 - Image de contrôle : `assets/icons/collection/GearParaglider.png`
 - Image de contrôle : `assets/icons/collection/AuroraSpire.png`
 - Image de contrôle : `assets/icons/collection/GearAuroraBoard.png`
@@ -118,6 +124,96 @@ Repères `Ember_1`, `Ember_2` : sous une Part invisible **séparée** `Embers` (
 
 Collisions : dossier `Colliders`, 8 Parts invisibles (Deck, Step, Sill_B, Leg_LB, Leg_RB, Sill_F, Leg_LF, Leg_RF) ; aucune MeshPart ne collisionne.
 Attributs posés sur le Model : `CabinCount` = 6, `CollectionId` = "SnowWheel", `Rarity` = "Mythic", `SlotType` = "Monument".
+
+## `MET_Collection_Montgolfiere`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **1110** (budget 2000) |
+| MeshParts | 5 |
+| Size dans Studio (X × Y × Z) | **13,76 × 36,00 × 13,76 studs** (3,85 × 10,08 × 3,85 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Collection_Montgolfiere_Ember` | 138 | Neon | #E8343F | — |
+| `MET_Collection_Montgolfiere_EmberRed` | 152 | Fabric | #B3202A | — |
+| `MET_Collection_Montgolfiere_FabricCream` | 272 | Fabric | #EDE3CF | — |
+| `MET_Collection_Montgolfiere_Iron` | 312 | Metal | #2A2D33 | — |
+| `MET_Collection_Montgolfiere_WoodLight` | 236 | Wood | #8A5A34 | SurfaceAppearance `rough_wood` (1,00 m) |
+
+Pièces nommées pour le code :
+- Montgolfière de 36 studs (13,7 de large : tient dans la base 14 × 14) : **enveloppe à 16 fuseaux alternés** rouge braise (`EmberRed`) et crème (`FabricCream`), bouche ouverte ; **liseré de braise** (`Ember`, Neon #E8343F) : ceinture à l'équateur et 8 gouttes, couronne au sommet, collerette de la bouche, veilleuse du brûleur.
+- Nacelle d'osier de 5 × 5 studs (`WoodLight`, texture déjà envoyée) à bourrelet, 6 sacs de lest (`FabricCream`) ; brûleur de fer (`Iron`) : 4 montants, cadre, serpentin, 2 bouteilles, **16 câbles** jusqu'à la bouche.
+- **Tout le modèle monte et descend** (capacité « on monte à bord », 60 studs ; mouvement proposé : ± 0,6 stud au repos, 4 s) : aucune pièce fixe, le code déplace le Model par son pivot (`BalloonPivot`). Amarres : **pas de maillage** (elles s'allongeraient) : 4 `Beam` ou `RopeConstraint` du code entre `Tether_k` (au sol, à 6,6 studs en diagonale, dans l'emplacement 24 × 24) et `TetherTop_k` (coins de la nacelle).
+- Repères : `Burner` (flamme du brûleur, regard vers le haut : `Fire` ou particules du code quand il rugit), `Ember_1`, `Ember_2` (braises, Part séparée `Embers`), `Seat_1` à `Seat_4` (4 places debout dans la nacelle), `Board` (marchepied, devant). Collisions : fond et 4 parois de la nacelle (on se tient dedans).
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `Burner` | (0,00 ; 6,20 ; 0,00) | LookVector (0 ; 1 ; 0) |
+| `Ember_1` | (0,00 ; 7,00 ; 0,00) | — |
+| `Ember_2` | (0,00 ; 9,50 ; 0,00) | — |
+| `Board` | (0,00 ; 0,00 ; -3,40) | LookVector (0 ; 0 ; 1) |
+| `BalloonPivot` | (0,00 ; 0,00 ; 0,00) | LookVector (0 ; 0 ; -1) |
+| `Seat_1` | (-1,20 ; 0,30 ; -1,20) | LookVector (0 ; 0 ; -1) |
+| `Seat_2` | (1,20 ; 0,30 ; -1,20) | LookVector (0 ; 0 ; -1) |
+| `Seat_3` | (-1,20 ; 0,30 ; 1,20) | LookVector (0 ; 0 ; -1) |
+| `Seat_4` | (1,20 ; 0,30 ; 1,20) | LookVector (0 ; 0 ; -1) |
+| `TetherTop_1` | (2,55 ; 2,30 ; -2,55) | — |
+| `Tether_1` | (6,60 ; 0,00 ; -6,60) | — |
+| `TetherTop_2` | (-2,55 ; 2,30 ; -2,55) | — |
+| `Tether_2` | (-6,60 ; 0,00 ; -6,60) | — |
+| `TetherTop_3` | (-2,55 ; 2,30 ; 2,55) | — |
+| `Tether_3` | (-6,60 ; 0,00 ; 6,60) | — |
+| `TetherTop_4` | (2,55 ; 2,30 ; 2,55) | — |
+| `Tether_4` | (6,60 ; 0,00 ; 6,60) | — |
+
+Repères `Ember_1`, `Ember_2` : sous une Part invisible **séparée** `Embers` (pas dans `Markers`) : groupe désactivable, le code peut l'ignorer ou la détruire sans rien changer d'autre ; le palier de prestige n'en dépend pas.
+
+Collisions : dossier `Colliders`, 5 Parts invisibles (Floor, Wall_X, Wall_x, Wall_Y, Wall_y) ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `CollectionId` = "Montgolfiere", `Rarity` = "Mythic", `SlotType` = "Monument".
+
+## `MET_Collection_ForgeEmber`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **850** (budget 2000) |
+| MeshParts | 5 |
+| Size dans Studio (X × Y × Z) | **13,40 × 13,67 × 11,60 studs** (3,75 × 3,83 × 3,25 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Collection_ForgeEmber_Ember` | 176 | Neon | #E8343F | — |
+| `MET_Collection_ForgeEmber_Hammer_Iron` | 56 | Metal | #2A2D33 | — |
+| `MET_Collection_ForgeEmber_Iron` | 234 | Metal | #2A2D33 | — |
+| `MET_Collection_ForgeEmber_LeatherDark` | 152 | Leather | #3E2C22 | — |
+| `MET_Collection_ForgeEmber_Stone` | 232 | Cobblestone | #8C8C88 | SurfaceAppearance `rustic_stone_wall_02` (1,50 m) |
+
+Pièces nommées pour le code :
+- Forge de 13,4 × 11,6 studs (base 14 × 14), cheminée à 13,6 : dalle, foyer massif, billot et cheminée de pierre (`Stone`, texture déjà envoyée) ; **hotte de fer**, enclume (pied, taille, table, bigorne, talon), buse, cadre du soufflet et pinces (`Iron`) ; **soufflet de cuir** (`LeatherDark`).
+- **Braise** (`Ember`, Neon #E8343F) : lit de braises du foyer, gueule de la tuyère, **fer porté au rouge** sur l'enclume, **liseré sur les arêtes et le bord de la hotte**, couronne de la cheminée.
+- Groupe `Hammer` (`Hammer_Iron`, grand marteau de fer) : il **frappe** en tournant autour du repère `HammerPivot` (axe = LookVector, ± 35°, 0,5 s par coup, à l'approche) ; à chaque coup, gerbe d'étincelles au repère `Strike`.
+- Repères : `Fire` (foyer : crépitement, souffle du soufflet), `Ember_1` à `Ember_3` (étincelles de l'enclume, braises du foyer et de la cheminée, Part séparée `Embers`), `SharpenCenter` (centre de la zone d'affûtage de 20 studs, devant la forge). Collisions : dalle, foyer, cheminée, billot, soufflet.
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `HammerPivot` | (0,30 ; 4,10 ; -1,70) | LookVector (0 ; 0 ; -1) |
+| `Strike` | (2,45 ; 3,75 ; -1,65) | LookVector (0 ; 1 ; 0) |
+| `Fire` | (-2,60 ; 3,50 ; 2,40) | LookVector (0 ; 1 ; 0) |
+| `Ember_1` | (2,45 ; 3,85 ; -1,60) | — |
+| `Ember_2` | (-2,60 ; 3,70 ; 2,40) | — |
+| `Ember_3` | (-2,60 ; 13,80 ; 2,60) | — |
+| `SharpenCenter` | (0,00 ; 0,50 ; -2,50) | LookVector (0 ; 0 ; -1) |
+
+Repères `Ember_1`, `Ember_2`, `Ember_3` : sous une Part invisible **séparée** `Embers` (pas dans `Markers`) : groupe désactivable, le code peut l'ignorer ou la détruire sans rien changer d'autre ; le palier de prestige n'en dépend pas.
+
+Collisions : dossier `Colliders`, 5 Parts invisibles (Slab, Hearth, Chimney, AnvilBlock, Bellows) ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `CollectionId` = "ForgeEmber", `Rarity` = "Mythic", `SlotType` = "Monument".
 
 ## `MET_Collection_GearParaglider`
 
@@ -279,12 +375,14 @@ Attributs posés sur le Model : `HoldAttach` = "RightGripAttachment", `Collectio
 |---|---|---|---|---|---|---|---|---|---|
 | `MET_Collection_BrazierSummit` | `BrazierSummit` | Mythic | `Monument` | 12,37 × 17,01 × 12,20 | emplacement 24 × 24 × 40 | oui | 1492 / 2000 | 5 | 4/3/3/3/2/1 = 16 |
 | `MET_Collection_SnowWheel` | `SnowWheel` | Mythic | `Monument` | 20,64 × 27,56 × 9,85 | emplacement 24 × 24 × 40 (dépasse la base 14 × 14 de la sculpture) | oui | 1172 / 2000 | 5 | 4/3/3/3/2/1 = 16 |
+| `MET_Collection_Montgolfiere` | `Montgolfiere` | Mythic | `Monument` | 13,76 × 36,00 × 13,76 | emplacement 24 × 24 × 40 | oui | 1110 / 2000 | 5 | 4/3/3/3/2/1 = 16 |
+| `MET_Collection_ForgeEmber` | `ForgeEmber` | Mythic | `Monument` | 13,40 × 13,67 × 11,60 | emplacement 24 × 24 × 40 | oui | 850 / 2000 | 5 | 3/4/3/3/2/1 = 16 |
 | `MET_Collection_GearParaglider` | `GearParaglider` | Mythic | `Hold` | 13,59 × 12,07 × 4,27 | objet porté ou tenu | oui | 796 / 2000 | 5 | 4/3/3/3/2/1 = 16 |
 | `MET_Collection_AuroraSpire` | `AuroraSpire` | Divine | `Monument` | 11,58 × 23,25 × 12,60 | emplacement 24 × 24 × 40 | oui | 1102 / 2000 | 5 | 4/4/4/3/3/2 = 20 |
 | `MET_Collection_GearAuroraBoard` | `GearAuroraBoard` | Divine | `Hold` | 3,82 × 1,34 × 9,40 | objet porté ou tenu | oui | 972 / 2000 | 5 | 4/4/4/3/3/2 = 20 |
 | `MET_Collection_GadgetAuroraWand` | `GadgetAuroraWand` | Divine | `Instant` | 1,55 × 1,55 × 3,87 | objet porté ou tenu | oui | 642 / 1200 | 4 | 3/4/4/3/3/2 = 19 |
 
-Total : **6176 triangles** pour 6 modèles, 29 MeshParts. Grande roue **après la finition** (5 nacelles recopiées, même MeshId) : 1932 triangles affichés, 10 MeshParts, **5 maillages uniques**.
+Total : **8136 triangles** pour 8 modèles, 39 MeshParts. Grande roue **après la finition** (5 nacelles recopiées, même MeshId) : 1932 triangles affichés, 10 MeshParts, **5 maillages uniques**.
 
 Paliers (§55.2) : Mythique 15 à 17 (S ≥ 3, L ≥ 3, P ≥ 3, M ≥ 2, son ≥ 1), Divin 18 à 22 (L = 4, P ≥ 3, M ≥ 3, son 2). Notes proposées par l'Art, à revoir avec la planche ; P, M et Son supposent les particules, mouvements et sons proposés (code et son : rien n'est fait).
 
@@ -315,6 +413,9 @@ Groupes et pièces animables (script client commun, §55.3 ; rien n'est codé) :
 |---|---|---|---|
 | `BrazierSummit` | `Flame` | vacillement (Transparency 0 à 0,3, 8 Hz au plus) | `Fire` |
 | `BrazierSummit` | — | braises qui montent (20 particules au plus, à moins de 80 studs) | `Ember_1` à `_3` |
+| `Montgolfiere` | Model | monte et descend (± 0,6 stud, 4 s) ; à bord : monte à 60 studs (capacité) | `BalloonPivot` |
+| `Montgolfiere` | — | le brûleur rugit et crache des braises à l'approche (flamme et particules du code) | `Burner`, `Ember_1`, `Ember_2` |
+| `ForgeEmber` | `Hammer` | le marteau frappe (± 35° autour de l'axe, 0,5 s) à l'approche ; étincelles | `HammerPivot`, `Strike` |
 | `SnowWheel` | `Rotor` | rotation autour de l'axe (1 tour en 40 s ; plus vite avec des passagers) | `RotorPivot` |
 | `SnowWheel` | `Cabin`, `Cabin2` … `Cabin6` | translation avec leur repère `Cabin_k` (restent verticales) | `Cabin_1` à `_6` |
 | `GearParaglider` | Model | roulis ± 4° selon le virage ; braises aux bouts d'aile en vol | `Ember_L`, `Ember_R` |
@@ -335,6 +436,8 @@ La finition de ce lot contient un bloc en plus (après la finition commune) : po
 2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets.Collection`) :
    - `FinishImport { name = "MET_Collection_BrazierSummit", folder = "Collection", x = 12.37, y = 17.01, z = 12.2, parts = 5 }`
    - `FinishImport { name = "MET_Collection_SnowWheel", folder = "Collection", x = 20.64, y = 27.56, z = 9.85, parts = 5 }`
+   - `FinishImport { name = "MET_Collection_Montgolfiere", folder = "Collection", x = 13.76, y = 36, z = 13.76, parts = 5 }`
+   - `FinishImport { name = "MET_Collection_ForgeEmber", folder = "Collection", x = 13.4, y = 13.67, z = 11.6, parts = 5 }`
    - `FinishImport { name = "MET_Collection_GearParaglider", folder = "Collection", x = 13.59, y = 12.07, z = 4.27, parts = 5 }`
    - `FinishImport { name = "MET_Collection_AuroraSpire", folder = "Collection", x = 11.58, y = 23.25, z = 12.6, parts = 5 }`
    - `FinishImport { name = "MET_Collection_GearAuroraBoard", folder = "Collection", x = 3.82, y = 1.34, z = 9.4, parts = 5 }`
@@ -349,6 +452,8 @@ La finition de ce lot contient un bloc en plus (après la finition commune) : po
 - **Grande roue** : elle ne tient pas dans la base 14 × 14 de la sculpture de neige (20,6 studs de large), mais tient dans l'emplacement Monument **24 × 24 × 40** (MODELES_STATION annexe A) ; en tournant, une nacelle va jusqu'à 11,9 studs du centre (< 12). Si le créateur veut 14 × 14 pour tous les monuments, la roue doit passer à 4 nacelles et 6 studs de rayon (trop petite pour s'y asseoir) : à trancher.
 - **Grande roue, budget** : 5 MeshParts dans le FBX, mais **10 MeshParts après la finition** (5 nacelles recopiées, même MeshId, nécessaire pour qu'elles restent verticales quand la roue tourne). Variante possible : roue fixe, 6 nacelles dans une seule MeshPart (5 MeshParts au total, plus d'animation).
 - **Bloc de recopie des nacelles non exécuté dans Studio** (comme tous les scripts de finition de ce lot) : à contrôler à l'import (6 nacelles visibles, verticales, au bout des 6 axes).
+- **Montgolfière** : tout le modèle bouge (aucune pièce fixe) ; les amarres ne sont pas modélisées (elles s'allongeraient quand le ballon monte) : 4 `Beam` ou `RopeConstraint` du code entre les repères `Tether_k` et `TetherTop_k`. Enveloppe en toile simple (vue des deux côtés seulement si le moteur rend les faces arrière : la bouche est ouverte vers le bas, l'intérieur peut paraître vide en qualité basse).
+- **Forge** : le marteau est en fer (manche compris) pour tenir en 5 MeshParts ; le soufflet ne bouge pas (proposition : il peut s'écraser en Size par le code).
 - **Parapente** : aile stylisée de 15 studs d'envergure (un vrai parapente ferait ~ 40 studs) ; sellette taillée pour le torse R15 bloc ; sur un avatar Rthro, la sellette flotte ou entre dans le torse (accessoire rigide, comme les sacs du lot 3). Pas d'état « plié » : dans le sac, seule la carte le montre.
 - **Planche volante** : posture « de profil » reprise de la planche de pin (`RidePose` = "Board") ; à confirmer avec l'animation de vol (Lead).
 - **Pièce `_Aurora`** : la couleur par défaut (#59E8B5, comme le loup et le coffre de l'aurore) reste fixe tant que le script commun des Divins n'existe pas. Les cartes montrent l'arc-en-ciel doré (rendu Blender).

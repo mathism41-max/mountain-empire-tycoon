@@ -17,8 +17,8 @@
 # reperes de braises (Part separee `Embers`, 20 particules au plus) ; Divin = UNE piece `_Aurora` (Neon) dont la couleur
 # parcourt les 7 cles de l'arc-en-ciel dore (code), cristal, or, reperes de poussiere de cristal. Aucune PointLight.
 #
-# Les 6 objets du lot :
-#  Mythique : BrazierSummit (Monument), SnowWheel (Monument), GearParaglider (Gear)
+# Les 8 objets du lot :
+#  Mythique : BrazierSummit, SnowWheel, Montgolfiere, ForgeEmber (Monument), GearParaglider (Gear)
 #  Divin    : AuroraSpire (Monument), GearAuroraBoard (Gear), GadgetAuroraWand (Gadget)
 # RideDogSled et PalAuroraSpirit ont DEJA un modele importe (MET_Glisse_DogSled_A, AuroraWolf) : pas de nouveau maillage,
 # seulement leur carte (rendu des FBX du depot, --cards-existing).
@@ -793,6 +793,193 @@ def b_aurora_wand(a):
 
 
 # =========================================================================================================
+# 7. Montgolfiere captive (Montgolfiere, Mythique, Monument) : « ballon rouge et creme amarre au sol (36 studs) qui monte
+#    et descend doucement ; le bruleur rugit et crache des braises » ; on monte a bord a 4 ; base 14 x 14, rien ne depasse.
+def lathe_keys(a, keyf, prof, seg, rot0=0.0):
+    """Revolution autour de Z, une cle par fuseau (keyf(j)) : les fuseaux alternes d'une enveloppe."""
+    rings = []
+    for r_, z in prof:
+        if r_ < 1e-6:
+            rings.append([Vector((0, 0, z))])
+        else:
+            rings.append([Vector((r_ * math.cos(rot0 + 2 * math.pi * j / seg), r_ * math.sin(rot0 + 2 * math.pi * j / seg), z))
+                          for j in range(seg)])
+    for A, Bq in zip(rings, rings[1:]):
+        for j in range(seg):
+            j2 = (j + 1) % seg
+            k = keyf(j)
+            if len(A) == 1:
+                a.faces(k, [tuple(A[0]), tuple(Bq[j2]), tuple(Bq[j])], [(0, 1, 2)], smooth=True)
+            elif len(Bq) == 1:
+                a.faces(k, [tuple(A[j]), tuple(A[j2]), tuple(Bq[0])], [(0, 1, 2)], smooth=True)
+            else:
+                a.faces(k, [tuple(A[j]), tuple(A[j2]), tuple(Bq[j2]), tuple(Bq[j])], [(0, 1, 2, 3)], smooth=True)
+    return rings
+
+
+def b_montgolfiere(a):
+    seg = 16
+    prof = [(1.55, 8.9), (1.95, 10.4), (3.6, 13.4), (5.35, 17.3), (6.45, 21.3), (6.85, 24.9), (6.55, 28.6), (5.4, 32.0),
+            (3.3, 34.7), (1.25, 35.85), (0, 36.0)]
+    # enveloppe : 16 fuseaux alternes rouge braise et creme ; la toile est vue des deux cotes (bouche ouverte en bas)
+    lathe_keys(a, lambda j: "EmberRed" if j % 2 == 0 else "FabricCream", prof, seg)
+    # liseré de braise : ceinture a l'equateur, couronne au sommet, collerette de la bouche
+    a.cyl("Ember", 6.88, 0.32, (0, 0, 24.75), seg=seg, caps=False, smooth=True)
+    a.cyl("Ember", 1.3, 0.25, (0, 0, 35.62), seg=seg // 2, caps=False, smooth=True)
+    a.cyl("Ember", 1.6, 0.22, (0, 0, 8.86), seg=seg // 2, caps=False, smooth=True)
+    for k in range(8):                                                           # 8 gouttes de braise sous la ceinture
+        t = 2 * math.pi * (k + 0.5) / 8
+        diamond(a, "Ember", (6.62 * math.cos(t), 6.62 * math.sin(t), 23.9), 0.22, 0.22, 0.45,
+                Mx=Matrix.Rotation(t, 4, "Z"))
+    # nacelle d'osier (bois clair, texture deja envoyee) : fond, 4 parois, bourrelet, 6 sacs de lest
+    H_ = 2.5
+    a.box("WoodLight", (5.0, 5.0, 0.3), (0, 0, 0.15), grain=(1, 0, 0))
+    for sx, sy, sz in ((1, 0, (0.3, 5.0, H_)), (-1, 0, (0.3, 5.0, H_)), (0, 1, (4.4, 0.3, H_)), (0, -1, (4.4, 0.3, H_))):
+        a.box("WoodLight", sz, (sx * 2.35, sy * 2.35, H_ / 2), grain=(0, 0, 1))
+    for sx, sy, sz in ((1, 0, (0.5, 5.3, 0.32)), (-1, 0, (0.5, 5.3, 0.32)), (0, 1, (4.3, 0.5, 0.32)), (0, -1, (4.3, 0.5, 0.32))):
+        a.box("WoodLight", sz, (sx * 2.4, sy * 2.4, H_ + 0.12), bevel=0.08, grain=(1, 0, 0) if sx == 0 else (0, 1, 0))
+    for k, (x, y) in enumerate(((2.7, -1.2), (2.7, 1.2), (-2.7, -1.2), (-2.7, 1.2), (-1.0, -2.7), (1.0, -2.7))):
+        a.ico("FabricCream", 0.36, (x, y, 1.55), scale=(1.0, 1.0, 1.3), sub=1)
+    # bruleur et cadre de fer : 4 montants depuis les coins, cadre carre, serpentin, 2 bouteilles, 16 cables jusqu'a la bouche
+    zf = 5.4
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            strut(a, "Iron", (sx * 2.3, sy * 2.3, H_), (sx * 1.05, sy * 1.05, zf), 0.1)
+    for sx in (-1, 1):
+        a.beam("Iron", (sx * 1.05, -1.05, zf), (sx * 1.05, 1.05, zf), 0.16, 0.16)
+        a.beam("Iron", (-1.05, sx * 1.05, zf), (1.05, sx * 1.05, zf), 0.16, 0.16)
+    coil = [Vector((0.55 * math.cos(2 * math.pi * i / 10), 0.55 * math.sin(2 * math.pi * i / 10), zf + 0.25)) for i in range(10)]
+    tube(a, "Iron", coil, 0.13, seg=4, closed=True)
+    for sx in (-1, 1):
+        a.cyl("Iron", 0.32, 0.9, (sx * 0.3, 0, zf + 0.1), seg=8)
+    for k in range(16):
+        t = 2 * math.pi * k / 16
+        top = Vector((1.55 * math.cos(t), 1.55 * math.sin(t), 8.9))
+        q = (k // 4)
+        sx, sy = ((1, 1), (-1, 1), (-1, -1), (1, -1))[q]
+        strut(a, "Iron", (sx * 1.05, sy * 1.05, zf), tuple(top), 0.04, seg=3)
+    a.cone("Ember", 0.32, 0.55, (0, 0, zf + 0.55), seg=6, smooth=False)        # veilleuse du bruleur
+    cols = [("Floor", (0, 0, 0.15), (5.0, 5.0, 0.3))]
+    for sx, sy, sz in ((1, 0, (0.3, 5.0, H_)), (-1, 0, (0.3, 5.0, H_)), (0, 1, (4.4, 0.3, H_)), (0, -1, (4.4, 0.3, H_))):
+        cols.append((f"Wall_{'XYxy'[(0 if sx > 0 else 2) if sx else (1 if sy > 0 else 3)]}", (sx * 2.35, sy * 2.35, H_ / 2), sz))
+    markers = {"Burner": ((0, 0, zf + 0.8), (0, 0, 1)), "Ember_1": ((0, 0, zf + 1.6), None),
+               "Ember_2": ((0, 0, 9.5), None), "Board": ((0, 3.4, 0), (0, -1, 0)), "BalloonPivot": ((0, 0, 0), (0, 1, 0))}
+    for k, (x, y) in enumerate(((-1.2, 1.2), (1.2, 1.2), (-1.2, -1.2), (1.2, -1.2))):
+        markers[f"Seat_{k + 1}"] = ((x, y, 0.3), (0, 1, 0))
+    for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        markers[f"TetherTop_{k + 1}"] = ((sx * 2.55, sy * 2.55, 2.3), None)
+        markers[f"Tether_{k + 1}"] = ((sx * 6.6, sy * 6.6, 0.0), None)
+    sh = normalize(a)
+    cols, markers = shifted(sh, cols, markers)
+    return dict(cols=cols, markers=markers, sep_hosts={"Ember": "Embers"}, groups_doc=[
+        "Montgolfière de 36 studs (13,7 de large : tient dans la base 14 × 14) : **enveloppe à 16 fuseaux alternés** rouge "
+        "braise (`EmberRed`) et crème (`FabricCream`), bouche ouverte ; **liseré de braise** (`Ember`, Neon #E8343F) : "
+        "ceinture à l'équateur et 8 gouttes, couronne au sommet, collerette de la bouche, veilleuse du brûleur.",
+        "Nacelle d'osier de 5 × 5 studs (`WoodLight`, texture déjà envoyée) à bourrelet, 6 sacs de lest (`FabricCream`) ; "
+        "brûleur de fer (`Iron`) : 4 montants, cadre, serpentin, 2 bouteilles, **16 câbles** jusqu'à la bouche.",
+        "**Tout le modèle monte et descend** (capacité « on monte à bord », 60 studs ; mouvement proposé : ± 0,6 stud au "
+        "repos, 4 s) : aucune pièce fixe, le code déplace le Model par son pivot (`BalloonPivot`). Amarres : **pas de "
+        "maillage** (elles s'allongeraient) : 4 `Beam` ou `RopeConstraint` du code entre `Tether_k` (au sol, à 6,6 studs "
+        "en diagonale, dans l'emplacement 24 × 24) et `TetherTop_k` (coins de la nacelle).",
+        "Repères : `Burner` (flamme du brûleur, regard vers le haut : `Fire` ou particules du code quand il rugit), "
+        "`Ember_1`, `Ember_2` (braises, Part séparée `Embers`), `Seat_1` à `Seat_4` (4 places debout dans la nacelle), "
+        "`Board` (marchepied, devant). Collisions : fond et 4 parois de la nacelle (on se tient dedans)."])
+
+
+# =========================================================================================================
+# 8. Forge de braise (ForgeEmber, Mythique, Monument) : « enclume, soufflet et foyer rougeoyant ; le marteau frappe et fait
+#    jaillir des etincelles quand on approche ». Base 14 x 14.
+def b_forge(a):
+    # dalle de pierre
+    a.box("Stone", (13.4, 11.6, 0.5), (0, 0, 0.25), bevel=0.1)
+    Z = 0.5
+    # foyer de pierre (au fond a gauche) : massif, bord, lit de braises, gueule rougeoyante
+    hx, hy = -2.6, -2.4
+    a.box("Stone", (5.4, 3.8, 2.4), (hx, hy, Z + 1.2), bevel=0.12)
+    for sx in (-1, 1):
+        a.box("Stone", (0.5, 3.9, 0.5), (hx + sx * 2.55, hy, Z + 2.65))
+    for sy in (-1, 1):
+        a.box("Stone", (5.5, 0.5, 0.5), (hx, hy + sy * 1.7, Z + 2.65))
+    for i in range(10):                                                          # braises du foyer
+        t = 2 * math.pi * i / 10
+        rr = 0.5 + 1.1 * ((i * 0.41) % 1.0)
+        chunk(a, "Ember", (hx + rr * math.cos(t) * 1.4, hy + rr * math.sin(t) * 0.9, Z + 2.45), 0.42, 300 + i)
+    a.box("Ember", (1.8, 0.08, 0.9), (hx, hy + 1.92, Z + 1.0))                  # gueule de la tuyere, cote avant
+    a.box("Stone", (2.3, 0.3, 0.3), (hx, hy + 2.0, Z + 1.6))
+    # hotte de fer et cheminee de pierre a couronne de braise
+    for sx in (-1, 1):
+        a.beam("Iron", (hx + sx * 2.5, hy + 1.6, Z + 2.9), (hx + sx * 2.3, hy + 1.4, Z + 5.1), 0.22, 0.22)
+    a.cone("Iron", 3.6, 2.2, (hx, hy, Z + 5.0), seg=4, twist=R(45), rtop=1.0, scale=(1.05, 0.78, 1.0), smooth=False)
+    corners = []                                                                 # liseré de braise sur les aretes de la hotte
+    for k in range(4):
+        t = R(45 + 90 * k)
+        lo = Vector((hx + 3.62 * math.cos(t) * 1.05, hy + 3.62 * math.sin(t) * 0.78, Z + 5.0))
+        hi = Vector((hx + 1.02 * math.cos(t) * 1.05, hy + 1.02 * math.sin(t) * 0.78, Z + 7.2))
+        strut(a, "Ember", tuple(lo), tuple(hi), 0.07, seg=3)
+        corners.append(lo)
+    for k in range(4):
+        strut(a, "Ember", tuple(corners[k]), tuple(corners[(k + 1) % 4]), 0.07, seg=3)
+    a.box("Stone", (1.6, 1.4, 6.0), (hx, hy - 0.2, Z + 9.9), bevel=0.08)
+    a.box("Stone", (2.0, 1.8, 0.35), (hx, hy - 0.2, Z + 12.9))
+    a.cyl("Ember", 0.72, 0.1, (hx, hy - 0.2, Z + 13.07), seg=4, rot=(0, 0, R(45)), caps=False, smooth=False)
+    # soufflet de cuir (devant le foyer, a gauche, dans la longueur Y) sur un cadre de fer, buse dans la face avant du foyer
+    bx_, by_ = hx - 1.5, hy + 3.55
+    prof = [(-1.36, 0.0), (-1.0, 0.47), (0.0, 0.72), (1.0, 0.47), (1.36, 0.0), (1.0, -0.47), (0.0, -0.72), (-1.0, -0.47)]
+    rz = (R(90), 0, R(90))
+    hinge = (bx_, by_ - 1.36, Z + 1.6)                                          # charniere cote buse : le soufflet est ouvert
+    for f, sc_, th in ((0.0, 1.0, 0.12), (0.25, 0.93, 0.2), (0.5, 0.78, 0.2), (0.75, 0.93, 0.2), (1.0, 1.0, 0.12)):
+        v = a.prism("LeatherDark", [(x * sc_, y * sc_) for x, y in prof], th, (bx_, by_, Z + 1.56 + 0.62 * f), rot=rz)
+        S.xform(v, S.about(hinge, rx=R(16) * f))
+    v = a.beam("LeatherDark", (bx_, by_ + 1.3, Z + 2.25), (bx_, by_ + 1.85, Z + 2.65), 0.16, 0.16)   # poignee
+    S.xform(v, S.about(hinge, rx=R(16)))
+    for sy in (-1, 1):
+        for sx in (-1, 1):
+            a.beam("Iron", (bx_ + sx * 0.45, by_ + sy * 0.85, Z), (bx_ + sx * 0.45, by_ + sy * 0.85, Z + 1.5), 0.15, 0.15)
+    tube(a, "Iron", [(bx_, by_ - 1.3, Z + 1.93), (bx_, hy + 2.1, Z + 1.8), (bx_, hy + 1.6, Z + 1.75)], 0.15, seg=6)
+    # enclume sur son billot de pierre (devant a droite) : pied, taille, table, bigorne, talon
+    ax, ay = 2.6, 1.6
+    a.cyl("Stone", 1.1, 1.75, (ax, ay, Z), seg=8, smooth=False)
+    az = Z + 1.75
+    a.cone("Iron", 0.95, 0.55, (ax, ay, az), seg=4, twist=R(45), rtop=0.55, scale=(1.3, 0.8, 1.0), smooth=False)
+    a.box("Iron", (1.0, 0.6, 0.45), (ax, ay, az + 0.75))
+    a.box("Iron", (2.4, 0.9, 0.45), (ax, ay, az + 1.18), bevel=0.05)
+    a.cone("Iron", 0.36, 1.45, (ax + 1.2, ay, az + 1.2), rot=(0, R(90), 0), seg=8, smooth=True, scale=(1.0, 1.25, 1.0))
+    a.box("Iron", (0.4, 0.7, 0.3), (ax - 1.35, ay, az + 1.25))
+    a.box("Ember", (1.25, 0.16, 0.12), (ax - 0.15, ay + 0.05, az + 1.46), rot=(0, 0, R(14)))   # fer porte au rouge
+    # pinces et outils sur le bord du foyer
+    for dx in (-0.25, 0.25):
+        a.beam("Iron", (hx + 1.8 + dx, hy + 1.6, Z + 2.92), (hx + 2.4 + dx * 2, hy + 2.6, Z + 0.05), 0.07, 0.07)
+    # grand marteau (groupe Hammer : il frappe autour du repere HammerPivot)
+    a.group = "Hammer"
+    piv = Vector((ax - 2.3, ay + 0.1, az + 1.85))                                # bout du manche (le marteau leve)
+    head = Vector((ax - 0.25, ay + 0.1, az + 3.25))
+    dd = head - piv
+    strut(a, "Iron", tuple(piv), tuple(head + dd.normalized() * 0.3), 0.1, seg=6)
+    a.box("Iron", (0.75, 0.72, 1.2), tuple(head + dd.normalized() * 0.1), rot=(0, math.atan2(-dd.z, dd.x), 0), bevel=0.06)
+    a.group = None
+    cols = [("Slab", (0, 0, 0.25), (13.4, 11.6, 0.5)), ("Hearth", (hx, hy, Z + 1.45), (5.5, 3.9, 2.9)),
+            ("Chimney", (hx, hy - 0.2, Z + 9.9), (1.6, 1.4, 6.0)), ("AnvilBlock", (ax, ay, Z + 1.4), (2.2, 2.2, 2.8)),
+            ("Bellows", (bx_, by_, Z + 1.4), (1.6, 3.0, 2.8))]
+    markers = {"HammerPivot": (tuple(piv), (0, 1, 0)), "Strike": ((ax - 0.15, ay + 0.05, az + 1.5), (0, 0, 1)),
+               "Fire": ((hx, hy, Z + 3.0), (0, 0, 1)), "Ember_1": ((ax - 0.15, ay, az + 1.6), None),
+               "Ember_2": ((hx, hy, Z + 3.2), None), "Ember_3": ((hx, hy - 0.2, Z + 13.3), None),
+               "SharpenCenter": ((0, 2.5, Z), (0, 1, 0))}
+    sh = normalize(a)
+    cols, markers = shifted(sh, cols, markers)
+    return dict(cols=cols, markers=markers, sep_hosts={"Ember": "Embers"}, groups_doc=[
+        "Forge de 13,4 × 11,6 studs (base 14 × 14), cheminée à 13,6 : dalle, foyer massif, billot et cheminée de pierre "
+        "(`Stone`, texture déjà envoyée) ; **hotte de fer**, enclume (pied, taille, table, bigorne, talon), buse, cadre du "
+        "soufflet et pinces (`Iron`) ; **soufflet de cuir** (`LeatherDark`).",
+        "**Braise** (`Ember`, Neon #E8343F) : lit de braises du foyer, gueule de la tuyère, **fer porté au rouge** sur "
+        "l'enclume, **liseré sur les arêtes et le bord de la hotte**, couronne de la cheminée.",
+        "Groupe `Hammer` (`Hammer_Iron`, grand marteau de fer) : il **frappe** en tournant autour du repère `HammerPivot` "
+        "(axe = LookVector, ± 35°, 0,5 s par coup, à l'approche) ; à chaque coup, gerbe d'étincelles au repère `Strike`.",
+        "Repères : `Fire` (foyer : crépitement, souffle du soufflet), `Ember_1` à `Ember_3` (étincelles de l'enclume, "
+        "braises du foyer et de la cheminée, Part séparée `Embers`), `SharpenCenter` (centre de la zone d'affûtage de "
+        "20 studs, devant la forge). Collisions : dalle, foyer, cheminée, billot, soufflet."])
+
+
+# =========================================================================================================
 SPECS, ROLE = [], {}
 
 
@@ -812,6 +999,8 @@ def add(cid, fn, budget, rarity, cat, slot, role, prestige):
 add("BrazierSummit", b_brazier, 2000, "Mythic", "Monument", "Monument", "grand brasero des cimes", "4/3/3/3/2/1 = 16")
 add("SnowWheel", b_snow_wheel, 2000, "Mythic", "Monument", "Monument", "grande roue des neiges (6 nacelles)",
     "4/3/3/3/2/1 = 16")
+add("Montgolfiere", b_montgolfiere, 2000, "Mythic", "Monument", "Monument", "montgolfière captive", "4/3/3/3/2/1 = 16")
+add("ForgeEmber", b_forge, 2000, "Mythic", "Monument", "Monument", "forge de braise", "3/4/3/3/2/1 = 16")
 add("GearParaglider", b_paraglider, 2000, "Mythic", "Gear", "Hold", "parapente (aile déployée)", "4/3/3/3/2/1 = 16")
 add("AuroraSpire", b_aurora_spire, 2000, "Divine", "Monument", "Monument", "flèche de l'aurore", "4/4/4/3/3/2 = 20")
 add("GearAuroraBoard", b_aurora_board, 2000, "Divine", "Gear", "Hold", "planche volante de l'aurore", "4/4/4/3/3/2 = 20")
@@ -913,7 +1102,7 @@ def render(sc, built, mdir):
     wheel["objs"] = wheel["objs"] + ghosts                                        # la planche montre les 6 nacelles
     ref = V.person(prev, 0.0, 0.0)
     tiles = S.render_tiles(sc, built, mdir, "colM1_tmp", ref, res=(620, 480), samples=32)
-    W_, H_ = S.save_grid(tiles, 3, os.path.join(mdir, f"{SLUG}_sheet.png"))
+    W_, H_ = S.save_grid(tiles, 4, os.path.join(mdir, f"{SLUG}_sheet.png"))
     print(f"SHEET {SLUG}_sheet.png {W_}x{H_}", flush=True)
     # planche « porte » : parapente et planche avec l'avatar au repere ; baguette a cote de la main ; monuments + avatar
     for o in ref:
@@ -957,12 +1146,15 @@ def render(sc, built, mdir):
     # monuments cote a cote avec un avatar (meme echelle)
     junk = []
     x = 0.0
-    for nm in ("MET_Collection_BrazierSummit", "MET_Collection_SnowWheel", "MET_Collection_AuroraSpire"):
+    for nm, w in (("MET_Collection_BrazierSummit", 15), ("MET_Collection_ForgeEmber", 17), ("MET_Collection_Montgolfiere", 18),
+                  ("MET_Collection_SnowWheel", 18), ("MET_Collection_AuroraSpire", 0)):
         junk += S.place_copy(by[nm], prev, (x, 0, 0), 0.0)
-        x += 22.0
-    ppl = V.person(prev, 8.0, 9.0)
-    out_tiles.append(_shot(sc, Vector((-8, -8, 0)), Vector((x - 10, 8, 28)), os.path.join(mdir, "colM1_porte_monuments.png"),
-                           "Brasero · Grande roue · Flèche de l'aurore (avatar 5 studs)", (0.12, 1.0, 0.22), lens=40))
+        if nm.endswith("SnowWheel"):
+            junk += S.place_copy(ghosts, prev, (x, 0, 0), 0.0)
+        x += w
+    ppl = V.person(prev, 7.5, 8.0)
+    out_tiles.append(_shot(sc, Vector((-8, -8, 0)), Vector((x + 7, 8, 36)), os.path.join(mdir, "colM1_porte_monuments.png"),
+                           "Flèche · Grande roue · Montgolfière · Forge · Brasero (avatar 5 studs)", (-0.12, 1.0, 0.2), lens=40))
     for o in junk + ppl:
         o.hide_render = True
     # baguette tenue : avatar et baguette au repere Grip, pres de la main droite
@@ -1096,8 +1288,8 @@ INTRO = ["Commande : Studio Director, 2026-12-10 (agent Art permanent, DEC-088, 
          "d'abord** : parmi les 15 Mythiques et 8 Divins, les objets qui sont des **objets 3D** (pas les auras, effets, "
          "titres, cadres ni impacts). Travail préparatoire : **rien n'entre dans la version jouée ce soir**.",
          "",
-         "**6 objets, 6 FBX** : `BrazierSummit`, `SnowWheel`, `GearParaglider` (Mythiques), `AuroraSpire`, "
-         "`GearAuroraBoard`, `GadgetAuroraWand` (Divins). Choix : `RideDogSled` (`MET_Glisse_DogSled_A`) et "
+         "**8 objets, 8 FBX** : `BrazierSummit`, `SnowWheel`, `Montgolfiere`, `ForgeEmber` (monuments), `GearParaglider` "
+         "(Mythiques), `AuroraSpire`, `GearAuroraBoard`, `GadgetAuroraWand` (Divins). Choix : `RideDogSled` (`MET_Glisse_DogSled_A`) et "
          "`PalAuroraSpirit` (`AuroraWolf`, compagnons) ont **déjà un modèle importé** (audit du 2026-12-09) : pas de "
          "nouveau maillage, seulement leur **carte** (rendu des FBX du dépôt).",
          "",
@@ -1110,7 +1302,12 @@ INTRO = ["Commande : Studio Director, 2026-12-10 (agent Art permanent, DEC-088, 
          "",
          "**Cartes 512 × 512** (fond transparent, cadrage 3/4) : `assets/icons/collection/<Id>.png`, pour la future bande "
          "d'ouverture des coffres. Sur les cartes des Divins, la pièce `_Aurora` montre les 7 clés de l'arc-en-ciel doré "
-         "réparties le long de la pièce (instantané de l'animation) ; dans le jeu, la pièce a une couleur à la fois."]
+         "réparties le long de la pièce (instantané de l'animation) ; dans le jeu, la pièce a une couleur à la fois.",
+         "",
+         "Cartes des 3 Mythiques et Divins **déjà modélisés** (même cadrage, même éclairage, FBX du dépôt relus, rien de "
+         "remodelé) : `PalChamoisEmber`, `RideDogSled` (traîneau et 4 chiens `MET_Animal_SledDog_Standing` aux repères "
+         "`Dog_*`), `PalAuroraSpirit` (loup translucide) : `tools/blender/render_collection_cards.py` (réutilisable pour "
+         "les cartes de tous les objets qui ont déjà un modèle)."]
 
 
 def sections(models):
@@ -1144,6 +1341,9 @@ def sections(models):
             "| Modèle | Pièce ou groupe | Mouvement proposé | Repère |", "|---|---|---|---|",
             "| `BrazierSummit` | `Flame` | vacillement (Transparency 0 à 0,3, 8 Hz au plus) | `Fire` |",
             "| `BrazierSummit` | — | braises qui montent (20 particules au plus, à moins de 80 studs) | `Ember_1` à `_3` |",
+            "| `Montgolfiere` | Model | monte et descend (± 0,6 stud, 4 s) ; à bord : monte à 60 studs (capacité) | `BalloonPivot` |",
+            "| `Montgolfiere` | — | le brûleur rugit et crache des braises à l'approche (flamme et particules du code) | `Burner`, `Ember_1`, `Ember_2` |",
+            "| `ForgeEmber` | `Hammer` | le marteau frappe (± 35° autour de l'axe, 0,5 s) à l'approche ; étincelles | `HammerPivot`, `Strike` |",
             "| `SnowWheel` | `Rotor` | rotation autour de l'axe (1 tour en 40 s ; plus vite avec des passagers) | `RotorPivot` |",
             "| `SnowWheel` | `Cabin`, `Cabin2` … `Cabin6` | translation avec leur repère `Cabin_k` (restent verticales) | `Cabin_1` à `_6` |",
             "| `GearParaglider` | Model | roulis ± 4° selon le virage ; braises aux bouts d'aile en vol | `Ember_L`, `Ember_R` |",
@@ -1172,6 +1372,12 @@ LIMITS = ["Rien n'est importé ; aucune capture Studio (qualité haute et basse,
           "6 nacelles dans une seule MeshPart (5 MeshParts au total, plus d'animation).",
           "**Bloc de recopie des nacelles non exécuté dans Studio** (comme tous les scripts de finition de ce lot) : à "
           "contrôler à l'import (6 nacelles visibles, verticales, au bout des 6 axes).",
+          "**Montgolfière** : tout le modèle bouge (aucune pièce fixe) ; les amarres ne sont pas modélisées (elles "
+          "s'allongeraient quand le ballon monte) : 4 `Beam` ou `RopeConstraint` du code entre les repères `Tether_k` et "
+          "`TetherTop_k`. Enveloppe en toile simple (vue des deux côtés seulement si le moteur rend les faces arrière : "
+          "la bouche est ouverte vers le bas, l'intérieur peut paraître vide en qualité basse).",
+          "**Forge** : le marteau est en fer (manche compris) pour tenir en 5 MeshParts ; le soufflet ne bouge pas "
+          "(proposition : il peut s'écraser en Size par le code).",
           "**Parapente** : aile stylisée de 15 studs d'envergure (un vrai parapente ferait ~ 40 studs) ; sellette taillée "
           "pour le torse R15 bloc ; sur un avatar Rthro, la sellette flotte ou entre dans le torse (accessoire rigide, "
           "comme les sacs du lot 3). Pas d'état « plié » : dans le sac, seule la carte le montre.",
@@ -1243,7 +1449,7 @@ with open(fin, "w", encoding="utf-8", newline="\n") as f:
     f.write(src)
 print("FINISH_PATCHED cabins", flush=True)
 
-d = dict(title="Collection v7, lot M1 : 6 objets 3D Mythiques et Divins",
+d = dict(title="Collection v7, lot M1 : 8 objets 3D Mythiques et Divins",
          script="model_collection_lotM1.py", blend=f"assets/blender/{CAT}/{SLUG}.blend", models=models,
          renders=([f"assets/models/{CAT}/{SLUG}_sheet.png", f"assets/models/{CAT}/{SLUG}_porte.png"]
                   + [f"assets/icons/collection/{s['cid']}.png" for s in SPECS]) if DO_RENDER else [],
