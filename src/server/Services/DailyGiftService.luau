@@ -21,7 +21,16 @@
 --   « NotReady » si le client l'ouvre avant. Le bonnet de Steve n'est PAS encore donné (contradiction DEC-100 à
 --   trancher : rapport U1 du Lead).
 --
--- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed.
+-- - DEC-119 / DEC-120 (CALENDRIER_CADEAUX §10 ; DailyRules.IceGift) : le cadeau OUVERT n° 1 donne un coffre de glace
+--   « Épique ou mieux » (+ les 20 € de Steve), le n° 2 la clé de glace SEULE (ni Fête ni argent), le n° 14 une clé de
+--   glace EN PLUS du cycle. Le coffre est ouvert TOUT DE SUITE (ChestService.OpenIce) dans le même pas que l'état du
+--   cadeau : le numéro du cadeau (`streak`) ne revient jamais, aucun coffre de glace n'est redonné après une reconnexion
+--   ou un changement de serveur. Coffres éteints pour le joueur (Features.Chests) : cadeau du cycle inchangé.
+--   Ordre : état du cadeau -> coffre de glace (refus : état rétabli, cadeau toujours prêt) -> argent. Si l'argent est
+--   refusé APRÈS le coffre (plafond du solde), le coffre reste donné et le cadeau consommé (argent 0, journalisé) : pas
+--   de 2e coffre possible.
+--
+-- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +46,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 
 local BoostService = require(script.Parent.BoostService)
+local ChestService = require(script.Parent.ChestService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
@@ -78,6 +88,12 @@ local function publish(player: Player, daily: DailyData)
 	player:SetAttribute(PATTR.DailyStreak, daily.streak)
 	player:SetAttribute(PATTR.DailyReadyAt, readyAtFor(player, daily))
 	player:SetAttribute(PATTR.DecorsOwed, table.concat(daily.decorsOwed, ","))
+	-- Coffre de glace du prochain cadeau (genre de ChestOddsRequest, « Détails » avant l'ouverture).
+	local floor = DailyRules.IceGift(daily.streak)
+	local ice = if floor ~= nil and ChestService.IsOn(player)
+		then (if floor == "Epic" then "IceEpic" else "IceKey")
+		else ""
+	player:SetAttribute(PATTR.DailyIce, ice)
 end
 
 local function store(player: Player, data: any, daily: DailyData)
@@ -103,18 +119,41 @@ local function onDailyGiftOpen(player: Player)
 		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotReady" })
 		return
 	end
-	local ok, refusal, out, gift = DailyRules.Open(before, os.time())
-	if not ok or out == nil or gift == nil then
+	local ok, refusal, out, opened = DailyRules.Open(before, os.time())
+	if not ok or out == nil or opened == nil then
 		reply(player, { action = "DailyGiftOpen", ok = false, error = (refusal or "NotReady") :: any })
 		return
 	end
+	local gift = opened
+	-- DEC-119 / DEC-120 : coffre de glace de ce numéro de cadeau, seulement si les coffres sont allumés pour le joueur.
+	local iceFloor, alone = DailyRules.IceGift(before.streak)
+	if iceFloor ~= nil and ChestService.IsOn(player) then
+		gift = DailyRules.WithIce(gift, iceFloor, alone)
+	end
 	store(player, data, out)
-	if gift.cents > 0 and not pay(player, gift.cents) then
-		if data.daily == out then
-			store(player, data, before)
+	if gift.ice ~= nil then
+		local iceOk, iceErr = ChestService.OpenIce(player, gift.ice)
+		if not iceOk then
+			if data.daily == out then
+				store(player, data, before)
+			end
+			reply(player, { action = "DailyGiftOpen", ok = false, error = (iceErr or "Unavailable") :: any })
+			return
 		end
-		reply(player, { action = "DailyGiftOpen", ok = false, error = "Cap" })
-		return
+	end
+	if gift.cents > 0 and not pay(player, gift.cents) then
+		if gift.ice ~= nil then
+			-- Le coffre de glace est déjà donné : le cadeau reste consommé (jamais un 2e coffre), argent perdu.
+			warn(`[DailyGift] {player.UserId} : argent du cadeau refusé (plafond) après le coffre de glace`)
+			gift = table.clone(gift)
+			gift.cents = 0
+		else
+			if data.daily == out then
+				store(player, data, before)
+			end
+			reply(player, { action = "DailyGiftOpen", ok = false, error = "Cap" })
+			return
+		end
 	end
 	if gift.party > 0 then
 		BoostService.Grant(player, "Party", gift.party)
@@ -125,7 +164,8 @@ local function onDailyGiftOpen(player: Player)
 	if gift.decor ~= nil then
 		ConstructionService.GrantGift(player)
 	end
-	print(`[DailyGift] {player.UserId} ouvre le jour {gift.day} : {gift.cents} centimes`)
+	local iceNote = if gift.ice then " + coffre de glace " .. gift.ice else ""
+	print(`[DailyGift] {player.UserId} ouvre le jour {gift.day} : {gift.cents} centimes{iceNote}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
 end
 

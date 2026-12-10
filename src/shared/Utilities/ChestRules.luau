@@ -15,13 +15,23 @@
 -- - Draw ne modifie RIEN : il rend un ChestDraw ; Apply écrit sur une COPIE de la collection, après le débit (achat) ou
 --   le retrait du stock (coffre gagné). Un diamant appliqué porte le numéro 0 (« n° en attente ») : le numéro est
 --   attribué ensuite par SerialService (compteur global, UpdateAsync).
--- - Coffre de glace (clé de glace, variante B) : IceChestOdds, sans pitié (nextPity inchangé), sans objet secret.
+-- - Coffre de glace : sans pitié (nextPity inchangé), sans objet secret. Plancher (DEC-119) : "Epic" -> IceChestEpicOdds
+--   (1er cadeau du jour), "Legendary" (ou `ice = true` sans plancher) -> IceChestOdds (clé de glace).
+-- - Limited de coffre (DEC-106, CHANCES_PAR_OBJET §2.1, §7) : chaque Limited NON possédé de
+--   Config/EconomyShop.ChestLimitedIds sort à 1 sur ChestLimitedOneIn[genre] (lignes disjointes, un seul tirage
+--   uniforme AVANT la rareté) ; les raretés se partagent le reste. Liste vide au lancement : aucun tirage de plus (le
+--   hasard consommé est celui d'avant). Garde-fou (§7) : Apply d'un Limited DÉJÀ possédé -> LimitedOwnedShards éclats,
+--   aucun 2e exemplaire ni numéro, anomalie "LimitedOwned" renvoyée à l'appelant (journal).
+-- - Prix (COFFRES_V7 §21.3) : ChestRules.PriceCents(genre, palier) : courbe B allumée -> sig2(ShopMinutes × début du
+--   palier) (RenownRules.ShopPriceCents) ; éteinte -> prix de Config/EconomyShop.Chests (inchangés).
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local Rarities = require(script.Parent.Parent.Config.Rarities)
+local RenownRules = require(script.Parent.RenownRules)
 
 type ChestKind = Chest.ChestKind
 type ChestDraw = Chest.ChestDraw
@@ -33,10 +43,15 @@ export type OddsContext = {
 	globe: boolean, -- neige de la boule à neige du propriétaire en cours (givré x2)
 	secretsOwned: { [string]: boolean }, -- objets secrets déjà possédés
 	ice: boolean?, -- coffre de glace
+	iceFloor: string?, -- DEC-119 : plancher du coffre de glace ("Epic" | "Legendary") ; implique ice
 	luck: Chest.LuckInput?, -- v7 : aurore, chocolat, soir (absent = aucun)
+	-- Limited de coffre candidats (TESTS seulement : remplace Config/EconomyShop.ChestLimitedIds) ; les possédés
+	-- (secretsOwned, qui est la liste `owned` complète) sont retirés.
+	limitedPool: { string }?,
 }
 
 local PPM = 1_000_000
+local LIMITED = "Limited"
 
 local ChestRules = {}
 
@@ -109,8 +124,18 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 		return nil
 	end
 	local surprises = EconomyShop.Surprises
-	local ice = context.ice == true
-	local weights: { [string]: number } = if ice then EconomyShop.IceChestOdds :: any else spec.odds :: any
+	local iceFloor = context.iceFloor
+	local ice = context.ice == true or iceFloor ~= nil
+	local weights: { [string]: number }
+	if ice then
+		local iceWeights = ChestRules.IceWeights(iceFloor)
+		if iceWeights == nil then
+			return nil
+		end
+		weights = iceWeights
+	else
+		weights = spec.odds :: any
+	end
 	-- Garantie : la règle la plus haute dont le compteur atteint nth - 1 impose sa rareté ou mieux.
 	local floor: string? = nil
 	if not ice then
@@ -134,6 +159,11 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 			total += weight
 		end
 	end
+	local limitedOneIn = ChestRules.LimitedOneIn(kind, ice)
+	local limiteds = if limitedOneIn > 0 then ChestRules.LimitedsLeft(context.secretsOwned, context.limitedPool) else {}
+	if #limiteds >= limitedOneIn then
+		limiteds = {} -- garde-fou de format (Config incohérente : LiveChecks la refuse)
+	end
 	local secretOneIn = 0
 	if not ice and #ChestRules.SecretsLeft(context.secretsOwned) > 0 then
 		secretOneIn = surprises.SecretOneIn[kind] or 0
@@ -155,7 +185,62 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 		diamondPpm = diamondPpm,
 		luckFrost = luckFrost,
 		luckDiamond = luckDiamond,
+		iceFloor = if ice then (iceFloor or "Legendary") else nil,
+		limiteds = limiteds,
+		limitedOneIn = if #limiteds > 0 then limitedOneIn else 0,
 	}
+end
+
+-- DEC-119 : chances du coffre de glace de plancher `floor` ("Epic" : IceChestEpicOdds ; "Legendary" ou nil :
+-- IceChestOdds). nil pour un autre plancher.
+function ChestRules.IceWeights(floor: string?): { [string]: number }?
+	if floor == nil or floor == "Legendary" then
+		return EconomyShop.IceChestOdds :: any
+	elseif floor == "Epic" then
+		return EconomyShop.IceChestEpicOdds :: any
+	end
+	return nil
+end
+
+-- « 1 sur N » d'un Limited de coffre pour ce genre (coffres de glace : N du coffre de l'aurore). 0 si inconnu.
+function ChestRules.LimitedOneIn(kind: ChestKind, ice: boolean): number
+	local byKind = EconomyShop.ChestLimitedOneIn :: { [string]: number }
+	local value = byKind[if ice then "Glow" else kind]
+	return if typeof(value) == "number" and value >= 1 then math.floor(value) else 0
+end
+
+-- Limited de coffre tirables (non possédés, ordre de la Config ; `pool` remplace la Config dans les tests).
+function ChestRules.LimitedsLeft(owned: { [string]: boolean }, pool: { string }?): { string }
+	local left: { string } = {}
+	for _, id in pool or EconomyShop.ChestLimitedIds do
+		if not owned[id] then
+			table.insert(left, id)
+		end
+	end
+	return left
+end
+
+-- Objets tirables d'une rareté (ordre de la Config ; nil si aucun). Lecture seule.
+function ChestRules.Pool(rarity: string): { string }?
+	return POOLS[rarity]
+end
+
+-- Prix d'un coffre en euros du jeu (centimes) pour un joueur au palier de renommée `tier` (COFFRES_V7 §21.3). Courbe B
+-- éteinte : prix de la Config (palier 0, inchangés) ; allumée : sig2(ShopMinutes.Chests[genre] × refStartCents du
+-- palier). nil si le genre est inconnu.
+function ChestRules.PriceCents(kind: ChestKind, tier: number): number?
+	local spec = ChestRules.Spec(kind)
+	if spec == nil then
+		return nil
+	end
+	if not RenownRules.Enabled then
+		return spec.price
+	end
+	local minutes = (EconomyRenown.ShopMinutes.Chests :: { [string]: number })[kind]
+	if typeof(minutes) ~= "number" or minutes ~= minutes or minutes <= 0 then
+		return spec.price
+	end
+	return RenownRules.ShopPriceCents(minutes, tier)
 end
 
 -- v7 (COFFRES_V7 §5.1, SOIREES §4.1) : multiplicateurs (givré, diamant) de la chance de variantes. Sources ADDITIONNÉES
@@ -250,15 +335,33 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 	if odds == nil then
 		return nil
 	end
-	local rarity = pickRarity(odds, rng)
-	if rarity == nil then
-		return nil
+	-- Limited de coffre (lignes disjointes) : un seul tirage uniforme sur 1..N, seulement s'il en reste (aucun hasard
+	-- consommé sinon : tirages d'avant inchangés).
+	local limited: string? = nil
+	if #odds.limiteds > 0 and odds.limitedOneIn > #odds.limiteds then
+		local roll = rng:NextInteger(1, odds.limitedOneIn)
+		if roll <= #odds.limiteds then
+			limited = odds.limiteds[roll]
+		end
 	end
-	local pool = POOLS[rarity]
-	local item = pool[rng:NextInteger(1, #pool)]
+	local rarity: string
+	local item: string
+	if limited ~= nil then
+		rarity, item = LIMITED, limited
+	else
+		local picked = pickRarity(odds, rng)
+		if picked == nil then
+			return nil
+		end
+		rarity = picked
+		local pool = POOLS[rarity]
+		item = pool[rng:NextInteger(1, #pool)]
+	end
 	local potion = ChestRules.IsPotion(item)
-	-- v7 : le tirage du givré est SAUTÉ pour une potion (« Givré : 2 % (hors potions) »).
-	local variant: Chest.Variant = if potion then "Normal" else ChestRules.RollVariant(odds, rarity, rng)
+	-- v7 : le tirage du givré est SAUTÉ pour une potion (« Givré : 2 % (hors potions) ») ; un Limited n'a pas de variante.
+	local variant: Chest.Variant = if potion or limited ~= nil
+		then "Normal"
+		else ChestRules.RollVariant(odds, rarity, rng)
 	local secret: string? = nil
 	if odds.secretOneIn > 0 and rng:NextInteger(1, odds.secretOneIn) == 1 then
 		local left = ChestRules.SecretsLeft(context.secretsOwned)
@@ -270,7 +373,12 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 	local shards = 0
 	local starAdded = false
 	local chargeAdded = false
-	if potion then
+	if limited ~= nil then
+		-- §7 : ne doit pas arriver (la liste exclut les possédés) ; garde-fou : éclats, jamais un 2e exemplaire.
+		if duplicate then
+			shards += ChestRules.LimitedOwnedShards
+		end
+	elseif potion then
 		-- v7 : 1re fois = 1 charge ; doublon : +1 charge jusqu'à PotionStackMax, puis les éclats ; jamais d'étoile.
 		local charges = if state.charges then state.charges[item] or 0 else 0
 		if not duplicate or charges < surprises.PotionStackMax then
@@ -324,11 +432,49 @@ export type Applied = {
 	diamonds: { [string]: number },
 	charges: { [string]: number }, -- v7 : charges des potions
 	shards: number,
+	-- Garde-fou §7 : "LimitedOwned" si un Limited de coffre DÉJÀ possédé arrive ici (profil chargé deux fois, sauvegarde
+	-- réparée, tirage forcé) : LimitedOwnedShards éclats, aucun 2e exemplaire ni numéro ; l'appelant journalise.
+	anomaly: string?,
+	guardShards: number, -- éclats ajoutés par le garde-fou (0 sinon), déjà comptés dans `shards`
 }
+
+-- Éclats d'un Limited de coffre déjà possédé (valeur d'un doublon Divine, CHANCES_PAR_OBJET §7).
+ChestRules.LimitedOwnedShards = EconomyShop.DuplicateShards.Divine or 1_000
+
+-- Vrai si l'objet est un Limited (rareté "Limited" du catalogue).
+function ChestRules.IsLimited(item: string): boolean
+	local entry = Catalog.ById[item]
+	return entry ~= nil and entry.rarity == LIMITED
+end
+
 function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (Applied?, string?)
-	local total = shards + draw.shards
+	local limited = draw.rarity == LIMITED or ChestRules.IsLimited(draw.item)
+	local guardShards = 0
+	local anomaly: string? = nil
+	if limited and state.owned[draw.item] == true then
+		anomaly = "LimitedOwned"
+		-- Le tirage a déjà compté les éclats s'il voyait le doublon ; sinon le garde-fou les ajoute ici.
+		if not draw.duplicate then
+			guardShards = ChestRules.LimitedOwnedShards
+		end
+	end
+	local total = shards + draw.shards + guardShards
 	if total > Limits.SchemaMaxShards then
 		return nil, "Cap"
+	end
+	if anomaly ~= nil then
+		-- Rien d'autre ne change : ni exemplaire, ni numéro, ni variante.
+		return {
+			owned = table.clone(state.owned),
+			stars = table.clone(state.stars),
+			frost = table.clone(state.frost),
+			diamonds = table.clone(state.diamonds),
+			charges = table.clone(state.charges or {}),
+			shards = total,
+			anomaly = anomaly,
+			guardShards = guardShards,
+		},
+			nil
 	end
 	local owned = table.clone(state.owned)
 	local stars = table.clone(state.stars)
@@ -351,7 +497,17 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 	if draw.secret ~= nil then
 		owned[draw.secret] = true
 	end
-	return { owned = owned, stars = stars, frost = frost, diamonds = diamonds, charges = charges, shards = total }, nil
+	return {
+		owned = owned,
+		stars = stars,
+		frost = frost,
+		diamonds = diamonds,
+		charges = charges,
+		shards = total,
+		anomaly = nil,
+		guardShards = 0,
+	},
+		nil
 end
 
 -- Rareté d'un objet de coffre (nil : Limited, secret ou inconnu).

@@ -599,6 +599,9 @@ return function(test: TestKit.TestFn)
 				-- seulement, aucun effet de jeu (Utilities/FunnelRules.ValidShopIntent, Analytics.spec).
 				ShopFunnel = true,
 				RobuxShopBuy = true, -- 2026-12-10 : boutique Robux (DEC-118), identifiant d'offre seulement
+				-- 2026-12-10 (CHANCES_PAR_OBJET) : chances par objet d'un coffre, genre de la liste fermée seulement ; lecture
+				-- seule, aucun prix ni chance du client (ChestOddsRules.ValidRequest, ChestOdds.spec).
+				ChestOddsRequest = true,
 				-- U1 (DEC-110 technique 1) : dernier boulon de la grande réparation, SANS argument (1 jeton / 5 s) ; le
 				-- serveur vérifie tout (profil, vallée occupée, plaque TBar6 payée, boulon pas encore serré) ; aucun argent
 				-- ni XP, seulement le « déjà vu » Heritage et la cinématique (HeritageCinematic.Repair, HeritageBolt.spec).

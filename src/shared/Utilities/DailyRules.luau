@@ -5,6 +5,7 @@
 -- Aucune XP, aucun achat, aucun « passer un jour » (D11, DEC-009).
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
 type ProgressionConfig = EconomyProgression.ProgressionConfig
@@ -79,6 +80,43 @@ function DailyRules.Open(
 		decorsOwed = table.clone(daily.decorsOwed),
 	}
 	return true, nil, out, result
+end
+
+-- DEC-119 / DEC-120 (CALENDRIER_CADEAUX §10, COFFRES_V7 §3.5) : coffre de glace du cadeau OUVERT numéro
+-- `openedBefore + 1` (openedBefore = daily.streak AVANT l'ouverture : la série ne baisse jamais, chaque numéro n'arrive
+-- qu'une fois dans la vie du profil). Renvoie (plancher, seul) :
+-- - EconomyShop.FirstGiftIce[N] (1er cadeau "Epic", 2e "Legendary") : il REMPLACE le coffre du cycle ; le 1er garde son
+--   argent (20 € de Steve), le 2e est donné SEUL (ni Fête, ni argent, ni vitesse, ni décor : `seul` = true) ;
+-- - N dans EconomyShop.IceKeyMilestones (14e, DEC-120) : clé de glace ("Legendary") EN PLUS du cadeau du cycle.
+-- (nil, false) sinon.
+function DailyRules.IceGift(openedBefore: number): (string?, boolean)
+	if typeof(openedBefore) ~= "number" or openedBefore ~= openedBefore or openedBefore < 0 then
+		return nil, false
+	end
+	local n = math.floor(openedBefore) + 1
+	local first = EconomyShop.FirstGiftIce[n]
+	if first ~= nil then
+		return first, n >= 2
+	end
+	for _, milestone in EconomyShop.IceKeyMilestones do
+		if milestone == n then
+			return "Legendary", false
+		end
+	end
+	return nil, false
+end
+
+-- Contenu du cadeau avec son coffre de glace (copie). `alone` : seul le coffre est donné.
+function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean): DailyGiftResult
+	local out = table.clone(gift)
+	out.ice = floor
+	if alone then
+		out.cents = 0
+		out.party = 0
+		out.speed = 0
+		out.decor = nil
+	end
+	return out
 end
 
 -- Revenu de référence (centimes/min) d'une fenêtre : `cents` payés par les clients pendant `seconds` secondes de

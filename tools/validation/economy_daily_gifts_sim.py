@@ -60,6 +60,10 @@ ICE_ODDS = {"Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.Ice
 ICE_EPIC_ODDS = {"Epic": 3800, "Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.IceChestEpicOdds (I1)
 FIRST_GIFT_ICE = ["Epic", "Legendary"]  # EconomyShop.FirstGiftIce : plancher du coffre de glace du N-ième cadeau
 FIRST_GIFT_ICE_REPLACES_PINE = True  # le coffre de glace REMPLACE le pin du cycle de ce cadeau (contrôle W1)
+# DEC-120 (créateur, 2026-12-10 03:04) : la clé de glace du 14e cadeau est GARDÉE, EN PLUS du cadeau du cycle de ce
+# jour-là. Exception assumée à la règle « pas plus vite » (COFFRES_V7 §3.5) : environ 1,7 semaine d'avance moyenne.
+ICE_KEY_MILESTONES = [14]  # EconomyShop.IceKeyMilestones (contrôle I1f)
+DEC120_MAX_AHEAD_WEEKS = 2.5  # garde-fou de l'exception DEC-120 : au-delà, revoir avec le créateur
 GLOW_ODDS = {"Rare": 2000, "Epic": 3800, "Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.Chests Glow
 DUP_SHARDS = {"Common": 5, "Rare": 25, "Epic": 60, "Legendary": 150, "Mythic": 400, "Divine": 1000}
 EMILE_CHAIR_S1_EUR = 200.0  # 1re section du télésiège d'Émile (GDD E5, v1.5) : piste « remontée offerte »
@@ -110,6 +114,13 @@ def read_first_gift_ice():
     src = open(SHOP, encoding="utf-8").read()
     m = re.search(r"FirstGiftIce\s*=\s*table\.freeze\(\{([^}]*)\}", src)
     return re.findall(r'"(\w+)"', m.group(1)) if m else None
+
+
+def read_ice_key_milestones():
+    """DEC-120 : `IceKeyMilestones = table.freeze({ 14 })` de Config/EconomyShop (lecture seule)."""
+    src = open(SHOP, encoding="utf-8").read()
+    m = re.search(r"IceKeyMilestones\s*=\s*table\.freeze\(\{([^}]*)\}", src)
+    return [int(v) for v in re.findall(r"\d+", m.group(1))] if m else None
 
 
 # Coffres du calendrier v7 (COFFRES_V7 §13 : jour 5 en aurore), communs à tous les scénarios proposés.
@@ -566,12 +577,17 @@ def main():
         "COFFRES_V7 §3.5)", ref_r[0] - kept[0] <= 1 and ref_r[2] - kept[2] <= 1.0,
         f"médiane {ref_r[0] - kept[0]:+d} sem., moyenne {ref_r[2] - kept[2]:+.2f} sem.")
     m14 = r119["DEC-119 retenu + clé au 14e cadeau"]["regular"]
-    chk("W2 la clé du 14e cadeau EN PLUS ferait finir le régulier plus d'une semaine plus tôt (moyenne) : elle est "
-        "retirée du calendrier (CALENDRIER_CADEAUX §10)", ref_r[2] - m14[2] > 1.0,
-        f"moyenne {ref_r[2] - m14[2]:+.2f} sem. contre {ref_r[2] - kept[2]:+.2f}")
+    # DEC-120 : la clé du 14e cadeau est GARDÉE. L'avance dépasse la règle « pas plus vite » (1 semaine) : exception
+    # assumée par le créateur, contrôlée seulement contre un garde-fou (DEC120_MAX_AHEAD_WEEKS) au lieu d'un échec.
+    ahead14 = ref_r[2] - m14[2]
+    print(f"  DEC-120 : clé du 14e gardée, avance moyenne {ahead14:+.2f} sem. (> 1 sem. : exception assumée par le "
+          f"créateur)" if ahead14 > 1.0 else f"  DEC-120 : clé du 14e gardée, avance moyenne {ahead14:+.2f} sem.")
+    chk("W2 DEC-120 (exception assumée) : clé du 14e cadeau gardée EN PLUS ; avance moyenne du régulier sous le "
+        f"garde-fou de {DEC120_MAX_AHEAD_WEEKS} semaines", ahead14 <= DEC120_MAX_AHEAD_WEEKS,
+        f"moyenne {ahead14:+.2f} sem. contre {ref_r[2] - kept[2]:+.2f} sans la clé")
     chk("W3 le pin remplacé par la glace : décidé = 2 coffres en moins sur 30 cadeaux, aucun argent en plus",
         FIRST_GIFT_ICE_REPLACES_PINE)
-    dec = decided_calendar(cur)
+    dec = decided_calendar(cur, milestones=tuple(ICE_KEY_MILESTONES))
     for n, _, _ in PROFILES:
         _, tmin, _, skipped, worst, _ = run_profile(dec, *[(f, p) for nn, f, p in PROFILES if nn == n][0])
         _, tmin0, _, _, _, _ = summary[("ACTUEL", n)]
@@ -590,6 +606,8 @@ def main():
         str(read_shop_odds("IceChestEpicOdds")))
     chk("I1e Config EconomyShop.FirstGiftIce = simulateur", read_first_gift_ice() == FIRST_GIFT_ICE,
         str(read_first_gift_ice()))
+    chk("I1f Config EconomyShop.IceKeyMilestones = simulateur (DEC-120 : clé de glace du 14e cadeau gardée)",
+        read_ice_key_milestones() == ICE_KEY_MILESTONES, str(read_ice_key_milestones()))
     party = cfg["Boosts"]["Party"]
     chk("Config Boosts.Party (x2, 180 s, 1 800 s par jour)", party["Multiplier"] == PARTY_MULT and
         party["DurationSeconds"] == PARTY_S and party["DailyCapSeconds"] == PARTY_CAP_S)

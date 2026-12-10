@@ -115,6 +115,9 @@ export type RemoteName =
 	| "ChestResult"
 	| "ChestState"
 	| "RarityBeam"
+	-- Chances par objet (CHANCES_PAR_OBJET.md ; Services/ChestService, Utilities/ChestOddsRules) :
+	| "ChestOddsRequest"
+	| "ChestOdds"
 	-- Modèles de station (DEC-098, StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
 	| "BuildKind"
 	| "ModelAdopt"
@@ -980,6 +983,25 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : rayon de lumière d'un objet Légendaire ou mieux, affichage seulement",
 	},
+	-- Client -> serveur : (kind: Types/Chest.OddsViewKind : "Pine" | "Alpine" | "Summit" | "Glow" | "IceEpic" | "IceKey")
+	-- demander les chances PAR OBJET de ce coffre (écran « Détails », avant l'achat et avant l'ouverture). Intention
+	-- seulement (Utilities/ChestOddsRules.ValidRequest : 1 argument de la liste fermée) ; chances, pitié, chocolat,
+	-- objets possédés et PolicyService : serveur (Services/ChestService). Réponse : ChestOdds. Ignorée tant que
+	-- Features.Chests est éteint pour le joueur. Lecture seule : rien n'est écrit.
+	ChestOddsRequest = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : demander les chances par objet d'un coffre (genre), lecture seule",
+	},
+	-- Serveur -> client demandeur : Types/Chest.OddsView (chances par objet, total 100, pitié, chocolat, restricted).
+	-- Envoyée après ChestOddsRequest, puis de nouveau quand la pitié, le chocolat, les objets possédés ou la réponse de
+	-- PolicyService changent (pour le dernier genre demandé, pendant 10 min). Affichage seulement.
+	ChestOdds = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : chances par objet d'un coffre (Types/Chest.OddsView), affichage seulement",
+	},
 	-- ===== Modèles de station (DEC-098, docs/design/MODELES_STATION.md, docs/ui/CONSTRUIRE_MODELES.md §6.3) =====
 	-- Services/StationModelService ; arguments : Utilities/StationModelRequests. "Unavailable" tant que
 	-- FeatureGate.IsOn("StationModels", joueur) est faux. INTENTIONS seulement : le serveur revérifie modèle débloqué,
@@ -1133,6 +1155,8 @@ local NAMES = table.freeze({
 	ChestResult = "ChestResult" :: RemoteName,
 	ChestState = "ChestState" :: RemoteName,
 	RarityBeam = "RarityBeam" :: RemoteName,
+	ChestOddsRequest = "ChestOddsRequest" :: RemoteName,
+	ChestOdds = "ChestOdds" :: RemoteName,
 	BuildKind = "BuildKind" :: RemoteName,
 	ModelAdopt = "ModelAdopt" :: RemoteName,
 	DecorSet = "DecorSet" :: RemoteName,
