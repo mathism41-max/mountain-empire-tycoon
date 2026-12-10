@@ -15,8 +15,10 @@ Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC
 - Source : `assets/blender/kit_palier1/palier1_bois.blend`
 - Export : `assets/models/kit_palier1/carpet_look1.fbx` (97 Ko) → `MET_School_Carpet_A_Look1`
 - Export : `assets/models/kit_palier1/snow_cannon_look1.fbx` (70 Ko) → `MET_Equip_SnowCannon_A_Look1`
+- Export : `assets/models/kit_palier1/rental_l1_look1.fbx` (82 Ko) → `MET_Building_Rental_L1_Look1`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-snow-cannon-look1-2026-12-10.png`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-rental-l1-look1-2026-12-10.png`
 - Finition Studio : `tools/blender/finish_palier1_bois_studio.luau` (généré, non exécuté)
 
 ## `MET_School_Carpet_A_Look1`
@@ -108,11 +110,55 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 
 Collisions : dossier `Colliders`, 2 Parts invisibles (Tower, Head) ; aucune MeshPart ne collisionne.
 
+## `MET_Building_Rental_L1_Look1`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **1028** (budget 4000) |
+| MeshParts | 13 |
+| Size dans Studio (X × Y × Z) | **17,34 × 13,22 × 13,49 studs** (4,86 × 3,70 × 3,78 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Building_Rental_L1_Look1_Accent` | 48 | SmoothPlastic | #4A3020 | — |
+| `MET_Building_Rental_L1_Look1_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_Building_Rental_L1_Look1_BlockDark` | 116 | SmoothPlastic | #6B4528 | — |
+| `MET_Building_Rental_L1_Look1_BlockIron` | 96 | SmoothPlastic | #2A2D33 | — |
+| `MET_Building_Rental_L1_Look1_BlockLight` | 148 | SmoothPlastic | #8A5A34 | — |
+| `MET_Building_Rental_L1_Look1_BlockSand` | 60 | SmoothPlastic | #C4A06E | — |
+| `MET_Building_Rental_L1_Look1_BlockStone` | 84 | SmoothPlastic | #8C8C88 | — |
+| `MET_Building_Rental_L1_Look1_BlockTimber` | 184 | SmoothPlastic | #4A3020 | — |
+| `MET_Building_Rental_L1_Look1_Light` | 12 | Neon | #FFB65C | — |
+| `MET_Building_Rental_L1_Look1_Primary` | 12 | SmoothPlastic | #5A3B26 | — |
+| `MET_Building_Rental_L1_Look1_Secondary` | 72 | SmoothPlastic | #A27A52 | — |
+| `MET_Building_Rental_L1_Look1_Sign_BlockSand` | 12 | SmoothPlastic | #C4A06E | — |
+| `MET_Building_Rental_L1_Look1_Snow` | 176 | Snow | #F4F7FB | — |
+
+Pièces nommées pour le code :
+- Version palier 1 « blocs couleur bois » (DEC-077) de la location, niveau 1 : même emprise que `MET_Building_Rental_L1_V3` (20 × 14 studs de `Config/Buildings.Rental`), pivot au sol au centre, façade −Z Roblox. Formes de la planche 31 (cabane à pignon en façade) et du « Stand » de la planche 64b (grand comptoir ouvert, étagères de matériel). Aucune couleur vive.
+- Enseigne **vierge** `MET_Building_Rental_L1_Look1_Sign_BlockSand` (6,0 × 1,5 studs) sur le pignon : à ajouter à `signs` de `Config/Buildings.Rental` (texte « Location », DEC-050). Repère `Sign`.
+- Recoloration (`Customization.Recolorable.Rental`, `CustomizeRules.SlotOfName`) : `_Primary` = porte, `_Secondary` = encadrements du comptoir et de la porte, `_Accent` = planches de rive ; bruns du palier 1 par défaut, SmoothPlastic (aucune texture qui masquerait la couleur).
+- Repères : `Customer` (client au comptoir, face au bâtiment), `Staff` (loueur derrière le comptoir, face aux clients), `Door`, `Lamp` (PointLight chaude la nuit si le jeu l'allume ; seule touche chaude). Collisions : `Body` (murs) et `Counter` (comptoir) ; skis, chevalet et lanterne sans collision.
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `Sign` | (0,00 ; 9,40 ; -4,85) | LookVector (0 ; 0 ; -1) |
+| `Door` | (-3,80 ; 0,00 ; -6,10) | LookVector (0 ; 0 ; -1) |
+| `Customer` | (2,75 ; 0,00 ; -6,70) | LookVector (0 ; 0 ; 1) |
+| `Staff` | (2,75 ; 0,70 ; -2,30) | LookVector (0 ; 0 ; -1) |
+| `Lamp` | (-6,15 ; 6,47 ; -5,00) | — |
+
+Collisions : dossier `Colliders`, 2 Parts invisibles (Body, Counter) ; aucune MeshPart ne collisionne.
+
 ## Branchement proposé (Lead)
 
 Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :
 1. **Tapis** : `V1Look` pose un seul modèle (`ground.carpet`). Pour les paliers, soit une liste par version (`carpetLooks = { [1] = "School/MET_School_Carpet_A_Look1", [2] = "School/MET_School_Carpet_A", [3] = "School/MET_School_Carpet_A_Look3" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.
 2. **Canon à neige** : versions par le nommage habituel (3 = `Equipment/MET_Equip_SnowCannon_A`, 2 = `Tree/MET_Tree_SnowCannon`, 1 = `Equipment/MET_Equip_SnowCannon_A_Look1`). Même enveloppe (≈ 5,6 × 9,5 × 7,5 contre 7,26 × 9,41 × 7,49), mêmes repères `HeadPivot`, `Nozzle`, `FanAxis`, mêmes groupes `Head` et `Fan` : il peut remplacer `Tree/MET_Tree_SnowCannon` dans `SkillVisuals` aux premiers rangs (taille de `SkillVisuals` à ajuster : `Vector3.new(5.6, 9.51, 7.47)`), ou servir de canon posé au palier 1 si une cible `Look` « SnowCannon » est créée.
+3. **Location** : la location garde un modèle par **niveau** (pas de versions). Deux choix, à trancher par le Studio Director avec le créateur : (a) `MET_Building_Rental_L1_Look1` devient le modèle du niveau 1 au début de partie (`assets = { "Buildings/MET_Building_Rental_L1_Look1", "Buildings/MET_Building_Rental_L1_V3", ... }`), la V3 réaliste venant avec une cible `Look` « Rental » ; (b) ajouter `lookAssets = { [1] = ..._L1_Look1, [3] = ..._L1_V3 }` (attention : `BuildingModels` ne prend alors plus le modèle par niveau). Dans les deux cas, ajouter à `signs` : `{ part = "MET_Building_Rental_L1_Look1_Sign_BlockSand", text = "Location", facing = Vector3.new(0, 0, -1) }`. Size 17,34 × 13,22 × 13,49 : tient dans l'emprise 20 × 14.
 
 ## Checklist d'import (Studio Director, DEC-025, après accord)
 
@@ -120,6 +166,7 @@ Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-develop
 2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets.School`) :
    - `FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }`
    - `FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }`
+   - `FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }`
 3. Sélectionner le ou les Models, coller `tools/blender/finish_palier1_bois_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
 4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `BlockIron`, `Pane`, `BlockSand`, `Primary`, `Secondary`, `Accent` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
 5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).

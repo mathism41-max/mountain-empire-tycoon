@@ -361,6 +361,122 @@ def b_cannon_look1(a):
                             "mouvements »)."])
 
 
+# =========================================================================================================== location palier 1
+def b_rental_look1(a):
+    """Location de skis palier 1 (planche 31 niveau 1 + planche 64b « Stand ») : cabane de blocs bruns sur socle de pierre,
+    pignon en facade, grand comptoir ouvert a gauche (etageres de chaussures et casques en blocs), porte a droite, enseigne
+    vierge sur le pignon, lanterne (seule touche chaude), skis de bois appuyes, chevalet vierge."""
+    X0, X1, Y0, Y1, FL, WT = -7.0, 7.0, -4.5, 4.5, 0.6, 8.3
+    a.bx(ST, (X0 - 0.15, Y0 - 0.15, 0), (X1 + 0.15, Y1 + 0.15, FL))                      # socle de pierre
+    # murs : dos et cotes pleins, facade percee (comptoir x -6,0..0,5 / z 3,2..7,0 ; porte x 2,4..5,2 / z FL..7,4)
+    a.bx(D_, (X0, Y0, FL), (X1, Y0 + 0.6, WT))
+    for x in (X0, X1 - 0.6):
+        a.bx(D_, (x, Y0 + 0.6, FL), (x + 0.6, Y1, WT))
+    yf0 = Y1 - 0.6
+    a.bx(D_, (X0 + 0.6, yf0, FL), (-6.0, Y1, WT))
+    a.bx(D_, (-6.0, yf0, FL), (0.5, Y1, 3.2))
+    a.bx(D_, (-6.0, yf0, 7.0), (0.5, Y1, WT))
+    a.bx(D_, (0.5, yf0, FL), (2.4, Y1, WT))
+    a.bx(D_, (2.4, yf0, 7.4), (5.2, Y1, WT))
+    a.bx(D_, (5.2, yf0, FL), (X1 - 0.6, Y1, WT))
+    a.bx(T_, (X0 + 0.6, Y0 + 0.6, FL), (X1 - 0.6, Y1 - 0.6, FL + 0.1))                  # plancher
+    # poteaux d'angle et sabliere
+    for x in (X0, X1):
+        for y in (Y0, Y1):
+            a.bx(T_, (x - 0.5, y - 0.5, FL), (x + 0.5, y + 0.5, WT))
+    a.bx(T_, (X0 - 0.5, Y1 - 0.1, WT - 0.7), (X1 + 0.5, Y1 + 0.5, WT))
+    a.bx(T_, (X0 - 0.5, Y0 - 0.5, WT - 0.7), (X1 + 0.5, Y0 + 0.1, WT))
+    # comptoir du stand : plateau sable, devanture claire en saillie, encadrement (emplacement 2)
+    a.bx(L_, (-6.0, Y1, FL), (0.5, Y1 + 0.7, 3.0))
+    a.bx("BlockSand", (-6.25, Y1 - 0.9, 3.0), (0.75, Y1 + 1.0, 3.4))
+    for (x0, x1, z0, z1) in ((-6.35, -6.0, 3.4, 7.35), (0.5, 0.85, 3.4, 7.35), (-6.35, 0.85, 7.0, 7.35)):
+        a.bx("Secondary", (x0, Y1 - 0.05, z0), (x1, Y1 + 0.25, z1))
+    # interieur vu par le comptoir : deux etageres, chaussures et casques en blocs
+    for z in (4.4, 5.9):
+        a.bx(L_, (-6.3, Y0 + 0.6, z), (0.2, Y0 + 1.5, z + 0.25))
+        for i in range(5):
+            x = -5.6 + i * 1.3
+            if z < 5:
+                a.bx(ST, (x - 0.35, Y0 + 0.75, z + 0.25), (x + 0.35, Y0 + 1.35, z + 0.85))
+            else:
+                a.bx(T_, (x - 0.4, Y0 + 0.7, z + 0.25), (x + 0.4, Y0 + 1.4, z + 0.95))
+    a.bx(T_, (-6.3, Y0 + 2.4, FL), (0.2, Y0 + 3.4, 2.8))                                  # etabli de fartage
+    # porte (emplacement 1), encadrement (emplacement 2), poignee, marche de pierre
+    a.bx("Primary", (2.4, Y1 - 0.45, FL), (5.2, Y1 - 0.2, 7.4))
+    for (x0, x1, z0, z1) in ((2.05, 2.4, FL, 7.75), (5.2, 5.55, FL, 7.75), (2.05, 5.55, 7.4, 7.75)):
+        a.bx("Secondary", (x0, Y1 - 0.05, z0), (x1, Y1 + 0.25, z1))
+    a.bx(IR, (4.55, Y1 - 0.2, 3.7), (4.8, Y1 + 0.05, 4.3))
+    a.bx(ST, (2.0, Y1, 0), (5.6, Y1 + 1.0, 0.35))
+    # toit a deux pans enneige, pignon en facade ; planches de rive (emplacement 3)
+    pitch, ov = 28.0, 0.9
+    K.Asset.gable_roof(a, width=X1 - X0, depth=Y1 - Y0, wall_top=WT, pitch_deg=pitch, overhang=ov, thick=0.5, snow=0.45,
+                       ridge_axis="Y", cx=0, cy=0, roof_key=L_, snow_key="Snow", gable_key=D_)
+    tp = math.tan(R(pitch))
+    ridge = WT + tp * (X1 - X0) / 2
+    for yy in (Y1 + ov + 0.05, Y0 - ov - 0.05):
+        for s in (-1, 1):
+            p0 = (s * ((X1 - X0) / 2 + ov), yy, WT - tp * ov + 0.15)
+            p1 = (0.0, yy, ridge + 0.15)
+            a.beam("Accent", p0, p1, 0.3, 0.6)
+    # enseigne VIERGE sur le pignon (texte « Location » pose par le jeu, DEC-050)
+    a.group = "Sign"
+    a.bx("BlockSand", (-3.0, Y1, 8.65), (3.0, Y1 + 0.35, 10.15))
+    a.group = None
+    # lanterne (seule touche chaude) a droite de la porte
+    lx, lyy, lz = 6.15, Y1 + 0.5, 6.1
+    a.bx(IR, (lx - 0.08, Y1, lz + 0.9), (lx + 0.08, lyy + 0.1, lz + 1.05))
+    a.bx(IR, (lx - 0.3, lyy - 0.3, lz + 0.75), (lx + 0.3, lyy + 0.3, lz + 0.9))
+    a.bx("Light", (lx - 0.22, lyy - 0.22, lz), (lx + 0.22, lyy + 0.22, lz + 0.75))
+    a.bx(IR, (lx - 0.26, lyy - 0.26, lz - 0.1), (lx + 0.26, lyy + 0.26, lz))
+    # skis de bois appuyes contre le mur +X, batons sombres
+    for i, y in enumerate((0.6, 1.5, 2.4)):
+        key = "BlockSand" if i % 2 == 0 else L_
+        for dy in (-0.2, 0.2):
+            c = Vector((X1 + 0.5 + 0.55, y + dy, 2.7))
+            a.box(key, (0.12, 0.32, 5.4), tuple(c), rot=(0, R(-12), 0))
+    for dy in (-0.15, 0.15):
+        a.box(IR, (0.12, 0.12, 4.6), (X1 + 0.5 + 0.45, -0.6 + dy, 2.3), rot=(0, R(-10), 0))
+    # chevalet vierge devant la facade (tableau sombre, rien d'ecrit)
+    cxs, cys = 1.4, Y1 + 1.6
+    for s in (-1, 1):
+        a.box(T_, (1.3, 0.12, 3.0), (cxs, cys + s * 0.3, 1.45), rot=(R(s * 11), 0, 0))
+        a.box(IR, (1.05, 0.06, 1.6), (cxs, cys + s * 0.36, 1.85), rot=(R(s * 11), 0, 0))
+    # congeres au pied des murs
+    for c, sz in (((X0 + 0.4, Y1 + 0.6, 0), (1.3, 0.9, 0.55)), ((X1 - 0.3, Y0 - 0.6, 0), (1.5, 1.0, 0.6)),
+                  ((X0 - 0.6, Y0 + 1.0, 0), (1.0, 1.6, 0.5))):
+        V.drift(a, c, sz, key="Snow", sub=1)
+    # miroir en X : vue de face (depuis -Z Roblox), la porte est a DROITE comme sur la planche 31 et la V3
+    for b in a.bms.values():
+        for v in b.verts:
+            v.co.x = -v.co.x
+    S.center_box(a)
+    cols = V.Cols()
+    cols.add("Body", (X0 - 0.5, Y0 - 0.5, 0), (X1 + 0.5, Y1 + 0.1, WT))
+    cols.add("Counter", (-0.75, Y1, 0), (6.25, Y1 + 1.0, 3.4))
+    markers = {
+        "Sign": ((0.0, Y1 + 0.35, 9.4), (0, 1, 0)),
+        "Door": ((-3.8, Y1 + 1.6, 0.0), (0, 1, 0)),
+        "Customer": ((2.75, Y1 + 2.2, 0.0), (0, -1, 0)),
+        "Staff": ((2.75, Y1 - 2.2, FL + 0.1), (0, 1, 0)),
+        "Lamp": ((-lx, lyy, lz + 0.37), None),
+    }
+    return dict(cols=cols, markers=markers,
+                groups_doc=["Version palier 1 « blocs couleur bois » (DEC-077) de la location, niveau 1 : même emprise "
+                            "que `MET_Building_Rental_L1_V3` (20 × 14 studs de `Config/Buildings.Rental`), pivot au sol au "
+                            "centre, façade −Z Roblox. Formes de la planche 31 (cabane à pignon en façade) et du « Stand » de "
+                            "la planche 64b (grand comptoir ouvert, étagères de matériel). Aucune couleur vive.",
+                            "Enseigne **vierge** `MET_Building_Rental_L1_Look1_Sign_BlockSand` (6,0 × 1,5 studs) sur le "
+                            "pignon : à ajouter à `signs` de `Config/Buildings.Rental` (texte « Location », DEC-050). "
+                            "Repère `Sign`.",
+                            "Recoloration (`Customization.Recolorable.Rental`, `CustomizeRules.SlotOfName`) : `_Primary` = "
+                            "porte, `_Secondary` = encadrements du comptoir et de la porte, `_Accent` = planches de rive ; "
+                            "bruns du palier 1 par défaut, SmoothPlastic (aucune texture qui masquerait la couleur).",
+                            "Repères : `Customer` (client au comptoir, face au bâtiment), `Staff` (loueur derrière le "
+                            "comptoir, face aux clients), `Door`, `Lamp` (PointLight chaude la nuit si le jeu l'allume ; "
+                            "seule touche chaude). Collisions : `Body` (murs) et `Counter` (comptoir) ; skis, chevalet et "
+                            "lanterne sans collision."])
+
+
 # =========================================================================================================== planches
 def butte(coll):
     """Butte de rendu (profil de MET_School_Ground_A sous le tapis), studs -> metres, rendu seulement."""
@@ -447,6 +563,12 @@ SPECS = [
                 ("3/4 arrière", (-4, -4, 0), (6.5, 4, 9.5), (-1.0, -1.1, 0.5), 1.1, (5.2, 0.0, 0.0)),
                 ("profil (+X)", (-4, -4, 0), (6.5, 4, 9.5), (1.0, 0.0, 0.12), 1.05, (0.0, -6.0, 0.0)),
                 ("face (−Z Roblox)", (-4, -4, 0), (6.5, 4, 9.5), (0.0, 1.0, 0.2), 1.1, (5.2, 0.0, 0.0))]),
+    dict(name="MET_Building_Rental_L1_Look1", folder="Buildings", builder=b_rental_look1, budget=4000,
+         file="rental_l1_look1", short="Location de skis, palier 1",
+         views=[("3/4 avant", (-9, -6, 0), (8.5, 7, 13.5), (-0.8, 1.3, 0.5), 1.1, (2.75, 7.0, 0.0)),
+                ("3/4 arrière", (-9, -6, 0), (8.5, 7, 13.5), (0.9, -1.2, 0.55), 1.1, (9.5, 0.0, 0.0)),
+                ("face (−Z Roblox)", (-9, -6, 0), (8.5, 7, 13.5), (0.0, 1.0, 0.15), 1.1, (2.75, 7.0, 0.0)),
+                ("comptoir (vue rapprochée)", (-1.5, 2, 0), (7, 7, 8), (-0.35, 1.2, 0.3), 1.0, (2.75, 7.0, 0.0))]),
 ]
 
 INTRO = [
@@ -478,6 +600,13 @@ BRANCH = [
     "7,26 × 9,41 × 7,49), mêmes repères `HeadPivot`, `Nozzle`, `FanAxis`, mêmes groupes `Head` et `Fan` : il peut "
     "remplacer `Tree/MET_Tree_SnowCannon` dans `SkillVisuals` aux premiers rangs (taille de `SkillVisuals` à ajuster : "
     "`Vector3.new(5.6, 9.51, 7.47)`), ou servir de canon posé au palier 1 si une cible `Look` « SnowCannon » est créée.",
+    "3. **Location** : la location garde un modèle par **niveau** (pas de versions). Deux choix, à trancher par le Studio "
+    "Director avec le créateur : (a) `MET_Building_Rental_L1_Look1` devient le modèle du niveau 1 au début de partie "
+    "(`assets = { \"Buildings/MET_Building_Rental_L1_Look1\", \"Buildings/MET_Building_Rental_L1_V3\", ... }`), la V3 "
+    "réaliste venant avec une cible `Look` « Rental » ; (b) ajouter `lookAssets = { [1] = ..._L1_Look1, [3] = ..._L1_V3 }` "
+    "(attention : `BuildingModels` ne prend alors plus le modèle par niveau). Dans les deux cas, ajouter à `signs` : "
+    "`{ part = \"MET_Building_Rental_L1_Look1_Sign_BlockSand\", text = \"Location\", facing = Vector3.new(0, 0, -1) }`. "
+    "Size 17,34 × 13,22 × 13,49 : tient dans l'emprise 20 × 14.",
 ]
 
 LIMITS = [

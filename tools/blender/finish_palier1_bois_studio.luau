@@ -5,6 +5,7 @@
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
 --   FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }
 --   FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }
+--   FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
@@ -96,6 +97,26 @@ local SPECS: { [string]: Spec } = {
 			Nozzle = CFrame.lookAt(Vector3.new(0, 8.3094, -4.0671), Vector3.new(0, 8.5682, -5.033)),
 			FanAxis = CFrame.lookAt(Vector3.new(0, 8.0118, -2.9563), Vector3.new(0, 8.2706, -3.9222)),
 			Beacon = CFrame.new(0, 8.6091, 1.1896),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+		},
+	},
+	MET_Building_Rental_L1_Look1 = {
+		colliders = {
+			{ name = "Body", cf = CFrame.new(0, 4.15, 0.2, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(15.000, 8.300, 9.600) },
+			{ name = "Counter", cf = CFrame.new(2.75, 1.7, -5, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(7.000, 3.400, 1.000) },
+		},
+		markers = {
+			Sign = CFrame.lookAt(Vector3.new(0, 9.4, -4.85), Vector3.new(0, 9.4, -5.85)),
+			Door = CFrame.lookAt(Vector3.new(-3.8, 0, -6.1), Vector3.new(-3.8, 0, -7.1)),
+			Customer = CFrame.lookAt(Vector3.new(2.75, 0, -6.7), Vector3.new(2.75, 0, -5.7)),
+			Staff = CFrame.lookAt(Vector3.new(2.75, 0.7, -2.3), Vector3.new(2.75, 0.7, -3.3)),
+			Lamp = CFrame.new(-6.15, 6.47, -5),
 		},
 		hosts = {
 		},
