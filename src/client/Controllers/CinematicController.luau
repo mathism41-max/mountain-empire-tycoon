@@ -105,6 +105,7 @@ local World = require(Config:WaitForChild("World"))
 
 local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 
+local BootScreen = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("BootScreen"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
@@ -1283,10 +1284,22 @@ local function playReturnArrival(refs: ValleyRefs, setting: number, short: boole
 		-- Started APRÈS le chargement (≥ 0,9 s) : les contrôleurs qui l'écoutent (HUD, fenêtres) ont démarré ; le voile
 		-- est encore plein, le HUD se masque derrière lui.
 		CinematicController.Started:Fire(table.clone(info))
-		ArrivalScreen.Reveal({
-			title = if ArrivalRules.ShowTitle(setting) then text("ReturnTitle") else nil,
-			snowPercent = snowSetting(),
-		})
+		if BootScreen.IsActive() then
+			-- Séquence au démarrage (ui-ux, 2026-12-10, docs/ui/DEMARRAGE.md) : l'écran de chargement montre la station
+			-- en direct (caméra figée), la carte de la station et « Jouer » ; il fait lui-même le fondu vers le jeu.
+			ArrivalScreen.HideCover()
+			BuildController.SetPaused(PAUSE_REASON, true)
+			BootScreen.HandOff("Return", { root = rootPart() })
+			BuildController.SetPaused(PAUSE_REASON, false)
+			RunService.RenderStepped:Wait()
+			SpawnCameraController.PlaceBehind()
+			ArrivalScreen.StartSnow(snowSetting())
+		else
+			ArrivalScreen.Reveal({
+				title = if ArrivalRules.ShowTitle(setting) then text("ReturnTitle") else nil,
+				snowPercent = snowSetting(),
+			})
+		end
 	end)
 	if not ok then
 		warn(`[Arrival] retour : {err}`)
@@ -1304,16 +1317,28 @@ end
 -- démarre ; version « désactivée » : fondu depuis le noir et bannière).
 local function playFirstArrival(refs: ValleyRefs, planId: string?, short: boolean)
 	loadStation(refs, "premier lancement", ARRIVAL_PAUSE_REASON)
+	-- Séquence au démarrage (ui-ux) : avertissement et chargement finis, fondu au noir ; l'écran est relâché quand
+	-- l'ouverture démarre (début guidé inchangé : ni « Jouer », ni carte d'absence pour un nouveau joueur).
+	if BootScreen.IsActive() then
+		-- Personnage et caméra figés pendant l'avertissement éventuel (le joueur lit), puis caméra de jeu replacée.
+		BuildController.SetPaused(ARRIVAL_PAUSE_REASON, true)
+		BootScreen.HandOff("First")
+		BuildController.SetPaused(ARRIVAL_PAUSE_REASON, false)
+		RunService.RenderStepped:Wait()
+		SpawnCameraController.PlaceBehind()
+	end
 	if planId == nil then
 		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
 		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
 		Net.FireServer(Network.Names.CinematicSeen, "Arrival", "Off")
+		BootScreen.Release()
 		playDisabled("Opening")
 		ArrivalScreen.HideCover()
 		return
 	end
 	local connection = CinematicController.Started:Connect(function()
 		ArrivalScreen.HideCover()
+		task.spawn(BootScreen.Release)
 	end)
 	if CinematicController.Play(planId, { short = short, first = true }) then
 		-- Fin normale, passée ou échec du lancement (sans Ended) : l'arrivée est finie dès que plus rien ne joue.
@@ -1504,6 +1529,8 @@ function CinematicController.Start()
 		if not ok then
 			warn(`[Cinematic] arrivée : {err}`)
 		end
+		-- Séquence au démarrage : jamais d'écran laissé à l'écran (arrivée impossible, échec, délai).
+		pcall(BootScreen.Release)
 		markArrivalDone()
 	end)
 end

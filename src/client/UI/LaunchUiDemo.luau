@@ -13,9 +13,14 @@
 --   ...LaunchUiDemo).QuestsDone()     -- tout réclamé
 --   ...LaunchUiDemo).QuestsEmpty()
 --   ...LaunchUiDemo).HideAll()
+--   ...LaunchUiDemo).Boot()            -- séquence au démarrage d'un NOUVEAU joueur : avertissement, chargement, noir
+--   ...LaunchUiDemo).BootReturning()   -- joueur qui revient : chargement, carte de la station, « Nouveautés », « Jouer »
+--   ...LaunchUiDemo).BootNoWarning()   -- joueur qui revient et a déjà vu l'avertissement
+-- (Boot* : progression imitée, aucun « déjà vu » envoyé, aucun réglage changé, caméra non touchée.)
 
 local Workspace = game:GetService("Workspace")
 
+local BootScreen = require(script.Parent:WaitForChild("BootScreen"))
 local DailyQuestsView = require(script.Parent:WaitForChild("DailyQuestsView"))
 local PackCelebration = require(script.Parent:WaitForChild("PackCelebration"))
 local RobuxShopView = require(script.Parent:WaitForChild("RobuxShopView"))
@@ -205,6 +210,21 @@ function LaunchUiDemo.HideAll()
 	RobuxShopView.Hide()
 	DailyQuestsView.Hide()
 	PackCelebration.Stop()
+	task.spawn(BootScreen.Release)
+end
+
+-- ===== Séquence au démarrage (docs/ui/DEMARRAGE.md) =====
+
+function LaunchUiDemo.Boot()
+	task.spawn(BootScreen.Preview, "First", true)
+end
+
+function LaunchUiDemo.BootReturning()
+	task.spawn(BootScreen.Preview, "Return", true)
+end
+
+function LaunchUiDemo.BootNoWarning()
+	task.spawn(BootScreen.Preview, "Return", false)
 end
 
 return LaunchUiDemo

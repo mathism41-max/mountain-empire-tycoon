@@ -279,6 +279,12 @@ local Cinematics: CinematicsConfig = deepFreeze({
 		"SecretSnowman",
 		"SecretCalendar",
 		"SecretCarving",
+		-- Séquence au démarrage (ui-ux, 2026-12-10, DEC-122 ; UI/BootConfig, docs/ui/DEMARRAGE.md) : avertissement
+		-- « flashs lumineux » vu (1re partie) et bandeau « Nouveautés » de la version vu (une fois par version : chaque
+		-- nouvelle version ajoute son identifiant « News<n> »). Aucun effet de jeu. (Modification minimale hors zone,
+		-- à relire : Lead.)
+		"FlashWarning",
+		"News1",
 	},
 	-- "Heritage" : sa présence restaure le téléski de Steve et termine l'accueil (WelcomeService) : jamais écrit par le
 	-- client. MarkSeen d'un de ces identifiants passe le plafond Limits.SchemaMaxCinematics (QA m4).
