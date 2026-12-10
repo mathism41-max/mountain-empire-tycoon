@@ -153,6 +153,21 @@ export type OfflineConfig = {
 	MaxSeconds: number, -- plafond d'absence comptée (2 h)
 	MinAbsenceSeconds: number, -- rien sous 5 min
 	RefWindowSeconds: number, -- revenu de référence : 10 dernières minutes de station ouverte
+	-- DEC-107 J (COFFRES_V7 §19, §13 ; tools/validation/economy_robux_shop_sim.py H1 à H5) : de 2 h à 8 h.
+	FullRateSeconds: number, -- taux plein les 2 premières heures comptées
+	NightRateDivisor: number, -- au-delà, « heures de nuit » : taux divisé par 5 (entier >= 1)
+	FromTier: number, -- aucun gain avant ce palier de renommée (1 = fin du Réveil, carnet)
+	NightWatch: { NightWatchLevel }, -- « Veilleur de nuit » : secondes d'absence en plus, par palier atteint
+	AbsoluteMaxSeconds: number, -- borne dure de l'absence comptée (8 h), toutes sources comprises
+	-- Plafond d'un crédit, index = palier + 1 (paliers 0 à 10), centimes de la COURBE B (25 % des recettes du palier du
+	-- joueur central). Appliqué SEULEMENT à un profil de la courbe B (`rn` présent) ; × facteurs permanents du joueur.
+	CreditCapCentsByTier: { number },
+	CreditCapFactorMax: number, -- borne du facteur permanent appliqué au plafond (budget des multiplicateurs, §18)
+}
+
+export type NightWatchLevel = {
+	tier: number, -- palier de renommée qui donne ce niveau
+	seconds: number, -- absence comptée en plus
 }
 
 export type ReturnRewardConfig = {
@@ -403,6 +418,41 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		MaxSeconds = 2 * 3600,
 		MinAbsenceSeconds = 5 * 60,
 		RefWindowSeconds = 10 * 60,
+		-- DEC-107 J, valeurs simulées par game-economy-designer (COFFRES_V7 §19 et §13 ; economy_robux_shop_sim.py,
+		-- « TOUS LES CONTRÔLES PASSENT (25/25) »). Chemin vers 8 h : 2 h + Veilleur de nuit (5 h, paliers 2 à 7) + grand
+		-- chalet achevé (30 min, EconomySummit) + chalets 2 et 3 (15 min chacun, EconomyAfterChalet).
+		-- ÉCART AVEC LA SPEC (Lead, 2026-12-10, à valider par le Studio Director) : les niveaux du Veilleur sont DONNÉS
+		-- par le palier atteint au lieu d'être achetés (prix §19.2 : 3 min de recette au début du palier). Un achat
+		-- demande un champ de sauvegarde, une Remote, un écran et un modèle : impossible avant le gel sans toucher au
+		-- schéma. Le simulateur modélise déjà la durée par palier (offline_max) : H1 à H5 ne changent pas.
+		FullRateSeconds = 2 * 3600,
+		NightRateDivisor = 5,
+		FromTier = 1,
+		NightWatch = {
+			{ tier = 2, seconds = 30 * 60 },
+			{ tier = 3, seconds = 30 * 60 },
+			{ tier = 4, seconds = 60 * 60 },
+			{ tier = 5, seconds = 60 * 60 },
+			{ tier = 6, seconds = 60 * 60 },
+			{ tier = 7, seconds = 60 * 60 },
+		},
+		AbsoluteMaxSeconds = 8 * 3600,
+		-- §13 : 25 % des recettes du palier (central), 3 chiffres significatifs (simulateur : 448 047, 5 592 013,
+		-- 90 844 411, 1 118 402 845… ; arrondi au plus 0,2 % au-dessus).
+		CreditCapCentsByTier = {
+			0,
+			448_000,
+			5_590_000,
+			90_800_000,
+			1_120_000_000,
+			7_300_000_000,
+			64_900_000_000,
+			671_000_000_000,
+			12_600_000_000_000,
+			57_300_000_000_000,
+			312_000_000_000_000,
+		},
+		CreditCapFactorMax = 2.2,
 	},
 
 	ReturnReward = {
@@ -678,6 +728,31 @@ do
 		isPositiveInteger(a.Offline.MaxSeconds) and a.Offline.MinAbsenceSeconds < a.Offline.MaxSeconds,
 		"[Config.EconomyAlpha] Offline durées"
 	)
+	-- DEC-107 J : heures de nuit, Veilleur de nuit, plafond par palier.
+	do
+		local o = a.Offline
+		assert(
+			isPositiveInteger(o.FullRateSeconds) and isPositiveInteger(o.NightRateDivisor),
+			"[Config.EconomyAlpha] Offline.FullRateSeconds / NightRateDivisor entiers > 0"
+		)
+		assert(o.FromTier >= 0 and math.floor(o.FromTier) == o.FromTier, "[Config.EconomyAlpha] Offline.FromTier")
+		local watch = 0
+		for _, level in o.NightWatch do
+			assert(isPositiveInteger(level.seconds) and level.tier >= 0, "[Config.EconomyAlpha] Offline.NightWatch")
+			watch += level.seconds
+		end
+		assert(
+			isPositiveInteger(o.AbsoluteMaxSeconds) and o.AbsoluteMaxSeconds >= o.MaxSeconds + watch,
+			"[Config.EconomyAlpha] Offline.AbsoluteMaxSeconds >= 2 h + Veilleur"
+		)
+		local previous = -1
+		for _, cap in o.CreditCapCentsByTier do
+			assert(cap >= 0 and math.floor(cap) == cap and cap > previous, "[Config.EconomyAlpha] plafonds croissants")
+			previous = cap
+		end
+		assert(#o.CreditCapCentsByTier == 11, "[Config.EconomyAlpha] Offline.CreditCapCentsByTier : paliers 0 à 10")
+		assert(o.CreditCapFactorMax >= 1, "[Config.EconomyAlpha] Offline.CreditCapFactorMax >= 1")
+	end
 	assert(
 		isPositiveInteger(a.ReturnReward.PeriodSeconds) and isPositiveInteger(a.ReturnReward.MaxStack),
 		"[Config.EconomyAlpha] ReturnReward"

@@ -51,13 +51,15 @@ export type OfflineOutcome =
 	| "Future" -- date de départ dans le futur (horloge incohérente) : 0 €, aucune erreur
 	| "TooShort" -- absence de moins de Offline.MinAbsenceSeconds (5 min)
 	| "NoReference" -- aucun revenu de référence (jamais 60 s de station ouverte)
+	| "Awakening" -- DEC-107 J : profil encore dans le Réveil (avant le carnet) : rien, le Réveil reprend où il en était
 
 export type OfflineSettlement = {
 	outcome: OfflineOutcome,
 	cents: number, -- centimes versés (0 sauf "Paid")
-	seconds: number, -- absence COMPTÉE (bornée par le plafond : 2 h, 2 h 30 avec le grand chalet)
+	seconds: number, -- absence COMPTÉE (bornée par OfflineRules.MaxSecondsFor : 2 h à 8 h, DEC-107 J)
 	absenceSeconds: number, -- absence réelle (0 si inconnue ou future)
 	ratePct: number, -- taux en points de pourcentage (15 + 5 par poste, au plus 25)
+	capped: boolean, -- DEC-107 J : crédit réduit au plafond du palier (« coffre du veilleur plein », texte : ui-ux)
 }
 
 -- CONTRAT pour ui-ux (carte « Pendant ton absence, tes skieurs ont rapporté X € », son de caisse) :

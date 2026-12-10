@@ -149,7 +149,8 @@ return function(test: TestKit.TestFn)
 		Equal(chaletMax, 2 * HOUR + 30 * 60)
 		local withChalet = OfflineRules.Settle(away(3 * HOUR), NOW, chaletMax)
 		Equal(withChalet.seconds, 9_000)
-		Equal(withChalet.cents, 300_000, "2 h 30 : 3 000,00 €")
+		-- DEC-107 J : les 30 min au-delà de 2 h sont des heures de nuit (taux / 5) : 2 400 € + 600 € / 5 = 2 520,00 €.
+		Equal(withChalet.cents, 252_000, "2 h 30 : 2 520,00 € (heures de nuit)")
 		Equal(SummitRules.OfflineMaxSeconds(0, BASE_MAX), BASE_MAX, "sans chalet : 2 h")
 	end)
 
@@ -199,7 +200,8 @@ return function(test: TestKit.TestFn)
 			NOW,
 			SummitRules.OfflineMaxSeconds(completeChalet(), BASE_MAX)
 		)
-		Equal(max.cents, 56_250_000, "pire cas : 15 000 €/min x 25 % x 150 min = 562 500 €")
+		-- DEC-107 J : 15 000 €/min x 25 % x (120 + 30 / 5) min = 472 500 € (avant : 562 500 €, sans heures de nuit).
+		Equal(max.cents, 47_250_000, "pire cas à 2 h 30 : 472 500 €")
 		True(max.cents < Limits.MaxCents)
 	end)
 
@@ -366,4 +368,102 @@ return function(test: TestKit.TestFn)
 			True(corrected(fixes, "v1") ~= nil, "correction v1")
 		end
 	)
+
+	-- ===== DEC-107 J : de 2 h à 8 h (COFFRES_V7 §19, §13 ; economy_robux_shop_sim.py H1 à H5) =====
+
+	test("DEC-107 J : Config (2 h plein, ÷ 5 ensuite, Veilleur 5 h, 8 h au plus, plafonds du §13)", function()
+		local o = EconomyAlpha.Offline
+		Equal(o.FullRateSeconds, 2 * HOUR)
+		Equal(o.NightRateDivisor, 5)
+		Equal(o.FromTier, 1, "rien avant le carnet")
+		Equal(o.AbsoluteMaxSeconds, 8 * HOUR)
+		Equal(#o.CreditCapCentsByTier, 11, "paliers 0 à 10")
+		Equal(o.CreditCapCentsByTier[1], 0, "palier 0 : aucun crédit")
+		Equal(o.CreditCapCentsByTier[2], 448_000, "palier 1 : 4 480 €")
+		Equal(o.CreditCapCentsByTier[11], 312_000_000_000_000, "palier 10 : 3,12 Bn€")
+		-- H4 : plus gros crédit (palier 10, facteur 2,2) sous MaxCents de la courbe B (9e15), seule courbe où il s'applique.
+		True(o.CreditCapCentsByTier[11] * o.CreditCapFactorMax < 9e15, "sous MaxCents de la courbe B")
+		Equal(o.CreditCapFactorMax, 2.2, "budget des multiplicateurs permanents (§18)")
+		True(table.isfrozen(o.NightWatch), "Config gelée")
+	end)
+
+	test("DEC-107 J : Veilleur de nuit par palier, chemin 2 h -> 8 h (§19.2)", function()
+		local expected = { 0, 0, 30, 60, 120, 180, 240, 300, 300, 300, 300 }
+		for tier = 0, 10 do
+			Equal(OfflineRules.NightWatchSeconds(tier), expected[tier + 1] * 60, `palier {tier}`)
+		end
+		Equal(OfflineRules.NightWatchSeconds(0 / 0), 0, "NaN : rien")
+		-- Palier 9 : 2 h + 5 h (Veilleur) + 30 min (grand chalet) + 2 × 15 min (chalets 2 et 3) = 8 h pile.
+		local total = EconomyAlpha.Offline.MaxSeconds
+			+ OfflineRules.NightWatchSeconds(9)
+			+ EconomySummit.OfflineExtraSeconds
+			+ 2 * 15 * 60
+		Equal(total, 8 * HOUR)
+	end)
+
+	test("DEC-107 J : heures de nuit (taux / 5 au-delà de 2 h), égal à l'ancien calcul jusqu'à 2 h", function()
+		Equal(OfflineRules.NightPayout(10_000, 20, HOUR), 120_000, "1 h : inchangé")
+		Equal(OfflineRules.NightPayout(10_000, 20, 2 * HOUR), OfflineRules.Payout(10_000, 20, 2 * HOUR))
+		-- §19.5 : 8 h à 25 % (3 postes) = 0,25 × 120 + 0,05 × 360 = 48 min de recette de base.
+		Equal(OfflineRules.NightPayout(10_000, 25, 8 * HOUR), 48 * 10_000, "8 h : 48 min de recette")
+		Equal(OfflineRules.NightPayout(10_000, 25, 3 * HOUR), 30 * 10_000 + 3 * 10_000, "3 h : 30 + 3 min")
+		Equal(OfflineRules.NightPayout(0 / 0, 25, HOUR), 0, "NaN : 0")
+		Equal(OfflineRules.NightPayout(10_000, 25, -5), 0, "négatif : 0")
+		local result = OfflineRules.Settle(away(8 * HOUR, { roles = 3 }), NOW, 8 * HOUR)
+		Equal(result.outcome, "Paid")
+		Equal(result.seconds, 8 * HOUR)
+		Equal(result.cents, 480_000, "8 h, 100 €/min, 25 % : 4 800,00 €")
+		Equal(result.capped, false)
+	end)
+
+	test("DEC-107 J : absence bornée à 8 h même si l'appelant donne plus (30 jours)", function()
+		local result = OfflineRules.Settle(away(30 * 24 * HOUR, { roles = 3 }), NOW, 30 * 24 * HOUR)
+		Equal(result.seconds, 8 * HOUR)
+		Equal(result.cents, 480_000)
+	end)
+
+	test("DEC-107 J : plafond d'un crédit (palier × facteur permanent borné), « coffre plein »", function()
+		Equal(OfflineRules.CreditCap(1), 448_000)
+		Equal(OfflineRules.CreditCap(1, 1.1), 492_800, "radio +10 %")
+		Equal(OfflineRules.CreditCap(1, 2.2), 985_600, "pass ×2 + radio")
+		Equal(OfflineRules.CreditCap(1, 50), 985_600, "facteur borné à 2,2")
+		Equal(OfflineRules.CreditCap(1, 0.5), 448_000, "facteur < 1 : 1")
+		Equal(OfflineRules.CreditCap(1, 0 / 0), 448_000, "facteur NaN : 1")
+		Equal(OfflineRules.CreditCap(-3), 0, "palier négatif : palier 0")
+		Equal(OfflineRules.CreditCap(99), 312_000_000_000_000, "au-delà : dernier palier")
+		local capped = OfflineRules.Settle(away(8 * HOUR, { roles = 3 }), NOW, 8 * HOUR, nil, nil, 300_000)
+		Equal(capped.cents, 300_000, "réduit au plafond")
+		Equal(capped.capped, true)
+		Equal(capped.outcome, "Paid")
+		local under = OfflineRules.Settle(away(HOUR), NOW, 8 * HOUR, nil, nil, 300_000)
+		Equal(under.cents, 120_000, "sous le plafond : inchangé")
+		Equal(under.capped, false)
+		local zero = OfflineRules.Settle(away(HOUR), NOW, 8 * HOUR, nil, nil, 0)
+		Equal(zero.cents, 0)
+		Equal(zero.outcome, "NoReference", "plafond 0 : rien versé")
+	end)
+
+	test("DEC-107 J : rien avant le carnet (Réveil), horodatage consommé quand même", function()
+		local result, consumed = OfflineRules.Settle(away(3 * HOUR), NOW, 8 * HOUR, nil, nil, nil, false)
+		Equal(result.outcome, "Awakening")
+		Equal(result.cents, 0)
+		Equal(consumed.departedAt, 0, "un second règlement ne verse rien")
+		Equal(OfflineRules.Settle(away(3 * HOUR), NOW, 8 * HOUR, nil, nil, nil, true).outcome, "Paid")
+		Equal(OfflineRules.Settle(away(3 * HOUR), NOW, 8 * HOUR).outcome, "Paid", "eligible absent : comme avant")
+	end)
+
+	test("DEC-107 J : règles lues sur un profil (palier, chalet, courbe B seulement pour le plafond)", function()
+		local data = PlayerData.Default(NOW) :: any
+		data.onboarding.phase = "Awakening"
+		Equal(OfflineRules.EligibleFor(data), false, "Réveil : rien")
+		Equal(OfflineRules.MaxSecondsFor(data), 2 * HOUR)
+		data.onboarding.phase = "FreeBuild"
+		Equal(OfflineRules.EligibleFor(data), true, "carnet : palier 1")
+		Equal(OfflineRules.MaxSecondsFor(data), 2 * HOUR, "palier 1 : 2 h")
+		Nil(OfflineRules.CreditCapFor(data, 1), "courbe actuelle (`rn` absent) : aucun plafond de palier")
+		data.gc = completeChalet()
+		Equal(OfflineRules.MaxSecondsFor(data), 2 * HOUR + 30 * 60, "grand chalet achevé : + 30 min")
+		data.rn = { endless = {} }
+		Equal(OfflineRules.CreditCapFor(data, 1.1), 492_800, "courbe B, palier 1, radio")
+	end)
 end
