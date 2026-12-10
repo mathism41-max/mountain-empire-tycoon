@@ -39,7 +39,9 @@ local SkillVisualRules = require(Shared.Utilities.SkillVisualRules)
 local SkillVisuals = require(Shared.Config.SkillVisuals)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
+local R15Rules = require(Shared.Utilities.R15Rules)
 
+local CharacterRigService = require(script.Parent.CharacterRigService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local LiftService = require(script.Parent.LiftService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -79,6 +81,7 @@ type Entry = {
 	signature: string,
 	place: Place,
 	path: SkillVisualRules.ParkingPath?,
+	rig: boolean, -- DEC-115 : personnage R15 posé (refait quand son gabarit devient prêt)
 }
 
 type Built = {
@@ -164,6 +167,38 @@ local function isFigurePath(path: string): boolean
 	return string.sub(path, 1, 11) == "Characters/"
 end
 
+-- Règle du créateur (DEC-115, rappelée le 2026-12-10) : figurant P9 -> vrai personnage Roblox R15 nommé
+-- (SkillVisuals.FigureRigs) dès que son gabarit est prêt ; nil : figurant P9 gardé (repli).
+local function rigFor(path: string?): string?
+	local key = if path then SkillVisuals.FigureRigs[path] else nil
+	return if key and CharacterRigService.HasNamed(key) then key else nil
+end
+
+-- Vrai si ce visuel montre (ou montrerait) un personnage R15 : reconstruit quand un gabarit devient prêt.
+local function wantsRig(visual: Visual): boolean
+	return rigFor(visual.asset) ~= nil or (visual.attach ~= nil and rigFor(visual.attach.asset) ~= nil)
+end
+
+-- Remplace la copie P9 `inner` par le personnage R15 `key`, posé au même pivot (sol entre les pieds) : à pied si
+-- `look` est donné (veste de look.coat), sinon sur ses skis. Clip Idle joué par les clients (NpcRigController).
+local function swapFigure(inner: Instance, key: string, look: SkillVisuals.Look?): boolean
+	if not inner:IsA("Model") or inner.Parent == nil then
+		return false
+	end
+	local figure = CharacterRigService.NewFigure(key, {
+		paint = R15Rules.NamedLook(key, if look then look.coat else nil),
+		onSkis = look == nil,
+		clip = "Idle",
+	})
+	if figure == nil then
+		return false
+	end
+	figure:PivotTo(inner:GetPivot())
+	figure.Parent = inner.Parent
+	inner:Destroy()
+	return true
+end
+
 -- Repère `name` (Attachment sous la Part `Markers`) d'un modèle posé à l'origine : CFrame dans le repère du modèle,
 -- réduite à sa position et à son cap horizontal (l'axe vertical du repère n'est jamais supposé).
 local function markerFrame(model: Model, name: string): CFrame?
@@ -195,11 +230,12 @@ local function addAttach(model: Model, visual: Visual)
 		return
 	end
 	local look = visual.look
-	if look and isFigurePath(attach.asset) then
-		local inner = extra:FindFirstChild("Asset")
-		if inner then
-			walkFigure(inner, look)
-		end
+	local inner = extra:FindFirstChild("Asset")
+	local rigKey = rigFor(attach.asset)
+	if inner and rigKey and swapFigure(inner, rigKey, look) then
+		-- DEC-115 : personnage R15 à la place du figurant P9.
+	elseif look and isFigurePath(attach.asset) and inner then
+		walkFigure(inner, look)
 	end
 	local at = if attach.marker then markerFrame(model, attach.marker) else nil
 	extra:PivotTo(at or CFrame.new(attach.at))
@@ -329,7 +365,10 @@ local function create(
 		-- Lot 2 : personnel joué par un figurant P9 (à pied, recoloré) ; 2e modèle soudé (figurant sur Stand, plateau).
 		local look = visual.look
 		local inner = art:FindFirstChild("Asset")
-		if look and asset and isFigurePath(asset) and inner then
+		local rigKey = rigFor(asset)
+		if inner and rigKey and swapFigure(inner, rigKey, look) then
+			-- DEC-115 : personnage R15 à la place du figurant P9.
+		elseif look and asset and isFigurePath(asset) and inner then
 			walkFigure(inner, look)
 		end
 		addAttach(art, visual)
@@ -368,6 +407,7 @@ local function create(
 		signature = want.signature,
 		place = want.place,
 		path = path,
+		rig = wantsRig(visual),
 	}
 	setLit(entry, isLit(visual, player, night))
 	return entry
@@ -417,7 +457,12 @@ local function rebuild(player: Player)
 	-- Retirés ou déplacés.
 	for key, entry in state.entries do
 		local want = wants[key]
-		if want == nil or want.signature ~= entry.signature or entry.model.Parent ~= state.folder then
+		if
+			want == nil
+			or want.signature ~= entry.signature
+			or entry.model.Parent ~= state.folder
+			or entry.rig ~= wantsRig(want.visual)
+		then
 			entry.model:Destroy()
 			state.entries[key] = nil
 			state.removed += 1
@@ -608,6 +653,17 @@ function SkillVisualService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		unwatch(player)
 		clear(player)
+	end)
+	-- DEC-115 : gabarit nommé prêt (pisteur, personnel) -> figurants P9 remplacés par les personnages R15.
+	CharacterRigService.NamedReady:Connect(function(key: string)
+		for _, rigKey in SkillVisuals.FigureRigs do
+			if rigKey == key then
+				for player in built do
+					schedule(player)
+				end
+				return
+			end
+		end
 	end)
 	DayCycleService.PhaseChanged:Connect(function()
 		local night = DayCycleService.IsNight()

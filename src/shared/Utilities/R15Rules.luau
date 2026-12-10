@@ -17,6 +17,10 @@
 --   R15Rules.VisibleBudget(r15, economyMax, skiers): number -- R15 : VisibleFor ; ancien système : economyMax
 --   R15Rules.VisibleCeiling(economyMax): number             -- plus grand nombre possible (pool, contrôle serveur)
 --   R15Rules.WalkSpeed(studsPerSecond): number              -- vitesse de lecture du clip Walk (0,5..1,6)
+--   R15Rules.NpcTag / NpcClipAttribute                      -- figurants fixes du serveur (CharacterRigService.NewFigure)
+--   R15Rules.NpcClip(value): ClipKey                        -- clip lu dans l'attribut (inconnu : Idle)
+--   R15Rules.NamedLook(key, jacket?): Look?                 -- couleurs d'un personnage nommé, veste remplacée
+--   R15Rules.NpcAnimated(distance, reduced): boolean        -- PNJ animé ? (AnimateStuds ; jamais si mouvements réduits)
 
 local CharacterRigs = require(script.Parent.Parent.Config.CharacterRigs)
 
@@ -217,6 +221,43 @@ function R15Rules.WalkSpeed(studsPerSecond: number): number
 		return 1
 	end
 	return math.clamp(studsPerSecond / CharacterRigs.WalkClipSpeed, 0.5, 1.6)
+end
+
+-- ===== PNJ nommés (règle du créateur, DEC-115 rappelée le 2026-12-10 : tous les PNJ en personnages Roblox) =====
+
+-- Figurants fixes posés par le SERVEUR (Services/CharacterRigService.NewFigure) : tag et attribut du clip, lus par le
+-- client (Controllers/NpcRigController).
+R15Rules.NpcTag = "MET_R15Npc"
+R15Rules.NpcClipAttribute = "NpcClip"
+
+local CLIP_SET: { [string]: boolean } =
+	{ Idle = true, Walk = true, Run = true, Sit = true, Ski = true, Wave = true, Queue = true }
+
+-- Clip d'un figurant du serveur (lecture méfiante de l'attribut) : un clip connu, sinon Idle.
+function R15Rules.NpcClip(value: unknown): ClipKey
+	if typeof(value) == "string" and CLIP_SET[value] then
+		return value :: ClipKey
+	end
+	return "Idle"
+end
+
+-- Couleurs d'un personnage nommé (Config/CharacterRigs.Named), veste remplacée si `jacket` est donnée (enfants de
+-- l'école, personnel de l'arbre v2 : une copie repeinte une seule fois avant sa mise dans le monde). nil : clé inconnue.
+function R15Rules.NamedLook(key: string, jacket: Color3?): { skin: Color3, jacket: Color3, pants: Color3 }?
+	local look = CharacterRigs.Named[key]
+	if look == nil then
+		return nil
+	end
+	return { skin = look.skin, jacket = jacket or look.jacket, pants = look.pants }
+end
+
+-- Figurant d'un PNJ : animé seulement près de la caméra (AnimateStuds, comme les visiteurs) et jamais avec « réduire
+-- les mouvements » (pose de repos figée) ; distance absurde : non animé.
+function R15Rules.NpcAnimated(distance: number, reduced: boolean): boolean
+	if reduced or not finite(distance) or distance < 0 then
+		return false
+	end
+	return distance <= CharacterRigs.AnimateStuds
 end
 
 return table.freeze(R15Rules)

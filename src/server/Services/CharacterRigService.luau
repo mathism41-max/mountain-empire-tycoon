@@ -15,7 +15,22 @@
 -- - Test PS5 du 2026-12-10 (« des écharpes qui volent en l'air ») : accessoires soudés au corps dans chaque gabarit
 --   (Utilities/RigAccessories.Secure : soudure gardée, refaite sur le repère commun, ou accessoire retiré), bilan en Studio.
 -- - Steve jeune et âgé (DEC-112, identifiants EmileYoung / EmileOld) : gabarits nommés comme Marcel (DEC-115).
+-- - Règle du créateur (DEC-115, rappelée le 2026-12-10 : « Steve, comme tous les PNJ, devront être des personnages
+--   Roblox ») : PNJ du monde en gabarits nommés (Léa, Lina, inspecteur, moniteur, enfant, pisteur, personnel). Ordre :
+--   CharacterRigs.NamedFirst (cinématiques), puis la foule, puis les autres nommés. `scale` (enfants) : Model:ScaleTo
+--   une fois sur le gabarit. Signal NamedReady(clé) à chaque gabarit nommé prêt.
+-- - Figurants du SERVEUR (Léa au guichet, personnel de l'arbre v2) : NewFigure(clé) = copie du gabarit SANS Humanoid
+--   ni Animator, racine seule ancrée, membres reliés par leurs Motor6D (une seule assemblée ancrée : aucune physique),
+--   pivot aux pieds (ou sous les skis), streaming atomique, tag NpcTag + attribut NpcClipAttribute : chaque CLIENT y
+--   ajoute son AnimationController local et joue le clip près de la caméra (client/Controllers/NpcRigController ;
+--   aucune animation répliquée, aucun coût serveur).
 -- Aucune Remote, aucun effet de jeu.
+--
+-- API publique (serveur) :
+--   CharacterRigService.NamedReady : Signal<(string)>       -- gabarit nommé prêt (clé de CharacterRigs.Named)
+--   CharacterRigService.HasNamed(key): boolean
+--   CharacterRigService.NewFigure(key, options?): Model?     -- figurant fixe (nil : gabarit pas prêt), non parenté
+--       options = { paint: R15Paint.Look?, onSkis: boolean?, clip: string? }
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -25,9 +40,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared.Config.CharacterRigs)
 local R15Paint = require(Shared.Utilities.R15Paint)
+local R15Rules = require(Shared.Utilities.R15Rules)
 local RigAccessories = require(Shared.Utilities.RigAccessories)
+local Signal = require(Shared.Utilities.Signal)
+
+export type FigureOptions = { paint: R15Paint.Look?, onSkis: boolean?, clip: string? }
 
 local CharacterRigService = {}
+
+CharacterRigService.NamedReady = Signal.new() :: Signal.Signal<string>
 
 local folder: Folder? = nil
 local IS_STUDIO = RunService:IsStudio()
@@ -216,8 +237,30 @@ local function buildOne(look: CharacterRigs.Appearance, label: number | string):
 					.. ` retirés {secured.dropped}`
 			)
 		end
+		-- Enfants de l'école (2026-12-10) : échelle posée UNE fois sur le gabarit (pièces, articulations, accessoires) ;
+		-- les copies des clients mesurent leurs hauteurs sur ce gabarit déjà réduit.
+		local scale = look.scale
+		if scale and math.abs(scale - 1) > 1e-3 then
+			local ok, err = pcall(function()
+				model:ScaleTo(scale)
+			end)
+			if not ok then
+				studioWarn(`[CharacterRig] apparence {label} : échelle {scale} refusée ({err})`)
+			end
+		end
 	end
 	return model
+end
+
+local function buildNamed(target: Folder, key: string, look: CharacterRigs.Appearance)
+	local model = buildOne(look, key)
+	if model then
+		model.Name = `Named_{key}`
+		model.Parent = target
+		CharacterRigService.NamedReady:Fire(key)
+	else
+		warn(`[CharacterRig] gabarit nommé {key} impossible : le PNJ garde son remplaçant`)
+	end
 end
 
 local function build()
@@ -225,16 +268,12 @@ local function build()
 	if target == nil then
 		return
 	end
-	-- Personnages nommés des cinématiques (Named_<clé>) EN PREMIER : l'ouverture du 1er lancement
-	-- les demande quelques secondes après l'arrivée. Jamais tirés pour un visiteur (Count ne les compte pas).
-	for key, look in CharacterRigs.Named do
-		local model = buildOne(look, key)
-		if model then
-			model.Name = `Named_{key}`
-			model.Parent = target
-		else
-			warn(`[CharacterRig] gabarit nommé {key} impossible : la cinématique garde son remplaçant`)
-		end
+	-- Personnages nommés des cinématiques (CharacterRigs.NamedFirst) EN PREMIER ; les PNJ du monde après la foule.
+	-- Jamais tirés pour un visiteur (Count ne les compte pas).
+	local first: { [string]: boolean } = {}
+	for _, key in CharacterRigs.NamedFirst do
+		first[key] = true
+		buildNamed(target, key, CharacterRigs.Named[key])
 	end
 	local count = 0
 	for index, look in CharacterRigs.Appearances do
@@ -251,6 +290,123 @@ local function build()
 	if count == 0 then
 		warn("[CharacterRig] aucun gabarit R15 : les clients gardent l'ancien système")
 	end
+	local rest: { string } = {}
+	for key in CharacterRigs.Named do
+		if not first[key] then
+			table.insert(rest, key)
+		end
+	end
+	table.sort(rest) -- ordre stable d'un serveur à l'autre
+	for _, key in rest do
+		buildNamed(target, key, CharacterRigs.Named[key])
+	end
+end
+
+-- ===== Figurants du serveur (Léa, personnel de l'arbre v2) =====
+
+function CharacterRigService.HasNamed(key: string): boolean
+	local target = folder
+	local template = if target then target:FindFirstChild(`Named_{key}`) else nil
+	return template ~= nil and template:IsA("Model")
+end
+
+local SKI_COLOR = Color3.fromHex("1B2A4E")
+
+-- Skis soudés aux pieds (hors des Motor6D), sous les semelles ; même forme que les skis des visiteurs (R15Rig).
+local function addSkis(model: Model)
+	for _, footName in { "LeftFoot", "RightFoot" } do
+		local foot = model:FindFirstChild(footName, true)
+		if foot and foot:IsA("BasePart") then
+			local ski = Instance.new("Part")
+			ski.Name = `Ski_{footName}`
+			ski.Size = CharacterRigs.SkiSize
+			ski.Color = SKI_COLOR
+			ski.Material = Enum.Material.SmoothPlastic
+			ski.Anchored = false
+			ski.Massless = true
+			ski.CanCollide = false
+			ski.CanQuery = false
+			ski.CanTouch = false
+			ski.CastShadow = false
+			ski.CFrame = foot.CFrame * CFrame.new(0, -(foot.Size.Y / 2 + CharacterRigs.SkiSize.Y / 2), -0.6)
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = foot
+			weld.Part1 = ski
+			weld.Parent = ski
+			ski.Parent = model
+		end
+	end
+end
+
+-- Figurant fixe à partir du gabarit nommé `key` (nil s'il n'est pas prêt). Pivot aux pieds (sous les skis si
+-- `onSkis`), face = LookVector de la racine (convention des modèles de l'Art : GetPivot / PivotTo seulement).
+function CharacterRigService.NewFigure(key: string, options: FigureOptions?): Model?
+	local target = folder
+	local template = if target then target:FindFirstChild(`Named_{key}`) else nil
+	if template == nil or not template:IsA("Model") then
+		return nil
+	end
+	local ok, copy = pcall(function(): Instance
+		return template:Clone()
+	end)
+	if not ok or copy == nil or not copy:IsA("Model") then
+		return nil
+	end
+	local model = copy :: Model
+	local opts: FigureOptions = options or {}
+	local paint = opts.paint
+	if paint then
+		pcall(R15Paint.Apply, model, paint, CharacterRigs.FaceTexture)
+	end
+	pcall(RigAccessories.Secure, model) -- soudures déjà gardées dans le gabarit ; contrôle de la copie
+	local rootFound = model:FindFirstChild("HumanoidRootPart")
+	if rootFound == nil or not rootFound:IsA("BasePart") then
+		model:Destroy()
+		return nil
+	end
+	local root = rootFound :: BasePart
+	-- Pieds : point le plus bas des pièces (hors racine), mesuré en pose de repos dans le repère de la racine.
+	local pivot = root.CFrame
+	local low = math.huge
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			local isRoot = item == root
+			item.Anchored = isRoot
+			item.Massless = not isRoot
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			item.CastShadow = false
+			if not isRoot then
+				local half = item.Size / 2
+				local cf = pivot:ToObjectSpace(item.CFrame)
+				local extent = math.abs(cf.RightVector.Y) * half.X
+					+ math.abs(cf.UpVector.Y) * half.Y
+					+ math.abs(cf.LookVector.Y) * half.Z
+				low = math.min(low, cf.Position.Y - extent)
+			end
+		elseif item:IsA("LuaSourceContainer") then
+			item:Destroy()
+		end
+	end
+	root.Transparency = 1
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy() -- aucun Humanoid au serveur : le client pose son AnimationController local
+	end
+	local rootHeight = if low < math.huge then -low else 3
+	local lift = 0
+	if opts.onSkis then
+		addSkis(model)
+		lift = CharacterRigs.SkiThickness
+	end
+	model.PrimaryPart = root
+	root.PivotOffset = CFrame.new(0, -(rootHeight + lift), 0)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- jamais un corps à moitié chargé
+	model:SetAttribute(R15Rules.NpcClipAttribute, opts.clip or "Idle")
+	model:AddTag(R15Rules.NpcTag)
+	model.Name = `Npc_{key}`
+	return model
 end
 
 function CharacterRigService.Init()

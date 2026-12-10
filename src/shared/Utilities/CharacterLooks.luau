@@ -116,6 +116,38 @@ function CharacterLooks.StaffFigure(
 	return if path ~= nil and hasAsset(path) then path else nil
 end
 
+CharacterLooks.RigPrefix = "R15:" -- clé d'un figurant R15 (« R15:<clé de CharacterRigs.Named> »)
+
+-- Figurant d'un employé (DEC-115, 2026-12-10) : « R15:<clé> » si son poste a un personnage R15 dont le gabarit est
+-- prêt (`hasRig`), sinon le modèle de l'Art (StaffFigure : importé, embauché, place connue), sinon nil. Un changement de
+-- cette clé (gabarit devenu prêt) fait reposer le figurant (CounterService).
+function CharacterLooks.StaffFigureKey(
+	post: string,
+	hired: boolean,
+	hasAsset: (path: string) -> boolean,
+	hasRig: (key: string) -> boolean,
+	config: Characters.CharactersConfig?
+): string?
+	local c = config or Characters
+	if hired ~= true or c.StaffPlaces[post] == nil then
+		return nil
+	end
+	local rigKey = c.StaffRigs[post]
+	if rigKey ~= nil and hasRig(rigKey) then
+		return CharacterLooks.RigPrefix .. rigKey
+	end
+	return CharacterLooks.StaffFigure(post, hired, hasAsset, c)
+end
+
+-- Clé R15 d'une clé de figurant (« R15:Lea » -> « Lea ») ; nil pour un chemin de modèle de l'Art.
+function CharacterLooks.RigOf(figureKey: string?): string?
+	if figureKey == nil or string.sub(figureKey, 1, #CharacterLooks.RigPrefix) ~= CharacterLooks.RigPrefix then
+		return nil
+	end
+	local key = string.sub(figureKey, #CharacterLooks.RigPrefix + 1)
+	return if key ~= "" then key else nil
+end
+
 -- Angle des jambes (radians, jambe gauche ; la droite prend l'opposé) : balancement à pied seulement, à partir de la
 -- foulée cumulée (studs parcourus) ; 0 sur les skis (glisse), à l'arrêt ou assis.
 function CharacterLooks.LegAngle(onFoot: boolean, strideStuds: number): number

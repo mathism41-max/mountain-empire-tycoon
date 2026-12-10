@@ -2308,6 +2308,7 @@ Strings.Heritage = deepFreeze({
 		OldSignGreen = "Vieux panneau vert",
 		OldSignBlue = "Vieux panneau bleu",
 		OldSignRed = "Vieux panneau rouge",
+		StationSign = "Portique de Steve", -- Lead, 2026-12-10 (décision du créateur : vestige à retirer) ; à relire par ui-ux
 	},
 	Repair = "Réparer",
 	RepairCost = "Réparer : {price}",
@@ -2326,6 +2327,7 @@ Strings.Heritage = deepFreeze({
 		Fence = "Dégager la clôture de Steve ? C'est gratuit, mais elle ne reviendra pas.",
 		Buvette = "Dégager la vieille buvette ? Tu ne pourras plus la réparer.",
 		Sign = "Dégager ce vieux panneau ? Il ira rejoindre les pièces du futur musée.",
+		StationSign = "Retirer le portique de Steve ? Ta station portera ton nom.", -- Lead, 2026-12-10 ; ui-ux à relire
 	},
 	ConfirmAgain = "{key} encore : confirmer",
 	ConfirmAgainIcon = "encore : confirmer", -- après l'icône du bouton (manette)
@@ -2338,6 +2340,7 @@ Strings.Heritage = deepFreeze({
 		OldSignGreen = "Le vieux panneau vert sera dégagé",
 		OldSignBlue = "Le vieux panneau bleu sera dégagé",
 		OldSignRed = "Le vieux panneau rouge sera dégagé",
+		StationSign = "Le portique de Steve sera retiré", -- Lead, 2026-12-10 ; ui-ux à relire
 		Default = "Un vestige de Steve sera dégagé",
 	},
 	-- Vestige pas encore actionnable au chapitre en cours.

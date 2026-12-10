@@ -49,6 +49,9 @@ export type VestigeSpec = {
 	repairFromChapter: number?, -- réparation prévue plus tard (vieux télésiège : chapitre 3, alpha), sans code ici
 	mission: string?, -- mission de l'histoire dont c'est l'action (vieux panneaux : mission secrète 1.S)
 	asset: string?, -- modèle de l'Art attendu "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets (repli greybox)
+	-- Vestige dessiné par le CLIENT (portique de l'entrée : Controllers/StartKitController) : le serveur garde son état
+	-- (sauvegarde, Dégager) mais ne pose aucun modèle (HeritageService). nil = false.
+	clientDrawn: boolean?,
 }
 
 export type HeritageConfig = {
@@ -81,6 +84,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		"OldSignGreen",
 		"OldSignBlue",
 		"OldSignRed",
+		"StationSign",
 	},
 	Specs = {
 		-- Gare historique : hors des zones (à gauche du front de neige), lieu du prologue et de l'accueil de Marcel ;
@@ -138,6 +142,25 @@ local Heritage: HeritageConfig = deepFreeze({
 			rotDeg = 0,
 			clearable = true,
 			asset = "Heritage/MET_Heritage_Fence",
+		},
+		-- Grand portique « STATION DE STEVE » (décision du créateur, 2026-12-10) : vestige à retirer comme la clôture
+		-- (gratuit, irréversible, après le Réveil, invite près de lui). Place = celle du portique du kit du début
+		-- (Config/StartKit.Sign : 16 studs derrière le panneau d'accueil Spots.WelcomeSign (-20 ; -90) m, cran 0) :
+		-- (-20 ; -83,6) m ; emprise du modèle de l'Art MET_Wake_StationSign (19 × 2,6 studs, 11,8 de haut). Dessiné par
+		-- le client (réveil lettre par lettre) ; tant qu'il est debout, le panneau d'accueil est caché (CounterService) ;
+		-- retiré, le panneau d'accueil affiche « Bienvenue dans la station de <nom du joueur> ».
+		StationSign = {
+			id = "StationSign",
+			displayName = "Portique de Steve",
+			role = "Gateway",
+			x = -20,
+			z = -83.6,
+			size = Vector2.new(19, 3),
+			height = 12,
+			rotDeg = 0,
+			clearable = true,
+			clearReach = 10,
+			clientDrawn = true,
 		},
 		-- Vieux télésiège d'Émile : pylônes rouillés sur la ligne EmileChair (Config/ValleyTemplate.Lines), au milieu
 		-- du 2e couloir de remontée (x -126,6 à -123,4 m, z 40 à 240 m), un siège qui pend. DEC-051 : déplacé de x = 112

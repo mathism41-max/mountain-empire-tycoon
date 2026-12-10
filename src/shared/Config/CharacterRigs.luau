@@ -42,6 +42,9 @@ export type Appearance = {
 	shirtId: number, -- Shirt classique (0 : aucun)
 	pantsId: number, -- Pants classique (0 : aucun)
 	accessories: { OutfitItem }, -- 0 à MaxAccessories accessoires rigides
+	-- Échelle du gabarit entier (Model:ScaleTo, une fois, sur le SERVEUR, à la construction du gabarit) : enfants de
+	-- l'école (DEC-115, 2026-12-10). nil = 1. Bornes : 0,5..1,2 (contrôle ci-dessous).
+	scale: number?,
 }
 
 -- Clips des personnages (clé -> identifiant NUMÉRIQUE de l'animation Blender publiée). 0 = pas encore publiée : repli
@@ -59,6 +62,8 @@ export type CharacterRigsConfig = {
 	-- Personnages NOMMÉS des cinématiques (gabarits ReplicatedStorage.<TemplateFolder>.Named_<clé>, jamais tirés pour un
 	-- visiteur : Count ne les compte pas). Client : Characters/R15Rig.NewNamed(clé).
 	Named: { [string]: Appearance },
+	-- Ordre de construction (serveur) : ces personnages nommés AVANT la foule (cinématiques), les autres APRÈS.
+	NamedFirst: { string },
 	Clips: { [string]: number },
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
@@ -306,7 +311,152 @@ local Config: CharacterRigsConfig = {
 			pantsId = 0,
 			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
 		},
+		-- ===== PNJ du monde (règle du créateur, DEC-115 rappelée le 2026-12-10 : « Steve, comme tous les PNJ, devront être
+		-- des personnages Roblox »). Couleurs unies des fiches (assets/models/characters/*_FICHE.md, Art Bible §29 : une
+		-- couleur vive par métier), ni bonnet ni masque (créateur, 2026-12-10), 0 à 1 accessoire rigide publié par Roblox
+		-- (le foulard déjà vérifié des visiteurs). PROVISOIRES : vraies tenues à fabriquer par l'Art.
+		-- Léa, l'accueil (DEC-046, fiche npc_lea) : doudoune Nuit, pantalon de laine anthracite, accent rouge (foulard à la
+		-- place du bonnet). Serveur : CounterService (derrière le comptoir) ; animée côté client (NpcRigController).
+		Lea = {
+			skin = Color3.fromHex("DEB296"),
+			jacket = Color3.fromHex("1B2A4E"),
+			pants = Color3.fromHex("3A3A40"),
+			height = 0.97,
+			width = 0.85,
+			bodyType = 0.2,
+			proportion = 0.4,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+		},
+		-- Lina, au volant de la dameuse (Config/GroomerFx.LinaColors) : veste rouge station, pantalon bleu nuit. ASSISE
+		-- (clip Sit ; client : GroomerFxController).
+		Lina = {
+			skin = Color3.fromHex("EAC0A0"),
+			jacket = Color3.fromHex("C8282E"),
+			pants = Color3.fromHex("2B3A55"),
+			height = 0.97,
+			width = 0.85,
+			bodyType = 0.2,
+			proportion = 0.4,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+		},
+		-- Inspecteur du Guide des Neiges (Config/Characters.Inspector, fiche npc_inspector) : manteau bleu nuit, pantalon
+		-- sombre, teint d'un ancien ; carnet rouge dans la main gauche (pièce ajoutée par VisitorController).
+		Inspector = {
+			skin = Color3.fromHex("DEB296"),
+			jacket = Color3.fromHex("2B3A55"),
+			pants = Color3.fromHex("2B2D33"),
+			height = 1.02,
+			width = 0.9,
+			bodyType = 0.3,
+			proportion = 0.2,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+		},
+		-- Moniteur de l'école (Art Bible §29 : moniteurs en bleu PisteBlue, V1Look.Life.InstructorColor).
+		Instructor = {
+			skin = Color3.fromHex("F1C9A5"),
+			jacket = Color3.fromHex("2F6FD6"),
+			pants = Color3.fromHex("2B2D33"),
+			height = 1.02,
+			width = 0.95,
+			bodyType = 0.4,
+			proportion = 0.3,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+		},
+		-- Enfant de l'école (élèves, file derrière le moniteur) : gabarit réduit (`scale`), veste repeinte par copie aux
+		-- couleurs des élèves (V1Look.Life.StudentColors ; client : R15Rig.NewNamed(clé, couleurs)).
+		Child = {
+			skin = Color3.fromHex("EAC09E"),
+			jacket = Color3.fromHex("F2C230"),
+			pants = Color3.fromHex("1B2A4E"),
+			height = 0.9,
+			width = 0.8,
+			bodyType = 0,
+			proportion = 0,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+			scale = 0.75,
+		},
+		-- Pisteur (arbre v2 : REM_03, PIS_14, technicien REM_07) : veste rouge des secours, pantalon sombre.
+		Patrol = {
+			skin = Color3.fromHex("C68E64"),
+			jacket = Color3.fromHex("C8282E"),
+			pants = Color3.fromHex("2B2D33"),
+			height = 1.03,
+			width = 1,
+			bodyType = 0.45,
+			proportion = 0.25,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+		},
+		-- Personnel à pied de l'arbre v2 (saisonnier, photographe, serveur : figurants « touriste » des fiches) : veste
+		-- repeinte par figurant (`look.coat` de Config/SkillVisuals), crème par défaut.
+		Staff = {
+			skin = Color3.fromHex("E0B08C"),
+			jacket = Color3.fromHex("EDE3CF"),
+			pants = Color3.fromHex("3A3A40"),
+			height = 1,
+			width = 0.9,
+			bodyType = 0.3,
+			proportion = 0.4,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {},
+		},
 	},
+	-- Cinématiques d'abord (Marcel, Steve) ; PNJ du monde ensuite, après la foule (aucun n'est vu dans la 1re minute).
+	NamedFirst = { "Marcel", "EmileYoung", "EmileOld" },
 	-- Animations Blender publiées (DEC-115) : identifiants à remplir par le Studio Director après la publication
 	-- Open Cloud (fichiers de l'Art dans assets/animations/r15). 0 : DefaultClips, puis ClipFallback.
 	Clips = {
@@ -403,6 +553,14 @@ do
 				`[Config.CharacterRigs] apparence {index} : accessoire rigide seulement`
 			)
 		end
+		local scale = look.scale
+		assert(
+			scale == nil or (scale >= 0.5 and scale <= 1.2),
+			`[Config.CharacterRigs] apparence {index} : échelle 0,5..1,2`
+		)
+	end
+	for _, key in Config.NamedFirst do
+		assert(Config.Named[key] ~= nil, `[Config.CharacterRigs] NamedFirst : {key} absent de Named`)
 	end
 end
 

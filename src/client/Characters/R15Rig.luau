@@ -23,7 +23,12 @@
 --   R15Rig.Count(): number                        -- gabarits prêts (0 : ancien système)
 --   R15Rig.Ready(): boolean                       -- réglage "R15" et au moins un gabarit
 --   R15Rig.New(appearance): Rig?                  -- copie locale (nil si le gabarit manque)
---   R15Rig.NewNamed(key): Rig?                     -- personnage nommé d'une cinématique (Named_<clé>, 2026-12-10)
+--   R15Rig.NewNamed(key, paint?): Rig?             -- personnage nommé (Named_<clé>, 2026-12-10), couleurs de la copie
+--   R15Rig.HasNamed(key): boolean                  -- gabarit nommé prêt (sinon : ancien modèle du PNJ)
+--   R15Rig.RemoveSkis(rig)                         -- PNJ à pied ou assis
+--   R15Rig.Adopt(model): Rig?                      -- figurant fixe du serveur (CharacterRigService.NewFigure) :
+--                                                     AnimationController + Animator LOCAUX
+--   R15Rig.Gesture(rig, clip)                      -- geste ponctuel (Wave) par-dessus le clip courant
 --   R15Rig.NewNamedModel(key): Model?              -- même personnage, avatar SEUL (sans skis), pivot aux pieds :
 --                                                     scènes qui le posent par PivotTo (PoseRig, AnimationBank)
 --   R15Rig.Place(rig, ground: CFrame, onSkis)     -- pivot au sol (LookVector = face), skis montrés sur les skis
@@ -131,12 +136,7 @@ local function setupPart(part: BasePart, anchored: boolean)
 	part.Massless = not anchored
 end
 
-local function fromTemplate(
-	template: Instance?,
-	appearance: number,
-	wrapperName: string,
-	look: CharacterRigs.Appearance?
-): Rig?
+local function fromTemplate(template: Instance?, appearance: number, wrapperName: string, look: R15Paint.Look?): Rig?
 	if template == nil or not template:IsA("Model") then
 		return nil
 	end
@@ -149,7 +149,7 @@ local function fromTemplate(
 	local avatar = copy :: Model
 	-- Apparence de la Config : celle donnée (personnage nommé), sinon l'attribut Appearance posé par le serveur.
 	local index = template:GetAttribute("Appearance")
-	local paint = look
+	local paint: R15Paint.Look? = look
 		or (if typeof(index) == "number" then CharacterRigs.Appearances[index] else nil)
 		or CharacterRigs.Appearances[appearance]
 	if paint then
@@ -283,14 +283,84 @@ end
 
 -- Personnage nommé d'une cinématique (Config/CharacterRigs.Named, gabarit Named_<clé>) ; nil si le gabarit manque
 -- (serveur pas encore prêt, ou rendu impossible) : la scène garde alors son remplaçant.
-function R15Rig.NewNamed(key: string): Rig?
+-- `paint` (2026-12-10) : couleurs de cette copie (veste des élèves, du personnel) ; nil : celles de la Config.
+function R15Rig.NewNamed(key: string, paint: R15Paint.Look?): Rig?
 	local holder = templates()
 	return fromTemplate(
 		if holder then holder:FindFirstChild(`Named_{key}`) else nil,
 		1,
 		`Named_R15_{key}`,
-		CharacterRigs.Named[key]
+		paint or CharacterRigs.Named[key]
 	)
+end
+
+-- Gabarit nommé prêt (répliqué) ? Les PNJ gardent leur ancien modèle tant qu'il ne l'est pas.
+function R15Rig.HasNamed(key: string): boolean
+	local holder = templates()
+	local template = if holder then holder:FindFirstChild(`Named_{key}`) else nil
+	return template ~= nil and template:IsA("Model")
+end
+
+-- PNJ à pied ou assis sans skis (Lina, inspecteur, école à pied) : skis retirés de l'enveloppe.
+function R15Rig.RemoveSkis(rig: Rig)
+	for _, ski in rig.skis do
+		ski:Destroy()
+	end
+	table.clear(rig.skis)
+	rig.skisShown = false
+end
+
+-- Figurant fixe posé par le SERVEUR (Services/CharacterRigService.NewFigure : sans Humanoid ni Animator) : rig local
+-- autour du modèle répliqué, avec un AnimationController + Animator LOCAUX (rien n'est répliqué). nil : pas de racine.
+function R15Rig.Adopt(model: Model): Rig?
+	local rootFound = model:FindFirstChild("HumanoidRootPart")
+	if rootFound == nil or not rootFound:IsA("BasePart") then
+		return nil
+	end
+	local root = rootFound :: BasePart
+	local controller = model:FindFirstChild("MET_LocalAnim")
+	if controller == nil or not controller:IsA("AnimationController") then
+		local made = Instance.new("AnimationController")
+		made.Name = "MET_LocalAnim"
+		Instance.new("Animator").Parent = made
+		made.Parent = model
+		controller = made
+	end
+	local animator = (controller :: Instance):FindFirstChildOfClass("Animator")
+	if animator == nil then
+		return nil
+	end
+	local joints: { Motor6D } = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("Motor6D") then
+			table.insert(joints, item)
+		end
+	end
+	local head = model:FindFirstChild("Head")
+	local torso = model:FindFirstChild("UpperTorso")
+	local rootHeight = -root.PivotOffset.Position.Y
+	local rig: Rig = {
+		appearance = 1,
+		holder = model,
+		avatar = model,
+		root = root,
+		rootHeight = rootHeight,
+		seatHeight = R15Rules.SeatHeight(0 / 0, 0),
+		joints = joints,
+		top = rootHeight + 2.5,
+		head = if head and head:IsA("BasePart") then head else nil,
+		torso = if torso and torso:IsA("BasePart") then torso else nil,
+		skis = {},
+		skisShown = false,
+		detailed = true,
+		accessories = {},
+		animator = animator,
+		tracks = {},
+		current = nil,
+		speed = 1,
+	}
+	created[rig] = true
+	return rig
 end
 
 -- Personnage nommé seul (sans enveloppe ni skis), pivot aux pieds (racine.PivotOffset), face = LookVector : posé par
@@ -398,6 +468,19 @@ function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
 	if math.abs(rig.speed - speed) > 0.02 then
 		rig.speed = speed
 		wanted:AdjustSpeed(speed)
+	end
+end
+
+-- Geste ponctuel (Wave : piste non bouclée, priorité Action) joué PAR-DESSUS le clip courant (marche), sans le
+-- remplacer ; rien s'il joue déjà ou s'il n'existe pas.
+function R15Rig.Gesture(rig: Rig, clip: R15Rules.ClipKey)
+	local available = R15Rig.Available()
+	if not available[clip] then
+		return
+	end
+	local wanted = track(rig, clip)
+	if wanted and not wanted.IsPlaying then
+		wanted:Play(FADE)
 	end
 end
 

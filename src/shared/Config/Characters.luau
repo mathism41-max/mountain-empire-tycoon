@@ -37,6 +37,10 @@ export type CharactersConfig = {
 	-- Poste (Types/Refonte.StaffPost) -> modèle. Règle de TOUS les employés (DEC-058) : montré à son poste dès qu'il est
 	-- embauché (CrewRules.IsHired), si son modèle est importé et sa place connue (StaffPlaces) ; sinon aucun figurant.
 	StaffModels: { [string]: string },
+	-- Règle du créateur (DEC-115, rappelée le 2026-12-10 : tous les PNJ en personnages Roblox) : poste -> personnage R15
+	-- nommé (Config/CharacterRigs.Named) ; montré à la place du modèle de l'Art dès que son gabarit est prêt
+	-- (CharacterLooks.StaffFigureKey), le modèle de l'Art restant le repli.
+	StaffRigs: { [string]: string },
 	StaffPlaces: { [string]: StaffPlace },
 	-- PALIERS_VISUELS §perf / DEC-058 : un client réglé en qualité graphique basse affiche les visiteurs en blocs
 	-- (choix d'affichage seulement, aucun effet de jeu ; à mesurer par la QA). false : modélisés partout.
@@ -68,6 +72,9 @@ local Characters: CharactersConfig = {
 		Tickets = "Characters/MET_Char_Lea_A", -- Léa (DEC-046)
 		-- Rental, Bar : modèles à venir (Art) ; aucun figurant d'ici là.
 	},
+	StaffRigs = {
+		Tickets = "Lea",
+	},
 	StaffPlaces = {
 		-- Léa : derrière le comptoir (bureau de 1 m de profondeur centré sur Spots.Counter), face aux clients (-Z local,
 		-- côté de la file) ; le tapis du joueur (Spots.CounterMat) est 4 m derrière le comptoir : aucun chevauchement.
@@ -98,6 +105,7 @@ end
 table.freeze(Characters.Archetypes)
 table.freeze(Characters.VisitorModels)
 table.freeze(Characters.StaffModels)
+table.freeze(Characters.StaffRigs)
 table.freeze(Characters.StaffPlaces)
 table.freeze(Characters.Inspector)
 

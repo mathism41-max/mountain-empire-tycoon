@@ -14,6 +14,11 @@
 --   regarde comme le repère SignFace) allumé lettre par lettre, puis les 9 ampoules (repères Bulb_k : petite bille
 --   Neon, puis le verre `_Glass` passe en Neon GlowColor ; attribut Lit) ; Welcome4..7 : couches SnowA..D de
 --   l'escalier cachées une par une (nuage au repère Step_k) ; Welcome8 : la neige du toit de l'enseigne glisse.
+-- - Décision du créateur (2026-12-10) : l'enseigne (portique « STATION DE STEVE ») est un vestige à retirer comme la
+--   clôture (Config/Heritage.Specs.StationSign : invite « Dégager » d'UI/HeritagePrompt après le Réveil, serveur
+--   HeritageService). Posée seulement tant que l'attribut Heritage du propriétaire ne la dit pas dégagée
+--   (StartKitRules.SignStanding) ; retrait vu pendant la session : elle s'enfonce dans un nuage de neige (dropSign).
+--   Le panneau d'accueil au nom du joueur est posé par le serveur à ce moment-là (CounterService).
 -- - Trouvailles (sa vallée seule, profil chargé, arrivée finie) : invite « Inspecter » à moins de 8 studs (contexte
 --   d'entrée Inspect, Carré / E, Sink ; tactile : l'invite) seulement si le joueur est libre et qu'aucune invite
 --   d'Interact ni de vestige n'est active. Gros plan de 3 s (passable : 2e appui ou toucher la ligne), une ligne écrite
@@ -609,6 +614,52 @@ local function playSignWake(kit: WakeKit, own: boolean)
 	end)
 end
 
+-- Décision du créateur (2026-12-10) : portique retiré (vestige StationSign dégagé, comme la clôture). Vu pendant la
+-- session : il s'enfonce dans un nuage de neige (DEC-103 ; « réduire les mouvements » : disparaît d'un coup), son et
+-- petite vibration ; sinon il n'est simplement pas posé. Le panneau d'accueil au nom du joueur est posé par le serveur.
+local function dropSign(kit: WakeKit, own: boolean, animate: boolean)
+	local sign = kit.sign
+	kit.sign = nil
+	kit.signLabel = nil
+	kit.signGlass = nil
+	kit.signSnow = {}
+	kit.bulbs = {}
+	kit.signBusy = false
+	if sign == nil then
+		return
+	end
+	if not animate or reducedMotion() then
+		if animate then
+			local box = sign:GetBoundingBox()
+			puff(box.Position, 14)
+			tone(own, "Remove", 0.6, 1)
+			pulse(own, "Small", 0.35, 60)
+		end
+		sign:Destroy()
+		return
+	end
+	local start = sign:GetPivot()
+	local box, size = sign:GetBoundingBox()
+	puff(box.Position - Vector3.new(0, size.Y * 0.3, 0), 14)
+	tone(own, "Remove", 0.6, 0.9)
+	pulse(own, "Small", 0.35, 60)
+	task.spawn(function()
+		local t0 = os.clock()
+		local seconds = math.max(0.1, CFG.SignRemoveSeconds)
+		while sign.Parent ~= nil do
+			local a = math.clamp((os.clock() - t0) / seconds, 0, 1)
+			sign:PivotTo(start * CFrame.new(0, -size.Y * a * a, 0))
+			if a >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+		puff(start.Position + Vector3.new(0, 0.5, 0), 10)
+		tone(own, "ChestThud", 0.4, 1.2)
+		sign:Destroy()
+	end)
+end
+
 local function playSignSnow(kit: WakeKit, own: boolean)
 	for _, part in kit.signSnow do
 		puff(part.Position, 12)
@@ -818,8 +869,19 @@ local function updateWake(kit: WakeKit, valley: Valley)
 	end
 	local work = if typeof(visible) == "string" then (string.split(visible, ",")[1] or "") else nil
 	local state = StartKitRules.Wake(work, phase)
-	if kit.sign == nil then
+	-- Décision du créateur (2026-12-10) : portique = vestige à retirer (attribut Heritage du propriétaire).
+	local standing = StartKitRules.SignStanding(owner:GetAttribute(ATTR.Heritage))
+	if not standing then
+		if kit.sign then
+			dropSign(kit, own, kit.state ~= nil)
+		end
+	elseif kit.sign == nil then
 		buildSign(kit, valley)
+		if kit.state ~= nil and kit.sign then
+			-- Remis debout (MET_Debug) : état du réveil reposé sans effet.
+			setSignLit(kit, kit.state.signLit)
+			setSignSnow(kit, kit.state.signSnowCleared)
+		end
 	end
 	if kit.steps == nil then
 		buildSteps(kit, valley)
@@ -830,12 +892,12 @@ local function updateWake(kit: WakeKit, valley: Valley)
 		setSignSnow(kit, state.signSnowCleared)
 		setSteps(kit, state.stepsCleared, nil, own)
 	else
-		if state.signLit and not before.signLit and not kit.signBusy then
+		if state.signLit and not before.signLit and not kit.signBusy and kit.sign then
 			playSignWake(kit, own)
 		elseif not state.signLit and before.signLit then
 			setSignLit(kit, false)
 		end
-		if state.signSnowCleared and not before.signSnowCleared then
+		if state.signSnowCleared and not before.signSnowCleared and kit.sign then
 			playSignSnow(kit, own)
 		elseif not state.signSnowCleared and before.signSnowCleared then
 			setSignSnow(kit, false)

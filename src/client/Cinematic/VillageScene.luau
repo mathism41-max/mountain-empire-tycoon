@@ -26,6 +26,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local R15Rules = require(Utilities:WaitForChild("R15Rules"))
 local ShotRules = require(Utilities:WaitForChild("ShotRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local Village = require(Config:WaitForChild("Village"))
@@ -33,6 +34,7 @@ local VillageMarkers = require(Utilities:WaitForChild("VillageMarkers"))
 local VillageRules = require(Utilities:WaitForChild("VillageRules"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
 local VillageController = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("VillageController"))
 
@@ -379,7 +381,16 @@ end
 
 -- ===== « Le village renaît » =====
 
-type Walker = { rig: Props.Rig, start: Vector3, turn: Vector3, dir: Vector3, delay: number }
+-- `body` : vrai personnage Roblox R15 (DEC-115, règle du créateur rappelée le 2026-12-10 ; gabarits des visiteurs,
+-- clip Walk, salut Wave pour le 2e) ; nil : mannequin `rig` (repli tant que les gabarits ne sont pas prêts).
+type Walker = {
+	rig: Props.Rig?,
+	body: R15Rig.Rig?,
+	start: Vector3,
+	turn: Vector3,
+	dir: Vector3,
+	delay: number,
+}
 
 local function buildComplete(ctx: SceneContext): Scene
 	local world = ctx.world
@@ -519,17 +530,24 @@ local function buildComplete(ctx: SceneContext): Scene
 		local model, size = VillageController.BuildTrainCopy(COMPLETE_TRAIN_CARS)
 		train, length = model, size
 		local stopHead = gx * s + dir * length / 2
+		local r15Count = if R15Rig.Ready() then R15Rig.Count() else 0
 		for k = 1, 3 do
-			local rig = Props.Mannequin("Skier", {
-				coat = if k == 2 then Props.Colors.Red else Props.Colors.Navy,
-				pants = Props.Colors.Charcoal,
-				hat = if k == 3 then Props.Colors.Red else Props.Colors.White,
-				skis = true,
-			})
-			rig.model.Parent = nil
+			local body = if r15Count > 0 then R15Rig.New((k * 2 - 1) % r15Count + 1) else nil
+			local rig: Props.Rig? = nil
+			if body == nil then
+				local made = Props.Mannequin("Skier", {
+					coat = if k == 2 then Props.Colors.Red else Props.Colors.Navy,
+					pants = Props.Colors.Charcoal,
+					hat = if k == 3 then Props.Colors.Red else Props.Colors.White,
+					skis = true,
+				})
+				made.model.Parent = nil
+				rig = made
+			end
 			local x = stopHead - dir * (18 + 11 * k)
 			table.insert(walkers, {
 				rig = rig,
+				body = body,
 				start = Vector3.new(x, railY, railZ + 8),
 				turn = Vector3.new(x, railY, railZ + 15),
 				dir = Vector3.new(dir, 0, 0),
@@ -570,7 +588,18 @@ local function buildComplete(ctx: SceneContext): Scene
 		end
 		local at = Vector3.new(p.X, y, p.Z)
 		local forward = flat(origin:VectorToWorldSpace(heading))
-		Props.Place(walker.rig, CFrame.lookAt(at, at + forward))
+		local body = walker.body
+		local rig = walker.rig
+		if body then
+			R15Rig.Place(body, CFrame.lookAt(at, at + forward), false)
+			if ctx.reduced then
+				R15Rig.Freeze(body)
+			else
+				R15Rig.Play(body, "Walk", R15Rules.WalkSpeed(WALK_STUDS))
+			end
+		elseif rig then
+			Props.Place(rig, CFrame.lookAt(at, at + forward))
+		end
 	end
 
 	local function restore()
@@ -667,11 +696,22 @@ local function buildComplete(ctx: SceneContext): Scene
 			end
 			for k, walker in walkers do
 				if beats.DoorsOpen and t >= beats.DoorsOpen + walker.delay then
-					walker.rig.model.Parent = Props.Folder()
+					local body = walker.body
+					local rig = walker.rig
+					local model = if body then body.holder elseif rig then rig.model else nil
+					if model and model.Parent == nil then
+						model.Parent = Props.Folder()
+					end
 					placeWalker(walker, t)
 					if k == 2 then
 						local wave = t >= beats.DoorsOpen + 0.3 and t < beats.DoorsOpen + 1.2
-						Props.PoseArm(walker.rig, "Right", if wave then 150 else 0)
+						if body then
+							if wave and not ctx.reduced then
+								R15Rig.Gesture(body, "Wave") -- salut par-dessus la marche (une fois : piste non bouclée)
+							end
+						elseif rig then
+							Props.PoseArm(rig, "Right", if wave then 150 else 0)
+						end
 					end
 				end
 			end
@@ -683,6 +723,11 @@ local function buildComplete(ctx: SceneContext): Scene
 			restore()
 			if train then
 				train:Destroy()
+			end
+			for _, walker in walkers do
+				if walker.body then
+					walker.body.holder:Destroy()
+				end
 			end
 		end,
 	}

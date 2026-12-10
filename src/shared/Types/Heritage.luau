@@ -11,6 +11,8 @@
 --   ClosedSign   : panneau « STATION FERMÉE », retourné à l'ouverture (jamais dégagé)
 --   Fence        : vieille clôture (décor, dégageable)
 --   OldSignGreen / OldSignBlue / OldSignRed : vieux panneaux de piste de la mission secrète 1.S (dégageables)
+--   StationSign  : grand portique « STATION DE STEVE » de l'entrée (décision du créateur, 2026-12-10 : vestige à
+--                  retirer comme la clôture ; une fois retiré, le panneau d'accueil porte le nom du joueur)
 export type VestigeId =
 	"Buvette"
 	| "OldChairlift"
@@ -20,13 +22,16 @@ export type VestigeId =
 	| "OldSignGreen"
 	| "OldSignBlue"
 	| "OldSignRed"
+	| "StationSign"
 
 -- État d'un vestige : Ruin (départ), Repaired (devenu un objet de station : la buvette réparée = un café), Cleared
 -- (dégagé : gratuit, remboursé 0 €, irréversible au chapitre 1).
 export type VestigeState = "Ruin" | "Repaired" | "Cleared"
 
 -- Rôle (modèle greybox, règles) d'un vestige.
-export type VestigeRole = "Buvette" | "Chairlift" | "Station" | "ClosedSign" | "Fence" | "TrailSign"
+-- Gateway : portique de l'entrée, DESSINÉ PAR LE CLIENT (Controllers/StartKitController : modèle de l'Art, réveil
+-- lettre par lettre) ; le serveur ne pose aucun modèle pour lui (VestigeSpec.clientDrawn).
+export type VestigeRole = "Buvette" | "Chairlift" | "Station" | "ClosedSign" | "Fence" | "TrailSign" | "Gateway"
 
 -- Sauvegarde (schéma v7, champ de HeritageService) : identifiant -> nombre entier.
 --   absent ou 0 : Ruin ; -1 : Cleared ; 1..Limits.MaxId : Repaired, identifiant de l'objet de station qui le remplace

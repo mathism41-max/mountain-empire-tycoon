@@ -47,6 +47,8 @@ local GroomerKitRules = require(Utilities:WaitForChild("GroomerKitRules"))
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 local SettingsRules = require(Utilities:WaitForChild("SettingsRules"))
 
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
+
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local LightingController = require(script.Parent:WaitForChild("LightingController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -102,6 +104,7 @@ type Entry = {
 	beep: Sound?,
 	beepAt: number,
 	lina: Model?,
+	linaRig: R15Rig.Rig?, -- DEC-115 : Lina en vrai R15 (clip Sit), nil pour les replis
 	linaOffset: CFrame,
 	linaShown: boolean,
 	lastPos: Vector3?,
@@ -407,7 +410,27 @@ local function blockLina(): Model
 	return model
 end
 
-local function newLina(): Model
+-- Règle du créateur (DEC-115, rappelée le 2026-12-10) : Lina est un vrai personnage Roblox R15 (gabarit nommé
+-- « Lina »), ASSISE (clip Sit) : pivot du modèle = coussin du siège (racine à seatHeight au-dessus), face -Z comme
+-- le modèle de l'Art ; sans skis. Repli : modèle de l'Art, puis silhouette en blocs.
+local function newLinaRig(): (Model?, R15Rig.Rig?)
+	local rig = R15Rig.NewNamed("Lina")
+	if rig == nil then
+		return nil, nil
+	end
+	R15Rig.RemoveSkis(rig)
+	local holder = rig.holder
+	holder.PrimaryPart = rig.root
+	rig.root.PivotOffset = CFrame.new(0, -rig.seatHeight, 0)
+	holder.Name = "MET_GroomerLina"
+	return holder, rig
+end
+
+local function newLina(): (Model, R15Rig.Rig?)
+	local model, rig = newLinaRig()
+	if model then
+		return model, rig
+	end
 	local asset = BuildingModels.FindAsset(GroomerFx.LinaModel)
 	if asset then
 		local ok, copy = pcall(function(): Instance
@@ -422,10 +445,10 @@ local function newLina(): Model
 				end
 			end
 			copy.Name = "MET_GroomerLina"
-			return copy
+			return copy, nil
 		end
 	end
-	return blockLina()
+	return blockLina(), nil
 end
 
 -- ===== Traces =====
@@ -776,11 +799,12 @@ function GroomerFxController.Attach(copy: Model, source: Model)
 
 	-- Lina au volant (cabine vitrée seulement).
 	local lina: Model? = nil
+	local linaRig: R15Rig.Rig? = nil
 	local linaOffset = CFrame.identity
 	local seat = marker(copy, "DriverSeat")
 	local seatWorld = if seat then worldOf(seat) else nil
 	if seatWorld and hasGlass(copy) then
-		lina = newLina()
+		lina, linaRig = newLina()
 		linaOffset = pivot:ToObjectSpace(CFrame.new(seatWorld.Position) * (pivot - pivot.Position))
 	end
 
@@ -802,6 +826,7 @@ function GroomerFxController.Attach(copy: Model, source: Model)
 		beep = newSound(sound, "MET_GroomerBeep", GroomerFx.ReverseSoundId, false),
 		beepAt = 0,
 		lina = lina,
+		linaRig = linaRig,
 		linaOffset = linaOffset,
 		linaShown = false,
 		lastPos = nil,
@@ -879,10 +904,17 @@ local function showLina(entry: Entry, show: boolean)
 		return
 	end
 	entry.linaShown = show
+	local rig = entry.linaRig
 	if show then
 		lina:PivotTo(entry.copy:GetPivot() * entry.linaOffset)
 		lina.Parent = entry.folder
+		if rig then
+			R15Rig.Play(rig, "Sit", 1) -- montrée seulement de près (détail « Near ») : budget des visiteurs
+		end
 	else
+		if rig then
+			R15Rig.Freeze(rig)
+		end
 		lina.Parent = nil
 	end
 end

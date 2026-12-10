@@ -64,6 +64,14 @@ return table.freeze({
 	BirdWakeRadius = 220, -- studs : au-delà, l'oiseau n'est plus animé (économie)
 	-- Nom écrit sur l'enseigne (DEC-050 : aucun texte modélisé).
 	SignText = "STATION DE STEVE",
+	-- Décision du créateur (2026-12-10) : le portique est un vestige à retirer (Config/Heritage.Specs.StationSign) ;
+	-- retiré, le panneau d'accueil (CounterService) affiche ce texte, « {name} » = DisplayName du joueur
+	-- (StartKitRules.WelcomeText). Retour à la ligne : 2 lignes lisibles sur la planche. Texte à reprendre dans
+	-- UI/Strings par ui-ux le jour où le serveur lit des textes traduits (le panneau est posé par le SERVEUR).
+	WelcomeText = "Bienvenue dans la station de\n{name}",
+	WelcomeTextNoName = "Bienvenue dans ta station",
+	-- Retrait du portique vu pendant la session : bouffée de neige et son (StartKitController), puis il disparaît.
+	SignRemoveSeconds = 0.6,
 	-- Calendrier arrêté (§5 secret 2) : 1er du mois sous la colonne `CalendarFirstColumn` (1..7), jour entouré.
 	-- PROVISOIRE : jour à confirmer par le narrative designer (date de la fermeture).
 	CalendarDays = 31,

@@ -645,4 +645,8 @@ return table.freeze({
 	-- Hauteur du dessus du toit de la gare du bas (studs au-dessus du sol au centre) : TrackModels, maison + toit.
 	RoofStuds = table.freeze({ TBar = 7.6, Chair = 10.6 }),
 	Limits = table.freeze({ SlopeLineMax = 24, RebuildSeconds = 1 }),
+	-- Règle du créateur (DEC-115, rappelée le 2026-12-10 : tous les PNJ en personnages Roblox) : figurant P9 -> personnage
+	-- R15 nommé (Config/CharacterRigs.Named) qui le remplace dès que son gabarit est prêt (Services/SkillVisualService) :
+	-- pisteur (veste rouge des secours, sur ses skis sauf `look` = à pied) et personnel à pied (veste de `look.coat`).
+	FigureRigs = table.freeze({ [PISTEUR] = "Patrol", [TOURIST] = "Staff" }) :: { [string]: string },
 })

@@ -44,6 +44,9 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local SkillVisualRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillVisualRules"))
 local SkillVisuals = require(Shared:WaitForChild("Config"):WaitForChild("SkillVisuals"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
+
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
 local SATTR = ClientContract.SkillObjectAttributes
 local S = World.StudsPerMeter
@@ -112,7 +115,16 @@ type Tracked = {
 	connections: { RBXScriptConnection }, -- m8 (revue QA) : coupées par untrack / refreshNear
 }
 -- Figurant descendu d'un véhicule : `from` (Door_1 décalé), pas de côté `out` puis marche vers l'avant `fwd` (plats).
-type Skier = { model: Model, parts: { BasePart }, from: CFrame, out: Vector3, fwd: Vector3, born: number }
+-- `rig` : vrai personnage Roblox R15 (DEC-115, 2026-12-10), nil : modèle P9 (repli).
+type Skier = {
+	model: Model,
+	parts: { BasePart },
+	from: CFrame,
+	out: Vector3,
+	fwd: Vector3,
+	born: number,
+	rig: R15Rig.Rig?,
+}
 
 local SkillVisualController = {}
 
@@ -624,16 +636,27 @@ local function spawnSkiers(item: Tracked)
 		return
 	end
 	out, fwd = out.Unit, fwd.Unit
+	-- DEC-115 (règle du créateur rappelée le 2026-12-10) : les arrivants sont les MÊMES personnages Roblox R15 que les
+	-- visiteurs (gabarits de la foule, R15Rig.New, clip Walk, skis portés à pied cachés) ; repli : modèles P9.
+	local r15Count = if R15Rig.Ready() then R15Rig.Count() else 0
 	for index = 1, PARKING.SkiersShown do
-		local asset = npcAsset(index)
-		if asset == nil then
-			return
+		local rig = if r15Count > 0 then R15Rig.New((index * 3 + math.floor(item.phase * 7)) % r15Count + 1) else nil
+		local model: Model
+		if rig then
+			model = rig.holder
+		else
+			local asset = npcAsset(index)
+			if asset == nil then
+				return
+			end
+			model = asset:Clone() :: Model
 		end
-		local model = asset:Clone() :: Model
 		local parts: { BasePart } = {}
 		for _, descendant in model:GetDescendants() do
 			if descendant:IsA("BasePart") then
-				descendant.Anchored = true
+				if rig == nil then
+					descendant.Anchored = true
+				end
 				descendant.CanCollide = false
 				descendant.CanQuery = false
 				descendant.CanTouch = false
@@ -647,7 +670,11 @@ local function spawnSkiers(item: Tracked)
 		local side = ((index % 3) - 1) * 1.6
 		local at = (start * CFrame.new(side, 0, 0)).Position
 		local from = CFrame.lookAt(at, at + out)
-		model:PivotTo(from)
+		if rig then
+			R15Rig.Place(rig, from, false)
+		else
+			model:PivotTo(from)
+		end
 		model.Parent = parent
 		table.insert(skiers, {
 			model = model,
@@ -656,6 +683,7 @@ local function spawnSkiers(item: Tracked)
 			out = out,
 			fwd = fwd,
 			born = os.clock() + (index - 1) * SKIER_STAGGER,
+			rig = rig,
 		})
 	end
 end
@@ -684,7 +712,18 @@ local function stepSkiers()
 				then origin + skier.out * walked
 				else origin + skier.out * stepStuds + skier.fwd * (walked - stepStuds)
 			local dir = if stepping then skier.out else skier.fwd
-			skier.model:PivotTo(CFrame.lookAt(at, at + dir))
+			local rig = skier.rig
+			if rig then
+				R15Rig.Place(rig, CFrame.lookAt(at, at + dir), false)
+				local studsPerSecond = (stepStuds + PARKING.SkierWalkStuds) / SKIER_SECONDS
+				if R15Rules.NpcAnimated((at - Workspace.CurrentCamera.CFrame.Position).Magnitude, calmCached) then
+					R15Rig.Play(rig, "Walk", R15Rules.WalkSpeed(studsPerSecond))
+				else
+					R15Rig.Freeze(rig)
+				end
+			else
+				skier.model:PivotTo(CFrame.lookAt(at, at + dir))
+			end
 		end
 	end
 end
