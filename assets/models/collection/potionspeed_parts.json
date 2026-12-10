@@ -1,0 +1,30 @@
+{
+ "name": "MET_Collection_PotionSpeed",
+ "triangles": 588,
+ "parts": {
+  "MET_Collection_PotionSpeed_EnamelBlue": 120,
+  "MET_Collection_PotionSpeed_Fabric": 240,
+  "MET_Collection_PotionSpeed_FabricCream": 72,
+  "MET_Collection_PotionSpeed_Iron": 84,
+  "MET_Collection_PotionSpeed_Steel": 72
+ },
+ "size_studio": [
+  0.52,
+  1.63,
+  0.42
+ ],
+ "markers": {
+  "Grip": [
+   -0.066,
+   0.6,
+   0.015
+  ],
+  "Steam": [
+   -0.066,
+   1.65,
+   0.015
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
