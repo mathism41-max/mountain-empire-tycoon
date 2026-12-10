@@ -220,7 +220,10 @@ local PlayerAttributes = table.freeze({
 	-- au chargement, en même temps que la Remote Notice { kind = "OfflineIncome", cents, minutes } ; 0 sinon. Lecture
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
 	OfflineIncomeCents = "OfflineIncomeCents", -- number : CENTIMES versés au chargement de cette session (0 = rien)
-	OfflineIncomeMinutes = "OfflineIncomeMinutes", -- number : minutes d'absence comptées (plafond 120, 150 avec le chalet)
+	OfflineIncomeMinutes = "OfflineIncomeMinutes", -- number : minutes d'absence comptées (DEC-107 J : 120 à 480)
+	-- DEC-107 J : boolean, vrai si le crédit a été réduit au plafond du palier (« coffre du veilleur plein » : texte
+	-- ui-ux). Posé en même temps que les deux attributs ci-dessus.
+	OfflineIncomeCapped = "OfflineIncomeCapped",
 	-- DEC-111 point 18 corrigé (Services/NextActionService) : prochaine action conseillée de la carte « Bon retour »,
 	-- posée UNE fois au chargement d'un joueur qui REVIENT (absence d'au moins NextActionRules.MinAbsenceSeconds) ;
 	-- absente sinon. Chaîne « genre|identifiant|prix » (Utilities/NextActionRules.Encode / Decode). Lecture seule.

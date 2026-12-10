@@ -61,6 +61,7 @@ local EXPECTED_SPECS = {
 	"Guide.spec",
 	"Heritage.spec",
 	"HeritageCinematic.spec", -- 2026-12-09 : « L'héritage d'Émile » (DEC-109), règles pures et données
+	"LaunchMinors.spec", -- 2026-12-10 : mineurs de l'audit « prêt au lancement » (m5 commandes admin)
 	"LaunchShopUi.spec", -- 2026-12-10 : vues boutique Robux, celebration du pack, quetes du jour (DEC-118)
 	"LightingQa.spec",
 	"LiveContracts.spec",

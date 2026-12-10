@@ -7,12 +7,20 @@
 -- Unités : STUDS et secondes (comme Config/Movement : marche 20, skis 55 à 80 studs/s). Distances locales au plan de
 -- la vallée ; zone de conduite en MÈTRES (comme Config/ValleyTemplate).
 --
--- ⚠ PROVISOIRE : `Unlock` (niveau du joueur où la motoneige se débloque : moment pas encore fixé par le créateur) et
--- les valeurs de conduite (vitesse, pentes, virage : à régler en Play sur PS5). Unlock.Provisional = true tant que le
--- Studio Director et l'économie ne l'ont pas validé.
+-- Déblocage (M4 de l'audit qa-pret-lancement-2026-12-10 ; règle du Lead du 2026-12-10, à valider par le Studio
+-- Director : aucune décision ne fixait le moment, DEC-097 point 12 dit seulement « au lancement ») :
+--   1. par la progression : palier de renommée >= Unlock.Tier (3 « Station locale », ≈ 1 h pour le joueur central :
+--      fin typique de la 1re session ; la radio est donnée au palier 2, DEC-107 C : une satisfaction par palier).
+--      Le palier se déduit des OUVREURS possédés (RenownTier.TierOf, jamais du temps), sur les deux courbes ;
+--   2. OU par la possession d'un objet de motoneige : identifiant dans Unlock.ItemIds, ou objet du catalogue équipé à
+--      un emplacement de Unlock.ItemEquips (habillages de motoneige). La motoneige « Pionnier » du pack (DEC-107,
+--      DEC-118) entre ici : son acheteur la conduit tout de suite, quel que soit son palier.
+-- ⚠ PROVISOIRE : les valeurs de conduite (vitesse, pentes, virage : à régler en Play sur PS5).
 
 export type UnlockConfig = {
-	Level: number, -- niveau du joueur (attribut Level, ProgressService) à partir duquel la motoneige est disponible
+	Tier: number, -- palier de renommée (Config/EconomyRenown.Tiers[*].id) à partir duquel la motoneige est disponible
+	ItemIds: { string }, -- objets de la collection qui débloquent la motoneige dès qu'ils sont POSSÉDÉS
+	ItemEquips: { string }, -- emplacements d'équipement (Catalog : champ `equip`) dont tout objet possédé débloque
 	Provisional: boolean,
 }
 
@@ -78,8 +86,12 @@ end
 
 local Snowmobile: SnowmobileConfig = deepFreeze({
 	Unlock = {
-		Level = 8, -- PROVISOIRE (le moment du déblocage n'est pas fixé, DEC-097 point 12)
-		Provisional = true,
+		Tier = 3, -- « Station locale » (ouvreur : 1re étape de l'école de ski)
+		-- Motoneige de l'aurore (Divine, coffres) ; l'identifiant de la motoneige « Pionnier » s'ajoute ici si son objet
+		-- n'est pas équipé à "SkinSnowmob" (Lead de la boutique).
+		ItemIds = { "SnowmobileAurora" },
+		ItemEquips = { "SkinSnowmob" },
+		Provisional = false,
 	},
 	AssetsFolder = "MET_Assets",
 	VehiclesFolder = "Vehicles",
@@ -123,6 +135,10 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 
 assert(Snowmobile.BaseSpeed * (1 + Snowmobile.MaxSpeedBonus) <= Snowmobile.HardMaxSpeed, "[Config.Snowmobile] plafond")
 assert(Snowmobile.ClimbGrade > Snowmobile.MaxClimbGrade, "[Config.Snowmobile] Grimpe doit monter plus raide")
+assert(
+	Snowmobile.Unlock.Tier >= 1 and math.floor(Snowmobile.Unlock.Tier) == Snowmobile.Unlock.Tier,
+	"[Config.Snowmobile] Unlock.Tier : palier entier >= 1 (jamais pendant le Réveil)"
+)
 assert(
 	Snowmobile.IntentHoldSeconds > Snowmobile.ResendSeconds,
 	"[Config.Snowmobile] renvoi plus fréquent que la tenue"

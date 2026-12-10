@@ -6,17 +6,24 @@
 -- - Commandes (Remote AdminCommand) : "Speed" (vitesse x2 à pied, bascule ; MovementService lit l'attribut
 --   « AdminSpeed ») et "Night" (passe tout de suite à la nuit ou au jour : DayCycleService.SkipPhaseForAdmin ; le
 --   gameplay de nuit suit, et le ciel du client devient nuit par DayCycleController).
+-- - "Party" (Fête sans plafond) et "Mission" (valide la mission ouverte) : SEULEMENT en Studio et sur les places de
+--   test (store "Dev" ou "Memory", PlayerDataService.GetStoreKind : règle « fermé par défaut » de Config.Deployment).
+--   Sur la place de production (store "Production") ou sans store, elles sont refusées (audit QA du 2026-12-10, m5 :
+--   chiffres d'analyse et classements du créateur faussés). "Speed" et "Night" restent partout. L'attribut Player
+--   « AdminTestCommands » (booléen) dit au menu si ces deux commandes sont permises (affichage seulement).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AdminRules = require(Shared:WaitForChild("Utilities"):WaitForChild("AdminRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
 local BoostService = require(script.Parent.BoostService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local MovementService = require(script.Parent.MovementService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 local StoryService = require(script.Parent.StoryService)
 
 local ADMIN_USER_IDS: { [number]: boolean } = {
@@ -32,13 +39,18 @@ local function isAdmin(player: Player): boolean
 	return game.CreatorType == Enum.CreatorType.User and game.CreatorId ~= 0 and player.UserId == game.CreatorId
 end
 
-local function validate(...: unknown): boolean
-	local command = ...
-	return select("#", ...) == 1 and (command == "Speed" or command == "Night" or command == "Party" or command == "Mission")
+-- m5 : commandes de test (Fête sans plafond, mission validée) permises seulement en Studio et sur les places de test.
+local function testCommandsAllowed(): boolean
+	return AdminRules.TestCommandsAllowed(PlayerDataService.GetStoreKind())
 end
 
 local function onCommand(player: Player, command: unknown)
 	if not isAdmin(player) then
+		return
+	end
+	local kind = PlayerDataService.GetStoreKind()
+	if not AdminRules.Allowed(command, kind) then
+		print(`[Admin] {player.UserId} : {tostring(command)} refusée hors Studio et places de test (store {kind})`)
 		return
 	end
 	if command == "Speed" then
@@ -58,6 +70,7 @@ end
 local function onPlayer(player: Player)
 	if isAdmin(player) then
 		player:SetAttribute("IsAdmin", true)
+		player:SetAttribute("AdminTestCommands", testCommandsAllowed())
 	end
 	player.CharacterAdded:Connect(function()
 		task.defer(MovementService.Refresh, player)
@@ -67,7 +80,7 @@ end
 function AdminService.Init() end
 
 function AdminService.Start()
-	Net.OnServerEvent(Network.Names.AdminCommand, validate, onCommand)
+	Net.OnServerEvent(Network.Names.AdminCommand, AdminRules.IsValidCommand, onCommand)
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)

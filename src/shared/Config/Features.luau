@@ -30,9 +30,10 @@
 --                  (placement vu dans les 6 vallées, animations, coût nul loin des animaux).
 --   Snowmobile   : motoneige que le joueur conduit (DEC-097 points 12 et 14 ; Services/SnowmobileService,
 --                  Controllers/SnowmobileController). Éteint : les Remotes Snowmobile* répondent "Unavailable" et
---                  l'attribut Player SnowmobileReady reste faux (le client ne propose rien). Déblocage PROVISOIRE
---                  (Config/Snowmobile.Unlock). À allumer après : déblocage validé, textes et écran de conduite (ui-ux),
---                  relecture sécurité du QA, Play à 2 joueurs (passager).
+--                  l'attribut Player SnowmobileReady reste faux (le client ne propose rien). Déblocage
+--                  (Config/Snowmobile.Unlock, 2026-12-10) : palier 3 ou objet de motoneige possédé (pack Pionnier).
+--                  À allumer après : textes et écran de conduite (ui-ux), relecture sécurité du QA, Play à 2 joueurs
+--                  (passager). DEC-118 : allumée au lancement (le pack Pionnier la contient).
 
 -- Collection v6 (point 6, docs/ui/SAC_ET_REVELATION.md) :
 --   Bag          : sac de 4 ou 5 objets à utiliser (Services/BagService, Controllers/BagController ; Remotes BagUse,

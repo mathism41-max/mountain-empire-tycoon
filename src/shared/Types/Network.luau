@@ -300,7 +300,8 @@ local REMOTES: Catalog = {
 		description = "Client -> serveur : quitter la dameuse",
 	},
 	-- 2026-12-08 : mini menu admin du créateur (AdminService : UserId vérifié par le serveur ; autres joueurs ignorés).
-	-- (command: "Speed" | "Night" | "Party") : vitesse x2 à pied, passer à la nuit / au jour, +1 Fête en réserve.
+	-- (command: "Speed" | "Night" | "Party" | "Mission", Utilities/AdminRules) : vitesse x2 à pied, passer à la nuit / au
+	-- jour, Fête tout de suite, mission ouverte validée. "Party" et "Mission" : Studio et places de test seulement (m5).
 	AdminCommand = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -868,7 +869,7 @@ local REMOTES: Catalog = {
 	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
 	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
-	-- (Config/Snowmobile.Unlock, niveau lu par le serveur), vallée occupée par le joueur, personnage vivant DANS sa vallée,
+	-- (Config/Snowmobile.Unlock, palier ou objet lu dans le profil), vallée occupée par le joueur, personnage vivant DANS sa vallée,
 	-- pas déjà en route ni passager, pas en dameuse ni en course, point d'apparition dans la zone de conduite, sur le
 	-- terrain, sans obstacle. La motoneige apparaît DEVANT le personnage (jamais ailleurs). Réponse : ActionResult.
 	SnowmobileStart = {

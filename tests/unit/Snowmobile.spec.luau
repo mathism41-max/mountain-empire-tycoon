@@ -57,15 +57,33 @@ end
 return function(test: TestKit.TestFn)
 	-- ===== Drapeau, déblocage =====
 
-	test("drapeau Snowmobile éteint au livrage ; déblocage provisoire par le niveau", function()
-		Equal(Features.Snowmobile, false, "Features.Snowmobile")
-		Equal(Snowmobile.Unlock.Provisional, true, "niveau de déblocage marqué Provisional")
-		local level = Snowmobile.Unlock.Level
-		Equal(SnowmobileRules.IsUnlocked(level), true, "au niveau requis")
-		Equal(SnowmobileRules.IsUnlocked(level + 3), true, "au-delà")
-		Equal(SnowmobileRules.IsUnlocked(level - 1), false, "avant")
-		Equal(SnowmobileRules.IsUnlocked(nil), false, "niveau inconnu")
-		Equal(SnowmobileRules.IsUnlocked(0 / 0), false, "NaN")
+	test("drapeau Snowmobile éteint au livrage ; déblocage par le palier 3 ou un objet de motoneige", function()
+		Equal(Features.Snowmobile, false, "Features.Snowmobile (allumé par le Studio Director après Play)")
+		Equal(Snowmobile.Unlock.Provisional, false, "règle définitive (M4, 2026-12-10)")
+		local tier = Snowmobile.Unlock.Tier
+		Equal(tier, 3, "« Station locale »")
+		Equal(SnowmobileRules.IsUnlockedFor(tier, nil), true, "au palier requis")
+		Equal(SnowmobileRules.IsUnlockedFor(10, nil), true, "au-delà")
+		Equal(SnowmobileRules.IsUnlockedFor(tier - 1, nil), false, "avant, sans objet")
+		Equal(SnowmobileRules.IsUnlockedFor(0, {}), false, "Réveil")
+		Equal(SnowmobileRules.IsUnlockedFor(nil, nil), false, "palier inconnu")
+		Equal(SnowmobileRules.IsUnlockedFor(0 / 0, nil), false, "NaN")
+		Equal(SnowmobileRules.IsUnlockedFor(math.huge, nil), false, "infini")
+		-- Possession : identifiant listé, ou objet équipé à un emplacement listé (habillages : SkinSnowmob).
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobileAurora = true } }), true, "motoneige de l'aurore")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobFlames = true } }), true, "habillage SkinSnowmob")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobChrome = true } }), true, "habillage Légendaire")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobileAurora = false } }), false, "non possédé")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { AuraFlurry = true } }), false, "autre objet")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { NotAnItem = true } }), false, "identifiant inconnu")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = "x" }), false, "forme invalide")
+		Equal(SnowmobileRules.IsUnlockedFor(1, "x"), false, "collection invalide")
+		-- Une Config de test avec l'identifiant de la motoneige « Pionnier » (le pack de la boutique l'y ajoute).
+		-- (IsUnlockedFor ne lit que `Unlock`.)
+		local custom =
+			{ Unlock = { Tier = 3, ItemIds = { "SnowmobPioneer" }, ItemEquips = {}, Provisional = false } } :: any
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobPioneer = true } }, custom), true, "pack Pionnier")
+		Equal(SnowmobileRules.IsUnlockedFor(1, { owned = { SnowmobFlames = true } }, custom), false, "liste vide")
 	end)
 
 	-- ===== Intentions du client =====

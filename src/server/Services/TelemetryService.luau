@@ -43,6 +43,7 @@
 --   TelemetryService.WithCustomerNote(player, note, credit): boolean  -- annonce la répartition, puis crédite :
 --       note = { parts = ReportParts(report) } (VisitorService) ou { sku = "Customer:..." } (encaissement à la main,
 --       VIP du sommet, nuit d'hôtel) ; `credit` appelle EconomyService (synchrone) et renvoie son résultat.
+--   TelemetryService.SetShopGate(gate?)                               -- boutique Robux : ouverte pour ce joueur ? (m6)
 --   TelemetryService.ShopPurchaseStarted(player, product)             -- boutique Robux (à venir)
 --   TelemetryService.ShopPurchaseCredited(player, product)            -- boutique Robux, après l'attribution sauvegardée
 --   TelemetryService.Register(commands, resolvePlayer, noPlayer) / Help -- MET_Debug
@@ -96,8 +97,21 @@ local TelemetryService = {}
 local sessions: { [Player]: Session } = {}
 local bucket = AnalyticsRules.NewBucket(os.clock(), 0)
 local journal: { JournalLine } = {}
-local counters =
-	{ sent = 0, studio = 0, budget = 0, errors = 0, disabled = 0, outOfVisit = 0, shopQuota = 0, cinematicLost = 0 }
+local counters = {
+	sent = 0,
+	studio = 0,
+	budget = 0,
+	errors = 0,
+	disabled = 0,
+	outOfVisit = 0,
+	shopQuota = 0,
+	cinematicLost = 0,
+	shopClosed = 0,
+}
+-- m6 (audit QA du 2026-12-10) : la boutique Robux dit si elle est ouverte pour ce joueur (SetShopGate). Sans porte
+-- (boutique non branchée) ou porte fermée : les intentions ShopFunnel sont ignorées et comptées « shopClosed » ; en
+-- Studio seulement, sans porte, elles restent acceptées (MET_Debug AnalyticsShop ; Studio n'envoie rien à Roblox).
+local shopGate: ((Player) -> boolean)? = nil
 -- Essais au plus pour la façon de finir la cinématique (un appel qui échoue toujours n'est pas retenté sans fin).
 local CINEMATIC_TRIES = 5
 local shuttingDown = false
@@ -430,9 +444,22 @@ local function activeVisit(session: Session, now: number): Visit?
 	return visit
 end
 
+local function shopOpenFor(player: Player): boolean
+	local gate = shopGate
+	if gate == nil then
+		return AnalyticsRules.ShopIntentOpen(nil, IS_STUDIO)
+	end
+	local ok, open = pcall(gate, player)
+	return AnalyticsRules.ShopIntentOpen(ok and open == true, IS_STUDIO)
+end
+
 local function onShopIntent(player: Player, step: unknown, product: unknown)
 	local session = sessions[player]
 	if session == nil then
+		return
+	end
+	if not shopOpenFor(player) then
+		counters.shopClosed += 1
 		return
 	end
 	local now = os.clock()
@@ -465,6 +492,12 @@ local function onShopIntent(player: Player, step: unknown, product: unknown)
 		visit.viewed[product] = true
 		shopStep(player, visit.id, 2, product)
 	end
+end
+
+-- m6 : la boutique Robux (service à venir) branche sa porte : `gate(player)` vrai si la boutique est ouverte pour ce
+-- joueur (drapeau allumé). Sans appel, les intentions ShopFunnel du client sont ignorées hors Studio.
+function TelemetryService.SetShopGate(gate: ((Player) -> boolean)?)
+	shopGate = gate
 end
 
 function TelemetryService.ShopPurchaseStarted(player: Player, product: string)

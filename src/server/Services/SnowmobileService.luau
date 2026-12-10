@@ -13,7 +13,8 @@
 --   vitesse ni résultat n'est lu du client : la conduite est simulée ici (SnowmobileRules.Step, pas borné à
 --   MaxStepSeconds, vitesse bornée à HardMaxSpeed : au plus HardMaxSpeed × MaxStepSeconds studs par pas, jamais de
 --   téléportation). Une intention ne tient que IntentHoldSeconds (client muet = arrêt).
--- - Départ : drapeau, profil chargé, déblocage (niveau lu par le serveur, Config/Snowmobile.Unlock PROVISOIRE), vallée
+-- - Départ : drapeau, profil chargé, déblocage (Config/Snowmobile.Unlock, lu dans le profil par le serveur : palier de
+--   renommée >= Unlock.Tier, ou objet de motoneige possédé, dont la motoneige « Pionnier » du pack), vallée
 --   occupée par le joueur, personnage vivant DANS la zone de conduite de sa vallée, pas déjà en route ni passager, pas
 --   en dameuse ni en course, ni en l'air, ni assis, pieds à moins de SummonMaxDrop studs du sol de la vallée (QA M5 :
 --   aucun départ depuis un toit, un rocher ou un saut) ; la motoneige apparaît SummonAhead studs devant le personnage
@@ -26,12 +27,13 @@
 --   (CapabilityRules.RideStatsOf, lu au départ ; QA M3), ou données posées par SetRideStats (Studio, MET_Debug
 --   "SnowmobileStats"), en mode libre seulement ; course (SetRacing) : égalité, et la balade s'arrête ("Race").
 -- - AUCUN effet sur l'argent, la recette, la réputation ni l'XP : ce service ne requiert ni EconomyService ni aucun
---   service d'argent ; il ne fait que LIRE le niveau (ProgressService.GetLevel) pour le déblocage. Rien n'est
---   sauvegardé (aucun champ de profil : SaveV8.spec inchangé).
+--   service d'argent ; il ne fait que LIRE le profil (palier, collection) pour le déblocage. Rien n'est sauvegardé
+--   (aucun champ de profil : SaveV8.spec inchangé).
 -- - Passager : ami du conducteur (Player:IsFriendsWith sous pcall, mis en cache par paire ; dans Studio, les joueurs de
 --   test sont acceptés), à moins de BoardDistance studs (à plat) et de SummonMaxDrop studs en hauteur, ni en l'air ni
 --   assis, capacité Passager du conducteur, place libre ET ouverte : le conducteur ferme ou rouvre sa place
---   (SnowmobileSeat, DEC-097 point 27 ; fermer fait descendre le passager).
+--   (SnowmobileSeat, DEC-097 point 27 ; fermer fait descendre le passager). Le passager n'a pas besoin du déblocage.
+--   Après l'attente d'IsFriendsWith, TOUT est revérifié, distance et position comprises (relecture du 2026-12-10).
 -- - Une seule boucle Heartbeat pour toutes les balades, rien quand personne ne roule ; chaque balade sous pcall.
 --
 -- API publique (serveur) :
@@ -45,6 +47,7 @@
 --   SnowmobileService.SetSeatOpen(player, open): boolean      -- le conducteur ouvre ou ferme sa place passager
 --   SnowmobileService.SetRacing(player, racing)               -- course chronométrée en cours pour ce joueur
 --   SnowmobileService.GetDebugState(player): { [string]: any } -- MET_Debug "Snowmobile"
+--   SnowmobileService.RefreshReady(player)                    -- relit le déblocage (après le don d'un objet de motoneige)
 --   SnowmobileService.SetDebugOverride(player, on): boolean   -- Studio : drapeau et déblocage ignorés pour ce joueur
 --   SnowmobileService.DebugDrive(player, throttle, steer, seconds): boolean -- Studio : intentions par la VRAIE Remote
 
@@ -61,6 +64,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Features = require(Shared.Config.Features)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local RenownTier = require(Shared.Utilities.RenownTier)
 local Ride = require(Shared.Types.Ride)
 local Snowmobile = require(Shared.Config.Snowmobile)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
@@ -70,7 +74,6 @@ local World = require(Shared.Config.World)
 local GroomerService = require(script.Parent.GroomerService)
 local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
-local ProgressService = require(script.Parent.ProgressService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type ActionError = Station.ActionError
@@ -110,8 +113,8 @@ type Session = {
 
 local PATTR = ClientContract.PlayerAttributes
 local SATTR = ClientContract.SnowmobileAttributes
-local LEVEL_ATTR = ClientContract.PlayerAttributes.Level
 local IS_STUDIO = RunService:IsStudio()
+local READY_REFRESH_SECONDS = 2
 local RIDES_FOLDER = "Rides" -- Station/Rides : hors des modèles comptés de la station (dossier, pas Model)
 
 local SnowmobileService = {}
@@ -147,11 +150,23 @@ function SnowmobileService.Enabled(player: Player?): boolean
 	return Features.Snowmobile or (IS_STUDIO and player ~= nil and overrides[player] == true)
 end
 
+-- Palier de renommée du profil (déduit des ouvreurs, jamais du temps ; nil sans profil).
+local function tierOf(player: Player): number?
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then RenownTier.TierOf(profile.Data) else nil
+end
+
+-- Déblocage (Config/Snowmobile.Unlock, règle du 2026-12-10) : palier >= Unlock.Tier OU objet de motoneige possédé
+-- (pack « Pionnier », habillages, motoneige de l'aurore). Lu dans le profil par le serveur, jamais fourni par le client.
 local function unlocked(player: Player): boolean
 	if IS_STUDIO and overrides[player] == true then
 		return true
 	end
-	return SnowmobileRules.IsUnlocked(ProgressService.GetLevel(player))
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	return SnowmobileRules.IsUnlockedFor(RenownTier.TierOf(profile.Data), (profile.Data :: any).collection)
 end
 
 local function publishReady(player: Player)
@@ -159,7 +174,9 @@ local function publishReady(player: Player)
 		return
 	end
 	local ready = SnowmobileService.Enabled(player) and PlayerDataService.GetProfile(player) ~= nil and unlocked(player)
-	player:SetAttribute(PATTR.SnowmobileReady, ready)
+	if player:GetAttribute(PATTR.SnowmobileReady) ~= ready then
+		player:SetAttribute(PATTR.SnowmobileReady, ready)
+	end
 end
 
 -- ===== Monde : terrain, zone, obstacles =====
@@ -781,7 +798,8 @@ function SnowmobileService.Board(passenger: Player, driverUserId: number): (bool
 	if not areFriends(passenger, driver) then
 		return false, "NotOwner"
 	end
-	-- IsFriendsWith a pu céder la main : tout revérifier.
+	-- IsFriendsWith a pu céder la main (jusqu'à plusieurs centaines de ms) : tout revérifier, y compris le corps du
+	-- passager, sa distance à la motoneige (qui a pu rouler) et sa hauteur : jamais de téléportation après l'attente.
 	if
 		sessions[driver] ~= session
 		or session.passenger ~= nil
@@ -789,7 +807,22 @@ function SnowmobileService.Board(passenger: Player, driverUserId: number): (bool
 		or riders[passenger] ~= nil
 		or not session.effect.passenger
 		or GroomerService.IsDriving(passenger)
+		or racing[passenger] == true
+		or passenger.Parent ~= Players
+		or driver.Parent ~= Players
 	then
+		return false, "Busy"
+	end
+	local _, rootAfter, humanoidAfter = bodyOf(passenger)
+	if rootAfter == nil or rootAfter ~= root or rootAfter.Anchored then
+		return false, "Busy"
+	end
+	local pivotAfter = session.model:GetPivot().Position
+	local flat = Vector2.new(rootAfter.Position.X - pivotAfter.X, rootAfter.Position.Z - pivotAfter.Z)
+	if flat.Magnitude > Snowmobile.BoardDistance then
+		return false, "TooFar"
+	end
+	if not standingNear(rootAfter, humanoidAfter, session.groundY) then
 		return false, "Busy"
 	end
 	local rider = grabRider(passenger, "Passenger")
@@ -868,9 +901,10 @@ function SnowmobileService.GetDebugState(player: Player): { [string]: any }
 		enabled = SnowmobileService.Enabled(player),
 		flag = Features.Snowmobile,
 		override = overrides[player] == true,
-		unlockLevel = Snowmobile.Unlock.Level,
+		unlockTier = Snowmobile.Unlock.Tier,
 		unlockProvisional = Snowmobile.Unlock.Provisional,
-		level = ProgressService.GetLevel(player),
+		tier = tierOf(player),
+		unlocked = unlocked(player),
 		ready = player:GetAttribute(PATTR.SnowmobileReady) == true,
 		role = roleOf(player),
 		racing = racing[player] == true,
@@ -894,6 +928,12 @@ function SnowmobileService.GetDebugState(player: Player): { [string]: any }
 		state.seatOpen = session.seatOpen
 	end
 	return state
+end
+
+-- Relit tout de suite le déblocage et l'attribut SnowmobileReady (à appeler après avoir donné un objet de motoneige,
+-- par exemple la motoneige « Pionnier » du pack ; sinon la boucle le voit en READY_REFRESH_SECONDS au plus).
+function SnowmobileService.RefreshReady(player: Player)
+	publishReady(player)
 end
 
 -- Studio seulement : drapeau et déblocage ignorés pour ce joueur (Play avant d'allumer Config/Features.Snowmobile).
@@ -985,9 +1025,6 @@ local function watchPlayer(player: Player)
 		return
 	end
 	playerConnections[player] = {
-		player:GetAttributeChangedSignal(LEVEL_ATTR):Connect(function()
-			publishReady(player)
-		end),
 		player.CharacterAdded:Connect(markCharacters),
 		player.CharacterRemoving:Connect(markCharacters),
 	}
@@ -1040,6 +1077,19 @@ function SnowmobileService.Start()
 		end
 	end)
 	RunService.Heartbeat:Connect(onHeartbeat)
+	-- Déblocage : le palier change à l'achat d'un ouvreur, l'objet « Pionnier » arrive à l'achat du pack. Relu toutes les
+	-- READY_REFRESH_SECONDS (l'attribut n'est réécrit que s'il change) ; RefreshReady le relit tout de suite.
+	task.spawn(function()
+		while true do
+			task.wait(READY_REFRESH_SECONDS)
+			for _, player in Players:GetPlayers() do
+				local ok, err = pcall(publishReady, player)
+				if not ok then
+					warn(`[Snowmobile] déblocage de {player.UserId} : {err}`)
+				end
+			end
+		end
+	end)
 end
 
 return SnowmobileService

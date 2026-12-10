@@ -19,8 +19,10 @@
 --   sauvegarde anticipée : l'autosauvegarde (120 s) et la sauvegarde de départ emportent ces valeurs.
 -- - « Jouer seul » (lot V1-5) : MarkTeleport(player) AVANT la sauvegarde de départ ; au chargement de l'autre côté,
 --   le règlement voit `teleport` et ne verse rien (ce n'est pas une absence). ClearTeleport si la téléportation échoue.
--- - Plafond d'absence : 2 h, 2 h 30 avec le grand chalet achevé (SummitRules.OfflineMaxSeconds sur `gc`), + 15 min par
---   chalet 2 ou 3 ouvert (AfterChaletRules.OfflineExtraSeconds sur `ac`, valeur PROVISOIRE de la liste v3).
+-- - Plafond d'absence (DEC-107 J, OfflineRules.MaxSecondsFor) : 2 h + Veilleur de nuit donné par le palier (5 h aux
+--   paliers 2 à 7) + 30 min avec le grand chalet achevé + 15 min par chalet 2 ou 3 ouvert, 8 h au plus. Au-delà de 2 h,
+--   taux divisé par 5. Rien avant le carnet (issue "Awakening"). Crédit plafonné à 25 % des recettes du palier
+--   (EconomyAlpha.Offline.CreditCapCentsByTier × CustomerSpend.Permanent), profil de la courbe B seulement.
 --
 -- API publique (serveur) :
 --   OfflineService.MarkTeleport(player): boolean        -- lot V1-5 : la prochaine arrivée n'est pas une absence
@@ -36,10 +38,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
-local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local CrewRules = require(Shared.Utilities.CrewRules)
-local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -47,10 +47,10 @@ local OfflineRules = require(Shared.Utilities.OfflineRules)
 local PlayerData = require(Shared.Types.PlayerData)
 local Refonte = require(Shared.Types.Refonte)
 local RenownTier = require(Shared.Utilities.RenownTier)
-local SummitRules = require(Shared.Utilities.SummitRules)
 local V1 = require(Shared.Types.V1)
 
 local BoostService = require(script.Parent.BoostService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
@@ -80,9 +80,10 @@ local function hiredPosts(crew: Refonte.CrewData): number
 	return math.min(count, OfflineRules.MaxRoles)
 end
 
-local function publish(player: Player, cents: number, minutes: number)
+local function publish(player: Player, cents: number, minutes: number, capped: boolean)
 	player:SetAttribute(PATTR.OfflineIncomeCents, cents)
 	player:SetAttribute(PATTR.OfflineIncomeMinutes, minutes)
+	player:SetAttribute(PATTR.OfflineIncomeCapped, capped and cents > 0)
 	if cents > 0 then
 		local notice: V1.OfflineIncomeNotice = { kind = "OfflineIncome", cents = cents, minutes = minutes }
 		Net.FireClient(Network.Names.Notice, player, notice)
@@ -91,10 +92,21 @@ end
 
 -- Règle `away` (consommé AVANT le crédit) et verse. Synchrone (aucun yield entre la lecture et le crédit).
 local function settle(player: Player, data: PlayerData.PlayerData, now: number): OfflineSettlement
-	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
-		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
+	-- DEC-107 J : 2 h à 8 h (Veilleur de nuit par palier, grand chalet, chalets 2 et 3), heures de nuit, rien avant le
+	-- carnet, crédit plafonné à une fraction du palier (courbe B seulement) × facteur permanent (radio ; le pass ×2
+	-- s'ajoutera à CustomerSpend.Permanent quand il existera).
+	local maxSeconds = OfflineRules.MaxSecondsFor(data)
+	local creditCap = OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
 	-- Relecture QA MA6 : plafond de la référence = garde-fou actuel (profil v17) ou plafond du palier (profil v18).
-	local result, consumed = OfflineRules.Settle(data.away, now, maxSeconds, nil, RenownTier.OfflineRefCap(data))
+	local result, consumed = OfflineRules.Settle(
+		data.away,
+		now,
+		maxSeconds,
+		nil,
+		RenownTier.OfflineRefCap(data),
+		creditCap,
+		OfflineRules.EligibleFor(data)
+	)
 	data.away = consumed
 	local cents = math.min(result.cents, math.max(0, Limits.MaxCents - data.cents))
 	local pay = payOffline
@@ -107,10 +119,11 @@ local function settle(player: Player, data: PlayerData.PlayerData, now: number):
 		result.cents = 0
 	end
 	PlayerDataService.MarkDirty(player)
-	publish(player, result.cents, result.seconds // 60)
+	publish(player, result.cents, result.seconds // 60, result.capped)
 	print(
-		`[Offline] {player.UserId} : {result.outcome}, absence {result.absenceSeconds} s, comptée {result.seconds} s, `
-			.. `taux {result.ratePct} %, {result.cents} centimes`
+		`[Offline] {player.UserId} : {result.outcome}, absence {result.absenceSeconds} s, comptée {result.seconds} s `
+			.. `(max {maxSeconds} s), taux {result.ratePct} %, {result.cents} centimes`
+			.. (if result.capped then ` (plafond du palier {creditCap})` else "")
 	)
 	return result
 end

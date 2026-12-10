@@ -15,11 +15,24 @@
 -- l'appelant passe le plafond du palier (RenownTier.OfflineRefCap : Tiers[p].offlineRefCapCents) en `refCap` ; sans
 -- `refCap`, le garde-fou d'avant (aucun changement pour un profil v17). m1 : calculs ENTIERS sans produit intermédiaire
 -- au-delà de 2^53 (RenownRules.MulDivFloor), mêmes valeurs qu'avant partout où l'ancien calcul était exact.
+--
+-- DEC-107 J (2026-12-10, COFFRES_V7 §19 ; simulé : economy_robux_shop_sim.py H1 à H5) : de 2 h à 8 h.
+--   - Heures de nuit : taux plein pendant Offline.FullRateSeconds (2 h), puis taux / Offline.NightRateDivisor (5) :
+--     centimes = floor(référence × tauxPct × (5 × plein + nuit) / 30 000) (8 h à 25 % = 48 min de recette).
+--   - Absence comptée au plus (MaxSecondsFor) : 2 h + Veilleur de nuit (donné par le palier, 5 h aux paliers 2 à 7)
+--     + grand chalet achevé (30 min) + chalets 2 et 3 (15 min chacun), borné à Offline.AbsoluteMaxSeconds (8 h).
+--   - Rien avant le carnet (palier < Offline.FromTier) : issue "Awakening", horodatage consommé quand même.
+--   - Plafond d'un crédit (CreditCapFor) : Offline.CreditCapCentsByTier[palier] × facteur permanent (borné), SEULEMENT
+--     pour un profil de la courbe B (`rn` présent) : les valeurs sont en centimes de la courbe B. Courbe actuelle : pas
+--     de plafond de palier (comme avant), le reste s'applique.
 
+local AfterChaletRules = require(script.Parent.AfterChaletRules)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local RenownRules = require(script.Parent.RenownRules)
+local RenownTier = require(script.Parent.RenownTier)
+local SummitRules = require(script.Parent.SummitRules)
 local V1 = require(script.Parent.Parent.Types.V1)
 
 type AwayData = Alpha.AwayData
@@ -68,15 +81,94 @@ function OfflineRules.Payout(refCents: number, ratePct: number, seconds: number,
 	return RenownRules.MulDivFloor(ref, pct * counted, 6000)
 end
 
+-- DEC-107 J : gain avec heures de nuit (centimes entiers, arrondi en dessous). Taux plein pendant FullRateSeconds,
+-- puis taux / NightRateDivisor. Égal à Payout tant que `seconds` <= FullRateSeconds.
+function OfflineRules.NightPayout(
+	refCents: number,
+	ratePct: number,
+	seconds: number,
+	refCap: number?,
+	c: OfflineConfig?
+): number
+	if not (isFinite(refCents) and isFinite(ratePct) and isFinite(seconds)) then
+		return 0
+	end
+	local cfg = config(c)
+	local cap = if refCap ~= nil and isFinite(refCap) then math.max(0, refCap) else Limits.MaxOfflineRefCents
+	local ref = math.clamp(math.floor(refCents), 0, cap)
+	local pct = math.max(0, math.floor(ratePct))
+	local counted = math.max(0, math.floor(seconds))
+	local divisor = math.max(1, math.floor(cfg.NightRateDivisor))
+	local full = math.min(counted, math.max(0, math.floor(cfg.FullRateSeconds)))
+	local night = counted - full
+	-- floor(ref × pct × (plein + nuit / d) / 6 000) = floor(ref × pct × (d × plein + nuit) / (6 000 × d)), sans produit
+	-- > 2^53 (MulDivFloor ; pct × (d × plein + nuit) <= 25 × 5 × 28 800 = 3,6e6).
+	return RenownRules.MulDivFloor(ref, pct * (divisor * full + night), 6000 * divisor)
+end
+
+-- Secondes d'absence en plus données par le « Veilleur de nuit » au palier `tier` (somme des niveaux atteints).
+function OfflineRules.NightWatchSeconds(tier: number, c: OfflineConfig?): number
+	local cfg = config(c)
+	local t = if isFinite(tier) then math.floor(tier) else 0
+	local total = 0
+	for _, level in cfg.NightWatch do
+		if level.tier <= t then
+			total += level.seconds
+		end
+	end
+	return total
+end
+
+-- Absence comptée au plus pour un profil (lecture seule) : 2 h + Veilleur (palier) + grand chalet achevé + chalets 2
+-- et 3, bornée par AbsoluteMaxSeconds. `data` : PlayerData (any, comme RenownTier, pour éviter un cycle de types).
+function OfflineRules.MaxSecondsFor(data: any, c: OfflineConfig?): number
+	local cfg = config(c)
+	local total = SummitRules.OfflineMaxSeconds(data.gc, cfg.MaxSeconds)
+		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
+		+ OfflineRules.NightWatchSeconds(RenownTier.TierOf(data), cfg)
+	return math.min(total, cfg.AbsoluteMaxSeconds)
+end
+
+-- Plafond d'un crédit (centimes) pour un palier et un facteur permanent (pass ×2, radio ; borné à [1,
+-- CreditCapFactorMax]). Palier hors table : borné au premier ou au dernier.
+function OfflineRules.CreditCap(tier: number, permanentFactor: number?, c: OfflineConfig?): number
+	local cfg = config(c)
+	local caps = cfg.CreditCapCentsByTier
+	local index = math.clamp(if isFinite(tier) then math.floor(tier) else 0, 0, #caps - 1) + 1
+	local factor = math.clamp(
+		if permanentFactor ~= nil and isFinite(permanentFactor) then permanentFactor else 1,
+		1,
+		cfg.CreditCapFactorMax
+	)
+	return math.floor(caps[index] * factor)
+end
+
+-- Plafond d'un crédit pour un profil : nil (aucun plafond de palier) pour un profil de la courbe actuelle (`rn` absent),
+-- car les valeurs sont en centimes de la courbe B.
+function OfflineRules.CreditCapFor(data: any, permanentFactor: number?, c: OfflineConfig?): number?
+	if data.rn == nil then
+		return nil
+	end
+	return OfflineRules.CreditCap(RenownTier.TierOf(data), permanentFactor, c)
+end
+
+-- Vrai si le profil a passé le carnet (palier >= FromTier) : sinon aucun gain hors ligne.
+function OfflineRules.EligibleFor(data: any, c: OfflineConfig?): boolean
+	return RenownTier.TierOf(data) >= config(c).FromTier
+end
+
 -- Règlement au chargement : (résultat, nouvel `away` CONSOMMÉ). Le nouvel `away` a departedAt = 0 et teleport = false
 -- (un second règlement ne verse rien) ; il garde refCents (référence reprise si la prochaine session est trop courte).
--- `away` n'est pas modifié. maxSeconds : plafond d'absence (SummitRules.OfflineMaxSeconds : 2 h, 2 h 30 avec le chalet).
+-- `away` n'est pas modifié. maxSeconds : plafond d'absence (MaxSecondsFor : 2 h à 8 h). DEC-107 J : heures de nuit
+-- (NightPayout) ; `creditCap` : plafond du crédit (nil : aucun) ; `eligible` = false (avant le carnet) : "Awakening".
 function OfflineRules.Settle(
 	away: AwayData,
 	now: number,
 	maxSeconds: number,
 	c: OfflineConfig?,
-	refCap: number?
+	refCap: number?,
+	creditCap: number?,
+	eligible: boolean?
 ): (OfflineSettlement, AwayData)
 	local cfg = config(c)
 	local consumed: AwayData = table.clone(away)
@@ -84,7 +176,7 @@ function OfflineRules.Settle(
 	consumed.teleport = false
 	local ratePct = OfflineRules.RatePct(away.roles, cfg)
 	local result: OfflineSettlement =
-		{ outcome = "None", cents = 0, seconds = 0, absenceSeconds = 0, ratePct = ratePct }
+		{ outcome = "None", cents = 0, seconds = 0, absenceSeconds = 0, ratePct = ratePct, capped = false }
 	if not isFinite(away.departedAt) or away.departedAt <= 0 or not isFinite(now) then
 		return result, consumed
 	end
@@ -98,6 +190,10 @@ function OfflineRules.Settle(
 		return result, consumed
 	end
 	result.absenceSeconds = math.floor(absence)
+	if eligible == false then
+		result.outcome = "Awakening"
+		return result, consumed
+	end
 	if not away.wasOpen then
 		result.outcome = "Closed"
 		return result, consumed
@@ -111,9 +207,14 @@ function OfflineRules.Settle(
 		return result, consumed
 	end
 	local cap = if isFinite(maxSeconds) then math.max(0, math.floor(maxSeconds)) else cfg.MaxSeconds
-	local seconds = math.min(result.absenceSeconds, cap)
+	local seconds = math.min(result.absenceSeconds, cap, cfg.AbsoluteMaxSeconds)
 	result.seconds = seconds
-	result.cents = OfflineRules.Payout(away.refCents, ratePct, seconds, refCap)
+	local cents = OfflineRules.NightPayout(away.refCents, ratePct, seconds, refCap, cfg)
+	if creditCap ~= nil and isFinite(creditCap) and cents > math.max(0, math.floor(creditCap)) then
+		cents = math.max(0, math.floor(creditCap))
+		result.capped = true
+	end
+	result.cents = cents
 	result.outcome = if result.cents > 0 then "Paid" else "NoReference"
 	return result, consumed
 end

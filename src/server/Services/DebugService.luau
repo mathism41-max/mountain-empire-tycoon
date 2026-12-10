@@ -279,16 +279,14 @@ local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
 local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
 local SpotlightRules = require(ReplicatedStorage.Shared.Utilities.SpotlightRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
-local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
 local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
-local AfterChaletRules = require(ReplicatedStorage.Shared.Utilities.AfterChaletRules)
-local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 
 local AfterChaletService = require(script.Parent.AfterChaletService)
 local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local NextActionService = require(script.Parent.NextActionService)
 local ConstructionService = require(script.Parent.ConstructionService)
@@ -3021,22 +3019,26 @@ COMMANDS.Offline = function(target: unknown): Reply
 		return { ok = false, error = "profil non chargé" }
 	end
 	local data = profile.Data
-	-- Même plafond qu'OfflineService.settle : base, grand chalet achevé, + chalets 2 et 3 ouverts (revue QA 2026-12-09).
-	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
-		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
+	-- Même règle qu'OfflineService.settle (DEC-107 J) : durée max, plafond du palier (courbe B), rien avant le carnet.
+	local maxSeconds = OfflineRules.MaxSecondsFor(data)
+	local creditCap = OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
+	local eligible = OfflineRules.EligibleFor(data)
 	local previews: { [string]: number } = {}
-	for label, seconds in { ["4 min"] = 240, ["1 h"] = 3600, ["3 h"] = 3 * 3600 } do
+	for label, seconds in { ["4 min"] = 240, ["1 h"] = 3600, ["3 h"] = 3 * 3600, ["8 h"] = 8 * 3600 } do
 		local away = table.clone(data.away)
 		away.departedAt = os.time() - seconds
 		away.wasOpen = true
 		away.teleport = false
-		previews[label] = (OfflineRules.Settle(away, os.time(), maxSeconds)).cents
+		local refCap = RenownTier.OfflineRefCap(data)
+		previews[label] = (OfflineRules.Settle(away, os.time(), maxSeconds, nil, refCap, creditCap, eligible)).cents
 	end
 	return {
 		ok = true,
 		away = table.clone(data.away),
 		reference = OfflineService.GetReference(player),
 		maxSeconds = maxSeconds,
+		creditCap = creditCap,
+		eligible = eligible,
 		ratePct = OfflineRules.RatePct(data.away.roles),
 		lastSettlement = OfflineService.GetLastSettlement(player),
 		previewCents = previews,
