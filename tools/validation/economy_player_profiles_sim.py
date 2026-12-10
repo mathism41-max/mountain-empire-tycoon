@@ -416,6 +416,8 @@ def run(sc, key, adj="", cfg=None, lines=None):
             open_at = t
             for w in sc["opening"]:
                 walking.append([w, False])
+        for w in sc.get("bursts", {}).get(pid, ()):   # ACCUEIL_10_MIN §14 v1.4 : client envoyé par un achat (équipé)
+            walking.append([w, False])
         if PR.get(pid):
             money += PR[pid]
             add_xp(pct_xp(XS.XP["pct_objective"]))

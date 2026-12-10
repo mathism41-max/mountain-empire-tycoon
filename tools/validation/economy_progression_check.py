@@ -302,7 +302,7 @@ def main():
     chk("chaque achat est la tête de sa voie (un chantier et un petit plus visibles)", ok_seq, bad)
     total = sum(p["price"] for p in pads)
     if dec108:
-        chk("DEC-108 : plaques payées = 929,80 € (1 101,40 € moins les 171,60 € offerts)", total == 92980,
+        chk("DEC-108 + v1.4 : plaques payées = 934,80 € (929,80 € de DEC-108 + 5 € sur Welcome2, ACCUEIL_10_MIN §14)", total == 93480,
             f"{total / 100:.2f} €")
     else:
         chk("total des 43 boutons = 1 101,40 € (somme des 13 tranches de la timeline v4)", total == 110140,

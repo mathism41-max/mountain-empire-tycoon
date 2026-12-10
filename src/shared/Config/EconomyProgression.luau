@@ -345,7 +345,7 @@ end
 -- Cibles d'apparence (PALIERS_VISUELS §3.1), prix de la version 2 en centimes. Liste hors de la table principale :
 -- tools/validation/economy_progression_check.py ne lit pas les appels de fonction.
 local LOOK_TARGETS: { Refonte.LookTargetSpec } = {
-	look("Counter", "Fixture", 2000, nil, 25000), -- guichet de Steve : 20 € (ACCUEIL_10_MIN §13 v1.3 ; 10 € en v1.2), version 3 : 250 €
+	look("Counter", "Fixture", 2500, nil, 25000), -- guichet de Steve : 25 € (ACCUEIL_10_MIN §14 v1.4 ; 20 € en v1.3, 10 € en v1.2), version 3 : 250 €
 	look("WelcomeSign", "Fixture", 2000), -- panneau d'accueil : 20 €
 	look("TBar", "Object", 6000, { "TBar" }), -- téléski d'Émile : 60 €
 	look("Cafe", "Object", 5000, { "Cafe" }), -- vieille buvette : 50 €
@@ -630,7 +630,7 @@ local EconomyProgression: ProgressionConfig = {
 		{
 			id = "Welcome2",
 			lane = "Work",
-			price = 1200,
+			price = 1700, -- 17 € (ACCUEIL_10_MIN §14 v1.4 : paie le 4e client de l'ouverture ; 12 € en v1.3) = Ads 2
 			effect = "Step",
 			target = "WelcomeSign",
 			line = "Ads",
@@ -1031,7 +1031,7 @@ local EconomyProgression: ProgressionConfig = {
 					id = "Ads",
 					steps = {
 						600,
-						1200,
+						1700, -- Welcome2 : 17 € (ACCUEIL_10_MIN §14 v1.4 ; 12 € en v1.3)
 						2000,
 						2000,
 						10900,
