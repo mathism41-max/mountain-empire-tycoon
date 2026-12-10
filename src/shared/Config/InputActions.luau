@@ -160,6 +160,7 @@ export type ActionName =
 	| "HeritageAction"
 	| "Interact"
 	| "ToggleRewards"
+	| "ToggleMap"
 	| "TrayConfirm"
 	| "TrayBack"
 	| "TrayClose"
@@ -301,6 +302,17 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadRight" }, -- croix droite (SelectNext en construction)
 						{ device = "KeyboardMouse", key = "R" }, -- même place en AZERTY et QWERTY
+					},
+				},
+				{
+					-- 4e essai du créateur (2026-12-10) : la Carte (UI/MapBook) n'avait pas de touche. UiController ->
+					-- UI/Refonte.ToggleMap ; exploration seulement (le contexte Build garde R3 pour Customize).
+					name = "ToggleMap",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit : seul bouton libre pour les joueurs
+						{ device = "KeyboardMouse", key = "M" }, -- M en QWERTY (touche « , » en AZERTY)
+						{ device = "KeyboardMouse", key = "Semicolon" }, -- touche M de l'AZERTY (position du « ; » QWERTY)
 					},
 				},
 				{

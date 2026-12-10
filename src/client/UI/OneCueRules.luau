@@ -18,6 +18,8 @@
 --   OneCueRules.PhoneNotice(kind, tone): boolean                -- message en petite notification (UI/PhoneNotice)
 --   OneCueRules.PhoneDuration(text): number                     -- 3 à 4 s selon la longueur
 --   OneCueRules.PhoneTop(baseTop, left, right, boxes, gap): number -- haut de la pile, sous ce qui croise sa colonne
+--   OneCueRules.PhoneRoom(stackTop, stackBottom, need, gap, left, right, below): boolean -- une notification de plus tient
+--                                                               au-dessus de la colonne des boosts (4e essai)
 
 local OneCueRules = {}
 
@@ -208,6 +210,51 @@ function OneCueRules.PhoneTop(baseTop: number, left: number, right: number, boxe
 		end
 	end
 	return OneCueRules.ClearTop(baseTop, bottoms, gap)
+end
+
+-- Élément sous la pile (boost, étiquette) : bords gauche / droit et haut, mêmes pixels que la pile.
+export type Below = { left: number, right: number, top: number }
+
+-- 4e essai du créateur (2026-12-10) : réputation et niveau passent en haut à droite, la pile descend sous eux et se
+-- rapproche de la colonne des boosts. Vrai si une notification de hauteur `need` tient entre le bas de la pile
+-- (`stackBottom`) et le haut du premier élément `below` qui croise la colonne [left, right] et commence sous le haut de
+-- la pile (`stackTop`) ; une pile qui touche déjà cet élément : faux.
+-- Aucun élément dessous : vrai. Valeurs illisibles : vrai (jamais bloquer une information pour une mesure ratée).
+function OneCueRules.PhoneRoom(
+	stackTop: number,
+	stackBottom: number,
+	need: number,
+	gap: number,
+	left: number,
+	right: number,
+	below: { Below }
+): boolean
+	if
+		not (
+			finite(stackTop)
+			and finite(stackBottom)
+			and finite(need)
+			and finite(gap)
+			and finite(left)
+			and finite(right)
+		)
+	then
+		return true
+	end
+	local limit = math.huge
+	for _, box in below do
+		if
+			finite(box.left)
+			and finite(box.right)
+			and finite(box.top)
+			and right > box.left
+			and left < box.right
+			and box.top >= stackTop - 1e-6
+		then
+			limit = math.min(limit, box.top)
+		end
+	end
+	return stackBottom + gap + need <= limit + 1e-6
 end
 
 return table.freeze(OneCueRules)

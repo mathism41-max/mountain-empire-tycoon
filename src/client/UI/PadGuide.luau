@@ -100,6 +100,11 @@ local MAT_RADIUS = 3 -- studs : joueur « sur le tapis » 4 × 3 d'un guichet (a
 local OFFER_RADIUS = 14 -- studs : invite « [Carré] Acheter » face au bouton
 local CARD_MAX_DISTANCE = 100 -- studs : panneau visible jusqu'à 40 m (REFONTE §6)
 local CARD_SIZE = Vector2.new(240, 96) -- pixels de référence 720 (mis à l'échelle de l'écran)
+-- 4e essai du créateur (PS5, 2026-12-10) : « diminuer un petit peu la taille des petites bulles au-dessus des plaques ».
+-- Panneau à 75 % de l'échelle de l'écran (-25 %), jamais sous 0,75 (plancher de Components.worldScale : rien ne rétrécit
+-- sur un petit écran). Les textes gardent leur plafond en pixels écran (prix 36, nom et état 18) : à 1080p, cadre
+-- 270 × 108 px au lieu de 360 × 144, prix et nom aussi gros qu'avant.
+local CARD_SHRINK = 0.75
 local CARD_OFFSET = Vector3.new(0, 8, 0) -- studs au-dessus de la plaque (StudsOffsetWorldSpace)
 local HUD_HYSTERESIS = 12 -- px : un panneau caché par le HUD ne revient qu'une fois bien dégagé (pas de clignotement)
 -- Flèche de bord : demi-taille (84 px) et écarts au HUD en pixels de référence 720 (Utilities/HudLayout).
@@ -289,6 +294,11 @@ end
 
 -- ===== Panneau flottant d'un bouton (BillboardGui à taille fixe à l'écran, à l'échelle de l'écran) =====
 
+-- Échelle du panneau : celle de l'écran (cardScale, qui sert aussi aux marges de la flèche de bord) × 0,75, plancher 0,75.
+local function cardSize(): number
+	return math.max(0.75, cardScale * CARD_SHRINK)
+end
+
 local function createView(info: RefonteView.PadInfo): PadView
 	local anchor = invisiblePart("PadAnchor_" .. info.id, info.position)
 	local card = make("BillboardGui", {
@@ -297,7 +307,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 		AlwaysOnTop = true,
 		LightInfluence = 0,
 		MaxDistance = CARD_MAX_DISTANCE,
-		Size = UDim2.fromOffset(CARD_SIZE.X * cardScale, CARD_SIZE.Y * cardScale),
+		Size = UDim2.fromOffset(CARD_SIZE.X * cardSize(), CARD_SIZE.Y * cardSize()),
 		StudsOffsetWorldSpace = CARD_OFFSET,
 		ResetOnSpawn = false,
 	}, anchor) :: BillboardGui
@@ -311,7 +321,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 	Components.corner(panel, 0.16)
 	make("UIGradient", { Color = ColorSequence.new(K.PaperLight, K.PaperShade), Rotation = 90 }, panel)
 	local stroke = Components.stroke(panel, K.LevelFill, 3, "State")
-	Components.scaleBillboard(card, panel, CARD_SIZE, cardScale)
+	Components.scaleBillboard(card, panel, CARD_SIZE, cardSize())
 	local iconBox = make("Frame", {
 		Name = "IconBox",
 		Position = UDim2.fromOffset(8, 8),
@@ -1080,7 +1090,7 @@ local function step()
 	if math.abs(scale - cardScale) >= 0.01 then
 		cardScale = scale
 		for _, view in views do
-			Components.scaleBillboard(view.card, view.panel, CARD_SIZE, scale)
+			Components.scaleBillboard(view.card, view.panel, CARD_SIZE, cardSize())
 		end
 	end
 

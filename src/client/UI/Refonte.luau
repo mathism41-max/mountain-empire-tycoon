@@ -1294,8 +1294,13 @@ function Refonte.ToggleStation()
 end
 
 -- Médaillon « Carte » du HUD (DEC-076 ; menus v2 DEC-113, MENUS_V2 §4.3) : ouvre la Carte en double page du carnet
--- (UI/MapBook : croquis de la vallée + liste du Guide avec « Y aller »). Pas de touche de manette pour l'instant
--- (tactile et souris) ; l'onglet Guide de Ma station garde le même contenu.
+-- (UI/MapBook : croquis de la vallée + liste du Guide avec « Y aller »). Touche (4e essai du créateur, 2026-12-10) :
+-- R3 / M, action ToggleMap de Config/InputActions (UiController) ; tactile et souris : le médaillon. L'onglet Guide de
+-- Ma station garde le même contenu.
+function Refonte.IsMapOpen(): boolean
+	return MapBook.IsOpen()
+end
+
 function Refonte.ToggleMap()
 	if playing then
 		return
