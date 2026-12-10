@@ -95,7 +95,7 @@ export type FeaturesConfig = {
 
 local Features: FeaturesConfig = table.freeze({
 	AlphaDomain = true,
-	Chests = false,
+	Chests = true, -- 2026-12-10 : allumé pour la soirée de test (créateur : « Je voudrais faire un test »), DEC-123
 	Shop = false,
 	Quests = false,
 	Legends = false,
