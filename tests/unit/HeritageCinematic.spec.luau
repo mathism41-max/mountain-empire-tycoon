@@ -10,6 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
+local CharacterRigs = require(ReplicatedStorage.Shared.Config.CharacterRigs)
 local CinematicShots = require(ReplicatedStorage.Shared.Config.CinematicShots)
 local Cinematics = require(ReplicatedStorage.Shared.Config.Cinematics)
 local CinematicRules = require(ReplicatedStorage.Shared.Utilities.CinematicRules)
@@ -616,5 +617,93 @@ return function(test: TestKit.TestFn)
 		}, Config.Animations, bolt.From + 4 + 1)
 		Equal(index, 1)
 		Near(pose, 1, 1e-6, "boucle propre de 4 s")
+	end)
+	test(
+		"HeritageCinematic : plan 2, caméra calculée sur Steve réel (trois quarts face, mains et regard dans le champ)",
+		function()
+			local cfg = Config.BoltCamera
+			local safe = Config.Framing.SafeShare
+			-- Steve tourné vers -Z, tête à 6,4 studs, boulon 2 devant, 0,6 à sa droite, plus bas (valeurs du BoltR15).
+			local head = Vector3.new(10, 6.4, 20)
+			local bolt = Vector3.new(10.6, 4.37, 18)
+			local look = Vector3.new(0, 0, -1)
+			local facing, corrected = Rules.BoltFacing(look, head, bolt)
+			True(not corrected, "racine tournée vers le boulon : gardée")
+			Near(facing:Dot(look), 1, 1e-6)
+			True(#cfg.Yaws >= 2, "au moins un repli de l'autre côté")
+			True(cfg.Yaws[1] > 0, "côté de la clé (main droite) d'abord")
+			True(cfg.MinFov > 0 and cfg.MinFov < cfg.MaxFov and cfg.MaxFov <= 50, "plan moyen")
+			local right = facing:Cross(Vector3.yAxis)
+			for _, yaw in cfg.Yaws do
+				local cf, fov = Rules.BoltCamera(head, bolt, facing, yaw, cfg, 16 / 9, safe)
+				True(fov >= cfg.MinFov - 1e-6 and fov <= cfg.MaxFov + 1e-6, "angle de vue borné")
+				local toCam = Vector3.new(cf.Position.X - head.X, 0, cf.Position.Z - head.Z).Unit
+				local angle = math.deg(math.acos(math.clamp(toCam:Dot(facing), -1, 1)))
+				True(angle >= 15 and angle <= 70, `trois quarts face ({string.format("%.1f", angle)}°)`)
+				True((toCam:Dot(right) > 0) == (yaw > 0), "côté demandé")
+				True(math.abs(cf.Position.Y - head.Y) <= 1.5, "à hauteur du visage")
+				local tanV = math.tan(math.rad(fov) / 2)
+				local lead = bolt + (bolt - head).Unit * cfg.GazeLead
+				for _, point in { head + Vector3.new(0, cfg.HeadRoom * 0.9, 0), head, bolt, lead } do
+					local o = cf:PointToObjectSpace(point)
+					True(o.Z < -1, "devant la caméra")
+					True(math.abs(o.Y) / -o.Z <= tanV + 1e-6, "dans la hauteur de l'image")
+					True(math.abs(o.X) / -o.Z <= tanV * 16 / 9 + 1e-6, "dans la largeur de l'image")
+				end
+			end
+			-- Racine retournée (modèle importé à l'envers) : l'avant est pris sur l'axe tête -> boulon.
+			local flipped, fixedFace = Rules.BoltFacing(-look, head, bolt)
+			True(fixedFace, "racine retournée détectée")
+			True(flipped:Dot(look) > 0.9, "avant vers le boulon")
+			-- Aucune coordonnée en dur : Steve tourné de 90° et déplacé, la caméra le suit exactement.
+			local move = CFrame.new(40, 3, -25) * CFrame.Angles(0, math.rad(90), 0)
+			local a, fovA = Rules.BoltCamera(head, bolt, facing, cfg.Yaws[1], cfg, 16 / 9, safe)
+			local b, fovB = Rules.BoltCamera(
+				move * head,
+				move * bolt,
+				move:VectorToWorldSpace(facing),
+				cfg.Yaws[1],
+				cfg,
+				16 / 9,
+				safe
+			)
+			Near(((move * a).Position - b.Position).Magnitude, 0, 1e-3, "position qui suit Steve")
+			Near(move:VectorToWorldSpace(a.LookVector):Dot(b.LookVector), 1, 1e-4, "regard qui suit Steve")
+			Near(fovA, fovB, 1e-4)
+		end
+	)
+	test("HeritageCinematic : file du plan 1 en personnages R15 des visiteurs (DEC-115)", function()
+		local queue = Config.Queue
+		True(queue.Count >= 1 and queue.Count <= 4, "pas plus de personnages qu'avant (4)")
+		Equal(queue.Clip, "Queue", "attente des visiteurs (repli Idle)")
+		local looks = CharacterRigs.Appearances
+		local seen: { [number]: boolean } = {}
+		for index = 1, queue.Count do
+			local offset, appearance, phase = Rules.QueueSlot(queue, index, #looks)
+			True(appearance >= 1 and appearance <= #looks, "gabarit existant")
+			True(not seen[appearance], "apparences différentes")
+			seen[appearance] = true
+			for _, item in looks[appearance].accessories do
+				True(item.kind ~= "Hat" and item.kind ~= "Face", "sans bonnet ni masque")
+			end
+			Near(phase, (index - 1) * queue.Phase, 1e-9, "animations décalées")
+			True(offset.Z < 0, "en aval de la poulie, face à la gare")
+			if index > 1 then
+				local previous = Rules.QueueSlot(queue, index - 1, #looks)
+				local gapZ = math.abs(offset.Z - previous.Z)
+				local gapX = math.abs(offset.X - previous.X)
+				-- Skis (CharacterRigs.SkiSize) : file assez espacée, ou décalée de côté, pour qu'ils ne se croisent pas.
+				True(
+					gapZ >= CharacterRigs.SkiSize.Z or gapX >= 1 + CharacterRigs.SkiSize.X,
+					"skis qui ne se croisent pas"
+				)
+				True(gapZ >= 2.4, "au moins l'écart d'avant")
+			end
+		end
+		-- Moins de gabarits prêts que voulu : bouclé, jamais hors limites.
+		for index = 1, queue.Count do
+			local _, appearance = Rules.QueueSlot(queue, index, 2)
+			True(appearance >= 1 and appearance <= 2, "bouclé sur les gabarits prêts")
+		end
 	end)
 end

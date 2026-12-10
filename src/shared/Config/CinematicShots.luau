@@ -1091,6 +1091,16 @@ local VILLAGE_SOUND_IDS = {
 	ClockBell = "",
 }
 
+-- Plan 1 de l'ouverture (Play du 2026-12-10 : 1re image trop sombre) : `exposure` = stops AJOUTÉS à
+-- Lighting.ExposureCompensation du jeu ; le reste = réglages du ColorCorrection « MET_CinematicNight » pendant ce plan.
+export type ClosingLight = {
+	exposure: number,
+	brightness: number,
+	contrast: number,
+	saturation: number,
+	tint: Color3,
+}
+
 export type CinematicShotsConfig = {
 	Sequences: { [string]: Sequence },
 	-- Sons des repères (cues) : clés de UI/FeedbackSounds essayées dans l'ordre (la 1re non vide joue). Aucun son
@@ -1112,6 +1122,10 @@ export type CinematicShotsConfig = {
 	MusicVolume: number, -- 0..1 avant le réglage du joueur
 	MusicFadeIn: number, -- secondes
 	MusicFadeOut: number, -- secondes
+	-- Plan 1 de l'ouverture (« La fermeture », nuit et tempête) : éclairage PROPRE à la cinématique, posé par
+	-- client/Cinematic/OpeningScene pendant ce plan seulement et rendu à la fin (exposition ajoutée à celle du jeu,
+	-- correction de couleur « nuit » adoucie). L'ambiance de nuit du jeu (LightingController) ne change pas.
+	ClosingLight: ClosingLight,
 }
 
 local CinematicShots: CinematicShotsConfig = deepFreeze({
@@ -1171,6 +1185,15 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 	MusicVolume = 0.5,
 	MusicFadeIn = 0.3,
 	MusicFadeOut = 2,
+	-- 2026-12-10 (1re image trop sombre en Play) : exposition +0,25 -> +0,65, plus clair, moins contrasté, teinte bleue
+	-- plus légère ; la nuit profonde des plans 2 et 3 ne change pas.
+	ClosingLight = {
+		exposure = 0.65,
+		brightness = 0.06,
+		contrast = 0.06,
+		saturation = -0.3,
+		tint = Color3.fromRGB(200, 214, 240),
+	},
 } :: CinematicShotsConfig)
 
 return CinematicShots

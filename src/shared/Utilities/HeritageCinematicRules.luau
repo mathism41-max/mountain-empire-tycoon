@@ -28,6 +28,8 @@
 --   Rules.ParseOptions(raw, aspects, shotCount): Options
 --   Rules.FoleyHitState(at, t, late): ("Wait" | "Play" | "Missed", offset) ; Rules.FoleyTail(elapsed, length?, fadeOut?)
 --   Rules.FoleyEnvelope(keys, t): number ; Rules.FoleyBusFactor(bus, effects, ambience): number
+--   Rules.BoltFacing(rootLook, head, bolt): (facing, corrected) ; Rules.BoltCamera(head, bolt, facing, yaw, cfg, aspect,
+--   safeWidth): (CFrame, fov) ; Rules.QueueSlot(queue, index, templates): (offset, appearance, phase)
 
 local HeritageCinematic = require(script.Parent.Parent.Config.HeritageCinematic)
 
@@ -643,6 +645,69 @@ function Rules.LampFollow(
 	local alongU = if count > 1 then Rules.Ramp(t, lamps.from, lastAt) else 0
 	local weightU = Rules.Ramp(t, lamps.from - 0.3, lastAt + 0.6)
 	return { along = alongU, weight = Rules.LampFollowMax * weightU }
+end
+
+-- ===== Plan 2 : caméra calculée sur Steve réel (Play du 2026-12-10) =====
+
+local function flatUnit(v: Vector3): Vector3?
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else nil
+end
+
+-- Avant de Steve (à plat) : celui de sa racine (HumanoidRootPart) ; si elle tourne le dos au boulon (modèle retourné à
+-- l'import), l'axe tête -> boulon. Deuxième valeur : vrai si l'avant de la racine a été remplacé.
+function Rules.BoltFacing(rootLook: Vector3, head: Vector3, bolt: Vector3): (Vector3, boolean)
+	local toBolt = flatUnit(bolt - head)
+	local look = flatUnit(rootLook)
+	if look and (toBolt == nil or look:Dot(toBolt) >= 0) then
+		return look, false
+	end
+	return toBolt or Vector3.new(0, 0, -1), true
+end
+
+-- Caméra du plan 2 pour un essai `yawDeg` (degrés depuis l'avant de Steve, + : son côté droit) : position, regard sur le
+-- point visé (tête -> boulon selon cfg.Aim), angle de vue vertical (degrés) qui garde tête, mains et regard dans la
+-- zone sûre (`safeWidth` de la largeur à `aspect`, cfg.SafeHeight de la hauteur).
+function Rules.BoltCamera(
+	head: Vector3,
+	bolt: Vector3,
+	facing: Vector3,
+	yawDeg: number,
+	cfg: HeritageCinematic.BoltCameraConfig,
+	aspect: number,
+	safeWidth: number
+): (CFrame, number)
+	local forward = flatUnit(facing) or Vector3.new(0, 0, -1)
+	local right = forward:Cross(Vector3.yAxis)
+	local yaw = math.rad(yawDeg)
+	local away = forward * math.cos(yaw) + right * math.sin(yaw)
+	local aim = head:Lerp(bolt, cfg.Aim)
+	local base = aim + away * cfg.Distance
+	local frame = CFrame.lookAt(Vector3.new(base.X, head.Y + cfg.Rise, base.Z), aim)
+	local gaze = bolt - head
+	local lead = if gaze.Magnitude > 1e-3 then bolt + gaze.Unit * cfg.GazeLead else bolt
+	local need = 0
+	for _, point in { head + Vector3.new(0, cfg.HeadRoom, 0), bolt - Vector3.new(0, cfg.HandRoom, 0), lead, head, bolt } do
+		local p = frame:PointToObjectSpace(point)
+		local depth = math.max(-p.Z, 0.5)
+		-- tan(vfov/2) au moins : hauteur dans la zone sûre ; largeur ramenée à la hauteur par le format.
+		need = math.max(need, math.abs(p.Y) / depth / cfg.SafeHeight, math.abs(p.X) / depth / safeWidth / aspect)
+	end
+	return frame, math.clamp(math.deg(2 * math.atan(need)), cfg.MinFov, cfg.MaxFov)
+end
+
+-- ===== Plan 1 : file d'attente de skieurs R15 =====
+
+-- Place (repère du kit), apparence (gabarit 1..templates, bouclée) et décalage d'animation (s) du i-e skieur.
+function Rules.QueueSlot(
+	queue: HeritageCinematic.QueueConfig,
+	index: number,
+	templates: number
+): (Vector3, number, number)
+	local offset = queue.First + Vector3.new(if index % 2 == 0 then queue.Stagger else 0, 0, -(index - 1) * queue.Step)
+	local wanted = queue.Appearances[(index - 1) % math.max(#queue.Appearances, 1) + 1] or index
+	local appearance = (wanted - 1) % math.max(templates, 1) + 1
+	return offset, appearance, (index - 1) * queue.Phase
 end
 
 return table.freeze(Rules)
