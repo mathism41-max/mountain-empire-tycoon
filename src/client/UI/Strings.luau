@@ -2048,9 +2048,152 @@ function Strings.StoryText(text: string, playerName: string): string
 	return result
 end
 
--- Remplace « {clé} » par sa valeur dans un modèle de texte (valeurs déjà mises en forme : Format.Money…).
+-- Accord après un compteur (3e essai du créateur, 2026-12-10 : « Série : 1 jours ») : quand la valeur d'un « {clé} »
+-- vaut 0 ou 1 (règle française : moins de 2) ou un texte « 0 » / « 1 », les mots du modèle qui la suivent passent au
+-- singulier s'ils sont dans cette liste (noms, adjectifs, verbe après « sur 100 »). L'anglais (Boot.English, quêtes,
+-- coffres) n'accorde qu'à 1. Les mots hors liste arrêtent l'accord (« 1 skieur sur les pistes »).
+local AGREE: { fr: { [string]: string }, verbs: { [string]: string }, en: { [string]: string } } = table.freeze({
+	fr = table.freeze({
+		["jours"] = "jour",
+		["skieurs"] = "skieur",
+		["SKIEURS"] = "SKIEUR",
+		["clients"] = "client",
+		["pistes"] = "piste",
+		["chocolats"] = "chocolat",
+		["chauds"] = "chaud",
+		["forfaits"] = "forfait",
+		["améliorations"] = "amélioration",
+		["décorations"] = "décoration",
+		["paires"] = "paire",
+		["plaques"] = "plaque",
+		["élèves"] = "élève",
+		["descentes"] = "descente",
+		["chronométrées"] = "chronométrée",
+		["étapes"] = "étape",
+		["emplacements"] = "emplacement",
+		["libres"] = "libre",
+		["restent"] = "reste",
+		["vides"] = "vide",
+		["coffres"] = "coffre",
+		["perdus"] = "perdu",
+		["objets"] = "objet",
+		["posés"] = "posé",
+		["éclats"] = "éclat",
+		["flocons"] = "flocon",
+		["niveaux"] = "niveau",
+		["pastilles"] = "pastille",
+		["achats"] = "achat",
+		["tasses"] = "tasse",
+		["chambres"] = "chambre",
+		["suites"] = "suite",
+		["places"] = "place",
+		["passages"] = "passage",
+		["points"] = "point",
+		["pictogrammes"] = "pictogramme",
+		["commerces"] = "commerce",
+		["lotissements"] = "lotissement",
+		["sont"] = "est",
+		["construits"] = "construit",
+		["dernières"] = "dernière",
+		["ouvertures"] = "ouverture",
+		["styles"] = "style",
+		["accueillis"] = "accueilli",
+		["équipés"] = "équipé",
+		["damées"] = "damée",
+	}),
+	-- Verbe après « {n} clients sur 100 » (« 1 client sur 100 achète »).
+	verbs = table.freeze({
+		["achètent"] = "achète",
+		["louent"] = "loue",
+		["prennent"] = "prend",
+		["font"] = "fait",
+	}),
+	en = table.freeze({
+		["skiers"] = "skier",
+		["customers"] = "customer",
+		["guests"] = "guest",
+		["upgrades"] = "upgrade",
+		["decorations"] = "decoration",
+		["pairs"] = "pair",
+		["slopes"] = "slope",
+		["pads"] = "pad",
+		["pupils"] = "pupil",
+		["chests"] = "chest",
+		["items"] = "item",
+		["shards"] = "shard",
+		["cups"] = "cup",
+		["passes"] = "pass",
+	}),
+})
+
+-- 1 : « 1 » ou 0 / 1 (français) ; 2 : exactement 1 (anglais) ; 0 : pluriel.
+local function countForm(value: any): number
+	local number: number? = nil
+	if typeof(value) == "number" then
+		number = value
+	elseif typeof(value) == "string" then
+		local digits = string.match(value, "^[%+%-]?([01])$")
+		number = if digits then tonumber(digits) else nil
+	end
+	if number == nil or number ~= number then
+		return 0
+	end
+	local size = math.abs(number :: number)
+	return if size == 1 then 2 elseif size < 2 then 1 else 0
+end
+
+-- Mots qui suivent un compteur au singulier, jusqu'au premier mot hors liste (au plus 4).
+local function agreeAfter(rest: string, form: number): string
+	local done = ""
+	local remaining = rest
+	local french = false
+	for _ = 1, 4 do
+		local word, gap, tail = string.match(remaining, "^([%a\128-\255]+)( ?)(.*)$")
+		if word == nil then
+			break
+		end
+		local single = AGREE.fr[word]
+		if single then
+			french = true
+		elseif form == 2 then
+			single = AGREE.en[word]
+		end
+		if single == nil then
+			break
+		end
+		done ..= single .. gap
+		remaining = tail
+		if gap == "" then
+			break
+		end
+	end
+	if french then
+		local verb, tail = string.match(remaining, "^sur 100 ([%a\128-\255]+)(.*)$")
+		local single = if verb then AGREE.verbs[verb] else nil
+		if single then
+			remaining = `sur 100 {single}{tail}`
+		end
+	end
+	return done .. remaining
+end
+
+-- Accorde les mots qui suivent chaque « {clé} » au singulier quand sa valeur le demande (modèle encore non rempli).
+function Strings.Agree(template: string, values: { [string]: string | number }): string
+	local result = string.gsub(template, "{(%w+)}( +)([^{]*)", function(key: string, gap: string, rest: string): string
+		local form = countForm(values[key])
+		if form == 0 then
+			return "{" .. key .. "}" .. gap .. rest
+		end
+		return "{" .. key .. "}" .. gap .. agreeAfter(rest, form)
+	end)
+	return result
+end
+
+-- Remplace « {clé} » par sa valeur dans un modèle de texte (valeurs déjà mises en forme : Format.Money…), avec
+-- l'accord du nom qui suit un compteur (Strings.Agree : « Série : 1 jour », « 1 skieur sur les pistes »).
 function Strings.Fill(template: string, values: { [string]: string | number }): string
-	local result = string.gsub(template, "{(%w+)}", function(key: string): string?
+	local ok, agreed = pcall(Strings.Agree, template, values)
+	local result = string.gsub(if ok then agreed else template, "{(%w+)}", function(key: string): string?
 		local value = values[key]
 		return if value ~= nil then tostring(value) else nil
 	end)

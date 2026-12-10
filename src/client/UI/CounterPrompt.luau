@@ -40,7 +40,7 @@ local S = Strings.Refonte
 local make = Components.make
 
 local TICK = 0.2
-local MAT_RADIUS = 5 -- studs : « sur le tapis » (le serveur garde sa propre distance)
+local MAT_RADIUS = 3 -- studs : « sur le tapis » 4 × 3 (avant : 5, invite 3 studs avant le tapis) ; le serveur garde sa marge de 4
 local AWAY_DISTANCE = 45 -- studs : au-delà, la bulle passe en « … » (poste sans employé)
 local CHAIN_SECONDS = 1.5 -- encaissements enchaînés : la hauteur du son monte
 local CHAIN_STEP = 0.03

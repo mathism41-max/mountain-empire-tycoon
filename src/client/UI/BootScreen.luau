@@ -1068,64 +1068,80 @@ local function buildReturn(root: Frame)
 	-- Plaque de la station (Play du 2026-12-10 : « Bon retour ! » et le nom étaient minuscules à 3 m). Tailles en
 	-- pixels de référence 1280 × 720, multipliées par l'échelle de l'écran (UIScale + TextCaps) : × 1,5 sur une télé
 	-- 1080p, soit « Bon retour ! » 60 px, nom jusqu'à 78 px, étoiles et skieurs 39 px (règle ≥ 26 px de game-ui-design).
+	-- 3e essai du créateur (2026-12-10, fenêtre 1734 × 507, échelle ≈ 0,62) : toujours minuscules, car les textes
+	-- ajustés à leur boîte prenaient la hauteur de la boîte (52 × 0,62 = 32 px). Boîtes plus hautes (plaque 226 -> 256,
+	-- placée entre le titre remonté et le bandeau « Nouveautés ») et planchers en pixels écran (BootConfig.TextFloors,
+	-- même règle que l'avertissement). À 1080p, rien ne change : les plafonds limitent déjà le texte.
+	local floors = BootConfig.TextFloors
+	local function minText(text: TextLabel, px: number)
+		local caps = text:FindFirstChildOfClass("UITextSizeConstraint")
+		if caps then
+			caps.MinTextSize = px
+		end
+	end
 	local plate = make("Frame", {
 		Name = "Station",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromOffset(720, 226),
+		Position = UDim2.fromScale(0.5, 0.475),
+		Size = UDim2.fromOffset(720, 256),
 		ZIndex = 6,
 	}, returnGroup) :: Frame
 	CarnetKit.Leather(plate, 12)
 	CarnetKit.BrassCorners(plate)
-	label(plate, {
+	local welcome = label(plate, {
 		Name = "Welcome",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.new(0.86, 0, 0, 52),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.new(0.86, 0, 0, 64),
 		FontFace = F.Hand,
 		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.Return.Welcome,
 		ZIndex = 8,
 	}, SIZES.Welcome)
+	minText(welcome, floors.Welcome)
 	stationName = label(plate, {
 		Name = "Name",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.new(0.92, 0, 0, 62),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.new(0.92, 0, 0, 74),
 		FontFace = F.Hand,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 8,
 	}, SIZES.StationName)
+	minText(stationName, floors.StationName)
 	starsGlyphs = label(plate, {
 		Name = "Stars",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(0.5, -10, 0, 132),
-		Size = UDim2.fromOffset(230, 40),
+		Position = UDim2.new(0.5, -10, 0, 150),
+		Size = UDim2.fromOffset(230, 46),
 		FontFace = F.BodyBold,
 		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 8,
 	}, SIZES.Stars)
+	minText(starsGlyphs, floors.Stars)
 	starsText = label(plate, {
 		Name = "StarsText",
-		Position = UDim2.new(0.5, 10, 0, 136),
-		Size = UDim2.fromOffset(300, 34),
+		Position = UDim2.new(0.5, 10, 0, 153),
+		Size = UDim2.fromOffset(300, 40),
 		FontFace = F.Body,
 		TextColor3 = K.Stitch,
 		ZIndex = 8,
 	}, SIZES.ReturnLine)
+	minText(starsText, floors.ReturnLine)
 	skiersText = label(plate, {
 		Name = "Skiers",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 178),
-		Size = UDim2.new(0.9, 0, 0, 34),
+		Position = UDim2.new(0.5, 0, 0, 202),
+		Size = UDim2.new(0.9, 0, 0, 40),
 		FontFace = F.Body,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 8,
 	}, SIZES.ReturnLine)
+	minText(skiersText, floors.ReturnLine)
 	-- Bandeau « Nouveautés » (une ligne de la version, deux au plus) : Triangle / N / clic / toucher ouvre la page
 	-- « Nouveautés » (UI/NewsPage) ; le départ automatique attend qu'elle soit refermée.
 	newsRibbon = make("Frame", {
@@ -1167,6 +1183,7 @@ local function buildReturn(root: Frame)
 		TextWrapped = true,
 		ZIndex = 7,
 	}, SIZES.NewsLine)
+	minText(newsText, floors.NewsLine)
 	-- « Tout voir » : touche Triangle (manette) ou N (clavier) ; tout le bandeau se clique ou se touche.
 	local seeAll = make("Frame", {
 		Name = "SeeAll",

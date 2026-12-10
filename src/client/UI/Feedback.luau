@@ -21,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local FeedbackSounds = require(script.Parent:WaitForChild("FeedbackSounds"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 
 -- ===== Types publics =====
 
@@ -516,6 +517,7 @@ local MAX_FLOATS = 6 -- textes flottants simultanés
 local FLOAT_SECONDS = 1.1
 local FLOAT_RISE_PX = 70
 local FLOAT_MARGIN_PX = 8 -- texte flottant jamais à moins de 8 px du bord de l'écran du retour
+local FLOAT_BAND_GAP_PX = 10 -- écart sous le plus bas des bandeaux du haut (UI/OneCueRules.FloatTop)
 local POP_SECONDS = 0.09
 local SHAKE_DEGREES = 3
 local BASE_SCALE_ATTR = "MET_FeedbackBaseScale"
@@ -548,6 +550,8 @@ local groups: { [string]: SoundGroup } = {}
 local screenGui: ScreenGui? = nil
 local worldFolder: Folder? = nil
 local suppressed = false -- cinématique en cours : aucun retour de jeu (Feedback.SetSuppressed)
+-- Bandeaux du haut visibles (Feedback.SetTopBands, fourni par UI/RefonteHud) : les gains flottants passent dessous.
+local topBands: (() -> { GuiObject })? = nil
 
 local function textFont(): Font
 	local ok, font = pcall(Font.new, "rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
@@ -849,6 +853,33 @@ local function floatOnScreen(text: string, color: Color3, gui: GuiObject?, still
 			then math.clamp(center.X, halfWidth + FLOAT_MARGIN_PX, area.X - halfWidth - FLOAT_MARGIN_PX)
 			else center.X
 		local y = math.clamp(top, FLOAT_MARGIN_PX, math.max(FLOAT_MARGIN_PX, area.Y - height - FLOAT_RISE_PX))
+		-- 3e essai du créateur (2026-12-10) : « +5,00 € » et « +1 XP » passaient derrière le bandeau d'objectif. Même
+		-- règle que les messages : sous le plus bas des bandeaux du haut qui croisent sa colonne (UI/OneCueRules).
+		local reader = topBands
+		if reader then
+			local ok, list = pcall(reader)
+			if ok and typeof(list) == "table" then
+				local bands: { OneCueRules.Band } = {}
+				for _, band in list do
+					if typeof(band) == "Instance" and band:IsA("GuiObject") and band.Visible then
+						local position = band.AbsolutePosition - origin
+						table.insert(bands, {
+							left = position.X,
+							right = position.X + band.AbsoluteSize.X,
+							bottom = position.Y + band.AbsoluteSize.Y,
+						})
+					end
+				end
+				y, downward = OneCueRules.FloatTop({
+					y = y,
+					anchorTop = gui.AbsolutePosition.Y - origin.Y,
+					left = x - halfWidth,
+					right = x + halfWidth,
+					rise = FLOAT_RISE_PX,
+					downward = downward,
+				}, bands, FLOAT_BAND_GAP_PX)
+			end
+		end
 		label.Position = UDim2.fromOffset(x, y)
 	else
 		label.Position = UDim2.fromScale(0.5, 0.3)
@@ -1098,6 +1129,12 @@ function Feedback.SetSuppressed(on: boolean)
 			end
 		end
 	end
+end
+
+-- Bandeaux du haut (planche, prochain achat, objectif) que les gains flottants ne doivent jamais recouvrir ni passer
+-- dessous (3e essai du créateur, 2026-12-10). `read` renvoie les cadres ; seuls les visibles comptent. nil : aucun.
+function Feedback.SetTopBands(read: (() -> { GuiObject })?)
+	topBands = read
 end
 
 function Feedback.IsSuppressed(): boolean

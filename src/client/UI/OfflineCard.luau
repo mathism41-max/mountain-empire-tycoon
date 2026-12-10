@@ -15,6 +15,8 @@
 --   cinématique, fenêtre, menu ni construction en cours), puis s'ouvre UNE fois par session. Une cinématique qui démarre
 --   pendant qu'elle est ouverte la ferme (Interrupt) : elle revient après.
 -- Touches : Croix (A) = « Super ! » (bouton déjà choisi), Rond (B) / Retour arrière = fermer. Jamais bloquante : un bouton,
+-- 3e essai du créateur (2026-12-10) : Entrée (et Entrée du pavé) valide aussi au clavier, et la Croix valide même si la
+-- manette a été prise APRÈS l'ouverture (rien n'était sélectionné : la Croix ne faisait rien). UI/OneCueRules.ConfirmKey.
 -- aucun délai, aucune obligation de la fermer pour jouer ailleurs que dans la fenêtre.
 -- Son : « ObjectiveReward » (carillon + pièces), le son d'encaissement existant du cadeau du jour ; respecte les Paramètres.
 -- U1 lot 3 (DEC-111 point 18 corrigé ; lead-luau-developer, relu par ui-ux le 2026-12-09) : ligne « Une amélioration à faire : … »
@@ -25,9 +27,11 @@
 -- et une pluie de billets verts (l'icône du HUD) tombe sur la carte pendant ~1,5 s (UI/BootRules.BillRain,
 -- déterministe). « Réduire les mouvements » : montant final tout de suite, aucune pluie.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -43,6 +47,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local NextActionLine = require(script.Parent:WaitForChild("NextActionLine"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
@@ -206,9 +211,29 @@ local function build(playerGui: Instance)
 	})
 	CarnetKit.DressKeyBadge(key)
 	keyBadge = key
-	closeButton.Activated:Connect(function()
+	-- Un seul « Super ! » par appui : le bouton (clic, toucher, Croix sur le bouton choisi) et les touches passent par
+	-- ici ; la carte déjà fermée ne rejoue rien.
+	local function confirm()
+		if not win.isOpen() then
+			return
+		end
 		Feedback.Play("UiConfirm", { gui = closeButton })
 		win.close()
+	end
+	closeButton.Activated:Connect(confirm)
+	-- Entrée / Entrée du pavé / Croix (Rond et Retour arrière : RefonteKit.Window). La Croix sur le bouton déjà choisi
+	-- passe par Activated ; ailleurs, elle valide aussi. Jamais pendant une saisie de texte (chat).
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		if not win.isOpen() or not OneCueRules.ConfirmKey(input.KeyCode.Name) then
+			return
+		end
+		if UserInputService:GetFocusedTextBox() ~= nil then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject == closeButton then
+			return
+		end
+		confirm()
 	end)
 end
 

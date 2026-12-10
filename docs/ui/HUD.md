@@ -85,3 +85,8 @@ Règle appliquée (`UI/Refonte`, `UI/Notices`) :
 3. Une fenêtre ouverte par le joueur pendant un message : le message s'efface et **repart en file avec son temps restant** (`Notices.Hold`), il revient à la fermeture.
 4. Ordre au démarrage : séquence au démarrage (avertissement « flashs » à la 1re partie, écran de chargement, puis pour un joueur qui revient sa station en direct et « Jouer » ; voir `DEMARRAGE.md`, 2026-12-10) → cinématique (bannière en carte si désactivée) → carrousel → message « carrousel passé » mis en attente → carte « Bon retour ! » / « Pendant ton absence » → message → cadeau du jour → répliques de Marcel.
 Limites connues : un **retour immédiat** d'une action faite dans une fenêtre (boost activé, refus dans le cadeau du jour) s'affiche encore en haut, derrière le voile ; une carte de la file (trouvaille, Guide) déjà à l'écran quand le joueur ouvre lui-même une fenêtre finit son temps derrière elle. Proposition : couche de messages au-dessus des fenêtres (DisplayOrder 16) réservée aux retours immédiats.
+
+## 3e essai du créateur (2026-12-10)
+- Petites notifications « comme sur un téléphone » en haut à droite pour les messages d'information (cadence, groupes, paliers, niveaux, réussites) : `UI/PhoneNotice`, détail dans `PRISE_EN_MAIN_ULTRA.md` §2.6 point 6. La grande carte du centre-haut ne garde que refus, objectifs et histoire.
+- Gains flottants (« +5,00 € », « +1 XP ») sous les bandeaux du haut : §2.6 point 1.
+- Pas d'invite « Améliorer » pendant le Réveil : §2.6 point 2.

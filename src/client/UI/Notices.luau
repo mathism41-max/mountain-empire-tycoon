@@ -32,6 +32,13 @@
 --   Notices.Voice(text, options?)              -- réplique de personnage (Marcel) : emplacement « Voice », en bas
 --   Notices.SetVoiceView(view)                 -- vue des répliques : show(info), hide()
 --   Notices.CurrentKey(slot): string?          -- clé du message à l'écran (UI/MarcelLine.Topic)
+--   Notices.SetPhoneView(view)                 -- petites notifications (UI/PhoneNotice) : view.push(item)
+--   Notices.PhoneBlocked(): boolean            -- les notifications attendent (gardes « Toast », réplique de Marcel)
+--
+-- Petites notifications (demande du créateur du 2026-12-10, ui-ux) : un message d'une ligne d'une famille
+-- d'information (OneCueRules.PhoneNotice : Info, Money, Progress, Success, jamais un refus) ne passe plus par la grande
+-- carte du centre-haut mais par UI/PhoneNotice (en haut à droite, deux au plus, file d'attente). Refus, objectifs et
+-- histoire restent dans la carte ; Marcel reste dans l'emplacement « Voice ».
 --
 -- Prise en main Ultra (ui-ux, 2026-12-09, docs/ui/PRISE_EN_MAIN_ULTRA.md §2) : chaque message porte une famille
 -- (`kind`, sinon déduite : NoticeRules.KindFor), un titre et une icône facultatifs, transmis à la vue (UI/MessageCard) ;
@@ -99,6 +106,9 @@ Notices.Priority = NoticeRules.Priority
 local queue = NoticeRules.New()
 local gates: { [Slot]: { () -> boolean } } = { Card = {}, Toast = {}, Voice = {} }
 local toastView: ToastView? = nil
+-- Petites notifications (UI/PhoneNotice) : nil tant qu'elles ne sont pas branchées (tout passe alors par la carte).
+export type PhoneView = { push: (item: any) -> string }
+local phoneView: PhoneView? = nil
 local voiceView: VoiceView? = nil
 local running = false
 
@@ -257,6 +267,26 @@ function Notices.Push(slot: Slot, text: string, options: ToastOptions?): NoticeR
 	local o: ToastOptions = options or {}
 	local data = { tone = o.tone, title = o.title, icon = o.icon, payload = o.data }
 	local priority = o.priority or (if o.immediate then Notices.Priority.Action else Notices.Priority.Progress)
+	local phone = phoneView
+	if slot == "Toast" and phone then
+		local kind = o.kind or NoticeRules.KindFor(priority, o.immediate, o.tone)
+		if OneCueRules.PhoneNotice(kind, o.tone) then
+			local ok, result = pcall(phone.push, {
+				text = text,
+				key = o.key,
+				kind = kind,
+				icon = o.icon,
+				tone = o.tone,
+				immediate = o.immediate,
+				maxWait = o.maxWait,
+				duration = o.duration,
+			})
+			if ok and (result == "Shown" or result == "Queued" or result == "Merged") then
+				return result :: NoticeRules.PushResult
+			end
+			-- Vue absente ou en erreur : la carte prend le message (jamais perdu).
+		end
+	end
 	local result, changes = NoticeRules.Push(queue, {
 		slot = slot,
 		key = o.key,
@@ -325,6 +355,16 @@ end
 
 function Notices.SetVoiceView(view: VoiceView)
 	voiceView = view
+end
+
+function Notices.SetPhoneView(view: PhoneView?)
+	phoneView = view
+end
+
+-- Les petites notifications attendent : garde « Toast » fermée (cinématique, fenêtre, menu) ou réplique de Marcel à
+-- l'écran (Marcel reste prioritaire, règle OneCue). Ce qui est déjà affiché finit son temps.
+function Notices.PhoneBlocked(): boolean
+	return blockedSlots().Toast == true or NoticeRules.Current(queue, "Voice") ~= nil
 end
 
 function Notices.AddGate(slot: Slot, gate: () -> boolean)

@@ -101,6 +101,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GadgetBag = require(script.Parent:WaitForChild("GadgetBag"))
 local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
 local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
@@ -281,7 +282,9 @@ local function chooseKind(): string?
 	if summitOffer then
 		return "Summit"
 	end
-	if UpgradePanel.GetOffer() then
+	-- 3e essai du créateur (2026-12-10) : pas d'invite « Améliorer » pendant l'accueil (le Réveil) : la consigne y est
+	-- toujours une plaque au sol (UI/OneCueRules.UpgradePrompt). Le panneau reste ouvrable après le Réveil.
+	if UpgradePanel.GetOffer() and OneCueRules.UpgradePrompt(RefonteView.Phase()) then
 		return "Upgrade"
 	end
 	return nil

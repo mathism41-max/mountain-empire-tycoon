@@ -12,6 +12,12 @@
 --   OneCueRules.FirstPass(blocked, toastShowing): Blocked     -- gardes de la 1re passe de la file (réplique)
 --   OneCueRules.SecondPass(blocked, voiceShowing): Blocked    -- gardes de la 2e passe (message)
 --   OneCueRules.ClearTop(baseTop, bottoms, gap): number       -- haut du message sous les bandeaux du haut
+--   OneCueRules.FloatTop(float, bands, gap): (number, boolean) -- gain flottant sous les bandeaux (3e essai)
+--   OneCueRules.UpgradePrompt(phase): boolean                  -- invite « Améliorer » permise (pas au Réveil)
+--   OneCueRules.ConfirmKey(keyName): boolean                    -- touche qui valide une carte (Entrée, Croix)
+--   OneCueRules.PhoneNotice(kind, tone): boolean                -- message en petite notification (UI/PhoneNotice)
+--   OneCueRules.PhoneDuration(text): number                     -- 3 à 4 s selon la longueur
+--   OneCueRules.PhoneTop(baseTop, left, right, boxes, gap): number -- haut de la pile, sous ce qui croise sa colonne
 
 local OneCueRules = {}
 
@@ -20,6 +26,11 @@ local OneCueRules = {}
 local COUNTER_LINES = table.freeze({ M5 = true, M6 = true, M7 = true, M8 = true })
 
 export type Blocked = { [string]: boolean }
+-- Gain flottant (« +5,00 € », « +1 XP ») en pixels de l'écran des retours : `y` haut du texte, `anchorTop` haut de
+-- l'élément d'ancrage, `left` / `right` bords du texte, `rise` montée prévue, `downward` le texte descend déjà.
+export type Float = { y: number, anchorTop: number, left: number, right: number, rise: number, downward: boolean }
+-- Bandeau du haut visible (planche, prochain achat, objectif) : bords gauche / droit et bas, mêmes pixels.
+export type Band = { left: number, right: number, bottom: number }
 
 function OneCueRules.VisibleIds(value: any): { string }
 	local list: { string } = {}
@@ -114,6 +125,89 @@ function OneCueRules.ClearTop(baseTop: number, bottoms: { number }, gap: number)
 		end
 	end
 	return top
+end
+
+local function finite(value: any): boolean
+	return typeof(value) == "number" and value == value and value < math.huge and value > -math.huge
+end
+
+-- 3e essai du créateur (2026-12-10, fenêtre 1734 × 507) : « +5,00 € » et « +1 XP » passaient DERRIÈRE le bandeau
+-- d'objectif. Même règle que les messages (ClearTop) : un gain dont la colonne croise un bandeau visible part SOUS le
+-- plus bas de ces bandeaux (+ écart) et descend, s'il vient d'un élément du haut ou s'il montait dedans. Renvoie le
+-- haut du texte et `downward`. Un bandeau qui ne croise pas sa colonne ne change rien.
+function OneCueRules.FloatTop(float: Float, bands: { Band }, gap: number): (number, boolean)
+	local y, downward = float.y, float.downward == true
+	if not finite(y) then
+		return 0, downward
+	end
+	local margin = if finite(gap) then gap else 0
+	local lowest: number? = nil
+	for _, band in bands do
+		if finite(band.bottom) and finite(band.left) and finite(band.right) then
+			local crosses = float.right > band.left and float.left < band.right
+			if crosses and (lowest == nil or band.bottom > (lowest :: number)) then
+				lowest = band.bottom
+			end
+		end
+	end
+	if lowest == nil then
+		return y, downward
+	end
+	local floor = (lowest :: number) + margin
+	if finite(float.anchorTop) and float.anchorTop < (lowest :: number) then
+		return math.max(y, floor), true -- élément du haut (argent, niveau) : sous les bandeaux, et il descend
+	end
+	local rise = if finite(float.rise) then float.rise else 0
+	if not downward and y - rise < floor then
+		return math.max(y, floor), true -- il montait dans un bandeau : il descend
+	end
+	return y, downward
+end
+
+-- 3e essai du créateur (2026-12-10) : juste après « Relancer le téléski », l'invite du bas disait « E Améliorer »
+-- alors que la consigne était la cabane. Pendant l'accueil (phase « Awakening », le Réveil), la consigne est toujours
+-- une plaque au sol : aucune invite « Améliorer » (Carré / E reste aux plaques, au guichet, aux emplacements).
+function OneCueRules.UpgradePrompt(phase: any): boolean
+	return phase ~= "Awakening"
+end
+
+-- Touches qui valident une carte à un seul bouton (carte « Bon retour ! » hors ligne, UI/OfflineCard) : Entrée, Entrée
+-- du pavé numérique, Croix (ButtonA). Nom de Enum.KeyCode.
+local CONFIRM_KEYS = table.freeze({ Return = true, KeypadEnter = true, ButtonA = true })
+
+function OneCueRules.ConfirmKey(keyName: any): boolean
+	return typeof(keyName) == "string" and CONFIRM_KEYS[keyName] == true
+end
+
+-- Petites notifications (demande du créateur du 2026-12-10, UI/PhoneNotice) : les messages d'information non bloquants
+-- (familles Info, Money, Progress, Success : cadence, groupes, paliers, niveaux, boosts, constructions…) arrivent en
+-- petit en haut à droite. Restent dans la grande carte : refus (Error ou ton « error » : le joueur doit lire pourquoi),
+-- objectifs (Objective : c'est la consigne) et histoire (Story : trouvailles, chapitres). Marcel n'est pas un message.
+local PHONE_KINDS = table.freeze({ Info = true, Money = true, Progress = true, Success = true })
+
+function OneCueRules.PhoneNotice(kind: any, tone: any): boolean
+	if tone == "error" then
+		return false
+	end
+	return typeof(kind) == "string" and PHONE_KINDS[kind] == true
+end
+
+-- Durée d'une notification : 3 s, + 1 s par 40 caractères, 4 s au plus.
+function OneCueRules.PhoneDuration(text: any): number
+	local length = if typeof(text) == "string" then (utf8.len(text) or #text) else 0
+	return math.clamp(3 + length / 40, 3, 4)
+end
+
+-- Haut de la pile (pixels de référence) : `baseTop`, ou sous le plus bas des éléments du haut dont la largeur croise
+-- la colonne [left, right] (plaques, planche, objectif, prochain achat), plus l'écart.
+function OneCueRules.PhoneTop(baseTop: number, left: number, right: number, boxes: { Band }, gap: number): number
+	local bottoms: { number } = {}
+	for _, box in boxes do
+		if finite(box.left) and finite(box.right) and right > box.left and left < box.right then
+			table.insert(bottoms, box.bottom)
+		end
+	end
+	return OneCueRules.ClearTop(baseTop, bottoms, gap)
 end
 
 return table.freeze(OneCueRules)
