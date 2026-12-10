@@ -1,0 +1,30 @@
+# Fiche d'import : animations R15 de base (DEC-115, DEC-117), 2026-12-10
+
+Auteur : art-blender-artist. Statut de chaque clip : **généré, exporté** (Blender 5.3 headless puis `rojo build`, relecture FK du `.model.json`). **Rien n'est publié ni importé** : la publication Open Cloud (type Animation, un envoi par `.rbxm`) et le remplissage de `Clips` dans `src/shared/Config/CharacterRigs.luau` sont faits par le Studio Director.
+
+Chaîne : la même que Run_R15 et EmileYoung_TightenBolt (`docs/reports/anim-r15-pipeline-2026-12-10.md`) : rig `tools/blender/r15_rig.py`, outils `tools/blender/r15_anim.py`, clips `tools/blender/anim_r15_basics.py`, export `tools/blender/export_r15_animation.py`. Add-on RBXMonkey non utilisé (ni OAuth, ni plugin).
+
+## 1. Clips à publier
+
+| Clé `Clips` | Fichier à envoyer | KeyframeSequence | Durée | Boucle | Priorité (fichier) | Keyframes | `.rbxm` | Aperçu |
+|---|---|---|---|---|---|---|---|---|
+| Ski | `assets/animations/r15/Ski_R15.rbxm` | Ski_R15 | 2,000 s (60 images) | oui | Movement | 61 | 28 039 o | `preview/Ski_R15.mp4`, `_planche.png` |
+
+Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Director).
+
+## 2. Description des clips
+
+- **Ski** : position de glisse sur place, pieds fixes, parallèles, écartés de 1,1 stud (les skis du jeu sont sous les pieds). Genoux fléchis (bassin 0,34 stud plus bas), buste penché d'environ 30°, tête relevée qui regarde loin devant, mains devant à hauteur de taille, coudes dehors (tenue des bâtons). Mouvement : balancement latéral des hanches (± 0,11 stud, période 2 s) avec prise de carres des deux pieds (± 6°), petit pompage des genoux (2 par boucle), contre-rotation des épaules, petit planter de bâton alterné. Bâtons et skis seulement dans l'aperçu. Relecture : `LEG_IK` et `ARM_IK` écart 0,000 stud ; `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
+
+## 3. Remarques pour le Lead (code, à transmettre)
+
+- `src/client/Characters/R15Rig.luau` (l. 437-441) **impose la priorité** à la lecture : Action pour Wave, Movement pour Run, **Core pour tous les autres**. La priorité écrite dans le fichier est donc écrasée ; proposition : Movement pour Ski et Walk, Idle pour Idle, Queue et Sit (ou garder Core si c'est voulu pour la foule).
+- `ClipFallback.Ski = "Idle"` et `Queue = "Idle"` deviennent inutiles quand les ID sont remplis.
+
+## 4. Constat sur Run_R15 (déjà publié)
+
+Le pied de l'os R15 penche de 11,42° vers le bas au repos (`FOOT_REST_PITCH -11.42 deg`). `anim_r15_run.py` copie la rotation des cibles sans compenser ce repos : dans Run_R15, un pied « à plat » a la **pointe relevée de 11,4°** (mesuré : image 4, cheville et pointe à la même hauteur au lieu de 0,10 stud d'écart). Peu visible en course ; les nouveaux clips compensent (`foot_rot` dans `anim_r15_basics.py`). Corriger Run demanderait un nouvel envoi : à décider par le Studio Director, pas urgent.
+
+## 5. Vérification dans Studio (Studio Director)
+
+Comme pour Run : R15 « bloc » dans MET_Sandbox, `Animator:LoadAnimation`, contrôle visuel (regard vers −Z, buste penché vers l'avant, pas de membre retourné, boucle sans saut). Pour Ski : skis du jeu sous les pieds, vérifier qu'ils restent à plat (pieds fixes) et que le personnage ne s'enfonce pas (bassin abaissé, pieds au sol).
