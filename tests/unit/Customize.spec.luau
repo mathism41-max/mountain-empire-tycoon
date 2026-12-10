@@ -203,6 +203,8 @@ return function(test: TestKit.TestFn)
 			for key in bindings.GroomerStart do
 				True(bindings.HeritageAction[key], `GroomerStart {key} non retenu par le contexte Heritage`)
 			end
+			-- 2026-12-10 (test PS5) : Carré ne fait plus sortir la dameuse (départ par « Ma station » > Tableau).
+			Nil(bindings.GroomerStart["Gamepad:ButtonX"], "Carré ne lance plus la dameuse")
 			-- La croix gauche est SelectPrev en construction (contexte Build prioritaire) : journal en exploration seulement.
 			True(bindings.SelectPrev["Gamepad:DPadLeft"])
 			for _, avoided in { "A", "Q", "Z", "W", "M", "Tab" } do

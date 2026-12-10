@@ -270,10 +270,12 @@ local InputActions: InputActionsConfig = deepFreeze({
 				},
 				{
 					-- Phase 3, tranche B : « Damer la piste » (GroomerController : partout dès que le garage existe).
+					-- 2026-12-10 (test PS5 du créateur) : plus de liaison manette. Carré faisait sortir la dameuse la
+					-- nuit, partout ; à la manette, le départ passe par « Ma station » > Tableau (bouton « Damer la
+					-- piste ») ou par l'invite cliquable devant le garage (UI/GroomerScreen).
 					name = "GroomerStart",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonX" }, -- Carré
 						{ device = "KeyboardMouse", key = "E" },
 					},
 				},
