@@ -3,7 +3,7 @@
 # Proprietaire : art-blender-artist. Rien a la main, rien de copie d'un autre jeu.
 #
 # Usage : blender --background --factory-startup --python tools/blender/anim_r15_basics.py -- <racine> <Clip> [--preview]
-#   <Clip> : Ski | Queue | Idle | Walk | Wave | Sit
+#   <Clip> : Ski | Queue | Idle | Walk | Wave | Sit, et gestes : MarcelPoint | MarcelOffer | MarcelClap | SteveLeanRise
 # Sorties : assets/blender/characters/anim_<clip>_r15.blend (armature « R15 » avec met_anim_*), et avec --preview :
 #   assets/animations/r15/preview/<Clip>_R15.mp4 (480 x 270) et <Clip>_R15_planche.png.
 # Export : blender --background --factory-startup <blend> --python tools/blender/export_r15_animation.py -- <racine>
@@ -500,6 +500,180 @@ def preview_sit(N, t_of):
     return None, 0.0, (-9.0, 11.0, 4.2), (0, 0.2, 2.6), (0, 20, 40, 60, 80, 100)
 
 
+# ================================================================================================= GESTES (point 5)
+def stand_feet(ft, f, yaw=5):
+    for s, _ in SIDES:
+        key_world(ft[s], f, (s * 0.5, 0.0, ANKLE_Z), foot_rot(s, 0, 0, -s * yaw))
+
+
+def lerp3(a, b, k):
+    return tuple(a[i] + (b[i] - a[i]) * k for i in range(3))
+
+
+def clip_marcel_point():
+    """Marcel montre une direction du bras droit : anticipation, bras tendu devant lui un peu a droite et vers le haut
+    (« la-bas »), buste et tete qui suivent, tenue, retour au repos. 2,4 s (72 images), sans boucle, Action.
+    Direction montree (repere du personnage) : ~25 degres a droite de l'avant (-Z) (bras a 14 degres + buste tourne de 11),
+    10 degres au-dessus de l'horizontale."""
+    N = 72
+    frames = range(1, N + 2)
+    t_of = lambda f: (f - 1) / A.FPS
+    ft, kp = make_leg_ik()
+    ht, ep = make_arm_targets()
+    REST_W = tuple(J["RightHand"])
+    RAISE = [(0.0, 0.0), (0.14, -0.12), (0.5, 1.06), (0.62, 1.0), (1.85, 1.0), (2.28, 0.0), (2.4, 0.0)]
+    sh = J["RightUpperArm"]
+    d = Vector((0.25, 1.0, 0.18)).normalized()
+    POINT = tuple(sh + d * 1.46)
+    for f in frames:
+        t = t_of(f)
+        r = hermite(RAISE, t)
+        b = max(r, 0.0)
+        A.key_loc(arm, "LowerTorso", t, -0.04 * b, 0.06 * b, -0.03 * b)
+        A.key_rot(arm, "LowerTorso", t, -1, 0, -4 * b)            # buste qui tourne vers la droite (rz < 0)
+        A.key_rot(arm, "UpperTorso", t, -3 * b - 2 * min(r, 0), 0, -7 * b + 4 * min(r, 0))
+        A.key_rot(arm, "Head", t, 5 * b, -2 * b, -5 * b)
+        stand_feet(ft, f)
+        A.key_rot(arm, "LeftUpperArm", t, -4 * b, 5 + 3 * b, 0)
+        A.key_rot(arm, "LeftLowerArm", t, 10 + 8 * b, 0, 0)
+        A.key_rot(arm, "LeftHand", t, 5, 0, 0)
+        A.key_rot(arm, "RightHand", t, -6 * b, 0, 0)
+
+    def hands(s, t):
+        r = hermite(RAISE, t)
+        if r < 0:
+            w = lerp3(REST_W, (REST_W[0] + 0.1, REST_W[1] - 0.25, REST_W[2] + 0.1), -r / 0.12)
+        else:
+            w = lerp3(REST_W, POINT, smooth(r) if r <= 1 else r)
+            w = (w[0] + 0.3 * math.sin(math.pi * min(r, 1.0)), w[1], w[2] - 0.15 * math.sin(math.pi * min(r, 1.0)))
+        return (w, (2.2, -0.6, 2.6))
+
+    key_hand_targets(ht, ep, frames, t_of, hands, sides=(1,))
+    bake_legs(ft, kp, frames)
+    bake_arms(ht, ep, frames, sides=(1,))
+    finish("Marcel_Point", N + 1, False, "Action", [arm])
+    return N, t_of
+
+
+OFFER_CHEST = (1.6, 1.1, 1.1)      # studs : coffre de l'apercu (largeur, profondeur, hauteur)
+
+
+def clip_marcel_offer():
+    """Marcel tend un coffre a deux mains : il le prend contre lui (0,5 s), le tend vers l'avant en s'inclinant un peu
+    (1,1 s), le tient tendu (1,2 a 2,4 s, a geler ici par le code si besoin : TimePosition 1,8 s), puis ramene les mains
+    au repos (le coffre a ete donne). 3 s (90 images), sans boucle, Action. Mains de part et d'autre du coffre."""
+    N = 90
+    frames = range(1, N + 2)
+    t_of = lambda f: (f - 1) / A.FPS
+    ft, kp = make_leg_ik()
+    ht, ep = make_arm_targets()
+    hw = OFFER_CHEST[0] / 2 + 0.25
+    K = [(0.0, 0.0), (0.5, 1.0), (1.05, 2.05), (1.2, 2.0), (2.4, 2.0), (2.75, 1.0), (3.0, 0.0)]
+    for f in frames:
+        t = t_of(f)
+        k = hermite(K, t)
+        e = max(0.0, min(k - 1.0, 1.1))
+        A.key_loc(arm, "LowerTorso", t, 0, 0.10 * e, -0.05 * e)
+        A.key_rot(arm, "LowerTorso", t, -3 * e, 0, 0)
+        A.key_rot(arm, "UpperTorso", t, -7 * e + 1.0 * math.sin(TAU * t / 1.5) * (1 if 1.2 < t < 2.4 else 0), 0, 0)
+        A.key_rot(arm, "Head", t, 6 * e - 4 * bump(t, 0.2, 0.8), 0, 0)
+        stand_feet(ft, f)
+        for s, side in SIDES:
+            A.key_rot(arm, f"{side}Hand", t, -10 * min(k, 1.0), 0, 0)
+
+    def hands(s, t):
+        k = hermite(K, t)
+        rest = tuple(J[("Left" if s < 0 else "Right") + "Hand"])
+        a = (s * hw, 0.95, 2.75)
+        b = (s * hw, 1.55, 3.0)
+        w = lerp3(rest, a, smooth(k)) if k <= 1 else lerp3(a, b, k - 1.0)
+        return (w, (s * 2.3, -0.6, 2.0))
+
+    key_hand_targets(ht, ep, frames, t_of, hands)
+    bake_legs(ft, kp, frames)
+    bake_arms(ht, ep, frames)
+    finish("Marcel_OfferChest", N + 1, False, "Action", [arm])
+    return N, t_of
+
+
+def preview_offer(N, t_of):
+    props = bpy.data.collections.new("Props")
+    sc.collection.children.link(props)
+    f_hold = int(A.fr(1.8))
+    sc.frame_set(f_hold)
+    hc = [arm.matrix_world @ arm.pose.bones[f"{side}Hand"].matrix @ Vector((0, 0.15 * U, 0)) for _, side in SIDES]
+    mid = (hc[0] + hc[1]) / 2
+    chest = prop_box("Chest", OFFER_CHEST, (0.55, 0.33, 0.15, 1), props)
+    lid = prop_box("ChestBand", (OFFER_CHEST[0] + 0.04, 0.2, OFFER_CHEST[2] + 0.04), (0.85, 0.65, 0.2, 1), props)
+    attach(chest, "RightHand", Matrix.Translation(mid + Vector((0, 0, 0.25 * U))))
+    attach(lid, "RightHand", Matrix.Translation(mid + Vector((0, 0, 0.25 * U))))
+    A.preview_stage(sc, floor_checker=False)
+    sc.frame_set(1)
+    return None, 0.0, (-6.5, 9.5, 4.8), (0, 0.8, 2.8), (0, 15, 32, 54, 80, 88)
+
+
+def clip_marcel_clap():
+    """Marcel applaudit : deux claquements par boucle (3 par seconde), mains a hauteur de poitrine, petit rebond du
+    corps et de la tete a chaque claquement. Boucle 0,667 s (20 images), Action."""
+    N = 20
+    frames = range(1, N + 2)
+    t_of = lambda f: (f - 1) / A.FPS
+    ft, kp = make_leg_ik()
+    ht, ep = make_arm_targets()
+    for f in frames:
+        p = (f - 1) / N
+        t = t_of(f)
+        d = abs(math.sin(TAU * p))          # 0 au claquement (impact franc), 1 mains ecartees
+        A.key_loc(arm, "LowerTorso", t, 0, 0, -0.03 - 0.03 * (1 - d))
+        A.key_rot(arm, "LowerTorso", t, -1, 0, 0)
+        A.key_rot(arm, "UpperTorso", t, -3 - 2 * (1 - d), 0, 0)
+        A.key_rot(arm, "Head", t, 6 - 3 * (1 - d), 0, 0)
+        stand_feet(ft, f)
+        for s, side in SIDES:
+            A.key_rot(arm, f"{side}Hand", t, 0, 0, 0)
+
+    def hands(s, t):
+        d = abs(math.sin(TAU * t * A.FPS / N))
+        return ((s * (0.74 + 0.5 * d), 1.25 - 0.1 * d, 3.15 + 0.08 * d), (s * 2.4, -0.4, 2.4))
+
+    key_hand_targets(ht, ep, frames, t_of, hands)
+    A.make_cyclic([arm] + list(ft.values()) + list(kp.values()) + list(ht.values()) + list(ep.values()))
+    bake_legs(ft, kp, frames)
+    bake_arms(ht, ep, frames)
+    finish("Marcel_Clap", N + 1, True, "Action", [arm])
+    return N, t_of
+
+
+def clip_steve_lean_rise():
+    """Steve (cinematique de l'heritage) se penche (mains sur les genoux, il regarde le sol devant lui), tient, puis se
+    releve en tournant le buste et la tete vers le haut a droite : il regarde la ligne du teleski. Finit sur ce regard
+    (tenu 0,8 s) : pose a garder par le code (TimePosition 4,0 s ou AdjustSpeed(0)). 4 s (120 images), sans boucle,
+    Action. Direction du regard final (repere du personnage) : ~35 degres a droite de l'avant, ~20 degres vers le haut."""
+    N = 120
+    frames = range(1, N + 2)
+    t_of = lambda f: (f - 1) / A.FPS
+    ft, kp = make_leg_ik()
+    LEAN = [(0.0, 0.0), (0.25, -0.08), (1.1, 1.0), (1.9, 1.0), (2.75, 0.0), (4.0, 0.0)]
+    LOOK = [(0.0, 0.0), (2.2, 0.0), (3.05, 1.06), (3.2, 1.0), (4.0, 1.0)]
+    for f in frames:
+        t = t_of(f)
+        ln, lk = hermite(LEAN, t), hermite(LOOK, t)
+        ln_p = max(ln, 0.0)
+        A.key_loc(arm, "LowerTorso", t, -0.05 * lk, -0.30 * ln_p, -0.32 * ln_p + 0.04 * min(ln, 0) * -1)
+        A.key_rot(arm, "LowerTorso", t, -24 * ln_p + 2 * lk, 0, -5 * lk)
+        A.key_rot(arm, "UpperTorso", t, -26 * ln_p + 3 * lk - 10 * min(ln, 0), -2 * lk, -14 * lk)
+        A.key_rot(arm, "Head", t, 22 * ln_p - 8 * ln_p * (1 - bump(t, 1.1, 1.9)) + 20 * lk, -3 * lk, -18 * lk)
+        stand_feet(ft, f, yaw=7)
+        for s, side in SIDES:
+            # penche : bras qui pendent vers les genoux ; releve : bras relaches, la main gauche un peu en arriere
+            A.key_rot(arm, f"{side}UpperArm", t, 38 * ln_p + (-6 if s < 0 else 4) * lk, -s * (6 + 4 * ln_p), 0)
+            A.key_rot(arm, f"{side}LowerArm", t, 14 + 12 * ln_p, 0, 0)
+            A.key_rot(arm, f"{side}Hand", t, 8 + 10 * ln_p, 0, 0)
+    bake_legs(ft, kp, frames)
+    finish("EmileYoung_LeanRiseLookLine", N + 1, False, "Action", [arm])
+    return N, t_of
+
+
 # ================================================================================================= lancement
 CLIPS = {
     "Ski": (clip_ski, preview_ski),
@@ -508,6 +682,10 @@ CLIPS = {
     "Walk": (clip_walk, preview_walk),
     "Wave": (clip_wave, preview_static((-5.5, 10.0, 5.0), (0, 0.2, 3.0), (0, 4, 13, 20, 28, 50))),
     "Sit": (clip_sit, preview_sit),
+    "MarcelPoint": (lambda: clip_marcel_point(), preview_static((-11.0, 5.5, 4.6), (0.6, 1.3, 3.1), (0, 6, 15, 30, 60, 70))),
+    "MarcelOffer": (lambda: clip_marcel_offer(), lambda N, t_of: preview_offer(N, t_of)),
+    "MarcelClap": (lambda: clip_marcel_clap(), preview_static((-5.5, 10.0, 4.8), (0, 0.4, 3.0), (0, 3, 5, 8, 10, 13))),
+    "SteveLeanRise": (lambda: clip_steve_lean_rise(), preview_static((-8.5, 8.0, 4.6), (0, 0.2, 2.4), (0, 20, 45, 70, 90, 115))),
 }
 build, prev = CLIPS[CLIP]
 N, t_of = build()

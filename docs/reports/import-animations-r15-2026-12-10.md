@@ -15,6 +15,12 @@ Chaîne : la même que Run_R15 et EmileYoung_TightenBolt (`docs/reports/anim-r15
 | Wave | `assets/animations/r15/Wave_R15.rbxm` | Wave_R15 | 2,000 s (60 images) | **non** | Action | 61 | 29 125 o | `preview/Wave_R15.mp4`, `_planche.png` |
 | Sit | `assets/animations/r15/Sit_R15.rbxm` | Sit_R15 | 4,000 s (120 images) | oui | Idle | 121 | 27 232 o | `preview/Sit_R15.mp4`, `_planche.png` |
 
+### Gestes des personnages nommés (point 5, pour les cinématiques et le début ; pas de clé dans `Clips`)
+
+| Geste | Fichier à envoyer | KeyframeSequence | Durée | Boucle | Priorité | Keyframes | `.rbxm` | Aperçu |
+|---|---|---|---|---|---|---|---|---|
+| Marcel montre une direction | `assets/animations/r15/Marcel_Point.rbxm` | Marcel_Point | 2,400 s (72 images) | non | Action | 73 | 34 640 o | `preview/Marcel_Point.mp4`, `_planche.png` |
+
 Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Director).
 
 ## 2. Description des clips
@@ -25,6 +31,7 @@ Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Direct
 - **Walk** : marche sur place au style de la course (lisible, un peu rebondie) : contact du talon (pointe relevée de 15°), pied à plat, déroulé (talon levé, pointe à −35°), genou qui passe en avant ; hanches hautes au milieu de l'appui et basses aux contacts (± 0,06 stud), poids qui passe d'un pied à l'autre, bassin et épaules en contre-rotation (7° / −11°), bras opposés aux jambes (± 24°, coude plus plié devant), tête stable. Cheville de +1,0 à −1,0 stud pendant l'appui (58 % du cycle) : **vitesse au sol 3,98 studs/s** à vitesse 1. Relecture : `LEG_IK` écart 0,000 ; `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
 - **Wave** : salut de la main droite, joué une fois : petite anticipation (épaule qui recule, 0,12 s), le bras monte par le côté (arc), coude dehors et avant-bras vertical près de la tête à 0,42 s, 2,5 allers-retours de l'avant-bras (± 0,36 stud) jusqu'à 1,5 s, buste et tête tournés vers le salut, puis le bras redescend par le côté ; finit exactement à la pose de repos (enchaînement propre avec Idle). Toutes les articulations sont écrites (jambes au repos) : à jouer à l'arrêt. Relecture : `ARM_IK` 0,000 ; `CHECK fk_reread_max_err=0.00003 studs`, première et dernière image identiques (0,00001).
 - **Sit** : assis (banc ou télésiège), sans translation du bassin (comme l'assise Roblox) : cuisses à l'horizontale (85°), tibias qui pendent et se balancent un peu, décalés entre les deux jambes (± 7°), pieds qui suivent ; buste légèrement en arrière qui respire ; mains posées sur le haut des cuisses, près du ventre ; regard à droite (20°, tête un peu relevée) puis à gauche (−12°). Repères : articulation de la hanche à 2,0 studs au-dessus du sol de référence du personnage debout, dessous des cuisses à ≈ 1,5 stud, pieds à ≈ 0,85 stud ; aperçu avec un banc dont l'assise est à 1,5 stud. Relecture : `ARM_IK` 0,000 ; `CHECK fk_reread_max_err=0.00041 studs loop_gap_first_last=0.00002`.
+- **Marcel_Point** : Marcel montre « là-bas » du bras droit : petite anticipation (bras et épaule qui reculent), le bras monte par l'avant en léger arc, tendu à 0,5 s, tenu jusqu'à 1,85 s, puis retour au repos (dernière image = repos). Direction montrée, repère du personnage : environ 25° à droite de l'avant (−Z) et 10° au-dessus de l'horizontale (bras 14°, buste tourné de 11°) ; tête qui suit le geste. **Orienter Marcel pour que sa cible soit à ~25° sur sa droite.** Relecture : `ARM_IK` 0,000 ; `CHECK fk_reread_max_err=0.00004 studs`.
 
 ## 3. Remarques pour le Lead (code, à transmettre)
 
