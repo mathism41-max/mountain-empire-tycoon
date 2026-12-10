@@ -25,6 +25,9 @@
 --
 -- - Premier lancement (Play du 2026-12-10) : ValleyService.SetArrivalPlate(arrivalPlate) : tant que l'ouverture n'est
 --   pas vue, le personnage apparaît près de la plaque de chantier courante (Config/StartKit.ArrivalSpawnStuds).
+-- - ACCUEIL_10_MIN v1.4 (§14) : après un achat VALIDÉ d'une plaque du Réveil, VisitorService.SendPadSkiers envoie le
+--   client de la plaque (WelcomeRules.PadSkiers : Welcome3, 1 client équipé à 8 s) si l'accueil dure encore. Décidé
+--   par le serveur seul (aucune valeur du client), une fois par plaque ; rien au chargement d'une sauvegarde.
 --
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
@@ -106,6 +109,7 @@ local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
+local VisitorService = require(script.Parent.VisitorService)
 
 type PadSpec = Refonte.PadSpec
 type OnboardingData = Refonte.OnboardingData
@@ -678,6 +682,8 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	PlayerDataService.MarkDirty(player)
 	publish(player)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+	-- v1.4 (§14) : client envoyé par la plaque (Welcome3) pendant l'accueil ; achat déjà payé et inscrit ici.
+	VisitorService.SendPadSkiers(player, padId)
 	if padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad then
 		-- U1 (DEC-110 technique 1) : la plaque 3/3 « Gare » met la réparation EN ATTENTE (le joueur serre le dernier
 		-- boulon : HeritageCinematic.Repair restaure alors le téléski, puis la cinématique) ; la 2/3 précharge.
