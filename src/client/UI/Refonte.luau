@@ -167,6 +167,7 @@ export type Deps = {
 	speed: any?, -- Controllers/SpeedController (vitesse ×2 du début) ; absent : retrouvé par Refonte.Init
 	snowball: any?, -- Controllers/SnowballController (boules de neige, DEC-097) ; absent : retrouvé par Refonte.Init
 	snowmobile: any?, -- Controllers/SnowmobileController (motoneige, DEC-097) ; absent : retrouvé par Refonte.Init
+	bolt: any?, -- Controllers/HeritageBoltController : GetBoltSpot() (gare aval pendant l'attente du dernier boulon)
 }
 
 local player = Players.LocalPlayer
@@ -924,6 +925,8 @@ function Refonte.Init(dependencies: Deps)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 		onColors = deps.onColors,
+		-- PadGuide : pas au sol vers la gare aval tant que le dernier boulon du téléski attend (2026-12-10).
+		bolt = deps.bolt,
 		-- PadGuide : plaque du sommet guidée seulement si le contrôleur le permet (secret, D9).
 		guideAllows = function(padId: string, position: Vector3): boolean
 			return Components.call(summit, "GuideAllows", padId, position) == true

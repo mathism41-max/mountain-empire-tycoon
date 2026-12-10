@@ -138,6 +138,8 @@ export type Deps = {
 	-- Sujet de la réplique de Marcel à l'écran (UI/MarcelLine.Topic) : « Counter » = il envoie au comptoir ; le
 	-- bandeau et les empreintes vont alors au guichet (une seule consigne à la fois, 2e essai du 2026-12-10).
 	voiceTopic: (() -> string?)?,
+	-- Controllers/HeritageBoltController : GetBoltSpot() -> Vector3? (gare aval tant que le dernier boulon attend).
+	bolt: any?,
 }
 
 export type Offer = { id: string, price: number, ready: boolean, position: Vector3 }
@@ -1200,6 +1202,22 @@ local function step()
 			end
 		end
 		updateEdge(focusAt)
+		return
+	end
+	-- 2026-12-10 (test PS5) : plaque TBar6 payée, dernier boulon pas encore serré : les pas vont à la gare aval du
+	-- téléski de Steve (HeritageBoltController.GetBoltSpot), plus vers la buvette. Le grand bouton et son repère
+	-- (UI/RepairButton) disent quoi faire : pas de chevron ni de bandeau « prochain achat » pendant ce temps.
+	local boltAt = Components.call(deps.bolt, "GetBoltSpot")
+	if typeof(boltAt) == "Vector3" then
+		guideTarget, guidePale = boltAt, false
+		if tickCount % GUIDE_EVERY == 0 then
+			drawFootprints(boltAt, false)
+			if chevron then
+				chevron.Enabled = false
+			end
+			Components.call(deps.hud, "SetNext", nil)
+		end
+		updateEdge(boltAt)
 		return
 	end
 	-- Guidage (pendant le Réveil seulement ; DEC-048 : après le carnet, le menu de construction prend le relais).
