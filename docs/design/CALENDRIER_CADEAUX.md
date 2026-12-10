@@ -1,9 +1,9 @@
 # Calendrier des cadeaux du jour (propositions, DEC-110)
 
-Version 0.1 · 2026-12-09 · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
-Statut : **propositions à choisir par le créateur**. Aucune Config n'est modifiée. Rien n'est codé avant son choix (DEC-110).
+Version 0.2 · 2026-12-10 (§10 : DEC-119 appliquée) · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
+Statut : jours 1 et 2 **décidés** (DEC-119, §10, valeurs dans la Config) ; jours 3 à 7 et jalons : propositions, en attente du créateur.
 Demande du créateur : « il faut que le cadeau du jour 2 soit exceptionnel. On va décider ensemble de ce cadeau, ainsi que des autres. »
-Simulateur : `py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v]` (24 contrôles, tous passent, exécuté le 2026-12-09).
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v]` (40 contrôles depuis DEC-119, tous passent, exécuté le 2026-12-10 ; 24 le 2026-12-09).
 Cadre : D11 (l'argent vient des clients, aucun multiplicateur vendu), DEC-110 A (bonnet de Steve au jour 1), COFFRES_V7 §13 (coffres du calendrier), §17 (pack « Pionnier »), §18 (budget des multiplicateurs), ACCUEIL_10_MIN v1.1.
 
 ---
@@ -372,3 +372,63 @@ Ils sont à juger sur PS5. La beauté d'un décor seul est négligée.
 - [ ] Le chien ne bloque jamais un client ni la file. À plus de 40 m, il rejoint le joueur. Rangé, il disparaît, et la sauvegarde garde ce choix.
 - [ ] Plus aucun cadeau ne donne de vitesse.
 - [ ] `economy_daily_gifts_sim.py`, `skilltree_xp_sim.py` et `economy_progression_check.py` passent avec la Config appliquée.
+
+---
+
+## 10. DEC-119 appliquée : coffres de glace des 1er et 2e cadeaux (2026-12-10)
+
+Choix du créateur (DEC-119) : **jour 1 = B** (coffre de glace de Steve, Épique ou mieux), **jour 2 = B** (clé de glace, Légendaire ou mieux). Les propositions A (chien) et D (skis) des §3 et §4 ne sont pas au calendrier pour l'instant ; les jours 3 à 7 restent ceux de la Config, en attendant la réponse du créateur.
+Simulateur : `economy_daily_gifts_sim.py`, section 7 (contrôles I1 à I4, W1 à W3, C3, P4) et section 6 (I1c à I1e, Config ↔ sim), 200 parties ; exécuté localement le 2026-12-10 : « 40/40 contrôles OK ».
+
+### 10.1 Calendrier de la 1re semaine (une seule fois par profil)
+
+| Cadeau ouvert | Contenu | Coffre du cycle | Argent |
+|---|---|---|---|
+| 1er (fin de l'accueil, 8:45, ou 2e session) | **coffre de glace de Steve, Épique ou mieux**, ouvert avec une mise en scène ; les 20 € de Steve (`FirstEverDay1Cents`) | **remplacé** par le coffre de glace | 20 € |
+| 2e | **clé de glace de Steve** (coffre Légendaire ou mieux), seule | **remplacé** par la clé | 0 (la Fête du cycle n'est **pas** donnée ce jour-là) |
+| 3e à 7e | cycle actuel de la Config (`EconomyProgression.Daily`, jours 3 à 7) | pin, pin, aurore, pin, aurore | inchangé |
+| 14e, 30e | **rien en plus** (la clé de glace du 14e cadeau, proposée au §4, est retirée) | cycle | inchangé |
+
+Semaines suivantes : le cycle de la Config, inchangé (jour 1 = 3 min de recette, jour 2 = Fête de 3 min, etc.).
+
+### 10.2 Chances des deux coffres de glace (même famille : le coffre de l'aurore sans les raretés sous le plancher)
+
+| Coffre | Épique | Légendaire | Mythique | Divine | Config |
+|---|---|---|---|---|---|
+| 1er cadeau : coffre de glace « Épique ou mieux » | **47,5 %** | **32,5 %** | **13,75 %** | **6,25 %** | `EconomyShop.IceChestEpicOdds = { Epic = 3 800, Legendary = 2 600, Mythic = 1 100, Divine = 500 }` (total 8 000 : pourcentages exacts) |
+| 2e cadeau : clé de glace « Légendaire ou mieux » | – | **61,9 %** | **26,19 %** | **11,9 %** | `EconomyShop.IceChestOdds` (inchangé, total 4 200 ; DEC-119 l'arrondit à 62 / 26 / 12 %) |
+
+- Aucun objet secret, aucune pitié ; les Limited de coffre aux chances de l'aurore (1 sur 6 000 chacun), comme le coffre « Légendaire ou mieux » de Noël (COFFRES_V7 §3.8). Chances par objet : `CHANCES_PAR_OBJET.md` §3.
+- **« Moins que le jour 2, mais fort »** (I3, I4) : Légendaire ou mieux 52,5 % au 1er cadeau contre 100 % au 2e ; valeur moyenne d'un doublon 195 éclats contre 317, et 161 pour un coffre de l'aurore ordinaire : le 1er cadeau vaut plus qu'un coffre de l'aurore, moins que la clé.
+- **Essai écarté** : chances du sommet à partir d'Épique (65 / 25 / 8 / 2 %). Le 1er cadeau aurait valu 128 éclats en moyenne, **moins** qu'un coffre de l'aurore ordinaire du 5e cadeau.
+- Config : `EconomyShop.FirstGiftIce = { "Epic", "Legendary" }` (plancher du coffre de glace du N-ième cadeau ouvert). Champs ajoutés par l'économie, **à brancher par le Lead** (`DailyGiftService`, `ChestRules.Odds` avec le plancher Épique, `LiveChecks` : la vérification actuelle de `IceChestOdds` exige « Légendaire ou mieux », il faut une règle « plancher Épique » pour `IceChestEpicOdds`).
+
+### 10.3 Règle « pas plus vite » (COFFRES_V7 §3.5) et compensation
+
+Joueur régulier, coffres gratuits seulement, 200 parties ; « moyenne » = semaine moyenne de fin de collection.
+
+| Variante | Médiane | Complètes en 1 an | Moyenne | Écart à la référence (moyenne) |
+|---|---|---|---|---|
+| Calendrier v7 (référence) | sem. 47 | 169/200 | 47,4 | – |
+| DEC-119, glace **en plus** du pin | sem. 46 | 176/200 | 46,8 | +0,6 sem. |
+| **DEC-119, glace à la place du pin (retenu)** | **sem. 47** | 182/200 | **46,6** | **+0,8 sem.** |
+| Retenu + clé au 14e cadeau | sem. 46 | 185/200 | 45,7 | +1,7 sem. (trop rapide) |
+| Retenu + clés aux 14e et 30e | sem. 46 | 186/200 | 45,8 | +1,6 sem. (trop rapide) |
+
+- **Compensation appliquée** : (1) les coffres de glace **remplacent** le pin du cycle des 1er et 2e cadeaux ; (2) la clé de glace du 14e cadeau (§4, 14 A) est **retirée**. L'avance reste sous 1 semaine (W1) ; avec la clé du 14e, elle dépasserait 1 semaine (W2).
+- Le bruit entre variantes est d'environ ±0,3 semaine (200 parties) : « en plus » et « à la place » ne se distinguent pas vraiment ; « à la place » est retenu parce qu'il donne 2 coffres de moins, à coup sûr, et un seul coffre par cadeau (plus clair à l'écran).
+- Le petit joueur (4 cadeaux par semaine) ne finit toujours pas en 2 ans : inchangé.
+
+### 10.4 Argent, Réveil, pack
+
+- **Argent** : 116,3 min de recette sur 30 cadeaux, contre 119,3 aujourd'hui (la Fête du 2e cadeau disparaît une fois) ; aucun palier sauté, pire palier raccourci 20,4 % (départ rapide, inchangé) (C3).
+- **Réveil** : le 2e cadeau ne donne aucun argent (0 % des plaques restantes).
+- **Pack « Pionnier »** (fenêtre de 24 h) : les 1er et 2e cadeaux donnent 20 € en tout, aucun ×2, aucune Fête (P4).
+
+### 10.5 Critères d'acceptation (DEC-119)
+
+- [ ] Profil neuf : le 1er cadeau ouvert donne 20 € (± 1 centime) et un coffre de glace Épique ou mieux, **pas** de coffre en pin ; le 2e donne la clé de glace, **ni** pin **ni** Fête.
+- [ ] 1 000 ouvertures forcées en Studio (graine fixe) du coffre de glace Épique+ : jamais sous Épique ; répartition 47,5 / 32,5 / 13,75 / 6,25 % ± 4 écarts-types ; les compteurs de pitié ne bougent pas.
+- [ ] Le 8e cadeau donne le jour 1 du cycle (3 min de recette, au moins 20 €), jamais un coffre de glace ; le 9e la Fête. Après une reconnexion ou un changement de serveur, aucun coffre de glace n'est redonné.
+- [ ] Le 14e cadeau ne donne rien de plus que le cycle.
+- [ ] Chances affichées avant l'ouverture des deux coffres de glace (bouton « Détails », CHANCES_PAR_OBJET).

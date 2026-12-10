@@ -78,6 +78,15 @@ export type EconomyShopConfig = {
 	-- Coffre de glace (clé de glace, variante B, DEC-097 point 22) : Légendaire ou mieux, chances relatives de l'aurore ;
 	-- ne touche aucune pitié, sans objet secret.
 	IceChestOdds: Chest.ChestOdds,
+	-- DEC-119 (CALENDRIER_CADEAUX §10) : coffre de glace « Épique ou mieux » du 1er cadeau. Même famille que la clé :
+	-- chances du coffre de l'aurore sans les raretés sous le plancher (total 8 000) ; mêmes règles que IceChestOdds
+	-- (aucune pitié, aucun objet secret). À brancher par le Lead (ChestRules.Odds, LiveChecks) : forme ajoutée par
+	-- l'économie, valeurs seulement.
+	IceChestEpicOdds: Chest.ChestOdds,
+	-- DEC-119 : plancher du coffre de glace donné par le N-ième cadeau OUVERT (index = N), une seule fois dans la vie du
+	-- profil (jamais dans le cycle des semaines suivantes) ; il REMPLACE le coffre du cycle de ce cadeau-là (pin) :
+	-- { "Epic", "Legendary" } = 1er cadeau : IceChestEpicOdds ; 2e cadeau : clé de glace (IceChestOdds).
+	FirstGiftIce: { CosmeticRarity },
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
 	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
 	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
@@ -159,11 +168,13 @@ end
 
 local EconomyShop: EconomyShopConfig = {
 	-- Valeurs DÉFINITIVES pour 7 raretés (re-simulées le 2026-12-09, economy_shop_v2_sim.py, contrôle K1 = cette Config).
-	-- Provisional reste à true : refonte de l'économie à l'étude chez le créateur (Studio Director, 2026-12-09 ; prix
-	-- définis en minutes de revenu dans §2.2, euros à recalculer si la courbe change). Avant de passer à false, le Lead
-	-- doit aussi : (1) condition « au moins 3 Fêtes en stock » pour QH06 / QH12 et QH02 en Difficile (Config/Quests,
-	-- §4.3) ; (2) mettre à jour tests/unit/LiveContracts.spec (il attend « Provisional » pour chaque système).
-	Provisional = true,
+	-- 2026-12-10 (DEC-118 : coffres au lancement ; DEC-119) : prix des coffres DÉFINITIFS (economy_chest_launch_sim.py,
+	-- section C ; docs/design/COFFRES_V7.md §21). Les euros ci-dessous sont ceux du palier 0 (EconomyRenown.Enabled =
+	-- false) ; avec la courbe B, prix = EconomyRenown.ShopMinutes × Tiers[palier].refStartCents (même ancrage que la
+	-- vitrine : pin 0,83, alpin 2,5, sommet 7,4, aurore 20 min). Prérequis (1) fait (Config/Quests v2 : PartyStock3, QH02
+	-- en Difficile). Prérequis (2), pour le Lead : tests/unit/LiveContracts.spec attend encore « Provisional » pour
+	-- Chests, Shop, Quests et Legends (test « drapeaux du lot G1 ») : à mettre à jour (Races reste provisoire).
+	Provisional = false,
 	ItemsPerRarity = table.freeze({
 		Common = 28, -- COFFRES_V7 §1.1 (DEC-100) : 115 objets de coffre ; v6 : 30/24/18/16/12/6
 		Rare = 18,
@@ -242,6 +253,9 @@ local EconomyShop: EconomyShopConfig = {
 		PerMinute = 6,
 	}),
 	IceChestOdds = table.freeze({ Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
+	-- DEC-119 (economy_daily_gifts_sim.py, contrôles I1 à I4 et W1) : 47,5 % / 32,5 % / 13,75 % / 6,25 %.
+	IceChestEpicOdds = table.freeze({ Epic = 3_800, Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
+	FirstGiftIce = table.freeze({ "Epic", "Legendary" } :: { CosmeticRarity }),
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({

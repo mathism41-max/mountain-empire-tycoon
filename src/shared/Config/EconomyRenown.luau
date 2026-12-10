@@ -1400,8 +1400,9 @@ local EconomyRenown = {
 	} :: { AfterChaletItem },
 	-- Coffres et vitrine (ECONOMIE_BOUTIQUE_V2 §2.2 et §3.1) : prix = minutes × Tiers[palier].refStartCents,
 	-- arrondi à 2 chiffres significatifs (le prix suit le palier du joueur : la collection reste un objectif).
+	-- Coffres : même ancrage que la vitrine (prix définitifs du 2026-12-10, economy_chest_launch_sim.py C1).
 	ShopMinutes = {
-		Chests = { Pine = 0.83, Alpine = 1.16, Summit = 2.12, Glow = 3.0 },
+		Chests = { Pine = 0.83, Alpine = 2.5, Summit = 7.4, Glow = 20 },
 		Showcase = { Common = 0.83, Rare = 4.13, Epic = 12.4, Legendary = 33, Mythic = 82.5 },
 	},
 	-- Boosts (DEC-093 point 3) : gagnés en jeu seulement (coffres, quêtes, piste gratuite du pass), le plus fort

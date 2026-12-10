@@ -1,7 +1,8 @@
 """Calendrier des cadeaux du jour (DEC-110) : valeur de chaque cadeau au moment où il tombe, effet sur la courbe B,
 sur le Réveil, sur le pack « Pionnier » et sur la collection des coffres.
 
-Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_CADEAUX.md.
+Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_CADEAUX.md (§10 : DEC-119, coffres de glace
+des 1er et 2e cadeaux, section 7, contrôles I1 à I4 et W1 à W3).
 Usage : py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v] [--rapide]
   -v        : détail jour par jour de chaque profil (30 cadeaux).
   --rapide  : collection sur 60 parties au lieu de 200 (essais ; le document cite la version à 200 parties).
@@ -51,7 +52,16 @@ FIRST_EVER_EUR = 20.0       # Daily.FirstEverDay1Cents
 PARTY_S, PARTY_MULT, PARTY_CAP_S = 180, 2, 1800     # Boosts.Party
 PACK_MONEY_MIN, PACK_X2_MIN = 20, 30                # COFFRES_V7 §17.1 (futur Config/Monetization, pas encore écrit)
 PACK_EXCLUSIVES = ("motoneige", "enseigne dorée")   # COFFRES_V7 §17.1 : jamais ailleurs
-ICE_ODDS = {"Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.IceChestOdds
+ICE_ODDS = {"Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.IceChestOdds (contrôle I1)
+# DEC-119 (2026-12-10) : 1er cadeau = coffre de glace « Épique ou mieux ». Même famille que la clé de glace : chances du
+# coffre de l'aurore SANS les raretés sous le plancher (3 800 / 2 600 / 1 100 / 500 sur 8 000 = 47,5 / 32,5 / 13,75 /
+# 6,25 %, pourcentages exacts). Essai écarté : sommet relatif (65 / 25 / 8 / 2 %), valeur moyenne SOUS celle d'un coffre
+# de l'aurore ordinaire (128 contre 161 éclats) : le 1er cadeau aurait valu moins que le 5e (contrôle I4).
+ICE_EPIC_ODDS = {"Epic": 3800, "Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.IceChestEpicOdds (I1)
+FIRST_GIFT_ICE = ["Epic", "Legendary"]  # EconomyShop.FirstGiftIce : plancher du coffre de glace du N-ième cadeau
+FIRST_GIFT_ICE_REPLACES_PINE = True  # le coffre de glace REMPLACE le pin du cycle de ce cadeau (contrôle W1)
+GLOW_ODDS = {"Rare": 2000, "Epic": 3800, "Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.Chests Glow
+DUP_SHARDS = {"Common": 5, "Rare": 25, "Epic": 60, "Legendary": 150, "Mythic": 400, "Divine": 1000}
 EMILE_CHAIR_S1_EUR = 200.0  # 1re section du télésiège d'Émile (GDD E5, v1.5) : piste « remontée offerte »
 
 # Profils : (nom, durée de la 1re session en min, durée des sessions suivantes en min).
@@ -67,8 +77,9 @@ PROFILES = [
 # ---------------------------------------------------------------------------------------------------------------------
 # 1. Calendriers
 # ---------------------------------------------------------------------------------------------------------------------
-def gift(m=0, floor=0.0, party=0, speed=0, decor=None, chest=None, extra=None, ice=0):
-    return dict(m=m, floor=floor, party=party, speed=speed, decor=decor, chest=chest, extra=extra, ice=ice)
+def gift(m=0, floor=0.0, party=0, speed=0, decor=None, chest=None, extra=None, ice=0, ice_epic=0):
+    return dict(m=m, floor=floor, party=party, speed=speed, decor=decor, chest=chest, extra=extra, ice=ice,
+                ice_epic=ice_epic)
 
 
 def current_from_config(cfg, chests):
@@ -84,6 +95,21 @@ def read_daily_chests():
     src = open(SHOP, encoding="utf-8").read()
     m = re.search(r"DailyChests\s*=\s*table\.freeze\(\{([^}]*)\}", src)
     return re.findall(r'"(\w+)"', m.group(1))
+
+
+def read_shop_odds(name):
+    """Table de chances `name = table.freeze({ Rareté = n, ... })` de Config/EconomyShop (lecture seule)."""
+    src = open(SHOP, encoding="utf-8").read()
+    m = re.search(name + r"\s*=\s*table\.freeze\(\{([^}]*)\}", src)
+    if m is None:
+        return None
+    return {k: int(v.replace("_", "")) for k, v in re.findall(r"(\w+)\s*=\s*([\d_]+)", m.group(1))}
+
+
+def read_first_gift_ice():
+    src = open(SHOP, encoding="utf-8").read()
+    m = re.search(r"FirstGiftIce\s*=\s*table\.freeze\(\{([^}]*)\}", src)
+    return re.findall(r'"(\w+)"', m.group(1)) if m else None
 
 
 # Coffres du calendrier v7 (COFFRES_V7 §13 : jour 5 en aurore), communs à tous les scénarios proposés.
@@ -162,6 +188,25 @@ def current_calendar(cur):
         if n == 1:
             g["m"], g["floor"] = 0, FIRST_EVER_EUR  # tout premier jour 1 : 20 € fixes
         out.append(g)
+    return out
+
+
+def decided_calendar(cur, replace_pine=FIRST_GIFT_ICE_REPLACES_PINE, milestones=()):
+    """DEC-119 : 1er cadeau = 20 € (fin de l'accueil) + coffre de glace Épique ou mieux ; 2e cadeau = clé de glace
+    (Légendaire ou mieux) SEULE (la Fête du cycle n'est pas donnée : fenêtre de 24 h du pack et Réveil) ; cadeaux 3 à 30
+    = cycle actuel de la Config (jours 3 à 7 non tranchés par le créateur). milestones : numéros de cadeau qui ajoutent
+    une clé de glace (14, 30 : propositions de CALENDRIER_CADEAUX §4, retirées par §10)."""
+    out = current_calendar(cur)
+    first = dict(out[0])
+    first.update(m=0, floor=FIRST_EVER_EUR, ice_epic=1, extra="coffre de glace de Steve (Épique ou mieux)")
+    second = gift(ice=1, extra="clé de glace de Steve (Légendaire ou mieux)", chest=CHESTS_V7[1])
+    if replace_pine:
+        first["chest"], second["chest"] = None, None
+    out[0], out[1] = first, second
+    for n in milestones:
+        g = dict(out[n - 1])
+        g["ice"] += 1
+        out[n - 1] = g
     return out
 
 
@@ -273,27 +318,38 @@ def reveil_check():
 # ---------------------------------------------------------------------------------------------------------------------
 # 4. Collection (coffres ajoutés par les propositions)
 # ---------------------------------------------------------------------------------------------------------------------
-def ice_draw(rng):
-    x = rng.randrange(sum(ICE_ODDS.values()))
-    for r, w in ICE_ODDS.items():
+def ice_draw(rng, odds=None):
+    odds = odds or ICE_ODDS
+    x = rng.randrange(sum(odds.values()))
+    for r, w in odds.items():
         if x < w:
             return r
         x -= w
     return "Divine"
 
 
-def run_collection(profile, seed, extra_ice):
-    """extra_ice : numéros de cadeau (1 = 1er cadeau ouvert) qui ajoutent une clé de glace."""
+def run_collection(profile, seed, extra_ice, epic_ice=(), replaced=()):
+    """extra_ice : numéros de cadeau (1 = 1er cadeau ouvert) qui ajoutent une clé de glace (Légendaire ou mieux) ;
+    epic_ice : numéros de cadeau qui ajoutent un coffre de glace Épique ou mieux (DEC-119) ; replaced : numéros de
+    cadeau dont le coffre du cycle (pin) est REMPLACÉ par le coffre de glace (il n'est pas ouvert)."""
     weeks = V6.WEEKS_BY[profile]
     per = 4 if profile == "little" else 7
     p = CV7.Player7(CV7.ITEMS_V7, seed)
     claim, done = 0, None
     for week in range(1, weeks + 1):
         chests, claim2 = CV7.weekly_free7(profile, week, claim, CV7.FREE_VARIANT_V7)
+        gnums = range((week - 1) * per + 1, week * per + 1)
+        chests = list(chests)
+        for gnum in gnums:
+            if gnum in replaced:
+                chests.remove(V6.GIFT_CYCLE[(gnum - 1) % 7])  # pin des 1er et 2e cadeaux
         for k in chests:
             p.open7(k, *CV7.luck_mults(False, 0))
-        for gnum in range((week - 1) * per + 1, week * per + 1):
-            for _ in range(extra_ice.count(gnum)):
+        for gnum in gnums:
+            for _ in range(list(epic_ice).count(gnum)):
+                p.receive(ice_draw(p.rng, ICE_EPIC_ODDS))
+                p.craft()
+            for _ in range(list(extra_ice).count(gnum)):
                 p.receive(ice_draw(p.rng))
                 p.craft()
         claim = claim2
@@ -302,9 +358,10 @@ def run_collection(profile, seed, extra_ice):
     return done if done is not None else 999
 
 
-def collection(profile, extra_ice):
-    done = sorted(run_collection(profile, 1_000 + i, extra_ice) for i in range(RUNS))
-    return done[len(done) // 2], sum(1 for d in done if d <= 52)
+def collection(profile, extra_ice, epic_ice=(), replaced=()):
+    """(médiane de la semaine de fin, parties complètes en 1 an, semaine de fin moyenne bornée à 104)."""
+    done = sorted(run_collection(profile, 1_000 + i, extra_ice, epic_ice, replaced) for i in range(RUNS))
+    return done[len(done) // 2], sum(1 for d in done if d <= 52), statistics.mean(min(d, 104) for d in done)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -330,6 +387,8 @@ def label(g):
         parts.append(f"décor {g['decor']}")
     if g.get("chest"):
         parts.append(f"coffre {g['chest']}")
+    if g.get("ice_epic"):
+        parts.append("coffre de glace Épique+")
     if g["ice"]:
         parts.append("clé de glace")
     if g["extra"]:
@@ -460,8 +519,77 @@ def main():
             print(f"  (info) {vname} : régulier {d:+d} sem. par rapport à la référence"
                   + ("  -> trop rapide (> 1 sem.)" if d > 1 else ""))
 
+    # 7. DEC-119 : coffres de glace des 1er et 2e cadeaux.
+    print(f"\n=== 7. DEC-119 : 1er cadeau = coffre de glace Épique ou mieux, 2e = clé de glace ({RUNS} parties) ===")
+    tot_e, tot_l = sum(ICE_EPIC_ODDS.values()), sum(ICE_ODDS.values())
+    print("  coffre de glace Épique+ : " + ", ".join(f"{r} {100 * w / tot_e:.1f} %" for r, w in ICE_EPIC_ODDS.items()))
+    print("  clé de glace (Légendaire+) : " + ", ".join(f"{r} {100 * w / tot_l:.2f} %" for r, w in ICE_ODDS.items()))
+    chk("I1 chances entières ; Épique+ ne tire que Épique à Divine, la clé que Légendaire à Divine ; pourcentages de "
+        "l'Épique+ exacts au centième (total affiché = 100 % sans arrondi)",
+        set(ICE_EPIC_ODDS) == {"Epic", "Legendary", "Mythic", "Divine"}
+        and set(ICE_ODDS) == {"Legendary", "Mythic", "Divine"}
+        and all((10_000 * w) % tot_e == 0 for w in ICE_EPIC_ODDS.values()))
+    chk("I2 même famille que la clé : chances du coffre de l'aurore sans les raretés sous le plancher (Épique+ et "
+        "Légendaire+)", all(ICE_EPIC_ODDS[r] == GLOW_ODDS[r] for r in ICE_EPIC_ODDS)
+        and all(ICE_ODDS[r] == GLOW_ODDS[r] for r in ICE_ODDS))
+    leg_e = sum(w for r, w in ICE_EPIC_ODDS.items() if r != "Epic") / tot_e
+    myth_e = (ICE_EPIC_ODDS["Mythic"] + ICE_EPIC_ODDS["Divine"]) / tot_e
+    myth_l = (ICE_ODDS["Mythic"] + ICE_ODDS["Divine"]) / tot_l
+    chk("I3 « moins que le jour 2, mais fort » : Légendaire+ au 1er cadeau entre 1/3 et 2/3 (clé : 100 %) ; "
+        "Mythique+ plus rare qu'avec la clé", 1 / 3 <= leg_e <= 2 / 3 and myth_l > myth_e,
+        f"Légendaire+ {100 * leg_e:.1f} % contre 100 % ; Mythique+ {100 * myth_e:.1f} % contre {100 * myth_l:.1f} %")
+    # Valeur moyenne en éclats d'un doublon (repère de « force », Divine = 1 000).
+    v1 = sum(DUP_SHARDS[r] * w for r, w in ICE_EPIC_ODDS.items()) / tot_e
+    v2 = sum(DUP_SHARDS[r] * w for r, w in ICE_ODDS.items()) / tot_l
+    vg = sum(DUP_SHARDS[r] * w for r, w in GLOW_ODDS.items()) / sum(GLOW_ODDS.values())
+    chk("I4 valeur moyenne (éclats d'un doublon) : coffre de l'aurore ordinaire < 1er cadeau < 2e cadeau",
+        vg < v1 < v2, f"{vg:.0f} < {v1:.0f} < {v2:.0f} éclats")
+
+    ref_l, ref_r = res["calendrier v7 (référence)"]["little"], res["calendrier v7 (référence)"]["regular"]
+    variants119 = {
+        "DEC-119, glace EN PLUS du pin": dict(extra_ice=[2], epic_ice=[1], replaced=()),
+        "DEC-119, glace À LA PLACE du pin (retenu)": dict(extra_ice=[2], epic_ice=[1], replaced=(1, 2)),
+        "DEC-119 retenu + clé au 14e cadeau": dict(extra_ice=[2, 14], epic_ice=[1], replaced=(1, 2)),
+        "DEC-119 retenu + clés aux 14e et 30e": dict(extra_ice=[2, 14, 30], epic_ice=[1], replaced=(1, 2)),
+    }
+    r119 = {}
+    print(f"  {'variante':<42} | régulier : médiane, complètes en 1 an, moyenne | petit joueur : complètes en 1 an")
+    print(f"  {'calendrier v7 (référence)':<42} | sem. {ref_r[0]:>3}, {ref_r[1]:>3}/{RUNS}, {ref_r[2]:5.1f} | "
+          f"{ref_l[1]:>3}/{RUNS}, moyenne {ref_l[2]:5.1f}")
+    for vname, kw in variants119.items():
+        r119[vname] = {prof: collection(prof, **kw) for prof in ("little", "regular")}
+        lt, rg = r119[vname]["little"], r119[vname]["regular"]
+        print(f"  {vname:<42} | sem. {rg[0]:>3}, {rg[1]:>3}/{RUNS}, {rg[2]:5.1f} | {lt[1]:>3}/{RUNS}, "
+              f"moyenne {lt[2]:5.1f}")
+    kept = r119["DEC-119, glace À LA PLACE du pin (retenu)"]["regular"]
+    chk("W1 DEC-119 retenu : régulier pas plus de 1 semaine plus tôt que la référence (médiane ET moyenne, "
+        "COFFRES_V7 §3.5)", ref_r[0] - kept[0] <= 1 and ref_r[2] - kept[2] <= 1.0,
+        f"médiane {ref_r[0] - kept[0]:+d} sem., moyenne {ref_r[2] - kept[2]:+.2f} sem.")
+    m14 = r119["DEC-119 retenu + clé au 14e cadeau"]["regular"]
+    chk("W2 la clé du 14e cadeau EN PLUS ferait finir le régulier plus d'une semaine plus tôt (moyenne) : elle est "
+        "retirée du calendrier (CALENDRIER_CADEAUX §10)", ref_r[2] - m14[2] > 1.0,
+        f"moyenne {ref_r[2] - m14[2]:+.2f} sem. contre {ref_r[2] - kept[2]:+.2f}")
+    chk("W3 le pin remplacé par la glace : décidé = 2 coffres en moins sur 30 cadeaux, aucun argent en plus",
+        FIRST_GIFT_ICE_REPLACES_PINE)
+    dec = decided_calendar(cur)
+    for n, _, _ in PROFILES:
+        _, tmin, _, skipped, worst, _ = run_profile(dec, *[(f, p) for nn, f, p in PROFILES if nn == n][0])
+        _, tmin0, _, _, _, _ = summary[("ACTUEL", n)]
+        chk(f"C3 {n} : DEC-119 sans palier sauté ni plus d'argent que l'actuel", skipped == 0 and worst <= 0.25
+            and tmin <= tmin0 + 1e-9, f"{tmin:.1f} min contre {tmin0:.1f} ; pire {100 * worst:.1f} % d'un palier")
+    d12 = sum(run_profile(dec, 30, 30)[0][k][6] for k in range(2))
+    chk("P4 DEC-119 : 1er et 2e cadeaux (fenêtre de 24 h du pack) = 20 € seulement, aucun ×2, aucune Fête",
+        d12 <= 3 and dec[0]["party"] == 0 and dec[1]["party"] == 0 and dec[1]["m"] == 0 and dec[1]["floor"] == 0,
+        f"{d12:.2f} min")
+
     # 6. Config <-> sim.
     print("\n=== 6. Config <-> sim ===")
+    chk("I1c Config EconomyShop.IceChestOdds = simulateur", read_shop_odds("IceChestOdds") == ICE_ODDS,
+        str(read_shop_odds("IceChestOdds")))
+    chk("I1d Config EconomyShop.IceChestEpicOdds = simulateur", read_shop_odds("IceChestEpicOdds") == ICE_EPIC_ODDS,
+        str(read_shop_odds("IceChestEpicOdds")))
+    chk("I1e Config EconomyShop.FirstGiftIce = simulateur", read_first_gift_ice() == FIRST_GIFT_ICE,
+        str(read_first_gift_ice()))
     party = cfg["Boosts"]["Party"]
     chk("Config Boosts.Party (x2, 180 s, 1 800 s par jour)", party["Multiplier"] == PARTY_MULT and
         party["DurationSeconds"] == PARTY_S and party["DailyCapSeconds"] == PARTY_CAP_S)
@@ -470,9 +598,8 @@ def main():
     # la sienne tant que le créateur n'a pas choisi le calendrier (CALENDRIER_CADEAUX).
     chk("Config Daily : 7 jours, jour 1 sans vitesse (DEC-110 A), vitesse au jour 4 (encore la version actuelle)",
         len(cur) == 7 and cur[1]["speed"] == 0 and cur[4]["speed"] > 0)
-    chk("Config EconomyShop.DailyChests lu (7 coffres)", len(shop_chests) == 7, ", ".join(shop_chests))
-    print(f"  écart signalé : DailyChests jour 5 = {shop_chests[4]} dans la Config, Glow dans COFFRES_V7 §13 "
-          "(report du Lead attendu)")
+    chk("Config EconomyShop.DailyChests = calendrier v7 (COFFRES_V7 §13 : jours 5 et 7 en aurore)",
+        shop_chests == CHESTS_V7, ", ".join(shop_chests))
 
     ok = all(results)
     print(f"\n{sum(results)}/{len(results)} contrôles OK")

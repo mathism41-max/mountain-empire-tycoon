@@ -1,6 +1,6 @@
 # Coffres v7 : liste des objets, chances, aurore, potions, radio, pourboire, passes et ordre figé
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse et Lina (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) » ; Limited de coffre, ciel étoilé, Noël (§3.7, §4.1, §3.8) : `tools/validation/economy_limited_sim.py` → « TOUS LES CONTRÔLES PASSENT (10/10) » ; pack « Pionnier », radio en progression, budget des multiplicateurs, hors ligne, m3 et m4 (§17 à §20) : `tools/validation/economy_robux_shop_sim.py` → « TOUS LES CONTRÔLES PASSENT (25/25) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse), puis 17:43 (Lina), DEC-106 et ses réponses (17:48, 17:50, 18:10 UTC, correction de 18:18 UTC : Limited sans stock), DEC-107 (C radio en progression, J hors ligne, pack « Pionnier » de 18:26 UTC, précisions du Studio). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-10 (§21 prix définitifs des coffres, §22 portée des ×2) · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse et Lina (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) » ; Limited de coffre, ciel étoilé, Noël (§3.7, §4.1, §3.8) : `tools/validation/economy_limited_sim.py` → « TOUS LES CONTRÔLES PASSENT (10/10) » ; pack « Pionnier », radio en progression, budget des multiplicateurs, hors ligne, m3 et m4 (§17 à §20) : `tools/validation/economy_robux_shop_sim.py` → « TOUS LES CONTRÔLES PASSENT (25/25) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse), puis 17:43 (Lina), DEC-106 et ses réponses (17:48, 17:50, 18:10 UTC, correction de 18:18 UTC : Limited sans stock), DEC-107 (C radio en progression, J hors ligne, pack « Pionnier » de 18:26 UTC, précisions du Studio). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
 
 Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impacts de boule de neige ; visiteur touché ; 2e liste de 8 objets ; impacts inversés ; cadres de nom : choix final), DEC-101 (D11 et DEC-091 levées ; radio en coffre ; boutique Robux U6 ; coffres jamais en Robux), DEC-097 (échelle de prestige, voie B, liste v6), DEC-091 (Limited jamais en coffre). Remplace la liste v6 de `ECONOMIE_BOUTIQUE_V2.md` §17 pour la composition du catalogue ; toutes les autres règles de §2, §3 et §17 restent valables sauf mention contraire ici.
 
@@ -933,3 +933,61 @@ Le Lead la donne par défaut au **palier 2 « Station du village »** (`EconomyS
   - Sinon, un joueur qui ouvre son cadeau sous boost ×5, affiche et soir violet reçoit **×7,2**. Le cadeau deviendrait un calcul de moment, ce qui va contre « aucune attente artificielle ».
   - Mise en œuvre proposée : chaque recette « Customer » de la fenêtre est divisée par le facteur temporaire actif à son crédit (le serveur le connaît). On étend ainsi la règle « hors Fête » qui existe déjà.
   - Contrôle Q1. Test : cadeau ouvert sous boost ×5 et hors boost, même recette de base : même montant (± 1 centime).
+
+---
+
+## 21. Prix définitifs des 4 coffres achetés en € du jeu (2026-12-10, DEC-118)
+
+Simulateur : `tools/validation/economy_chest_launch_sim.py`, section C (contrôles C1 à C6, K1 à K8), exécuté localement le 2026-12-10 : « TOUS LES CONTRÔLES PASSENT (20/20) ». `EconomyShop.Provisional` passe à **false**.
+
+### 21.1 Ce qui clochait
+Les minutes de §2.2 d'ECONOMIE_BOUTIQUE_V2 (pin 0,83, alpin 1,16, sommet 2,12, aurore 3,0) étaient ancrées **chacune à sa mise en vente** sur l'ancienne courbe (606 €/min pour le pin, ≈ 4 000 €/min pour l'aurore). Avec la courbe B, le prix d'un coffre = minutes × **même** début de palier (`ShopMinutes × Tiers[p].refStartCents`, §15 d'ECONOMIE_BOUTIQUE_V2). Les ancrages différents disparaissaient donc, et le rapport valeur / prix (valeur de vitrine de l'objet tiré) devenait :
+
+| Coffre | Valeur (min de vitrine) | Valeur / prix, anciennes minutes | Valeur / prix, définitif |
+|---|---|---|---|
+| Pin | 1,67 | 2,01 | **2,01** |
+| Alpin | 4,89 | 4,22 | **1,96** |
+| Sommet | 13,75 | 6,49 | **1,86** |
+| Aurore | 35,59 | **11,86** | **1,78** |
+
+Avec les anciennes minutes, le coffre de l'aurore était 6 fois plus « rentable » que le pin, 10 aurores garantissaient un Mythique pour 30 min alors que la vitrine le vend 62 min, et les 20 min du pack « Pionnier » achetaient 6,7 coffres de l'aurore.
+
+### 21.2 Prix retenus
+
+| Coffre | Minutes (début du palier, même ancrage que la vitrine) | € sans la courbe B (palier 0, Config actuelle) | Courbe B, palier 2 · 4 · 7 · 10 | En minutes, du début à la fin d'un palier |
+|---|---|---|---|---|
+| Pin | **0,83** (inchangé) | **500 €** | 2 500 € · 170 000 € · 50 M€ · 15 Md€ | 0,83 → 0,1 à 0,4 |
+| Alpin | **2,5** (avant 1,16) | **1 500 €** | 7 500 € · 500 000 € · 150 M€ · 45 Md€ | 2,5 → 0,4 à 1,25 |
+| Sommet | **7,4** (avant 2,12) | **4 500 €** | 22 000 € · 1,5 M€ · 440 M€ · 130 Md€ | 7,4 → 1,1 à 3,7 |
+| Aurore | **20** (avant 3,0) | **12 000 €** | 60 000 € · 4 M€ · 1,2 Md€ · 360 Md€ | 20 → 3 à 10 |
+
+- **Rien ne change tant que la courbe B est éteinte** (`EconomyRenown.Enabled = false` aujourd'hui) : 0,83 / 2,5 / 7,4 / 20 min × 606 €/min redonnent exactement 500 / 1 500 / 4 500 / 12 000 € (contrôle C2). Seul `EconomyRenown.ShopMinutes.Chests` change (fichier régénéré par `economy_curve_b_sim.py --write`).
+- **Pitié jamais moins chère que la vitrine** (C4) : 10 alpins = 25 min pour un Épique+ (vitrine 12,4) ; 10 sommets = 74 min pour un Légendaire+ (offre 24,8) ; 10 aurores = 200 min pour un Mythique+ (offre 61,9).
+- **Pack « Pionnier »** (C6) : ses 20 min achètent 24 pins ou **1 coffre de l'aurore** au début d'un palier (avant : 6,7). Il ne devient pas un paquet de coffres.
+- **Rythme** : le pin reste l'achat d'impulsion (0,83 min, famille « libre ») ; l'aurore devient un grand achat (20 min au début du palier, 3 à 10 min à la fin). Les coffres **gratuits** portent la collection (cadeau du jour, quêtes) : la règle « tout en un an sans rien acheter » (§3.5) ne dépend pas de ces prix.
+- **Hypothèse à revoir** : « le très actif achète 63 coffres de l'aurore par semaine » (§3.5, §3.6) supposait 2 min par coffre. Avec la courbe B, il en achète plutôt une dizaine : sa collection finit plus tard que la semaine 3 (aucun risque pour la règle « pas plus vite »).
+- **Inchangés** : objets secrets « 1 sur N par ouverture » et Limited de coffre (validés par le créateur), vitrine, éclats, atelier.
+
+### 21.3 Pour le Lead
+- `EconomyShop.Chests[k].price` : inchangé (palier 0).
+- Avec la courbe B : prix = `sig2(EconomyRenown.ShopMinutes.Chests[k] × Tiers[palier].refStartCents)`, calculé par le serveur ; le client affiche le prix reçu.
+- `EconomyShop.Provisional = false` : mettre à jour `tests/unit/LiveContracts.spec` (test « drapeaux du lot G1 » : Chests, Shop, Quests et Legends ne sont plus provisoires ; Races l'est encore).
+- Avant tout achat de coffre en € : `PolicyService` (`ArePaidRandomItemsRestricted`), DEC-107 E.
+
+## 22. Portée des deux ×2 : quel argent compte double (2026-12-10)
+
+Simulateur : `economy_robux_shop_sim.py`, section X (X1 à X3) ; « TOUS LES CONTRÔLES PASSENT (28/28) ».
+
+| Argent | Pass ×2 (permanent) | ×2 du pack (30 min de jeu) |
+|---|---|---|
+| Ce que paient les clients (forfaits, guichet, café, location, hôtel, VIP du sommet) | ×2 | ×2 |
+| Primes en minutes de R_ref (quêtes de la semaine, visiteurs légendaires, courses, pourboires, Guide) | ×2 (R_ref compte le pass, §10 point 3) | ×1 |
+| Cadeau du jour (recette de base, hors temporaires, §20.4 m4) | ×2 | ×1 |
+| Hors ligne (recette de base avec les permanents, §19.1) | ×2 | ×1 |
+| Crédit du pack (20 min de recette de base) | ×1 (jamais 40 min, §17.1) | ×1 |
+| Montants fixes (20 € de Steve, planchers en €), remboursements | ×1 | ×1 |
+
+- **Règle** : le pass est un facteur permanent : tout ce qui se calcule sur la recette du joueur double avec lui. Le ×2 du pack est un temporaire du groupe Fête / boost gagné : comme eux, il ne multiplie que ce que paient les clients (DEC-093 §3). Jamais ×4 (P6).
+- **Texte d'interface proposé** (à valider par ui-ux ; remplace « Ton argent gagné compte double », un peu trop large pour les montants fixes) :
+  - pass ×2 : « Tes clients paient ×2, pour toujours » + « Primes, cadeaux et gains hors ligne aussi » (EN : "Your customers pay ×2, forever" + "Bonuses, daily gifts and offline earnings too") ;
+  - pack : « Clients ×2 pendant 30 min de jeu » au lieu de « Argent ×2 pendant 30 min » (EN : "Customers ×2 for 30 min of play").

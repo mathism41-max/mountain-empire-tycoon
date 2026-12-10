@@ -409,7 +409,8 @@ def main():
 
     # ---- 7. Coffres et vitrine (5 % « libre », hors simulation d'achats). ----
     print("=== 7. Coffres et vitrine (part « libre » de 5 % ; minutes de recette d'ARGENT §20) ===")
-    for k, mins in (("coffre Pin", 0.83), ("coffre Alpin", 1.16), ("coffre Sommet", 2.12), ("coffre de l'aurore", 3.0),
+    # Coffres : minutes définitives du 2026-12-10 (même ancrage que la vitrine, economy_chest_launch_sim.py C1).
+    for k, mins in (("coffre Pin", 0.83), ("coffre Alpin", 2.5), ("coffre Sommet", 7.4), ("coffre de l'aurore", 20),
                     ("vitrine Commun", 0.83), ("vitrine Rare", 4.13), ("vitrine Épique", 12.4),
                     ("vitrine Légendaire (-25 %)", 33 * 0.75)):
         print(f"  {k:<27} {mins:5.2f} min de recette ; tout le « libre » dessus : 1 toutes les {mins / B.LIBRE:4.0f} min")

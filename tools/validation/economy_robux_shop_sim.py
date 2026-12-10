@@ -102,6 +102,25 @@ VEILLEUR_PRICE_MIN = 3.0  # prix d'un niveau = 3 min de recette du central au d�
 
 PROFILES = (("prudent", 0.75), ("central", 1.0), ("rapide", 1.25))
 
+# --- Portée des deux x2 (2026-12-10, COFFRES_V7 §22) : quel argent compte double.
+# Source d'argent -> (pass x2 permanent, x2 du pack 30 min). Règles : le pass est un facteur PERMANENT, compté dans R_ref
+# (§10, point 3) : tout ce qui se calcule sur la recette du joueur double avec lui. Le x2 du pack est un TEMPORAIRE du
+# groupe Fête / boost gagné (§17.1, §18) : comme eux, il ne multiplie que ce que paient les clients (DEC-093 §3) ;
+# primes, cadeau du jour (m4) et hors ligne (§19.1) excluent tous les temporaires.
+X2_SCOPE = {
+    "Customer : forfaits, guichet, café, location, hôtel, VIP du sommet, pourboire non compris": (True, True),
+    "Primes en minutes de R_ref : quêtes de la semaine, visiteurs légendaires, courses, pourboires, Guide": (True, False),
+    "Cadeau du jour (minutes de recette de base, hors temporaires, m4)": (True, False),
+    "Hors ligne (recette de base avec les permanents, §19.1)": (True, False),
+    "Crédit du pack « Pack » (20 min de recette de base, jamais 40)": (False, False),
+    "Montants fixes en € : 20 € de Steve, planchers (500 € du pack, MinCents des cadeaux)": (False, False),
+    "Remboursements de démolition (prix payé)": (False, False),
+}
+X2_TEXT_FR = {"pass": ("Tes clients paient ×2, pour toujours", "Primes, cadeaux et gains hors ligne aussi"),
+              "pack": "Clients ×2 pendant 30 min de jeu"}
+X2_TEXT_EN = {"pass": ("Your customers pay ×2, forever", "Bonuses, daily gifts and offline earnings too"),
+              "pack": "Customers ×2 for 30 min of play"}
+
 
 def offline_max(tier):
     """Absence payée au plus (minutes), d'après ce que le joueur possède (palier = Veilleur et chalets achetés)."""
@@ -595,6 +614,30 @@ def main():
           "aucun temporaire) : ×1")
     check("Q1. m4 : le cadeau du jour ne dépend jamais d'un facteur temporaire (sinon jusqu'à ×7,2 en choisissant "
           "le moment)", claim_worst > 1)
+
+    # ================================================================================================================
+    # X. Portée des deux x2 (texte « Ton argent gagné compte double »)
+    # ================================================================================================================
+    print("\n=== X. Portée des deux ×2 : quel argent compte double (COFFRES_V7 §22) ===")
+    for src, (p, k) in X2_SCOPE.items():
+        print(f"  pass {'×2' if p else '×1'} · pack {'×2' if k else '×1'} : {src}")
+    pack_only_customer = [s for s, (_, k) in X2_SCOPE.items() if k]
+    check("X1. le ×2 du pack ne multiplie que la recette des clients, comme la Fête et les boosts gagnés (DEC-093 §3) ; "
+          "jamais une prime, le cadeau du jour, le hors ligne ni un crédit du pack",
+          len(pack_only_customer) == 1 and pack_only_customer[0].startswith("Customer")
+          and "pack_x2" in TEMP_GROUP)
+    check("X2. le pass ×2 est permanent et compté dans R_ref : primes en minutes, cadeau du jour et hors ligne doublent "
+          "avec lui ; les montants fixes et le crédit du pack jamais",
+          PERMANENT["pass_x2"] == 2.0 and all(p for s, (p, _) in X2_SCOPE.items() if not s.startswith(("Crédit",
+                                                                                                         "Montants",
+                                                                                                         "Rembours")))
+          and not any(p for s, (p, _) in X2_SCOPE.items() if s.startswith(("Crédit", "Montants", "Rembours"))))
+    check("X3. aucune source n'est multipliée par les deux ×2 à la fois hors recette client, et la recette client ne "
+          "reçoit jamais ×4 (P6 : propriétaire du pass -> 30 min de base en € au lieu du ×2 du pack)",
+          all(not (p and k) or s.startswith("Customer") for s, (p, k) in X2_SCOPE.items()))
+    print(f"  texte proposé (ui-ux) : pass « {X2_TEXT_FR['pass'][0]} » + « {X2_TEXT_FR['pass'][1]} » ; pack "
+          f"« {X2_TEXT_FR['pack']} » (EN : « {X2_TEXT_EN['pass'][0]} » / « {X2_TEXT_EN['pass'][1]} » ; "
+          f"« {X2_TEXT_EN['pack']} »)")
 
     print("\n=== Contrôles ===")
     ok = sum(1 for c in checks if c[0])
