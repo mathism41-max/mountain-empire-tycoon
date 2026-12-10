@@ -1,7 +1,11 @@
 --!strict
--- BootScreen : séquence au démarrage « comme dans les grands jeux » : avertissement « flashs lumineux » (1re partie), écran de chargement (titre, station la nuit qui défile doucement, piste de progression avec un petit skieur, astuces, secrets et annonces « Bientôt »), puis, pour un joueur qui revient, sa station en direct avec son nom, ses étoiles, ses skieurs, le bandeau « Nouveautés » et le bouton « Jouer » qui pulse. Propriétaire : ui-ux.
+-- BootScreen : séquence au démarrage « comme dans les grands jeux » : avertissement « flashs lumineux » (1re partie), écran de chargement (titre, station la nuit qui défile doucement, piste de progression avec un petit skieur, conseils de jeu), puis, pour un joueur qui revient, sa station en direct avec son nom, ses étoiles, ses skieurs, le bandeau « Nouveautés » et le bouton « Jouer » qui pulse. Propriétaire : ui-ux.
 -- Spécification : docs/ui/DEMARRAGE.md (demande du créateur du 2026-12-10, DEC-122). Règles pures : UI/BootRules ;
 -- réglages et version : UI/BootConfig ; textes : Strings.Boot.
+-- Retouches du 2026-12-10 (Play du Studio Director, décision du créateur) : chargement = conseils de jeu seulement
+-- (annonces et secrets : page UI/NewsPage, ouverte par Triangle / N / clic sur le bandeau « NOUVEAU ») ; décor dessiné
+-- caché sous l'avertissement et effacé quand la vraie station est derrière (étoiles, aurore légère, neige seulement) ;
+-- tailles de texte de BootConfig.TextSizes, plafonds qui suivent l'échelle de l'écran (UI/TextCaps).
 --
 -- Déroulé :
 -- 1. Show(deps) (Controllers/BootController.Init, le plus tôt possible) : noir de départ ; musique de nuit douce.
@@ -53,8 +57,10 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local FeedbackSounds = require(script.Parent:WaitForChild("FeedbackSounds"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local NewsPage = require(script.Parent:WaitForChild("NewsPage"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local TextCaps = require(script.Parent:WaitForChild("TextCaps"))
 
 export type HandOffKind = "First" | "Return"
 export type Deps = {
@@ -73,6 +79,7 @@ type Chair = { frame: Frame, offset: number }
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local T = Strings.Boot
+local SIZES = BootConfig.TextSizes
 local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
 local make = Components.make
@@ -81,6 +88,7 @@ local ORDER_BACKDROP = 60
 local ORDER_CONTENT = 61
 local ORDER_VEIL = 63
 local ORDER_WARNING = 64
+local RETURN_TITLE_Y = 0.16 -- titre du jeu au retour : remonté au-dessus de la plaque de la station
 local TICK = 1 / 30 -- animations du décor et de la barre (écran de chargement seulement)
 local GATHER_SECONDS = 0.25 -- relevé de l'état du chargement
 local TRACK_SEGMENTS = 36
@@ -137,6 +145,12 @@ local cameraTween: Tween? = nil
 -- Interface (créée par build).
 local backdropGui: ScreenGui? = nil
 local art: Frame? = nil
+local scenery: Frame? = nil -- décor dessiné (montagnes, collines, sapins, chalets, télésiège, lune), dans `art`
+local auroraFrame: Frame? = nil
+local starFrames: { Frame } = {}
+local liveShown = false -- vraie station en direct derrière : le décor dessiné ne revient jamais
+local newsOpen = false -- page « Nouveautés » ouverte depuis le bandeau (le départ automatique attend)
+local capsCleanups: { () -> () } = {}
 local vignette: Frame? = nil
 local content: Components.ScaledScreen? = nil
 local veilGui: ScreenGui? = nil
@@ -169,6 +183,9 @@ local starsText: TextLabel
 local skiersText: TextLabel
 local newsRibbon: Frame
 local newsText: TextLabel
+local newsOpenButton: TextButton
+local newsBadge: RefonteKit.KeyBadge
+local subtitleLabel: TextLabel
 local playHolder: Frame
 local playButton: TextButton
 local playBadge: RefonteKit.KeyBadge
@@ -462,6 +479,17 @@ local function buildArt(parent: Instance): Frame
 		}),
 	}, root)
 	local still = calm()
+	-- Décor dessiné (lune, montagnes, collines, sapins, chalets, télésiège, ou l'image peinte de l'Art) dans son propre
+	-- cadre : caché sous l'avertissement (fond sombre simple) et effacé dès que la vraie station est en direct derrière
+	-- (retour du joueur, Play du 2026-12-10 : les losanges dessinés par-dessus la vraie station faisaient bon marché).
+	-- Restent alors : étoiles discrètes, aurore légère, neige qui tombe.
+	local view = make("Frame", {
+		Name = "Scenery",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, root) :: Frame
+	scenery = view
 	if BootConfig.BackdropImage ~= "" then
 		make("ImageLabel", {
 			Name = "Backdrop",
@@ -470,7 +498,7 @@ local function buildArt(parent: Instance): Frame
 			Image = BootConfig.BackdropImage,
 			ScaleType = Enum.ScaleType.Crop,
 			ZIndex = 2,
-		}, root)
+		}, view)
 	else
 		-- Aurore douce (aucun clignotement : dérive lente du dégradé).
 		local aurora = make("Frame", {
@@ -495,7 +523,8 @@ local function buildArt(parent: Instance): Frame
 		if not still then
 			loop(auroraGradient, 9, { Offset = Vector2.new(0, 0.12) })
 		end
-		-- Lune et halo.
+		auroraFrame = aurora
+		-- Lune et halo (décor : effacés avec les montagnes quand la vraie station est derrière).
 		local halo = make("Frame", {
 			Name = "MoonHalo",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -505,8 +534,8 @@ local function buildArt(parent: Instance): Frame
 			BackgroundColor3 = CREAM,
 			BackgroundTransparency = 0.9,
 			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, root)
+			ZIndex = 1,
+		}, view)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, halo)
 		local moon = make("Frame", {
 			Name = "Moon",
@@ -516,8 +545,8 @@ local function buildArt(parent: Instance): Frame
 			SizeConstraint = Enum.SizeConstraint.RelativeYY,
 			BackgroundColor3 = CREAM,
 			BorderSizePixel = 0,
-			ZIndex = 3,
-		}, root)
+			ZIndex = 2,
+		}, view)
 		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, moon)
 		-- Étoiles : scintillement LENT (2 à 4 s par aller), jamais un flash.
 		local seed = 7
@@ -536,6 +565,7 @@ local function buildArt(parent: Instance): Frame
 				BorderSizePixel = 0,
 				ZIndex = 2,
 			}, root) :: Frame
+			table.insert(starFrames, star)
 			if not still and i % 3 == 0 then
 				loop(star, 2 + rand() * 2, { BackgroundTransparency = 0.75 })
 			end
@@ -547,7 +577,7 @@ local function buildArt(parent: Instance): Frame
 			Position = UDim2.fromScale(-0.1, 0),
 			BackgroundTransparency = 1,
 			ZIndex = 3,
-		}, root) :: Frame
+		}, view) :: Frame
 		for _, peak in
 			{ { 0.08, 0.78, 0.62 }, { 0.3, 0.74, 0.74 }, { 0.52, 0.8, 0.58 }, { 0.72, 0.72, 0.8 }, { 0.93, 0.79, 0.6 } }
 		do
@@ -559,7 +589,7 @@ local function buildArt(parent: Instance): Frame
 			Position = UDim2.fromScale(-0.1, 0),
 			BackgroundTransparency = 1,
 			ZIndex = 4,
-		}, root) :: Frame
+		}, view) :: Frame
 		for _, peak in { { 0.0, 0.88, 0.62 }, { 0.22, 0.9, 0.52 }, { 0.62, 0.86, 0.66 }, { 0.88, 0.9, 0.5 } } do
 			mountain(near, peak[1], peak[2], peak[3], NEAR_ROCK, NEAR_SNOW, 4)
 		end
@@ -579,22 +609,22 @@ local function buildArt(parent: Instance): Frame
 				BackgroundColor3 = GROUND_TOP,
 				BorderSizePixel = 0,
 				ZIndex = if i == 1 then 5 else 10,
-			}, root)
+			}, view)
 			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, frame)
 			make("UIGradient", { Rotation = 90, Color = ColorSequence.new(GROUND_TOP, GROUND_LOW) }, frame)
 		end
 		-- Sapins et chalets sur la première colline, gare du télésiège sur la seconde.
 		local h1, h2 = hills[1], hills[2]
 		for i, x in { 0.02, 0.06, 0.1, 0.37, 0.41, 0.45 } do
-			pine(root, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.012, 0.075 + (i % 3) * 0.015, 6)
+			pine(view, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.012, 0.075 + (i % 3) * 0.015, 6)
 		end
 		-- Chalets du front de neige (fenêtres chaudes, lumière fixe).
 		for _, x in { 0.16, 0.24, 0.31 } do
-			chalet(root, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.02, 0.06, 7)
+			chalet(view, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.02, 0.06, 7)
 		end
 		for i = 0, 5 do
 			local x = 0.72 + i * 0.05
-			pine(root, x, hillTop(x, h2.cx, h2.y0, h2.a, h2.b) + 0.012, 0.06 + (i % 2) * 0.02, 11)
+			pine(view, x, hillTop(x, h2.cx, h2.y0, h2.a, h2.b) + 0.012, 0.06 + (i % 2) * 0.02, 11)
 		end
 		-- Télésiège : câble et sièges qui montent.
 		cableFrom = Vector2.new(0.64, hillTop(0.64, h2.cx, h2.y0, h2.a, h2.b) - 0.04)
@@ -609,7 +639,7 @@ local function buildArt(parent: Instance): Frame
 			BackgroundColor3 = Color3.fromHex("0E1530"),
 			BorderSizePixel = 0,
 			ZIndex = 12,
-		}, root) :: Frame
+		}, view) :: Frame
 		-- Longueur et angle en pixels : recalculés à chaque taille d'écran.
 		local function fitCable()
 			local size = root.AbsoluteSize
@@ -626,7 +656,7 @@ local function buildArt(parent: Instance): Frame
 				Size = UDim2.fromOffset(10, 14),
 				BackgroundTransparency = 1,
 				ZIndex = 13,
-			}, root) :: Frame
+			}, view) :: Frame
 			make("Frame", {
 				Name = "Hanger",
 				AnchorPoint = Vector2.new(0.5, 0),
@@ -657,7 +687,7 @@ local function buildArt(parent: Instance): Frame
 			BackgroundColor3 = CHALET,
 			BorderSizePixel = 0,
 			ZIndex = 12,
-		}, root)
+		}, view)
 		make("Frame", {
 			Name = "Lamp",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -783,7 +813,7 @@ local function buildTitle(root: Frame)
 		ZIndex = 6,
 	}, 66)
 	outline(title, 3)
-	local subtitle = label(titleGroup, {
+	subtitleLabel = label(titleGroup, {
 		Name = "Subtitle",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 142),
@@ -794,7 +824,7 @@ local function buildTitle(root: Frame)
 		Text = T.Subtitle,
 		ZIndex = 6,
 	}, 32)
-	outline(subtitle, 2)
+	outline(subtitleLabel, 2)
 end
 
 local function kindStyle(kind: string): (Color3, Color3)
@@ -1028,11 +1058,14 @@ local function buildReturn(root: Frame)
 		Visible = false,
 		ZIndex = 5,
 	}, root) :: Frame
+	-- Plaque de la station (Play du 2026-12-10 : « Bon retour ! » et le nom étaient minuscules à 3 m). Tailles en
+	-- pixels de référence 1280 × 720, multipliées par l'échelle de l'écran (UIScale + TextCaps) : × 1,5 sur une télé
+	-- 1080p, soit « Bon retour ! » 60 px, nom jusqu'à 78 px, étoiles et skieurs 39 px (règle ≥ 26 px de game-ui-design).
 	local plate = make("Frame", {
 		Name = "Station",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.55),
-		Size = UDim2.fromOffset(600, 156),
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromOffset(720, 226),
 		ZIndex = 6,
 	}, returnGroup) :: Frame
 	CarnetKit.Leather(plate, 12)
@@ -1041,57 +1074,58 @@ local function buildReturn(root: Frame)
 		Name = "Welcome",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.new(0.8, 0, 0, 26),
+		Size = UDim2.new(0.86, 0, 0, 52),
 		FontFace = F.Hand,
 		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.Return.Welcome,
 		ZIndex = 8,
-	}, 22)
+	}, SIZES.Welcome)
 	stationName = label(plate, {
 		Name = "Name",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 36),
-		Size = UDim2.new(0.9, 0, 0, 44),
+		Position = UDim2.new(0.5, 0, 0, 62),
+		Size = UDim2.new(0.92, 0, 0, 62),
 		FontFace = F.Hand,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 8,
-	}, 36)
+	}, SIZES.StationName)
 	starsGlyphs = label(plate, {
 		Name = "Stars",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(0.5, -8, 0, 84),
-		Size = UDim2.fromOffset(170, 32),
+		Position = UDim2.new(0.5, -10, 0, 132),
+		Size = UDim2.fromOffset(230, 40),
 		FontFace = F.BodyBold,
 		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 8,
-	}, 30)
+	}, SIZES.Stars)
 	starsText = label(plate, {
 		Name = "StarsText",
-		Position = UDim2.new(0.5, 8, 0, 88),
-		Size = UDim2.fromOffset(220, 26),
+		Position = UDim2.new(0.5, 10, 0, 136),
+		Size = UDim2.fromOffset(300, 34),
 		FontFace = F.Body,
 		TextColor3 = K.Stitch,
 		ZIndex = 8,
-	}, 20)
+	}, SIZES.ReturnLine)
 	skiersText = label(plate, {
 		Name = "Skiers",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 118),
-		Size = UDim2.new(0.9, 0, 0, 26),
+		Position = UDim2.new(0.5, 0, 0, 178),
+		Size = UDim2.new(0.9, 0, 0, 34),
 		FontFace = F.Body,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 8,
-	}, 20)
-	-- Bandeau « Nouveautés » d'une ligne.
+	}, SIZES.ReturnLine)
+	-- Bandeau « Nouveautés » (une ligne de la version, deux au plus) : Triangle / N / clic / toucher ouvre la page
+	-- « Nouveautés » (UI/NewsPage) ; le départ automatique attend qu'elle soit refermée.
 	newsRibbon = make("Frame", {
 		Name = "News",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.7),
-		Size = UDim2.fromOffset(780, 46),
+		Position = UDim2.fromScale(0.5, 0.705),
+		Size = UDim2.fromOffset(980, 60),
 		Visible = false,
 		ZIndex = 6,
 	}, returnGroup) :: Frame
@@ -1099,8 +1133,8 @@ local function buildReturn(root: Frame)
 	local tag = make("Frame", {
 		Name = "Tag",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(118, 30),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(124, 34),
 		Rotation = -3,
 		BackgroundColor3 = K.ForestInk,
 		BorderSizePixel = 0,
@@ -1115,17 +1149,56 @@ local function buildReturn(root: Frame)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.NewsLabel,
 		ZIndex = 8,
-	}, 18)
+	}, 20)
 	newsText = label(newsRibbon, {
 		Name = "Text",
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 142, 0.5, 0),
-		Size = UDim2.new(1, -156, 0, 30),
+		Position = UDim2.new(0, 150, 0.5, 0),
+		Size = UDim2.new(1, -150 - 196, 1, -10),
 		FontFace = F.Body,
 		TextColor3 = K.Ink,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
 		ZIndex = 7,
-	}, 21)
+	}, SIZES.NewsLine)
+	-- « Tout voir » : touche Triangle (manette) ou N (clavier) ; tout le bandeau se clique ou se touche.
+	local seeAll = make("Frame", {
+		Name = "SeeAll",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(180, 40),
+		BackgroundColor3 = K.Leather,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, newsRibbon) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0, 8) }, seeAll)
+	make("UIStroke", { Color = K.LeatherDark, Thickness = 1.5 }, seeAll)
+	newsBadge = RefonteKit.KeyBadge(seeAll, Enum.KeyCode.ButtonY, "N", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 6, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		ZIndex = 9,
+	})
+	CarnetKit.DressKeyBadge(newsBadge)
+	label(seeAll, {
+		Name = "Text",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.new(1, -52, 0, 30),
+		FontFace = F.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Return.SeeAll,
+		ZIndex = 8,
+	}, 24)
+	newsOpenButton = make("TextButton", {
+		Name = "Open",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false, -- la manette passe par Triangle (la Croix reste « Jouer »)
+		ZIndex = 10,
+	}, newsRibbon) :: TextButton
 	-- « Jouer » : support qui pulse (un seul UIScale par objet : le bouton garde celui de la sélection).
 	playHolder = make("Frame", {
 		Name = "PlayHolder",
@@ -1186,7 +1259,7 @@ local function buildWarning(screen: Components.ScaledScreen)
 		Name = "Warning",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(780, 400),
+		Size = UDim2.fromOffset(820, 452),
 		Active = true,
 		ZIndex = 5,
 	}, root) :: Frame
@@ -1201,8 +1274,8 @@ local function buildWarning(screen: Components.ScaledScreen)
 	local badge = make("Frame", {
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 20),
-		Size = UDim2.fromOffset(60, 60),
+		Position = UDim2.new(0.5, 0, 0, 18),
+		Size = UDim2.fromOffset(56, 56),
 		BackgroundColor3 = K.Brass,
 		BorderSizePixel = 0,
 		ZIndex = 6,
@@ -1218,44 +1291,57 @@ local function buildWarning(screen: Components.ScaledScreen)
 		Text = "!",
 		ZIndex = 7,
 	}, 40)
-	label(card, {
+	-- Titre, texte et note en tailles FIXES (Play du 2026-12-10 : le titre ajusté à sa boîte sortait plus petit que le
+	-- texte). Titre 40, texte 24, note 20 (pixels de référence, × 1,5 sur une télé 1080p) : le titre reste le plus
+	-- grand texte de la carte (1,67 × le texte, ≥ 1,4 demandé) ; deux lignes possibles s'il ne tient pas sur une.
+	make("TextLabel", {
 		Name = "Title",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 88),
-		Size = UDim2.new(0.9, 0, 0, 42),
+		Position = UDim2.new(0.5, 0, 0, 80),
+		Size = UDim2.new(0.94, 0, 0, 96),
+		BackgroundTransparency = 1,
 		FontFace = F.Hand,
+		TextSize = SIZES.WarningTitle,
 		TextColor3 = K.Ink,
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		Text = T.Warning.Title,
 		ZIndex = 6,
-	}, 34)
-	label(card, {
+	}, card)
+	make("TextLabel", {
 		Name = "Body",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 136),
-		Size = UDim2.new(0.88, 0, 0, 92),
+		Position = UDim2.new(0.5, 0, 0, 178),
+		Size = UDim2.new(0.9, 0, 0, 104),
+		BackgroundTransparency = 1,
 		FontFace = F.Body,
+		TextSize = SIZES.WarningBody,
 		TextColor3 = K.Ink,
-		TextXAlignment = Enum.TextXAlignment.Center,
 		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		Text = T.Warning.Body,
 		ZIndex = 6,
-	}, 24)
-	label(card, {
+	}, card)
+	make("TextLabel", {
 		Name = "Note",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 232),
-		Size = UDim2.new(0.88, 0, 0, 26),
+		Position = UDim2.new(0.5, 0, 0, 286),
+		Size = UDim2.new(0.9, 0, 0, 28),
+		BackgroundTransparency = 1,
 		FontFace = F.Body,
+		TextSize = 20,
 		TextColor3 = K.InkSoft,
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.Warning.Note,
 		ZIndex = 6,
-	}, 19)
+	}, card)
 	warnReduce = RefonteKit.Button(card, T.Warning.Reduce, CarnetKit.ButtonColors.Secondary, {
 		Name = "Reduce",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(0.5, -14, 0, 280),
+		Position = UDim2.new(0.5, -14, 0, 330),
 		Size = UDim2.fromOffset(300, 62),
 		ZIndex = 7,
 	})
@@ -1263,7 +1349,7 @@ local function buildWarning(screen: Components.ScaledScreen)
 	warnContinue = RefonteKit.Button(card, T.Warning.Continue, CarnetKit.ButtonColors.Go, {
 		Name = "Continue",
 		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0.5, 14, 0, 280),
+		Position = UDim2.new(0.5, 14, 0, 330),
 		Size = UDim2.fromOffset(300, 62),
 		ZIndex = 7,
 	})
@@ -1405,6 +1491,9 @@ local function build()
 	warningScreen = warnScreen
 	buildWarning(warnScreen)
 	warnScreen.gui.Enabled = false
+	-- Plafonds de texte multipliés par l'échelle de l'écran (sinon figés en pixels écran : texte minuscule sur la télé).
+	table.insert(capsCleanups, TextCaps.Follow(screen.root, screen.scale))
+	table.insert(capsCleanups, TextCaps.Follow(warnScreen.root, warnScreen.scale))
 end
 
 -- ===== Astuces =====
@@ -1460,6 +1549,7 @@ local function refreshHint()
 	end
 	playBadge.set(d)
 	warnBadge.set(d)
+	newsBadge.set(d)
 end
 
 -- ===== Progression =====
@@ -1558,6 +1648,14 @@ local function placeStill()
 	end
 end
 
+-- Décor dessiné visible ou non (avertissement : fond sombre simple ; station en direct : jamais plus).
+local function showScenery(visible: boolean)
+	local view = scenery
+	if view then
+		view.Visible = visible and not liveShown
+	end
+end
+
 -- ===== Avertissement =====
 
 local function markSeen(id: string)
@@ -1643,6 +1741,7 @@ local function closeWarning()
 		phase = "Loading"
 		loadingShownAt = os.clock()
 	end
+	showScenery(true) -- le décor revient sous le voile qui s'éclaircit (aucune apparition sèche)
 	fadeVeil(0, 0.35)
 	revealTitle()
 	refreshHint()
@@ -1651,6 +1750,17 @@ end
 local function openWarning()
 	warned = true
 	warningOpenedAt = os.clock()
+	-- Fond sombre simple sous l'avertissement (ciel, étoiles, neige) : pas de montagnes dessinées derrière la carte.
+	-- Noir de départ : caché tout de suite ; chargement déjà visible (profil lent) : caché une fois le voile tombé.
+	if phase == "Dark" then
+		showScenery(false)
+	else
+		task.delay(0.25, function()
+			if phase == "Warning" then
+				showScenery(false)
+			end
+		end)
+	end
 	phase = "Warning"
 	fadeVeil(0.94, 0.25)
 	local screen = warningScreen
@@ -1686,6 +1796,17 @@ local function cleanup()
 		end)
 	end
 	table.clear(connections)
+	for _, stop in capsCleanups do
+		pcall(stop)
+	end
+	table.clear(capsCleanups)
+	-- Page « Nouveautés » ouverte depuis le bandeau : fermée avec l'écran (jamais orpheline).
+	if newsOpen then
+		newsOpen = false
+		if NewsPage.IsOpen() then
+			NewsPage.Close()
+		end
+	end
 	for _, t in liveTweens do
 		t:Cancel()
 	end
@@ -1705,6 +1826,8 @@ local function cleanup()
 		end
 	end
 	backdropGui, art, vignette, content, veilGui, veil, warningScreen = nil, nil, nil, nil, nil, nil, nil
+	scenery, auroraFrame = nil, nil
+	table.clear(starFrames)
 	table.clear(flakes)
 	table.clear(chairs)
 	table.clear(layers)
@@ -1798,7 +1921,9 @@ local function update(now: number, dt: number)
 			showTip(tipIndex + 1, true)
 		end
 	end
-	if phase == "Play" then
+	if phase == "Play" and newsOpen then
+		autoLabel.Visible = false -- page « Nouveautés » ouverte : le départ automatique attend (repart à sa fermeture)
+	elseif phase == "Play" then
 		local left = BootConfig.PlayAutoSeconds - (now - (playReadyAt - 0.35))
 		autoLabel.Visible = left <= 10 and left > 0
 		if autoLabel.Visible then
@@ -1817,7 +1942,9 @@ local function update(now: number, dt: number)
 end
 
 local function onAdvance()
-	if phase == "Warning" then
+	if newsOpen or NewsPage.OwnsInput() then
+		return -- page « Nouveautés » par-dessus (ou refermée à l'instant) : ses touches ne lancent pas la partie
+	elseif phase == "Warning" then
 		return -- les boutons de l'avertissement décident
 	elseif phase == "Play" then
 		if os.clock() >= playReadyAt then
@@ -1829,15 +1956,41 @@ local function onAdvance()
 	end
 end
 
+-- Bandeau « NOUVEAU » du retour : la page « Nouveautés » s'ouvre par-dessus (section « Nouveau ») ; le départ
+-- automatique attend ; à la fermeture, il repart de zéro et la sélection revient sur « Jouer ».
+local function openNews()
+	if phase ~= "Play" or newsOpen or not newsRibbon.Visible or NewsPage.OwnsInput() then
+		return
+	end
+	newsOpen = true
+	autoLabel.Visible = false
+	playSound("UiConfirm", 0.6)
+	NewsPage.Open({
+		section = "New",
+		getUiScalePreference = uiScale,
+		onClosed = function()
+			newsOpen = false
+			if phase == "Play" then
+				playReadyAt = os.clock() + 0.35 -- la pression qui ferme ne lance pas la partie
+				if device() == "Gamepad" then
+					GuiService.SelectedObject = playButton
+				end
+			end
+		end,
+	})
+end
+
 local function connectInput()
 	table.insert(
 		connections,
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-			if processed then
+			if processed or newsOpen then
 				return
 			end
 			local key = input.KeyCode
-			if key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter or key == Enum.KeyCode.Space then
+			if key == Enum.KeyCode.ButtonY or key == Enum.KeyCode.N then
+				openNews()
+			elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter or key == Enum.KeyCode.Space then
 				if phase == "Warning" then
 					closeWarning()
 				else
@@ -1853,6 +2006,7 @@ local function connectInput()
 		end)
 	)
 	table.insert(connections, catcher.Activated:Connect(onAdvance))
+	table.insert(connections, newsOpenButton.Activated:Connect(openNews))
 	table.insert(
 		connections,
 		warnContinue.Activated:Connect(function()
@@ -1887,7 +2041,7 @@ local function connectInput()
 	table.insert(
 		connections,
 		playButton.Activated:Connect(function()
-			if phase == "Play" and os.clock() >= playReadyAt then
+			if phase == "Play" and not newsOpen and os.clock() >= playReadyAt then
 				playPressed = true
 			end
 		end)
@@ -1939,6 +2093,7 @@ function BootScreen.Show(dependencies: Deps)
 	loadingShownAt = nil
 	skipRequested, warned, warningResolved, warningTouched, pendingReduce = false, false, false, false, false
 	newsShown, playPressed, handedOff = false, false, false
+	liveShown, newsOpen = false, false
 	playReadyAt = math.huge
 	progressShown, queueMax, lastGather = 0, 0, -math.huge
 	seen, loadState = nil, nil
@@ -2000,27 +2155,44 @@ local function stationShot(root: BasePart?)
 	end
 end
 
--- Fondu du décor dessiné vers le jeu (CanvasGroup seulement le temps du fondu, roblox-ui : sinon image floue).
+-- Passage à la station en direct (Play du 2026-12-10 : les montagnes dessinées par-dessus la vraie station faisaient
+-- bon marché). Le décor dessiné et le ciel s'effacent ; restent des étoiles discrètes, une aurore légère et la neige qui
+-- tombe, par-dessus la vraie station. Aucun CanvasGroup (texture plafonnée par la qualité : image floue, roblox-ui).
 local function revealLive(seconds: number)
-	local backdrop = backdropGui
 	local drawn = art
-	if backdrop == nil or drawn == nil then
+	if drawn == nil then
 		return
 	end
-	local group = make("CanvasGroup", {
-		Name = "Fade",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		GroupTransparency = 0,
-		ZIndex = 1,
-	}, backdrop) :: CanvasGroup
-	drawn.Parent = group
-	local t = tween(group, seconds, { GroupTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-	t.Completed:Connect(function()
-		group:Destroy()
-	end)
-	art = nil
-	table.clear(flakes)
+	liveShown = true
+	local style, direction = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+	local view = scenery
+	if view then
+		local last: Tween? = nil
+		for _, object in view:GetDescendants() do
+			if object:IsA("GuiObject") and object.BackgroundTransparency < 1 then
+				last = tween(object, seconds, { BackgroundTransparency = 1 }, style, direction)
+			end
+			if object:IsA("ImageLabel") then
+				last = tween(object, seconds, { ImageTransparency = 1 }, style, direction)
+			end
+		end
+		if last then
+			last.Completed:Connect(function()
+				view.Visible = false
+			end)
+		else
+			view.Visible = false
+		end
+	end
+	tween(drawn, seconds, { BackgroundTransparency = 1 }, style, direction) -- ciel de nuit
+	-- Étoiles discrètes (le scintillement s'arrête : le nouveau tween remplace la boucle), aurore légère.
+	for _, star in starFrames do
+		tween(star, seconds, { BackgroundTransparency = math.max(star.BackgroundTransparency, 0.72) }, style, direction)
+	end
+	local aurora = auroraFrame
+	if aurora then
+		tween(aurora, seconds, { BackgroundTransparency = 0.55 }, style, direction)
+	end
 	table.clear(chairs)
 	table.clear(layers)
 end
@@ -2131,6 +2303,13 @@ function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolea
 	hintRow.Visible = false
 	trackGroup.Visible = false
 	returnGroup.Visible = true
+	-- Titre du jeu remonté et sans sous-titre : la grande plaque de la station passe dessous sans le toucher.
+	subtitleLabel.Visible = false
+	if still then
+		titleGroup.Position = UDim2.fromScale(0.5, RETURN_TITLE_Y)
+	else
+		tween(titleGroup, 0.5, { Position = UDim2.fromScale(0.5, RETURN_TITLE_Y) })
+	end
 	if not still then
 		local holderScale = playHolder:FindFirstChild("Pulse") :: UIScale?
 		if holderScale then
@@ -2154,9 +2333,17 @@ function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolea
 	if device() == "Gamepad" then
 		GuiService.SelectedObject = playButton
 	end
-	waitUntil(function()
-		return playPressed
-	end, BootConfig.PlayAutoSeconds + 5)
+	-- Attente de « Jouer » : la page « Nouveautés » ouverte suspend le garde-fou (le départ automatique repart à sa
+	-- fermeture) ; sinon au plus PlayAutoSeconds + 5 s après le dernier départ du compte à rebours.
+	while not playPressed and phase == "Play" do
+		if not newsOpen and os.clock() > playReadyAt + BootConfig.PlayAutoSeconds + 5 then
+			break
+		end
+		task.wait(0.05)
+	end
+	if newsOpen then
+		NewsPage.Close() -- garde-fou (Release pendant la lecture) : jamais de page orpheline par-dessus le jeu
+	end
 	-- 4. « Jouer » : cloche de remontée, souffle qui monte, musique qui enfle puis laisse la place à celle du jeu.
 	phase = "Closing"
 	sendMarks()

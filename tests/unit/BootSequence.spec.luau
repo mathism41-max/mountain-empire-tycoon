@@ -1,5 +1,5 @@
 --!strict
--- BootSequence.spec : séquence au démarrage (docs/ui/DEMARRAGE.md, DEC-122) : UI/BootRules (avertissement, bandeau « Nouveautés », « déjà vu » envoyés, progression réelle jamais à 100 % avant la fin, barre qui ne recule pas, astuces filtrées et ordonnées, piste toujours en descente, résumé de la station, pluie de billets) ; UI/BootConfig (identifiants déclarés au serveur, durées) ; Strings.Boot (astuces lisibles à la télé, parité français / anglais, aucun secret de la bible §12). Propriétaire : ui-ux (relecture lead-luau-developer).
+-- BootSequence.spec : séquence au démarrage (docs/ui/DEMARRAGE.md, DEC-122) : UI/BootRules (avertissement, bandeau « Nouveautés », « déjà vu » envoyés, progression réelle jamais à 100 % avant la fin, barre qui ne recule pas, conseils de jeu seuls au chargement, filtrés et ordonnés, tailles de texte (titre ≥ 1,4 × texte, ≥ 26 px à 1080p), piste toujours en descente, résumé de la station, pluie de billets) ; UI/BootConfig (identifiants déclarés au serveur, durées) ; Strings.Boot (astuces lisibles à la télé, parité français / anglais, aucun secret de la bible §12). Propriétaire : ui-ux (relecture lead-luau-developer).
 -- Écrite le 2026-12-10, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 
@@ -202,38 +202,54 @@ return function(test: TestKit.TestFn)
 		True(Config.SafetySeconds >= 30, "garde-fou après le pire chargement normal")
 	end)
 
-	test("astuces : 20 à 30, textes courts, français et anglais, rien de la bible §12", function()
-		local count = 0
-		local kinds = { Tip = 0, Secret = 0, Teaser = 0 }
-		local seen: { [string]: boolean } = {}
-		for _, def in Config.Tips do
-			count += 1
-			True(seen[def.id] == nil, `identifiant unique {def.id}`)
-			seen[def.id] = true
-			True(kinds[def.kind] ~= nil, `famille connue {def.id}`)
-			kinds[def.kind] += 1
-			local fr = Strings.Boot.Tips[def.id]
-			local en = Strings.Boot.English.Tips[def.id]
-			True(typeof(fr) == "string" and fr ~= "", `texte français {def.id}`)
-			True(typeof(en) == "string" and en ~= "", `texte anglais {def.id}`)
-			if typeof(fr) == "string" then
-				True(length(fr) <= 90, `{def.id} : {length(fr)} caractères ≤ 90`)
-				local lower = string.lower(fr)
-				for _, banned in { "lueur", "grotte", "cristal", "robux", "décembre", "janvier" } do
-					True(string.find(lower, banned, 1, true) == nil, `{def.id} sans « {banned} »`)
+	-- Décision du créateur du 2026-12-10 : le chargement ne montre QUE les conseils de jeu ; annonces « Bientôt » et
+	-- secrets sont dans la page « Nouveautés » (tests/unit/NewsPage.spec).
+	test(
+		"chargement : conseils de jeu seulement, textes courts, français et anglais, rien de la bible §12",
+		function()
+			local count = 0
+			local seen: { [string]: boolean } = {}
+			for _, def in Config.Tips do
+				count += 1
+				True(seen[def.id] == nil, `identifiant unique {def.id}`)
+				seen[def.id] = true
+				Equal(def.kind, "Tip", `{def.id} : conseil de jeu (ni annonce ni secret au chargement)`)
+				local fr = Strings.Boot.Tips[def.id]
+				local en = Strings.Boot.English.Tips[def.id]
+				True(typeof(fr) == "string" and fr ~= "", `texte français {def.id}`)
+				True(typeof(en) == "string" and en ~= "", `texte anglais {def.id}`)
+				if typeof(fr) == "string" then
+					True(length(fr) <= 90, `{def.id} : {length(fr)} caractères ≤ 90`)
+					local lower = string.lower(fr)
+					for _, banned in { "lueur", "grotte", "cristal", "robux", "décembre", "janvier" } do
+						True(string.find(lower, banned, 1, true) == nil, `{def.id} sans « {banned} »`)
+					end
+				end
+				if typeof(en) == "string" then
+					True(length(en) <= 90, `{def.id} anglais : {length(en)} caractères ≤ 90`)
+				end
+				if def.requires ~= nil or def.untilOn ~= nil then
+					local flag = def.requires or def.untilOn
+					True(typeof(flag) == "string" and flag ~= "", `drapeau nommé {def.id}`)
 				end
 			end
-			if typeof(en) == "string" then
-				True(length(en) <= 90, `{def.id} anglais : {length(en)} caractères ≤ 90`)
-			end
-			if def.requires ~= nil or def.untilOn ~= nil then
-				local flag = def.requires or def.untilOn
-				True(typeof(flag) == "string" and flag ~= "", `drapeau nommé {def.id}`)
+			True(count >= 10 and count <= 20, `{count} conseils (10 à 20)`)
+			local ordered = R.OrderTips(R.SelectTips(Config.Tips, {}), 7)
+			for _, def in ordered do
+				Equal(def.kind, "Tip", "ordre du chargement : conseils seulement")
 			end
 		end
-		True(count >= 20 and count <= 30, `{count} astuces (20 à 30)`)
-		True(kinds.Tip >= 8 and kinds.Secret >= 3 and kinds.Teaser >= 3, "les trois familles présentes")
-		Equal(length(Strings.Boot.Kinds.Teaser) > 0, true)
+	)
+
+	test("tailles de texte : titre de l'avertissement le plus grand, carte de retour lisible à 3 m", function()
+		local sizes = Config.TextSizes
+		True(sizes.WarningTitle >= 1.4 * sizes.WarningBody, "titre ≥ 1,4 × texte de l'avertissement")
+		-- Référence 1280 × 720 : × 1,5 sur une télé 1080p ; game-ui-design : ≥ 26 px à 1080p sur console.
+		for _, key in { "WarningBody", "Welcome", "StationName", "Stars", "ReturnLine", "NewsLine" } do
+			True(sizes[key] * 1.5 >= 26, `{key} : {sizes[key] * 1.5} px à 1080p ≥ 26`)
+		end
+		True(sizes.Welcome >= 1.4 * sizes.ReturnLine, "« Bon retour ! » nettement plus grand que les lignes")
+		True(sizes.StationName >= sizes.Welcome, "nom de la station au moins aussi grand que « Bon retour ! »")
 	end)
 
 	test("astuces : filtre par drapeaux", function()

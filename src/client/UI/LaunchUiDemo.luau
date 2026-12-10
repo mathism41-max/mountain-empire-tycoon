@@ -20,6 +20,7 @@
 --   ...LaunchUiDemo).Boot()            -- séquence au démarrage d'un NOUVEAU joueur : avertissement, chargement, noir
 --   ...LaunchUiDemo).BootReturning()   -- joueur qui revient : chargement, carte de la station, « Nouveautés », « Jouer »
 --   ...LaunchUiDemo).BootNoWarning()   -- joueur qui revient et a déjà vu l'avertissement
+--   ...LaunchUiDemo).News()            -- page « Nouveautés » (section Nouveau) ; .NewsSoon(), .NewsSecrets()
 -- (Boot* : progression imitée, aucun « déjà vu » envoyé, aucun réglage changé, caméra non touchée.)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,6 +32,7 @@ local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local BootScreen = require(script.Parent:WaitForChild("BootScreen"))
 local DailyQuestsView = require(script.Parent:WaitForChild("DailyQuestsView"))
+local NewsPage = require(script.Parent:WaitForChild("NewsPage"))
 local PackCelebration = require(script.Parent:WaitForChild("PackCelebration"))
 local RobuxShopView = require(script.Parent:WaitForChild("RobuxShopView"))
 
@@ -356,6 +358,7 @@ function LaunchUiDemo.HideAll()
 	PackCelebration.Stop()
 	ChestOddsView.Close()
 	ChestPicker.Close()
+	NewsPage.Close()
 	task.spawn(BootScreen.Release)
 end
 
@@ -371,6 +374,20 @@ end
 
 function LaunchUiDemo.BootNoWarning()
 	task.spawn(BootScreen.Preview, "Return", false)
+end
+
+-- ===== Page « Nouveautés » (docs/ui/DEMARRAGE.md §8) =====
+
+function LaunchUiDemo.News()
+	NewsPage.Open({ section = "New" })
+end
+
+function LaunchUiDemo.NewsSoon()
+	NewsPage.Open({ section = "Soon" })
+end
+
+function LaunchUiDemo.NewsSecrets()
+	NewsPage.Open({ section = "Secrets" })
 end
 
 return LaunchUiDemo

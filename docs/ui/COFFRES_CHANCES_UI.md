@@ -99,3 +99,6 @@ Points communs : **aucun flash blanc** dans la nouvelle version (l'éclair actue
 3. Filtre « objets que je n'ai pas » dans « Détails » (lot suivant, petit).
 4. Petite icône de l'objet sur chaque ligne quand les icônes de la collection seront envoyées (lot suivant).
 5. Historique des ouvertures accessible depuis « Détails » (Triangle) pour la confiance (lot suivant).
+
+## Ajout du 2026-12-10 (ui-ux)
+Refus « Unavailable » de `ChestOddsRequest` (coffres éteints côté serveur) : `UI/Refonte` le route vers `ChestOddsView.ServerOff()`, qui affiche « Les coffres arrivent bientôt. » (`Strings.Odds.Off`, anglais « Chests are coming soon. ») au lieu d'attendre le délai ; le repli par rareté n'est alors pas montré. Ton neutre de la fenêtre gardé (pas de « ! »). Statut : **généré**.

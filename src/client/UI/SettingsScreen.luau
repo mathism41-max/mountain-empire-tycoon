@@ -38,6 +38,8 @@
 --                                         -- fn() est appelée (lecture locale, CinematicController.ReplayOpening)
 -- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §1.4) : ligne d'action « Revoir la prise en main »
 --   (onglet Interface) : l'écran se ferme puis le carrousel UI/Onboarding s'ouvre (sans renvoyer le « déjà vu »).
+-- - Nouveautés (ui-ux, 2026-12-10, décision du créateur) : ligne d'action « Nouveautés » (onglet Interface) : la page
+--   UI/NewsPage s'ouvre par-dessus ; cet écran ignore ses touches tant qu'elle est ouverte et la ferme s'il se ferme.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -56,6 +58,7 @@ local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
+local NewsPage = require(script.Parent:WaitForChild("NewsPage"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -86,6 +89,7 @@ type RowSpec = {
 	visible: ((settings: Settings) -> boolean)?,
 	action: (() -> ())?, -- ligne d'action (2026-12-08) : Croix / clic lance l'action, les flèches ne font rien
 	actionText: string?, -- valeur affichée sur une ligne d'action (défaut : « Regarder »)
+	text: { label: string, help: string }?, -- 2026-12-10 : libellé et aide hors de Strings.Settings.Rows (Nouveautés)
 }
 type TabSpec = {
 	id: string, -- clé de Strings.Settings.Tabs
@@ -475,6 +479,17 @@ local function runReplayOnboarding()
 	end
 end
 
+-- « Nouveautés » : la page s'ouvre PAR-DESSUS les Paramètres (pile d'écrans) ; cet écran ignore ses touches tant
+-- qu'elle est ouverte (NewsPage.OwnsInput) ; à la fermeture, RefonteKit.Window rend la sélection à la ligne.
+local function runOpenNews()
+	NewsPage.Open({
+		section = "New",
+		getUiScalePreference = function(): number
+			return SettingsScreen.GetUiScalePreference()
+		end,
+	})
+end
+
 local function geekVisible(settings: Settings): boolean
 	return settings.geek ~= Enums.Geek.Off
 end
@@ -684,6 +699,17 @@ local TABS: { TabSpec } = {
 				end,
 				visible = function(_: Settings): boolean
 					return Onboarding.IsReady()
+				end,
+			},
+			{
+				-- 2026-12-10 (décision du créateur) : page « Nouveautés » (nouveau, bientôt, secrets), par-dessus cet
+				-- écran ; Rond la ferme et la sélection revient sur cette ligne.
+				id = "news",
+				kind = "choice",
+				text = Strings.News.SettingsRow,
+				actionText = Strings.News.SettingsAction,
+				action = function()
+					runOpenNews()
 				end,
 			},
 		},
@@ -959,8 +985,12 @@ end
 
 -- ===== Lignes =====
 
+local function rowText(spec: RowSpec): { label: string, help: string }
+	return spec.text or ROWS[spec.id] or { label = spec.id, help = "" }
+end
+
 local function rowLabel(spec: RowSpec): string
-	local text = (ROWS[spec.id] or { label = spec.id }).label
+	local text = rowText(spec).label
 	if spec.perDevice then
 		text ..= ` ({(S.Devices :: any)[device]})`
 	end
@@ -1221,7 +1251,7 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 
 	local help = textLabel(button, {
 		Name = "Help",
-		Text = (ROWS[spec.id] or { help = "" }).help,
+		Text = rowText(spec).help,
 		TextColor3 = C.Frost,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.None,
@@ -1560,8 +1590,8 @@ local function startRepeat(widget: RowWidget, delta: number, key: Enum.KeyCode)
 end
 
 local function onInputBegan(input: InputObject, processed: boolean?)
-	if not isOpen then
-		return
+	if not isOpen or NewsPage.OwnsInput() then
+		return -- page « Nouveautés » par-dessus : ses touches (Rond, L1 / R1) ne touchent pas cet écran
 	end
 	local key = input.KeyCode
 	if key == Enum.KeyCode.ButtonR1 then
@@ -2040,6 +2070,10 @@ function SettingsScreen.Close()
 		return
 	end
 	isOpen = false
+	-- Page « Nouveautés » ouverte d'ici : elle se ferme avec cet écran (jamais une page orpheline par-dessus le jeu).
+	if NewsPage.IsOpen() then
+		NewsPage.Close()
+	end
 	repeatToken += 1
 	heldKey = nil
 	resetArmedUntil = 0
