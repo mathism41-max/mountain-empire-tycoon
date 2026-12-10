@@ -1,0 +1,67 @@
+{
+ "name": "MET_Collection_RideSledTrain",
+ "triangles": 794,
+ "parts": {
+  "MET_Collection_RideSledTrain_Gold": 330,
+  "MET_Collection_RideSledTrain_LacquerRed": 36,
+  "MET_Collection_RideSledTrain_Light": 12,
+  "MET_Collection_RideSledTrain_Rope": 296,
+  "MET_Collection_RideSledTrain_WoodLight": 120
+ },
+ "size_studio": [
+  1.86,
+  2.71,
+  6.8
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   0.94,
+   0.876
+  ],
+  "Runner_FL": [
+   -0.78,
+   0.02,
+   -1.424
+  ],
+  "Runner_FR": [
+   0.78,
+   0.02,
+   -1.424
+  ],
+  "Runner_BL": [
+   -0.78,
+   0.02,
+   2.176
+  ],
+  "Runner_BR": [
+   0.78,
+   0.02,
+   2.176
+  ],
+  "Rope": [
+   0.0,
+   0.07,
+   -3.374
+  ],
+  "Trail": [
+   0.0,
+   0.07,
+   2.926
+  ],
+  "Hitch": [
+   0.0,
+   0.57,
+   3.206
+  ],
+  "Glint": [
+   0.0,
+   2.42,
+   -1.924
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-10"
+}

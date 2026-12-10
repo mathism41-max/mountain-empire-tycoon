@@ -1,0 +1,40 @@
+{
+ "name": "MET_Collection_GearGrapple",
+ "triangles": 680,
+ "parts": {
+  "MET_Collection_GearGrapple_Gold": 204,
+  "MET_Collection_GearGrapple_Hook_Gold": 228,
+  "MET_Collection_GearGrapple_Iron": 88,
+  "MET_Collection_GearGrapple_Rope": 136,
+  "MET_Collection_GearGrapple_WoodDark": 24
+ },
+ "size_studio": [
+  0.74,
+  1.23,
+  3.06
+ ],
+ "markers": {
+  "Grip": [
+   -0.052,
+   0.4,
+   0.91
+  ],
+  "Muzzle": [
+   -0.052,
+   0.86,
+   -0.8
+  ],
+  "HookPivot": [
+   -0.052,
+   0.86,
+   -0.8
+  ],
+  "Glint": [
+   -0.052,
+   0.86,
+   -1.42
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

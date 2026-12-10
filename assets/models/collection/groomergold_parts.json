@@ -1,0 +1,64 @@
+{
+ "name": "MET_Collection_GroomerGold",
+ "triangles": 962,
+ "parts": {
+  "MET_Collection_GroomerGold_Anchor": 8,
+  "MET_Collection_GroomerGold_Ember": 264,
+  "MET_Collection_GroomerGold_Gold": 606,
+  "MET_Collection_GroomerGold_GoldLight": 84
+ },
+ "size_studio": [
+  13.6,
+  11.55,
+  25.54
+ ],
+ "markers": {
+  "Beam_1": [
+   -2.2,
+   11.049,
+   -3.954
+  ],
+  "Beam_2": [
+   0.0,
+   11.049,
+   -3.954
+  ],
+  "Beam_3": [
+   2.2,
+   11.049,
+   -3.954
+  ],
+  "Passenger_1": [
+   -2.3,
+   5.036,
+   5.0
+  ],
+  "Passenger_2": [
+   0.0,
+   5.036,
+   5.6
+  ],
+  "Passenger_3": [
+   2.3,
+   4.821,
+   5.0
+  ],
+  "Ember_1": [
+   -2.2,
+   11.629,
+   -3.574
+  ],
+  "Ember_2": [
+   2.2,
+   11.629,
+   -3.574
+  ],
+  "Ember_3": [
+   0.0,
+   2.1,
+   -11.322
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
