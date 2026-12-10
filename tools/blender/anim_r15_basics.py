@@ -477,7 +477,7 @@ def clip_sit():
 
     def hands(s, t):
         # poignet au-dessus du milieu de la cuisse (point de la cuisse au repos, transporte par l'os de la cuisse)
-        return ((s * 0.62, 0.62, 1.55), (s * 2.4, -1.4, 1.6))
+        return ((s * 0.6, 0.74, 1.42), (s * 2.4, -1.4, 1.6))
 
     key_hand_targets(ht, ep, frames, t_of, hands, bone=lambda s: ("Left" if s < 0 else "Right") + "UpperLeg")
     A.make_cyclic([arm] + list(ht.values()) + list(ep.values()))
@@ -489,15 +489,15 @@ def clip_sit():
 def preview_sit(N, t_of):
     props = bpy.data.collections.new("Props")
     sc.collection.children.link(props)
-    seat = prop_box("BenchSeat", (3.6, 1.7, 0.3), (0.45, 0.30, 0.18, 1), props)
-    seat.location = Vector((0, 0.05, 1.35)) * U
+    seat = prop_box("BenchSeat", (3.6, 1.35, 0.3), (0.45, 0.30, 0.18, 1), props)
+    seat.location = Vector((0, -0.22, 1.35)) * U
     back = prop_box("BenchBack", (3.6, 0.25, 1.8), (0.45, 0.30, 0.18, 1), props)
-    back.location = Vector((0, -0.95, 2.4)) * U
+    back.location = Vector((0, -1.0, 2.4)) * U
     for x in (-1.6, 1.6):
-        leg = prop_box(f"BenchLeg{x}", (0.25, 1.4, 1.2), (0.2, 0.2, 0.22, 1), props)
-        leg.location = Vector((x, 0.05, 0.6)) * U
+        leg = prop_box(f"BenchLeg{x}", (0.25, 1.1, 1.2), (0.2, 0.2, 0.22, 1), props)
+        leg.location = Vector((x, -0.22, 0.6)) * U
     A.preview_stage(sc, floor_checker=False)
-    return None, 0.0, (-8.5, 8.0, 5.0), (0, 0.4, 2.3), (0, 20, 40, 60, 80, 100)
+    return None, 0.0, (-9.0, 11.0, 4.2), (0, 0.2, 2.6), (0, 20, 40, 60, 80, 100)
 
 
 # ================================================================================================= lancement
