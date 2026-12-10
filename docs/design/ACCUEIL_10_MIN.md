@@ -1,6 +1,6 @@
 # Les 10 premières minutes recalibrées (DEC-108)
 
-Propriétaire : game-economy-designer. Version 1.2, 2026-12-09 (v1.1 validée par DEC-110 ; v1.2 : valeurs posées dans la Config, §12).
+Propriétaire : game-economy-designer. Version 1.3, 2026-12-10 (v1.1 validée par DEC-110 ; v1.2 : valeurs posées dans la Config, §12 ; v1.3 : plus d'attente de plus de 15 s entre Welcome3 et Léa, §13).
 
 Références :
 - DEC-108 (`docs/Decisions.md`) ;
@@ -9,11 +9,13 @@ Références :
 - demande du créateur : seulement des achats qui apprennent une base.
 
 Outils :
-- simulation : `tools/validation/economy_onboarding_sim.py` (20 contrôles) ;
+- simulation : `tools/validation/economy_onboarding_sim.py` (24 contrôles depuis la v1.3) ;
 - contrôle de la Config : `tools/validation/economy_progression_check.py`. Il contrôle l'ordre v4 tant que la Config ne change pas, puis l'ordre DEC-108 dès que le Lead l'applique. Les deux cas ont été exécutés.
 
 Statut : **validé (DEC-110)** ; valeurs **posées dans la Config** le 2026-12-09 (§12), contrôlées par les simulateurs
 (exécuté localement). Les règles du §3.5 restent à coder par le Lead ; rien n'est vérifié en jeu.
+v1.3 (§13) posée dans la Config le 2026-12-10 (exécuté localement) : prix de Léa et des plaques inchangés ; Léa vers
+2:10 et réparation dès 6:15 au lieu des 2:30 et 6:38 cités dans DEC-110 (à confirmer par le Studio Director).
 
 ---
 
@@ -420,3 +422,53 @@ Posé par le game-economy-designer (valeurs seulement) :
 3. Les règles du §3.5 (plaques « Offert » à 0 € et remboursement nul, clients de l'ouverture, cadence de 2,5 s, joueur
    qui s'ajoute à Léa, patience après l'accueil, une seule apparence avant la fin) et le niveau affiché après 3:30
    (DEC-110 C).
+
+## 13. v1.3 : des clients plus serrés entre Welcome3 et Léa (2026-12-10)
+
+**Constat du Lead** (trajet simulé d'une partie neuve, avant le test PS5 du créateur) : après Welcome3 (20 €), le
+joueur économise environ 85 s au guichet pour Léa (30 €), avec cinq attentes de 14,5 à 17,4 s entre deux clients. Notre
+seuil de temps mort est 15 s. Cause : 3,5 arrivées par minute après Welcome3, donc un client toutes les 17 s.
+
+**Options comparées** (`economy_onboarding_sim.py`, mêmes hypothèses ; « fenêtre » = attentes entre deux
+récompenses de Welcome3 à Léa) :
+
+| Option | Fenêtre (s) | Léa | Réparation (1re plaque) | Carnet | Verdict |
+|---|---|---|---|---|---|
+| v1.2 (Config du 2026-12-09) | 20, 18, 17, 17 | 2:26 | 6:34 | 13:31 | constat confirmé |
+| (a) Léa 30 € -> 20 € | 20, 18, 17 | 2:09 | 6:03 | 13:01 | **écartée** : les attentes de 17 à 20 s restent (le rythme ne change pas), réparation avant 6:30 ; et Léa à 30 € vers 2:30 est validée par le créateur (DEC-110) |
+| (b) 2 clients envoyés à l'achat de Welcome3 | 7, 6, 7, 18, 17 | 2:09 | 5:58 | 12:55 | **écartée seule** : il reste deux attentes de 17-18 s, et 10 € de plus avancent la réparation de 36 s |
+| **(c) retenue** : 3 premiers panneaux +45 %, Welcome4 et 5 compensent, guichet 20 € | **16, 15, 13, 13** | **2:10** | **6:15** | **13:12** | un client toutes les 13,1 s ; station identique dès Welcome5 |
+
+**Valeurs posées** (`Config/EconomyProgression`) :
+
+| Valeur | v1.2 | v1.3 | Pourquoi |
+|---|---|---|---|
+| Ads `perStep` 1 à 3 (Welcome1, 2, 3) | 0,33 | **0,45** | 1,5 × 1,45³ = 4,57 arrivées/min après Welcome3 : un client toutes les 13,1 s (17,0 s avant) |
+| Transport `perStep[1]` (Welcome4) | 0,2592 | **0,1062** | 1,45³ × 1,1062² = 1,33³ × 1,2592² (écart 0,006 %) : dès Welcome5 (~3:40), mêmes arrivées qu'en v1.2 |
+| Partners `perStep[1]` (Welcome5) | 0,2592 | **0,1062** | idem |
+| Apparence v2 du guichet (`LOOK_TARGETS` Counter) | 10 € | **20 €** | absorbe les ~10 € de clients en plus entre Welcome3 et Welcome5 ; la 1re amélioration reste vers 2:45 (0,9 min de recette) |
+
+Produit des 10 panneaux : 11,810 contre 1,28¹⁰ = 11,806 (0,03 %) ; au carnet, la station est la même. Prix en minutes
+de recette (5 € par client) : Welcome3 20 € ≈ 1,3 min à 1:10 (3,2 clients/min) ; Léa 30 € ≈ 1,3 min à 2:10
+(4,6 clients/min) ; le guichet 20 € ≈ 0,9 min à 2:44.
+
+**Effets mesurés** (v1.2 -> v1.3) : Léa 2:26 -> 2:10 ; 7 achats à 3:00 (inchangé) ; 1re amélioration 2:54 -> 2:44 ;
+grande réparation 6:34 / 7:17 / 8:16 -> 6:15 / 6:53 / 7:57 ; carnet 13:31 -> 13:12 (référence v4 13:39, écart 27 s) ;
+aucun client perdu ; argent jamais entassé plus de 5 s. Aucun effet après le carnet (courbe B, coffres de DEC-120,
+StartKit, plaques suivantes : simulateurs passés, voir le rapport).
+
+**Contrôles ajoutés** : un client toutes les 14 s au plus après Welcome3 ; fenêtre Welcome3 -> Léa sans attente de plus
+de 15 s, sauf la 1re (bornée à 16 s : ces clients sont partis avant l'achat, 20 s de marche) ; 5 premiers panneaux =
+v1.2 à 0,01 % ; Config <-> simulation pour le prix du guichet. **Contrôle desserré, dit ici** : 1re plaque de la
+réparation « après 6:30 » -> « après 6:10 » (elle arrive 20 s plus tôt ; la gare reste avant 8:00). Le modèle tient aussi
+compte de l'apparition à 28 studs de la 1re plaque (Play du 2026-12-10 : 2 s de marche au lieu de 6).
+
+**Ce qui reste** (au-delà de la v1.3, à trancher par le Studio Director) :
+1. La 1re attente après Welcome3 (16 s) : un seul client équipé envoyé à l'achat de Welcome3 (8 s de marche, variante
+   réduite de l'option b du Lead, code à écrire) la ramène à 11 s, mais avance Léa à 1:57 et la réparation à 6:04 ; à
+   ne faire qu'avec une compensation (guichet 25 €).
+2. Avant Welcome3, de 0:42 à 1:07 (25 s, déjà présent en v1.2 : 26 s) : les 3 clients de l'ouverture sont passés et
+   le premier client « normal » n'est pas encore arrivé (1,5 arrivée/min au départ, 20 s de marche). Le joueur a 19 €
+   pour un Welcome3 à 20 €. Piste : un 4e client de l'ouverture à ~38 s de marche (`WelcomeRules.OpeningSkiers`, code du
+   Lead), avec une compensation de 5 € à simuler.
+3. Les secondes ci-dessus viennent d'un modèle déterministe à la seconde ; le vrai rythme se juge sur PS5.
