@@ -51,6 +51,19 @@ return function(test: TestKit.TestFn)
 		Equal(distinct, #CharacterRigs.Appearances, "une veste par apparence")
 	end)
 
+	-- Play du 2026-12-10 : Marcel (la lettre de l'ouverture) était en blocs ; vrai R15 à l'allure de notaire.
+	test("CharacterRigs : Marcel nommé, manteau marron, ni bonnet ni masque, hors de la foule", function()
+		local marcel = CharacterRigs.Named.Marcel
+		assert(marcel, "apparence nommée Marcel")
+		Equal(marcel.jacket:ToHex():lower(), "6b4528", "manteau marron")
+		Equal(#marcel.accessories, 0, "aucun accessoire (ni bonnet ni masque)")
+		True(marcel.height >= 0.9 and marcel.height <= 1.05, "hauteur dans les bornes")
+		True(marcel.width >= 0.7 and marcel.width <= 1, "largeur dans les bornes")
+		for _, look in CharacterRigs.Appearances do
+			True(look ~= marcel, "jamais tiré pour un visiteur")
+		end
+	end)
+
 	test("CharacterRigs : apparence stable par visiteur, bien répartie", function()
 		local count = #CharacterRigs.Appearances
 		local seen: { [number]: number } = {}

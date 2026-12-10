@@ -8,6 +8,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CinematicShots = require(ReplicatedStorage.Shared.Config.CinematicShots)
+local ImageGrade = require(ReplicatedStorage.Shared.Config.ImageGrade)
+local ImageGradeRules = require(ReplicatedStorage.Shared.Utilities.ImageGradeRules)
 local ShotRules = require(ReplicatedStorage.Shared.Utilities.ShotRules)
 local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local TestKit = require(script.Parent.TestKit)
@@ -602,6 +604,29 @@ return function(test: TestKit.TestFn)
 				#seq.shots >= 2 and math.abs(seq.shots[2].start - (stormEnd :: number)) < 1e-6,
 				`{id} : coupe au plan 2`
 			)
+		end
+	end)
+	-- Play du 2026-12-10 : plans larges de l'ouverture tout flous (mise au point fixe à 28 ± 22 studs). Mise au point
+	-- par image sur le point regardé (ImageGradeRules.CinematicFocus, appliquée par SequencePlayer).
+	test("Ouverture : plans larges sans flou, sujet net sur les plans serrés", function()
+		local built = ShotRules.Build(sequence("Opening"), stage())
+		local function focusAt(t: number): (ImageGradeRules.Focus, number)
+			local frame = ShotRules.Sample(built, t, false)
+			local distance = (frame.look - frame.position).Magnitude
+			return ImageGradeRules.CinematicFocus(distance), distance
+		end
+		-- 3 La Lueur, 4 La vallée au matin (« Aujourd'hui, la vallée t'attend »), 7a La vallée animée.
+		for _, t in { 7.0, 8.5, 9.5, 10.75, 18.25, 19.0 } do
+			local focus, distance = focusAt(t)
+			Equal(focus.far, 0, `plan large à {t} s ({math.floor(distance)} studs) : aucun flou lointain`)
+			Equal(focus.near, 0, `plan large à {t} s : aucun flou proche`)
+		end
+		-- 5 La lettre, 6a Construis : sujet dans la zone nette, flou léger seulement.
+		for _, t in { 12.0, 13.5, 14.5 } do
+			local focus, distance = focusAt(t)
+			True(distance < ImageGrade.DepthOfField.WideFrom, `plan serré à {t} s ({math.floor(distance)} studs)`)
+			True(math.abs(distance - focus.focus) <= focus.radius, `sujet net à {t} s`)
+			True(focus.far > 0 and focus.far <= 0.15, `flou lointain léger à {t} s`)
 		end
 	end)
 end

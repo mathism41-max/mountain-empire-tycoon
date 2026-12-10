@@ -42,6 +42,8 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local Strings = require(UI:WaitForChild("Strings"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
+local MarcelPose = require(script.Parent:WaitForChild("MarcelPose"))
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
 
 type SceneContext = SequencePlayer.SceneContext
@@ -360,6 +362,43 @@ local function inertParts(model: Instance)
 	end
 end
 
+-- Skieurs du montage (6b, 7a) : vrais personnages R15 des visiteurs (DEC-115, gabarits du serveur, skis aux pieds,
+-- clip Ski) ; repli : mannequin / modèle P9 de l'Art si les gabarits ne sont pas prêts.
+type Figure = { model: Instance, place: (ground: CFrame) -> (), r15: R15Rig.Rig? }
+
+local function skierFigure(index: number, style: Props.MannequinStyle): Figure
+	local count = if R15Rig.Ready() then R15Rig.Count() else 0
+	local rig = if count > 0 then R15Rig.New((index - 1) % count + 1) else nil
+	if rig then
+		local r15 = rig
+		return {
+			model = r15.holder,
+			place = function(ground: CFrame)
+				R15Rig.Place(r15, ground, true)
+			end,
+			r15 = r15,
+		}
+	end
+	local block = Props.Mannequin("Skier", style)
+	block.model.Parent = nil
+	return {
+		model = block.model,
+		place = function(ground: CFrame)
+			Props.Place(block, ground)
+		end,
+		r15 = nil,
+	}
+end
+
+-- Montre un skieur (dans le monde : ses pistes d'animation peuvent alors se charger).
+local function showFigure(figure: Figure, parent: Instance?)
+	figure.model.Parent = parent
+	local r15 = figure.r15
+	if r15 and parent then
+		R15Rig.Play(r15, "Ski", 1)
+	end
+end
+
 function OpeningScene.Build(ctx: SceneContext): Scene
 	local world = ctx.world
 	local seq = ctx.sequence
@@ -606,17 +645,28 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	end
 	local walkFrom = onGround(ctx, pointOf(meetCF, 0, 0, WALK_DISTANCE))
 	placeWalker(facing(walkFrom, meetCF.LookVector))
-	local marcel = Props.Mannequin("Marcel", {
-		skin = Props.Colors.SkinOld,
-		coat = Props.Colors.Brown,
-		pants = Props.Colors.Charcoal,
-		hat = Props.Colors.Charcoal,
-		moustache = true,
-	})
-	marcel.model.Parent = meetFolder
+	-- Marcel (Play du 2026-12-10 : « notaire en blocs ») : vrai personnage R15 (Config/CharacterRigs.Named.Marcel,
+	-- manteau marron, sans bonnet ni masque) ; repli : modèle P7 / mannequin si le gabarit n'est pas prêt.
 	local marcelPos = onGround(ctx, pointOf(meetCF, 1.2, 0, -5))
-	Props.Place(marcel, facing(marcelPos, feet - marcelPos))
-	local letter = Props.Letter(ctx.text("Letter"))
+	local marcelCF = facing(marcelPos, feet - marcelPos)
+	local marcelR15 = MarcelPose.New()
+	local marcel: Props.Rig? = nil
+	if marcelR15 then
+		marcelR15.rig.holder.Parent = meetFolder
+		R15Rig.Place(marcelR15.rig, marcelCF, false)
+	else
+		local block = Props.Mannequin("Marcel", {
+			skin = Props.Colors.SkinOld,
+			coat = Props.Colors.Brown,
+			pants = Props.Colors.Charcoal,
+			moustache = true,
+		})
+		block.model.Parent = meetFolder
+		Props.Place(block, marcelCF)
+		marcel = block
+	end
+	-- Lettre SANS texte (illisible à cette distance : « Sur la valeur… ») : lignes d'encre et sceau de la Lueur.
+	local letter = Props.Letter(nil)
 	letter.Parent = meetFolder
 	local letterCamera = pointOf(meetCF, 10, 4.5, 1.5)
 	-- Traces de pas dans la neige derrière la copie (apparaissent au fil de la marche).
@@ -651,8 +701,8 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local buildCF = subjects.Build
 	local cabinParts: { { part: BasePart, target: CFrame, delay: number } } = {}
 	local cabinDrop = 12
-	local skiers: { { rig: Props.Rig, from: Vector3, to: Vector3, shown: boolean } } = {}
-	local slopeSkiers: { { rig: Props.Rig, from: Vector3, to: Vector3, shown: boolean } } = {}
+	local skiers: { { rig: Figure, from: Vector3, to: Vector3, shown: boolean } } = {}
+	local slopeSkiers: { { rig: Figure, from: Vector3, to: Vector3, shown: boolean } } = {}
 	local coins: { { part: BasePart, from: Vector3, to: Vector3, delay: number } } = {}
 	local platePowder, plateEmitter = Props.Powder(buildCF * CFrame.new(0, 0.6, 0))
 	local cabinPowder, cabinEmitter = Props.Powder(CFrame.new(rentalCenter + up * 1))
@@ -686,26 +736,24 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 		end
 		-- 6b : trois skieurs glissent en travers jusque devant la cabane.
 		for index = 1, 3 do
-			local rig = Props.Mannequin("Skier", {
+			local rig = skierFigure(index, {
 				coat = if index == 2 then Props.Colors.Red else Props.Colors.Navy,
 				pants = Props.Colors.Charcoal,
 				hat = if index == 3 then Props.Colors.Red else Props.Colors.White,
 				skis = true,
 			})
-			rig.model.Parent = nil
 			local from = onGround(ctx, pointOf(rentalCF, 26 + 3 * index, 0, -10 - 2.5 * index))
 			local to = onGround(ctx, pointOf(rentalCF, -6 + 4 * index, 0, -8 - 2.5 * index))
 			table.insert(skiers, { rig = rig, from = from, to = to, shown = false })
 		end
 		-- 7a : quelques skieurs descendent la pente (vallée animée, vue de loin).
 		for index = 1, 4 do
-			local rig = Props.Mannequin("Skier", {
+			local rig = skierFigure(3 + index, {
 				coat = if index % 2 == 0 then Props.Colors.Red else Props.Colors.Navy,
 				pants = Props.Colors.Charcoal,
 				hat = Props.Colors.White,
 				skis = true,
 			})
-			rig.model.Parent = nil
 			local x = -35 + 14 * index
 			table.insert(slopeSkiers, {
 				rig = rig,
@@ -953,8 +1001,16 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			end
 			local u = ShotRules.PropProgress(slows, t, beat("LetterFrom"), beat("LetterTo"))
 			local arm = 15 + 65 * u
-			Props.PoseArm(marcel, "Right", arm)
-			local hand = Props.HandOf(marcel, "Right", arm)
+			local hand: Vector3
+			local block = marcel
+			if marcelR15 then
+				hand = MarcelPose.Pose(marcelR15, arm, t, feet + up * 4.5, ctx.reduced) -- regarde le visage
+			elseif block then
+				Props.PoseArm(block, "Right", arm)
+				hand = Props.HandOf(block, "Right", arm)
+			else
+				hand = marcelPos + up * 3
+			end
 			local height = 1.15 + 1.15 * u
 			letter.Size = Vector3.new(1.7, height, 0.05)
 			local toWalker = flat(feet - marcelPos)
@@ -997,10 +1053,10 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 				for _, entry in skiers do
 					if not entry.shown then
 						entry.shown = true
-						entry.rig.model.Parent = future
+						showFigure(entry.rig, future)
 					end
 					local p = onGround(ctx, entry.from:Lerp(entry.to, glide))
-					Props.Place(entry.rig, facing(p, entry.to - entry.from))
+					entry.rig.place(facing(p, entry.to - entry.from))
 				end
 				if t >= beat("SkiersTo") and once("SkierPowder") then
 					skierEmitter:Emit(30)
@@ -1032,10 +1088,10 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 				for _, entry in slopeSkiers do
 					if not entry.shown then
 						entry.shown = true
-						entry.rig.model.Parent = future
+						showFigure(entry.rig, future)
 					end
 					local p = onGround(ctx, entry.from:Lerp(entry.to, u))
-					Props.Place(entry.rig, facing(p, entry.to - entry.from))
+					entry.rig.place(facing(p, entry.to - entry.from))
 				end
 			end
 		elseif futureShown and t >= beat("FutureEnd") then

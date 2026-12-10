@@ -23,6 +23,9 @@
 --   il est marqué fait gratuitement (syncDonePads : à chaque publication, après chaque StepsChanged, et avant le
 --   contrôle d'un achat, qui répond alors « Owned »).
 --
+-- - Premier lancement (Play du 2026-12-10) : ValleyService.SetArrivalPlate(arrivalPlate) : tant que l'ouverture n'est
+--   pas vue, le personnage apparaît près de la plaque de chantier courante (Config/StartKit.ArrivalSpawnStuds).
+--
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
 --   PadService.CountServedByHand(player)          -- CounterService : client encaissé par le joueur
@@ -60,6 +63,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local CinematicRules = require(Shared.Utilities.CinematicRules)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
@@ -110,6 +114,7 @@ local PATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
 local PREVIEWATTR = ClientContract.PadPreviewAttributes
 local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (studs, plan local)
+local ARRIVAL_SEEN_ID = "Arrival" -- « déjà vu » de l'ouverture (CinematicShots.Opening.seenId, CinematicController)
 -- Achats en chaîne (vu en Play le 2026-12-07 : le bouton suivant apparaît sous les pieds) : un 2e achat accepté moins
 -- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
 local MIN_BUY_INTERVAL = 0.4
@@ -761,8 +766,30 @@ end
 
 function PadService.Init() end
 
+-- Premier lancement (Play du 2026-12-10 : 232 studs de neige vide jusqu'à la 1re plaque) : tant que l'ouverture n'est
+-- pas vue (« déjà vu » Arrival absent), ValleyService fait apparaître le personnage près de la plaque de chantier
+-- courante (Config/StartKit.ArrivalSpawnStuds). Lecture seule du profil.
+local function arrivalPlate(player: Player, _index: number): Vector2?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local data = profile.Data
+	local seen = data.cinematicsSeen
+	if typeof(seen) ~= "table" or CinematicRules.IsSeenValue(seen[ARRIVAL_SEEN_ID]) then
+		return nil
+	end
+	local work = (PadRules.Visible(data.onboarding) :: any).Work :: PadSpec?
+	if work == nil then
+		return nil
+	end
+	local place = placeOf(data, work)
+	return if place then PadPlaces.Studs(place) else nil
+end
+
 function PadService.Start()
 	Net.OnServerEvent(Network.Names.PadBuy, RefonteRequests.Validators.PadBuy, onPadBuy)
+	ValleyService.SetArrivalPlate(arrivalPlate)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publish(player)
 	end)

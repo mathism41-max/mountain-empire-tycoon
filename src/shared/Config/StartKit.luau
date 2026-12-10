@@ -49,6 +49,11 @@ return table.freeze({
 	GlanceHeight = 7,
 	GlanceAim = 3.5,
 	GlanceWindowSeconds = 4, -- coup d'œil seulement si le panneau est là dans ce délai après l'achat (sinon : rien)
+	-- Apparition du PREMIER lancement (Play du Studio Director, 2026-12-10 : 232 studs, 10 à 12 s de neige vide jusqu'à
+	-- la 1re plaque, invisible à l'écran) : tant que l'ouverture (« déjà vu » Arrival) n'est pas vue, le personnage
+	-- apparaît à ArrivalSpawnStuds studs de la plaque de chantier courante, du côté du point d'apparition habituel,
+	-- tourné vers elle (StartKitRules.ArrivalSpawnPoint ; ValleyService, PadService). Ensuite : Spawn habituel.
+	ArrivalSpawnStuds = 28, -- ≤ 60 studs demandés : 1,4 s de marche (20 studs/s), plaque bien visible
 	-- Secrets à moins de 60 studs du départ (§5).
 	Snowman = table.freeze({ from = "Spawn", x = -34, z = 16, yaw = 160 }) :: Place,
 	CalendarHeight = 4, -- studs au-dessus du sol, sur le flanc du guichet
