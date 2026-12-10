@@ -171,7 +171,12 @@ CarnetTheme.Sizes = table.freeze({
 	PlateHeight = 44, -- réputation, niveau
 	MoneyWidth = 320, -- avant : 212 × 44, chiffres 26 plafonnés à 26 px écran (trop petit à la télé)
 	MoneyHeight = 60,
-	MoneyText = 40,
+	-- Test PS5 du créateur (2026-12-10, « l'argent est l'info n° 1 ») : chiffres 40 -> 48 (72 px à 1080p), même plaque.
+	MoneyText = 48,
+	-- Cartouche des skieurs sous l'argent (« 125 SKIEURS », info n° 2) : 22 -> 32 de haut, texte 18 -> 26 (au niveau
+	-- des chiffres de la réputation ; le cartouche des autres plaques garde TabHeight).
+	MoneyTabHeight = 32,
+	MoneyTabText = 26,
 	ReputationWidth = 196,
 	LevelWidth = 140,
 	PlateGap = 12,
@@ -182,6 +187,9 @@ CarnetTheme.Sizes = table.freeze({
 	TabOverlap = 6, -- le cartouche passe sous le bas de la plaque
 	BarHeight = 6, -- petite barre qui se remplit (réputation, niveau)
 	Medallion = 64, -- diamètre d'un médaillon (colonne gauche, Paramètres sur console) ; Play du 2026-12-09 : 54 trop petit
+	-- Colonne gauche (Boutique, Construire, Carte, Ma station, Quêtes) : test PS5 du créateur (2026-12-10) : +12,5 %
+	-- (64 -> 72) ; elle rétrécit encore jusqu'à MedallionMin si l'écran est bas (CarnetRules.Column).
+	ColumnMedallion = 72,
 	MedallionMin = 48, -- écran bas (chat ouvert, fenêtre courte) : la colonne rétrécit jusqu'à ce diamètre
 	MedallionLabelWidth = 150,
 	MedallionLabelHeight = 22,

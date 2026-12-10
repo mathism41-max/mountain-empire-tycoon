@@ -201,14 +201,17 @@ function CarnetKit.Plate(
 	width: number,
 	iconKey: string?,
 	withBar: { fill: Color3, light: Color3 }?,
-	look: { height: number?, text: number? }?
+	look: { height: number?, text: number?, tabHeight: number?, tabText: number? }?
 ): Plate
 	local h = if look and look.height then look.height else Z.PlateHeight
 	local textSize = if look and look.text then look.text else CarnetTheme.TextSizes.Number
+	-- Cartouche plus grand pour l'argent (« 21 SKIEURS », info n° 2 du créateur, 2026-12-10).
+	local tabH = if look and look.tabHeight then look.tabHeight else Z.TabHeight
+	local tabTextSize = if look and look.tabText then look.tabText else CarnetTheme.TextSizes.Label
 	local frame = make("Frame", {
 		Name = name,
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(width, h + Z.TabHeight - Z.TabOverlap),
+		Size = UDim2.fromOffset(width, h + tabH - Z.TabOverlap),
 	}, parent) :: Frame
 	frame:SetAttribute(Components.BlocksPointer, true)
 	-- Cartouche de cuir sous la plaque (ZIndex plus bas : son haut passe sous la plaque).
@@ -216,7 +219,7 @@ function CarnetKit.Plate(
 		Name = "Tab",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.fromOffset(math.floor(width * 0.74), Z.TabHeight),
+		Size = UDim2.fromOffset(math.floor(width * 0.74), tabH),
 		ZIndex = 1,
 	}, frame) :: Frame
 	CarnetKit.Leather(tab, CarnetTheme.Corners.Tab)
@@ -229,7 +232,7 @@ function CarnetKit.Plate(
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextWrapped = false,
 		ZIndex = 1,
-	}, CarnetTheme.TextSizes.Label)
+	}, tabTextSize)
 	-- Plaque : cuir, papier en retrait de 4 px, coins de laiton.
 	local plate = make("Frame", {
 		Name = "Plate",

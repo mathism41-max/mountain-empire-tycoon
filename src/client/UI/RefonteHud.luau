@@ -1035,6 +1035,8 @@ local function build(playerGui: Instance)
 	moneyPlate = CarnetKit.Plate(croot, "Money", Z.MoneyWidth, "MoneyCoin", nil, {
 		height = Z.MoneyHeight,
 		text = Z.MoneyText,
+		tabHeight = Z.MoneyTabHeight, -- « 125 SKIEURS » plus gros (info n° 2, test PS5 du 2026-12-10)
+		tabText = Z.MoneyTabText,
 	})
 	repPlate =
 		CarnetKit.Plate(croot, "Reputation", Z.ReputationWidth, "Star", { fill = K.RepFill, light = K.RepFillLight })
@@ -1073,7 +1075,7 @@ local function build(playerGui: Instance)
 		Name = "Delta",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0.5, math.floor(Z.MoneyWidth * 0.74 / 2) + 6, 1, 0),
-		Size = UDim2.fromOffset(56, 24),
+		Size = UDim2.fromOffset(64, 30), -- 2026-12-10 : à la hauteur du cartouche des skieurs agrandi
 		BackgroundColor3 = K.Paper,
 		BackgroundTransparency = 0,
 		FontFace = CarnetTheme.Fonts.Numbers,
@@ -1081,7 +1083,7 @@ local function build(playerGui: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 3,
-	}, 20)
+	}, 24)
 	Components.corner(skiersDelta, 0.3)
 	Components.stroke(skiersDelta, K.Leather, 1.5, "Edge")
 
@@ -1374,6 +1376,7 @@ local function build(playerGui: Instance)
 		position = UDim2.new(0.5, 0, 0, toastTop),
 		maxWidth = TOAST_MAX_W,
 		zIndex = 5,
+		storyScale = 0.85, -- test PS5 du créateur (2026-12-10) : répliques (famille Story) 15 % plus petites
 	})
 	-- Un bandeau du haut apparaît ou disparaît pendant qu'un message est à l'écran : le message se replace dessous.
 	for _, chip in { board, nextChip, goalChip } do

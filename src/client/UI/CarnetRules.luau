@@ -135,6 +135,7 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 	-- Argent : centré sur l'écran, milieu aligné sur le médaillon de Paramètres (jamais au-dessus de MIN_TOP).
 	local minX = math.max(settings.x + settings.w, settingsLabel.x + settingsLabel.w) + 16
 	local tab = Z.TabHeight - Z.TabOverlap
+	local moneyTab = Z.MoneyTabHeight - Z.TabOverlap -- cartouche des skieurs, plus haut (2026-12-10)
 	local moneyTop = math.max(MIN_TOP, settings.y + (settings.h - Z.MoneyHeight) / 2)
 	local money = {
 		x = math.max(refW / 2 - Z.MoneyWidth / 2, minX),
@@ -152,11 +153,11 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 		-- 2e rangée sous l'argent (et son cartouche), alignée sur le bord droit de la zone sûre.
 		right = refW - Z.SafeX
 		x0 = math.max(right - rightW, minX)
-		top = moneyTop + Z.MoneyHeight + tab + Z.BandGap
+		top = moneyTop + Z.MoneyHeight + moneyTab + Z.BandGap
 	end
 	local level = { x = x0, y = top, w = Z.LevelWidth, h = Z.PlateHeight }
 	local reputation = { x = x0 + Z.LevelWidth + Z.PlateGap, y = top, w = Z.ReputationWidth, h = Z.PlateHeight }
-	local bottom = math.max(moneyTop + Z.MoneyHeight + tab, top + Z.PlateHeight + tab)
+	local bottom = math.max(moneyTop + Z.MoneyHeight + moneyTab, top + Z.PlateHeight + tab)
 	return {
 		mode = mode,
 		settings = settings,
@@ -210,11 +211,11 @@ end
 export type ColumnLayout = { tops: { [string]: number }, diameter: number, overflow: boolean }
 
 -- Colonne de médaillons visibles (clés dans l'ordre) à partir de `top`, pour une hauteur de référence `refHeight`.
--- Trop haute : l'écart se réduit (10 -> 4), puis le diamètre (64 -> 48) ; si elle ne tient toujours pas : overflow.
+-- Trop haute : l'écart se réduit (10 -> 4), puis le diamètre (72 -> 48) ; si elle ne tient toujours pas : overflow.
 function CarnetRules.Column(keys: { string }, top: number, refHeight: number): ColumnLayout
 	local tops: { [string]: number } = {}
 	local count = #keys
-	local d = Z.Medallion
+	local d = Z.ColumnMedallion
 	if count == 0 then
 		return { tops = tops, diameter = d, overflow = false }
 	end

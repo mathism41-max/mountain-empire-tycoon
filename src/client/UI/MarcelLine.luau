@@ -120,6 +120,7 @@ function MarcelLine.Init(deps: Deps)
 		position = UDim2.new(0.5, 0, 1, -LINE_BOTTOM),
 		maxWidth = LINE_MAX_W,
 		zIndex = 2,
+		scale = 0.85, -- test PS5 du créateur (2026-12-10) : répliques 15 % plus petites (texte 26 -> 22 px de référence)
 	})
 	card = view
 	Notices.SetVoiceView({

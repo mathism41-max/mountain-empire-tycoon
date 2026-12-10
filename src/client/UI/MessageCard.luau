@@ -58,6 +58,10 @@ export type Props = {
 	position: UDim2,
 	maxWidth: number?,
 	zIndex: number?,
+	-- Test PS5 du créateur (2026-12-10, « les dialogues prennent trop de place ») : échelle de la carte (1 par défaut)
+	-- et, si donnée, échelle des messages de la famille « Story » (répliques des personnages) sur une carte partagée.
+	scale: number?,
+	storyScale: number?,
 }
 
 export type Card = {
@@ -163,6 +167,19 @@ function MessageCard.new(parent: Instance, props: Props): Card
 	local maxWidth = math.max(MIN_W, props.maxWidth or MAX_W)
 	local zIndex = props.zIndex or 1
 	local basePosition = props.position
+	local baseScale = math.clamp(props.scale or 1, 0.5, 1.5)
+	local storyScale = if props.storyScale then math.clamp(props.storyScale, 0.5, 1.5) else nil
+	local currentScale = baseScale -- échelle du message à l'écran (EnterScale = currentScale × animation)
+	-- Une carte réduite ne passe jamais sous le plancher de lecture (Components.MinText px écran, téléphone) : l'échelle
+	-- de l'écran parent (UIScale de Components.scaledScreen) est relue à chaque message.
+	local function readable(wanted: number): number
+		if wanted >= 1 then
+			return wanted
+		end
+		local ui = parent:FindFirstChildOfClass("UIScale")
+		local k = if ui and ui.Scale > 0 then ui.Scale else 1
+		return math.max(wanted, math.min(1, Components.MinText / (TEXT_SIZE * k)))
+	end
 
 	local frame = make("Frame", {
 		Name = props.name or "MessageCard",
@@ -189,7 +206,7 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		ZIndex = zIndex + 1,
 	}, frame) :: Frame
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ribbon)
-	local scale = make("UIScale", { Name = "EnterScale", Scale = 1 }, frame) :: UIScale
+	local scale = make("UIScale", { Name = "EnterScale", Scale = baseScale }, frame) :: UIScale
 
 	local disc = make("Frame", {
 		Name = "IconDisc",
@@ -291,11 +308,11 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		if mode == "Enter" then
 			setAlpha(t)
 			offsetPosition(if reduced then 0 else -ENTER_DROP * (1 - t))
-			scale.Scale = if reduced then 1 else 0.96 + 0.04 * t
+			scale.Scale = currentScale * (if reduced then 1 else 0.96 + 0.04 * t)
 		elseif mode == "Exit" then
 			setAlpha(1 - t)
 			offsetPosition(if reduced then 0 else -EXIT_RISE * t)
-			scale.Scale = 1
+			scale.Scale = currentScale
 		end
 	end
 	driver.Changed:Connect(render)
@@ -414,8 +431,13 @@ function MessageCard.new(parent: Instance, props: Props): Card
 			end
 			seq += 1
 			local mine = seq
+			local wanted = readable(if storyScale ~= nil and info.kind == "Story" then storyScale else baseScale)
 			if shown and mode ~= "Exit" then
 				-- Remplacement sur place (réponse immédiate, doublon fusionné) : nouveau contenu, petit pop.
+				currentScale = wanted
+				if tween == nil then
+					scale.Scale = wanted
+				end
 				if layout(info, mine) then
 					if tween == nil then
 						mode = "Enter"
@@ -430,10 +452,12 @@ function MessageCard.new(parent: Instance, props: Props): Card
 			if mode == "Exit" and wait > 0 then
 				task.delay(wait, function()
 					if mine == seq then
+						currentScale = wanted
 						enter(info, mine)
 					end
 				end)
 			else
+				currentScale = wanted
 				enter(info, mine)
 			end
 		end,
