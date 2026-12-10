@@ -383,6 +383,15 @@ function EquipBar.IsVisible(): boolean
 	return shown
 end
 
+-- Cadre de la barre quand elle est à l'écran, sinon nil (lecture seule : obstacle des sous-titres et de l'invite
+-- flottante, docs/ui/SOUS_TITRES_ET_INVITES.md).
+function EquipBar.Gui(): GuiObject?
+	if not shown or screen == nil then
+		return nil
+	end
+	return holder
+end
+
 -- Petit rebond de la place `index` (choix d'un objet) ; rien si « Réduire les mouvements » (Components.tween).
 function EquipBar.Pop(index: number)
 	local ui = slotUis[index]

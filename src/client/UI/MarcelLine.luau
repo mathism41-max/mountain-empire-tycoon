@@ -12,23 +12,21 @@
 -- - Affichage par UI/MessageCard (carte arrondie, portrait-icône, titre « Marcel », hauteur calculée) : corrige le texte
 --   coupé (AutomaticSize XY + TextWrapped mesurait le texte sur une ligne, puis la contrainte de largeur le coupait).
 -- - Durée selon la longueur (NoticeRules.DurationFor, histoire : 4 s au moins, 7 s au plus) au lieu de 28 caractères/s.
+-- Sous-titres façon cinéma (ui-ux, 2026-12-10, demande du créateur ; docs/ui/SOUS_TITRES_ET_INVITES.md §1) : la vue de
+-- l'emplacement « Voice » n'est plus une carte de papier mais la bande de UI/SubtitleBar (bas au centre, fond sombre
+-- semi-transparent, nom en petit onglet au-dessus). Elle sert à TOUTES les répliques (Marcel, Steve, Firmin, clients
+-- des missions : UI/StoryHud passe aussi par Notices.Voice). Durée inchangée.
 
 local Players = game:GetService("Players")
 
-local Components = require(script.Parent:WaitForChild("Components"))
-local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local SubtitleBar = require(script.Parent:WaitForChild("SubtitleBar"))
 
 -- Réplique demandée pendant une cinématique ou une fenêtre : gardée dans la file au plus HOLD_SECONDS (l'indice du
 -- sommet n'est dit qu'une fois : il ne doit pas tomber derrière un menu).
 local HOLD_SECONDS = 120
-local DISPLAY_ORDER = 8 -- au-dessus du HUD de la refonte (7), sous le menu Construire (11)
--- Bas de la carte : marge 36 + invite 68 + écart 24 (UI/RefonteHud, Utilities/HudLayout), pixels de référence 720.
-local LINE_BOTTOM = 36 + 68 + 24
--- Largeur maximale : le panneau des skieurs (64 + 170 px à gauche) reste libre jusqu'à la taille Télévision (×1,2).
-local LINE_MAX_W = 560
 
 export type Deps = { getUiScalePreference: (() -> number)?, uiScaleChanged: any? }
 
@@ -36,8 +34,7 @@ local player = Players.LocalPlayer
 
 local MarcelLine = {}
 
-local screen: Components.ScaledScreen? = nil
-local card: MessageCard.Card? = nil
+local started = false
 local gate: (() -> boolean)? = nil
 local gateAdded = false
 
@@ -74,7 +71,7 @@ end
 
 function MarcelLine.Show(id: string)
 	local line = body(id)
-	if card == nil or line == nil then
+	if not started or line == nil then
 		return
 	end
 	Notices.Voice(line, {
@@ -99,36 +96,18 @@ function MarcelLine.Hide()
 end
 
 function MarcelLine.Init(deps: Deps)
-	if screen then
+	if started then
 		return
 	end
-	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
-	local created = Components.scaledScreen(
-		playerGui,
-		"MET_MarcelLine",
-		DISPLAY_ORDER,
-		deps.getUiScalePreference or function(): number
-			return 1
-		end,
-		deps.uiScaleChanged
-	)
-	created.gui.Enabled = true -- l'écran reste allumé ; seule la carte apparaît et disparaît
-	screen = created
-	local view = MessageCard.new(created.root, {
-		name = "Line",
-		anchor = Vector2.new(0.5, 1),
-		position = UDim2.new(0.5, 0, 1, -LINE_BOTTOM),
-		maxWidth = LINE_MAX_W,
-		zIndex = 2,
-		scale = 0.85, -- test PS5 du créateur (2026-12-10) : répliques 15 % plus petites (texte 26 -> 22 px de référence)
-	})
-	card = view
+	started = true
+	-- Sous-titres façon cinéma (écran MET_Subtitles ; textes 23 px de référence, toujours 15 % sous l'ancienne carte).
+	SubtitleBar.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	Notices.SetVoiceView({
 		show = function(info: Notices.MessageInfo)
-			view.show(info)
+			SubtitleBar.Show({ text = info.text, title = info.title })
 		end,
 		hide = function()
-			view.hide()
+			SubtitleBar.Hide()
 		end,
 	})
 end

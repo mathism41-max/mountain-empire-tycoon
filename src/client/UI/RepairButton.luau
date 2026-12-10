@@ -414,6 +414,15 @@ function RepairButton.SetSimplePress(on: boolean)
 	end
 end
 
+-- Bouton à l'écran (lecture seule : obstacle des sous-titres et de l'invite flottante, qui vérifient elles-mêmes
+-- qu'il est affiché ; docs/ui/SOUS_TITRES_ET_INVITES.md), nil s'il n'est pas monté ou caché.
+function RepairButton.Gui(): GuiObject?
+	if screen == nil or mode == "Hidden" then
+		return nil
+	end
+	return holder
+end
+
 function RepairButton.Pop()
 	if screen == nil or reduced() then
 		return

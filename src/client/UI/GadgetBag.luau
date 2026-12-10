@@ -159,6 +159,15 @@ function GadgetBag.IsEnabled(): boolean
 	return preview or (player ~= nil and player:GetAttribute(BAG_ON) == true)
 end
 
+-- Barre du sac quand elle existe (lecture seule : obstacle des sous-titres et de l'invite flottante, qui vérifient
+-- elles-mêmes qu'elle est affichée ; docs/ui/SOUS_TITRES_ET_INVITES.md).
+function GadgetBag.Gui(): GuiObject?
+	if screen == nil then
+		return nil
+	end
+	return bar
+end
+
 local function hidden(): boolean
 	local check = deps.isHidden
 	if check == nil then

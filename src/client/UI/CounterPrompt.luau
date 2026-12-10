@@ -33,6 +33,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
@@ -283,6 +284,33 @@ function CounterPrompt.Init(dependencies: Deps)
 	end
 	started = true
 	deps = dependencies
+	-- Invite au-dessus du guichet (UI/WorldPrompt, 2026-12-10) : elle ne se pose jamais sur la bulle d'un client (elle
+	-- repasse en bas de l'écran si elles se toucheraient). Même repère que AbsolutePosition (WorldToScreenPoint).
+	WorldPrompt.AddObstacle(function(minPoint: Vector2, maxPoint: Vector2, margin: number): boolean
+		local camera = Workspace.CurrentCamera
+		if camera == nil then
+			return false
+		end
+		for _, view in bubbles do
+			if view.gui.Enabled and view.anchor.Parent then
+				local point, visible = camera:WorldToScreenPoint(view.anchor.Position + view.gui.StudsOffsetWorldSpace)
+				if visible and point.Z > 0 then
+					local half = Vector2.new(view.gui.Size.X.Offset, view.gui.Size.Y.Offset) / 2
+					local center = Vector2.new(point.X, point.Y)
+					local a, b = center - half, center + half
+					if
+						maxPoint.X > a.X - margin
+						and minPoint.X < b.X + margin
+						and maxPoint.Y > a.Y - margin
+						and minPoint.Y < b.Y + margin
+					then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end)
 	task.spawn(function()
 		while started do
 			local ok, err = pcall(step)

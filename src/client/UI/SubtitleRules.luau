@@ -1,0 +1,100 @@
+--!strict
+-- SubtitleRules : règles PURES des sous-titres façon cinéma (répliques de Marcel, de Steve et des personnages des missions en bas au centre) : nom du personnage, durée, largeur de la bande, hauteur au-dessus des éléments du bas. Propriétaire : ui-ux.
+-- Spécification : docs/ui/SOUS_TITRES_ET_INVITES.md §1 (demande du créateur après son test PS5 du 2026-12-10 : « Je veux
+-- absolument que les sous-titres soient au milieu, en bas, comme au cinéma »). Testé par tests/unit/SubtitlesPrompts.spec.
+-- Aucune Instance : lisible par les tests. Pixels de référence 1280 × 720 (UIScale de l'écran, Components.scaledScreen).
+
+local SubtitleRules = {}
+
+-- Bande (pixels de référence).
+SubtitleRules.MinWidth = 320
+SubtitleRules.MaxWidth = 760
+-- Bord gauche et bord droit gardés libres : marge TV 64 + panneau des skieurs 170 + écart 16 (UI/MarcelLine,
+-- relecture du 2026-12-07 : la ligne ne touche jamais ce panneau jusqu'à la taille Télévision).
+SubtitleRules.SideClear = 250
+SubtitleRules.Margin = 36 -- marge du bas de la zone sûre TV (Utilities/HudLayout.MarginY)
+SubtitleRules.Gap = 14 -- écart au-dessus d'un élément du bas (invite, barre d'objets, bouton de réparation)
+SubtitleRules.MaxRise = 0.45 -- jamais plus haut que 45 % de l'écran (la bande reste « en bas »)
+SubtitleRules.NameMax = 24 -- caractères au plus pour un nom de personnage (« Une cliente », « Marcel »)
+
+-- Durée d'une réplique (inchangée, test PS5 du 2026-12-10) : 2 s + longueur / 14 caractères par seconde, entre 5 et
+-- 10 s. Même règle que Notices.Voice et UI/StoryHud.sayLine.
+SubtitleRules.DurationBase = 2
+SubtitleRules.CharsPerSecond = 14
+SubtitleRules.DurationMin = 5
+SubtitleRules.DurationMax = 10
+
+function SubtitleRules.Duration(text: string): number
+	local length = utf8.len(text) or #text
+	return math.clamp(
+		SubtitleRules.DurationBase + length / SubtitleRules.CharsPerSecond,
+		SubtitleRules.DurationMin,
+		SubtitleRules.DurationMax
+	)
+end
+
+-- Sépare « Marcel : Le vieux télésiège… » en ("Marcel", "Le vieux télésiège…"). Typographie française : espace avant
+-- et après les deux-points. Pas de nom reconnu (texte sans « Nom : », nom trop long, guillemets, chiffres) : (nil, texte).
+function SubtitleRules.Split(text: string): (string?, string)
+	if typeof(text) ~= "string" then
+		return nil, ""
+	end
+	local name, line = string.match(text, "^(.-)%s+:%s+(.+)$")
+	if name == nil or line == nil then
+		return nil, text
+	end
+	local trimmed = string.match(name, "^%s*(.-)%s*$") or name
+	local length = utf8.len(trimmed) or #trimmed
+	if
+		length < 2
+		or length > SubtitleRules.NameMax
+		or string.find(trimmed, "«", 1, true)
+		or string.find(trimmed, "%d")
+		or string.find(trimmed, "[%.!%?]")
+	then
+		return nil, text
+	end
+	return trimmed, line
+end
+
+-- Largeur maximale de la bande pour une largeur d'écran (pixels de référence = largeur écran / UIScale).
+function SubtitleRules.Width(rootWidth: number): number
+	if rootWidth ~= rootWidth or rootWidth <= 0 then
+		return SubtitleRules.MaxWidth
+	end
+	return math.clamp(
+		math.floor(rootWidth - 2 * SubtitleRules.SideClear),
+		SubtitleRules.MinWidth,
+		SubtitleRules.MaxWidth
+	)
+end
+
+export type Obstacle = { left: number, right: number, top: number } -- pixels écran (AbsolutePosition)
+
+-- Hauteur du bas de la bande au-dessus du bas de l'écran (pixels de référence) : la marge du bas, ou juste au-dessus
+-- du plus haut élément du bas qui croise la bande en largeur. `rootBottom` et les obstacles en pixels écran, `scale`
+-- = UIScale de l'écran, `left` / `right` = bords de la bande en pixels écran, `rootHeight` en pixels de référence.
+function SubtitleRules.Bottom(
+	rootBottom: number,
+	scale: number,
+	left: number,
+	right: number,
+	obstacles: { Obstacle },
+	rootHeight: number
+): number
+	local factor = if scale ~= scale or scale <= 0 then 1 else scale
+	local bottom = SubtitleRules.Margin
+	local gapScreen = SubtitleRules.Gap * factor
+	for _, item in obstacles do
+		if item.right > left - gapScreen and item.left < right + gapScreen and item.top < rootBottom then
+			local needed = (rootBottom - item.top) / factor + SubtitleRules.Gap
+			if needed > bottom then
+				bottom = needed
+			end
+		end
+	end
+	local cap = if rootHeight == rootHeight and rootHeight > 0 then rootHeight * SubtitleRules.MaxRise else math.huge
+	return math.floor(math.min(bottom, math.max(cap, SubtitleRules.Margin)) + 0.5)
+end
+
+return table.freeze(SubtitleRules)

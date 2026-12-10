@@ -34,6 +34,10 @@
 --   (missions à attente) : dialogue redit au premier chargement de la session (l'attente du serveur repart aussi) ;
 --   2.2 et 4.3 ajoutent rumeurs ou indices puis solution pendant l'attente (TIMED), gardés pour le journal.
 --
+-- - Sous-titres façon cinéma (ui-ux, 2026-12-10, demande du créateur, docs/ui/SOUS_TITRES_ET_INVITES.md §1) : les
+--   répliques des personnages (Open, Done, rumeurs, indices) passent par Notices.Voice (bande du bas au centre,
+--   UI/SubtitleBar) ; trouvailles, chapitres et « Fin du chapitre » restent des messages du haut.
+--
 -- API (branchement par le Lead Luau, HudController, AVANT la boucle des UIScale ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryHud.Mount(root: GuiObject, deps: Deps): Frame   -- crée « StoryLine » et « StoryFind » dans la zone sûre du HUD
 --   StoryHud.Refresh()
@@ -382,7 +386,10 @@ local function sayLine(text: string, key: string)
 		local line = Strings.StoryText(text, player.DisplayName)
 		local length = utf8.len(line) or #line
 		local seconds = math.clamp(SAY_BASE_SECONDS + length / SAY_CHARS_PER_SECOND, SAY_MIN_SECONDS, SAY_MAX_SECONDS)
-		local result = Notices.Toast(line, { key = key, priority = Notices.Priority.Story, duration = seconds })
+		-- Sous-titres façon cinéma (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md §1) : la réplique
+		-- (« Marcel : … », « Firmin : … », « Un client : « … » ») passe par l'emplacement « Voice » (bande du bas au
+		-- centre, UI/SubtitleBar, nom en petit onglet) au lieu de la carte du haut. Durée inchangée.
+		local result = Notices.Voice(line, { key = key, priority = Notices.Priority.Story, duration = seconds })
 		return if result == "Dropped" then 0 else seconds + SAY_GAP
 	end)
 end
