@@ -8,7 +8,9 @@ local WorldPromptRules = {}
 
 -- Ordre des propriétaires d'invite = ordre des contextes d'entrée du Lead (Config/InputActions : Interact 1 600 au-dessus
 -- de Heritage 1 500, tous deux sur Carré / E). L'invite montrée est TOUJOURS celle que la touche déclenche.
-WorldPromptRules.Order = table.freeze({ "Interact", "Heritage" })
+-- « KidPass » (2026-12-10, forfait de l'enfant) : jamais proposé en même temps qu'Interact ou Heritage
+-- (KidPassController) ; rangé après eux pour que l'ordre reste écrit, pas laissé à l'ordre d'une table.
+WorldPromptRules.Order = table.freeze({ "Interact", "Heritage", "KidPass" })
 
 WorldPromptRules.EdgeShare = 0.05 -- zone sûre de la télévision (5 % de chaque bord)
 WorldPromptRules.Hysteresis = 12 -- px : une invite repassée en bas de l'écran ne remonte que bien dégagée

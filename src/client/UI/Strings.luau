@@ -2729,6 +2729,12 @@ Strings.Refonte = table.freeze({
 		-- Relecture QA S3-5 (DailyGiftRules.PartyOutcome "Lost") : Fête du cadeau ni lancée ni rangée (réserve pleine et
 		-- temps de Fête du jour épuisé, DailyGiftService). Le joueur sait pourquoi rien ne s'est passé (DEC-018).
 		PartyLost = "Réserve pleine : la Fête du cadeau n'a pas pu être ajoutée.",
+		-- QA 2, S3-12 (BoostService.Grant) : réserve pleine, le boost du cadeau est ACTIVÉ tout de suite (réponse
+		-- partyActivated / speedActivated) au lieu d'être rangé : « Utiliser » serait inutile (DailyGiftRules.BoostOutcome).
+		Activated = {
+			Party = "Boost activé : Fête ! Les skieurs dépensent ×2",
+			Speed = "Boost activé : Vitesse ×2, tu cours plus vite !",
+		},
 		-- Refus « Cap » de l'ouverture : l'argent du cadeau dépasserait le plafond de la caisse.
 		GiftCap = "Ta caisse est pleine : dépense un peu avant d'ouvrir le cadeau.",
 		-- DEC-119 / DEC-120 : coffre de glace du prochain cadeau (attribut DailyIce ; UI/ChestLaunchRules.IceGift).
@@ -5787,5 +5793,42 @@ function Strings.QuestReset(hours: number, minutes: number): string
 	end
 	return Strings.Fill(D.Reset, { time = time })
 end
+
+-- Forfait de l'enfant (monde vivant 2, approuvé par le créateur le 2026-12-10 ; UI/KidPassView, docs/ui/FORFAIT_ENFANT.md).
+-- Station : toujours « La station de {name} » (DisplayName du joueur), jamais une station réelle ni un logo (DEC-050).
+Strings.KidPass = deepFreeze({
+	Verb = "Voir son forfait",
+	Title = "Forfait journée",
+	Kind = "Enfant", -- catégorie imprimée sur la carte (comme un vrai forfait : Enfant, Adulte)
+	NameLabel = "Nom",
+	StationLabel = "Station",
+	DateLabel = "Valable le",
+	Station = "La station de {name}",
+	StationNoName = "Ta station",
+	KidNoName = "Petit skieur",
+	First = "1er",
+	Months = {
+		"janvier",
+		"février",
+		"mars",
+		"avril",
+		"mai",
+		"juin",
+		"juillet",
+		"août",
+		"septembre",
+		"octobre",
+		"novembre",
+		"décembre",
+	},
+	-- Aide sous la carte (manette : glyphe de Rond devant « Fermer »).
+	Close = {
+		Gamepad = "Fermer",
+		KeyboardMouse = "Échap ou E : fermer",
+		Touch = "Touche la carte pour la fermer",
+	},
+	-- Invite du bas de l'écran (WorldPrompt.IsScreen("KidPass")) au clavier : « E : Voir son forfait ».
+	PromptKey = "{key} : {verb}",
+})
 
 return table.freeze(Strings)

@@ -127,6 +127,31 @@ return function(test: TestKit.TestFn)
 		Equal(R.OpenFocus(false, {}, {}), "Day", "réserve vide : jamais un « Utiliser » grisé")
 	end)
 
+	-- QA 2, S3-12 (BoostService.Grant) : réserve pleine, boost du cadeau activé tout de suite.
+	test("S3-12 : boost activé tout de suite au lieu de rangé", function()
+		Equal(R.BoostOutcome({ party = 1, speed = 0, partyActivated = 1 }, "Party"), "Activated")
+		Equal(R.BoostOutcome({ party = 1, speed = 0 }, "Party"), "Stored", "sans le champ : réserve")
+		Equal(R.BoostOutcome({ party = 1, partyStarted = 0, speed = 0, partyActivated = 1 }, "Party"), "Activated")
+		Equal(
+			R.BoostOutcome({ party = 1, partyNow = 300, partyStarted = 300, speed = 0, partyActivated = 1 }, "Party"),
+			"Started",
+			"Fête lancée à l'ouverture : reste « Started »"
+		)
+		Equal(R.BoostOutcome({ party = 0, partyStarted = 0, speed = 0 }, "Party"), "Lost")
+		Equal(R.BoostOutcome({ party = 0, speed = 1, speedActivated = 1 }, "Speed"), "Activated")
+		Equal(R.BoostOutcome({ party = 0, speed = 1 }, "Speed"), "Stored")
+		Equal(R.BoostOutcome({ party = 0, speed = 0, speedActivated = 1 }, "Speed"), "None", "rien donné")
+		Equal(R.BoostOutcome({ party = 0, speed = 1, speedActivated = 0 / 0 }, "Speed"), "Stored", "NaN")
+		Equal(R.BoostOutcome({ party = 0, speed = 0 }, "Autre"), "None")
+		-- Jamais « Utiliser » d'un boost qui tourne déjà.
+		Equal(R.FocusAfterGift({ party = 0, speed = 1, speedActivated = 1 }), "Day")
+		Equal(R.FocusAfterGift({ party = 1, speed = 0, partyActivated = 1 }), "Day")
+		Equal(R.FocusAfterGift({ party = 1, speed = 1, partyActivated = 1 }), "Speed", "Vitesse rangée")
+		Equal(R.FocusAfterGift({ party = 1, speed = 1, speedActivated = 1 }), "Party", "Fête rangée")
+		True(typeof(D.Activated.Party) == "string" and string.find(D.Activated.Party, "Boost activé", 1, true) ~= nil)
+		True(typeof(D.Activated.Speed) == "string" and string.find(D.Activated.Speed, "Boost activé", 1, true) ~= nil)
+	end)
+
 	test("S3-5 : message de la Fête perdue", function()
 		True(typeof(D.PartyLost) == "string" and D.PartyLost ~= "", "Daily.PartyLost")
 		True(typeof(Strings.Refonte.Hud.BoostOn.Party) == "string", "« Fête ! » (BoostOn.Party)")
