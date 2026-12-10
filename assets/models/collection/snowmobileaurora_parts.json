@@ -1,0 +1,44 @@
+{
+ "name": "MET_Collection_SnowmobileAurora",
+ "triangles": 724,
+ "parts": {
+  "MET_Collection_SnowmobileAurora_Anchor": 8,
+  "MET_Collection_SnowmobileAurora_Aurora": 248,
+  "MET_Collection_SnowmobileAurora_Crystal": 88,
+  "MET_Collection_SnowmobileAurora_Gold": 380
+ },
+ "size_studio": [
+  4.52,
+  4.54,
+  12.2
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   1.33,
+   -5.05
+  ],
+  "Dust_L": [
+   -2.2,
+   2.8,
+   -1.0
+  ],
+  "Dust_R": [
+   2.2,
+   2.8,
+   -1.0
+  ],
+  "Trail_L": [
+   -0.6,
+   0.6,
+   5.9
+  ],
+  "Trail_R": [
+   0.6,
+   0.6,
+   5.9
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

@@ -1,0 +1,40 @@
+{
+ "name": "MET_Collection_GadgetCompass",
+ "triangles": 928,
+ "parts": {
+  "MET_Collection_GadgetCompass_Ember": 130,
+  "MET_Collection_GadgetCompass_Gold": 380,
+  "MET_Collection_GadgetCompass_LacquerRed": 350,
+  "MET_Collection_GadgetCompass_Needle_Ember": 8,
+  "MET_Collection_GadgetCompass_Obsidian": 60
+ },
+ "size_studio": [
+  1.18,
+  1.28,
+  1.93
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   0.018,
+   -0.073
+  ],
+  "NeedlePivot": [
+   0.0,
+   0.34,
+   -0.073
+  ],
+  "Ember_1": [
+   0.0,
+   0.568,
+   -0.173
+  ],
+  "Ember_2": [
+   0.0,
+   0.819,
+   0.674
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

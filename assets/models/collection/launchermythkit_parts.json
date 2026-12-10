@@ -1,0 +1,20 @@
+{
+ "name": "MET_Collection_LauncherMythKit",
+ "triangles": 1204,
+ "parts": {
+  "MET_Collection_LauncherMythKit_Anchor": 8,
+  "MET_Collection_LauncherMythKit_Aurora_Aurora": 196,
+  "MET_Collection_LauncherMythKit_Aurora_Crystal": 96,
+  "MET_Collection_LauncherMythKit_Aurora_Gold": 408,
+  "MET_Collection_LauncherMythKit_Ember_Ember": 184,
+  "MET_Collection_LauncherMythKit_Ember_LacquerRed": 312
+ },
+ "size_studio": [
+  1.53,
+  1.88,
+  4.12
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-10"
+}
