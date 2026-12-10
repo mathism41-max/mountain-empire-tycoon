@@ -18,6 +18,12 @@
 -- style d'un jour : CarnetRules.DayCard (testée par Carnet1.spec).
 -- Menus v2 (DEC-113, carnet A, 2026-12-09) : socle commun MenuKit (bouton Fermer en haut à droite, barre d'aides de
 -- touches en bas, survol et pression) ; aides : MenuRules.GiftHints (testée par MenusV2.spec).
+-- DEC-119 / DEC-120 (2026-12-10) : coffre de glace du PROCHAIN cadeau (attribut DailyIce : "IceEpic" | "IceKey" | "") :
+-- le cadeau montré en grand dit « … + Coffre de glace » (ou « Clé de glace » seule au 2e cadeau, d'après
+-- DailyRules.IceGift(DailyStreak)), icône flocon si le coffre est tout le cadeau, et le mot « Détails » (chances du
+-- coffre de glace, UI/ChestPicker.ShowDetails ; Rond revient ici). Après « Récupérer », le serveur ouvre le coffre de
+-- glace tout de suite (ChestResult, `ice`) : la fenêtre se ferme d'elle-même pour laisser la scène se jouer dans le
+-- monde. Règles pures : UI/ChestLaunchRules (IceGift, GiftText ; tests/unit/ChestLaunchUi.spec).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,10 +31,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
+local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
+local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -73,6 +82,7 @@ local partyLeft: TextLabel
 local focalIcon: Frame
 local focalDay: TextLabel
 local focalText: TextLabel
+local iceDetails: TextButton
 local focalKey = ""
 local previewIndex: number? = nil -- ticket survolé ou choisi (nil : le jour du jour)
 -- Inclinaison des 7 tickets (degrés) : papiers posés à la main, jamais alignés en grille (MENUS_V2 §9).
@@ -137,11 +147,27 @@ local function nextDay(): number
 	return if value >= 1 and value <= 7 then math.floor(value) else 1
 end
 
+-- Coffre de glace du prochain cadeau (DEC-119 / DEC-120) : nil si aucun, ou coffres éteints pour ce joueur.
+local function iceGift(): ChestLaunchRules.IceGift?
+	local opened = math.max(0, math.floor(RefonteView.Number(ATTR.DailyStreak)))
+	local _, alone = DailyRules.IceGift(opened)
+	return ChestLaunchRules.IceGift(player:GetAttribute(ATTR.DailyIce), alone, D)
+end
+
 -- Jour montré en grand (passe anti-IA, MENUS_V2 §9) : le jour du jour par défaut ; un ticket survolé, touché ou choisi
 -- à la manette (croix haut depuis « Récupérer ») le montre à la place, le temps du survol.
 local function showFocal(index: number)
 	local spec: any = EconomyProgression.Daily.Days[index] or {}
 	local iconKey, text = dayContent(spec)
+	-- Le coffre de glace appartient au PROCHAIN cadeau seulement (pas aux autres tickets survolés).
+	local ice = if index == nextDay() then iceGift() else nil
+	if ice then
+		text = ChestLaunchRules.GiftText(text, ice)
+		if ice.alone then
+			iconKey = "Flake"
+		end
+	end
+	iceDetails.Visible = ice ~= nil
 	if focalKey ~= iconKey then
 		focalKey = iconKey
 		for _, child in focalIcon:GetChildren() do
@@ -328,6 +354,40 @@ local function build(playerGui: Instance)
 		TextColor3 = K.Ink,
 		ZIndex = 23,
 	}, 48)
+	-- « Détails » du coffre de glace (un MOT souligné, comme « Utiliser ») : ses chances avant d'ouvrir le cadeau.
+	iceDetails = make("TextButton", {
+		Name = "IceDetails",
+		Position = UDim2.fromOffset(760, 234),
+		Size = UDim2.fromOffset(120, 44), -- cible tactile ≥ 44 px
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		FontFace = F.Hand,
+		TextSize = 24,
+		TextColor3 = K.BlueInk,
+		Text = D.IceDetails,
+		Visible = false,
+		ZIndex = 24,
+	}, body) :: TextButton
+	make("Frame", {
+		Name = "Underline",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.new(0.8, 0, 0, 2),
+		BackgroundColor3 = K.BlueInk,
+		BorderSizePixel = 0,
+		ZIndex = 24,
+	}, iceDetails)
+	iceDetails.Activated:Connect(function()
+		local ice = iceGift()
+		if ice == nil then
+			return
+		end
+		Feedback.Play("UiConfirm", { gui = iceDetails })
+		win.close()
+		ChestPicker.ShowDetails(ice.kind, function()
+			DailyGift.Open()
+		end)
+	end)
 	-- Série : une ligne, lanterne + « Série : 2 jours ».
 	Icons.Make(body, "Lantern", { Position = UDim2.fromOffset(404, 236), Size = UDim2.fromOffset(30, 30), ZIndex = 23 })
 	streak = Components.label(body, {
@@ -542,6 +602,7 @@ function DailyGift.Init(dependencies: Deps)
 			ATTR.PartyEndsAt,
 			ATTR.SpeedEndsAt,
 			ATTR.PartyLeftToday,
+			ATTR.DailyIce,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -646,6 +707,16 @@ function DailyGift.OnResult(result: any)
 	end
 	if typeof(gift.decor) == "string" then
 		Components.call(deps.hud, "Toast", D.DecorOwed)
+	end
+	-- DEC-119 / DEC-120 : le coffre de glace est déjà tiré et s'ouvre dans le monde (ChestResult, `ice`) ; la scène
+	-- attend qu'aucune fenêtre ne soit ouverte : on laisse voir la coche, puis la fenêtre se ferme d'elle-même.
+	if typeof(gift.ice) == "string" and gift.ice ~= "" then
+		local win = window
+		task.delay(1.2, function()
+			if win and win.isOpen() then
+				win.close()
+			end
+		end)
 	end
 	refresh()
 	if window then

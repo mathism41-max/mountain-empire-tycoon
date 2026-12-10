@@ -494,6 +494,38 @@ function ChestOddsRules.BuyArea(view: View?, canBuy: boolean): BuyArea
 	return if canBuy then "Buy" else "None"
 end
 
+-- ===== Délai d'attente et repli (QA m-8, 2026-12-10) =====
+
+-- Secondes d'attente de l'OddsView du serveur avant « Chances indisponibles pour le moment » et le repli.
+ChestOddsRules.LoadTimeout = 5
+
+-- Repli sur les chances PAR RARETÉ de la Config (Config/EconomyShop.Chests[i].odds, dix-millièmes entiers) quand le
+-- serveur ne répond pas : une ligne par rareté, sans liste d'objets, sans garantie ni chocolat (ce sont les chances de
+-- base, pas celles de la prochaine ouverture). Jamais d'achat sur ce repli (chances par objet absentes : la vue
+-- appelle BuyArea avec canBuy = false). nil si `odds` est illisible ou vide.
+function ChestOddsRules.FromConfig(kind: string, odds: any): View?
+	if typeof(odds) ~= "table" then
+		return nil
+	end
+	local raw: { any } = {}
+	for _, id in RarityRevealRules.Ids() do
+		local value = odds[id]
+		if finite(value) and value > 0 then
+			table.insert(raw, { rarity = id, pct = value / 100, items = {} })
+		end
+	end
+	return ChestOddsRules.Sanitize({ kind = kind, rarities = raw, rounded = false, restricted = false })
+end
+
+-- Chance d'une ligne « 1 sur N » écrite en pourcentage (objet secret « en plus », QA m-4) : 100 / N, même arrondi que
+-- les autres lignes (« 1 sur 13 000 » -> « 0,0076923 % »). « 0 % » si N est invalide.
+function ChestOddsRules.OneInPct(n: any, english: boolean?): string
+	if not finite(n) or n < 1 then
+		return ChestOddsRules.Pct(0, english)
+	end
+	return ChestOddsRules.Pct(100 / math.floor(n), english)
+end
+
 -- Lignes courtes du panneau du menu des coffres (une par rareté + la 1re ligne de garantie + le chocolat) :
 -- `oddsLine` = Strings.Chest.OddsLine (« {rarity} : {pct} »).
 function ChestOddsRules.SummaryLines(view: View, strings: any, rarityStrings: any?, oddsLine: string): { string }
