@@ -5,10 +5,13 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Chest = require(ReplicatedStorage.Shared.Types.Chest)
+local ChestBuyRules = require(ReplicatedStorage.Shared.Utilities.ChestBuyRules)
 local ChestOpenRules = require(ReplicatedStorage.Shared.Utilities.ChestOpenRules)
 local ChestRules = require(ReplicatedStorage.Shared.Utilities.ChestRules)
 local CollectionSave = require(ReplicatedStorage.Shared.Utilities.CollectionSave)
+local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiveRequests = require(ReplicatedStorage.Shared.Utilities.LiveRequests)
 local TestKit = require(script.Parent.TestKit)
@@ -201,4 +204,200 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(validate("Pine", 3, 1), false, "trois arguments")
 	end)
+	test("m-5 : réserve pleine -> aucun coffre gagné jeté en silence (CanStore)", function()
+		Equal(ChestOpenRules.CanStore(0, 1), true)
+		Equal(ChestOpenRules.CanStore(Limits.SchemaMaxChests - 1, 1), true, "dernière place")
+		Equal(ChestOpenRules.CanStore(Limits.SchemaMaxChests, 1), false, "réserve pleine (99)")
+		Equal(ChestOpenRules.CanStore(Limits.SchemaMaxChests - 1, 2), false, "pas de remplissage partiel")
+		Equal(ChestOpenRules.CanStore(0, 0), false, "au moins 1 coffre")
+		Equal(ChestOpenRules.CanStore(0, 1.5), false)
+		Equal(ChestOpenRules.CanStore(0 / 0, 1), false)
+		Equal(ChestOpenRules.CanStore(0, 0 / 0), false)
+		Equal(ChestOpenRules.CanStore(-1, 1), false)
+		Equal(ChestOpenRules.CanStore(nil, 1), false)
+	end)
+
+	-- ===== Achat de coffres (DEC-123, Remote ChestBuy) =====
+
+	local function check(overrides: { [string]: any }?): (boolean, string?)
+		local base: { [string]: any } = {
+			kind = "Pine",
+			enabled = true,
+			paidAllowed = true,
+			loaded = true,
+			price = 50_000,
+			balance = 1_000_000,
+			skiers = 1_000_000,
+			hotelDone = true,
+		}
+		for key, value in overrides or {} do
+			base[key] = value
+		end
+		return ChestBuyRules.Check(base :: any)
+	end
+
+	test("ChestBuy : ordre des refus ; PolicyService (pays restreint ou inconnu) AVANT le prix et le solde", function()
+		Equal(check(), true)
+		local _, off = check({ enabled = false, paidAllowed = false })
+		Equal(off, "Unavailable", "drapeau éteint d'abord")
+		local _, region = check({ paidAllowed = false, loaded = false, price = nil, balance = 0 })
+		Equal(region, "RegionRestricted", "restreint : refusé avant le profil, le prix et le solde")
+		local _, notLoaded = check({ loaded = false, price = nil })
+		Equal(notLoaded, "NotLoaded")
+		local _, badKind = check({ kind = "Golden" })
+		Equal(badKind, "Invalid")
+		local _, noPrice = check({ price = nil })
+		Equal(noPrice, "Invalid")
+		local _, nanPrice = check({ price = 0 / 0 })
+		Equal(nanPrice, "Invalid")
+		local _, zero = check({ price = 0 })
+		Equal(zero, "Invalid", "jamais un coffre gratuit par l'achat")
+		local _, funds = check({ balance = 49_999 })
+		Equal(funds, "Funds", "solde insuffisant")
+		Equal(check({ balance = 50_000 }), true, "solde exact")
+		local _, nanBalance = check({ balance = 0 / 0 })
+		Equal(nanBalance, "Funds")
+	end)
+
+	test("ChestBuy : mise en vente (ChestUnlock : N-ième client, hôtel fini)", function()
+		for _, kind in Chest.ChestKindList do
+			local spec = ChestRules.Spec(kind) :: Chest.ChestSpec
+			Equal(ChestBuyRules.ForSale(kind, spec.unlock.skiers, true), true, `{kind} au seuil`)
+			if spec.unlock.skiers > 0 then
+				Equal(ChestBuyRules.ForSale(kind, spec.unlock.skiers - 1, true), false, `{kind} sous le seuil`)
+				local _, locked = check({ kind = kind, skiers = spec.unlock.skiers - 1 })
+				Equal(locked, "Locked", `{kind} : Locked avant Funds`)
+			end
+			if spec.unlock.hotelDone then
+				Equal(ChestBuyRules.ForSale(kind, 1_000_000, false), false, `{kind} : hôtel exigé`)
+			end
+		end
+		Equal(ChestBuyRules.ForSale("Golden", 1_000_000, true), false)
+		Equal(ChestBuyRules.ForSale("Pine", 0 / 0, true), EconomyShop.Chests[1].unlock.skiers == 0)
+	end)
+
+	test(
+		"ChestBuy : tirage puis débit dans le même pas ; pas de coffre sans débit, pas de débit sans coffre",
+		function()
+			-- Débit accepté : un coffre tiré, débit du prix exact, une seule fois.
+			local debits: { number } = {}
+			local batch, refusal = ChestBuyRules.Purchase(
+				input({ stock = 0, count = 10 }),
+				50_000,
+				Random.new(SEED),
+				function(cents)
+					table.insert(debits, cents)
+					return true
+				end
+			)
+			Nil(refusal)
+			True(batch ~= nil)
+			Equal((batch :: any).opened, 1, "un seul coffre, même si la réserve gagnée est vide et count = 10")
+			Equal(#debits, 1)
+			Equal(debits[1], 50_000)
+			-- Débit refusé (solde insuffisant au moment du débit) : aucun lot renvoyé, donc rien à écrire.
+			local refused, why = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function()
+				return false
+			end)
+			Nil(refused)
+			Equal(why, "Funds")
+			-- Débit qui lève une erreur : refusé de même.
+			local thrown, whyThrown = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function(): boolean
+				error("panne")
+			end)
+			Nil(thrown)
+			Equal(whyThrown, "Funds")
+			-- Éclats au plafond (lot vide) : refus "Cap" SANS débit. Tout le catalogue possédé : chaque tirage est un doublon
+			-- qui donne des éclats, donc le coffre ne peut pas s'ouvrir.
+			local everything: { [string]: boolean } = {}
+			local full: { [string]: number } = {}
+			for id in Catalog.ById do
+				everything[id] = true
+				full[id] = EconomyShop.Surprises.PotionStackMax -- potions au plein : doublon = éclats
+			end
+			local called = false
+			local capped, whyCap = ChestBuyRules.Purchase(
+				input({
+					shards = Limits.SchemaMaxShards,
+					state = { owned = everything, stars = {}, frost = {}, diamonds = {}, charges = full },
+				}),
+				50_000,
+				Random.new(SEED),
+				function()
+					called = true
+					return true
+				end
+			)
+			Nil(capped)
+			Equal(whyCap, "Cap")
+			Equal(called, false, "aucun débit quand aucun coffre n'est tiré")
+			-- Genre inconnu : aucun débit.
+			called = false
+			local bad, whyBad = ChestBuyRules.Purchase(input({ kind = "Golden" }), 50_000, Random.new(SEED), function()
+				called = true
+				return true
+			end)
+			Nil(bad)
+			Equal(whyBad, "Invalid")
+			Equal(called, false)
+			-- Prix invalide : aucun débit.
+			local _, whyPrice = ChestBuyRules.Purchase(input(), 0, Random.new(SEED), function()
+				called = true
+				return true
+			end)
+			Equal(whyPrice, "Invalid")
+			Equal(called, false)
+			-- Forçage (rig) et plancher de glace ignorés pour un achat.
+			local rigged = ChestBuyRules.Purchase(
+				input({ rig = "DiamondFrost", iceFloor = "Legendary" }),
+				50_000,
+				Random.new(SEED),
+				function()
+					return true
+				end
+			)
+			local plain = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function()
+				return true
+			end)
+			Equal((rigged :: any).results[1].id, (plain :: any).results[1].id, "aucun forçage par l'achat")
+		end
+	)
+	test(
+		"m-6 : coffre de glace au plafond des éclats -> ouvert quand même, éclats en trop perdus (clipShards)",
+		function()
+			local everything: { [string]: boolean } = {}
+			local full: { [string]: number } = {}
+			for id in Catalog.ById do
+				everything[id] = true
+				full[id] = EconomyShop.Surprises.PotionStackMax
+			end
+			local function iceInput(clip: boolean?): ChestOpenRules.BatchInput
+				return input({
+					kind = "Glow",
+					stock = 1,
+					iceFloor = "Epic",
+					clipShards = clip,
+					shards = Limits.SchemaMaxShards - 5,
+					state = { owned = everything, stars = {}, frost = {}, diamonds = {}, charges = full },
+				})
+			end
+			-- Sans clipShards (coffre gagné ou acheté) : refus "Cap", rien n'est ouvert.
+			local refused = ChestOpenRules.Batch(iceInput(nil), Random.new(SEED))
+			Equal(refused.opened, 0)
+			Equal(refused.stopped, "Cap")
+			Equal(refused.shardsLost, 0)
+			-- Avec clipShards (OpenIce) : ouvert, éclats bornés au plafond, surplus compté.
+			local opened = ChestOpenRules.Batch(iceInput(true), Random.new(SEED))
+			Equal(opened.opened, 1)
+			Nil(opened.stopped)
+			Equal(opened.shards, Limits.SchemaMaxShards, "éclats au plafond, jamais au-delà")
+			local gained = opened.results[1].shards
+			True(gained > 5, "doublon : plus d'éclats que la place restante")
+			Equal(opened.shardsLost, (Limits.SchemaMaxShards - 5) + gained - Limits.SchemaMaxShards, "surplus perdu")
+			-- Loin du plafond : rien de perdu.
+			local normal = ChestOpenRules.Batch(input({ clipShards = true }), Random.new(SEED))
+			Equal(normal.shardsLost, 0)
+			Equal(normal.opened, 1)
+		end
+	)
 end

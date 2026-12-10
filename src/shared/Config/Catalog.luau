@@ -314,7 +314,8 @@ local EXCLUSIVES: { CatalogItem } = table.freeze({
 	-- DEC-120 : motoneige « Pionnier », version Divine du pack « Pionnier » (rouge et bois), conduisible tout de suite
 	-- (Config/Snowmobile.Unlock.ItemEquips : habillage "SkinSnowmob"). Capacité VISUELLE seulement (traînée d'étoiles,
 	-- palier 4 exigé par le point 20 pour une Divine) : aucun avantage de jeu vendu contre des Robux (DEC-107).
-	-- Rendu de l'habillage : à faire (Lead + Art).
+	-- Rendu de l'habillage : recoloration rouge et bois des pièces du modèle de motoneige (Config/Snowmobile.Skins,
+	-- SnowmobileRules.SkinOf ; relecture QA B-2, 2026-12-10), couleurs à valider par l'Art en Play.
 	worn("SnowmobPioneer", "Divine", "RideSkin", "SkinSnowmob", cap("StarTrail", 4, { duration = 60 })),
 })
 

@@ -24,6 +24,7 @@
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
+local Limits = require(script.Parent.Parent.Config.Limits)
 local BagRules = require(script.Parent.BagRules)
 local ChestRules = require(script.Parent.ChestRules)
 local CollectionSave = require(script.Parent.CollectionSave)
@@ -50,6 +51,9 @@ export type BatchInput = {
 	rig: Rig?,
 	-- DEC-119 : coffre de glace du cadeau du jour (plancher "Epic" | "Legendary") ; kind = "Glow", stock = 1, aucune pitié.
 	iceFloor: string?,
+	-- Relecture QA m-6 : éclats au-delà du plafond PERDUS (BatchResult.shardsLost) au lieu d'arrêter le lot ("Cap").
+	-- Seulement pour le coffre de glace du cadeau du jour (OpenIce) : un coffre ACHETÉ ou gagné reste refusé "Cap".
+	clipShards: boolean?,
 }
 
 export type BatchResult = {
@@ -65,6 +69,7 @@ export type BatchResult = {
 	best: string?, -- meilleure rareté du lot (rayon de lumière)
 	bestDiamond: boolean, -- le lot contient un diamant givré
 	anomalies: { string }, -- garde-fou ChestRules.Apply (« LimitedOwned:<id> ») : à journaliser par l'appelant
+	shardsLost: number, -- éclats perdus au plafond (clipShards seulement, QA m-6) : à journaliser par l'appelant
 }
 
 local ChestOpenRules = {}
@@ -91,6 +96,18 @@ function ChestOpenRules.StockOf(chests: number, chestStock: { number }, kind: st
 end
 
 -- Réserve modifiée (copies) : (collection.chests, chestStock).
+-- Relecture QA m-5 (2026-12-10) : la réserve d'un genre peut-elle recevoir `count` coffres GAGNÉS sans dépasser le
+-- format (Limits.SchemaMaxChests) ? Jamais de coffre jeté en silence : sinon l'appelant refuse ("Full").
+function ChestOpenRules.CanStore(stock: unknown, count: unknown): boolean
+	if typeof(stock) ~= "number" or typeof(count) ~= "number" or stock ~= stock or count ~= count then
+		return false
+	end
+	if count < 1 or count ~= math.floor(count) or stock < 0 then
+		return false
+	end
+	return stock + count <= Limits.SchemaMaxChests
+end
+
 function ChestOpenRules.WithStock(chests: number, chestStock: { number }, kind: string, n: number): (number, { number })
 	local stock = table.clone(chestStock)
 	if kind == "Pine" then
@@ -204,6 +221,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 		best = nil,
 		bestDiamond = false,
 		anomalies = {},
+		shardsLost = 0,
 	}
 	if ChestRules.Spec(input.kind) == nil then
 		out.stopped = "Invalid"
@@ -222,7 +240,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			out.stopped = "Invalid"
 			break
 		end
-		local applied, err = ChestRules.Apply(state, shards, drawn)
+		local applied, err = ChestRules.Apply(state, shards, drawn, input.clipShards == true)
 		if applied == nil then
 			out.stopped = err or "Cap"
 			break
@@ -235,6 +253,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			charges = applied.charges,
 		}
 		shards = applied.shards
+		out.shardsLost += applied.lost
 		pity = drawn.nextPity
 		if applied.anomaly ~= nil then
 			table.insert(out.anomalies, `{applied.anomaly}:{drawn.item}`)

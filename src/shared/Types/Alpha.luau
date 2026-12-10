@@ -287,7 +287,8 @@ export type NoticeKind =
 	| "ChestBought" -- coffre acheté en euros du jeu et ouvert dans le même pas (chest, item, rarity, duplicate, shards,
 	--               cents = prix débité, pity = vrai si la garantie a joué)
 	| "AlbumPage" -- page d'album récupérée (page, chests = coffres en stock donnés, shards ; jamais d'argent)
-	| "QuestsCollected" -- quêtes finies récupérées automatiquement au changement de jour / semaine (count, cents, chests)
+	| "QuestsCollected" -- quêtes finies récupérées automatiquement au changement de jour / semaine (count, cents, chests ;
+	--                   chestsLost : coffres NON donnés car la réserve du genre était pleine, relecture QA m-5)
 	| "RaceResult" -- fin de descente chronométrée (Types/Race.RaceResult : track, ms, medal, best, cents, reason)
 
 export type Notice = {
@@ -319,6 +320,7 @@ export type Notice = {
 	track: string?, -- "RaceResult" : identifiant de la piste (Config/Races)
 	ms: number?, -- "RaceResult" : temps final en millisecondes (pénalités comprises)
 	medal: number?, -- "RaceResult" : médaille 0..3 (Types/Race.MedalList)
+	chestsLost: number?, -- "QuestsCollected" (QA m-5) : coffres de quête non donnés, réserve pleine (absent = 0)
 }
 
 -- ===== Données v8 regroupées (forme en mémoire, champs de PlayerData) =====

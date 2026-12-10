@@ -19,8 +19,20 @@
 -- - 2026-12-10 : chances par objet (fenêtre « Détails ») : ChestPicker.SetOddsRequest(fn) -> intention
 --   ChestOddsRequest(genre) (genres de coffre, "IceEpic", "IceKey") ; réponse ChestOdds -> ChestPicker.SetOdds(view).
 --   Le client ne calcule aucune chance.
+-- - DEC-123 : achat de coffres en euros du jeu. Le client n'envoie que l'INTENTION ChestBuy(genre) ; prix, région
+--   (PolicyService), mise en vente, solde, tirage et débit : serveur (Services/ChestService, Utilities/ChestBuyRules).
+--   Réponse : ActionResult { action = "ChestBuy", ok, error?, cost?, chest?, item? } (relayée à UI/ChestPicker
+--   .OnBuyResult et au signal BuyResult), puis, si ok, ChestResult (animation d'ouverture, comme un coffre gagné) et
+--   ChestState (prices, restricted à jour). Le menu de l'ui-ux appelle ChestPicker.SetBuyHandler -> ChestController.Buy.
 --
--- API publique : aucune.
+-- API publique (pour l'ui-ux : bouton d'achat de ChestOddsView.Open(..., { onBuy }) et du menu des coffres) :
+--   ChestController.Buy(kind: string): boolean   -- envoie l'intention ; false (rien envoyé) si les coffres sont
+--                                                -- éteints, genre inconnu ou achat en cours (une réponse attendue à
+--                                                -- la fois, 5 s au plus) ; région, vente, solde : refus du serveur
+--   ChestController.GetPrices(): { [string]: number }?  -- ChestState.prices (CENTIMES, genres en vente seulement)
+--   ChestController.IsRestricted(): boolean             -- ChestState.restricted (aucun bouton d'achat si vrai)
+--   ChestController.BuyResult : Signal<ClientContract.ActionResult>  -- réponse du serveur à chaque ChestBuy
+--     error : "Unavailable" | "RegionRestricted" | "NotLoaded" | "Invalid" | "Locked" | "Funds" | "Cap" | "Busy"
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,12 +53,20 @@ local Strings = require(UI:WaitForChild("Strings"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
+local ClientContract = require(Types:WaitForChild("ClientContract"))
+local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local CHEST_KINDS: { [string]: boolean } = Chest.ChestKinds -- QA m5 : liste unique
 
 local ChestController = {}
 
 local active = false
+local prices: { [string]: number }? = nil
+local restricted = false
+local buyPendingUntil = 0 -- os.clock() : une intention d'achat à la fois (réponse attendue au plus BUY_WAIT s)
+local BUY_WAIT = 5
+
+ChestController.BuyResult = Signal.new() :: Signal.Signal<ClientContract.ActionResult>
 
 local function call(label: string, fn: (...any) -> ...any, ...: any)
 	local ok, err = pcall(fn, ...)
@@ -125,6 +145,9 @@ local function onState(state: unknown)
 		return
 	end
 	active = true
+	local rawPrices = (state :: any).prices
+	prices = if typeof(rawPrices) == "table" then rawPrices else nil
+	restricted = (state :: any).restricted == true
 	call("ChestPicker.SetData", ChestPicker.SetData, state)
 	local history = (state :: any).history
 	if typeof(history) == "table" then
@@ -145,6 +168,7 @@ local function onResult(payload: unknown)
 		kind = if typeof(batch.kind) == "string" then batch.kind else nil,
 		results = cards,
 		pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
+		ice = if typeof(batch.ice) == "string" then batch.ice else nil,
 	})
 end
 
@@ -201,15 +225,64 @@ local function onOdds(view: unknown)
 	call("ChestPicker.SetOdds", ChestPicker.SetOdds, view)
 end
 
+-- ===== Achat (DEC-123) =====
+
+function ChestController.GetPrices(): { [string]: number }?
+	return prices
+end
+
+function ChestController.IsRestricted(): boolean
+	return restricted
+end
+
+function ChestController.Buy(kind: string): boolean
+	-- Seuls les cas sûrs sont filtrés ici (coffres éteints, genre inconnu, réponse attendue) ; région, mise en vente et
+	-- solde sont décidés par le serveur (réponse BuyResult), jamais devinés d'un état peut-être en retard.
+	if not active or not CHEST_KINDS[kind] then
+		return false
+	end
+	if os.clock() < buyPendingUntil then
+		return false
+	end
+	buyPendingUntil = os.clock() + BUY_WAIT
+	Net.FireServer(Network.Names.ChestBuy, kind)
+	return true
+end
+
+local function onActionResult(result: unknown)
+	if typeof(result) ~= "table" or (result :: any).action ~= "ChestBuy" then
+		return
+	end
+	buyPendingUntil = 0
+	call("ChestPicker.OnBuyResult", ChestPicker.OnBuyResult, result)
+	ChestController.BuyResult:Fire(result :: any)
+end
+
+-- Bouton d'achat du menu (UI/ChestPicker) : intention envoyée, ou refus local rendu tout de suite au menu (sinon il
+-- attendrait une réponse qui ne viendra pas).
+local function buyFromPicker(kind: string)
+	if ChestController.Buy(kind) then
+		return
+	end
+	local err = if not active then "NotLoaded" elseif os.clock() < buyPendingUntil then "Busy" else "Invalid"
+	call(
+		"ChestPicker.OnBuyResult",
+		ChestPicker.OnBuyResult,
+		{ action = "ChestBuy", ok = false, error = err, chest = kind }
+	)
+end
+
 function ChestController.Init() end
 
 function ChestController.Start()
 	call("ChestPicker.SetHandler", ChestPicker.SetHandler, send)
 	call("ChestPicker.SetOddsRequest", ChestPicker.SetOddsRequest, requestOdds)
+	call("ChestPicker.SetBuyHandler", ChestPicker.SetBuyHandler, buyFromPicker)
 	Net.OnClientEvent(Network.Names.ChestOdds, onOdds)
 	Net.OnClientEvent(Network.Names.ChestState, onState)
 	Net.OnClientEvent(Network.Names.ChestResult, onResult)
 	Net.OnClientEvent(Network.Names.RarityBeam, onBeam)
+	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
 	applySettings(SettingsController.Get())
 	SettingsController.Changed:Connect(applySettings)
 end

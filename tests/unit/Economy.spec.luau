@@ -723,4 +723,36 @@ return function(test: TestKit.TestFn)
 		end
 		True(EconomyRules.ParseCompletedList(`,{first},,Inconnu`)[first], "séparateurs vides tolérés")
 	end)
+	test(
+		"m-1 : l'argent d'un achat Robux (Pack) est écrêté au plafond, jamais refusé (courbe A comprise)",
+		function()
+			Equal(EconomyRules.ClipsAtCap("Pack"), true)
+			for _, reason in { "Customer", "Quest", "Vip", "Offline", "Refund", "Debug", "DailyGift" } :: { any } do
+				Equal(EconomyRules.ClipsAtCap(reason), false, reason)
+			end
+			Equal(EconomyRules.CountsAsEarned("Pack"), false, "Pack : ni recette ni prime (classement, garde earnRate)")
+			-- Sous le plafond : tout passe.
+			local balance, credited, clipped = EconomyRules.ClipCredit(1_000, 500)
+			Equal(balance, 1_500)
+			Equal(credited, 500)
+			Equal(clipped, false)
+			-- Près du plafond : écrêté au plafond, jamais au-delà.
+			balance, credited, clipped = EconomyRules.ClipCredit(Limits.MaxCents - 100, 50_000)
+			Equal(balance, Limits.MaxCents)
+			Equal(credited, 100)
+			Equal(clipped, true)
+			-- Au plafond : rien n'est crédité, mais le crédit n'est pas « refusé ».
+			balance, credited, clipped = EconomyRules.ClipCredit(Limits.MaxCents, 50_000)
+			Equal(balance, Limits.MaxCents)
+			Equal(credited, 0)
+			Equal(clipped, true)
+			-- Montant invalide : rien.
+			balance, credited = EconomyRules.ClipCredit(1_000, 0 / 0)
+			Equal(balance, 1_000)
+			Equal(credited, 0)
+			-- ApplyCredit (chemin des autres raisons) refuse toujours au-delà du plafond.
+			local ok = EconomyRules.ApplyCredit(Limits.MaxCents - 100, 50_000)
+			Equal(ok, false)
+		end
+	)
 end

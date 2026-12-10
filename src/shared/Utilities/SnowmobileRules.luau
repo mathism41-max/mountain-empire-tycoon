@@ -187,6 +187,72 @@ function SnowmobileRules.OwnsSnowmobileItem(collection: unknown, config: Config?
 	return false
 end
 
+-- ===== Habillage (relecture QA B-2) =====
+
+SnowmobileRules.SkinSlot = "SkinSnowmob"
+SnowmobileRules.SkinRide = "SnowmobileAurora" -- objet de glisse qui a aussi son apparence de motoneige
+SnowmobileRules.PioneerItem = "SnowmobPioneer" -- motoneige du pack (Config/Monetization.Pack.SledItemId)
+
+local function ownedEquip(collection: unknown, slot: string): string?
+	if typeof(collection) ~= "table" then
+		return nil
+	end
+	local equip, owned = (collection :: any).equip, (collection :: any).owned
+	if typeof(equip) ~= "table" or typeof(owned) ~= "table" then
+		return nil
+	end
+	local id = equip[slot]
+	if typeof(id) ~= "string" or owned[id] ~= true then
+		return nil
+	end
+	return id
+end
+
+-- Apparence de la motoneige du joueur (identifiant de Config/Snowmobile.Skins, nil = modèle d'origine), lue dans le
+-- profil par le SERVEUR au départ de la balade. Ordre :
+--   1. habillage ÉQUIPÉ et possédé à l'emplacement "SkinSnowmob" (choix explicite du joueur) ;
+--   2. motoneige de l'aurore ÉQUIPÉE et possédée comme objet de glisse ("Ride") ;
+--   3. motoneige « Pionnier » POSSÉDÉE (pack, DEC-120 : l'acheteur la voit tout de suite, sans rien équiper).
+-- Un identifiant sans peinture dans la Config, non possédé ou d'un autre emplacement est ignoré.
+function SnowmobileRules.SkinOf(collection: unknown, config: Config?): string?
+	local c = config or Snowmobile
+	local equipped = ownedEquip(collection, SnowmobileRules.SkinSlot)
+	if equipped ~= nil and c.Skins[equipped] ~= nil then
+		local entry = Catalog.ById[equipped]
+		if entry ~= nil and entry.equip == SnowmobileRules.SkinSlot then
+			return equipped
+		end
+	end
+	local ride = ownedEquip(collection, "Ride")
+	if ride == SnowmobileRules.SkinRide and c.Skins[ride] ~= nil then
+		return ride
+	end
+	local owned = if typeof(collection) == "table" then (collection :: any).owned else nil
+	local pioneer = SnowmobileRules.PioneerItem
+	if typeof(owned) == "table" and owned[pioneer] == true and c.Skins[pioneer] ~= nil then
+		return pioneer
+	end
+	return nil
+end
+
+-- Peinture d'une pièce du modèle pour cet habillage : nom de la MeshPart `<Modèle>_<Suffixe>` -> PartPaint, ou nil
+-- (pièce gardée telle quelle). `modelName` : Config/Snowmobile.ModelName.
+function SnowmobileRules.PaintFor(skinId: string?, partName: string, config: Config?): Snowmobile.PartPaint?
+	local c = config or Snowmobile
+	if skinId == nil then
+		return nil
+	end
+	local skin = c.Skins[skinId]
+	if skin == nil then
+		return nil
+	end
+	local prefix = c.ModelName .. "_"
+	if string.sub(partName, 1, #prefix) ~= prefix then
+		return nil
+	end
+	return skin[string.sub(partName, #prefix + 1)]
+end
+
 -- Motoneige disponible (règle du 2026-12-10, Config/Snowmobile.Unlock) : palier de renommée >= Unlock.Tier (palier
 -- déduit des ouvreurs par le serveur, RenownTier.TierOf), OU objet de motoneige possédé (pack « Pionnier »,
 -- habillages, motoneige de l'aurore). Palier invalide (nil, NaN, infini) : seule la possession compte.

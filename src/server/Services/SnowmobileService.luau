@@ -309,7 +309,13 @@ local function bottomOffset(source: Model): number
 	return value
 end
 
-local function makeModel(source: Model, owner: Player): Model
+-- Relecture QA B-2 : habillage lu dans le profil (SnowmobileRules.SkinOf : équipé, aurore, ou « Pionnier » possédée).
+local function skinOf(player: Player): string?
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then SnowmobileRules.SkinOf((profile.Data :: any).collection) else nil
+end
+
+local function makeModel(source: Model, owner: Player, skin: string?): Model
 	local model = source:Clone()
 	model.Name = `Snowmobile_{owner.UserId}`
 	for _, d in model:GetDescendants() do
@@ -318,9 +324,22 @@ local function makeModel(source: Model, owner: Player): Model
 			d.CanCollide = false
 			d.CanTouch = false
 			d.CanQuery = false
+			-- Habillage (B-2) : recoloration des pièces existantes, côté serveur (vue par tous) ; aucune image nouvelle.
+			local paint = SnowmobileRules.PaintFor(skin, d.Name)
+			if paint ~= nil then
+				d.Color = paint.color
+				d.Material = paint.material
+				local surface = d:FindFirstChildOfClass("SurfaceAppearance")
+				if surface then
+					surface:Destroy() -- une texture d'origine masquerait la couleur de l'habillage
+				end
+			end
 		elseif d:IsA("LuaSourceContainer") then
 			d:Destroy()
 		end
+	end
+	if skin ~= nil then
+		model:SetAttribute(SATTR.Skin, skin)
 	end
 	model:SetAttribute(SATTR.OwnerUserId, owner.UserId)
 	model:SetAttribute(SATTR.PassengerUserId, 0)
@@ -719,7 +738,8 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 		warn(`[Snowmobile] Modèle {Snowmobile.ModelName} introuvable sous MET_Assets.Vehicles`)
 		return false, "Unavailable"
 	end
-	local model = makeModel(source, player)
+	local skin = skinOf(player)
+	local model = makeModel(source, player, skin)
 	local seat = model:FindFirstChild("Seat", true)
 	local now = os.clock()
 	local session: Session = {
@@ -765,7 +785,7 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 	player:SetAttribute(PATTR.SnowmobileSpeed, 0)
 	print(
 		`[Snowmobile] {player.UserId} prend sa motoneige : vitesse max {SnowmobileRules.MaxSpeed(session.effect)} `
-			.. `studs/s, Passager {session.effect.passenger}, Grimpe {session.effect.climb}`
+			.. `studs/s, Passager {session.effect.passenger}, Grimpe {session.effect.climb}, habillage {skin or "aucun"}`
 	)
 	return true, nil
 end

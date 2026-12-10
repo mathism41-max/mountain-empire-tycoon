@@ -568,6 +568,8 @@ local SnowmobileAttributes = table.freeze({
 	PassengerOpen = "PassengerOpen",
 	-- boolean : le conducteur accepte un passager (DEC-097 point 27 ; SnowmobileSeat). Fausse : place fermée.
 	SeatOpen = "SeatOpen",
+	-- string : habillage posé par le serveur (Config/Snowmobile.Skins, SnowmobileRules.SkinOf) ; absent = d'origine
+	Skin = "Skin",
 })
 
 export type DataState = "Loading" | "Loaded"
@@ -633,8 +635,9 @@ export type ActionKind =
 	-- Chalets 2 et 3 de l'après-chalet (AfterChaletService, DEC-092) :
 	| "ChaletStyle"
 	-- Lot G1 (DEC-089, Utilities/LiveRequests ; refusées "Unavailable" tant que les lots G3 à G7 ne les ont pas branchées) :
-	| "ChestBuy"
+	| "ChestBuy" -- DEC-123 : branchée par ChestService (cost, chest, item ; refus Types/Chest.ChestRefusal)
 	| "ChestOpenKind"
+	| "ChestOddsRequest" -- QA m-8 : seulement un REFUS ("Unavailable", coffres éteints) ; la réponse normale est ChestOdds
 	| "ShopBuy"
 	| "AlbumCollect"
 	| "QuestCollect"

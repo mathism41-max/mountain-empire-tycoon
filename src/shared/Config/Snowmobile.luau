@@ -26,6 +26,12 @@ export type UnlockConfig = {
 
 export type AreaRect = { min: Vector2, max: Vector2 } -- mètres, repère local de la vallée
 
+-- Habillage (relecture QA B-2, 2026-12-10) : recoloration des pièces EXISTANTES du modèle MET_Vehicle_Snowmobile (aucun
+-- nouveau modèle 3D). Clé = suffixe de la MeshPart (`MET_Vehicle_Snowmobile_<Suffixe>` : Red, Steel, Iron, Rubber,
+-- Glass, Light ; fiche docs/reports/import-vehicles-station-2026-12-09.md) ; une pièce absente garde sa couleur d'origine.
+export type PartPaint = { color: Color3, material: Enum.Material }
+export type SkinSpec = { [string]: PartPaint }
+
 export type SnowmobileConfig = {
 	Unlock: UnlockConfig,
 	AssetsFolder: string, -- ReplicatedStorage.<AssetsFolder>.<VehiclesFolder>.<ModelName>
@@ -72,6 +78,10 @@ export type SnowmobileConfig = {
 	MovedTolerance: number, -- studs : personnage déplacé d'au moins ça par un autre service = balade terminée ("Moved")
 	SpeedPublishSeconds: number, -- s entre deux publications de l'attribut SnowmobileSpeed
 	Areas: { AreaRect }, -- zone de conduite (union de rectangles, mètres) : gabarit de la vallée et village
+	-- Habillages (B-2) : identifiant du catalogue -> peinture des pièces. Habillages de motoneige (emplacement
+	-- "SkinSnowmob" : SnowmobFlames, SnowmobChrome, SnowmobPioneer) et motoneige de l'aurore (objet de glisse "Ride").
+	-- Choix de l'habillage : Utilities/SnowmobileRules.SkinOf ; pose : Services/SnowmobileService (au départ).
+	Skins: { [string]: SkinSpec },
 }
 
 local function deepFreeze<T>(value: T): T
@@ -130,6 +140,34 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 	Areas = {
 		{ min = Vector2.new(-200, -120), max = Vector2.new(200, 440) }, -- gabarit (Config/ValleyTemplate.BoundsMin/Max)
 		{ min = Vector2.new(-190, -375), max = Vector2.new(190, -118) }, -- village (ValleyTemplate.Village), raccordé
+	},
+	-- Couleurs PROVISOIRES du Lead (à valider par l'Art en Play, éclairage Realistic) ; matières Roblox de base, aucune
+	-- texture ni image nouvelle. Vitres (Glass) et phares (Light) gardés partout : lisibilité de nuit.
+	Skins = {
+		-- Pack « Pionnier » (DEC-120) : « rouge et bois » : capot rouge profond, carénages et galerie en bois chaud,
+		-- châssis en bois sombre, laiton sur rien d'autre (sobre, premium).
+		SnowmobPioneer = {
+			Red = { color = Color3.fromRGB(168, 28, 32), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromRGB(142, 96, 56), material = Enum.Material.Wood },
+			Iron = { color = Color3.fromRGB(86, 56, 34), material = Enum.Material.Wood },
+		},
+		-- Flammes (Épique) : orange braise sur noir.
+		SnowmobFlames = {
+			Red = { color = Color3.fromRGB(232, 92, 28), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromRGB(34, 34, 38), material = Enum.Material.Metal },
+		},
+		-- Chrome (Légendaire) : capot et carénages chromés.
+		SnowmobChrome = {
+			Red = { color = Color3.fromRGB(214, 220, 228), material = Enum.Material.Foil },
+			Steel = { color = Color3.fromRGB(178, 186, 196), material = Enum.Material.Foil },
+		},
+		-- Motoneige de l'aurore (Divine, objet de glisse) : vert-bleu d'aurore, châssis nuit, phares turquoise.
+		SnowmobileAurora = {
+			Red = { color = Color3.fromRGB(40, 170, 160), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromRGB(96, 82, 170), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromRGB(26, 34, 64), material = Enum.Material.Metal },
+			Light = { color = Color3.fromRGB(120, 255, 220), material = Enum.Material.Neon },
+		},
 	},
 } :: SnowmobileConfig)
 
