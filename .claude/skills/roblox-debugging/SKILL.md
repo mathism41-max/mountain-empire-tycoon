@@ -84,3 +84,15 @@ Logs: label code for the MicroProfiler with `debug.profilebegin`/`debug.profilee
 - **Jest Roblox**: require every global from `JestGlobals` (`describe`, `it` and `expect` aren't implicit). Matchers are dot calls: `expect(x).toBe(y)`. The entry point is `Jest.runCLI(root, options, { projects }):awaitStatus()`. The roblox-cli runner in its docs is Roblox-internal.
 - **`TestService`**: `test:Check` records and continues, `test:Require` stops the test. Tables compare deeply, NaN never equals, Instances compare by identity. `NamePattern` is a plain substring, and only one run can go at a time. Checks made after a test ends are ignored, so a check in a thread that outlives its test doesn't count. A timed-out test leaves its spawned threads running.
 - **Luau Execution in CI**: physics doesn't run and place scripts don't start, so your script must require what it tests. DataModel changes aren't kept, but DataStore calls hit real data: use a test game. Whether `TestService.Enabled` is true in a task isn't documented, so check it at runtime. Return counts and gate on them (`roblox-tooling` §4).
+
+## 4. Méthode : cause racine, puis preuve (ajout du 2026-12-10, accord du créateur)
+
+Idées reprises et adaptées de `systematic-debugging` et `verification-before-completion` du plugin Superpowers (obra/superpowers v7.0.2, licence MIT, fichier `LICENSE-superpowers-MIT.txt`). Le plugin lui-même n'est pas installé (décision du créateur : on s'en sert seulement si on en a réellement besoin).
+
+**Pas de correctif avant la cause.** Un correctif sur le symptôme compte comme un échec. Quatre étapes, dans l'ordre :
+1. **Enquête** : lire le message d'erreur en entier (ligne, pile) ; reproduire à coup sûr (Play, profil `ResetProfile`, étapes notées) ; regarder ce qui a changé récemment (`git log`, synchro Rojo : comparer `utf8.len(Source)` à la taille sur disque) ; dans un système à plusieurs pièces (serveur → Remote → client → interface), journaliser à chaque frontière pour voir où la donnée se perd.
+2. **Comparaison** : trouver un cas qui marche dans le projet (un autre service, une autre plaque) et lister les différences, même petites.
+3. **Hypothèse** : une seule à la fois, écrite (« X est la cause parce que Y »), testée par le plus petit changement possible. Si elle tombe, nouvelle hypothèse, sans empiler les correctifs.
+4. **Correctif** : d'abord un test qui échoue (spec dans `tests/unit/`), puis un seul correctif, puis RunAll. **Après 3 correctifs ratés, s'arrêter** : le problème vient de l'architecture, le signaler au Studio Director au lieu d'en tenter un 4e.
+
+**Preuve avant « c'est fini ».** Aucun « corrigé », « ça marche » ou « tests verts » sans avoir lancé la vérification dans ce tour et lu sa sortie (statuts de `.claude/rules/honesty-and-verification.md`). Pour un test de non-régression, le cycle complet : test → vert ; annuler le correctif → le test doit **échouer** ; remettre le correctif → vert. Un test qui reste vert sans le correctif ne prouve rien. Le rapport d'un agent n'est pas une preuve : relire le diff ou relancer la vérification.
