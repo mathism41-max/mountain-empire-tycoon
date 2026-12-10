@@ -79,6 +79,9 @@ export type CharacterRigsConfig = {
 	-- Clip Blender toujours sans durée (asset non chargé) ou refusé par le préchargement : animation par défaut de
 	-- Roblox (DefaultClips) après ce délai, sinon ClipFallback (Characters/R15Rig).
 	LoadTimeoutSeconds: number,
+	-- Relecture QA S2-2 (2026-12-10) : préchargement d'un clip de l'Art trop long (TimedOut) ou piste toujours vide :
+	-- repli TEMPORAIRE, puis nouveaux essais après ces délais (s) ; un essai réussi rétablit le clip de l'Art.
+	PreloadRetrySeconds: { number },
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
 	-- Repli de chaque clip quand il n'a ni animation Blender ni animation par défaut.
@@ -503,6 +506,7 @@ local Config: CharacterRigsConfig = {
 		Marcel_Clap = { id = 83298561386070, length = 0.667, looped = true, maxSeconds = 2.5 },
 	},
 	LoadTimeoutSeconds = 8,
+	PreloadRetrySeconds = { 15, 30, 60, 120, 240 },
 	-- Vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/<id>/details, mêmes données que
 	-- MarketplaceService:GetProductInfo) : créateur Roblox (id 1), AssetTypeId 24 (Animation). Ne dépend plus du script
 	-- Animate du joueur (ni de son pack d'animations, ni de son personnage pas encore chargé).

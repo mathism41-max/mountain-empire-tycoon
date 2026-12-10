@@ -22,6 +22,16 @@
 -- garde la priorité écrite dans son fichier (Config ClipPriority : Ski et Walk Movement, Idle, Queue et Sit Idle, Wave
 -- Action ; plus de Core imposé). Clip Blender refusé par le préchargement (ContentProvider) ou toujours sans durée après
 -- LoadTimeoutSeconds : animation par défaut de Roblox (DefaultClips), sinon ClipFallback ; les rigs rechargent la piste.
+-- Relecture QA du 2026-12-10 (docs/reports/qa-lots-soir-2026-12-10.md) :
+-- - S2-1 : un clip qui bascule (repli, ou retour du clip de l'Art) est REJOUÉ aussitôt sur les rigs qui le jouent ou le
+--   demandent (R15Rules.ShouldReplay), même s'ils ne reçoivent qu'un seul Play (file de « L'héritage », ouverture,
+--   Lina assise) ; chaque piste vide est aussi surveillée sans attendre un nouveau Play.
+-- - S2-2 : préchargement suivi par clip ; « TimedOut » (connexion lente) = nouvel essai plus tard
+--   (CharacterRigs.PreloadRetrySeconds), jamais un abandon pour la session ; le délai d'une piste vide part de la fin
+--   du préchargement et ne court pas tant qu'il est en cours ; un repli dû à un délai est TEMPORAIRE : un essai réussi
+--   rétablit le clip de l'Art. Seul « Failure » (refus : droits, modération) est définitif.
+-- - S3-10 : geste nommé refusé au préchargement : NamedGesture renvoie nil (l'appelant sait qu'il n'est pas joué) ;
+--   SetPhase décale une piste dès qu'elle est chargée (skieurs de la file).
 -- Salut par-dessus une marche (Gesture « Wave » pendant Walk, Run ou Ski) : animation par défaut de Roblox, car
 -- Wave_R15 écrit aussi les jambes (au repos : à jouer à l'arrêt) et figerait la marche.
 --
@@ -45,6 +55,7 @@
 --   R15Rig.SetDetail(rig, detailed)               -- au loin : skis et accessoires cachés (figurant simplifié)
 --   R15Rig.Diagnose(): Diagnosis                   -- Studio : rigs actifs, pistes jouées, clips non chargés
 --   R15Rig.Play(rig, clip, speed)                 -- clip voulu (repli R15Rules.Resolve), vitesse de lecture
+--   R15Rig.SetPhase(rig, seconds)                 -- piste courante décalée (modulo sa durée) dès qu'elle est chargée
 --   R15Rig.Freeze(rig)                            -- plus d'animation (au loin, ou rangé)
 --   R15Rig.Available(): { [string]: boolean }     -- clips jouables
 
@@ -75,7 +86,8 @@ export type Rig = {
 	animator: Animator,
 	tracks: { [string]: AnimationTrack },
 	sources: { [string]: Animation }, -- Animation de chaque piste chargée (rechargée si le clip est passé au repli)
-	current: string?,
+	current: string?, -- clip joué (après repli)
+	wanted: string?, -- clip demandé au dernier Play (avant repli) : rejoué quand le clip de l'Art revient
 	speed: number,
 }
 
@@ -103,6 +115,17 @@ local R15Rig = {}
 
 local animations: { [string]: Animation } = {} -- clé de clip -> Animation partagée par tous les rigs
 local backups: { [string]: string } = {} -- clé de clip -> animation par défaut de Roblox si le clip Blender échoue
+local originals: { [string]: Animation } = {} -- clé de clip -> Animation d'origine (Art, sinon défaut de Roblox)
+local defaults: { [string]: Animation } = {} -- clé de clip -> Animation de repli (défaut de Roblox), créée au besoin
+local artIds: { [string]: string } = {} -- identifiant de l'asset de l'Art -> clé de clip (préchargés)
+local gestureIds: { [string]: string } = {} -- identifiant d'un geste nommé -> nom
+local preloadPending: { [string]: boolean } = {} -- clip en cours de préchargement
+local preloadDoneAt: { [string]: number } = {} -- fin du dernier préchargement (os.clock)
+local refused: { [string]: boolean } = {} -- refus définitif (Failure) : plus d'essai
+local retries: { [string]: number } = {} -- essais de préchargement déjà prévus
+local retryWaiting: { [string]: boolean } = {}
+local replayQueued: { [string]: boolean } = {}
+local gestureRefused: { [string]: boolean } = {}
 local overlayWave: Animation? = nil -- salut par défaut de Roblox, joué par-dessus une marche
 local gestureAnimations: { [string]: Animation } = {} -- gestes nommés (Config Gestures)
 local trackBorn: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -135,23 +158,172 @@ local function newAnimation(name: string, id: string): Animation
 	return made
 end
 
--- Clip Blender qui ne se charge pas : animation par défaut de Roblox (une seule fois), sinon clip retiré (repli
--- R15Rules.Resolve : ClipFallback, puis Idle). Les rigs rechargent leur piste au prochain Play (sources).
-local function giveUp(clip: string, reason: string)
+local preloadClips: (clips: { string }) -> ()
+
+-- Rejoue (au prochain tour, hors de tout Play en cours) les rigs qui jouent ou demandent `clip` (QA S2-1).
+-- `reloadEmpty` : leur piste encore vide de ce clip est rechargée (asset arrivé après coup).
+local function queueReplay(clip: string, reloadEmpty: boolean?)
+	if replayQueued[clip] then
+		return
+	end
+	replayQueued[clip] = true
+	task.defer(function()
+		replayQueued[clip] = nil
+		for rig in created do
+			if not R15Rules.ShouldReplay(rig.current, rig.wanted, clip) or not rig.holder:IsDescendantOf(game) then
+				continue
+			end
+			local loaded = rig.tracks[clip]
+			if reloadEmpty and loaded and loaded.Length <= 0 then
+				loaded:Stop(0)
+				loaded:Destroy()
+				rig.tracks[clip] = nil
+				rig.sources[clip] = nil
+			end
+			local ok, err = pcall(R15Rig.Play, rig, (rig.wanted or rig.current) :: any, rig.speed)
+			if not ok then
+				warn(`[R15Rig] clip {clip} : rig non rejoué ({err})`)
+			end
+		end
+	end)
+end
+
+-- Nouvel essai de préchargement d'un clip de l'Art (QA S2-2), après PreloadRetrySeconds[n] ; plus rien après le
+-- dernier (le repli reste pour la session, journalisé).
+local function scheduleRetry(clip: string)
+	if retryWaiting[clip] or refused[clip] or originals[clip] == nil then
+		return
+	end
+	local attempt = (retries[clip] or 0) + 1
+	local delay = R15Rules.PreloadRetryDelay(attempt)
+	if delay == nil then
+		warn(`[R15Rig] clip {clip} : plus de nouvel essai de chargement (repli gardé)`)
+		return
+	end
+	retries[clip] = attempt
+	retryWaiting[clip] = true
+	task.delay(delay, function()
+		retryWaiting[clip] = nil
+		preloadClips({ clip })
+	end)
+end
+
+-- Clip qui ne se charge pas : animation par défaut de Roblox s'il en a une, sinon clip retiré (repli
+-- R15Rules.Resolve : ClipFallback, puis Idle). `retry` : repli TEMPORAIRE (délai, connexion lente), le clip de l'Art est
+-- rechargé plus tard et rétabli s'il arrive. Les rigs concernés sont rejoués aussitôt (QA S2-1).
+local function giveUp(clip: string, reason: string, retry: boolean)
+	local current = animations[clip]
+	if current == nil then
+		return
+	end
 	local backup = backups[clip]
-	backups[clip] = nil
-	if backup then
-		animations[clip] = newAnimation(`R15_{clip}_Default`, backup)
-		warn(`[R15Rig] clip {clip} ({reason}) : animation par défaut de Roblox`)
-		return
+	local later = if retry then ", nouvel essai plus tard" else ""
+	if current == originals[clip] and backup ~= nil then
+		local fallback = defaults[clip]
+		if fallback == nil then
+			fallback = newAnimation(`R15_{clip}_Default`, backup)
+			defaults[clip] = fallback
+		end
+		animations[clip] = fallback
+		warn(`[R15Rig] clip {clip} ({reason}) : animation par défaut de Roblox{later}`)
+	else
+		animations[clip] = nil
+		available[clip] = nil
+		warn(`[R15Rig] clip {clip} ({reason}) : repli sur un autre clip{later}`)
 	end
-	if animations[clip] == nil then
-		return
-	end
-	animations[clip] = nil
-	available[clip] = nil
 	failed[clip] = true
-	warn(`[R15Rig] clip {clip} ({reason}) : repli sur un autre clip`)
+	if retry then
+		scheduleRetry(clip)
+	end
+	queueReplay(clip)
+end
+
+-- Le clip de l'Art est enfin chargé : il remplace son repli temporaire, rigs rejoués.
+local function restoreClip(clip: string)
+	local original = originals[clip]
+	if original == nil or refused[clip] then
+		return
+	end
+	if animations[clip] == original then
+		-- Nouvel essai réussi sans repli posé : pistes restées vides (asset arrivé après coup) rechargées. Au 1er
+		-- préchargement, rien : les pistes en cours de chargement se remplissent seules.
+		if (retries[clip] or 0) > 0 then
+			queueReplay(clip, true)
+		end
+		return
+	end
+	animations[clip] = original
+	available[clip] = true
+	failed[clip] = nil
+	print(`[R15Rig] clip {clip} chargé : animation de l'Art rétablie`)
+	queueReplay(clip)
+end
+
+local function onPreloaded(contentId: string, status: Enum.AssetFetchStatus)
+	local verdict = R15Rules.PreloadVerdict(status.Name)
+	if verdict == "Pending" then
+		return
+	end
+	local clip = artIds[contentId]
+	if clip then
+		preloadPending[clip] = nil
+		preloadDoneAt[clip] = os.clock()
+		if verdict == "Loaded" then
+			restoreClip(clip)
+		elseif verdict == "Refused" then
+			refused[clip] = true
+			if animations[clip] == originals[clip] then
+				giveUp(clip, "préchargement refusé", false)
+			end
+		else
+			warn(`[R15Rig] clip {clip} : préchargement trop long, nouvel essai plus tard`)
+			scheduleRetry(clip)
+		end
+		return
+	end
+	local gesture = gestureIds[contentId]
+	if gesture and verdict == "Refused" and not gestureRefused[gesture] then
+		gestureRefused[gesture] = true
+		warn(`[R15Rig] geste {gesture} : préchargement refusé (geste ignoré)`)
+	end
+end
+
+-- Préchargement (ContentProvider) des animations données ; `clips` : clips de l'Art suivis (préchargement en cours).
+local function runPreload(items: { Instance }, clips: { string })
+	if #items == 0 then
+		return
+	end
+	for _, clip in clips do
+		preloadPending[clip] = true
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			ContentProvider:PreloadAsync(items, onPreloaded)
+		end)
+		if not ok then
+			warn(`[R15Rig] préchargement des clips : {err}`)
+		end
+		-- Clip sans statut final (rappel absent) : le préchargement est terminé quand même.
+		for _, clip in clips do
+			if preloadPending[clip] then
+				preloadPending[clip] = nil
+				preloadDoneAt[clip] = os.clock()
+			end
+		end
+	end)
+end
+
+preloadClips = function(clips: { string })
+	local items: { Instance } = {}
+	local kept: { string } = {}
+	for _, clip in clips do
+		local original = originals[clip]
+		if original and not refused[clip] then
+			table.insert(items, original)
+			table.insert(kept, clip)
+		end
+	end
+	runPreload(items, kept)
 end
 
 -- Identifiants des clips : Blender (Config.Clips) d'abord, sinon défauts R15 de Roblox (Config.DefaultClips). Lu une
@@ -161,20 +333,22 @@ local function readClips()
 		return
 	end
 	clipsRead = true
-	local byId: { [string]: string } = {}
 	local preload: { Instance } = {}
+	local preloaded: { string } = {}
 	for clip in CharacterRigs.Clips :: { [string]: number } do
 		local primary, backup = R15Rules.ClipSources(clip)
 		if primary then
 			local made = newAnimation(`R15_{clip}`, primary)
 			animations[clip] = made
+			originals[clip] = made
 			available[clip] = true
 			if backup then
 				backups[clip] = backup
 			end
 			if R15Rules.ClipAsset((CharacterRigs.Clips :: { [string]: number })[clip]) then
-				byId[primary] = clip
+				artIds[primary] = clip
 				table.insert(preload, made)
+				table.insert(preloaded, clip)
 			end
 		end
 	end
@@ -187,24 +361,11 @@ local function readClips()
 		if id then
 			local made = newAnimation(`R15_Gesture_{name}`, id)
 			gestureAnimations[name] = made
+			gestureIds[id] = name
 			table.insert(preload, made)
 		end
 	end
-	if #preload > 0 then
-		task.spawn(function()
-			local ok, err = pcall(function()
-				ContentProvider:PreloadAsync(preload, function(contentId: string, status: Enum.AssetFetchStatus)
-					local clip = byId[contentId]
-					if clip and status == Enum.AssetFetchStatus.Failure then
-						giveUp(clip, "préchargement refusé")
-					end
-				end)
-			end)
-			if not ok then
-				warn(`[R15Rig] préchargement des clips : {err}`)
-			end
-		end)
-	end
+	runPreload(preload, preloaded)
 end
 
 function R15Rig.Available(): { [string]: boolean }
@@ -352,6 +513,7 @@ local function fromTemplate(template: Instance?, appearance: number, wrapperName
 		tracks = {},
 		sources = {},
 		current = nil,
+		wanted = nil,
 		speed = 1,
 	}
 	created[rig] = true
@@ -444,6 +606,7 @@ function R15Rig.Adopt(model: Model): Rig?
 		tracks = {},
 		sources = {},
 		current = nil,
+		wanted = nil,
 		speed = 1,
 	}
 	created[rig] = true
@@ -520,6 +683,45 @@ local function loadTrack(rig: Rig, key: string, animation: Animation): Animation
 	return made
 end
 
+local watchTrack: (rig: Rig, clip: string, loaded: AnimationTrack, round: number) -> ()
+local WATCH_ROUNDS = 8 -- vérifications au plus d'une piste vide (≈ 8 × LoadTimeoutSeconds)
+
+-- Piste toujours vide LoadTimeoutSeconds après sa création ou la fin du préchargement (jamais pendant) : le clip passe à
+-- son repli, temporaire pour un clip de l'Art (nouvel essai plus tard). "Pending" : on ne peut pas encore conclure.
+local function checkLoaded(rig: Rig, clip: string, loaded: AnimationTrack): "Done" | "Pending"
+	local born = trackBorn[loaded]
+	if born == nil then
+		return "Done"
+	end
+	if loaded.Length > 0 then
+		trackBorn[loaded] = nil -- chargée : plus rien à surveiller
+		return "Done"
+	end
+	local pending = preloadPending[clip] == true
+	if not R15Rules.TrackTimedOut(loaded.Length, os.clock(), born, pending, preloadDoneAt[clip]) then
+		return "Pending"
+	end
+	trackBorn[loaded] = nil
+	local animation = animations[clip]
+	if animation ~= nil and rig.sources[clip] == animation then
+		local fromArt = animation == originals[clip] and artIds[animation.AnimationId] ~= nil
+		giveUp(clip, `sans durée après {CharacterRigs.LoadTimeoutSeconds} s`, fromArt and not refused[clip])
+	end
+	return "Done"
+end
+
+-- Surveillance d'une piste neuve sans attendre un nouveau Play (QA S2-1 : rigs qui ne reçoivent qu'un seul Play).
+watchTrack = function(rig: Rig, clip: string, loaded: AnimationTrack, round: number)
+	task.delay(CharacterRigs.LoadTimeoutSeconds + 0.25, function()
+		if rig.tracks[clip] ~= loaded or trackBorn[loaded] == nil or not rig.holder:IsDescendantOf(game) then
+			return
+		end
+		if checkLoaded(rig, clip, loaded) == "Pending" and round < WATCH_ROUNDS then
+			watchTrack(rig, clip, loaded, round + 1)
+		end
+	end)
+end
+
 -- Piste d'un clip (priorité de son fichier, boucle sauf Wave). Clip passé au repli depuis le chargement : ancienne
 -- piste arrêtée et remplacée.
 local function track(rig: Rig, clip: string): AnimationTrack?
@@ -539,31 +741,17 @@ local function track(rig: Rig, clip: string): AnimationTrack?
 	end
 	local made = loadTrack(rig, clip, animation)
 	if made == nil then
-		giveUp(clip, "LoadAnimation refusé")
+		giveUp(clip, "LoadAnimation refusé", false)
 		return nil
 	end
 	made.Looped = R15Rules.Looped(clip)
 	made.Priority = PRIORITY[R15Rules.Priority(clip)] or Enum.AnimationPriority.Core
+	watchTrack(rig, clip, made, 1)
 	return made
 end
 
--- Piste toujours vide après LoadTimeoutSeconds (asset refusé sans erreur) : le clip passe à son repli.
-local function checkLoaded(rig: Rig, clip: string, loaded: AnimationTrack)
-	local born = trackBorn[loaded]
-	if born == nil then
-		return
-	end
-	if loaded.Length > 0 then
-		trackBorn[loaded] = nil -- chargée : plus rien à surveiller
-	elseif R15Rules.LoadFailed(loaded.Length, os.clock() - born) then
-		trackBorn[loaded] = nil
-		if animations[clip] ~= nil and rig.sources[clip] == animations[clip] then
-			giveUp(clip, `sans durée après {CharacterRigs.LoadTimeoutSeconds} s`)
-		end
-	end
-end
-
 function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
+	rig.wanted = clip
 	local resolved = R15Rules.Resolve(clip, R15Rig.Available())
 	if resolved == nil then
 		R15Rig.Freeze(rig)
@@ -592,6 +780,37 @@ function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
 		rig.speed = speed
 		wanted:AdjustSpeed(speed)
 	end
+end
+
+-- Décale la piste courante à `seconds` (modulo sa durée) : tout de suite si elle est chargée, sinon dès qu'elle l'est
+-- (au plus 2 × LoadTimeoutSeconds, vérifié 5 fois par seconde). QA S3-10 : décalage de phase des skieurs de la file,
+-- perdu quand la piste venait d'être chargée (durée encore nulle au 1er Play).
+function R15Rig.SetPhase(rig: Rig, seconds: number)
+	local clip = rig.current
+	if clip == nil or typeof(seconds) ~= "number" or seconds ~= seconds or math.abs(seconds) == math.huge then
+		return
+	end
+	local playing = rig.tracks[clip]
+	if playing == nil then
+		return
+	end
+	if playing.Length > 0 then
+		playing.TimePosition = seconds % playing.Length
+		return
+	end
+	task.spawn(function()
+		local deadline = os.clock() + 2 * CharacterRigs.LoadTimeoutSeconds
+		while os.clock() < deadline do
+			task.wait(0.2)
+			if rig.current ~= clip or rig.tracks[clip] ~= playing then
+				return
+			end
+			if playing.Length > 0 then
+				playing.TimePosition = seconds % playing.Length
+				return
+			end
+		end
+	end)
 end
 
 -- Geste ponctuel (Wave : piste non bouclée, priorité Action) joué PAR-DESSUS le clip courant (marche), sans le
@@ -626,8 +845,8 @@ function R15Rig.NamedGesture(rig: Rig, name: string): AnimationTrack?
 	readClips()
 	local _, spec = R15Rules.GestureAsset(name)
 	local animation = gestureAnimations[name]
-	if spec == nil or animation == nil then
-		return nil
+	if spec == nil or animation == nil or gestureRefused[name] then
+		return nil -- QA S3-10 : un geste refusé au préchargement n'est pas annoncé comme joué
 	end
 	local key = `Gesture:{name}`
 	local wanted = rig.tracks[key]

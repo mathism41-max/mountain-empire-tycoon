@@ -10,6 +10,9 @@
 --   joueurs à moins de TrackStuds de la caméra ; un rayon (deux au plus) par trace posée, jamais par image. Pool de
 --   MaxTotal pièces réutilisées (MaxPerOwner par joueur ; SnowLifeRules.Take recycle la plus ancienne). Fondu mis à
 --   jour FadeHz fois par seconde ; une trace effacée rend sa place (pièce gardée, transparente).
+-- - Lisibilité (Play du 2026-12-10, priorité du créateur) : creux bleu-gris ombré, dessous à LiftStuds au-dessus du sol
+--   touché (le relief rendu du Terrain Snow cachait les traces posées à +0,01), trace fraîche plus marquée
+--   (FreshBoost) qui se tasse en SettleSeconds, puis tenue et fondu.
 -- - Surfaces (SnowLifeRules.HitVerdict) : Terrain Snow / Glacier ou pièce en Snow / Glacier (rubans de piste compris).
 --   Rien sur les routes, dalles, planchers, bâtiments, roches ; une pièce sans collision d'une autre matière
 --   (feuillage, effets) est traversée par un 2e rayon qui ne voit que les pièces avec collision.
@@ -54,6 +57,7 @@ type Print = {
 	hold: number,
 	fade: number,
 	base: number,
+	fresh: number, -- transparence au moment de la pose (plus marquée), rejoint `base` en SettleSeconds
 	shown: number, -- dernière transparence écrite
 }
 
@@ -162,18 +166,25 @@ local function place(owner: number, cframe: CFrame, size: Vector3, color: Color3
 	local slot, fresh = SnowLifeRules.Take(pool, owner, now)
 	local entry = prints[slot]
 	if entry == nil or fresh then
-		entry = { part = newPart(), hold = 0, fade = 0, base = base, shown = 1 }
+		entry = { part = newPart(), hold = 0, fade = 0, base = base, fresh = base, shown = 1 }
 		prints[slot] = entry
 	end
 	local e = entry :: Print
 	local hold, fade = SnowLifeRules.PrintLife(SnowLifeController.GetTracks())
-	e.hold, e.fade, e.base = hold, fade, base
+	local fresh = math.max(0, base - CFG.FreshBoost)
+	e.hold, e.fade, e.base, e.fresh = hold, fade, base, fresh
 	e.part.Size = size
 	e.part.Color = color
 	e.part.CFrame = cframe
-	e.part.Transparency = base
-	e.shown = base
+	e.part.Transparency = fresh
+	e.shown = fresh
 	placed += 1
+end
+
+-- Centre d'une trace d'épaisseur `thickness` posée sur le sol `ground` (normale `normal`) : dessous à LiftStuds
+-- au-dessus du point touché, pour passer au-dessus du relief rendu du Terrain (Play du 2026-12-10).
+local function liftedCenter(ground: Vector3, normal: Vector3, thickness: number): Vector3
+	return ground + normal * (CFG.LiftStuds + thickness / 2)
 end
 
 -- Repère posé sur la neige : origine `at`, normale `up`, regard `look` (projeté sur le plan du sol).
@@ -238,7 +249,7 @@ local function stepBody(body: SnowLifeController.Body, now: number)
 			rejected += 1
 			return
 		end
-		local frame = groundFrame(ground + normal * 0.01, normal, dir)
+		local frame = groundFrame(liftedCenter(ground, normal, CFG.BootSize.Y), normal, dir)
 		if frame then
 			place(owner, frame, CFG.BootSize, CFG.BootColor, CFG.BaseTransparency, now)
 		end
@@ -254,7 +265,7 @@ local function stepBody(body: SnowLifeController.Body, now: number)
 			rejected += 1
 			return
 		end
-		local frame = groundFrame(ground + normal * 0.01, normal, flat.Unit)
+		local frame = groundFrame(liftedCenter(ground, normal, CFG.SkiThickness), normal, flat.Unit)
 		if frame == nil then
 			return
 		end
@@ -287,7 +298,8 @@ local function fadeStep(now: number)
 			entry.part.CFrame = PARK
 			entry.shown = 1
 		else
-			local alpha = SnowLifeRules.PrintTransparency(age, entry.hold, entry.fade, entry.base)
+			local alpha =
+				SnowLifeRules.PrintTransparency(age, entry.hold, entry.fade, entry.base, entry.fresh, CFG.SettleSeconds)
 			if math.abs(alpha - entry.shown) >= 0.02 then
 				entry.part.Transparency = alpha
 				entry.shown = alpha

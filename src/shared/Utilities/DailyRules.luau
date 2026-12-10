@@ -123,6 +123,37 @@ function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean
 	return out
 end
 
+-- Réponse envoyée au client après la remise des boosts (relecture QA S3-1, 2026-12-10) : ce qui a RÉELLEMENT été donné.
+-- `started` : secondes de Fête lancées tout de suite (jour à Fête lancée à l'ouverture) ; `storedParty` / `storedSpeed` :
+-- boosts réellement ajoutés à la réserve (0 si elle était pleine). Copie ; `gift` n'est pas modifié.
+function DailyRules.BoostReply(
+	gift: DailyGiftResult,
+	started: number,
+	storedParty: number,
+	storedSpeed: number
+): DailyGiftResult
+	local out = table.clone(gift)
+	local function count(x: number): number
+		return if typeof(x) == "number" and x == x and x > 0 then math.floor(x) else 0
+	end
+	if gift.party > 0 and gift.partyNow ~= nil then
+		local seconds = count(started)
+		out.partyStarted = seconds
+		if seconds > 0 then
+			out.partyNow = seconds
+		else
+			out.partyNow = nil -- rien lancé : Fête dans la réserve (party = 1) ou perdue (party = 0)
+			out.party = math.min(count(storedParty), gift.party)
+		end
+	elseif gift.party > 0 then
+		out.party = math.min(count(storedParty), gift.party)
+	end
+	if gift.speed > 0 then
+		out.speed = math.min(count(storedSpeed), gift.speed)
+	end
+	return out
+end
+
 -- Revenu de référence (centimes/min) d'une fenêtre : `cents` payés par les clients pendant `seconds` secondes de
 -- station ouverte hors Fête. nil si la fenêtre est trop courte (moins d'une minute : on garde l'ancienne valeur).
 function DailyRules.RefFromWindow(cents: number, seconds: number): number?

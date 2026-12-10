@@ -49,6 +49,8 @@ local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
 local ImageGradeController = require(script.Parent:WaitForChild("ImageGradeController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+-- Arène des coffres (2026-12-10) : grotte sans brume pendant la scène ; brume réappliquée à la sortie (Released).
+local ArenaLight = require(script.Parent.Parent:WaitForChild("ChestArena"):WaitForChild("ArenaLight"))
 
 local MANUAL_ATTRIBUTE = "MET_ManualAtmosphere"
 local PROFILE_ATTRIBUTE = "MET_DistantViewProfile"
@@ -85,7 +87,7 @@ local function manualInStudio(): boolean
 end
 
 local function applyAtmosphere()
-	if not DistantView.ApplyAtmosphere or manualInStudio() then
+	if not DistantView.ApplyAtmosphere or manualInStudio() or ArenaLight.IsHolding() then
 		return
 	end
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
@@ -367,6 +369,7 @@ function DistantViewController.Start()
 		end
 	end)
 	Lighting:GetAttributeChangedSignal(MANUAL_ATTRIBUTE):Connect(applyAtmosphere)
+	ArenaLight.Released:Connect(applyAtmosphere)
 	applyAtmosphere()
 
 	if not DistantView.RibbonLift then

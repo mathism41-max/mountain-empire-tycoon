@@ -15,6 +15,12 @@
 --   est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au plus tard RevealHoldMax secondes après la
 --   révélation si l'interface n'appelle pas Close().
 -- - Le HUD n'est pas caché ici : c'est l'ui-ux qui le fait (UI/ChestOpening), comme pour les bandes.
+-- - Éclairage (Play du 2026-12-10, grotte délavée au coucher du soleil) : client/ChestArena/ArenaLight pose
+--   l'éclairage propre à la grotte (sans brume, sans les effets d'image du monde) sous l'écran noir, et le rend
+--   exactement dans giveBack (fin normale, Close, Skip, erreur).
+-- - Révélation (même Play : boîte cadeau gagnante trop grosse, devant le coffre) : la caméra reste au repère
+--   CameraZoom et vise un peu sous l'objet gagné (ChestArenaRules.RevealFrame), réduit à Reveal.ScreenHeight de
+--   l'image (ChestArenaRules.RevealItemSize).
 --
 -- API publique (pour l'ui-ux, UI/ChestOpening) :
 --   ChestArenaController.Play(request, options?): PlayHandle?  -- nil si refusé (déjà en cours, demande invalide)
@@ -23,7 +29,8 @@
 --     options : Types/ChestArena.ArenaOptions { reducedMotion?, reduceFlashes?, visualEffects?, fast?, short?,
 --               manualOpen?, holdAtReveal? (défaut true), transition? (défaut true), lowQuality?, revealSound? } ;
 --               champ absent : lu dans les Paramètres (SettingsController) et Roblox (GuiService.ReducedMotionEnabled)
---     PlayHandle : { Revealed: Signal<()>, Finished: Signal<ArenaOutcome>, Await: () -> ArenaOutcome }
+--     PlayHandle : { Revealed: Signal<()>, Finished: Signal<ArenaOutcome>, PhaseChanged: Signal<ArenaPhase>,
+--                    Await: () -> ArenaOutcome }  -- PhaseChanged : phases de CETTE ouverture seulement (2026-12-10)
 --   ChestArenaController.Skip()             -- passer : saute à la révélation ; pendant la révélation : Close()
 --   ChestArenaController.OpenNow()          -- manualOpen : le joueur ouvre le coffre (bouton « Ouvrir »)
 --   ChestArenaController.Close()            -- quitter l'arène (fondu au noir, caméra et contrôles rendus)
@@ -57,6 +64,7 @@ local Signal = require(Utilities:WaitForChild("Signal"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
 
 local Client = script.Parent.Parent
+local ArenaLight = require(Client:WaitForChild("ChestArena"):WaitForChild("ArenaLight"))
 local ArenaOverlay = require(Client:WaitForChild("ChestArena"):WaitForChild("ArenaOverlay"))
 local ArenaScene = require(Client:WaitForChild("ChestArena"):WaitForChild("ArenaScene"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
@@ -80,6 +88,7 @@ type ChestRig = ArenaScene.ChestRig
 export type PlayHandle = {
 	Revealed: Signal.Signal<()>,
 	Finished: Signal.Signal<ArenaOutcome>,
+	PhaseChanged: Signal.Signal<ArenaPhase>, -- phases de cette ouverture seulement (le signal global reste)
 	Await: () -> ArenaOutcome,
 }
 
@@ -153,6 +162,7 @@ type Playback = {
 	saved: Saved?,
 	finishedSignal: Signal.Signal<ArenaOutcome>,
 	revealedSignal: Signal.Signal<()>,
+	phaseSignal: Signal.Signal<ArenaPhase>,
 	outcome: ArenaOutcome?,
 	transitionIn: number,
 	lineIn: number,
@@ -300,6 +310,11 @@ local function giveBack(p: Playback)
 	if scene then
 		pcall(ArenaScene.Hide, scene)
 	end
+	-- Éclairage du monde rendu tel qu'avant (sans effet si l'arène ne l'avait pas encore pris).
+	local lightOk, lightErr = pcall(ArenaLight.End)
+	if not lightOk then
+		warn(`[ChestArena] éclairage non rendu : {lightErr}`)
+	end
 	if saved == nil then
 		return
 	end
@@ -335,6 +350,7 @@ end
 -- ===== Fin =====
 
 local stopRender: () -> ()
+local firePhase: (p: Playback, phase: ArenaPhase) -> ()
 
 local function finish(p: Playback, err: string?)
 	if p.outcome ~= nil then
@@ -359,13 +375,25 @@ local function abort(p: Playback, err: string)
 	stopRender()
 end
 
+-- Phase annoncée au signal de CETTE ouverture (handle de Play) puis au signal global ; une erreur d'un abonné de
+-- l'ouverture ne coupe pas la scène.
+firePhase = function(p: Playback, phase: ArenaPhase)
+	local ok, err = pcall(function()
+		p.phaseSignal:Fire(phase)
+	end)
+	if not ok then
+		warn(`[ChestArena] PhaseChanged (ouverture) : {err}`)
+	end
+	ChestArenaController.PhaseChanged:Fire(phase)
+end
+
 local function beginOut(p: Playback)
 	if p.stage == "Out" or p.stage == "OutFade" then
 		return
 	end
 	p.stage = "Out"
 	p.stageAt = os.clock()
-	ChestArenaController.PhaseChanged:Fire("Exit")
+	firePhase(p, "Exit")
 end
 
 -- ===== Mise en place (sous l'écran noir) =====
@@ -407,6 +435,8 @@ local function setup(p: Playback)
 	scene.winnerLight.Brightness = 0
 	takeOver(p, camera)
 	ArenaScene.Show(scene, camera)
+	-- Sous l'écran noir : la grotte prend son propre éclairage (rendu dans giveBack, erreur comprise).
+	ArenaLight.Begin(p.opts.low)
 end
 
 -- ===== Rendu d'un instant t de la scène =====
@@ -434,6 +464,11 @@ local function winnerPosition(p: Playback, scene: Scene): Vector3
 	return display.gem.Position + Vector3.new(0, ChestArena.ItemHover, 0)
 end
 
+-- Cadre de la révélation : caméra au repère de zoom de l'Art, objet gagné un peu au-dessus du centre.
+local function revealView(p: Playback, scene: Scene, zoom: CFrame, fov: number): CFrame
+	return ChestArenaRules.RevealFrame(zoom.Position, winnerPosition(p, scene), fov)
+end
+
 local function cameraAt(p: Playback, scene: Scene, span: PhaseSpan, alpha: number, t: number): (CFrame, number)
 	local m = scene.markers
 	local f = scene.fov
@@ -448,7 +483,7 @@ local function cameraAt(p: Playback, scene: Scene, span: PhaseSpan, alpha: numbe
 		elseif phase == "Rise" or phase == "Spin" then
 			return start, f.Start
 		end
-		return zoom, f.Zoom
+		return revealView(p, scene, zoom, f.Zoom), f.Zoom
 	end
 	local tl = p.timeline
 	if early then
@@ -468,14 +503,15 @@ local function cameraAt(p: Playback, scene: Scene, span: PhaseSpan, alpha: numbe
 	elseif phase == "Zoom" then
 		local k = smooth(alpha)
 		local from = start:Lerp(zoom, 0.12)
-		return from:Lerp(zoom, k), f.Start + (f.Zoom - f.Start) * k
+		return from:Lerp(revealView(p, scene, zoom, f.Zoom), k), f.Start + (f.Zoom - f.Start) * k
 	end
 	-- Rayons, animation spéciale, révélation : très lente dérive autour de l'objet gagné (part de 0 à la fin du zoom).
+	local view = revealView(p, scene, zoom, f.Zoom)
 	local drift = math.sin((t - p.zoomEnd) * 0.35) * math.rad(2)
 	local pivot = winnerPosition(p, scene)
 	local turn = CFrame.Angles(0, drift, 0)
-	local aim = zoom.Position + zoom.LookVector * (zoom.Position - pivot).Magnitude
-	return CFrame.lookAt(pivot + turn * (zoom.Position - pivot), pivot + turn * (aim - pivot)), f.Zoom
+	local aim = view.Position + view.LookVector * (view.Position - pivot).Magnitude
+	return CFrame.lookAt(pivot + turn * (view.Position - pivot), pivot + turn * (aim - pivot)), f.Zoom
 end
 
 local function poseChest(p: Playback, scene: Scene, chest: ChestRig, span: PhaseSpan, t: number)
@@ -592,7 +628,6 @@ local function placeItems(p: Playback, scene: Scene, span: PhaseSpan, alpha: num
 		display.plinth:PivotTo(CFrame.new(position) * ring.Rotation)
 		local isWinner = index == p.winIndex
 		local scale = size * (if p.dimmed and not isWinner then 0.75 else 1)
-		display.billboard.Size = UDim2.fromScale(scale, scale)
 		if isWinner and p.dimmed then
 			-- L'objet gagné monte un peu et sa pierre tourne lentement (immobile si mouvements réduits).
 			local lift = if p.opts.reduced then 0.6 else 0.6 * smooth((t - p.zoomStart) / 0.6)
@@ -601,7 +636,15 @@ local function placeItems(p: Playback, scene: Scene, span: PhaseSpan, alpha: num
 				* CFrame.new(display.spot + Vector3.new(0, 0.5 + lift, 0))
 				* CFrame.Angles(0, turn, 0)
 				* CFrame.Angles(math.rad(45), 0, math.rad(45))
+			-- Taille raisonnable à l'écran (Reveal.ScreenHeight), atteinte pendant le zoom.
+			local eye: CFrame = scene.markers.CameraZoom
+			local distance = (eye.Position - winnerPosition(p, scene)).Magnitude
+			local target = ChestArenaRules.RevealItemSize(distance, scene.fov.Zoom)
+			local zoomSeconds = math.max(p.zoomEnd - p.zoomStart, 1e-3)
+			local k = if p.opts.reduced then 1 else smooth((t - p.zoomStart) / zoomSeconds)
+			scale = size + (target - size) * k
 		end
+		display.billboard.Size = UDim2.fromScale(scale, scale)
 	end
 	-- Tic à chaque objet qui passe devant la caméra.
 	if phase == "Spin" and not p.opts.reduced then
@@ -720,7 +763,7 @@ local function ambient(p: Playback, scene: Scene, span: PhaseSpan, alpha: number
 end
 
 local function onPhase(p: Playback, scene: Scene, previous: ArenaPhase?, phase: ArenaPhase, t: number)
-	ChestArenaController.PhaseChanged:Fire(phase)
+	firePhase(p, phase)
 	if previous == "Spin" then
 		cue(p, "Stop", t)
 	end
@@ -1010,6 +1053,7 @@ function ChestArenaController.Play(request: ArenaRequest, options: ArenaOptions?
 		saved = nil,
 		finishedSignal = Signal.new() :: Signal.Signal<ArenaOutcome>,
 		revealedSignal = Signal.new() :: Signal.Signal<()>,
+		phaseSignal = Signal.new() :: Signal.Signal<ArenaPhase>,
 		outcome = nil,
 		transitionIn = if opts.transition
 			then (if opts.fast then transition.blackIn * 0.5 else transition.blackIn)
@@ -1022,6 +1066,7 @@ function ChestArenaController.Play(request: ArenaRequest, options: ArenaOptions?
 	local handle: PlayHandle = {
 		Revealed = p.revealedSignal,
 		Finished = p.finishedSignal,
+		PhaseChanged = p.phaseSignal,
 		Await = function(): ArenaOutcome
 			local outcome = p.outcome
 			if outcome then

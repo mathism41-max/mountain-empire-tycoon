@@ -17,6 +17,9 @@ export type FootprintsConfig = {
 	StrideStuds: number, -- distance entre deux pas (pied gauche puis pied droit)
 	FootSpacing: number, -- studs entre les deux pieds
 	BootSize: Vector3, -- largeur, épaisseur, longueur d'une empreinte
+	-- Jour entre le point touché par le rayon et le DESSOUS de la trace (studs) : le relief rendu du Terrain Snow passe
+	-- au-dessus du sol de collision (Play du 2026-12-10 : traces posées à +0,01 invisibles, cachées par la neige).
+	LiftStuds: number,
 	SkiSpacing: number, -- studs entre les deux sillons
 	SkiWidth: number,
 	SkiThickness: number,
@@ -29,8 +32,11 @@ export type FootprintsConfig = {
 	HoldSeconds: { [number]: number },
 	FadeSeconds: number,
 	FadeHz: number,
-	BaseTransparency: number, -- empreinte fraîche
-	SkiTransparency: number, -- sillon frais
+	BaseTransparency: number, -- empreinte pendant la tenue
+	SkiTransparency: number, -- sillon pendant la tenue
+	-- Trace fraîche plus marquée : transparence de départ = base - FreshBoost, qui rejoint la base en SettleSeconds.
+	FreshBoost: number,
+	SettleSeconds: number,
 	BootColor: Color3,
 	SkiColor: Color3,
 	MinRobloxQuality: number, -- qualité graphique Roblox réglée à la main en dessous : traces coupées
@@ -107,10 +113,13 @@ local SnowLife: SnowLifeConfig = {
 		MinSpeed = 2,
 		StrideStuds = 2.3,
 		FootSpacing = 0.9,
-		BootSize = Vector3.new(0.55, 0.06, 1.05),
+		-- Play du 2026-12-10 (priorité du créateur : « on doit les voir nettement à 10-15 studs, jour et nuit ») :
+		-- empreinte proche d'un pied R15 (≈ 0,8 × 1,2), un peu plus épaisse et posée AU-DESSUS du relief rendu.
+		BootSize = Vector3.new(0.72, 0.08, 1.15),
+		LiftStuds = 0.12,
 		SkiSpacing = 0.95,
-		SkiWidth = 0.28,
-		SkiThickness = 0.05,
+		SkiWidth = 0.3,
+		SkiThickness = 0.07,
 		SkiSegmentSeconds = 0.2,
 		SkiSegmentMin = 3,
 		SkiSegmentMax = 9,
@@ -118,10 +127,14 @@ local SnowLife: SnowLifeConfig = {
 		HoldSeconds = table.freeze({ [1] = 12, [2] = 17, [3] = 22 }),
 		FadeSeconds = 8,
 		FadeHz = 4,
-		BaseTransparency = 0.35,
-		SkiTransparency = 0.45,
-		BootColor = Color3.fromHex("C7D4E4"), -- creux bleuté à l'ombre (neige tassée)
-		SkiColor = Color3.fromHex("D2DDEA"),
+		-- Creux ombré bleu-gris : la neige du Terrain est #E3EAF4 (tools/studio/BuildMountain) ; l'ancien #C7D4E4 à
+		-- 0,35-0,49 de transparence s'y confondait. Même teinte que l'ombre bleutée de la nuit (DEC-082) : ne jure pas.
+		BaseTransparency = 0.28,
+		SkiTransparency = 0.34,
+		FreshBoost = 0.16,
+		SettleSeconds = 3,
+		BootColor = Color3.fromHex("8B9CB8"),
+		SkiColor = Color3.fromHex("9AABC6"),
 		MinRobloxQuality = 4,
 	}),
 	TreeSnow = table.freeze({
@@ -179,6 +192,9 @@ local F = SnowLife.Footprints
 assert(F.MaxPerOwner >= 2 and F.MaxPerOwner <= F.MaxTotal, "[Config.SnowLife] MaxPerOwner <= MaxTotal")
 assert(F.MaxTotal <= 200, "[Config.SnowLife] budget des traces (200 pièces au plus)")
 assert(F.SkiSegmentMin > 0 and F.SkiSegmentMin <= F.SkiSegmentMax, "[Config.SnowLife] tronçons de skis")
+assert(F.LiftStuds >= 0.05 and F.LiftStuds <= 0.3, "[Config.SnowLife] traces : 0,05 à 0,3 stud au-dessus du sol")
+assert(F.FreshBoost >= 0 and F.FreshBoost <= F.BaseTransparency, "[Config.SnowLife] trace fraîche : transparence >= 0")
+assert(F.SettleSeconds >= 0 and F.SettleSeconds <= F.HoldSeconds[1], "[Config.SnowLife] tassement dans la tenue")
 for _, hold in F.HoldSeconds do
 	local total = hold + F.FadeSeconds
 	assert(total >= 20 and total <= 30, "[Config.SnowLife] traces : 20 à 30 s en tout")

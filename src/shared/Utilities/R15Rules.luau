@@ -273,6 +273,55 @@ function R15Rules.LoadFailed(length: number, ageSeconds: number): boolean
 	return (not finite(length) or length <= 0) and ageSeconds >= CharacterRigs.LoadTimeoutSeconds
 end
 
+export type PreloadVerdict = "Loaded" | "Refused" | "Retry" | "Pending"
+
+-- Relecture QA S2-2 (2026-12-10) : statut du préchargement (ContentProvider, nom de Enum.AssetFetchStatus) d'un clip
+-- de l'Art : "Loaded" (Success) ; "Refused" (Failure : refus définitif, droits ou modération) ; "Retry" (TimedOut :
+-- connexion lente, nouvel essai plus tard, jamais un abandon pour la session) ; "Pending" (autre statut).
+function R15Rules.PreloadVerdict(statusName: unknown): PreloadVerdict
+	if statusName == "Success" then
+		return "Loaded"
+	elseif statusName == "Failure" then
+		return "Refused"
+	elseif statusName == "TimedOut" then
+		return "Retry"
+	end
+	return "Pending"
+end
+
+-- Piste toujours vide : chargement raté ? Jamais tant que le préchargement du clip est en cours ; sinon le délai
+-- LoadTimeoutSeconds part de la plus tardive des deux dates (piste créée, préchargement terminé).
+function R15Rules.TrackTimedOut(
+	length: number,
+	now: number,
+	bornAt: number,
+	preloadPending: boolean,
+	preloadDoneAt: number?
+): boolean
+	if preloadPending or not finite(now) or not finite(bornAt) then
+		return false
+	end
+	local from = bornAt
+	if preloadDoneAt ~= nil and finite(preloadDoneAt) and preloadDoneAt > from then
+		from = preloadDoneAt
+	end
+	return R15Rules.LoadFailed(length, now - from)
+end
+
+-- Délai (s) avant le `attempt`-ième nouvel essai de préchargement (1 = premier) ; nil : plus d'essai.
+function R15Rules.PreloadRetryDelay(attempt: number): number?
+	if not finite(attempt) or attempt < 1 then
+		return nil
+	end
+	return CharacterRigs.PreloadRetrySeconds[math.floor(attempt)]
+end
+
+-- Relecture QA S2-1 (2026-12-10) : un clip qui bascule (repli, ou retour du clip de l'Art) est rejoué sur les rigs qui
+-- le jouent (`current`) ou le demandent (`wanted`, joué par son repli), même s'ils ne reçoivent qu'un seul Play.
+function R15Rules.ShouldReplay(current: string?, wanted: string?, clip: string): boolean
+	return current ~= nil and (current == clip or wanted == clip)
+end
+
 function R15Rules.GestureAsset(name: string): (string?, CharacterRigs.GestureSpec?)
 	local spec = CharacterRigs.Gestures[name]
 	if spec == nil then

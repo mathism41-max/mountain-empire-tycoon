@@ -621,4 +621,34 @@ function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: b
 	return colors[i]:Lerp(colors[j], x - math.floor(x))
 end
 
+-- ===== Cadrage de la révélation (Play du 2026-12-10 : objet gagné trop gros, il cachait le coffre) =====
+
+local function positiveFinite(x: unknown): boolean
+	return typeof(x) == "number" and x == x and x > 0 and x < math.huge
+end
+
+-- Taille (studs) de l'objet gagné à la révélation : Reveal.ScreenHeight de la hauteur de l'image à `distance` studs de
+-- la caméra (champ vertical `fovDeg`), bornée à [Reveal.MinItemStuds, ItemSize]. Entrée invalide : ItemSize.
+function ChestArenaRules.RevealItemSize(distance: number, fovDeg: number): number
+	local cfg = ChestArena.Reveal
+	if not positiveFinite(distance) or not positiveFinite(fovDeg) or fovDeg >= 179 then
+		return ChestArena.ItemSize
+	end
+	local visible = 2 * distance * math.tan(math.rad(fovDeg) / 2)
+	local low = math.min(cfg.MinItemStuds, ChestArena.ItemSize)
+	return math.clamp(cfg.ScreenHeight * visible, low, ChestArena.ItemSize)
+end
+
+-- Caméra de la révélation : à `eye` (repère CameraZoom de l'Art), elle vise un peu SOUS l'objet gagné `item`, qui
+-- apparaît Reveal.AboveCenter (part de la hauteur de l'image) au-dessus du centre. Objet sur l'œil : regard inchangé.
+function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number): CFrame
+	local distance = (item - eye).Magnitude
+	if distance < 1e-3 or not positiveFinite(fovDeg) or fovDeg >= 179 then
+		return CFrame.new(eye)
+	end
+	local straight = CFrame.lookAt(eye, item)
+	local drop = ChestArena.Reveal.AboveCenter * 2 * distance * math.tan(math.rad(fovDeg) / 2)
+	return CFrame.lookAt(eye, item - straight.UpVector * drop)
+end
+
 return ChestArenaRules

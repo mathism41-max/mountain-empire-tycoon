@@ -1009,10 +1009,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- Pistes chargées une fois les rigs dans le Workspace (Animator:LoadAnimation), décalées dans la boucle.
 	for _, entry in queueRigs do
 		R15Rig.Play(entry.rig, queue.Clip :: R15Rules.ClipKey, 1)
-		local playing = if entry.rig.current then entry.rig.tracks[entry.rig.current :: string] else nil
-		if playing and playing.Length > 0 then
-			playing.TimePosition = entry.phase % playing.Length
-		end
+		-- QA S3-10 (2026-12-10) : la piste vient d'être chargée (durée encore nulle) ; le décalage est posé dès
+		-- qu'elle l'est, sinon les skieurs de la file piétinaient tous en même temps.
+		R15Rig.SetPhase(entry.rig, entry.phase)
 	end
 	note(
 		if #queueRigs > 0

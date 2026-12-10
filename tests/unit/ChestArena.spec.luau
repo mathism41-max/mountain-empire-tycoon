@@ -378,4 +378,34 @@ return function(test: TestKit.TestFn)
 		Equal(R.CycleColor("Divine", 0), cycle.colors[1])
 		True(R.CycleColor("Divine", cycle.period / #cycle.colors / 2) ~= cycle.colors[1], "le cycle avance")
 	end)
+
+	test(
+		"Révélation (Play du 2026-12-10) : objet gagné à taille raisonnable, un peu au-dessus du centre",
+		function()
+			local cfg = ChestArena.Reveal
+			local fov = ChestArena.Fov.Zoom
+			local half = math.tan(math.rad(fov) / 2)
+			-- Repères de secours : caméra de zoom à ≈ 5 studs de l'objet du socle de devant.
+			local eye = ChestArena.Markers.CameraZoom.Position
+			local item = Vector3.new(0, 4.85, -10)
+			local d = (item - eye).Magnitude
+			local size = R.RevealItemSize(d, fov)
+			Near(size / (2 * d * half), cfg.ScreenHeight, 1e-6, "part de la hauteur de l'image")
+			True(size < ChestArena.ItemSize, `réduit ({size} < {ChestArena.ItemSize} studs)`)
+			Equal(R.RevealItemSize(1000, fov), ChestArena.ItemSize, "jamais plus grand qu'au repos")
+			Equal(R.RevealItemSize(0.01, fov), math.min(cfg.MinItemStuds, ChestArena.ItemSize), "taille minimale")
+			Equal(R.RevealItemSize(0 / 0, fov), ChestArena.ItemSize, "NaN : taille de repos")
+			Equal(R.RevealItemSize(d, 0), ChestArena.ItemSize, "champ nul : taille de repos")
+			local frame = R.RevealFrame(eye, item, fov)
+			Near((frame.Position - eye).Magnitude, 0, 1e-3, "la caméra reste au repère de l'Art")
+			local rel = frame:PointToObjectSpace(item)
+			True(rel.Z < 0, "objet devant la caméra")
+			Near((rel.Y / -rel.Z) / (2 * half), cfg.AboveCenter, 0.01, "au-dessus du centre")
+			Near(rel.X, 0, 1e-3, "centré en largeur")
+			local top = (rel.Y / -rel.Z) / (2 * half) + cfg.ScreenHeight / 2
+			True(top < 0.5, "entièrement dans l'image (haut)")
+			local same = R.RevealFrame(eye, eye, fov)
+			Near((same.Position - eye).Magnitude, 0, 1e-3, "objet sur l'œil : aucune erreur")
+		end
+	)
 end

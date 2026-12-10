@@ -51,6 +51,37 @@ export type Cycle = { colors: { Color3 }, period: number }
 
 export type SoundCue = { tone: string, volume: number, pitch: number }
 
+-- Éclairage PROPRE à l'arène (Play du 2026-12-10 : au coucher du soleil, l'Atmosphere du monde délavait la grotte en
+-- crème ; la nuit, elle était bien). Posé par client/ChestArena/ArenaLight pendant toute la scène, puis rendu.
+export type ArenaLighting = {
+	ClockTime: number, -- heure figée (la grotte est fermée : seule l'ambiance compte)
+	Brightness: number,
+	ExposureCompensation: number,
+	Ambient: Color3,
+	OutdoorAmbient: Color3,
+	ColorShiftTop: Color3,
+	ColorShiftBottom: Color3,
+	FogEnd: number, -- brouillard classique repoussé (sans effet si une Atmosphere existe)
+	AtmosphereDensity: number, -- 0 : aucune brume dans la grotte
+	AtmosphereHaze: number,
+	AtmosphereGlare: number,
+	AtmosphereOffset: number,
+	-- Lueur propre (l'éclat du Bloom du monde est coupé avec les autres effets) ; coupée en qualité basse.
+	BloomIntensity: number,
+	BloomSize: number,
+	BloomThreshold: number,
+}
+
+-- Cadrage de la révélation (Play du 2026-12-10 : la boîte cadeau gagnante, 2,2 studs à ≈ 5 studs de la caméra,
+-- couvrait 58 % de la hauteur de l'écran et cachait le coffre). L'objet gagné est réduit pour occuper ScreenHeight de la
+-- hauteur de l'image à la distance de la caméra, et la caméra vise un peu sous lui : il apparaît AboveCenter au-dessus
+-- du centre (en part de la hauteur de l'écran). La caméra reste au repère CameraZoom de l'Art (aucun mur traversé).
+export type RevealFraming = {
+	ScreenHeight: number,
+	AboveCenter: number,
+	MinItemStuds: number,
+}
+
 export type ChestArenaConfig = {
 	HiddenOrigin: CFrame,
 	SlotCount: number,
@@ -110,6 +141,8 @@ export type ChestArenaConfig = {
 	Sounds: { [string]: SoundCue },
 	DisplayOrder: number,
 	DebugAttribute: string,
+	Lighting: ArenaLighting,
+	Reveal: RevealFraming,
 }
 
 local function timing(
@@ -362,6 +395,29 @@ local ChestArena: ChestArenaConfig = {
 	}),
 	DisplayOrder = 29, -- écran noir et ligne de lumière : JUSTE SOUS UI/RarityReveal (30), qui s'affiche par-dessus
 	DebugAttribute = "MET_DebugArena", -- Studio : attribut LOCAL du joueur (voir ChestArenaController)
+	-- Valeurs de la nuit du cycle (Config/DayLighting, DEC-082), jugée bien rendue au Play du 2026-12-10, sans brume.
+	Lighting = table.freeze({
+		ClockTime = 0.6,
+		Brightness = 1,
+		ExposureCompensation = 0.15,
+		Ambient = Color3.fromHex("303A62"),
+		OutdoorAmbient = Color3.fromHex("5A6AA4"),
+		ColorShiftTop = Color3.fromHex("A8BCEE"),
+		ColorShiftBottom = Color3.fromHex("34467A"),
+		FogEnd = 100_000,
+		AtmosphereDensity = 0,
+		AtmosphereHaze = 0,
+		AtmosphereGlare = 0,
+		AtmosphereOffset = 0,
+		BloomIntensity = 0.5,
+		BloomSize = 24,
+		BloomThreshold = 1.2,
+	}),
+	Reveal = table.freeze({
+		ScreenHeight = 0.24, -- ≈ un quart de la hauteur de l'écran (proposition ui-ux : « taille raisonnable »)
+		AboveCenter = 0.12, -- un peu au-dessus du centre (la carte de révélation est en bas, le titre en haut)
+		MinItemStuds = 0.6,
+	}),
 }
 
 for _, spec in Rarities.List do
@@ -370,5 +426,14 @@ for _, spec in Rarities.List do
 	assert(ChestArena.Flash.peak[spec.id] ~= nil, `[Config.ChestArena] éclair absent pour {spec.id}`)
 end
 assert(ChestArena.SlotCount >= 4 and ChestArena.SlotCount <= 12, "[Config.ChestArena] 4 à 12 socles")
+assert(
+	ChestArena.Reveal.ScreenHeight > 0 and ChestArena.Reveal.ScreenHeight <= 0.4,
+	"[Config.ChestArena] objet gagné : 40 % de l'écran au plus"
+)
+assert(
+	math.abs(ChestArena.Reveal.AboveCenter) + ChestArena.Reveal.ScreenHeight / 2 <= 0.45,
+	"[Config.ChestArena] objet gagné : entièrement dans l'image"
+)
+assert(ChestArena.Lighting.AtmosphereDensity == 0, "[Config.ChestArena] aucune brume dans la grotte fermée")
 
 return table.freeze(ChestArena)

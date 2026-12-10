@@ -66,6 +66,33 @@ return function(test: TestKit.TestFn)
 		True(SnowLifeRules.PrintExpired(0 / 0, 10, 8), "NaN : effacée")
 	end)
 
+	test(
+		"Traces lisibles (Play du 2026-12-10) : plus sombres, au-dessus du relief, fraîches plus marquées",
+		function()
+			local base = F.BaseTransparency
+			local fresh = base - F.FreshBoost
+			Equal(SnowLifeRules.PrintTransparency(0, 10, 8, base, fresh, 3), fresh, "pose : plus marquée")
+			Near(SnowLifeRules.PrintTransparency(1.5, 10, 8, base, fresh, 3), (fresh + base) / 2, 1e-9, "tassement")
+			Equal(SnowLifeRules.PrintTransparency(3, 10, 8, base, fresh, 3), base, "tassée")
+			Equal(
+				SnowLifeRules.PrintTransparency(12, 10, 8, base, fresh, 3),
+				base + (1 - base) * 0.25,
+				"fondu inchangé"
+			)
+			Equal(SnowLifeRules.PrintTransparency(1, 10, 8, base, fresh, 0 / 0), base, "tassement NaN : base")
+			True(F.LiftStuds >= 0.1 and F.LiftStuds <= 0.15, "dessous à 0,1-0,15 stud au-dessus du sol")
+			True(F.BootSize.X >= 0.6 and F.BootSize.Z >= 1, "taille proche d'un pied R15 (0,8 × 1,2)")
+			True(base <= 0.3 and fresh >= 0, "assez opaque pour se voir à 10-15 studs")
+			-- Écart de luminance avec la neige du Terrain (#E3EAF4) : au moins 25 % (l'ancien #C7D4E4 en avait moins de 10 %).
+			local function luma(c: Color3): number
+				return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+			end
+			local snow = luma(Color3.fromHex("E3EAF4"))
+			True((snow - luma(F.BootColor)) / snow >= 0.25, "empreinte plus sombre que la neige")
+			True((snow - luma(F.SkiColor)) / snow >= 0.2, "sillon plus sombre que la neige")
+		end
+	)
+
 	test("HitVerdict : neige seulement (Terrain ou pièces Snow / Glacier)", function()
 		Equal(SnowLifeRules.HitVerdict("Snow", true, true), "Accept", "terrain neige")
 		Equal(SnowLifeRules.HitVerdict("Glacier", true, true), "Accept", "terrain glacier")

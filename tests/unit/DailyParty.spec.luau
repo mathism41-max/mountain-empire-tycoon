@@ -145,6 +145,35 @@ return function(test: TestKit.TestFn)
 		Equal(select(3, BoostRules.StartTimed(boosts(), "Glow", 300, NOW, {})), 0, "genre inconnu refusé")
 	end)
 
+	test(
+		"BoostReply (QA S3-1, S3-2) : la réponse annonce la vraie durée de la Fête, la réserve ou la perte",
+		function()
+			local day1: Refonte.DailyGiftResult = { day = 1, cents = 2000, party = 1, partyNow = 300, speed = 0 }
+			local full = DailyRules.BoostReply(day1, 300, 0, 0)
+			Equal(full.partyNow, 300, "Fête entière")
+			Equal(full.partyStarted, 300)
+			Equal(full.party, 1)
+			local bounded = DailyRules.BoostReply(day1, 140, 0, 0)
+			Equal(bounded.partyNow, 140, "Fête bornée : durée réelle")
+			Equal(bounded.partyStarted, 140)
+			local stored = DailyRules.BoostReply(day1, 0, 1, 0)
+			Nil(stored.partyNow, "rien lancé : réserve")
+			Equal(stored.partyStarted, 0)
+			Equal(stored.party, 1, "Fête dans la réserve")
+			local lost = DailyRules.BoostReply(day1, 0, 0, 0)
+			Nil(lost.partyNow)
+			Equal(lost.party, 0, "réserve pleine et plafond atteint : rien")
+			Equal(day1.partyNow, 300, "le cadeau d'origine n'est pas modifié")
+			Equal(DailyRules.BoostReply(day1, 0 / 0, 1, 0).party, 1, "NaN : rien lancé")
+			local day2: Refonte.DailyGiftResult = { day = 2, cents = 0, party = 1, speed = 1 }
+			local reserve = DailyRules.BoostReply(day2, 0, 1, 0)
+			Equal(reserve.party, 1)
+			Nil(reserve.partyStarted, "jour sans Fête lancée : champ absent")
+			Equal(reserve.speed, 0, "Vitesse : réserve pleine")
+			Equal(DailyRules.BoostReply(day2, 0, 5, 3).party, 1, "jamais plus que le cadeau")
+		end
+	)
+
 	test("EconomyShop.FirstGiftIce à trous : lu par index, LiveChecks sans problème", function()
 		Nil(EconomyShop.FirstGiftIce[1], "index 1 vide")
 		Equal(EconomyShop.FirstGiftIce[2], "Epic")

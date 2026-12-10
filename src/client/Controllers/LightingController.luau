@@ -10,7 +10,7 @@
 --   mode complet BloomEffect, SunRaysEffect, teinte de MET_ColorCorrection. Interpolée en continu (10 fois / s ; mode
 --   bas : 1 fois / s). Un saut d'horloge (bouton admin, fin de cinématique) se fond en TransitionSeconds.
 -- - Pause pendant les cinématiques (CinematicController.IsPlaying : la scène d'ouverture règle elle-même ClockTime et
---   l'exposition), reprise par un fondu.
+--   l'exposition) et pendant l'arène des coffres (ChestArena/ArenaLight.IsHolding), reprise par un fondu.
 -- - Vitres et ampoules (SetGlow) : état logique (bâtiment acheté, maison réveillée : décidé par l'appelant) x heure :
 --   « Night » = couleur de lueur en Neon, « Day » = mélange discret sans néon, « Off » = aspect d'origine. Chaque pièce
 --   a une graine stable (position du bâtiment + petit écart) : elles s'allument UNE À UNE entre Schedule.OnFrom et OnTo
@@ -59,6 +59,9 @@ local CinematicController = require(script.Parent:WaitForChild("CinematicControl
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
 local ImageGradeController = require(script.Parent:WaitForChild("ImageGradeController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
+-- Arène des coffres (2026-12-10) : la grotte a son propre éclairage (ArenaLight) ; le cycle se met en pause pendant la
+-- scène et reprend par son fondu habituel.
+local ArenaLight = require(script.Parent.Parent:WaitForChild("ChestArena"):WaitForChild("ArenaLight"))
 
 type LightingLook = DayLighting.LightingLook
 type LevelConfig = DayLighting.LevelConfig
@@ -239,7 +242,7 @@ local function lightingStep()
 		blendSeconds = CONFIG.TransitionSeconds
 	end
 	lastClock = clock
-	if CinematicController.IsPlaying() or manualInStudio() then
+	if CinematicController.IsPlaying() or manualInStudio() or ArenaLight.IsHolding() then
 		paused = true
 		return
 	end

@@ -86,6 +86,46 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.LoadFailed(0, 0 / 0), false, "âge illisible : on attend")
 	end)
 
+	test(
+		"R15 (QA S2-1, S2-2) : préchargement lent réessayé, délai après le préchargement, rigs rejoués",
+		function()
+			Equal(R15Rules.PreloadVerdict("Success"), "Loaded")
+			Equal(R15Rules.PreloadVerdict("Failure"), "Refused", "refus définitif")
+			Equal(R15Rules.PreloadVerdict("TimedOut"), "Retry", "connexion lente : nouvel essai, pas d'abandon")
+			Equal(R15Rules.PreloadVerdict("Loading"), "Pending")
+			Equal(R15Rules.PreloadVerdict(nil), "Pending")
+			local timeout = CharacterRigs.LoadTimeoutSeconds
+			Equal(R15Rules.TrackTimedOut(0, 100, 0, true, nil), false, "préchargement en cours : jamais raté")
+			Equal(
+				R15Rules.TrackTimedOut(0, timeout, 0, false, nil),
+				true,
+				"sans préchargement : délai depuis la piste"
+			)
+			Equal(R15Rules.TrackTimedOut(0, timeout, 0, false, 5), false, "délai depuis la fin du préchargement")
+			Equal(R15Rules.TrackTimedOut(0, 5 + timeout, 0, false, 5), true, "toujours vide après le préchargement")
+			Equal(R15Rules.TrackTimedOut(1.2, 1000, 0, false, 5), false, "chargée")
+			Equal(R15Rules.TrackTimedOut(0, 0 / 0, 0, false, nil), false, "heure illisible : on attend")
+			local first = R15Rules.PreloadRetryDelay(1)
+			True(first ~= nil and first > 0, "1er nouvel essai prévu")
+			local last = #CharacterRigs.PreloadRetrySeconds
+			True(last >= 3, "plusieurs essais")
+			for attempt = 2, last do
+				True(
+					(R15Rules.PreloadRetryDelay(attempt) :: number)
+						>= R15Rules.PreloadRetryDelay(attempt - 1) :: number,
+					"délais croissants"
+				)
+			end
+			Nil(R15Rules.PreloadRetryDelay(last + 1), "bornés")
+			Nil(R15Rules.PreloadRetryDelay(0))
+			Nil(R15Rules.PreloadRetryDelay(0 / 0))
+			True(R15Rules.ShouldReplay("Queue", "Queue", "Queue"), "rig qui joue le clip basculé")
+			True(R15Rules.ShouldReplay("Idle", "Queue", "Queue"), "rig qui joue le repli : clip de l'Art rétabli")
+			True(not R15Rules.ShouldReplay("Walk", "Walk", "Queue"), "autre clip : rien")
+			True(not R15Rules.ShouldReplay(nil, "Queue", "Queue"), "pose figée (au loin) : rien")
+		end
+	)
+
 	test("R15 : glisse Ski sur les pistes, piétinement Queue dans la file (même sur les skis)", function()
 		local function clip(patch: { [string]: any }): string
 			local state = { seated = false, onSkis = false, walking = false, gesture = nil, queued = false } :: any

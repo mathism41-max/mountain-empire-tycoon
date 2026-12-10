@@ -165,21 +165,32 @@ local function onDailyGiftOpen(player: Player)
 		end
 	end
 	local partyNow = gift.partyNow
+	local started, storedParty, storedSpeed = 0, 0, 0
 	if gift.party > 0 and partyNow ~= nil then
 		-- CALENDRIER_CADEAUX §11 (option A) : Fête lancée à l'ouverture, durée exacte ; si rien n'a pu démarrer
 		-- (reste max ou plafond du jour atteints), elle va dans la réserve plutôt que d'être perdue.
-		local started = BoostService.StartTimed(player, "Party", partyNow)
+		started = BoostService.StartTimed(player, "Party", partyNow)
 		if started <= 0 then
-			BoostService.Grant(player, "Party", gift.party)
+			storedParty = BoostService.Grant(player, "Party", gift.party)
 		elseif started < partyNow then
 			print(`[DailyGift] {player.UserId} : Fête du cadeau bornée à {started} s sur {partyNow} (limites)`)
 		end
 	elseif gift.party > 0 then
-		BoostService.Grant(player, "Party", gift.party)
+		storedParty = BoostService.Grant(player, "Party", gift.party)
+	end
+	if gift.party > 0 and started <= 0 and storedParty <= 0 then
+		-- Relecture QA S3-2 : réserve pleine ET plafond du jour atteint : rien n'a pu être donné (à trancher par
+		-- l'économie : garder la Fête pour le lendemain ?). Journalisé pour ne plus passer inaperçu.
+		warn(`[DailyGift] {player.UserId} : Fête du cadeau perdue (réserve pleine, plafond du jour atteint)`)
 	end
 	if gift.speed > 0 then
-		BoostService.Grant(player, "Speed", gift.speed)
+		storedSpeed = BoostService.Grant(player, "Speed", gift.speed)
+		if storedSpeed <= 0 then
+			warn(`[DailyGift] {player.UserId} : Vitesse du cadeau perdue (réserve pleine)`)
+		end
 	end
+	-- Relecture QA S3-1 : la réponse annonce ce qui a vraiment été donné (durée réelle de la Fête, ou réserve).
+	gift = DailyRules.BoostReply(gift, started, storedParty, storedSpeed)
 	if gift.decor ~= nil then
 		ConstructionService.GrantGift(player)
 	end

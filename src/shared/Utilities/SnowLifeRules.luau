@@ -58,13 +58,25 @@ function SnowLifeRules.PrintLife(tracks: unknown, config: SnowLife.FootprintsCon
 end
 
 -- Transparence d'une trace d'âge `age` (s) : `base` pendant `hold`, puis montée linéaire jusqu'à 1 en `fade`.
--- Âge invalide ou négatif : 1 (rien d'affiché).
-function SnowLifeRules.PrintTransparency(age: number, hold: number, fade: number, base: number): number
+-- Trace fraîche plus marquée (Play du 2026-12-10) : si `fresh` et `settle` > 0 sont donnés, départ à `fresh`, qui
+-- rejoint `base` en `settle` s (pendant la tenue). Âge invalide ou négatif : 1 (rien d'affiché).
+function SnowLifeRules.PrintTransparency(
+	age: number,
+	hold: number,
+	fade: number,
+	base: number,
+	fresh: number?,
+	settle: number?
+): number
 	local a = finite(age)
 	if a == nil or a < 0 then
 		return 1
 	end
 	if a <= hold then
+		local f, s = finite(fresh), finite(settle)
+		if f ~= nil and s ~= nil and s > 0 and a < s then
+			return f + (base - f) * (a / s)
+		end
 		return base
 	end
 	if fade <= 0 or a >= hold + fade then
