@@ -5270,7 +5270,9 @@ Strings.DailyQuests = deepFreeze({
 
 -- Séquence au démarrage (UI/BootScreen, docs/ui/DEMARRAGE.md ; demande du créateur du 2026-12-10, DEC-122) :
 -- avertissement « flashs », écran de chargement, astuces, carte de la station d'un joueur qui revient, « Jouer »,
--- bandeau « Nouveautés ». Astuces : identifiants et drapeaux dans UI/BootConfig.Tips. TOUTES LES ASTUCES ET LES
+-- bandeau « Nouveautés ». Astuces : identifiants et drapeaux dans UI/BootConfig.Tips (chargement : conseils T seulement,
+-- décision du créateur du 2026-12-10) ; annonces B et secrets S : BootConfig.Teasers / Secrets, page « Nouveautés »
+-- (UI/NewsPage, textes ci-dessous inchangés). TOUTES LES ASTUCES ET LES
 -- ANNONCES « BIENTÔT » SONT À VALIDER PAR LE CRÉATEUR (aucune date, aucun contenu payant ; secrets sans rien de la
 -- bible §12). Une ligne lisible à la télé : 90 caractères au plus (tests/unit/BootSequence.spec).
 Strings.Boot = deepFreeze({
@@ -5311,6 +5313,7 @@ Strings.Boot = deepFreeze({
 		SkiersOne = "1 skieur sur les pistes",
 		Play = "Jouer",
 		Auto = "La partie démarre dans {n} s",
+		SeeAll = "Tout voir", -- bandeau « NOUVEAU » : ouvre la page « Nouveautés » (Triangle, N, clic, toucher)
 	},
 	NewsLabel = "NOUVEAU",
 	-- Une ligne par version (UI/BootConfig.NewsId). À VALIDER PAR LE CRÉATEUR.
@@ -5388,6 +5391,7 @@ Strings.Boot = deepFreeze({
 			SkiersOne = "1 skier on the slopes",
 			Play = "Play",
 			Auto = "Starting in {n} s",
+			SeeAll = "See all",
 		},
 		NewsLabel = "NEW",
 		News = {
@@ -5424,6 +5428,77 @@ Strings.Boot = deepFreeze({
 			B08 = "Snowball fights with your friends.",
 			B09 = "Leaderboards to compare your resort with everyone else's.",
 		},
+	},
+})
+
+-- Page « Nouveautés » (UI/NewsPage, docs/ui/DEMARRAGE.md §8 ; décision du créateur du 2026-12-10) : cadre de la page.
+-- Les lignes elles-mêmes restent dans Strings.Boot (News, Tips B01-B09 et S01-S06). Aucune date, aucun Robux.
+Strings.News = deepFreeze({
+	Title = "NOUVEAUTÉS",
+	Tabs = { New = "Nouveau", Soon = "Bientôt", Secrets = "Secrets de la vallée" },
+	Intro = {
+		New = "Ce qui vient d'arriver dans la vallée.",
+		Soon = "Ce qui se prépare dans la vallée.",
+		Secrets = "Des indices pour les curieux. À toi de chercher !",
+	},
+	Stamps = { News = "NOUVEAU", Teaser = "BIENTÔT", Secret = "SECRET" },
+	Version = "Version {v}",
+	Empty = {
+		New = "Rien de neuf pour l'instant : reviens après la prochaine mise à jour !",
+		Soon = "Tout ce qui était annoncé est arrivé ! D'autres surprises se préparent.",
+		Secrets = "Tous les secrets sont trouvés… pour l'instant.",
+	},
+	Hints = {
+		Sections = "Sections",
+		Scroll = "défiler",
+		Close = "Fermer",
+		Click = "clic",
+		Wheel = "molette",
+	},
+	TouchHint = "Touche un onglet, glisse pour défiler",
+	-- Ligne d'action de Paramètres > Interface (UI/SettingsScreen).
+	SettingsRow = {
+		label = "Nouveautés",
+		help = "Ce qui vient d'arriver, ce qui se prépare et les secrets de la vallée.",
+	},
+	SettingsAction = "Ouvrir",
+	English = {
+		Title = "WHAT'S NEW",
+		Tabs = { New = "New", Soon = "Coming soon", Secrets = "Valley secrets" },
+		Intro = {
+			New = "What just arrived in the valley.",
+			Soon = "What's being prepared in the valley.",
+			Secrets = "Clues for the curious. Go and look!",
+		},
+		Stamps = { News = "NEW", Teaser = "COMING SOON", Secret = "SECRET" },
+		Version = "Version {v}",
+		Empty = {
+			New = "Nothing new for now: come back after the next update!",
+			Soon = "Everything announced has arrived! More surprises are on the way.",
+			Secrets = "Every secret has been found… for now.",
+		},
+		Hints = {
+			Sections = "Sections",
+			Scroll = "scroll",
+			Close = "Close",
+			Click = "click",
+			Wheel = "wheel",
+		},
+		TouchHint = "Tap a tab, swipe to scroll",
+		SettingsRow = {
+			label = "What's new",
+			help = "What just arrived, what's coming and the secrets of the valley.",
+		},
+		SettingsAction = "Open",
+	},
+})
+
+-- Invite au sol quand le solde ne suffit pas (UI/RefonteHud.SetPrompt `note`, appelée par UI/Refonte) : le prix reste
+-- affiché, cette ligne dit ce qui manque (Play du 2026-12-10 : « Acheter 20 € » avec 4 € en poche).
+Strings.PadPrompt = deepFreeze({
+	Missing = "Il te manque {amount}",
+	English = {
+		Missing = "You need {amount} more",
 	},
 })
 

@@ -284,6 +284,16 @@ local function chooseKind(): string?
 	return nil
 end
 
+-- Sous-titre de l'invite quand le solde ne suffit pas (Play du 2026-12-10 : « Acheter 20 € » avec 4 € en poche) :
+-- « Il te manque 16 € » ; nil si rien ne manque (bouton grisé pour une autre raison : achat en cours, maintien).
+local function missingNote(price: number): string?
+	local missing = price - RefonteView.Number(ATTR.Cents)
+	if missing <= 0 or missing ~= missing then
+		return nil
+	end
+	return Strings.Fill(Strings.PadPrompt.Missing, { amount = RefonteView.MoneyShort(missing) })
+end
+
 local function refreshPrompt()
 	local kind: string? = chooseKind()
 	if kind ~= nil then
@@ -303,13 +313,16 @@ local function refreshPrompt()
 				verb = S.Prompt.Buy,
 				price = pad.price,
 				ready = pad.ready,
+				note = if pad.ready then nil else missingNote(pad.price),
 				onPress = Refonte.Interact,
 			})
 		elseif kind == "Spot" and spot then
+			local affordable = RefonteView.Number(ATTR.Cents) >= spot.price
 			RefonteHud.SetPrompt({
 				verb = Strings.Spots.BuildHere,
 				price = spot.price,
-				ready = RefonteView.Number(ATTR.Cents) >= spot.price,
+				ready = affordable,
+				note = if affordable then nil else missingNote(spot.price),
 				onPress = Refonte.Interact,
 			})
 		elseif kind == "Signature" then

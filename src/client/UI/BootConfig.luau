@@ -1,7 +1,8 @@
 --!strict
--- BootConfig : version du jeu affichée et réglages de la séquence au démarrage (avertissement « flashs lumineux », écran de chargement, astuces, bouton « Jouer », bandeau « Nouveautés »). Propriétaire : ui-ux.
+-- BootConfig : version du jeu affichée et réglages de la séquence au démarrage (avertissement « flashs lumineux », écran de chargement, conseils de jeu, bouton « Jouer », bandeau « Nouveautés ») et contenu de la page « Nouveautés » (annonces « Bientôt », secrets de la vallée). Propriétaire : ui-ux.
 -- Spécification : docs/ui/DEMARRAGE.md (demande du créateur du 2026-12-10, DEC-122). Valeurs PURES (aucune Instance) :
--- lues par UI/BootScreen et UI/BootRules, contrôlées par tests/unit/BootSequence.spec.
+-- lues par UI/BootScreen, UI/BootRules, UI/NewsPage et UI/NewsRules, contrôlées par tests/unit/BootSequence.spec et
+-- tests/unit/NewsPage.spec.
 --
 -- Nouvelle mise à jour publiée : changer `Version`, écrire la ligne `Strings.Boot.News[NewsId]` (+ anglais), puis
 -- donner un NOUVEL identifiant `NewsId` (« News2 », « News3 »…) que le Lead déclare dans Config/Cinematics.SeenIds
@@ -20,8 +21,9 @@ export type TipDef = {
 	untilOn: string?,
 }
 
+-- Écran de chargement : SEULEMENT les conseils de jeu (décision du créateur du 2026-12-10 : « on garde que les
+-- astuces conseils de jeu »). Les annonces « Bientôt » et les secrets vont dans la page « Nouveautés » (UI/NewsPage).
 local TIPS: { TipDef } = {
-	-- Astuces de jeu (contenu présent au lancement).
 	{ id = "T01", kind = "Tip" },
 	{ id = "T02", kind = "Tip" },
 	{ id = "T03", kind = "Tip" },
@@ -36,14 +38,11 @@ local TIPS: { TipDef } = {
 	{ id = "T12", kind = "Tip", requires = "Quests" },
 	{ id = "T13", kind = "Tip" },
 	{ id = "T14", kind = "Tip" },
-	-- Secrets à trouver (vagues : rien de la bible §12, ni « grotte », ni « cristal », ni « Lueur »).
-	{ id = "S01", kind = "Secret" },
-	{ id = "S02", kind = "Secret" },
-	{ id = "S03", kind = "Secret" },
-	{ id = "S04", kind = "Secret" },
-	{ id = "S05", kind = "Secret" },
-	{ id = "S06", kind = "Secret" },
-	-- Annonces « Bientôt » (DEC-118 « A » et « T », PLAN_ULTRA §3) : aucune date, aucun contenu payant.
+}
+
+-- Page « Nouveautés », section « Bientôt » (DEC-118 « A » et « T », PLAN_ULTRA §3) : aucune date, aucun contenu payant.
+-- Une annonce disparaît d'elle-même quand son drapeau `untilOn` est allumé (la fonction est sortie).
+local TEASERS: { TipDef } = {
 	{ id = "B01", kind = "Teaser" }, -- Grande montagne (MàJ 3)
 	{ id = "B02", kind = "Teaser" }, -- sommet immense (MàJ 4)
 	{ id = "B03", kind = "Teaser", untilOn = "Companions" },
@@ -55,8 +54,21 @@ local TIPS: { TipDef } = {
 	{ id = "B09", kind = "Teaser", untilOn = "Leaderboards" },
 }
 
-for _, tip in TIPS do
-	table.freeze(tip)
+-- Page « Nouveautés », section « Secrets de la vallée » (vagues : rien de la bible §12, ni « grotte », ni « cristal »,
+-- ni « Lueur »).
+local SECRETS: { TipDef } = {
+	{ id = "S01", kind = "Secret" },
+	{ id = "S02", kind = "Secret" },
+	{ id = "S03", kind = "Secret" },
+	{ id = "S04", kind = "Secret" },
+	{ id = "S05", kind = "Secret" },
+	{ id = "S06", kind = "Secret" },
+}
+
+for _, list in { TIPS, TEASERS, SECRETS } do
+	for _, tip in list do
+		table.freeze(tip)
+	end
 end
 
 return table.freeze({
@@ -85,5 +97,20 @@ return table.freeze({
 	-- Sons au « Jouer » (clés de UI/FeedbackSounds, déjà présentes) : cloche de remontée puis souffle qui monte.
 	PlayBell = "StationOpen",
 	PlayRise = "BoostOn",
+	-- Tailles de texte (pixels de référence 1280 × 720 ; × 1,5 sur une télé 1080p). Play du 2026-12-10 : titre de
+	-- l'avertissement plus petit que son texte, « Bon retour ! » et le nom de la station minuscules. Règles
+	-- (tests/unit/BootSequence.spec) : titre ≥ 1,4 × texte ; à 1080p, aucun texte de la carte de retour sous 26 px.
+	TextSizes = table.freeze({
+		WarningTitle = 40,
+		WarningBody = 24,
+		Welcome = 40, -- « Bon retour ! »
+		StationName = 52, -- « La station de … » (plafond : le nom long rétrécit dans sa boîte)
+		Stars = 36, -- ★★★☆☆
+		ReturnLine = 26, -- « 3 / 5 étoiles », « 42 skieurs sur les pistes »
+		NewsLine = 24, -- ligne du bandeau « NOUVEAU »
+	}),
+	-- Textes des trois listes : Strings.Boot.Tips[id] (identifiants T, B et S ; anglais dans Strings.Boot.English.Tips).
 	Tips = table.freeze(TIPS),
+	Teasers = table.freeze(TEASERS),
+	Secrets = table.freeze(SECRETS),
 })

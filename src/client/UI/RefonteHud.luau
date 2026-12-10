@@ -135,6 +135,7 @@ export type Prompt = {
 	price: number?, -- centimes (nil : pas de prix)
 	ready: boolean, -- faux : prix en Givre (trop cher) ou invite grisée
 	detail: string?, -- remplace le prix (« Encore 12,40 € », « Reste dessus… »)
+	note: string?, -- 2026-12-10 : sous-titre sous le verbe et le prix (« Il te manque 16 € ») ; le prix reste affiché
 	hold: number?, -- 0..1 : remplissage du maintien (bouton > 50 €)
 	onPress: (() -> ())?, -- tactile / souris : toucher l'invite
 }
@@ -217,6 +218,7 @@ local promptButton: TextButton
 local promptKey: RefonteKit.KeyBadge
 local promptVerb: TextLabel
 local promptPrice: TextLabel
+local promptNote: TextLabel
 local promptHold: Frame
 -- Anneau de l'encaissement à la main (DEC-110 B, WelcomeRules.HandServeSeconds) : 12 points autour de la touche, allumés
 -- un à un pendant 2,5 s après chaque client servi ; plein = le client suivant peut être servi.
@@ -1429,6 +1431,15 @@ local function build(playerGui: Instance)
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, 30)
+	-- Sous-titre (« Il te manque 16 € ») : même cadre, sous le verbe et le prix (aucun chevauchement nouveau).
+	promptNote = Components.label(promptButton, {
+		Name = "Note",
+		Position = UDim2.fromOffset(70, 40),
+		Size = UDim2.fromOffset(320, 22),
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.RedInk,
+		Visible = false,
+	}, 20)
 	local holdTrack = make("Frame", {
 		Name = "Hold",
 		AnchorPoint = Vector2.new(0, 1),
@@ -1582,7 +1593,16 @@ function RefonteHud.SetPrompt(prompt: Prompt?)
 	end
 	-- Sans prix ni détail : le verbe prend toute la largeur (« Lancer la soirée » lisible en 32 px).
 	local wide = promptPrice.Text == ""
-	promptVerb.Size = UDim2.fromOffset(if wide then PROMPT_VERB_WIDE else PROMPT_VERB_W, 52)
+	-- Sous-titre : le verbe et le prix montent dans le haut du cadre (36 px), la note prend le bas (22 px).
+	local note = prompt.note
+	local hasNote = note ~= nil and note ~= ""
+	local rowY, rowH = if hasNote then 4 else 8, if hasNote then 36 else 52
+	promptVerb.Position = UDim2.fromOffset(70, rowY)
+	promptPrice.Position = UDim2.fromOffset(250, rowY)
+	promptVerb.Size = UDim2.fromOffset(if wide then PROMPT_VERB_WIDE else PROMPT_VERB_W, rowH)
+	promptPrice.Size = UDim2.fromOffset(140, rowH)
+	promptNote.Visible = hasNote
+	promptNote.Text = if hasNote then note :: string else ""
 	promptPrice.Visible = not wide
 	promptPrice.TextColor3 = if prompt.ready then K.ForestInk else K.InkSoft
 	promptVerb.TextColor3 = if prompt.ready then K.Ink else K.InkSoft
