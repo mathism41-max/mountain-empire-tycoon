@@ -648,7 +648,7 @@ def clip_marcel_clap():
 
     def hands(s, t):
         d = abs(math.sin(TAU * t * A.FPS / N))
-        return ((s * (0.74 + 0.5 * d), 1.25 - 0.1 * d, 3.15 + 0.08 * d), (s * 2.4, -0.4, 2.4))
+        return ((s * (0.61 + 0.57 * d), 1.25 - 0.1 * d, 3.15 + 0.08 * d), (s * 2.4, -0.4, 2.4))
 
     key_hand_targets(ht, ep, frames, t_of, hands)
     A.make_cyclic([arm] + list(ft.values()) + list(kp.values()) + list(ht.values()) + list(ep.values()))
