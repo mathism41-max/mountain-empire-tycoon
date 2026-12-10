@@ -246,7 +246,7 @@ return function(test: TestKit.TestFn)
 		Equal(notLoaded, "NotLoaded")
 		local _, badKind = check({ kind = "Golden" })
 		Equal(badKind, "Invalid")
-		local _, noPrice = check({ price = nil })
+		local _, noPrice = check({ price = "aucun" }) -- { price = nil } ne remplace rien dans la table : un prix non numérique
 		Equal(noPrice, "Invalid")
 		local _, nanPrice = check({ price = 0 / 0 })
 		Equal(nanPrice, "Invalid")
