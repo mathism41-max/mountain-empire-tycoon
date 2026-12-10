@@ -18,7 +18,13 @@
 --   ChestOddsView.Init(deps)
 --   ChestOddsView.Open(view?, options?)  -- view : OddsView brute du serveur (nil = chargement) ; options : Options
 --   ChestOddsView.Update(view, notes?)   -- nouvelle vue du même coffre (sans effet si fermée ou autre coffre)
---   ChestOddsView.Close() / IsOpen() / Kind(): string?
+--   ChestOddsView.SetBuy(buy)            -- état du bouton d'achat (UI/ChestLaunchRules.BuyView), en direct
+--   ChestOddsView.Close(silent?) / IsOpen() / Kind(): string?  -- silent : sans rappeler onBack (achat réussi)
+-- DEC-123 (achat en € du jeu, docs/ui/COFFRES_ACHAT_UI.md) : bouton « Acheter · 12 345 € » ; solde insuffisant : grisé
+-- + « Il te manque X € » à côté ; en cours : « Achat en cours… » ; restreint : message bienveillant. Triangle ACHÈTE
+-- (une pression) quand le bouton est prêt ; Croix aussi, une fois le bouton choisi (bas depuis la dernière ligne).
+-- QA m-8 : sans réponse du serveur après ChestOddsRules.LoadTimeout s, « Chances indisponibles pour le moment » et repli
+-- sur les chances par rareté de la Config (options.fallback) ; jamais d'achat sur ce repli.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -27,6 +33,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
 local ChestOddsRules = require(script.Parent:WaitForChild("ChestOddsRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
@@ -51,6 +58,8 @@ export type Options = {
 	onBack: (() -> ())?, -- rappelé à la fermeture (retour à l'écran qui a ouvert la fenêtre)
 	onBuy: (() -> ())?, -- bouton d'achat (vitrine) ; jamais montré à un joueur restreint
 	buyText: string?, -- texte du bouton d'achat (prix) ; sinon « Acheter »
+	buy: ChestLaunchRules.BuyView?, -- DEC-123 : état du bouton d'achat (prioritaire sur buyText) ; SetBuy le change
+	fallback: any?, -- QA m-8 : vue de repli (ChestOddsRules.FromConfig), montrée si le serveur ne répond pas
 	english: boolean?, -- textes anglais (Strings.Odds.English)
 }
 
@@ -81,6 +90,8 @@ local status: TextLabel
 local roundedLabel: TextLabel
 local restrictedLabel: TextLabel
 local buyButton: TextButton
+local buyBadge: RefonteKit.KeyBadge
+local buyNote: TextLabel
 local closeButton: TextButton
 local closeBadge: RefonteKit.KeyBadge
 local hint: TextLabel
@@ -90,6 +101,9 @@ local options: Options = {}
 local current: ChestOddsRules.View? = nil
 local currentKind: string? = nil
 local broken = false -- vue reçue mais illisible : message d'excuse au lieu de « Chargement »
+local timedOut = false -- QA m-8 : aucune réponse du serveur à temps (repli Config ou message seul)
+local openToken = 0 -- chaque ouverture annule le délai d'attente de la précédente
+local silentClose = false -- Close(true) : fermeture sans onBack (achat réussi : l'ouverture du coffre prend la main)
 local rowsData: { ChestOddsRules.Row } = {}
 local rowObjects: { GuiObject } = {}
 local rowOffsets: { number } = {} -- position verticale de chaque ligne dans la liste (pixels de référence)
@@ -318,6 +332,10 @@ local function layout()
 	kindLabel.Text = kindName(if view and view.kind ~= "" then view.kind else currentKind)
 	local pity = if view then ChestOddsRules.PityLines(view, S, Strings.Rarity) else {}
 	local luck = if view then ChestOddsRules.LuckLines(view, S) else {}
+	if timedOut and view then
+		table.insert(pity, 1, S.TimeoutFallback) -- repli de la Config : dit clairement d'où viennent ces chances
+	end
+	pityLabel.TextColor3 = if timedOut then K.InkSoft else K.GoldInk
 	pityLabel.Text = table.concat(pity, "\n")
 	luckLabel.Text = table.concat(luck, "\n")
 	local top = 42
@@ -330,9 +348,21 @@ local function layout()
 	luckLabel.Visible = #luck > 0
 	top += #luck * INFO_LINE_H + 6
 	-- Pied : aide de touches, zone d'action (achat ou message, « Fermer »), mention d'arrondi.
-	local area = ChestOddsRules.BuyArea(view, options.onBuy ~= nil and view ~= nil)
+	-- DEC-123 : état du bouton (ChestLaunchRules.View) ; jamais d'achat sur le repli de la Config (chances par objet
+	-- absentes) ni pendant le chargement.
+	local buy = options.buy
+	local buyRestricted = buy ~= nil and buy.state == "Restricted"
+	local canBuy = options.onBuy ~= nil and view ~= nil and not timedOut and (buy == nil or buy.state ~= "Hidden")
+	local area = if buyRestricted then "Restricted" else ChestOddsRules.BuyArea(view, canBuy)
+	local enabled = buy == nil or buy.enabled
 	buyButton.Visible = area == "Buy"
-	buyButton.Text = options.buyText or S.Buy
+	buyButton.Text = if buy then buy.text else (options.buyText or S.Buy)
+	buyButton.BackgroundColor3 = if enabled then CarnetKit.ButtonColors.Primary else CarnetKit.ButtonColors.Off
+	buyButton.AutoButtonColor = enabled
+	local note = if buy then buy.note else nil
+	buyNote.Visible = area == "Buy" and note ~= nil
+	buyNote.Text = note or ""
+	buyBadge.set(RefonteKit.Device(deps.input))
 	restrictedLabel.Visible = area == "Restricted"
 	restrictedLabel.Text = S.Restricted
 	closeButton.Text = S.Close
@@ -345,7 +375,7 @@ local function layout()
 	list.Size = UDim2.new(1, 0, 1, -(top + bottom))
 	status.Position = UDim2.fromOffset(0, top + 20)
 	if view == nil then
-		status.Text = if broken then S.Unavailable else S.Loading
+		status.Text = if broken then S.Unavailable elseif timedOut then S.Timeout else S.Loading
 		status.Visible = true
 	else
 		status.Visible = false
@@ -402,6 +432,19 @@ local function onInput(input: InputObject, processed: boolean)
 	end
 end
 
+-- Achat (bouton, Croix sur le bouton, Triangle) : l'appelant décide de tout (prix, solde, en cours, sons, message) ;
+-- ici, seulement les garde-fous d'affichage : chances par objet affichées, joueur non restreint, pas de repli.
+local function pressBuy()
+	local onBuy = options.onBuy
+	if onBuy == nil or current == nil or timedOut or ChestOddsRules.Restricted(current) then
+		return
+	end
+	if options.buy == nil then
+		Feedback.Play("UiConfirm") -- ancien appel (vitrine sans état) : le son reste ici
+	end
+	task.spawn(onBuy)
+end
+
 -- ===== Construction =====
 
 local function build(playerGui: Instance)
@@ -438,16 +481,20 @@ local function build(playerGui: Instance)
 			current = nil
 			currentKind = nil
 			broken = false
-			local back = options.onBack
+			timedOut = false
+			openToken += 1
+			local back = if silentClose then nil else options.onBack
+			silentClose = false
 			options = {}
 			if back then
 				task.defer(back)
 			end
 		end,
 		onTab = jump, -- L1 / R1 : rareté précédente / suivante
-		onAlt = function() -- Triangle : bouton d'achat (vitrine)
+		onAlt = function() -- Triangle : ACHÈTE (une pression ; le bouton porte la pastille Triangle et le prix)
 			if buyButton.Visible then
 				window.select(buyButton)
+				pressBuy()
 			end
 		end,
 	})
@@ -525,13 +572,29 @@ local function build(playerGui: Instance)
 		ZIndex = 24,
 	})
 	CarnetKit.DressButton(buyButton, true)
-	buyButton.Activated:Connect(function()
-		local onBuy = options.onBuy
-		if onBuy and current ~= nil and not ChestOddsRules.Restricted(current) then
-			Feedback.Play("UiConfirm")
-			task.spawn(onBuy)
-		end
-	end)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 40) }, buyButton)
+	-- Pastille Triangle : la touche qui achète, visible sur le bouton lui-même (DEC-018 : jamais deviner).
+	buyBadge = RefonteKit.KeyBadge(buyButton, Enum.KeyCode.ButtonY, nil, {
+		Name = "Key",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -34, 0.5, 0),
+		Size = UDim2.fromOffset(30, 30),
+		ZIndex = 25,
+	})
+	CarnetKit.DressKeyBadge(buyBadge)
+	buyButton.Activated:Connect(pressBuy)
+	-- « Il te manque X € » (solde insuffisant) : entre le bouton d'achat et « Fermer », à l'encre (jamais la couleur seule).
+	buyNote = Components.label(body, {
+		Name = "BuyNote",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 308, 1, actionY),
+		Size = UDim2.new(1, -(308 + 218), 0, FOOTER_ACTION_H - 4),
+		FontFace = F.BodyBold,
+		TextColor3 = K.Ink,
+		TextWrapped = true,
+		Visible = false,
+		ZIndex = 24,
+	}, 19)
 	restrictedLabel = Components.label(body, {
 		Name = "Restricted",
 		AnchorPoint = Vector2.new(0, 1),
@@ -608,6 +671,9 @@ function ChestOddsView.Open(view: any?, opts: Options?)
 		fresh.kind = options.kind or ""
 	end
 	currentKind = if fresh and fresh.kind ~= "" then fresh.kind else options.kind
+	timedOut = false
+	openToken += 1
+	local token = openToken
 	window.title.Text = texts().Title
 	layout()
 	gui.Enabled = true
@@ -615,6 +681,36 @@ function ChestOddsView.Open(view: any?, opts: Options?)
 	fillRows(nil)
 	if inputConnection == nil then
 		inputConnection = UserInputService.InputBegan:Connect(onInput)
+	end
+	-- QA m-8 : jamais bloqué sur « Chargement des chances… » (coffres éteints, Remote perdue, serveur lent).
+	if current == nil and not broken then
+		task.delay(ChestOddsRules.LoadTimeout, function()
+			if token ~= openToken or not window.isOpen() or current ~= nil then
+				return
+			end
+			timedOut = true
+			local fallback = options.fallback
+			current = if fallback ~= nil then ChestOddsRules.Sanitize(fallback) else nil
+			layout()
+			fillRows(nil)
+		end)
+	end
+end
+
+-- État du bouton d'achat (DEC-123) : solde qui change, achat en cours, refus. Sans effet si la fenêtre est fermée.
+function ChestOddsView.SetBuy(buy: ChestLaunchRules.BuyView?)
+	if not built or not window.isOpen() then
+		return
+	end
+	options.buy = buy
+	layout()
+	-- Bouton apparu ou retiré (restreint) : la dernière ligne descend vers lui seulement s'il est visible.
+	local last = rowObjects[#rowObjects]
+	if last then
+		last.NextSelectionDown = if buyButton.Visible then buyButton else nil
+	end
+	if not buyButton.Visible and GuiService.SelectedObject == buyButton then
+		window.select(last or status)
 	end
 end
 
@@ -632,9 +728,10 @@ function ChestOddsView.Update(view: any, notes: { string }?)
 	if fresh.kind ~= "" and expected ~= nil and expected ~= "" and fresh.kind ~= expected then
 		return
 	end
-	local keep = if current then selectedIndex() else nil
+	local keep = if current and not timedOut then selectedIndex() else nil
 	current = fresh
 	broken = false
+	timedOut = false -- la vraie vue arrive après le repli : elle le remplace
 	currentKind = if fresh.kind ~= "" then fresh.kind else expected
 	if notes then
 		options.notes = notes
@@ -643,9 +740,12 @@ function ChestOddsView.Update(view: any, notes: { string }?)
 	fillRows(keep)
 end
 
-function ChestOddsView.Close()
+-- `silent` : sans rappeler onBack (achat réussi : l'ouverture du coffre remplace la fenêtre).
+function ChestOddsView.Close(silent: boolean?)
 	if built and window.isOpen() then
+		silentClose = silent == true
 		window.close()
+		silentClose = false
 	end
 end
 
