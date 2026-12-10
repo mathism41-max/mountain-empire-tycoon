@@ -8,7 +8,7 @@
 -- pieces reelles, AnimationController + Animator, image commune (TextureID), aucune collision.
 -- Crete : couleurs, aucune collision de MeshPart, Part `Markers` avec les Attachments Chamois1..4 (cap, attributs
 -- Anim et Scale), controle par rayon de chaque repere sur la roche.
-local TEXTURE_ID = "" -- rbxassetid:// de assets/textures/animals/MET_Animal_ChamoisLive_Color.png (a remplir apres l'envoi)
+local TEXTURE_ID = "rbxassetid://102930894528500" -- rbxassetid:// de assets/textures/animals/MET_Animal_ChamoisLive_Color.png (a remplir apres l'envoi)
 local NAME, CREST = "MET_Animal_ChamoisLive", "MET_Animal_ChamoisCrest"
 local EXPECTED_HEIGHT = 4.590 -- studs (hauteur des 6 MeshParts au repos)
 local PARTS = { "Body", "Neck", "Head", "LegsFront", "LegsHind", "FeetHind" }

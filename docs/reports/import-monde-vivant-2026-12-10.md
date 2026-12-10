@@ -268,3 +268,21 @@ blender --background --factory-startup assets/blender/characters/anim_kid_showpa
 ## 7. Résultat de l'import (à remplir par le Studio Director)
 
 Envois et Asset IDs, tailles mesurées, sortie des deux scripts de finition, captures haute et basse qualité : à compléter.
+
+## Résultat de l'import (Studio Director, 2026-12-10 soir, accord permanent du créateur « Oui pour animation et l'import dorénavant »)
+
+Statut : **importé dans Studio** (MET_Sandbox, place version 514). Non vérifié en jeu (le comportement n'est pas encore codé).
+
+| Envoi | Asset ID | Modération |
+|---|---|---|
+| Modèle MET_Animal_ChamoisLive | 92284991492098 | Approved |
+| Modèle MET_Animal_ChamoisCrest | 122984090050774 | Approved |
+| Modèle MET_Prop_SkiPass_A | 116112963345554 | Approved |
+| Image MET_Animal_ChamoisLive_Color | 102930894528500 | Approved (`TEXTURE_ID` rempli dans le script de finition) |
+| 5 animations (`assets/animations/monde_vivant/`) | — | **Non envoyées** : ce dossier n'est pas autorisé pour les envois dans les paramètres MCP de Studio. Le créateur doit l'ajouter (Assistant Settings → MCP Permissions). Rien n'a été copié pour contourner. |
+
+- FinishImport : chamois 1,23 × 4,59 × 4,09 (6/6) ; crête 43,39 × 8,71 × 15,36 (3/3) ; forfait 1,10 × 1,50 × 0,09 (3/3). Rangés dans `MET_Assets.Animals` et `MET_Assets.Characters`.
+- Finition : chamois « sens juste, échelle 1,000, écart 0,002 stud, 6 Motor6D, RootPart, Animator » ; forfait « face imprimable Back, Grip, HandOffset, PassGui vierge ». Crête : le script signale « REPERES DECALES » (contrôle par rayon peu fiable : il touche toujours le même sommet à Y 508,64) ; la capture montre pourtant les 4 chamois debout sur les sommets de la crête. À revoir par l'Art si le Play montre un chamois dans la roche.
+- Capture : `docs/reports/import-monde-vivant-studio-2026-12-10.jpg` (crête, 4 chamois, avatar rouge de 5 studs).
+- `MET_ImportStaging` vide ; scripts temporaires supprimés.
+- Note pour l'Art : `model_chamois_live.py` régénère encore `TEXTURE_ID = ""` ; reporter l'ID à la prochaine génération.
