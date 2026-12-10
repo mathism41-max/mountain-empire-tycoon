@@ -363,7 +363,9 @@ local function makeMember(template: Model, marker: Attachment, markers: BasePart
 	local scale = marker:GetAttribute("Scale")
 	if typeof(scale) == "number" and scale > 0 and math.abs(scale - 1) > 1e-3 then
 		pcall(function()
-			copy:ScaleTo(scale)
+			-- Model:ScaleTo est absolu : le modèle importé est déjà à ~1 / 0,28 (FinishImport) ; facteur appliqué à
+			-- cette échelle (même cause que le forfait de l'enfant, 2e passe du Play du 2026-12-10).
+			copy:ScaleTo(copy:GetScale() * scale)
 		end)
 	end
 	local home = markers.CFrame * marker.CFrame

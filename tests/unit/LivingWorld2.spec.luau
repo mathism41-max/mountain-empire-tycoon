@@ -485,6 +485,54 @@ return function(test: TestKit.TestFn)
 		Equal(KidPassRules.KeepForced(100, 0 / 0, "NoSpot"), false, "NaN : abandon")
 	end)
 
+	test(
+		"enfant : forfait à l'échelle du GABARIT (ScaleTo absolu ; Play : carte 0,27 × 0,18 au lieu de 0,98 × 0,64)",
+		function()
+			-- Gabarit importé : FinishImport l'a porté à 1 / 0,28 ; la carte y mesure 0,98 × 0,64 (fiche §3.2).
+			local imported = 1 / 0.28
+			local cardAtScaleOne = Vector2.new(0.98, 0.64) * 0.28 -- taille d'origine (échelle 1) : 0,2744 × 0,1792
+			local scale = KidPassRules.PassScaleFor(imported, KidPass.PassScale)
+			local card = cardAtScaleOne * scale
+			Near(card.X, 0.98 * KidPass.PassScale, 1e-3, "largeur de la carte")
+			Near(card.Y, 0.64 * KidPass.PassScale, 1e-3, "hauteur de la carte")
+			True(card.X > 0.9, `jamais le badge de 0,27 stud du Play ({card.X})`)
+			Near(KidPassRules.PassScaleFor(1, 0.75), 0.75, 1e-9, "gabarit non mis à l'échelle : facteur seul")
+			Near(KidPassRules.PassScaleFor(0 / 0, 1), 1, 1e-9, "échelle illisible : 1")
+			Near(KidPassRules.PassScaleFor(-2, 0), 1, 1e-9, "valeurs négatives ou nulles : 1")
+			Near(KidPassRules.PassScaleFor(imported, 0 / 0), imported, 1e-9, "facteur NaN : échelle du gabarit")
+		end
+	)
+
+	test(
+		"enfant : pose « Montre » du repli écrite en entier (bras levé, buste qui respire, jambes au repos)",
+		function()
+			local run = CFrame.Angles(math.rad(-35), math.rad(10), 0) -- pose de course figée à l'arrêt
+			local shoulderT, elbowT = KidPassRules.ArmTransforms(1)
+			True(KidPassRules.ShowPose(run, "Shoulder", 0, 0):FuzzyEq(run, 1e-6), "début : pose de course")
+			True(KidPassRules.ShowPose(run, "Shoulder", 1, 0):FuzzyEq(shoulderT, 1e-6), "fin : épaule levée")
+			True(KidPassRules.ShowPose(run, "Elbow", 1, 0):FuzzyEq(elbowT, 1e-6), "fin : coude plié")
+			True(KidPassRules.ShowPose(run, "Other", 1, 0):FuzzyEq(CFrame.identity, 1e-6), "fin : jambes au repos")
+			local breath = math.rad(1.5)
+			True(KidPassRules.ShowPose(run, "Waist", 1, breath):FuzzyEq(CFrame.Angles(breath, 0, 0), 1e-6), "buste")
+			-- Le bras monte vraiment : angle entre le bras (vers le bas au repos) et le buste, mesuré comme le Dump.
+			local down = Vector3.new(0, -1, 0)
+			local function armAngle(blend: number): number
+				local arm = KidPassRules.ShowPose(CFrame.identity, "Shoulder", blend, 0):VectorToWorldSpace(down)
+				return math.deg(math.acos(math.clamp(arm:Dot(down), -1, 1)))
+			end
+			Near(armAngle(0), 0, 1e-3, "repos")
+			True(armAngle(1) >= 90, `levé au-dessus de l'horizontale ({armAngle(1)}°)`)
+			True(armAngle(0.5) > 0 and armAngle(0.5) < armAngle(1), "mélange progressif")
+			local nan = KidPassRules.ShowPose(run, "Shoulder", 0 / 0, 0)
+			True(nan:FuzzyEq(run, 1e-6), "NaN : pose de départ")
+			Equal(KidPassRules.Breath(1.3, true), 0, "Réduire les mouvements : aucun souffle")
+			True(math.abs(KidPassRules.Breath(1.3, false)) <= math.rad(KidPass.BreathDegrees) + 1e-9, "souffle borné")
+			Equal(KidPassRules.Breath(0 / 0, false), 0, "NaN : 0")
+			True(KidPass.FallbackPoseRate > 0 and KidPass.DiagAfterSeconds > 0, "Config")
+			True(KidPass.Look.mittens ~= KidPass.Look.jacket, "moufles distinctes de la veste")
+		end
+	)
+
 	test("enfant : messages [KidPass] d'apparition (échec annoncé une fois par raison, reprise)", function()
 		Equal(KidPassRules.SpawnLog(nil, nil), nil, "réussite sans échec : rien")
 		Equal(KidPassRules.SpawnLog(nil, "NoSpot"), "Fail")

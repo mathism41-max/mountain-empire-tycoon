@@ -210,6 +210,57 @@ function KidPassRules.ArmTransforms(blend: number, config: KidPass.KidPassConfig
 	return shoulder, elbow
 end
 
+-- ===== 2e passe du Play du 2026-12-10 =====
+
+-- Échelle à donner au forfait copié : celle du GABARIT (FinishImport l'a porté à ~1 / 0,28 par Model:ScaleTo) × `factor`.
+-- Model:ScaleTo est ABSOLU (par rapport à la taille d'origine) : ScaleTo(1) ramenait la carte à 0,27 × 0,18 stud.
+function KidPassRules.PassScaleFor(templateScale: number, factor: number): number
+	local base = finite(templateScale, 1)
+	if base <= 0 then
+		base = 1
+	end
+	local f = finite(factor, 1)
+	if f <= 0 then
+		f = 1
+	end
+	return base * f
+end
+
+export type PoseRole = "Shoulder" | "Elbow" | "Waist" | "Other"
+
+-- Pose « Montre » du repli (sans ShowPass) pour une articulation : de `from` (pose de course figée à l'arrêt) vers la
+-- cible (bras levé, buste qui respire de `breath` radians, le reste au repos), mélange `blend` (0..1, adouci).
+function KidPassRules.ShowPose(
+	from: CFrame,
+	role: PoseRole,
+	blend: number,
+	breath: number,
+	config: KidPass.KidPassConfig?
+): CFrame
+	local b = math.clamp(finite(blend, 0), 0, 1)
+	local eased = b * b * (3 - 2 * b)
+	local target = CFrame.identity
+	if role == "Shoulder" or role == "Elbow" then
+		local shoulder, elbow = KidPassRules.ArmTransforms(1, config)
+		target = if role == "Shoulder" then shoulder else elbow
+	elseif role == "Waist" then
+		target = CFrame.Angles(finite(breath, 0), 0, 0)
+	end
+	if eased >= 1 then
+		return target
+	end
+	return from:Lerp(target, eased)
+end
+
+-- Respiration du buste (radians) `t` secondes après le début de « Montre » ; 0 avec « Réduire les mouvements ».
+function KidPassRules.Breath(t: number, reduced: boolean, config: KidPass.KidPassConfig?): number
+	local c = config or KidPass
+	if reduced then
+		return 0
+	end
+	return math.rad(c.BreathDegrees) * math.sin(finite(t, 0) * c.BreathHz * 2 * math.pi)
+end
+
 -- Direction de la carte vers la caméra : à plat, puis relevée (ou baissée) d'au plus PassMaxTilt degrés.
 function KidPassRules.ViewerDirection(from: Vector3, viewer: Vector3, config: KidPass.KidPassConfig?): Vector3
 	local c = config or KidPass

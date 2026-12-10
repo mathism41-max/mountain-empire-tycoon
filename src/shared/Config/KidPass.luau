@@ -14,7 +14,9 @@ export type KidClips = {
 	ShowPass: number, -- 0 = repli : bras levé par le code
 }
 
-export type KidLook = { skin: Color3, jacket: Color3, pants: Color3 }
+-- `mittens` et `boots` (2e passe du Play du 2026-12-10, « on dirait l'avatar par défaut ») : moufles et chaussures de ski
+-- peintes sur la copie (mains et pieds), en attendant une vraie tenue (Shirt / Pants) à décider avec l'Art.
+export type KidLook = { skin: Color3, jacket: Color3, pants: Color3, mittens: Color3, boots: Color3 }
 
 export type KidPassConfig = {
 	Template: string, -- gabarit R15 nommé réutilisé (Config/CharacterRigs.Named.Child : même taille, échelle 0,75)
@@ -22,7 +24,10 @@ export type KidPassConfig = {
 	PassModel: string, -- ReplicatedStorage.MET_Assets.Characters.<PassModel>
 	PassFolder: string,
 	-- Correctifs du Play du 2026-12-10 (forfait peu visible) : taille et tenue du forfait pendant la scène « Montre ».
-	PassScale: number, -- ScaleTo du forfait (1 = taille de la fiche : carte 0,98 × 0,64 ; 0,75 la rendait illisible à 6 studs)
+	-- Facteur appliqué à l'échelle du GABARIT (pass:ScaleTo(gabarit:GetScale() × PassScale), KidPassRules.PassScaleFor) :
+	-- 1 = taille de la fiche (carte 0,98 × 0,64). 2e passe du Play : ScaleTo(1) tout court ramenait le forfait à sa
+	-- taille d'avant FinishImport (× 0,28 : carte 0,27 × 0,18, un badge à la hanche).
+	PassScale: number,
 	PassFaceViewer: boolean, -- pendant « Montre » : face imprimable (PassGui) tournée vers la caméra du joueur
 	PassForward: number, -- studs : centre de la carte devant la main, vers la caméra (la main ne la cache pas)
 	PassLift: number, -- studs : centre de la carte au-dessus de la main
@@ -72,6 +77,10 @@ export type KidPassConfig = {
 	FallbackShoulder: number,
 	FallbackElbow: number,
 	FallbackRoll: number, -- degrés, roulis de l'épaule (> 0 = bras vers l'extérieur : la main ne cache pas le visage)
+	FallbackPoseRate: number, -- 1/s : passage de la pose de course à la pose « Montre » du repli
+	BreathDegrees: number, -- repli : respiration du buste (Waist) pendant « Montre » (0 avec « Réduire les mouvements »)
+	BreathHz: number,
+	DiagAfterSeconds: number, -- Studio : état de la scène imprimé une fois, ce temps après le début de « Montre »
 }
 
 local function deepFreeze<T>(value: T): T
@@ -90,6 +99,8 @@ local KidPass: KidPassConfig = deepFreeze({
 		skin = Color3.fromHex("EAC09E"),
 		jacket = Color3.fromHex("F2701D"),
 		pants = Color3.fromHex("1B2A4E"),
+		mittens = Color3.fromHex("D8362C"), -- rouge du cordon du forfait
+		boots = Color3.fromHex("2E3138"),
 	},
 	PassModel = "MET_Prop_SkiPass_A",
 	PassFolder = "Characters",
@@ -150,6 +161,12 @@ local KidPass: KidPassConfig = deepFreeze({
 	FallbackShoulder = 100,
 	FallbackElbow = 40,
 	FallbackRoll = 12,
+	-- 2e passe du Play : le repli ne dépend plus de l'ordre Animator / PreSimulation (pistes arrêtées pendant « Montre »,
+	-- pose entière écrite par le code, comme Cinematic/MarcelPose).
+	FallbackPoseRate = 2.5,
+	BreathDegrees = 1.5,
+	BreathHz = 0.3,
+	DiagAfterSeconds = 1.5,
 } :: KidPassConfig)
 
 assert(KidPass.IntervalMinSeconds <= KidPass.IntervalMaxSeconds, "[Config.KidPass] intervalle")

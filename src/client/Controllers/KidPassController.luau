@@ -26,7 +26,7 @@
 --   "Spawn" : apparition tout de suite (cadence, 10 minutes et arrêt ignorés ; les exclusions restent) ;
 --   "Leave" : il repart ; "Dump" : état imprimé.
 -- Diagnostic : attributs `KidState`, `KidBlock` (raison du dernier refus), `KidNextIn` (s avant la prochaine),
--- `KidPrompt` (Wait, World, Screen, Viewed, Blocked:<invite>), `KidPassCard` (pièce et face de PassGui) ; messages
+-- `KidPrompt` (Wait, World, Screen, Viewed, Blocked:<invite>, Off), `KidPassCard` (pièce et face de PassGui) ; messages
 -- `[KidPass]` quand l'apparition échoue (NoSpot, NoTemplate…) et quand elle reprend.
 --
 -- Correctifs du Play du 2026-12-10 (MET_Sandbox) :
@@ -39,6 +39,21 @@
 --   tournée vers la caméra (Weld main -> carte recalculé en PreSimulation ; repli : -Z du pivot, fiche §3.2).
 -- - Pivot de l'enveloppe à ~970 studs : PrimaryPart = racine (R15Rig).
 -- - Commande Spawn perdue après un NoSpot : la demande reste active ForcedSeconds (un essai par seconde).
+--
+-- 2e passe du Play du 2026-12-10 (Dump : carte 0,27 × 0,18, bras 0 %, forfait face caméra 0 %, contexte false) :
+-- - Carte réduite à 0,28 : Model:ScaleTo est ABSOLU et le gabarit importé est déjà à l'échelle ~3,57 (FinishImport :
+--   ScaleTo(GetScale() × 1 / 0,28)) ; ScaleTo(1) défaisait cette mise à l'échelle. Maintenant
+--   ScaleTo(gabarit:GetScale() × PassScale) (KidPassRules.PassScaleFor). Même correctif dans ChamoisController.
+-- - Bras du repli : la pose ne dépend plus de l'ordre Animator / PreSimulation. Pendant « Montre » sans ShowPass, TOUTES
+--   les pistes sont arrêtées (rien ne réécrit les Motor6D) et le code écrit la pose entière (KidPassRules.ShowPose :
+--   de la pose de course figée vers bras levé, buste qui respire, jambes au repos), en PreSimulation ; si
+--   PreSimulation n'a pas tourné depuis l'image précédente, Heartbeat écrit à sa place (compteurs dans le diagnostic).
+-- - Dump pris pendant « Repart » : bras et forfait déjà revenus à 0, contexte éteint, mais KidPrompt restait « World ».
+--   KidPrompt passe à « Off » au départ ; le Dump affiche la phase, et l'état de la scène est imprimé une fois tout seul
+--   DiagAfterSeconds après le début de « Montre » (Studio) : taille réelle de la carte et échelles, angle MESURÉ de
+--   l'épaule (bras / buste), images PreSimulation, pistes jouées, contexte, tête (classe, couleur, visage).
+-- - Contexte KidPass rallumé si l'invite est montrée et qu'il est éteint.
+-- - Moufles et chaussures peintes (Look.mittens, Look.boots) : l'enfant ressemblait à l'avatar par défaut.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -97,6 +112,8 @@ type Phase = "Idle" | "Approach" | "Show" | "Leave" | "Abort"
 -- Forfait tenu : la carte (pièce de PassGui) est soudée à RightHand par un Weld dont C0 est recalculé pendant
 -- « Montre » ; les autres pièces du forfait sont soudées à la carte (WeldConstraint).
 type Held = {
+	model: Model,
+	templateScale: number, -- GetScale() du gabarit importé (diagnostic)
 	hand: BasePart,
 	weld: Weld,
 	rest: CFrame, -- main -> pivot du forfait, tenue de course (HandOffset de la fiche × RigScale)
@@ -128,7 +145,13 @@ type Scene = {
 	bornAt: number,
 	travelled: number,
 	alpha: number,
-	armBlend: number, -- repli du bras (sans ShowPass) : 0 au repos, 1 levé
+	armBlend: number, -- repli (sans ShowPass) : 0 pose de course figée, 1 pose « Montre » (bras levé)
+	poseFrom: { [Motor6D]: CFrame }?, -- repli en cours : pose de départ ; nil = le code n'écrit pas la pose
+	presimFrames: number, -- images où PreSimulation a écrit la pose (diagnostic)
+	heartbeatFrames: number, -- images où Heartbeat a dû l'écrire à sa place (diagnostic)
+	presimSeen: number, -- presimFrames vu par le dernier Heartbeat
+	reduced: boolean, -- « Réduire les mouvements » (lu à chaque image de la scène)
+	diagDone: boolean,
 	passBlend: number, -- forfait : 0 tenue de course, 1 face à la caméra
 	held: Held?,
 	joints: Joints,
@@ -180,6 +203,16 @@ local function setPhase(value: Phase)
 	local s = scene
 	if s then
 		s.phaseAt = os.clock()
+	end
+end
+
+local function notePrompt(value: string)
+	setDiag("KidPrompt", value)
+	if value ~= lastPromptDiag then
+		lastPromptDiag = value
+		if IS_STUDIO and value ~= "" then
+			print(`[KidPass] invite : {value}`)
+		end
 	end
 end
 
@@ -438,9 +471,17 @@ local function attachPass(rig: R15Rig.Rig, data: KidPassTypes.PassData): { BaseP
 		return {}
 	end
 	local rest = KidPassRules.ScaledOffset(handOffset(template), CFG.RigScale)
-	pcall(function()
-		pass:ScaleTo(CFG.PassScale)
+	-- Model:ScaleTo est absolu : on part de l'échelle du gabarit importé (~3,57 après FinishImport), jamais de 1.
+	local okScale, templateScale = pcall(function(): number
+		return template:GetScale()
 	end)
+	local baseScale = if okScale and typeof(templateScale) == "number" then templateScale else 1
+	local wanted = KidPassRules.PassScaleFor(baseScale, CFG.PassScale)
+	if math.abs(wanted - baseScale) > 1e-4 then
+		pcall(function()
+			pass:ScaleTo(wanted)
+		end)
+	end
 	pass:PivotTo((hand :: BasePart).CFrame * rest)
 	local parts: { BasePart } = {}
 	for _, d in pass:GetDescendants() do
@@ -481,6 +522,8 @@ local function attachPass(rig: R15Rig.Rig, data: KidPassTypes.PassData): { BaseP
 	weld.C1 = CFrame.identity
 	weld.Parent = primary
 	heldOf[rig] = {
+		model = pass,
+		templateScale = baseScale,
 		hand = hand :: BasePart,
 		weld = weld,
 		rest = rest,
@@ -537,17 +580,35 @@ local function findJoints(rig: R15Rig.Rig): Joints
 	}
 end
 
--- Bras du repli, écrit en PreSimulation (après l'Animator) : mélange de la pose de l'animation de cette image (Idle,
--- Run) vers la pose levée, poids `blend`. Avant le Play du 2026-12-10 : écrit en Heartbeat, donc écrasé.
-local function writeArm(s: Scene, blend: number)
-	local shoulderT, elbowT = KidPassRules.ArmTransforms(1)
-	local shoulder, elbow = s.joints.shoulder, s.joints.elbow
-	if shoulder then
-		shoulder.Transform = shoulder.Transform:Lerp(shoulderT, blend)
+-- Pose « Montre » du repli (sans ShowPass), écrite sur TOUTES les articulations : aucune piste ne joue pendant ce temps
+-- (startShow les arrête), donc rien ne la réécrit, quel que soit l'ordre Animator / PreSimulation (2e passe du Play :
+-- le mélange par-dessus Idle, écrit en PreSimulation, n'apparaissait pas). Même principe que Cinematic/MarcelPose.
+local function writeShowPose(s: Scene)
+	local from = s.poseFrom
+	if from == nil then
+		return
 	end
-	if elbow then
-		elbow.Transform = elbow.Transform:Lerp(elbowT, blend)
+	local j = s.joints
+	local breath = KidPassRules.Breath(os.clock() - s.phaseAt, s.reduced)
+	for _, joint in s.rig.joints do
+		local role: KidPassRules.PoseRole = if joint == j.shoulder
+			then "Shoulder"
+			elseif joint == j.elbow then "Elbow"
+			elseif joint == j.waist then "Waist"
+			else "Other"
+		joint.Transform = KidPassRules.ShowPose(from[joint] or CFrame.identity, role, s.armBlend, breath)
 	end
+end
+
+-- Angle MESURÉ entre le bras droit et le buste (degrés : ~0 au repos, ~100 levé), lu sur les pièces (diagnostic).
+local function measuredArm(s: Scene): number?
+	local upper = s.rig.avatar:FindFirstChild("RightUpperArm", true)
+	local torso = s.rig.torso
+	if upper == nil or not upper:IsA("BasePart") or torso == nil then
+		return nil
+	end
+	local dot = (upper :: BasePart).CFrame.UpVector:Dot(torso.CFrame.UpVector)
+	return math.deg(math.acos(math.clamp(dot, -1, 1)))
 end
 
 -- Repère de Part1 d'une articulation depuis celui de Part0 (formule des Motor6D), comme Cinematic/MarcelPose.
@@ -605,8 +666,9 @@ local function preSimulation()
 	if s == nil then
 		return
 	end
-	if s.armBlend > 0 then
-		writeArm(s, s.armBlend)
+	if s.poseFrom then
+		writeShowPose(s)
+		s.presimFrames += 1
 	end
 	posePass(s)
 end
@@ -656,8 +718,21 @@ local function startShow(s: Scene)
 			s.holding = false
 		end
 	else
-		R15Rig.Play(s.rig, "Idle", 1)
+		-- Repli : pose de course figée telle qu'elle est, puis TOUTES les pistes arrêtées (RunEager, Run, Walk, gestes) :
+		-- le code est seul à écrire les Motor6D jusqu'au départ (writeShowPose).
+		local from: { [Motor6D]: CFrame } = {}
+		for _, joint in s.rig.joints do
+			from[joint] = joint.Transform
+		end
+		for _, playing in s.rig.animator:GetPlayingAnimationTracks() do
+			playing:Stop(0)
+		end
+		R15Rig.Freeze(s.rig)
+		s.rig.wanted = nil -- aucun clip rejoué sur l'enfant par R15Rig (retour d'un clip de l'Art) pendant « Montre »
+		s.poseFrom = from
 		s.armBlend = 0
+		s.presimFrames, s.heartbeatFrames, s.presimSeen = 0, 0, 0
+		writeShowPose(s) -- même image : aucune pose de repos entre l'arrêt des pistes et la 1re PreSimulation
 	end
 	pcall(Feedback.PlayTone, "Gift", 0.35, 1.15) -- grelots : il est fier de son forfait
 end
@@ -693,7 +768,11 @@ local function leave(s: Scene, root: BasePart?)
 	local away = if root then s.position - root.Position else -s.facing
 	local flat = Vector3.new(away.X, 0, away.Z)
 	s.leaveDir = if flat.Magnitude > 1e-3 then flat.Unit else -s.facing
-	-- Bras du repli et forfait reviennent en douceur (stepScene : armBlend et passBlend redescendent à 0).
+	-- Repli : le code rend la main à l'Animator (course, fondu de la piste) ; le forfait revient en douceur
+	-- (stepScene : passBlend redescend à 0).
+	s.poseFrom = nil
+	s.armBlend = 0
+	notePrompt("Off")
 	startRun(s)
 	setPhase("Leave")
 end
@@ -701,6 +780,7 @@ end
 local function abort(s: Scene)
 	hidePrompt()
 	KidPassView.Hide()
+	notePrompt("Off")
 	setPhase("Abort")
 end
 
@@ -755,16 +835,6 @@ local function promptBlocker(): string?
 	})
 end
 
-local function notePrompt(value: string)
-	setDiag("KidPrompt", value)
-	if value ~= lastPromptDiag then
-		lastPromptDiag = value
-		if IS_STUDIO and value ~= "" then
-			print(`[KidPass] invite : {value}`)
-		end
-	end
-end
-
 -- Invite proposée seulement si aucune autre invite n'est À L'ÉCRAN (Play du 2026-12-10 : un contexte d'entrée
 -- allumé sans invite visible la retenait). Tant qu'elle est la seule, le contexte KidPass (1 650) prend Carré / E.
 local function syncPrompt(s: Scene)
@@ -787,6 +857,9 @@ local function syncPrompt(s: Scene)
 		InputController.SetContext(OWNER, true)
 	elseif not want and promptShown then
 		hidePrompt()
+	elseif want and not InputController.IsContextEnabled(OWNER) then
+		-- 2e passe du Play : invite montrée, contexte éteint (Carré / E sans effet) : rallumé.
+		InputController.SetContext(OWNER, true)
 	end
 	-- « Screen » : WorldPrompt veut l'invite en bas de l'écran ; Carré / E marchent, mais l'invite du bas reste à
 	-- dessiner par la vue (UI/KidPassView, ui-ux).
@@ -846,12 +919,20 @@ local function spawnKid(now: number, root: BasePart): string?
 		spawnDetail = detail
 		return "NoSpot"
 	end
-	local rig = R15Rig.NewNamed(CFG.Template, CFG.Look)
+	local look = CFG.Look
+	local rig = R15Rig.NewNamed(CFG.Template, { skin = look.skin, jacket = look.jacket, pants = look.pants })
 	if rig == nil then
 		spawnDetail = `gabarit Named_{CFG.Template} absent ou non copiable`
 		return "NoTemplate"
 	end
 	R15Rig.RemoveSkis(rig)
+	-- Moufles et chaussures de ski (avant la mise dans le monde : aucune recoloration en cours de partie).
+	for _, name in { "LeftHand", "RightHand", "LeftFoot", "RightFoot" } do
+		local part = rig.avatar:FindFirstChild(name, true)
+		if part and part:IsA("BasePart") then
+			part.Color = if string.find(name, "Hand", 1, true) then look.mittens else look.boots
+		end
+	end
 	local date = os.date("*t") :: any -- table de date (champs day, month, year)
 	local data = KidPassRules.PassData(
 		KidPassRules.PickName(CFG.Names, rng:NextNumber()),
@@ -872,6 +953,12 @@ local function spawnKid(now: number, root: BasePart): string?
 		travelled = 0,
 		alpha = 0,
 		armBlend = 0,
+		poseFrom = nil,
+		presimFrames = 0,
+		heartbeatFrames = 0,
+		presimSeen = 0,
+		reduced = false,
+		diagDone = false,
 		passBlend = 0,
 		held = nil,
 		joints = findJoints(rig),
@@ -901,13 +988,72 @@ local function spawnKid(now: number, root: BasePart): string?
 	return nil
 end
 
+-- ===== Diagnostic (Studio) =====
+
+local function round2(value: number): string
+	return string.format("%.2f", value)
+end
+
+local function hex(color: Color3): string
+	return color:ToHex():upper()
+end
+
+-- État de la scène (commande Dump, et une fois DiagAfterSeconds après le début de « Montre ») : de quoi juger sans
+-- capture d'écran (taille réelle de la carte, angle mesuré du bras, contexte, apparence).
+local function sceneLine(s: Scene, label: string): string
+	local held = s.held
+	local card = if held then held.weld.Part1 else nil
+	local cardText = "absente"
+	if held and card then
+		local model = held.model
+		local okScale, scale = pcall(function(): number
+			return model:GetScale()
+		end)
+		cardText = `{card.Name} {round2(card.Size.X)} × {round2(card.Size.Y)} × {round2(card.Size.Z)}`
+			.. ` (échelle {if okScale then round2(scale) else "?"}, gabarit {round2(held.templateScale)})`
+	end
+	local gap = (s.rig.holder:GetPivot().Position - s.rig.root.Position).Magnitude
+	local arm = measuredArm(s)
+	local playing = 0
+	pcall(function()
+		playing = #s.rig.animator:GetPlayingAnimationTracks()
+	end)
+	local head = s.rig.head
+	local headText = "absente"
+	if head then
+		local face = head:FindFirstChildOfClass("Decal")
+		headText = `{head.ClassName} {hex(head.Color)} visage {if face then face.Texture else "aucun"}`
+			.. `{if head:FindFirstChildOfClass("FaceControls") then " FaceControls" else ""}`
+	end
+	local torso = s.rig.torso
+	local show = s.showTrack
+	local mode = if show and show.Length > 0 then "ShowPass" elseif s.poseFrom then "repli" else "aucune"
+	return `[KidPass] {label} : phase {phase} depuis {round2(os.clock() - s.phaseAt)} s ; pivot à {round2(gap)} stud`
+		.. ` de la racine ; carte {cardText} ; pose {mode} {math.floor(s.armBlend * 100)} %, épaule mesurée`
+		.. ` {if arm then tostring(math.floor(arm + 0.5)) else "?"}° (repos ~0, levée ~{CFG.FallbackShoulder}) ; images PreSimulation`
+		.. ` {s.presimFrames}, Heartbeat {s.heartbeatFrames} ; pistes jouées {playing} ; forfait face caméra`
+		.. ` {math.floor(s.passBlend * 100)} % ; invite {script:GetAttribute("KidPrompt") or ""} (montrée {promptShown})`
+		.. ` ; contexte KidPass {InputController.IsContextEnabled(OWNER)} ; vue {KidPassView.IsOpen()} ; tête {headText}`
+		.. ` ; veste {if torso then hex(torso.Color) else "?"}`
+end
+
 -- ===== Par image (seulement pendant la scène) =====
 
 local function stepScene(s: Scene, dt: number, now: number, root: BasePart?)
 	local elapsed = now - s.phaseAt
+	s.reduced = SnowLifeController.IsReducedMotion()
 	if phase ~= "Show" then
-		s.armBlend = math.max(0, s.armBlend - dt * 4)
 		s.passBlend = math.max(0, s.passBlend - dt / CFG.PassBlendSeconds)
+	end
+	-- Pose du repli : si PreSimulation ne l'a pas écrite depuis l'image précédente, Heartbeat l'écrit (aucune piste ne
+	-- joue : elle tient jusqu'à la prochaine écriture). Compteurs dans le diagnostic.
+	if s.poseFrom then
+		if s.presimFrames == s.presimSeen then
+			writeShowPose(s)
+			posePass(s)
+			s.heartbeatFrames += 1
+		end
+		s.presimSeen = s.presimFrames
 	end
 	local ctx = context(now, root)
 	if phase ~= "Abort" and KidPassRules.AbortReason(ctx) then
@@ -941,8 +1087,8 @@ local function stepScene(s: Scene, dt: number, now: number, root: BasePart?)
 			footstep(s.position)
 		end
 		if result.arrived then
-			startShow(s)
 			setPhase("Show")
+			startShow(s)
 		end
 	elseif phase == "Show" then
 		if rootPos then
@@ -960,13 +1106,17 @@ local function stepScene(s: Scene, dt: number, now: number, root: BasePart?)
 				show:AdjustSpeed(0)
 				s.holding = true
 			end
-		else
-			-- Repli sans ShowPass : bras levé, écrit en PreSimulation (preSimulation).
-			local rate = if SnowLifeController.IsReducedMotion() then 1 / CFG.ReducedFadeSeconds else 2.5
+		elseif s.poseFrom then
+			-- Repli sans ShowPass : pose entière écrite par le code (writeShowPose, PreSimulation).
+			local rate = if s.reduced then 1 / CFG.ReducedFadeSeconds else CFG.FallbackPoseRate
 			s.armBlend = math.min(1, s.armBlend + dt * rate)
 		end
-		local passRate = if SnowLifeController.IsReducedMotion() then CFG.ReducedFadeSeconds else CFG.PassBlendSeconds
+		local passRate = if s.reduced then CFG.ReducedFadeSeconds else CFG.PassBlendSeconds
 		s.passBlend = math.min(1, s.passBlend + dt / passRate)
+		if IS_STUDIO and not s.diagDone and elapsed >= CFG.DiagAfterSeconds then
+			s.diagDone = true
+			print(sceneLine(s, `Montre à {CFG.DiagAfterSeconds} s`))
+		end
 		if not s.prompted and elapsed >= CFG.PromptAfterSeconds then
 			s.prompted = true
 		end
@@ -1113,17 +1263,7 @@ local function onCommand()
 		)
 		local s = scene
 		if s then
-			local held = s.held
-			local card = if held then held.weld.Part1 else nil
-			local gap = (s.rig.holder:GetPivot().Position - s.rig.root.Position).Magnitude
-			local cardText = if card then `{card.Name} {card.Size}` else "absente"
-			local prompt = script:GetAttribute("KidPrompt") or ""
-			local active = InputController.IsContextEnabled(OWNER)
-			print(
-				`[KidPass] scène : pivot à {math.floor(gap * 100) / 100} stud de la racine ; carte {cardText} ;`
-					.. ` bras {math.floor(s.armBlend * 100)} % ; forfait face caméra {math.floor(s.passBlend * 100)} % ;`
-					.. ` invite {prompt} ; contexte KidPass {active}`
-			)
+			print(sceneLine(s, "scène"))
 		end
 	else
 		warn(`[KidPass] commande inconnue : {tostring(command)} (Spawn, Leave, Dump)`)
