@@ -1182,3 +1182,12 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Règle : le nombre de visiteurs **affichés** croît avec la taille de la station (objectif 30 à 40 visibles et plus si la PS5 tient), mesuré au MicroProfiler. Le budget de 15 visibles du plan R15 n'est qu'un point de départ.
 - Moyens : visiteurs lointains simplifiés (pose figée, sans animation ni accessoires), tenues de foule simples (articles classiques du catalogue Roblox, peu d'accessoires, pas de vêtements « layered »).
 - Les PNJ essentiels (Steve, Marcel, le moniteur, l'enfant à la perche…) ont de belles tenues soignées.
+
+## DEC-118 — Lancement le 26 décembre avec une V1 resserrée (créateur, 2026-12-10 01:50 heure de Mathis)
+- Citations : « le jeu ne doit pas sortir avec toutes les améliorations qu'on avait initialement prévues […] Il faudra simplement accentuer tout sur la satisfaction du jeu » ; puis « mes 4 agents en route, je te laisse choisir notre plan d'action et je pense que la sortie du jeu le 26 décembre, c'est notre choix ».
+- **Date de sortie : 26/12.** Gel du contenu le 15-16/12 (DEC-107 A inchangé).
+- **Au lancement (L)** : le début guidé (DEC-108/110) et la cinématique de l'héritage ; le cœur du tycoon déjà fait ; le cadeau du jour et les **quêtes du jour** (drapeau `Quests` après correction de M1 à M3 du rapport QA G1) ; la boutique Robux ; sauvegarde, performances PS5 et téléphone, vitrine (miniature, icône, description).
+- **Boutique au lancement (lecture du Studio, remplace DEC-107 B)** : pack « Pionnier », pass VIP et pass ×2. La motoneige (déjà codée) est allumée, car le pack la contient. « Plus de place » et les autres véhicules exclusifs passent à la 1re mise à jour (ils dépendent du sac et des véhicules, éteints). Le créateur peut revenir à DEC-107 B.
+- **Juste après (A), dans l'ordre dicté par les chiffres** : coffres, raretés, album, Limited ; classements ; courses ; soirées ; compagnons ; boules de neige ; pannes avec réparation ; cinématiques des chapitres 2 à 7 ; pistes rouges et noires et portique ; musique ; séquences DEC-116. S'il reste du temps avant le gel, des éléments rapides déjà codés (soirées, classements) peuvent être allumés au lancement.
+- **Plus tard (T)** : MàJ 3 à 7 du plan Ultra (2e vallée, sommet, chapitres 8 à 10, social, vallées solo, pass de saison) et modèles fidèles aux planches.
+- Plan d'action : 4 agents + l'Art (DEC-071, DEC-088), Play à chaque lot, relecture QA obligatoire de tout ce qui touche l'argent et les achats.
