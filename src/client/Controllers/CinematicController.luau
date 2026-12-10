@@ -998,6 +998,18 @@ end
 -- options.markSeen : accusé « déjà vu » si la séquence est jouée ou passée, ou si le réglage les désactive.
 local MILESTONE_WAIT_MAX = 10
 local MILESTONE_PLAY_MAX = 30
+-- Arène des coffres en cours (2026-12-10, Play : l'ouverture du village jouait PENDANT l'essai Limited) : le palier
+-- attend la fin de l'arène (au plus ARENA_WAIT_MAX s : l'arène se rend seule au plus RevealHoldMax s après la
+-- révélation), puis le délai habituel. Require paresseux : pas de dépendance au chargement entre les deux contrôleurs.
+local ARENA_WAIT_MAX = 180
+
+local function arenaPlaying(): boolean
+	local ok, result = pcall(function(): boolean
+		local ChestArenaController = require(script.Parent:WaitForChild("ChestArenaController")) :: any
+		return ChestArenaController.IsPlaying() == true
+	end)
+	return ok and result == true
+end
 
 export type MilestoneOptions = { markSeen: boolean? }
 
@@ -1011,6 +1023,9 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 		waitFor(function()
 			return arrivalDone
 		end, Cinematics.MilestoneArrivalWait)
+		waitFor(function()
+			return not arenaPlaying()
+		end, ARENA_WAIT_MAX)
 		local deadline = os.clock() + MILESTONE_WAIT_MAX
 		while os.clock() < deadline and (CinematicController.IsPlaying() or BuildController.IsPaused()) do
 			task.wait(0.25)

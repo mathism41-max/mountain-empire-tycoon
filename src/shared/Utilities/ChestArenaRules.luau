@@ -1,6 +1,6 @@
 --!strict
 -- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133) : déroulé et durées par rareté (complet, court, rapide, mouvements réduits), angle d'arrêt de la roue, place qui passe devant la caméra, ordre des objets dans le cercle, leurres, coffre et look de la grotte, lecture des mouvements du coffre, éclair, particules, teintes animées. Propriétaire : lead-luau-developer.
--- Module PUR : aucun service, aucune Instance (seulement des valeurs : CFrame, Vector3, Color3, Random). Appelé par
+-- Module PUR : aucun service, aucune Instance (seulement des valeurs : CFrame, Vector3, Color3, Random, Enum). Appelé par
 -- client/Controllers/ChestArenaController et client/ChestArena/* ; testé par tests/unit/ChestArena.spec.
 -- Le RÉSULTAT vient du serveur : ces règles ne tirent jamais l'objet gagné, seulement la mise en scène (leurres
 -- d'après les chances AFFICHÉES du coffre, sans biais « presque gagné »).
@@ -432,6 +432,62 @@ function ChestArenaRules.Look(request: ArenaRequest, chestRarity: string): Arena
 		return "Obsidian"
 	end
 	return "Ice"
+end
+
+-- ===== Look des pièces (attributs de la finition de l'Art) =====
+
+-- Apparence d'une pièce ou d'une lumière dans un look (glace / obsidienne). Champ absent = inchangé.
+export type LookState = { color: Color3?, material: Enum.Material?, transparency: number?, reflectance: number? }
+
+-- Couleur d'un attribut de look : Color3 (greybox), ou texte hexadécimal « 1A1622 » / « #1A1622 » (la finition de
+-- l'Art, finish_arene_coffres_studio.luau, écrit MET_Obsidian_Color, MET_IceColor et MET_ObsidianColor en texte).
+-- Correctif du 2026-12-10 : seule la forme Color3 était lue, l'arène de l'Art restait en glace pour un Limited.
+function ChestArenaRules.LookColor(value: unknown): Color3?
+	if typeof(value) == "Color3" then
+		return value :: Color3
+	end
+	if typeof(value) ~= "string" then
+		return nil
+	end
+	local hex = string.match(value :: string, "^%s*#?(%x%x%x%x%x%x)%s*$")
+	if hex == nil then
+		return nil
+	end
+	local ok, color = pcall(Color3.fromHex, hex)
+	return if ok then color else nil
+end
+
+local function unit(value: unknown): number?
+	if typeof(value) ~= "number" or value ~= value then
+		return nil
+	end
+	return math.clamp(value :: number, 0, 1)
+end
+
+-- Look obsidienne d'une pièce d'après ses attributs MET_Obsidian_* (nil si la couleur manque ou est illisible).
+-- material : nom d'Enum.Material (texte) ou EnumItem ; inconnu = matière inchangée.
+function ChestArenaRules.LookFromAttributes(
+	color: unknown,
+	material: unknown,
+	transparency: unknown,
+	reflectance: unknown
+): LookState?
+	local c = ChestArenaRules.LookColor(color)
+	if c == nil then
+		return nil
+	end
+	local mat: Enum.Material? = nil
+	if typeof(material) == "EnumItem" and (material :: any).EnumType == Enum.Material then
+		mat = material :: any
+	elseif typeof(material) == "string" then
+		local ok, item = pcall(function(): any
+			return (Enum.Material :: any)[material]
+		end)
+		if ok and typeof(item) == "EnumItem" then
+			mat = item :: any
+		end
+	end
+	return { color = c, material = mat, transparency = unit(transparency), reflectance = unit(reflectance) }
 end
 
 -- ===== Mouvements du coffre =====

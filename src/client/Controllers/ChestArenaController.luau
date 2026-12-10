@@ -10,8 +10,10 @@
 -- - Accessibilité : « Réduire les mouvements » (fondus, roue arrêtée d'emblée, caméra qui coupe, ≈ 4 s) ; « Réduire
 --   les flashs » (DEC-122 : éclair lent et bas, jamais blanc) ; effets visuels Réduits / Désactivés (particules).
 -- - Pendant la scène : caméra Scriptable, contrôles du personnage coupés (ControlModule), invites de proximité
---   coupées ; tout est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au plus tard RevealHoldMax secondes
---   après la révélation si l'interface n'appelle pas Close().
+--   coupées, et gel PROPRE à l'arène (BuildController.SetPaused("ChestArena") : construction refusée, personnage figé,
+--   paliers de cinématique en attente) ; la levée d'un autre gel (« Cinematic », « Menu »…) ne le lève pas ; tout
+--   est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au plus tard RevealHoldMax secondes après la
+--   révélation si l'interface n'appelle pas Close().
 -- - Le HUD n'est pas caché ici : c'est l'ui-ux qui le fait (UI/ChestOpening), comme pour les bandes.
 --
 -- API publique (pour l'ui-ux, UI/ChestOpening) :
@@ -101,6 +103,7 @@ type Saved = {
 	fov: number,
 	prompts: boolean,
 	controls: any, -- ControlModule du PlayerModule de Roblox (module du moteur sans type exporté)
+	paused: boolean, -- gel « ChestArena » posé (levé une seule fois par giveBack)
 }
 
 type Stage = "In" | "Scene" | "Out" | "OutFade"
@@ -250,7 +253,26 @@ local function controlModule(): any
 	return if ok then result else nil
 end
 
+-- Gel propre à l'arène (raison cumulée avec les autres dans BuildController). Require paresseux : BuildController
+-- dépend de modules d'interface qui peuvent, un jour, dépendre de ce contrôleur (pas de cycle au chargement).
+-- Correctif du 2026-12-10 (Play, essai Limited) : sans raison de gel, l'ouverture du village (CinematicController
+-- .PlayMilestone, qui attend IsPaused()) démarrait PENDANT l'arène et sa levée « [Gel] Cinematic » rendait la main.
+local PAUSE_REASON = "ChestArena"
+
+local function setPaused(paused: boolean)
+	local ok, err = pcall(function()
+		local BuildController = require(script.Parent:WaitForChild("BuildController")) :: any
+		BuildController.SetPaused(PAUSE_REASON, paused)
+	end)
+	if not ok then
+		warn(`[ChestArena] gel {if paused then "posé" else "levé"} : {err}`)
+	end
+end
+
 local function takeOver(p: Playback, camera: Camera)
+	-- Le gel d'abord : BuildController mémorise la caméra de jeu (Custom) avant que l'arène la passe en Scriptable,
+	-- et la rend après giveBack (ordre inverse) : jamais une caméra Scriptable rendue au joueur.
+	setPaused(true)
 	local controls = controlModule()
 	p.saved = {
 		cameraType = camera.CameraType,
@@ -259,6 +281,7 @@ local function takeOver(p: Playback, camera: Camera)
 		fov = camera.FieldOfView,
 		prompts = ProximityPromptService.Enabled,
 		controls = controls,
+		paused = true,
 	}
 	camera.CameraType = Enum.CameraType.Scriptable
 	if controls then
@@ -304,6 +327,9 @@ local function giveBack(p: Playback)
 	pcall(function()
 		ProximityPromptService.Enabled = saved.prompts
 	end)
+	if saved.paused then
+		setPaused(false)
+	end
 end
 
 -- ===== Fin =====

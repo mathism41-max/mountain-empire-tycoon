@@ -13,7 +13,7 @@ local EconomyShop = require(Shared.Config.EconomyShop)
 local Rarities = require(Shared.Config.Rarities)
 local TestKit = require(script.Parent.TestKit)
 
-local Equal, True, Near = TestKit.Equal, TestKit.True, TestKit.Near
+local Equal, True, Near, Nil = TestKit.Equal, TestKit.True, TestKit.Near, TestKit.Nil
 
 local R = ChestArenaRules
 local TAU = 2 * math.pi
@@ -270,6 +270,42 @@ return function(test: TestKit.TestFn)
 		Equal(R.Look({ winner = { rarity = "Epic" } } :: any, "Limited"), "Obsidian", "coffre Limited = obsidienne")
 		Equal(R.Look({ winner = { rarity = "Limited" } } :: any, "Divine"), "Obsidian", "objet Limited = obsidienne")
 		Equal(R.Look({ winner = { rarity = "Limited" }, look = "Ice" } :: any, "Limited"), "Ice", "demandé")
+	end)
+
+	-- Non-régression du 2026-12-10 (Play, MET_DebugArena "Legendary" puis "Limited") : la finition de l'Art écrit les
+	-- couleurs du look en TEXTE hexadécimal (MET_Obsidian_Color = "1A1622", MET_ObsidianColor des lumières) ; l'arène ne
+	-- lisait que des Color3, ne trouvait aucune pièce à basculer et restait en glace pour un Limited.
+	test("look obsidienne : couleurs en texte hexadécimal (finition de l'Art) ou en Color3 (greybox)", function()
+		Equal(R.LookColor("1A1622"), Color3.fromHex("1A1622"), "texte de la finition")
+		Equal(R.LookColor("#9b5cff"), Color3.fromHex("9B5CFF"), "dièse et minuscules")
+		local c = Color3.fromRGB(10, 20, 30)
+		Equal(R.LookColor(c), c, "Color3 de la greybox")
+		Nil(R.LookColor("1A16"), "trop court")
+		Nil(R.LookColor("ZZZZZZ"), "pas hexadécimal")
+		Nil(R.LookColor(0x1A1622), "nombre refusé")
+		Nil(R.LookColor(nil), "absent")
+		-- Pièce Shell de la grotte (fiche : Glass #1A1622, reflet 0,10 en obsidienne), telle que la finition la pose.
+		local shell = R.LookFromAttributes("1A1622", "Glass", 0, 0.1)
+		True(shell ~= nil, "Shell : look obsidienne lu depuis les attributs de l'Art")
+		local s = shell :: ChestArenaRules.LookState
+		Equal(s.color, Color3.fromHex("1A1622"))
+		Equal(s.material, Enum.Material.Glass)
+		Equal(s.transparency, 0)
+		Equal(s.reflectance, 0.1)
+		local drift = R.LookFromAttributes("2E2838", Enum.Material.Slate, nil, nil) :: ChestArenaRules.LookState
+		Equal(drift.material, Enum.Material.Slate, "EnumItem accepté")
+		Nil(drift.transparency, "transparence absente = inchangée")
+		Nil(
+			(R.LookFromAttributes("2E2838", "PasUneMatiere", 2, 0 / 0) :: ChestArenaRules.LookState).material,
+			"matière inconnue"
+		)
+		Equal(
+			(R.LookFromAttributes("2E2838", nil, 2, nil) :: ChestArenaRules.LookState).transparency,
+			1,
+			"bornée à 1"
+		)
+		Nil((R.LookFromAttributes("2E2838", nil, nil, 0 / 0) :: ChestArenaRules.LookState).reflectance, "NaN refusé")
+		Nil(R.LookFromAttributes(nil, "Glass", 0, 0), "sans couleur : pas de look")
 	end)
 
 	test(
