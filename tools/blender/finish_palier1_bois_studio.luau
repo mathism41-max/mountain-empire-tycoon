@@ -6,6 +6,7 @@
 --   FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }
 --   FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }
 --   FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }
+--   FinishImport { name = "MET_School_Carpet_A_Look3", folder = "School", x = 11, y = 14, z = 134, parts = 14 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
@@ -124,6 +125,50 @@ local SPECS: { [string]: Spec } = {
 		sleepGlass = false,
 		transp = {  },
 		attrs = {
+		},
+	},
+	MET_School_Carpet_A_Look3 = {
+		colliders = {
+			{ name = "Belt_1", cf = CFrame.new(0, 0.55, -55, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.200, 0.600, 8.000) },
+			{ name = "KerbL_1", cf = CFrame.new(-1.85, 0.75, -55, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.500, 1.000, 8.000) },
+			{ name = "KerbR_1", cf = CFrame.new(1.85, 0.75, -55, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.500, 1.000, 8.000) },
+			{ name = "Belt_2", cf = CFrame.new(0, 4.871, 3.0239, 1, 0, 0, 0, 0.9968, 0.0797, 0, -0.0797, 0.9968), size = Vector3.new(3.200, 0.600, 108.345) },
+			{ name = "KerbL_2", cf = CFrame.new(-1.85, 5.071, 3.0239, 1, 0, 0, 0, 0.9968, 0.0797, 0, -0.0797, 0.9968), size = Vector3.new(0.500, 1.000, 108.345) },
+			{ name = "KerbR_2", cf = CFrame.new(1.85, 5.071, 3.0239, 1, 0, 0, 0, 0.9968, 0.0797, 0, -0.0797, 0.9968), size = Vector3.new(0.500, 1.000, 108.345) },
+			{ name = "Belt_3", cf = CFrame.new(0, 9.19, 59, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.200, 0.600, 4.000) },
+			{ name = "KerbL_3", cf = CFrame.new(-1.85, 9.39, 59, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.500, 1.000, 4.000) },
+			{ name = "KerbR_3", cf = CFrame.new(1.85, 9.39, 59, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(0.500, 1.000, 4.000) },
+			{ name = "HousingBottom", cf = CFrame.new(0, 0.775, -60.7, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.600, 1.550, 3.400) },
+			{ name = "HousingTop", cf = CFrame.new(0, 5.095, 62.5, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.600, 10.190, 3.000) },
+			{ name = "Console", cf = CFrame.new(4.8, 1.75, -61, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.100, 3.500, 0.900) },
+			{ name = "PortalL", cf = CFrame.new(-3.6, 4.2, -64.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.200, 8.400, 2.200) },
+			{ name = "PortalR", cf = CFrame.new(3.6, 4.2, -64.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.200, 8.400, 2.200) },
+			{ name = "PortalTop", cf = CFrame.new(0, 8.7, -64.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(9.200, 0.600, 1.500) },
+		},
+		markers = {
+			Belt_0 = CFrame.new(0, 0.87, -59),
+			Belt_1 = CFrame.new(0, 1.05, -49),
+			Belt_2 = CFrame.new(0, 9.19, 53),
+			Belt_3 = CFrame.new(0, 9.51, 61),
+			RideStart = CFrame.lookAt(Vector3.new(0, 0.85, -58), Vector3.new(0, 0.85, -57)),
+			RideEnd = CFrame.lookAt(Vector3.new(0, 9.49, 60.5), Vector3.new(0, 9.49, 61.5)),
+			Exit = CFrame.lookAt(Vector3.new(-5, 8.89, 63), Vector3.new(-6, 8.89, 63)),
+			Queue_1 = CFrame.lookAt(Vector3.new(0, 0.25, -63.4), Vector3.new(0, 0.25, -62.4)),
+			Queue_2 = CFrame.lookAt(Vector3.new(0, 0.25, -65.2), Vector3.new(0, 0.25, -64.2)),
+			Queue_3 = CFrame.lookAt(Vector3.new(0, 0.25, -66.8), Vector3.new(0, 0.25, -65.8)),
+			Lights_1 = CFrame.new(0, 2.85, -60.6),
+			Lights_2 = CFrame.new(0, 11.49, 62.5),
+			Sign = CFrame.lookAt(Vector3.new(0, 10, -66.55), Vector3.new(0, 10, -67.55)),
+			Lantern_L = CFrame.new(-3.6, 5.85, -65.95),
+			Lantern_R = CFrame.new(3.6, 5.85, -65.95),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = { Pane = 0.45 },
+		attrs = {
+			Stage = 1,
 		},
 	},
 }

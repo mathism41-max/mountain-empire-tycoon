@@ -16,9 +16,11 @@ Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC
 - Export : `assets/models/kit_palier1/carpet_look1.fbx` (97 Ko) → `MET_School_Carpet_A_Look1`
 - Export : `assets/models/kit_palier1/snow_cannon_look1.fbx` (70 Ko) → `MET_Equip_SnowCannon_A_Look1`
 - Export : `assets/models/kit_palier1/rental_l1_look1.fbx` (82 Ko) → `MET_Building_Rental_L1_Look1`
+- Export : `assets/models/kit_palier1/carpet_look3.fbx` (200 Ko) → `MET_School_Carpet_A_Look3`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-snow-cannon-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-rental-l1-look1-2026-12-10.png`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look3-2026-12-10.png`
 - Finition Studio : `tools/blender/finish_palier1_bois_studio.luau` (généré, non exécuté)
 
 ## `MET_School_Carpet_A_Look1`
@@ -153,6 +155,61 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 
 Collisions : dossier `Colliders`, 2 Parts invisibles (Body, Counter) ; aucune MeshPart ne collisionne.
 
+## `MET_School_Carpet_A_Look3`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **5506** (budget 6000) |
+| MeshParts | 14 |
+| Size dans Studio (X × Y × Z) | **11,00 × 14,00 × 134,00 studs** (3,08 × 3,92 × 37,52 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_School_Carpet_A_Look3_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_School_Carpet_A_Look3_Belt_Rubber` | 140 | Rubber | #1C1C1E | — |
+| `MET_School_Carpet_A_Look3_Iron` | 808 | Metal | #2A2D33 | — |
+| `MET_School_Carpet_A_Look3_Light` | 336 | Neon | #FFB65C | — |
+| `MET_School_Carpet_A_Look3_Pane` | 850 | Glass | #CFE3F0 | — |
+| `MET_School_Carpet_A_Look3_RailLight_Light` | 280 | Neon | #FFB65C | — |
+| `MET_School_Carpet_A_Look3_Rubber` | 12 | Rubber | #1C1C1E | — |
+| `MET_School_Carpet_A_Look3_Sign_WoodLight` | 44 | Wood | #8A5A34 | SurfaceAppearance `rough_wood` (1,00 m) |
+| `MET_School_Carpet_A_Look3_Snow` | 408 | Snow | #F4F7FB | — |
+| `MET_School_Carpet_A_Look3_SnowShade` | 72 | Snow | #C9D6EA | — |
+| `MET_School_Carpet_A_Look3_Steel` | 624 | Metal | #8E959C | — |
+| `MET_School_Carpet_A_Look3_Stone` | 88 | Cobblestone | #8C8C88 | SurfaceAppearance `rustic_stone_wall_02` (1,50 m) |
+| `MET_School_Carpet_A_Look3_WoodDark` | 472 | WoodPlanks | #6B4528 | SurfaceAppearance `wood_plank_wall` (2,33 m) |
+| `MET_School_Carpet_A_Look3_WoodLight` | 1364 | Wood | #8A5A34 | SurfaceAppearance `rough_wood` (1,00 m) |
+
+Pièces nommées pour le code :
+- Même contrat que `MET_School_Carpet_A` (palier 2, en jeu) : boîte `_Anchor` 11 × 14 × 134 studs, pivot = repère `Carpet_1` de la butte `MET_School_Ground_A`, bande `*_Belt_Rubber` au même profil (8 studs à plat, pente de 8 %, replat), repères `Belt_0..3`, `RideStart`, `RideEnd`, `Exit`, `Queue_1..3`, `Lights_1..2` aux mêmes positions (`SchoolController.CARPET_MARKS`), collisions de la bande et des carters identiques, rubans `*_RailLight_Light` (allumés par `SchoolController`). Remplacement sans toucher au code des routes.
+- Palier 3 (planche 114) : portique de bois sur piliers de pierre (textures PBR déjà envoyées `rough_wood`, `wood_plank_wall`, `rustic_stone_wall_02` : **aucune nouvelle image**), toit à pignon enneigé et glaçons, deux lanternes (repères `Lantern_L`, `Lantern_R`), guirlande lumineuse sous le linteau et le long des 3 premiers modules (ampoules dans `_Light`), tourniquets d'acier de part et d'autre du couloir (décor, sans collision, passage de 3 studs).
+- Enseigne **vierge** `MET_School_Carpet_A_Look3_Sign_WoodLight` (5,8 × 1,3 studs, face −Z Roblox, SurfaceAppearance `rough_wood`) : texte « Tapis débutants » posé par le jeu (DEC-050), repère `Sign`. Planchette suspendue sous le linteau : vierge, non nommée (décor).
+- Galerie vitrée en berceau sur 72 studs (10 arcs de bois tous les 8 studs, 5,9 studs de dégagement au-dessus de la bande), soubassement de planches, vitres claires `_Pane` (transparence 0,45 par la finition), neige sur le faîte ; **sans collision**.
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `Belt_0` | (0,00 ; 0,87 ; -59,00) | — |
+| `Belt_1` | (0,00 ; 1,05 ; -49,00) | — |
+| `Belt_2` | (0,00 ; 9,19 ; 53,00) | — |
+| `Belt_3` | (0,00 ; 9,51 ; 61,00) | — |
+| `RideStart` | (0,00 ; 0,85 ; -58,00) | LookVector (0 ; 0 ; 1) |
+| `RideEnd` | (0,00 ; 9,49 ; 60,50) | LookVector (0 ; 0 ; 1) |
+| `Exit` | (-5,00 ; 8,89 ; 63,00) | LookVector (-1 ; 0 ; 0) |
+| `Queue_1` | (0,00 ; 0,25 ; -63,40) | LookVector (0 ; 0 ; 1) |
+| `Queue_2` | (0,00 ; 0,25 ; -65,20) | LookVector (0 ; 0 ; 1) |
+| `Queue_3` | (0,00 ; 0,25 ; -66,80) | LookVector (0 ; 0 ; 1) |
+| `Lights_1` | (0,00 ; 2,85 ; -60,60) | — |
+| `Lights_2` | (0,00 ; 11,49 ; 62,50) | — |
+| `Sign` | (0,00 ; 10,00 ; -66,55) | LookVector (0 ; 0 ; -1) |
+| `Lantern_L` | (-3,60 ; 5,85 ; -65,95) | — |
+| `Lantern_R` | (3,60 ; 5,85 ; -65,95) | — |
+
+Collisions : dossier `Colliders`, 15 Parts invisibles (Belt_1, KerbL_1, KerbR_1, Belt_2, KerbL_2, KerbR_2, Belt_3, KerbL_3, KerbR_3, HousingBottom, HousingTop, Console, PortalL, PortalR, PortalTop) ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `Stage` = 1.
+
 ## Branchement proposé (Lead)
 
 Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :
@@ -167,6 +224,7 @@ Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-develop
    - `FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }`
    - `FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }`
    - `FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }`
+   - `FinishImport { name = "MET_School_Carpet_A_Look3", folder = "School", x = 11, y = 14, z = 134, parts = 14 }`
 3. Sélectionner le ou les Models, coller `tools/blender/finish_palier1_bois_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
 4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `BlockIron`, `Pane`, `BlockSand`, `Primary`, `Secondary`, `Accent` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
 5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).

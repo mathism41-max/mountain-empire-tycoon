@@ -259,6 +259,140 @@ def b_carpet_look1(a):
                             "arceaux du palier 2), seuls le portique (`PortalL`, `PortalR`, `PortalTop`) en a."])
 
 
+# =========================================================================================================== tapis palier 3
+def b_carpet_look3(a):
+    """Palier 3 (planche 114) : portique de bois sur piliers de pierre, toit a pignon enneige et glacons, enseigne vierge,
+    lanternes, guirlande lumineuse, tourniquets d'acier ; galerie vitree en berceau sur la moitie basse (arcs de bois,
+    soubassement de planches, vitres claires), bordures d'aluminium, carters d'acier."""
+    ys = carpet_rows()
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * HW, sx * (HW + 0.5)))
+        sweep(a, "Steel", x0, x1, [(ly(y), h(y) + LIFT - 0.1, h(y) + LIFT + 1.0) for y in ys])
+        a.group = "RailLight"
+        lx0, lx1 = sorted((sx * (HW + 0.08), sx * (HW + 0.3)))
+        sweep(a, "Light", lx0, lx1, [(ly(y), h(y) + LIFT + 1.0, h(y) + LIFT + 1.08) for y in ys])
+        a.group = None
+    zb, zt = h(BELT_Y0) + LIFT, h(BELT_Y1) + LIFT
+    for (y0, y1, z, yc) in ((BELT_Y0, BELT_Y0 + 3.4, zb, BELT_Y0), (BELT_Y1 - 3.0, BELT_Y1, zt, BELT_Y1)):
+        a.bx("Iron", (-HW - 0.7, ly(y0), z - 0.1), (HW + 0.7, ly(y1), z + 1.2), bevel=0.1)
+        a.bx("Steel", (-HW - 0.8, ly(y0) - 0.1, z + 1.2), (HW + 0.8, ly(y1) + 0.1, z + 1.35), bevel=0.04)
+        a.bx("Snow", (-HW - 0.7, ly(y0), z + 1.35), (HW + 0.7, ly(y1), z + 1.5), bevel=0.06, smooth=True)
+        a.cyl("Steel", 0.7, 2 * HW + 1.4, (-HW - 0.7, ly(yc), z + 0.55), rot=(0, R(90), 0), seg=10)
+    cx, cy = HW + 3.2, ly(BELT_Y0 + 2.0)
+    a.bx("Iron", (cx - 0.45, cy - 0.35, zb - 0.25), (cx + 0.45, cy + 0.35, zb + 3.0), bevel=0.05)
+    a.bx("Steel", (cx - 0.55, cy - 0.45, zb + 3.0), (cx + 0.55, cy + 0.45, zb + 3.25))
+    a.bx("Snow", (cx - 0.5, cy - 0.4, zb + 3.25), (cx + 0.5, cy + 0.4, zb + 3.45), bevel=0.06, smooth=True)
+    a.bx("Light", (cx - 0.15, cy + 0.35, zb + 2.4), (cx + 0.15, cy + 0.45, zb + 2.7))           # voyant de marche
+    yb = ly(BELT_Y1 - 1.0)
+    for sx in (-1, 1):
+        a.cyl("Iron", 0.12, 3.4, (sx * (HW + 1.0), yb, zt - 0.2), seg=6)
+    a.beam("Steel", (-HW - 1.0, yb, zt + 2.9), (HW + 1.0, yb, zt + 2.9), 0.22, 0.22)
+    # galerie vitree : arcs de bois tous les 8 studs, berceau surbaisse, soubassement de planches, vitres claires
+    frames = [64.0, 56.0, 48.0, 40.0, 32.0, 24.0, 16.0, 8.0, 0.0, -8.0]
+    RX, RISE, SEG = 3.5, 2.5, 6
+    def spring(y):
+        return belt_top(y) + 3.6
+
+    def arch_pts(y, grow=0.0):
+        zs = spring(y)
+        return [Vector(((RX + grow) * math.cos(math.pi * i / SEG), ly(y), zs + (RISE + grow) * math.sin(math.pi * i / SEG)))
+                for i in range(SEG + 1)]
+    for y in frames:
+        for sx in (-1, 1):
+            a.bx("WoodLight", (sx * RX - 0.35, ly(y) - 0.35, h(y) + LIFT - 0.2), (sx * RX + 0.35, ly(y) + 0.35, spring(y)))
+        pts = arch_pts(y, 0.2)
+        for i in range(SEG):
+            a.beam("WoodLight", tuple(pts[i]), tuple(pts[i + 1]), 0.5, 0.45)
+    for k in range(len(frames) - 1):
+        y0, y1 = frames[k], frames[k + 1]
+        p0, p1 = arch_pts(y0), arch_pts(y1)
+        g0, g1 = arch_pts(y0, 0.12), arch_pts(y1, 0.12)
+        for i in range(SEG):                                                             # vitres du berceau
+            a.hull("Pane", [tuple(p0[i] + Vector((0, -0.3, 0))), tuple(p0[i + 1] + Vector((0, -0.3, 0))),
+                            tuple(p1[i] + Vector((0, 0.3, 0))), tuple(p1[i + 1] + Vector((0, 0.3, 0))),
+                            tuple(g0[i] + Vector((0, -0.3, 0))), tuple(g0[i + 1] + Vector((0, -0.3, 0))),
+                            tuple(g1[i] + Vector((0, 0.3, 0))), tuple(g1[i + 1] + Vector((0, 0.3, 0)))])
+        s0, s1 = arch_pts(y0, 0.5), arch_pts(y1, 0.5)                                       # neige sur le sommet
+        mid = SEG // 2
+        a.hull("Snow", [tuple(s0[mid - 1] + Vector((0, -0.2, 0))), tuple(s0[mid + 1] + Vector((0, -0.2, 0))),
+                        tuple(s1[mid - 1] + Vector((0, 0.2, 0))), tuple(s1[mid + 1] + Vector((0, 0.2, 0))),
+                        tuple(s0[mid] + Vector((0, -0.2, 0.35))), tuple(s1[mid] + Vector((0, 0.2, 0.35))),
+                        tuple(g0[mid] + Vector((0, -0.2, 0))), tuple(g1[mid] + Vector((0, 0.2, 0)))])
+        a.beam("WoodDark", tuple(g0[mid] + Vector((0, 0.35, 0.1))), tuple(g1[mid] + Vector((0, -0.35, 0.1))), 0.35, 0.3)
+        for sx in (-1, 1):
+            x = sx * RX
+            zk0, zk1 = h(y0) + LIFT + 2.4, h(y1) + LIFT + 2.4
+            a.beam("WoodDark", (x, ly(y0) - 0.35, (h(y0) + LIFT + zk0) / 2), (x, ly(y1) + 0.35, (h(y1) + LIFT + zk1) / 2),
+                   0.25, 2.4)                                                                # soubassement de planches
+            a.beam("WoodLight", (x, ly(y0) - 0.35, zk0 + 0.12), (x, ly(y1) + 0.35, zk1 + 0.12), 0.4, 0.24)   # lisse
+            a.hull("Pane", [(x - 0.06, ly(y0) - 0.35, zk0 + 0.24), (x + 0.06, ly(y0) - 0.35, zk0 + 0.24),
+                            (x - 0.06, ly(y0) - 0.35, spring(y0)), (x + 0.06, ly(y0) - 0.35, spring(y0)),
+                            (x - 0.06, ly(y1) + 0.35, zk1 + 0.24), (x + 0.06, ly(y1) + 0.35, zk1 + 0.24),
+                            (x - 0.06, ly(y1) + 0.35, spring(y1)), (x + 0.06, ly(y1) + 0.35, spring(y1))])
+            if k < 3:                                                                    # guirlande des 3 premiers modules
+                V.garland(a, (x * 1.03, ly(y0) - 0.4, spring(y0) - 0.15), (x * 1.03, ly(y1) + 0.4, spring(y1) - 0.15), 3,
+                          sag=0.5, group=None, wire=True, bulb=0.22)
+    # portique : piliers de pierre, poteaux chanfreines, jambes de force, linteau, toit a pignon enneige, glacons
+    yp = ly(BELT_Y0 + 5.8)
+    PXp, WT = 3.6, 9.0
+    for sx in (-1, 1):
+        x = sx * PXp
+        a.bx("Stone", (x - 1.1, yp - 1.1, 0), (x + 1.1, yp + 1.1, 3.0), bevel=0.06)
+        a.bx("Snow", (x - 1.05, yp - 1.05, 3.0), (x + 1.05, yp + 1.05, 3.15), bevel=0.05, smooth=True)
+        a.bx("WoodLight", (x - 0.65, yp - 0.65, 3.0), (x + 0.65, yp + 0.65, WT - 0.6), bevel=0.14)
+        a.beam("WoodLight", (x - sx * 0.5, yp + 0.3, WT - 2.4), (x - sx * 2.1, yp + 0.3, WT - 0.6), 0.4, 0.45)
+        a.beam("WoodLight", (x - sx * 0.5, yp - 0.3, WT - 2.4), (x - sx * 2.1, yp - 0.3, WT - 0.6), 0.4, 0.45)
+        lb = (x, yp + 1.15, 5.4)                                                          # lanternes sur potence
+        a.bx("Iron", (x - 0.06, yp + 0.65, 7.05), (x + 0.06, yp + 1.2, 7.17))
+        a.bx("Iron", (x - 0.05, yp + 1.1, 6.85), (x + 0.05, yp + 1.2, 7.17))
+        V.lantern(a, (lb[0], lb[1], 5.4), s=0.9)
+        tx = sx * 1.85                                                                   # tourniquets
+        a.bx("Steel", (tx - 0.3, yp + 0.1, 0), (tx + 0.3, yp + 0.9, 2.6), bevel=0.08)
+        a.bx("Iron", (tx - 0.32, yp + 0.05, 2.6), (tx + 0.32, yp + 0.95, 2.75))
+        for k, ang in enumerate((0, 120, 240)):
+            t = R(ang)
+            d = Vector((-sx * math.cos(t) * 0.9, 0.0, math.sin(t) * 0.9))
+            base = Vector((tx - sx * 0.3, yp + 0.5, 2.0))
+            a.beam("Steel", tuple(base), tuple(base + Vector((d.x * 0.8, 0.0, d.z * 0.8 - 0.2))), 0.08, 0.08)
+    a.bx("WoodDark", (-PXp - 1.0, yp - 0.75, WT - 0.6), (PXp + 1.0, yp + 0.75, WT))         # linteau
+    ridge = K.Asset.gable_roof(a, width=9.4, depth=3.0, wall_top=WT, pitch_deg=33, overhang=0.35, thick=0.4, snow=0.35,
+                               ridge_axis="Y", cx=0, cy=yp, roof_key="WoodDark", snow_key="Snow", gable_key="WoodLight")
+    V.icicles(a, -4.8, 4.8, yp + 1.85, WT - 0.15, 9, hmax=1.0, seed=2)
+    a.group = "Sign"
+    a.bx("WoodLight", (-2.9, yp + 1.5, 9.35), (2.9, yp + 1.75, 10.65), bevel=0.04, grain=(1, 0, 0))
+    a.group = None
+    for sx in (-1, 1):
+        a.bx("WoodDark", (sx * 3.0 - 0.12, yp + 1.45, 9.2), (sx * 3.0 + 0.12, yp + 1.8, 10.8))
+    a.bx("WoodDark", (-3.12, yp + 1.45, 9.08), (3.12, yp + 1.8, 9.2))
+    a.bx("WoodDark", (-3.12, yp + 1.45, 10.65), (3.12, yp + 1.8, 10.8))
+    for sx in (-1, 1):                                                                    # planchette suspendue (vierge)
+        a.bx("Iron", (sx * 1.7 - 0.04, yp + 0.6, 7.7), (sx * 1.7 + 0.04, yp + 0.68, WT - 0.6))
+    a.bx("WoodLight", (-2.2, yp + 0.5, 6.9), (2.2, yp + 0.78, 7.7), bevel=0.03, grain=(1, 0, 0))
+    V.garland(a, (-PXp - 0.6, yp + 0.95, WT - 0.4), (PXp + 0.6, yp + 0.95, WT - 0.4), 7, sag=0.9, group=None, wire=True,
+              bulb=0.24)
+    extra = V.Cols()
+    for sx, nm in ((-1, "PortalL"), (1, "PortalR")):
+        extra.add(nm, (sx * PXp - 1.1, yp - 1.1, 0), (sx * PXp + 1.1, yp + 1.1, WT - 0.6))
+    extra.add("PortalTop", (-PXp - 1.0, yp - 0.75, WT - 0.6), (PXp + 1.0, yp + 0.75, WT))
+    cols, markers, _ = carpet_contract(a, extra)
+    markers["Sign"] = ((0.0, yp + 1.75, 10.0), (0, 1, 0))
+    markers["Lantern_L"] = ((-PXp, yp + 1.15, 5.85), None)
+    markers["Lantern_R"] = ((PXp, yp + 1.15, 5.85), None)
+    return dict(cols=cols, markers=markers, expect=(11.0, 14.0, 134.0), attrs={"Stage": 1}, transp={"Pane": 0.45},
+                groups_doc=[CARPET_DOC,
+                            "Palier 3 (planche 114) : portique de bois sur piliers de pierre (textures PBR déjà envoyées "
+                            "`rough_wood`, `wood_plank_wall`, `rustic_stone_wall_02` : **aucune nouvelle image**), toit à "
+                            "pignon enneigé et glaçons, deux lanternes (repères `Lantern_L`, `Lantern_R`), guirlande "
+                            "lumineuse sous le linteau et le long des 3 premiers modules (ampoules dans `_Light`), "
+                            "tourniquets d'acier de part et d'autre du couloir (décor, sans collision, passage de 3 studs).",
+                            "Enseigne **vierge** `MET_School_Carpet_A_Look3_Sign_WoodLight` (5,8 × 1,3 studs, face −Z "
+                            "Roblox, SurfaceAppearance `rough_wood`) : texte « Tapis débutants » posé par le jeu (DEC-050), "
+                            "repère `Sign`. Planchette suspendue sous le linteau : vierge, non nommée (décor).",
+                            "Galerie vitrée en berceau sur 72 studs (10 arcs de bois tous les 8 studs, 5,9 studs de "
+                            "dégagement au-dessus de la bande), soubassement de planches, vitres claires `_Pane` "
+                            "(transparence 0,45 par la finition), neige sur le faîte ; **sans collision**."])
+
+
 # =========================================================================================================== canon palier 1
 def oct_prism(a, key, start, d, r, L, twist=R(22.5)):
     """Prisme octogonal d'axe d (unitaire) a partir de start, longueur L, rayon aux sommets r (plat en haut)."""
@@ -569,6 +703,13 @@ SPECS = [
                 ("3/4 arrière", (-9, -6, 0), (8.5, 7, 13.5), (0.9, -1.2, 0.55), 1.1, (9.5, 0.0, 0.0)),
                 ("face (−Z Roblox)", (-9, -6, 0), (8.5, 7, 13.5), (0.0, 1.0, 0.15), 1.1, (2.75, 7.0, 0.0)),
                 ("comptoir (vue rapprochée)", (-1.5, 2, 0), (7, 7, 8), (-0.35, 1.2, 0.3), 1.0, (2.75, 7.0, 0.0))]),
+    dict(name="MET_School_Carpet_A_Look3", folder="School", builder=b_carpet_look3, budget=6000,
+         file="carpet_look3", short="Tapis roulant, palier 3", carpet=True,
+         views=[("entrée (3/4 avant)", (-6, 30, 0), (6, 67, 13), (0.9, 1.25, 0.6), 1.35, (-5.0, ly(BELT_Y0 + 7.8), LIFT)),
+                ("toute la longueur", (-6, -67, 0), (6, 67, 14), (1.4, 0.35, 0.5), 1.0, (-5.0, ly(BELT_Y0 + 7.8), LIFT)),
+                ("galerie (3/4 arrière)", (-6, -20, 0), (6, 20, 14), (-0.9, -1.25, 0.7), 1.2,
+                 (-5.5, 0.0, h(OY) + LIFT)),
+                ("face (−Z Roblox)", (-6, 50, 0), (6, 67, 13), (0.0, 1.0, 0.18), 1.2, (-5.5, ly(BELT_Y0 + 7.8), LIFT))]),
 ]
 
 INTRO = [

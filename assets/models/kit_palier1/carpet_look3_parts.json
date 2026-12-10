@@ -1,0 +1,120 @@
+{
+ "name": "MET_School_Carpet_A_Look3",
+ "triangles": 5506,
+ "parts": {
+  "MET_School_Carpet_A_Look3_Anchor": 8,
+  "MET_School_Carpet_A_Look3_Belt_Rubber": 140,
+  "MET_School_Carpet_A_Look3_Iron": 808,
+  "MET_School_Carpet_A_Look3_Light": 336,
+  "MET_School_Carpet_A_Look3_Pane": 850,
+  "MET_School_Carpet_A_Look3_RailLight_Light": 280,
+  "MET_School_Carpet_A_Look3_Rubber": 12,
+  "MET_School_Carpet_A_Look3_Sign_WoodLight": 44,
+  "MET_School_Carpet_A_Look3_Snow": 408,
+  "MET_School_Carpet_A_Look3_SnowShade": 72,
+  "MET_School_Carpet_A_Look3_Steel": 624,
+  "MET_School_Carpet_A_Look3_Stone": 88,
+  "MET_School_Carpet_A_Look3_WoodDark": 472,
+  "MET_School_Carpet_A_Look3_WoodLight": 1364
+ },
+ "size_studio": [
+  11.0,
+  14.0,
+  134.0
+ ],
+ "markers": {
+  "Belt_0": [
+   0.0,
+   0.87,
+   -59.0
+  ],
+  "Belt_1": [
+   0.0,
+   1.05,
+   -49.0
+  ],
+  "Belt_2": [
+   0.0,
+   9.19,
+   53.0
+  ],
+  "Belt_3": [
+   0.0,
+   9.51,
+   61.0
+  ],
+  "RideStart": [
+   0.0,
+   0.85,
+   -58.0
+  ],
+  "RideEnd": [
+   0.0,
+   9.49,
+   60.5
+  ],
+  "Exit": [
+   -5.0,
+   8.89,
+   63.0
+  ],
+  "Queue_1": [
+   0.0,
+   0.25,
+   -63.4
+  ],
+  "Queue_2": [
+   0.0,
+   0.25,
+   -65.2
+  ],
+  "Queue_3": [
+   0.0,
+   0.25,
+   -66.8
+  ],
+  "Lights_1": [
+   0.0,
+   2.85,
+   -60.6
+  ],
+  "Lights_2": [
+   0.0,
+   11.49,
+   62.5
+  ],
+  "Sign": [
+   0.0,
+   10.0,
+   -66.55
+  ],
+  "Lantern_L": [
+   -3.6,
+   5.85,
+   -65.95
+  ],
+  "Lantern_R": [
+   3.6,
+   5.85,
+   -65.95
+  ]
+ },
+ "colliders": [
+  "Belt_1",
+  "KerbL_1",
+  "KerbR_1",
+  "Belt_2",
+  "KerbL_2",
+  "KerbR_2",
+  "Belt_3",
+  "KerbL_3",
+  "KerbR_3",
+  "HousingBottom",
+  "HousingTop",
+  "Console",
+  "PortalL",
+  "PortalR",
+  "PortalTop"
+ ],
+ "date": "2026-12-10"
+}
