@@ -601,21 +601,24 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 		return CFrame.lookAt(foot, foot - downhill), direction -- LookVector vers l'amont
 	end
 	if total > GATE_OFFSET * 2 then
-		local gateFrame = frameAt(GATE_OFFSET, 0)
-		local gate = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.StartGate)
-		if gate then
-			placeAsset(gate, gateFrame, color, ends).Name = "StartGate"
-		else
-			for _, side in { -1, 1 } do
-				addDecor(
-					ends,
-					"StartPost",
-					Vector3.new(0.8, 12, 0.8),
-					gateFrame * CFrame.new(side * 9, 6, 0),
-					COLORS.Iron
-				)
+		-- World.SlopeStartGate (2026-12-10) : portique éteint, aucun modèle ni piquet posé ; le panneau reste.
+		if World.SlopeStartGate then
+			local gateFrame = frameAt(GATE_OFFSET, 0)
+			local gate = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.StartGate)
+			if gate then
+				placeAsset(gate, gateFrame, color, ends).Name = "StartGate"
+			else
+				for _, side in { -1, 1 } do
+					addDecor(
+						ends,
+						"StartPost",
+						Vector3.new(0.8, 12, 0.8),
+						gateFrame * CFrame.new(side * 9, 6, 0),
+						COLORS.Iron
+					)
+				end
+				addDecor(ends, "StartBanner", Vector3.new(18.8, 2, 0.4), gateFrame * CFrame.new(0, 11, 0), color)
 			end
-			addDecor(ends, "StartBanner", Vector3.new(18.8, 2, 0.4), gateFrame * CFrame.new(0, 11, 0), color)
 		end
 		local startWidth = TrackModels.RibbonWidth(baseWidth, GATE_OFFSET, total)
 		-- Panneau à droite dans le sens de la descente = côté -X du portique (dont le LookVector regarde l'amont).
