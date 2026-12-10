@@ -1277,3 +1277,13 @@ Suite (après la soirée du 10/12) : économie (prix extrêmes, conditions, réd
 
 ## DEC-132 — Portique de départ des pistes retiré, portique payant abandonné (créateur, 2026-12-10)
 Après son test PS5, le créateur retire le **portique de départ en haut des pistes** et **abandonne l'idée du portique payant** (DEC-078 et sa précision : 2e paiement au portique, file à poteaux rouges). Le forfait reste vendu au guichet d'accueil seulement. Plus tard, un portique pourra revenir **seulement pour les courses**, comme ligne de départ. Le panneau de difficulté et l'animation de sa bâche restent ; le son de la bâche est remplacé par un son plus agréable.
+
+## DEC-133 — Ouverture des coffres dans une arène 3D, grotte de glace (créateur, 2026-12-10 soir)
+Remplace, pour le lancement, la bande qui défile de DEC-130 (la bande est **gardée en stock**, non supprimée : future interaction possible, ex. petites ouvertures en images dans les chalets).
+1. Clic sur un coffre dans la Boutique → transition (écran noir, ligne de lumière) → **arène 3D séparée, cachée hors de la carte**.
+2. Arène : **grotte de glace spectaculaire**, très beau jeu de lumières, socle hexagonal lumineux au centre, éléments qui flottent.
+3. Le coffre au centre s'ouvre ; les objets apparaissent **en cercle**, chacun sur un petit socle avec la lueur de sa rareté (couleurs de rareté déjà prévues). La roue tourne, ralentit, la caméra zoome sur l'objet gagné, explosion de rayons, puis révélation (objet sur son socle qui brille, rareté, nom, boutons).
+4. Coffres de plus en plus beaux : Commun bois, Rare fer, Épique bleu brillant, Légendaire or, Mythique rouge lumineux, Divin blanc arc-en-ciel (lueur encore plus forte).
+5. **Durée selon la rareté** : plus c'est rare, plus c'est long (8 s jugé court) ; les animations spéciales des objets spéciaux s'y logent.
+6. **Coffre Limited** : même plan, même animation, la glace devient **obsidienne brillante**.
+Estimation : 2 à 3 jours de studio, après la version du 10/12. Reste dans le périmètre du 26/12 (remplacement, pas ajout, DEC-131).
