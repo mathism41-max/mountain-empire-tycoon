@@ -74,7 +74,7 @@ end
 
 -- « 2,50 € », « 6 € » (centimes ronds sans « ,00 »).
 local function money(cents: number): string
-	return (string.gsub(Format.Money(cents), ",00 €$", " €"))
+	return Format.MoneyCompact(cents) -- DEC-126 : « 250 € » (jamais « ,00 »)
 end
 
 -- Effet en clair d'une plaque (court : ligne d'état de la plaque ; long : message, onglet). Valeurs de la FIN du

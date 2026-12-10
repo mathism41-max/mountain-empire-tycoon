@@ -6,11 +6,15 @@
 -- - Le client ne décide RIEN : le prix vient du serveur (ChestState.prices, centimes), le solde de l'attribut Cents ;
 --   le serveur revérifie tout (PolicyService, prix, solde) avant le débit. Ces règles ne font que l'affichage.
 -- - Prix écrit en entier : « 12 345 € » (groupes séparés par U+202F comme RobuxShopRules.Group, espace insécable avant
---   « € »), centimes seulement s'il y en a (« 12 345,50 € »). Jamais arrondi : le joueur paie ce qu'il lit.
+--   « € »). DEC-126 : euros entiers (Config/MoneyDisplay.UnitsPerEuro = 1) ; si le réglage revient à 100, centimes
+--   seulement s'il y en a (« 12 345,50 € »). Jamais arrondi : le joueur paie ce qu'il lit.
 -- - « Il te manque X € » : le manque EXACT (centimes compris s'il y en a), jamais moins que la vérité.
 -- - Ton neutre (CHANCES_PAR_OBJET, RELECTURE_COFFRES_LANCEMENT) : aucun compte à rebours, aucun « plus que », aucun
 --   point d'exclamation sur l'achat.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("Format"))
 local RobuxShopRules = require(script.Parent:WaitForChild("RobuxShopRules"))
 
 local ChestLaunchRules = {}
@@ -53,14 +57,16 @@ function ChestLaunchRules.Price(value: any): number?
 	return math.floor(value)
 end
 
--- Montant en centimes -> « 12 345 € », « 12 345,50 € », « 0,40 € ». Négatif ou invalide : « 0 € ».
+-- Montant en unités stockées -> « 12 345 € » (DEC-126 : 1 unité = 1 €). Négatif ou invalide : « 0 € ».
+-- (Avec 100 unités par euro : « 12 345,50 € », « 0,40 € ».)
 function ChestLaunchRules.Euros(cents: any): string
 	local value = if finite(cents) then math.clamp(math.floor(cents), 0, MAX_CENTS) else 0
-	local euros = value // 100
-	local rest = value % 100
+	local perEuro = Format.UnitsPerEuro
+	local euros = value // perEuro
+	local rest = value % perEuro
 	local text = RobuxShopRules.Group(euros)
 	if rest > 0 then
-		text ..= "," .. string.format("%02d", rest)
+		text ..= "," .. string.format(`%0{Format.Decimals}d`, rest)
 	end
 	return text .. NBSP .. "€"
 end

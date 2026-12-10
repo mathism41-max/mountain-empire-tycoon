@@ -101,13 +101,15 @@ function BeautyTierRules.Effect(place: string, points: any): string
 	return Strings.Fill(template, { n = n })
 end
 
--- « 9 € » (arrondi à l'euro dès 10 €), « 0,40 € » (au centime en dessous).
+-- DEC-126 (euros entiers) : 900 -> « 900 € », 40 -> « 40 € », 1449 -> « 1 449 € ». Si Config/MoneyDisplay revient à
+-- 100 unités par euro : arrondi à l'euro dès 10 € (« 14 € »), au centime en dessous (« 0,40 € »), jamais « ,00 ».
 local function money(cents: number): string
-	if cents >= 1000 then
-		return (string.gsub(Format.Money(math.floor(cents / 100 + 0.5) * 100), ",00 €$", " €"))
+	local perEuro = Format.UnitsPerEuro
+	local units = math.floor(cents + 0.5)
+	if perEuro > 1 and cents >= 10 * perEuro then
+		units = math.floor(cents / perEuro + 0.5) * perEuro
 	end
-	local text = Format.Money(math.floor(cents + 0.5))
-	return (string.gsub(text, ",00 €$", " €"))
+	return Format.MoneyCompact(units)
 end
 
 function BeautyTierRules.Earn(centsPerMinute: any): string

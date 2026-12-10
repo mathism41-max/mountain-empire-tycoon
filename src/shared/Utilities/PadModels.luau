@@ -170,11 +170,7 @@ function PadModels.PriceText(cents: number): string
 	if cents == 0 then
 		return PadModels.OfferedText
 	end
-	local full = Format.Money(cents)
-	if cents % 100 == 0 then
-		return (string.gsub(full, ",00 €$", " €"))
-	end
-	return full
+	return Format.MoneyCompact(cents) -- DEC-126 : « 800 € », « 7 160 € » (jamais « ,00 »)
 end
 
 function PadModels.CreatePreviewPad(kind: PadRules.PadModelKind, ground: CFrame, priceText: string): Model

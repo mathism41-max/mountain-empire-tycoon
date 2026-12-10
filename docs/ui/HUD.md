@@ -90,3 +90,37 @@ Limites connues : un **retour immédiat** d'une action faite dans une fenêtre (
 - Petites notifications « comme sur un téléphone » en haut à droite pour les messages d'information (cadence, groupes, paliers, niveaux, réussites) : `UI/PhoneNotice`, détail dans `PRISE_EN_MAIN_ULTRA.md` §2.6 point 6. La grande carte du centre-haut ne garde que refus, objectifs et histoire.
 - Gains flottants (« +5,00 € », « +1 XP ») sous les bandeaux du haut : §2.6 point 1.
 - Pas d'invite « Améliorer » pendant le Réveil : §2.6 point 2.
+
+## 9. 4e essai du créateur sur PS5 (2026-12-10)
+Demandes : « l'argent est beaucoup trop petit, centré au milieu ; réputation et niveaux en haut à droite » ; « la grande quête au milieu de l'écran est beaucoup trop grande : interface presque libre, le minimum d'informations » ; « diminuer un peu les bulles au-dessus des plaques » ; « la carte n'a pas de touche ». Statut : **généré** (stylua, rojo build, check_top_locals), non vu en jeu.
+Repère : pixels de référence 1280 × 720 (× 1,5 sur une télé 1080p) ; console = sans barre de Roblox (Paramètres à 64, 36).
+
+### 9.1 Haut de l'écran (`UI/CarnetRules.TopRow`, `UI/CarnetTheme.Sizes`, `UI/RefonteHud`)
+| Élément | Avant | Après |
+|---|---|---|
+| Argent | plaque 212 × 44 dans un groupe centré de 3 plaques (console : x 356 à 568) ; chiffres plafonnés à **26 px écran** (piège UIScale : à la télé ils ne grandissaient pas) | **seul au centre**, plaque **320 × 60** (console : x 480 à 800, y 38 ; PC : y 4), chiffres **40** = jusqu'à **60 px** à 1080p (`UI/TextCaps` sur les plaques) ; skieurs en petit dans le cartouche dessous (18) ; « +3 » à droite du cartouche (plus dessous) |
+| Réputation | 196 × 44 à droite de l'argent, au centre | **bord droit** de la zone sûre (console : x 1020 à 1216, y 46) et dans la barre de Roblox (`TopbarInset`) |
+| Niveau | 140 × 44 à droite de la réputation | **juste à gauche de la réputation** (x 868 à 1008) : il apparaît plus tard sans rien pousser |
+| Écran étroit, Taille d'interface 200 % | plaques qui débordaient (`overflow`) | réputation et niveau sur une **2e rangée** sous l'argent, alignés à droite (`stacked`) |
+| Planche du Réveil + prochain achat | planche **600 × 56** (titre 24, barre 170 × 16, carnet cadenassé) + bandeau **360 × 40** 64 px plus bas | **une ligne fine de 32** sous l'argent (écart 6), largeur selon le texte (~430) : lanterne, « Réveil », « 12 / 43 », barre 72 × 8, trait, icône + « Téléski · 20 € » (prêt = encre verte, prix toujours écrit) ; papier clair, bord de cuir 1,5 ; textes **18** (27 px à 1080p, plancher 18 px écran) |
+| Objectif long (sommet, histoire) | panneau 520 × 64 | même ligne fine (icône, titre or, barre, détail), jamais avec le Réveil |
+| Message (carte du centre-haut) | 112 sous le haut de la planche | **44** sous le haut de la ligne fine (toujours sous les bandeaux visibles, `OneCueRules.ClearTop`) |
+Rien ne chevauche : Paramètres en haut à gauche (inchangé), colonne gauche sous la bande, colonne des boosts et Vitesse ×2 à droite à partir de 220 (sous le bloc réputation / niveau : bas à 106 sur console), barre de Roblox évitée (bord droit borné par `TopbarInset`).
+
+### 9.2 Petites notifications (`UI/PhoneNotice`, `OneCueRules.PhoneRoom`)
+La pile reste en haut à droite et passe **sous réputation et niveau** (`avoid`, déjà en place : console haut ≈ 114 au lieu de 8 ; PC ≈ 31). Nouveau : `below` = tuiles et étiquettes des boosts ; une 2e notification n'entre que si elle tient au-dessus (hauteur prévue 60 + écart 8), sinon elle attend ; une réponse immédiate remplace la plus ancienne.
+
+### 9.3 Bulles au-dessus des plaques (`UI/PadGuide`)
+Panneau 240 × 96 de référence à l'échelle de l'écran **× 0,75**, plancher 0,75 (rien ne rétrécit sur un petit écran) : 1080p **360 × 144 → 270 × 108 px** (-25 %). Prix (36 px), nom et état (18 px) gardent leur taille (plafonds en pixels écran) : toujours lisibles. Flèche de bord et chevron inchangés.
+
+### 9.4 Touche de la Carte (`Config/InputActions` ToggleMap, `Controllers/UiController`, propriété du Lead : modifiés à la demande du Studio Director, **à relire par le Lead**)
+- **Manette : R3** (clic du stick droit). Seul bouton libre pour les joueurs en exploration : croix ×4 (Ma station, Paramètres, Quêtes, Cadeaux), Triangle, Carré, Croix, L1 (vitesse ×2), R2 (objets), L2 (sac), R1 (boules de neige), Rond (motoneige) pris ou réservés ; L3 laissé libre exprès (DEC-071 : clics involontaires en courant, `Movement.spec`) ; Options et pavé tactile (`ButtonSelect`) réservés à Roblox. R3 = « vue d'ensemble » ; en construction, le contexte Build garde R3 (nuancier). La même touche referme la Carte ; ouverture comme la croix (exploration, hors gel ; manette : rien d'autre ne s'ouvre pendant une fenêtre).
+- **Clavier : M** (`KeyCode.M`) **et la touche M de l'AZERTY** (`KeyCode.Semicolon` : les `KeyCode` sont des positions QWERTY ; sur AZERTY, `M` seul serait la touche « , »). Le médaillon affiche « M » et le glyphe R3.
+- **Conflit connu, créateur seulement** : le menu admin (`AdminMenu`, compte du créateur) est aussi sur R3 : les deux s'ouvrent. Proposition au Lead : menu admin sur R3 maintenu 1 s ou F6 seul (à trancher avec le créateur).
+
+### 9.5 À vérifier en Play (Studio Director)
+1. Console 1080p et PC 1920 × 1080 : mesurer `AbsolutePosition` / `AbsoluteSize` de `MET_CarnetHud.Root.Money`, `.Reputation`, `.Level`, `MET_RefonteHud.Root.Board`, `MET_PhoneNotice.Root.Stack`, des tuiles de boosts : aucun chevauchement ; chiffre de l'argent ≥ 54 px.
+2. Taille d'interface 150 % et 200 %, téléphone paysage : 2e rangée à droite, rien sous la barre de Roblox.
+3. Réveil : la ligne s'allonge et se raccourcit avec le prochain achat, le message passe dessous ; « Réduire les mouvements » inchangé.
+4. Bulles des plaques : lisibles à 2-3 m, prix entier.
+5. R3 / M / touche M de l'AZERTY ouvrent et ferment la Carte ; R3 en construction = nuancier seulement.

@@ -194,14 +194,17 @@ export type Plate = {
 }
 
 -- `withBar` : fond de la barre (réputation : or, niveau : vert sapin) ; nil : pas de barre (argent).
+-- `look` (2026-12-10, argent agrandi) : hauteur de la plaque et plafond du chiffre ; nil : 44 px, chiffres 26.
 function CarnetKit.Plate(
 	parent: Instance,
 	name: string,
 	width: number,
 	iconKey: string?,
-	withBar: { fill: Color3, light: Color3 }?
+	withBar: { fill: Color3, light: Color3 }?,
+	look: { height: number?, text: number? }?
 ): Plate
-	local h = Z.PlateHeight
+	local h = if look and look.height then look.height else Z.PlateHeight
+	local textSize = if look and look.text then look.text else CarnetTheme.TextSizes.Number
 	local frame = make("Frame", {
 		Name = name,
 		BackgroundTransparency = 1,
@@ -261,7 +264,7 @@ function CarnetKit.Plate(
 		TextColor3 = K.Ink,
 		TextWrapped = false,
 		ZIndex = 3,
-	}, CarnetTheme.TextSizes.Number)
+	}, textSize)
 	local bar: Bar? = nil
 	if withBar then
 		bar = CarnetKit.Bar(face, {

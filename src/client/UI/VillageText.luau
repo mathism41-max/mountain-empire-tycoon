@@ -315,10 +315,9 @@ function VillageText.Total(): number
 	return #EconomyVillage.Plates
 end
 
--- « 1 000 » (espace entre les milliers, comme Format.Money).
+-- « 1 000 » (espace entre les milliers, comme Format.Money ; DEC-126 : un nombre, jamais un montant).
 function VillageText.Count(value: number): string
-	local text = Format.Money(math.max(0, math.floor(value)) * 100)
-	return (string.gsub(text, ",00 €$", ""))
+	return Format.Group(math.max(0, math.floor(value)))
 end
 
 -- Libellés de la Config gardés en phase avec Strings.Village.Order (sinon : nom faux sur une plaque).

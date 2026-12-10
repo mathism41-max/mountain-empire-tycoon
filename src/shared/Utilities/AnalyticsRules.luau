@@ -15,6 +15,7 @@
 -- guichet (forfaits et locations) reçoit le reste du rapport. Crédit sans annonce : « Customer:Other ».
 
 local Analytics = require(script.Parent.Parent.Config.Analytics)
+local MoneyDisplay = require(script.Parent.Parent.Config.MoneyDisplay)
 
 export type Bucket = { tokens: number, at: number }
 export type Priority = "Funnel" | "Economy" | "Shop"
@@ -324,9 +325,14 @@ function AnalyticsRules.Classify(reason: string, delta: number): (("Source" | "S
 	return "Sink", "Shop", reason
 end
 
--- Montant en euros (2 décimales) pour AnalyticsService.
+-- Montant en euros AFFICHÉS pour AnalyticsService (DEC-126 : unités stockées / Config/MoneyDisplay.UnitsPerEuro, donc
+-- euros entiers aujourd'hui ; avant DEC-126 : unités / 100, 2 décimales). Les événements d'après portent le marqueur
+-- AnalyticsRules.MoneyUnit (CustomField02 des événements d'argent) : un tableau de bord sépare l'avant et l'après.
 function AnalyticsRules.Euros(value: number): number
-	return math.floor(cents(value)) / 100
+	return math.floor(cents(value)) / MoneyDisplay.UnitsPerEuro
 end
+
+-- Marqueur d'unité des événements d'argent (« euro-v2 » depuis DEC-126 ; absent sur les événements d'avant).
+AnalyticsRules.MoneyUnit = MoneyDisplay.AnalyticsUnit
 
 return table.freeze(AnalyticsRules)

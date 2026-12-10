@@ -160,6 +160,7 @@ export type ActionName =
 	| "HeritageAction"
 	| "Interact"
 	| "ToggleRewards"
+	| "ToggleMap"
 	| "TrayConfirm"
 	| "TrayBack"
 	| "TrayClose"
@@ -304,6 +305,17 @@ local InputActions: InputActionsConfig = deepFreeze({
 					},
 				},
 				{
+					-- 4e essai du créateur (2026-12-10) : la Carte (UI/MapBook) n'avait pas de touche. UiController ->
+					-- UI/Refonte.ToggleMap ; exploration seulement (le contexte Build garde R3 pour Customize).
+					name = "ToggleMap",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit : seul bouton libre pour les joueurs
+						{ device = "KeyboardMouse", key = "M" }, -- M en QWERTY (touche « , » en AZERTY)
+						{ device = "KeyboardMouse", key = "Semicolon" }, -- touche M de l'AZERTY (position du « ; » QWERTY)
+					},
+				},
+				{
 					-- DEC-071 (lot U0-A) : entrée TEMPORAIRE de la vitesse ×2 du début (SpeedController -> EarlySpeedSet).
 					name = "SpeedToggle",
 					type = "Bool",
@@ -337,7 +349,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "AdminMenu",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
+						-- 2026-12-10 : plus de touche manette (R3 ouvre la Carte, L3 réservé, DEC-071) ; en attente d'un R3 maintenu.
 						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},
@@ -939,7 +951,6 @@ local InputActions: InputActionsConfig = deepFreeze({
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonB" },
-						{ device = "Gamepad", key = "ButtonR3" },
 						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},

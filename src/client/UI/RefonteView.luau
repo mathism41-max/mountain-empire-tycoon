@@ -142,13 +142,9 @@ function RefonteView.Clock(seconds: number): string
 	return string.format("%d:%02d", minutes, rest)
 end
 
--- Prix court des panneaux au sol : 2000 -> « 20 € », 7160 -> « 71,60 € ».
+-- Prix court des panneaux au sol (DEC-126, euros entiers) : 2000 -> « 2 000 € », 7160 -> « 7 160 € ».
 function RefonteView.MoneyShort(cents: number): string
-	if cents % 100 == 0 then
-		local full = Format.Money(cents)
-		return (string.gsub(full, ",00 €$", " €"))
-	end
-	return Format.Money(cents)
+	return Format.MoneyCompact(cents)
 end
 
 -- ===== Lecture des attributs =====

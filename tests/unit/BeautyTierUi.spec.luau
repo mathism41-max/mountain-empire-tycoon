@@ -75,9 +75,9 @@ return function(test: TestKit.TestFn)
 		Equal(R.Effect("Village", 6), "+6 clients sur 100 font un achat de plus au village")
 		Equal(R.Effect("Cafe", 0), "")
 		Equal(R.Effect("Inconnu", 2), "")
-		Equal(R.Earn(900), "≈ +9 €/min")
-		Equal(R.Earn(40), "≈ +0,40 €/min")
-		Equal(R.Earn(1449), "≈ +14 €/min", "dès 10 € : arrondi à l'euro")
+		Equal(R.Earn(900), "≈ +900 €/min", "DEC-126 : euros entiers")
+		Equal(R.Earn(40), "≈ +40 €/min")
+		Equal(R.Earn(1449), "≈ +1 449 €/min", "DEC-126 : plus d'arrondi, le montant exact")
 		Equal(R.Earn(0), "")
 		Equal(R.Earn(0 / 0), "")
 	end)
@@ -85,7 +85,7 @@ return function(test: TestKit.TestFn)
 	test("ligne d'un lieu : palier, ce qu'il fait acheter, montant en direct", function()
 		Equal(
 			R.Line(state("Cafe", 3, 82, 0, 900)),
-			"Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +9 €/min)"
+			"Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +900 €/min)"
 		)
 		Equal(
 			R.Line(state("Base", 2, 55)),
@@ -209,7 +209,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("ligne courte d'un lieu (QA m2) et aide du village (v0.2 M3)", function()
-		Equal(R.PlaceEarn(state("Cafe", 2, 60, 0, 400)), "★★☆☆ · ≈ +4 €/min")
+		Equal(R.PlaceEarn(state("Cafe", 2, 60, 0, 400)), "★★☆☆ · ≈ +400 €/min")
 		Equal(R.PlaceEarn(state("Cafe", 2, 60)), "★★☆☆", "ne rapporte rien en ce moment : étoiles seules")
 		Equal(R.VillageCapHelp(), "Le village compte pour 25 au plus dans la beauté de la station")
 	end)
@@ -255,10 +255,10 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("effet d'une plaque : part × prix de fin de niveau, 1re étape d'un niveau en 2 étapes = moitié", function()
-		Equal(L.Effect(1), "30 sur 100 · 2,50 €")
-		Equal(L.Effect(5), "25 sur 100 · 6 €")
+		Equal(L.Effect(1), "30 sur 100 · 250 €")
+		Equal(L.Effect(5), "25 sur 100 · 600 €")
 		Equal(L.Effect(6), "Étape 1/2 · moitié du gain")
-		Equal(L.Effect(7, true), "40 clients sur 100 achètent à 3,50 €")
+		Equal(L.Effect(7, true), "40 clients sur 100 achètent à 350 €")
 		Equal(L.Effect(nil), "")
 	end)
 
@@ -267,12 +267,12 @@ return function(test: TestKit.TestFn)
 		Equal(title, "Niveaux 1 / 12")
 		Equal(
 			text,
-			"Café du village : terrasse chauffée : niveau 2 ! 30 clients sur 100 achètent à 2,50 € · +5 beauté au village"
+			"Café du village : terrasse chauffée : niveau 2 ! 30 clients sur 100 achètent à 250 € · +5 beauté au village"
 		)
 		local _, step = L.Built("CafeL3a", 6, nil)
 		Equal(
 			step,
-			"Café du village : véranda vitrée · étape 1 / 2, la moitié du gain tout de suite, puis 40 clients sur 100 à 3,50 € · +5 beauté au village",
+			"Café du village : véranda vitrée · étape 1 / 2, la moitié du gain tout de suite, puis 40 clients sur 100 à 350 € · +5 beauté au village",
 			"QA m11"
 		)
 		local _, done = L.Built("RestoL3b", 12, 3)
@@ -293,7 +293,7 @@ return function(test: TestKit.TestFn)
 					{ index = 3, state = "Open", condition = "", price = 350000 },
 					{ index = 6, state = "Locked", condition = "Clients55000", price = 350000 },
 				}),
-				"Commerces : niveaux 1 / 12 · prête : Sport : auvent (3 500 €)"
+				"Commerces : niveaux 1 / 12 · prête : Sport : auvent (350 000 €)"
 			)
 			Equal(L.Summary(1, {}), "Commerces : niveaux 1 / 12")
 			Equal(L.Summary(4095, {}), "Commerces : niveaux 12 / 12, tous au niveau 3")

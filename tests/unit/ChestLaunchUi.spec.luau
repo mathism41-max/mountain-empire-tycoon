@@ -41,24 +41,24 @@ local function euros(text: string): string
 end
 
 return function(test: TestKit.TestFn)
-	test("prix : groupes U+202F, espace insécable avant €, centimes seulement s'il y en a", function()
+	test("prix : groupes U+202F, espace insécable avant €, euros entiers (DEC-126 : 1 unité = 1 €)", function()
 		local L = clientModule("ChestLaunchRules")
 		if L == nil then
 			return
 		end
-		Equal(L.Euros(1_234_500), euros(`12{NNBSP}345`), "« 12 345 € »")
-		Equal(L.Euros(1_234_550), euros(`12{NNBSP}345,50`), "centimes")
-		Equal(L.Euros(1_234_505), euros(`12{NNBSP}345,05`), "centimes sur 2 chiffres")
-		Equal(L.Euros(40), euros("0,40"))
-		Equal(L.Euros(100), euros("1"))
-		Equal(L.Euros(99_900), euros("999"))
-		Equal(L.Euros(100_000), euros(`1{NNBSP}000`))
-		Equal(L.Euros(123_456_789_012), euros(`1{NNBSP}234{NNBSP}567{NNBSP}890,12`), "grand montant, aucun arrondi")
+		Equal(L.Euros(1_234_500), euros(`1{NNBSP}234{NNBSP}500`), "« 1 234 500 € »")
+		Equal(L.Euros(12_345), euros(`12{NNBSP}345`), "« 12 345 € »")
+		Equal(L.Euros(1_234_505), euros(`1{NNBSP}234{NNBSP}505`), "jamais de centimes")
+		Equal(L.Euros(40), euros("40"))
+		Equal(L.Euros(100), euros("100"))
+		Equal(L.Euros(999), euros("999"))
+		Equal(L.Euros(1_000), euros(`1{NNBSP}000`))
+		Equal(L.Euros(123_456_789_012), euros(`123{NNBSP}456{NNBSP}789{NNBSP}012`), "grand montant, aucun arrondi")
 		Equal(L.Euros(0), euros("0"))
 		Equal(L.Euros(-500), euros("0"), "négatif")
 		Equal(L.Euros(0 / 0), euros("0"), "NaN")
 		Equal(L.Euros("12"), euros("0"), "pas un nombre")
-		Equal(L.Euros(150_099.9), euros(`1{NNBSP}500,99`), "centime entier, jamais arrondi vers le haut")
+		Equal(L.Euros(150_099.9), euros(`150{NNBSP}099`), "unité entière, jamais arrondi vers le haut")
 	end)
 
 	test("prix lu du serveur : entier ≥ 1, sinon pas en vente", function()
@@ -114,10 +114,10 @@ return function(test: TestKit.TestFn)
 		local funds = L.View({ price = 150_000, balance = 120_000 }, B, restricted)
 		Equal(funds.state, "Funds")
 		Equal(funds.enabled, false, "grisé")
-		Equal(funds.text, `Acheter · {euros(`1{NNBSP}500`)}`, "le prix reste écrit sur le bouton")
-		Equal(funds.note, `Il te manque {euros("300")}`)
+		Equal(funds.text, `Acheter · {euros(`150{NNBSP}000`)}`, "le prix reste écrit sur le bouton")
+		Equal(funds.note, `Il te manque {euros(`30{NNBSP}000`)}`)
 		local cents = L.View({ price = 150_000, balance = 149_960 }, B, restricted)
-		Equal(cents.note, `Il te manque {euros("0,40")}`, "manque exact")
+		Equal(cents.note, `Il te manque {euros("40")}`, "manque exact")
 		local ready = L.View({ price = 150_000, balance = 150_000 }, B, restricted)
 		Equal(ready.state, "Ready")
 		Equal(ready.enabled, true)
@@ -139,7 +139,7 @@ return function(test: TestKit.TestFn)
 			return "repli"
 		end
 		Equal(L.RefusalText("RegionRestricted", B, restricted, 150_000, 0, fallback), restricted)
-		Equal(L.RefusalText("Funds", B, restricted, 150_000, 100_000, fallback), `Il te manque {euros("500")}`)
+		Equal(L.RefusalText("Funds", B, restricted, 150_000, 100_000, fallback), `Il te manque {euros(`50{NNBSP}000`)}`)
 		Equal(L.RefusalText("Funds", B, restricted, nil, 100_000, fallback), B.Errors.Funds, "prix inconnu")
 		Equal(
 			L.RefusalText("Funds", B, restricted, 150_000, 200_000, fallback),

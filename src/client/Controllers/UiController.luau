@@ -33,6 +33,7 @@
 --     et hors cinématique. Interact (Carré / E) -> Refonte.Interact (encaisser > bouton au sol > améliorer).
 --   - Skis d'Émile (scène du chapitre 2, SkiController) : l'invite « Chausser » active aussi le contexte Interact
 --     (SkiController.PromptChanged) et passe AVANT la refonte : Interact -> SkiController.Wear tant qu'elle est proposée.
+--   - ToggleMap (R3 / M, 2026-12-10) -> Refonte.ToggleMap (Carte), refermée par la même touche.
 --   - ToggleRewards (croix droite / R) -> Refonte.ToggleRewards ; ToggleStationPanel (croix haut / N) ->
 --     Refonte.ToggleStation (« Ma station ») quand Refonte est monté, sinon l'ancien StationPanel.Toggle. Onglet
 --     « Tableau » de Ma station -> l'ancien panneau de la station (BoardChanged, affiché par HudController).
@@ -113,6 +114,8 @@ local RELEASE_KEYS_KEYBOARD = {
 	Enum.KeyCode.R, -- ToggleRewards
 	Enum.KeyCode.N, -- ToggleStationPanel (Ma station)
 	Enum.KeyCode.E, -- Interact
+	Enum.KeyCode.M, -- ToggleMap (QWERTY)
+	Enum.KeyCode.Semicolon, -- ToggleMap (touche M de l'AZERTY)
 }
 
 -- Textes de repli si une clé manque dans Strings.Palette.
@@ -513,6 +516,20 @@ local function toggleRewards()
 	syncRefonteWindow()
 end
 
+-- Carte (R3 / M, 4e essai du créateur, 2026-12-10) : la même touche la ferme ; l'ouvrir suit la règle de la croix
+-- (exploration, hors gel et conduite ; manette : rien d'autre ne s'ouvre pendant une fenêtre).
+local function toggleMap()
+	if refonte == nil then
+		return
+	end
+	local ok, open = refonteCall("IsMapOpen")
+	if not (ok and open == true) and not crossAllowed() then
+		return
+	end
+	refonteCall("ToggleMap")
+	syncRefonteWindow()
+end
+
 toggleStation = function()
 	if not crossAllowed() then
 		return
@@ -609,7 +626,7 @@ end
 -- ===== Cycle de vie =====
 
 local function bindAction(
-	name: "Customize" | "ToggleStationPanel" | "ToggleJournal" | "HeritageAction" | "Interact" | "ToggleRewards",
+	name: "Customize" | "ToggleStationPanel" | "ToggleJournal" | "HeritageAction" | "Interact" | "ToggleRewards" | "ToggleMap",
 	callback: () -> ()
 )
 	local action = InputController.GetAction(name)
@@ -725,6 +742,28 @@ function UiController.Start()
 	bindAction("HeritageAction", activateHeritage)
 	bindAction("Interact", interact)
 	bindAction("ToggleRewards", toggleRewards)
+	-- 2026-12-10 (créateur) : pour le compte admin, R3 maintenu 1 s ouvre le menu admin (AdminController) ; la Carte
+	-- s'ouvre alors au relâchement d'un appui court. Les autres joueurs : ouverture à l'appui, comme avant.
+	local mapAction = InputController.GetAction("ToggleMap")
+	if mapAction then
+		local pressedAt: number? = nil
+		mapAction.Pressed:Connect(function()
+			if Players.LocalPlayer:GetAttribute("IsAdmin") == true then
+				pressedAt = os.clock()
+			else
+				toggleMap()
+			end
+		end)
+		mapAction.Released:Connect(function()
+			local at = pressedAt
+			pressedAt = nil
+			if at ~= nil and os.clock() - at < 1 then
+				toggleMap()
+			end
+		end)
+	else
+		warn("[Ui] Action ToggleMap absente (Config/InputActions)")
+	end
 end
 
 return UiController

@@ -255,11 +255,13 @@ local function groupThousands(value: number): string
 end
 
 -- Texte d'une valeur (chiffres seulement ; libellés et unités hors argent : UI/Strings, ui-ux) :
---   Wealth -> euros au format court de l'argent (« 12 450 € », « 1,23 M € ») ; autres -> entier groupé (« 12 450 »).
+--   Wealth -> argent au format court (Format.MoneyShort) ; autres -> entier groupé (« 12 450 »).
+-- DEC-126 : le store garde toujours floor(unités / 100) (échelle fixée à vie) ; l'affichage repasse en unités (× 100)
+-- et Format les lit en euros entiers : 12 450 stockés = 1 245 000 unités = « 1,24 M € » (avant DEC-126 : « 12 450 € »).
 function LeaderboardRules.Display(category: string, value: number): string
 	local clean = LeaderboardRules.Sanitize(value) or 0
 	if category == "Wealth" then
-		-- Au-delà de 9e13 € (courbe B), centimes > 2^53 : affichage arrondi vers le bas, sans effet sur le tri.
+		-- Au-delà de 9e13 (courbe B), unités > 2^53 : affichage arrondi vers le bas, sans effet sur le tri.
 		return Format.MoneyShort(clean * 100)
 	end
 	return groupThousands(clean)

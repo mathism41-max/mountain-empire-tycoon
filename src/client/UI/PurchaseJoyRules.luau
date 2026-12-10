@@ -6,7 +6,7 @@
 -- mettre en forme ; un événement mal formé est ignoré (jamais d'erreur, jamais de « nan € »).
 --
 -- API :
---   PurchaseJoyRules.MoneyShort(cents): string        -- « 6,50 € », « 12 450 € », « 1,23 M € », « 25,9 Md € » (vers le bas)
+--   PurchaseJoyRules.MoneyShort(cents): string        -- « 650 € », « 12 450 € », « 1,23 M € », « 25,9 Md € » (vers le bas)
 --   PurchaseJoyRules.MoneyPrecise(cents): string      -- 4 chiffres dès 1 M € : « 25,93 Md € » (U2)
 --   PurchaseJoyRules.Gain(cents): string              -- « +37,9 M €/min » ("" si rien)
 --   PurchaseJoyRules.Effect(effect, value): string    -- « +12 s de patience » ("" si inconnu)
@@ -22,6 +22,9 @@
 --   PurchaseJoyRules.Moment(event): number            -- 1, 2 ou 3 (celui du serveur s'il est donné)
 --   PurchaseJoyRules.Kinds                            -- genres d'événements traités
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("Format"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local J = Strings.Joy
@@ -114,62 +117,17 @@ local function fill(template: string, values: { [string]: string | number }): st
 	return Strings.Fill(template, values)
 end
 
--- ===== Montants (ARGENT_QUI_ACCELERE §6 : toujours arrondis vers le bas) =====
-
-local function group(digits: string): string
-	local formatted = digits:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	if formatted:sub(1, 1) == " " then
-		formatted = formatted:sub(2)
-	end
-	return formatted
-end
-
-local UNITS: { { cents: number, suffix: string } } = {
-	{ cents = 1e14, suffix = "Bn" }, -- billion français : 10^12 €
-	{ cents = 1e11, suffix = "Md" }, -- milliard : 10^9 €
-	{ cents = 1e8, suffix = "M" }, -- million : 10^6 €
-}
-
--- `digits` chiffres significatifs (3 court, 4 précis), en entiers seulement (aucune erreur d'arrondi des flottants).
-local function scaled(cents: number, digits: number): string?
-	for _, unit in UNITS do
-		if cents >= unit.cents then
-			local whole = cents // unit.cents
-			local length = #string.format("%d", whole)
-			local decimals = math.max(0, digits - length)
-			local step = unit.cents / (10 ^ decimals)
-			local value = cents // step -- entier : unités × 10^decimals
-			local text = string.format("%d", value)
-			if decimals > 0 then
-				local integer = string.sub(text, 1, #text - decimals)
-				local fraction = string.sub(text, #text - decimals + 1)
-				text = `{group(integer)},{fraction}`
-			else
-				text = group(text)
-			end
-			return `{text} {unit.suffix} €`
-		end
-	end
-	return nil
-end
+-- ===== Montants (ARGENT_QUI_ACCELERE §6 : toujours arrondis vers le bas ; DEC-126 : euros entiers) =====
+-- Un seul formateur d'argent dans le jeu : Utilities/Format (réglage Config/MoneyDisplay.UnitsPerEuro). Ici, on ne fait
+-- que refuser les valeurs mal formées (« ? € », jamais « nan € ») et borner à 2^53.
 
 local function money(cents: any, digits: number): string
 	local value = finite(cents)
 	if value == nil then
 		return "? €"
 	end
-	local negative = value < 0
-	local absolute = math.min(math.floor(math.abs(value)), MAX_SAFE)
-	local text: string
-	local big = scaled(absolute, digits)
-	if big then
-		text = big
-	elseif absolute >= 100_000 then
-		text = `{group(string.format("%d", absolute // 100))} €`
-	else
-		text = `{group(string.format("%d", absolute // 100))},{string.format("%02d", absolute % 100)} €`
-	end
-	return if negative then "-" .. text else text
+	local bounded = math.clamp(value, -MAX_SAFE, MAX_SAFE)
+	return if digits >= 4 then Format.MoneyPrecise(bounded) else Format.MoneyShort(bounded)
 end
 
 function PurchaseJoyRules.MoneyShort(cents: any): string

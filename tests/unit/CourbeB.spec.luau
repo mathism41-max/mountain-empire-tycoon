@@ -511,21 +511,23 @@ return function(test: TestKit.TestFn)
 		Nil(RenownRules.Restore(PlayerData.Encode(created) :: any))
 	end)
 
-	test("TC-CB-10 : Format.MoneyShort, cas aux bornes de la sonde 1 (mêmes chaînes que money_short)", function()
+	-- DEC-126 : mêmes entiers que la sonde 1, lus en euros entiers (1 unité = 1 €) ; le `money_short` des simulateurs
+	-- Python garde l'ancienne lecture (centimes) tant que game-economy-designer ne l'a pas changé : chaînes ×100 ici.
+	test("TC-CB-10 : Format.MoneyShort aux bornes de la sonde 1 (DEC-126 : euros entiers)", function()
 		local cases: { { number | string } } = {
-			{ 650, "6,50 €" },
-			{ 452_000, "4 520 €" },
-			{ 1_245_050, "12 450 €" },
-			{ 123_456_789, "1,23 M €" },
-			{ 1_250_000_000, "12,5 M €" },
-			{ 98_765_432_100, "987 M €" },
-			{ 8.9e15, "89,0 Bn €" },
-			{ 99_999_999, "999 999 €" },
-			{ 999_999_999, "9,99 M €" },
-			{ 99_999_999_999, "999 M €" },
-			{ 8_999_999_999_999_999, "89,9 Bn €" },
-			{ 99_999, "999,99 €" },
-			{ 100_000, "1 000 €" },
+			{ 650, "650 €" },
+			{ 452_000, "452 000 €" },
+			{ 1_245_050, "1,24 M €" },
+			{ 123_456_789, "123 M €" },
+			{ 1_250_000_000, "1,25 Md €" },
+			{ 98_765_432_100, "98,7 Md €" },
+			{ 8.9e15, "8 900 Bn €" },
+			{ 99_999_999, "99,9 M €" },
+			{ 999_999_999, "999 M €" },
+			{ 99_999_999_999, "99,9 Md €" },
+			{ 8_999_999_999_999_999, "8 999 Bn €" },
+			{ 99_999, "99 999 €" },
+			{ 100_000, "100 000 €" },
 		}
 		for _, case in cases do
 			local text = Format.MoneyShort(case[1] :: number)
@@ -534,7 +536,8 @@ return function(test: TestKit.TestFn)
 			True(utf8.len((string.gsub(text, " €$", ""))) :: number <= 9, `au plus 9 caractères : {text}`)
 		end
 		Equal(Format.MoneyShort(0 / 0), "? €")
-		Equal(Format.MoneyShort(250_000_000_000), "2,50 Md €")
+		Equal(Format.MoneyShort(250_000_000_000), "250 Md €")
+		Equal(Format.MoneyShort(2_500_000_000), "2,5 Md €", "jamais « 2,50 »")
 	end)
 
 	test("palier (m4) : recalculé d'après les ouvreurs, chaîne consécutive, facteurs bornés", function()

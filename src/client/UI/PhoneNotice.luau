@@ -11,6 +11,9 @@
 -- - Place : colonne de 260 px de référence collée au bord droit (marge TV de 64 px), sous la barre de Roblox
 --   (CoreUISafeInsets) ; si un élément du haut (plaques, planche, objectif, prochain achat : `deps.avoid`) croise la
 --   colonne, la pile passe dessous. Jamais sur l'argent ni sur l'objectif.
+-- - 4e essai du créateur (2026-12-10) : réputation et niveau sont en haut à droite, la pile passe sous eux et se
+--   rapproche de la colonne des boosts (`deps.below`) : une 2e notification n'entre que si elle tient au-dessus
+--   (OneCueRules.PhoneRoom, hauteur prévue 60) ; sinon elle attend, et une réponse immédiate remplace la plus ancienne.
 -- - Deux au plus à l'écran, la plus récente en haut ; les suivantes attendent (file de 6, abandon après `maxWait`).
 --   Même clé : le texte à l'écran ou en attente est remplacé (« 2,4 skieurs/min » remplace « 2,1 skieurs/min »).
 -- - Attend pendant une cinématique, une fenêtre (gardes « Toast » de Notices) et pendant une réplique de Marcel
@@ -49,6 +52,7 @@ local TEXT_SIZE = 20
 local TEXT_FLOOR = 18 -- pixels écran (même plancher que le texte de l'avertissement)
 local MAX_VISIBLE = 2
 local MAX_QUEUE = 6
+local NEED = 60 -- hauteur prévue d'une notification de 2 lignes (référence), pour la place au-dessus des boosts
 local TICK = 0.1
 local ENTER = 0.22
 local EXIT = 0.3
@@ -70,6 +74,7 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 	avoid: (() -> { GuiObject })?, -- éléments du haut à ne jamais recouvrir (plaques, bandeaux)
+	below: (() -> { GuiObject })?, -- éléments sous la pile (boosts) : pas de 2e notification qui les toucherait
 }
 
 type Entry = {
@@ -125,6 +130,35 @@ local function place()
 		end
 	end
 	column.Position = UDim2.new(1, -MARGIN_RIGHT, 0, OneCueRules.PhoneTop(TOP, left, left + WIDTH, boxes, GAP))
+end
+
+-- Vrai si une notification de plus tient au-dessus des éléments `deps.below` (pile vide : toujours vrai).
+local function room(): boolean
+	local current, column = screen, stack
+	local reader = deps.below
+	if current == nil or column == nil or reader == nil or #visible == 0 then
+		return true
+	end
+	local ok, list = pcall(reader)
+	if not ok or typeof(list) ~= "table" then
+		return true
+	end
+	local scale = math.max(current.scale.Scale, 0.01)
+	local origin = current.root.AbsolutePosition
+	local top = (column.AbsolutePosition.Y - origin.Y) / scale
+	local bottom = top + column.AbsoluteSize.Y / scale
+	local left = (column.AbsolutePosition.X - origin.X) / scale
+	local boxes: { OneCueRules.Below } = {}
+	for _, object in list do
+		if typeof(object) == "Instance" and object:IsA("GuiObject") and object.Visible then
+			local position = (object.AbsolutePosition - origin) / scale
+			table.insert(
+				boxes,
+				{ left = position.X, right = position.X + object.AbsoluteSize.X / scale, top = position.Y }
+			)
+		end
+	end
+	return OneCueRules.PhoneRoom(top, bottom, NEED, GAP, left, left + WIDTH, boxes)
 end
 
 local function build(item: Item, order: number): (Frame, TextLabel, UIScale)
@@ -271,7 +305,7 @@ local function step()
 			table.remove(waiting, index)
 		end
 	end
-	if #waiting > 0 and #visible < MAX_VISIBLE and not blocked() then
+	if #waiting > 0 and #visible < MAX_VISIBLE and not blocked() and room() then
 		show(table.remove(waiting, 1) :: Entry)
 	end
 end
@@ -323,7 +357,7 @@ function PhoneNotice.Push(item: Item): string
 	local entry: Entry = { item = item, key = key, queuedAt = now(), endsAt = 0 }
 	if item.immediate == true then
 		-- Réponse à une action : tout de suite ; la plus ancienne s'efface s'il y en a déjà deux.
-		if #visible >= MAX_VISIBLE then
+		if #visible >= MAX_VISIBLE or not room() then
 			hide(visible[#visible])
 		end
 		show(entry)
