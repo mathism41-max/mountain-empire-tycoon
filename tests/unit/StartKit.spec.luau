@@ -282,7 +282,11 @@ return function(test: TestKit.TestFn)
 	test(
 		"décision du créateur (2026-12-10) : portique de départ des pistes éteint, panneau et bâche gardés",
 		function()
-			Equal(World.SlopeStartGate, false, "aucun portique de départ posé (TrackModels.CreateSlope)")
+			Equal(
+				World.SlopeStartGate,
+				false,
+				"portique de départ retiré, DEC-078 abandonné (TrackModels.CreateSlope)"
+			)
 			True(StartKitRules.TarpPad ~= nil, "la bâche du panneau de départ reste")
 		end
 	)
