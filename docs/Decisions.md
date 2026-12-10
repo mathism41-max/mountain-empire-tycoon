@@ -1237,3 +1237,8 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Fêtes « 1er million » / « 1er milliard » au montant affiché : **oui** (elles arrivent plus tôt).
 - Logos : tri validé (`docs/reports/icones-planche-2026-12-10.jpg`), tous redessinés dans le style du carnet ; **planche présentée au créateur avant toute publication**.
 - Complément (créateur, 2026-12-10 12:32 heure de Mathis) : « le séjour d'une semaine à l'arrivée me va. Cela est réaliste et compréhensible. » → chaque client paie son séjour d'une semaine (forfait 500 €, location 300 €, café 200 €), groupes par paliers selon `docs/design/PRIX_REALISTES.md` v2. Familles de skieurs dessinées : plus tard. « La foule » sans chiffre (palier 5+) : explication envoyée, réponse attendue (le nombre de skieurs visibles reste toujours affiché).
+
+## DEC-127 — Vestiges à dégager sur toute la carte (créateur, 2026-12-10 12:38 heure de Mathis)
+- Citation : « on peut garder les 10 idées, on les implantera bien plus tard. […] il faudra des récompenses […] significatives. Comme à chaque fois avoir de l'XP et un coffre. »
+- Liste gardée (à faire plus tard, pas avant le lancement sans nouvel accord) : télésiège tombé, cabane de caisse effondrée, piquets de slalom cassés, dameuse rouillée à moitié enterrée, tonneaux et caisses de la buvette, canon à neige couché, barrière de file d'attente renversée, skis en bois plantés en croix, affiche « Fermé pour la saison », banc cassé avec le thermos de Steve. Chacun se dégage avec E (comme la clôture), répartis sur toute la carte.
+- Récompense de chaque vestige : **XP + un coffre**, montrée clairement pour que le joueur comprenne que dégager rapporte (valeurs à fixer par l'économie ; coffres dépendants du flag Chests).
