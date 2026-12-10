@@ -27,6 +27,8 @@
 --   verrouillé ; bois et lanterne (une PointLight par plaque) suivent. Repli greybox : rien à colorer.
 -- - Empreintes MET_Pad_Footprint_A et flèche MET_Pad_GuideArrow_A (dernier pas avant la plaque) ; repli : pièces Neon.
 -- - Panneaux flottants mis à l'échelle de l'écran (Components.worldScale : hauteur / 720 × Taille d'interface).
+-- - Invite au-dessus de l'objet (ui-ux, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md §2) : un panneau de prix qui
+--   toucherait l'invite flottante « [Carré] Acheter · 20 € » (UI/WorldPrompt.Covers) est caché, comme derrière le HUD.
 -- - Bouton suivant apparu sous les pieds (marche désarmée) : statut « Carré ou fais un pas ».
 -- Retour PS5 du créateur (2026-12-07, photos de la télé) :
 -- - Un panneau de prix (« 5 € +1 », « Luge en bois · Bientôt ») qui tomberait derrière un élément fixe du HUD
@@ -83,6 +85,7 @@ local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
@@ -1007,6 +1010,11 @@ local function behindHud(view: PadView): boolean
 	local half = Vector2.new(view.card.Size.X.Offset, view.card.Size.Y.Offset) / 2
 	local center = Vector2.new(point.X, point.Y)
 	local margin = if view.hudHidden then HUD_HYSTERESIS else 0
+	-- Invite au-dessus de l'objet (UI/WorldPrompt, demande du créateur du 2026-12-10 : « faut juste pas qu'ils se
+	-- chevauchent ») : le panneau de prix s'efface derrière l'invite flottante, qui redit le verbe et le prix.
+	if WorldPrompt.Covers(center - half, center + half, margin) then
+		return true
+	end
 	return Components.call(deps.hud, "Covers", center - half, center + half, margin) == true
 end
 

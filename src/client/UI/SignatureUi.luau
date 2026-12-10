@@ -55,7 +55,8 @@ export type Deps = {
 	uiScaleChanged: any?,
 }
 
-export type Offer = { use: "Bell" | "Lever", verb: string, ready: boolean, detail: string? }
+-- `model` : la cloche ou le levier (invite au-dessus de l'objet, UI/WorldPrompt, 2026-12-10).
+export type Offer = { use: "Bell" | "Lever", verb: string, ready: boolean, detail: string?, model: Model? }
 
 type Widget = {
 	medallion: CarnetKit.Medallion,
@@ -285,14 +286,15 @@ end
 
 -- ===== Invite près de la cloche ou du levier =====
 
-local function nearestUse(): (("Bell" | "Lever")?, number)
+local function nearestUse(): (("Bell" | "Lever")?, number, Model?)
 	local feet = RefonteView.CharacterPosition()
 	local station = StationView.Folder()
 	local folder = if station then station:FindFirstChild(SkillVisuals.Folder) else nil
 	if feet == nil or folder == nil then
-		return nil, math.huge
+		return nil, math.huge, nil
 	end
 	local best: ("Bell" | "Lever")? = nil
+	local bestModel: Model? = nil
 	local bestDistance = OFFER_STUDS
 	for _, child in folder:GetChildren() do
 		local model = child:GetAttribute(SATTR.Model)
@@ -303,11 +305,11 @@ local function nearestUse(): (("Bell" | "Lever")?, number)
 		if use and child:IsA("Model") then
 			local distance = RefonteView.Flat(feet, child:GetPivot().Position)
 			if distance <= bestDistance then
-				best, bestDistance = use, distance
+				best, bestDistance, bestModel = use, distance, child
 			end
 		end
 	end
-	return best, bestDistance
+	return best, bestDistance, bestModel
 end
 
 -- Offre de l'invite contextuelle (UI/Refonte.chooseKind) : nil si aucun geste à portée.
@@ -315,7 +317,7 @@ function SignatureUi.GetOffer(): Offer?
 	if not started then
 		return nil
 	end
-	local use = nearestUse()
+	local use, _, model = nearestUse()
 	if use == "Bell" then
 		local view = bellView()
 		if view.state == "Locked" then
@@ -327,6 +329,7 @@ function SignatureUi.GetOffer(): Offer?
 			verb = SIG.RingBell,
 			ready = ready,
 			detail = if ready then nil else SkillSheetRules.BellLabel(view),
+			model = model,
 		}
 	elseif use == "Lever" then
 		local view = leverView()
@@ -339,6 +342,7 @@ function SignatureUi.GetOffer(): Offer?
 			verb = SIG.PullLever,
 			ready = ready,
 			detail = if ready then nil else SkillSheetRules.LeverLabel(view),
+			model = model,
 		}
 	end
 	return nil

@@ -128,6 +128,11 @@ local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
 local VillageUi = require(script.Parent:WaitForChild("VillageUi"))
+local EquipBar = require(script.Parent:WaitForChild("EquipBar"))
+local HeritagePrompt = require(script.Parent:WaitForChild("HeritagePrompt"))
+local RepairButton = require(script.Parent:WaitForChild("RepairButton"))
+local SubtitleBar = require(script.Parent:WaitForChild("SubtitleBar"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
@@ -315,12 +320,18 @@ local function refreshPrompt()
 		local pad = PadGuide.GetOffer()
 		local spot = SpotPads.GetOffer()
 		local summitOffer = SummitUi.GetOffer()
+		-- Invite au-dessus de l'objet (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md §2) : chaque
+		-- cible donne son point d'ancrage (UI/WorldPrompt.AnchorAbove) et son identité ; sans point (sommet), l'invite
+		-- reste en bas de l'écran.
 		if kind == "Serve" and serve then
 			RefonteHud.SetPrompt({
 				verb = S.Prompt.Serve,
 				ready = serve.ready,
 				detail = if serve.ready then nil else S.Prompt.Waiting,
 				onPress = Refonte.Interact,
+				id = `Serve:{serve.post}`,
+				-- Au-dessus du comptoir, sous la bulle du client (+10 studs, UI/CounterPrompt).
+				anchor = serve.position + Vector3.new(0, 5, 0),
 			})
 		elseif kind == "Pad" and pad then
 			RefonteHud.SetPrompt({
@@ -329,6 +340,8 @@ local function refreshPrompt()
 				ready = pad.ready,
 				note = if pad.ready then nil else missingNote(pad.price),
 				onPress = Refonte.Interact,
+				id = `Pad:{pad.id}`,
+				anchor = WorldPrompt.AnchorAbove(nil, pad.position),
 			})
 		elseif kind == "Spot" and spot then
 			local affordable = RefonteView.Number(ATTR.Cents) >= spot.price
@@ -338,6 +351,8 @@ local function refreshPrompt()
 				ready = affordable,
 				note = if affordable then nil else missingNote(spot.price),
 				onPress = Refonte.Interact,
+				id = `Spot:{spot.spotId}`,
+				anchor = WorldPrompt.AnchorAbove(spot.model, spot.model:GetPivot().Position),
 			})
 		elseif kind == "Signature" then
 			local offer = SignatureUi.GetOffer()
@@ -347,6 +362,10 @@ local function refreshPrompt()
 					ready = offer.ready,
 					detail = offer.detail,
 					onPress = Refonte.Interact,
+					id = `Signature:{offer.use}`,
+					anchor = if offer.model
+						then WorldPrompt.AnchorAbove(offer.model, offer.model:GetPivot().Position)
+						else nil,
 				})
 			else
 				kind = nil
@@ -359,7 +378,14 @@ local function refreshPrompt()
 				onPress = Refonte.Interact,
 			})
 		elseif kind == "Upgrade" then
-			RefonteHud.SetPrompt({ verb = S.Prompt.Upgrade, ready = true, onPress = Refonte.Interact })
+			local building = UpgradePanel.GetOffer()
+			RefonteHud.SetPrompt({
+				verb = S.Prompt.Upgrade,
+				ready = true,
+				onPress = Refonte.Interact,
+				id = if building then `Upgrade:{building.id}` else "Upgrade",
+				anchor = if building then WorldPrompt.AnchorAbove(building.model, building.position) else nil,
+			})
 		else
 			kind = nil
 		end
@@ -1179,6 +1205,18 @@ function Refonte.Init(dependencies: Deps)
 	V1Ui.Init({ hud = RefonteHud, send = send })
 	SoloUi.Init({ hud = RefonteHud, send = send })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
+	-- Sous-titres et invites au-dessus des objets (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md) :
+	-- la bande des répliques se pose au-dessus de ce qui occupe le bas ; l'invite flottante ne touche ni la bande, ni
+	-- la barre d'objets, ni le sac, ni le bouton de réparation (sinon elle passe en bas de l'écran).
+	SubtitleBar.AddObstacle(RefonteHud.PromptGui)
+	SubtitleBar.AddObstacle(EquipBar.Gui)
+	SubtitleBar.AddObstacle(GadgetBag.Gui)
+	SubtitleBar.AddObstacle(RepairButton.Gui)
+	SubtitleBar.AddObstacle(HeritagePrompt.Gui)
+	WorldPrompt.AddObstacleGui(SubtitleBar.Gui)
+	WorldPrompt.AddObstacleGui(EquipBar.Gui)
+	WorldPrompt.AddObstacleGui(GadgetBag.Gui)
+	WorldPrompt.AddObstacleGui(RepairButton.Gui)
 	Onboarding.Init({
 		input = deps.input,
 		hud = RefonteHud,

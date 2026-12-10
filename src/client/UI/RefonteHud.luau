@@ -96,6 +96,7 @@ local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local TextCaps = require(script.Parent:WaitForChild("TextCaps"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
 local C = Theme.Colors
 local K = CarnetTheme.Colors
@@ -151,6 +152,10 @@ export type Prompt = {
 	note: string?, -- 2026-12-10 : sous-titre sous le verbe et le prix (« Il te manque 16 € ») ; le prix reste affiché
 	hold: number?, -- 0..1 : remplissage du maintien (bouton > 50 €)
 	onPress: (() -> ())?, -- tactile / souris : toucher l'invite
+	-- Invite au-dessus de l'objet (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md §2) : point au-dessus
+	-- de l'objet et identité de la cible. Sans `anchor` : invite du bas de l'écran comme avant.
+	anchor: Vector3?,
+	id: string?,
 }
 
 export type NextInfo = { icon: string, name: string, price: number?, ready: boolean }
@@ -1589,6 +1594,17 @@ function RefonteHud.Init(dependencies: Deps)
 	refreshKeys()
 	refreshGuide()
 	Components.connect(deps.input, "DeviceChanged", refreshKeys)
+	-- Invite au-dessus de l'objet (UI/WorldPrompt) : jamais sur un élément fixe du HUD ; l'invite du bas ne se montre que
+	-- quand l'invite flottante ne tient pas (WorldPrompt.IsScreen).
+	WorldPrompt.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
+	WorldPrompt.AddObstacle(function(minPoint: Vector2, maxPoint: Vector2, margin: number): boolean
+		return RefonteHud.Covers(minPoint, maxPoint, margin)
+	end)
+	WorldPrompt.Changed:Connect(function()
+		if promptButton then
+			promptButton.Visible = currentPrompt ~= nil and WorldPrompt.IsScreen("Interact")
+		end
+	end)
 	for _, key in { "Gift", "Journal", "Station", "Settings", "Speed" } do
 		introduce(key)
 	end
@@ -1623,10 +1639,31 @@ end
 function RefonteHud.SetPrompt(prompt: Prompt?)
 	currentPrompt = prompt
 	if prompt == nil then
+		WorldPrompt.Set("Interact", nil)
 		promptButton.Visible = false
 		return
 	end
-	promptButton.Visible = true
+	-- Invite au-dessus de l'objet (UI/WorldPrompt) : même texte, même touche (Carré / E), même toucher. Elle est montrée
+	-- à la place de l'invite du bas quand l'objet est connu et que l'invite flottante tient dans l'écran.
+	local priceText: string? = if prompt.detail
+		then prompt.detail
+		elseif prompt.price then (if prompt.price <= 0
+			then S.Prompt.Offered
+			else RefonteView.MoneyShort(prompt.price))
+		else nil
+	WorldPrompt.Set("Interact", {
+		id = prompt.id or prompt.verb,
+		anchor = prompt.anchor,
+		verb = prompt.verb,
+		price = priceText,
+		note = prompt.note,
+		ready = prompt.ready,
+		hold = prompt.hold,
+		padKey = Enum.KeyCode.ButtonX,
+		letter = "E",
+		onPress = prompt.onPress,
+	})
+	promptButton.Visible = WorldPrompt.IsScreen("Interact")
 	promptVerb.Text = prompt.verb
 	if prompt.detail then
 		promptPrice.Text = prompt.detail
@@ -1694,7 +1731,7 @@ end
 
 -- Secousse de l'invite (achat refusé : trop cher).
 function RefonteHud.ShakePrompt()
-	Feedback.Play("Refuse", { gui = promptButton })
+	Feedback.Play("Refuse", { gui = WorldPrompt.Gui() or promptButton })
 end
 
 -- Message d'une ligne. Sans `options` : réponse à une action du joueur (achat, construction, refus) affichée sur-le-

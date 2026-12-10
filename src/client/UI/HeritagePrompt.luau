@@ -31,6 +31,11 @@
 -- (refus : rouge d'encre ; confirmation avant de dégager : or foncé), nom du vestige manuscrit à l'encre, glyphe de
 -- touche sur une pastille de cuir (lisible sur le papier), raison du refus en rouge d'encre AVEC « Réparer : … »
 -- (jamais la couleur seule) ; repère de la buvette en étiquette de papier bordée de cuir.
+--
+-- Invite au-dessus de l'objet (ui-ux, 2026-12-10, demande du créateur ; docs/ui/SOUS_TITRES_ET_INVITES.md §2) :
+-- l'invite flotte au-dessus du vestige (UI/WorldPrompt, propriétaire « Heritage ») ; l'invite du bas de l'écran ne
+-- revient que si elle ne tient pas (vestige hors champ, HUD, sous-titres). Jamais en même temps que l'invite de la
+-- refonte (« Interact », prioritaire comme son contexte d'entrée) : une seule invite à l'écran.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,6 +59,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
@@ -310,22 +316,27 @@ function HeritagePrompt.Refresh()
 		button.Position = UDim2.new(0.5, 0, 1, -176)
 	end
 	if current == nil or (current.action == "Locked" and now > lockedUntil) then
+		WorldPrompt.Set("Heritage", nil)
 		button.Visible = false
 		scaled.gui.Enabled = false
 		return
 	end
-	button.Visible = true
-	scaled.gui.Enabled = true
 	title.Text = Strings.HeritageName(current.id)
 	title.TextColor3 = K.Ink
 	local image: string?, label = nil, ""
 	local noteText, noteColor = "", K.InkSoft
 	local dim = false
+	-- Invite au-dessus du vestige (UI/WorldPrompt, demande du créateur du 2026-12-10) : verbe sans le nom de la touche
+	-- (la pastille montre Carré ou E), titre = nom du vestige, même note.
+	local worldVerb = ""
+	local worldNoKey = false
 	if current.action == "Locked" then
 		hint.frame.Visible = false
 		noteText = (H.Locked :: any)[current.id] or H.NotClearable
+		worldNoKey = true
 	elseif current.action == "Repair" then
-		image, label = keyText(Strings.HeritageRepairCost(Format.Money(current.cost)))
+		worldVerb = Strings.HeritageRepairCost(Format.Money(current.cost))
+		image, label = keyText(worldVerb)
 		local blocked = repairBlocked(current.cost)
 		if blocked then
 			dim = true
@@ -333,6 +344,7 @@ function HeritagePrompt.Refresh()
 		end
 	elseif armedId == current.id then
 		image, label = confirmText()
+		worldVerb = if device() == "Touch" then H.ConfirmAgainTouch else H.ConfirmAgainIcon
 		noteText, noteColor = Strings.HeritageClearConfirm(current.id), K.GoldInk
 		local cancel = cancelLabel()
 		if cancel ~= "" then
@@ -341,8 +353,27 @@ function HeritagePrompt.Refresh()
 	else
 		local isSign = string.sub(current.id, 1, 7) == "OldSign"
 		local word = if isSign then H.ClearSign else `{H.Clear} ({H.ClearFree})`
+		worldVerb = word
 		image, label = keyText(word)
 	end
+	local model = vestigeModel(current.id)
+	local base = vestigePosition(current.id)
+	WorldPrompt.Set("Heritage", {
+		id = `Heritage:{current.id}:{current.action}`,
+		anchor = if model and base then WorldPrompt.AnchorAbove(model, model:GetPivot().Position) else nil,
+		title = if worldNoKey then nil else Strings.HeritageName(current.id),
+		verb = if worldNoKey then Strings.HeritageName(current.id) else worldVerb,
+		note = if noteText == "" then nil else noteText,
+		noteColor = noteColor,
+		ready = not dim,
+		noKey = worldNoKey,
+		padKey = Enum.KeyCode.ButtonX,
+		letter = "E",
+		edge = if noteColor == K.RedInk then K.RedInk elseif noteColor == K.GoldInk then K.GoldDeep else K.Brass,
+		onPress = HeritagePrompt.Activate,
+	})
+	button.Visible = WorldPrompt.IsScreen("Heritage")
+	scaled.gui.Enabled = button.Visible
 	if current.action ~= "Locked" then
 		hint.frame.Visible = true
 		Components.setKeyHint(hint, image, label)
@@ -623,6 +654,14 @@ function HeritagePrompt.Init(dependencies: Deps)
 	Components.connect(dependencies.heritage, "StatesChanged", onStatesChanged)
 	Components.connect(dependencies.heritage, "ResultReceived", HeritagePrompt.ShowResult)
 	Components.connect(dependencies.input, "DeviceChanged", HeritagePrompt.Refresh)
+	-- Invite au-dessus du vestige ou en bas de l'écran (UI/WorldPrompt) : relire la place quand elle change.
+	WorldPrompt.Changed:Connect(function()
+		local button, scaled = invite, screen
+		if button and scaled then
+			button.Visible = offer ~= nil and WorldPrompt.IsScreen("Heritage")
+			scaled.gui.Enabled = button.Visible
+		end
+	end)
 	Components.connect(dependencies.build, "StateChanged", poll)
 	Components.connect(dependencies.story, "Changed", refreshMarker)
 	UserInputService.InputBegan:Connect(onInputBegan)
@@ -635,6 +674,15 @@ function HeritagePrompt.Init(dependencies: Deps)
 			task.wait(POLL_SECONDS)
 		end
 	end)
+end
+
+-- Invite du bas de l'écran quand elle est affichée, sinon nil (lecture seule : obstacle des sous-titres).
+function HeritagePrompt.Gui(): GuiObject?
+	local button, scaled = invite, screen
+	if button == nil or scaled == nil or not button.Visible or not scaled.gui.Enabled then
+		return nil
+	end
+	return button
 end
 
 return HeritagePrompt
