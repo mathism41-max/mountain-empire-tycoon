@@ -1,0 +1,1032 @@
+--!strict
+-- ArenaScene : construit UNE seule fois l'arène 3D des coffres (DEC-133) côté client, depuis les modèles de l'Art (ReplicatedStorage.MET_Assets.ChestArena) ou, à défaut, en greybox (Parts simples aux bonnes tailles et couleurs), puis la réutilise à chaque ouverture : look glace / obsidienne, couleur de rareté, coffres par rareté, socles, objets, rayons, particules, lumières. Propriétaire : lead-luau-developer.
+-- Piloté par client/Controllers/ChestArenaController (aucune logique de déroulé ici). Valeurs : Config/ChestArena.
+-- Contrat des modèles (fiche docs/reports/import-arene-coffres-2026-12-10.md) : on lit des NOMS et des REPÈRES
+-- (Attachments sous la Part `Markers`, attributs MET_RarityColor, MET_Obsidian_*, MET_IceColor / MET_ObsidianColor,
+-- Hinge, Lid, LidLight, MET_OpenBrightness, MET_ColorCycle), jamais des formes : la V2 de l'Art se branche sans code.
+-- Performances (PS5 et mobile) : tout est créé à la première ouverture (ou à Preload) puis réutilisé ; entre deux
+-- ouvertures, l'arène est retirée du Workspace (Parent = nil) ; une seule lumière avec ombres (KeyLight) ; particules
+-- par Emit() d'émetteurs réutilisés.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
+
+local Icons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Icons"))
+
+type ArenaLook = Types.ArenaLook
+type LookColors = ChestArena.LookColors
+
+-- Apparence d'une pièce ou d'une lumière dans chaque look (glace / obsidienne).
+type LookState = { color: Color3?, material: Enum.Material?, transparency: number?, reflectance: number? }
+type LookEntry = { target: Instance, ice: LookState, obsidian: LookState }
+
+export type ItemDisplay = {
+	plinth: Model,
+	glow: { BasePart },
+	gem: BasePart,
+	billboard: BillboardGui,
+	image: ImageLabel,
+	icon: Frame,
+	spot: Vector3, -- dessus du socle (ItemSpot) dans le repère du pivot du socle
+}
+
+export type ChestRig = {
+	model: Model,
+	lid: Model?,
+	hingeLocal: CFrame, -- charnière dans le repère du pivot du coffre (au repos)
+	lidRestLocal: CFrame, -- pivot du couvercle dans le repère de la charnière (au repos)
+	glow: { BasePart },
+	lidLight: PointLight?,
+	openBrightness: number,
+	cycles: { BasePart }, -- pièces à teinte animée (MET_ColorCycle)
+	burst: Vector3, -- point de l'étincelle du couvercle (repère du pivot)
+}
+
+export type Animated = { target: PVInstance, rest: CFrame } -- pièce ou modèle animé (halo, éclats flottants)
+
+export type Scene = {
+	root: Model,
+	greybox: boolean,
+	origin: CFrame,
+	markers: { [string]: CFrame }, -- repères dans le MONDE (après placement)
+	fov: { Start: number, Chest: number, Zoom: number },
+	slots: { ItemDisplay },
+	chests: { [string]: ChestRig },
+	chestHome: CFrame, -- pivot des coffres rangés (hors champ)
+	rarityParts: { BasePart },
+	rarityLights: { Light },
+	looks: { LookEntry },
+	ambientLights: { Light },
+	halo: Animated?,
+	floats: { Animated },
+	rays: { BasePart },
+	fxPart: BasePart, -- Part invisible qui porte les émetteurs et lumières de l'effet (déplacée sur l'objet gagné)
+	burstEmitter: ParticleEmitter,
+	chestEmitter: ParticleEmitter,
+	chestEmitterAttachment: Attachment,
+	dust: { ParticleEmitter },
+	flash: PointLight,
+	winnerLight: PointLight,
+	grade: ColorCorrectionEffect,
+	look: ArenaLook,
+}
+
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- texture intégrée au moteur Roblox
+local DARK_GLOW = Color3.fromHex("16171D") -- lueur éteinte du coffre (fiche de l'Art)
+local METAL = Color3.fromHex("2A2D33")
+
+local ArenaScene = {}
+
+local scene: Scene? = nil
+
+-- ===== Outils =====
+
+local function part(props: { [string]: any }, parent: Instance): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	p.Parent = parent
+	return p
+end
+
+local function cylinder(name: string, at: CFrame, diameter: number, height: number, parent: Instance): BasePart
+	-- L'axe d'un cylindre Roblox est X : on le couche sur Y.
+	return part({
+		Name = name,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = at * CFrame.Angles(0, 0, math.pi / 2),
+	}, parent)
+end
+
+local function attr(instance: Instance, name: string): any
+	return instance:GetAttribute(name)
+end
+
+local function stateOf(target: Instance): LookState
+	if target:IsA("BasePart") then
+		return {
+			color = target.Color,
+			material = target.Material,
+			transparency = target.Transparency,
+			reflectance = target.Reflectance,
+		}
+	elseif target:IsA("Light") then
+		return { color = target.Color }
+	end
+	return {}
+end
+
+local function applyState(target: Instance, state: LookState)
+	if target:IsA("BasePart") then
+		if state.color then
+			target.Color = state.color
+		end
+		if state.material then
+			target.Material = state.material
+		end
+		if state.transparency then
+			target.Transparency = state.transparency
+		end
+		if state.reflectance then
+			target.Reflectance = state.reflectance
+		end
+	elseif target:IsA("Light") and state.color then
+		target.Color = state.color
+	end
+end
+
+local function lookEntry(target: Instance, obsidian: LookState): LookEntry
+	return { target = target, ice = stateOf(target), obsidian = obsidian }
+end
+
+-- Look obsidienne porté par les attributs MET_Obsidian_* (contrat de la finition de l'Art ; la greybox les pose aussi).
+local function obsidianOf(target: BasePart): LookState?
+	local color = target:GetAttribute("MET_Obsidian_Color")
+	if typeof(color) ~= "Color3" then
+		return nil
+	end
+	local t = target:GetAttribute("MET_Obsidian_Transparency")
+	local r = target:GetAttribute("MET_Obsidian_Reflectance")
+	local m = target:GetAttribute("MET_Obsidian_Material")
+	local mat: Enum.Material? = nil
+	if typeof(m) == "string" then
+		local ok, item = pcall(function(): any
+			return (Enum.Material :: any)[m]
+		end)
+		if ok and typeof(item) == "EnumItem" then
+			mat = item :: any
+		end
+	end
+	return {
+		color = color,
+		material = mat,
+		transparency = if typeof(t) == "number" then t else nil,
+		reflectance = if typeof(r) == "number" then r else nil,
+	}
+end
+
+local function setObsidian(target: BasePart, color: Color3, materialName: string, transparency: number?)
+	target:SetAttribute("MET_Obsidian_Color", color)
+	target:SetAttribute("MET_Obsidian_Material", materialName)
+	if transparency then
+		target:SetAttribute("MET_Obsidian_Transparency", transparency)
+	end
+end
+
+local function assets(): Folder?
+	local root = ReplicatedStorage:FindFirstChild(ChestArena.Assets.Root)
+	local folder = if root then root:FindFirstChild(ChestArena.Assets.Folder) else nil
+	return if folder and (folder:IsA("Folder") or folder:IsA("Model")) then folder :: any else nil
+end
+
+local function fov(model: Instance?, name: string, fallback: number): number
+	local holder = if model then model:FindFirstChild("Markers", true) else nil
+	local value = if holder then holder:GetAttribute(name) else nil
+	return if typeof(value) == "number" and value > 1 and value < 120 then value else fallback
+end
+
+-- Repères du modèle (Attachments sous `Markers`), dans le repère de `pivot` ; secours : Config.Markers.
+local function readMarkers(model: Instance?, pivot: CFrame): { [string]: CFrame }
+	local out: { [string]: CFrame } = {}
+	for name, value in ChestArena.Markers :: any do
+		out[name] = value
+	end
+	local holder = if model then model:FindFirstChild("Markers", true) else nil
+	if holder then
+		for _, child in holder:GetDescendants() do
+			if child:IsA("Attachment") then
+				out[child.Name] = pivot:ToObjectSpace(child.WorldCFrame)
+			end
+		end
+	end
+	return out
+end
+
+-- ===== Greybox de la grotte =====
+
+local function buildGreyboxCave(
+	root: Model,
+	s: { looks: { LookEntry }, rarityParts: { BasePart } }
+): (Model, Animated, { Animated })
+	local cave = Instance.new("Model")
+	cave.Name = "MET_ChestArena_Greybox"
+	local ice: LookColors = ChestArena.Looks.Ice
+	local obs: LookColors = ChestArena.Looks.Obsidian
+	local function tracked(p: BasePart, obsColor: Color3, obsMaterial: Enum.Material?, obsTransparency: number?)
+		table.insert(
+			s.looks,
+			lookEntry(
+				p,
+				{ color = obsColor, material = obsMaterial, transparency = obsTransparency, reflectance = 0.15 }
+			)
+		)
+	end
+	-- Sol et coque fermée (60 x 23 studs utiles).
+	local floor = part({
+		Name = "Floor",
+		Size = Vector3.new(64, 1, 64),
+		CFrame = CFrame.new(0, -0.5, 0),
+		Material = Enum.Material.Ice,
+		Color = ice.floor,
+		Reflectance = 0.05,
+	}, cave)
+	tracked(floor, obs.floor, Enum.Material.Glass)
+	local walls = {
+		{ Vector3.new(64, 24, 2), CFrame.new(0, 12, 32) },
+		{ Vector3.new(64, 24, 2), CFrame.new(0, 12, -32) },
+		{ Vector3.new(2, 24, 64), CFrame.new(32, 12, 0) },
+		{ Vector3.new(2, 24, 64), CFrame.new(-32, 12, 0) },
+		{ Vector3.new(64, 2, 64), CFrame.new(0, 24, 0) },
+	}
+	for index, wall in walls do
+		local p = part({
+			Name = `Shell{index}`,
+			Size = wall[1],
+			CFrame = wall[2],
+			Material = Enum.Material.Glacier,
+			Color = ice.cave,
+		}, cave)
+		tracked(p, obs.cave, Enum.Material.Glass)
+	end
+	-- Stalactites et cristaux des parois (translucides).
+	local rng = Random.new(1333)
+	for index = 1, 14 do
+		local angle = (index / 14) * 2 * math.pi
+		local radius = 22 + rng:NextNumber() * 6
+		local height = 3 + rng:NextNumber() * 4
+		local p = part({
+			Name = `Spike{index}`,
+			Size = Vector3.new(1.2, height, 1.2),
+			CFrame = CFrame.new(math.sin(angle) * radius, 23 - height / 2, math.cos(angle) * radius)
+				* CFrame.Angles(0, angle, math.rad(rng:NextNumber() * 10 - 5)),
+			Material = Enum.Material.Glass,
+			Color = ice.clearIce,
+			Transparency = 0.3,
+		}, cave)
+		tracked(p, obs.clearIce, Enum.Material.Glass, 0.25)
+	end
+	-- 4 grappes de cristaux lumineux (sources motivées des contre-jours).
+	for index, at in
+		{
+			Vector3.new(-13.95, 0, 12.09),
+			Vector3.new(13.95, 0, 12.09),
+			Vector3.new(-18.6, 0, -3.72),
+			Vector3.new(18.6, 0, -3.72),
+		}
+	do
+		for k = 1, 3 do
+			local h = 2.5 + k
+			local p = part({
+				Name = `Crystal{index}_{k}`,
+				Size = Vector3.new(0.9, h, 0.9),
+				CFrame = CFrame.new(at + Vector3.new((k - 2) * 0.9, h / 2, (k % 2) * 0.6))
+					* CFrame.Angles(math.rad((k - 2) * 12), 0, math.rad((2 - k) * 9)),
+				Material = Enum.Material.Neon,
+				Color = ice.crystal,
+			}, cave)
+			tracked(p, obs.crystal, Enum.Material.Neon)
+		end
+	end
+	-- Socle hexagonal (approché par des cylindres) : pierre, dalle de glace, lueurs de rareté.
+	local stone = cylinder("PedestalStone", CFrame.new(0, 0.6, 0), 9, 1.2, cave)
+	stone.Material = Enum.Material.Slate
+	stone.Color = ice.pedStone
+	tracked(stone, obs.pedStone, Enum.Material.Basalt)
+	local slab = cylinder("PedestalIce", CFrame.new(0, 1.45, 0), 7.5, 0.5, cave)
+	slab.Material = Enum.Material.Glass
+	slab.Color = ice.pedIce
+	slab.Transparency = 0.35
+	tracked(slab, obs.pedIce, Enum.Material.Glass, 0.3)
+	local pedGlow = cylinder("PedGlow", CFrame.new(0, 0.08, 0), 9.6, 0.16, cave)
+	pedGlow.Material = Enum.Material.Neon
+	table.insert(s.rarityParts, pedGlow)
+	local pedInner = cylinder("PedGlowInner", CFrame.new(0, 1.18, 0), 7.8, 0.06, cave)
+	pedInner.Material = Enum.Material.Neon
+	table.insert(s.rarityParts, pedInner)
+	-- Anneau lumineux au sol sous le cercle des socles (24 segments).
+	local ringRadius = ChestArena.RingRadius
+	for index = 1, 24 do
+		local angle = (index / 24) * 2 * math.pi
+		local seg = part({
+			Name = `Orbit{index}`,
+			Size = Vector3.new(0.25, 0.06, 2 * math.pi * ringRadius / 24 + 0.05),
+			CFrame = CFrame.new(math.sin(angle) * ringRadius, 0.03, math.cos(angle) * ringRadius)
+				* CFrame.Angles(0, angle + math.pi / 2, 0),
+			Material = Enum.Material.Neon,
+		}, cave)
+		table.insert(s.rarityParts, seg)
+	end
+	-- Halo derrière le coffre : 12 segments dans le plan vertical, tourne autour de HaloCenter.
+	local halo = Instance.new("Model")
+	halo.Name = "Halo"
+	local hc: CFrame = ChestArena.Markers.HaloCenter
+	for index = 1, 12 do
+		local angle = (index / 12) * 2 * math.pi
+		local seg = part({
+			Name = `Halo{index}`,
+			Size = Vector3.new(2.7, 0.3, 0.3),
+			CFrame = hc * CFrame.Angles(0, 0, angle) * CFrame.new(0, 5, 0),
+			Material = Enum.Material.Neon,
+		}, halo)
+		table.insert(s.rarityParts, seg)
+	end
+	local haloCore = part({ Name = "HaloRoot", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = hc, Transparency = 1 }, halo)
+	halo.PrimaryPart = haloCore
+	halo.Parent = cave
+	-- Éclats flottants (2 groupes en phases opposées).
+	local floats: { Animated } = {}
+	for group = 1, 2 do
+		local model = Instance.new("Model")
+		model.Name = if group == 1 then "FloatA" else "FloatB"
+		for index = 1, 8 do
+			local angle = ((index + (group - 1) * 0.5) / 8) * 2 * math.pi
+			local radius = 15 + (index % 3) * 2
+			local p = part({
+				Name = `Shard{index}`,
+				Size = Vector3.new(0.5, 1.4, 0.5),
+				CFrame = CFrame.new(math.sin(angle) * radius, 6 + (index % 4) * 2, math.cos(angle) * radius)
+					* CFrame.Angles(math.rad(index * 23), math.rad(index * 41), math.rad(index * 17)),
+				Material = Enum.Material.Glass,
+				Color = ice.clearIce,
+				Transparency = 0.3,
+			}, model)
+			tracked(p, obs.clearIce, Enum.Material.Glass, 0.25)
+		end
+		local anchor = part(
+			{ Name = "FloatRoot", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1 },
+			model
+		)
+		model.PrimaryPart = anchor
+		model.Parent = cave
+		table.insert(floats, { target = model, rest = model:GetPivot() })
+	end
+	cave.Parent = root
+	return cave, { target = halo, rest = halo:GetPivot() }, floats
+end
+
+-- Lumières de la greybox (repères de la fiche ; couleurs du look glace, posées ensuite par SetLook).
+local function buildGreyboxLights(
+	cave: Model,
+	markers: { [string]: CFrame },
+	s: { looks: { LookEntry }, rarityLights: { Light }, ambientLights: { Light } }
+)
+	local ice: LookColors = ChestArena.Looks.Ice
+	local obs: LookColors = ChestArena.Looks.Obsidian
+	local chest = markers.ChestSpot.Position
+	local function holder(name: string, at: CFrame): BasePart
+		return part({ Name = name, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = at, Transparency = 1 }, cave)
+	end
+	local function spot(
+		name: string,
+		at: Vector3,
+		color: Color3,
+		obsColor: Color3,
+		brightness: number,
+		range: number,
+		angle: number,
+		shadows: boolean
+	)
+		local h = holder(name, CFrame.lookAt(at, chest))
+		local light = Instance.new("SpotLight")
+		light.Face = Enum.NormalId.Front
+		light.Color = color
+		light.Brightness = brightness
+		light.Range = range
+		light.Angle = angle
+		light.Shadows = shadows
+		light.Parent = h
+		table.insert(s.looks, lookEntry(light, { color = obsColor }))
+	end
+	local function point(
+		name: string,
+		at: Vector3,
+		color: Color3?,
+		obsColor: Color3?,
+		brightness: number,
+		range: number
+	): PointLight
+		local h = holder(name, CFrame.new(at))
+		local light = Instance.new("PointLight")
+		light.Brightness = brightness
+		light.Range = range
+		light.Shadows = false
+		if color then
+			light.Color = color
+		end
+		light.Parent = h
+		if color and obsColor then
+			table.insert(s.looks, lookEntry(light, { color = obsColor }))
+		end
+		return light
+	end
+	spot("KeyLight", Vector3.new(0, 17, -14), ice.key, obs.key, 3, 40, 55, true)
+	spot("RimLight_L", Vector3.new(-12, 12, 12), ice.rimL, obs.rimL, 4, 34, 45, false)
+	spot("RimLight_R", Vector3.new(12, 12, 12), ice.rimR, obs.rimR, 4, 34, 45, false)
+	table.insert(s.rarityLights, point("HaloLight", Vector3.new(0, 10.5, 13.5), nil, nil, 3, 24))
+	table.insert(s.rarityLights, point("PedestalLight", markers.PedestalLight.Position, nil, nil, 2, 14))
+	table.insert(s.ambientLights, point("FillLight", Vector3.new(0, 2.5, -12), ice.fill, obs.fill, 0.8, 28))
+	for index, at in
+		{
+			Vector3.new(-13.95, 5.5, 12.09),
+			Vector3.new(13.95, 5.5, 12.09),
+			Vector3.new(-18.6, 5.5, -3.72),
+			Vector3.new(18.6, 5.5, -3.72),
+		}
+	do
+		table.insert(s.ambientLights, point(`CrystalLight_{index}`, at, ice.crystal, obs.crystal, 1.2, 16))
+	end
+end
+
+-- ===== Grotte de l'Art =====
+
+local function adoptArtCave(
+	cave: Model,
+	s: {
+		looks: { LookEntry },
+		rarityParts: { BasePart },
+		rarityLights: { Light },
+		ambientLights: { Light },
+	}
+): (Animated?, { Animated })
+	for _, d in cave:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			if attr(d, "MET_RarityColor") == true then
+				table.insert(s.rarityParts, d)
+			end
+			local obsidian = obsidianOf(d)
+			if obsidian then
+				table.insert(s.looks, lookEntry(d, obsidian))
+			end
+		elseif d:IsA("Light") then
+			if attr(d, "MET_RarityColor") == true then
+				table.insert(s.rarityLights, d)
+			else
+				local obsColor = attr(d, "MET_ObsidianColor")
+				if typeof(obsColor) == "Color3" then
+					table.insert(s.looks, lookEntry(d, { color = obsColor }))
+				end
+				local parentName = if d.Parent then d.Parent.Name else ""
+				if string.sub(parentName, 1, 12) == "CrystalLight" or parentName == "FillLight" then
+					table.insert(s.ambientLights, d)
+				end
+			end
+		end
+	end
+	local haloInstance = cave:FindFirstChild("Halo", true)
+	local halo: Animated? = if haloInstance and haloInstance:IsA("PVInstance")
+		then { target = haloInstance, rest = haloInstance:GetPivot() }
+		else nil
+	local floats: { Animated } = {}
+	for _, name in { "FloatA", "FloatB" } do
+		local f = cave:FindFirstChild(name, true)
+		if f and f:IsA("PVInstance") then
+			table.insert(floats, { target = f, rest = f:GetPivot() })
+		end
+	end
+	return halo, floats
+end
+
+-- ===== Socles et objets =====
+
+local function greyboxPlinth(): Model
+	local model = Instance.new("Model")
+	model.Name = "MET_ChestArena_Plinth_Greybox"
+	local ice: LookColors = ChestArena.Looks.Ice
+	local body = cylinder("Body", CFrame.new(0, 0.5, 0), 2.6, 1.0, model)
+	body.Material = Enum.Material.Slate
+	body.Color = ice.pedStone
+	setObsidian(body, ChestArena.Looks.Obsidian.pedStone, "Basalt")
+	local top = cylinder("Top", CFrame.new(0, 1.12, 0), 2.4, 0.25, model)
+	top.Material = Enum.Material.Glass
+	top.Color = ice.pedIce
+	top.Transparency = 0.35
+	setObsidian(top, ChestArena.Looks.Obsidian.pedIce, "Glass", 0.3)
+	local glow = cylinder("Glow", CFrame.new(0, 0.98, 0), 2.8, 0.08, model)
+	glow.Material = Enum.Material.Neon
+	glow:SetAttribute("MET_RarityColor", true)
+	local base =
+		part({ Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1 }, model)
+	local spot = Instance.new("Attachment")
+	spot.Name = "ItemSpot"
+	spot.Position = Vector3.new(0, ChestArena.PlinthHeight, 0)
+	spot.Parent = base
+	model.PrimaryPart = base
+	return model
+end
+
+local function makeDisplay(template: Model, index: number, parent: Instance, looks: { LookEntry }): ItemDisplay
+	local plinth = template:Clone()
+	plinth.Name = `Slot_{string.format("%02d", index)}`
+	local pivot = plinth:GetPivot()
+	local glow: { BasePart } = {}
+	local spot = Vector3.new(0, ChestArena.PlinthHeight, 0)
+	for _, d in plinth:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			if d:GetAttribute("MET_RarityColor") == true then
+				table.insert(glow, d)
+			end
+			local obsidian = obsidianOf(d)
+			if obsidian then
+				table.insert(looks, lookEntry(d, obsidian))
+			end
+		elseif d:IsA("Attachment") and d.Name == "ItemSpot" then
+			spot = pivot:PointToObjectSpace(d.WorldPosition)
+		end
+	end
+	local gem = part({
+		Name = "ItemGem",
+		Size = Vector3.new(0.7, 0.7, 0.7),
+		CFrame = pivot * CFrame.new(spot + Vector3.new(0, 0.5, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		Material = Enum.Material.Neon,
+		Transparency = 0.15,
+	}, plinth)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "ItemCard"
+	billboard.Size = UDim2.fromScale(ChestArena.ItemSize, ChestArena.ItemSize)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, ChestArena.ItemHover, 0)
+	billboard.LightInfluence = 0
+	billboard.AlwaysOnTop = false
+	billboard.MaxDistance = 200
+	billboard.Adornee = gem
+	billboard.Enabled = false
+	local image = Instance.new("ImageLabel")
+	image.Name = "Image"
+	image.BackgroundTransparency = 1
+	image.Size = UDim2.fromScale(1, 1)
+	image.ScaleType = Enum.ScaleType.Fit
+	image.Visible = false
+	image.Parent = billboard
+	local icon = Icons.Make(billboard, "Gift", { Name = "IconHolder" })
+	billboard.Parent = gem
+	plinth.Parent = parent
+	return { plinth = plinth, glow = glow, gem = gem, billboard = billboard, image = image, icon = icon, spot = spot }
+end
+
+-- ===== Coffres =====
+
+local function greyboxChest(rarity: string): Model
+	local model = Instance.new("Model")
+	model.Name = rarity
+	local body = ChestArena.ChestBody[rarity] or ChestArena.ChestBody.Common
+	local trimColor = if rarity == "Legendary" or rarity == "Divine" then Color3.fromHex("EFD488") else METAL
+	local base = part({
+		Name = "Base",
+		Size = Vector3.new(4.4, 2.2, 3.0),
+		CFrame = CFrame.new(0, 1.1, 0),
+		Material = if rarity == "Common" then Enum.Material.Wood else Enum.Material.SmoothPlastic,
+		Color = body,
+		Reflectance = if rarity == "Common" then 0 else 0.1,
+	}, model)
+	part({
+		Name = "Trim",
+		Size = Vector3.new(4.5, 0.3, 3.1),
+		CFrame = CFrame.new(0, 2.05, 0),
+		Material = Enum.Material.Metal,
+		Color = trimColor,
+	}, model)
+	part({
+		Name = "Lock",
+		Size = Vector3.new(0.6, 0.7, 0.2),
+		CFrame = CFrame.new(0, 1.7, -1.55),
+		Material = Enum.Material.Metal,
+		Color = trimColor,
+	}, model)
+	local glow = part({
+		Name = "Glow",
+		Size = Vector3.new(4.0, 0.08, 2.6),
+		CFrame = CFrame.new(0, 2.19, 0),
+		Material = Enum.Material.Neon,
+		Color = DARK_GLOW,
+	}, model)
+	glow:SetAttribute("MET_RarityColor", true)
+	local light = Instance.new("PointLight")
+	light.Name = "LidLight"
+	light.Brightness = 0
+	light.Range = 8 + 8 * math.clamp((ChestArena.Flash.peak[rarity] or 2) / 6, 0, 1)
+	light.Shadows = false
+	light.Parent = glow
+	glow:SetAttribute("MET_OpenBrightness", 1 + 3 * math.clamp(((ChestArena.Flash.peak[rarity] or 2) - 2) / 4, 0, 1))
+	local hinge = Instance.new("Attachment")
+	hinge.Name = "Hinge"
+	hinge.Position = Vector3.new(0, 1.1, 1.5) -- arrière, haut de la caisse (repère de Base, au centre de la caisse)
+	hinge.Parent = base
+	local lid = Instance.new("Model")
+	lid.Name = "Lid"
+	local shell = part({
+		Name = "LidShell",
+		Size = Vector3.new(4.4, 0.9, 3.0),
+		CFrame = CFrame.new(0, 2.65, 0),
+		Material = base.Material,
+		Color = body,
+	}, lid)
+	part({
+		Name = "LidTrim",
+		Size = Vector3.new(4.5, 0.25, 3.1),
+		CFrame = CFrame.new(0, 2.7, 0),
+		Material = Enum.Material.Metal,
+		Color = trimColor,
+	}, lid)
+	if ChestArena.Cycles[rarity] then
+		local aura = part({
+			Name = "LidAura",
+			Size = Vector3.new(1.2, 0.5, 1.2),
+			CFrame = CFrame.new(0, 3.3, -0.4) * CFrame.Angles(0, math.rad(45), 0),
+			Material = Enum.Material.Neon,
+			Color = ChestArena.RarityGlow[rarity],
+		}, lid)
+		aura:SetAttribute("MET_ColorCycle", rarity)
+	end
+	lid.PrimaryPart = shell
+	lid.WorldPivot = CFrame.new(0, 2.2, 1.5) -- sur la charnière
+	lid.Parent = model
+	model.PrimaryPart = base
+	model.WorldPivot = CFrame.new() -- pivot au sol, au centre, face avant vers -Z
+	return model
+end
+
+local function rig(model: Model): ChestRig
+	local pivot = model:GetPivot()
+	local hinge: Attachment? = nil
+	local glow: { BasePart } = {}
+	local cycles: { BasePart } = {}
+	local lidLight: PointLight? = nil
+	local burst = Vector3.new(0, 2.6, 0)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			local isGlow = d.Name == "Glow" or string.sub(d.Name, -5) == "_Glow"
+			if isGlow then
+				table.insert(glow, d)
+			end
+			if d:GetAttribute("MET_ColorCycle") ~= nil then
+				table.insert(cycles, d)
+			end
+		elseif d:IsA("Attachment") then
+			if d.Name == "Hinge" or (hinge == nil and d.Name == "LidHinge") then
+				hinge = d
+			elseif d.Name == "Burst" or d.Name == "GlowCenter" then
+				burst = pivot:PointToObjectSpace(d.WorldPosition)
+			end
+		elseif d:IsA("PointLight") and d.Name == "LidLight" then
+			lidLight = d
+		end
+	end
+	local lidInstance = model:FindFirstChild("Lid")
+	local lid: Model? = if lidInstance and lidInstance:IsA("Model") then lidInstance else nil
+	local hingeWorld = if hinge then hinge.WorldCFrame else (if lid then lid:GetPivot() else pivot)
+	local hingeLocal = pivot:ToObjectSpace(CFrame.new(hingeWorld.Position) * pivot.Rotation)
+	local lidRestLocal = if lid then (pivot * hingeLocal):ToObjectSpace(lid:GetPivot()) else CFrame.new()
+	local openBrightness = 2
+	local source: Instance? = if lidLight then lidLight.Parent else nil
+	local value = (if lidLight then lidLight:GetAttribute("MET_OpenBrightness") else nil)
+		or (if source then source:GetAttribute("MET_OpenBrightness") else nil)
+	if typeof(value) == "number" then
+		openBrightness = value
+	end
+	-- Lueur éteinte au repos (la couleur n'apparaît qu'à l'ouverture, Art Bible §47.1).
+	for _, g in glow do
+		g.Color = DARK_GLOW
+	end
+	if lidLight then
+		lidLight.Brightness = 0
+	end
+	return {
+		model = model,
+		lid = lid,
+		hingeLocal = hingeLocal,
+		lidRestLocal = lidRestLocal,
+		glow = glow,
+		lidLight = lidLight,
+		openBrightness = openBrightness,
+		cycles = cycles,
+		burst = burst,
+	}
+end
+
+-- ===== Construction =====
+
+local function emitter(parent: Instance, name: string): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = SPARKLE
+	e.Rate = 0
+	e.Enabled = true
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Lifetime = NumberRange.new(0.6, 1.2)
+	e.Speed = NumberRange.new(8, 14)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 3
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Parent = parent
+	return e
+end
+
+local function build(): Scene
+	local root = Instance.new("Model")
+	root.Name = "MET_ChestArena"
+	local origin: CFrame = ChestArena.HiddenOrigin
+	local s = {
+		looks = {} :: { LookEntry },
+		rarityParts = {} :: { BasePart },
+		rarityLights = {} :: { Light },
+		ambientLights = {} :: { Light },
+	}
+	local folder = assets()
+	local caveTemplate = if folder then folder:FindFirstChild(ChestArena.Assets.Cave) else nil
+	local greybox = caveTemplate == nil or not caveTemplate:IsA("Model")
+	local cave: Model
+	local halo: Animated? = nil
+	local floats: { Animated } = {}
+	local localMarkers: { [string]: CFrame }
+	if not greybox then
+		cave = (caveTemplate :: Model):Clone()
+		cave:PivotTo(CFrame.new())
+		localMarkers = readMarkers(cave, CFrame.new())
+		cave.Parent = root
+		halo, floats = adoptArtCave(cave, s)
+	else
+		local h: Animated
+		cave, h, floats = buildGreyboxCave(root, s)
+		halo = h
+		localMarkers = readMarkers(nil, CFrame.new())
+		buildGreyboxLights(cave, localMarkers, s)
+	end
+	local fovs = {
+		Start = fov(if greybox then nil else cave, "CameraStartFov", ChestArena.Fov.Start),
+		Chest = fov(if greybox then nil else cave, "CameraChestFov", ChestArena.Fov.Chest),
+		Zoom = fov(if greybox then nil else cave, "CameraZoomFov", ChestArena.Fov.Zoom),
+	}
+	-- Socles et objets (N clones du même socle).
+	local plinthTemplate = if folder then folder:FindFirstChild(ChestArena.Assets.Plinth) else nil
+	local template: Model = if plinthTemplate and plinthTemplate:IsA("Model")
+		then plinthTemplate:Clone()
+		else greyboxPlinth()
+	template:PivotTo(CFrame.new())
+	local wheel = Instance.new("Folder")
+	wheel.Name = "Wheel"
+	wheel.Parent = root
+	local slots: { ItemDisplay } = {}
+	for index = 1, ChestArena.SlotCount do
+		table.insert(slots, makeDisplay(template, index, wheel, s.looks))
+	end
+	template:Destroy()
+	-- Effets : Part invisible déplacée sur l'objet gagné (émetteur, éclair, lumière de l'objet), rayons réutilisés.
+	local fx = Instance.new("Folder")
+	fx.Name = "Fx"
+	fx.Parent = root
+	local fxPart = part({ Name = "FxCenter", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1 }, fx)
+	local burstEmitter = emitter(fxPart, "Burst")
+	local flash = Instance.new("PointLight")
+	flash.Name = "Flash"
+	flash.Brightness = 0
+	flash.Range = 30
+	flash.Shadows = false
+	flash.Parent = fxPart
+	local winnerLight = Instance.new("PointLight")
+	winnerLight.Name = "WinnerLight"
+	winnerLight.Brightness = 0
+	winnerLight.Range = 10
+	winnerLight.Shadows = false
+	winnerLight.Parent = fxPart
+	local chestFx = part({ Name = "ChestFx", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1 }, fx)
+	local chestAttachment = Instance.new("Attachment")
+	chestAttachment.Name = "LidSpark"
+	chestAttachment.Parent = chestFx
+	local chestEmitter = emitter(chestAttachment, "LidSpark")
+	chestEmitter.Speed = NumberRange.new(4, 9)
+	chestEmitter.SpreadAngle = Vector2.new(35, 35)
+	chestEmitter.EmissionDirection = Enum.NormalId.Top
+	local rays: { BasePart } = {}
+	for index = 1, ChestArena.MaxRays do
+		table.insert(
+			rays,
+			part({
+				Name = `Ray{index}`,
+				Size = Vector3.new(0.22, 0.22, 1),
+				Material = Enum.Material.Neon,
+				Transparency = 1,
+			}, fx)
+		)
+	end
+	-- Poussière de givre (2 émetteurs, débit faible).
+	local dust: { ParticleEmitter } = {}
+	for _, name in { "DustEmitter_1", "DustEmitter_2" } do
+		local at = localMarkers[name] or CFrame.new()
+		local holder = part({ Name = name, Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = at }, fx)
+		local e = emitter(holder, "Frost")
+		e.Speed = NumberRange.new(0.2, 0.4)
+		e.Lifetime = NumberRange.new(4, 6)
+		e.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.5, 0.25),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.LightEmission = 0.6
+		e.Drag = 0
+		e.Acceleration = Vector3.new(0, -0.2, 0)
+		e.Enabled = false
+		e.Rate = ChestArena.Particles.dustRate
+		table.insert(dust, e)
+	end
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "MET_ChestArenaGrade"
+	grade.Contrast = 0.08
+	grade.Saturation = 0.1
+	grade.Enabled = true
+	-- Placement : tout le modèle passe à HiddenOrigin (repères recalculés dans le monde).
+	root.WorldPivot = CFrame.new() -- tout a été construit autour de l'origine : pivot explicite (aucune boîte englobante)
+	root:PivotTo(origin)
+	if halo then
+		halo.rest = halo.target:GetPivot()
+	end
+	for _, f in floats do
+		f.rest = f.target:GetPivot()
+	end
+	local markers: { [string]: CFrame } = {}
+	for name, value in localMarkers do
+		markers[name] = origin * value
+	end
+	local chestHome = origin * CFrame.new(0, -60, 0)
+	return {
+		root = root,
+		greybox = greybox,
+		origin = origin,
+		markers = markers,
+		fov = fovs,
+		slots = slots,
+		chests = {},
+		chestHome = chestHome,
+		rarityParts = s.rarityParts,
+		rarityLights = s.rarityLights,
+		looks = s.looks,
+		ambientLights = s.ambientLights,
+		halo = halo,
+		floats = floats,
+		rays = rays,
+		fxPart = fxPart,
+		burstEmitter = burstEmitter,
+		chestEmitter = chestEmitter,
+		chestEmitterAttachment = chestAttachment,
+		dust = dust,
+		flash = flash,
+		winnerLight = winnerLight,
+		grade = grade,
+		look = "Ice",
+	}
+end
+
+-- ===== API =====
+
+-- L'arène (construite à la première demande). Erreur rattrapée par l'appelant.
+function ArenaScene.Get(): Scene
+	local current = scene
+	if current and current.root ~= nil then
+		return current
+	end
+	local created = build()
+	scene = created
+	return created
+end
+
+function ArenaScene.IsBuilt(): boolean
+	return scene ~= nil
+end
+
+-- Coffre d'une rareté (cloné une fois depuis le kit de l'Art, sinon greybox), rangé hors champ.
+function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
+	local existing = s.chests[rarity]
+	if existing then
+		return existing
+	end
+	local folder = assets()
+	local kit = if folder then folder:FindFirstChild(ChestArena.Assets.Chests) else nil
+	local template = if kit then kit:FindFirstChild(rarity) else nil
+	local model: Model = if template and template:IsA("Model") then template:Clone() else greyboxChest(rarity)
+	model.Name = `Chest_{rarity}`
+	model:PivotTo(CFrame.new())
+	local r = rig(model)
+	model:PivotTo(s.chestHome)
+	model.Parent = s.root
+	s.chests[rarity] = r
+	return r
+end
+
+-- Lueur du coffre : éteinte (level 0) ou allumée de la couleur donnée (level 0..1 de MET_OpenBrightness).
+function ArenaScene.LightChest(r: ChestRig, color: Color3?, level: number)
+	local on = color ~= nil and level > 0
+	for _, g in r.glow do
+		g.Color = if on then color :: Color3 else DARK_GLOW
+	end
+	local light = r.lidLight
+	if light then
+		light.Brightness = if on then r.openBrightness * math.clamp(level, 0, 1) else 0
+		if on then
+			light.Color = color :: Color3
+		end
+	end
+end
+
+function ArenaScene.SetLook(s: Scene, look: ArenaLook)
+	for _, entry in s.looks do
+		applyState(entry.target, if look == "Obsidian" then entry.obsidian else entry.ice)
+	end
+	local colors: LookColors = if look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice
+	s.grade.TintColor = colors.grade
+	for _, e in s.dust do
+		e.Color = ColorSequence.new(colors.dust)
+	end
+	s.look = look
+end
+
+function ArenaScene.SetRarityColor(s: Scene, color: Color3)
+	for _, p in s.rarityParts do
+		p.Color = color
+	end
+	for _, light in s.rarityLights do
+		light.Color = color
+	end
+end
+
+-- Objet d'une place : image, sinon icône (clé de UI/Icons, puis catégorie), lueur de sa rareté.
+function ArenaScene.SetItem(display: ItemDisplay, item: Types.ArenaItem, color: Color3)
+	for _, g in display.glow do
+		g.Color = color
+	end
+	display.gem.Color = color
+	local hasImage = typeof(item.image) == "string" and item.image ~= ""
+	display.image.Visible = hasImage
+	display.icon.Visible = not hasImage
+	if hasImage then
+		display.image.Image = item.image :: string
+	else
+		local key = if Icons.Has(item.icon) then item.icon elseif Icons.Has(item.category) then item.category else "Gift"
+		Icons.Set(display.icon, key)
+	end
+end
+
+function ArenaScene.SetLowQuality(s: Scene, low: boolean)
+	for _, light in s.ambientLights do
+		light.Enabled = not low
+	end
+end
+
+-- Affiche l'arène (Workspace) et son étalonnage (sous la caméra), ou la range (Parent = nil, rien n'est détruit).
+function ArenaScene.Show(s: Scene, camera: Camera?)
+	s.root.Parent = Workspace
+	s.grade.Parent = camera
+end
+
+function ArenaScene.Hide(s: Scene)
+	for _, e in s.dust do
+		e.Enabled = false
+		e:Clear()
+	end
+	s.burstEmitter:Clear()
+	s.chestEmitter:Clear()
+	s.flash.Brightness = 0
+	s.winnerLight.Brightness = 0
+	for _, ray in s.rays do
+		ray.Transparency = 1
+	end
+	for _, r in s.chests do
+		r.model:PivotTo(s.chestHome)
+	end
+	s.grade.Parent = nil
+	s.root.Parent = nil
+end
+
+return ArenaScene
