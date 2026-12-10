@@ -189,6 +189,16 @@ end
 
 -- ===== Quota de boutique par joueur (relecture QA AN-03) =====
 
+-- m6 (audit QA du 2026-12-10) : une intention ShopFunnel du client est-elle acceptée ? `gateOpen` : réponse de la porte
+-- branchée par la boutique Robux (TelemetryService.SetShopGate) ; nil = aucune porte (boutique non branchée). Sans
+-- porte : Studio seulement (MET_Debug AnalyticsShop ; Studio n'envoie rien à Roblox). Porte fermée : refusée.
+function AnalyticsRules.ShopIntentOpen(gateOpen: boolean?, isStudio: boolean): boolean
+	if gateOpen == nil then
+		return isStudio == true
+	end
+	return gateOpen == true
+end
+
 function AnalyticsRules.NewShopQuota(now: number): ShopQuota
 	return { windowAt = now, used = 0, lastOpenAt = nil }
 end

@@ -483,4 +483,12 @@ return function(test: TestKit.TestFn)
 		Equal(SpendRules.RadioDue(false, "2"), false)
 		Equal(SpendRules.Permanent(true), 1.1)
 	end)
+
+	test("m6 (2026-12-10) : ShopFunnel ignoré tant que la boutique Robux n'est pas ouverte", function()
+		Equal(AnalyticsRules.ShopIntentOpen(nil, false), false, "aucune porte, jeu publié : refusé")
+		True(AnalyticsRules.ShopIntentOpen(nil, true), "aucune porte, Studio : accepté (MET_Debug)")
+		Equal(AnalyticsRules.ShopIntentOpen(false, false), false, "porte fermée")
+		Equal(AnalyticsRules.ShopIntentOpen(false, true), false, "porte fermée, même en Studio")
+		True(AnalyticsRules.ShopIntentOpen(true, false), "boutique ouverte")
+	end)
 end

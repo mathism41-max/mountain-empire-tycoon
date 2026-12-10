@@ -22,6 +22,7 @@ export type Validator = (...unknown) -> boolean
 
 local FOLDER_NAME = "Remotes"
 local CLIENT_WAIT_TIMEOUT = 10
+local REJECTION_SUMMARY_SECONDS = 600
 
 local IS_SERVER = RunService:IsServer()
 
@@ -141,6 +142,39 @@ function Net.CreateRemotes()
 	Players.PlayerRemoving:Connect(function(player)
 		for _, limiter in limiters do
 			limiter:Clear(player)
+		end
+	end)
+
+	-- m7 (audit QA du 2026-12-10) : bilan agrégé des rejets, UNE ligne par serveur toutes les
+	-- REJECTION_SUMMARY_SECONDS, seulement s'il y a eu de nouveaux rejets (les 8 clés les plus fréquentes). Visible dans
+	-- la console serveur du jeu publié : abus repérables après le lancement sans inonder la sortie.
+	task.spawn(function()
+		local seen: { [string]: number } = {}
+		while true do
+			task.wait(REJECTION_SUMMARY_SECONDS)
+			local fresh: { { key: string, delta: number } } = {}
+			local total = 0
+			for key, value in rejections do
+				local delta = value - (seen[key] or 0)
+				seen[key] = value
+				if delta > 0 then
+					total += delta
+					table.insert(fresh, { key = key, delta = delta })
+				end
+			end
+			if total > 0 then
+				table.sort(fresh, function(a, b)
+					return a.delta > b.delta or (a.delta == b.delta and a.key < b.key)
+				end)
+				local parts: { string } = {}
+				for index = 1, math.min(#fresh, 8) do
+					table.insert(parts, `{fresh[index].key} {fresh[index].delta}`)
+				end
+				warn(
+					`[Net] Rejets des {REJECTION_SUMMARY_SECONDS // 60} dernières min : {total} `
+						.. `({#Players:GetPlayers()} joueurs) : {table.concat(parts, ", ")}`
+				)
+			end
 		end
 	end)
 end

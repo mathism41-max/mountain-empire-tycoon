@@ -297,7 +297,8 @@ local REMOTES: Catalog = {
 		description = "Client -> serveur : quitter la dameuse",
 	},
 	-- 2026-12-08 : mini menu admin du créateur (AdminService : UserId vérifié par le serveur ; autres joueurs ignorés).
-	-- (command: "Speed" | "Night" | "Party") : vitesse x2 à pied, passer à la nuit / au jour, +1 Fête en réserve.
+	-- (command: "Speed" | "Night" | "Party" | "Mission", Utilities/AdminRules) : vitesse x2 à pied, passer à la nuit / au
+	-- jour, Fête tout de suite, mission ouverte validée. "Party" et "Mission" : Studio et places de test seulement (m5).
 	AdminCommand = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
