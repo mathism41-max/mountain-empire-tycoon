@@ -34,6 +34,7 @@ local EXPECTED_SPECS = {
 	"Collision.spec",
 	"ChestOpening.spec", -- 2026-12-09 : ouverture des coffres (DEC-097 point 23, ui-ux) : lumière, bandes, résumé, garantie
 	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
+	"ChestOddsUi.spec", -- 2026-12-10 : fenêtre « Détails » des coffres (DEC-118 : chances par objet, garantie, chocolat, restreint), textes ×2 et VIP
 	"ChestOpen.spec", -- 2026-12-09 : ouverture de 1 à 10 coffres gagnés (réserve, plafond des éclats, sac, historique, ChestOpenKind)
 	"CollectionSave.spec", -- 2026-12-09 : format compact de la collection v6 (bits, migration, décodage défensif)
 	"CollectionV6.spec", -- 2026-12-09 : catalogue v7 (115 + 4 + 3 objets, 18 catégories), capacités, album à 24 pages, impacts, potions
