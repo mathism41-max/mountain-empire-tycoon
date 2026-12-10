@@ -3,7 +3,7 @@
 -- Aucune Instance, aucun service : testé par tests/unit/EarlyMoments.spec. Valeurs : Config/EarlyMoments.
 --
 -- Drapeau sauvegardé : onboarding.moments (clé disque `mo`, Utilities/RefonteSave ; absent = 0) : bit 1 = coffre donné,
--- bit 2 = navette arrivée. Un bit n'est posé qu'APRÈS le succès du moment (coffre en réserve, groupe accepté) : un
+-- bit 2 = navette arrivée. Un bit n'est posé qu'APRÈS le succès du moment (coffre de bienvenue ouvert, DEC-130 §2 ; groupe accepté) : un
 -- joueur qui part avant le reçoit à sa reconnexion ; un moment réussi n'est jamais rejoué.
 --
 -- Moment dû (Due), dans l'ordre :

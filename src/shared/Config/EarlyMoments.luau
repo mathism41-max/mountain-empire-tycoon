@@ -1,11 +1,18 @@
 --!strict
--- EarlyMoments : valeurs des deux moments uniques qui comblent le creux d'achats entre ~13 et ~17 min de jeu (plan U1) : coffre offert par Marcel (DEC-111 n° 8) et navette « waouh » (DEC-110 n° 6). Propriétaire : lead-luau-developer (valeurs : game-economy-designer).
+-- EarlyMoments : valeurs des deux moments uniques des 30 premières minutes (plan U1) : coffre de bienvenue offert par Marcel vers 10 min (DEC-111 n° 8, DEC-130 §2) et navette « waouh » (DEC-110 n° 6). Propriétaire : lead-luau-developer (valeurs : game-economy-designer).
 --
 -- Choix du Studio quand les décisions ne précisent rien (les plus simples et réversibles, notés dans le rapport) :
 -- - temps = temps de jeu CUMULÉ du profil (PlayerDataService.GetPlayTime), pas l'heure de la session ;
--- - coffre : le coffre de base existant (« Pine », gagné, rien de payant, D11), mis dans la réserve du joueur ; il
---   l'ouvre avec l'ouverture existante (menu des coffres). Coffres éteints (Features.Chests) : le coffre attend, rien
---   n'est marqué donné ; il arrive dès que les coffres s'allument (ou à la reconnexion) ;
+-- - coffre (DEC-130 §2, 2026-12-10, remplace le coffre en pin à 18 min) : « Coffre de bienvenue » = le coffre de glace
+--   Épique ou mieux du 1er cadeau du jour (plancher "Epic" : EconomyShop.IceChestEpicOdds), ouvert TOUT DE SUITE par
+--   le même chemin serveur (ChestService.OpenIce : sans pitié, sans objet secret, rien de payant, D11) ; la scène
+--   d'ouverture attend que le joueur soit libre (UI/ChestOpening). Coffres éteints (Features.Chests) : le coffre
+--   attend, rien n'est marqué donné ; il arrive dès que les coffres s'allument (ou à la reconnexion). Un profil qui a
+--   déjà reçu l'ancien coffre en pin (bit 1 de onboarding.moments) ne reçoit rien de plus ;
+-- - heure du coffre : 10:00 de jeu, début du creux d'épargne avant le carnet (PROFILS_JOUEURS_30MIN §6.2 : réparation
+--   vers 8:14, ~35 achats à 10:00, carnet vers 13:25) ; en pratique max(10:00, « L'héritage » + 60 s). 10:00 plutôt
+--   que 9:00 : laisse ~1 min 45 après la cinématique et éloigne la scène de celle du 1er cadeau du jour (même coffre de
+--   glace, prêt à la fin de l'accueil, vers 8:20 au plus tôt) ; 11 min avant la navette (écart MinGapSeconds tenu) ;
 -- - navette : une seule, 20 clients RÉELS en plus (ils paient normalement, D11), au plus tôt à 21:00 de jeu, toujours
 --   après le carnet (2e guichet : PROFILS_JOUEURS_30MIN §4.3, Léa seule perdrait 5 clients) et à 3 min au moins du
 --   coffre ; au-delà de LatestSeconds sans navette (profils anciens), elle ne vient plus jamais (pas de « waouh » à
@@ -21,7 +28,7 @@ export type Config = {
 	MinGapSeconds: number, -- écart minimal entre les deux moments (temps de jeu)
 	Chest: {
 		AtSeconds: number, -- temps de jeu cumulé à partir duquel Marcel offre le coffre
-		Kind: string, -- genre de coffre gagné (Types/Chest.ChestKind) : le coffre de base
+		IceFloor: string, -- plancher du coffre de glace (ChestRules.IceWeights) : "Epic" = Épique ou mieux (DEC-130 §2)
 	},
 	Shuttle: {
 		AtSeconds: number, -- temps de jeu cumulé au plus tôt
@@ -38,8 +45,8 @@ local EarlyMoments: Config = {
 	CalmAfterHeritageSeconds = 60,
 	MinGapSeconds = 180,
 	Chest = table.freeze({
-		AtSeconds = 18 * 60,
-		Kind = "Pine",
+		AtSeconds = 10 * 60,
+		IceFloor = "Epic",
 	}),
 	Shuttle = table.freeze({
 		AtSeconds = 21 * 60,

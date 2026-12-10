@@ -1860,7 +1860,7 @@ Strings.Story = deepFreeze({
 			Summit = "Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
 			-- U1 (DEC-111 n° 8, Services/EarlyMomentService) : Marcel offre le 1er coffre vers 18 min de jeu (texte PROVISOIRE,
 			-- ui-ux et narration à relire).
-			MarcelChest = "Tiens, {player}, un coffre de la remise de Steve. Il est pour toi : ouvre-le dans tes coffres !",
+			MarcelChest = "Tiens, {player}, un coffre de glace de la remise de Steve. Il est pour toi : voyons ce qu'il cache !",
 		},
 		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
 		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).

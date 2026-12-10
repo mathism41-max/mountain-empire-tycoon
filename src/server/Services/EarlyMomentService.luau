@@ -1,15 +1,18 @@
 --!strict
--- EarlyMomentService : deux moments uniques des 30 premières minutes (plan U1, creux d'achats entre ~13 et ~17 min) : Marcel offre un coffre vers 18 min (DEC-111 n° 8), puis la navette débarque 20 clients d'un coup (DEC-110 n° 6). Propriétaire : lead-luau-developer.
+-- EarlyMomentService : deux moments uniques des 30 premières minutes (plan U1) : Marcel offre le coffre de bienvenue vers 10 min (DEC-111 n° 8, DEC-130 §2), puis la navette débarque 20 clients d'un coup (DEC-110 n° 6). Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - Décidé par le SERVEUR seulement : aucune Remote entrante. Règles pures : Utilities/EarlyMomentRules ; valeurs :
 --   Config/EarlyMoments ; contrôle toutes les EarlyMoments.CheckSeconds s.
 -- - Une seule fois par profil : bit posé dans onboarding.moments (clé disque `mo`) APRÈS le succès, dans le même pas
---   synchrone que l'effet (coffre en réserve / groupe accepté), puis MarkDirty. Un joueur qui part avant le moment le
+--   synchrone que l'effet (coffre ouvert / groupe accepté), puis MarkDirty. Un joueur qui part avant le moment le
 --   reçoit à sa reconnexion (temps de jeu cumulé) ; un joueur qui part pendant la navette ne bloque rien (le bit est
 --   déjà posé, les clients non servis disparaissent avec la simulation).
--- - Coffre : ChestService.GrantEarned (coffre de base gagné, aucun argent, D11 ; réserve pleine ou coffres éteints :
---   il attend, la navette n'est pas retenue). L'ouverture reste celle du menu des coffres.
+-- - Coffre (DEC-130 §2) : « Coffre de bienvenue » = coffre de glace Épique ou mieux, ouvert TOUT DE SUITE par
+--   ChestService.OpenIce(EarlyMoments.Chest.IceFloor), exactement le chemin du 1er cadeau du jour (tirage serveur, sans
+--   pitié, sans objet secret, aucun argent, D11 ; résultat écrit et ChestResult envoyé sans yield). OpenIce puis le bit
+--   dans le même pas synchrone : jamais deux coffres. Refus (coffres éteints, profil absent) : il attend, réessayé dans
+--   CHEST_RETRY_SECONDS, la navette n'est pas retenue. Profil qui a déjà le bit (ancien coffre en pin) : rien.
 -- - Navette : VisitorService.LaunchWowShuttle (clients RÉELS qui paient normalement, tout ou rien ; véhicule existant).
 -- - Jamais pendant la grande réparation ni sa cinématique (EarlyMomentRules.Calm), jamais dans les 20 premières
 --   secondes d'une session, 3 min de jeu au moins entre les deux moments. Les autres cinématiques : le client fait
@@ -90,16 +93,19 @@ local function markDone(player: Player, data: any, state: State, moment: EarlyMo
 end
 
 local function giveChest(player: Player, data: any, state: State, played: number)
-	local kind = EarlyMoments.Chest.Kind :: any
-	local added, _, err = ChestService.GrantEarned(player, kind, 1, 0)
-	if added < 1 then
+	local floor = EarlyMoments.Chest.IceFloor
+	-- Même chemin que le 1er cadeau du jour (DailyGiftService) : tirage, écriture et ChestResult sans yield.
+	local ok, err = ChestService.OpenIce(player, floor)
+	if not ok then
 		state.chestRetryAt = os.clock() + CHEST_RETRY_SECONDS
-		print(`[EarlyMoment] {player.UserId} : coffre de Marcel pas encore donné ({err or "refusé"}), nouvel essai`)
+		print(
+			`[EarlyMoment] {player.UserId} : coffre de bienvenue pas encore donné ({err or "refusé"}), nouvel essai`
+		)
 		return
 	end
 	markDone(player, data, state, "Chest", played)
-	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "MarcelChest", count = added })
-	print(`[EarlyMoment] {player.UserId} : coffre de Marcel donné ({kind}) à {math.floor(played)} s de jeu`)
+	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "MarcelChest", count = 1 })
+	print(`[EarlyMoment] {player.UserId} : coffre de bienvenue (glace, {floor}) à {math.floor(played)} s de jeu`)
 end
 
 local function launchShuttle(player: Player, data: any, state: State, played: number)
@@ -160,6 +166,7 @@ function EarlyMomentService.GetDebugState(player: Player): { [string]: any }?
 		lastMomentPlayed = state.lastMomentPlayed,
 		lastDue = state.lastDue,
 		chestAt = EarlyMoments.Chest.AtSeconds,
+		chestFloor = EarlyMoments.Chest.IceFloor,
 		shuttleAt = EarlyMoments.Shuttle.AtSeconds,
 	}
 end
