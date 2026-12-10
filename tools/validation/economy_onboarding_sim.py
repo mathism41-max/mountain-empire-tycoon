@@ -101,25 +101,35 @@ PROPOSAL = {
     # Poles 3e 46,50 -> 35 € (pylône) ; Cable 2e 67,40 -> 50 € (câble) ; Motor 3e 32 -> 75 € (gare).
     "line_steps": {},
     # Prix de plaque changés (centimes). Plaques 1 et 2 « Offert » (0 €, cadeau d'Émile, départ à 10 €). Une plaque
-    # Step écrit sa pastille dans sa ligne. Plaques payées par le joueur : 929,80 € comme aujourd'hui.
-    "pad_prices": {"OpenSlope": 0, "OpenTBar": 0, "Welcome1": 600, "Welcome2": 1200, "Welcome3": 2000,
-                   "Welcome4": 900, "TBar2": 700, "TBar3": 1000, "Welcome8": 2000, "Welcome9": 4000,
+    # Step écrit sa pastille dans sa ligne. Plaques payées : 929,80 € (v1.4 : 934,80 €, Welcome2 à 17 €).
+    # v1.4 (2026-12-10) : Welcome2 12 -> 17 € (Ads 2) compense le 4e client de l'ouverture (5 €, voir "opening").
+    "pad_prices": {"OpenSlope": 0, "OpenTBar": 0, "Welcome1": 600, "Welcome2": 1700,
+                   "Welcome3": 2000, "Welcome4": 900, "TBar2": 700, "TBar3": 1000, "Welcome8": 2000, "Welcome9": 4000,
                    "TBar7": 3500, "TBar8": 5000, "TBar6": 7500, "Garage": 4300, "GroomerRestart": 4300},
     # Voie Small (décor, cosmétique) : cachée jusqu'à la fin de la grande réparation (« décore ta station »).
     "requires": {sid: ["TBar6"] for sid in SMALL_IDS},
     # Primes d'objectifs (Economy.Objectives, total 580 € inchangé) : BuildRental 15 -> 5 €, BuildCafe 30 -> 40 €
     # (une prime vaut au moins 1 centime, Config).
     "primes": {"OpenSlope": 500, "OpenTBar": 1000, "RentalCabin": 500, "CafeCrepes": 4000},
-    "opening": [6, 14, 22],    # clients déjà en route à l'ouverture (équipés) : secondes de marche restantes
+    # Clients déjà en route à l'ouverture (équipés) : secondes de marche restantes (WelcomeRules.OpeningSkiers, code du
+    # Lead). v1.4 : 4e client à 38 s, il comble le creux de 0:42 à 1:07 (25 s -> 11 s + 14 s) ; payé par
+    # Welcome2 à 17 € (au lieu de 12 €), pour que Welcome3 reste à 1:10.
+    "opening": [6, 14, 22, 38],
     "manual_s": 2.5,           # 1 client toutes les 2,5 s à la main (24/min) ; Léa 15/min = 62,5 %
     "arrivals": dict(WELCOME_STEPS),
     "start_cents": 1000,       # plaques 1 et 2 « Offert » (cadeau d'Émile) : on démarre avec 10 € au lieu de 8,40 €
     "patience_after_onboarding": True,  # la patience de 60 s démarre à la fin de l'accueil (option 1), pas avec Léa
     # « 1re amélioration » (~2:45) : apparence v2 du guichet 25 € -> 10 € (v1.2) -> 20 € (v1.3 : absorbe les ~10 € de
-    # clients en plus entre Welcome3 et Welcome5, pour que la réparation et le carnet ne glissent pas d'une minute).
-    "look_cents": 2000,
-    "bursts": {},              # clients envoyés par un achat (option b du Lead, non retenue en v1.3 : ACCUEIL_10_MIN §13)
+    # clients en plus entre Welcome3 et Welcome5) -> 25 € (v1.4 : absorbe le client envoyé à l'achat de Welcome3).
+    "look_cents": 2500,
+    # Clients envoyés par un achat (équipés, secondes de marche ; code du Lead). v1.4 : 1 client à 8 s à l'achat de
+    # Welcome3 (variante réduite de l'option b du Lead) : la 1re attente après Welcome3 passe de 16 s à 8 + 6 s.
+    "bursts": {"Welcome3": [8]},
 }
+# v1.3 (Config du 2026-12-10 matin, commit 0005fa5) gardée pour la comparaison avant/après de la v1.4.
+V13 = {"opening": [6, 14, 22], "bursts": {}, "look_cents": 2000,
+       "pad_prices": {**PROPOSAL["pad_prices"], "Welcome2": 1200}}
+V12 = {**V13, **V12}
 # Référence AVANT (Config du 2026-12-09, avant DEC-108), figée : conditions des décors et prix de l'étude v4.
 BEFORE_REQUIRES = {"DecorFir": ["RentalCabin"], "DecorBench": ["TBar1"], "DecorBunting": ["Welcome3"],
                    "DecorLantern": ["Welcome4"], "DecorSled": ["TBar5"], "DecorFlagPole": ["CashRegister"],
@@ -486,6 +496,31 @@ def window_gaps(res):
     return [y - x for x, y in zip(ts, ts[1:])]
 
 
+def early_gaps(res, end=180):
+    """Attentes (s) entre deux récompenses (achat, client encaissé, prime), du 1er achat à `end`."""
+    a1 = next(t for t, pid, *_ in res["log"] if pid != "LookCounter")
+    ts = sorted(set(x for x in res["rewards"] if a1 <= x <= end))
+    return [y - x for x, y in zip(ts, ts[1:])]
+
+
+def code_opening_skiers():
+    """(WelcomeRules.OpeningSkiers, WelcomeRules.PadSkiers.Welcome3) lus par motif dans le code du Lead ; None si
+    absent. Forme attendue (ACCUEIL_10_MIN §14) :
+      WelcomeRules.OpeningSkiers = table.freeze({ 6, 14, 22, 38 })
+      WelcomeRules.PadSkiers = table.freeze({ Welcome3 = table.freeze({ 8 }) })"""
+    import re
+    path = os.path.join(HERE, "..", "..", "src", "shared", "Utilities", "WelcomeRules.luau")
+    try:
+        src = open(path, encoding="utf-8").read()
+    except OSError:
+        return None, None
+    m = re.search(r"WelcomeRules\.OpeningSkiers\s*=\s*table\.freeze\(\{([^}]*)\}\)", src)
+    opening = [int(x) for x in re.findall(r"\d+", m.group(1))] if m else None
+    b = re.search(r"WelcomeRules\.PadSkiers\s*=\s*table\.freeze\(\{\s*Welcome3\s*=\s*table\.freeze\(\{([^}]*)\}\)", src)
+    burst = [int(x) for x in re.findall(r"\d+", b.group(1))] if b else None
+    return opening, burst
+
+
 def config_counter_look():
     """Prix v2 (centimes) de l'apparence du guichet dans la Config (LOOK_TARGETS, appel de fonction lu par motif)."""
     import re
@@ -537,7 +572,8 @@ def main():
     before = build_scenario(cfg, pads, after=False)
     after = build_scenario(cfg, pads, after=True)
     v12 = build_scenario(cfg, pads, after=True, prop={**PROPOSAL, **V12})
-    rb, ra, r12 = simulate(before), simulate(after), simulate(v12)
+    v13 = build_scenario(cfg, pads, after=True, prop={**PROPOSAL, **V13})
+    rb, ra, r12, r13 = simulate(before), simulate(after), simulate(v12), simulate(v13)
     results = []
 
     def chk(label, cond, detail=""):
@@ -578,25 +614,56 @@ def main():
     avg = (ts[-1] - ts[0]) / max(1, len(ts) - 1)
     chk("0:12-3:00 : une petite récompense (achat ou « +€ » d'un client) toutes les 20 s en moyenne, jamais plus de 30 s",
         avg <= 20 and max(gaps) <= 30, f"moyenne {avg:.1f} s, plus long {max(gaps)} s")
+    # v1.4 (2026-12-10) : seuil de temps mort de 15 s sur toutes les 3 premières minutes (v1.3 : 25 s de 0:42 à 1:07).
+    g13 = early_gaps(r13)
+    chk("1er achat -> 3:00 : aucune attente > 15 s entre deux récompenses (achat, client encaissé, prime)",
+        max(gaps) <= 15, f"plus long {max(gaps)} s ; attentes > 12 s : {[g for g in gaps if g > 12]} "
+        f"(v1.3 : plus long {max(g13)} s, {[g for g in g13 if g > 12]})")
+    # Variantes de joueur (plus rapide, plus lent) : le 4e client arrive à heure fixe, le client de Welcome3 suit l'achat.
+    rob = []
+    saved = (PAD_S, COUNTER_WALK_S)
+    for ps, cw in ((3, 2), (5, 4), (6, 5)):
+        globals()["PAD_S"], globals()["COUNTER_WALK_S"] = ps, cw
+        rv, rv13 = simulate(build_scenario(cfg, pads, after=True)), simulate(v13)
+        rob.append((ps, cw, max(early_gaps(rv)), max(early_gaps(rv13)), rv["lost_counter"] + rv["lost_rental"]))
+    globals()["PAD_S"], globals()["COUNTER_WALK_S"] = saved
+    chk("variantes (plaque 3/5/6 s, marche 2/4/5 s) : aucune attente > 16 s avant 3:00, aucun client perdu",
+        all(g <= 16 and lost == 0 for _, _, g, _, lost in rob),
+        " ; ".join(f"{ps}/{cw} s : {g} s (v1.3 {g0} s)" for ps, cw, g, g0, _ in rob))
     lea = ra["events"].get("Léa")
-    chk("Léa entre 2:00 et 2:30", lea is not None and 120 <= lea <= 150,
-        f"{mmss(lea)} (avant : {mmss(rb['events'].get('Léa'))} ; v1.2 : {mmss(r12['events'].get('Léa'))})")
+    # v1.4 : 1:50 au lieu de 2:00. Le client envoyé à l'achat de Welcome3 apporte 5 € avant Léa (30 €, prix validé
+    # DEC-110, inchangé) : Léa arrive 13 s plus tôt (2:10 -> 1:57). Aucun achat entre Welcome3 et Léa pour compenser.
+    chk("Léa entre 1:50 et 2:30 (30 €)", lea is not None and 110 <= lea <= 150,
+        f"{mmss(lea)} (avant : {mmss(rb['events'].get('Léa'))} ; v1.2 : {mmss(r12['events'].get('Léa'))} ; "
+        f"v1.3 : {mmss(r13['events'].get('Léa'))})")
     # v1.3 (constat du Lead, 2026-12-10) : de Welcome3 à Léa, le joueur économise au guichet ; chaque attente entre deux
-    # récompenses (client encaissé ou achat) doit rester sous le seuil de temps mort de 15 s. Exception documentée : la
-    # 1re attente après Welcome3 (clients partis AVANT l'achat, 20 s de marche) est bornée à 16 s.
+    # récompenses (client encaissé ou achat) doit rester sous le seuil de temps mort de 15 s. v1.4 : l'exception de la
+    # 1re attente (16 s en v1.3) est supprimée grâce au client envoyé à l'achat de Welcome3.
     gw, gw12 = window_gaps(ra), window_gaps(r12)
     after_arr = BASE_ARRIVALS * math.prod(1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in (1, 2, 3))
     chk("après Welcome3 : un client toutes les 14 s au plus (arrivées ≥ 4,3/min)", 60 / after_arr <= 14,
         f"{after_arr:.2f}/min, un client toutes les {60 / after_arr:.1f} s (v1.2 : "
         f"{60 / (BASE_ARRIVALS * 1.33 ** 3):.1f} s)")
-    chk("de Welcome3 à Léa : aucune attente > 15 s (la 1re, clients déjà en marche, ≤ 16 s)",
-        bool(gw) and gw[0] <= 16 and all(g <= 15 for g in gw[1:]), f"{gw} s (v1.2 : {gw12} s)")
+    chk("de Welcome3 à Léa : aucune attente > 15 s", bool(gw) and all(g <= 15 for g in gw),
+        f"{gw} s (v1.3 : {window_gaps(r13)} s ; v1.2 : {gw12} s)")
     v5 = math.prod(1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in range(1, 6))
     chk("station identique à la v1.2 dès Welcome5 : 5 premiers panneaux = 1,33³ × 1,2592² à 0,01 % près",
         abs(v5 / (1.33 ** 3 * 1.2592 ** 2) - 1) <= 1e-4, f"{v5:.5f} contre {1.33 ** 3 * 1.2592 ** 2:.5f}")
     look_cfg = config_counter_look()
     chk("Config ↔ simulation : apparence v2 du guichet (LOOK_TARGETS Counter) = prix simulé",
         look_cfg == PROPOSAL["look_cents"], f"Config {look_cfg} centimes, simulation {PROPOSAL['look_cents']}")
+    # v1.4 : les clients de l'ouverture et celui de Welcome3 sont du code (Lead). Tant qu'ils ne sont pas posés, la
+    # ligne est affichée « EN ATTENTE » sans compter comme un échec ; une fois posés, elle devient un contrôle.
+    code_open, code_burst = code_opening_skiers()
+    if code_open == PROPOSAL["opening"] and code_burst == PROPOSAL["bursts"]["Welcome3"]:
+        chk("code ↔ simulation : WelcomeRules.OpeningSkiers et PadSkiers.Welcome3 = clients simulés", True,
+            f"{code_open} ; {code_burst}")
+    elif code_open == [6, 14, 22] and code_burst is None:
+        print(f" [EN ATTENTE du Lead] WelcomeRules.OpeningSkiers = {code_open} (simulation {PROPOSAL['opening']}) ; "
+              f"PadSkiers.Welcome3 absent (simulation {PROPOSAL['bursts']['Welcome3']}) : ACCUEIL_10_MIN §14")
+    else:   # posé à moitié ou avec d'autres valeurs : échec
+        chk("code ↔ simulation : WelcomeRules.OpeningSkiers et PadSkiers.Welcome3 = clients simulés", False,
+            f"code {code_open} ; {code_burst} ; simulation {PROPOSAL['opening']} ; {PROPOSAL['bursts']['Welcome3']}")
     ms = PROPOSAL["manual_s"]
     chk("Léa à 60-70 % de la cadence du joueur à la main", 0.60 <= LEA_PER_MIN / (60 / ms) <= 0.70,
         f"{LEA_PER_MIN} / {60 / ms:.0f} par min = {LEA_PER_MIN / (60 / ms):.1%} ; joueur au guichet : "
@@ -607,7 +674,13 @@ def main():
     # v1.3 (2026-12-10) : seuil 6:30 -> 6:10. Des clients plus serrés entre Welcome3 et Welcome5 avancent la réparation
     # d'environ 20 s (6:34 -> 6:15, apparition à 28 studs comprise) malgré le guichet à 20 € ; la gare reste avant 8:00.
     chk("grande réparation vers 6-9 min : 1re plaque après 6:10, 3e avant 9:00", len(rep) == 3 and rep[0] >= 370
-        and rep[-1] <= 540, f"{mmss(rep)} (v1.2 : {mmss(r12['events'].get('grande réparation 1/3, 2/3, 3/3'))})")
+        and rep[-1] <= 540, f"{mmss(rep)} (v1.2 : {mmss(r12['events'].get('grande réparation 1/3, 2/3, 3/3'))} ; "
+        f"v1.3 : {mmss(r13['events'].get('grande réparation 1/3, 2/3, 3/3'))})")
+    rep13 = r13["events"].get("grande réparation 1/3, 2/3, 3/3") or []
+    chk("v1.4 : réparation et carnet à ±5 s de la v1.3 (les 10 € des 2 clients ajoutés sont repris)",
+        len(rep13) == 3 and all(abs(a - b) <= 5 for a, b in zip(rep, rep13)) and ra["carnet"] is not None
+        and r13["carnet"] is not None and abs(ra["carnet"] - r13["carnet"]) <= 5,
+        f"réparation {mmss(rep)} contre {mmss(rep13)} ; carnet {mmss(ra['carnet'])} contre {mmss(r13['carnet'])}")
     pre = after["work"][:after["work"].index(REPAIR[-1]) + 1]
     bad = [pid for pid in pre if pid not in TEACHING]
     chk("avant la fin de la réparation, la voie Work n'a que des plaques qui apprennent une base", not bad, ", ".join(bad))
@@ -640,8 +713,9 @@ def main():
     tot_a = sum(p["price"] for p in after["by_id"].values())
     tot_b = sum(p["price"] for p in before["by_id"].values())
     offered = [i for i in ("OpenSlope", "OpenTBar") if after["by_id"][i]["price"] == 0]
-    chk("plaques payées par le joueur inchangées (929,80 €) ; plaques 1 et 2 offertes, départ 10 € au lieu de 180 €",
-        tot_a == 92980 and tot_b == 110140 and offered == ["OpenSlope", "OpenTBar"],
+    # v1.4 : 929,80 € -> 934,80 € (Welcome2 12 -> 17 €, payée par le 4e client de l'ouverture).
+    chk("plaques payées par le joueur = 934,80 € (929,80 € + 5 € sur Welcome2) ; plaques 1 et 2 offertes, départ 10 €",
+        tot_a == 93480 and tot_b == 110140 and offered == ["OpenSlope", "OpenTBar"],
         f"{eur(tot_a)} ; coût des plaques offertes : {eur(PROPOSAL['start_cents'] - (START_CENTS - 17160))} de plus en poche")
     lines_ok = all(v == sorted(v) for v in after["lines"].values())
     chk("lignes d'amélioration toujours croissantes (Ads, Poles, Cable, Motor)", lines_ok)
