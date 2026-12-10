@@ -62,6 +62,11 @@ local function onCommand(player: Player, command: unknown)
 	elseif command == "Mission" then
 		print(`[Admin] {player.UserId} : mission validée {tostring(StoryService.CompleteOpenForAdmin(player))}`)
 	elseif command == "Night" then
+		-- 2026-12-10 : la nuit vaut pour tout le serveur ; refusée dès qu'un autre joueur est là.
+		if #Players:GetPlayers() > 1 then
+			print(`[Admin] {player.UserId} : Nuit refusée (autres joueurs sur le serveur)`)
+			return
+		end
 		local state = DayCycleService.SkipPhaseForAdmin()
 		print(`[Admin] {player.UserId} : passage à la phase {state.phase}`)
 	end

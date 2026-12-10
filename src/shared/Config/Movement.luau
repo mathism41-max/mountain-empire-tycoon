@@ -149,7 +149,7 @@ local Movement: MovementConfig = table.freeze({
 		WindowSeconds = 0.5,
 		Tolerance = 1.35,
 		SlackStuds = 4,
-		Strikes = 3,
+		Strikes = 6, -- 2026-12-10 : 3 -> 6 (3 s d'excès de suite), tolérance pour une vraie latence (soirée à plusieurs)
 		TeleportStuds = 120,
 	}),
 })
