@@ -95,6 +95,8 @@
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
 --   Collection v6 (B8 à B10, DEC-097 point 30) : ChestsOn, BagOn, RenownOn, Collection, GiveChests, GiveItem, Shards,
 --   ChestPity, ChestRig, ChestOpen, Serials, SerialsOffline, SerialRetry : voir Services/CollectionDebug.
+--   Classements (lot G6) : LeaderboardsOn, Leaderboards, LeaderboardsWrite, LeaderboardsRead : voir
+--   Services/LeaderboardService (Studio + store _DEV ou mémoire).
 --   Modèles de station (DEC-098) : ModelsOn, Models, ModelAdopt, DecorSet, DecorClear, DecorAuto : voir
 --   Services/StationModelDebug.
 -- DEC-099 (animation) : ChairRide, ChairBoard (Services/ChairRideService) ; CompanionsOn, Companion
@@ -322,6 +324,7 @@ local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
 local QuestService = require(script.Parent.QuestService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local StationModelDebug = require(script.Parent.StationModelDebug)
 local EveningService = require(script.Parent.EveningService)
 local ItemsV7Service = require(script.Parent.ItemsV7Service)
@@ -3378,6 +3381,8 @@ RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
 RobuxShopService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G5 : quêtes du jour et de la semaine (QuestsOn, Quests, QuestsRewind, QuestEvent).
 QuestService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
+-- Lot G6 : classements mondiaux (LeaderboardsOn, Leaderboards, LeaderboardsWrite, LeaderboardsRead).
+LeaderboardService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3417,6 +3422,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in QuestService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in LeaderboardService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

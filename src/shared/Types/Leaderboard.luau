@@ -1,7 +1,9 @@
 --!strict
 -- Leaderboard (types) : contrats des classements mondiaux (OrderedDataStore, poussés par le serveur, rien dans le profil) (lot G1). Propriétaire : lead-luau-developer.
--- Module PUR. Réglages : Config/Leaderboards (noms des stores, intervalles, taille du top). Service prévu :
--- Services/LeaderboardService (lot G6, drapeau Config/Features.Leaderboards). Plan : PLAN_INTEGRATION_V2 §6.
+-- Module PUR. Réglages : Config/Leaderboards (noms des stores, intervalles, taille du top). Service :
+-- Services/LeaderboardService (lot G6, drapeau Config/Features.Leaderboards) ; règles : Utilities/LeaderboardRules ;
+-- client : Controllers/LeaderboardController (vue-modèle). Plan : PLAN_INTEGRATION_V2 §6.
+-- Échelle FIXÉE à vie (le nom du store n'a pas de version) : Wealth = EUROS entiers (floor(centimes / 100)).
 --
 -- Règles (rappel) :
 -- - Aucune Remote client -> serveur : le serveur pousse le top (Remote ToClient LeaderboardUpdate).
@@ -12,7 +14,8 @@
 -- - Valeurs ENTIÈRES >= 0 ; aucun nom de joueur sauvegardé (Players:GetNameFromUserIdAsync en pcall, mis en cache).
 
 -- Catégorie (identifiant publié au client ; le nom du store en dérive : ne jamais renommer).
---   Wealth : stats.totalEarned (CENTIMES) ; Skiers : stats.skiersWelcomed ; Level : niveau du joueur ;
+--   Wealth : stats.totalEarned en EUROS entiers (lot G6 ; la source est en centimes) ; Skiers : stats.skiersWelcomed ;
+--   Level : niveau du joueur ;
 --   RaceTime : meilleur chrono (ms, plus petit = meilleur) d'une piste, hors classement mondial tant que l'anti-triche
 --   des courses n'est pas mesuré (Config/Leaderboards).
 export type LeaderboardCategory = "Wealth" | "Skiers" | "Level" | "RaceTime"
