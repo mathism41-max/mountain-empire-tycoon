@@ -1,0 +1,31 @@
+{
+ "name": "MET_Collection_TBarFresco",
+ "triangles": 1112,
+ "parts": {
+  "MET_Collection_TBarFresco_Anchor": 8,
+  "MET_Collection_TBarFresco_Forged": 600,
+  "MET_Collection_TBarFresco_FrescoFir": 160,
+  "MET_Collection_TBarFresco_Light": 88,
+  "MET_Collection_TBarFresco_Plaster": 176,
+  "MET_Collection_TBarFresco_RockFar": 80
+ },
+ "size_studio": [
+  12.98,
+  8.27,
+  12.0
+ ],
+ "markers": {
+  "Lamp_1": [
+   6.35,
+   3.73,
+   4.62
+  ],
+  "Lamp_2": [
+   6.35,
+   3.73,
+   2.2
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

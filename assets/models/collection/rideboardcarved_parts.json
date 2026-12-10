@@ -1,0 +1,17 @@
+{
+ "name": "MET_Collection_RideBoardCarved",
+ "triangles": 882,
+ "parts": {
+  "MET_Collection_RideBoardCarved_Anchor": 8,
+  "MET_Collection_RideBoardCarved_Forged": 834,
+  "MET_Collection_RideBoardCarved_Light": 40
+ },
+ "size_studio": [
+  1.22,
+  0.96,
+  5.35
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-10"
+}

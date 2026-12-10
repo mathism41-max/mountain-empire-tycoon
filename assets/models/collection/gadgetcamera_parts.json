@@ -1,0 +1,35 @@
+{
+ "name": "MET_Collection_GadgetCamera",
+ "triangles": 670,
+ "parts": {
+  "MET_Collection_GadgetCamera_Brass": 224,
+  "MET_Collection_GadgetCamera_Forged": 256,
+  "MET_Collection_GadgetCamera_LeatherDark": 102,
+  "MET_Collection_GadgetCamera_Light": 64,
+  "MET_Collection_GadgetCamera_WoodLight": 24
+ },
+ "size_studio": [
+  1.23,
+  1.26,
+  1.11
+ ],
+ "markers": {
+  "Grip": [
+   0.577,
+   0.32,
+   0.324
+  ],
+  "Lens": [
+   0.127,
+   0.32,
+   -0.546
+  ],
+  "Flash": [
+   -0.423,
+   1.08,
+   0.184
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

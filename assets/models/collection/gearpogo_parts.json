@@ -1,0 +1,50 @@
+{
+ "name": "MET_Collection_GearPogo",
+ "triangles": 1120,
+ "parts": {
+  "MET_Collection_GearPogo_Brass": 176,
+  "MET_Collection_GearPogo_Forged": 700,
+  "MET_Collection_GearPogo_Light": 64,
+  "MET_Collection_GearPogo_Rubber": 52,
+  "MET_Collection_GearPogo_WoodDark": 128
+ },
+ "size_studio": [
+  1.39,
+  3.83,
+  0.26
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   3.36,
+   -0.0
+  ],
+  "Grip_L": [
+   -0.42,
+   3.36,
+   -0.0
+  ],
+  "Grip_R": [
+   0.42,
+   3.36,
+   -0.0
+  ],
+  "Feet": [
+   0.0,
+   0.92,
+   -0.0
+  ],
+  "Tip": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "Lamp": [
+   0.0,
+   3.58,
+   -0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

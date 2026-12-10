@@ -1,0 +1,30 @@
+{
+ "name": "MET_Collection_GadgetCowbell",
+ "triangles": 716,
+ "parts": {
+  "MET_Collection_GadgetCowbell_Brass": 200,
+  "MET_Collection_GadgetCowbell_Forged": 348,
+  "MET_Collection_GadgetCowbell_LeatherDark": 80,
+  "MET_Collection_GadgetCowbell_Light": 8,
+  "MET_Collection_GadgetCowbell_WoodDark": 80
+ },
+ "size_studio": [
+  0.73,
+  1.87,
+  0.53
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   1.55,
+   0.006
+  ],
+  "Bell": [
+   0.0,
+   0.33,
+   0.006
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

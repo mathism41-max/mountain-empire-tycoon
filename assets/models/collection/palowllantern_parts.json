@@ -1,0 +1,29 @@
+{
+ "name": "MET_Collection_PalOwlLantern",
+ "triangles": 276,
+ "parts": {
+  "MET_Collection_PalOwlLantern_Anchor": 8,
+  "MET_Collection_PalOwlLantern_Brass": 128,
+  "MET_Collection_PalOwlLantern_Forged": 112,
+  "MET_Collection_PalOwlLantern_Light": 28
+ },
+ "size_studio": [
+  1.02,
+  1.59,
+  1.83
+ ],
+ "markers": {
+  "Bail": [
+   0.0,
+   1.191,
+   -0.309
+  ],
+  "Lamp": [
+   0.0,
+   0.749,
+   -0.78
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
