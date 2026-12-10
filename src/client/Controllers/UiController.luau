@@ -742,7 +742,28 @@ function UiController.Start()
 	bindAction("HeritageAction", activateHeritage)
 	bindAction("Interact", interact)
 	bindAction("ToggleRewards", toggleRewards)
-	bindAction("ToggleMap", toggleMap)
+	-- 2026-12-10 (créateur) : pour le compte admin, R3 maintenu 1 s ouvre le menu admin (AdminController) ; la Carte
+	-- s'ouvre alors au relâchement d'un appui court. Les autres joueurs : ouverture à l'appui, comme avant.
+	local mapAction = InputController.GetAction("ToggleMap")
+	if mapAction then
+		local pressedAt: number? = nil
+		mapAction.Pressed:Connect(function()
+			if Players.LocalPlayer:GetAttribute("IsAdmin") == true then
+				pressedAt = os.clock()
+			else
+				toggleMap()
+			end
+		end)
+		mapAction.Released:Connect(function()
+			local at = pressedAt
+			pressedAt = nil
+			if at ~= nil and os.clock() - at < 1 then
+				toggleMap()
+			end
+		end)
+	else
+		warn("[Ui] Action ToggleMap absente (Config/InputActions)")
+	end
 end
 
 return UiController
