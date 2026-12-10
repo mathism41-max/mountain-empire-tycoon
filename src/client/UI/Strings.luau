@@ -2088,10 +2088,67 @@ end
 -- Quêtes (docs/narrative/QUETES_V2.md v1.2 §3, §3.1 et §5) : texte du tableau par identifiant, « {n} » rempli par
 -- l'interface (Strings.Fill). Pour l'instant, seules les quêtes relues pour DEC-098 (plans d'Émile : ni démolition ni
 -- pose libre ; « poser » = remplir un emplacement de décor) ; le reste arrive avec le panneau Quêtes.
+-- 2026-12-10 (ui-ux, DEC-118 : quêtes du jour au lancement) : les 27 quêtes du jour (QUETES_V2 §3, « Émile » devenu
+-- Steve, DEC-112). « {n} » de QJ20 = montant déjà mis en forme (Format.Money, l'objectif est en centimes).
 Strings.Quests = deepFreeze({
+	QJ01 = "Accueille {n} skieurs",
+	QJ02 = "Sers {n} chocolats chauds",
+	QJ03 = "Encaisse {n} forfaits toi-même",
 	QJ04 = "Achète {n} améliorations",
-	QH04 = "Achète {n} améliorations",
+	QJ05 = "Dame une piste cette nuit",
 	QJ06 = "Pose {n} décorations",
+	QJ07 = "Lance le Coup de feu au guichet",
+	QJ08 = "Bois le chocolat de Steve",
+	QJ09 = "Améliore ta dameuse",
+	QJ10 = "Accueille {n} skieurs de nuit",
+	QJ11 = "Loue {n} paires de skis",
+	QJ12 = "Dame {n} pistes",
+	QJ13 = "Construis {n} plaques",
+	QJ14 = "Accueille {n} skieurs pendant une Fête",
+	QJ15 = "Accueille {n} élèves à l'école",
+	QJ16 = "Fais vivre le village : {n} clients",
+	QJ17 = "Répare une panne",
+	QJ18 = "Termine {n} descentes chronométrées",
+	QJ19 = "Accueille {n} skieurs",
+	QJ20 = "Gagne {n} auprès de tes clients",
+	QJ21 = "Reçois le Guide des Neiges",
+	QJ22 = "Construis {n} étapes du village",
+	QJ23 = "Ajoute un bloc au grand chalet",
+	QJ24 = "Dame une piste à la perfection",
+	QJ25 = "Exauce un visiteur légendaire",
+	QJ26 = "Fais dormir {n} clients à l'hôtel",
+	QJ27 = "Accueille {n} skieurs pendant les Fêtes",
+	QH04 = "Achète {n} améliorations",
+	English = { -- traduction future (non affichée)
+		QJ01 = "Welcome {n} skiers",
+		QJ02 = "Serve {n} hot chocolates",
+		QJ03 = "Sell {n} passes yourself",
+		QJ04 = "Buy {n} upgrades",
+		QJ05 = "Groom a slope tonight",
+		QJ06 = "Place {n} decorations",
+		QJ07 = "Start the Rush at the counter",
+		QJ08 = "Drink Steve's hot chocolate",
+		QJ09 = "Upgrade your groomer",
+		QJ10 = "Welcome {n} night skiers",
+		QJ11 = "Rent out {n} pairs of skis",
+		QJ12 = "Groom {n} slopes",
+		QJ13 = "Build {n} pads",
+		QJ14 = "Welcome {n} skiers during a Party",
+		QJ15 = "Welcome {n} pupils at the school",
+		QJ16 = "Liven up the village: {n} customers",
+		QJ17 = "Fix a breakdown",
+		QJ18 = "Finish {n} timed runs",
+		QJ19 = "Welcome {n} skiers",
+		QJ20 = "Earn {n} from your customers",
+		QJ21 = "Get a visit from the Snow Guide",
+		QJ22 = "Build {n} village steps",
+		QJ23 = "Add a block to the grand chalet",
+		QJ24 = "Groom a slope to perfection",
+		QJ25 = "Grant a legendary visitor's wish",
+		QJ26 = "Host {n} hotel guests overnight",
+		QJ27 = "Welcome {n} skiers during Parties",
+		QH04 = "Buy {n} upgrades",
+	},
 })
 
 -- Vestiges d'Émile (GDD v1.4 §11.1 ; plan DEC-030 ; CHAPITRE_01_HERITAGE.md §7). Clés proposées par le Lead Luau
@@ -4993,5 +5050,170 @@ Strings.MenusV2 = deepFreeze({
 		},
 	},
 })
+
+-- ===== Lancement (DEC-118) : boutique Robux, célébration du pack, quêtes du jour (ui-ux, 2026-12-10) =====
+-- Passe anti-IA (MENUS_V2 §9) : une ligne par élément, 6 mots au plus, aucun paragraphe. Aucun motif trompeur : pas
+-- de « dernière chance », pas de culpabilisation ; le compte à rebours est le vrai temps restant (DEC-101).
+-- `English` : traduction future (non affichée).
+
+-- Boutique Robux (UI/RobuxShopView) : pack « Pionnier » (DEC-107), pass VIP (DEC-101), pass ×2 (DEC-107 D).
+-- PORTÉE DU ×2 À CONFIRMER par l'économie et le Lead (la ligne dit « argent gagné » sans préciser les sources).
+Strings.RobuxShop = deepFreeze({
+	Title = "Boutique",
+	Price = "{n} Robux",
+	Buy = "Acheter",
+	Pending = "Patiente…",
+	Owned = "À TOI", -- tampon d'un pass possédé
+	Received = "REÇU", -- tampon du pack déjà acheté (visible jusqu'à la fin de ses 24 h)
+	Timer = "Encore {time}", -- temps réel restant, « 23:41:08 »
+	Once = "Une seule fois, pendant 24 h",
+	Forever = "Pour toujours",
+	Empty = "Rien en vitrine pour l'instant.",
+	Close = "Fermer",
+	Hints = { Buy = "Acheter", Choose = "Choisir", Close = "Fermer", Click = "clic" },
+	HintsTouch = "Touche une offre pour l'acheter",
+	Offers = {
+		Pack = {
+			Name = "Pack Pionnier",
+			Lines = {
+				"20 min de recette, 500 € minimum",
+				"Argent ×2 pendant 30 min",
+				"Motoneige Pionnier, rouge et bois",
+				"Enseigne dorée sur ton guichet",
+				"3 thermos de vitesse",
+			},
+		},
+		Vip = {
+			Name = "Pass VIP",
+			Lines = { "Titre doré au-dessus de toi", "Tag doré dans le chat", "Belvédère VIP au sommet" },
+		},
+		X2 = {
+			Name = "Argent ×2",
+			Lines = { "Ton argent gagné compte double" },
+		},
+	},
+	English = {
+		Title = "Shop",
+		Price = "{n} Robux",
+		Buy = "Buy",
+		Pending = "Please wait…",
+		Owned = "YOURS",
+		Received = "RECEIVED",
+		Timer = "{time} left",
+		Once = "One time only, for 24 h",
+		Forever = "Forever",
+		Empty = "Nothing on display right now.",
+		Close = "Close",
+		Hints = { Buy = "Buy", Choose = "Choose", Close = "Close", Click = "click" },
+		HintsTouch = "Tap an offer to buy it",
+		Offers = {
+			Pack = {
+				Name = "Pioneer Pack",
+				Lines = {
+					"20 min of takings, at least €500",
+					"Money ×2 for 30 min",
+					"Pioneer snowmobile, red and wood",
+					"Golden sign on your counter",
+					"3 speed thermoses",
+				},
+			},
+			Vip = {
+				Name = "VIP Pass",
+				Lines = { "Golden title above you", "Golden chat tag", "VIP lookout at the summit" },
+			},
+			X2 = { Name = "Money ×2", Lines = { "Money you earn counts double" } },
+		},
+	},
+})
+
+-- Célébration du pack (UI/PackCelebration, DEC-107) : Steve accueille le joueur. Réplique PROVISOIRE de l'ui-ux, À
+-- RELIRE par narrative-designer (voix de Steve, NARRATIVE_BIBLE).
+Strings.PackCelebration = deepFreeze({
+	Title = "Bienvenue, pionnier !",
+	Speaker = "Steve",
+	Line = "Merci ! Avec toi, ma vieille vallée revit.",
+	Snowmobile = "Ta motoneige Pionnier est arrivée !",
+	Items = { "Recette versée sur ton solde", "Argent ×2 pendant 30 min", "Enseigne dorée et 3 thermos" },
+	Continue = "Super !",
+	Skip = "Passer",
+	English = {
+		Title = "Welcome, pioneer!",
+		Speaker = "Steve",
+		Line = "Thank you! With you, my old valley lives again.",
+		Snowmobile = "Your Pioneer snowmobile has arrived!",
+		Items = { "Takings added to your balance", "Money ×2 for 30 min", "Golden sign and 3 thermoses" },
+		Continue = "Great!",
+		Skip = "Skip",
+	},
+})
+
+-- Quêtes du jour (UI/DailyQuestsView, carnet de Steve, onglet « Du jour » à côté de « Histoire »). Titres des quêtes :
+-- Strings.Quests (clé `titleKey`).
+Strings.DailyQuests = deepFreeze({
+	Title = "Quêtes",
+	TabStory = "Histoire",
+	TabDaily = "Du jour",
+	Claim = "Réclamer",
+	Claiming = "Patiente…",
+	Ready = "RÉUSSIE", -- tampon : faite, à réclamer
+	Claimed = "REÇU", -- tampon : récompense reçue
+	Count = "{n} / {goal}",
+	Reward = "Récompense : {reward}",
+	AllDone = "Tout est fait pour aujourd'hui !",
+	Empty = "Pas encore de quêtes du jour.",
+	Reset = "Nouvelles quêtes dans {time}",
+	Hours = "{h} h {m} min",
+	HoursOnly = "{h} h",
+	Minutes = "{m} min",
+	Soon = "un instant",
+	Hints = { Claim = "Réclamer", Choose = "Choisir", Tabs = "Histoire", Close = "Fermer", Click = "clic" },
+	HintsTouch = "Touche une quête faite pour la réclamer",
+	English = {
+		Title = "Quests",
+		TabStory = "Story",
+		TabDaily = "Daily",
+		Claim = "Claim",
+		Claiming = "Please wait…",
+		Ready = "DONE",
+		Claimed = "CLAIMED",
+		Count = "{n} / {goal}",
+		Reward = "Reward: {reward}",
+		AllDone = "All done for today!",
+		Empty = "No daily quests yet.",
+		Reset = "New quests in {time}",
+		Hours = "{h} h {m} min",
+		HoursOnly = "{h} h",
+		Minutes = "{m} min",
+		Soon = "a moment",
+		Hints = { Claim = "Claim", Choose = "Choose", Tabs = "Story", Close = "Close", Click = "click" },
+		HintsTouch = "Tap a finished quest to claim it",
+	},
+})
+
+-- Titre d'une quête par clé (Strings.Quests), « {n} » rempli avec `amount` (texte déjà mis en forme : nombre groupé ou
+-- montant). Clé inconnue : la clé elle-même (visible au test, jamais d'erreur).
+function Strings.QuestTitle(titleKey: string, amount: string): string
+	local value = (Strings.Quests :: any)[titleKey]
+	if typeof(value) ~= "string" then
+		return titleKey
+	end
+	return Strings.Fill(value, { n = amount })
+end
+
+-- Durée avant la remise à zéro des quêtes (heures et minutes entières, DailyQuestsRules.Split).
+function Strings.QuestReset(hours: number, minutes: number): string
+	local D = Strings.DailyQuests
+	local time
+	if hours <= 0 and minutes <= 0 then
+		time = D.Soon
+	elseif hours <= 0 then
+		time = Strings.Fill(D.Minutes, { m = minutes })
+	elseif minutes <= 0 then
+		time = Strings.Fill(D.HoursOnly, { h = hours })
+	else
+		time = Strings.Fill(D.Hours, { h = hours, m = minutes })
+	end
+	return Strings.Fill(D.Reset, { time = time })
+end
 
 return table.freeze(Strings)
