@@ -122,7 +122,9 @@ export type Animation = { id: string, length: number, from: number, to: number, 
 -- image (Utilities/HeldItemRules) : repère Grip de la clé dans la paume, axe Grip -> Jaw vers le boulon. En pose
 -- calculée, la main vise le point de prise : à la longueur de la clé du boulon, côté personnage, `KeyRise` studs
 -- au-dessus (`PlayerKeyRise` pour l'avatar du joueur, mains plus grosses). Paume à moins de `KeyMinAim` x longueur du
--- boulon (animation) : la clé prolonge la main (avant de la main).
+-- boulon : la clé part à l'horizontale vers l'avant de Steve. Play du 2026-12-10 : `BoltOffset` est la place de la MAIN
+-- dans le geste animé ; Steve est reculé de la longueur de la clé (HeldItemRules.ReachTarget) pour que la clé, tenue à
+-- l'horizontale, touche le boulon.
 export type BoltR15Config = {
 	Gesture: string,
 	From: number,

@@ -7,12 +7,15 @@
 -- la clé se dressait à la verticale, le manche passait dans le bras, la main ne la tenait pas.
 -- Règle : 1) la main vise le point de prise (GripTarget : à la longueur de l'outil du boulon, côté personnage, un peu
 -- au-dessus) ; 2) l'outil est posé repère « Grip » DANS la paume, axe Grip -> Jaw vers le boulon (HoldPivot) ; si la
--- paume est trop près de la cible pour donner une direction, l'outil prolonge la main (direction de secours : l'avant
--- de la main, comme un outil Roblox tenu par RightGripAttachment).
+-- paume est trop près de la cible pour donner une direction, l'outil part à l'horizontale vers l'avant du personnage
+-- (Play du 2026-12-10 : l'avant de la MAIN, pris d'abord, pointe vers le HAUT quand le bras est tendu devant, et la clé
+-- se dressait à la verticale au-dessus de la tête de Steve).
 --
 -- API :
 --   HeldItemRules.Length(grip, jaw): number
 --   HeldItemRules.GripTarget(target, from, length, rise): Vector3
+--   HeldItemRules.ReachTarget(handLocal, length): Vector3
+--   HeldItemRules.Forward(look): Vector3          -- direction de secours : l'avant du personnage, à plat
 --   HeldItemRules.HoldPivot(palm, aimAt, grip, jaw, fallbackAim, minReach): CFrame
 
 local HeldItemRules = {}
@@ -29,6 +32,11 @@ local function frameAlong(dir: Vector3, up: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.zero, dir, y, z)
 end
 
+-- Direction de secours : l'avant du personnage (LookVector de son pivot) ramené à l'horizontale.
+function HeldItemRules.Forward(look: Vector3): Vector3
+	return safeUnit(Vector3.new(look.X, 0, look.Z), Vector3.new(0, 0, -1))
+end
+
 -- Longueur de l'outil entre la prise et le bout de travail (repères locaux du modèle).
 function HeldItemRules.Length(grip: Vector3, jaw: Vector3): number
 	return (jaw - grip).Magnitude
@@ -42,6 +50,17 @@ function HeldItemRules.GripTarget(target: Vector3, from: Vector3, length: number
 	local up = math.clamp(if rise == rise then rise else 0, 0, len * 0.9)
 	local across = math.sqrt(math.max(len * len - up * up, 0))
 	return target + flat * across + Vector3.new(0, up, 0)
+end
+
+-- Personnage ANIMÉ dont le geste amène la main en `handLocal` (repère du personnage : pieds, +X droite, +Y haut, -Z
+-- devant) : place de la cible dans ce même repère pour que l'outil, tenu à l'horizontale dans le prolongement de la
+-- direction pieds -> main, la touche du bout (`length` studs plus loin, même hauteur). Direction de secours : devant.
+-- Play du 2026-12-10 (plan 2) : l'animation du boulon amène la MAIN sur le boulon (BoltOffset) ; posé ainsi, Steve
+-- avait le poing sur le boulon et la clé ne trouvait plus de direction.
+function HeldItemRules.ReachTarget(handLocal: Vector3, length: number): Vector3
+	local flat = safeUnit(Vector3.new(handLocal.X, 0, handLocal.Z), Vector3.new(0, 0, -1))
+	local len = if length == length and length > 0 then length else 0
+	return handLocal + flat * len
 end
 
 -- Pivot du modèle tenu : repère local `grip` exactement sur `palm`, direction locale grip -> jaw tournée vers `aimAt`

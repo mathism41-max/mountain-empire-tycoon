@@ -146,6 +146,32 @@ return function(test: TestKit.TestFn)
 		True(math.abs(closeDir.Y) < 0.1, "jamais dressée à la verticale")
 	end)
 
+	-- Play du 2026-12-10 (plan 2) : poing posé SUR le boulon par l'animation, clé dressée à la verticale (secours = avant
+	-- de la main, vers le haut bras tendu). Maintenant : Steve reculé de la longueur de la clé, secours à l'horizontale.
+	test("HeldItemRules : geste animé, poing à la longueur de la clé du boulon, jamais de clé dressée", function()
+		local gripLocal = Vector3.new(-0.4, 0.06, 0)
+		local jawLocal = Vector3.new(0.95, 0.07, 0)
+		local length = HeldItemRules.Length(gripLocal, jawLocal)
+		local hand = HeritageCinematic.BoltR15.BoltOffset
+		local target = HeldItemRules.ReachTarget(hand, length)
+		Near((target - hand).Magnitude, length, 1e-4, "cible à la longueur de la clé")
+		Near(target.Y, hand.Y, 1e-6, "même hauteur : clé à l'horizontale")
+		True(target.Z < hand.Z, "plus loin devant Steve (il recule d'autant)")
+		local pivot = HeldItemRules.HoldPivot(hand, target, gripLocal, jawLocal, Vector3.new(0, 0, -1), length * 0.6)
+		nearVector(pivot:PointToWorldSpace(gripLocal), hand, 1e-4, "prise dans le poing")
+		nearVector(pivot:PointToWorldSpace(jawLocal), target, 1e-3, "mâchoires sur le boulon")
+		local dir = (pivot:PointToWorldSpace(jawLocal) - pivot:PointToWorldSpace(gripLocal)).Unit
+		True(math.abs(dir.Y) < 0.05, "clé à l'horizontale")
+		-- Secours : avant du personnage à plat, même s'il regarde un peu vers le bas.
+		local forward = HeldItemRules.Forward(Vector3.new(0, -0.7, -0.7))
+		nearVector(forward, Vector3.new(0, 0, -1), 1e-4, "avant à plat")
+		local onBolt = HeldItemRules.HoldPivot(hand, hand, gripLocal, jawLocal, forward, length * 0.6)
+		local flatDir = (onBolt:PointToWorldSpace(jawLocal) - onBolt:PointToWorldSpace(gripLocal)).Unit
+		True(math.abs(flatDir.Y) < 0.05, "poing sur le boulon : clé toujours à l'horizontale")
+		local centered = HeldItemRules.ReachTarget(Vector3.new(0, 3, 0), 1)
+		nearVector(centered, Vector3.new(0, 3, -1), 1e-4, "main au centre : devant")
+	end)
+
 	test("HeritageCinematic : clé tenue, réglages bornés", function()
 		local bolt = HeritageCinematic.BoltR15
 		True(bolt.KeyRise >= 0 and bolt.KeyRise < 1, "prise de Steve un peu au-dessus du boulon")
