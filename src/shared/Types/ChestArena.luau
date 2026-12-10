@@ -52,6 +52,7 @@ export type ArenaOptions = {
 	holdAtReveal: boolean?, -- défaut true : la scène reste sur la révélation jusqu'à Close() (boutons de l'interface)
 	transition: boolean?, -- défaut true : l'arène dessine son écran noir et sa ligne de lumière
 	lowQuality: boolean?, -- mode performance : lumières d'ambiance coupées, particules réduites
+	revealSound: boolean?, -- défaut true ; false si l'interface joue déjà le son de révélation (UI/RarityReveal)
 }
 
 -- Phases dans l'ordre. "Idle" peut s'allonger (manualOpen). "Special" n'existe que si specialSeconds > 0.

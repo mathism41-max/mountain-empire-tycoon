@@ -360,7 +360,7 @@ local ChestArena: ChestArenaConfig = {
 		-- "Reveal" : Reveal<Rareté> (RevealCommon .. RevealLimited), choisi par la rareté.
 		Reveal = table.freeze({ tone = "Reveal", volume = 1.0, pitch = 1 }),
 	}),
-	DisplayOrder = 30, -- écran noir et ligne de lumière (la révélation de l'ui-ux se met AU-DESSUS)
+	DisplayOrder = 29, -- écran noir et ligne de lumière : JUSTE SOUS UI/RarityReveal (30), qui s'affiche par-dessus
 	DebugAttribute = "MET_DebugArena", -- Studio : attribut LOCAL du joueur (voir ChestArenaController)
 }
 

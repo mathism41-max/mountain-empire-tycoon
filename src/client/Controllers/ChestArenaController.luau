@@ -19,8 +19,8 @@
 --     request : Types/ChestArena.ArenaRequest { winner = { id?, rarity, name?, image?, icon?, category? }, kind?, ice?,
 --               chestRarity?, look?, decoys?, seed?, specialSeconds? }
 --     options : Types/ChestArena.ArenaOptions { reducedMotion?, reduceFlashes?, visualEffects?, fast?, short?,
---               manualOpen?, holdAtReveal? (défaut true), transition? (défaut true), lowQuality? } ; champ absent :
---               lu dans les Paramètres (SettingsController) et Roblox (GuiService.ReducedMotionEnabled)
+--               manualOpen?, holdAtReveal? (défaut true), transition? (défaut true), lowQuality?, revealSound? } ;
+--               champ absent : lu dans les Paramètres (SettingsController) et Roblox (GuiService.ReducedMotionEnabled)
 --     PlayHandle : { Revealed: Signal<()>, Finished: Signal<ArenaOutcome>, Await: () -> ArenaOutcome }
 --   ChestArenaController.Skip()             -- passer : saute à la révélation ; pendant la révélation : Close()
 --   ChestArenaController.OpenNow()          -- manualOpen : le joueur ouvre le coffre (bouton « Ouvrir »)
@@ -91,6 +91,7 @@ type Resolved = {
 	holdAtReveal: boolean,
 	transition: boolean,
 	low: boolean,
+	revealSound: boolean,
 }
 
 type Saved = {
@@ -207,6 +208,7 @@ local function resolve(options: ArenaOptions?): Resolved
 		holdAtReveal = o.holdAtReveal ~= false,
 		transition = o.transition ~= false,
 		low = low == true,
+		revealSound = o.revealSound ~= false,
 	}
 end
 
@@ -214,6 +216,10 @@ end
 
 local function cue(p: Playback, name: string, at: number?)
 	if at ~= nil and at < p.muteBefore then
+		return
+	end
+	if name == "Reveal" and not p.opts.revealSound then
+		ChestArenaController.Cue:Fire({ name = name, rarity = p.rarity })
 		return
 	end
 	ChestArenaController.Cue:Fire({ name = name, rarity = p.rarity })
@@ -774,6 +780,7 @@ local function stepPlayback(p: Playback, dt: number)
 				p.skipped = true
 				p.muteBefore = tl.revealAt
 				p.waiting = false
+				p.openRequested = true -- manualOpen : passer ouvre aussi le coffre
 				p.sceneAt = now - tl.revealAt
 			end
 		end
