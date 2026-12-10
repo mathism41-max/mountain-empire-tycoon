@@ -50,7 +50,7 @@ return function(test: TestKit.TestFn)
 		for id in items do
 			True(known[id] == true, `{id} : nom sans objet dans Config/Catalog`)
 		end
-		Equal(#Catalog.Order, 123, "catalogue v7 (COFFRES_V7 §1) : 123 objets")
+		Equal(#Catalog.Order, 124, "catalogue v7 (COFFRES_V7 §1) : 123 objets + motoneige « Pionnier » (DEC-120)")
 	end)
 
 	test("noms changés aux points 25 et 26, pages Titres et Petits plaisirs", function()

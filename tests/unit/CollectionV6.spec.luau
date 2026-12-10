@@ -296,7 +296,12 @@ return function(test: TestKit.TestFn)
 		-- prend un rang NEUF à la fin.
 		Equal(Catalog.Order[69], "RadioVintage")
 		Equal(Catalog.Order[123], "SpyglassBrass")
-		Equal(#Catalog.Order, 123)
+		-- DEC-120 : motoneige « Pionnier » (exclusive au pack Robux), rang neuf 124 à la fin.
+		Equal(Catalog.Order[124], "SnowmobPioneer")
+		Equal(#Catalog.Order, 124)
+		for _, entry in Catalog.Exclusives do
+			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)
+		end
 		for _, entry in Catalog.Rewards do
 			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)
 		end

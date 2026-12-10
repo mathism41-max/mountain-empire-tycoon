@@ -3,10 +3,16 @@
 -- Modules PURS seulement : Utilities/RobuxShopRules, Config/Monetization, Types/PlayerData, Utilities/EconomyRules,
 -- Utilities/AnalyticsRules. Les services (MarketplaceService, SaveAsync réel, enseigne, prix GetProductInfo) se
 -- vérifient en Play avec MET_Debug (RobuxShopOn, RobuxReceipt, RobuxPass, RobuxShop).
+-- Relecture QA du 2026-12-10 : l'attribution du pack passe par RobuxShopRules.GrantPack, la MÊME fonction que la
+-- `grant` de RobuxShopService (effets injectés : payeur "Pack", réserve de thermos, disque) : motoneige « Pionnier »
+-- (B1), versement réel et refus défait, 2e reçu (M2, DEC-121), verrou, attente du pass hors ligne (M3), recul des
+-- essais (M4), historique de 4 reçus (M5), pass ×2 sans ×2 du pack (m1), points de sauvegarde du ×2 (m7).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnalyticsRules = require(ReplicatedStorage.Shared.Utilities.AnalyticsRules)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Chest = require(ReplicatedStorage.Shared.Types.Chest)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
@@ -14,11 +20,15 @@ local EconomyTypes = require(ReplicatedStorage.Shared.Types.Economy)
 local Evenings = require(ReplicatedStorage.Shared.Config.Evenings)
 local Features = require(ReplicatedStorage.Shared.Config.Features)
 local ItemCapabilities = require(ReplicatedStorage.Shared.Config.ItemCapabilities)
+local LiveChecks = require(ReplicatedStorage.Shared.Utilities.LiveChecks)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
+local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local RobuxShop = require(ReplicatedStorage.Shared.Types.RobuxShop)
 local RobuxShopRules = require(ReplicatedStorage.Shared.Utilities.RobuxShopRules)
+local Snowmobile = require(ReplicatedStorage.Shared.Config.Snowmobile)
+local SnowmobileRules = require(ReplicatedStorage.Shared.Utilities.SnowmobileRules)
 local SpendRules = require(ReplicatedStorage.Shared.Utilities.SpendRules)
 local TestKit = require(script.Parent.TestKit)
 
@@ -69,6 +79,105 @@ local function receipt(b: Bench, purchaseId: unknown, loaded: boolean?): (string
 			return b.saveOk
 		end,
 	})
+end
+
+-- Banc d'essai du CHEMIN RÉEL du service (relecture QA 2026-12-10) : ProcessReceipt -> RobuxShopRules.GrantPack
+-- (fonction `grant` de RobuxShopService) -> DeliverPack -> payeur. Seuls les effets du serveur sont simulés : payeur
+-- "Pack" (solde), réserve de thermos, disque.
+type Shop = {
+	purchases: { [string]: number },
+	collection: { owned: { [string]: boolean } },
+	cents: number,
+	pays: { number },
+	payOk: boolean,
+	payErrors: boolean,
+	thermosRoom: number,
+	thermosGiven: number,
+	carnet: boolean,
+	x2Known: boolean,
+	ownsX2: boolean,
+	base: number,
+	disk: { purchases: { [string]: number }, owned: { [string]: boolean }, cents: number }?,
+	saveOk: boolean,
+	pending: { [string]: boolean },
+}
+
+local function shop(): Shop
+	return {
+		purchases = {},
+		collection = { owned = { PalPtarmigan = true } },
+		cents = 0,
+		pays = {},
+		payOk = true,
+		payErrors = false,
+		thermosRoom = 99,
+		thermosGiven = 0,
+		carnet = true,
+		x2Known = true,
+		ownsX2 = false,
+		base = 40_000,
+		disk = nil,
+		saveOk = true,
+		pending = {},
+	}
+end
+
+local function shopCtx(s: Shop, duplicate: Monetization.DuplicatePackPolicy?): RobuxShopRules.PackGrantContext
+	return {
+		purchases = s.purchases,
+		collection = s.collection,
+		now = NOW,
+		carnet = s.carnet,
+		x2Known = s.x2Known,
+		ownsX2 = s.ownsX2,
+		baseCentsPerMinute = s.base,
+		pay = function(cents: number): boolean
+			if s.payErrors then
+				error("payeur en panne")
+			end
+			if not s.payOk then
+				return false
+			end
+			s.cents += cents
+			table.insert(s.pays, cents)
+			return true
+		end,
+		giveThermos = function(charges: number): number
+			local given = math.min(charges, s.thermosRoom)
+			s.thermosRoom -= given
+			s.thermosGiven += given
+			return given
+		end,
+		duplicate = duplicate,
+	}
+end
+
+local function buyPack(
+	s: Shop,
+	purchaseId: string,
+	duplicate: Monetization.DuplicatePackPolicy?
+): (string, string, RobuxShopRules.PackGrantResult?)
+	local last: RobuxShopRules.PackGrantResult? = nil
+	local decision, detail = RobuxShopRules.ProcessReceipt({
+		purchases = s.purchases,
+		purchaseId = purchaseId,
+		now = NOW,
+		pending = s.pending,
+		grant = function(): (boolean, string?)
+			local ok, refusal, result = RobuxShopRules.GrantPack(shopCtx(s, duplicate))
+			last = result
+			return ok, refusal
+		end,
+		save = function(): boolean
+			if s.saveOk then
+				-- Instantané : reçu, achat, motoneige et argent partent dans la MÊME écriture.
+				s.disk =
+					{ purchases = table.clone(s.purchases), owned = table.clone(s.collection.owned), cents = s.cents }
+			end
+			return s.saveOk
+		end,
+	})
+	return decision, detail, last
 end
 
 local function offered(at: number): RobuxShop.PackSave
@@ -231,7 +340,16 @@ return function(test: TestKit.TestFn)
 		Nil(purchases.R1, "le plus ancien est sorti")
 		True(purchases.R40 ~= nil, "le plus récent est gardé")
 		Equal(RobuxShopRules.ReadPack(purchases).offeredAt, NOW, "clé réservée jamais retirée")
-		Equal(Monetization.ReceiptHistoryMax, 32)
+		-- Relecture QA M5 : 4 reçus gardés par défaut (budget de sauvegarde DEC-065, pire cas mesuré par SaveV8.spec).
+		Equal(Monetization.ReceiptHistoryMax, 4)
+		local defaults: { [string]: number } = {}
+		RobuxShopRules.WritePack(defaults, offered(NOW))
+		for i = 1, 40 do
+			RobuxShopRules.AddReceipt(defaults, `D{i}`, NOW + i)
+		end
+		Equal(#RobuxShopRules.Receipts(defaults), 4, "au plus 4 reçus par défaut")
+		True(defaults.D40 ~= nil and defaults.D37 ~= nil and defaults.D36 == nil, "les 4 plus récents")
+		Equal(RobuxShopRules.ReadPack(defaults).offeredAt, NOW, "état du pack gardé")
 	end)
 
 	-- ===== Sauvegarde =====
@@ -435,5 +553,247 @@ return function(test: TestKit.TestFn)
 		local flow, kind = AnalyticsRules.Classify("Pack", 50_000)
 		Equal(flow, "Source")
 		Equal(kind, "IAP")
+	end)
+
+	-- ===== Relecture QA du 2026-12-10 (docs/reports/qa-boutique-quetes-horsligne-2026-12-10.md) =====
+
+	test(
+		"B1 / DEC-120 : motoneige « Pionnier » Divine au catalogue, exclusive au pack (ni coffre ni vitrine)",
+		function()
+			local id = PACK.SledItemId
+			Equal(id, "SnowmobPioneer")
+			local entry = Catalog.ById[id]
+			assert(entry, "objet du catalogue")
+			Equal(entry.rarity, "Divine", "version Divine (DEC-120)")
+			Equal(entry.equip, "SkinSnowmob", "habillage de la motoneige")
+			True(table.find(Snowmobile.Unlock.ItemEquips, "SkinSnowmob") ~= nil, "l'habillage débloque la motoneige")
+			True(Catalog.ExclusiveIds[id] == true, "objet exclusif")
+			Equal(Catalog.Index[id], #Catalog.Order, "rang neuf, à la fin de l'ordre figé")
+			for _, item in EconomyShop.Items do
+				True(item.id ~= id, "jamais tirée en coffre ni vendue en vitrine (Items)")
+			end
+			True(
+				entry.capability ~= nil and not Chest.MoneyKinds[(entry.capability :: any).kind],
+				"aucune capacité d'argent"
+			)
+			Equal(#LiveChecks.Catalog(), 0, table.concat(LiveChecks.Catalog(), " ; "))
+		end
+	)
+
+	test(
+		"B1 : reçu du pack par GrantPack au palier 1 : motoneige conduisible tout de suite, même écriture",
+		function()
+			local s = shop()
+			Equal(SnowmobileRules.IsUnlockedFor(1, s.collection), false, "palier 1 sans pack : verrouillée")
+			local decision, detail, result = buyPack(s, "PK-1")
+			Equal(decision, "Granted")
+			Equal(detail, "Saved")
+			assert(result, "résultat de l'attribution")
+			Equal(result.kind, "Bought")
+			True(result.sled, "motoneige donnée dans le même pas")
+			True(s.collection.owned[PACK.SledItemId] == true)
+			True(s.collection.owned.PalPtarmigan == true, "le reste de la collection est gardé")
+			Equal(SnowmobileRules.IsUnlockedFor(1, s.collection), true, "palier 1 : conduisible tout de suite")
+			local disk = s.disk :: any
+			True(
+				disk.owned[PACK.SledItemId] == true and disk.purchases["PK-1"] ~= nil,
+				"motoneige et reçu : même écriture"
+			)
+			True(RobuxShopRules.OwnsSled(s.collection))
+			-- Écriture ratée : tout reste en mémoire avec le reçu, le renvoi n'attribue pas une 2e fois.
+			local f = shop()
+			f.saveOk = false
+			Equal((buyPack(f, "PK-2")), "NotProcessedYet")
+			True(f.collection.owned[PACK.SledItemId] == true and f.pending["PK-2"] == true)
+			f.saveOk = true
+			local again, againDetail = buyPack(f, "PK-2")
+			Equal(again, "Granted")
+			Equal(againDetail, "Saved")
+			Equal(#f.pays, 1, "un seul versement")
+			True((f.disk :: any).owned[PACK.SledItemId] == true)
+		end
+	)
+
+	test(
+		"Versement réel (GrantPack -> DeliverPack -> payeur « Pack ») : montant, ×2, thermos, refus défait",
+		function()
+			local s = shop()
+			local _, _, result = buyPack(s, "PK-3")
+			assert(result, "résultat")
+			True(result.delivered, "carnet atteint, pass ×2 connu : versé à l'achat")
+			Equal(result.cents, 800_000, "max(500 €, 20 min de 400 €)")
+			Equal(result.boostSeconds, 30 * 60)
+			Equal(s.pays[1], 800_000)
+			Equal(#s.pays, 1)
+			Equal(s.thermosGiven, PACK.Thermos)
+			local pack = RobuxShopRules.ReadPack(s.purchases)
+			True(pack.deliveredAt > 0 and pack.boostLeft == 30 * 60 and pack.thermosOwed == 0)
+			Equal((RobuxShopRules.DeliverPack(shopCtx(s))), false, "jamais versé deux fois")
+			Equal(#s.pays, 1)
+			-- Petite recette : plancher de 500 €.
+			local small = shop()
+			small.base = 1_000
+			local _, _, smallResult = buyPack(small, "PK-4")
+			Equal((smallResult :: any).cents, PACK.MinCents)
+			-- Payeur refusé : état « versé » défait, achat et motoneige gardés ; nouvel essai : versé une fois.
+			local r = shop()
+			r.payOk = false
+			local _, _, refused = buyPack(r, "PK-5")
+			assert(refused, "résultat")
+			True(refused.creditRefused and not refused.delivered and refused.sled)
+			local rp = RobuxShopRules.ReadPack(r.purchases)
+			True(rp.boughtAt > 0 and rp.deliveredAt == 0 and rp.boostLeft == 0, "état versé défait")
+			r.payOk = true
+			local delivered, cents = RobuxShopRules.DeliverPack(shopCtx(r))
+			True(delivered)
+			Equal(cents, 800_000)
+			Equal(#r.pays, 1)
+			-- Payeur en erreur : traité comme un refus (jamais « versé » sans crédit).
+			local e = shop()
+			e.payErrors = true
+			local _, _, errored = buyPack(e, "PK-6")
+			True((errored :: any).creditRefused)
+			Equal(RobuxShopRules.ReadPack(e.purchases).deliveredAt, 0)
+			-- Avant le carnet ou pass ×2 inconnu : rien versé ; propriétaire du pass : 50 min en €, aucun ×2.
+			local early = shop()
+			early.carnet = false
+			local _, _, deferred = buyPack(early, "PK-7")
+			True(not (deferred :: any).delivered and #early.pays == 0, "achat avant le carnet : prime en attente")
+			True((deferred :: any).sled, "motoneige donnée quand même (DEC-120)")
+			early.carnet = true
+			early.x2Known = false
+			Equal((RobuxShopRules.DeliverPack(shopCtx(early))), false, "pass ×2 inconnu : attend")
+			early.x2Known = true
+			early.ownsX2 = true
+			local ok2, cents2, boost2 = RobuxShopRules.DeliverPack(shopCtx(early))
+			True(ok2)
+			Equal(cents2, 50 * 40_000)
+			Equal(boost2, 0)
+			-- Réserve de thermos presque pleine : 1 donné, 2 en attente, donnés plus tard.
+			local t = shop()
+			t.thermosRoom = 1
+			buyPack(t, "PK-8")
+			Equal(RobuxShopRules.ReadPack(t.purchases).thermosOwed, PACK.Thermos - 1)
+			t.thermosRoom = 99
+			Equal(RobuxShopRules.GiveOwedThermos(shopCtx(t)), PACK.Thermos - 1)
+			Equal(RobuxShopRules.ReadPack(t.purchases).thermosOwed, 0)
+		end
+	)
+
+	test(
+		"M2 / DEC-121 : 2e reçu du pack accordé, argent du pack versé (« Compensate ») ; « Refuse » garde le refus",
+		function()
+			Equal(Monetization.DuplicatePackReceipt, "Compensate", "validé par le créateur (DEC-121)")
+			local s = shop()
+			buyPack(s, "PK-A")
+			local decision, detail, result = buyPack(s, "PK-B")
+			Equal(decision, "Granted", "jamais NotProcessedYet pour toujours (Roblox ne rembourse pas)")
+			Equal(detail, "Saved")
+			assert(result, "résultat")
+			Equal(result.kind, "Compensated")
+			Equal(result.cents, RobuxShopRules.PackCents(40_000, false), "max(500 €, 20 min de base)")
+			Equal(s.cents, 800_000 * 2, "prime du 1er achat + argent du pack du 2e")
+			True(s.purchases["PK-B"] ~= nil, "2e reçu inscrit")
+			Equal((buyPack(s, "PK-B")), "Granted", "renvoi : Duplicate")
+			Equal(#s.pays, 2, "jamais recrédité")
+			-- Propriétaire du pass ×2 : argent du pack seulement (pas la compensation de 30 min).
+			local x2 = shop()
+			x2.ownsX2 = true
+			buyPack(x2, "PK-C")
+			local _, _, comp = buyPack(x2, "PK-D")
+			Equal((comp :: any).cents, 20 * 40_000)
+			-- Payeur refusé : NotProcessedYet, reçu NON inscrit (Roblox le renverra), puis accordé une fois.
+			local f = shop()
+			buyPack(f, "PK-E")
+			f.payOk = false
+			local refusedDecision, refusedDetail = buyPack(f, "PK-F")
+			Equal(refusedDecision, "NotProcessedYet")
+			Equal(refusedDetail, "Refused:CompensateFailed")
+			Nil(f.purchases["PK-F"])
+			f.payOk = true
+			Equal((buyPack(f, "PK-F")), "Granted")
+			Equal(#f.pays, 2)
+			-- « Refuse » : comportement d'avant (rien versé, reçu non inscrit).
+			local r = shop()
+			buyPack(r, "PK-G", "Refuse")
+			local refuseDecision, refuseDetail = buyPack(r, "PK-H", "Refuse")
+			Equal(refuseDecision, "NotProcessedYet")
+			Equal(refuseDetail, "Refused:Owned")
+			Nil(r.purchases["PK-H"])
+			Equal(#r.pays, 1)
+		end
+	)
+
+	test("M2 : verrou du pack jusqu'au traitement du reçu (aucune 2e fenêtre d'achat)", function()
+		local pack = offered(NOW)
+		True((RobuxShopRules.CanBuyPack(pack, NOW + 10)), "proposé : achetable")
+		local ok, refusal = RobuxShopRules.CanBuyPack(pack, NOW + 10, true)
+		Equal(ok, false)
+		Equal(refusal, "Busy", "reçu attendu : refus")
+		local _, bought = RobuxShopRules.MarkBought(pack, NOW + 20)
+		local _, boughtRefusal = RobuxShopRules.CanBuyPack(bought, NOW + 30, true)
+		Equal(boughtRefusal, "Owned", "reçu traité : déjà acheté")
+		Equal(RobuxShopRules.ReceiptAwaited(nil, 100), false, "rien d'attendu")
+		Equal(RobuxShopRules.ReceiptAwaited(100, 100), true)
+		Equal(RobuxShopRules.ReceiptAwaited(100, 100 + Monetization.PackReceiptWaitSeconds - 1), true)
+		Equal(RobuxShopRules.ReceiptAwaited(100, 100 + Monetization.PackReceiptWaitSeconds), false, "filet borné")
+		Equal(RobuxShopRules.ReceiptAwaited(0 / 0, 100), false)
+		True(Monetization.PackReceiptWaitSeconds >= Monetization.PromptTimeoutSeconds)
+	end)
+
+	test("M3 : le hors ligne attend la possession du pass ×2 (10 s au plus) ; le pass double le plafond", function()
+		Equal(Monetization.OfflinePassWaitSeconds, 10)
+		Equal(OfflineRules.PassWaitOver(true, 0), true, "possession connue : règlement tout de suite")
+		Equal(OfflineRules.PassWaitOver(false, 0), false, "inconnue : attendre")
+		Equal(OfflineRules.PassWaitOver(false, 9.9), false)
+		Equal(OfflineRules.PassWaitOver(false, 10), true, "délai borné")
+		Equal(OfflineRules.PassWaitOver(false, 0 / 0), true, "temps invalide : ne jamais bloquer")
+		Equal(OfflineRules.PassWaitOver(false, 3, 2), true)
+		True(OfflineRules.CreditCap(5, 2) > OfflineRules.CreditCap(5, 1), "plafond plus haut avec le pass ×2")
+	end)
+
+	test("M4 : possession inconnue réessayée sans fin, recul exponentiel borné", function()
+		Equal(RobuxShopRules.OwnershipRetryDelay(1), Monetization.OwnershipRetrySeconds)
+		Equal(RobuxShopRules.OwnershipRetryDelay(2), 2 * Monetization.OwnershipRetrySeconds)
+		Equal(RobuxShopRules.OwnershipRetryDelay(3), 4 * Monetization.OwnershipRetrySeconds)
+		local previous = 0
+		for attempt = 1, 200 do
+			local delay = RobuxShopRules.OwnershipRetryDelay(attempt)
+			True(delay >= previous and delay <= Monetization.OwnershipRetryMaxSeconds, `essai {attempt} : {delay} s`)
+			previous = delay
+		end
+		Equal(RobuxShopRules.OwnershipRetryDelay(10), Monetization.OwnershipRetryMaxSeconds, "plafond atteint")
+		Equal(RobuxShopRules.OwnershipRetryDelay(0 / 0), Monetization.OwnershipRetrySeconds)
+		Nil((Monetization :: any).OwnershipMaxRetries, "plus de nombre maximal d'essais")
+	end)
+
+	test(
+		"m1 : ×2 du pack ignoré pour un propriétaire du pass ×2 (jamais ×4, même conversion refusée)",
+		function()
+			local _, bought = RobuxShopRules.MarkBought(offered(NOW), NOW)
+			local _, pack = RobuxShopRules.Deliver(bought, NOW, 40_000, false)
+			Equal(RobuxShopRules.GroupMultiplier(pack, 1, false), 2)
+			Equal(RobuxShopRules.GroupMultiplier(pack, 1, true), 1, "pass ×2 : le ×2 du pack ne s'applique pas")
+			Equal(RobuxShopRules.BoostApplies(pack, 1, true), false)
+			Equal(RobuxShopRules.TickBoost(pack, 1, 60, true).boostLeft, 30 * 60, "ses secondes restent (conversion)")
+			Equal(RobuxShopRules.GroupMultiplier(pack, 1), 2, "sans le 3e argument : inchangé")
+		end
+	)
+
+	test("m7 : ×2 du pack : sauvegarde demandée toutes les 30 s consommées et à la fin", function()
+		Equal(Monetization.BoostSaveEverySeconds, 30)
+		local checkpoints = 0
+		local left = RobuxShopRules.BoostSecondsMax()
+		while left > 0 do
+			if RobuxShopRules.BoostCheckpoint(left, left - 1) then
+				checkpoints += 1
+			end
+			left -= 1
+		end
+		Equal(checkpoints, RobuxShopRules.BoostSecondsMax() // 30, "une demande par tranche de 30 s")
+		Equal(RobuxShopRules.BoostCheckpoint(1, 0), true, "fin du ×2")
+		Equal(RobuxShopRules.BoostCheckpoint(0, 0), false)
+		Equal(RobuxShopRules.BoostCheckpoint(1800, 1799), false)
+		Equal(RobuxShopRules.BoostCheckpoint(1771, 1770), true)
 	end)
 end

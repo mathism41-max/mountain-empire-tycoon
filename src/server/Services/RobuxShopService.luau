@@ -1,7 +1,7 @@
 --!strict
--- RobuxShopService : boutique Robux du lancement (pack « Pionnier », pass VIP, pass ×2 argent) : ProcessReceipt idempotent, fenêtres d'achat ouvertes par le serveur, offre du pack 24 h réelles depuis le carnet, versement, ×2 du pack, enseigne dorée, prix lus par GetProductInfo. Propriétaire : lead-luau-developer.
+-- RobuxShopService : boutique Robux du lancement (pack « Pionnier », pass VIP, pass ×2 argent) : ProcessReceipt idempotent, fenêtres d'achat ouvertes par le serveur, offre du pack 24 h réelles depuis le carnet, versement, ×2 du pack, enseigne dorée, prix lus par GetProductInfoAsync. Propriétaire : lead-luau-developer.
 --
--- Décisions : DEC-101, DEC-107 (pack validé 18:26 UTC ; aucune chance ni coffre en Robux ; prix par GetProductInfo),
+-- Décisions : DEC-101, DEC-107 (pack validé 18:26 UTC ; aucune chance ni coffre en Robux ; prix par GetProductInfoAsync),
 -- DEC-118 (boutique du lancement). Valeurs : Config/Monetization (COFFRES_V7 §17, §18). Règles pures et tests :
 -- Utilities/RobuxShopRules, tests/unit/RobuxShop.spec. Contrat client : Types/RobuxShop.
 --
@@ -20,14 +20,24 @@
 --   fin de la fenêtre est quand même accordé (le joueur a payé). Argent et ×2 versés AU CARNET (achat avant : ils
 --   attendent, événement PackDeferred) et seulement quand la possession du pass ×2 est connue (jamais ×2 du pack ET
 --   compensation). Argent par le payeur RÉSERVÉ "Pack" (EconomyService.IssuePackPayer) : état « versé » écrit AVANT le
---   crédit, défait si le crédit est refusé. Contenu : motoneige « Pionnier » (inventaire ; le drapeau Snowmobile n'est
---   PAS touché), enseigne dorée sur le guichet (pièces serveur, vues de tout le serveur), 3 thermos (ItemsV7Service).
+--   crédit, défait si le crédit est refusé. Contenu : motoneige « Pionnier » Divine (DEC-120 : objet du catalogue
+--   Monetization.Pack.SledItemId inscrit dans la collection DANS LE MÊME PAS que le reçu, puis
+--   SnowmobileService.RefreshReady ; le drapeau Snowmobile n'est PAS touché), enseigne dorée sur le guichet (pièces
+--   serveur, vues de tout le serveur), 3 thermos (ItemsV7Service). Chemin pur et testé : RobuxShopRules.GrantPack.
+-- - 2e reçu du pack (DEC-121, Monetization.DuplicatePackReceipt = "Compensate") : accordé, l'argent du pack est
+--   versé (raison "Pack"), anomalie "packDuplicate" ; Roblox ne rembourse jamais un produit non accordé.
+-- - Verrou du pack (relecture QA M2) : après « acheté » dans la fenêtre Roblox, aucune 2e fenêtre du pack tant que le
+--   reçu n'est pas traité (au plus Monetization.PackReceiptWaitSeconds) ni tant qu'un reçu inscrit attend son écriture.
+-- - Événements de fête (PackCelebration, PackDeferred, PackDuplicateCredited) d'un reçu : envoyés APRÈS l'écriture
+--   confirmée (relecture QA m6) ; versement plus tard (carnet, tick) : envoyé tout de suite (MarkDirty).
 -- - ×2 du pack : groupe des temporaires (BoostService.GetSpendMultiplier), minuteur EN LIGNE seulement, qui ATTEND
 --   pendant un temporaire plus fort ou égal (RobuxShopRules.TickBoost).
 -- - Pass ×2 acquis pendant le ×2 du pack : les secondes restantes deviennent de la recette de base en € (prorata,
 --   RobuxShopRules.ConvertBoost), ×2 du pack arrêté.
 -- - Passes : Services/RobuxPasses (UserOwnsGamePassAsync sous pcall, cache, PromptGamePassPurchaseFinished SERVEUR).
--- - Prix : GetProductInfo sous pcall, relu toutes les Monetization.PriceRefreshSeconds ; inconnu = 0 (rien affiché).
+-- - Prix : GetProductInfoAsync sous pcall (GetProductInfo est dépréciée), relu toutes les
+--   Monetization.PriceRefreshSeconds ; inconnu = 0 (rien affiché).
+-- - Entonnoir d'analyse (relecture QA M1) : TelemetryService.SetShopGate(isOn) branché au Start.
 --
 -- API publique (serveur) :
 --   RobuxShopService.Register(commands, resolvePlayer, noPlayer) / Help   -- MET_Debug (Studio)
@@ -59,6 +69,7 @@ local ItemsV7Service = require(script.Parent.ItemsV7Service)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local RobuxPasses = require(script.Parent.RobuxPasses)
+local SnowmobileService = require(script.Parent.SnowmobileService)
 local TelemetryService = require(script.Parent.TelemetryService)
 
 type OfferId = RobuxShop.OfferId
@@ -101,7 +112,12 @@ local payPack: ((Player, number) -> boolean)? = nil
 -- Reçus inscrits en mémoire mais pas encore confirmés sur disque (par joueur, pour la session).
 local pendingReceipts: { [Player]: { [string]: boolean } } = {}
 local prompts: { [Player]: { offer: OfferId, at: number } } = {}
+-- QA M2 : os.clock() de la fermeture de la fenêtre du pack sur « acheté », tant que son reçu n'est pas traité.
+local packAwaiting: { [Player]: number } = {}
+-- QA m6 : événements d'un reçu, envoyés après l'écriture confirmée (PurchaseGranted).
+local pendingEvents: { [Player]: { ShopEvent } } = {}
 local lastDeliverAttempt: { [Player]: number } = {}
+local lastConvertAttempt: { [Player]: number } = {}
 local prices: { [string]: number } = {}
 local anomalies: { [string]: number } = {}
 local warned: { [string]: boolean } = {}
@@ -247,9 +263,9 @@ local function publish(player: Player)
 	setAttr(player, PATTR.PackState, status)
 	setAttr(player, PATTR.PackEndsAt, if status == "Offered" then RobuxShopRules.OfferEndsAt(pack) or 0 else 0)
 	setAttr(player, PATTR.PackX2Left, pack.boostLeft)
-	setAttr(player, PATTR.PackX2Active, RobuxShopRules.BoostApplies(pack, other))
+	setAttr(player, PATTR.PackX2Active, RobuxShopRules.BoostApplies(pack, other, RobuxPasses.Owns(player, "X2")))
 	setAttr(player, PATTR.PioneerSign, pack.boughtAt > 0)
-	setAttr(player, PATTR.PioneerSled, pack.boughtAt > 0)
+	setAttr(player, PATTR.PioneerSled, RobuxShopRules.OwnsSled((profile.Data :: any).collection))
 	for offer, attr in PRICE_ATTRS do
 		setAttr(player, attr, if visible(offer) then prices[offer] or 0 else 0)
 	end
@@ -258,74 +274,117 @@ end
 
 -- ===== Contenu du pack =====
 
--- Thermos en attente (réserve de potions pleine : ils arrivent dès qu'il y a de la place). Synchrone.
-local function giveThermos(player: Player, data: any)
-	local pack = readPack(data)
-	if pack.thermosOwed <= 0 then
-		return
-	end
-	local added = ItemsV7Service.AddCharges(player, Monetization.Pack.ThermosItemId, pack.thermosOwed)
-	if added > 0 then
-		local out = table.clone(pack)
-		out.thermosOwed -= added
-		writePack(player, data, out)
-	end
+-- Effets du serveur pour RobuxShopRules.GrantPack / DeliverPack / GiveOwedThermos (tous synchrones).
+local function grantContext(player: Player, data: any, now: number): RobuxShopRules.PackGrantContext
+	return {
+		purchases = data.processedPurchases,
+		collection = data.collection,
+		now = now,
+		carnet = carnetReached(data),
+		x2Known = RobuxPasses.IsKnown(player, "X2"),
+		ownsX2 = RobuxPasses.Owns(player, "X2"),
+		baseCentsPerMinute = baseCentsPerMinute(player),
+		pay = function(cents: number): boolean
+			local pay = payPack
+			return pay ~= nil and pay(player, cents)
+		end,
+		giveThermos = function(charges: number): number
+			return ItemsV7Service.AddCharges(player, Monetization.Pack.ThermosItemId, charges)
+		end,
+	}
 end
 
--- Versement de l'argent et du ×2 (une seule fois). Conditions : acheté, pas versé, carnet atteint, possession du pass
--- ×2 connue. État « versé » écrit AVANT le crédit ; défait si le crédit est refusé (nouvel essai plus tard). Synchrone.
-local function deliver(player: Player, data: any, now: number): boolean
-	local pay = payPack
-	local pack = readPack(data)
-	if pay == nil or pack.boughtAt <= 0 or pack.deliveredAt > 0 then
-		return false
-	end
-	if not carnetReached(data) or not RobuxPasses.IsKnown(player, "X2") then
-		return false
-	end
-	local ownsX2 = RobuxPasses.Owns(player, "X2")
-	local ok, out, cents, boost = RobuxShopRules.Deliver(pack, now, baseCentsPerMinute(player), ownsX2)
-	if not ok then
-		return false
-	end
-	writePack(player, data, out)
-	if not pay(player, cents) then
-		if readPack(data).deliveredAt == out.deliveredAt then
-			writePack(player, data, pack)
-		end
-		lastDeliverAttempt[player] = now
-		recordAnomaly(
-			"packCredit",
-			`prime du pack de {cents} centimes refusée (joueur {player.UserId}) : nouvel essai`
-		)
-		return false
-	end
-	print(`[RobuxShop] {player.UserId} : pack versé ({cents} centimes, ×2 {boost} s, pass ×2 {ownsX2})`)
-	fire(player, {
+local function celebration(player: Player, cents: number, boost: number, boughtAt: number, now: number): ShopEvent
+	print(`[RobuxShop] {player.UserId} : pack versé ({cents} centimes, ×2 {boost} s)`)
+	return {
 		kind = "PackCelebration",
 		cents = cents,
 		boostSeconds = boost,
 		thermos = Monetization.Pack.Thermos,
 		sled = true,
 		sign = true,
-		deferred = now - pack.boughtAt > DEFERRED_AFTER_SECONDS,
-	})
+		deferred = now - boughtAt > DEFERRED_AFTER_SECONDS,
+	}
+end
+
+local function creditRefused(player: Player, now: number)
+	lastDeliverAttempt[player] = now
+	recordAnomaly("packCredit", `prime du pack refusée (joueur {player.UserId}) : nouvel essai`)
+end
+
+-- Thermos en attente (réserve de potions pleine : ils arrivent dès qu'il y a de la place). Synchrone.
+local function giveThermos(player: Player, data: any)
+	if RobuxShopRules.GiveOwedThermos(grantContext(player, data, os.time())) > 0 then
+		PlayerDataService.MarkDirty(player)
+	end
+end
+
+-- Versement plus tard (achat avant le carnet, possession du pass ×2 inconnue, crédit refusé plus tôt) : boucle 1 s.
+-- Fête envoyée tout de suite (MarkDirty : écrite à la prochaine sauvegarde). Synchrone.
+local function deliver(player: Player, data: any, now: number): boolean
+	local boughtAt = readPack(data).boughtAt
+	local delivered, cents, boost, refused = RobuxShopRules.DeliverPack(grantContext(player, data, now))
+	if refused then
+		creditRefused(player, now)
+	end
+	if not delivered then
+		return false
+	end
+	PlayerDataService.MarkDirty(player)
+	fire(player, celebration(player, cents, boost, boughtAt, now))
 	return true
 end
 
--- Attribution d'un reçu du pack (appelée par RobuxShopRules.ProcessReceipt : SYNCHRONE, aucun yield). Refus "Owned"
--- (déjà acheté : rien n'est modifié).
+local function queueEvent(player: Player, event: ShopEvent)
+	local list = pendingEvents[player]
+	if list == nil then
+		list = {}
+		pendingEvents[player] = list
+	end
+	table.insert(list, event)
+end
+
+-- QA m6 : événements d'un reçu envoyés après l'écriture confirmée.
+local function flushEvents(player: Player)
+	local list = pendingEvents[player]
+	pendingEvents[player] = nil
+	if list == nil or not isOn(player) then
+		return
+	end
+	for _, event in list do
+		fire(player, event)
+	end
+end
+
+-- Attribution d'un reçu du pack (appelée par RobuxShopRules.ProcessReceipt : SYNCHRONE, aucun yield) : chemin pur
+-- RobuxShopRules.GrantPack (achat, motoneige « Pionnier » DEC-120, thermos, versement) ; 2e reçu : DEC-121.
 local function grantPack(player: Player, data: any): (boolean, string?)
 	local now = os.time()
-	local ok, out, refusal = RobuxShopRules.MarkBought(readPack(data), now)
-	if not ok then
-		recordAnomaly("packDuplicate", `reçu du pack pour un joueur qui l'a déjà (joueur {player.UserId})`)
+	local ok, refusal, result = RobuxShopRules.GrantPack(grantContext(player, data, now))
+	if not ok or result == nil then
+		recordAnomaly(
+			"packDuplicate",
+			`reçu du pack refusé ({refusal or "?"}) pour le joueur {player.UserId} (DuplicatePackReceipt = `
+				.. `{Monetization.DuplicatePackReceipt})`
+		)
 		return false, refusal
 	end
-	writePack(player, data, out)
-	giveThermos(player, data)
-	if not deliver(player, data, now) and not carnetReached(data) then
-		fire(player, { kind = "PackDeferred" })
+	PlayerDataService.MarkDirty(player)
+	if result.kind == "Compensated" then
+		recordAnomaly(
+			"packDuplicate",
+			`2e reçu du pack accordé pour le joueur {player.UserId} : {result.cents} centimes versés (DEC-121)`
+		)
+		queueEvent(player, { kind = "PackDuplicateCredited", cents = result.cents })
+		return true, nil
+	end
+	if result.creditRefused then
+		creditRefused(player, now)
+	end
+	if result.delivered then
+		queueEvent(player, celebration(player, result.cents, result.boostSeconds, now, now))
+	elseif not carnetReached(data) then
+		queueEvent(player, { kind = "PackDeferred" })
 	end
 	return true, nil
 end
@@ -344,7 +403,13 @@ local function convertBoost(player: Player)
 		return
 	end
 	writePack(player, data, out)
-	if cents > 0 and not pay(player, cents) then
+	local paid = true
+	if cents > 0 then
+		local okPay, result = pcall(pay, player, cents)
+		paid = okPay and result == true
+	end
+	if not paid then
+		-- Refusée : le ×2 du pack reste ignoré pour le propriétaire du pass (jamais ×4, QA m1), nouvel essai par la boucle.
 		if readPack(data).boostLeft == 0 then
 			writePack(player, data, pack)
 		end
@@ -404,6 +469,12 @@ local function handleReceipt(info: { [string]: any }): (Enum.ProductPurchaseDeci
 		if detail == "Saved" then
 			TelemetryService.ShopPurchaseCredited(player, Monetization.Offers[offer].Analytics)
 		end
+		-- QA M2 : reçu du pack traité, le verrou tombe (le pack est « Bought » : CanBuyPack répond "Owned").
+		packAwaiting[player] = nil
+		-- QA m6 : fête et annonces seulement après l'écriture confirmée.
+		flushEvents(player)
+		-- DEC-120 : motoneige « Pionnier » conduisible tout de suite.
+		SnowmobileService.RefreshReady(player)
 		publish(player)
 		return Enum.ProductPurchaseDecision.PurchaseGranted, detail
 	end
@@ -460,7 +531,10 @@ local function onBuy(player: Player, offerArg: unknown)
 			return
 		end
 	else
-		local ok, refusal = RobuxShopRules.CanBuyPack(readPack(profile.Data), os.time())
+		-- QA M2 : pas de 2e fenêtre du pack tant qu'un reçu du pack est attendu ou inscrit sans écriture confirmée.
+		local awaiting = RobuxShopRules.ReceiptAwaited(packAwaiting[player], os.clock())
+			or next(pendingOf(player)) ~= nil
+		local ok, refusal = RobuxShopRules.CanBuyPack(readPack(profile.Data), os.time(), awaiting)
 		if not ok then
 			reply(player, false, refusal)
 			return
@@ -493,12 +567,19 @@ local function closePrompt(player: Player, offer: OfferId, purchased: boolean)
 	if prompt and prompt.offer == offer then
 		prompts[player] = nil
 	end
+	-- QA M2 : « acheté » mais reçu pas encore traité (ProcessReceipt peut arriver APRÈS) : le pack reste verrouillé.
+	if offer == "Pack" and purchased then
+		local profile = PlayerDataService.GetProfile(player)
+		if profile ~= nil and readPack(profile.Data).boughtAt <= 0 then
+			packAwaiting[player] = os.clock()
+		end
+	end
 	if isOn(player) then
 		fire(player, { kind = "PurchaseClosed", offer = offer, purchased = purchased })
 	end
 end
 
--- ===== Prix (GetProductInfo) =====
+-- ===== Prix (GetProductInfoAsync ; GetProductInfo est dépréciée, relecture QA m8) =====
 
 local function fetchPrices(): boolean
 	local complete = true
@@ -507,14 +588,14 @@ local function fetchPrices(): boolean
 		if RobuxShopRules.OfferVisible(spec.Id) then
 			local infoType = if spec.Kind == "GamePass" then Enum.InfoType.GamePass else Enum.InfoType.Product
 			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfo(spec.Id, infoType)
+				return MarketplaceService:GetProductInfoAsync(spec.Id, infoType)
 			end)
 			local price = if ok and typeof(info) == "table" then (info :: any).PriceInRobux else nil
 			if typeof(price) == "number" and price == price and price >= 0 then
 				prices[offer] = math.floor(price)
 			else
 				complete = false
-				recordAnomaly("price", `GetProductInfo({offer}) : {if ok then "prix absent" else tostring(info)}`)
+				recordAnomaly("price", `GetProductInfoAsync({offer}) : {if ok then "prix absent" else tostring(info)}`)
 			end
 		end
 	end
@@ -556,13 +637,28 @@ local function tickPlayer(player: Player, now: number)
 	if pack.thermosOwed > 0 then
 		giveThermos(player, data)
 	end
-	-- ×2 du pack : une seconde de jeu en ligne, seulement s'il s'applique (sinon il attend).
+	-- DEC-120 : motoneige « Pionnier » toujours dans la collection d'un acheteur (filet : collection relue sans elle).
+	if pack.boughtAt > 0 and RobuxShopRules.GiveSled((data :: any).collection) then
+		PlayerDataService.MarkDirty(player)
+		recordAnomaly("sledRestored", `motoneige « Pionnier » remise dans la collection (joueur {player.UserId})`)
+		SnowmobileService.RefreshReady(player)
+	end
+	-- ×2 du pack : une seconde de jeu en ligne, seulement s'il s'applique (sinon il attend). QA m1 : jamais pour un
+	-- propriétaire du pass ×2 (conversion refusée plus tôt : nouvel essai toutes les DELIVER_RETRY_SECONDS).
 	local current = readPack(data)
 	local other = BoostService.GetOtherMultiplier(player)
-	if RobuxShopRules.BoostApplies(current, other) then
-		local out = RobuxShopRules.TickBoost(current, other, 1)
+	local ownsX2 = RobuxPasses.Owns(player, "X2")
+	if ownsX2 and current.deliveredAt > 0 and current.boostLeft > 0 then
+		local last = lastConvertAttempt[player]
+		if last == nil or now - last >= DELIVER_RETRY_SECONDS then
+			lastConvertAttempt[player] = now
+			convertBoost(player)
+		end
+	elseif RobuxShopRules.BoostApplies(current, other, ownsX2) then
+		local out = RobuxShopRules.TickBoost(current, other, 1, ownsX2)
 		RobuxShopRules.WritePack(data.processedPurchases, out)
-		if out.boostLeft <= 0 then
+		-- QA m7 : sauvegarde demandée à chaque tranche de BoostSaveEverySeconds consommée (et à la fin).
+		if RobuxShopRules.BoostCheckpoint(current.boostLeft, out.boostLeft) then
 			PlayerDataService.MarkDirty(player)
 		end
 	end
@@ -623,6 +719,10 @@ function RobuxShopService.Register(
 			spendMultiplier = BoostService.GetSpendMultiplier(player),
 			passFactor = CustomerSpend.PassFactor(player),
 			anomalies = table.clone(anomalies),
+			sled = if profile then RobuxShopRules.OwnsSled((profile.Data :: any).collection) else nil,
+			awaitingReceipt = RobuxShopRules.ReceiptAwaited(packAwaiting[player], os.clock()),
+			pendingReceipts = if pendingReceipts[player] then next(pendingReceipts[player]) ~= nil else false,
+			duplicatePolicy = Monetization.DuplicatePackReceipt,
 		}
 	end
 	commands.RobuxReceipt = function(purchaseId: unknown, target: unknown): Reply
@@ -662,7 +762,18 @@ function RobuxShopService.Register(
 			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
 		end
 		writePack(player, profile.Data, RobuxShopRules.ReadPack({}))
+		-- Motoneige « Pionnier » retirée aussi (rejouer TC-RS-04 depuis zéro ; Studio, store _DEV seulement).
+		local collection = (profile.Data :: any).collection
+		if RobuxShopRules.OwnsSled(collection) then
+			local copy = table.clone(collection.owned)
+			copy[Monetization.Pack.SledItemId] = nil
+			collection.owned = copy
+		end
 		lastDeliverAttempt[player] = nil
+		lastConvertAttempt[player] = nil
+		packAwaiting[player] = nil
+		pendingEvents[player] = nil
+		SnowmobileService.RefreshReady(player)
 		publish(player)
 		return { ok = true }
 	end
@@ -678,6 +789,9 @@ function RobuxShopService.Start()
 	-- Défini UNE seule fois dans tout le jeu (skill roblox-security-review §2).
 	MarketplaceService.ProcessReceipt = processReceipt
 	Net.OnServerEvent(Network.Names.RobuxShopBuy, validateBuy, onBuy)
+	-- QA M1 : l'entonnoir d'analyse ShopFunnel n'accepte les intentions du client que si la boutique est ouverte pour
+	-- ce joueur (même drapeau effectif que le reste du service).
+	TelemetryService.SetShopGate(isOn)
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 		function(player: Player, passId: number, purchased: boolean)
@@ -735,7 +849,10 @@ function RobuxShopService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		pendingReceipts[player] = nil
 		prompts[player] = nil
+		packAwaiting[player] = nil
+		pendingEvents[player] = nil
 		lastDeliverAttempt[player] = nil
+		lastConvertAttempt[player] = nil
 	end)
 
 	-- Prix : relus toutes les PriceRefreshSeconds (plus souvent tant qu'un prix manque), seulement boutique active.

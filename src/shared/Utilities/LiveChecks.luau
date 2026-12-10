@@ -208,6 +208,17 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	for _, entry in k.Rewards or {} do
 		visit(entry, false, true)
 	end
+	-- DEC-120 : objets exclusifs de la boutique Robux (Catalog.Exclusives), contrôlés comme une récompense : fiche de
+	-- leur rareté, jamais comptés dans ItemsPerRarity, jamais dans Items (ni coffre ni vitrine).
+	for _, entry in k.Exclusives or {} do
+		visit(entry, false, true)
+	end
+	local exclusiveIds = k.ExclusiveIds or {}
+	for _, entry in c.Items do
+		if exclusiveIds[entry.id] then
+			table.insert(problems, `{entry.id} : objet exclusif présent dans les coffres ou la vitrine (Items)`)
+		end
+	end
 	if #k.Secrets ~= 3 then
 		table.insert(problems, `Secrets : {#k.Secrets} objets au lieu de 3 (§17.9)`)
 	end

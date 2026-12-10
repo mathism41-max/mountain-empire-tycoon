@@ -46,11 +46,13 @@ local SNAPSHOT: { string } = {
 	-- 123 : DEC-107 C (longue-vue en laiton, Épique à la place de la radio dans les coffres ; la radio garde le 69).
 	-- Relecture QA m5 : renommée depuis « EpicPlaceholdV7 » avant tout profil réel (drapeaux Chests et ItemsV7 éteints).
 	"SpyglassBrass",
+	-- 124 : DEC-120, motoneige « Pionnier » (Divine, exclusive au pack Robux « Pionnier »).
+	"SnowmobPioneer",
 }
 
 return function(test: TestKit.TestFn)
 	test(
-		"ordre figé : les 123 premières places sont identiques à l'instantané (ajout à la fin seulement)",
+		"ordre figé : les 124 premières places sont identiques à l'instantané (ajout à la fin seulement)",
 		function()
 			True(#Catalog.Order >= #SNAPSHOT, `l'ordre a perdu des places : {#Catalog.Order} < {#SNAPSHOT}`)
 			for position, id in SNAPSHOT do

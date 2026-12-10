@@ -21,8 +21,14 @@
 --                                "Phase" (pack pas encore proposé : avant le carnet) | "Busy" (fenêtre d'achat ouverte)
 --   RobuxShopEvent (ToClient)  : (event: ShopEvent)
 -- État : attributs Player (Types/ClientContract.PlayerAttributes, écrits par le serveur seulement) :
---   RobuxShopOn, RobuxVip (répliqué à tous : titre doré, tag de chat), RobuxX2, PackState, PackEndsAt, PackX2Left,
---   PackX2Active, PioneerSign, PioneerSled, et les prix RobuxPricePack / RobuxPriceVip / RobuxPriceX2 (0 = inconnu).
+--   RobuxShopOn, RobuxVip, RobuxX2, PackState, PackEndsAt, PackX2Left, PackX2Active, PioneerSign, PioneerSled, et les
+--   prix RobuxPricePack / RobuxPriceVip / RobuxPriceX2 (0 = inconnu).
+-- Pass VIP au lancement (DEC-121) : titre doré au-dessus du joueur + tag « VIP » dans le chat ; belvédère en MaJ 1.
+--   Source unique : l'attribut Player « RobuxVip » (true = pass possédé, nil = boutique éteinte pour ce joueur ou profil
+--   non chargé), écrit par le SERVEUR seulement (RobuxShopService.publish, d'après RobuxPasses), RÉPLIQUÉ À TOUS les
+--   clients (attribut de l'objet Player). Le client de CHAQUE joueur dessine le titre doré au-dessus des personnages
+--   des joueurs dont `RobuxVip == true` (écouter GetAttributeChangedSignal("RobuxVip") et CharacterAdded) ; texte et
+--   couleur : Config/Monetization.Vip (ChatTag, ChatTagColor). Aucune Remote, aucune valeur venant du client.
 
 export type OfferId = "Pack" | "Vip" | "X2"
 export type OfferKind = "Product" | "GamePass"
@@ -70,6 +76,9 @@ export type ShopEvent =
 	| { kind: "X2Converted", cents: number, seconds: number } -- pass ×2 acheté pendant le ×2 du pack : reste en €
 	| { kind: "PurchaseClosed", offer: OfferId, purchased: boolean } -- fenêtre d'achat Roblox fermée
 	| { kind: "PassOwned", offer: OfferId } -- pass reconnu (achat ou première vérification)
+	-- DEC-121 : 2e achat du pack (déjà possédé) : l'argent du pack est versé à la place (Roblox ne rembourse pas un
+	-- produit non accordé). Texte proposé (ui-ux) : « Tu avais déjà le pack Pionnier : Steve te verse {cents} à la place. »
+	| { kind: "PackDuplicateCredited", cents: number }
 
 -- État du pack dans la sauvegarde (Utilities/RobuxShopRules.ReadPack / WritePack ; clés réservées « ~… » du champ
 -- processedPurchases, voir docs/TechnicalArchitecture.md « Boutique Robux »). Horodatages : os.time() du serveur.

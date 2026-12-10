@@ -87,8 +87,8 @@ end
 local Snowmobile: SnowmobileConfig = deepFreeze({
 	Unlock = {
 		Tier = 3, -- « Station locale » (ouvreur : 1re étape de l'école de ski)
-		-- Motoneige de l'aurore (Divine, coffres) ; l'identifiant de la motoneige « Pionnier » s'ajoute ici si son objet
-		-- n'est pas équipé à "SkinSnowmob" (Lead de la boutique).
+		-- Motoneige de l'aurore (Divine, coffres). La motoneige « Pionnier » du pack (DEC-120, SnowmobPioneer, Divine)
+		-- débloque par son habillage "SkinSnowmob" (ItemEquips), comme les habillages des coffres.
 		ItemIds = { "SnowmobileAurora" },
 		ItemEquips = { "SkinSnowmob" },
 		Provisional = false,
