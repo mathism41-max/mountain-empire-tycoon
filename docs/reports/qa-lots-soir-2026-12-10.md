@@ -126,3 +126,116 @@ Sous-titres et invite :
 - **P-12** Lancer « L'héritage » en réparant un vestige (invite flottante visible juste avant) : aucune invite visible pendant la cinématique, y compris pendant la 1re demi-seconde (capture image par image ou enregistrement). Après la fin, aucune invite périmée (étape 18 de `docs/ui/SOUS_TITRES_ET_INVITES.md`).
 - **P-13** Réplique de Marcel pendant que le joueur se tient près d'une plaque, caméra basse, objet décentré en bas de l'écran : l'invite ne saute pas entre le haut et le bas (S3-8). Capture et vidéo de 10 s.
 - **P-14** Réplique et invite du bas en même temps : la bande se pose au-dessus de l'invite, sans chevauchement (étape 2 de la doc). Capture.
+
+---
+
+# Relecture 2 (prototype-d3, c7b42b8)
+
+Auteur : qa-engineer. Relecture **en lecture seule** (skills `relecture-code-ia`, `roblox-debugging`, `roblox-performance-review`) des commits 6b337fa (correctifs du Play, ArenaLight, R15 S2-1 et S2-2, cadeau S3-1 et S3-2) et a305083 (lot 2 R15), plus 1695681 et 36dd6c2 (monde vivant) déjà fusionnés. Aucun fichier de `src/` ni de `tests/unit/` modifié.
+
+Déjà vérifié en Play par la session principale (non refait ici) : RunAll 167 specs, 1925/1925 ; traces de pas visibles ; coffres Sommet puis Mythique dans l'arène en plein jour ; à la sortie, ClockTime, Atmosphere, effets et caméra Custom rendus.
+
+## Verdict
+
+- **Aucun S1.** Le cadeau du jour reste sûr pour l'argent : aucune attente (`Async`, `wait`) ajoutée entre `store` et la réponse, `BoostReply` ne touche ni `cents` ni la sauvegarde (copie de la réponse seulement), pas de doublon possible.
+- **ArenaLight** rend l'éclairage dans tous les chemins relus (tableau ci-dessous). 2 S3 de robustesse.
+- **R15 : S2-1 et S2-2 corrigés à la lecture**, mais **1 nouveau S2** (hypothèse à reproduire) : un clip de l'Art rétabli après un repli peut reprendre une ancienne piste vide.
+- **7 S3** (R15, cadeau, arène, lot 2, coût du monde vivant).
+
+## 1. ArenaLight : chemins de sortie (lecture)
+
+| Chemin | Résultat | Où |
+|---|---|---|
+| Fin normale, `Skip` (pendant `In` ou la révélation), `Close` | `beginOut` -> `Out` -> `finish` -> `giveBack` -> `pcall(ArenaLight.End)`, sous l'écran noir. | ChestArenaController 306-317, 390-397, 1081-1120 |
+| `Close` avant la scène | `abort` -> `End` sans effet (`holding` faux). | 1114-1117 ; ArenaLight 178-180 |
+| Erreur d'image | `step` sous `pcall` -> `abort` -> `finish` -> `giveBack`. Erreur dans `setup` avant `Begin` : rien à rendre ; erreur dans `Begin` : `holding` déjà vrai, `End` rend les valeurs notées. | 923-933, 401-440 ; ArenaLight 142-174 |
+| Mort ou réinitialisation du personnage | L'éclairage ne dépend pas du personnage. Caméra : `giveBack` reprend le nouvel Humanoid si l'ancien sujet est détruit (325-328). Gel : `BuildController` re-fige le nouveau personnage tant qu'une raison est posée (CharacterAdded, 2870-2876). | ChestArenaController 321-347 |
+| Changement de vallée | Aucun code serveur ni client ne réécrit Lighting ou l'Atmosphere à ce moment (`grep` : seuls LightingController, LightFreeze, OpeningScene écrivent Lighting). | — |
+| Cinématique qui démarre | `PlayMilestone` attend la fin de l'arène (`arenaPlaying`, ARENA_WAIT_MAX 180 s > RevealHoldMax 120 s) ; `ChestOpening.BlockReason` refuse l'arène pendant une cinématique ; invites coupées pendant l'arène. Si un `LightFreeze` tournait malgré tout, ses rallumages d'effets sont réteints (ArenaLight 93-98) et `Released` réapplique la brume. | CinematicController 1001-1012 |
+| LightingController / DistantViewController en pause | Les deux lisent `IsHolding()` ; LightingController reprend par un fondu depuis `shown` (= valeurs rendues) ; DistantView réapplique au signal `Released`. | LightingController 245-255 ; DistantViewController 90, 372 |
+| Gel « ChestArena » | Posé avant la caméra Scriptable, levé après la caméra rendue (ordre inverse) ; la levée d'un autre gel ne le lève pas. | 272-303, 345-347 |
+
+Fuites : connexions (`Enabled` de chaque effet, `ChildAdded` de Lighting et de la caméra) coupées et `effects` vidé à chaque `End`. Rien par image.
+
+## 2. Défauts
+
+### S2-3 (nouveau, hypothèse à reproduire) : clip de l'Art rétabli, mais ancienne piste vide reprise
+- **Fichier** : `src/client/Characters/R15Rig.luau` l. 232-236 (`giveUp` retire un clip **sans animation par défaut** sans détruire les pistes des rigs), l. 258-262 (`restoreClip` rejoue avec `queueReplay(clip)` **sans** `reloadEmpty`), l. 731-735 (`track()` rend la piste existante car `sources[clip] == originals[clip]`), l. 695-698 (`checkLoaded` : `trackBorn` déjà effacé au délai -> « Done », plus aucune surveillance).
+- **Clips touchés** : ceux sans `DefaultClips` : Ski, Queue, Run, TBarRide, DrinkCocoa, FallGetUp, ColdRubHands, TicketHandover. Idle, Walk, Sit et Wave ne sont pas touchés (le repli change l'Animation, donc la piste est recréée).
+- **Scénario** : connexion lente (PS5, 1re arrivée). La piste `Ski` reste vide 8 s après la fin du préchargement -> `giveUp(retry)` -> skieurs sur `Idle`. 15 s plus tard, le nouvel essai réussit : « animation de l'Art rétablie ». `Play(rig, "Ski")` reprend alors l'**ancienne** piste créée avant l'arrivée de l'asset. Si elle ne se remplit pas (le code le suppose lui-même dans l'autre branche, l. 251-254), les skieurs glissent en pose de repos jusqu'à la fin de la session, sans `warn` ni nouveau repli. Les figurants lointains (gelés, `current = nil`) ne sont pas rejoués et retrouvent la même piste vide en s'approchant.
+- **Correctif proposé (Lead)** : dans `track()`, traiter comme périmée une piste `Length <= 0` dont `trackBorn` est effacé (délai déjà constaté) : la détruire et la recharger. En plus, `queueReplay(clip, true)` dans les deux branches de `restoreClip`. Test : procédure P-22.
+
+### S3-11 : surveillance d'une piste épuisée pendant un préchargement long ; `TimedOut` ne pose aucun repli
+- `R15Rig.luau` l. 690 (`WATCH_ROUNDS = 8`, soit environ 66 s), l. 717-726, l. 281-284 (verdict « Retry » : `scheduleRetry` seul).
+- Les tours « Pending » (préchargement en cours) comptent dans les 8. Si le statut `TimedOut` arrive plus de 58 s environ après la création d'une piste d'un rig qui ne reçoit qu'un seul `Play` (Lina assise, scène longue), plus personne ne pose le repli : pose de repos jusqu'à la réussite d'un nouvel essai (au pire jamais après 5 essais).
+- Correctif proposé : sur « Retry », appeler `giveUp(clip, "préchargement trop long", true)` si l'Animation courante est l'originale (repli temporaire, rétabli au succès), ou ne pas compter les tours « Pending ». Mineur : `retries[clip]` n'est jamais remis à zéro après un succès (l. 196-215).
+
+### S3-12 : `party` et `speed` de la réponse comptent aussi une activation immédiate ; commentaire du contrat faux
+- `BoostService.Grant` (l. 224-236) renvoie les boosts **donnés**, y compris ceux activés tout de suite quand la réserve est pleine. `DailyRules.BoostReply` les recopie dans `party` / `speed`.
+- `Types/Refonte.luau` l. 552 dit « Vitesse réellement ajoutée au stock (0 si la réserve était pleine) » : faux. Une réserve pleine donne `speed = 1`, boost **activé**. 0 veut dire réserve pleine **et** activation refusée. Même imprécision pour le `warn` de `DailyGiftService` l. 189 (« réserve pleine »).
+- Effet joueur : 5 Vitesses en réserve, cadeau du jour avec Vitesse : le client (`UI/DailyGift.luau` l. 739-740) joue « ajouté à la réserve » sur « Utiliser », alors que la Vitesse tourne déjà. Aucun effet sur l'argent ni sur la sauvegarde.
+- Correctif proposé (Lead puis ui-ux) : `Grant` renvoie `(stockés, activés)` ; la réponse porte `speedActivated` / `partyActivated` ; corriger le commentaire du type. Ajouter le cas au spec `DailyParty` (`BoostReply` avec activation).
+
+### S3-13 : le client n'exploite pas encore la réponse corrigée (reste de S3-5)
+- `UI/DailyGift.luau` : `partyStarted` n'est lu nulle part (`grep`). Une Fête perdue (`party = 0`) n'affiche rien. Après une Fête lancée (`partyNow`), l. 768-770 placent encore la sélection de la manette sur « Utiliser » de la Fête (gaspillage possible d'une Fête de la réserve, S3-5).
+- Propriétaire : ui-ux.
+
+### S3-14 : ArenaLight ne note pas un effet que le monde ÉTEINT pendant la scène
+- `src/client/ChestArena/ArenaLight.luau` l. 85-99 et 198-205 : l'effet est déjà à `false`. Une écriture `false` d'un autre module ne déclenche donc pas `GetPropertyChangedSignal`, et `End` le rallume à son état d'avant. L'en-tête (l. 12, « tels que le monde les a redemandés ») ne vaut que pour les rallumages.
+- Impact actuel : aucun cas trouvé. Le seul module qui éteint un effet du monde en jeu est ImageGradeController avec le filtre « Actuel », un effet neutre. Correctif : préciser l'en-tête, ou demander aux propriétaires des effets de réappliquer leur état au signal `Released`.
+
+### S3-15 : Bloom propre détruit -> toutes les arènes suivantes échouent
+- `ArenaLight.luau` l. 118-135 : `bloom` est gardé entre les scènes. S'il est détruit (caméra remplacée pendant la scène, avec le Bloom dessous), le `b.Parent = ...` suivant lève une erreur dans `Begin` -> `abort` à chaque ouverture (« image : … »). Aucun code du projet ne remplace la caméra (`grep CurrentCamera =`) : cas rare. Correctif : recréer le Bloom si l'affectation échoue (`pcall`).
+
+### S3-16 : chute d'un skieur proche mais gelé ; rattrapage faussé si la vitesse change
+- `src/client/Characters/VisitorExtras.luau` l. 93-104 : la chute ne vérifie que `rig ~= nil`, pas que le rig est animé (`rig.current`). Le budget `MaxAnimated` et la distance de coupure de l'image précédente peuvent geler un rig proche. Le skieur s'arrête alors 3,2 s sans animation.
+- `stageSeconds` est calculé avec le `timeScale` du moment : une accélération en cours de descente (boost) peut laisser le rattrapage inachevé à la fin de l'étape, puis le skieur saute à l'étape suivante. Correctif : exiger `rig.current ~= nil`, et finir le rattrapage avant le changement d'étape.
+
+### S3-17 : indexation des sapins d'un seul coup (coût à mesurer)
+- `src/client/Controllers/TreeSnowController.luau` l. 147-156 et 117-140 : `watchFolder` lit tous les sapins présents (jusqu'à 3 500 dans la forêt) et appelle `GetBoundingBox` pour chacun, dans la même image au démarrage puis à chaque arrivée par streaming. Risque d'à-coup à l'arrivée sur PS5 (hypothèse, non mesurée). Correctif si la mesure dépasse environ 4 ms : indexer par tranches bornées en `os.clock()`.
+
+### Corrections de la relecture 1 (à la lecture)
+- **S2-1** : corrigé (`queueReplay` après chaque repli ou retour, `watchTrack` sans nouveau `Play`, `rig.wanted`). Généré, non rejoué en Play.
+- **S2-2** : corrigé (statut du préchargement suivi par clip, `TimedOut` = nouvel essai, délai compté à partir de la fin du préchargement, repli temporaire). Voir S2-3 et S3-11.
+- **S3-1** : réponse du serveur corrigée (S3-12 et S3-13 restent). **S3-2** : journalisé. **S3-10** : `SetPhase` (boucle bornée à 16 s, arrêtée si le clip change) et `NamedGesture` refusé -> `nil`.
+- Les autres S3 de la relecture 1 (S3-3 à S3-9) ne sont pas touchés par ces commits.
+
+## 3. Lot 2 et monde vivant : coût PS5 et nettoyage (lecture)
+
+| Module | Coût | Nettoyage |
+|---|---|---|
+| R15Fx | Une seule pièce invisible et deux émetteurs, `Emit` seulement (7 et 4 particules). Vapeur : 1 émetteur à 1,5 /s par gobelet montré, coupé avec le gobelet. Rien si `fxAllowed` est faux (mouvements réduits ou qualité basse, VisitorController 1260). | Pièce recréée si détruite ; vapeur portée par le gobelet. |
+| VisitorExtras | À chaque image et pour chaque figurant montré : quelques recherches dans des tables ; `MarksBetween` crée une table seulement pendant un geste. Perche : C0 et taille écrits seulement si la longueur change de plus de 0,05 (rampes aux gares). | Gobelet caché hors `DrinkCocoa` ou si le rig est gelé ; perche cachée hors `TBarRide`. Les pièces sont dans `rig.holder` (détruites avec lui) ; tables à clés faibles ; corps rangés hors du Workspace (`parkFigure`). |
+| NpcRigController (forfait) | `counterOf` parcourt le dossier de la station 2 fois par seconde. `followTicket` : une connexion Heartbeat par remise, coupée au plus tard `ticketUntil + 1` s (≤ 3,5 s). | Pas de fuite : deux remises qui se suivent partagent `ticketUntil` et s'arrêtent ensemble. |
+| FootprintController | 15 Hz sur 7 personnages au plus, 1 ou 2 rayons par trace posée (jamais par image), réserve fixe de 120 pièces, fondu à 4 Hz. Liste et filtre à 2 Hz. | Pièces rangées sous la carte, jamais recréées (`fresh` seulement pour un nouvel emplacement). |
+| TreeSnowController | 8 Hz, 9 mailles par personnage, `MaxPuffsPerSecond`, `BulkMoveTo` pour le tremblement (remis exactement). | Grille mise à jour par ChildAdded et ChildRemoved. À-coup possible à l'indexation (S3-17). |
+| ChimneySmokeController | Une fois par `CheckSeconds` ; un émetteur par cheminée, créé à la demande, nombre allumé borné par `SmokeSlots(level)`. Lit `Lighting.ClockTime` : pendant l'arène il voit 0,6 (sans effet visible, rendu à la sortie). | Repères sortis du monde oubliés à chaque passage. |
+
+Verdict coût : rien de bloquant à la lecture. Il manque une mesure réelle : 120 traces transparentes, la vapeur et 40 visiteurs ensemble (P-20).
+
+## 4. Vérifications réellement effectuées (relecture 2)
+
+| Vérification | Sortie |
+|---|---|
+| `git show --stat` et diffs de 6b337fa, a305083 (et 1695681, 36dd6c2 pour les contrôleurs du monde vivant) | lus ; ArenaLight, R15Rig (l. 100-1080), R15Fx, VisitorExtras, FootprintController lus en entier ; ChestArenaController, DailyGiftService, BoostService (Grant, StartTimed), TreeSnow, ChimneySmoke, BuildController (gel), LightingController, DistantViewController, ImageGradeController, LightFreeze : parties concernées |
+| `py -3 -I tools/code/check_top_locals.py` | `[top-locals] OK : 719 module(s), aucun au-dessus de 180` |
+| `stylua --check` (contenu en LF, par l'entrée standard) sur les 13 fichiers relus | OK pour les 13 |
+| Recherche de `wait(`, `spawn(`, `delay(` sans `task.`, `TODO`, `FIXME` dans ces fichiers | aucune occurrence |
+| Specs modifiées (`CharacterRigs`, `DailyParty`, `R15Clips`, `ChestArena`, `SnowLife`) | aucune assertion retirée ni affaiblie (seulement des ajouts et la liste des clips connus étendue au lot 2) |
+| `grep partyStarted` dans `src/client` | aucun lecteur (S3-13) |
+| RunAll | **non relancé ici** ; 1925/1925 selon la session principale (c7b42b8) |
+
+Statut le plus haut prouvé par cette relecture : **généré et relu**. Les comportements cités comme tenus le sont à la lecture, pas en jeu.
+
+## 5. Tests Play restants (session principale, place de test, `MET_PlayerData_DEV`)
+
+Restent de la relecture 1 : P-1 à P-14, sauf P-0 (RunAll, fait). Nouveaux tests :
+
+- **P-15 Arène, tous les chemins** (au coucher du soleil, ClockTime 17) : relever avant l'arène, avec la barre de commande **en lecture seule**, `Lighting.ClockTime`, `Brightness`, `ExposureCompensation`, `Ambient`, l'`Atmosphere` (`Density`, `Haze`, `Glare`) et `Enabled` de chaque `PostEffect` de Lighting et de la caméra. Puis `MET_DebugArena` = `Epic` suivi tout de suite de `Close` (pendant le noir), `Epic:hold` + `Skip` deux fois, `Mythic` jusqu'au bout. Après chaque sortie, mêmes valeurs qu'avant (le cycle reprend ensuite par son fondu). `ArenaLight.GetDebug()` : `holding = false`, `restoreErrors = 0`.
+- **P-16 Réinitialisation pendant l'arène** (Échap -> Réinitialiser pendant la roue) : à la sortie, caméra Custom sur le nouveau personnage, personnage figé jusqu'à la fin de l'arène puis libre, éclairage rendu, aucun `[Gel]` qui reste.
+- **P-17 Réglages pendant l'arène** (si le menu est accessible) : changer la qualité ou « Effets visuels ». À la sortie, la brume suit le nouveau réglage (`Released`) et aucun effet n'est rallumé à tort (S3-14).
+- **P-18 Palier de cinématique pendant l'arène** : déclencher un achat qui lance un palier pendant l'arène. Le palier joue après la sortie, jamais pendant.
+- **P-19 Lot 2 visible** (place de test : `Lot2.Fall.ChanceShare = 1` en local) : chute près de la caméra puis relevé, sans saut de position ; perche jusqu'au câble aux gares (8) et entre les pylônes (12) ; gobelet dans la main à la buvette, avec vapeur ; forfait du guichetier visible environ 1,0-1,75 s quand le client change ; aucune particule avec « réduire les mouvements » ni en qualité basse. Captures.
+- **P-20 Coût PS5** (ou Studio : 1 client et 1 serveur, fenêtre au premier plan) : MicroProfiler avec 40 visiteurs, traces, sapins et fumée allumés. Image ≤ 16,6 ms ; mesurer aussi l'arrivée (indexation des sapins, S3-17). Noter dans `docs/reports/perf-2026-12-xx-monde-vivant.md`.
+- **P-21 Cadeau, réponse vraie** : (a) 2 Fêtes de la réserve lancées, puis cadeau du jour 1 : dans le journal client de l'`ActionResult`, `partyNow` = `partyStarted` = secondes réellement données (≤ 540 restantes). (b) `partyUsedToday` = 1 800 : `partyNow` absent, `partyStarted = 0`, `party = 1`, `BoostStock` +1. (c) Réserve pleine en plus : `party = 0` et `warn … Fête du cadeau perdue`. (d) 5 Vitesses en réserve et cadeau avec Vitesse : `speed = 1`, mais la Vitesse est **active** (constat de S3-12). Solde identique à +cents dans les 4 cas.
+- **P-22 Repli R15 puis retour** (S2-3, S2-1, S2-2) : simulateur réseau très lent dès l'arrivée. Attendre `[R15Rig] clip Ski … nouvel essai plus tard`, puis `clip Ski chargé : animation de l'Art rétablie`. 15 s après, `R15Rig.Diagnose().unloaded` doit être vide, et les skieurs proches **et** ceux qui arrivent de loin doivent être animés (capture). Si `unloaded` contient `Ski` : S2-3 confirmé.
