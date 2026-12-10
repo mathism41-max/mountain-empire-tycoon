@@ -29,7 +29,9 @@
 --                                              --   « Nom : » en tête du texte (SubtitleRules.Split)
 --   SubtitleBar.Hide()
 --   SubtitleBar.IsShown(): boolean
---   SubtitleBar.Gui(): GuiObject?              -- bande à l'écran (obstacle de UI/WorldPrompt), nil si cachée
+--   SubtitleBar.Gui(): GuiObject?              -- bande à l'écran, nil si cachée
+--   SubtitleBar.Covers(min, max, margin?): bool -- obstacle de UI/WorldPrompt : bande actuelle ET sa place la plus
+--                                              --   basse (S3-8, SubtitleRules.SweptRect)
 --   SubtitleBar.AddObstacle(fn)                -- fn() -> GuiObject? : élément du bas au-dessus duquel la bande se pose
 
 local GuiService = game:GetService("GuiService")
@@ -442,6 +444,26 @@ function SubtitleBar.Gui(): GuiObject?
 		return nil
 	end
 	return holder
+end
+
+-- Obstacle de UI/WorldPrompt (relecture QA S3-8) : vrai si le rectangle (pixels écran, agrandi de `margin`) touche la
+-- bande entre sa place actuelle et sa place la plus basse (SubtitleRules.SweptRect) : l'invite flottante ne saute plus
+-- entre le haut et le bas pendant une réplique.
+function SubtitleBar.Covers(minPoint: Vector2, maxPoint: Vector2, margin: number?): boolean
+	local current = screen
+	local object = SubtitleBar.Gui()
+	if current == nil or object == nil or not current.gui.Enabled then
+		return false
+	end
+	local root, scale = screenRoot()
+	local size = object.AbsoluteSize
+	if root == nil or scale == nil or size.X <= 0 or size.Y <= 0 then
+		return false
+	end
+	local rootBottom = root.AbsolutePosition.Y + root.AbsoluteSize.Y
+	local a, b = SubtitleRules.SweptRect(object.AbsolutePosition, size, rootBottom, scale.Scale)
+	local pad = margin or 0
+	return maxPoint.X > a.X - pad and minPoint.X < b.X + pad and maxPoint.Y > a.Y - pad and minPoint.Y < b.Y + pad
 end
 
 function SubtitleBar.AddObstacle(fn: () -> GuiObject?)

@@ -198,6 +198,18 @@ ChestOpeningRules.ArenaKeep = table.freeze({
 	"MET_GadgetBagPick",
 })
 
+-- Étiquettes du monde dessinées par-dessus tout (BillboardGui / SurfaceGui AlwaysOnTop du Workspace : prix des
+-- plaques, bulles des guichets, flèches, médaille de réparation…) : cachées pendant l'arène (UI/WorldLabels), sauf
+-- celles de l'arène elle-même (modèle `ArenaRootName`, Lead : ChestArena/ArenaScene). Sans AlwaysOnTop, la grotte
+-- les cache déjà (et le monde est à des dizaines de milliers de studs) : on n'y touche pas.
+ChestOpeningRules.ArenaRootName = "MET_ChestArena"
+
+export type WorldLabelInfo = { isLabel: boolean, enabled: boolean, alwaysOnTop: boolean, inScene: boolean }
+
+function ChestOpeningRules.HideWorldLabel(info: WorldLabelInfo): boolean
+	return info.isLabel and info.enabled and info.alwaysOnTop and not info.inScene
+end
+
 ChestOpeningRules.ArenaSkipGuard = 0.35 -- s : l'appui qui a ouvert le coffre ne passe rien
 ChestOpeningRules.ArenaSkipGap = 0.25 -- s : deux « Passer » rapprochés (bouton sélectionné + touche) n'en font qu'un
 

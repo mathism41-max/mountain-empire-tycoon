@@ -92,4 +92,43 @@ return function(test: TestKit.TestFn)
 		Equal(icon, "Coin")
 		Equal(text, "2 000 €")
 	end)
+
+	-- Relecture QA S3-5 (qa-lots-soir-2026-12-10) : réponse du serveur après DailyRules.BoostReply.
+	test("S3-5 : sort de la Fête d'après partyStarted", function()
+		Equal(R.PartyOutcome({ party = 1, partyNow = 300, partyStarted = 300, speed = 0 }), "Started")
+		Equal(R.PartyOutcome({ party = 1, partyNow = 120, partyStarted = 120, speed = 0 }), "Started", "bornée")
+		Equal(R.PartyOutcome({ party = 1, partyStarted = 0, speed = 0 }), "Stored", "rien lancé : réserve")
+		Equal(R.PartyOutcome({ party = 0, partyStarted = 0, speed = 0 }), "Lost", "réserve pleine, plafond atteint")
+		Equal(R.PartyOutcome({ party = 1, speed = 0 }), "Stored", "jour à Fête dans la réserve")
+		Equal(R.PartyOutcome({ party = 0, speed = 1 }), "None")
+		-- Ancien serveur (sans partyStarted) : partyNow fait foi.
+		Equal(R.PartyOutcome({ party = 1, partyNow = 300, speed = 0 }), "Started")
+		Equal(R.PartyOutcome({ party = 1, partyStarted = 0 / 0, speed = 0 }), "Stored", "NaN : rien lancé")
+	end)
+
+	test("S3-5 : jamais « Utiliser » de la Fête quand elle tourne déjà", function()
+		Equal(R.FocusAfterGift({ party = 1, partyNow = 300, partyStarted = 300, speed = 0 }), "Day")
+		Equal(
+			R.FocusAfterGift({ party = 1, partyNow = 300, partyStarted = 300, speed = 1 }),
+			"Day",
+			"même avec Vitesse"
+		)
+		Equal(R.FocusAfterGift({ party = 1, partyStarted = 0, speed = 0 }), "Party", "rangée : choix immédiat")
+		Equal(R.FocusAfterGift({ party = 0, speed = 1 }), "Speed")
+		Equal(R.FocusAfterGift({ party = 0, partyStarted = 0, speed = 0 }), "Day", "perdue")
+		Equal(R.FocusAfterGift({ party = 0, speed = 0 }), "Day", "argent seul")
+	end)
+
+	test("S3-5 : sélection à l'ouverture de la fenêtre", function()
+		Equal(R.OpenFocus(true, { Party = 2 }, { Party = 100 }), "Claim")
+		Equal(R.OpenFocus(false, { Party = 1, Speed = 1 }, { Party = 0, Speed = 0 }), "Party")
+		Equal(R.OpenFocus(false, { Party = 1, Speed = 1 }, { Party = 240, Speed = 0 }), "Speed", "Fête en cours")
+		Equal(R.OpenFocus(false, { Party = 1 }, { Party = 240 }), "Day", "seul boost déjà en cours")
+		Equal(R.OpenFocus(false, {}, {}), "Day", "réserve vide : jamais un « Utiliser » grisé")
+	end)
+
+	test("S3-5 : message de la Fête perdue", function()
+		True(typeof(D.PartyLost) == "string" and D.PartyLost ~= "", "Daily.PartyLost")
+		True(typeof(Strings.Refonte.Hud.BoostOn.Party) == "string", "« Fête ! » (BoostOn.Party)")
+	end)
 end

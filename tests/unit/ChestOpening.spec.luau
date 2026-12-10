@@ -648,4 +648,21 @@ return function(test: TestKit.TestFn)
 			True(typeof(Strings.Chest.SkipHint[device]) == "string", `« Passer » ({device})`)
 		end
 	end)
+
+	-- Play du 2026-12-10 soir : étiquettes AlwaysOnTop du monde visibles dans l'arène (UI/WorldLabels).
+	test("Arène : étiquettes AlwaysOnTop du monde cachées, sauf celles de l'arène", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.ArenaRootName, "MET_ChestArena", "nom du modèle de l'arène (ChestArena/ArenaScene)")
+		local function hide(isLabel: boolean, enabled: boolean, onTop: boolean, inScene: boolean): boolean
+			return Rules.HideWorldLabel({ isLabel = isLabel, enabled = enabled, alwaysOnTop = onTop, inScene = inScene })
+		end
+		True(hide(true, true, true, false), "prix d'une plaque, bulle d'un guichet")
+		True(not hide(true, true, true, true), "carte de l'objet dans l'arène")
+		True(not hide(true, true, false, false), "étiquette sans AlwaysOnTop : la grotte la cache")
+		True(not hide(true, false, true, false), "déjà éteinte : rien à rendre")
+		True(not hide(false, true, true, false), "pas une étiquette")
+	end)
 end

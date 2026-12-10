@@ -213,4 +213,59 @@ return function(test: TestKit.TestFn)
 		True(not WP.Overlap(Vector2.new(0, 0), Vector2.new(10, 10), Vector2.new(15, 0), Vector2.new(20, 10)))
 		True(WP.Overlap(Vector2.new(0, 0), Vector2.new(10, 10), Vector2.new(15, 0), Vector2.new(20, 10), 6))
 	end)
+
+	-- Relecture QA du 2026-12-10 soir (docs/reports/qa-lots-soir-2026-12-10.md).
+	test("S3-7 : Enabled écrit seulement quand notre souhait change", function()
+		True(WP.WriteEnabled(false, true), "allumer")
+		True(WP.WriteEnabled(true, false), "éteindre")
+		True(not WP.WriteEnabled(true, true), "même souhait à chaque tick : rien n'est réécrit")
+		True(not WP.WriteEnabled(false, false))
+		-- Garde : éteinte par un autre module (UiHider) / rallumée par lui / notre propre écriture.
+		Equal(WP.ExternalChange(true, false), "Hidden")
+		Equal(WP.ExternalChange(false, true), "Shown")
+		Nil(WP.ExternalChange(true, true), "notre écriture")
+		Nil(WP.ExternalChange(false, false))
+	end)
+
+	test("S3-8 : la bande testée de sa place actuelle à sa place la plus basse", function()
+		-- Écran de 720 px de haut, échelle 1 ; bande de 60 px montée de 100 px (au-dessus de l'invite du bas).
+		local rootBottom = 720
+		local raisedTop = rootBottom - (Sub.Margin + 100) - 60
+		local a, b = Sub.SweptRect(Vector2.new(300, raisedTop), Vector2.new(400, 60), rootBottom, 1)
+		Equal(a.Y, raisedTop, "haut : place actuelle")
+		Equal(b.Y, rootBottom - Sub.Margin, "bas : place la plus basse")
+		Equal(a.X, 300)
+		Equal(b.X, 700)
+		-- Invite flottante basse qui touchait la bande posée en bas : elle la touche encore (pas de saut).
+		local pMin, pMax =
+			Vector2.new(450, rootBottom - Sub.Margin - 40), Vector2.new(600, rootBottom - Sub.Margin - 10)
+		True(WP.Overlap(pMin, pMax, a, b), "toujours couverte pendant la réplique")
+		-- Bande à sa place la plus basse : rectangle = la bande elle-même.
+		local lowTop = rootBottom - Sub.Margin - 60
+		a, b = Sub.SweptRect(Vector2.new(300, lowTop), Vector2.new(400, 60), rootBottom, 1)
+		Equal(a.Y, lowTop)
+		Equal(b.Y, rootBottom - Sub.Margin)
+		-- Échelle 1,5 : la marge suit l'échelle ; échelle invalide = 1.
+		a, b = Sub.SweptRect(Vector2.new(0, 500), Vector2.new(100, 60), 1080, 1.5)
+		Equal(b.Y, 1080 - Sub.Margin * 1.5)
+		a, b = Sub.SweptRect(Vector2.new(0, 500), Vector2.new(100, 60), 720, 0 / 0)
+		Equal(b.Y, 720 - Sub.Margin)
+	end)
+
+	test("S3-9 : repli de la touche sans police (formes dessinées)", function()
+		Equal((WP.PadFallback("ButtonX")), "Square")
+		Equal((WP.PadFallback("ButtonB")), "Circle")
+		Equal((WP.PadFallback("ButtonA")), "Cross")
+		Equal((WP.PadFallback("ButtonY")), "Triangle")
+		local shape, text = WP.PadFallback("ButtonL1")
+		Nil(shape)
+		Equal(text, "L1")
+		shape, text = WP.PadFallback("DPadUp")
+		Nil(shape)
+		Equal(text, "?", "nom trop long : jamais un texte qui déborde")
+		for _, name in { "ButtonL1", "ButtonR2", "Thumbstick1" } do
+			local _, short = WP.PadFallback(name)
+			True(string.match(short, "^[%w%?]+$") ~= nil, `ASCII seulement ({name})`)
+		end
+	end)
 end
