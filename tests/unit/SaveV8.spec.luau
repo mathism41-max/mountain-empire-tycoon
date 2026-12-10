@@ -244,7 +244,8 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 		pads[pad.id] = NOW
 	end
 	-- DEC-107 G : drapeau de l'entonnoir au maximum (clé `af`, ~10 octets) compris dans le pire cas.
-	data.onboarding = { phase = "FreeBuild", pads = pads, servedByHand = 2 ^ 31 - 1, funnel = 2 ^ 14 - 1 }
+	-- U1 : moments uniques au maximum (clé `mo`) compris aussi.
+	data.onboarding = { phase = "FreeBuild", pads = pads, servedByHand = 2 ^ 31 - 1, funnel = 2 ^ 14 - 1, moments = 3 }
 	local crew: { [string]: any } = {}
 	local stepRecords: { [string]: number } = {}
 	for post, spec in config.Staff do

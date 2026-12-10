@@ -141,6 +141,8 @@
 --                                                     "Customer" RÉEL (argent du profil de test), compteur remis à 0
 --   D:Invoke("SummitReset", cible?)                -> grand chalet SEUL remis à zéro (gc = 0, apparition « Base »)
 --   D:Invoke("SummitHint", cible?)                 -> réplique de Marcel envoyée tout de suite (Studio)
+--   D:Invoke("EarlyMoments", arg?, cible?)        -> U1 : état des 2 moments ; arg nombre = secondes de jeu ajoutées
+--                                                  (session, Studio : 1080 -> coffre, 1260 -> navette) ; "reset" = bits effacés
 --   D:Invoke("SummitTrail", "on"|"off", cible?)    -> sentier ouvert sans le télésiège d'Émile (Studio)
 --   D:Invoke("SummitOpenSeconds", s, cible?)       -> secondes « sentier ouvert » de la session (indice à 1 200 s)
 --   D:Invoke("SummitBuy" | "SummitTravel" | "SummitMove" | "SummitParty" | "SpawnChoose", args..., cible?)
@@ -310,6 +312,7 @@ local ProgressService = require(script.Parent.ProgressService)
 local PadService = require(script.Parent.PadService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local SummitService = require(script.Parent.SummitService)
+local EarlyMomentService = require(script.Parent.EarlyMomentService)
 local VillageService = require(script.Parent.VillageService)
 local V1Service = require(script.Parent.V1Service)
 local OfflineService = require(script.Parent.OfflineService)
@@ -462,6 +465,7 @@ COMMANDS.Help = function(): Reply
 			"SummitVip [cible]  (crédit Customer réel)",
 			"SummitReset [cible]",
 			"SummitHint [cible]",
+			"EarlyMoments [secondes de jeu en plus | reset] [cible]  (U1 : coffre de Marcel, navette ; Studio)",
 			"SummitTrail <on|off> [cible]",
 			"SummitOpenSeconds <secondes> [cible]",
 			"SummitBuy <bloc 1..11> <site 1|2> [cible]",
@@ -2327,6 +2331,19 @@ COMMANDS.SummitReset = function(target: unknown): Reply
 		return noPlayer(target)
 	end
 	return summitReply(player, SummitService.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.EarlyMoments = function(arg: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if arg == "reset" and not EarlyMomentService.ResetForDebug(player) then
+		return { ok = false, error = "hors Studio ou store de production" }
+	elseif typeof(arg) == "number" and not EarlyMomentService.SetPlayOffsetForDebug(player, arg) then
+		return { ok = false, error = "hors Studio" }
+	end
+	return EarlyMomentService.GetDebugState(player) or { ok = false, error = "profil non chargé" }
 end
 
 COMMANDS.SummitHint = function(target: unknown): Reply

@@ -63,6 +63,8 @@
 --     station telle qu'envoyée aux clients (VisitorRules.SnapshotVisitors), accélération et secondes depuis le dernier
 --     pas (VisitorHitService : boules qui touchent un visiteur). nil : station fermée ou absente.
 --   VisitorService.GroupArrived : Signal<(Player, string)>  -- arbre v2 : groupe arrivé (véhicule animé, SkillVisualService)
+--   VisitorService.LaunchWowShuttle(player, count, vehicle): number -- U1 (DEC-110 n° 6) : navette « waouh » de
+--     EarlyMomentService (clients réels, tout ou rien) ; 0 = pas possible maintenant
 --   VisitorService.SendPadSkiers(player, padId): number     -- ACCUEIL_10_MIN v1.4 : client(s) envoyé(s) par l'achat d'une
 --     plaque pendant l'accueil (WelcomeRules.PadSkiers ; appelé par PadService après un achat VALIDÉ, une fois par
 --     plaque et par session ; jamais au chargement). Ajoutés à la prochaine seconde ouverte. Renvoie le nombre retenu.
@@ -1289,6 +1291,31 @@ function VisitorService.SendPadSkiers(player: Player, padId: string): number
 	end
 	sim.padSkiersPending = pending
 	return #seconds
+end
+
+-- U1 (DEC-110 n° 6) : navette « waouh », appelée par EarlyMomentService seulement (aucune entrée client). `count`
+-- clients RÉELS (non empruntés : ils s'ajoutent aux arrivées et paient normalement, D11) mis en attente de groupe,
+-- livrés au pas suivant ; véhicule animé par SkillVisualService (GroupArrived) s'il est posé. Tout ou rien : station
+-- ouverte, guichet en mode employés (pauseAt nil : Léa embauchée, accueil fini) et place pour le groupe ENTIER, sinon 0
+-- (l'appelant réessaie plus tard). Pas d'événement « Group » : l'appelant envoie « ShuttleWow ». Renvoie le nombre accepté.
+function VisitorService.LaunchWowShuttle(player: Player, count: number, vehicle: string): number
+	local sim = sims[player]
+	if sim == nil or not sim.running or typeof(count) ~= "number" or count ~= count or count < 1 then
+		return 0
+	end
+	local counter = sim.env.counter
+	if counter == nil or counter.pauseAt ~= nil then
+		return 0
+	end
+	local wanted = math.floor(count)
+	if VisitorRules.GroupRoom(sim.state) < wanted then
+		return 0
+	end
+	local accepted = VisitorRules.AddGroup(sim.state, wanted, vehicle, false)
+	if accepted > 0 then
+		VisitorService.GroupArrived:Fire(player, vehicle)
+	end
+	return accepted
 end
 
 function VisitorService.GetCounterView(player: Player): CounterView?

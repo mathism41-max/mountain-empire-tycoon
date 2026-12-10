@@ -1,0 +1,163 @@
+--!strict
+-- EarlyMoments.spec : moments uniques des 30 premières minutes (plan U1) : coffre offert par Marcel vers 18 min (DEC-111 n° 8) et navette « waouh » de 20 clients (DEC-110 n° 6) ; règles pures Utilities/EarlyMomentRules, Config/EarlyMoments, drapeau sauvegardé `mo` (Utilities/RefonteSave), groupe réel (VisitorRules.AddGroup). Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local ChestRules = require(Shared.Utilities.ChestRules)
+local EarlyMomentRules = require(Shared.Utilities.EarlyMomentRules)
+local EarlyMoments = require(Shared.Config.EarlyMoments)
+local RefonteSave = require(Shared.Utilities.RefonteSave)
+local VisitorRules = require(Shared.Utilities.VisitorRules)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
+
+local CHEST_AT = EarlyMoments.Chest.AtSeconds
+local SHUTTLE_AT = EarlyMoments.Shuttle.AtSeconds
+
+-- Joueur « normal » : accueil fini, carnet atteint, « L'héritage » vu il y a 10 min, coffres allumés, 5 min de session.
+local function input(overrides: { [string]: any }): EarlyMomentRules.Input
+	local base: { [string]: any } = {
+		played = CHEST_AT,
+		sessionSeconds = 300,
+		flags = 0,
+		welcomeOver = true,
+		awakening = false,
+		heritageSeenAt = 10000 - 600,
+		now = 10000,
+		chestsOn = true,
+		lastMomentPlayed = nil,
+	}
+	for key, value in overrides do
+		base[key] = value
+	end
+	if overrides.noHeritage then -- une valeur nil ne passe pas dans une table : drapeau dédié
+		base.heritageSeenAt = nil
+		base.noHeritage = nil
+	end
+	return base :: any
+end
+
+return function(test: TestKit.TestFn)
+	test(
+		"EarlyMoments : valeurs de la Config dans les décisions (18 min, 15-30 min, 15-20 clients, écart)",
+		function()
+			Equal(CHEST_AT, 18 * 60, "DEC-111 n° 8 : coffre vers 18 min")
+			True(SHUTTLE_AT >= 15 * 60 and SHUTTLE_AT <= 30 * 60, "DEC-110 n° 6 : navette entre 15 et 30 min")
+			True(EarlyMoments.MinGapSeconds >= 120, "au moins 2 min entre les deux moments")
+			True(SHUTTLE_AT - CHEST_AT >= EarlyMoments.MinGapSeconds, "navette après le coffre, écart tenu")
+			local skiers = EarlyMoments.Shuttle.Skiers
+			True(skiers >= 15 and skiers <= 20, "15 à 20 clients")
+			True(skiers <= VisitorRules.GroupRoom(VisitorRules.NewState(50, 0)), "le groupe entier tient (GROUP_MAX)")
+			True(ChestRules.Spec(EarlyMoments.Chest.Kind :: any) ~= nil, "coffre de base existant")
+			True(EarlyMoments.Shuttle.LatestSeconds > SHUTTLE_AT)
+			Equal(EarlyMomentRules.MaxEncoded, 3, "même borne que RefonteSave (MaxMoments)")
+		end
+	)
+
+	test("EarlyMoments : drapeau (bits, idempotent, valeurs cassées bornées)", function()
+		Equal(EarlyMomentRules.Clean(nil), 0)
+		Equal(EarlyMomentRules.Clean(0 / 0), 0, "NaN")
+		Equal(EarlyMomentRules.Clean(-4), 0)
+		Equal(EarlyMomentRules.Clean(99), 3)
+		Equal(EarlyMomentRules.Clean(2.7), 2)
+		local flags = EarlyMomentRules.With(nil, "Chest")
+		True(EarlyMomentRules.Has(flags, "Chest"))
+		True(not EarlyMomentRules.Has(flags, "Shuttle"))
+		Equal(EarlyMomentRules.With(flags, "Chest"), flags, "idempotent")
+		Equal(EarlyMomentRules.With(flags, "Shuttle"), 3)
+	end)
+
+	test("EarlyMoments : coffre de Marcel à 18:00 de jeu, une seule fois, et seulement coffres allumés", function()
+		Nil(EarlyMomentRules.Due(input({ played = CHEST_AT - 1 })), "17:59 : rien")
+		Equal(EarlyMomentRules.Due(input({})), "Chest", "18:00")
+		Nil(EarlyMomentRules.Due(input({ flags = EarlyMomentRules.ChestBit })), "déjà donné : jamais rejoué")
+		Nil(EarlyMomentRules.Due(input({ chestsOn = false })), "coffres éteints : il attend")
+		-- Retour après coup (temps de jeu cumulé) : donné à la reconnexion, après le calme de début de session.
+		Nil(EarlyMomentRules.Due(input({ played = 40 * 60, sessionSeconds = 5 })), "20 premières secondes : rien")
+		Equal(
+			EarlyMomentRules.Due(input({ played = 40 * 60, sessionSeconds = 25 })),
+			"Chest",
+			"reçu à la reconnexion"
+		)
+	end)
+
+	test("EarlyMoments : jamais pendant la grande réparation ni sa cinématique", function()
+		Nil(EarlyMomentRules.Due(input({ welcomeOver = false })), "accueil en cours")
+		Nil(EarlyMomentRules.Due(input({ heritageSeenAt = 10000 - 30 })), "cinématique vue il y a 30 s")
+		Equal(EarlyMomentRules.Due(input({ heritageSeenAt = 10000 - 60 })), "Chest", "60 s après")
+		-- Joueur absent puis revenu (le passif) : réparation pas faite à 18:00 -> attend.
+		Nil(EarlyMomentRules.Due(input({ noHeritage = true, awakening = true })), "réparation pas faite")
+		-- Profil d'avant la cinématique : carnet atteint, jamais « vue » : la réparation est faite.
+		Equal(EarlyMomentRules.Due(input({ noHeritage = true, awakening = false })), "Chest")
+		-- Réparé, mais pas encore au carnet : le coffre oui, la navette non.
+		Equal(EarlyMomentRules.Due(input({ awakening = true, played = SHUTTLE_AT })), "Chest")
+		Nil(
+			EarlyMomentRules.Due(input({ awakening = true, played = SHUTTLE_AT, flags = 1 })),
+			"navette : jamais avant le carnet (Léa seule perdrait des clients)"
+		)
+	end)
+
+	test("EarlyMoments : navette à 21:00 de jeu, après le carnet, une fois, écartée du coffre", function()
+		Nil(EarlyMomentRules.Due(input({ played = SHUTTLE_AT - 1, flags = 1 })), "20:59 : rien")
+		Equal(EarlyMomentRules.Due(input({ played = SHUTTLE_AT, flags = 1 })), "Shuttle")
+		Nil(EarlyMomentRules.Due(input({ played = SHUTTLE_AT, flags = 3 })), "déjà arrivée : jamais rejouée")
+		-- Les deux dus en même temps (reconnexion à 40 min) : le coffre d'abord, la navette 3 min de jeu plus tard.
+		local played = 40 * 60
+		Equal(EarlyMomentRules.Due(input({ played = played })), "Chest")
+		Nil(
+			EarlyMomentRules.Due(input({ played = played + 60, flags = 1, lastMomentPlayed = played })),
+			"1 min après le coffre : rien"
+		)
+		Equal(
+			EarlyMomentRules.Due(
+				input({ played = played + EarlyMoments.MinGapSeconds, flags = 1, lastMomentPlayed = played })
+			),
+			"Shuttle",
+			"3 min après"
+		)
+		-- Coffres éteints (ou réserve pleine) : la navette n'est pas retenue par le coffre en attente.
+		Equal(EarlyMomentRules.Due(input({ played = SHUTTLE_AT, chestsOn = false })), "Shuttle")
+		-- Et le coffre qui arrive après la navette respecte aussi l'écart.
+		Nil(EarlyMomentRules.Due(input({ played = SHUTTLE_AT + 30, flags = 2, lastMomentPlayed = SHUTTLE_AT })))
+		-- Profil ancien (au-delà de LatestSeconds) : pas de « waouh » à 10 h de jeu ; le coffre, lui, reste dû.
+		Nil(EarlyMomentRules.Due(input({ played = EarlyMoments.Shuttle.LatestSeconds + 1, flags = 1 })))
+		Nil(EarlyMomentRules.Due(input({ played = 0 / 0 })), "temps NaN : rien")
+	end)
+
+	test(
+		"EarlyMoments : les clients de la navette sont réels (non empruntés) et le groupe entier est accepté",
+		function()
+			local state = VisitorRules.NewState(50, 0)
+			local skiers = EarlyMoments.Shuttle.Skiers
+			Equal(VisitorRules.AddGroup(state, skiers, EarlyMoments.Shuttle.Vehicle, false), skiers)
+			Equal(VisitorRules.ArrivalDebt(state), 0, "aucun client repris sur les arrivées suivantes")
+		end
+	)
+
+	test("EarlyMoments : drapeau `mo` sauvegardé (aller-retour, absent, borné)", function()
+		local fields = RefonteSave.Defaults()
+		Nil(RefonteSave.Encode(fields).onboarding.mo, "0 / absent : clé non écrite")
+		fields.onboarding.moments = 3
+		local encoded = RefonteSave.Encode(fields)
+		Equal(encoded.onboarding.mo, 3)
+		local decoded = RefonteSave.Decode(encoded :: any)
+		Equal(decoded.onboarding.moments, 3, "aller-retour")
+		local raw = RefonteSave.Encode(RefonteSave.Defaults()) :: any
+		raw.onboarding.mo = 1e9
+		Equal(RefonteSave.Decode(raw).onboarding.moments, 3, "hors bornes : borné")
+		raw.onboarding.mo = nil
+		Nil(RefonteSave.Decode(raw).onboarding.moments, "absent : nil")
+	end)
+
+	test("EarlyMoments : rafale de caisse (1 à 3 sons, hauteur qui monte puis plafonne)", function()
+		Equal(EarlyMomentRules.RushDings(nil), 0)
+		Equal(EarlyMomentRules.RushDings(0 / 0), 0)
+		Equal(EarlyMomentRules.RushDings(1), 1)
+		Equal(EarlyMomentRules.RushDings(7), EarlyMomentRules.RushDingsMax)
+		Equal(EarlyMomentRules.RushPitch(1), 1)
+		True(EarlyMomentRules.RushPitch(5) > EarlyMomentRules.RushPitch(1))
+		Equal(EarlyMomentRules.RushPitch(1000), EarlyMomentRules.RushPitchMax)
+	end)
+end

@@ -55,6 +55,7 @@ local SCHEMA = table.freeze({
 	MaxBoostStock = 99,
 	MaxDecorsOwed = 32,
 	MaxFunnel = 2 ^ 14 - 1, -- DEC-107 G : Utilities/FunnelRules.MaxEncoded (même valeur, vérifiée par Analytics.spec)
+	MaxMoments = 3, -- U1 : Utilities/EarlyMomentRules.MaxEncoded (même valeur, vérifiée par EarlyMoments.spec)
 	-- Relecture QA MA6 : plus de copie en dur (1e14) : suit Limits.MaxCents (9e15 quand la courbe B est active).
 	MaxCents = Limits.MaxCents,
 })
@@ -163,6 +164,8 @@ function RefonteSave.Encode(fields: RefonteFields): EncodedRefonteFields
 			sh = onboarding.servedByHand,
 			-- DEC-107 G : drapeau de l'entonnoir, écrit seulement s'il est posé (profils d'avant : clé absente).
 			af = if onboarding.funnel and onboarding.funnel > 0 then onboarding.funnel else nil,
+			-- U1 : moments uniques (EarlyMomentRules), écrits seulement s'ils sont posés.
+			mo = if onboarding.moments and onboarding.moments > 0 then onboarding.moments else nil,
 		},
 		crew = crew,
 		upgrades = upgrades,
@@ -282,6 +285,8 @@ local function decodeOnboarding(raw: unknown, tally: Tally): Refonte.OnboardingD
 		servedByHand = clampInt(r.sh, 0, COUNTER_MAX, 0, tally),
 		-- DEC-107 G : absent = nil (pas encore évalué) ; hors bornes = borné (compté).
 		funnel = if r.af == nil then nil else clampInt(r.af, 0, SCHEMA.MaxFunnel, 0, tally),
+		-- U1 : moments uniques (EarlyMomentRules.MaxEncoded) ; absent = nil.
+		moments = if r.mo == nil then nil else clampInt(r.mo, 0, SCHEMA.MaxMoments, 0, tally),
 	}
 end
 

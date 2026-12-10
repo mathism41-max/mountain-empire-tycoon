@@ -173,6 +173,7 @@ local EXPECTED_SPECS = {
 	"Spotlight.spec",
 	"NextAction.spec",
 	"Welcome.spec",
+	"EarlyMoments.spec", -- 2026-12-10 : U1, coffre de Marcel vers 18 min (DEC-111 n° 8) et navette « waouh » (DEC-110 n° 6)
 	-- U1 (2026-12-10, DEC-110 §1, §4, §5) : kit du début (réveil de la station, clé de Steve, secrets, oiseau guide).
 	"StartKit.spec",
 	-- DEC-115 (2026-12-10) : vrais personnages Roblox R15 (visiteurs d'abord).
