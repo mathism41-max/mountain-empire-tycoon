@@ -9,12 +9,14 @@ Chaîne : la même que Run_R15 et EmileYoung_TightenBolt (`docs/reports/anim-r15
 | Clé `Clips` | Fichier à envoyer | KeyframeSequence | Durée | Boucle | Priorité (fichier) | Keyframes | `.rbxm` | Aperçu |
 |---|---|---|---|---|---|---|---|---|
 | Ski | `assets/animations/r15/Ski_R15.rbxm` | Ski_R15 | 2,000 s (60 images) | oui | Movement | 61 | 28 039 o | `preview/Ski_R15.mp4`, `_planche.png` |
+| Queue | `assets/animations/r15/Queue_R15.rbxm` | Queue_R15 | 3,000 s (90 images) | oui | Idle | 91 | 29 887 o | `preview/Queue_R15.mp4`, `_planche.png` |
 
 Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Director).
 
 ## 2. Description des clips
 
 - **Ski** : position de glisse sur place, pieds fixes, parallèles, écartés de 1,1 stud (les skis du jeu sont sous les pieds). Genoux fléchis (bassin 0,34 stud plus bas), buste penché d'environ 30°, tête relevée qui regarde loin devant, mains devant à hauteur de taille, coudes dehors (tenue des bâtons). Mouvement : balancement latéral des hanches (± 0,11 stud, période 2 s) avec prise de carres des deux pieds (± 6°), petit pompage des genoux (2 par boucle), contre-rotation des épaules, petit planter de bâton alterné. Bâtons et skis seulement dans l'aperçu. Relecture : `LEG_IK` et `ARM_IK` écart 0,000 stud ; `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
+- **Queue** : piétinement dans la file, sur place. Il a froid : mains jointes devant le ventre qui se frottent (montée et descente alternées), il tape des pieds quatre fois (gauche, droite, gauche, droite : pied levé de 0,24 stud, poids qui passe sur l'autre jambe, petit tassement à chaque appui), en regardant ses pieds ; puis il relève la tête et regarde l'avant de la file (tête tournée de 22°) avant de revenir. Relecture : `ARM_IK` écart 0,058 stud (bras presque tendus, voulu), `CHECK fk_reread_max_err=0.00006 studs loop_gap_first_last=0.00002`.
 
 ## 3. Remarques pour le Lead (code, à transmettre)
 

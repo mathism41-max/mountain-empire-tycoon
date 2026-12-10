@@ -283,7 +283,7 @@ def clip_queue():
         breath = math.sin(TAU * 2 * t / T)
         A.key_rot(arm, "UpperTorso", t, -5 + 1.0 * breath, -2.0 * (lift[1] - lift[-1]), 0)
         yaw = hermite(YAW, t)
-        look_down = 8 * (1 - smooth((t - 1.8) / 0.4)) * smooth(t / 0.3) + 8 * smooth((t - 2.75) / 0.25)
+        look_down = 8 * (1 - smooth((t - 1.8) / 0.4)) + 8 * smooth((t - 2.75) / 0.25)   # regarde ses pieds, puis la file
         A.key_rot(arm, "Head", t, -look_down + 2, 0.15 * yaw, yaw)
         for s, side in SIDES:
             l = lift[s]
@@ -292,7 +292,8 @@ def clip_queue():
 
     def hands(s, t):
         rub = 0.13 * math.sin(TAU * 3.0 * t / T * 2) * (0.35 + 0.65 * smooth((t - 1.75) / 0.2) * (1 - smooth((t - 2.6) / 0.25)))
-        return ((s * 0.66, 0.92 + s * rub, 2.92 + 0.03 * abs(rub) / 0.13), (s * 2.5, -0.9, 2.8))
+        # mains devant le ventre, un peu ecartees, qui se frottent (montee / descente alternee)
+        return ((s * 0.86, 1.12, 2.62 + s * rub), (s * 2.3, -0.6, 1.9))
 
     key_hand_targets(ht, ep, frames, t_of, hands)
     A.make_cyclic([arm] + list(ft.values()) + list(kp.values()) + list(ht.values()) + list(ep.values()))
@@ -303,7 +304,7 @@ def clip_queue():
 
 
 def preview_static(cam, look, sheet_frames):
-    def f():
+    def f(N=None, t_of=None):
         A.preview_stage(sc, floor_checker=False)
         return None, 0.0, cam, look, sheet_frames
     return f
@@ -501,7 +502,7 @@ def preview_sit(N, t_of):
 # ================================================================================================= lancement
 CLIPS = {
     "Ski": (clip_ski, preview_ski),
-    "Queue": (clip_queue, preview_static((-7.5, 8.5, 5.2), (0, 0.4, 2.6), (0, 15, 30, 45, 60, 70))),
+    "Queue": (clip_queue, preview_static((-7.5, 8.5, 5.2), (0, 0.4, 2.6), (0, 9, 23, 36, 50, 66))),
     "Idle": (clip_idle, preview_static((-7.5, 8.5, 5.2), (0, 0.2, 2.6), (0, 20, 40, 60, 80, 100))),
     "Walk": (clip_walk, preview_walk),
     "Wave": (clip_wave, preview_static((-5.5, 10.0, 5.0), (0, 0.2, 3.0), (0, 4, 13, 20, 28, 50))),
