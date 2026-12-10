@@ -2705,6 +2705,13 @@ Strings.Refonte = table.freeze({
 		MoneyPlus = "Argent + {boost}",
 		PartyShort = "Fête",
 		SpeedShort = "Vitesse",
+		-- Tout 1er cadeau (CALENDRIER_CADEAUX §11.5, UI/DailyGiftRules) : montant de Steve en chiffres + le reste
+		-- (« 2 000 € + Fête 5 min »).
+		AmountPlus = "{amount} + {boost}",
+		PartyFor = "Fête {min} min",
+		SpeedFor = "Vitesse {min} min",
+		-- Jour à Fête lancée à l'ouverture (option A, §11.2) : ligne au-dessus du cadeau (« Jour 1 · la Fête… »).
+		PartyNow = "{label} · la Fête démarre tout de suite",
 		Decor = "Déco offerte",
 		DecorRare = "Déco rare",
 		Money = "Argent",

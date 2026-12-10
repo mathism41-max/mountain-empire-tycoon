@@ -13,7 +13,8 @@
 --   seconde tant qu'une réplique est à l'écran. Largeur bornée (SubtitleRules.Width) : le panneau des skieurs en bas à
 --   gauche reste libre jusqu'à la taille Télévision.
 -- - Lisible à 2-3 m : texte 23 px de référence (≈ 35 px à 1080p ; les répliques restent 15 % plus petites qu'avant,
---   test PS5 du 2026-12-10), crème (PaperLight) sur encre de nuit à 30 % de transparence (≈ 7:1 sur la neige, calculé),
+--   test PS5 du 2026-12-10 ; jamais sous 18 px écran), onglet du nom 20 px de référence (jamais sous 16 px écran :
+--   Play du 2026-12-10 à 1734 × 507, « Marcel » presque illisible ; SubtitleRules.Sizes), crème (PaperLight) sur encre de nuit à 30 % de transparence (≈ 7:1 sur la neige, calculé),
 --   léger contour du texte. GuiService.PreferredTransparency respecté (0 = bande opaque). Texte jamais coupé : largeur
 --   fixée, hauteur automatique (retour à la ligne).
 -- - Charte « Carnet d'Émile » (DEC-076) : nom en Kalam couleur fil sur un onglet de cuir cerclé de laiton (5,9:1),
@@ -47,9 +48,7 @@ export type Deps = { getUiScalePreference: (() -> number)?, uiScaleChanged: any?
 export type Info = { text: string, title: string? }
 
 local DISPLAY_ORDER = 8 -- au-dessus du HUD de la refonte (7), sous le menu Construire (11) : comme l'ancienne ligne
-local TEXT_SIZE = 23
-local NAME_SIZE = 18
-local NAME_H = 28
+-- Tailles de texte : SubtitleRules.Sizes (onglet du nom 20, ligne 23, planchers 16 et 18 px écran ; Play du 2026-12-10).
 local PAD_X = 22
 local PAD_Y = 10
 local OVERLAP = 8 -- l'onglet du nom chevauche le haut de la bande (px)
@@ -82,6 +81,8 @@ local bottom = SubtitleRules.Margin
 local token = 0
 local tweens: { Tween } = {}
 local placing = false
+local lineSize = SubtitleRules.LineSize
+local nameSize = SubtitleRules.NameSize
 
 local function call(fn: any): any
 	if typeof(fn) ~= "function" then
@@ -122,7 +123,7 @@ local function build(root: Frame)
 		Name = "Name",
 		LayoutOrder = 1,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, NAME_H),
+		Size = UDim2.fromOffset(0, nameSize + SubtitleRules.NamePadY),
 		BackgroundColor3 = K.Leather,
 		BorderSizePixel = 0,
 		ZIndex = 3,
@@ -137,7 +138,7 @@ local function build(root: Frame)
 		Size = UDim2.fromScale(0, 1),
 		BackgroundTransparency = 1,
 		FontFace = F.Hand,
-		TextSize = NAME_SIZE,
+		TextSize = nameSize,
 		TextColor3 = K.Stitch,
 		Text = "",
 		ZIndex = 4,
@@ -168,7 +169,7 @@ local function build(root: Frame)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		FontFace = F.BodyBold,
-		TextSize = TEXT_SIZE,
+		TextSize = lineSize,
 		TextColor3 = K.PaperLight,
 		TextStrokeColor3 = Color3.new(0, 0, 0),
 		TextStrokeTransparency = 0.75,
@@ -190,10 +191,23 @@ local function screenRoot(): (Frame?, UIScale?)
 	return current.root, current.scale
 end
 
+-- Tailles du nom et de la ligne pour l'échelle actuelle de l'écran (planchers en pixels écran : SubtitleRules.Sizes).
+-- Relue à chaque réplique et quand l'échelle change (fenêtre redimensionnée, réglage « Taille de l'interface »).
+local function applySizes()
+	local _, scale = screenRoot()
+	if scale == nil then
+		return
+	end
+	lineSize, nameSize = SubtitleRules.Sizes(scale.Scale)
+	lineLabel.TextSize = lineSize
+	nameLabel.TextSize = nameSize
+	nameTab.Size = UDim2.fromOffset(0, nameSize + SubtitleRules.NamePadY)
+end
+
 -- Largeur de la bande pour un texte (pixels de référence) : estimée (aucune attente de TextService), bornée.
 local function widthFor(text: string, maxWidth: number): number
 	local length = utf8.len(text) or #text
-	local wanted = math.ceil(length * TEXT_SIZE * CHAR_W) + 2 * PAD_X + 8
+	local wanted = math.ceil(length * lineSize * CHAR_W) + 2 * PAD_X + 8
 	return math.clamp(wanted, math.min(SubtitleRules.MinWidth, maxWidth), maxWidth)
 end
 
@@ -301,6 +315,7 @@ local function setText(speaker: string?, line: string)
 	local root, scale = screenRoot()
 	local rootWidth = if root and scale then root.AbsoluteSize.X / math.max(scale.Scale, 0.01) else 1280
 	local maxWidth = SubtitleRules.Width(rootWidth)
+	applySizes()
 	holder.Size = UDim2.fromOffset(widthFor(line, maxWidth), 0)
 	lineLabel.Text = line
 	nameLabel.Text = speaker or ""
@@ -452,6 +467,15 @@ function SubtitleBar.Init(deps: Deps)
 	created.gui.Enabled = true -- l'écran reste allumé ; seule la bande apparaît et disparaît
 	screen = created
 	build(created.root)
+	applySizes()
+	created.scale:GetPropertyChangedSignal("Scale"):Connect(function()
+		applySizes()
+		if shown then
+			-- Largeur bornée relue (texte plus gros = bande plus large) ; la hauteur suit (AutomaticSize).
+			local rootWidth = created.root.AbsoluteSize.X / math.max(created.scale.Scale, 0.01)
+			holder.Size = UDim2.fromOffset(widthFor(lineLabel.Text, SubtitleRules.Width(rootWidth)), 0)
+		end
+	end)
 end
 
 return SubtitleBar

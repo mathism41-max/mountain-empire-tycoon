@@ -50,6 +50,7 @@ local EXPECTED_SPECS = {
 	"HudTv.spec", -- 2026-12-10 : 4e essai PS5 (argent au centre et plus grand, ligne fine du Réveil, touche de la Carte)
 	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
 	"DailyParty.spec", -- 2026-12-10 soir : cadeau du jour 1 = Fête de 300 s à l'ouverture, glace aux 2e et 3e cadeaux
+	"DailyGiftUi.spec", -- 2026-12-10 soir : aperçu du 1er cadeau (montant de Steve + Fête 5 min, « démarre tout de suite »)
 	"SubtitlesPrompts.spec", -- 2026-12-10 soir : sous-titres façon cinéma et invite au-dessus de l'objet (ui-ux)
 	"DayLighting.spec",
 	"DistantView.spec",
