@@ -96,6 +96,7 @@ export type ProgressionConfig = {
 	StaffLevelMax: number, -- niveau affiché maximal d'un employé (14 depuis DEC-064)
 	Pads: { Refonte.PadSpec }, -- 43 boutons du Réveil (game-economy-designer)
 	FreePads: { [string]: boolean }, -- QA m1 : seules plaques permises à 0 € (assert au chargement)
+	DisabledPads: { [string]: boolean }?, -- 2026-12-10 : plaques coupées (jamais montrées ni achetables ; PadRules)
 	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes (game-economy-designer)
 	SmallSpots: { [string]: SmallSpotSpec }, -- B6 : genre (BuildingKind) -> construction et effets
 	SmallSpotShareMax: number, -- part maximale d'un petit endroit, points (base + Common + arbre, bornée)
@@ -471,7 +472,10 @@ local EconomyProgression: ProgressionConfig = {
 		-- v2 (ARBRE §2.3 bis, §3.7) : signatures B du lot 1, navettes, car du week-end. Hors plafonds permanents, bornés
 		-- ici ; aucun ne verse d'argent ni d'XP, la Fête reste ×2 (assertions en fin de fichier).
 		SignatureRules = {
-			Shuttle = { MinGroup = 3, IntervalSeconds = 120 },
+			-- 2026-12-10 (créateur : navette un peu plus fréquente) : MinGroup 3 -> 2. Au début, la part « Shuttle » est
+			-- petite (~0,5 skieur/min) : c'est MinGroup, pas IntervalSeconds, qui espace les passages (~6 min -> ~4 min).
+			-- Mêmes skieurs par heure (l'accumulateur garde le reste) ; plus tard, au-delà d'1 skieur/min, rien ne change.
+			Shuttle = { MinGroup = 2, IntervalSeconds = 120 },
 			WeekendBus = { Skiers = 10, IntervalSeconds = 600 },
 			EmileBus = { Skiers = 30, CooldownSeconds = 480, DelaySeconds = 15 },
 			RushHour = {
@@ -589,6 +593,23 @@ local EconomyProgression: ProgressionConfig = {
 	-- QA m1 (qa-argent-accueil-2026-12-09, accord du Studio Director) : seules ces plaques peuvent valoir 0 € (« Offert »
 	-- et le carnet, qui ne pose rien) ; toute autre plaque à 0 fait échouer le chargement de la Config.
 	FreePads = { OpenSlope = true, OpenTBar = true, Notebook = true },
+	-- Décision du créateur (2026-12-10, 5e test PS5 en partie neuve) : les 10 petits plus de décor (voie Small) sortent du
+	-- parcours du début : les pas au sol allaient les chercher au lieu de mener au téléski et à « L'héritage ». Coupés
+	-- ici, PAS retirés de Pads (mêmes identifiants de sauvegarde, specs et simulateurs inchangés) : jamais visibles, montrés
+	-- en aperçu ni achetables (PadRules.IsDisabled) ; un objet déjà posé reste ; un achat passé reste compté. Rétablir une
+	-- plaque = retirer sa ligne. Les objets restent constructibles par le menu « Construire » après le carnet.
+	DisabledPads = {
+		DecorFir = true,
+		DecorBench = true,
+		DecorBunting = true,
+		DecorLantern = true,
+		DecorSled = true,
+		DecorFlagPole = true,
+		DecorDeckchair = true,
+		OldSign1 = true,
+		StationFacade = true,
+		OldSign2 = true,
+	},
 	Pads = {
 		{
 			id = "OpenSlope",
@@ -1799,6 +1820,19 @@ do
 		assert(
 			isPositiveInteger(pad.price) or (pad.price == 0 and p.FreePads[pad.id] == true),
 			`[Config.EconomyProgression] Pads.{pad.id} : prix > 0 attendu (0 réservé à FreePads)`
+		)
+	end
+	-- 2026-12-10 : seule la voie Small peut être coupée (un chantier coupé bloquerait le carnet, donc la fin du Réveil).
+	for id, off in p.DisabledPads or {} do
+		local lane: string? = nil
+		for _, pad in p.Pads do
+			if pad.id == id then
+				lane = pad.lane
+			end
+		end
+		assert(
+			off == true and lane == "Small",
+			`[Config.EconomyProgression] DisabledPads.{id} : petit plus connu attendu`
 		)
 	end
 	-- DEC-056 : cibles d'apparence. Identifiant alphanumérique sans « _ » (identifiant de plaque) et unique ; 2 prix

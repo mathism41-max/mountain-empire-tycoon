@@ -372,12 +372,23 @@ return function(test: TestKit.TestFn)
 				break
 			end
 		end
-		local afterRepair = PadRules.Shown(onboarding(repaired))
+		-- Config complète (sans DisabledPads) : le parcours d'origine, petits plus compris.
+		local full = table.clone(EconomyProgression) :: any
+		full.DisabledPads = nil
+		local afterRepair = PadRules.Shown(onboarding(repaired), full)
 		Equal(#afterRepair, 3, "3 plaques")
 		Equal(afterRepair[1].spec.id, "CafeCrepes", "chantier courant après la gare")
 		Equal(afterRepair[2].spec.id, "DecorFir", "petit plus courant")
 		Equal(afterRepair[2].preview, false, "petit plus achetable")
 		Equal(afterRepair[3].preview, true, "aperçu")
+		-- 2026-12-10 (décision du créateur) : Config du jeu, petits plus de décor coupés : après la gare, le chantier
+		-- courant et 2 chantiers en aperçu, aucun décor.
+		local gameRepair = PadRules.Shown(onboarding(repaired))
+		Equal(#gameRepair, 3, "3 plaques")
+		Equal(gameRepair[1].spec.id, "CafeCrepes", "chantier courant")
+		for _, entry in gameRepair do
+			Equal(entry.spec.lane, "Work", `{entry.spec.id} : aucun petit plus de décor`)
+		end
 		Equal(#PadRules.Shown({ phase = "FreeBuild", pads = {}, servedByHand = 0 }), 0, "rien après le carnet")
 	end)
 

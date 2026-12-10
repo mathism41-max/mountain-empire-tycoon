@@ -30,6 +30,12 @@ function PadRules.Spec(id: string, config: ProgressionConfig?): PadSpec?
 	return nil
 end
 
+-- Plaque coupée par la Config (EconomyProgression.DisabledPads, 2026-12-10) : jamais visible, montrée ni achetable.
+function PadRules.IsDisabled(spec: PadSpec, config: ProgressionConfig?): boolean
+	local disabled = (config or DEFAULT).DisabledPads
+	return disabled ~= nil and disabled[spec.id] == true
+end
+
 -- Le Réveil est-il en cours (boutons au sol, construction bloquée) ? Faux si la Config n'a aucun bouton.
 function PadRules.IsActive(onboarding: OnboardingData, config: ProgressionConfig?): boolean
 	return onboarding.phase == "Awakening" and #(config or DEFAULT).Pads > 0
@@ -63,7 +69,11 @@ function PadRules.Visible(onboarding: OnboardingData, config: ProgressionConfig?
 		return visible
 	end
 	for _, spec in (config or DEFAULT).Pads do
-		if onboarding.pads[spec.id] == nil and (visible :: any)[spec.lane] == nil then
+		if
+			onboarding.pads[spec.id] == nil
+			and (visible :: any)[spec.lane] == nil
+			and not PadRules.IsDisabled(spec, config)
+		then
 			(visible :: any)[spec.lane] = spec
 		end
 	end
@@ -173,7 +183,7 @@ function PadRules.Shown(onboarding: OnboardingData, config: ProgressionConfig?):
 		if #shown >= PadRules.MaxShown then
 			break
 		end
-		if onboarding.pads[spec.id] == nil and not current[spec.id] then
+		if onboarding.pads[spec.id] == nil and not current[spec.id] and not PadRules.IsDisabled(spec, config) then
 			table.insert(shown, { spec = spec, preview = true })
 		end
 	end
