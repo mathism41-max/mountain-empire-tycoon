@@ -1,0 +1,38 @@
+{
+ "name": "MET_Collection_HornGold",
+ "triangles": 570,
+ "parts": {
+  "MET_Collection_HornGold_Gold": 252,
+  "MET_Collection_HornGold_LacquerRed": 46,
+  "MET_Collection_HornGold_WoodLight": 272
+ },
+ "size_studio": [
+  1.4,
+  4.36,
+  9.58
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   3.726,
+   3.647
+  ],
+  "Mouth": [
+   0.0,
+   4.212,
+   4.597
+  ],
+  "Bell": [
+   0.0,
+   0.853,
+   -4.421
+  ],
+  "Glint": [
+   0.0,
+   1.393,
+   -4.042
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

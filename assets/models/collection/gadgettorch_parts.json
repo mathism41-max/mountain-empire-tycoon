@@ -1,0 +1,40 @@
+{
+ "name": "MET_Collection_GadgetTorch",
+ "triangles": 794,
+ "parts": {
+  "MET_Collection_GadgetTorch_Ember": 162,
+  "MET_Collection_GadgetTorch_Flame_Fire": 200,
+  "MET_Collection_GadgetTorch_Gold": 112,
+  "MET_Collection_GadgetTorch_Iron": 240,
+  "MET_Collection_GadgetTorch_LacquerRed": 80
+ },
+ "size_studio": [
+  0.91,
+  3.57,
+  0.91
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   1.04,
+   0.0
+  ],
+  "Fire": [
+   0.0,
+   3.04,
+   0.0
+  ],
+  "Ember_1": [
+   0.0,
+   3.49,
+   0.0
+  ],
+  "Ember_2": [
+   0.2,
+   2.94,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

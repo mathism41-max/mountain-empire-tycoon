@@ -1,0 +1,38 @@
+{
+ "name": "MET_Collection_GadgetSkyLantern",
+ "triangles": 462,
+ "parts": {
+  "MET_Collection_GadgetSkyLantern_Fire": 36,
+  "MET_Collection_GadgetSkyLantern_Gold": 308,
+  "MET_Collection_GadgetSkyLantern_PaperGold": 118
+ },
+ "size_studio": [
+  1.44,
+  2.63,
+  1.44
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   0.45,
+   0.037
+  ],
+  "Flame": [
+   0.0,
+   0.45,
+   0.037
+  ],
+  "Glint": [
+   0.0,
+   2.3,
+   0.037
+  ],
+  "Glint_2": [
+   0.0,
+   0.36,
+   0.037
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

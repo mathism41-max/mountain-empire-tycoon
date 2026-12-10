@@ -1,0 +1,44 @@
+{
+ "name": "MET_Collection_SnowCannonGold",
+ "triangles": 1686,
+ "parts": {
+  "MET_Collection_SnowCannonGold_Fan_Steel": 86,
+  "MET_Collection_SnowCannonGold_Gold": 904,
+  "MET_Collection_SnowCannonGold_GoldLight": 64,
+  "MET_Collection_SnowCannonGold_Iron": 444,
+  "MET_Collection_SnowCannonGold_Pearl": 188
+ },
+ "size_studio": [
+  3.7,
+  6.06,
+  4.92
+ ],
+ "markers": {
+  "Spray": [
+   0.0,
+   5.012,
+   -1.427
+  ],
+  "FanPivot": [
+   0.0,
+   3.596,
+   1.609
+  ],
+  "Glint": [
+   0.0,
+   4.056,
+   -1.861
+  ],
+  "Glint_2": [
+   -1.62,
+   4.832,
+   0.159
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Mast",
+  "Barrel"
+ ],
+ "date": "2026-12-10"
+}
