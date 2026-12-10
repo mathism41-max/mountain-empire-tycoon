@@ -61,6 +61,7 @@ KEYS = {
     "Rune": ("8FE8FF", "Neon", 0.30, 0.0, False, "runes et cercles lumineux au sol et sur le cadre (pieces plates)"),
     "Vein": ("E6F7FF", "Glass", 0.10, 0.0, False, "fissures de givre (glace) / veines violettes (obsidienne), plates"),
     "Shaft": ("FFF1C9", "Neon", 0.30, 0.0, False, "rayons de lumiere tombant du plafond (tres transparents)"),
+    "GoldGlow": ("FFD36A", "Neon", 0.30, 0.0, False, "aretes lumineuses du cadre hexagonal (or / violet en obsidienne)"),
 }
 S.register_keys(KEYS)
 
@@ -83,12 +84,13 @@ ARENA_LOOKS = {
         "Rarity": look("7FE6FF", "Neon"),
         "CrystalGlow": look("7FE9FF", "Neon"),
         "Snow": look("EAF2FB", "Snow"),
-        "DaisIce": look("A9D6EF", "Glacier"),
+        "DaisIce": look("8CC4E8", "Glacier"),
         "Gold": look("E8B84A", "Foil", 0.0, 0.1),
         "Filet": look("E8B84A", "Foil", 0.0, 0.1),
         "Rune": look("8FE8FF", "Neon"),
-        "Vein": look("E6F7FF", "Glass", 0.4),
+        "Vein": look("E6F7FF", "Glass", 0.6),
         "Shaft": look("FFF1C9", "Neon", 0.86),
+        "GoldGlow": look("FFD36A", "Neon"),
     },
     "Obsidian": {
         "CaveIce": look("1A1622", "Glass", 0.0, 0.1),
@@ -106,6 +108,7 @@ ARENA_LOOKS = {
         "Rune": look("B07CFF", "Neon"),
         "Vein": look("9B5CFF", "Neon"),
         "Shaft": look("B48CFF", "Neon", 0.86),
+        "GoldGlow": look("B07CFF", "Neon"),
     },
 }
 
@@ -179,9 +182,9 @@ RING_R, RING_N = 10.0, 10      # cercle des petits socles (rayon propose ; 8 a 1
 PLINTH_Z = 0.0                 # V2 : socles de pierre poses au sol (design 02), l'objet flotte au-dessus
 PLINTH_H = 1.9
 ITEM_FLOAT = 0.55              # hauteur de l'objet tire au-dessus du dessus du socle (repere ItemSpot)
-HALO_C = (0.0, -15.0, 10.5)
+HALO_C = (0.0, -15.0, 9.9)
 CAM_START = ((0.0, 22.5, 11.5), (0.0, 0.0, 3.6), 50)
-CAM_ZOOM = ((0.0, RING_R + 5.2, 5.4), (0.0, RING_R, PLINTH_Z + PLINTH_H + 1.0), 40)
+CAM_ZOOM = ((0.0, RING_R + 6.8, 5.6), (0.0, RING_R, PLINTH_Z + PLINTH_H + 0.9), 34)
 CAM_CHEST = ((0.0, 11.0, 7.0), (0.0, 0.0, PED_TOP + 2.2), 45)
 
 
@@ -459,11 +462,12 @@ def b_arena(a):
         j = (i + 1) % 6
         q = [po[i], po[j], pn[j], pn[i]]
         hull_pts(a, "Gold", [v + Vector((0, -0.12, 0)) for v in q] + [v + Vector((0, 0.12, 0)) for v in q])
-        a.beam("Gold", tuple(po[i] + Vector((0, 0.1, 0))), tuple(po[j] + Vector((0, 0.1, 0))), 0.12, 0.12)
+        a.beam("GoldGlow", tuple(po[i] + Vector((0, 0.1, 0))), tuple(po[j] + Vector((0, 0.1, 0))), 0.12, 0.12)
+        a.beam("GoldGlow", tuple(pn[i] + Vector((0, 0.1, 0))), tuple(pn[j] + Vector((0, 0.1, 0))), 0.08, 0.1)
     for i in range(6):
         th = math.pi / 2 + math.pi * i / 3
         d = Vector((math.cos(th), 0, math.sin(th)))
-        bipyramid(a, "Gold", tuple(Vector(HALO_C) + d * 7.55), (0, 1, 0), 0.36, 0.14, 0.14, seg=4, twist=th, flat=2.2)
+        bipyramid(a, "GoldGlow", tuple(Vector(HALO_C) + d * 7.55), (0, 1, 0), 0.36, 0.14, 0.14, seg=4, twist=th, flat=2.2)
     ring_xz(a, "Rarity", HALO_C, 5.3, 0.14, 0.12, n=24)
     a.group = "HaloRunes"
     for i in range(6):
@@ -554,7 +558,7 @@ def b_arena(a):
     # --- grappes de cristaux au premier plan (coins bas du cadre de CameraStart, design 03) ---
     a.group = "Spikes"
     for sx in (-1, 1):
-        c = Vector((sx * 9.0, 12.8, 0))
+        c = Vector((sx * 7.3, 13.6, 0))
         for m in range(5):
             d = Vector((sx * rng.uniform(0.15, 0.5), rng.uniform(-0.1, 0.3), 1.0))
             base = c + Vector((rng.uniform(-1.0, 1.0), rng.uniform(-0.8, 0.8), -0.2))
@@ -615,7 +619,7 @@ def b_arena(a):
     markers["KeyLight"] = aim((0.0, 14.0, 17.0))
     markers["RimLight_L"] = aim((-12.0, -12.0, 12.0))
     markers["RimLight_R"] = aim((12.0, -12.0, 12.0))
-    markers["FillLight"] = ((0.0, 12.0, 2.5), None)
+    markers["FillLight"] = ((0.0, 17.0, 6.0), None)
     for nm, (p, t, fov) in (("CameraStart", CAM_START), ("CameraZoom", CAM_ZOOM), ("CameraChest", CAM_CHEST)):
         markers[nm] = aim(p, t)
     markers["DustEmitter_1"] = ((0.0, -4.0, 14.0), None)
@@ -1163,7 +1167,7 @@ def arena_look(objs, lookname, rarity_hex):
         lk = dict(ARENA_LOOKS[lookname][k])
         if k == "Rarity":
             lk["color"] = rarity_hex
-        set_mat(o, pmat(lk, emit=1.4 if g == "Orbit" else 2.4))
+        set_mat(o, pmat(lk, emit={"Shafts": 0.45, "Runes": 1.8, "Veins": 1.6}.get(g, 2.4)))
 
 
 def chest_look(objs, rarity):
@@ -1223,7 +1227,7 @@ def add_light(coll, name, kind, pos, target, hexc, watts, spot_deg=50, radius=0.
     except Exception:
         pass
     try:
-        ld.specular_factor = 1.0 if kind == "SPOT" else 0.0   # pas de reflet de sphere sur la glace (apercu)
+        ld.specular_factor = 1.0 if name in ("KeyLight", "Key") else 0.0   # pas de reflet de sphere sur la glace (apercu)
     except Exception:
         pass
     try:
