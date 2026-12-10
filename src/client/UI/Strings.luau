@@ -4507,11 +4507,80 @@ Strings.Chest = deepFreeze({
 	OddsLine = "{rarity} : {pct}",
 	FrostOdds = "Givré : {pct}",
 	DiamondOdds = "Diamant givré : {pct} des Légendaires ou mieux",
-	SecretOdds = "Objet secret : 1 sur {n}",
+	SecretOdds = "En plus de l'objet : objet secret, 1 sur {n}", -- CHANCES_PAR_OBJET §6.4 (hors des 100 %)
 	PickerHint = {
-		Gamepad = "◀ ▶ : nombre · Croix : ouvrir · Rond : fermer",
+		Gamepad = "◀ ▶ : nombre · Croix : ouvrir · Carré : détails · Rond : fermer",
 		KeyboardMouse = "◀ ▶ : nombre · clic : ouvrir · Retour arrière : fermer",
 		Touch = "◀ ▶ : nombre · touche un coffre pour l'ouvrir",
+	},
+})
+
+-- Fenêtre « Détails » des chances d'un coffre (DEC-118, UI/ChestOddsView, règles UI/ChestOddsRules) :
+-- docs/ui/COFFRES_CHANCES_UI.md. Règles de Roblox (docs/gemini/RELECTURE_COFFRES_LANCEMENT.md §1) : bouton qui porte
+-- le MOT « Détails », chaque objet avec sa chance, mention d'arrondi, garantie et chocolat en chiffres. Ton neutre :
+-- aucun point d'exclamation, aucun « plus que », aucune phrase qui pousse à acheter. Coffre = « chest » en anglais.
+Strings.Odds = deepFreeze({
+	IsEnglish = false,
+	Details = "Détails", -- bouton : un MOT, jamais un simple (i)
+	Title = "Contenu et chances",
+	Loading = "Chargement des chances…",
+	Unavailable = "Chances indisponibles pour l'instant. Réessaie dans un moment.",
+	GroupTitle = "{rarity} · {pct}",
+	SharedPct = "Chance de chaque objet ci-dessous : {pct}",
+	ItemOne = "1 objet",
+	ItemCount = "{n} objets",
+	OneIn = "1 sur {n}",
+	Owned = "déjà possédé → {n} éclats",
+	OwnedNoShards = "déjà possédé",
+	Rounded = "Chances arrondies : le total affiché peut ne pas faire exactement 100 %.",
+	OrBetter = "{rarity} ou mieux",
+	PityDue = "Garanti : {rarity} au plus tard au {nth} coffre (encore {left})",
+	PityCount = "Où tu en es : {opens} / {threshold}",
+	PityActive = "Garantie active : cette ouverture donne au moins un objet {rarity}",
+	PityNextPct = "Chance d'avoir {rarity} à la prochaine ouverture : {pct}",
+	Luck = "Chocolat de chance actif : chances mises à jour",
+	LuckCup = "{n} tasse : +{pct} de chances de variantes (givré, diamant)",
+	LuckCups = "{n} tasses : +{pct} de chances de variantes (givré, diamant)",
+	Variants = "Variantes de l'objet tiré",
+	Restricted = "Ici, les coffres se gagnent avec les quêtes et les cadeaux.",
+	Buy = "Acheter",
+	Close = "Fermer",
+	Hint = {
+		Gamepad = "Haut / bas : défiler · ◀ ▶ : rareté · Rond : fermer",
+		KeyboardMouse = "Molette : défiler · ◀ ▶ : rareté · Retour arrière : fermer",
+		Touch = "Fais glisser pour voir la suite",
+	},
+	English = {
+		IsEnglish = true,
+		Details = "Details",
+		Title = "Contents and odds",
+		Loading = "Loading odds…",
+		Unavailable = "Odds unavailable right now. Try again in a moment.",
+		GroupTitle = "{rarity} · {pct}",
+		SharedPct = "Chance of each item below: {pct}",
+		ItemOne = "1 item",
+		ItemCount = "{n} items",
+		OneIn = "1 in {n}",
+		Owned = "already owned → {n} shards",
+		OwnedNoShards = "already owned",
+		Rounded = "Odds are rounded: the displayed total may not be exactly 100%.",
+		OrBetter = "{rarity} or better",
+		PityDue = "Guaranteed: {rarity} by your {nth} chest at the latest ({left} to go)",
+		PityCount = "Your progress: {opens} / {threshold}",
+		PityActive = "Guarantee active: this opening gives at least one {rarity} item",
+		PityNextPct = "Chance of {rarity} on the next opening: {pct}",
+		Luck = "Lucky hot chocolate active: odds updated",
+		LuckCup = "{n} cup: +{pct} variant chance (frost, diamond)",
+		LuckCups = "{n} cups: +{pct} variant chance (frost, diamond)",
+		Variants = "Variants of the item you get",
+		Restricted = "Here, chests are earned through quests and gifts.",
+		Buy = "Buy",
+		Close = "Close",
+		Hint = {
+			Gamepad = "Up / down: scroll · ◀ ▶: rarity · Circle: close",
+			KeyboardMouse = "Wheel: scroll · ◀ ▶: rarity · Backspace: close",
+			Touch = "Swipe to see more",
+		},
 	},
 })
 
@@ -5077,7 +5146,7 @@ Strings.RobuxShop = deepFreeze({
 			Name = "Pack Pionnier",
 			Lines = {
 				"20 min de recette, 500 € minimum",
-				"Argent ×2 pendant 30 min",
+				"Clients ×2 pendant 30 min de jeu", -- COFFRES_V7 §22 : le ×2 du pack ne double que les clients
 				"Motoneige Pionnier, rouge et bois",
 				"Enseigne dorée sur ton guichet",
 				"3 thermos de vitesse",
@@ -5085,11 +5154,14 @@ Strings.RobuxShop = deepFreeze({
 		},
 		Vip = {
 			Name = "Pass VIP",
-			Lines = { "Titre doré au-dessus de toi", "Tag doré dans le chat", "Belvédère VIP au sommet" },
+			-- DEC-121 : le belvédère VIP viendra avec la mise à jour 1 ; au lancement, titre doré et tag « VIP » seulement.
+			Lines = { "Titre doré au-dessus de toi", "Tag « VIP » dans le chat" },
 		},
 		X2 = {
 			Name = "Argent ×2",
-			Lines = { "Ton argent gagné compte double" },
+			-- COFFRES_V7 §22 : le pass double ce que paient les clients ET tout ce qui se calcule sur la recette.
+			-- 2e ligne raccourcie (« Primes, cadeaux et gains hors ligne aussi » : 41 caractères, limite 36).
+			Lines = { "Tes clients paient ×2, pour toujours", "Primes, cadeaux, hors ligne aussi" },
 		},
 	},
 	English = {
@@ -5111,7 +5183,7 @@ Strings.RobuxShop = deepFreeze({
 				Name = "Pioneer Pack",
 				Lines = {
 					"20 min of takings, at least €500",
-					"Money ×2 for 30 min",
+					"Customers ×2 for 30 min of play",
 					"Pioneer snowmobile, red and wood",
 					"Golden sign on your counter",
 					"3 speed thermoses",
@@ -5119,9 +5191,12 @@ Strings.RobuxShop = deepFreeze({
 			},
 			Vip = {
 				Name = "VIP Pass",
-				Lines = { "Golden title above you", "Golden chat tag", "VIP lookout at the summit" },
+				Lines = { "Golden title above you", "“VIP” tag in chat" },
 			},
-			X2 = { Name = "Money ×2", Lines = { "Money you earn counts double" } },
+			X2 = {
+				Name = "Money ×2",
+				Lines = { "Your customers pay ×2, forever", "Bonuses, daily gifts and offline earnings too" },
+			},
 		},
 	},
 })
@@ -5133,7 +5208,7 @@ Strings.PackCelebration = deepFreeze({
 	Speaker = "Steve",
 	Line = "Merci ! Avec toi, ma vieille vallée revit.",
 	Snowmobile = "Ta motoneige Pionnier est arrivée !",
-	Items = { "Recette versée sur ton solde", "Argent ×2 pendant 30 min", "Enseigne dorée et 3 thermos" },
+	Items = { "Recette versée sur ton solde", "Clients ×2 pendant 30 min de jeu", "Enseigne dorée et 3 thermos" },
 	Continue = "Super !",
 	Skip = "Passer",
 	English = {
@@ -5141,7 +5216,7 @@ Strings.PackCelebration = deepFreeze({
 		Speaker = "Steve",
 		Line = "Thank you! With you, my old valley lives again.",
 		Snowmobile = "Your Pioneer snowmobile has arrived!",
-		Items = { "Takings added to your balance", "Money ×2 for 30 min", "Golden sign and 3 thermoses" },
+		Items = { "Takings added to your balance", "Customers ×2 for 30 min of play", "Golden sign and 3 thermoses" },
 		Continue = "Great!",
 		Skip = "Skip",
 	},
