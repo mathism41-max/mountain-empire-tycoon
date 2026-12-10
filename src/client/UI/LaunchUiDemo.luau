@@ -322,7 +322,7 @@ function LaunchUiDemo.OddsRestricted()
 	ChestOddsView.Open(fakeOdds("Alpine", keep, pity, nil, true), {
 		kind = "Alpine",
 		notes = NOTES,
-		buyText = "Acheter · 1 500 €",
+		buyText = "Acheter · 150 000 €", -- DEC-126 (×100)
 		onBuy = function()
 			print("[LaunchUiDemo] onBuy : NE DOIT PAS arriver pour un joueur restreint")
 		end,

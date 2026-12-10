@@ -19,7 +19,9 @@
 --   « Other »). TOUT passe par EconomyService.BalanceChanged (montant RÉELLEMENT crédité, écrêtage au plafond compris).
 --   Recettes « Customer » : l'appelant annonce la répartition avant le crédit (WithCustomerNote : parts d'un StepReport
 --   ou SKU), découpée par AnalyticsRules.CustomerShares ; sans annonce : « Customer:Other » (relecture QA AN-02, m1).
---   CustomField01 = palier de renommée (« Tier n »). Solde et palier : derniers connus gardés dans la session, pour
+--   CustomField01 = palier de renommée (« Tier n ») ; CustomField02 = unité de l'argent (DEC-126 : « Unit euro-v2 »,
+--   AnalyticsRules.MoneyUnit ; montants en euros AFFICHÉS ; avant DEC-126 : champ absent, montants = 1/100 de
+--   l'affichage actuel). Solde et palier : derniers connus gardés dans la session, pour
 --   l'envoi du départ, quand le profil est déjà libéré (relecture QA AN-04).
 -- - Boutique Robux (LogFunnelStepEvent, entonnoir répétable) : Remote ShopFunnel ("Open" | "View", produit de la liste
 --   fermée) ; identifiant de visite tiré par le SERVEUR (GUID) ; quota PAR JOUEUR (AnalyticsRules.ShopAllow : une
@@ -91,6 +93,7 @@ type JournalLine = { [string]: any }
 
 local IS_STUDIO = RunService:IsStudio()
 local CF1 = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
+local CF2 = Enum.AnalyticsCustomFieldKeys.CustomField02.Name
 
 local TelemetryService = {}
 
@@ -396,10 +399,17 @@ local function flushEconomy(player: Player, session: Session, final: boolean)
 	end
 	local balance = session.lastBalance or 0
 	local tier = session.lastTier or 0
-	local fields = { [CF1] = `Tier {tier}` }
+	local fields = { [CF1] = `Tier {tier}`, [CF2] = `Unit {AnalyticsRules.MoneyUnit}` }
 	for _, entry in entries do
 		local euros = AnalyticsRules.Euros(entry.cents)
-		local line = { kind = "Economy", name = entry.sku, flow = entry.flow, value = euros, type = entry.transaction }
+		local line = {
+			kind = "Economy",
+			name = entry.sku,
+			flow = entry.flow,
+			value = euros,
+			type = entry.transaction,
+			unit = AnalyticsRules.MoneyUnit,
+		}
 		local flowType = if entry.flow == "Source"
 			then Enum.AnalyticsEconomyFlowType.Source
 			else Enum.AnalyticsEconomyFlowType.Sink

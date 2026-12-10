@@ -4,7 +4,9 @@
 -- le serveur ne lit jamais un prix envoyé par le client).
 --
 -- Conventions :
--- - MONTANTS en CENTIMES ENTIERS (5,00 € = 500). Affichage : Utilities/Format.Money.
+-- - MONTANTS en UNITÉS ENTIÈRES (champs « ...Cents », nom historique). DEC-126 (2026-12-10) : 1 unité = 1 € à l'écran
+--   (500 = « 500 € » ; avant : « 5,00 € ») ; réglage unique Config/MoneyDisplay.UnitsPerEuro. Les commentaires en
+--   « € » de ce fichier sont d'avant DEC-126 : ×100 pour l'affichage actuel. Affichage : Utilities/Format.
 -- - Distances en MÈTRES (conversion en studs : Config/World.MetersToStuds, jalon 4), durées en secondes.
 -- - D11 / DEC-012 : aucun revenu continu sans clients (pas d'aide de la commune), primes ponctuelles seulement,
 --   aucun bonus ni multiplicateur vendu en Robux. DEC-011 / DEC-013 : gains hors ligne à 0 jusqu'à l'alpha.

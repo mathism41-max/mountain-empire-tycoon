@@ -76,6 +76,7 @@ local EXPECTED_SPECS = {
 	"LoadingVeil.spec", -- 2026-12-10 : voile de chargement plein écran du démarrage (ReplicatedFirst, quand le lever)
 	"Look.spec",
 	"ModuleNames.spec", -- 2026-12-09 : aucun module nommé comme un membre d'Instance (Config/Capabilities -> ItemCapabilities)
+	"MoneyFormat.spec", -- 2026-12-10 : DEC-126, euros entiers (Format, Config/MoneyDisplay), bornes 0 à 2^53 - 1
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",

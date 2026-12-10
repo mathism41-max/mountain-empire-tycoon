@@ -111,7 +111,7 @@ Strings.Track = table.freeze({
 	SlopeName = "Piste",
 	LiftName = "Téléski",
 	ChairName = "Télésiège", -- alpha, lot 2 (entrée "Chair" du catalogue)
-	PriceFrom = "dès ", -- « dès 55,00 € » (prix de la piste la plus courte, calculé depuis la Config)
+	PriceFrom = "dès ", -- « dès 5 500 € » (DEC-126 ; prix de la piste la plus courte, calculé depuis la Config)
 	SlopeDone = "Tracée",
 	LiftDone = "Posé",
 	SlopesDone = "Toutes tracées", -- plafond de pistes atteint (alpha : 3)
@@ -767,7 +767,7 @@ Strings.Onboarding = deepFreeze({
 		Ads = "Publicité · + skieurs",
 		Cable = "Câble · + capacité",
 		Waiting = "Trop d'attente !",
-		Coins = "+10,00 €",
+		Coins = "+1 000 €", -- DEC-126 : ×100, sans centimes (avant : « +10,00 € »)
 		LevelThree = "Niveau 3 ! +1 ❄",
 		Badge = "Niv. 3",
 	},
@@ -947,7 +947,7 @@ Strings.BeautyTiers = deepFreeze({
 		Cafe = "+{n} clients sur 100 prennent un chocolat",
 		Village = "+{n} clients sur 100 font un achat de plus au village",
 	},
-	Earn = "≈ +{amount}/min", -- {amount} : « 9 € », « 0,40 € »
+	Earn = "≈ +{amount}/min", -- {amount} : « 900 € », « 40 € » (DEC-126, Format)
 	Line = "{place} · {tier} : {effect}",
 	LineEarn = "{place} · {tier} : {effect} ({earn})",
 	LineNone = "{place} : pas encore de palier (Coquet à 25 de beauté)",
@@ -5334,7 +5334,9 @@ Strings.RobuxShop = deepFreeze({
 		Pack = {
 			Name = "Pack Pionnier",
 			Lines = {
-				"20 min de recette, 500 € minimum",
+				-- DEC-126 : Pack.MinCents = 50 000 unités = 50 000 € ; espaces insécables (U+202F dans le nombre, U+00A0
+				-- avant €, comme ChestLaunchRules) : le montant ne se coupe pas et la ligne garde 6 mots.
+				"20 min de recette, 50\u{202F}000\u{00A0}€ minimum",
 				"Clients ×2 pendant 30 min de jeu", -- COFFRES_V7 §22 : le ×2 du pack ne double que les clients
 				"Motoneige Pionnier, rouge et bois",
 				"Enseigne dorée sur ton guichet",
@@ -5372,7 +5374,7 @@ Strings.RobuxShop = deepFreeze({
 			Pack = {
 				Name = "Pioneer Pack",
 				Lines = {
-					"20 min of takings, at least €500",
+					"20 min of takings, at least €50,000", -- DEC-126 (×100)
 					"Customers ×2 for 30 min of play",
 					"Pioneer snowmobile, red and wood",
 					"Golden sign on your counter",
