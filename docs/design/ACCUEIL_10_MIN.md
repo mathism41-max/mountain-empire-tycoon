@@ -227,6 +227,8 @@ La quête n'a pas besoin de la buvette, de la caisse, du garage ni de la dameuse
 
 ## 6. Cadeau du jour 1
 
+> **Mise à jour du 2026-12-10 soir (décision du créateur, CALENDRIER_CADEAUX §11)** : le cadeau du jour 1 devient une **Fête ×2 de 5 min** (en plus des 20 € de Steve au tout 1er cadeau) ; le coffre de glace Épique+ passe au 2e cadeau. La raison écrite plus bas pour écarter une Fête (« la courbe avancerait ») est donc levée par le créateur. Simulation (`economy_daily_gifts_sim.py`, J7, Réveil rejoué avec la Fête) : **carnet à 10:45 au lieu de 13:10** si la Fête démarre à l'ouverture ; à montrer au créateur (DEC-124), options A / B / C au §11.2 du calendrier.
+
 - **Remplacer la vitesse** (invisible, puisque le déplacement ×2 est déjà actif) par le **bonnet de Steve** : un accessoire d'avatar, cosmétique, **sans aucun effet d'argent**. Un boost de clients a été écarté : une Fête de 3 min à 9 min, c'est +3 min de recette (~200 €) avant le carnet, donc la courbe avancerait.
 - **Les 20 €** (`FirstEverDay1Cents`) :
   - ils ne sont plus donnés au début ;

@@ -467,7 +467,8 @@ def anti_abuse_checks(active_xp_20min):
 # 7. Chiffres des maquettes : cadeau du jour, employés
 # ---------------------------------------------------------------------------
 DAILY = [  # (jour, minutes de revenu de référence, plancher €, boost)
-    (1, 3, 20.0, None), (2, 0, 0.0, "Fête 3 min"), (3, 5, 30.0, None), (4, 0, 0.0, "Vitesse 5 min"),
+    # Créateur, 2026-12-10 soir (CALENDRIER_CADEAUX §11) : jour 1 = Fête x2 de 5 min seule (avant : 3 min de recette).
+    (1, 0, 0.0, "Fête 5 min"), (2, 0, 0.0, "Fête 3 min"), (3, 5, 30.0, None), (4, 0, 0.0, "Vitesse 5 min"),
     (5, 0, 0.0, "décoration offerte"), (6, 5, 30.0, "Fête 3 min"), (7, 10, 60.0, "décoration rare"),
 ]
 
@@ -480,7 +481,9 @@ def daily_checks():
     print("\n=== Cadeau du jour (7 jours) : montants selon le revenu de référence (€/min de station ouverte) ===")
     refs = [("1er jour", 0.0), ("après 10 min", 88.0), ("après 25 min", 393.0), ("après 3 h", 393 * (180 / 25) ** 0.9),
             ("après 10 h", 393 * (600 / 25) ** 0.9)]
-    print(" profil | revenu de réf. | J1 | J3 | J6 | J7 | argent du cycle | part d'une semaine à 30 min/jour")
+    paid = [d for d, mins, _, _ in DAILY if mins > 0]  # jours qui donnent de l'argent (J3, J6, J7 depuis le 10/12 soir)
+    print(" profil | revenu de réf. | " + " | ".join(f"J{d}" for d in paid)
+          + " | argent du cycle | part d'une semaine à 30 min/jour")
     ok = True
     for lab, rr in refs:
         amounts = [max(floor, floor50(mins * rr)) for d, mins, floor, _ in DAILY if mins > 0]
@@ -488,8 +491,8 @@ def daily_checks():
         week_income = rr * 30 * 7 if rr > 0 else 6.5 * 30 * 7
         share = 100 * cycle / (week_income + cycle)
         ok &= share < 18
-        print(f" {lab:<12} | {rr:>10,.0f} €/min | {amounts[0]:>8,.2f} € | {amounts[1]:>8,.2f} € | {amounts[2]:>8,.2f} € | "
-              f"{amounts[3]:>9,.2f} € | {cycle:>10,.2f} € | {share:4.1f} %".replace(",", " "))
+        cells = " | ".join(f"{a:>8,.2f} €" for a in amounts)
+        print(f" {lab:<12} | {rr:>10,.0f} €/min | {cells} | {cycle:>10,.2f} € | {share:4.1f} %".replace(",", " "))
     print(" part des cadeaux < 18 % du revenu (D11, marge de l'étude) :", "OK" if ok else "ÉCHEC")
     return ok
 

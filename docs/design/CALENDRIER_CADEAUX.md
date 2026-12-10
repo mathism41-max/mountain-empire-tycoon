@@ -1,9 +1,9 @@
 # Calendrier des cadeaux du jour (propositions, DEC-110)
 
-Version 0.2 · 2026-12-10 (§10 : DEC-119 appliquée) · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
-Statut : jours 1 et 2 **décidés** (DEC-119, §10, valeurs dans la Config) ; jours 3 à 7 et jalons : propositions, en attente du créateur.
+Version 0.3 · 2026-12-10 (§10 : DEC-119 appliquée ; §11 : décision du 10/12 soir, jour 1 = Fête de 5 min, Épique+ au 2e cadeau) · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
+Statut : jours 1 et 2 **décidés** (DEC-119 puis §11, valeurs dans la Config de la branche de l'économie, à brancher par le Lead le 11/12) ; jours 3 à 7 et jalons : propositions, en attente du créateur.
 Demande du créateur : « il faut que le cadeau du jour 2 soit exceptionnel. On va décider ensemble de ce cadeau, ainsi que des autres. »
-Simulateur : `py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v]` (40 contrôles depuis DEC-119, tous passent, exécuté le 2026-12-10 ; 24 le 2026-12-09).
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v]` (51 contrôles depuis le §11, tous passent, exécuté le 2026-12-10 ; 40 avec DEC-119 ; 24 le 2026-12-09).
 Cadre : D11 (l'argent vient des clients, aucun multiplicateur vendu), DEC-110 A (bonnet de Steve au jour 1), COFFRES_V7 §13 (coffres du calendrier), §17 (pack « Pionnier »), §18 (budget des multiplicateurs), ACCUEIL_10_MIN v1.1.
 
 ---
@@ -377,6 +377,8 @@ Ils sont à juger sur PS5. La beauté d'un décor seul est négligée.
 
 ## 10. DEC-119 appliquée : coffres de glace des 1er et 2e cadeaux (2026-12-10)
 
+> **Remplacé en partie par le §11** (décision du 2026-12-10 soir) : le 1er cadeau ne donne plus de coffre de glace (Fête de 5 min), l'Épique+ passe au 2e cadeau, la clé au 3e. Les critères du §10.5 sur les 1er, 2e et 8e cadeaux sont remplacés par ceux du §11.5.
+
 Choix du créateur (DEC-119) : **jour 1 = B** (coffre de glace de Steve, Épique ou mieux), **jour 2 = B** (clé de glace, Légendaire ou mieux). Les propositions A (chien) et D (skis) des §3 et §4 ne sont pas au calendrier pour l'instant ; les jours 3 à 7 restent ceux de la Config, en attendant la réponse du créateur.
 Simulateur : `economy_daily_gifts_sim.py`, section 7 (contrôles I1 à I4, W1 à W3, C3, P4) et section 6 (I1c à I1e, Config ↔ sim), 200 parties ; exécuté localement le 2026-12-10 : « 40/40 contrôles OK ».
 
@@ -432,3 +434,65 @@ Joueur régulier, coffres gratuits seulement, 200 parties ; « moyenne » = sema
 - [ ] Le 8e cadeau donne le jour 1 du cycle (3 min de recette, au moins 20 €), jamais un coffre de glace ; le 9e la Fête. Après une reconnexion ou un changement de serveur, aucun coffre de glace n'est redonné.
 - [ ] Le 14e cadeau ne donne rien de plus que le cycle.
 - [ ] Chances affichées avant l'ouverture des deux coffres de glace (bouton « Détails », CHANCES_PAR_OBJET).
+
+---
+
+## 11. Décision du créateur du 2026-12-10 soir : jour 1 = Fête ×2 de 5 min, coffre Épique+ au jour 2 (valeurs dans la Config, à brancher le 11/12)
+
+Décision (transmise par le Studio Director, numéro DEC à attribuer) : (1) le cadeau du jour 1 devient une **Fête ×2 pendant 5 minutes** ; (2) le coffre de glace **Épique ou mieux** quitte le 1er cadeau pour le **2e**. Raison : le coffre de bienvenue de Marcel (DEC-130 §2, `Config/EarlyMoments.Chest` : le même coffre de glace Épique+, vers 10:00 de jeu) faisait doublon avec celui du 1er cadeau (deux coffres rares en 2 minutes).
+**Rien n'entre dans la version jouée le 10/12** : Config modifiée sur la branche de l'économie seulement.
+Simulateur : `economy_daily_gifts_sim.py`, section 8 (contrôles J1 à J9) ; sections 1 à 7 gardées sur le cycle d'avant (`CYCLE_DEC119`, figé). Exécuté localement le 2026-12-10 : « 51/51 contrôles OK ».
+
+### 11.1 Ce qui change
+
+| | Avant (DEC-119, DEC-120) | Après |
+|---|---|---|
+| **Cycle, jour 1** (chaque semaine) | 3 min de recette (≥ 20 €) | **Fête ×2 de 5 min** (300 s), rien d'autre |
+| Cycle, jours 2 à 7 | — | **inchangés** (jour 2 : Fête de 3 min ; jours 3 à 7 en attente du créateur) |
+| **1er cadeau ouvert** (fin de l'accueil) | 20 € de Steve + coffre de glace Épique+ | **20 € de Steve + Fête ×2 de 5 min** (+ le pin du cycle) ; aucun coffre de glace |
+| **2e cadeau ouvert** | clé de glace (Légendaire+), seule | **coffre de glace Épique+, seul** (remplace le pin ; ni argent ni Fête ce jour-là) |
+| **3e cadeau ouvert** | cycle (5 min de recette, ≥ 30 €) | **clé de glace (Légendaire+), seule** (la clé de DEC-119 recule d'un cadeau) |
+| 14e cadeau | clé de glace en plus (DEC-120) | inchangé |
+
+Réponses aux questions du Studio Director :
+- **Argent du jour 1** : retiré du cycle (la Fête de 5 min vaut déjà 5 min de recette à qui joue pendant la Fête, plus que les 3 min d'avant). Les **20 € de Steve restent** au tout 1er cadeau (récit, `FirstEverDay1Cents` ; `DailyRules.MoneyFor` les donne déjà quel que soit le contenu du jour 1).
+- **Fête de 180 s du jour 2** : **gardée** dans le cycle (semaines suivantes : Fête de 5 min le jour 1, de 3 min le jour 2, de 3 min le jour 6). Au 2e cadeau ouvert de la vie du profil, elle n'est pas donnée : le coffre Épique+ est seul.
+- **Le jour 2, en plus du coffre** : rien au 2e cadeau ouvert (le coffre est tout le cadeau, même règle que la clé de DEC-119 : une seule révélation, « bande qui défile » de DEC-130).
+- **Essai écarté** : descendre les 3 min de recette du jour 1 au jour 2 (et retirer la Fête du jour 2). Même recette dans ce simulateur, mais l'argent tombait à la 2e session au lieu des 20 € fixes du 1er jour : `economy_shop_v2_sim.py` C4 (1 h par jour, chanceux aux trouvailles) passait de 34,3 % à **38,0 % de primes** (plafond D11 : 35 %). La Fête n'est pas une prime (elle multiplie ce que paient les clients).
+- **La clé de glace de DEC-119** (Légendaire+, ancien 2e cadeau) passe au **3e cadeau**. Les deux coffres rares ne tombent jamais le même jour et l'escalade est gardée (Épique+ puis Légendaire+ : 195 puis 317 éclats de valeur moyenne). **À confirmer par le créateur** : il n'a parlé que du coffre Épique+ ; variante B ci-dessous.
+
+### 11.2 Chiffres (simulation exécutée le 2026-12-10)
+
+| Contrôle | Résultat |
+|---|---|
+| Recette sur 30 cadeaux (Fête prise tout de suite, cas le plus fort) | **116,3 → 124,3 min (+6,9 %)**, tous profils ; garde-fou J5 : +10 % au plus |
+| Paliers (C1 / J5) | aucun palier sauté ; pire palier raccourci 14,8 % (départ rapide, contre 20,4 % avant) |
+| Pack « Pionnier » (24 h) | 1er + 2e cadeaux = 5,28 min de recette (contre 0,28 avant ; le pack donne 20 min + 30 min de ×2) ; 1re semaine 23,3 min (< 60 % du pack) |
+| **Réveil** (rejoué seconde par seconde, `economy_onboarding_sim` avec la Fête) | cadeau à 8:20 ; **carnet à 10:45 au lieu de 13:10 (−2 min 25 s)** ; 163 € de clients en plus ; le coffre de Marcel (10:00) tombe toujours avant le carnet |
+| Collection (régulier, 200 parties) | **identique** à avant : 3 coffres de glace au calendrier, avance moyenne +1,70 semaine (+1,85 avec le coffre de Marcel compté en plus) ; garde-fou DEC-120 : 2,5 semaines |
+| D11 | Fête ×2 gagnée (jamais ×3, jamais vendue), 300 s ≤ reste max 540 s et ≤ 1 800 s par jour |
+
+**Point à montrer au créateur (DEC-124 : « ne corrige pas sans moi ce qui changerait beaucoup les choses »)** : la Fête du tout 1er cadeau, prise tout de suite, **coupe la fin du Réveil de moitié** (4 min 50 → 2 min 25 entre le cadeau et le carnet). Elle remplit le creux d'épargne d'avant le carnet (moins de temps mort) mais avance le carnet d'environ 2 min 30. Trois façons de la donner :
+- **A (recommandée, la plus simple)** : la Fête démarre à l'ouverture, 5 min, compte à rebours visible. Carnet vers 10:45.
+- B : au tout 1er cadeau seulement, la Fête va dans la réserve ; le joueur la lance quand il veut (badge sur la réserve).
+- C : au tout 1er cadeau seulement, la Fête démarre d'elle-même à l'achat du carnet.
+
+### 11.3 Variante B pour la clé de glace (si le créateur ne veut qu'un coffre de glace dans la 1re semaine)
+
+Le 2e cadeau garde la **clé de glace seule** (Légendaire+, DEC-119) et le coffre Épique+ disparaît du calendrier (le joueur l'a déjà reçu de Marcel). Config : `FirstGiftIce = { [2] = "Legendary" }`. Collection : avance moyenne +1,15 semaine (au lieu de +1,70). Argent : identique à 11.2.
+
+### 11.4 Valeurs posées dans la Config (branche de l'économie)
+
+- `EconomyProgression.Daily.Days[1] = { day = 1, partySeconds = 300 }` (avant : `moneyMinutes = 3, moneyMinCents = 2000`) ; `Days[2]` à `Days[7]` inchangés.
+- `EconomyShop.FirstGiftIce = { [2] = "Epic", [3] = "Legendary" }` (table à trous : index 1 vide).
+- Inchangés : `FirstEverDay1Cents = 2000`, `IceKeyMilestones = { 14 }`, `Boosts.Party` (×2, 180 s, reste max 540 s, 1 800 s par jour), `IceChestEpicOdds`, `IceChestOdds`.
+- Simulateurs alignés : `economy_shop_v2_sim.py` (argent des jours 3, 6, 7 ; 20 € au tout 1er cadeau ; Fêtes en réserve aux jours 2 et 6, celle du jour 1 démarrant à l'ouverture), `skilltree_xp_sim.py` (`DAILY`, lu par `economy_progression_check.py`), `economy_onboarding_sim.py` (option `gift_party_s`, sans effet par défaut).
+
+### 11.5 Critères d'acceptation (testables)
+
+- [ ] Profil neuf : le 1er cadeau ouvert donne 20 € (± 0), une Fête ×2 de **300 s exactement** (pas 180 s + arbre), le coffre du cycle et **aucun** coffre de glace ; l'aperçu du cadeau affiche « 20 € + Fête 5 min ».
+- [ ] Le 2e cadeau ouvert donne le coffre de glace Épique+ seul (ni argent, ni Fête) ; le 3e la clé de glace seule ; le 4e le jour 4 du cycle.
+- [ ] Le 8e cadeau donne la Fête de 5 min (cycle, jour 1), sans argent ni coffre de glace ; le 9e la Fête de 3 min (cycle, jour 2).
+- [ ] Une Fête déjà active est prolongée sans dépasser `MaxRemainingSeconds` (540 s) ; le temps de Fête compte dans `DailyCapSeconds` ; jamais ×3 (Fête + Coup de feu : le plus fort des deux).
+- [ ] Après une reconnexion ou un changement de serveur, aucun coffre de glace n'est redonné (numéro de cadeau = `streak`).
+- [ ] Le coffre de bienvenue de Marcel (10:00) et le 1er cadeau ne donnent jamais deux coffres de glace dans la même session.

@@ -2,7 +2,10 @@
 sur le Réveil, sur le pack « Pionnier » et sur la collection des coffres.
 
 Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_CADEAUX.md (§10 : DEC-119, coffres de glace
-des 1er et 2e cadeaux, section 7, contrôles I1 à I4 et W1 à W3).
+des 1er et 2e cadeaux, section 7, contrôles I1 à I4 et W1 à W3 ; §11 : décision du créateur du 2026-12-10 soir, cadeau
+du jour 1 = Fête x2 de 5 min, coffre de glace Épique+ au 2e cadeau, clé de glace au 3e, section 8, contrôles J1 à J9).
+Les sections 1 à 7 gardent le cycle d'AVANT cette décision (CYCLE_DEC119, figé) : ce sont l'étude et les contrôles
+historiques de DEC-110 / DEC-119 / DEC-120 ; la section 8 compare la Config actuelle à cette référence.
 Usage : py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v] [--rapide]
   -v        : détail jour par jour de chaque profil (30 cadeaux).
   --rapide  : collection sur 60 parties au lieu de 200 (essais ; le document cite la version à 200 parties).
@@ -58,8 +61,16 @@ ICE_ODDS = {"Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.Ice
 # 6,25 %, pourcentages exacts). Essai écarté : sommet relatif (65 / 25 / 8 / 2 %), valeur moyenne SOUS celle d'un coffre
 # de l'aurore ordinaire (128 contre 161 éclats) : le 1er cadeau aurait valu moins que le 5e (contrôle I4).
 ICE_EPIC_ODDS = {"Epic": 3800, "Legendary": 2600, "Mythic": 1100, "Divine": 500}  # EconomyShop.IceChestEpicOdds (I1)
-FIRST_GIFT_ICE = ["Epic", "Legendary"]  # EconomyShop.FirstGiftIce : plancher du coffre de glace du N-ième cadeau
+FIRST_GIFT_ICE_DEC119 = {1: "Epic", 2: "Legendary"}  # DEC-119 (historique, sections 5 et 7)
+# Décision du créateur du 2026-12-10 soir : le coffre de glace Épique+ passe du 1er au 2e cadeau (le coffre de bienvenue
+# de Marcel, Config/EarlyMoments, donne déjà le même coffre vers 10:00 : deux coffres rares en 2 minutes) ; la clé de
+# glace (Légendaire+, DEC-119) passe du 2e au 3e cadeau (un seul coffre rare par cadeau, escalade gardée).
+FIRST_GIFT_ICE = {2: "Epic", 3: "Legendary"}  # EconomyShop.FirstGiftIce (index = numéro du cadeau OUVERT ; contrôle J1)
 FIRST_GIFT_ICE_REPLACES_PINE = True  # le coffre de glace REMPLACE le pin du cycle de ce cadeau (contrôle W1)
+DAY1_PARTY_S = 300  # Daily.Days[1].partySeconds : Fête x2 de 5 min (décision du 2026-12-10 soir ; contrôle J2)
+DEC1012_MAX_MONEY_GAIN = 0.10  # garde-fou J5 : au plus +10 % de recette sur 30 cadeaux par rapport à DEC-119
+WELCOME_CHEST_FLOOR, WELCOME_CHEST_AT_S = "Epic", 600  # Config/EarlyMoments.Chest (DEC-130 §2, lecture seule, J3)
+REVEIL_MIN_AFTER_GIFT_S = 120  # garde-fou J7 : au moins 2 min de Réveil entre le cadeau du jour 1 et le carnet
 # DEC-120 (créateur, 2026-12-10 03:04) : la clé de glace du 14e cadeau est GARDÉE, EN PLUS du cadeau du cycle de ce
 # jour-là. Exception assumée à la règle « pas plus vite » (COFFRES_V7 §3.5) : environ 1,7 semaine d'avance moyenne.
 ICE_KEY_MILESTONES = [14]  # EconomyShop.IceKeyMilestones (contrôle I1f)
@@ -111,9 +122,33 @@ def read_shop_odds(name):
 
 
 def read_first_gift_ice():
+    """`FirstGiftIce = table.freeze({ [2] = "Epic", [3] = "Legendary" } ...)` -> {2: "Epic", 3: "Legendary"}.
+    Une liste sans index (`{ "Epic", "Legendary" }`, forme DEC-119) est lue comme {1: ..., 2: ...}."""
     src = open(SHOP, encoding="utf-8").read()
     m = re.search(r"FirstGiftIce\s*=\s*table\.freeze\(\{([^}]*)\}", src)
-    return re.findall(r'"(\w+)"', m.group(1)) if m else None
+    if m is None:
+        return None
+    body = m.group(1)
+    keyed = re.findall(r'\[\s*(\d+)\s*\]\s*=\s*"(\w+)"', body)
+    if keyed:
+        return {int(k): v for k, v in keyed}
+    return {i + 1: v for i, v in enumerate(re.findall(r'"(\w+)"', body))}
+
+
+def read_welcome_chest():
+    """Config/EarlyMoments.Chest (DEC-130 §2) : (AtSeconds, IceFloor), lecture seule."""
+    src = open(os.path.join(ROOT, "src", "shared", "Config", "EarlyMoments.luau"), encoding="utf-8").read()
+    m = re.search(r"Chest\s*=\s*table\.freeze\(\{([^}]*)\}", src)
+    if m is None:
+        return None, None
+    at = re.search(r"AtSeconds\s*=\s*([\d\s*]+),", m.group(1))
+    floor = re.search(r'IceFloor\s*=\s*"(\w+)"', m.group(1))
+    at_s = None
+    if at:
+        at_s = 1
+        for factor in at.group(1).split("*"):
+            at_s *= int(factor.strip())
+    return at_s, (floor.group(1) if floor else None)
 
 
 def read_ice_key_milestones():
@@ -125,6 +160,18 @@ def read_ice_key_milestones():
 
 # Coffres du calendrier v7 (COFFRES_V7 §13 : jour 5 en aurore), communs à tous les scénarios proposés.
 CHESTS_V7 = ["Pine", "Pine", "Pine", "Pine", "Glow", "Pine", "Glow"]
+
+# Cycle de la Config AVANT la décision du 2026-12-10 soir (figé : référence des sections 1 à 7 et de J5). Jours 2 à 7
+# toujours égaux à la Config (contrôle J1b) ; jour 1 : 3 min de recette (>= 20 €) avant la décision.
+CYCLE_DEC119 = {
+    1: gift(m=3, floor=20.0, chest="Pine"),
+    2: gift(party=180, chest="Pine"),
+    3: gift(m=5, floor=30.0, chest="Pine"),
+    4: gift(speed=300, chest="Pine"),
+    5: gift(decor="Common", chest="Glow"),
+    6: gift(m=5, floor=30.0, party=180, chest="Pine"),
+    7: gift(m=10, floor=60.0, decor="Rare", chest="Glow"),
+}
 
 # Options du jour 2 (une seule fois, 1re semaine).
 DAY2 = {
@@ -219,6 +266,51 @@ def decided_calendar(cur, replace_pine=FIRST_GIFT_ICE_REPLACES_PINE, milestones=
         g["ice"] += 1
         out[n - 1] = g
     return out
+
+
+def dec1012_calendar(cyc, first_ice=None, milestones=None):
+    """Décision du créateur du 2026-12-10 soir. `cyc` = cycle de la Config (jour 1 = Fête de 5 min, jour 2 = 3 min de
+    recette). 1er cadeau : 20 € de Steve (FirstEverDay1Cents) + la Fête du jour 1 + le pin du cycle (aucun coffre de
+    glace). Cadeaux de `first_ice` (numéro -> plancher) : le coffre de glace SEUL (DailyRules.IceGift : `seul` dès le
+    2e cadeau ; il remplace le pin, ni argent ni Fête ce jour-là). Jalons : une clé de glace EN PLUS du cycle."""
+    first_ice = FIRST_GIFT_ICE if first_ice is None else first_ice
+    milestones = ICE_KEY_MILESTONES if milestones is None else milestones
+    out = current_calendar(cyc)
+    for n, floor in first_ice.items():
+        if n == 1:
+            g = dict(out[0])  # 1er cadeau : il garde ses 20 € (et sa Fête) ; le coffre de glace remplace le pin
+            g["chest"] = None
+        else:
+            g = gift(chest=None)
+        if floor == "Epic":
+            g["ice_epic"] = 1
+        else:
+            g["ice"] = 1
+        out[n - 1] = g
+    for n in milestones:
+        g = dict(out[n - 1])
+        g["ice"] += 1
+        out[n - 1] = g
+    return out
+
+
+def reveil_with_party(party_s):
+    """Rejoue les 10 premières minutes (economy_onboarding_sim, proposition validée) avec une Fête x2 de `party_s`
+    secondes lancée à l'ouverture du cadeau du jour 1. Renvoie (carnet sans Fête, carnet avec Fête, heure du cadeau,
+    € de clients en plus jusqu'au carnet avec Fête)."""
+    cfg, pads = ONB.load()
+    base = onb()
+    sc = ONB.build_scenario(cfg, pads, after=True)
+    sc["gift_party_s"] = party_s
+    r = ONB.simulate(sc)
+    gift_t = r["events"].get("Fête x2 du cadeau du jour 1")
+    extra = None
+    if r["carnet"] is not None:
+        extra = 0.0
+        for row_p, row_b in zip(r["minutes"], base["minutes"]):
+            if row_p[0] * 60 <= r["carnet"]:
+                extra += (row_p[5] - row_b[5]) / 100
+    return base["carnet"], r["carnet"], gift_t, extra
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -416,10 +508,11 @@ def main():
 
     cfg = PC.load_config()
     shop_chests = read_daily_chests()
-    cur = current_from_config(cfg, shop_chests)
+    cfg_cycle = current_from_config(cfg, shop_chests)  # cycle de la Config (section 8)
+    cur = {d: dict(g) for d, g in CYCLE_DEC119.items()}  # référence figée des sections 1 à 7 (étude DEC-110 / 119)
 
-    # 1. Calendrier actuel, valeur au moment où il tombe (profil central et départ rapide).
-    print("=== 1. Calendrier actuel (Config EconomyProgression.Daily + EconomyShop.DailyChests) ===")
+    # 1. Calendrier de référence, valeur au moment où il tombe (profil central et départ rapide).
+    print("=== 1. Cycle de référence AVANT le 2026-12-10 soir (CYCLE_DEC119 ; jours 2 à 7 = Config, contrôle J1b) ===")
     for d in range(1, 8):
         print(f"  jour {d} : {label(cur[d])}")
     print("\n  Valeur au moment où il tombe (minutes de recette ; Fête prise tout de suite) :")
@@ -594,7 +687,8 @@ def main():
         chk(f"C3 {n} : DEC-119 sans palier sauté ni plus d'argent que l'actuel", skipped == 0 and worst <= 0.25
             and tmin <= tmin0 + 1e-9, f"{tmin:.1f} min contre {tmin0:.1f} ; pire {100 * worst:.1f} % d'un palier")
     d12 = sum(run_profile(dec, 30, 30)[0][k][6] for k in range(2))
-    chk("P4 DEC-119 : 1er et 2e cadeaux (fenêtre de 24 h du pack) = 20 € seulement, aucun ×2, aucune Fête",
+    chk("P4 DEC-119 (historique ; remplacé par la Fête du jour 1 du 2026-12-10 soir, voir J6) : 1er et 2e cadeaux "
+        "(fenêtre de 24 h du pack) = 20 € seulement, aucun ×2, aucune Fête",
         d12 <= 3 and dec[0]["party"] == 0 and dec[1]["party"] == 0 and dec[1]["m"] == 0 and dec[1]["floor"] == 0,
         f"{d12:.2f} min")
 
@@ -604,8 +698,8 @@ def main():
         str(read_shop_odds("IceChestOdds")))
     chk("I1d Config EconomyShop.IceChestEpicOdds = simulateur", read_shop_odds("IceChestEpicOdds") == ICE_EPIC_ODDS,
         str(read_shop_odds("IceChestEpicOdds")))
-    chk("I1e Config EconomyShop.FirstGiftIce = simulateur", read_first_gift_ice() == FIRST_GIFT_ICE,
-        str(read_first_gift_ice()))
+    chk("I1e Config EconomyShop.FirstGiftIce = simulateur (décision du 2026-12-10 soir : 2e Épique+, 3e clé)",
+        read_first_gift_ice() == FIRST_GIFT_ICE, str(read_first_gift_ice()))
     chk("I1f Config EconomyShop.IceKeyMilestones = simulateur (DEC-120 : clé de glace du 14e cadeau gardée)",
         read_ice_key_milestones() == ICE_KEY_MILESTONES, str(read_ice_key_milestones()))
     party = cfg["Boosts"]["Party"]
@@ -615,9 +709,106 @@ def main():
     # DEC-110 A (Config du 2026-12-09) : la vitesse du jour 1 est retirée (bonnet de Steve à la place) ; le jour 4 garde
     # la sienne tant que le créateur n'a pas choisi le calendrier (CALENDRIER_CADEAUX).
     chk("Config Daily : 7 jours, jour 1 sans vitesse (DEC-110 A), vitesse au jour 4 (encore la version actuelle)",
-        len(cur) == 7 and cur[1]["speed"] == 0 and cur[4]["speed"] > 0)
+        len(cfg_cycle) == 7 and cfg_cycle[1]["speed"] == 0 and cfg_cycle[4]["speed"] > 0)
     chk("Config EconomyShop.DailyChests = calendrier v7 (COFFRES_V7 §13 : jours 5 et 7 en aurore)",
         shop_chests == CHESTS_V7, ", ".join(shop_chests))
+
+    # 8. Décision du créateur du 2026-12-10 soir.
+    print("\n=== 8. Décision du 2026-12-10 soir : jour 1 = Fête x2 de 5 min ; Épique+ au 2e cadeau, clé au 3e ===")
+    for d in range(1, 8):
+        print(f"  cycle, jour {d} : {label(cfg_cycle[d])}")
+    new_cal = dec1012_calendar(cfg_cycle)
+    old_cal = decided_calendar(cur, milestones=tuple(ICE_KEY_MILESTONES))  # Config d'avant (DEC-119 + DEC-120)
+    print("  1re semaine (une seule fois par profil), puis jalon :")
+    for n in (1, 2, 3, 4, 14):
+        print(f"   cadeau {n:>2} : {label(new_cal[n - 1]):<60} (avant : {label(old_cal[n - 1])})")
+    # J1 : Config = proposition simulée.
+    d1, d2 = cfg_cycle[1], cfg_cycle[2]
+    # Variante retenue (c) : l'argent du jour 1 est RETIRÉ, le jour 2 garde sa Fête de 3 min. Essai écarté (e) : les
+    # 3 min de recette du jour 1 descendues au jour 2. Il donnait la même recette ici, mais l'argent tombait à la 2e
+    # session au lieu des 20 € fixes du tout 1er jour : economy_shop_v2_sim C4 (1 h par jour, chanceux) passait de
+    # 34,3 % à 38,0 % de primes (> 35 %, D11). La Fête, elle, n'est pas une prime : elle multiplie ce que paient les clients.
+    chk("J1 Config Daily.Days : jour 1 = Fête de 5 min seule (ni argent, ni vitesse) ; jour 2 inchangé (Fête de "
+        "3 min)", d1["party"] == DAY1_PARTY_S and d1["m"] == 0 and d1["floor"] == 0 and d1["speed"] == 0
+        and d1["decor"] is None and d2 == CYCLE_DEC119[2], f"jour 1 : {label(d1)} ; jour 2 : {label(d2)}")
+    same = all(cfg_cycle[d] == CYCLE_DEC119[d] for d in range(2, 8))
+    chk("J1b jours 2 à 7 de la Config inchangés (= CYCLE_DEC119 ; 3 à 7 en attente du créateur)", same)
+    # J2 : la Fête offerte tient dans les limites des boosts (D11 : x2, jamais plus ; plafond du jour).
+    chk("J2 Fête du jour 1 : x2 (jamais x3), <= Boosts.Party.MaxRemainingSeconds et <= DailyCapSeconds",
+        party["Multiplier"] == 2 and DAY1_PARTY_S <= party["MaxRemainingSeconds"]
+        and DAY1_PARTY_S <= party["DailyCapSeconds"],
+        f"{DAY1_PARTY_S} s ; reste max {party['MaxRemainingSeconds']} s ; plafond {party['DailyCapSeconds']} s par jour")
+    # J3 : aucun doublon avec le coffre de bienvenue de Marcel (même coffre de glace Épique+, 1re session).
+    w_at, w_floor = read_welcome_chest()
+    ice_per_gift = [g["ice"] + g["ice_epic"] for g in new_cal]
+    chk("J3 1er cadeau sans coffre de glace (le coffre de bienvenue de Marcel, Épique+ vers 10:00, est le seul coffre "
+        "rare de la 1re session) ; au plus 1 coffre de glace par cadeau",
+        w_floor == WELCOME_CHEST_FLOOR and w_at == WELCOME_CHEST_AT_S and ice_per_gift[0] == 0
+        and max(ice_per_gift) <= 1, f"Marcel : {w_floor} à {w_at} s ; coffres de glace des cadeaux 1-4 : "
+        f"{ice_per_gift[:4]}")
+    # J4 : escalade des coffres de glace : 2e cadeau (Épique+) < 3e (clé, Légendaire+) ; même total qu'avant.
+    old_n = sum(g["ice"] + g["ice_epic"] for g in old_cal)
+    chk("J4 escalade 2e cadeau Épique+ < 3e cadeau clé (valeur moyenne d'un doublon) ; autant de coffres de glace "
+        "qu'avant sur 30 cadeaux", new_cal[1]["ice_epic"] == 1 and new_cal[2]["ice"] == 1 and v1 < v2
+        and sum(ice_per_gift) == old_n, f"{v1:.0f} < {v2:.0f} éclats ; {sum(ice_per_gift)} contre {old_n}")
+    # J5 : argent sur 30 cadeaux (Fête prise tout de suite = cas le plus fort).
+    print(f"  {'profil':<14} | recette sur 30 cadeaux : avant -> après | avance sur B | pire palier raccourci")
+    gains = []
+    for n, f, p in PROFILES:
+        _, tmin, tadv, skipped, worst, _ = run_profile(new_cal, f, p)
+        _, tmin0, tadv0, _, worst0, _ = run_profile(old_cal, f, p)
+        gains.append((n, tmin, tmin0, skipped, worst))
+        print(f"  {n:<14} | {tmin0:6.1f} -> {tmin:6.1f} min ({100 * (tmin / tmin0 - 1):+.1f} %) | "
+              f"{tadv0:5.1f} -> {tadv:5.1f} min | {100 * worst0:4.1f} -> {100 * worst:4.1f} %")
+    chk(f"J5 tous les profils : aucun palier sauté, aucun palier raccourci de plus de 25 %, au plus "
+        f"+{100 * DEC1012_MAX_MONEY_GAIN:.0f} % de recette sur 30 cadeaux par rapport à DEC-119",
+        all(s == 0 and w <= 0.25 and t <= t0 * (1 + DEC1012_MAX_MONEY_GAIN) for _, t, t0, s, w in gains),
+        "; ".join(f"{n} {100 * (t / t0 - 1):+.1f} %" for n, t, t0, _, _ in gains))
+    # J6 : pack « Pionnier » (fenêtre de 24 h) : la Fête du jour 1 est un choix du créateur ; elle reste petite.
+    w1_new = sum(r[6] for r in run_profile(new_cal, 30, 30)[0][:7])
+    d12_new = sum(r[6] for r in run_profile(new_cal, 30, 30)[0][:2])
+    chk("J6 pack (24 h) : 1er et 2e cadeaux <= 6 min de recette (contre 20 min + 30 min de x2 dans le pack) ; "
+        "1re semaine < 60 % de la valeur du pack", d12_new <= 6 and w1_new < 0.6 * (PACK_MONEY_MIN + PACK_X2_MIN),
+        f"cadeaux 1-2 : {d12_new:.2f} min ; 1re semaine : {w1_new:.1f} min")
+    # J7 : Réveil (fin de l'accueil -> carnet) : rejoué seconde par seconde avec la Fête x2 de 5 min.
+    c0, c1, g_t, extra = reveil_with_party(DAY1_PARTY_S)
+    left0 = (c0 - g_t) if (c0 is not None and g_t is not None) else None
+    if c1 is not None and left0:
+        print(f"  Réveil : cadeau du jour 1 à {g_t // 60}:{g_t % 60:02d}, carnet à {c0 // 60}:{c0 % 60:02d} sans Fête, "
+              f"{c1 // 60}:{c1 % 60:02d} avec la Fête (-{c0 - c1} s) ; {eur(extra)} de clients en plus avant le carnet")
+    # Garde-fou : l'ordre des moments de l'accueil reste le même (le coffre de bienvenue de Marcel tombe AVANT le
+    # carnet, dans le creux d'épargne, Config/EarlyMoments) et il reste au moins REVEIL_MIN_AFTER_GIFT_S de Réveil après
+    # le cadeau. La part du Réveil gardée est affichée (information ; changement notable du début : à montrer au
+    # créateur, DEC-124).
+    chk(f"J7 Réveil : le carnet arrive encore après le coffre de bienvenue de Marcel ({WELCOME_CHEST_AT_S} s) et au "
+        f"moins {REVEIL_MIN_AFTER_GIFT_S} s après le cadeau du jour 1",
+        c1 is not None and g_t is not None and c1 > WELCOME_CHEST_AT_S and (c1 - g_t) >= REVEIL_MIN_AFTER_GIFT_S,
+        f"carnet à {c1} s ; Réveil après le cadeau : {(c1 - g_t) if c1 else 0} s contre {left0} s sans Fête "
+        f"({100 * (c1 - g_t) / left0:.0f} % gardés)" if (c1 and left0) else "carnet introuvable")
+    # J8 : collection (moteur v7) : même nombre de coffres de glace, avance sous le garde-fou de DEC-120.
+    v_new = dict(extra_ice=[3] + ICE_KEY_MILESTONES, epic_ice=[2], replaced=(2, 3))
+    v_k3 = dict(extra_ice=[2] + ICE_KEY_MILESTONES, epic_ice=[], replaced=(2,))
+    v_new_m = dict(extra_ice=[3] + ICE_KEY_MILESTONES, epic_ice=[1, 2], replaced=(2, 3))
+    v_old_m = dict(extra_ice=[2] + ICE_KEY_MILESTONES, epic_ice=[1, 1], replaced=(1, 2))
+    rows8 = {
+        "avant (DEC-119 + clé du 14e)": m14,
+        "après (2e Épique+, 3e clé, 14e clé)": collection("regular", **v_new),
+        "variante : 2e clé seule, pas d'Épique+": collection("regular", **v_k3),
+        "avant + coffre de Marcel (Épique+)": collection("regular", **v_old_m),
+        "après + coffre de Marcel (Épique+)": collection("regular", **v_new_m),
+    }
+    for vname, rg in rows8.items():
+        print(f"  {vname:<42} | régulier : sem. {rg[0]:>3}, {rg[1]:>3}/{RUNS}, moyenne {rg[2]:5.1f} "
+              f"(avance {ref_r[2] - rg[2]:+.2f} sem.)")
+    ahead_new = ref_r[2] - rows8["après (2e Épique+, 3e clé, 14e clé)"][2]
+    ahead_new_m = ref_r[2] - rows8["après + coffre de Marcel (Épique+)"][2]
+    chk(f"J8 collection : avance moyenne du régulier sous le garde-fou de DEC-120 ({DEC120_MAX_AHEAD_WEEKS} sem.), "
+        "avec et sans le coffre de Marcel compté EN PLUS (cas le plus rapide)",
+        ahead_new <= DEC120_MAX_AHEAD_WEEKS and ahead_new_m <= DEC120_MAX_AHEAD_WEEKS,
+        f"{ahead_new:+.2f} sem. ; avec Marcel {ahead_new_m:+.2f} sem.")
+    # J9 : un objet payant n'a aucun effet de simulation ; la Fête est gagnée (cadeau), jamais vendue (D11).
+    chk("J9 D11 : boosts du calendrier seulement gagnés (Fête x2), aucun x3 à x5, aucune Fête > 30 min par jour",
+        all(g["party"] <= PARTY_CAP_S for g in new_cal) and PARTY_MULT == 2)
 
     ok = all(results)
     print(f"\n{sum(results)}/{len(results)} contrôles OK")
