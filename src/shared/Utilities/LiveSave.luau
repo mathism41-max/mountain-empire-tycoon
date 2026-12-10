@@ -196,10 +196,16 @@ local function decodeQuestList(raw: unknown, prefix: string, tally: Tally): { Qu
 			tally.count += 1
 			continue
 		end
-		seen[id] = true
+		-- QA G1 M3 : un objectif < 1 (0, absent, illisible) rendrait la quête « finie » sans rien faire : quête écartée.
 		local target = clampInt(entry[2], 0, Limits.SchemaMaxQuestCount, 0, tally)
+		if target < 1 then
+			tally.count += 1
+			continue
+		end
+		seen[id] = true
 		local progress = clampInt(entry[3], 0, target, 0, tally)
-		local collected = entry[4] == 1
+		-- QA G1 M3 : toute valeur autre que 0 (ou absente) compte comme « déjà récupérée » : jamais une 2e récompense.
+		local collected = entry[4] ~= nil and entry[4] ~= 0
 		if entry[4] ~= nil and entry[4] ~= 0 and entry[4] ~= 1 then
 			tally.count += 1
 		end

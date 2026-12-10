@@ -23,6 +23,8 @@
 -- API publique :
 --   ChestService.Open(player, kind, count, rig?): (BatchResult?, string?) -- chemin de la Remote (et de MET_Debug)
 --   ChestService.SendState(player)                    -- ChestState (menu, historique)
+--   ChestService.GrantEarned(player, kind?, count, shards): (number, number) -- lot G5 (quêtes) : coffres en réserve
+--                                                      -- et éclats gagnés, bornés au format ; (0, 0) si coffres éteints
 --   ChestService.GiveChests(player, kind, n): number?  -- MET_Debug « GiveChests » (Studio, store de test) : réserve
 --   ChestService.SetPity(player, kind, counters): boolean -- MET_Debug « ChestPity » (Studio, store de test)
 --   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio ET store de test, CH-1) : prochaine ouverture forcée
@@ -207,6 +209,49 @@ function ChestService.Open(
 	end
 	sendBeam(player, batch)
 	return batch, nil
+end
+
+-- Lot G5 (quêtes, ECONOMIE_BOUTIQUE_V2 §4.1) : coffres GAGNÉS ajoutés à la réserve et éclats, décidés par le serveur
+-- (QuestService), jamais par un client. Bornés au format (Limits.SchemaMaxChests, SchemaMaxShards) : le surplus est
+-- perdu (le service appelant le sait par les nombres renvoyés). Refusé (0, 0) tant que les coffres sont éteints pour le
+-- joueur (FeatureGate « Chests ») : l'appelant verse alors le repli (Config/EconomyShop.Quests.ChestFallback).
+-- Renvoie (coffres ajoutés, éclats ajoutés). Écriture synchrone, puis MarkDirty et ChestState.
+function ChestService.GrantEarned(
+	player: Player,
+	kind: Chest.ChestKind?,
+	count: number,
+	shards: number
+): (number, number)
+	if not FeatureGate.IsOn("Chests", player) then
+		return 0, 0
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return 0, 0
+	end
+	local data = profile.Data
+	local added, shardsAdded = 0, 0
+	if kind ~= nil and ChestRules.Spec(kind) ~= nil and typeof(count) == "number" and count == count and count >= 1 then
+		local current = ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind)
+		local target =
+			math.clamp(current + math.floor(math.min(count, Limits.SchemaMaxChests)), 0, Limits.SchemaMaxChests)
+		local chests, chestStock = ChestOpenRules.WithStock(data.collection.chests, data.chestStock, kind, target)
+		data.collection.chests = chests
+		data.chestStock = chestStock
+		added = target - current
+	end
+	if typeof(shards) == "number" and shards == shards and shards >= 1 then
+		local current = data.collection.shards
+		local value =
+			math.clamp(current + math.floor(math.min(shards, Limits.SchemaMaxShards)), 0, Limits.SchemaMaxShards)
+		data.collection.shards = value
+		shardsAdded = value - current
+	end
+	if added > 0 or shardsAdded > 0 then
+		PlayerDataService.MarkDirty(player)
+		ChestService.SendState(player)
+	end
+	return added, shardsAdded
 end
 
 -- Studio ET store de test (mêmes conditions que les dérogations).

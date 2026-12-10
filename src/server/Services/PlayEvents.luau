@@ -22,8 +22,10 @@
 --   PlayEvents.FromVisitorReport(player, report)               -- VisitorService, une fois par pas de simulation
 --   PlayEvents.GroomPass(player, slopeId)                      -- GroomerService : passage qui a fait monter la neige
 --   PlayEvents.DecorPlaced(player, objectId)                   -- ConstructionService : décoration neuve posée
---   PlayEvents.PadBought(player, cost)                         -- PadService : plaque achetée par PadBuy
---   PlayEvents.UpgradeBought(player, groomer)                  -- UpgradeService : pastille, niveau, apparence
+--   PlayEvents.PadBought(player, cost, counted)                -- PadService : plaque achetée par PadBuy
+--   PlayEvents.UpgradeBought(player, groomer, counted)         -- UpgradeService : pastille, niveau, apparence
+--   (lot G5, QA G1 M1 : `counted` = faux pour un achat REMBOURSABLE qui n'a fait monter aucun record : racheté après
+--   une démolition remboursée, il ne compte pour aucune quête ; DecorPlaced : QJ06 écartée, Config/Quests.Disabled)
 --   PlayEvents.GetCounts(): { [string]: number }               -- diagnostic (émissions depuis le démarrage)
 --   PlayEvents.SetActiveForDebug(on): boolean                  -- Studio seulement (tests du lot G5)
 
@@ -145,15 +147,19 @@ function PlayEvents.DecorPlaced(player: Player, objectId: number)
 	end)
 end
 
--- Plaque achetée par PadBuy (PadService) : comptée seulement si elle était payante.
-function PlayEvents.PadBought(player: Player, cost: number?)
-	if typeof(cost) == "number" and cost > 0 then
+-- Plaque achetée par PadBuy (PadService) : comptée seulement si elle était payante ET `counted` (QA G1 M1).
+function PlayEvents.PadBought(player: Player, cost: number?, counted: boolean)
+	if typeof(cost) == "number" and cost > 0 and counted == true then
 		PlayEvents.Emit(player, "PadBought")
 	end
 end
 
--- Pastille, niveau ou apparence achetés (UpgradeService) ; `groomer` : pastille du garage (dameuse améliorable).
-function PlayEvents.UpgradeBought(player: Player, groomer: boolean)
+-- Pastille, niveau ou apparence achetés (UpgradeService) ; `groomer` : pastille du garage (dameuse améliorable) ;
+-- `counted` faux (QA G1 M1) : achat remboursable sans nouveau record, ignoré.
+function PlayEvents.UpgradeBought(player: Player, groomer: boolean, counted: boolean)
+	if counted ~= true then
+		return
+	end
 	PlayEvents.Emit(player, "UpgradeBought")
 	if groomer then
 		PlayEvents.Emit(player, "GroomerUpgradeBought")

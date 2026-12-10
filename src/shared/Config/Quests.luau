@@ -19,6 +19,9 @@ export type QuestsConfig = {
 	PerfectGroomSnow: number, -- neige moyenne de la piste en fin de passage pour PerfectGroom (QJ24, QH14)
 	DecorHoldSeconds: number, -- une décoration compte si elle est encore en place après ce délai (QJ06)
 	WeekAnchorDay: number, -- jour UTC (os.time() // 86 400) d'un lundi : début des semaines (1970-01-05 = 4)
+	-- Quêtes jamais tirées (lot G5), avec la raison : la quête reste au catalogue (identifiant gardé), mais QuestRules
+	-- ne la propose pas. Retirer une entrée quand sa raison disparaît.
+	Disabled: { [string]: string },
 	Catalog: { Quest.QuestDef },
 }
 
@@ -50,6 +53,11 @@ local Quests: QuestsConfig = {
 	PerfectGroomSnow = 95, -- QJ24 : une piste damée en entier est à 100 (Snow.Groomed)
 	DecorHoldSeconds = 120, -- QUETES_V2 QJ06
 	WeekAnchorDay = 4,
+	Disabled = {
+		-- QA G1 M1 : une décoration se démolit remboursée à 100 % ; la tenir 2 min puis la démolir rendrait la quête
+		-- gratuite. Pas de record de décoration dans la sauvegarde aujourd'hui (proposition : rapport du Lead, lot G5).
+		QJ06 = "RefundLoop",
+	},
 	Catalog = {
 		-- Quotidiennes (tableau de Léa), ECONOMIE_BOUTIQUE_V2 §4.3 : P1 / P2 / P3 / P4.
 		q("QJ01", "Daily", "Easy", "SkierWelcomed", { 150, 180, 300, 450 }, nil, "Base"),
@@ -100,5 +108,6 @@ local Quests: QuestsConfig = {
 
 table.freeze(Quests.TierSkiers)
 table.freeze(Quests.Catalog)
+table.freeze(Quests.Disabled)
 
 return table.freeze(Quests)

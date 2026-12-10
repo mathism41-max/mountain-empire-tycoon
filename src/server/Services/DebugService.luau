@@ -323,6 +323,7 @@ local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
+local QuestService = require(script.Parent.QuestService)
 local StationModelDebug = require(script.Parent.StationModelDebug)
 local EveningService = require(script.Parent.EveningService)
 local ItemsV7Service = require(script.Parent.ItemsV7Service)
@@ -3370,6 +3371,8 @@ WornV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
 -- DEC-107 G et E : journal des événements d'analyse (Analytics…) et PolicyService des coffres payants (Policy…).
 TelemetryService.Register(COMMANDS, resolvePlayer, noPlayer)
 RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Lot G5 : quêtes du jour et de la semaine (QuestsOn, Quests, QuestsRewind, QuestEvent).
+QuestService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3403,6 +3406,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in RegionPolicyService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in QuestService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

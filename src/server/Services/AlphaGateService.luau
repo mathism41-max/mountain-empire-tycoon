@@ -45,6 +45,7 @@ local REFONTE_WIRED = #RefonteRequests.Names
 -- chalet, DEC-059 : "Base" et "Summit" ; "Chalet" refusé "Unavailable" tant que la cabane n'est pas branchée).
 -- DecorStore, DecorRestore -> TreehouseService (coffre de la cabane, lot V1-3 bis) ; SoloPlay, PublicJoin -> SoloService (V1-5).
 -- ChestOpenKind -> ChestService (collection v6 ; "Unavailable" tant que Features.Chests est éteint pour le joueur).
+-- QuestCollect -> QuestService (lot G5 ; "Unavailable" sans lire ni écrire le profil tant que les quêtes sont éteintes).
 local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
 	SpawnChoose = true,
 	DecorStore = true,
@@ -52,6 +53,7 @@ local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
 	SoloPlay = true,
 	PublicJoin = true,
 	ChestOpenKind = true,
+	QuestCollect = true,
 })
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do

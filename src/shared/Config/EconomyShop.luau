@@ -98,6 +98,9 @@ export type EconomyShopConfig = {
 		RefFloorCents: number, -- revenu de référence borné : au moins 20 €/min…
 		RefCapPerLevelCents: number, -- …au plus 60 € × niveau par minute
 		RoundDownCents: number, -- montant arrondi en dessous à 10 €
+		-- Lot G5 : repli des éclats et coffres quand Features.Chests est éteint (boost gratuit à la place, jamais d'argent).
+		ChestFallback: { [Quest.QuestCadence]: { [Quest.QuestDifficulty]: Quest.QuestFallback } },
+		FallbackProvisional: boolean, -- valeurs proposées par le Lead, à valider par game-economy-designer
 	},
 	Vip: {
 		Rewards: { [Legend.LegendRarity]: RewardSpec }, -- 1re demande exaucée de chaque visiteur (§6)
@@ -148,6 +151,10 @@ end
 
 local function reward(refMinutes: number, xpShare: number, shards: number, chestKind: ChestKind?): Quest.QuestReward
 	return table.freeze({ refMinutes = refMinutes, xpShare = xpShare, shards = shards, chest = chestKind })
+end
+
+local function fallback(boost: Quest.QuestBoostKind, count: number): Quest.QuestFallback
+	return table.freeze({ boost = boost, count = count })
 end
 
 local EconomyShop: EconomyShopConfig = {
@@ -334,6 +341,23 @@ local EconomyShop: EconomyShopConfig = {
 		RefFloorCents = 2_000,
 		RefCapPerLevelCents = 6_000,
 		RoundDownCents = 1_000,
+		-- Lot G5 (PROPOSITION du Lead, 2026-12-10, à valider par l'économie) : repli quand les coffres sont éteints. Fête =
+		-- ×2 sur la dépense des clients pendant 180 s, soit 3 min de revenu (EconomyProgression.Boosts.Party) ; Vitesse :
+		-- déplacement seulement (aucune valeur d'argent). Quêtes du jour : 1 Vitesse / 1 Vitesse / 1 Fête ; de la semaine :
+		-- 1 / 2 / 3 Fêtes. Au plus 7 + 6 = 13 Fêtes par semaine (≈ 39 min de revenu), sous le plafond quotidien de la Fête.
+		ChestFallback = table.freeze({
+			Daily = table.freeze({
+				Easy = fallback("Speed", 1),
+				Medium = fallback("Speed", 1),
+				Hard = fallback("Party", 1),
+			}),
+			Weekly = table.freeze({
+				Easy = fallback("Party", 1),
+				Medium = fallback("Party", 2),
+				Hard = fallback("Party", 3),
+			}),
+		}),
+		FallbackProvisional = true,
 	}),
 	-- §6 : prime et coffre à la 1re demande exaucée seulement.
 	Vip = table.freeze({

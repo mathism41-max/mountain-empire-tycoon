@@ -73,6 +73,7 @@ local PadPlaces = require(Shared.Utilities.PadPlaces)
 local LookRules = require(Shared.Utilities.LookRules)
 local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local PadRules = require(Shared.Utilities.PadRules)
+local QuestRules = require(Shared.Utilities.QuestRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
@@ -687,10 +688,19 @@ local function onPadBuy(player: Player, padIdArg: unknown)
 	if last ~= nil and now - last < MIN_BUY_INTERVAL then
 		return -- trop tôt après un achat : ignoré, sans réponse (le client relâche son attente après 2,5 s)
 	end
+	local freshBefore = ProgressService.FreshCount(player)
 	local ok, refusal, cost, xp = buy(player, padId)
 	if ok then
 		lastBuyAt[player] = now
-		PlayEvents.PadBought(player, cost) -- lot G1 : plaque payante, quelle qu'elle soit (QUETES_V2 QJ13)
+		-- Lot G1 : plaque payante, quelle qu'elle soit (QUETES_V2 QJ13). QA G1 M1 : seule la plaque d'apparence d'un OBJET
+		-- est remboursée (avec l'objet démoli) ; elle ne compte que si elle a fait monter un record. Les boutons du Réveil
+		-- (achetés une fois), le village, le grand chalet, V1 et les chalets 2 et 3 ne sont jamais remboursés.
+		local _, _, lookObject = LookRules.ParsePadId(padId)
+		PlayEvents.PadBought(
+			player,
+			cost,
+			QuestRules.CountsPurchase(lookObject ~= nil, freshBefore, ProgressService.FreshCount(player))
+		)
 	end
 	Net.FireClient(
 		Network.Names.ActionResult,

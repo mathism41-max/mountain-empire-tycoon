@@ -17,6 +17,8 @@
 -- API publique (serveur) :
 --   ProgressService.Refresh(player): number                 -- recompte les records, donne l'XP nouvelle ; renvoie l'XP
 --   ProgressService.AwardFixed(player, source, times?): number  -- ClientStaff, ClientManual, SmallPad, Star, Objective…
+--   ProgressService.AwardShare(player, share): number       -- lot G5 : part du niveau en cours (quêtes)
+--   ProgressService.FreshCount(player): number              -- lot G5 : pastilles / niveaux au-dessus du record (session)
 --   ProgressService.GetLevel(player): number?
 --   ProgressService.GetTreeTotals(player): { [string]: number }  -- effets de l'arbre, plafonnés (vide si absent)
 --   ProgressService.HasRule(player, rule): boolean
@@ -63,7 +65,9 @@ local CONFIG = EconomyProgression
 local XP_FLUSH_SECONDS = 1
 local MAX_DEBUG_LEVEL = 200
 
-type Session = { beautySeen: boolean, pendingXp: number, totals: { [string]: number } }
+-- fresh (lot G5, QA G1 M1) : pastilles et niveaux AU-DESSUS du record comptés pendant la session (jamais sauvegardé) ;
+-- un achat qui ne le fait pas monter (racheté après une démolition remboursée) ne compte pas pour une quête.
+type Session = { beautySeen: boolean, pendingXp: number, totals: { [string]: number }, fresh: number }
 
 local ProgressService = {}
 
@@ -247,6 +251,10 @@ local function scan(player: Player, silent: boolean): number
 	if silent then
 		return 0
 	end
+	local session = sessions[player]
+	if session then
+		session.fresh += steps + levels
+	end
 	local amount = builds * XpRules.SourceXp("Build", level)
 		+ steps * XpRules.SourceXp("Step", level)
 		+ levels * XpRules.SourceXp("BuildingLevel", level)
@@ -275,6 +283,23 @@ function ProgressService.AwardFixed(player: Player, source: Refonte.XpSource, ti
 	end
 	local amount = XpRules.SourceXp(source, profile.Data.progress.level) * count
 	return addXp(player, amount)
+end
+
+-- Lot G5 (quêtes, part du niveau, Config/EconomyShop.Quests.Rewards[...].xpShare) : XP = XpRules.PercentXp(share, niveau
+-- actuel). share dans ]0 ; 1] ; 0 sinon. Renvoie l'XP ajoutée.
+function ProgressService.AwardShare(player: Player, share: number): number
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or typeof(share) ~= "number" or share ~= share or share <= 0 or share > 1 then
+		return 0
+	end
+	return addXp(player, XpRules.PercentXp(share, profile.Data.progress.level))
+end
+
+-- Lot G5 (QA G1 M1) : compteur de session des pastilles et niveaux qui ont fait monter un record (Refresh). Un service
+-- lit la valeur avant et après un achat : la différence dit si l'achat était « neuf ». 0 sans session.
+function ProgressService.FreshCount(player: Player): number
+	local session = sessions[player]
+	return if session then session.fresh else 0
 end
 
 function ProgressService.GetLevel(player: Player): number?
@@ -421,7 +446,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		p = replace(data, p, { skills = {} })
 		PlayerDataService.MarkDirty(player)
 	end
-	sessions[player] = { beautySeen = false, pendingXp = 0, totals = SkillTreeRules.Totals(p.skills) }
+	sessions[player] = { beautySeen = false, pendingXp = 0, totals = SkillTreeRules.Totals(p.skills), fresh = 0 }
 	scan(player, true)
 	publish(player, data.progress)
 	ProgressService.SkillsChanged:Fire(player)
