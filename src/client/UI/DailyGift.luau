@@ -6,8 +6,11 @@
 -- Contrats : PlayerAttributes DailyNextDay, DailyStreak, DailyReadyAt, BoostStock, PartyEndsAt, SpeedEndsAt,
 -- PartyLeftToday ; Remotes DailyGiftOpen() et BoostActivate(kind) ; ActionResult.gift (Types/Refonte.DailyGiftResult).
 -- Touches : Croix = Récupérer / Utiliser (bouton choisi), croix = changer de bouton, Rond = Plus tard (fermer).
--- Après un cadeau qui donne un boost, la sélection passe sur « Utiliser » de ce boost : l'utiliser tout de suite
--- (Croix) ou le garder (Rond) — même choix que la maquette, sans fenêtre de plus.
+-- Après un cadeau qui RANGE un boost dans la réserve, la sélection passe sur « Utiliser » de ce boost : l'utiliser tout
+-- de suite (Croix) ou le garder (Rond) — même choix que la maquette, sans fenêtre de plus. Fête lancée à l'ouverture
+-- (`partyStarted` > 0) : message « Fête ! » sur la tuile du HUD et sélection sur le ticket du jour, jamais sur
+-- « Utiliser » (relecture QA S3-5 : Croix y dépensait une Fête de la réserve). Règles : DailyGiftRules.FocusAfterGift,
+-- OpenFocus, PartyOutcome.
 -- Passe anti-IA (MENUS_V2 §9, 2026-12-09) : UNE chose en grand, le cadeau du jour (grosse icône, « Jour 3 » en petit, le
 -- contenu en énorme, « Récupérer » vert : la couleur d'accent de l'écran, « Plus tard » en simple mot souligné) ; les 7
 -- jours en petits tickets penchés (jour + icône, sans texte : survol, toucher ou manette montrent leur contenu en grand) ;
@@ -648,6 +651,20 @@ function DailyGift.Init(dependencies: Deps)
 	end)
 end
 
+-- Contrôle à sélectionner (règles DailyGiftRules.OpenFocus / FocusAfterGift) : « Récupérer », « Utiliser » d'un boost,
+-- ou le ticket d'un jour (`day`, défaut : le jour du jour). Jamais rien de sélectionné.
+local function focusTarget(focus: string, day: number?): GuiObject
+	if focus == "Claim" and claim.Visible then
+		return claim
+	end
+	local row = boostRows[focus]
+	if row then
+		return row.use
+	end
+	local card = cards[day or nextDay()] or cards[1]
+	return if card then card.frame else claim
+end
+
 function DailyGift.Open()
 	local win = window
 	if win == nil then
@@ -656,7 +673,11 @@ function DailyGift.Open()
 	previewIndex = nil
 	refresh()
 	Feedback.Play("DailyOpen")
-	win.open(if claim.Visible then claim else boostRows.Party.use)
+	-- Relecture QA S3-5 : jamais sur « Utiliser » d'un boost qui tourne déjà (Croix le prolongerait par erreur).
+	win.open(focusTarget(DailyGiftRules.OpenFocus(claim.Visible, RefonteView.BoostStock(), {
+		Party = RefonteView.BoostLeft("Party"),
+		Speed = RefonteView.BoostLeft("Speed"),
+	})))
 	-- Entrée en cascade (MENUS_V2 §9) : les 7 tickets, puis le cadeau du jour.
 	local items: { GuiObject? } = {}
 	for _, card in cards do
@@ -722,23 +743,23 @@ function DailyGift.OnResult(result: any)
 		local center = card.frame.AbsolutePosition + card.frame.AbsoluteSize / 2
 		Components.call(deps.hud, "FlyCoin", center, cents, false)
 	end
-	local boostKind: string? = nil
-	if typeof(gift.party) == "number" and gift.party > 0 then
-		boostKind = "Party"
-	elseif typeof(gift.speed) == "number" and gift.speed > 0 then
-		boostKind = "Speed"
-	end
-	local partyNow = boostKind == "Party" and typeof(gift.partyNow) == "number" and gift.partyNow > 0
-	if partyNow then
+	-- Relecture QA S3-5 : ce que le serveur a VRAIMENT fait de la Fête (champ `partyStarted`, DailyRules.BoostReply).
+	local outcome = DailyGiftRules.PartyOutcome(gift)
+	if outcome == "Started" then
 		-- CALENDRIER_CADEAUX §11 (option A) : la Fête est déjà lancée par le serveur (pas dans la réserve) : même effet
-		-- et même message que « Utiliser » ; la ligne « Fête ×2 » affiche « En cours · 4:59 ».
+		-- et même message que « Utiliser », sur la tuile de la Fête du HUD ; la ligne « Fête ×2 » affiche « En cours ».
 		Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", "Party") })
 		local text = (Strings.Refonte.Hud.BoostOn :: any).Party
 		if typeof(text) == "string" then
 			Components.call(deps.hud, "Toast", text)
 		end
-	elseif boostKind then
-		Feedback.Play("BoostGet", { gui = boostRows[boostKind].use })
+	elseif outcome == "Stored" then
+		Feedback.Play("BoostGet", { gui = boostRows.Party.use })
+	elseif outcome == "Lost" then
+		Components.call(deps.hud, "Toast", D.PartyLost)
+	end
+	if typeof(gift.speed) == "number" and gift.speed > 0 then
+		Feedback.Play("BoostGet", { gui = boostRows.Speed.use })
 	end
 	if typeof(gift.decor) == "string" then
 		Components.call(deps.hud, "Toast", D.DecorOwed)
@@ -755,7 +776,7 @@ function DailyGift.OnResult(result: any)
 	end
 	refresh()
 	if window then
-		window.select(if boostKind then boostRows[boostKind].use else boostRows.Party.use)
+		window.select(focusTarget(DailyGiftRules.FocusAfterGift(gift), day))
 	end
 end
 

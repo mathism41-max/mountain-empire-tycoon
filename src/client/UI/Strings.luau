@@ -2726,6 +2726,9 @@ Strings.Refonte = table.freeze({
 		PartyLeft = "Fête possible aujourd'hui : {time}",
 		-- Refus « Cap » : boost déjà au plus long, ou temps de Fête du jour épuisé (BoostRules.Activate).
 		BoostCap = "Impossible de prolonger ce boost pour l'instant.",
+		-- Relecture QA S3-5 (DailyGiftRules.PartyOutcome "Lost") : Fête du cadeau ni lancée ni rangée (réserve pleine et
+		-- temps de Fête du jour épuisé, DailyGiftService). Le joueur sait pourquoi rien ne s'est passé (DEC-018).
+		PartyLost = "Réserve pleine : la Fête du cadeau n'a pas pu être ajoutée.",
 		-- Refus « Cap » de l'ouverture : l'argent du cadeau dépasserait le plafond de la caisse.
 		GiftCap = "Ta caisse est pleine : dépense un peu avant d'ouvrir le cadeau.",
 		-- DEC-119 / DEC-120 : coffre de glace du prochain cadeau (attribut DailyIce ; UI/ChestLaunchRules.IceGift).

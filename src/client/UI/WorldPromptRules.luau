@@ -114,6 +114,44 @@ function WorldPromptRules.Device(preferred: string?): Device
 	return "KeyboardMouse"
 end
 
+-- Relecture QA S3-7 : Enabled n'est réécrit que si notre souhait diffère de la dernière valeur écrite (jamais à chaque
+-- tick : une invite éteinte par un autre module, UiHider, reste éteinte).
+function WorldPromptRules.WriteEnabled(written: boolean, wanted: boolean): boolean
+	return written ~= wanted
+end
+
+-- Changement de Enabled vu par la garde : nil = c'est notre propre écriture (valeur = dernière écrite) ; "Hidden" = un
+-- autre module l'a éteinte ; "Shown" = un autre module l'a rallumée (UiHider.End).
+function WorldPromptRules.ExternalChange(written: boolean, now: boolean): ("Hidden" | "Shown")?
+	if now == written then
+		return nil
+	end
+	return if now then "Shown" else "Hidden"
+end
+
+-- Relecture QA S3-9 : glyphe de repli quand Roblox ne donne pas l'image de la touche (GetImageForKeyCode vide). Une
+-- forme DESSINÉE (cadres et traits, aucune police) pour les 4 touches de la manette PS5 ; sinon un texte ASCII court
+-- (« L1 », « R2 »), présent dans toutes les polices. Jamais un caractère Unicode (« □ » pouvait sortir en carré vide).
+export type PadShape = "Square" | "Circle" | "Cross" | "Triangle"
+local SHAPES: { [string]: PadShape } = {
+	ButtonX = "Square",
+	ButtonB = "Circle",
+	ButtonA = "Cross",
+	ButtonY = "Triangle",
+}
+
+function WorldPromptRules.PadFallback(keyName: string): (PadShape?, string)
+	local shape = SHAPES[keyName]
+	if shape then
+		return shape, ""
+	end
+	local short = string.gsub(keyName, "^Button", "")
+	if short == "" or #short > 3 then
+		short = "?"
+	end
+	return nil, short
+end
+
 -- Deux rectangles se touchent-ils (agrandis de `margin` px) ?
 function WorldPromptRules.Overlap(aMin: Vector2, aMax: Vector2, bMin: Vector2, bMax: Vector2, margin: number?): boolean
 	local pad = margin or 0

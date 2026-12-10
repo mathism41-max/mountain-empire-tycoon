@@ -38,6 +38,10 @@
 --   WorldPrompt.Gui(): GuiObject?                -- cadre de l'invite flottante quand elle est montrée (secousse)
 --   WorldPrompt.AnchorAbove(object?, base): Vector3  -- point d'ancrage au-dessus d'un modèle ou d'une pièce
 --   WorldPrompt.SetEnabled(on)                   -- false : toutes les invites en bas de l'écran (réglage futur)
+--   WorldPrompt.SetSuppressed(on)                -- scène plein écran : aucune invite flottante (S3-7)
+-- Relecture QA du 2026-12-10 soir : Enabled n'est plus réécrit à chaque tick ; une invite éteinte par un autre module
+-- (UiHider) reste éteinte jusqu'à ce qu'il la rende (S3-7) ; la bande des répliques est testée jusqu'à sa place la plus
+-- basse (SubtitleBar.Covers, S3-8) ; touche de repli dessinée, sans police (S3-9).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -110,6 +114,10 @@ local obstacles: { Obstacle } = {}
 local obstacleGuis: { () -> GuiObject? } = {}
 local running = false
 local lastRect: { min: Vector2, max: Vector2 }? = nil
+local writtenShown = false -- dernière valeur de Enabled écrite par CE module (S3-7)
+local heldOff = false -- invite éteinte par un autre module (UiHider) : jamais rallumée avant qu'il la rende
+local suppressed = false -- WorldPrompt.SetSuppressed : scène plein écran annoncée par son module (proposition au Lead)
+local place: (newTarget: boolean) -> () -- déclarée plus bas (« Place »)
 
 -- Interface (créée à la première invite).
 local gui: BillboardGui? = nil
@@ -120,6 +128,9 @@ local panel: TextButton
 local keyFrame: Frame
 local keyImage: ImageLabel
 local keyLetter: TextLabel
+local keyShape: Frame -- forme de repli dessinée (S3-9)
+local drawnShape: WorldPromptRules.PadShape? = nil
+local drawShape: (shape: WorldPromptRules.PadShape?) -> () -- déclarée plus bas (« Touche et textes »)
 local keyScale: UIScale
 local titleLabel: TextLabel
 local verbLabel: TextLabel
@@ -296,6 +307,15 @@ local function build()
 		Text = "E",
 		ZIndex = 5,
 	}, keyFrame) :: TextLabel
+	keyShape = make("Frame", {
+		Name = "Shape",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.56, 0.56),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 6,
+	}, keyFrame) :: Frame
 	verbLabel = make("TextLabel", {
 		Name = "Verb",
 		LayoutOrder = 2,
@@ -361,11 +381,31 @@ local function build()
 			call(spec.onPress)
 		end
 	end)
-	-- Garde : un autre module qui rallume les interfaces (Cinematic/Heritage/UiHider rend leur état d'avant la
-	-- cinématique) ne doit jamais remontrer une invite périmée.
+	-- Changement de Enabled qui ne vient pas de ce module (comparé à la dernière valeur écrite : marche aussi en
+	-- signaux différés). Éteinte par un autre (Cinematic/Heritage/UiHider au début de « L'héritage » ou de l'arène des
+	-- coffres) : rien n'est rallumé tant qu'il ne l'a pas rendue, et les propriétaires passent à leur invite du bas
+	-- (jamais d'invite perdue, DEC-018 ; relecture QA S3-7). Rallumée par lui (UiHider.End) : garde, jamais une invite
+	-- périmée ; puis la place est recalculée.
 	billboard:GetPropertyChangedSignal("Enabled"):Connect(function()
-		if billboard.Enabled and (mode ~= "World" or shownOwner == nil) then
-			billboard.Enabled = false
+		local change = WorldPromptRules.ExternalChange(writtenShown, billboard.Enabled)
+		if change == nil then
+			return
+		end
+		heldOff = change == "Hidden"
+		if change == "Shown" then
+			if mode == "World" and shownOwner ~= nil and not suppressed then
+				writtenShown = true
+			else
+				billboard.Enabled = false -- writtenShown vaut déjà false
+			end
+		end
+		if shownOwner ~= nil then
+			task.defer(function()
+				local ok, err = pcall(place, true)
+				if not ok then
+					warn(`[WorldPrompt] {err}`)
+				end
+			end)
 		end
 	end)
 	billboard.Parent = playerGui
@@ -392,6 +432,54 @@ end
 
 -- ===== Touche et textes =====
 
+-- Forme de repli de la touche (S3-9) : cadres et traits couleur fil sur la pastille de cuir, aucune police. Refaite
+-- seulement si la forme change.
+local function bar(parent: Instance, x: number, y: number, length: number, rotation: number)
+	make("Frame", {
+		Name = "Bar",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, x, 0.5, y),
+		Size = UDim2.fromOffset(length, 3),
+		Rotation = rotation,
+		BackgroundColor3 = K.Stitch,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, parent)
+end
+
+function drawShape(shape: WorldPromptRules.PadShape?)
+	if shape == drawnShape then
+		return
+	end
+	drawnShape = shape
+	for _, child in keyShape:GetChildren() do
+		child:Destroy()
+	end
+	keyShape.Visible = shape ~= nil
+	if shape == "Square" or shape == "Circle" then
+		local ring = make("Frame", {
+			Name = shape,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.82, 0.82),
+			BackgroundTransparency = 1,
+			ZIndex = 6,
+		}, keyShape)
+		Components.stroke(ring, K.Stitch, 3, "Edge")
+		if shape == "Circle" then
+			Components.corner(ring, 0.5)
+		end
+	elseif shape == "Cross" then
+		bar(keyShape, 0, 0, 24, 45)
+		bar(keyShape, 0, 0, 24, -45)
+	elseif shape == "Triangle" then
+		-- Triangle équilatéral de 22 px centré sur son centre de gravité (hauteur 19 px).
+		bar(keyShape, 0, 6.35, 22, 0)
+		bar(keyShape, -5.5, -3.18, 22, -60)
+		bar(keyShape, 5.5, -3.18, 22, 60)
+	end
+end
+
 local function applyKey(spec: Spec)
 	if spec.noKey == true or device == "Touch" then
 		keyFrame.Visible = false
@@ -399,12 +487,17 @@ local function applyKey(spec: Spec)
 	end
 	keyFrame.Visible = true
 	if device == "Gamepad" then
-		local image = Components.gamepadImage(spec.padKey or Enum.KeyCode.ButtonX)
+		local padKey = spec.padKey or Enum.KeyCode.ButtonX
+		local image = Components.gamepadImage(padKey)
 		keyImage.Image = image or ""
 		keyImage.Visible = image ~= nil
-		keyLetter.Visible = image == nil
-		keyLetter.Text = if image == nil then "□" else ""
+		-- Repli sans image (S3-9) : forme dessinée (Carré, Rond, Croix, Triangle), sinon texte ASCII court.
+		local shape, text = WorldPromptRules.PadFallback(padKey.Name)
+		drawShape(if image == nil then shape else nil)
+		keyLetter.Visible = image == nil and shape == nil
+		keyLetter.Text = if image == nil and shape == nil then text else ""
 	else
+		drawShape(nil)
 		keyImage.Visible = false
 		keyLetter.Visible = true
 		keyLetter.Text = spec.letter or "E"
@@ -522,15 +615,20 @@ local function setMode(next: WorldPromptRules.Mode?)
 	local changed = next ~= mode
 	mode = next -- avant Enabled : la garde de Enabled lit le mode
 	local billboard = gui
-	if billboard then
-		billboard.Enabled = next == "World" and shownOwner ~= nil
+	local wantShown = next == "World" and shownOwner ~= nil and not heldOff and not suppressed
+	-- Relecture QA S3-7 : Enabled n'est écrit que quand NOTRE souhait change, jamais à chaque tick. Une invite éteinte
+	-- par un autre module (Cinematic/Heritage/UiHider au début de « L'héritage », arène des coffres) reste éteinte ;
+	-- à la fin, UiHider la rallume et la garde de Enabled (build) la recoupe si elle est périmée.
+	if billboard and WorldPromptRules.WriteEnabled(writtenShown, wantShown) then
+		writtenShown = wantShown
+		billboard.Enabled = wantShown
 	end
 	if changed then
 		WorldPrompt.Changed:Fire()
 	end
 end
 
-local function place(newTarget: boolean)
+function place(newTarget: boolean)
 	local owner = shownOwner
 	local spec = if owner then specs[owner] else nil
 	if spec == nil then
@@ -560,9 +658,10 @@ local function place(newTarget: boolean)
 		max = maxPoint,
 		viewport = viewport,
 		covered = covered,
-		enabled = enabled,
+		enabled = enabled and not heldOff and not suppressed, -- éteinte par un autre module : invite du bas tout de suite (S3-7)
 	})
-	local settled, since = WorldPromptRules.Settle(mode, wanted, wantedSince, os.clock(), newTarget)
+	local settled, since =
+		WorldPromptRules.Settle(mode, wanted, wantedSince, os.clock(), newTarget or heldOff or suppressed)
 	wantedSince = since
 	lastRect = if settled == "World" then { min = minPoint, max = maxPoint } else nil
 	setMode(settled)
@@ -678,6 +777,19 @@ function WorldPrompt.Covers(minPoint: Vector2, maxPoint: Vector2, margin: number
 		return false
 	end
 	return WorldPromptRules.Overlap(minPoint, maxPoint, rect.min, rect.max, margin)
+end
+
+-- Scène plein écran (cinématique, arène) : vrai = aucune invite flottante, les propriétaires passent à leur invite du
+-- bas (cachée avec le HUD) ; faux = place recalculée tout de suite. Complète la garde de Enabled (S3-7), qui ne voit
+-- pas une invite proposée APRÈS le début de la scène. Proposition au Lead : l'appeler dans UiHider.Begin / End.
+function WorldPrompt.SetSuppressed(on: boolean)
+	if suppressed == (on == true) then
+		return
+	end
+	suppressed = on == true
+	if shownOwner then
+		place(true)
+	end
 end
 
 function WorldPrompt.AddObstacle(fn: Obstacle)

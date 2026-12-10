@@ -119,4 +119,22 @@ function SubtitleRules.Bottom(
 	return math.floor(math.min(bottom, math.max(cap, SubtitleRules.Margin)) + 0.5)
 end
 
+-- Relecture QA S3-8 : rectangle (pixels écran) que la bande occupe entre sa place actuelle et sa place la plus basse
+-- (marge seule, SubtitleRules.Margin). L'invite flottante se teste contre CE rectangle : si elle touche la bande posée
+-- en bas, elle reste en bas de l'écran même quand la bande est montée au-dessus de l'invite du bas (sinon : invite
+-- en bas -> bande qui monte -> invite qui remonte -> bande qui redescend -> l'invite saute toutes les 0,6 à 0,8 s).
+-- `position` / `size` : AbsolutePosition / AbsoluteSize de la bande ; `rootBottom` en pixels écran ; `scale` = UIScale.
+function SubtitleRules.SweptRect(
+	position: Vector2,
+	size: Vector2,
+	rootBottom: number,
+	scale: number
+): (Vector2, Vector2)
+	local factor = if scale ~= scale or scale <= 0 then 1 else scale
+	local lowestBottom = rootBottom - SubtitleRules.Margin * factor
+	local top = math.min(position.Y, lowestBottom - size.Y)
+	local bottomY = math.max(position.Y + size.Y, lowestBottom)
+	return Vector2.new(position.X, top), Vector2.new(position.X + size.X, bottomY)
+end
+
 return table.freeze(SubtitleRules)

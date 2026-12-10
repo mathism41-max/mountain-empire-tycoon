@@ -94,4 +94,62 @@ function DailyGiftRules.DayLabel(index: number, spec: DaySpec, strings: any): st
 	return label
 end
 
+-- ===== Après « Récupérer » (relecture QA S3-5, 2026-12-10) =====
+-- Réponse du serveur (Types/Refonte.DailyGiftResult, après DailyRules.BoostReply) : seuls les champs lus ici.
+export type GiftReply = { party: any, partyNow: any, partyStarted: any, speed: any }
+-- "Started" : Fête lancée tout de suite (message « Fête ! », tuile du HUD) ; "Stored" : Fête mise dans la réserve ;
+-- "Lost" : rien n'a pu être donné (réserve pleine et plafond du jour atteint) ; "None" : pas de Fête dans ce cadeau.
+export type PartyOutcome = "Started" | "Stored" | "Lost" | "None"
+-- Contrôle sélectionné après le cadeau : "Day" = le ticket du jour qui vient d'être pris (Croix n'y fait rien) ;
+-- "Party" / "Speed" = le mot « Utiliser » de ce boost (le joueur choisit : Croix l'utilise, Rond le garde).
+export type Focus = "Day" | "Party" | "Speed"
+
+local function positive(value: any): boolean
+	return typeof(value) == "number" and value == value and value > 0
+end
+
+-- Sort de la Fête du cadeau. `partyStarted` (S3-1) fait foi ; sans lui (ancien serveur) : `partyNow`.
+function DailyGiftRules.PartyOutcome(gift: GiftReply): PartyOutcome
+	if typeof(gift.partyStarted) == "number" then
+		if positive(gift.partyStarted) then
+			return "Started"
+		end
+		return if positive(gift.party) then "Stored" else "Lost"
+	end
+	if positive(gift.party) then
+		return if positive(gift.partyNow) then "Started" else "Stored"
+	end
+	return "None"
+end
+
+-- Sélection de la manette après le cadeau. Jamais « Utiliser » de la Fête quand elle tourne déjà : Croix y dépenserait
+-- une Fête de la réserve par erreur (S3-5). Un boost rangé dans la réserve : son « Utiliser » (choix immédiat).
+function DailyGiftRules.FocusAfterGift(gift: GiftReply): Focus
+	local outcome = DailyGiftRules.PartyOutcome(gift)
+	if outcome == "Stored" then
+		return "Party"
+	elseif outcome == "Started" then
+		return "Day"
+	end
+	if positive(gift.speed) then
+		return "Speed"
+	end
+	return "Day"
+end
+
+-- Sélection à l'ouverture de la fenêtre : « Récupérer » si le cadeau est prêt ; sinon « Utiliser » du 1er boost en
+-- réserve qui ne tourne pas déjà ; sinon le ticket du jour (jamais un « Utiliser » grisé, ni un « Utiliser » qui
+-- prolongerait par erreur un boost en cours).
+function DailyGiftRules.OpenFocus(ready: boolean, stock: { [string]: number }, left: { [string]: number }): string
+	if ready then
+		return "Claim"
+	end
+	for _, kind in { "Party", "Speed" } do
+		if positive(stock[kind]) and not positive(left[kind]) then
+			return kind
+		end
+	end
+	return "Day"
+end
+
 return table.freeze(DailyGiftRules)

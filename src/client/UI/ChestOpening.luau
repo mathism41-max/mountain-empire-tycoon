@@ -52,6 +52,8 @@ local RarityBeam = require(script.Parent:WaitForChild("RarityBeam"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local WorldLabels = require(script.Parent:WaitForChild("WorldLabels"))
+local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
 local C = Strings.Chest
 
@@ -93,6 +95,7 @@ export type Arena = {
 
 type Scene = {
 	hiderState: any?,
+	labelsState: WorldLabels.State?, -- étiquettes AlwaysOnTop du monde cachées (UI/WorldLabels)
 	hidden: boolean,
 	ended: boolean,
 	revealStarted: boolean,
@@ -284,6 +287,15 @@ local function hideWorld(scene: Scene)
 			warn(`[ChestOpening] masquage du HUD : {state}`)
 		end
 	end
+	-- UiHider ne reçoit pas de racine du monde ici : les étiquettes AlwaysOnTop du Workspace (prix des plaques, bulles,
+	-- flèches) restaient visibles dans la grotte. Cachées à part, sauf celles de l'arène (UI/WorldLabels).
+	local okLabels, labels = pcall(WorldLabels.Hide)
+	if okLabels then
+		scene.labelsState = labels
+	else
+		warn(`[ChestOpening] étiquettes du monde : {labels}`)
+	end
+	pcall(WorldPrompt.SetSuppressed, true) -- aucune invite flottante proposée pendant la scène (S3-7)
 end
 
 -- Tout est rendu (une seule fois) : HUD, Roblox, messages, retours de jeu, déblocages en attente, sélection manette.
@@ -299,6 +311,17 @@ local function endScene(scene: Scene)
 		end)
 	end
 	table.clear(scene.connections)
+	local labels = scene.labelsState
+	scene.labelsState = nil
+	if scene.hidden then
+		pcall(WorldPrompt.SetSuppressed, false)
+	end
+	if labels ~= nil then
+		local okLabels, errLabels = pcall(WorldLabels.Restore, labels)
+		if not okLabels then
+			warn(`[ChestOpening] retour des étiquettes du monde : {errLabels}`)
+		end
+	end
 	local state = scene.hiderState
 	scene.hiderState = nil
 	local module = hider()
@@ -370,6 +393,7 @@ local function startArena(entry: Entry, o: ChestOpeningRules.Options): boolean
 	end
 	local scene: Scene = {
 		hiderState = nil,
+		labelsState = nil,
 		hidden = false,
 		ended = false,
 		revealStarted = false,
