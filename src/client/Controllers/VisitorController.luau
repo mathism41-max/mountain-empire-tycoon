@@ -1185,7 +1185,8 @@ local function logR15(now: number)
 	print(
 		`[R15Rig] {animatedCount} animés / {visibleR15} visibles ; pistes jouées {d.playing} sur {d.rigs} rigs ;`
 			.. ` clips {table.concat(d.clips, ",")} ; non chargés [{table.concat(d.unloaded, ",")}] ;`
-			.. ` échecs [{table.concat(d.failed, ",")}] ; distance d'animation {math.floor(animateCutoff)}`
+			.. ` échecs [{table.concat(d.failed, ",")}] ; distance d'animation {math.floor(animateCutoff)} ;`
+			.. ` accessoires soudés {d.accessories.kept}, ressoudés {d.accessories.rewelded}, retirés {d.accessories.dropped}`
 	)
 end
 

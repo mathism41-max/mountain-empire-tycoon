@@ -262,6 +262,50 @@ local Config: CharacterRigsConfig = {
 			pantsId = 0,
 			accessories = {}, -- ni bonnet ni masque (créateur, 2026-12-10)
 		},
+		-- Steve (DEC-112 : nom affiché Steve, identifiants EmileYoung / EmileOld inchangés), « L'héritage » (plans 2 à 6).
+		-- Retour du créateur (test PS5 du 2026-12-10) : « notre Steve actuel n'est pas un personnage Roblox » (rigs de
+		-- MeshParts de l'Art, lot heritage_cine) : vrai R15 par HumanoidDescription, comme Marcel (DEC-115). Proportions
+		-- CLASSIQUES (BodyType 0, Proportion 0, échelle 1) : celles du rig Blender des animations (Rig Builder R15, relevé
+		-- de docs/reports/anim-r15-pipeline-2026-12-10.md), pour que la main de l'animation du boulon tombe au bon endroit.
+		-- Tenue (DEC-117 : PNJ essentiel) : manteau anthracite, écharpe rouge d'Émile (accessoire Neck rigide publié par
+		-- Roblox, le même que l'apparence 4 des visiteurs, contrôlé au démarrage en Studio) ; ni bonnet ni masque.
+		-- PROVISOIRE : vraie tenue de Steve à fabriquer par l'Art (Shirt / Pants classiques à choisir, 0 = corps coloré).
+		EmileYoung = {
+			skin = Color3.fromHex("EAC0A0"),
+			jacket = Color3.fromHex("3A3A40"),
+			pants = Color3.fromHex("2B3A55"),
+			height = 1,
+			width = 1,
+			bodyType = 0,
+			proportion = 0,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+		},
+		EmileOld = {
+			skin = Color3.fromHex("DEB296"),
+			jacket = Color3.fromHex("3A3A40"),
+			pants = Color3.fromHex("2A2F3A"),
+			height = 1,
+			width = 1,
+			bodyType = 0,
+			proportion = 0,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+		},
 	},
 	-- Animations Blender publiées (DEC-115) : identifiants à remplir par le Studio Director après la publication
 	-- Open Cloud (fichiers de l'Art dans assets/animations/r15). 0 : DefaultClips, puis ClipFallback.

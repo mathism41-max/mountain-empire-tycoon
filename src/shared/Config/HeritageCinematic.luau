@@ -116,17 +116,22 @@ export type Animation = { id: string, length: number, from: number, to: number, 
 -- boucle propre), active dès que Animations[Gesture].assetId > 0 ; sinon ancien geste (poses ou ancienne animation).
 -- Steve est posé pour que le boulon soit à `BoltOffset` de ses pieds (repère du personnage : +X droite, +Y haut, -Z
 -- devant ; valeur de la scène Blender : 0,6 à droite, 3,35 de haut, 2 devant) ; s'il faut le monter de plus de
--- `CrateMin` studs, une caisse est posée sous ses pieds. Clé soudée à RightHand : mâchoires à `KeyJawFromHand` studs de
--- `KeyHandOffset` (repère de la main), axe manche -> mâchoires selon `KeyHandRotation` (à régler en Studio).
+-- `CrateMin` studs, une caisse est posée sous ses pieds.
+-- Clé TENUE (test PS5 du créateur, 2026-12-10 : « l'objet tenu ne fait pas une utilisation réaliste » ; l'ancienne
+-- soudure à RightHand était ré-ancrée chaque seconde par la scène et ne suivait plus la main) : recalculée à chaque
+-- image (Utilities/HeldItemRules) : repère Grip de la clé dans la paume, axe Grip -> Jaw vers le boulon. En pose
+-- calculée, la main vise le point de prise : à la longueur de la clé du boulon, côté personnage, `KeyRise` studs
+-- au-dessus (`PlayerKeyRise` pour l'avatar du joueur, mains plus grosses). Paume à moins de `KeyMinAim` x longueur du
+-- boulon (animation) : la clé prolonge la main (avant de la main).
 export type BoltR15Config = {
 	Gesture: string,
 	From: number,
 	To: number,
 	BoltOffset: Vector3,
 	CrateMin: number,
-	KeyHandOffset: Vector3,
-	KeyHandRotation: CFrame,
-	KeyJawFromHand: number,
+	KeyRise: number,
+	PlayerKeyRise: number,
+	KeyMinAim: number,
 }
 -- Plan 2 (Play du 2026-12-10 : caméra qui cadrait mal Steve) : caméra CALCULÉE sur le modèle réel (racine et tête de
 -- Steve, boulon), plus de coordonnées en dur. Steve de trois quarts face : la caméra est à `Yaws[i]` degrés de l'avant
@@ -639,9 +644,9 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		To = 15.5,
 		BoltOffset = Vector3.new(0.6, 3.35, -2),
 		CrateMin = 0.25,
-		KeyHandOffset = Vector3.new(0, -0.2, 0),
-		KeyHandRotation = CFrame.Angles(0, 0, -math.pi / 2),
-		KeyJawFromHand = 0.35,
+		KeyRise = 0.35,
+		PlayerKeyRise = 0.55,
+		KeyMinAim = 0.6,
 	},
 	BoltCamera = {
 		Yaws = { 40, -40, 28, -28, 55 },
