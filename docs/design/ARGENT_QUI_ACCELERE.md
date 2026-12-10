@@ -164,6 +164,11 @@ D11 impose que l'argent vienne des clients servis. Or le jeu affiche au plus 230
 
 C'est une abstraction assumée, comme dans les tycoons Roblox populaires. Elle touche au style « réaliste stylisé », d'où la question 2 au créateur.
 
+> **2026-12-10, DEC-126 (prix ×100)** : ce tableau d'illustration est remplacé par `PRIX_REALISTES.md` §4. Le skieur est
+> **seul au palier 0** ; ensuite, clients par skieur visible = renommée × quartiers × affluence × après-chalet (les
+> facteurs de B, §17) et dépense d'une personne = couche de base × 100, lue comme un **séjour d'une semaine** (650 € à
+> ≈ 3 150 €). Recette inchangée (`economy_group_size_sim.py`).
+
 ## 6. Rendre les grands nombres lisibles
 
 Règle proposée (`money_short` dans le simulateur ; à reprendre par ui-ux et le Lead dans `Format`) :
