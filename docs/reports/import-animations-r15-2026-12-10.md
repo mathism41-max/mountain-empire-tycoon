@@ -163,3 +163,16 @@ Nouveau contrôle `ground_check` dans `anim_r15_basics.py` : plus bas coin de to
 - Publication Open Cloud des 6 `.rbxm` (Studio Director), Asset IDs à noter ici.
 - Code (Lead) : clés `Clips`, `CupGrip` / `TicketGrip` et soudure des objets, placement et allongement de la perche (§ 2, TBar_Ride), affichage du forfait de 1,0 à 1,75 s, particules proposées (DEC-103, coupées si « réduire les mouvements »).
 - Vérification en jeu (Studio Director) : R15 « bloc » dans MET_Sandbox, `Animator:LoadAnimation`, regard vers −Z, rien sous le sol, boucles sans saut ; pour TBar_Ride, tige entre les jambes avec le placement du § 2.
+
+## Lot 2 : publication (Studio Director, 2026-12-10 soir, accord permanent du créateur pour les animations)
+
+| Clip | Asset ID | Modération |
+|---|---|---|
+| Skier_FallGetUp | 81192712841358 | Approved |
+| TBar_Ride | 72677962707352 | Approved |
+| Cold_RubHands | 122655637224481 | Approved |
+| Drink_Cocoa | 85313865656269 | Approved |
+| Staff_TicketHandover | 81708244646528 | Approved |
+| Run_R15 v2 (pied à plat, remplace 139197620090947) | 130293876439351 | Approved |
+
+Statut : publiés sur Roblox ; pas encore branchés dans le code ni vus en jeu.
