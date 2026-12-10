@@ -11,6 +11,7 @@ Chaîne : la même que Run_R15 et EmileYoung_TightenBolt (`docs/reports/anim-r15
 | Ski | `assets/animations/r15/Ski_R15.rbxm` | Ski_R15 | 2,000 s (60 images) | oui | Movement | 61 | 28 039 o | `preview/Ski_R15.mp4`, `_planche.png` |
 | Queue | `assets/animations/r15/Queue_R15.rbxm` | Queue_R15 | 3,000 s (90 images) | oui | Idle | 91 | 29 887 o | `preview/Queue_R15.mp4`, `_planche.png` |
 | Idle | `assets/animations/r15/Idle_R15.rbxm` | Idle_R15 | 4,000 s (120 images) | oui | Idle | 121 | 55 324 o | `preview/Idle_R15.mp4`, `_planche.png` |
+| Walk | `assets/animations/r15/Walk_R15.rbxm` | Walk_R15 | 0,867 s (26 images) | oui | Movement | 27 | 11 062 o | `preview/Walk_R15.mp4` (3 boucles), `_planche.png` |
 
 Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Director).
 
@@ -19,10 +20,12 @@ Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Direct
 - **Ski** : position de glisse sur place, pieds fixes, parallèles, écartés de 1,1 stud (les skis du jeu sont sous les pieds). Genoux fléchis (bassin 0,34 stud plus bas), buste penché d'environ 30°, tête relevée qui regarde loin devant, mains devant à hauteur de taille, coudes dehors (tenue des bâtons). Mouvement : balancement latéral des hanches (± 0,11 stud, période 2 s) avec prise de carres des deux pieds (± 6°), petit pompage des genoux (2 par boucle), contre-rotation des épaules, petit planter de bâton alterné. Bâtons et skis seulement dans l'aperçu. Relecture : `LEG_IK` et `ARM_IK` écart 0,000 stud ; `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
 - **Queue** : piétinement dans la file, sur place. Il a froid : mains jointes devant le ventre qui se frottent (montée et descente alternées), il tape des pieds quatre fois (gauche, droite, gauche, droite : pied levé de 0,24 stud, poids qui passe sur l'autre jambe, petit tassement à chaque appui), en regardant ses pieds ; puis il relève la tête et regarde l'avant de la file (tête tournée de 22°) avant de revenir. Relecture : `ARM_IK` écart 0,058 stud (bras presque tendus, voulu), `CHECK fk_reread_max_err=0.00006 studs loop_gap_first_last=0.00002`.
 - **Idle** : attente debout au style des autres : respiration (deux par boucle), transfert du poids d'une jambe à l'autre (hanches ± 0,06 stud, bassin qui bascule, épaules en contre), bras relâchés un peu écartés du corps qui suivent, coudes légèrement pliés, pointes des pieds ouvertes de 6° ; regard à droite (18°) puis un peu à gauche, et retour. Relecture : `CHECK fk_reread_max_err=0.00002 studs loop_gap_first_last=0.00001`.
+- **Walk** : marche sur place au style de la course (lisible, un peu rebondie) : contact du talon (pointe relevée de 15°), pied à plat, déroulé (talon levé, pointe à −35°), genou qui passe en avant ; hanches hautes au milieu de l'appui et basses aux contacts (± 0,06 stud), poids qui passe d'un pied à l'autre, bassin et épaules en contre-rotation (7° / −11°), bras opposés aux jambes (± 24°, coude plus plié devant), tête stable. Cheville de +1,0 à −1,0 stud pendant l'appui (58 % du cycle) : **vitesse au sol 3,98 studs/s** à vitesse 1. Relecture : `LEG_IK` écart 0,000 ; `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
 
 ## 3. Remarques pour le Lead (code, à transmettre)
 
 - `src/client/Characters/R15Rig.luau` (l. 437-441) **impose la priorité** à la lecture : Action pour Wave, Movement pour Run, **Core pour tous les autres**. La priorité écrite dans le fichier est donc écrasée ; proposition : Movement pour Ski et Walk, Idle pour Idle, Queue et Sit (ou garder Core si c'est voulu pour la foule).
+- **Walk** : `WalkClipSpeed` vaut 8 (réglé pour l'ancienne marche par défaut). Pour que les pieds ne glissent pas avec Walk_R15, le mettre à **4** (vitesse au sol mesurée 3,98 studs/s) ; un visiteur à 8 studs/s jouerait alors la marche à vitesse 2 (pas pressés) : au-delà de ~6 studs/s, mieux vaut passer à Run (`RunSpeedMin`).
 - `ClipFallback.Ski = "Idle"` et `Queue = "Idle"` deviennent inutiles quand les ID sont remplis.
 
 ## 4. Constat sur Run_R15 (déjà publié)
