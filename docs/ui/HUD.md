@@ -124,3 +124,18 @@ Panneau 240 × 96 de référence à l'échelle de l'écran **× 0,75**, plancher
 3. Réveil : la ligne s'allonge et se raccourcit avec le prochain achat, le message passe dessous ; « Réduire les mouvements » inchangé.
 4. Bulles des plaques : lisibles à 2-3 m, prix entier.
 5. R3 / M / touche M de l'AZERTY ouvrent et ferment la Carte ; R3 en construction = nuancier seulement.
+
+## 10. Boutique : cadeau du jour et coffres (2026-12-10, soirée de test, décision du créateur)
+Constat : le menu des coffres (`UI/ChestPicker`) n'avait aucun point d'entrée ; le coffre « Pine » de Marcel (~18 min) et l'achat de coffres en euros du jeu étaient inaccessibles. Décision du créateur : **pas de bouton « Coffres » dédié** ; la case 1 de la colonne gauche devient « Boutique ». Statut : **généré** (stylua, rojo build des deux projets, check_top_locals), non vu en jeu.
+- **Médaillon « BOUTIQUE »** (`UI/RefonteHud`, clé `Gift` inchangée) : même place, même touche (croix droite / R, action `ToggleRewards`), icône d'échoppe dessinée dans le style du carnet (`UI/Icons` `Boutique` -> dessin `Shop` : auvent brique et crème, comptoir de bois, pièce de laiton ; en attendant une image de l'Art). Pastille = cadeau prêt (1) + coffres en réserve (`RefonteHud.SetChests`). Respiration du 1er cadeau inchangée ; petit « pop » quand un coffre entre en réserve (`Feedback`, rien avec « Réduire les mouvements »).
+- **Menu à onglets** (`UI/ShopTabs`) : intercalaires de papier « Cadeau du jour · Coffres » (`MenuKit.PaperTab`, 150 × 52 au plus) à la place de l'enseigne, au centre du bord haut des fenêtres `UI/DailyGift` (onglet 1, avec les boosts Fête et Vitesse) et `UI/ChestPicker` (onglet 2 : réserve, ouverture, achat). Changer d'onglet ferme une fenêtre et ouvre l'autre (même principe que Quêtes / Du jour). Manette : **L1 / R1** (glyphes de part et d'autre) ; clavier, souris, tactile : l'intercalaire. Rond ferme ; R (clavier) ferme l'un ou l'autre onglet. L'onglet « Coffres » n'existe que si le serveur a envoyé `ChestState` (`ChestPicker.IsOn`, Features.Chests) ; seul, « Cadeau du jour » sert de titre.
+- **Nouveau coffre en réserve** (Marcel, quête) : 6 s après (le temps de la réplique de Marcel), message « Coffre en réserve » selon l'appareil (« Croix droite (Boutique), puis R1 : onglet Coffres », « Touche R (Boutique), puis l'onglet Coffres », « Touche Boutique, puis l'onglet Coffres »), 90 s au moins entre deux.
+- **Tuile de la Fête retirée** (colonne droite, au-dessus de Vitesse ×2 : cotillon + « Jour N ») : la Fête se lance depuis la Boutique, onglet Cadeau du jour, ligne « Fête ×2 · Utiliser » (déjà présente). La Vitesse et la Vitesse ×2 du début gardent leur case (`HudLayout.BoostY(2)`) : la case 1 reste vide. Le contour doré de l'argent pendant la Fête est gardé.
+- Aucune modification de `Config/InputActions` ni des contrôleurs (Lead).
+
+### 10.1 À vérifier en Play (Studio Director)
+1. Coffres allumés : croix droite / R / toucher « Boutique » -> Cadeau du jour avec les intercalaires ; R1 (ou L1, ou clic) -> Coffres sur la ligne en réserve (« Pine » après Marcel) ; Croix ouvre ; R1 revient au cadeau. Aucun chevauchement des intercalaires avec le bouton Fermer ni avec le haut de l'écran (mesurer `ShopTabs` dans `MET_RefonteDaily` et `MET_ChestPicker`, console 1080p et 200 %).
+2. Pastille de la Boutique = 1 (cadeau) + n coffres ; elle baisse après une ouverture.
+3. Coffres éteints : un seul intercalaire, pas de glyphes L1 / R1, L1 / R1 sans effet.
+4. Plus de tuile Fête à droite ; Vitesse ×2 du début et boost Vitesse toujours à leur place.
+5. Achat d'un coffre (onglet Coffres, ligne « Acheter · … € ») : refus « Il te manque … » et succès -> scène d'ouverture.

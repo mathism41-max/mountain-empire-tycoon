@@ -122,4 +122,27 @@ return function(test: TestKit.TestFn)
 		True(typeof(short) == "string" and short ~= "", "titre court du Réveil")
 		True((utf8.len(short) or 0) <= 10, "titre court (ligne fine)")
 	end)
+
+	-- Soirée de test (2026-12-10, décision du créateur, docs/ui/HUD.md §10) : « Cadeaux » devient « Boutique » (onglets
+	-- Cadeau du jour · Coffres, UI/ShopTabs), même touche ; aucun bouton ni touche « Coffres » dédiés.
+	test("Boutique : même touche que l'ancien Cadeaux, onglets et message du nouveau coffre", function()
+		local context, keys = find("ToggleRewards")
+		Equal(context, "Explore")
+		True(keys["Gamepad:DPadRight"], "croix droite")
+		True(keys["KeyboardMouse:R"], "R")
+		Equal(find("ToggleChests"), nil, "pas de touche Coffres dédiée")
+		local Strings = clientModule("Strings")
+		if Strings == nil then
+			return
+		end
+		Equal(Strings.Carnet.Medallions.Gift, "BOUTIQUE")
+		local tabs = Strings.Refonte.Daily.Tabs
+		True(typeof(tabs.Daily) == "string" and tabs.Daily ~= "", "onglet Cadeau du jour")
+		True(typeof(tabs.Chests) == "string" and tabs.Chests ~= "", "onglet Coffres")
+		for _, device in { "Gamepad", "KeyboardMouse", "Touch" } do
+			local text = Strings.Chest.NewInStock[device]
+			True(typeof(text) == "string" and text ~= "", `message du nouveau coffre ({device})`)
+			True((utf8.len(text) or 0) <= 90, `message court ({device})`)
+		end
+	end)
 end

@@ -24,6 +24,9 @@
 -- coffre de glace, UI/ChestPicker.ShowDetails ; Rond revient ici). Après « Récupérer », le serveur ouvre le coffre de
 -- glace tout de suite (ChestResult, `ice`) : la fenêtre se ferme d'elle-même pour laisser la scène se jouer dans le
 -- monde. Règles pures : UI/ChestLaunchRules (IceGift, GiftText ; tests/unit/ChestLaunchUi.spec).
+-- Soirée de test (2026-12-10, décision du créateur, docs/ui/HUD.md §10) : cette fenêtre est l'onglet « Cadeau du
+-- jour » de la Boutique (médaillon, croix droite / R) ; intercalaires UI/ShopTabs en haut (à la place de l'enseigne) :
+-- « Coffres » (UI/ChestPicker) seulement coffres allumés (ChestPicker.IsOn) ; L1 / R1, clic ou toucher pour changer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,6 +48,7 @@ local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local ShopTabs = require(script.Parent:WaitForChild("ShopTabs"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local K = CarnetTheme.Colors
@@ -83,6 +87,7 @@ local focalIcon: Frame
 local focalDay: TextLabel
 local focalText: TextLabel
 local iceDetails: TextButton
+local tabs: ShopTabs.Bar? = nil
 local focalKey = ""
 local previewIndex: number? = nil -- ticket survolé ou choisi (nil : le jour du jour)
 -- Inclinaison des 7 tickets (degrés) : papiers posés à la main, jamais alignés en grille (MENUS_V2 §9).
@@ -231,6 +236,9 @@ local function refresh()
 	refreshHints(ready)
 	local leftToday = player:GetAttribute(ATTR.PartyLeftToday)
 	partyLeft.Visible = typeof(leftToday) == "number"
+	if tabs then
+		tabs.refresh()
+	end
 	if typeof(leftToday) == "number" then
 		partyLeft.Text = Strings.Fill(D.PartyLeft, { time = RefonteView.Clock(leftToday) })
 	end
@@ -248,10 +256,31 @@ local function build(playerGui: Instance)
 	)
 	created.gui.Enabled = true
 	screen = created
-	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 604), {})
+	-- Onglet « Coffres » de la Boutique (UI/ShopTabs) : fermer ici, ouvrir le menu des coffres.
+	local function toChests()
+		local current = window
+		if not ChestPicker.IsOn() or current == nil then
+			return
+		end
+		Feedback.Play("UiConfirm")
+		current.close()
+		ChestPicker.Open()
+	end
+	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 604), {
+		onTab = function()
+			toChests() -- L1 / R1 : deux onglets, l'un ou l'autre mène à l'autre
+		end,
+	})
 	window = win
 	win.title.Text = D.Title
 	CarnetKit.DressWindow(win)
+	tabs = ShopTabs.Attach(win, "Daily", {
+		input = deps.input,
+		hasChests = ChestPicker.IsOn,
+		onSwitch = function()
+			toChests()
+		end,
+	})
 	local body = win.body
 
 	-- Les 7 jours : une bande de petits tickets penchés (jour + icône, sans texte) ; jours pris : ✓ vert.
@@ -607,6 +636,11 @@ function DailyGift.Init(dependencies: Deps)
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
+	ChestPicker.OnChanged(function()
+		if window and window.isOpen() then
+			refresh()
+		end
+	end)
 	Components.connect(dependencies.input, "DeviceChanged", function()
 		hintKey = ""
 		refresh()

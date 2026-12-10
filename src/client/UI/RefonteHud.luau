@@ -58,6 +58,12 @@
 --   en haut à droite (CarnetRules.TopRow) ; planche du Réveil et prochain achat réunis sur UNE ligne fine (papier clair,
 --   bord de cuir fin, 32 px, largeur selon le texte) sous l'argent ; l'objectif long prend la même ligne fine.
 --   Médaillon « Carte » : R3 / M (Config/InputActions, action ToggleMap).
+-- - Soirée de test (2026-12-10, décision du créateur, docs/ui/HUD.md §10) : la case 1 de la colonne (« Cadeaux »)
+--   devient « Boutique » (icône de boutique du carnet), même place, même touche (croix droite / R) ; elle ouvre le menu
+--   à onglets Cadeau du jour · Coffres (UI/ShopTabs). Pastille = cadeau prêt (1) + coffres en réserve
+--   (RefonteHud.SetChests, depuis UI/ChestPicker.OnChanged) ; petit « pop » quand un coffre arrive. La tuile de la
+--   Fête (cotillon, « Jour N ») de la colonne droite est retirée : la Fête se lance depuis la Boutique (onglet Cadeau
+--   du jour, « Fête ×2 · Utiliser »). La Vitesse reste à sa place.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -177,6 +183,7 @@ local medallionStates: { [string]: CarnetRules.MedallionState } = {}
 local handlers: { [string]: (() -> ())? } = {}
 local columnKeys: { string } = {}
 local pinned: { [string]: boolean } = {}
+local chestStock = 0 -- coffres en réserve (RefonteHud.SetChests ; 0 si les coffres sont éteints) : pastille Boutique
 local bandTop = MARGIN_Y -- haut de la planche du Réveil (repère de la racine du HUD), sous la bande du haut
 local toastTop = MARGIN_Y + TOAST_BELOW_BAND
 
@@ -541,7 +548,9 @@ local function refreshBoosts()
 			label.Text, dayText = emptyBoostText(kind) -- jamais « Gratuit ×0 »
 		end
 		-- Play du 2026-12-10 : pendant l'accueil, réserve 0 = tuile cachée (WelcomeRules.ShowBoostTile).
-		local replaced = (kind == "Speed" and earlyShown())
+		-- 2026-12-10 (créateur) : plus de tuile Fête à droite (elle se lance depuis la Boutique, cadeau du jour).
+		local replaced = kind == "Party"
+			or (kind == "Speed" and earlyShown())
 			or not WelcomeRules.ShowBoostTile(available, player:GetAttribute(ATTR.WelcomeOver))
 		tiles[kind].button.Visible = not replaced
 		label.Visible = label.Text ~= "" and not replaced
@@ -772,7 +781,7 @@ local function refreshGiftDot()
 	local ready = known and readyAt <= RefonteView.ServerNow()
 	local gift = tiles.Gift
 	if gift then
-		RefonteKit.SetDot(gift, if ready then 1 else 0)
+		RefonteKit.SetDot(gift, (if ready then 1 else 0) + chestStock) -- Boutique : cadeau prêt + coffres en réserve
 	end
 	refreshGiftPulse(ready)
 end
@@ -1091,7 +1100,8 @@ local function build(playerGui: Instance)
 	columnKeys = CarnetRules.ColumnKeys(deps.onShop ~= nil)
 	local looks: { [string]: { icon: string, pad: Enum.KeyCode?, letter: string? } } = {
 		Shop = { icon = "Boutique" },
-		Gift = { icon = "Gift", pad = Enum.KeyCode.DPadRight, letter = "R" },
+		-- 2026-12-10 (créateur) : « Boutique » (cadeau du jour + coffres), même touche qu'avant.
+		Gift = { icon = "Boutique", pad = Enum.KeyCode.DPadRight, letter = "R" },
 		Build = { icon = "Build", pad = Enum.KeyCode.ButtonY, letter = "B" },
 		Map = { icon = "Map", pad = Enum.KeyCode.ButtonR3, letter = "M" },
 		Station = { icon = "Station", pad = Enum.KeyCode.DPadUp, letter = "N" },
@@ -1571,7 +1581,7 @@ function RefonteHud.Init(dependencies: Deps)
 	refreshKeys()
 	refreshGuide()
 	Components.connect(deps.input, "DeviceChanged", refreshKeys)
-	for _, key in { "Gift", "Journal", "Station", "Settings", "Party", "Speed" } do
+	for _, key in { "Gift", "Journal", "Station", "Settings", "Speed" } do
 		introduce(key)
 	end
 	-- Minuteurs (boosts, cadeau prêt) : 1 fois par seconde, pas de boucle par image.
@@ -1767,6 +1777,17 @@ end
 function RefonteHud.PulseGift(on: boolean)
 	giftPulseWanted = on
 	refreshGiftDot()
+end
+
+-- Coffres (2026-12-10) : la pastille de la Boutique ajoute les coffres en réserve (`count` ; coffres éteints : 0) ;
+-- petit pop si `arrived` (un coffre vient d'entrer en réserve ; Feedback ne bouge rien avec « Réduire les mouvements »).
+function RefonteHud.SetChests(on: boolean, count: number, arrived: boolean?)
+	chestStock = if on and count == count then math.max(0, math.floor(count)) else 0
+	refreshGiftDot()
+	local entry = tiles.Gift
+	if entry and on and arrived then
+		Feedback.Play("HudPop", { gui = entry.button })
+	end
 end
 
 function RefonteHud.SetDot(key: string, count: number)

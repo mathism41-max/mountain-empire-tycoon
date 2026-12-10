@@ -2723,6 +2723,8 @@ Strings.Refonte = table.freeze({
 		IceChest = "Coffre de glace",
 		IceKey = "Clé de glace",
 		IceDetails = "Détails", -- chances du coffre de glace (UI/ChestOddsView) : un MOT, jamais un (i)
+		-- 2026-12-10 (soirée de test, UI/ShopTabs) : intercalaires de la Boutique.
+		Tabs = { Daily = "Cadeau du jour", Chests = "Coffres" },
 	}),
 	-- Carte de retour (lot V1-1, DEC-066 ; UI/OfflineCard). Le montant et la durée viennent du serveur.
 	Offline = table.freeze({
@@ -4174,7 +4176,9 @@ end
 Strings.Carnet = deepFreeze({
 	Medallions = {
 		Shop = "BOUTIQUE", -- quand la Boutique existera (case 1 de la colonne)
-		Gift = "CADEAUX", -- case 1 tant que la Boutique n'existe pas : cadeau du jour et boosts
+		-- 2026-12-10 (décision du créateur, soirée de test) : la case 1 s'appelle « Boutique » : onglets Cadeau du jour
+		-- (cadeau, boosts Fête et Vitesse) et Coffres (UI/ShopTabs). Même touche (croix droite / R).
+		Gift = "BOUTIQUE",
 		Build = "CONSTRUIRE",
 		Map = "CARTE",
 		Station = "AMÉLIORATIONS", -- ouvre « Ma station » (Arbre, Équipe, Station…)
@@ -4659,6 +4663,13 @@ Strings.Chest = deepFreeze({
 	},
 	-- Menu de choix (UI/ChestPicker).
 	PickerTitle = "Mes coffres",
+	-- 2026-12-10 (soirée de test, docs/ui/HUD.md §10) : nouveau coffre en réserve (Marcel, quête) : comment l'ouvrir.
+	NewInStock = {
+		Gamepad = "Nouveau coffre ! Croix droite (Boutique), puis R1 : onglet Coffres.",
+		KeyboardMouse = "Nouveau coffre ! Touche R (Boutique), puis l'onglet Coffres.",
+		Touch = "Nouveau coffre ! Touche Boutique, puis l'onglet Coffres.",
+	},
+	NewInStockTitle = "Coffre en réserve",
 	Stock = "{n} en réserve",
 	Open = "Ouvrir",
 	OpenCount = "Ouvrir {n}",
