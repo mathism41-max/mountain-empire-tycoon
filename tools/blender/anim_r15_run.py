@@ -12,8 +12,12 @@
 # au plus haut) - 11 contact gauche (talon droit tres haut derriere) - 14 genou droit qui remonte - 16 genou haut devant -
 # 19 jambe qui descend chercher le sol - 21 = 1. Le pied gauche fait la meme chose decale de 10 images ; les bras sont en
 # opposition, avec 2 a 3 images de retard (recouvrement) ; le buste tourne contre les hanches.
+#
+# Correctif du 2026-12-10 (version 2, a republier) : l'os du pied penche de ~11,4 degres vers le bas au repos ; la version 1
+# copiait l'inclinaison des cibles sans compenser ce repos, d'ou une pointe relevee de 11,4 degres sur un pied « a plat »
+# (et le talon 0,09 stud sous le sol). Les cibles portent maintenant bascule @ repos du pied, comme anim_r15_basics.py.
 import bpy, sys, os, math
-from mathutils import Vector
+from mathutils import Vector, Euler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -53,6 +57,16 @@ for s, side in ((-1, "Left"), (1, "Right")):
 # pied droit : image -> (avant, hauteur de la cheville au-dessus de sa hauteur au repos, bascule du pied en degres)
 FOOT_R = {1: (0.75, 0.0, 10), 4: (0.15, 0.0, 0), 6: (-0.3, 0.0, 0), 8: (-0.6, 0.12, -25), 9: (-0.8, 0.5, -45),
           11: (-1.1, 1.05, -70), 14: (0.1, 0.75, -45), 16: (1.1, 0.6, -15), 19: (1.15, 0.3, 5)}
+FOOT_REST = arm.data.bones["RightFoot"].matrix_local.to_3x3()
+print(f"FOOT_REST_PITCH {math.degrees(FOOT_REST.to_euler().x):.2f} deg (compense dans les cibles des pieds)", flush=True)
+
+
+def foot_euler(pitch):
+    """Inclinaison monde de la cible : bascule (pitch > 0 : pointe en l'air) appliquee au repos de l'os du pied."""
+    e = (Euler((math.radians(pitch), 0, 0)).to_matrix() @ FOOT_REST).to_euler("XYZ")
+    return tuple(math.degrees(a) for a in e)
+
+
 for s in (-1, 1):
     keys = {}
     for f, v in FOOT_R.items():
@@ -60,7 +74,11 @@ for s in (-1, 1):
     keys[CYCLE + 1] = keys[1]
     for f in sorted(keys):
         y, dz, pitch = keys[f]
-        A.key_obj(foot_t[s], t_of(f), loc=(s * 0.5, y, ANKLE_Z + dz), rot=(pitch, 0, 0))
+        # rien sous le sol : un pied incline de `pitch` autour de la cheville descend son coin le plus bas de
+        # 0,5 |sin| + 0,252 cos (demi-longueur du pied, cheville 0,252 au-dessus du dessous)
+        p = math.radians(pitch)
+        dz = max(dz, 0.5 * abs(math.sin(p)) + ANKLE_Z * math.cos(p) - ANKLE_Z)
+        A.key_obj(foot_t[s], t_of(f), loc=(s * 0.5, y, ANKLE_Z + dz), rot=foot_euler(pitch))
 
 # ---- hanches : rebond marque, bassin qui tourne avec la jambe avant ; buste tres penche qui tourne contre ; tete qui regarde loin
 BOUNCE = {1: -0.08, 4: -0.36, 6: -0.15, 8: 0.05, 9: 0.15, 11: -0.08, 14: -0.36, 16: -0.15, 18: 0.05, 19: 0.15, 21: -0.08}
@@ -99,6 +117,27 @@ arm["met_anim_start"], arm["met_anim_end"] = 1, CYCLE + 1
 arm["met_anim_loop"] = True
 arm["met_anim_priority"] = "Movement"         # comme les mouvements du joueur ; passe au-dessus de Idle et Core
 sc.frame_start, sc.frame_end = 1, CYCLE + 1
+
+# controle : plus bas point du corps sur le cycle, et pied droit aux images d'appui a plat (4 et 6) : talon et pointe
+low, low_at = 1e9, None
+for f in range(1, CYCLE + 2):
+    sc.frame_set(f)
+    for p, ob in parts.items():
+        if p not in RIG.SIZES:
+            continue
+        z = min((ob.matrix_world @ v.co).z for v in ob.data.vertices) / A.U
+        if z < low:
+            low, low_at = z, (p, f)
+print(f"GROUND min_z={low:.3f} studs ({low_at[0]} image {low_at[1]})", flush=True)
+for f in (4, 6):
+    sc.frame_set(f)
+    ob = parts["RightFoot"]
+    bottom = [ob.matrix_world @ v.co for v in ob.data.vertices if v.co.z < 0]
+    heel = min(bottom, key=lambda v: v.y)
+    toe = max(bottom, key=lambda v: v.y)
+    pitch = math.degrees(math.atan2(toe.z - heel.z, toe.y - heel.y))
+    print(f"FOOT_FLAT image {f} : talon z={heel.z / A.U:.3f} pointe z={toe.z / A.U:.3f} studs, bascule du dessous={pitch:.2f} deg",
+          flush=True)
 
 out = os.path.join(root, "assets", "blender", "characters", "anim_run_r15.blend")
 bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
