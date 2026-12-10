@@ -16,6 +16,11 @@
 --   ChestOpeningRules.ClampBatch(n): number                  -- 1..10 (entier)
 --   ChestOpeningRules.UseStrips(count, fast?): boolean       -- toujours vrai depuis le 2026-12-10 : 1 à 10 bandes
 --   ChestOpeningRules.AfterStrips(count): "Reveal" | "Summary" -- 1 bande : révélation ; 2 ou plus : résumé
+--   ChestOpeningRules.UseArena(count, hasArena): boolean     -- DEC-133 : arène 3D pour UN coffre (sinon les bandes)
+--   ChestOpeningRules.ArenaRequest(item, kind?, ice?)        -- demande de l'arène (objet secret : rien sur le socle)
+--   ChestOpeningRules.ArenaOptions(options?)                 -- options de l'arène (son joué par la révélation)
+--   ChestOpeningRules.ArenaSkipKey(key, processed): boolean  -- Croix, Rond, Espace, Entrée
+--   ChestOpeningRules.ArenaKeep / ArenaSkipGuard / ArenaSkipGap
 --   ChestOpeningRules.DrawRarity(odds, roll01): string?      -- rareté selon les chances (dix-millièmes), roll dans [0, 1[
 --   ChestOpeningRules.LidBase(odds?): string                 -- rareté la plus basse du coffre (départ de la lumière)
 --   ChestOpeningRules.LidSteps(final, base, shake, rng, fast?): { LidStep }
@@ -176,6 +181,102 @@ end
 
 function ChestOpeningRules.AfterStrips(count: number): string
 	return if ChestOpeningRules.ClampBatch(count) <= 1 then "Reveal" else "Summary"
+end
+
+-- ===== Arène 3D (DEC-133, 2026-12-10 soir) =====
+-- Un seul coffre : l'arène « grotte de glace » (Controllers/ChestArenaController, injectée par ChestOpening.SetArena) ;
+-- 2 à 10 coffres : les bandes et le résumé, comme avant. Sans arène (non injectée, refus de Play) : les bandes.
+
+-- Écrans gardés allumés pendant la scène (UI/ChestOpening -> Cinematic/Heritage/UiHider.Begin(keep)) : écran noir de
+-- l'arène (29), bouton « Passer » (30), révélation (30, 31), glace des objets givrés, choix de la place du sac.
+ChestOpeningRules.ArenaKeep = table.freeze({
+	"MET_ChestArenaOverlay",
+	"MET_ChestArenaSkip",
+	"MET_RarityRevealVeil",
+	"MET_RarityReveal",
+	"MET_FrostScreen",
+	"MET_GadgetBagPick",
+})
+
+ChestOpeningRules.ArenaSkipGuard = 0.35 -- s : l'appui qui a ouvert le coffre ne passe rien
+ChestOpeningRules.ArenaSkipGap = 0.25 -- s : deux « Passer » rapprochés (bouton sélectionné + touche) n'en font qu'un
+
+local VISUAL_LEVEL: { [string]: number } = { Full = 0, Reduced = 1, Off = 2 } -- Settings.Enums.VisualEffects
+
+export type ArenaWinner = {
+	id: string?,
+	rarity: string,
+	name: string?,
+	image: string?,
+	icon: string?,
+	category: string?,
+}
+
+export type ArenaRequestOut = { winner: ArenaWinner, kind: string?, ice: string? }
+
+export type ArenaOptionsOut = {
+	reducedMotion: boolean,
+	reduceFlashes: boolean,
+	visualEffects: number,
+	fast: boolean,
+	short: boolean,
+	revealSound: boolean,
+	holdAtReveal: boolean,
+}
+
+function ChestOpeningRules.UseArena(count: number, hasArena: boolean): boolean
+	return hasArena == true and typeof(count) == "number" and count == 1
+end
+
+-- Demande pour l'arène (Types/ChestArena.ArenaRequest) à partir du résultat DÉJÀ tiré par le serveur. Objet secret :
+-- ni image, ni icône, ni nom sur le socle (le « ??? » de la révélation garde la surprise) ; nil si le résultat est
+-- invalide (les bandes prennent le relais).
+function ChestOpeningRules.ArenaRequest(item: any, kind: string?, ice: string?): ArenaRequestOut?
+	if typeof(item) ~= "table" or typeof(item.rarity) ~= "string" or typeof(item.name) ~= "string" then
+		return nil
+	end
+	local function text(value: unknown): string?
+		return if typeof(value) == "string" and value ~= "" then value else nil
+	end
+	local secret = item.secret == true
+	return {
+		winner = {
+			id = text(item.id),
+			rarity = item.rarity,
+			name = if secret then nil else item.name,
+			image = if secret then nil else text(item.image),
+			icon = if secret then nil else text(item.icon),
+			category = if secret then nil else text(item.category),
+		},
+		kind = text(kind),
+		ice = text(ice),
+	}
+end
+
+-- Options pour l'arène (Types/ChestArena.ArenaOptions) : réglages du joueur, son de révélation joué par
+-- UI/RarityReveal (pas par l'arène), scène tenue sur la révélation jusqu'à la fermeture de la carte.
+function ChestOpeningRules.ArenaOptions(options: Options?): ArenaOptionsOut
+	local o: Options = options or {}
+	local level = o.visualEffects
+	return {
+		-- Comme les cinématiques (Utilities/CinematicRules.IsReduced) : réglage de Roblox ou « Réduire les secousses ».
+		reducedMotion = o.reducedMotion == true or o.reduceShake == true,
+		reduceFlashes = o.reduceFlashes == true,
+		visualEffects = if level then VISUAL_LEVEL[level] or 0 else 0,
+		fast = o.fast == true,
+		short = o.short == true,
+		revealSound = false,
+		holdAtReveal = true,
+	}
+end
+
+-- Touche qui passe la scène de l'arène : Croix, Rond (manette), Espace, Entrée (clavier, pas dans une zone de texte).
+-- Échap reste au menu de Roblox.
+function ChestOpeningRules.ArenaSkipKey(key: Enum.KeyCode, processed: boolean): boolean
+	if key == Enum.KeyCode.ButtonA or key == Enum.KeyCode.ButtonB then
+		return true
+	end
+	return (key == Enum.KeyCode.Space or key == Enum.KeyCode.Return) and not processed
 end
 
 -- ===== Chances =====

@@ -40,6 +40,8 @@
 --   tout l'écran devient de la glace qui éclate (UI/FrostScreen), puis le numéro de série se grave sur la carte.
 --   RarityReveal.Close()                  -- ferme (et vide la file)
 --   RarityReveal.IsOpen(): boolean
+--   RarityReveal.SetHold(on)              -- arène des coffres (DEC-133) : les autres déblocages attendent la fin de la
+--                                         --   scène ; item.inArena = true : carte compacte en bas, titre en haut
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -86,6 +88,10 @@ export type Item = {
 	-- Ouverture des coffres (DEC-097 point 23) :
 	fromChest: boolean?, -- le coffre a tremblé dans le monde (UI/ChestOpening) : début à l'éclatement
 	fast: boolean?, -- « Ouverture rapide » : plan court
+	-- Arène 3D des coffres (DEC-133, UI/ChestOpening) : la grotte a fait le spectacle ; ici, le titre en haut, la carte
+	-- compacte (sans image : l'objet est sur son socle) et les boutons en bas ; ni voile ni rayons par-dessus la scène
+	-- (RarityRevealRules.ForArena). Passe devant la file et n'attend pas les autres fenêtres.
+	inArena: boolean?,
 }
 
 export type Callbacks = {
@@ -115,6 +121,11 @@ local FROST = Color3.fromHex("BFE6FF") -- bleu glacier (givre)
 local DIAMOND = Color3.fromHex("F4FBFF") -- blanc diamant
 local PRIMARY_GUARD = 0.4 -- s : le bouton principal ne répond pas tout de suite (l'appui qui passe ne pose rien)
 local TWINKLE_STEP = 0.14 -- s entre deux scintillements de la carte (diamant givré)
+-- Arène 3D (DEC-133) : carte compacte sans image (nom, ruban, note remontés de ARENA_SHIFT), accrochée en bas avec les
+-- boutons ; titre en haut ; ARENA_VIEW px de référence gardés libres au milieu pour l'objet sur son socle.
+local ARENA_SHIFT = 188
+local ARENA_CARD_H = CARD_SIZE.Y - ARENA_SHIFT
+local ARENA_VIEW = 220
 
 local RarityReveal = {}
 
@@ -178,6 +189,8 @@ local engraveText: string? = nil -- diamant givré : numéro de série gravé ca
 local engraveBase = ""
 local engraveFrom = 0
 local engraveFor = 0
+local arenaMode = false -- déblocage en cours venu de l'arène des coffres (carte compacte)
+local holdOthers = false -- RarityReveal.SetHold : les déblocages ordinaires attendent la fin de la scène
 
 -- ===== Construction (une fois) =====
 
@@ -525,23 +538,42 @@ local function layout()
 	end
 	local p = plan
 	local cardScaleValue = if p then p.itemScale else 1
-	local half = CARD_SIZE.Y / 2 * cardScaleValue
+	local half = (if arenaMode then ARENA_CARD_H else CARD_SIZE.Y) / 2 * cardScaleValue
 	local total = SHOUT_H + SHOUT_GAP + 2 * half + BUTTONS_GAP + BUTTONS_H
-	cardY = -total / 2 + SHOUT_H + SHOUT_GAP + half
-	stage.Position = UDim2.fromOffset(0, cardY)
-	shout.Position = UDim2.fromOffset(0, cardY - half - SHOUT_GAP)
-	buttons.Position = UDim2.fromOffset(0, cardY + half + BUTTONS_GAP)
 	local screenSize = fxGui.AbsoluteSize
 	local uiScale = math.max(fxScale.Scale, 0.01)
 	local fit = 1
+	local availH = 0
 	if screenSize.X > 0 and screenSize.Y > 0 then
 		local sizes = CarnetTheme.Sizes
-		local availH = screenSize.Y / uiScale - 2 * sizes.SafeY
+		availH = screenSize.Y / uiScale - 2 * sizes.SafeY
 		local availW = screenSize.X / uiScale - 2 * sizes.SafeX
 		local width = math.max(BUTTONS_W, CARD_SIZE.X * cardScaleValue)
-		fit = math.clamp(math.min(1, availH / total, availW / width), 0.4, 1)
+		local needH = if arenaMode then total + ARENA_VIEW else total
+		fit = math.clamp(math.min(1, availH / needH, availW / width), 0.4, 1)
 	end
+	if arenaMode and availH > 0 then
+		-- Arène : titre en haut de la zone sûre, carte et boutons en bas, l'objet 3D reste visible au milieu.
+		local h = availH / fit
+		cardY = h / 2 - BUTTONS_H - BUTTONS_GAP - half
+		shout.Position = UDim2.fromOffset(0, -h / 2 + SHOUT_H)
+	else
+		cardY = -total / 2 + SHOUT_H + SHOUT_GAP + half
+		shout.Position = UDim2.fromOffset(0, cardY - half - SHOUT_GAP)
+	end
+	stage.Position = UDim2.fromOffset(0, cardY)
+	buttons.Position = UDim2.fromOffset(0, cardY + half + BUTTONS_GAP)
 	centerFit.Scale = fit
+end
+
+-- Carte complète (image, nom, ruban, note) ou compacte pour l'arène (sans image : l'objet est sur son socle 3D).
+local function cardGeometry(arena: boolean)
+	local shift = if arena then ARENA_SHIFT else 0
+	card.Size = UDim2.fromOffset(CARD_SIZE.X, if arena then ARENA_CARD_H else CARD_SIZE.Y)
+	itemHolder.Visible = not arena
+	nameLabel.Position = UDim2.new(0.5, 0, 0, 232 - shift)
+	ribbon.Position = UDim2.new(0.5, 0, 0, 280 - shift)
+	noteLabel.Position = UDim2.new(0.5, 0, 0, 340 - shift)
 end
 
 -- ===== Effets =====
@@ -951,6 +983,11 @@ local function start(entry: Entry)
 		frostOptions,
 		{ variant = entry.item.variant, secret = entry.item.secret }
 	)
+	arenaMode = entry.item.inArena == true
+	if arenaMode then
+		p = RarityRevealRules.ForArena(p)
+	end
+	cardGeometry(arenaMode)
 	plan = p
 	burstDone, cardShown = false, false
 	rainLeft, rainClock = 0, 0
@@ -1080,7 +1117,8 @@ local function pump()
 	if current ~= nil or #queue == 0 then
 		return
 	end
-	if busy() then
+	-- La révélation de l'arène (en tête de file) n'attend rien : l'arène tient l'écran pour elle.
+	if queue[1].item.inArena ~= true and (holdOthers or busy()) then
 		if not waiting then
 			waiting = true
 			task.delay(WAIT_STEP, function()
@@ -1140,13 +1178,18 @@ function RarityReveal.Play(item: Item, callbacks: Callbacks?)
 			secret = item.secret,
 			fromChest = item.fromChest,
 			fast = item.fast,
+			inArena = item.inArena,
 		})
 		return
 	end
 	if not built then
 		return
 	end
-	table.insert(queue, { item = item, callbacks = callbacks })
+	if item.inArena == true then
+		table.insert(queue, 1, { item = item, callbacks = callbacks }) -- la scène de l'arène l'attend
+	else
+		table.insert(queue, { item = item, callbacks = callbacks })
+	end
 	pump()
 end
 
@@ -1231,7 +1274,7 @@ function RarityReveal.Close(advance: boolean?)
 	engraveText = nil
 	FrostScreen.Finish()
 	clearFx()
-	if advance == true and #queue > 0 and not busy() then
+	if advance == true and #queue > 0 and (queue[1].item.inArena == true or not (holdOthers or busy())) then
 		start(table.remove(queue, 1) :: Entry)
 	else
 		if advance ~= true then
@@ -1248,6 +1291,15 @@ end
 
 function RarityReveal.IsOpen(): boolean
 	return current ~= nil
+end
+
+-- Arène des coffres (UI/ChestOpening, DEC-133) : vrai pendant toute la scène ; les déblocages ordinaires (missions,
+-- cadeaux) attendent la fin et reprennent ensuite. La révélation de l'arène elle-même (item.inArena) passe.
+function RarityReveal.SetHold(on: boolean)
+	holdOthers = on == true
+	if not holdOthers then
+		pump()
+	end
 end
 
 return RarityReveal
