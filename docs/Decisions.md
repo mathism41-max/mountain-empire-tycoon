@@ -1221,3 +1221,8 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Question : allumer au lancement les coffres gagnés (cadeaux DEC-119/120, quêtes) et garder l'achat fermé ? Réponse : « et ouvers le 26 » → **les coffres sont allumés le 26/12, coffres gagnés ET achat de coffres** (`Features.Chests`, `ChestBuy` branché). Remplace, pour les coffres, le classement « juste après » de DEC-118.
 - Conditions avant d'ouvrir l'achat (relecture QA du 2026-12-10, `docs/reports/qa-coffres-correctifs-classements-2026-12-10.md`) : `ChestBuy` appelle `CheckPaidChest` (PolicyService) avant le prix et le débit ; la ligne des objets secrets affiche un pourcentage (m-4) ; tests en Play TC-CH-01 à 06.
 - Question : le pass ×2 fait monter plus vite au classement de la richesse, on le garde ? Réponse : « oui on garde » → **pas de correction** (m-9 clos).
+
+## DEC-124 — Accueil v1.4 : moins de temps morts, Léa plus tôt ; pas de refonte du début sans accord (créateur, 2026-12-10 09:36 heure de Mathis)
+- Léa vers 2:10 (au lieu de 2:30 de DEC-110) : gardé (« oui »).
+- Accueil v1.4 appliqué (« oui ») : 4e client à l'ouverture (38 s), un client offert à l'achat de Welcome3, Welcome2 12 € → 17 €, apparence v2 du guichet 20 € → 25 €. Simulation : aucune attente > 15 s avant 3:00, Léa vers 1:57. Détail : `docs/design/ACCUEIL_10_MIN.md` §13-14.
+- Règle : « Il faut pas que tu refasses tout le plan du début. Ne corrige pas sans moi ce qui changerait beaucoup les choses. » Petits correctifs seul ; changements notables du début avec son accord.
