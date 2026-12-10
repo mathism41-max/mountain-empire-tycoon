@@ -77,6 +77,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
@@ -90,6 +92,7 @@ local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
+local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
@@ -431,6 +434,8 @@ local OWNERS: { [string]: string } = {
 	PublicJoin = "Solo",
 	SignatureUse = "Signature", -- arbre v2 : cloche du car d'Émile, levier de l'Heure de pointe
 	ChaletStyle = "Station", -- DEC-092 : onglet Styles de Ma station (UI/ChaletStylesView)
+	QuestCollect = "Quest", -- 2026-12-10 : refus lisible (« Full » : réserve de coffres pleine)
+	ChestOddsRequest = "Odds", -- 2026-12-10 : refus « Unavailable » (coffres éteints) dans la fenêtre « Détails »
 }
 
 local function onResult(result: any)
@@ -464,6 +469,11 @@ local function onResult(result: any)
 		SoloUi.OnResult(result)
 	elseif owner == "Signature" then
 		SignatureUi.OnResult(result)
+	elseif owner == "Quest" and result.ok == false then
+		Feedback.Play("Refuse")
+		RefonteHud.Refuse(Strings.QuestCollectError(result.error))
+	elseif owner == "Odds" and result.ok == false and result.error == "Unavailable" then
+		ChestOddsView.ServerOff()
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -1136,6 +1146,19 @@ function Refonte.Init(dependencies: Deps)
 	end)
 
 	Components.connect(deps.results, onResult)
+	-- Quêtes récupérées automatiquement (Notice « QuestsCollected ») : coffres perdus faute de place (`chestsLost`).
+	local okNotice, noticeErr = pcall(Net.OnClientEvent, Network.Names.Notice, function(payload: unknown)
+		local notice = if typeof(payload) == "table" then payload :: any else nil
+		if notice and notice.kind == "QuestsCollected" then
+			local lost = Strings.QuestChestsLost(notice.chestsLost)
+			if lost then
+				RefonteHud.Info(lost, "QuestsChestsLost", Notices.Priority.Progress, 30, "Error")
+			end
+		end
+	end)
+	if not okNotice then
+		warn(`[Refonte] Remote Notice non suivie (coffres de quête perdus) : {noticeErr}`)
+	end
 	Components.connect(deps.progress, onProgress)
 	Components.connect(deps.guided, "Opened", function()
 		RefonteHud.SetDot("Build", 0)

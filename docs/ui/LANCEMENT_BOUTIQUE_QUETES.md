@@ -48,3 +48,8 @@ D.Celebration()   D.Quests()   D.QuestsDone()   D.QuestsEmpty()   D.HideAll()
 3. `DailyQuestsView.Show(model, { onClaim, onClose, onOpenStory })` ; `onOpenStory` = `StoryJournal.Open()`.
 4. Ajouter `"LaunchShopUi.spec"` à `EXPECTED_SPECS` de `tests/unit/RunAll.luau`.
 5. Portée du ×2 tranchée (COFFRES_V7 §22, 2026-12-10) : pass « Tes clients paient ×2, pour toujours » + « Primes, cadeaux, hors ligne aussi » ; pack « Clients ×2 pendant 30 min de jeu ». Pass VIP : titre doré et tag « VIP » seulement au lancement (DEC-121, belvédère en mise à jour 1).
+
+## Ajout du 2026-12-10 (ui-ux)
+- Refus `QuestCollect` « Full » (réserve de coffres pleine, 99) : message de refus « Ta réserve de coffres est pleine : ouvre-en quelques-uns ! » (`Strings.QuestCollectError`, routé par `UI/Refonte` ; autres refus : `Strings.RefonteError`).
+- Notice `QuestsCollected` avec `chestsLost` > 0 : information (famille Erreur) « N coffres perdus : réserve pleine » / « 1 coffre perdu : réserve pleine » (`Strings.QuestChestsLost`, écoute de la Remote Notice dans `UI/Refonte`).
+- Anglais dans `Strings.QuestNotes.English`. Statut : **généré**.

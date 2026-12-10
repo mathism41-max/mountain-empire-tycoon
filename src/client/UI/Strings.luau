@@ -4557,6 +4557,8 @@ Strings.Odds = deepFreeze({
 	Title = "Contenu et chances",
 	Loading = "Chargement des chances…",
 	Unavailable = "Chances indisponibles pour l'instant. Réessaie dans un moment.",
+	-- 2026-12-10 : refus « Unavailable » de ChestOddsRequest (coffres éteints côté serveur). Ton neutre, sans « ! ».
+	Off = "Les coffres arrivent bientôt.",
 	-- QA m-8 : aucune réponse du serveur après ChestOddsRules.LoadTimeout secondes.
 	Timeout = "Chances indisponibles pour le moment.",
 	TimeoutFallback = "Chances indisponibles pour le moment : voici les chances par rareté.",
@@ -4591,6 +4593,7 @@ Strings.Odds = deepFreeze({
 		Title = "Contents and odds",
 		Loading = "Loading odds…",
 		Unavailable = "Odds unavailable right now. Try again in a moment.",
+		Off = "Chests are coming soon.",
 		Timeout = "Odds unavailable for now.",
 		TimeoutFallback = "Odds unavailable for now: here are the odds by rarity.",
 		GroupTitle = "{rarity} · {pct}",
@@ -5530,6 +5533,44 @@ Strings.News = deepFreeze({
 		SettingsAction = "Open",
 	},
 })
+
+-- Quêtes : refus et récupération automatique (2026-12-10, demande du Studio Director ; affichés par UI/Refonte).
+-- Refus « Full » de QuestCollect : réserve de coffres pleine (99) ; Notice « QuestsCollected » : `chestsLost` > 0.
+Strings.QuestNotes = deepFreeze({
+	Errors = {
+		Full = "Ta réserve de coffres est pleine : ouvre-en quelques-uns !",
+	},
+	ChestsLostOne = "1 coffre perdu : réserve pleine",
+	ChestsLost = "{n} coffres perdus : réserve pleine",
+	English = {
+		Errors = {
+			Full = "Your chest stock is full: open a few!",
+		},
+		ChestsLostOne = "1 chest lost: stock full",
+		ChestsLost = "{n} chests lost: stock full",
+	},
+})
+
+-- Refus de QuestCollect : texte propre (« Full »), sinon Strings.RefonteError.
+function Strings.QuestCollectError(code: string?): string
+	local own = if code then (Strings.QuestNotes.Errors :: any)[code] else nil
+	if typeof(own) == "string" then
+		return own
+	end
+	return Strings.RefonteError(code)
+end
+
+-- « N coffre(s) perdu(s) : réserve pleine » ; nil si rien n'a été perdu (valeur absente, nulle ou absurde).
+function Strings.QuestChestsLost(count: any): string?
+	if typeof(count) ~= "number" or count ~= count or count < 1 or count == math.huge then
+		return nil
+	end
+	local n = math.floor(count)
+	if n == 1 then
+		return Strings.QuestNotes.ChestsLostOne
+	end
+	return Strings.Fill(Strings.QuestNotes.ChestsLost, { n = n })
+end
 
 -- Invite au sol quand le solde ne suffit pas (UI/RefonteHud.SetPrompt `note`, appelée par UI/Refonte) : le prix reste
 -- affiché, cette ligne dit ce qui manque (Play du 2026-12-10 : « Acheter 20 € » avec 4 € en poche).
