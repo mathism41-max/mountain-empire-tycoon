@@ -2569,6 +2569,10 @@ Strings.Refonte = table.freeze({
 		BoostCap = "Impossible de prolonger ce boost pour l'instant.",
 		-- Refus « Cap » de l'ouverture : l'argent du cadeau dépasserait le plafond de la caisse.
 		GiftCap = "Ta caisse est pleine : dépense un peu avant d'ouvrir le cadeau.",
+		-- DEC-119 / DEC-120 : coffre de glace du prochain cadeau (attribut DailyIce ; UI/ChestLaunchRules.IceGift).
+		IceChest = "Coffre de glace",
+		IceKey = "Clé de glace",
+		IceDetails = "Détails", -- chances du coffre de glace (UI/ChestOddsView) : un MOT, jamais un (i)
 	}),
 	-- Carte de retour (lot V1-1, DEC-066 ; UI/OfflineCard). Le montant et la durée viennent du serveur.
 	Offline = table.freeze({
@@ -4510,11 +4514,36 @@ Strings.Chest = deepFreeze({
 	OddsLine = "{rarity} : {pct}",
 	FrostOdds = "Givré : {pct}",
 	DiamondOdds = "Diamant givré : {pct} des Légendaires ou mieux",
-	SecretOdds = "En plus de l'objet : objet secret, 1 sur {n}", -- CHANCES_PAR_OBJET §6.4 (hors des 100 %)
+	-- CHANCES_PAR_OBJET §6.4 (hors des 100 %) ; QA m-4 (2026-12-10) : le pourcentage en plus du « 1 sur N » (règle
+	-- Roblox des objets aléatoires payants) : « 1 sur 13 000, soit 0,0076923 % ».
+	SecretOdds = "En plus de l'objet : objet secret, 1 sur {n}, soit {pct}",
 	PickerHint = {
-		Gamepad = "◀ ▶ : nombre · Croix : ouvrir · Carré : détails · Rond : fermer",
-		KeyboardMouse = "◀ ▶ : nombre · clic : ouvrir · Retour arrière : fermer",
-		Touch = "◀ ▶ : nombre · touche un coffre pour l'ouvrir",
+		Gamepad = "◀ ▶ : nombre · Croix : ouvrir ou acheter · Carré : détails · Rond : fermer",
+		KeyboardMouse = "◀ ▶ : nombre · clic : ouvrir ou acheter · Retour arrière : fermer",
+		Touch = "◀ ▶ : nombre · touche un coffre pour l'ouvrir ou l'acheter",
+	},
+	-- DEC-123 : achat d'un coffre en € du jeu (UI/ChestLaunchRules ; menu des coffres et « Détails »). Ton neutre :
+	-- aucun point d'exclamation, aucun « plus que », aucun compte à rebours.
+	Buy = {
+		Label = "Acheter · {price}", -- « Acheter · 12 345 € »
+		Pending = "Achat en cours…",
+		Missing = "Il te manque {amount}",
+		NoAnswer = "Pas de réponse du serveur. Réessaie dans un moment.",
+		Errors = {
+			Funds = "Pas assez d'argent pour ce coffre.",
+			Locked = "Ce coffre n'est pas encore en vente.",
+			Unavailable = "Achat impossible pour le moment.",
+			Invalid = "Achat impossible pour le moment.",
+			NotLoaded = "Ta station se charge encore. Réessaie dans un instant.",
+			Cap = "Ta réserve d'éclats est pleine : utilise-les à l'atelier avant d'acheter.",
+			Busy = "Un achat est déjà en cours.",
+		},
+	},
+	-- DEC-119 / DEC-120 : titre du coffre de glace sur la scène d'ouverture (ChestResult.ice = plancher).
+	Ice = {
+		Epic = "Coffre de glace · Épique ou mieux",
+		Legendary = "Clé de glace · Légendaire ou mieux",
+		Other = "Coffre de glace",
 	},
 })
 
@@ -4528,6 +4557,9 @@ Strings.Odds = deepFreeze({
 	Title = "Contenu et chances",
 	Loading = "Chargement des chances…",
 	Unavailable = "Chances indisponibles pour l'instant. Réessaie dans un moment.",
+	-- QA m-8 : aucune réponse du serveur après ChestOddsRules.LoadTimeout secondes.
+	Timeout = "Chances indisponibles pour le moment.",
+	TimeoutFallback = "Chances indisponibles pour le moment : voici les chances par rareté.",
 	GroupTitle = "{rarity} · {pct}",
 	SharedPct = "Chance de chaque objet ci-dessous : {pct}",
 	ItemOne = "1 objet",
@@ -4559,6 +4591,8 @@ Strings.Odds = deepFreeze({
 		Title = "Contents and odds",
 		Loading = "Loading odds…",
 		Unavailable = "Odds unavailable right now. Try again in a moment.",
+		Timeout = "Odds unavailable for now.",
+		TimeoutFallback = "Odds unavailable for now: here are the odds by rarity.",
 		GroupTitle = "{rarity} · {pct}",
 		SharedPct = "Chance of each item below: {pct}",
 		ItemOne = "1 item",
@@ -5132,6 +5166,9 @@ Strings.MenusV2 = deepFreeze({
 -- PORTÉE DU ×2 À CONFIRMER par l'économie et le Lead (la ligne dit « argent gagné » sans préciser les sources).
 Strings.RobuxShop = deepFreeze({
 	Title = "Boutique",
+	-- DEC-121 (QA B-1) : titre doré au-dessus des joueurs VIP (BillboardGui du Lead dans src/client/Controllers,
+	-- couleur Monetization.Vip.ChatTagColor). Court, lisible de loin.
+	VipTitle = "VIP",
 	Price = "{n} Robux",
 	Buy = "Acheter",
 	Pending = "Patiente…",
@@ -5169,6 +5206,7 @@ Strings.RobuxShop = deepFreeze({
 	},
 	English = {
 		Title = "Shop",
+		VipTitle = "VIP",
 		Price = "{n} Robux",
 		Buy = "Buy",
 		Pending = "Please wait…",

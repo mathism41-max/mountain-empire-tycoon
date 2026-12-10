@@ -21,7 +21,7 @@
 --   ChestOpening.SetPool(pool)                       -- images des cartes de remplissage des bandes (UI/ChestStrips)
 --   ChestOpening.BlockReason(ignoreWindows?): string? -- "Race" | "Cinematic" | "Build" | "Groomer" | "Window" | ...
 --   ChestOpening.BlockText(reason): string
---   ChestOpening.Play(batch, callbacks?)             -- batch : { kind, results = { Result }, pityCounters? }
+--   ChestOpening.Play(batch, callbacks?)             -- batch : { kind, results = { Result }, pityCounters?, ice? }
 --   ChestOpening.PityLine(kind, counters?): string?  -- « Divin garanti dans 12 coffres » (compteur de garantie)
 --   ChestOpening.IsOpen(): boolean
 
@@ -38,6 +38,7 @@ local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyS
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local ChestStrips = require(script.Parent:WaitForChild("ChestStrips"))
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -60,6 +61,10 @@ export type Batch = {
 	kind: string?, -- Types/Chest.ChestKind : modèle, chances des bandes, garantie
 	results: { Result }, -- résultats DÉJÀ tirés par le serveur, dans l'ordre des coffres
 	pityCounters: { number }?, -- compteurs de garantie de ce genre AVANT l'ouverture (ligne sur le coffre)
+	-- DEC-119 / DEC-120 : coffre de glace du cadeau du jour (ChestResult.ice = plancher "Epic" | "Legendary") : coffre
+	-- de glace (modèle MET_Assets.Chests.Ice, sinon provisoire en glace), titre « Coffre de glace · Épique ou mieux » à
+	-- la place de la garantie (il n'en a pas), éclats de givre (sauf « Réduire les mouvements » ou effets coupés).
+	ice: string?,
 }
 
 export type Deps = {
@@ -107,6 +112,10 @@ local KIND_WOOD: { [string]: Color3 } = {
 	Summit = Color3.fromHex("5E3A22"),
 	Glow = Color3.fromHex("2E2A4A"),
 }
+-- Coffre de glace provisoire : bloc de glace bleutée, ferrures argent givré (en attendant MET_Assets.Chests.Ice).
+local ICE_BODY = Color3.fromHex("BFE3F5")
+local ICE_BANDS = Color3.fromHex("E8F4FA")
+local ICE_TEMPLATE = "Ice"
 
 local ChestOpening = {}
 
@@ -218,12 +227,13 @@ local function localPart(name: string, size: Vector3, color: Color3, material: E
 end
 
 -- Coffre provisoire (en attendant le modèle de l'Art) : caisse de bois, bandes de laiton, fente lumineuse, couvercle.
-local function placeholder(kind: string?): Model
+local function placeholder(kind: string?, ice: boolean?): Model
 	local model = Instance.new("Model")
 	model.Name = "MET_ChestPlaceholder"
-	local wood = KIND_WOOD[kind or ""] or KIND_WOOD.Pine
-	local brass = K.Brass
-	local base = localPart("Base", Vector3.new(3.4, 1.8, 2.4), wood, Enum.Material.Wood, model)
+	local wood = if ice then ICE_BODY else KIND_WOOD[kind or ""] or KIND_WOOD.Pine
+	local brass = if ice then ICE_BANDS else K.Brass
+	local material = if ice then Enum.Material.Ice else Enum.Material.Wood
+	local base = localPart("Base", Vector3.new(3.4, 1.8, 2.4), wood, material, model)
 	base.CFrame = CFrame.new(0, 0.9, 0)
 	for _, x in { -1.2, 1.2 } do
 		localPart("Band", Vector3.new(0.25, 1.85, 2.45), brass, Enum.Material.Metal, model).CFrame =
@@ -231,7 +241,7 @@ local function placeholder(kind: string?): Model
 	end
 	local glow = localPart("Glow", Vector3.new(3.2, 0.12, 2.2), Color3.new(1, 1, 1), Enum.Material.Neon, model)
 	glow.CFrame = CFrame.new(0, 1.84, 0)
-	local lid = localPart("Lid", Vector3.new(3.4, 0.7, 2.4), wood, Enum.Material.Wood, model)
+	local lid = localPart("Lid", Vector3.new(3.4, 0.7, 2.4), wood, material, model)
 	lid.CFrame = CFrame.new(0, 2.25, 0)
 	local hinge = Instance.new("Attachment")
 	hinge.Name = "Hinge"
@@ -313,7 +323,30 @@ local function pityBillboard(base: BasePart, text: string?, count: number): Bill
 	return gui
 end
 
-local function spawnChest(kind: string?, count: number, pityText: string?): Scene?
+-- Éclats de givre autour du coffre de glace (DEC-103 : monde vivant ; budget : 6 particules/s, 1,6 s de vie, locales).
+-- Jamais avec « Réduire les mouvements » ni les effets visuels coupés.
+local function frostSparkles(base: BasePart)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "MET_IceSparkles"
+	emitter.Color = ColorSequence.new(Color3.fromHex("DFF4FF"), Color3.fromHex("9FD6F2"))
+	emitter.LightEmission = 0.6
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new(0.15, 1)
+	emitter.Lifetime = NumberRange.new(1.2, 1.6)
+	emitter.Rate = 6
+	emitter.Speed = NumberRange.new(0.4, 1)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, 0.6, 0)
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	emitter.Parent = base
+end
+
+local function spawnChest(kind: string?, count: number, pityText: string?, ice: boolean?, sparkle: boolean?): Scene?
 	local p = player()
 	local character = if p then p.Character else nil
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -325,8 +358,10 @@ local function spawnChest(kind: string?, count: number, pityText: string?): Scen
 	local spot = groundBelow(root.Position + look * DISTANCE, { character })
 	-- Face avant (-Z du modèle, LookVector) tournée vers le joueur.
 	local baseCF = CFrame.lookAt(spot, spot - look)
-	local source = template(kind)
-	local model = if source then source:Clone() else placeholder(kind)
+	-- Coffre de glace : modèle « Ice » de l'Art s'il existe, sinon le provisoire en glace (jamais le coffre de l'aurore,
+	-- dont le genre est envoyé par le serveur pour les chances des bandes).
+	local source = template(if ice then ICE_TEMPLATE else kind)
+	local model = if source then source:Clone() else placeholder(kind, ice)
 	model.Name = "MET_OpeningChest"
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
@@ -371,6 +406,9 @@ local function spawnChest(kind: string?, count: number, pityText: string?): Scen
 		created.Shadows = false
 		created.Parent = glows[1]
 		light = created
+	end
+	if ice and sparkle then
+		frostSparkles(primary)
 	end
 	model.Parent = Workspace
 	local built: Scene = {
@@ -668,11 +706,19 @@ local function start(entry: Entry)
 	local o = options()
 	local results = entry.batch.results
 	local final = if #results == 1 then results[1].rarity else ChestOpeningRules.BestRarity(results :: any)
+	-- Coffre de glace (DEC-119 / DEC-120) : son titre remplace la ligne de garantie (il n'en a pas).
+	local iceTitle = ChestLaunchRules.IceTitle(entry.batch.ice, C.Ice)
 	if o.fast == true then
+		local toast = deps.toast
+		if iceTitle and toast then
+			pcall(toast, iceTitle)
+		end
 		handoff(entry, o)
 		return
 	end
-	local s = spawnChest(entry.batch.kind, #results, ChestOpening.PityLine(entry.batch.kind, entry.batch.pityCounters))
+	local plate = if iceTitle then iceTitle else ChestOpening.PityLine(entry.batch.kind, entry.batch.pityCounters)
+	local sparkle = iceTitle ~= nil and o.reducedMotion ~= true and (o.visualEffects or "Full") ~= "Off"
+	local s = spawnChest(entry.batch.kind, #results, plate, iceTitle ~= nil, sparkle)
 	if s == nil then
 		handoff(entry, o)
 		return
@@ -873,7 +919,12 @@ function ChestOpening.Play(batch: Batch, callbacks: Callbacks?)
 		local onPlace, onEquip, onBag = cb.onPlace, cb.onEquip, cb.onBag
 		local last = from + max > #results
 		table.insert(queue, {
-			batch = { kind = batch.kind, results = chunk, pityCounters = if from == 1 then batch.pityCounters else nil },
+			batch = {
+				kind = batch.kind,
+				results = chunk,
+				pityCounters = if from == 1 then batch.pityCounters else nil,
+				ice = if typeof(batch.ice) == "string" and batch.ice ~= "" then batch.ice else nil,
+			},
 			callbacks = {
 				onPlace = if onPlace
 					then function(index: number)
