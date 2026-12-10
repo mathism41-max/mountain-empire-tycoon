@@ -378,16 +378,19 @@ return function(test: TestKit.TestFn)
 		Equal(KidPassRules.InValley(Vector2.new(0 / 0, 0), min, max, ValleyTemplate.Village.AreaMin.Y), false)
 	end)
 
-	test("enfant : contexte KidPass (Carré / E, Sink, entre Heritage et Inspect, inactif au départ)", function()
+	test("enfant : contexte KidPass (Carré / E, Sink, au-dessus d'Interact, inactif au départ)", function()
 		local contexts: { [string]: InputActions.ContextSpec } = {}
 		for _, context in InputActions.Contexts do
 			contexts[context.name] = context
 		end
-		local kid, heritage, inspect = contexts.KidPass, contexts.Heritage, contexts.Inspect
-		assert(kid and heritage and inspect, "contextes")
+		local kid, heritage, inspect, interact =
+			contexts.KidPass, contexts.Heritage, contexts.Inspect, contexts.Interact
+		assert(kid and heritage and inspect and interact, "contextes")
 		Equal(kid.enabledAtStart, false)
 		Equal(kid.sink, true)
-		True(kid.priority > heritage.priority and kid.priority < inspect.priority, "entre les deux")
+		-- Play du 2026-12-10 : un contexte Interact allumé sans invite visible prenait Carré / E (1 600 > 1 520).
+		True(kid.priority > interact.priority, "au-dessus d'Interact")
+		True(kid.priority > heritage.priority and kid.priority > inspect.priority, "au-dessus de Heritage et Inspect")
 		local keys: { [string]: boolean } = {}
 		for _, action in kid.actions do
 			Equal(action.name, "KidPassInspect")
@@ -401,5 +404,92 @@ return function(test: TestKit.TestFn)
 				True(context.priority ~= kid.priority, `priorité unique ({context.name})`)
 			end
 		end
+	end)
+
+	-- ===== Correctifs du Play du 2026-12-10 (enfant au forfait) =====
+
+	test("enfant : invite retenue seulement par une invite VISIBLE (Interact, vestige, Inspecter, skis)", function()
+		local none = { interact = false, heritage = false, inspect = false, ski = false }
+		Equal(KidPassRules.PromptBlocker(none), nil, "aucune invite à l'écran : celle de l'enfant")
+		Equal(
+			KidPassRules.PromptBlocker({ interact = true, heritage = false, inspect = false, ski = false }),
+			"Interact"
+		)
+		Equal(
+			KidPassRules.PromptBlocker({ interact = false, heritage = true, inspect = false, ski = false }),
+			"Heritage"
+		)
+		Equal(
+			KidPassRules.PromptBlocker({ interact = false, heritage = false, inspect = true, ski = false }),
+			"Inspect"
+		)
+		Equal(KidPassRules.PromptBlocker({ interact = false, heritage = false, inspect = false, ski = true }), "Ski")
+		Equal(KidPassRules.PromptBlocker({ interact = true, heritage = true, inspect = true, ski = true }), "Interact")
+	end)
+
+	test("enfant : repli de ShowPass : bras levé au-dessus de l'horizontale, vers l'avant et l'extérieur", function()
+		local down = Vector3.new(0, -1, 0)
+		local s0, e0 = KidPassRules.ArmTransforms(0)
+		True(s0:FuzzyEq(CFrame.identity, 1e-6) and e0:FuzzyEq(CFrame.identity, 1e-6), "repos : identité")
+		local shoulder, elbow = KidPassRules.ArmTransforms(1)
+		local upper = shoulder:VectorToWorldSpace(down)
+		local fore = (shoulder * elbow):VectorToWorldSpace(down)
+		True(upper.Y > 0, `bras au-dessus de l'horizontale ({upper.Y})`)
+		True(upper.Z < -0.8, "bras vers l'avant (-Z)")
+		True(fore.Y > 0.5, `avant-bras levé : main à hauteur de tête ({fore.Y})`)
+		True(fore.Z < 0, "avant-bras vers l'avant")
+		True(fore.X > 0, "main écartée vers l'extérieur (+X) : le visage reste visible")
+		local half = KidPassRules.ArmTransforms(0.5):VectorToWorldSpace(down)
+		True(half.Y < upper.Y, "mélange progressif")
+		local sNan = KidPassRules.ArmTransforms(0 / 0)
+		True(sNan:FuzzyEq(CFrame.identity, 1e-6), "NaN : repos")
+		True(KidPass.FallbackShoulder >= 90, "épaule au moins à l'horizontale")
+	end)
+
+	test("enfant : forfait tenu face à la caméra (face imprimable vers elle, texte droit, devant la main)", function()
+		local hand = Vector3.new(10, 3, 5)
+		local viewer = Vector3.new(10, 9, 20) -- caméra derrière le joueur, plus haute
+		local direction = KidPassRules.ViewerDirection(hand, viewer)
+		Near(direction.Magnitude, 1, 1e-4)
+		local tilt = math.deg(math.asin(direction.Y))
+		True(tilt > 0 and tilt <= KidPass.PassMaxTilt + 1e-3, `inclinaison bornée ({tilt})`)
+		True(direction.Z > 0.7, "vers la caméra")
+		-- Face imprimable -Z (fiche) ou +Z (finition « Back ») : les deux finissent tournées vers la caméra.
+		for _, normal in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0) } do
+			local center = Vector3.new(0, 0.32, 0)
+			local pivot = KidPassRules.HeldPivot(hand, viewer, normal, Vector3.yAxis, center)
+			local worldNormal = pivot:VectorToWorldSpace(normal)
+			True(worldNormal:Dot(direction) > 0.999, `normale {normal} vers la caméra`)
+			local worldUp = pivot:VectorToWorldSpace(Vector3.yAxis)
+			True(worldUp.Y > 0.8, "texte droit (haut de la carte vers le haut)")
+			Near(worldUp:Dot(worldNormal), 0, 1e-4, "haut perpendiculaire à la face")
+			local cardCenter = pivot:PointToWorldSpace(center)
+			local expected = hand + direction * KidPass.PassForward + Vector3.yAxis * KidPass.PassLift
+			Near((cardCenter - expected).Magnitude, 0, 1e-3, "centre de la carte devant la main")
+		end
+		-- Caméra juste au-dessus : direction à plat de repli, jamais NaN.
+		local straight = KidPassRules.ViewerDirection(hand, hand + Vector3.new(0, 5, 0))
+		True(straight == straight and math.abs(straight.Magnitude - 1) < 1e-4, "repli sans NaN")
+		local degenerate = KidPassRules.ViewerRotation(Vector3.yAxis, Vector3.yAxis, Vector3.new(0, 0, 1))
+		True(degenerate:VectorToWorldSpace(Vector3.yAxis):Dot(Vector3.new(0, 0, 1)) > 0.999, "haut parallèle : repli")
+		True(KidPass.PassScale >= 1, "forfait à la taille de la fiche (0,75 illisible à 6 studs)")
+		Equal(KidPass.PassFaceViewer, true)
+	end)
+
+	test("enfant : commande Spawn gardée après un échec (NoSpot), abandonnée après ForcedSeconds", function()
+		Equal(KidPassRules.KeepForced(nil, 10, "NoSpot"), false, "pas de demande")
+		Equal(KidPassRules.KeepForced(100, 101, nil), false, "réussie : terminée")
+		Equal(KidPassRules.KeepForced(100, 101, "NoSpot"), true, "NoSpot : on réessaie (Play : demande perdue)")
+		Equal(KidPassRules.KeepForced(100, 100 + KidPass.ForcedSeconds - 0.5, "Valley"), true)
+		Equal(KidPassRules.KeepForced(100, 100 + KidPass.ForcedSeconds, "NoSpot"), false, "délai écoulé")
+		Equal(KidPassRules.KeepForced(100, 0 / 0, "NoSpot"), false, "NaN : abandon")
+	end)
+
+	test("enfant : messages [KidPass] d'apparition (échec annoncé une fois par raison, reprise)", function()
+		Equal(KidPassRules.SpawnLog(nil, nil), nil, "réussite sans échec : rien")
+		Equal(KidPassRules.SpawnLog(nil, "NoSpot"), "Fail")
+		Equal(KidPassRules.SpawnLog("NoSpot", "NoSpot"), nil, "même raison : pas de répétition")
+		Equal(KidPassRules.SpawnLog("NoSpot", "NoTemplate"), "Fail", "nouvelle raison")
+		Equal(KidPassRules.SpawnLog("NoSpot", nil), "Resume")
 	end)
 end

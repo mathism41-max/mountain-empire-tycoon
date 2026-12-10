@@ -1,5 +1,5 @@
 --!strict
--- KidPassRules : règles PURES de l'enfant au forfait (cadence rare, conditions d'exclusion, point d'apparition, approche jusqu'à 4 studs, vitesses des clips, forfait dans la main, données de la vue). Propriétaire : lead-luau-developer.
+-- KidPassRules : règles PURES de l'enfant au forfait (cadence rare, conditions d'exclusion, point d'apparition, approche jusqu'à 4 studs, vitesses des clips, forfait dans la main et tenu face à la caméra, bras du repli, invite seule à l'écran, commande Spawn, données de la vue). Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2, CFrame), testé par tests/unit/LivingWorld2.spec.
 -- Valeurs : Config/KidPass. Appliqué par Controllers/KidPassController (client seulement). Contrat : Types/KidPass.
 
@@ -171,6 +171,113 @@ function KidPassRules.PickName(names: { string }, r: number): string
 	end
 	local index = math.clamp(math.floor(math.clamp(finite(r, 0), 0, 0.999999) * #names) + 1, 1, #names)
 	return names[index]
+end
+
+-- ===== Correctifs du Play du 2026-12-10 =====
+
+-- Ce que le contrôleur lit pour décider si SON invite peut être montrée (une seule invite à l'écran).
+export type PromptOthers = {
+	interact: boolean, -- UI/WorldPrompt montre l'invite d'Interact (plaque, guichet…)
+	heritage: boolean, -- UI/WorldPrompt montre l'invite d'un vestige
+	inspect: boolean, -- invite « Inspecter » de StartKitController (sa propre bulle)
+	ski: boolean, -- invite des skis plantés (SkiController, sa propre bulle)
+}
+
+-- Invite VISIBLE qui empêche celle de l'enfant ; nil : son invite peut être montrée. Un contexte d'entrée allumé sans
+-- invite à l'écran ne bloque plus (cause du Play : contexte Interact allumé, aucune invite, rien sur Carré / E).
+function KidPassRules.PromptBlocker(others: PromptOthers): string?
+	if others.interact then
+		return "Interact"
+	elseif others.heritage then
+		return "Heritage"
+	elseif others.inspect then
+		return "Inspect"
+	elseif others.ski then
+		return "Ski"
+	end
+	return nil
+end
+
+-- Repli de ShowPass (sans animation publiée) : Transform de l'épaule et du coude droits pour un mélange `blend` (0..1).
+-- Roulis autour de Z d'abord (> 0 : le bras s'écarte vers l'extérieur, +X), puis tangage autour de X (> 0 : il monte
+-- vers l'avant, -Z).
+function KidPassRules.ArmTransforms(blend: number, config: KidPass.KidPassConfig?): (CFrame, CFrame)
+	local c = config or KidPass
+	local b = math.clamp(finite(blend, 0), 0, 1)
+	local shoulder = CFrame.Angles(math.rad(c.FallbackShoulder * b), 0, 0)
+		* CFrame.Angles(0, 0, math.rad(c.FallbackRoll * b))
+	local elbow = CFrame.Angles(math.rad(c.FallbackElbow * b), 0, 0)
+	return shoulder, elbow
+end
+
+-- Direction de la carte vers la caméra : à plat, puis relevée (ou baissée) d'au plus PassMaxTilt degrés.
+function KidPassRules.ViewerDirection(from: Vector3, viewer: Vector3, config: KidPass.KidPassConfig?): Vector3
+	local c = config or KidPass
+	local offset = viewer - from
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	if flat.Magnitude < 1e-3 or flat.Magnitude ~= flat.Magnitude then
+		return Vector3.new(0, 0, -1)
+	end
+	local maxTilt = math.rad(math.max(0, c.PassMaxTilt))
+	local tilt = math.clamp(math.atan2(offset.Y, flat.Magnitude), -maxTilt, maxTilt)
+	local unit = flat.Unit
+	return (unit * math.cos(tilt) + Vector3.yAxis * math.sin(tilt)).Unit
+end
+
+-- Rotation qui tourne la normale `normalLocal` (face imprimable, repère du pivot du forfait) vers `direction`, et son
+-- haut `upLocal` vers le haut du monde (carte droite, lisible).
+function KidPassRules.ViewerRotation(normalLocal: Vector3, upLocal: Vector3, direction: Vector3): CFrame
+	local n = if normalLocal.Magnitude > 1e-4 then normalLocal.Unit else Vector3.new(0, 0, -1)
+	local u = upLocal - n * upLocal:Dot(n)
+	if u.Magnitude < 1e-4 then
+		u = if math.abs(n.Y) < 0.9 then Vector3.yAxis - n * n.Y else Vector3.zAxis - n * n.Z
+	end
+	u = u.Unit
+	local nw = if direction.Magnitude > 1e-4 then direction.Unit else Vector3.new(0, 0, -1)
+	local uw = Vector3.yAxis - nw * nw.Y
+	if uw.Magnitude < 1e-4 then
+		uw = Vector3.zAxis
+	end
+	uw = uw.Unit
+	local localBasis = CFrame.fromMatrix(Vector3.zero, u:Cross(n), u, n)
+	local worldBasis = CFrame.fromMatrix(Vector3.zero, uw:Cross(nw), uw, nw)
+	return worldBasis * localBasis:Inverse()
+end
+
+-- Pivot du forfait tenu face à la caméra : le centre de la carte (`centerLocal`, repère du pivot) à PassForward studs
+-- devant la main vers la caméra et PassLift au-dessus ; face imprimable vers la caméra.
+function KidPassRules.HeldPivot(
+	hand: Vector3,
+	viewer: Vector3,
+	normalLocal: Vector3,
+	upLocal: Vector3,
+	centerLocal: Vector3,
+	config: KidPass.KidPassConfig?
+): CFrame
+	local c = config or KidPass
+	local direction = KidPassRules.ViewerDirection(hand, viewer, c)
+	local rotation = KidPassRules.ViewerRotation(normalLocal, upLocal, direction)
+	local center = hand + direction * c.PassForward + Vector3.yAxis * c.PassLift
+	return CFrame.new(center - rotation:VectorToWorldSpace(centerLocal)) * rotation
+end
+
+-- Commande Studio « Spawn » : la demande reste active (un essai par seconde) tant que l'apparition échoue et que
+-- ForcedSeconds ne sont pas écoulées. Avant le Play du 2026-12-10, un seul NoSpot l'annulait.
+function KidPassRules.KeepForced(since: number?, now: number, reason: string?, config: KidPass.KidPassConfig?): boolean
+	local c = config or KidPass
+	if since == nil or reason == nil then
+		return false
+	end
+	return finite(now, math.huge) - since < c.ForcedSeconds
+end
+
+-- Message de diagnostic d'une apparition : « Fail » (nouvelle raison d'échec), « Resume » (apparition réussie après
+-- un échec), nil (rien de neuf : pas de message répété).
+function KidPassRules.SpawnLog(previous: string?, reason: string?): ("Fail" | "Resume")?
+	if reason ~= nil then
+		return if reason ~= previous then "Fail" else nil
+	end
+	return if previous ~= nil then "Resume" else nil
 end
 
 -- Données de la vue (contrat Types/KidPass) ; date bornée, nom vide remplacé.

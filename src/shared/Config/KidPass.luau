@@ -21,6 +21,14 @@ export type KidPassConfig = {
 	Look: KidLook, -- apparence « KidPass » de la fiche §3.1 (veste orange vif, pantalon bleu nuit), peinte sur la copie
 	PassModel: string, -- ReplicatedStorage.MET_Assets.Characters.<PassModel>
 	PassFolder: string,
+	-- Correctifs du Play du 2026-12-10 (forfait peu visible) : taille et tenue du forfait pendant la scène « Montre ».
+	PassScale: number, -- ScaleTo du forfait (1 = taille de la fiche : carte 0,98 × 0,64 ; 0,75 la rendait illisible à 6 studs)
+	PassFaceViewer: boolean, -- pendant « Montre » : face imprimable (PassGui) tournée vers la caméra du joueur
+	PassForward: number, -- studs : centre de la carte devant la main, vers la caméra (la main ne la cache pas)
+	PassLift: number, -- studs : centre de la carte au-dessus de la main
+	PassMaxTilt: number, -- degrés : inclinaison verticale maximale de la carte vers la caméra
+	PassBlendSeconds: number, -- passage de la tenue de course à la tenue « Montre » (et retour)
+	ForcedSeconds: number, -- commande Studio « Spawn » : nouvel essai chaque seconde pendant ce temps (NoSpot, Valley…)
 	RigScale: number, -- échelle du gabarit (forfait : ScaleTo(RigScale), HandOffset × RigScale)
 	LegScale: number, -- jambes du gabarit réduit (fiche : 0,675) : vitesses des clips
 	LocalFolderName: string,
@@ -63,6 +71,7 @@ export type KidPassConfig = {
 	-- Repli de ShowPass sans animation (degrés, tangage autour de X : > 0 = le bras monte vers l'avant)
 	FallbackShoulder: number,
 	FallbackElbow: number,
+	FallbackRoll: number, -- degrés, roulis de l'épaule (> 0 = bras vers l'extérieur : la main ne cache pas le visage)
 }
 
 local function deepFreeze<T>(value: T): T
@@ -84,6 +93,13 @@ local KidPass: KidPassConfig = deepFreeze({
 	},
 	PassModel = "MET_Prop_SkiPass_A",
 	PassFolder = "Characters",
+	PassScale = 1,
+	PassFaceViewer = true,
+	PassForward = 0.3,
+	PassLift = 0.2,
+	PassMaxTilt = 35,
+	PassBlendSeconds = 0.45,
+	ForcedSeconds = 30,
 	RigScale = 0.75,
 	LegScale = 0.675,
 	LocalFolderName = "MET_KidPass",
@@ -129,8 +145,11 @@ local KidPass: KidPassConfig = deepFreeze({
 		ShowPass = 0, -- Kid_ShowPass (2,5 s, une fois, Action ; pose tenue à 2,45 s)
 	},
 	LoadTimeoutSeconds = 8,
-	FallbackShoulder = 80,
-	FallbackElbow = 45,
+	-- Play du 2026-12-10 : le bras restait le long du corps (Transform écrit en Heartbeat, écrasé par l'Animator) ;
+	-- écrit maintenant en PreSimulation. Épaule 100° + coude 40° : bras au-dessus de l'horizontale, main à hauteur de tête.
+	FallbackShoulder = 100,
+	FallbackElbow = 40,
+	FallbackRoll = 12,
 } :: KidPassConfig)
 
 assert(KidPass.IntervalMinSeconds <= KidPass.IntervalMaxSeconds, "[Config.KidPass] intervalle")
@@ -138,6 +157,8 @@ assert(KidPass.FirstMinSeconds >= 600, "[Config.KidPass] jamais dans les 10 prem
 assert(KidPass.SpawnMinStuds <= KidPass.SpawnMaxStuds, "[Config.KidPass] distance d'apparition")
 assert(KidPass.StopStuds < KidPass.SpawnMinStuds, "[Config.KidPass] arrêt avant l'apparition")
 assert(#KidPass.Names > 0, "[Config.KidPass] prénoms")
+assert(KidPass.PassScale > 0 and KidPass.PassBlendSeconds > 0, "[Config.KidPass] forfait")
+assert(KidPass.ForcedSeconds > 0, "[Config.KidPass] commande Spawn")
 for name, id in KidPass.Clips :: { [string]: number } do
 	assert(id >= 0 and id % 1 == 0, `[Config.KidPass] clip {name} : identifiant entier >= 0`)
 end

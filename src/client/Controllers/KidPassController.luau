@@ -25,7 +25,20 @@
 -- Commande Studio (attribut `Command` de CE ModuleScript, vue Client ; ignorée hors Studio) :
 --   "Spawn" : apparition tout de suite (cadence, 10 minutes et arrêt ignorés ; les exclusions restent) ;
 --   "Leave" : il repart ; "Dump" : état imprimé.
--- Diagnostic : attributs `KidState`, `KidBlock` (raison du dernier refus), `KidNextIn` (s avant la prochaine).
+-- Diagnostic : attributs `KidState`, `KidBlock` (raison du dernier refus), `KidNextIn` (s avant la prochaine),
+-- `KidPrompt` (Wait, World, Screen, Viewed, Blocked:<invite>), `KidPassCard` (pièce et face de PassGui) ; messages
+-- `[KidPass]` quand l'apparition échoue (NoSpot, NoTemplate…) et quand elle reprend.
+--
+-- Correctifs du Play du 2026-12-10 (MET_Sandbox) :
+-- - Invite absente : elle n'était proposée que si AUCUN contexte Interact / Heritage / Inspect n'était allumé ; un
+--   contexte allumé sans invite visible suffisait à la retenir (et, à 1 520, Interact prenait Carré / E). Elle n'est
+--   plus retenue que par une invite VISIBLE (KidPassRules.PromptBlocker) et le contexte KidPass passe à 1 650.
+-- - Bras du repli le long du corps : Transform écrit en Heartbeat, écrasé par l'Animator à l'image suivante ; écrit
+--   maintenant en PreSimulation (après l'Animator, avant la physique), comme SkiFeelController.
+-- - Forfait peu visible : ScaleTo(PassScale = 1) au lieu de 0,75 ; pendant « Montre », face imprimable (PassGui)
+--   tournée vers la caméra (Weld main -> carte recalculé en PreSimulation ; repli : -Z du pivot, fiche §3.2).
+-- - Pivot de l'enveloppe à ~970 studs : PrimaryPart = racine (R15Rig).
+-- - Commande Spawn perdue après un NoSpot : la demande reste active ForcedSeconds (un essai par seconde).
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -64,6 +77,7 @@ local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildCon
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local SkiController = require(script.Parent:WaitForChild("SkiController"))
 local SnowLifeController = require(script.Parent:WaitForChild("SnowLifeController"))
 local SnowmobileController = require(script.Parent:WaitForChild("SnowmobileController"))
 local SpotlightController = require(script.Parent:WaitForChild("SpotlightController"))
@@ -80,6 +94,27 @@ local DEFAULT_HAND = CFrame.new(0, -0.02, 0) * CFrame.Angles(math.pi, 0, 0) -- f
 
 type Phase = "Idle" | "Approach" | "Show" | "Leave" | "Abort"
 
+-- Forfait tenu : la carte (pièce de PassGui) est soudée à RightHand par un Weld dont C0 est recalculé pendant
+-- « Montre » ; les autres pièces du forfait sont soudées à la carte (WeldConstraint).
+type Held = {
+	hand: BasePart,
+	weld: Weld,
+	rest: CFrame, -- main -> pivot du forfait, tenue de course (HandOffset de la fiche × RigScale)
+	toPrimary: CFrame, -- pivot -> pièce soudée (carte)
+	normal: Vector3, -- face imprimable, repère du pivot
+	up: Vector3, -- haut du texte, repère du pivot
+	center: Vector3, -- centre de la carte, repère du pivot
+	atRest: boolean,
+}
+
+type Joints = {
+	root: Motor6D?,
+	waist: Motor6D?,
+	shoulder: Motor6D?,
+	elbow: Motor6D?,
+	wrist: Motor6D?,
+}
+
 type Scene = {
 	rig: R15Rig.Rig,
 	parts: { BasePart },
@@ -93,13 +128,16 @@ type Scene = {
 	bornAt: number,
 	travelled: number,
 	alpha: number,
-	armBlend: number,
+	armBlend: number, -- repli du bras (sans ShowPass) : 0 au repos, 1 levé
+	passBlend: number, -- forfait : 0 tenue de course, 1 face à la caméra
+	held: Held?,
+	joints: Joints,
 	leaveDir: Vector3,
 	prompted: boolean,
 	viewed: boolean,
 	viewClosedAt: number?,
 	viewOpenedAt: number?,
-	held: boolean,
+	holding: boolean, -- ShowPass figé sur sa pose tenue
 }
 
 local KidPassController = {}
@@ -115,8 +153,13 @@ local sessionStart: number? = nil
 local nextAt = math.huge
 local stillSince = os.clock()
 local checkAt = 0
-local forced = false
+local forcedSince: number? = nil -- commande Studio « Spawn » en attente (os.clock de la demande)
+local lastFail: string? = nil -- dernière raison d'échec d'apparition annoncée (KidPassRules.SpawnLog)
+local lastWait: string? = nil -- dernière raison d'attente de la commande Spawn annoncée
+local spawnDetail = "" -- détail du dernier échec de spawnKid (message [KidPass])
+local lastPromptDiag = ""
 local promptShown = false
+local heldOf: { [R15Rig.Rig]: Held } = setmetatable({}, { __mode = "k" }) :: any -- forfait posé par attachPass
 local fxAttachment: Attachment? = nil
 local fxEmitter: ParticleEmitter? = nil
 local fxSound: Sound? = nil
@@ -195,7 +238,7 @@ local function context(now: number, root: BasePart?): KidPassRules.Context
 		),
 		inOwnValley = inOwnValley(root),
 		stillSeconds = now - stillSince,
-		forced = forced,
+		forced = forcedSince ~= nil,
 	}
 end
 
@@ -354,6 +397,34 @@ local function handOffset(model: Model): CFrame
 	return if typeof(value) == "CFrame" then value else DEFAULT_HAND
 end
 
+-- Face imprimable du forfait (SurfaceGui PassGui posée par la finition de l'Art sur la face « trouvée par le calcul »)
+-- dans le repère de son pivot : normale, haut du texte, centre de la carte, et la pièce de la carte. Repli sans
+-- PassGui : -Z du pivot, haut +Y, centre de la boîte (fiche §3.2).
+local function printable(pass: Model, pivot: CFrame): (Vector3, Vector3, Vector3, BasePart?)
+	local gui = pass:FindFirstChild("PassGui", true)
+	if gui and gui:IsA("SurfaceGui") then
+		local adornee = gui.Adornee
+		local part: Instance? = if adornee then adornee else gui.Parent
+		if part and part:IsA("BasePart") and part:IsDescendantOf(pass) then
+			local face = gui.Face
+			-- Haut du texte d'une SurfaceGui : +Y de la pièce sur les faces de côté ; -Z sur le dessus, +Z dessous.
+			local up = if face == Enum.NormalId.Top
+				then Vector3.new(0, 0, -1)
+				elseif face == Enum.NormalId.Bottom then Vector3.new(0, 0, 1)
+				else Vector3.yAxis
+			return pivot:VectorToObjectSpace(part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face))),
+				pivot:VectorToObjectSpace(part.CFrame:VectorToWorldSpace(up)),
+				pivot:PointToObjectSpace(part.Position),
+				part
+		end
+	end
+	local ok, box = pcall(function(): CFrame
+		return (pass:GetBoundingBox())
+	end)
+	local center = if ok then pivot:PointToObjectSpace(box.Position) else Vector3.zero
+	return Vector3.new(0, 0, -1), Vector3.yAxis, center, nil
+end
+
 local function attachPass(rig: R15Rig.Rig, data: KidPassTypes.PassData): { BasePart }
 	local template = passTemplate
 	local hand = rig.avatar:FindFirstChild("RightHand", true)
@@ -366,11 +437,11 @@ local function attachPass(rig: R15Rig.Rig, data: KidPassTypes.PassData): { BaseP
 	if not ok or pass == nil then
 		return {}
 	end
-	local offset = KidPassRules.ScaledOffset(handOffset(template), CFG.RigScale)
+	local rest = KidPassRules.ScaledOffset(handOffset(template), CFG.RigScale)
 	pcall(function()
-		pass:ScaleTo(CFG.RigScale)
+		pass:ScaleTo(CFG.PassScale)
 	end)
-	pass:PivotTo((hand :: BasePart).CFrame * offset)
+	pass:PivotTo((hand :: BasePart).CFrame * rest)
 	local parts: { BasePart } = {}
 	for _, d in pass:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -380,16 +451,50 @@ local function attachPass(rig: R15Rig.Rig, data: KidPassTypes.PassData): { BaseP
 			d.CanQuery = false
 			d.CanTouch = false
 			d.CastShadow = false
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand :: BasePart
-			weld.Part1 = d
-			weld.Parent = d
 			table.insert(parts, d)
 		elseif d:IsA("LuaSourceContainer") then
 			d:Destroy()
 		end
 	end
+	if #parts == 0 then
+		pass:Destroy()
+		return {}
+	end
+	-- Une seule soudure réglable (Weld main -> carte), les autres pièces suivent la carte.
+	local pivot = pass:GetPivot()
+	local normal, up, center, card = printable(pass, pivot)
+	local primary: BasePart = card or pass.PrimaryPart or parts[1]
+	for _, part in parts do
+		if part ~= primary then
+			local link = Instance.new("WeldConstraint")
+			link.Part0 = primary
+			link.Part1 = part
+			link.Parent = part
+		end
+	end
+	local toPrimary = pivot:ToObjectSpace(primary.CFrame)
+	local weld = Instance.new("Weld")
+	weld.Name = "KidPassGrip"
+	weld.Part0 = hand :: BasePart
+	weld.Part1 = primary
+	weld.C0 = rest * toPrimary
+	weld.C1 = CFrame.identity
+	weld.Parent = primary
+	heldOf[rig] = {
+		hand = hand :: BasePart,
+		weld = weld,
+		rest = rest,
+		toPrimary = toPrimary,
+		normal = normal,
+		up = up,
+		center = center,
+		atRest = true,
+	}
 	local gui = pass:FindFirstChild("PassGui", true)
+	setDiag(
+		"KidPassCard",
+		if card and gui and gui:IsA("SurfaceGui") then `{card.Name} {gui.Face.Name}` else "sans PassGui (-Z du pivot)"
+	)
 	if gui then
 		local texts = KidPassView.CardTexts(data)
 		local title = gui:FindFirstChild("Title", true)
@@ -418,19 +523,92 @@ local function setAlpha(s: Scene, alpha: number)
 	end
 end
 
-local function joint(s: Scene, name: string): Motor6D?
-	local found = s.rig.avatar:FindFirstChild(name, true)
-	return if found and found:IsA("Motor6D") then found else nil
+local function findJoints(rig: R15Rig.Rig): Joints
+	local byName: { [string]: Motor6D } = {}
+	for _, item in rig.joints do
+		byName[item.Name] = item
+	end
+	return {
+		root = byName.Root,
+		waist = byName.Waist,
+		shoulder = byName.RightShoulder,
+		elbow = byName.RightElbow,
+		wrist = byName.RightWrist,
+	}
 end
 
+-- Bras du repli, écrit en PreSimulation (après l'Animator) : mélange de la pose de l'animation de cette image (Idle,
+-- Run) vers la pose levée, poids `blend`. Avant le Play du 2026-12-10 : écrit en Heartbeat, donc écrasé.
 local function writeArm(s: Scene, blend: number)
-	local shoulder, elbow = joint(s, "RightShoulder"), joint(s, "RightElbow")
+	local shoulderT, elbowT = KidPassRules.ArmTransforms(1)
+	local shoulder, elbow = s.joints.shoulder, s.joints.elbow
 	if shoulder then
-		shoulder.Transform = CFrame.Angles(math.rad(CFG.FallbackShoulder * blend), 0, 0)
+		shoulder.Transform = shoulder.Transform:Lerp(shoulderT, blend)
 	end
 	if elbow then
-		elbow.Transform = CFrame.Angles(math.rad(CFG.FallbackElbow * blend), 0, 0)
+		elbow.Transform = elbow.Transform:Lerp(elbowT, blend)
 	end
+end
+
+-- Repère de Part1 d'une articulation depuis celui de Part0 (formule des Motor6D), comme Cinematic/MarcelPose.
+local function through(part0: CFrame, motor: Motor6D?): CFrame
+	if motor == nil then
+		return part0
+	end
+	return part0 * motor.C0 * motor.Transform * motor.C1:Inverse()
+end
+
+-- Main droite à CETTE image (PreSimulation : Transform finaux, physique pas encore passée) ; repli : CFrame lue.
+local function handFrame(s: Scene, hand: BasePart): CFrame
+	local j = s.joints
+	if j.root and j.waist and j.shoulder and j.elbow and j.wrist then
+		local upper = through(through(s.rig.root.CFrame, j.root), j.waist)
+		return through(through(through(upper, j.shoulder), j.elbow), j.wrist)
+	end
+	return hand.CFrame
+end
+
+local function viewerPosition(s: Scene): Vector3
+	local camera = Workspace.CurrentCamera
+	if camera then
+		return camera.CFrame.Position
+	end
+	local root = rootPart()
+	return if root then root.Position + Vector3.new(0, 1.5, 0) else s.position - s.facing * 6
+end
+
+-- Forfait : tenue de course (HandOffset de la fiche) ou, pendant « Montre », face imprimable vers la caméra
+-- (mélange passBlend, adouci). Weld.C0 écrit seulement quand il change (rien par image hors de « Montre »).
+local function posePass(s: Scene)
+	local held = s.held
+	if held == nil or held.weld.Parent == nil then
+		return
+	end
+	if s.passBlend <= 0 or not CFG.PassFaceViewer then
+		if not held.atRest then
+			held.atRest = true
+			held.weld.C0 = held.rest * held.toPrimary
+		end
+		return
+	end
+	held.atRest = false
+	local hand = handFrame(s, held.hand)
+	local rest = hand * held.rest
+	local show = KidPassRules.HeldPivot(hand.Position, viewerPosition(s), held.normal, held.up, held.center)
+	local t = s.passBlend
+	local eased = t * t * (3 - 2 * t)
+	held.weld.C0 = hand:ToObjectSpace(rest:Lerp(show, eased) * held.toPrimary)
+end
+
+local function preSimulation()
+	local s = scene
+	if s == nil then
+		return
+	end
+	if s.armBlend > 0 then
+		writeArm(s, s.armBlend)
+	end
+	posePass(s)
 end
 
 local function place(s: Scene)
@@ -471,11 +649,11 @@ local function startShow(s: Scene)
 			show:Play(CFG.ReducedFadeSeconds)
 			show.TimePosition = math.min(CFG.ShowHoldAt, show.Length - 1 / 60)
 			show:AdjustSpeed(0)
-			s.held = true
+			s.holding = true
 		else
 			show:Play(CFG.ShowFadeSeconds)
 			show:AdjustSpeed(1)
-			s.held = false
+			s.holding = false
 		end
 	else
 		R15Rig.Play(s.rig, "Idle", 1)
@@ -504,6 +682,8 @@ local function finish()
 		s.rig.holder:Destroy()
 		nextAt = KidPassRules.NextAt(s.bornAt, rng:NextNumber())
 	end
+	lastPromptDiag = ""
+	setDiag("KidPrompt", "")
 	setPhase("Idle")
 end
 
@@ -513,8 +693,7 @@ local function leave(s: Scene, root: BasePart?)
 	local away = if root then s.position - root.Position else -s.facing
 	local flat = Vector3.new(away.X, 0, away.Z)
 	s.leaveDir = if flat.Magnitude > 1e-3 then flat.Unit else -s.facing
-	-- Remet le bras du repli au repos.
-	writeArm(s, 0)
+	-- Bras du repli et forfait reviennent en douceur (stepScene : armBlend et passBlend redescendent à 0).
 	startRun(s)
 	setPhase("Leave")
 end
@@ -552,18 +731,48 @@ local function inspect()
 		WorldPrompt.Set(OWNER, nil)
 	end
 	InputController.SetContext(OWNER, true) -- 2e appui : ferme la vue
-	KidPassView.Show(s.data, onClose)
+	local ok, err = pcall(KidPassView.Show, s.data, onClose)
+	if not ok then
+		warn(`[KidPass] la vue du forfait ne s'ouvre pas : {err}`)
+		s.viewClosedAt = os.clock() -- il repart comme après une vue fermée
+		InputController.SetContext(OWNER, false)
+	end
 end
 
--- Invite proposée seulement si aucune autre invite Carré / E n'est active (une seule invite à l'écran).
+local function shows(owner: string): boolean
+	return flag(function(): boolean
+		return WorldPrompt.IsWorld(owner) or WorldPrompt.IsScreen(owner)
+	end)
+end
+
+-- Invite VISIBLE d'un autre module (une seule invite à l'écran) ; nil : celle de l'enfant peut être montrée.
+local function promptBlocker(): string?
+	return KidPassRules.PromptBlocker({
+		interact = shows("Interact"),
+		heritage = shows("Heritage"),
+		inspect = InputController.IsContextEnabled("Inspect"),
+		ski = flag(SkiController.HasPrompt),
+	})
+end
+
+local function notePrompt(value: string)
+	setDiag("KidPrompt", value)
+	if value ~= lastPromptDiag then
+		lastPromptDiag = value
+		if IS_STUDIO and value ~= "" then
+			print(`[KidPass] invite : {value}`)
+		end
+	end
+end
+
+-- Invite proposée seulement si aucune autre invite n'est À L'ÉCRAN (Play du 2026-12-10 : un contexte d'entrée
+-- allumé sans invite visible la retenait). Tant qu'elle est la seule, le contexte KidPass (1 650) prend Carré / E.
 local function syncPrompt(s: Scene)
 	if KidPassView.IsOpen() then
 		return
 	end
-	local other = InputController.IsContextEnabled("Interact")
-		or InputController.IsContextEnabled("Heritage")
-		or InputController.IsContextEnabled("Inspect")
-	local want = s.prompted and not s.viewed and not other -- forfait déjà vu : plus d'invite, il repart
+	local blocker = promptBlocker()
+	local want = s.prompted and not s.viewed and blocker == nil -- forfait déjà vu : plus d'invite, il repart
 	if want and not promptShown then
 		promptShown = true
 		local base = s.position
@@ -579,47 +788,67 @@ local function syncPrompt(s: Scene)
 	elseif not want and promptShown then
 		hidePrompt()
 	end
+	-- « Screen » : WorldPrompt veut l'invite en bas de l'écran ; Carré / E marchent, mais l'invite du bas reste à
+	-- dessiner par la vue (UI/KidPassView, ui-ux).
+	notePrompt(
+		if not s.prompted
+			then "Wait"
+			elseif s.viewed then "Viewed"
+			elseif blocker then `Blocked:{blocker}`
+			elseif WorldPrompt.IsWorld(OWNER) then "World"
+			else "Screen"
+	)
 end
 
 -- Point d'apparition visible, sur un sol praticable, ligne dégagée jusqu'au joueur.
-local function findSpawn(root: BasePart): (Vector3?, Vector3?)
+-- Renvoie aussi, en cas d'échec, le détail des essais (sol absent ou eau, pente, vue bouchée) pour le message.
+local function findSpawn(root: BasePart): (Vector3?, Vector3?, string)
 	local camera = Workspace.CurrentCamera
 	local look = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
 	local look2 = Vector2.new(look.X, look.Z)
 	local player2 = Vector2.new(root.Position.X, root.Position.Z)
 	refreshFilter()
+	local noGround, steep, hidden = 0, 0, 0
 	for try = 1, CFG.SpawnTries do
 		local angle = KidPassRules.SpawnAngle(try, rng:NextNumber())
 		local distance = CFG.SpawnMinStuds + rng:NextNumber() * (CFG.SpawnMaxStuds - CFG.SpawnMinStuds)
 		local p = KidPassRules.SpawnPoint(player2, look2, angle, distance)
 		local hit = ground(Vector3.new(p.X, root.Position.Y, p.Y), 40, 80)
-		if hit and hit.Material ~= Enum.Material.Water then
+		if hit == nil or hit.Material == Enum.Material.Water then
+			noGround += 1
+		else
 			local slope = math.deg(math.acos(math.clamp(hit.Normal.Y, -1, 1)))
-			if slope <= CFG.MaxSlopeDegrees then
+			if slope > CFG.MaxSlopeDegrees then
+				steep += 1
+			else
 				local from = hit.Position + Vector3.new(0, 2.5, 0)
 				local to = root.Position
 				local block = Workspace:Raycast(from, to - from, groundParams)
 				if block == nil or (block.Position - to).Magnitude < 2 then
 					local toPlayer = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
-					return hit.Position, if toPlayer.Magnitude > 1e-3 then toPlayer.Unit else Vector3.new(0, 0, -1)
+					return hit.Position, if toPlayer.Magnitude > 1e-3 then toPlayer.Unit else Vector3.new(0, 0, -1), ""
 				end
+				hidden += 1
 			end
 		end
 	end
-	return nil, nil
+	return nil, nil, `sans sol {noGround}, pente {steep}, vue bouchée {hidden} sur {CFG.SpawnTries}`
 end
 
 local function spawnKid(now: number, root: BasePart): string?
+	spawnDetail = ""
 	local parent = folder
 	if parent == nil then
 		return "NoFolder"
 	end
-	local at, facing = findSpawn(root)
+	local at, facing, detail = findSpawn(root)
 	if at == nil or facing == nil then
+		spawnDetail = detail
 		return "NoSpot"
 	end
 	local rig = R15Rig.NewNamed(CFG.Template, CFG.Look)
 	if rig == nil then
+		spawnDetail = `gabarit Named_{CFG.Template} absent ou non copiable`
 		return "NoTemplate"
 	end
 	R15Rig.RemoveSkis(rig)
@@ -643,15 +872,20 @@ local function spawnKid(now: number, root: BasePart): string?
 		travelled = 0,
 		alpha = 0,
 		armBlend = 0,
+		passBlend = 0,
+		held = nil,
+		joints = findJoints(rig),
 		leaveDir = -facing,
 		prompted = false,
 		viewed = false,
 		viewClosedAt = nil,
 		viewOpenedAt = nil,
-		held = false,
+		holding = false,
 	}
+	rig.holder.PrimaryPart = rig.root -- pivot de l'enveloppe = racine (R15Rig le pose aussi)
 	place(s)
 	attachPass(rig, data)
+	s.held = heldOf[rig]
 	for _, d in rig.holder:GetDescendants() do
 		if d:IsA("BasePart") and d ~= rig.root then
 			table.insert(s.parts, d)
@@ -671,6 +905,10 @@ end
 
 local function stepScene(s: Scene, dt: number, now: number, root: BasePart?)
 	local elapsed = now - s.phaseAt
+	if phase ~= "Show" then
+		s.armBlend = math.max(0, s.armBlend - dt * 4)
+		s.passBlend = math.max(0, s.passBlend - dt / CFG.PassBlendSeconds)
+	end
 	local ctx = context(now, root)
 	if phase ~= "Abort" and KidPassRules.AbortReason(ctx) then
 		abort(s)
@@ -717,16 +955,18 @@ local function stepScene(s: Scene, dt: number, now: number, root: BasePart?)
 		end
 		local show = s.showTrack
 		if show and show.Length > 0 then
-			if not s.held and show.TimePosition >= CFG.ShowHoldAt then
+			if not s.holding and show.TimePosition >= CFG.ShowHoldAt then
 				show.TimePosition = math.min(CFG.ShowHoldAt, show.Length - 1 / 60)
 				show:AdjustSpeed(0)
-				s.held = true
+				s.holding = true
 			end
 		else
+			-- Repli sans ShowPass : bras levé, écrit en PreSimulation (preSimulation).
 			local rate = if SnowLifeController.IsReducedMotion() then 1 / CFG.ReducedFadeSeconds else 2.5
 			s.armBlend = math.min(1, s.armBlend + dt * rate)
-			writeArm(s, s.armBlend)
 		end
+		local passRate = if SnowLifeController.IsReducedMotion() then CFG.ReducedFadeSeconds else CFG.PassBlendSeconds
+		s.passBlend = math.min(1, s.passBlend + dt / passRate)
 		if not s.prompted and elapsed >= CFG.PromptAfterSeconds then
 			s.prompted = true
 		end
@@ -799,14 +1039,39 @@ local function heartbeat(dt: number)
 	end
 	checkAt = now + CHECK_SECONDS
 	setDiag("KidNextIn", if nextAt < math.huge then math.max(0, math.floor(nextAt - now)) else -1)
-	local reason = KidPassRules.BlockReason(context(now, root))
+	local blocked = KidPassRules.BlockReason(context(now, root))
+	if blocked == nil and root == nil then
+		blocked = "NoCharacter"
+	end
+	local reason = blocked
 	if reason == nil and root then
 		reason = spawnKid(now, root)
+		-- Message seulement quand la raison d'échec change, et quand l'apparition reprend (pas de répétition).
+		local log = KidPassRules.SpawnLog(lastFail, reason)
+		if log == "Fail" then
+			print(`[KidPass] apparition impossible : {reason}{if spawnDetail ~= "" then ` ({spawnDetail})` else ""}`)
+		elseif log == "Resume" then
+			print(`[KidPass] apparition reprise (après {lastFail})`)
+		end
+		lastFail = reason
 		if reason then
 			nextAt = math.max(nextAt, now + CFG.RetrySeconds)
 		end
 	end
-	forced = forced and reason ~= nil and reason ~= "NoSpot" and reason ~= "NoTemplate"
+	-- Commande Spawn : gardée ForcedSeconds tant qu'elle échoue (un essai par seconde), annoncée à chaque raison.
+	local since = forcedSince
+	if since then
+		if reason == nil then
+			print("[KidPass] apparition demandée : l'enfant arrive")
+			forcedSince, lastWait = nil, nil
+		elseif not KidPassRules.KeepForced(since, now, reason) then
+			print(`[KidPass] apparition demandée abandonnée après {CFG.ForcedSeconds} s : {reason}`)
+			forcedSince, lastWait = nil, nil
+		elseif blocked and blocked ~= lastWait then
+			print(`[KidPass] apparition demandée en attente : {blocked}`)
+			lastWait = blocked
+		end
+	end
 	setDiag("KidBlock", reason or "")
 end
 
@@ -826,10 +1091,11 @@ local function onCommand()
 			print("[KidPass] déjà en scène")
 			return
 		end
-		forced = true
+		forcedSince = os.clock()
+		lastWait = nil
 		checkAt = 0
 		local reason = KidPassRules.BlockReason(context(os.clock(), rootPart()))
-		print(`[KidPass] apparition demandée (Studio) : {reason or "OK"}`)
+		print(`[KidPass] apparition demandée (Studio) : {reason or "OK"} ; essais pendant {CFG.ForcedSeconds} s`)
 	elseif command == "Leave" then
 		local s = scene
 		if s and (phase == "Approach" or phase == "Show") then
@@ -842,8 +1108,23 @@ local function onCommand()
 			`[KidPass] drapeau {Features.KidPass} ; phase {phase} ; session {math.floor(ctx.sessionSeconds)} s ;`
 				.. ` prochaine dans {if nextAt < math.huge then math.floor(nextAt - now) else -1} s ;`
 				.. ` refus {KidPassRules.BlockReason(ctx) or "aucun"} ; RunEager {loaded.RunEager == true} ;`
-				.. ` ShowPass {loaded.ShowPass == true} ; gabarit {R15Rig.HasNamed(CFG.Template)}`
+				.. ` ShowPass {loaded.ShowPass == true} ; gabarit {R15Rig.HasNamed(CFG.Template)} ;`
+				.. ` forfait {passTemplate ~= nil} ; demande Spawn {forcedSince ~= nil} ; dernier échec {lastFail or "aucun"}`
 		)
+		local s = scene
+		if s then
+			local held = s.held
+			local card = if held then held.weld.Part1 else nil
+			local gap = (s.rig.holder:GetPivot().Position - s.rig.root.Position).Magnitude
+			local cardText = if card then `{card.Name} {card.Size}` else "absente"
+			local prompt = script:GetAttribute("KidPrompt") or ""
+			local active = InputController.IsContextEnabled(OWNER)
+			print(
+				`[KidPass] scène : pivot à {math.floor(gap * 100) / 100} stud de la racine ; carte {cardText} ;`
+					.. ` bras {math.floor(s.armBlend * 100)} % ; forfait face caméra {math.floor(s.passBlend * 100)} % ;`
+					.. ` invite {prompt} ; contexte KidPass {active}`
+			)
+		end
 	else
 		warn(`[KidPass] commande inconnue : {tostring(command)} (Spawn, Leave, Dump)`)
 	end
@@ -879,6 +1160,16 @@ function KidPassController.Start()
 		warn("[KidPass] Action KidPassInspect absente (Config/InputActions)")
 	end
 	script:GetAttributeChangedSignal("Command"):Connect(onCommand)
+	-- Après l'Animator, avant la physique : bras du repli et forfait tenu (rien hors de la scène).
+	RunService.PreSimulation:Connect(function()
+		if scene == nil then
+			return
+		end
+		local ok, err = pcall(preSimulation)
+		if not ok then
+			warn(`[KidPass] pose : {err}`)
+		end
+	end)
 	RunService.Heartbeat:Connect(function(dt: number)
 		local ok, err = pcall(heartbeat, dt)
 		if not ok then

@@ -483,6 +483,9 @@ local function fromTemplate(template: Instance?, appearance: number, wrapperName
 	local wrapper = Instance.new("Model")
 	wrapper.Name = wrapperName
 	avatar.Parent = wrapper
+	-- Play du 2026-12-10 : sans PrimaryPart, le pivot de l'enveloppe restait là où le gabarit avait été copié
+	-- (Named_R15_Child:GetPivot() à ~970 studs, Y 539) ; il suit maintenant la racine (code qui mesure par pivot).
+	wrapper.PrimaryPart = root
 	-- Skis : hors de la hiérarchie de l'avatar, soudés aux pieds (suivent l'animation), cachés à pied.
 	local skis: { BasePart } = {}
 	local skiColor = CharacterRigs.SkiColors[(appearance - 1) % #CharacterRigs.SkiColors + 1]

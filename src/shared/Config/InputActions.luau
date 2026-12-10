@@ -549,12 +549,14 @@ local InputActions: InputActionsConfig = deepFreeze({
 		},
 		{
 			-- Monde vivant 2 (2026-12-10, Controllers/KidPassController) : « Voir son forfait » quand l'enfant le montre.
-			-- Actif SEULEMENT quand son invite est proposée (ou la petite vue du forfait ouverte) ET qu'aucune invite
-			-- d'Interact, de vestige (Heritage) ni d'inspection (Inspect) n'est active : le contrôleur ne l'allume pas
-			-- sinon. Priorité 1 520 : entre Heritage (1 500) et Inspect (1 550), Sink : Carré / E ne lancent ni le vestige
-			-- ni la dameuse. 2e appui : ferme la vue. Tactile : l'invite et la vue elles-mêmes.
+			-- Actif SEULEMENT quand son invite est la seule montrée (ou la petite vue du forfait ouverte) : aucune invite
+			-- d'Interact ni de vestige à l'écran (UI/WorldPrompt), aucune invite « Inspecter » ni de skis ; le contrôleur
+			-- ne l'allume pas sinon. Play du 2026-12-10 : à 1 520, un contexte Interact allumé SANS invite visible
+			-- prenait Carré / E (et coupait l'invite de l'enfant) ; priorité 1 650 (au-dessus d'Interact 1 600, sous le
+			-- sac 1 700) : quand l'invite de l'enfant est la seule à l'écran, c'est elle que Carré / E déclenche. Sink.
+			-- 2e appui : ferme la vue. Tactile : l'invite et la vue elles-mêmes.
 			name = "KidPass",
-			priority = 1520,
+			priority = 1650,
 			sink = true,
 			enabledAtStart = false,
 			studioOnly = false,
