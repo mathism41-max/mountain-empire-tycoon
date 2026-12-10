@@ -147,6 +147,7 @@ local tips: { BootConfig.TipDef } = {}
 local tipIndex = 0
 local tipShownAt = 0
 local tipSeconds = 4
+local tipOnScreen = false -- astuce vraiment visible (chargement montré, voile levé) : son temps de lecture compte
 local connections: { any } = {} -- RBXScriptConnection ou connexion de Utilities/Signal (Disconnect)
 local liveTweens: { Tween } = {}
 local music: Sound? = nil
@@ -1983,7 +1984,22 @@ local function update(now: number, dt: number)
 	end
 	if phase == "Loading" or phase == "Ready" or phase == "Warning" or phase == "Dark" then
 		placeSkier(progressShown)
-		if phase ~= "Dark" and phase ~= "Warning" and #tips > 0 and now - tipShownAt >= tipSeconds then
+		-- Retour PS5 du créateur (2026-12-10, astuces illisibles) : le temps de lecture d'une astuce ne compte que
+		-- quand elle est vraiment à l'écran (chargement montré ET voile de MET_LoadingVeil levé) ; plus de nouvelle
+		-- astuce après HandOff (celle qu'on lit reste jusqu'au noir).
+		local onScreen = (phase == "Loading" or phase == "Ready")
+			and (
+				deps.preview == true
+				or LoadingVeilRules.BootMayProceed(
+					player:GetAttribute(LoadingVeilRules.Attributes.State),
+					now - shownAt
+				)
+			)
+		if onScreen and not tipOnScreen then
+			tipShownAt = now -- l'astuce devient lisible maintenant
+		end
+		tipOnScreen = onScreen
+		if onScreen and not handedOff and #tips > 0 and now - tipShownAt >= tipSeconds then
 			showTip(tipIndex + 1, true)
 		end
 	end
@@ -2157,6 +2173,7 @@ function BootScreen.Show(dependencies: Deps)
 	phase = "Dark"
 	shownAt = os.clock()
 	loadingShownAt = nil
+	tipOnScreen = false
 	skipRequested, warned, warningResolved, warningTouched, pendingReduce = false, false, false, false, false
 	newsShown, playPressed, handedOff = false, false, false
 	liveShown, newsOpen = false, false
@@ -2329,6 +2346,12 @@ function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolea
 		local since = loadingShownAt
 		return skipRequested or (since ~= nil and os.clock() - since >= BootConfig.MinLoadingSeconds)
 	end, BootConfig.MinLoadingSeconds + 2)
+	-- 1 bis. Astuce lisible (retour PS5 du créateur, 2026-12-10) : celle à l'écran reste au moins TipReadSeconds,
+	-- comptées depuis qu'elle est visible. Rien de plus si elle est déjà lue ; au plus TipReadSeconds + 0,5 s ; la
+	-- Croix (ou un clic) passe toujours.
+	waitUntil(function()
+		return skipRequested or #tips == 0 or (tipOnScreen and os.clock() - tipShownAt >= BootConfig.TipReadSeconds)
+	end, BootConfig.TipReadSeconds + 0.5)
 	if phase == "Off" or phase == "Closing" then
 		return false -- relâché pendant l'attente (garde-fou)
 	end

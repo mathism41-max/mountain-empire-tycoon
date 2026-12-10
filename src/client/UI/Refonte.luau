@@ -418,6 +418,11 @@ local function syncWindows()
 		end
 		Refonte.WindowChanged:Fire(open)
 	end
+	-- Retour PS5 du créateur (2026-12-10) : le rond du curseur virtuel de la manette restait à l'écran. Aucune fenêtre
+	-- ni menu ouvert : il est éteint s'il est allumé (Components.releaseGamepadCursor, sans effet sinon).
+	if not open and Components.call(deps.menu, "IsOpen") ~= true then
+		Components.releaseGamepadCursor()
+	end
 end
 
 -- ===== Réponses du serveur =====
@@ -971,6 +976,7 @@ function Refonte.Init(dependencies: Deps)
 		end,
 		closeWindows = function()
 			DailyGift.Close()
+			ChestPicker.CloseAll() -- QA D2 (2026-12-10) : Mes coffres, Dernières ouvertures, Détails
 			StationMenu.Close()
 			MapBook.Close()
 			UpgradePanel.Close()
@@ -1160,6 +1166,7 @@ function Refonte.Init(dependencies: Deps)
 		hud = RefonteHud,
 		closeWindows = function()
 			DailyGift.Close()
+			ChestPicker.CloseAll() -- QA D2 (2026-12-10) : Mes coffres, Dernières ouvertures, Détails
 			StationMenu.Close()
 			MapBook.Close()
 			UpgradePanel.Close()
@@ -1215,6 +1222,7 @@ function Refonte.Init(dependencies: Deps)
 			dailyShown = false -- coupé par la cinématique : il réapparaît après
 		end
 		DailyGift.Close()
+		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : jamais une fenêtre des coffres sous la cinématique
 		MapBook.Close()
 		OfflineCard.Interrupt() -- revient après la cinématique
 		Onboarding.Interrupt() -- idem (jamais marqué « vu » par une interruption)
@@ -1307,9 +1315,11 @@ function Refonte.ToggleRewards()
 	elseif DailyGift.IsOpen() then
 		DailyGift.Close()
 	else
+		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : « Dernières ouvertures » ou « Détails » encore ouverts
 		StationMenu.Close()
 		MapBook.Close()
 		UpgradePanel.Close()
+		SpotPads.Close()
 		RefonteHud.PulseGift(false)
 		DailyGift.Open()
 	end
@@ -1324,8 +1334,10 @@ function Refonte.ToggleStation()
 		StationMenu.Close()
 	else
 		DailyGift.Close()
+		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : une seule fenêtre à la fois
 		MapBook.Close()
 		UpgradePanel.Close()
+		SpotPads.Close()
 		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
 		-- Juste après l'ouverture du village : ouverture sur l'onglet « Village » (« Montrer »).
 		local first = if SummitUi.TakeStationDot()
@@ -1352,8 +1364,10 @@ function Refonte.ToggleMap()
 		MapBook.Close()
 	else
 		DailyGift.Close()
+		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : une seule fenêtre à la fois
 		StationMenu.Close()
 		UpgradePanel.Close()
+		SpotPads.Close()
 		MapBook.Open()
 	end
 end

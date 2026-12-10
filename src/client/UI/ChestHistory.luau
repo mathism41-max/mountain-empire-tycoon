@@ -275,7 +275,10 @@ function ChestHistory.Open(onBack: (() -> ())?)
 	window.open(rows[1] or empty)
 end
 
+-- Fermeture demandée par un AUTRE écran (UI/Refonte : autre fenêtre, cinématique ; QA D2 du 2026-12-10) : sans retour
+-- au menu des coffres (sinon il se rouvrirait par-dessus). Rond / Retour arrière gardent le retour (onClose).
 function ChestHistory.Close()
+	back = nil
 	if built and window.isOpen() then
 		window.close()
 	end

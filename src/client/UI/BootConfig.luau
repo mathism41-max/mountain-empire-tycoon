@@ -83,6 +83,9 @@ return table.freeze({
 	DarkMaxSeconds = 1.2,
 	-- Chargement visible au moins ce temps (titre et 1re astuce lisibles), sauf si le joueur passe (Croix, clic).
 	MinLoadingSeconds = 1.6,
+	-- Astuce à l'écran lisible au moins ce temps avant la fin du chargement (retour PS5 du créateur, 2026-12-10 :
+	-- « trop rapide pour lire les astuces ») ; compté depuis qu'elle est visible (voile levé) ; la Croix passe.
+	TipReadSeconds = 3,
 	-- Bouton « Jouer » : la partie démarre toute seule après ce temps (le jeu ne bloque jamais, DEC-018).
 	PlayAutoSeconds = 20,
 	-- Garde-fou : l'écran s'efface de lui-même si personne ne l'a relâché (contrôleur en échec).
