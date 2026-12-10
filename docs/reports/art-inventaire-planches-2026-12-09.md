@@ -28,12 +28,12 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 37 | Canon à neige | faite | `MET_Equip_SnowCannon_A` (P2), canon bois `MET_Tree_SnowCannon` | — |
 | 38 | Plan et état des pistes | à faire | — | panneau-plan (carte en SurfaceGui) |
 | 52 | Vieux télésiège d'Émile (3 morceaux) | faite | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` ; lot J : `MET_Story_Pulley_Bent`, `MET_Story_Motor_Rusty` (générés, non importés) | — |
-| 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) | palier 1 blocs, palier 3 fidèle |
-| 66b, 114 | Tapis roulant 3 paliers | partielle | `MET_School_Carpet_A` (≈ palier 2) | paliers 1 et 3 |
+| 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) ; palier 1 : gares `MET_Lift_Station*_A_Look1` (49c9627), pylône `MET_Lift_Pylon_A_Look1` et perche `MET_Lift_TBarHanger_A_Look1` (2026-12-10) | palier 3 fidèle |
+| 66b, 114 | Tapis roulant 3 paliers | faite | `MET_School_Carpet_A` (≈ palier 2), `_Look1` et `_Look3` (2026-12-10, non importés) | — |
 | 67 | Télésiège 3 paliers | faite | lot H : gares, pylônes et sièges des 3 paliers `MET_KitChair_*` (générés, non importés) | contrat du greybox à ajuster par le Lead (écart des câbles 10, câble des gares à 9,7) |
 | 67b (+ v2, v3, v4), 112 | Télécabine 3 paliers | à faire | — | après l'alpha ; 112 = modèle de référence du palier 1 (DEC-077) |
 | 72 | Dameuse et motoneige 3 paliers | partielle | dameuse réaliste (décision : réaliste dès le départ) | motoneige des 3 paliers |
-| 111 | Canon à neige 3 paliers | partielle | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2) | palier 1 blocs bois |
+| 111 | Canon à neige 3 paliers | faite | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2), `MET_Equip_SnowCannon_A_Look1` (palier 1, 2026-12-10, non importé) | — |
 | 113 | Téléphérique 3 paliers | à faire | — | après l'alpha |
 | 115 | Portique de départ 3 paliers + file (DEC-078) | faite | `MET_KitSlope_StartGate_A` (+ `_Look2`, `_Look1`), bornes `MET_KitSlope_Turnstile_A*`, `QueuePost_Red`, `QueueRope_8/4` → lot D **fait** (généré, non importé) | — |
 | 133, 133_v2 | Pistes plus belles | faite | jalons, fanions, filets, panneaux ; lot D **fait** : `BannerArch_A`, `BannerPole_A`, `SlalomGate_A`, `Floodlight_A` | pont de bois sur torrent (avec la planche 82) |
@@ -44,7 +44,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | Planche | Objet | Statut | Ce qui existe | Ce qui manque |
 |---|---|---|---|---|
 | 09, chalet_01 à 04 | Location de skis | faite | `MET_Building_Rental_L1_V2` / `_V3`, `_L2_V2` | — |
-| 31, 64b, 64c, 104 | Location 3 niveaux / 3 paliers | partielle | location niv. 1 à 3 (réaliste) | **râtelier de skis des 3 paliers (104, zone détails)** → lot A ; palier 1 blocs |
+| 31, 64b, 64c, 104 | Location 3 niveaux / 3 paliers | partielle | location niv. 1 à 3 (réaliste) ; palier 1 blocs `MET_Building_Rental_L1_Look1` (2026-12-10, non importé) | **râtelier de skis des 3 paliers (104, zone détails)** → lot A |
 | 10, 68 | Restaurant d'altitude (3 paliers) | partielle | bar d'altitude `MET_AltBar_1/2`, restaurant du village | restaurant d'altitude à 3 paliers |
 | 11 | Hôtel lodge de luxe | partielle | terrasse reprise dans `MET_Hotel_3` | lodge de luxe |
 | 12, 70 | Poste de secours (3 paliers) | faite | `MET_Village_Rescue`, `_2`, `_3`, `MET_Building_PatrolHut_A` | — |
@@ -159,3 +159,4 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 - 2026-12-09 : lots F (rue du village, 19 objets) et G (mairie, 2 chalets à boutiques, 2 maisons, 7 pièces nouvelles) faits (générés, exportés, FBX relus ; rien d'importé). Fiches : `docs/reports/import-kit-street-2026-12-09.md`, `docs/reports/import-kit-town-2026-12-09.md`. ~~À retenir pour le lot K : planche 91 (3 coffres) à décliner sur les 8 raretés, dont la 8e « Aurore » (DEC-090).~~ Note périmée, remplacée par DEC-091 (voir ligne suivante). Suivant : lot H (télésiège).
 - 2026-12-09 : **correction (DEC-091)** : 7 raretés (Commun vert, Rare bleu, Épique violet, Légendaire or, Mythique rouge brillant, Divin arc-en-ciel doré, Limited noir caméléon brillant), plus de rareté « Aurore » ; « coffre de l'aurore » = nom du coffre le plus cher (id `Glow`). Lot K fait (4 coffres `Pine`, `Alpine`, `Summit`, `Glow` à ouverture animable, podium, trophées, chronomètre, barrière ; fiche `docs/reports/import-kit-reward-2026-12-09.md`) ; traitement visuel des 7 raretés proposé en Art Bible §47 ; proposition de catalogue des 54 objets de coffre et 4 Limited : `docs/reports/art-catalogue-cosmetiques-2026-12-09.md`.
 - 2026-12-09 : skis d'Émile `MET_Skis_Emile` et bâton (demande du Lead ; base `PlayerSkis`), lot J fait (`docs/reports/import-kit-story-2026-12-09.md`), premiers objets Commun du catalogue (`docs/reports/import-catalog-commun-2026-12-09.md` : 5 modèles, 3 drapeaux, 4 particules, 3 dessus de skis). Suivant : objets Rare du catalogue, puis lots L et suivants.
+- 2026-12-10 : paliers manquants de la V1 (`docs/reports/import-palier1-bois-2026-12-10.md`) : tapis roulant paliers 1 et 3, canon à neige palier 1, location palier 1 en blocs, pylône et perche du téléski palier 1 (générés, exportés, FBX relus ; rien d'importé).
