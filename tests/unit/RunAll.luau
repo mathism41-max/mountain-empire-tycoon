@@ -186,6 +186,8 @@ local EXPECTED_SPECS = {
 	"CameraShell.spec",
 	-- DEC-133 (2026-12-10 soir) : arène 3D d'ouverture des coffres (durées par rareté, roue, cercle, leurres, mouvements).
 	"ChestArena.spec",
+	-- Lot Lead 2 « monde vivant » (2026-12-10, DEC-103) : traces de pas et de skis, neige des sapins, fumée des cheminées.
+	"SnowLife.spec",
 }
 
 return function(): boolean

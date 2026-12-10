@@ -74,6 +74,13 @@
 --                  Dérogation Studio : MET_Debug « RobuxShopOn ». À allumer après : création des produits par le Studio
 --                  (accord du créateur), écran de l'ui-ux, relecture QA (argent, sauvegarde, achats), Play.
 
+-- Monde vivant (lot Lead 2, 2026-12-10, validé par le créateur pour la sortie ; DEC-103) : effets CLIENT seulement,
+-- aucune Remote, rien de sauvegardé (Config/SnowLife, Utilities/SnowLifeRules). Éteint : le contrôleur ne démarre pas.
+--   Footprints   : traces de pas et sillons de skis qui restent 20 à 30 s dans la neige (Controllers/FootprintController).
+--   TreeSnow     : neige qui tombe d'un sapin frôlé (Controllers/TreeSnowController).
+--   ChimneySmoke : fumée des cheminées du refuge, du chalet du lac et des bâtiments de la station
+--                  (Controllers/ChimneySmokeController).
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -91,6 +98,9 @@ export type FeaturesConfig = {
 	ItemsV7: boolean,
 	Evenings: boolean,
 	RobuxShop: boolean,
+	Footprints: boolean,
+	TreeSnow: boolean,
+	ChimneySmoke: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -110,6 +120,9 @@ local Features: FeaturesConfig = table.freeze({
 	ItemsV7 = false,
 	Evenings = false,
 	RobuxShop = false,
+	Footprints = true, -- 2026-12-10 : lot « monde vivant » validé par le créateur pour la sortie (Play à faire)
+	TreeSnow = true,
+	ChimneySmoke = true,
 })
 
 return Features
