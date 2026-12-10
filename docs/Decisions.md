@@ -1250,3 +1250,13 @@ Plan vu de dessus `docs/reports/plan-village-agrandi-2026-12-10.png` et note `.m
 3. **Les bords de la vallée restent en forêt.**
 4. **Même type de plan à faire pour le haut**, autour de l'emplacement du grand chalet, pour le compléter.
 Suite : économie (prix et effets des lotissements 7-10 et des hôtels), Lead (relief-4 du bas de la vallée, Config du village, régénération des 10 plans de station), Art (muret, passage à niveau, habillage des hôtels). Régénérer la carte : accordé par cette validation du plan.
+
+## DEC-129 — Haut du grand chalet validé ; ouverture des coffres entièrement dans l'interface (2026-12-10, créateur)
+Plan `docs/reports/plan-haut-grand-chalet-2026-12-10.*` :
+1. **Replat agrandi : oui** (ailes de 14 m + balcon côté B, dans la même régénération de carte que le bas du village).
+2. **Emplacement non choisi du grand chalet : jardin de glace.**
+3. **Les petits chalets d'hôtes (mazots) rapportent un revenu d'hôtes.**
+Coffres (« case opening ») :
+4. **Toute l'ouverture se fait dans l'interface** : plus de coffre posé au sol dans le monde (UI/ChestOpening à revoir).
+5. **Priorité : perfectionner l'interface d'ouverture, les effets visuels et sonores, et les images du contenu des coffres.** La carte actuelle (paquet cadeau générique, « Autocollant · Dameuse », bandeau de rareté « Commun ») est refusée : à refaire entièrement, propositions d'idées au créateur d'abord.
+6. **L'utilité des coffres sera trouvée plus tard.**
