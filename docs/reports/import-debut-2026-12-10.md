@@ -218,3 +218,17 @@ Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-develop
 - Les SurfaceAppearance ne sont pas utilisées (palier 1 sans grain, DEC-077) : la finition n'en posera aucune.
 - Tapis `MET_Building_Counter_Mat_L1` : 0,2 stud de haut seulement ; si `FinishImport` (mise à l'échelle sur la hauteur) s'écarte de plus de 2 % en X ou en Z, le recaler sur sa largeur (4 studs), comme le tapis d'embarquement du kit P1 (`import-kit-phase3-2026-12-06.md`).
 - Les clés `Block*`, `BlockIron` et `Pane` ne sont pas dans la copie Studio d'ApplyPalette : la finition les pose (table `EXTRA`) ; un avertissement « clé inconnue » d'ApplyPalette est sans conséquence.
+
+## Résultat de l'import (Studio Director, 2026-12-10, accord permanent du créateur « Oui pour animation et l'import dorénavant »)
+
+- Envois Open Cloud (type Model, un envoi par FBX), tous **Approved** :
+  - `MET_Lift_StationBottom_A_Look1` : 93819402164781
+  - `MET_Lift_StationTop_A_Look1` : 71195261208158
+  - `MET_Building_Counter_L1` : 139892360805880
+  - `MET_Building_Counter_Mat_L1` : 80217536809870
+  - `MET_Sign_Welcome_A_Look1` : 86100001704340
+- `InsertService:LoadAsset` dans `MET_ImportStaging`, puis `FinishImport` : facteurs 3,571 à 3,573, tailles après = tailles attendues (écart max 0,01 stud), MeshParts 9 / 6 / 10 / 2 / 6 comme prévu, orientation « ok ». Tapis : 4,00 × 0,20 × 3,00, pas de recalage nécessaire.
+- Finition (équivalent de `finish_debut_studio.luau`, exécuté en Édition sur les 5 modèles rangés) : 0 SurfaceAppearance (palier 1 sans grain), Colliders 3 / 3 / 3 / 0 / 3, Markers posés, couleurs `Block*`, `BlockIron`, `Pane` posées.
+- Contrôle visuel sur copies (supprimées) : façades vers −Z (vitre du guichet, planche du panneau), rien à l'envers. Capture en qualité par défaut seulement.
+- `save_place` : version **469** (TeamCreate, MET_Sandbox). `MET_ImportStaging` vide.
+- Statut : **importé dans Studio**. Pas encore branché dans le jeu (3 branchements Lead ci-dessus), donc pas « vérifié en jeu ».
