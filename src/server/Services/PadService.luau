@@ -390,7 +390,7 @@ local function publish(player: Player)
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
 	player:SetAttribute(PATTR.PadsVisible, PadRules.VisibleAttribute(visible))
 	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding))
-	player:SetAttribute(PATTR.PadsTotal, #EconomyProgression.Pads)
+	player:SetAttribute(PATTR.PadsTotal, PadRules.Total()) -- QA S1 (2026-12-10) : sans les plaques coupées
 	local index = ValleyService.GetValleyIndex(player)
 	if index == nil or not ValleyService.IsOccupiedBy(player) then
 		clearPlaques(player)
