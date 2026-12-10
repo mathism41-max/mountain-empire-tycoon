@@ -41,7 +41,7 @@ local VisitorService = require(script.Parent.VisitorService)
 local WelcomeService = require(script.Parent.WelcomeService)
 
 local CHEST_RETRY_SECONDS = 60 -- réserve pleine : nouvel essai du coffre au plus tôt dans 60 s
-local MAX_DEBUG_OFFSET = 4 * 3600
+local MAX_DEBUG_OFFSET = 1000 * 3600
 
 type State = {
 	loadedAt: number, -- os.clock() de la 1re lecture du profil dans cette session
@@ -118,6 +118,9 @@ local function launchShuttle(player: Player, data: any, state: State, played: nu
 end
 
 local function check(player: Player)
+	if player.Parent == nil then
+		return -- QA 2026-12-10 : joueur parti, ne pas recréer son état
+	end
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return
@@ -165,7 +168,7 @@ function EarlyMomentService.SetPlayOffsetForDebug(player: Player, seconds: unkno
 	if not RunService:IsStudio() or typeof(seconds) ~= "number" or seconds ~= seconds then
 		return false
 	end
-	stateOf(player).playOffset = math.clamp(math.floor(seconds), 0, MAX_DEBUG_OFFSET)
+	stateOf(player).playOffset = math.clamp(math.floor(seconds), -MAX_DEBUG_OFFSET, MAX_DEBUG_OFFSET) -- négatif : profil ancien ramené avant 60 min (Studio)
 	return true
 end
 
