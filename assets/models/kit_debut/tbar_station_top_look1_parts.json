@@ -1,0 +1,45 @@
+{
+ "name": "MET_Lift_StationTop_A_Look1",
+ "triangles": 528,
+ "parts": {
+  "MET_Lift_StationTop_A_Look1_Anchor": 8,
+  "MET_Lift_StationTop_A_Look1_BlockIron": 296,
+  "MET_Lift_StationTop_A_Look1_BlockLight": 48,
+  "MET_Lift_StationTop_A_Look1_BlockStone": 12,
+  "MET_Lift_StationTop_A_Look1_BlockTimber": 120,
+  "MET_Lift_StationTop_A_Look1_Snow": 44
+ },
+ "size_studio": [
+  9.0,
+  8.26,
+  9.0
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   8.0,
+   0.0
+  ],
+  "CableUp": [
+   -2.5,
+   8.0,
+   0.0
+  ],
+  "CableDown": [
+   2.5,
+   8.0,
+   0.0
+  ],
+  "Unload": [
+   -2.5,
+   0.8,
+   2.5
+  ]
+ },
+ "colliders": [
+  "Deck",
+  "Mast",
+  "Frame"
+ ],
+ "date": "2026-12-10"
+}

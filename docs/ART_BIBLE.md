@@ -1140,3 +1140,18 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - **Crescendo** lisible par trois indices à la fois : taille, silhouette (plat → voûte → voûte haute givrée sur pierre → voûte de glace à cimier) et matière. Règle pour un futur coffre : un cran de plus sur chacun des trois.
 - **Contrat** (`ChestOpening`) : pièces `<Modèle>_<Groupe>_<Clé>`, groupes `Base`, `Lid`, `Hinge` (ferrures fixes), `Glow` (lit et fente Neon, éteint #16171D au repos). La finition renomme les pièces (`Base`, `Lid` = Model pivoté sur la charnière, `Glow`, `HingeIron`…), pose l'Attachment `Hinge` et les repères `LidHinge`, `GlowCenter`, `BeamOrigin`, puis range le modèle sous son genre (`MET_Assets.Chests.Pine`…).
 - Ces modèles ne remplacent pas les coffres de décor du §46 (kit des récompenses).
+
+## 65. Début premium : gare du téléski, guichet niveau 1, panneau d'accueil v1 (2026-12-10)
+Retour d'un essai en partie neuve : la gare du téléski après « Relancer le téléski », le guichet niveau 1 et le panneau d'accueil v1 étaient encore les greybox du code. Script `tools/blender/model_debut_premium.py`, fiche `docs/reports/import-debut-2026-12-10.md`, planche avant / après `docs/reports/img/import-debut-planche-2026-12-10.png` ; généré, exporté et relu, **pas importé**.
+
+| Modèle | Triangles | MeshParts | Size Studio (studs) |
+|---|---|---|---|
+| `MET_Lift_StationBottom_A_Look1` (plancher de madriers, mât, poulie à rayons à 8 studs, cabane du perchman) | 976 | 9 | 12,06 × 8,27 × 12,00 |
+| `MET_Lift_StationTop_A_Look1` (poulie de retour, portique et contrepoids) | 528 | 6 | 9,00 × 8,26 × 9,00 |
+| `MET_Building_Counter_L1` (comptoir, vitre à passe-billets, appentis enneigé, lanterne) | 448 | 10 | 8,50 × 9,25 × 9,40 |
+| `MET_Building_Counter_Mat_L1` (caillebotis à la place du tapis bleu) | 108 | 2 | 4,00 × 0,20 × 3,00 |
+| `MET_Sign_Welcome_A_Look1` (deux rondins, lisses en rondin, planche vierge) | 720 | 6 | 8,90 × 8,58 × 1,40 |
+
+- Palier 1 (DEC-077) : clés `Block*` + `BlockIron` (fer lisse #2A2D33, SmoothPlastic) + `Pane` (vitre claire), neige, **une seule touche chaude par objet** (fenêtre du perchman, lanterne du guichet).
+- **Précision du §32.1** : au palier 1, un toit en pente simple (deux pans ou appentis) est permis quand la dalle plate ferait lire un « cube » (retour du créateur du 2026-12-10). Couleurs, matières lisses et absence de grain restent la règle.
+- Contrats du code repris : câble des gares à 8 studs et ±2,5 (poulie dont la gorge reçoit les câbles), socles 12 et 9, face clients du guichet à 1,25 devant le point `Counter`, Léa à +2,375, paroi +X pleine pour le calendrier du secret, planche du panneau au même endroit que la version 2.
