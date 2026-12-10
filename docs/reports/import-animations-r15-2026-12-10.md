@@ -59,3 +59,21 @@ Comme pour Run : R15 « bloc » dans MET_Sandbox, `Animator:LoadAnimation`, cont
 - Vérification en jeu de chaque clip (section 5) ; réglage de `WalkClipSpeed` et des priorités (section 3).
 - Run_R15 : pointe des pieds relevée de 11,4° (section 4), à refaire seulement si le créateur le remarque.
 - Le relevé Studio du rig R15 (`docs/reports/anim-r15-pipeline-2026-12-10.md` §3) n'est toujours pas fait : les rotations n'en dépendent pas, seule la hauteur des hanches pourrait bouger de quelques centièmes de stud.
+
+## Résultat de la publication (Studio Director, 2026-12-10 ~18h55 Paris)
+Open Cloud, POST /assets/v1/assets, type Animation, créateur userId 12118595570. Les 10 envois sont « Approved » et actifs.
+
+| Clip | Asset ID |
+|---|---|
+| Ski_R15 | 120861174343907 |
+| Queue_R15 | 129782280033901 |
+| Idle_R15 | 77464981577201 |
+| Walk_R15 | 81640905982415 |
+| Wave_R15 | 81336351163413 |
+| Sit_R15 | 96784273433210 |
+| Marcel_Point | 90148651370417 |
+| Marcel_OfferChest | 70921049691564 |
+| Marcel_Clap | 83298561386070 |
+| EmileYoung_LeanRiseLookLine | 92360780603140 |
+
+Statut : publiés ; pas encore branchés dans `CharacterRigs.Clips` ni vérifiés en jeu.
