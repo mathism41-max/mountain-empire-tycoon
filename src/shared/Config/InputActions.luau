@@ -349,7 +349,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "AdminMenu",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
+						-- 2026-12-10 : plus de touche manette (R3 ouvre la Carte, L3 réservé, DEC-071) ; en attente d'un R3 maintenu.
 						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},
@@ -951,7 +951,6 @@ local InputActions: InputActionsConfig = deepFreeze({
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonB" },
-						{ device = "Gamepad", key = "ButtonR3" },
 						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},

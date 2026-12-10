@@ -3,8 +3,8 @@
 --
 -- - Visible seulement si le serveur a posé l'attribut Player « IsAdmin » (AdminService vérifie le UserId ; le client
 --   n'envoie que des intentions, ignorées pour les autres joueurs).
--- - R3 (clic du stick droit) ou F6 : ouvre / ferme le panneau. Panneau ouvert (contexte Admin, prioritaire) :
---   Carré (1) vitesse x2, Triangle (2) nuit / jour, Rond ou R3 (F6) ferme.
+-- - F6 : ouvre / ferme le panneau (depuis le 2026-12-10, plus de touche manette : R3 ouvre la Carte). Panneau ouvert (contexte Admin, prioritaire) :
+--   Carré (1) vitesse x2, Triangle (2) nuit / jour, Rond ou F6 ferme.
 -- - DEC-104 : R1 (5) passe au filtre d'image suivant (ImageGradeController ; local, rien n'est envoyé au serveur).
 
 local Players = game:GetService("Players")
