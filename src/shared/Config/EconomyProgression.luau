@@ -496,7 +496,12 @@ local EconomyProgression: ProgressionConfig = {
 			-- remplacée par le bonnet de Steve (cosmétique, aucun effet d'argent), à ajouter par le Lead quand
 			-- Refonte.DailyDaySpec aura un champ cosmétique (ACCUEIL_10_MIN §6). Les 20 € (FirstEverDay1Cents) sont
 			-- donnés à la fin de l'accueil, ou à la 2e session.
-			{ day = 1, moneyMinutes = 3, moneyMinCents = 2000 },
+			-- Créateur, 2026-12-10 soir (CALENDRIER_CADEAUX §11, economy_daily_gifts_sim.py J1 à J9) : jour 1 = Fête ×2
+			-- pendant 5 min (300 s, durée EXACTE de ce cadeau, à brancher par le Lead : aujourd'hui une Fête offerte vaut
+			-- 1 Fête de Boosts.Party.DurationSeconds) ; les 3 min de recette du jour 1 sont retirées (la Fête vaut 5 min
+			-- de recette à qui joue) ; jour 2 inchangé. Le tout 1er jour 1 garde les 20 € de Steve (FirstEverDay1Cents,
+			-- DailyRules.MoneyFor) EN PLUS de la Fête.
+			{ day = 1, partySeconds = 300 },
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
 			{ day = 4, speedSeconds = 300 },

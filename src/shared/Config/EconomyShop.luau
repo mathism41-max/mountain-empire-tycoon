@@ -78,14 +78,16 @@ export type EconomyShopConfig = {
 	-- Coffre de glace (clé de glace, variante B, DEC-097 point 22) : Légendaire ou mieux, chances relatives de l'aurore ;
 	-- ne touche aucune pitié, sans objet secret.
 	IceChestOdds: Chest.ChestOdds,
-	-- DEC-119 (CALENDRIER_CADEAUX §10) : coffre de glace « Épique ou mieux » du 1er cadeau. Même famille que la clé :
+	-- DEC-119 (CALENDRIER_CADEAUX §10 ; 2e cadeau depuis le 2026-12-10 soir, §11) : coffre de glace « Épique ou mieux ».
+	-- Même famille que la clé :
 	-- chances du coffre de l'aurore sans les raretés sous le plancher (total 8 000) ; mêmes règles que IceChestOdds
 	-- (aucune pitié, aucun objet secret). À brancher par le Lead (ChestRules.Odds, LiveChecks) : forme ajoutée par
 	-- l'économie, valeurs seulement.
 	IceChestEpicOdds: Chest.ChestOdds,
 	-- DEC-119 : plancher du coffre de glace donné par le N-ième cadeau OUVERT (index = N), une seule fois dans la vie du
 	-- profil (jamais dans le cycle des semaines suivantes) ; il REMPLACE le coffre du cycle de ce cadeau-là (pin) :
-	-- { "Epic", "Legendary" } = 1er cadeau : IceChestEpicOdds ; 2e cadeau : clé de glace (IceChestOdds).
+	-- { [2] = "Epic", [3] = "Legendary" } (2026-12-10 soir) = 2e cadeau : IceChestEpicOdds ; 3e cadeau : clé de glace
+	-- (IceChestOdds) ; le 1er cadeau n'en donne plus (index 1 vide).
 	FirstGiftIce: { CosmeticRarity },
 	-- DEC-120 (créateur, 2026-12-10 03:04) : numéros de cadeau OUVERT qui donnent une clé de glace (IceChestOdds, Légendaire
 	-- ou mieux) EN PLUS du cadeau du cycle de ce jour-là, une seule fois dans la vie du profil. Exception assumée à la
@@ -265,7 +267,10 @@ local EconomyShop: EconomyShopConfig = {
 	IceChestOdds = table.freeze({ Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
 	-- DEC-119 (economy_daily_gifts_sim.py, contrôles I1 à I4 et W1) : 47,5 % / 32,5 % / 13,75 % / 6,25 %.
 	IceChestEpicOdds = table.freeze({ Epic = 3_800, Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
-	FirstGiftIce = table.freeze({ "Epic", "Legendary" } :: { CosmeticRarity }),
+	-- Créateur, 2026-12-10 soir (CALENDRIER_CADEAUX §11) : le 1er cadeau ne donne PLUS de coffre de glace (le coffre de
+	-- bienvenue de Marcel, Config/EarlyMoments, est le même coffre Épique+ vers 10:00 : doublon) ; Épique+ au 2e cadeau,
+	-- clé de glace (Légendaire+) au 3e. Table à trous : index 1 vide (lire FirstGiftIce[n], jamais # ni ipairs).
+	FirstGiftIce = table.freeze({ [2] = "Epic", [3] = "Legendary" } :: { CosmeticRarity }),
 	-- DEC-120 : la clé de glace du 14e cadeau est GARDÉE (CALENDRIER_CADEAUX §4, option 14 A).
 	IceKeyMilestones = table.freeze({ 14 }),
 	-- COFFRES_V7 §13 (valeurs de l'économie, reportées par le Lead le 2026-12-10).

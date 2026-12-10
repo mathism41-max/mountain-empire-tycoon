@@ -241,6 +241,11 @@ def simulate(sc, verbose=False):
     lost_before_5 = 0
     max_wait = 0
     spent = 0
+    # Option (décision du créateur du 2026-12-10 soir : cadeau du jour 1 = Fête x2 pendant 5 min) : sc["gift_party_s"]
+    # secondes de Fête x2 lancée à l'ouverture du cadeau du jour 1 (fin de l'accueil). Absent ou 0 : aucun boost compté
+    # (comportement historique ; tous les contrôles de ce script restent calculés sans Fête).
+    party_s = int(sc.get("gift_party_s", 0) or 0)
+    party_until = -1       # la Fête x2 dure tant que t < party_until
 
     def add_xp(amount):
         nonlocal xp, lvl
@@ -258,6 +263,8 @@ def simulate(sc, verbose=False):
         need = queue.pop(0)[1]
         price = PASS_CENTS + (rental_price if need else 0)
         price += round(cafe_pts / 100 * cafe_price)
+        if t < party_until:
+            price *= 2  # Fête x2 : crédit « Customer » doublé (BoostRules.SpendMultiplier)
         money += price
         earned_customers += price
         served += 1
@@ -418,6 +425,9 @@ def simulate(sc, verbose=False):
             money += GIFT_CENTS  # cadeau du jour 1 : à la fin de l'accueil (icône qui pulse, ouverte tout de suite)
             gift_given = True
             events["cadeau du jour (20 €)"] = t
+            if party_s > 0:
+                party_until = t + party_s
+                events["Fête x2 du cadeau du jour 1"] = t
         if at_counter:
             manual_acc += 1 / manual_s
             while manual_acc >= 1 and queue:

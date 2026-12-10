@@ -128,7 +128,9 @@ MYTHIC_OFFER_WD = (0, 3)
 # deviennent des coffres). Jours 1-4 et 6 : pin ; jour 5 : alpin ; jour 7 : sommet.
 GIFT_CHEST = {1: "Pine", 2: "Pine", 3: "Pine", 4: "Pine", 5: "Alpine", 6: "Pine", 7: "Glow"}  # jour 7 : aurore depuis
 # DEC-096 (avant : sommet ; avec 96 objets, le joueur qui n'achète rien n'avait que 94 % de la collection en un an, médiane de 200 parties)
-GIFT_MONEY_MIN = {1: 3, 3: 5, 6: 5, 7: 10}  # minutes de revenu (Config/EconomyProgression.Daily, inchangé)
+GIFT_MONEY_MIN = {3: 5, 6: 5, 7: 10}  # minutes de revenu (Config/EconomyProgression.Daily ; 2026-12-10 soir :
+# le jour 1 donne une Fête de 5 min au lieu de 3 min de recette, CALENDRIER_CADEAUX §11)
+GIFT_FIRST_EVER_EUR = 20.0  # Daily.FirstEverDay1Cents : le tout 1er cadeau (1re session) garde les 20 € de Steve
 
 # Album : pages par rareté et par catégorie -> coffres ou éclats, JAMAIS d'argent (pas de boucle « acheter pour gagner »)
 # Pages de rareté (6, raretés des coffres) ; la page Divine donne aussi le cadre doré (cosmétique). AUCUNE page Limited :
@@ -200,7 +202,8 @@ SHARE_CAP, SHARE_TARGET = 0.35, 0.33  # D11 et cible avec 2 points de marge (pri
 SAVE_BASE, SAVE_BUDGET = 20_100 + 400, 24_576
 SAVE_LEAD_V16 = 22_400  # pire cas estimé par le Lead au lot G1 (champs v16 au plafond du format + 96 objets)
 
-# Fêtes de la semaine (QH06, QH12) : le cadeau du jour donne une Fête les jours 2 et 6 du cycle de 7 cadeaux
+# Fêtes de la semaine (QH06, QH12) : le cadeau du jour donne une Fête EN RÉSERVE les jours 2 et 6 du cycle de 7
+# cadeaux (la Fête de 5 min du jour 1, décision du 2026-12-10 soir, démarre à l'ouverture : pas comptée en réserve)
 # (Config/EconomyProgression.Daily), soit 2 Fêtes par semaine pour un joueur qui vient chaque jour ; l'arbre en donne
 # d'autres, mais pas à tous (choix du joueur). Fêtes nécessaires (durée de base 180 s) : QH06 = son objectif (2 / 2 /
 # 3 / 3) ; QH12 = 3 Fêtes à tous les paliers (225 / 270 / 450 / 700 skieurs = 1,5 x QJ27, qui en demande 2).
@@ -563,7 +566,9 @@ def bonus_run(tl, minutes_per_day, scn="central", horizon=600.0, new=True, lucky
     while m < horizon:
         # cadeau du jour au début de la session (référence = revenu actuel)
         dnum = day % 7 + 1
-        if dnum in GIFT_MONEY_MIN:
+        if day == 0:
+            tot["gift"] += GIFT_FIRST_EVER_EUR
+        elif dnum in GIFT_MONEY_MIN:
             tot["gift"] += max(GIFT_MONEY_MIN[dnum] * inc(m, scn), 20.0 if dnum == 1 else 30.0)
         if day % 7 == 0:
             week_play, week_done = 0.0, set()
