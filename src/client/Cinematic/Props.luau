@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("BuildingModels"))
+local RigAccessories = require(Shared:WaitForChild("Utilities"):WaitForChild("RigAccessories"))
 
 local FOLDER_NAME = "MET_CinematicProps"
 
@@ -440,6 +441,8 @@ function Props.AvatarCopy(character: Model?): (Model?, number)
 		return nil, rootHeight
 	end
 	inert(copy)
+	-- Test PS5 du 2026-12-10 (écharpes qui volent) : chaque accessoire de la copie soudé au corps, sinon retiré.
+	pcall(RigAccessories.Secure, copy)
 	copy.Name = "Prop_Avatar"
 	local copyHumanoid = copy:FindFirstChildOfClass("Humanoid")
 	if copyHumanoid then

@@ -14,12 +14,18 @@
 -- (Utilities/R15Paint : couleurs de son apparence pièce par pièce, tête couleur de peau, visage par défaut).
 -- Pose figée (au loin) : pistes arrêtées PUIS articulations remises au repos (Motor6D.Transform), sinon le dernier
 -- instant d'un clip (bras levé du salut) reste affiché.
+-- Test PS5 du créateur (2026-12-10, « des écharpes qui volent en l'air ») : chaque copie passe par
+-- Utilities/RigAccessories.Secure AVANT de perdre son Humanoid : poignée de chaque accessoire soudée au corps (ou
+-- ressoudée sur son repère), sinon l'accessoire est retiré ; plus aucune poignée libre lâchée à la physique du client.
+-- Bilan dans Diagnose (accessoires gardés / ressoudés / retirés).
 --
 -- API :
 --   R15Rig.Count(): number                        -- gabarits prêts (0 : ancien système)
 --   R15Rig.Ready(): boolean                       -- réglage "R15" et au moins un gabarit
 --   R15Rig.New(appearance): Rig?                  -- copie locale (nil si le gabarit manque)
 --   R15Rig.NewNamed(key): Rig?                     -- personnage nommé d'une cinématique (Named_<clé>, 2026-12-10)
+--   R15Rig.NewNamedModel(key): Model?              -- même personnage, avatar SEUL (sans skis), pivot aux pieds :
+--                                                     scènes qui le posent par PivotTo (PoseRig, AnimationBank)
 --   R15Rig.Place(rig, ground: CFrame, onSkis)     -- pivot au sol (LookVector = face), skis montrés sur les skis
 --   R15Rig.PlaceSeated(rig, cushion: CFrame)       -- assis : racine au-dessus du coussin (R15Rules.SeatHeight)
 --   R15Rig.SetDetail(rig, detailed)               -- au loin : skis et accessoires cachés (figurant simplifié)
@@ -34,6 +40,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared:WaitForChild("Config"):WaitForChild("CharacterRigs"))
 local R15Paint = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Paint"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
+local RigAccessories = require(Shared:WaitForChild("Utilities"):WaitForChild("RigAccessories"))
 
 export type Rig = {
 	appearance: number,
@@ -62,6 +69,7 @@ export type Diagnosis = {
 	unloaded: { string }, -- clips dont la piste n'a toujours pas de durée (asset non chargé)
 	failed: { string }, -- clips dont LoadAnimation a échoué
 	clips: { string }, -- clips jouables
+	accessories: RigAccessories.Report, -- depuis le début : poignées gardées soudées, ressoudées, accessoires retirés
 }
 
 local FADE = 0.2
@@ -72,6 +80,7 @@ local animations: { [string]: Animation } = {} -- clé de clip -> Animation part
 local available: { [string]: boolean } = {}
 local failed: { [string]: boolean } = {}
 local clipsRead = false
+local accessoryTally: RigAccessories.Report = { kept = 0, rewelded = 0, dropped = 0 }
 -- Diagnostic seulement (clés faibles : un rig détruit disparaît). `any` : setmetatable perd le type de la table.
 local created: { [Rig]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -145,6 +154,15 @@ local function fromTemplate(
 		or CharacterRigs.Appearances[appearance]
 	if paint then
 		pcall(R15Paint.Apply, avatar, paint, CharacterRigs.FaceTexture)
+	end
+	-- Accessoires soudés au corps AVANT le retrait du Humanoid (plus personne ne les ressoudera ensuite).
+	local okSecure, secured = pcall(RigAccessories.Secure, avatar)
+	if okSecure then
+		accessoryTally.kept += secured.kept
+		accessoryTally.rewelded += secured.rewelded
+		accessoryTally.dropped += secured.dropped
+	else
+		warn(`[R15Rig] contrôle des accessoires impossible : {secured}`)
 	end
 	local rootFound = avatar:FindFirstChild("HumanoidRootPart")
 	if rootFound == nil or not rootFound:IsA("BasePart") then
@@ -273,6 +291,25 @@ function R15Rig.NewNamed(key: string): Rig?
 		`Named_R15_{key}`,
 		CharacterRigs.Named[key]
 	)
+end
+
+-- Personnage nommé seul (sans enveloppe ni skis), pivot aux pieds (racine.PivotOffset), face = LookVector : posé par
+-- Model:PivotTo comme les rigs de l'Art (PoseRig, AnimationBank). L'appelant le range et le détruit (Props.ClearAll).
+function R15Rig.NewNamedModel(key: string): Model?
+	local rig = R15Rig.NewNamed(key)
+	if rig == nil then
+		return nil
+	end
+	created[rig] = nil
+	for _, ski in rig.skis do
+		ski:Destroy()
+	end
+	local avatar = rig.avatar
+	avatar.Parent = nil
+	rig.holder:Destroy()
+	avatar.Name = `Named_R15_{key}`
+	rig.root.PivotOffset = CFrame.new(0, -rig.rootHeight, 0)
+	return avatar
 end
 
 local function showSkis(rig: Rig, shown: boolean)
@@ -409,6 +446,7 @@ function R15Rig.Diagnose(): Diagnosis
 		unloaded = sorted(unloaded),
 		failed = sorted(failed),
 		clips = sorted(available),
+		accessories = table.clone(accessoryTally),
 	}
 end
 

@@ -33,6 +33,14 @@
 -- Retouches du 2026-12-10 (Play du Studio Director, partie neuve) : caméra du plan 2 calculée sur Steve réel (racine,
 -- tête, boulon : Rules.BoltCamera) et recalée sur sa pose animée juste avant le plan ; file du plan 1 en personnages
 -- R15 des visiteurs (Characters/R15Rig, Config Queue).
+-- Test PS5 du créateur (2026-12-10) : « beaucoup de bugs sur la cinématique avec Steve, des écharpes qui volent en l'air,
+-- l'objet tenu dans les mains pas réaliste », et « Steve doit être un personnage Roblox » :
+-- - Steve jeune et âgé = vrais R15 (gabarits nommés EmileYoung / EmileOld du serveur, R15Rig.NewNamedModel) ; repli :
+--   rigs de MeshParts de l'Art, puis mannequins ;
+-- - accessoires des rigs soudés au corps (Utilities/RigAccessories, dans R15Rig et sur la copie de l'avatar) ;
+-- - clé TENUE : plus de soudure à la main (anchorAll la ré-ancrait chaque seconde : la clé restait figée en l'air et
+--   retenait la main) ; posée à chaque image, repère Grip dans la paume, mâchoires vers le boulon (Utilities/
+--   HeldItemRules), la main visant le point de prise (à la longueur de la clé du boulon) au lieu du boulon lui-même.
 --
 -- API : HeritageScene.Build(ctx, tier, anims): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
 --   Scene.cameraAt(t): (CFrame, number)   -- caméra et angle de vue vertical (16/9) du plan à t
@@ -47,6 +55,7 @@ local Config = Shared:WaitForChild("Config")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageCinematic = require(Config:WaitForChild("HeritageCinematic"))
+local HeldItemRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeldItemRules"))
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
 local Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageCinematicRules"))
@@ -575,7 +584,16 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- ----- Personnages (rigs R15 de l'Art, sinon mannequins) -----
 	local youngStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, hat = COLORS.Navy, scarf = COLORS.Red }
 	local oldStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, scarf = COLORS.Red, skin = COLORS.SkinOld }
+	-- DEC-115 (retour du créateur, test PS5 du 2026-12-10) : Steve est un vrai personnage Roblox R15, gabarit nommé du
+	-- serveur (Config/CharacterRigs.Named[assetName]) ; repli seulement si le gabarit n'est pas prêt : rig de l'Art, puis
+	-- mannequin.
 	local function character(assetName: string, fallback: string, style: Props.MannequinStyle): Model
+		local named = R15Rig.NewNamedModel(assetName)
+		if named then
+			named.Parent = Props.Folder()
+			return named
+		end
+		note(`gabarit R15 {assetName} pas prêt : rig de l'Art en repli`)
 		local model = Props.FromAsset(assetName .. "V2") or Props.FromAsset(assetName)
 		if model then
 			model.Parent = Props.Folder()
@@ -643,13 +661,78 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		return item
 	end
 
-	-- Émile jeune au boulon (plan 2) : bras droit tendu jusqu'au boulon, il glisse d'au plus 1,2 stud.
+	-- Clés à cliquet en pièces simples (repli) : de la paume au boulon, recalculées chaque image.
+	local function wrench(): (Part, Part)
+		local handle = Props.Part(
+			Props.Folder(),
+			"Prop_HeritageWrench",
+			Vector3.new(0.14, 0.14, 1),
+			CFrame.identity,
+			COLORS.Iron,
+			Enum.Material.Metal
+		)
+		local head = Props.Part(
+			Props.Folder(),
+			"Prop_HeritageWrenchHead",
+			Vector3.new(0.36, 0.14, 0.36),
+			CFrame.identity,
+			COLORS.Iron,
+			Enum.Material.Metal
+		)
+		handle.CastShadow = false
+		head.CastShadow = false
+		return handle, head
+	end
+	local youngWrench, youngWrenchHead = wrench()
+	local playerWrench, playerWrenchHead = wrench()
+	-- Kit du début (DEC-110 §1, point-techniques-debut-2026-12-09) : la MÊME clé de Steve au ruban rouge dans la main
+	-- de Steve jeune (plan 2) et dans celle de l'avatar (plan 5) : repère Grip dans la paume, mâchoires (Jaw) vers le
+	-- boulon (HeldItemRules). Chargée AVANT les personnages : sa longueur fixe le point de prise visé par la main.
+	-- Modèle absent : les clés à cliquet en pièces simples ci-dessus.
+	-- Clé tenue (une seule table : Build est près de la limite de 200 registres de Luau) : repères Grip et Jaw de
+	-- MET_Story_SteveKey (import-debut-souvenir), mâchoires posées sur la tête du boulon, longueur, seuil de visée.
+	local held: { jaw: Vector3?, grip: Vector3, tip: Vector3, length: number, minAim: number } = {
+		jaw = nil,
+		grip = Vector3.new(-0.4, 0.06, 0),
+		tip = bolt + Vector3.new(0, 0.12, 0),
+		length = 1,
+		minAim = 0.6,
+	}
+	local function steveKey(): Model?
+		local model = Props.FromAsset("SteveKey")
+		if model == nil then
+			return nil
+		end
+		model.Parent = Props.Folder()
+		local pivot = model:GetPivot()
+		local jaw = marker(model, "Jaw")
+		local grip = marker(model, "Grip")
+		held.jaw = if jaw then pivot:PointToObjectSpace(jaw.Position) else Vector3.new(0.95, 0.07, 0)
+		if grip then
+			held.grip = pivot:PointToObjectSpace(grip.Position)
+		end
+		for _, part in partsOf(model) do
+			part.CastShadow = false
+		end
+		return model
+	end
+	local youngKey = steveKey()
+	local playerKey = if youngKey then steveKey() else nil
+	if youngKey == nil then
+		note("clé de Steve (Story/MET_Story_SteveKey) absente : clés à cliquet en pièces simples")
+	end
+	if held.jaw then
+		held.length = HeldItemRules.Length(held.grip, held.jaw :: Vector3)
+	end
+	held.minAim = held.length * CFG.BoltR15.KeyMinAim
+
+	-- Steve jeune au boulon (plan 2) : la main droite tient la clé, mâchoires sur le boulon ; il glisse d'au plus 1,2 stud.
 	local youngModel = character("EmileYoung", "Emile", youngStyle)
 	local youngRig = prepare(youngModel, "Émile jeune")
 	local youngPivot = facing(stand, -kitFoot.LookVector)
 	local youngPose = poses.BoltReach
 	-- DEC-115 : animation Blender de Steve jeune publiée (assetId > 0) : Steve posé pour que le boulon tombe là où
-	-- l'Art l'a mis (BoltR15.BoltOffset), caisse sous ses pieds s'il faut le monter, clé soudée à sa main droite.
+	-- l'Art l'a mis (BoltR15.BoltOffset), caisse sous ses pieds s'il faut le monter, clé tenue dans sa main droite.
 	local boltR15 = CFG.BoltR15
 	local boltAnim = CFG.Animations[boltR15.Gesture]
 	local blenderBolt = boltAnim ~= nil and typeof(boltAnim.assetId) == "number" and (boltAnim.assetId :: number) > 0
@@ -673,11 +756,15 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			youngCrate = crate
 		end
 		note(`Steve jeune : animation Blender, monté de {string.format("%.2f", rise)} stud`)
+		if rise < -0.05 then
+			-- Pieds sous le niveau du marchepied : visible seulement en Play (le boulon dicte la place de Steve).
+			note(`Steve jeune : pieds {string.format("%.2f", -rise)} stud SOUS le marchepied (BoltOffset à revoir)`)
+		end
 	elseif youngRig then
 		local err
-		youngPose, youngPivot, err =
-			PoseRig.SolveReach(youngRig, youngPose, youngPivot, bolt + Vector3.new(0, 0.2, 0), 1.2)
-		note(`Émile jeune : paume à {string.format("%.2f", err)} stud du boulon`)
+		local gripAt = HeldItemRules.GripTarget(held.tip, youngPivot.Position, held.length, boltR15.KeyRise)
+		youngPose, youngPivot, err = PoseRig.SolveReach(youngRig, youngPose, youngPivot, gripAt, 1.2)
+		note(`Steve jeune : paume à {string.format("%.2f", err)} stud du point de prise de la clé`)
 	end
 	local boltPlays: { Play }? = if blenderBolt
 		then {
@@ -827,84 +914,12 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local playerPose = poses.BoltReach
 	if playerRig then
 		local err
-		playerPose, playerPivot, err =
-			PoseRig.SolveReach(playerRig, playerPose, playerPivot, bolt + Vector3.new(0, 0.65, 0), 1.5) -- v2.1 : mains de l avatar plus grosses, au-dessus de la jante (photo du créateur)
-		note(`avatar : paume à {string.format("%.2f", err)} stud du boulon`)
+		-- v2.1 : mains de l'avatar plus grosses, au-dessus de la jante (photo du créateur) : prise plus haute.
+		local gripAt = HeldItemRules.GripTarget(held.tip, playerPivot.Position, held.length, boltR15.PlayerKeyRise)
+		playerPose, playerPivot, err = PoseRig.SolveReach(playerRig, playerPose, playerPivot, gripAt, 1.5)
+		note(`avatar : paume à {string.format("%.2f", err)} stud du point de prise de la clé`)
 	end
 	local playerActor = actor("Player", playerModel, playerRig, playerPivot, playerPose)
-
-	-- Clés à cliquet : de la paume au boulon, recalculées chaque image par cinématique directe (aucun retard).
-	local function wrench(): (Part, Part)
-		local handle = Props.Part(
-			Props.Folder(),
-			"Prop_HeritageWrench",
-			Vector3.new(0.14, 0.14, 1),
-			CFrame.identity,
-			COLORS.Iron,
-			Enum.Material.Metal
-		)
-		local head = Props.Part(
-			Props.Folder(),
-			"Prop_HeritageWrenchHead",
-			Vector3.new(0.36, 0.14, 0.36),
-			CFrame.identity,
-			COLORS.Iron,
-			Enum.Material.Metal
-		)
-		handle.CastShadow = false
-		head.CastShadow = false
-		return handle, head
-	end
-	local youngWrench, youngWrenchHead = wrench()
-	local playerWrench, playerWrenchHead = wrench()
-	-- Kit du début (DEC-110 §1, point-techniques-debut-2026-12-09) : la MÊME clé de Steve au ruban rouge dans la main
-	-- d'Émile jeune (plan 2) et dans celle de l'avatar (plan 5), mâchoires (repère Jaw) sur le boulon, manche vers la
-	-- paume. Modèle absent : les clés à cliquet en pièces simples ci-dessus.
-	local keyJaw: Vector3? = nil
-	local function steveKey(): Model?
-		local model = Props.FromAsset("SteveKey")
-		if model == nil then
-			return nil
-		end
-		model.Parent = Props.Folder()
-		local pivot = model:GetPivot()
-		local jaw = marker(model, "Jaw")
-		keyJaw = if jaw then pivot:PointToObjectSpace(jaw.Position) else Vector3.new(0.95, 0.07, 0)
-		for _, part in partsOf(model) do
-			part.CastShadow = false
-		end
-		return model
-	end
-	local youngKey = steveKey()
-	local playerKey = if youngKey then steveKey() else nil
-	if youngKey == nil then
-		note("clé de Steve (Story/MET_Story_SteveKey) absente : clés à cliquet en pièces simples")
-	end
-	-- DEC-115 : avec l'animation Blender, la clé est soudée à la main droite de Steve (elle suit le geste) au lieu d'être
-	-- replacée sur le boulon à chaque image.
-	local youngKeyWelded = false
-	if blenderBolt and youngKey then
-		local hand = youngModel:FindFirstChild("RightHand", true)
-		local jaw = keyJaw
-		if hand and hand:IsA("BasePart") and jaw then
-			local rotation = hand.CFrame.Rotation * boltR15.KeyHandRotation
-			local grip = hand.CFrame:PointToWorldSpace(boltR15.KeyHandOffset)
-			local jawAt = grip + rotation.XVector * boltR15.KeyJawFromHand
-			youngKey:PivotTo(rotation + (jawAt - rotation:VectorToWorldSpace(jaw)))
-			for _, part in partsOf(youngKey) do
-				part.Anchored = false
-				part.Massless = true
-				part.CanCollide = false
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = hand
-				weld.Part1 = part
-				weld.Parent = part
-			end
-			youngKeyWelded = true
-		else
-			note("Steve jeune : main droite (RightHand) introuvable, clé posée sur le boulon")
-		end
-	end
 
 	-- Silhouette à la fenêtre de la gare historique (plan 6) : fenêtre est.
 	local oldModel = oldStationModel(ctx)
@@ -1481,31 +1496,35 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		pose.RightShoulder = CFrame.Angles(0, math.rad(angle), 0) * (base.RightShoulder or CFrame.identity)
 		return pose
 	end
-	-- pose nil (mode « Anim ») : Transform réels posés par l'animation.
-	-- Clé de Steve : axe Grip -> Jaw (+X du modèle) de la paume vers le boulon, mâchoires posées sur le boulon.
-	local function placeKey(key: Model?, palm: Vector3?, tip: Vector3)
-		local jaw = keyJaw
+	-- pose nil (mode « Anim ») : Transform réels posés par l'animation (cinématique directe : aucune image de retard).
+	-- Clé de Steve TENUE (test PS5 du 2026-12-10) : repère Grip dans la paume, axe Grip -> Jaw vers le boulon
+	-- (HeldItemRules.HoldPivot) ; paume trop près du boulon (animation) : la clé prolonge la main. Sans main (mannequin) :
+	-- clé posée en biais, mâchoires sur le boulon.
+	local function placeKey(key: Model?, palm: Vector3?, handForward: Vector3)
+		local jaw = held.jaw
 		if key == nil or jaw == nil then
 			return
 		end
-		local axis = tip - (palm or (tip + Vector3.new(-0.6, 0.6, 0)))
-		local x = if axis.Magnitude > 1e-3 then axis.Unit else Vector3.xAxis
-		local hint = if math.abs(x.Y) > 0.95 then Vector3.zAxis else Vector3.yAxis
-		local z = x:Cross(hint).Unit
-		local y = z:Cross(x).Unit
-		local rotation = CFrame.fromMatrix(Vector3.zero, x, y, z)
-		key:PivotTo(rotation + (tip - rotation:VectorToWorldSpace(jaw)))
+		if palm == nil then
+			local slant = Vector3.new(0.6, -0.6, 0).Unit
+			key:PivotTo(HeldItemRules.HoldPivot(held.tip - slant * held.length, held.tip, held.grip, jaw, slant, 0))
+			return
+		end
+		key:PivotTo(HeldItemRules.HoldPivot(palm, held.tip, held.grip, jaw, handForward, held.minAim))
 	end
 	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart, key: Model?)
 		local rig = item.rig
 		local palm = if rig then PoseRig.PalmPosition(rig, "Right", pose, item.pivot) else nil
-		placeKey(key, palm, bolt + Vector3.new(0, 0.12, 0))
+		local hand = if rig then PoseRig.PartCFrame(rig, "RightHand", pose, item.pivot) else nil
+		local forward = if hand then hand.LookVector else Vector3.xAxis
+		placeKey(key, palm, forward)
 		if palm == nil then
 			handle.CFrame = CFrame.new(bolt + Vector3.new(0, 0.4, 0))
 			head.CFrame = CFrame.new(bolt + Vector3.new(0, 0.1, 0))
 			return
 		end
-		local tip = bolt + Vector3.new(0, 0.12, 0)
+		-- Clé en pièces simples : du poing au boulon, ou dans le prolongement de la main si le poing est sur le boulon.
+		local tip = if (held.tip - palm).Magnitude >= held.minAim then held.tip else palm + forward * held.length
 		local length = math.clamp((tip - palm).Magnitude, 0.3, 2)
 		handle.Size = Vector3.new(0.14, 0.14, length)
 		handle.CFrame = CFrame.lookAt((palm + tip) / 2, tip)
@@ -1551,7 +1570,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			local pose = withStroke(poseWithBreath(young.pose, t, 0), Rules.StrokeAngle(CFG.Strokes.EmileBolt, t))
 			PoseRig.Apply(young.rig :: Rig, pose)
 			placeWrench(young, pose, youngWrench, youngWrenchHead, youngKey)
-		elseif young.mode == "Anim" and not youngKeyWelded then
+		elseif young.mode == "Anim" and index <= 3 then
 			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey)
 		end
 		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then

@@ -12,6 +12,9 @@
 -- - Play du 2026-12-10 (têtes blanches en bloc, sans visage) : couleurs posées pièce par pièce et tête habillée (peau,
 --   visage par défaut, forme de tête) par Utilities/R15Paint, une fois par gabarit (le client refait la même chose sur
 --   sa copie, Characters/R15Rig).
+-- - Test PS5 du 2026-12-10 (« des écharpes qui volent en l'air ») : accessoires soudés au corps dans chaque gabarit
+--   (Utilities/RigAccessories.Secure : soudure gardée, refaite sur le repère commun, ou accessoire retiré), bilan en Studio.
+-- - Steve jeune et âgé (DEC-112, identifiants EmileYoung / EmileOld) : gabarits nommés comme Marcel (DEC-115).
 -- Aucune Remote, aucun effet de jeu.
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -22,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared.Config.CharacterRigs)
 local R15Paint = require(Shared.Utilities.R15Paint)
+local RigAccessories = require(Shared.Utilities.RigAccessories)
 
 local CharacterRigService = {}
 
@@ -203,6 +207,15 @@ local function buildOne(look: CharacterRigs.Appearance, label: number | string):
 		checkOutfit(model, look, label)
 		R15Paint.Apply(model, look, CharacterRigs.FaceTexture)
 		clean(model, CharacterRigs.FaceTexture)
+		-- Test PS5 du 2026-12-10 (écharpes qui volent) : poignées des accessoires soudées au corps dans le GABARIT même
+		-- (rendu hors du Workspace) ; le client refait le contrôle sur sa copie (Characters/R15Rig).
+		local secured = RigAccessories.Secure(model)
+		if IS_STUDIO and (secured.kept + secured.rewelded + secured.dropped) > 0 then
+			print(
+				`[CharacterRig] apparence {label} : accessoires soudés {secured.kept}, ressoudés {secured.rewelded},`
+					.. ` retirés {secured.dropped}`
+			)
+		end
 	end
 	return model
 end
