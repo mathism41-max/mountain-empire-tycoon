@@ -418,7 +418,8 @@ local function refreshSkip()
 	skipLabel.Text = Spotlight.TextOf(if keyboard then "SkipKeyboard" else "Skip")
 	skipLabel.Position = UDim2.fromOffset(if device == "Gamepad" then 46 else 12, 0)
 	skipLabel.Size = UDim2.new(1, if device == "Gamepad" then -54 else -20, 1, 0)
-	skipButton.Size = UDim2.fromOffset(if keyboard then 260 else 150, 48)
+	-- « Passer l'aide » (2e essai du 2026-12-10) : boîtes élargies pour le libellé complet à 22 px.
+	skipButton.Size = UDim2.fromOffset(if keyboard then 330 elseif device == "Gamepad" then 210 else 180, 48)
 	skipScale.Scale = factor()
 end
 
@@ -570,6 +571,10 @@ function Spotlight.Shrink()
 	end
 	stopTweens()
 	showEdges(false)
+	-- 2e essai du créateur (2026-12-10) : « Passer » restait en bas à droite pendant le jeu normal sans qu'on sache
+	-- ce qu'il passait. Réduite à la petite flèche, l'aide n'a plus rien à passer : le bouton disparaît.
+	skipButton.Visible = false
+	Spotlight.SetSkipProgress(0)
 	if uiTarget then
 		-- Interface : le trou et le contour restent, sans voile (rien ne bloque plus).
 		for _, dim in dims do

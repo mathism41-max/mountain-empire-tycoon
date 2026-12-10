@@ -31,6 +31,7 @@
 --                                              --   Objective 35, Story 40, Action 100 ; NoticeRules.Priority)
 --   Notices.Voice(text, options?)              -- réplique de personnage (Marcel) : emplacement « Voice », en bas
 --   Notices.SetVoiceView(view)                 -- vue des répliques : show(info), hide()
+--   Notices.CurrentKey(slot): string?          -- clé du message à l'écran (UI/MarcelLine.Topic)
 --
 -- Prise en main Ultra (ui-ux, 2026-12-09, docs/ui/PRISE_EN_MAIN_ULTRA.md §2) : chaque message porte une famille
 -- (`kind`, sinon déduite : NoticeRules.KindFor), un titre et une icône facultatifs, transmis à la vue (UI/MessageCard) ;
@@ -41,6 +42,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NoticeRules =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("NoticeRules"))
+
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 
 export type Slot = NoticeRules.Slot
 export type Kind = NoticeRules.Kind
@@ -207,8 +210,18 @@ local function apply(changes: { NoticeRules.Change })
 	placeToast()
 end
 
+-- Une seule consigne à la fois (2e essai du créateur, 2026-12-10 : bandeau, trouvaille et « Au comptoir » de Marcel
+-- en même temps) : la réplique de Marcel (« Voice ») et un message ordinaire (« Toast ») ne sont jamais à l'écran
+-- ensemble ; arrivés ensemble, Marcel passe d'abord (1re passe), le message attend la fin de la réplique (2e passe).
+-- Les retours immédiats (réponse à une action du joueur) restent affichés sur-le-champ (Push) et ne bloquent rien.
+-- Règles pures : UI/OneCueRules.
 local function step()
-	apply(NoticeRules.Tick(queue, os.clock(), blockedSlots()))
+	local blocked = blockedSlots()
+	local now = os.clock()
+	local toast = NoticeRules.Current(queue, "Toast")
+	apply(NoticeRules.Tick(queue, now, OneCueRules.FirstPass(blocked, toast ~= nil and not toast.immediate)))
+	local voiceShowing = NoticeRules.Current(queue, "Voice") ~= nil
+	apply(NoticeRules.Tick(queue, now, OneCueRules.SecondPass(blocked, voiceShowing)))
 end
 
 local function ensureLoop()
@@ -319,6 +332,12 @@ function Notices.AddGate(slot: Slot, gate: () -> boolean)
 	if list and typeof(gate) == "function" then
 		table.insert(list, gate)
 	end
+end
+
+-- Clé du message à l'écran dans cet emplacement (« Marcel:M8 »…), nil sinon : UI/MarcelLine.Topic.
+function Notices.CurrentKey(slot: Slot): string?
+	local current = NoticeRules.Current(queue, slot)
+	return if current then current.key else nil
 end
 
 function Notices.CardBusy(): boolean

@@ -76,3 +76,13 @@ Chargement : les 14 conseils de jeu seulement (T01 à T14, `BootConfig.Tips`), 9
 5. Tests : `BootSequence.spec` (conseils seuls au chargement, tailles de texte), `NewsPage.spec` (sections, B09 retirée avec les classements, textes, parité, invite « Il te manque »), ajoutée à `EXPECTED_SPECS`.
 
 À vérifier en jeu (Studio Director, puis PS5) : `TextBounds` du titre de l'avertissement et de « Bon retour ! » à 1920 × 1080 ; aucune forme dessinée derrière la carte de retour ; page « Nouveautés » à la manette seule (ouverture depuis les Paramètres et depuis le bandeau, L1 / R1, Rond, sélection rendue).
+
+## 13. 2e essai du créateur en partie neuve (2026-12-10, fenêtre Studio 1734 × 507 ; statut `généré`)
+Constat : titre de l'avertissement grand, mais texte et surtout libellés « Réduire les flashs » / « Continuer » minuscules, plus petits qu'avant `TextCaps` (échelle de l'écran ≈ 0,62 : les plafonds multipliés par 0,62 tombaient à 16 px). Corrections :
+1. `UI/TextCaps` : un plafond `UITextSizeConstraint` ne descend **jamais** sous sa valeur de base (facteur = max(1, échelle)) ; il grandit toujours sur la télé (× 1,5). Corrige aussi la carte « Bon retour ! » et les onglets et boutons de la page « Nouveautés » sur un petit écran (même régression).
+2. `TextCaps.Floor(texte, px)` : plancher en pixels **écran** des textes en taille fixe (TextSize = max(base, plancher / échelle)) ; ne change rien à l'échelle 1 et au-delà.
+3. Avertissement : planchers `BootConfig.TextFloors` (titre 26, texte 18, note 15, boutons 20 px écran) ; boutons : plafond 26 de référence (≥ texte 24) et plancher 20 (≥ texte 18), donc **libellé toujours ≥ texte**, à toutes les échelles ; boîtes élargies à 360. La carte est une liste (pastille, titre, texte, note, boutons, minuteur) dont la hauteur suit le contenu : un texte agrandi ne passe jamais sous les boutons. Coins de laiton hors de la liste.
+4. Page « Nouveautés » : planchers sur le texte des fiches (18, la fiche grandit), l'introduction (18), la version (14) et le message de section vide (20).
+5. Tests : `OneCue.spec` (facteur des plafonds, planchers, bouton ≥ texte de 0,47 à 2).
+
+Mesures attendues dans Studio (fenêtre 1734 × 507) : texte ≈ 18 px, libellés ≈ 20-22 px, titre ≈ 26 px ; à 1920 × 1080 : texte 36, libellés ≈ 39, titre 60 (inchangé).

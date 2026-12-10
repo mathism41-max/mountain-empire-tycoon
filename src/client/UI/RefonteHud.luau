@@ -77,6 +77,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
@@ -805,17 +806,28 @@ local function showToast(text: string, tone: Notices.Tone?, info: Notices.Messag
 	})
 end
 
+-- 2e essai du créateur (2026-12-10) : « Niveau 2 ! » recouvrait le bandeau du prochain achat. Le message se place
+-- toujours SOUS le plus bas des bandeaux visibles du haut (planche, prochain achat, objectif), mesurés à l'écran,
+-- avec un écart plus grand que sa chute d'entrée (MessageCard : 12 px) : il ne les touche jamais, même en entrant.
 local function placeToast(cardBottom: number?)
 	local current = screen
 	if current == nil then
 		return
 	end
+	local scale = math.max(current.scale.Scale, 0.01)
+	local origin = current.root.AbsolutePosition.Y
 	local bottom: number? = nil
 	if cardBottom then
-		local scale = math.max(current.scale.Scale, 0.01)
-		bottom = (cardBottom - current.root.AbsolutePosition.Y) / scale
+		bottom = (cardBottom - origin) / scale
 	end
-	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(toastTop, bottom, TOAST_GAP)))
+	local bottoms: { number } = {}
+	for _, chip in { board, nextChip, goalChip } do
+		if chip and chip.Visible then
+			table.insert(bottoms, (chip.AbsolutePosition.Y + chip.AbsoluteSize.Y - origin) / scale)
+		end
+	end
+	local clear = OneCueRules.ClearTop(toastTop, bottoms, TOAST_GAP + 6)
+	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(clear, bottom, TOAST_GAP)))
 end
 
 -- ===== Planche : largeur selon la largeur utile (constat 1) =====
@@ -878,6 +890,7 @@ local function layoutBand()
 	goalChip.Position = UDim2.new(0.5, 0, 0, bandTop)
 	nextChip.Position = UDim2.new(0.5, 0, 0, bandTop + NEXT_BELOW_BAND)
 	toastTop = bandTop + TOAST_BELOW_BAND
+	Notices.PlaceToast() -- la bande a bougé : le message à l'écran suit
 end
 
 -- Paramètres, plaques et colonne (CarnetRules) : à chaque changement d'échelle, d'écran ou de barre de Roblox.
@@ -1368,6 +1381,12 @@ local function build(playerGui: Instance)
 		maxWidth = TOAST_MAX_W,
 		zIndex = 5,
 	})
+	-- Un bandeau du haut apparaît ou disparaît pendant qu'un message est à l'écran : le message se replace dessous.
+	for _, chip in { board, nextChip, goalChip } do
+		chip:GetPropertyChangedSignal("Visible"):Connect(function()
+			Notices.PlaceToast()
+		end)
+	end
 
 	-- Invite contextuelle (bas centre) : « [Carré] Acheter · 20 € ». Tactile : l'invite est un bouton.
 	promptButton = make("TextButton", {

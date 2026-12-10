@@ -79,6 +79,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -129,6 +130,9 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (panneaux flottants)
 	-- Grand chalet : SummitController.GuideAllows (faux : la plaque n'est pas une cible du guidage).
 	guideAllows: ((padId: string, position: Vector3) -> boolean)?,
+	-- Sujet de la réplique de Marcel à l'écran (UI/MarcelLine.Topic) : « Counter » = il envoie au comptoir ; le
+	-- bandeau et les empreintes vont alors au guichet (une seule consigne à la fois, 2e essai du 2026-12-10).
+	voiceTopic: (() -> string?)?,
 }
 
 export type Offer = { id: string, price: number, ready: boolean, position: Vector3 }
@@ -184,6 +188,18 @@ local hintPlayed = false
 local offer: Offer? = nil
 local tickCount = 0
 local cardScale = 1
+-- Consigne toujours à jour (2e essai du créateur, 2026-12-10 : « Cabane de location · 8 € » restait affiché plusieurs
+-- secondes après l'achat) : une plaque achetée (réponse PadBuy ok, ou sortie de l'attribut PadsVisible) n'est plus
+-- jamais une cible ni un panneau, même si son modèle reste un instant dans le monde ; `dirty` relance le choix de la
+-- cible au tick suivant (0,1 s) au lieu d'attendre le recalcul des 0,5 s. `topic` : sujet de la réplique de Marcel à
+-- l'écran (« Counter » : le bandeau dit « Encaisser », même consigne que Marcel).
+local fresh = {
+	bought = {} :: { [string]: number },
+	dirty = false,
+	topic = nil :: string?,
+	visible = "",
+}
+local BOUGHT_SECONDS = 15 -- au-delà, une plaque encore répliquée redevient visible (refus tardif, rejeu)
 
 -- Guidage
 local guideTarget: Vector3? = nil
@@ -889,9 +905,12 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 	local ready: PadView? = nil
 	local soonest: PadView? = nil
 	local soonestEta = math.huge
+	local clock = os.clock()
 	for id, view in views do
-		-- Plaque non guidable : jamais une cible (empreintes, flèche, prochain achat).
-		local state: string? = if guideAllowed(view.info) then states[id] else nil
+		-- Plaque non guidable, ou déjà achetée (modèle encore là un instant) : jamais une cible (empreintes, flèche,
+		-- prochain achat).
+		local usable = guideAllowed(view.info) and not OneCueRules.IsBought(fresh.bought, id, clock, BOUGHT_SECONDS)
+		local state: string? = if usable then states[id] else nil
 		if state == "Ready" or state == "Holding" then
 			if ready == nil or view.info.lane == "Work" then
 				ready = view
@@ -905,14 +924,19 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 	end
 	local chosen: PadView? = ready
 	local counterTarget: Vector3? = nil
-	if chosen == nil then
+	-- Même consigne que Marcel (OneCueRules.CounterFirst) : s'il envoie au comptoir, le guichet passe devant une plaque
+	-- abordable, même joueur déjà sur le tapis (le bandeau dit « Encaisser »).
+	local topic = fresh.topic
+	if chosen == nil or topic == "Counter" then
 		local wait = deps.guideToCounterSeconds or EconomyProgression.Patience.GuideToCounterSeconds
 		local now = RefonteView.ServerNow()
 		local feet = RefonteView.CharacterPosition()
 		for _, counter in RefonteView.Counters() do
 			local mat = counter.mat or counter.position
 			local onMat = feet ~= nil and RefonteView.Flat(feet, mat) < MAT_RADIUS
-			if counter.frontAt > 0 and not counter.staffed and not onMat and now - counter.frontAt >= wait then
+			local waiting = counter.frontAt > 0 and not counter.staffed
+			local waitedEnough = not onMat and now - counter.frontAt >= wait
+			if OneCueRules.CounterFirst(topic, waiting, waitedEnough, ready ~= nil) then
 				counterTarget = mat
 				break
 			end
@@ -1001,6 +1025,7 @@ local function sync(): { RefonteView.PadInfo }
 			view.anchor:Destroy()
 			views[id] = nil
 			pending[id] = nil
+			fresh.bought[id] = nil
 		end
 	end
 	firstSync = false
@@ -1119,7 +1144,9 @@ local function step()
 		view.state = state
 		states[id] = state
 		view.hudHidden = not blocked and behindHud(view)
-		view.card.Enabled = not blocked and not view.hudHidden
+		-- Plaque achetée dont le modèle reste un instant : son panneau de prix disparaît tout de suite.
+		local gone = OneCueRules.IsBought(fresh.bought, id, os.clock(), BOUGHT_SECONDS)
+		view.card.Enabled = not blocked and not view.hudHidden and not gone
 	end
 
 	-- Invite « [Carré] Acheter » face au bouton le plus proche.
@@ -1170,7 +1197,14 @@ local function step()
 		hideGuide()
 		return
 	end
-	if tickCount % GUIDE_EVERY == 0 then
+	-- Sujet de Marcel changé, achat confirmé ou plaques remplacées : choix relancé tout de suite (pas 0,5 s plus tard).
+	local topic = if deps.voiceTopic then deps.voiceTopic() else nil
+	if topic ~= fresh.topic then
+		fresh.topic = topic
+		fresh.dirty = true
+	end
+	if fresh.dirty or tickCount % GUIDE_EVERY == 0 then
+		fresh.dirty = false
 		chooseTarget(states, cents, income)
 	end
 	updateEdge(guideTarget)
@@ -1279,6 +1313,19 @@ function PadGuide.Init(dependencies: Deps)
 	end
 	started = true
 	deps = dependencies
+	-- Plaques sorties de PadsVisible = achetées (ou remplacées) : plus jamais la consigne, même avant la réponse PadBuy.
+	local owner = Players.LocalPlayer
+	local current = owner:GetAttribute(ATTR.PadsVisible)
+	fresh.visible = if typeof(current) == "string" then current else ""
+	owner:GetAttributeChangedSignal(ATTR.PadsVisible):Connect(function()
+		local value = owner:GetAttribute(ATTR.PadsVisible)
+		local text = if typeof(value) == "string" then value else ""
+		for _, id in OneCueRules.RemovedPads(fresh.visible, text) do
+			fresh.bought[id] = os.clock()
+		end
+		fresh.visible = text
+		fresh.dirty = true
+	end)
 	task.spawn(function()
 		while started do
 			local ok, err = pcall(step)
@@ -1327,6 +1374,11 @@ function PadGuide.OnResult(result: any)
 	if result.ok then
 		lastPurchase = os.clock()
 		hintPlayed = false
+		-- La consigne change dès l'achat (bandeau du prochain achat, empreintes, panneau) : 2e essai du 2026-12-10.
+		if id then
+			fresh.bought[id] = os.clock()
+		end
+		fresh.dirty = true
 		local cost = if typeof(result.cost) == "number" then result.cost else 0
 		Feedback.Play("Purchase", {
 			worldPosition = position,

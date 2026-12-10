@@ -203,9 +203,10 @@ local function addCard(entry: NewsRules.Entry, order: number, host: ScrollingFra
 		ZIndex = 8,
 	})
 	text.LineHeight = 1.1
+	TextCaps.Floor(text, 18) -- petit écran : jamais sous 18 px (la fiche grandit avec son texte)
 	-- Version de la ligne la plus récente (aucune date : seulement le numéro de version).
 	if entry.kind == "News" and entry.id == BootConfig.NewsId then
-		MenuKit.Text(card, {
+		local version = MenuKit.Text(card, {
 			Name = "Version",
 			Position = UDim2.fromOffset(0, 40),
 			Size = UDim2.fromOffset(STAMP_W, 24),
@@ -216,6 +217,7 @@ local function addCard(entry: NewsRules.Entry, order: number, host: ScrollingFra
 			Text = Strings.Fill(S.Version, { v = BootConfig.Version }),
 			ZIndex = 8,
 		})
+		TextCaps.Floor(version, 14)
 	end
 	return card
 end
@@ -352,6 +354,7 @@ local function build()
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 5,
 	})
+	TextCaps.Floor(intro :: TextLabel, 18)
 	-- Feuille de papier épinglée, fiches en liste qui défile.
 	local sheet = make("Frame", {
 		Name = "Sheet",
@@ -404,6 +407,7 @@ local function build()
 		Visible = false,
 		ZIndex = 7,
 	})
+	TextCaps.Floor(emptyLabel :: TextLabel, 20)
 	MenuKit.InteractiveAll(win.frame)
 	TextCaps.Follow(scaled.root, scaled.scale)
 	Components.connect(deps.input, "DeviceChanged", function()
