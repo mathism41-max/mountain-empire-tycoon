@@ -1115,12 +1115,23 @@ local function buildCalendar(valley: Valley): Find?
 	if model == nil then
 		return nil
 	end
-	local box, size = counter:GetBoundingBox()
-	local right = flat(box.RightVector)
-	right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
-	local foot = ground(box.Position)
-	local at = Vector3.new(box.Position.X, foot.Y + CFG.CalendarHeight, box.Position.Z) + right * (size.X / 2 + 0.03)
-	model:PivotTo(CFrame.lookAt(at, at + right))
+	-- 2026-12-10 : guichet de l'Art (niveau 1) : repère « Calendar » 0,03 stud devant sa paroi +X pleine (posé par l'Art
+	-- à 4 studs du sol, regard +X) ; sinon flanc +X de la boîte englobante (greybox).
+	local marker = counter:FindFirstChild("Calendar", true)
+	if marker and marker:IsA("Attachment") and marker.Parent and marker.Parent.Name == "Markers" then
+		local right = flat(marker.WorldCFrame.LookVector)
+		right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
+		local at = marker.WorldPosition
+		model:PivotTo(CFrame.lookAt(at, at + right))
+	else
+		local box, size = counter:GetBoundingBox()
+		local right = flat(box.RightVector)
+		right = if right.Magnitude > 1e-3 then right.Unit else Vector3.xAxis
+		local foot = ground(box.Position)
+		local at = Vector3.new(box.Position.X, foot.Y + CFG.CalendarHeight, box.Position.Z)
+			+ right * (size.X / 2 + 0.03)
+		model:PivotTo(CFrame.lookAt(at, at + right))
+	end
 	calendarPage(model)
 	return secretFrom("SecretCalendar", model, counter, 4)
 end

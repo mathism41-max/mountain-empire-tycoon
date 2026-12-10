@@ -32,6 +32,9 @@
 --   velours et traces de ski = textures demandées à l'Art. Appelé par SlopeService à chaque changement de neige.
 -- - Téléski : gares recolorables (attribut CustomizeRules.SlotAttribute : maisons = 1, toits = 2, socles = 3),
 --   couleurs appliquées par BuildingModels.ApplyColors (LiftService).
+-- 2026-12-10 : gares du téléski palier 1 de l'Art (MET_Assets.Lift.MET_Lift_StationBottom_A_Look1 / _StationTop_A_Look1)
+--   à la place des gares greybox quand elles sont importées (TBarStationAssets ; emplacements de couleur sur _BlockDark
+--   et _BlockLight) ; repli greybox sinon.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1177,6 +1180,52 @@ local function kitCableHeight(asset: Instance?, default: number): number
 	return if typeof(value) == "number" and value == value and value > 0 then value else default
 end
 
+-- 2026-12-10 : gares du téléski « palier 1 » de l'Art (kit du début, docs/reports/import-debut-2026-12-10.md), copiées à
+-- la place des gares greybox quand elles sont importées (sinon greybox : tests sans MET_Assets). Pivot = point de la
+-- ligne (centre de la poulie au sol), -Z vers l'amont ; poulie à STATION_CABLE_HEIGHT, gorge à ±CABLE_OFFSET : câbles,
+-- perches et fondations inchangés. Gare aval : jamais avec le téléski restauré (la poulie d'Émile la remplace).
+TrackModels.TBarStationAssets = table.freeze({
+	Folder = "Lift",
+	Bottom = "MET_Lift_StationBottom_A_Look1",
+	Top = "MET_Lift_StationTop_A_Look1",
+})
+-- Emplacements de couleur des gares de l'Art (suffixe de pièce -> emplacement ; murs = « maison » 1, toit = 2). Le
+-- socle n'a pas d'emplacement (pierre et fer du palier 1).
+local TBAR_SLOTS: { [string]: number } = { BlockDark = 1, BlockLight = 2 }
+TrackModels.TBarStationSlots = table.freeze(TBAR_SLOTS)
+local TBAR_FOUNDATION_COLOR = Color3.fromHex("4A3020") -- BlockTimber : fondation R3 sous une gare de l'Art
+
+-- Gare de l'Art du téléski posée comme un modèle du kit (Colliders solides, MeshParts traversables) ; pièces
+-- `_BlockDark` / `_BlockLight` recolorables (BuildingModels.ApplyColors). Gare aval : lumière de nuit à la fenêtre du
+-- perchman (repère WindowGlow ; éteinte ici, allumée par LightingController dans le budget de la vallée).
+local function placeTBarStation(asset: Instance, cframe: CFrame, name: string, parent: Instance): Instance
+	local station = placeKit(asset, cframe, name, parent)
+	for _, descendant in station:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			for suffix, slot in TrackModels.TBarStationSlots do
+				if string.sub(descendant.Name, -(#suffix + 1)) == "_" .. suffix then
+					descendant:SetAttribute(CustomizeRules.SlotAttribute, slot)
+					descendant:SetAttribute(CustomizeRules.BaseColorAttribute, descendant.Color)
+				end
+			end
+		end
+	end
+	local glow = markerOf(station, "WindowGlow")
+	if glow then
+		local lamp = Instance.new("Model")
+		lamp.Name = "StationWindowLight"
+		local holder = addPart(lamp, "LightHolder", Vector3.new(0.3, 0.3, 0.3), glow, HERITAGE_WARM, false)
+		holder.Transparency = 1
+		holder.CanQuery = false
+		holder.CastShadow = false
+		lampLight(holder)
+		lamp.WorldPivot = glow
+		lamp:SetAttribute(ClientContract.BuildingAttributes.Kind, LAMP_KIND)
+		lamp.Parent = station
+	end
+	return station
+end
+
 local FOUNDATION_TOP = 0.3 -- = centre du socle (posé à height + 0,3, épaisseur 1) : remonte dans le socle
 local FOUNDATION_BURY = 0.3 -- enterrée sous le point le plus bas
 
@@ -1197,7 +1246,7 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	end
 	-- Fondation sous un socle (R3) : du centre du socle jusqu'à 0,3 stud sous le sol le plus bas, si le dessous du
 	-- socle (height - 0,2) est au-dessus de ce sol. 0,2 stud en retrait de chaque bord (pas de scintillement).
-	local function addFoundation(name: string, p: Vector2, height: number, low: number?, side: number)
+	local function addFoundation(name: string, p: Vector2, height: number, low: number?, side: number, art: boolean)
 		if low == nil or low >= height - 0.25 then
 			return
 		end
@@ -1208,7 +1257,7 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			name,
 			Vector3.new(side - 0.4, size, side - 0.4),
 			stationCFrame(p, height, FOUNDATION_TOP - size / 2),
-			COLORS.Metal,
+			if art then TBAR_FOUNDATION_COLOR else COLORS.Metal,
 			true
 		)
 	end
@@ -1216,10 +1265,23 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	local bottomHouse, topHouse = look.bottomHouse, look.topHouse
 	-- 2026-12-09 : téléski de Steve restauré : la poulie d'Émile remplace la gare aval greybox (et sa fondation).
 	local heritage = shape.heritage == true and not shape.chair
+	-- 2026-12-10 : gares de l'Art du téléski (palier 1), nil si non importées (greybox).
+	local stationArt = TrackModels.TBarStationAssets
+	local tbarBottom = if shape.chair or heritage
+		then nil
+		else TrackModels.FindAsset(stationArt.Folder, stationArt.Bottom)
+	local tbarTop = if shape.chair then nil else TrackModels.FindAsset(stationArt.Folder, stationArt.Top)
 	if not heritage then
-		addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
+		addFoundation(
+			"BottomFoundation",
+			shape.bottom,
+			shape.bottomHeight,
+			shape.bottomLow,
+			bottomSide,
+			tbarBottom ~= nil
+		)
 	end
-	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide)
+	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide, tbarTop ~= nil)
 	-- DEC-099 : télésiège avec le kit du lot H (les 3 modèles de l'apparence doivent être importés ; sinon greybox).
 	local lookIndex = math.clamp(math.round(shape.look or 1), 1, 3)
 	local kitBottom = if shape.chair then chairKit(ChairLift.StationsBottom, lookIndex) else nil
@@ -1232,8 +1294,10 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		placeKit(kitBottom :: Instance, stationCFrame(shape.bottom, shape.bottomHeight, 0), "BottomStation", model)
 		placeKit(kitTop :: Instance, stationCFrame(shape.top, shape.topHeight, 0), "TopStation", model)
 	end
-	-- Gare aval (plus grande, avec moteur) et gare amont (greybox).
-	if not useKit and not heritage then
+	-- Gare aval (plus grande, avec moteur) et gare amont : modèles de l'Art du palier 1, sinon greybox.
+	if not useKit and not heritage and tbarBottom then
+		placeTBarStation(tbarBottom, stationCFrame(shape.bottom, shape.bottomHeight, 0), "BottomStation", model)
+	elseif not useKit and not heritage then
 		addPart(
 			model,
 			"BottomBase",
@@ -1259,7 +1323,9 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			true
 		)
 	end
-	if not useKit then
+	if not useKit and tbarTop then
+		placeTBarStation(tbarTop, stationCFrame(shape.top, shape.topHeight, 0), "TopStation", model)
+	elseif not useKit then
 		addPart(
 			model,
 			"TopBase",
