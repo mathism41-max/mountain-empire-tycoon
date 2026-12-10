@@ -1,0 +1,55 @@
+{
+ "name": "MET_Collection_ChairWoodRetro",
+ "triangles": 1000,
+ "parts": {
+  "MET_Collection_ChairWoodRetro_Anchor": 8,
+  "MET_Collection_ChairWoodRetro_Brass": 52,
+  "MET_Collection_ChairWoodRetro_Forged": 784,
+  "MET_Collection_ChairWoodRetro_Light": 24,
+  "MET_Collection_ChairWoodRetro_WoodLight": 132
+ },
+ "size_studio": [
+  8.6,
+  8.85,
+  4.6
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   8.5,
+   0.0
+  ],
+  "Seat_1": [
+   -2.85,
+   1.9,
+   -0.1
+  ],
+  "Seat_2": [
+   -0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_3": [
+   0.95,
+   1.9,
+   -0.1
+  ],
+  "Seat_4": [
+   2.85,
+   1.9,
+   -0.1
+  ],
+  "Lamp_L": [
+   -3.8,
+   5.0,
+   1.25
+  ],
+  "Lamp_R": [
+   3.8,
+   5.0,
+   1.25
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

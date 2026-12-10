@@ -1,0 +1,41 @@
+{
+ "name": "MET_Collection_SpyglassBrass",
+ "triangles": 996,
+ "parts": {
+  "MET_Collection_SpyglassBrass_Brass": 246,
+  "MET_Collection_SpyglassBrass_Forged": 708,
+  "MET_Collection_SpyglassBrass_Light": 12,
+  "MET_Collection_SpyglassBrass_WoodDark": 30
+ },
+ "size_studio": [
+  2.12,
+  5.29,
+  2.84
+ ],
+ "markers": {
+  "Eyepiece": [
+   -0.005,
+   4.529,
+   1.405
+  ],
+  "Lens": [
+   -0.005,
+   5.121,
+   -1.382
+  ],
+  "Lamp": [
+   -0.005,
+   2.38,
+   -0.013
+  ],
+  "Star": [
+   -0.005,
+   5.98,
+   -0.013
+  ]
+ },
+ "colliders": [
+  "Tripod"
+ ],
+ "date": "2026-12-10"
+}

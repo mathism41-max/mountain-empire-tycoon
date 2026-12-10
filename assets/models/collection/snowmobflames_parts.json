@@ -1,0 +1,29 @@
+{
+ "name": "MET_Collection_SnowmobFlames",
+ "triangles": 834,
+ "parts": {
+  "MET_Collection_SnowmobFlames_Anchor": 8,
+  "MET_Collection_SnowmobFlames_Fire": 408,
+  "MET_Collection_SnowmobFlames_Forged": 210,
+  "MET_Collection_SnowmobFlames_Light": 208
+ },
+ "size_studio": [
+  3.95,
+  4.54,
+  12.2
+ ],
+ "markers": {
+  "Spark_L": [
+   -1.7,
+   1.9,
+   -4.55
+  ],
+  "Spark_R": [
+   1.7,
+   1.9,
+   -4.55
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

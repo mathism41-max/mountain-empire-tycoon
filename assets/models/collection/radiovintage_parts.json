@@ -1,0 +1,33 @@
+{
+ "name": "MET_Collection_RadioVintage",
+ "triangles": 1296,
+ "parts": {
+  "MET_Collection_RadioVintage_Brass": 408,
+  "MET_Collection_RadioVintage_FabricCream": 32,
+  "MET_Collection_RadioVintage_Forged": 724,
+  "MET_Collection_RadioVintage_Light": 36,
+  "MET_Collection_RadioVintage_WoodDark": 96
+ },
+ "size_studio": [
+  1.48,
+  4.2,
+  1.52
+ ],
+ "markers": {
+  "Sound": [
+   0.0,
+   3.16,
+   -0.382
+  ],
+  "Dial": [
+   0.0,
+   2.66,
+   -0.352
+  ]
+ },
+ "colliders": [
+  "Table",
+  "Radio"
+ ],
+ "date": "2026-12-10"
+}
