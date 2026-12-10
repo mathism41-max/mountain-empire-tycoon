@@ -97,6 +97,9 @@ export type Visual = {
 	attach: Attach?, -- 2e modèle soudé (figurant, plateau)
 	look: Look?, -- figurants P9 de l'objet (modèle principal ou `attach`) à pied et recolorés
 	ground: boolean?, -- effet au sol : aligné sur la normale du relief (pose du serveur)
+	-- 2026-12-10 (palier 1 « bois », DEC-077) : modèles essayés AVANT `asset` (premier importé posé) ; même contrat de
+	-- pièces et de repères que `asset`. Absents de MET_Assets : `asset`, puis la forme provisoire (rien ne casse).
+	prefer: { string }?,
 }
 
 -- Pièce d'une forme provisoire (mètres ; `at` = centre de la pièce, pied au sol en y = 0) ; `glow` : pièce Neon.
@@ -132,6 +135,7 @@ local function v(
 		attach: Attach?,
 		look: Look?,
 		ground: boolean?,
+		prefer: { string }?,
 	}?
 ): Visual
 	return {
@@ -151,6 +155,7 @@ local function v(
 		attach = if extra and extra.attach then table.freeze(extra.attach) else nil,
 		look = if extra and extra.look then table.freeze(extra.look) else nil,
 		ground = if extra then extra.ground else nil,
+		prefer = if extra and extra.prefer then table.freeze(extra.prefer) else nil,
 	}
 end
 
@@ -224,6 +229,9 @@ local MARKER = "Signage/MET_Sign_Marker_A"
 local STAKES = "Signage/MET_Sign_Stakes_A"
 local QUEUE_BARRIER = "Lift/MET_Lift_QueueBarrier_A"
 local PATROL_HUT = "Buildings/MET_Building_PatrolHut_A"
+-- 2026-12-10 : canon du palier 1 « bois » (DEC-077, fiche import-palier1-bois) : même contrat que MET_Tree_SnowCannon
+-- (Head, Fan, HeadPivot, FanAxis, Nozzle) ; posé au 1er rang des canons (PIS-06), repli sur le canon de l'arbre.
+local CANNON_LOOK1 = "Equipment/MET_Equip_SnowCannon_A_Look1"
 local PISTEUR = "Characters/MET_NPC_Expert_A" -- visiteur « expert » (veste coque) : pisteur en attendant les PNJ DEC-073
 -- Lot 2 : personnel joué par les figurants P9 (fiche import-arbre-lot2, « PNJ proposés »), à pied (`look`).
 local TOURIST = "Characters/MET_NPC_Tourist_A"
@@ -437,6 +445,7 @@ local VISUALS: { [string]: { Visual } } = {
 	PIS_06 = {
 		v("MET_Skill_PIS06_CanonsAppoint", tree("MET_Skill_PIS06_CanonsAppoint"), S, -12.5, 80, 18, "Cannon", {
 			motion = "Cannon",
+			prefer = { CANNON_LOOK1 },
 		}),
 	},
 	PIS_SA = {
@@ -523,6 +532,7 @@ local ASSET_SIZES: { [string]: Vector3 } = {
 	["Tree/MET_Tree_DishBoard"] = Vector3.new(4.7, 7.85, 1.8),
 	["Tree/MET_Tree_MulledCauldron"] = Vector3.new(8.4, 7.7, 5.2),
 	["Tree/MET_Tree_SnowCannon"] = Vector3.new(7.26, 9.41, 7.49),
+	[CANNON_LOOK1] = Vector3.new(5.6, 9.51, 7.47),
 	["Tree/MET_Tree_ViewTable"] = Vector3.new(4.27, 4.46, 3.87),
 	[BENCH] = Vector3.new(5.57, 2.95, 2.02),
 	[BOLLARD] = Vector3.new(0.93, 3.07, 0.93),

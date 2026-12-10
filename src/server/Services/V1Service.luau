@@ -310,6 +310,17 @@ local function driveBelt(carpet: Instance)
 	end
 end
 
+-- Tapis de l'école (2026-12-10, palier 1 « bois ») : premier modèle importé de V1Rules.LookPaths(carpetLooks,
+-- carpetVersion), mêmes boîtes de repli ; aucun modèle importé : `ground.carpet` tel quel (son modèle, sinon ses blocs).
+local function carpetPiece(ground: V1Look.V1GroundLook): Village.VillagePiece
+	for _, path in V1Rules.LookPaths(ground.carpetLooks, ground.carpetVersion) do
+		if BuildingModels.HasAsset(path) then
+			return { asset = path, at = ground.carpet.at, yaw = ground.carpet.yaw, boxes = ground.carpet.boxes }
+		end
+	end
+	return ground.carpet
+end
+
 -- Terrain fixe d'un bâtiment (école : terrain des débutants + tapis), posé dès ground.fromStep.
 local function placeGround(session: Session, v1: number, building: string, appearAt: number)
 	local look = lookOf(building)
@@ -327,7 +338,12 @@ local function placeGround(session: Session, v1: number, building: string, appea
 	terrain.Parent = container
 	local markers = VillageMarkers.Read(terrain)
 	local carpetAt = frame * (markers.Carpet_1 or ground.carpetFallback)
-	local carpet, greyCarpet = VillageService.MakePiece("Carpet", ground.carpet, carpetAt)
+	local carpet, greyCarpet = VillageService.MakePiece("Carpet", carpetPiece(ground), carpetAt)
+	if not greyCarpet then
+		for _, sign in ground.carpetSigns or {} do
+			BuildingModels.AddSign(carpet, { part = sign.part, text = sign.text, facing = carpetAt.LookVector })
+		end
+	end
 	carpet.Parent = container
 	container.WorldPivot = frame
 	stamp(container, V1Look.GroundPlate, building, "Rise", appearAt)

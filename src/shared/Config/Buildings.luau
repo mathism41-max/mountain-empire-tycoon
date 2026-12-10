@@ -199,11 +199,23 @@ local Buildings: BuildingsConfig = deepFreeze({
 			requiresOpen = true,
 			placement = "Spot",
 			objective = "BuildRental",
-			assets = { "Buildings/MET_Building_Rental_L1_V3", "Buildings/MET_Building_Rental_L1" },
+			-- 2026-12-10 (DEC-077, fiche import-palier1-bois) : le palier 1 « blocs bois » est l'apparence du niveau 1 ;
+			-- L1_V3 puis L1 restent en stock et servent de repli s'il n'est pas importé (choix réversible : retirer la
+			-- 1re ligne). Look1 : 17,34 x 13,22 x 13,49 studs, tient dans l'emprise 20 x 14.
+			assets = {
+				"Buildings/MET_Building_Rental_L1_Look1",
+				"Buildings/MET_Building_Rental_L1_V3",
+				"Buildings/MET_Building_Rental_L1",
+			},
 			-- Niveau 2 : L2_V2 (19,68 x 17,82 x 13,90 studs, tient dans l'emprise) ; repli : modèle du niveau 1.
 			levelAssets = { [2] = { "Buildings/MET_Building_Rental_L2_V2" } },
 			-- Planches _Red tournées d'un demi-tour à l'import (face Back) : face calculée, pas codée en dur.
 			signs = {
+				{
+					part = "MET_Building_Rental_L1_Look1_Sign_BlockSand",
+					text = "Location",
+					facing = Vector3.new(0, 0, -1),
+				},
 				{ part = "MET_Building_Rental_L1_V3_Red", text = "Location", facing = Vector3.new(0, 0, -1) },
 				{ part = "MET_Building_Rental_L2_V2_Red", text = "Location", facing = Vector3.new(0, 0, -1) },
 				{ part = "MET_Building_Rental_L2_V2_SignSide", text = "Location", facing = Vector3.new(1, 0, 0) },

@@ -358,7 +358,12 @@ local function create(
 	end
 	local visual = want.visual
 	local asset = visual.asset
-	local art = if asset then BuildingModels.CreateFromAsset(key, { asset }) else nil
+	-- 2026-12-10 : modèles préférés d'abord (`prefer`, palier 1 « bois »), puis `asset` ; aucun importé : forme provisoire.
+	local paths: { string } = table.clone(visual.prefer or {})
+	if asset then
+		table.insert(paths, asset)
+	end
+	local art = if #paths > 0 then BuildingModels.CreateFromAsset(key, paths) else nil
 	local model = art or placeholder(visual.shape)
 	model.Name = key
 	if art then

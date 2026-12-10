@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
 
 local Icons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Icons"))
@@ -21,7 +22,7 @@ type ArenaLook = Types.ArenaLook
 type LookColors = ChestArena.LookColors
 
 -- Apparence d'une pièce ou d'une lumière dans chaque look (glace / obsidienne).
-type LookState = { color: Color3?, material: Enum.Material?, transparency: number?, reflectance: number? }
+type LookState = ChestArenaRules.LookState
 type LookEntry = { target: Instance, ice: LookState, obsidian: LookState }
 
 export type ItemDisplay = {
@@ -153,29 +154,14 @@ local function lookEntry(target: Instance, obsidian: LookState): LookEntry
 end
 
 -- Look obsidienne porté par les attributs MET_Obsidian_* (contrat de la finition de l'Art ; la greybox les pose aussi).
+-- Couleur en Color3 (greybox) ou en texte hexadécimal (finition de l'Art) : ChestArenaRules.LookFromAttributes.
 local function obsidianOf(target: BasePart): LookState?
-	local color = target:GetAttribute("MET_Obsidian_Color")
-	if typeof(color) ~= "Color3" then
-		return nil
-	end
-	local t = target:GetAttribute("MET_Obsidian_Transparency")
-	local r = target:GetAttribute("MET_Obsidian_Reflectance")
-	local m = target:GetAttribute("MET_Obsidian_Material")
-	local mat: Enum.Material? = nil
-	if typeof(m) == "string" then
-		local ok, item = pcall(function(): any
-			return (Enum.Material :: any)[m]
-		end)
-		if ok and typeof(item) == "EnumItem" then
-			mat = item :: any
-		end
-	end
-	return {
-		color = color,
-		material = mat,
-		transparency = if typeof(t) == "number" then t else nil,
-		reflectance = if typeof(r) == "number" then r else nil,
-	}
+	return ChestArenaRules.LookFromAttributes(
+		target:GetAttribute("MET_Obsidian_Color"),
+		target:GetAttribute("MET_Obsidian_Material"),
+		target:GetAttribute("MET_Obsidian_Transparency"),
+		target:GetAttribute("MET_Obsidian_Reflectance")
+	)
 end
 
 local function setObsidian(target: BasePart, color: Color3, materialName: string, transparency: number?)
@@ -475,9 +461,15 @@ local function adoptArtCave(
 			if attr(d, "MET_RarityColor") == true then
 				table.insert(s.rarityLights, d)
 			else
-				local obsColor = attr(d, "MET_ObsidianColor")
-				if typeof(obsColor) == "Color3" then
-					table.insert(s.looks, lookEntry(d, { color = obsColor }))
+				-- Couleurs des lumières de l'Art : MET_IceColor / MET_ObsidianColor (texte hexadécimal ou Color3).
+				local obsColor = ChestArenaRules.LookColor(attr(d, "MET_ObsidianColor"))
+				if obsColor then
+					local entry = lookEntry(d, { color = obsColor })
+					local iceColor = ChestArenaRules.LookColor(attr(d, "MET_IceColor"))
+					if iceColor then
+						entry.ice = { color = iceColor }
+					end
+					table.insert(s.looks, entry)
 				end
 				local parentName = if d.Parent then d.Parent.Name else ""
 				if string.sub(parentName, 1, 12) == "CrystalLight" or parentName == "FillLight" then

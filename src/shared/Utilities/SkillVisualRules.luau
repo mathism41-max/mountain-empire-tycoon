@@ -140,6 +140,15 @@ end
 function SkillVisualRules.Footprint(visual: Visual): Vector2
 	local asset = visual.asset
 	local size = if asset then SkillVisuals.AssetSizes[asset] else nil
+	-- 2026-12-10 : modèles préférés (`prefer`, palier 1) : l'emprise couvre le plus grand des modèles possibles.
+	if size then
+		for _, path in visual.prefer or {} do
+			local other = SkillVisuals.AssetSizes[path]
+			if other then
+				size = Vector3.new(math.max(size.X, other.X), math.max(size.Y, other.Y), math.max(size.Z, other.Z))
+			end
+		end
+	end
 	if size then
 		local half = Vector2.new(size.X, size.Z) / 2
 		local attach = visual.attach
