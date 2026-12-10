@@ -1,0 +1,208 @@
+--!strict
+-- R15Clips.spec : animations R15 de l'Art branchées (2026-12-10, DEC-115, DEC-117 ; fiche docs/reports/import-animations-r15-2026-12-10.md) : identifiants publiés, priorités de lecture, repli sur les animations par défaut de Roblox, clip de la file sur les skis, vitesses Walk et Ski, gestes de Marcel, geste de Steve après le serrage du boulon (cinématique de l'héritage). Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local CharacterRigs = require(Shared.Config.CharacterRigs)
+local HeritageCinematic = require(Shared.Config.HeritageCinematic)
+local HeritageRules = require(Shared.Utilities.HeritageCinematicRules)
+local R15Rules = require(Shared.Utilities.R15Rules)
+local VisitorMotion = require(Shared.Utilities.VisitorMotion)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, Near, Nil, True = TestKit.Equal, TestKit.Near, TestKit.Nil, TestKit.True
+
+-- Identifiants de la fiche (« Résultat de la publication », Studio Director, 2026-12-10).
+local PUBLISHED: { [string]: number } = {
+	Ski = 120861174343907,
+	Queue = 129782280033901,
+	Idle = 77464981577201,
+	Walk = 81640905982415,
+	Wave = 81336351163413,
+	Sit = 96784273433210,
+}
+
+return function(test: TestKit.TestFn)
+	test("R15 : les 6 clips de l'Art sont branchés (identifiants publiés, non nuls)", function()
+		local clips = CharacterRigs.Clips :: { [string]: number }
+		for clip, id in PUBLISHED do
+			Equal(clips[clip], id, `{clip} : identifiant de la fiche`)
+			True(R15Rules.ClipAsset(clips[clip]) ~= nil, `{clip} : identifiant jouable`)
+		end
+		True((clips.Run or 0) > 0, "Run déjà publié")
+		local available: { [string]: boolean } = {}
+		for clip in clips do
+			local primary = R15Rules.ClipSources(clip)
+			available[clip] = primary ~= nil
+		end
+		for _, clip in { "Idle", "Walk", "Run", "Sit", "Ski", "Wave", "Queue" } do
+			Equal(R15Rules.Resolve(clip :: any, available), clip, `{clip} joue son propre clip`)
+		end
+	end)
+
+	test("R15 : chaque clip garde la priorité de son fichier (plus de Core imposé)", function()
+		Equal(R15Rules.Priority("Ski"), "Movement")
+		Equal(R15Rules.Priority("Walk"), "Movement")
+		Equal(R15Rules.Priority("Run"), "Movement")
+		Equal(R15Rules.Priority("Queue"), "Idle")
+		Equal(R15Rules.Priority("Idle"), "Idle")
+		Equal(R15Rules.Priority("Sit"), "Idle")
+		Equal(R15Rules.Priority("Wave"), "Action")
+		Equal(R15Rules.Priority("Inconnu"), "Core", "clip inconnu : Core")
+		for clip in CharacterRigs.Clips :: { [string]: number } do
+			True(R15Rules.Priority(clip) ~= "Core", `{clip} : priorité de l'Art`)
+		end
+		Equal(R15Rules.Looped("Wave"), false, "salut joué une fois")
+		for _, clip in { "Idle", "Walk", "Run", "Sit", "Ski", "Queue" } do
+			Equal(R15Rules.Looped(clip), true, `{clip} en boucle`)
+		end
+	end)
+
+	test("R15 : repli sur les animations par défaut de Roblox si un clip Blender ne se charge pas", function()
+		local defaults = CharacterRigs.DefaultClips :: { [string]: string }
+		for _, clip in { "Idle", "Walk", "Sit", "Wave" } do
+			local primary, backup = R15Rules.ClipSources(clip)
+			Equal(primary, R15Rules.ClipAsset(PUBLISHED[clip]), `{clip} : Blender d'abord`)
+			Equal(backup, defaults[clip], `{clip} : défaut de Roblox en repli`)
+		end
+		for _, clip in { "Ski", "Queue" } do
+			local primary, backup = R15Rules.ClipSources(clip)
+			True(primary ~= nil, `{clip} : Blender`)
+			Nil(backup, `{clip} : pas de défaut Roblox`)
+			-- sans le clip Blender (chargement raté) : ClipFallback, puis Idle
+			Equal(R15Rules.Resolve(clip :: any, { Idle = true }), "Idle", `{clip} : repli Idle`)
+		end
+		local primary, backup = R15Rules.ClipSources("Inconnu")
+		Nil(primary)
+		Nil(backup)
+		-- Délai de chargement : une piste vide n'est déclarée ratée qu'après LoadTimeoutSeconds.
+		local timeout = CharacterRigs.LoadTimeoutSeconds
+		True(timeout >= 3 and timeout <= 20, "délai raisonnable")
+		Equal(R15Rules.LoadFailed(0, timeout - 0.1), false, "encore en chargement")
+		Equal(R15Rules.LoadFailed(0, timeout), true, "toujours vide : raté")
+		Equal(R15Rules.LoadFailed(2, timeout + 50), false, "chargée : jamais ratée")
+		Equal(R15Rules.LoadFailed(0 / 0, timeout + 1), true, "durée illisible : ratée")
+		Equal(R15Rules.LoadFailed(0, 0 / 0), false, "âge illisible : on attend")
+	end)
+
+	test("R15 : glisse Ski sur les pistes, piétinement Queue dans la file (même sur les skis)", function()
+		local function clip(patch: { [string]: any }): string
+			local state = { seated = false, onSkis = false, walking = false, gesture = nil, queued = false } :: any
+			for key, value in patch do
+				state[key] = value
+			end
+			return R15Rules.Clip(state)
+		end
+		Equal(clip({ onSkis = true }), "Ski", "descente")
+		Equal(clip({ onSkis = true, queued = true }), "Queue", "file du téléski, skis aux pieds")
+		Equal(clip({ onSkis = true, queued = true, gesture = "Wave" }), "Wave", "salut dans la file")
+		Equal(clip({ onSkis = true, queued = true, gesture = "Rub" }), "Queue")
+		Equal(clip({ queued = true }), "Queue", "file à pied")
+		Equal(clip({ queued = true, walking = true }), "Walk", "on avance dans la file à pied")
+		Equal(clip({ seated = true, onSkis = true, queued = true }), "Sit", "assis passe avant tout")
+		Equal(HeritageCinematic.Queue.Clip, "Queue", "file de la cinématique de l'héritage")
+	end)
+
+	test("R15 : Walk à 4 studs/s (Walk_R15 avance à 3,98), Ski au rythme des virages", function()
+		Equal(CharacterRigs.WalkClipSpeed, 4)
+		Near(R15Rules.WalkSpeed(3.98), 1, 0.01, "pieds sans glisse à vitesse 1")
+		Near(R15Rules.WalkSpeed(6), 1.5, 1e-9)
+		True(CharacterRigs.RunSpeedMin > CharacterRigs.WalkClipSpeed)
+		-- Ski : un balancement par boucle de 2 s = un virage complet (VisitorMotion.CarveWavelength studs).
+		Near(CharacterRigs.SkiClipSpeed * 2, VisitorMotion.CarveWavelength, 1e-9, "rythme calé sur les virages")
+		Equal(R15Rules.SkiSpeed(CharacterRigs.SkiClipSpeed), 1)
+		Equal(R15Rules.SkiSpeed(20), 1.2, "skieur de la piste (8 m/s x 2,5 studs/m)")
+		Equal(R15Rules.SkiSpeed(1000), 1.3, "borné haut")
+		Equal(R15Rules.SkiSpeed(1), 0.75, "borné bas (remontée lente)")
+		Equal(R15Rules.SkiSpeed(0 / 0), 1)
+		Equal(R15Rules.SkiSpeed(-3), 1)
+		for v = 1, 60 do
+			local speed = R15Rules.SkiSpeed(v)
+			Near(speed * 20, math.floor(speed * 20 + 0.5), 1e-9, `pas de 0,05 ({v} studs/s)`)
+		end
+	end)
+
+	test("R15 : gestes de Marcel publiés (montrer, tendre le coffre, applaudir)", function()
+		local expected: { [string]: number } =
+			{ Marcel_Point = 90148651370417, Marcel_OfferChest = 70921049691564, Marcel_Clap = 83298561386070 }
+		for name, id in expected do
+			local asset, spec = R15Rules.GestureAsset(name)
+			assert(spec, `geste {name}`)
+			Equal(spec.id, id, `{name} : identifiant de la fiche`)
+			Equal(asset, `rbxassetid://{string.format("%d", id)}`)
+		end
+		local _, offer = R15Rules.GestureAsset("Marcel_OfferChest")
+		assert(offer)
+		Equal(offer.hold, 1.8, "coffre tenu tendu à 1,8 s")
+		Equal(offer.looped, false)
+		local _, clap = R15Rules.GestureAsset("Marcel_Clap")
+		assert(clap)
+		Equal(clap.looped, true, "applaudit en boucle")
+		True(clap.maxSeconds ~= nil and clap.maxSeconds >= 2 and clap.maxSeconds <= 3, "2 à 3 s au plus")
+		local _, point = R15Rules.GestureAsset("Marcel_Point")
+		assert(point)
+		Equal(point.looped, false)
+		Nil(point.hold, "revient au repos")
+		local none, noSpec = R15Rules.GestureAsset("Danse")
+		Nil(none)
+		Nil(noSpec)
+	end)
+
+	test("Héritage : Steve se penche puis regarde la ligne après le serrage, pose finale tenue", function()
+		local bolt = HeritageCinematic.BoltR15
+		local animations = HeritageCinematic.Animations
+		True(HeritageRules.Published(animations, bolt.After), "geste After publié")
+		Equal((animations[bolt.After] :: any).assetId, 92360780603140, "identifiant de la fiche")
+		local plays = HeritageRules.BoltPlays(bolt, animations)
+		assert(plays, "serrage Blender actif")
+		Equal(#plays, 2, "serrage puis geste After")
+		Equal(plays[2].gesture, bolt.After)
+		Near(bolt.AfterFrom - bolt.From, 4, 1e-9, "après une boucle complète du serrage (4 s)")
+		Near(bolt.AfterTo - bolt.AfterFrom, animations[bolt.After].length, 1e-9, "vitesse naturelle")
+		local shot2 = HeritageCinematic.Shots[2]
+		True(bolt.AfterFrom > shot2.from and bolt.AfterTo <= shot2.to, "dans le plan 2")
+		-- Pose : serrage avant, geste après, pose finale (4,0 s) tenue jusqu'à la coupe et au-delà.
+		local index, pose = HeritageRules.GesturePose(plays, animations, bolt.AfterFrom - 0.1)
+		Equal(index, 1, "encore le serrage")
+		index, pose = HeritageRules.GesturePose(plays, animations, bolt.AfterFrom + 2)
+		Equal(index, 2)
+		Near(pose, 2, 1e-6, "vitesse naturelle")
+		index, pose = HeritageRules.GesturePose(plays, animations, bolt.AfterTo + 3)
+		Equal(index, 2)
+		Near(pose, 4, 1e-6, "pose finale tenue")
+		-- Sans le geste After publié : serrage seul, comme avant.
+		local without = table.clone(animations) :: any
+		without[bolt.After] = { id = "", assetId = 0, length = 4, from = 0, to = 4 }
+		local alone = HeritageRules.BoltPlays(bolt, without)
+		assert(alone)
+		Equal(#alone, 1, "serrage seul")
+		local noBolt = table.clone(animations) :: any
+		noBolt[bolt.Gesture] = { id = "", assetId = 0, length = 4, from = 0, to = 4 }
+		Nil(HeritageRules.BoltPlays(bolt, noBolt), "pas de serrage Blender : poses calculées")
+	end)
+
+	test("Héritage : les cliquets se taisent pendant que Steve se penche (plan 2 seulement)", function()
+		local cfg = HeritageCinematic
+		local muted = HeritageRules.FoleyMuted(cfg.Foley, cfg.BoltR15, cfg.Animations)
+		local count = 0
+		for index in muted do
+			local hit = cfg.Foley[index]
+			Equal(hit.sound, "Ratchet")
+			True(hit.at >= cfg.BoltR15.AfterFrom and hit.at < cfg.BoltR15.AfterTo, `cliquet à {hit.at} s`)
+			count += 1
+		end
+		Equal(count, 2, "les deux derniers cliquets de Steve (12,4 et 14,0 s)")
+		for index, hit in cfg.Foley do
+			if hit.sound == "Ratchet" and hit.at < cfg.BoltR15.AfterFrom then
+				Nil(muted[index], `cliquet du serrage à {hit.at} s gardé`)
+			end
+			if hit.sound == "Ratchet" and hit.at > cfg.Shots[4].to then
+				Nil(muted[index], `cliquet du joueur à {hit.at} s gardé`)
+			end
+		end
+		local without = table.clone(cfg.Animations) :: any
+		without[cfg.BoltR15.After] = { id = "", assetId = 0, length = 4, from = 0, to = 4 }
+		Equal(next(HeritageRules.FoleyMuted(cfg.Foley, cfg.BoltR15, without)), nil, "sans geste After : rien de tu")
+	end)
+end

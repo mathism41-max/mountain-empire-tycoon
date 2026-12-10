@@ -10,7 +10,7 @@
 --   Après la fin du geste, la dernière pose est tenue.
 --
 -- API : AnimationBank.Preload() ; AnimationBank.Has(geste): boolean ; AnimationBank.Load(model, geste): AnimationTrack? ;
---       AnimationBank.Drive(track, localTime) ; AnimationBank.StopAll()
+--       AnimationBank.Drive(track, localTime, fadeIn?) ; AnimationBank.StopAll()
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,8 +141,9 @@ function AnimationBank.Load(model: Model?, gesture: string): AnimationTrack?
 	return track
 end
 
--- Position imposée (temps local du geste, secondes) ; dernière pose tenue après la fin.
-function AnimationBank.Drive(track: AnimationTrack?, localTime: number)
+-- Position imposée (temps local du geste, secondes) ; dernière pose tenue après la fin. `fadeIn` : fondu d'entrée
+-- quand la piste reprend (enchaînement de deux gestes, 2026-12-10) ; 0 par défaut.
+function AnimationBank.Drive(track: AnimationTrack?, localTime: number, fadeIn: number?)
 	if track == nil then
 		return
 	end
@@ -152,7 +153,7 @@ function AnimationBank.Drive(track: AnimationTrack?, localTime: number)
 	end
 	if not track.IsPlaying then
 		pcall(function()
-			track:Play(0, 1, 0)
+			track:Play(fadeIn or 0, 1, 0)
 		end)
 	end
 	track.TimePosition = math.clamp(localTime, 0, math.max(length - 1 / 60, 0))

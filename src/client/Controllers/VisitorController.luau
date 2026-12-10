@@ -1200,6 +1200,19 @@ local function animateR15(body: Body, clip: R15Rules.ClipKey, speed: number, dis
 	end
 end
 
+-- Vitesse de lecture du clip R15 : Run et Walk selon le pas, Ski_R15 (2026-12-10) selon la vitesse réelle du skieur
+-- (rythme du balancement, R15Rules.SkiSpeed) ; sinon 1. Fonction à part : `update` est déjà chargée en registres.
+local function clipSpeedOf(clip: R15Rules.ClipKey, walking: boolean, footSpeed: number, moveSpeed: number): number
+	if clip == "Run" then
+		return R15Rules.RunSpeed(footSpeed)
+	elseif walking then
+		return R15Rules.WalkSpeed(footSpeed)
+	elseif clip == "Ski" then
+		return R15Rules.SkiSpeed(moveSpeed)
+	end
+	return 1
+end
+
 -- DEC-115 : bilan Studio (demande du Studio Director, Play du 2026-12-10), toutes les CharacterRigs.LogSeconds s.
 local function logR15(now: number)
 	if not IS_STUDIO or now < logAt then
@@ -1482,7 +1495,7 @@ local function update(dt: number)
 		animateR15(
 			body,
 			clip,
-			if clip == "Run" then R15Rules.RunSpeed(footSpeed) elseif walking then R15Rules.WalkSpeed(footSpeed) else 1,
+			clipSpeedOf(clip, walking, footSpeed, if dt > 0 then flatHeading.Magnitude / dt else 0),
 			distance
 		)
 		local jacketPart = body.jacket

@@ -18,6 +18,9 @@
 --   Rules.ShotIndexAt(shots, t) ; Rules.ShotStart(shots, code) ; Rules.PushU(shot, t)
 --   Rules.GradeAt(keys, t) ; Rules.LerpGrade(a, b, alpha) ; Rules.LerpClock(a, b, alpha) ; Rules.Ramp(t, a, b)
 --   Rules.GesturePose(entries, animations, t): (index?, animTime) ; Rules.PlaysOf(plays, actor)
+--   Rules.Published(animations, gesture): boolean      -- animation Blender publiée (assetId entier > 0)
+--   Rules.BoltPlays(bolt, animations): { Play }?       -- Steve jeune, serrage Blender puis geste After (s'il est publié)
+--   Rules.FoleyMuted(foley, bolt, animations): { [number]: boolean } -- cliquets tus pendant le geste After
 --   Rules.StrokeAngle(stroke, t) ; Rules.BreathAngle(t, amplitude, period)
 --   Rules.Letterbox(aspect, framing) ; Rules.SimulatedFov(fov, screenAspect, targetAspect)
 --   Rules.AspectBars(screenAspect, targetAspect?): (side, top) -- part de la largeur / hauteur de chaque bande
@@ -342,6 +345,47 @@ function Rules.PlaysOf(plays: { Play }, actor: string): { Play }
 		return a.from < b.from
 	end)
 	return out
+end
+
+function Rules.Published(animations: { [string]: Animation }, gesture: string): boolean
+	local entry = animations[gesture]
+	local asset = if entry then entry.assetId else nil
+	return typeof(asset) == "number" and asset > 0 and asset % 1 == 0
+end
+
+-- Calendrier de Steve jeune au boulon avec les animations Blender (nil : serrage Blender pas publié, poses calculées).
+-- Serrage en boucle depuis From ; geste After (se penche, regarde la ligne) de AfterFrom à AfterTo s'il est publié.
+function Rules.BoltPlays(bolt: HeritageCinematic.BoltR15Config, animations: { [string]: Animation }): { Play }?
+	if not Rules.Published(animations, bolt.Gesture) then
+		return nil
+	end
+	local plays: { Play } = {
+		{ actor = "EmileBolt", gesture = bolt.Gesture, from = bolt.From, to = bolt.To, loop = true },
+	}
+	if Rules.Published(animations, bolt.After) and bolt.AfterTo > bolt.AfterFrom and bolt.AfterFrom > bolt.From then
+		table.insert(plays, { actor = "EmileBolt", gesture = bolt.After, from = bolt.AfterFrom, to = bolt.AfterTo })
+	end
+	return plays
+end
+
+-- Cliquets (son « Ratchet ») qui tomberaient pendant le geste After de Steve (il ne serre plus) : indices tus.
+function Rules.FoleyMuted(
+	foley: { HeritageCinematic.FoleyHit },
+	bolt: HeritageCinematic.BoltR15Config,
+	animations: { [string]: Animation }
+): { [number]: boolean }
+	local muted: { [number]: boolean } = {}
+	local plays = Rules.BoltPlays(bolt, animations)
+	if plays == nil or #plays < 2 then
+		return muted
+	end
+	local after = plays[2]
+	for index, hit in foley do
+		if hit.sound == "Ratchet" and hit.at >= after.from and hit.at < after.to then
+			muted[index] = true
+		end
+	end
+	return muted
 end
 
 -- Coup de clé (degrés) : A·cos(2π(t − origin)/period), monté de `from` à from + 0,4 s, éteint en 0,4 s après `to`.

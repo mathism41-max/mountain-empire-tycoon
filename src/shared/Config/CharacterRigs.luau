@@ -1,5 +1,5 @@
 --!strict
--- CharacterRigs (Config) : personnages Roblox R15 (DEC-115) : réglage des visiteurs (R15 ou ancien système), apparences des gabarits (couleurs du corps et proportions, pièces de corps gratuites de Roblox, tenues de foule simples : DEC-117), animations (Blender plus tard, sinon celles par défaut de Roblox), budget d'animation par distance. Propriétaire : lead-luau-developer.
+-- CharacterRigs (Config) : personnages Roblox R15 (DEC-115) : réglage des visiteurs (R15 ou ancien système), apparences des gabarits (couleurs du corps et proportions, pièces de corps gratuites de Roblox, tenues de foule simples : DEC-117), animations Blender de l'Art (repli : celles par défaut de Roblox), priorités, gestes de Marcel, budget d'animation par distance. Propriétaire : lead-luau-developer.
 --
 -- Gabarits : construits par le SERVEUR au démarrage (Services/CharacterRigService, Players:
 -- CreateHumanoidModelFromDescriptionAsync, rig R15) dans ReplicatedStorage.<TemplateFolder>, répliqués UNE fois ; chaque
@@ -51,6 +51,15 @@ export type Appearance = {
 -- sur l'animation R15 par défaut de Roblox (DefaultClips, mêmes pour tous les joueurs), puis sur ClipFallback / Idle.
 export type ClipKey = "Idle" | "Walk" | "Run" | "Sit" | "Ski" | "Wave" | "Queue"
 
+-- Priorité de lecture d'un clip (Enum.AnimationPriority du même nom), celle écrite dans le fichier de l'Art
+-- (docs/reports/import-animations-r15-2026-12-10.md §1) : la piste n'écrase plus tout en Core.
+export type ClipPriority = "Core" | "Idle" | "Movement" | "Action"
+
+-- Geste nommé d'un personnage de l'histoire (Marcel ; DEC-115, fiche import-animations-r15-2026-12-10 §2), joué
+-- par-dessus son clip courant (Characters/R15Rig.NamedGesture), priorité Action. `hold` : pose tenue à ce temps
+-- (secondes du clip, AdjustSpeed(0)) ; `maxSeconds` : arrêt (fondu 0,2 s) au bout de ce temps (geste en boucle).
+export type GestureSpec = { id: number, length: number, looped: boolean, hold: number?, maxSeconds: number? }
+
 -- Point de la courbe DEC-117 : `visible` figurants montrés quand la station a `skiers` skieurs (linéaire entre deux
 -- points, constant après le dernier ; jamais plus que les skieurs ni que VisibleMax).
 export type VisiblePoint = { skiers: number, visible: number }
@@ -65,6 +74,11 @@ export type CharacterRigsConfig = {
 	-- Ordre de construction (serveur) : ces personnages nommés AVANT la foule (cinématiques), les autres APRÈS.
 	NamedFirst: { string },
 	Clips: { [string]: number },
+	ClipPriority: { [string]: ClipPriority },
+	Gestures: { [string]: GestureSpec },
+	-- Clip Blender toujours sans durée (asset non chargé) ou refusé par le préchargement : animation par défaut de
+	-- Roblox (DefaultClips) après ce délai, sinon ClipFallback (Characters/R15Rig).
+	LoadTimeoutSeconds: number,
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
 	-- Repli de chaque clip quand il n'a ni animation Blender ni animation par défaut.
@@ -81,6 +95,7 @@ export type CharacterRigsConfig = {
 	WalkClipSpeed: number, -- studs/s pour lesquels le clip Walk joue à vitesse 1
 	RunSpeedMin: number, -- studs/s à pied au-delà desquels un visiteur pressé court (clip Run)
 	RunClipSpeed: number, -- studs/s pour lesquels le clip Run joue à vitesse 1
+	SkiClipSpeed: number, -- studs/s pour lesquels le clip Ski joue à vitesse 1 (rythme des virages)
 	SkiThickness: number, -- studs : hauteur des skis sous les pieds
 	SkiSize: Vector3,
 	SkiColors: { Color3 },
@@ -457,17 +472,37 @@ local Config: CharacterRigsConfig = {
 	},
 	-- Cinématiques d'abord (Marcel, Steve) ; PNJ du monde ensuite, après la foule (aucun n'est vu dans la 1re minute).
 	NamedFirst = { "Marcel", "EmileYoung", "EmileOld" },
-	-- Animations Blender publiées (DEC-115) : identifiants à remplir par le Studio Director après la publication
-	-- Open Cloud (fichiers de l'Art dans assets/animations/r15). 0 : DefaultClips, puis ClipFallback.
+	-- Animations Blender publiées (DEC-115, DEC-117) : publiées par le Studio Director (Open Cloud, 2026-12-10,
+	-- « Approved » ; fiche docs/reports/import-animations-r15-2026-12-10.md, fichiers de l'Art dans
+	-- assets/animations/r15). 0 : DefaultClips, puis ClipFallback. Chargement raté : DefaultClips (R15Rig).
 	Clips = {
-		Idle = 0,
-		Walk = 0,
+		Idle = 77464981577201, -- Idle_R15 (4 s, boucle, Idle)
+		Walk = 81640905982415, -- Walk_R15 (0,867 s, boucle, Movement ; 3,98 studs/s à vitesse 1)
 		Run = 139197620090947, -- Run_R15.rbxm (Movement, 0,667 s, ~9 studs/s) : visiteurs pressés ET course du personnage du joueur
-		Sit = 0,
-		Ski = 0, -- position de glisse (pas d'équivalent par défaut : Idle en attendant)
-		Wave = 0,
-		Queue = 0, -- piétinement dans la file (Idle en attendant)
+		Sit = 96784273433210, -- Sit_R15 (4 s, boucle, Idle ; bassin non déplacé, hanche à 2,0 studs debout)
+		Ski = 120861174343907, -- Ski_R15 (2 s, boucle, Movement ; un balancement des hanches par boucle)
+		Wave = 81336351163413, -- Wave_R15 (2 s, une fois, Action ; jambes au repos : à jouer à l'arrêt)
+		Queue = 129782280033901, -- Queue_R15 (3 s, boucle, Idle ; piétinement dans la file, pieds tapés)
 	},
+	ClipPriority = {
+		Idle = "Idle",
+		Walk = "Movement",
+		Run = "Movement",
+		Sit = "Idle",
+		Ski = "Movement",
+		Wave = "Action",
+		Queue = "Idle",
+	},
+	-- Gestes de Marcel (Action, sans clé dans Clips). Pas encore de Marcel dans le monde aux moments prévus (coffre
+	-- de bienvenue, navette, 1re plaque : réplique sur la ligne du bas, Utilities/MarcelRules) : prêts pour le jour
+	-- où il y sera. Point : il montre ~25° à droite de son avant et 10° vers le haut (l'orienter en conséquence).
+	-- OfferChest : coffre de 1,6 stud tenu à deux mains, pose tenue à 1,8 s. Clap : 3 claquements par seconde.
+	Gestures = {
+		Marcel_Point = { id = 90148651370417, length = 2.4, looped = false },
+		Marcel_OfferChest = { id = 70921049691564, length = 3, looped = false, hold = 1.8 },
+		Marcel_Clap = { id = 83298561386070, length = 0.667, looped = true, maxSeconds = 2.5 },
+	},
+	LoadTimeoutSeconds = 8,
 	-- Vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/<id>/details, mêmes données que
 	-- MarketplaceService:GetProductInfo) : créateur Roblox (id 1), AssetTypeId 24 (Animation). Ne dépend plus du script
 	-- Animate du joueur (ni de son pack d'animations, ni de son personnage pas encore chargé).
@@ -477,6 +512,7 @@ local Config: CharacterRigsConfig = {
 		Sit = "rbxassetid://2506281703", -- SitV2
 		Wave = "rbxassetid://507770239", -- R15Wave
 	},
+	-- Ski et Queue n'ont pas d'animation par défaut de Roblox : leur repli sert si le clip Blender ne se charge pas.
 	ClipFallback = {
 		Run = "Walk",
 		Ski = "Idle",
@@ -498,9 +534,14 @@ local Config: CharacterRigsConfig = {
 	DetailStuds = 160,
 	DetailHysteresis = 0.9,
 	HideStuds = 650,
-	WalkClipSpeed = 8,
+	-- Walk_R15 avance à 3,98 studs/s à vitesse 1 (fiche de l'Art §2) : 4 (l'ancienne marche par défaut : 8).
+	WalkClipSpeed = 4,
 	RunSpeedMin = 11,
 	RunClipSpeed = 9,
+	-- Ski_R15 : glisse sur place (pieds fixes), un balancement des hanches par boucle de 2 s. Vitesse 1 quand le skieur
+	-- fait un virage complet en 2 s : VisitorMotion.CarveWavelength (34 studs) / 2 = 17 studs/s ; un skieur de la piste
+	-- (Economy.Visitors.SkiSpeed 8 m/s x 2,5 studs/m = 20 studs/s) joue le clip à ~1,2 (R15Rules.SkiSpeed, borné).
+	SkiClipSpeed = 17,
 	SkiThickness = 0.15,
 	SkiSize = Vector3.new(0.35, 0.12, 5.2),
 	SkiColors = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") },
@@ -561,6 +602,19 @@ do
 	end
 	for _, key in Config.NamedFirst do
 		assert(Config.Named[key] ~= nil, `[Config.CharacterRigs] NamedFirst : {key} absent de Named`)
+	end
+	for clip in Config.Clips do
+		assert(Config.ClipPriority[clip] ~= nil, `[Config.CharacterRigs] ClipPriority : {clip} sans priorité`)
+	end
+	for name, gesture in Config.Gestures do
+		assert(gesture.id > 0 and gesture.id % 1 == 0, `[Config.CharacterRigs] geste {name} : identifiant`)
+		assert(gesture.length > 0, `[Config.CharacterRigs] geste {name} : durée`)
+		local hold = gesture.hold
+		assert(hold == nil or (hold >= 0 and hold <= gesture.length), `[Config.CharacterRigs] geste {name} : hold`)
+		assert(
+			not gesture.looped or (gesture.maxSeconds ~= nil and gesture.maxSeconds > 0),
+			`[Config.CharacterRigs] geste {name} : une boucle s'arrête (maxSeconds)`
+		)
 	end
 end
 
