@@ -16,6 +16,9 @@
 --   pour un diamant givré) ; le client limite la portée et le nombre (UI/RarityBeam).
 -- - Init des modules d'interface : UI/Refonte (ui-ux) initialise ChestOpening ; ChestPicker s'initialise à sa première
 --   ouverture. L'ouverture du menu (bouton, carnet) appartient à l'ui-ux.
+-- - 2026-12-10 : chances par objet (fenêtre « Détails ») : ChestPicker.SetOddsRequest(fn) -> intention
+--   ChestOddsRequest(genre) (genres de coffre, "IceEpic", "IceKey") ; réponse ChestOdds -> ChestPicker.SetOdds(view).
+--   Le client ne calcule aucune chance.
 --
 -- API publique : aucune.
 
@@ -177,10 +180,33 @@ local function send(kind: string, count: number)
 	Net.FireServer(Network.Names.ChestOpenKind, kind, n)
 end
 
+-- Chances par objet (CHANCES_PAR_OBJET.md) : intention ChestOddsRequest(genre) ; le serveur répond par ChestOdds
+-- (Types/Chest.OddsView), puis la renvoie de lui-même quand la pitié, le chocolat ou PolicyService changent.
+local ODDS_KINDS: { [string]: boolean } = { IceEpic = true, IceKey = true }
+for kind in CHEST_KINDS do
+	ODDS_KINDS[kind] = true
+end
+
+local function requestOdds(kind: string)
+	if not active or not ODDS_KINDS[kind] then
+		return
+	end
+	Net.FireServer(Network.Names.ChestOddsRequest, kind)
+end
+
+local function onOdds(view: unknown)
+	if typeof(view) ~= "table" or typeof((view :: any).kind) ~= "string" then
+		return
+	end
+	call("ChestPicker.SetOdds", ChestPicker.SetOdds, view)
+end
+
 function ChestController.Init() end
 
 function ChestController.Start()
 	call("ChestPicker.SetHandler", ChestPicker.SetHandler, send)
+	call("ChestPicker.SetOddsRequest", ChestPicker.SetOddsRequest, requestOdds)
+	Net.OnClientEvent(Network.Names.ChestOdds, onOdds)
 	Net.OnClientEvent(Network.Names.ChestState, onState)
 	Net.OnClientEvent(Network.Names.ChestResult, onResult)
 	Net.OnClientEvent(Network.Names.RarityBeam, onBeam)
