@@ -1,0 +1,68 @@
+{
+ "name": "MET_Collection_BrazierSummit",
+ "triangles": 1492,
+ "parts": {
+  "MET_Collection_BrazierSummit_Ember": 232,
+  "MET_Collection_BrazierSummit_Flame_Fire": 420,
+  "MET_Collection_BrazierSummit_Iron": 716,
+  "MET_Collection_BrazierSummit_Snow": 40,
+  "MET_Collection_BrazierSummit_Stone": 84
+ },
+ "size_studio": [
+  12.37,
+  17.01,
+  12.2
+ ],
+ "markers": {
+  "Fire": [
+   0.055,
+   12.4,
+   0.0
+  ],
+  "Ember_1": [
+   0.055,
+   14.2,
+   0.0
+  ],
+  "Ember_2": [
+   0.955,
+   13.2,
+   -0.5
+  ],
+  "Ember_3": [
+   -0.745,
+   13.6,
+   0.6
+  ],
+  "Arrival_1": [
+   4.255,
+   0.8,
+   -7.275
+  ],
+  "Arrival_2": [
+   0.055,
+   0.8,
+   -8.4
+  ],
+  "Arrival_3": [
+   -4.145,
+   0.8,
+   -7.275
+  ],
+  "Arrival_4": [
+   0.055,
+   0.8,
+   8.4
+  ]
+ },
+ "colliders": [
+  "Tier1",
+  "Tier1_45",
+  "Tier2",
+  "Tier2_45",
+  "Tier3",
+  "Tier3_45",
+  "Bowl"
+ ],
+ "date": "2026-12-10"
+}

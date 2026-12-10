@@ -1,0 +1,61 @@
+{
+ "name": "MET_Collection_ForgeEmber",
+ "triangles": 850,
+ "parts": {
+  "MET_Collection_ForgeEmber_Ember": 176,
+  "MET_Collection_ForgeEmber_Hammer_Iron": 56,
+  "MET_Collection_ForgeEmber_Iron": 234,
+  "MET_Collection_ForgeEmber_LeatherDark": 152,
+  "MET_Collection_ForgeEmber_Stone": 232
+ },
+ "size_studio": [
+  13.4,
+  13.67,
+  11.6
+ ],
+ "markers": {
+  "HammerPivot": [
+   0.3,
+   4.1,
+   -1.7
+  ],
+  "Strike": [
+   2.45,
+   3.75,
+   -1.65
+  ],
+  "Fire": [
+   -2.6,
+   3.5,
+   2.4
+  ],
+  "Ember_1": [
+   2.45,
+   3.85,
+   -1.6
+  ],
+  "Ember_2": [
+   -2.6,
+   3.7,
+   2.4
+  ],
+  "Ember_3": [
+   -2.6,
+   13.8,
+   2.6
+  ],
+  "SharpenCenter": [
+   0.0,
+   0.5,
+   -2.5
+  ]
+ },
+ "colliders": [
+  "Slab",
+  "Hearth",
+  "Chimney",
+  "AnvilBlock",
+  "Bellows"
+ ],
+ "date": "2026-12-10"
+}

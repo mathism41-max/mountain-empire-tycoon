@@ -1,0 +1,55 @@
+{
+ "name": "MET_Collection_GearAuroraBoard",
+ "triangles": 972,
+ "parts": {
+  "MET_Collection_GearAuroraBoard_Aurora": 248,
+  "MET_Collection_GearAuroraBoard_Crystal": 72,
+  "MET_Collection_GearAuroraBoard_Gold": 412,
+  "MET_Collection_GearAuroraBoard_Lacquer": 64,
+  "MET_Collection_GearAuroraBoard_LeatherDark": 176
+ },
+ "size_studio": [
+  3.82,
+  1.34,
+  9.4
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   0.6,
+   -1.652
+  ],
+  "Foot_Front": [
+   0.0,
+   0.6,
+   -2.602
+  ],
+  "Foot_Back": [
+   0.0,
+   0.6,
+   -0.702
+  ],
+  "Nose": [
+   0.0,
+   1.161,
+   -4.702
+  ],
+  "Trail_L": [
+   -0.6,
+   0.95,
+   4.648
+  ],
+  "Trail_R": [
+   0.6,
+   0.95,
+   4.648
+  ],
+  "Glint": [
+   0.0,
+   0.65,
+   -1.652
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
