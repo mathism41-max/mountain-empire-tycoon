@@ -585,7 +585,7 @@ def clip_marcel_offer():
         k = hermite(K, t)
         rest = tuple(J[("Left" if s < 0 else "Right") + "Hand"])
         a = (s * hw, 0.95, 2.75)
-        b = (s * hw, 1.55, 3.0)
+        b = (s * hw, 1.27, 3.05)
         w = lerp3(rest, a, smooth(k)) if k <= 1 else lerp3(a, b, k - 1.0)
         return (w, (s * 2.3, -0.6, 2.0))
 
@@ -597,16 +597,30 @@ def clip_marcel_offer():
 
 
 def preview_offer(N, t_of):
+    """Coffre de l'apercu : entre les deux mains, oriente comme le buste ; visible quand les mains le tiennent."""
     props = bpy.data.collections.new("Props")
     sc.collection.children.link(props)
-    f_hold = int(A.fr(1.8))
-    sc.frame_set(f_hold)
-    hc = [arm.matrix_world @ arm.pose.bones[f"{side}Hand"].matrix @ Vector((0, 0.15 * U, 0)) for _, side in SIDES]
-    mid = (hc[0] + hc[1]) / 2
     chest = prop_box("Chest", OFFER_CHEST, (0.55, 0.33, 0.15, 1), props)
-    lid = prop_box("ChestBand", (OFFER_CHEST[0] + 0.04, 0.2, OFFER_CHEST[2] + 0.04), (0.85, 0.65, 0.2, 1), props)
-    attach(chest, "RightHand", Matrix.Translation(mid + Vector((0, 0, 0.25 * U))))
-    attach(lid, "RightHand", Matrix.Translation(mid + Vector((0, 0, 0.25 * U))))
+    band = prop_box("ChestBand", (OFFER_CHEST[0] + 0.04, 0.2, OFFER_CHEST[2] + 0.04), (0.85, 0.65, 0.2, 1), props)
+    band.parent = chest
+    K = [(0.0, 0.0), (0.5, 1.0), (1.05, 2.05), (1.2, 2.0), (2.4, 2.0), (2.75, 1.0), (3.0, 0.0)]
+    for f in range(1, N + 2):
+        sc.frame_set(f)
+        hc = [arm.matrix_world @ arm.pose.bones[f"{side}Hand"].matrix @ Vector((0, 0.15 * U, 0)) for _, side in SIDES]
+        mid = (hc[0] + hc[1]) / 2 + Vector((0, 0, 0.2 * U))
+        R = deform(arm, "UpperTorso").to_3x3().normalized()
+        k = hermite(K, t_of(f))
+        held = k >= 0.97 and t_of(f) < 2.6
+        chest.location = mid
+        chest.rotation_mode = "XYZ"
+        chest.rotation_euler = R.to_euler()
+        chest.scale = (1, 1, 1) if held else (0.001, 0.001, 0.001)
+        for path in ("location", "rotation_euler", "scale"):
+            chest.keyframe_insert(path, frame=f)
+    for fc in A.fcurves(chest):
+        if fc.data_path == "scale":
+            for kp_ in fc.keyframe_points:
+                kp_.interpolation = "CONSTANT"
     A.preview_stage(sc, floor_checker=False)
     sc.frame_set(1)
     return None, 0.0, (-6.5, 9.5, 4.8), (0, 0.8, 2.8), (0, 15, 32, 54, 80, 88)
