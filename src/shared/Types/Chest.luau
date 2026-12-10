@@ -167,6 +167,13 @@ export type OpenOdds = {
 	diamondPpm: number, -- v7 : diamant (Légendaire ou mieux), millionièmes (1 000 = 1 sur 1 000)
 	luckFrost: number, -- v7 : multiplicateur appliqué au givré (1..VariantLuckCap)
 	luckDiamond: number, -- v7 : multiplicateur appliqué au diamant (1..VariantLuckCap)
+	-- 2026-12-10 (DEC-119, CHANCES_PAR_OBJET §2.1) : plancher du coffre de glace ("Epic" : 1er cadeau ; "Legendary" : clé
+	-- de glace), nil hors coffre de glace.
+	iceFloor: CosmeticRarity?,
+	-- Limited de coffre NON possédés tirables à cette ouverture (Config/EconomyShop.ChestLimitedIds), chacun à 1 sur
+	-- limitedOneIn ; les raretés se partagent le reste (1 - #limiteds / limitedOneIn). Vide au lancement.
+	limiteds: { string },
+	limitedOneIn: number, -- 0 si aucun Limited tirable
 }
 
 -- v7 : sources de la chance de variantes d'une ouverture (serveur ; ChestRules.LuckMultipliers).
@@ -246,6 +253,48 @@ export type OpenPayload = {
 	kind: ChestKind,
 	results: { OpenResult },
 	pityCounters: { number },
+	-- 2026-12-10 (DEC-119) : coffre de glace du cadeau du jour (ouvert tout de suite) : son plancher ("Epic" : coffre de
+	-- glace du 1er cadeau ; "Legendary" : clé de glace). Absent pour un coffre ordinaire. `kind` vaut alors "Glow".
+	ice: CosmeticRarity?,
+}
+
+-- ===== Chances PAR OBJET affichées (Remote ChestOdds ; Utilities/ChestOddsRules ; CHANCES_PAR_OBJET.md) =====
+-- CONTRAT (2026-12-10, écran « Détails » de l'ui-ux) : ne pas changer sans prévenir l'ui-ux.
+-- Genre affiché : un genre de coffre (ChestKind) ou un coffre de glace du cadeau du jour ("IceEpic" : Épique ou mieux,
+-- 1er cadeau ; "IceKey" : clé de glace, Légendaire ou mieux).
+export type OddsViewKind = ChestKind | "IceEpic" | "IceKey"
+-- Pourcentages 0..100 ARRONDIS (CHANCES_PAR_OBJET §2.3 : 4 décimales au-delà de la décimale du 1er chiffre non nul,
+-- 4 décimales au moins).
+export type OddsViewItem = {
+	id: string, -- identifiant du catalogue (le client écrit le nom et l'image)
+	pct: number, -- chance de CET objet
+	owned: boolean, -- déjà possédé (doublon possible : la ligne reste)
+	shards: number?, -- déjà possédé : éclats donnés par un doublon ; absent si non possédé ou potion qui gagne une charge
+}
+export type OddsViewRarity = {
+	rarity: CosmeticRarity, -- ordre de Config/Rarities ; "Limited" : groupe des Limited de coffre non possédés
+	pct: number, -- chance de la rareté (somme de ses objets, arrondie)
+	items: { OddsViewItem }, -- même chance pour chaque objet du groupe (Limited : 1 sur N chacun)
+}
+export type OddsViewPity = {
+	opens: number, -- ouvertures comptées sans la rareté garantie (compteur du serveur)
+	threshold: number, -- la garantie tombe au plus tard à la threshold-ième ouverture (encore threshold - opens)
+	guarantee: CosmeticRarity, -- rareté garantie, ou mieux
+	pctNext: number?, -- chance (arrondie) que la PROCHAINE ouverture donne `guarantee` ou mieux (100 si elle est due)
+}
+export type OddsViewLuck = {
+	cups: number, -- tasses de chocolat de chance actives (1..CocoaMaxCups)
+	bonusPct: number, -- bonus du chocolat sur la chance de variantes (+25 % par tasse) ; les chances des OBJETS ne
+	-- changent pas (CHANCES_PAR_OBJET §5) : givré et diamant à jour dans ChestState (frost, diamond)
+}
+export type OddsView = {
+	kind: string, -- OddsViewKind
+	total: number, -- somme EXACTE des chances avant arrondi : 100
+	rounded: boolean, -- au moins une ligne arrondie : afficher la mention « Chances arrondies… »
+	rarities: { OddsViewRarity },
+	pity: OddsViewPity?, -- absent pour les coffres de glace
+	luck: OddsViewLuck?, -- présent seulement pendant un chocolat de chance
+	restricted: boolean, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables quand même)
 }
 
 -- État des coffres pour ChestPicker et ChestHistory (Remote ChestState, serveur -> client propriétaire) : réserve par

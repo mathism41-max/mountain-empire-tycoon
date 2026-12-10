@@ -87,6 +87,16 @@ export type EconomyShopConfig = {
 	-- profil (jamais dans le cycle des semaines suivantes) ; il REMPLACE le coffre du cycle de ce cadeau-là (pin) :
 	-- { "Epic", "Legendary" } = 1er cadeau : IceChestEpicOdds ; 2e cadeau : clé de glace (IceChestOdds).
 	FirstGiftIce: { CosmeticRarity },
+	-- DEC-120 (créateur, 2026-12-10 03:04) : numéros de cadeau OUVERT qui donnent une clé de glace (IceChestOdds, Légendaire
+	-- ou mieux) EN PLUS du cadeau du cycle de ce jour-là, une seule fois dans la vie du profil. Exception assumée à la
+	-- règle « pas plus vite » (COFFRES_V7 §3.5) ; economy_daily_gifts_sim.py, contrôles W2 et I1f.
+	IceKeyMilestones: { number },
+	-- Limited de coffre numérotés (DEC-106, COFFRES_V7 §3.7 et §13 ; CHANCES_PAR_OBJET §2.1) : chance PAR OBJET non possédé,
+	-- « 1 sur N » (lignes disjointes, un seul tirage uniforme ; Utilities/ChestRules). Coffres de glace : N du coffre de
+	-- l'aurore. ChestLimitedIds : identifiants du catalogue (rareté "Limited") tirables en coffre ; VIDE tant que les 5
+	-- Limited de coffre ne sont pas dans Config/Catalog (au lancement : aucune ligne Limited, chances m = 0 du §3).
+	ChestLimitedOneIn: { [ChestKind]: number },
+	ChestLimitedIds: { string },
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
 	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
 	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
@@ -256,6 +266,11 @@ local EconomyShop: EconomyShopConfig = {
 	-- DEC-119 (economy_daily_gifts_sim.py, contrôles I1 à I4 et W1) : 47,5 % / 32,5 % / 13,75 % / 6,25 %.
 	IceChestEpicOdds = table.freeze({ Epic = 3_800, Legendary = 2_600, Mythic = 1_100, Divine = 500 }),
 	FirstGiftIce = table.freeze({ "Epic", "Legendary" } :: { CosmeticRarity }),
+	-- DEC-120 : la clé de glace du 14e cadeau est GARDÉE (CALENDRIER_CADEAUX §4, option 14 A).
+	IceKeyMilestones = table.freeze({ 14 }),
+	-- COFFRES_V7 §13 (valeurs de l'économie, reportées par le Lead le 2026-12-10).
+	ChestLimitedOneIn = table.freeze({ Pine = 50_000, Alpine = 25_000, Summit = 12_000, Glow = 6_000 }),
+	ChestLimitedIds = table.freeze({} :: { string }),
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({

@@ -371,6 +371,47 @@ function LiveChecks.Chests(config: any?): { string }
 	if iceTotal <= 0 then
 		table.insert(problems, "IceChestOdds : vide")
 	end
+	-- DEC-119 : coffre de glace « Épique ou mieux » du 1er cadeau (plancher Épique, mêmes règles que IceChestOdds).
+	local iceEpicTotal = 0
+	for rarity, odds in c.IceChestEpicOdds or {} do
+		local r = RANK[rarity]
+		if r == nil or r < RANK.Epic or not SPEC[rarity].inChests or not isInt(odds, 0, Chest.OddsTotal) then
+			table.insert(problems, `IceChestEpicOdds : {tostring(rarity)} invalide (Épique ou mieux)`)
+		else
+			iceEpicTotal += odds
+		end
+	end
+	if iceEpicTotal <= 0 then
+		table.insert(problems, "IceChestEpicOdds : vide")
+	end
+	-- DEC-119 / DEC-120 : planchers des coffres de glace des cadeaux (1er : Épique, 2e : Légendaire) et clés en plus.
+	local firstIce = c.FirstGiftIce or {}
+	for index, floor in firstIce do
+		if floor ~= "Epic" and floor ~= "Legendary" then
+			table.insert(problems, `FirstGiftIce[{index}] : plancher {tostring(floor)} invalide (Epic ou Legendary)`)
+		end
+	end
+	for _, milestone in c.IceKeyMilestones or {} do
+		if not isInt(milestone, #firstIce + 1, 100_000) then
+			table.insert(problems, `IceKeyMilestones : {tostring(milestone)} invalide (après FirstGiftIce)`)
+		end
+	end
+	-- DEC-106 : Limited de coffre (1 sur N par objet ; N > nombre de Limited, sinon les raretés n'ont plus de place).
+	local limitedIds = c.ChestLimitedIds or {}
+	for _, kind in Chest.ChestKindList do
+		local oneIn = (c.ChestLimitedOneIn or {})[kind]
+		if not isInt(oneIn, 1_000, 10_000_000) or oneIn <= #limitedIds then
+			table.insert(problems, `ChestLimitedOneIn.{kind} invalide`)
+		end
+	end
+	local seenLimited: { [string]: boolean } = {}
+	for _, id in limitedIds do
+		local entry = Catalog.ById[id]
+		if entry == nil or entry.rarity ~= "Limited" or seenLimited[id] then
+			table.insert(problems, `ChestLimitedIds : {tostring(id)} invalide (Limited du catalogue, une fois)`)
+		end
+		seenLimited[id] = true
+	end
 	for _, rarity in Alpha.RarityList do
 		if drawable[rarity] and (items[rarity] or 0) == 0 then
 			table.insert(problems, `Items : aucun objet de rareté tirable {rarity}`)

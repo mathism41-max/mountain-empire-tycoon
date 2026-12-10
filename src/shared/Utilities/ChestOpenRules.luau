@@ -48,6 +48,8 @@ export type BatchInput = {
 	globe: boolean, -- neige de la boule à neige en cours (givré x2)
 	luck: Chest.LuckInput?, -- v7 : aurore, chocolat, soir (lu par le serveur à l'heure du tirage)
 	rig: Rig?,
+	-- DEC-119 : coffre de glace du cadeau du jour (plancher "Epic" | "Legendary") ; kind = "Glow", stock = 1, aucune pitié.
+	iceFloor: string?,
 }
 
 export type BatchResult = {
@@ -62,6 +64,7 @@ export type BatchResult = {
 	newDiamonds: { string }, -- diamants « n° en attente » à demander à SerialService
 	best: string?, -- meilleure rareté du lot (rayon de lumière)
 	bestDiamond: boolean, -- le lot contient un diamant givré
+	anomalies: { string }, -- garde-fou ChestRules.Apply (« LimitedOwned:<id> ») : à journaliser par l'appelant
 }
 
 local ChestOpenRules = {}
@@ -150,8 +153,13 @@ local function draw(
 	rng: Random,
 	rigged: boolean
 ): Chest.ChestDraw?
-	local context: ChestRules.OddsContext =
-		{ pity = pity, globe = input.globe, secretsOwned = state.owned, luck = input.luck }
+	local context: ChestRules.OddsContext = {
+		pity = pity,
+		globe = input.globe,
+		secretsOwned = state.owned,
+		luck = input.luck,
+		iceFloor = input.iceFloor,
+	}
 	local result = ChestRules.Draw(input.kind, state, context, rng)
 	local rig = if rigged then input.rig else nil
 	if rig == nil or result == nil then
@@ -195,6 +203,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 		newDiamonds = {},
 		best = nil,
 		bestDiamond = false,
+		anomalies = {},
 	}
 	if ChestRules.Spec(input.kind) == nil then
 		out.stopped = "Invalid"
@@ -227,8 +236,11 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 		}
 		shards = applied.shards
 		pity = drawn.nextPity
+		if applied.anomaly ~= nil then
+			table.insert(out.anomalies, `{applied.anomaly}:{drawn.item}`)
+		end
 		local bagFull = false
-		if not drawn.duplicate then
+		if not drawn.duplicate and applied.anomaly == nil then
 			bag, bagFull = autoBag(bag, input.equip, drawn.item)
 		end
 		local secret = drawn.secret
@@ -245,8 +257,8 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			id = drawn.item,
 			rarity = drawn.rarity,
 			category = if entry then entry.category else "",
-			duplicate = drawn.duplicate,
-			shards = drawn.shards,
+			duplicate = drawn.duplicate or applied.anomaly ~= nil,
+			shards = drawn.shards + applied.guardShards,
 			stars = drawn.stars,
 			starAdded = drawn.starAdded,
 			pity = drawn.pity,

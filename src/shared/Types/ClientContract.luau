@@ -195,6 +195,9 @@ local PlayerAttributes = table.freeze({
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
 	DecorsOwed = "DecorsOwed", -- string : décorations offertes à poser (genres séparés par des virgules)
+	-- DEC-119 / DEC-120 : string : coffre de glace du PROCHAIN cadeau ("IceEpic" | "IceKey", genre de ChestOddsRequest),
+	-- "" sinon ou si les coffres sont éteints pour le joueur. Sert à montrer « Détails » avant l'ouverture du cadeau.
+	DailyIce = "DailyIce",
 	-- DEC-058 : plus d'attribut VisitorLook (les visiteurs n'ont pas de version d'apparence : modèles P9 dès le départ).
 	-- Grand chalet du sommet (SummitService, DEC-059 ; posé au chargement puis à chaque changement) : `gc` de la
 	-- sauvegarde (Utilities/SummitRules.Decode : blocs, site, découverte, jour de soirée). Lecture seule côté client.

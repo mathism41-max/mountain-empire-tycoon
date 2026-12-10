@@ -535,6 +535,9 @@ export type DailyGiftResult = {
 	party: number, -- boosts Fête ajoutés au stock (0 ou 1)
 	speed: number,
 	decor: string?, -- genre de décoration offert
+	-- DEC-119 / DEC-120 : coffre de glace donné ET déjà ouvert par ce cadeau (plancher "Epic" | "Legendary" ; résultat par
+	-- ChestResult, `ice`). Absent : aucun coffre de glace (ou coffres éteints pour ce joueur).
+	ice: string?,
 }
 
 -- ===== 8. Tous les champs sauvegardés de la refonte (schéma v9, B2) =====
