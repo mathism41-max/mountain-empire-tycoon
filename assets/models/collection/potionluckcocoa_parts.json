@@ -1,0 +1,29 @@
+{
+ "name": "MET_Collection_PotionLuckCocoa",
+ "triangles": 356,
+ "parts": {
+  "MET_Collection_PotionLuckCocoa_Cocoa": 44,
+  "MET_Collection_PotionLuckCocoa_Red": 212,
+  "MET_Collection_PotionLuckCocoa_White": 80,
+  "MET_Collection_PotionLuckCocoa_WoodLight": 20
+ },
+ "size_studio": [
+  0.78,
+  0.89,
+  0.6
+ ],
+ "markers": {
+  "Grip": [
+   0.318,
+   0.3,
+   -0.012
+  ],
+  "Steam": [
+   -0.102,
+   0.8,
+   -0.012
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

@@ -1,0 +1,23 @@
+{
+ "name": "MET_Collection_PalMarmotBeanie",
+ "triangles": 340,
+ "parts": {
+  "MET_Collection_PalMarmotBeanie_Anchor": 8,
+  "MET_Collection_PalMarmotBeanie_FabricCream": 136,
+  "MET_Collection_PalMarmotBeanie_WoolRed": 196
+ },
+ "size_studio": [
+  1.11,
+  1.33,
+  2.69
+ ],
+ "markers": {
+  "HatPoint": [
+   0.0,
+   0.911,
+   -0.745
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

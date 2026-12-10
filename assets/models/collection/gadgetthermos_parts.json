@@ -1,0 +1,30 @@
+{
+ "name": "MET_Collection_GadgetThermos",
+ "triangles": 492,
+ "parts": {
+  "MET_Collection_GadgetThermos_FabricCream": 192,
+  "MET_Collection_GadgetThermos_Iron": 84,
+  "MET_Collection_GadgetThermos_Red": 72,
+  "MET_Collection_GadgetThermos_Steel": 120,
+  "MET_Collection_GadgetThermos_WoolNavy": 24
+ },
+ "size_studio": [
+  0.6,
+  1.43,
+  0.46
+ ],
+ "markers": {
+  "Grip": [
+   -0.067,
+   0.55,
+   0.0
+  ],
+  "Steam": [
+   -0.067,
+   1.45,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

@@ -1,0 +1,35 @@
+{
+ "name": "MET_Collection_GadgetShovel",
+ "triangles": 502,
+ "parts": {
+  "MET_Collection_GadgetShovel_FabricCream": 144,
+  "MET_Collection_GadgetShovel_Iron": 60,
+  "MET_Collection_GadgetShovel_Steel": 108,
+  "MET_Collection_GadgetShovel_WoodLight": 126,
+  "MET_Collection_GadgetShovel_WoolRed": 64
+ },
+ "size_studio": [
+  0.8,
+  3.19,
+  0.25
+ ],
+ "markers": {
+  "Grip": [
+   0.0,
+   2.0,
+   0.034
+  ],
+  "Grip_2": [
+   0.0,
+   3.0,
+   0.034
+  ],
+  "Blade": [
+   0.0,
+   0.3,
+   -0.066
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
