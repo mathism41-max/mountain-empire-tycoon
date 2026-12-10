@@ -95,7 +95,14 @@ end
 local function giveChest(player: Player, data: any, state: State, played: number)
 	local floor = EarlyMoments.Chest.IceFloor
 	-- Même chemin que le 1er cadeau du jour (DailyGiftService) : tirage, écriture et ChestResult sans yield.
-	local ok, err = ChestService.OpenIce(player, floor)
+	-- QA 2026-12-10 (D1) : une erreur APRÈS l'écriture du lot (annonce, sac, rayon) ne doit jamais redonner le coffre
+	-- chaque seconde : en cas d'erreur, le moment est marqué fait quand même (au pire un coffre perdu, jamais doublé).
+	local called, ok, err = pcall(ChestService.OpenIce, player, floor)
+	if not called then
+		markDone(player, data, state, "Chest", played)
+		warn(`[EarlyMoment] {player.UserId} : erreur à l'ouverture du coffre de bienvenue, marqué donné : {ok}`)
+		return
+	end
 	if not ok then
 		state.chestRetryAt = os.clock() + CHEST_RETRY_SECONDS
 		print(
