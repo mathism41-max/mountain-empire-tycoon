@@ -1365,11 +1365,11 @@ Strings.Story = deepFreeze({
 			Title = "Les sièges de Steve",
 			-- 2026-12-08 (bug PS5) : le vestige n'a aucun bouton ; le serveur compte les « Sections » du télésiège POSÉ.
 			Goal = "Pose un télésiège, puis achète ses sections 1 et 2",
-			Before = "Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Pistes), puis remets-le en état section par section dans son menu d'améliorations.",
+			Before = "Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Bâtir), puis remets-le en état section par section dans son menu d'améliorations.",
 			After = "Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne.",
 			Open = {
 				"Marcel : Le vieux télésiège de Steve… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.",
-				"Marcel : Pose un télésiège neuf (Triangle, onglet Pistes), puis achète ses sections, en commençant par le bas.",
+				"Marcel : Pose un télésiège neuf (Triangle, onglet Bâtir), puis achète ses sections, en commençant par le bas.",
 			},
 			Done = {
 				"Marcel : Deux sections sur trois ! Il ne manque plus que le haut de la ligne.",
@@ -2199,7 +2199,7 @@ Strings.Heritage = deepFreeze({
 	},
 	-- Vestige pas encore actionnable au chapitre en cours.
 	Locked = {
-		OldChairlift = "Il dort sous la rouille. Pour le chapitre 2, pose un télésiège neuf (Triangle, onglet Pistes).",
+		OldChairlift = "Il dort sous la rouille. Pour le chapitre 2, pose un télésiège neuf (Triangle, onglet Bâtir).",
 	},
 	NotClearable = "Ce vestige de Steve ne se dégage pas.",
 	-- Après coup (état du vestige changé par le serveur).
