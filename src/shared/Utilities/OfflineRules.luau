@@ -30,6 +30,7 @@ local AfterChaletRules = require(script.Parent.AfterChaletRules)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Monetization = require(script.Parent.Parent.Config.Monetization)
 local RenownRules = require(script.Parent.RenownRules)
 local RenownTier = require(script.Parent.RenownTier)
 local SummitRules = require(script.Parent.SummitRules)
@@ -260,6 +261,20 @@ function OfflineRules.Reference(window: Window, refCap: number?): number?
 	local q = math.floor(total) // n
 	local perMinute = q * 60 + math.floor((total - q * n) * 60 / n)
 	return math.clamp(perMinute, 0, cap)
+end
+
+-- Relecture QA M3 : le règlement peut-il partir ? Le plafond du crédit compte le pass ×2 (CustomerSpend.Permanent) :
+-- on attend que sa possession soit CONNUE (`passKnown` : boutique éteinte pour ce joueur, ou RobuxPasses.IsKnown), au
+-- plus `maxWait` secondes (défaut Monetization.OfflinePassWaitSeconds) ; au-delà, règlement sans le pass (prudent).
+function OfflineRules.PassWaitOver(passKnown: boolean, waitedSeconds: number, maxWait: number?): boolean
+	if passKnown then
+		return true
+	end
+	local limit = maxWait or Monetization.OfflinePassWaitSeconds
+	local waited = if typeof(waitedSeconds) == "number" and waitedSeconds == waitedSeconds
+		then waitedSeconds
+		else math.huge
+	return waited >= limit
 end
 
 return table.freeze(OfflineRules)

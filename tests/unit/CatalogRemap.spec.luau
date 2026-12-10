@@ -124,9 +124,9 @@ local function record21(): { [string]: any }
 end
 
 return function(test: TestKit.TestFn)
-	test("table v6 -> v7 : 113 places, 90 gardées, 23 retirées (dont le Limited), ordre v7 de 123 places", function()
+	test("table v6 -> v7 : 113 places, 90 gardées, 23 retirées (dont le Limited), ordre v7 de 124 places", function()
 		Equal(#CatalogRemap.V6Order, 113)
-		Equal(#Catalog.Order, 123) -- 122 + SpyglassBrass (DEC-107 C, ajouté à la fin)
+		Equal(#Catalog.Order, 124) -- 122 + SpyglassBrass (DEC-107 C) + SnowmobPioneer (DEC-120), ajoutés à la fin
 		local kept, removed = 0, 0
 		for index, id in CatalogRemap.V6Order do
 			local newIndex = CatalogRemap.V6ToV7(index)

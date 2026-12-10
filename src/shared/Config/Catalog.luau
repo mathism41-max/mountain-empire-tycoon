@@ -1,5 +1,5 @@
 --!strict
--- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre, 4 Limited, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (123 places). Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
+-- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre, 4 Limited, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (124 places). Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
 --
 -- Source : docs/design/COFFRES_V7.md (DEC-100 : aucun vêtement, 23 objets retirés et 31 ajoutés ; DEC-101 : radio et
 -- affiche, seules capacités d'argent ; réponses du créateur du 2026-12-09 17:31 UTC : cadre « éclipse » au carnaval).
@@ -305,6 +305,19 @@ local REWARDS: { CatalogItem } = table.freeze({
 	placed("RadioVintage", "Epic", "Decor", "SmallDecor", cap("ClientSpend", 1, { effectPct = 10 })),
 })
 
+-- ===== Objets EXCLUSIFS de la boutique Robux (DEC-118, DEC-120) : donnés par un achat, JAMAIS tirés en coffre =====
+-- Hors des coffres, de la vitrine, de l'atelier et des éclats (absents de ITEMS, donc de Config/EconomyShop.Items) ;
+-- présents dans BY_ID (possession, équipement, capacité) et dans l'ordre figé, à la fin. Contrôlés par
+-- Utilities/LiveChecks.Catalog comme un objet de leur rareté, jamais comptés dans ItemsPerRarity.
+-- Don : Services/RobuxShopService (RobuxShopRules.GrantPack, Config/Monetization.Pack.SledItemId).
+local EXCLUSIVES: { CatalogItem } = table.freeze({
+	-- DEC-120 : motoneige « Pionnier », version Divine du pack « Pionnier » (rouge et bois), conduisible tout de suite
+	-- (Config/Snowmobile.Unlock.ItemEquips : habillage "SkinSnowmob"). Capacité VISUELLE seulement (traînée d'étoiles,
+	-- palier 4 exigé par le point 20 pour une Divine) : aucun avantage de jeu vendu contre des Robux (DEC-107).
+	-- Rendu de l'habillage : à faire (Lead + Art).
+	worn("SnowmobPioneer", "Divine", "RideSkin", "SkinSnowmob", cap("StarTrail", 4, { duration = 60 })),
+})
+
 -- ===== ORDRE FIGÉ v7 de la sauvegarde (COFFRES_V7 §11.1 ; ajouter À LA FIN seulement) =====
 local ORDER: { string } = table.freeze({
 	-- 1 à 28 : Commun
@@ -440,6 +453,8 @@ local ORDER: { string } = table.freeze({
 	-- 123 : DEC-107 C, longue-vue en laiton (COFFRES_V7 §20.2), Épique qui tient la place de la radio dans les coffres
 	-- (la radio garde le 69).
 	"SpyglassBrass",
+	-- 124 : DEC-120, motoneige « Pionnier » (Divine, exclusive au pack « Pionnier »).
+	"SnowmobPioneer",
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
 
@@ -450,7 +465,7 @@ for position, id in ORDER do
 end
 table.freeze(INDEX)
 local BY_ID: { [string]: CatalogItem } = {}
-for _, list in { ITEMS, SECRETS, REWARDS } do
+for _, list in { ITEMS, SECRETS, REWARDS, EXCLUSIVES } do
 	for _, entry in list do
 		BY_ID[entry.id] = entry
 	end
@@ -466,11 +481,17 @@ for _, entry in REWARDS do
 	REWARD_IDS[entry.id] = true
 end
 table.freeze(REWARD_IDS)
+local EXCLUSIVE_IDS: { [string]: boolean } = {}
+for _, entry in EXCLUSIVES do
+	EXCLUSIVE_IDS[entry.id] = true
+end
+table.freeze(EXCLUSIVE_IDS)
 
 -- Noms de REPLI (relecture QA m5) : affichés tant que UI/Strings (ui-ux, propriétaire des noms) n'a pas le sien ; jamais
 -- l'identifiant brut à l'écran pour un objet de cette liste. Les noms définitifs restent dans Strings.Collection.Items.
 local FALLBACK_NAMES: { [string]: string } = table.freeze({
 	SpyglassBrass = "Longue-vue en laiton",
+	SnowmobPioneer = "Motoneige Pionnier",
 })
 
 return table.freeze({
@@ -479,6 +500,8 @@ return table.freeze({
 	SecretIds = SECRET_IDS,
 	Rewards = REWARDS,
 	RewardIds = REWARD_IDS,
+	Exclusives = EXCLUSIVES,
+	ExclusiveIds = EXCLUSIVE_IDS,
 	Order = ORDER,
 	Index = INDEX,
 	ById = BY_ID,

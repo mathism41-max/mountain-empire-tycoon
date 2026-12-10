@@ -17,8 +17,10 @@ local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
+local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
+local RobuxShopRules = require(ReplicatedStorage.Shared.Utilities.RobuxShopRules)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 local Story = require(ReplicatedStorage.Shared.Config.Story)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
@@ -1117,6 +1119,39 @@ return function(test: TestKit.TestFn)
 		-- Liste v6 : même pire cas v18 avec l'ordre figé à 256 places (DEC-065 : <= 24 576 octets).
 		print(`[SaveV8] Pire cas v18 + ordre figé à 256 places : {bytes18 + catalogSlack} octets / {BUDGET_BYTES}`)
 		True(bytes18 + catalogSlack < BUDGET_BYTES, "pire cas v18 avec 256 places de collection sous le budget")
+		-- Relecture QA M5 (2026-12-10) : boutique Robux au pire cas dans `processedPurchases` : ReceiptHistoryMax reçus
+		-- (PurchaseId de 64 caractères, la longueur maximale acceptée par RobuxShopRules.IsValidPurchaseId) et les 5 clés
+		-- réservées « ~pk* » remplies (horodatages à 10 chiffres, ×2 et thermos au maximum).
+		local shopPurchases: { [string]: number } = {}
+		RobuxShopRules.WritePack(shopPurchases, {
+			offeredAt = NOW + 999_999,
+			boughtAt = NOW + 999_999,
+			deliveredAt = NOW + 999_999,
+			boostLeft = RobuxShopRules.BoostSecondsMax(),
+			thermosOwed = Monetization.Pack.Thermos,
+		})
+		for index = 1, Monetization.ReceiptHistoryMax + 3 do
+			local purchaseId = string.rep(string.char(64 + index), 64)
+			True(RobuxShopRules.IsValidPurchaseId(purchaseId), "PurchaseId de 64 caractères accepté")
+			RobuxShopRules.AddReceipt(shopPurchases, purchaseId, NOW + 999_999 - index)
+		end
+		Equal(#RobuxShopRules.Receipts(shopPurchases), Monetization.ReceiptHistoryMax, "historique borné")
+		local reservedKeys = 0
+		for key in shopPurchases do
+			if string.sub(key, 1, 1) == RobuxShopRules.ReservedPrefix then
+				reservedKeys += 1
+			end
+		end
+		Equal(reservedKeys, 5, "les 5 clés ~pk* remplies")
+		local shopEncoded = table.clone(encoded18)
+		shopEncoded.processedPurchases = shopPurchases
+		local bytesShop = #HttpService:JSONEncode({ data = shopEncoded, session = record.session })
+		print(
+			`[SaveV8] Pire cas v18 + boutique Robux ({Monetization.ReceiptHistoryMax} reçus de 64 caractères, 5 clés ~pk*) : `
+				.. `{bytesShop} octets (+{bytesShop - bytes18}) ; avec l'ordre figé à 256 places : `
+				.. `{bytesShop + catalogSlack} octets / {BUDGET_BYTES}, marge {BUDGET_BYTES - bytesShop - catalogSlack}`
+		)
+		True(bytesShop + catalogSlack < BUDGET_BYTES, "pire cas avec la boutique Robux sous le budget DEC-065")
 		True(bytes18 < Limits.MaxEncodedBytes, "pire cas v18 sous le seuil d'anomalie")
 	end)
 end

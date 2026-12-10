@@ -57,6 +57,7 @@ local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local RobuxPasses = require(script.Parent.RobuxPasses)
 local ValleyService = require(script.Parent.ValleyService)
 
 type BoostData = Refonte.BoostData
@@ -149,7 +150,12 @@ function BoostService.GetSpendMultiplier(player: Player): number
 	if profile == nil or not FeatureGate.IsOn("RobuxShop", player) then
 		return other
 	end
-	return RobuxShopRules.GroupMultiplier(RobuxShopRules.ReadPack(profile.Data.processedPurchases), other)
+	-- Relecture QA m1 : ×2 du pack ignoré pour un propriétaire du pass ×2 (jamais ×4, même si la conversion a échoué).
+	return RobuxShopRules.GroupMultiplier(
+		RobuxShopRules.ReadPack(profile.Data.processedPurchases),
+		other,
+		RobuxPasses.Owns(player, "X2")
+	)
 end
 
 -- Courbe B : attributs du boost gagné (réserve « n3,n4,n5 », multiplicateur en cours, fin).

@@ -10,7 +10,7 @@
 -- Règles de lecture :
 -- - Un identifiant à 0 = offre MASQUÉE (produit pas encore créé par le Studio) : aucun appel à MarketplaceService, aucune
 --   proposition, le minuteur de 24 h du pack ne démarre pas.
--- - AUCUN prix en Robux ici : le prix affiché vient de MarketplaceService:GetProductInfo (DEC-107).
+-- - AUCUN prix en Robux ici : le prix affiché vient de MarketplaceService:GetProductInfoAsync (DEC-107).
 -- - Drapeau : Config/Features.RobuxShop. Éteint = aucune offre, aucun effet (ni ×2, ni VIP, ni pack), aucune écriture.
 -- Service : Services/RobuxShopService ; règles pures : Utilities/RobuxShopRules ; contrat client : Types/RobuxShop.
 
@@ -31,6 +31,9 @@ export type PackSpec = {
 	PassCompMinutes: number, -- propriétaire du pass ×2 : ces minutes de ×2 deviennent des minutes de recette en €
 	Thermos: number, -- charges de thermos de vitesse (vitesse seulement, aucun effet d'argent)
 	ThermosItemId: string, -- identifiant du catalogue (Config/Catalog) du thermos
+	-- DEC-120 : motoneige « Pionnier » en version Divine (Config/Catalog.Exclusives : habillage "SkinSnowmob", exclusif
+	-- au pack, jamais en coffre ni en vitrine), donnée dans le MÊME pas que l'achat : conduisible tout de suite.
+	SledItemId: string,
 	OfferFrom: "CARNET", -- l'offre apparaît à la fin du Réveil (carnet d'Émile, RenownTier.OwnsOpener "CARNET")
 	WindowHours: number, -- fenêtre de l'offre, en heures RÉELLES (os.time du serveur), depuis la 1re proposition
 	RefDivisor: number, -- CAP_MARGIN : recette de base = R_ref (radio et quartiers compris) / RefDivisor
@@ -42,6 +45,11 @@ export type BudgetSpec = {
 	TempSpendCap: number, -- produit affiche × soir
 }
 
+-- DEC-121 : sort d'un 2e reçu du pack (pack déjà acheté ; Roblox ne rembourse JAMAIS un produit non accordé) :
+--   "Compensate" : reçu accordé, l'argent du pack (max(MinCents, RefMinutes de base), raison "Pack") est versé, anomalie ;
+--   "Refuse"     : NotProcessedYet (Roblox renvoie le reçu à chaque session, le joueur ne reçoit rien).
+export type DuplicatePackPolicy = "Compensate" | "Refuse"
+
 export type MonetizationConfig = {
 	Provisional: boolean,
 	Offers: { Pack: OfferSpec, Vip: OfferSpec, X2: OfferSpec },
@@ -50,10 +58,22 @@ export type MonetizationConfig = {
 	Vip: { MoneyFactor: number, ChatTag: string, ChatTagColor: Color3 },
 	Budget: BudgetSpec,
 	ReceiptHistoryMax: number, -- reçus gardés dans la sauvegarde (les plus anciens sortent d'abord)
+	DuplicatePackReceipt: DuplicatePackPolicy, -- DEC-121
 	PromptTimeoutSeconds: number, -- une fenêtre d'achat sans réponse libère le joueur après ce délai
-	PriceRefreshSeconds: number, -- prix relus par GetProductInfo au plus toutes les ... secondes
-	OwnershipRetrySeconds: number, -- UserOwnsGamePassAsync en échec : nouvel essai après ce délai
-	OwnershipMaxRetries: number,
+	-- Relecture QA M2 : après « acheté » dans la fenêtre Roblox, le pack reste VERROUILLÉ jusqu'au traitement de son reçu
+	-- (au plus ce délai, filet si le reçu n'arrive pas dans cette session).
+	PackReceiptWaitSeconds: number,
+	PriceRefreshSeconds: number, -- prix relus par GetProductInfoAsync au plus toutes les ... secondes
+	-- Relecture QA M4 : UserOwnsGamePassAsync en échec : nouvel essai après OwnershipRetrySeconds × 2^(n-1), au plus
+	-- OwnershipRetryMaxSeconds, SANS fin tant que la possession est inconnue et que le joueur est là ; journal toutes
+	-- les OwnershipWarnEvery tentatives ratées.
+	OwnershipRetrySeconds: number,
+	OwnershipRetryMaxSeconds: number,
+	OwnershipWarnEvery: number,
+	-- Relecture QA M3 : le règlement hors ligne attend que la possession du pass ×2 soit connue, au plus ce délai.
+	OfflinePassWaitSeconds: number,
+	-- Relecture QA m7 : ×2 du pack en cours : sauvegarde demandée (MarkDirty) toutes les ... secondes consommées.
+	BoostSaveEverySeconds: number,
 }
 
 local function deepFreeze<T>(value: T): T
@@ -84,6 +104,7 @@ local Monetization: MonetizationConfig = deepFreeze({
 		PassCompMinutes = 30,
 		Thermos = 3,
 		ThermosItemId = "PotionSpeed",
+		SledItemId = "SnowmobPioneer",
 		OfferFrom = "CARNET" :: "CARNET",
 		WindowHours = 24,
 		RefDivisor = 1.5,
@@ -94,11 +115,17 @@ local Monetization: MonetizationConfig = deepFreeze({
 	Vip = { MoneyFactor = 1, ChatTag = "VIP", ChatTagColor = Color3.fromRGB(242, 193, 78) },
 	-- COFFRES_V7 §18 : budget plein (2 × 1,10 × 1 = 2,20) ; groupe des temporaires ≤ MaxMultiplier (×5) ; dépense ≤ ×1,44.
 	Budget = { Permanent = 2.20, TempGroupCap = 5, TempSpendCap = 1.44 },
-	ReceiptHistoryMax = 32,
+	-- Relecture QA M5 : 4 reçus (un reçu accordé n'est jamais renvoyé par Roblox) ; pire cas mesuré par SaveV8.spec.
+	ReceiptHistoryMax = 4,
+	DuplicatePackReceipt = "Compensate" :: DuplicatePackPolicy, -- validé par le créateur (DEC-121)
 	PromptTimeoutSeconds = 90,
+	PackReceiptWaitSeconds = 300,
 	PriceRefreshSeconds = 600,
 	OwnershipRetrySeconds = 30,
-	OwnershipMaxRetries = 10,
+	OwnershipRetryMaxSeconds = 300,
+	OwnershipWarnEvery = 10,
+	OfflinePassWaitSeconds = 10,
+	BoostSaveEverySeconds = 30,
 })
 
 return Monetization

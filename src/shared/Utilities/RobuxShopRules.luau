@@ -239,19 +239,33 @@ function RobuxShopRules.StartOffer(pack: PackSave, now: number): (PackSave, bool
 	return out, false
 end
 
--- Intention d'achat du pack : refusée si déjà acheté ("Owned"), pas encore proposé ("Phase") ou fenêtre passée
--- ("Unavailable"). Un REÇU arrivé après la fin de la fenêtre (fenêtre d'achat ouverte à 23:59) est quand même accordé
--- (MarkBought ne regarde pas la fenêtre) : le joueur a payé.
-function RobuxShopRules.CanBuyPack(pack: PackSave, now: number): (boolean, string?)
+-- Intention d'achat du pack : refusée si déjà acheté ("Owned"), si un reçu du pack est attendu ("Busy" : relecture QA
+-- M2, `awaitingReceipt` = fenêtre Roblox fermée sur « acheté » sans reçu traité, ou reçu inscrit pas encore écrit), pas
+-- encore proposé ("Phase") ou fenêtre passée ("Unavailable"). Un REÇU arrivé après la fin de la fenêtre (fenêtre
+-- d'achat ouverte à 23:59) est quand même accordé (MarkBought ne regarde pas la fenêtre) : le joueur a payé.
+function RobuxShopRules.CanBuyPack(pack: PackSave, now: number, awaitingReceipt: boolean?): (boolean, string?)
 	local status = RobuxShopRules.Status(pack, now)
 	if status == "Bought" then
 		return false, "Owned"
+	elseif awaitingReceipt == true then
+		return false, "Busy"
 	elseif status == "Hidden" then
 		return false, "Phase"
 	elseif status == "Expired" then
 		return false, "Unavailable"
 	end
 	return true, nil
+end
+
+-- Relecture QA M2 : un reçu du pack est-il encore attendu ? `since` = os.clock() de la fermeture de la fenêtre Roblox
+-- sur « acheté » (nil : rien d'attendu) ; au plus Monetization.PackReceiptWaitSeconds (filet : reçu jamais arrivé dans
+-- cette session, Roblox le renverra à la prochaine).
+function RobuxShopRules.ReceiptAwaited(since: number?, clock: number): boolean
+	if since == nil or since ~= since then
+		return false
+	end
+	local age = finite(clock, 0) - since
+	return age >= 0 and age < Monetization.PackReceiptWaitSeconds
 end
 
 -- Attribution du reçu du pack (le versement de l'argent et du ×2 suit, au carnet : Deliver). "Owned" si déjà acheté.
@@ -325,27 +339,47 @@ end
 -- ===== ×2 du pack dans le groupe des temporaires (Fête, boost gagné, ×2 du pack : le plus fort seulement) =====
 
 -- Le ×2 du pack s'applique-t-il maintenant ? Il ATTEND (sans perdre de secondes) quand un autre temporaire du groupe
--- vaut autant ou plus (Fête ×2, boost gagné ×3 à ×5).
-function RobuxShopRules.BoostApplies(pack: PackSave, otherMultiplier: number): boolean
-	return pack.deliveredAt > 0 and pack.boostLeft > 0 and finite(otherMultiplier, 1) < Monetization.Pack.BoostMult
+-- vaut autant ou plus (Fête ×2, boost gagné ×3 à ×5). Relecture QA m1 : JAMAIS pour un propriétaire du pass ×2
+-- (`ownsX2`) : ses secondes restantes sont converties en € (ConvertBoost) ; si la conversion a été refusée, le ×2 du
+-- pack reste ignoré (jamais ×4) et le service retente la conversion.
+function RobuxShopRules.BoostApplies(pack: PackSave, otherMultiplier: number, ownsX2: boolean?): boolean
+	return ownsX2 ~= true
+		and pack.deliveredAt > 0
+		and pack.boostLeft > 0
+		and finite(otherMultiplier, 1) < Monetization.Pack.BoostMult
 end
 
 -- Multiplicateur du groupe : max(autres, ×2 du pack s'il s'applique), jamais le produit, au plus TempGroupCap.
-function RobuxShopRules.GroupMultiplier(pack: PackSave, otherMultiplier: number): number
+function RobuxShopRules.GroupMultiplier(pack: PackSave, otherMultiplier: number, ownsX2: boolean?): number
 	local other = math.max(1, finite(otherMultiplier, 1))
-	local applied = if RobuxShopRules.BoostApplies(pack, other) then Monetization.Pack.BoostMult else 1
+	local applied = if RobuxShopRules.BoostApplies(pack, other, ownsX2) then Monetization.Pack.BoostMult else 1
 	return math.min(math.max(other, applied), Monetization.Budget.TempGroupCap)
 end
 
 -- Une seconde (ou `seconds`) de jeu en ligne : le ×2 du pack ne s'use que s'il s'applique.
-function RobuxShopRules.TickBoost(pack: PackSave, otherMultiplier: number, seconds: number): PackSave
+function RobuxShopRules.TickBoost(pack: PackSave, otherMultiplier: number, seconds: number, ownsX2: boolean?): PackSave
 	local step = math.max(0, math.floor(finite(seconds, 0)))
-	if step <= 0 or not RobuxShopRules.BoostApplies(pack, otherMultiplier) then
+	if step <= 0 or not RobuxShopRules.BoostApplies(pack, otherMultiplier, ownsX2) then
 		return pack
 	end
 	local out = table.clone(pack)
 	out.boostLeft = math.max(0, out.boostLeft - step)
 	return out
+end
+
+-- Relecture QA m7 : faut-il demander une sauvegarde (MarkDirty) après ce pas du ×2 ? Oui à chaque tranche de
+-- Monetization.BoostSaveEverySeconds consommée et à la fin : un plantage rend au plus une tranche (+ délai d'écriture).
+function RobuxShopRules.BoostCheckpoint(before: number, after: number): boolean
+	local b = math.max(0, math.floor(finite(before, 0)))
+	local a = math.max(0, math.floor(finite(after, 0)))
+	if a >= b then
+		return false
+	end
+	if a == 0 then
+		return true
+	end
+	local every = math.max(1, math.floor(Monetization.BoostSaveEverySeconds))
+	return (b - 1) // every ~= (a - 1) // every
 end
 
 -- ===== Budget des multiplicateurs permanents (COFFRES_V7 §18) =====
@@ -358,9 +392,171 @@ function RobuxShopRules.PassFactor(ownsX2: boolean, ownsVip: boolean, radioFacto
 	return math.max(1, math.min(passes, Monetization.Budget.Permanent / radio))
 end
 
+-- Relecture QA M4 : délai avant le n-ième nouvel essai de UserOwnsGamePassAsync (n >= 1) : recul exponentiel borné,
+-- OwnershipRetrySeconds × 2^(n-1), au plus OwnershipRetryMaxSeconds. Jamais d'abandon (le service réessaie tant que la
+-- possession est inconnue et que le joueur est là).
+function RobuxShopRules.OwnershipRetryDelay(attempt: number): number
+	local n = math.clamp(math.floor(finite(attempt, 1)), 1, 30)
+	local base = math.max(1, Monetization.OwnershipRetrySeconds)
+	return math.min(base * 2 ^ (n - 1), math.max(base, Monetization.OwnershipRetryMaxSeconds))
+end
+
 -- Offre visible ? (identifiant Roblox créé)
 function RobuxShopRules.OfferVisible(id: unknown): boolean
 	return isInt(id) and (id :: number) > 0
+end
+
+-- ===== Attribution du pack (reçu) et versement : chemin RÉEL du service, effets injectés =====
+
+-- DEC-120 (relecture QA B1) : motoneige « Pionnier » (Monetization.Pack.SledItemId) inscrite dans la collection
+-- (`collection.owned`, copie puis écriture : la table d'origine peut être partagée). MUTE `collection`. Renvoie true si
+-- elle vient d'être ajoutée ; false si déjà possédée ou collection illisible.
+function RobuxShopRules.GiveSled(collection: unknown): boolean
+	if typeof(collection) ~= "table" then
+		return false
+	end
+	local holder = collection :: any
+	local owned = holder.owned
+	if typeof(owned) ~= "table" then
+		return false
+	end
+	local id = Monetization.Pack.SledItemId
+	if owned[id] == true then
+		return false
+	end
+	local copy = table.clone(owned)
+	copy[id] = true
+	holder.owned = copy
+	return true
+end
+
+-- Motoneige « Pionnier » possédée ? (lecture de profile.Data.collection)
+function RobuxShopRules.OwnsSled(collection: unknown): boolean
+	if typeof(collection) ~= "table" then
+		return false
+	end
+	local owned = (collection :: any).owned
+	return typeof(owned) == "table" and owned[Monetization.Pack.SledItemId] == true
+end
+
+-- Effets du serveur pour l'attribution et le versement (tous SYNCHRONES, aucun yield).
+export type PackGrantContext = {
+	purchases: Purchases, -- profile.Data.processedPurchases (MUTÉ)
+	collection: unknown, -- profile.Data.collection (MUTÉ : motoneige « Pionnier »)
+	now: number,
+	carnet: boolean, -- carnet d'Émile atteint (RenownTier.OwnsOpener "CARNET")
+	x2Known: boolean, -- possession du pass ×2 connue (RobuxPasses.IsKnown)
+	ownsX2: boolean,
+	baseCentsPerMinute: number, -- recette de BASE (BaseCentsPerMinute)
+	pay: (cents: number) -> boolean, -- payeur RÉSERVÉ "Pack" (EconomyService.IssuePackPayer) ; false = refusé
+	giveThermos: (charges: number) -> number, -- charges de thermos réellement données (réserve pleine : moins)
+	duplicate: Monetization.DuplicatePackPolicy?, -- défaut : Monetization.DuplicatePackReceipt (DEC-121)
+}
+
+export type PackGrantResult = {
+	kind: "Bought" | "Compensated",
+	sled: boolean, -- motoneige « Pionnier » ajoutée à la collection dans ce pas
+	thermos: number, -- charges de thermos données dans ce pas
+	delivered: boolean, -- argent (et ×2) versés dans ce pas
+	cents: number, -- centimes réellement versés dans ce pas (prime, ou argent du pack pour un 2e reçu)
+	boostSeconds: number,
+	creditRefused: boolean, -- versement tenté mais refusé par le payeur (nouvel essai plus tard)
+}
+
+local function safePay(pay: (number) -> boolean, cents: number): boolean
+	local ok, paid = pcall(pay, cents)
+	return ok and paid == true
+end
+
+-- Versement (une seule fois) : acheté, pas versé, carnet atteint, possession du pass ×2 connue. État « versé » écrit
+-- AVANT le crédit, défait si le crédit est refusé (ou lève une erreur). MUTE `ctx.purchases`. Renvoie
+-- (versé ?, centimes, secondes de ×2, crédit refusé ?).
+function RobuxShopRules.DeliverPack(ctx: PackGrantContext): (boolean, number, number, boolean)
+	local purchases = ctx.purchases
+	local pack = RobuxShopRules.ReadPack(purchases)
+	if pack.boughtAt <= 0 or pack.deliveredAt > 0 or not ctx.carnet or not ctx.x2Known then
+		return false, 0, 0, false
+	end
+	local ok, out, cents, boost = RobuxShopRules.Deliver(pack, ctx.now, ctx.baseCentsPerMinute, ctx.ownsX2)
+	if not ok then
+		return false, 0, 0, false
+	end
+	RobuxShopRules.WritePack(purchases, out)
+	if not safePay(ctx.pay, cents) then
+		if RobuxShopRules.ReadPack(purchases).deliveredAt == out.deliveredAt then
+			RobuxShopRules.WritePack(purchases, pack)
+		end
+		return false, 0, 0, true
+	end
+	return true, cents, boost, false
+end
+
+-- Thermos en attente (réserve de potions pleine : ils arrivent dès qu'il y a de la place). MUTE `ctx.purchases`.
+-- Renvoie les charges données.
+function RobuxShopRules.GiveOwedThermos(ctx: PackGrantContext): number
+	local pack = RobuxShopRules.ReadPack(ctx.purchases)
+	if pack.thermosOwed <= 0 then
+		return 0
+	end
+	local ok, added = pcall(ctx.giveThermos, pack.thermosOwed)
+	local given = if ok
+			and typeof(added) == "number"
+			and added == added
+		then math.clamp(math.floor(added), 0, pack.thermosOwed)
+		else 0
+	if given > 0 then
+		local out = table.clone(pack)
+		out.thermosOwed -= given
+		RobuxShopRules.WritePack(ctx.purchases, out)
+	end
+	return given
+end
+
+-- Attribution d'un reçu du pack (fonction `grant` de ProcessReceipt : SYNCHRONE). Dans le MÊME pas : achat noté,
+-- motoneige « Pionnier » dans la collection (DEC-120), thermos, versement si le carnet est atteint et la possession du
+-- pass ×2 connue. Pack déjà acheté (2e reçu, PurchaseId différent) : DEC-121, politique `duplicate` :
+--   "Compensate" : l'argent du pack (PackCents, sans la compensation du pass ×2) est versé, reçu accordé ; payeur
+--                  refusé -> refus "CompensateFailed" (rien d'écrit, Roblox renverra le reçu) ;
+--   "Refuse"     : refus "Owned" (rien d'écrit).
+-- Renvoie (accordé ?, raison du refus, résultat).
+function RobuxShopRules.GrantPack(ctx: PackGrantContext): (boolean, string?, PackGrantResult?)
+	local ok, out, refusal = RobuxShopRules.MarkBought(RobuxShopRules.ReadPack(ctx.purchases), ctx.now)
+	if not ok then
+		local policy = ctx.duplicate or Monetization.DuplicatePackReceipt
+		if policy ~= "Compensate" then
+			return false, refusal, nil
+		end
+		local cents = RobuxShopRules.PackCents(ctx.baseCentsPerMinute, false)
+		if not safePay(ctx.pay, cents) then
+			return false, "CompensateFailed", nil
+		end
+		return true,
+			nil,
+			{
+				kind = "Compensated",
+				sled = false,
+				thermos = 0,
+				delivered = false,
+				cents = cents,
+				boostSeconds = 0,
+				creditRefused = false,
+			}
+	end
+	RobuxShopRules.WritePack(ctx.purchases, out)
+	local sled = RobuxShopRules.GiveSled(ctx.collection)
+	local thermos = RobuxShopRules.GiveOwedThermos(ctx)
+	local delivered, cents, boost, refused = RobuxShopRules.DeliverPack(ctx)
+	return true,
+		nil,
+		{
+			kind = "Bought",
+			sled = sled,
+			thermos = thermos,
+			delivered = delivered,
+			cents = cents,
+			boostSeconds = boost,
+			creditRefused = refused,
+		}
 end
 
 return table.freeze(RobuxShopRules)

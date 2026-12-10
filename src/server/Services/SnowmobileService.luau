@@ -71,6 +71,7 @@ local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
 local Station = require(Shared.Types.Station)
 local World = require(Shared.Config.World)
 
+local FeatureGate = require(script.Parent.FeatureGate)
 local GroomerService = require(script.Parent.GroomerService)
 local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -146,8 +147,14 @@ end
 
 -- ===== Drapeau et déblocage =====
 
+-- Relecture QA m12 : dérogations MET_Debug seulement en Studio ET sur un store _DEV ou en mémoire (même règle que
+-- FeatureGate et les autres services), jamais sur le store de production ouvert depuis Studio.
+local function overridesAllowed(): boolean
+	return FeatureGate.OverridesAllowed()
+end
+
 function SnowmobileService.Enabled(player: Player?): boolean
-	return Features.Snowmobile or (IS_STUDIO and player ~= nil and overrides[player] == true)
+	return Features.Snowmobile or (player ~= nil and overrides[player] == true and overridesAllowed())
 end
 
 -- Palier de renommée du profil (déduit des ouvreurs, jamais du temps ; nil sans profil).
@@ -159,7 +166,7 @@ end
 -- Déblocage (Config/Snowmobile.Unlock, règle du 2026-12-10) : palier >= Unlock.Tier OU objet de motoneige possédé
 -- (pack « Pionnier », habillages, motoneige de l'aurore). Lu dans le profil par le serveur, jamais fourni par le client.
 local function unlocked(player: Player): boolean
-	if IS_STUDIO and overrides[player] == true then
+	if overrides[player] == true and overridesAllowed() then
 		return true
 	end
 	local profile = PlayerDataService.GetProfile(player)
@@ -938,7 +945,7 @@ end
 
 -- Studio seulement : drapeau et déblocage ignorés pour ce joueur (Play avant d'allumer Config/Features.Snowmobile).
 function SnowmobileService.SetDebugOverride(player: Player, on: boolean): boolean
-	if not IS_STUDIO then
+	if not overridesAllowed() then
 		return false
 	end
 	overrides[player] = if on == true then true else nil
@@ -949,7 +956,7 @@ end
 -- Studio seulement : envoie l'intention (gâchette, direction) par la VRAIE Remote toutes les ResendSeconds pendant
 -- `seconds` s, puis relâche.
 function SnowmobileService.DebugDrive(player: Player, throttle: unknown, steer: unknown, seconds: unknown): boolean
-	if not IS_STUDIO or typeof(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+	if not overridesAllowed() or typeof(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
 		return false
 	end
 	if not SnowmobileRules.IsValidDrive(throttle, steer) then

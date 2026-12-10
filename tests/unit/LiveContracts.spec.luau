@@ -86,10 +86,23 @@ return function(test: TestKit.TestFn)
 			-- forcément provisoire : le drapeau effectif suit exactement la liste des problèmes ; les courses restent provisoires.
 			for _, system in SYSTEMS do
 				Equal(LiveChecks.Enabled(system :: any), false, `{system} éteint`)
-				local problems = LiveChecks.Problems(system :: any)
-				Equal(LiveChecks.Enabled(system :: any, true), #problems == 0, `{system} allumé : vrai seulement sans problème`)
 			end
+			-- Relecture QA m9 (2026-12-10) : attendu EXPLICITE par système (avant : `Enabled(s, true) == (#problems == 0)`,
+			-- la définition même d'Enabled, donc toujours vrai).
+			-- Coffres : prix définitifs (DEC-118/119), aucun problème : allumables tels quels.
+			Equal(#LiveChecks.Problems("Chests"), 0, table.concat(LiveChecks.Problems("Chests"), " ; "))
+			Equal(LiveChecks.Enabled("Chests", true), true, "Chests : allumable (Config complète)")
+			-- Quêtes : coffres éteints -> repli (Fête) encore provisoire (EconomyShop.Quests.FallbackProvisional) : bloqué.
+			True(has(LiveChecks.Problems("Quests"), "Provisional"), "Quests : repli des coffres provisoire signalé")
+			Equal(LiveChecks.Enabled("Quests", true), false, "Quests : pas allumable tant que le repli est provisoire")
+			-- Coffres allumés : le repli ne compte plus ; ni Quests.Provisional ni EconomyShop.Provisional.
+			True(not has(LiveChecks.Quests(nil, nil, true), "Provisional"), "Quests avec coffres : plus provisoire")
+			-- Courses : Config/Races.Provisional = true : bloqué.
 			True(has(LiveChecks.Problems("Races"), "Provisional"), "Races : Provisional signalé")
+			Equal(LiveChecks.Enabled("Races", true), false, "Races : pas allumable (provisoire)")
+			-- Vitrine et légendes : Config non provisoires (EconomyShop, Legends).
+			True(not has(LiveChecks.Problems("Shop"), "Provisional"), "Shop : plus provisoire")
+			True(not has(LiveChecks.Problems("Legends"), "Provisional"), "Legends : plus provisoire")
 			True(not has(LiveChecks.Problems("Chests"), "Provisional"), "Chests : prix définitifs, plus provisoire")
 			Equal(LiveChecks.Enabled("Leaderboards"), false, "classements éteints")
 			Equal(LiveChecks.Enabled("Leaderboards", true), true, "classements : réglages techniques seulement")

@@ -458,7 +458,11 @@ return function(test: TestKit.TestFn)
 			assert(spyglass, "longue-vue présente (relecture QA m5)")
 			Equal(spyglass.rarity, "Epic")
 			Equal(Catalog.Index.SpyglassBrass, 123, "même rang neuf 123, à la fin")
-			Equal(Catalog.Index.SpyglassBrass, #Catalog.Order)
+			Equal(
+				Catalog.Order[123],
+				"SpyglassBrass",
+				"rien d'inséré avant (DEC-120 : motoneige Pionnier au rang 124)"
+			)
 			Nil(Catalog.ById.EpicPlaceholdV7, "identifiant provisoire disparu")
 			Equal(Catalog.FallbackNames.SpyglassBrass, "Longue-vue en laiton", "jamais l'identifiant à l'écran")
 			local epics = 0

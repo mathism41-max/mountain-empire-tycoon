@@ -23,6 +23,9 @@
 --   paliers 2 à 7) + 30 min avec le grand chalet achevé + 15 min par chalet 2 ou 3 ouvert, 8 h au plus. Au-delà de 2 h,
 --   taux divisé par 5. Rien avant le carnet (issue "Awakening"). Crédit plafonné à 25 % des recettes du palier
 --   (EconomyAlpha.Offline.CreditCapCentsByTier × CustomerSpend.Permanent), profil de la courbe B seulement.
+-- - Relecture QA M3 : boutique Robux allumée pour ce joueur : le règlement attend que la possession du pass ×2 soit
+--   connue (RobuxPasses.IsKnown), au plus Monetization.OfflinePassWaitSeconds (OfflineRules.PassWaitOver), profil
+--   revérifié ensuite ; sinon le plafond serait calculé sans le pass alors que la référence contient la recette ×2.
 --
 -- API publique (serveur) :
 --   OfflineService.MarkTeleport(player): boolean        -- lot V1-5 : la prochaine arrivée n'est pas une absence
@@ -52,7 +55,9 @@ local V1 = require(Shared.Types.V1)
 local BoostService = require(script.Parent.BoostService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local RobuxPasses = require(script.Parent.RobuxPasses)
 local StationService = require(script.Parent.StationService)
 
 type OfflineSettlement = V1.OfflineSettlement
@@ -69,6 +74,9 @@ local OfflineService = {}
 
 local payOffline: ((Player, number) -> boolean)? = nil
 local tracked: { [Player]: Tracked } = {}
+-- QA M3 : joueurs dont le règlement attend la possession du pass ×2.
+local waiting: { [Player]: boolean } = {}
+local PASS_POLL_SECONDS = 0.25
 
 local function hiredPosts(crew: Refonte.CrewData): number
 	local count = 0
@@ -93,8 +101,8 @@ end
 -- Règle `away` (consommé AVANT le crédit) et verse. Synchrone (aucun yield entre la lecture et le crédit).
 local function settle(player: Player, data: PlayerData.PlayerData, now: number): OfflineSettlement
 	-- DEC-107 J : 2 h à 8 h (Veilleur de nuit par palier, grand chalet, chalets 2 et 3), heures de nuit, rien avant le
-	-- carnet, crédit plafonné à une fraction du palier (courbe B seulement) × facteur permanent (radio ; le pass ×2
-	-- s'ajoutera à CustomerSpend.Permanent quand il existera).
+	-- carnet, crédit plafonné à une fraction du palier (courbe B seulement) × facteur permanent (radio × pass ×2 :
+	-- CustomerSpend.Permanent ; possession du pass attendue avant le règlement, relecture QA M3).
 	local maxSeconds = OfflineRules.MaxSecondsFor(data)
 	local creditCap = OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
 	-- Relecture QA MA6 : plafond de la référence = garde-fou actuel (profil v17) ou plafond du palier (profil v18).
@@ -128,15 +136,51 @@ local function settle(player: Player, data: PlayerData.PlayerData, now: number):
 	return result
 end
 
-local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+local function settleLoaded(player: Player, profile: PlayerDataService.Profile)
 	if tracked[player] ~= nil or PlayerDataService.GetProfile(player) ~= profile then
-		return -- déjà réglé dans cette session (rattrapage du Start) ou profil remplacé
+		return -- déjà réglé dans cette session ou profil remplacé (départ pendant l'attente)
 	end
 	local departed = profile.Data.away.departedAt
 	local departedAt = if typeof(departed) == "number" and departed == departed and departed > 0 then departed else 0
 	local settlement = settle(player, profile.Data, os.time())
 	tracked[player] =
 		{ window = OfflineRules.NewWindow(), pending = 0, settlement = settlement, departedAt = departedAt }
+end
+
+-- Relecture QA M3 : possession du pass ×2 connue ? (boutique éteinte pour ce joueur : sans objet, le pass ne compte pas)
+local function passKnown(player: Player): boolean
+	return not FeatureGate.IsOn("RobuxShop", player) or RobuxPasses.IsKnown(player, "X2")
+end
+
+local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+	if tracked[player] ~= nil or waiting[player] or PlayerDataService.GetProfile(player) ~= profile then
+		return -- déjà réglé (ou en attente) dans cette session (rattrapage du Start) ou profil remplacé
+	end
+	if passKnown(player) then
+		settleLoaded(player, profile)
+		return
+	end
+	-- Relecture QA M3 : le plafond du crédit compte le pass ×2 ; sa possession est demandée de façon asynchrone dans le
+	-- même ProfileLoaded. On attend qu'elle soit connue, au plus Monetization.OfflinePassWaitSeconds (OfflineRules
+	-- .PassWaitOver), profil revérifié ensuite. Pendant l'attente, `tick` ne touche pas `away` (joueur non suivi).
+	waiting[player] = true
+	RobuxPasses.Refresh(player)
+	task.spawn(function()
+		local started = os.clock()
+		while not OfflineRules.PassWaitOver(passKnown(player), os.clock() - started) do
+			task.wait(PASS_POLL_SECONDS)
+			if PlayerDataService.GetProfile(player) ~= profile then
+				break
+			end
+		end
+		waiting[player] = nil
+		if not passKnown(player) then
+			warn(
+				`[Offline] {player.UserId} : possession du pass ×2 inconnue après l'attente, règlement sans le pass`
+			)
+		end
+		settleLoaded(player, profile)
+	end)
 end
 
 -- Recette client : comptée sans l'effet de la Fête (multiplicateur lu à l'encaissement).
@@ -267,6 +311,7 @@ function OfflineService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		tracked[player] = nil
+		waiting[player] = nil
 	end)
 	task.spawn(function()
 		local count = 0

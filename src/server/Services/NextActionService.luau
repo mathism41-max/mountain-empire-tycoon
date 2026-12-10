@@ -34,7 +34,7 @@ local UpgradeService = require(script.Parent.UpgradeService)
 type Candidate = NextActionRules.Candidate
 
 local PATTR = ClientContract.PlayerAttributes
-local SETTLE_TRIES = 25 -- × 0,2 s : le règlement de l'absence a lieu dans le même écouteur ProfileLoaded
+local SETTLE_TRIES = 60 -- × 0,2 s : le règlement de l'absence attend au plus 10 s la possession du pass ×2 (QA M3)
 local SETTLE_STEP = 0.2
 
 local NextActionService = {}
