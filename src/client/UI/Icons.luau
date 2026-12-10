@@ -1,8 +1,9 @@
 --!strict
 -- Icons : pictogrammes de la refonte (HUD à icônes, boutons au sol, comptoirs, arbre). Propriétaire : ui-ux.
--- En attendant les images 512 x 512 dessinées pour Mountain Empire par l'Art (REFONTE_UI §2, « icônes ») : chaque
--- clé a un `image` (vide pour l'instant) et un pictogramme de repli (emoji rendu par Roblox). Renseigner `image`
--- ("rbxassetid://…") suffit pour passer à l'image, sans toucher aux écrans. Aucune icône copiée d'un autre jeu.
+-- Images 512 x 512 dessinées pour Mountain Empire par l'Art (REFONTE_UI §2, « icônes ») : chaque clé a un `image`
+-- ("rbxassetid://…", 59 icônes « Carnet de Steve » branchées le 2026-12-10, plus le billet) ou, à défaut, un
+-- pictogramme de repli (emoji rendu par Roblox) ou un dessin en cadres. Renseigner `image` suffit pour passer à
+-- l'image, sans toucher aux écrans. Aucune icône copiée d'un autre jeu.
 -- Passe PS5 (relecture ui-ux du 2026-12-07, constats 4 et 6) : emoji récents remplacés par des anciens (💺, 🍩, 🏡,
 -- 🏠) ; U+FE0F (présentation emoji) ajouté aux glyphes « texte par défaut » (⚙ ⛷ ❄ ⏱ ✔ ⛱ ⛑ ❤) ; pictogrammes
 -- dessinés par table (DRAWN), genre inconnu -> étoile. Contrôle : UI/IconSheet (planche de toutes les clés, débogage).
@@ -23,6 +24,19 @@ local function drawn(kind: string): IconSpec
 	return { image = "", glyph = "", drawn = kind }
 end
 
+-- Icônes « Carnet de Steve » de l'Art (59 clés, DEC-076, « tous dans le style du carnet », 2026-12-10) : PNG 512 x 512
+-- envoyés sur Roblox (type Image, tous approuvés ; ids : docs/reports/icones-carnet-ids-2026-12-10.txt, fiche
+-- docs/reports/import-icones-carnet-2026-12-10.md). Le glyphe est gardé en mémoire (planche, retour arrière en une
+-- ligne) mais n'est plus affiché quand l'image existe.
+local function carnet(id: number, glyph: string): IconSpec
+	return { image = `rbxassetid://{id}`, glyph = glyph }
+end
+
+-- Taille d'une image de l'Art dans son cadre (sauf le billet, qui garde tout le cadre) : les dessins du carnet
+-- remplissent 93 % de leur carré (mesuré sur les 59 PNG), un emoji en TextScaled environ 80 à 85 %. À 0,86, le dessin
+-- occupe ~80 % du cadre : jamais plus gros que l'ancien pictogramme (demande du créateur : « logos pas énormes »).
+local IMAGE_FILL = 0.86
+
 -- Clés : boutons du HUD, boosts, monnaies, genres d'objets (attribut Icon des boutons au sol), demandes des clients,
 -- branches de l'arbre, qualités des employés.
 local ICONS: { [string]: IconSpec } = {
@@ -30,7 +44,7 @@ local ICONS: { [string]: IconSpec } = {
 	-- Play du 2026-12-09 : le cadeau s'affichait comme un « T » (emoji non rendu) : paquet dessiné en cadres.
 	Gift = drawn("Gift"),
 	Journal = icon("📖"),
-	Station = icon("🌲"),
+	Station = carnet(83905236357326, "🌲"),
 	Settings = icon("⚙\u{FE0F}"),
 	Build = icon("🔨"), -- B6, partie 4 : tuile « Construire » (bas droite)
 	Party = icon("🎉"),
@@ -43,110 +57,110 @@ local ICONS: { [string]: IconSpec } = {
 	MoneyCoin = { image = "rbxassetid://108817597489004", glyph = "", drawn = "Banknote" },
 	Boutique = icon("🛒"),
 	Map = drawn("Map"), -- Play du 2026-12-09 : 🗺 peu lisible : carte pliée dessinée en cadres
-	Skier = icon("⛷\u{FE0F}"),
+	Skier = carnet(74228449134967, "⛷\u{FE0F}"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
 	Flake = icon("❄\u{FE0F}"),
 	Clock = icon("⏱\u{FE0F}"),
 	Check = icon("✔\u{FE0F}"),
 	Notebook = icon("📒"),
-	Lantern = icon("🏮"),
+	Lantern = carnet(79448455788475, "🏮"),
 	-- Arbre v2, lot 1 (signatures B, groupes d'arrivées, nocturne) : emoji Unicode 6.0 (police de Roblox).
 	Bell = icon("🔔"), -- cloche du guichet (car d'Émile, ACC_SB)
-	Beacon = icon("🚨"), -- gyrophare de l'Heure de pointe (levier, REM_SB)
+	Beacon = carnet(114525519088097, "🚨"), -- gyrophare de l'Heure de pointe (levier, REM_SB)
 	Bus = icon("🚌"), -- navettes, car du week-end, car d'Émile
 	Moon = icon("🌙"), -- nocturne (Ski de nuit, PIS_SB)
 	-- Familles de messages (UI/MessageCard, PRISE_EN_MAIN_ULTRA §2.3) : refus et réplique de Marcel (emoji anciens).
 	Warning = icon("❗"),
-	Marcel = icon("👴"),
+	Marcel = carnet(78708643905771, "👴"),
 	-- Genres d'objets (boutons au sol, sous-améliorations)
-	Slope = icon("⛷\u{FE0F}"),
-	TBar = icon("🎿"),
-	Chair = icon("🚠"),
-	Rental = icon("🏠"),
+	Slope = carnet(120481844562636, "⛷\u{FE0F}"),
+	TBar = carnet(114893546438658, "🎿"),
+	Chair = carnet(83329941728605, "🚠"),
+	Rental = carnet(125868297235128, "🏠"),
 	Cafe = icon("☕"),
-	Counter = icon("🎫"),
-	WelcomeSign = icon("📣"),
-	SmallSpots = icon("📸"),
+	Counter = carnet(136129148953376, "🎫"),
+	WelcomeSign = carnet(132460704184392, "📣"),
+	SmallSpots = carnet(115495699071170, "📸"),
 	-- B6 : petits commerces, luge des enfants et familles d'emplacements (pictogramme du plan d'Émile, UI/SpotPads).
 	PhotoSpot = icon("📸"),
-	SkiLockers = icon("🔐"),
-	MulledWineStand = icon("🍷"),
-	KidsSledRun = icon("🛷"),
+	SkiLockers = carnet(80165862583244, "🔐"),
+	MulledWineStand = carnet(81457155023461, "🍷"),
+	KidsSledRun = carnet(70584186123633, "🛷"),
 	Shop = icon("🏪"),
-	Sled = icon("🛷"),
-	Groomer = icon("🚜"),
-	GroomerMachine = icon("🚜"),
-	FirSmall = icon("🌲"),
-	Bench = icon("💺"), -- 🪑 (emoji 12.0) absent de la police Roblox (relecture ui-ux constat 4)
-	Bunting = icon("🎏"),
-	Lamp = icon("🏮"),
-	SledWood = icon("🛷"),
+	Sled = carnet(86067876591905, "🛷"),
+	Groomer = carnet(102960943017207, "🚜"),
+	GroomerMachine = carnet(107227562162576, "🚜"),
+	FirSmall = carnet(117371770884217, "🌲"),
+	Bench = carnet(123143528770270, "💺"), -- 🪑 (emoji 12.0) absent de la police Roblox (relecture ui-ux constat 4)
+	Bunting = carnet(137745208154480, "🎏"),
+	Lamp = carnet(134050949642547, "🏮"),
+	SledWood = carnet(110927315935921, "🛷"),
 	FlagPole = icon("🚩"),
 	Deckchair = icon("⛱\u{FE0F}"),
-	OldSignGreen = icon("📋"),
-	OldSignBlue = icon("📋"),
-	OldStation = icon("🏠"), -- 🏚 à risque (constat 4) ; image dessinée à venir
+	OldSignGreen = carnet(84265456133782, "📋"),
+	OldSignBlue = carnet(139517276185135, "📋"),
+	OldStation = carnet(102943894331923, "🏠"), -- 🏚 à risque (constat 4) ; image dessinée à venir
 	-- Lot U1-UI-2 (retour des testeurs, DEC-073 point 7 : « petites icônes affichées par une étoile ») : genres de décor
 	-- du plateau « Construire » (cartes du Décor) et des plaques d'apparence (attribut Icon = genre de l'objet), qui
 	-- n'avaient pas de clé et tombaient sur l'étoile. Glyphes DÉJÀ utilisés ailleurs dans ce module (rendus par la
 	-- police de Roblox, contrôlés sur UI/IconSheet) ; approximations à remplacer par les images de l'Art.
-	Tree = icon("🌲"), -- sapin de la vallée (genre Tree)
-	FirLarge = icon("🌲"),
-	FirSnow = icon("🎄"), -- sapin enneigé (même glyphe que VillageTree)
+	Tree = carnet(135984878689874, "🌲"), -- sapin de la vallée (genre Tree)
+	FirLarge = carnet(111688091061717, "🌲"),
+	FirSnow = carnet(75473116231310, "🎄"), -- sapin enneigé (même glyphe que VillageTree)
 	Parasol = icon("⛱\u{FE0F}"),
-	SkiRack = icon("🎿"),
+	SkiRack = carnet(76820102922892, "🎿"),
 	BollardLight = icon("💡"),
-	Snowman = icon("❄\u{FE0F}"), -- ⛄ jamais contrôlé sur console : flocon en attendant l'image
-	Woodpile = icon("🔥"),
-	WelcomeArch = icon("🚪"),
+	Snowman = carnet(102073542892964, "❄\u{FE0F}"), -- ⛄ jamais contrôlé sur console : flocon en attendant l'image
+	Woodpile = carnet(94080724491630, "🔥"),
+	WelcomeArch = carnet(84841332860645, "🚪"),
 	-- Plaques d'embauche (attribut Icon = poste « Tickets » : HireTickets, SecondCounter) et pupitres d'emplacement
 	-- (famille School de l'alpha, famille Summit) : étoile avant ce lot.
-	Tickets = icon("🎫"),
-	School = icon("⛷\u{FE0F}"), -- école de ski (V1Look, plaques SchoolL2_1/2, famille School)
-	Summit = icon("🏡"), -- emplacement du grand chalet (même glyphe que Chalet)
-	Hire = icon("🙋"),
+	Tickets = carnet(132620996513520, "🎫"),
+	School = carnet(124970645273767, "⛷\u{FE0F}"), -- école de ski (V1Look, plaques SchoolL2_1/2, famille School)
+	Summit = carnet(121753181184081, "🏡"), -- emplacement du grand chalet (même glyphe que Chalet)
+	Hire = carnet(129058093593293, "🙋"),
 	-- Grand chalet du sommet (DEC-059) : plaques, onglet Chalet, ligne d'objectif, invites.
-	Chalet = icon("🏡"),
+	Chalet = carnet(113486218886947, "🏡"),
 	Spyglass = icon("🔭"),
-	Hearth = icon("🔥"),
+	Hearth = carnet(119579644137159, "🔥"),
 	-- Village de montagne (DEC-062, revue QA A3) : attribut Icon « Village » des plaques, onglet Village ; une icône
 	-- par bâtiment (« Village<bâtiment> », UI/VillageText.IconFor). Emoji Unicode 6.0 ou plus anciens (police Roblox) ;
 	-- 🏘 absent (constat 4). À contrôler sur la planche UI/IconSheet.
-	Village = icon("🏠"),
-	VillageGate = icon("🚪"),
-	VillageStation = icon("🚉"),
-	VillageLodge = icon("🏠"),
+	Village = carnet(77199606557756, "🏠"),
+	VillageGate = carnet(76203296080708, "🚪"),
+	VillageStation = carnet(111721234231525, "🚉"),
+	VillageLodge = carnet(90491166058261, "🏠"),
 	VillageRescue = icon("🚑"),
 	VillageFountain = icon("⛲"),
-	VillageTree = icon("🎄"),
+	VillageTree = carnet(91239741136288, "🎄"),
 	VillageBandstand = icon("🎵"),
 	VillageResto = icon("🍴"),
 	VillageRink = icon("⛸\u{FE0F}"),
-	VillageInn = icon("🏨"),
+	VillageInn = carnet(132754696765097, "🏨"),
 	-- Plaques V1 (attribut Icon posé par V1Service quand la plaque n'a pas d'icône propre).
-	Hotel = icon("🏨"),
-	AltBar = icon("🍷"),
-	Treehouse = icon("🌲"),
+	Hotel = carnet(88595810062807, "🏨"),
+	AltBar = carnet(126948243306863, "🍷"),
+	Treehouse = carnet(80703503078566, "🌲"),
 	VillageLights = icon("💡"),
-	VillageIgloo = icon("❄\u{FE0F}"),
+	VillageIgloo = carnet(88046644494285, "❄\u{FE0F}"),
 	-- Demandes au comptoir
-	Pass = icon("🎫"),
-	Pack = icon("⛑\u{FE0F}"),
-	Snack = icon("🍩"), -- 🥞 absent de la police Roblox (constat 4)
+	Pass = carnet(89312359837436, "🎫"),
+	Pack = carnet(138095559234859, "⛑\u{FE0F}"),
+	Snack = carnet(104077958875658, "🍩"), -- 🥞 absent de la police Roblox (constat 4)
 	-- Branches de l'arbre
-	ACC = icon("🎫"),
-	REM = icon("🚡"),
+	ACC = carnet(122967574437862, "🎫"),
+	REM = carnet(105396472920327, "🚡"),
 	SER = icon("☕"),
-	PIS = icon("🚜"),
-	EQU = icon("👥"),
-	EVE = icon("🎏"),
+	PIS = carnet(122922345737102, "🚜"),
+	EQU = carnet(121728856293359, "👥"),
+	EVE = carnet(101352688528581, "🎏"),
 	REP = icon("⭐"),
-	VIL = icon("🏡"), -- 🏘 absent de la police Roblox (constat 4)
+	VIL = carnet(100754972574182, "🏡"), -- 🏘 absent de la police Roblox (constat 4)
 	-- Qualités des employés
 	TraitSpeed = icon("⏱\u{FE0F}"),
 	TraitKindness = icon("❤\u{FE0F}"),
-	TraitExtra = icon("👥"),
+	TraitExtra = carnet(105157102482735, "👥"),
 }
 
 -- Effet d'une sous-amélioration -> clé d'icône.
@@ -452,6 +466,10 @@ function Icons.Set(frame: Frame, key: string?)
 			image = created
 		end
 		local art = image :: ImageLabel
+		-- Le billet garde tout le cadre (le cadre a pu servir avant à une image du carnet, réduite).
+		art.AnchorPoint = Vector2.zero
+		art.Position = UDim2.fromScale(0, 0)
+		art.Size = UDim2.fromScale(1, 1)
 		art.Image = spec.image
 		art.ZIndex = frame.ZIndex + 1
 		art.Visible = true
@@ -509,8 +527,14 @@ function Icons.Set(frame: Frame, key: string?)
 			created.Parent = frame
 			image = created
 		end
-		(image :: ImageLabel).Image = spec.image;
-		(image :: ImageLabel).Visible = true
+		local art = image :: ImageLabel
+		-- Centrée et réduite (IMAGE_FILL) : jamais plus grosse que l'ancien pictogramme, jamais hors du cadre (Fit).
+		art.AnchorPoint = Vector2.new(0.5, 0.5)
+		art.Position = UDim2.fromScale(0.5, 0.5)
+		art.Size = UDim2.fromScale(IMAGE_FILL, IMAGE_FILL)
+		art.ZIndex = frame.ZIndex
+		art.Image = spec.image
+		art.Visible = true
 		if glyph then
 			glyph.Visible = false
 		end
