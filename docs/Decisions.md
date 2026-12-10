@@ -1215,4 +1215,4 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - L'éclair blanc des grandes raretés (DEC-097 point 6) est **gardé**.
 - Un **avertissement « flashs lumineux »** s'affiche au début du jeu, avec un lien vers le réglage.
 - Le réglage existant **« Réduire les flashs »** (`Settings.reduceFlashes`) couvre aussi l'éclair des coffres ; par défaut les flashs sont **affichés** (réglage désactivé) tant que le joueur ne le change pas.
-- Les durées d'ouverture de DEC-097 restent ; l'ouverture raccourcie (3 s au plus) pour plusieurs coffres d'un coup reste à confirmer par le créateur.
+- Les durées d'ouverture de DEC-097 restent pour une ouverture seule. **Plusieurs coffres d'un coup : 3 s au plus par ouverture** (créateur, 03:26 : « Oui, effectivement. Il faut que tout cela doit être passable. ») ; toute mise en scène et tout écran de démarrage peuvent être passés.
