@@ -1,5 +1,5 @@
 --!strict
--- EarlyMoments.spec : moments uniques des 30 premières minutes (plan U1) : coffre offert par Marcel vers 18 min (DEC-111 n° 8) et navette « waouh » de 20 clients (DEC-110 n° 6) ; règles pures Utilities/EarlyMomentRules, Config/EarlyMoments, drapeau sauvegardé `mo` (Utilities/RefonteSave), groupe réel (VisitorRules.AddGroup). Propriétaire : lead-luau-developer.
+-- EarlyMoments.spec : moments uniques des 30 premières minutes (plan U1) : coffre de bienvenue offert par Marcel vers 10 min (DEC-111 n° 8, DEC-130 §2 : coffre de glace Épique ou mieux) et navette « waouh » de 20 clients (DEC-110 n° 6) ; règles pures Utilities/EarlyMomentRules, Config/EarlyMoments, drapeau sauvegardé `mo` (Utilities/RefonteSave), groupe réel (VisitorRules.AddGroup). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local ChestRules = require(Shared.Utilities.ChestRules)
 local EarlyMomentRules = require(Shared.Utilities.EarlyMomentRules)
 local EarlyMoments = require(Shared.Config.EarlyMoments)
+local EconomyShop = require(Shared.Config.EconomyShop)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local TestKit = require(script.Parent.TestKit)
@@ -41,16 +42,24 @@ end
 
 return function(test: TestKit.TestFn)
 	test(
-		"EarlyMoments : valeurs de la Config dans les décisions (18 min, 15-30 min, 15-20 clients, écart)",
+		"EarlyMoments : valeurs de la Config dans les décisions (8-10 min, 15-30 min, 15-20 clients, écart)",
 		function()
-			Equal(CHEST_AT, 18 * 60, "DEC-111 n° 8 : coffre vers 18 min")
+			True(CHEST_AT >= 8 * 60 and CHEST_AT <= 10 * 60, "DEC-130 §2 : coffre de bienvenue vers 8-10 min")
 			True(SHUTTLE_AT >= 15 * 60 and SHUTTLE_AT <= 30 * 60, "DEC-110 n° 6 : navette entre 15 et 30 min")
 			True(EarlyMoments.MinGapSeconds >= 120, "au moins 2 min entre les deux moments")
 			True(SHUTTLE_AT - CHEST_AT >= EarlyMoments.MinGapSeconds, "navette après le coffre, écart tenu")
 			local skiers = EarlyMoments.Shuttle.Skiers
 			True(skiers >= 15 and skiers <= 20, "15 à 20 clients")
 			True(skiers <= VisitorRules.GroupRoom(VisitorRules.NewState(50, 0)), "le groupe entier tient (GROUP_MAX)")
-			True(ChestRules.Spec(EarlyMoments.Chest.Kind :: any) ~= nil, "coffre de base existant")
+			Equal(EarlyMoments.Chest.IceFloor, "Epic", "DEC-130 §2 : coffre de glace Épique ou mieux")
+			Equal(
+				ChestRules.IceWeights(EarlyMoments.Chest.IceFloor),
+				EconomyShop.IceChestEpicOdds,
+				"mêmes chances que le 1er cadeau du jour (IceChestEpicOdds, affichées par « IceEpic »)"
+			)
+			for rarity in ChestRules.IceWeights(EarlyMoments.Chest.IceFloor) :: any do
+				True(rarity ~= "Common" and rarity ~= "Rare", `Épique ou mieux : {rarity}`)
+			end
 			True(EarlyMoments.Shuttle.LatestSeconds > SHUTTLE_AT)
 			Equal(EarlyMomentRules.MaxEncoded, 3, "même borne que RefonteSave (MaxMoments)")
 		end
@@ -69,9 +78,14 @@ return function(test: TestKit.TestFn)
 		Equal(EarlyMomentRules.With(flags, "Shuttle"), 3)
 	end)
 
-	test("EarlyMoments : coffre de Marcel à 18:00 de jeu, une seule fois, et seulement coffres allumés", function()
-		Nil(EarlyMomentRules.Due(input({ played = CHEST_AT - 1 })), "17:59 : rien")
-		Equal(EarlyMomentRules.Due(input({})), "Chest", "18:00")
+	test("EarlyMoments : coffre de bienvenue à 10:00 de jeu, une seule fois, et seulement coffres allumés", function()
+		Nil(EarlyMomentRules.Due(input({ played = CHEST_AT - 1 })), "9:59 : rien")
+		Equal(EarlyMomentRules.Due(input({})), "Chest", "10:00")
+		-- Profil qui a déjà reçu l'ancien coffre en pin (bit 1, avant DEC-130) : rien de plus, à aucun temps de jeu.
+		Nil(
+			EarlyMomentRules.Due(input({ played = 12 * 60, flags = EarlyMomentRules.ChestBit })),
+			"ancien coffre en pin"
+		)
 		Nil(EarlyMomentRules.Due(input({ flags = EarlyMomentRules.ChestBit })), "déjà donné : jamais rejoué")
 		Nil(EarlyMomentRules.Due(input({ chestsOn = false })), "coffres éteints : il attend")
 		-- Retour après coup (temps de jeu cumulé) : donné à la reconnexion, après le calme de début de session.
@@ -87,7 +101,7 @@ return function(test: TestKit.TestFn)
 		Nil(EarlyMomentRules.Due(input({ welcomeOver = false })), "accueil en cours")
 		Nil(EarlyMomentRules.Due(input({ heritageSeenAt = 10000 - 30 })), "cinématique vue il y a 30 s")
 		Equal(EarlyMomentRules.Due(input({ heritageSeenAt = 10000 - 60 })), "Chest", "60 s après")
-		-- Joueur absent puis revenu (le passif) : réparation pas faite à 18:00 -> attend.
+		-- Joueur absent puis revenu (le passif) : réparation pas faite à 10:00 -> attend.
 		Nil(EarlyMomentRules.Due(input({ noHeritage = true, awakening = true })), "réparation pas faite")
 		-- Profil d'avant la cinématique : carnet atteint, jamais « vue » : la réparation est faite.
 		Equal(EarlyMomentRules.Due(input({ noHeritage = true, awakening = false })), "Chest")

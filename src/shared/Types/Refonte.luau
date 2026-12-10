@@ -604,7 +604,7 @@ export type ProgressEventKind =
 	| "HeritageRepaired"
 	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
 	-- U1 (Services/EarlyMomentService ; affichage seulement, l'état durable est déjà écrit avant l'envoi) :
-	| "MarcelChest" -- DEC-111 n° 8 : Marcel offre un coffre (déjà dans la réserve) ; count = 1
+	| "MarcelChest" -- DEC-111 n° 8, DEC-130 §2 : Marcel offre le coffre de bienvenue (glace, déjà ouvert : ChestResult) ; count = 1
 	| "ShuttleWow" -- DEC-110 n° 6 : la grande navette débarque `count` clients d'un coup (rafale de caisse côté client)
 
 export type ProgressEvent = {
