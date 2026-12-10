@@ -647,13 +647,21 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	placeWalker(facing(walkFrom, meetCF.LookVector))
 	-- Marcel (Play du 2026-12-10 : « notaire en blocs ») : vrai personnage R15 (Config/CharacterRigs.Named.Marcel,
 	-- manteau marron, sans bonnet ni masque) ; repli : modèle P7 / mannequin si le gabarit n'est pas prêt.
+	-- Play du 2026-12-10 (2e passage : « Marcel de dos ») : il fait face au joueur. Regard tourné vers un point entre
+	-- les pieds de la copie et la caméra du plan (côté droit, `letterCamera`) : visage vu de trois quarts, jamais le dos.
 	local marcelPos = onGround(ctx, pointOf(meetCF, 1.2, 0, -5))
-	local marcelCF = facing(marcelPos, feet - marcelPos)
+	local letterCamera = pointOf(meetCF, 10, 4.5, 1.5)
+	local toWalkerFlat = flat(feet - marcelPos)
+	local toCameraFlat = flat(letterCamera - marcelPos)
+	local marcelToward = marcelPos
+		+ (if toWalkerFlat.Magnitude > 1e-3 then toWalkerFlat.Unit else meetCF.LookVector) * 0.6
+		+ (if toCameraFlat.Magnitude > 1e-3 then toCameraFlat.Unit else Vector3.zero) * 0.4
+	local marcelCF = facing(marcelPos, marcelToward - marcelPos)
 	local marcelR15 = MarcelPose.New()
 	local marcel: Props.Rig? = nil
 	if marcelR15 then
 		marcelR15.rig.holder.Parent = meetFolder
-		R15Rig.Place(marcelR15.rig, marcelCF, false)
+		MarcelPose.Place(marcelR15, marcelPos, marcelToward)
 	else
 		local block = Props.Mannequin("Marcel", {
 			skin = Props.Colors.SkinOld,
@@ -668,7 +676,6 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	-- Lettre SANS texte (illisible à cette distance : « Sur la valeur… ») : lignes d'encre et sceau de la Lueur.
 	local letter = Props.Letter(nil)
 	letter.Parent = meetFolder
-	local letterCamera = pointOf(meetCF, 10, 4.5, 1.5)
 	-- Traces de pas dans la neige derrière la copie (apparaissent au fil de la marche).
 	local prints: { { part: BasePart, along: number } } = {}
 	do
@@ -971,6 +978,21 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 		-- Plan 5 : la copie marche jusqu'aux pieds du vrai personnage ; Marcel tend la lettre qui se déplie.
 		if between(t, "MeetFrom", "MeetEnd") and not meetDone then
 			if meetFolder.Parent == nil then
+				-- Gabarit R15 de Marcel pas encore prêt au début de la scène (serveur qui démarre) : nouvel essai au
+				-- début du plan ; le remplaçant n'est gardé que si le gabarit manque toujours.
+				if marcelR15 == nil then
+					local late = MarcelPose.New()
+					if late then
+						late.rig.holder.Parent = meetFolder
+						MarcelPose.Place(late, marcelPos, marcelToward)
+						local block = marcel
+						if block then
+							block.model:Destroy()
+						end
+						marcel = nil
+						marcelR15 = late
+					end
+				end
 				meetFolder.Parent = Props.Folder()
 				local copy = walker
 				if copy then
