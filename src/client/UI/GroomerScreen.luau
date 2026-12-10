@@ -188,17 +188,34 @@ function GroomerScreen.Refresh()
 
 	-- Bouton « Damer la piste » : à pied, devant son garage, hors construction et hors menu.
 	-- Test PS5 du 2026-12-10 : Carré ne fait plus sortir la dameuse (InputActions, GroomerStart sans manette, Lead) ;
-	-- à la manette, l'invite est cachée (départ par Ma station > Tableau) et Carré revient à « Améliorer » le garage.
+	-- à la manette, Carré revient à « Améliorer » le garage ; QA S2 (2026-12-10) : l'invite reste, SANS touche ni
+	-- clic, et dit où damer (« Damer la piste : Ma station, onglet Station »).
 	local button, hint = prompt, promptHint
-	local showPrompt = loaded
-		and current ~= "Gamepad"
+	local nearPrompt = loaded
 		and info ~= nil
 		and state == ""
 		and info.nearGarage == true
 		and not building
 		and not paused
 		and info.pending ~= true
-	if button and hint then
+	local padInfo = nearPrompt and current == "Gamepad"
+	local showPrompt = nearPrompt and current ~= "Gamepad"
+	if button and hint and padInfo then
+		button.Visible = true
+		button.AutoButtonColor = false
+		hint.text.TextColor3 = C.Snow
+		if promptStroke then
+			promptStroke.Color = C.Lantern
+		end
+		local nightIn = RefonteView.NightIn()
+		Components.setKeyHint(
+			hint,
+			nil,
+			if nightIn
+				then Strings.Fill(Strings.Groomer.WaitNight, { minutes = nightIn })
+				else Strings.Groomer.StartFromBoard
+		)
+	elseif button and hint then
 		button.Visible = showPrompt
 		-- Le jour : bouton grisé « Damer : nuit dans N min » (la dameuse ne sort que la nuit ; le serveur refuse
 		-- « Daytime » et GroomerController affiche la phrase complète si le joueur appuie quand même).
