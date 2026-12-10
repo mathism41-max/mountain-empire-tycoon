@@ -70,6 +70,9 @@
 --   derrière l'avatar, regard vers la 1re plaque. Les retours : arrivée simple (ci-dessus, depuis le 2026-12-09). Réglage
 --   « courtes » : « OpeningShort » (10 s) ; « désactivées » : fondu depuis le noir sur l'avatar tourné vers la plaque
 --   + bannière « Une lettre d'Émile » (3 s, non bloquante).
+--   RETIRÉE au premier lancement depuis le 2026-12-10 (décision du créateur ; Config/Cinematics.OpeningEnabled = false,
+--   CinematicRules.ChooseArrival) : l'arrivée du premier lancement prend toujours la version « désactivée ». La séquence
+--   reste dans le code : « Revoir l'arrivée » (Paramètres), MET_DebugCinematic « Opening » / « OpeningShort ».
 -- - « Notebook » (8 s ; « NotebookShort » 3,5 s en réglage « courtes » ; « désactivées » : contours en fondu +
 --   bannière) : déclenchée par le ProgressEvent « FreeBuildUnlocked » (achat de la plaque du carnet, PadService),
 --   jamais à moins de CinematicShots.MinGapSeconds d'une autre cinématique ni pendant une fenêtre (gel).
@@ -94,6 +97,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local ArrivalRules = require(Utilities:WaitForChild("ArrivalRules"))
 local CinematicLoading = require(Utilities:WaitForChild("CinematicLoading"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
+local LoadingVeilRules = require(Utilities:WaitForChild("LoadingVeilRules"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -1217,7 +1221,14 @@ end
 
 -- ===== Arrivée (au chargement du profil) =====
 
+-- Voile de chargement plein écran (ReplicatedFirst/MET_LoadingVeil, 2026-12-10) : le monde autour de l'avatar est
+-- prêt (station chargée), ou l'arrivée est finie / impossible : il peut se lever (attribut LOCAL, jamais envoyé).
+local function markWorldShown()
+	player:SetAttribute(LoadingVeilRules.Attributes.WorldReady, true)
+end
+
 local function markArrivalDone()
+	markWorldShown()
 	if arrivalDone then
 		return
 	end
@@ -1263,6 +1274,7 @@ local function loadStation(refs: ValleyRefs, kind: string, reason: string)
 	BuildController.SetPaused(reason, false)
 	RunService.RenderStepped:Wait()
 	SpawnCameraController.PlaceBehind()
+	markWorldShown()
 end
 
 -- Retour (2026-12-09, remplace le survol ArrivalReturn) : voile carnet pendant le chargement, fondu sur la caméra de
@@ -1328,12 +1340,17 @@ local function playFirstArrival(refs: ValleyRefs, planId: string?, short: boolea
 		SpawnCameraController.PlaceBehind()
 	end
 	if planId == nil then
-		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
-		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
+		-- Désactivées, ou ouverture retirée (Config/Cinematics.OpeningEnabled = false, décision du créateur du
+		-- 2026-12-10 : c'est le chemin de TOUS les nouveaux joueurs) : l'arrivée du premier lancement est considérée
+		-- comme vue (pas de rattrapage plus tard) ; fondu depuis le noir sur l'avatar tourné vers la 1re plaque +
+		-- bannière « Une lettre de Steve ». Caméra posée et voile de l'arrivée retiré SOUS le noir du démarrage, puis
+		-- le noir se lève (avant : le voile cuir de l'arrivée réapparaissait 0,35 s entre les deux noirs).
+		-- Rien n'attend de Started / Ended ici : la main est rendue à la fin de loadStation (gel levé), la réplique M1
+		-- de Marcel, le guide et le projecteur attendent IsArrivalDone (markArrivalDone, à la sortie de playArrival).
 		Net.FireServer(Network.Names.CinematicSeen, "Arrival", "Off")
-		BootScreen.Release()
 		playDisabled("Opening")
 		ArrivalScreen.HideCover()
+		BootScreen.Release()
 		return
 	end
 	local connection = CinematicController.Started:Connect(function()
@@ -1374,7 +1391,9 @@ local function playArrival()
 	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
 	local first = seen.Arrival == nil
 	local setting = SettingsController.Get().cinematics
-	local planId, short = CinematicRules.Choose("Arrival", first, setting)
+	-- Ouverture du premier lancement retirée (Config/Cinematics.OpeningEnabled, 2026-12-10) : planId nil -> version
+	-- « désactivée » ci-dessus. MET_DebugCinematic « Opening » et « Revoir l'arrivée » la jouent toujours.
+	local planId, short = CinematicRules.ChooseArrival(first, setting, Cinematics.OpeningEnabled)
 	if first then
 		playFirstArrival(refs, planId, short)
 	else

@@ -4,9 +4,16 @@
 -- couvre le monde avant le voile de l'arrivée. Init ne bloque pas (l'écran attend PlayerGui dans son propre fil).
 -- CinematicController appelle BootScreen.HandOff / Release à la fin du chargement de la station (docs/ui/DEMARRAGE.md).
 -- Studio seulement : attribut « MET_SkipBoot » = true sur Workspace (posé en mode édition) pour ne pas monter l'écran.
+-- Voile de chargement (ReplicatedFirst/MET_LoadingVeil, 2026-12-10) : attribut LOCAL MET_VeilBootReady posé quand
+-- l'écran est construit, sauté ou en échec (le voile ne se lève qu'après, Utilities/LoadingVeilRules).
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local LoadingVeilRules =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("LoadingVeilRules"))
 
 local BootScreen = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("BootScreen"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
@@ -15,8 +22,13 @@ local SpotlightController = require(script.Parent:WaitForChild("SpotlightControl
 
 local BootController = {}
 
+local function markBootReady()
+	Players.LocalPlayer:SetAttribute(LoadingVeilRules.Attributes.BootReady, true)
+end
+
 function BootController.Init()
 	if RunService:IsStudio() and Workspace:GetAttribute("MET_SkipBoot") == true then
+		markBootReady()
 		return
 	end
 	task.spawn(function()
@@ -28,6 +40,7 @@ function BootController.Init()
 		if not ok then
 			warn(`[Boot] écran de démarrage : {err}`)
 		end
+		markBootReady()
 	end)
 end
 

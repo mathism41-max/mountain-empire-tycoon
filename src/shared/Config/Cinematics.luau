@@ -63,6 +63,8 @@ export type Plan = {
 export type Kind = "Arrival" | "Notebook" | "SummitDiscovery" | "SummitComplete" | "VillageOpen" | "VillageComplete"
 
 export type CinematicsConfig = {
+	-- Séquence d'ouverture « Opening » / « OpeningShort » au PREMIER lancement (CinematicRules.ChooseArrival).
+	OpeningEnabled: boolean,
 	DefaultFov: number, -- degrés
 	MaxAboveGround: number, -- studs : plafond de la caméra au-dessus du sol (contrainte de rendu)
 	MinClearance: number, -- studs : la caméra ne descend jamais plus près du sol
@@ -207,6 +209,13 @@ local ARRIVAL_RETURN: Plan = {
 }
 
 local Cinematics: CinematicsConfig = deepFreeze({
+	-- Décision du créateur du 2026-12-10 : « le court plan du tout début » (séquence d'ouverture jouée au premier
+	-- lancement, avant la main donnée et la réplique de Marcel) est RETIRÉ. Rien n'est supprimé : false = l'arrivée du
+	-- premier lancement se joue comme le réglage « Cinématiques : désactivées » (fondu depuis le noir sur l'avatar tourné
+	-- vers la 1re plaque, bannière, accusé « déjà vu » Arrival envoyé avec la fin "Off"). true = ouverture rétablie.
+	-- Inchangés : « L'héritage » (~9 min), les autres cinématiques, le réglage joueur, « Revoir l'arrivée » (Paramètres)
+	-- et MET_DebugCinematic « Opening » (Studio).
+	OpeningEnabled = false,
 	DefaultFov = 70,
 	MaxAboveGround = 280,
 	MinClearance = 4,

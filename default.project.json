@@ -2,6 +2,11 @@
   "name": "MountainEmpireTycoon",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedFirst": {
+      "MET_LoadingVeil": {
+        "$path": "src/first/LoadingVeil.client.luau"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

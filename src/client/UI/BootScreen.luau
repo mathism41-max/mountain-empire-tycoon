@@ -9,6 +9,8 @@
 --
 -- Déroulé :
 -- 1. Show(deps) (Controllers/BootController.Init, le plus tôt possible) : noir de départ ; musique de nuit douce.
+-- 1 bis. Voile de chargement plein écran (ReplicatedFirst/MET_LoadingVeil, 2026-12-10) par-dessus tout : rien n'est
+--    décidé (avertissement, chargement visible) avant son fondu (Utilities/LoadingVeilRules.BootMayProceed).
 -- 2. Profil lu (attribut CinematicsSeen) : avertissement si « FlashWarning » n'a jamais été vu (3 s, puis la suite
 --    toute seule sauf si le joueur a commencé à choisir) ; « Réduire les flashs » règle Settings.comfort.reduceFlashes.
 -- 3. Chargement : progression RÉELLE (BootRules.Progress : jeu, profil, réglages, vallée, personnage, station, modèles
@@ -49,6 +51,7 @@ local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local LoadingVeilRules = require(Shared:WaitForChild("Utilities"):WaitForChild("LoadingVeilRules"))
 
 local BootConfig = require(script.Parent:WaitForChild("BootConfig"))
 local BootRules = require(script.Parent:WaitForChild("BootRules"))
@@ -1892,6 +1895,17 @@ end
 
 local function decide()
 	if seen ~= nil then
+		return
+	end
+	-- Voile de chargement plein écran (ReplicatedFirst/MET_LoadingVeil, demande du créateur du 2026-12-10) : pas
+	-- d'avertissement (ni de son minuteur de 3 s) sous le voile ; il s'ouvre après son fondu. Aperçu : jamais attendu.
+	if
+		not deps.preview
+		and not LoadingVeilRules.BootMayProceed(
+			player:GetAttribute(LoadingVeilRules.Attributes.State),
+			os.clock() - shownAt
+		)
+	then
 		return
 	end
 	if player:GetAttribute(ATTR.DataState) ~= "Loaded" and not deps.preview then
