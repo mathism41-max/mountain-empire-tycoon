@@ -69,8 +69,16 @@ LIFT_PER_MIN = 60 / 9        # Economy.Lift.IntervalSeconds (niveau 1) ; × 1,25
 # ---------------------------------------------------------------------------
 REPAIR = ("TBar7", "TBar8", "TBar6")
 REPAIR_NAMES = {"TBar7": "pylône", "TBar8": "câble", "TBar6": "gare"}
-WELCOME_FRONT = 0.33            # « Faire venir du monde » 1 à 3 : +28 % -> +33 % (l'accueil compte moins d'achats)
-WELCOME_REST = 0.2592           # 4 à 10 : +28 % -> +25,92 % ; 1,33³ × 1,2592⁷ = 11,808 contre 1,28¹⁰ = 11,806
+WELCOME_FRONT = 0.45            # « Faire venir du monde » 1 à 3 : +33 % (v1.2) -> +45 % (v1.3, 2026-12-10)
+WELCOME_COMP = 0.1062           # 4 et 5 : +25,92 % (v1.2) -> +10,62 % : 1,45³ × 1,1062² = 1,33³ × 1,2592² à 0,01 % près
+WELCOME_REST = 0.2592           # 6 à 10 : +25,92 % ; produit des 10 = 11,810 contre 1,28¹⁰ = 11,806 (0,03 %)
+# v1.3 (constat du Lead, 2026-12-10, 10 premières minutes « 20/20 ») : de Welcome3 à Léa, le joueur attendait chaque
+# client 17 à 20 s (3,5 arrivées/min). Avec +45 % sur les 3 premiers panneaux : 4,6 arrivées/min après Welcome3, un
+# client toutes les 13,1 s ; Welcome4 et Welcome5 compensent, la station est la même qu'en v1.2 dès Welcome5 (~3:40).
+WELCOME_STEPS = {**{f"Welcome{i}": WELCOME_FRONT for i in (1, 2, 3)}, "Welcome4": WELCOME_COMP,
+                 "Welcome5": WELCOME_COMP, **{f"Welcome{i}": WELCOME_REST for i in range(6, 11)}}
+# v1.2 (DEC-110, Config du 2026-12-09) gardée pour la comparaison avant/après de la v1.3.
+V12 = {"arrivals": {f"Welcome{i}": (0.33 if i <= 3 else 0.2592) for i in range(1, 11)}, "look_cents": 1000}
 SMALL_IDS = ("DecorFir", "DecorBench", "DecorBunting", "DecorLantern", "DecorSled", "DecorFlagPole", "DecorDeckchair",
              "OldSign1", "StationFacade", "OldSign2")
 # Plaques Work qui apprennent une base de l'accueil (demande du créateur, 2026-12-09) : plaque, encaisser, « Venir »,
@@ -104,17 +112,21 @@ PROPOSAL = {
     "primes": {"OpenSlope": 500, "OpenTBar": 1000, "RentalCabin": 500, "CafeCrepes": 4000},
     "opening": [6, 14, 22],    # clients déjà en route à l'ouverture (équipés) : secondes de marche restantes
     "manual_s": 2.5,           # 1 client toutes les 2,5 s à la main (24/min) ; Léa 15/min = 62,5 %
-    "arrivals": {f"Welcome{i}": (WELCOME_FRONT if i <= 3 else WELCOME_REST) for i in range(1, 11)},
+    "arrivals": dict(WELCOME_STEPS),
     "start_cents": 1000,       # plaques 1 et 2 « Offert » (cadeau d'Émile) : on démarre avec 10 € au lieu de 8,40 €
     "patience_after_onboarding": True,  # la patience de 60 s démarre à la fin de l'accueil (option 1), pas avec Léa
-    "look_cents": 1000,        # « 1re amélioration » (~2:40) : apparence v2 du guichet 25 € -> 10 € (seul Look avant)
+    # « 1re amélioration » (~2:45) : apparence v2 du guichet 25 € -> 10 € (v1.2) -> 20 € (v1.3 : absorbe les ~10 € de
+    # clients en plus entre Welcome3 et Welcome5, pour que la réparation et le carnet ne glissent pas d'une minute).
+    "look_cents": 2000,
+    "bursts": {},              # clients envoyés par un achat (option b du Lead, non retenue en v1.3 : ACCUEIL_10_MIN §13)
 }
 # Référence AVANT (Config du 2026-12-09, avant DEC-108), figée : conditions des décors et prix de l'étude v4.
 BEFORE_REQUIRES = {"DecorFir": ["RentalCabin"], "DecorBench": ["TBar1"], "DecorBunting": ["Welcome3"],
                    "DecorLantern": ["Welcome4"], "DecorSled": ["TBar5"], "DecorFlagPole": ["CashRegister"],
                    "DecorDeckchair": ["CafeStove"], "OldSign1": ["Welcome8"], "StationFacade": ["PayTerminal"],
                    "OldSign2": ["GroomerRestart"]}
-FIRST_WALK_S = 6                # de l'apparition à la plaque 1 (faisceau doré)
+FIRST_WALK_S = 6                # de l'apparition à la plaque 1 (faisceau doré), référence AVANT
+FIRST_WALK_AFTER_S = 2          # Play du 2026-12-10 : apparition à 28 studs de la plaque (StartKit.ArrivalSpawnStuds), 1,4 s
 MANUAL_S_BEFORE = 1.0           # aujourd'hui : seau de Net 0,25 s, ≈ 1 s par client en pratique (étude §4.3)
 LOOK_AFTER_HIRE_S = 20          # le projecteur la montre 20 s après Léa
 QUEST_CARD_S = 180              # carte « grande réparation 0/3 » à 3:00
@@ -169,6 +181,7 @@ def build_scenario(cfg, pads, after: bool, prop=None):
             "opening": list(prop["opening"]) if after else [], "start": prop["start_cents"] if after else START_CENTS,
             "patience_after_onboarding": prop["patience_after_onboarding"], "manual_s": prop["manual_s"] if after else MANUAL_S_BEFORE,
             "look_cents": prop["look_cents"] if after else 0,
+            "bursts": dict(prop.get("bursts", {})) if after else {},
             "arrivals": dict(prop["arrivals"]) if after else {}}
 
 
@@ -212,7 +225,7 @@ def simulate(sc, verbose=False):
     look_done = not after
     look_ready_at = None
     repair_done_at = None
-    cinematic_until = (6 if after else 8) + FIRST_WALK_S
+    cinematic_until = (6 + FIRST_WALK_AFTER_S) if after else (8 + FIRST_WALK_S)
     gift_at = 8 if not after else None
     open_at = None
     lost_before_5 = 0
@@ -293,6 +306,8 @@ def simulate(sc, verbose=False):
             open_at = t
             for w in sc["opening"]:
                 walking.append([w, False])
+        for w in sc["bursts"].get(pid, ()):   # clients envoyés par l'achat (équipés), secondes de marche
+            walking.append([w, False])
         if PR.get(pid):
             money += PR[pid]
             primes += PR[pid]
@@ -461,6 +476,25 @@ def simulate(sc, verbose=False):
             "rental_price": rental_price, "cafe": (cafe_pts, cafe_price), "staff": (staff_count, equip)}
 
 
+def window_gaps(res):
+    """Attentes (s) entre deux récompenses (achat, client encaissé, prime), de l'achat de Welcome3 à celui de Léa."""
+    t3 = next((t for t, pid, *_ in res["log"] if pid == "Welcome3"), None)
+    tl = next((t for t, pid, *_ in res["log"] if pid == "HireTickets"), None)
+    if t3 is None or tl is None:
+        return []
+    ts = sorted(set(x for x in res["rewards"] if t3 <= x <= tl))
+    return [y - x for x, y in zip(ts, ts[1:])]
+
+
+def config_counter_look():
+    """Prix v2 (centimes) de l'apparence du guichet dans la Config (LOOK_TARGETS, appel de fonction lu par motif)."""
+    import re
+    path = os.path.join(HERE, "..", "..", "src", "shared", "Config", "EconomyProgression.luau")
+    src = open(path, encoding="utf-8").read()
+    m = re.search(r'look\("Counter",\s*"Fixture",\s*(\d+)', src)
+    return int(m.group(1)) if m else None
+
+
 def mmss(s):
     if s is None:
         return "—"
@@ -502,7 +536,8 @@ def main():
     cfg, pads = load()
     before = build_scenario(cfg, pads, after=False)
     after = build_scenario(cfg, pads, after=True)
-    rb, ra = simulate(before), simulate(after)
+    v12 = build_scenario(cfg, pads, after=True, prop={**PROPOSAL, **V12})
+    rb, ra, r12 = simulate(before), simulate(after), simulate(v12)
     results = []
 
     def chk(label, cond, detail=""):
@@ -545,7 +580,23 @@ def main():
         avg <= 20 and max(gaps) <= 30, f"moyenne {avg:.1f} s, plus long {max(gaps)} s")
     lea = ra["events"].get("Léa")
     chk("Léa entre 2:00 et 2:30", lea is not None and 120 <= lea <= 150,
-        f"{mmss(lea)} (avant : {mmss(rb['events'].get('Léa'))})")
+        f"{mmss(lea)} (avant : {mmss(rb['events'].get('Léa'))} ; v1.2 : {mmss(r12['events'].get('Léa'))})")
+    # v1.3 (constat du Lead, 2026-12-10) : de Welcome3 à Léa, le joueur économise au guichet ; chaque attente entre deux
+    # récompenses (client encaissé ou achat) doit rester sous le seuil de temps mort de 15 s. Exception documentée : la
+    # 1re attente après Welcome3 (clients partis AVANT l'achat, 20 s de marche) est bornée à 16 s.
+    gw, gw12 = window_gaps(ra), window_gaps(r12)
+    after_arr = BASE_ARRIVALS * math.prod(1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in (1, 2, 3))
+    chk("après Welcome3 : un client toutes les 14 s au plus (arrivées ≥ 4,3/min)", 60 / after_arr <= 14,
+        f"{after_arr:.2f}/min, un client toutes les {60 / after_arr:.1f} s (v1.2 : "
+        f"{60 / (BASE_ARRIVALS * 1.33 ** 3):.1f} s)")
+    chk("de Welcome3 à Léa : aucune attente > 15 s (la 1re, clients déjà en marche, ≤ 16 s)",
+        bool(gw) and gw[0] <= 16 and all(g <= 15 for g in gw[1:]), f"{gw} s (v1.2 : {gw12} s)")
+    v5 = math.prod(1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in range(1, 6))
+    chk("station identique à la v1.2 dès Welcome5 : 5 premiers panneaux = 1,33³ × 1,2592² à 0,01 % près",
+        abs(v5 / (1.33 ** 3 * 1.2592 ** 2) - 1) <= 1e-4, f"{v5:.5f} contre {1.33 ** 3 * 1.2592 ** 2:.5f}")
+    look_cfg = config_counter_look()
+    chk("Config ↔ simulation : apparence v2 du guichet (LOOK_TARGETS Counter) = prix simulé",
+        look_cfg == PROPOSAL["look_cents"], f"Config {look_cfg} centimes, simulation {PROPOSAL['look_cents']}")
     ms = PROPOSAL["manual_s"]
     chk("Léa à 60-70 % de la cadence du joueur à la main", 0.60 <= LEA_PER_MIN / (60 / ms) <= 0.70,
         f"{LEA_PER_MIN} / {60 / ms:.0f} par min = {LEA_PER_MIN / (60 / ms):.1%} ; joueur au guichet : "
@@ -553,8 +604,10 @@ def main():
     look = ra["events"].get("1re amélioration (guichet)")
     chk("1re amélioration (apparence du guichet) entre 2:20 et 3:00", look is not None and 140 <= look <= 180, mmss(look))
     rep = ra["events"].get("grande réparation 1/3, 2/3, 3/3") or []
-    chk("grande réparation vers 7-9 min : 1re plaque après 6:30, 3e avant 9:00", len(rep) == 3 and rep[0] >= 390
-        and rep[-1] <= 540, mmss(rep))
+    # v1.3 (2026-12-10) : seuil 6:30 -> 6:10. Des clients plus serrés entre Welcome3 et Welcome5 avancent la réparation
+    # d'environ 20 s (6:34 -> 6:15, apparition à 28 studs comprise) malgré le guichet à 20 € ; la gare reste avant 8:00.
+    chk("grande réparation vers 6-9 min : 1re plaque après 6:10, 3e avant 9:00", len(rep) == 3 and rep[0] >= 370
+        and rep[-1] <= 540, f"{mmss(rep)} (v1.2 : {mmss(r12['events'].get('grande réparation 1/3, 2/3, 3/3'))})")
     pre = after["work"][:after["work"].index(REPAIR[-1]) + 1]
     bad = [pid for pid in pre if pid not in TEACHING]
     chk("avant la fin de la réparation, la voie Work n'a que des plaques qui apprennent une base", not bad, ", ".join(bad))
