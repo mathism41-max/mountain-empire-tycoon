@@ -104,7 +104,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 113326416, kind = "Hat", name = "White Helmet with Goggles" } },
+			accessories = {}, -- White Helmet with Goggles (113326416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("C68E64"),
@@ -122,7 +122,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 144076358, -- Blue and Black Motorcycle Shirt
 			pantsId = 382537569, -- Black Jeans
-			accessories = { { id = 99855766, kind = "Hat", name = "Snow Patrol Beanie" } },
+			accessories = {}, -- Snow Patrol Beanie (99855766) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("F3D2B7"),
@@ -141,7 +141,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 151313133, kind = "Hat", name = "Super Ski Goggles" } },
+			accessories = {}, -- Super Ski Goggles (151313133) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("8D5A3B"),
@@ -196,7 +196,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 398633584, -- Denim Jacket with White Hoodie
 			pantsId = 382538503, -- Black Jeans with Sneakers
-			accessories = { { id = 100930416, kind = "Hat", name = "Snowboarding Beanie" } },
+			accessories = {}, -- Snowboarding Beanie (100930416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("F1C9A5"),
@@ -215,7 +215,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 17614431, kind = "Hat", name = "Winter Ski Cap" } },
+			accessories = {}, -- Winter Ski Cap (17614431) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("B97A56"),
