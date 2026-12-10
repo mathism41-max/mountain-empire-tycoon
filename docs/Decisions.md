@@ -1216,3 +1216,8 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Un **avertissement « flashs lumineux »** s'affiche au début du jeu, avec un lien vers le réglage.
 - Le réglage existant **« Réduire les flashs »** (`Settings.reduceFlashes`) couvre aussi l'éclair des coffres ; par défaut les flashs sont **affichés** (réglage désactivé) tant que le joueur ne le change pas.
 - Les durées d'ouverture de DEC-097 restent pour une ouverture seule. **Plusieurs coffres d'un coup : 3 s au plus par ouverture** (créateur, 03:26 : « Oui, effectivement. Il faut que tout cela doit être passable. ») ; toute mise en scène et tout écran de démarrage peuvent être passés.
+
+## DEC-123 — Coffres ouverts dès le lancement, achat compris ; pass ×2 gardé au classement de la richesse (créateur, 2026-12-10 03:50 heure de Mathis)
+- Question : allumer au lancement les coffres gagnés (cadeaux DEC-119/120, quêtes) et garder l'achat fermé ? Réponse : « et ouvers le 26 » → **les coffres sont allumés le 26/12, coffres gagnés ET achat de coffres** (`Features.Chests`, `ChestBuy` branché). Remplace, pour les coffres, le classement « juste après » de DEC-118.
+- Conditions avant d'ouvrir l'achat (relecture QA du 2026-12-10, `docs/reports/qa-coffres-correctifs-classements-2026-12-10.md`) : `ChestBuy` appelle `CheckPaidChest` (PolicyService) avant le prix et le débit ; la ligne des objets secrets affiche un pourcentage (m-4) ; tests en Play TC-CH-01 à 06.
+- Question : le pass ×2 fait monter plus vite au classement de la richesse, on le garde ? Réponse : « oui on garde » → **pas de correction** (m-9 clos).
