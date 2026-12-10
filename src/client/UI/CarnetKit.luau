@@ -193,6 +193,61 @@ export type Plate = {
 	bar: Bar?,
 }
 
+-- Texte en taille FIXE qui remplit sa boîte (Play du 2026-12-10 : l'argent et « 16 SKIEURS » restaient petits dans
+-- leur plaque avec TextScaled sous l'UIScale de l'écran). TextSize en pixels de référence 1280 × 720 : il suit l'UIScale
+-- de l'écran (même part de la plaque à 1080p, dans une petite fenêtre ou sur téléphone). `size` au plus ; réduit
+-- seulement si le texte est trop long pour `widthRef` (largeur de la boîte en référence) : estimation par caractère,
+-- puis TextFits en secours (taille retenue par longueur de texte, jamais sous `minSize`).
+function CarnetKit.FillText(label: TextLabel, size: number, widthRef: number, minSize: number?)
+	local least = minSize or 12
+	local learned: { [number]: number } = {}
+	label.TextScaled = false
+	local constraint = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if constraint then
+		constraint:Destroy()
+	end
+	local function lengthOf(text: string): number
+		return utf8.len(text) or #text
+	end
+	local function estimate(text: string): number
+		local units = 0
+		if utf8.len(text) == nil then
+			units = #text * 0.75
+		else
+			for _, code in utf8.codes(text) do
+				if code == 32 or code == 160 or code == 0x202F or code == 44 or code == 46 then
+					units += 0.32 -- espaces (dont l'espace fine des milliers), virgule, point
+				elseif code >= 48 and code <= 57 then
+					units += 0.66 -- chiffres (Merriweather gras, avec marge)
+				else
+					units += 0.78 -- lettres, « € », « + »
+				end
+			end
+		end
+		if units <= 0 then
+			return size
+		end
+		return math.clamp(math.floor(widthRef / units), least, size)
+	end
+	local function apply()
+		local text = label.Text
+		local fitted = estimate(text)
+		local cap = learned[lengthOf(text)]
+		label.TextSize = if cap then math.min(fitted, cap) else fitted
+	end
+	label:GetPropertyChangedSignal("Text"):Connect(apply)
+	label:GetPropertyChangedSignal("TextFits"):Connect(function()
+		-- Boîte pas encore mesurée (écran en construction) : TextFits n'a pas de sens, rien n'est retenu.
+		local box = label.AbsoluteSize
+		if not label.TextFits and label.TextSize > least and box.X > 0 and box.Y > 0 then
+			local smaller = math.max(least, label.TextSize - 2)
+			learned[lengthOf(label.Text)] = smaller
+			label.TextSize = smaller
+		end
+	end)
+	apply()
+end
+
 -- `withBar` : fond de la barre (réputation : or, niveau : vert sapin) ; nil : pas de barre (argent).
 -- `look` (2026-12-10, argent agrandi) : hauteur de la plaque et plafond du chiffre ; nil : 44 px, chiffres 26.
 function CarnetKit.Plate(

@@ -115,8 +115,9 @@ return function(test: TestKit.TestFn)
 		-- 4e essai du créateur (2026-12-10) : argent seul au centre (320 × 60) ; niveau puis réputation au bord droit.
 		Equal(row.money.x, 640 - 320 / 2, "argent centré")
 		Equal(row.money.w, 320, "argent plus grand")
-		Equal(row.money.h, 60)
-		Equal(row.money.y, 38, "milieu de l'argent = milieu du médaillon")
+		-- Play du 2026-12-10 (« l'argent en gros ») : plaque 68 de haut, même largeur.
+		Equal(row.money.h, 68)
+		Equal(row.money.y, 34, "milieu de l'argent = milieu du médaillon (36 + 32 = 34 + 34)")
 		Equal(row.reputation.x + row.reputation.w, 1280 - 64, "réputation au bord droit de la zone sûre")
 		Equal(row.level.x + row.level.w + 12, row.reputation.x, "niveau juste à gauche de la réputation")
 		Equal(row.reputation.y, 46, "réputation et niveau : 44 px, milieu du médaillon")

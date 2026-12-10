@@ -170,12 +170,14 @@ CarnetTheme.Corners = table.freeze({
 CarnetTheme.Sizes = table.freeze({
 	PlateHeight = 44, -- réputation, niveau
 	MoneyWidth = 320, -- avant : 212 × 44, chiffres 26 plafonnés à 26 px écran (trop petit à la télé)
-	MoneyHeight = 60,
-	-- Test PS5 du créateur (2026-12-10, « l'argent est l'info n° 1 ») : chiffres 40 -> 48 (72 px à 1080p), même plaque.
-	MoneyText = 48,
-	-- Cartouche des skieurs sous l'argent (« 125 SKIEURS », info n° 2) : 22 -> 32 de haut, texte 18 -> 26 (au niveau
+	-- Test PS5 du créateur (2026-12-10, « l'argent est l'info n° 1 ») : plaque 60 -> 68 de haut (même largeur : sinon
+	-- réputation et niveau passent sur une 2e rangée sur PC), chiffre en taille FIXE 52 (76 % de la plaque, 78 px à
+	-- 1080p ; CarnetKit.FillText : réduit seulement si le montant est trop long).
+	MoneyHeight = 68,
+	MoneyText = 52,
+	-- Cartouche des skieurs sous l'argent (« 125 SKIEURS », info n° 2) : 22 -> 34 de haut, texte fixe 26 (au niveau
 	-- des chiffres de la réputation ; le cartouche des autres plaques garde TabHeight).
-	MoneyTabHeight = 32,
+	MoneyTabHeight = 34,
 	MoneyTabText = 26,
 	ReputationWidth = 196,
 	LevelWidth = 140,

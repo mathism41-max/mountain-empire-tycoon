@@ -1069,6 +1069,11 @@ local function build(playerGui: Instance)
 	balanceTarget = 0 -- nouveau texte : le prochain solde lu s'affiche directement
 	skiersFrame = moneyPlate.tab
 	skiersText = moneyPlate.tabText
+	-- Play du 2026-12-10 : chiffre et « 16 SKIEURS » qui remplissent leur plaque (taille fixe, réduite seulement si trop
+	-- long). Largeurs de référence (CarnetKit.Plate) : papier = largeur - 8 ; chiffre après l'icône (6 + (h - 16) + 6)
+	-- et 6 à droite ; texte du cartouche = 74 % de la largeur - 12.
+	CarnetKit.FillText(balanceText, Z.MoneyText, Z.MoneyWidth - 8 - (6 + (Z.MoneyHeight - 16) + 6) - 6, 14)
+	CarnetKit.FillText(skiersText, Z.MoneyTabText, math.floor(Z.MoneyWidth * 0.74) - 12, 14)
 	-- « +3 » à droite du cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige. 2026-12-10 : plus
 	-- dessous (la ligne fine du Réveil y est désormais).
 	skiersDelta = Components.label(moneyPlate.frame, {
