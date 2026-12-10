@@ -333,13 +333,19 @@ return function(test: TestKit.TestFn)
 		True(rank("Look_Cafe_2_5") < rank("Look_Bench_3"), "v2 à 50 € avant v3 à 100 €")
 		True(rank("Look_Bench_3") < rank("Look_WelcomeSign_3"), "entre v3 : le moins cher")
 		Equal(offers[#offers].padId, "Look_WelcomeSign_3")
-		-- Égalité de version et de prix : identifiant. Depuis ACCUEIL_10_MIN §12, le guichet v2 coûte 10 € comme les
-		-- décors : banc, guichet, sapin, dans l'ordre des identifiants.
+		-- Égalité de version et de prix : identifiant. Depuis ACCUEIL_10_MIN §13, le guichet v2 coûte 20 € : banc et sapin
+		-- (10 €) d'abord, dans l'ordre des identifiants, puis le guichet.
 		local fresh = LookRules.Offers(context())
-		Equal(fresh[1].padId, "Look_Bench_2", "10 € : Bench avant Counter")
-		Equal(fresh[2].padId, "Look_Counter_2", "10 € : Counter avant FirSmall (guichet à 10 €)")
-		Equal(fresh[3].padId, "Look_FirSmall_2")
-		Equal(fresh[2].price, fresh[3].price, "même prix : départagés par l'identifiant")
+		Equal(fresh[1].padId, "Look_Bench_2", "10 € : Bench avant FirSmall")
+		Equal(fresh[2].padId, "Look_FirSmall_2", "10 € : FirSmall (guichet à 20 €, après)")
+		Equal(fresh[1].price, fresh[2].price, "même prix : départagés par l'identifiant")
+		local counterRank = math.huge
+		for index, offer in fresh do
+			if offer.padId == "Look_Counter_2" then
+				counterRank = index
+			end
+		end
+		True(counterRank > 2 and counterRank ~= math.huge, "guichet v2 (20 €) après les décors à 10 €")
 	end)
 
 	test("Plaques montrées : 3 au plus, « Montrer » d'abord, sans chevauchement", function()
