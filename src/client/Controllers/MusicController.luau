@@ -9,9 +9,21 @@
 -- - Se tait en fondu pendant une cinématique qui a sa propre musique (MET_CinematicMusic dans SoundService).
 -- - Pistes gratuites de la bibliothèque audio de Roblox (Creator Store, DistrokidOfficial), aucune musique copiée
 --   d'un autre jeu.
+-- - Navette « waouh » (DEC-110 n° 6, « la musique change ») : PlayRush, appelé par EarlyMomentController. Valeurs :
+--   Config/EarlyMoments.Shuttle.Music ; règles pures : EarlyMomentRules.RushMusicMode / RushMusicHold. Mode « Track » :
+--   l'ambiance descend (elle continue de jouer, sans bruit) pendant qu'une piste plus entraînante déjà dans le jeu monte,
+--   puis fondu enchaîné retour. Mode « Swell » (« réduire les mouvements », piste absente ou pas chargée à temps) :
+--   l'ambiance monte doucement. Réglage « Musique » à 0 : rien. Une cinématique qui commence la fait taire aussi.
+--
+-- API : MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local EarlyMomentRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EarlyMomentRules"))
+local EarlyMoments = require(Shared:WaitForChild("Config"):WaitForChild("EarlyMoments"))
 
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -26,12 +38,20 @@ local LEVEL_SECONDS = 2 -- suivi d'un changement de volume (réglage, cinématiq
 local TICK = 0.25
 local CINEMATIC_MUSIC = "MET_CinematicMusic"
 
+local RUSH_NAME = "MET_Music_Rush"
+local RUSH_LOAD_TICK = 0.1
+
 type Voice = { track: string, sound: Sound, leaving: boolean }
+-- Musique de la navette en cours : mode, piste entraînante (mode « Track »), fin de la tenue (os.clock), volume visé.
+type Rush = { mode: EarlyMomentRules.RushMusicMode, sound: Sound?, endsAt: number, level: number }
 
 local MusicController = {}
 
 local voice: Voice? = nil -- voix principale (celle qu'on entend monter ou rester)
 local level = -1
+local rush: Rush? = nil
+local rushPending = false -- piste de la navette en chargement
+local fadeNext: number? = nil -- durée du prochain suivi de volume de l'ambiance (entrée / sortie de la navette)
 
 local function settingFactor(): number
 	local ok, settings = pcall(SettingsController.Get)
@@ -71,11 +91,49 @@ local function start(track: string, volume: number)
 	end
 end
 
+-- Fin de la tenue : la piste de la navette descend en FadeOutSeconds pendant que l'ambiance remonte d'autant.
+local function endRush(entry: Rush)
+	rush = nil
+	local fadeOut = EarlyMoments.Shuttle.Music.FadeOutSeconds
+	fadeNext = fadeOut
+	local sound = entry.sound
+	if sound then
+		tween(sound, 0, fadeOut).Completed:Connect(function()
+			sound:Destroy()
+		end)
+	end
+end
+
+-- Volume visé de l'ambiance, et suivi de la piste de la navette (réglage du joueur, cinématique).
+local function ambientTarget(silent: boolean): number
+	local factor = settingFactor()
+	local base = if silent then 0 else BASE_VOLUME * factor
+	local entry = rush
+	if entry and os.clock() >= entry.endsAt then
+		endRush(entry)
+		entry = nil
+	end
+	if entry == nil then
+		return base
+	end
+	local sound = entry.sound
+	if sound then
+		local want = if silent then 0 else EarlyMoments.Shuttle.Music.Volume * factor
+		if math.abs(want - entry.level) > 1e-3 then
+			entry.level = want
+			tween(sound, want, LEVEL_SECONDS)
+		end
+	end
+	return if entry.mode == "Track" then 0 else base * EarlyMoments.Shuttle.Music.SwellVolume
+end
+
 local function update()
 	local state = DayCycleController.GetState()
 	local wanted = if state and state.phase == "Night" then "Night" else "Day"
 	local silent = SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
-	local target = if silent then 0 else BASE_VOLUME * settingFactor()
+	local target = ambientTarget(silent)
+	local fade = fadeNext or LEVEL_SECONDS
+	fadeNext = nil
 	local current = voice
 	if current == nil then
 		if target > 0 then
@@ -94,8 +152,62 @@ local function update()
 	end
 	if math.abs(target - level) > 1e-3 then
 		level = target
-		tween(sound, target, LEVEL_SECONDS)
+		tween(sound, target, fade)
 	end
+end
+
+-- Piste de la navette préchargée ; nil si elle n'est pas chargée après LoadWaitSeconds (repli « Swell »).
+local function loadRushTrack(trackId: string): Sound?
+	local sound = Instance.new("Sound")
+	sound.Name = RUSH_NAME
+	sound.SoundId = trackId
+	sound.Looped = false
+	sound.Volume = 0
+	sound.Parent = SoundService
+	local deadline = os.clock() + EarlyMoments.Shuttle.Music.LoadWaitSeconds
+	while not sound.IsLoaded and os.clock() < deadline do
+		task.wait(RUSH_LOAD_TICK)
+	end
+	if not sound.IsLoaded then
+		sound:Destroy()
+		return nil
+	end
+	return sound
+end
+
+-- Navette « waouh » : la musique change pendant la rafale de caisse, puis revient en fondu (voir l'en-tête).
+function MusicController.PlayRush(reduced: boolean)
+	if rush ~= nil or rushPending or SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil then
+		return
+	end
+	local music = EarlyMoments.Shuttle.Music
+	local mode = EarlyMomentRules.RushMusicMode(settingFactor(), reduced == true, music.TrackId)
+	if mode == "None" then
+		return
+	end
+	rushPending = true
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local sound = if mode == "Track" then loadRushTrack(music.TrackId) else nil
+			local entry: Rush = {
+				mode = if sound then "Track" else "Swell",
+				sound = sound,
+				endsAt = os.clock() + EarlyMomentRules.RushMusicHold(if sound then sound.TimeLength else 0),
+				level = 0,
+			}
+			if sound then
+				entry.level = music.Volume * settingFactor()
+				sound:Play()
+				tween(sound, entry.level, music.FadeInSeconds)
+			end
+			fadeNext = music.FadeInSeconds
+			rush = entry
+		end)
+		rushPending = false
+		if not ok then
+			warn(`[Music] navette : {err}`)
+		end
+	end)
 end
 
 function MusicController.Init() end
