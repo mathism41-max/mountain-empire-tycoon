@@ -596,7 +596,7 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		Player_TightenBolt = { id = "rbxassetid://111343616831276", length = 4, from = 0, to = 4 },
 		Player_PullLever = { id = "rbxassetid://139522143083205", length = 4, from = 0, to = 4 },
 		-- DEC-115 : animation Blender de l'Art ; assetId à remplir par le Studio Director après la publication (0 : repli).
-		EmileYoung_TightenBolt_R15 = { id = "", assetId = 0, length = 4, from = 0, to = 4 },
+		EmileYoung_TightenBolt_R15 = { id = "", assetId = 128478092070557, length = 4, from = 0, to = 4 },
 	},
 	BoltR15 = {
 		Gesture = "EmileYoung_TightenBolt_R15",
