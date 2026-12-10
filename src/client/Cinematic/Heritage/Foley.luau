@@ -49,6 +49,7 @@ export type Foley = {
 	voices: { [string]: { Voice } },
 	beds: { Bed },
 	fired: { [number]: boolean },
+	muted: { [number]: boolean }, -- cliquets tus pendant le geste After de Steve (Rules.FoleyMuted)
 	effects: number,
 	ambience: number,
 	fade: number,
@@ -204,6 +205,7 @@ function Foley.New(effects: number, ambience: number, t0: number): Foley
 		voices = voices,
 		beds = beds,
 		fired = fired,
+		muted = Rules.FoleyMuted(CFG.Foley, CFG.BoltR15, CFG.Animations),
 		effects = math.clamp(effects, 0, 1),
 		ambience = math.clamp(ambience, 0, 1),
 		fade = 1,
@@ -299,7 +301,9 @@ function Foley.Step(foley: Foley, t: number)
 	end
 	foley.t = t
 	for index, hit in CFG.Foley do
-		if foley.fired[index] then
+		if foley.muted[index] then
+			continue
+		elseif foley.fired[index] then
 			if t < hit.at - REARM_SECONDS then
 				foley.fired[index] = nil
 			end

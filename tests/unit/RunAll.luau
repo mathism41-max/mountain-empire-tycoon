@@ -180,6 +180,7 @@ local EXPECTED_SPECS = {
 	"StartKit.spec",
 	-- DEC-115 (2026-12-10) : vrais personnages Roblox R15 (visiteurs d'abord).
 	"CharacterRigs.spec",
+	"R15Clips.spec", -- 2026-12-10 : animations R15 de l'Art branchées (priorités, repli, Ski/Queue, gestes de Marcel, Steve après le boulon)
 	-- 3e Play du 2026-12-10 : caméra arrêtée devant les modèles de l'Art, tapis du guichet recalé.
 	"CameraShell.spec",
 }

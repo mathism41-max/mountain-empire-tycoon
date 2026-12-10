@@ -125,10 +125,17 @@ export type Animation = { id: string, length: number, from: number, to: number, 
 -- boulon : la clé part à l'horizontale vers l'avant de Steve. Play du 2026-12-10 : `BoltOffset` est la place de la MAIN
 -- dans le geste animé ; Steve est reculé de la longueur de la clé (HeldItemRules.ReachTarget) pour que la clé, tenue à
 -- l'horizontale, touche le boulon.
+-- Après le serrage (2026-12-10, EmileYoung_LeanRiseLookLine de l'Art) : `After` joué de AfterFrom à AfterTo (4 s,
+-- vitesse naturelle), Steve se penche, se relève et regarde la ligne du téléski ; dernière pose (4,0 s) tenue.
+-- Actif seulement avec le serrage Blender et un identifiant publié ; les cliquets du plan 2 pendant ce geste se taisent
+-- (HeritageCinematicRules.FoleyMuted). AfterFrom = From + 4 : fin d'une boucle propre du serrage.
 export type BoltR15Config = {
 	Gesture: string,
 	From: number,
 	To: number,
+	After: string,
+	AfterFrom: number,
+	AfterTo: number,
 	BoltOffset: Vector3,
 	CrateMin: number,
 	KeyRise: number,
@@ -639,11 +646,16 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		Player_PullLever = { id = "rbxassetid://139522143083205", length = 4, from = 0, to = 4 },
 		-- DEC-115 : animation Blender de l'Art ; assetId à remplir par le Studio Director après la publication (0 : repli).
 		EmileYoung_TightenBolt_R15 = { id = "", assetId = 128478092070557, length = 4, from = 0, to = 4 },
+		-- Fiche import-animations-r15-2026-12-10 : publié par le Studio Director (Approved). Ne revient pas au repos.
+		EmileYoung_LeanRiseLookLine_R15 = { id = "", assetId = 92360780603140, length = 4, from = 0, to = 4 },
 	},
 	BoltR15 = {
 		Gesture = "EmileYoung_TightenBolt_R15",
 		From = 7.0, -- même fenêtre que l'ancien geste (Plays, EmileBolt), en boucle
 		To = 15.5,
+		After = "EmileYoung_LeanRiseLookLine_R15",
+		AfterFrom = 11.0, -- serrage vu de 8 à 11 s (fin de sa 1re boucle de 4 s), puis il se penche et regarde la ligne
+		AfterTo = 15.0, -- pose finale (4,0 s) atteinte à la coupe vers le plan 3
 		BoltOffset = Vector3.new(0.6, 3.35, -2),
 		CrateMin = 0.25,
 		KeyRise = 0.35,

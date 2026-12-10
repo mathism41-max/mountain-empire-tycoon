@@ -112,6 +112,7 @@ local CABLE_LENGTH = 200 -- studs : câble local du kit (sort du cadre)
 local CABLE_HEIGHT = 9 -- studs au-dessus du sol, après la montée depuis la poulie
 local CINE_HIDDEN = "MET_CineHidden" -- attribut d'une lumière cachée par la cinématique (lu par LightingController)
 local BOLT_CAM_LEAD = 0.4 -- s avant le plan 2 : caméra recalée sur la pose animée de Steve (sous le plan 1)
+local GESTURE_BLEND = 0.3 -- s : fondu croisé entre deux gestes d'un même acteur (serrage -> se penche)
 local ALWAYS_HIDDEN_NAMES = { "chairlift", "gondola", "telecabine", "télécabine", "telesiege", "télésiège" }
 
 local player = Players.LocalPlayer
@@ -635,7 +636,12 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		local tracks: { [number]: AnimationTrack? } = {}
 		if mode == "Anim" then
 			for index, entry in entries do
-				tracks[index] = AnimationBank.Load(model, entry.gesture)
+				local loaded = AnimationBank.Load(model, entry.gesture)
+				-- Load pose la 1re image de CHAQUE piste : seule la 1re entrée reste jouée (sinon mélange à poids égal).
+				if loaded and index > 1 then
+					loaded:Stop(0)
+				end
+				tracks[index] = loaded
 			end
 		end
 		local item: Actor = {
@@ -736,11 +742,12 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- Play du 2026-12-10 (plan 2 : clé dressée au-dessus de la tête, Steve collé à la roue) : BoltOffset est la place de
 	-- la MAIN dans le geste ; Steve est donc reculé de la longueur de la clé (HeldItemRules.ReachTarget) : poing à
 	-- BoltOffset, clé à l'horizontale, mâchoires sur la tête du boulon (held.tip).
+	-- 2026-12-10 : après le serrage, geste After (EmileYoung_LeanRiseLookLine : il se penche, se relève et regarde la
+	-- ligne, pose finale tenue), calendrier Rules.BoltPlays ; nil : serrage Blender pas publié (poses calculées).
 	local boltR15 = CFG.BoltR15
-	local boltAnim = CFG.Animations[boltR15.Gesture]
-	local blenderBolt = boltAnim ~= nil and typeof(boltAnim.assetId) == "number" and (boltAnim.assetId :: number) > 0
+	local boltPlays: { Play }? = Rules.BoltPlays(boltR15, CFG.Animations)
 	local youngCrate: Model? = nil
-	if blenderBolt then
+	if boltPlays then
 		local rotation = youngPivot.Rotation
 		local reach = HeldItemRules.ReachTarget(boltR15.BoltOffset, held.length)
 		youngPivot = rotation + (held.tip - rotation:VectorToWorldSpace(reach))
@@ -770,11 +777,6 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		youngPose, youngPivot, err = PoseRig.SolveReach(youngRig, youngPose, youngPivot, gripAt, 1.2)
 		note(`Steve jeune : paume à {string.format("%.2f", err)} stud du point de prise de la clé`)
 	end
-	local boltPlays: { Play }? = if blenderBolt
-		then {
-			{ actor = "EmileBolt", gesture = boltR15.Gesture, from = boltR15.From, to = boltR15.To, loop = true },
-		}
-		else nil
 	local young = actor("EmileBolt", youngModel, youngRig, youngPivot, youngPose, boltPlays)
 
 	-- Émile âgé sur le banc (plan 3).
@@ -1505,7 +1507,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- (HeldItemRules.HoldPivot) ; paume trop près du boulon : la clé part à l'horizontale vers l'avant du personnage
 	-- (Play du 2026-12-10 : l'avant de la main, bras tendu, pointait vers le haut : clé dressée au-dessus de la tête).
 	-- Sans main (mannequin) : clé posée en biais, mâchoires sur le boulon.
-	local function placeKey(key: Model?, palm: Vector3?, handForward: Vector3)
+	local function placeKey(key: Model?, palm: Vector3?, handForward: Vector3, free: boolean?)
 		local jaw = held.jaw
 		if key == nil or jaw == nil then
 			return
@@ -1515,20 +1517,32 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			key:PivotTo(HeldItemRules.HoldPivot(held.tip - slant * held.length, held.tip, held.grip, jaw, slant, 0))
 			return
 		end
-		key:PivotTo(HeldItemRules.HoldPivot(palm, held.tip, held.grip, jaw, handForward, held.minAim))
+		-- `free` : clé lâchée du boulon (seuil de visée infini : toujours à l'horizontale devant la main).
+		key:PivotTo(
+			HeldItemRules.HoldPivot(
+				palm,
+				held.tip,
+				held.grip,
+				jaw,
+				handForward,
+				if free then math.huge else held.minAim
+			)
+		)
 	end
-	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart, key: Model?)
+	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart, key: Model?, free: boolean?)
 		local rig = item.rig
 		local palm = if rig then PoseRig.PalmPosition(rig, "Right", pose, item.pivot) else nil
 		local forward = HeldItemRules.Forward(item.pivot.LookVector)
-		placeKey(key, palm, forward)
+		placeKey(key, palm, forward, free)
 		if palm == nil then
 			handle.CFrame = CFrame.new(bolt + Vector3.new(0, 0.4, 0))
 			head.CFrame = CFrame.new(bolt + Vector3.new(0, 0.1, 0))
 			return
 		end
 		-- Clé en pièces simples : du poing au boulon, ou à l'horizontale devant le personnage si le poing est sur le boulon.
-		local tip = if (held.tip - palm).Magnitude >= held.minAim then held.tip else palm + forward * held.length
+		local tip = if not free and (held.tip - palm).Magnitude >= held.minAim
+			then held.tip
+			else palm + forward * held.length
 		local length = math.clamp((tip - palm).Magnitude, 0.3, 2)
 		handle.Size = Vector3.new(0.14, 0.14, length)
 		handle.CFrame = CFrame.lookAt((palm + tip) / 2, tip)
@@ -1540,14 +1554,17 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			return
 		end
 		local track = item.tracks[index]
+		local fadeIn = 0
 		if item.current ~= index then
 			local previous = if item.current then item.tracks[item.current :: number] else nil
 			if previous and previous ~= track and previous.IsPlaying then
-				previous:Stop(0)
+				-- Enchaînement de deux gestes (serrage -> se penche) : fondu croisé, jamais de saut de pose.
+				previous:Stop(GESTURE_BLEND)
+				fadeIn = GESTURE_BLEND
 			end
 			item.current = index
 		end
-		AnimationBank.Drive(track, animTime)
+		AnimationBank.Drive(track, animTime, fadeIn)
 	end
 
 	local function update(t: number)
@@ -1575,7 +1592,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			PoseRig.Apply(young.rig :: Rig, pose)
 			placeWrench(young, pose, youngWrench, youngWrenchHead, youngKey)
 		elseif young.mode == "Anim" and index <= 3 then
-			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey)
+			-- Geste After (se penche, regarde la ligne) : la clé quitte le boulon et reste tenue, à l'horizontale.
+			local after = if boltPlays then boltPlays[2] else nil
+			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey, after ~= nil and t >= after.from)
 		end
 		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then
 			PoseRig.Apply(seated.rig :: Rig, poseWithBreath(seated.pose, t, 1.1))

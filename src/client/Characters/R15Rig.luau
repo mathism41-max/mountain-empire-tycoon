@@ -18,6 +18,12 @@
 -- Utilities/RigAccessories.Secure AVANT de perdre son Humanoid : poignée de chaque accessoire soudée au corps (ou
 -- ressoudée sur son repère), sinon l'accessoire est retiré ; plus aucune poignée libre lâchée à la physique du client.
 -- Bilan dans Diagnose (accessoires gardés / ressoudés / retirés).
+-- Animations R15 de l'Art branchées (2026-12-10, fiche docs/reports/import-animations-r15-2026-12-10.md) : chaque clip
+-- garde la priorité écrite dans son fichier (Config ClipPriority : Ski et Walk Movement, Idle, Queue et Sit Idle, Wave
+-- Action ; plus de Core imposé). Clip Blender refusé par le préchargement (ContentProvider) ou toujours sans durée après
+-- LoadTimeoutSeconds : animation par défaut de Roblox (DefaultClips), sinon ClipFallback ; les rigs rechargent la piste.
+-- Salut par-dessus une marche (Gesture « Wave » pendant Walk, Run ou Ski) : animation par défaut de Roblox, car
+-- Wave_R15 écrit aussi les jambes (au repos : à jouer à l'arrêt) et figerait la marche.
 --
 -- API :
 --   R15Rig.Count(): number                        -- gabarits prêts (0 : ancien système)
@@ -29,6 +35,9 @@
 --   R15Rig.Adopt(model): Rig?                      -- figurant fixe du serveur (CharacterRigService.NewFigure) :
 --                                                     AnimationController + Animator LOCAUX
 --   R15Rig.Gesture(rig, clip)                      -- geste ponctuel (Wave) par-dessus le clip courant
+--   R15Rig.NamedGesture(rig, name): AnimationTrack? -- geste nommé (Config Gestures : Marcel), Action, pose tenue ou
+--                                                     arrêt au bout de maxSeconds ; nil s'il n'est pas jouable
+--   R15Rig.StopGesture(rig, name, fade?)          -- arrête un geste nommé
 --   R15Rig.NewNamedModel(key): Model?              -- même personnage, avatar SEUL (sans skis), pivot aux pieds :
 --                                                     scènes qui le posent par PivotTo (PoseRig, AnimationBank)
 --   R15Rig.Place(rig, ground: CFrame, onSkis)     -- pivot au sol (LookVector = face), skis montrés sur les skis
@@ -39,6 +48,7 @@
 --   R15Rig.Freeze(rig)                            -- plus d'animation (au loin, ou rangé)
 --   R15Rig.Available(): { [string]: boolean }     -- clips jouables
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -64,6 +74,7 @@ export type Rig = {
 	accessories: { BasePart }, -- poignées des accessoires (cachées au loin)
 	animator: Animator,
 	tracks: { [string]: AnimationTrack },
+	sources: { [string]: Animation }, -- Animation de chaque piste chargée (rechargée si le clip est passé au repli)
 	current: string?,
 	speed: number,
 }
@@ -78,10 +89,24 @@ export type Diagnosis = {
 }
 
 local FADE = 0.2
+local GESTURE_STOP_FADE = 0.2
+local OVERLAY_WAVE = "Wave:Overlay" -- piste du salut par-dessus une marche (animation par défaut de Roblox)
+local MOVING: { [string]: boolean } = { Walk = true, Run = true, Ski = true }
+local PRIORITY: { [string]: Enum.AnimationPriority } = {
+	Core = Enum.AnimationPriority.Core,
+	Idle = Enum.AnimationPriority.Idle,
+	Movement = Enum.AnimationPriority.Movement,
+	Action = Enum.AnimationPriority.Action,
+}
 
 local R15Rig = {}
 
 local animations: { [string]: Animation } = {} -- clé de clip -> Animation partagée par tous les rigs
+local backups: { [string]: string } = {} -- clé de clip -> animation par défaut de Roblox si le clip Blender échoue
+local overlayWave: Animation? = nil -- salut par défaut de Roblox, joué par-dessus une marche
+local gestureAnimations: { [string]: Animation } = {} -- gestes nommés (Config Gestures)
+local trackBorn: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
+local gestureRuns: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any -- dernier lancement
 local available: { [string]: boolean } = {}
 local failed: { [string]: boolean } = {}
 local clipsRead = false
@@ -103,22 +128,82 @@ function R15Rig.Ready(): boolean
 	return R15Rules.Enabled(CharacterRigs.VisitorRigs, R15Rig.Count())
 end
 
--- Identifiants des clips : Blender (Config.Clips) d'abord, sinon défauts R15 de Roblox (Config.DefaultClips). Lu une fois.
+local function newAnimation(name: string, id: string): Animation
+	local made = Instance.new("Animation")
+	made.Name = name
+	made.AnimationId = id
+	return made
+end
+
+-- Clip Blender qui ne se charge pas : animation par défaut de Roblox (une seule fois), sinon clip retiré (repli
+-- R15Rules.Resolve : ClipFallback, puis Idle). Les rigs rechargent leur piste au prochain Play (sources).
+local function giveUp(clip: string, reason: string)
+	local backup = backups[clip]
+	backups[clip] = nil
+	if backup then
+		animations[clip] = newAnimation(`R15_{clip}_Default`, backup)
+		warn(`[R15Rig] clip {clip} ({reason}) : animation par défaut de Roblox`)
+		return
+	end
+	if animations[clip] == nil then
+		return
+	end
+	animations[clip] = nil
+	available[clip] = nil
+	failed[clip] = true
+	warn(`[R15Rig] clip {clip} ({reason}) : repli sur un autre clip`)
+end
+
+-- Identifiants des clips : Blender (Config.Clips) d'abord, sinon défauts R15 de Roblox (Config.DefaultClips). Lu une
+-- fois. Les clips Blender sont préchargés : un refus passe le clip à son repli (giveUp) avant même son 1er Play.
 local function readClips()
 	if clipsRead then
 		return
 	end
 	clipsRead = true
-	local defaults = CharacterRigs.DefaultClips :: { [string]: string }
-	for clip, id in CharacterRigs.Clips :: { [string]: number } do
-		local final = R15Rules.ClipAsset(id) or defaults[clip] or ""
-		if final ~= "" then
-			local made = Instance.new("Animation")
-			made.Name = `R15_{clip}`
-			made.AnimationId = final
+	local byId: { [string]: string } = {}
+	local preload: { Instance } = {}
+	for clip in CharacterRigs.Clips :: { [string]: number } do
+		local primary, backup = R15Rules.ClipSources(clip)
+		if primary then
+			local made = newAnimation(`R15_{clip}`, primary)
 			animations[clip] = made
 			available[clip] = true
+			if backup then
+				backups[clip] = backup
+			end
+			if R15Rules.ClipAsset((CharacterRigs.Clips :: { [string]: number })[clip]) then
+				byId[primary] = clip
+				table.insert(preload, made)
+			end
 		end
+	end
+	local defaultWave = (CharacterRigs.DefaultClips :: { [string]: string }).Wave
+	if defaultWave and defaultWave ~= "" then
+		overlayWave = newAnimation("R15_WaveOverlay", defaultWave)
+	end
+	for name, spec in CharacterRigs.Gestures do
+		local id = R15Rules.ClipAsset(spec.id)
+		if id then
+			local made = newAnimation(`R15_Gesture_{name}`, id)
+			gestureAnimations[name] = made
+			table.insert(preload, made)
+		end
+	end
+	if #preload > 0 then
+		task.spawn(function()
+			local ok, err = pcall(function()
+				ContentProvider:PreloadAsync(preload, function(contentId: string, status: Enum.AssetFetchStatus)
+					local clip = byId[contentId]
+					if clip and status == Enum.AssetFetchStatus.Failure then
+						giveUp(clip, "préchargement refusé")
+					end
+				end)
+			end)
+			if not ok then
+				warn(`[R15Rig] préchargement des clips : {err}`)
+			end
+		end)
 	end
 end
 
@@ -265,6 +350,7 @@ local function fromTemplate(template: Instance?, appearance: number, wrapperName
 		accessories = accessories,
 		animator = animator,
 		tracks = {},
+		sources = {},
 		current = nil,
 		speed = 1,
 	}
@@ -356,6 +442,7 @@ function R15Rig.Adopt(model: Model): Rig?
 		accessories = {},
 		animator = animator,
 		tracks = {},
+		sources = {},
 		current = nil,
 		speed = 1,
 	}
@@ -416,31 +503,64 @@ function R15Rig.PlaceSeated(rig: Rig, cushion: CFrame)
 	showSkis(rig, rig.detailed)
 end
 
-local function track(rig: Rig, clip: string): AnimationTrack?
-	local loaded = rig.tracks[clip]
-	if loaded then
-		return loaded
-	end
-	local animation = animations[clip]
-	if animation == nil or not rig.holder:IsDescendantOf(game) then
+local function loadTrack(rig: Rig, key: string, animation: Animation): AnimationTrack?
+	if not rig.holder:IsDescendantOf(game) then
 		return nil
 	end
 	local ok, made = pcall(function(): AnimationTrack
 		return rig.animator:LoadAnimation(animation)
 	end)
 	if not ok or made == nil then
-		available[clip] = nil
-		failed[clip] = true
-		warn(`[R15Rig] clip {clip} illisible : {made}`)
+		warn(`[R15Rig] piste {key} illisible : {made}`)
 		return nil
 	end
-	made.Looped = clip ~= "Wave"
-	made.Priority = if clip == "Wave"
-		then Enum.AnimationPriority.Action
-		elseif clip == "Run" then Enum.AnimationPriority.Movement -- Run_R15 (Art) : Movement
-		else Enum.AnimationPriority.Core
-	rig.tracks[clip] = made
+	trackBorn[made] = os.clock()
+	rig.tracks[key] = made
+	rig.sources[key] = animation
 	return made
+end
+
+-- Piste d'un clip (priorité de son fichier, boucle sauf Wave). Clip passé au repli depuis le chargement : ancienne
+-- piste arrêtée et remplacée.
+local function track(rig: Rig, clip: string): AnimationTrack?
+	local animation = animations[clip]
+	local loaded = rig.tracks[clip]
+	if loaded and rig.sources[clip] == animation then
+		return loaded
+	end
+	if loaded then
+		loaded:Stop(0)
+		loaded:Destroy()
+		rig.tracks[clip] = nil
+		rig.sources[clip] = nil
+	end
+	if animation == nil or not rig.holder:IsDescendantOf(game) then
+		return nil
+	end
+	local made = loadTrack(rig, clip, animation)
+	if made == nil then
+		giveUp(clip, "LoadAnimation refusé")
+		return nil
+	end
+	made.Looped = R15Rules.Looped(clip)
+	made.Priority = PRIORITY[R15Rules.Priority(clip)] or Enum.AnimationPriority.Core
+	return made
+end
+
+-- Piste toujours vide après LoadTimeoutSeconds (asset refusé sans erreur) : le clip passe à son repli.
+local function checkLoaded(rig: Rig, clip: string, loaded: AnimationTrack)
+	local born = trackBorn[loaded]
+	if born == nil then
+		return
+	end
+	if loaded.Length > 0 then
+		trackBorn[loaded] = nil -- chargée : plus rien à surveiller
+	elseif R15Rules.LoadFailed(loaded.Length, os.clock() - born) then
+		trackBorn[loaded] = nil
+		if animations[clip] ~= nil and rig.sources[clip] == animations[clip] then
+			giveUp(clip, `sans durée après {CharacterRigs.LoadTimeoutSeconds} s`)
+		end
+	end
 end
 
 function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
@@ -453,6 +573,7 @@ function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
 	if wanted == nil then
 		return
 	end
+	checkLoaded(rig, resolved, wanted)
 	if rig.current ~= resolved then
 		local previous = if rig.current then rig.tracks[rig.current :: string] else nil
 		if previous and previous ~= wanted then
@@ -464,6 +585,8 @@ function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
 		wanted:AdjustSpeed(speed)
 	elseif not wanted.IsPlaying then
 		wanted:Play(FADE)
+		rig.speed = speed
+		wanted:AdjustSpeed(speed) -- piste rechargée (repli) ou geste Wave rejoué
 	end
 	if math.abs(rig.speed - speed) > 0.02 then
 		rig.speed = speed
@@ -472,15 +595,81 @@ function R15Rig.Play(rig: Rig, clip: R15Rules.ClipKey, speed: number)
 end
 
 -- Geste ponctuel (Wave : piste non bouclée, priorité Action) joué PAR-DESSUS le clip courant (marche), sans le
--- remplacer ; rien s'il joue déjà ou s'il n'existe pas.
+-- remplacer ; rien s'il joue déjà ou s'il n'existe pas. Pendant une marche (Walk, Run, Ski) : salut par défaut de
+-- Roblox (OVERLAY_WAVE), Wave_R15 écrivant aussi les jambes.
 function R15Rig.Gesture(rig: Rig, clip: R15Rules.ClipKey)
-	local available = R15Rig.Available()
-	if not available[clip] then
-		return
+	local clips = R15Rig.Available()
+	local moving = rig.current ~= nil and MOVING[rig.current :: string] == true
+	local wanted: AnimationTrack? = nil
+	if clip == "Wave" and moving and overlayWave then
+		wanted = rig.tracks[OVERLAY_WAVE]
+		if wanted == nil then
+			local made = loadTrack(rig, OVERLAY_WAVE, overlayWave :: Animation)
+			if made then
+				made.Looped = false
+				made.Priority = Enum.AnimationPriority.Action
+			end
+			wanted = made
+		end
+	elseif clips[clip] then
+		wanted = track(rig, clip)
 	end
-	local wanted = track(rig, clip)
 	if wanted and not wanted.IsPlaying then
 		wanted:Play(FADE)
+	end
+end
+
+-- Geste nommé (Config Gestures : Marcel_Point, Marcel_OfferChest, Marcel_Clap), Action, par-dessus le clip courant.
+-- `hold` : pose tenue à ce temps (AdjustSpeed(0)) ; `maxSeconds` : arrêt en fondu (boucle). Relancé s'il joue déjà.
+-- nil : geste inconnu, rig hors du monde ou asset illisible (l'appelant garde sa scène sans geste).
+function R15Rig.NamedGesture(rig: Rig, name: string): AnimationTrack?
+	readClips()
+	local _, spec = R15Rules.GestureAsset(name)
+	local animation = gestureAnimations[name]
+	if spec == nil or animation == nil then
+		return nil
+	end
+	local key = `Gesture:{name}`
+	local wanted = rig.tracks[key]
+	if wanted == nil then
+		local made = loadTrack(rig, key, animation)
+		if made == nil then
+			return nil
+		end
+		made.Looped = spec.looped
+		made.Priority = Enum.AnimationPriority.Action
+		wanted = made
+	end
+	local playing = wanted :: AnimationTrack
+	local run = (gestureRuns[playing] or 0) + 1
+	gestureRuns[playing] = run -- un lancement plus récent annule la pose tenue et l'arrêt des précédents
+	playing:Play(FADE)
+	playing:AdjustSpeed(1)
+	local hold = spec.hold
+	if hold then
+		task.delay(hold, function()
+			if gestureRuns[playing] == run and playing.IsPlaying then
+				local length = playing.Length
+				playing.TimePosition = if length > 0 then math.min(hold, length - 1 / 60) else hold
+				playing:AdjustSpeed(0)
+			end
+		end)
+	end
+	local maxSeconds = spec.maxSeconds
+	if maxSeconds then
+		task.delay(maxSeconds, function()
+			if gestureRuns[playing] == run and playing.IsPlaying then
+				playing:Stop(GESTURE_STOP_FADE)
+			end
+		end)
+	end
+	return playing
+end
+
+function R15Rig.StopGesture(rig: Rig, name: string, fade: number?)
+	local playing = rig.tracks[`Gesture:{name}`]
+	if playing and playing.IsPlaying then
+		playing:Stop(fade or GESTURE_STOP_FADE)
 	end
 end
 

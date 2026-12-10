@@ -5,7 +5,13 @@
 --   R15Rules.Enabled(mode, templateCount): boolean
 --   R15Rules.AppearanceOf(id, count): number               -- 1..count, stable pour un même visiteur
 --   R15Rules.Key(appearance): string ; R15Rules.ParseKey(key): number?
---   R15Rules.Clip(state): ClipKey                           -- Sit > Ski > Run > Walk > geste > Queue > Idle
+--   R15Rules.Clip(state): ClipKey                           -- Sit > Ski (hors file) > Run > Walk > geste > Queue > Idle
+--   R15Rules.Priority(clip): ClipPriority                   -- priorité de lecture (Config ClipPriority, sinon Core)
+--   R15Rules.Looped(clip): boolean                          -- tout en boucle sauf Wave (joué une fois)
+--   R15Rules.ClipSources(clip): (string?, string?)          -- (animation à charger, repli si elle ne se charge pas)
+--   R15Rules.LoadFailed(length, ageSeconds): boolean        -- piste toujours vide après LoadTimeoutSeconds
+--   R15Rules.SkiSpeed(studsPerSecond): number               -- vitesse de lecture du clip Ski (0,75..1,3, pas de 0,05)
+--   R15Rules.GestureAsset(name): (string?, GestureSpec?)    -- geste nommé (Config Gestures) : identifiant et réglage
 --   R15Rules.ClipAsset(id): string?                         -- identifiant numérique publié -> "rbxassetid://n" (0 : nil)
 --   R15Rules.RunSpeed(studsPerSecond): number               -- vitesse de lecture du clip Run (0,6..1,5)
 --   R15Rules.Resolve(clip, available): ClipKey?             -- clip lui-même, sinon son repli, sinon Idle, sinon nil
@@ -84,11 +90,16 @@ function R15Rules.ParseKey(key: unknown): number?
 	return value
 end
 
+-- Sur les skis DANS une file (téléski, télésiège : VisitorController, étapes de file) : piétinement Queue (ou le
+-- salut), pas la position de glisse ; Ski seulement en glisse (pistes, remontée).
 function R15Rules.Clip(state: ClipState): ClipKey
 	if state.seated then
 		return "Sit"
 	elseif state.onSkis then
-		return "Ski"
+		if not state.queued then
+			return "Ski"
+		end
+		return if state.gesture == "Wave" then "Wave" else "Queue"
 	elseif state.walking and state.running == true then
 		return "Run"
 	elseif state.walking then
@@ -214,6 +225,60 @@ function R15Rules.RunSpeed(studsPerSecond: number): number
 		return 1
 	end
 	return math.clamp(studsPerSecond / CharacterRigs.RunClipSpeed, 0.6, 1.5)
+end
+
+-- Clip Ski : glisse sur place ; seul le rythme du balancement suit la vitesse (SkiClipSpeed), borné et arrondi au
+-- 0,05 (pas d'AdjustSpeed à chaque image pour un bruit de vitesse).
+function R15Rules.SkiSpeed(studsPerSecond: number): number
+	if not finite(studsPerSecond) or studsPerSecond <= 0 then
+		return 1
+	end
+	local speed = math.clamp(studsPerSecond / CharacterRigs.SkiClipSpeed, 0.75, 1.3)
+	return math.floor(speed * 20 + 0.5) / 20
+end
+
+local PRIORITIES: { [string]: boolean } = { Core = true, Idle = true, Movement = true, Action = true }
+
+function R15Rules.Priority(clip: string): CharacterRigs.ClipPriority
+	local value = (CharacterRigs.ClipPriority :: { [string]: string })[clip]
+	if value ~= nil and PRIORITIES[value] then
+		return value :: CharacterRigs.ClipPriority
+	end
+	return "Core"
+end
+
+function R15Rules.Looped(clip: string): boolean
+	return clip ~= "Wave"
+end
+
+-- (animation à charger, repli si elle ne se charge pas) : clip Blender d'abord, animation par défaut de Roblox en
+-- repli ; sans clip Blender, l'animation par défaut directement (aucun repli de plus) ; rien : (nil, nil).
+function R15Rules.ClipSources(clip: string): (string?, string?)
+	local blender = R15Rules.ClipAsset((CharacterRigs.Clips :: { [string]: number })[clip])
+	local default: string? = (CharacterRigs.DefaultClips :: { [string]: string })[clip]
+	if default == "" then
+		default = nil
+	end
+	if blender then
+		return blender, default
+	end
+	return default, nil
+end
+
+-- Piste toujours sans durée (asset refusé ou introuvable) après LoadTimeoutSeconds : chargement raté.
+function R15Rules.LoadFailed(length: number, ageSeconds: number): boolean
+	if not finite(ageSeconds) then
+		return false
+	end
+	return (not finite(length) or length <= 0) and ageSeconds >= CharacterRigs.LoadTimeoutSeconds
+end
+
+function R15Rules.GestureAsset(name: string): (string?, CharacterRigs.GestureSpec?)
+	local spec = CharacterRigs.Gestures[name]
+	if spec == nil then
+		return nil, nil
+	end
+	return R15Rules.ClipAsset(spec.id), spec
 end
 
 function R15Rules.WalkSpeed(studsPerSecond: number): number
