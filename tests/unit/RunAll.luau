@@ -76,6 +76,7 @@ local EXPECTED_SPECS = {
 	"PlayerData.spec",
 	"PriseEnMain.spec",
 	"PurchaseJoy.spec", -- 2026-12-09 : retours d'achat (DEC-095, ui-ux)
+	"Quest.spec", -- 2026-12-10 : quêtes du jour et de la semaine (lot G5 ; QA G1 M1, M2, M3, m2 ; réclamation automatique)
 	"RarityReveal.spec", -- 2026-12-09 : déblocage par rareté (DEC-097, ui-ux)
 	"Reequilibrage.spec",
 	"Refonte.spec",

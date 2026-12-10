@@ -255,6 +255,7 @@ local PlayerAttributes = table.freeze({
 	-- "" = tableau pas encore ouvert)
 	Quests = "Quests",
 	QuestsResetAt = "QuestsResetAt", -- number : secondes UNIX serveur du prochain tirage quotidien
+	QuestsWeekResetAt = "QuestsWeekResetAt", -- number : secondes UNIX serveur du prochain tirage hebdomadaire (lot G5)
 	Legends = "Legends", -- number : Album des légendes (15 bits « venu » + 15 bits « exaucé », Utilities/LiveSave)
 	LegendHere = "LegendHere", -- string : visiteur légendaire présent ("V01".."V15") ou ""
 	LegendProgress = "LegendProgress", -- string : « progression/objectif » de sa demande, "" sans visiteur
@@ -706,6 +707,7 @@ export type ActionResult = {
 	cents: number?, -- CENTIMES versés (prime d'une quête de la semaine)
 	chests: number?, -- coffres ajoutés au stock (genre : `chest`)
 	shards: number?, -- éclats donnés (page d'album, quête du jour)
+	boosts: number?, -- QuestCollect (lot G5) : boosts `boost` donnés à la place de l'objet quand les coffres sont éteints
 	-- Chalets 2 et 3 (DEC-092) : ChaletStyle (cost = prix débité, 0 pour un style déjà possédé).
 	chalet: string?, -- "Refuge" | "Lake"
 	side: string?, -- "Ext" | "Int"

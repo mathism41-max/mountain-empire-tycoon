@@ -58,6 +58,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local RenownRules = require(Shared.Utilities.RenownRules)
 local Signal = require(Shared.Utilities.Signal)
 local StationLedger = require(Shared.Utilities.StationLedger)
+local QuestRules = require(Shared.Utilities.QuestRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local ConstructionService = require(script.Parent.ConstructionService)
@@ -260,6 +261,7 @@ function UpgradeService.BuyStep(
 	local newLines = table.clone(lines)
 	newLines[line] = nextSteps
 	setLines(data, key, newLines)
+	local freshBefore = ProgressService.FreshCount(player) -- lot G5 (QA G1 M1)
 	local function pay(): boolean
 		return EconomyService.TryDebit(player, cost, "Step")
 	end
@@ -282,8 +284,16 @@ function UpgradeService.BuyStep(
 		refreshSharedSteps(player) -- DEC-085 : aussi l'attribut Steps du garage (pastilles de la dameuse)
 	end
 	UpgradeService.StepsChanged:Fire(player, key)
-	PlayEvents.UpgradeBought(player, fixture == "Groomer") -- lot G1 : pastille payée (QUETES_V2 QJ04, QJ09)
 	local xp = ProgressService.Refresh(player)
+	-- Lot G1 : pastille payée (QUETES_V2 QJ04, QJ09). QA G1 M1 : une pastille d'OBJET (ajoutée à `paid`, remboursée à la
+	-- démolition) ne compte que si elle fait monter un record (ProgressService.FreshCount) : la racheter après une
+	-- démolition ne compte plus. Installations fixes et pastille qui ouvre un palier : jamais remboursées, toujours comptées.
+	local refundable = record ~= nil and not opener
+	PlayEvents.UpgradeBought(
+		player,
+		fixture == "Groomer",
+		QuestRules.CountsPurchase(refundable, freshBefore, ProgressService.FreshCount(player))
+	)
 	return true, nil, cost, nextSteps, xp
 end
 
@@ -390,7 +400,7 @@ function UpgradeService.BuyLevel(player: Player, objectId: unknown): (boolean, A
 	cache[player] = nil
 	PlayerDataService.MarkDirty(player)
 	UpgradeService.StepsChanged:Fire(player, kind)
-	PlayEvents.UpgradeBought(player, false) -- lot G1 : niveau d'installation payé
+	PlayEvents.UpgradeBought(player, false, true) -- lot G1 : niveau d'installation payé (jamais remboursé)
 	ProgressService.Refresh(player)
 	return true, nil, price, kind, level + 1
 end
@@ -437,6 +447,7 @@ function UpgradeService.BuyLook(
 	local newLines = if before then table.clone(before) else {}
 	newLines[LookRules.Line] = expected + 1
 	setLines(data, key, newLines)
+	local freshBefore = ProgressService.FreshCount(player) -- lot G5 (QA G1 M1)
 	local function pay(): boolean
 		return EconomyService.TryDebit(player, price, "Step")
 	end
@@ -453,8 +464,13 @@ function UpgradeService.BuyLook(
 	end
 	PlayerDataService.MarkDirty(player)
 	UpgradeService.StepsChanged:Fire(player, key)
-	PlayEvents.UpgradeBought(player, false) -- lot G1 : pastille d'apparence payée
 	local xp = ProgressService.Refresh(player)
+	-- Lot G1 : pastille d'apparence payée ; QA G1 M1 : celle d'un objet (remboursée à la démolition) seulement au record.
+	PlayEvents.UpgradeBought(
+		player,
+		false,
+		QuestRules.CountsPurchase(record ~= nil, freshBefore, ProgressService.FreshCount(player))
+	)
 	return true, nil, xp
 end
 

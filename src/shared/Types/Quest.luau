@@ -79,6 +79,12 @@ export type QuestRequirement =
 -- niveau], arrondi en dessous à RoundDownCents), payées par le payeur réservé "Quest" et rognées par le plafond D11 ;
 -- 0 pour les quêtes du jour (DEC-090). xpShare : part du niveau en cours (source XP "Quest", XpRules.PercentXp).
 -- shards : éclats. chest : coffre ajouté au stock (nil = aucun).
+-- Repli d'une récompense « objet » (éclats ou coffre) quand Config/Features.Chests est éteint pour le joueur (lot G5,
+-- consigne du Studio Director du 2026-12-10) : un boost GRATUIT déjà existant (BoostService : Fête ou Vitesse), ajouté à
+-- la réserve (activé tout de suite si elle est pleine, BoostService.Grant). Table : Config/EconomyShop.Quests.ChestFallback.
+export type QuestBoostKind = "Party" | "Speed"
+export type QuestFallback = { boost: QuestBoostKind, count: number }
+
 export type QuestReward = {
 	refMinutes: number,
 	xpShare: number,

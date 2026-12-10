@@ -464,11 +464,17 @@ end
 -- Quêtes : identifiants uniques au format, événements et conditions connus, exactement un objectif (4 paliers ou
 -- dynamique), au moins 2 quêtes « socle » tirables au palier P1 par cadence et par difficulté, récompenses par
 -- cadence et difficulté (Config/EconomyShop.Quests), aucune quête du jour payée en argent (DEC-090).
-function LiveChecks.Quests(config: any?, economy: any?): { string }
+-- Lot G5 : `chestsOn` (défaut Config/Features.Chests) : coffres allumés -> les récompenses de EconomyShop (éclats,
+-- coffres) sont versées, il faut donc EconomyShop non provisoire ; coffres éteints -> repli ChestFallback (boost), qui
+-- doit être valide et non provisoire (FallbackProvisional). QA G1 m7 : une quête « Base » dont l'événement n'a pas de
+-- source est signalée. Quêtes écartées (Config/Quests.Disabled) : identifiant connu, raison non vide.
+function LiveChecks.Quests(config: any?, economy: any?, chestsOn: boolean?): { string }
 	local q = config or Quests
 	local e = economy or EconomyShop
+	local chests = if chestsOn ~= nil then chestsOn else Features.Chests == true
 	local problems: { string } = {}
-	if q.Provisional or e.Provisional then
+	local fallbackProvisional = typeof(e.Quests) == "table" and e.Quests.FallbackProvisional ~= false
+	if q.Provisional or (chests and e.Provisional) or (not chests and fallbackProvisional) then
 		table.insert(problems, "Provisional")
 	end
 	local seen: { [string]: boolean } = {}
@@ -506,7 +512,11 @@ function LiveChecks.Quests(config: any?, economy: any?): { string }
 		else
 			p1 = 1
 		end
-		if def.requires == "Base" and p1 > 0 and not Quest.Unsourced[def.event] then
+		if def.requires == "Base" and Quest.Unsourced[def.event] then
+			table.insert(problems, `{label} : quête socle sur un événement sans source`)
+		end
+		local disabled = typeof(q.Disabled) == "table" and q.Disabled[def.id] ~= nil
+		if def.requires == "Base" and p1 > 0 and not Quest.Unsourced[def.event] and not disabled then
 			local key = `{def.cadence}/{def.difficulty}`
 			base[key] = (base[key] or 0) + 1
 		end
@@ -529,6 +539,18 @@ function LiveChecks.Quests(config: any?, economy: any?): { string }
 			elseif cadence == "Daily" and reward.refMinutes ~= 0 then
 				table.insert(problems, `{cadence}/{difficulty} : quête du jour sans argent (DEC-090)`)
 			end
+			local fallbacks = if typeof(e.Quests.ChestFallback) == "table" then e.Quests.ChestFallback[cadence] else nil
+			local fallback = if typeof(fallbacks) == "table" then fallbacks[difficulty] else nil
+			if
+				not chests
+				and (
+					typeof(fallback) ~= "table"
+					or (fallback.boost ~= "Party" and fallback.boost ~= "Speed")
+					or not isInt(fallback.count, 1, 5)
+				)
+			then
+				table.insert(problems, `{cadence}/{difficulty} : repli sans coffres invalide`)
+			end
 		end
 	end
 	local tiers = q.TierSkiers
@@ -538,6 +560,11 @@ function LiveChecks.Quests(config: any?, economy: any?): { string }
 	for index = 2, #tiers do
 		if tiers[index - 1] >= tiers[index] then
 			table.insert(problems, "TierSkiers : seuils croissants attendus")
+		end
+	end
+	for id, reason in (if typeof(q.Disabled) == "table" then q.Disabled else {}) :: { [any]: any } do
+		if not seen[id] or typeof(reason) ~= "string" or reason == "" then
+			table.insert(problems, `Disabled : {tostring(id)} inconnue ou sans raison`)
 		end
 	end
 	if not isInt(q.WeekAnchorDay, 0, 6) then

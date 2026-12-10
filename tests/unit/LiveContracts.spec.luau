@@ -371,7 +371,7 @@ return function(test: TestKit.TestFn)
 					{ "QJ01", 100, 500, 0 }, -- progression > objectif : bornée
 					{ "QH01", 1, 0, 0 }, -- hebdomadaire dans la liste quotidienne : écartée
 					{ "QJ01", 1, 0, 0 }, -- doublon : écarté
-					{ "QJ02", 10, 2, 7 }, -- drapeau invalide : non récupérée
+					{ "QJ02", 10, 2, 7 }, -- drapeau invalide : considérée récupérée (QA G1 M3)
 					{ "QJ03", 10, 2, 0 },
 					{ "QJ04", 10, 2, 0 }, -- 4e quotidienne : écartée
 				},
@@ -397,7 +397,7 @@ return function(test: TestKit.TestFn)
 		Equal(fields.shop.album, 0)
 		Equal(#fields.quests.daily, 3)
 		Equal(fields.quests.daily[1].progress, 100, "progression bornée à l'objectif")
-		Equal(fields.quests.daily[2].collected, false)
+		Equal(fields.quests.daily[2].collected, true, "drapeau illisible : déjà récupérée (M3)")
 		Equal(#fields.quests.weekly, 0)
 		Equal(fields.races.tracks.Ok.bestMs, 0)
 		Equal(fields.races.tracks.Ok.medal, 3)
