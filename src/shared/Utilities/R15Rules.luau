@@ -30,7 +30,7 @@
 
 local CharacterRigs = require(script.Parent.Parent.Config.CharacterRigs)
 
-export type ClipKey = "Idle" | "Walk" | "Run" | "Sit" | "Ski" | "Wave" | "Queue"
+export type ClipKey = CharacterRigs.ClipKey
 
 export type ClipState = {
 	seated: boolean,
@@ -247,8 +247,9 @@ function R15Rules.Priority(clip: string): CharacterRigs.ClipPriority
 	return "Core"
 end
 
+-- Gestes joués une fois (Wave et les gestes Action du lot 2) ; tout le reste en boucle.
 function R15Rules.Looped(clip: string): boolean
-	return clip ~= "Wave"
+	return CharacterRigs.Lot2.OneShots[clip] == nil
 end
 
 -- (animation à charger, repli si elle ne se charge pas) : clip Blender d'abord, animation par défaut de Roblox en
@@ -322,6 +323,98 @@ function R15Rules.ShouldReplay(current: string?, wanted: string?, clip: string):
 	return current ~= nil and (current == clip or wanted == clip)
 end
 
+-- ===== Lot 2 (2026-12-10 soir) : chute, téléski, mains froides, chocolat, guichetier =====
+
+local function smoothstep(x: number): number
+	local c = math.clamp(x, 0, 1)
+	return c * c * (3 - 2 * c)
+end
+
+-- Clip d'un visiteur selon son étape : à la perche du téléski -> TBarRide ; à la buvette, à l'arrêt -> DrinkCocoa ;
+-- sinon le clip de base (R15Rules.Clip). Assis (télésiège) : toujours Sit.
+function R15Rules.StageClip(base: ClipKey, onTBar: boolean, atCocoa: boolean): ClipKey
+	if base == "Sit" then
+		return base
+	elseif onTBar then
+		return "TBarRide"
+	elseif atCocoa and (base == "Idle" or base == "Queue") then
+		return "DrinkCocoa"
+	end
+	return base
+end
+
+-- Une chute commence-t-elle ? `roll` 0..1 tiré une fois par descente ; `t` avancement 0..1 ; `stageSeconds` durée de
+-- la descente. Il faut qu'il reste le temps de tomber, de se relever et de rattraper sa place avant le bas.
+function R15Rules.FallStarts(roll: number, t: number, stageSeconds: number): boolean
+	local cfg = CharacterRigs.Lot2.Fall
+	if not finite(roll) or not finite(t) or not finite(stageSeconds) or stageSeconds <= 0 then
+		return false
+	end
+	if roll >= cfg.ChanceShare or t < cfg.FromProgress or t > cfg.ToProgress then
+		return false
+	end
+	local needed = CharacterRigs.Lot2.OneShots.FallGetUp + cfg.RecoverSeconds + cfg.MarginSeconds
+	return (1 - t) * stageSeconds >= needed
+end
+
+-- Avancement MONTRÉ pendant et après une chute : figé à `startT` pendant la chute (il est assis dans la neige), puis il
+-- repart et rattrape doucement l'avancement réel `t` en RecoverSeconds. Hors chute : `t`.
+function R15Rules.FallShownProgress(t: number, startT: number, elapsed: number): number
+	local fall = CharacterRigs.Lot2.OneShots.FallGetUp
+	local recover = CharacterRigs.Lot2.Fall.RecoverSeconds
+	if not finite(elapsed) or elapsed < 0 or not finite(startT) then
+		return t
+	end
+	if elapsed < fall then
+		return math.min(startT, t)
+	end
+	local k = smoothstep((elapsed - fall) / math.max(recover, 1e-3))
+	return startT + (t - startT) * k
+end
+
+-- Hauteur du câble du téléski au-dessus de la neige à `along` studs de la gare aval (ligne de `length` studs) :
+-- StationCable aux gares, PylonCable entre les pylônes, passage linéaire sur RampStuds.
+function R15Rules.TBarCableHeight(along: number, length: number): number
+	local cfg = CharacterRigs.Lot2.TBar
+	if not finite(along) or not finite(length) or length <= 0 then
+		return cfg.PylonCable
+	end
+	local fromEnd = math.min(math.max(along, 0), math.max(length - along, 0))
+	local k = math.clamp(fromEnd / math.max(cfg.RampStuds, 1e-3), 0, 1)
+	return cfg.StationCable + (cfg.PylonCable - cfg.StationCable) * k
+end
+
+-- Longueur de la tige de la perche : du bas de la barre (à `pivotHeight` au-dessus de la neige) au câble, inclinée de
+-- TiltDegrees (fiche : longueur = (câble - pivot) / cos 36°), bornée.
+function R15Rules.TBarStemLength(cableHeight: number, pivotHeight: number): number
+	local cfg = CharacterRigs.Lot2.TBar
+	if not finite(cableHeight) or not finite(pivotHeight) then
+		return cfg.MinStem
+	end
+	local length = (cableHeight - pivotHeight) / math.cos(math.rad(cfg.TiltDegrees))
+	return math.clamp(length, cfg.MinStem, cfg.MaxStem)
+end
+
+-- Forfait tenu par le guichetier : visible de ShowFrom à ShowTo (TimePosition du clip TicketHandover).
+function R15Rules.TicketShown(timePosition: number): boolean
+	local cfg = CharacterRigs.Lot2.Ticket
+	return finite(timePosition) and timePosition >= cfg.ShowFrom and timePosition < cfg.ShowTo
+end
+
+-- Repères ponctuels (bouffées de neige, buée) franchis entre deux lectures du clip : instants de `marks` dans ]from, to].
+function R15Rules.MarksBetween(marks: { number }, from: number, to: number): { number }
+	local out: { number } = {}
+	if not finite(from) or not finite(to) or to <= from then
+		return out
+	end
+	for index, at in marks do
+		if at > from and at <= to then
+			table.insert(out, index)
+		end
+	end
+	return out
+end
+
 function R15Rules.GestureAsset(name: string): (string?, CharacterRigs.GestureSpec?)
 	local spec = CharacterRigs.Gestures[name]
 	if spec == nil then
@@ -344,8 +437,20 @@ end
 R15Rules.NpcTag = "MET_R15Npc"
 R15Rules.NpcClipAttribute = "NpcClip"
 
-local CLIP_SET: { [string]: boolean } =
-	{ Idle = true, Walk = true, Run = true, Sit = true, Ski = true, Wave = true, Queue = true }
+local CLIP_SET: { [string]: boolean } = {
+	Idle = true,
+	Walk = true,
+	Run = true,
+	Sit = true,
+	Ski = true,
+	Wave = true,
+	Queue = true,
+	FallGetUp = true,
+	TBarRide = true,
+	ColdRubHands = true,
+	DrinkCocoa = true,
+	TicketHandover = true,
+}
 
 -- Clip d'un figurant du serveur (lecture méfiante de l'attribut) : un clip connu, sinon Idle.
 function R15Rules.NpcClip(value: unknown): ClipKey

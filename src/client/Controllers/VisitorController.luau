@@ -98,6 +98,8 @@ local World = require(Config:WaitForChild("World"))
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 
 local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
+-- Lot 2 R15 (2026-12-10 soir) : chute, perche du téléski, mains froides, chocolat (Characters/VisitorExtras).
+local VisitorExtras = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("VisitorExtras"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
@@ -1231,6 +1233,33 @@ local function logR15(now: number)
 	)
 end
 
+-- Lot 2 R15 : avancement montré (chute rare d'un skieur proche ; Characters/VisitorExtras). Fonction à part.
+local function extrasProgress(figure: Figure, visitor: SnapshotVisitor, t: number, timeScale: number): number
+	local stageSeconds = if timeScale > 0 then visitor.duration / timeScale else 0
+	local near = (figure.distance or math.huge) <= VisitorMotion.GestureStuds
+	return VisitorExtras.Progress(figure, visitor.id, visitor.stage, t, stageSeconds, figure.body.r15, near)
+end
+
+-- Lot 2 R15 : perche, gobelet, gestes une fois et particules (jamais avec « réduire les mouvements » ni en qualité
+-- basse). Fonction à part.
+local function extrasAfter(
+	figure: Figure,
+	body: Body,
+	clip: R15Rules.ClipKey,
+	stage: number,
+	gesture: string,
+	t: number,
+	geo: Geometry
+)
+	local rig = body.r15
+	if rig == nil then
+		return
+	end
+	local bottom, top = geo.places.liftBottom, geo.places.liftTop
+	local liftLength = if bottom and top then (top - bottom).Magnitude else 0
+	VisitorExtras.After(figure, rig, clip, stage, gesture, t, liftLength, not reducedMotion and not lowQuality)
+end
+
 local function update(dt: number)
 	local clockNow = os.clock()
 	if clockNow >= reducedAt then
@@ -1349,6 +1378,8 @@ local function update(dt: number)
 		if visitor.duration > 0 then
 			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
 		end
+		-- Lot 2 : chute rare d'un skieur proche (avancement figé, puis rattrapé : Characters/VisitorExtras).
+		t = extrasProgress(figure, visitor, t, current.timeScale)
 		-- DEC-099 : télésiège animé de la vallée (siège du cycle déterministe) : file par rangées de 4 alignées sur les
 		-- places, puis assis sur un siège qui défile ; sans ligne animée, ancien trajet (montée en ligne droite).
 		local seatedPivot: CFrame? = nil
@@ -1397,6 +1428,7 @@ local function update(dt: number)
 				poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
 			end
 			animateR15(body, "Sit", 1, distance)
+			extrasAfter(figure, body, "Sit", visitor.stage, "None", t, geo)
 			setWave(body, false, 0)
 			figure.position = seatedPivot.Position
 			figure.inside = false
@@ -1407,8 +1439,8 @@ local function update(dt: number)
 		if gestures and (visitor.stage == S.Descent or visitor.stage == S.ChairDescent) then
 			local offset
 			p, offset, roll = carvePoint(geo, visitor, t, p)
-			if offset == 0 then
-				roll = 0
+			if offset == 0 or VisitorExtras.Falling(figure) then
+				roll = 0 -- assis dans la neige (lot 2) : pas d'inclinaison de virage
 			end
 		end
 		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil and chairLine == nil
@@ -1484,20 +1516,25 @@ local function update(dt: number)
 		-- Visiteur pressé (plus vite que CharacterRigs.RunSpeedMin à pied) : clip Run (Run_R15 de l'Art, repli Walk).
 		local footSpeed = if walking and dt > 0 then flatHeading.Magnitude / dt else 0
 		local running = footSpeed >= CharacterRigs.RunSpeedMin
-		local clip = R15Rules.Clip({
-			seated = seated,
-			onSkis = onSkis,
-			walking = walking,
-			gesture = gesture,
-			queued = QUEUE_STAGES[visitor.stage] == true,
-			running = running,
-		})
+		local clip = VisitorExtras.Clip(
+			visitor.stage,
+			R15Rules.Clip({
+				seated = seated,
+				onSkis = onSkis,
+				walking = walking,
+				gesture = gesture,
+				queued = QUEUE_STAGES[visitor.stage] == true,
+				running = running,
+			}),
+			onSkis and not seated
+		)
 		animateR15(
 			body,
 			clip,
 			clipSpeedOf(clip, walking, footSpeed, if dt > 0 then flatHeading.Magnitude / dt else 0),
 			distance
 		)
+		extrasAfter(figure, body, clip, visitor.stage, gesture, t, geo)
 		local jacketPart = body.jacket
 		setWave(
 			body,

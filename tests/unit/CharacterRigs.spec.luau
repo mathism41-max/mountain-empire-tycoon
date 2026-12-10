@@ -127,7 +127,22 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.Resolve("Walk", {}), nil, "aucune animation : pose de repos")
 		Equal(R15Rules.Resolve("Run", { Walk = true, Idle = true }), "Walk", "course : marche en attendant Blender")
 		for clip, id in CharacterRigs.Clips :: { [string]: number } do
-			True(table.find({ "Idle", "Walk", "Run", "Sit", "Ski", "Wave", "Queue" }, clip) ~= nil, `clip connu {clip}`)
+			local known = {
+				"Idle",
+				"Walk",
+				"Run",
+				"Sit",
+				"Ski",
+				"Wave",
+				"Queue",
+				-- lot 2 (2026-12-10 soir)
+				"FallGetUp",
+				"TBarRide",
+				"ColdRubHands",
+				"DrinkCocoa",
+				"TicketHandover",
+			}
+			True(table.find(known, clip) ~= nil, `clip connu {clip}`)
 			True(id >= 0 and id % 1 == 0, `{clip} : identifiant numérique (0 = pas publié)`)
 		end
 	end)

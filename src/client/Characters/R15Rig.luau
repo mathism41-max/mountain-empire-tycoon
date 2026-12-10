@@ -56,6 +56,9 @@
 --   R15Rig.Diagnose(): Diagnosis                   -- Studio : rigs actifs, pistes jouées, clips non chargés
 --   R15Rig.Play(rig, clip, speed)                 -- clip voulu (repli R15Rules.Resolve), vitesse de lecture
 --   R15Rig.SetPhase(rig, seconds)                 -- piste courante décalée (modulo sa durée) dès qu'elle est chargée
+--   R15Rig.SetProp(rig, "Cup" | "Ticket", shown)  -- lot 2 : gobelet (CupGrip) ou forfait (TicketGrip) dans la main
+--   R15Rig.SetHanger(rig, stemLength?)            -- lot 2 : perche du téléski (nil : cachée)
+--   R15Rig.GestureTime(rig, clip): number?         -- temps écoulé d'un geste joué une fois (nil : ne joue pas)
 --   R15Rig.Freeze(rig)                            -- plus d'animation (au loin, ou rangé)
 --   R15Rig.Available(): { [string]: boolean }     -- clips jouables
 
@@ -906,6 +909,140 @@ function R15Rig.Freeze(rig: Rig)
 	for _, joint in rig.joints do
 		joint.Transform = CFrame.identity
 	end
+end
+
+-- ===== Lot 2 (2026-12-10 soir) : objets tenus et perche du téléski =====
+
+export type PropKind = "Cup" | "Ticket"
+
+-- Objets créés au besoin, une fois par rig (clés faibles : un rig détruit les libère avec son enveloppe).
+local propsOf: { [Rig]: { [string]: BasePart } } = setmetatable({}, { __mode = "k" }) :: any
+local hangerOf: { [Rig]: { bar: BasePart, stem: BasePart, barWeld: Weld, stemWeld: Weld, length: number } } = setmetatable(
+	{},
+	{ __mode = "k" }
+) :: any
+
+local function looseProp(name: string, size: Vector3, color: Color3, holder: Instance): BasePart
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	setupPart(part, false)
+	part.Transparency = 1
+	part.Parent = holder
+	return part
+end
+
+-- Objet tenu dans la main droite (fiche « Lot 2 ») : gobelet sur le repère CupGrip (Drink_Cocoa), forfait sur
+-- TicketGrip (Staff_TicketHandover). Créé une fois HORS de l'avatar (dans l'enveloppe), soudé à RightHand (Weld,
+-- C0 = repère de la fiche), puis seulement montré ou caché. Sans main droite : rien.
+function R15Rig.SetProp(rig: Rig, kind: PropKind, shown: boolean): BasePart?
+	local props = propsOf[rig]
+	if props == nil then
+		props = {}
+		propsOf[rig] = props
+	end
+	local list = props :: { [string]: BasePart }
+	local part = list[kind]
+	if part == nil then
+		if not shown then
+			return nil
+		end
+		local hand = rig.avatar:FindFirstChild("RightHand", true)
+		if hand == nil or not hand:IsA("BasePart") then
+			return nil
+		end
+		local lot2 = CharacterRigs.Lot2
+		local grip: CFrame
+		local inside: CFrame
+		local made: BasePart
+		if kind == "Cup" then
+			-- Gobelet : cylindre (axe X des cylindres Roblox) couché sur l'axe « haut » (+Y) du repère du gobelet.
+			local size = lot2.Cup.Size
+			made = looseProp("MET_Cup", Vector3.new(size.Y, size.X, size.Z), lot2.Cup.Color, rig.holder)
+			made.Shape = Enum.PartType.Cylinder
+			grip = lot2.Cup.Grip
+			inside = CFrame.Angles(0, 0, -math.pi / 2)
+		else
+			made = looseProp("MET_Ticket", lot2.Ticket.Size, lot2.Ticket.Color, rig.holder)
+			grip = lot2.Ticket.Grip
+			inside = CFrame.identity
+		end
+		local attachment = Instance.new("Attachment")
+		attachment.Name = if kind == "Cup" then "CupGrip" else "TicketGrip"
+		attachment.CFrame = grip
+		attachment.Parent = hand
+		local weld = Instance.new("Weld")
+		weld.Name = "GripWeld"
+		weld.Part0 = hand
+		weld.Part1 = made
+		weld.C0 = grip
+		weld.C1 = inside
+		weld.Parent = made
+		list[kind] = made
+		part = made
+	end
+	local p = part :: BasePart
+	local transparency = if shown and rig.detailed then 0 else 1
+	if p.Transparency ~= transparency then
+		p.Transparency = transparency
+	end
+	return p
+end
+
+local function hangerPart(name: string, color: Color3, rig: Rig): (BasePart, Weld)
+	local part = looseProp(name, Vector3.one, color, rig.holder)
+	local weld = Instance.new("Weld")
+	weld.Part0 = rig.root
+	weld.Part1 = part
+	weld.Parent = part
+	return part, weld
+end
+
+-- Perche du téléski (TBar_Ride) soudée à la racine : barre sous les fesses au repère de la fiche (PivotOffset,
+-- tige inclinée de TiltDegrees vers l'amont), tige de `stemLength` studs jusqu'au câble. nil : perche cachée.
+function R15Rig.SetHanger(rig: Rig, stemLength: number?)
+	local hanger = hangerOf[rig]
+	if stemLength == nil then
+		if hanger then
+			hanger.bar.Transparency = 1
+			hanger.stem.Transparency = 1
+		end
+		return
+	end
+	local cfg = CharacterRigs.Lot2.TBar
+	if hanger == nil then
+		local bar, barWeld = hangerPart("MET_TBarBar", cfg.BarColor, rig)
+		local stem, stemWeld = hangerPart("MET_TBarStem", cfg.StemColor, rig)
+		bar.Size = cfg.BarSize
+		hanger = { bar = bar, stem = stem, barWeld = barWeld, stemWeld = stemWeld, length = -1 }
+		hangerOf[rig] = hanger
+	end
+	local h = hanger :: { bar: BasePart, stem: BasePart, barWeld: Weld, stemWeld: Weld, length: number }
+	local pivot = cfg.PivotOffset * CFrame.Angles(math.rad(-cfg.TiltDegrees), 0, 0)
+	local length = stemLength :: number
+	if math.abs(h.length - length) > 0.05 then
+		h.length = length
+		h.barWeld.C0 = pivot
+		h.stem.Size = Vector3.new(cfg.StemWidth, length, cfg.StemWidth)
+		h.stemWeld.C0 = pivot * CFrame.new(0, length / 2, 0)
+	end
+	if h.bar.Transparency ~= 0 then
+		h.bar.Transparency = 0
+		h.stem.Transparency = 0
+	end
+end
+
+-- Piste d'un geste joué une fois (Gesture) : temps écoulé dans le clip, nil s'il ne joue pas.
+function R15Rig.GestureTime(rig: Rig, clip: string): number?
+	local playing = rig.tracks[clip]
+	if playing and playing.IsPlaying then
+		return playing.TimePosition
+	end
+	return nil
 end
 
 local function sorted(set: { [string]: boolean }): { string }

@@ -6,26 +6,44 @@
 -- ses copies proches, avec le même budget que les visiteurs (CharacterRigs.AnimateStuds, CharacterRigs.MaxAnimated au
 -- plus : les plus proches d'abord). Vérifié 2 fois par seconde (pas à chaque image).
 -- N'envoie RIEN au serveur.
+-- Lot 2 R15 (2026-12-10 soir) : le guichetier (StaffFigure_<CharacterRigs.Lot2.StaffPost>) joue Staff_TicketHandover
+-- quand le client de devant change (attribut FrontAt du guichet voisin : client servi ou reparti), forfait montré
+-- dans sa main droite (repère TicketGrip) de Ticket.ShowFrom à Ticket.ShowTo du clip. Clip non jouable : rien (Idle).
 --
 -- API publique (client) :
 --   NpcRigController.GetDebug(): { [string]: any }   -- PNJ suivis, animés (MET_Debug client)
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared:WaitForChild("Config"):WaitForChild("CharacterRigs"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 
 local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
 local CHECK_SECONDS = 0.5
 
-type Entry = { model: Model, rig: R15Rig.Rig?, animated: boolean, broken: boolean }
+type Entry = {
+	model: Model,
+	rig: R15Rig.Rig?,
+	animated: boolean,
+	broken: boolean,
+	frontAt: number?, -- guichetier : dernier FrontAt lu sur son guichet
+	ticketUntil: number, -- guichetier : forfait suivi jusqu'à cet instant (os.clock)
+}
+
+local CATTR = ClientContract.CounterAttributes
+local STAFF_NAME = `StaffFigure_{CharacterRigs.Lot2.StaffPost}`
+local HANDOVER = "TicketHandover"
 
 local NpcRigController = {}
+
+local checkHandover: (entry: Entry, rig: R15Rig.Rig) -> ()
 
 local entries: { [Model]: Entry } = {}
 
@@ -38,7 +56,14 @@ end
 
 local function track(instance: Instance)
 	if instance:IsA("Model") and entries[instance] == nil then
-		entries[instance] = { model = instance, rig = nil, animated = false, broken = false }
+		entries[instance] = {
+			model = instance,
+			rig = nil,
+			animated = false,
+			broken = false,
+			frontAt = nil,
+			ticketUntil = 0,
+		}
 	end
 end
 
@@ -57,6 +82,54 @@ local function stop(entry: Entry)
 		R15Rig.Freeze(entry.rig)
 	end
 	entry.animated = false
+end
+
+-- Guichet voisin du guichetier (même dossier de station, attribut Post = poste du figurant).
+local function counterOf(model: Model): Instance?
+	local parent = model.Parent
+	if parent == nil then
+		return nil
+	end
+	for _, child in parent:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute(CATTR.Post) == CharacterRigs.Lot2.StaffPost then
+			return child
+		end
+	end
+	return nil
+end
+
+-- Forfait montré pendant la remise (TimePosition du clip), suivi à chaque image jusqu'à la fin du clip.
+local function followTicket(entry: Entry, rig: R15Rig.Rig)
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.Heartbeat:Connect(function()
+		local played = R15Rig.GestureTime(rig, HANDOVER)
+		local over = played == nil and os.clock() > entry.ticketUntil
+		R15Rig.SetProp(rig, "Ticket", played ~= nil and R15Rules.TicketShown(played))
+		if over or os.clock() > entry.ticketUntil + 1 then
+			R15Rig.SetProp(rig, "Ticket", false)
+			if connection then
+				connection:Disconnect()
+			end
+		end
+	end)
+end
+
+-- Client de devant changé (servi ou reparti) : le guichetier tend un forfait.
+checkHandover = function(entry: Entry, rig: R15Rig.Rig)
+	local counter = counterOf(entry.model)
+	local value = if counter then counter:GetAttribute(CATTR.FrontAt) else nil
+	local frontAt = if typeof(value) == "number" then value else 0
+	local previous = entry.frontAt
+	entry.frontAt = frontAt
+	if previous == nil or previous == 0 or previous == frontAt then
+		return
+	end
+	if not R15Rig.Available()[HANDOVER] or os.clock() < entry.ticketUntil then
+		return
+	end
+	entry.ticketUntil = os.clock() + (CharacterRigs.Lot2.OneShots[HANDOVER] or 2.5)
+	R15Rig.Gesture(rig, HANDOVER :: R15Rules.ClipKey)
+	followTicket(entry, rig)
 end
 
 local function refresh()
@@ -97,6 +170,9 @@ local function refresh()
 		end
 		R15Rig.Play(rig :: R15Rig.Rig, R15Rules.NpcClip(entry.model:GetAttribute(R15Rules.NpcClipAttribute)), 1)
 		entry.animated = true
+		if entry.model.Name == STAFF_NAME then
+			checkHandover(entry, rig :: R15Rig.Rig)
+		end
 	end
 end
 

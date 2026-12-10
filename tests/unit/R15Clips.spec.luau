@@ -111,8 +111,7 @@ return function(test: TestKit.TestFn)
 			True(last >= 3, "plusieurs essais")
 			for attempt = 2, last do
 				True(
-					(R15Rules.PreloadRetryDelay(attempt) :: number)
-						>= R15Rules.PreloadRetryDelay(attempt - 1) :: number,
+					(R15Rules.PreloadRetryDelay(attempt) :: number) >= R15Rules.PreloadRetryDelay(attempt - 1) :: number,
 					"délais croissants"
 				)
 			end
@@ -125,6 +124,76 @@ return function(test: TestKit.TestFn)
 			True(not R15Rules.ShouldReplay(nil, "Queue", "Queue"), "pose figée (au loin) : rien")
 		end
 	)
+
+	test("R15 lot 2 : 5 clips publiés branchés, Run v2, priorités et boucles de la fiche", function()
+		local clips = CharacterRigs.Clips :: { [string]: number }
+		Equal(clips.FallGetUp, 81192712841358)
+		Equal(clips.TBarRide, 72677962707352)
+		Equal(clips.ColdRubHands, 122655637224481)
+		Equal(clips.DrinkCocoa, 85313865656269)
+		Equal(clips.TicketHandover, 81708244646528)
+		Equal(clips.Run, 130293876439351, "Run v2 (pied à plat) remplace 139197620090947")
+		Equal(R15Rules.Priority("FallGetUp"), "Action")
+		Equal(R15Rules.Priority("TBarRide"), "Movement")
+		Equal(R15Rules.Priority("ColdRubHands"), "Action")
+		Equal(R15Rules.Priority("DrinkCocoa"), "Idle", "même priorité qu'Idle : le remplace")
+		Equal(R15Rules.Priority("TicketHandover"), "Action")
+		for _, clip in { "FallGetUp", "ColdRubHands", "TicketHandover", "Wave" } do
+			Equal(R15Rules.Looped(clip), false, `{clip} joué une fois`)
+		end
+		Equal(R15Rules.Looped("TBarRide"), true)
+		Equal(R15Rules.Looped("DrinkCocoa"), true)
+		-- Chaque clip garde un repli (clip de l'Art refusé) : la scène d'avant.
+		Equal(R15Rules.Resolve("TBarRide", { Ski = true, Idle = true }), "Ski", "perche : glisse")
+		Equal(R15Rules.Resolve("DrinkCocoa", { Idle = true }), "Idle", "chocolat : attente")
+		for _, clip in { "FallGetUp", "ColdRubHands", "TicketHandover" } do
+			Equal(R15Rules.Resolve(clip :: any, { Idle = true }), "Idle", `{clip} : repli Idle`)
+		end
+		Equal(R15Rules.NpcClip("DrinkCocoa"), "DrinkCocoa", "clip connu des PNJ")
+	end)
+
+	test("R15 lot 2 : clip par étape, chute rare qui repart sans saut, perche jusqu'au câble, forfait", function()
+		Equal(R15Rules.StageClip("Ski", true, false), "TBarRide", "à la perche")
+		Equal(R15Rules.StageClip("Sit", true, false), "Sit", "télésiège : assis")
+		Equal(R15Rules.StageClip("Idle", false, true), "DrinkCocoa", "buvette à l'arrêt")
+		Equal(R15Rules.StageClip("Walk", false, true), "Walk", "buvette en marchant : marche")
+		Equal(R15Rules.StageClip("Ski", false, false), "Ski")
+		local fall = CharacterRigs.Lot2.Fall
+		local length = CharacterRigs.Lot2.OneShots.FallGetUp
+		True(fall.ChanceShare > 0 and fall.ChanceShare <= 0.1, "chute rare (au plus une descente sur 10)")
+		Equal(R15Rules.FallStarts(0, 0.3, 60), true, "tirage bas, milieu de piste, descente longue")
+		Equal(R15Rules.FallStarts(fall.ChanceShare, 0.3, 60), false, "tirage au-dessus de la part")
+		Equal(R15Rules.FallStarts(0, 0.05, 60), false, "trop tôt")
+		Equal(R15Rules.FallStarts(0, 0.9, 60), false, "trop près du bas")
+		Equal(R15Rules.FallStarts(0, 0.3, 5), false, "pas le temps de se relever et de repartir")
+		Equal(R15Rules.FallStarts(0 / 0, 0.3, 60), false, "NaN")
+		Equal(R15Rules.FallShownProgress(0.5, 0.3, 1), 0.3, "assis : avancement figé")
+		Equal(R15Rules.FallShownProgress(0.5, 0.3, length), 0.3, "se relève : repart de sa place (aucun saut)")
+		Near(R15Rules.FallShownProgress(0.5, 0.3, length + fall.RecoverSeconds), 0.5, 1e-9, "a rattrapé sa place")
+		local mid = R15Rules.FallShownProgress(0.5, 0.3, length + fall.RecoverSeconds / 2)
+		True(mid > 0.3 and mid < 0.5, "rattrapage progressif")
+		Equal(R15Rules.FallShownProgress(0.5, 0.3, 0 / 0), 0.5, "durée illisible : avancement réel")
+		local tbar = CharacterRigs.Lot2.TBar
+		Equal(R15Rules.TBarCableHeight(0, 200), tbar.StationCable, "gare aval")
+		Equal(R15Rules.TBarCableHeight(200, 200), tbar.StationCable, "gare amont")
+		Equal(R15Rules.TBarCableHeight(100, 200), tbar.PylonCable, "entre les pylônes")
+		True(tbar.PylonCable >= 12 and tbar.PylonCable <= 12.3, "câble de la fiche : 12 à 12,3 studs")
+		-- Fiche : pivot à 1,16 stud de la neige, câble à 12 : tige = (12 - 1,16) / cos 36° ≈ 13,4 studs (> 5 de l'Art).
+		local stem = R15Rules.TBarStemLength(12, 1.16)
+		Near(stem, (12 - 1.16) / math.cos(math.rad(36)), 1e-9, "tige allongée jusqu'au câble")
+		True(stem > 5, "plus longue que la perche de 5 studs : le skieur ne flotte pas")
+		Near(1.16 + stem * math.cos(math.rad(tbar.TiltDegrees)), 12, 1e-9, "le haut de la tige touche le câble")
+		Equal(R15Rules.TBarStemLength(0, 1.16), tbar.MinStem, "câble trop bas : longueur minimale")
+		Equal(R15Rules.TBarStemLength(0 / 0, 1), tbar.MinStem, "NaN")
+		local ticket = CharacterRigs.Lot2.Ticket
+		Equal(R15Rules.TicketShown(ticket.ShowFrom - 0.01), false, "pas encore pris sur la pile")
+		Equal(R15Rules.TicketShown(1.3), true, "tendu au client")
+		Equal(R15Rules.TicketShown(ticket.ShowTo), false, "pris par le client")
+		local marks = R15Rules.MarksBetween(fall.PuffAt, 0.4, 0.5)
+		Equal(#marks, 1, "bouffée du bassin à 0,47 s")
+		Equal(#R15Rules.MarksBetween(fall.PuffAt, 0, 3.2), #fall.PuffAt, "toutes les bouffées une fois")
+		Equal(#R15Rules.MarksBetween(fall.PuffAt, 1, 1), 0, "rien sans avancer")
+	end)
 
 	test("R15 : glisse Ski sur les pistes, piétinement Queue dans la file (même sur les skis)", function()
 		local function clip(patch: { [string]: any }): string

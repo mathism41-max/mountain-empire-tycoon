@@ -49,7 +49,21 @@ export type Appearance = {
 
 -- Clips des personnages (clé -> identifiant NUMÉRIQUE de l'animation Blender publiée). 0 = pas encore publiée : repli
 -- sur l'animation R15 par défaut de Roblox (DefaultClips, mêmes pour tous les joueurs), puis sur ClipFallback / Idle.
-export type ClipKey = "Idle" | "Walk" | "Run" | "Sit" | "Ski" | "Wave" | "Queue"
+-- Lot 2 (2026-12-10, fiche import-animations-r15-2026-12-10.md « Lot 2 ») : FallGetUp, TBarRide, ColdRubHands,
+-- DrinkCocoa, TicketHandover.
+export type ClipKey =
+	"Idle"
+	| "Walk"
+	| "Run"
+	| "Sit"
+	| "Ski"
+	| "Wave"
+	| "Queue"
+	| "FallGetUp"
+	| "TBarRide"
+	| "ColdRubHands"
+	| "DrinkCocoa"
+	| "TicketHandover"
 
 -- Priorité de lecture d'un clip (Enum.AnimationPriority du même nom), celle écrite dans le fichier de l'Art
 -- (docs/reports/import-animations-r15-2026-12-10.md §1) : la piste n'écrase plus tout en Core.
@@ -63,6 +77,38 @@ export type GestureSpec = { id: number, length: number, looped: boolean, hold: n
 -- Point de la courbe DEC-117 : `visible` figurants montrés quand la station a `skiers` skieurs (linéaire entre deux
 -- points, constant après le dernier ; jamais plus que les skieurs ni que VisibleMax).
 export type VisiblePoint = { skiers: number, visible: number }
+
+-- Lot 2 : mise en scène des 5 clips (fiche import-animations-r15-2026-12-10.md § 2 « Lot 2 »). Repères mesurés par
+-- l'Art ; durées en secondes du clip ; distances en studs.
+export type Lot2Config = {
+	OneShots: { [string]: number }, -- clips joués une fois (Action) -> durée
+	Fall: {
+		ChanceShare: number, -- part des descentes avec une chute (rare)
+		FromProgress: number, -- avancement de la descente où une chute peut commencer
+		ToProgress: number,
+		RecoverSeconds: number, -- après s'être relevé : rattrape sa place sur la piste
+		MarginSeconds: number, -- temps de descente restant au moins après la chute et le rattrapage
+		PuffAt: { number }, -- bouffées de neige (bassin à 0,47 s, cuisses à 2,2 et 2,45 s)
+		PuffHeight: { number }, -- hauteur de chaque bouffée au-dessus du sol
+	},
+	Cold: { BreathAt: number, BreathAhead: number, BreathHeight: number }, -- buée devant les mains (Cold_RubHands)
+	TBar: {
+		PivotOffset: CFrame, -- bas de la barre dans le repère de la racine (HumanoidRootPart)
+		TiltDegrees: number, -- tige inclinée vers l'avant (l'amont)
+		StationCable: number, -- hauteur du câble au-dessus de la neige aux gares
+		PylonCable: number, -- entre les pylônes
+		RampStuds: number, -- passage de la gare au pylône le long de la ligne
+		MinStem: number,
+		MaxStem: number,
+		BarSize: Vector3,
+		StemWidth: number,
+		BarColor: Color3,
+		StemColor: Color3,
+	},
+	Cup: { Grip: CFrame, Size: Vector3, Color: Color3, SteamHeight: number },
+	Ticket: { Grip: CFrame, Size: Vector3, Color: Color3, ShowFrom: number, ShowTo: number },
+	StaffPost: string, -- figurant du guichet (StaffFigure_<poste>, CounterService) qui tend le forfait
+}
 
 export type CharacterRigsConfig = {
 	VisitorRigs: RigMode,
@@ -82,6 +128,7 @@ export type CharacterRigsConfig = {
 	-- Relecture QA S2-2 (2026-12-10) : préchargement d'un clip de l'Art trop long (TimedOut) ou piste toujours vide :
 	-- repli TEMPORAIRE, puis nouveaux essais après ces délais (s) ; un essai réussi rétablit le clip de l'Art.
 	PreloadRetrySeconds: { number },
+	Lot2: Lot2Config,
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
 	-- Repli de chaque clip quand il n'a ni animation Blender ni animation par défaut.
@@ -481,11 +528,19 @@ local Config: CharacterRigsConfig = {
 	Clips = {
 		Idle = 77464981577201, -- Idle_R15 (4 s, boucle, Idle)
 		Walk = 81640905982415, -- Walk_R15 (0,867 s, boucle, Movement ; 3,98 studs/s à vitesse 1)
-		Run = 139197620090947, -- Run_R15.rbxm (Movement, 0,667 s, ~9 studs/s) : visiteurs pressés ET course du personnage du joueur
+		-- Run_R15 v2 (pied à plat, 2026-12-10 soir) ; v1 : 139197620090947. Movement, 0,667 s, ~9 studs/s : visiteurs
+		-- pressés ET course du personnage du joueur.
+		Run = 130293876439351,
 		Sit = 96784273433210, -- Sit_R15 (4 s, boucle, Idle ; bassin non déplacé, hanche à 2,0 studs debout)
 		Ski = 120861174343907, -- Ski_R15 (2 s, boucle, Movement ; un balancement des hanches par boucle)
 		Wave = 81336351163413, -- Wave_R15 (2 s, une fois, Action ; jambes au repos : à jouer à l'arrêt)
 		Queue = 129782280033901, -- Queue_R15 (3 s, boucle, Idle ; piétinement dans la file, pieds tapés)
+		-- Lot 2 (2026-12-10 soir, publiés et approuvés) :
+		FallGetUp = 81192712841358, -- Skier_FallGetUp (3,2 s, une fois, Action) : chute sur la piste, se relève
+		TBarRide = 72677962707352, -- TBar_Ride (4 s, boucle, Movement) : à la perche du téléski
+		ColdRubHands = 122655637224481, -- Cold_RubHands (3 s, une fois, Action) : mains froides à l'arrêt
+		DrinkCocoa = 85313865656269, -- Drink_Cocoa (4 s, boucle, Idle : remplace Idle) : chocolat à la buvette
+		TicketHandover = 81708244646528, -- Staff_TicketHandover (2,5 s, une fois, Action) : guichetier
 	},
 	ClipPriority = {
 		Idle = "Idle",
@@ -495,6 +550,11 @@ local Config: CharacterRigsConfig = {
 		Ski = "Movement",
 		Wave = "Action",
 		Queue = "Idle",
+		FallGetUp = "Action",
+		TBarRide = "Movement",
+		ColdRubHands = "Action",
+		DrinkCocoa = "Idle",
+		TicketHandover = "Action",
 	},
 	-- Gestes de Marcel (Action, sans clé dans Clips). Pas encore de Marcel dans le monde aux moments prévus (coffre
 	-- de bienvenue, navette, 1re plaque : réplique sur la ligne du bas, Utilities/MarcelRules) : prêts pour le jour
@@ -507,6 +567,47 @@ local Config: CharacterRigsConfig = {
 	},
 	LoadTimeoutSeconds = 8,
 	PreloadRetrySeconds = { 15, 30, 60, 120, 240 },
+	Lot2 = {
+		OneShots = { Wave = 2, FallGetUp = 3.2, ColdRubHands = 3, TicketHandover = 2.5 },
+		Fall = {
+			ChanceShare = 0.08, -- environ une descente sur 12 (rare)
+			FromProgress = 0.15,
+			ToProgress = 0.55,
+			RecoverSeconds = 4,
+			MarginSeconds = 2,
+			PuffAt = { 0.47, 2.2, 2.45 },
+			PuffHeight = { 0.6, 1.2, 1.2 },
+		},
+		-- Mains froides : chaque geste « frotter » de la file (VisitorMotion.QueueGesture) joue Cold_RubHands.
+		Cold = { BreathAt = 1.95, BreathAhead = 1.1, BreathHeight = 4.3 },
+		TBar = {
+			PivotOffset = CFrame.new(0, -1.841, 0.633),
+			TiltDegrees = 36,
+			StationCable = 8,
+			PylonCable = 12,
+			RampStuds = 14,
+			MinStem = 1.5,
+			MaxStem = 16,
+			BarSize = Vector3.new(1.8, 0.25, 0.25),
+			StemWidth = 0.2,
+			BarColor = Color3.fromHex("3A3F47"),
+			StemColor = Color3.fromHex("8A9099"),
+		},
+		Cup = {
+			Grip = CFrame.new(-0.72, 0, -0.05) * CFrame.Angles(-math.pi / 2, 0, 0),
+			Size = Vector3.new(0.55, 0.65, 0.55),
+			Color = Color3.fromHex("C8402E"),
+			SteamHeight = 0.45,
+		},
+		Ticket = {
+			Grip = CFrame.new(0, -0.5, 0),
+			Size = Vector3.new(0.6, 0.9, 0.03),
+			Color = Color3.fromHex("F2F4F8"),
+			ShowFrom = 1.0,
+			ShowTo = 1.75,
+		},
+		StaffPost = "Tickets",
+	},
 	-- Vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/<id>/details, mêmes données que
 	-- MarketplaceService:GetProductInfo) : créateur Roblox (id 1), AssetTypeId 24 (Animation). Ne dépend plus du script
 	-- Animate du joueur (ni de son pack d'animations, ni de son personnage pas encore chargé).
@@ -522,6 +623,12 @@ local Config: CharacterRigsConfig = {
 		Ski = "Idle",
 		Queue = "Idle",
 		Wave = "Idle",
+		-- Lot 2 : sans le clip de l'Art, la scène d'avant (glisse à la perche, attente) ; les gestes ne sont pas joués.
+		TBarRide = "Ski",
+		DrinkCocoa = "Idle",
+		FallGetUp = "Idle",
+		ColdRubHands = "Idle",
+		TicketHandover = "Idle",
 	},
 	FaceTexture = "rbxasset://textures/face.png",
 	-- PROVISOIRE (DEC-117) : 30 montrés au plus en attendant la mesure PS5 (stepAnimation < 1 ms, aucun
@@ -609,6 +716,14 @@ do
 	end
 	for clip in Config.Clips do
 		assert(Config.ClipPriority[clip] ~= nil, `[Config.CharacterRigs] ClipPriority : {clip} sans priorité`)
+	end
+	local lot2 = Config.Lot2
+	assert(#lot2.Fall.PuffAt == #lot2.Fall.PuffHeight, "[Config.CharacterRigs] Lot2.Fall : une hauteur par bouffée")
+	assert(lot2.Fall.ChanceShare >= 0 and lot2.Fall.ChanceShare <= 0.25, "[Config.CharacterRigs] chute : rare")
+	assert(lot2.Ticket.ShowFrom < lot2.Ticket.ShowTo, "[Config.CharacterRigs] forfait : fenêtre")
+	assert(lot2.TBar.MinStem <= lot2.TBar.MaxStem, "[Config.CharacterRigs] perche : bornes de la tige")
+	for clip in lot2.OneShots do
+		assert(Config.ClipPriority[clip] == "Action", `[Config.CharacterRigs] geste {clip} : priorité Action`)
 	end
 	for name, gesture in Config.Gestures do
 		assert(gesture.id > 0 and gesture.id % 1 == 0, `[Config.CharacterRigs] geste {name} : identifiant`)
