@@ -1337,10 +1337,21 @@ function PadGuide.Init(dependencies: Deps)
 		fresh.dirty = true
 	end)
 	task.spawn(function()
+		-- Test PS5 du créateur (2026-12-10) : empreintes absentes jusqu'à une relance, cause inconnue. Erreur de step()
+		-- avec sa pile (xpcall), au plus une ligne toutes les 10 s (avec le nombre d'erreurs tues entre-temps).
+		local lastWarn = -math.huge
+		local muted = 0
 		while started do
-			local ok, err = pcall(step)
+			local ok, err = xpcall(step, debug.traceback)
 			if not ok then
-				warn(`[PadGuide] {err}`)
+				local now = os.clock()
+				if now - lastWarn >= 10 then
+					warn(`[PadGuide] step() en erreur (tick {tickCount}, {muted} erreur(s) tue(s) avant) : {err}`)
+					lastWarn = now
+					muted = 0
+				else
+					muted += 1
+				end
 			end
 			task.wait(TICK)
 		end

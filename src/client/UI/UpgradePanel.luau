@@ -830,7 +830,10 @@ local function step()
 	-- DEC-085 : la nuit, Carré devant le garage fait sortir la dameuse (UI/GroomerScreen, contexte Explore) : l'invite
 	-- « Améliorer » du garage (contexte Interact, prioritaire) ne lui prend plus la touche. Le jour, elle revient.
 	-- QA m1 : seule la nuit CONNUE retire l'invite ; cycle inconnu = jour (UI/GroomerScreen montre l'heure du retour).
+	-- Test PS5 du 2026-12-10 : GroomerStart n'a plus de touche manette (Lead) ; à la manette, Carré reste à « Améliorer »
+	-- la nuit aussi (la dameuse part de Ma station > Tableau). Clavier (E), souris et tactile : inchangé.
 	local night = not GroomerSheetRules.GarageOffered(RefonteView.DayIn())
+		and RefonteKit.Device(deps.input) ~= "Gamepad"
 	for _, target in targets() do
 		local distance = RefonteView.Flat(feet, target.position)
 		if night and target.kind == GroomerSheetRules.Kind then

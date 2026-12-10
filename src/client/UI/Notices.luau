@@ -311,6 +311,12 @@ function Notices.Voice(text: string, options: ToastOptions?): NoticeRules.PushRe
 	local o: ToastOptions = if options then table.clone(options) else {}
 	o.priority = o.priority or Notices.Priority.Story
 	o.kind = o.kind or "Story"
+	-- Test PS5 du créateur (2026-12-10) : répliques de Marcel trop rapides (avant : 1,5 s + longueur / 18, entre 4 et
+	-- 7 s). Maintenant 2 s + longueur / 14, entre 5 et 10 s, comme les répliques de UI/StoryHud.
+	if o.duration == nil and typeof(text) == "string" then
+		local length = utf8.len(text) or #text
+		o.duration = math.clamp(2 + length / 14, 5, 10)
+	end
 	return Notices.Push("Voice", text, o)
 end
 

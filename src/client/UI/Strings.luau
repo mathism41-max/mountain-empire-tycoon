@@ -1102,6 +1102,8 @@ Strings.Groomer = deepFreeze({
 	TouchExit = "Quitter",
 	Idle = "Maintiens l'accélérateur pour monter la piste",
 	GoToGarage = "Va devant ton garage pour damer",
+	-- Test PS5 du 2026-12-10 : plus de touche manette pour la dameuse (départ par le bouton du tableau de Ma station).
+	StartFromBoard = "Damer la piste : Ma station, onglet Station",
 	Locked = "Garage de la dameuse : à 2 étoiles",
 	NotBuilt = "Construis le garage de la dameuse (catalogue)",
 	-- Lot U0-B (P3) : piste que la dameuse va prendre ou prend (attributs GroomerNext*, Groomer* ; {color} :
