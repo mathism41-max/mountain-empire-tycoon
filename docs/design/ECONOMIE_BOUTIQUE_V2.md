@@ -77,6 +77,8 @@ Prix fixes en jeu (simples à comprendre) ; chaque coffre n'est **mis en vente**
 
 Les prix deviennent légers en fin de partie : c'est voulu, la collection devient le grand achat de l'après-contenu (§2.7).
 
+> **2026-12-10 (prix définitifs, COFFRES_V7 §21)** : ces minutes sont ancrées chacune à la mise en vente du coffre. Avec la courbe B (prix = minutes × début du palier), il faut le **même ancrage que la vitrine** : pin **0,83**, alpin **2,5**, sommet **7,4**, aurore **20** min (`EconomyRenown.ShopMinutes.Chests`). Les euros de cette table (palier 0) ne changent pas.
+
 ### 2.3 Chances (sur 10 000 ; à afficher en % avant l'achat et avant l'ouverture)
 
 | Coffre | Commun | Rare | Épique | Légendaire | Mythique | Divine | Limited | Total | Valeur / prix (avant v2) |
@@ -494,6 +496,8 @@ Points 1 à 3 de la v1 : **tranchés** (DEC-090 : quêtes du jour sans argent, �
 Source : `ARGENT_QUI_ACCELERE.md` §20. Valeurs dans `Config/EconomyRenown.luau` (`ShopMinutes`, `Tiers[p].refStartCents`, `questRefCapCents`). **Enabled = false** : les prix de `EconomyShop` ci-dessus restent ceux du palier 0 (`Provisional = true` inchangé).
 
 Règle : prix = minutes de recette du §2.2 et du §3.1 × revenu de début du palier du joueur, arrondi à 2 chiffres significatifs. La collection reste un objectif à chaque palier, et un coffre vaut toujours le même temps de jeu.
+
+> **Remplacé pour les coffres le 2026-12-10** (COFFRES_V7 §21) : minutes 0,83 / 2,5 / 7,4 / 20, même ancrage que la vitrine. Les colonnes Alpin, Sommet et Aurore ci-dessous sont périmées ; prix par palier : COFFRES_V7 §21.2 ou `economy_chest_launch_sim.py`.
 
 | Palier | Pin | Alpin | Sommet | Aurore | Commun | Rare | Épique | Légendaire | Mythique |
 |---|---|---|---|---|---|---|---|---|---|

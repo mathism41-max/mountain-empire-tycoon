@@ -9,7 +9,8 @@ Usage : py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py [-v] [--config
   --config : exige que Config/Catalog.Order soit DÉJÀ l'ordre v7 (contrôle K, à activer quand le Lead l'aura écrit)
 Python 3 standard, sans dépendance, DÉTERMINISTE (graines fixes). Réutilise economy_shop_v2_sim (coffres, chances,
 pitié, éclats, courbe), economy_chest_v6_sim (profils, calendrier gratuit) et economy_accel_sim (courbe B, gardes)
-SANS les modifier. Lecture seule de src/shared/Config/Catalog.luau (liste v6 et ordre figé actuels).
+SANS les modifier. Lecture seule : liste v6 figée (economy_chest_v7_catalog_v6.txt, copie du 6e81e05~1) et
+src/shared/Config/Catalog.luau (ordre figé réel, contrôle K).
 Aucune valeur de Config n'est écrite.
 """
 
@@ -34,6 +35,9 @@ STRICT_CONFIG = "--config" in sys.argv
 RAR = S.RAR
 FR = S.RAR_FR
 CATALOG_LUAU = os.path.normpath(os.path.join(HERE, "..", "..", "src", "shared", "Config", "Catalog.luau"))
+# Liste v6 figée (point de départ de la reconstruction v7) : copie de Config/Catalog.luau au commit 6e81e05~1, prise le
+# 2026-12-10 quand la Config est passée en v7 (le simulateur lisait la Config v6 et plantait : KeyError PinEdelweiss).
+CATALOG_V6_SNAPSHOT = os.path.join(HERE, "economy_chest_v7_catalog_v6.txt")
 
 # =====================================================================================================================
 # 1. VALEURS PROPOSÉES (miroir de docs/design/COFFRES_V7.md)
@@ -170,8 +174,8 @@ SAVE_V7_ORDER_LEN = 127  # 115 objets de coffre + 4 Limited d'événement + 5 Li
 # =====================================================================================================================
 # 2. Lecture seule de Config/Catalog.luau (liste v6 et ordre figé actuel)
 # =====================================================================================================================
-def read_catalog():
-    with open(CATALOG_LUAU, encoding="utf-8") as f:
+def read_catalog(path=CATALOG_V6_SNAPSHOT):
+    with open(path, encoding="utf-8") as f:
         text = f.read()
     items = {}
     for m in re.finditer(r'(placed|worn|gadget)\(\s*"(\w+)",\s*"(\w+)",\s*"?(\w+)"?', text):
@@ -502,7 +506,10 @@ def main():
           all(x[0] in new_order for x in NEW_ITEMS + NEW_LIMITED + CHEST_LIMITED) and len(mapping) == len(old_order) - len(removed))
     check("W2b. sauvegarde : tous les index v7 tiennent sur 12 bits (dm, bg, eq) et 15 bits (dk) ; bits « b » <= 256",
           len(new_order) < 2 ** 12 and len(new_order) <= 256)
-    config_is_v7 = old_order == new_order
+    live_items, live_order = read_catalog(CATALOG_LUAU)  # Config réelle (lecture seule)
+    config_is_v7 = live_order == new_order
+    print(f"  Config/Catalog.luau : {len(live_order)} places (v7 visé : {len(new_order)}) ; "
+          f"{sum(1 for a, b in zip(live_order, new_order) if a != b)} place(s) différente(s) de cet ordre")
     print(f"  K. Config/Catalog.Order déjà en v7 : {'oui' if config_is_v7 else 'non (à écrire par le Lead)'}")
     if STRICT_CONFIG:
         check("K. Config/Catalog.Order = ordre v7 de cette simulation (--config)", config_is_v7)

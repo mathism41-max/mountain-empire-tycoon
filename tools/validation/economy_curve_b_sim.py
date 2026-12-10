@@ -112,11 +112,18 @@ L = len(ENDLESS_LINES)
 ENDLESS_INTERVAL = {1: 1.0, 2: 0.75, 3: 0.75, 4: 0.75, 5: 0.75, 6: 0.75, 7: 0.75, 8: 0.75, 9: 0.75, 10: 0.75}
 PROFILES = {"prudent": (0.85, 30), "central": (1.0, DT_S), "rapide": (1.15, DT_S)}
 BEAUTY_TOTAL = 0.038                            # apparence : +3,8 % au total (economy_beauty_sim, central)
+# Coffres et vitrine : minutes × Tiers[palier].refStartCents. 2026-12-10 (prix définitifs des coffres, contrôle C1 de
+# economy_chest_launch_sim.py) : les minutes des coffres sont mises sur le MÊME ancrage que la vitrine (ouverture de la
+# boutique) ; avant, chaque coffre était ancré à sa propre mise en vente (0,83 / 1,16 / 2,12 / 3,0), ce qui, multiplié
+# par le même début de palier, rendait le coffre de l'aurore 6 fois plus « rentable » que le pin (valeur / prix 11,9
+# contre 2,0). Les euros du palier 0 (Config/EconomyShop.Chests : 500, 1 500, 4 500, 12 000 €) ne changent pas.
+SHOP_MINUTES_CHESTS = {"Pine": 0.83, "Alpine": 2.5, "Summit": 7.4, "Glow": 20}
+SHOP_MINUTES_SHOWCASE = {"Common": 0.83, "Rare": 4.13, "Epic": 12.4, "Legendary": 33, "Mythic": 82.5}
 
 # Paliers : (nom, ouvreur, revenu au début €/min, revenu à la fin €/min). Ouvreur : clé d'un objet de la file
 # « station » (couche de base) ou de l'après-chalet ; None = fin du Réveil (carnet d'Émile).
 TIER_DEFS = [
-    ("Vestiges d'Émile", None, None, None),                              # palier 0 : Réveil (table v4, inchangé)
+    ("Vestiges de Steve", None, None, None),                            # palier 0 : Réveil (table v4, inchangé)
     ("Station réparée", "CARNET", 300.0, 2_000.0),
     ("Station du village", "UP:Chair/Sections#3", 3_000.0, 15_000.0),     # télésiège d'Émile réparé
     ("Station locale", "V1:School1", 25_000.0, 120_000.0),               # école : terrain et tapis
@@ -147,7 +154,7 @@ AC = [
     (15, "C", "Illuminations du chalet", 0, 0), (16, "S", "Grand chalet · intérieur « Luxe alpin »", 0, 0),
     (17, "2", "Refuge de la forêt · fondations", 0, 0), (18, "2", "Refuge de la forêt · murs en rondins", 0, 0),
     (19, "R", "Luge sur rail du sommet", 1.5, 0), (20, "2", "Refuge de la forêt · toit et cheminée", 0, 0),
-    (21, "2", "Refuge de la forêt · salle commune", 0, 15), (22, "C", "Sculpture de glace d'Émile", 0, 0),
+    (21, "2", "Refuge de la forêt · salle commune", 0, 15), (22, "C", "Sculpture de glace de Steve", 0, 0),
     (23, "2", "Refuge de la forêt · relais des raquettes", 2.0, 0), (24, "2", "Refuge de la forêt · chenil", 1.5, 0),
     (25, "R", "Table gastronomique du grand chalet", 1.5, 0), (26, "S", "Refuge · extérieur « Cabane de trappeur »", 0, 0),
     (27, "2", "Refuge de la forêt · sentier rapide", 0, 0), (28, "R", "Veillées au coin du feu", 1.5, 0),
@@ -155,7 +162,7 @@ AC = [
     (31, "R", "Scène du sommet", 1.5, 0), (32, "S", "Refuge · extérieur « Grand lodge »", 0, 0),
     (33, "S", "Refuge · intérieur « Scandinave clair »", 0, 0), (34, "R", "Carte de fidélité de la vallée", 1.5, 0),
     (35, "3", "Chalet du lac gelé · pilotis", 0, 0), (36, "3", "Chalet du lac gelé · murs de pierre et de bois", 0, 0),
-    (37, "C", "Tour de l'horloge d'Émile", 0, 0), (38, "3", "Chalet du lac gelé · toit et grande verrière", 0, 15),
+    (37, "C", "Tour de l'horloge de Steve", 0, 0), (38, "3", "Chalet du lac gelé · toit et grande verrière", 0, 15),
     (39, "3", "Chalet du lac gelé · ponton et patinoire", 2.0, 0), (40, "R", "Grand hall d'accueil", 1.5, 0),
     (41, "3", "Chalet du lac gelé · cabanes de pêche", 1.5, 0), (42, "3", "Chalet du lac gelé · salon des 3 chalets", 3.0, 0),
     (43, "S", "Lac gelé · extérieur « Maison de verre »", 0, 0), (44, "R", "Bains d'altitude publics", 1.5, 0),
@@ -166,7 +173,7 @@ AC = [
     (53, "E", "Grand sapin de la vallée", 0, 0), (54, "E", "Train à crémaillère du chalet", 0, 0),
     (55, "E", "Fontaine de glace de la place", 0, 0), (56, "E", "Défilé des dameuses illuminées", 0, 0),
     (57, "E", "Fresque des saisons", 0, 0), (58, "E", "Mise en lumière de la vallée", 0, 0),
-    (59, "E", "Musée vivant d'Émile", 0, 0), (60, "E", "Tremplin de la vallée", 0, 0),
+    (59, "E", "Musée vivant de Steve", 0, 0), (60, "E", "Tremplin de la vallée", 0, 0),
     (61, "E", "Maître de la vallée", 0, 0),
 ]
 AC_BY_N = {a[0]: a for a in AC}
@@ -887,9 +894,10 @@ def write_config(cat, model, path):
     w("\t} :: { AfterChaletItem },")
     w("\t-- Coffres et vitrine (ECONOMIE_BOUTIQUE_V2 §2.2 et §3.1) : prix = minutes × Tiers[palier].refStartCents,")
     w("\t-- arrondi à 2 chiffres significatifs (le prix suit le palier du joueur : la collection reste un objectif).")
+    w("\t-- Coffres : même ancrage que la vitrine (prix définitifs du 2026-12-10, economy_chest_launch_sim.py C1).")
     w("\tShopMinutes = {")
-    w("\t\tChests = { Pine = 0.83, Alpine = 1.16, Summit = 2.12, Glow = 3.0 },")
-    w("\t\tShowcase = { Common = 0.83, Rare = 4.13, Epic = 12.4, Legendary = 33, Mythic = 82.5 },")
+    w("\t\tChests = { " + ", ".join(f"{k} = {v:g}" for k, v in SHOP_MINUTES_CHESTS.items()) + " },")
+    w("\t\tShowcase = { " + ", ".join(f"{k} = {v:g}" for k, v in SHOP_MINUTES_SHOWCASE.items()) + " },")
     w("\t},")
     w("\t-- Boosts (DEC-093 point 3) : gagnés en jeu seulement (coffres, quêtes, piste gratuite du pass), le plus fort")
     w("\t-- s'applique, les autres attendent ; au plus DailyCapSeconds par jour UTC en plus de la Fête (×2, inchangée).")
@@ -1106,7 +1114,8 @@ def main():
         f"p{p} {eur(endless_price(en, p, 0, 0))} -> {eur(endless_price(en, p, L - 1, en[p]['per_line'] - 1))}"
         for p in range(1, 11)))
     print("  Coffres (minutes × début de palier, 2 chiffres) : " + " ; ".join(
-        f"p{p} pin {eur(sig2(0.83 * TIER_DEFS[p][2] * 100))} aurore {eur(sig2(3.0 * TIER_DEFS[p][2] * 100))}"
+        f"p{p} pin {eur(sig2(SHOP_MINUTES_CHESTS['Pine'] * TIER_DEFS[p][2] * 100))} "
+        f"aurore {eur(sig2(SHOP_MINUTES_CHESTS['Glow'] * TIER_DEFS[p][2] * 100))}"
         for p in (2, 4, 7, 10)))
     print()
 
