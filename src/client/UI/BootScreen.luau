@@ -84,30 +84,37 @@ local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
 local make = Components.make
 
-local ORDER_BACKDROP = 60
-local ORDER_CONTENT = 61
-local ORDER_VEIL = 63
-local ORDER_WARNING = 64
-local RETURN_TITLE_Y = 0.16 -- titre du jeu au retour : remonté au-dessus de la plaque de la station
-local TICK = 1 / 30 -- animations du décor et de la barre (écran de chargement seulement)
-local GATHER_SECONDS = 0.25 -- relevé de l'état du chargement
-local TRACK_SEGMENTS = 36
-local TRACK_W, TRACK_H = 1000, 56
-local CHAIR_LOOP_SECONDS = 26
-local SKY_TOP = Color3.fromHex("0A1230")
-local SKY_MID = Color3.fromHex("1A2A58")
-local SKY_LOW = Color3.fromHex("3C4C80")
-local FAR_ROCK = Color3.fromHex("2B3A6A")
-local FAR_SNOW = Color3.fromHex("B9C8E6")
-local NEAR_ROCK = Color3.fromHex("18223F")
-local NEAR_SNOW = Color3.fromHex("DCE6F6")
-local GROUND_TOP = Color3.fromHex("D5E0F2")
-local GROUND_LOW = Color3.fromHex("8EA2C8")
-local PINE = Color3.fromHex("10241C")
-local CHALET = Color3.fromHex("3A2418")
-local WINDOW = Color3.fromHex("FFC66E")
-local CREAM = Color3.fromHex("F6EBD0")
-local JACKET = Color3.fromHex("B8352B")
+-- Constantes regroupées en tables (limite Luau de 200 locales de premier niveau, tools/code/check_top_locals.py).
+local CONST = table.freeze({
+	ORDER_BACKDROP = 60,
+	ORDER_CONTENT = 61,
+	ORDER_VEIL = 63,
+	ORDER_WARNING = 64,
+	RETURN_TITLE_Y = 0.16, -- titre du jeu au retour : remonté au-dessus de la plaque de la station
+	TICK = 1 / 30, -- animations du décor et de la barre (écran de chargement seulement)
+	GATHER_SECONDS = 0.25, -- relevé de l'état du chargement
+	TRACK_SEGMENTS = 36,
+	TRACK_W = 1000,
+	TRACK_H = 56,
+	CHAIR_LOOP_SECONDS = 26,
+})
+-- Couleurs du décor dessiné (nuit sur la station).
+local ART = table.freeze({
+	SKY_TOP = Color3.fromHex("0A1230"),
+	SKY_MID = Color3.fromHex("1A2A58"),
+	SKY_LOW = Color3.fromHex("3C4C80"),
+	FAR_ROCK = Color3.fromHex("2B3A6A"),
+	FAR_SNOW = Color3.fromHex("B9C8E6"),
+	NEAR_ROCK = Color3.fromHex("18223F"),
+	NEAR_SNOW = Color3.fromHex("DCE6F6"),
+	GROUND_TOP = Color3.fromHex("D5E0F2"),
+	GROUND_LOW = Color3.fromHex("8EA2C8"),
+	PINE = Color3.fromHex("10241C"),
+	CHALET = Color3.fromHex("3A2418"),
+	WINDOW = Color3.fromHex("FFC66E"),
+	CREAM = Color3.fromHex("F6EBD0"),
+	JACKET = Color3.fromHex("B8352B"),
+})
 
 local player = Players.LocalPlayer
 
@@ -390,7 +397,7 @@ local function pine(parent: Instance, x: number, baseY: number, height: number, 
 			Size = UDim2.fromScale(part[2] * 1.1, part[2] * 1.1),
 			SizeConstraint = Enum.SizeConstraint.RelativeXX,
 			Rotation = 45,
-			BackgroundColor3 = PINE,
+			BackgroundColor3 = ART.PINE,
 			BorderSizePixel = 0,
 			ZIndex = z,
 		}, holder)
@@ -400,7 +407,7 @@ local function pine(parent: Instance, x: number, baseY: number, height: number, 
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromScale(0.14, 0.16),
-		BackgroundColor3 = CHALET,
+		BackgroundColor3 = ART.CHALET,
 		BorderSizePixel = 0,
 		ZIndex = z,
 	}, holder)
@@ -424,7 +431,7 @@ local function chalet(parent: Instance, x: number, baseY: number, height: number
 		Size = UDim2.fromScale(0.82, 0.82),
 		SizeConstraint = Enum.SizeConstraint.RelativeXX,
 		Rotation = 45,
-		BackgroundColor3 = NEAR_SNOW,
+		BackgroundColor3 = ART.NEAR_SNOW,
 		BorderSizePixel = 0,
 		ZIndex = z,
 	}, holder)
@@ -433,7 +440,7 @@ local function chalet(parent: Instance, x: number, baseY: number, height: number
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromScale(0.86, 0.55),
-		BackgroundColor3 = CHALET,
+		BackgroundColor3 = ART.CHALET,
 		BorderSizePixel = 0,
 		ZIndex = z + 1,
 	}, holder) :: Frame
@@ -443,7 +450,7 @@ local function chalet(parent: Instance, x: number, baseY: number, height: number
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(wx, 0.42),
 			Size = UDim2.fromScale(0.3, 0.52),
-			BackgroundColor3 = WINDOW,
+			BackgroundColor3 = ART.WINDOW,
 			BackgroundTransparency = 0.8,
 			BorderSizePixel = 0,
 			ZIndex = z + 1,
@@ -454,7 +461,7 @@ local function chalet(parent: Instance, x: number, baseY: number, height: number
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(wx, 0.42),
 			Size = UDim2.fromScale(0.13, 0.26),
-			BackgroundColor3 = WINDOW,
+			BackgroundColor3 = ART.WINDOW,
 			BorderSizePixel = 0,
 			ZIndex = z + 2,
 		}, body)
@@ -465,7 +472,7 @@ local function buildArt(parent: Instance): Frame
 	local root = make("Frame", {
 		Name = "Art",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = SKY_MID,
+		BackgroundColor3 = ART.SKY_MID,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 1,
@@ -473,9 +480,9 @@ local function buildArt(parent: Instance): Frame
 	make("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, SKY_TOP),
-			ColorSequenceKeypoint.new(0.55, SKY_MID),
-			ColorSequenceKeypoint.new(1, SKY_LOW),
+			ColorSequenceKeypoint.new(0, ART.SKY_TOP),
+			ColorSequenceKeypoint.new(0.55, ART.SKY_MID),
+			ColorSequenceKeypoint.new(1, ART.SKY_LOW),
 		}),
 	}, root)
 	local still = calm()
@@ -531,7 +538,7 @@ local function buildArt(parent: Instance): Frame
 			Position = UDim2.fromScale(0.82, 0.16),
 			Size = UDim2.fromScale(0.2, 0.2),
 			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			BackgroundColor3 = CREAM,
+			BackgroundColor3 = ART.CREAM,
 			BackgroundTransparency = 0.9,
 			BorderSizePixel = 0,
 			ZIndex = 1,
@@ -543,7 +550,7 @@ local function buildArt(parent: Instance): Frame
 			Position = UDim2.fromScale(0.82, 0.16),
 			Size = UDim2.fromScale(0.075, 0.075),
 			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			BackgroundColor3 = CREAM,
+			BackgroundColor3 = ART.CREAM,
 			BorderSizePixel = 0,
 			ZIndex = 2,
 		}, view)
@@ -560,7 +567,7 @@ local function buildArt(parent: Instance): Frame
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(rand(), rand() * 0.5),
 				Size = UDim2.fromOffset(2 + math.floor(rand() * 2), 2 + math.floor(rand() * 2)),
-				BackgroundColor3 = CREAM,
+				BackgroundColor3 = ART.CREAM,
 				BackgroundTransparency = 0.2 + rand() * 0.4,
 				BorderSizePixel = 0,
 				ZIndex = 2,
@@ -581,7 +588,7 @@ local function buildArt(parent: Instance): Frame
 		for _, peak in
 			{ { 0.08, 0.78, 0.62 }, { 0.3, 0.74, 0.74 }, { 0.52, 0.8, 0.58 }, { 0.72, 0.72, 0.8 }, { 0.93, 0.79, 0.6 } }
 		do
-			mountain(far, peak[1], peak[2], peak[3], FAR_ROCK, FAR_SNOW, 3)
+			mountain(far, peak[1], peak[2], peak[3], ART.FAR_ROCK, ART.FAR_SNOW, 3)
 		end
 		local near = make("Frame", {
 			Name = "NearRange",
@@ -591,7 +598,7 @@ local function buildArt(parent: Instance): Frame
 			ZIndex = 4,
 		}, view) :: Frame
 		for _, peak in { { 0.0, 0.88, 0.62 }, { 0.22, 0.9, 0.52 }, { 0.62, 0.86, 0.66 }, { 0.88, 0.9, 0.5 } } do
-			mountain(near, peak[1], peak[2], peak[3], NEAR_ROCK, NEAR_SNOW, 4)
+			mountain(near, peak[1], peak[2], peak[3], ART.NEAR_ROCK, ART.NEAR_SNOW, 4)
 		end
 		table.insert(layers, { frame = far, amplitude = 0.018, period = 22 })
 		table.insert(layers, { frame = near, amplitude = 0.035, period = 22 })
@@ -606,12 +613,12 @@ local function buildArt(parent: Instance): Frame
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.fromScale(hill.cx, hill.y0),
 				Size = UDim2.fromScale(hill.a * 2, hill.b * 2),
-				BackgroundColor3 = GROUND_TOP,
+				BackgroundColor3 = ART.GROUND_TOP,
 				BorderSizePixel = 0,
 				ZIndex = if i == 1 then 5 else 10,
 			}, view)
 			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, frame)
-			make("UIGradient", { Rotation = 90, Color = ColorSequence.new(GROUND_TOP, GROUND_LOW) }, frame)
+			make("UIGradient", { Rotation = 90, Color = ColorSequence.new(ART.GROUND_TOP, ART.GROUND_LOW) }, frame)
 		end
 		-- Sapins et chalets sur la première colline, gare du télésiège sur la seconde.
 		local h1, h2 = hills[1], hills[2]
@@ -684,7 +691,7 @@ local function buildArt(parent: Instance): Frame
 			Position = UDim2.fromScale(cableFrom.X, cableFrom.Y + 0.05),
 			Size = UDim2.fromScale(0.05, 0.035),
 			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			BackgroundColor3 = CHALET,
+			BackgroundColor3 = ART.CHALET,
 			BorderSizePixel = 0,
 			ZIndex = 12,
 		}, view)
@@ -693,7 +700,7 @@ local function buildArt(parent: Instance): Frame
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.45),
 			Size = UDim2.fromScale(0.3, 0.4),
-			BackgroundColor3 = WINDOW,
+			BackgroundColor3 = ART.WINDOW,
 			BorderSizePixel = 0,
 			ZIndex = 12,
 		}, station)
@@ -776,7 +783,7 @@ local function buildTitle(root: Frame)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.8, 0.8),
-		BackgroundColor3 = SKY_MID,
+		BackgroundColor3 = ART.SKY_MID,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 6,
@@ -789,14 +796,14 @@ local function buildTitle(root: Frame)
 			Position = UDim2.fromScale(peak[1], peak[2]),
 			Size = UDim2.fromScale(peak[3], peak[3]),
 			Rotation = 45,
-			BackgroundColor3 = NEAR_ROCK,
+			BackgroundColor3 = ART.NEAR_ROCK,
 			BorderSizePixel = 0,
 			ZIndex = 7,
 		}, disc)
 		make("Frame", {
 			Name = "Snow",
 			Size = UDim2.fromScale(0.34, 0.34),
-			BackgroundColor3 = NEAR_SNOW,
+			BackgroundColor3 = ART.NEAR_SNOW,
 			BorderSizePixel = 0,
 			ZIndex = 7,
 		}, p)
@@ -807,7 +814,7 @@ local function buildTitle(root: Frame)
 		Position = UDim2.new(0.5, 0, 0, 66),
 		Size = UDim2.new(1, 0, 0, 76),
 		FontFace = F.Numbers,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.Title,
 		ZIndex = 6,
@@ -831,7 +838,7 @@ local function kindStyle(kind: string): (Color3, Color3)
 	if kind == "Teaser" then
 		return K.GoldDeep, K.Ink -- annonce : or (texte à l'encre, 5:1 et plus)
 	elseif kind == "Secret" then
-		return K.BlueInk, CREAM
+		return K.BlueInk, ART.CREAM
 	end
 	return K.Leather, K.Stitch
 end
@@ -898,7 +905,7 @@ local function buildTip(root: Frame)
 		Position = UDim2.new(0, 36, 0.5, 0),
 		Size = UDim2.new(1, -36, 1, 0),
 		FontFace = F.Hand,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		Text = T.Hints.Next,
 		ZIndex = 6,
 	}, 20)
@@ -910,7 +917,7 @@ local function buildTrack(root: Frame)
 		Name = "Track",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.88),
-		Size = UDim2.fromOffset(TRACK_W, TRACK_H),
+		Size = UDim2.fromOffset(CONST.TRACK_W, CONST.TRACK_H),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, root) :: Frame
@@ -920,7 +927,7 @@ local function buildTrack(root: Frame)
 		Position = UDim2.new(0, 0, 0, -2),
 		Size = UDim2.fromOffset(520, 28),
 		FontFace = F.Hand,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		ZIndex = 6,
 	}, 22)
 	outline(stageLabel, 1.5)
@@ -930,18 +937,18 @@ local function buildTrack(root: Frame)
 		Position = UDim2.new(1, 0, 1, 2),
 		Size = UDim2.fromOffset(120, 26),
 		FontFace = F.Numbers,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 6,
 	}, 22)
 	outline(percentLabel, 1.5)
 	-- Piste : segments de neige ; ceux derrière le skieur deviennent « damés » (papier clair, rayures de laiton).
-	for i = 1, TRACK_SEGMENTS do
-		local t0, t1 = (i - 1) / TRACK_SEGMENTS, i / TRACK_SEGMENTS
+	for i = 1, CONST.TRACK_SEGMENTS do
+		local t0, t1 = (i - 1) / CONST.TRACK_SEGMENTS, i / CONST.TRACK_SEGMENTS
 		local x0, y0 = BootRules.TrackPoint(t0)
 		local x1, y1 = BootRules.TrackPoint(t1)
-		local px0, py0 = x0 * TRACK_W, y0 * TRACK_H
-		local px1, py1 = x1 * TRACK_W, y1 * TRACK_H
+		local px0, py0 = x0 * CONST.TRACK_W, y0 * CONST.TRACK_H
+		local px1, py1 = x1 * CONST.TRACK_W, y1 * CONST.TRACK_H
 		local length = math.sqrt((px1 - px0) ^ 2 + (py1 - py0) ^ 2) + 1.5
 		local segment = make("Frame", {
 			Name = `Seg{i}`,
@@ -963,9 +970,9 @@ local function buildTrack(root: Frame)
 		make("Frame", {
 			Name = `Pole{i}`,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromOffset(x * TRACK_W, y * TRACK_H - 4),
+			Position = UDim2.fromOffset(x * CONST.TRACK_W, y * CONST.TRACK_H - 4),
 			Size = UDim2.fromOffset(3, 16),
-			BackgroundColor3 = if i % 2 == 0 then K.Brass else JACKET,
+			BackgroundColor3 = if i % 2 == 0 then K.Brass else ART.JACKET,
 			BorderSizePixel = 0,
 			ZIndex = 7,
 		}, trackGroup)
@@ -974,7 +981,7 @@ local function buildTrack(root: Frame)
 	local finish = make("Frame", {
 		Name = "Finish",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromOffset(fx * TRACK_W, fy * TRACK_H - 2),
+		Position = UDim2.fromOffset(fx * CONST.TRACK_W, fy * CONST.TRACK_H - 2),
 		Size = UDim2.fromOffset(3, 30),
 		BackgroundColor3 = K.LeatherDark,
 		BorderSizePixel = 0,
@@ -1011,7 +1018,7 @@ local function buildTrack(root: Frame)
 		Position = UDim2.new(0.5, 2, 1, -3),
 		Size = UDim2.fromOffset(11, 16),
 		Rotation = 14,
-		BackgroundColor3 = JACKET,
+		BackgroundColor3 = ART.JACKET,
 		BorderSizePixel = 0,
 		ZIndex = 9,
 	}, skier)
@@ -1021,7 +1028,7 @@ local function buildTrack(root: Frame)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 0, 1),
 		Size = UDim2.fromOffset(9, 9),
-		BackgroundColor3 = CREAM,
+		BackgroundColor3 = ART.CREAM,
 		BorderSizePixel = 0,
 		ZIndex = 10,
 	}, body)
@@ -1145,7 +1152,7 @@ local function buildReturn(root: Frame)
 		Name = "Text",
 		Size = UDim2.fromScale(1, 1),
 		FontFace = F.Engraved,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.NewsLabel,
 		ZIndex = 8,
@@ -1245,7 +1252,7 @@ local function buildReturn(root: Frame)
 		Position = UDim2.new(0.5, 0, 0.84, 52),
 		Size = UDim2.fromOffset(400, 24),
 		FontFace = F.Body,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Visible = false,
 		ZIndex = 6,
@@ -1421,7 +1428,7 @@ end
 
 local function build()
 	local gui = playerGui()
-	local backdrop = fullScreen("MET_BootBackdrop", ORDER_BACKDROP)
+	local backdrop = fullScreen("MET_BootBackdrop", CONST.ORDER_BACKDROP)
 	art = buildArt(backdrop)
 	-- Bas assombri : astuces et piste lisibles sur le ciel comme sur la station en direct.
 	local shade = make("Frame", {
@@ -1444,7 +1451,7 @@ local function build()
 	backdrop.Parent = gui
 	backdropGui = backdrop
 
-	local screen = Components.scaledScreen(gui, "MET_Boot", ORDER_CONTENT, uiScale, nil)
+	local screen = Components.scaledScreen(gui, "MET_Boot", CONST.ORDER_CONTENT, uiScale, nil)
 	screen.gui.Enabled = true
 	content = screen
 	-- Clic ou toucher n'importe où : astuce suivante / passer l'attente minimale.
@@ -1467,14 +1474,14 @@ local function build()
 		Position = UDim2.new(1, -8, 1, -4),
 		Size = UDim2.fromOffset(160, 20),
 		FontFace = F.Body,
-		TextColor3 = CREAM,
+		TextColor3 = ART.CREAM,
 		TextTransparency = 0.35,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Text = Strings.Fill(T.Version, { v = BootConfig.Version }),
 		ZIndex = 5,
 	}, 16)
 
-	local veilScreen = fullScreen("MET_BootVeil", ORDER_VEIL)
+	local veilScreen = fullScreen("MET_BootVeil", CONST.ORDER_VEIL)
 	veil = make("Frame", {
 		Name = "Veil",
 		Size = UDim2.fromScale(1, 1),
@@ -1487,7 +1494,7 @@ local function build()
 	veilScreen.Parent = gui
 	veilGui = veilScreen
 
-	local warnScreen = Components.scaledScreen(gui, "MET_BootWarning", ORDER_WARNING, uiScale, nil)
+	local warnScreen = Components.scaledScreen(gui, "MET_BootWarning", CONST.ORDER_WARNING, uiScale, nil)
 	warningScreen = warnScreen
 	buildWarning(warnScreen)
 	warnScreen.gui.Enabled = false
@@ -1599,9 +1606,9 @@ end
 
 local function placeSkier(progress: number)
 	local x, y = BootRules.TrackPoint(progress)
-	skier.Position = UDim2.fromOffset(x * TRACK_W, y * TRACK_H)
-	skier.Rotation = BootRules.TrackAngle(progress, TRACK_W, TRACK_H)
-	local done = math.floor(progress * TRACK_SEGMENTS + 0.5)
+	skier.Position = UDim2.fromOffset(x * CONST.TRACK_W, y * CONST.TRACK_H)
+	skier.Rotation = BootRules.TrackAngle(progress, CONST.TRACK_W, CONST.TRACK_H)
+	local done = math.floor(progress * CONST.TRACK_SEGMENTS + 0.5)
 	for i, segment in segments do
 		local groomed = i <= done
 		segment.BackgroundColor3 = if groomed then K.PaperLight else Color3.new(1, 1, 1)
@@ -1613,7 +1620,7 @@ local function placeSkier(progress: number)
 		puff.Visible = not still and progress > 0.02 and progress < 0.999 and back > 0
 		if puff.Visible then
 			local px, py = BootRules.TrackPoint(back)
-			puff.Position = UDim2.fromOffset(px * TRACK_W, py * TRACK_H - 2 - i)
+			puff.Position = UDim2.fromOffset(px * CONST.TRACK_W, py * CONST.TRACK_H - 2 - i)
 		end
 	end
 	percentLabel.Text = Strings.Fill(T.Percent, { n = math.floor(progress * 100 + 0.5) })
@@ -1630,7 +1637,7 @@ local function animateArt(now: number)
 		layer.frame.Position = UDim2.fromScale(x, 0)
 	end
 	for _, chair in chairs do
-		local t = (now / CHAIR_LOOP_SECONDS + chair.offset) % 1
+		local t = (now / CONST.CHAIR_LOOP_SECONDS + chair.offset) % 1
 		local p = cableFrom:Lerp(cableTo, t)
 		chair.frame.Position = UDim2.fromScale(p.X, p.Y)
 	end
@@ -1885,7 +1892,7 @@ local function update(now: number, dt: number)
 	if pendingReduce and settingsLoaded() and applyReduce() then
 		pendingReduce = false
 	end
-	if now - lastGather >= GATHER_SECONDS then
+	if now - lastGather >= CONST.GATHER_SECONDS then
 		lastGather = now
 		if deps.preview then
 			local elapsed = now - shownAt
@@ -2062,7 +2069,7 @@ local function connectInput()
 		connections,
 		RunService.Heartbeat:Connect(function(dt: number)
 			accumulated += dt
-			if accumulated < TICK then
+			if accumulated < CONST.TICK then
 				return
 			end
 			local now = os.clock()
@@ -2306,9 +2313,9 @@ function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolea
 	-- Titre du jeu remonté et sans sous-titre : la grande plaque de la station passe dessous sans le toucher.
 	subtitleLabel.Visible = false
 	if still then
-		titleGroup.Position = UDim2.fromScale(0.5, RETURN_TITLE_Y)
+		titleGroup.Position = UDim2.fromScale(0.5, CONST.RETURN_TITLE_Y)
 	else
-		tween(titleGroup, 0.5, { Position = UDim2.fromScale(0.5, RETURN_TITLE_Y) })
+		tween(titleGroup, 0.5, { Position = UDim2.fromScale(0.5, CONST.RETURN_TITLE_Y) })
 	end
 	if not still then
 		local holderScale = playHolder:FindFirstChild("Pulse") :: UIScale?
