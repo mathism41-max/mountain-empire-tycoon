@@ -1156,3 +1156,18 @@ Retour d'un essai en partie neuve : la gare du téléski après « Relancer le t
 - Palier 1 (DEC-077) : clés `Block*` + `BlockIron` (fer lisse #2A2D33, SmoothPlastic) + `Pane` (vitre claire), neige, **une seule touche chaude par objet** (fenêtre du perchman, lanterne du guichet).
 - **Précision du §32.1** : au palier 1, un toit en pente simple (deux pans ou appentis) est permis quand la dalle plate ferait lire un « cube » (retour du créateur du 2026-12-10). Couleurs, matières lisses et absence de grain restent la règle.
 - Contrats du code repris : câble des gares à 8 studs et ±2,5 (poulie dont la gorge reçoit les câbles), socles 12 et 9, face clients du guichet à 1,25 devant le point `Counter`, Léa à +2,375, paroi +X pleine pour le calendrier du secret, planche du panneau au même endroit que la version 2.
+
+## 66. Arène d'ouverture des coffres « grotte de glace » et 7 coffres de rareté (DEC-133, 2026-12-10)
+Scripts `tools/blender/model_chest_arena.py` (modèles, planches, finition, fiche) et `tools/blender/anim_chest_arena.py` (mouvements), fiche `docs/reports/import-arene-coffres-2026-12-10.md`, planches `assets/models/chest_arena/arena_ice_*.png`, `arena_obsidian.png`, `chests_rarity_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet | Triangles | MeshParts | Taille Studio X × Y × Z (studs) |
+|---|---|---|---|
+| `MET_ChestArena_Cave_A` (grotte fermée, socle hexagonal, halo, arches, cristaux, éclats flottants) | 6 774 | 14 | 71,00 × 23,03 × 71,00 |
+| `MET_ChestArena_Plinth_A` (petit socle flottant, cloné N fois) | 134 | 3 | 2,84 × 1,25 × 2,46 |
+| `MET_ChestArena_ChestKit_A` (gabarit commun + ornements des 7 raretés) | 4 708 | 21 | 7,29 × 5,29 × 4,13 |
+
+- **Une arène, deux looks** : glace (Glacier, Ice, Glass translucide, cristaux Neon cyan) et obsidienne pour Limited (Glass noir brillant, violet et sarcelle) ; mêmes MeshParts, la finition recolore (attributs `MET_Obsidian_*`, copie `_Obsidian`).
+- **Couleur de la rareté** seulement sur les pièces Neon `Rarity` (socle, anneau, halo, petits socles), posée par le code après l'ouverture (§47.1).
+- **Coffres** : même gabarit (caisse 4,4 × 3,0, voûte), 5 pièces partagées + ornements par palier ; 1 052 (Commun) à 1 972 (Divin) triangles, 5 à 9 MeshParts. Commun bois (texture `rough_wood`), Rare fer riveté, Épique laque bleue et cimier de cristaux, Légendaire or et couronne, Mythique laque rouge, cornes, veines et flammes de braise, Divin nacre, or blanc, ailes, étoile et aura arc-en-ciel, Limited obsidienne, éclats et liseré irisé.
+- **Mouvements** (`assets/animations/coffres/*.json`, aperçus MP4) : `land`, `idle` (boucle), `open`, plus forts et plus longs avec la rareté ; rejoués par le code (CFrame), pas de squelette.
+- Écart signalé : coffre Épique bleu (DEC-133) contre couleur de rareté Épique violette (`Config/Rarities`).
