@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local PadRules = require(Shared.Utilities.PadRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local TestKit = require(script.Parent.TestKit)
@@ -182,8 +183,10 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("Welcome : 3 clients équipés à l'ouverture, hors du motif « 1 sur 2 sans matériel »", function()
-		Equal(#WelcomeRules.OpeningSkiers, 3)
+	test("Welcome : 4 clients équipés à l'ouverture, hors du motif « 1 sur 2 sans matériel »", function()
+		-- ACCUEIL_10_MIN v1.4 (§14) : 4e client à 38 s (valeurs lues aussi par economy_onboarding_sim.py).
+		Equal(#WelcomeRules.OpeningSkiers, 4)
+		Equal(WelcomeRules.OpeningSkiers[4], 38, "4e client à 38 s")
 		True(WelcomeRules.OpeningFresh(100, 130))
 		True(not WelcomeRules.OpeningFresh(100, 100 + WelcomeRules.OpeningFreshSeconds + 1), "trop ancien")
 		True(not WelcomeRules.OpeningFresh(nil, 100))
@@ -195,14 +198,42 @@ return function(test: TestKit.TestFn)
 		True(not WelcomeRules.OpeningFresh(100, 130, 0 / 0), "début de session illisible : rien")
 		local state = { visitors = {}, nextVisitorId = 1, arrivals = 0 } :: any
 		local added = VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
-		Equal(added, 3)
-		Equal(#state.visitors, 3)
+		Equal(added, 4)
+		Equal(#state.visitors, 4)
 		Equal(state.arrivals, 0, "motif des arrivées inchangé")
 		for index, visitor in state.visitors do
 			Equal(visitor.needsRental, false, "équipé")
 			Equal(visitor.timer, WelcomeRules.OpeningSkiers[index])
 		end
 		Equal(VisitorRules.AddOpeningSkiers(state, { 0, 0 / 0, 500 }), 0, "durées invalides refusées")
+	end)
+
+	test("Welcome v1.4 : Welcome3 pendant l'accueil envoie 1 client équipé à 8 s, une fois", function()
+		local welcome3 = WelcomeRules.PadSkiers.Welcome3
+		True(welcome3 ~= nil, "Welcome3 envoie un client")
+		Equal(#welcome3, 1)
+		Equal(welcome3[1], 8, "8 s de marche jusqu'au guichet")
+		True(table.isfrozen(WelcomeRules.PadSkiers) and table.isfrozen(welcome3), "valeurs gelées")
+		-- Accueil en cours, pas encore envoyé : le client part.
+		Equal(WelcomeRules.PadSkiersFor("Welcome3", true, false), welcome3)
+		-- Une seule fois (garde du serveur), rien après l'accueil, rien pour une autre plaque ni une valeur douteuse.
+		Equal(WelcomeRules.PadSkiersFor("Welcome3", true, true), nil, "déjà envoyé")
+		Equal(WelcomeRules.PadSkiersFor("Welcome3", false, false), nil, "accueil fini")
+		Equal(WelcomeRules.PadSkiersFor("Welcome2", true, false), nil, "autre plaque")
+		Equal(WelcomeRules.PadSkiersFor(nil, true, false), nil)
+		Equal(WelcomeRules.PadSkiersFor(3, true, false), nil)
+		-- Pas au rechargement : la plaque achetée est inscrite dans le profil ; un 2e achat (seul déclencheur, après un
+		-- achat validé) est refusé « Owned », et le chargement n'appelle pas PadSkiersFor.
+		local onboarding = { phase = "Awakening", pads = { Welcome3 = 1000 } } :: any
+		local ok, refusal = PadRules.CanBuy("Welcome3", onboarding, 0)
+		Equal(ok, false)
+		Equal(refusal, "Owned", "Welcome3 déjà achetée : aucun 2e client")
+		-- Équipé, hors du motif « 1 sur 2 » : même chemin que l'ouverture.
+		local state = { visitors = {}, nextVisitorId = 1, arrivals = 0 } :: any
+		Equal(VisitorRules.AddOpeningSkiers(state, welcome3), 1)
+		Equal(state.visitors[1].needsRental, false, "équipé")
+		Equal(state.visitors[1].timer, 8)
+		Equal(state.arrivals, 0, "motif des arrivées inchangé")
 	end)
 
 	test("Play du 2026-12-10 : carrousel et boosts à réserve 0 attendent la fin de l'accueil", function()

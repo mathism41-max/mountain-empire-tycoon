@@ -39,7 +39,7 @@ local ANNEX: { Annex } = {
 		before = 5,
 		prices = {
 			600,
-			1200,
+			1700, -- ACCUEIL_10_MIN v1.4 (§14) : 12 € -> 17 € (paie le 4e client de l'ouverture)
 			2000,
 			2000,
 			10900,

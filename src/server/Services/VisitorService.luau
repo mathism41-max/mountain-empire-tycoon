@@ -63,6 +63,9 @@
 --     station telle qu'envoyée aux clients (VisitorRules.SnapshotVisitors), accélération et secondes depuis le dernier
 --     pas (VisitorHitService : boules qui touchent un visiteur). nil : station fermée ou absente.
 --   VisitorService.GroupArrived : Signal<(Player, string)>  -- arbre v2 : groupe arrivé (véhicule animé, SkillVisualService)
+--   VisitorService.SendPadSkiers(player, padId): number     -- ACCUEIL_10_MIN v1.4 : client(s) envoyé(s) par l'achat d'une
+--     plaque pendant l'accueil (WelcomeRules.PadSkiers ; appelé par PadService après un achat VALIDÉ, une fois par
+--     plaque et par session ; jamais au chargement). Ajoutés à la prochaine seconde ouverte. Renvoie le nombre retenu.
 -- - Refonte B2 (DEC-042, DEC-046, DEC-047 ; §8 novodecies) : MODE GUICHET (env.counter) pour toutes les stations.
 --   Le client paie au guichet (forfait + location éventuelle, × Fête) : encaissé par le JOUEUR (ServeTicket, crédit
 --   "Customer" immédiat) ou par les employés (débit CrewRules.PostRate, dans le crédit de la seconde). Patience
@@ -175,6 +178,8 @@ type Sim = {
 	groomLoss: GroomerRules.LossMeter, -- DEC-085 (§8.1) : recette perdue pendant un damage (MET_Debug seulement)
 	beautyEarn: BeautyRules.EarnWindow, -- DEC-087 : recette des paliers de beauté des 5 dernières minutes, par lieu
 	openingChecked: boolean?, -- U1 : clients de l'ouverture déjà examinés pour cette session (1re seconde ouverte)
+	padSkiersSent: { [string]: boolean }, -- v1.4 : plaques dont les clients ont déjà été envoyés (cette session)
+	padSkiersPending: { number }?, -- v1.4 : clients d'une plaque à ajouter à la prochaine seconde ouverte
 	queueLongSince: number?, -- U1 (aide « + capacité ») : os.clock() du début de la file longue du téléski
 	startedAt: number, -- os.time() de la création de la simulation (début de session ; clients de l'ouverture, QA m2)
 }
@@ -764,6 +769,7 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 			resetState(sim, data)
 		end
 		sim.running = false
+		sim.padSkiersPending = nil -- v1.4 : station fermée, le client de la plaque ne vient pas (comme l'ouverture)
 		publishAttributes(sim)
 		return nil
 	end
@@ -782,6 +788,13 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 		if fresh then
 			report.arrivals += VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
 		end
+	end
+	-- ACCUEIL_10_MIN v1.4 (§14) : client(s) envoyé(s) par l'achat de Welcome3 (SendPadSkiers), équipés, hors du motif
+	-- « 1 sur 2 sans matériel » ; une seule fois (la file est vidée ici).
+	local padSkiers = sim.padSkiersPending
+	if padSkiers ~= nil then
+		sim.padSkiersPending = nil
+		report.arrivals += VisitorRules.AddOpeningSkiers(state, padSkiers)
 	end
 	-- ACC_SB : le car d'Émile arrive (30 skieurs REGROUPÉS : repris sur les arrivées suivantes, 0 en moyenne).
 	if sig.busSkiers > 0 then
@@ -982,6 +995,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		arrivalsShown = 0,
 		arrivalsBaseShown = 0,
 		startedAt = os.time(),
+		padSkiersSent = {},
 		leftAt = 0,
 		groomLoss = GroomerRules.NewLossMeter(),
 		beautyEarn = BeautyRules.NewEarnWindow(BEAUTY_EARN_BUCKETS, BEAUTY_EARN_BUCKET_SECONDS),
@@ -1208,6 +1222,8 @@ function VisitorService.ResetProfileForDebug(player: Player): boolean
 		sim.running = false
 		sim.env = VisitorRules.EmptyEnv()
 		sim.packet = nil
+		sim.padSkiersSent = {} -- v1.4 : profil remis à zéro (Studio) : Welcome3 rachetable, son client renvoyé
+		sim.padSkiersPending = nil
 		publishAttributes(sim)
 	else
 		player:SetAttribute(PATTR.Reputation, data.reputation)
@@ -1251,6 +1267,28 @@ function VisitorService.ServeTicket(player: Player): number?
 	announceSmallSales(sim, report)
 	publishAttributes(sim)
 	return paid
+end
+
+-- ACCUEIL_10_MIN v1.4 (§14) : appelé par PadService APRÈS un achat validé par le serveur (aucune entrée client ici).
+-- Accueil en cours seulement (WelcomeService ; l'achat d'une plaque du Réveil garantit déjà la phase « Réveil »), une
+-- fois par plaque et par session (le profil refuse de toute façon un 2e achat : plaque « Owned »). Rien au chargement.
+function VisitorService.SendPadSkiers(player: Player, padId: string): number
+	local sim = sims[player]
+	if sim == nil then
+		return 0
+	end
+	local welcoming = not WelcomeService.IsOver(player)
+	local seconds = WelcomeRules.PadSkiersFor(padId, welcoming, sim.padSkiersSent[padId] == true)
+	if seconds == nil then
+		return 0
+	end
+	sim.padSkiersSent[padId] = true
+	local pending = if sim.padSkiersPending then table.clone(sim.padSkiersPending) else {}
+	for _, value in seconds do
+		table.insert(pending, value)
+	end
+	sim.padSkiersPending = pending
+	return #seconds
 end
 
 function VisitorService.GetCounterView(player: Player): CounterView?

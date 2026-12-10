@@ -22,7 +22,9 @@
 --   WelcomeRules.HandServe(lastAt, now): (allowed, waitSeconds)
 --   WelcomeRules.HandServeDecision(lastAt, now, held): ("Serve" | "Hold" | "Ignore", waitSeconds)
 --   WelcomeRules.HandServeSlot(lastAt, now): number    -- créneau à retenir comme `lastAt` après un encaissement
---   WelcomeRules.OpeningSkiers : { number }   -- secondes de marche jusqu'au guichet des 3 clients de l'ouverture
+--   WelcomeRules.OpeningSkiers : { number }   -- secondes de marche jusqu'au guichet des 4 clients de l'ouverture
+--   WelcomeRules.PadSkiers : { [padId]: { number } }   -- client(s) envoyé(s) par l'achat d'une plaque pendant l'accueil
+--   WelcomeRules.PadSkiersFor(padId, welcoming, alreadySent): { number }?   -- ceux à envoyer maintenant (nil : aucun)
 --   WelcomeRules.OpeningFresh(boughtAt, now, sessionStartedAt?): boolean
 --   WelcomeRules.CarouselAllowed(welcomeOver): boolean   -- carrousel « Bienvenue dans ta station » (Play du 2026-12-10)
 --   WelcomeRules.ShowBoostTile(available, welcomeOver): boolean  -- tuile de boost du HUD (réserve 0 cachée à l'accueil)
@@ -46,7 +48,13 @@ WelcomeRules.LevelShownSeconds = 210 -- 3:30 (DEC-110 C)
 WelcomeRules.LookTarget = "Counter" -- seule apparence avant la fin de l'accueil (§3.5 point 6)
 WelcomeRules.HandServeSeconds = 2.5 -- un client toutes les 2,5 s à la main (§3.5 point 3, DEC-110 B)
 WelcomeRules.HandServeSlack = 0.2 -- tolérance réseau (un appui pile à 2,5 s côté client)
-WelcomeRules.OpeningSkiers = table.freeze({ 6, 14, 22 }) -- §3.5 point 2 : 3 skieurs ÉQUIPÉS déjà en route
+-- §3.5 point 2 : skieurs ÉQUIPÉS déjà en route ; ACCUEIL_10_MIN v1.4 (§14) : 4e client à 38 s (attente de 25 s avant
+-- Welcome3 ramenée à 14 s ; Welcome2 passe à 17 € dans la Config, les deux vont ensemble).
+WelcomeRules.OpeningSkiers = table.freeze({ 6, 14, 22, 38 })
+-- ACCUEIL_10_MIN v1.4 (§14) : l'achat de Welcome3 PENDANT l'accueil envoie 1 client équipé à 8 s du guichet (hors du
+-- motif « 1 sur 2 sans matériel »), une seule fois. Forme lue par tools/validation/economy_onboarding_sim.py : ne pas
+-- la changer sans le simulateur.
+WelcomeRules.PadSkiers = table.freeze({ Welcome3 = table.freeze({ 8 }) })
 WelcomeRules.OpeningFreshSeconds = 60 -- la plaque OpenTBar achetée il y a moins d'une minute : c'est l'ouverture
 
 local function finite(value: unknown): boolean
@@ -135,6 +143,18 @@ function WelcomeRules.OpeningFresh(boughtAt: number?, now: number, sessionStarte
 		and now >= boughtAt
 		and now - boughtAt <= WelcomeRules.OpeningFreshSeconds
 		and (sessionStartedAt == nil or (finite(sessionStartedAt) and boughtAt >= sessionStartedAt))
+end
+
+-- ACCUEIL_10_MIN v1.4 (§14) : clients envoyés par l'achat de la plaque `padId`. `welcoming` = Réveil en cours ET accueil
+-- pas fini ; `alreadySent` = déjà envoyés pour cette plaque (garde du serveur). nil : aucun client (autre plaque,
+-- accueil fini, déjà envoyés). Appelé seulement à l'achat validé par le serveur : jamais au chargement d'une sauvegarde.
+function WelcomeRules.PadSkiersFor(padId: unknown, welcoming: boolean, alreadySent: boolean): { number }?
+	if typeof(padId) ~= "string" or welcoming ~= true or alreadySent ~= false then
+		return nil
+	end
+	-- Table à clés connues (Welcome3) lue par une clé quelconque : vue « par identifiant » (nil = plaque sans client).
+	local byPad = WelcomeRules.PadSkiers :: any
+	return byPad[padId] :: { number }?
 end
 
 -- Play du 2026-12-10 (partie neuve) : le carrousel de prise en main parle d'améliorer un bâtiment, de pastilles, de

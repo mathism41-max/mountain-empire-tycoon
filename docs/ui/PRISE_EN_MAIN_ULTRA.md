@@ -135,6 +135,18 @@ Cinématique « Opening » (21 s ; « OpeningShort » 10 s ; « désactivées »
 | `src/client/Controllers/HudController.luau`, `SummitController.luau` | Lead | Même précision de famille sur leurs appels (`showToast`, découverte du sommet) |
 | `src/client/UI/Strings.luau` | ui-ux | Titres des familles (« Histoire », « Objectif », « Argent »), textes du carrousel, de la tuile de vitesse |
 
+### 2.5 Une seule consigne à la fois (2e essai du créateur en partie neuve, 2026-12-10 ; statut `généré`)
+Constats : après l'achat de la cabane de location, le bandeau du prochain achat gardait « Cabane de location · 8 € » plusieurs secondes ; puis trois messages ensemble (bandeau « Affiche · 6 € », message « Trouvaille de Steve ! … », Marcel « Ça fait la queue ! Au comptoir ») qui se contredisaient ; le message « Niveau 2 ! » recouvrait le bandeau ; « Passer (Retour arrière) » restait en bas à droite pendant le jeu normal. Règles (pures : `UI/OneCueRules`, testées par `tests/unit/OneCue.spec`) :
+1. **Bandeau à jour dès l'achat** (`UI/PadGuide`) : une plaque achetée (réponse `PadBuy` ok, ou sortie de l'attribut `PadsVisible`) n'est plus jamais une cible, ni un panneau de prix, ni le prochain achat, même si son modèle reste un instant (15 s au plus) ; le choix de la cible est relancé au tick suivant (0,1 s) au lieu d'attendre le recalcul des 0,5 s.
+2. **Même consigne que Marcel** : quand la réplique à l'écran envoie au guichet (M5 à M8 ; `MarcelLine.Topic` = « Counter »), le bandeau dit « Encaisser » et les empreintes vont au guichet, même si une plaque est abordable, tant qu'un client y attend sans personne pour le servir. Sinon, règle d'avant (plaque abordable d'abord ; guichet après 10 s d'attente).
+3. **Marcel puis message, jamais ensemble** (`UI/Notices`, deux passes par tick) : la réplique (« Voice ») et un message ordinaire (« Toast ») ne sont jamais à l'écran en même temps ; arrivés ensemble, Marcel passe d'abord, le message attend la fin de la réplique ; une réplique attend la fin d'un message ordinaire déjà à l'écran. Les retours immédiats (réponse à une action du joueur, DEC-018) restent sur-le-champ et ne bloquent rien. Les cartes du centre-haut ne changent pas.
+4. **Le message ne couvre jamais les bandeaux du haut** (`UI/RefonteHud`) : il se place sous le plus bas des bandeaux visibles (planche, prochain achat, objectif), mesurés à l'écran, avec un écart de 18 px de référence (plus que sa chute d'entrée de 12 px) ; il se replace quand un bandeau apparaît, disparaît ou quand la bande du haut bouge.
+5. **« Passer l'aide »** (`UI/Spotlight`, `Strings.Spotlight`) : le bouton dit ce qu'il passe (« Passer l'aide », clavier « Passer l'aide (Retour arrière) ») et n'est visible que pendant l'aide montrée (faisceau et bulle, ou écran grisé) ; réduite à la petite flèche (après 10 s), l'aide n'a plus de bouton.
+
+À vérifier en jeu (Studio Director, puis PS5) : partie neuve, achat de la cabane : le bandeau passe à la plaque suivante en moins d'une demi-seconde ; file au guichet : Marcel « Au comptoir » et bandeau « Encaisser » ensemble, la trouvaille et « Niveau 2 ! » arrivent après la réplique, sous le bandeau ; aucun « Passer » à l'écran hors de l'aide.
+
+Propositions au Lead (hors zone ui-ux) : `SpotlightController` désactive le contexte « Spotlight » (Rond maintenu, Retour arrière) dans la phase « Arrow » (aucun bouton visible) ; ajouter `OneCue.spec` à `EXPECTED_SPECS` de `tests/unit/RunAll` ; même règle « Passer + nom de ce qui est passé » pour le coup d'œil caméra et la cinématique (`CinematicController`, `Strings.Cinematic.Skip`).
+
 ---
 
 ## 3. Bouton du HUD : Vitesse ×2 du début (DEC-071 point 3)

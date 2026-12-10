@@ -4991,8 +4991,10 @@ Strings.Spotlight = deepFreeze({
 	HintSkill = "Choisis ta 1re compétence",
 	HintSkillOpen = "Ouvre Ma station",
 	HintCapacity = "File pleine : ajoute de la capacité",
-	Skip = "Passer",
-	SkipKeyboard = "Passer (Retour arrière)",
+	-- 2e essai du créateur (2026-12-10) : « Passer » seul ne disait pas ce qu'il passe. Le bouton n'est montré que
+	-- pendant l'aide (faisceau et bulle, ou écran grisé), jamais pendant le jeu normal.
+	Skip = "Passer l'aide",
+	SkipKeyboard = "Passer l'aide (Retour arrière)",
 	English = { -- traduction future (non affichée)
 		HintPad = "Step on the plate",
 		HintServe = "Serve the customers",
@@ -5001,8 +5003,8 @@ Strings.Spotlight = deepFreeze({
 		HintSkill = "Pick your first skill",
 		HintSkillOpen = "Open My Resort",
 		HintCapacity = "Queue full: add capacity",
-		Skip = "Skip",
-		SkipKeyboard = "Skip (Backspace)",
+		Skip = "Skip tip",
+		SkipKeyboard = "Skip tip (Backspace)",
 	},
 })
 
