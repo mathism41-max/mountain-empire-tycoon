@@ -1,5 +1,5 @@
 --!strict
--- ImageGradeRules : règles PURES des filtres d'image (DEC-104) : réglage choisi (index, nom, suivant), éclairage jour / nuit filtré, brume filtrée. Propriétaire : lead-luau-developer.
+-- ImageGradeRules : règles PURES des filtres d'image (DEC-104) : réglage choisi (index, nom, suivant), éclairage jour / nuit filtré, brume filtrée, mise au point des cinématiques image par image. Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance : testé par tests/unit/ImageGrade.spec. Valeurs : Config/ImageGrade.
 -- Le filtre se pose PAR-DESSUS l'éclairage (DayLightingRules.Sample) : le cycle jour / nuit garde ses étapes et ses
 -- fondus ; « Actuel » rend exactement l'éclairage d'origine.
@@ -97,6 +97,28 @@ function ImageGradeRules.GradeAtmosphere(profile: AtmosphereProfile, preset: Pre
 	graded.Haze = math.clamp(profile.Haze * preset.HazeScale, 0, 10)
 	graded.Glare = math.clamp(profile.Glare * preset.GlareScale, 0, 10)
 	return graded
+end
+
+-- Mise au point d'une image de cinématique (Play du 2026-12-10, plans larges tout flous) : `distance` = studs de la
+-- caméra au point qu'elle regarde (le sujet du plan). Sujet net (zone nette centrée sur lui, au moins MinRadius),
+-- flou léger devant et derrière ; plan large (sujet au-delà de WideFrom) : intensités 0 (aucun flou), avec un fondu
+-- sur WideFade studs pour qu'un mouvement de caméra ne fasse pas sauter le flou. Bornes de l'API Roblox
+-- (DepthOfFieldEffect : FocusDistance 0..200, InFocusRadius 0..50). Distance invalide : aucun flou.
+export type Focus = { focus: number, radius: number, far: number, near: number }
+
+function ImageGradeRules.CinematicFocus(distance: unknown, dof: ImageGrade.DepthOfField?): Focus
+	local cfg = dof or ImageGrade.DepthOfField
+	local d = finite(distance)
+	if d == nil or d <= 0 then
+		return { focus = cfg.FocusDistance, radius = cfg.InFocusRadius, far = 0, near = 0 }
+	end
+	local share = math.clamp((cfg.WideFrom - d) / cfg.WideFade, 0, 1)
+	return {
+		focus = math.clamp(d, 0, 200),
+		radius = math.clamp(math.max(cfg.MinRadius, d * cfg.RadiusShare), 0, 50),
+		far = cfg.FarIntensity * share,
+		near = cfg.NearIntensity * share,
+	}
 end
 
 return table.freeze(ImageGradeRules)

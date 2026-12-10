@@ -1,6 +1,7 @@
 # Séquence au démarrage (ui-ux, 2026-12-10)
 
 Statut : **généré** (code et test écrits, `stylua --check` et `rojo build` passés ; rien lancé dans Studio).
+Retouches du 2026-12-10 (Play du Studio Director, décision du créateur) : **généré**, voir §12.
 Demande du créateur du 2026-12-10, transmise par le Studio Director. DEC-122 : avertissement « flashs lumineux » branché sur le réglage existant `Settings.comfort.reduceFlashes` (flashs gardés par défaut).
 
 ## 1. Objectif
@@ -11,20 +12,23 @@ Une entrée « comme dans les grands jeux », courte et toujours passable : le j
 |---|---|---|---|---|
 | Noir de départ | oui | oui | ≤ 1,2 s (dès que le profil dit s'il faut l'avertissement) | — |
 | Avertissement « lumières qui clignotent » | 1re partie seulement | 1re fois seulement | 3 s, puis la suite toute seule (le minuteur s'arrête si le joueur pointe un bouton) | Croix / Entrée / Espace = Continuer ; bouton « Réduire les flashs » |
-| Chargement (titre, station la nuit, piste, astuces) | oui | oui | 1,6 s minimum, sinon le vrai temps de chargement | Croix / Espace / clic / toucher : astuce suivante et fin de l'attente minimale |
+| Chargement (titre, station la nuit, piste, conseils de jeu) | oui | oui | 1,6 s minimum, sinon le vrai temps de chargement | Croix / Espace / clic / toucher : astuce suivante et fin de l'attente minimale |
 | Barre qui finit sa descente | oui | oui | ≤ 1,2 s | — |
 | Fondu au noir puis début guidé (DEC-110, inchangé) | oui | — | 0,45 s | — |
-| Station en direct + carte + « Nouveautés » + « Jouer » | — | oui | jusqu'à l'appui, départ tout seul après 20 s (compte à rebours affiché les 10 dernières) | Croix / Entrée / Espace / clic / toucher |
+| Station en direct + carte + « Nouveautés » + « Jouer » | — | oui | jusqu'à l'appui, départ tout seul après 20 s (compte à rebours affiché les 10 dernières ; en pause tant que la page « Nouveautés » est ouverte, puis repart de zéro) | Croix / Entrée / Espace / clic / toucher ; Triangle / N / clic sur le bandeau : page « Nouveautés » |
 | « Pendant ton absence » puis cadeau du jour | — | oui (écrans existants de `UI/Refonte`) | — | comme avant |
 
 Total pour un joueur normal : avertissement 3 s + chargement 2 à 4 s = **5 à 8 s** ; sans avertissement : 2 à 4 s. Garde-fou : l'écran se retire seul après 60 s si le contrôleur ne le relâche pas.
 
 ## 3. Écrans (Carnet de Steve, DEC-076)
-- **Décor** (`MET_BootBackdrop`, ordre 60, plein écran) : ciel de nuit en dégradé, lune et halo, étoiles qui scintillent lentement (2 à 4 s, jamais un flash), aurore qui dérive, deux chaînes de montagnes en parallaxe douce (22 s), collines enneigées, sapins, chalets aux fenêtres chaudes, télésiège dont les sièges montent, neige qui tombe, bas assombri pour la lisibilité. Une image peinte par l'Art peut remplacer le décor dessiné (`BootConfig.BackdropImage`).
+- **Décor** (`MET_BootBackdrop`, ordre 60, plein écran) : ciel de nuit en dégradé, étoiles qui scintillent lentement (2 à 4 s, jamais un flash), aurore qui dérive, neige qui tombe, bas assombri pour la lisibilité ; et, dans un cadre à part (`Scenery`), lune et halo, deux chaînes de montagnes en parallaxe douce (22 s), collines enneigées, sapins, chalets aux fenêtres chaudes, télésiège dont les sièges montent. Une image peinte par l'Art peut remplacer ce décor dessiné (`BootConfig.BackdropImage`, rangée dans `Scenery`).
+  - **Sous l'avertissement** : `Scenery` caché (fond sombre simple : ciel, étoiles, neige sous le voile à 94 %) ; il revient sous le voile qui s'éclaircit.
+  - **Station du joueur en direct derrière** (retour) : `Scenery` et le ciel s'effacent (0,7 s ; 0,15 s en mouvements réduits) puis `Scenery` est caché pour de bon ; restent des étoiles discrètes (transparence ≥ 0,72, sans scintillement), une aurore légère et la neige. Plus de CanvasGroup (image floue). Retour du Play du 2026-12-10 : les losanges dessinés par-dessus la vraie station faisaient bon marché.
 - **Contenu** (`MET_Boot`, ordre 61, référence 1280×720, zones sûres) : emblème de laiton (deux sommets, aucune marque, DEC-050), titre « Mountain Empire Tycoon », sous-titre « Deviens le maître de la vallée » ; cartouche d'astuce avec tampon ASTUCE / SECRET / BIENTÔT ; rappel de touche (icône manette de la Croix, texte clavier ou tactile selon l'appareil) ; piste de progression qui descend de gauche à droite, damée derrière le petit skieur (veste rouge, bonnet doré, petits nuages de neige), piquets, drapeau d'arrivée, étape réelle et pourcentage ; version en bas à droite.
 - **Voile** (`MET_BootVeil`, ordre 63) : noir des fondus.
-- **Avertissement** (`MET_BootWarning`, ordre 64) : carte papier, pastille « ! », titre, texte, note « Paramètres > Confort », boutons « Réduire les flashs » et « Continuer » (sélectionné à la manette), minuteur de 3 s.
-- **Retour** : plaque de cuir « Bon retour ! / La station de {nom} / ★★★☆☆ 3 / 5 étoiles / 42 skieurs sur les pistes », bandeau « NOUVEAU » d'une ligne, bouton « Jouer » qui pulse (support à part : le bouton garde son échelle de sélection).
+- **Avertissement** (`MET_BootWarning`, ordre 64) : carte papier 820 × 452, pastille « ! », titre (40), texte (24), note « Paramètres > Confort » (20), boutons « Réduire les flashs » et « Continuer » (sélectionné à la manette), minuteur de 3 s. Tailles FIXES (`BootConfig.TextSizes`) : le titre est le plus grand texte de la carte (1,67 × le texte ; il était ajusté à sa boîte et sortait plus petit que le texte).
+- **Retour** : titre du jeu remonté (0,16, sans sous-titre) ; plaque de cuir 720 × 226 « Bon retour ! » (40) / « La station de {nom} » (jusqu'à 52) / ★★★☆☆ (36) 3 / 5 étoiles / 42 skieurs sur les pistes (26) ; bandeau « NOUVEAU » 980 × 60 (ligne de la version, 24, deux lignes au plus) avec « [Triangle] Tout voir » à droite ; bouton « Jouer » qui pulse (support à part : le bouton garde son échelle de sélection). Pixels de référence 1280 × 720, × 1,5 sur une télé 1080p : « Bon retour ! » 60 px, nom jusqu'à 78 px, lignes 39 px.
+- **Tailles et télé** : les plafonds `UITextSizeConstraint` sont en pixels écran et ignorent `UIScale` (piège de `roblox-ui`) ; `UI/TextCaps.Follow` les multiplie par l'échelle de chaque écran du démarrage (borné à 100). Avant : 22 px écran pour « Bon retour ! » à 1080p.
 
 ## 4. Progression réelle (`UI/BootRules.Progress`)
 Somme d'étapes vérifiables dans le client : jeu chargé 15 %, profil 25 %, réglages 5 %, vallée occupée par le joueur 10 %, personnage 5 %, dossier Station 5 %, modèles de la station présents au prorata de l'attribut de vallée `StationModels` 25 %, file de `ContentProvider` vidée 10 %. Plafond 97 % tant que le contrôleur d'arrivée n'a pas fini de charger la station (`HandOff`) ; la barre affichée ne recule jamais et rattrape la cible à vitesse bornée.
@@ -44,16 +48,31 @@ Seulement des sons déjà dans le jeu : piano de nuit (`BootConfig.MusicId`, mê
 - Taille d'interface : le réglage du joueur est appliqué si on le passe à l'écran (`getUiScalePreference`, non branché pour l'instant : taille 1 pendant le démarrage).
 - Manette : Croix partout ; l'avertissement est un groupe de sélection fermé (gauche / droite seulement).
 
-## 8. Bandeau « Nouveautés »
-Une ligne par version (`Strings.Boot.News[NewsId]`), montrée une fois au joueur qui revient, puis « déjà vu ». Chaque nouvelle version : changer `BootConfig.Version` et `BootConfig.NewsId` (« News2 »…), ajouter le texte en français et en anglais **et** l'identifiant dans `Config/Cinematics.SeenIds` (sinon le bandeau n'apparaît pas : il reviendrait à chaque session). Les identifiants s'accumulent vers le plafond de 32 : proposition au Lead d'un champ de réglages « dernière version vue » avant la 10e mise à jour.
+## 8. Bandeau « Nouveautés » et page « Nouveautés »
+Une ligne par version (`Strings.Boot.News[NewsId]`), montrée une fois au joueur qui revient, puis « déjà vu ». Triangle (manette), N (clavier), clic ou toucher sur le bandeau ouvrent la page « Nouveautés ».
+
+**Page « Nouveautés »** (`UI/NewsPage`, règles `UI/NewsRules`, textes `Strings.News` ; décision du créateur du 2026-12-10 : « on garde que les astuces conseils de jeu ; les teasers et les secrets à l'endroit où tu le souhaites, peut-être paramètres, mise à jour ») :
+- Ouverture : Paramètres > Interface > « Nouveautés » (par-dessus les Paramètres, qui ignorent ses touches et la ferment s'ils se ferment) ; bandeau « NOUVEAU » du retour (le départ automatique attend).
+- Panneau de bois de la cabane (MenuKit.DressBoard, 1000 × 600, ordre 66), onglets en flèche [L1] Nouveau > Bientôt > Secrets de la vallée [R1], phrase d'entrée, feuille de papier épinglée, une fiche par ligne avec tampon encré (NOUVEAU vert, BIENTÔT or, SECRET bleu ; le mot est écrit, jamais la couleur seule). Textes en taille fixe 24 (36 px à 1080p).
+- « Nouveau » : la ligne de chaque version (`Strings.Boot.News`), la courante d'abord avec « Version 1.0.0 » (aucune date). « Bientôt » : B01 à B09 (`BootConfig.Teasers`, textes inchangés) ; une annonce disparaît quand son drapeau `untilOn` est allumé (B09 avec `Leaderboards`, B03 `Companions`, B04 `Races`, B07 `Evenings`, B08 `Snowballs`). « Secrets de la vallée » : S01 à S06 (`BootConfig.Secrets`). États vides écrits (`Strings.News.Empty`).
+- Manette : 1re fiche choisie à l'ouverture, croix haut / bas pour défiler, L1 / R1 entre sections, Rond ferme ; section vide : « Fermer » devient choisissable ; à la fermeture la sélection revient à l'écran du dessous. Souris : onglets, molette, « Fermer », Retour arrière. Toucher : onglets, glisser, « Fermer ». Mouvements réduits : pas d'entrée animée. Pas de Robux, pas de date. Chaque nouvelle version : changer `BootConfig.Version` et `BootConfig.NewsId` (« News2 »…), ajouter le texte en français et en anglais **et** l'identifiant dans `Config/Cinematics.SeenIds` (sinon le bandeau n'apparaît pas : il reviendrait à chaque session). Les identifiants s'accumulent vers le plafond de 32 : proposition au Lead d'un champ de réglages « dernière version vue » avant la 10e mise à jour.
 
 ## 9. Astuces (à valider par le créateur)
-29 textes en français et en anglais (`Strings.Boot.Tips`), 90 caractères au plus, ordre mélangé chaque session puis alterné Astuce, Bientôt, Astuce, Secret. Les annonces « Bientôt » d'une fonction déjà sortie disparaissent seules (`untilOn` = drapeau de `Config/Features`) ; l'astuce des quêtes n'apparaît que si elles sont allumées (`requires`). Aucune date, aucun contenu payant, aucun secret de la bible §12.
+Chargement : les 14 conseils de jeu seulement (T01 à T14, `BootConfig.Tips`), 90 caractères au plus, ordre mélangé chaque session ; l'astuce des quêtes n'apparaît que si elles sont allumées (`requires`). Les 9 annonces et les 6 secrets (textes inchangés, toujours dans `Strings.Boot.Tips`) sont dans la page « Nouveautés » (§8). Aucune date, aucun contenu payant, aucun secret de la bible §12.
 
 ## 10. Démonstration (Studio, barre de commande, client)
-`require(game.Players.LocalPlayer.PlayerScripts.Client.UI.LaunchUiDemo).Boot()` (nouveau joueur), `.BootReturning()` (joueur qui revient), `.BootNoWarning()`, `.HideAll()`. Progression imitée, aucun envoi, caméra non touchée.
+`require(game.Players.LocalPlayer.PlayerScripts.Client.UI.LaunchUiDemo).Boot()` (nouveau joueur), `.BootReturning()` (joueur qui revient ; Triangle sur le bandeau ouvre la page), `.BootNoWarning()`, `.News()`, `.NewsSoon()`, `.NewsSecrets()`, `.HideAll()`. Progression imitée, aucun envoi, caméra non touchée.
 
 ## 11. Limites
 - Pas de `ReplicatedFirst` dans `default.project.json` : l'écran de chargement par défaut de Roblox reste visible avant le nôtre. Proposition au Lead : mapper un petit script `ReplicatedFirst` qui appelle `ReplicatedFirst:RemoveDefaultLoadingScreen()` et pose un fond de nuit plein écran jusqu'à `BootScreen.Show`.
 - La station en direct derrière la carte n'est visible qu'après le chargement (caméra figée haute) ; pendant le chargement, c'est le décor dessiné.
 - Le nom affiché vient du nom du joueur (« La station de {nom} ») : aucune marque, conforme à DEC-050, à confirmer par le créateur.
+
+## 12. Retouches du 2026-12-10 (Play du Studio Director, décision du créateur)
+1. Chargement : conseils de jeu seulement ; annonces et secrets dans la page « Nouveautés » (§8, §9).
+2. Décor dessiné caché sous l'avertissement, effacé quand la station du joueur est en direct derrière (§3).
+3. Titre de l'avertissement 40 > texte 24 ; carte « Bon retour ! » agrandie ; plafonds de texte à l'échelle de l'écran (§3, `BootConfig.TextSizes`, `UI/TextCaps`).
+4. Invite au sol quand le solde ne suffit pas : « Acheter · 20 € » gardé (grisé) et sous-titre rouge d'encre « Il te manque 16 € » (`Strings.PadPrompt`, `RefonteHud.SetPrompt` champ `note`, rempli par `UI/Refonte` pour les boutons au sol et les emplacements). Le verbe et le prix montent dans le haut du cadre (36 px), la note prend le bas (22 px) : cadre inchangé (400 × 68), aucun chevauchement nouveau.
+5. Tests : `BootSequence.spec` (conseils seuls au chargement, tailles de texte), `NewsPage.spec` (sections, B09 retirée avec les classements, textes, parité, invite « Il te manque »), ajoutée à `EXPECTED_SPECS`.
+
+À vérifier en jeu (Studio Director, puis PS5) : `TextBounds` du titre de l'avertissement et de « Bon retour ! » à 1920 × 1080 ; aucune forme dessinée derrière la carte de retour ; page « Nouveautés » à la manette seule (ouverture depuis les Paramètres et depuis le bandeau, L1 / R1, Rond, sélection rendue).

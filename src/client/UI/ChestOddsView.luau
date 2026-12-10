@@ -19,6 +19,7 @@
 --   ChestOddsView.Open(view?, options?)  -- view : OddsView brute du serveur (nil = chargement) ; options : Options
 --   ChestOddsView.Update(view, notes?)   -- nouvelle vue du même coffre (sans effet si fermée ou autre coffre)
 --   ChestOddsView.SetBuy(buy)            -- état du bouton d'achat (UI/ChestLaunchRules.BuyView), en direct
+--   ChestOddsView.ServerOff()           -- 2026-12-10 : refus « Unavailable » du serveur (« Les coffres arrivent bientôt. »)
 --   ChestOddsView.Close(silent?) / IsOpen() / Kind(): string?  -- silent : sans rappeler onBack (achat réussi)
 -- DEC-123 (achat en € du jeu, docs/ui/COFFRES_ACHAT_UI.md) : bouton « Acheter · 12 345 € » ; solde insuffisant : grisé
 -- + « Il te manque X € » à côté ; en cours : « Achat en cours… » ; restreint : message bienveillant. Triangle ACHÈTE
@@ -102,6 +103,7 @@ local current: ChestOddsRules.View? = nil
 local currentKind: string? = nil
 local broken = false -- vue reçue mais illisible : message d'excuse au lieu de « Chargement »
 local timedOut = false -- QA m-8 : aucune réponse du serveur à temps (repli Config ou message seul)
+local serverOff = false -- 2026-12-10 : refus « Unavailable » de ChestOddsRequest (coffres éteints) : « arrivent bientôt »
 local openToken = 0 -- chaque ouverture annule le délai d'attente de la précédente
 local silentClose = false -- Close(true) : fermeture sans onBack (achat réussi : l'ouverture du coffre prend la main)
 local rowsData: { ChestOddsRules.Row } = {}
@@ -375,7 +377,11 @@ local function layout()
 	list.Size = UDim2.new(1, 0, 1, -(top + bottom))
 	status.Position = UDim2.fromOffset(0, top + 20)
 	if view == nil then
-		status.Text = if broken then S.Unavailable elseif timedOut then S.Timeout else S.Loading
+		status.Text = if serverOff
+			then S.Off
+			elseif broken then S.Unavailable
+			elseif timedOut then S.Timeout
+			else S.Loading
 		status.Visible = true
 	else
 		status.Visible = false
@@ -672,6 +678,7 @@ function ChestOddsView.Open(view: any?, opts: Options?)
 	end
 	currentKind = if fresh and fresh.kind ~= "" then fresh.kind else options.kind
 	timedOut = false
+	serverOff = false
 	openToken += 1
 	local token = openToken
 	window.title.Text = texts().Title
@@ -685,7 +692,7 @@ function ChestOddsView.Open(view: any?, opts: Options?)
 	-- QA m-8 : jamais bloqué sur « Chargement des chances… » (coffres éteints, Remote perdue, serveur lent).
 	if current == nil and not broken then
 		task.delay(ChestOddsRules.LoadTimeout, function()
-			if token ~= openToken or not window.isOpen() or current ~= nil then
+			if token ~= openToken or not window.isOpen() or current ~= nil or serverOff then
 				return
 			end
 			timedOut = true
@@ -732,12 +739,24 @@ function ChestOddsView.Update(view: any, notes: { string }?)
 	current = fresh
 	broken = false
 	timedOut = false -- la vraie vue arrive après le repli : elle le remplace
+	serverOff = false
 	currentKind = if fresh.kind ~= "" then fresh.kind else expected
 	if notes then
 		options.notes = notes
 	end
 	layout()
 	fillRows(keep)
+end
+
+-- Refus « Unavailable » de ChestOddsRequest (coffres éteints côté serveur, 2026-12-10) : « Les coffres arrivent
+-- bientôt. » au lieu d'attendre le délai. Sans effet si la fenêtre est fermée ou montre déjà des chances (ou le repli).
+function ChestOddsView.ServerOff()
+	if not built or not window.isOpen() or current ~= nil then
+		return
+	end
+	serverOff = true
+	layout()
+	fillRows(nil)
 end
 
 -- `silent` : sans rappeler onBack (achat réussi : l'ouverture du coffre remplace la fenêtre).

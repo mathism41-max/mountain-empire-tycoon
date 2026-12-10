@@ -27,11 +27,19 @@ export type Preset = {
 	Brightness: number,
 }
 
+-- Mise au point PAR IMAGE (Play du Studio Director, 2026-12-10 : tout l'écran flou sur les plans larges de
+-- l'ouverture, la mise au point fixe à 28 ± 22 studs floutait tout ce qui était plus loin) : client/Cinematic/
+-- SequencePlayer met au point sur le point regardé par la caméra (ImageGradeRules.CinematicFocus) ; sujet net, flou
+-- LÉGER derrière lui seulement ; aucun flou sur un plan large (point regardé au-delà de WideFrom studs).
 export type DepthOfField = {
-	FarIntensity: number,
-	NearIntensity: number,
-	FocusDistance: number, -- studs
-	InFocusRadius: number, -- studs
+	FarIntensity: number, -- flou de l'arrière-plan (plan serré)
+	NearIntensity: number, -- flou du premier plan (plan serré)
+	FocusDistance: number, -- studs : valeur posée avant la 1re image d'une cinématique
+	InFocusRadius: number, -- studs : idem
+	RadiusShare: number, -- zone nette = distance du sujet × RadiusShare (au moins MinRadius)
+	MinRadius: number, -- studs
+	WideFrom: number, -- studs : sujet au-delà -> plan large, aucun flou
+	WideFade: number, -- studs : le flou s'efface sur cette distance avant WideFrom (pas de saut pendant un mouvement)
 }
 
 export type ImageGradeConfig = {
@@ -115,10 +123,14 @@ local ImageGrade: ImageGradeConfig = {
 	Default = 1,
 	AttributeName = "MET_ImageGrade",
 	DepthOfField = {
-		FarIntensity = 0.35,
-		NearIntensity = 0.2,
+		FarIntensity = 0.12, -- était 0,35 (tout l'arrière-plan noyé)
+		NearIntensity = 0.06, -- était 0,2
 		FocusDistance = 28,
 		InFocusRadius = 22,
+		RadiusShare = 0.6,
+		MinRadius = 12,
+		WideFrom = 70,
+		WideFade = 25,
 	},
 }
 
@@ -130,6 +142,11 @@ for _, preset in ImageGrade.Presets do
 	table.freeze(preset)
 end
 table.freeze(ImageGrade.Presets)
+do
+	local dof = ImageGrade.DepthOfField
+	assert(dof.RadiusShare > 0 and dof.MinRadius > 0, "[Config.ImageGrade] zone nette positive")
+	assert(dof.WideFade > 0 and dof.WideFade < dof.WideFrom, "[Config.ImageGrade] WideFade < WideFrom")
+end
 table.freeze(ImageGrade.DepthOfField)
 table.freeze(ImageGrade)
 

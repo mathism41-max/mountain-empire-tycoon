@@ -21,6 +21,7 @@
 --   StartKitRules.NearestIndex(points, target): number?      -- point le plus proche (bâche : panneau près de la plaque)
 --   StartKitRules.GlanceTimeline(reduced): Glance            -- coup d'œil caméra sur la bâche (≈ 2,5 s)
 --   StartKitRules.PivotNeedsFix(pivot, center, size): boolean -- pivot d'un modèle loin de ses pièces (WorldPivot non posé)
+--   StartKitRules.ArrivalSpawnPoint(plate, spawn, distance): Vector2? -- apparition du 1er lancement près de la plaque
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 
@@ -277,6 +278,27 @@ function StartKitRules.PivotNeedsFix(pivot: Vector3, center: Vector3, size: Vect
 	local offset = pivot - center
 	local half = size * 0.75 + Vector3.new(0.5, 0.5, 0.5)
 	return math.abs(offset.X) > half.X or math.abs(offset.Y) > half.Y or math.abs(offset.Z) > half.Z
+end
+
+-- Apparition du premier lancement (Play du 2026-12-10 : 232 studs jusqu'à la 1re plaque). Point du plan local
+-- (studs) à `distance` studs de `plate`, du côté de `spawn` (le joueur vient de là, la caméra posée derrière lui voit
+-- la plaque) ; jamais au-delà du Spawn lui-même. nil si une entrée n'est pas finie ou si `distance` <= 0.
+function StartKitRules.ArrivalSpawnPoint(plate: Vector2, spawn: Vector2, distance: number): Vector2?
+	local values = { plate.X, plate.Y, spawn.X, spawn.Y, distance }
+	for _, value in values do
+		if value ~= value or value == math.huge or value == -math.huge then
+			return nil
+		end
+	end
+	if distance <= 0 then
+		return nil
+	end
+	local away = spawn - plate
+	local length = away.Magnitude
+	if length < 1e-3 then
+		return plate + Vector2.new(0, -distance) -- Spawn sur la plaque (gabarit cassé) : côté -Z, vers le village
+	end
+	return plate + away.Unit * math.min(distance, length)
 end
 
 return table.freeze(StartKitRules)

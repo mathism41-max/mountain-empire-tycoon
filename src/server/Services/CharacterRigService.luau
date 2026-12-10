@@ -7,6 +7,8 @@
 --   sans collision, sans requête, sans contact, sans ombre ; Humanoid gardé dans le GABARIT seulement (le client le
 --   remplace par un AnimationController + Animator, conseil de la doc Roblox pour des PNJ déplacés par le code).
 -- - Le dossier existe dès Init (vide) ; attribut Count = gabarits prêts, posé à la fin (le client attend Count > 0).
+-- - Personnages nommés des cinématiques (Config/CharacterRigs.Named, 2026-12-10) : gabarits Named_<clé> dans le même
+--   dossier, construits avant la foule (l'ouverture les demande tôt), jamais comptés dans Count.
 -- Aucune Remote, aucun effet de jeu.
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -122,7 +124,7 @@ local function clean(model: Model, faceTexture: string)
 end
 
 -- Contrôle a posteriori : un article qui ne s'est pas chargé est simplement absent du gabarit (journal en Studio).
-local function checkOutfit(model: Model, look: CharacterRigs.Appearance, index: number)
+local function checkOutfit(model: Model, look: CharacterRigs.Appearance, index: number | string)
 	if look.shirtId ~= 0 and model:FindFirstChildOfClass("Shirt") == nil then
 		studioWarn(`[CharacterRig] apparence {index} : Shirt {look.shirtId} absent`)
 	end
@@ -174,33 +176,52 @@ local function auditOutfits()
 	end
 end
 
+-- Un gabarit (2 essais, puis replis DEC-117 : sans les accessoires, puis sans aucune tenue), nettoyé ; nil si Roblox
+-- n'a rien rendu.
+local function buildOne(look: CharacterRigs.Appearance, label: number | string): Model?
+	local model: Model? = nil
+	for _ = 1, 2 do
+		model = create(description(look, true, true))
+		if model then
+			break
+		end
+		task.wait(1)
+	end
+	if model == nil then
+		studioWarn(`[CharacterRig] apparence {label} : tenue complète impossible, essai sans accessoire`)
+		model = create(description(look, true, false))
+	end
+	if model == nil then
+		studioWarn(`[CharacterRig] apparence {label} : essai sans tenue`)
+		model = create(description(look, false, false))
+	end
+	if model then
+		checkOutfit(model, look, label)
+		clean(model, CharacterRigs.FaceTexture)
+	end
+	return model
+end
+
 local function build()
 	local target = folder
 	if target == nil then
 		return
 	end
+	-- Personnages nommés des cinématiques (Named_<clé>) EN PREMIER : l'ouverture du 1er lancement
+	-- les demande quelques secondes après l'arrivée. Jamais tirés pour un visiteur (Count ne les compte pas).
+	for key, look in CharacterRigs.Named do
+		local model = buildOne(look, key)
+		if model then
+			model.Name = `Named_{key}`
+			model.Parent = target
+		else
+			warn(`[CharacterRig] gabarit nommé {key} impossible : la cinématique garde son remplaçant`)
+		end
+	end
 	local count = 0
 	for index, look in CharacterRigs.Appearances do
-		local model: Model? = nil
-		for _ = 1, 2 do
-			model = create(description(look, true, true))
-			if model then
-				break
-			end
-			task.wait(1)
-		end
-		-- Repli DEC-117 : sans les accessoires, puis sans aucune tenue (corps coloré), plutôt qu'aucun gabarit.
-		if model == nil then
-			studioWarn(`[CharacterRig] apparence {index} : tenue complète impossible, essai sans accessoire`)
-			model = create(description(look, true, false))
-		end
-		if model == nil then
-			studioWarn(`[CharacterRig] apparence {index} : essai sans tenue`)
-			model = create(description(look, false, false))
-		end
+		local model = buildOne(look, index)
 		if model then
-			checkOutfit(model, look, index)
-			clean(model, CharacterRigs.FaceTexture)
 			-- Noms SANS trou (R15_1..R15_<Count>) même si une apparence a échoué : le client tire 1..Count.
 			count += 1
 			model.Name = `R15_{count}`

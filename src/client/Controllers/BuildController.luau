@@ -2666,12 +2666,56 @@ end
 
 -- Gel par raison (phase 3) : "Menu" (écran Paramètres), "Cinematic" (CinematicController). Les raisons se cumulent :
 -- la construction, la caméra et le personnage ne sont rendus qu'à la levée de la dernière.
+-- Journal des gels (Studio seulement ; Play du 2026-12-10, « joueur gelé ~20 s entre deux plaques ») : un gel qui dure
+-- plus de FREEZE_LOG_SECONDS s écrit « [Gel] … » (raison, autres raisons actives), puis sa durée à la levée. Règle du
+-- créateur : jamais plus de 3 s gelé sans action possible ni « Passer » (les fenêtres et menus en ont : à lire avec).
+local FREEZE_LOG_SECONDS = 3
+local IS_STUDIO = RunService:IsStudio()
+local pauseSince: { [string]: number } = {}
+
+local function otherReasons(reason: string): string
+	local list: { string } = {}
+	for name in st.pauseReasons do
+		if name ~= reason then
+			table.insert(list, name)
+		end
+	end
+	table.sort(list)
+	return if #list > 0 then table.concat(list, ", ") else "aucune"
+end
+
+local function logPause(reason: string, paused: boolean)
+	if not IS_STUDIO then
+		return
+	end
+	if paused then
+		if pauseSince[reason] ~= nil then
+			return
+		end
+		local stamp = os.clock()
+		pauseSince[reason] = stamp
+		task.delay(FREEZE_LOG_SECONDS, function()
+			if pauseSince[reason] == stamp then
+				local others = otherReasons(reason)
+				warn(`[Gel] « {reason} » dure depuis {FREEZE_LOG_SECONDS} s (autres raisons : {others})`)
+			end
+		end)
+	else
+		local since = pauseSince[reason]
+		pauseSince[reason] = nil
+		if since and os.clock() - since > FREEZE_LOG_SECONDS then
+			print(`[Gel] « {reason} » levé après {string.format("%.1f", os.clock() - since)} s`)
+		end
+	end
+end
+
 function BuildController.SetPaused(reason: string, paused: boolean)
 	if paused then
 		st.pauseReasons[reason] = true
 	else
 		st.pauseReasons[reason] = nil
 	end
+	logPause(reason, paused)
 	applyPause(next(st.pauseReasons) ~= nil)
 end
 

@@ -75,6 +75,7 @@ local EXPECTED_SPECS = {
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",
+	"NewsPage.spec", -- 2026-12-10 : page « Nouveautés » (nouveau, bientôt, secrets ; décision du créateur), invite « Il te manque »
 	"Notices.spec",
 	"PadP5.spec",
 	"PadPlaces.spec",
