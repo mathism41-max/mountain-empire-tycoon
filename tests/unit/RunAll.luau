@@ -46,6 +46,7 @@ local EXPECTED_SPECS = {
 	"Customize.spec",
 	"DayCycle.spec",
 	"DebutModels.spec", -- 2026-12-10 : modèles du début branchés (gares du téléski palier 1, guichet niveau 1, panneau v1)
+	"OneCue.spec", -- 2026-12-10 : une seule consigne à la fois (Marcel, bandeau, messages)
 	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
 	"DayLighting.spec",
 	"DistantView.spec",
