@@ -19,6 +19,8 @@
 --   CinematicRules.Choose(kind, firstTime, setting): (planId?, short)   -- setting = Settings.Enums.Cinematics ;
 --     planId peut désigner une séquence v2 de Config/CinematicShots (« Opening », « OpeningShort », « Notebook »,
 --     « NotebookShort »)
+--   CinematicRules.ChooseArrival(firstTime, setting, openingEnabled): (planId?, short)  -- arrivée au chargement :
+--     nil au premier lancement si l'ouverture est retirée (Config/Cinematics.OpeningEnabled, 2026-12-10)
 --   CinematicRules.IsReduced(robloxReducedMotion, settings?): boolean
 --   CinematicRules.Variant(plan, short): { VariantKey }                 -- clés gardées et leur durée effective
 --   CinematicRules.Duration(plan, short): number
@@ -124,6 +126,18 @@ function CinematicRules.Choose(kind: Cinematics.Kind, firstTime: boolean, settin
 		return if short then `{kind}Short` else kind, short
 	end
 	return nil, false
+end
+
+-- Arrivée au chargement (CinematicController.playArrival). Comme Choose("Arrival", …), mais l'ouverture du premier
+-- lancement n'est jouée que si `openingEnabled` (Config/Cinematics.OpeningEnabled ; décision du créateur du
+-- 2026-12-10 : retirée, false). Sinon (nil, short) : même chemin que le réglage « désactivées » (fondu depuis le noir sur
+-- l'avatar, accusé « déjà vu » Arrival avec la fin "Off"). Retours : inchangés (ArrivalReturn ou nil si désactivées).
+function CinematicRules.ChooseArrival(firstTime: boolean, setting: number, openingEnabled: boolean): (string?, boolean)
+	local planId, short = CinematicRules.Choose("Arrival", firstTime, setting)
+	if firstTime and openingEnabled ~= true then
+		return nil, short
+	end
+	return planId, short
 end
 
 -- Mouvements réduits : réglage d'accessibilité de Roblox, ou « réduire les secousses » du joueur (écran Paramètres).

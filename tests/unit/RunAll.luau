@@ -72,6 +72,7 @@ local EXPECTED_SPECS = {
 	"Leaderboard.spec", -- 2026-12-10 : lot G6, classements mondiaux (Utilities/LeaderboardRules)
 	"LightingQa.spec",
 	"LiveContracts.spec",
+	"LoadingVeil.spec", -- 2026-12-10 : voile de chargement plein écran du démarrage (ReplicatedFirst, quand le lever)
 	"Look.spec",
 	"ModuleNames.spec", -- 2026-12-09 : aucun module nommé comme un membre d'Instance (Config/Capabilities -> ItemCapabilities)
 	"Motion.spec",
@@ -79,6 +80,7 @@ local EXPECTED_SPECS = {
 	"Movement.spec",
 	"NewsPage.spec", -- 2026-12-10 : page « Nouveautés » (nouveau, bientôt, secrets ; décision du créateur), invite « Il te manque »
 	"Notices.spec",
+	"OpeningOff.spec", -- 2026-12-10 : ouverture du premier lancement retirée (Cinematics.OpeningEnabled, ChooseArrival)
 	"PadP5.spec",
 	"PadPlaces.spec",
 	"PlayFixes1208.spec",
