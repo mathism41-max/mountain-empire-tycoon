@@ -1,0 +1,76 @@
+{
+ "name": "MET_Collection_AuroraSpire",
+ "triangles": 1102,
+ "parts": {
+  "MET_Collection_AuroraSpire_Aurora": 292,
+  "MET_Collection_AuroraSpire_Crystal": 294,
+  "MET_Collection_AuroraSpire_Gold": 416,
+  "MET_Collection_AuroraSpire_Snow": 40,
+  "MET_Collection_AuroraSpire_Stone": 60
+ },
+ "size_studio": [
+  11.58,
+  23.25,
+  12.6
+ ],
+ "markers": {
+  "Glint": [
+   0.061,
+   23.05,
+   0.0
+  ],
+  "Chime": [
+   0.061,
+   12.35,
+   0.0
+  ],
+  "Dust_1": [
+   0.061,
+   3.85,
+   0.0
+  ],
+  "Dust_2": [
+   0.061,
+   17.85,
+   0.0
+  ],
+  "AuroraCenter": [
+   0.061,
+   12.85,
+   0.0
+  ],
+  "Arrival_1": [
+   3.961,
+   0.75,
+   -6.755
+  ],
+  "Arrival_2": [
+   0.061,
+   0.75,
+   -7.8
+  ],
+  "Arrival_3": [
+   -3.839,
+   0.75,
+   -6.755
+  ],
+  "Arrival_4": [
+   0.061,
+   0.75,
+   7.8
+  ]
+ },
+ "colliders": [
+  "Tier1_0",
+  "Tier1_1",
+  "Tier1_2",
+  "Tier2_0",
+  "Tier2_1",
+  "Tier2_2",
+  "Tier3_0",
+  "Tier3_1",
+  "Tier3_2",
+  "Spire"
+ ],
+ "date": "2026-12-10"
+}

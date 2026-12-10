@@ -1,0 +1,40 @@
+{
+ "name": "MET_Collection_GearParaglider",
+ "triangles": 796,
+ "parts": {
+  "MET_Collection_GearParaglider_Ember": 168,
+  "MET_Collection_GearParaglider_EmberRed": 176,
+  "MET_Collection_GearParaglider_FabricCream": 160,
+  "MET_Collection_GearParaglider_LeatherDark": 196,
+  "MET_Collection_GearParaglider_Rope": 96
+ },
+ "size_studio": [
+  13.59,
+  12.07,
+  4.27
+ ],
+ "markers": {
+  "BodyBackAttachment": [
+   0.0,
+   1.29,
+   0.257
+  ],
+  "WingCenter": [
+   0.0,
+   11.49,
+   -0.443
+  ],
+  "Ember_L": [
+   -6.651,
+   9.131,
+   -1.123
+  ],
+  "Ember_R": [
+   6.651,
+   9.131,
+   -1.123
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
