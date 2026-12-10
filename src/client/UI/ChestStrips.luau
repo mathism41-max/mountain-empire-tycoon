@@ -1,5 +1,5 @@
 --!strict
--- ChestStrips : ouverture multiple de 2 à 10 coffres (DEC-097 point 23.2) : une bande d'objets par coffre, toutes en même temps, les unes sous les autres ; chaque bande ralentit et s'arrête sur l'objet gagné avec un léger décalage ; « Passer » va au résumé ; le résumé montre tous les gains, le meilleur en dernier et en grand, avec ses boutons de carte. Propriétaire : ui-ux.
+-- ChestStrips : ouverture de 1 à 10 coffres (DEC-097 point 23.2 ; un seul coffre aussi depuis le 2026-12-10, DEC-129 §4 : une seule bande, centrée et agrandie, puis la révélation UI/RarityReveal par onSingle) : une bande d'objets par coffre, toutes en même temps, les unes sous les autres ; chaque bande ralentit et s'arrête sur l'objet gagné avec un léger décalage ; « Passer » va au résumé ; le résumé montre tous les gains, le meilleur en dernier et en grand, avec ses boutons de carte. Propriétaire : ui-ux.
 -- Spécification : docs/ui/OUVERTURE_COFFRE.md §4. Règles pures : UI/ChestOpeningRules (testées).
 -- Style « Carnet d'Émile » (DEC-076) : bandes de papier crème dans un cuir surpiqué, repère de laiton, cartes à
 -- l'encre. Design propre au jeu : aucun visuel, aucun son, aucune mise en page reprise d'un autre jeu.
@@ -17,6 +17,9 @@
 --   visuels, Confort, Cinématiques courtes et Ouverture rapide (plus court) ; sons et vibrations par UI/Feedback.
 -- - DEC-097 point 28 : « Ouvrir encore » sur le résumé (coffres déjà en réserve, jamais un achat) ; battement de cœur
 --   (deux coups) à l'ARRÊT de la bande du meilleur gain s'il est Épique ou mieux, coupé par le réglage Vibrations.
+-- - 2026-12-10 : titre fourni par l'appelant (coffre de glace) et ligne de garantie sous les bandes (batch.note) ;
+--   un seul coffre avec callbacks.onSingle : à l'arrêt (ou « Passer »), les bandes se ferment SANS onClosed et
+--   onSingle prend le relais (la révélation appelle ensuite onClosed de l'appelant).
 --
 -- API :
 --   ChestStrips.Init(deps)
@@ -76,6 +79,8 @@ export type Batch = {
 	kind: string?, -- Types/Chest.ChestKind
 	odds: { [string]: number }?, -- chances du coffre (Config/EconomyShop.Chests) : remplissage des bandes
 	results: { Result },
+	title: string?, -- titre au-dessus des bandes (coffre de glace) ; sinon « Ouverture de… »
+	note: string?, -- ligne de garantie, sous les bandes (neutre)
 }
 
 export type Callbacks = {
@@ -87,6 +92,9 @@ export type Callbacks = {
 	-- à l'affichage du résumé (réserve APRÈS cette ouverture) ; 0 ou absent : pas de bouton. Jamais un achat.
 	againCount: (() -> number)?,
 	onAgain: ((count: number) -> ())?,
+	-- 2026-12-10 : un seul coffre : appelé à l'arrêt de la bande (ou « Passer ») à la place du résumé ; les bandes
+	-- sont déjà fermées et onClosed n'est PAS appelé (l'appelant enchaîne la révélation).
+	onSingle: (() -> ())?,
 }
 
 export type Deps = {
@@ -122,6 +130,8 @@ local TITLE_H, FOOTER_H, TAG_W = 56, 64, 170
 local SKIP_GUARD = 0.35 -- s : l'appui qui a ouvert ne passe rien
 local PRIMARY_GUARD = 0.4
 local TICK_STEP = 1 / 30 -- s : 30 tics par seconde au plus, toutes bandes confondues
+local NOTE_H = 34 -- ligne de garantie sous les bandes
+local SINGLE_ZOOM = 1.4 -- une seule bande : agrandie (bornée par la zone sûre)
 local GRID_CELL = Vector2.new(140, 150)
 local BEST_SIZE = Vector2.new(330, 420)
 
@@ -137,6 +147,7 @@ local veil: Frame
 local stripsPanel: Frame
 local stripsFit: UIScale
 local title: TextLabel
+local noteLabel: TextLabel
 local column: Frame
 local skipButton: TextButton
 local strips: { Strip } = {}
@@ -161,7 +172,8 @@ local againN = 0 -- coffres que « Ouvrir encore » ouvrirait (0 : bouton caché
 local heartIndex: number? = nil -- bande qui bat comme un cœur à son arrêt (DEC-097 point 28.3)
 
 local pool: { [string]: { string } } = {}
-local current: { batch: Batch, callbacks: Callbacks, options: ChestOpeningRules.Options }? = nil
+type Current = { batch: Batch, callbacks: Callbacks, options: ChestOpeningRules.Options }
+local current: Current? = nil
 local layoutNow: ChestOpeningRules.StripLayout? = nil
 local timing: ChestOpeningRules.StripTiming? = nil
 local startClock = 0
@@ -539,6 +551,17 @@ local function build(playerGui: Instance)
 		Position = UDim2.fromOffset(0, TITLE_H),
 		BackgroundTransparency = 1,
 	}, stripsPanel) :: Frame
+	noteLabel = Components.label(stripsPanel, {
+		Name = "Note",
+		Size = UDim2.new(1, 0, 0, NOTE_H - 6),
+		FontFace = F.Body,
+		TextColor3 = K.Stitch,
+		TextStrokeColor3 = K.LeatherDark,
+		TextStrokeTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 4,
+	}, 22)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -571,7 +594,7 @@ local function refSize(): Vector2
 	return Vector2.new(size.X / scale, size.Y / scale)
 end
 
-local function placeStrips(count: number)
+local function placeStrips(count: number, withNote: boolean)
 	local ref = refSize()
 	local availH = ref.Y - 2 * SZ.SafeY - TITLE_H - FOOTER_H
 	local availW = math.min(ref.X - 2 * SZ.SafeX, 1100) - TAG_W - 28
@@ -580,7 +603,9 @@ local function placeStrips(count: number)
 	local bandW = l.viewW + 16
 	local stripW = bandW + 12 + TAG_W
 	column.Size = UDim2.fromOffset(stripW, l.total)
-	stripsPanel.Size = UDim2.fromOffset(stripW, TITLE_H + l.total)
+	local noteH = if withNote then NOTE_H else 0
+	noteLabel.Position = UDim2.fromOffset(0, TITLE_H + l.total + 8)
+	stripsPanel.Size = UDim2.fromOffset(stripW, TITLE_H + l.total + noteH)
 	local half = (l.slots - 1) / 2
 	for index, strip in strips do
 		strip.frame.Visible = index <= count
@@ -600,10 +625,12 @@ local function placeStrips(count: number)
 			slot.shown = -1
 		end
 	end
-	-- Rétrécit le tout s'il le faut (fenêtre basse, Taille de l'interface 120 %) : jamais de coupure.
-	local needH = TITLE_H + l.total
+	-- Rétrécit le tout s'il le faut (fenêtre basse, Taille de l'interface 120 %) : jamais de coupure. Une seule bande :
+	-- agrandie (SINGLE_ZOOM) tant qu'elle tient dans la zone sûre.
+	local needH = TITLE_H + l.total + noteH
+	local top = if count <= 1 then SINGLE_ZOOM else 1
 	stripsFit.Scale =
-		math.clamp(math.min(1, (ref.Y - 2 * SZ.SafeY - FOOTER_H) / needH, (ref.X - 2 * SZ.SafeX) / stripW), 0.4, 1)
+		math.clamp(math.min(top, (ref.Y - 2 * SZ.SafeY - FOOTER_H) / needH, (ref.X - 2 * SZ.SafeX) / stripW), 0.4, top)
 end
 
 local function fitSummary()
@@ -1014,6 +1041,64 @@ end
 
 -- ===== Déroulé =====
 
+-- Ferme les bandes et le résumé, rend la sélection ; renvoie l'ouverture qui était en cours (sans appeler de rappel).
+local function teardown(): Current?
+	local entry = current
+	if entry == nil then
+		return nil
+	end
+	current = nil
+	againN = 0
+	heartIndex = nil
+	timing = nil
+	inSummary = false
+	primaryAction = nil
+	engraveText = nil
+	FrostScreen.Finish()
+	if stepConnection then
+		stepConnection:Disconnect()
+		stepConnection = nil
+	end
+	if inputConnection then
+		inputConnection:Disconnect()
+		inputConnection = nil
+	end
+	veilGui.Enabled = false
+	gui.Enabled = false
+	summary.Visible = false
+	noteLabel.Visible = false
+	for _, strip in strips do
+		resetStrip(strip)
+	end
+	for _, child in grid:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local selected = GuiService.SelectedObject
+	if selected == nil or selected:IsDescendantOf(gui) then
+		GuiService.SelectedObject = if previousSelection and previousSelection.Parent then previousSelection else nil
+	end
+	previousSelection = nil
+	return entry
+end
+
+-- Fin des bandes : un seul coffre avec relais (onSingle) = les bandes se ferment et la révélation prend la suite ;
+-- sinon le résumé.
+local function endStrips()
+	local entry = current
+	if entry == nil or inSummary then
+		return
+	end
+	local onSingle = entry.callbacks.onSingle
+	if onSingle and ChestOpeningRules.AfterStrips(#entry.batch.results) == "Reveal" then
+		teardown()
+		task.spawn(onSingle)
+		return
+	end
+	showSummary()
+end
+
 local function step()
 	local entry = current
 	local t0 = timing
@@ -1064,7 +1149,7 @@ local function step()
 		Feedback.PlayTone("ChestTick", 0.25, 1)
 	end
 	if t >= ChestOpeningRules.SummaryAt(t0, count) then
-		showSummary()
+		endStrips()
 	end
 end
 
@@ -1132,8 +1217,9 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 	local count = math.min(#batch.results, MAX_STRIPS)
 	local results = table.move(batch.results, 1, count, 1, {})
 	local o: ChestOpeningRules.Options = options or {}
+	local note = if typeof(batch.note) == "string" and batch.note ~= "" then batch.note else nil
 	current = {
-		batch = { kind = batch.kind, odds = batch.odds, results = results },
+		batch = { kind = batch.kind, odds = batch.odds, results = results, title = batch.title, note = note },
 		callbacks = callbacks or {},
 		options = o,
 	}
@@ -1146,7 +1232,7 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 	summary.Visible = false
 	veilGui.Enabled = true
 	gui.Enabled = true
-	placeStrips(count)
+	placeStrips(count, note ~= nil)
 	local t = ChestOpeningRules.StripTiming(count, o)
 	timing = t
 	local l = layoutNow :: ChestOpeningRules.StripLayout
@@ -1170,7 +1256,13 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 			place(strip, strip.from + strip.distance)
 		end
 	end
-	title.Text = Strings.Fill(C.StripsTitle, { n = count })
+	local heading = batch.title
+	title.Text = if typeof(heading) == "string" and heading ~= ""
+		then heading
+		elseif count <= 1 then C.StripsTitleOne
+		else Strings.Fill(C.StripsTitle, { n = count })
+	noteLabel.Text = note or ""
+	noteLabel.Visible = note ~= nil
 	stripsPanel.Visible = true
 	local device = RefonteKit.Device(deps.input)
 	skipButton.Text = (C.SkipHint :: any)[device] or C.Skip
@@ -1204,7 +1296,7 @@ function ChestStrips.Skip()
 	for index = 1, #entry.batch.results do
 		stamp(index, true)
 	end
-	showSummary()
+	endStrips()
 end
 
 -- Bouton principal du meilleur gain : Poser maintenant / Équiper / Mettre dans le sac (sac plein : choix de la place).
@@ -1267,42 +1359,10 @@ function ChestStrips.Again()
 end
 
 function ChestStrips.Close()
-	local entry = current
+	local entry = teardown()
 	if entry == nil then
 		return
 	end
-	current = nil
-	againN = 0
-	heartIndex = nil
-	timing = nil
-	inSummary = false
-	primaryAction = nil
-	engraveText = nil
-	FrostScreen.Finish()
-	if stepConnection then
-		stepConnection:Disconnect()
-		stepConnection = nil
-	end
-	if inputConnection then
-		inputConnection:Disconnect()
-		inputConnection = nil
-	end
-	veilGui.Enabled = false
-	gui.Enabled = false
-	summary.Visible = false
-	for _, strip in strips do
-		resetStrip(strip)
-	end
-	for _, child in grid:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local selected = GuiService.SelectedObject
-	if selected == nil or selected:IsDescendantOf(gui) then
-		GuiService.SelectedObject = if previousSelection and previousSelection.Parent then previousSelection else nil
-	end
-	previousSelection = nil
 	local callback = entry.callbacks.onClosed
 	if callback then
 		task.spawn(callback)

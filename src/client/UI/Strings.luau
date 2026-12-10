@@ -4616,6 +4616,7 @@ Strings.Chest = deepFreeze({
 	Batch = "× {n}", -- cartouche de laiton sur le coffre d'un lot
 	-- Bandes (ouverture multiple).
 	StripsTitle = "Ouverture de {n} coffres",
+	StripsTitleOne = "Ouverture du coffre", -- un seul coffre : une bande (2026-12-10)
 	Skip = "Passer",
 	SkipHint = {
 		Gamepad = "◯ Passer",

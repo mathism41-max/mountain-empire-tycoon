@@ -83,7 +83,7 @@ RarityReveal.Play({
 }, { onPlace = function() --[[ intention « poser maintenant » (U10) ]] end, onClosed = function() end })
 ```
 **Carte v2 (2026-12-09)** : boutons Poser maintenant / Équiper / Mettre dans le sac + Plus tard, doublons à étoiles, givré, diamant givré, objet secret : champs et rappels en plus décrits dans `docs/ui/SAC_ET_REVELATION.md` §2 (`category`, `stars`, `starAdded`, `variant`, `serial`, `secret`, `bagFull`, `id` ; `onEquip`, `onBag(slot?)`). Sans ces rappels, la carte reste celle d'avant.
-**Ouverture des coffres (2026-12-09, DEC-097 point 23)** : un coffre s'ouvre désormais dans le monde (`UI/ChestOpening`), qui appelle `RarityReveal.Play` avec `fromChest = true` (la révélation commence à l'éclatement, sans coffre dessiné) et `fast = true` en « Ouverture rapide ». Givré et diamant givré ajoutent l'effet d'écran `UI/FrostScreen` et la gravure du numéro. Voir `docs/ui/OUVERTURE_COFFRE.md`.
+**Ouverture des coffres (2026-12-09, DEC-097 point 23 ; 2026-12-10 : plus de scène dans le monde, un seul coffre passe d'abord par une bande `UI/ChestStrips`, voir OUVERTURE_COFFRE §2)** : un coffre s'ouvre par `UI/ChestOpening`, qui appelle `RarityReveal.Play` avec `fromChest = true` (la révélation commence à l'éclatement, sans coffre dessiné) et `fast = true` en « Ouverture rapide ». Givré et diamant givré ajoutent l'effet d'écran `UI/FrostScreen` et la gravure du numéro. Voir `docs/ui/OUVERTURE_COFFRE.md`.
 Déjà initialisé par `UI/Refonte` ; plusieurs déblocages d'affilée passent en file. `Refonte.IsWindowOpen()` et le blocage du HUD comptent le déblocage comme une fenêtre ; les messages attendent qu'il soit fermé.
 
 ## 7. Cas à vérifier en Play (Studio Director)

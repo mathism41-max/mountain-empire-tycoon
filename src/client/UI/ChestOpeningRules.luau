@@ -14,7 +14,8 @@
 --
 -- API :
 --   ChestOpeningRules.ClampBatch(n): number                  -- 1..10 (entier)
---   ChestOpeningRules.UseStrips(count, fast?): boolean       -- 2 coffres ou plus : bandes
+--   ChestOpeningRules.UseStrips(count, fast?): boolean       -- toujours vrai depuis le 2026-12-10 : 1 à 10 bandes
+--   ChestOpeningRules.AfterStrips(count): "Reveal" | "Summary" -- 1 bande : révélation ; 2 ou plus : résumé
 --   ChestOpeningRules.DrawRarity(odds, roll01): string?      -- rareté selon les chances (dix-millièmes), roll dans [0, 1[
 --   ChestOpeningRules.LidBase(odds?): string                 -- rareté la plus basse du coffre (départ de la lumière)
 --   ChestOpeningRules.LidSteps(final, base, shake, rng, fast?): { LidStep }
@@ -166,9 +167,15 @@ function ChestOpeningRules.ClampBatch(n: any): number
 	return math.clamp(math.floor(n), 1, MAX_BATCH)
 end
 
--- Un seul coffre : la révélation complète (UI/RarityReveal). Deux ou plus : les bandes, puis le résumé.
-function ChestOpeningRules.UseStrips(count: number, _fast: boolean?): boolean
-	return ChestOpeningRules.ClampBatch(count) >= 2
+-- 2026-12-10 (DEC-129 §4 : toute l'ouverture dans l'interface, plus de scène dans le monde) : chaque ouverture passe
+-- par les bandes, même un seul coffre (une seule bande, centrée, agrandie). Après l'arrêt : un coffre = la révélation
+-- (UI/RarityReveal : titre de rareté, teinte, rayon) ; deux ou plus = le résumé des bandes.
+function ChestOpeningRules.UseStrips(_count: number, _fast: boolean?): boolean
+	return true
+end
+
+function ChestOpeningRules.AfterStrips(count: number): string
+	return if ChestOpeningRules.ClampBatch(count) <= 1 then "Reveal" else "Summary"
 end
 
 -- ===== Chances =====

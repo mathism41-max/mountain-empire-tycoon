@@ -10,7 +10,13 @@ Sources : DEC-097 points 17 à 23, `RARITY_REVEAL.md`, `SAC_ET_REVELATION.md`, E
 - **Bandes** : toutes les cartes de remplissage sont tirées selon les **vraies chances** du coffre, sans retouche des voisines. La bande s'arrête **au milieu** de l'objet gagné (± 18 % de sa largeur), jamais au bord d'une carte : aucun « presque gagné ».
 - **Compteur de garantie** : ligne neutre, sans « plus que », sans point d'exclamation, sans clignotement, jamais à côté d'un bouton d'achat.
 
-## 2. Ouverture dans le monde (1 coffre, ou le coffre d'un lot)
+## 2. Ouverture dans le monde (1 coffre, ou le coffre d'un lot) : RETIRÉE le 2026-12-10
+> **Mise à jour du 2026-12-10 (ui-ux, DEC-129 §4 : toute l'ouverture dans l'interface ; version de test du soir).** Plus de coffre qui sort de la neige, plus de caméra, plus de plaque dans le monde. **Toutes** les ouvertures (coffre acheté, coffre en réserve, coffre de glace du cadeau du jour, coffre de bienvenue de Marcel, « Ouvrir encore ») passent par les bandes (§4) :
+> - **1 coffre** : une seule bande, centrée, agrandie (× 1,4, bornée par la zone sûre), titre « Ouverture du coffre » ; défilement, tics, ralentissement, arrêt, cartouche et son de la rareté ; 0,7 s après l'arrêt (ou tout de suite avec « Passer »), la bande se ferme et la **révélation** (`RarityReveal`, `fromChest = true` : titre « MYTHIQUE ! », teinte, rayon `RarityBeam` dès Limité, boutons de carte) prend la suite. Pas de « Ouvrir encore » pour un seul coffre (comme avant).
+> - **2 à 10 coffres** : inchangé (§4 et résumé).
+> - **Titre** : coffre de glace = « Coffre de glace · Épique ou mieux » au-dessus des bandes ; sinon la **ligne de garantie** s'écrit sous les bandes (neutre, §7). Petit grincement du couvercle au départ.
+> - Blocages inchangés (course, cinématique, construction, dameuse, motoneige, fenêtre, en l'air, trop vite). Le tableau ci-dessous et le §3 décrivent l'ancienne scène, gardée pour mémoire ; la refonte complète suit la maquette `docs/ui/maquettes/ouverture-coffre-bande-2026-12-10.md`.
+
 | Temps | Ce qu'on voit | Ce qu'on entend |
 |---|---|---|
 | 0 → 0,45 s | le coffre sort de la neige à 7 studs devant le personnage, face avant vers lui ; la caméra glisse pour cadrer le joueur et le coffre (le personnage ne bouge pas) | toc feutré à l'arrivée ; montée sonore dès Épique |
@@ -82,7 +88,7 @@ Coffre du sommet (Commun à Divine), résultat Mythique : la lumière peut parti
 - Vide : « Aucun coffre en réserve. Les quêtes et le cadeau du jour en donnent. »
 
 ## 8. « Ouverture rapide » (Paramètres > Cinématiques, Oui / **Non**)
-- Pas de coffre dans le monde. 1 coffre : la carte de révélation tout de suite (plan court). 2 à 10 : les bandes en 1,3 s, décalage 0,06 s, puis le résumé.
+- (2026-12-10) 1 coffre : la bande en 1,3 s, puis la révélation en plan court. 2 à 10 : les bandes en 1,3 s, décalage 0,06 s, puis le résumé.
 - Ligne cachée tant que la sauvegarde des réglages n'a pas le champ `chests.fastOpen` (Lead).
 
 ## 9. Confort (comme RARITY_REVEAL §3)
@@ -121,7 +127,7 @@ Observé dans les jeux à coffres et à cartes (Roblox et consoles) : suspense a
 10. **« Ouvrir encore »** : rien à brancher de plus que `ChestPicker.SetHandler` et `ChestPicker.SetData` (réserve à jour avant l'affichage du résumé : le serveur décompte la réserve avant d'envoyer les résultats).
 
 ## 13. Contrôles en Play (Studio Director)
-1. Barre de commande (client) : `local O = require(game.Players.LocalPlayer.PlayerScripts.Client.UI.ChestOpening) ; O.Play({ kind = "Summit", results = { { rarity = "Mythic", name = "Essai" } }, pityCounters = { 3, 18 } })` : coffre devant le personnage, caméra, lumière qui monte, plaque « Mythique ou mieux garanti dans 22 coffres », révélation.
+1. Barre de commande (client) : `local O = require(game.Players.LocalPlayer.PlayerScripts.Client.UI.ChestOpening) ; O.Play({ kind = "Summit", results = { { rarity = "Mythic", name = "Essai" } }, pityCounters = { 3, 18 } })` : (2026-12-10) une seule bande agrandie, titre « Ouverture du coffre », ligne de garantie dessous, arrêt sur une carte Mythique, puis révélation « MYTHIQUE ! » et rayon. Même appel avec `ice = "Epic"` : titre « Coffre de glace · Épique ou mieux », pas de ligne de garantie.
 2. Même appel avec 10 résultats variés (dont `variant = "DiamondFrost", serial = 12` sur un Légendaire) : bandes, arrêts décalés, résumé (meilleur à droite), glace qui éclate, gravure, rayon.
 3. Passer à chaque étape (manette, clavier, tactile). Réduire les mouvements, Effets visuels Désactivés, Taille de l'interface 80 / 100 / 120 %, fenêtre basse et 21:9 : rien de coupé.
 4. Pendant une course (`RaceTrack` non vide) : rien ne s'ouvre, message, ouverture à l'arrivée.

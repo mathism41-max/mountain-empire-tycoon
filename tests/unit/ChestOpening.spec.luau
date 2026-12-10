@@ -49,7 +49,7 @@ local function chestSpec(kind: string): any
 end
 
 return function(test: TestKit.TestFn)
-	test("lot : 1 à 10 coffres, bandes dès 2", function()
+	test("lot : 1 à 10 coffres, toujours des bandes, révélation pour un seul", function()
 		local Rules = clientModule("ChestOpeningRules")
 		if Rules == nil then
 			return
@@ -59,9 +59,13 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.ClampBatch(3.7), 3)
 		Equal(Rules.ClampBatch(25), 10)
 		Equal(Rules.ClampBatch(0 / 0), 1, "NaN")
-		Equal(Rules.UseStrips(1), false)
+		Equal(Rules.UseStrips(1), true, "un seul coffre : une bande aussi (2026-12-10)")
 		Equal(Rules.UseStrips(2), true)
 		Equal(Rules.UseStrips(10), true)
+		Equal(Rules.AfterStrips(1), "Reveal")
+		Equal(Rules.AfterStrips(0), "Reveal", "borné à 1")
+		Equal(Rules.AfterStrips(2), "Summary")
+		Equal(Rules.AfterStrips(10), "Summary")
 	end)
 
 	test("chances : tirage aux bornes des dix-millièmes", function()
@@ -180,7 +184,7 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		for count = 2, 10 do
+		for count = 1, 10 do
 			for _, options in { {}, { fast = true }, { short = true } } do
 				local timing = Rules.StripTiming(count, options)
 				True(timing.scroll, "défilement")
