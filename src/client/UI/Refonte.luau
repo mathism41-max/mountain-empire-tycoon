@@ -68,6 +68,11 @@
 --   .SetBusy("Dialogue") (M4) ; en motoneige (SnowmobileController.IsRiding) : « bloqué », sac caché et touches du sac
 --   inactives (m11), pas de lancer ; UI/SnowmobileUi (invite « Monter derrière », m6 ; écran de conduite) ;
 --   « Ouvrir encore » du résumé des coffres -> UI/ChestPicker.Request.
+-- - Soirée de test (2026-12-10, décision du créateur, docs/ui/HUD.md §10) : le menu des coffres (UI/ChestPicker) n'avait
+--   aucun point d'entrée. Le médaillon « Cadeaux » devient « Boutique » (même touche : croix droite / R ->
+--   Refonte.ToggleRewards) : onglets Cadeau du jour (UI/DailyGift) · Coffres (UI/ChestPicker), UI/ShopTabs, L1 / R1.
+--   L'onglet Coffres n'existe que si le serveur a envoyé ChestState (coffres allumés). Pastille de la Boutique = cadeau
+--   prêt + coffres en réserve ; un coffre qui entre en réserve (Marcel, quête) : pop et message « comment l'ouvrir ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -133,6 +138,8 @@ local PAD_FIRST_STUDS = 6 -- invite du sommet présente : le bouton au sol ne pa
 local SPRINT_TIP_WALK = 8 -- s de marche continue à la vitesse de base
 local SPRINT_TIP_MAX = 2
 local SPRINT_TIP_GAP = 120 -- s entre deux astuces
+local NEW_CHEST_NOTICE_DELAY = 6 -- s : « nouveau coffre, comment l'ouvrir » après la réplique de Marcel
+local NEW_CHEST_NOTICE_GAP = 90 -- s entre deux de ces messages (coffres de quêtes à la suite)
 -- File des messages (UI/Notices) : informations de fréquentation, abandonnées après 6 s d'attente (périmées).
 local INFO = Notices.Priority.Info
 local INFO_WAIT = 6
@@ -1063,6 +1070,39 @@ function Refonte.Init(dependencies: Deps)
 			RefonteHud.Toast(text)
 		end,
 	})
+	-- 2026-12-10 : onglet « Cadeau du jour » de la Boutique depuis le menu des coffres (UI/ShopTabs).
+	ChestPicker.SetShopBack(function()
+		RefonteHud.PulseGift(false)
+		DailyGift.Open()
+	end)
+	-- Pastille de la Boutique : suit l'état du serveur (ChestState -> ChestPicker.SetData).
+	local lastStock: number? = nil
+	local lastNoticeAt = -math.huge
+	local function syncChests()
+		local on = ChestPicker.IsOn()
+		local stock = ChestPicker.TotalStock()
+		local arrived = on and lastStock ~= nil and stock > (lastStock :: number)
+		lastStock = if on then stock else nil
+		RefonteHud.SetChests(on, stock, arrived)
+		if arrived and os.clock() - lastNoticeAt > NEW_CHEST_NOTICE_GAP then
+			lastNoticeAt = os.clock()
+			-- Après la réplique de Marcel (qui part juste après l'écriture du coffre) : comment l'ouvrir.
+			task.delay(NEW_CHEST_NOTICE_DELAY, function()
+				local texts = Strings.Chest.NewInStock :: any
+				local text = texts[RefonteKit.Device(deps.input)] or texts.KeyboardMouse
+				Notices.Toast(text, {
+					key = "ChestNewInStock",
+					priority = Notices.Priority.Progress,
+					kind = "Progress",
+					title = Strings.Chest.NewInStockTitle,
+					icon = "Chest",
+					maxWait = 60,
+				})
+			end)
+		end
+	end
+	ChestPicker.OnChanged(syncChests)
+	syncChests()
 	-- DEC-097 points 14 à 18 (docs/ui/SAC_ET_REVELATION.md) : sac, bouton tactile « Lancer », annonces du serveur.
 	-- Éteints : le sac attend l'attribut BagOn et GadgetBag.SetSlots, le bouton attend SnowballsOn, l'annonce attend
 	-- ServerBanner.Show (Remote du Lead).
@@ -1256,12 +1296,15 @@ function Refonte.GetInteractTarget(): string?
 	return target
 end
 
--- Croix droite / R : cadeau du jour et boosts.
+-- Croix droite / R : Boutique (onglets Cadeau du jour, avec les boosts, et Coffres ; 2026-12-10). La même touche
+-- ferme l'un ou l'autre onglet (clavier ; la manette navigue dans la fenêtre avec la croix, Rond ferme).
 function Refonte.ToggleRewards()
 	if playing then
 		return
 	end
-	if DailyGift.IsOpen() then
+	if ChestPicker.IsOpen() then
+		ChestPicker.Close()
+	elseif DailyGift.IsOpen() then
 		DailyGift.Close()
 	else
 		StationMenu.Close()

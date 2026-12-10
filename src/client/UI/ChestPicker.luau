@@ -29,6 +29,14 @@
 -- DEC-123 (achat en € du jeu, ouvert le 26/12 ; docs/ui/COFFRES_ACHAT_UI.md ; règles UI/ChestLaunchRules) :
 --   ChestPicker.SetBuyHandler(fn)    -- fn(kind) : envoie l'intention ChestBuy(kind) (Lead) ; rien n'est calculé ici
 --   ChestPicker.OnBuyResult(result)  -- réponse du serveur : ActionResult { action = "ChestBuy", ok, error? }
+-- Accès du joueur (2026-12-10, soirée de test : aucun point d'entrée n'ouvrait ce menu ; décision du créateur,
+-- docs/ui/HUD.md §10) : ce menu est l'onglet « Coffres » de la Boutique (médaillon « Boutique », croix droite / R,
+-- puis L1 / R1 ou l'intercalaire ; UI/ShopTabs, à la place de l'enseigne). L1 / R1 ou « Cadeau du jour » : retour au
+-- cadeau du jour (rappel SetShopBack, posé par UI/Refonte).
+--   ChestPicker.IsOn(): boolean      -- vrai dès que le serveur a envoyé ChestState (coffres allumés pour ce joueur)
+--   ChestPicker.TotalStock(): number -- coffres en réserve, tous genres (pastille de la Boutique)
+--   ChestPicker.OnChanged(fn)        -- fn() après chaque SetData (pastille du HUD, intercalaires du cadeau du jour)
+--   ChestPicker.SetShopBack(fn)      -- fn() ouvre l'onglet « Cadeau du jour » (UI/DailyGift.Open)
 -- - Prix : ChestState.prices[genre] (centimes, calculés par le serveur ; absent = pas en vente pour ce joueur) ; solde :
 --   attribut Cents ; restreint : ChestState.restricted, OddsView.restricted ou refus "RegionRestricted".
 -- - Un coffre en vente apparaît dans la liste même sans réserve : sa ligne dit « Acheter · 12 345 € » (Croix, clic,
@@ -62,6 +70,7 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local ShopTabs = require(script.Parent:WaitForChild("ShopTabs"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local K = CarnetTheme.Colors
@@ -144,6 +153,9 @@ local pendingToken = 0
 local refusedRegion = false -- refus "RegionRestricted" du serveur : plus de bouton d'achat pour la session
 local detailsKind: string? = nil -- coffre montré par « Détails » ouvert depuis ce menu (état d'achat en direct)
 local centsConnection: RBXScriptConnection? = nil
+local changedListeners: { () -> () } = {} -- ChestPicker.OnChanged (HUD : pastille de la Boutique)
+local shopBack: (() -> ())? = nil -- onglet « Cadeau du jour » de la Boutique (ChestPicker.SetShopBack)
+local tabs: ShopTabs.Bar? = nil
 
 -- Dernières ouvertures (DEC-097 point 28.2) : l'historique remplace le menu à l'écran (une fenêtre à la fois) ; Rond
 -- y revient au menu.
@@ -627,6 +639,17 @@ local function buildRow(kind: string, order: number): Row
 	return row
 end
 
+-- Onglet « Cadeau du jour » de la Boutique (UI/ShopTabs) : ce menu se ferme, le cadeau du jour s'ouvre.
+local function toDaily()
+	local back = shopBack
+	if back == nil or not built or not window.isOpen() then
+		return
+	end
+	Feedback.Play("UiConfirm")
+	window.close()
+	back()
+end
+
 local function build(playerGui: Instance)
 	local old = playerGui:FindFirstChild("MET_ChestPicker")
 	if old then
@@ -651,9 +674,21 @@ local function build(playerGui: Instance)
 			end
 		end,
 		onAlt = openHistory, -- Triangle : dernières ouvertures
+		onTab = function()
+			toDaily() -- L1 / R1 : onglet « Cadeau du jour » de la Boutique
+		end,
 	})
 	CarnetKit.DressWindow(window)
 	window.title.Text = C.PickerTitle
+	tabs = ShopTabs.Attach(window, "Chests", {
+		input = deps.input,
+		hasChests = function(): boolean
+			return true
+		end,
+		onSwitch = function()
+			toDaily()
+		end,
+	})
 	local body = window.body :: Frame
 	list = make("Frame", {
 		Name = "List",
@@ -855,6 +890,34 @@ function ChestPicker.SetData(value: any)
 	if built and window.isOpen() then
 		ChestPicker.Open(focused) -- relit les réserves et les compteurs (même coffre choisi)
 	end
+	for _, listener in changedListeners do
+		task.spawn(listener)
+	end
+end
+
+-- Coffres allumés pour ce joueur : le serveur n'envoie ChestState que si Features.Chests (ou la dérogation Studio).
+function ChestPicker.IsOn(): boolean
+	return data ~= nil
+end
+
+-- Coffres en réserve, tous genres connus (Chest.ChestKindList) ; 0 tant que les coffres sont éteints.
+function ChestPicker.TotalStock(): number
+	local total = 0
+	for _, kind in Chest.ChestKindList do
+		total += stockOf(kind)
+	end
+	return total
+end
+
+-- fn() ouvre l'onglet « Cadeau du jour » de la Boutique (UI/Refonte : DailyGift.Open). Sans rappel : L1 / R1 et
+-- l'intercalaire ne font rien.
+function ChestPicker.SetShopBack(fn: (() -> ())?)
+	shopBack = fn
+end
+
+-- fn() après chaque état reçu du serveur (SetData) ; appelée dans sa propre tâche.
+function ChestPicker.OnChanged(fn: () -> ())
+	table.insert(changedListeners, fn)
 end
 
 function ChestPicker.SetHandler(fn: (kind: string, count: number) -> ())
@@ -1030,6 +1093,9 @@ function ChestPicker.Open(kind: string?)
 	historyBadge.set(RefonteKit.Device(deps.input))
 	detailsBadge.set(RefonteKit.Device(deps.input))
 	detailsButton.Visible = #rows > 0
+	if tabs then
+		tabs.refresh()
+	end
 	gui.Enabled = true
 	window.open(if first then first.button else nil)
 	if inputConnection == nil then

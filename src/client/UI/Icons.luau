@@ -43,6 +43,8 @@ local ICONS: { [string]: IconSpec } = {
 	-- HUD
 	-- Play du 2026-12-09 : le cadeau s'affichait comme un « T » (emoji non rendu) : paquet dessiné en cadres.
 	Gift = drawn("Gift"),
+	-- 2026-12-10 (soirée de test) : médaillon « Coffres » du HUD ; coffre de bois dessiné en attendant l'icône de l'Art.
+	Chest = drawn("Chest"),
 	Journal = icon("📖"),
 	Station = carnet(83905236357326, "🌲"),
 	Settings = icon("⚙\u{FE0F}"),
@@ -55,7 +57,9 @@ local ICONS: { [string]: IconSpec } = {
 	-- Image de l'Art MET_Icon_Banknote (importée le 2026-12-09, id 108817597489004) ; repli : billet dessiné
 	-- (makeBanknote), visible tant que l'image n'est pas chargée.
 	MoneyCoin = { image = "rbxassetid://108817597489004", glyph = "", drawn = "Banknote" },
-	Boutique = icon("🛒"),
+	-- 2026-12-10 (créateur) : le médaillon « Cadeaux » devient « Boutique » : échoppe dessinée dans le style du carnet
+	-- (l'emoji 🛒 jurait avec les autres médaillons) en attendant une icône de l'Art.
+	Boutique = drawn("Shop"),
 	Map = drawn("Map"), -- Play du 2026-12-09 : 🗺 peu lisible : carte pliée dessinée en cadres
 	Skier = carnet(74228449134967, "⛷\u{FE0F}"),
 	Star = icon("⭐"),
@@ -384,6 +388,74 @@ local function makeGift(frame: Frame): Frame
 	return box
 end
 
+-- Coffre de bois dessiné (2026-12-10, médaillon « Coffres ») : caisse brune, couvercle bombé plus clair, deux
+-- cerclages et une serrure de laiton, contour d'encre ; distinct du paquet cadeau (rouge à nœud).
+local function makeChest(frame: Frame): Frame
+	local z = frame.ZIndex
+	local box = Instance.new("Frame")
+	box.Name = "Drawn"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(0.86, 0.86)
+	box.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	box.BackgroundTransparency = 1
+	box.ZIndex = z
+	local wood, woodLight, brass = Color3.fromHex("7A4A2A"), Color3.fromHex("9C6638"), Color3.fromHex("C9A04E")
+	local body = piece(box, "Body", wood, UDim2.fromScale(0.08, 0.44), UDim2.fromScale(0.84, 0.48), z)
+	inked(body, 1.5)
+	local lid = piece(box, "Lid", woodLight, UDim2.fromScale(0.08, 0.16), UDim2.fromScale(0.84, 0.3), z)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.35, 0)
+	round.Parent = lid
+	inked(lid, 1.5)
+	for index, x in { 0.2, 0.7 } do
+		piece(box, `Band{index}`, brass, UDim2.fromScale(x, 0.16), UDim2.fromScale(0.1, 0.76), z + 1)
+	end
+	local lock = piece(box, "Lock", brass, UDim2.fromScale(0.41, 0.36), UDim2.fromScale(0.18, 0.2), z + 1)
+	inked(lock, 1)
+	box.Parent = frame
+	return box
+end
+
+-- Échoppe dessinée (2026-12-10, médaillon « Boutique ») : auvent à rayures brique et crème, deux montants et un
+-- comptoir de bois, pièce de laiton posée dessus, contour d'encre (teintes du paquet cadeau et du coffre).
+local function makeShop(frame: Frame): Frame
+	local z = frame.ZIndex
+	local box = Instance.new("Frame")
+	box.Name = "Drawn"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromScale(0.86, 0.86)
+	box.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	box.BackgroundTransparency = 1
+	box.ZIndex = z
+	local red, cream = Color3.fromHex("A8402F"), Color3.fromHex("F1E6CC")
+	local wood, brass = Color3.fromHex("7A4A2A"), Color3.fromHex("C9A04E")
+	for index, x in { 0.2, 0.74 } do
+		piece(box, `Post{index}`, wood, UDim2.fromScale(x, 0.3), UDim2.fromScale(0.06, 0.4), z)
+	end
+	for index = 1, 4 do
+		local stripe = piece(
+			box,
+			`Stripe{index}`,
+			if index % 2 == 1 then red else cream,
+			UDim2.fromScale(0.06 + (index - 1) * 0.22, 0.12),
+			UDim2.fromScale(0.22, 0.22),
+			z + 1
+		)
+		inked(stripe, 1)
+	end
+	local counter = piece(box, "Counter", wood, UDim2.fromScale(0.1, 0.62), UDim2.fromScale(0.8, 0.28), z)
+	inked(counter, 1.5)
+	local coin = piece(box, "Coin", brass, UDim2.fromScale(0.42, 0.46), UDim2.fromScale(0.16, 0.16), z + 1)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = coin
+	inked(coin, 1)
+	box.Parent = frame
+	return box
+end
+
 -- Carte pliée dessinée (Play du 2026-12-09 : 🗺 peu lisible) : 3 volets de papier alternés, sentier vert, repère
 -- rouge cerclé de crème, contour d'encre.
 local function makeMap(frame: Frame): Frame
@@ -431,6 +503,8 @@ local DRAWN: { [string]: (Frame) -> Frame } = {
 	Coin = makeCoin,
 	Banknote = makeBanknote,
 	Gift = makeGift,
+	Chest = makeChest,
+	Shop = makeShop,
 	Map = makeMap,
 }
 
