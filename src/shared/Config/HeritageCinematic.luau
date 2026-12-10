@@ -128,6 +128,39 @@ export type BoltR15Config = {
 	KeyHandRotation: CFrame,
 	KeyJawFromHand: number,
 }
+-- Plan 2 (Play du 2026-12-10 : caméra qui cadrait mal Steve) : caméra CALCULÉE sur le modèle réel (racine et tête de
+-- Steve, boulon), plus de coordonnées en dur. Steve de trois quarts face : la caméra est à `Yaws[i]` degrés de l'avant
+-- de Steve (+ : son côté droit, celui de la clé ; essais dans l'ordre jusqu'au premier point de vue dégagé), à
+-- `Distance` studs (à plat) du point visé, `Rise` studs au-dessus du centre de sa tête. Point visé : de la tête (0) au
+-- boulon (1) selon `Aim`. Angle de vue : le plus petit (entre MinFov et MaxFov) qui garde dans l'image le haut de la tête
+-- (+HeadRoom), les mains sous le boulon (-HandRoom) et le regard (`GazeLead` studs au-delà du boulon dans l'axe
+-- tête -> boulon), dans `SafeHeight` de la hauteur et Framing.SafeShare de la largeur (16/9).
+export type BoltCameraConfig = {
+	Yaws: { number },
+	Distance: number,
+	Rise: number,
+	Aim: number,
+	HeadRoom: number,
+	HandRoom: number,
+	GazeLead: number,
+	SafeHeight: number,
+	MinFov: number,
+	MaxFov: number,
+}
+-- File d'attente du plan 1 (DEC-115 : vrais personnages R15) : les MÊMES personnages que les visiteurs
+-- (Characters/R15Rig, gabarits de Config/CharacterRigs, sans bonnet ni masque), animation `Clip` (repli Idle), sur
+-- leurs skis, tournés vers la gare. Le i-e est à First + (stagger si i pair, 0, -(i - 1) × Step) dans le repère du
+-- kit ; son animation démarre décalée de (i - 1) × Phase s (pas de foule synchronisée). `Count` : jamais plus que les
+-- 4 skieurs d'avant.
+export type QueueConfig = {
+	Count: number,
+	Appearances: { number },
+	Clip: string,
+	First: Vector3,
+	Step: number,
+	Stagger: number,
+	Phase: number,
+}
 -- Calendrier du mode « Anim » : l'acteur joue le geste de `from` à `to` à vitesse naturelle (to - from = longueur de la
 -- fenêtre) ; `pingpong` : aller-retour ; `hold` : pose tenue (temps de l'animation). Avant sa 1re entrée, 1re pose.
 export type Play = {
@@ -198,6 +231,8 @@ export type HeritageCinematicConfig = {
 	Tiers: { [TierName]: Tier },
 	Animations: { [string]: Animation },
 	BoltR15: BoltR15Config,
+	BoltCamera: BoltCameraConfig,
+	Queue: QueueConfig,
 	Plays: { Play },
 	ActorModes: { [string]: ActorMode },
 	Poses: { [string]: PoseDef },
@@ -607,6 +642,27 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		KeyHandOffset = Vector3.new(0, -0.2, 0),
 		KeyHandRotation = CFrame.Angles(0, 0, -math.pi / 2),
 		KeyJawFromHand = 0.35,
+	},
+	BoltCamera = {
+		Yaws = { 40, -40, 28, -28, 55 },
+		Distance = 7.5,
+		Rise = 0.3,
+		Aim = 0.45,
+		HeadRoom = 1.0,
+		HandRoom = 0.5,
+		GazeLead = 1.0,
+		SafeHeight = 0.75,
+		MinFov = 26,
+		MaxFov = 45,
+	},
+	Queue = {
+		Count = 4,
+		Appearances = { 1, 2, 4, 6 },
+		Clip = "Queue",
+		First = Vector3.new(2.5, 0, -8),
+		Step = 3.4,
+		Stagger = 1.4,
+		Phase = 0.9,
 	},
 	-- Mode « Anim » : chaque piste démarre AVANT le fondu de son plan (0,3 s au moins), à vitesse naturelle.
 	Plays = {

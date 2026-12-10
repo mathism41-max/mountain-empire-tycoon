@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Buildings = require(Config:WaitForChild("Buildings"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
+local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyProgression = require(Config:WaitForChild("EconomyProgression"))
 local Heritage = require(Config:WaitForChild("Heritage"))
@@ -47,9 +48,9 @@ type SceneContext = SequencePlayer.SceneContext
 type Scene = SequencePlayer.Scene
 
 local PADATTR = ClientContract.PadAttributes
+local CLOSING = CinematicShots.ClosingLight
 local PREVIEWATTR = ClientContract.PadPreviewAttributes
 local NIGHT_CLOCK = 0.5
-local CLOSING_EXPOSURE = 0.25 -- plan 1 : exposition ajoutée (nuit lisible : on reconnaît Émile et son geste)
 local FOOT_STEP = 3.5 -- comme UI/PadGuide (relais sans saut à la fin)
 local FOOT_MAX = 80 -- la 1re plaque peut être à ~93 m du point d'apparition : les empreintes mènent jusqu'à elle
 local FOOT_CLOSE = 7.5
@@ -498,12 +499,16 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			return
 		end
 		closingLit = on
-		Lighting.ExposureCompensation = savedExposure + (if on then CLOSING_EXPOSURE else 0)
-		-- Nuit plus douce pendant le plan 1 (les plans 2 et 3 gardent la nuit profonde).
-		night.Brightness = if on then 0 else -0.12
-		night.Saturation = if on then -0.4 else -0.7
+		-- Plan 1 (Play du 2026-12-10 : 1re image trop sombre) : exposition et nuit adoucie propres à la cinématique
+		-- (CinematicShots.ClosingLight) ; les plans 2 et 3 gardent la nuit profonde ; tout est rendu à la fin (cleanup).
+		Lighting.ExposureCompensation = savedExposure + (if on then CLOSING.exposure else 0)
+		night.Brightness = if on then CLOSING.brightness else -0.12
+		night.Contrast = if on then CLOSING.contrast else 0.15
+		night.Saturation = if on then CLOSING.saturation else -0.7
+		night.TintColor = if on then CLOSING.tint else Color3.fromRGB(175, 195, 235)
 	end
-	-- Allumé par la 1re image (update) : rien n'est changé si la construction de la scène échoue plus loin.
+	-- Allumé à la fin de la construction (ci-dessous, avant la 1re image) : la 1re image du plan n'est jamais rendue
+	-- avec la nuit profonde ; rendu par cleanup (appelé aussi si la séquence échoue après la construction).
 
 	-- Plan « La Lueur » : deux vieux lampadaires sur la ligne du regard, la Lueur au sommet.
 	local view = ctx.toWorld(0, 480) + up * 200
@@ -1094,6 +1099,8 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			end
 		end
 	end
+
+	setClosingLit(true) -- plan 1 éclairé dès la 1re image (éteint par update à StormEnd, rendu par cleanup)
 
 	return {
 		subjects = subjects,

@@ -584,4 +584,24 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	end)
+	test("Ouverture : plan 1 éclairci (Play du 2026-12-10), propre à la cinématique", function()
+		local light = CinematicShots.ClosingLight
+		True(light.exposure > 0.25 and light.exposure <= 1, "plus exposé qu'avant (+0,25), sans brûler la nuit")
+		True(light.brightness >= 0 and light.brightness <= 0.15, "correction claire, mesurée")
+		True(light.contrast >= 0 and light.contrast < 0.15, "moins contrasté que la nuit profonde (0,15)")
+		True(light.saturation > -0.7 and light.saturation <= 0, "nuit adoucie, toujours froide")
+		local tint = light.tint
+		True(tint.B >= tint.R and tint.B >= tint.G, "teinte toujours bleutée (nuit)")
+		True(math.min(tint.R, tint.G, tint.B) >= 175 / 255, "teinte plus légère que la nuit profonde")
+		-- Le plan éclairci est bien le 1er : la tempête (StormEnd) finit à la 1re coupe.
+		for _, id in { "Opening", "OpeningShort" } do
+			local seq = sequence(id)
+			local stormEnd = seq.beats.StormEnd
+			True(typeof(stormEnd) == "number" and stormEnd > 0, `{id} : fin du plan 1`)
+			True(
+				#seq.shots >= 2 and math.abs(seq.shots[2].start - (stormEnd :: number)) < 1e-6,
+				`{id} : coupe au plan 2`
+			)
+		end
+	end)
 end

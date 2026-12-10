@@ -30,6 +30,9 @@
 --   pose EXACTEMENT sur sa poulie, sa cabane et ses lanternes ; ses pylônes, câbles et perches restent visibles dans
 --   tous les plans (plus de câble local au ras du sol) ; au plan 6, le vrai téléski restauré, et les lanternes locales
 --   allumées aux places mêmes des vraies (cachées pendant toute la cinématique, elles restent ensuite).
+-- Retouches du 2026-12-10 (Play du Studio Director, partie neuve) : caméra du plan 2 calculée sur Steve réel (racine,
+-- tête, boulon : Rules.BoltCamera) et recalée sur sa pose animée juste avant le plan ; file du plan 1 en personnages
+-- R15 des visiteurs (Characters/R15Rig, Config Queue).
 --
 -- API : HeritageScene.Build(ctx, tier, anims): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
 --   Scene.cameraAt(t): (CFrame, number)   -- caméra et angle de vue vertical (16/9) du plan à t
@@ -45,8 +48,11 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageCinematic = require(Config:WaitForChild("HeritageCinematic"))
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
+local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
 local Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageCinematicRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
+
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
@@ -96,6 +102,7 @@ local CABIN_OFFSET = CFrame.new(HeritageLiftRules.CabinOffset.X, 0, HeritageLift
 local CABLE_LENGTH = 200 -- studs : câble local du kit (sort du cadre)
 local CABLE_HEIGHT = 9 -- studs au-dessus du sol, après la montée depuis la poulie
 local CINE_HIDDEN = "MET_CineHidden" -- attribut d'une lumière cachée par la cinématique (lu par LightingController)
+local BOLT_CAM_LEAD = 0.4 -- s avant le plan 2 : caméra recalée sur la pose animée de Steve (sous le plan 1)
 local ALWAYS_HIDDEN_NAMES = { "chairlift", "gondola", "telecabine", "télécabine", "telesiege", "télésiège" }
 
 local player = Players.LocalPlayer
@@ -947,16 +954,50 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		kitSilhouette = nil
 	end
 
-	-- Skieurs immobiles à la gare (plan 1) : quatre, en file, tournés vers la gare.
+	-- File de skieurs à la gare (plan 1), tournés vers la gare. DEC-115 (Play du 2026-12-10 : ils étaient encore en
+	-- blocs) : les MÊMES personnages R15 que les visiteurs (Characters/R15Rig, gabarits du serveur, sans bonnet ni
+	-- masque), sur leurs skis, animation d'attente (Queue, repli Idle) décalée d'un skieur à l'autre. Membres non ancrés
+	-- (Motor6D vers la racine ancrée) : notés dans `limbs` pour qu'anchorAll ne les fige pas. Gabarits absents
+	-- (réglage Legacy ou serveur pas prêt) : anciens mannequins, même place.
 	local skiers = Instance.new("Model")
 	skiers.Name = "Prop_HeritageSkiers"
 	skiers.Parent = Props.Folder()
-	for index = 1, 4 do
-		local mannequin = Props.Mannequin("Skier", { coat = if index % 2 == 0 then COLORS.Navy else COLORS.Red }).model
-		local at = ground((kitFoot * CFrame.new(2.5 + (index % 2) * 0.6, 0, -8 - (index - 1) * 2.4)).Position)
-		mannequin:PivotTo(facing(at, -kitFoot.LookVector))
-		mannequin.Parent = skiers
+	local queue = CFG.Queue
+	local queueRigs: { { rig: R15Rig.Rig, phase: number } } = {}
+	local templates = if R15Rig.Ready() then R15Rig.Count() else 0
+	for index = 1, queue.Count do
+		local offset, appearance, phase = Rules.QueueSlot(queue, index, templates)
+		local foot = facing(ground((kitFoot * CFrame.new(offset)).Position), -kitFoot.LookVector)
+		local rig = if templates > 0 then R15Rig.New(appearance) else nil
+		if rig then
+			rig.holder.Parent = skiers
+			R15Rig.Place(rig, foot, true)
+			for _, part in partsOf(rig.holder) do
+				if part ~= rig.root then
+					limbs[part] = true
+				end
+			end
+			table.insert(queueRigs, { rig = rig, phase = phase })
+		else
+			local mannequin =
+				Props.Mannequin("Skier", { coat = if index % 2 == 0 then COLORS.Navy else COLORS.Red }).model
+			mannequin:PivotTo(foot)
+			mannequin.Parent = skiers
+		end
 	end
+	-- Pistes chargées une fois les rigs dans le Workspace (Animator:LoadAnimation), décalées dans la boucle.
+	for _, entry in queueRigs do
+		R15Rig.Play(entry.rig, queue.Clip :: R15Rules.ClipKey, 1)
+		local playing = if entry.rig.current then entry.rig.tracks[entry.rig.current :: string] else nil
+		if playing and playing.Length > 0 then
+			playing.TimePosition = entry.phase % playing.Length
+		end
+	end
+	note(
+		if #queueRigs > 0
+			then `file : {#queueRigs} skieurs R15 (gabarits des visiteurs), {queue.Count - #queueRigs} mannequins`
+			else "file : gabarits R15 absents, mannequins"
+	)
 
 	-- ----- Particules (x1 / x0,5 / x0,33 selon le niveau) -----
 	local snowHolder, snowFx = emitter(CFrame.identity, {
@@ -1225,7 +1266,37 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	-- jeune ; le kit est toujours visible au plan 1 (le vrai téléski fait partie des constructions, cachées au passé).
 	cams[1] = fixed(kitFoot, Vector3.new(-13, 7.5, -30), Vector3.new(0, 3, 2), shots[1].fov or 50)
 	note("plan 1 : plan large fixe depuis l'aval (kit, skieurs, Émile jeune)")
-	cams[2] = fixed(kitFoot, Vector3.new(-6.4, 5.0, 0.9), Vector3.new(0, 4.2, -4.8), shots[2].fov or 45)
+	-- Plan 2 (Play du 2026-12-10 : Steve regardait hors du cadre) : caméra CALCULÉE sur Steve réel (avant de sa racine,
+	-- position de sa tête, boulon) : trois quarts face, côté de la clé d'abord, mains sur le boulon et regard dans le
+	-- champ (Rules.BoltCamera, Config BoltCamera). Posée ici sur la pose de départ, puis recalée UNE fois sur la pose
+	-- animée réelle avant que le plan ne soit montré (update, sous le plan 1).
+	local youngHeadFound = if youngRig then youngRig.parts.Head else youngModel:FindFirstChild("Head", true)
+	local youngHead: BasePart? = if youngHeadFound and youngHeadFound:IsA("BasePart") then youngHeadFound else nil
+	local function boltCam(): (Cam, string)
+		local headPos = if youngHead then youngHead.Position else (young.pivot * CFrame.new(0, 4.6, 0)).Position
+		local rootLook = if youngRig then youngRig.root.CFrame.LookVector else young.pivot.LookVector
+		local face, corrected = Rules.BoltFacing(rootLook, headPos, bolt)
+		local first: Cam? = nil
+		for attempt, yaw in CFG.BoltCamera.Yaws do
+			local cf, fov = Rules.BoltCamera(headPos, bolt, face, yaw, CFG.BoltCamera, 16 / 9, CFG.Framing.SafeShare)
+			local position = lifted(cf.Position, 1.5)
+			if position ~= cf.Position then
+				cf = CFrame.lookAt(position, cf.Position + cf.LookVector * CFG.BoltCamera.Distance)
+			end
+			local cam: Cam = { cf = cf, fov = fov }
+			first = first or cam
+			if clearLine(position, headPos, 0.8, false) and clearLine(position, bolt, 0.5, false) then
+				return cam,
+					`essai {attempt} ({yaw}°), angle {string.format("%.1f", fov)}°{if corrected
+						then ", avant de Steve pris sur l'axe tête -> boulon (racine retournée)"
+						else ""}`
+			end
+		end
+		return first :: Cam, "aucun point de vue dégagé : 1er essai"
+	end
+	local boltLine: string
+	cams[2], boltLine = boltCam()
+	note(`plan 2 : caméra calculée sur Steve, {boltLine}`)
 	cams[3] = fixed(benchFoot, Vector3.new(3, 3.4, -12), Vector3.new(-1.5, 2.8, 2.5), shots[3].fov or 45)
 	cams[4] = fixed(cabinFoot, Vector3.new(12.5, 6.0, -8.0), Vector3.new(0.2, 4.6, -1.2), shots[4].fov or 55) -- v2.1 : Émile de profil au levier
 	cams[5] = fixed(kitFoot, Vector3.new(-8.5, 4.0, -10), Vector3.new(0, 3.2, -3.8), shots[5].fov or 50)
@@ -1394,6 +1465,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local lastAnchor = os.clock()
 	local animChecked = false
 	local benchCalibrations = 0
+	local boltCamLive = false
 	local function poseWithBreath(base: Pose, t: number, phase: number): Pose
 		local pose = table.clone(base)
 		local breath = Rules.BreathAngle(t + phase, CFG.Breath.amplitude, CFG.Breath.period)
@@ -1459,6 +1531,14 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		local index = Rules.ShotIndexAt(shots, t)
 		if index ~= currentShot then
 			applyShot(index)
+		end
+		-- Plan 2 : caméra recalée une fois sur la pose réelle de Steve (geste lancé depuis BoltR15.From), pendant que le
+		-- plan 1 est encore à l'écran : le plan 2 s'ouvre directement sur le bon cadre.
+		if not boltCamLive and index <= 2 and t >= shots[2].from - BOLT_CAM_LEAD then
+			boltCamLive = true
+			local line: string
+			cams[2], line = boltCam()
+			print(`[Heritage] plan 2 : caméra recalée sur la pose animée de Steve, {line}`)
 		end
 
 		-- Personnages : pose tenue + respiration (mode « Pose »), ou animation calée sur l'horloge (mode « Anim »).
