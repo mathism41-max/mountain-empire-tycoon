@@ -1,0 +1,58 @@
+{
+ "name": "MET_Lift_StationBottom_A_Look1",
+ "triangles": 976,
+ "parts": {
+  "MET_Lift_StationBottom_A_Look1_Anchor": 8,
+  "MET_Lift_StationBottom_A_Look1_BlockDark": 156,
+  "MET_Lift_StationBottom_A_Look1_BlockIron": 276,
+  "MET_Lift_StationBottom_A_Look1_BlockLight": 172,
+  "MET_Lift_StationBottom_A_Look1_BlockStone": 12,
+  "MET_Lift_StationBottom_A_Look1_BlockTimber": 180,
+  "MET_Lift_StationBottom_A_Look1_Glass": 12,
+  "MET_Lift_StationBottom_A_Look1_Pane": 12,
+  "MET_Lift_StationBottom_A_Look1_Snow": 148
+ },
+ "size_studio": [
+  12.06,
+  8.27,
+  12.0
+ ],
+ "markers": {
+  "Bullwheel": [
+   0.0,
+   8.0,
+   0.0
+  ],
+  "CableUp": [
+   -2.5,
+   8.0,
+   0.0
+  ],
+  "CableDown": [
+   2.5,
+   8.0,
+   0.0
+  ],
+  "Boarding": [
+   -2.5,
+   0.8,
+   2.0
+  ],
+  "Operator": [
+   3.75,
+   0.8,
+   3.6
+  ],
+  "WindowGlow": [
+   3.75,
+   3.9,
+   5.9
+  ]
+ },
+ "colliders": [
+  "Deck",
+  "Mast",
+  "Shelter"
+ ],
+ "date": "2026-12-10"
+}
