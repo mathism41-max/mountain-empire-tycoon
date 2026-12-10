@@ -4328,6 +4328,8 @@ Strings.Collection = deepFreeze({
 		SnowCannonGold = "Canon à neige doré",
 		GroomerGold = "Dameuse dorée",
 		AuraBlizzard = "Aura Blizzard",
+		-- Exclusif au pack Pionnier (DEC-120), hors coffres et vitrine
+		SnowmobPioneer = "Motoneige Pionnier",
 		FrameEmberIce = "Cadre braise et glace",
 		ImpactIceStatue = "Impact « Statue de glace »",
 		GearParaglider = "Parapente",
@@ -4409,6 +4411,7 @@ Strings.Collection = deepFreeze({
 			FrameAurora = "Aurora name frame",
 			GearAuroraBoard = "Aurora flying board",
 			LtdFrameEclipse = "“Eclipse” frame",
+			SnowmobPioneer = "Pioneer snowmobile",
 		},
 	},
 })
