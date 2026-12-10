@@ -550,6 +550,9 @@ local groups: { [string]: SoundGroup } = {}
 local screenGui: ScreenGui? = nil
 local worldFolder: Folder? = nil
 local suppressed = false -- cinématique en cours : aucun retour de jeu (Feedback.SetSuppressed)
+-- Arène des coffres (DEC-133, Feedback.SetSceneMode) : textes flottants cachés et retours de JEU coupés (« +3,00 € »,
+-- « +1 XP », pièces), mais sons d'interface et mises en scène (PlayTone, PlayPulses) gardés : la scène a besoin d'eux.
+local sceneMode = false
 -- Bandeaux du haut visibles (Feedback.SetTopBands, fourni par UI/RefonteHud) : les gains flottants passent dessous.
 local topBands: (() -> { GuiObject })? = nil
 
@@ -769,6 +772,7 @@ local function screen(): ScreenGui?
 	created.IgnoreGuiInset = false -- mêmes repères que MET_Hud (AbsolutePosition comparables)
 	created.DisplayOrder = 5
 	created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	created.Enabled = not (suppressed or sceneMode) -- créé pendant une cinématique ou l'arène : caché aussi
 	pcall(function()
 		(created :: any).ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	end)
@@ -1048,7 +1052,7 @@ Feedback.Events = table.freeze({
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
 function Feedback.Play(eventName: EventName, context: Context?)
 	local profile = PROFILES[eventName]
-	if profile == nil or suppressed then
+	if profile == nil or suppressed or (sceneMode and profile.group ~= "Interface") then
 		return
 	end
 	local now = os.clock()
@@ -1113,22 +1117,35 @@ end
 
 -- Cinématiques (CinematicController, 2026-12-07) : pendant qu'une cinématique joue, aucun retour de jeu (textes
 -- flottants « +3,00 € », « +1 XP », particules, sons, vibrations) ; ceux déjà à l'écran sont cachés.
-function Feedback.SetSuppressed(on: boolean)
-	suppressed = on == true
+local function applyHidden()
+	local hidden = suppressed or sceneMode
 	local root = screenGui
 	if root then
-		root.Enabled = not suppressed
+		root.Enabled = not hidden
 	end
 	local world = worldFolder
 	if world then
 		for _, descendant in world:GetDescendants() do
 			if descendant:IsA("BillboardGui") then
-				descendant.Enabled = not suppressed
-			elseif descendant:IsA("ParticleEmitter") and suppressed then
+				descendant.Enabled = not hidden
+			elseif descendant:IsA("ParticleEmitter") and hidden then
 				descendant:Clear()
 			end
 		end
 	end
+end
+
+function Feedback.SetSuppressed(on: boolean)
+	suppressed = on == true
+	applyHidden()
+end
+
+-- Arène 3D des coffres (UI/ChestOpening, DEC-133) : pendant la scène, textes flottants (écran et monde) cachés et
+-- retours de jeu ignorés (événements du groupe « Effects ») ; les sons d'interface (« Interface »), PlayTone et
+-- PlayPulses jouent toujours (sons de l'arène et de la révélation). Indépendant de SetSuppressed (cinématiques).
+function Feedback.SetSceneMode(on: boolean)
+	sceneMode = on == true
+	applyHidden()
 end
 
 -- Bandeaux du haut (planche, prochain achat, objectif) que les gains flottants ne doivent jamais recouvrir ni passer
@@ -1139,6 +1156,10 @@ end
 
 function Feedback.IsSuppressed(): boolean
 	return suppressed
+end
+
+function Feedback.IsSceneMode(): boolean
+	return sceneMode
 end
 
 -- Applique des réglages (écran Paramètres, données du joueur). Champs absents ou mal typés : ignorés.

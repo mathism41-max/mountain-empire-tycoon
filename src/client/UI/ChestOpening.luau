@@ -12,24 +12,38 @@
 --   « Ouverture du coffre » et, sous les bandes, la ligne de garantie neutre si le coffre en a une.
 -- - Réglages : Réduire les mouvements (bandes arrêtées d'emblée), Ouverture rapide et Cinématiques courtes (plus
 --   court), Effets visuels ; toujours passable : Croix, Rond, Espace, bouton « Passer ».
+-- - ARÈNE 3D (DEC-133, 2026-12-10 soir) : UN coffre passe par l'arène « grotte de glace » (ChestArenaController du Lead,
+--   injecté par ChestOpening.SetArena) ; 2 à 10 coffres gardent les bandes et le résumé. Pendant la scène : HUD et
+--   interface de Roblox cachés (Cinematic/Heritage/UiHider, sauf ChestOpeningRules.ArenaKeep), textes flottants et
+--   retours de jeu coupés (Feedback.SetSceneMode), messages non vitaux en file (gardes de UiHider), autres déblocages
+--   en attente (RarityReveal.SetHold) ; « Passer » : UI/ChestArenaSkip -> arena.Skip(). À la révélation : RarityReveal
+--   (item.inArena : titre en haut, carte compacte et boutons en bas), sa fermeture ferme l'arène ; à la fin de l'arène
+--   (écran noir) : tout est rendu, rayon de lumière RarityBeam dès Limité au retour dans le monde. Arène absente ou
+--   refus de Play : les bandes, comme avant. Arène finie sans révélation (erreur) : la révélation seule, jamais rien de
+--   perdu. Spécification : docs/ui/OUVERTURE_COFFRE.md §14.
 --
 -- API :
 --   ChestOpening.Init(deps)
 --   ChestOpening.SetPreferences({ fast?, short? })  -- réglages « Ouverture rapide » et « Cinématiques courtes »
 --   ChestOpening.SetPool(pool)                       -- images des cartes de remplissage des bandes (UI/ChestStrips)
+--   ChestOpening.SetArena(arena?)                    -- DEC-133 : Controllers/ChestArenaController (Play, Skip, Close,
+--                                                    --   PhaseChanged?) ; nil : bandes pour tous
 --   ChestOpening.BlockReason(ignoreWindows?): string? -- "Race" | "Cinematic" | "Build" | "Groomer" | "Window" | ...
 --   ChestOpening.BlockText(reason): string
 --   ChestOpening.Play(batch, callbacks?)             -- batch : { kind, results = { Result }, pityCounters?, ice? }
 --   ChestOpening.PityLine(kind, counters?): string?  -- « Divin garanti dans 12 coffres » (compteur de garantie)
 --   ChestOpening.IsOpen(): boolean
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ChestArenaConfig = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
 local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyShop"))
 
+local ChestArenaSkip = require(script.Parent:WaitForChild("ChestArenaSkip"))
 local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local ChestStrips = require(script.Parent:WaitForChild("ChestStrips"))
@@ -68,11 +82,33 @@ export type Deps = {
 
 type Entry = { batch: Batch, callbacks: Callbacks }
 
+-- Arène 3D (Controllers/ChestArenaController, Lead) : seules ces fonctions sont utilisées. Signaux : Utilities/Signal.
+export type ArenaHandle = { Revealed: any, Finished: any }
+export type Arena = {
+	Play: (request: any, options: any) -> ArenaHandle?,
+	Skip: () -> (),
+	Close: () -> (),
+	PhaseChanged: any?,
+}
+
+type Scene = {
+	hiderState: any?,
+	hidden: boolean,
+	ended: boolean,
+	revealStarted: boolean,
+	pending: (() -> ())?, -- action de la carte (Poser, Équiper, Sac) jouée quand la caméra est rendue
+	previousSelection: GuiObject?,
+	connections: { any },
+}
+
 -- Attributs du joueur (Types/ClientContract) lus pour les blocages.
 local ATTR_RACE = "RaceTrack" -- string : piste de la descente en cours, "" sinon
 local ATTR_GROOMER = "GroomerState" -- string : "" à pied
 local ATTR_SNOWMOBILE = "SnowmobileState" -- string : "" à pied (ClientContract.PlayerAttributes.SnowmobileState)
 local WAIT_STEP = 0.3
+-- Filet : l'arène rend toujours la main (pcall à chaque image, RevealHoldMax) ; si son signal de fin ne venait jamais,
+-- la file des coffres serait bloquée. Au-delà de ce délai, on rend tout et on passe au lot suivant.
+local ARENA_WATCHDOG = ChestArenaConfig.RevealHoldMax + 90
 
 local ChestOpening = {}
 
@@ -82,6 +118,8 @@ local queue: { Entry } = {}
 local current: Entry? = nil
 local waiting = false
 local waitNoticeShown = false
+local arenaApi: Arena? = nil
+local hiderCache: any = false -- false : pas encore cherché ; nil : introuvable
 
 local function player(): Player?
 	return Players.LocalPlayer
@@ -209,10 +247,245 @@ local function reveal(entry: Entry, o: ChestOpeningRules.Options)
 	})
 end
 
+-- ===== Arène 3D (DEC-133) =====
+
+-- Cinematic/Heritage/UiHider (Lead) : cherché une fois, sans attendre (absent : le HUD reste, rien ne bloque).
+local function hider(): any?
+	if hiderCache == false then
+		hiderCache = nil
+		local client = script.Parent.Parent
+		local cinematic = if client then client:FindFirstChild("Cinematic") else nil
+		local heritage = if cinematic then cinematic:FindFirstChild("Heritage") else nil
+		local module = if heritage then heritage:FindFirstChild("UiHider") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, value = pcall(require, module)
+			if ok then
+				hiderCache = value
+			else
+				warn(`[ChestOpening] UiHider : {value}`)
+			end
+		end
+	end
+	return hiderCache
+end
+
+-- HUD, interface de Roblox et messages non vitaux cachés, une fois l'écran noir de l'arène posé.
+local function hideWorld(scene: Scene)
+	if scene.hidden or scene.ended then
+		return
+	end
+	scene.hidden = true
+	local module = hider()
+	if module then
+		local ok, state = pcall(module.Begin, ChestOpeningRules.ArenaKeep)
+		if ok then
+			scene.hiderState = state
+		else
+			warn(`[ChestOpening] masquage du HUD : {state}`)
+		end
+	end
+end
+
+-- Tout est rendu (une seule fois) : HUD, Roblox, messages, retours de jeu, déblocages en attente, sélection manette.
+local function endScene(scene: Scene)
+	if scene.ended then
+		return
+	end
+	scene.ended = true
+	ChestArenaSkip.Hide()
+	for _, connection in scene.connections do
+		pcall(function()
+			connection:Disconnect()
+		end)
+	end
+	table.clear(scene.connections)
+	local state = scene.hiderState
+	scene.hiderState = nil
+	local module = hider()
+	if state ~= nil and module then
+		local ok, err = pcall(module.End, state)
+		if not ok then
+			warn(`[ChestOpening] retour du HUD : {err}`)
+		end
+	end
+	pcall(Feedback.SetSceneMode, false)
+	pcall(RarityReveal.SetHold, false)
+	local previous = scene.previousSelection
+	if GuiService.SelectedObject == nil and previous and previous:IsDescendantOf(game) and previous.Visible then
+		pcall(function()
+			GuiService.SelectedObject = previous
+		end)
+	end
+end
+
+-- Rappels de la carte de révélation (Poser / Équiper / Sac) pour un seul coffre (index 1). `defer` : l'arène garde la
+-- caméra jusqu'à sa fin ; « Poser maintenant » (mode construction) attend donc qu'elle l'ait rendue.
+local function cardCallbacks(cb: Callbacks, onClosed: () -> (), defer: (fn: () -> ()) -> ()): RarityReveal.Callbacks
+	local onPlace, onEquip, onBag = cb.onPlace, cb.onEquip, cb.onBag
+	return {
+		onPlace = if onPlace
+			then function()
+				defer(function()
+					onPlace(1)
+				end)
+			end
+			else nil,
+		onEquip = if onEquip
+			then function()
+				defer(function()
+					onEquip(1)
+				end)
+			end
+			else nil,
+		onBag = if onBag
+			then function(slot: number?)
+				defer(function()
+					onBag(1, slot)
+				end)
+			end
+			else nil,
+		onClosed = onClosed,
+	}
+end
+
+-- Un seul coffre dans l'arène. Faux : l'arène n'a pas pris la main (absente, demande refusée) -> les bandes.
+local function startArena(entry: Entry, o: ChestOpeningRules.Options): boolean
+	local arena = arenaApi
+	local results = entry.batch.results
+	if arena == nil or not ChestOpeningRules.UseArena(#results, true) then
+		return false
+	end
+	local item = results[1]
+	local request = ChestOpeningRules.ArenaRequest(item, entry.batch.kind, entry.batch.ice)
+	if request == nil then
+		return false
+	end
+	local okPlay, handle = pcall(arena.Play, request, ChestOpeningRules.ArenaOptions(o))
+	if not okPlay then
+		warn(`[ChestOpening] arène : {handle}`)
+		return false
+	end
+	if handle == nil then
+		return false -- refus (une ouverture déjà en cours, demande invalide) : les bandes
+	end
+	local scene: Scene = {
+		hiderState = nil,
+		hidden = false,
+		ended = false,
+		revealStarted = false,
+		pending = nil,
+		previousSelection = GuiService.SelectedObject,
+		connections = {},
+	}
+	pcall(Feedback.SetSceneMode, true)
+	pcall(RarityReveal.SetHold, true)
+	-- Le HUD disparaît sous l'écran noir : au premier changement de phase de l'arène (scène posée sous le noir) ou, au
+	-- plus tard, quand le noir est complet (« Passer » pendant le fondu : tout de suite).
+	local phaseChanged = arena.PhaseChanged
+	if typeof(phaseChanged) == "table" and typeof(phaseChanged.Connect) == "function" then
+		local okPhase, connection = pcall(function()
+			return phaseChanged:Connect(function()
+				hideWorld(scene)
+			end)
+		end)
+		if okPhase and connection then
+			table.insert(scene.connections, connection)
+		end
+	end
+	local blackIn = ChestArenaConfig.Transition.blackIn * (if o.fast then 0.5 else 1)
+	task.delay(blackIn, hideWorld, scene)
+	local function closeArena()
+		local ok, err = pcall(arena.Close)
+		if not ok then
+			warn(`[ChestOpening] arène, fermeture : {err}`)
+		end
+	end
+	ChestArenaSkip.Show(function()
+		hideWorld(scene)
+		local ok, err = pcall(arena.Skip)
+		if not ok then
+			warn(`[ChestOpening] arène, passer : {err}`)
+		end
+	end)
+	local function defer(fn: () -> ())
+		if scene.ended then
+			task.spawn(fn)
+		else
+			scene.pending = fn
+		end
+	end
+	-- Révélation : la carte de l'objet par-dessus la scène tenue ; sa fermeture ferme l'arène.
+	table.insert(
+		scene.connections,
+		handle.Revealed:Connect(function()
+			if scene.revealStarted or scene.ended then
+				return
+			end
+			scene.revealStarted = true
+			hideWorld(scene)
+			ChestArenaSkip.Hide() -- les touches de la révélation prennent le relais
+			local revealItem = table.clone(item) :: any
+			revealItem.fromChest = true
+			revealItem.inArena = true
+			revealItem.fast = o.fast == true or o.short == true
+			local ok, err = pcall(RarityReveal.Play, revealItem, cardCallbacks(entry.callbacks, closeArena, defer))
+			if not ok or not RarityReveal.IsOpen() then
+				-- Jamais bloqué sur la scène : l'arène se ferme ; la carte (si elle est en file) suivra.
+				if not ok then
+					warn(`[ChestOpening] révélation de l'arène : {err}`)
+				end
+				closeArena()
+			end
+		end)
+	)
+	-- Fin de l'arène (écran noir) : tout est rendu ; rayon de lumière au retour dans le monde dès Limité.
+	table.insert(
+		scene.connections,
+		handle.Finished:Connect(function(_outcome: any)
+			if scene.ended then
+				return
+			end
+			local revealed = scene.revealStarted
+			endScene(scene)
+			local pending = scene.pending
+			scene.pending = nil
+			if pending then
+				task.spawn(pending) -- caméra et contrôles rendus : « Poser maintenant » peut ouvrir la construction
+			end
+			if not revealed then
+				-- Arène interrompue avant la révélation : l'objet est montré quand même.
+				local ok, err = pcall(reveal, entry, o)
+				if not ok then
+					warn(`[ChestOpening] révélation de secours : {err}`)
+					finish(entry)
+				end
+				return
+			end
+			local p = player()
+			if p and RarityRevealRules.Rank(item.rarity) >= RarityRevealRules.LimitedRank then
+				pcall(RarityBeam.Show, p, item.rarity, false, ChestArenaConfig.Transition.out)
+			end
+			finish(entry)
+		end)
+	)
+	task.delay(ARENA_WATCHDOG, function()
+		if not scene.ended then
+			warn("[ChestOpening] arène sans fin : interface rendue")
+			endScene(scene)
+			finish(entry)
+		end
+	end)
+	return true
+end
+
 -- Bandes pour tous (1 à 10) ; un seul coffre : relais vers la révélation (onSingle) au lieu du résumé.
 local function start(entry: Entry)
 	current = entry
 	local o = options()
+	-- DEC-133 : un seul coffre dans l'arène 3D (sans le grincement des bandes) ; sinon, ou si elle refuse, les bandes.
+	if startArena(entry, o) then
+		return
+	end
 	local results = entry.batch.results
 	-- Coffre de glace (DEC-119 / DEC-120) : son titre remplace la ligne de garantie (il n'en a pas).
 	local iceTitle = ChestLaunchRules.IceTitle(entry.batch.ice, C.Ice)
@@ -300,6 +573,11 @@ end
 
 function ChestOpening.Init(dependencies: Deps)
 	deps = dependencies
+	ChestArenaSkip.Init({
+		input = dependencies.input,
+		getUiScalePreference = dependencies.getUiScalePreference,
+		uiScaleChanged = dependencies.uiScaleChanged,
+	})
 	ChestStrips.Init({
 		input = dependencies.input,
 		getUiScalePreference = dependencies.getUiScalePreference,
@@ -321,6 +599,12 @@ end
 
 function ChestOpening.SetPool(pool: any)
 	ChestStrips.SetPool(pool)
+end
+
+-- DEC-133 : arène 3D d'un seul coffre (Controllers/ChestArenaController, donnée par ChestController au démarrage).
+function ChestOpening.SetArena(arena: Arena?)
+	local value: any = arena
+	arenaApi = if typeof(value) == "table" and typeof(value.Play) == "function" then value else nil
 end
 
 -- Lot de résultats DÉJÀ tirés par le serveur. Plus de 10 : découpé en lots de 10, ouverts l'un après l'autre.

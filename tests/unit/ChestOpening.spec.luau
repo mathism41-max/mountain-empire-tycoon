@@ -561,4 +561,91 @@ return function(test: TestKit.TestFn)
 			True(typeof(Strings.Chest.HistoryHint[device]) == "string", `aide de l'historique ({device})`)
 		end
 	end)
+
+	test("arène 3D (DEC-133) : un seul coffre, demande fidèle, options, touches, écrans gardés", function()
+		local Rules = clientModule("ChestOpeningRules")
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
+			return
+		end
+		-- Un seul coffre et une arène branchée ; sinon les bandes.
+		Equal(Rules.UseArena(1, true), true)
+		Equal(Rules.UseArena(1, false), false, "arène absente : bandes")
+		Equal(Rules.UseArena(2, true), false, "lot : bandes et résumé")
+		Equal(Rules.UseArena(10, true), false)
+		Equal(Rules.UseArena(0, true), false)
+		-- Demande : l'objet tiré par le serveur, tel quel.
+		local request = Rules.ArenaRequest({
+			id = "Lantern",
+			rarity = "Legendary",
+			name = "Lanterne",
+			image = "rbxassetid://1",
+			icon = "Gift",
+			category = "Decor",
+			duplicate = true,
+		}, "Summit", nil)
+		True(request ~= nil)
+		Equal(request.winner.id, "Lantern")
+		Equal(request.winner.rarity, "Legendary")
+		Equal(request.winner.name, "Lanterne")
+		Equal(request.winner.image, "rbxassetid://1")
+		Equal(request.winner.category, "Decor")
+		Equal(request.kind, "Summit")
+		Nil(request.ice)
+		Nil(request.winner.duplicate, "seuls les champs de Types/ChestArena.ArenaItem")
+		-- Coffre de glace : plancher transmis (chances des leurres).
+		Equal(Rules.ArenaRequest({ rarity = "Epic", name = "X" }, nil, "Epic").ice, "Epic")
+		Nil(Rules.ArenaRequest({ rarity = "Epic", name = "X" }, "", "").kind, "chaîne vide : rien")
+		-- Objet secret : rien sur le socle (la révélation garde « ??? »).
+		local secret = Rules.ArenaRequest(
+			{ id = "S1", rarity = "Mythic", name = "Secret", image = "rbxassetid://2", icon = "Star", secret = true },
+			"Glow",
+			nil
+		)
+		Nil(secret.winner.name)
+		Nil(secret.winner.image)
+		Nil(secret.winner.icon)
+		Equal(secret.winner.rarity, "Mythic", "la rareté reste (couleur du socle)")
+		-- Résultat invalide : nil (les bandes prennent le relais).
+		Nil(Rules.ArenaRequest(nil, "Pine", nil))
+		Nil(Rules.ArenaRequest({ rarity = "Epic" }, "Pine", nil), "sans nom")
+		Nil(Rules.ArenaRequest({ name = "X" }, "Pine", nil), "sans rareté")
+		-- Options : son joué par la révélation, scène tenue jusqu'à la fermeture de la carte, réglages du joueur.
+		local o = Rules.ArenaOptions(nil)
+		Equal(o.revealSound, false)
+		Equal(o.holdAtReveal, true)
+		Equal(o.reducedMotion, false)
+		Equal(o.visualEffects, 0)
+		local full = Rules.ArenaOptions({
+			reducedMotion = true,
+			reduceFlashes = true,
+			visualEffects = "Off",
+			fast = true,
+			short = true,
+		})
+		Equal(full.reducedMotion, true)
+		Equal(full.reduceFlashes, true)
+		Equal(full.visualEffects, 2)
+		Equal(full.fast, true)
+		Equal(full.short, true)
+		Equal(Rules.ArenaOptions({ visualEffects = "Reduced" }).visualEffects, 1)
+		Equal(Rules.ArenaOptions({ reduceShake = true }).reducedMotion, true, "comme les cinématiques")
+		-- Touches : Croix, Rond, Espace, Entrée ; Échap reste à Roblox ; Espace dans une zone de texte : rien.
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonA, false), true)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonB, true), true)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Space, false), true)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Return, false), true)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Space, true), false)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Escape, false), false)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonX, false), false)
+		True(Rules.ArenaSkipGuard > 0 and Rules.ArenaSkipGap > 0)
+		-- Écrans gardés pendant la scène : écran noir, « Passer », révélation (couches 29 < 30).
+		for _, name in { "MET_ChestArenaOverlay", "MET_ChestArenaSkip", "MET_RarityReveal", "MET_RarityRevealVeil" } do
+			True(table.find(Rules.ArenaKeep, name) ~= nil, `{name} gardé`)
+		end
+		True(table.find(Rules.ArenaKeep, "MET_Feedback") == nil, "textes flottants cachés")
+		for _, device in { "Gamepad", "KeyboardMouse", "Touch" } do
+			True(typeof(Strings.Chest.SkipHint[device]) == "string", `« Passer » ({device})`)
+		end
+	end)
 end

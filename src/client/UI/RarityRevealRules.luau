@@ -30,6 +30,7 @@
 --   RarityRevealRules.StarsText(stars): string               -- « ★★☆ » (3 au plus)
 --   RarityRevealRules.DuplicateNote(info, strings): string   -- « +1 étoile · +12 éclats », 3e étoile, déjà 3 étoiles
 --   RarityRevealRules.NameVisible(plan, t): boolean          -- objet secret : « ??? » jusqu'à nameAt
+--   RarityRevealRules.ForArena(plan): Plan                   -- arène 3D (DEC-133) : titre, carte compacte, son ; rien par-dessus la scène
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -502,6 +503,34 @@ function RarityRevealRules.Plan(id: any, options: Options?, extras: Extras?): Pl
 	return plan
 end
 
+-- Arène 3D des coffres (DEC-133, 2026-12-10 soir) : la grotte a déjà fait le spectacle (zoom, rayons, éclair,
+-- particules) ; la révélation ne garde que le titre, la carte compacte (nom, rareté, note), les boutons, le son de la
+-- rareté, les vibrations et la glace des objets givrés. Pas de voile, de teinte, d'éclair, de rayons ni de secousse
+-- d'écran par-dessus la scène ; la carte arrive vite (ARENA_REVEAL s après l'éclatement au plus), à 85 %.
+local ARENA_REVEAL = 0.5
+local ARENA_CARD_SCALE = 0.85
+
+function RarityRevealRules.ForArena(plan: Plan): Plan
+	local out = table.clone(plan)
+	out.chestShakes = 0
+	out.particles = 0
+	out.sparkleRain = 0
+	out.shockwave = 0
+	out.beam = false
+	out.rays = 0
+	out.flash = 0
+	out.screenShake = 0
+	out.veil = 1
+	out.tint = 0
+	out.itemMotion = false
+	out.itemScale = ARENA_CARD_SCALE -- carte compacte un peu plus petite : l'objet 3D garde la place
+	out.riseSound = nil
+	out.duration = math.min(plan.duration, plan.build + plan.burst + ARENA_REVEAL)
+	out.skipAfter = math.min(plan.skipAfter, out.duration)
+	out.nameAt = math.min(plan.nameAt, out.duration)
+	return out
+end
+
 -- Objet secret : le nom (et l'image) restent cachés jusqu'à `nameAt` ; ordinaire : visible dès l'éclatement.
 function RarityRevealRules.NameVisible(plan: Plan, t: number): boolean
 	return t == t and t >= plan.nameAt
@@ -650,5 +679,7 @@ RarityRevealRules.LimitedRank = LIMITED_RANK
 RarityRevealRules.SkipAfter = SKIP_AFTER
 RarityRevealRules.MaxStars = MAX_STARS
 RarityRevealRules.DiamondMinRank = DIAMOND_MIN_RANK
+RarityRevealRules.ArenaReveal = ARENA_REVEAL
+RarityRevealRules.ArenaCardScale = ARENA_CARD_SCALE
 
 return table.freeze(RarityRevealRules)
