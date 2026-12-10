@@ -70,6 +70,11 @@ export type OnboardingData = {
 	-- Champ FACULTATIF ajouté sans changer de schéma (aucun effet de jeu) : un serveur plus ancien l'ignore et le perd à
 	-- sa sauvegarde, et l'entonnoir le réévalue alors comme profil « ancien » (rien n'est renvoyé).
 	funnel: number?,
+	-- U1 (DEC-111 n° 8, DEC-110 n° 6) : moments uniques des 30 premières minutes (Utilities/EarlyMomentRules ; bit 1 =
+	-- coffre de Marcel donné, bit 2 = navette « waouh » arrivée ; clé disque `mo`, écrite seulement si > 0). Champ
+	-- d'EarlyMomentService. Champ FACULTATIF ajouté sans changer de schéma (comme `funnel`) : un serveur plus ancien
+	-- l'ignore et le perd à sa sauvegarde (le moment serait alors rejoué une fois : sans risque, rien de payant).
+	moments: number?,
 }
 
 -- ===== 2. Guichet tenu par le joueur, puis par les employés (DEC-042, ARBRE §3.5, §3.6) =====
@@ -598,6 +603,9 @@ export type ProgressEventKind =
 	-- allumer une à une (Utilities/HeritageBoltRules.LampTimes) avant l'ordre « HeritageCinematic ».
 	| "HeritageRepaired"
 	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
+	-- U1 (Services/EarlyMomentService ; affichage seulement, l'état durable est déjà écrit avant l'envoi) :
+	| "MarcelChest" -- DEC-111 n° 8 : Marcel offre un coffre (déjà dans la réserve) ; count = 1
+	| "ShuttleWow" -- DEC-110 n° 6 : la grande navette débarque `count` clients d'un coup (rafale de caisse côté client)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,

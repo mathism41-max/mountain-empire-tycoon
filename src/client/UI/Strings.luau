@@ -1858,6 +1858,9 @@ Strings.Story = deepFreeze({
 			M10 = "Tu cours partout ! Embauche donc quelqu'un au guichet.",
 			-- Grand chalet (GRAND_CHALET §2.3, DEC-059) : 20 min sentier ouvert sans découverte (SummitService).
 			Summit = "Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
+			-- U1 (DEC-111 n° 8, Services/EarlyMomentService) : Marcel offre le 1er coffre vers 18 min de jeu (texte PROVISOIRE,
+			-- ui-ux et narration à relire).
+			MarcelChest = "Tiens, {player}, un coffre de la remise de Steve. Il est pour toi : ouvre-le dans tes coffres !",
 		},
 		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
 		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).
@@ -3092,6 +3095,9 @@ Strings.Refonte = table.freeze({
 			EmileBusTitle = "Car de Steve",
 			WeekendBusTitle = "Car du week-end",
 			ShuttleTitle = "Navette",
+			-- U1 (DEC-110 n° 6, ProgressEvent « ShuttleWow ») : la grande navette, une fois par profil (texte PROVISOIRE).
+			WowShuttle = "La grande navette débarque {count} skieurs d'un coup !",
+			WowShuttleTitle = "Grosse arrivée",
 		}),
 		-- Noms et effets courts des 128 compétences (docs/design/ARBRE_COMPETENCES_XP.md §2.3 ; noms à relire par la
 		-- narration). Format : identifiant de Config/EconomyProgression.Tree.Nodes -> { nom, effet }.
