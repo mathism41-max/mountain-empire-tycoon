@@ -17,6 +17,10 @@
 --   ...LaunchUiDemo).OddsRestricted() -- joueur restreint (message à la place de « Acheter »), garantie active
 --   ...LaunchUiDemo).OddsPicker()     -- menu des coffres réel avec le bouton « Détails » (Carré) et des chances factices
 --   ...LaunchUiDemo).HideAll()
+--   ...LaunchUiDemo).Boot()            -- séquence au démarrage d'un NOUVEAU joueur : avertissement, chargement, noir
+--   ...LaunchUiDemo).BootReturning()   -- joueur qui revient : chargement, carte de la station, « Nouveautés », « Jouer »
+--   ...LaunchUiDemo).BootNoWarning()   -- joueur qui revient et a déjà vu l'avertissement
+-- (Boot* : progression imitée, aucun « déjà vu » envoyé, aucun réglage changé, caméra non touchée.)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -25,6 +29,7 @@ local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("C
 
 local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
+local BootScreen = require(script.Parent:WaitForChild("BootScreen"))
 local DailyQuestsView = require(script.Parent:WaitForChild("DailyQuestsView"))
 local PackCelebration = require(script.Parent:WaitForChild("PackCelebration"))
 local RobuxShopView = require(script.Parent:WaitForChild("RobuxShopView"))
@@ -351,6 +356,21 @@ function LaunchUiDemo.HideAll()
 	PackCelebration.Stop()
 	ChestOddsView.Close()
 	ChestPicker.Close()
+	task.spawn(BootScreen.Release)
+end
+
+-- ===== Séquence au démarrage (docs/ui/DEMARRAGE.md) =====
+
+function LaunchUiDemo.Boot()
+	task.spawn(BootScreen.Preview, "First", true)
+end
+
+function LaunchUiDemo.BootReturning()
+	task.spawn(BootScreen.Preview, "Return", true)
+end
+
+function LaunchUiDemo.BootNoWarning()
+	task.spawn(BootScreen.Preview, "Return", false)
 end
 
 return LaunchUiDemo

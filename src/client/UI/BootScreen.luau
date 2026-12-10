@@ -1,0 +1,2265 @@
+--!strict
+-- BootScreen : séquence au démarrage « comme dans les grands jeux » : avertissement « flashs lumineux » (1re partie), écran de chargement (titre, station la nuit qui défile doucement, piste de progression avec un petit skieur, astuces, secrets et annonces « Bientôt »), puis, pour un joueur qui revient, sa station en direct avec son nom, ses étoiles, ses skieurs, le bandeau « Nouveautés » et le bouton « Jouer » qui pulse. Propriétaire : ui-ux.
+-- Spécification : docs/ui/DEMARRAGE.md (demande du créateur du 2026-12-10, DEC-122). Règles pures : UI/BootRules ;
+-- réglages et version : UI/BootConfig ; textes : Strings.Boot.
+--
+-- Déroulé :
+-- 1. Show(deps) (Controllers/BootController.Init, le plus tôt possible) : noir de départ ; musique de nuit douce.
+-- 2. Profil lu (attribut CinematicsSeen) : avertissement si « FlashWarning » n'a jamais été vu (3 s, puis la suite
+--    toute seule sauf si le joueur a commencé à choisir) ; « Réduire les flashs » règle Settings.comfort.reduceFlashes.
+-- 3. Chargement : progression RÉELLE (BootRules.Progress : jeu, profil, réglages, vallée, personnage, station, modèles
+--    annoncés par le serveur, file de ContentProvider) ; jamais 100 % avant HandOff.
+-- 4. HandOff(kind) (Controllers/CinematicController, après le chargement de la station) :
+--    - "First" (nouveau joueur) : fondu au noir, rien d'autre (pas de « Jouer », pas de carte) ; Release() quand
+--      l'ouverture démarre : le début guidé (DEC-110) reste exactement le même.
+--    - "Return" : la station du joueur en direct derrière (caméra figée haute, petit travelling), carte de la station,
+--      bandeau « Nouveautés » (une fois par version), « Jouer » qui pulse (cloche de remontée et musique qui monte),
+--      départ tout seul après BootConfig.PlayAutoSeconds. Ensuite : carte « Pendant ton absence » puis cadeau du jour
+--      (UI/Refonte, inchangé : ils attendent la fin de l'arrivée).
+-- Tout est passable : Croix / Entrée / Espace / clic / toucher (astuce suivante, fin de l'attente minimale, Continuer,
+-- Jouer). « Réduire les mouvements » (Motion.IsCalm) : aucun défilement, aucune neige qui tombe, aucun travelling,
+-- aucune pulsation ; fondus courts seulement.
+-- Affichage seulement : n'envoie rien au serveur sauf les « déjà vu » (deps.markSeen : file de SpotlightController,
+-- Remote CinematicSeen existante) et le réglage « Réduire les flashs » (deps.settings.Set : SettingsController).
+--
+-- API :
+--   BootScreen.Show(deps)                       -- une fois ; deps = { settings, markSeen, input }
+--   BootScreen.HandOff(kind, options?): boolean -- yield ; false si l'écran n'est pas actif ; options = { root: BasePart? }
+--   BootScreen.Release()                         -- efface le noir laissé par HandOff("First") (ou tout, garde-fou)
+--   BootScreen.IsActive(): boolean
+--   BootScreen.Preview(kind)                     -- démonstration (UI/LaunchUiDemo) : séquence complète sans contrôleur
+
+local ContentProvider = game:GetService("ContentProvider")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Cinematics = require(Shared:WaitForChild("Config"):WaitForChild("Cinematics"))
+local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features"))
+local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+
+local BootConfig = require(script.Parent:WaitForChild("BootConfig"))
+local BootRules = require(script.Parent:WaitForChild("BootRules"))
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local Components = require(script.Parent:WaitForChild("Components"))
+local FeedbackSounds = require(script.Parent:WaitForChild("FeedbackSounds"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+
+export type HandOffKind = "First" | "Return"
+export type Deps = {
+	settings: any?, -- SettingsController (Get, IsLoaded, Set)
+	markSeen: ((id: string) -> ())?, -- SpotlightController.MarkSeen
+	input: any?, -- InputController (GetDevice, DeviceChanged)
+	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (MenuController.GetUiScale)
+	preview: boolean?, -- démonstration : aucun envoi, aucune caméra
+}
+export type HandOffOptions = { root: BasePart? }
+
+type Phase = "Off" | "Dark" | "Warning" | "Loading" | "Ready" | "Play" | "Black" | "Closing"
+type Flake = { frame: Frame, x: number, speed: number, sway: number, phase: number, y: number }
+type Chair = { frame: Frame, offset: number }
+
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
+local T = Strings.Boot
+local ATTR = ClientContract.PlayerAttributes
+local VATTR = ClientContract.ValleyAttributes
+local make = Components.make
+
+local ORDER_BACKDROP = 60
+local ORDER_CONTENT = 61
+local ORDER_VEIL = 63
+local ORDER_WARNING = 64
+local TICK = 1 / 30 -- animations du décor et de la barre (écran de chargement seulement)
+local GATHER_SECONDS = 0.25 -- relevé de l'état du chargement
+local TRACK_SEGMENTS = 36
+local TRACK_W, TRACK_H = 1000, 56
+local CHAIR_LOOP_SECONDS = 26
+local SKY_TOP = Color3.fromHex("0A1230")
+local SKY_MID = Color3.fromHex("1A2A58")
+local SKY_LOW = Color3.fromHex("3C4C80")
+local FAR_ROCK = Color3.fromHex("2B3A6A")
+local FAR_SNOW = Color3.fromHex("B9C8E6")
+local NEAR_ROCK = Color3.fromHex("18223F")
+local NEAR_SNOW = Color3.fromHex("DCE6F6")
+local GROUND_TOP = Color3.fromHex("D5E0F2")
+local GROUND_LOW = Color3.fromHex("8EA2C8")
+local PINE = Color3.fromHex("10241C")
+local CHALET = Color3.fromHex("3A2418")
+local WINDOW = Color3.fromHex("FFC66E")
+local CREAM = Color3.fromHex("F6EBD0")
+local JACKET = Color3.fromHex("B8352B")
+
+local player = Players.LocalPlayer
+
+local BootScreen = {}
+
+local deps: Deps = {}
+local phase: Phase = "Off"
+local shownAt = 0
+local loadingShownAt: number? = nil
+local skipRequested = false
+local seen: { [string]: any }? = nil
+local newPlayer = false
+local warned = false -- avertissement montré (« déjà vu » à envoyer)
+local warningResolved = false
+local warningTouched = false
+local warningOpenedAt = 0
+local pendingReduce = false
+local newsShown = false
+local playPressed = false
+local playReadyAt = math.huge
+local handedOff = false
+local progressShown = 0
+local queueMax = 0
+local lastGather = -math.huge
+local loadState: BootRules.LoadState? = nil
+local tips: { BootConfig.TipDef } = {}
+local tipIndex = 0
+local tipShownAt = 0
+local tipSeconds = 4
+local connections: { any } = {} -- RBXScriptConnection ou connexion de Utilities/Signal (Disconnect)
+local liveTweens: { Tween } = {}
+local music: Sound? = nil
+local cameraTween: Tween? = nil
+
+-- Interface (créée par build).
+local backdropGui: ScreenGui? = nil
+local art: Frame? = nil
+local vignette: Frame? = nil
+local content: Components.ScaledScreen? = nil
+local veilGui: ScreenGui? = nil
+local veil: Frame? = nil
+local warningScreen: Components.ScaledScreen? = nil
+local flakes: { Flake } = {}
+local chairs: { Chair } = {}
+local cableFrom = Vector2.new(0.6, 0.6)
+local cableTo = Vector2.new(0.96, 0.34)
+local layers: { { frame: Frame, amplitude: number, period: number } } = {}
+
+local titleGroup: Frame
+local tipCard: Frame
+local tipKind: TextLabel
+local tipKindTag: Frame
+local tipText: TextLabel
+local hintRow: Frame
+local hintLabel: TextLabel
+local hintBadge: RefonteKit.KeyBadge
+local trackGroup: Frame
+local stageLabel: TextLabel
+local percentLabel: TextLabel
+local segments: { Frame } = {}
+local skier: Frame
+local puffs: { Frame } = {}
+local returnGroup: Frame
+local stationName: TextLabel
+local starsGlyphs: TextLabel
+local starsText: TextLabel
+local skiersText: TextLabel
+local newsRibbon: Frame
+local newsText: TextLabel
+local playHolder: Frame
+local playButton: TextButton
+local playBadge: RefonteKit.KeyBadge
+local autoLabel: TextLabel
+local catcher: TextButton
+local warnContinue: TextButton
+local warnReduce: TextButton
+local warnBadge: RefonteKit.KeyBadge
+local warnTimer: Frame
+local warnTimerFill: Frame
+
+-- ===== Petits outils =====
+
+local function calm(): boolean
+	local ok, value = pcall(Motion.IsCalm)
+	return ok and value == true
+end
+
+local function tween(
+	object: Instance,
+	seconds: number,
+	goal: { [string]: any },
+	style: Enum.EasingStyle?,
+	direction: Enum.EasingDirection?
+): Tween
+	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Quint, direction or Enum.EasingDirection.Out)
+	local t = TweenService:Create(object, info, goal)
+	t:Play()
+	return t
+end
+
+-- Tween en boucle (décor, pulsation) : gardé pour être annulé à la fermeture.
+local function loop(object: Instance, seconds: number, goal: { [string]: any })
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	local t = TweenService:Create(object, info, goal)
+	t:Play()
+	table.insert(liveTweens, t)
+end
+
+local function device(): RefonteKit.Device
+	return RefonteKit.Device(deps.input)
+end
+
+local function settingsTable(): any
+	local s = deps.settings
+	if s == nil then
+		return nil
+	end
+	local ok, value = pcall(function()
+		return s.Get()
+	end)
+	return if ok then value else nil
+end
+
+local function settingPercent(section: string, key: string, default: number): number
+	local current = settingsTable()
+	local part = if typeof(current) == "table" then current[section] else nil
+	local value = if typeof(part) == "table" then part[key] else nil
+	return if typeof(value) == "number" and value == value then math.clamp(value / 100, 0, 1) else default
+end
+
+local function settingsLoaded(): boolean
+	local s = deps.settings
+	if s == nil then
+		return false
+	end
+	local ok, value = pcall(function()
+		return s.IsLoaded()
+	end)
+	return ok and value == true
+end
+
+local function playerGui(): Instance
+	return player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
+end
+
+local function idDeclared(id: string): boolean
+	return table.find(Cinematics.SeenIds, id) ~= nil
+end
+
+local function flags(): { [string]: any }
+	return Features :: any
+end
+
+-- Son court joué ici (Feedback est muet pendant l'arrivée, qui compte comme une cinématique) : clé de
+-- UI/FeedbackSounds, réglage du joueur (Sons d'action, volume Effets), Tuning de la clé.
+local function playSound(key: string, volume: number)
+	local id = (FeedbackSounds :: any)[key]
+	if typeof(id) ~= "string" or id == "" then
+		return
+	end
+	local current = settingsTable()
+	local audio = if typeof(current) == "table" then current.audio else nil
+	if typeof(audio) == "table" and audio.actionSounds == false then
+		return
+	end
+	local tuning = (FeedbackSounds.Tuning :: any)[key]
+	local sound = Instance.new("Sound")
+	sound.Name = "MET_BootSound"
+	sound.SoundId = id
+	sound.Volume = volume * settingPercent("audio", "effects", 0.8) * (if tuning then tuning.volume else 1)
+	sound.PlaybackSpeed = if tuning then tuning.pitch else 1
+	sound.Parent = SoundService
+	sound:Play()
+	task.delay(6, function()
+		sound:Destroy()
+	end)
+end
+
+-- ===== Musique de nuit (piste déjà utilisée par MusicController) =====
+
+local function musicFactor(): number
+	return settingPercent("audio", "music", 0.8)
+end
+
+local function startMusic()
+	if music ~= nil or BootConfig.MusicId == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	-- Même nom que la musique des cinématiques : MusicController se tait tant qu'elle existe (aucune double musique).
+	sound.Name = "MET_CinematicMusic"
+	sound.SoundId = BootConfig.MusicId
+	sound.Looped = true
+	sound.Volume = 0
+	sound.Parent = SoundService
+	sound:Play()
+	music = sound
+	tween(sound, 2.5, { Volume = BootConfig.MusicLow * musicFactor() }, Enum.EasingStyle.Sine)
+end
+
+-- La musique s'en va : renommée tout de suite (MusicController reprend la sienne en fondu), puis éteinte.
+-- `keepName` (nouveau joueur) : MusicController reste muet, l'ouverture arrive avec sa propre musique.
+local function stopMusic(seconds: number, keepName: boolean?)
+	local sound = music
+	music = nil
+	if sound == nil then
+		return
+	end
+	if not keepName then
+		sound.Name = "MET_BootMusicOut"
+	end
+	local t = tween(sound, seconds, { Volume = 0 }, Enum.EasingStyle.Sine)
+	t.Completed:Connect(function()
+		sound:Destroy()
+	end)
+end
+
+-- ===== Décor : la station la nuit =====
+
+local function diamond(parent: Instance, x: number, y: number, size: number, color: Color3, z: number): Frame
+	return make("Frame", {
+		Name = "Peak",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromScale(size, size),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		Rotation = 45,
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, parent) :: Frame
+end
+
+-- Sommet : losange tourné ; son coin haut-gauche (local) devient la pointe : la neige y est posée en enfant.
+local function mountain(parent: Instance, x: number, y: number, size: number, rock: Color3, snow: Color3, z: number)
+	local peak = diamond(parent, x, y, size, rock, z)
+	make("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new(rock:Lerp(Color3.new(1, 1, 1), 0.08), rock:Lerp(Color3.new(0, 0, 0), 0.25)),
+	}, peak)
+	make("Frame", {
+		Name = "Snow",
+		Size = UDim2.fromScale(0.3, 0.3),
+		BackgroundColor3 = snow,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, peak)
+end
+
+-- Hauteur du haut d'une colline elliptique (centre cx, haut y0, demi-largeur a, demi-hauteur b) à l'abscisse x.
+local function hillTop(x: number, cx: number, y0: number, a: number, b: number): number
+	local u = math.clamp((x - cx) / a, -1, 1)
+	return y0 + b - b * math.sqrt(1 - u * u)
+end
+
+local function pine(parent: Instance, x: number, baseY: number, height: number, z: number)
+	local holder = make("Frame", {
+		Name = "Pine",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(x, baseY),
+		Size = UDim2.fromScale(height * 0.55, height),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	}, parent) :: Frame
+	for i, part in { { 0.18, 0.62 }, { 0.42, 0.5 }, { 0.64, 0.36 } } do
+		make("Frame", {
+			Name = `Tier{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, part[1] + 0.12),
+			Size = UDim2.fromScale(part[2] * 1.1, part[2] * 1.1),
+			SizeConstraint = Enum.SizeConstraint.RelativeXX,
+			Rotation = 45,
+			BackgroundColor3 = PINE,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, holder)
+	end
+	make("Frame", {
+		Name = "Trunk",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.14, 0.16),
+		BackgroundColor3 = CHALET,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, holder)
+end
+
+local function chalet(parent: Instance, x: number, baseY: number, height: number, z: number)
+	local holder = make("Frame", {
+		Name = "Chalet",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(x, baseY),
+		Size = UDim2.fromScale(height * 1.3, height),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	}, parent) :: Frame
+	-- Toit enneigé : losange dont la moitié basse est cachée par le corps du chalet.
+	make("Frame", {
+		Name = "Roof",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromScale(0.82, 0.82),
+		SizeConstraint = Enum.SizeConstraint.RelativeXX,
+		Rotation = 45,
+		BackgroundColor3 = NEAR_SNOW,
+		BorderSizePixel = 0,
+		ZIndex = z,
+	}, holder)
+	local body = make("Frame", {
+		Name = "Body",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.86, 0.55),
+		BackgroundColor3 = CHALET,
+		BorderSizePixel = 0,
+		ZIndex = z + 1,
+	}, holder) :: Frame
+	for i, wx in { 0.22, 0.5, 0.78 } do
+		local glow = make("Frame", {
+			Name = `Glow{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(wx, 0.42),
+			Size = UDim2.fromScale(0.3, 0.52),
+			BackgroundColor3 = WINDOW,
+			BackgroundTransparency = 0.8,
+			BorderSizePixel = 0,
+			ZIndex = z + 1,
+		}, body)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
+		make("Frame", {
+			Name = `Window{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(wx, 0.42),
+			Size = UDim2.fromScale(0.13, 0.26),
+			BackgroundColor3 = WINDOW,
+			BorderSizePixel = 0,
+			ZIndex = z + 2,
+		}, body)
+	end
+end
+
+local function buildArt(parent: Instance): Frame
+	local root = make("Frame", {
+		Name = "Art",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = SKY_MID,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 1,
+	}, parent) :: Frame
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, SKY_TOP),
+			ColorSequenceKeypoint.new(0.55, SKY_MID),
+			ColorSequenceKeypoint.new(1, SKY_LOW),
+		}),
+	}, root)
+	local still = calm()
+	if BootConfig.BackdropImage ~= "" then
+		make("ImageLabel", {
+			Name = "Backdrop",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Image = BootConfig.BackdropImage,
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 2,
+		}, root)
+	else
+		-- Aurore douce (aucun clignotement : dérive lente du dégradé).
+		local aurora = make("Frame", {
+			Name = "Aurora",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.45, 0.06),
+			Size = UDim2.fromScale(1.3, 0.22),
+			Rotation = -6,
+			BackgroundColor3 = Color3.fromHex("5FE0B0"),
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, root) :: Frame
+		local auroraGradient = make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.5, 0.82),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Color = ColorSequence.new(Color3.fromHex("6FE3B5"), Color3.fromHex("6C7FE0")),
+		}, aurora) :: UIGradient
+		if not still then
+			loop(auroraGradient, 9, { Offset = Vector2.new(0, 0.12) })
+		end
+		-- Lune et halo.
+		local halo = make("Frame", {
+			Name = "MoonHalo",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.82, 0.16),
+			Size = UDim2.fromScale(0.2, 0.2),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundColor3 = CREAM,
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, root)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, halo)
+		local moon = make("Frame", {
+			Name = "Moon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.82, 0.16),
+			Size = UDim2.fromScale(0.075, 0.075),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundColor3 = CREAM,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, root)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, moon)
+		-- Étoiles : scintillement LENT (2 à 4 s par aller), jamais un flash.
+		local seed = 7
+		local function rand(): number
+			seed = (seed * 48271) % 2147483647
+			return seed / 2147483647
+		end
+		for i = 1, 36 do
+			local star = make("Frame", {
+				Name = `Star{i}`,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(rand(), rand() * 0.5),
+				Size = UDim2.fromOffset(2 + math.floor(rand() * 2), 2 + math.floor(rand() * 2)),
+				BackgroundColor3 = CREAM,
+				BackgroundTransparency = 0.2 + rand() * 0.4,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}, root) :: Frame
+			if not still and i % 3 == 0 then
+				loop(star, 2 + rand() * 2, { BackgroundTransparency = 0.75 })
+			end
+		end
+		-- Montagnes en deux plans qui défilent doucement (parallaxe).
+		local far = make("Frame", {
+			Name = "FarRange",
+			Size = UDim2.fromScale(1.2, 1),
+			Position = UDim2.fromScale(-0.1, 0),
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+		}, root) :: Frame
+		for _, peak in
+			{ { 0.08, 0.78, 0.62 }, { 0.3, 0.74, 0.74 }, { 0.52, 0.8, 0.58 }, { 0.72, 0.72, 0.8 }, { 0.93, 0.79, 0.6 } }
+		do
+			mountain(far, peak[1], peak[2], peak[3], FAR_ROCK, FAR_SNOW, 3)
+		end
+		local near = make("Frame", {
+			Name = "NearRange",
+			Size = UDim2.fromScale(1.2, 1),
+			Position = UDim2.fromScale(-0.1, 0),
+			BackgroundTransparency = 1,
+			ZIndex = 4,
+		}, root) :: Frame
+		for _, peak in { { 0.0, 0.88, 0.62 }, { 0.22, 0.9, 0.52 }, { 0.62, 0.86, 0.66 }, { 0.88, 0.9, 0.5 } } do
+			mountain(near, peak[1], peak[2], peak[3], NEAR_ROCK, NEAR_SNOW, 4)
+		end
+		table.insert(layers, { frame = far, amplitude = 0.018, period = 22 })
+		table.insert(layers, { frame = near, amplitude = 0.035, period = 22 })
+		-- Collines enneigées du front de neige.
+		local hills = {
+			{ cx = 0.28, y0 = 0.64, a = 0.9, b = 0.5 },
+			{ cx = 0.86, y0 = 0.6, a = 0.75, b = 0.5 },
+		}
+		for i, hill in hills do
+			local frame = make("Frame", {
+				Name = `Hill{i}`,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(hill.cx, hill.y0),
+				Size = UDim2.fromScale(hill.a * 2, hill.b * 2),
+				BackgroundColor3 = GROUND_TOP,
+				BorderSizePixel = 0,
+				ZIndex = if i == 1 then 5 else 10,
+			}, root)
+			make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, frame)
+			make("UIGradient", { Rotation = 90, Color = ColorSequence.new(GROUND_TOP, GROUND_LOW) }, frame)
+		end
+		-- Sapins et chalets sur la première colline, gare du télésiège sur la seconde.
+		local h1, h2 = hills[1], hills[2]
+		for i, x in { 0.02, 0.06, 0.1, 0.37, 0.41, 0.45 } do
+			pine(root, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.012, 0.075 + (i % 3) * 0.015, 6)
+		end
+		-- Chalets du front de neige (fenêtres chaudes, lumière fixe).
+		for _, x in { 0.16, 0.24, 0.31 } do
+			chalet(root, x, hillTop(x, h1.cx, h1.y0, h1.a, h1.b) + 0.02, 0.06, 7)
+		end
+		for i = 0, 5 do
+			local x = 0.72 + i * 0.05
+			pine(root, x, hillTop(x, h2.cx, h2.y0, h2.a, h2.b) + 0.012, 0.06 + (i % 2) * 0.02, 11)
+		end
+		-- Télésiège : câble et sièges qui montent.
+		cableFrom = Vector2.new(0.64, hillTop(0.64, h2.cx, h2.y0, h2.a, h2.b) - 0.04)
+		cableTo = Vector2.new(1.02, 0.36)
+		local mid = (cableFrom + cableTo) / 2
+		local delta = cableTo - cableFrom
+		local cable = make("Frame", {
+			Name = "Cable",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(mid.X, mid.Y),
+			Size = UDim2.new(0, 0, 0, 2),
+			BackgroundColor3 = Color3.fromHex("0E1530"),
+			BorderSizePixel = 0,
+			ZIndex = 12,
+		}, root) :: Frame
+		-- Longueur et angle en pixels : recalculés à chaque taille d'écran.
+		local function fitCable()
+			local size = root.AbsoluteSize
+			local dx, dy = delta.X * size.X, delta.Y * size.Y
+			cable.Size = UDim2.new(0, math.sqrt(dx * dx + dy * dy), 0, 2)
+			cable.Rotation = math.deg(math.atan2(dy, dx))
+		end
+		table.insert(connections, root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitCable))
+		fitCable()
+		for i = 1, 7 do
+			local chair = make("Frame", {
+				Name = `Chair{i}`,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Size = UDim2.fromOffset(10, 14),
+				BackgroundTransparency = 1,
+				ZIndex = 13,
+			}, root) :: Frame
+			make("Frame", {
+				Name = "Hanger",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0),
+				Size = UDim2.new(0, 2, 0.7, 0),
+				BackgroundColor3 = Color3.fromHex("0E1530"),
+				BorderSizePixel = 0,
+				ZIndex = 13,
+			}, chair)
+			make("Frame", {
+				Name = "Seat",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 1),
+				Size = UDim2.new(1, 0, 0.3, 0),
+				BackgroundColor3 = Color3.fromHex("0E1530"),
+				BorderSizePixel = 0,
+				ZIndex = 13,
+			}, chair)
+			table.insert(chairs, { frame = chair, offset = (i - 1) / 7 })
+		end
+		-- Lanternes de la gare (lumière chaude fixe).
+		local station = make("Frame", {
+			Name = "LiftStation",
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(cableFrom.X, cableFrom.Y + 0.05),
+			Size = UDim2.fromScale(0.05, 0.035),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundColor3 = CHALET,
+			BorderSizePixel = 0,
+			ZIndex = 12,
+		}, root)
+		make("Frame", {
+			Name = "Lamp",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.45),
+			Size = UDim2.fromScale(0.3, 0.4),
+			BackgroundColor3 = WINDOW,
+			BorderSizePixel = 0,
+			ZIndex = 12,
+		}, station)
+	end
+	-- Flocons (animés dans la boucle, immobiles en mouvements réduits).
+	local seed = 19
+	local function rand(): number
+		seed = (seed * 48271) % 2147483647
+		return seed / 2147483647
+	end
+	for i = 1, 28 do
+		local size = 3 + math.floor(rand() * 3)
+		local flake = make("Frame", {
+			Name = `Flake{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.15 + rand() * 0.35,
+			BorderSizePixel = 0,
+			ZIndex = 14,
+		}, root) :: Frame
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, flake)
+		local entry: Flake = {
+			frame = flake,
+			x = rand(),
+			speed = 0.035 + rand() * 0.04,
+			sway = 0.004 + rand() * 0.008,
+			phase = rand() * math.pi * 2,
+			y = rand(),
+		}
+		flake.Position = UDim2.fromScale(entry.x, entry.y)
+		table.insert(flakes, entry)
+	end
+	return root
+end
+
+-- ===== Contenu : titre, astuce, piste =====
+
+local function label(parent: Instance, props: { [string]: any }, maxSize: number): TextLabel
+	local text = Components.label(parent, props, maxSize)
+	text.TextWrapped = props.TextWrapped == true
+	return text
+end
+
+-- Texte crème cerné de cuir sombre, lisible sur le ciel comme sur la station en direct.
+local function outline(text: TextLabel, thickness: number?)
+	make("UIStroke", {
+		Color = K.LeatherDark,
+		Thickness = thickness or 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		LineJoinMode = Enum.LineJoinMode.Round,
+	}, text)
+end
+
+local function buildTitle(root: Frame)
+	titleGroup = make("Frame", {
+		Name = "Title",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.22),
+		Size = UDim2.fromOffset(900, 190),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, root) :: Frame
+	-- Emblème : anneau de laiton, deux sommets d'encre et leur neige (aucune marque, DEC-050).
+	local emblem = make("Frame", {
+		Name = "Emblem",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(62, 62),
+		BackgroundColor3 = K.Brass,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 5,
+	}, titleGroup) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, emblem)
+	make("UIGradient", { Rotation = 45, Color = ColorSequence.new(K.BrassLight, K.BrassDark) }, emblem)
+	make("UIStroke", { Color = K.LeatherDark, Thickness = 2 }, emblem)
+	local disc = make("Frame", {
+		Name = "Disc",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.8, 0.8),
+		BackgroundColor3 = SKY_MID,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 6,
+	}, emblem) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, disc)
+	for _, peak in { { 0.36, 0.92, 0.7 }, { 0.66, 0.98, 0.58 } } do
+		local p = make("Frame", {
+			Name = "Peak",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(peak[1], peak[2]),
+			Size = UDim2.fromScale(peak[3], peak[3]),
+			Rotation = 45,
+			BackgroundColor3 = NEAR_ROCK,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, disc)
+		make("Frame", {
+			Name = "Snow",
+			Size = UDim2.fromScale(0.34, 0.34),
+			BackgroundColor3 = NEAR_SNOW,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, p)
+	end
+	local title = label(titleGroup, {
+		Name = "Name",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 66),
+		Size = UDim2.new(1, 0, 0, 76),
+		FontFace = F.Numbers,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Title,
+		ZIndex = 6,
+	}, 66)
+	outline(title, 3)
+	local subtitle = label(titleGroup, {
+		Name = "Subtitle",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 142),
+		Size = UDim2.new(0.8, 0, 0, 40),
+		FontFace = F.Hand,
+		TextColor3 = K.Gold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Subtitle,
+		ZIndex = 6,
+	}, 32)
+	outline(subtitle, 2)
+end
+
+local function kindStyle(kind: string): (Color3, Color3)
+	if kind == "Teaser" then
+		return K.GoldDeep, K.Ink -- annonce : or (texte à l'encre, 5:1 et plus)
+	elseif kind == "Secret" then
+		return K.BlueInk, CREAM
+	end
+	return K.Leather, K.Stitch
+end
+
+local function buildTip(root: Frame)
+	tipCard = make("Frame", {
+		Name = "Tip",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.7),
+		Size = UDim2.fromOffset(840, 96),
+		ZIndex = 5,
+	}, root) :: Frame
+	CarnetKit.Cartouche(tipCard)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(K.PaperLight, K.PaperShade) }, tipCard)
+	tipKindTag = make("Frame", {
+		Name = "Kind",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 16, 0.5, 0),
+		Size = UDim2.fromOffset(136, 36),
+		Rotation = -3,
+		BackgroundColor3 = K.Leather,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, tipCard) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Tab) }, tipKindTag)
+	make("UIStroke", { Color = K.LeatherDark, Thickness = 1.5 }, tipKindTag)
+	tipKind = label(tipKindTag, {
+		Name = "Text",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Engraved,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 7,
+	}, 20)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, tipKind)
+	tipText = label(tipCard, {
+		Name = "Text",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 170, 0.5, 0),
+		Size = UDim2.new(1, -190, 0, 76),
+		FontFace = F.Body,
+		TextColor3 = K.Ink,
+		TextWrapped = true,
+		ZIndex = 6,
+	}, 25)
+	hintRow = make("Frame", {
+		Name = "Hint",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.7, 58),
+		Size = UDim2.fromOffset(420, 28),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, root) :: Frame
+	hintBadge = RefonteKit.KeyBadge(hintRow, Enum.KeyCode.ButtonA, nil, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 6,
+	})
+	CarnetKit.DressKeyBadge(hintBadge)
+	hintLabel = label(hintRow, {
+		Name = "Text",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 36, 0.5, 0),
+		Size = UDim2.new(1, -36, 1, 0),
+		FontFace = F.Hand,
+		TextColor3 = CREAM,
+		Text = T.Hints.Next,
+		ZIndex = 6,
+	}, 20)
+	outline(hintLabel, 1.5)
+end
+
+local function buildTrack(root: Frame)
+	trackGroup = make("Frame", {
+		Name = "Track",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.88),
+		Size = UDim2.fromOffset(TRACK_W, TRACK_H),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, root) :: Frame
+	stageLabel = label(trackGroup, {
+		Name = "Stage",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 0, -2),
+		Size = UDim2.fromOffset(520, 28),
+		FontFace = F.Hand,
+		TextColor3 = CREAM,
+		ZIndex = 6,
+	}, 22)
+	outline(stageLabel, 1.5)
+	percentLabel = label(trackGroup, {
+		Name = "Percent",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 1, 2),
+		Size = UDim2.fromOffset(120, 26),
+		FontFace = F.Numbers,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 6,
+	}, 22)
+	outline(percentLabel, 1.5)
+	-- Piste : segments de neige ; ceux derrière le skieur deviennent « damés » (papier clair, rayures de laiton).
+	for i = 1, TRACK_SEGMENTS do
+		local t0, t1 = (i - 1) / TRACK_SEGMENTS, i / TRACK_SEGMENTS
+		local x0, y0 = BootRules.TrackPoint(t0)
+		local x1, y1 = BootRules.TrackPoint(t1)
+		local px0, py0 = x0 * TRACK_W, y0 * TRACK_H
+		local px1, py1 = x1 * TRACK_W, y1 * TRACK_H
+		local length = math.sqrt((px1 - px0) ^ 2 + (py1 - py0) ^ 2) + 1.5
+		local segment = make("Frame", {
+			Name = `Seg{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset((px0 + px1) / 2, (py0 + py1) / 2),
+			Size = UDim2.fromOffset(length, 12),
+			Rotation = math.deg(math.atan2(py1 - py0, px1 - px0)),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.45,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}, trackGroup) :: Frame
+		table.insert(segments, segment)
+	end
+	-- Balises de piste (piquets de laiton) et arrivée.
+	for i = 1, 4 do
+		local t = i / 5
+		local x, y = BootRules.TrackPoint(t)
+		make("Frame", {
+			Name = `Pole{i}`,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromOffset(x * TRACK_W, y * TRACK_H - 4),
+			Size = UDim2.fromOffset(3, 16),
+			BackgroundColor3 = if i % 2 == 0 then K.Brass else JACKET,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		}, trackGroup)
+	end
+	local fx, fy = BootRules.TrackPoint(1)
+	local finish = make("Frame", {
+		Name = "Finish",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromOffset(fx * TRACK_W, fy * TRACK_H - 2),
+		Size = UDim2.fromOffset(3, 30),
+		BackgroundColor3 = K.LeatherDark,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, trackGroup)
+	make("Frame", {
+		Name = "Flag",
+		Position = UDim2.fromOffset(3, 0),
+		Size = UDim2.fromOffset(18, 12),
+		BackgroundColor3 = K.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, finish)
+	-- Petit skieur : skis, veste rouge, tête, bonnet doré.
+	skier = make("Frame", {
+		Name = "Skier",
+		AnchorPoint = Vector2.new(0.5, 0.9),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	}, trackGroup) :: Frame
+	make("Frame", {
+		Name = "Skis",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(32, 3),
+		BackgroundColor3 = K.LeatherDark,
+		BorderSizePixel = 0,
+		ZIndex = 9,
+	}, skier)
+	local body = make("Frame", {
+		Name = "Body",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 2, 1, -3),
+		Size = UDim2.fromOffset(11, 16),
+		Rotation = 14,
+		BackgroundColor3 = JACKET,
+		BorderSizePixel = 0,
+		ZIndex = 9,
+	}, skier)
+	make("UICorner", { CornerRadius = UDim.new(0.35, 0) }, body)
+	local head = make("Frame", {
+		Name = "Head",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, 1),
+		Size = UDim2.fromOffset(9, 9),
+		BackgroundColor3 = CREAM,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+	}, body)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, head)
+	make("Frame", {
+		Name = "Beanie",
+		Size = UDim2.new(1, 0, 0.45, 0),
+		BackgroundColor3 = K.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 10,
+	}, head)
+	-- Petits nuages de neige derrière les skis (aucun en mouvements réduits).
+	for i = 1, 3 do
+		local puff = make("Frame", {
+			Name = `Puff{i}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(7 - i, 7 - i),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.3 + i * 0.18,
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 8,
+		}, trackGroup) :: Frame
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, puff)
+		table.insert(puffs, puff)
+	end
+end
+
+local function buildReturn(root: Frame)
+	returnGroup = make("Frame", {
+		Name = "Return",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 5,
+	}, root) :: Frame
+	local plate = make("Frame", {
+		Name = "Station",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromOffset(600, 156),
+		ZIndex = 6,
+	}, returnGroup) :: Frame
+	CarnetKit.Leather(plate, 12)
+	CarnetKit.BrassCorners(plate)
+	label(plate, {
+		Name = "Welcome",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.new(0.8, 0, 0, 26),
+		FontFace = F.Hand,
+		TextColor3 = K.Gold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Return.Welcome,
+		ZIndex = 8,
+	}, 22)
+	stationName = label(plate, {
+		Name = "Name",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 36),
+		Size = UDim2.new(0.9, 0, 0, 44),
+		FontFace = F.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 8,
+	}, 36)
+	starsGlyphs = label(plate, {
+		Name = "Stars",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, -8, 0, 84),
+		Size = UDim2.fromOffset(170, 32),
+		FontFace = F.BodyBold,
+		TextColor3 = K.Gold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 8,
+	}, 30)
+	starsText = label(plate, {
+		Name = "StarsText",
+		Position = UDim2.new(0.5, 8, 0, 88),
+		Size = UDim2.fromOffset(220, 26),
+		FontFace = F.Body,
+		TextColor3 = K.Stitch,
+		ZIndex = 8,
+	}, 20)
+	skiersText = label(plate, {
+		Name = "Skiers",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 118),
+		Size = UDim2.new(0.9, 0, 0, 26),
+		FontFace = F.Body,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 8,
+	}, 20)
+	-- Bandeau « Nouveautés » d'une ligne.
+	newsRibbon = make("Frame", {
+		Name = "News",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.7),
+		Size = UDim2.fromOffset(780, 46),
+		Visible = false,
+		ZIndex = 6,
+	}, returnGroup) :: Frame
+	CarnetKit.Cartouche(newsRibbon, K.Brass)
+	local tag = make("Frame", {
+		Name = "Tag",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.fromOffset(118, 30),
+		Rotation = -3,
+		BackgroundColor3 = K.ForestInk,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, newsRibbon) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Tab) }, tag)
+	label(tag, {
+		Name = "Text",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Engraved,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.NewsLabel,
+		ZIndex = 8,
+	}, 18)
+	newsText = label(newsRibbon, {
+		Name = "Text",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 142, 0.5, 0),
+		Size = UDim2.new(1, -156, 0, 30),
+		FontFace = F.Body,
+		TextColor3 = K.Ink,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 7,
+	}, 21)
+	-- « Jouer » : support qui pulse (un seul UIScale par objet : le bouton garde celui de la sélection).
+	playHolder = make("Frame", {
+		Name = "PlayHolder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.84),
+		Size = UDim2.fromOffset(300, 84),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, returnGroup) :: Frame
+	make("UIScale", { Name = "Pulse", Scale = 1 }, playHolder)
+	local glow = make("Frame", {
+		Name = "Glow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 22, 1, 22),
+		BackgroundColor3 = K.Gold,
+		BackgroundTransparency = 0.8,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, playHolder)
+	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, glow)
+	playButton = RefonteKit.Button(playHolder, T.Return.Play, CarnetKit.ButtonColors.Primary, {
+		Name = "Play",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 7,
+	})
+	CarnetKit.DressButton(playButton, true)
+	local constraint = playButton:FindFirstChildOfClass("UITextSizeConstraint")
+	if constraint then
+		constraint.MaxTextSize = 42
+	end
+	playBadge = RefonteKit.KeyBadge(playButton, Enum.KeyCode.ButtonA, nil, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(34, 34),
+		ZIndex = 9,
+	})
+	CarnetKit.DressKeyBadge(playBadge)
+	autoLabel = label(returnGroup, {
+		Name = "Auto",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.84, 52),
+		Size = UDim2.fromOffset(400, 24),
+		FontFace = F.Body,
+		TextColor3 = CREAM,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 6,
+	}, 18)
+	outline(autoLabel, 1.5)
+end
+
+local function buildWarning(screen: Components.ScaledScreen)
+	local root = screen.root
+	local card = make("Frame", {
+		Name = "Warning",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(780, 400),
+		Active = true,
+		ZIndex = 5,
+	}, root) :: Frame
+	CarnetKit.Cartouche(card, K.Leather)
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Thickness = 3
+	end
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(K.PaperLight, K.PaperShade) }, card)
+	CarnetKit.BrassCorners(card)
+	-- Pastille « ! » de laiton (jamais la couleur seule : le titre dit de quoi il s'agit).
+	local badge = make("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 20),
+		Size = UDim2.fromOffset(60, 60),
+		BackgroundColor3 = K.Brass,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, card) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, badge)
+	make("UIStroke", { Color = K.BrassDark, Thickness = 2 }, badge)
+	label(badge, {
+		Name = "Mark",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Numbers,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "!",
+		ZIndex = 7,
+	}, 40)
+	label(card, {
+		Name = "Title",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 88),
+		Size = UDim2.new(0.9, 0, 0, 42),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Warning.Title,
+		ZIndex = 6,
+	}, 34)
+	label(card, {
+		Name = "Body",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 136),
+		Size = UDim2.new(0.88, 0, 0, 92),
+		FontFace = F.Body,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextWrapped = true,
+		Text = T.Warning.Body,
+		ZIndex = 6,
+	}, 24)
+	label(card, {
+		Name = "Note",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 232),
+		Size = UDim2.new(0.88, 0, 0, 26),
+		FontFace = F.Body,
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = T.Warning.Note,
+		ZIndex = 6,
+	}, 19)
+	warnReduce = RefonteKit.Button(card, T.Warning.Reduce, CarnetKit.ButtonColors.Secondary, {
+		Name = "Reduce",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, -14, 0, 280),
+		Size = UDim2.fromOffset(300, 62),
+		ZIndex = 7,
+	})
+	CarnetKit.DressButton(warnReduce, false)
+	warnContinue = RefonteKit.Button(card, T.Warning.Continue, CarnetKit.ButtonColors.Go, {
+		Name = "Continue",
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.new(0.5, 14, 0, 280),
+		Size = UDim2.fromOffset(300, 62),
+		ZIndex = 7,
+	})
+	CarnetKit.DressButton(warnContinue, false)
+	warnContinue.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	warnBadge = RefonteKit.KeyBadge(warnContinue, Enum.KeyCode.ButtonA, nil, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 9,
+	})
+	CarnetKit.DressKeyBadge(warnBadge)
+	warnReduce.NextSelectionRight = warnContinue
+	warnContinue.NextSelectionLeft = warnReduce
+	card.SelectionGroup = true
+	pcall(function()
+		local box = card :: any
+		box.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+		box.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+		box.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+		box.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
+	end)
+	-- Minuteur des 3 s (barre de laiton qui se vide ; disparaît dès que le joueur choisit lui-même).
+	warnTimer = make("Frame", {
+		Name = "Timer",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(420, 5),
+		BackgroundColor3 = K.PaperShade,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, card) :: Frame
+	warnTimerFill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = K.BrassDark,
+		BorderSizePixel = 0,
+		ZIndex = 7,
+	}, warnTimer) :: Frame
+end
+
+-- ===== Construction des écrans =====
+
+local function fullScreen(name: string, order: number): ScreenGui
+	local gui = make("ScreenGui", {
+		Name = name,
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = order,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Enabled = true,
+	}) :: ScreenGui
+	pcall(function()
+		(gui :: any).ScreenInsets = Enum.ScreenInsets.None
+	end)
+	return gui
+end
+
+local function uiScale(): number
+	local preference = deps.getUiScalePreference
+	if preference then
+		local ok, value = pcall(preference)
+		if ok and typeof(value) == "number" then
+			return value
+		end
+	end
+	return 1
+end
+
+local function build()
+	local gui = playerGui()
+	local backdrop = fullScreen("MET_BootBackdrop", ORDER_BACKDROP)
+	art = buildArt(backdrop)
+	-- Bas assombri : astuces et piste lisibles sur le ciel comme sur la station en direct.
+	local shade = make("Frame", {
+		Name = "Vignette",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.5),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = 20,
+	}, backdrop) :: Frame
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(1, 0.35),
+		}),
+	}, shade)
+	vignette = shade
+	backdrop.Parent = gui
+	backdropGui = backdrop
+
+	local screen = Components.scaledScreen(gui, "MET_Boot", ORDER_CONTENT, uiScale, nil)
+	screen.gui.Enabled = true
+	content = screen
+	-- Clic ou toucher n'importe où : astuce suivante / passer l'attente minimale.
+	catcher = make("TextButton", {
+		Name = "Catcher",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		ZIndex = 1,
+	}, screen.root) :: TextButton
+	buildTitle(screen.root)
+	buildTip(screen.root)
+	buildTrack(screen.root)
+	buildReturn(screen.root)
+	label(screen.root, {
+		Name = "Version",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -8, 1, -4),
+		Size = UDim2.fromOffset(160, 20),
+		FontFace = F.Body,
+		TextColor3 = CREAM,
+		TextTransparency = 0.35,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = Strings.Fill(T.Version, { v = BootConfig.Version }),
+		ZIndex = 5,
+	}, 16)
+
+	local veilScreen = fullScreen("MET_BootVeil", ORDER_VEIL)
+	veil = make("Frame", {
+		Name = "Veil",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("07090F"),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = 1,
+	}, veilScreen) :: Frame
+	veilScreen.Parent = gui
+	veilGui = veilScreen
+
+	local warnScreen = Components.scaledScreen(gui, "MET_BootWarning", ORDER_WARNING, uiScale, nil)
+	warningScreen = warnScreen
+	buildWarning(warnScreen)
+	warnScreen.gui.Enabled = false
+end
+
+-- ===== Astuces =====
+
+local function tipTextOf(def: BootConfig.TipDef): string
+	return (T.Tips :: any)[def.id] or ""
+end
+
+local function showTip(index: number, animate: boolean)
+	if #tips == 0 then
+		tipCard.Visible = false
+		hintRow.Visible = false
+		return
+	end
+	tipIndex = (index - 1) % #tips + 1
+	local def = tips[tipIndex]
+	local text = tipTextOf(def)
+	local color, ink = kindStyle(def.kind)
+	local function apply()
+		tipKind.Text = (T.Kinds :: any)[def.kind] or ""
+		tipKind.TextColor3 = ink
+		tipKindTag.BackgroundColor3 = color
+		tipText.Text = text
+	end
+	tipShownAt = os.clock()
+	tipSeconds = BootRules.TipSeconds(text)
+	if not animate then
+		apply()
+		return
+	end
+	-- Sortie 0,12 s, entrée 0,25 s (papier : léger glissement vers le haut ; calme : fondu seul).
+	local still = calm()
+	tween(tipText, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(tipKind, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	task.delay(0.12, function()
+		apply()
+		local base = UDim2.new(0, 170, 0.5, 0)
+		tipText.Position = if still then base else UDim2.new(0, 170, 0.5, 8)
+		tween(tipText, if still then 0.15 else 0.25, { TextTransparency = 0, Position = base })
+		tween(tipKind, if still then 0.15 else 0.25, { TextTransparency = 0 })
+	end)
+end
+
+local function refreshHint()
+	local d = device()
+	if phase == "Loading" or phase == "Dark" or phase == "Ready" then
+		hintBadge.set(d)
+		hintLabel.Text = if d == "Touch"
+			then T.Hints.NextTouch
+			elseif d == "KeyboardMouse" then T.Hints.NextKeyboard
+			else T.Hints.Next
+		hintLabel.Position = if d == "Gamepad" then UDim2.new(0, 36, 0.5, 0) else UDim2.new(0, 0, 0.5, 0)
+	end
+	playBadge.set(d)
+	warnBadge.set(d)
+end
+
+-- ===== Progression =====
+
+local function valleyModel(): Instance?
+	local index = player:GetAttribute(ATTR.ValleyIndex)
+	if typeof(index) ~= "number" or index < 1 then
+		return nil
+	end
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	return if container then container:FindFirstChild(World.ValleyPrefix .. index) else nil
+end
+
+local function gather(): BootRules.LoadState
+	local valley = valleyModel()
+	local occupied = valley ~= nil
+		and valley:GetAttribute(VATTR.State) == "Occupied"
+		and valley:GetAttribute(VATTR.OwnerUserId) == player.UserId
+	local station = if valley then valley:FindFirstChild(World.StationName) else nil
+	local present = 0
+	if station then
+		for _, child in station:GetChildren() do
+			if child:IsA("Model") and child:FindFirstChildWhichIsA("BasePart", true) then
+				present += 1
+			end
+		end
+	end
+	local queue = ContentProvider.RequestQueueSize
+	queueMax = math.max(queueMax, queue)
+	local character = player.Character
+	local expected = if valley then valley:GetAttribute(VATTR.StationModels) else nil
+	return {
+		gameLoaded = game:IsLoaded(),
+		dataLoaded = player:GetAttribute(ATTR.DataState) == "Loaded",
+		settingsLoaded = settingsLoaded(),
+		valleyReady = occupied,
+		characterReady = character ~= nil and character:FindFirstChild("HumanoidRootPart") ~= nil,
+		stationReady = station ~= nil,
+		expectedModels = if typeof(expected) == "number" then expected else nil,
+		presentModels = present,
+		queueMax = queueMax,
+		queueNow = queue,
+		handedOff = handedOff,
+	}
+end
+
+local function placeSkier(progress: number)
+	local x, y = BootRules.TrackPoint(progress)
+	skier.Position = UDim2.fromOffset(x * TRACK_W, y * TRACK_H)
+	skier.Rotation = BootRules.TrackAngle(progress, TRACK_W, TRACK_H)
+	local done = math.floor(progress * TRACK_SEGMENTS + 0.5)
+	for i, segment in segments do
+		local groomed = i <= done
+		segment.BackgroundColor3 = if groomed then K.PaperLight else Color3.new(1, 1, 1)
+		segment.BackgroundTransparency = if groomed then 0.05 else 0.55
+	end
+	local still = calm()
+	for i, puff in puffs do
+		local back = progress - i * 0.012
+		puff.Visible = not still and progress > 0.02 and progress < 0.999 and back > 0
+		if puff.Visible then
+			local px, py = BootRules.TrackPoint(back)
+			puff.Position = UDim2.fromOffset(px * TRACK_W, py * TRACK_H - 2 - i)
+		end
+	end
+	percentLabel.Text = Strings.Fill(T.Percent, { n = math.floor(progress * 100 + 0.5) })
+end
+
+-- ===== Décor animé =====
+
+local function animateArt(now: number)
+	if calm() then
+		return
+	end
+	for _, layer in layers do
+		local x = -0.1 + layer.amplitude * math.sin(now * 2 * math.pi / layer.period)
+		layer.frame.Position = UDim2.fromScale(x, 0)
+	end
+	for _, chair in chairs do
+		local t = (now / CHAIR_LOOP_SECONDS + chair.offset) % 1
+		local p = cableFrom:Lerp(cableTo, t)
+		chair.frame.Position = UDim2.fromScale(p.X, p.Y)
+	end
+	for _, flake in flakes do
+		local y = (flake.y + now * flake.speed) % 1.05
+		local x = flake.x + flake.sway * math.sin(now * 1.3 + flake.phase)
+		flake.frame.Position = UDim2.fromScale(x, y - 0.025)
+	end
+end
+
+local function placeStill()
+	for _, chair in chairs do
+		local p = cableFrom:Lerp(cableTo, chair.offset)
+		chair.frame.Position = UDim2.fromScale(p.X, p.Y)
+	end
+end
+
+-- ===== Avertissement =====
+
+local function markSeen(id: string)
+	if deps.preview then
+		print(`[Boot] démonstration : « déjà vu » {id} non envoyé`)
+		return
+	end
+	local send = deps.markSeen
+	if send then
+		local ok, err = pcall(send, id)
+		if not ok then
+			warn(`[Boot] « déjà vu » {id} : {err}`)
+		end
+	end
+end
+
+local function applyReduce(): boolean
+	local s = deps.settings
+	if s == nil or deps.preview then
+		return true
+	end
+	local ok, accepted = pcall(function()
+		return s.Set({ comfort = { reduceFlashes = true } })
+	end)
+	return ok and accepted == true
+end
+
+local titleRevealed = false
+
+-- Entrée du titre quand le chargement devient visible : fondu + 12 px vers le haut (calme : fondu court).
+local function revealTitle()
+	if titleRevealed then
+		return
+	end
+	titleRevealed = true
+	local still = calm()
+	for _, child in titleGroup:GetDescendants() do
+		if child:IsA("TextLabel") then
+			local final = child:GetAttribute("FinalTransparency")
+			tween(
+				child,
+				if still then 0.15 else 0.6,
+				{ TextTransparency = if typeof(final) == "number" then final else 0 }
+			)
+		end
+	end
+	if not still then
+		titleGroup.Position = UDim2.new(0.5, 0, 0.22, 12)
+		tween(titleGroup, 0.6, { Position = UDim2.fromScale(0.5, 0.22) })
+	end
+end
+
+local function fadeVeil(alpha: number, seconds: number): Tween?
+	local v = veil
+	if v == nil then
+		return nil
+	end
+	return tween(
+		v,
+		if calm() then math.min(seconds, 0.15) else seconds,
+		{ BackgroundTransparency = 1 - alpha },
+		Enum.EasingStyle.Sine,
+		Enum.EasingDirection.InOut
+	)
+end
+
+local function closeWarning()
+	if warningResolved then
+		return
+	end
+	warningResolved = true
+	local screen = warningScreen
+	if screen then
+		if GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(screen.gui) then
+			GuiService.SelectedObject = nil
+		end
+		screen.gui.Enabled = false
+	end
+	if warned then
+		markSeen(BootConfig.WarningId)
+	end
+	if phase == "Warning" then
+		phase = "Loading"
+		loadingShownAt = os.clock()
+	end
+	fadeVeil(0, 0.35)
+	revealTitle()
+	refreshHint()
+end
+
+local function openWarning()
+	warned = true
+	warningOpenedAt = os.clock()
+	phase = "Warning"
+	fadeVeil(0.94, 0.25)
+	local screen = warningScreen
+	if screen then
+		screen.gui.Enabled = true
+		screen.refresh()
+	end
+	warnTimerFill.Size = UDim2.fromScale(1, 1)
+	warnTimer.Visible = true
+	TweenService:Create(warnTimerFill, TweenInfo.new(BootConfig.WarningSeconds, Enum.EasingStyle.Linear), {
+		Size = UDim2.fromScale(0, 1),
+	}):Play()
+	refreshHint()
+	if device() == "Gamepad" then
+		GuiService.SelectedObject = warnContinue
+	end
+end
+
+local function touchWarning()
+	if phase ~= "Warning" or warningTouched then
+		return
+	end
+	warningTouched = true
+	warnTimer.Visible = false
+end
+
+-- ===== Fermeture =====
+
+local function cleanup()
+	for _, connection in connections do
+		pcall(function()
+			connection:Disconnect()
+		end)
+	end
+	table.clear(connections)
+	for _, t in liveTweens do
+		t:Cancel()
+	end
+	table.clear(liveTweens)
+	local cam = cameraTween
+	cameraTween = nil
+	if cam then
+		cam:Cancel()
+	end
+	local selected = GuiService.SelectedObject
+	for _, gui in { backdropGui, content and content.gui, veilGui, warningScreen and warningScreen.gui } do
+		if gui then
+			if selected and selected:IsDescendantOf(gui) then
+				GuiService.SelectedObject = nil
+			end
+			gui:Destroy()
+		end
+	end
+	backdropGui, art, vignette, content, veilGui, veil, warningScreen = nil, nil, nil, nil, nil, nil, nil
+	table.clear(flakes)
+	table.clear(chairs)
+	table.clear(layers)
+	table.clear(segments)
+	table.clear(puffs)
+	phase = "Off"
+end
+
+-- ===== Boucle =====
+
+local function decide()
+	if seen ~= nil then
+		return
+	end
+	if player:GetAttribute(ATTR.DataState) ~= "Loaded" and not deps.preview then
+		return
+	end
+	local current = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+	if deps.preview then
+		current = (deps :: any).previewSeen or current
+	end
+	seen = current
+	newPlayer = BootRules.IsNewPlayer(current)
+	if BootRules.NeedsWarning(current, BootConfig.WarningId) then
+		openWarning()
+	else
+		warningResolved = true
+		if phase == "Dark" then
+			phase = "Loading"
+			loadingShownAt = os.clock()
+			fadeVeil(0, 0.35)
+			revealTitle()
+		end
+	end
+end
+
+local function update(now: number, dt: number)
+	if phase == "Off" or phase == "Closing" then
+		return
+	end
+	decide()
+	if phase == "Dark" and now - shownAt >= BootConfig.DarkMaxSeconds then
+		-- Profil lent : on montre le chargement ; l'avertissement viendra par-dessus si besoin.
+		phase = "Loading"
+		loadingShownAt = now
+		fadeVeil(0, 0.35)
+		revealTitle()
+	end
+	if
+		phase == "Warning"
+		and BootRules.WarningAutoContinue(now - warningOpenedAt, warningTouched, BootConfig.WarningSeconds)
+	then
+		closeWarning()
+	end
+	if pendingReduce and settingsLoaded() and applyReduce() then
+		pendingReduce = false
+	end
+	if now - lastGather >= GATHER_SECONDS then
+		lastGather = now
+		if deps.preview then
+			local elapsed = now - shownAt
+			loadState = {
+				gameLoaded = true,
+				dataLoaded = elapsed > 0.6,
+				settingsLoaded = elapsed > 0.8,
+				valleyReady = elapsed > 1.4,
+				characterReady = elapsed > 1.6,
+				stationReady = elapsed > 2,
+				expectedModels = 40,
+				presentModels = math.clamp(math.floor((elapsed - 2) * 14), 0, 40),
+				queueMax = 60,
+				queueNow = math.max(0, 60 - math.floor(elapsed * 14)),
+				handedOff = handedOff,
+			}
+		else
+			local ok, state = pcall(gather)
+			if ok then
+				loadState = state
+			end
+		end
+	end
+	local state = loadState
+	if state then
+		state.handedOff = handedOff
+		progressShown = BootRules.Step(progressShown, BootRules.Progress(state), dt)
+		stageLabel.Text = `{(T.Stages :: any)[BootRules.Stage(state)]}`
+	end
+	if phase == "Loading" or phase == "Ready" or phase == "Warning" or phase == "Dark" then
+		placeSkier(progressShown)
+		if phase ~= "Dark" and phase ~= "Warning" and #tips > 0 and now - tipShownAt >= tipSeconds then
+			showTip(tipIndex + 1, true)
+		end
+	end
+	if phase == "Play" then
+		local left = BootConfig.PlayAutoSeconds - (now - (playReadyAt - 0.35))
+		autoLabel.Visible = left <= 10 and left > 0
+		if autoLabel.Visible then
+			autoLabel.Text = Strings.Fill(T.Return.Auto, { n = math.ceil(left) })
+		end
+		if left <= 0 then
+			playPressed = true
+		end
+	end
+	animateArt(now)
+	-- Garde-fou : jamais d'écran bloqué si le contrôleur ne relâche rien (hors « Jouer », qui part tout seul).
+	if phase ~= "Play" and now - shownAt > BootConfig.SafetySeconds then
+		warn("[Boot] garde-fou : écran de démarrage relâché sans contrôleur")
+		BootScreen.Release()
+	end
+end
+
+local function onAdvance()
+	if phase == "Warning" then
+		return -- les boutons de l'avertissement décident
+	elseif phase == "Play" then
+		if os.clock() >= playReadyAt then
+			playPressed = true
+		end
+	elseif phase == "Loading" or phase == "Ready" then
+		skipRequested = true
+		showTip(tipIndex + 1, true)
+	end
+end
+
+local function connectInput()
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			if processed then
+				return
+			end
+			local key = input.KeyCode
+			if key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter or key == Enum.KeyCode.Space then
+				if phase == "Warning" then
+					closeWarning()
+				else
+					onAdvance()
+				end
+			elseif key == Enum.KeyCode.ButtonA then
+				if phase == "Warning" then
+					closeWarning() -- rien de choisi (sélection perdue) : Croix = Continuer
+				else
+					onAdvance()
+				end
+			end
+		end)
+	)
+	table.insert(connections, catcher.Activated:Connect(onAdvance))
+	table.insert(
+		connections,
+		warnContinue.Activated:Connect(function()
+			playSound("UiConfirm", 0.6)
+			closeWarning()
+		end)
+	)
+	table.insert(
+		connections,
+		warnReduce.Activated:Connect(function()
+			touchWarning()
+			playSound("UiConfirm", 0.6)
+			if not applyReduce() then
+				pendingReduce = true -- réglages pas encore chargés : appliqué dès qu'ils le sont
+			end
+			warnReduce.Text = T.Warning.Reduced
+			warnReduce.Active = false
+			task.delay(0.6, closeWarning)
+		end)
+	)
+	for _, button in { warnContinue, warnReduce } do
+		table.insert(connections, button.MouseEnter:Connect(touchWarning))
+		table.insert(
+			connections,
+			button.SelectionGained:Connect(function()
+				if os.clock() - warningOpenedAt > 0.2 then
+					touchWarning() -- la sélection posée à l'ouverture ne compte pas
+				end
+			end)
+		)
+	end
+	table.insert(
+		connections,
+		playButton.Activated:Connect(function()
+			if phase == "Play" and os.clock() >= playReadyAt then
+				playPressed = true
+			end
+		end)
+	)
+	local input = deps.input
+	if input and input.DeviceChanged then
+		local ok, connection = pcall(function()
+			return input.DeviceChanged:Connect(refreshHint)
+		end)
+		if ok and connection ~= nil then
+			table.insert(connections, connection)
+		end
+	end
+	table.insert(connections, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshHint))
+	local last = os.clock()
+	local accumulated = 0
+	table.insert(
+		connections,
+		RunService.Heartbeat:Connect(function(dt: number)
+			accumulated += dt
+			if accumulated < TICK then
+				return
+			end
+			local now = os.clock()
+			local step = now - last
+			last = now
+			accumulated = 0
+			local ok, err = pcall(update, now, step)
+			if not ok then
+				warn(`[Boot] {err}`)
+			end
+		end)
+	)
+end
+
+-- ===== API =====
+
+function BootScreen.IsActive(): boolean
+	return phase ~= "Off"
+end
+
+function BootScreen.Show(dependencies: Deps)
+	if phase ~= "Off" then
+		return
+	end
+	deps = dependencies
+	phase = "Dark"
+	shownAt = os.clock()
+	loadingShownAt = nil
+	skipRequested, warned, warningResolved, warningTouched, pendingReduce = false, false, false, false, false
+	newsShown, playPressed, handedOff = false, false, false
+	playReadyAt = math.huge
+	progressShown, queueMax, lastGather = 0, 0, -math.huge
+	seen, loadState = nil, nil
+	startMusic()
+	local ok, err = pcall(build)
+	if not ok then
+		warn(`[Boot] écran non construit : {err}`)
+		stopMusic(0.5)
+		cleanup()
+		return
+	end
+	tips = BootRules.OrderTips(BootRules.SelectTips(BootConfig.Tips :: any, flags()) :: any, os.time()) :: any
+	showTip(1, false)
+	if calm() then
+		placeStill()
+	end
+	-- Titre caché jusqu'à ce que le chargement soit visible (revealTitle).
+	titleRevealed = false
+	for _, child in titleGroup:GetDescendants() do
+		if child:IsA("TextLabel") then
+			child:SetAttribute("FinalTransparency", child.TextTransparency)
+			child.TextTransparency = 1
+		end
+	end
+	connectInput()
+	refreshHint()
+end
+
+local function waitUntil(condition: () -> boolean, timeout: number)
+	local deadline = os.clock() + timeout
+	while not condition() and os.clock() < deadline and phase ~= "Off" do
+		task.wait(0.05)
+	end
+end
+
+-- Plan fixe en hauteur sur la station du joueur (caméra figée par le contrôleur) + travelling très lent.
+local function stationShot(root: BasePart?)
+	local camera = Workspace.CurrentCamera
+	if root == nil or camera == nil or camera.CameraType ~= Enum.CameraType.Scriptable then
+		return
+	end
+	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if look.Magnitude < 1e-3 then
+		return
+	end
+	local flat = look.Unit
+	local p = root.Position
+	local target = p + flat * 70 + Vector3.new(0, 2, 0)
+	local from = p - flat * 34 + Vector3.new(0, 20, 0)
+	camera.CFrame = CFrame.lookAt(from, target)
+	if not calm() then
+		local t = TweenService:Create(
+			camera,
+			TweenInfo.new(BootConfig.PlayAutoSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+			{ CFrame = CFrame.lookAt(from + flat * 7 - Vector3.new(0, 2, 0), target) }
+		)
+		t:Play()
+		cameraTween = t
+	end
+end
+
+-- Fondu du décor dessiné vers le jeu (CanvasGroup seulement le temps du fondu, roblox-ui : sinon image floue).
+local function revealLive(seconds: number)
+	local backdrop = backdropGui
+	local drawn = art
+	if backdrop == nil or drawn == nil then
+		return
+	end
+	local group = make("CanvasGroup", {
+		Name = "Fade",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		GroupTransparency = 0,
+		ZIndex = 1,
+	}, backdrop) :: CanvasGroup
+	drawn.Parent = group
+	local t = tween(group, seconds, { GroupTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	t.Completed:Connect(function()
+		group:Destroy()
+	end)
+	art = nil
+	table.clear(flakes)
+	table.clear(chairs)
+	table.clear(layers)
+end
+
+local function fillReturnCard()
+	local valley = valleyModel()
+	local owner = if valley then valley:GetAttribute(VATTR.OwnerName) else nil
+	local name = if typeof(owner) == "string" and owner ~= "" then owner else player.DisplayName
+	local skiers = player:GetAttribute(ATTR.SkiersPresent)
+	if typeof(skiers) ~= "number" or skiers <= 0 then
+		skiers = player:GetAttribute(ATTR.VisitorCount)
+	end
+	local summary = BootRules.ReturnSummary(name, player:GetAttribute(ATTR.Stars), skiers)
+	if deps.preview then
+		summary = BootRules.ReturnSummary(player.DisplayName, 3, 42)
+	end
+	stationName.Text = if summary.name ~= ""
+		then Strings.Fill(T.Return.Station, { name = summary.name })
+		else T.Return.StationNoName
+	starsGlyphs.Text = BootRules.StarsGlyphs(summary.stars)
+	starsText.Text = Strings.Fill(T.Return.Stars, { n = summary.stars })
+	skiersText.Visible = summary.skiers > 0
+	skiersText.Text = if summary.skiers == 1
+		then T.Return.SkiersOne
+		else Strings.Fill(T.Return.Skiers, { n = summary.skiers })
+	-- Bandeau « Nouveautés » : une fois par version (identifiant déclaré au serveur seulement).
+	local current = seen or {}
+	local newsLine = (T.News :: any)[BootConfig.NewsId]
+	local due = BootRules.NewsDue(current, BootConfig.NewsId, false, idDeclared(BootConfig.NewsId))
+	if deps.preview then
+		due = true
+	end
+	newsShown = due and typeof(newsLine) == "string" and newsLine ~= ""
+	newsRibbon.Visible = newsShown
+	newsText.Text = if newsShown then newsLine else ""
+end
+
+local function sendMarks()
+	local current = seen or {}
+	local marks = BootRules.MarksAfterBoot(current, {
+		warningId = BootConfig.WarningId,
+		newsId = BootConfig.NewsId,
+		warned = false, -- déjà envoyé à la fermeture de l'avertissement
+		newsShown = newsShown,
+		newsDeclared = idDeclared(BootConfig.NewsId),
+	}, newPlayer)
+	for _, id in marks do
+		markSeen(id)
+	end
+end
+
+-- Fin du chargement (contrôleur d'arrivée). Yield. Retourne false si l'écran n'est pas actif.
+function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolean
+	if phase == "Off" or phase == "Closing" or phase == "Black" then
+		return false
+	end
+	-- 1. Avertissement d'abord (au plus 60 s si le joueur réfléchit), puis le chargement visible un minimum.
+	waitUntil(function()
+		return warningResolved
+	end, 60)
+	if phase == "Off" or phase == "Closing" then
+		return false
+	end
+	if not warningResolved then
+		closeWarning()
+	end
+	waitUntil(function()
+		local since = loadingShownAt
+		return skipRequested or (since ~= nil and os.clock() - since >= BootConfig.MinLoadingSeconds)
+	end, BootConfig.MinLoadingSeconds + 2)
+	if phase == "Off" or phase == "Closing" then
+		return false -- relâché pendant l'attente (garde-fou)
+	end
+	-- 2. La barre arrive au bout (la vraie fin est maintenant connue).
+	handedOff = true
+	phase = "Ready"
+	waitUntil(function()
+		return progressShown >= 0.999
+	end, 1.2)
+	if phase ~= "Ready" then
+		return false
+	end
+	placeSkier(1)
+	stageLabel.Text = T.Stages.Ready
+	if kind == "First" then
+		-- Nouveau joueur : noir, puis l'ouverture (début guidé inchangé). Aucune carte, aucun « Jouer ».
+		sendMarks()
+		stopMusic(0.8, true)
+		phase = "Black"
+		local t = fadeVeil(1, 0.45)
+		if t then
+			t.Completed:Wait()
+		end
+		local screen = content
+		if screen then
+			screen.gui.Enabled = false
+		end
+		return true
+	end
+	-- 3. Joueur qui revient : sa station en direct, sa carte, « Jouer ».
+	fillReturnCard()
+	if not deps.preview then
+		stationShot(options and options.root)
+	end
+	local still = calm()
+	revealLive(if still then 0.15 else 0.7)
+	tipCard.Visible = false
+	hintRow.Visible = false
+	trackGroup.Visible = false
+	returnGroup.Visible = true
+	if not still then
+		local holderScale = playHolder:FindFirstChild("Pulse") :: UIScale?
+		if holderScale then
+			holderScale.Scale = 0.85
+			tween(holderScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			task.delay(0.35, function()
+				if phase == "Play" then
+					loop(holderScale, 0.8, { Scale = 1.05 })
+				end
+			end)
+		end
+		local glow = playHolder:FindFirstChild("Glow")
+		if glow then
+			loop(glow, 0.8, { BackgroundTransparency = 0.55 })
+		end
+	end
+	phase = "Play"
+	playReadyAt = os.clock() + 0.35 -- un appui déjà en cours ne lance pas la partie
+	playPressed = false
+	refreshHint()
+	if device() == "Gamepad" then
+		GuiService.SelectedObject = playButton
+	end
+	waitUntil(function()
+		return playPressed
+	end, BootConfig.PlayAutoSeconds + 5)
+	-- 4. « Jouer » : cloche de remontée, souffle qui monte, musique qui enfle puis laisse la place à celle du jeu.
+	phase = "Closing"
+	sendMarks()
+	playSound(BootConfig.PlayBell, 0.9)
+	task.delay(0.12, function()
+		playSound(BootConfig.PlayRise, 0.45)
+	end)
+	local sound = music
+	if sound then
+		tween(sound, 1.2, { Volume = BootConfig.MusicHigh * musicFactor() }, Enum.EasingStyle.Sine)
+		task.delay(1.4, function()
+			stopMusic(4)
+		end)
+	end
+	local holderScale = playHolder:FindFirstChild("Pulse") :: UIScale?
+	if holderScale and not still then
+		tween(holderScale, 0.12, { Scale = 1.12 }, Enum.EasingStyle.Back)
+	end
+	task.wait(0.15)
+	local fadeSeconds = if still then 0.15 else 0.45
+	local screen = content
+	if screen then
+		for _, object in screen.root:GetDescendants() do
+			if object:IsA("TextLabel") or object:IsA("TextButton") then
+				tween(object, fadeSeconds, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			elseif object:IsA("ImageLabel") then
+				tween(object, fadeSeconds, { ImageTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			elseif object:IsA("UIStroke") then
+				tween(object, fadeSeconds, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+			if object:IsA("GuiObject") and object.BackgroundTransparency < 1 then
+				tween(
+					object,
+					fadeSeconds,
+					{ BackgroundTransparency = 1 },
+					Enum.EasingStyle.Quad,
+					Enum.EasingDirection.In
+				)
+			end
+		end
+	end
+	local shade = vignette
+	if shade then
+		tween(shade, fadeSeconds, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	end
+	task.wait(fadeSeconds)
+	cleanup()
+	return true
+end
+
+-- Relâche l'écran : efface le noir laissé par HandOff("First"), ou tout l'écran (garde-fou, échec du contrôleur).
+function BootScreen.Release()
+	if phase == "Off" or phase == "Closing" then
+		return -- déjà en train de se fermer (appels en double de l'arrivée : sans effet)
+	end
+	if phase == "Play" then
+		playPressed = true -- HandOff en cours : il finit lui-même
+		return
+	end
+	phase = "Closing"
+	stopMusic(0.8)
+	local v = veil
+	local screen = content
+	if screen then
+		screen.gui.Enabled = false
+	end
+	local warnGui = warningScreen
+	if warnGui then
+		warnGui.gui.Enabled = false
+	end
+	if v then
+		local backdrop = backdropGui
+		if backdrop then
+			backdrop.Enabled = false
+		end
+		local t = tween(v, if calm() then 0.15 else 0.35, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+		t.Completed:Wait()
+	end
+	cleanup()
+end
+
+-- Démonstration (UI/LaunchUiDemo) : séquence complète sans contrôleur ni envoi. "First" | "Return".
+function BootScreen.Preview(kind: HandOffKind, withWarning: boolean?)
+	if phase ~= "Off" then
+		BootScreen.Release()
+		task.wait(0.5)
+	end
+	local fakeSeen: { [string]: any } = {}
+	if kind == "Return" then
+		fakeSeen.Arrival = true
+	end
+	if withWarning == false then
+		fakeSeen[BootConfig.WarningId] = true
+	end
+	BootScreen.Show({ preview = true, previewSeen = fakeSeen } :: any)
+	task.spawn(function()
+		task.wait(3.2)
+		BootScreen.HandOff(kind, nil)
+		if kind == "First" then
+			task.wait(1)
+			BootScreen.Release()
+		end
+	end)
+end
+
+return BootScreen

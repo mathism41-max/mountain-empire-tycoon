@@ -21,9 +21,13 @@
 -- sous l'absence (UI/NextActionLine, attribut NextAction posé par Services/NextActionService pour un joueur qui
 -- revient). Sans gains mais avec une action conseillée, la carte s'ouvre quand même (« Bon retour ! » + la ligne, sans
 -- montant). La ligne suit l'attribut s'il arrive après l'ouverture. Aucun pas au sol.
+-- Séquence au démarrage (ui-ux, 2026-12-10, docs/ui/DEMARRAGE.md §5) : le montant défile de 0 à la somme (Motion.CountUp)
+-- et une pluie de billets verts (l'icône du HUD) tombe sur la carte pendant ~1,5 s (UI/BootRules.BillRain,
+-- déterministe). « Réduire les mouvements » : montant final tout de suite, aucune pluie.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -31,11 +35,13 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
+local BootRules = require(script.Parent:WaitForChild("BootRules"))
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local NextActionLine = require(script.Parent:WaitForChild("NextActionLine"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -48,6 +54,8 @@ local make = Components.make
 
 local DISPLAY_ORDER = 14
 local MAX_CENTS = 1e12 -- borne d'affichage seulement (le serveur plafonne déjà le solde)
+local RAIN_BILLS = 14 -- billets de la pluie (DEMARRAGE §5)
+local RAIN_SECONDS = 2.2 -- la couche de pluie disparaît après ce temps
 
 export type Deps = {
 	input: any?,
@@ -204,6 +212,45 @@ local function build(playerGui: Instance)
 	end)
 end
 
+-- Pluie de billets verts sur la carte (aucune en « Réduire les mouvements »). Couche posée sur la fenêtre, détruite
+-- après RAIN_SECONDS ; rien n'est gardé entre deux ouvertures.
+local function billRain()
+	local win = window
+	if win == nil or Motion.IsCalm() then
+		return
+	end
+	local layer = make("Frame", {
+		Name = "BillRain",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+	}, win.frame) :: Frame
+	for _, bill in BootRules.BillRain(RAIN_BILLS, math.floor(os.clock() * 1000)) do
+		local side = math.floor(40 * bill.size)
+		local icon = Icons.Make(layer, "MoneyCoin", {
+			Name = "Bill",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(bill.x, -0.12),
+			Size = UDim2.fromOffset(side, side),
+			Rotation = bill.spin * 0.3,
+			ZIndex = 41,
+		})
+		for _, child in icon:GetDescendants() do
+			if child:IsA("GuiObject") then
+				child.ZIndex = 41
+			end
+		end
+		local fall = TweenInfo.new(bill.fall, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, bill.delay)
+		TweenService:Create(icon, fall, {
+			Position = UDim2.fromScale(bill.x + bill.sway, 1.12),
+			Rotation = bill.spin,
+		}):Play()
+	end
+	task.delay(RAIN_SECONDS, function()
+		layer:Destroy()
+	end)
+end
+
 -- Ligne « Une amélioration à faire » (U1 lot 3) : texte, ou nil.
 local function nextLine(): string?
 	local ok, line = pcall(NextActionLine.Read, player)
@@ -297,6 +344,10 @@ function OfflineCard.TryShow(allowed: boolean)
 	end
 	win.open(closeButton)
 	Feedback.Play(if gains then "ObjectiveReward" else "UiConfirm", { gui = if gains then amountLabel else nextLabel })
+	if gains then
+		Motion.CountUp(amountLabel, 0, card.cents, { format = Format.Money })
+		billRain()
+	end
 end
 
 -- Cinématique qui démarre : la carte se ferme et reviendra à la fin (rien n'est perdu).
