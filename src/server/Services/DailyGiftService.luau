@@ -133,7 +133,14 @@ local function onDailyGiftOpen(player: Player)
 	store(player, data, out)
 	if gift.ice ~= nil then
 		local iceOk, iceErr = ChestService.OpenIce(player, gift.ice)
-		if not iceOk then
+		if not iceOk and iceErr == "Cap" then
+			-- Relecture QA m-6 : OpenIce écrête déjà les éclats (le coffre s'ouvre) ; filet : si un "Cap" revenait, le
+			-- cadeau du cycle est donné SANS le coffre de glace (jamais tout le cadeau bloqué), journalisé.
+			warn(
+				`[DailyGift] {player.UserId} : coffre de glace {gift.ice} refusé (éclats au plafond), cadeau donné sans`
+			)
+			gift = opened -- contenu du cycle (argent, boosts, décor), sans le coffre
+		elseif not iceOk then
 			if data.daily == out then
 				store(player, data, before)
 			end

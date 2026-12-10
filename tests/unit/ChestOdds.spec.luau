@@ -415,6 +415,14 @@ return function(test: TestKit.TestFn)
 		Equal(applied.guardShards, 1_000)
 		Nil(applied.diamonds.LtdCometIce, "aucun numéro")
 		Equal(applied.owned.LtdCometIce, true)
+		Nil(applied.owned.SecretLantern, "aucun secret tiré : rien d'autre")
+		-- Relecture QA m-7 : un objet secret tiré au même coup que le garde-fou est POSSÉDÉ (chemin d'anomalie).
+		local withSecret = table.clone(forced)
+		withSecret.secret = "SecretLantern"
+		local guarded = ChestRules.Apply(state, 40, withSecret) :: ChestRules.Applied
+		Equal(guarded.anomaly, "LimitedOwned")
+		Equal(guarded.owned.SecretLantern, true, "m-7 : le secret est possédé, même dans le chemin d'anomalie")
+		Nil(state.owned.SecretLantern, "l'état d'entrée n'est pas muté")
 		-- Un Limited non possédé passe normalement (1er exemplaire) ; aucune anomalie.
 		local fresh = ChestRules.Apply(emptyState(), 0, forced) :: ChestRules.Applied
 		Nil(fresh.anomaly)

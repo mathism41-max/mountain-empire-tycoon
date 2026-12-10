@@ -352,6 +352,51 @@ return function(test: TestKit.TestFn)
 		Equal(RobuxShopRules.ReadPack(defaults).offeredAt, NOW, "état du pack gardé")
 	end)
 
+	test("m-2 : un reçu pas encore écrit (pending) n'est jamais évincé de l'historique", function()
+		local purchases: { [string]: number } = {}
+		local pending: { [string]: boolean } = { P1 = true, P2 = true }
+		RobuxShopRules.AddReceipt(purchases, "P1", NOW + 1, 4, pending)
+		RobuxShopRules.AddReceipt(purchases, "P2", NOW + 2, 4, pending)
+		for i = 3, 10 do
+			RobuxShopRules.AddReceipt(purchases, `R{i}`, NOW + i, 4, pending)
+		end
+		True(purchases.P1 ~= nil and purchases.P2 ~= nil, "les reçus en vol restent")
+		Equal(#RobuxShopRules.Receipts(purchases), 4, "les autres sortent toujours (2 en vol + 2 plus récents)")
+		True(purchases.R10 ~= nil and purchases.R9 ~= nil and purchases.R8 == nil)
+		-- Tous en vol : l'historique dépasse la borne plutôt que d'évincer (passager).
+		local all: { [string]: number } = {}
+		local inFlight: { [string]: boolean } = {}
+		for i = 1, 6 do
+			inFlight[`F{i}`] = true
+			RobuxShopRules.AddReceipt(all, `F{i}`, NOW + i, 4, inFlight)
+		end
+		Equal(#RobuxShopRules.Receipts(all), 6, "aucun reçu en vol évincé")
+		-- Écritures confirmées : le reçu suivant ramène l'historique à la borne.
+		table.clear(inFlight)
+		RobuxShopRules.AddReceipt(all, "F7", NOW + 7, 4, inFlight)
+		Equal(#RobuxShopRules.Receipts(all), 4)
+		-- ProcessReceipt passe bien ses reçus en vol à AddReceipt.
+		local history: { [string]: number } = {}
+		local inMemory: { [string]: boolean } = {}
+		for i = 1, 5 do
+			RobuxShopRules.ProcessReceipt({
+				purchases = history,
+				purchaseId = `Q{i}`,
+				now = NOW + i,
+				pending = inMemory,
+				grant = function(): (boolean, string?)
+					return true, nil
+				end,
+				save = function(): boolean
+					return false -- écriture ratée : le reçu reste en vol
+				end,
+				max = 4,
+			})
+		end
+		True(history.Q1 ~= nil, "Q1 en vol : jamais évincé par Q5")
+		Equal(#RobuxShopRules.Receipts(history), 5)
+	end)
+
 	-- ===== Sauvegarde =====
 
 	test(

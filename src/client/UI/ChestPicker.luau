@@ -26,6 +26,18 @@
 -- Carré, clic, toucher) -> UI/ChestOddsView, qui remplace le menu à l'écran ; Rond y revient, sur le même coffre.
 -- Le panneau de droite affiche les chances de l'OddsView quand le serveur l'a fournie (afficher = tirer), sinon celles
 -- de la Config ; les pourcentages ne s'écrivent jamais « 0 % » pour une chance non nulle (ChestOddsRules.Pct).
+-- DEC-123 (achat en € du jeu, ouvert le 26/12 ; docs/ui/COFFRES_ACHAT_UI.md ; règles UI/ChestLaunchRules) :
+--   ChestPicker.SetBuyHandler(fn)    -- fn(kind) : envoie l'intention ChestBuy(kind) (Lead) ; rien n'est calculé ici
+--   ChestPicker.OnBuyResult(result)  -- réponse du serveur : ActionResult { action = "ChestBuy", ok, error? }
+-- - Prix : ChestState.prices[genre] (centimes, calculés par le serveur ; absent = pas en vente pour ce joueur) ; solde :
+--   attribut Cents ; restreint : ChestState.restricted, OddsView.restricted ou refus "RegionRestricted".
+-- - Un coffre en vente apparaît dans la liste même sans réserve : sa ligne dit « Acheter · 12 345 € » (Croix, clic,
+--   toucher = acheter) ; avec une réserve, Croix ouvre et l'achat passe par le bouton de droite (clic, toucher) ou par
+--   « Détails » (Carré) puis Triangle. La sélection d'entrée va sur un coffre EN RÉSERVE s'il y en a (jamais un achat
+--   par habitude). Pas de ligne de garantie sur une ligne d'achat (jamais à côté d'un bouton d'achat).
+-- - États : solde insuffisant (grisé + « Il te manque X € »), en cours (« Achat en cours… », un seul achat à la fois,
+--   ChestLaunchRules.PendingTimeout s au plus), refus région (message bienveillant), succès -> menus fermés, l'ouverture
+--   existante (ChestResult -> UI/ChestOpening) prend la main.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -35,11 +47,13 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyShop"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local ChestHistory = require(script.Parent:WaitForChild("ChestHistory"))
+local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
 local ChestOddsRules = require(script.Parent:WaitForChild("ChestOddsRules"))
 local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
@@ -63,6 +77,10 @@ export type Data = {
 	frost: number?, -- chance du givré (0..1), affichée si fournie
 	diamond: number?, -- chance du diamant givré parmi les Légendaires ou mieux (0..1)
 	secretOneIn: { [string]: number }?, -- objet secret : 1 sur n, par genre
+	-- DEC-123 (contrat proposé au Lead, ChestState) : prix en CENTIMES par genre EN VENTE pour ce joueur (palier de
+	-- renommée, ChestUnlock déjà vérifiés par le serveur) ; absent = pas d'achat.
+	prices: { [string]: number }?,
+	restricted: boolean?, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables)
 }
 
 export type Deps = {
@@ -72,11 +90,25 @@ export type Deps = {
 	toast: ((text: string) -> ())?,
 }
 
-type Row = { kind: string, button: TextButton, count: TextLabel, openLabel: TextLabel }
+type Row = {
+	kind: string,
+	button: TextButton,
+	count: TextLabel,
+	openLabel: TextLabel,
+	stepper: Frame,
+	pity: TextLabel,
+}
 
 local DISPLAY_ORDER = 18
-local WINDOW_SIZE = Vector2.new(860, 540)
+local WINDOW_SIZE = Vector2.new(860, 600) -- 2026-12-10 : +60 px pour le bouton d'achat de la colonne de droite
 local ROW_H = 92
+local OPEN_W = 128 -- cartouche « Ouvrir »
+local BUY_W = 240 -- cartouche « Acheter · 12 345 € » (ligne sans réserve : le nombre disparaît)
+local COLUMN_TOP = 16
+local BUY_H = 50
+local NOTE_H = 26
+local ODDS_BOTTOM = 166 -- bas du panneau des chances : au-dessus de « Détails » et « Dernières ouvertures »
+local ATTR_CENTS = ClientContract.PlayerAttributes.Cents
 
 local ChestPicker = {}
 
@@ -102,6 +134,16 @@ local detailsBadge: RefonteKit.KeyBadge
 local oddsViews: { [string]: ChestOddsRules.View } = {} -- dernière OddsView reçue par genre (SetOdds)
 local oddsRequest: ((kind: string) -> ())? = nil
 local requested: { [string]: boolean } = {} -- genres demandés depuis la dernière ouverture du menu
+-- DEC-123 : achat.
+local oddsPanel: Frame
+local buyButton: TextButton
+local buyNote: TextLabel
+local buyHandler: ((kind: string) -> ())? = nil
+local pendingKind: string? = nil -- un seul achat à la fois
+local pendingToken = 0
+local refusedRegion = false -- refus "RegionRestricted" du serveur : plus de bouton d'achat pour la session
+local detailsKind: string? = nil -- coffre montré par « Détails » ouvert depuis ce menu (état d'achat en direct)
+local centsConnection: RBXScriptConnection? = nil
 
 -- Dernières ouvertures (DEC-097 point 28.2) : l'historique remplace le menu à l'écran (une fenêtre à la fois) ; Rond
 -- y revient au menu.
@@ -151,8 +193,13 @@ local function variantLines(kind: string): { string }
 	end
 	local secrets = d.secretOneIn
 	local oneIn = if secrets then secrets[kind] else nil
-	if typeof(oneIn) == "number" and oneIn > 0 then
-		table.insert(lines, Strings.Fill(C.SecretOdds, { n = ChestOddsRules.Group(math.floor(oneIn)) }))
+	if typeof(oneIn) == "number" and oneIn >= 1 and oneIn == oneIn then
+		-- QA m-4 : « 1 sur 13 000, soit 0,0076923 % » (pourcentage obligatoire avant la vente de coffres en €).
+		local n = math.floor(oneIn)
+		table.insert(
+			lines,
+			Strings.Fill(C.SecretOdds, { n = ChestOddsRules.Group(n), pct = ChestOddsRules.OneInPct(n) })
+		)
 	end
 	return lines
 end
@@ -209,16 +256,188 @@ local function requestOdds(kind: string, force: boolean?)
 	end)
 end
 
+-- ===== Achat (DEC-123 ; règles UI/ChestLaunchRules) =====
+
+local function balance(): number?
+	local player = Players.LocalPlayer
+	local value = if player then player:GetAttribute(ATTR_CENTS) else nil
+	return if typeof(value) == "number" then value else nil
+end
+
+local function restrictedFor(kind: string): boolean
+	local d = data
+	local view = oddsViews[kind]
+	return refusedRegion or (d ~= nil and d.restricted == true) or (view ~= nil and view.restricted)
+end
+
+local function priceFor(kind: string): number?
+	local d = data
+	local prices = if d then d.prices else nil
+	if buyHandler == nil or typeof(prices) ~= "table" then
+		return nil
+	end
+	return ChestLaunchRules.Price((prices :: any)[kind])
+end
+
+local function buyView(kind: string): ChestLaunchRules.BuyView
+	return ChestLaunchRules.View({
+		price = priceFor(kind),
+		balance = balance(),
+		pending = pendingKind == kind,
+		restricted = restrictedFor(kind),
+	}, C.Buy, O.Restricted)
+end
+
+-- En vente pour ce joueur (ligne « Acheter » même sans réserve) : prix fourni par le serveur, joueur non restreint.
+local function onSale(kind: string): boolean
+	local state = buyView(kind).state
+	return state ~= "Hidden" and state ~= "Restricted"
+end
+
+-- Ligne d'un coffre : avec réserve, nombre + « Ouvrir » ; sans réserve (en vente), « Acheter · 12 345 € » seul, sans
+-- ligne de garantie (jamais à côté d'un bouton d'achat).
+local function refreshRow(row: Row)
+	local n = counts[row.kind] or 1
+	row.count.Text = tostring(n)
+	local kindLabel = row.button:FindFirstChild("Kind") :: TextLabel?
+	if stockOf(row.kind) > 0 then
+		row.stepper.Visible = true
+		row.pity.Visible = true
+		row.openLabel.Size = UDim2.fromOffset(OPEN_W, 44)
+		row.openLabel.Text = if n > 1 then Strings.Fill(C.OpenCount, { n = n }) else C.Open
+		row.openLabel.BackgroundColor3 = K.Brass
+		if kindLabel then
+			kindLabel.Size = UDim2.new(0.55, 0, 0, 32)
+		end
+	else
+		local view = buyView(row.kind)
+		row.stepper.Visible = false
+		row.pity.Visible = false
+		row.openLabel.Size = UDim2.fromOffset(BUY_W, 44)
+		row.openLabel.Text = view.text
+		row.openLabel.BackgroundColor3 = if view.enabled then CarnetKit.ButtonColors.Go else CarnetKit.ButtonColors.Off
+		if kindLabel then
+			kindLabel.Size = UDim2.new(1, -(BUY_W + 44), 0, 32)
+		end
+	end
+end
+
+-- Colonne de droite : bouton d'achat du coffre choisi (en haut, loin de la ligne de garantie des chances), puis
+-- « Il te manque X € », puis les chances. Coffre pas en vente ou joueur restreint : pas de bouton, chances en haut.
+local function refreshColumn()
+	if not built then
+		return
+	end
+	local kind = focused
+	local view = if kind then buyView(kind) else nil
+	local show = view ~= nil and view.state ~= "Hidden" and view.state ~= "Restricted"
+	buyButton.Visible = show
+	buyNote.Visible = show and view ~= nil and view.note ~= nil
+	if view and show then
+		buyButton.Text = view.text
+		buyButton.BackgroundColor3 = if view.enabled then CarnetKit.ButtonColors.Go else CarnetKit.ButtonColors.Off
+		buyButton.AutoButtonColor = view.enabled
+		buyNote.Text = view.note or ""
+	end
+	local top = if show then COLUMN_TOP + BUY_H + 4 + NOTE_H + 4 else COLUMN_TOP
+	oddsPanel.Position = UDim2.new(1, 0, 0, top)
+	oddsPanel.Size = UDim2.new(0, 280, 1, -(top + ODDS_BOTTOM))
+end
+
+local function refreshBuy()
+	if not built then
+		return
+	end
+	for _, row in rows do
+		refreshRow(row)
+	end
+	refreshColumn()
+	local shown = detailsKind
+	if shown and ChestOddsView.Kind() == shown then
+		local view = buyView(shown)
+		ChestOddsView.SetBuy(if view.state ~= "Hidden" then view else nil)
+	end
+end
+
+-- Message court (refus, blocage, pas de réponse) : aide du bas du menu + bulle du HUD.
+local function say(text: string)
+	if built then
+		hint.Text = text
+	end
+	local toast = deps.toast
+	if toast then
+		pcall(toast, text)
+	end
+end
+
+-- Intention d'achat : le serveur revérifie tout (PolicyService, prix, solde) ; ici, seulement l'état affiché.
+local function tryBuy(kind: string)
+	local send = buyHandler
+	if send == nil then
+		return
+	end
+	if pendingKind ~= nil then
+		Feedback.Play("Refuse")
+		say(C.Buy.Errors.Busy)
+		return
+	end
+	local view = buyView(kind)
+	if view.state == "Funds" then
+		Feedback.Play("Refuse")
+		say(view.note or C.Buy.Errors.Funds)
+		return
+	elseif view.state == "Restricted" then
+		Feedback.Play("Refuse")
+		say(O.Restricted)
+		return
+	elseif view.state ~= "Ready" then
+		return
+	end
+	-- Le coffre acheté s'ouvre tout de suite devant le joueur : mêmes blocages que « Ouvrir ».
+	local reason = ChestOpening.BlockReason(true)
+	if reason then
+		Feedback.Play("UiBack")
+		say(ChestOpening.BlockText(reason))
+		return
+	end
+	Feedback.Play("UiConfirm")
+	pendingKind = kind
+	pendingToken += 1
+	local token = pendingToken
+	refreshBuy()
+	task.spawn(function()
+		local ok, err = pcall(send, kind)
+		if not ok then
+			warn(`[ChestPicker] achat de {kind} : {err}`)
+			if pendingToken == token then
+				pendingKind = nil
+				say(C.Buy.Errors.Unavailable)
+				refreshBuy()
+			end
+		end
+	end)
+	task.delay(ChestLaunchRules.PendingTimeout, function()
+		if pendingToken == token and pendingKind ~= nil then
+			pendingKind = nil
+			say(C.Buy.NoAnswer)
+			refreshBuy()
+		end
+	end)
+end
+
 local function showOdds(kind: string)
 	focused = kind
 	oddsTitle.Text = `{C.OddsTitle} · {(C.Kinds :: any)[kind] or kind}`
 	oddsBody.Text = oddsText(kind)
+	refreshColumn()
 	requestOdds(kind)
 end
 
--- Fenêtre « Détails » (DEC-118) : remplace le menu à l'écran ; Rond y revient sur le même coffre. Chances avant tout
--- achat ou ouverture ; l'OddsView en cache s'affiche tout de suite, la réponse fraîche du serveur la met à jour.
-local function openDetails(kind: string?)
+-- Fenêtre « Détails » (DEC-118) : remplace le menu à l'écran ; Rond y revient sur le même coffre (ou `onBack` : écran
+-- qui l'a ouverte, ex. le cadeau du jour). Chances avant tout achat ou ouverture ; l'OddsView en cache s'affiche tout
+-- de suite, la réponse fraîche du serveur la met à jour. DEC-123 : bouton d'achat (Triangle) si le coffre est en vente
+-- ET ouvert depuis ce menu ; QA m-8 : repli sur les chances par rareté de la Config si le serveur ne répond pas.
+local function openDetails(kind: string?, onBack: (() -> ())?)
 	local target = kind or focused
 	if target == nil or not built then
 		return
@@ -227,20 +446,25 @@ local function openDetails(kind: string?)
 	if window.isOpen() then
 		window.close()
 	end
+	local spec = chestSpec(chosen)
+	local view = if onBack == nil then buyView(chosen) else nil
+	local withBuy = view ~= nil and view.state ~= "Hidden"
+	detailsKind = chosen
 	ChestOddsView.Open(oddsViews[chosen], {
 		kind = chosen,
 		notes = variantLines(chosen),
-		onBack = function()
+		onBack = onBack or function()
 			ChestPicker.Open(chosen)
 		end,
+		onBuy = if withBuy
+			then function()
+				tryBuy(chosen)
+			end
+			else nil,
+		buy = if withBuy then view else nil,
+		fallback = if spec then ChestOddsRules.FromConfig(chosen, spec.odds) else nil,
 	})
 	requestOdds(chosen, true)
-end
-
-local function refreshRow(row: Row)
-	local n = counts[row.kind] or 1
-	row.count.Text = tostring(n)
-	row.openLabel.Text = if n > 1 then Strings.Fill(C.OpenCount, { n = n }) else C.Open
 end
 
 local function change(kind: string, delta: number)
@@ -333,7 +557,7 @@ local function buildRow(kind: string, order: number): Row
 	}, 20)
 	local d = data
 	local pity = ChestOpening.PityLine(kind, if d and d.pity then d.pity[kind] else nil)
-	Components.label(button, {
+	local pityLabel = Components.label(button, {
 		Name = "Pity",
 		Position = UDim2.fromOffset(16, 62),
 		Size = UDim2.new(0.6, 0, 0, 22),
@@ -379,7 +603,11 @@ local function buildRow(kind: string, order: number): Row
 	}, 24)
 	CarnetKit.Cartouche(openLabel, K.BrassDark, K.Brass)
 	button.Activated:Connect(function()
-		openKind(kind)
+		if stockOf(kind) > 0 then
+			openKind(kind)
+		else
+			tryBuy(kind) -- ligne sans réserve : « Acheter · 12 345 € » (DEC-123)
+		end
 	end)
 	button.SelectionGained:Connect(function()
 		showOdds(kind)
@@ -387,7 +615,14 @@ local function buildRow(kind: string, order: number): Row
 	button.MouseEnter:Connect(function()
 		showOdds(kind)
 	end)
-	local row: Row = { kind = kind, button = button, count = count, openLabel = openLabel }
+	local row: Row = {
+		kind = kind,
+		button = button,
+		count = count,
+		openLabel = openLabel,
+		stepper = stepper,
+		pity = pityLabel,
+	}
 	refreshRow(row)
 	return row
 end
@@ -446,11 +681,43 @@ local function build(playerGui: Instance)
 	local odds = make("Frame", {
 		Name = "Odds",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 16),
-		Size = UDim2.new(0, 280, 1, -182),
+		Position = UDim2.new(1, 0, 0, COLUMN_TOP),
+		Size = UDim2.new(0, 280, 1, -(COLUMN_TOP + ODDS_BOTTOM)),
 		ZIndex = 23,
 	}, body) :: Frame
 	CarnetKit.Cartouche(odds, K.Leather, K.PaperLight)
+	oddsPanel = odds
+	-- DEC-123 : « Acheter · 12 345 € » du coffre choisi (clic, toucher ; manette : Croix sur une ligne sans réserve, ou
+	-- Carré « Détails » puis Triangle). Non sélectionnable : la croix reste dans la liste (le nombre se change à gauche
+	-- et à droite). En haut de la colonne, loin de la ligne de garantie des chances.
+	buyButton = RefonteKit.Button(body, "", CarnetKit.ButtonColors.Go, {
+		Name = "Buy",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, COLUMN_TOP),
+		Size = UDim2.fromOffset(280, BUY_H),
+		Selectable = false,
+		Visible = false,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(buyButton, true)
+	buyButton.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	buyButton.Activated:Connect(function()
+		local kind = focused
+		if kind then
+			tryBuy(kind)
+		end
+	end)
+	buyNote = Components.label(body, {
+		Name = "BuyNote",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, COLUMN_TOP + BUY_H + 4),
+		Size = UDim2.fromOffset(280, NOTE_H),
+		FontFace = F.BodyBold,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 24,
+	}, 20)
 	-- DEC-118 : « Détails » (le mot ; Carré, clic, toucher) -> chances de chaque objet. Non sélectionnable, comme
 	-- « Dernières ouvertures » : la croix reste dans la liste des coffres, Carré ouvre la fenêtre.
 	detailsButton = RefonteKit.Button(body, O.Details, CarnetKit.ButtonColors.Secondary, {
@@ -560,6 +827,14 @@ function ChestPicker.Init(dependencies: Deps)
 		return
 	end
 	build(player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui"))
+	-- Solde qui change (attribut Cents, posé par EconomyService) : « Il te manque X € » et bouton grisé en direct.
+	if centsConnection == nil then
+		centsConnection = player:GetAttributeChangedSignal(ATTR_CENTS):Connect(function()
+			if window.isOpen() or (detailsKind ~= nil and ChestOddsView.Kind() == detailsKind) then
+				refreshBuy()
+			end
+		end)
+	end
 	ChestHistory.Init({
 		input = dependencies.input,
 		getUiScalePreference = dependencies.getUiScalePreference,
@@ -586,6 +861,59 @@ function ChestPicker.SetHandler(fn: (kind: string, count: number) -> ())
 	handler = fn
 end
 
+-- DEC-123 : point d'appel UNIQUE de l'achat. fn(kind) envoie l'intention ChestBuy(kind) (Lead) ; la réponse revient
+-- par ChestPicker.OnBuyResult. Sans rappel, aucun bouton d'achat n'est montré.
+function ChestPicker.SetBuyHandler(fn: ((kind: string) -> ())?)
+	buyHandler = fn
+	if built and window.isOpen() then
+		ChestPicker.Open(focused)
+	end
+end
+
+-- Réponse du serveur à ChestBuy (ActionResult { action = "ChestBuy", ok, error?, chest? }). Succès : menu et
+-- « Détails » fermés sans retour, l'ouverture (ChestResult -> UI/ChestOpening) prend la main. Refus : raison écrite
+-- (« Il te manque X € », message bienveillant de la région, etc.), le bouton revient.
+function ChestPicker.OnBuyResult(result: any)
+	if typeof(result) ~= "table" or (result.action ~= nil and result.action ~= "ChestBuy") then
+		return
+	end
+	local kind = pendingKind or (if typeof(result.chest) == "string" then result.chest else nil)
+	pendingKind = nil
+	pendingToken += 1 -- annule le délai « pas de réponse »
+	if result.ok == true then
+		Feedback.Play("Purchase")
+		ChestOddsView.Close(true)
+		ChestPicker.Close()
+		return
+	end
+	if result.error == "RegionRestricted" then
+		refusedRegion = true
+	end
+	Feedback.Play("Refuse")
+	local d = data
+	local prices = if d then d.prices else nil
+	local price = if kind and typeof(prices) == "table" then (prices :: any)[kind] else nil
+	local text = ChestLaunchRules.RefusalText(result.error, C.Buy, O.Restricted, price, balance(), Strings.RefonteError)
+	say(text)
+	refreshBuy()
+	if kind and detailsKind == kind and ChestOddsView.Kind() == kind then
+		local view = buyView(kind)
+		if view.state ~= "Restricted" and view.state ~= "Hidden" and view.note == nil then
+			view.note = text -- la raison reste écrite à côté du bouton
+		end
+		ChestOddsView.SetBuy(if view.state ~= "Hidden" then view else nil)
+	end
+end
+
+-- « Détails » d'un coffre ouvert depuis un AUTRE écran (cadeau du jour : "IceEpic", "IceKey") : sans achat ; Rond
+-- rappelle `onBack` (l'écran d'origine se rouvre).
+function ChestPicker.ShowDetails(kind: string, onBack: () -> ())
+	if not built then
+		ChestPicker.Init(deps)
+	end
+	openDetails(kind, onBack)
+end
+
 -- OddsView du serveur (contrat du Lead, docs/ui/COFFRES_CHANCES_UI.md §2) : rangée par genre (`view.kind`), affichée
 -- dans le panneau de droite et, en direct, dans « Détails » si elle montre ce coffre. Vue illisible : ignorée.
 function ChestPicker.SetOdds(view: any)
@@ -596,9 +924,13 @@ function ChestPicker.SetOdds(view: any)
 	oddsViews[clean.kind] = clean
 	if built and window.isOpen() and focused == clean.kind then
 		oddsBody.Text = oddsText(clean.kind)
+		refreshBuy() -- `restricted` de la vue : bouton d'achat retiré
 	end
 	if ChestOddsView.Kind() == clean.kind then
 		ChestOddsView.Update(view, variantLines(clean.kind))
+		if detailsKind == clean.kind then
+			refreshBuy()
+		end
 	end
 end
 
@@ -660,15 +992,24 @@ function ChestPicker.Open(kind: string?)
 	table.clear(rows)
 	local order = 0
 	for _, kind in Chest.ChestKindList do
-		if stockOf(kind) > 0 then
+		-- DEC-123 : un coffre en vente a sa ligne même sans réserve (« Acheter · 12 345 € »).
+		if stockOf(kind) > 0 or onSale(kind) then
 			order += 1
-			counts[kind] = math.clamp(counts[kind] or 1, 1, maxFor(kind))
+			counts[kind] = math.clamp(counts[kind] or 1, 1, math.max(1, maxFor(kind)))
 			table.insert(rows, buildRow(kind, order))
 		end
 	end
 	empty.Visible = #rows == 0
 	table.clear(requested) -- chances redemandées à chaque ouverture (garantie, chocolat, objets obtenus)
-	local first = rows[1]
+	-- Sélection d'entrée : un coffre EN RÉSERVE d'abord (Croix y ouvre ; jamais un achat par habitude), sinon la 1re
+	-- ligne ; `kind` (retour de « Détails ») passe avant.
+	local first: Row? = nil
+	for _, row in rows do
+		if first == nil and stockOf(row.kind) > 0 then
+			first = row
+		end
+	end
+	first = first or rows[1]
 	for _, row in rows do
 		if row.kind == kind then
 			first = row

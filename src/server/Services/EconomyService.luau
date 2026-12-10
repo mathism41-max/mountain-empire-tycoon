@@ -220,6 +220,16 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		end
 	else
 		local ok, applied, refusal = EconomyRules.ApplyCredit(data.cents, cents)
+		if not ok and refusal == "Cap" and EconomyRules.ClipsAtCap(reason) then
+			-- Relecture QA m-1 : argent d'un achat Robux, jamais refusé au plafond (le reçu doit pouvoir être accordé).
+			local clippedBalance, clippedCents = EconomyRules.ClipCredit(data.cents, cents)
+			recordAnomaly(
+				profile.UserId,
+				"balanceCap",
+				`crédit {reason} de {cents} écrêté à {clippedCents} (solde {data.cents}, plafond {Limits.MaxCents})`
+			)
+			ok, applied, credited = true, clippedBalance, clippedCents
+		end
 		if not ok then
 			if refusal == "Cap" then
 				recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {cents} refusé (solde {data.cents})`)

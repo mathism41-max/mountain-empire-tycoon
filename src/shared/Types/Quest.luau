@@ -127,8 +127,9 @@ export type QuestData = {
 
 -- Refus de QuestCollect (ActionResult.error) : "NotLoaded", "Unavailable" (drapeau éteint, tableau pas ouvert),
 -- "Invalid" (indice hors 1..6 ou quête absente), "NotReady" (pas finie), "Owned" (déjà récupérée), "Cap" (crédit
--- refusé : la quête redevient récupérable).
-export type QuestRefusal = "NotLoaded" | "Unavailable" | "Invalid" | "NotReady" | "Owned" | "Cap"
+-- refusé : la quête redevient récupérable), "Full" (relecture QA m-5 : réserve du coffre de la quête pleine, rien n'est
+-- donné, la quête redevient récupérable ; message « Ouvre tes coffres »).
+export type QuestRefusal = "NotLoaded" | "Unavailable" | "Invalid" | "NotReady" | "Owned" | "Cap" | "Full"
 
 local EVENT_LIST: { QuestEvent } = table.freeze({
 	"SkierWelcomed",

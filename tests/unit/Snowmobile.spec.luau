@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CapabilityRules = require(ReplicatedStorage.Shared.Utilities.CapabilityRules)
+local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
 local Features = require(ReplicatedStorage.Shared.Config.Features)
 local InputActions = require(ReplicatedStorage.Shared.Config.InputActions)
@@ -504,6 +505,79 @@ return function(test: TestKit.TestFn)
 					end
 				end
 			end
+		end
+	)
+	test(
+		"B-2 : habillage de la motoneige (équipé, aurore, « Pionnier » possédée) ; recoloration des pièces existantes",
+		function()
+			-- Tous les habillages de motoneige du catalogue ont une peinture (aucun habillage vendu sans apparence).
+			local skins = 0
+			for id, entry in Catalog.ById do
+				if entry.equip == SnowmobileRules.SkinSlot then
+					skins += 1
+					True(Snowmobile.Skins[id] ~= nil, `{id} : peinture dans Config/Snowmobile.Skins`)
+				end
+			end
+			True(skins >= 3, "Flammes, Chrome, Pionnier")
+			True(Snowmobile.Skins[SnowmobileRules.SkinRide] ~= nil, "motoneige de l'aurore")
+			for id, skin in Snowmobile.Skins do
+				True(Catalog.ById[id] ~= nil, `{id} : objet du catalogue`)
+				for suffix, paint in skin do
+					True(
+						table.find({ "Red", "Steel", "Iron", "Rubber", "Glass", "Light" }, suffix) ~= nil,
+						`{id}.{suffix}`
+					)
+					Equal(typeof(paint.color), "Color3")
+					Equal(typeof(paint.material), "EnumItem")
+				end
+			end
+			-- « Rouge et bois » : le pack vend une motoneige rouge et bois (Strings, DEC-120).
+			local pioneer = Snowmobile.Skins.SnowmobPioneer
+			Equal(pioneer.Steel.material, Enum.Material.Wood)
+			True(pioneer.Red.color.R > 0.5 and pioneer.Red.color.G < 0.25, "capot rouge")
+			-- Choix de l'habillage.
+			Nil(SnowmobileRules.SkinOf(nil))
+			Nil(SnowmobileRules.SkinOf({ owned = {}, equip = {} }), "rien : modèle d'origine")
+			Equal(
+				SnowmobileRules.SkinOf({ owned = { SnowmobPioneer = true }, equip = {} }),
+				"SnowmobPioneer",
+				"pack : visible tout de suite, sans rien équiper"
+			)
+			Equal(
+				SnowmobileRules.SkinOf({
+					owned = { SnowmobPioneer = true, SnowmobChrome = true },
+					equip = { SkinSnowmob = "SnowmobChrome" },
+				}),
+				"SnowmobChrome",
+				"habillage équipé d'abord"
+			)
+			Equal(
+				SnowmobileRules.SkinOf({ owned = { SnowmobPioneer = true }, equip = { SkinSnowmob = "SnowmobChrome" } }),
+				"SnowmobPioneer",
+				"équipé mais non possédé : ignoré"
+			)
+			Equal(
+				SnowmobileRules.SkinOf({ owned = { SnowmobileAurora = true }, equip = { Ride = "SnowmobileAurora" } }),
+				"SnowmobileAurora",
+				"motoneige de l'aurore équipée comme glisse"
+			)
+			Nil(
+				SnowmobileRules.SkinOf({ owned = { SnowmobileAurora = true }, equip = {} }),
+				"aurore possédée mais non équipée : apparence d'origine"
+			)
+			Nil(
+				SnowmobileRules.SkinOf({ owned = { SkisGoldLeaf = true }, equip = { SkinSnowmob = "SkisGoldLeaf" } }),
+				"objet d'un autre emplacement : ignoré"
+			)
+			-- Peinture par pièce : suffixe de la MeshPart du modèle.
+			local prefix = Snowmobile.ModelName .. "_"
+			Equal(SnowmobileRules.PaintFor("SnowmobPioneer", prefix .. "Steel"), pioneer.Steel)
+			Nil(SnowmobileRules.PaintFor("SnowmobPioneer", prefix .. "Glass"), "vitre gardée")
+			Nil(SnowmobileRules.PaintFor("SnowmobPioneer", "Hull"), "collision ou autre pièce : gardée")
+			Nil(SnowmobileRules.PaintFor(nil, prefix .. "Red"), "sans habillage : rien")
+			Nil(SnowmobileRules.PaintFor("Inconnu", prefix .. "Red"))
+			-- Le serveur publie l'habillage sur le modèle (effets du client plus tard).
+			Equal(ClientContract.SnowmobileAttributes.Skin, "Skin")
 		end
 	)
 end
