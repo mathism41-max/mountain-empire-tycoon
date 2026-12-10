@@ -444,6 +444,36 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("QA achat m-B : coffres de quête non reçus (réserve pleine) relayés à l'interface", function()
+		-- Récupération à la main refusée "Full" : genre du coffre de la quête, rien donné.
+		local full =
+			QuestRules.ChestsRefusedFrom({ action = "QuestCollect", ok = false, error = "Full", quest = "QH01" })
+		True(full ~= nil)
+		local f = full :: Quest.ChestsRefused
+		Equal(f.reason, "Full")
+		Equal(f.quest, "QH01")
+		Equal(f.chest, EconomyShop.Quests.Rewards.Weekly.Easy.chest, "coffre de la quête QH01 (semaine, Facile)")
+		Equal(f.count, 1)
+		-- Quête inconnue : refus relayé quand même, sans genre.
+		local unknown = QuestRules.ChestsRefusedFrom({ action = "QuestCollect", ok = false, error = "Full" })
+		Equal((unknown :: Quest.ChestsRefused).reason, "Full")
+		Nil((unknown :: Quest.ChestsRefused).chest)
+		-- Récupération automatique : coffres perdus.
+		local lost =
+			QuestRules.ChestsRefusedFrom({ kind = "QuestsCollected", count = 3, cents = 0, chests = 1, chestsLost = 2 })
+		Equal((lost :: Quest.ChestsRefused).reason, "Lost")
+		Equal((lost :: Quest.ChestsRefused).count, 2)
+		-- Rien à dire : autres refus, succès, notice sans perte, charges illisibles.
+		Nil(QuestRules.ChestsRefusedFrom({ action = "QuestCollect", ok = false, error = "Cap", quest = "QH01" }))
+		Nil(QuestRules.ChestsRefusedFrom({ action = "QuestCollect", ok = true, quest = "QH01" }))
+		Nil(QuestRules.ChestsRefusedFrom({ action = "ChestBuy", ok = false, error = "Full" }))
+		Nil(QuestRules.ChestsRefusedFrom({ kind = "QuestsCollected", count = 1, chests = 1 }))
+		Nil(QuestRules.ChestsRefusedFrom({ kind = "QuestsCollected", chestsLost = 0 / 0 }))
+		Nil(QuestRules.ChestsRefusedFrom({ kind = "QuestsCollected", chestsLost = math.huge }))
+		Nil(QuestRules.ChestsRefusedFrom("Full"))
+		Nil(QuestRules.ChestsRefusedFrom(nil))
+	end)
+
 	test(
 		"attribut Quests : id:objectif:progression:récupérée, grands nombres sans notation exponentielle",
 		function()

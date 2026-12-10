@@ -27,8 +27,12 @@
 --
 -- API publique (pour l'ui-ux : bouton d'achat de ChestOddsView.Open(..., { onBuy }) et du menu des coffres) :
 --   ChestController.Buy(kind: string): boolean   -- envoie l'intention ; false (rien envoyé) si les coffres sont
---                                                -- éteints, genre inconnu ou achat en cours (une réponse attendue à
---                                                -- la fois, 5 s au plus) ; région, vente, solde : refus du serveur
+--                                                -- éteints, genre inconnu, achat en cours (une réponse attendue à
+--                                                -- la fois, 5 s au plus) ou moins de ChestBuyRules.MIN_GAP_SECONDS
+--                                                -- (2 s) depuis le dernier envoi (QA m-A : le seau du serveur n'est
+--                                                -- jamais vidé ; refus local "Busy" rendu au menu) ; région, vente,
+--                                                -- solde : refus du serveur. Le serveur répond aussi "Busy" s'il
+--                                                -- rejette l'appel (écart ou seau) : jamais 10 s sans réponse.
 --   ChestController.GetPrices(): { [string]: number }?  -- ChestState.prices (CENTIMES, genres en vente seulement)
 --   ChestController.IsRestricted(): boolean             -- ChestState.restricted (aucun bouton d'achat si vrai)
 --   ChestController.BuyResult : Signal<ClientContract.ActionResult>  -- réponse du serveur à chaque ChestBuy
@@ -54,6 +58,7 @@ local SettingsController = require(script.Parent:WaitForChild("SettingsControlle
 
 local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local ChestBuyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestBuyRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local CHEST_KINDS: { [string]: boolean } = Chest.ChestKinds -- QA m5 : liste unique
@@ -65,6 +70,7 @@ local prices: { [string]: number }? = nil
 local restricted = false
 local buyPendingUntil = 0 -- os.clock() : une intention d'achat à la fois (réponse attendue au plus BUY_WAIT s)
 local BUY_WAIT = 5
+local lastBuySentAt: number? = nil -- os.clock() du dernier envoi de ChestBuy (QA m-A)
 
 ChestController.BuyResult = Signal.new() :: Signal.Signal<ClientContract.ActionResult>
 
@@ -241,10 +247,12 @@ function ChestController.Buy(kind: string): boolean
 	if not active or not CHEST_KINDS[kind] then
 		return false
 	end
-	if os.clock() < buyPendingUntil then
+	local now = os.clock()
+	if now < buyPendingUntil or not ChestBuyRules.GapOk(lastBuySentAt, now) then
 		return false
 	end
-	buyPendingUntil = os.clock() + BUY_WAIT
+	buyPendingUntil = now + BUY_WAIT
+	lastBuySentAt = now
 	Net.FireServer(Network.Names.ChestBuy, kind)
 	return true
 end
@@ -264,7 +272,9 @@ local function buyFromPicker(kind: string)
 	if ChestController.Buy(kind) then
 		return
 	end
-	local err = if not active then "NotLoaded" elseif os.clock() < buyPendingUntil then "Busy" else "Invalid"
+	local now = os.clock()
+	local busy = now < buyPendingUntil or not ChestBuyRules.GapOk(lastBuySentAt, now)
+	local err = if not active then "NotLoaded" elseif busy then "Busy" else "Invalid"
 	call(
 		"ChestPicker.OnBuyResult",
 		ChestPicker.OnBuyResult,

@@ -3,7 +3,10 @@
 -- rate limit + validation obligatoires côté serveur). Propriétaire : lead-luau-developer.
 --
 -- Serveur : Net.CreateRemotes() (appelé par main.server avant Init), puis
---   Net.OnServerEvent(name, validate, handler) / Net.OnServerInvoke(name, validate, handler)
+--   Net.OnServerEvent(name, validate, handler, onRateLimited?) / Net.OnServerInvoke(name, validate, handler)
+--     onRateLimited(player) (facultatif, QA achat de coffres m-A) : appelé quand le SEAU rejette un appel, pour
+--     répondre au client (ex. ActionResult "Busy") au lieu de le laisser attendre ; borné par un 2e seau par joueur
+--     (REPLY_CAPACITY, REPLY_REFILL) ; jamais appelé pour des arguments invalides (rejet silencieux).
 --   Net.FireClient(name, player, ...) / Net.FireAllClients(name, ...)
 --   Net.DebugDispatch(name, player, ...) : Studio seulement, rejoue un appel client sur la chaîne réelle
 -- Client  : Net.FireServer(name, ...) / Net.InvokeServer(name, ...) / Net.OnClientEvent(name, handler)
@@ -23,6 +26,10 @@ export type Validator = (...unknown) -> boolean
 local FOLDER_NAME = "Remotes"
 local CLIENT_WAIT_TIMEOUT = 10
 local REJECTION_SUMMARY_SECONDS = 600
+-- m-A (QA achat de coffres) : réponses aux appels rejetés par le seau, par joueur et par Remote. Un client honnête
+-- n'atteint jamais le seau ; un client qui inonde la Remote ne reçoit pas une réponse par appel.
+local REPLY_CAPACITY = 2
+local REPLY_REFILL = 0.5
 
 local IS_SERVER = RunService:IsServer()
 
@@ -32,6 +39,8 @@ local folder: Folder? = nil
 local remotes: { [string]: Instance } = {}
 local limiters: { [string]: RateLimiter.RateLimiter } = {}
 local rejections: { [string]: number } = {}
+-- Seau des réponses aux rejets "rate" (Net.OnServerEvent, onRateLimited), créé au premier usage.
+local replyLimiter: RateLimiter.RateLimiter? = nil
 -- Chaîne complète (rate limit + validation + handler) de chaque Remote ToServer, pour Net.DebugDispatch (Studio).
 local dispatchers: { [string]: (Player, ...unknown) -> (boolean, string?) } = {}
 
@@ -143,6 +152,9 @@ function Net.CreateRemotes()
 		for _, limiter in limiters do
 			limiter:Clear(player)
 		end
+		if replyLimiter ~= nil then
+			replyLimiter:Clear(player)
+		end
 	end)
 
 	-- m7 (audit QA du 2026-12-10) : bilan agrégé des rejets, UNE ligne par serveur toutes les
@@ -199,7 +211,28 @@ local function withTraceback(err: unknown): string
 	return debug.traceback(tostring(err), 2)
 end
 
-function Net.OnServerEvent(name: string, validate: Validator, handler: (Player, ...unknown) -> ()): RBXScriptConnection
+-- Réponse à un appel rejeté par le seau (m-A) : bornée par replyLimiter, erreur du rappel comptée comme "error".
+local function replyRateLimited(name: string, player: Player, onRateLimited: (Player) -> ())
+	local limiter = replyLimiter
+	if limiter == nil then
+		limiter = RateLimiter.new(REPLY_CAPACITY, REPLY_REFILL)
+		replyLimiter = limiter
+	end
+	if not (limiter :: RateLimiter.RateLimiter):Consume(player, name) then
+		return
+	end
+	local ok, trace = xpcall(onRateLimited, withTraceback, player)
+	if not ok then
+		onHandlerError(name, player, trace)
+	end
+end
+
+function Net.OnServerEvent(
+	name: string,
+	validate: Validator,
+	handler: (Player, ...unknown) -> (),
+	onRateLimited: ((Player) -> ())?
+): RBXScriptConnection
 	local spec = getSpec(name)
 	assertDirection(spec, name, "ToServer")
 	local remote = getRemote(name)
@@ -207,6 +240,9 @@ function Net.OnServerEvent(name: string, validate: Validator, handler: (Player, 
 	local function onEvent(player: Player, ...: unknown): (boolean, string?)
 		local admitted, reason = admit(name, player, validate, ...)
 		if not admitted then
+			if reason == "rate" and onRateLimited ~= nil then
+				replyRateLimited(name, player, onRateLimited)
+			end
 			return false, reason
 		end
 		local ok, trace = xpcall(handler, withTraceback, player, ...)

@@ -5,14 +5,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local CounterFacingRules = require(Shared.Utilities.CounterFacingRules)
 local Economy = require(Shared.Config.Economy)
 local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local VisitorTypes = require(Shared.Types.Visitor)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local TestKit = require(script.Parent.TestKit)
 
-local Equal, True = TestKit.Equal, TestKit.True
+local Equal, True, Near, Nil = TestKit.Equal, TestKit.True, TestKit.Near, TestKit.Nil
 
 local S = VisitorTypes.Stages
 local B = VisitorTypes.Bubbles
@@ -261,4 +263,61 @@ return function(test: TestKit.TestFn)
 		Equal(small[1].id, 100, "4 figurants : ordre d'avant")
 		Equal(#VisitorRules.SelectVisible(list, 50), #list)
 	end)
+	test(
+		"tapis du guichet (Play du 2026-12-10) : le joueur se tourne vers le comptoir et la file, main rendue",
+		function()
+			local R = CounterFacingRules
+			-- Cap : 0 = regard vers -Z ; le tapis est DERRIÈRE le comptoir (Spots), le joueur regarde donc le comptoir.
+			Near(R.Yaw(Vector3.new(0, 0, -1)) :: number, 0, 1e-9)
+			Near(R.Yaw(Vector3.new(-1, 0, 0)) :: number, math.pi / 2, 1e-9)
+			Nil(R.Yaw(Vector3.new(0, 1, 0)), "vecteur vertical : aucun cap")
+			Nil(R.Yaw(Vector3.new(0 / 0, 0, 1)))
+			local spots = ValleyTemplate.Spots
+			local mat = Vector3.new(spots.CounterMat.x, 0, spots.CounterMat.z)
+			local counter = Vector3.new(spots.Counter.x, 0, spots.Counter.z)
+			local yaw = R.TargetYaw(mat, counter) :: number
+			local look = CFrame.Angles(0, yaw, 0).LookVector
+			True(look:Dot((counter - mat).Unit) > 0.999, "face au comptoir (et à la file, de l'autre côté)")
+			Nil(R.TargetYaw(mat, mat), "comptoir confondu avec le tapis : rien")
+			-- Sur le tapis, avec hystérésis (relief ignoré).
+			Equal(R.OnMat(mat + Vector3.new(R.ENTER_RADIUS, 40, 0), mat, false), true)
+			Equal(R.OnMat(mat + Vector3.new(R.ENTER_RADIUS + 0.5, 0, 0), mat, false), false, "pas encore dessus")
+			Equal(
+				R.OnMat(mat + Vector3.new(R.ENTER_RADIUS + 0.5, 0, 0), mat, true),
+				true,
+				"pas de clignotement au bord"
+			)
+			Equal(R.OnMat(mat + Vector3.new(R.LEAVE_RADIUS + 0.1, 0, 0), mat, true), false)
+			-- Angle ramené dans [-pi ; pi] : le plus court chemin (demi-tour par la gauche ou la droite, jamais 1,5 tour).
+			Near(R.Wrap(3 * math.pi / 2), -math.pi / 2, 1e-9)
+			Near(R.Wrap(-3 * math.pi / 2), math.pi / 2, 1e-9)
+			Equal(R.Wrap(0 / 0), 0)
+			-- Rotation douce : un demi-tour finit en moins d'une seconde à 60 images/s, toujours dans le même sens.
+			local current, done, frames = math.pi - 0.01, false, 0
+			local previousGap = math.abs(R.Wrap(0 - current))
+			while not done and frames < 120 do
+				current, done = R.Step(current, 0, 1 / 60, false)
+				frames += 1
+				local gap = math.abs(R.Wrap(0 - current))
+				True(gap <= previousGap + 1e-9, "se rapproche à chaque image")
+				previousGap = gap
+			end
+			True(done, "rotation finie")
+			True(frames <= 60, `demi-tour en {frames} images`)
+			Equal(current, 0)
+			-- « Réduire les mouvements » : d'un coup.
+			local snapped, snapDone = R.Step(2, 0.5, 1 / 60, true)
+			Equal(snapped, 0.5)
+			Equal(snapDone, true)
+			-- dt illisible ou énorme (image gelée) : pas de saut au-delà du cap.
+			local held = R.Step(1, 0, 0 / 0, false)
+			Equal(held, 1)
+			local big = R.Step(1, 0, 10, false)
+			True(big > 0 and big < 1)
+			-- Reprise en main : caméra tournée par le joueur entre deux images.
+			Equal(R.TookOver(0.3, 0.3 + math.rad(1)), false)
+			Equal(R.TookOver(0.3, 0.3 + math.rad(10)), true)
+			Equal(R.TookOver(math.pi - 0.001, -math.pi + 0.001), false, "passage de pi à -pi : pas une reprise")
+		end
+	)
 end

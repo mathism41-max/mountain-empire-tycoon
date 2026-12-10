@@ -10,6 +10,8 @@
 -- (CharacterRigs.DefaultClips : identifiants fixes, les mêmes pour tous les joueurs ; correctif du Play du 2026-12-10,
 -- plus de lecture du script Animate du joueur). Sans aucune animation : pose de repos.
 -- Les pistes ne se chargent qu'une fois le rig dans le Workspace (Animator:LoadAnimation le demande).
+-- Play du 2026-12-10 (têtes blanches en bloc, sans visage) : chaque copie est peinte AVANT sa mise dans le monde
+-- (Utilities/R15Paint : couleurs de son apparence pièce par pièce, tête couleur de peau, visage par défaut).
 -- Pose figée (au loin) : pistes arrêtées PUIS articulations remises au repos (Motor6D.Transform), sinon le dernier
 -- instant d'un clip (bras levé du salut) reste affiché.
 --
@@ -30,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared:WaitForChild("Config"):WaitForChild("CharacterRigs"))
+local R15Paint = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Paint"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
 
 export type Rig = {
@@ -119,7 +122,12 @@ local function setupPart(part: BasePart, anchored: boolean)
 	part.Massless = not anchored
 end
 
-local function fromTemplate(template: Instance?, appearance: number, wrapperName: string): Rig?
+local function fromTemplate(
+	template: Instance?,
+	appearance: number,
+	wrapperName: string,
+	look: CharacterRigs.Appearance?
+): Rig?
 	if template == nil or not template:IsA("Model") then
 		return nil
 	end
@@ -130,6 +138,14 @@ local function fromTemplate(template: Instance?, appearance: number, wrapperName
 		return nil
 	end
 	local avatar = copy :: Model
+	-- Apparence de la Config : celle donnée (personnage nommé), sinon l'attribut Appearance posé par le serveur.
+	local index = template:GetAttribute("Appearance")
+	local paint = look
+		or (if typeof(index) == "number" then CharacterRigs.Appearances[index] else nil)
+		or CharacterRigs.Appearances[appearance]
+	if paint then
+		pcall(R15Paint.Apply, avatar, paint, CharacterRigs.FaceTexture)
+	end
 	local rootFound = avatar:FindFirstChild("HumanoidRootPart")
 	if rootFound == nil or not rootFound:IsA("BasePart") then
 		avatar:Destroy()
@@ -251,7 +267,12 @@ end
 -- (serveur pas encore prêt, ou rendu impossible) : la scène garde alors son remplaçant.
 function R15Rig.NewNamed(key: string): Rig?
 	local holder = templates()
-	return fromTemplate(if holder then holder:FindFirstChild(`Named_{key}`) else nil, 1, `Named_R15_{key}`)
+	return fromTemplate(
+		if holder then holder:FindFirstChild(`Named_{key}`) else nil,
+		1,
+		`Named_R15_{key}`,
+		CharacterRigs.Named[key]
+	)
 end
 
 local function showSkis(rig: Rig, shown: boolean)

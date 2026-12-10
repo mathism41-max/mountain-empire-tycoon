@@ -5,10 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local CharacterRigs = require(Shared.Config.CharacterRigs)
+local R15Paint = require(Shared.Utilities.R15Paint)
 local R15Rules = require(Shared.Utilities.R15Rules)
 local TestKit = require(script.Parent.TestKit)
 
-local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
+local Equal, Near, Nil, True = TestKit.Equal, TestKit.Near, TestKit.Nil, TestKit.True
 
 return function(test: TestKit.TestFn)
 	test("CharacterRigs : réglage R15 par défaut, repli sur l'ancien système sans gabarit", function()
@@ -223,4 +224,70 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.WalkSpeed(1000), 1.6)
 		Equal(R15Rules.WalkSpeed(0 / 0), 1)
 	end)
+	test(
+		"têtes R15 (Play du 2026-12-10 : blanches en bloc, sans visage) : peau, visage, couleurs par pièce",
+		function()
+			Equal(R15Paint.RoleOf("Head"), "skin")
+			Equal(R15Paint.RoleOf("RightHand"), "jacket", "les mains suivent les bras (Config)")
+			Equal(R15Paint.RoleOf("LowerTorso"), "jacket")
+			Equal(R15Paint.RoleOf("LeftFoot"), "pants")
+			Nil(R15Paint.RoleOf("HumanoidRootPart"), "racine invisible : jamais peinte")
+			Nil(R15Paint.RoleOf("Handle"))
+			local look = CharacterRigs.Named.Marcel
+			local model = Instance.new("Model")
+			local function part(name: string, class: string?, parent: Instance?): BasePart
+				local p = Instance.new((class or "Part") :: any) :: BasePart
+				p.Name = name
+				p.Color = Color3.new(1, 1, 1)
+				p.Parent = parent or model
+				return p
+			end
+			local head = part("Head")
+			local torso = part("UpperTorso")
+			local foot = part("LeftFoot")
+			local root = part("HumanoidRootPart")
+			local accessory = Instance.new("Accessory")
+			accessory.Parent = model
+			local handle = part("Head", nil, accessory) -- accessoire au nom piège : jamais repeint
+			local painted = R15Paint.Apply(model, look, CharacterRigs.FaceTexture)
+			Equal(painted, 3)
+			Equal(head.Color, look.skin, "tête couleur de peau, plus blanche")
+			Equal(torso.Color, look.jacket)
+			Equal(foot.Color, look.pants)
+			Equal(root.Color, Color3.new(1, 1, 1))
+			Equal(handle.Color, Color3.new(1, 1, 1))
+			local mesh = head:FindFirstChildWhichIsA("SpecialMesh")
+			True(mesh ~= nil and (mesh :: SpecialMesh).MeshType == Enum.MeshType.Head, "bloc -> forme de tête")
+			local face = head:FindFirstChildOfClass("Decal")
+			True(face ~= nil, "visage par défaut posé")
+			Equal((face :: Decal).Face, Enum.NormalId.Front)
+			Equal((face :: Decal).Texture, CharacterRigs.FaceTexture)
+			-- 2e passage (client après le serveur) : rien n'est doublé.
+			R15Paint.Apply(model, look, CharacterRigs.FaceTexture)
+			local decals, meshes = 0, 0
+			for _, child in head:GetChildren() do
+				decals += if child:IsA("Decal") then 1 else 0
+				meshes += if child:IsA("SpecialMesh") then 1 else 0
+			end
+			Equal(decals, 1)
+			Equal(meshes, 1)
+			-- Tête maillée texturée (tête « dynamique ») : texture retirée pour que la peau s'applique, visage posé.
+			local textured = Instance.new("Model")
+			local meshHead = Instance.new("MeshPart")
+			meshHead.Name = "Head"
+			meshHead.TextureID = "rbxassetid://1"
+			meshHead.Parent = textured
+			pcall(function() -- création permise aux scripts ; sinon le cas est simplement sauté
+				local surface = Instance.new("SurfaceAppearance")
+				surface.Parent = meshHead
+			end)
+			R15Paint.Apply(textured, look, CharacterRigs.FaceTexture)
+			Equal(meshHead.TextureID, "")
+			Nil(meshHead:FindFirstChildOfClass("SurfaceAppearance"))
+			True(meshHead:FindFirstChildOfClass("Decal") ~= nil)
+			Nil(meshHead:FindFirstChildWhichIsA("SpecialMesh"), "une tête maillée garde son maillage")
+			model:Destroy()
+			textured:Destroy()
+		end
+	)
 end

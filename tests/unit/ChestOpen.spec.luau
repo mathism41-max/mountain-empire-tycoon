@@ -14,6 +14,8 @@ local CollectionSave = require(ReplicatedStorage.Shared.Utilities.CollectionSave
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiveRequests = require(ReplicatedStorage.Shared.Utilities.LiveRequests)
+local Network = require(ReplicatedStorage.Shared.Types.Network)
+local RateLimiter = require(ReplicatedStorage.Shared.Utilities.RateLimiter)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
@@ -362,6 +364,152 @@ return function(test: TestKit.TestFn)
 			Equal((rigged :: any).results[1].id, (plain :: any).results[1].id, "aucun forçage par l'achat")
 		end
 	)
+	test("QA achat m-A : 2 s entre deux achats, au rythme du seau de ChestBuy (aucun rejet muet)", function()
+		Equal(ChestBuyRules.MIN_GAP_SECONDS, 2)
+		True(ChestBuyRules.GapOk(nil, 0), "premier achat")
+		Equal(ChestBuyRules.GapOk(10, 11.9), false, "1,9 s : Busy")
+		Equal(ChestBuyRules.GapOk(10, 12), true, "2 s : permis")
+		Equal(ChestBuyRules.GapOk(10, 9), false, "horloge qui recule : refusé")
+		Equal(ChestBuyRules.GapOk(10, 0 / 0), false, "NaN : refusé")
+		-- Un client qui respecte l'écart ne vide jamais le seau (même capacité et recharge que Types/Network).
+		local spec = Network.Remotes.ChestBuy
+		local limit = spec.rateLimit :: any
+		Equal(1 / limit.refillPerSecond, ChestBuyRules.MIN_GAP_SECONDS, "écart = 1 / recharge du seau")
+		local clock = 0
+		local limiter = RateLimiter.new(limit.capacity, limit.refillPerSecond, function()
+			return clock
+		end)
+		local owner = {} :: any
+		local last: number? = nil
+		local sent, refusedLocally = 0, 0
+		for step = 0, 60 do
+			clock = step * 0.5 -- un clic toutes les 0,5 s pendant 30 s
+			if ChestBuyRules.GapOk(last, clock) then
+				True(limiter:Consume(owner, "ChestBuy"), `envoi à {clock} s : le seau accepte`)
+				last = clock
+				sent += 1
+			else
+				refusedLocally += 1
+			end
+		end
+		Equal(sent, 16, "un envoi toutes les 2 s")
+		True(refusedLocally > 0)
+	end)
+
+	test("QA achat m-C : débit qui lève une erreur APRÈS avoir retiré l'argent -> montant à rembourser", function()
+		Equal(ChestBuyRules.LostOnFailure(100_000, 50_000, 50_000), 50_000)
+		Equal(ChestBuyRules.LostOnFailure(100_000, 100_000, 50_000), 0, "solde inchangé : rien")
+		Equal(ChestBuyRules.LostOnFailure(100_000, 120_000, 50_000), 0, "solde monté : rien")
+		Equal(ChestBuyRules.LostOnFailure(100_000, 0, 50_000), 50_000, "borné au prix")
+		Equal(ChestBuyRules.LostOnFailure(0 / 0, 0, 50_000), 0, "lecture illisible : rien")
+		Equal(ChestBuyRules.LostOnFailure(100_000, nil, 50_000), 0)
+		-- Débit qui retire puis lève une erreur (ex. publish après data.cents = newBalance).
+		local wallet = 100_000
+		local function balance(): number
+			return wallet
+		end
+		local batch, why, lost = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function(cents): boolean
+			wallet -= cents
+			error("panne après débit")
+		end, balance)
+		Nil(batch, "aucun coffre")
+		Equal(why, "Invalid", "panne, pas un manque de fonds")
+		Equal(lost, 50_000, "l'appelant rembourse le prix retiré")
+		-- Débit qui lève une erreur AVANT de retirer : rien à rendre, refus "Funds" comme avant.
+		wallet = 100_000
+		local _, whyBefore, lostBefore = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function(): boolean
+			error("panne avant débit")
+		end, balance)
+		Equal(whyBefore, "Funds")
+		Equal(lostBefore, 0)
+		-- Débit réussi : rien à rendre.
+		local ok, okWhy, okLost = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function(cents): boolean
+			wallet -= cents
+			return true
+		end, balance)
+		True(ok ~= nil)
+		Nil(okWhy)
+		Equal(okLost, 0)
+		-- Lecture du solde qui lève une erreur : jamais de remboursement deviné.
+		local _, _, lostUnread = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function(): boolean
+			error("panne")
+		end, function(): number
+			error("solde illisible")
+		end)
+		Equal(lostUnread, 0)
+	end)
+
+	test(
+		"QA achat m-D : écriture ratée en cours de route -> état d'avant rétabli, ou jamais remboursée",
+		function()
+			local batch = ChestBuyRules.Purchase(input(), 50_000, Random.new(SEED), function()
+				return true
+			end) :: ChestOpenRules.BatchResult
+			local function profile(): any
+				return {
+					chestPity = { 1, 2 },
+					collection = {
+						owned = {},
+						stars = {},
+						frost = {},
+						diamonds = {},
+						potions = {},
+						shards = 7,
+						history = {},
+						bag = { "", "", "", "", "" },
+					},
+				}
+			end
+			local function fullWrite(data: any, b: ChestOpenRules.BatchResult)
+				local collection = data.collection
+				collection.owned = b.state.owned
+				collection.stars = b.state.stars
+				collection.frost = b.state.frost
+				collection.diamonds = b.state.diamonds
+				collection.potions = b.state.charges or collection.potions
+				collection.shards = b.shards
+				collection.history = b.history
+				collection.bag = b.bag
+				data.chestPity = b.pity
+			end
+			-- Écriture normale.
+			local written = profile()
+			local outcome = ChestBuyRules.Commit(written, batch, fullWrite)
+			Equal(outcome, "Written")
+			True(rawequal(written.collection.owned, batch.state.owned))
+			-- Erreur au milieu : owned déjà écrit, puis panne. État d'avant rétabli et relu : "RolledBack" (rembourser).
+			local data = profile()
+			local ownedBefore, pityBefore, shardsBefore = data.collection.owned, data.chestPity, data.collection.shards
+			local rolled, err = ChestBuyRules.Commit(data, batch, function(d: any, b: ChestOpenRules.BatchResult)
+				d.collection.owned = b.state.owned
+				d.collection.shards = b.shards
+				error("panne au milieu")
+			end)
+			Equal(rolled, "RolledBack")
+			True(err ~= nil and string.find(err, "panne au milieu", 1, true) ~= nil)
+			True(rawequal(data.collection.owned, ownedBefore), "objet NON donné")
+			True(rawequal(data.chestPity, pityBefore))
+			Equal(data.collection.shards, shardsBefore)
+			-- Erreur au milieu ET remise impossible (collection gelée après l'écriture d'owned) : "Partial", jamais remboursé.
+			local stuck = profile()
+			local partial = ChestBuyRules.Commit(stuck, batch, function(d: any, b: ChestOpenRules.BatchResult)
+				d.collection.owned = b.state.owned
+				table.freeze(d.collection)
+				error("panne puis gel")
+			end)
+			Equal(partial, "Partial", "objet resté donné : pas de remboursement")
+			True(rawequal(stuck.collection.owned, batch.state.owned))
+			-- Profil illisible : rien n'est tenté, rien n'a changé -> "RolledBack".
+			local broken: any = { chestPity = {} }
+			local called = false
+			local none = ChestBuyRules.Commit(broken, batch, function()
+				called = true
+			end)
+			Equal(none, "RolledBack")
+			Equal(called, false)
+		end
+	)
+
 	test(
 		"m-6 : coffre de glace au plafond des éclats -> ouvert quand même, éclats en trop perdus (clipShards)",
 		function()
