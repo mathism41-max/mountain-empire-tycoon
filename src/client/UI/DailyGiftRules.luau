@@ -96,7 +96,15 @@ end
 
 -- ===== Après « Récupérer » (relecture QA S3-5, 2026-12-10) =====
 -- Réponse du serveur (Types/Refonte.DailyGiftResult, après DailyRules.BoostReply) : seuls les champs lus ici.
-export type GiftReply = { party: any, partyNow: any, partyStarted: any, speed: any }
+-- `partyActivated` / `speedActivated` (QA 2, S3-12) : boost du cadeau ACTIVÉ tout de suite (réserve pleine).
+export type GiftReply = {
+	party: any,
+	partyNow: any,
+	partyStarted: any,
+	speed: any,
+	partyActivated: any?,
+	speedActivated: any?,
+}
 -- "Started" : Fête lancée tout de suite (message « Fête ! », tuile du HUD) ; "Stored" : Fête mise dans la réserve ;
 -- "Lost" : rien n'a pu être donné (réserve pleine et plafond du jour atteint) ; "None" : pas de Fête dans ce cadeau.
 export type PartyOutcome = "Started" | "Stored" | "Lost" | "None"
@@ -122,16 +130,38 @@ function DailyGiftRules.PartyOutcome(gift: GiftReply): PartyOutcome
 	return "None"
 end
 
+-- Sort d'un boost du cadeau, Fête ou Vitesse (QA 2, S3-12, 2026-12-10) : "Started" = Fête lancée à l'ouverture ;
+-- "Activated" = réserve pleine, boost activé tout de suite (« Boost activé », jamais « Utiliser ») ; "Stored" = rangé
+-- dans la réserve ; "Lost" = Fête ni lancée ni rangée ; "None" = pas de ce boost dans le cadeau.
+export type BoostOutcome = "Started" | "Activated" | "Stored" | "Lost" | "None"
+
+function DailyGiftRules.BoostOutcome(gift: GiftReply, kind: string): BoostOutcome
+	if kind == "Party" then
+		local outcome = DailyGiftRules.PartyOutcome(gift)
+		if outcome == "Stored" and positive(gift.partyActivated) then
+			return "Activated"
+		end
+		return outcome
+	elseif kind == "Speed" then
+		if not positive(gift.speed) then
+			return "None"
+		end
+		return if positive(gift.speedActivated) then "Activated" else "Stored"
+	end
+	return "None"
+end
+
 -- Sélection de la manette après le cadeau. Jamais « Utiliser » de la Fête quand elle tourne déjà : Croix y dépenserait
 -- une Fête de la réserve par erreur (S3-5). Un boost rangé dans la réserve : son « Utiliser » (choix immédiat).
 function DailyGiftRules.FocusAfterGift(gift: GiftReply): Focus
-	local outcome = DailyGiftRules.PartyOutcome(gift)
+	local outcome = DailyGiftRules.BoostOutcome(gift, "Party")
 	if outcome == "Stored" then
 		return "Party"
 	elseif outcome == "Started" then
 		return "Day"
 	end
-	if positive(gift.speed) then
+	-- Boost activé tout de suite (S3-12) : il tourne déjà, Croix sur « Utiliser » le prolongerait par erreur.
+	if DailyGiftRules.BoostOutcome(gift, "Speed") == "Stored" then
 		return "Speed"
 	end
 	return "Day"

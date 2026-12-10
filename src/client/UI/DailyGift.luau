@@ -699,6 +699,16 @@ function DailyGift.IsOpen(): boolean
 	return window ~= nil and window.isOpen()
 end
 
+-- Boost du cadeau activé tout de suite par le serveur (réserve pleine, QA 2 S3-12) : même effet que « Utiliser » sur
+-- la tuile du HUD, message « Boost activé : … » (Strings.Refonte.Daily.Activated) au lieu d'un boost rangé.
+local function activated(kind: string)
+	Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", kind) })
+	local text = (D.Activated :: any)[kind]
+	if typeof(text) == "string" then
+		Components.call(deps.hud, "Toast", text)
+	end
+end
+
 -- Réponses du serveur : DailyGiftOpen (contenu de la carte) et BoostActivate.
 function DailyGift.OnResult(result: any)
 	if result.action == "BoostActivate" then
@@ -743,9 +753,12 @@ function DailyGift.OnResult(result: any)
 		local center = card.frame.AbsolutePosition + card.frame.AbsoluteSize / 2
 		Components.call(deps.hud, "FlyCoin", center, cents, false)
 	end
-	-- Relecture QA S3-5 : ce que le serveur a VRAIMENT fait de la Fête (champ `partyStarted`, DailyRules.BoostReply).
-	local outcome = DailyGiftRules.PartyOutcome(gift)
-	if outcome == "Started" then
+	-- Relecture QA S3-5 : ce que le serveur a VRAIMENT fait de la Fête (champ `partyStarted`, DailyRules.BoostReply) ;
+	-- QA 2, S3-12 : réserve pleine, boost activé tout de suite (`partyActivated`) : « Boost activé », pas la réserve.
+	local outcome = DailyGiftRules.BoostOutcome(gift, "Party")
+	if outcome == "Activated" then
+		activated("Party")
+	elseif outcome == "Started" then
 		-- CALENDRIER_CADEAUX §11 (option A) : la Fête est déjà lancée par le serveur (pas dans la réserve) : même effet
 		-- et même message que « Utiliser », sur la tuile de la Fête du HUD ; la ligne « Fête ×2 » affiche « En cours ».
 		Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", "Party") })
@@ -758,7 +771,10 @@ function DailyGift.OnResult(result: any)
 	elseif outcome == "Lost" then
 		Components.call(deps.hud, "Toast", D.PartyLost)
 	end
-	if typeof(gift.speed) == "number" and gift.speed > 0 then
+	local speedOutcome = DailyGiftRules.BoostOutcome(gift, "Speed")
+	if speedOutcome == "Activated" then
+		activated("Speed")
+	elseif speedOutcome == "Stored" then
 		Feedback.Play("BoostGet", { gui = boostRows.Speed.use })
 	end
 	if typeof(gift.decor) == "string" then

@@ -31,6 +31,8 @@
 --   WorldPrompt.Set(owner, spec?)                -- propose (ou retire, nil) l'invite d'un propriétaire
 --   WorldPrompt.IsScreen(owner): boolean         -- vrai : ce propriétaire montre son invite du bas de l'écran
 --   WorldPrompt.IsWorld(owner): boolean          -- vrai : l'invite de ce propriétaire flotte au-dessus de l'objet
+--   WorldPrompt.Get(owner): Spec?                -- invite proposée (lecture : verbe, titre) ; 2026-12-10, KidPassView
+--   WorldPrompt.Press(owner)                     -- toucher l'invite du bas = spec.onPress du propriétaire
 --   WorldPrompt.Changed : Signal<()>             -- propriétaire montré ou place changés (les écrans relisent IsScreen)
 --   WorldPrompt.Covers(min, max, margin?): bool  -- l'invite flottante touche ce rectangle (pixels écran)
 --   WorldPrompt.AddObstacle(fn)                  -- fn(min, max, margin) -> boolean : rectangle occupé (HUD, bulles)
@@ -765,6 +767,21 @@ end
 
 function WorldPrompt.IsScreen(owner: string): boolean
 	return shownOwner == owner and mode ~= "World"
+end
+
+-- Invite proposée par ce propriétaire (lecture seule : verbe, titre) ; nil s'il n'en propose pas. Sert aux écrans qui
+-- dessinent eux-mêmes leur invite du bas (UI/KidPassView : le propriétaire « KidPass » est un contrôleur).
+function WorldPrompt.Get(owner: string): Spec?
+	return specs[owner]
+end
+
+-- Toucher ou cliquer l'invite du bas d'un propriétaire : même effet que toucher l'invite flottante (spec.onPress).
+function WorldPrompt.Press(owner: string)
+	local spec = specs[owner]
+	local onPress = if spec then spec.onPress else nil
+	if onPress then
+		task.spawn(onPress)
+	end
 end
 
 function WorldPrompt.IsWorld(owner: string): boolean
