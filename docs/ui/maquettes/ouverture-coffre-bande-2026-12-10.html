@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Maquette ui-ux du 2026-12-10 : ouverture d'un coffre par la bande (DEC-129 §4-6, DEC-130 §1).
+     Rendu : Edge headless, 1920 x 1080 (commande dans ouverture-coffre-bande-2026-12-10.md).
+     Chaque vignette est un écran 1920 x 1080 réduit à 0,4333 : les tailles en px sont celles du jeu à 1080p.
+     Design propre au jeu (Carnet d'Émile, DEC-076) : aucune interface, image ni texte repris d'un autre jeu. -->
+<style>
+  @font-face { font-family: Hand; src: local("Segoe Print Bold"), local("Segoe Print"); }
+  :root {
+    --paper: #F2E4C4; --paper-light: #F6EEDC; --ink: #2F2216; --ink-soft: #5C4632;
+    --leather: #6E4326; --leather-dark: #45281A; --leather-light: #8C5833; --stitch: #EBD7A8;
+    --brass: #B8924A; --brass-light: #E6CC80; --brass-dark: #7C5C26; --gold: #E8B840; --sel: #FFD27A;
+    --C: #60BA60; --R: #4682DC; --E: #9650C8; --L: #E2B03C; --M: #DC323C; --D: #F0C85A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 1080px; overflow: hidden; background: #1b1712; font-family: Bahnschrift, "Segoe UI", sans-serif; color: var(--paper); }
+  .head { position: absolute; left: 0; right: 0; top: 0; height: 58px; display: flex; align-items: center; justify-content: center; gap: 28px; }
+  .head h1 { font: 700 27px Hand; color: var(--brass-light); }
+  .head span { font: 400 19px Bahnschrift; color: #cbb98f; }
+  .grid { position: absolute; left: 112px; top: 62px; display: grid; grid-template-columns: 832px 832px; column-gap: 32px; row-gap: 10px; }
+  .cell { width: 832px; }
+  .frame { width: 832px; height: 468px; overflow: hidden; position: relative; border-radius: 6px; box-shadow: 0 0 0 2px #4a3a28, 0 6px 18px rgba(0,0,0,.6); }
+  .cap { height: 40px; display: flex; align-items: center; gap: 12px; font: 400 17px Bahnschrift; color: #e9dcbc; padding-left: 4px; }
+  .cap b { font: 700 19px Hand; color: var(--gold); white-space: nowrap; }
+  .screen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(0.43333); transform-origin: 0 0; overflow: hidden; }
+  .world { position: absolute; inset: -40px; background: url("../../reports/coffre-ouverture-2026-12-10.jpg") top center / 100% 200% no-repeat; filter: blur(9px) saturate(.8); }
+  .veil { position: absolute; inset: 0; }
+  .safe { position: absolute; inset: 54px 96px; border: 2px dashed rgba(255,255,255,.0); }
+
+  /* Plaque du titre (cuir surpiqué) */
+  .plaque { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); padding: 14px 46px 18px; background: linear-gradient(var(--leather-light), var(--leather) 40%, var(--leather-dark)); border-radius: 10px; box-shadow: 0 6px 14px rgba(0,0,0,.5); text-align: center; }
+  .plaque::before { content: ""; position: absolute; inset: 7px; border: 2px dashed var(--stitch); border-radius: 6px; opacity: .75; }
+  .plaque .t { font: 700 40px Hand; color: var(--stitch); text-shadow: 0 2px 0 #2a170b; }
+
+  /* Bande */
+  .band { position: absolute; left: 110px; right: 110px; top: 330px; height: 420px; border-radius: 18px; background: linear-gradient(var(--leather-light), var(--leather) 18%, var(--leather-dark) 100%); box-shadow: 0 18px 40px rgba(0,0,0,.65), inset 0 2px 0 rgba(255,255,255,.12); }
+  .band::before { content: ""; position: absolute; inset: 12px; border: 3px dashed var(--stitch); border-radius: 12px; opacity: .6; }
+  .chan { position: absolute; left: 40px; right: 40px; top: 40px; bottom: 40px; overflow: hidden; border-radius: 8px; background: linear-gradient(#e9d9b3, var(--paper) 30%, #e8d6ae); box-shadow: inset 0 6px 14px rgba(60,35,10,.55), inset 0 -4px 10px rgba(60,35,10,.35);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); }
+  .card { position: absolute; top: 25px; width: 230px; height: 290px; border-radius: 12px; background: linear-gradient(170deg, #fbf5e6, var(--paper-light) 55%, #eadbb9); border: 6px solid var(--rc); box-shadow: inset 0 0 34px color-mix(in srgb, var(--rc) 45%, transparent), 0 4px 8px rgba(60,35,10,.35); overflow: hidden; }
+  .card img { position: absolute; left: 22px; top: 18px; width: 174px; height: 174px; object-fit: contain; filter: drop-shadow(0 5px 3px rgba(40,20,5,.35)); }
+  .card .gl { position: absolute; left: 50%; top: 104px; width: 200px; height: 140px; transform: translate(-50%,-50%); background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 55%, transparent), transparent); }
+  .card .socle { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: var(--rc); }
+  .socle.C { background: var(--C); }
+  .socle.R { background: repeating-linear-gradient(135deg, var(--R) 0 14px, #3a6fc0 14px 20px); }
+  .socle.E { background: radial-gradient(circle at 50% 50%, #d7b8f0 0 5px, transparent 6px) 0 0 / 28px 28px, var(--E); }
+  .socle.L { background: linear-gradient(90deg, transparent 0 8px, #fff3c4 8px 11px, transparent 11px calc(100% - 11px), #fff3c4 calc(100% - 11px) calc(100% - 8px), transparent 0), linear-gradient(#f2cf6a, var(--L) 50%, #b98416); }
+  .socle.M { background: radial-gradient(circle at 30% 60%, #ffb07a 0 3px, transparent 4px) 0 0 / 22px 20px, linear-gradient(#e8505a, var(--M) 50%, #8e1a22); }
+  .socle.D { background: linear-gradient(90deg, #f7d77a, #f5a0a0, #b9a0f5, #8fd3f5, #9ff0b0, #f7d77a); }
+  .card .seal { position: absolute; left: 50%; bottom: 13px; width: 32px; height: 32px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%), rgba(0,0,0,.18); box-shadow: 0 0 0 3px rgba(255,255,255,.55); }
+  .card.sticker img { transform: rotate(-7deg); filter: drop-shadow(0 0 0 #fff) drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff) drop-shadow(0 6px 4px rgba(40,20,5,.4)); }
+  .ghost { opacity: .22; filter: blur(3px) !important; }
+  .marker-line { position: absolute; left: 958px; top: 362px; width: 4px; height: 356px; background: linear-gradient(transparent, rgba(255,226,140,.95) 12%, rgba(255,226,140,.95) 88%, transparent); box-shadow: 0 0 16px 4px rgba(255,210,110,.7); }
+  .pin { position: absolute; left: 960px; width: 0; height: 0; transform: translateX(-50%); }
+  .pin.top { top: 312px; border-left: 34px solid transparent; border-right: 34px solid transparent; border-top: 52px solid var(--brass); filter: drop-shadow(0 4px 3px rgba(0,0,0,.6)); }
+  .pin.bot { top: 716px; border-left: 34px solid transparent; border-right: 34px solid transparent; border-bottom: 52px solid var(--brass); filter: drop-shadow(0 -2px 3px rgba(0,0,0,.6)); }
+  .pin.top::after { content: ""; position: absolute; left: -18px; top: -48px; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 28px solid var(--brass-light); }
+  .pin.bot::after { content: ""; position: absolute; left: -18px; top: 20px; border-left: 18px solid transparent; border-right: 18px solid transparent; border-bottom: 28px solid var(--brass-light); }
+  .speed { position: absolute; left: 150px; right: 150px; height: 3px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); }
+
+  /* Boutons manette (pictos neutres : dans le jeu, images GetImageForKeyCode) */
+  .btn { position: absolute; display: flex; align-items: center; gap: 16px; padding: 12px 30px 12px 14px; border-radius: 40px; font: 700 31px Bahnschrift; color: var(--ink); background: linear-gradient(var(--brass-light), var(--brass)); border: 3px solid var(--brass-dark); box-shadow: 0 4px 8px rgba(0,0,0,.45); }
+  .btn.paper { background: linear-gradient(#fbf5e6, var(--paper)); }
+  .btn.sel { box-shadow: 0 0 0 5px var(--sel), 0 0 26px 8px rgba(255,210,122,.55), 0 4px 8px rgba(0,0,0,.45); transform: scale(1.05); }
+  .glyph { width: 50px; height: 50px; border-radius: 50%; background: #23272e; display: flex; align-items: center; justify-content: center; color: #f4f4f4; font: 700 30px "Segoe UI Symbol", "Segoe UI"; box-shadow: inset 0 -3px 0 rgba(0,0,0,.4); }
+  .glyph.o::before { content: ""; width: 24px; height: 24px; border: 4px solid #f4f4f4; border-radius: 50%; }
+  .glyph.x::before { content: "\2715"; font-size: 28px; }
+  .glyph.sq::before { content: ""; width: 22px; height: 22px; border: 4px solid #f4f4f4; }
+  .glyph.tr::before { content: ""; width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-bottom: 25px solid #f4f4f4; }
+
+  .odds { position: absolute; left: 50%; top: 790px; transform: translateX(-50%); display: flex; gap: 30px; align-items: center; font: 400 26px Bahnschrift; color: #efe3c6; padding: 10px 26px; border-radius: 30px; background: rgba(30,20,10,.55); }
+  .odds i { display: inline-block; width: 20px; height: 20px; border-radius: 50%; margin-right: 8px; vertical-align: -2px; box-shadow: 0 0 0 2px rgba(255,255,255,.6); }
+
+  .tag { position: absolute; font: 700 30px Hand; color: #fff7df; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+  .spark { position: absolute; width: 26px; height: 26px; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+  .dot { position: absolute; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="head"><h1>Ouverture d'un coffre · la bande</h1><span>Maquette ui-ux du 10/12/2026 · à valider avant code · images d'objets provisoires (icônes du carnet) · un écran = une vignette</span></div>
+<div class="grid" id="grid"></div>
+<script>
+const IC = n => `../../../assets/icons/carnet/MET_Icon_${n}.png`;
+// Coffre alpin (chances Config : Commun 55 %, Rare 30 %, Épique 11 %, Légendaire 3,3 %, Mythique 0,6 %, Divin 0,1 %).
+// Remplissage tiré selon les vraies chances ; carte 10 = objet gagné (tiré par le serveur avant l'animation).
+const CARDS = [
+  ["Bench","C"],["Lamp","C"],["SledWood","R"],["EVE","L"],["Lantern","C"],["VillageTree","E"],
+  ["Groomer","C",1],["Snowman","R"],["SkiRack","C"],["Sled","R"],["VillageIgloo","E"],["WelcomeArch","C"],
+  ["FirSmall","C"],["FirLarge","R"],["Lamp","C"],["Bunting","C"]
+];
+const WIN = 10, PITCH = 248;
+const COL = {C:"#60BA60",R:"#4682DC",E:"#9650C8",L:"#E2B03C",M:"#DC323C",D:"#F0C85A"};
+
+function cardHTML(i, x, opts) {
+  const [ic, r, st] = CARDS[i];
+  const extra = opts.extra || "";
+  const ghosts = opts.ghost ? `<img class="ghost" src="${IC(ic)}" style="left:62px"><img class="ghost" src="${IC(ic)}" style="left:102px;opacity:.12">` : "";
+  return `<div class="card${st ? " sticker" : ""}" style="--rc:${COL[r]};left:${x}px;${extra}">
+    <div class="gl"></div>${ghosts}<img src="${IC(ic)}" style="${opts.blur ? "filter:blur(2.5px)" : ""}">
+    <div class="socle ${r}"></div><div class="seal"></div></div>`;
+}
+function strip(markerAt, opts = {}) {
+  // centre du canal = 960 - 150 (gauche du canal) = 810
+  let html = "";
+  for (let i = 0; i < CARDS.length; i++) {
+    const cx = 810 + (i - markerAt) * PITCH;
+    if (cx < -200 || cx > 1820) continue;
+    let extra = "";
+    if (opts.dimExcept !== undefined && i !== opts.dimExcept) extra = "filter:saturate(.35) brightness(.55);";
+    if (opts.focus !== undefined) {
+      const d = Math.abs(i - opts.focus);
+      if (d < 0.75) extra += "transform:scale(1.06);z-index:2;";
+      else extra += "filter:brightness(.82);";
+    }
+    if (opts.hide === i) extra += "visibility:hidden;";
+    html += cardHTML(i, cx - 115, { blur: opts.blur, ghost: opts.blur, extra });
+  }
+  let lines = "";
+  if (opts.blur) for (const y of [70, 120, 205, 260, 300]) lines += `<div class="speed" style="top:${y}px;left:${40 + (y % 90)}px"></div>`;
+  return `<div class="band"><div class="chan">${html}${lines}</div></div>
+    <div class="marker-line" style="${opts.markerStyle || ""}"></div><div class="pin top"></div><div class="pin bot"></div>`;
+}
+function plaque(t) { return `<div class="plaque"><div class="t">${t}</div></div>`; }
+function sparks(cx, cy, n, colors, spread) {
+  let s = "", seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let k = 0; k < n; k++) {
+    const a = rnd() * Math.PI * 2, d = spread * (0.35 + rnd() * 0.75);
+    const x = cx + Math.cos(a) * d * 1.25, y = cy + Math.sin(a) * d * 0.9, z = 10 + rnd() * 30;
+    const c = colors[k % colors.length];
+    s += k % 3 === 0
+      ? `<div class="dot" style="left:${x}px;top:${y}px;width:${z * .4}px;height:${z * .4}px;background:${c};box-shadow:0 0 12px 3px ${c}"></div>`
+      : `<div class="spark" style="left:${x}px;top:${y}px;width:${z}px;height:${z}px;background:${c};filter:drop-shadow(0 0 6px ${c})"></div>`;
+  }
+  return s;
+}
+const passBtn = `<div class="btn paper" style="right:120px;bottom:84px"><div class="glyph o"></div>Passer</div>`;
+
+// (a) bande lancée
+const A = `<div class="world"></div><div class="veil" style="background:rgba(14,10,6,.58)"></div>
+  ${plaque("Coffre alpin")}
+  ${strip(4.6, { blur: true })}
+  <div class="odds"><span><i style="background:#60BA60"></i>55 %</span><span><i style="background:#4682DC"></i>30 %</span><span><i style="background:#9650C8"></i>11 %</span><span><i style="background:#E2B03C"></i>3,3 %</span><span><i style="background:#DC323C"></i>0,6 %</span><span><i style="background:linear-gradient(90deg,#f7d77a,#f5a0a0,#b9a0f5,#8fd3f5)"></i>0,1 %</span><span style="opacity:.8">△ Chances</span></div>
+  ${passBtn}`;
+
+// (b) ralentissement : la carte gagnée entre lentement sous le repère (aucun arrêt au bord, aucun faux presque-gagné)
+const B = `<div class="world"></div><div class="veil" style="background:radial-gradient(ellipse 60% 55% at 50% 50%, rgba(14,10,6,.55), rgba(6,4,2,.88))"></div>
+  ${plaque("Coffre alpin")}
+  ${strip(9.62, { focus: 9.62 })}
+  <div class="tag" style="left:1010px;top:262px;transform:rotate(-4deg)">tic…</div>
+  <div class="tag" style="left:1130px;top:250px;font-size:26px;opacity:.75;transform:rotate(3deg)">… tic</div>
+  ${passBtn}`;
+
+// (c) arrêt : la carte gagnée grossit, rayon violet (Épique), étincelles
+const winX = 960, winY = 545;
+const C = `<div class="world"></div><div class="veil" style="background:rgba(6,4,2,.84)"></div>
+  <div style="position:absolute;left:0;right:0;top:0;bottom:0;background:radial-gradient(ellipse 34% 48% at 50% 50%, rgba(150,80,200,.55), transparent 70%)"></div>
+  ${strip(10.03, { dimExcept: WIN, hide: WIN, markerStyle: "opacity:.25" })}
+  <div style="position:absolute;left:${winX - 230}px;top:-40px;width:460px;height:1160px;background:linear-gradient(90deg, transparent, rgba(190,140,255,.35) 30%, rgba(245,230,255,.75) 50%, rgba(190,140,255,.35) 70%, transparent);filter:blur(10px)"></div>
+  <div style="position:absolute;left:${winX - 520}px;top:${winY - 520}px;width:1040px;height:1040px;border-radius:50%;background:repeating-conic-gradient(rgba(214,180,255,.30) 0 6deg, transparent 6deg 18deg);-webkit-mask-image:radial-gradient(closest-side, #000 25%, transparent 100%)"></div>
+  ${sparks(winX, winY, 34, ["#E9D4FF", "#B57BEB", "#FFE7A0", "#FFFFFF"], 360)}
+  <div class="card" style="--rc:#9650C8;left:${winX - 115}px;top:${winY - 160}px;transform:scale(1.75);z-index:5;box-shadow:inset 0 0 34px rgba(150,80,200,.5),0 0 40px 12px rgba(190,130,255,.75),0 10px 20px rgba(0,0,0,.5)">
+    <div class="gl"></div><img src="${IC("VillageIgloo")}"><div class="socle E"></div><div class="seal"></div></div>
+  <div style="position:absolute;left:0;right:0;top:840px;text-align:center;z-index:6">
+    <div style="font:700 52px Hand;color:#FFF4D6;text-shadow:0 3px 10px rgba(0,0,0,.9), 0 0 24px rgba(150,80,200,.9)">Igloo aux lanternes</div>
+    <div style="margin-top:6px;font:700 34px Hand;color:#EBD9FF;text-shadow:0 2px 6px #000, 0 0 3px #000">Épique · Nouveau !</div>
+  </div>
+  ${passBtn.replace("Passer", "Continuer").replace("glyph o", "glyph x")}`;
+
+// (d) résumé (1 coffre) : la carte reste, la page du carnet dit tout, boutons manette d'abord
+const D = `<div class="world"></div><div class="veil" style="background:rgba(10,7,4,.78)"></div>
+  <div style="position:absolute;left:250px;top:150px;width:620px;height:760px;background:radial-gradient(closest-side, rgba(150,80,200,.45), transparent)"></div>
+  <div style="position:absolute;left:330px;top:90px;width:440px;height:900px;background:linear-gradient(90deg, transparent, rgba(190,140,255,.18) 40%, rgba(240,225,255,.35) 50%, rgba(190,140,255,.18) 60%, transparent);filter:blur(10px)"></div>
+  ${sparks(550, 520, 10, ["#E9D4FF", "#FFE7A0"], 300)}
+  <div class="card" style="--rc:#9650C8;left:435px;top:385px;transform:scale(1.7);box-shadow:inset 0 0 34px rgba(150,80,200,.5),0 0 30px 8px rgba(190,130,255,.6),0 10px 20px rgba(0,0,0,.5)">
+    <div class="gl"></div><img src="${IC("VillageIgloo")}"><div class="socle E"></div><div class="seal"></div></div>
+  <div style="position:absolute;left:880px;top:170px;width:900px;height:620px;border-radius:14px;background:linear-gradient(170deg,#fbf5e6,var(--paper) 60%,#e6d3aa);box-shadow:0 16px 36px rgba(0,0,0,.6), inset 0 0 0 10px var(--leather), inset 0 0 0 13px var(--brass);padding:52px 60px;color:var(--ink)">
+    <div style="font:700 56px Hand">Igloo aux lanternes</div>
+    <div style="display:flex;align-items:center;gap:18px;margin-top:14px">
+      <div style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c99be8,#9650C8 55%,#5d2a86);box-shadow:0 3px 5px rgba(0,0,0,.35)"></div>
+      <div style="font:700 34px Hand;color:#6B2F9A">Épique</div>
+      <div style="margin-left:20px;font:700 30px Bahnschrift;color:#2F6B2A;border:3px solid #2F6B2A;border-radius:8px;padding:2px 14px;transform:rotate(-4deg)">NOUVEAU</div>
+    </div>
+    <div style="margin-top:30px;font:400 32px Bahnschrift;color:var(--ink-soft);line-height:1.45">Décor · se pose sur un emplacement d'igloo.<br>Abri : 4 visiteurs s'y réchauffent 5 min.</div>
+    <div style="margin-top:34px;font:400 28px Bahnschrift;color:var(--ink-soft)">Collection : 24 / 115</div>
+    <div style="margin-top:10px;width:560px;height:20px;border-radius:10px;background:#d9c69c;box-shadow:inset 0 2px 3px rgba(0,0,0,.25)"><div style="width:21%;height:100%;border-radius:10px;background:linear-gradient(#78B060,#4E8A3E)"></div></div>
+  </div>
+  <div class="btn sel" style="left:880px;top:830px"><div class="glyph x"></div>Ouvrir encore · 2 en réserve</div>
+  <div class="btn paper" style="left:1430px;top:830px"><div class="glyph sq"></div>Poser</div>
+  <div class="btn paper" style="left:1430px;top:930px"><div class="glyph o"></div>Plus tard</div>`;
+
+const cells = [
+  ["(a) 0 → 2,2 s", "Lancée : ~28 cartes/s, tic de bois à chaque carte, grondement doux de la manette", A],
+  ["(b) 2,2 → 4,6 s", "Ralentissement : les tics s'espacent, la carte gagnée glisse lentement sous le repère", B],
+  ["(c) arrêt + 1,2 s", "Arrêt net au milieu : la carte grossit, rayon et étincelles violets (Épique), son de rareté", C],
+  ["(d) résumé", "La carte reste ; page du carnet ; ✕ Ouvrir encore (choisi), □ Poser, ○ Plus tard", D],
+];
+document.getElementById("grid").innerHTML = cells.map(([t, s, h]) =>
+  `<div class="cell"><div class="frame"><div class="screen">${h}</div></div><div class="cap"><b>${t}</b>${s}</div></div>`).join("");
+</script>
+</body>
+</html>
