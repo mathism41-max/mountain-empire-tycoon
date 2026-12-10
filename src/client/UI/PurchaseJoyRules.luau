@@ -17,7 +17,7 @@
 --   PurchaseJoyRules.GrandDecor(n): string            -- élément de décor du grand palier n (1..8, puis en boucle)
 --   PurchaseJoyRules.LineName(id): string
 --   PurchaseJoyRules.BuyAll(levels, gain, stars): string        -- « 12 niveaux · +410 M €/min · 2 ★ » (U8)
---   PurchaseJoyRules.Milestone(count, chest): (string, string)  -- (« 500e achat ! », « Coffre Sommet offert »)
+--   PurchaseJoyRules.Milestone(count, chest): (string, string)  -- (« 500e achat ! », « Coffre du sommet offert »)
 --   PurchaseJoyRules.Clean(event): Event?             -- événement nettoyé (nombres finis, entiers) ou nil
 --   PurchaseJoyRules.Moment(event): number            -- 1, 2 ou 3 (celui du serveur s'il est donné)
 --   PurchaseJoyRules.Kinds                            -- genres d'événements traités

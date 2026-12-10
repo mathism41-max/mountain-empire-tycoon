@@ -1114,7 +1114,7 @@ Strings.Groomer = deepFreeze({
 	-- DEC-085 (dameuse améliorable, UI/GroomerSheetRules) : fin d'une session enchaînée (GroomerController remplace
 	-- {count}), réplique de Lina quand elle apprend l'enchaînement (texte du narrative-designer, chapitre 7 v1.1).
 	DoneChain = "{count} pistes damées !",
-	LinaChain = "Lina : « Un secret de pilote : Marmotte et moi, on enchaîne les pistes sans rentrer au garage. Toi aussi, tu peux : une seule pression, et ta dameuse damera toutes les pistes de la nuit. Profite du ciel étoilé, je te laisse faire ! » Enchaînement appris.",
+	LinaChain = "Lina : « Un secret de pilote : une seule pression, et ta dameuse enchaîne toutes les pistes de la nuit. Je te laisse faire ! » Enchaînement appris.",
 	-- Écran de conduite : régulateur (voyant ● allumé / ○ prêt, jamais la couleur seule) et enchaînement.
 	CruiseOn = "● Régulateur",
 	CruiseOff = "○ Régulateur",
@@ -1848,7 +1848,7 @@ Strings.Story = deepFreeze({
 		Prefix = "Marcel : {line}",
 		Hint = {
 			M1 = "Te voilà, {player} ! Marche sur la plaque, la piste se réveille !",
-			M2 = "Ho là ! La plaque, juste là !",
+			M2 = "Holà ! La plaque, juste là !",
 			M3 = "Suis les empreintes bleues !",
 			M4 = "La lanterne est allumée : vas-y !",
 			M5 = "Sers tes skieurs : leur argent paiera la suite.",
@@ -1865,7 +1865,7 @@ Strings.Story = deepFreeze({
 			TwoBanks = "Mille clients ! Steve avait gardé cette page pour ce jour-là.",
 			FirHamlets = "Des maisons dans les sapins, des igloos… Steve pensait aux enfants !",
 			Perched = "Tout le monde là-haut ! Steve disait que la vue valait le voyage.",
-			GrandRue = "Ho là ! Une vraie rue de village, comme Steve la dessinait.",
+			GrandRue = "Holà ! Une vraie rue de village, comme Steve la dessinait.",
 			VillageSquare = "Une place pour se retrouver ! Steve aimait tant voir les gens ensemble.",
 			Lights = "Ta station la nuit, toute en lumières… Steve en rêvait.",
 			WholeValley = "La plus grande page du carnet ! À toi de remplir toute la vallée.",
@@ -3327,7 +3327,7 @@ Strings.Guide = deepFreeze({
 	None = "Aucun repère",
 	Placed = "Repère posé : {name}. Suis les pas.",
 	Removed = "Repère retiré.",
-	Arrived = "Tu es arrivé !",
+	Arrived = "Tu y es !",
 	Unavailable = "Cette plaque n'est pas visible d'ici.",
 	Distance = "{meters} m",
 	Ready = "Prête",
@@ -3557,7 +3557,7 @@ Strings.Village = deepFreeze({
 		LotAfterLot = "S'ouvre après le lotissement « {name} ».",
 		NotOpen = "Cet achat n'est pas encore ouvert.",
 		BrowseGamepad = "Croix directionnelle ← → : parcourir · Croix : montrer la plaque · Rond : fermer",
-		BrowseKeyboard = "Clique une case ou flèches ← → pour parcourir · reclique pour revenir",
+		BrowseKeyboard = "Clique sur une case ou flèches ← → pour parcourir · reclique pour revenir",
 		BrowseTouch = "Touche une case pour la voir · retouche-la pour revenir",
 	},
 	-- Refus de VillageMove (ActionResult.error) ; repli : Strings.RefonteError.
@@ -3765,8 +3765,8 @@ Strings.V1 = deepFreeze({
 	-- Nuit d'hôtel payée à l'aube (ProgressEvent « HotelNight », UI/V1Ui) et choix d'apparition (UI/VillageView).
 	HotelNight = "Hôtel : +{amount}",
 	-- Chocolat chaud d'Émile (ProgressEvent « Chocolate », attribut ChocolateReady ; boost Vitesse x2 de 5 min).
-	Chocolate = "Steve : « Tiens, un chocolat chaud ! Ça donne des jambes. » Vitesse x2 pendant 5 minutes.",
-	ChocolateWaiting = "Un chocolat chaud t'attend à la cabane dans les arbres (Vitesse x2, gratuit, une fois par jour).",
+	Chocolate = "Steve : « Tiens, un chocolat chaud ! Ça donne des jambes. » Vitesse ×2 pendant 5 minutes.",
+	ChocolateWaiting = "Un chocolat chaud t'attend à la cabane dans les arbres (Vitesse ×2, gratuit, une fois par jour).",
 	-- Coffre de la cabane (ActionResult « DecorStore » / « DecorRestore », attribut ChestContents ; UI/V1Ui, UI/VillageView).
 	Chest = {
 		Title = "Coffre de la cabane : {count} / {cap}",
@@ -3849,7 +3849,7 @@ Strings.SnowGuide = deepFreeze({
 	Visit = "Le Guide des Neiges est dans ta station",
 	-- Carte de fin de visite : 4 s ; palier de 8 s quand le meilleur niveau monte.
 	Title = "Le Guide des Neiges : {flakes}",
-	Raised = "Le Guide des Neiges t'a noté !",
+	Raised = "Le Guide des Neiges a noté ta station !",
 	Score = "{score} / 100",
 	ScoreRaised = "{flakes} · {score} / 100",
 	Cell = "{n} / 20",
@@ -4580,7 +4580,7 @@ Strings.Joy = deepFreeze({
 	Chests = {
 		Pine = "Coffre en pin",
 		Alpine = "Coffre alpin",
-		Summit = "Coffre Sommet",
+		Summit = "Coffre du sommet",
 		Glow = "Coffre de l'aurore",
 	},
 })
@@ -4591,7 +4591,7 @@ Strings.Joy = deepFreeze({
 Strings.Snowmobile = deepFreeze({
 	Refused = "Impossible de prendre la motoneige ici.",
 	Locked = "La motoneige se débloque plus tard dans l'aventure.",
-	Busy = "Tu es déjà occupé.",
+	Busy = "Tu fais déjà autre chose.",
 	OutOfZone = "Pas de place pour la motoneige ici.",
 	Overlap = "Quelque chose gêne devant toi.",
 	Full = "Il n'y a plus de place derrière.",
