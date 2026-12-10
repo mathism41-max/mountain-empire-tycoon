@@ -1,0 +1,271 @@
+{
+ "model": "MET_Animal_ChamoisLive",
+ "crest": "MET_Animal_ChamoisCrest",
+ "shift": [
+  -0.0,
+  -0.03154265880584717,
+  0.004788864403963089
+ ],
+ "joints": {
+  "RootPart": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Body": [
+   0.0,
+   -0.08154265582561493,
+   0.6447888612747192
+  ],
+  "Neck": [
+   0.0,
+   0.19845734536647797,
+   0.6647889018058777
+  ],
+  "Head": [
+   0.0,
+   0.3584573268890381,
+   1.004788875579834
+  ],
+  "LegsFront": [
+   0.0,
+   0.1784573346376419,
+   0.6047888994216919
+  ],
+  "LegsHind": [
+   0.0,
+   -0.3515426516532898,
+   0.6247888803482056
+  ],
+  "FeetHind": [
+   0.0,
+   -0.4115426540374756,
+   0.2847888767719269
+  ]
+ },
+ "centers": {
+  "Body": [
+   0.0,
+   -0.09892533719539642,
+   0.6316571235656738
+  ],
+  "Neck": [
+   0.0,
+   0.24123166501522064,
+   0.8002144694328308
+  ],
+  "Head": [
+   -0.0002240687608718872,
+   0.41419923305511475,
+   1.0891084671020508
+  ],
+  "LegsFront": [
+   0.0,
+   0.1784573346376419,
+   0.33384522795677185
+  ],
+  "LegsHind": [
+   0.0,
+   -0.32974541187286377,
+   0.4796680212020874
+  ],
+  "FeetHind": [
+   0.0,
+   -0.3908262848854065,
+   0.16129015386104584
+  ]
+ },
+ "tris": {
+  "Body": 225,
+  "Neck": 80,
+  "Head": 426,
+  "LegsFront": 132,
+  "LegsHind": 84,
+  "FeetHind": 96
+ },
+ "fbx": {
+  "parts": {
+   "MET_Animal_ChamoisLive_Body.001": 225,
+   "MET_Animal_ChamoisLive_FeetHind.001": 96,
+   "MET_Animal_ChamoisLive_Head.001": 426,
+   "MET_Animal_ChamoisLive_LegsFront.001": 132,
+   "MET_Animal_ChamoisLive_LegsHind.001": 84,
+   "MET_Animal_ChamoisLive_Neck.001": 80
+  },
+  "triangles": 1043,
+  "size_studio": [
+   1.23,
+   4.59,
+   4.09
+  ],
+  "min_z": -0.0007,
+  "bbox_center_xy": [
+   0.0,
+   -0.0
+  ]
+ },
+ "crest_fbx": {
+  "parts": {
+   "MET_Animal_ChamoisCrest_DryGrass.001": 90,
+   "MET_Animal_ChamoisCrest_Rock.001": 770,
+   "MET_Animal_ChamoisCrest_Snow.001": 240
+  },
+  "triangles": 1100,
+  "size_studio": [
+   43.41,
+   8.71,
+   15.36
+  ],
+  "min_z": -0.0,
+  "bbox_center_xy": [
+   0.0,
+   0.0
+  ]
+ },
+ "anims": [
+  {
+   "name": "MET_Anim_ChamoisLive_Graze",
+   "keyframes": 121,
+   "length": 4.0,
+   "loop": true,
+   "priority": "Idle",
+   "model_json": 215703,
+   "rbxm": 11922,
+   "fk_err": 1e-05,
+   "loop_gap": 0.0,
+   "clip": "Graze",
+   "markers": [
+    [
+     0.5,
+     "Bite"
+    ],
+    [
+     1.2,
+     "Bite"
+    ],
+    [
+     1.9,
+     "Bite"
+    ]
+   ]
+  },
+  {
+   "name": "MET_Anim_ChamoisLive_Alert",
+   "keyframes": 91,
+   "length": 3.0,
+   "loop": true,
+   "priority": "Movement",
+   "model_json": 167912,
+   "rbxm": 12233,
+   "fk_err": 1e-05,
+   "loop_gap": 0.0,
+   "clip": "Alert",
+   "markers": [
+    [
+     0.2,
+     "Whistle"
+    ]
+   ]
+  },
+  {
+   "name": "MET_Anim_ChamoisLive_Flee",
+   "keyframes": 25,
+   "length": 0.8,
+   "loop": true,
+   "priority": "Action",
+   "model_json": 45182,
+   "rbxm": 4486,
+   "fk_err": 1e-05,
+   "loop_gap": 0.0,
+   "clip": "Flee",
+   "markers": [
+    [
+     0.0,
+     "HoofHind"
+    ],
+    [
+     0.3667,
+     "HoofFront"
+    ]
+   ]
+  }
+ ],
+ "checks": {
+  "Graze": {
+   "min_hoof_z": -0.0013,
+   "front_contact_err": 0.0079,
+   "hind_contact_err": 0.0054,
+   "min_muzzle_z": 0.16
+  },
+  "Alert": {
+   "min_hoof_z": -0.0,
+   "front_contact_err": 0.0048,
+   "hind_contact_err": 0.0,
+   "min_muzzle_z": 1.068
+  },
+  "Flee": {
+   "min_hoof_z": -0.023,
+   "front_contact_err": 0.0189,
+   "hind_contact_err": 0.0,
+   "min_muzzle_z": 0.717
+  }
+ },
+ "spots": [
+  {
+   "x": -3.406431484222412,
+   "y": 0.08895661830902099,
+   "z": 2.05,
+   "surface": 2.0500001907348633,
+   "yaw": 25.0,
+   "anim": "Graze",
+   "scale": 1.0
+  },
+  {
+   "x": -1.1564314842224122,
+   "y": -0.261043381690979,
+   "z": 2.42,
+   "surface": 2.4200000762939453,
+   "yaw": -160.0,
+   "anim": "Alert",
+   "scale": 1.0
+  },
+  {
+   "x": 1.243568515777588,
+   "y": 0.23895661830902098,
+   "z": 2.22,
+   "surface": 2.2200002670288086,
+   "yaw": 75.0,
+   "anim": "Graze",
+   "scale": 1.0
+  },
+  {
+   "x": 3.243568515777588,
+   "y": -0.311043381690979,
+   "z": 1.9,
+   "surface": 1.8999996185302734,
+   "yaw": -35.0,
+   "anim": "Graze",
+   "scale": 0.8
+  }
+ ],
+ "graze": {
+  "neck": -111.32,
+  "head": 66.32
+ },
+ "alert": {
+  "neck": 21.0,
+  "head": 12.0
+ },
+ "flee": {
+  "period": 0.8,
+  "speed_ms": 5.0,
+  "speed_studs": 17.86,
+  "phases": {
+   "h0": 0.0,
+   "h1": 0.12,
+   "f0": 0.44,
+   "f1": 0.58
+  }
+ },
+ "texture": "assets/textures/animals/MET_Animal_ChamoisLive_Color.png"
+}
