@@ -183,6 +183,8 @@ local EXPECTED_SPECS = {
 	"R15Clips.spec", -- 2026-12-10 : animations R15 de l'Art branchées (priorités, repli, Ski/Queue, gestes de Marcel, Steve après le boulon)
 	-- 3e Play du 2026-12-10 : caméra arrêtée devant les modèles de l'Art, tapis du guichet recalé.
 	"CameraShell.spec",
+	-- DEC-133 (2026-12-10 soir) : arène 3D d'ouverture des coffres (durées par rareté, roue, cercle, leurres, mouvements).
+	"ChestArena.spec",
 }
 
 return function(): boolean
