@@ -66,7 +66,7 @@ local PROMPT_METERS = 15 -- distance d'affichage de l'invite (le serveur accepte
 local CONFIRM_SECONDS = 5
 local LOCKED_SECONDS = 6 -- invite d'information (vieux télésiège), une fois par approche
 local POLL_SECONDS = 0.25
-local CONFIRM: { [string]: boolean } = { Buvette = true, Fence = true } -- perte définitive : deux pressions
+local CONFIRM: { [string]: boolean } = { Buvette = true, Fence = true, StationSign = true } -- perte définitive : deux pressions
 local MARKER_MISSION = "Ch01M2" -- « Une étoile au-dessus de la vallée » : réparer la buvette ou un café neuf
 
 export type Deps = {
