@@ -1194,6 +1194,18 @@ TrackModels.TBarStationAssets = table.freeze({
 	Bottom = "MET_Lift_StationBottom_A_Look1",
 	Top = "MET_Lift_StationTop_A_Look1",
 })
+-- 2026-12-10 : ligne du téléski « palier 1 » (DEC-077, fiche docs/reports/import-palier1-bois-2026-12-10.md) : pylône
+-- (pivot au pied, -Z vers l'amont, câbles à ±2,5 sur les galets à 12,3 : attribut CableHeight) et perche (pivot au bas
+-- de la barre, repère Cable à 5,15 au-dessus, barre en travers de la ligne), copiés à la place des Parts greybox
+-- `Pylon_n` / `Crossbar_n` / `Hanger` / `Bar` quand ils sont importés (sinon greybox, inchangée). Jamais avec le
+-- télésiège ni le téléski restauré (pylônes d'Émile, HeritageLiftRules).
+TrackModels.TBarLineAssets = table.freeze({
+	Folder = "Lift",
+	Pylon = "MET_Lift_Pylon_A_Look1",
+	Hanger = "MET_Lift_TBarHanger_A_Look1",
+	HangerDrop = 5.15, -- studs du point du câble (repère Cable) au pivot de la perche
+})
+
 -- Emplacements de couleur des gares de l'Art (suffixe de pièce -> emplacement ; murs = « maison » 1, toit = 2). Le
 -- socle n'a pas d'emplacement (pierre et fer du palier 1).
 local TBAR_SLOTS: { [string]: number } = { BlockDark = 1, BlockLight = 2 }
@@ -1365,11 +1377,21 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		supports = {}
 	end
 	local greyboxPylons: { Vector2 } = if heritage then {} else shape.pylons
+	-- 2026-12-10 : pylône et perche de l'Art du téléski (palier 1), nil si non importés (greybox).
+	local lineArt = TrackModels.TBarLineAssets
+	local tbarPylon = if shape.chair or heritage then nil else TrackModels.FindAsset(lineArt.Folder, lineArt.Pylon)
+	local tbarHanger = if shape.chair or heritage then nil else TrackModels.FindAsset(lineArt.Folder, lineArt.Hanger)
 	for index, pylon in greyboxPylons do
 		local ground = shape.pylonHeights[index]
 		if useKit then
 			placeKit(kitPylon :: Instance, stationCFrame(pylon, ground, 0), `Pylon_{index}`, model)
 			table.insert(supports, { p = pylon, y = ground + cableHeight })
+			continue
+		end
+		if tbarPylon then
+			-- Appui du câble inchangé (greybox : ground + cableHeight + 0,3 = 12,3), lu dans CableHeight s'il existe.
+			placeKit(tbarPylon, stationCFrame(pylon, ground, 0), `Pylon_{index}`, model)
+			table.insert(supports, { p = pylon, y = ground + kitCableHeight(tbarPylon, cableHeight + 0.3) })
 			continue
 		end
 		addPart(
@@ -1415,6 +1437,12 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			local y = a.y + (b.y - a.y) * t
 			local p = a.p + (b.p - a.p) * t - side * cableOffset
 			local head = worldAt(originCFrame, p, y)
+			if tbarHanger then
+				-- Perche de l'Art : pivot au bas de la barre, barre en travers de la ligne (comme la Part « Bar »).
+				placeKit(tbarHanger, stationCFrame(p, y - lineArt.HangerDrop, 0), "Hanger", model)
+				hangerDistance += look.hangerSpacing
+				continue
+			end
 			addPart(
 				model,
 				"Hanger",

@@ -27,8 +27,15 @@ export type V1StepLook = {
 export type V1GroundLook = {
 	fromStep: number,
 	piece: VillagePiece, -- posé sur ValleyTemplate.SchoolGround
-	carpet: VillagePiece, -- posé au repère `Carpet_1` du terrain (repli : carpetFallback)
+	carpet: VillagePiece, -- posé au repère `Carpet_1` du terrain (repli : carpetFallback) ; ses boîtes = repli gris
 	carpetFallback: CFrame, -- repère du terrain
+	-- 2026-12-10 (palier 1 « bois », DEC-077) : modèle du tapis par version (1 = blocs bois, 2 = actuel, 3 = réaliste),
+	-- mêmes pivot, repères et collisions ; essayés dans l'ordre de V1Rules.LookPaths(carpetLooks, carpetVersion), puis
+	-- `carpet.asset`, puis les boîtes de `carpet`. nil : `carpet` seul.
+	carpetLooks: { [number]: string }?,
+	carpetVersion: number?, -- version montrée (pas encore de plaque d'apparence « Tapis » : prix à fixer par l'Économie)
+	-- Enseignes vierges des modèles du tapis (pièce cherchée par nom) : texte posé face -Z du repère du tapis (la file).
+	carpetSigns: { { part: string, text: string } }?,
 }
 
 -- Lot V1-6 : annexe d'un agrandissement (école niv. 2, hôtel niv. 2), posée à côté du bâtiment de base FINI, sur son site
@@ -130,6 +137,18 @@ local SCHOOL: V1BuildingLook = {
 			box(0, 0.5, 1, 3.2, 1, 120, RUBBER),
 		}),
 		carpetFallback = CFrame.new(33, 0, -7),
+		-- Fiche docs/reports/import-palier1-bois-2026-12-10.md. Version 1 montrée (DEC-077 : le palier 1 est en bois) ;
+		-- choix réversible du Lead : remettre 2 pour revoir le tapis actuel. Les trois modèles restent en stock.
+		carpetLooks = table.freeze({
+			[1] = "School/MET_School_Carpet_A_Look1",
+			[2] = "School/MET_School_Carpet_A",
+			[3] = "School/MET_School_Carpet_A_Look3",
+		}),
+		carpetVersion = 1,
+		carpetSigns = table.freeze({
+			table.freeze({ part = "MET_School_Carpet_A_Look1_Sign_BlockSand", text = "Tapis débutants" }),
+			table.freeze({ part = "MET_School_Carpet_A_Look3_Sign_WoodLight", text = "Tapis débutants" }),
+		}),
 	},
 }
 

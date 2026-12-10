@@ -543,6 +543,30 @@ function V1Rules.AnnexSite(
 	}
 end
 
+-- 2026-12-10 (palier 1 « bois » de l'Art, DEC-077) : ordre d'essai des modèles d'un objet à versions (tapis de l'école,
+-- Config/V1Look `carpetLooks`) : la version voulue d'abord, puis les plus proches (la plus basse d'abord à égalité),
+-- versions 1..3 seulement. L'appelant prend le premier modèle importé, sinon son modèle de repli puis ses blocs gris :
+-- un modèle absent de MET_Assets ne casse jamais rien.
+function V1Rules.LookPaths(byVersion: { [number]: string }?, wanted: number?): { string }
+	local out: { string } = {}
+	if byVersion == nil then
+		return out
+	end
+	local w = if typeof(wanted) == "number" and wanted == wanted then math.clamp(math.floor(wanted), 1, 3) else 1
+	local function add(version: number)
+		local path = byVersion[version]
+		if typeof(path) == "string" and path ~= "" and table.find(out, path) == nil then
+			table.insert(out, path)
+		end
+	end
+	add(w)
+	for distance = 1, 2 do
+		add(w - distance)
+		add(w + distance)
+	end
+	return out
+end
+
 -- Nombre de plaques V1 possédées (toutes, pour les messages).
 function V1Rules.Count(v1: number, building: string): number
 	return V1Rules.StepsOwned(v1, building)

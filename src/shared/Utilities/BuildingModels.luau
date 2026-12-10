@@ -520,6 +520,12 @@ local function addSign(model: Model, sign: Buildings.BuildingSign)
 	label.Parent = surface
 end
 
+-- 2026-12-10 : enseigne d'une pièce de l'Art posée hors catalogue (tapis de l'école, V1Service). `sign.facing` en
+-- MONDE ici (le modèle peut être déjà placé) ; rien si la pièce manque ou porte déjà son texte.
+function BuildingModels.AddSign(model: Model, sign: Buildings.BuildingSign)
+	addSign(model, sign)
+end
+
 -- Vitres chaudes d'un modèle de l'Art (pièce *_Glass) : marquées pour l'éclairage de nuit. Lu côté client par
 -- Controllers/LightingController (U3, DEC-082) : néon ambre la nuit, allumées une à une au crépuscule.
 BuildingModels.NightGlowTag = "MET_NightGlow"

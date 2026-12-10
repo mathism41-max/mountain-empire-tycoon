@@ -87,6 +87,7 @@ local EXPECTED_SPECS = {
 	"Notices.spec",
 	"OpeningOff.spec", -- 2026-12-10 : ouverture du premier lancement retirée (Cinematics.OpeningEnabled, ChooseArrival)
 	"PadP5.spec",
+	"Palier1Bois.spec", -- 2026-12-10 : palier 1 « bois » de l'Art (tapis, canon, location, ligne du téléski)
 	"PadPlaces.spec",
 	"PlayFixes1208.spec",
 	"PlayerData.spec",
