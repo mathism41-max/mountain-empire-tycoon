@@ -1,0 +1,405 @@
+--!strict
+-- LivingWorld2.spec : monde vivant 2 (2026-12-10, DEC-103) : chamois de la crête (Config/Chamois, Utilities/ChamoisRules) et enfant au forfait (Config/KidPass, Utilities/KidPassRules, Types/KidPass) : états et distances, fuite vers l'amont, pose de la crête, repli sans animation, cadence RARE et exclusions de l'enfant, approche jusqu'à 4 studs, vitesses des clips, contexte d'entrée KidPass, place de la crête hors des pistes et des bâtiments. Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Chamois = require(ReplicatedStorage.Shared.Config.Chamois)
+local ChamoisRules = require(ReplicatedStorage.Shared.Utilities.ChamoisRules)
+local CharacterRigs = require(ReplicatedStorage.Shared.Config.CharacterRigs)
+local Features = require(ReplicatedStorage.Shared.Config.Features)
+local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
+local InputActions = require(ReplicatedStorage.Shared.Config.InputActions)
+local KidPass = require(ReplicatedStorage.Shared.Config.KidPass)
+local KidPassRules = require(ReplicatedStorage.Shared.Utilities.KidPassRules)
+local Summit = require(ReplicatedStorage.Shared.Config.Summit)
+local TestKit = require(script.Parent.TestKit)
+local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
+local Wildlife = require(ReplicatedStorage.Shared.Config.Wildlife)
+
+local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
+
+-- Crête : 43,41 × 15,36 studs (fiche §2) ; demi-diagonale en mètres (disque prudent).
+local CREST_HALF_METERS = (Vector2.new(43.41, 15.36) / ValleyTemplate.SpotStudsPerMeter).Magnitude / 2
+
+local function rectDistance(p: Vector2, min: Vector2, max: Vector2): number
+	local dx = math.max(min.X - p.X, 0, p.X - max.X)
+	local dz = math.max(min.Y - p.Y, 0, p.Y - max.Y)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function segmentDistance(p: Vector2, a: Vector2, b: Vector2): number
+	local ab = b - a
+	local length2 = ab:Dot(ab)
+	local t = if length2 > 0 then math.clamp((p - a):Dot(ab) / length2, 0, 1) else 0
+	return (p - (a + ab * t)).Magnitude
+end
+
+local function footprintDistance(p: Vector2, x: number, z: number, sizeStuds: Vector2): number
+	local half = (sizeStuds / ValleyTemplate.SpotStudsPerMeter).Magnitude / 2
+	return (p - Vector2.new(x, z)).Magnitude - half
+end
+
+local function input(distance: number, overrides: { [string]: any }?): ChamoisRules.Input
+	local base: { [string]: any } = {
+		distance = distance,
+		running = false,
+		reduced = false,
+		elapsed = 0,
+		allOut = false,
+		returnDelay = 60,
+	}
+	for key, value in overrides or {} do
+		base[key] = value
+	end
+	return base :: any
+end
+
+local function ctx(overrides: { [string]: any }?): KidPassRules.Context
+	local base: { [string]: any } = {
+		enabled = true,
+		arrivalDone = true,
+		sessionSeconds = 2000,
+		now = 5000,
+		nextAt = 4000,
+		cinematic = false,
+		arena = false,
+		building = false,
+		menu = false,
+		riding = false,
+		busy = false,
+		inOwnValley = true,
+		stillSeconds = 10,
+		forced = false,
+	}
+	for key, value in overrides or {} do
+		base[key] = value
+	end
+	return base :: any
+end
+
+-- Tangage (degrés, -180..180) d'une rotation autour de X : l'avant (-Z) monte de sin θ.
+local function pitchDegrees(cf: CFrame): number
+	local look = cf.LookVector
+	return math.deg(math.atan2(look.Y, -look.Z))
+end
+
+return function(test: TestKit.TestFn)
+	-- ===== Drapeaux et Config =====
+
+	test("drapeaux Chamois et KidPass présents (monde vivant 2, approuvé par le créateur)", function()
+		Equal(typeof(Features.Chamois), "boolean")
+		Equal(typeof(Features.KidPass), "boolean")
+		Equal(Features.Chamois, true, "Chamois allumé (Play à faire)")
+		Equal(Features.KidPass, true, "KidPass allumé (Play à faire)")
+	end)
+
+	test("chamois : distances et vitesses de la consigne (35, 18, 120 studs ; 17,9 studs/s ; retour ~60 s)", function()
+		Equal(Chamois.AlertStuds, 35)
+		Equal(Chamois.FleeStuds, 18)
+		Equal(Chamois.VanishStuds, 120)
+		Near(Chamois.FleeSpeed, 17.9, 1e-6)
+		Near(Chamois.FleeClipSpeed, 17.9, 1e-6, "fiche : Flee à vitesse 1")
+		Equal(Chamois.ReturnSeconds, 60)
+		Equal(Chamois.HerdSize, 4)
+		True(Chamois.RunStuds > 20 and Chamois.RunStuds < 32, "entre la marche (20) et la course (32)")
+		for name, id in Chamois.Clips :: { [string]: number } do
+			True(id >= 0 and id % 1 == 0, `clip {name}`)
+		end
+	end)
+
+	-- ===== États du groupe =====
+
+	test("chamois : broute -> alerte (< 35) -> fuite (< 18, ou course à portée d'alerte)", function()
+		Equal(ChamoisRules.Next("Graze", input(50)), "Graze")
+		Equal(ChamoisRules.Next("Graze", input(34)), "Alert")
+		Equal(ChamoisRules.Next("Graze", input(17)), "Flee")
+		Equal(ChamoisRules.Next("Graze", input(30, { running = true })), "Flee", "le joueur court")
+		Equal(ChamoisRules.Next("Graze", input(40, { running = true })), "Graze", "course trop loin")
+		Equal(ChamoisRules.Next("Alert", input(17.9)), "Flee")
+		Equal(ChamoisRules.Next("Alert", input(38)), "Alert", "hystérésis")
+		Equal(ChamoisRules.Next("Alert", input(41)), "Graze")
+		Equal(ChamoisRules.Next("Graze", input(0 / 0)), "Graze", "NaN : loin")
+	end)
+
+	test("chamois : « Réduire les mouvements » : alerte 1 s, effacement 0,6 s, aucun galop", function()
+		Equal(ChamoisRules.Next("Alert", input(10, { reduced = true })), "Startle")
+		Equal(ChamoisRules.Next("Startle", input(10, { reduced = true, elapsed = 0.5 })), "Startle")
+		Equal(ChamoisRules.Next("Startle", input(10, { reduced = true, elapsed = 1 })), "Fade")
+		Equal(ChamoisRules.Next("Fade", input(10, { reduced = true, elapsed = 0.3 })), "Fade")
+		Equal(ChamoisRules.Next("Fade", input(10, { reduced = true, elapsed = 0.6 })), "Gone")
+	end)
+
+	test("chamois : fuite finie (tous disparus ou délai), retour ~60 s plus tard si le joueur est loin", function()
+		Equal(ChamoisRules.Next("Flee", input(10, { elapsed = 3 })), "Flee")
+		Equal(ChamoisRules.Next("Flee", input(10, { elapsed = 3, allOut = true })), "Gone")
+		Equal(ChamoisRules.Next("Flee", input(10, { elapsed = Chamois.MaxFleeSeconds })), "Gone")
+		Equal(ChamoisRules.Next("Gone", input(200, { elapsed = 30 })), "Gone", "trop tôt")
+		Equal(ChamoisRules.Next("Gone", input(200, { elapsed = 61 })), "Graze")
+		Equal(ChamoisRules.Next("Gone", input(30, { elapsed = 61 })), "Gone", "joueur sur la crête : pas de retour")
+		for _, r in { 0, 0.5, 1, 0 / 0 } do
+			local delay = ChamoisRules.ReturnDelay(r)
+			True(delay >= 50 and delay <= 70, `retour {delay} s`)
+		end
+		True(ChamoisRules.IsRunning(32) and not ChamoisRules.IsRunning(20), "course / marche")
+		Equal(ChamoisRules.IsRunning(0 / 0), false)
+	end)
+
+	test("chamois : fuite loin du joueur, tirée vers l'amont, jamais vers lui", function()
+		local away = Vector2.new(1, 0)
+		local uphill = Vector2.new(0, 1)
+		local dir = ChamoisRules.FleeDirection(away, uphill, 0)
+		Near(dir.Magnitude, 1, 1e-6)
+		True(dir.X > 0 and dir.Y > 0, "loin et vers l'amont")
+		local against = ChamoisRules.FleeDirection(away, Vector2.new(-1, 0), 0)
+		True(against:Dot(away) >= 0.3 - 1e-6, "amont du côté du joueur : reste loin de lui")
+		local spread = ChamoisRules.FleeDirection(away, Vector2.zero, math.rad(90))
+		True(spread:Dot(away) >= 0.3 - 1e-6, "écart trop grand : ramené loin du joueur")
+		Near(ChamoisRules.FleeDirection(Vector2.zero, Vector2.zero, 0).Magnitude, 1, 1e-6, "cas nul")
+		local up = ChamoisRules.Uphill(Vector3.new(0.5, 0.8, 0).Unit)
+		True(up.X < -0.99, "la normale penche vers l'aval (+X) : amont vers -X")
+		Equal(ChamoisRules.Uphill(Vector3.yAxis), Vector2.zero, "à plat : pas d'amont")
+	end)
+
+	test("chamois : crête posée sur la pente (inclinaison bornée, enfoncement borné)", function()
+		local tilt, sink = ChamoisRules.CrestFit(Vector3.yAxis)
+		Near(tilt, 0, 1e-6)
+		Near(sink, Chamois.CrestBaseSinkStuds, 1e-6)
+		local steep = Vector3.new(math.sin(math.rad(30)), math.cos(math.rad(30)), 0)
+		local tilt2, sink2 = ChamoisRules.CrestFit(steep)
+		Near(math.deg(tilt2), Chamois.CrestMaxTiltDegrees, 1e-4)
+		True(sink2 > Chamois.CrestBaseSinkStuds and sink2 <= Chamois.CrestMaxSinkStuds, `enfoncement {sink2}`)
+		local gentle = Vector3.new(math.sin(math.rad(8)), math.cos(math.rad(8)), 0)
+		local tilt3, sink3 = ChamoisRules.CrestFit(gentle)
+		Near(math.deg(tilt3), 8, 1e-4, "pente douce suivie entièrement")
+		Near(sink3, Chamois.CrestBaseSinkStuds, 1e-6)
+	end)
+
+	test("chamois : repli sans animation (fiche §1.4) : broute, alerte, bond de fuite", function()
+		local graze = ChamoisRules.Pose("Graze", 3, 0) -- hors des coups de dents (0,5 ; 1,2 ; 1,9 s)
+		Near(pitchDegrees(graze.HeadJoint), Chamois.Poses.GrazeHead, 0.01, "tête")
+		True(
+			math.abs(pitchDegrees(graze.NeckJoint) - Chamois.Poses.GrazeNeck) <= Chamois.Poses.GrazeNeckSway + 1e-3,
+			"cou"
+		)
+		local bite = ChamoisRules.Pose("Graze", 0.65, 0)
+		True(pitchDegrees(bite.HeadJoint) < Chamois.Poses.GrazeHead - 1, "coup de dents : la tête descend")
+		local alert = ChamoisRules.Pose("Alert", 0, 0)
+		Near(pitchDegrees(alert.NeckJoint), Chamois.Poses.AlertNeck, 0.01)
+		Near(pitchDegrees(alert.RootJoint), Chamois.Poses.AlertRoot, 0.01)
+		local mid = ChamoisRules.Pose("Flee", Chamois.Poses.FleeCycle / 2, 0)
+		Near(mid.RootJoint.Position.Y, Chamois.Poses.FleeHop, 1e-4, "haut du bond")
+		local start = ChamoisRules.Pose("Flee", 0, 0)
+		Near(start.RootJoint.Position.Y, 0, 1e-6, "au sol au début du cycle")
+		for _, name in { "RootJoint", "NeckJoint", "HeadJoint", "FrontJoint", "HipJoint", "HockJoint" } do
+			True(graze[name] ~= nil and alert[name] ~= nil and mid[name] ~= nil, `articulation {name}`)
+		end
+	end)
+
+	test("chamois : sabots du bond (arrière au début, avant à 46 %), aucun en double", function()
+		local events = ChamoisRules.HoofEvents(0, Chamois.Poses.FleeCycle)
+		Equal(#events, 2)
+		Equal(events[1], "Front")
+		Equal(events[2], "Hind")
+		Equal(#ChamoisRules.HoofEvents(0.1, 0.2), 0)
+		Equal(#ChamoisRules.HoofEvents(0.5, 0.4), 0, "temps qui recule")
+		Equal(#ChamoisRules.HoofEvents(0 / 0, 1), 2, "NaN : depuis 0")
+		True(#ChamoisRules.HoofEvents(0, 1000) <= 10, "grand saut de temps : borné")
+	end)
+
+	test("chamois : coût (animé à 120 studs, posé à 420, poudre seulement en Full)", function()
+		True(ChamoisRules.ShouldAnimate(500, 100))
+		True(ChamoisRules.ShouldAnimate(100, nil))
+		Equal(ChamoisRules.ShouldAnimate(130, 130), false)
+		True(ChamoisRules.ShouldBePresent(false, 400))
+		Equal(ChamoisRules.ShouldBePresent(false, 450), false)
+		True(ChamoisRules.ShouldBePresent(true, 450), "hystérésis")
+		Equal(ChamoisRules.ShouldBePresent(true, 500), false)
+		Equal(ChamoisRules.PuffCount("Full"), Chamois.PuffFull)
+		Equal(ChamoisRules.PuffCount("Reduced"), 0, "qualité basse")
+		Equal(ChamoisRules.PuffCount("Off"), 0)
+		Near(ChamoisRules.Approach(9, 0), 0, 1e-9)
+		True(ChamoisRules.Approach(9, 1) > 0.99)
+	end)
+
+	test(
+		"crête : sur un flanc, hors des pistes, remontées, emplacements, vestiges, village, sommet, Spawn",
+		function()
+			local c = Wildlife.ClearanceMeters
+			local p = Vector2.new(Chamois.Crest.x, Chamois.Crest.z)
+			True(math.abs(p.X) + CREST_HALF_METERS <= ValleyTemplate.BoundsMax.X, "dans la largeur de la vallée")
+			local zones = ValleyTemplate.ProtectedDistanceMeters(p.X, p.Y)
+			True(zones - CREST_HALF_METERS >= c.Zones, `zones protégées : {zones} m`)
+			for _, place in ValleyTemplate.EmplacementList do
+				local d = footprintDistance(p, place.x, place.z, place.size) - CREST_HALF_METERS
+				True(d >= c.Spots, `emplacement {place.id} : {math.floor(d)} m`)
+			end
+			for _, id in Heritage.Order do
+				local h = (Heritage.Specs :: any)[id]
+				local size = h.size / ValleyTemplate.SpotStudsPerMeter / 2
+				local d = if size.Y > 4 * size.X
+					then rectDistance(p, Vector2.new(h.x, h.z) - size, Vector2.new(h.x, h.z) + size)
+					else footprintDistance(p, h.x, h.z, h.size)
+				True(d - CREST_HALF_METERS >= c.Spots, `vestige {id} : {math.floor(d)} m`)
+			end
+			local village = ValleyTemplate.Village
+			True(rectDistance(p, village.AreaMin, village.AreaMax) >= c.Village + CREST_HALF_METERS, "village")
+			True(
+				rectDistance(p, Summit.Relief.PlateauMin, Summit.Relief.PlateauMax) >= c.Summit + CREST_HALF_METERS,
+				"replat du sommet"
+			)
+			local trail = Summit.Trail
+			for index = 1, #trail - 1 do
+				True(segmentDistance(p, trail[index], trail[index + 1]) >= c.Summit + CREST_HALF_METERS, "sentier")
+			end
+			for _, point in { ValleyTemplate.Spawn, ValleyTemplate.VisitorEntrance, ValleyTemplate.VisitorExit } do
+				True((p - point).Magnitude >= c.Spawn, "Spawn et entrées")
+			end
+			for _, spot in Wildlife.Spots do
+				local d = (p - Vector2.new(spot.x, spot.z)).Magnitude
+				True(d >= c.Animals + CREST_HALF_METERS, `animal {spot.id} : {math.floor(d)} m`)
+			end
+		end
+	)
+
+	-- ===== Enfant au forfait =====
+
+	test("enfant : RARE : 1re fois entre 10 et 15 min, puis au plus une fois toutes les 10 à 15 min", function()
+		for _, r in { 0, 0.3, 1, 0 / 0 } do
+			local first = KidPassRules.FirstAt(100, r)
+			True(first >= 100 + 600 and first <= 100 + 900, `1re apparition {first}`)
+			local nextAt = KidPassRules.NextAt(1000, r)
+			True(nextAt >= 1600 and nextAt <= 1900, `suivante {nextAt}`)
+		end
+		-- Une heure de session, tirages au plus tôt : 5 apparitions au plus, aucune avant 10 min.
+		local t = KidPassRules.FirstAt(0, 0)
+		local count = 0
+		while t < 3600 do
+			True(t >= 600, "jamais dans les 10 premières minutes")
+			count += 1
+			t = KidPassRules.NextAt(t, 0)
+		end
+		True(count <= 5, `{count} apparitions en une heure`)
+		True(KidPass.FirstMinSeconds >= 600)
+	end)
+
+	test(
+		"enfant : jamais pendant une cinématique, l'arène, la construction, un menu, une remontée, une aide",
+		function()
+			Equal(KidPassRules.BlockReason(ctx()), nil, "tout est réuni")
+			Equal(KidPassRules.BlockReason(ctx({ enabled = false })), "Disabled")
+			Equal(KidPassRules.BlockReason(ctx({ cinematic = true })), "Cinematic")
+			Equal(KidPassRules.BlockReason(ctx({ arena = true })), "Arena")
+			Equal(KidPassRules.BlockReason(ctx({ building = true })), "Building")
+			Equal(KidPassRules.BlockReason(ctx({ menu = true })), "Menu")
+			Equal(KidPassRules.BlockReason(ctx({ riding = true })), "Riding")
+			Equal(KidPassRules.BlockReason(ctx({ busy = true })), "Busy")
+			Equal(KidPassRules.BlockReason(ctx({ arrivalDone = false })), "Arrival")
+			Equal(KidPassRules.BlockReason(ctx({ inOwnValley = false })), "Valley")
+			Equal(KidPassRules.BlockReason(ctx({ sessionSeconds = 599 })), "TooEarly")
+			Equal(KidPassRules.BlockReason(ctx({ nextAt = 6000 })), "Cadence")
+			Equal(KidPassRules.BlockReason(ctx({ stillSeconds = 1 })), "Moving")
+			Equal(KidPassRules.BlockReason(ctx({ sessionSeconds = 0 / 0 })), "TooEarly", "NaN")
+		end
+	)
+
+	test(
+		"enfant : « Spawn » de Studio ignore la cadence, pas les exclusions ; une scène s'arrête sur exclusion",
+		function()
+			Equal(
+				KidPassRules.BlockReason(
+					ctx({ forced = true, sessionSeconds = 0, nextAt = math.huge, stillSeconds = 0 })
+				),
+				nil
+			)
+			Equal(
+				KidPassRules.BlockReason(
+					ctx({ forced = true, sessionSeconds = 0, nextAt = math.huge, cinematic = true })
+				),
+				"Cinematic"
+			)
+			Equal(KidPassRules.AbortReason(ctx()), nil)
+			Equal(KidPassRules.AbortReason(ctx({ menu = true })), "Menu")
+			Equal(KidPassRules.AbortReason(ctx({ sessionSeconds = 0, stillSeconds = 0 })), nil, "scène en cours")
+		end
+	)
+
+	test("enfant : approche jusqu'à 4 studs exactement, jamais plus près", function()
+		local kid = Vector2.new(0, 0)
+		local target = Vector2.new(30, 0)
+		local step = KidPassRules.Step(kid, target, KidPass.RunSpeed, 1)
+		Near(step.position.X, KidPass.RunSpeed, 1e-6)
+		Equal(step.arrived, false)
+		local last = KidPassRules.Step(Vector2.new(25, 0), target, KidPass.RunSpeed, 1)
+		Near((target - last.position).Magnitude, KidPass.StopStuds, 1e-6)
+		Equal(last.arrived, true)
+		local close = KidPassRules.Step(Vector2.new(28, 0), target, KidPass.RunSpeed, 1)
+		Near(close.position.X, 28, 1e-6, "déjà à moins de 4 studs : ne bouge pas")
+		Equal(close.arrived, true)
+		local nan = KidPassRules.Step(kid, target, 0 / 0, 1)
+		Near(nan.position.X, 0, 1e-6)
+	end)
+
+	test("enfant : vitesses (RunEager ~1 pour 3,7 studs/s ; repli Run ralenti), forfait à l'échelle 0,75", function()
+		Near(KidPass.RunSpeed, 3.7, 1e-6)
+		Near(KidPass.RigScale, 0.75, 1e-6)
+		Near(CharacterRigs.Named.Child.scale or 1, KidPass.RigScale, 1e-6, "gabarit Child réutilisé")
+		Near(KidPassRules.ClipSpeed(3.7, KidPass.RunEagerClipSpeed, KidPass.LegScale), 0.997, 0.01)
+		local run = KidPassRules.ClipSpeed(3.7, CharacterRigs.RunClipSpeed, KidPass.LegScale)
+		True(run > 0.5 and run < 0.7, `Run ralenti {run}`)
+		Equal(KidPassRules.ClipSpeed(3.7, 0, 1), 1, "clip sans vitesse")
+		local offset = CFrame.new(0, -0.02, 0) * CFrame.Angles(math.pi, 0, 0)
+		local scaled = KidPassRules.ScaledOffset(offset, 0.75)
+		Near(scaled.Position.Y, -0.015, 1e-9)
+		True(scaled.UpVector:FuzzyEq(offset.UpVector, 1e-6), "rotation gardée")
+	end)
+
+	test("enfant : apparition au bord du regard, à 24-30 studs ; prénom et date bornés ; vallée", function()
+		local p = KidPassRules.SpawnPoint(Vector2.zero, Vector2.new(0, -1), 40, 26)
+		Near(p.Magnitude, 26, 1e-6)
+		local angle = math.deg(math.acos(p.Unit:Dot(Vector2.new(0, -1))))
+		Near(angle, 40, 1e-4)
+		for try = 1, 4 do
+			local a = KidPassRules.SpawnAngle(try, 0.5)
+			True(math.abs(a) >= KidPass.SpawnMinAngle and math.abs(a) <= KidPass.SpawnMaxAngle)
+			Equal(a > 0, try % 2 == 1, "côtés alternés")
+		end
+		Equal(KidPassRules.PickName({ "A", "B" }, 0), "A")
+		Equal(KidPassRules.PickName({ "A", "B" }, 1), "B")
+		Equal(KidPassRules.PickName({}, 0.5), "?")
+		local data = KidPassRules.PassData("", "Mathilde", { day = 40, month = 0, year = 2026 })
+		Equal(data.kidName, "?")
+		Equal(data.day, 31)
+		Equal(data.month, 1)
+		Equal(data.ownerName, "Mathilde")
+		local min, max = ValleyTemplate.BoundsMin, ValleyTemplate.BoundsMax
+		True(KidPassRules.InValley(Vector2.new(0, 0), min, max, ValleyTemplate.Village.AreaMin.Y))
+		True(KidPassRules.InValley(Vector2.new(0, -300), min, max, ValleyTemplate.Village.AreaMin.Y), "village")
+		Equal(KidPassRules.InValley(Vector2.new(260, 0), min, max, ValleyTemplate.Village.AreaMin.Y), false)
+		Equal(KidPassRules.InValley(Vector2.new(0 / 0, 0), min, max, ValleyTemplate.Village.AreaMin.Y), false)
+	end)
+
+	test("enfant : contexte KidPass (Carré / E, Sink, entre Heritage et Inspect, inactif au départ)", function()
+		local contexts: { [string]: InputActions.ContextSpec } = {}
+		for _, context in InputActions.Contexts do
+			contexts[context.name] = context
+		end
+		local kid, heritage, inspect = contexts.KidPass, contexts.Heritage, contexts.Inspect
+		assert(kid and heritage and inspect, "contextes")
+		Equal(kid.enabledAtStart, false)
+		Equal(kid.sink, true)
+		True(kid.priority > heritage.priority and kid.priority < inspect.priority, "entre les deux")
+		local keys: { [string]: boolean } = {}
+		for _, action in kid.actions do
+			Equal(action.name, "KidPassInspect")
+			for _, binding in action.bindings do
+				keys[`{binding.device}:{binding.key}`] = true
+			end
+		end
+		True(keys["Gamepad:ButtonX"] and keys["KeyboardMouse:E"], "Carré / E")
+		for _, context in InputActions.Contexts do
+			if context.name ~= "KidPass" then
+				True(context.priority ~= kid.priority, `priorité unique ({context.name})`)
+			end
+		end
+	end)
+end

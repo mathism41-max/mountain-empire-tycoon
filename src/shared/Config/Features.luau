@@ -80,6 +80,11 @@
 --   TreeSnow     : neige qui tombe d'un sapin frôlé (Controllers/TreeSnowController).
 --   ChimneySmoke : fumée des cheminées du refuge, du chalet du lac et des bâtiments de la station
 --                  (Controllers/ChimneySmokeController).
+-- Monde vivant 2 (lot Lead, 2026-12-10, approuvé par le créateur ; DEC-103) : CLIENT seulement, aucune Remote.
+--   Chamois      : groupe de 4 chamois sur leur crête dans la vallée du joueur : broutent, alerte à 35 studs, fuite à
+--                  18 studs ou si le joueur court, retour ~60 s plus tard (Controllers/ChamoisController, Config/Chamois).
+--   KidPass      : enfant qui court RAREMENT vers le joueur (au plus une fois toutes les 10 à 15 min, jamais dans les
+--                  10 premières minutes) pour lui montrer son forfait (Controllers/KidPassController, Config/KidPass).
 
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
@@ -101,6 +106,8 @@ export type FeaturesConfig = {
 	Footprints: boolean,
 	TreeSnow: boolean,
 	ChimneySmoke: boolean,
+	Chamois: boolean,
+	KidPass: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -123,6 +130,8 @@ local Features: FeaturesConfig = table.freeze({
 	Footprints = true, -- 2026-12-10 : lot « monde vivant » validé par le créateur pour la sortie (Play à faire)
 	TreeSnow = true,
 	ChimneySmoke = true,
+	Chamois = true, -- 2026-12-10 : monde vivant 2 approuvé par le créateur (Play à faire ; animations pas encore publiées)
+	KidPass = true,
 })
 
 return Features

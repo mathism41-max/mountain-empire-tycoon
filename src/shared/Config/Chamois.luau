@@ -1,0 +1,203 @@
+--!strict
+-- Chamois (Config) : groupe de 4 chamois sur leur crête (lot Lead « monde vivant 2 », 2026-12-10, approuvé par le créateur ; DEC-103) : emplacement de la crête, distances d'alerte et de fuite, vitesse, retour, poudre de neige, animations à publier. Propriétaire : lead-luau-developer.
+--
+-- Fiche de l'Art : docs/reports/import-monde-vivant-2026-12-10.md §1 et §2 (modèles MET_Animal_ChamoisLive et
+-- MET_Animal_ChamoisCrest, importés dans MET_Sandbox v514). Lu par Controllers/ChamoisController (CLIENT seulement :
+-- aucune Remote, rien côté serveur, rien de sauvegardé) et Utilities/ChamoisRules (règles pures, tests/unit/
+-- LivingWorld2.spec). Éteint tant que Config/Features.Chamois = false.
+--
+-- Emplacement : MÈTRES dans le repère LOCAL de la vallée du joueur (comme Config/Wildlife), hauteur par rayon sur le
+-- Terrain. Crête droite, entre le chamois seul (ChamoisRight) et le bouquetin (IbexRight) de Config/Wildlife : hors des
+-- pistes, remontées, emplacements, vestiges, village, sommet (vérifié par LivingWorld2.spec avec les marges de
+-- Config/Wildlife.ClearanceMeters). `rot` = cran 0..23 (cran 6 : le long de l'arête, face vers le fond de la vallée).
+
+export type ChamoisClips = {
+	Graze: number, -- identifiant NUMÉRIQUE de l'animation publiée ; 0 = pas encore publiée (repli par le code)
+	Alert: number,
+	Flee: number,
+}
+
+-- Repli sans animation publiée (fiche §1.4) : angles en DEGRÉS, tangage autour de X (> 0 : le nez ou le sabot monte
+-- vers l'avant). Fuite : bonds simples (corps qui monte, pattes avant et arrière en opposition), sans recalcul des appuis.
+export type FallbackPoses = {
+	GrazeNeck: number,
+	GrazeHead: number,
+	GrazeNeckSway: number, -- ± sur GrazeCycle s
+	GrazeBite: number, -- tête, à chaque coup de dents
+	GrazeCycle: number,
+	GrazeBites: { number }, -- instants des coups de dents dans le cycle (s)
+	AlertNeck: number,
+	AlertHead: number,
+	AlertRoot: number,
+	AlertYaw: number, -- lacet de la tête ±
+	AlertYawNeckShare: number,
+	AlertYawHeadShare: number,
+	AlertCycle: number,
+	FleeCycle: number, -- s par bond à 17,9 studs/s
+	FleeHop: number, -- studs : hauteur du bond
+	FleePitch: number, -- tangage du corps ±
+	FleeFront: number, -- pattes avant ±
+	FleeHind: number, -- pattes arrière ±
+	FleeHock: number, -- jarrets repliés au plus
+	FleeNeck: number,
+	FleeHead: number,
+	FleeHoofFrontAt: number, -- part du cycle (0..1) où la patte avant touche
+	BlendRate: number, -- 1/s : vitesse de passage d'une pose à l'autre
+}
+
+export type ChamoisConfig = {
+	AssetsFolder: string,
+	AnimalsFolder: string,
+	ChamoisModel: string,
+	CrestModel: string,
+	MarkersName: string, -- Part de la crête qui porte les Attachments Chamois1..4
+	MarkerPrefix: string,
+	HerdSize: number,
+	LocalFolderName: string,
+	Crest: { x: number, z: number, rot: number },
+	CrestHalfWidthStuds: number, -- demi-largeur de la crête en travers de l'arête (enfoncement sur une pente)
+	CrestBaseSinkStuds: number,
+	CrestMaxSinkStuds: number,
+	CrestMaxTiltDegrees: number, -- la crête suit la pente au plus de cet angle (le reste : enfoncement)
+	RayHeightStuds: number,
+	SpawnStuds: number, -- caméra à moins : crête et groupe posés
+	DespawnStuds: number, -- caméra au-delà : retirés
+	AnimateStuds: number, -- au-delà (caméra ET joueur) : pose figée, aucune piste, aucun calcul par image
+	AlertStuds: number,
+	AlertHysteresisStuds: number,
+	FleeStuds: number,
+	RunStuds: number, -- studs/s : le joueur « court » (marche 20, course 32 : Config/Movement)
+	FleeSpeed: number, -- studs/s (fiche §1.2 : Flee à vitesse 1)
+	FleeClipSpeed: number, -- studs/s de Flee à vitesse 1 (AdjustSpeed(v / FleeClipSpeed))
+	UphillBias: number, -- part de l'amont dans la direction de fuite
+	FleeSpreadDegrees: number, -- écart au hasard de chaque chamois
+	FleeStaggerSeconds: number, -- départ décalé au plus de ce temps (le guetteur d'abord)
+	VanishStuds: number, -- distance au joueur où un chamois en fuite disparaît
+	MaxFleeSeconds: number, -- au-delà : le groupe est parti, même s'il est encore visible
+	GroundRate: number, -- 1/s : rattrapage de la hauteur du sol (saut de la roche vers la neige)
+	TurnRate: number, -- 1/s : demi-tour vers la direction de fuite
+	ReturnSeconds: number, -- retour sur la crête environ ce temps après le départ
+	ReturnJitterSeconds: number,
+	ReturnClearStuds: number, -- pas de retour si le joueur est plus près de la crête
+	ReturnRetrySeconds: number,
+	AppearSeconds: number, -- fondu d'apparition au retour
+	StartleSeconds: number, -- « Réduire les mouvements » : alerte tenue avant de s'effacer
+	FadeSeconds: number, -- « Réduire les mouvements » : effacement (transparence)
+	FadeAlert: number,
+	FadeFlee: number,
+	Clips: ChamoisClips,
+	LoadTimeoutSeconds: number,
+	Poses: FallbackPoses,
+	PuffFull: number, -- particules par sabot (niveau Full) ; Reduced et Off : aucune
+	SoundId: string, -- son de sabot (toc feutré dans la neige, déjà dans le projet) ; "" = silence
+	SoundVolume: number,
+	SoundPitch: number,
+	SoundRollOff: number,
+	SoundGapSeconds: number, -- un son au plus toutes les … s (tout le groupe)
+	CheckSeconds: number, -- mesures de distance (hors fuite) : aucune boucle par image loin des chamois
+}
+
+local function deepFreeze<T>(value: T): T
+	if typeof(value) == "table" and not table.isfrozen(value :: any) then
+		for _, item in value :: any do
+			deepFreeze(item)
+		end
+		table.freeze(value :: any)
+	end
+	return value
+end
+
+local Chamois: ChamoisConfig = deepFreeze({
+	AssetsFolder = "MET_Assets",
+	AnimalsFolder = "Animals",
+	ChamoisModel = "MET_Animal_ChamoisLive",
+	CrestModel = "MET_Animal_ChamoisCrest",
+	MarkersName = "Markers",
+	MarkerPrefix = "Chamois",
+	HerdSize = 4,
+	LocalFolderName = "MET_ChamoisHerd",
+	-- PROVISOIRE (à vérifier en Play : crête posée sur le flanc, pas dans le vide). Crête droite, z entre 170 et 300.
+	Crest = { x = 170, z = 240, rot = 6 },
+	CrestHalfWidthStuds = 7.7, -- 15,36 / 2
+	CrestBaseSinkStuds = 0.6,
+	CrestMaxSinkStuds = 3,
+	CrestMaxTiltDegrees = 12,
+	RayHeightStuds = 600,
+	SpawnStuds = 420,
+	DespawnStuds = 480,
+	AnimateStuds = 120,
+	AlertStuds = 35,
+	AlertHysteresisStuds = 5,
+	FleeStuds = 18,
+	RunStuds = 26,
+	FleeSpeed = 17.9,
+	FleeClipSpeed = 17.9,
+	UphillBias = 0.6,
+	FleeSpreadDegrees = 12,
+	FleeStaggerSeconds = 0.35,
+	VanishStuds = 120,
+	MaxFleeSeconds = 12,
+	GroundRate = 7,
+	TurnRate = 10,
+	ReturnSeconds = 60,
+	ReturnJitterSeconds = 10,
+	ReturnClearStuds = 60,
+	ReturnRetrySeconds = 5,
+	AppearSeconds = 0.8,
+	StartleSeconds = 1,
+	FadeSeconds = 0.6,
+	FadeAlert = 0.25,
+	FadeFlee = 0.1,
+	-- À REMPLIR après la publication des animations (assets/animations/monde_vivant/, dossier pas encore autorisé dans
+	-- les paramètres MCP de Studio). 0 = repli par le code (Utilities/ChamoisRules.Pose).
+	Clips = {
+		Graze = 0, -- MET_Anim_ChamoisLive_Graze (4 s, boucle, Idle ; marqueur Bite)
+		Alert = 0, -- MET_Anim_ChamoisLive_Alert (3 s, boucle, Movement ; marqueur Whistle)
+		Flee = 0, -- MET_Anim_ChamoisLive_Flee (0,8 s, boucle, Action ; marqueurs HoofHind, HoofFront)
+	},
+	LoadTimeoutSeconds = 8,
+	Poses = {
+		GrazeNeck = -111.3,
+		GrazeHead = 66.3,
+		GrazeNeckSway = 3,
+		GrazeBite = -5,
+		GrazeCycle = 4,
+		GrazeBites = { 0.5, 1.2, 1.9 },
+		AlertNeck = 21,
+		AlertHead = 12,
+		AlertRoot = 2.5,
+		AlertYaw = 30,
+		AlertYawNeckShare = 0.35,
+		AlertYawHeadShare = 0.55,
+		AlertCycle = 3,
+		FleeCycle = 0.8,
+		FleeHop = 0.47,
+		FleePitch = 8,
+		FleeFront = 28,
+		FleeHind = 26,
+		FleeHock = 22,
+		FleeNeck = 12,
+		FleeHead = -4,
+		FleeHoofFrontAt = 0.46,
+		BlendRate = 9,
+	},
+	PuffFull = 5,
+	-- « Snowball Hits Lands » (ProSoundEffects, gratuit, déjà dans UI/FeedbackSounds.Place). Aucun sifflement ni bruit
+	-- d'herbe libre dans le projet : pas de son pour Whistle et Bite (consigne du Studio Director).
+	SoundId = "rbxassetid://9119310905",
+	SoundVolume = 0.18,
+	SoundPitch = 1.45,
+	SoundRollOff = 70,
+	SoundGapSeconds = 0.12,
+	CheckSeconds = 0.25,
+} :: ChamoisConfig)
+
+assert(Chamois.FleeStuds < Chamois.AlertStuds, "[Config.Chamois] FleeStuds < AlertStuds")
+assert(Chamois.SpawnStuds < Chamois.DespawnStuds, "[Config.Chamois] SpawnStuds < DespawnStuds")
+assert(Chamois.AnimateStuds <= Chamois.SpawnStuds, "[Config.Chamois] AnimateStuds <= SpawnStuds")
+assert(Chamois.Crest.rot >= 0 and Chamois.Crest.rot <= 23, "[Config.Chamois] cran 0..23")
+for name, id in Chamois.Clips :: { [string]: number } do
+	assert(id >= 0 and id % 1 == 0, `[Config.Chamois] clip {name} : identifiant entier >= 0`)
+end
+
+return Chamois

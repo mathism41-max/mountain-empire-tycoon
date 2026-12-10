@@ -189,6 +189,8 @@ local EXPECTED_SPECS = {
 	"ChestArena.spec",
 	-- Lot Lead 2 « monde vivant » (2026-12-10, DEC-103) : traces de pas et de skis, neige des sapins, fumée des cheminées.
 	"SnowLife.spec",
+	-- Monde vivant 2 (2026-12-10, DEC-103) : chamois de la crête, enfant au forfait (cadence rare, exclusions).
+	"LivingWorld2.spec",
 }
 
 return function(): boolean

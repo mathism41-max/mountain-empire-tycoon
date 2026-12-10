@@ -128,6 +128,7 @@ export type ContextName =
 	| "Repair"
 	| "Spotlight"
 	| "Inspect"
+	| "KidPass"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -194,6 +195,7 @@ export type ActionName =
 	| "RepairHold"
 	| "SpotlightSkip"
 	| "Inspect"
+	| "KidPassInspect"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -537,6 +539,28 @@ local InputActions: InputActionsConfig = deepFreeze({
 			actions = {
 				{
 					name = "Inspect",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- Monde vivant 2 (2026-12-10, Controllers/KidPassController) : « Voir son forfait » quand l'enfant le montre.
+			-- Actif SEULEMENT quand son invite est proposée (ou la petite vue du forfait ouverte) ET qu'aucune invite
+			-- d'Interact, de vestige (Heritage) ni d'inspection (Inspect) n'est active : le contrôleur ne l'allume pas
+			-- sinon. Priorité 1 520 : entre Heritage (1 500) et Inspect (1 550), Sink : Carré / E ne lancent ni le vestige
+			-- ni la dameuse. 2e appui : ferme la vue. Tactile : l'invite et la vue elles-mêmes.
+			name = "KidPass",
+			priority = 1520,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "KidPassInspect",
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
