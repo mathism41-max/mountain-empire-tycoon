@@ -7,17 +7,20 @@
 --   FeatureGate.IsOn("Evenings", joueur) (EveningService.KindFor). Éteints : 1 partout (recette inchangée).
 -- - Sources : radio POSSÉDÉE (collection.owned.RadioVintage ; posée ou non, COFFRES_V7 §7.1), affiche active
 --   (collection.potionEnds.poster > os.time()), soir en cours. Valeurs : Utilities/SpendRules.
--- - Requiert seulement FeatureGate, PlayerDataService, EveningService (aucun cycle avec VisitorService).
+-- - Boutique Robux (DEC-107 D) : pass ×2 argent = facteur PERMANENT en plus de la radio (PassFactor), drapeau RobuxShop.
+-- - Requiert seulement FeatureGate, PlayerDataService, EveningService, RobuxPasses (aucun cycle avec VisitorService).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local EconomyShop = require(Shared.Config.EconomyShop)
+local RobuxShopRules = require(Shared.Utilities.RobuxShopRules)
 local SpendRules = require(Shared.Utilities.SpendRules)
 
 local EveningService = require(script.Parent.EveningService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local RobuxPasses = require(script.Parent.RobuxPasses)
 
 local CustomerSpend = {}
 
@@ -45,9 +48,23 @@ function CustomerSpend.PosterActive(player: Player): boolean
 	return typeof(ends) == "table" and typeof(ends.poster) == "number" and ends.poster > os.time()
 end
 
--- Facteur PERMANENT (radio) : compté dans R_ref (garde earnRate, primes en minutes de R_ref).
+-- Boutique Robux (DEC-107 D, COFFRES_V7 §18) : facteur PERMANENT des passes (pass ×2 argent ; VIP = 1), seulement
+-- drapeau RobuxShop actif et pass reconnu par Services/RobuxPasses. Borné pour que radio × passes <= 2,20.
+function CustomerSpend.PassFactor(player: Player): number
+	if not FeatureGate.IsOn("RobuxShop", player) then
+		return 1
+	end
+	return RobuxShopRules.PassFactor(
+		RobuxPasses.Owns(player, "X2"),
+		RobuxPasses.Owns(player, "Vip"),
+		SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
+	)
+end
+
+-- Facteur PERMANENT (radio × passes) : compté dans R_ref (garde earnRate, primes en minutes de R_ref). La recette de
+-- base du pack « Pionnier » n'utilise que la radio (SpendRules.Permanent), jamais les passes (COFFRES_V7 §17.1).
 function CustomerSpend.Permanent(player: Player): number
-	return SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
+	return SpendRules.Permanent(CustomerSpend.OwnsRadio(player)) * CustomerSpend.PassFactor(player)
 end
 
 -- Facteur TEMPORAIRE (affiche × soir) : compté dans le boost actif de la garde, jamais dans R_ref.
@@ -55,9 +72,11 @@ function CustomerSpend.Temporary(player: Player): number
 	return SpendRules.Temporary(CustomerSpend.PosterActive(player), EveningService.KindFor(player))
 end
 
--- Facteur appliqué à la recette « Customer » (borné à SpendRules.MaxFactor).
+-- Facteur appliqué à la recette « Customer » : (radio × affiche × soir, borné à SpendRules.MaxFactor) × passes. Le pass
+-- ×2 reste hors de la borne de SpendRules (×2, inchangée) : il a son propre budget (Monetization.Budget.Permanent).
 function CustomerSpend.Factor(player: Player): number
-	return SpendRules.Factor(CustomerSpend.Permanent(player), CustomerSpend.Temporary(player))
+	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
+	return SpendRules.Factor(radio, CustomerSpend.Temporary(player)) * CustomerSpend.PassFactor(player)
 end
 
 function CustomerSpend.Init() end

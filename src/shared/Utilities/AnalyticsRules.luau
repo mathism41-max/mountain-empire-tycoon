@@ -296,6 +296,7 @@ local SOURCE_TYPES: { [string]: string } = table.freeze({
 	Vip = "Gameplay",
 	Race = "Gameplay",
 	Tip = "Gameplay",
+	Pack = "IAP", -- boutique Robux : prime du pack « Pionnier » (achat avec de l'argent réel)
 })
 
 function AnalyticsRules.Classify(reason: string, delta: number): (("Source" | "Sink")?, string?, string?)

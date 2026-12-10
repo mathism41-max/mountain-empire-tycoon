@@ -40,6 +40,7 @@
 --   EconomyService.IssueQuestPayer(): (Player, number) -> boolean      -- une seule fois (QuestService, lot G5)
 --   EconomyService.IssueVipPayer(): (Player, number) -> boolean        -- une seule fois (LegendService)
 --   EconomyService.IssueRacePayer(): (Player, number) -> boolean       -- une seule fois (RaceService, lot G7)
+--   EconomyService.IssuePackPayer(): (Player, number) -> boolean       -- une seule fois (RobuxShopService, raison "Pack")
 --   EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Player, number) -> boolean
 --                                                                      -- une seule fois PAR propriétaire (G3, G4)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
@@ -246,6 +247,7 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		and reason ~= "Quest"
 		and reason ~= "Vip"
 		and reason ~= "Race"
+		and reason ~= "Pack"
 	then
 		recordAnomaly(
 			profile.UserId,
@@ -417,6 +419,20 @@ function EconomyService.IssueTipPayer(): (Player, number) -> boolean
 	tipPayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "Tip")
+	end
+end
+
+-- Boutique Robux (DEC-107, COFFRES_V7 §17.1) : prime du pack « Pionnier » et minutes de ×2 du pack converties en € au
+-- pass ×2. Remis à RobuxShopService (et à lui seul). Montant (Config/Monetization, RobuxShopRules.PackCents /
+-- ConvertBoost, jamais un nombre du client) et « une seule fois » (état du pack marqué versé AVANT le crédit, défait si
+-- le crédit est refusé) sont portés par RobuxShopService. Raison "Pack" : ni recette client ni prime (hors BonusCap et
+-- hors revenu de référence du cadeau du jour), ni largeCredit ni earnRate (CountsAsEarned = false).
+local packPayerIssued = false
+function EconomyService.IssuePackPayer(): (Player, number) -> boolean
+	assert(not packPayerIssued, "[Economy] IssuePackPayer déjà appelé : réservé à RobuxShopService")
+	packPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Pack")
 	end
 end
 

@@ -196,7 +196,10 @@ export type PlayerData = {
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
-	processedPurchases: { [string]: number }, -- réservé à la boutique (hors prototype), vide
+	-- Boutique Robux (DEC-118, Services/RobuxShopService ; Utilities/RobuxShopRules) : reçus (PurchaseId -> os.time() de
+	-- l'attribution, 32 au plus) et état du pack « Pionnier » sous les clés réservées « ~pk… » (absentes = 0). Même
+	-- forme qu'avant (texte -> entier) : aucune version du schéma ; reconcile recopie toute clé texte à valeur entière.
+	processedPurchases: { [string]: number },
 }
 
 -- Forme sur disque : identique sauf la station, codée par StationCodec.

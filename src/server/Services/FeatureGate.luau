@@ -1,5 +1,5 @@
 --!strict
--- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn, ItemsV7On, EveningsOn ; DEC-097 point 30). Propriétaire : lead-luau-developer.
+-- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn, ItemsV7On, EveningsOn, RobuxShopOn ; DEC-097 point 30). Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - Hors Studio, ou si le store n'est ni "_DEV" ni en mémoire (PlayerDataService.CanResetProfile), une dérogation est
@@ -27,14 +27,30 @@ local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
-export type Feature = "Chests" | "Bag" | "Renown" | "StationModels" | "Companions" | "ItemsV7" | "Evenings"
+export type Feature =
+	"Chests"
+	| "Bag"
+	| "Renown"
+	| "StationModels"
+	| "Companions"
+	| "ItemsV7"
+	| "Evenings"
+	| "RobuxShop"
 
 local FeatureGate = {}
 
 FeatureGate.Changed = Signal.new() :: Signal.Signal<Feature, Player, boolean>
 
-local overrides: { [string]: { [Player]: boolean } } =
-	{ Chests = {}, Bag = {}, Renown = {}, StationModels = {}, Companions = {}, ItemsV7 = {}, Evenings = {} }
+local overrides: { [string]: { [Player]: boolean } } = {
+	Chests = {},
+	Bag = {},
+	Renown = {},
+	StationModels = {},
+	Companions = {},
+	ItemsV7 = {},
+	Evenings = {},
+	RobuxShop = {},
+}
 local cleanup: RBXScriptConnection? = nil
 
 local function configFlag(feature: Feature): boolean
@@ -50,6 +66,8 @@ local function configFlag(feature: Feature): boolean
 		return Features.ItemsV7
 	elseif feature == "Evenings" then
 		return Features.Evenings
+	elseif feature == "RobuxShop" then
+		return Features.RobuxShop
 	end
 	return RenownRules.Enabled
 end

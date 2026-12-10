@@ -10,7 +10,8 @@
 --   est refusé (plafond du solde) : le cadeau reste prêt.
 -- - Revenu de référence : centimes payés par les clients (BalanceChanged, raison "Customer") pendant les
 --   Daily.RefWindowSeconds dernières secondes de station OUVERTE hors Fête ; enregistré toutes les 30 s pendant la
---   session (le profil n'est plus lisible au départ).
+--   session (le profil n'est plus lisible au départ). COFFRES_V7 §20.4 (m4) : hors de TOUT temporaire du groupe (Fête,
+--   Coup de feu, boost gagné, ×2 du pack), affiche et soir divisés ; la prime du pack (raison "Pack") n'y entre jamais.
 -- - Décoration offerte : ConstructionService.GrantGift (décoration gratuite en attente, mécanisme du jalon 5) ;
 --   `decorsOwed` (liste des décors du calendrier) reste vide tant que l'économie n'a pas fixé la liste.
 --
@@ -37,6 +38,7 @@ local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 
 local BoostService = require(script.Parent.BoostService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
@@ -139,9 +141,14 @@ end
 local function tick(count: number)
 	local size = math.max(60, EconomyProgression.Daily.RefWindowSeconds)
 	for player, window in windows do
-		local counted = StationService.IsOpen(player) and not BoostService.IsActive(player, "Party")
+		-- COFFRES_V7 §20.4 (m4) : aucun facteur temporaire dans la référence. Les secondes sous un temporaire du GROUPE
+		-- (Fête, Coup de feu, boost gagné, ×2 du pack « Pionnier ») ne comptent pas (règle « hors Fête » étendue) ; la
+		-- recette sous affiche ou soir est divisée par leur facteur (CustomerSpend.Temporary, 1 drapeaux éteints).
+		local counted = StationService.IsOpen(player) and BoostService.GetSpendMultiplier(player) <= 1
 		if counted then
-			table.insert(window.cents, window.pending)
+			local temporary = CustomerSpend.Temporary(player)
+			local cents = if temporary > 1 then math.floor(window.pending / temporary) else window.pending
+			table.insert(window.cents, cents)
 			if #window.cents > size then
 				table.remove(window.cents, 1)
 			end

@@ -10,6 +10,7 @@ local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgressio
 local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Monetization = require(script.Parent.Parent.Config.Monetization)
 local RenownRules = require(script.Parent.RenownRules)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 
@@ -614,9 +615,11 @@ local function finiteOr(value: number, fallback: number): number
 	return value
 end
 
--- Facteurs v7 de la recette client (bornés à [1, 2] : une entrée fautive ne peut pas ouvrir la garde au-delà).
+-- Facteurs v7 de la recette client (bornés : une entrée fautive ne peut pas ouvrir la garde au-delà). Le permanent est
+-- borné au budget des permanents (Config/Monetization.Budget.Permanent = 2,20 : pass ×2 × radio, COFFRES_V7 §18) ; le
+-- temporaire (affiche × soir) à 2.
 function EconomyRules.PermanentSpendFactor(input: EarnRateInput): number
-	return math.clamp(finiteOr(input.permanentFactor or 1, 1), 1, 2)
+	return math.clamp(finiteOr(input.permanentFactor or 1, 1), 1, Monetization.Budget.Permanent)
 end
 
 function EconomyRules.TempSpendFactor(input: EarnRateInput): number

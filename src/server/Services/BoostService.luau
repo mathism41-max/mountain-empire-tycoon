@@ -26,7 +26,9 @@
 -- référence hors ligne reste sans aucun boost. Aucune Remote encore (lot de la bascule, avec l'interface) : API serveur.
 --
 -- API publique (serveur) :
---   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon ; v18 : avec le boost gagné
+--   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon ; v18 : avec le boost gagné ;
+--                                                     -- boutique Robux : avec le ×2 du pack « Pionnier » (groupe)
+--   BoostService.GetOtherMultiplier(player): number   -- le même SANS le ×2 du pack (RobuxShopService)
 --   BoostService.GrantEarned(player, multiplier, count): number  -- v18 : boosts gagnés ajoutés à la réserve
 --   BoostService.ActivateEarned(player, multiplier): (boolean, string?, number?)  -- v18 : lance un boost gagné
 --   BoostService.IsActive(player, kind): boolean
@@ -47,8 +49,10 @@ local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local RenownRules = require(Shared.Utilities.RenownRules)
+local RobuxShopRules = require(Shared.Utilities.RobuxShopRules)
 local RushRules = require(Shared.Utilities.RushRules)
 
+local FeatureGate = require(script.Parent.FeatureGate)
 local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -120,7 +124,9 @@ function BoostService.StartPartyForAdmin(player: Player): number?
 	return endsAt
 end
 
-function BoostService.GetSpendMultiplier(player: Player): number
+-- Multiplicateur des temporaires SANS le ×2 du pack « Pionnier » (Fête, Coup de feu, boost gagné). RobuxShopService le
+-- lit pour savoir si le ×2 du pack s'applique ou attend (RobuxShopRules.BoostApplies).
+function BoostService.GetOtherMultiplier(player: Player): number
 	local boosts, data = boostsOf(player)
 	local now = os.time()
 	local party = if boosts then BoostRules.SpendMultiplier(boosts, now) else 1
@@ -131,6 +137,19 @@ function BoostService.GetSpendMultiplier(player: Player): number
 	end
 	-- Courbe B (m2) : le plus fort des trois, jamais le produit, au plus MaxMultiplier.
 	return RenownRules.AppliedMultiplier(applied, 1, RenownRules.ActiveEarned(rn.boosts, now))
+end
+
+-- Boutique Robux (COFFRES_V7 §17.1, §18) : le ×2 du pack entre dans le GROUPE des temporaires : max(autres, ×2 du pack
+-- s'il est versé, qu'il reste des secondes et qu'aucun autre ne vaut autant), jamais le produit. Lu par VisitorService
+-- (recette, garde earnRate : compté comme boost actif) et OfflineService (référence hors ligne sans aucun boost).
+-- Drapeau RobuxShop éteint : sans effet.
+function BoostService.GetSpendMultiplier(player: Player): number
+	local other = BoostService.GetOtherMultiplier(player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not FeatureGate.IsOn("RobuxShop", player) then
+		return other
+	end
+	return RobuxShopRules.GroupMultiplier(RobuxShopRules.ReadPack(profile.Data.processedPurchases), other)
 end
 
 -- Courbe B : attributs du boost gagné (réserve « n3,n4,n5 », multiplicateur en cours, fin).
