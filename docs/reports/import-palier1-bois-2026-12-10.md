@@ -17,10 +17,14 @@ Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC
 - Export : `assets/models/kit_palier1/snow_cannon_look1.fbx` (70 Ko) → `MET_Equip_SnowCannon_A_Look1`
 - Export : `assets/models/kit_palier1/rental_l1_look1.fbx` (82 Ko) → `MET_Building_Rental_L1_Look1`
 - Export : `assets/models/kit_palier1/carpet_look3.fbx` (200 Ko) → `MET_School_Carpet_A_Look3`
+- Export : `assets/models/kit_palier1/tbar_pylon_look1.fbx` (44 Ko) → `MET_Lift_Pylon_A_Look1`
+- Export : `assets/models/kit_palier1/tbar_hanger_look1.fbx` (27 Ko) → `MET_Lift_TBarHanger_A_Look1`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-snow-cannon-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-rental-l1-look1-2026-12-10.png`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look3-2026-12-10.png`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-tbar-pylon-look1-2026-12-10.png`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-tbar-hanger-look1-2026-12-10.png`
 - Finition Studio : `tools/blender/finish_palier1_bois_studio.luau` (généré, non exécuté)
 
 ## `MET_School_Carpet_A_Look1`
@@ -210,12 +214,74 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 Collisions : dossier `Colliders`, 15 Parts invisibles (Belt_1, KerbL_1, KerbR_1, Belt_2, KerbL_2, KerbR_2, Belt_3, KerbL_3, KerbR_3, HousingBottom, HousingTop, Console, PortalL, PortalR, PortalTop) ; aucune MeshPart ne collisionne.
 Attributs posés sur le Model : `Stage` = 1.
 
+## `MET_Lift_Pylon_A_Look1`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **388** (budget 800) |
+| MeshParts | 7 |
+| Size dans Studio (X × Y × Z) | **6,60 × 12,18 × 2,80 studs** (1,85 × 3,41 × 0,78 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Lift_Pylon_A_Look1_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_Lift_Pylon_A_Look1_BlockDark` | 12 | SmoothPlastic | #6B4528 | — |
+| `MET_Lift_Pylon_A_Look1_BlockIron` | 132 | SmoothPlastic | #2A2D33 | — |
+| `MET_Lift_Pylon_A_Look1_BlockSand` | 12 | SmoothPlastic | #C4A06E | — |
+| `MET_Lift_Pylon_A_Look1_BlockStone` | 124 | SmoothPlastic | #8C8C88 | — |
+| `MET_Lift_Pylon_A_Look1_BlockTimber` | 12 | SmoothPlastic | #4A3020 | — |
+| `MET_Lift_Pylon_A_Look1_Snow` | 88 | Snow | #F4F7FB | — |
+
+Pièces nommées pour le code :
+- Remplace le pylône greybox du téléski avant la grande réparation (`TrackModels.CreateLift`, branche `not useKit` : `Pylon_n` 1,2 × 13 × 1,2 et `Crossbar_n`). Pivot = pied du pylône (`stationCFrame(pylon, ground, 0)`, −Z Roblox vers l'amont). Câbles du code à ±2,5 studs, posés sur les galets à **12,3 studs** (`supports.y = ground + CABLE_HEIGHT + 0,3`) ; attribut `CableHeight` = 12,3 (même convention que le kit du télésiège, `kitCableHeight`).
+- Palier 1 (DEC-077) : mât de bois en bloc, matelas de protection **sable** au lieu du rouge de la planche 66, échelle côté aval, traverse brun foncé enneigée, balanciers sombres à galets gris. Aucune touche chaude (objet de ligne, répété).
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `CableUp` | (-2,50 ; 12,30 ; 0,00) | LookVector (0 ; 0 ; -1) |
+| `CableDown` | (2,50 ; 12,30 ; 0,00) | LookVector (0 ; 0 ; -1) |
+
+Collisions : dossier `Colliders`, 2 Parts invisibles (Mast, Footing) ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `CableHeight` = 12.3.
+
+## `MET_Lift_TBarHanger_A_Look1`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **68** (budget 200) |
+| MeshParts | 4 |
+| Size dans Studio (X × Y × Z) | **1,80 × 5,40 × 0,60 studs** (0,50 × 1,51 × 0,17 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Lift_TBarHanger_A_Look1_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_Lift_TBarHanger_A_Look1_BlockDark` | 24 | SmoothPlastic | #6B4528 | — |
+| `MET_Lift_TBarHanger_A_Look1_BlockIron` | 24 | SmoothPlastic | #2A2D33 | — |
+| `MET_Lift_TBarHanger_A_Look1_BlockSand` | 12 | SmoothPlastic | #C4A06E | — |
+
+Pièces nommées pour le code :
+- Remplace les pièces greybox `Hanger` (0,2 × 5 × 0,2) et `Bar` (1,8 × 0,25 × 0,25) du téléski avant la grande réparation. Pivot = **bas de la barre** : poser à `head − (0 ; 5,15 ; 0)` (repère `Cable` = point du câble), barre en travers de la ligne (X Roblox). Sans collision, comme aujourd'hui ; 1 perche tous les 24 studs : 3 MeshParts et ≈ 70 triangles seulement.
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `Cable` | (0,00 ; 5,15 ; 0,00) | — |
+| `Bar` | (0,00 ; 0,15 ; 0,00) | LookVector (0 ; 0 ; -1) |
+
+Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne collisionne.
+
 ## Branchement proposé (Lead)
 
 Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :
 1. **Tapis** : `V1Look` pose un seul modèle (`ground.carpet`). Pour les paliers, soit une liste par version (`carpetLooks = { [1] = "School/MET_School_Carpet_A_Look1", [2] = "School/MET_School_Carpet_A", [3] = "School/MET_School_Carpet_A_Look3" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.
 2. **Canon à neige** : versions par le nommage habituel (3 = `Equipment/MET_Equip_SnowCannon_A`, 2 = `Tree/MET_Tree_SnowCannon`, 1 = `Equipment/MET_Equip_SnowCannon_A_Look1`). Même enveloppe (≈ 5,6 × 9,5 × 7,5 contre 7,26 × 9,41 × 7,49), mêmes repères `HeadPivot`, `Nozzle`, `FanAxis`, mêmes groupes `Head` et `Fan` : il peut remplacer `Tree/MET_Tree_SnowCannon` dans `SkillVisuals` aux premiers rangs (taille de `SkillVisuals` à ajuster : `Vector3.new(5.6, 9.51, 7.47)`), ou servir de canon posé au palier 1 si une cible `Look` « SnowCannon » est créée.
 3. **Location** : la location garde un modèle par **niveau** (pas de versions). Deux choix, à trancher par le Studio Director avec le créateur : (a) `MET_Building_Rental_L1_Look1` devient le modèle du niveau 1 au début de partie (`assets = { "Buildings/MET_Building_Rental_L1_Look1", "Buildings/MET_Building_Rental_L1_V3", ... }`), la V3 réaliste venant avec une cible `Look` « Rental » ; (b) ajouter `lookAssets = { [1] = ..._L1_Look1, [3] = ..._L1_V3 }` (attention : `BuildingModels` ne prend alors plus le modèle par niveau). Dans les deux cas, ajouter à `signs` : `{ part = "MET_Building_Rental_L1_Look1_Sign_BlockSand", text = "Location", facing = Vector3.new(0, 0, -1) }`. Size 17,34 × 13,22 × 13,49 : tient dans l'emprise 20 × 14.
+4. **Téléski palier 1** (planche 66) : les gares sont faites (commit 49c9627, `TBarStationAssets`), mais la ligne reste en greybox avant la grande réparation. Dans `TrackModels.CreateLift`, branche `not useKit` (téléski) : si `MET_Assets.Lift.MET_Lift_Pylon_A_Look1` existe, `placeKit` au `stationCFrame(pylon, ground, 0)` à la place de `Pylon_n` et `Crossbar_n` (appui du câble inchangé : `ground + 12,3`, attribut `CableHeight`) ; si `MET_Lift_TBarHanger_A_Look1` existe, une copie par perche, pivot à `head − (0 ; 5,15 ; 0)`, orientée comme `stationCFrame` (barre en travers de la ligne), à la place de `Hanger` et `Bar`. Attention : `MET_Lift_Pylon_A` (sans suffixe) est le pylône du téléski **restauré** (`HeritageLiftRules.Assets.Pylon`), ce n'est pas la version 3 de ce pylône.
 
 ## Checklist d'import (Studio Director, DEC-025, après accord)
 
@@ -225,6 +291,8 @@ Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-develop
    - `FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }`
    - `FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }`
    - `FinishImport { name = "MET_School_Carpet_A_Look3", folder = "School", x = 11, y = 14, z = 134, parts = 14 }`
+   - `FinishImport { name = "MET_Lift_Pylon_A_Look1", folder = "Lift", x = 6.6, y = 12.18, z = 2.8, parts = 7 }`
+   - `FinishImport { name = "MET_Lift_TBarHanger_A_Look1", folder = "Lift", x = 1.8, y = 5.4, z = 0.6, parts = 4 }`
 3. Sélectionner le ou les Models, coller `tools/blender/finish_palier1_bois_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
 4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `BlockIron`, `Pane`, `BlockSand`, `Primary`, `Secondary`, `Accent` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
 5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).

@@ -7,6 +7,8 @@
 --   FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }
 --   FinishImport { name = "MET_Building_Rental_L1_Look1", folder = "Buildings", x = 17.34, y = 13.22, z = 13.49, parts = 13 }
 --   FinishImport { name = "MET_School_Carpet_A_Look3", folder = "School", x = 11, y = 14, z = 134, parts = 14 }
+--   FinishImport { name = "MET_Lift_Pylon_A_Look1", folder = "Lift", x = 6.6, y = 12.18, z = 2.8, parts = 7 }
+--   FinishImport { name = "MET_Lift_TBarHanger_A_Look1", folder = "Lift", x = 1.8, y = 5.4, z = 0.6, parts = 4 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
@@ -169,6 +171,39 @@ local SPECS: { [string]: Spec } = {
 		transp = { Pane = 0.45 },
 		attrs = {
 			Stage = 1,
+		},
+	},
+	MET_Lift_Pylon_A_Look1 = {
+		colliders = {
+			{ name = "Mast", cf = CFrame.new(0, 5.65, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.700, 11.300, 1.700) },
+			{ name = "Footing", cf = CFrame.new(0, 0.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.600, 0.800, 2.600) },
+		},
+		markers = {
+			CableUp = CFrame.lookAt(Vector3.new(-2.5, 12.3, 0), Vector3.new(-2.5, 12.3, -1)),
+			CableDown = CFrame.lookAt(Vector3.new(2.5, 12.3, 0), Vector3.new(2.5, 12.3, -1)),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			CableHeight = 12.3,
+		},
+	},
+	MET_Lift_TBarHanger_A_Look1 = {
+		colliders = {
+		},
+		markers = {
+			Cable = CFrame.new(0, 5.15, 0),
+			Bar = CFrame.lookAt(Vector3.new(0, 0.15, 0), Vector3.new(0, 0.15, -1)),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
 		},
 	},
 }

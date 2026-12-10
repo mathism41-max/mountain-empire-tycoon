@@ -1,0 +1,35 @@
+{
+ "name": "MET_Lift_Pylon_A_Look1",
+ "triangles": 388,
+ "parts": {
+  "MET_Lift_Pylon_A_Look1_Anchor": 8,
+  "MET_Lift_Pylon_A_Look1_BlockDark": 12,
+  "MET_Lift_Pylon_A_Look1_BlockIron": 132,
+  "MET_Lift_Pylon_A_Look1_BlockSand": 12,
+  "MET_Lift_Pylon_A_Look1_BlockStone": 124,
+  "MET_Lift_Pylon_A_Look1_BlockTimber": 12,
+  "MET_Lift_Pylon_A_Look1_Snow": 88
+ },
+ "size_studio": [
+  6.6,
+  12.18,
+  2.8
+ ],
+ "markers": {
+  "CableUp": [
+   -2.5,
+   12.3,
+   0.0
+  ],
+  "CableDown": [
+   2.5,
+   12.3,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Mast",
+  "Footing"
+ ],
+ "date": "2026-12-10"
+}

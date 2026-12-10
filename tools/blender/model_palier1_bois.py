@@ -611,6 +611,60 @@ def b_rental_look1(a):
                             "lanterne sans collision."])
 
 
+# =========================================================================================================== teleski palier 1
+TB_CABLE, TB_OFF = 12.3, 2.5     # TrackModels : appui du cable aux pylones = sol + CABLE_HEIGHT (12) + 0,3 ; CABLE_OFFSET
+
+
+def b_tbar_pylon_look1(a):
+    """Pylone du teleski, palier 1 (planche 66) : semelle de pierre, mat de bois en bloc, matelas de protection sable,
+    echelle, traverse sombre, deux balanciers de 2 galets ; le cable (+-2,5) passe sur les galets a 12,3 studs."""
+    a.bx(ST, (-1.3, -1.3, 0), (1.3, 1.3, 0.8))
+    a.bx("Snow", (-1.25, -1.25, 0.8), (1.25, 1.25, 0.92), bevel=0.04, smooth=True)
+    a.bx(T_, (-0.6, -0.6, 0.8), (0.6, 0.6, 11.2))
+    a.bx("BlockSand", (-0.85, -0.85, 0.8), (0.85, 0.85, 3.6))                     # matelas de protection (sans rouge)
+    for z in [4.4 + 0.9 * i for i in range(7)]:                                   # echelle cote aval (+Y)
+        a.bx(IR, (-0.35, 0.6, z), (0.35, 0.78, z + 0.12))
+    for sx in (-1, 1):
+        a.bx(IR, (sx * 0.4 - 0.06, 0.6, 4.2), (sx * 0.4 + 0.06, 0.82, 10.6))
+    a.bx(D_, (-3.3, -0.45, 10.6), (3.3, 0.45, 11.3))                              # traverse
+    a.bx("Snow", (-3.2, -0.4, 11.3), (3.2, 0.4, 11.42), bevel=0.04, smooth=True)
+    for sx in (-1, 1):
+        x = sx * TB_OFF
+        a.bx(IR, (x - 0.3, -1.4, 11.3), (x + 0.3, 1.4, 11.55))                    # balancier
+        for y in (-0.9, 0.9):
+            a.cyl(ST, 0.35, 0.36, (x - 0.18, y, TB_CABLE - 0.125 - 0.35), rot=(0, R(90), 0), seg=8, smooth=False)
+    S.center_box(a)
+    cols = V.Cols()
+    cols.add("Mast", (-0.85, -0.85, 0), (0.85, 0.85, 11.3))
+    cols.add("Footing", (-1.3, -1.3, 0), (1.3, 1.3, 0.8))
+    markers = {"CableUp": ((-TB_OFF, 0, TB_CABLE), (0, 1, 0)), "CableDown": ((TB_OFF, 0, TB_CABLE), (0, 1, 0))}
+    return dict(cols=cols, markers=markers, attrs={"CableHeight": TB_CABLE},
+                groups_doc=["Remplace le pylône greybox du téléski avant la grande réparation (`TrackModels.CreateLift`, "
+                            "branche `not useKit` : `Pylon_n` 1,2 × 13 × 1,2 et `Crossbar_n`). Pivot = pied du pylône "
+                            "(`stationCFrame(pylon, ground, 0)`, −Z Roblox vers l'amont). Câbles du code à ±2,5 studs, "
+                            "posés sur les galets à **12,3 studs** (`supports.y = ground + CABLE_HEIGHT + 0,3`) ; attribut "
+                            "`CableHeight` = 12,3 (même convention que le kit du télésiège, `kitCableHeight`).",
+                            "Palier 1 (DEC-077) : mât de bois en bloc, matelas de protection **sable** au lieu du rouge de "
+                            "la planche 66, échelle côté aval, traverse brun foncé enneigée, balanciers sombres à galets "
+                            "gris. Aucune touche chaude (objet de ligne, répété)."])
+
+
+def b_tbar_hanger_look1(a):
+    """Perche du teleski, palier 1 : pince de blocs, tige, boitier de ressort sable, barre (assiette en T) de bois sombre.
+    Pivot = bas de la barre ; pince a 5,15 studs (le code pend la perche 5 studs sous le cable)."""
+    a.bx(D_, (-0.9, -0.15, 0), (0.9, 0.15, 0.3))                                   # barre
+    a.bx(D_, (-0.12, -0.12, 0.3), (0.12, 0.12, 3.4))                               # tige
+    a.bx("BlockSand", (-0.25, -0.25, 3.4), (0.25, 0.25, 4.8))                      # boitier du ressort
+    a.bx(IR, (-0.08, -0.08, 4.8), (0.08, 0.08, 5.0))
+    a.bx(IR, (-0.22, -0.3, 5.0), (0.22, 0.3, 5.4))                                  # pince
+    S.center_box(a)
+    return dict(cols=V.Cols(), markers={"Cable": ((0, 0, 5.15), None), "Bar": ((0, 0, 0.15), (0, 1, 0))},
+                groups_doc=["Remplace les pièces greybox `Hanger` (0,2 × 5 × 0,2) et `Bar` (1,8 × 0,25 × 0,25) du téléski "
+                            "avant la grande réparation. Pivot = **bas de la barre** : poser à `head − (0 ; 5,15 ; 0)` "
+                            "(repère `Cable` = point du câble), barre en travers de la ligne (X Roblox). Sans collision, "
+                            "comme aujourd'hui ; 1 perche tous les 24 studs : 3 MeshParts et ≈ 70 triangles seulement."])
+
+
 # =========================================================================================================== planches
 def butte(coll):
     """Butte de rendu (profil de MET_School_Ground_A sous le tapis), studs -> metres, rendu seulement."""
@@ -710,6 +764,14 @@ SPECS = [
                 ("galerie (3/4 arrière)", (-6, -20, 0), (6, 20, 14), (-0.9, -1.25, 0.7), 1.2,
                  (-5.5, 0.0, h(OY) + LIFT)),
                 ("face (−Z Roblox)", (-6, 50, 0), (6, 67, 13), (0.0, 1.0, 0.18), 1.2, (-5.5, ly(BELT_Y0 + 7.8), LIFT))]),
+    dict(name="MET_Lift_Pylon_A_Look1", folder="Lift", builder=b_tbar_pylon_look1, budget=800,
+         file="tbar_pylon_look1", short="Pylône du téléski, palier 1",
+         views=[("3/4 aval", (-3.5, -1.5, 0), (5, 1.5, 12.8), (0.8, 1.2, 0.45), 1.05, (3.6, 0.0, 0.0)),
+                ("face (−Z Roblox)", (-3.5, -1.5, 0), (5, 1.5, 12.8), (0.0, 1.0, 0.15), 1.05, (3.6, 0.0, 0.0))]),
+    dict(name="MET_Lift_TBarHanger_A_Look1", folder="Lift", builder=b_tbar_hanger_look1, budget=200,
+         file="tbar_hanger_look1", short="Perche du téléski, palier 1",
+         views=[("3/4", (-1.0, -0.5, 0), (3.2, 0.5, 5.4), (0.8, 1.2, 0.35), 1.0, (2.2, 0.0, 0.0)),
+                ("face (−Z Roblox)", (-1.0, -0.5, 0), (3.2, 0.5, 5.4), (0.0, 1.0, 0.1), 1.0, (2.2, 0.0, 0.0))]),
 ]
 
 INTRO = [
@@ -748,6 +810,14 @@ BRANCH = [
     "(attention : `BuildingModels` ne prend alors plus le modèle par niveau). Dans les deux cas, ajouter à `signs` : "
     "`{ part = \"MET_Building_Rental_L1_Look1_Sign_BlockSand\", text = \"Location\", facing = Vector3.new(0, 0, -1) }`. "
     "Size 17,34 × 13,22 × 13,49 : tient dans l'emprise 20 × 14.",
+    "4. **Téléski palier 1** (planche 66) : les gares sont faites (commit 49c9627, `TBarStationAssets`), mais la ligne "
+    "reste en greybox avant la grande réparation. Dans `TrackModels.CreateLift`, branche `not useKit` (téléski) : si "
+    "`MET_Assets.Lift.MET_Lift_Pylon_A_Look1` existe, `placeKit` au `stationCFrame(pylon, ground, 0)` à la place de "
+    "`Pylon_n` et `Crossbar_n` (appui du câble inchangé : `ground + 12,3`, attribut `CableHeight`) ; si "
+    "`MET_Lift_TBarHanger_A_Look1` existe, une copie par perche, pivot à `head − (0 ; 5,15 ; 0)`, orientée comme "
+    "`stationCFrame` (barre en travers de la ligne), à la place de `Hanger` et `Bar`. Attention : `MET_Lift_Pylon_A` "
+    "(sans suffixe) est le pylône du téléski **restauré** (`HeritageLiftRules.Assets.Pylon`), ce n'est pas la version 3 de "
+    "ce pylône.",
 ]
 
 LIMITS = [
