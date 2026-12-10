@@ -35,6 +35,9 @@
 --   par le jeu (DEC-050). Léa sur le repère Staff (plancher), calendrier du secret sur le repère Calendar
 --   (StartKitController). Lanterne : lumière de nuit au repère Lamp (Model genre "Lamp", budget de la vallée).
 --   Panneau d'accueil version 1 = MET_Sign_Welcome_A_Look1 (rondins). Repli greybox si un modèle est absent.
+-- - 3e Play du 2026-12-10 : tapis de l'Art recalé sur le centre de ses pièces VISIBLES (point CounterMat ; un écart
+--   de plus de 0,25 stud est corrigé et signalé par un warn « tapis de l'Art recalé »). Guichet et panneau étiquetés
+--   CameraShellRules.Tag : la caméra du joueur s'arrête devant eux (Controllers/CameraShellController, client).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -46,6 +49,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local CameraShellRules = require(Shared.Utilities.CameraShellRules)
 local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local Characters = require(Shared.Config.Characters)
 local ClientContract = require(Shared.Types.ClientContract)
@@ -87,6 +91,7 @@ local COUNTER_BOARDS = {
 local DESK_HEIGHT = 1.1 -- m : bureau greybox (le pivot du modèle de l'Art est remis à mi-hauteur, comme le bureau)
 local LAMP_WARM = Color3.fromHex("FFB65C")
 local MAT_COLOR = Color3.fromRGB(70, 110, 160) -- tapis greybox (repli)
+local MAT_TOLERANCE = 0.25 -- studs : écart toléré entre le centre visible du tapis de l'Art et le point CounterMat
 
 local STAFF_POST = "Tickets" -- poste tenu au guichet (Léa)
 
@@ -341,13 +346,33 @@ local function addArtMat(model: Model, index: number, origin: CFrame): boolean
 	if mat == nil or matGround == nil then
 		return false
 	end
+	local visibleParts: { BasePart } = {}
 	for _, descendant in mat:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.CanCollide = false
 			descendant.CanTouch = false
+			if descendant.Transparency < 1 then
+				table.insert(visibleParts, descendant)
+			end
 		end
 	end
-	mat:PivotTo(BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, matGround.Y))
+	local placed = BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, matGround.Y)
+	mat:PivotTo(placed)
+	-- 3e Play du 2026-12-10 : tapis vu à 2-3 studs de la place du joueur alors que son pivot était au point CounterMat.
+	-- Le caillebotis est recalé sur ce qu'on VOIT (boîte des pièces visibles), centré sur le point CounterMat (celui
+	-- de l'encaissement, de l'invite et du guidage), quel que soit le pivot rangé dans MET_Assets.
+	local visible: { BuildGeometry.OrientedBox } = {}
+	for _, part in visibleParts do
+		table.insert(visible, { cframe = part.CFrame, size = part.Size })
+	end
+	local center = BuildGeometry.BoundsCenter(visible)
+	if center then
+		local shift = Vector3.new(placed.X - center.X, 0, placed.Z - center.Z)
+		if shift.Magnitude > MAT_TOLERANCE then
+			warn(`[Counter] tapis de l'Art recalé de {string.format("%.2f", shift.Magnitude)} studs (pivot décalé)`)
+			mat:PivotTo(mat:GetPivot() + shift)
+		end
+	end
 	mat.Parent = model
 	return true
 end
@@ -459,6 +484,9 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	if not isSign then
 		NoSnowZone.Mark(model) -- guichet et sa file : sans boules de neige (QA M4, §16.5.6)
 	end
+	-- 3e Play du 2026-12-10 : la caméra s'arrête devant le guichet et le panneau au lieu d'y entrer (côté client
+	-- seulement : Controllers/CameraShellController ; règles : Utilities/CameraShellRules).
+	model:AddTag(CameraShellRules.Tag)
 	model.Parent = folder
 	return model
 end
