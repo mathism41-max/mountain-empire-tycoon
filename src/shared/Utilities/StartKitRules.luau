@@ -22,8 +22,16 @@
 --   StartKitRules.GlanceTimeline(reduced): Glance            -- coup d'œil caméra sur la bâche (≈ 2,5 s)
 --   StartKitRules.PivotNeedsFix(pivot, center, size): boolean -- pivot d'un modèle loin de ses pièces (WorldPivot non posé)
 --   StartKitRules.ArrivalSpawnPoint(plate, spawn, distance): Vector2? -- apparition du 1er lancement près de la plaque
+--   StartKitRules.SignVestige : string                     -- vestige du portique (Config/Heritage.Specs.StationSign)
+--   StartKitRules.SignStanding(heritageAttribute): boolean  -- portique debout (client)
+--   StartKitRules.WelcomeSignShown(states?): boolean        -- panneau d'accueil montré (serveur ; jamais avec le portique)
+--   StartKitRules.WelcomeName(displayName, userName): string?  -- nom nettoyé, 20 caractères au plus
+--   StartKitRules.WelcomeText(displayName, userName): string   -- « Bienvenue dans la station de <nom> »
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local HeritageRules = require(script.Parent.HeritageRules)
+local HeritageTypes = require(script.Parent.Parent.Types.Heritage)
+local StartKit = require(script.Parent.Parent.Config.StartKit)
 
 export type WakeState = {
 	tarpFallen: boolean, -- « Ouvrir la piste » : la bâche du panneau de départ est tombée
@@ -299,6 +307,63 @@ function StartKitRules.ArrivalSpawnPoint(plate: Vector2, spawn: Vector2, distanc
 		return plate + Vector2.new(0, -distance) -- Spawn sur la plaque (gabarit cassé) : côté -Z, vers le village
 	end
 	return plate + away.Unit * math.min(distance, length)
+end
+
+-- ===== Portique « STATION DE STEVE », vestige à retirer (décision du créateur, 2026-12-10) =====
+-- Vestige StationSign de Config/Heritage (dégagé comme la clôture). Debout : le portique est dessiné
+-- (StartKitController) et le panneau d'accueil est caché ; retiré : plus de portique, le panneau d'accueil porte
+-- « Bienvenue dans la station de <nom> » (CounterService). Jamais les deux à la fois.
+
+StartKitRules.SignVestige = "StationSign"
+StartKitRules.WelcomeNameMax = 20 -- caractères (DisplayName Roblox : 20 au plus)
+
+-- Portique debout ? Lu dans l'attribut Heritage du propriétaire de la vallée (lecture méfiante : absent ou illisible =
+-- debout, comme une ruine jamais touchée).
+function StartKitRules.SignStanding(heritageAttribute: unknown): boolean
+	return HeritageRules.FromAttribute(heritageAttribute)[StartKitRules.SignVestige] ~= "Cleared"
+end
+
+-- Panneau d'accueil montré ? (serveur : états sauvegardés ; nil = profil pas chargé -> caché, le portique est là).
+function StartKitRules.WelcomeSignShown(states: HeritageTypes.SavedStates?): boolean
+	if states == nil then
+		return false
+	end
+	return (HeritageRules.StateOf(states, StartKitRules.SignVestige)) == "Cleared"
+end
+
+-- Nom affiché sur le panneau : caractères de contrôle retirés, espaces resserrés, UTF-8 valide, 20 caractères au plus.
+-- Le DisplayName est déjà modéré par Roblox (skill roblox-text : aucun filtrage TextService pour un nom d'utilisateur) ;
+-- repli sur le nom d'utilisateur, puis nil (texte sans nom).
+function StartKitRules.WelcomeName(displayName: unknown, userName: unknown): string?
+	for _, value in { displayName, userName } do
+		if typeof(value) == "string" and utf8.len(value) ~= nil then
+			local clean = string.gsub(string.gsub(value, "%c", " "), "%s+", " ")
+			clean = string.match(clean, "^%s*(.-)%s*$") or ""
+			if clean ~= "" then
+				local out: { string } = {}
+				for _, code in utf8.codes(clean) do
+					if #out >= StartKitRules.WelcomeNameMax then
+						break
+					end
+					table.insert(out, utf8.char(code))
+				end
+				return table.concat(out)
+			end
+		end
+	end
+	return nil
+end
+
+-- Texte du panneau d'accueil (Config/StartKit.WelcomeText, modèle « {name} » ; sans nom : WelcomeTextNoName).
+function StartKitRules.WelcomeText(displayName: unknown, userName: unknown): string
+	local name = StartKitRules.WelcomeName(displayName, userName)
+	if name == nil then
+		return StartKit.WelcomeTextNoName
+	end
+	-- gsub avec une fonction : un « % » dans le nom n'est jamais lu comme un motif.
+	return (string.gsub(StartKit.WelcomeText, "{name}", function()
+		return name
+	end))
 end
 
 return table.freeze(StartKitRules)

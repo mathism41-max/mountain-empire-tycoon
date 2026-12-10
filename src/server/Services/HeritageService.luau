@@ -20,6 +20,10 @@
 -- - Gare et panneau suivent StationService.OpenChanged (rideau levé, « STATION OUVERTE »), sans rien sauvegarder.
 -- - Les vallées LIBRES gardent leur décor « station abandonnée » (BuildMountain) : rien n'est posé hors de la vallée
 --   d'un joueur.
+-- - Décision du créateur (2026-12-10) : le grand portique « STATION DE STEVE » (StationSign) est un vestige à retirer
+--   comme la clôture (même Remote HeritageClear, mêmes contrôles, 0 €, irréversible, refusé pendant le Réveil). Il
+--   est DESSINÉ PAR LE CLIENT (Config/Heritage clientDrawn : StartKitController) : aucun modèle serveur. Retiré, le
+--   panneau d'accueil porte le nom du joueur (CounterService, sur StatesChanged).
 --
 -- API publique (serveur) :
 --   HeritageService.StatesChanged : Signal<(Player)>              -- un vestige a changé d'état (StoryService : 1.S)
@@ -158,7 +162,9 @@ local function syncModels(player: Player, states: SavedStates)
 		local current, objectId = HeritageRules.StateOf(states, id)
 		-- Ruine : modèle. Un vestige jamais dégageable ni réparable (gare, panneau, vieux télésiège) garde le sien même
 		-- s'il était marqué dégagé par une ancienne sauvegarde (impossible en jeu normal : hors des zones).
-		local wanted = current == "Ruin" or (not spec.clearable and spec.repair == nil)
+		-- Portique de l'entrée (clientDrawn, 2026-12-10) : dessiné par chaque client (StartKitController) d'après l'état
+		-- publié ; aucun modèle serveur (sinon deux portiques).
+		local wanted = (current == "Ruin" or (not spec.clearable and spec.repair == nil)) and spec.clientDrawn ~= true
 		local model = state.models[id]
 		if wanted and (model == nil or model.Parent == nil) then
 			local created = createModel(player, state, id, current == "Ruin")

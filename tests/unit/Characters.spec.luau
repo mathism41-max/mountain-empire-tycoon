@@ -202,4 +202,32 @@ return function(test: TestKit.TestFn)
 		True(positive and negative, "va-et-vient")
 		True(CharacterLooks.LegAmplitude < math.rad(45), "pas grand écart")
 	end)
+
+	test(
+		"DEC-115 (2026-12-10) : Léa en vrai personnage Roblox dès que son gabarit est prêt, sinon modèle de l'Art",
+		function()
+			local all = assets(P9)
+			local none = assets({})
+			local function rigReady(key: string): boolean
+				return key == "Lea"
+			end
+			local function rigMissing(_: string): boolean
+				return false
+			end
+			Equal(Characters.StaffRigs.Tickets, "Lea")
+			Equal(CharacterLooks.StaffFigureKey("Tickets", true, all, rigReady), "R15:Lea")
+			Equal(CharacterLooks.StaffFigureKey("Tickets", true, none, rigReady), "R15:Lea", "sans modèle de l'Art")
+			Equal(
+				CharacterLooks.StaffFigureKey("Tickets", true, all, rigMissing),
+				CharacterLooks.StaffFigure("Tickets", true, all),
+				"repli : modèle de l'Art"
+			)
+			Nil(CharacterLooks.StaffFigureKey("Tickets", false, all, rigReady), "pas embauchée")
+			Nil(CharacterLooks.StaffFigureKey("Nope", true, all, rigReady), "poste inconnu")
+			Equal(CharacterLooks.RigOf("R15:Lea"), "Lea")
+			Nil(CharacterLooks.RigOf("Characters/MET_Char_Lea_A"))
+			Nil(CharacterLooks.RigOf("R15:"))
+			Nil(CharacterLooks.RigOf(nil))
+		end
+	)
 end

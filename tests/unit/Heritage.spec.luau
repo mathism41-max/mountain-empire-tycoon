@@ -16,6 +16,8 @@ local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
+local StartKit = require(ReplicatedStorage.Shared.Config.StartKit)
+local StartKitRules = require(ReplicatedStorage.Shared.Utilities.StartKitRules)
 local TestKit = require(script.Parent.TestKit)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 local World = require(ReplicatedStorage.Shared.Config.World)
@@ -62,9 +64,9 @@ return function(test: TestKit.TestFn)
 	-- ===== Catalogue et positions =====
 
 	test(
-		"catalogue : 8 vestiges, ordre = Specs, la buvette a l'emprise du café et le prix de Config/Economy",
+		"catalogue : 9 vestiges, ordre = Specs, la buvette a l'emprise du café et le prix de Config/Economy",
 		function()
-			Equal(#Heritage.Order, 8)
+			Equal(#Heritage.Order, 9)
 			for _, id in Heritage.Order do
 				True(HeritageRules.IsVestigeId(id), id)
 				local spec = Heritage.Specs[id]
@@ -248,6 +250,59 @@ return function(test: TestKit.TestFn)
 		Equal(select(2, HeritageRules.CheckClear(states, "Fence", near)), "Invalid", "déjà dégagé : irréversible")
 		Equal(HeritageRules.ClearedCount(states, { "Fence", "Buvette" }), 1)
 	end)
+
+	test(
+		"décision du créateur (2026-12-10) : portique de Steve = vestige à retirer comme la clôture, panneau d'accueil après",
+		function()
+			local spec = Heritage.Specs.StationSign
+			Equal(spec.role, "Gateway")
+			Equal(spec.clearable, true)
+			Nil(spec.repair, "jamais réparé")
+			Equal(spec.clientDrawn, true, "dessiné par le client (réveil lettre par lettre)")
+			-- Même place que le portique du kit du début (Config/StartKit.Sign, studs derrière le panneau d'accueil).
+			local welcome = ValleyTemplate.Spots.WelcomeSign
+			Equal(StartKit.Sign.from, "WelcomeSign")
+			True(math.abs(spec.x - (welcome.x + StartKit.Sign.x / S)) < 0.05, "x du portique")
+			True(math.abs(spec.z - (welcome.z + StartKit.Sign.z / S)) < 0.05, "z du portique")
+			Equal(Heritage.Order[#Heritage.Order], "StationSign", "ajouté à la fin : ordre de l'attribut gardé")
+			-- Dégager : gratuit (ClearCost), portée 10 m, irréversible.
+			local states: HeritageTypes.SavedStates = {}
+			local center = HeritageRules.Center(spec)
+			True((HeritageRules.CheckClear(states, "StationSign", center + Vector2.new(0, -8 * S))), "à 8 m")
+			Equal(
+				select(2, HeritageRules.CheckClear(states, "StationSign", center + Vector2.new(0, -14 * S))),
+				"TooFar"
+			)
+			-- Jamais les deux panneaux d'entrée à la fois.
+			True(StartKitRules.SignStanding(HeritageRules.ToAttribute(states)), "en ruine : portique debout")
+			Equal(StartKitRules.WelcomeSignShown(states), false, "portique debout : panneau d'accueil caché")
+			Equal(StartKitRules.WelcomeSignShown(nil), false, "profil pas chargé : caché")
+			True(StartKitRules.SignStanding(nil), "attribut absent : debout")
+			True(StartKitRules.SignStanding("n'importe quoi"), "attribut illisible : debout")
+			HeritageRules.SetState(states, "StationSign", "Cleared")
+			Equal(StartKitRules.SignStanding(HeritageRules.ToAttribute(states)), false, "retiré : plus de portique")
+			Equal(StartKitRules.WelcomeSignShown(states), true, "retiré : panneau d'accueil montré")
+			Equal(select(2, HeritageRules.CheckClear(states, "StationSign", center)), "Invalid", "irréversible")
+		end
+	)
+
+	test(
+		"panneau d'accueil : « Bienvenue dans la station de <nom> », nom nettoyé, 20 caractères au plus",
+		function()
+			Equal(StartKitRules.WelcomeText("Mathieu", "math_1"), "Bienvenue dans la station de\nMathieu")
+			Equal(StartKitRules.WelcomeText("", "math_1"), "Bienvenue dans la station de\nmath_1", "repli : nom Roblox")
+			Equal(StartKitRules.WelcomeText(nil, 42), StartKit.WelcomeTextNoName, "sans nom")
+			Equal(
+				StartKitRules.WelcomeText("  A\n\tB  ", nil),
+				"Bienvenue dans la station de\nA B",
+				"contrôles retirés"
+			)
+			Equal(StartKitRules.WelcomeText("100%", nil), "Bienvenue dans la station de\n100%", "% gardé tel quel")
+			Equal(StartKitRules.WelcomeName("Élodie", nil), "Élodie", "accents (UTF-8)")
+			Equal(StartKitRules.WelcomeName(string.rep("é", 30), nil), string.rep("é", 20), "20 caractères au plus")
+			Equal(StartKitRules.WelcomeName("\255\254", "ok"), "ok", "UTF-8 invalide : repli")
+		end
+	)
 
 	-- ===== Réparer =====
 

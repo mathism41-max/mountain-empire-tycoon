@@ -290,4 +290,41 @@ return function(test: TestKit.TestFn)
 			textured:Destroy()
 		end
 	)
+
+	test("DEC-115 (2026-12-10) : tous les PNJ en personnages Roblox (gabarits nommés, clips, budget)", function()
+		for _, key in { "Lea", "Lina", "Inspector", "Instructor", "Child", "Patrol", "Staff", "Marcel" } do
+			True(CharacterRigs.Named[key] ~= nil, `gabarit nommé {key}`)
+		end
+		for _, key in CharacterRigs.NamedFirst do
+			True(CharacterRigs.Named[key] ~= nil, `NamedFirst : {key}`)
+		end
+		local child = CharacterRigs.Named.Child
+		True(child.scale ~= nil and child.scale < 1 and child.scale >= 0.5, "enfant : plus petit")
+		for key, look in CharacterRigs.Named do
+			local scale = look.scale
+			True(scale == nil or (scale >= 0.5 and scale <= 1.2), `{key} : échelle`)
+		end
+		-- Couleurs : veste remplacée par copie, peau et pantalon de la fiche.
+		local red = Color3.fromRGB(200, 40, 46)
+		local lea = R15Rules.NamedLook("Lea", red)
+		assert(lea, "Léa")
+		True(lea.jacket == red and lea.skin == CharacterRigs.Named.Lea.skin)
+		local plain = R15Rules.NamedLook("Lea")
+		assert(plain, "Léa sans veste")
+		True(plain.jacket == CharacterRigs.Named.Lea.jacket)
+		Nil(R15Rules.NamedLook("Nope"))
+		-- Clip du figurant posé par le serveur (attribut lu avec méfiance).
+		Equal(R15Rules.NpcClip("Sit"), "Sit")
+		Equal(R15Rules.NpcClip("Walk"), "Walk")
+		Equal(R15Rules.NpcClip("Dance"), "Idle")
+		Equal(R15Rules.NpcClip(nil), "Idle")
+		Equal(R15Rules.NpcClip(42), "Idle")
+		True(type(R15Rules.NpcTag) == "string" and R15Rules.NpcTag ~= "")
+		-- Même distance d'animation que les visiteurs ; jamais avec « réduire les mouvements ».
+		Equal(R15Rules.NpcAnimated(10, false), true)
+		Equal(R15Rules.NpcAnimated(CharacterRigs.AnimateStuds + 1, false), false)
+		Equal(R15Rules.NpcAnimated(10, true), false)
+		Equal(R15Rules.NpcAnimated(0 / 0, false), false)
+		Equal(R15Rules.NpcAnimated(-1, false), false)
+	end)
 end

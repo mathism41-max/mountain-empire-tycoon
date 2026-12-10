@@ -17,6 +17,10 @@
 -- - École finie : moniteur 1 (bleu, Art Bible §29) qui fait une petite boucle devant le mât, la file des 4 enfants
 --   qui le suit ; moniteur 2 immobile à son repère. Rien au-delà de CutStuds de la caméra ; « Mouvements réduits » :
 --   figures immobiles, lamelles arrêtées.
+-- - Règle du créateur (DEC-115, rappelée le 2026-12-10) : élèves, file d'enfants et moniteurs sont de vrais
+--   personnages Roblox R15 (gabarits nommés « Child », réduit à 0,75 par le serveur, et « Instructor » ; veste repeinte
+--   par copie), élèves sur leurs skis (clip Ski), moniteur et enfants à pied (Walk), moniteur 2 au repos (Idle) ;
+--   animés seulement à moins de AnimateStuds de la caméra. Repli tant que les gabarits ne sont pas prêts : modèles P9.
 -- - N'ENVOIE RIEN au serveur et ne décide rien. Pièces locales préfixées « School_ ».
 --
 -- API publique (client) :
@@ -36,6 +40,9 @@ local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules")
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
 local VillageMarkers = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageMarkers"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
+
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
 local PATTR = ClientContract.PlayerAttributes
 local VALLEY_ATTR = ClientContract.ValleyAttributes
@@ -68,7 +75,8 @@ local SCHOOL_MARKS: { [string]: Vector3 } = {
 	Instructor_2 = Vector3.new(-10, 0, -13.5),
 }
 
-type Figure = { model: Model, colored: boolean }
+-- `rig` : vrai personnage Roblox R15 (DEC-115, 2026-12-10) ; nil : modèle de l'Art ou silhouette (repli).
+type Figure = { model: Model, colored: boolean, rig: R15Rig.Rig?, onSkis: boolean }
 type Site = {
 	valley: Instance,
 	ground: Model,
@@ -168,8 +176,20 @@ local function mark(root: Instance?, frame: CFrame, name: string, fallback: { [s
 	return frame:PointToWorldSpace(fallback[name] or Vector3.zero)
 end
 
--- Silhouette : modèle P9 de l'Art (ancré, sans collision) ou 2 pièces ; veste à la couleur donnée.
-local function makeFigure(path: string, color: Color3, scale: number): Figure
+-- Règle du créateur (DEC-115, rappelée le 2026-12-10) : vrai personnage Roblox R15 (gabarit nommé `named` :
+-- « Child » réduit à 0,75 sur le serveur, « Instructor »), veste repeinte à `color` ; skis seulement pour les élèves.
+-- Repli (gabarit pas prêt) : modèle P9 de l'Art (ancré, sans collision) ou 2 pièces ; veste à la couleur donnée.
+local function makeFigure(path: string, color: Color3, scale: number, named: string, onSkis: boolean): Figure
+	local paint = R15Rules.NamedLook(named, color)
+	local rig = if paint then R15Rig.NewNamed(named, paint) else nil
+	if rig then
+		if not onSkis then
+			R15Rig.RemoveSkis(rig)
+		end
+		rig.holder.Name = PREFIX .. "Figure"
+		rig.holder.Parent = localFolder()
+		return { model = rig.holder, colored = true, rig = rig, onSkis = onSkis }
+	end
 	local asset = BuildingModels.FindAsset(path)
 	if asset and asset:IsA("Model") then
 		local ok, copy = pcall(function()
@@ -194,7 +214,7 @@ local function makeFigure(path: string, color: Color3, scale: number): Figure
 			end
 			model.Name = PREFIX .. "Figure"
 			model.Parent = localFolder()
-			return { model = model, colored = true }
+			return { model = model, colored = true, rig = nil, onSkis = onSkis }
 		end
 	end
 	local model = Instance.new("Model")
@@ -208,7 +228,7 @@ local function makeFigure(path: string, color: Color3, scale: number): Figure
 	model.PrimaryPart = body
 	model.WorldPivot = CFrame.new()
 	model.Parent = localFolder()
-	return { model = model, colored = false }
+	return { model = model, colored = false, rig = nil, onSkis = onSkis }
 end
 
 local function clearFigures(list: { Figure })
@@ -218,10 +238,30 @@ local function clearFigures(list: { Figure })
 	table.clear(list)
 end
 
-local function pose(figure: Figure, at: Vector3, direction: Vector3)
+-- Pose au sol (pieds en `at`, regard `direction` à plat) ; personnage R15 : clip `clip` à `speed` près de la caméra
+-- (R15Rules.NpcAnimated : AnimateStuds, jamais avec « réduire les mouvements »), pose de repos sinon.
+local function pose(
+	figure: Figure,
+	at: Vector3,
+	direction: Vector3,
+	clip: R15Rules.ClipKey,
+	speed: number,
+	still: boolean
+)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	local look = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-	figure.model:PivotTo(CFrame.lookAt(at, at + look))
+	local frame = CFrame.lookAt(at, at + look)
+	local rig = figure.rig
+	if rig == nil then
+		figure.model:PivotTo(frame)
+		return
+	end
+	R15Rig.Place(rig, frame, figure.onSkis)
+	if R15Rules.NpcAnimated(cameraDistance(at), still) then
+		R15Rig.Play(rig, clip, speed)
+	else
+		R15Rig.Freeze(rig)
+	end
 end
 
 -- ===== Terrain, tapis =====
@@ -405,7 +445,7 @@ local function ensureStudents(site: Site, near: boolean)
 		local k = #site.students + 1
 		table.insert(
 			site.students,
-			makeFigure(LIFE.ChildModel, LIFE.StudentColors[(k - 1) % #LIFE.StudentColors + 1], 0.75)
+			makeFigure(LIFE.ChildModel, LIFE.StudentColors[(k - 1) % #LIFE.StudentColors + 1], 0.75, "Child", true)
 		)
 	end
 end
@@ -423,14 +463,18 @@ local function ensureTeachers(site: Site, near: boolean)
 	end
 	site.school = school :: Model
 	if #site.instructors == 0 then
-		table.insert(site.instructors, makeFigure(LIFE.InstructorModel, LIFE.InstructorColor, 1))
-		table.insert(site.instructors, makeFigure(LIFE.InstructorModel, LIFE.InstructorColor, 1))
+		for _ = 1, 2 do
+			table.insert(
+				site.instructors,
+				makeFigure(LIFE.InstructorModel, LIFE.InstructorColor, 1, "Instructor", false)
+			)
+		end
 	end
 	if #site.kids == 0 then
 		for k = 1, 4 do
 			table.insert(
 				site.kids,
-				makeFigure(LIFE.ChildModel, LIFE.StudentColors[(k - 1) % #LIFE.StudentColors + 1], 0.75)
+				makeFigure(LIFE.ChildModel, LIFE.StudentColors[(k - 1) % #LIFE.StudentColors + 1], 0.75, "Child", false)
 			)
 		end
 	end
@@ -468,7 +512,7 @@ local function animate(now: number)
 		if route.total > 0 then
 			for k, figure in site.students do
 				local at, dir = V1Rules.RouteAt(route, t + (k - 1) * route.total / math.max(1, #site.students))
-				pose(figure, at, dir)
+				pose(figure, at, dir, "Ski", 1, still) -- sur les skis : position de glisse (repli Idle)
 			end
 		end
 		-- Moniteur 1 en petite boucle devant le mât, file des enfants derrière lui ; moniteur 2 immobile.
@@ -486,13 +530,14 @@ local function animate(now: number)
 				return at, dir
 			end
 			local at, dir = onLoop(angle)
-			pose(site.instructors[1], at, dir)
+			local walk = R15Rules.WalkSpeed(speed)
+			pose(site.instructors[1], at, dir, "Walk", walk, still)
 			for k, kid in site.kids do
 				local kidAt, kidDir = onLoop(angle - k * LIFE.KidsSpacing / radius)
-				pose(kid, kidAt, kidDir)
+				pose(kid, kidAt, kidDir, "Walk", walk, still)
 			end
 			local other = mark(school, frame, "Instructor_2", SCHOOL_MARKS)
-			pose(site.instructors[2], other, frame.LookVector)
+			pose(site.instructors[2], other, frame.LookVector, "Idle", 1, still)
 		end
 	end
 end

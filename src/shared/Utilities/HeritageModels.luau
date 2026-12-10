@@ -584,6 +584,27 @@ function HeritageModels.Create(id: string, open: boolean, groundOffset: GroundOf
 		end)
 	elseif spec.role == "TrailSign" then
 		buildTrailSign(model, spec.height, SIGN_COLORS[id] or COLORS.GreyWood)
+	elseif spec.role == "Gateway" then
+		-- Portique de Steve : dessiné par le client (StartKitController, clientDrawn) ; greybox de secours seulement
+		-- (deux poteaux et une poutre), jamais posé par le serveur.
+		for _, side in { -1, 1 } do
+			addPart(
+				model,
+				"Post",
+				Vector3.new(0.8, spec.height, 0.8),
+				CFrame.new(side * (spec.size.X / 2 - 0.4), spec.height / 2, 0),
+				COLORS.DarkWood,
+				Enum.Material.Wood
+			)
+		end
+		addPart(
+			model,
+			"Beam",
+			Vector3.new(spec.size.X, 1.6, 0.6),
+			CFrame.new(0, spec.height - 0.8, 0),
+			COLORS.GreyWood,
+			Enum.Material.WoodPlanks
+		)
 	end
 	model.WorldPivot = CFrame.new()
 	HeritageModels.SetOpen(model, open)

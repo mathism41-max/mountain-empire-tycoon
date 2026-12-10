@@ -24,6 +24,7 @@ local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
 local SpotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SpotRules"))
 
+local MarcelPose = require(script.Parent:WaitForChild("MarcelPose"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
 
@@ -402,7 +403,38 @@ function NotebookScene.Build(ctx: SceneContext): Scene
 	local circles: { { Circle } } = {}
 	local words: { PageWord } = {}
 	local desk: Instance? = nil
+	-- DEC-115 (règle du créateur rappelée le 2026-12-10) : Marcel en vrai personnage Roblox R15 (MarcelPose, gabarit
+	-- nommé « Marcel ») qui tend le carnet ficelé de son cordon rouge (Parts suivant la main droite) ; repli : mannequin.
+	local marcelR15: MarcelPose.Pose? = nil
+	local heldBook: BasePart? = nil
+	local heldCord: BasePart? = nil
 	if hasIntro then
+		marcelR15 = MarcelPose.New()
+	end
+	local marcelPose = marcelR15
+	if marcelPose then
+		local holder = marcelPose.rig.holder
+		holder.Name = "Prop_MarcelR15"
+		MarcelPose.Place(marcelPose, marcelPos, focus)
+		heldBook = Props.Part(
+			holder,
+			"Notebook",
+			Vector3.new(1.5, 1.9, 0.25),
+			holder:GetPivot(),
+			Props.Colors.Brown,
+			Enum.Material.Fabric
+		)
+		heldCord = Props.Part(
+			holder,
+			"Cord",
+			Vector3.new(1.55, 0.12, 0.3),
+			holder:GetPivot(),
+			Props.Colors.Red,
+			Enum.Material.Fabric
+		)
+		holder.Parent = Props.Folder()
+	end
+	if hasIntro and marcelPose == nil then
 		local rig = Props.Mannequin("Marcel", {
 			skin = Props.Colors.SkinOld,
 			coat = Props.Colors.Brown,
@@ -413,6 +445,8 @@ function NotebookScene.Build(ctx: SceneContext): Scene
 		})
 		Props.Place(rig, subjects.Marcel)
 		marcel = rig
+	end
+	if hasIntro then
 		local book = Instance.new("Model")
 		book.Name = "Prop_NotebookDesk"
 		Props.Part(
@@ -462,7 +496,30 @@ function NotebookScene.Build(ctx: SceneContext): Scene
 	end
 
 	local function update(t: number)
-		-- K1 : le cordon glisse au ralenti, Marcel tend le carnet.
+		-- K1 (personnage R15) : Marcel tend le carnet de la main droite, le cordon glisse au ralenti.
+		if marcelPose and hasIntro then
+			local holder = marcelPose.rig.holder
+			if t < beats.ValleyFrom then
+				local open = math.clamp((t - beats.OpenFrom) / 0.5, 0, 1)
+				local arm = 10 + 65 * (1 - (1 - open) ^ 3)
+				local hand = MarcelPose.Pose(marcelPose, arm, t, focus + up * 3, ctx.reduced)
+				local toward = flat(focus - marcelPos)
+				local bookFrame = CFrame.lookAt(hand, hand + toward) * CFrame.new(0, 0.2, -0.35)
+				if heldBook then
+					heldBook.CFrame = bookFrame
+				end
+				if heldCord then
+					local u = ShotRules.PropProgress(slows, t, beats.CordFrom, beats.CordTo)
+					heldCord.CFrame = bookFrame * CFrame.new(0, -2.6 * u * u, 0) * CFrame.Angles(u * 1.2, 0, 0)
+				end
+			elseif holder.Parent then
+				holder:Destroy()
+				if desk then
+					desk:Destroy()
+				end
+			end
+		end
+		-- K1 (repli mannequin) : le cordon glisse au ralenti, Marcel tend le carnet.
 		local rig = marcel
 		if rig and hasIntro then
 			if t < beats.ValleyFrom then

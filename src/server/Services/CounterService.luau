@@ -38,6 +38,14 @@
 -- - 3e Play du 2026-12-10 : tapis de l'Art recalé sur le centre de ses pièces VISIBLES (point CounterMat ; un écart
 --   de plus de 0,25 stud est corrigé et signalé par un warn « tapis de l'Art recalé »). Guichet et panneau étiquetés
 --   CameraShellRules.Tag : la caméra du joueur s'arrête devant eux (Controllers/CameraShellController, client).
+-- - Règle du créateur (DEC-115, rappelée le 2026-12-10) : Léa est un vrai personnage Roblox R15 (gabarit nommé
+--   « Lea », Services/CharacterRigService.NewFigure ; clé de figurant « R15:Lea », CharacterLooks.StaffFigureKey),
+--   animée par les clients (NpcRigController) ; le modèle de l'Art MET_Char_Lea_A reste le repli tant que le gabarit
+--   n'est pas prêt (le figurant est reposé dès qu'il l'est, rafraîchissement d'une seconde).
+-- - Décision du créateur (2026-12-10) : le panneau d'accueil est CACHÉ (gardé : BuildingId, plaques, achats) tant que
+--   le portique « STATION DE STEVE » est debout (vestige StationSign, HeritageService) ; une fois le portique retiré,
+--   il est refait et affiche « Bienvenue dans la station de <DisplayName> » (StartKitRules.WelcomeText). Jamais les
+--   deux panneaux d'entrée à la fois.
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -49,6 +57,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local Buildings = require(Shared.Config.Buildings)
 local CameraShellRules = require(Shared.Utilities.CameraShellRules)
 local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local Characters = require(Shared.Config.Characters)
@@ -59,12 +68,15 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
+local StartKitRules = require(Shared.Utilities.StartKitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local CharacterRigService = require(script.Parent.CharacterRigService)
 local CrewService = require(script.Parent.CrewService)
+local HeritageService = require(script.Parent.HeritageService)
 local PadService = require(script.Parent.PadService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local ProgressService = require(script.Parent.ProgressService)
@@ -76,6 +88,7 @@ local CATTR = ClientContract.CounterAttributes
 local BATTR = ClientContract.BuildingAttributes
 local MAT_REACH = World.MetersToStuds(4) -- distance du personnage au centre du tapis (studs, plan local)
 local SIGN_KEY = "WelcomeSign"
+local SIGN_SHOWN_ATTR = "WelcomeShown" -- panneau d'accueil montré (portique retiré) ; diagnostic
 -- Panneaux vierges des modèles de l'Art (fiches assets/models/signage/*_FICHE.md) : texte écrit par le jeu.
 local SIGN_BOARDS = {
 	{ part = "MET_Sign_Welcome_A_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
@@ -295,21 +308,74 @@ local function signVersion(player: Player): number
 	return if lines then LookRules.Version({ [SIGN_KEY] = lines }, SIGN_KEY) else 1
 end
 
+-- Planches du panneau avec le texte de CE joueur (décision du créateur, 2026-12-10 : « Bienvenue dans la station de
+-- <nom> » une fois le portique retiré ; DisplayName déjà modéré par Roblox, StartKitRules.WelcomeName).
+local function signBoards(player: Player): { Buildings.BuildingSign }
+	local text = StartKitRules.WelcomeText(player.DisplayName, player.Name)
+	local boards: { Buildings.BuildingSign } = {}
+	for _, board in SIGN_BOARDS do
+		table.insert(boards, { part = board.part, text = text, facing = board.facing })
+	end
+	return boards
+end
+
 -- Modèle de l'Art du panneau à cette version (repli sur la version d'en dessous, jusqu'à la version 1 en rondins),
 -- nil : greybox.
-local function signAsset(version: number): Model?
+local function signAsset(version: number, boards: { Buildings.BuildingSign }): Model?
 	local byVersion = LookRules.FixtureAssets[SIGN_KEY]
 	if byVersion == nil then
 		return nil
 	end
 	for wanted = version, 1, -1 do
 		local paths = byVersion[wanted]
-		local model = if paths then BuildingModels.CreateFromAsset(SIGN_KEY, paths, SIGN_BOARDS) else nil
+		local model = if paths then BuildingModels.CreateFromAsset(SIGN_KEY, paths, boards) else nil
 		if model then
 			return model
 		end
 	end
 	return nil
+end
+
+-- Panneau d'accueil montré ? Seulement une fois le portique « STATION DE STEVE » retiré (jamais deux panneaux
+-- d'entrée à la fois ; StartKitRules.WelcomeSignShown).
+local function signShown(player: Player): boolean
+	return StartKitRules.WelcomeSignShown(HeritageService.GetStates(player))
+end
+
+-- Panneau gardé (identifiant BuildingId, attributs Steps et LookVersion : plaques et achats inchangés) mais caché tant
+-- que le portique est debout : invisible, sans collision ni rayon, textes éteints, pas d'arrêt de caméra.
+local function hideSign(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Transparency = 1
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+			descendant.CastShadow = false
+		elseif descendant:IsA("SurfaceGui") or descendant:IsA("BillboardGui") then
+			descendant.Enabled = false
+		elseif descendant:IsA("Light") then
+			descendant.Enabled = false
+		end
+	end
+	model:RemoveTag(CameraShellRules.Tag)
+end
+
+-- Texte du panneau greybox (repli sans modèle de l'Art) : même texte que les planches de l'Art.
+local function addGreyboxText(board: BasePart, text: string)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.PixelsPerStud = 50
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(0.9, 0.8)
+	label.Position = UDim2.fromScale(0.05, 0.1)
+	label.Font = Enum.Font.SourceSansBold
+	label.TextScaled = true
+	label.TextColor3 = TRIM.Ink
+	label.Text = text
+	label.Parent = gui
 end
 
 -- Repère `name` d'un modèle de l'Art (Attachment sous une Part « Markers »), nil s'il manque.
@@ -420,12 +486,14 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	local s = World.StudsPerMeter
 	local isSign = name == SIGN_KEY
 	local version = if isSign then signVersion(player) else 1
+	local boards = if isSign then signBoards(player) else nil
+	local shown = isSign and signShown(player)
 	-- DEC-068 : niveau (installation fixe : ligne "Level" de la clé "Counter", jamais une valeur du client).
 	local level = if isSign then 1 else UpgradeService.GetFixtureLevel(player, name)
 	local origin = ValleyService.GetOriginCFrame(index)
 	local art = if origin == nil
 		then nil
-		elseif isSign then signAsset(version)
+		elseif isSign then signAsset(version, boards or {})
 		elseif level == 1 then BuildingModels.CreateFromAsset(name, { COUNTER_ASSET }, COUNTER_BOARDS)
 		else nil
 	local model = art or Instance.new("Model")
@@ -458,6 +526,9 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 			Vector3.new(3, 1.4, 0.3) * s,
 			Color3.fromRGB(196, 160, 110)
 		)
+		if boards and boards[1] then
+			addGreyboxText(board, boards[1].text)
+		end
 		model.PrimaryPart = board
 	else
 		local desk = box(model, "Desk", ground, Vector3.new(3, DESK_HEIGHT, 1) * s, Color3.fromRGB(150, 105, 70))
@@ -487,38 +558,53 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	-- 3e Play du 2026-12-10 : la caméra s'arrête devant le guichet et le panneau au lieu d'y entrer (côté client
 	-- seulement : Controllers/CameraShellController ; règles : Utilities/CameraShellRules).
 	model:AddTag(CameraShellRules.Tag)
+	if isSign then
+		-- Décision du créateur (2026-12-10) : caché tant que le portique « STATION DE STEVE » est debout.
+		model:SetAttribute(SIGN_SHOWN_ATTR, shown)
+		if not shown then
+			hideSign(model)
+		end
+	end
 	model.Parent = folder
 	return model
 end
 
+-- Portique retiré (ou remis en ruine par MET_Debug) : panneau refait, montré avec le nom du joueur ou caché.
+local function syncSignShown(player: Player)
+	local state = built[player]
+	if state == nil or state.sign:GetAttribute(SIGN_SHOWN_ATTR) == signShown(player) then
+		return
+	end
+	local fresh =
+		makeModel(player, state.index, SIGN_KEY, ValleyTemplate.Spots.WelcomeSign, UpgradeRules.FixtureIds.WelcomeSign)
+	if fresh then
+		state.sign:Destroy()
+		state.sign = fresh
+	end
+end
+
 -- ===== Léa au guichet (DEC-058 : modélisée dès l'embauche) =====
 
--- Modèle de l'Art à montrer pour l'employé d'un poste (nil : aucun figurant) : embauche lue sur le SERVEUR (équipe).
+-- Figurant à montrer pour l'employé d'un poste (nil : aucun) : « R15:<clé> » (personnage Roblox, gabarit prêt) ou
+-- chemin du modèle de l'Art (repli) ; embauche lue sur le SERVEUR (équipe).
 local function staffPathOf(player: Player, post: string): string?
 	local crew = CrewService.GetCrew(player)
 	local hired = crew ~= nil and CrewRules.IsHired(crew[post])
-	return CharacterLooks.StaffFigure(post, hired, BuildingModels.HasAsset)
+	return CharacterLooks.StaffFigureKey(post, hired, BuildingModels.HasAsset, CharacterRigService.HasNamed)
 end
 
--- Copie ancrée, sans collision ni rayon, posée à la place du poste (Config/Characters.StaffPlaces), face aux clients.
--- `host` : guichet de l'Art dont le repère Staff (sur le plancher) donne la position (orientation : celle du poste).
-local function makeStaff(index: number, post: string, path: string, host: Model?): Model?
-	local place = Characters.StaffPlaces[post]
-	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
-	local asset = BuildingModels.FindAsset(path)
-	local folder = ValleyService.GetStationFolder(index)
-	local origin = ValleyService.GetOriginCFrame(index)
-	if place == nil or anchor == nil or asset == nil or not asset:IsA("Model") or folder == nil or origin == nil then
-		return nil
+-- Corps du figurant : personnage R15 (CharacterRigService.NewFigure : racine seule ancrée, animé par les clients),
+-- sinon copie ancrée du modèle de l'Art. nil : rien de prêt.
+local function staffBody(path: string): Model?
+	local rigKey = CharacterLooks.RigOf(path)
+	if rigKey then
+		return CharacterRigService.NewFigure(rigKey, { clip = "Idle" })
 	end
-	local offset = BuildGeometry.Rotate(place.offset, BuildGeometry.YawOf(anchor.rot)) * World.StudsPerMeter
-	local at = studs(anchor) + offset
-	local ground = ValleyService.ToWorld(index, at)
-	if ground == nil then
+	local asset = BuildingModels.FindAsset(path)
+	if asset == nil or not asset:IsA("Model") then
 		return nil
 	end
 	local model = (asset :: Model):Clone()
-	model.Name = `StaffFigure_{post}`
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
@@ -527,6 +613,30 @@ local function makeStaff(index: number, post: string, path: string, host: Model?
 			descendant.CanTouch = false
 		end
 	end
+	return model
+end
+
+-- Figurant sans collision ni rayon, posé à la place du poste (Config/Characters.StaffPlaces), face aux clients.
+-- `host` : guichet de l'Art dont le repère Staff (sur le plancher) donne la position (orientation : celle du poste).
+local function makeStaff(index: number, post: string, path: string, host: Model?): Model?
+	local place = Characters.StaffPlaces[post]
+	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
+	local folder = ValleyService.GetStationFolder(index)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if place == nil or anchor == nil or folder == nil or origin == nil then
+		return nil
+	end
+	local offset = BuildGeometry.Rotate(place.offset, BuildGeometry.YawOf(anchor.rot)) * World.StudsPerMeter
+	local at = studs(anchor) + offset
+	local ground = ValleyService.ToWorld(index, at)
+	if ground == nil then
+		return nil
+	end
+	local model = staffBody(path)
+	if model == nil then
+		return nil
+	end
+	model.Name = `StaffFigure_{post}`
 	-- Pivot au sol entre les pieds, LookVector = face (fiche npc_lea) : GetPivot / PivotTo seulement.
 	local pivot = BuildGeometry.ObjectCFrame(origin, at, anchor.rot + place.rot, ground.Y)
 	local staff = markerOf(host, "Staff")
@@ -623,6 +733,8 @@ local function refresh()
 		setIfChanged(model, CATTR.StaffCount, if view then view.staffCount else 0)
 		setIfChanged(model, CATTR.Staffed, view ~= nil and view.staffCount > 0)
 		updateLea(player, state)
+		-- Filet : profil chargé après la pose du panneau (StatesChanged ne part qu'au changement d'un vestige).
+		syncSignShown(player)
 	end
 end
 
@@ -740,6 +852,8 @@ function CounterService.Start()
 			updateLea(player, state)
 		end
 	end)
+	-- Décision du créateur (2026-12-10) : portique retiré -> panneau « Bienvenue dans la station de <nom> ».
+	HeritageService.StatesChanged:Connect(syncSignShown)
 	for _, player in Players:GetPlayers() do
 		local index = ValleyService.GetValleyIndex(player)
 		if index and ValleyService.IsOccupiedBy(player) then

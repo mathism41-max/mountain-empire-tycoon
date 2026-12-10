@@ -34,7 +34,9 @@
 -- - Lot V1-G (Guide des Neiges, CONTENU_V1 §3.10) : tant que le propriétaire de la vallée a GuideVisitLeft > 0, un des
 --   figurants visibles prend l'allure de l'inspecteur : modèle Characters/MET_NPC_Inspector_A recoloré (manteau
 --   #2B3A55, chapeau #1B2A4E, écharpe) s'il est importé ; sinon REPLI : son corps habituel (Art ou blocs) aux couleurs
---   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite).
+--   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite). DEC-115 (règle du
+--   créateur rappelée le 2026-12-10) : avec les visiteurs R15, l'inspecteur est un VRAI personnage Roblox (gabarit
+--   nommé « Inspector », pool INSPECTOR_R15, carnet soudé à la main gauche) dès que son gabarit est prêt.
 -- - DEC-099 (routines animées, Utilities/VisitorMotion) : file du télésiège par rangées de 4 sous les places, tournée
 --   vers la ligne ; montée ASSISE sur un siège du télésiège animé (ChairLiftController : siège le plus proche de
 --   l'avancement du visiteur, gardé ensuite, place libre ni joueur ni autre figurant ; jambes à l'équerre), attente à
@@ -222,6 +224,8 @@ local BUBBLE_ABOVE_TOP = 3.2 -- studs entre le haut du modèle de l'Art et sa bu
 -- Lot V1-G : inspecteur du Guide des Neiges (Config/Characters.Inspector) ; carnet du repli dans la main gauche
 -- (repère du pivot : face = -Z, gauche = -X), à hauteur de taille.
 local INSPECTOR = Characters.Inspector
+-- DEC-115 (2026-12-10) : clé de pool de l'inspecteur en vrai personnage Roblox (gabarit nommé « Inspector »).
+local INSPECTOR_R15 = "R15Named:Inspector"
 local NOTEBOOK_SIZE = Vector3.new(0.7, 0.9, 0.2)
 local NOTEBOOK_AT = CFrame.new(-0.95, 2.5, -0.55)
 
@@ -527,8 +531,8 @@ end
 
 -- Corps de l'Art libre pour ce modèle (pool ; créé au besoin, au plus un par figurant).
 -- DEC-115 : corps R15 (gabarit `appearance` du serveur, copie locale). nil : gabarit absent (repli sur les blocs).
-local function newR15Body(key: string, appearance: number): Body?
-	local rig = R15Rig.New(appearance)
+local function newR15Body(key: string, appearance: number, named: R15Rig.Rig?): Body?
+	local rig = named or R15Rig.New(appearance)
 	if rig == nil then
 		return nil
 	end
@@ -559,6 +563,27 @@ local function newR15Body(key: string, appearance: number): Body?
 	}
 end
 
+-- Règle du créateur (DEC-115, rappelée le 2026-12-10) : l'inspecteur du Guide est un vrai personnage Roblox (gabarit
+-- nommé « Inspector » : manteau bleu nuit), son carnet rouge soudé dans la main gauche. nil : gabarit pas prêt.
+local function newInspectorBody(): Body?
+	local rig = R15Rig.NewNamed("Inspector")
+	if rig == nil then
+		return nil
+	end
+	local body = newR15Body(INSPECTOR_R15, 1, rig)
+	local hand = rig.avatar:FindFirstChild("LeftHand", true)
+	if body and hand and hand:IsA("BasePart") then
+		local notebook = newPart("Notebook", NOTEBOOK_SIZE * 0.8, INSPECTOR.notebook, rig.holder)
+		notebook.CFrame = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - NOTEBOOK_SIZE.Y * 0.3, -0.15)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hand
+		weld.Part1 = notebook
+		weld.Parent = notebook
+		table.insert(rig.accessories, notebook) -- caché au loin avec les accessoires (R15Rig.SetDetail)
+	end
+	return body
+end
+
 local function takeArtBody(path: string): Body?
 	local pool = artPools[path]
 	if pool == nil then
@@ -573,7 +598,10 @@ local function takeArtBody(path: string): Body?
 		return nil
 	end
 	local appearance = R15Rules.ParseKey(path)
-	local made = if appearance then newR15Body(path, appearance) else newArtBody(path)
+	local made = if path == INSPECTOR_R15
+		then newInspectorBody()
+		elseif appearance then newR15Body(path, appearance)
+		else newArtBody(path)
 	if made == nil then
 		artBroken[path] = true
 		warn(`[Visitor] Modèle de visiteur illisible ({path}) : figurants en blocs`)
@@ -1284,14 +1312,20 @@ local function update(dt: number)
 		-- Lot V1-G : l'inspecteur prend le modèle de l'Art s'il est importé ; sinon (repli) son corps habituel, recoloré,
 		-- avec un carnet rouge.
 		local isInspector = visitor.id == inspector
-		local key = if r15Count > 0
-			then R15Rules.Key(R15Rules.AppearanceOf(visitor.id, r15Count))
+		-- DEC-115 (2026-12-10) : inspecteur en vrai personnage Roblox dès que son gabarit nommé est prêt.
+		local key = if isInspector
+				and r15Count > 0
+				and R15Rig.HasNamed("Inspector")
+			then INSPECTOR_R15
+			elseif r15Count > 0 then R15Rules.Key(R15Rules.AppearanceOf(visitor.id, r15Count))
 			elseif isInspector and geo.inspectorModel then INSPECTOR.model
 			else CharacterLooks.VisitorModel(visitor.id, visitor.needsRental, geo.visitorModels) or BLOCKS
 		setBody(figure, key)
 		local body = figure.body
 		if body.key == INSPECTOR.model then
 			paintInspectorModel(body)
+		elseif body.key == INSPECTOR_R15 then
+			setInspectorLook(body, false) -- couleurs et carnet déjà sur le personnage
 		else
 			setInspectorLook(body, isInspector)
 			if body ~= figure.block and not body.inspector then
