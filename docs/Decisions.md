@@ -1242,3 +1242,11 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Citation : « on peut garder les 10 idées, on les implantera bien plus tard. […] il faudra des récompenses […] significatives. Comme à chaque fois avoir de l'XP et un coffre. »
 - Liste gardée (à faire plus tard, pas avant le lancement sans nouvel accord) : télésiège tombé, cabane de caisse effondrée, piquets de slalom cassés, dameuse rouillée à moitié enterrée, tonneaux et caisses de la buvette, canon à neige couché, barrière de file d'attente renversée, skis en bois plantés en croix, affiche « Fermé pour la saison », banc cassé avec le thermos de Steve. Chacun se dégage avec E (comme la clôture), répartis sur toute la carte.
 - Récompense de chaque vestige : **XP + un coffre**, montrée clairement pour que le joueur comprenne que dégager rapporte (valeurs à fixer par l'économie ; coffres dépendants du flag Chests).
+
+## DEC-128 — Village agrandi : plan validé (créateur, 2026-12-10 14:46 heure de Mathis)
+Plan vu de dessus `docs/reports/plan-village-agrandi-2026-12-10.png` et note `.md` (Grand-Rue pavée, Grande Place, Place Basse, allées, 32 chalets en lotissements 7 à 10, 3 hôtels, 5 quartiers de 8 maisons aux paliers 6 à 10 ; 48 → 120 maisons). Citation : « C'est exactement ce que je voyais. Il faut vraiment utiliser toute la place qu'on a à notre disposition. »
+1. **Pavés tout de suite** : Grand-Rue et places pavées dès le début (pas de plaque d'achat) ; les allées se pavent avec leur lotissement.
+2. **Les 3 hôtels ont 3 niveaux chacun**, comme l'hôtel de la station.
+3. **Les bords de la vallée restent en forêt.**
+4. **Même type de plan à faire pour le haut**, autour de l'emplacement du grand chalet, pour le compléter.
+Suite : économie (prix et effets des lotissements 7-10 et des hôtels), Lead (relief-4 du bas de la vallée, Config du village, régénération des 10 plans de station), Art (muret, passage à niveau, habillage des hôtels). Régénérer la carte : accordé par cette validation du plan.
