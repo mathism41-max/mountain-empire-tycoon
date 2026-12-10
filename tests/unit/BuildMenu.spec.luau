@@ -138,7 +138,7 @@ return function(test: TestKit.TestFn)
 			local rows = Rules.ObjectRows(slot, objects, 300, "Wood")
 			Equal(rows[#rows].state, "TooExpensive", "base à 4 € avec 3 € : trop cher")
 			Equal(rows[#rows - 1].state, "Available")
-			True(string.find(rows[#rows].detail, "4,00", 1, true) ~= nil, "base avec son prix")
+			True(string.find(rows[#rows].detail, "400 €", 1, true) ~= nil, "base avec son prix (DEC-126 : 400 €)")
 			local cards, selected = Rules.ObjectCards(rows)
 			Equal(selected, 1, "le plus rare est choisi")
 			Equal(cards[1].rarity, "Divine")
@@ -187,7 +187,10 @@ return function(test: TestKit.TestFn)
 			if Rules == nil then
 				return
 			end
-			True(string.find(Rules.AutoLabel({ cost = 4600, slots = 12 }), "46", 1, true) ~= nil, "« · 46 € »")
+			True(
+				string.find(Rules.AutoLabel({ cost = 4600, slots = 12 }), "4 600 €", 1, true) ~= nil,
+				"« · 4 600 € » (DEC-126)"
+			)
 			Equal(Rules.AutoLabel({ cost = 0, slots = 3 }), "Décorer pour moi · gratuit")
 			Equal(Rules.AutoLabel({ cost = 0, slots = 0 }), "Tout est déjà décoré")
 			Equal(Rules.AutoResult({ placed = 23 }), "23 objets posés")
