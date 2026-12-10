@@ -345,7 +345,7 @@ end
 -- Cibles d'apparence (PALIERS_VISUELS §3.1), prix de la version 2 en centimes. Liste hors de la table principale :
 -- tools/validation/economy_progression_check.py ne lit pas les appels de fonction.
 local LOOK_TARGETS: { Refonte.LookTargetSpec } = {
-	look("Counter", "Fixture", 1000, nil, 25000), -- guichet d'Émile : 10 € (ACCUEIL_10_MIN §12), version 3 : 250 €
+	look("Counter", "Fixture", 2000, nil, 25000), -- guichet de Steve : 20 € (ACCUEIL_10_MIN §13 v1.3 ; 10 € en v1.2), version 3 : 250 €
 	look("WelcomeSign", "Fixture", 2000), -- panneau d'accueil : 20 €
 	look("TBar", "Object", 6000, { "TBar" }), -- téléski d'Émile : 60 €
 	look("Cafe", "Object", 5000, { "Cafe" }), -- vieille buvette : 50 €
@@ -1053,9 +1053,9 @@ local EconomyProgression: ProgressionConfig = {
 					},
 					effect = "Arrivals",
 					perStep = {
-						0.33,
-						0.33,
-						0.33,
+						0.45, -- ACCUEIL_10_MIN v1.3 : +33 % -> +45 % (un client toutes les 13 s après Welcome3)
+						0.45, -- ACCUEIL_10_MIN v1.3 : +33 % -> +45 % (un client toutes les 13 s après Welcome3)
+						0.45, -- ACCUEIL_10_MIN v1.3 : +33 % -> +45 % (un client toutes les 13 s après Welcome3)
 						0.2592,
 						0.15,
 						0.015,
@@ -1102,7 +1102,7 @@ local EconomyProgression: ProgressionConfig = {
 					},
 					effect = "Arrivals",
 					perStep = {
-						0.2592,
+						0.1062, -- ACCUEIL_10_MIN v1.3 : Welcome4 +25,92 % -> +10,62 % (même station dès Welcome5)
 						0.2592,
 						0.2592,
 						0.2592,
@@ -1151,7 +1151,7 @@ local EconomyProgression: ProgressionConfig = {
 					},
 					effect = "Arrivals",
 					perStep = {
-						0.2592,
+						0.1062, -- ACCUEIL_10_MIN v1.3 : Welcome5 +25,92 % -> +10,62 %
 						0.2592,
 						0.15,
 						0.15,
