@@ -122,8 +122,8 @@ local World: WorldConfig = table.freeze({
 	TrackMinSegment = metersToStuds(8),
 	SlopeMinSegmentDrop = 0.5,
 	LiftMinRise = metersToStuds(4),
-	-- Décision du créateur (2026-12-10) : portique de départ des pistes retiré pour l'instant (le panneau de difficulté
-	-- et sa bâche restent). Code gardé : le portique payant de DEC-078 (pistes rouges et noires) le rallumera. Aucun
+	-- Décision du créateur (2026-12-10) : portique de départ des pistes RETIRÉ (le panneau de difficulté et sa bâche
+	-- restent) ; le portique payant de DEC-078 est abandonné. Ne pas rallumer : le code sera supprimé à froid. Aucun
 	-- paiement, file, course (portes Config/Races en coordonnées) ni caméra n'en dépend.
 	SlopeStartGate = false,
 	DefaultBoundsMin = template.boundsMin,
