@@ -1,0 +1,683 @@
+{
+ "units": "mètres du repère de la vallée (2,5 studs par mètre), tailles en studs, cran 0/6/12/18 ; hauteurs en mètres au-dessus de l'Origin de la vallée",
+ "status": "proposition du 2026-12-10, à valider par le créateur ; rien dans src/",
+ "plateau": {
+  "rect": [
+   -84.0,
+   498.0,
+   84.0,
+   538.0
+  ],
+  "height": 97.6
+ },
+ "new_flat": [
+  {
+   "name": "Aile du sentier (côté A)",
+   "rect": [
+    -98.0,
+    498.0,
+    -84.0,
+    538.0
+   ],
+   "height": 97.6
+  },
+  {
+   "name": "Aile des étoiles (côté B)",
+   "rect": [
+    84.0,
+    498.0,
+    98.0,
+    538.0
+   ],
+   "height": 97.6
+  },
+  {
+   "name": "Balcon côté B",
+   "rect": [
+    8.0,
+    490.0,
+    98.0,
+    498.0
+   ],
+   "height": 97.6
+  }
+ ],
+ "buildings": [
+  {
+   "id": "MZ_A1",
+   "name": "Mazot A1",
+   "kind": "mazot",
+   "x": -40.0,
+   "z": 507.0,
+   "rot": 18,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "MZ_A2",
+   "name": "Mazot A2",
+   "kind": "mazot",
+   "x": -40.0,
+   "z": 519.0,
+   "rot": 18,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "MZ_A3",
+   "name": "Mazot A3",
+   "kind": "mazot",
+   "x": -40.0,
+   "z": 531.0,
+   "rot": 18,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "MZ_B1",
+   "name": "Mazot B1",
+   "kind": "mazot",
+   "x": 40.0,
+   "z": 507.0,
+   "rot": 6,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "MZ_B2",
+   "name": "Mazot B2",
+   "kind": "mazot",
+   "x": 40.0,
+   "z": 519.0,
+   "rot": 6,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "MZ_B3",
+   "name": "Mazot B3",
+   "kind": "mazot",
+   "x": 40.0,
+   "z": 531.0,
+   "rot": 6,
+   "size": [
+    20.0,
+    20.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "OBS",
+   "name": "Observatoire des étoiles",
+   "kind": "obs",
+   "x": 88.0,
+   "z": 527.0,
+   "rot": 0,
+   "size": [
+    40.0,
+    40.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "IG1",
+   "name": "Igloo 1",
+   "kind": "igloo",
+   "x": -94.0,
+   "z": 529.0,
+   "rot": 0,
+   "size": [
+    12.0,
+    12.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "IG2",
+   "name": "Igloo 2",
+   "kind": "igloo",
+   "x": -80.0,
+   "z": 529.0,
+   "rot": 0,
+   "size": [
+    12.0,
+    12.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "IG3",
+   "name": "Igloo 3",
+   "kind": "igloo",
+   "x": -87.0,
+   "z": 519.0,
+   "rot": 0,
+   "size": [
+    12.0,
+    12.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "METEO",
+   "name": "Station météo",
+   "kind": "meteo",
+   "x": 94.0,
+   "z": 508.0,
+   "rot": 0,
+   "size": [
+    15.0,
+    15.0
+   ],
+   "stilts": false
+  },
+  {
+   "id": "BEL",
+   "name": "Belvédère VIP",
+   "kind": "vip",
+   "x": 25.0,
+   "z": 490.0,
+   "rot": 0,
+   "size": [
+    55.0,
+    30.0
+   ],
+   "stilts": true
+  },
+  {
+   "id": "ENV",
+   "name": "Aire d'envol du parapente",
+   "kind": "glide",
+   "x": -89.0,
+   "z": 493.0,
+   "rot": 0,
+   "size": [
+    40.0,
+    25.0
+   ],
+   "stilts": true
+  }
+ ],
+ "plates": [
+  {
+   "group": "Mazots A",
+   "name": "3 mazots côté A",
+   "pos": [
+    -34.0,
+    519.0
+   ]
+  },
+  {
+   "group": "Mazots B",
+   "name": "3 mazots côté B",
+   "pos": [
+    34.0,
+    519.0
+   ]
+  },
+  {
+   "group": "OBS",
+   "name": "Observatoire des étoiles",
+   "pos": [
+    88.0,
+    520.6
+   ]
+  },
+  {
+   "group": "Igloos",
+   "name": "Camp des igloos",
+   "pos": [
+    -87.0,
+    509.0
+   ]
+  }
+ ],
+ "ice_garden": {
+  "rule": "sur l'emplacement non choisi (Summit_A ou Summit_B)",
+  "plates": {
+   "Summit_A": [
+    -60.0,
+    512.0
+   ],
+   "Summit_B": [
+    60.0,
+    512.0
+   ]
+  }
+ },
+ "alleys": [
+  {
+   "name": "Promenade des Crêtes",
+   "rect": [
+    -98.0,
+    499.0,
+    98.0,
+    502.5
+   ]
+  },
+  {
+   "name": "Ruelle des mazots A",
+   "rect": [
+    -35.2,
+    502.5,
+    -32.8,
+    535.0
+   ]
+  },
+  {
+   "name": "Ruelle des mazots B",
+   "rect": [
+    32.8,
+    502.5,
+    35.2,
+    535.0
+   ]
+  },
+  {
+   "name": "Allée de l'observatoire",
+   "rect": [
+    86.8,
+    502.5,
+    89.2,
+    518.4
+   ]
+  },
+  {
+   "name": "Allée des igloos",
+   "rect": [
+    -88.2,
+    502.5,
+    -85.8,
+    516.0
+   ]
+  },
+  {
+   "name": "Accès au belvédère",
+   "rect": [
+    23.8,
+    496.0,
+    26.2,
+    499.0
+   ]
+  },
+  {
+   "name": "Accès à l'aire d'envol",
+   "rect": [
+    -90.2,
+    498.0,
+    -87.8,
+    499.0
+   ]
+  }
+ ],
+ "small_decor": [
+  {
+   "id": "BR1",
+   "kind": "brasero",
+   "x": -87.0,
+   "z": 527.0
+  },
+  {
+   "id": "BR2",
+   "kind": "brasero",
+   "x": -28.0,
+   "z": 530.0
+  },
+  {
+   "id": "BR3",
+   "kind": "brasero",
+   "x": 28.0,
+   "z": 530.0
+  },
+  {
+   "id": "BN1",
+   "kind": "banc",
+   "x": -94.0,
+   "z": 521.0
+  },
+  {
+   "id": "BN2",
+   "kind": "banc",
+   "x": 80.0,
+   "z": 506.0
+  },
+  {
+   "id": "BN3",
+   "kind": "banc",
+   "x": -80.0,
+   "z": 506.0
+  },
+  {
+   "id": "FT1",
+   "kind": "sapin",
+   "x": -95.5,
+   "z": 510.5
+  },
+  {
+   "id": "FT2",
+   "kind": "sapin",
+   "x": -96.0,
+   "z": 536.0
+  },
+  {
+   "id": "FT3",
+   "kind": "sapin",
+   "x": 96.0,
+   "z": 516.0
+  },
+  {
+   "id": "FT4",
+   "kind": "sapin",
+   "x": 76.5,
+   "z": 535.5
+  },
+  {
+   "id": "RK1",
+   "kind": "rocher",
+   "x": -96.5,
+   "z": 504.5
+  },
+  {
+   "id": "RK2",
+   "kind": "rocher",
+   "x": 96.0,
+   "z": 493.5
+  },
+  {
+   "id": "RK3",
+   "kind": "rocher",
+   "x": -78.0,
+   "z": 536.0
+  },
+  {
+   "id": "RK4",
+   "kind": "rocher",
+   "x": 76.5,
+   "z": 529.0
+  },
+  {
+   "id": "RK5",
+   "kind": "rocher",
+   "x": 96.5,
+   "z": 537.0
+  },
+  {
+   "id": "FL1",
+   "kind": "fanions",
+   "x": 0.0,
+   "z": 536.5
+  }
+ ],
+ "lamps": [
+  [
+   -94.0,
+   503.7
+  ],
+  [
+   -70.0,
+   503.7
+  ],
+  [
+   -46.0,
+   503.7
+  ],
+  [
+   -22.0,
+   503.7
+  ],
+  [
+   14.0,
+   497.8
+  ],
+  [
+   26.0,
+   503.7
+  ],
+  [
+   38.0,
+   497.8
+  ],
+  [
+   50.0,
+   503.7
+  ],
+  [
+   74.0,
+   503.7
+  ],
+  [
+   86.0,
+   497.8
+  ],
+  [
+   -31.6,
+   531.0
+  ],
+  [
+   -31.6,
+   507.0
+  ],
+  [
+   31.6,
+   519.0
+  ],
+  [
+   90.4,
+   514.4
+  ],
+  [
+   -84.6,
+   512.0
+  ]
+ ],
+ "fences": [
+  [
+   [
+    -81.0,
+    498.0
+   ],
+   [
+    -17.0,
+    498.0
+   ]
+  ],
+  [
+   [
+    -3.0,
+    498.0
+   ],
+   [
+    8.0,
+    498.0
+   ]
+  ],
+  [
+   [
+    8.0,
+    498.0
+   ],
+   [
+    8.0,
+    490.0
+   ]
+  ],
+  [
+   [
+    8.0,
+    490.0
+   ],
+   [
+    14.0,
+    490.0
+   ]
+  ],
+  [
+   [
+    36.0,
+    490.0
+   ],
+   [
+    60.0,
+    490.0
+   ]
+  ],
+  [
+   [
+    80.0,
+    490.0
+   ],
+   [
+    98.0,
+    490.0
+   ]
+  ]
+ ],
+ "walls": [
+  [
+   [
+    -98.0,
+    498.0
+   ],
+   [
+    -98.0,
+    538.0
+   ]
+  ],
+  [
+   [
+    -98.0,
+    538.0
+   ],
+   [
+    -84.0,
+    538.0
+   ]
+  ],
+  [
+   [
+    98.0,
+    490.0
+   ],
+   [
+    98.0,
+    538.0
+   ]
+  ],
+  [
+   [
+    84.0,
+    538.0
+   ],
+   [
+    98.0,
+    538.0
+   ]
+  ]
+ ],
+ "reserves": {
+  "story_wall": {
+   "name": "Paroi du cirque : réservée à l'histoire (ch. 8 à 10)",
+   "rect": [
+    -25.0,
+    540.0,
+    25.0,
+    562.0
+   ]
+  },
+  "luge": {
+   "name": "Départ de la luge privée (plus tard, GRAND_CHALET §5.2)",
+   "rect": [
+    60.0,
+    488.0,
+    80.0,
+    498.0
+   ]
+  }
+ },
+ "relief": {
+  "cut_m3": 420363.1024908364,
+  "fill_m3": 23163.483764821074,
+  "cut_max": 38.24246518853204,
+  "fill_max": 9.056811921107439,
+  "changed_m2": 37622.0,
+  "crest_before": 304.8884871845332,
+  "crest_after": 304.8884871845332,
+  "side_drop": 0.0,
+  "keep": {
+   "pistes, remontées et haut du gabarit (z <= 440 m)": 0.0,
+   "rampe et sentier": 0.0,
+   "les deux emplacements du grand chalet": 0.0,
+   "pierre d'Émile (pierre 4)": 0.0,
+   "pierre 5 (crête du cirque)": 0.0,
+   "pierre 6 (rocher fendu)": 0.0
+  },
+  "rejected": {
+   "cut_m3": 2499978.1491325493,
+   "cut_max": 111.41787814455486,
+   "crest_after": 273.0845711966746,
+   "crest_before": 304.6465328193305,
+   "stone6": 55.274272848629806,
+   "stone5": 2.707652089024023
+  }
+ },
+ "figures": {
+  "plateau_m2": 6720.0,
+  "flat_m2": 8560.0,
+  "flat_gain": 0.27380952380952384,
+  "buildings": 13,
+  "mazots": 6,
+  "igloos": 3,
+  "plates": 4,
+  "lamps": 15,
+  "fence_m": 131.0,
+  "wall_m": 116.0,
+  "fence_modules_32": 11,
+  "wall_modules_32": 10,
+  "alleys_m2": 922.1600000000005
+ },
+ "checks": [
+  {
+   "name": "C1 aucun ajout sur l'existant du sommet (>= 1 m)",
+   "ok": true
+  },
+  {
+   "name": "C2 aucun bâtiment sur une allée, la rampe ou le parvis d'un emplacement",
+   "ok": true
+  },
+  {
+   "name": "C3 écart >= 2 m entre bâtiments ajoutés (petit décor : 0,5 m, hors allées)",
+   "ok": true
+  },
+  {
+   "name": "C4 tout sur le replat actuel ou agrandi (pilotis : accroché au bord, <= 10 m au-delà)",
+   "ok": true
+  },
+  {
+   "name": "C5 nouvelles plaques à >= 18 m (45 studs) de toute plaque (min 25.3 m = 63 studs)",
+   "ok": true
+  },
+  {
+   "name": "C6 rien sur une zone interdite (histoire, arrivée, luge réservée, pistes)",
+   "ok": true
+  },
+  {
+   "name": "C7 relief : pistes, rampe, emplacements, pierres 4 à 6 et crêtes inchangés",
+   "ok": true
+  }
+ ]
+}
