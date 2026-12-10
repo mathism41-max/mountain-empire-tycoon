@@ -196,11 +196,23 @@ function PadRules.VisibleAttribute(visible: Visible): string
 	return `{if work then work.id else ""},{if small then small.id else ""}`
 end
 
--- Boutons achetés parmi ceux de la Config (un identifiant retiré de la Config n'est pas compté).
+-- Boutons achetés parmi ceux de la Config (un identifiant retiré de la Config n'est pas compté ; une plaque coupée,
+-- DisabledPads, non plus : QA S1 du 2026-12-10, planche « x / 33 »).
 function PadRules.BoughtCount(onboarding: OnboardingData, config: ProgressionConfig?): number
 	local count = 0
 	for _, spec in (config or DEFAULT).Pads do
-		if onboarding.pads[spec.id] ~= nil then
+		if onboarding.pads[spec.id] ~= nil and not PadRules.IsDisabled(spec, config) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Nombre de boutons du Réveil (attribut PadsTotal) : ceux de la Config, sans les plaques coupées (DisabledPads).
+function PadRules.Total(config: ProgressionConfig?): number
+	local count = 0
+	for _, spec in (config or DEFAULT).Pads do
+		if not PadRules.IsDisabled(spec, config) then
 			count += 1
 		end
 	end

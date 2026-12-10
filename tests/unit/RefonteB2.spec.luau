@@ -319,6 +319,13 @@ return function(test: TestKit.TestFn)
 				bought += 1
 			end
 			Equal(bought, #CONFIG.Pads - off, "tous les chantiers achetables")
+			-- QA S1 (2026-12-10) : planche « x / 33 » : total et compte sans les plaques coupées.
+			Equal(PadRules.Total(), 33, "33 boutons du Réveil")
+			Equal(PadRules.Total(FULL), #CONFIG.Pads, "Config complète : tous les boutons")
+			Equal(PadRules.BoughtCount(state), 33, "tous les chantiers comptés")
+			local withOld = table.clone(state.pads)
+			withOld.DecorBench = 1 -- profil ancien : petit plus acheté avant la coupure
+			Equal(PadRules.BoughtCount(onboarding(withOld)), 33, "une plaque coupée n'est pas comptée")
 			True(state.pads.Notebook ~= nil, "le carnet (fin du Réveil) est atteint")
 			True(state.pads.TBar6 ~= nil, "la grande réparation (gare, TBar6) est atteinte")
 		end
