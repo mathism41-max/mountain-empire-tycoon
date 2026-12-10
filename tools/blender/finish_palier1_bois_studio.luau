@@ -4,6 +4,7 @@
 -- paliers manquants de la V1 (tapis roulant, canon a neige, location)
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
 --   FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }
+--   FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
@@ -83,6 +84,25 @@ local SPECS: { [string]: Spec } = {
 		transp = {  },
 		attrs = {
 			Stage = 1,
+		},
+	},
+	MET_Equip_SnowCannon_A_Look1 = {
+		colliders = {
+			{ name = "Tower", cf = CFrame.new(0, 2.45, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.600, 4.900, 4.600) },
+			{ name = "Head", cf = CFrame.new(0, 7.15, -0.65, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.200, 4.500, 5.900) },
+		},
+		markers = {
+			HeadPivot = CFrame.lookAt(Vector3.new(0, 4.9, 0), Vector3.new(0, 4.9, -1)),
+			Nozzle = CFrame.lookAt(Vector3.new(0, 8.3094, -4.0671), Vector3.new(0, 8.5682, -5.033)),
+			FanAxis = CFrame.lookAt(Vector3.new(0, 8.0118, -2.9563), Vector3.new(0, 8.2706, -3.9222)),
+			Beacon = CFrame.new(0, 8.6091, 1.1896),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
 		},
 	},
 }

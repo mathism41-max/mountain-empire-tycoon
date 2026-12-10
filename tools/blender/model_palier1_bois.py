@@ -38,8 +38,9 @@ import kit_sheet as S
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
-DO_RENDER = "--no-render" not in argv
-RENDER_ONLY = set()
+# --no-render : aucune planche refaite, mais la fiche garde la liste des planches existantes
+DO_RENDER = True
+RENDER_ONLY = {"__aucune__"} if "--no-render" in argv else set()
 for _a in argv:
     if _a.startswith("--render="):
         RENDER_ONLY = {x for x in _a.split("=", 1)[1].split(",") if x}
@@ -258,6 +259,108 @@ def b_carpet_look1(a):
                             "arceaux du palier 2), seuls le portique (`PortalL`, `PortalR`, `PortalTop`) en a."])
 
 
+# =========================================================================================================== canon palier 1
+def oct_prism(a, key, start, d, r, L, twist=R(22.5)):
+    """Prisme octogonal d'axe d (unitaire) a partir de start, longueur L, rayon aux sommets r (plat en haut)."""
+    d = Vector(d).normalized()
+    th = math.atan2(-d.y, d.z)                       # rotation autour de X qui amene +Z sur d (d.x = 0)
+    rot = (Matrix.Rotation(th, 3, "X") @ Matrix.Rotation(twist, 3, "Z")).to_euler("XYZ")
+    a.cyl(key, r, L, tuple(start), rot=tuple(rot), seg=8, smooth=False)
+
+
+def oct_ring(a, key, start, d, r_out, r_in, L, twist=R(22.5)):
+    """Anneau octogonal (buse) d'axe d, de start a start + d*L."""
+    d = Vector(d).normalized()
+    M = Matrix.Rotation(math.atan2(-d.y, d.z), 3, "X")
+    verts = []
+    for t in (0.0, L):
+        for rr in (r_out, r_in):
+            for i in range(8):
+                ang = twist + 2 * math.pi * i / 8
+                verts.append(tuple(Vector(start) + M @ Vector((rr * math.cos(ang), rr * math.sin(ang), t))))
+    lo_o, lo_i, hi_o, hi_i = 0, 8, 16, 24
+    faces = []
+    for i in range(8):
+        j = (i + 1) % 8
+        faces += [(lo_o + i, lo_o + j, hi_o + j, hi_o + i), (lo_i + j, lo_i + i, hi_i + i, hi_i + j),
+                  (hi_o + i, hi_o + j, hi_i + j, hi_i + i), (lo_o + j, lo_o + i, lo_i + i, lo_i + j)]
+    a.faces(key, verts, faces)
+
+
+def b_cannon_look1(a):
+    """Canon a neige palier 1 (planche 111, formes du palier 1, couleurs bois DEC-077) : socle de pierre, tour de blocs a
+    piliers d'angle, chapeau, plateau tournant, fourche, fut octogonal a deux bandes, buse grise, helice, gyrophare chaud."""
+    D = 4.9                                                             # dessus du chapeau = plateau tournant
+    a.bx(ST, (-2.8, -2.8, 0), (2.8, 2.8, 0.7))                          # socle
+    a.bx("Snow", (-2.7, -2.7, 0.7), (2.7, 2.7, 0.82), bevel=0.05, smooth=True)
+    a.bx(D_, (-1.6, -1.6, 0.7), (1.6, 1.6, 4.3))                        # tour
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            a.bx(L_, (sx * 1.6 - 0.4, sy * 1.6 - 0.4, 0.7), (sx * 1.6 + 0.4, sy * 1.6 + 0.4, 4.3))   # piliers d'angle
+    a.bx("BlockSand", (-2.3, -2.3, 4.3), (2.3, 2.3, D))                  # chapeau
+    for sx, sy, w, dd in ((0, 1, 4.4, 0.85), (0, -1, 4.4, 0.85), (1, 0, 0.85, 2.7), (-1, 0, 0.85, 2.7)):
+        cx, cy = sx * 1.78, sy * 1.78
+        a.bx("Snow", (cx - w / 2, cy - dd / 2, D), (cx + w / 2, cy + dd / 2, D + 0.14), bevel=0.05, smooth=True)
+    # arrivee d'eau et d'air : tuyau de bloc sombre vers l'arriere, boitier de vannes sur le flanc +X
+    a.beam(IR, (0.8, -2.0, 1.3), (0.8, -2.6, 0.55), 0.5, 0.5)
+    a.beam(IR, (0.8, -2.6, 0.55), (1.7, -3.55, 0.3), 0.45, 0.45)
+    a.bx(IR, (1.95, -0.6, 1.0), (2.45, 0.6, 2.4))
+    a.bx(IR, (2.0, -0.45, 2.4), (2.4, 0.45, 2.55))
+    # tete orientable (groupe Head) : tourne autour de l'axe vertical de HeadPivot
+    p = R(15)
+    d = Vector((0, math.cos(p), math.sin(p)))
+    up = Vector((0, -math.sin(p), math.cos(p)))
+    A = Vector((0, 0.3, 7.3))                                           # axe du fut (tourillons)
+    a.group = "Head"
+    a.bx(D_, (-1.3, -1.3, D), (1.3, 1.3, D + 0.5))                       # plateau tournant
+    a.bx(D_, (-2.05, -0.8, D + 0.5), (2.05, 0.8, D + 1.1))               # traverse de la fourche
+    for sx in (-1, 1):
+        a.bx(D_, (sx * 1.8 - 0.25, -0.6, D + 1.1), (sx * 1.8 + 0.25, 0.6, A.z + 0.5))   # bras
+        a.bx(ST, (sx * 1.8 - 0.32, -0.32, A.z - 0.32), (sx * 1.8 + 0.32, 0.32, A.z + 0.32))   # tourillon
+    L0, L1 = -1.8, 2.6
+    oct_prism(a, L_, A + d * L0, d, 1.35, L1 - L0)                       # fut
+    for t in (-0.9, 1.4):
+        oct_prism(a, D_, A + d * t, d, 1.47, 0.4)                        # bandes
+    oct_prism(a, D_, A + d * (L0 - 0.3), d, 1.0, 0.3)                    # culasse
+    oct_ring(a, ST, A + d * L1, d, 1.58, 1.05, 0.5)                      # buse
+    oct_prism(a, D_, A + d * (L1 - 0.02), d, 1.08, 0.06)                 # fond sombre de la buse
+    bpos = A + d * (L0 + 0.7) + up * 1.25
+    a.bx(ST, tuple(bpos - Vector((0.3, 0.3, 0.0))), tuple(bpos + Vector((0.3, 0.3, 0.2))), rot=(-p, 0, 0))
+    a.box("Light", (0.42, 0.42, 0.42), tuple(bpos + up * 0.4), rot=(-p, 0, 0))   # gyrophare (seule touche chaude)
+    a.group = "Fan"
+    hub = A + d * (L1 + 0.15)
+    oct_prism(a, ST, hub, d, 0.32, 0.18)
+    for k in range(4):
+        ang = R(90 * k + 45)
+        side = Vector((math.cos(ang), 0, 0)) + up * math.sin(ang)
+        c = hub + d * 0.09 + side * 0.55
+        rotm = Matrix((side.normalized(), d, side.normalized().cross(d))).transposed()
+        a.box(ST, (0.9, 0.08, 0.32), tuple(c), rot=tuple(rotm.to_euler("XYZ")))
+    a.group = None
+    S.center_box(a)
+    cols = V.Cols()
+    cols.add("Tower", (-2.3, -2.3, 0), (2.3, 2.3, D))
+    cols.add("Head", (-2.1, -2.3, D), (2.1, 3.6, 9.4))
+    markers = {
+        "HeadPivot": ((0, 0, D), (0, 1, 0)),
+        "Nozzle": (tuple(A + d * (L1 + 0.5 + 0.8)), tuple(d)),
+        "FanAxis": (tuple(hub), tuple(d)),
+        "Beacon": (tuple(bpos + up * 0.4), None),
+    }
+    return dict(cols=cols, markers=markers,
+                groups_doc=["Même contrat que `MET_Tree_SnowCannon` (version 2, `Config/SkillVisuals`) : tête orientable "
+                            "= groupe `Head` (`_Head_*`), à tourner autour de l'axe vertical de `HeadPivot` (centre du "
+                            "plateau tournant) ; hélice = groupe `Fan` (`_Fan_BlockStone`), à faire tourner autour de "
+                            "`FanAxis` (LookVector) et avec la tête ; `Nozzle` : sortie du nuage de neige (ParticleEmitter "
+                            "vers l'avant, 15° vers le haut). Le nuage « en cubes » de la planche est un effet du jeu "
+                            "(particules carrées), pas un maillage.",
+                            "Palier 1 (DEC-077) : socle de pierre, tour brun foncé à piliers d'angle clairs, chapeau sable, "
+                            "fût octogonal brun clair à bandes sombres, buse grise ; **aucun jaune, bleu ni rouge** (la "
+                            "planche 111 ne sert que pour les formes). Une seule touche chaude : le gyrophare "
+                            "`_Head_Light` (repère `Beacon`, clignotement possible côté jeu ; respecter « réduire les "
+                            "mouvements »)."])
+
+
 # =========================================================================================================== planches
 def butte(coll):
     """Butte de rendu (profil de MET_School_Ground_A sous le tapis), studs -> metres, rendu seulement."""
@@ -338,6 +441,12 @@ SPECS = [
                 ("haut du tapis (3/4 arrière)", (-6, -67, 0), (6, -30, 14), (0.9, -1.25, 0.6), 1.3,
                  (-5.0, ly(BELT_Y1 - 2.0), HTOP + LIFT)),
                 ("face (−Z Roblox)", (-6, 50, 0), (6, 67, 12), (0.0, 1.0, 0.18), 1.2, (-5.5, ly(BELT_Y0 + 7.8), LIFT))]),
+    dict(name="MET_Equip_SnowCannon_A_Look1", folder="Equipment", builder=b_cannon_look1, budget=1200,
+         file="snow_cannon_look1", short="Canon à neige, palier 1",
+         views=[("3/4 avant", (-4, -4, 0), (6.5, 4, 9.5), (0.9, 1.2, 0.55), 1.1, (5.2, 0.0, 0.0)),
+                ("3/4 arrière", (-4, -4, 0), (6.5, 4, 9.5), (-1.0, -1.1, 0.5), 1.1, (5.2, 0.0, 0.0)),
+                ("profil (+X)", (-4, -4, 0), (6.5, 4, 9.5), (1.0, 0.0, 0.12), 1.05, (0.0, -6.0, 0.0)),
+                ("face (−Z Roblox)", (-4, -4, 0), (6.5, 4, 9.5), (0.0, 1.0, 0.2), 1.1, (5.2, 0.0, 0.0))]),
 ]
 
 INTRO = [
@@ -364,6 +473,11 @@ BRANCH = [
     "(`carpetLooks = { [1] = \"School/MET_School_Carpet_A_Look1\", [2] = \"School/MET_School_Carpet_A\", [3] = "
     "\"School/MET_School_Carpet_A_Look3\" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit "
     "le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.",
+    "2. **Canon à neige** : versions par le nommage habituel (3 = `Equipment/MET_Equip_SnowCannon_A`, 2 = "
+    "`Tree/MET_Tree_SnowCannon`, 1 = `Equipment/MET_Equip_SnowCannon_A_Look1`). Même enveloppe (≈ 5,6 × 9,5 × 7,5 contre "
+    "7,26 × 9,41 × 7,49), mêmes repères `HeadPivot`, `Nozzle`, `FanAxis`, mêmes groupes `Head` et `Fan` : il peut "
+    "remplacer `Tree/MET_Tree_SnowCannon` dans `SkillVisuals` aux premiers rangs (taille de `SkillVisuals` à ajuster : "
+    "`Vector3.new(5.6, 9.51, 7.47)`), ou servir de canon posé au palier 1 si une cible `Look` « SnowCannon » est créée.",
 ]
 
 LIMITS = [

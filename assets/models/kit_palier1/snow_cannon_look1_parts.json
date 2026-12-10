@@ -1,0 +1,50 @@
+{
+ "name": "MET_Equip_SnowCannon_A_Look1",
+ "triangles": 736,
+ "parts": {
+  "MET_Equip_SnowCannon_A_Look1_Anchor": 8,
+  "MET_Equip_SnowCannon_A_Look1_BlockDark": 12,
+  "MET_Equip_SnowCannon_A_Look1_BlockIron": 48,
+  "MET_Equip_SnowCannon_A_Look1_BlockLight": 48,
+  "MET_Equip_SnowCannon_A_Look1_BlockSand": 12,
+  "MET_Equip_SnowCannon_A_Look1_BlockStone": 12,
+  "MET_Equip_SnowCannon_A_Look1_Fan_BlockStone": 76,
+  "MET_Equip_SnowCannon_A_Look1_Head_BlockDark": 160,
+  "MET_Equip_SnowCannon_A_Look1_Head_BlockLight": 28,
+  "MET_Equip_SnowCannon_A_Look1_Head_BlockStone": 100,
+  "MET_Equip_SnowCannon_A_Look1_Head_Light": 12,
+  "MET_Equip_SnowCannon_A_Look1_Snow": 220
+ },
+ "size_studio": [
+  5.6,
+  9.51,
+  7.47
+ ],
+ "markers": {
+  "HeadPivot": [
+   0.0,
+   4.9,
+   0.0
+  ],
+  "Nozzle": [
+   0.0,
+   8.309,
+   -4.067
+  ],
+  "FanAxis": [
+   0.0,
+   8.012,
+   -2.956
+  ],
+  "Beacon": [
+   0.0,
+   8.609,
+   1.19
+  ]
+ },
+ "colliders": [
+  "Tower",
+  "Head"
+ ],
+ "date": "2026-12-10"
+}

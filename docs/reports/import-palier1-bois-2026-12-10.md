@@ -14,7 +14,9 @@ Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC
 - Script : `tools/blender/model_palier1_bois.py` (régénérable, rien à la main) : `blender --background --factory-startup --python tools/blender/model_palier1_bois.py -- . [--no-render]`
 - Source : `assets/blender/kit_palier1/palier1_bois.blend`
 - Export : `assets/models/kit_palier1/carpet_look1.fbx` (97 Ko) → `MET_School_Carpet_A_Look1`
+- Export : `assets/models/kit_palier1/snow_cannon_look1.fbx` (70 Ko) → `MET_Equip_SnowCannon_A_Look1`
 - Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look1-2026-12-10.png`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-snow-cannon-look1-2026-12-10.png`
 - Finition Studio : `tools/blender/finish_palier1_bois_studio.luau` (généré, non exécuté)
 
 ## `MET_School_Carpet_A_Look1`
@@ -67,16 +69,57 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 Collisions : dossier `Colliders`, 15 Parts invisibles (Belt_1, KerbL_1, KerbR_1, Belt_2, KerbL_2, KerbR_2, Belt_3, KerbL_3, KerbR_3, HousingBottom, HousingTop, Console, PortalL, PortalR, PortalTop) ; aucune MeshPart ne collisionne.
 Attributs posés sur le Model : `Stage` = 1.
 
+## `MET_Equip_SnowCannon_A_Look1`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **736** (budget 1200) |
+| MeshParts | 12 |
+| Size dans Studio (X × Y × Z) | **5,60 × 9,51 × 7,47 studs** (1,57 × 2,66 × 2,09 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_Equip_SnowCannon_A_Look1_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_Equip_SnowCannon_A_Look1_BlockDark` | 12 | SmoothPlastic | #6B4528 | — |
+| `MET_Equip_SnowCannon_A_Look1_BlockIron` | 48 | SmoothPlastic | #2A2D33 | — |
+| `MET_Equip_SnowCannon_A_Look1_BlockLight` | 48 | SmoothPlastic | #8A5A34 | — |
+| `MET_Equip_SnowCannon_A_Look1_BlockSand` | 12 | SmoothPlastic | #C4A06E | — |
+| `MET_Equip_SnowCannon_A_Look1_BlockStone` | 12 | SmoothPlastic | #8C8C88 | — |
+| `MET_Equip_SnowCannon_A_Look1_Fan_BlockStone` | 76 | SmoothPlastic | #8C8C88 | — |
+| `MET_Equip_SnowCannon_A_Look1_Head_BlockDark` | 160 | SmoothPlastic | #6B4528 | — |
+| `MET_Equip_SnowCannon_A_Look1_Head_BlockLight` | 28 | SmoothPlastic | #8A5A34 | — |
+| `MET_Equip_SnowCannon_A_Look1_Head_BlockStone` | 100 | SmoothPlastic | #8C8C88 | — |
+| `MET_Equip_SnowCannon_A_Look1_Head_Light` | 12 | Neon | #FFB65C | — |
+| `MET_Equip_SnowCannon_A_Look1_Snow` | 220 | Snow | #F4F7FB | — |
+
+Pièces nommées pour le code :
+- Même contrat que `MET_Tree_SnowCannon` (version 2, `Config/SkillVisuals`) : tête orientable = groupe `Head` (`_Head_*`), à tourner autour de l'axe vertical de `HeadPivot` (centre du plateau tournant) ; hélice = groupe `Fan` (`_Fan_BlockStone`), à faire tourner autour de `FanAxis` (LookVector) et avec la tête ; `Nozzle` : sortie du nuage de neige (ParticleEmitter vers l'avant, 15° vers le haut). Le nuage « en cubes » de la planche est un effet du jeu (particules carrées), pas un maillage.
+- Palier 1 (DEC-077) : socle de pierre, tour brun foncé à piliers d'angle clairs, chapeau sable, fût octogonal brun clair à bandes sombres, buse grise ; **aucun jaune, bleu ni rouge** (la planche 111 ne sert que pour les formes). Une seule touche chaude : le gyrophare `_Head_Light` (repère `Beacon`, clignotement possible côté jeu ; respecter « réduire les mouvements »).
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `HeadPivot` | (0,00 ; 4,90 ; 0,00) | LookVector (0 ; 0 ; -1) |
+| `Nozzle` | (0,00 ; 8,31 ; -4,07) | LookVector (0 ; 0 ; -1) |
+| `FanAxis` | (0,00 ; 8,01 ; -2,96) | LookVector (0 ; 0 ; -1) |
+| `Beacon` | (0,00 ; 8,61 ; 1,19) | — |
+
+Collisions : dossier `Colliders`, 2 Parts invisibles (Tower, Head) ; aucune MeshPart ne collisionne.
+
 ## Branchement proposé (Lead)
 
 Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :
 1. **Tapis** : `V1Look` pose un seul modèle (`ground.carpet`). Pour les paliers, soit une liste par version (`carpetLooks = { [1] = "School/MET_School_Carpet_A_Look1", [2] = "School/MET_School_Carpet_A", [3] = "School/MET_School_Carpet_A_Look3" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.
+2. **Canon à neige** : versions par le nommage habituel (3 = `Equipment/MET_Equip_SnowCannon_A`, 2 = `Tree/MET_Tree_SnowCannon`, 1 = `Equipment/MET_Equip_SnowCannon_A_Look1`). Même enveloppe (≈ 5,6 × 9,5 × 7,5 contre 7,26 × 9,41 × 7,49), mêmes repères `HeadPivot`, `Nozzle`, `FanAxis`, mêmes groupes `Head` et `Fan` : il peut remplacer `Tree/MET_Tree_SnowCannon` dans `SkillVisuals` aux premiers rangs (taille de `SkillVisuals` à ajuster : `Vector3.new(5.6, 9.51, 7.47)`), ou servir de canon posé au palier 1 si une cible `Look` « SnowCannon » est créée.
 
 ## Checklist d'import (Studio Director, DEC-025, après accord)
 
 1. Open Cloud `POST /assets/v1/assets` : un seul envoi par FBX (type Model), puis `insert_asset` dans `MET_ImportStaging`.
 2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets.School`) :
    - `FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }`
+   - `FinishImport { name = "MET_Equip_SnowCannon_A_Look1", folder = "Equipment", x = 5.6, y = 9.51, z = 7.47, parts = 12 }`
 3. Sélectionner le ou les Models, coller `tools/blender/finish_palier1_bois_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
 4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `BlockIron`, `Pane`, `BlockSand`, `Primary`, `Secondary`, `Accent` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
 5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).
