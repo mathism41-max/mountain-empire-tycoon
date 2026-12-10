@@ -93,3 +93,25 @@ Total : **59 images**, une par clé.
 - Les bâtiments (Village, VillageLodge, Chalet, VillageInn, VillageStation, Rental) se ressemblent à 48 px : ils se distinguent par un détail (balcon, cheminée, enseigne, horloge, skis), à juger sur la PS5.
 - Sled (coque rouge vue de biais) est la moins lisible : peut passer pour une valise à 48 px.
 - Contour #3B2416 (Art Bible §15, comme le billet vert) et non #2F2216 : les deux sont presque identiques ; à changer en une ligne si le créateur le préfère.
+
+## Correctifs du 2026-12-10 (retour du créateur : « un objet traverse le corps de Marcel »)
+Revue des 59 icônes à 512 px, une par une ; 18 corrigées et rendues à nouveau (statut inchangé : généré, non envoyé) :
+- Marcel : sangle de cuir qui traversait le buste supprimée.
+- Pack : croix d'une seule pièce (les deux barres superposées faisaient une tache sombre).
+- Chair : suspente, cadre et montants passés derrière le dossier (la tige traversait le siège).
+- MulledWineStand : trépied élargi, les pieds ne traversent plus le chaudron ; vapeur déplacée hors des pieds.
+- AltBar : neige du pic d'une seule forme (artefact au sommet), bande de la tasse en anneau (plus une boîte qui dépassait).
+- Summit : neige du pic d'une seule forme.
+- GroomerMachine : bouffées de neige (boules alignées) supprimées.
+- Hotel : hampes qui traversaient le toit supprimées.
+- FirSnow : paquets de neige qui sortaient des étages supprimés.
+- Woodpile : plaque de neige en biais qui traversait les bûches supprimée.
+- Lantern : anse rattachée aux montants (elle flottait).
+- ACC : brin de sapin posé entièrement sur le socle.
+- OldStation : roue de téléski posée à côté, plus dans le mur.
+- KidsSledRun : luge et piquets séparés (un piquet traversait la luge).
+- Rental : skis debout à côté de la cabane (ils traversaient le débord du toit).
+- SkiLockers : skis moins penchés (ils traversaient le dessus de l'armoire).
+- School : main du moniteur posée sur l'épaule de l'enfant (le bras traversait sa tête) ; skis sortis de la neige.
+- Skier : bâtons écartés des jambes.
+Planche refaite : `docs/reports/icones-carnet-planche-2026-12-10.png`.

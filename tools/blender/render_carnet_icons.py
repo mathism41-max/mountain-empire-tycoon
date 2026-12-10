@@ -244,7 +244,6 @@ def icon_woodpile(root):
             cyl(f"End{ri}{k}", r * 0.82, 0.05, (x, -1.21, z), end, rot=(R(90), 0, 0), parent=root, bevel=0.0, verts=28)
             torus(f"Ring{ri}{k}", r * 0.38, 0.035, (x, -1.24, z), ring, rot=(R(90), 0, 0), parent=root, nv=8, nu=28)
     box("Snow", (2.2, 2.3, 0.22), (0, 0, 2.28), M("Snow"), parent=root, bevel=0.1)
-    box("Snow2", (1.2, 2.2, 0.16), (-1.2, 0, 1.45), M("Snow"), rot=(0, R(30), 0), parent=root, bevel=0.07)
     view(root, 10, 22)
 
 
@@ -296,11 +295,11 @@ def icon_lantern(root):
     prism("Flame", [(-0.18, -0.4), (0.18, -0.4), (0.12, 0.0), (0.0, 0.42), (-0.12, 0.0)], 0.04, M("Flame", emit=True),
           loc=(0, -0.97, 0.05), parent=root, bevel=0.0)
     for sx in (-1, 1):
-        bar(f"Wire{sx}", (sx * 1.15, -0.2, -1.1), (sx * 1.1, -0.2, 1.45), 0.07, steel, root)
+        bar(f"Wire{sx}", (sx * 1.15, 0.0, -1.1), (sx * 1.15, 0.0, 1.55), 0.07, steel, root)
     torus("Guard", 1.02, 0.06, (0, 0, 0.1), steel, parent=root, nv=8)
     cyl("Cap", 1.0, 0.36, (0, 0, 1.48), red, parent=root, bevel=0.08, r2=0.6)
     cyl("Vent", 0.42, 0.3, (0, 0, 1.78), steel, parent=root, bevel=0.05)
-    torus("Bail", 1.25, 0.07, (0, 0, 1.85), steel, rot=(R(90), 0, 0), parent=root, nv=8, arc=(R(15), R(165)))
+    torus("Bail", 1.15, 0.07, (0, 0, 1.55), steel, rot=(R(90), 0, 0), parent=root, nv=8, arc=(0, math.pi))
     sphere("Knob", 0.16, (0.95, -1.05, -1.55), M("Brass"), parent=root)
     view(root, 8, 18)
 
@@ -438,8 +437,8 @@ def icon_skilockers(root):
     box("Lock", (0.3, 0.12, 0.28), (0.72 + 0.48, -0.74, -1.12 - 0.18), M("Brass"), parent=root, bevel=0.04)
     torus("Shackle", 0.11, 0.035, (1.2, -0.74, -1.18), M("SteelLight"), rot=(R(90), 0, 0), parent=root, nv=8,
           arc=(0, math.pi))
-    for k, x in enumerate((1.75, 1.98)):
-        g = node(f"Ski{k}", root, (x, -0.2, -0.1), rot=(0, R(-9 - k * 3), 0))
+    for k, x in enumerate((1.85, 2.12)):
+        g = node(f"Ski{k}", root, (x, -0.2, -0.1), rot=(0, R(-2 - k * 1.5), 0))
         box(f"SkiB{k}", (0.24, 0.08, 3.6), (0, 0, 0), M("Red"), parent=g, bevel=0.03)
         box(f"SkiT{k}", (0.24, 0.08, 0.5), (0, -0.14, 1.95), M("Red"), rot=(R(30), 0, 0), parent=g, bevel=0.03)
     view(root, 8, -16)
@@ -452,8 +451,9 @@ def icon_pack(root):
     bar("Handle", (-0.7, 0, 1.15), (0.7, 0, 1.15), 0.12, M("Leather"), root)
     for sx in (-1, 1):
         bar(f"HandleS{sx}", (sx * 0.7, 0, 1.15), (sx * 0.85, 0, 0.9), 0.1, M("Leather"), root)
-    box("CrossV", (0.5, 0.1, 1.4), (0, -0.78, -0.1), cream, parent=root, bevel=0.04)
-    box("CrossH", (1.4, 0.1, 0.5), (0, -0.78, -0.1), cream, parent=root, bevel=0.04)
+    a, b = 0.25, 0.7
+    prism("Cross", [(-a, -b), (a, -b), (a, -a), (b, -a), (b, a), (a, a), (a, b), (-a, b), (-a, a), (-b, a), (-b, -a),
+                    (-a, -a)], 0.1, cream, loc=(0, -0.78, -0.1), parent=root, bevel=0.03, smooth=False)
     for sx in (-1, 1):
         box(f"Buckle{sx}", (0.3, 0.1, 0.24), (sx * 1.25, -0.78, 0.75), M("Brass"), parent=root, bevel=0.03)
     view(root, 12, -18)
@@ -542,8 +542,6 @@ def icon_groomermachine(root):
     """Dameuse de profil, chenille bien visible (reglages de la machine)."""
     _groomer(root)
     view(root, 4, -4)
-    for k in range(4):
-        sphere(f"Puff{k}", 0.25 + k * 0.06, (-3.4 - k * 0.42, -1.4, 0.6 + k * 0.32), M("Snow"), parent=root)
 
 
 def icon_pis(root):
@@ -583,7 +581,6 @@ def icon_marcel(root):
     """Marcel, vieux guide : chapeau de feutre a ruban rouge, sourcils et moustache blancs, echarpe rouge."""
     cut = cutter("Cut", "box", (6, 6, 3), (0, 0, -3.65), parent=root)
     sphere("Body", 1.6, (0, 0, -1.55), M("GreenPaint"), scale=(1.25, 0.8, 0.8), parent=root, cutters=(cut,))
-    box("Strap", (0.3, 0.12, 1.8), (-0.85, -1.1, -1.3), M("Leather"), rot=(0, R(-28), 0), parent=root, bevel=0.05)
     cyl("Scarf", 0.68, 0.55, (0, 0, -0.62), M("Red"), parent=root, bevel=0.14)
     sphere("Head", 0.98, (0, 0, 0.32), M("Skin"), parent=root)
     sphere("Nose", 0.26, (0, -0.98, 0.18), M("Skin", ), parent=root)
@@ -610,8 +607,8 @@ def icon_rental(root):
     door("Door", root, -0.55, 0.8, 1.45, -1.1)
     box("Counter", (1.2, 0.3, 0.14), (0.75, -1.25, 0.95), M("WoodLight"), parent=root, bevel=0.04)
     window("Win", root, 0.75, 1.35, 1.0, 0.65, -1.1)
-    for k, (x, col) in enumerate(((1.75, "BluePaint"), (2.05, "BluePaint"), (2.45, "Red"), (2.75, "Red"))):
-        g = node(f"Ski{k}", root, (x, -0.9, 1.4), rot=(0, R(-14 + k * 2), 0))
+    for k, (x, col) in enumerate(((2.05, "BluePaint"), (2.32, "BluePaint"), (2.7, "Red"), (2.97, "Red"))):
+        g = node(f"Ski{k}", root, (x, -0.9, 1.45), rot=(0, R(-4), 0))
         box(f"SkiB{k}", (0.22, 0.08, 3.0), (0, 0, 0), M(col), parent=g, bevel=0.03)
         box(f"SkiT{k}", (0.22, 0.08, 0.45), (0, -0.13, 1.65), M(col), rot=(R(30), 0, 0), parent=g, bevel=0.03)
     mound("Snow", root, 2.6, 1.6, 0.3, (0.3, 0, 0))
@@ -636,8 +633,8 @@ def icon_oldstation(root):
     for s in (-1, 1):
         box(f"Board{s}", (1.15, 0.08, 0.16), (0.75, -1.2, 1.25), M("Wood"), rot=(0, R(s * 33), 0), parent=g, bevel=0.02)
     box("Door", (0.8, 0.08, 1.4), (-0.75, -1.13, 0.7), M("WoodDark"), rot=(0, R(6), 0), parent=g, bevel=0.02)
-    cyl("Wheel", 0.75, 0.16, (2.4, -0.9, 0.35), M("Copper"), rot=(R(80), 0, R(20)), parent=root, bevel=0.04)
-    torus("WheelRim", 0.7, 0.07, (2.4, -0.9, 0.35), M("IronDark"), rot=(R(80), 0, R(20)), parent=root, nv=8)
+    cyl("Wheel", 0.6, 0.14, (2.45, -1.55, 0.45), M("Copper"), rot=(R(80), 0, R(10)), parent=root, bevel=0.04)
+    torus("WheelRim", 0.56, 0.06, (2.45, -1.55, 0.45), M("IronDark"), rot=(R(80), 0, R(10)), parent=root, nv=8)
     mound("Drift", root, 2.9, 1.9, 0.45, (0.2, 0, 0))
     view(root, 12, -16)
 
@@ -694,8 +691,8 @@ def icon_summit(root):
     rock, snow = M("Stone"), M("Snow")
     prism("Peak", [(-3.0, 0.0), (-0.4, 4.6), (0.4, 3.9), (1.1, 4.4), (3.2, 0.0)], 1.0, rock, loc=(0, 1.2, 0), parent=root,
           bevel=0.08)
-    prism("PeakSnow", [(-1.2, 3.0), (-0.4, 4.6), (0.4, 3.9), (1.1, 4.4), (1.9, 2.9), (1.1, 3.3), (0.4, 3.1),
-                       (-0.4, 3.5)], 1.05, snow, loc=(0, 1.15, 0), parent=root, bevel=0.06)
+    prism("PeakSnow", [(-1.2, 3.0), (-0.4, 4.6), (0.4, 3.9), (1.1, 4.4), (1.9, 2.9)], 1.05, snow, loc=(0, 1.15, 0),
+          parent=root, bevel=0.06)
     gable("C", root, 2.0, 1.6, 1.15, 0.8, wall="WoodLight", roof="WoodDark", loc=(0.4, -0.6, 0), oh=0.25)
     window("W", root, 0.4, 0.6, 0.6, 0.45, -1.4)
     cyl("Flag", 0.04, 0.9, (1.1, 1.0, 4.85), M("IronDark"), parent=root, bevel=0.0)
@@ -766,8 +763,6 @@ def icon_tree(root):
 
 def icon_firsnow(root):
     fir("F", root, r=1.7, height=4.8, tiers=3, snow=0.82, col="Fir")
-    for k, (x, z) in enumerate(((-1.0, 1.1), (1.1, 1.0), (-0.75, 2.3), (0.8, 2.2))):
-        sphere(f"Clump{k}", 0.34, (x, -0.95 + abs(x) * 0.25, z), M("Snow"), scale=(1.3, 0.8, 0.7), parent=root)
     mound("Snow", root, 2.2, 1.7, 0.45)
     view(root, 10, 0)
 
@@ -888,10 +883,10 @@ def icon_acc(root):
         aa = R(a)
         prism(f"Ring{k}", [(-0.06, 1.3), (0.06, 1.3), (0.04, 1.75), (-0.04, 1.75)], 0.06, M("Gold"),
               loc=(0, -0.2, -0.1), rot=(0, R(90 - a), 0), parent=root, bevel=0.0)
-    for k in range(3):
-        cyl(f"Twig{k}", 0.24, 0.9, (1.25 + k * 0.18, -0.85, -0.55), M("Fir"), rot=(0, R(70 + k * 12), 0), parent=root,
-            bevel=0.02, r2=0.0, verts=16)
-    sphere("Berry", 0.12, (1.05, -0.95, -0.5), M("Berry"), parent=root)
+    for k in range(2):
+        cyl(f"Twig{k}", 0.18, 0.7, (1.15 + k * 0.12, -0.75 + k * 0.12, -0.55), M("Fir"), rot=(0, R(80 + k * 14), 0),
+            parent=root, bevel=0.02, r2=0.0, verts=16)
+    sphere("Berry", 0.11, (0.95, -0.8, -0.52), M("Berry"), parent=root)
     view(root, 14, -10)
 
 
@@ -914,13 +909,13 @@ def icon_school(root):
     """Ecole de ski : moniteur en veste rouge qui tend le bras, enfant en veste bleue a cote."""
     figure("Pro", root, (-0.7, 0.2, 0), 1.0, jacket="Red", hat="Cream")
     figure("Kid", root, (0.75, -0.3, 0), 0.68, jacket="Jacket", hat="GreenPaint")
-    bar("Point", (-0.15, 0.1, 2.45), (0.45, -0.3, 2.3), 0.16, M("Red"), root)
-    sphere("Glove", 0.17, (0.5, -0.32, 2.28), M("IronDark"), parent=root)
+    bar("Point", (-0.2, 0.15, 2.5), (0.42, -0.2, 1.9), 0.16, M("Red"), root)
+    sphere("Glove", 0.17, (0.45, -0.22, 1.86), M("IronDark"), parent=root)
     for k, (x, s, col) in enumerate(((-0.7, 1.0, "BluePaint"), (0.75, 0.68, "Red"))):
         for sx in (-1, 1):
             box(f"Ski{k}{sx}", (0.22 * s, 2.6 * s, 0.07), (x + sx * 0.28 * s, -0.4, 0.0), M(col), parent=root,
                 bevel=0.02)
-    mound("Snow", root, 2.6, 1.6, 0.18, (0, -0.2, -0.05))
+    mound("Snow", root, 2.6, 1.6, 0.16, (0, -0.2, -0.2))
     view(root, 10, -18)
 
 
@@ -943,8 +938,8 @@ def icon_skier(root):
         y = sy * 0.5
         bar(f"Arm{sy}", (0.75, y, 2.7), (1.45, y, 2.0), 0.18, jacket, g)
         sphere(f"Glove{sy}", 0.2, (1.48, y, 1.95), M("IronDark"), parent=g)
-        bar(f"PoleS{sy}", (1.5, y * 1.1, 2.05), (-0.7, y * 1.2, 0.1), 0.05, M("Steel"), g)
-        torus(f"Basket{sy}", 0.18, 0.04, (-0.55, y * 1.2, 0.25), M("IronDark"), parent=g, nv=6)
+        bar(f"PoleS{sy}", (1.5, y * 1.1, 2.05), (-0.7, y * 2.0, 0.1), 0.05, M("Steel"), g)
+        torus(f"Basket{sy}", 0.18, 0.04, (-0.55, y * 1.95, 0.25), M("IronDark"), parent=g, nv=6)
     mound("Snow", root, 2.8, 1.2, 0.12, (0.2, 0, -0.14))
     view(root, 8, -24)
 
@@ -985,14 +980,15 @@ def icon_chair(root):
     """Telesiege : siege a deux places, dossier, garde-corps releve, suspente et pince sur le cable."""
     bar("Cable", (-2.6, 0, 4.4), (2.6, 0, 4.1), 0.07, M("IronDark"), root)
     box("Grip", (0.6, 0.4, 0.35), (0, 0, 4.1), M("Iron"), parent=root, bevel=0.06)
-    bar("Hanger", (0, 0, 3.95), (0, 0.4, 1.5), 0.1, M("SteelLight"), root)
-    bar("HangerB", (0, 0.4, 1.5), (0, 0.4, 0.6), 0.1, M("SteelLight"), root)
+    bar("Hanger", (0, 0, 3.95), (0, 0.85, 1.6), 0.1, M("SteelLight"), root)
+    bar("HangerB", (0, 0.85, 1.6), (0, 0.85, 0.62), 0.1, M("SteelLight"), root)
     box("Seat", (2.8, 1.2, 0.26), (0, -0.1, 0.0), M("BluePaint"), parent=root, bevel=0.1)
     box("Back", (2.8, 0.24, 1.3), (0, 0.45, 0.7), M("BluePaint"), rot=(R(-10), 0, 0), parent=root, bevel=0.1)
-    box("Frame", (3.0, 0.2, 0.14), (0, 0.4, 0.55), M("Steel"), parent=root, bevel=0.04)
+    box("Frame", (3.0, 0.2, 0.14), (0, 0.85, 0.55), M("Steel"), parent=root, bevel=0.04)
     for sx in (-1, 1):
-        bar(f"Side{sx}", (sx * 1.5, 0.4, 0.0), (sx * 1.5, 0.4, 1.4), 0.08, M("Steel"), root)
-        bar(f"Arm{sx}", (sx * 1.5, 0.4, 1.4), (sx * 1.5, -0.5, 1.75), 0.08, M("Steel"), root)
+        bar(f"Side{sx}", (sx * 1.5, 0.85, 0.55), (sx * 1.5, 0.85, 1.4), 0.08, M("Steel"), root)
+        bar(f"Foot{sx}", (sx * 1.5, 0.85, 0.55), (sx * 1.5, -0.1, -0.05), 0.08, M("Steel"), root)
+        bar(f"Arm{sx}", (sx * 1.5, 0.85, 1.4), (sx * 1.5, -0.5, 1.75), 0.08, M("Steel"), root)
     bar("Bar", (-1.5, -0.5, 1.75), (1.5, -0.5, 1.75), 0.08, M("Steel"), root)
     box("SeatSnow", (2.3, 0.8, 0.1), (0.1, -0.15, 0.16), M("Snow"), parent=root, bevel=0.04)
     view(root, 10, -26)
@@ -1054,14 +1050,14 @@ def icon_kidssledrun(root):
     ang = math.atan2(2.8, 6.4)
     for sy in (-1, 1):
         box(f"Berm{sy}", (6.4, 0.5, 0.55), (0, sy * 0.85, 1.85), M("Glacier"), rot=(0, ang, 0), parent=root, bevel=0.22)
-    g = node("Sled", root, (0.3, 0, 1.95), rot=(0, ang, 0))
+    g = node("Sled", root, (-0.7, 0, 1.95 + 1.0 * math.tan(ang)), rot=(0, ang, 0))
     box("SledBody", (1.8, 1.1, 0.45), (0, 0, 0.15), M("Red"), parent=g, bevel=0.18)
     cyl("SledNose", 0.3, 1.1, (0.85, 0, 0.35), M("Red"), rot=(R(90), 0, 0), parent=g, bevel=0.06)
     tube("SledRope", [(0.65, 0, 0.2), (1.0, -0.2, 0.3), (0.9, -0.45, 0.35)], 0.04, M("Rope"), parent=g)
-    for k, x in enumerate((-2.3, 2.0)):
+    for k, x in enumerate((-2.6, 2.4)):
         z = 3.2 - (x + 3.2) / 6.4 * 2.8
-        cyl(f"Pole{k}", 0.06, 1.6, (x, -1.2, z + 0.7), M("WoodDark"), parent=root, bevel=0.0)
-        prism(f"Flag{k}", [(0, 0), (0.7, -0.2), (0, -0.45)], 0.04, M("GreenPaint" if k else "Brass"), loc=(x + 0.04, -1.2, z + 1.45),
+        cyl(f"Pole{k}", 0.06, 1.6, (x, -1.35, z + 0.7), M("WoodDark"), parent=root, bevel=0.0)
+        prism(f"Flag{k}", [(0, 0), (0.7, -0.2), (0, -0.45)], 0.04, M("GreenPaint" if k else "Brass"), loc=(x + 0.04, -1.35, z + 1.45),
               parent=root, bevel=0.0)
     view(root, 22, -20)
 
@@ -1071,8 +1067,8 @@ def icon_mulledwinestand(root):
     iron = M("IronDark")
     for k, a in enumerate((90, 210, 330)):
         aa = R(a)
-        bar(f"Leg{k}", (1.7 * math.cos(aa), 1.7 * math.sin(aa), -1.8), (0, 0, 2.3), 0.09, iron, root)
-    bar("Chain", (0, 0, 2.3), (0, 0, 1.05), 0.05, M("Iron"), root)
+        bar(f"Leg{k}", (2.7 * math.cos(aa), 2.7 * math.sin(aa), -1.8), (0, 0, 3.0), 0.09, iron, root)
+    bar("Chain", (0, 0, 3.0), (0, 0, 1.05), 0.05, M("Iron"), root)
     cut = cutter("Cut", "box", (5, 5, 2), (0, 0, 1.0), parent=root)
     sphere("Pot", 1.25, (0, 0, 0.0), M("Iron"), scale=(1, 1, 0.85), parent=root, cutters=(cut,))
     torus("Rim", 1.18, 0.09, (0, 0, -0.02), iron, parent=root, nv=8)
@@ -1085,8 +1081,8 @@ def icon_mulledwinestand(root):
     for k, (x, h) in enumerate(((-0.35, 0.7), (0.1, 0.9), (0.45, 0.6))):
         prism(f"Fire{k}", [(-0.22, 0), (0.22, 0), (0.06, h * 0.6), (0.0, h), (-0.1, h * 0.5)], 0.05,
               M("Amber" if k % 2 else "Lantern", emit=True), loc=(x, -0.7, -1.8), parent=root, bevel=0.0)
-    for k, (x, z, r) in enumerate(((-0.2, 1.1, 0.28), (0.15, 1.55, 0.34), (-0.15, 2.05, 0.3))):
-        sphere(f"Steam{k}", r, (x, -0.5, z), M("Frost"), parent=root)
+    for k, (x, z, r) in enumerate(((0.45, 0.75, 0.22), (0.7, 1.15, 0.27), (0.5, 1.6, 0.24))):
+        sphere(f"Steam{k}", r, (x, -0.6, z), M("Frost"), parent=root)
     view(root, 12, -8)
 
 
@@ -1094,7 +1090,7 @@ def icon_altbar(root):
     """Bar d'altitude : comptoir de bois devant un pic enneige, tasse fumante sur le comptoir."""
     prism("Peak", [(-2.8, 0.0), (-0.2, 3.8), (0.6, 3.2), (2.9, 0.0)], 0.8, M("Stone"), loc=(0, 1.4, 1.0), parent=root,
           bevel=0.08)
-    prism("PeakSnow", [(-1.1, 2.3), (-0.2, 3.8), (0.6, 3.2), (1.5, 2.1), (0.6, 2.5), (-0.2, 2.6)], 0.85, M("Snow"),
+    prism("PeakSnow", [(-1.08, 2.36), (-0.2, 3.92), (0.66, 3.27), (1.52, 2.16)], 0.95, M("Snow"),
           loc=(0, 1.35, 1.0), parent=root, bevel=0.05)
     box("Bar", (4.4, 1.4, 1.6), (0, 0, 0.8), M("Wood"), parent=root, bevel=0.06)
     for k in range(4):
@@ -1103,7 +1099,7 @@ def icon_altbar(root):
     cyl("Mug", 0.45, 0.8, (0.6, -0.2, 2.2), M("Cream"), parent=root, bevel=0.08)
     cyl("Cocoa", 0.38, 0.05, (0.6, -0.2, 2.6), M("Cocoa"), parent=root, bevel=0.0)
     torus("Handle", 0.24, 0.07, (1.08, -0.2, 2.2), M("Cream"), rot=(R(90), 0, 0), parent=root, nv=8)
-    box("MugBand", (0.92, 0.92, 0.14), (0.6, -0.2, 2.15), M("Red"), parent=root, bevel=0.06)
+    cyl("MugBand", 0.47, 0.16, (0.6, -0.2, 2.15), M("Red"), parent=root, bevel=0.02)
     for k, (x, z, r) in enumerate(((0.55, 2.95, 0.18), (0.75, 3.3, 0.22))):
         sphere(f"Steam{k}", r, (x, -0.25, z), M("Frost"), parent=root)
     box("Board", (1.0, 0.08, 0.7), (-1.3, -0.4, 2.2), M("Coal"), rot=(R(-12), 0, 0), parent=root, bevel=0.04)
@@ -1122,8 +1118,6 @@ def icon_hotel(root):
             window(f"W{f}{i}", root, -1.1 + i * 1.1, 1.6 + f * 0.95, 0.55, 0.55, -1.2, lit=(f + i) % 3 != 1)
     door("Door", root, 0, 0.9, 1.0, -1.25, m="Coal")
     box("Canopy", (1.6, 0.8, 0.14), (0, -1.6, 1.15), M("Red"), parent=root, bevel=0.04)
-    for sx in (-1, 1):
-        box(f"Flag{sx}", (0.05, 0.05, 0.8), (sx * 1.6, -1.35, 4.95), M("IronDark"), parent=root, bevel=0.0)
     for k in range(4):
         sphere(f"Star{k}", 0.12, (-0.45 + k * 0.3, -1.25, 4.65), M("Gold"), parent=root)
     view(root, 8, -16)
