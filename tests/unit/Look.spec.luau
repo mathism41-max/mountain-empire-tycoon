@@ -97,7 +97,7 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(stepsOf("Counter")[2], 25_000, "guichet : version 3 gardée à 250 €")
 			local expected: { [string]: number } = {
-				Counter = 1_000,
+				Counter = 2_000,
 				WelcomeSign = 2_000,
 				TBar = 6_000,
 				Cafe = 5_000,

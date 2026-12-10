@@ -134,13 +134,13 @@ return function(test: TestKit.TestFn)
 	test("UpgradeRules : effets multiplicatifs (arrivées, capacité, guichet) et additifs, barre de niveau", function()
 		local sign = UpgradeRules.Target("WelcomeSign") :: Refonte.UpgradeTargetSpec
 		local totals = UpgradeRules.ObjectTotals(sign, { Ads = 2, Transport = 1 })
-		-- ACCUEIL_10_MIN §12 : début des lignes Ads 0,33 et Transport 0,2592 (Config) ; effets multipliés.
+		-- ACCUEIL_10_MIN §13 : début des lignes Ads 0,45 et Transport 0,1062 (Config) ; effets multipliés.
 		local ads = UpgradeRules.Line(sign, "Ads") :: Refonte.UpgradeLineSpec
 		local transport = UpgradeRules.Line(sign, "Transport") :: Refonte.UpgradeLineSpec
-		Near(ads.perStep[1], 0.33, 1e-12)
-		Near(ads.perStep[2], 0.33, 1e-12)
-		Near(transport.perStep[1], 0.2592, 1e-12)
-		Near(totals.Arrivals, 1.33 * 1.33 * 1.2592, 1e-9, "3 pastilles : 1,33² × 1,2592")
+		Near(ads.perStep[1], 0.45, 1e-12)
+		Near(ads.perStep[2], 0.45, 1e-12)
+		Near(transport.perStep[1], 0.1062, 1e-12)
+		Near(totals.Arrivals, 1.45 * 1.45 * 1.1062, 1e-9, "3 pastilles : 1,45² × 1,1062")
 		local tbar = UpgradeRules.Target("TBar") :: Refonte.UpgradeTargetSpec
 		local lift = UpgradeRules.ObjectTotals(tbar, { Poles = 1, HeatedStation = 2 })
 		Near(lift.LiftCapacity, 1.25, 1e-9)
