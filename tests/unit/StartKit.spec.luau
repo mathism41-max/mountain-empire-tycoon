@@ -257,7 +257,7 @@ return function(test: TestKit.TestFn)
 		local point = StartKitRules.ArrivalSpawnPoint(plate, spawn, StartKit.ArrivalSpawnStuds)
 		assert(point, "point d'apparition")
 		local gap = (point - plate).Magnitude
-		Near(gap, StartKit.ArrivalSpawnStuds, 1e-6, "distance réglée en Config")
+		Near(gap, StartKit.ArrivalSpawnStuds, 1e-3, "distance réglée en Config (Vector3 en float32)")
 		True(gap <= 60, "≤ 60 studs (≤ 3 s à la marche de 20 studs/s)")
 		True(gap > World.MetersToStuds(6) + 1, "hors de la portée d'achat (pas d'achat sans le vouloir)")
 		local height = ValleyTemplate.HeightFn(S)
