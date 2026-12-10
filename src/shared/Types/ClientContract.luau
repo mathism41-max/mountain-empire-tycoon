@@ -332,6 +332,9 @@ local PlayerAttributes = table.freeze({
 	RobuxPricePack = "RobuxPricePack", -- number : prix en Robux lu par GetProductInfo (0 = inconnu : ne rien afficher)
 	RobuxPriceVip = "RobuxPriceVip",
 	RobuxPriceX2 = "RobuxPriceX2",
+	-- Classements mondiaux (lot G6, Services/LeaderboardService ; absent tant que Features.Leaderboards est éteint).
+	-- boolean : classements actifs (l'entrée du menu peut s'afficher) ; le top arrive par la Remote LeaderboardUpdate.
+	LeaderboardsOn = "LeaderboardsOn",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /

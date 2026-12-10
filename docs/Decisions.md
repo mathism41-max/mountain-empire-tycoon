@@ -1198,3 +1198,21 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - **Jour 2** : la **clé de glace de Steve**, un coffre Légendaire ou mieux garanti (chances de `EconomyShop.IceChestOdds` : Légendaire 62 %, Mythique 26 %, Divin 12 %, docs/design/CALENDRIER_CADEAUX.md §3 C).
 - Dépend des coffres au lancement (DEC-118, coffres allumés). L'économie vérifie avec `economy_daily_gifts_sim.py` et la règle « pas plus vite » (COFFRES_V7 §3.5) ; la clé de glace du 14e cadeau est à revoir en conséquence.
 - Jours 3 à 7 : la proposition du Studio du 2026-12-10 reste à confirmer par le créateur (pas de chien ni de skis au calendrier pour l'instant).
+
+## DEC-120 — Prix des coffres, clé de glace du 14e cadeau, motoneige (créateur, 2026-12-10 03:04 heure de Mathis)
+- Citation : « 1. oui 2. on garde la clé 3. 1h mais aussi disponible dans le pack en version divin »
+- **Prix des coffres validés** (économie, 2026-12-10, COFFRES_V7 §21) : 0,83 / 2,5 / 7,4 / 20 min de recette de début de palier (pin, alpin, sommet, aurore) ; aujourd'hui inchangés en jeu (500 / 1 500 / 4 500 / 12 000 €).
+- **La clé de glace du 14e cadeau est GARDÉE**, en plus des coffres de glace des jours 1 et 2 (DEC-119). Le créateur accepte que la collection avance un peu plus vite (environ 1,7 semaine d'avance en moyenne d'après le simulateur, contre 0,8 sans la clé) : exception assumée à la règle « pas plus vite » (COFFRES_V7 §3.5) ; la Config et le simulateur la reprennent.
+- **Motoneige** : débloquée au palier de renommée 3 « Station locale » (environ 1 h de jeu, règle de SnowmobileRules) ; le pack Pionnier donne la motoneige « Pionnier » en **version Divine** (objet de rareté Divine), conduisible tout de suite. Le rendu de l'habillage reste à coder (Lead + Art).
+
+## DEC-121 — Pass VIP au lancement et pack payé deux fois (créateur, 2026-12-10 03:14 heure de Mathis)
+- Citation : « oui et oui » (réponse aux 2 recommandations du Studio après la relecture QA de la boutique, docs/reports/qa-boutique-quetes-horsligne-2026-12-10.md, B2 et M2).
+- **Pass VIP au lancement** : le titre doré et le tag « VIP » dans le chat. Le belvédère réservé vient dans la première mise à jour : il est retiré de la fiche du pass d'ici là.
+- **Pack Pionnier payé deux fois** (cas empêché par le verrou d'achat, gardé par sécurité, car Roblox ne rembourse jamais un produit non accordé) : le 2e reçu est accordé et verse au joueur l'argent du pack (max(500 €, 20 min de base)), avec une anomalie journalisée (`Monetization.DuplicatePackReceipt = "Compensate"`).
+
+## DEC-122 — Flashs lumineux : avertissement au début et réglage (créateur, 2026-12-10 03:21 heure de Mathis)
+- Citation : « Non, pour les joueurs sensibles au flash, on devra mettre un avertissement au début et un paramètre associé pour l'enlever. Il est en activé si on ne le désactive pas. »
+- L'éclair blanc des grandes raretés (DEC-097 point 6) est **gardé**.
+- Un **avertissement « flashs lumineux »** s'affiche au début du jeu, avec un lien vers le réglage.
+- Le réglage existant **« Réduire les flashs »** (`Settings.reduceFlashes`) couvre aussi l'éclair des coffres ; par défaut les flashs sont **affichés** (réglage désactivé) tant que le joueur ne le change pas.
+- Les durées d'ouverture de DEC-097 restent ; l'ouverture raccourcie (3 s au plus) pour plusieurs coffres d'un coup reste à confirmer par le créateur.

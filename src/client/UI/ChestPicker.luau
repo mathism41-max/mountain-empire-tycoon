@@ -15,10 +15,17 @@
 --   ChestPicker.SetData(data)        -- { stock = { [genre]: n }, pity = { [genre]: { compteurs } }?, frost = 0.02?,
 --                                    --   diamond = 0.001?, secretOneIn = { [genre]: n }? }
 --   ChestPicker.SetHandler(fn)       -- fn(kind, count) : envoie l'intention d'ouvrir (Lead)
---   ChestPicker.Open() / Close() / IsOpen()
+--   ChestPicker.Open(kind?) / Close() / IsOpen()  -- kind : ligne à choisir à l'ouverture (retour de « Détails »)
 --   ChestPicker.Stock(kind): number / Request(kind, count): boolean -- « Ouvrir encore » (DEC-097 point 28.1)
+--   ChestPicker.SetOdds(view)        -- OddsView du serveur (chances par objet, garantie, chocolat, restreint), par genre
+--   ChestPicker.SetOddsRequest(fn)   -- fn(kind) : demander l'OddsView d'un genre au serveur (Lead) ; réponse : SetOdds
+--   ChestPicker.OpenDetails(kind)    -- fenêtre « Détails » (UI/ChestOddsView) de ce genre
 -- DEC-097 point 28.2 : bouton « Dernières ouvertures » (Triangle, clic, toucher) -> UI/ChestHistory, qui remplace le
 -- menu à l'écran ; Rond dans l'historique revient au menu.
+-- DEC-118 (chances par objet, docs/ui/COFFRES_CHANCES_UI.md) : bouton « Détails » (le MOT, jamais un simple (i) ;
+-- Carré, clic, toucher) -> UI/ChestOddsView, qui remplace le menu à l'écran ; Rond y revient, sur le même coffre.
+-- Le panneau de droite affiche les chances de l'OddsView quand le serveur l'a fournie (afficher = tirer), sinon celles
+-- de la Config ; les pourcentages ne s'écrivent jamais « 0 % » pour une chance non nulle (ChestOddsRules.Pct).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -33,6 +40,8 @@ local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyS
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local ChestHistory = require(script.Parent:WaitForChild("ChestHistory"))
+local ChestOddsRules = require(script.Parent:WaitForChild("ChestOddsRules"))
+local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -45,6 +54,7 @@ local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local C = Strings.Chest
 local R = Strings.Rarity
+local O = Strings.Odds
 local make = Components.make
 
 export type Data = {
@@ -87,6 +97,11 @@ local focused: string? = nil
 local inputConnection: RBXScriptConnection? = nil
 local historyButton: TextButton
 local historyBadge: RefonteKit.KeyBadge
+local detailsButton: TextButton
+local detailsBadge: RefonteKit.KeyBadge
+local oddsViews: { [string]: ChestOddsRules.View } = {} -- dernière OddsView reçue par genre (SetOdds)
+local oddsRequest: ((kind: string) -> ())? = nil
+local requested: { [string]: boolean } = {} -- genres demandés depuis la dernière ouverture du menu
 
 -- Dernières ouvertures (DEC-097 point 28.2) : l'historique remplace le menu à l'écran (une fenêtre à la fois) ; Rond
 -- y revient au menu.
@@ -119,7 +134,39 @@ local function maxFor(kind: string): number
 	return math.min(ChestOpeningRules.MaxBatch, stockOf(kind))
 end
 
+-- Lignes « Variantes » (givré, diamant givré, objet secret « en plus ») : panneau de droite et fenêtre « Détails ».
+local function variantLines(kind: string): { string }
+	local lines: { string } = {}
+	local d = data
+	if d == nil then
+		return lines
+	end
+	local frost = d.frost
+	if typeof(frost) == "number" and frost > 0 then
+		table.insert(lines, Strings.Fill(C.FrostOdds, { pct = ChestOddsRules.Pct(frost * 100) }))
+	end
+	local diamond = d.diamond
+	if typeof(diamond) == "number" and diamond > 0 then
+		table.insert(lines, Strings.Fill(C.DiamondOdds, { pct = ChestOddsRules.Pct(diamond * 100) }))
+	end
+	local secrets = d.secretOneIn
+	local oneIn = if secrets then secrets[kind] else nil
+	if typeof(oneIn) == "number" and oneIn > 0 then
+		table.insert(lines, Strings.Fill(C.SecretOdds, { n = ChestOddsRules.Group(math.floor(oneIn)) }))
+	end
+	return lines
+end
+
 local function oddsText(kind: string): string
+	-- Chances du serveur (OddsView) : celles du tirage, garantie et chocolat compris (afficher = tirer).
+	local view = oddsViews[kind]
+	if view then
+		local lines = ChestOddsRules.SummaryLines(view, O, R, C.OddsLine)
+		for _, line in variantLines(kind) do
+			table.insert(lines, line)
+		end
+		return table.concat(lines, "\n")
+	end
 	local spec = chestSpec(kind)
 	if spec == nil then
 		return ""
@@ -131,27 +178,15 @@ local function oddsText(kind: string): string
 			lines,
 			Strings.Fill(C.OddsLine, {
 				rarity = `{name} {RarityRevealRules.Pips(line.rarity)}`,
-				pct = ChestOpeningRules.Percent(line.value),
+				pct = ChestOddsRules.Pct(line.value / 100), -- dix-millièmes -> pourcentage
 			})
 		)
 	end
-	local d = data
-	if d then
-		local frost = d.frost
-		if typeof(frost) == "number" and frost > 0 then
-			table.insert(lines, Strings.Fill(C.FrostOdds, { pct = ChestOpeningRules.Percent(frost * 10_000) }))
-		end
-		local diamond = d.diamond
-		if typeof(diamond) == "number" and diamond > 0 then
-			table.insert(lines, Strings.Fill(C.DiamondOdds, { pct = ChestOpeningRules.Percent(diamond * 10_000) }))
-		end
-		local secrets = d.secretOneIn
-		local oneIn = if secrets then secrets[kind] else nil
-		if typeof(oneIn) == "number" and oneIn > 0 then
-			table.insert(lines, Strings.Fill(C.SecretOdds, { n = math.floor(oneIn) }))
-		end
+	for _, line in variantLines(kind) do
+		table.insert(lines, line)
 	end
 	-- Toutes les garanties du coffre (la ligne principale est aussi sur la ligne du coffre).
+	local d = data
 	local counters = if d and d.pity then d.pity[kind] else nil
 	for _, pity in ChestOpeningRules.PityLines(spec.pity, counters, ChestOpeningRules.TopRarity(spec.odds)) do
 		table.insert(lines, ChestOpeningRules.PityText(pity, C, R))
@@ -159,10 +194,47 @@ local function oddsText(kind: string): string
 	return table.concat(lines, "\n")
 end
 
+-- Demande l'OddsView d'un genre au serveur (une fois par ouverture du menu ; la réponse arrive par SetOdds).
+local function requestOdds(kind: string, force: boolean?)
+	local ask = oddsRequest
+	if ask == nil or (requested[kind] and not force) then
+		return
+	end
+	requested[kind] = true
+	task.spawn(function()
+		local ok, err = pcall(ask, kind)
+		if not ok then
+			warn(`[ChestPicker] demande des chances de {kind} : {err}`)
+		end
+	end)
+end
+
 local function showOdds(kind: string)
 	focused = kind
 	oddsTitle.Text = `{C.OddsTitle} · {(C.Kinds :: any)[kind] or kind}`
 	oddsBody.Text = oddsText(kind)
+	requestOdds(kind)
+end
+
+-- Fenêtre « Détails » (DEC-118) : remplace le menu à l'écran ; Rond y revient sur le même coffre. Chances avant tout
+-- achat ou ouverture ; l'OddsView en cache s'affiche tout de suite, la réponse fraîche du serveur la met à jour.
+local function openDetails(kind: string?)
+	local target = kind or focused
+	if target == nil or not built then
+		return
+	end
+	local chosen = target :: string
+	if window.isOpen() then
+		window.close()
+	end
+	ChestOddsView.Open(oddsViews[chosen], {
+		kind = chosen,
+		notes = variantLines(chosen),
+		onBack = function()
+			ChestPicker.Open(chosen)
+		end,
+	})
+	requestOdds(chosen, true)
 end
 
 local function refreshRow(row: Row)
@@ -375,10 +447,33 @@ local function build(playerGui: Instance)
 		Name = "Odds",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 16),
-		Size = UDim2.new(0, 280, 1, -124),
+		Size = UDim2.new(0, 280, 1, -182),
 		ZIndex = 23,
 	}, body) :: Frame
 	CarnetKit.Cartouche(odds, K.Leather, K.PaperLight)
+	-- DEC-118 : « Détails » (le mot ; Carré, clic, toucher) -> chances de chaque objet. Non sélectionnable, comme
+	-- « Dernières ouvertures » : la croix reste dans la liste des coffres, Carré ouvre la fenêtre.
+	detailsButton = RefonteKit.Button(body, O.Details, CarnetKit.ButtonColors.Secondary, {
+		Name = "Details",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 0, 1, -96),
+		Size = UDim2.fromOffset(280, 50),
+		Selectable = false,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(detailsButton)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 44) }, detailsButton)
+	detailsBadge = RefonteKit.KeyBadge(detailsButton, Enum.KeyCode.ButtonX, nil, {
+		Name = "Key",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -38, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+		ZIndex = 25,
+	})
+	CarnetKit.DressKeyBadge(detailsBadge)
+	detailsButton.Activated:Connect(function()
+		openDetails(nil)
+	end)
 	-- DEC-097 point 28.2 : « Dernières ouvertures » (Triangle ; clic, toucher). Non sélectionnable : la croix reste
 	-- dans la liste des coffres.
 	historyButton = RefonteKit.Button(body, C.History, CarnetKit.ButtonColors.Go, {
@@ -435,6 +530,10 @@ local function onInput(input: InputObject, processed: boolean)
 		return
 	end
 	local key = input.KeyCode
+	if key == Enum.KeyCode.ButtonX then
+		openDetails(nil) -- Carré : « Détails » du coffre choisi
+		return
+	end
 	local delta = if key == Enum.KeyCode.DPadLeft or (key == Enum.KeyCode.Left and not processed)
 		then -1
 		elseif key == Enum.KeyCode.DPadRight or (key == Enum.KeyCode.Right and not processed) then 1
@@ -466,6 +565,11 @@ function ChestPicker.Init(dependencies: Deps)
 		getUiScalePreference = dependencies.getUiScalePreference,
 		uiScaleChanged = dependencies.uiScaleChanged,
 	})
+	ChestOddsView.Init({
+		input = dependencies.input,
+		getUiScalePreference = dependencies.getUiScalePreference,
+		uiScaleChanged = dependencies.uiScaleChanged,
+	})
 end
 
 function ChestPicker.SetData(value: any)
@@ -474,12 +578,41 @@ function ChestPicker.SetData(value: any)
 	end
 	data = value :: Data
 	if built and window.isOpen() then
-		ChestPicker.Open() -- relit les réserves et les compteurs
+		ChestPicker.Open(focused) -- relit les réserves et les compteurs (même coffre choisi)
 	end
 end
 
 function ChestPicker.SetHandler(fn: (kind: string, count: number) -> ())
 	handler = fn
+end
+
+-- OddsView du serveur (contrat du Lead, docs/ui/COFFRES_CHANCES_UI.md §2) : rangée par genre (`view.kind`), affichée
+-- dans le panneau de droite et, en direct, dans « Détails » si elle montre ce coffre. Vue illisible : ignorée.
+function ChestPicker.SetOdds(view: any)
+	local clean = ChestOddsRules.Sanitize(view)
+	if clean == nil or clean.kind == "" then
+		return
+	end
+	oddsViews[clean.kind] = clean
+	if built and window.isOpen() and focused == clean.kind then
+		oddsBody.Text = oddsText(clean.kind)
+	end
+	if ChestOddsView.Kind() == clean.kind then
+		ChestOddsView.Update(view, variantLines(clean.kind))
+	end
+end
+
+-- fn(kind) : le Lead demande l'OddsView au serveur puis appelle SetOdds (peut attendre : appelé dans une tâche).
+function ChestPicker.SetOddsRequest(fn: (kind: string) -> ())
+	oddsRequest = fn
+end
+
+-- « Détails » d'un genre de coffre (une vitrine qui montre ce coffre peut aussi appeler ChestOddsView.Open).
+function ChestPicker.OpenDetails(kind: string)
+	if not built then
+		ChestPicker.Init(deps)
+	end
+	openDetails(kind)
 end
 
 -- Réserve d'un genre de coffre (dernières données du serveur, SetData) ; 0 si inconnue.
@@ -509,8 +642,9 @@ function ChestPicker.Request(kind: string, count: number): boolean
 	return true
 end
 
--- Ouvre le menu (rien tant que le serveur n'a pas fourni les réserves : SetData).
-function ChestPicker.Open()
+-- Ouvre le menu (rien tant que le serveur n'a pas fourni les réserves : SetData). `kind` : ligne choisie à
+-- l'ouverture si elle existe (retour de « Détails »), sinon la 1re.
+function ChestPicker.Open(kind: string?)
 	if data == nil then
 		return
 	end
@@ -533,8 +667,15 @@ function ChestPicker.Open()
 		end
 	end
 	empty.Visible = #rows == 0
-	if rows[1] then
-		showOdds(rows[1].kind)
+	table.clear(requested) -- chances redemandées à chaque ouverture (garantie, chocolat, objets obtenus)
+	local first = rows[1]
+	for _, row in rows do
+		if row.kind == kind then
+			first = row
+		end
+	end
+	if first then
+		showOdds(first.kind)
 	else
 		oddsTitle.Text = ""
 		oddsBody.Text = ""
@@ -546,8 +687,10 @@ function ChestPicker.Open()
 	end
 	hint.Text = (C.PickerHint :: any)[RefonteKit.Device(deps.input)] or ""
 	historyBadge.set(RefonteKit.Device(deps.input))
+	detailsBadge.set(RefonteKit.Device(deps.input))
+	detailsButton.Visible = #rows > 0
 	gui.Enabled = true
-	window.open(if rows[1] then rows[1].button else nil)
+	window.open(if first then first.button else nil)
 	if inputConnection == nil then
 		inputConnection = UserInputService.InputBegan:Connect(onInput)
 	end

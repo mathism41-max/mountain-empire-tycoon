@@ -54,8 +54,8 @@ local CONTENT_BOTTOM = 60
 -- Pictogrammes des avantages (UI/Icons ; repli étoile si une clé manque).
 local LINE_ICONS: { [string]: { string } } = {
 	Pack = { "MoneyCoin", "Clock", "Sled", "Star", "Speed" },
-	Vip = { "Star", "Notebook", "Spyglass" },
-	X2 = { "MoneyCoin" },
+	Vip = { "Star", "Notebook" }, -- DEC-121 : plus de belvédère au lancement
+	X2 = { "MoneyCoin", "Gift" }, -- clients ×2 ; primes, cadeaux et hors ligne (COFFRES_V7 §22)
 }
 
 export type Offer = {

@@ -14,9 +14,9 @@ ui-ux, 2026-12-10. Cadre : DEC-118 (V1 du 26/12), DEC-101 et DEC-107 (boutique, 
 | (punaise)                          (punaise) |  +-- forfait épinglé ----+ |
 |  Pack Pionnier                               |  | Pass VIP               | |
 |  Une seule fois, pendant 24 h  Encore 23:41:08|  | * Titre doré           | |
-|  ------------------------------------------  |  | # Tag doré dans le chat| |
+|  ------------------------------------------  |  | # Tag « VIP » (chat)   | |
 |  € 20 min de recette, 500 € minimum          |  |          [ 249 Robux ] | |
-|  ⏱ Argent ×2 pendant 30 min                  |  +------------------------+ |
+|  ⏱ Clients ×2 pendant 30 min de jeu          |  +------------------------+ |
 |  🛷 Motoneige Pionnier, rouge et bois         |  +------------------------+ |
 |  ⭐ Enseigne dorée sur ton guichet            |  | Argent ×2      À TOI   | |
 |  👟 3 thermos de vitesse                      |  +------------------------+ |
@@ -47,4 +47,4 @@ D.Celebration()   D.Quests()   D.QuestsDone()   D.QuestsEmpty()   D.HideAll()
 2. Pack crédité (reçu traité par le serveur) : `RobuxShopView.Hide()` puis `PackCelebration.Play()` ; geler les entrées de jeu tant que `PackCelebration.IsPlaying()` ; `PackCelebration.Stop()` si une cinématique démarre.
 3. `DailyQuestsView.Show(model, { onClaim, onClose, onOpenStory })` ; `onOpenStory` = `StoryJournal.Open()`.
 4. Ajouter `"LaunchShopUi.spec"` à `EXPECTED_SPECS` de `tests/unit/RunAll.luau`.
-5. Portée exacte du ×2 à confirmer avec l'économie (texte « Ton argent gagné compte double »).
+5. Portée du ×2 tranchée (COFFRES_V7 §22, 2026-12-10) : pass « Tes clients paient ×2, pour toujours » + « Primes, cadeaux, hors ligne aussi » ; pack « Clients ×2 pendant 30 min de jeu ». Pass VIP : titre doré et tag « VIP » seulement au lancement (DEC-121, belvédère en mise à jour 1).
