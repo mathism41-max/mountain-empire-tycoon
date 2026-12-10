@@ -18,6 +18,7 @@
 --   ItemsV7Service.CocoaCups(player): number
 --   ItemsV7Service.SpeedBonus(player, racing): number      -- fraction (0,10) hors course, 0 sinon
 --   ItemsV7Service.Refresh(player)                         -- republie les attributs du joueur
+--   ItemsV7Service.AddCharges(player, itemId, n): number   -- charges de potion données (pack « Pionnier », RobuxShopService)
 --   ItemsV7Service.Register(commands, resolvePlayer, noPlayer) / Help
 
 local Players = game:GetService("Players")
@@ -230,6 +231,33 @@ local function startAurora(player: Player, _itemId: string): boolean
 	publishSky()
 	ItemsV7Service.Refresh(player)
 	return true
+end
+
+-- Boutique Robux (pack « Pionnier », DEC-107) : ajoute `charges` charges d'une potion du catalogue (thermos), au plus
+-- EconomyShop.Surprises.PotionStackMax ; la potion devient possédée (utilisable par le sac). Fonctionne drapeau ItemsV7
+-- éteint (la sauvegarde des potions est toujours active ; boire reste refusé tant que le drapeau est éteint).
+-- Synchrone. Renvoie le nombre de charges réellement ajoutées (0 : profil absent, potion inconnue, réserve pleine) ;
+-- l'appelant garde le reste en attente.
+function ItemsV7Service.AddCharges(player: Player, itemId: string, charges: number): number
+	local collection = collectionOf(player)
+	if collection == nil or table.find(CollectionSave.PotionIds, itemId) == nil then
+		return 0
+	end
+	local wanted = if typeof(charges) == "number" and charges == charges then math.max(0, math.floor(charges)) else 0
+	local potions = if typeof(collection.potions) == "table" then table.clone(collection.potions) else {}
+	local current = potions[itemId] or 0
+	local added = math.clamp(EconomyShop.Surprises.PotionStackMax - current, 0, wanted)
+	if added <= 0 then
+		return 0
+	end
+	potions[itemId] = current + added
+	collection.potions = potions
+	if typeof(collection.owned) == "table" then
+		collection.owned[itemId] = true
+	end
+	PlayerDataService.MarkDirty(player)
+	ItemsV7Service.Refresh(player)
+	return added
 end
 
 function ItemsV7Service.GetRefusals(): { [string]: number }

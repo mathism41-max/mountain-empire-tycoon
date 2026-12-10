@@ -65,6 +65,14 @@
 --                  du serveur passe en soir pour tous ; les bonus seulement pour le joueur qui a la dérogation).
 --                  À allumer après : relecture QA (argent), bandeau et icône du HUD (ui-ux), Play.
 
+-- Boutique Robux du lancement (DEC-101, DEC-107, DEC-118 ; Config/Monetization) :
+--   RobuxShop    : pack « Pionnier » (produit de développeur, une fois, 24 h réelles depuis le carnet), pass VIP, pass
+--                  ×2 argent (Services/RobuxShopService, RobuxPasses ; Controllers/RobuxShopController). Éteint : la
+--                  Remote RobuxShopBuy répond "Unavailable", ProcessReceipt n'accorde rien (NotProcessedYet : Roblox
+--                  renverra le reçu quand le drapeau sera allumé), aucun effet (ni ×2, ni VIP, ni pack), aucune écriture.
+--                  Dérogation Studio : MET_Debug « RobuxShopOn ». À allumer après : création des produits par le Studio
+--                  (accord du créateur), écran de l'ui-ux, relecture QA (argent, sauvegarde, achats), Play.
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -81,6 +89,7 @@ export type FeaturesConfig = {
 	Companions: boolean,
 	ItemsV7: boolean,
 	Evenings: boolean,
+	RobuxShop: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -99,6 +108,7 @@ local Features: FeaturesConfig = table.freeze({
 	Companions = false,
 	ItemsV7 = false,
 	Evenings = false,
+	RobuxShop = false,
 })
 
 return Features

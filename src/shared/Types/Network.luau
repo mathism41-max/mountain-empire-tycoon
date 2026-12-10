@@ -123,6 +123,9 @@ export type RemoteName =
 	| "DecorAuto"
 	| "DecorAutoPreview"
 	| "ModelsState"
+	-- Boutique Robux du lancement (DEC-118, Services/RobuxShopService ; "Unavailable" tant que Features.RobuxShop est éteint) :
+	| "RobuxShopBuy"
+	| "RobuxShopEvent"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -840,6 +843,28 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : réplique d'un visiteur touché par une boule (Types/Gadget.VisitorReply)",
 	},
+	-- ===== Boutique Robux du lancement (DEC-101, DEC-107, DEC-118 ; Services/RobuxShopService, Types/RobuxShop ; ÉTEINTE
+	-- tant que Config/Features.RobuxShop = false : réponse ActionResult "Unavailable", rien d'autre) =====
+	-- Client -> serveur : (offerId: "Pack" | "Vip" | "X2") « ouvre-moi l'achat de cette offre ». INTENTION seulement :
+	-- aucun prix, aucun montant, aucun identifiant Roblox ne vient du client. Le serveur vérifie : drapeau, profil chargé,
+	-- offre créée (identifiant de Config/Monetization non nul), pass pas déjà possédé, pack proposé (après le carnet),
+	-- dans sa fenêtre de 24 h réelles et jamais acheté, aucune fenêtre d'achat déjà ouverte ; puis il ouvre LUI-MÊME la
+	-- fenêtre Roblox (PromptProductPurchase / PromptGamePassPurchase). L'attribution passe par ProcessReceipt (produit)
+	-- ou PromptGamePassPurchaseFinished + UserOwnsGamePassAsync (passes), jamais par cette Remote. Réponse : ActionResult.
+	RobuxShopBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : ouvrir la fenêtre d'achat Robux d'une offre (intention seulement)",
+	},
+	-- Serveur -> client : (event: Types/RobuxShop.ShopEvent) mise en scène du pack (PackCelebration), prime en attente du
+	-- carnet (PackDeferred), reste du ×2 du pack converti en € (X2Converted), fenêtre d'achat fermée (PurchaseClosed),
+	-- pass reconnu (PassOwned). Affichage seulement : l'argent est déjà versé par le serveur.
+	RobuxShopEvent = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : événements de la boutique Robux (Types/RobuxShop.ShopEvent), affichage",
+	},
 	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
 	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
@@ -1114,6 +1139,8 @@ local NAMES = table.freeze({
 	DecorAuto = "DecorAuto" :: RemoteName,
 	DecorAutoPreview = "DecorAutoPreview" :: RemoteName,
 	ModelsState = "ModelsState" :: RemoteName,
+	RobuxShopBuy = "RobuxShopBuy" :: RemoteName,
+	RobuxShopEvent = "RobuxShopEvent" :: RemoteName,
 })
 
 for name in NAMES do

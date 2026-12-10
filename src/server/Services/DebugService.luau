@@ -332,6 +332,7 @@ local ChairRideService = require(script.Parent.ChairRideService)
 local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
 local RegionPolicyService = require(script.Parent.RegionPolicyService)
+local RobuxShopService = require(script.Parent.RobuxShopService)
 local TelemetryService = require(script.Parent.TelemetryService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
@@ -3370,6 +3371,8 @@ WornV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
 -- DEC-107 G et E : journal des événements d'analyse (Analytics…) et PolicyService des coffres payants (Policy…).
 TelemetryService.Register(COMMANDS, resolvePlayer, noPlayer)
 RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Boutique Robux du lancement (DEC-118) : RobuxShopOn, RobuxShop, RobuxReceipt, RobuxPass, RobuxPackReset.
+RobuxShopService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3403,6 +3406,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in RegionPolicyService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in RobuxShopService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

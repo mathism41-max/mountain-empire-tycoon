@@ -311,6 +311,20 @@ local PlayerAttributes = table.freeze({
 	-- catalogue équipé ET possédé à la place "Aura" / "Impact" (Config/WornFx) ; absent : aucun ou drapeau éteint.
 	Aura = "Aura",
 	Impact = "Impact",
+	-- Boutique Robux du lancement (Services/RobuxShopService, Types/RobuxShop ; absents tant que Features.RobuxShop est
+	-- éteint). Écrits par le SERVEUR seulement ; affichage seulement (le serveur revérifie tout à l'achat).
+	RobuxShopOn = "RobuxShopOn", -- boolean : boutique active pour ce joueur
+	RobuxVip = "RobuxVip", -- boolean : pass VIP possédé (répliqué à tous : titre doré, tag de chat)
+	RobuxX2 = "RobuxX2", -- boolean : pass ×2 argent possédé
+	PackState = "PackState", -- string : Types/RobuxShop.PackStatus ("Hidden" | "Offered" | "Expired" | "Bought")
+	PackEndsAt = "PackEndsAt", -- number : fin de la fenêtre de 24 h du pack (os.time() du serveur ; 0 = aucune)
+	PackX2Left = "PackX2Left", -- number : secondes de ×2 du pack restantes (temps en ligne)
+	PackX2Active = "PackX2Active", -- boolean : le ×2 du pack s'applique (false : il attend un temporaire plus fort)
+	PioneerSign = "PioneerSign", -- boolean : enseigne dorée du guichet (pack ; répliqué à tous)
+	PioneerSled = "PioneerSled", -- boolean : motoneige « Pionnier » dans l'inventaire (pack)
+	RobuxPricePack = "RobuxPricePack", -- number : prix en Robux lu par GetProductInfo (0 = inconnu : ne rien afficher)
+	RobuxPriceVip = "RobuxPriceVip",
+	RobuxPriceX2 = "RobuxPriceX2",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -629,6 +643,8 @@ export type ActionKind =
 	| "DecorSet"
 	| "DecorClear"
 	| "DecorAuto"
+	-- Boutique Robux du lancement (RobuxShopService ; "Unavailable" tant que Features.RobuxShop est éteint) :
+	| "RobuxShopBuy"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {

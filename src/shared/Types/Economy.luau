@@ -42,6 +42,10 @@ export type CreditReason =
 	| "Vip"
 	| "Race"
 	| "Tip" -- v7 (COFFRES_V7 §8) : pourboire du visiteur touché par une boule de neige ; prime (BonusCap), TipService
+	-- Boutique Robux (DEC-107, COFFRES_V7 §17.1) : prime du pack « Pionnier » et minutes de ×2 converties en € (pass ×2).
+	-- Payeur RÉSERVÉ (RobuxShopService, IssuePackPayer) : ni recette client ni prime (hors totalEarned, customerEarned,
+	-- bonusEarned, donc hors BonusCap et hors revenu de référence du cadeau du jour), ni largeCredit ni earnRate.
+	| "Pack"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
@@ -151,6 +155,7 @@ local CREDIT_REASONS: { [string]: boolean } = table.freeze({
 	Vip = true,
 	Race = true,
 	Tip = true,
+	Pack = true,
 })
 local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Slope = true,
