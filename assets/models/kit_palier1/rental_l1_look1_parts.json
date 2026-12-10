@@ -1,0 +1,56 @@
+{
+ "name": "MET_Building_Rental_L1_Look1",
+ "triangles": 1028,
+ "parts": {
+  "MET_Building_Rental_L1_Look1_Accent": 48,
+  "MET_Building_Rental_L1_Look1_Anchor": 8,
+  "MET_Building_Rental_L1_Look1_BlockDark": 116,
+  "MET_Building_Rental_L1_Look1_BlockIron": 96,
+  "MET_Building_Rental_L1_Look1_BlockLight": 148,
+  "MET_Building_Rental_L1_Look1_BlockSand": 60,
+  "MET_Building_Rental_L1_Look1_BlockStone": 84,
+  "MET_Building_Rental_L1_Look1_BlockTimber": 184,
+  "MET_Building_Rental_L1_Look1_Light": 12,
+  "MET_Building_Rental_L1_Look1_Primary": 12,
+  "MET_Building_Rental_L1_Look1_Secondary": 72,
+  "MET_Building_Rental_L1_Look1_Sign_BlockSand": 12,
+  "MET_Building_Rental_L1_Look1_Snow": 176
+ },
+ "size_studio": [
+  17.34,
+  13.22,
+  13.49
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   9.4,
+   -4.85
+  ],
+  "Door": [
+   -3.8,
+   0.0,
+   -6.1
+  ],
+  "Customer": [
+   2.75,
+   0.0,
+   -6.7
+  ],
+  "Staff": [
+   2.75,
+   0.7,
+   -2.3
+  ],
+  "Lamp": [
+   -6.15,
+   6.47,
+   -5.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Counter"
+ ],
+ "date": "2026-12-10"
+}

@@ -1172,3 +1172,20 @@ Scripts `tools/blender/model_chest_arena.py` (modèles, planches, finition, fich
 - **Détails peints = pièces plates** (2 triangles par trait) : runes, gravures de montagnes et de sapins, volutes, fissures de lave ; pas de géométrie lourde. Runes inventées pour le jeu (aucune écriture réelle, aucun logo).
 - **Coffres** : même gabarit (caisse 4,4 × 3,0, voûte haute et creuse), 7 pièces partagées + ornements partagés entre paliers ; 1 636 (Commun) à 2 332 (Divin) triangles (budget 2 500), 9 à 14 MeshParts. Commun bois et fer, gemme verte au moraillon ; Rare fer riveté, gemme bleue ; **Épique marbre violet**, ferrures de glace, couronne de cristaux et glaçons ; Légendaire or, couronne à 5 flèches, volutes ; Mythique pierre de lave (`CrackedLava`), fissures lumineuses, cornes, flammes ; Divin nacre et or, ailes, étoile ; Limited obsidienne, éclats, liserés irisés, gemme sertie d'or.
 - **Mouvements** (`assets/animations/coffres/*.json`, aperçus MP4 refaits en V2) : `land`, `idle` (boucle), `open`, plus forts et plus longs avec la rareté ; rejoués par le code (CFrame), pas de squelette.
+
+## 67. Paliers manquants de la V1 : tapis roulant 1 et 3, canon à neige 1, location 1, ligne du téléski 1 (2026-12-10)
+Script `tools/blender/model_palier1_bois.py`, fiche `docs/reports/import-palier1-bois-2026-12-10.md`, planches `docs/reports/img/import-palier1-bois-*-2026-12-10.png` (avatar de 5 studs) ; généré, exporté et relu, **pas importé**.
+
+| Modèle | Planche | Triangles | MeshParts | Size Studio (studs) |
+|---|---|---|---|---|
+| `MET_School_Carpet_A_Look1` (bordures et carters en blocs, portique à socles de pierre, tunnel de cadres à dalles plates en escalier) | 114 | 2 072 | 11 | 11,00 × 14,00 × 134,00 |
+| `MET_School_Carpet_A_Look3` (portique de bois sur piliers de pierre, galerie vitrée en berceau, lanternes, guirlandes) | 114 | 5 506 | 14 | 11,00 × 14,00 × 134,00 |
+| `MET_Equip_SnowCannon_A_Look1` (tour de blocs, fût octogonal, buse grise, gyrophare chaud) | 111 | 736 | 12 | 5,60 × 9,51 × 7,47 |
+| `MET_Building_Rental_L1_Look1` (cabane de blocs à pignon, grand comptoir ouvert, étagères de matériel) | 31, 64b | 1 028 | 13 | 17,34 × 13,22 × 13,49 |
+| `MET_Lift_Pylon_A_Look1` (mât de bois, matelas sable, galets à 12,3) | 66 | 388 | 7 | 6,60 × 12,18 × 2,80 |
+| `MET_Lift_TBarHanger_A_Look1` (perche : pince, ressort, barre en T) | 66 | 68 | 4 | 1,80 × 5,40 × 0,60 |
+
+- **Contrat avant la forme** : chaque version reprend le pivot, la boîte et les repères du modèle déjà branché (tapis : `CARPET_MARKS` et boîte `_Anchor` de `MET_School_Carpet_A` ; canon : `HeadPivot`, `Nozzle`, `FanAxis`, groupes `Head`, `Fan` de `MET_Tree_SnowCannon` ; ligne du téléski : appui du câble à 12,3 et ±2,5, perche pendue 5 studs sous le câble). Une version de palier se remplace sans toucher au code des routes ni des animations.
+- **Palier 1** (DEC-077) : nouvelle clé `BlockSand` (#C4A06E, SmoothPlastic) pour les planches d'enseigne vierges et les matelas de protection, à la place du rouge et du jaune des planches. Les emplacements de couleur (`Primary`, `Secondary`, `Accent`) restent bruns par défaut au palier 1.
+- **Palier 3** du tapis : textures déjà envoyées seulement (`rough_wood`, `wood_plank_wall`, `rustic_stone_wall_02`), vitres claires `Pane` (transparence 0,45), une guirlande et deux lanternes pour la nuit (DEC-103).
+- Nommage des versions (convention du lot V1) : 3 = sans suffixe, 2 = `_Look2`, 1 = `_Look1`. **Exception** : le tapis existant `MET_School_Carpet_A` est déjà le palier 2 en jeu, d'où `_Look3` pour le palier 3 ; et `MET_Lift_Pylon_A` (sans suffixe) est le pylône du téléski restauré, pas la version 3 de `MET_Lift_Pylon_A_Look1`.

@@ -1,0 +1,29 @@
+{
+ "name": "MET_Lift_TBarHanger_A_Look1",
+ "triangles": 68,
+ "parts": {
+  "MET_Lift_TBarHanger_A_Look1_Anchor": 8,
+  "MET_Lift_TBarHanger_A_Look1_BlockDark": 24,
+  "MET_Lift_TBarHanger_A_Look1_BlockIron": 24,
+  "MET_Lift_TBarHanger_A_Look1_BlockSand": 12
+ },
+ "size_studio": [
+  1.8,
+  5.4,
+  0.6
+ ],
+ "markers": {
+  "Cable": [
+   0.0,
+   5.15,
+   0.0
+  ],
+  "Bar": [
+   0.0,
+   0.15,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}
