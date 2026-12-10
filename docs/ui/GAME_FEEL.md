@@ -171,3 +171,6 @@ Non repris de Gemini : `FormaterCentimes` (doublon de `Format.Money`), `Pop` (2e
 **Calme** (rien ne bouge, valeur finale tout de suite) : « Réduire les mouvements » de Roblox, OU Confort « réduire les secousses », OU effets d'action « Désactivés ». Le style Carnet de Steve (DEC-076) ne change pas : même billet vert, mêmes sons (le billet de l'achat est muet, le son reste celui de « Purchase »).
 
 Test en Play : acheter une plaque à l'écran (billet du solde vers la plaque, solde qui descend en défilant), servir au guichet (pièce vers le solde, solde qui monte), puis activer « Réduire les mouvements » : plus de vol, solde direct.
+
+## 3e essai du créateur (2026-12-10)
+Texte flottant à l'écran ancré sur un élément du haut (plaque d'argent, niveau) : s'il croise un bandeau visible du haut (planche, prochain achat, objectif ; `Feedback.SetTopBands`), il part sous le plus bas de ces bandeaux (+ 10 px) et descend, au lieu de passer derrière (`OneCueRules.FloatTop`). Voir `PRISE_EN_MAIN_ULTRA.md` §2.6 point 1.

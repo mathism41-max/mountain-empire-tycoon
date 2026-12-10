@@ -70,7 +70,8 @@ return function(test: TestKit.TestFn)
 
 	test("effet et montant : unités du jeu, €/min arrondis, rien si nul", function()
 		Equal(R.Effect("Cafe", 4), "+4 clients sur 100 prennent un chocolat")
-		Equal(R.Effect("Rental", 1), "+1 skieurs équipés sur 100 louent des skis de test")
+		-- 3e essai du créateur (2026-12-10) : accord après un compteur (Strings.Fill / Strings.Agree).
+		Equal(R.Effect("Rental", 1), "+1 skieur équipé sur 100 loue des skis de test")
 		Equal(R.Effect("Village", 6), "+6 clients sur 100 font un achat de plus au village")
 		Equal(R.Effect("Cafe", 0), "")
 		Equal(R.Effect("Inconnu", 2), "")

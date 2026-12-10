@@ -86,3 +86,10 @@ Constat : titre de l'avertissement grand, mais texte et surtout libellés « Ré
 5. Tests : `OneCue.spec` (facteur des plafonds, planchers, bouton ≥ texte de 0,47 à 2).
 
 Mesures attendues dans Studio (fenêtre 1734 × 507) : texte ≈ 18 px, libellés ≈ 20-22 px, titre ≈ 26 px ; à 1920 × 1080 : texte 36, libellés ≈ 39, titre 60 (inchangé).
+
+## 14. 3e essai du créateur (2026-12-10, fenêtre Studio 1734 × 507 ; statut `généré`)
+Carte « Bon retour ! » du chargement (avant « Jouer ») : « Bon retour ! » et le nom de la station toujours minuscules. Cause : textes ajustés à leur boîte (TextScaled), la boîte de 52 px de référence ne faisait que 32 px à l'échelle 0,62. Correctif (`UI/BootScreen.buildReturn`, `UI/BootConfig.TextFloors`) : même règle de taille minimale que l'avertissement (§13) :
+- planchers en pixels écran (MinTextSize) : « Bon retour ! » 26 et nom 26 (= titre de l'avertissement), étoiles et lignes 18 (= texte), bandeau « Nouveautés » 15 (= note) ;
+- boîtes plus hautes pour les tenir : « Bon retour ! » 64, nom 74, étoiles 46, lignes 40 (référence) ; plaque 720 × 256 (au lieu de 226), centrée à 47,5 % de la hauteur, entre le titre remonté (bas à 211) et le bandeau « Nouveautés » (haut à 478) ;
+- à 0,62 : « Bon retour ! » ≈ 40 px (au lieu de 32), nom ≈ 46 px (au lieu de 38) ; à 1080p rien ne change (les plafonds limitaient déjà le texte).
+Testé (règles) par `tests/unit/OneCue.spec` ; à vérifier en jeu dans la fenêtre 1734 × 507 et à la télé.

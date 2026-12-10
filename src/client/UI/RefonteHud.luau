@@ -78,6 +78,7 @@ local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
+local PhoneNotice = require(script.Parent:WaitForChild("PhoneNotice"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
@@ -1387,6 +1388,19 @@ local function build(playerGui: Instance)
 			Notices.PlaceToast()
 		end)
 	end
+	-- 3e essai du créateur (2026-12-10) : les gains flottants (« +5,00 € », « +1 XP ») partent sous ces mêmes bandeaux.
+	Feedback.SetTopBands(function(): { GuiObject }
+		return { board, nextChip, goalChip }
+	end)
+	-- Demande du créateur (2026-12-10) : messages d'information en petites notifications en haut à droite, jamais sur
+	-- les plaques (argent, réputation, niveau) ni sur les bandeaux (planche, prochain achat, objectif).
+	PhoneNotice.Init({
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		avoid = function(): { GuiObject }
+			return { moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
+		end,
+	})
 
 	-- Invite contextuelle (bas centre) : « [Carré] Acheter · 20 € ». Tactile : l'invite est un bouton.
 	promptButton = make("TextButton", {

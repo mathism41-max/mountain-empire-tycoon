@@ -121,6 +121,15 @@ return table.freeze({
 		WarningBody = 18,
 		WarningNote = 15,
 		WarningButton = 20,
+		-- 3e essai du créateur (2026-12-10) : carte « Bon retour ! » du chargement encore minuscule dans la fenêtre
+		-- 1734 × 507. Même règle que l'avertissement : « Bon retour ! » et le nom jamais sous le titre (26), étoiles et
+		-- lignes jamais sous le texte (18), bandeau « Nouveautés » jamais sous la note (15). Textes ajustés à leur
+		-- boîte : plancher posé en MinTextSize, boîtes de la plaque agrandies pour le tenir (BootScreen.buildReturn).
+		Welcome = 26,
+		StationName = 26,
+		Stars = 18,
+		ReturnLine = 18,
+		NewsLine = 15,
 	}),
 	-- Textes des trois listes : Strings.Boot.Tips[id] (identifiants T, B et S ; anglais dans Strings.Boot.English.Tips).
 	Tips = table.freeze(TIPS),

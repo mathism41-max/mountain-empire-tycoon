@@ -1,5 +1,9 @@
 --!strict
--- OneCue.spec : 2e essai du créateur en partie neuve (2026-12-10) : UI/OneCueRules (bandeau à jour dès l'achat, même consigne que Marcel, Marcel puis message, message sous les bandeaux), UI/TextCaps (plafonds jamais sous leur base, planchers des textes fixes), BootConfig (boutons de l'avertissement ≥ texte), Strings.Spotlight (« Passer l'aide »). Propriétaire : ui-ux (relecture lead-luau-developer).
+-- OneCue.spec : 2e et 3e essais du créateur en partie neuve (2026-12-10). 3e essai : gains flottants sous les bandeaux
+-- (OneCueRules.FloatTop), pas d'invite « Améliorer » au Réveil (UpgradePrompt), Entrée / Croix valident la carte hors
+-- ligne (ConfirmKey), accord après un compteur (Strings.Fill), planchers de la carte « Bon retour ! » (BootConfig),
+-- petites notifications en haut à droite (PhoneNotice, PhoneDuration, PhoneTop).
+-- 2e essai : UI/OneCueRules (bandeau à jour dès l'achat, même consigne que Marcel, Marcel puis message, message sous les bandeaux), UI/TextCaps (plafonds jamais sous leur base, planchers des textes fixes), BootConfig (boutons de l'avertissement ≥ texte), Strings.Spotlight (« Passer l'aide »). Propriétaire : ui-ux (relecture lead-luau-developer).
 -- Spécifications : docs/ui/PRISE_EN_MAIN_ULTRA.md §2.5, docs/ui/DEMARRAGE.md §3.
 -- Écrite le 2026-12-10, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
@@ -122,6 +126,90 @@ return function(test: TestKit.TestFn)
 			True(button >= body - 0.5, `échelle {scale} : bouton {button} ≥ texte {body}`)
 		end
 		True(floors.WarningBody >= 18, "texte ≥ 18 px écran (règle PC de game-ui-design)")
+	end)
+
+	test("3e essai : gains flottants sous les bandeaux du haut qui croisent leur colonne", function()
+		local bands = { { left = 500, right = 1100, bottom = 140 }, { left = 520, right = 1080, bottom = 0 / 0 } }
+		local y, down =
+			R.FloatTop({ y = 60, anchorTop = 10, left = 700, right = 900, rise = 70, downward = true }, bands, 10)
+		Equal(y, 150, "« +5,00 € » de la plaque d'argent : sous le bandeau d'objectif (+ écart)")
+		True(down, "et il descend")
+		y, down =
+			R.FloatTop({ y = 60, anchorTop = 10, left = 1300, right = 1500, rise = 70, downward = true }, bands, 10)
+		Equal(y, 60, "colonne de droite (niveau) hors des bandeaux : inchangé")
+		y, down =
+			R.FloatTop({ y = 180, anchorTop = 150, left = 700, right = 900, rise = 70, downward = false }, bands, 10)
+		Equal(y, 180)
+		True(down, "sous les bandeaux mais montait dedans : il descend")
+		y, down =
+			R.FloatTop({ y = 400, anchorTop = 360, left = 700, right = 900, rise = 70, downward = false }, bands, 10)
+		Equal(y, 400)
+		True(not down, "loin des bandeaux : il monte comme avant")
+		y = R.FloatTop({ y = 60, anchorTop = 10, left = 700, right = 900, rise = 70, downward = true }, {}, 10)
+		Equal(y, 60, "aucun bandeau visible : inchangé")
+	end)
+
+	test("3e essai : pas d'invite « Améliorer » pendant le Réveil", function()
+		True(not R.UpgradePrompt("Awakening"), "accueil : la consigne est une plaque")
+		True(R.UpgradePrompt("Station"), "après le Réveil : l'invite revient")
+		True(R.UpgradePrompt(nil), "phase inconnue : comme avant")
+	end)
+
+	test("3e essai : Entrée, Entrée du pavé et Croix valident la carte hors ligne", function()
+		True(R.ConfirmKey("Return"))
+		True(R.ConfirmKey("KeypadEnter"))
+		True(R.ConfirmKey("ButtonA"))
+		True(not R.ConfirmKey("ButtonB"), "Rond : fermer (RefonteKit.Window)")
+		True(not R.ConfirmKey("E"))
+		True(not R.ConfirmKey(nil))
+	end)
+
+	test("3e essai : accord singulier / pluriel après un compteur", function()
+		local D = Strings.Refonte.Daily
+		Equal(Strings.Fill(D.Streak, { n = 1 }), "Série : 1 jour", "« Série : 1 jours » vu en jeu")
+		Equal(Strings.Fill(D.Streak, { n = 0 }), "Série : 0 jour", "français : singulier sous 2")
+		Equal(Strings.Fill(D.Streak, { n = 2 }), "Série : 2 jours")
+		Equal(Strings.Fill("{count} pistes damées !", { count = 1 }), "1 piste damée !")
+		Equal(Strings.Fill("+{n} clients sur 100 achètent", { n = 1 }), "+1 client sur 100 achète")
+		Equal(Strings.Fill("Accueille {n} skieurs dans ta station", { n = "1" }), "Accueille 1 skieur dans ta station")
+		Equal(Strings.Fill("{n} emplacements restent vides", { n = 1 }), "1 emplacement reste vide")
+		Equal(Strings.Fill("Welcome {n} skiers", { n = 1 }), "Welcome 1 skier")
+		Equal(Strings.Fill("Welcome {n} skiers", { n = 0 }), "Welcome 0 skiers", "anglais : pluriel à 0")
+		Equal(Strings.Fill("{a} → {b} skieurs/min", { a = 1, b = "7,1" }), "1 → 7,1 skieurs/min")
+		Equal(Strings.Fill("Niveau {level} requis", { level = 1 }), "Niveau 1 requis", "mot hors liste : inchangé")
+		Equal(Strings.Fill("{x} jours", {}), "{x} jours", "clé absente : modèle laissé tel quel")
+	end)
+
+	test("3e essai : carte « Bon retour ! » du chargement, mêmes planchers que l'avertissement", function()
+		local floors = Config.TextFloors
+		True(floors.Welcome >= floors.WarningTitle, "« Bon retour ! » ≥ titre de l'avertissement")
+		True(floors.StationName >= floors.Welcome, "nom de la station ≥ « Bon retour ! »")
+		True(floors.Stars >= floors.WarningBody and floors.ReturnLine >= floors.WarningBody, "lignes ≥ texte")
+		True(floors.NewsLine >= floors.WarningNote, "bandeau ≥ note")
+		-- Fenêtre 1734 × 507 (échelle ≈ 0,62) : boîtes de la plaque (64, 74, 46, 40 de référence) assez hautes.
+		True(64 * 0.62 >= floors.Welcome and 74 * 0.62 >= floors.StationName, "boîtes ≥ plancher")
+		True(46 * 0.62 >= floors.Stars and 40 * 0.62 >= floors.ReturnLine, "boîtes ≥ plancher")
+	end)
+
+	test("3e essai : petites notifications pour l'information, la carte pour la consigne", function()
+		for _, kind in { "Info", "Money", "Progress", "Success" } do
+			True(R.PhoneNotice(kind, nil), `{kind} : petite notification`)
+		end
+		for _, kind in { "Objective", "Story", "Error" } do
+			True(not R.PhoneNotice(kind, nil), `{kind} : reste dans la carte`)
+		end
+		True(not R.PhoneNotice("Success", "error"), "un refus reste dans la carte")
+		True(not R.PhoneNotice(nil, nil))
+		Equal(R.PhoneDuration("2,1 skieurs/min"), 3 + 15 / 40, "texte court : un peu plus de 3 s")
+		Equal(R.PhoneDuration(string.rep("a", 200)), 4, "4 s au plus")
+		Equal(R.PhoneDuration(nil), 3)
+		local boxes = {
+			{ left = 355, right = 925, bottom = 60 }, -- plaques
+			{ left = 340, right = 940, bottom = 150 }, -- planche du Réveil
+		}
+		Equal(R.PhoneTop(8, 956, 1216, boxes, 8), 8, "1280 de large : colonne libre à droite, sous la barre")
+		Equal(R.PhoneTop(8, 900, 1160, boxes, 8), 158, "colonne qui croise la planche : sous elle")
+		Equal(R.PhoneTop(8, 956, 1216, {}, 8), 8)
 	end)
 
 	test("« Passer l'aide » dit ce qu'il passe", function()
