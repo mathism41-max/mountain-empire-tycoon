@@ -391,7 +391,9 @@ end
 -- Look d'arène (glace / obsidienne) sur un Model déjà fini ; lumières recolorées aussi. Exposé en attribut pour le code.
 local function setArenaLook(model: Model, lookName: string)
 	for _, part in meshesOf(model) do
-		local _, key = splitName(part)
+		local _, nameKey = splitName(part)
+		local attrKey = part:GetAttribute("MET_Key") -- pièces déjà renommées (Shell, Floor…) : la clé est dans l'attribut
+		local key = if typeof(attrKey) == "string" then attrKey else nameKey
 		local lk = if key then ARENA_LOOKS[lookName][key] else nil
 		if lk then
 			applyLook(part, lk)

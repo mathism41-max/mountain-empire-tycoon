@@ -270,3 +270,19 @@ end
 - Les designs montrent 9 socles visibles (le 10e est caché derrière le socle central) : les 10 repères `Slot_*` sont gardés ; `Slot_06` (derrière) peut rester vide.
 - Art Bible §47.2 dit que Limited « ne sort jamais d'un coffre » ; DEC-133 prévoit un « coffre Limited » : le modèle existe, son usage reste à décider (Design).
 - Aucun son fourni (seulement des repères `Sound_*`) ; les mouvements sont des données que le Lead rejoue (rien n'est lu par le jeu aujourd'hui).
+
+## Résultat de l'import (Studio Director, 2026-12-10 soir, accord du créateur : « Parfait » sur la V2 + accord permanent d'import)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 507), vu en Play dans l'arène (essais Legendary et Limited).
+
+| Modèle | Asset ID | Modération | Taille après FinishImport | MeshParts |
+|---|---|---|---|---|
+| `MET_ChestArena_Cave_A` | 83056948138422 | Approved | 71,00 × 23,03 × 71,00 | 20 / 20 |
+| `MET_ChestArena_Plinth_A` | 89993742154615 | Approved | 3,00 × 1,90 × 2,60 | 3 / 3 |
+| `MET_ChestArena_ChestKit_A` | 82634290033390 | Approved | 7,29 × 5,42 × 4,13 | 28 / 28 |
+
+- Dossier créé : `ReplicatedStorage.MET_Assets.ChestArena` ; contenu : les 3 modèles, `MET_ChestArena_Cave_A_Obsidian`, `Chests` (7 raretés).
+- Finition : `[MET] MET_ChestArena_Cave_A : 20 MeshParts, 46 repères, 10 lumières, 3 Parts de collision, look Ice ; copie MET_ChestArena_Cave_A_Obsidian` ; socle 3 MeshParts, 2 repères ; kit : Common 9, Rare 11, Epic 12, Legendary 12, Mythic 13, Divine 14, Limited 13 MeshParts.
+- **Défaut corrigé dans la finition** : `setArenaLook` relisait la clé dans le nom de la pièce APRÈS le renommage (Shell, Floor…) : arène restée en Plastic gris #A3A2A5. Correctif : clé lue dans l'attribut `MET_Key` (finish_arene_coffres_studio.luau et son générateur model_chest_arena.py) ; looks reposés en Studio (glace : Shell Glacier #7BB1DA ; obsidienne : Shell Glass #1A1622).
+- Captures Play : `import-arene-coffres-studio-legendaire-2026-12-10.jpg`, `import-arene-coffres-studio-limited-2026-12-10.jpg`.
+- Constats pour le Lead : l'essai Limited annonce « look Obsidian » mais montre l'arène de glace (arène réutilisée, look non rebasculé) ; le HUD reste visible pendant la scène (branchement ui-ux pas fait).
