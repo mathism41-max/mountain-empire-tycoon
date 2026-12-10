@@ -1260,3 +1260,11 @@ Coffres (« case opening ») :
 4. **Toute l'ouverture se fait dans l'interface** : plus de coffre posé au sol dans le monde (UI/ChestOpening à revoir).
 5. **Priorité : perfectionner l'interface d'ouverture, les effets visuels et sonores, et les images du contenu des coffres.** La carte actuelle (paquet cadeau générique, « Autocollant · Dameuse », bandeau de rareté « Commun ») est refusée : à refaire entièrement, propositions d'idées au créateur d'abord.
 6. **L'utilité des coffres sera trouvée plus tard.**
+
+## DEC-130 — Coffres : bande qui défile, coffre de bienvenue, coffres rares en vente (2026-12-10, créateur)
+1. **Ouverture = la bande qui défile**, dans l'interface, animation très soignée (« une sorte d'addiction de vouloir ouvrir un coffre »).
+2. **Coffre de bienvenue** offert par Marcel vers 8-10 min (au lieu du coffre en pin à 18 min) : le coffre de glace version Épique ou mieux (EconomyShop.IceChestEpicOdds), vraies chances affichées, rien de scripté.
+3. **Les coffres les plus rares s'achètent dans la Boutique en argent du jeu**, sous certaines conditions, à des prix extrêmes (le joueur mesure la valeur du coffre de départ) ; atteignables après assez de temps de jeu.
+4. **Aussi achetables en Robux** (accord du créateur produit par produit ; PolicyService et chances affichées obligatoires).
+5. **Réductions** : par certaines quêtes, et pendant certaines intempéries (soldes de la Boutique, comme les boosts météo).
+Suite (après la soirée du 10/12) : économie (prix extrêmes, conditions, réductions, simulation), ui-ux (maquette de la bande avant code), Lead (coffre de bienvenue, Boutique).
