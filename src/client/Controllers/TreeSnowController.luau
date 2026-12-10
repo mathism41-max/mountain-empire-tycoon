@@ -8,6 +8,8 @@
 --   de la carte, jusqu'à 3 500, ModelStreamingMode Atomic) et des dossiers `Trees` des décors de vallée
 --   (MET_Map.Valleys.Valley_<i>.<décor>.Trees). Indexés dans une GRILLE (maille CellStuds) à leur arrivée en streaming
 --   (ChildAdded) et retirés à leur départ (ChildRemoved) : aucune recherche sur tout le monde, aucun Touched.
+--   Relecture QA 2, S3-17 : les sapins à indexer passent par une FILE traitée par tranches (au plus IndexBudgetMs par
+--   image, SnowLifeRules.IndexContinue) : plus d'à-coup à l'arrivée (3 500 GetBoundingBox d'un coup auparavant).
 -- - Détection : CheckHz fois par seconde, pour le joueur local et au plus MaxOthers autres joueurs proches de la
 --   caméra ; 9 mailles autour de chacun ; SnowLifeRules.Brushes (distance à plat, hauteur, vitesse observée).
 --   Recharge CooldownSeconds par sapin ; au plus MaxPuffsPerSecond bouffées par seconde en tout.
@@ -72,6 +74,9 @@ local budgetAt = 0
 local budgetLeft = CFG.MaxPuffsPerSecond
 local puffs = 0
 local level: SnowLifeRules.Level = "Full"
+local indexQueue: { Instance } = {} -- S3-17 : sapins arrivés, pas encore indexés
+local indexHead = 1
+local indexing = false
 
 -- ===== Grille =====
 
@@ -121,6 +126,9 @@ local function track(child: Instance)
 	if trees[model] ~= nil or string.sub(model.Name, 1, #CFG.TreePrefix) ~= CFG.TreePrefix then
 		return
 	end
+	if not model:IsDescendantOf(Workspace) then
+		return -- reparti (streaming) avant son tour dans la file
+	end
 	local ok, box, size = pcall(function(): (CFrame, Vector3)
 		return model:GetBoundingBox()
 	end)
@@ -144,14 +152,51 @@ local function track(child: Instance)
 	addToGrid(tree)
 end
 
+-- S3-17 : vide la file par tranches bornées en temps (une par image), puis s'arrête.
+local function drainIndex()
+	while indexHead <= #indexQueue do
+		local started = os.clock()
+		local done = 0
+		while
+			SnowLifeRules.IndexContinue(
+				done,
+				#indexQueue - indexHead + 1,
+				(os.clock() - started) * 1000,
+				CFG.IndexBudgetMs,
+				CFG.IndexMinPerSlice
+			)
+		do
+			local child = indexQueue[indexHead] -- pas de trou en tête (# resterait fiable) : la file est vidée à la fin
+			indexHead += 1
+			track(child)
+			done += 1
+		end
+		if indexHead <= #indexQueue then
+			RunService.Heartbeat:Wait()
+		end
+	end
+	table.clear(indexQueue)
+	indexHead = 1
+	indexing = false
+end
+
+local function enqueue(child: Instance)
+	if not child:IsA("Model") then
+		return
+	end
+	table.insert(indexQueue, child)
+	if not indexing then
+		indexing = true
+		-- Atomic : le modèle arrive entier ; la 1re tranche attend la fin de l'image pour sa boîte.
+		task.defer(drainIndex)
+	end
+end
+
 local function watchFolder(container: Instance)
 	for _, child in container:GetChildren() do
-		track(child)
+		enqueue(child)
 	end
-	container.ChildAdded:Connect(function(child)
-		-- Atomic : le modèle arrive entier ; on attend la fin de l'image pour sa boîte.
-		task.defer(track, child)
-	end)
+	container.ChildAdded:Connect(enqueue)
 	container.ChildRemoved:Connect(untrack)
 end
 

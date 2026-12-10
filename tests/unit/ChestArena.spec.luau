@@ -408,4 +408,15 @@ return function(test: TestKit.TestFn)
 			Near((same.Position - eye).Magnitude, 0, 1e-3, "objet sur l'œil : aucune erreur")
 		end
 	)
+	test("ArenaLight (QA 2, S3-14) : écriture d'un effet du monde pendant la scène", function()
+		Equal(ChestArenaRules.EffectWrite(false, false, false), "Write", "hors scène : écriture directe")
+		Equal(ChestArenaRules.EffectWrite(false, true, false), "Write")
+		Equal(
+			ChestArenaRules.EffectWrite(true, true, false),
+			"Record",
+			"effet suivi : souhait noté (allumer OU éteindre)"
+		)
+		Equal(ChestArenaRules.EffectWrite(true, false, false), "SilenceRecord", "effet nouveau : éteint puis noté")
+		Equal(ChestArenaRules.EffectWrite(true, true, true), "Write", "effet propre de l'arène : jamais touché")
+	end)
 end

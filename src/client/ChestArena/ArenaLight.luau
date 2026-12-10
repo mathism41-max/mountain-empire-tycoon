@@ -11,9 +11,16 @@
 --   « à rallumer » puis réteint aussitôt ; un effet ajouté pendant la scène est éteint de même.
 -- - End : propriétés et effets rendus tels qu'avant (ou tels que le monde les a redemandés pendant la scène), puis
 --   Released : DistantViewController réapplique sa brume ; LightingController reprend par son fondu habituel.
+-- - Relecture QA 2, S3-14 : un effet déjà éteint par l'arène ne signale pas une écriture `false` d'un autre module.
+--   Les modules qui allument OU éteignent un effet du monde passent par ArenaLight.WriteEffect (ImageGradeController) :
+--   pendant la scène, le souhait est noté et rendu à la sortie (ChestArenaRules.EffectWrite). Un module qui écrirait
+--   `Enabled = false` directement pendant la scène serait rallumé à la sortie : le faire passer par WriteEffect.
+-- - Relecture QA 2, S3-15 : le Bloom propre (gardé d'une scène à l'autre) est recréé s'il a été détruit (caméra
+--   remplacée pendant une scène) : son affectation est protégée, l'arène ne reste jamais bloquée en erreur.
 -- Aucune boucle par image : tout est posé une fois, les rallumages sont suivis par événement.
 --
 -- API : ArenaLight.Begin(low: boolean) ; ArenaLight.End() ; ArenaLight.IsHolding(): boolean ;
+--       ArenaLight.WriteEffect(effect: PostEffect, enabled: boolean)  -- écriture d'Enabled respectée pendant la scène
 --       ArenaLight.Released: Signal<()> ; ArenaLight.GetDebug(): { [string]: any }
 
 local Lighting = game:GetService("Lighting")
@@ -22,6 +29,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local OWN_PREFIX = "MET_ChestArena"
@@ -115,23 +123,53 @@ local function watchContainer(container: Instance)
 	)
 end
 
-local function ownBloom(low: boolean)
+local function newBloom(): BloomEffect
+	local made = Instance.new("BloomEffect")
+	made.Name = `{OWN_PREFIX}Bloom`
+	bloom = made
+	return made
+end
+
+-- Réglages et place du Bloom propre ; faux si l'objet ne les accepte plus (détruit : Parent verrouillé).
+local function setupBloom(b: BloomEffect, low: boolean): boolean
 	local cfg = ChestArena.Lighting
-	local effect = bloom
-	if effect == nil then
-		local made = Instance.new("BloomEffect")
-		made.Name = `{OWN_PREFIX}Bloom`
-		bloom = made
-		effect = made
+	local ok = pcall(function()
+		b.Intensity = cfg.BloomIntensity
+		b.Size = cfg.BloomSize
+		b.Threshold = cfg.BloomThreshold
+		b.Enabled = not low
+		-- Sous la caméra (comme l'étalonnage de ArenaScene) : jamais trouvé par un FindFirstChildOfClass("BloomEffect")
+		-- de Lighting (LightingController, filtre d'image).
+		b.Parent = Workspace.CurrentCamera or Lighting
+	end)
+	return ok
+end
+
+local function ownBloom(low: boolean)
+	local effect = bloom or newBloom()
+	if not setupBloom(effect, low) then
+		-- QA 2, S3-15 : Bloom détruit avec une ancienne caméra : un neuf (un seul nouvel essai, sans erreur).
+		pcall(function()
+			effect:Destroy()
+		end)
+		if not setupBloom(newBloom(), low) then
+			warn("[ChestArena] Bloom de la grotte impossible à poser : scène sans Bloom")
+		end
 	end
-	local b = effect :: BloomEffect
-	b.Intensity = cfg.BloomIntensity
-	b.Size = cfg.BloomSize
-	b.Threshold = cfg.BloomThreshold
-	b.Enabled = not low
-	-- Sous la caméra (comme l'étalonnage de ArenaScene) : jamais trouvé par un FindFirstChildOfClass("BloomEffect")
-	-- de Lighting (LightingController, filtre d'image).
-	b.Parent = Workspace.CurrentCamera or Lighting
+end
+
+-- Écriture de `Enabled` d'un effet d'image du monde, respectée pendant l'arène (QA 2, S3-14) : souhait noté et rendu à
+-- la sortie (allumer OU éteindre) ; hors scène, écriture directe.
+function ArenaLight.WriteEffect(effect: PostEffect, enabled: boolean)
+	local verdict = ChestArenaRules.EffectWrite(holding, effects[effect] ~= nil, isOwn(effect))
+	if verdict == "Write" then
+		effect.Enabled = enabled
+		return
+	end
+	if verdict == "SilenceRecord" then
+		silence(effect)
+	end
+	effects[effect] = enabled == true
 end
 
 function ArenaLight.IsHolding(): boolean

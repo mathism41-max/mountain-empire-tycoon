@@ -8,6 +8,8 @@
 -- - Chute : tirée UNE fois par descente (math.random, propre à chaque client : simple décor), seulement près de la
 --   caméra, sur un rig R15 animé et si le clip est jouable ; le skieur reste assis pendant le clip (avancement figé),
 --   puis rattrape sa place en RecoverSeconds (R15Rules.FallShownProgress) : aucun saut de position.
+--   Relecture QA 2, S3-16 : jamais sur un rig gelé par le budget (R15Rules.CanFall) ; rattrapage fini avant la fin de
+--   l'étape même si la descente accélère (FallShownProgress rattrape aussi selon l'avancement).
 -- - Gestes (FallGetUp, ColdRubHands) : R15Rig.Gesture, priorité Action, par-dessus le clip courant ; un clip non
 --   jouable n'est simplement pas joué (repli : la scène d'avant). TBarRide repli Ski, DrinkCocoa repli Idle.
 -- - Perche : tige allongée jusqu'au câble (StationCable aux gares, PylonCable entre les pylônes), sinon le skieur
@@ -95,7 +97,12 @@ function VisitorExtras.Progress(
 	end
 	local fallAt = state.fallAt
 	if fallAt == nil then
-		if near and R15Rig.Available().FallGetUp and R15Rules.FallStarts(state.roll, t, stageSeconds) then
+		-- QA 2, S3-16 : seulement sur un rig ANIMÉ (rig.current) : jamais sur un rig proche gelé par le budget.
+		local animated = (rig :: R15Rig.Rig).current ~= nil
+		if
+			R15Rules.CanFall(true, animated, near, R15Rig.Available().FallGetUp == true)
+			and R15Rules.FallStarts(state.roll, t, stageSeconds)
+		then
 			state.fallAt = os.clock()
 			state.fallT = t
 			state.roll = 1 -- une seule chute par descente

@@ -32,7 +32,8 @@
 --   BoostService.GrantEarned(player, multiplier, count): number  -- v18 : boosts gagnés ajoutés à la réserve
 --   BoostService.ActivateEarned(player, multiplier): (boolean, string?, number?)  -- v18 : lance un boost gagné
 --   BoostService.IsActive(player, kind): boolean
---   BoostService.Grant(player, kind, count): number   -- boosts réellement donnés (stock ou activation)
+--   BoostService.Grant(player, kind, count): (number, number)  -- (boosts donnés, dont ACTIVÉS tout de suite) ;
+--                                                    donnés = rangés dans la réserve + activés (réserve pleine)
 --   BoostService.GrantFree(player, kind, seconds): number?  -- activation OFFERTE hors réserve (chocolat d'Émile) : fin
 --                                                   -- du boost (secondes UNIX) ou nil ; "Speed" seulement
 --   BoostService.StartTimed(player, kind, seconds): number  -- cadeau du jour 1 : boost lancé hors réserve, durée exacte,
@@ -214,14 +215,18 @@ function BoostService.IsActive(player: Player, kind: string): boolean
 	return boosts ~= nil and BoostRules.IsActive(boosts, kind, os.time())
 end
 
-function BoostService.Grant(player: Player, kind: string, count: number): number
+-- Relecture QA 2, S3-12 (2026-12-10) : renvoie (donnés, activés) : `donnés` compte les boosts rangés dans la réserve
+-- ET ceux activés tout de suite parce qu'elle était pleine ; `activés` ne compte que ces derniers (« Utiliser » inutile,
+-- le boost tourne déjà). 0 donné = réserve pleine ET activation refusée (limites) : rien n'a été donné.
+function BoostService.Grant(player: Player, kind: string, count: number): (number, number)
 	local boosts, data = boostsOf(player)
 	if boosts == nil or Refonte.BoostKinds[kind] ~= true or count ~= count or count < 1 then
-		return 0
+		return 0, 0
 	end
 	local totals = ProgressService.GetTreeTotals(player)
 	local out, added = BoostRules.Grant(boosts, kind, math.floor(count), totals)
 	local given = added
+	local activatedCount = 0
 	-- Réserve pleine : activé tout de suite, dans les limites ; le reste est perdu.
 	for _ = 1, math.floor(count) - added do
 		local temp = table.clone(out)
@@ -233,11 +238,12 @@ function BoostService.Grant(player: Player, kind: string, count: number): number
 		end
 		out = activated
 		given += 1
+		activatedCount += 1
 	end
 	if given > 0 then
 		store(player, data, out)
 	end
-	return given
+	return given, activatedCount
 end
 
 -- Lot V1-3 bis (chocolat d'Émile) : active tout de suite `seconds` de Vitesse sans toucher à la réserve ni au plafond

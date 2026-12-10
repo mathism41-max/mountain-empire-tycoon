@@ -162,6 +162,10 @@ local SnowLife: SnowLifeConfig = {
 		ForestFolder = "Forest",
 		DressingTreesFolder = "Trees",
 		TreePrefix = "Tree_",
+		-- Relecture QA 2, S3-17 : indexation par tranches (GetBoundingBox de jusqu'à 3 500 sapins) : au plus ce temps
+		-- par image (ms), au moins IndexMinPerSlice sapins par tranche (avance garantie).
+		IndexBudgetMs = 1.5,
+		IndexMinPerSlice = 8,
 	}),
 	Smoke = table.freeze({
 		CheckSeconds = 1,

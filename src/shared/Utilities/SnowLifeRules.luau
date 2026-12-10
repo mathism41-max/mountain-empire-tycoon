@@ -256,6 +256,27 @@ end
 
 local CELL_OFFSET = 32768
 
+-- Relecture QA 2, S3-17 : la tranche d'indexation des sapins continue-t-elle ? Oui tant qu'il en reste ET (moins de
+-- `minPerSlice` faits, ou temps écoulé sous le budget). Durée illisible : on s'arrête après le minimum.
+function SnowLifeRules.IndexContinue(
+	done: number,
+	remaining: number,
+	elapsedMs: number,
+	budgetMs: number,
+	minPerSlice: number
+): boolean
+	if remaining <= 0 then
+		return false
+	end
+	if done < minPerSlice then
+		return true
+	end
+	if elapsedMs ~= elapsedMs or budgetMs ~= budgetMs then
+		return false
+	end
+	return elapsedMs < budgetMs
+end
+
 -- Clé entière de la maille de (x, z) (studs monde). Exacte tant que |x|, |z| < 32 768 mailles.
 function SnowLifeRules.CellKey(x: number, z: number, cellStuds: number): number
 	local cx = math.floor((finite(x) or 0) / cellStuds) + CELL_OFFSET

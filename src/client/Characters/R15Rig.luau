@@ -32,6 +32,13 @@
 --   rétablit le clip de l'Art. Seul « Failure » (refus : droits, modération) est définitif.
 -- - S3-10 : geste nommé refusé au préchargement : NamedGesture renvoie nil (l'appelant sait qu'il n'est pas joué) ;
 --   SetPhase décale une piste dès qu'elle est chargée (skieurs de la file).
+-- Relecture QA 2 du 2026-12-10 (même rapport, « Relecture 2 ») :
+-- - S2-3 : une piste toujours vide dont le délai est déjà constaté est PÉRIMÉE (R15Rules.StaleTrack) : détruite et
+--   rechargée au prochain Play, jamais reprise ; le retour du clip de l'Art recharge les pistes vides des rigs qui le
+--   jouent (queueReplay(clip, true) dans les deux branches de restoreClip).
+-- - S3-11 : « TimedOut » au préchargement pose aussitôt le repli temporaire (R15Rules.TimedOutAction) ; les tours de
+--   surveillance passés pendant le préchargement ne comptent pas (R15Rules.WatchRound) ; compteur d'essais remis à
+--   zéro après un succès.
 -- Salut par-dessus une marche (Gesture « Wave » pendant Walk, Run ou Ski) : animation par défaut de Roblox, car
 -- Wave_R15 écrit aussi les jambes (au repos : à jouer à l'arrêt) et figerait la marche.
 --
@@ -248,18 +255,16 @@ local function restoreClip(clip: string)
 		return
 	end
 	if animations[clip] == original then
-		-- Nouvel essai réussi sans repli posé : pistes restées vides (asset arrivé après coup) rechargées. Au 1er
-		-- préchargement, rien : les pistes en cours de chargement se remplissent seules.
-		if (retries[clip] or 0) > 0 then
-			queueReplay(clip, true)
-		end
+		-- Réussite sans repli posé : pistes restées vides (asset arrivé après coup) rechargées (QA 2, S2-3 : dans les
+		-- deux branches ; une piste vide déjà créée ne se remplit pas toujours seule).
+		queueReplay(clip, true)
 		return
 	end
 	animations[clip] = original
 	available[clip] = true
 	failed[clip] = nil
 	print(`[R15Rig] clip {clip} chargé : animation de l'Art rétablie`)
-	queueReplay(clip)
+	queueReplay(clip, true)
 end
 
 local function onPreloaded(contentId: string, status: Enum.AssetFetchStatus)
@@ -272,6 +277,7 @@ local function onPreloaded(contentId: string, status: Enum.AssetFetchStatus)
 		preloadPending[clip] = nil
 		preloadDoneAt[clip] = os.clock()
 		if verdict == "Loaded" then
+			retries[clip] = nil -- QA 2, S3-11 : compteur d'essais remis à zéro après un succès
 			restoreClip(clip)
 		elseif verdict == "Refused" then
 			refused[clip] = true
@@ -279,8 +285,14 @@ local function onPreloaded(contentId: string, status: Enum.AssetFetchStatus)
 				giveUp(clip, "préchargement refusé", false)
 			end
 		else
-			warn(`[R15Rig] clip {clip} : préchargement trop long, nouvel essai plus tard`)
-			scheduleRetry(clip)
+			-- QA 2, S3-11 : le repli est posé tout de suite (temporaire), sans attendre la surveillance des pistes.
+			local onOriginal = animations[clip] ~= nil and animations[clip] == originals[clip]
+			if R15Rules.TimedOutAction(onOriginal, refused[clip] == true) == "Fallback" then
+				giveUp(clip, "préchargement trop long", true)
+			else
+				warn(`[R15Rig] clip {clip} : préchargement trop long, nouvel essai plus tard`)
+				scheduleRetry(clip)
+			end
 		end
 		return
 	end
@@ -719,8 +731,9 @@ watchTrack = function(rig: Rig, clip: string, loaded: AnimationTrack, round: num
 		if rig.tracks[clip] ~= loaded or trackBorn[loaded] == nil or not rig.holder:IsDescendantOf(game) then
 			return
 		end
+		-- QA 2, S3-11 : les tours passés pendant le préchargement ne comptent pas.
 		if checkLoaded(rig, clip, loaded) == "Pending" and round < WATCH_ROUNDS then
-			watchTrack(rig, clip, loaded, round + 1)
+			watchTrack(rig, clip, loaded, R15Rules.WatchRound(round, preloadPending[clip] == true))
 		end
 	end)
 end
@@ -730,7 +743,12 @@ end
 local function track(rig: Rig, clip: string): AnimationTrack?
 	local animation = animations[clip]
 	local loaded = rig.tracks[clip]
-	if loaded and rig.sources[clip] == animation then
+	-- QA 2, S2-3 : piste toujours vide dont le délai est déjà constaté = périmée : rechargée, jamais reprise.
+	if
+		loaded
+		and rig.sources[clip] == animation
+		and not R15Rules.StaleTrack(loaded.Length, trackBorn[loaded] ~= nil)
+	then
 		return loaded
 	end
 	if loaded then

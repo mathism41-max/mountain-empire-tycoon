@@ -317,6 +317,34 @@ function R15Rules.PreloadRetryDelay(attempt: number): number?
 	return CharacterRigs.PreloadRetrySeconds[math.floor(attempt)]
 end
 
+-- Relecture QA 2, S2-3 (2026-12-10) : piste PÉRIMÉE = toujours vide (`length` <= 0) alors que sa surveillance est
+-- finie (`watched` faux : le délai a déjà été constaté). À détruire et recharger au prochain Play, jamais reprise telle
+-- quelle (un clip de l'Art rétabli après un repli ne doit pas rejouer l'ancienne piste vide).
+function R15Rules.StaleTrack(length: number, watched: boolean): boolean
+	if watched then
+		return false
+	end
+	return not finite(length) or length <= 0
+end
+
+-- Relecture QA 2, S3-11 : tour suivant de la surveillance d'une piste vide. Les tours passés pendant le préchargement
+-- du clip ne comptent pas (sinon la surveillance s'épuisait avant le verdict d'un préchargement long).
+function R15Rules.WatchRound(round: number, preloadPending: boolean): number
+	if preloadPending then
+		return round
+	end
+	return round + 1
+end
+
+-- Relecture QA 2, S3-11 : préchargement « TimedOut ». Clip encore sur l'animation de l'Art (et pas refusé) :
+-- "Fallback" = repli TEMPORAIRE tout de suite (giveUp avec nouvel essai) ; sinon "Retry" seul (repli déjà posé).
+function R15Rules.TimedOutAction(onOriginal: boolean, isRefused: boolean): "Fallback" | "Retry"
+	if onOriginal and not isRefused then
+		return "Fallback"
+	end
+	return "Retry"
+end
+
 -- Relecture QA S2-1 (2026-12-10) : un clip qui bascule (repli, ou retour du clip de l'Art) est rejoué sur les rigs qui
 -- le jouent (`current`) ou le demandent (`wanted`, joué par son repli), même s'ils ne reçoivent qu'un seul Play.
 function R15Rules.ShouldReplay(current: string?, wanted: string?, clip: string): boolean
@@ -357,19 +385,37 @@ function R15Rules.FallStarts(roll: number, t: number, stageSeconds: number): boo
 	return (1 - t) * stageSeconds >= needed
 end
 
+-- Relecture QA 2, S3-16 : part de l'étape restante (après la chute) à partir de laquelle le skieur rattrape sa place
+-- quoi qu'il arrive : si la descente accélère (boost), l'écart est rattrapé AVANT la fin de l'étape (plus de saut).
+local FALL_CATCHUP_FROM = 0.6
+
 -- Avancement MONTRÉ pendant et après une chute : figé à `startT` pendant la chute (il est assis dans la neige), puis il
 -- repart et rattrape doucement l'avancement réel `t` en RecoverSeconds. Hors chute : `t`.
+-- QA 2, S3-16 : rattrapage aussi selon l'avancement : quand `t` a parcouru plus de FALL_CATCHUP_FROM de ce qui restait
+-- après `startT`, l'écart se referme pour être nul à la fin de l'étape (t = 1), même si l'étape a accéléré. Continu.
 function R15Rules.FallShownProgress(t: number, startT: number, elapsed: number): number
 	local fall = CharacterRigs.Lot2.OneShots.FallGetUp
 	local recover = CharacterRigs.Lot2.Fall.RecoverSeconds
-	if not finite(elapsed) or elapsed < 0 or not finite(startT) then
+	if not finite(elapsed) or elapsed < 0 or not finite(startT) or not finite(t) then
 		return t
 	end
-	if elapsed < fall then
-		return math.min(startT, t)
+	if t <= startT then
+		return t
 	end
-	local k = smoothstep((elapsed - fall) / math.max(recover, 1e-3))
-	return startT + (t - startT) * k
+	local span = 1 - startT
+	local p = if span > 1e-3 then math.clamp((t - startT) / span, 0, 1) else 1
+	local byProgress = smoothstep((p - FALL_CATCHUP_FROM) / (1 - FALL_CATCHUP_FROM))
+	if elapsed < fall then
+		return startT + (t - startT) * byProgress
+	end
+	local byTime = smoothstep((elapsed - fall) / math.max(recover, 1e-3))
+	return startT + (t - startT) * math.max(byTime, byProgress)
+end
+
+-- Relecture QA 2, S3-16 : une chute ne commence que sur un rig R15 ANIMÉ (clip courant joué) : un rig proche mais gelé
+-- par le budget (MaxAnimated, coupure de l'image précédente) s'arrêterait 3,2 s sans geste.
+function R15Rules.CanFall(hasRig: boolean, animated: boolean, near: boolean, clipAvailable: boolean): boolean
+	return hasRig and animated and near and clipAvailable
 end
 
 -- Hauteur du câble du téléski au-dessus de la neige à `along` studs de la gare aval (ligne de `length` studs) :

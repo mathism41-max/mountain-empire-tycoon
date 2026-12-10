@@ -122,6 +122,22 @@ return function(test: TestKit.TestFn)
 			True(R15Rules.ShouldReplay("Idle", "Queue", "Queue"), "rig qui joue le repli : clip de l'Art rétabli")
 			True(not R15Rules.ShouldReplay("Walk", "Walk", "Queue"), "autre clip : rien")
 			True(not R15Rules.ShouldReplay(nil, "Queue", "Queue"), "pose figée (au loin) : rien")
+			-- Relecture QA 2, S2-3 : piste vide dont le délai est constaté = périmée (rechargée, jamais reprise).
+			Equal(R15Rules.StaleTrack(0, false), true, "vide, surveillance finie : périmée")
+			Equal(R15Rules.StaleTrack(0, true), false, "vide mais encore surveillée : on attend")
+			Equal(R15Rules.StaleTrack(1.4, false), false, "chargée : reprise")
+			Equal(R15Rules.StaleTrack(0 / 0, false), true, "durée illisible : rechargée")
+			-- S3-11 : tours de surveillance gelés pendant le préchargement ; TimedOut pose le repli temporaire.
+			Equal(R15Rules.WatchRound(3, true), 3, "préchargement en cours : le tour ne compte pas")
+			Equal(R15Rules.WatchRound(3, false), 4)
+			local round = 1
+			for _ = 1, 50 do
+				round = R15Rules.WatchRound(round, true)
+			end
+			Equal(round, 1, "préchargement long : la surveillance ne s'épuise pas")
+			Equal(R15Rules.TimedOutAction(true, false), "Fallback", "clip de l'Art en place : repli tout de suite")
+			Equal(R15Rules.TimedOutAction(false, false), "Retry", "repli déjà posé : nouvel essai seul")
+			Equal(R15Rules.TimedOutAction(true, true), "Retry", "clip refusé : jamais un 2e repli")
 		end
 	)
 
@@ -173,6 +189,28 @@ return function(test: TestKit.TestFn)
 		local mid = R15Rules.FallShownProgress(0.5, 0.3, length + fall.RecoverSeconds / 2)
 		True(mid > 0.3 and mid < 0.5, "rattrapage progressif")
 		Equal(R15Rules.FallShownProgress(0.5, 0.3, 0 / 0), 0.5, "durée illisible : avancement réel")
+		-- Relecture QA 2, S3-16 : descente accélérée : écart refermé avant la fin de l'étape, sans saut.
+		Near(R15Rules.FallShownProgress(1, 0.3, 0.5), 1, 1e-9, "fin d'étape pendant la chute : à sa place")
+		Near(
+			R15Rules.FallShownProgress(1, 0.3, length + 0.1),
+			1,
+			1e-9,
+			"fin d'étape au début du rattrapage : à sa place"
+		)
+		local previous = 0.3
+		for i = 1, 70 do
+			local t = 0.3 + 0.7 * i / 70
+			local shown = R15Rules.FallShownProgress(t, 0.3, length + 0.2)
+			True(shown >= previous - 1e-9, "avancement montré jamais en arrière")
+			True(shown - previous <= 0.06, "aucun saut de position")
+			previous = shown
+		end
+		Equal(R15Rules.FallShownProgress(0.2, 0.3, 1), 0.2, "avant le point de chute : avancement réel")
+		Equal(R15Rules.CanFall(true, true, true, true), true)
+		Equal(R15Rules.CanFall(true, false, true, true), false, "rig gelé par le budget : jamais de chute")
+		Equal(R15Rules.CanFall(false, true, true, true), false)
+		Equal(R15Rules.CanFall(true, true, false, true), false, "loin de la caméra")
+		Equal(R15Rules.CanFall(true, true, true, false), false, "clip pas jouable")
 		local tbar = CharacterRigs.Lot2.TBar
 		Equal(R15Rules.TBarCableHeight(0, 200), tbar.StationCable, "gare aval")
 		Equal(R15Rules.TBarCableHeight(200, 200), tbar.StationCable, "gare amont")

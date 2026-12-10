@@ -125,12 +125,16 @@ end
 
 -- Réponse envoyée au client après la remise des boosts (relecture QA S3-1, 2026-12-10) : ce qui a RÉELLEMENT été donné.
 -- `started` : secondes de Fête lancées tout de suite (jour à Fête lancée à l'ouverture) ; `storedParty` / `storedSpeed` :
--- boosts réellement ajoutés à la réserve (0 si elle était pleine). Copie ; `gift` n'est pas modifié.
+-- boosts réellement DONNÉS par BoostService.Grant (rangés dans la réserve, ou activés tout de suite si elle était
+-- pleine ; 0 = réserve pleine ET activation refusée). `activatedParty` / `activatedSpeed` (QA 2, S3-12) : parmi eux,
+-- ceux activés tout de suite (réponse : partyActivated / speedActivated, absents si 0). Copie ; `gift` intact.
 function DailyRules.BoostReply(
 	gift: DailyGiftResult,
 	started: number,
 	storedParty: number,
-	storedSpeed: number
+	storedSpeed: number,
+	activatedParty: number?,
+	activatedSpeed: number?
 ): DailyGiftResult
 	local out = table.clone(gift)
 	local function count(x: number): number
@@ -150,6 +154,12 @@ function DailyRules.BoostReply(
 	end
 	if gift.speed > 0 then
 		out.speed = math.min(count(storedSpeed), gift.speed)
+		local active = math.min(count(activatedSpeed or 0), out.speed)
+		out.speedActivated = if active > 0 then active else nil
+	end
+	if out.party > 0 and out.partyNow == nil then
+		local active = math.min(count(activatedParty or 0), out.party)
+		out.partyActivated = if active > 0 then active else nil
 	end
 	return out
 end

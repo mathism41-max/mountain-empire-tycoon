@@ -651,4 +651,20 @@ function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number
 	return CFrame.lookAt(eye, item - straight.UpVector * drop)
 end
 
+-- Relecture QA 2, S3-14 (2026-12-10) : écriture de `Enabled` d'un effet d'image du monde (ArenaLight.WriteEffect).
+-- Pendant l'arène (`holding`), un effet du monde suivi (`tracked`) reste éteint : le souhait est NOTÉ et rendu à la
+-- sortie (« Record »), qu'il soit d'allumer OU d'éteindre (une écriture `false` sur un effet déjà éteint ne déclenche
+-- aucun signal : elle était perdue). Un effet du monde pas encore suivi est d'abord éteint puis noté (« SilenceRecord ») ;
+-- hors arène, ou effet propre de l'arène (`own`) : écriture directe (« Write »).
+function ChestArenaRules.EffectWrite(
+	holding: boolean,
+	tracked: boolean,
+	own: boolean
+): "Write" | "Record" | "SilenceRecord"
+	if not holding or own then
+		return "Write"
+	end
+	return if tracked then "Record" else "SilenceRecord"
+end
+
 return ChestArenaRules

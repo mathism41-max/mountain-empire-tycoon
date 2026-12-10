@@ -11,6 +11,8 @@
 --   joue ; le message ordinaire déjà à l'écran repart en file avec son temps restant (Notices.Hold) ; Poke à la fin.
 -- - Indication « passer » (UI/CinematicOverlay, écran MET_CinematicV2 : SkipHint, SkipButton) : opacité réglée ici
 --   (HeritageCinematicRules.HintAlpha). Proposition à l'ui-ux : une fonction CinematicOverlay.SetSkipHintAlpha.
+-- - Invite flottante (UI/WorldPrompt, proposition ui-ux de la relecture QA 2) : WorldPrompt.SetSuppressed(true) au début,
+--   (false) à la fin : aucune invite proposée pendant la cinématique (sous pcall : jamais bloquant).
 --
 -- API : UiHider.Begin(keep, worldRoot?): State ; UiHider.SetHintAlpha(alpha) ; UiHider.End(state)
 
@@ -18,6 +20,7 @@ local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
 
 local Notices = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("Notices"))
+local WorldPrompt = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("WorldPrompt"))
 
 export type State = {
 	guis: { [Instance]: boolean },
@@ -57,6 +60,7 @@ end
 
 function UiHider.Begin(keep: { string }, worldRoot: Instance?): State
 	local state: State = { guis = {}, core = {}, connections = {}, keep = {}, active = true }
+	pcall(WorldPrompt.SetSuppressed, true)
 	for _, name in keep do
 		state.keep[name] = true
 	end
@@ -144,6 +148,7 @@ function UiHider.End(state: State)
 		return
 	end
 	state.active = false
+	pcall(WorldPrompt.SetSuppressed, false)
 	UiHider.SetHintAlpha(1)
 	for _, connection in state.connections do
 		connection:Disconnect()

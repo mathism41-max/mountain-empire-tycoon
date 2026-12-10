@@ -257,4 +257,40 @@ return function(test: TestKit.TestFn)
 		Equal(SnowLifeRules.SmokeSlots("Reduced"), S.ReducedMaxActive)
 		Equal(SnowLifeRules.SmokeSlots("Off"), 0)
 	end)
+
+	test("Sapins indexés par tranches (QA 2, S3-17)", function()
+		True(T.IndexBudgetMs > 0 and T.IndexBudgetMs <= 4, "tranche sous 4 ms par image")
+		True(T.IndexMinPerSlice >= 1, "avance garantie")
+		Equal(SnowLifeRules.IndexContinue(0, 3500, 0, T.IndexBudgetMs, T.IndexMinPerSlice), true)
+		Equal(
+			SnowLifeRules.IndexContinue(T.IndexMinPerSlice, 100, T.IndexBudgetMs, T.IndexBudgetMs, T.IndexMinPerSlice),
+			false,
+			"budget atteint : image suivante"
+		)
+		Equal(
+			SnowLifeRules.IndexContinue(0, 100, 50, T.IndexBudgetMs, T.IndexMinPerSlice),
+			true,
+			"minimum fait même au-delà du budget"
+		)
+		Equal(SnowLifeRules.IndexContinue(5, 0, 0, T.IndexBudgetMs, T.IndexMinPerSlice), false, "file vide")
+		Equal(
+			SnowLifeRules.IndexContinue(T.IndexMinPerSlice, 10, 0 / 0, T.IndexBudgetMs, T.IndexMinPerSlice),
+			false,
+			"temps illisible : arrêt"
+		)
+		-- 3 500 sapins à 0,05 ms chacun : nombre d'images, jamais plus de budget + un sapin par image.
+		local left, frames, worst = 3500, 0, 0
+		while left > 0 do
+			local done, elapsed = 0, 0
+			while SnowLifeRules.IndexContinue(done, left, elapsed, T.IndexBudgetMs, T.IndexMinPerSlice) do
+				done += 1
+				left -= 1
+				elapsed += 0.05
+			end
+			worst = math.max(worst, elapsed)
+			frames += 1
+		end
+		True(worst <= T.IndexBudgetMs + 0.05 + 1e-9, "tranche bornée")
+		True(frames <= 200, "indexation finie en quelques secondes")
+	end)
 end

@@ -174,6 +174,38 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"BoostReply (QA 2, S3-12) : boost « rangé » et boost « activé » (réserve pleine) distingués",
+		function()
+			local day2: Refonte.DailyGiftResult = { day = 2, cents = 0, party = 1, speed = 1 }
+			local stored = DailyRules.BoostReply(day2, 0, 1, 1, 0, 0)
+			Equal(stored.speed, 1)
+			Nil(stored.speedActivated, "Vitesse rangée dans la réserve")
+			Nil(stored.partyActivated, "Fête rangée dans la réserve")
+			local active = DailyRules.BoostReply(day2, 0, 1, 1, 1, 1)
+			Equal(active.speed, 1, "Vitesse donnée")
+			Equal(active.speedActivated, 1, "réserve pleine : Vitesse activée tout de suite")
+			Equal(active.partyActivated, 1, "réserve pleine : Fête activée tout de suite")
+			local lost = DailyRules.BoostReply(day2, 0, 0, 0, 0, 0)
+			Equal(lost.speed, 0, "réserve pleine et activation refusée : rien")
+			Nil(lost.speedActivated)
+			Nil(lost.partyActivated)
+			Equal(DailyRules.BoostReply(day2, 0, 1, 1, 5, 9).speedActivated, 1, "jamais plus que le donné")
+			Nil(DailyRules.BoostReply(day2, 0, 1, 1, 0 / 0, 0 / 0).speedActivated, "NaN : rien d'activé")
+			Nil(DailyRules.BoostReply(day2, 0, 1, 1).speedActivated, "ancien appel (sans activés) : absent")
+			local day1: Refonte.DailyGiftResult = { day = 1, cents = 2000, party = 1, partyNow = 300, speed = 0 }
+			Nil(
+				DailyRules.BoostReply(day1, 300, 0, 0, 1, 0).partyActivated,
+				"Fête lancée à l'ouverture : champ absent"
+			)
+			Equal(
+				DailyRules.BoostReply(day1, 0, 1, 0, 1, 0).partyActivated,
+				1,
+				"rien lancé, réserve pleine : activée"
+			)
+		end
+	)
+
 	test("EconomyShop.FirstGiftIce à trous : lu par index, LiveChecks sans problème", function()
 		Nil(EconomyShop.FirstGiftIce[1], "index 1 vide")
 		Equal(EconomyShop.FirstGiftIce[2], "Epic")

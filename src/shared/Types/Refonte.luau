@@ -542,14 +542,20 @@ export type DailyData = {
 export type DailyGiftResult = {
 	day: number,
 	cents: number, -- 0 si aucun argent
-	party: number, -- Fête réellement offerte (0 ou 1) : ajoutée au stock, ou lancée tout de suite si partyNow
+	party: number, -- Fête réellement offerte (0 ou 1) : ajoutée au stock (activée si pleine : partyActivated), ou lancée si partyNow
 	-- Jour à Fête lancée à l'ouverture (DailyDaySpec.partyAtOpen) : durée RÉELLEMENT lancée (s), bornée par le reste
 	-- maximal et le plafond du jour (relecture QA S3-1, 2026-12-10). Absent : Fête dans la réserve (ou perdue si party = 0).
 	partyNow: number?,
 	-- Relecture QA S3-1 : jour à Fête lancée à l'ouverture seulement : secondes données tout de suite (0 = rien lancé :
 	-- Fête mise dans la réserve, ou perdue si `party` = 0). Absent : jour sans Fête lancée à l'ouverture.
 	partyStarted: number?,
-	speed: number, -- Vitesse réellement ajoutée au stock (0 si la réserve était pleine)
+	-- Vitesse réellement DONNÉE (QA 2, S3-12) : rangée dans la réserve, ou activée tout de suite si la réserve était
+	-- pleine (alors speedActivated) ; 0 = réserve pleine ET activation refusée (rien donné).
+	speed: number,
+	-- QA 2, S3-12 : parmi `speed` / `party` (Fête de la réserve, pas celle lancée à l'ouverture), boosts ACTIVÉS tout de
+	-- suite parce que la réserve était pleine : le boost tourne déjà (« Utiliser » inutile). Absent : rien activé.
+	speedActivated: number?,
+	partyActivated: number?,
 	decor: string?, -- genre de décoration offert
 	-- DEC-119 / DEC-120 : coffre de glace donné ET déjà ouvert par ce cadeau (plancher "Epic" | "Legendary" ; résultat par
 	-- ChestResult, `ice`). Absent : aucun coffre de glace (ou coffres éteints pour ce joueur).

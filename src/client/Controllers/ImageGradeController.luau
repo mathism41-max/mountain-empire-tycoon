@@ -29,6 +29,8 @@ local ImageGradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("I
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local SettingsRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SettingsRules"))
 
+local ArenaLight = require(script.Parent.Parent:WaitForChild("ChestArena"):WaitForChild("ArenaLight"))
+
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
@@ -70,7 +72,8 @@ local function applyStatic(preset: ImageGrade.Preset)
 	effect.Saturation = preset.Saturation
 	effect.Brightness = preset.Brightness
 	effect.TintColor = Color3.new(1, 1, 1)
-	effect.Enabled = not neutral
+	-- QA 2, S3-14 : pendant l'arène des coffres, le souhait (allumer OU éteindre) est noté et rendu à la sortie.
+	ArenaLight.WriteEffect(effect, not neutral)
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
 	if bloom then
 		if bloom:GetAttribute(BLOOM_SIZE_ATTRIBUTE) == nil then
@@ -119,7 +122,7 @@ local function setDof(on: boolean)
 	local existing = Lighting:FindFirstChild(DOF_NAME)
 	if not on then
 		if existing and existing:IsA("DepthOfFieldEffect") then
-			existing.Enabled = false
+			ArenaLight.WriteEffect(existing, false)
 		end
 		return
 	end
@@ -136,7 +139,7 @@ local function setDof(on: boolean)
 	effect.NearIntensity = dof.NearIntensity
 	effect.FocusDistance = dof.FocusDistance
 	effect.InFocusRadius = dof.InFocusRadius
-	effect.Enabled = postAllowed
+	ArenaLight.WriteEffect(effect, postAllowed)
 end
 
 -- ===== Cycle de vie =====
