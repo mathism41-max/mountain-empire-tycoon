@@ -184,21 +184,19 @@ local function refuse(player: Player, reason: string, err: string, action: Clien
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
--- DEC-123 : vitrine des coffres achetables (prix au palier du profil, mise en vente, pays restreint). Affichage seulement.
-local function shopState(player: Player, data: any): Chest.ShopState
-	local price: { [string]: number } = {}
-	local forSale: { [string]: boolean } = {}
+-- DEC-123 : prix des coffres EN VENTE pour ce joueur (palier du profil, ChestUnlock atteint). Affichage seulement.
+local function shopPrices(data: any): { [string]: number }
+	local prices: { [string]: number } = {}
 	local tier = RenownTier.TierOf(data)
 	local skiers = data.stats.skiersWelcomed
 	local hotelDone = V1Rules.IsDone(data.v1, "Hotel")
 	for _, kind in Chest.ChestKindList do
 		local cents = ChestRules.PriceCents(kind, tier)
-		if cents ~= nil then
-			price[kind] = cents
+		if cents ~= nil and ChestBuyRules.ForSale(kind, skiers, hotelDone) then
+			prices[kind] = cents
 		end
-		forSale[kind] = ChestBuyRules.ForSale(kind, skiers, hotelDone)
 	end
-	return { price = price, forSale = forSale, restricted = RegionPolicyService.IsPaidRandomRestricted(player) }
+	return prices
 end
 
 local function pickerState(player: Player): Chest.PickerState?
@@ -216,7 +214,8 @@ local function pickerState(player: Player): Chest.PickerState?
 		globe = false,
 		luck = LuckService.For(player),
 	})
-	state.shop = shopState(player, data)
+	state.prices = shopPrices(data)
+	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
 	return state
 end
 

@@ -9,8 +9,8 @@
 --   le titre est un affichage local (BillboardGui créé par ce client sous la tête, jamais répliqué).
 -- - Suit l'apparition et la réapparition du personnage (CharacterAdded), le changement de l'attribut, l'arrivée et le
 --   départ des joueurs ; connexions coupées au départ.
--- - Texte et couleur : Config/Monetization.Vip (ChatTag, ChatTagColor), les mêmes que le tag du chat : aucune nouvelle
---   chaîne, aucune image. Charte or de l'interface : or chaud, contour brun sombre (lisible sur la neige et le ciel).
+-- - Texte : UI/Strings.RobuxShop.VipTitle (ui-ux) ; couleur : Config/Monetization.Vip.ChatTagColor (la même que le tag
+--   du chat) ; aucune image. Charte or de l'interface : or chaud, contour brun sombre (lisible sur la neige et le ciel).
 -- - Léger : un BillboardGui par joueur VIP, visible à MAX_DISTANCE studs au plus, aucune boucle par image. Reflet doré
 --   lent (UIGradient, un Tween en boucle par titre) coupé par « réduire les mouvements » (CinematicController
 --   .IsReducedMotion, lu à la création du titre) : le titre reste alors fixe.
@@ -24,6 +24,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization"))
+
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 
@@ -83,7 +85,7 @@ local function makeTitle(player: Player, head: BasePart)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = FONT
-	label.Text = Monetization.Vip.ChatTag
+	label.Text = Strings.RobuxShop.VipTitle
 	label.TextColor3 = Color3.new(1, 1, 1) -- teinte portée par le dégradé doré
 	label.TextScaled = true
 	label.Parent = gui

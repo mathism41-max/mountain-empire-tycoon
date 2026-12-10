@@ -306,18 +306,13 @@ export type PickerState = {
 	diamond: number, -- probabilité (0..1)
 	secretOneIn: { [string]: number },
 	history: { HistoryEntry },
-	-- DEC-123 (achat de coffres, Remote ChestBuy) : vitrine CALCULÉE PAR LE SERVEUR, affichage seulement (le client
-	-- n'envoie jamais de prix). Absente tant que l'achat n'est pas proposé.
-	shop: ShopState?,
-}
-
--- Vitrine des coffres achetables (PickerState.shop). price : CENTIMES (prix au palier de renommée du joueur) ;
--- forSale : genre en vente (ChestUnlock atteint) ; restricted : pays où PolicyService interdit l'achat (ou réponse
--- inconnue) : aucun bouton d'achat (le serveur refuse "RegionRestricted" de toute façon).
-export type ShopState = {
-	price: { [string]: number },
-	forSale: { [string]: boolean },
-	restricted: boolean,
+	-- DEC-123 (achat de coffres, Remote ChestBuy ; contrat de l'ui-ux, UI/ChestPicker, docs/ui/COFFRES_ACHAT_UI.md) :
+	-- CALCULÉS PAR LE SERVEUR, affichage seulement (le client n'envoie jamais de prix).
+	-- prices : CENTIMES au palier de renommée du joueur, SEULEMENT pour les genres en vente pour lui (ChestUnlock
+	-- atteint ; absent = pas en vente) ; restricted : PolicyService interdit l'achat (ou réponse inconnue) : aucun
+	-- bouton d'achat (le serveur refuse "RegionRestricted" de toute façon).
+	prices: { [string]: number }?,
+	restricted: boolean?,
 }
 
 -- Rayon de lumière (Remote RarityBeam, serveur -> clients) : joueur qui a ouvert (UserId), rareté, diamant (rayon
