@@ -88,9 +88,12 @@ local BANNER_WIDTH = 0.45
 local BANNER_REFERENCE_HEIGHT = 640
 local BANNER_TEXT = table.freeze({ header = 18, title = 26, money = 34, souvenir = 24, detail = 18 })
 -- Répliques en messages d'une ligne (2 lignes au plus dans la vue des messages) : durée selon la longueur.
-local SAY_MIN_SECONDS = 3.5
-local SAY_MAX_SECONDS = 6
-local SAY_CHARS_PER_SECOND = 22
+-- Test PS5 du créateur (2026-12-10) : répliques de Firmin trop rapides. Avant : longueur / 22, entre 3,5 et 6 s ;
+-- maintenant 2 s + longueur / 14, entre 5 et 10 s (une réplique de 90 caractères : 8,4 s au lieu de 4,1 s).
+local SAY_BASE_SECONDS = 2
+local SAY_MIN_SECONDS = 5
+local SAY_MAX_SECONDS = 10
+local SAY_CHARS_PER_SECOND = 14
 local SAY_GAP = 0.4
 local CALM_WAIT = 90 -- attente maximale d'un écran calme ; ensuite la file UI/Notices garde le message
 local OPEN_DELAY = 0.2 -- laisse passer l'ouverture de chapitre reçue dans le même lot que la mission
@@ -378,7 +381,7 @@ local function sayLine(text: string, key: string)
 	enqueue(function(): number
 		local line = Strings.StoryText(text, player.DisplayName)
 		local length = utf8.len(line) or #line
-		local seconds = math.clamp(length / SAY_CHARS_PER_SECOND, SAY_MIN_SECONDS, SAY_MAX_SECONDS)
+		local seconds = math.clamp(SAY_BASE_SECONDS + length / SAY_CHARS_PER_SECOND, SAY_MIN_SECONDS, SAY_MAX_SECONDS)
 		local result = Notices.Toast(line, { key = key, priority = Notices.Priority.Story, duration = seconds })
 		return if result == "Dropped" then 0 else seconds + SAY_GAP
 	end)

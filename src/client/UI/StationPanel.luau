@@ -324,6 +324,16 @@ local function groomerLine(): (string?, string, boolean)
 		local prefix = if typeof(label) == "string" and label ~= "?" then `{label} : ` else ""
 		return nil, prefix .. Strings.Groomer.Start, true
 	end
+	-- Test PS5 du 2026-12-10 : GroomerStart n'a plus de touche manette (Lead) : départ par Ma station > Tableau (avant :
+	-- « : damer la piste » sans touche).
+	local padImage = call(deps.input, "GetKeyImage", "GroomerStart")
+	local padLabel = call(deps.input, "GetLabel", "GroomerStart", current)
+	if
+		(typeof(padImage) ~= "string" or padImage == "")
+		and (typeof(padLabel) ~= "string" or padLabel == "" or padLabel == "?")
+	then
+		return nil, Strings.Groomer.StartFromBoard, false
+	end
 	local near = typeof(groomer) == "table" and groomer.nearGarage == true
 	if not near and not deps.groomAnywhere then
 		return nil, Strings.Groomer.GoToGarage, false

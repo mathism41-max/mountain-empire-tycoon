@@ -187,8 +187,11 @@ function GroomerScreen.Refresh()
 	lastState = state
 
 	-- Bouton « Damer la piste » : à pied, devant son garage, hors construction et hors menu.
+	-- Test PS5 du 2026-12-10 : Carré ne fait plus sortir la dameuse (InputActions, GroomerStart sans manette, Lead) ;
+	-- à la manette, l'invite est cachée (départ par Ma station > Tableau) et Carré revient à « Améliorer » le garage.
 	local button, hint = prompt, promptHint
 	local showPrompt = loaded
+		and current ~= "Gamepad"
 		and info ~= nil
 		and state == ""
 		and info.nearGarage == true
