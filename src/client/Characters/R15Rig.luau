@@ -92,8 +92,8 @@ local function readClips()
 	end
 	clipsRead = true
 	local defaults = CharacterRigs.DefaultClips :: { [string]: string }
-	for clip, id in CharacterRigs.Clips :: { [string]: string } do
-		local final = if id ~= "" then id else (defaults[clip] or "")
+	for clip, id in CharacterRigs.Clips :: { [string]: number } do
+		local final = R15Rules.ClipAsset(id) or defaults[clip] or ""
 		if final ~= "" then
 			local made = Instance.new("Animation")
 			made.Name = `R15_{clip}`
@@ -292,7 +292,10 @@ local function track(rig: Rig, clip: string): AnimationTrack?
 		return nil
 	end
 	made.Looped = clip ~= "Wave"
-	made.Priority = if clip == "Wave" then Enum.AnimationPriority.Action else Enum.AnimationPriority.Core
+	made.Priority = if clip == "Wave"
+		then Enum.AnimationPriority.Action
+		elseif clip == "Run" then Enum.AnimationPriority.Movement -- Run_R15 (Art) : Movement
+		else Enum.AnimationPriority.Core
 	rig.tracks[clip] = made
 	return made
 end

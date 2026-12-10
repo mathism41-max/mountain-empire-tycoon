@@ -57,6 +57,7 @@ local PoseRig = require(HeritageFolder:WaitForChild("PoseRig"))
 
 type SceneContext = SequencePlayer.SceneContext
 type Tier = HeritageCinematic.Tier
+type Play = HeritageCinematic.Play
 type Pose = PoseRig.Pose
 type Rig = PoseRig.Rig
 
@@ -596,9 +597,13 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 
 	local actors: { Actor } = {}
-	local function actor(name: string, model: Model, rig: Rig?, pivot: CFrame, pose: Pose): Actor
+	-- `override` (DEC-115) : calendrier imposé (animation Blender de l'Art), mode « Anim » forcé.
+	local function actor(name: string, model: Model, rig: Rig?, pivot: CFrame, pose: Pose, override: { Play }?): Actor
 		local mode: HeritageCinematic.ActorMode = if anims then "Anim" else (CFG.ActorModes[name] or "Pose")
 		local entries = Rules.PlaysOf(CFG.Plays, name)
+		if override then
+			entries, mode = override, "Anim"
+		end
 		if #entries == 0 then
 			mode = "Pose"
 		end
@@ -636,13 +641,43 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local youngRig = prepare(youngModel, "Émile jeune")
 	local youngPivot = facing(stand, -kitFoot.LookVector)
 	local youngPose = poses.BoltReach
-	if youngRig then
+	-- DEC-115 : animation Blender de Steve jeune publiée (assetId > 0) : Steve posé pour que le boulon tombe là où
+	-- l'Art l'a mis (BoltR15.BoltOffset), caisse sous ses pieds s'il faut le monter, clé soudée à sa main droite.
+	local boltR15 = CFG.BoltR15
+	local boltAnim = CFG.Animations[boltR15.Gesture]
+	local blenderBolt = boltAnim ~= nil and typeof(boltAnim.assetId) == "number" and (boltAnim.assetId :: number) > 0
+	local youngCrate: Model? = nil
+	if blenderBolt then
+		local rotation = youngPivot.Rotation
+		youngPivot = rotation + (bolt - rotation:VectorToWorldSpace(boltR15.BoltOffset))
+		local rise = youngPivot.Position.Y - stand.Y
+		if rise > boltR15.CrateMin then
+			local crate = Instance.new("Model")
+			crate.Name = "Prop_HeritageCrate"
+			Props.Part(
+				crate,
+				"Crate",
+				Vector3.new(2.4, rise, 1.9),
+				youngPivot * CFrame.new(0, -rise / 2, 0),
+				COLORS.Wood,
+				Enum.Material.WoodPlanks
+			)
+			crate.Parent = Props.Folder()
+			youngCrate = crate
+		end
+		note(`Steve jeune : animation Blender, monté de {string.format("%.2f", rise)} stud`)
+	elseif youngRig then
 		local err
 		youngPose, youngPivot, err =
 			PoseRig.SolveReach(youngRig, youngPose, youngPivot, bolt + Vector3.new(0, 0.2, 0), 1.2)
 		note(`Émile jeune : paume à {string.format("%.2f", err)} stud du boulon`)
 	end
-	local young = actor("EmileBolt", youngModel, youngRig, youngPivot, youngPose)
+	local boltPlays: { Play }? = if blenderBolt
+		then {
+			{ actor = "EmileBolt", gesture = boltR15.Gesture, from = boltR15.From, to = boltR15.To, loop = true },
+		}
+		else nil
+	local young = actor("EmileBolt", youngModel, youngRig, youngPivot, youngPose, boltPlays)
 
 	-- Émile âgé sur le banc (plan 3).
 	local bench: Instance
@@ -837,6 +872,31 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local playerKey = if youngKey then steveKey() else nil
 	if youngKey == nil then
 		note("clé de Steve (Story/MET_Story_SteveKey) absente : clés à cliquet en pièces simples")
+	end
+	-- DEC-115 : avec l'animation Blender, la clé est soudée à la main droite de Steve (elle suit le geste) au lieu d'être
+	-- replacée sur le boulon à chaque image.
+	local youngKeyWelded = false
+	if blenderBolt and youngKey then
+		local hand = youngModel:FindFirstChild("RightHand", true)
+		local jaw = keyJaw
+		if hand and hand:IsA("BasePart") and jaw then
+			local rotation = hand.CFrame.Rotation * boltR15.KeyHandRotation
+			local grip = hand.CFrame:PointToWorldSpace(boltR15.KeyHandOffset)
+			local jawAt = grip + rotation.XVector * boltR15.KeyJawFromHand
+			youngKey:PivotTo(rotation + (jawAt - rotation:VectorToWorldSpace(jaw)))
+			for _, part in partsOf(youngKey) do
+				part.Anchored = false
+				part.Massless = true
+				part.CanCollide = false
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = hand
+				weld.Part1 = part
+				weld.Parent = part
+			end
+			youngKeyWelded = true
+		else
+			note("Steve jeune : main droite (RightHand) introuvable, clé posée sur le boulon")
+		end
 	end
 
 	-- Silhouette à la fenêtre de la gare historique (plan 6) : fenêtre est.
@@ -1284,6 +1344,11 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		silhouette = { 6 },
 		room = { 6 },
 	}
+	-- DEC-115 : caisse sous Steve jeune (animation Blender), vue avec lui.
+	if youngCrate then
+		fades.youngCrate = fadeable(youngCrate)
+		VIS.youngCrate = VIS.young
+	end
 	-- Clé de Steve à la place des clés à cliquet (mêmes plans).
 	if youngKey then
 		fades.youngKey = fadeable(youngKey)
@@ -1406,7 +1471,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			local pose = withStroke(poseWithBreath(young.pose, t, 0), Rules.StrokeAngle(CFG.Strokes.EmileBolt, t))
 			PoseRig.Apply(young.rig :: Rig, pose)
 			placeWrench(young, pose, youngWrench, youngWrenchHead, youngKey)
-		elseif young.mode == "Anim" then
+		elseif young.mode == "Anim" and not youngKeyWelded then
 			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey)
 		end
 		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then

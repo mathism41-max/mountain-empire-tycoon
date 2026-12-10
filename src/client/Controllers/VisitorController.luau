@@ -48,7 +48,7 @@
 --   du serveur sont prêts (Services/CharacterRigService), chaque figurant est un rig R15 (Characters/R15Rig : copie
 --   locale, AnimationController + Animator, apparence R15Rules.AppearanceOf déterministe, couleurs cuites dans le
 --   gabarit, pool par apparence comme les modèles P9). Clips (R15Rules.Clip) : Sit sur le télésiège, Ski sur les skis,
---   Walk à pied (vitesse suivant la marche), Wave pour le salut, Queue dans les files, Idle sinon ; animés seulement à
+--   Walk à pied (vitesse suivant la marche ; Run au-delà de CharacterRigs.RunSpeedMin), Wave pour le salut, Queue dans les files, Idle sinon ; animés seulement à
 --   moins de CharacterRigs.AnimateStuds de la caméra et au plus MaxAnimated à la fois (les PLUS PROCHES de la
 --   caméra, distances de l'image précédente, R15Rules.Cutoff) ; au-delà, pose figée (aucune piste jouée). Au-delà de
 --   CharacterRigs.DetailStuds : skis cachés (R15Rules.Detail, hystérésis) ; rangé au-delà de CharacterRigs.HideStuds.
@@ -1433,16 +1433,21 @@ local function update(dt: number)
 		end
 		showFigure(figure)
 		poseBody(body, posed, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		-- Visiteur pressé (plus vite que CharacterRigs.RunSpeedMin à pied) : clip Run (Run_R15 de l'Art, repli Walk).
+		local footSpeed = if walking and dt > 0 then flatHeading.Magnitude / dt else 0
+		local running = footSpeed >= CharacterRigs.RunSpeedMin
+		local clip = R15Rules.Clip({
+			seated = seated,
+			onSkis = onSkis,
+			walking = walking,
+			gesture = gesture,
+			queued = QUEUE_STAGES[visitor.stage] == true,
+			running = running,
+		})
 		animateR15(
 			body,
-			R15Rules.Clip({
-				seated = seated,
-				onSkis = onSkis,
-				walking = walking,
-				gesture = gesture,
-				queued = QUEUE_STAGES[visitor.stage] == true,
-			}),
-			if walking and dt > 0 then R15Rules.WalkSpeed(flatHeading.Magnitude / dt) else 1,
+			clip,
+			if clip == "Run" then R15Rules.RunSpeed(footSpeed) elseif walking then R15Rules.WalkSpeed(footSpeed) else 1,
 			distance
 		)
 		local jacketPart = body.jacket

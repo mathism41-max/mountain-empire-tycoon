@@ -44,9 +44,9 @@ export type Appearance = {
 	accessories: { OutfitItem }, -- 0 à MaxAccessories accessoires rigides
 }
 
--- Clips des personnages (clé -> identifiant d'animation publiée). "" = pas encore d'animation Blender : repli sur
--- l'animation R15 par défaut de Roblox (DefaultClips, mêmes pour tous les joueurs), puis sur ClipFallback / Idle.
-export type ClipKey = "Idle" | "Walk" | "Sit" | "Ski" | "Wave" | "Queue"
+-- Clips des personnages (clé -> identifiant NUMÉRIQUE de l'animation Blender publiée). 0 = pas encore publiée : repli
+-- sur l'animation R15 par défaut de Roblox (DefaultClips, mêmes pour tous les joueurs), puis sur ClipFallback / Idle.
+export type ClipKey = "Idle" | "Walk" | "Run" | "Sit" | "Ski" | "Wave" | "Queue"
 
 -- Point de la courbe DEC-117 : `visible` figurants montrés quand la station a `skiers` skieurs (linéaire entre deux
 -- points, constant après le dernier ; jamais plus que les skieurs ni que VisibleMax).
@@ -56,7 +56,7 @@ export type CharacterRigsConfig = {
 	VisitorRigs: RigMode,
 	TemplateFolder: string, -- ReplicatedStorage.<TemplateFolder>.R15_<i>
 	Appearances: { Appearance },
-	Clips: { [string]: string },
+	Clips: { [string]: number },
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
 	-- Repli de chaque clip quand il n'a ni animation Blender ni animation par défaut.
@@ -71,6 +71,8 @@ export type CharacterRigsConfig = {
 	DetailHysteresis: number, -- détail remontré en deçà de DetailStuds * DetailHysteresis
 	HideStuds: number, -- au-delà : figurant rangé (hors du Workspace)
 	WalkClipSpeed: number, -- studs/s pour lesquels le clip Walk joue à vitesse 1
+	RunSpeedMin: number, -- studs/s à pied au-delà desquels un visiteur pressé court (clip Run)
+	RunClipSpeed: number, -- studs/s pour lesquels le clip Run joue à vitesse 1
 	SkiThickness: number, -- studs : hauteur des skis sous les pieds
 	SkiSize: Vector3,
 	SkiColors: { Color3 },
@@ -234,14 +236,16 @@ local Config: CharacterRigsConfig = {
 			accessories = {},
 		},
 	},
-	-- Animations Blender publiées (DEC-115) : à remplir par l'Art ("rbxassetid://..."). Vides : DefaultClips.
+	-- Animations Blender publiées (DEC-115) : identifiants à remplir par le Studio Director après la publication
+	-- Open Cloud (fichiers de l'Art dans assets/animations/r15). 0 : DefaultClips, puis ClipFallback.
 	Clips = {
-		Idle = "",
-		Walk = "",
-		Sit = "",
-		Ski = "", -- position de glisse (pas d'équivalent par défaut : Idle en attendant)
-		Wave = "",
-		Queue = "", -- piétinement dans la file (Idle en attendant)
+		Idle = 0,
+		Walk = 0,
+		Run = 0, -- Run_R15.rbxm (Movement, 0,667 s, ~9 studs/s) : visiteurs pressés ET course du personnage du joueur
+		Sit = 0,
+		Ski = 0, -- position de glisse (pas d'équivalent par défaut : Idle en attendant)
+		Wave = 0,
+		Queue = 0, -- piétinement dans la file (Idle en attendant)
 	},
 	-- Vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/<id>/details, mêmes données que
 	-- MarketplaceService:GetProductInfo) : créateur Roblox (id 1), AssetTypeId 24 (Animation). Ne dépend plus du script
@@ -253,6 +257,7 @@ local Config: CharacterRigsConfig = {
 		Wave = "rbxassetid://507770239", -- R15Wave
 	},
 	ClipFallback = {
+		Run = "Walk",
 		Ski = "Idle",
 		Queue = "Idle",
 		Wave = "Idle",
@@ -273,6 +278,8 @@ local Config: CharacterRigsConfig = {
 	DetailHysteresis = 0.9,
 	HideStuds = 650,
 	WalkClipSpeed = 8,
+	RunSpeedMin = 11,
+	RunClipSpeed = 9,
 	SkiThickness = 0.15,
 	SkiSize = Vector3.new(0.35, 0.12, 5.2),
 	SkiColors = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") },

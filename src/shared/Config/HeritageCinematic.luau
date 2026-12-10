@@ -109,7 +109,25 @@ export type Tier = { factor: number, lampShadows: boolean, lampRange: number, do
 
 -- Geste animé publié (mode « Anim ») : identifiant et fenêtre jouée (secondes de l'animation ; recalage par
 -- TimePosition, jamais en régénérant l'animation).
-export type Animation = { id: string, length: number, from: number, to: number }
+-- `assetId` (DEC-115, animations Blender de l'Art) : identifiant numérique publié ; > 0 passe avant `id`, 0 = pas publié.
+export type Animation = { id: string, length: number, from: number, to: number, assetId: number? }
+
+-- DEC-115 : Steve jeune serre le boulon avec l'animation Blender de l'Art (EmileYoung_TightenBolt.rbxm, Action, 4 s en
+-- boucle propre), active dès que Animations[Gesture].assetId > 0 ; sinon ancien geste (poses ou ancienne animation).
+-- Steve est posé pour que le boulon soit à `BoltOffset` de ses pieds (repère du personnage : +X droite, +Y haut, -Z
+-- devant ; valeur de la scène Blender : 0,6 à droite, 3,35 de haut, 2 devant) ; s'il faut le monter de plus de
+-- `CrateMin` studs, une caisse est posée sous ses pieds. Clé soudée à RightHand : mâchoires à `KeyJawFromHand` studs de
+-- `KeyHandOffset` (repère de la main), axe manche -> mâchoires selon `KeyHandRotation` (à régler en Studio).
+export type BoltR15Config = {
+	Gesture: string,
+	From: number,
+	To: number,
+	BoltOffset: Vector3,
+	CrateMin: number,
+	KeyHandOffset: Vector3,
+	KeyHandRotation: CFrame,
+	KeyJawFromHand: number,
+}
 -- Calendrier du mode « Anim » : l'acteur joue le geste de `from` à `to` à vitesse naturelle (to - from = longueur de la
 -- fenêtre) ; `pingpong` : aller-retour ; `hold` : pose tenue (temps de l'animation). Avant sa 1re entrée, 1re pose.
 export type Play = {
@@ -179,6 +197,7 @@ export type HeritageCinematicConfig = {
 	Aspects: { [string]: number },
 	Tiers: { [TierName]: Tier },
 	Animations: { [string]: Animation },
+	BoltR15: BoltR15Config,
 	Plays: { Play },
 	ActorModes: { [string]: ActorMode },
 	Poses: { [string]: PoseDef },
@@ -576,6 +595,18 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		EmileOld_WindowWatch = { id = "rbxassetid://81863500624091", length = 4, from = 0, to = 4 },
 		Player_TightenBolt = { id = "rbxassetid://111343616831276", length = 4, from = 0, to = 4 },
 		Player_PullLever = { id = "rbxassetid://139522143083205", length = 4, from = 0, to = 4 },
+		-- DEC-115 : animation Blender de l'Art ; assetId à remplir par le Studio Director après la publication (0 : repli).
+		EmileYoung_TightenBolt_R15 = { id = "", assetId = 0, length = 4, from = 0, to = 4 },
+	},
+	BoltR15 = {
+		Gesture = "EmileYoung_TightenBolt_R15",
+		From = 7.0, -- même fenêtre que l'ancien geste (Plays, EmileBolt), en boucle
+		To = 15.5,
+		BoltOffset = Vector3.new(0.6, 3.35, -2),
+		CrateMin = 0.25,
+		KeyHandOffset = Vector3.new(0, -0.2, 0),
+		KeyHandRotation = CFrame.Angles(0, 0, -math.pi / 2),
+		KeyJawFromHand = 0.35,
 	},
 	-- Mode « Anim » : chaque piste démarre AVANT le fondu de son plan (0,3 s au moins), à vitesse naturelle.
 	Plays = {

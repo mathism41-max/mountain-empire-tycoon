@@ -25,6 +25,10 @@ local loaded: { AnimationTrack } = {}
 
 local function idOf(gesture: string): string?
 	local entry = HeritageCinematic.Animations[gesture]
+	local asset = if entry then entry.assetId else nil
+	if typeof(asset) == "number" and asset > 0 and asset % 1 == 0 then
+		return `rbxassetid://{string.format("%d", asset)}` -- DEC-115 : animation Blender publiée
+	end
 	local id = if entry then entry.id else nil
 	if typeof(id) ~= "string" or id == "" or string.sub(id, 1, 13) ~= "rbxassetid://" then
 		return nil

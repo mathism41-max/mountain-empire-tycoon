@@ -5,7 +5,9 @@
 --   R15Rules.Enabled(mode, templateCount): boolean
 --   R15Rules.AppearanceOf(id, count): number               -- 1..count, stable pour un même visiteur
 --   R15Rules.Key(appearance): string ; R15Rules.ParseKey(key): number?
---   R15Rules.Clip(state): ClipKey                           -- Sit > Ski > Walk > geste > Queue > Idle
+--   R15Rules.Clip(state): ClipKey                           -- Sit > Ski > Run > Walk > geste > Queue > Idle
+--   R15Rules.ClipAsset(id): string?                         -- identifiant numérique publié -> "rbxassetid://n" (0 : nil)
+--   R15Rules.RunSpeed(studsPerSecond): number               -- vitesse de lecture du clip Run (0,6..1,5)
 --   R15Rules.Resolve(clip, available): ClipKey?             -- clip lui-même, sinon son repli, sinon Idle, sinon nil
 --   R15Rules.Cutoff(distances): number                      -- distance d'animation de l'image : les MaxAnimated plus proches
 --   R15Rules.Animated(distance, animatedSoFar, cutoff?): boolean -- animer ce figurant ? (distance, plus proches, plafond)
@@ -18,7 +20,7 @@
 
 local CharacterRigs = require(script.Parent.Parent.Config.CharacterRigs)
 
-export type ClipKey = "Idle" | "Walk" | "Sit" | "Ski" | "Wave" | "Queue"
+export type ClipKey = "Idle" | "Walk" | "Run" | "Sit" | "Ski" | "Wave" | "Queue"
 
 export type ClipState = {
 	seated: boolean,
@@ -26,6 +28,7 @@ export type ClipState = {
 	walking: boolean,
 	gesture: string?, -- "Wave" (VisitorMotion.QueueGesture) ; autre chose : ignoré
 	queued: boolean,
+	running: boolean?, -- à pied plus vite que CharacterRigs.RunSpeedMin (visiteur pressé)
 }
 
 local R15Rules = {}
@@ -82,6 +85,8 @@ function R15Rules.Clip(state: ClipState): ClipKey
 		return "Sit"
 	elseif state.onSkis then
 		return "Ski"
+	elseif state.walking and state.running == true then
+		return "Run"
 	elseif state.walking then
 		return "Walk"
 	elseif state.gesture == "Wave" then
@@ -191,6 +196,20 @@ end
 
 function R15Rules.VisibleCeiling(economyMax: number): number
 	return math.max(economyMax, CharacterRigs.VisibleMax)
+end
+
+function R15Rules.ClipAsset(id: unknown): string?
+	if not finite(id) or (id :: number) <= 0 or (id :: number) % 1 ~= 0 then
+		return nil
+	end
+	return `rbxassetid://{string.format("%d", id :: number)}`
+end
+
+function R15Rules.RunSpeed(studsPerSecond: number): number
+	if not finite(studsPerSecond) or studsPerSecond <= 0 then
+		return 1
+	end
+	return math.clamp(studsPerSecond / CharacterRigs.RunClipSpeed, 0.6, 1.5)
 end
 
 function R15Rules.WalkSpeed(studsPerSecond: number): number

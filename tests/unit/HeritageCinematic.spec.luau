@@ -600,4 +600,21 @@ return function(test: TestKit.TestFn)
 		True(lastAt + 0.6 <= Config.Shots[6].from, "mouvement fini avant le plan 6")
 		Equal(Rules.LampFollow(lastAt, lamps, 0).weight, 0, "aucune lanterne : aucun mouvement")
 	end)
+	test("HeritageCinematic : animation Blender du boulon prête à brancher (DEC-115)", function()
+		local bolt = Config.BoltR15
+		local entry = Config.Animations[bolt.Gesture]
+		True(entry ~= nil, "geste déclaré")
+		local asset = (entry :: any).assetId
+		True(typeof(asset) == "number" and asset >= 0 and asset % 1 == 0, "identifiant numérique (0 = repli)")
+		True(bolt.From < bolt.To, "fenêtre")
+		local old = Rules.PlaysOf(Config.Plays, "EmileBolt")[1]
+		Equal(bolt.From, old.from, "même départ que l'ancien geste (lancé avant d'être vu)")
+		Near(bolt.BoltOffset.Y, 3.35, 0.01, "boulon à hauteur de poitrine du R15")
+		True(bolt.BoltOffset.Z < 0, "boulon devant Steve")
+		local index, pose = Rules.GesturePose({
+			{ actor = "EmileBolt", gesture = bolt.Gesture, from = bolt.From, to = bolt.To, loop = true },
+		}, Config.Animations, bolt.From + 4 + 1)
+		Equal(index, 1)
+		Near(pose, 1, 1e-6, "boucle propre de 4 s")
+	end)
 end

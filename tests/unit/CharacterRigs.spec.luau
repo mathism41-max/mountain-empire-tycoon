@@ -95,6 +95,9 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(R15Rules.Clip(with({})), "Idle")
 		Equal(R15Rules.Clip(with({ walking = true })), "Walk")
+		Equal(R15Rules.Clip(with({ walking = true, running = true })), "Run", "visiteur pressé")
+		Equal(R15Rules.Clip(with({ running = true })), "Idle", "pas de course sans marcher")
+		Equal(R15Rules.Clip(with({ onSkis = true, walking = true, running = true })), "Ski")
 		Equal(R15Rules.Clip(with({ onSkis = true, walking = true })), "Ski", "sur les skis : glisse")
 		Equal(R15Rules.Clip(with({ seated = true, onSkis = true })), "Sit", "assis sur le télésiège")
 		Equal(R15Rules.Clip(with({ queued = true })), "Queue")
@@ -108,8 +111,10 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.Resolve("Queue", { Idle = true, Walk = true }), "Idle")
 		Equal(R15Rules.Resolve("Sit", { Idle = true }), "Idle")
 		Equal(R15Rules.Resolve("Walk", {}), nil, "aucune animation : pose de repos")
-		for clip in CharacterRigs.Clips :: { [string]: string } do
-			True(table.find({ "Idle", "Walk", "Sit", "Ski", "Wave", "Queue" }, clip) ~= nil, `clip connu {clip}`)
+		Equal(R15Rules.Resolve("Run", { Walk = true, Idle = true }), "Walk", "course : marche en attendant Blender")
+		for clip, id in CharacterRigs.Clips :: { [string]: number } do
+			True(table.find({ "Idle", "Walk", "Run", "Sit", "Ski", "Wave", "Queue" }, clip) ~= nil, `clip connu {clip}`)
+			True(id >= 0 and id % 1 == 0, `{clip} : identifiant numérique (0 = pas publié)`)
 		end
 	end)
 
@@ -151,7 +156,7 @@ return function(test: TestKit.TestFn)
 		for clip in defaults do
 			available[clip] = true
 		end
-		for _, clip in { "Idle", "Walk", "Sit", "Ski", "Wave", "Queue" } do
+		for _, clip in { "Idle", "Walk", "Run", "Sit", "Ski", "Wave", "Queue" } do
 			True(R15Rules.Resolve(clip :: any, available) ~= nil, `{clip} joue quelque chose sans Blender`)
 		end
 	end)
@@ -185,6 +190,18 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.VisibleFor(0 / 0), 0)
 		Equal(R15Rules.VisibleBudget(false, 15, 40), 15, "ancien système : budget D3 inchangé")
 		Equal(R15Rules.VisibleCeiling(15), math.max(15, CharacterRigs.VisibleMax))
+	end)
+
+	test("CharacterRigs : animations Blender de l'Art (identifiants numériques, course)", function()
+		Equal(R15Rules.ClipAsset(0), nil, "0 : pas publiée")
+		Equal(R15Rules.ClipAsset(123456789), "rbxassetid://123456789")
+		Equal(R15Rules.ClipAsset(1.5), nil)
+		Equal(R15Rules.ClipAsset(0 / 0), nil)
+		Equal(R15Rules.ClipAsset("12"), nil)
+		Near(R15Rules.RunSpeed(CharacterRigs.RunClipSpeed), 1, 1e-9)
+		Equal(R15Rules.RunSpeed(1000), 1.5)
+		Equal(R15Rules.RunSpeed(0 / 0), 1)
+		True(CharacterRigs.RunSpeedMin > CharacterRigs.WalkClipSpeed, "on court plus vite qu'on ne marche")
 	end)
 
 	test("CharacterRigs : vitesse du clip de marche bornée", function()
