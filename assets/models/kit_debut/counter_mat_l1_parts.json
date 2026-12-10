@@ -1,0 +1,22 @@
+{
+ "name": "MET_Building_Counter_Mat_L1",
+ "triangles": 108,
+ "parts": {
+  "MET_Building_Counter_Mat_L1_BlockLight": 84,
+  "MET_Building_Counter_Mat_L1_BlockTimber": 24
+ },
+ "size_studio": [
+  4.0,
+  0.2,
+  3.0
+ ],
+ "markers": {
+  "Stand": [
+   0.0,
+   0.2,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-10"
+}

@@ -91,9 +91,12 @@ LookRules.OpenDelaySeconds = 10
 LookRules.PlateGap = 0.5
 
 -- Lot V1 : modèles de l'Art des installations fixes, par version (nommage : version 3 = nom sans suffixe, version 2 =
--- « _Look2 »). Panneau d'accueil branché dans CounterService ; guichet : pas de version 2 (commandée), rien ici.
+-- « _Look2 », version 1 = « _Look1 »). Panneau d'accueil branché dans CounterService ; guichet : pas de version 2
+-- (commandée), rien ici. 2026-12-10 : version 1 du panneau (rondins, kit du début) : modèle de départ, jamais vendue
+-- sur une plaque (ModelAvailable : versions 2 et 3 seulement).
 LookRules.FixtureAssets = table.freeze({
 	WelcomeSign = table.freeze({
+		[1] = table.freeze({ "Signage/MET_Sign_Welcome_A_Look1" }),
 		[2] = table.freeze({ "Signage/MET_Sign_Welcome_A_Look2" }),
 		[3] = table.freeze({ "Signage/MET_Sign_Welcome_A" }),
 	}),

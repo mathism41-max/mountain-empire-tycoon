@@ -27,7 +27,14 @@
 --   (auvent, enseigne, lanternes, soubassement), 4 = vrai guichet de station (soubassement de pierre, toit d'ardoise,
 --   liseré rouge, vitre, enseigne « FORFAITS »). Attribut Level (BuildingAttributes) et panneau « NIV. n » dès le niv. 2.
 --   Modèle refait quand le niveau change (UpgradeService.StepsChanged, clé "Counter"). Le kit
---   MET_Building_TicketBooth_A n'est pas encore importé : tout est en pièces simples (repli, comme le panneau v1).
+--   MET_Building_TicketBooth_A n'est pas encore importé : niveaux 2 à 4 en pièces simples.
+-- - 2026-12-10, kit du début (docs/reports/import-debut-2026-12-10.md) : NIVEAU 1 = modèle de l'Art
+--   MET_Building_Counter_L1 au point Counter (pivot du modèle remis à la hauteur du bureau greybox : bulle, aide et
+--   tapis côté client lisent ce pivot) et MET_Building_Counter_Mat_L1 au point CounterMat (tapis « Mat », sans
+--   collision ; l'encaissement lit toujours le POINT CounterMat, jamais la pièce). Enseigne vierge « Billets » écrite
+--   par le jeu (DEC-050). Léa sur le repère Staff (plancher), calendrier du secret sur le repère Calendar
+--   (StartKitController). Lanterne : lumière de nuit au repère Lamp (Model genre "Lamp", budget de la vallée).
+--   Panneau d'accueil version 1 = MET_Sign_Welcome_A_Look1 (rondins). Repli greybox si un modèle est absent.
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -69,7 +76,17 @@ local SIGN_KEY = "WelcomeSign"
 local SIGN_BOARDS = {
 	{ part = "MET_Sign_Welcome_A_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
 	{ part = "MET_Sign_Welcome_A_Look2_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
+	{ part = "MET_Sign_Welcome_A_Look1_Sign_BlockLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
 }
+-- 2026-12-10 : guichet niveau 1 et son tapis (kit du début) ; enseigne vierge écrite par le jeu (DEC-050).
+local COUNTER_ASSET = "Buildings/MET_Building_Counter_L1"
+local COUNTER_MAT_ASSET = "Buildings/MET_Building_Counter_Mat_L1"
+local COUNTER_BOARDS = {
+	{ part = "MET_Building_Counter_L1_Sign_BlockLight", text = "Billets", facing = Vector3.new(0, 0, -1) },
+}
+local DESK_HEIGHT = 1.1 -- m : bureau greybox (le pivot du modèle de l'Art est remis à mi-hauteur, comme le bureau)
+local LAMP_WARM = Color3.fromHex("FFB65C")
+local MAT_COLOR = Color3.fromRGB(70, 110, 160) -- tapis greybox (repli)
 
 local STAFF_POST = "Tickets" -- poste tenu au guichet (Léa)
 
@@ -273,13 +290,14 @@ local function signVersion(player: Player): number
 	return if lines then LookRules.Version({ [SIGN_KEY] = lines }, SIGN_KEY) else 1
 end
 
--- Modèle de l'Art du panneau à cette version (repli sur la version d'en dessous), nil : greybox.
+-- Modèle de l'Art du panneau à cette version (repli sur la version d'en dessous, jusqu'à la version 1 en rondins),
+-- nil : greybox.
 local function signAsset(version: number): Model?
 	local byVersion = LookRules.FixtureAssets[SIGN_KEY]
 	if byVersion == nil then
 		return nil
 	end
-	for wanted = version, 2, -1 do
+	for wanted = version, 1, -1 do
 		local paths = byVersion[wanted]
 		local model = if paths then BuildingModels.CreateFromAsset(SIGN_KEY, paths, SIGN_BOARDS) else nil
 		if model then
@@ -289,8 +307,85 @@ local function signAsset(version: number): Model?
 	return nil
 end
 
--- Greybox (repli) : comptoir + tapis, ou panneau (modèle de l'Art à sa version, DEC-056). Rien si le terrain n'est
--- pas trouvé sous l'emplacement.
+-- Repère `name` d'un modèle de l'Art (Attachment sous une Part « Markers »), nil s'il manque.
+local function markerOf(model: Instance?, name: string): Attachment?
+	if model == nil then
+		return nil
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Attachment") and descendant.Name == name then
+			local host = descendant.Parent
+			if host and host.Name == "Markers" then
+				return descendant
+			end
+		end
+	end
+	return nil
+end
+
+-- Tapis de service greybox (repli) au point CounterMat : traversable.
+local function addGreyboxMat(model: Model, index: number)
+	local matGround = ValleyService.ToWorld(index, studs(ValleyTemplate.Spots.CounterMat))
+	if matGround then
+		local mat = box(model, "Mat", matGround, Vector3.new(1.6, 0.05, 1.2) * World.StudsPerMeter, MAT_COLOR)
+		mat.CanCollide = false
+	end
+end
+
+-- Tapis de service de l'Art (niveau 1) dans le guichet, au point CounterMat : traversable, comme le greybox. false
+-- s'il n'est pas importé ou si le terrain manque (l'appelant pose le greybox).
+local function addArtMat(model: Model, index: number, origin: CFrame): boolean
+	local spot = ValleyTemplate.Spots.CounterMat
+	local matGround = ValleyService.ToWorld(index, studs(spot))
+	local mat = if matGround then BuildingModels.CreateFromAsset("Mat", { COUNTER_MAT_ASSET }) else nil
+	if mat == nil or matGround == nil then
+		return false
+	end
+	for _, descendant in mat:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+		end
+	end
+	mat:PivotTo(BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, matGround.Y))
+	mat.Parent = model
+	return true
+end
+
+-- Lanterne du guichet de l'Art (repère Lamp) : PointLight éteinte, allumée la nuit par LightingController (genre
+-- "Lamp" : budget de la vallée, les plus proches d'abord, coupée en qualité basse).
+local function addCounterLamp(model: Model)
+	local marker = markerOf(model, "Lamp")
+	if marker == nil then
+		return
+	end
+	local lamp = Instance.new("Model")
+	lamp.Name = "CounterLamp"
+	local holder = Instance.new("Part")
+	holder.Name = "LightHolder"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.3, 0.3, 0.3)
+	holder.CFrame = CFrame.new(marker.WorldPosition)
+	holder.Parent = lamp
+	local light = Instance.new("PointLight")
+	light.Color = LAMP_WARM
+	light.Range = 12
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = holder
+	lamp.WorldPivot = holder.CFrame
+	lamp:SetAttribute(BATTR.Kind, "Lamp")
+	lamp.Parent = model
+end
+
+-- Comptoir + tapis (niveau 1 : modèles de l'Art, repli greybox), ou panneau (modèle de l'Art à sa version, DEC-056,
+-- repli greybox). Rien si le terrain n'est pas trouvé sous l'emplacement.
 local function makeModel(player: Player, index: number, name: string, spot: ValleyTemplate.Spot, id: number): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local ground = ValleyService.ToWorld(index, studs(spot))
@@ -298,19 +393,38 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		return nil
 	end
 	local s = World.StudsPerMeter
-	local version = if name == SIGN_KEY then signVersion(player) else 1
+	local isSign = name == SIGN_KEY
+	local version = if isSign then signVersion(player) else 1
+	-- DEC-068 : niveau (installation fixe : ligne "Level" de la clé "Counter", jamais une valeur du client).
+	local level = if isSign then 1 else UpgradeService.GetFixtureLevel(player, name)
 	local origin = ValleyService.GetOriginCFrame(index)
-	local art = if version >= 2 and origin then signAsset(version) else nil
+	local art = if origin == nil
+		then nil
+		elseif isSign then signAsset(version)
+		elseif level == 1 then BuildingModels.CreateFromAsset(name, { COUNTER_ASSET }, COUNTER_BOARDS)
+		else nil
 	local model = art or Instance.new("Model")
 	model.Name = name
 	if art and origin then
-		art:PivotTo(BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, ground.Y))
-		local board = art:FindFirstChild("MET_Sign_Welcome_A_Look2_Sign_WoodLight", true)
-			or art:FindFirstChild("MET_Sign_Welcome_A_Sign_WoodLight", true)
-		if board and board:IsA("BasePart") then
-			art.PrimaryPart = board
+		local placed = BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, ground.Y)
+		art:PivotTo(placed)
+		if isSign then
+			for _, board in SIGN_BOARDS do
+				local part = art:FindFirstChild(board.part, true)
+				if part and part:IsA("BasePart") then
+					art.PrimaryPart = part
+					break
+				end
+			end
+		else
+			-- Pivot à mi-hauteur du bureau, comme le PrimaryPart du greybox (bulle, aide « Servir », tapis côté client).
+			art.WorldPivot = placed + Vector3.new(0, DESK_HEIGHT * s / 2, 0)
+			if not addArtMat(art, index, origin) then
+				addGreyboxMat(art, index)
+			end
+			addCounterLamp(art)
 		end
-	elseif name == SIGN_KEY then
+	elseif isSign then
 		box(model, "Post", ground, Vector3.new(0.6, 3, 0.6) * s, Color3.fromRGB(110, 80, 55))
 		local board = box(
 			model,
@@ -321,32 +435,28 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		)
 		model.PrimaryPart = board
 	else
-		local desk = box(model, "Desk", ground, Vector3.new(3, 1.1, 1) * s, Color3.fromRGB(150, 105, 70))
+		local desk = box(model, "Desk", ground, Vector3.new(3, DESK_HEIGHT, 1) * s, Color3.fromRGB(150, 105, 70))
 		model.PrimaryPart = desk
-		local matGround = ValleyService.ToWorld(index, studs(ValleyTemplate.Spots.CounterMat))
-		if matGround then
-			local mat = box(model, "Mat", matGround, Vector3.new(1.6, 0.05, 1.2) * s, Color3.fromRGB(70, 110, 160))
-			mat.CanCollide = false
-		end
-		-- DEC-068 : niveau (installation fixe : ligne "Level" de la clé "Counter", jamais une valeur du client).
-		local level = UpgradeService.GetFixtureLevel(player, name)
+		addGreyboxMat(model, index)
 		if level >= 2 then
 			addLevelPieces(model, ground, level)
 			BuildingModels.AddLevelBadge(model, level, ground + Vector3.new(0, 3.9, 0.75) * s)
 		end
+	end
+	if not isSign then
 		model:SetAttribute(BATTR.Level, level)
 		model:SetAttribute(CATTR.Post, "Tickets")
 		local mat = studs(ValleyTemplate.Spots.CounterMat)
 		model:SetAttribute(CATTR.MatX, mat.X)
 		model:SetAttribute(CATTR.MatZ, mat.Y)
 	end
-	if name == SIGN_KEY then
+	if isSign then
 		model:SetAttribute(BATTR.LookVersion, version)
 	end
 	model:SetAttribute(BATTR.BuildingId, id)
 	model:SetAttribute(CATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, name)))
-	if name ~= SIGN_KEY then
+	if not isSign then
 		NoSnowZone.Mark(model) -- guichet et sa file : sans boules de neige (QA M4, §16.5.6)
 	end
 	model.Parent = folder
@@ -363,7 +473,8 @@ local function staffPathOf(player: Player, post: string): string?
 end
 
 -- Copie ancrée, sans collision ni rayon, posée à la place du poste (Config/Characters.StaffPlaces), face aux clients.
-local function makeStaff(index: number, post: string, path: string): Model?
+-- `host` : guichet de l'Art dont le repère Staff (sur le plancher) donne la position (orientation : celle du poste).
+local function makeStaff(index: number, post: string, path: string, host: Model?): Model?
 	local place = Characters.StaffPlaces[post]
 	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
 	local asset = BuildingModels.FindAsset(path)
@@ -389,7 +500,12 @@ local function makeStaff(index: number, post: string, path: string): Model?
 		end
 	end
 	-- Pivot au sol entre les pieds, LookVector = face (fiche npc_lea) : GetPivot / PivotTo seulement.
-	model:PivotTo(BuildGeometry.ObjectCFrame(origin, at, anchor.rot + place.rot, ground.Y))
+	local pivot = BuildGeometry.ObjectCFrame(origin, at, anchor.rot + place.rot, ground.Y)
+	local staff = markerOf(host, "Staff")
+	if staff then
+		pivot = pivot.Rotation + staff.WorldPosition
+	end
+	model:PivotTo(pivot)
 	NoSnowZone.MarkStoryCharacter(model) -- Léa : une boule fond avant de la toucher (§16.5.6)
 	model.Parent = folder
 	return model
@@ -408,7 +524,7 @@ local function updateLea(player: Player, state: Built)
 	end
 	state.leaPath = path
 	if path then
-		state.lea = makeStaff(state.index, STAFF_POST, path)
+		state.lea = makeStaff(state.index, STAFF_POST, path, state.counter)
 		if state.lea == nil then
 			warn(`[Counter] Léa non posée (joueur {player.UserId}, {path})`)
 		end
@@ -571,6 +687,13 @@ function CounterService.Start()
 				fresh.Name = "Counter_Tickets"
 				state.counter:Destroy()
 				state.counter = fresh
+				-- Léa reposée sur le nouveau guichet (plancher du niveau 1 de l'Art, sol des niveaux 2 à 4).
+				if state.lea then
+					state.lea:Destroy()
+					state.lea = nil
+				end
+				state.leaPath = nil
+				updateLea(player, state)
 			end
 		end
 		-- DEC-056 : apparence du panneau achetée -> modèle refait à sa nouvelle version.

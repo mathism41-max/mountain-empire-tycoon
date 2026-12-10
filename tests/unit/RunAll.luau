@@ -45,6 +45,7 @@ local EXPECTED_SPECS = {
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
 	"DayCycle.spec",
+	"DebutModels.spec", -- 2026-12-10 : modèles du début branchés (gares du téléski palier 1, guichet niveau 1, panneau v1)
 	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
 	"DayLighting.spec",
 	"DistantView.spec",

@@ -1,0 +1,30 @@
+{
+ "name": "MET_Sign_Welcome_A_Look1",
+ "triangles": 720,
+ "parts": {
+  "MET_Sign_Welcome_A_Look1_Anchor": 8,
+  "MET_Sign_Welcome_A_Look1_BlockLight": 216,
+  "MET_Sign_Welcome_A_Look1_BlockStone": 24,
+  "MET_Sign_Welcome_A_Look1_BlockTimber": 168,
+  "MET_Sign_Welcome_A_Look1_Sign_BlockLight": 12,
+  "MET_Sign_Welcome_A_Look1_Snow": 292
+ },
+ "size_studio": [
+  8.9,
+  8.58,
+  1.4
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   5.4,
+   -0.1
+  ]
+ },
+ "colliders": [
+  "PostL",
+  "PostR",
+  "Board"
+ ],
+ "date": "2026-12-10"
+}
