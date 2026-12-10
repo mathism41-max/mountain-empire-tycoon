@@ -286,3 +286,15 @@ Statut : **importé dans Studio** (MET_Sandbox, place version 514). Non vérifi�
 - Capture : `docs/reports/import-monde-vivant-studio-2026-12-10.jpg` (crête, 4 chamois, avatar rouge de 5 studs).
 - `MET_ImportStaging` vide ; scripts temporaires supprimés.
 - Note pour l'Art : `model_chamois_live.py` régénère encore `TEXTURE_ID = ""` ; reporter l'ID à la prochaine génération.
+
+### Animations publiées (2026-12-10, après autorisation du dossier par le créateur)
+
+| Clip | Asset ID | Modération |
+|---|---|---|
+| MET_Anim_ChamoisLive_Graze | 116194927942558 | Approved |
+| MET_Anim_ChamoisLive_Alert | 100843688701302 | Approved |
+| MET_Anim_ChamoisLive_Flee | 89884117351421 | Approved |
+| Kid_RunEager | 133277011532571 | Approved |
+| Kid_ShowPass | 90268770202066 | Approved |
+
+Branchées dans `Config/Chamois.Clips` et `Config/KidPass.Clips`. Play : `ChamoisFallback = false` (les clips se chargent), l'enfant lève son forfait lisible (`play-enfant-animation-forfait-2026-12-10.jpg`), E ouvre la carte « Forfait journée » (`play-carte-forfait-2026-12-10.jpg`). RunAll 169 specs, 1970/0. Statut : **vérifié en jeu** (Studio).

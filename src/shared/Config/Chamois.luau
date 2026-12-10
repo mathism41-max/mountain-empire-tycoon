@@ -148,12 +148,12 @@ local Chamois: ChamoisConfig = deepFreeze({
 	FadeSeconds = 0.6,
 	FadeAlert = 0.25,
 	FadeFlee = 0.1,
-	-- À REMPLIR après la publication des animations (assets/animations/monde_vivant/, dossier pas encore autorisé dans
+	-- Publiées le 2026-12-10 (Approved). Remettre 0 pour revenir au repli du code
 	-- les paramètres MCP de Studio). 0 = repli par le code (Utilities/ChamoisRules.Pose).
 	Clips = {
-		Graze = 0, -- MET_Anim_ChamoisLive_Graze (4 s, boucle, Idle ; marqueur Bite)
-		Alert = 0, -- MET_Anim_ChamoisLive_Alert (3 s, boucle, Movement ; marqueur Whistle)
-		Flee = 0, -- MET_Anim_ChamoisLive_Flee (0,8 s, boucle, Action ; marqueurs HoofHind, HoofFront)
+		Graze = 116194927942558, -- MET_Anim_ChamoisLive_Graze (4 s, boucle, Idle ; marqueur Bite)
+		Alert = 100843688701302, -- MET_Anim_ChamoisLive_Alert (3 s, boucle, Movement ; marqueur Whistle)
+		Flee = 89884117351421, -- MET_Anim_ChamoisLive_Flee (0,8 s, boucle, Action ; marqueurs HoofHind, HoofFront)
 	},
 	LoadTimeoutSeconds = 8,
 	Poses = {

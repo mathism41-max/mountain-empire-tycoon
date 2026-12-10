@@ -152,8 +152,8 @@ local KidPass: KidPassConfig = deepFreeze({
 	-- À REMPLIR après la publication des animations (assets/animations/monde_vivant/Kid_RunEager.rbxm et
 	-- Kid_ShowPass.rbxm). 0 = repli (Run du jeu ralenti ; bras levé par le code).
 	Clips = {
-		RunEager = 0, -- Kid_RunEager (0,533 s, boucle, Movement)
-		ShowPass = 0, -- Kid_ShowPass (2,5 s, une fois, Action ; pose tenue à 2,45 s)
+		RunEager = 133277011532571, -- Kid_RunEager (0,533 s, boucle, Movement)
+		ShowPass = 90268770202066, -- Kid_ShowPass (2,5 s, une fois, Action ; pose tenue à 2,45 s)
 	},
 	LoadTimeoutSeconds = 8,
 	-- Play du 2026-12-10 : le bras restait le long du corps (Transform écrit en Heartbeat, écrasé par l'Animator) ;
