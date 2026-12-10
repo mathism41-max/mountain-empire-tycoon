@@ -11,6 +11,7 @@
 -- Repère : plan local de la vallée en studs, `heading` unitaire ; « à droite » de (x, z) = (-z, x) (même sens que la
 -- caméra de Roblox : regard -Z, droite +X). Hauteurs : n'importe quel repère vertical, du moment qu'il est le même.
 
+local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Ride = require(script.Parent.Parent.Types.Ride)
 local Snowmobile = require(script.Parent.Parent.Config.Snowmobile)
 
@@ -158,10 +159,43 @@ end
 
 -- ===== Déblocage =====
 
--- Motoneige disponible pour ce niveau du joueur (Unlock.Level, PROVISOIRE).
-function SnowmobileRules.IsUnlocked(level: unknown, config: Config?): boolean
+-- Le joueur POSSÈDE-t-il un objet de motoneige (Unlock.ItemIds, ou objet du catalogue équipé à un emplacement de
+-- Unlock.ItemEquips) ? `collection` : profil.collection (owned = { [id] = true }) ; toute autre forme : non.
+function SnowmobileRules.OwnsSnowmobileItem(collection: unknown, config: Config?): boolean
 	local c = config or Snowmobile
-	return finite(level) and (level :: number) >= c.Unlock.Level
+	if typeof(collection) ~= "table" then
+		return false
+	end
+	local owned = (collection :: any).owned
+	if typeof(owned) ~= "table" then
+		return false
+	end
+	for _, id in c.Unlock.ItemIds do
+		if owned[id] == true then
+			return true
+		end
+	end
+	for id, value in owned do
+		if value == true and typeof(id) == "string" then
+			local entry = Catalog.ById[id]
+			local equip = if entry then entry.equip else nil
+			if equip ~= nil and table.find(c.Unlock.ItemEquips, equip) ~= nil then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Motoneige disponible (règle du 2026-12-10, Config/Snowmobile.Unlock) : palier de renommée >= Unlock.Tier (palier
+-- déduit des ouvreurs par le serveur, RenownTier.TierOf), OU objet de motoneige possédé (pack « Pionnier »,
+-- habillages, motoneige de l'aurore). Palier invalide (nil, NaN, infini) : seule la possession compte.
+function SnowmobileRules.IsUnlockedFor(tier: unknown, collection: unknown, config: Config?): boolean
+	local c = config or Snowmobile
+	if finite(tier) and (tier :: number) >= c.Unlock.Tier then
+		return true
+	end
+	return SnowmobileRules.OwnsSnowmobileItem(collection, c)
 end
 
 -- ===== Zone de conduite =====
