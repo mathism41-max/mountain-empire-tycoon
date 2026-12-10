@@ -934,6 +934,9 @@ function Refonte.Init(dependencies: Deps)
 	guideDeps.isBlocked = function(): boolean
 		return blockedCache and not Onboarding.IsBanner()
 	end
+	-- Une seule consigne (2e essai du 2026-12-10) : Marcel dit « au comptoir » -> le bandeau dit « Encaisser ».
+	local guideExtra: any = guideDeps
+	guideExtra.voiceTopic = MarcelLine.Topic
 	PadGuide.Init(guideDeps :: any)
 	CounterPrompt.Init(common :: any)
 	DailyGift.Init(common :: any)

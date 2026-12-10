@@ -1262,6 +1262,7 @@ end
 
 local function buildWarning(screen: Components.ScaledScreen)
 	local root = screen.root
+	local floors = BootConfig.TextFloors
 	local card = make("Frame", {
 		Name = "Warning",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1277,16 +1278,40 @@ local function buildWarning(screen: Components.ScaledScreen)
 	end
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(K.PaperLight, K.PaperShade) }, card)
 	CarnetKit.BrassCorners(card)
+	-- 2e essai du créateur (2026-12-10, fenêtre 1734 × 507) : texte et boutons « minuscules » sur un petit écran. Les
+	-- textes gardent un plancher en pixels écran (BootConfig.TextFloors, UI/TextCaps.Floor) et la carte est une LISTE
+	-- dont la hauteur suit son contenu (un texte agrandi par son plancher ne passe jamais sous les boutons). Les coins
+	-- de laiton restent sur la carte, hors de la liste (ils ne doivent pas être rangés par elle).
+	local content = make("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		ZIndex = 5,
+	}, card) :: Frame
+	make("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 10),
+	}, content)
+	make("UIPadding", { PaddingTop = UDim.new(0, 18), PaddingBottom = UDim.new(0, 18) }, content)
+	-- Hauteur de la carte = hauteur de la liste (en pixels de référence : AbsoluteSize / échelle réelle de la carte).
+	content:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local width = card.AbsoluteSize.X
+		if width > 0 then
+			local per = width / 820
+			card.Size = UDim2.fromOffset(820, math.max(300, math.ceil(content.AbsoluteSize.Y / per)))
+		end
+	end)
 	-- Pastille « ! » de laiton (jamais la couleur seule : le titre dit de quoi il s'agit).
 	local badge = make("Frame", {
 		Name = "Badge",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 18),
+		LayoutOrder = 1,
 		Size = UDim2.fromOffset(56, 56),
 		BackgroundColor3 = K.Brass,
 		BorderSizePixel = 0,
 		ZIndex = 6,
-	}, card) :: Frame
+	}, content) :: Frame
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, badge)
 	make("UIStroke", { Color = K.BrassDark, Thickness = 2 }, badge)
 	label(badge, {
@@ -1300,68 +1325,64 @@ local function buildWarning(screen: Components.ScaledScreen)
 	}, 40)
 	-- Titre, texte et note en tailles FIXES (Play du 2026-12-10 : le titre ajusté à sa boîte sortait plus petit que le
 	-- texte). Titre 40, texte 24, note 20 (pixels de référence, × 1,5 sur une télé 1080p) : le titre reste le plus
-	-- grand texte de la carte (1,67 × le texte, ≥ 1,4 demandé) ; deux lignes possibles s'il ne tient pas sur une.
-	make("TextLabel", {
-		Name = "Title",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 80),
-		Size = UDim2.new(0.94, 0, 0, 96),
+	-- grand texte de la carte (1,67 × le texte, ≥ 1,4 demandé). Hauteurs automatiques (retour à la ligne).
+	local lines: { { any } } = {
+		{ "Title", F.Hand, SIZES.WarningTitle, floors.WarningTitle, K.Ink, T.Warning.Title, 0.94 },
+		{ "Body", F.Body, SIZES.WarningBody, floors.WarningBody, K.Ink, T.Warning.Body, 0.9 },
+		{ "Note", F.Body, SIZES.WarningNote, floors.WarningNote, K.InkSoft, T.Warning.Note, 0.9 },
+	}
+	for index, spec in lines do
+		local text = make("TextLabel", {
+			Name = spec[1],
+			LayoutOrder = 1 + index,
+			Size = UDim2.new(spec[7], 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			FontFace = spec[2],
+			TextSize = spec[3],
+			TextColor3 = spec[5],
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Center,
+			Text = spec[6],
+			ZIndex = 6,
+		}, content) :: TextLabel
+		TextCaps.Floor(text, spec[4])
+	end
+	-- Boutons : libellé ajusté à sa boîte, plafond 26 de référence (suit l'échelle au-delà de 1, UI/TextCaps) et
+	-- plancher 20 px écran (MinTextSize) : jamais plus petit que le texte (24 de référence, plancher 18). Boîtes
+	-- élargies à 360 pour que « Réduire les flashs » tienne à son plafond.
+	local row = make("Frame", {
+		Name = "Buttons",
+		LayoutOrder = 5,
+		Size = UDim2.new(1, 0, 0, 62),
 		BackgroundTransparency = 1,
-		FontFace = F.Hand,
-		TextSize = SIZES.WarningTitle,
-		TextColor3 = K.Ink,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		Text = T.Warning.Title,
 		ZIndex = 6,
-	}, card)
-	make("TextLabel", {
-		Name = "Body",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 178),
-		Size = UDim2.new(0.9, 0, 0, 104),
-		BackgroundTransparency = 1,
-		FontFace = F.Body,
-		TextSize = SIZES.WarningBody,
-		TextColor3 = K.Ink,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		Text = T.Warning.Body,
-		ZIndex = 6,
-	}, card)
-	make("TextLabel", {
-		Name = "Note",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 286),
-		Size = UDim2.new(0.9, 0, 0, 28),
-		BackgroundTransparency = 1,
-		FontFace = F.Body,
-		TextSize = 20,
-		TextColor3 = K.InkSoft,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = T.Warning.Note,
-		ZIndex = 6,
-	}, card)
-	warnReduce = RefonteKit.Button(card, T.Warning.Reduce, CarnetKit.ButtonColors.Secondary, {
+	}, content) :: Frame
+	warnReduce = RefonteKit.Button(row, T.Warning.Reduce, CarnetKit.ButtonColors.Secondary, {
 		Name = "Reduce",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(0.5, -14, 0, 330),
-		Size = UDim2.fromOffset(300, 62),
+		Position = UDim2.new(0.5, -14, 0, 0),
+		Size = UDim2.fromOffset(360, 62),
 		ZIndex = 7,
 	})
 	CarnetKit.DressButton(warnReduce, false)
-	warnContinue = RefonteKit.Button(card, T.Warning.Continue, CarnetKit.ButtonColors.Go, {
+	warnContinue = RefonteKit.Button(row, T.Warning.Continue, CarnetKit.ButtonColors.Go, {
 		Name = "Continue",
 		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.new(0.5, 14, 0, 330),
-		Size = UDim2.fromOffset(300, 62),
+		Position = UDim2.new(0.5, 14, 0, 0),
+		Size = UDim2.fromOffset(360, 62),
 		ZIndex = 7,
 	})
 	CarnetKit.DressButton(warnContinue, false)
 	warnContinue.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	for _, button in { warnReduce, warnContinue } do
+		local caps = button:FindFirstChildOfClass("UITextSizeConstraint")
+		if caps then
+			caps.MaxTextSize = SIZES.WarningButton
+			caps.MinTextSize = floors.WarningButton
+		end
+	end
 	warnBadge = RefonteKit.KeyBadge(warnContinue, Enum.KeyCode.ButtonA, nil, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
@@ -1380,15 +1401,22 @@ local function buildWarning(screen: Components.ScaledScreen)
 		box.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 	end)
 	-- Minuteur des 3 s (barre de laiton qui se vide ; disparaît dès que le joueur choisit lui-même).
+	local timerRow = make("Frame", {
+		Name = "TimerRow",
+		LayoutOrder = 6,
+		Size = UDim2.new(1, 0, 0, 5),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, content) :: Frame
 	warnTimer = make("Frame", {
 		Name = "Timer",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -16),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.fromOffset(420, 5),
 		BackgroundColor3 = K.PaperShade,
 		BorderSizePixel = 0,
 		ZIndex = 6,
-	}, card) :: Frame
+	}, timerRow) :: Frame
 	warnTimerFill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(1, 1),

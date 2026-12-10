@@ -103,11 +103,24 @@ return table.freeze({
 	TextSizes = table.freeze({
 		WarningTitle = 40,
 		WarningBody = 24,
+		WarningNote = 20,
+		-- 2e essai du créateur (2026-12-10) : libellés des boutons jamais plus petits que le texte (plafond de
+		-- référence 26 ≥ 24, plancher écran 20 ≥ 18 : vrai à toutes les échelles).
+		WarningButton = 26,
 		Welcome = 40, -- « Bon retour ! »
 		StationName = 52, -- « La station de … » (plafond : le nom long rétrécit dans sa boîte)
 		Stars = 36, -- ★★★☆☆
 		ReturnLine = 26, -- « 3 / 5 étoiles », « 42 skieurs sur les pistes »
 		NewsLine = 24, -- ligne du bandeau « NOUVEAU »
+	}),
+	-- Planchers de lisibilité en pixels ÉCRAN (UI/TextCaps.Floor ; boutons : UITextSizeConstraint.MinTextSize) : sur un
+	-- petit écran (fenêtre Studio 1734 × 507, téléphone), l'avertissement garde un texte lisible au lieu de rétrécir
+	-- avec l'échelle (2e essai du créateur, 2026-12-10 : texte et boutons « minuscules »). Bouton ≥ texte.
+	TextFloors = table.freeze({
+		WarningTitle = 26,
+		WarningBody = 18,
+		WarningNote = 15,
+		WarningButton = 20,
 	}),
 	-- Textes des trois listes : Strings.Boot.Tips[id] (identifiants T, B et S ; anglais dans Strings.Boot.English.Tips).
 	Tips = table.freeze(TIPS),

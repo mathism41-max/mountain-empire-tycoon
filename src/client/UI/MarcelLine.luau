@@ -18,6 +18,7 @@ local Players = game:GetService("Players")
 local Components = require(script.Parent:WaitForChild("Components"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 -- Réplique demandée pendant une cinématique ou une fenêtre : gardée dans la file au plus HOLD_SECONDS (l'indice du
@@ -82,6 +83,14 @@ function MarcelLine.Show(id: string)
 		icon = "Marcel",
 		maxWait = HOLD_SECONDS,
 	})
+end
+
+-- Sujet de la réplique à l'écran (2e essai du créateur, 2026-12-10 : le bandeau dit la même chose que Marcel) :
+-- « Counter » quand Marcel envoie au guichet (UI/OneCueRules.CounterLine), nil sinon. Lu par UI/PadGuide.
+function MarcelLine.Topic(): string?
+	local key = Notices.CurrentKey("Voice")
+	local id = if key then string.match(key, "^Marcel:(.+)$") else nil
+	return if OneCueRules.CounterLine(id) then "Counter" else nil
 end
 
 -- Cinématique qui démarre : la réplique à l'écran s'efface (celles en attente restent dans la file).
