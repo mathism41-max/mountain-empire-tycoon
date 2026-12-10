@@ -302,3 +302,19 @@ Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-develop
 - Rien n'est importé : statut **généré, exporté, FBX relu**. Captures Studio en qualité haute et basse (éclairage Realistic) à faire à l'import, sur la butte `MET_School_Ground_A`, avec un Play pour voir les élèves monter sous le tunnel.
 - Les clés `Block*`, `BlockIron`, `Pane`, `Primary`, `Secondary` et la valeur brune d'`Accent` ne sont pas dans la copie Studio d'ApplyPalette : la finition les pose (table `EXTRA`) ; un avertissement « clé inconnue » est sans conséquence.
 - Les SurfaceAppearance ne sont pas utilisées au palier 1 (blocs lisses, DEC-077).
+
+## Résultat de l'import (Studio Director, 2026-12-10 soir, accord permanent d'import du créateur)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 509). Pas encore branché par le code (Lead en cours), donc pas vérifié en jeu.
+
+| Modèle | Asset ID | Modération | Taille après FinishImport | MeshParts | Dossier |
+|---|---|---|---|---|---|
+| `MET_School_Carpet_A_Look1` | 135265903067582 | Approved | 11,00 × 14,00 × 134,00 | 11 / 11 | School |
+| `MET_Equip_SnowCannon_A_Look1` | 105710760205788 | Approved | 5,60 × 9,51 × 7,47 | 12 / 12 | Equipment |
+| `MET_Building_Rental_L1_Look1` | 123412979633668 | Approved | 17,33 × 13,22 × 13,49 | 13 / 13 | Buildings |
+| `MET_School_Carpet_A_Look3` | 117553591348538 | Approved | 11,00 × 14,00 × 134,00 | 14 / 14 | School |
+| `MET_Lift_Pylon_A_Look1` | 110362731740821 | Approved | 6,60 × 12,18 × 2,80 | 7 / 7 | Lift |
+| `MET_Lift_TBarHanger_A_Look1` | 135088733988948 | Approved | 1,80 × 5,40 × 0,60 | 4 / 4 | Lift |
+
+- Finition : tapis L1 15 collisions, 13 repères ; canon 2 / 4 ; location 2 / 5 ; tapis L3 4 SurfaceAppearance, 15 / 15 ; pylône 2 / 2 ; perche 0 / 2. Aucune pièce restée en gris par défaut.
+- Capture de contrôle (copies sur un sol temporaire, supprimées) : `import-palier1-bois-studio-2026-12-10.jpg` : façades vers −Z, porte de la location à droite, rien à l'envers. `MET_ImportStaging` vide.
