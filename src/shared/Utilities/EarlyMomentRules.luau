@@ -118,4 +118,33 @@ function EarlyMomentRules.RushPitch(index: number): number
 	return math.min(1 + (n - 1) * EarlyMomentRules.RushPitchStep, EarlyMomentRules.RushPitchMax)
 end
 
+-- ===== Client : musique de la navette (DEC-110 n° 6, affichage seulement) =====
+
+-- "Track" : la piste entraînante remplace l'ambiance ; "Swell" : l'ambiance monte doucement ; "None" : rien.
+export type RushMusicMode = "Track" | "Swell" | "None"
+
+-- Mode de la musique de la navette. `musicFactor` = réglage « Musique » du joueur (0..1) : 0 (ou invalide) -> rien.
+-- « Réduire les mouvements » (`reduced`) ou piste absente : pas de changement de piste, seulement la montée douce.
+function EarlyMomentRules.RushMusicMode(musicFactor: number, reduced: boolean, trackId: string): RushMusicMode
+	if typeof(musicFactor) ~= "number" or musicFactor ~= musicFactor or musicFactor <= 0 then
+		return "None"
+	end
+	if reduced or trackId == "" then
+		return "Swell"
+	end
+	return "Track"
+end
+
+-- Secondes pendant lesquelles la musique de la navette est tenue avant son fondu de sortie (FadeOutSeconds) :
+-- rafale + ExtraSeconds, au plus la longueur de la piste (`trackLength`, 0 ou invalide : inconnue), pour que le
+-- fondu de sortie finisse avec la piste. Jamais moins que le fondu d'entrée.
+function EarlyMomentRules.RushMusicHold(trackLength: unknown): number
+	local music = EarlyMoments.Shuttle.Music
+	local window = EarlyMoments.Shuttle.RushSeconds + music.ExtraSeconds
+	if typeof(trackLength) == "number" and trackLength == trackLength and trackLength > 0 then
+		window = math.min(window, trackLength)
+	end
+	return math.max(window - music.FadeOutSeconds, music.FadeInSeconds)
+end
+
 return EarlyMomentRules

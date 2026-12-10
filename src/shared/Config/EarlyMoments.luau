@@ -14,6 +14,21 @@
 --   CalmAfterHeritageSeconds ; à la connexion, SettleSeconds de calme d'abord (cinématique d'arrivée, carte de retour).
 --   Les autres cinématiques sont gérées par le client (la réplique de Marcel et la rafale de caisse attendent).
 
+-- Musique de la navette (DEC-110 n° 6 « la musique change », client/Controllers/MusicController) : pendant la rafale
+-- (RushSeconds + ExtraSeconds, au plus la longueur de la piste), la musique d'ambiance descend en FadeInSeconds et une
+-- piste plus entraînante DÉJÀ dans le jeu monte ; FadeOutSeconds avant la fin, fondu enchaîné retour vers l'ambiance.
+-- Repli « Swell » (piste vide, pas chargée à temps, ou « réduire les mouvements ») : l'ambiance monte doucement
+-- (x SwellVolume), sans changer de piste. Réglage « Musique » à 0 : rien. Règles pures : EarlyMomentRules.RushMusic*.
+export type ShuttleMusic = {
+	TrackId: string, -- "rbxassetid://…" déjà utilisée dans le jeu ; "" = repli Swell
+	Volume: number, -- 0..1 avant le réglage « Musique » du joueur (ambiance : 0,3)
+	ExtraSeconds: number, -- secondes après la rafale de caisse
+	FadeInSeconds: number,
+	FadeOutSeconds: number,
+	LoadWaitSeconds: number, -- piste pas chargée après ce délai : repli Swell
+	SwellVolume: number, -- repli : multiplicateur du volume d'ambiance (1 = rien)
+}
+
 export type Config = {
 	CheckSeconds: number, -- période de contrôle du serveur
 	SettleSeconds: number, -- secondes de session avant tout moment (arrivée, carte « Bon retour »)
@@ -29,6 +44,7 @@ export type Config = {
 		Skiers: number, -- clients débarqués d'un coup (DEC-110 : 15 à 20)
 		Vehicle: string, -- véhicule existant (Types/Refonte.GroupVehicle) animé par SkillVisualService s'il est posé
 		RushSeconds: number, -- client : durée de la rafale de caisse après l'arrivée
+		Music: ShuttleMusic,
 	},
 }
 
@@ -47,6 +63,18 @@ local EarlyMoments: Config = {
 		Skiers = 20,
 		Vehicle = "ClubShuttle",
 		RushSeconds = 30,
+		-- « Returning Hope (30a) », 31 s (APMOfficial, bibliothèque sous licence de Roblox), déjà jouée par
+		-- l'ouverture et la fin de « L'héritage » (Config/CinematicShots, Config/HeritageCinematic) : le thème de
+		-- l'espoir revient quand la station se remplit. Aucun nouvel asset. À écouter en Play.
+		Music = table.freeze({
+			TrackId = "rbxassetid://9045879466",
+			Volume = 0.4,
+			ExtraSeconds = 5,
+			FadeInSeconds = 2,
+			FadeOutSeconds = 4,
+			LoadWaitSeconds = 3,
+			SwellVolume = 1.3,
+		}),
 	}),
 }
 

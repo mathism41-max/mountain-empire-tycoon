@@ -9,6 +9,8 @@
 -- - Rafale de caisse : pendant EarlyMoments.Shuttle.RushSeconds après la carte, chaque encaissement regroupé des
 --   employés (ProgressEvent « Coin », ≈ 1 par seconde) joue 1 à 3 sons « Serve » existants (caisse courte + pièce), de
 --   plus en plus aigus (EarlyMomentRules.RushPitch). Sons coupés par le réglage Sons du joueur (UI/Feedback).
+-- - « La musique change » (DEC-110 n° 6) : MusicController.PlayRush à la carte de la navette (réglage « Musique » et
+--   « réduire les mouvements » respectés par MusicController).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,6 +27,7 @@ local Notices = require(UI:WaitForChild("Notices"))
 local Strings = require(UI:WaitForChild("Strings"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local MusicController = require(script.Parent:WaitForChild("MusicController"))
 
 local HOLD_SECONDS = 120 -- attente maximale de la fin d'une cinématique
 local DING_GAP = 0.12 -- s entre deux sons d'un même encaissement regroupé
@@ -69,6 +72,8 @@ local function onShuttle(count: number)
 		})
 		rushIndex = 0
 		rushUntil = os.clock() + EarlyMoments.Shuttle.RushSeconds
+		local okMotion, reduced = pcall(CinematicController.IsReducedMotion)
+		MusicController.PlayRush(not okMotion or reduced == true)
 	end)
 end
 

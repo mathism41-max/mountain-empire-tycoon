@@ -160,4 +160,23 @@ return function(test: TestKit.TestFn)
 		True(EarlyMomentRules.RushPitch(5) > EarlyMomentRules.RushPitch(1))
 		Equal(EarlyMomentRules.RushPitch(1000), EarlyMomentRules.RushPitchMax)
 	end)
+
+	test("EarlyMoments : musique de la navette (mode, durée tenue, fondu fini avec la piste)", function()
+		local music = EarlyMoments.Shuttle.Music
+		local track = music.TrackId
+		Equal(EarlyMomentRules.RushMusicMode(0, false, track), "None", "réglage Musique à 0 : rien")
+		Equal(EarlyMomentRules.RushMusicMode(0 / 0, false, track), "None", "NaN : rien")
+		Equal(EarlyMomentRules.RushMusicMode(0.8, false, track), if track == "" then "Swell" else "Track")
+		Equal(EarlyMomentRules.RushMusicMode(0.8, true, track), "Swell", "réduire les mouvements : montée douce")
+		Equal(EarlyMomentRules.RushMusicMode(0.8, false, ""), "Swell", "pas de piste : montée douce")
+		local window = EarlyMoments.Shuttle.RushSeconds + music.ExtraSeconds
+		Equal(EarlyMomentRules.RushMusicHold(nil), window - music.FadeOutSeconds, "longueur inconnue")
+		Equal(EarlyMomentRules.RushMusicHold(0), window - music.FadeOutSeconds)
+		Equal(EarlyMomentRules.RushMusicHold(0 / 0), window - music.FadeOutSeconds)
+		Equal(EarlyMomentRules.RushMusicHold(31), 31 - music.FadeOutSeconds, "piste de 31 s : le fondu finit avec elle")
+		Equal(EarlyMomentRules.RushMusicHold(600), window - music.FadeOutSeconds, "piste longue : rafale + marge")
+		Equal(EarlyMomentRules.RushMusicHold(1), music.FadeInSeconds, "jamais moins que le fondu d'entrée")
+		True(window > EarlyMoments.Shuttle.RushSeconds, "la musique dure plus que la rafale")
+		True(music.SwellVolume >= 1 and music.Volume > 0 and music.Volume <= 1, "volumes bornés")
+	end)
 end
