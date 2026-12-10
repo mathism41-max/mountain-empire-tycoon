@@ -1,0 +1,126 @@
+{
+ "date": "2026-12-10",
+ "fps": 30,
+ "lidOpenDeg": 105,
+ "rarities": {
+  "Common": {
+   "file": "assets/animations/coffres/Common.json",
+   "intensity": 0.45,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.4,
+    "open": 1.05
+   },
+   "openEvents": {
+    "Rattle": 0.165,
+    "LidBurst": 0.32,
+    "LightOn": 0.36,
+    "Land": 0.64,
+    "Done": 1.05
+   },
+   "preview": "assets/animations/coffres/apercu_common.mp4"
+  },
+  "Rare": {
+   "file": "assets/animations/coffres/Rare.json",
+   "intensity": 0.6,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.48,
+    "open": 1.21
+   },
+   "openEvents": {
+    "Rattle": 0.253,
+    "LidBurst": 0.48,
+    "LightOn": 0.52,
+    "Land": 0.8,
+    "Done": 1.21
+   },
+   "preview": "assets/animations/coffres/apercu_rare.mp4"
+  },
+  "Epic": {
+   "file": "assets/animations/coffres/Epic.json",
+   "intensity": 0.75,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.56,
+    "open": 1.37
+   },
+   "openEvents": {
+    "Rattle": 0.341,
+    "LidBurst": 0.64,
+    "LightOn": 0.68,
+    "Land": 0.96,
+    "Done": 1.37
+   },
+   "preview": "assets/animations/coffres/apercu_epic.mp4"
+  },
+  "Legendary": {
+   "file": "assets/animations/coffres/Legendary.json",
+   "intensity": 0.9,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.64,
+    "open": 1.53
+   },
+   "openEvents": {
+    "Rattle": 0.429,
+    "LidBurst": 0.8,
+    "LightOn": 0.84,
+    "Land": 1.12,
+    "Done": 1.53
+   },
+   "preview": "assets/animations/coffres/apercu_legendary.mp4"
+  },
+  "Mythic": {
+   "file": "assets/animations/coffres/Mythic.json",
+   "intensity": 1.05,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.72,
+    "open": 1.69
+   },
+   "openEvents": {
+    "Rattle": 0.517,
+    "LidBurst": 0.96,
+    "LightOn": 1.0,
+    "Land": 1.28,
+    "Done": 1.69
+   },
+   "preview": "assets/animations/coffres/apercu_mythic.mp4"
+  },
+  "Divine": {
+   "file": "assets/animations/coffres/Divine.json",
+   "intensity": 1.2,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.8,
+    "open": 1.85
+   },
+   "openEvents": {
+    "Rattle": 0.605,
+    "LidBurst": 1.12,
+    "LightOn": 1.16,
+    "Land": 1.44,
+    "Done": 1.85
+   },
+   "preview": "assets/animations/coffres/apercu_divine.mp4"
+  },
+  "Limited": {
+   "file": "assets/animations/coffres/Limited.json",
+   "intensity": 1.2,
+   "durations": {
+    "land": 0.94,
+    "idle": 1.8,
+    "open": 1.85
+   },
+   "openEvents": {
+    "Rattle": 0.605,
+    "LidBurst": 1.12,
+    "LightOn": 1.16,
+    "Land": 1.44,
+    "Done": 1.85
+   },
+   "preview": "assets/animations/coffres/apercu_limited.mp4"
+  }
+ }
+}
