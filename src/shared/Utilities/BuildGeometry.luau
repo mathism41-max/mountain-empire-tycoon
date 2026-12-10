@@ -326,6 +326,38 @@ function BuildGeometry.ObjectCFrame(originCFrame: CFrame, p: Vector2, rot: numbe
 	return cframe + Vector3.new(0, groundY - cframe.Y, 0)
 end
 
+-- Centre de la boîte englobante (axes du monde) d'une liste de pièces orientées { cframe, size } : coins de chaque
+-- boîte. nil si la liste est vide ou illisible. Sert à recaler un modèle de l'Art sur ce qu'on VOIT, pas sur son pivot
+-- (tapis du guichet, 3e Play du 2026-12-10).
+export type OrientedBox = { cframe: CFrame, size: Vector3 }
+
+function BuildGeometry.BoundsCenter(boxes: { OrientedBox }): Vector3?
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	local any = false
+	for _, item in boxes do
+		local half = item.size / 2
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local corner = item.cframe:PointToWorldSpace(Vector3.new(sx * half.X, sy * half.Y, sz * half.Z))
+					lo = lo:Min(corner)
+					hi = hi:Max(corner)
+					any = true
+				end
+			end
+		end
+	end
+	if not any then
+		return nil
+	end
+	local center = (lo + hi) / 2
+	if center.X ~= center.X or center.Y ~= center.Y or center.Z ~= center.Z then
+		return nil
+	end
+	return center
+end
+
 -- Arrondit un point du plan au demi-stud (ce que la sauvegarde conserve, StationCodec).
 function BuildGeometry.SnapPoint(p: Vector2): Vector2
 	return Vector2.new(math.round(p.X * 2) / 2, math.round(p.Y * 2) / 2)

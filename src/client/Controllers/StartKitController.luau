@@ -45,6 +45,7 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
+local CameraShellRules = require(Utilities:WaitForChild("CameraShellRules"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local EconomyProgression = require(Config:WaitForChild("EconomyProgression"))
@@ -499,6 +500,9 @@ local function buildSign(kit: WakeKit, valley: Valley)
 	local frame = placeFrame(valley, CFG.Sign)
 	model:PivotTo(frame)
 	model.Name = "StationSign"
+	-- 3e Play du 2026-12-10 : la caméra s'arrête devant le portique au lieu d'entrer dans le bois
+	-- (Controllers/CameraShellController, règles : Utilities/CameraShellRules).
+	model:AddTag(CameraShellRules.Tag)
 	model.Parent = kit.folder
 	kit.sign = model
 	kit.signGlass = partEnding(model, "_Glass")
