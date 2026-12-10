@@ -53,6 +53,11 @@
 --   (CarnetKit.DressPanel ; prochain achat et invite : bord de laiton, ils invitent à agir), titres manuscrits à
 --   l'encre, barres sur rail de papier (CarnetKit.DressTrack), prêt = encre verte, pas prêt = encre douce (le prix et le
 --   verbe sont toujours écrits : jamais la couleur seule), pastille de touche en cuir, remplissage de l'appui long en or.
+-- - 4e essai du créateur (PS5, 2026-12-10 ; docs/ui/HUD.md §9) : argent seul en haut au centre, plaque 320 × 60 et
+--   chiffres 40 (60 px à 1080p ; les plafonds de texte suivent l'échelle : UI/TextCaps) ; réputation et niveau compacts
+--   en haut à droite (CarnetRules.TopRow) ; planche du Réveil et prochain achat réunis sur UNE ligne fine (papier clair,
+--   bord de cuir fin, 32 px, largeur selon le texte) sous l'argent ; l'objectif long prend la même ligne fine.
+--   Médaillon « Carte » : R3 / M (Config/InputActions, action ToggleMap).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -83,6 +88,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local TextCaps = require(script.Parent:WaitForChild("TextCaps"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
@@ -97,8 +103,7 @@ local DISPLAY_ORDER = 7 -- au-dessus de MET_Hud, sous les fenêtres modales (Ref
 local MARGIN_X = HudLayout.MarginX -- 64 px, tous appareils (zone sûre TV 5 %)
 local MARGIN_Y = HudLayout.MarginY -- 36 px
 local TILE = HudLayout.Tile
-local TOAST_BELOW_BAND = 112 -- place du message sous le haut de la planche (sous le prochain achat)
-local NEXT_BELOW_BAND = 64 -- prochain achat sous le haut de la planche
+local TOAST_BELOW_BAND = 44 -- place du message sous le haut de la ligne fine du Réveil (32 + 12)
 local TOAST_GAP = 12 -- écart sous la carte (UI/Notices, NoticeRules.ToastTop)
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
 -- Colonne droite (étoiles, niveau, boosts) : même bord droit que tout le HUD ; étiquette d'une ligne sous la tuile,
@@ -148,8 +153,6 @@ export type NextInfo = { icon: string, name: string, price: number?, ready: bool
 -- remplissage 0..1, prêt (détail en Sapin).
 export type GoalInfo = { icon: string, title: string, detail: string, share: number, ready: boolean }
 
-local GOAL_W = 520
-local GOAL_H = 64
 local TOAST_MAX_W = 760
 local PROMPT_VERB_W = 180
 local PROMPT_VERB_WIDE = 320
@@ -195,11 +198,8 @@ local earlyState: SpeedTileRules.TileState? = nil -- nil : état du serveur pas 
 local earlyFirstOn = false -- 1re activation de la session : message « {touche} pour revenir à la normale »
 local earlyRetiring = false -- animation de disparition en cours (skis reçus)
 local board: Frame
-local boardTitle: TextLabel
-local boardTrack: Frame
 local boardFill: Frame
 local boardCount: TextLabel
-local boardGoal: Frame
 local nextChip: Frame
 local nextIcon: Frame
 local nextText: TextLabel
@@ -831,28 +831,6 @@ local function placeToast(cardBottom: number?)
 	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(clear, bottom, TOAST_GAP)))
 end
 
--- ===== Planche : largeur selon la largeur utile (constat 1) =====
-
-local function layoutBoard()
-	local current = screen
-	if current == nil then
-		return
-	end
-	local size = current.gui.AbsoluteSize
-	local scale = math.max(current.scale.Scale, 0.01)
-	if size.X <= 0 then
-		return
-	end
-	local layout = HudLayout.Board(size.X / scale)
-	board.Size = UDim2.fromOffset(layout.width, 56)
-	boardTitle.Size = UDim2.fromOffset(layout.title, 36)
-	boardTrack.Position = UDim2.fromOffset(layout.trackX, 20)
-	boardTrack.Size = UDim2.fromOffset(layout.bar, 16)
-	boardCount.Position = UDim2.fromOffset(layout.countX, 10)
-	boardCount.Size = UDim2.fromOffset(layout.count, 36)
-	boardGoal.Position = UDim2.fromOffset(layout.goalX, 8)
-end
-
 -- ===== Carnet d'Émile : bande du haut, colonne de médaillons (DEC-076, lot 1) =====
 
 -- Bas de la bande du haut (repère AbsolutePosition, le même pour les deux écrans) : plaques, cartouches, Paramètres
@@ -886,10 +864,9 @@ local function layoutBand()
 	end
 	local scale = math.max(current.scale.Scale, 0.01)
 	local localBottom = (bottom - current.root.AbsolutePosition.Y) / scale
-	bandTop = math.max(MARGIN_Y, math.floor(localBottom + Z.BandGap + 0.5))
+	bandTop = math.max(MARGIN_Y, math.floor(localBottom + Z.LineGap + 0.5))
 	board.Position = UDim2.new(0.5, 0, 0, bandTop)
 	goalChip.Position = UDim2.new(0.5, 0, 0, bandTop)
-	nextChip.Position = UDim2.new(0.5, 0, 0, bandTop + NEXT_BELOW_BAND)
 	toastTop = bandTop + TOAST_BELOW_BAND
 	Notices.PlaceToast() -- la bande a bougé : le message à l'écran suit
 end
@@ -952,6 +929,78 @@ end
 
 -- ===== Construction =====
 
+-- Ligne fine du haut (4e essai du créateur, 2026-12-10) : papier clair, bord de cuir fin, hauteur 32, largeur selon le
+-- contenu, centrée ; aucun élément sélectionnable.
+local function thinLine(parent: Instance, name: string): Frame
+	local line = make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
+		Size = UDim2.fromOffset(0, Z.LineHeight),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = K.Paper,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, parent) :: Frame
+	line:SetAttribute(Components.BlocksPointer, true)
+	Components.corner(line, 0.5)
+	Components.stroke(line, K.Leather, 1.5, "Edge")
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 12),
+		PaddingRight = UDim.new(0, 14),
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 4),
+	}, line)
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}, line)
+	return line
+end
+
+-- Texte d'une ligne fine : taille fixe 18 de référence, plancher 18 px écran (UI/TextCaps.Floor), jamais coupé.
+local function lineText(parent: Instance, name: string, order: number, font: Font?): TextLabel
+	local label = make("TextLabel", {
+		Name = name,
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		FontFace = font or CarnetTheme.Fonts.BodyBold,
+		TextSize = Z.LineText,
+		TextColor3 = K.Ink,
+		TextWrapped = false,
+		Text = "",
+	}, parent) :: TextLabel
+	TextCaps.Floor(label, Z.LineText)
+	return label
+end
+
+-- Petite barre d'une ligne fine (72 × 8, rail de papier) ; renvoie le remplissage.
+local function lineTrack(parent: Instance, order: number): Frame
+	local track = make("Frame", {
+		Name = "Track",
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(72, 8),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, parent) :: Frame
+	Components.corner(track, 0.5)
+	local fill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, track) :: Frame
+	Components.corner(fill, 0.5)
+	CarnetKit.DressTrack(track, fill, K.RepFill)
+	return fill
+end
+
 local function build(playerGui: Instance)
 	local created = Components.scaledScreen(
 		playerGui,
@@ -973,11 +1022,19 @@ local function build(playerGui: Instance)
 	carnet = sheet
 	local croot = sheet.root
 	-- Plaques du haut : argent (cartouche des skieurs), réputation (barre vers la prochaine étoile), niveau (barre d'XP).
-	moneyPlate = CarnetKit.Plate(croot, "Money", Z.MoneyWidth, "MoneyCoin", nil)
+	-- 4e essai du créateur (2026-12-10) : argent plus grand, seul au centre ; réputation et niveau en haut à droite.
+	moneyPlate = CarnetKit.Plate(croot, "Money", Z.MoneyWidth, "MoneyCoin", nil, {
+		height = Z.MoneyHeight,
+		text = Z.MoneyText,
+	})
 	repPlate =
 		CarnetKit.Plate(croot, "Reputation", Z.ReputationWidth, "Star", { fill = K.RepFill, light = K.RepFillLight })
 	levelPlate = CarnetKit.Plate(croot, "Level", Z.LevelWidth, nil, { fill = K.LevelFill, light = K.LevelFillLight })
 	levelPlate.frame.Visible = false
+	-- Plafonds de texte des plaques à l'échelle de l'écran (piège UIScale : 26 restait 26 px à la télé).
+	for _, plate in { moneyPlate, repPlate, levelPlate } do
+		TextCaps.Follow(plate.frame, sheet.scale)
+	end
 	repPlate.tabText.Text = SC.Tabs.Reputation
 	repValue = repPlate.value
 	repValue.Size = UDim2.new(0, 44, 1, -(Z.BarHeight + 4))
@@ -1001,11 +1058,12 @@ local function build(playerGui: Instance)
 	balanceTarget = 0 -- nouveau texte : le prochain solde lu s'affiche directement
 	skiersFrame = moneyPlate.tab
 	skiersText = moneyPlate.tabText
-	-- « +3 » sous le cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige.
+	-- « +3 » à droite du cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige. 2026-12-10 : plus
+	-- dessous (la ligne fine du Réveil y est désormais).
 	skiersDelta = Components.label(moneyPlate.frame, {
 		Name = "Delta",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 1, 2),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0.5, math.floor(Z.MoneyWidth * 0.74 / 2) + 6, 1, 0),
 		Size = UDim2.fromOffset(56, 24),
 		BackgroundColor3 = K.Paper,
 		BackgroundTransparency = 0,
@@ -1022,8 +1080,8 @@ local function build(playerGui: Instance)
 	handlers.Settings = deps.onSettings
 	medallion("Settings", "Settings", Enum.KeyCode.DPadDown, "P")
 	-- Colonne gauche (planche 101) : Cadeaux (Boutique quand elle existera), Construire, Carte, Améliorations, Quêtes.
-	-- Mêmes touches qu'avant : croix droite / R, Triangle / B, croix haut / N, croix gauche / J ; Carte : pas encore de
-	-- touche (tactile et souris seulement, proposition au Lead : STYLE_CARNET_EMILE §4.3). Lettres hors A, Q, Z, W, M.
+	-- Mêmes touches qu'avant : croix droite / R, Triangle / B, croix haut / N, croix gauche / J ; Carte (4e essai du
+	-- créateur, 2026-12-10) : R3 / M (action ToggleMap ; M lié aussi à la touche M de l'AZERTY, KeyCode Semicolon).
 	handlers.Shop = deps.onShop
 	handlers.Gift = deps.onGift
 	handlers.Build = deps.onBuild
@@ -1035,7 +1093,7 @@ local function build(playerGui: Instance)
 		Shop = { icon = "Boutique" },
 		Gift = { icon = "Gift", pad = Enum.KeyCode.DPadRight, letter = "R" },
 		Build = { icon = "Build", pad = Enum.KeyCode.ButtonY, letter = "B" },
-		Map = { icon = "Map" },
+		Map = { icon = "Map", pad = Enum.KeyCode.ButtonR3, letter = "M" },
 		Station = { icon = "Station", pad = Enum.KeyCode.DPadUp, letter = "N" },
 		Journal = { icon = "Journal", pad = Enum.KeyCode.DPadLeft, letter = "J" },
 	}
@@ -1253,126 +1311,51 @@ local function build(playerGui: Instance)
 	chip.TextColor3 = K.GoldInk
 	rushChip = chip
 
-	-- Planche « Réveil de la station » (haut centre) + prochain achat (guidage permanent).
-	-- Largeur et positions internes posées par layoutBoard (HudLayout.Board : 600 px jusqu'à 110 %, puis plus étroite).
-	board = Components.panel(parent, {
-		Name = "Board",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
-		Size = UDim2.fromOffset(HudLayout.BoardMax, 56),
-		BackgroundColor3 = C.Wood,
-		Visible = false,
-	})
-	RefonteKit.Wood(board)
-	CarnetKit.DressPanel(board, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge)
-	Icons.Make(board, "Lantern", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(36, 36) })
-	boardTitle = Components.label(board, {
-		Name = "Title",
-		Position = UDim2.fromOffset(54, 10),
-		Size = UDim2.fromOffset(220, 36),
-		FontFace = CarnetTheme.Fonts.Hand,
-		TextColor3 = K.Ink,
-		Text = S.Hud.Awakening,
-	}, 24)
-	boardTrack = make("Frame", {
-		Name = "Track",
-		Position = UDim2.fromOffset(284, 20),
-		Size = UDim2.fromOffset(170, 16),
-		BackgroundColor3 = C.NightDeep,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-	}, board) :: Frame
-	Components.corner(boardTrack, 0.5)
-	boardFill = make("Frame", {
-		Name = "Fill",
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Gold,
-		BorderSizePixel = 0,
-	}, boardTrack) :: Frame
-	Components.corner(boardFill, 0.5)
-	CarnetKit.DressTrack(boardTrack, boardFill, K.RepFill)
-	boardCount = Components.label(board, {
-		Name = "Count",
-		Position = UDim2.fromOffset(462, 10),
-		Size = UDim2.fromOffset(80, 36),
-		FontFace = CarnetTheme.Fonts.Numbers,
-		TextColor3 = K.Ink,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, 24)
-	boardGoal = Icons.Make(board, "Notebook", { Position = UDim2.fromOffset(548, 8), Size = UDim2.fromOffset(40, 40) })
-	-- Cadenas DANS le cadre du carnet, sur un rond de cuir cerclé de laiton (constat 13) : « le carnet est le but ».
-	local lock = Icons.Make(boardGoal, "Lock", {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(0.95, 0.95),
-		Size = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = K.LeatherDark,
-		BackgroundTransparency = 0,
-		ZIndex = 2,
-	})
-	Components.corner(lock, 0.5)
-	Components.stroke(lock, K.Brass, 2, "Outline")
-
-	nextChip = Components.panel(parent, {
+	-- 4e essai du créateur (2026-12-10) : « la grande quête au milieu de l'écran est beaucoup trop grande ». Planche du
+	-- Réveil et prochain achat réunis sur UNE ligne fine sous l'argent : lanterne, « Réveil », « 12 / 43 », petite barre,
+	-- puis le prochain achat (icône, nom, prix ; prêt = encre verte, le prix reste écrit). Avant : planche 600 × 56 et
+	-- bandeau 360 × 40 dessous. Largeur selon le texte, textes 18 (27 px à 1080p, plancher 18 px écran : UI/TextCaps).
+	board = thinLine(parent, "Board")
+	Icons.Make(board, "Lantern", { Size = UDim2.fromOffset(22, 22), LayoutOrder = 1 })
+	lineText(board, "Title", 2, CarnetTheme.Fonts.Hand).Text = S.Hud.AwakeningShort
+	boardCount = lineText(board, "Count", 3, CarnetTheme.Fonts.Numbers)
+	boardFill = lineTrack(board, 4)
+	nextChip = make("Frame", {
 		Name = "Next",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, MARGIN_Y + 64),
-		Size = UDim2.fromOffset(360, 40),
+		LayoutOrder = 5,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(),
+		AutomaticSize = Enum.AutomaticSize.XY,
 		Visible = false,
-	})
-	Components.stroke(nextChip, C.Glow, 2, "Glow")
-	CarnetKit.DressPanel(nextChip, K.Brass, 2) -- laiton : il invite à agir
-	nextIcon = Icons.Make(nextChip, "Star", { Position = UDim2.fromOffset(10, 5), Size = UDim2.fromOffset(30, 30) })
-	nextText = Components.label(nextChip, {
-		Name = "Text",
-		Position = UDim2.fromOffset(48, 4),
-		Size = UDim2.new(1, -58, 1, -8),
-		FontFace = CarnetTheme.Fonts.BodyBold,
-		TextColor3 = K.Ink,
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, 22)
+	}, board) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}, nextChip)
+	make("Frame", { -- séparateur : un trait de cuir (pas de glyphe : police)
+		Name = "Separator",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(2, 18),
+		BackgroundColor3 = K.Leather,
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+	}, nextChip)
+	nextIcon = Icons.Make(nextChip, "Star", { Size = UDim2.fromOffset(22, 22), LayoutOrder = 2 })
+	nextText = lineText(nextChip, "Text", 3, nil)
 
-	-- Ligne d'objectif long (grand chalet, au sommet) : place de la planche, jamais en même temps qu'elle.
-	goalChip = Components.panel(parent, {
-		Name = "Goal",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
-		Size = UDim2.fromOffset(GOAL_W, GOAL_H),
-		Visible = false,
-	})
-	RefonteKit.Wood(goalChip)
-	CarnetKit.DressPanel(goalChip, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge)
-	goalIcon = Icons.Make(goalChip, "Chalet", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44) })
-	goalTitle = Components.label(goalChip, {
-		Name = "Title",
-		Position = UDim2.fromOffset(64, 4),
-		Size = UDim2.new(1, -76, 0, 28),
-		FontFace = CarnetTheme.Fonts.Hand,
-		TextColor3 = K.GoldInk,
-	}, 24)
-	goalDetail = Components.label(goalChip, {
-		Name = "Detail",
-		Position = UDim2.fromOffset(64, 31),
-		Size = UDim2.new(1, -76, 0, 22),
-		FontFace = CarnetTheme.Fonts.BodyBold,
-		TextColor3 = K.Ink,
-	}, 20)
-	local goalTrack = make("Frame", {
-		Name = "Track",
-		Position = UDim2.new(0, 64, 1, -9),
-		Size = UDim2.new(1, -76, 0, 5),
-		BackgroundColor3 = C.NightDeep,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-	}, goalChip) :: Frame
-	Components.corner(goalTrack, 0.5)
-	goalFill = make("Frame", {
-		Name = "Fill",
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Gold,
-		BorderSizePixel = 0,
-	}, goalTrack) :: Frame
-	Components.corner(goalFill, 0.5)
-	CarnetKit.DressTrack(goalTrack, goalFill, K.RepFill)
+	-- Ligne d'objectif long (grand chalet au sommet, objectif de l'histoire) : même ligne fine, à la place du Réveil,
+	-- jamais en même temps (titre manuscrit or, petite barre, détail).
+	goalChip = thinLine(parent, "Goal")
+	goalIcon = Icons.Make(goalChip, "Chalet", { Size = UDim2.fromOffset(22, 22), LayoutOrder = 1 })
+	goalTitle = lineText(goalChip, "Title", 2, CarnetTheme.Fonts.Hand)
+	goalTitle.TextColor3 = K.GoldInk
+	goalFill = lineTrack(goalChip, 3)
+	goalDetail = lineText(goalChip, "Detail", 4, nil)
+	for _, line in { board, goalChip } do
+		TextCaps.Follow(line, created.scale)
+	end
 
 	-- Message (sous le prochain achat) : carte à largeur et hauteur automatiques (MessageCard), 4 lignes au plus.
 	toast = MessageCard.new(parent, {
@@ -1399,6 +1382,20 @@ local function build(playerGui: Instance)
 		uiScaleChanged = deps.uiScaleChanged,
 		avoid = function(): { GuiObject }
 			return { moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
+		end,
+		-- 4e essai (2026-12-10) : la pile descend sous réputation et niveau ; jamais sur la colonne des boosts.
+		below = function(): { GuiObject }
+			local list: { GuiObject } = {}
+			for _, key in { "Party", "Speed", "EarlySpeed" } do
+				local entry = tiles[key]
+				if entry then
+					table.insert(list, entry.button)
+				end
+			end
+			for _, label in boostLabels do
+				table.insert(list, label)
+			end
+			return list
 		end,
 	})
 
@@ -1517,10 +1514,6 @@ function RefonteHud.Init(dependencies: Deps)
 		end,
 		place = placeToast,
 	})
-	-- Planche recalculée quand l'écran ou la Taille d'interface change (UIScale).
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBoard)
-	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBoard)
-	layoutBoard()
 	-- Bande du haut (carnet) : la planche, l'objectif, le prochain achat et le message restent dessous.
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBand)
 	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBand)

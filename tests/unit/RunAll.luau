@@ -47,6 +47,7 @@ local EXPECTED_SPECS = {
 	"DayCycle.spec",
 	"DebutModels.spec", -- 2026-12-10 : modèles du début branchés (gares du téléski palier 1, guichet niveau 1, panneau v1)
 	"OneCue.spec", -- 2026-12-10 : une seule consigne à la fois (Marcel, bandeau, messages)
+	"HudTv.spec", -- 2026-12-10 : 4e essai PS5 (argent au centre et plus grand, ligne fine du Réveil, touche de la Carte)
 	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
 	"DayLighting.spec",
 	"DistantView.spec",

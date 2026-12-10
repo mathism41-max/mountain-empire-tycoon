@@ -2496,6 +2496,7 @@ Strings.Refonte = table.freeze({
 		Speed = "Vitesse",
 		RushChip = "Coup de feu {time}", -- DEC-068 : compteur pendant le Coup de feu (sous les boosts)
 		Awakening = "Réveil de la station",
+		AwakeningShort = "Réveil", -- 4e essai du créateur (2026-12-10) : ligne fine « Réveil 12 / 43 » sous l'argent
 		Level = "Niv. {level}",
 		LevelUp = "Niveau {level} ! +{points} ❄",
 		LevelUpPlain = "Niveau {level} !",

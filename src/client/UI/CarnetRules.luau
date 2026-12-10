@@ -7,7 +7,10 @@
 -- (ScreenGui sans marge : ScreenInsets None), sauf `TopbarRect` en pixels réels (GuiService.TopbarInset).
 -- - Paramètres : juste après la zone des boutons de Roblox, même taille et même ligne que ces boutons (barre de Roblox
 --   présente : PC, mobile) ; sans barre (console, ou barre masquée) : médaillon dans la zone sûre télé, en haut à gauche.
--- - Plaques (argent, réputation, niveau) : centrées, sur la ligne de Paramètres, jamais à gauche de son étiquette.
+-- - Plaques (4e essai du créateur, 2026-12-10) : l'argent seul, plus grand, centré sur l'écran ; réputation (au bord) et
+--   niveau (à sa gauche, il apparaît plus tard) en haut à droite, dans la zone sûre et la barre de Roblox ; tous sur la
+--   ligne de Paramètres, jamais à gauche de son étiquette. Pas la place à droite de l'argent (écran étroit, Taille
+--   d'interface 200 %) : réputation et niveau passent sur une 2e rangée, alignés à droite, sous l'argent.
 -- - Colonne gauche : sous la bande du haut ET sous la fenêtre du chat de Roblox (barre présente : PC, mobile), dans la
 --   zone sûre ; étiquette SOUS le médaillon (jamais de chevauchement, Play du 2026-12-09) ; sur un écran bas, l'écart
 --   puis le diamètre se réduisent (64 -> 48 px).
@@ -35,6 +38,7 @@ export type TopRow = {
 	level: Box,
 	bandBottom: number, -- bas de la bande du haut (plaques + cartouches + étiquette de Paramètres)
 	overflow: boolean, -- vrai si les plaques débordent à droite (écran trop étroit : à voir en Play)
+	stacked: boolean, -- vrai si réputation et niveau sont passés sur une 2e rangée (pas la place à droite de l'argent)
 }
 
 export type Progress = { share: number, stars: number, total: number, value: number, nextAt: number? }
@@ -128,15 +132,31 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 		w = labelW,
 		h = Z.MedallionLabelHeight * k,
 	}
-	-- Plaques : centrées sur l'écran, alignées sur le milieu du médaillon (jamais au-dessus de MIN_TOP).
-	local total = Z.MoneyWidth + Z.ReputationWidth + Z.LevelWidth + 2 * Z.PlateGap
+	-- Argent : centré sur l'écran, milieu aligné sur le médaillon de Paramètres (jamais au-dessus de MIN_TOP).
 	local minX = math.max(settings.x + settings.w, settingsLabel.x + settingsLabel.w) + 16
-	local x0 = math.max(refW / 2 - total / 2, minX)
+	local tab = Z.TabHeight - Z.TabOverlap
+	local moneyTop = math.max(MIN_TOP, settings.y + (settings.h - Z.MoneyHeight) / 2)
+	local money = {
+		x = math.max(refW / 2 - Z.MoneyWidth / 2, minX),
+		y = moneyTop,
+		w = Z.MoneyWidth,
+		h = Z.MoneyHeight,
+	}
+	-- Réputation au bord droit, niveau à sa gauche : même ligne si la place est libre à droite de l'argent.
+	local rightW = Z.LevelWidth + Z.PlateGap + Z.ReputationWidth
+	local right = math.min(maxRight, refW - Z.SafeX)
+	local x0 = right - rightW
 	local top = math.max(MIN_TOP, settings.y + (settings.h - Z.PlateHeight) / 2)
-	local money = { x = x0, y = top, w = Z.MoneyWidth, h = Z.PlateHeight }
-	local reputation = { x = money.x + money.w + Z.PlateGap, y = top, w = Z.ReputationWidth, h = Z.PlateHeight }
-	local level = { x = reputation.x + reputation.w + Z.PlateGap, y = top, w = Z.LevelWidth, h = Z.PlateHeight }
-	local plateBottom = top + Z.PlateHeight + Z.TabHeight - Z.TabOverlap
+	local stacked = x0 < money.x + money.w + Z.PlateGap
+	if stacked then
+		-- 2e rangée sous l'argent (et son cartouche), alignée sur le bord droit de la zone sûre.
+		right = refW - Z.SafeX
+		x0 = math.max(right - rightW, minX)
+		top = moneyTop + Z.MoneyHeight + tab + Z.BandGap
+	end
+	local level = { x = x0, y = top, w = Z.LevelWidth, h = Z.PlateHeight }
+	local reputation = { x = x0 + Z.LevelWidth + Z.PlateGap, y = top, w = Z.ReputationWidth, h = Z.PlateHeight }
+	local bottom = math.max(moneyTop + Z.MoneyHeight + tab, top + Z.PlateHeight + tab)
 	return {
 		mode = mode,
 		settings = settings,
@@ -144,8 +164,9 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 		money = money,
 		reputation = reputation,
 		level = level,
-		bandBottom = math.max(plateBottom, settingsLabel.y + settingsLabel.h),
-		overflow = level.x + level.w > maxRight,
+		bandBottom = math.max(bottom, settingsLabel.y + settingsLabel.h),
+		overflow = money.x + money.w > maxRight or reputation.x + reputation.w > refW - Z.SafeX + 1e-6,
+		stacked = stacked,
 	}
 end
 

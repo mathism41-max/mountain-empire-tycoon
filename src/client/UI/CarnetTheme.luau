@@ -164,12 +164,20 @@ CarnetTheme.Corners = table.freeze({
 })
 
 -- Dimensions du HUD (pixels de référence) : volontairement PLUS PETITES que la planche (choix du créateur).
+-- 4e essai du créateur (PS5, 2026-12-10) : argent seul en haut au centre, nettement plus grand (plaque 320 × 60, chiffres
+-- 40 = 60 px à 1080p) ; réputation et niveau compacts en haut à droite (44 px) ; Réveil et prochain achat sur UNE ligne
+-- fine (32) sous l'argent.
 CarnetTheme.Sizes = table.freeze({
-	PlateHeight = 44, -- argent, réputation, niveau
-	MoneyWidth = 212,
+	PlateHeight = 44, -- réputation, niveau
+	MoneyWidth = 320, -- avant : 212 × 44, chiffres 26 plafonnés à 26 px écran (trop petit à la télé)
+	MoneyHeight = 60,
+	MoneyText = 40,
 	ReputationWidth = 196,
 	LevelWidth = 140,
 	PlateGap = 12,
+	LineHeight = 32, -- ligne fine du Réveil (et de l'objectif long) sous l'argent
+	LineText = 18, -- plancher TV (27 px à 1080p)
+	LineGap = 6, -- écart entre la bande du haut et la ligne fine
 	TabHeight = 22, -- cartouche sous une plaque (« RÉPUTATION », « 21 SKIEURS », « 120 / 300 XP »)
 	TabOverlap = 6, -- le cartouche passe sous le bas de la plaque
 	BarHeight = 6, -- petite barre qui se remplit (réputation, niveau)

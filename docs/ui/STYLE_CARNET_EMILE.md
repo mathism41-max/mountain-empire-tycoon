@@ -32,6 +32,8 @@ Contrastes calculés (WCAG, non mesurés en jeu ; vérifiés par `tests/unit/Car
 Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**plancher 18**), titres de fenêtre 30, texte 22. Étiquettes en capitales écrites dans `Strings.Carnet` (13 caractères au plus).
 
 ## 4. HUD (lot 1 codé)
+> **4e essai du créateur sur PS5 (2026-12-10)** : l'argent est seul en haut au centre, plus grand (320 × 60, chiffres 40) ; réputation et niveau sont compacts en haut à droite ; la planche du Réveil et le prochain achat tiennent sur **une ligne fine** sous l'argent ; la Carte a sa touche (R3 / M). Détail et positions avant / après : `HUD.md` §9, qui prime sur le schéma ci-dessous.
+
 ### 4.1 Emplacements
 ```
 +--------------------------------------------------------------------------------+
@@ -78,8 +80,8 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 
 **Ce qui manque** : la **Boutique** n'existe pas (Robux : validation du créateur, D11 interdit de vendre bonus ou multiplicateurs) ; la **Carte** n'existe pas (l'onglet Guide la remplace) ; aucune touche de manette libre pour la Carte.
 
-### 4.3 Touches (inchangées)
-Croix droite / R : Cadeaux · Triangle / B : Construire · croix haut / N : Améliorations · croix gauche / J : Quêtes · croix bas / P : Paramètres · Carte : tactile et souris seulement. Aucun élément du HUD n'est sélectionnable (touches directes, `SelectedObject` jamais volé au jeu).
+### 4.3 Touches
+Croix droite / R : Cadeaux · Triangle / B : Construire · croix haut / N : Améliorations · croix gauche / J : Quêtes · croix bas / P : Paramètres · **R3 / M : Carte** (2026-12-10, `HUD.md` §9.4). Aucun élément du HUD n'est sélectionnable (touches directes, `SelectedObject` jamais volé au jeu).
 
 ## 5. Formes et tailles
 Coins : plaque 8 px, papier 4, étiquettes 5 ; coins de laiton 10 × 10 avec rivet. Contours : cuir 2 px (`LeatherDark`), anneau de laiton = disque de laiton (8 % du diamètre) sous le cuir, surpiqûre provisoire = trait de 1 px couleur fil à 35 % de transparence, à 3 px du bord (un seul `UIStroke` par objet). Barres : 6 px, fond `PaperShade` cerclé d'encre. Zone sûre : 64 × 36 px de référence (5 %). Mouvement : barres en 0,3 s, pop au déverrouillage ; **Réduire les mouvements** : valeurs directes.
@@ -141,7 +143,7 @@ Classés par ordre d'apparition probable ; à migrer avec `CarnetKit.DressWindow
 ## 9. Propositions au Lead Luau (classées)
 1. ~~`tests/unit/RunAll.luau` : ajouter `"Carnet1.spec"` à `EXPECTED_SPECS`~~ : fait par l'ui-ux avec l'accord du coordinateur (2026-12-09).
 2. Triangle pendant le Réveil (`GuidedBuildController`) : afficher `Strings.Carnet.BuildLocked` (même texte que le médaillon verrouillé) au lieu de ne rien faire.
-3. Touche de manette pour la Carte : aucune croix libre ; proposition : **pavé tactile** (`ButtonSelect`, à vérifier sur PS5) dans `Config/InputActions`.
+3. ~~Touche de manette pour la Carte~~ : faite le 2026-12-10 (R3 / M ; le pavé tactile `ButtonSelect` est réservé à Roblox) : `HUD.md` §9.4.
 4. `Utilities/HudLayout` (lot 2) : remonter `BoostTop` maintenant que les étoiles et le niveau ont quitté la colonne droite (valeurs proposées au lot 2).
 
 ## 10. Cas à vérifier en Play (Studio Director)
