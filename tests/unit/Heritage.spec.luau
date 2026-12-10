@@ -425,7 +425,7 @@ return function(test: TestKit.TestFn)
 		Equal(
 			text,
 			"OldStation=Ruin,ClosedSign=Ruin,Buvette=Repaired,Fence=Cleared,OldChairlift=Ruin,"
-				.. "OldSignGreen=Ruin,OldSignBlue=Ruin,OldSignRed=Ruin"
+				.. "OldSignGreen=Ruin,OldSignBlue=Ruin,OldSignRed=Ruin,StationSign=Ruin"
 		)
 		local parsed = HeritageRules.FromAttribute(text)
 		Equal(parsed.Buvette, "Repaired")
