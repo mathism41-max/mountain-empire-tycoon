@@ -80,7 +80,7 @@ local COLORS = table.freeze({
 TrackModels.AssetsFolderName = "MET_Assets"
 TrackModels.AssetNames = table.freeze({
 	Marker = "MET_Sign_Marker_A",
-	StartGate = "MET_Sign_StartGate_A",
+	StartGate = "MET_Sign_StartGate_A", -- DEC-132 : désactivé, gardé pour les courses (World.SlopeStartGate = false)
 	FinishFence = "MET_Sign_FinishFence_A", -- plus posé depuis le 2026-12-08 (barrières d'arrivée retirées)
 	PisteSignPrefix = "MET_Sign_Piste_", -- + Green / Blue / Red / Black
 })
@@ -602,6 +602,8 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 	end
 	if total > GATE_OFFSET * 2 then
 		-- World.SlopeStartGate (2026-12-10) : portique éteint, aucun modèle ni piquet posé ; le panneau reste.
+		-- DEC-132 : désactivé, gardé pour les courses (décor seulement : aucun paiement, aucune file, aucune collision
+		-- ajoutée ailleurs ; StartKit.spec le vérifie drapeau coupé).
 		if World.SlopeStartGate then
 			local gateFrame = frameAt(GATE_OFFSET, 0)
 			local gate = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.StartGate)

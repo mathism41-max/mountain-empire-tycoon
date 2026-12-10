@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Cinematics = require(Shared.Config.Cinematics)
+local Economy = require(Shared.Types.Economy)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local InputActions = require(Shared.Config.InputActions)
 local Limits = require(Shared.Config.Limits)
@@ -12,6 +13,7 @@ local PadPlaces = require(Shared.Utilities.PadPlaces)
 local SpotlightRules = require(Shared.Utilities.SpotlightRules)
 local StartKit = require(Shared.Config.StartKit)
 local StartKitRules = require(Shared.Utilities.StartKitRules)
+local TrackModels = require(Shared.Utilities.TrackModels)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local TestKit = require(script.Parent.TestKit)
@@ -288,6 +290,70 @@ return function(test: TestKit.TestFn)
 				"portique de départ retiré, DEC-078 abandonné (TrackModels.CreateSlope)"
 			)
 			True(StartKitRules.TarpPad ~= nil, "la bâche du panneau de départ reste")
+		end
+	)
+
+	test(
+		"DEC-132 : portique coupé = rien posé, rien qui bloque le départ, aucune raison d'argent pour un portique",
+		function()
+			-- Code gardé pour les courses (World.SlopeStartGate = false) : on construit une vraie piste et on regarde
+			-- ce qui est posé au départ.
+			local samples: { Vector2 } = {}
+			local heights: { number } = {}
+			for k = 0, 10 do
+				table.insert(samples, Vector2.new(0, 30 * k))
+				table.insert(heights, 100 - 3 * k)
+			end
+			local width = World.SlopeMinWidth
+			local model = TrackModels.CreateSlope(CFrame.identity, {
+				samples = samples,
+				heights = heights,
+				points = { Vector2.new(0, 0), Vector2.new(0, 300) },
+				pointHeights = { 100, 70 },
+				difficulty = "Blue",
+				width = width,
+			})
+			for _, descendant in model:GetDescendants() do
+				local name = descendant.Name
+				True(
+					name ~= "StartGate" and name ~= "StartPost" and name ~= "StartBanner",
+					`aucun morceau de portique posé ({descendant:GetFullName()})`
+				)
+			end
+			local ends = model:FindFirstChild("Ends")
+			True(ends ~= nil, "groupe Ends présent")
+			local children = (ends :: Instance):GetChildren()
+			Equal(#children, 1, "au départ : le panneau de difficulté seul")
+			Equal(children[1].Name, "PisteSign", "panneau de difficulté gardé (sa bâche s'y accroche)")
+			-- Rien de solide en travers du ruban au départ : toute pièce qui collisionne est hors de la demi-largeur
+			-- (la piste descend le long de Z, l'écart latéral est X).
+			local half = TrackModels.RibbonWidth(width, 6, 300) / 2
+			for _, part in (ends :: Instance):GetDescendants() do
+				if part:IsA("BasePart") and part.CanCollide then
+					local r = part.CFrame
+					local extentX = math.abs(r.RightVector.X) * part.Size.X / 2
+						+ math.abs(r.UpVector.X) * part.Size.Y / 2
+						+ math.abs(r.LookVector.X) * part.Size.Z / 2
+					True(
+						math.abs(part.Position.X) - extentX >= half - 0.01,
+						`{part:GetFullName()} hors du ruban (ne bloque pas le départ)`
+					)
+				end
+			end
+			model:Destroy()
+			-- Aucun paiement possible au portique : aucune raison de débit ni de crédit ne le concerne (le forfait
+			-- reste vendu au guichet d'accueil, raison "Customer").
+			for _, reasons in { Economy.DebitReasons, Economy.CreditReasons } do
+				for reason in reasons do
+					local lower = string.lower(reason)
+					for _, word in { "gate", "turnstile", "portique", "toll", "queuepost" } do
+						True(
+							string.find(lower, word, 1, true) == nil,
+							`raison d'argent "{reason}" liée à un portique`
+						)
+					end
+				end
+			end
 		end
 	)
 end

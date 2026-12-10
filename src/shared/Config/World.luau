@@ -54,6 +54,7 @@ export type WorldConfig = {
 	TrackMinSegment: number, -- longueur minimale d'un tronçon de piste à plat (studs) : points confondus refusés
 	SlopeMinSegmentDrop: number, -- dénivelé minimal d'un tronçon (studs) pour qu'il « descende » (bruit du terrain)
 	LiftMinRise: number, -- dénivelé minimal entre gare aval et gare amont (studs)
+	-- DEC-132 : désactivé, gardé pour les courses.
 	SlopeStartGate: boolean, -- portique (arche) de départ en haut des pistes posé (TrackModels.CreateSlope)
 	-- Gabarit de la vallée (Config/ValleyTemplate, mètres x StudsPerMeter, studs du plan local) : gabarit par défaut
 	-- d'une vallée sans attributs BoundsMin / BoundsMax, points d'arrivée et de départ à pied des figurants (jalon 5,
@@ -123,8 +124,11 @@ local World: WorldConfig = table.freeze({
 	SlopeMinSegmentDrop = 0.5,
 	LiftMinRise = metersToStuds(4),
 	-- Décision du créateur (2026-12-10) : portique de départ des pistes RETIRÉ (le panneau de difficulté et sa bâche
-	-- restent) ; le portique payant de DEC-078 est abandonné. Ne pas rallumer : le code sera supprimé à froid. Aucun
-	-- paiement, file, course (portes Config/Races en coordonnées) ni caméra n'en dépend.
+	-- restent) ; le portique payant de DEC-078 est abandonné. Aucun paiement, file, course (portes Config/Races en
+	-- coordonnées) ni caméra n'en dépend : drapeau coupé = aucun modèle, aucun piquet, aucune collision, rien à payer
+	-- (preuve : tests/unit/StartKit.spec, « DEC-132 »).
+	-- DEC-132 : désactivé, gardé pour les courses (le créateur pourra le reprendre comme ligne de départ ; la suppression
+	-- du code n'est pas validée). Ne pas rallumer sans décision.
 	SlopeStartGate = false,
 	DefaultBoundsMin = template.boundsMin,
 	DefaultBoundsMax = template.boundsMax,
