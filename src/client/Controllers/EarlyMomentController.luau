@@ -71,7 +71,7 @@ local function onShuttle(count: number)
 			maxWait = 8,
 		})
 		rushIndex = 0
-		rushUntil = os.clock() + EarlyMoments.Shuttle.RushSeconds
+		-- Test PS5 2026-12-10 : plus de rafale de caisse à l'arrivée de la navette (la musique garde RushSeconds).
 		local okMotion, reduced = pcall(CinematicController.IsReducedMotion)
 		MusicController.PlayRush(not okMotion or reduced == true)
 	end)
