@@ -9,6 +9,11 @@
 --   le titre est un affichage local (BillboardGui créé par ce client sous la tête, jamais répliqué).
 -- - Suit l'apparition et la réapparition du personnage (CharacterAdded), le changement de l'attribut, l'arrivée et le
 --   départ des joueurs ; connexions coupées au départ.
+-- - Relecture QA achat de coffres m-G (streaming, test TC-CB-09) : le personnage d'un AUTRE joueur peut sortir de la
+--   zone de streaming puis revenir sans CharacterAdded (tête recréée, ou modèle retiré puis remis dans workspace). Le
+--   titre est donc aussi recréé quand : la propriété Player.Character change, une « Head » est ajoutée au modèle,
+--   le modèle revient dans workspace. Modèle sorti de workspace : reflet arrêté (aucun Tween sur un titre invisible),
+--   relancé au retour. Deux connexions par personnage, remplacées à chaque nouveau modèle, coupées au départ.
 -- - Texte : UI/Strings.RobuxShop.VipTitle (ui-ux) ; couleur : Config/Monetization.Vip.ChatTagColor (la même que le tag
 --   du chat) ; aucune image. Charte or de l'interface : or chaud, contour brun sombre (lisible sur la neige et le ciel).
 -- - Léger : un BillboardGui par joueur VIP, visible à MAX_DISTANCE studs au plus, aucune boucle par image. Reflet doré
@@ -44,6 +49,9 @@ local SHINE_PAUSE = 5 -- pause entre deux reflets
 local VipTitleController = {}
 
 local connections: { [Player]: { RBXScriptConnection } } = {}
+-- m-G : connexions du modèle courant (ChildAdded, AncestryChanged), remplacées à chaque nouveau modèle.
+local characterConnections: { [Player]: { RBXScriptConnection } } = {}
+local watchedCharacter: { [Player]: Model } = {}
 local shines: { [Player]: Tween } = {}
 
 local function reducedMotion(): boolean
@@ -67,6 +75,22 @@ local function removeTitle(player: Player)
 	if gui then
 		gui:Destroy()
 	end
+end
+
+-- Reflet doré lent (coupé par « réduire les mouvements » : or uni).
+local function startShine(player: Player, gradient: UIGradient)
+	if shines[player] ~= nil then
+		return
+	end
+	if reducedMotion() then
+		gradient.Offset = Vector2.new(1, 0) -- reflet hors du texte : or uni
+		return
+	end
+	gradient.Offset = Vector2.new(-1, 0)
+	local info = TweenInfo.new(SHINE_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, SHINE_PAUSE)
+	local tween = TweenService:Create(gradient, info, { Offset = Vector2.new(1, 0) })
+	shines[player] = tween
+	tween:Play()
 end
 
 local function makeTitle(player: Player, head: BasePart)
@@ -111,15 +135,7 @@ local function makeTitle(player: Player, head: BasePart)
 	gui.Parent = head
 
 	stopShine(player)
-	if not reducedMotion() then
-		local info =
-			TweenInfo.new(SHINE_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, SHINE_PAUSE)
-		local tween = TweenService:Create(gradient, info, { Offset = Vector2.new(1, 0) })
-		shines[player] = tween
-		tween:Play()
-	else
-		gradient.Offset = Vector2.new(1, 0) -- reflet hors du texte : or uni
-	end
+	startShine(player, gradient)
 end
 
 local function refresh(player: Player)
@@ -133,13 +149,62 @@ local function refresh(player: Player)
 		removeTitle(player)
 		return
 	end
-	if head:FindFirstChild(GUI_NAME) == nil then
+	local existing = head:FindFirstChild(GUI_NAME)
+	if existing == nil then
 		makeTitle(player, head)
+		return
 	end
+	-- m-G : titre déjà là (modèle revenu dans workspace) : reflet relancé s'il avait été arrêté.
+	local label = existing:FindFirstChild("Title")
+	local gradient = if label then label:FindFirstChildOfClass("UIGradient") else nil
+	if gradient ~= nil and character ~= nil and character:IsDescendantOf(workspace) then
+		startShine(player, gradient)
+	end
+end
+
+local function dropCharacterConnections(player: Player)
+	local list = characterConnections[player]
+	characterConnections[player] = nil
+	watchedCharacter[player] = nil
+	if list then
+		for _, connection in list do
+			connection:Disconnect()
+		end
+	end
+end
+
+-- m-G : suit le modèle courant pour le streaming (tête recréée, modèle retiré puis remis dans workspace).
+local function followCharacter(player: Player, character: Model?)
+	if character ~= nil and watchedCharacter[player] == character then
+		return
+	end
+	dropCharacterConnections(player)
+	if character == nil then
+		return
+	end
+	watchedCharacter[player] = character
+	characterConnections[player] = {
+		character.ChildAdded:Connect(function(child: Instance)
+			if child.Name == "Head" and player.Character == character then
+				task.defer(refresh, player)
+			end
+		end),
+		character.AncestryChanged:Connect(function()
+			if player.Character ~= character then
+				return
+			end
+			if character:IsDescendantOf(workspace) then
+				task.defer(refresh, player)
+			else
+				stopShine(player)
+			end
+		end),
+	}
 end
 
 local function onCharacter(player: Player, character: Model)
 	stopShine(player)
+	followCharacter(player, character)
 	-- La tête peut arriver un peu après le modèle (streaming, R15) : attente bornée, sans bloquer les autres joueurs.
 	task.spawn(function()
 		local head = character:WaitForChild("Head", 10)
@@ -160,6 +225,16 @@ local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			onCharacter(player, character)
 		end),
+		-- m-G : Player.Character remplacé sans CharacterAdded (streaming d'un autre joueur).
+		player:GetPropertyChangedSignal("Character"):Connect(function()
+			local character = player.Character
+			if character == nil then
+				dropCharacterConnections(player)
+				stopShine(player)
+			elseif watchedCharacter[player] ~= character then
+				onCharacter(player, character)
+			end
+		end),
 	}
 	if player.Character then
 		onCharacter(player, player.Character)
@@ -168,6 +243,7 @@ end
 
 local function unwatch(player: Player)
 	stopShine(player)
+	dropCharacterConnections(player)
 	local list = connections[player]
 	connections[player] = nil
 	if list then

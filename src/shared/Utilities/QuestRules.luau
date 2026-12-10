@@ -570,6 +570,29 @@ function QuestRules.Attribute(data: QuestData): string
 	return table.concat(parts, ",")
 end
 
+-- Relecture QA achat de coffres m-B : coffres de quête non reçus (réserve pleine), lus dans un message du serveur
+-- (ActionResult QuestCollect refusé "Full", ou Notice QuestsCollected avec chestsLost >= 1). nil pour tout autre
+-- message. Client : Controllers/QuestController.ChestsRefused.
+function QuestRules.ChestsRefusedFrom(message: unknown): Quest.ChestsRefused?
+	if typeof(message) ~= "table" then
+		return nil
+	end
+	local m = message :: { [string]: unknown }
+	if m.action == "QuestCollect" and m.ok == false and m.error == "Full" then
+		local id = if typeof(m.quest) == "string" then m.quest else nil
+		local def = if id then QuestRules.Def(id) else nil
+		local chest = if def then QuestRules.RewardFor(def.cadence, def.difficulty, true).chest else nil
+		return { reason = "Full", quest = id, chest = chest, count = 1 }
+	end
+	if m.kind == "QuestsCollected" then
+		local lost = m.chestsLost
+		if typeof(lost) == "number" and lost == lost and lost >= 1 and lost < math.huge then
+			return { reason = "Lost", quest = nil, chest = nil, count = math.floor(lost) }
+		end
+	end
+	return nil
+end
+
 -- Lecture de l'attribut (client : Controllers/QuestController ; tests). Entrées illisibles ignorées.
 function QuestRules.ParseAttribute(text: unknown): { ParsedQuest }
 	local out: { ParsedQuest } = {}

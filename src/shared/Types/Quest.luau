@@ -131,6 +131,20 @@ export type QuestData = {
 -- donné, la quête redevient récupérable ; message « Ouvre tes coffres »).
 export type QuestRefusal = "NotLoaded" | "Unavailable" | "Invalid" | "NotReady" | "Owned" | "Cap" | "Full"
 
+-- Relecture QA achat de coffres m-B (2026-12-10) : coffres de quête NON reçus parce que la réserve du genre est pleine
+-- (Limits.SchemaMaxChests). Lu par Utilities/QuestRules.ChestsRefusedFrom, relayé par Controllers/QuestController
+-- .ChestsRefused ; texte (« Ouvre tes coffres ») : ui-ux, UI/Strings.
+--   reason = "Full" : récupération À LA MAIN refusée (ActionResult QuestCollect error "Full") ; rien n'a été donné, la
+--                     quête reste récupérable ; `quest` = identifiant, `chest` = genre du coffre de la quête, count = 1.
+--   reason = "Lost" : récupération AUTOMATIQUE au changement de période (Notice QuestsCollected.chestsLost) : le reste
+--                     a été versé, `count` coffres n'ont pas été donnés (perdus) ; `quest` et `chest` absents.
+export type ChestsRefused = {
+	reason: "Full" | "Lost",
+	quest: string?,
+	chest: string?,
+	count: number,
+}
+
 local EVENT_LIST: { QuestEvent } = table.freeze({
 	"SkierWelcomed",
 	"NightSkierWelcomed",

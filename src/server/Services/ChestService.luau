@@ -14,9 +14,14 @@
 -- - ACHAT (Remote ChestBuy, DEC-123 ; règles pures Utilities/ChestBuyRules) : intention (genre) seulement ; contrôles
 --   dans l'ordre drapeau -> RegionPolicyService.CheckPaidChest ("RegionRestricted", AVANT le prix et le débit) ->
 --   profil -> prix (PriceFor, palier du profil) -> mise en vente (ChestUnlock) -> solde ; puis tirage sur des COPIES,
---   débit, et écriture du lot dans le MÊME pas synchrone (pas de coffre sans débit, pas de débit sans coffre) ; erreur
---   pendant l'écriture : remboursement (payeur "Chest") et journal. Débit : seau de Types/Network (2, puis 1 toutes les
---   2 s) + MIN_BUY_GAP_SECONDS par joueur ; chaque achat et chaque refus sont journalisés et comptés (GetDebugState).
+--   débit, et écriture du lot dans le MÊME pas synchrone (pas de coffre sans débit, pas de débit sans coffre).
+--   Débit : seau de Types/Network (2, puis 1 toutes les 2 s) + ChestBuyRules.MIN_GAP_SECONDS (2 s) par joueur ; chaque
+--   achat et chaque refus sont journalisés et comptés (GetDebugState).
+--   Relecture QA achat de coffres (2026-12-10) : m-A appel rejeté par le seau -> ActionResult "Busy" (Net,
+--   onRateLimited) ; m-C débit qui lève une erreur après avoir retiré l'argent -> montant remboursé (payeur "Chest") ;
+--   m-D écriture ratée en cours de route -> ChestBuyRules.Commit remet l'état d'avant : remboursé SEULEMENT si l'état
+--   relu est celui d'avant ("RolledBack"), sinon ("Partial") rien n'est rendu, anomalie journalisée ; m-F `cost` de la
+--   réponse = prix réellement débité (3e retour de Buy).
 -- - Diamant givré : inscrit « n° en attente » (0), puis SerialService.Request ; quand le numéro est écrit
 --   (SerialService.Assigned, même à une session suivante), l'historique le reçoit et AnnounceService l'annonce à tout
 --   le serveur (« n° X ») : une seule fois, car le passage 0 -> numéro n'a lieu qu'une fois.
@@ -45,7 +50,8 @@
 --   ChestService.OpenIce(player, floor): (boolean, string?) -- DEC-119 / DEC-120 : coffre de glace du cadeau du jour
 --   ChestService.IsOn(player): boolean                -- coffres allumés pour ce joueur (FeatureGate « Chests »)
 --   ChestService.PriceFor(player, kind): number?      -- prix en € du jeu (centimes) : ChestRules.PriceCents au palier
---   ChestService.Buy(player, kind): (BatchResult?, string?) -- DEC-123 : achat d'un coffre (chemin de la Remote ChestBuy)
+--   ChestService.Buy(player, kind): (BatchResult?, string?, number?) -- DEC-123 : achat d'un coffre (chemin de la
+--                                                      -- Remote ChestBuy) ; 3e retour : prix débité (centimes, m-F)
 --   ChestService.SendOdds(player, kind): boolean      -- ChestOdds (chances par objet) pour ce genre
 --   ChestService.SendState(player)                    -- ChestState (menu, historique)
 --   ChestService.GrantEarned(player, kind?, count, shards): (number, number, string?) -- lot G5 (quêtes) : coffres
@@ -93,7 +99,6 @@ type BatchResult = ChestOpenRules.BatchResult
 local BEAM_MIN_RARITY = "Legendary"
 local BEAM_SCENE_DELAY = 2.5 -- s : durée approchée de la scène du coffre (0 en ouverture rapide)
 local WATCH_SECONDS = 600 -- chances par objet renvoyées d'office pendant 10 min après la dernière demande
-local MIN_BUY_GAP_SECONDS = 1 -- DEC-123 : écart minimal entre deux achats d'un joueur (en plus du seau de Net)
 
 local ChestService = {}
 
@@ -108,7 +113,8 @@ local stats = {
 	refused = {} :: { [string]: number },
 	bought = 0, -- DEC-123 : coffres achetés (ChestBuy)
 	spent = 0, -- centimes débités par ChestBuy
-	refunds = 0, -- remboursements techniques (écriture ratée après le débit)
+	refunds = 0, -- remboursements techniques (débit en erreur après retrait, écriture ratée et annulée)
+	partial = 0, -- m-D : écritures ratées et NON annulées (rien remboursé), doit rester à 0
 }
 local lastBuyAt: { [Player]: number } = {}
 local refundPayer: ((Player, number) -> boolean)? = nil
@@ -166,7 +172,7 @@ local function refreshOdds(player: Player)
 end
 
 -- Prix d'un coffre en € du jeu (centimes) pour ce joueur : palier de renommée du profil (courbe B) ; prix de la Config
--- tant que la courbe B est éteinte. nil : profil absent ou genre inconnu. Lu par le futur gestionnaire de ChestBuy.
+-- tant que la courbe B est éteinte. nil : profil absent ou genre inconnu. Lu par Buy (ChestBuy) et la vitrine.
 function ChestService.PriceFor(player: Player, kind: Chest.ChestKind): number?
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -364,9 +370,21 @@ function ChestService.Open(
 	return batch, nil
 end
 
+-- Remboursement technique d'un achat (payeur réservé "Chest") ; compté. Renvoie vrai si l'argent est rendu.
+local function refund(player: Player, cents: number): boolean
+	local pay = refundPayer
+	stats.refunds += 1
+	if pay == nil then
+		return false
+	end
+	local ok, paid = pcall(pay, player, cents)
+	return ok and paid == true
+end
+
 -- DEC-123 : achat d'UN coffre en euros du jeu, ouvert dans le même pas (chemin de la Remote ChestBuy). Voir l'en-tête et
--- Utilities/ChestBuyRules (ordre des refus, tirage puis débit). Renvoie le lot écrit, ou nil et la raison du refus.
-function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?, string?)
+-- Utilities/ChestBuyRules (ordre des refus, tirage puis débit). Renvoie (lot écrit, nil, prix débité en centimes), ou
+-- (nil, raison du refus).
+function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?, string?, number?)
 	-- PolicyService d'abord (après le drapeau), AVANT toute lecture du prix et tout débit (DEC-107 E, DEC-123).
 	local paidAllowed = false
 	if enabled(player) then
@@ -388,10 +406,11 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 		return nil, refusal or "NotLoaded"
 	end
 	local price = ChestService.PriceFor(player, kind) :: number
+	local wallet = data -- profil non nil (lu par le contrôle du solde, m-C)
 	local collection = data.collection
 	local before = ChestOpenRules.PitySlice(data.chestPity, kind)
 	-- Tirage sur des copies, puis débit, puis écriture : un seul pas synchrone (aucun yield).
-	local batch, buyRefusal = ChestBuyRules.Purchase(
+	local batch, buyRefusal, lost = ChestBuyRules.Purchase(
 		{
 			kind = kind,
 			count = 1,
@@ -417,18 +436,35 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 		rng,
 		function(cents: number): boolean
 			return EconomyService.TryPay(player, cents, "Chest")
+		end,
+		function(): number
+			return wallet.cents
 		end
 	)
 	if batch == nil then
+		if lost > 0 then
+			-- m-C : le débit a levé une erreur APRÈS avoir retiré l'argent : aucun coffre, l'argent est rendu.
+			local refunded = refund(player, lost)
+			warn(
+				`[Chest] ANOMALIE achat {kind} de {player.UserId} : débit en erreur, {lost} centimes rendus : {refunded}`
+			)
+		end
 		return nil, buyRefusal or "Invalid"
 	end
-	local written, err = pcall(write, data, batch)
-	if not written then
-		-- Ne doit pas arriver (affectations seulement) : l'achat n'a pas eu lieu, le prix est rendu.
-		local pay = refundPayer
-		local refunded = pay ~= nil and pay(player, price)
-		stats.refunds += 1
-		warn(`[Chest] ANOMALIE achat {kind} de {player.UserId} : écriture ratée ({err}), remboursé : {refunded}`)
+	local outcome, err = ChestBuyRules.Commit(data, batch, write)
+	if outcome ~= "Written" then
+		if outcome == "RolledBack" then
+			-- État relu identique à celui d'avant : l'achat n'a pas eu lieu, le prix est rendu.
+			local refunded = refund(player, price)
+			warn(
+				`[Chest] ANOMALIE achat {kind} de {player.UserId} : écriture ratée ({err}), annulée, remboursé : {refunded}`
+			)
+		else
+			-- m-D : une partie du lot est restée écrite : jamais un objet donné ET le prix rendu. Rien n'est remboursé.
+			stats.partial += 1
+			PlayerDataService.MarkDirty(player)
+			warn(`[Chest] ANOMALIE achat {kind} de {player.UserId} : écriture partielle ({err}), NON remboursé`)
+		end
 		return nil, "Invalid"
 	end
 	stats.bought += 1
@@ -439,7 +475,7 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 			.. `({if first then first.rarity else "?"}{if first and first.pity then ", pitié" else ""})`
 	)
 	announce(player, kind, batch, before, nil)
-	return batch, nil
+	return batch, nil, price
 end
 
 -- DEC-119 / DEC-120 : ouvre TOUT DE SUITE un coffre de glace de plancher `floor` ("Epic" | "Legendary") donné par le
@@ -674,6 +710,7 @@ function ChestService.GetDebugState(player: Player): { [string]: any }
 		bought = stats.bought,
 		spent = stats.spent,
 		refunds = stats.refunds,
+		partial = stats.partial,
 	}
 end
 
@@ -752,16 +789,16 @@ function ChestService.Start()
 	)
 	-- DEC-123 : achat d'un coffre (genre). Schéma LiveRequests (1 argument, genre de la liste fermée), seau de Net, écart
 	-- minimal par joueur ; réponse ActionResult (refus, ou ok avec cost, chest, item) puis ChestResult et ChestState.
+	-- m-A : appel rejeté par le seau -> "Busy" aussi (le client ne reste pas sans réponse).
 	Net.OnServerEvent(Network.Names.ChestBuy, LiveRequests.Validators.ChestBuy, function(player: Player, kind: unknown)
 		local now = os.clock()
-		local last = lastBuyAt[player]
-		if last ~= nil and now - last < MIN_BUY_GAP_SECONDS then
+		if not ChestBuyRules.GapOk(lastBuyAt[player], now) then
 			refuse(player, "BuyTooFast", "Busy", "ChestBuy")
 			return
 		end
 		lastBuyAt[player] = now
 		local wanted = kind :: Chest.ChestKind
-		local batch, err = ChestService.Buy(player, wanted)
+		local batch, err, paid = ChestService.Buy(player, wanted)
 		if batch == nil then
 			refuse(player, `Buy{err or "Invalid"}`, err or "Invalid", "ChestBuy")
 			return
@@ -770,11 +807,13 @@ function ChestService.Start()
 		local result: ClientContract.ActionResult = {
 			action = "ChestBuy",
 			ok = true,
-			cost = ChestService.PriceFor(player, wanted),
+			cost = paid, -- m-F : prix réellement débité
 			chest = wanted,
 			item = if first then first.id else nil,
 		}
 		Net.FireClient(Network.Names.ActionResult, player, result)
+	end, function(player: Player)
+		refuse(player, "BuyRate", "Busy", "ChestBuy")
 	end)
 	-- Chances par objet : lecture seule, débit par seau (Types/Network), schéma fermé (ChestOddsRules.ValidRequest).
 	-- Coffres éteints pour le joueur : refus "Unavailable" (QA m-8, compté), aucune lecture du profil.

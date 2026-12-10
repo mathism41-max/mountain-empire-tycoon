@@ -44,8 +44,13 @@
 --   QuestController.Collected : Signal<(ActionResult)>  -- réponse du serveur (ok, quest, cents?, xp, chest?, chests?,
 --                                                       -- shards?, boost?, boosts? ; refus : error "Cap" | "NotReady"…)
 --   QuestController.Finished  : Signal<(id: string, slot: number)>  -- une quête vient d'être finie (son, bulle)
---   QuestController.AutoCollected : Signal<(count: number, cents: number, chests: number)>
---     -- carte « Quêtes récupérées pour toi » : les quêtes finies et oubliées ont été versées au changement de période
+--   QuestController.AutoCollected : Signal<(count: number, cents: number, chests: number, chestsLost: number)>
+--     -- carte « Quêtes récupérées pour toi » : les quêtes finies et oubliées ont été versées au changement de période ;
+--     -- chestsLost (QA m-B, 0 le plus souvent) : coffres NON donnés car la réserve du genre était pleine
+--   QuestController.ChestsRefused : Signal<(Types/Quest.ChestsRefused)>  -- QA m-B : coffres de quête non reçus,
+--     -- réserve pleine. { reason = "Full", quest, chest, count = 1 } : récupération à la main refusée, rien donné,
+--     -- quête toujours récupérable ; { reason = "Lost", count } : récupération automatique, coffres perdus. Message
+--     -- (« Ouvre tes coffres », nombre perdu) : ui-ux, UI/Strings. Émis EN PLUS de Collected / AutoCollected.
 -- Règle DEC-103 / « réduire les mouvements » : les effets (bulle, pièces, confettis) sont à la charge de ui-ux.
 
 local Players = game:GetService("Players")
@@ -59,6 +64,7 @@ local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Features = require(Config:WaitForChild("Features"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
+local Quest = require(Types:WaitForChild("Quest"))
 local QuestRules = require(Utilities:WaitForChild("QuestRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
@@ -103,7 +109,8 @@ QuestController.Changed = Signal.new() :: Signal.Signal<ViewModel>
 -- any : ActionResult reçu du réseau, transmis tel quel à l'interface (champs optionnels lus par ui-ux).
 QuestController.Collected = Signal.new() :: Signal.Signal<any>
 QuestController.Finished = Signal.new() :: Signal.Signal<string, number>
-QuestController.AutoCollected = Signal.new() :: Signal.Signal<number, number, number>
+QuestController.AutoCollected = Signal.new() :: Signal.Signal<number, number, number, number>
+QuestController.ChestsRefused = Signal.new() :: Signal.Signal<Quest.ChestsRefused>
 
 local player = Players.LocalPlayer
 local current: ViewModel = {
@@ -203,6 +210,10 @@ function QuestController.Start()
 	Net.OnClientEvent(Network.Names.ActionResult, function(result: unknown)
 		if typeof(result) == "table" and (result :: any).action == "QuestCollect" then
 			QuestController.Collected:Fire(result)
+			local refused = QuestRules.ChestsRefusedFrom(result)
+			if refused then
+				QuestController.ChestsRefused:Fire(refused)
+			end
 		end
 	end)
 	Net.OnClientEvent(Network.Names.ProgressEvent, function(event: unknown)
@@ -217,8 +228,13 @@ function QuestController.Start()
 			QuestController.AutoCollected:Fire(
 				if typeof(n.count) == "number" then n.count else 0,
 				if typeof(n.cents) == "number" then n.cents else 0,
-				if typeof(n.chests) == "number" then n.chests else 0
+				if typeof(n.chests) == "number" then n.chests else 0,
+				if typeof(n.chestsLost) == "number" then n.chestsLost else 0
 			)
+			local refused = QuestRules.ChestsRefusedFrom(n)
+			if refused then
+				QuestController.ChestsRefused:Fire(refused)
+			end
 		end
 	end)
 	rebuild()

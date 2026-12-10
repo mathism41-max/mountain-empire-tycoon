@@ -262,7 +262,7 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 			return { ok = false, error = "ChestBuy <Pine|Alpine|Summit|Glow>" }
 		end
 		local price = ChestService.PriceFor(player, kind :: Chest.ChestKind)
-		local batch, err = ChestService.Buy(player, kind :: Chest.ChestKind)
+		local batch, err, paid = ChestService.Buy(player, kind :: Chest.ChestKind)
 		local state = ChestService.GetDebugState(player)
 		if batch == nil then
 			return { ok = false, error = err, price = price, refused = state.refused }
@@ -270,7 +270,7 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 		local first = batch.results[1]
 		return {
 			ok = true,
-			price = price,
+			price = paid or price, -- m-F : prix réellement débité
 			item = if first then `{first.rarity} {first.id} {first.variant}` else nil,
 			bought = state.bought,
 			spent = state.spent,
