@@ -1268,3 +1268,9 @@ Coffres (« case opening ») :
 4. **Aussi achetables en Robux** (accord du créateur produit par produit ; PolicyService et chances affichées obligatoires).
 5. **Réductions** : par certaines quêtes, et pendant certaines intempéries (soldes de la Boutique, comme les boosts météo).
 Suite (après la soirée du 10/12) : économie (prix extrêmes, conditions, réductions, simulation), ui-ux (maquette de la bande avant code), Lead (coffre de bienvenue, Boutique).
+
+## DEC-131 — Objectif de la sortie du 26/12 et boîte à idées (2026-12-10, créateur, chat du projet)
+1. **Objectif de la sortie : peaufiner les 6 premières heures de jeu.**
+2. **Boîte à idées jusqu'au 26/12** : chaque nouvelle idée y va (avec l'avis du studio, en débat) ; n'entrent dans le jeu avant la sortie que les corrections de vrais problèmes vus par des joueurs. Tri après la sortie, selon les chiffres.
+3. **Chalets 2 et 3 : hors du plan du 26/12**, 1re grosse mise à jour (~une semaine après la sortie).
+À vérifier avec le créateur : ce qui, des chantiers déjà validés (village agrandi DEC-128, haut du grand chalet DEC-129, coffres DEC-130), reste avant la sortie.
