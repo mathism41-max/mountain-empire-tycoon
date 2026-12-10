@@ -733,13 +733,17 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local youngPose = poses.BoltReach
 	-- DEC-115 : animation Blender de Steve jeune publiée (assetId > 0) : Steve posé pour que le boulon tombe là où
 	-- l'Art l'a mis (BoltR15.BoltOffset), caisse sous ses pieds s'il faut le monter, clé tenue dans sa main droite.
+	-- Play du 2026-12-10 (plan 2 : clé dressée au-dessus de la tête, Steve collé à la roue) : BoltOffset est la place de
+	-- la MAIN dans le geste ; Steve est donc reculé de la longueur de la clé (HeldItemRules.ReachTarget) : poing à
+	-- BoltOffset, clé à l'horizontale, mâchoires sur la tête du boulon (held.tip).
 	local boltR15 = CFG.BoltR15
 	local boltAnim = CFG.Animations[boltR15.Gesture]
 	local blenderBolt = boltAnim ~= nil and typeof(boltAnim.assetId) == "number" and (boltAnim.assetId :: number) > 0
 	local youngCrate: Model? = nil
 	if blenderBolt then
 		local rotation = youngPivot.Rotation
-		youngPivot = rotation + (bolt - rotation:VectorToWorldSpace(boltR15.BoltOffset))
+		local reach = HeldItemRules.ReachTarget(boltR15.BoltOffset, held.length)
+		youngPivot = rotation + (held.tip - rotation:VectorToWorldSpace(reach))
 		local rise = youngPivot.Position.Y - stand.Y
 		if rise > boltR15.CrateMin then
 			local crate = Instance.new("Model")
@@ -1498,8 +1502,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 	-- pose nil (mode « Anim ») : Transform réels posés par l'animation (cinématique directe : aucune image de retard).
 	-- Clé de Steve TENUE (test PS5 du 2026-12-10) : repère Grip dans la paume, axe Grip -> Jaw vers le boulon
-	-- (HeldItemRules.HoldPivot) ; paume trop près du boulon (animation) : la clé prolonge la main. Sans main (mannequin) :
-	-- clé posée en biais, mâchoires sur le boulon.
+	-- (HeldItemRules.HoldPivot) ; paume trop près du boulon : la clé part à l'horizontale vers l'avant du personnage
+	-- (Play du 2026-12-10 : l'avant de la main, bras tendu, pointait vers le haut : clé dressée au-dessus de la tête).
+	-- Sans main (mannequin) : clé posée en biais, mâchoires sur le boulon.
 	local function placeKey(key: Model?, palm: Vector3?, handForward: Vector3)
 		local jaw = held.jaw
 		if key == nil or jaw == nil then
@@ -1515,15 +1520,14 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart, key: Model?)
 		local rig = item.rig
 		local palm = if rig then PoseRig.PalmPosition(rig, "Right", pose, item.pivot) else nil
-		local hand = if rig then PoseRig.PartCFrame(rig, "RightHand", pose, item.pivot) else nil
-		local forward = if hand then hand.LookVector else Vector3.xAxis
+		local forward = HeldItemRules.Forward(item.pivot.LookVector)
 		placeKey(key, palm, forward)
 		if palm == nil then
 			handle.CFrame = CFrame.new(bolt + Vector3.new(0, 0.4, 0))
 			head.CFrame = CFrame.new(bolt + Vector3.new(0, 0.1, 0))
 			return
 		end
-		-- Clé en pièces simples : du poing au boulon, ou dans le prolongement de la main si le poing est sur le boulon.
+		-- Clé en pièces simples : du poing au boulon, ou à l'horizontale devant le personnage si le poing est sur le boulon.
 		local tip = if (held.tip - palm).Magnitude >= held.minAim then held.tip else palm + forward * held.length
 		local length = math.clamp((tip - palm).Magnitude, 0.3, 2)
 		handle.Size = Vector3.new(0.14, 0.14, length)
