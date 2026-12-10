@@ -22,6 +22,7 @@ Chaîne : la même que Run_R15 et EmileYoung_TightenBolt (`docs/reports/anim-r15
 | Marcel montre une direction | `assets/animations/r15/Marcel_Point.rbxm` | Marcel_Point | 2,400 s (72 images) | non | Action | 73 | 34 640 o | `preview/Marcel_Point.mp4`, `_planche.png` |
 | Marcel tend un coffre | `assets/animations/r15/Marcel_OfferChest.rbxm` | Marcel_OfferChest | 3,000 s (90 images) | non | Action | 91 | 28 353 o | `preview/Marcel_OfferChest.mp4`, `_planche.png` |
 | Marcel applaudit | `assets/animations/r15/Marcel_Clap.rbxm` | Marcel_Clap | 0,667 s (20 images) | oui | Action | 21 | 4 389 o | `preview/Marcel_Clap.mp4`, `_planche.png` |
+| Steve se penche puis regarde la ligne | `assets/animations/r15/EmileYoung_LeanRiseLookLine.rbxm` | EmileYoung_LeanRiseLookLine | 4,000 s (120 images) | non | Action | 121 | 53 678 o | `preview/EmileYoung_LeanRiseLookLine.mp4`, `_planche.png` |
 
 Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Director).
 
@@ -36,6 +37,7 @@ Asset IDs : à noter ici après l'envoi (colonne à ajouter par le Studio Direct
 - **Marcel_Point** : Marcel montre « là-bas » du bras droit : petite anticipation (bras et épaule qui reculent), le bras monte par l'avant en léger arc, tendu à 0,5 s, tenu jusqu'à 1,85 s, puis retour au repos (dernière image = repos). Direction montrée, repère du personnage : environ 25° à droite de l'avant (−Z) et 10° au-dessus de l'horizontale (bras 14°, buste tourné de 11°) ; tête qui suit le geste. **Orienter Marcel pour que sa cible soit à ~25° sur sa droite.** Relecture : `ARM_IK` 0,000 ; `CHECK fk_reread_max_err=0.00004 studs`.
 - **Marcel_OfferChest** : Marcel tend un coffre à deux mains : il le prend contre lui (mains de part et d'autre, 0 à 0,5 s), le tend vers l'avant en s'inclinant un peu et en baissant la tête (jusqu'à 1,05 s, léger dépassement), le tient tendu de 1,2 à 2,4 s (petite respiration), puis ramène les mains au repos (le coffre est donné ; dernière image = repos). Pour garder le coffre tendu : figer à **TimePosition 1,8 s** (`AdjustSpeed(0)`). Mains à 1,05 stud de l'axe, soit un coffre de **1,6 stud de large** (aperçu : 1,6 × 1,1 × 1,1 stud) ; tenue : poignets à ~1,3 stud devant le buste, ~3,0 studs du sol. Le coffre lui-même est à souder par le code (entre les deux mains, ou à la main droite). Relecture : `ARM_IK` 0,000 ; `CHECK fk_reread_max_err=0.00007 studs`.
 - **Marcel_Clap** : applaudissements en boucle, deux claquements par boucle (3 par seconde), mains à hauteur de poitrine, 1,25 stud devant ; impact franc (les mains se touchent aux images 1 et 11 : écart mesuré −0,07 stud entre les blocs, donc contact), petit rebond du corps et hochement de tête à chaque claquement. Pour applaudir N fois : jouer N/2 boucles puis `Stop(0.2)`. Relecture : `CHECK fk_reread_max_err=0.00001 studs loop_gap_first_last=0.00000`.
+- **EmileYoung_LeanRiseLookLine** (identifiant « EmileYoung » gardé, DEC-112 ; utilisable aussi par Steve âgé, même rig) : petite anticipation (il se grandit), il se penche (hanches en arrière et plus bas, buste plié d'environ 50°, bras qui pendent vers les genoux, il regarde le sol devant lui) de 0,25 à 1,1 s, tient jusqu'à 1,9 s, se relève (2,75 s) en tournant buste et tête vers le haut à droite : il regarde la ligne du téléski (environ 35° à droite de l'avant, 20° vers le haut), léger dépassement à 3,05 s, regard tenu jusqu'à 4,0 s. **Ne revient pas au repos** (écart première / dernière image 0,34, voulu) : garder la pose finale (`TimePosition` 4,0 s puis `AdjustSpeed(0)`, ou laisser le clip finir sur un plan coupé). Orienter Steve pour que la ligne soit sur sa droite. Relecture : `LEG_IK` 0,005 stud ; `CHECK fk_reread_max_err=0.00002 studs`.
 
 ## 3. Remarques pour le Lead (code, à transmettre)
 
@@ -50,3 +52,10 @@ Le pied de l'os R15 penche de 11,42° vers le bas au repos (`FOOT_REST_PITCH -11
 ## 5. Vérification dans Studio (Studio Director)
 
 Comme pour Run : R15 « bloc » dans MET_Sandbox, `Animator:LoadAnimation`, contrôle visuel (regard vers −Z, buste penché vers l'avant, pas de membre retourné, boucle sans saut). Pour Ski : skis du jeu sous les pieds, vérifier qu'ils restent à plat (pieds fixes) et que le personnage ne s'enfonce pas (bassin abaissé, pieds au sol).
+
+## 6. Ce qui reste
+
+- Publication Open Cloud (type Animation, un envoi par `.rbxm`, 11 fichiers ci-dessus), remplissage de `Clips` (Idle, Walk, Sit, Ski, Wave, Queue) et des gestes nommés dans les configs des cinématiques : Studio Director et Lead.
+- Vérification en jeu de chaque clip (section 5) ; réglage de `WalkClipSpeed` et des priorités (section 3).
+- Run_R15 : pointe des pieds relevée de 11,4° (section 4), à refaire seulement si le créateur le remarque.
+- Le relevé Studio du rig R15 (`docs/reports/anim-r15-pipeline-2026-12-10.md` §3) n'est toujours pas fait : les rotations n'en dépendent pas, seule la hauteur des hanches pourrait bouger de quelques centièmes de stud.
