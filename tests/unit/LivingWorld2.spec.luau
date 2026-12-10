@@ -355,7 +355,7 @@ return function(test: TestKit.TestFn)
 
 	test("enfant : apparition au bord du regard, à 24-30 studs ; prénom et date bornés ; vallée", function()
 		local p = KidPassRules.SpawnPoint(Vector2.zero, Vector2.new(0, -1), 40, 26)
-		Near(p.Magnitude, 26, 1e-6)
+		Near(p.Magnitude, 26, 1e-4) -- Vector2 en simple précision
 		local angle = math.deg(math.acos(p.Unit:Dot(Vector2.new(0, -1))))
 		Near(angle, 40, 1e-4)
 		for try = 1, 4 do
