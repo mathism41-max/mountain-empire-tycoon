@@ -806,7 +806,9 @@ local function playTarp(kit: WakeKit, sign: Model, own: boolean, glance: boolean
 		task.wait(CFG.TarpHoldSeconds) -- le panneau vient d'apparaître : la bâche tient un instant
 		local knot = marker(tarp, "Knot")
 		puff(if knot then knot.WorldPosition else pivot.Position + Vector3.new(0, 4.5, 0), 8)
-		tone(own, "Remove", 0.6, 0.85)
+		-- 2026-12-10 (créateur) : la pelle à neige (« Remove ») ne plaisait pas : grelots du cadeau (« Gift », son déjà
+		-- présent, FeedbackSounds), doux et joyeux, au moment où la bâche se détache.
+		tone(own, "Gift", 0.55, 1.0)
 		pulse(own, "Small", 0.3, 60)
 		if tarp and not reducedMotion() then
 			local start = os.clock()

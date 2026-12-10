@@ -278,4 +278,12 @@ return function(test: TestKit.TestFn)
 		True(StartKitRules.ArrivalSpawnPoint(plate, spawn, 0) == nil, "distance nulle refusée")
 		True(StartKitRules.ArrivalSpawnPoint(Vector2.new(0 / 0, 0), spawn, 28) == nil, "NaN refusé")
 	end)
+
+	test(
+		"décision du créateur (2026-12-10) : portique de départ des pistes éteint, panneau et bâche gardés",
+		function()
+			Equal(World.SlopeStartGate, false, "aucun portique de départ posé (TrackModels.CreateSlope)")
+			True(StartKitRules.TarpPad ~= nil, "la bâche du panneau de départ reste")
+		end
+	)
 end

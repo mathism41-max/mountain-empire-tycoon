@@ -54,6 +54,7 @@ export type WorldConfig = {
 	TrackMinSegment: number, -- longueur minimale d'un tronçon de piste à plat (studs) : points confondus refusés
 	SlopeMinSegmentDrop: number, -- dénivelé minimal d'un tronçon (studs) pour qu'il « descende » (bruit du terrain)
 	LiftMinRise: number, -- dénivelé minimal entre gare aval et gare amont (studs)
+	SlopeStartGate: boolean, -- portique (arche) de départ en haut des pistes posé (TrackModels.CreateSlope)
 	-- Gabarit de la vallée (Config/ValleyTemplate, mètres x StudsPerMeter, studs du plan local) : gabarit par défaut
 	-- d'une vallée sans attributs BoundsMin / BoundsMax, points d'arrivée et de départ à pied des figurants (jalon 5,
 	-- client seulement), tracé conseillé de la première piste (guide, client seulement).
@@ -121,6 +122,10 @@ local World: WorldConfig = table.freeze({
 	TrackMinSegment = metersToStuds(8),
 	SlopeMinSegmentDrop = 0.5,
 	LiftMinRise = metersToStuds(4),
+	-- Décision du créateur (2026-12-10) : portique de départ des pistes retiré pour l'instant (le panneau de difficulté
+	-- et sa bâche restent). Code gardé : le portique payant de DEC-078 (pistes rouges et noires) le rallumera. Aucun
+	-- paiement, file, course (portes Config/Races en coordonnées) ni caméra n'en dépend.
+	SlopeStartGate = false,
 	DefaultBoundsMin = template.boundsMin,
 	DefaultBoundsMax = template.boundsMax,
 	VisitorEntrance = template.visitorEntrance,
