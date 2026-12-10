@@ -1274,3 +1274,6 @@ Suite (après la soirée du 10/12) : économie (prix extrêmes, conditions, réd
 2. **Boîte à idées jusqu'au 26/12** : chaque nouvelle idée y va (avec l'avis du studio, en débat) ; n'entrent dans le jeu avant la sortie que les corrections de vrais problèmes vus par des joueurs. Tri après la sortie, selon les chiffres.
 3. **Chalets 2 et 3 : hors du plan du 26/12**, 1re grosse mise à jour (~une semaine après la sortie).
 À vérifier avec le créateur : ce qui, des chantiers déjà validés (village agrandi DEC-128, haut du grand chalet DEC-129, coffres DEC-130), reste avant la sortie.
+
+## DEC-132 — Portique de départ des pistes retiré, portique payant abandonné (créateur, 2026-12-10)
+Après son test PS5, le créateur retire le **portique de départ en haut des pistes** et **abandonne l'idée du portique payant** (DEC-078 et sa précision : 2e paiement au portique, file à poteaux rouges). Le forfait reste vendu au guichet d'accueil seulement. Plus tard, un portique pourra revenir **seulement pour les courses**, comme ligne de départ. Le panneau de difficulté et l'animation de sa bâche restent ; le son de la bâche est remplacé par un son plus agréable.
