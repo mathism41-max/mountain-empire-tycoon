@@ -8,9 +8,12 @@ local Cinematics = require(Shared.Config.Cinematics)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local InputActions = require(Shared.Config.InputActions)
 local Limits = require(Shared.Config.Limits)
+local PadPlaces = require(Shared.Utilities.PadPlaces)
 local SpotlightRules = require(Shared.Utilities.SpotlightRules)
 local StartKit = require(Shared.Config.StartKit)
 local StartKitRules = require(Shared.Utilities.StartKitRules)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
+local World = require(Shared.Config.World)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
@@ -239,5 +242,40 @@ return function(test: TestKit.TestFn)
 		assert(line, "ligne du coup d'œil")
 		True(StartKitRules.LineAllowed(line), `« {line} »`)
 		True(StartKit.GlanceWindowSeconds > fallAt, "fenêtre de déclenchement")
+	end)
+
+	-- Play du 2026-12-10 : 232 studs de neige vide entre l'apparition et la 1re plaque (OpenSlope).
+	test("Apparition du 1er lancement : 1re plaque à ≤ 60 studs, hors de sa portée, sol plat", function()
+		local S = World.StudsPerMeter
+		local first = EconomyProgression.Pads[1]
+		Equal(first.id, "OpenSlope", "1re plaque du Réveil")
+		local place = PadPlaces.Place(first)
+		assert(place, "place de la 1re plaque")
+		local plate = PadPlaces.Studs(place)
+		local spawn = ValleyTemplate.Spawn * S
+		True((spawn - plate).Magnitude > 60, "constat : le Spawn habituel est loin de la plaque")
+		local point = StartKitRules.ArrivalSpawnPoint(plate, spawn, StartKit.ArrivalSpawnStuds)
+		assert(point, "point d'apparition")
+		local gap = (point - plate).Magnitude
+		Near(gap, StartKit.ArrivalSpawnStuds, 1e-6, "distance réglée en Config")
+		True(gap <= 60, "≤ 60 studs (≤ 3 s à la marche de 20 studs/s)")
+		True(gap > World.MetersToStuds(6) + 1, "hors de la portée d'achat (pas d'achat sans le vouloir)")
+		local height = ValleyTemplate.HeightFn(S)
+		local hPoint, hPlate = height(point), height(plate)
+		True(hPoint ~= nil and hPlate ~= nil and math.abs(hPoint - hPlate) < 3, "même replat que la plaque")
+		-- Côté du Spawn : la caméra posée derrière le personnage regarde la plaque, pas le vide.
+		True((point - plate):Dot(spawn - plate) > 0, "du côté du Spawn")
+		-- Hors des emplacements de construction (aucun bâtiment ne sort de la neige sous le joueur).
+		for id, spot in ValleyTemplate.Emplacements do
+			-- Taille en studs avant rotation (cran 6 / 18 : axes échangés) : demi-côté le plus grand, des deux côtés.
+			local half = math.max(spot.size.X, spot.size.Y) / 2 + 2
+			local center = Vector2.new(spot.x, spot.z) * S
+			local inside = math.abs(point.X - center.X) < half and math.abs(point.Y - center.Y) < half
+			True(not inside, `hors de l'emplacement {id}`)
+		end
+		-- Bornes et entrées invalides.
+		Near((StartKitRules.ArrivalSpawnPoint(plate, plate + Vector2.new(10, 0), 28) :: Vector2).X, plate.X + 10, 1e-6)
+		True(StartKitRules.ArrivalSpawnPoint(plate, spawn, 0) == nil, "distance nulle refusée")
+		True(StartKitRules.ArrivalSpawnPoint(Vector2.new(0 / 0, 0), spawn, 28) == nil, "NaN refusé")
 	end)
 end

@@ -56,6 +56,9 @@ export type CharacterRigsConfig = {
 	VisitorRigs: RigMode,
 	TemplateFolder: string, -- ReplicatedStorage.<TemplateFolder>.R15_<i>
 	Appearances: { Appearance },
+	-- Personnages NOMMÉS des cinématiques (gabarits ReplicatedStorage.<TemplateFolder>.Named_<clé>, jamais tirés pour un
+	-- visiteur : Count ne les compte pas). Client : Characters/R15Rig.NewNamed(clé).
+	Named: { [string]: Appearance },
 	Clips: { [string]: number },
 	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
 	DefaultClips: { [string]: string },
@@ -236,6 +239,30 @@ local Config: CharacterRigsConfig = {
 			accessories = {},
 		},
 	},
+	-- Play du Studio Director (2026-12-10) : le personnage qui tend la lettre à l'ouverture (Marcel le gardien,
+	-- client/Cinematic/OpeningScene, plan 5) était en blocs (modèle P7) : vrai R15, allure de notaire demandée (manteau
+	-- marron, sans bonnet ni masque, aucun accessoire), teint d'un homme âgé. PROVISOIRE : vrai modèle de
+	-- Marcel à fabriquer par l'Art (fiche narrative) ; vêtements classiques à choisir (0 = corps coloré).
+	Named = {
+		Marcel = {
+			skin = Color3.fromHex("DEB296"),
+			jacket = Color3.fromHex("6B4528"), -- manteau marron (Props.Colors.Brown, comme le modèle P7)
+			pants = Color3.fromHex("3A3A40"),
+			height = 1,
+			width = 0.95,
+			bodyType = 0.35,
+			proportion = 0.2,
+			head = 0,
+			torso = 0,
+			leftArm = 0,
+			rightArm = 0,
+			leftLeg = 0,
+			rightLeg = 0,
+			shirtId = 0,
+			pantsId = 0,
+			accessories = {}, -- ni bonnet ni masque (créateur, 2026-12-10)
+		},
+	},
 	-- Animations Blender publiées (DEC-115) : identifiants à remplir par le Studio Director après la publication
 	-- Open Cloud (fichiers de l'Art dans assets/animations/r15). 0 : DefaultClips, puis ClipFallback.
 	Clips = {
@@ -314,7 +341,14 @@ do
 	assert(Config.MaxAnimated <= Config.VisibleMax, "[Config.CharacterRigs] MaxAnimated <= VisibleMax")
 	assert(Config.AnimateStuds <= Config.DetailStuds, "[Config.CharacterRigs] AnimateStuds <= DetailStuds")
 	assert(Config.DetailStuds <= Config.HideStuds, "[Config.CharacterRigs] DetailStuds <= HideStuds")
+	local looks: { [string]: Appearance } = {}
 	for index, look in Config.Appearances do
+		looks[tostring(index)] = look
+	end
+	for key, look in Config.Named do
+		looks[`Named_{key}`] = look
+	end
+	for index, look in looks do
 		assert(
 			#look.accessories <= Config.MaxAccessories,
 			`[Config.CharacterRigs] apparence {index} : trop d'accessoires`

@@ -17,6 +17,7 @@
 --   R15Rig.Count(): number                        -- gabarits prêts (0 : ancien système)
 --   R15Rig.Ready(): boolean                       -- réglage "R15" et au moins un gabarit
 --   R15Rig.New(appearance): Rig?                  -- copie locale (nil si le gabarit manque)
+--   R15Rig.NewNamed(key): Rig?                     -- personnage nommé d'une cinématique (Named_<clé>, 2026-12-10)
 --   R15Rig.Place(rig, ground: CFrame, onSkis)     -- pivot au sol (LookVector = face), skis montrés sur les skis
 --   R15Rig.PlaceSeated(rig, cushion: CFrame)       -- assis : racine au-dessus du coussin (R15Rules.SeatHeight)
 --   R15Rig.SetDetail(rig, detailed)               -- au loin : skis et accessoires cachés (figurant simplifié)
@@ -118,9 +119,7 @@ local function setupPart(part: BasePart, anchored: boolean)
 	part.Massless = not anchored
 end
 
-function R15Rig.New(appearance: number): Rig?
-	local holder = templates()
-	local template = if holder then holder:FindFirstChild(`R15_{appearance}`) else nil
+local function fromTemplate(template: Instance?, appearance: number, wrapperName: string): Rig?
 	if template == nil or not template:IsA("Model") then
 		return nil
 	end
@@ -187,7 +186,7 @@ function R15Rig.New(appearance: number): Rig?
 	avatar.PrimaryPart = root
 	avatar.Name = "Avatar"
 	local wrapper = Instance.new("Model")
-	wrapper.Name = `Visitor_R15_{appearance}`
+	wrapper.Name = wrapperName
 	avatar.Parent = wrapper
 	-- Skis : hors de la hiérarchie de l'avatar, soudés aux pieds (suivent l'animation), cachés à pied.
 	local skis: { BasePart } = {}
@@ -237,6 +236,22 @@ function R15Rig.New(appearance: number): Rig?
 	}
 	created[rig] = true
 	return rig
+end
+
+function R15Rig.New(appearance: number): Rig?
+	local holder = templates()
+	return fromTemplate(
+		if holder then holder:FindFirstChild(`R15_{appearance}`) else nil,
+		appearance,
+		`Visitor_R15_{appearance}`
+	)
+end
+
+-- Personnage nommé d'une cinématique (Config/CharacterRigs.Named, gabarit Named_<clé>) ; nil si le gabarit manque
+-- (serveur pas encore prêt, ou rendu impossible) : la scène garde alors son remplaçant.
+function R15Rig.NewNamed(key: string): Rig?
+	local holder = templates()
+	return fromTemplate(if holder then holder:FindFirstChild(`Named_{key}`) else nil, 1, `Named_R15_{key}`)
 end
 
 local function showSkis(rig: Rig, shown: boolean)

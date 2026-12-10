@@ -103,4 +103,26 @@ return function(test: TestKit.TestFn)
 		True(dof.NearIntensity >= 0 and dof.NearIntensity <= 0.6)
 		True(dof.FocusDistance > 0 and dof.InFocusRadius > 0)
 	end)
+
+	test("CinematicFocus : sujet net, plan large sans flou, fondu continu, bornes de l'API", function()
+		local dof = ImageGrade.DepthOfField
+		local close = ImageGradeRules.CinematicFocus(18)
+		Near(close.focus, 18, 1e-6, "mise au point sur le sujet")
+		True(close.radius >= dof.MinRadius, "zone nette minimale")
+		Near(close.far, dof.FarIntensity, 1e-6, "plan serré : flou léger derrière")
+		local wide = ImageGradeRules.CinematicFocus(500)
+		Equal(wide.far, 0, "plan large : aucun flou lointain")
+		Equal(wide.near, 0, "plan large : aucun flou proche")
+		True(wide.focus <= 200 and wide.radius <= 50, "bornes de DepthOfFieldEffect")
+		local edge = ImageGradeRules.CinematicFocus(dof.WideFrom)
+		Equal(edge.far, 0, "à WideFrom : plus de flou")
+		local before = ImageGradeRules.CinematicFocus(dof.WideFrom - dof.WideFade)
+		Near(before.far, dof.FarIntensity, 1e-6, "flou entier avant le fondu")
+		local mid = ImageGradeRules.CinematicFocus(dof.WideFrom - dof.WideFade / 2)
+		True(mid.far > 0 and mid.far < dof.FarIntensity, "fondu entre les deux")
+		for _, bad in { 0, -5, 0 / 0, math.huge, "x" :: any } do
+			local none = ImageGradeRules.CinematicFocus(bad)
+			Equal(none.far, 0, `distance invalide {tostring(bad)} : aucun flou`)
+		end
+	end)
 end

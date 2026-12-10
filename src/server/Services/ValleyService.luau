@@ -51,6 +51,7 @@
 --   ValleyService.GetAvatarsLocal(index): { Vector2 }          -- personnages de TOUS les joueurs, plan local (R2)
 --   ValleyService.SetSpawnResolver(resolver)                   -- point d'apparition libre (ConstructionService, R1)
 --   ValleyService.SetSpawnOverride(override)                   -- point d'apparition choisi (SummitService : « Sommet »)
+--   ValleyService.SetArrivalPlate(provider)                    -- 1er lancement : apparition près de la 1re plaque (PadService)
 --   ValleyService.SetValleyAttribute(index, name, value)       -- attribut répliqué du Model de la vallée (QuarterService)
 --
 -- Critère 19c (risques QA R1, R2, 2026-12-06) : attribut de vallée SpawnLocal (Vector2) pour l'aperçu client ;
@@ -70,6 +71,8 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Signal = require(Shared.Utilities.Signal)
 local SilhouetteRules = require(Shared.Utilities.SilhouetteRules)
 local SpawnView = require(Shared.Utilities.SpawnView)
+local StartKit = require(Shared.Config.StartKit)
+local StartKitRules = require(Shared.Utilities.StartKitRules)
 local Station = require(Shared.Types.Station)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -103,6 +106,9 @@ type PlayerState = {
 export type SpawnResolver = (Player, number, Vector2) -> Vector2?
 -- (joueur, vallée) -> CFrame monde où faire apparaître le personnage (nil = règle normale : Spawn, puis résolveur R1).
 export type SpawnOverride = (Player, number) -> CFrame?
+-- (joueur, vallée) -> plaque à rejoindre en premier (point du plan local, studs) au PREMIER lancement (ouverture pas
+-- encore vue) ; nil = règle normale. Play du 2026-12-10 : 232 studs de neige vide jusqu'à la 1re plaque.
+export type ArrivalPlate = (Player, number) -> Vector2?
 
 local KICK_FULL = "Ce serveur est complet (6 stations au plus). Rejoins un autre serveur."
 local KICK_NO_MAP = "La carte du jeu est absente de ce serveur. Réessaie dans un instant."
@@ -126,6 +132,7 @@ local dressingStore: Folder? = nil
 local raycastParams = RaycastParams.new()
 local spawnResolver: SpawnResolver? = nil
 local spawnOverride: SpawnOverride? = nil
+local arrivalPlate: ArrivalPlate? = nil
 -- Hauteur de la racine du personnage au-dessus du sol d'un point d'apparition de repli (pieds au sol, sans chute).
 local FALLBACK_SPAWN_LIFT = 5
 -- SUM-02 : zones du sommet (replat, rampe) vues comme appartenant à leur vallée ; 40 studs de marge (chalet, belvédère).
@@ -294,6 +301,28 @@ local function placeCharacter(player: Player, character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 5)
 	if valley == nil or root == nil or players[player] ~= state then
 		return
+	end
+	-- Premier lancement : à Config/StartKit.ArrivalSpawnStuds de la 1re plaque, tourné vers elle (PadService).
+	local arrival = arrivalPlate
+	if arrival then
+		local ok, plate = pcall(arrival, player, state.index)
+		if not ok then
+			warn(`[Valley] Plaque du premier lancement non calculée pour {player.UserId} : {plate}`)
+		elseif typeof(plate) == "Vector2" then
+			local spawnLocal = BuildGeometry.ToLocal(valley.originCFrame, valley.spawn.Position)
+			local point = StartKitRules.ArrivalSpawnPoint(plate, spawnLocal, StartKit.ArrivalSpawnStuds)
+			local ground = if point then ValleyService.ToWorld(state.index, point) else nil
+			local plateGround = ValleyService.ToWorld(state.index, plate)
+			if ground and plateGround then
+				local look = Vector3.new(plateGround.X - ground.X, 0, plateGround.Z - ground.Z)
+				local at = ground + Vector3.new(0, FALLBACK_SPAWN_LIFT, 0)
+				local cframe = if look.Magnitude > 1e-3 then CFrame.lookAt(at, at + look.Unit) else CFrame.new(at)
+				local gap = math.floor(look.Magnitude + 0.5)
+				print(`[Valley] {player.UserId} : premier lancement, apparition à {gap} studs de la 1re plaque`)
+				character:PivotTo(clearView(character, cframe))
+				return
+			end
+		end
 	end
 	-- Point d'apparition choisi par le joueur (grand chalet : « Sommet »), contrôlé par le service qui l'enregistre.
 	local override = spawnOverride
@@ -605,6 +634,12 @@ end
 -- ne requiert pas SummitService (pas de cycle). nil : retiré.
 function ValleyService.SetSpawnOverride(override: SpawnOverride?)
 	spawnOverride = override
+end
+
+-- Plaque du premier lancement (PadService.Start ; une seule, la dernière gagne). Inversion de dépendance :
+-- ValleyService ne requiert pas PadService (pas de cycle). nil : retirée.
+function ValleyService.SetArrivalPlate(provider: ArrivalPlate?)
+	arrivalPlate = provider
 end
 
 function ValleyService.GetValleyCount(): number

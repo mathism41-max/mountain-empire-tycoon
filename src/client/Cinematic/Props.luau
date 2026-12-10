@@ -593,8 +593,10 @@ function Props.Plaque(at: CFrame): Model
 	return model
 end
 
--- Lettre d'Émile (feuille debout, écriture « Suis la Lueur bleue » sur la face avant, -Z : tournée vers la caméra).
-function Props.Letter(text: string): Part
+-- Lettre d'Émile (feuille debout, face avant -Z : tournée vers la caméra). `text` nil (ouverture, Play du 2026-12-10 :
+-- texte illisible à la distance du plan, « Sur la valeur… ») : SANS texte, quelques lignes d'encre et le sceau bleu de
+-- la Lueur (lisible sans lire). Sinon : le texte écrit à la main.
+function Props.Letter(text: string?): Part
 	local paper = Props.Part(
 		Props.Folder(),
 		"Prop_Letter",
@@ -607,7 +609,39 @@ function Props.Letter(text: string): Part
 	surface.Face = Enum.NormalId.Front
 	surface.PixelsPerStud = 90
 	surface.LightInfluence = 0.6
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	surface.Parent = paper
+	if text == nil then
+		-- Lignes d'encre (écriture suggérée), puis le sceau de cire bleu de la Lueur en bas.
+		local widths = { 0.78, 0.7, 0.8, 0.62, 0.74, 0.5 }
+		for index, width in widths do
+			local ink = Instance.new("Frame")
+			ink.Name = `Ink{index}`
+			ink.BorderSizePixel = 0
+			ink.BackgroundColor3 = Color3.fromHex("1E2A4A")
+			ink.BackgroundTransparency = 0.35
+			ink.AnchorPoint = Vector2.new(0, 0.5)
+			ink.Position = UDim2.fromScale(0.11, 0.14 + (index - 1) * 0.085)
+			ink.Size = UDim2.fromScale(width, 0.014)
+			ink.Parent = surface
+		end
+		local seal = Instance.new("Frame")
+		seal.Name = "Seal"
+		seal.BorderSizePixel = 0
+		seal.BackgroundColor3 = COLORS.Glow
+		seal.AnchorPoint = Vector2.new(0.5, 0.5)
+		seal.Position = UDim2.fromScale(0.5, 0.8)
+		seal.Size = UDim2.fromScale(0.3, 0.3 * 1.7 / 2.3)
+		seal.Parent = surface
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = seal
+		local rim = Instance.new("UIStroke")
+		rim.Color = Color3.fromHex("2E6FA8")
+		rim.Thickness = 3
+		rim.Parent = seal
+		return paper
+	end
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(0.86, 0.5)

@@ -7,7 +7,9 @@
 -- (RequestStreamAroundAsync, au plus Cinematics.StreamTimeout s) -> construction de la scène (sujets, accessoires
 -- cachés) -> construction des trajets (ShotRules.Build) -> 1re image sans fondu (« ouverture sèche »).
 -- À chaque image (Step) : caméra (ShotRules.Sample, plafond Cinematics.MaxAboveGround et plancher
--- CinematicShots.MinClearance au-dessus du sol réel), calques (ShotRules.Overlay, TextFrame), scène, sons.
+-- CinematicShots.MinClearance au-dessus du sol réel), mise au point de la profondeur de champ sur le point regardé
+-- (ImageGradeRules.CinematicFocus : sujet net, aucun flou sur un plan large ; Play du 2026-12-10), calques
+-- (ShotRules.Overlay, TextFrame), scène, sons.
 -- Chargement pendant la lecture (2026-12-08, retour PS5 : objets lointains qui disparaissaient) : StreamKeeper
 -- redemande le chargement autour des points de la trajectoire (caméra et point devant elle), Cinematics.StreamPath.Lead
 -- secondes avant le passage de la caméra (échéancier pur : Utilities/CinematicLoading). Depuis le 2026-12-09 : les
@@ -21,6 +23,7 @@
 -- en même temps que le noir (SkipFade) ; détruite à la fin.
 
 local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -29,6 +32,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CinematicShots = require(Shared:WaitForChild("Config"):WaitForChild("CinematicShots"))
 local Cinematics = require(Shared:WaitForChild("Config"):WaitForChild("Cinematics"))
+local ImageGradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ImageGradeRules"))
 local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -109,6 +113,34 @@ local FOCUS_MAX_OFFSET = 6 -- studs : au-delà, le point regardé capturé n'est
 local DEFAULT_FOCUS = Vector3.new(0, 1.5, 0)
 local MUSIC_NAME = "MET_CinematicMusic"
 local PRIME_TIMEOUT = 2 -- secondes : attente au plus des premiers points de la trajectoire (StreamKeeper.Prime)
+
+-- ===== Mise au point (Play du 2026-12-10 : plans larges tout flous) =====
+
+-- Profondeur de champ des cinématiques (Controllers/ImageGradeController l'allume à Started et l'éteint à Ended,
+-- selon les Paramètres) : ici, seulement la mise au point de chaque image, sur le point regardé (ImageGradeRules
+-- .CinematicFocus). Jamais allumée ici. Écrite seulement quand elle change (comparée aux valeurs de l'effet lui-même :
+-- ImageGradeController les remet à leur départ à chaque Started, dans n'importe quel ordre avec la 1re image).
+local DOF_NAME = "MET_CinematicDof"
+
+local function applyFocus(distance: number)
+	local effect = Lighting:FindFirstChild(DOF_NAME)
+	if effect == nil or not effect:IsA("DepthOfFieldEffect") then
+		return
+	end
+	local focus = ImageGradeRules.CinematicFocus(distance)
+	if
+		math.abs(effect.FocusDistance - focus.focus) < 0.25
+		and math.abs(effect.InFocusRadius - focus.radius) < 0.25
+		and math.abs(effect.FarIntensity - focus.far) < 0.005
+		and math.abs(effect.NearIntensity - focus.near) < 0.005
+	then
+		return
+	end
+	effect.FocusDistance = focus.focus
+	effect.InFocusRadius = focus.radius
+	effect.FarIntensity = focus.far
+	effect.NearIntensity = focus.near
+end
 
 -- ===== Textes =====
 
@@ -452,6 +484,7 @@ function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
 		camera.CFrame = ShotRules.CameraCFrame(frame)
 		camera.FieldOfView = frame.fov
 	end
+	applyFocus((frame.look - frame.position).Magnitude)
 	local words: { [string]: { ShotRules.WordState }? } = {}
 	for _, event in sequence.texts do
 		words[event.id] = ShotRules.TextFrame(event, t, session.textCounts[event.id] or 1, session.reduced)
