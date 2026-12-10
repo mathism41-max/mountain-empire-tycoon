@@ -438,6 +438,7 @@ def clip_wave():
             w = tuple(REST_W[i] + (anti[i] - REST_W[i]) * k for i in range(3))
         else:
             w = tuple(REST_W[i] + (up[i] - REST_W[i]) * r_up for i in range(3))
+            w = (w[0] + 0.72 * math.sin(math.pi * min(r_up, 1.0)), w[1], w[2])   # le bras monte et descend par le cote (arc)
         return (w, (3.0 * r_up + 2.0 * (1 - r_up), 0.2 * r_up - 1.0 * (1 - r_up), 3.3))
 
     key_hand_targets(ht, ep, frames, t_of, hands, sides=(1,))
