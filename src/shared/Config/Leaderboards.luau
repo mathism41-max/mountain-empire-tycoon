@@ -18,6 +18,15 @@ export type LeaderboardsConfig = {
 	ReadIntervalSeconds: number, -- lecture du top de chaque catégorie, puis Remote LeaderboardUpdate
 	TopSize: number,
 	CloseBudgetSeconds: number, -- temps maximal des écritures de BindToClose
+	-- Lot G6 (LeaderboardService) :
+	SampleSeconds: number, -- relevé des valeurs des joueurs présents (lecture du profil, aucun appel réseau)
+	FirstReadDelaySeconds: number, -- première lecture du top après le démarrage du service
+	BudgetReserve: number, -- requêtes GetAsync / SetIncrementSortedAsync / GetSortedAsync laissées aux sauvegardes
+	NameCacheSize: number, -- noms gardés en mémoire (Players:GetNameFromUserIdAsync)
+	NameTtlSeconds: number, -- durée de vie d'un nom en cache (un pseudo peut changer)
+	NameRetrySeconds: number, -- attente avant de redemander un nom après un échec
+	MaxNameLookupsPerRead: number, -- appels GetNameFromUserIdAsync au plus par lecture du top (toutes catégories)
+	MaxDepartedTracked: number, -- joueurs partis dont l'écriture de départ reste en attente (budget épuisé)
 	Categories: { CategorySpec },
 }
 
@@ -27,6 +36,14 @@ local Leaderboards: LeaderboardsConfig = {
 	ReadIntervalSeconds = 300,
 	TopSize = 10,
 	CloseBudgetSeconds = 15,
+	SampleSeconds = 15,
+	FirstReadDelaySeconds = 10,
+	BudgetReserve = 10,
+	NameCacheSize = 200,
+	NameTtlSeconds = 3600,
+	NameRetrySeconds = 120,
+	MaxNameLookupsPerRead = 30,
+	MaxDepartedTracked = 60,
 	Categories = {
 		table.freeze({ category = "Wealth", ascending = false, world = true }) :: CategorySpec,
 		table.freeze({ category = "Skiers", ascending = false, world = true }) :: CategorySpec,
