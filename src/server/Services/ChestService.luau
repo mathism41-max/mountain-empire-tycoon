@@ -9,7 +9,14 @@
 -- - Intention seulement : (genre, nombre 1..10). Réserve, chances, pitié, tirage (Random du serveur) : serveur. Tout est
 --   calculé sur des COPIES puis écrit dans le MÊME pas, sans yield (réserve décomptée, collection, éclats, pitié,
 --   historique, sac), puis MarkDirty. Les résultats partent APRÈS l'écriture (ChestResult), puis l'état (ChestState).
--- - Aucun effet sur l'argent, l'XP ni la réputation (D11) : ce service ne requiert aucun service d'argent.
+-- - Coffres GAGNÉS : aucun effet sur l'argent, l'XP ni la réputation (D11). Seul l'ACHAT (ChestBuy, DEC-123) débite :
+--   EconomyService.TryPay(prix, "Chest"), jamais de crédit (sauf remboursement technique, payeur réservé "Chest").
+-- - ACHAT (Remote ChestBuy, DEC-123 ; règles pures Utilities/ChestBuyRules) : intention (genre) seulement ; contrôles
+--   dans l'ordre drapeau -> RegionPolicyService.CheckPaidChest ("RegionRestricted", AVANT le prix et le débit) ->
+--   profil -> prix (PriceFor, palier du profil) -> mise en vente (ChestUnlock) -> solde ; puis tirage sur des COPIES,
+--   débit, et écriture du lot dans le MÊME pas synchrone (pas de coffre sans débit, pas de débit sans coffre) ; erreur
+--   pendant l'écriture : remboursement (payeur "Chest") et journal. Débit : seau de Types/Network (2, puis 1 toutes les
+--   2 s) + MIN_BUY_GAP_SECONDS par joueur ; chaque achat et chaque refus sont journalisés et comptés (GetDebugState).
 -- - Diamant givré : inscrit « n° en attente » (0), puis SerialService.Request ; quand le numéro est écrit
 --   (SerialService.Assigned, même à une session suivante), l'historique le reçoit et AnnounceService l'annonce à tout
 --   le serveur (« n° X ») : une seule fois, car le passage 0 -> numéro n'a lieu qu'une fois.
@@ -27,8 +34,9 @@
 --   chaque ouverture, pitié forcée, objet donné, et quand le chocolat, l'aurore, le soir ou la réponse de PolicyService
 --   changent (contrôle chaque seconde ; ChestState aussi, chances de givré et diamant). `restricted` vient de
 --   RegionPolicyService (PolicyService ArePaidRandomItemsRestricted) : l'OUVERTURE des coffres gagnés n'est jamais
---   bloquée ici ; l'achat en € (ChestBuy, encore refusé par AlphaGateService) passe par RegionPolicyService.CheckPaidChest
---   avant tout débit.
+--   bloquée ici ; l'achat en € (ChestBuy, branché ici depuis DEC-123) passe par RegionPolicyService.CheckPaidChest
+--   avant le prix et tout débit. Relecture QA m-8 : ChestOddsRequest coffres éteints -> ActionResult
+--   { action = "ChestOddsRequest", ok = false, error = "Unavailable" } (la fenêtre « Détails » n'attend pas en vain).
 -- - Garde-fou du Limited de coffre déjà possédé (CHANCES_PAR_OBJET §7, ChestRules.Apply) : éclats, aucun 2e exemplaire
 --   ni numéro ; chaque cas est journalisé (warn « [Chest] ANOMALIE ») et compté (stats.anomalies).
 --
@@ -37,10 +45,13 @@
 --   ChestService.OpenIce(player, floor): (boolean, string?) -- DEC-119 / DEC-120 : coffre de glace du cadeau du jour
 --   ChestService.IsOn(player): boolean                -- coffres allumés pour ce joueur (FeatureGate « Chests »)
 --   ChestService.PriceFor(player, kind): number?      -- prix en € du jeu (centimes) : ChestRules.PriceCents au palier
+--   ChestService.Buy(player, kind): (BatchResult?, string?) -- DEC-123 : achat d'un coffre (chemin de la Remote ChestBuy)
 --   ChestService.SendOdds(player, kind): boolean      -- ChestOdds (chances par objet) pour ce genre
 --   ChestService.SendState(player)                    -- ChestState (menu, historique)
---   ChestService.GrantEarned(player, kind?, count, shards): (number, number) -- lot G5 (quêtes) : coffres en réserve
---                                                      -- et éclats gagnés, bornés au format ; (0, 0) si coffres éteints
+--   ChestService.GrantEarned(player, kind?, count, shards): (number, number, string?) -- lot G5 (quêtes) : coffres
+--                                                      -- en réserve et éclats gagnés ; (0, 0, "Unavailable") si coffres
+--                                                      -- éteints ; (0, 0, "Full") si la réserve du genre est pleine (QA m-5)
+--   ChestService.HasRoom(player, kind, count): boolean -- QA m-5 : place dans la réserve (avant de verser une prime)
 --   ChestService.GiveChests(player, kind, n): number?  -- MET_Debug « GiveChests » (Studio, store de test) : réserve
 --   ChestService.SetPity(player, kind, counters): boolean -- MET_Debug « ChestPity » (Studio, store de test)
 --   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio ET store de test, CH-1) : prochaine ouverture forcée
@@ -54,6 +65,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Catalog = require(Shared.Config.Catalog)
 local Chest = require(Shared.Types.Chest)
+local ChestBuyRules = require(Shared.Utilities.ChestBuyRules)
 local ChestOddsRules = require(Shared.Utilities.ChestOddsRules)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local ChestRules = require(Shared.Utilities.ChestRules)
@@ -63,11 +75,13 @@ local LiveRequests = require(Shared.Utilities.LiveRequests)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local V1Rules = require(Shared.Utilities.V1Rules)
 
 local AnnounceService = require(script.Parent.AnnounceService)
 local SettingsService = require(script.Parent.SettingsService)
 local ValleyService = require(script.Parent.ValleyService)
 local BagService = require(script.Parent.BagService)
+local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local LuckService = require(script.Parent.LuckService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -79,6 +93,7 @@ type BatchResult = ChestOpenRules.BatchResult
 local BEAM_MIN_RARITY = "Legendary"
 local BEAM_SCENE_DELAY = 2.5 -- s : durée approchée de la scène du coffre (0 en ouverture rapide)
 local WATCH_SECONDS = 600 -- chances par objet renvoyées d'office pendant 10 min après la dernière demande
+local MIN_BUY_GAP_SECONDS = 1 -- DEC-123 : écart minimal entre deux achats d'un joueur (en plus du seau de Net)
 
 local ChestService = {}
 
@@ -91,7 +106,12 @@ local stats = {
 	odds = 0,
 	anomalies = 0,
 	refused = {} :: { [string]: number },
+	bought = 0, -- DEC-123 : coffres achetés (ChestBuy)
+	spent = 0, -- centimes débités par ChestBuy
+	refunds = 0, -- remboursements techniques (écriture ratée après le débit)
 }
+local lastBuyAt: { [Player]: number } = {}
+local refundPayer: ((Player, number) -> boolean)? = nil
 -- Dernier genre de chances demandé (ChestOddsRequest) et échéance (os.clock()).
 local watches: { [Player]: { kind: string, untilAt: number } } = {}
 -- Sources des chances lues à la dernière vérification (chocolat, aurore, soir, PolicyService).
@@ -155,13 +175,30 @@ function ChestService.PriceFor(player: Player, kind: Chest.ChestKind): number?
 	return ChestRules.PriceCents(kind, RenownTier.TierOf(profile.Data))
 end
 
-local function refuse(player: Player, reason: string, err: string)
+local function refuse(player: Player, reason: string, err: string, action: ClientContract.ActionKind?)
 	stats.refused[reason] = (stats.refused[reason] or 0) + 1
 	if player.Parent ~= Players then
 		return
 	end
-	local result: ClientContract.ActionResult = { action = "ChestOpenKind", ok = false, error = err :: any }
+	local result: ClientContract.ActionResult = { action = action or "ChestOpenKind", ok = false, error = err :: any }
 	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+-- DEC-123 : vitrine des coffres achetables (prix au palier du profil, mise en vente, pays restreint). Affichage seulement.
+local function shopState(player: Player, data: any): Chest.ShopState
+	local price: { [string]: number } = {}
+	local forSale: { [string]: boolean } = {}
+	local tier = RenownTier.TierOf(data)
+	local skiers = data.stats.skiersWelcomed
+	local hotelDone = V1Rules.IsDone(data.v1, "Hotel")
+	for _, kind in Chest.ChestKindList do
+		local cents = ChestRules.PriceCents(kind, tier)
+		if cents ~= nil then
+			price[kind] = cents
+		end
+		forSale[kind] = ChestBuyRules.ForSale(kind, skiers, hotelDone)
+	end
+	return { price = price, forSale = forSale, restricted = RegionPolicyService.IsPaidRandomRestricted(player) }
 end
 
 local function pickerState(player: Player): Chest.PickerState?
@@ -170,7 +207,7 @@ local function pickerState(player: Player): Chest.PickerState?
 		return nil
 	end
 	local data = profile.Data
-	return ChestOpenRules.PickerState({
+	local state = ChestOpenRules.PickerState({
 		chests = data.collection.chests,
 		chestStock = data.chestStock,
 		pity = data.chestPity,
@@ -179,6 +216,8 @@ local function pickerState(player: Player): Chest.PickerState?
 		globe = false,
 		luck = LuckService.For(player),
 	})
+	state.shop = shopState(player, data)
+	return state
 end
 
 function ChestService.SendState(player: Player)
@@ -227,14 +266,7 @@ end
 -- Écriture d'un lot tiré (collection, éclats, historique, sac, pitié) dans le MÊME pas, sans yield, puis résultats,
 -- état, sac, numéros de série, rayon et chances à jour. La réserve est écrite par l'appelant (Open) avant.
 -- `data` : profile.Data (type de PlayerDataService, non exporté ici : any, champs écrits listés ci-dessous).
-local function commit(
-	player: Player,
-	data: any,
-	kind: Chest.ChestKind,
-	batch: BatchResult,
-	before: { number },
-	ice: string?
-)
+local function write(data: any, batch: BatchResult)
 	local collection = data.collection
 	collection.owned = batch.state.owned
 	collection.stars = batch.state.stars
@@ -245,6 +277,10 @@ local function commit(
 	collection.history = batch.history
 	collection.bag = batch.bag
 	data.chestPity = batch.pity
+end
+
+-- Après l'écriture : compteurs, résultats, état, sac, numéros de série, rayon, chances.
+local function announce(player: Player, kind: Chest.ChestKind, batch: BatchResult, before: { number }, ice: string?)
 	PlayerDataService.MarkDirty(player)
 	stats.batches += 1
 	stats.chests += batch.opened
@@ -263,6 +299,18 @@ local function commit(
 	end
 	sendBeam(player, batch)
 	refreshOdds(player)
+end
+
+local function commit(
+	player: Player,
+	data: any,
+	kind: Chest.ChestKind,
+	batch: BatchResult,
+	before: { number },
+	ice: string?
+)
+	write(data, batch)
+	announce(player, kind, batch, before, ice)
 end
 
 -- Ouvre `count` coffres gagnés du genre `kind` (sans yield). Renvoie le lot écrit, ou nil et la raison du refus.
@@ -317,9 +365,88 @@ function ChestService.Open(
 	return batch, nil
 end
 
+-- DEC-123 : achat d'UN coffre en euros du jeu, ouvert dans le même pas (chemin de la Remote ChestBuy). Voir l'en-tête et
+-- Utilities/ChestBuyRules (ordre des refus, tirage puis débit). Renvoie le lot écrit, ou nil et la raison du refus.
+function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?, string?)
+	-- PolicyService d'abord (après le drapeau), AVANT toute lecture du prix et tout débit (DEC-107 E, DEC-123).
+	local paidAllowed = false
+	if enabled(player) then
+		paidAllowed = RegionPolicyService.CheckPaidChest(player)
+	end
+	local profile = if paidAllowed then PlayerDataService.GetProfile(player) else nil
+	local data = if profile then profile.Data else nil
+	local ok, refusal = ChestBuyRules.Check({
+		kind = kind,
+		enabled = enabled(player),
+		paidAllowed = paidAllowed,
+		loaded = data ~= nil,
+		price = if data then ChestService.PriceFor(player, kind) else nil,
+		balance = if data then data.cents else 0,
+		skiers = if data then data.stats.skiersWelcomed else 0,
+		hotelDone = if data then V1Rules.IsDone(data.v1, "Hotel") else false,
+	})
+	if not ok or data == nil then
+		return nil, refusal or "NotLoaded"
+	end
+	local price = ChestService.PriceFor(player, kind) :: number
+	local collection = data.collection
+	local before = ChestOpenRules.PitySlice(data.chestPity, kind)
+	-- Tirage sur des copies, puis débit, puis écriture : un seul pas synchrone (aucun yield).
+	local batch, buyRefusal = ChestBuyRules.Purchase(
+		{
+			kind = kind,
+			count = 1,
+			stock = 1,
+			state = {
+				owned = collection.owned,
+				stars = collection.stars,
+				frost = collection.frost,
+				diamonds = collection.diamonds,
+				charges = collection.potions,
+			},
+			shards = collection.shards,
+			pity = data.chestPity,
+			history = collection.history,
+			bag = collection.bag,
+			equip = collection.equip,
+			now = os.time(),
+			globe = false,
+			luck = LuckService.For(player),
+			rig = nil,
+		},
+		price,
+		rng,
+		function(cents: number): boolean
+			return EconomyService.TryPay(player, cents, "Chest")
+		end
+	)
+	if batch == nil then
+		return nil, buyRefusal or "Invalid"
+	end
+	local written, err = pcall(write, data, batch)
+	if not written then
+		-- Ne doit pas arriver (affectations seulement) : l'achat n'a pas eu lieu, le prix est rendu.
+		local pay = refundPayer
+		local refunded = pay ~= nil and pay(player, price)
+		stats.refunds += 1
+		warn(`[Chest] ANOMALIE achat {kind} de {player.UserId} : écriture ratée ({err}), remboursé : {refunded}`)
+		return nil, "Invalid"
+	end
+	stats.bought += 1
+	stats.spent += price
+	local first = batch.results[1]
+	print(
+		`[Chest] {player.UserId} achète un coffre {kind} : {price} centimes, {if first then first.id else "?"} `
+			.. `({if first then first.rarity else "?"}{if first and first.pity then ", pitié" else ""})`
+	)
+	announce(player, kind, batch, before, nil)
+	return batch, nil
+end
+
 -- DEC-119 / DEC-120 : ouvre TOUT DE SUITE un coffre de glace de plancher `floor` ("Epic" | "Legendary") donné par le
 -- cadeau du jour (DailyGiftService, jamais une Remote). Aucune réserve, aucune pitié, aucun objet secret ; écriture en
--- un pas, sans yield. (false, "Unavailable") si les coffres sont éteints pour le joueur ; "Cap" au plafond des éclats.
+-- un pas, sans yield. (false, "Unavailable") si les coffres sont éteints pour le joueur. Relecture QA m-6 : éclats au
+-- plafond -> l'objet est donné, les éclats en trop sont perdus et journalisés (jamais "Cap" pour un coffre de glace).
 function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 	if not enabled(player) then
 		return false, "Unavailable"
@@ -355,9 +482,15 @@ function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 		luck = LuckService.For(player),
 		rig = nil,
 		iceFloor = floor,
+		-- Relecture QA m-6 : éclats au plafond -> le coffre s'ouvre quand même, le surplus d'éclats est perdu (journal).
+		clipShards = true,
 	}, rng)
 	if batch.opened <= 0 then
 		return false, if batch.stopped == "Cap" then "Cap" else "Invalid"
+	end
+	if batch.shardsLost > 0 then
+		stats.refused.IceShardsLost = (stats.refused.IceShardsLost or 0) + 1
+		warn(`[Chest] {player.UserId} : coffre de glace au plafond des éclats, {batch.shardsLost} éclat(s) perdu(s)`)
 	end
 	stats.ice += 1
 	commit(player, data, "Glow", batch, before, floor)
@@ -365,46 +498,74 @@ function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 end
 
 -- Lot G5 (quêtes, ECONOMIE_BOUTIQUE_V2 §4.1) : coffres GAGNÉS ajoutés à la réserve et éclats, décidés par le serveur
--- (QuestService), jamais par un client. Bornés au format (Limits.SchemaMaxChests, SchemaMaxShards) : le surplus est
--- perdu (le service appelant le sait par les nombres renvoyés). Refusé (0, 0) tant que les coffres sont éteints pour le
--- joueur (FeatureGate « Chests ») : l'appelant verse alors le repli (Config/EconomyShop.Quests.ChestFallback).
--- Renvoie (coffres ajoutés, éclats ajoutés). Écriture synchrone, puis MarkDirty et ChestState.
+-- (QuestService), jamais par un client. Refusé (0, 0, "Unavailable") tant que les coffres sont éteints pour le joueur
+-- (FeatureGate « Chests ») : l'appelant verse alors le repli (Config/EconomyShop.Quests.ChestFallback).
+-- Relecture QA m-5 (2026-12-10) : réserve du genre pleine (Limits.SchemaMaxChests) -> (0, 0, "Full") et RIEN n'est
+-- écrit (ni coffre, ni éclats) : l'appelant garde la quête récupérable et le dit au joueur (« Ouvre tes coffres »).
+-- Les éclats restent bornés au format (le surplus d'éclats est perdu, l'appelant le voit au nombre renvoyé).
+-- Renvoie (coffres ajoutés, éclats ajoutés, refus?). Écriture synchrone, puis MarkDirty et ChestState.
 function ChestService.GrantEarned(
 	player: Player,
 	kind: Chest.ChestKind?,
 	count: number,
 	shards: number
-): (number, number)
+): (number, number, string?)
 	if not FeatureGate.IsOn("Chests", player) then
-		return 0, 0
+		return 0, 0, "Unavailable"
 	end
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
-		return 0, 0
+		return 0, 0, "NotLoaded"
 	end
 	local data = profile.Data
+	local wantsChest = kind ~= nil
+		and ChestRules.Spec(kind) ~= nil
+		and typeof(count) == "number"
+		and count == count
+		and count >= 1
+	local amount = if wantsChest then math.floor(math.min(count, Limits.SchemaMaxChests)) else 0
+	local current = if wantsChest
+		then ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind :: Chest.ChestKind)
+		else 0
+	if wantsChest and not ChestOpenRules.CanStore(current, amount) then
+		stats.refused.EarnedFull = (stats.refused.EarnedFull or 0) + 1
+		print(`[Chest] {player.UserId} : réserve {kind} pleine ({current}), {amount} coffre(s) gagné(s) refusé(s)`)
+		return 0, 0, "Full"
+	end
 	local added, shardsAdded = 0, 0
-	if kind ~= nil and ChestRules.Spec(kind) ~= nil and typeof(count) == "number" and count == count and count >= 1 then
-		local current = ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind)
-		local target =
-			math.clamp(current + math.floor(math.min(count, Limits.SchemaMaxChests)), 0, Limits.SchemaMaxChests)
-		local chests, chestStock = ChestOpenRules.WithStock(data.collection.chests, data.chestStock, kind, target)
+	if wantsChest then
+		local chests, chestStock =
+			ChestOpenRules.WithStock(data.collection.chests, data.chestStock, kind :: Chest.ChestKind, current + amount)
 		data.collection.chests = chests
 		data.chestStock = chestStock
-		added = target - current
+		added = amount
 	end
 	if typeof(shards) == "number" and shards == shards and shards >= 1 then
-		local current = data.collection.shards
+		local currentShards = data.collection.shards
 		local value =
-			math.clamp(current + math.floor(math.min(shards, Limits.SchemaMaxShards)), 0, Limits.SchemaMaxShards)
+			math.clamp(currentShards + math.floor(math.min(shards, Limits.SchemaMaxShards)), 0, Limits.SchemaMaxShards)
 		data.collection.shards = value
-		shardsAdded = value - current
+		shardsAdded = value - currentShards
 	end
 	if added > 0 or shardsAdded > 0 then
 		PlayerDataService.MarkDirty(player)
 		ChestService.SendState(player)
 	end
-	return added, shardsAdded
+	return added, shardsAdded, nil
+end
+
+-- Relecture QA m-5 : la réserve du genre `kind` peut-elle recevoir `count` coffres gagnés ? (lu AVANT de verser une
+-- prime, pour refuser la récupération d'une quête sans rien avoir donné). false si coffres éteints ou profil absent.
+function ChestService.HasRoom(player: Player, kind: Chest.ChestKind, count: number): boolean
+	if not FeatureGate.IsOn("Chests", player) or ChestRules.Spec(kind) == nil then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local data = profile.Data
+	return ChestOpenRules.CanStore(ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind), count)
 end
 
 -- Studio ET store de test (mêmes conditions que les dérogations).
@@ -511,6 +672,9 @@ function ChestService.GetDebugState(player: Player): { [string]: any }
 		anomalies = stats.anomalies,
 		watching = if watches[player] then watches[player].kind else nil,
 		refused = table.clone(stats.refused),
+		bought = stats.bought,
+		spent = stats.spent,
+		refunds = stats.refunds,
 	}
 end
 
@@ -518,7 +682,20 @@ end
 local function luckKey(player: Player): string
 	local luck = LuckService.For(player)
 	local restricted = RegionPolicyService.IsPaidRandomRestricted(player)
-	return `{luck.cocoaCups}|{luck.aurora}|{luck.eveningPct}|{restricted}`
+	-- DEC-123 : vitrine (prix au palier, mise en vente) : ChestState renvoyé quand un genre passe en vente ou que le
+	-- palier change le prix.
+	local profile = PlayerDataService.GetProfile(player)
+	local shop = ""
+	if profile ~= nil then
+		local data = profile.Data
+		local skiers = data.stats.skiersWelcomed
+		local hotelDone = V1Rules.IsDone(data.v1, "Hotel")
+		shop = tostring(RenownTier.TierOf(data))
+		for _, kind in Chest.ChestKindList do
+			shop ..= if ChestBuyRules.ForSale(kind, skiers, hotelDone) then "1" else "0"
+		end
+	end
+	return `{luck.cocoaCups}|{luck.aurora}|{luck.eveningPct}|{restricted}|{shop}`
 end
 
 -- Chaque seconde : si une source a changé, ChestState (givré, diamant) et les chances regardées sont renvoyés.
@@ -550,7 +727,10 @@ local function onAssigned(player: Player, itemId: string, serial: number)
 	ChestService.SendState(player)
 end
 
-function ChestService.Init() end
+function ChestService.Init()
+	-- Remboursement technique d'un achat dont l'écriture aurait échoué après le débit (une seule fois, réservé).
+	refundPayer = EconomyService.IssuePurchaseRefundPayer("Chest")
+end
 
 function ChestService.Start()
 	-- Toujours branchée (AlphaGateService ne la refuse plus) : "Unavailable" tant que le drapeau est éteint.
@@ -571,14 +751,40 @@ function ChestService.Start()
 			end
 		end
 	)
+	-- DEC-123 : achat d'un coffre (genre). Schéma LiveRequests (1 argument, genre de la liste fermée), seau de Net, écart
+	-- minimal par joueur ; réponse ActionResult (refus, ou ok avec cost, chest, item) puis ChestResult et ChestState.
+	Net.OnServerEvent(Network.Names.ChestBuy, LiveRequests.Validators.ChestBuy, function(player: Player, kind: unknown)
+		local now = os.clock()
+		local last = lastBuyAt[player]
+		if last ~= nil and now - last < MIN_BUY_GAP_SECONDS then
+			refuse(player, "BuyTooFast", "Busy", "ChestBuy")
+			return
+		end
+		lastBuyAt[player] = now
+		local wanted = kind :: Chest.ChestKind
+		local batch, err = ChestService.Buy(player, wanted)
+		if batch == nil then
+			refuse(player, `Buy{err or "Invalid"}`, err or "Invalid", "ChestBuy")
+			return
+		end
+		local first = batch.results[1]
+		local result: ClientContract.ActionResult = {
+			action = "ChestBuy",
+			ok = true,
+			cost = ChestService.PriceFor(player, wanted),
+			chest = wanted,
+			item = if first then first.id else nil,
+		}
+		Net.FireClient(Network.Names.ActionResult, player, result)
+	end)
 	-- Chances par objet : lecture seule, débit par seau (Types/Network), schéma fermé (ChestOddsRules.ValidRequest).
-	-- Coffres éteints pour le joueur : ignorée (comptée), aucune lecture du profil.
+	-- Coffres éteints pour le joueur : refus "Unavailable" (QA m-8, compté), aucune lecture du profil.
 	Net.OnServerEvent(
 		Network.Names.ChestOddsRequest,
 		ChestOddsRules.ValidRequest,
 		function(player: Player, kind: unknown)
 			if not enabled(player) then
-				stats.refused.OddsOff = (stats.refused.OddsOff or 0) + 1
+				refuse(player, "OddsOff", "Unavailable", "ChestOddsRequest")
 				return
 			end
 			local wanted = kind :: string
@@ -599,6 +805,7 @@ function ChestService.Start()
 		rigs[player] = nil
 		watches[player] = nil
 		luckKeys[player] = nil
+		lastBuyAt[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		ChestService.SendState(player)

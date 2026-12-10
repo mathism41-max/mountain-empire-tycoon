@@ -92,7 +92,16 @@ function RobuxShopRules.Receipts(purchases: Purchases): { { id: string, at: numb
 end
 
 -- Inscrit un reçu (MUTE `purchases`), puis retire les plus anciens au-delà de `max` (jamais celui qu'on vient d'inscrire).
-function RobuxShopRules.AddReceipt(purchases: Purchases, purchaseId: string, now: number, max: number?)
+-- Relecture QA m-2 (2026-12-10) : jamais non plus un reçu de `pending` (inscrit en mémoire, écriture pas encore
+-- confirmée) : l'évincer ferait accorder une 2e fois le reçu que Roblox renverra. L'historique peut alors dépasser `max`
+-- de façon passagère (autant de reçus que d'écritures ratées en vol) ; il redescend au reçu suivant.
+function RobuxShopRules.AddReceipt(
+	purchases: Purchases,
+	purchaseId: string,
+	now: number,
+	max: number?,
+	pending: { [string]: boolean }?
+)
 	local limit = math.max(1, math.floor(max or Monetization.ReceiptHistoryMax))
 	purchases[purchaseId] = math.max(0, math.floor(finite(now, 0)))
 	local list = RobuxShopRules.Receipts(purchases)
@@ -100,7 +109,7 @@ function RobuxShopRules.AddReceipt(purchases: Purchases, purchaseId: string, now
 	local index = 1
 	while extra > 0 and index <= #list do
 		local entry = list[index]
-		if entry.id ~= purchaseId then
+		if entry.id ~= purchaseId and not (pending ~= nil and pending[entry.id] == true) then
 			purchases[entry.id] = nil
 			extra -= 1
 		end
@@ -158,7 +167,7 @@ function RobuxShopRules.ProcessReceipt(ctx: ReceiptContext): (ReceiptDecision, s
 		return "NotProcessedYet", `Refused:{refusal or "?"}`
 	end
 	-- Même pas synchrone que l'attribution (aucun yield entre les deux).
-	RobuxShopRules.AddReceipt(purchases, purchaseId, ctx.now, ctx.max)
+	RobuxShopRules.AddReceipt(purchases, purchaseId, ctx.now, ctx.max, ctx.pending)
 	ctx.pending[purchaseId] = true
 	if ctx.save() then
 		ctx.pending[purchaseId] = nil

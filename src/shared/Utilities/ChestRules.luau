@@ -436,6 +436,7 @@ export type Applied = {
 	-- réparée, tirage forcé) : LimitedOwnedShards éclats, aucun 2e exemplaire ni numéro ; l'appelant journalise.
 	anomaly: string?,
 	guardShards: number, -- éclats ajoutés par le garde-fou (0 sinon), déjà comptés dans `shards`
+	lost: number, -- éclats PERDUS au plafond (`clip` seulement, relecture QA m-6) ; 0 sinon
 }
 
 -- Éclats d'un Limited de coffre déjà possédé (valeur d'un doublon Divine, CHANCES_PAR_OBJET §7).
@@ -447,7 +448,9 @@ function ChestRules.IsLimited(item: string): boolean
 	return entry ~= nil and entry.rarity == LIMITED
 end
 
-function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (Applied?, string?)
+-- `clip` (relecture QA m-6, coffre de glace du cadeau du jour) : éclats au-delà de Limits.SchemaMaxShards PERDUS (champ
+-- `lost`) au lieu du refus "Cap" ; l'objet est donné quand même. Sans `clip` : refus "Cap", rien n'est écrit.
+function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw, clip: boolean?): (Applied?, string?)
 	local limited = draw.rarity == LIMITED or ChestRules.IsLimited(draw.item)
 	local guardShards = 0
 	local anomaly: string? = nil
@@ -459,13 +462,24 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 		end
 	end
 	local total = shards + draw.shards + guardShards
+	local lost = 0
 	if total > Limits.SchemaMaxShards then
-		return nil, "Cap"
+		if clip ~= true then
+			return nil, "Cap"
+		end
+		lost = total - math.max(shards, Limits.SchemaMaxShards)
+		total = math.max(shards, Limits.SchemaMaxShards)
 	end
 	if anomaly ~= nil then
-		-- Rien d'autre ne change : ni exemplaire, ni numéro, ni variante.
+		-- Rien d'autre ne change : ni exemplaire, ni numéro, ni variante. Relecture QA m-7 (2026-12-10) : un objet
+		-- secret tiré au même coup est un AJOUT indépendant du Limited : il est possédé, comme dans le chemin normal
+		-- (sinon il serait affiché et rangé dans le sac sans être possédé).
+		local owned = table.clone(state.owned)
+		if draw.secret ~= nil then
+			owned[draw.secret] = true
+		end
 		return {
-			owned = table.clone(state.owned),
+			owned = owned,
 			stars = table.clone(state.stars),
 			frost = table.clone(state.frost),
 			diamonds = table.clone(state.diamonds),
@@ -473,6 +487,7 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 			shards = total,
 			anomaly = anomaly,
 			guardShards = guardShards,
+			lost = lost,
 		},
 			nil
 	end
@@ -506,6 +521,7 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 		shards = total,
 		anomaly = nil,
 		guardShards = 0,
+		lost = lost,
 	},
 		nil
 end

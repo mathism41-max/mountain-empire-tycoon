@@ -25,8 +25,6 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 
-local RegionPolicyService = require(script.Parent.RegionPolicyService)
-
 -- Remotes encore sans service : schéma de chacune. Chaque lot (alpha) ou l'étape B2 (refonte) retire ici ce qu'il
 -- branche.
 local VALIDATORS: { [string]: (...unknown) -> boolean } = {}
@@ -46,6 +44,8 @@ local REFONTE_WIRED = #RefonteRequests.Names
 -- DecorStore, DecorRestore -> TreehouseService (coffre de la cabane, lot V1-3 bis) ; SoloPlay, PublicJoin -> SoloService (V1-5).
 -- ChestOpenKind -> ChestService (collection v6 ; "Unavailable" tant que Features.Chests est éteint pour le joueur).
 -- QuestCollect -> QuestService (lot G5 ; "Unavailable" sans lire ni écrire le profil tant que les quêtes sont éteintes).
+-- ChestBuy -> ChestService (DEC-123 : achat de coffres au lancement ; "Unavailable" tant que Features.Chests est éteint
+-- pour le joueur, puis RegionPolicyService.CheckPaidChest AVANT le prix et le débit, Utilities/ChestBuyRules).
 local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
 	SpawnChoose = true,
 	DecorStore = true,
@@ -54,6 +54,7 @@ local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({
 	PublicJoin = true,
 	ChestOpenKind = true,
 	QuestCollect = true,
+	ChestBuy = true,
 })
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do
@@ -84,14 +85,6 @@ function AlphaGateService.Start()
 			Net.OnServerEvent(name, validator, function(player: Player)
 				refusals[name] = (refusals[name] or 0) + 1
 				local reply = AlphaRequests.GatedReply(name)
-				-- DEC-107 E : un achat de coffre en € est refusé "RegionRestricted" (PolicyService) AVANT toute autre
-				-- raison. Le service qui branchera ChestBuy (ChestService, G3) DOIT garder ce contrôle avant le débit.
-				if name == Network.Names.ChestBuy then
-					local allowed, refusal = RegionPolicyService.CheckPaidChest(player)
-					if not allowed then
-						reply.error = refusal :: any
-					end
-				end
 				Net.FireClient(Network.Names.ActionResult, player, reply)
 			end)
 		elseif not GATED[name] then

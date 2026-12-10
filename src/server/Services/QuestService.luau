@@ -84,6 +84,7 @@ type Granted = {
 	shards: number,
 	boost: Quest.QuestBoostKind?,
 	boosts: number,
+	chestLost: boolean, -- QA m-5 : récupération AUTOMATIQUE avec la réserve du genre pleine (coffre non donné)
 }
 
 local QuestService = {}
@@ -215,16 +216,27 @@ end
 -- Verse la récompense de (cadence, difficulté) : argent d'abord, puis XP, objet ou boost. Crédit refusé (solde au
 -- plafond Limits.MaxCents) : récupération à la main -> false, rien d'autre n'est donné (la quête redevient récupérable) ;
 -- récupération automatique (`auto`) -> la prime est perdue mais l'XP et l'objet sont donnés (la quête est close).
+-- Relecture QA m-5 (2026-12-10) : réserve du coffre gagné PLEINE (Limits.SchemaMaxChests) : récupération à la main ->
+-- false, "Full", RIEN n'est donné (vérifié AVANT la prime ; la quête redevient récupérable, le joueur ouvre ses coffres) ;
+-- récupération automatique -> tout le reste est donné, le coffre ne l'est pas (`chestLost`, journal, Notice).
+-- Renvoie (versé ?, ce qui a été donné, refus : "Cap" | "Full").
 local function grant(
 	player: Player,
 	data: any,
 	cadence: QuestCadence,
 	difficulty: QuestDifficulty,
 	auto: boolean
-): (boolean, Granted)
+): (boolean, Granted, string?)
 	local chestsOn = FeatureGate.IsOn("Chests", player)
 	local reward = QuestRules.RewardFor(cadence, difficulty, chestsOn)
-	local granted: Granted = { cents = 0, capped = false, xp = 0, chests = 0, shards = 0, boosts = 0 }
+	local granted: Granted =
+		{ cents = 0, capped = false, xp = 0, chests = 0, shards = 0, boosts = 0, chestLost = false }
+	local chestKind: Chest.ChestKind? = reward.chest
+	local chestRoom = chestKind == nil or ChestService.HasRoom(player, chestKind, 1)
+	if not chestRoom and not auto then
+		count("ChestFull")
+		return false, granted, "Full"
+	end
 	if reward.refMinutes > 0 then
 		local pay = payQuest
 		local level = ProgressService.GetLevel(player) or 1
@@ -244,18 +256,31 @@ local function grant(
 			else
 				count("CreditRefused")
 				if not auto then
-					return false, granted
+					return false, granted, "Cap"
 				end
 			end
 		end
 	end
 	granted.xp = ProgressService.AwardShare(player, reward.xpShare)
 	if reward.chest ~= nil or reward.shards > 0 then
-		local kind: Chest.ChestKind? = reward.chest
-		local chests, shards = ChestService.GrantEarned(player, kind, if kind then 1 else 0, reward.shards)
+		-- Réserve pleine (récupération automatique seulement, voir plus haut) : les éclats sont donnés sans le coffre.
+		local kind: Chest.ChestKind? = if chestRoom then chestKind else nil
+		local chests, shards, refusal = ChestService.GrantEarned(player, kind, if kind then 1 else 0, reward.shards)
+		if refusal == "Full" then
+			-- La réserve s'est remplie entre HasRoom et ici (aucun yield : ne doit pas arriver) : éclats seuls.
+			chests, shards = ChestService.GrantEarned(player, nil, 0, reward.shards)
+			chestRoom = false
+		end
 		granted.chest = if chests > 0 then reward.chest else nil
 		granted.chests = chests
 		granted.shards = shards
+		if not chestRoom and chestKind ~= nil then
+			granted.chestLost = true
+			count("ChestLost")
+			warn(
+				`[Quest] {player.UserId} : réserve {chestKind} pleine, coffre de quête non donné (récupération auto)`
+			)
+		end
 	end
 	if reward.boost ~= nil and reward.boostCount > 0 then
 		granted.boost = reward.boost
@@ -302,20 +327,25 @@ local function refresh(player: Player): QuestData?
 	local nextData, payouts, newDay, newWeek = QuestRules.Advance(current, now, context(player, data), roll)
 	store(player, data, nextData)
 	openPlayers[player] = true
-	local paidCount, paidCents, paidChests = 0, 0, 0
+	local paidCount, paidCents, paidChests, lostChests = 0, 0, 0, 0
 	for _, payout in payouts do
 		local _, granted = grant(player, data, payout.cadence, payout.difficulty, true)
 		paidCount += 1
 		paidCents += granted.cents
 		paidChests += granted.chests
+		if granted.chestLost then
+			lostChests += 1
+		end
 		count("AutoCollected")
 	end
 	if paidCount > 0 then
-		Net.FireClient(
-			Network.Names.Notice,
-			player,
-			{ kind = "QuestsCollected", count = paidCount, cents = paidCents, chests = paidChests }
-		)
+		Net.FireClient(Network.Names.Notice, player, {
+			kind = "QuestsCollected",
+			count = paidCount,
+			cents = paidCents,
+			chests = paidChests,
+			chestsLost = if lostChests > 0 then lostChests else nil,
+		})
 	end
 	if newDay or newWeek then
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "QuestsDrawn" })
@@ -381,12 +411,14 @@ local function onQuestCollect(player: Player, slotArg: unknown)
 		return
 	end
 	store(player, data, marked) -- marquée AVANT tout versement
-	local paid, granted = grant(player, data, def.cadence, def.difficulty, false)
+	local paid, granted, grantRefusal = grant(player, data, def.cadence, def.difficulty, false)
 	if not paid then
 		if data.quests == marked then
 			store(player, data, QuestRules.Unmark(marked, slot))
 		end
-		reply(player, { action = "QuestCollect", ok = false, error = "Cap", quest = quest.id })
+		-- "Cap" : solde au plafond ; "Full" (QA m-5) : réserve du coffre pleine, « Ouvre tes coffres ».
+		local err = if grantRefusal == "Full" then "Full" else "Cap"
+		reply(player, { action = "QuestCollect", ok = false, error = err :: any, quest = quest.id })
 		return
 	end
 	count("Collected")

@@ -306,6 +306,18 @@ export type PickerState = {
 	diamond: number, -- probabilité (0..1)
 	secretOneIn: { [string]: number },
 	history: { HistoryEntry },
+	-- DEC-123 (achat de coffres, Remote ChestBuy) : vitrine CALCULÉE PAR LE SERVEUR, affichage seulement (le client
+	-- n'envoie jamais de prix). Absente tant que l'achat n'est pas proposé.
+	shop: ShopState?,
+}
+
+-- Vitrine des coffres achetables (PickerState.shop). price : CENTIMES (prix au palier de renommée du joueur) ;
+-- forSale : genre en vente (ChestUnlock atteint) ; restricted : pays où PolicyService interdit l'achat (ou réponse
+-- inconnue) : aucun bouton d'achat (le serveur refuse "RegionRestricted" de toute façon).
+export type ShopState = {
+	price: { [string]: number },
+	forSale: { [string]: boolean },
+	restricted: boolean,
 }
 
 -- Rayon de lumière (Remote RarityBeam, serveur -> clients) : joueur qui a ouvert (UserId), rareté, diamant (rayon
@@ -320,8 +332,16 @@ export type BeamEvent = {
 
 -- Refus (ActionResult.error) : "NotLoaded", "Unavailable" (drapeau éteint ou Config incomplète), "Invalid" (genre
 -- inconnu), "Locked" (genre pas encore en vente : ChestUnlock), "NoStock" (aucun coffre de ce genre en stock),
--- "Funds", "Cap" (éclats ou stock au plafond du format).
-export type ChestRefusal = "NotLoaded" | "Unavailable" | "Invalid" | "Locked" | "NoStock" | "Funds" | "Cap"
+-- "Funds", "Cap" (éclats ou stock au plafond du format), "RegionRestricted" (ChestBuy : PolicyService, DEC-107 E).
+export type ChestRefusal =
+	"NotLoaded"
+	| "Unavailable"
+	| "Invalid"
+	| "Locked"
+	| "NoStock"
+	| "Funds"
+	| "Cap"
+	| "RegionRestricted"
 
 -- Atelier (ShardCraft) : refus "Owned" (déjà possédé), "Points" (éclats insuffisants), "Invalid" (objet inconnu ou
 -- exclusif), "Unavailable".

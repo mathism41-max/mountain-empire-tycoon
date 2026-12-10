@@ -17,6 +17,8 @@
 --   D:Invoke("ChestPity", genre, { c1, c2 } | c1, cible?) -> compteurs de garantie du genre
 --   D:Invoke("ChestRig", "Frost" | "DiamondFrost" | "Off", cible?) -> prochaine ouverture forcée (Studio)
 --   D:Invoke("ChestOpen", genre, n?, cible?)          -> ouverture par le chemin du serveur (même que la Remote)
+--   D:Invoke("ChestBuy", genre, cible?)               -> DEC-123 : achat par le chemin du serveur (ChestService.Buy :
+--                                                        PolicyService, prix, mise en vente, débit réel) ; store de test
 --   D:Invoke("Serials", id | cible?, cible?)          -> état de SerialService (+ lecture SEULE du compteur d'un objet)
 --   D:Invoke("SerialsOffline", on?)                   -> compteur injoignable simulé (Studio)
 --   D:Invoke("SerialRetry", cible?)                   -> nouvel essai immédiat des diamants en attente
@@ -54,6 +56,7 @@ CollectionDebug.Help = table.freeze({
 	"ChestPity <genre> <{c1, c2}|c1> [cible]  (store de test)",
 	"ChestRig <Frost|DiamondFrost|Off> [cible]  (Studio : prochaine ouverture forcée)",
 	"ChestOpen <genre> [n 1..10] [cible]  (chemin du serveur, comme la Remote)",
+	"ChestBuy <genre> [cible]  (store de test : achat réel en € du jeu, chemin de la Remote ChestBuy)",
 	"Serials [id|cible] [cible]  (état ; avec un id : lecture SEULE du compteur)",
 	"SerialsOffline [true|false]  (Studio : compteur injoignable simulé)",
 	"SerialRetry [cible]",
@@ -244,6 +247,33 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 			results = lines,
 			newDiamonds = batch.newDiamonds,
 			shards = batch.shards,
+		}
+	end
+
+	commands.ChestBuy = function(kind: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio et store de test seulement" }
+		end
+		if not isKind(kind) then
+			return { ok = false, error = "ChestBuy <Pine|Alpine|Summit|Glow>" }
+		end
+		local price = ChestService.PriceFor(player, kind :: Chest.ChestKind)
+		local batch, err = ChestService.Buy(player, kind :: Chest.ChestKind)
+		local state = ChestService.GetDebugState(player)
+		if batch == nil then
+			return { ok = false, error = err, price = price, refused = state.refused }
+		end
+		local first = batch.results[1]
+		return {
+			ok = true,
+			price = price,
+			item = if first then `{first.rarity} {first.id} {first.variant}` else nil,
+			bought = state.bought,
+			spent = state.spent,
 		}
 	end
 

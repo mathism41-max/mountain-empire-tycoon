@@ -730,8 +730,9 @@ local REMOTES: Catalog = {
 	-- (AlphaRequests.ForbiddenWords : « Claim », « Reward »…) : la récupération d'une quête ou d'une page passe par
 	-- « Collect », vérifiée et payée par le serveur seulement (comme DailyGiftOpen).
 	-- Client -> serveur : (kind: Types/Chest.ChestKind) acheter un coffre en euros du jeu et l'ouvrir dans le même pas
-	-- (ChestService, G3) : prix lu dans Config/EconomyShop, tirage serveur AVANT l'animation, résultat par Notice
-	-- "ChestBought".
+	-- (ChestService, DEC-123 ; Utilities/ChestBuyRules) : PolicyService d'abord ("RegionRestricted"), prix au palier
+	-- du profil, mise en vente, solde ; tirage serveur AVANT l'animation, débit et écriture dans le même pas. Réponse :
+	-- ActionResult { action = "ChestBuy", ok, error?, cost, chest, item } puis ChestResult et ChestState.
 	ChestBuy = {
 		kind = "RemoteEvent",
 		direction = "ToServer",

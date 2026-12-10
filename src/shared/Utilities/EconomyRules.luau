@@ -106,6 +106,23 @@ function EconomyRules.CountsAsBonus(reason: EconomyTypes.CreditReason): boolean
 		or reason == "Tip" -- v7 (COFFRES_V7 §7.2, §8) : pourboires dans le plafond des primes
 end
 
+-- Relecture QA m-1 (2026-12-10) : raisons ÉCRÊTÉES au plafond Limits.MaxCents au lieu d'être refusées, même pour un
+-- profil sans courbe B (la courbe B écrête déjà tout). "Pack" : argent d'un achat Robux (pack « Pionnier », ou 2e reçu
+-- compensé, DEC-121) : un refus empêcherait d'accorder le reçu, que Roblox renverrait à chaque session. Le joueur au
+-- plafond ne perd que ce qui dépasse (anomalie "balanceCap"). "Pack" n'est ni recette ni prime (CountsAsEarned faux).
+function EconomyRules.ClipsAtCap(reason: EconomyTypes.CreditReason): boolean
+	return reason == "Pack"
+end
+
+-- Crédit écrêté : (nouveau solde, centimes réellement crédités, écrêté ?). Montant invalide : (solde, 0, false) ;
+-- l'appelant vérifie IsValidAmount avant. Solde déjà au plafond : rien n'est crédité (écrêté = montant > 0).
+function EconomyRules.ClipCredit(balance: number, cents: number): (number, number, boolean)
+	if not EconomyRules.IsValidAmount(cents) then
+		return balance, 0, false
+	end
+	return RenownRules.ClipCredit(balance, cents, Limits.MaxCents)
+end
+
 function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean
 	return reason ~= "Debug"
 end
