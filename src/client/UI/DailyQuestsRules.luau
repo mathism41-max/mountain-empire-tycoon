@@ -192,12 +192,18 @@ end
 
 -- Chiffres groupés par 3 avec une espace fine insécable (« 1 000 »).
 function DailyQuestsRules.Group(value: number): string
+	-- Groupes de 3 chiffres séparés par une espace fine insécable (U+202F, 3 octets), découpés de gauche à droite :
+	-- string.reverse inverserait aussi les octets du séparateur (corrigé le 2026-12-10, LaunchShopUi.spec).
 	local digits = string.format("%d", math.max(0, math.floor(value)))
-	local formatted = digits:reverse():gsub("(%d%d%d)", "%1\u{202F}"):reverse()
-	if string.sub(formatted, 1, 3) == "\u{202F}" then
-		formatted = string.sub(formatted, 4)
+	local head = #digits % 3
+	local parts = {}
+	if head > 0 then
+		table.insert(parts, string.sub(digits, 1, head))
 	end
-	return formatted
+	for i = head + 1, #digits, 3 do
+		table.insert(parts, string.sub(digits, i, i + 2))
+	end
+	return table.concat(parts, "\u{202F}")
 end
 
 function DailyQuestsRules.IsMoney(titleKey: string): boolean

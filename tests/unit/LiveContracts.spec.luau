@@ -82,11 +82,15 @@ return function(test: TestKit.TestFn)
 			for _, system in { "Chests", "Shop", "Quests", "Legends", "Leaderboards", "Races" } do
 				Equal((Features :: any)[system], false, `Features.{system}`)
 			end
+			-- 2026-12-10 : EconomyShop.Provisional = false (prix définitifs des coffres, DEC-118/119). Un système n'est plus
+			-- forcément provisoire : le drapeau effectif suit exactement la liste des problèmes ; les courses restent provisoires.
 			for _, system in SYSTEMS do
 				Equal(LiveChecks.Enabled(system :: any), false, `{system} éteint`)
-				Equal(LiveChecks.Enabled(system :: any, true), false, `{system} allumé mais Config provisoire`)
-				True(has(LiveChecks.Problems(system :: any), "Provisional"), `{system} : Provisional signalé`)
+				local problems = LiveChecks.Problems(system :: any)
+				Equal(LiveChecks.Enabled(system :: any, true), #problems == 0, `{system} allumé : vrai seulement sans problème`)
 			end
+			True(has(LiveChecks.Problems("Races"), "Provisional"), "Races : Provisional signalé")
+			True(not has(LiveChecks.Problems("Chests"), "Provisional"), "Chests : prix définitifs, plus provisoire")
 			Equal(LiveChecks.Enabled("Leaderboards"), false, "classements éteints")
 			Equal(LiveChecks.Enabled("Leaderboards", true), true, "classements : réglages techniques seulement")
 		end
