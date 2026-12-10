@@ -11,6 +11,9 @@
 -- - Main rendue tout de suite : le joueur bouge (Humanoid.MoveDirection), tourne la caméra (stick, souris), quitte le
 --   tapis, s'assoit, ou une cinématique / le mode construction commence. Ensuite rien n'est plus forcé tant qu'il reste
 --   sur le tapis (il peut regarder où il veut).
+-- - Cible : repère « TicketSlot » du guichet de l'Art (Attachment sous la Part « Markers » de MET_Building_Counter_L1,
+--   où les clients paient) s'il existe et n'est pas sous les pieds, sinon le pivot du modèle (remis par le serveur à
+--   la hauteur du bureau ; PrimaryPart nil sur le modèle de l'Art : jamais lu).
 -- - Caméra Custom qui suit l'avatar seulement ; « réduire les mouvements » : orientation posée d'un coup (pas de
 --   balayage de caméra).
 --
@@ -125,6 +128,26 @@ local function step(dt: number)
 	end
 end
 
+-- Point visé sur le guichet : repère TicketSlot de l'Art, sinon le pivot du modèle (RefonteView : GetPivot).
+local function aimOf(model: Instance, pivot: Vector3, mat: Vector3): Vector3
+	for _, item in model:GetDescendants() do
+		if item:IsA("Attachment") and item.Name == "TicketSlot" then
+			local host = item.Parent
+			if host and host.Name == "Markers" then
+				local point = item.WorldPosition
+				local toSlot = Vector3.new(point.X - mat.X, 0, point.Z - mat.Z)
+				local toPivot = Vector3.new(pivot.X - mat.X, 0, pivot.Z - mat.Z)
+				-- Repère sous les pieds, ou d'un autre côté que le bureau : le pivot reste la cible.
+				if toSlot.Magnitude >= 1 and (toPivot.Magnitude < 1e-3 or toSlot.Unit:Dot(toPivot.Unit) > 0.5) then
+					return point
+				end
+				break
+			end
+		end
+	end
+	return pivot
+end
+
 local function startTurning(yaw: number)
 	stopTurning()
 	targetYaw = yaw
@@ -144,11 +167,11 @@ local function tick()
 		return
 	end
 	local position = root.Position
-	local found: { mat: Vector3, counter: Vector3 }? = nil
+	local found: { mat: Vector3, counter: Vector3, model: Instance }? = nil
 	for _, counter in RefonteView.Counters() do
 		local mat = counter.mat
 		if mat and CounterFacingRules.OnMat(position, mat, onMat) then
-			found = { mat = mat, counter = counter.position }
+			found = { mat = mat, counter = counter.position, model = counter.model }
 			break
 		end
 	end
@@ -159,7 +182,7 @@ local function tick()
 		return
 	end
 	if not wasOnMat and found and not blocked() then
-		local yaw = CounterFacingRules.TargetYaw(found.mat, found.counter)
+		local yaw = CounterFacingRules.TargetYaw(found.mat, aimOf(found.model, found.counter, found.mat))
 		if yaw then
 			startTurning(yaw)
 		end

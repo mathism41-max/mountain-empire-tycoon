@@ -9,6 +9,9 @@
 -- - Le dossier existe dès Init (vide) ; attribut Count = gabarits prêts, posé à la fin (le client attend Count > 0).
 -- - Personnages nommés des cinématiques (Config/CharacterRigs.Named, 2026-12-10) : gabarits Named_<clé> dans le même
 --   dossier, construits avant la foule (l'ouverture les demande tôt), jamais comptés dans Count.
+-- - Play du 2026-12-10 (têtes blanches en bloc, sans visage) : couleurs posées pièce par pièce et tête habillée (peau,
+--   visage par défaut, forme de tête) par Utilities/R15Paint, une fois par gabarit (le client refait la même chose sur
+--   sa copie, Characters/R15Rig).
 -- Aucune Remote, aucun effet de jeu.
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -18,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CharacterRigs = require(Shared.Config.CharacterRigs)
+local R15Paint = require(Shared.Utilities.R15Paint)
 
 local CharacterRigService = {}
 
@@ -197,6 +201,7 @@ local function buildOne(look: CharacterRigs.Appearance, label: number | string):
 	end
 	if model then
 		checkOutfit(model, look, label)
+		R15Paint.Apply(model, look, CharacterRigs.FaceTexture)
 		clean(model, CharacterRigs.FaceTexture)
 	end
 	return model

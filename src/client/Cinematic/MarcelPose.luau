@@ -8,10 +8,9 @@
 -- des articulations (C0 · Transform · C1⁻¹), sans dépendre de la mise à jour des pièces par le moteur.
 -- « Réduire les mouvements » : ni souffle ni tête qui suit (bras seulement, c'est le geste du plan).
 -- Play du Studio Director (2026-12-10, 2e passage) : Marcel était DE DOS au joueur, tête en bloc blanc sans visage.
--- - Tête : couleur de peau de Config/CharacterRigs.Named.Marcel posée sur la copie locale ; visage par défaut des
---   visiteurs R15 (CharacterRigs.FaceTexture, Decal sur la face avant) s'il n'en a aucun (ni Decal, ni FaceControls) ;
---   tête « bloc » (Part sans maillage) : forme de tête classique du moteur (SpecialMesh Head, aucun asset). Pas de
---   cheveux : les visiteurs n'ont pas de système de cheveux (rien n'est ajouté) ; ni bonnet ni masque.
+-- - Tête : peinte comme celle de tous les R15 (Characters/R15Rig -> Utilities/R15Paint : peau de
+--   Config/CharacterRigs.Named.Marcel, visage par défaut des visiteurs, forme de tête). Pas de cheveux : les visiteurs
+--   n'ont pas de système de cheveux (rien n'est ajouté) ; ni bonnet ni masque.
 -- - Face : `turn` corrige l'orientation si l'avant du visage (normale du Decal dans le repère de la racine) ne regarde
 --   pas le LookVector de la racine ; MarcelPose.Place pose toujours le visage vers `toward`.
 --
@@ -19,11 +18,6 @@
 --   MarcelPose.New(): Pose?                                   -- nil si le gabarit Named_Marcel manque
 --   MarcelPose.Place(pose, position, toward)                  -- pieds à `position`, visage tourné vers `toward`
 --   MarcelPose.Pose(pose, armDegrees, t, lookAt, reduced): Vector3  -- applique la pose, renvoie la main droite
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local CharacterRigs =
-	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("CharacterRigs"))
 
 local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
@@ -54,36 +48,18 @@ local function joint(rig: R15Rig.Rig, name: string): Motor6D?
 	return nil
 end
 
--- Tête de la copie locale : peau, visage par défaut, forme de tête si c'est un simple bloc. Renvoie la normale du
--- visage dans le repère de la tête (nil : aucun visage repérable).
-local function dressHead(rig: R15Rig.Rig): Vector3?
+-- Normale du visage dans le repère de la tête (la copie est déjà peinte par R15Rig / Utilities/R15Paint : peau,
+-- visage par défaut, forme de tête). nil : pas de tête.
+local function faceNormal(rig: R15Rig.Rig): Vector3?
 	local head = rig.head
 	if head == nil then
 		return nil
 	end
-	local look = CharacterRigs.Named.Marcel
-	if look then
-		head.Color = look.skin
-	end
-	if head.ClassName == "Part" and head:FindFirstChildWhichIsA("DataModelMesh") == nil then
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Head
-		mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
-		mesh.Parent = head
-	end
 	local decal = head:FindFirstChildOfClass("Decal")
-	if decal == nil and head:FindFirstChildOfClass("FaceControls") == nil then
-		local face = Instance.new("Decal")
-		face.Name = "face"
-		face.Face = Enum.NormalId.Front
-		face.Texture = CharacterRigs.FaceTexture
-		face.Parent = head
-		decal = face
-	end
 	if decal == nil then
 		return Vector3.new(0, 0, -1) -- tête dynamique (FaceControls) : visage sur la face avant du maillage
 	end
-	return Vector3.FromNormalId((decal :: Decal).Face)
+	return Vector3.FromNormalId(decal.Face)
 end
 
 function MarcelPose.New(): Pose?
@@ -93,10 +69,10 @@ function MarcelPose.New(): Pose?
 	end
 	-- Avant du visage dans le repère de la racine (pose de repos de la copie, avant tout placement).
 	local turn = CFrame.identity
-	local faceNormal = dressHead(rig)
+	local normal = faceNormal(rig)
 	local head = rig.head
-	if faceNormal and head then
-		local front = rig.root.CFrame:VectorToObjectSpace(head.CFrame:VectorToWorldSpace(faceNormal))
+	if normal and head then
+		local front = rig.root.CFrame:VectorToObjectSpace(head.CFrame:VectorToWorldSpace(normal))
 		if front.Z > 0 then
 			turn = CFrame.Angles(0, math.pi, 0)
 		end
