@@ -1,0 +1,27 @@
+{
+ "model": "MET_Prop_SkiPass_A",
+ "parts": {
+  "MET_Prop_SkiPass_A_Accent": 200,
+  "MET_Prop_SkiPass_A_Red": 180,
+  "MET_Prop_SkiPass_A_White": 60
+ },
+ "triangles": 440,
+ "size_studio": [
+  1.1,
+  1.5,
+  0.09
+ ],
+ "min_z": -0.0,
+ "bbox_center_xy": [
+  0.0,
+  0.0
+ ],
+ "grip_studs": 0.1,
+ "hand_offset": "CFrame.new(0, -0.02, 0) * CFrame.Angles(math.pi, 0, 0)",
+ "card_studs": [
+  0.98,
+  0.64,
+  0.035
+ ],
+ "fbx": "assets/models/characters/kid_skipass.fbx"
+}
