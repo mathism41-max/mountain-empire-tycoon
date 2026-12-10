@@ -24,6 +24,8 @@
 --
 -- API :
 --   HeritageBoltController.IsFree(): boolean   -- joueur libre dehors (aussi pour Controllers/SpotlightController)
+--   HeritageBoltController.GetBoltSpot(): Vector3?  -- 2026-12-10 : pied de la gare aval tant que la réparation attend
+--     (nil sinon) ; pour le guidage au sol (UI/PadGuide, par les dépendances de Refonte : `bolt`).
 -- Studio : MET_Debug « HeritageBolt » / « HeritageBoltReset ».
 
 local Players = game:GetService("Players")
@@ -297,8 +299,20 @@ local function applyOffer(nextOffer: HeritageBoltRules.Offer?, markerAt: Vector3
 	RepairButton.SetMarker(if nextOffer == "Marker" then markerAt else nil)
 end
 
+-- Dernier pied de gare aval mesuré pendant l'attente de la réparation (GetBoltSpot) ; nil hors attente.
+local boltSpot: Vector3? = nil
+
 local function poll()
 	local pending = player:GetAttribute(ATTR.HeritageBoltPending) == true
+	if not pending then
+		boltSpot = nil
+	elseif boltSpot == nil then
+		local model, origin = heritageLift()
+		if model and origin then
+			local _, ground = bottomOf(model, origin)
+			boltSpot = ground
+		end
+	end
 	if sentAt ~= nil then
 		if not pending then
 			sentAt = nil -- le serveur a réparé : plus rien à proposer
@@ -329,6 +343,7 @@ local function poll()
 			if flatPoint and ground then
 				distance = (BuildGeometry.ToLocal(origin, root.Position) - flatPoint).Magnitude
 				markerAt = ground
+				boltSpot = ground
 			end
 		end
 	end
@@ -486,6 +501,11 @@ end
 function HeritageBoltController.IsFree(): boolean
 	local ok, value = pcall(readFree)
 	return ok and value == true
+end
+
+-- Pied de la gare aval du téléski de Steve tant que la réparation attend le dernier boulon (nil sinon).
+function HeritageBoltController.GetBoltSpot(): Vector3?
+	return if player:GetAttribute(ATTR.HeritageBoltPending) == true then boltSpot else nil
 end
 
 -- ===== Cycle de vie =====

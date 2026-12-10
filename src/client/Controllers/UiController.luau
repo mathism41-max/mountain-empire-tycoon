@@ -77,6 +77,7 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
+local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local HeritageController = require(script.Parent:WaitForChild("HeritageController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
@@ -599,6 +600,8 @@ local function mountRefonte()
 		onBuild = GuidedBuildController.Toggle,
 		guided = GuidedBuildController,
 		summit = SummitController,
+		-- 2026-12-10 : GetBoltSpot() (pied de la gare aval pendant l'attente du dernier boulon) pour le guidage au sol.
+		bolt = HeritageBoltController,
 		onColors = UiController.OpenColors,
 		getUiScalePreference = MenuController.GetUiScale,
 		uiScaleChanged = MenuController.UiScaleChanged,

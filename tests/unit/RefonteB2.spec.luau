@@ -24,6 +24,9 @@ local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKi
 
 local NOW = 1_800_000_000
 local CONFIG = EconomyProgression
+-- 2026-12-10 : Config complète, sans les plaques coupées (DisabledPads) : les tests du parcours d'origine la gardent.
+local FULL = table.clone(CONFIG) :: any
+FULL.DisabledPads = nil
 
 -- Genres de bouton sans modèle ni catalogue au prototype (bouton payé, aucun objet posé : PadService). Toute
 -- nouvelle valeur de la Config qui n'est ni ici, ni dans Config/Buildings, ni traitée à part, fait échouer le test.
@@ -224,7 +227,7 @@ return function(test: TestKit.TestFn)
 		local fresh = onboarding()
 		True(PadRules.IsActive(fresh))
 		Equal(PadRules.EffectivePhase(fresh), "Awakening")
-		local visible = PadRules.Visible(fresh)
+		local visible = PadRules.Visible(fresh, FULL)
 		Equal((visible.Work :: Refonte.PadSpec).id, "OpenSlope")
 		Equal((visible.Small :: Refonte.PadSpec).id, "DecorFir")
 		Equal(PadRules.VisibleAttribute(visible), "OpenSlope,DecorFir")
@@ -233,16 +236,23 @@ return function(test: TestKit.TestFn)
 			"Requires",
 			"sapin après la gare (TBar6, ACCUEIL_10_MIN §12)"
 		)
-		Equal(select(2, PadRules.CanBuy("DecorFir", fresh, 0)), "Locked")
+		Equal(select(2, PadRules.CanBuy("DecorFir", fresh, 0, FULL)), "Locked")
 		Equal(select(2, PadRules.CanBuy("OpenTBar", fresh, 0)), "Locked", "pas le 1er de sa voie")
 		Equal(select(2, PadRules.CanBuy("Nope", fresh, 0)), "Invalid")
 		True((PadRules.CanBuy("OpenSlope", fresh, 0)))
 		local later = onboarding({ OpenSlope = 1, OpenTBar = 2, RentalCabin = 3 })
 		Equal(select(2, PadRules.CanBuy("OpenSlope", later, 0)), "Owned")
 		-- ACCUEIL_10_MIN §12 : les petits plus attendent la fin de la grande réparation (requires TBar6), plus la location.
-		Equal(select(2, PadRules.CanBuy("DecorFir", later, 0)), "Locked", "sapin encore fermé après la location")
+		Equal(
+			select(2, PadRules.CanBuy("DecorFir", later, 0, FULL)),
+			"Locked",
+			"sapin encore fermé après la location"
+		)
 		local repaired = onboarding({ OpenSlope = 1, OpenTBar = 2, RentalCabin = 3, TBar6 = 4 })
-		True((PadRules.CanBuy("DecorFir", repaired, 0)), "sapin ouvert après la gare (TBar6)")
+		True((PadRules.CanBuy("DecorFir", repaired, 0, FULL)), "sapin ouvert après la gare (TBar6)")
+		-- 2026-12-10 (décision du créateur) : avec la Config du jeu, les petits plus de décor sont coupés.
+		Equal(select(2, PadRules.CanBuy("DecorFir", repaired, 0)), "Locked", "sapin coupé (DisabledPads)")
+		Equal(PadRules.VisibleAttribute(PadRules.Visible(repaired)), "Welcome1,", "aucun petit plus visible")
 		Equal(PadRules.BoughtCount(later), 3)
 		local done = onboarding({}, "FreeBuild")
 		Equal(select(2, PadRules.CanBuy("OpenSlope", done, 0)), "Phase")
@@ -257,7 +267,7 @@ return function(test: TestKit.TestFn)
 		local state = onboarding()
 		local bought = 0
 		for _ = 1, 200 do
-			local visible = PadRules.Visible(state)
+			local visible = PadRules.Visible(state, FULL)
 			local pick: Refonte.PadSpec? = nil
 			for _, lane in { "Small", "Work" } do
 				local spec: Refonte.PadSpec? = (visible :: any)[lane]
@@ -269,7 +279,7 @@ return function(test: TestKit.TestFn)
 			if pick == nil then
 				break
 			end
-			True((PadRules.CanBuy(pick.id, state, 5)), pick.id)
+			True((PadRules.CanBuy(pick.id, state, 5, FULL)), pick.id)
 			local pads = table.clone(state.pads)
 			pads[pick.id] = bought
 			state = onboarding(pads)
@@ -277,6 +287,42 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(bought, #CONFIG.Pads, "tous les boutons achetables")
 	end)
+
+	test(
+		"PadRules : Config du jeu (2026-12-10) : petits plus de décor coupés, chantiers et carnet toujours atteints",
+		function()
+			local disabled = CONFIG.DisabledPads or {}
+			local off = 0
+			for _, spec in CONFIG.Pads do
+				if disabled[spec.id] then
+					off += 1
+					Equal(spec.lane, "Small", `{spec.id} : seule la voie Small est coupée`)
+				end
+			end
+			Equal(off, 10, "les 10 petits plus")
+			local state = onboarding()
+			local bought = 0
+			for _ = 1, 200 do
+				local visible = PadRules.Visible(state)
+				Nil(visible.Small, "aucun petit plus visible")
+				for _, shown in PadRules.Shown(state) do
+					True(not disabled[shown.spec.id], `{shown.spec.id} montré alors qu'il est coupé`)
+				end
+				local pick: Refonte.PadSpec? = visible.Work
+				if pick == nil or PadRules.Condition(pick, state, 5) ~= "" then
+					break
+				end
+				True((PadRules.CanBuy(pick.id, state, 5)), pick.id)
+				local pads = table.clone(state.pads)
+				pads[pick.id] = bought
+				state = onboarding(pads)
+				bought += 1
+			end
+			Equal(bought, #CONFIG.Pads - off, "tous les chantiers achetables")
+			True(state.pads.Notebook ~= nil, "le carnet (fin du Réveil) est atteint")
+			True(state.pads.TBar6 ~= nil, "la grande réparation (gare, TBar6) est atteinte")
+		end
+	)
 
 	-- ===== Structure des valeurs de l'économie (Pads, Upgrades) =====
 

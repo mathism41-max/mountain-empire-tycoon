@@ -237,6 +237,22 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"navette au début (2026-12-10) : petite part, passages espacés par MinGroup, mêmes skieurs par heure",
+		function()
+			local state = VisitorRules.NewState(50, 0)
+			local env = stationEnv(counterEnv({ shuttlePerMinute = 0.5, shuttleVehicles = { "ClubShuttle" } }))
+			local report = run(state, env, 3600)
+			local total = 0
+			for _, group in report.groups do
+				Equal(group.count, SIG.Shuttle.MinGroup, "petits groupes")
+				total += group.count
+			end
+			True(total >= 28 and total <= 30, `0,5 skieur/min sur 1 h : {total}`)
+			Equal(#report.groups, math.floor(total / SIG.Shuttle.MinGroup), "un passage par groupe")
+		end
+	)
+
 	test("car du week-end : 10 skieurs toutes les 10 min de station ouverte, en plus", function()
 		local state = VisitorRules.NewState(50, 0)
 		local report = run(state, stationEnv(counterEnv({ weekendBus = true })), 1200)
