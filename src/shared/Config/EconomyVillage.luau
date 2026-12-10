@@ -237,7 +237,7 @@ for index, spec in PLATES do
 	assert(string.match(spec.building, "^%a%w*$") ~= nil, `[Config.EconomyVillage] bâtiment de {spec.id}`)
 	assert(
 		spec.price > 0 and spec.price == math.floor(spec.price) and spec.price % 5_000 == 0,
-		`[Config.EconomyVillage] prix entier > 0, multiple de 50 € : {spec.id}`
+		`[Config.EconomyVillage] prix entier > 0, multiple de 5 000 € : {spec.id}`
 	)
 	assert(spec.price > previousPrice, `[Config.EconomyVillage] prix croissants dans l'ordre : {spec.id}`)
 	previousPrice = spec.price
@@ -295,7 +295,7 @@ for index, spec in LOTS do
 	assert(spec.id == `Lot{index}`, `[Config.EconomyVillage] identifiant de lotissement #{index}`)
 	assert(
 		spec.price == math.floor(spec.price) and spec.price % 5_000 == 0 and spec.price > previousLotPrice,
-		`[Config.EconomyVillage] prix de {spec.id} : entier, multiple de 50 €, croissant`
+		`[Config.EconomyVillage] prix de {spec.id} : entier, multiple de 5 000 €, croissant`
 	)
 	previousLotPrice = spec.price
 	assert(spec.arrivalsPct >= 0 and spec.arrivalsPct <= 5, `[Config.EconomyVillage] clients de {spec.id} : 0 à 5 %`)
@@ -325,7 +325,7 @@ for index, spec in LEVELS do
 	assert(shopBuildings[spec.building] == true, `[Config.EconomyVillage] {spec.id} : commerce du village inconnu`)
 	assert(
 		spec.price > 0 and spec.price == math.floor(spec.price) and spec.price % 5_000 == 0,
-		`[Config.EconomyVillage] prix entier > 0, multiple de 50 € : {spec.id}`
+		`[Config.EconomyVillage] prix entier > 0, multiple de 5 000 € : {spec.id}`
 	)
 	assert(
 		spec.unlockClients >= 1 and spec.unlockClients == math.floor(spec.unlockClients),
