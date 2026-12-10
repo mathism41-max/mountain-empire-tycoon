@@ -29,6 +29,8 @@ local function studioWarn(message: string)
 	end
 end
 
+local RIGID_FIELD: { [string]: string } = { Hat = "HatAccessory", Face = "FaceAccessory", Neck = "NeckAccessory" }
+
 -- Tenue (DEC-117) : `clothes` = Shirt/Pants classiques, `accessories` = accessoires rigides (jamais « layered »).
 local function description(look: CharacterRigs.Appearance, clothes: boolean, accessories: boolean): HumanoidDescription
 	local desc = Instance.new("HumanoidDescription")
@@ -54,21 +56,26 @@ local function description(look: CharacterRigs.Appearance, clothes: boolean, acc
 		desc.Shirt = look.shirtId
 		desc.Pants = look.pantsId
 	end
-	if accessories and #look.accessories > 0 then
-		local list = {}
-		for order, item in look.accessories do
-			table.insert(list, {
-				Order = order,
-				AssetId = item.id,
-				AccessoryType = (Enum.AccessoryType :: any)[item.kind],
-				IsLayered = false,
-			})
+	if accessories then
+		-- Accessoires RIGIDES : champs texte de la HumanoidDescription (identifiants séparés par des virgules), un par
+		-- type. Correctif du Play du 2026-12-10 : SetAccessories(liste, false) ignore les rigides (second paramètre
+		-- includeRigidAccessories, et une entrée rigide ne doit pas avoir d'Order : HumanoidDescription.yaml).
+		local byKind: { [string]: { string } } = {}
+		for _, item in look.accessories do
+			local list = byKind[item.kind] or {}
+			table.insert(list, tostring(item.id))
+			byKind[item.kind] = list
 		end
-		local ok, err = pcall(function()
-			desc:SetAccessories(list, false)
-		end)
-		if not ok then
-			studioWarn(`[CharacterRig] accessoires refusés : {err}`)
+		for kind, ids in byKind do
+			local field = RIGID_FIELD[kind]
+			if field then
+				local ok, err = pcall(function()
+					(desc :: any)[field] = table.concat(ids, ",") -- `any` : champ choisi par type (Hat, Face, Neck)
+				end)
+				if not ok then
+					studioWarn(`[CharacterRig] accessoire {kind} refusé : {err}`)
+				end
+			end
 		end
 	end
 	return desc
