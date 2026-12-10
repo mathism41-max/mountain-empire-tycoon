@@ -1198,3 +1198,9 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - **Jour 2** : la **clé de glace de Steve**, un coffre Légendaire ou mieux garanti (chances de `EconomyShop.IceChestOdds` : Légendaire 62 %, Mythique 26 %, Divin 12 %, docs/design/CALENDRIER_CADEAUX.md §3 C).
 - Dépend des coffres au lancement (DEC-118, coffres allumés). L'économie vérifie avec `economy_daily_gifts_sim.py` et la règle « pas plus vite » (COFFRES_V7 §3.5) ; la clé de glace du 14e cadeau est à revoir en conséquence.
 - Jours 3 à 7 : la proposition du Studio du 2026-12-10 reste à confirmer par le créateur (pas de chien ni de skis au calendrier pour l'instant).
+
+## DEC-120 — Prix des coffres, clé de glace du 14e cadeau, motoneige (créateur, 2026-12-10 03:04 heure de Mathis)
+- Citation : « 1. oui 2. on garde la clé 3. 1h mais aussi disponible dans le pack en version divin »
+- **Prix des coffres validés** (économie, 2026-12-10, COFFRES_V7 §21) : 0,83 / 2,5 / 7,4 / 20 min de recette de début de palier (pin, alpin, sommet, aurore) ; aujourd'hui inchangés en jeu (500 / 1 500 / 4 500 / 12 000 €).
+- **La clé de glace du 14e cadeau est GARDÉE**, en plus des coffres de glace des jours 1 et 2 (DEC-119). Le créateur accepte que la collection avance un peu plus vite (environ 1,7 semaine d'avance en moyenne d'après le simulateur, contre 0,8 sans la clé) : exception assumée à la règle « pas plus vite » (COFFRES_V7 §3.5) ; la Config et le simulateur la reprennent.
+- **Motoneige** : débloquée au palier de renommée 3 « Station locale » (environ 1 h de jeu, règle de SnowmobileRules) ; le pack Pionnier donne la motoneige « Pionnier » en **version Divine** (objet de rareté Divine), conduisible tout de suite. Le rendu de l'habillage reste à coder (Lead + Art).
