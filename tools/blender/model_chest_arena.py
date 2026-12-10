@@ -1093,7 +1093,7 @@ def b_kit(a):
 
 SPECS = [
     dict(name=ARENA, builder=b_arena, file="arena_cave_a", budget=BUDGET_ARENA, title="grotte de glace (arène)"),
-    dict(name=PLINTH, builder=b_plinth, file="arena_plinth_a", budget=400, title="petit socle flottant d'un objet"),
+    dict(name=PLINTH, builder=b_plinth, file="arena_plinth_a", budget=400, title="socle de pierre d'un objet (posé au sol)"),
     dict(name=KIT, builder=b_kit, file="chest_kit_a", budget=None, title="kit des 7 coffres de rareté"),
 ]
 
@@ -1586,7 +1586,12 @@ end
 
 local function applyLook(part: BasePart, lk: Look)
 	part.Color = Color3.fromHex(lk.color)
-	part.Material = materialOf(lk.material)
+	local okMat = pcall(function()
+		part.Material = materialOf(lk.material)
+	end)
+	if not okMat then
+		part.Material = Enum.Material.SmoothPlastic -- ex. CrackedLava refusée : repli sûr
+	end
 	part.Transparency = lk.transparency
 	part.Reflectance = lk.reflectance
 	if lk.material == "Neon" or lk.material == "Glass" or lk.transparency > 0 then
@@ -1968,18 +1973,23 @@ print(`[MET] Arène des coffres : {done} modèle(s) finis`)'''
 ARENA_ROLE = {
     "Shell": "`Shell` : coque de la grotte (normales vers l'intérieur : invisible de l'extérieur)",
     "Floor": "`Floor` : sol de glace",
-    "Pedestal": "`Pedestal<Clé>` : socle hexagonal (pierre, dalle de glace translucide)",
-    "PedGlow": "`PedGlow` : plaque sous la glace, filets des gradins, arêtes et runes (**couleur de rareté**)",
-    "Orbit": "`Orbit` : anneau lumineux au sol sous le cercle des socles (**couleur de rareté**)",
-    "Halo": "`Halo` : hexagone, cercle et 6 pointes derrière le coffre (**couleur de rareté**, tourne autour de `HaloCenter`)",
-    "Frame": "`Frame` : arches, pieds de cristaux, incrustations du sol (glace profonde)",
+    "Pedestal": "`PedestalDaisIce` / `PedestalPedIce` : 3 gradins de glace claire, escalier avant, dalle translucide",
+    "Filet": "`Filet` : filets d'or des gradins, cadre hexagonal au sol, chevrons de l'escalier (violet lumineux en obsidienne)",
+    "PedGlow": "`PedGlow` : plaque sous la dalle, incrustations « trait - losange - trait » du 2e gradin (**couleur de rareté**)",
+    "Runes": "`Runes` : cercle de runes au sol, 4 cercles, 128 runes, graduations (pièces **plates**, 2 triangles par trait)",
+    "Halo": "`HaloGold` (cadre d'or), `HaloGoldGlow` (arêtes et 6 pointes lumineuses), `HaloRarity` (anneau, **couleur de "
+            "rareté**) : cadre hexagonal derrière le coffre, tourne autour de `HaloCenter`",
+    "HaloRunes": "`HaloRunes` : 30 runes plates sur le cadre (tournent avec le cadre)",
+    "Veins": "`Veins` : fissures plates du sol, des parois et des arches (givre blanc en glace, veines violettes en obsidienne)",
+    "Shafts": "`Shafts` : 4 rayons de lumière plats derrière le coffre (Neon transparence 0,86, face à la caméra)",
+    "Frame": "`Frame` : arches de blocs de glace, pieds de cristaux, 12 barres de glace autour du cercle",
     "Spikes": "`Spikes` : stalactites, cristaux des parois, glaçons des arches (translucides)",
     "Crystals": "`Crystals` : 4 grappes de cristaux lumineux (sources des lumières `CrystalLight_*`)",
     "FloatA": "`FloatA` : 8 éclats flottants (montent et descendent, phase 0)",
     "FloatB": "`FloatB` : 8 éclats flottants (phase opposée)",
     "Drift": "`Drift` : congères au pied des parois",
-    "Body": "`Body` : corps du socle (pierre)", "Top": "`Top` : dalle de glace et pointe dessous",
-    "Glow": "`Glow` : plaque sous la glace et filet (**couleur de rareté**)",
+    "Body": "`Body` : socle de pierre (pied, fût à losanges gravés, chapiteau)", "Top": "`Top` : dalle de glace translucide",
+    "Glow": "`Glow` : liseré entre fût et chapiteau + plaque vue à travers la dalle (**couleur de rareté**)",
 }
 MARKER_DOC = {
     "ChestSpot": "dessus du socle : y poser le pivot du coffre (face avant vers la caméra)",
@@ -1992,7 +2002,15 @@ MARKER_DOC = {
     "KeyLight": "SpotLight principale (LookVector vers le coffre)",
     "RimLight_L": "contre-jour côté −X (SpotLight, LookVector vers le coffre)",
     "RimLight_R": "contre-jour côté +X (SpotLight, LookVector vers le coffre)",
-    "FillLight": "débouchage doux, devant, bas",
+    "FillLight": "débouchage doux, devant, en hauteur (V2 : reculé pour ne pas brûler le socle de devant)",
+    "ShaftTop": "haut des rayons de lumière (le code peut les faire respirer : transparence 0,8 ↔ 0,92)",
+    "Sparkle_Halo": "étincelles dorées autour du cadre (ParticleEmitter)",
+    "Snow_1": "flocons qui tombent du plafond (ParticleEmitter, LookVector vers le bas)",
+    "Snow_2": "flocons (idem)", "Snow_3": "flocons (idem, devant)",
+    "Mist_1": "brume rase au sol (ParticleEmitter lent)", "Mist_2": "brume rase (idem)", "Mist_3": "brume rase (idem, fond)",
+    "Sound_Ambience": "son d'ambiance de la grotte (souffle grave, en boucle)",
+    "Sound_Drip_1": "gouttes d'eau ponctuelles", "Sound_Drip_2": "gouttes d'eau ponctuelles",
+    "Sound_Wind": "vent lointain au fond de la grotte",
     "CameraStart": "caméra fixe d'ouverture (LookVector = visée)",
     "CameraZoom": "caméra rapprochée sur l'objet gagné (`WinSlot`)",
     "CameraChest": "caméra rapprochée sur le coffre (ouverture)",
@@ -2023,6 +2041,12 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
          "Commande : Studio Director, DEC-133 (arène 3D séparée, grotte de glace, socle hexagonal lumineux, objets en cercle "
          "sur de petits socles, coffres Commun bois → Divin arc-en-ciel, Limited en obsidienne), avec DEC-129 et DEC-130 "
          "(bande qui défile gardée en stock). Ajout validé le 2026-12-10 : mouvements des coffres (JSON + aperçus MP4).", "",
+         "**V2 (2026-12-10, soir)** : refaite d'après les 11 designs du créateur "
+         "(`assets/references/coffres-arene-2026-12-10/`, 01 à 11) : plus de détails sur les coffres et les arènes, "
+         "**coffre Épique violet** (#9650C8, Config/Rarities). Planches **avant (V1) | après (V2) | design** : "
+         "`compare_arena_ice.png` (design 02), `compare_arena_obsidian.png` (design 01), `compare_chests.png` (design 04, "
+         "en bas). Mêmes caméras qu'en V1. Les JSON de mouvements n'ont pas changé (charnière au même axe) ; seuls les "
+         "aperçus MP4 sont refaits.", "",
          "## Fichiers", "",
          "- Scripts (régénérables, rien à la main) : `tools/blender/model_chest_arena.py` (modèles, planches, fiche, "
          "finition) puis `tools/blender/anim_chest_arena.py` (mouvements, aperçus MP4) :",
@@ -2052,12 +2076,16 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
           "+X apparaît à gauche de l'image, comme dans Studio vu depuis −Z.", ""]
     m = by[ARENA]
     L += [f"## `{ARENA}` — grotte de glace", "",
-          "Grotte fermée (coque 71 × 23 studs, sol utile de 60 studs), **sol à Y = 0**, caméra fixe face au socle. Socle "
-          "hexagonal à 3 gradins (pierre bleu nuit, dalle de glace translucide, lueur de rareté dessous et aux arêtes), "
-          f"cercle de **{RING_N} petits socles flottants à {num(RING_R)} studs** du centre (bas à {num(PLINTH_Z)} stud, dessus "
-          f"à {num(PLINTH_Z + PLINTH_H)}), anneau lumineux au sol sous le cercle, **halo hexagonal** derrière le coffre, "
-          "3 arches de glace à facettes, stalactites et grappes de cristaux translucides, 4 grappes de cristaux lumineux "
-          "(sources motivées des contre-jours), 16 éclats flottants en 2 pièces animables, congères.", "",
+          "Grotte fermée (coque 71 × 23 studs, sol utile de 60 studs), **sol à Y = 0**, caméra fixe face au socle. V2 "
+          "(designs 01 à 03) : **socle à 3 gradins de glace claire bordés de filets d'or**, dalle translucide sur la lueur "
+          "de rareté, incrustations « trait - losange - trait », **escalier de 3 marches** à chevrons d'or, cadre d'or "
+          f"hexagonal au sol ; **cercle de runes** (4 cercles, 128 runes inventées, pièces plates) ; cercle de **{RING_N} "
+          f"socles de pierre gravée posés au sol à {num(RING_R)} studs** (dessus à {num(PLINTH_Z + PLINTH_H)}, l'objet "
+          f"flotte {num(ITEM_FLOAT)} stud au-dessus) ; **cadre hexagonal d'or à runes** derrière le coffre (arêtes et "
+          "pointes lumineuses, anneau de rareté) ; 3 arches de blocs de glace ; stalactites, grappes de cristaux (dont 2 "
+          "au premier plan) ; 4 grappes lumineuses (sources des contre-jours) ; 16 éclats flottants en 2 pièces ; "
+          "congères ; **fissures** plates (givre blanc en glace, **veines violettes lumineuses** en obsidienne) ; 4 "
+          "**rayons de lumière** tombant du plafond derrière le coffre.", "",
           "| MeshPart (FBX) | Triangles | Look glace | Look obsidienne (Limited) | Nom après finition et rôle |",
           "|---|---|---|---|---|"]
     for pn in sorted(m["rr"]["parts"]):
@@ -2085,6 +2113,8 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
             use = "petit socle n° " + nm[5:] + " (pivot au bas du socle ; sens trigonométrique vu de dessus, 01 devant)"
         if nm.startswith("CrystalLight_"):
             use = "PointLight d'ambiance au-dessus d'une grappe de cristaux lumineux"
+        if nm.startswith("Sound_Crystal_"):
+            use = "tintement cristallin discret (son ponctuel) au pied d'une grappe lumineuse"
         L.append(f"| `{nm}` | {V.frv(V.rb(p))} | {o} | {use} |")
     L += ["", f"Attributs de `Markers` : `RingRadius` = {num(RING_R)}, `SlotCount` = {RING_N}, `PlinthHeight` = "
           f"{num(PLINTH_H)}, `CameraStartFov` = {CAM_START[2]}, `CameraZoomFov` = {CAM_ZOOM[2]}, `CameraChestFov` = "
@@ -2093,7 +2123,7 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
           "socles de 2,8 studs) ; au-delà de 11 studs, le socle de devant sort du cadre de `CameraStart`. Les repères "
           "`Slot_*` donnent la disposition par défaut à 10 ; pour N socles : "
           f"`RingCenter * CFrame.Angles(0, θ, 0) * CFrame.new(0, 0, -{num(RING_R)})`, θ = 2π·i/N, i = 0 devant la caméra.", "",
-          "Collisions : dossier `Colliders`, 2 Parts invisibles (`Floor`, `Pedestal`) au cas où un avatar serait montré ; "
+          "Collisions : dossier `Colliders`, 3 Parts invisibles (`Floor`, `Pedestal`, `Stairs`) au cas où un avatar serait montré ; "
           "aucune MeshPart ne collisionne.", "",
           "### Lumières proposées (créées par la finition sous les repères, `CREATE_LIGHTS = true`)", "",
           "| Repère | Classe | Couleur glace | Couleur obsidienne | Brightness | Range | Angle | Ombres |",
@@ -2113,30 +2143,43 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
           "côté client ou `RequestStreamAroundAsync` avant la transition.",
           "- Monde vivant (DEC-103), proposé pour le Lead : `ParticleEmitter` de givre aux repères `DustEmitter_*` (image "
           "`MET_FX_FrostSparkle.png` déjà envoyée, Rate 4, Lifetime 4 à 6 s, Speed 0,3, #DDF4FF / obsidienne #C9B5FF) ; "
-          "`FloatA` / `FloatB` montent et descendent de 0,4 stud en 3,2 s (Sine, phases opposées) ; `Halo` fait un tour "
-          "en 20 s autour de `HaloCenter` (accélère pendant la roue) ; `Orbit` et `PedGlow` pulsent doucement. **Option "
-          "« réduire les mouvements »** : éclats et halo immobiles, poussière coupée, la caméra coupe au lieu de zoomer.", ""]
+          "flocons lents aux repères `Snow_*` (Rate 3) ; brume rase aux repères `Mist_*` (Rate 1, Lifetime 8 s, "
+          "transparence 0,85) ; étincelles dorées `Sparkle_Halo` ; `FloatA` / `FloatB` montent et descendent de 0,4 stud "
+          "en 3,2 s (Sine, phases opposées) ; le cadre (`HaloGold`, `HaloGoldGlow`, `HaloRarity`, `HaloRunes`) fait un "
+          "tour en 20 s autour de `HaloCenter` (accélère pendant la roue) ; `Runes` et `PedGlow` pulsent doucement ; "
+          "`Shafts` respirent (transparence 0,8 ↔ 0,92, 4 s). Sons proposés (repères `Sound_*`, aucun son fourni ici) : "
+          "ambiance grave en boucle, gouttes, vent lointain, tintements des cristaux. **Option « réduire les "
+          "mouvements »** : éclats, cadre et rayons immobiles, poussière et flocons coupés, la caméra coupe au lieu de "
+          "zoomer.", ""]
     m = by[PLINTH]
     x, y, z = m["rr"]["size_studio"]
-    L += [f"## `{PLINTH}` — petit socle flottant d'un objet", "",
-          f"{m['rr']['triangles']} triangles, {m['parts']} MeshParts, {fr(x)} × {fr(y)} × {fr(z)} studs. Hexagone de pierre, "
-          "dalle de glace translucide, lueur de rareté dessous (`Glow`, `MET_RarityColor`), pointe de glace dessous (il "
-          "flotte). **Un seul modèle cloné N fois** par le code (même MeshId). Repères `ItemSpot` (dessus, LookVector vers "
-          "−Z : pivot de l'objet) et `GlowCenter`. Même look glace / obsidienne que l'arène (attributs `MET_Obsidian_*`).", "",
+    L += [f"## `{PLINTH}` — socle d'un objet (design 02)", "",
+          f"{m['rr']['triangles']} triangles, {m['parts']} MeshParts, {fr(x)} × {fr(y)} × {fr(z)} studs. V2 : **posé au "
+          "sol**, pierre grise hexagonale (pied, fût à 6 losanges gravés, chapiteau), **liseré de rareté** entre fût et "
+          "chapiteau et plaque de rareté vue à travers la dalle de glace (`Glow`, `MET_RarityColor` : le code recolore "
+          "chaque clone). **Un seul modèle cloné N fois** (même MeshId). Repères `ItemSpot` (**l'objet flotte "
+          f"{num(ITEM_FLOAT)} stud au-dessus de la dalle**, LookVector vers −Z : pivot de l'objet) et `GlowCenter`. Même "
+          "look glace / obsidienne que l'arène (attributs `MET_Obsidian_*`).", "",
           "| MeshPart | Triangles | Nom après finition |", "|---|---|---|"]
     for pn in sorted(m["rr"]["parts"]):
         L.append(f"| `{pn}` | {m['rr']['parts'][pn]} | {ARENA_ROLE.get(group_of(pn)[0], '')} |")
     m = by[KIT]
     L += ["", f"## `{KIT}` — gabarit commun et 7 coffres de rareté", "",
-          "**Même gabarit pour les 7** (caisse 4,4 × 3,0 studs, couvercle en voûte, 3,4 studs de haut fermé, 4 à 5 avec les "
-          "ornements) : 5 pièces partagées (`Body`, `Lid`, `Trim`, `LidTrim`, `Glow`) + les ornements du palier (gemmes "
-          "`Gem` partagées d'Épique à Limited). Le FBX contient toutes les pièces superposées ; la finition construit "
+          "**Même gabarit pour les 7** (designs 04 à 11 : même silhouette, mêmes pieds, mêmes ferrures) : caisse 4,4 × "
+          "3,0 studs, **voûte haute et creuse** (l'intérieur se voit à l'ouverture), 3,9 studs de haut fermé, 4 à 5,4 "
+          "avec les ornements. **7 pièces partagées** : `Body`, `Lid`, `Trim` (bandes, cornières, pieds, plaques d'angle, "
+          "serrure, charnières, poignées en anneau, rivets), `LidTrim` (2 sangles rivetées, cerclages des bouts, bord, "
+          "moraillon en écusson), `Glow` (lit + trou de serrure, éteints au repos), `Seam` (**liseré de rareté** entre "
+          "caisse et couvercle, allumé même fermé comme sur les designs), `Stud` (4 clous de gemme des plaques d'angle). "
+          "Ornements partagés entre paliers : `Engrave` (montagnes et sapins gravés, **pièce plate**), `HaspGem` (gemme du "
+          "moraillon, Commun et Rare), `Gem` + `GemSet` (gemme avant et sa monture, Épique et plus), `Scroll` (volutes "
+          "plates, Légendaire et Divin). Le FBX contient toutes les pièces superposées ; la finition construit "
           f"`MET_Assets.{FOLDER}.Chests.<Rareté>` en **clonant** les pièces utiles (mêmes MeshId) et en posant matière et "
-          "couleur par rareté. Crescendo à trois indices : **matière** (bois → fer riveté → laque bleue et cristaux → or → "
-          "laque rouge et braise → nacre et or blanc → obsidienne), **silhouette** (voûte nue → poignées → cimier de "
-          "cristaux → couronne → cornes et flammes → ailes, étoile et halo → éclats) et **lumière** (aucune → gemmes Neon → "
-          "veines → aura arc-en-ciel → liseré irisé).", "",
-          "| Coffre | Triangles / 2 000 | MeshParts | Size Studio X × Y × Z | Pièces en plus du gabarit | Corps ; ferrures ; ornements |",
+          "couleur par rareté. Crescendo : **matière** (bois → fer → marbre violet et glace → or → pierre de lave "
+          "(`CrackedLava`) → nacre et or blanc → obsidienne étoilée), **silhouette** (voûte nue → rivets et bande → "
+          "couronne de cristaux et glaçons → couronne à 5 flèches → cornes et flammes → ailes et étoile → éclats), "
+          "**lumière** (liseré seul → gemmes → fissures de lave → aura arc-en-ciel → liserés irisés).", "",
+          "| Coffre | Triangles / 2 500 | MeshParts | Size Studio X × Y × Z | Pièces en plus du gabarit | Corps ; ferrures ; ornements |",
           "|---|---|---|---|---|---|"]
     for rar in RARITY_ORDER:
         c = chests[rar]
@@ -2165,13 +2208,15 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
           "- `PrimaryPart` = `Base` (caisse) ; pivot au sol, au centre, face avant (serrure) vers −Z.",
           "- `Hinge` : Attachment sous `Base`, sur l'axe des charnières (arrière, haut de la caisse) ; `CFrame.Angles(angle, "
           "0, 0)` avec angle **positif** = ouverture.",
-          "- `Lid` : Model (`LidShell`, `LidTrim` et ornements du couvercle), `PrimaryPart` = `LidShell`, pivot **sur la "
+          "- `Lid` : Model (`LidShell`, `LidTrim`, `HaspGem` et ornements du couvercle), `PrimaryPart` = `LidShell`, pivot **sur la "
           "charnière**.",
-          f"- `Glow` : Neon éteint #{GLOW_REST} au repos (lit et fente lumineuse) ; PointLight `LidLight` (Brightness 0 ; "
+          "- `Seam` (V2) : Neon couleur de la rareté, **allumé même fermé** (designs du créateur), `MET_RarityColor` = true. "
+          "Si le Lead veut garder la surprise, il le met à #16171D jusqu'à `LightOn`.",
+          f"- `Glow` : Neon éteint #{GLOW_REST} au repos (lit intérieur et trou de serrure) ; PointLight `LidLight` (Brightness 0 ; "
           "valeur d'ouverture dans `MET_OpenBrightness` : 1 en Commun → 4 en Divin et Limited, Range 8 → 16). La couleur "
           "n'apparaît **qu'une fois le couvercle ouvert** (Art Bible §47.1 ; événement `LightOn` des mouvements).",
-          "- Teinte animée (attribut `MET_ColorCycle`) : Divin `DivLidAura` et `Gem` = `Rainbow` (7 clés de l'arc-en-ciel "
-          "doré, Art Bible §47.2, 4 s par tour) ; Limited `LimIris` et `Gem` = `Chameleon` (violet #4B2A7A, sarcelle "
+          "- Teinte animée (attribut `MET_ColorCycle`) : Divin `DivLidAura`, `Gem` et `Seam` = `Rainbow` (7 clés de "
+          "l'arc-en-ciel doré, Art Bible §47.2, 4 s par tour) ; Limited `LimIris`, `Gem` et `Seam` = `Chameleon` (violet #4B2A7A, sarcelle "
           "#0F6B6B, vert #1F6B3A, cuivre #7A4A22, 6 à 12 s). Un seul script client pour toutes.",
           "- `Markers` : `LidHinge`, `GlowCenter`, `BeamOrigin`, `Burst` ; `Colliders` : 1 Part `Body`.", ""]
     L += ["## Mouvements des coffres (JSON rejoué par le code)", "",
@@ -2228,11 +2273,12 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
         L.append(f"   - `FinishImport {{ name = \"{m['name']}\", folder = \"{FOLDER}\", x = {num(x, 2)}, y = {num(y, 2)}, "
                  f"z = {num(z, 2)}, parts = {m['parts']} }}`")
     L += ["4. Sélectionner les 3 Models, coller `tools/blender/finish_arene_coffres_studio.luau` ; sortie attendue : "
-          f"`[MET] {ARENA} : {by[ARENA]['parts']} MeshParts, {len(by[ARENA]['markers'])} repères, 10 lumières, 2 Parts de "
+          f"`[MET] {ARENA} : {by[ARENA]['parts']} MeshParts, {len(by[ARENA]['markers'])} repères, 10 lumières, 3 Parts de "
           f"collision, look Ice ; copie {ARENA}_Obsidian (look Obsidian)`, une ligne pour le socle, une ligne pour le kit "
           "(7 coffres construits), puis `3 modèle(s) finis`.",
           "5. Clés hors palette (`CaveIce`, `FloorIce`, `DeepIce`, `ClearIce`, `PedStone`, `PedIce`, `Rarity`, `CrystalGlow`, "
-          "`Gem`, `Crystal`, `Gold`, `Ember`, `Aurora`, `Obsidian`, `Iris`) : ApplyPalette peut afficher « clé inconnue », "
+          "`Gem`, `Crystal`, `Gold`, `Ember`, `Aurora`, `Obsidian`, `Iris`, `DaisIce`, `Filet`, `Rune`, `Vein`, `Shaft`, "
+          "`GoldGlow`) : ApplyPalette peut afficher « clé inconnue », "
           "sans conséquence (la finition pose matières et couleurs).",
           "6. Contrôle sur une copie posée hors carte (supprimée après) : grotte vue de `CameraStart` (FOV 50), un coffre de "
           "chaque rareté sur `ChestSpot`, couvercle à 105° autour de `Hinge` (vers l'arrière) ; captures en qualité **haute "
@@ -2243,13 +2289,21 @@ def write_fiche(path, models, chests, renders, blend_rel, anim):
           "- Les planches sont des rendus Blender (Eevee) avec des lumières **équivalentes** aux propositions, pas des "
           "captures Roblox ; les objets sur les petits socles sont des octaèdres factices.",
           "- Coque à facettes (40 × 11), arches en blocs de glace à facettes (pas de sculpture) ; aucune texture (matières "
-          "Roblox seulement), sauf le bois du coffre Commun.",
-          "- **Écart à signaler** : DEC-133 décrit le coffre Épique « bleu brillant » (fait ainsi) alors que la couleur de "
-          "la rareté Épique est violette (`Config/Rarities`, #9650C8) : lueur, halo et socle prennent le violet, le coffre "
-          "reste bleu. À trancher par le créateur si besoin.",
+          "Roblox seulement), sauf le bois du coffre Commun. Les détails peints des designs (gravures, runes, fissures, "
+          "marbrures) sont des **pièces plates** (2 triangles par trait) ou des matières Roblox (`Marble` de l'Épique, "
+          "`CrackedLava` du Mythique, **à vérifier en Studio** : si `CrackedLava` est refusée sur une MeshPart, la "
+          "finition retombe sur SmoothPlastic). Le ciel étoilé du Limited et les diamants sertis ne sont pas reproduits "
+          "(il faudrait une texture : proposition pour un lot suivant).",
+          "- Pièces plates (`Runes`, `HaloRunes`, `Veins`, `Shafts`, `Engrave`, `MythVein`, `MythLidVein`, `Scroll`) : "
+          "**une seule face**, visible du côté de la caméra ou de l'extérieur du coffre ; invisibles de dos (normal).",
+          "- Épique : violet (#6A44C0 marbre, liseré #9650C8) d'après la demande du créateur (V2) ; le texte de DEC-133 "
+          "(« bleu brillant ») est donc dépassé.",
+          "- Les designs montrent 9 socles visibles (le 10e est caché derrière le socle central) : les 10 repères `Slot_*` "
+          "sont gardés ; `Slot_06` (derrière) peut rester vide.",
           "- Art Bible §47.2 dit que Limited « ne sort jamais d'un coffre » ; DEC-133 prévoit un « coffre Limited » : le "
           "modèle existe, son usage reste à décider (Design).",
-          "- Aucun son ; les mouvements sont des données que le Lead rejoue (rien n'est lu par le jeu aujourd'hui)."]
+          "- Aucun son fourni (seulement des repères `Sound_*`) ; les mouvements sont des données que le Lead rejoue "
+          "(rien n'est lu par le jeu aujourd'hui)."]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")

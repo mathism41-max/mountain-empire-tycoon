@@ -5,9 +5,9 @@
 -- Usage (Studio Director, MET_Sandbox, mode Édition, APRÈS le « oui » du créateur pour ce lot) :
 --   0. créer ReplicatedStorage.MET_Assets.ChestArena s'il n'existe pas ;
 --   1. un envoi Open Cloud par FBX (3 envois), insert_asset dans Workspace.MET_ImportStaging, puis FinishImport :
---      FinishImport { name = "MET_ChestArena_Cave_A", folder = "ChestArena", x = 71, y = 23.03, z = 71, parts = 14 }
---      FinishImport { name = "MET_ChestArena_Plinth_A", folder = "ChestArena", x = 2.84, y = 1.25, z = 2.46, parts = 3 }
---      FinishImport { name = "MET_ChestArena_ChestKit_A", folder = "ChestArena", x = 7.29, y = 5.29, z = 4.13, parts = 21 }
+--      FinishImport { name = "MET_ChestArena_Cave_A", folder = "ChestArena", x = 71, y = 23.03, z = 71, parts = 20 }
+--      FinishImport { name = "MET_ChestArena_Plinth_A", folder = "ChestArena", x = 3, y = 1.9, z = 2.6, parts = 3 }
+--      FinishImport { name = "MET_ChestArena_ChestKit_A", folder = "ChestArena", x = 7.29, y = 5.42, z = 4.13, parts = 28 }
 --   2. sélectionner les 3 Models rangés dans ReplicatedStorage.MET_Assets.ChestArena et coller ce fichier dans la
 --      barre de commande.
 -- Arène : MeshParts ancrées sans collision, look « glace » (matières, couleurs, transparences), attributs
@@ -38,22 +38,36 @@ local ARENA_LOOKS: { [string]: { [string]: Look } } = {
 		FloorIce = { color = "A9D2EE", material = "Ice", transparency = 0, reflectance = 0.05 },
 		DeepIce = { color = "6FB2E0", material = "Ice", transparency = 0, reflectance = 0 },
 		ClearIce = { color = "CFF1FF", material = "Glass", transparency = 0.3, reflectance = 0 },
-		PedStone = { color = "2C3A55", material = "Slate", transparency = 0, reflectance = 0 },
+		PedStone = { color = "9AA8B6", material = "Slate", transparency = 0, reflectance = 0 },
 		PedIce = { color = "D6F4FF", material = "Glass", transparency = 0.35, reflectance = 0 },
 		Rarity = { color = "7FE6FF", material = "Neon", transparency = 0, reflectance = 0 },
 		CrystalGlow = { color = "7FE9FF", material = "Neon", transparency = 0, reflectance = 0 },
 		Snow = { color = "EAF2FB", material = "Snow", transparency = 0, reflectance = 0 },
+		DaisIce = { color = "8CC4E8", material = "Glacier", transparency = 0, reflectance = 0 },
+		Gold = { color = "E8B84A", material = "Foil", transparency = 0, reflectance = 0.1 },
+		Filet = { color = "E8B84A", material = "Foil", transparency = 0, reflectance = 0.1 },
+		Rune = { color = "8FE8FF", material = "Neon", transparency = 0, reflectance = 0 },
+		Vein = { color = "E6F7FF", material = "Glass", transparency = 0.6, reflectance = 0 },
+		Shaft = { color = "FFF1C9", material = "Neon", transparency = 0.86, reflectance = 0 },
+		GoldGlow = { color = "FFD36A", material = "Neon", transparency = 0, reflectance = 0 },
 	},
 	Obsidian = {
 		CaveIce = { color = "1A1622", material = "Glass", transparency = 0, reflectance = 0.1 },
 		FloorIce = { color = "0E0C13", material = "Glass", transparency = 0, reflectance = 0.25 },
 		DeepIce = { color = "241B36", material = "Glass", transparency = 0, reflectance = 0.2 },
 		ClearIce = { color = "3B2A5E", material = "Glass", transparency = 0.25, reflectance = 0 },
-		PedStone = { color = "110F15", material = "Basalt", transparency = 0, reflectance = 0 },
+		PedStone = { color = "16131C", material = "Basalt", transparency = 0, reflectance = 0 },
 		PedIce = { color = "2A1E46", material = "Glass", transparency = 0.3, reflectance = 0 },
 		Rarity = { color = "9B5CFF", material = "Neon", transparency = 0, reflectance = 0 },
 		CrystalGlow = { color = "A46BFF", material = "Neon", transparency = 0, reflectance = 0 },
 		Snow = { color = "2E2838", material = "Slate", transparency = 0, reflectance = 0 },
+		DaisIce = { color = "17131F", material = "Glass", transparency = 0, reflectance = 0.25 },
+		Gold = { color = "C9A04A", material = "Foil", transparency = 0, reflectance = 0.1 },
+		Filet = { color = "9B5CFF", material = "Neon", transparency = 0, reflectance = 0 },
+		Rune = { color = "B07CFF", material = "Neon", transparency = 0, reflectance = 0 },
+		Vein = { color = "9B5CFF", material = "Neon", transparency = 0, reflectance = 0 },
+		Shaft = { color = "B48CFF", material = "Neon", transparency = 0.86, reflectance = 0 },
+		GoldGlow = { color = "B07CFF", material = "Neon", transparency = 0, reflectance = 0 },
 	},
 }
 
@@ -61,60 +75,83 @@ local CHEST_LOOKS: { [string]: { [string]: Look } } = {
 	Common = {
 		Body = { color = "8A5A34", material = "Wood", transparency = 0, reflectance = 0 },
 		Lid = { color = "8A5A34", material = "Wood", transparency = 0, reflectance = 0 },
-		Trim = { color = "2A2D33", material = "Metal", transparency = 0, reflectance = 0 },
-		LidTrim = { color = "2A2D33", material = "Metal", transparency = 0, reflectance = 0 },
+		Trim = { color = "3A3D44", material = "Metal", transparency = 0, reflectance = 0 },
+		LidTrim = { color = "3A3D44", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "2A2D33", material = "Metal", transparency = 0, reflectance = 0 },
+		Engrave = { color = "5A3A20", material = "Wood", transparency = 0, reflectance = 0 },
+		HaspGem = { color = "3CCB6A", material = "Neon", transparency = 0, reflectance = 0 },
 	},
 	Rare = {
-		Body = { color = "6B7179", material = "Metal", transparency = 0, reflectance = 0 },
-		Lid = { color = "6B7179", material = "Metal", transparency = 0, reflectance = 0 },
-		Trim = { color = "2A2D33", material = "Metal", transparency = 0, reflectance = 0 },
-		LidTrim = { color = "2A2D33", material = "Metal", transparency = 0, reflectance = 0 },
-		RareBase = { color = "3A3E45", material = "Metal", transparency = 0, reflectance = 0 },
-		RareLid = { color = "3A3E45", material = "Metal", transparency = 0, reflectance = 0 },
+		Body = { color = "5E646D", material = "Metal", transparency = 0, reflectance = 0 },
+		Lid = { color = "5E646D", material = "Metal", transparency = 0, reflectance = 0 },
+		Trim = { color = "2E3238", material = "Metal", transparency = 0, reflectance = 0 },
+		LidTrim = { color = "2E3238", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "4AA8FF", material = "Neon", transparency = 0, reflectance = 0 },
+		Engrave = { color = "A3ACB8", material = "Metal", transparency = 0, reflectance = 0 },
+		HaspGem = { color = "4AA8FF", material = "Neon", transparency = 0, reflectance = 0 },
+		RareBase = { color = "2E3238", material = "Metal", transparency = 0, reflectance = 0 },
+		RareLid = { color = "2E3238", material = "Metal", transparency = 0, reflectance = 0 },
 	},
 	Epic = {
-		Body = { color = "1E55D6", material = "SmoothPlastic", transparency = 0, reflectance = 0.2 },
-		Lid = { color = "1E55D6", material = "SmoothPlastic", transparency = 0, reflectance = 0.2 },
-		Trim = { color = "D5DBE3", material = "Metal", transparency = 0, reflectance = 0 },
-		LidTrim = { color = "D5DBE3", material = "Metal", transparency = 0, reflectance = 0 },
-		Gem = { color = "46B4FF", material = "Neon", transparency = 0, reflectance = 0 },
+		Body = { color = "6A44C0", material = "Marble", transparency = 0, reflectance = 0.1 },
+		Lid = { color = "6A44C0", material = "Marble", transparency = 0, reflectance = 0.1 },
+		Trim = { color = "CDEEFF", material = "Ice", transparency = 0, reflectance = 0 },
+		LidTrim = { color = "CDEEFF", material = "Ice", transparency = 0, reflectance = 0 },
+		Stud = { color = "B07CFF", material = "Neon", transparency = 0, reflectance = 0 },
+		Engrave = { color = "E6F6FF", material = "Ice", transparency = 0, reflectance = 0 },
+		Gem = { color = "B36BFF", material = "Neon", transparency = 0, reflectance = 0 },
+		GemSet = { color = "CDEEFF", material = "Ice", transparency = 0, reflectance = 0 },
+		EpicBase = { color = "9EE3FF", material = "Glass", transparency = 0.1, reflectance = 0.2 },
 		EpicLid = { color = "9EE3FF", material = "Glass", transparency = 0.1, reflectance = 0.2 },
 	},
 	Legendary = {
-		Body = { color = "C9952C", material = "Metal", transparency = 0, reflectance = 0 },
-		Lid = { color = "C9952C", material = "Metal", transparency = 0, reflectance = 0 },
-		Trim = { color = "7A541A", material = "Metal", transparency = 0, reflectance = 0 },
-		LidTrim = { color = "7A541A", material = "Metal", transparency = 0, reflectance = 0 },
-		Gem = { color = "FFF1C2", material = "Neon", transparency = 0, reflectance = 0 },
-		LegBase = { color = "F2C14E", material = "Foil", transparency = 0, reflectance = 0 },
+		Body = { color = "D4A238", material = "Metal", transparency = 0, reflectance = 0 },
+		Lid = { color = "D4A238", material = "Metal", transparency = 0, reflectance = 0 },
+		Trim = { color = "A8761E", material = "Metal", transparency = 0, reflectance = 0 },
+		LidTrim = { color = "A8761E", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "FFB020", material = "Neon", transparency = 0, reflectance = 0 },
+		Engrave = { color = "F2C14E", material = "Foil", transparency = 0, reflectance = 0 },
+		Gem = { color = "FFB020", material = "Neon", transparency = 0, reflectance = 0 },
+		GemSet = { color = "F2C14E", material = "Foil", transparency = 0, reflectance = 0 },
+		Scroll = { color = "F2C14E", material = "Foil", transparency = 0, reflectance = 0 },
 		LegLid = { color = "F2C14E", material = "Foil", transparency = 0, reflectance = 0 },
 	},
 	Mythic = {
-		Body = { color = "7A1020", material = "SmoothPlastic", transparency = 0, reflectance = 0.1 },
-		Lid = { color = "7A1020", material = "SmoothPlastic", transparency = 0, reflectance = 0.1 },
-		Trim = { color = "2B1B14", material = "Metal", transparency = 0, reflectance = 0 },
-		LidTrim = { color = "2B1B14", material = "Metal", transparency = 0, reflectance = 0 },
+		Body = { color = "8A2418", material = "CrackedLava", transparency = 0, reflectance = 0 },
+		Lid = { color = "8A2418", material = "CrackedLava", transparency = 0, reflectance = 0 },
+		Trim = { color = "3A3533", material = "Metal", transparency = 0, reflectance = 0 },
+		LidTrim = { color = "3A3533", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "FF2D2D", material = "Neon", transparency = 0, reflectance = 0 },
 		Gem = { color = "FF2D2D", material = "Neon", transparency = 0, reflectance = 0 },
-		MythBase = { color = "B8862B", material = "Metal", transparency = 0, reflectance = 0 },
-		MythVein = { color = "FF3A22", material = "Neon", transparency = 0, reflectance = 0 },
+		GemSet = { color = "3A3533", material = "Metal", transparency = 0, reflectance = 0 },
+		MythBase = { color = "D9A441", material = "Metal", transparency = 0, reflectance = 0 },
+		MythVein = { color = "FF6A1A", material = "Neon", transparency = 0, reflectance = 0 },
 		MythLid = { color = "FF5A2A", material = "Neon", transparency = 0, reflectance = 0 },
+		MythLidVein = { color = "FF6A1A", material = "Neon", transparency = 0, reflectance = 0 },
 	},
 	Divine = {
-		Body = { color = "F5F1E8", material = "SmoothPlastic", transparency = 0, reflectance = 0.1 },
-		Lid = { color = "F5F1E8", material = "SmoothPlastic", transparency = 0, reflectance = 0.1 },
+		Body = { color = "F5F1E8", material = "SmoothPlastic", transparency = 0, reflectance = 0.15 },
+		Lid = { color = "F5F1E8", material = "SmoothPlastic", transparency = 0, reflectance = 0.15 },
 		Trim = { color = "EFD488", material = "Metal", transparency = 0, reflectance = 0 },
 		LidTrim = { color = "EFD488", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "F6DE95", material = "Foil", transparency = 0, reflectance = 0 },
+		Engrave = { color = "EFD488", material = "Foil", transparency = 0, reflectance = 0 },
 		Gem = { color = "CDB8EE", material = "Neon", transparency = 0, reflectance = 0 },
+		GemSet = { color = "F6DE95", material = "Foil", transparency = 0, reflectance = 0 },
+		Scroll = { color = "EFD488", material = "Foil", transparency = 0, reflectance = 0 },
 		DivBase = { color = "F6DE95", material = "Foil", transparency = 0, reflectance = 0 },
 		DivLid = { color = "F7E7B4", material = "Foil", transparency = 0, reflectance = 0 },
 		DivLidAura = { color = "F0C85A", material = "Neon", transparency = 0, reflectance = 0 },
 	},
 	Limited = {
-		Body = { color = "131118", material = "Glass", transparency = 0, reflectance = 0.3 },
-		Lid = { color = "131118", material = "Glass", transparency = 0, reflectance = 0.3 },
+		Body = { color = "15121E", material = "Glass", transparency = 0, reflectance = 0.3 },
+		Lid = { color = "15121E", material = "Glass", transparency = 0, reflectance = 0.3 },
 		Trim = { color = "1B1A20", material = "Metal", transparency = 0, reflectance = 0 },
 		LidTrim = { color = "1B1A20", material = "Metal", transparency = 0, reflectance = 0 },
+		Stud = { color = "DFF3FF", material = "Neon", transparency = 0, reflectance = 0 },
+		Engrave = { color = "B4C3F0", material = "SmoothPlastic", transparency = 0, reflectance = 0 },
 		Gem = { color = "0F6B6B", material = "Neon", transparency = 0, reflectance = 0 },
+		GemSet = { color = "D9A93A", material = "Foil", transparency = 0, reflectance = 0 },
 		LimBase = { color = "1C1726", material = "Glass", transparency = 0, reflectance = 0.35 },
 		LimLid = { color = "1C1726", material = "Glass", transparency = 0, reflectance = 0.35 },
 		LimIris = { color = "4B2A7A", material = "Neon", transparency = 0, reflectance = 0 },
@@ -122,25 +159,27 @@ local CHEST_LOOKS: { [string]: { [string]: Look } } = {
 }
 
 local CHEST_ORDER = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" }
-local SHARED = { "Body", "Lid", "Trim", "LidTrim", "Glow" }
+local SHARED = { "Body", "Lid", "Trim", "LidTrim", "Glow", "Seam", "Stud" }
 local TIER_PARTS: { [string]: { string } } = {
-	Common = {  },
-	Rare = { "RareBase", "RareLid" },
-	Epic = { "Gem", "EpicLid" },
-	Legendary = { "Gem", "LegBase", "LegLid" },
-	Mythic = { "Gem", "MythBase", "MythVein", "MythLid" },
-	Divine = { "Gem", "DivBase", "DivLid", "DivLidAura" },
-	Limited = { "Gem", "LimBase", "LimLid", "LimIris" },
+	Common = { "Engrave", "HaspGem" },
+	Rare = { "Engrave", "HaspGem", "RareBase", "RareLid" },
+	Epic = { "Engrave", "Gem", "GemSet", "EpicBase", "EpicLid" },
+	Legendary = { "Engrave", "Gem", "GemSet", "Scroll", "LegLid" },
+	Mythic = { "Gem", "GemSet", "MythBase", "MythVein", "MythLid", "MythLidVein" },
+	Divine = { "Engrave", "Gem", "GemSet", "Scroll", "DivBase", "DivLid", "DivLidAura" },
+	Limited = { "Engrave", "Gem", "GemSet", "LimBase", "LimLid", "LimIris" },
 }
 local LID_GROUPS: { [string]: boolean } = {
 	DivLid = true,
 	DivLidAura = true,
 	EpicLid = true,
+	HaspGem = true,
 	LegLid = true,
 	Lid = true,
 	LidTrim = true,
 	LimLid = true,
 	MythLid = true,
+	MythLidVein = true,
 	RareLid = true,
 }
 local RARITY_COLOR: { [string]: string } = {
@@ -163,8 +202,8 @@ local LIDLIGHT: { [string]: { number } } = {
 }
 -- pièces dont la teinte est animée par le code (Art Bible §47.3, §55.3)
 local COLOR_CYCLE: { [string]: { [string]: string } } = {
-	Divine = { DivLidAura = "Rainbow", Gem = "Rainbow" },
-	Limited = { LimIris = "Chameleon", Gem = "Chameleon" },
+	Divine = { DivLidAura = "Rainbow", Gem = "Rainbow", Seam = "Rainbow" },
+	Limited = { LimIris = "Chameleon", Gem = "Chameleon", Seam = "Chameleon" },
 }
 
 type LightSpec = { marker: string, class: string, ice: string, obsidian: string, brightness: number, range: number,
@@ -191,58 +230,78 @@ local ARENA = {
 		ChestSpot = CFrame.lookAt(Vector3.new(0, 1.7, 0), Vector3.new(0, 1.7, -1)),
 		PedestalLight = CFrame.new(0, 1, 0),
 		BurstOrigin = CFrame.lookAt(Vector3.new(0, 4.7, 0), Vector3.new(0, 5.7, 0)),
-		RingCenter = CFrame.new(0, 1.4, 0),
-		Slot_01 = CFrame.lookAt(Vector3.new(0, 1.4, -10), Vector3.new(0, 1.4, -11)),
-		Slot_02 = CFrame.lookAt(Vector3.new(-5.8779, 1.4, -8.0902), Vector3.new(-5.8779, 1.4, -9.0902)),
-		Slot_03 = CFrame.lookAt(Vector3.new(-9.5106, 1.4, -3.0902), Vector3.new(-9.5106, 1.4, -4.0902)),
-		Slot_04 = CFrame.lookAt(Vector3.new(-9.5106, 1.4, 3.0902), Vector3.new(-9.5106, 1.4, 2.0902)),
-		Slot_05 = CFrame.lookAt(Vector3.new(-5.8779, 1.4, 8.0902), Vector3.new(-5.8779, 1.4, 7.0902)),
-		Slot_06 = CFrame.lookAt(Vector3.new(0, 1.4, 10), Vector3.new(0, 1.4, 9)),
-		Slot_07 = CFrame.lookAt(Vector3.new(5.8779, 1.4, 8.0902), Vector3.new(5.8779, 1.4, 7.0902)),
-		Slot_08 = CFrame.lookAt(Vector3.new(9.5106, 1.4, 3.0902), Vector3.new(9.5106, 1.4, 2.0902)),
-		Slot_09 = CFrame.lookAt(Vector3.new(9.5106, 1.4, -3.0902), Vector3.new(9.5106, 1.4, -4.0902)),
-		Slot_10 = CFrame.lookAt(Vector3.new(5.8779, 1.4, -8.0902), Vector3.new(5.8779, 1.4, -9.0902)),
-		WinSlot = CFrame.lookAt(Vector3.new(0, 1.4, -10), Vector3.new(0, 1.4, -11)),
-		HaloCenter = CFrame.lookAt(Vector3.new(0, 10.5, 15), Vector3.new(0, 10.5, 14)),
-		HaloLight = CFrame.new(0, 10.5, 13.5),
+		RingCenter = CFrame.new(0, 0, 0),
+		Slot_01 = CFrame.lookAt(Vector3.new(0, 0, -10), Vector3.new(0, 0, -11)),
+		Slot_02 = CFrame.lookAt(Vector3.new(-5.8779, 0, -8.0902), Vector3.new(-5.8779, 0, -9.0902)),
+		Slot_03 = CFrame.lookAt(Vector3.new(-9.5106, 0, -3.0902), Vector3.new(-9.5106, 0, -4.0902)),
+		Slot_04 = CFrame.lookAt(Vector3.new(-9.5106, 0, 3.0902), Vector3.new(-9.5106, 0, 2.0902)),
+		Slot_05 = CFrame.lookAt(Vector3.new(-5.8779, 0, 8.0902), Vector3.new(-5.8779, 0, 7.0902)),
+		Slot_06 = CFrame.lookAt(Vector3.new(0, 0, 10), Vector3.new(0, 0, 9)),
+		Slot_07 = CFrame.lookAt(Vector3.new(5.8779, 0, 8.0902), Vector3.new(5.8779, 0, 7.0902)),
+		Slot_08 = CFrame.lookAt(Vector3.new(9.5106, 0, 3.0902), Vector3.new(9.5106, 0, 2.0902)),
+		Slot_09 = CFrame.lookAt(Vector3.new(9.5106, 0, -3.0902), Vector3.new(9.5106, 0, -4.0902)),
+		Slot_10 = CFrame.lookAt(Vector3.new(5.8779, 0, -8.0902), Vector3.new(5.8779, 0, -9.0902)),
+		WinSlot = CFrame.lookAt(Vector3.new(0, 0, -10), Vector3.new(0, 0, -11)),
+		HaloCenter = CFrame.lookAt(Vector3.new(0, 9.9, 15), Vector3.new(0, 9.9, 14)),
+		HaloLight = CFrame.new(0, 9.9, 13.5),
+		Sparkle_Halo = CFrame.lookAt(Vector3.new(0, 9.9, 15), Vector3.new(0, 9.9, 14)),
 		CrystalLight_1 = CFrame.new(-13.95, 5.5, 12.09),
+		Sound_Crystal_1 = CFrame.new(-15, 2, 13),
 		CrystalLight_2 = CFrame.new(13.95, 5.5, 12.09),
+		Sound_Crystal_2 = CFrame.new(15, 2, 13),
 		CrystalLight_3 = CFrame.new(-18.6, 5.5, -3.72),
+		Sound_Crystal_3 = CFrame.new(-20, 2, -4),
 		CrystalLight_4 = CFrame.new(18.6, 5.5, -3.72),
+		Sound_Crystal_4 = CFrame.new(20, 2, -4),
+		ShaftTop = CFrame.lookAt(Vector3.new(0, 19.5, 3.8), Vector3.new(0, 18.5, 3.8)),
 		KeyLight = CFrame.lookAt(Vector3.new(0, 17, -14), Vector3.new(0, 3.7, 0)),
 		RimLight_L = CFrame.lookAt(Vector3.new(-12, 12, 12), Vector3.new(0, 3.7, 0)),
 		RimLight_R = CFrame.lookAt(Vector3.new(12, 12, 12), Vector3.new(0, 3.7, 0)),
-		FillLight = CFrame.new(0, 2.5, -12),
+		FillLight = CFrame.new(0, 6, -17),
 		CameraStart = CFrame.lookAt(Vector3.new(0, 11.5, -22.5), Vector3.new(0, 3.6, 0)),
-		CameraZoom = CFrame.lookAt(Vector3.new(0, 5.4, -15.2), Vector3.new(0, 3.65, -10)),
+		CameraZoom = CFrame.lookAt(Vector3.new(0, 5.6, -16.8), Vector3.new(0, 2.8, -10)),
 		CameraChest = CFrame.lookAt(Vector3.new(0, 7, -11), Vector3.new(0, 3.9, 0)),
 		DustEmitter_1 = CFrame.new(0, 14, 4),
 		DustEmitter_2 = CFrame.new(0, 9, -6),
+		Snow_1 = CFrame.lookAt(Vector3.new(-8, 18, 6), Vector3.new(-8, 17, 6)),
+		Snow_2 = CFrame.lookAt(Vector3.new(8, 18, 6), Vector3.new(8, 17, 6)),
+		Snow_3 = CFrame.lookAt(Vector3.new(0, 17, -4), Vector3.new(0, 16, -4)),
+		Mist_1 = CFrame.new(-12, 0.3, 4),
+		Mist_2 = CFrame.new(12, 0.3, 4),
+		Mist_3 = CFrame.new(0, 0.3, 14),
+		Sound_Ambience = CFrame.new(0, 6, 0),
+		Sound_Drip_1 = CFrame.new(-9, 15, 9),
+		Sound_Drip_2 = CFrame.new(10, 15.5, 5),
+		Sound_Wind = CFrame.new(0, 8, 26),
 	},
 	colliders = {
 		{ name = "Floor", cf = CFrame.new(0, -0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(60.000, 1.000, 60.000) },
-		{ name = "Pedestal", cf = CFrame.new(0, 0.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(10.000, 1.700, 8.800) },
+		{ name = "Pedestal", cf = CFrame.new(0, 0.85, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(11.000, 1.700, 9.600) },
+		{ name = "Stairs", cf = CFrame.new(0, 0.255, -6.0926, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.000, 0.510, 1.900) },
 	},
-	attrs = { RingRadius = 10, SlotCount = 10, PlinthHeight = 1.25, CameraStartFov = 50, CameraZoomFov = 40, CameraChestFov = 45 },
+	attrs = { RingRadius = 10, SlotCount = 10, PlinthHeight = 1.9, CameraStartFov = 50, CameraZoomFov = 34, CameraChestFov = 45 },
 }
 local PLINTH = {
 	markers = {
-		ItemSpot = CFrame.lookAt(Vector3.new(0, 1.25, 0), Vector3.new(0, 1.25, -1)),
-		GlowCenter = CFrame.new(0, 0.98, 0),
+		ItemSpot = CFrame.lookAt(Vector3.new(0, 2.45, 0), Vector3.new(0, 2.45, -1)),
+		GlowCenter = CFrame.new(0, 1.47, 0),
 	},
 }
 local KIT = {
-	hinge = CFrame.new(0, 2.57, 1.58),
+	hinge = CFrame.new(0, 2.62, 1.58),
 	markers = {
-		LidHinge = CFrame.new(0, 2.57, 1.58),
+		LidHinge = CFrame.new(0, 2.62, 1.58),
 		GlowCenter = CFrame.new(0, 2.28, 0),
 		BeamOrigin = CFrame.lookAt(Vector3.new(0, 2.85, 0), Vector3.new(0, 3.85, 0)),
-		Burst = CFrame.lookAt(Vector3.new(0, 4.7496, 0), Vector3.new(0, 5.7496, 0)),
+		Burst = CFrame.lookAt(Vector3.new(0, 5.084, 0), Vector3.new(0, 6.084, 0)),
 	},
 	colliders = {
-		{ name = "Body", cf = CFrame.new(0, 1.7748, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.600, 3.550, 3.200) },
+		{ name = "Body", cf = CFrame.new(0, 1.942, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(4.600, 3.884, 3.200) },
 	},
 }
+
+-- groupes de l'arène à plusieurs matières : la pièce s'appelle <Groupe><Clé> (ex. HaloGold, HaloRarity)
+local MULTI_KEY: { [string]: boolean } = { Halo = true, Pedestal = true }
 
 local function materialOf(name: string): Enum.Material
 	local ok, value = pcall(function()
@@ -253,7 +312,12 @@ end
 
 local function applyLook(part: BasePart, lk: Look)
 	part.Color = Color3.fromHex(lk.color)
-	part.Material = materialOf(lk.material)
+	local okMat = pcall(function()
+		part.Material = materialOf(lk.material)
+	end)
+	if not okMat then
+		part.Material = Enum.Material.SmoothPlastic -- ex. CrackedLava refusée : repli sûr
+	end
 	part.Transparency = lk.transparency
 	part.Reflectance = lk.reflectance
 	if lk.material == "Neon" or lk.material == "Glass" or lk.transparency > 0 then
@@ -371,9 +435,10 @@ local function finishArena(model: Model): string
 				part:SetAttribute("MET_RarityColor", true) -- couleur posée par le code
 			end
 		end
-		-- noms pour le code : Shell, Floor, Pedestal<Clé>, PedGlow, Orbit, Halo, Frame, Spikes, Crystals, FloatA, FloatB, Drift
+		-- noms pour le code (voir la fiche) : Shell, Floor, PedestalDaisIce, PedestalPedIce, Filet, PedGlow, Runes, Frame,
+		-- HaloGold, HaloRarity, HaloRunes, Spikes, Crystals, FloatA, FloatB, Drift, Veins, Shafts
 		if group then
-			part.Name = if group == "Pedestal" then group .. (key or "") else group
+			part.Name = if MULTI_KEY[group] then group .. (key or "") else group
 		end
 	end
 	local host, nMarkers = addMarkers(model, pivot, ARENA.markers)
@@ -488,6 +553,13 @@ local function buildChest(kit: Model, rarity: string, dest: Folder): string
 			part.CastShadow = false
 			part.Name = "Glow"
 			glow = part
+		elseif group == "Seam" then
+			-- liseré entre caisse et couvercle : couleur de la rareté, allumé même fermé (designs du créateur)
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.fromHex(RARITY_COLOR[rarity])
+			part.CastShadow = false
+			part.Name = "Seam"
+			part:SetAttribute("MET_RarityColor", true)
 		elseif lk then
 			applyLook(part, lk)
 			part.Name = if group == "Body" then "Base" elseif group == "Lid" then "LidShell" else group

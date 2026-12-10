@@ -1158,16 +1158,17 @@ Retour d'un essai en partie neuve : la gare du téléski après « Relancer le t
 - Contrats du code repris : câble des gares à 8 studs et ±2,5 (poulie dont la gorge reçoit les câbles), socles 12 et 9, face clients du guichet à 1,25 devant le point `Counter`, Léa à +2,375, paroi +X pleine pour le calendrier du secret, planche du panneau au même endroit que la version 2.
 
 ## 66. Arène d'ouverture des coffres « grotte de glace » et 7 coffres de rareté (DEC-133, 2026-12-10)
-Scripts `tools/blender/model_chest_arena.py` (modèles, planches, finition, fiche) et `tools/blender/anim_chest_arena.py` (mouvements), fiche `docs/reports/import-arene-coffres-2026-12-10.md`, planches `assets/models/chest_arena/arena_ice_*.png`, `arena_obsidian.png`, `chests_rarity_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+Scripts `tools/blender/model_chest_arena.py` (modèles, planches, finition, fiche) et `tools/blender/anim_chest_arena.py` (mouvements), fiche `docs/reports/import-arene-coffres-2026-12-10.md`, planches `assets/models/chest_arena/arena_ice_*.png`, `arena_obsidian.png`, `chests_rarity_sheet.png`, `chests_closeup_sheet.png`, `compare_*.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
 
 | Objet | Triangles | MeshParts | Taille Studio X × Y × Z (studs) |
 |---|---|---|---|
-| `MET_ChestArena_Cave_A` (grotte fermée, socle hexagonal, halo, arches, cristaux, éclats flottants) | 6 774 | 14 | 71,00 × 23,03 × 71,00 |
-| `MET_ChestArena_Plinth_A` (petit socle flottant, cloné N fois) | 134 | 3 | 2,84 × 1,25 × 2,46 |
-| `MET_ChestArena_ChestKit_A` (gabarit commun + ornements des 7 raretés) | 4 708 | 21 | 7,29 × 5,29 × 4,13 |
+| `MET_ChestArena_Cave_A` (grotte fermée, socle à gradins, cadre d'or à runes, cercle de runes, arches, cristaux, fissures, rayons) | 9 091 | 20 | 71,00 × 23,03 × 71,00 |
+| `MET_ChestArena_Plinth_A` (socle de pierre gravée posé au sol, cloné N fois) | 224 | 3 | 3,00 × 1,90 × 2,60 |
+| `MET_ChestArena_ChestKit_A` (gabarit commun + ornements des 7 raretés) | 4 161 | 28 | 7,29 × 5,42 × 4,13 |
 
-- **Une arène, deux looks** : glace (Glacier, Ice, Glass translucide, cristaux Neon cyan) et obsidienne pour Limited (Glass noir brillant, violet et sarcelle) ; mêmes MeshParts, la finition recolore (attributs `MET_Obsidian_*`, copie `_Obsidian`).
-- **Couleur de la rareté** seulement sur les pièces Neon `Rarity` (socle, anneau, halo, petits socles), posée par le code après l'ouverture (§47.1).
-- **Coffres** : même gabarit (caisse 4,4 × 3,0, voûte), 5 pièces partagées + ornements par palier ; 1 052 (Commun) à 1 972 (Divin) triangles, 5 à 9 MeshParts. Commun bois (texture `rough_wood`), Rare fer riveté, Épique laque bleue et cimier de cristaux, Légendaire or et couronne, Mythique laque rouge, cornes, veines et flammes de braise, Divin nacre, or blanc, ailes, étoile et aura arc-en-ciel, Limited obsidienne, éclats et liseré irisé.
-- **Mouvements** (`assets/animations/coffres/*.json`, aperçus MP4) : `land`, `idle` (boucle), `open`, plus forts et plus longs avec la rareté ; rejoués par le code (CFrame), pas de squelette.
-- Écart signalé : coffre Épique bleu (DEC-133) contre couleur de rareté Épique violette (`Config/Rarities`).
+**V2 (2026-12-10, soir) d'après les 11 designs du créateur** (`assets/references/coffres-arene-2026-12-10/`) ; planches avant / après / design `compare_*.png`, gros plans `chests_closeup_sheet.png`.
+- **Une arène, deux looks** : glace (gradins de glace claire à filets d'or, runes cyan, fissures de givre) et obsidienne pour Limited (noir brillant, filets et **veines violettes lumineuses**, runes violettes) ; le cadre hexagonal reste en or dans les deux ; mêmes MeshParts, la finition recolore (attributs `MET_Obsidian_*`, copie `_Obsidian`).
+- **Couleur de la rareté** sur les pièces Neon `Rarity` (plaque du socle, incrustations, anneau du cadre, liseré des socles) et sur le **liseré `Seam`** des coffres.
+- **Détails peints = pièces plates** (2 triangles par trait) : runes, gravures de montagnes et de sapins, volutes, fissures de lave ; pas de géométrie lourde. Runes inventées pour le jeu (aucune écriture réelle, aucun logo).
+- **Coffres** : même gabarit (caisse 4,4 × 3,0, voûte haute et creuse), 7 pièces partagées + ornements partagés entre paliers ; 1 636 (Commun) à 2 332 (Divin) triangles (budget 2 500), 9 à 14 MeshParts. Commun bois et fer, gemme verte au moraillon ; Rare fer riveté, gemme bleue ; **Épique marbre violet**, ferrures de glace, couronne de cristaux et glaçons ; Légendaire or, couronne à 5 flèches, volutes ; Mythique pierre de lave (`CrackedLava`), fissures lumineuses, cornes, flammes ; Divin nacre et or, ailes, étoile ; Limited obsidienne, éclats, liserés irisés, gemme sertie d'or.
+- **Mouvements** (`assets/animations/coffres/*.json`, aperçus MP4 refaits en V2) : `land`, `idle` (boucle), `open`, plus forts et plus longs avec la rareté ; rejoués par le code (CFrame), pas de squelette.
