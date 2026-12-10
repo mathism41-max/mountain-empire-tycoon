@@ -48,6 +48,10 @@ Règles : le nom d'une icône s'affiche à côté d'elle **la première fois** q
 - **Série** : lanterne + « Série : 3 jours » ; « Prochain cadeau dans 23:59:59 ». Jour manqué : [A1] (proposition : la série repart au jour 1, les jours déjà pris restent cochés).
 - **Touches** : Croix = Récupérer (effet : la carte s'ouvre, les pièces volent vers le solde ou le boost vole vers sa pastille), Rond = Plus tard. Après « Récupérer » sur un boost : choix « Utiliser maintenant » (Croix) ou « Garder » (Rond, va dans le stock de la colonne droite).
 - **Pas de** « passer un jour », pas d'achat d'argent (D11, DEC-009).
+- **Jour 1 = Fête ×2 de 5 min lancée à l'ouverture** (2026-12-10 soir, `docs/design/CALENDRIER_CADEAUX.md` §11, option A ; règle pure `UI/DailyGiftRules`, test `tests/unit/DailyGiftUi.spec`) :
+  - le cadeau en grand dit « Fête · 5 min » et la petite ligne au-dessus « Jour 1 · la Fête démarre tout de suite » (le joueur ne la cherche pas dans sa réserve) ;
+  - **tout 1er cadeau** (`DailyStreak` = 0, jour 1 ; même condition que `DailyRules.MoneyFor`) : le montant de Steve écrit en chiffres devant, « 2 000 € + Fête 5 min » (`FirstEverDay1Cents` = 2000 unités = 2 000 € affichés depuis DEC-126 ; le « 20 € » du critère §11.5 date d'avant DEC-126) ; jamais affiché tant que `DailyStreak` n'est pas arrivé ;
+  - après « Récupérer » (`gift.partyNow`) : effet et message « Fête ! Les skieurs dépensent ×2 » comme « Utiliser » (et non l'effet « boost rangé dans la réserve ») ; la ligne « Fête ×2 » affiche « En cours · 4:59 ».
 
 ## 5. Guidage : empreintes de la Lueur (cadre b)
 - **Quoi** : une file d'empreintes bleues lumineuses dans la neige, de l'avatar au **prochain bouton abordable** ; au-dessus du bouton, un chevron bleu qui monte et descend doucement.

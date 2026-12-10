@@ -17,6 +17,28 @@ SubtitleRules.Gap = 14 -- écart au-dessus d'un élément du bas (invite, barre 
 SubtitleRules.MaxRise = 0.45 -- jamais plus haut que 45 % de l'écran (la bande reste « en bas »)
 SubtitleRules.NameMax = 24 -- caractères au plus pour un nom de personnage (« Une cliente », « Marcel »)
 
+-- Tailles de texte (pixels de référence 1280 × 720, multipliées par l'UIScale de l'écran) et planchers en pixels ÉCRAN.
+-- Capture Play du 2026-12-10 à 1734 × 507 (docs/reports/img/play-soustitres-1-2026-12-10.jpg) : échelle ≈ 0,66,
+-- onglet « Marcel » (Kalam 18) ≈ 12 px, presque illisible. Correctif : onglet 18 -> 20 (30 px à 1080p) et jamais sous
+-- 16 px écran (au-dessus des 14 px demandés : Kalam paraît plus petite qu'une police droite à taille égale) ; ligne
+-- 23 inchangée (35 px à 1080p, réduction de 15 % voulue par le créateur) mais jamais sous 18 px écran (plancher PC de
+-- game-ui-design, au-dessus des chiffres du HUD à la même échelle : 26 × 0,66 ≈ 17 px ; HUD 1080p : 26 × 1,5 = 39 px
+-- pour les chiffres, 18 × 1,5 = 27 px pour les étiquettes, ligne 35 px). Testé par SubtitlesPrompts.spec.
+SubtitleRules.LineSize = 23
+SubtitleRules.NameSize = 20
+SubtitleRules.LineMinScreen = 18
+SubtitleRules.NameMinScreen = 16
+SubtitleRules.NamePadY = 10 -- hauteur de l'onglet = taille du nom + 10 (avant : 18 / 28)
+
+-- Tailles de référence (ligne, nom) pour l'échelle `scale` de l'écran (UIScale, réglage « Taille de l'interface »
+-- compris) : la taille de base, relevée pour que le texte affiché ne passe jamais sous son plancher en pixels écran.
+function SubtitleRules.Sizes(scale: number): (number, number)
+	local factor = if scale ~= scale or scale <= 0 or scale == math.huge then 1 else scale
+	local line = math.max(SubtitleRules.LineSize, math.ceil(SubtitleRules.LineMinScreen / factor))
+	local name = math.max(SubtitleRules.NameSize, math.ceil(SubtitleRules.NameMinScreen / factor))
+	return line, name
+end
+
 -- Durée d'une réplique (inchangée, test PS5 du 2026-12-10) : 2 s + longueur / 14 caractères par seconde, entre 5 et
 -- 10 s. Même règle que Notices.Voice et UI/StoryHud.sayLine.
 SubtitleRules.DurationBase = 2

@@ -25,7 +25,7 @@ Cadre : DEC-018 (jamais bloqué sans savoir quoi faire), DEC-076 (Carnet d'Émil
                                    (jeu)
 
                           ╭─────────────╮
-                          │   Marcel    │   ← onglet de cuir, Kalam 18, couleur fil, filet de laiton
+                          │   Marcel    │   ← onglet de cuir, Kalam 20 (≥ 16 px écran), couleur fil, filet de laiton
  ╭────────────────────────┴─────────────┴────────────────────────╮
  │   Le vieux télésiège de Steve… Trente ans qu'il dort, mais    │ ← Builder Sans gras 23, crème
  │          ses pylônes tiennent encore debout.                   │   sur encre de nuit à 30 %
@@ -36,6 +36,7 @@ Cadre : DEC-018 (jamais bloqué sans savoir quoi faire), DEC-076 (Carnet d'Émil
 - **Nom** : `title` du message (« Marcel »), sinon « Nom : » en tête du texte (`SubtitleRules.Split` : 2 à 24 caractères, sans guillemets, chiffres ni ponctuation de fin). Le nom n'est jamais répété dans la ligne. Sans nom : bande seule.
 - **Bande** : largeur estimée d'après le texte, entre 320 et `SubtitleRules.Width` (760 au plus ; bords gauche et droit de 250 px gardés libres pour le panneau des skieurs jusqu'à la taille Télévision) ; hauteur automatique, retour à la ligne, **jamais coupée**. Coins 10 px, filet de laiton 1 px (55 % transparent).
 - **Lisibilité** : texte 23 px de référence (≈ 35 px à 1080p, au-dessus des 26 px de la règle télé ; 15 % sous l'ancienne carte, comme le créateur l'a demandé le 2026-12-10), crème `PaperLight` + léger contour noir ; fond `#140E09` à 30 % de transparence. Contraste **calculé** (non mesuré) sur la neige blanche : ≈ 7:1. `GuiService.PreferredTransparency` respecté (0 = bande opaque).
+- **Planchers en pixels écran** (Play du 2026-12-10 à 1734 × 507, `docs/reports/img/play-soustitres-1-2026-12-10.jpg` : échelle ≈ 0,66, onglet « Marcel » en Kalam 18 ≈ 12 px, presque illisible) : `SubtitleRules.Sizes(échelle)` ; onglet du nom **20** de référence (30 px à 1080p), jamais sous **16 px écran** (au-dessus des 14 px demandés : Kalam paraît plus petite qu'une police droite) ; ligne **23** (inchangée), jamais sous **18 px écran** (plancher PC de `game-ui-design`). Comparaison avec le HUD à la même échelle : ligne ≥ texte courant du HUD (Body 22, ligne fine 18, étiquettes 18) à toute échelle ; à 0,66 la ligne (≈ 18,5 px) dépasse aussi les chiffres de la réputation (26 × 0,66 ≈ 17 px) ; à 1080p elle reste sous les chiffres du HUD (35 px contre 39), choix gardé : réduction de 15 % voulue par le créateur. Hauteur de l'onglet = nom + 10. Relu à chaque réplique et quand l'échelle change.
 - **Place** : `ScreenInsets = CoreUISafeInsets` + marge 36 px ; la bande monte au-dessus de tout ce qui occupe le bas et la croise en largeur (`SubtitleBar.AddObstacle`, relu 5 fois par seconde pendant une réplique) : invite du bas (`RefonteHud.PromptGui`), barre d'objets (`EquipBar.Gui`), sac (`GadgetBag.Gui`), bouton de réparation (`RepairButton.Gui`), invite d'un vestige (`HeritagePrompt.Gui`). Jamais plus haut que 45 % de l'écran.
 - **Mouvement** : entrée = fondu + montée de 10 px (Quint Out, 0,25 s) ; réplique suivante déjà à l'écran = le texte se fond sur place (0,12 s) ; sortie = fondu + descente de 6 px (Quad In, 0,15 s) ; changement de hauteur = glissement 0,15 s. « Réduire les mouvements » : fondu seul, 0,12 s, aucun déplacement.
 - **Gardes inchangées** : une réplique demandée pendant une cinématique, une fenêtre ou un gel attend (`MarcelLine.SetGate`) ; pendant une réplique, les messages du haut et les petites notifications attendent (règle « une seule consigne », `OneCueRules`) ; pas de boules de neige pendant un dialogue (`Notices.StoryShowing`).
@@ -101,6 +102,7 @@ Captures attendues dans `docs/reports/` (nommer `play-soustitres-<n>.png`). Mesu
 6. Taille d'interface 200 % et taille Télévision : texte entier, bande jamais sur le panneau des skieurs. *Capture 5.*
 7. « Réduire les mouvements » (Paramètres de Roblox) : fondu seul.
 8. Cinématique : aucune réplique pendant ; celles demandées reprennent après.
+8 bis. (2026-12-10 soir) Fenêtre Play basse (~1734 × 507) : `MET_Subtitles.Root.Subtitle.Name.Text.TextSize × MET_Subtitles.Root.UIScale.Scale` ≥ 16 et `Band.Line.TextSize × Scale` ≥ 18 ; « Marcel » lisible sur la capture. Télé 1080p : nom 30 px, ligne ≈ 35 px ; redimensionner la fenêtre pendant une réplique : tailles relues sans saut de place.
 
 **Invite au-dessus de l'objet**
 9. Plaque abordable à 5-10 m, face à elle : « (□) Acheter 20 € » au-dessus de la plaque, pointe vers elle, panneau de prix caché tant qu'ils se toucheraient ; aucune invite en bas. *Capture 6* (manette : glyphe Carré PlayStation).

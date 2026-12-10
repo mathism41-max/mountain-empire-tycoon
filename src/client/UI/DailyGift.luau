@@ -42,6 +42,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local ChestLaunchRules = require(script.Parent:WaitForChild("ChestLaunchRules"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local Components = require(script.Parent:WaitForChild("Components"))
+local DailyGiftRules = require(script.Parent:WaitForChild("DailyGiftRules"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
@@ -120,24 +121,15 @@ local function refreshHints(ready: boolean)
 	end
 end
 
--- Contenu affiché d'un jour (sans montant : il dépend du revenu de référence, décidé par le serveur à l'ouverture).
-local function dayContent(spec: any): (string, string)
-	local hasMoney = spec.moneyMinutes ~= nil or spec.moneyMinCents ~= nil
-	if spec.decor ~= nil then
-		local text = if spec.decor == "Rare" then D.DecorRare else D.Decor
-		return "Gift", if hasMoney then `{text} + {D.Money}` else text
-	elseif spec.partySeconds ~= nil and hasMoney then
-		return "Party", Strings.Fill(D.MoneyPlus, { boost = D.PartyShort })
-	elseif spec.partySeconds ~= nil then
-		return "Party", Strings.Fill(D.Party, { min = math.floor(spec.partySeconds / 60) })
-	elseif spec.speedSeconds ~= nil and hasMoney then
-		-- DEC-061 : jour 1 = argent + boost Vitesse. Carte de 110 px : « Argent + Vitesse » (2 lignes au plus) ; la
-		-- durée est écrite dans « Tes boosts gratuits » une fois reçu.
-		return "Speed", Strings.Fill(D.MoneyPlus, { boost = D.SpeedShort })
-	elseif spec.speedSeconds ~= nil then
-		return "Speed", Strings.Fill(D.Speed, { min = math.floor(spec.speedSeconds / 60) })
+-- Contenu affiché d'un jour (règle pure UI/DailyGiftRules) : sans montant (il dépend du revenu de référence, décidé
+-- par le serveur à l'ouverture), sauf le tout 1er cadeau (DailyStreak = 0, jour 1) : les 20 € de Steve
+-- (FirstEverDay1Cents, écrits en chiffres) + la Fête de 5 min (CALENDRIER_CADEAUX §11.5).
+local function dayContent(spec: any, current: boolean): (string, string)
+	local amount: string? = nil
+	if current and DailyGiftRules.FirstEver(spec, player:GetAttribute(ATTR.DailyStreak)) then
+		amount = ChestLaunchRules.Euros(EconomyProgression.Daily.FirstEverDay1Cents)
 	end
-	return "Coin", D.Money
+	return DailyGiftRules.Content(spec, D, amount)
 end
 
 local function isReady(): boolean
@@ -163,7 +155,7 @@ end
 -- à la manette (croix haut depuis « Récupérer ») le montre à la place, le temps du survol.
 local function showFocal(index: number)
 	local spec: any = EconomyProgression.Daily.Days[index] or {}
-	local iconKey, text = dayContent(spec)
+	local iconKey, text = dayContent(spec, index == nextDay())
 	-- Le coffre de glace appartient au PROCHAIN cadeau seulement (pas aux autres tickets survolés).
 	local ice = if index == nextDay() then iceGift() else nil
 	if ice then
@@ -180,7 +172,7 @@ local function showFocal(index: number)
 		end
 		Icons.Make(focalIcon, iconKey, { Size = UDim2.fromScale(1, 1), ZIndex = 23 })
 	end
-	focalDay.Text = if index == 7 then D.Big else Strings.Fill(D.Day, { day = index })
+	focalDay.Text = DailyGiftRules.DayLabel(index, spec, D)
 	focalText.Text = text
 end
 
@@ -314,7 +306,7 @@ local function build(playerGui: Instance)
 			Visible = false, -- Play du 2026-12-10 : tickets sans texte (le jour s'écrit en grand quand on le montre)
 			ZIndex = 23,
 		}, 22)
-		local iconKey = dayContent(spec)
+		local iconKey = dayContent(spec, false)
 		Icons.Make(card, iconKey, {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0.5, if big then -31 else -27),
@@ -736,7 +728,16 @@ function DailyGift.OnResult(result: any)
 	elseif typeof(gift.speed) == "number" and gift.speed > 0 then
 		boostKind = "Speed"
 	end
-	if boostKind then
+	local partyNow = boostKind == "Party" and typeof(gift.partyNow) == "number" and gift.partyNow > 0
+	if partyNow then
+		-- CALENDRIER_CADEAUX §11 (option A) : la Fête est déjà lancée par le serveur (pas dans la réserve) : même effet
+		-- et même message que « Utiliser » ; la ligne « Fête ×2 » affiche « En cours · 4:59 ».
+		Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", "Party") })
+		local text = (Strings.Refonte.Hud.BoostOn :: any).Party
+		if typeof(text) == "string" then
+			Components.call(deps.hud, "Toast", text)
+		end
+	elseif boostKind then
 		Feedback.Play("BoostGet", { gui = boostRows[boostKind].use })
 	end
 	if typeof(gift.decor) == "string" then

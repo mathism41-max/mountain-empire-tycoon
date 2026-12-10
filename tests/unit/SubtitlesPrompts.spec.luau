@@ -84,6 +84,33 @@ return function(test: TestKit.TestFn)
 		Equal(Sub.Width(0 / 0), Sub.MaxWidth)
 	end)
 
+	test("Tailles : nom 20 / ligne 23 de référence, planchers 16 et 18 px écran (Play du 2026-12-10)", function()
+		-- Télé 1080p (échelle 1,5) : tailles de base ; nom 30 px, ligne 34,5 px à l'écran.
+		local line, name = Sub.Sizes(1.5)
+		Equal(line, 23)
+		Equal(name, 20)
+		True(name * 1.5 >= 26 and line * 1.5 >= 26, "règle télé : ≥ 26 px à 1080p")
+		-- Capture 1734 × 507 (échelle ≈ 0,66) : relevées au plancher, l'onglet du nom ≥ 14 px écran.
+		line, name = Sub.Sizes(0.66)
+		True(name * 0.66 >= 14 and name * 0.66 >= Sub.NameMinScreen - 1e-9, "nom lisible")
+		True(line * 0.66 >= Sub.LineMinScreen - 1e-9, "ligne ≥ 18 px écran")
+		True(line > name, "la ligne reste plus grande que le nom")
+		-- Ligne jamais plus petite que le texte courant du HUD (CarnetTheme : Body 22, ligne fine 18), à toute échelle.
+		for _, scale in { 0.4, 0.66, 1, 1.5, 3 } do
+			local l = Sub.Sizes(scale)
+			True(l >= 22, `ligne ≥ texte courant du HUD à l'échelle {scale}`)
+		end
+		-- Taille d'interface 50 % sur un petit écran (échelle 0,4) : planchers tenus.
+		line, name = Sub.Sizes(0.4)
+		True(name * 0.4 >= Sub.NameMinScreen - 1e-9 and line * 0.4 >= Sub.LineMinScreen - 1e-9)
+		-- Valeurs absurdes : tailles de base.
+		line, name = Sub.Sizes(0 / 0)
+		Equal(line, 23)
+		Equal(name, 20)
+		line, name = Sub.Sizes(0)
+		Equal(line, 23)
+	end)
+
 	test("Bas : marge seule sans obstacle", function()
 		Equal(Sub.Bottom(1080, 1.5, 600, 1300, {}, 720), Sub.Margin)
 	end)
