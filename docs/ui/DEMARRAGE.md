@@ -93,3 +93,10 @@ Carte « Bon retour ! » du chargement (avant « Jouer ») : « Bon retour ! » 
 - boîtes plus hautes pour les tenir : « Bon retour ! » 64, nom 74, étoiles 46, lignes 40 (référence) ; plaque 720 × 256 (au lieu de 226), centrée à 47,5 % de la hauteur, entre le titre remonté (bas à 211) et le bandeau « Nouveautés » (haut à 478) ;
 - à 0,62 : « Bon retour ! » ≈ 40 px (au lieu de 32), nom ≈ 46 px (au lieu de 38) ; à 1080p rien ne change (les plafonds limitaient déjà le texte).
 Testé (règles) par `tests/unit/OneCue.spec` ; à vérifier en jeu dans la fenêtre 1734 × 507 et à la télé.
+
+## 15. Test PS5 du créateur en partie neuve (2026-12-10, 35 min ; statut `généré`)
+Astuces « trop rapides pour être lues ». Cause : le temps de lecture d'une astuce (et `MinLoadingSeconds`) courait sous le voile de chargement plein écran (`MET_LoadingVeil`) ; le voile se lève quand la station est prête, donc juste avant `HandOff` : l'astuce restait environ 1 s visible, et une astuce « échue » sous le voile était remplacée dès le lever.
+Correctif (`UI/BootScreen`, `UI/BootConfig.TipReadSeconds = 3`) :
+- le temps de lecture d'une astuce ne compte que quand elle est vraiment à l'écran (phase Chargement ou Prêt ET voile levé) ; il repart de zéro au lever du voile ;
+- plus de nouvelle astuce après `HandOff` (celle qu'on lit reste jusqu'au noir) ;
+- `HandOff` attend que l'astuce à l'écran ait été visible 3 s (rien de plus si c'est déjà le cas ; au plus 3,5 s ; la Croix, Entrée, Espace ou un clic passent toujours). Le chargement lui-même n'est pas rallongé : l'attente ne commence qu'une fois tout prêt et ne dépasse jamais 3,5 s.

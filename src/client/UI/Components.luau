@@ -79,6 +79,18 @@ function Components.reducedMotion(): boolean
 	return ok and value == true
 end
 
+-- Curseur virtuel de la manette (rond sombre de Roblox, GamepadService) : le jeu ne l'allume jamais (navigation par
+-- sélection, GuiService.SelectedObject) ; retour PS5 du créateur (2026-12-10) : il restait bloqué à l'écran. Éteint
+-- s'il est allumé (UI/Refonte l'appelle quand aucune fenêtre ni menu n'est ouvert). Sans effet ailleurs.
+function Components.releaseGamepadCursor()
+	pcall(function()
+		local service = game:GetService("GamepadService") :: any
+		if service.GamepadCursorEnabled == true then
+			service:DisableGamepadCursor()
+		end
+	end)
+end
+
 -- Transparence des panneaux, réduite selon GuiService.PreferredTransparency (réglage d'accessibilité de Roblox).
 function Components.panelTransparency(): number
 	local ok, value = pcall(function(): any

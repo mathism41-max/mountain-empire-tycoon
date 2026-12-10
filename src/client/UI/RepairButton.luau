@@ -68,6 +68,11 @@ local caption: TextLabel
 local badge: RefonteKit.KeyBadge? = nil
 local scale: UIScale
 local mode: Mode = "Hidden"
+-- Retour PS5 du créateur (2026-12-10) : « Serré ! » restait à l'écran pendant et après la cinématique « L'héritage »
+-- quand le serveur répondait avant le masquage du contrôleur (HeritageBoltController.finish, 0,6 s, qui ne cache plus
+-- si sentAt est déjà remis à nil). Garde-fou ici : l'état « Done » se cache tout seul après DONE_HIDE_SECONDS.
+local DONE_HIDE_SECONDS = 1.2
+local doneToken = 0
 local pointerDown = false
 local markerAttachment: Attachment? = nil
 local markerGui: BillboardGui? = nil
@@ -353,6 +358,15 @@ function RepairButton.SetMode(nextMode: Mode)
 		return
 	end
 	mode = nextMode
+	doneToken += 1
+	if nextMode == "Done" then
+		local mine = doneToken
+		task.delay(DONE_HIDE_SECONDS, function()
+			if doneToken == mine and mode == "Done" then
+				RepairButton.SetMode("Hidden")
+			end
+		end)
+	end
 	if nextMode == "Hidden" then
 		created.gui.Enabled = false
 		if pointerDown then

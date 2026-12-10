@@ -139,3 +139,8 @@ Constat : le menu des coffres (`UI/ChestPicker`) n'avait aucun point d'entrée ;
 3. Coffres éteints : un seul intercalaire, pas de glyphes L1 / R1, L1 / R1 sans effet.
 4. Plus de tuile Fête à droite ; Vitesse ×2 du début et boost Vitesse toujours à leur place.
 5. Achat d'un coffre (onglet Coffres, ligne « Acheter · … € ») : refus « Il te manque … » et succès -> scène d'ouverture.
+
+## 11. Test PS5 du créateur en partie neuve (2026-12-10, petits correctifs sûrs ; statut `généré`)
+- **Une seule fenêtre à la fois (QA D2)** : `ChestPicker.CloseAll()` (Mes coffres, Dernières ouvertures, Détails, sans retour à l'écran d'origine) est appelé par `UI/Refonte` à l'ouverture de la Boutique, de Ma station, de la Carte, par les deux `closeWindows` (sommet, village) et au début d'une cinématique. `ChestHistory.Close()` appelé par un autre écran ne rouvre plus Mes coffres (Rond garde le retour). Ouvrir la Boutique, Ma station ou la Carte ferme aussi la fenêtre « Construire ici » (`SpotPads`), comme le faisaient déjà les autres listes.
+- **Bouton « Serré ! » de la réparation du téléski** (`UI/RepairButton`) : l'état « Done » se cache tout seul après 1,2 s. Avant, il pouvait rester pendant et après la cinématique « L'héritage » quand la réponse du serveur arrivait avant le masquage du contrôleur (course dans `HeritageBoltController.finish`, zone du Lead).
+- **Curseur virtuel de la manette** (rond sombre de Roblox) : le jeu ne l'allume jamais ; `Components.releaseGamepadCursor()` l'éteint s'il est allumé quand aucune fenêtre (`RefonteKit`) ni menu (`MenuController`) n'est ouvert (relu toutes les 0,2 s par la boucle de `UI/Refonte`).

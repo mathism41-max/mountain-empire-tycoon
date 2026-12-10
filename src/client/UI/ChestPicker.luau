@@ -16,6 +16,7 @@
 --                                    --   diamond = 0.001?, secretOneIn = { [genre]: n }? }
 --   ChestPicker.SetHandler(fn)       -- fn(kind, count) : envoie l'intention d'ouvrir (Lead)
 --   ChestPicker.Open(kind?) / Close() / IsOpen()  -- kind : ligne à choisir à l'ouverture (retour de « Détails »)
+--   ChestPicker.CloseAll()           -- menu + « Dernières ouvertures » + « Détails », sans retour (autre fenêtre)
 --   ChestPicker.Stock(kind): number / Request(kind, count): boolean -- « Ouvrir encore » (DEC-097 point 28.1)
 --   ChestPicker.SetOdds(view)        -- OddsView du serveur (chances par objet, garantie, chocolat, restreint), par genre
 --   ChestPicker.SetOddsRequest(fn)   -- fn(kind) : demander l'OddsView d'un genre au serveur (Lead) ; réponse : SetOdds
@@ -1107,6 +1108,15 @@ function ChestPicker.Close()
 	if built and window.isOpen() then
 		window.close()
 	end
+end
+
+-- Ferme tout ce qui vient des coffres (menu, « Dernières ouvertures », « Détails ») SANS retour à l'écran d'origine :
+-- appelé par UI/Refonte quand une autre fenêtre s'ouvre ou qu'une cinématique démarre (QA D2 du 2026-12-10, retour PS5
+-- du créateur : fenêtres superposées).
+function ChestPicker.CloseAll()
+	ChestOddsView.Close(true)
+	ChestHistory.Close()
+	ChestPicker.Close()
 end
 
 function ChestPicker.IsOpen(): boolean
