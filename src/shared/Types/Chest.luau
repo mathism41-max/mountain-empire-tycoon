@@ -167,7 +167,7 @@ export type OpenOdds = {
 	diamondPpm: number, -- v7 : diamant (Légendaire ou mieux), millionièmes (1 000 = 1 sur 1 000)
 	luckFrost: number, -- v7 : multiplicateur appliqué au givré (1..VariantLuckCap)
 	luckDiamond: number, -- v7 : multiplicateur appliqué au diamant (1..VariantLuckCap)
-	-- 2026-12-10 (DEC-119, CHANCES_PAR_OBJET §2.1) : plancher du coffre de glace ("Epic" : 1er cadeau ; "Legendary" : clé
+	-- 2026-12-10 (DEC-119, CHANCES_PAR_OBJET §2.1) : plancher du coffre de glace ("Epic" : 2e cadeau depuis le 2026-12-10 soir ; "Legendary" : clé
 	-- de glace), nil hors coffre de glace.
 	iceFloor: CosmeticRarity?,
 	-- Limited de coffre NON possédés tirables à cette ouverture (Config/EconomyShop.ChestLimitedIds), chacun à 1 sur
@@ -254,14 +254,14 @@ export type OpenPayload = {
 	results: { OpenResult },
 	pityCounters: { number },
 	-- 2026-12-10 (DEC-119) : coffre de glace du cadeau du jour (ouvert tout de suite) : son plancher ("Epic" : coffre de
-	-- glace du 1er cadeau ; "Legendary" : clé de glace). Absent pour un coffre ordinaire. `kind` vaut alors "Glow".
+	-- glace du 2e cadeau ; "Legendary" : clé de glace). Absent pour un coffre ordinaire. `kind` vaut alors "Glow".
 	ice: CosmeticRarity?,
 }
 
 -- ===== Chances PAR OBJET affichées (Remote ChestOdds ; Utilities/ChestOddsRules ; CHANCES_PAR_OBJET.md) =====
 -- CONTRAT (2026-12-10, écran « Détails » de l'ui-ux) : ne pas changer sans prévenir l'ui-ux.
 -- Genre affiché : un genre de coffre (ChestKind) ou un coffre de glace du cadeau du jour ("IceEpic" : Épique ou mieux,
--- 1er cadeau ; "IceKey" : clé de glace, Légendaire ou mieux).
+-- 2e cadeau ; "IceKey" : clé de glace, Légendaire ou mieux).
 export type OddsViewKind = ChestKind | "IceEpic" | "IceKey"
 -- Pourcentages 0..100 ARRONDIS (CHANCES_PAR_OBJET §2.3 : 4 décimales au-delà de la décimale du 1er chiffre non nul,
 -- 4 décimales au moins).

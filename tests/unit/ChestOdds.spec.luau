@@ -198,15 +198,16 @@ return function(test: TestKit.TestFn)
 	)
 
 	test(
-		"DEC-119 / DEC-120 : cadeaux n° 1 (Épique+, argent gardé), n° 2 (clé SEULE), n° 14 (clé EN PLUS)",
+		"DEC-119 / DEC-120 (§11 du 2026-12-10 soir) : n° 1 sans glace, n° 2 (Épique+ SEUL), n° 3 (clé SEULE), n° 14 (clé EN PLUS)",
 		function()
-			local floor, alone = DailyRules.IceGift(0)
+			Nil((DailyRules.IceGift(0)), "1er cadeau : aucun coffre de glace (celui de Marcel en tient lieu)")
+			local floor, alone = DailyRules.IceGift(1)
 			Equal(floor, "Epic")
-			Equal(alone, false, "1er cadeau : les 20 € de Steve restent")
-			floor, alone = DailyRules.IceGift(1)
+			Equal(alone, true, "2e cadeau : le coffre Épique+ seul, ni Fête ni argent")
+			floor, alone = DailyRules.IceGift(2)
 			Equal(floor, "Legendary")
-			Equal(alone, true, "2e cadeau : la clé seule, ni Fête ni argent")
-			for opened = 2, 12 do
+			Equal(alone, true, "3e cadeau : la clé seule, ni Fête ni argent")
+			for opened = 3, 12 do
 				Nil((DailyRules.IceGift(opened)), `cadeau n° {opened + 1} : aucun coffre de glace`)
 			end
 			floor, alone = DailyRules.IceGift(13)
@@ -227,13 +228,18 @@ return function(test: TestKit.TestFn)
 			local extra = DailyRules.WithIce(gift, "Legendary", false)
 			Equal(extra.cents, 1_500, "14e : le cycle reste")
 			Equal(extra.party, 1)
-			-- Profil neuf : le 1er cadeau vaut les 20 € de Steve (FirstEverDay1Cents).
+			-- Profil neuf : le 1er cadeau vaut les 20 € de Steve (FirstEverDay1Cents) + la Fête de 300 s, sans glace.
 			local daily = { nextDay = 1, cycle = 0, streak = 0, lastAt = 0, refCentsPerMin = 0, decorsOwed = {} }
 			local ok, _, _, first = DailyRules.Open(daily :: any, 1_800_000_000)
 			True(ok and first ~= nil)
-			local withIce = DailyRules.WithIce(first :: any, "Epic", false)
-			Equal(withIce.cents, 2_000, "1er cadeau : 20 € (± 0)")
-			Equal(withIce.ice, "Epic")
+			Equal((first :: any).cents, 2_000, "1er cadeau : 20 € (± 0)")
+			Equal((first :: any).partyNow, 300, "1er cadeau : Fête de 300 s à l'ouverture")
+			Nil((first :: any).ice)
+			-- Un plancher non seul (14e) garde le cycle, Fête lancée comprise.
+			local withIce = DailyRules.WithIce(first :: any, "Legendary", false)
+			Equal(withIce.cents, 2_000)
+			Equal(withIce.partyNow, 300)
+			Equal(withIce.ice, "Legendary")
 			Equal(EconomyShop.IceKeyMilestones[1], 14, "Config : DEC-120")
 		end
 	)
@@ -556,8 +562,11 @@ return function(test: TestKit.TestFn)
 				c.FirstGiftIce[1] = "Rare"
 			end) > 0, "plancher de cadeau inconnu")
 			True(#problemsWith(function(c)
-				c.IceKeyMilestones = { 1 }
-			end) > 0, "clé en plus sur un cadeau déjà de glace")
+				c.IceKeyMilestones = { 3 }
+			end) > 0, "clé en plus sur un cadeau déjà de glace (table à trous : plus grand index 3)")
+			True(#problemsWith(function(c)
+				c.FirstGiftIce[0.5] = "Epic"
+			end) > 0, "index de cadeau non entier refusé")
 			True(#problemsWith(function(c)
 				c.ChestLimitedIds = { "PotionLuckCocoa" }
 			end) > 0, "Limited de coffre qui n'est pas un Limited")

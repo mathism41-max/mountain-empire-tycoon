@@ -505,7 +505,10 @@ local EconomyProgression: ProgressionConfig = {
 			-- 1 Fête de Boosts.Party.DurationSeconds) ; les 3 min de recette du jour 1 sont retirées (la Fête vaut 5 min
 			-- de recette à qui joue) ; jour 2 inchangé. Le tout 1er jour 1 garde les 20 € de Steve (FirstEverDay1Cents,
 			-- DailyRules.MoneyFor) EN PLUS de la Fête.
-			{ day = 1, partySeconds = 300 },
+			-- Branché par le Lead le 2026-12-10 : partyAtOpen = true (option A de CALENDRIER_CADEAUX §11.2, en attente du
+			-- créateur) : la Fête démarre à l'ouverture, 300 s exactes (BoostService.StartTimed). Option B (réserve) :
+			-- retirer partyAtOpen ; la Fête irait alors dans la réserve avec la durée normale (180 s + arbre), pas 300 s.
+			{ day = 1, partySeconds = 300, partyAtOpen = true },
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
 			{ day = 4, speedSeconds = 300 },
@@ -1725,6 +1728,19 @@ do
 	for index, day in p.Daily.Days do
 		assert(day.day == index, "[Config.EconomyProgression] Daily.Days dans l'ordre")
 		assert(day.moneyMinCents == nil or isPositiveInteger(day.moneyMinCents), "[Config.EconomyProgression] plancher")
+		-- CALENDRIER_CADEAUX §11 : une Fête lancée à l'ouverture a une durée entière > 0 qui tient dans le reste maximal
+		-- et le plafond quotidien (sinon elle serait coupée dès l'ouverture d'un profil neuf).
+		local openSeconds = day.partySeconds
+		assert(
+			day.partyAtOpen ~= true
+				or (
+					openSeconds ~= nil
+					and isPositiveInteger(openSeconds)
+					and openSeconds <= p.Boosts.Party.MaxRemainingSeconds
+					and openSeconds <= (p.Boosts.Party.DailyCapSeconds or math.huge)
+				),
+			"[Config.EconomyProgression] Fête lancée à l'ouverture : durée entière, au plus le reste max et le plafond"
+		)
 	end
 	for post, staff in p.Staff do
 		assert(isPositiveInteger(staff.HireCost), `[Config.EconomyProgression] Staff.{post}.HireCost`)

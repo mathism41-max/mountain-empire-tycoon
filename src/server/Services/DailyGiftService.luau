@@ -21,9 +21,11 @@
 --   « NotReady » si le client l'ouvre avant. Le bonnet de Steve n'est PAS encore donné (contradiction DEC-100 à
 --   trancher : rapport U1 du Lead).
 --
--- - DEC-119 / DEC-120 (CALENDRIER_CADEAUX §10 ; DailyRules.IceGift) : le cadeau OUVERT n° 1 donne un coffre de glace
---   « Épique ou mieux » (+ les 20 € de Steve), le n° 2 la clé de glace SEULE (ni Fête ni argent), le n° 14 une clé de
---   glace EN PLUS du cycle. Le coffre est ouvert TOUT DE SUITE (ChestService.OpenIce) dans le même pas que l'état du
+-- - DEC-119 / DEC-120 (CALENDRIER_CADEAUX §10, §11 depuis le 2026-12-10 soir ; DailyRules.IceGift) : le cadeau OUVERT
+--   n° 1 donne les 20 € de Steve + la Fête ×2 de 300 s lancée à l'ouverture (jour 1 du cycle, partyAtOpen), aucun
+--   coffre de glace (celui de Marcel, Config/EarlyMoments, en tient lieu) ; le n° 2 un coffre de glace « Épique ou
+--   mieux » SEUL, le n° 3 la clé de glace SEULE (ni Fête ni argent), le n° 14 une clé de glace EN PLUS du cycle.
+--   Le coffre est ouvert TOUT DE SUITE (ChestService.OpenIce) dans le même pas que l'état du
 --   cadeau : le numéro du cadeau (`streak`) ne revient jamais, aucun coffre de glace n'est redonné après une reconnexion
 --   ou un changement de serveur. Coffres éteints pour le joueur (Features.Chests) : cadeau du cycle inchangé.
 --   Ordre : état du cadeau -> coffre de glace (refus : état rétabli, cadeau toujours prêt) -> argent. Si l'argent est
@@ -162,7 +164,17 @@ local function onDailyGiftOpen(player: Player)
 			return
 		end
 	end
-	if gift.party > 0 then
+	local partyNow = gift.partyNow
+	if gift.party > 0 and partyNow ~= nil then
+		-- CALENDRIER_CADEAUX §11 (option A) : Fête lancée à l'ouverture, durée exacte ; si rien n'a pu démarrer
+		-- (reste max ou plafond du jour atteints), elle va dans la réserve plutôt que d'être perdue.
+		local started = BoostService.StartTimed(player, "Party", partyNow)
+		if started <= 0 then
+			BoostService.Grant(player, "Party", gift.party)
+		elseif started < partyNow then
+			print(`[DailyGift] {player.UserId} : Fête du cadeau bornée à {started} s sur {partyNow} (limites)`)
+		end
+	elseif gift.party > 0 then
 		BoostService.Grant(player, "Party", gift.party)
 	end
 	if gift.speed > 0 then

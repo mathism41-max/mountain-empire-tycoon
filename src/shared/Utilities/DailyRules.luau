@@ -67,6 +67,8 @@ function DailyRules.Open(
 		day = dayIndex,
 		cents = DailyRules.MoneyFor(spec, daily.refCentsPerMin, firstEver, c),
 		party = if spec.partySeconds then 1 else 0,
+		-- CALENDRIER_CADEAUX §11 (option A) : Fête lancée à l'ouverture pendant EXACTEMENT partySeconds (BoostService).
+		partyNow = if spec.partySeconds and spec.partyAtOpen == true then spec.partySeconds else nil,
 		speed = if spec.speedSeconds then 1 else 0,
 		decor = spec.decor,
 	}
@@ -85,8 +87,9 @@ end
 -- DEC-119 / DEC-120 (CALENDRIER_CADEAUX §10, COFFRES_V7 §3.5) : coffre de glace du cadeau OUVERT numéro
 -- `openedBefore + 1` (openedBefore = daily.streak AVANT l'ouverture : la série ne baisse jamais, chaque numéro n'arrive
 -- qu'une fois dans la vie du profil). Renvoie (plancher, seul) :
--- - EconomyShop.FirstGiftIce[N] (1er cadeau "Epic", 2e "Legendary") : il REMPLACE le coffre du cycle ; le 1er garde son
---   argent (20 € de Steve), le 2e est donné SEUL (ni Fête, ni argent, ni vitesse, ni décor : `seul` = true) ;
+-- - EconomyShop.FirstGiftIce[N] (depuis le 2026-12-10 soir, CALENDRIER_CADEAUX §11 : 2e cadeau "Epic", 3e "Legendary",
+--   1er sans coffre de glace) : il REMPLACE le coffre du cycle ; à partir du 2e cadeau, il est donné SEUL (ni Fête, ni
+--   argent, ni vitesse, ni décor : `seul` = true). Un plancher au 1er cadeau (N = 1) laisserait ses 20 € de Steve ;
 -- - N dans EconomyShop.IceKeyMilestones (14e, DEC-120) : clé de glace ("Legendary") EN PLUS du cadeau du cycle.
 -- (nil, false) sinon.
 function DailyRules.IceGift(openedBefore: number): (string?, boolean)
@@ -113,6 +116,7 @@ function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean
 	if alone then
 		out.cents = 0
 		out.party = 0
+		out.partyNow = nil
 		out.speed = 0
 		out.decor = nil
 	end

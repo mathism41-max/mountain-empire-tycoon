@@ -382,7 +382,7 @@ function LiveChecks.Chests(config: any?): { string }
 	if iceTotal <= 0 then
 		table.insert(problems, "IceChestOdds : vide")
 	end
-	-- DEC-119 : coffre de glace « Épique ou mieux » du 1er cadeau (plancher Épique, mêmes règles que IceChestOdds).
+	-- DEC-119 : coffre de glace « Épique ou mieux » du 2e cadeau (2026-12-10 soir) (plancher Épique, mêmes règles que IceChestOdds).
 	local iceEpicTotal = 0
 	for rarity, odds in c.IceChestEpicOdds or {} do
 		local r = RANK[rarity]
@@ -396,14 +396,22 @@ function LiveChecks.Chests(config: any?): { string }
 		table.insert(problems, "IceChestEpicOdds : vide")
 	end
 	-- DEC-119 / DEC-120 : planchers des coffres de glace des cadeaux (1er : Épique, 2e : Légendaire) et clés en plus.
+	-- Table à trous depuis le 2026-12-10 soir ({ [2] = "Epic", [3] = "Legendary" }) : plus grand index lu par pairs,
+	-- jamais `#` (bord indéfini quand l'index 1 est vide).
 	local firstIce = c.FirstGiftIce or {}
+	local lastIce = 0
 	for index, floor in firstIce do
 		if floor ~= "Epic" and floor ~= "Legendary" then
 			table.insert(problems, `FirstGiftIce[{index}] : plancher {tostring(floor)} invalide (Epic ou Legendary)`)
 		end
+		if not isInt(index, 1, 100) then
+			table.insert(problems, `FirstGiftIce : index {tostring(index)} invalide (numéro de cadeau 1 à 100)`)
+		else
+			lastIce = math.max(lastIce, index :: number)
+		end
 	end
 	for _, milestone in c.IceKeyMilestones or {} do
-		if not isInt(milestone, #firstIce + 1, 100_000) then
+		if not isInt(milestone, lastIce + 1, 100_000) then
 			table.insert(problems, `IceKeyMilestones : {tostring(milestone)} invalide (après FirstGiftIce)`)
 		end
 	end

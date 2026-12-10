@@ -157,23 +157,27 @@ return function(test: TestKit.TestFn)
 		True(keys["KeyboardMouse:G"], "G")
 	end)
 
-	test("Cadeau du jour 1 : argent seulement, Vitesse retirée (DEC-110 A), jour 4 inchangé", function()
-		local day1 = EconomyProgression.Daily.Days[1]
-		Equal(
-			day1.speedSeconds,
-			nil,
-			"DEC-110 A : Vitesse du jour 1 invisible (déplacement ×2 déjà actif), retirée"
-		)
-		Equal(day1.moneyMinCents, 2000)
-		Equal(EconomyProgression.Daily.Days[4].speedSeconds, 300)
-		local daily: Refonte.DailyData =
-			{ nextDay = 1, cycle = 0, streak = 0, lastAt = 0, refCentsPerMin = 0, decorsOwed = {} }
-		local ok, _, _, gift = DailyRules.Open(daily, 1_000_000)
-		True(ok)
-		local result = gift :: Refonte.DailyGiftResult
-		Equal(result.day, 1)
-		Equal(result.cents, 2000, "argent du tout 1er jour")
-		Equal(result.speed, 0, "aucun boost Vitesse (DEC-110 A)")
-		Equal(result.party, 0)
-	end)
+	test(
+		"Cadeau du jour 1 : Vitesse retirée (DEC-110 A), Fête de 300 s (2026-12-10 soir), jour 4 inchangé",
+		function()
+			local day1 = EconomyProgression.Daily.Days[1]
+			Equal(
+				day1.speedSeconds,
+				nil,
+				"DEC-110 A : Vitesse du jour 1 invisible (déplacement ×2 déjà actif), retirée"
+			)
+			Equal(day1.moneyMinCents, nil, "CALENDRIER_CADEAUX §11 : recette du jour 1 remplacée par la Fête")
+			Equal(EconomyProgression.Daily.Days[4].speedSeconds, 300)
+			local daily: Refonte.DailyData =
+				{ nextDay = 1, cycle = 0, streak = 0, lastAt = 0, refCentsPerMin = 0, decorsOwed = {} }
+			local ok, _, _, gift = DailyRules.Open(daily, 1_000_000)
+			True(ok)
+			local result = gift :: Refonte.DailyGiftResult
+			Equal(result.day, 1)
+			Equal(result.cents, 2000, "argent du tout 1er jour")
+			Equal(result.speed, 0, "aucun boost Vitesse (DEC-110 A)")
+			Equal(result.party, 1, "Fête du jour 1")
+			Equal(result.partyNow, 300, "lancée à l'ouverture, 300 s")
+		end
+	)
 end

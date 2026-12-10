@@ -5,7 +5,7 @@
 --
 -- CONTRAT envoyé au client (Types/Chest.OddsView ; écran « Détails » de l'ui-ux, à ne pas changer sans le prévenir) :
 --   OddsView = {
---     kind: string,              -- "Pine" | "Alpine" | "Summit" | "Glow" | "IceEpic" (1er cadeau) | "IceKey" (clé)
+--     kind: string,              -- "Pine" | "Alpine" | "Summit" | "Glow" | "IceEpic" (2e cadeau) | "IceKey" (clé)
 --     total: number,             -- somme EXACTE des chances avant arrondi : 100 (calcul en entiers, voir plus bas)
 --     rounded: boolean,          -- au moins une valeur arrondie : mention « Chances arrondies… » obligatoire
 --     rarities = { {             -- ordre de Config/Rarities ; groupe "Limited" en dernier (Limited NON possédés)

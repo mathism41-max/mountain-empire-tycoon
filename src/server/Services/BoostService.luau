@@ -35,6 +35,8 @@
 --   BoostService.Grant(player, kind, count): number   -- boosts réellement donnés (stock ou activation)
 --   BoostService.GrantFree(player, kind, seconds): number?  -- activation OFFERTE hors réserve (chocolat d'Émile) : fin
 --                                                   -- du boost (secondes UNIX) ou nil ; "Speed" seulement
+--   BoostService.StartTimed(player, kind, seconds): number  -- cadeau du jour 1 : boost lancé hors réserve, durée exacte,
+--                                                   -- bornée (reste max, plafond du jour) ; secondes données
 -- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt.
 
 local Players = game:GetService("Players")
@@ -262,6 +264,21 @@ function BoostService.GrantFree(player: Player, kind: string, seconds: number): 
 	out.speedEndsAt = math.max(endsAt, boosts.speedEndsAt)
 	store(player, data, out)
 	return out.speedEndsAt
+end
+
+-- CALENDRIER_CADEAUX §11 (cadeau du jour 1, option A ; DailyGiftService seulement) : lance tout de suite `seconds` de
+-- boost hors réserve, durée EXACTE (sans arbre), bornée par MaxRemainingSeconds et le plafond quotidien de la Fête
+-- (BoostRules.StartTimed). Aucun argent par lui-même (D11). Renvoie les secondes réellement données (0 = rien démarré).
+function BoostService.StartTimed(player: Player, kind: string, seconds: number): number
+	local boosts, data = boostsOf(player)
+	if boosts == nil or Refonte.BoostKinds[kind] ~= true or typeof(seconds) ~= "number" or seconds ~= seconds then
+		return 0
+	end
+	local out, _, given = BoostRules.StartTimed(boosts, kind, seconds, os.time(), ProgressService.GetTreeTotals(player))
+	if given > 0 then
+		store(player, data, out)
+	end
+	return given
 end
 
 -- DEC-068 : BoostActivate("Rush"). Refus : "NotLoaded" (profil), "NotOwner" (vallée pas la sienne), "Busy" (déjà actif),

@@ -32,7 +32,7 @@
 -- - v7 (COFFRES_V7 §4, §5 ; SOIREES §4.1) : chance de variantes lue À L'HEURE DU TIRAGE (LuckService : aurore du
 --   serveur, tasses de chocolat du joueur, soir orangé ou violet ; plafond ×2,25). Potions : charges (`potions`).
 -- - 2026-12-10 (DEC-119, DEC-120) : coffres de glace du cadeau du jour, ouverts TOUT DE SUITE par OpenIce (appelé par
---   DailyGiftService seulement, jamais par une Remote) : plancher "Epic" (1er cadeau) ou "Legendary" (clé de glace,
+--   DailyGiftService seulement, jamais par une Remote) : plancher "Epic" (2e cadeau depuis le 2026-12-10 soir) ou "Legendary" (clé de glace,
 --   2e et 14e cadeaux) ; aucune pitié, aucun objet secret ; même écriture en un pas que Open, sans réserve.
 -- - Chances PAR OBJET (CHANCES_PAR_OBJET.md, Utilities/ChestOddsRules) : Remote ChestOddsRequest(kind) -> ChestOdds
 --   (Types/Chest.OddsView), lecture seule ; renvoyées de nouveau, pour le dernier genre demandé (WATCH_SECONDS), après

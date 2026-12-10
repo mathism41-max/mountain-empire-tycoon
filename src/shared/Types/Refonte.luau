@@ -513,6 +513,11 @@ export type DailyDaySpec = {
 	moneyMinutes: number?, -- minutes de RR
 	moneyMinCents: number?, -- plancher (centimes)
 	partySeconds: number?, -- Fête offerte (durée)
+	-- Lead, 2026-12-10 (CALENDRIER_CADEAUX §11.2, option A, la plus simple) : true = la Fête démarre À L'OUVERTURE pendant
+	-- EXACTEMENT partySeconds (hors réserve, sans bonus de l'arbre ; prolonge une Fête en cours dans la limite de
+	-- MaxRemainingSeconds et du plafond quotidien). Absent ou false (option B) : 1 Fête ajoutée à la réserve, de durée
+	-- Boosts.Party.DurationSeconds + arbre (partySeconds sert alors à l'affichage).
+	partyAtOpen: boolean?,
 	speedSeconds: number?, -- Vitesse offerte (durée)
 	decor: ("Common" | "Rare")?, -- décoration de la liste du calendrier (commune) ou rare (exclusive)
 	-- U1 (ACCUEIL_10_MIN §6, DEC-110 A) : objet cosmétique offert (identifiant, ex. "EmileBeanie"), aucun effet d'argent.
@@ -537,7 +542,9 @@ export type DailyData = {
 export type DailyGiftResult = {
 	day: number,
 	cents: number, -- 0 si aucun argent
-	party: number, -- boosts Fête ajoutés au stock (0 ou 1)
+	party: number, -- Fête offerte (0 ou 1) : ajoutée au stock, ou lancée tout de suite si partyNow
+	-- Jour à Fête lancée à l'ouverture (DailyDaySpec.partyAtOpen) : durée demandée (s). Absent : Fête dans la réserve.
+	partyNow: number?,
 	speed: number,
 	decor: string?, -- genre de décoration offert
 	-- DEC-119 / DEC-120 : coffre de glace donné ET déjà ouvert par ce cadeau (plancher "Epic" | "Legendary" ; résultat par

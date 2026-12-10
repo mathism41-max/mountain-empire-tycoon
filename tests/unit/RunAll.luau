@@ -49,6 +49,7 @@ local EXPECTED_SPECS = {
 	"OneCue.spec", -- 2026-12-10 : une seule consigne à la fois (Marcel, bandeau, messages)
 	"HudTv.spec", -- 2026-12-10 : 4e essai PS5 (argent au centre et plus grand, ligne fine du Réveil, touche de la Carte)
 	"Evenings.spec", -- 2026-12-09 : soirs orangés et violets (DEC-105) : fenêtre, tirage déterministe, annonce, bonus, garde earnRate
+	"DailyParty.spec", -- 2026-12-10 soir : cadeau du jour 1 = Fête de 300 s à l'ouverture, glace aux 2e et 3e cadeaux
 	"DayLighting.spec",
 	"DistantView.spec",
 	"Domain.spec",

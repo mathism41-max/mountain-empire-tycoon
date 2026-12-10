@@ -16,7 +16,7 @@
 --   le retrait du stock (coffre gagné). Un diamant appliqué porte le numéro 0 (« n° en attente ») : le numéro est
 --   attribué ensuite par SerialService (compteur global, UpdateAsync).
 -- - Coffre de glace : sans pitié (nextPity inchangé), sans objet secret. Plancher (DEC-119) : "Epic" -> IceChestEpicOdds
---   (1er cadeau du jour), "Legendary" (ou `ice = true` sans plancher) -> IceChestOdds (clé de glace).
+--   (2e cadeau du jour), "Legendary" (ou `ice = true` sans plancher) -> IceChestOdds (clé de glace).
 -- - Limited de coffre (DEC-106, CHANCES_PAR_OBJET §2.1, §7) : chaque Limited NON possédé de
 --   Config/EconomyShop.ChestLimitedIds sort à 1 sur ChestLimitedOneIn[genre] (lignes disjointes, un seul tirage
 --   uniforme AVANT la rareté) ; les raretés se partagent le reste. Liste vide au lancement : aucun tirage de plus (le

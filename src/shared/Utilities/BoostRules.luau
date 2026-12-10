@@ -114,6 +114,45 @@ function BoostRules.Activate(
 	return true, nil, out, endsAt
 end
 
+-- CALENDRIER_CADEAUX §11 (cadeau du jour 1, option A) : lance tout de suite `seconds` de boost, HORS réserve (le stock
+-- n'est pas touché) et SANS bonus de l'arbre (durée exacte). Prolonge un boost en cours ; borné par MaxRemainingSeconds
+-- et, pour la Fête, par le reste du plafond quotidien (le temps donné y est compté). Le surplus est perdu (même règle
+-- qu'un boost offert réserve pleine). Renvoie (nouvel état, nouvelle fin, secondes réellement données) ; given = 0 :
+-- rien n'a pu démarrer, l'état d'entrée est rendu tel quel. L'état d'entrée n'est jamais modifié.
+function BoostRules.StartTimed(
+	data: BoostData,
+	kind: string,
+	seconds: number,
+	now: number,
+	totals: { [string]: number },
+	config: ProgressionConfig?
+): (BoostData, number, number)
+	if Refonte.BoostKinds[kind] ~= true or typeof(seconds) ~= "number" or seconds ~= seconds or seconds < 1 then
+		return data, BoostRules.EndsAt(data, kind), 0
+	end
+	local c = cfg(kind, config)
+	local from = math.max(now, BoostRules.EndsAt(data, kind))
+	local given = math.min(math.floor(seconds), now + c.MaxRemainingSeconds - from)
+	local used = BoostRules.UsedToday(data, now)
+	local cap = BoostRules.DailyCap(kind, totals, config)
+	if cap ~= nil then
+		given = math.min(given, cap - used)
+	end
+	if given < 1 then
+		return data, BoostRules.EndsAt(data, kind), 0
+	end
+	local endsAt = from + given
+	local out: BoostData = {
+		stock = table.clone(data.stock),
+		partyEndsAt = if kind == "Party" then endsAt else data.partyEndsAt,
+		speedEndsAt = if kind == "Speed" then endsAt else data.speedEndsAt,
+		partyDay = if kind == "Party" then BoostRules.Day(now) else data.partyDay,
+		partyUsedToday = if kind == "Party" then used + given else data.partyUsedToday,
+		freePartyDay = data.freePartyDay,
+	}
+	return out, endsAt, given
+end
+
 -- Ajoute `count` boosts au stock, borné à StockMax (le surplus est perdu : règle à confirmer par l'économie, DEC-047).
 -- Renvoie (nouvel état, boosts réellement ajoutés).
 function BoostRules.Grant(

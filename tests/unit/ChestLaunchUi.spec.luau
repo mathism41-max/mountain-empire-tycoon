@@ -176,14 +176,17 @@ return function(test: TestKit.TestFn)
 		Equal(L.GiftText("Argent", key), "Clé de glace", "2e cadeau : la clé seule")
 		Equal(L.GiftText("Argent", nil), "Argent")
 		Equal(L.GiftText("", epic), "Coffre de glace")
-		-- « alone » vient de DailyRules.IceGift (même règle que le serveur) : 2e cadeau seul, 1er et 14e en plus.
+		-- « alone » vient de DailyRules.IceGift (même règle que le serveur) : depuis le 2026-12-10 soir (CALENDRIER_CADEAUX
+		-- §11), 1er cadeau sans glace, 2e (Épique+) et 3e (clé) seuls, 14e en plus.
 		local DailyRules = require(ReplicatedStorage.Shared.Utilities.DailyRules) :: any
-		local floor1, alone1 = DailyRules.IceGift(0)
+		local floor1 = DailyRules.IceGift(0)
 		local floor2, alone2 = DailyRules.IceGift(1)
-		Equal(floor1, "Epic")
-		Equal(alone1, false)
-		Equal(floor2, "Legendary")
+		local floor3, alone3 = DailyRules.IceGift(2)
+		Equal(floor1, nil)
+		Equal(floor2, "Epic")
 		Equal(alone2, true)
+		Equal(floor3, "Legendary")
+		Equal(alone3, true)
 	end)
 
 	test("scène d'ouverture : titre du coffre de glace d'après son plancher", function()
