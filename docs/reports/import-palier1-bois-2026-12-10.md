@@ -1,0 +1,88 @@
+# Import — Paliers manquants de la V1 : tapis roulant, canon à neige, location — 2026-12-10
+
+Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+
+Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC-088) : modèles des paliers visuels qui manquaient pour la V1 du 26/12. Palier 1 « blocs couleur bois » (DEC-077, planche 112 = modèle du palier 1) : clés `Block*` (SmoothPlastic, bruns unis, gris pierre), neige, **une seule touche chaude par objet**, jamais de couleur vive (les planches 111 et 114 ne servent que pour les formes) ; aucun texte ni marque modélisé (DEC-050).
+
+**Contrats lus dans le code avant de modéliser** :
+- Tapis : `Config/V1Look` (`ground.carpet = School/MET_School_Carpet_A`, repère `Carpet_1`), `SchoolController.CARPET_MARKS` (positions des repères), `V1Service` (pose au repère). Le tapis n'a **pas de versions** dans le code aujourd'hui (pas de `lookAssets`, pas de cible `Look`) : les versions 1 et 3 sont prêtes à brancher (voir « Branchement proposé »).
+- Canon à neige : seul `Tree/MET_Tree_SnowCannon` (bois, ≈ palier 2) est cité (`Config/SkillVisuals`, enveloppe 7,26 × 9,41 × 7,49) ; `MET_Equip_SnowCannon_A` (P2, ≈ palier 3) n'est branché nulle part.
+- Location : `Config/Buildings.Rental` (emprise 20 × 14, `assets` = `_L1_V3` puis `_L1`, `levelAssets[2]` = `_L2_V2`, `signs`, recoloration `Customization.Recolorable.Rental`). La location n'a **pas de versions** (`LookRules.TargetOfKind` renvoie nil, « ex. la location »).
+
+## Fichiers
+
+- Script : `tools/blender/model_palier1_bois.py` (régénérable, rien à la main) : `blender --background --factory-startup --python tools/blender/model_palier1_bois.py -- . [--no-render]`
+- Source : `assets/blender/kit_palier1/palier1_bois.blend`
+- Export : `assets/models/kit_palier1/carpet_look1.fbx` (97 Ko) → `MET_School_Carpet_A_Look1`
+- Image de contrôle : `docs/reports/img/import-palier1-bois-carpet-look1-2026-12-10.png`
+- Finition Studio : `tools/blender/finish_palier1_bois_studio.luau` (généré, non exécuté)
+
+## `MET_School_Carpet_A_Look1`
+
+| Mesure (FBX relu) | Valeur |
+|---|---|
+| Triangles | **2072** (budget 2500) |
+| MeshParts | 11 |
+| Size dans Studio (X × Y × Z) | **11,00 × 14,00 × 134,00 studs** (3,08 × 3,92 × 37,52 m à 0,28 m/stud) |
+| Sous le sol | non |
+
+| MeshPart | Triangles | Matière Roblox | Couleur | Texture |
+|---|---|---|---|---|
+| `MET_School_Carpet_A_Look1_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
+| `MET_School_Carpet_A_Look1_Belt_Rubber` | 140 | Rubber | #1C1C1E | — |
+| `MET_School_Carpet_A_Look1_BlockDark` | 24 | SmoothPlastic | #6B4528 | — |
+| `MET_School_Carpet_A_Look1_BlockIron` | 12 | SmoothPlastic | #2A2D33 | — |
+| `MET_School_Carpet_A_Look1_BlockLight` | 348 | SmoothPlastic | #8A5A34 | — |
+| `MET_School_Carpet_A_Look1_BlockStone` | 48 | SmoothPlastic | #8C8C88 | — |
+| `MET_School_Carpet_A_Look1_BlockTimber` | 616 | SmoothPlastic | #4A3020 | — |
+| `MET_School_Carpet_A_Look1_RailLight_Light` | 280 | Neon | #FFB65C | — |
+| `MET_School_Carpet_A_Look1_Rubber` | 12 | Rubber | #1C1C1E | — |
+| `MET_School_Carpet_A_Look1_Sign_BlockSand` | 12 | SmoothPlastic | #C4A06E | — |
+| `MET_School_Carpet_A_Look1_Snow` | 572 | Snow | #F4F7FB | — |
+
+Pièces nommées pour le code :
+- Même contrat que `MET_School_Carpet_A` (palier 2, en jeu) : boîte `_Anchor` 11 × 14 × 134 studs, pivot = repère `Carpet_1` de la butte `MET_School_Ground_A`, bande `*_Belt_Rubber` au même profil (8 studs à plat, pente de 8 %, replat), repères `Belt_0..3`, `RideStart`, `RideEnd`, `Exit`, `Queue_1..3`, `Lights_1..2` aux mêmes positions (`SchoolController.CARPET_MARKS`), collisions de la bande et des carters identiques, rubans `*_RailLight_Light` (allumés par `SchoolController`). Remplacement sans toucher au code des routes.
+- Palier 1 (DEC-077) : bordures et carters en blocs bruns, tambours en bloc gris pierre, pupitre brun à bouton sombre, **une seule touche chaude** (les rubans `RailLight`). Aucun jaune ni rouge.
+- Portique d'entrée sur la file (entre `Queue_1` et `Queue_2`) : socles de pierre, poteaux de bloc clair, linteau sombre, planche **vierge** `MET_School_Carpet_A_Look1_Sign_BlockSand` (brun sable) (6,6 × 1,8 studs, face −Z Roblox) pour le texte « Tapis débutants » (SurfaceGui, Strings ; DEC-050). Repère `Sign`. Passage libre de 5,4 studs entre les poteaux.
+- Tunnel : 8 cadres de blocs tous les 10 studs sur la moitié basse, dalles plates en escalier (6 studs au-dessus de la bande), neige sur chaque dalle ; **sans collision** (comme les arceaux du palier 2), seuls le portique (`PortalL`, `PortalR`, `PortalTop`) en a.
+
+Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot, studs) :
+
+| Repère | Position (x ; y ; z) | Orientation |
+|---|---|---|
+| `Belt_0` | (0,00 ; 0,87 ; -59,00) | — |
+| `Belt_1` | (0,00 ; 1,05 ; -49,00) | — |
+| `Belt_2` | (0,00 ; 9,19 ; 53,00) | — |
+| `Belt_3` | (0,00 ; 9,51 ; 61,00) | — |
+| `RideStart` | (0,00 ; 0,85 ; -58,00) | LookVector (0 ; 0 ; 1) |
+| `RideEnd` | (0,00 ; 9,49 ; 60,50) | LookVector (0 ; 0 ; 1) |
+| `Exit` | (-5,00 ; 8,89 ; 63,00) | LookVector (-1 ; 0 ; 0) |
+| `Queue_1` | (0,00 ; 0,25 ; -63,40) | LookVector (0 ; 0 ; 1) |
+| `Queue_2` | (0,00 ; 0,25 ; -65,20) | LookVector (0 ; 0 ; 1) |
+| `Queue_3` | (0,00 ; 0,25 ; -66,80) | LookVector (0 ; 0 ; 1) |
+| `Lights_1` | (0,00 ; 2,85 ; -60,60) | — |
+| `Lights_2` | (0,00 ; 11,49 ; 62,50) | — |
+| `Sign` | (0,00 ; 9,95 ; -65,90) | LookVector (0 ; 0 ; -1) |
+
+Collisions : dossier `Colliders`, 15 Parts invisibles (Belt_1, KerbL_1, KerbR_1, Belt_2, KerbL_2, KerbR_2, Belt_3, KerbL_3, KerbR_3, HousingBottom, HousingTop, Console, PortalL, PortalR, PortalTop) ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `Stage` = 1.
+
+## Branchement proposé (Lead)
+
+Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :
+1. **Tapis** : `V1Look` pose un seul modèle (`ground.carpet`). Pour les paliers, soit une liste par version (`carpetLooks = { [1] = "School/MET_School_Carpet_A_Look1", [2] = "School/MET_School_Carpet_A", [3] = "School/MET_School_Carpet_A_Look3" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.
+
+## Checklist d'import (Studio Director, DEC-025, après accord)
+
+1. Open Cloud `POST /assets/v1/assets` : un seul envoi par FBX (type Model), puis `insert_asset` dans `MET_ImportStaging`.
+2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets.School`) :
+   - `FinishImport { name = "MET_School_Carpet_A_Look1", folder = "School", x = 11, y = 14, z = 134, parts = 11 }`
+3. Sélectionner le ou les Models, coller `tools/blender/finish_palier1_bois_studio.luau` ; sortie attendue : une ligne `[MET] <nom> : n SurfaceAppearance, n Parts de collision, n repères…` par modèle.
+4. Palette : les clés du village `Cream`, `Ice`, `Rope`, `PaintBlue`, `Water`, `BlockDark`, `BlockLight`, `BlockTimber`, `BlockStone`, `BlockIron`, `Pane`, `BlockSand`, `Primary`, `Secondary`, `Accent` ne sont pas dans la copie Studio `tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table `EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.
+5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).
+
+## Limites
+
+- Rien n'est importé : statut **généré, exporté, FBX relu**. Captures Studio en qualité haute et basse (éclairage Realistic) à faire à l'import, sur la butte `MET_School_Ground_A`, avec un Play pour voir les élèves monter sous le tunnel.
+- Les clés `Block*`, `BlockIron`, `Pane`, `Primary`, `Secondary` et la valeur brune d'`Accent` ne sont pas dans la copie Studio d'ApplyPalette : la finition les pose (table `EXTRA`) ; un avertissement « clé inconnue » est sans conséquence.
+- Les SurfaceAppearance ne sont pas utilisées au palier 1 (blocs lisses, DEC-077).

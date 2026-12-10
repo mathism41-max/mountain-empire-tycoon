@@ -1,0 +1,383 @@
+# model_palier1_bois.py : modeles des paliers visuels qui manquaient pour la V1 (DEC-077, planches 112, 114, 111, 31, 64b) :
+#   MET_School_Carpet_A_Look1  : tapis roulant des debutants, palier 1 « blocs couleur bois » (planche 114, palier 1)
+#   MET_Equip_SnowCannon_A_Look1 : canon a neige, palier 1 en blocs (planche 111, formes du palier 1, couleurs bois)
+#   MET_Building_Rental_L1_Look1 : location de skis, palier 1 en blocs (planches 31 niveau 1 et 64b palier 1)
+#   MET_School_Carpet_A_Look3  : tapis roulant, palier 3 « realiste et riche » (planche 114, palier 3)
+# Proprietaire : art-blender-artist. Blender 5.3 headless, rien a la main.
+# Usage : blender --background --factory-startup --python tools/blender/model_palier1_bois.py -- <racine> [--no-render]
+#         [--render=<fichier>,<fichier>]  (planches a refaire ; par defaut : toutes)
+# Sorties : assets/models/kit_palier1/<objet>.fbx (+ _parts.json), assets/blender/kit_palier1/palier1_bois.blend,
+#   docs/reports/img/import-palier1-bois-<objet>-<date>.png (avatar de 5 studs), tools/blender/finish_palier1_bois_studio.luau,
+#   docs/reports/import-palier1-bois-<date>.md.
+#
+# Conventions (Art Bible §20-§23, skill import-blender-roblox) : construction en studs, export en metres (1 stud = 0,28 m),
+# origine au sol au centre de l'emprise, facade +Y Blender = -Z Roblox, une matiere par MeshPart, aucune MeshPart ne
+# collisionne (Colliders = Parts simples), reperes = Attachments sous `Markers`, aucun texte ni marque modelise (DEC-050).
+# Palier 1 (DEC-077) : blocs lisses bruns, un peu de gris pierre et de blanc, jamais de couleur vive, une touche chaude.
+#
+# Contrats repris du code et des fiches (ne pas changer sans le Lead) :
+#  - tapis : meme boite `_Anchor` que MET_School_Carpet_A (11 x 14 x 134 studs, pivot = repere `Carpet_1` de la butte),
+#    meme profil de bande (model_v1_beginner.py : 8 studs a plat, pente de 8 %, replat), memes reperes `Belt_0..3`,
+#    `RideStart`, `RideEnd`, `Exit`, `Queue_1..3`, `Lights_1..2` (SchoolController.CARPET_MARKS), memes collisions, pieces
+#    `*_RailLight_*` (allumees par SchoolController) ;
+#  - canon : enveloppe et reperes de MET_Tree_SnowCannon (7,26 x 9,41 x 7,49 ; `HeadPivot`, `Nozzle`, `FanAxis` ; groupes
+#    `Head` et `Fan`), pour etre interchangeable dans Config/SkillVisuals ;
+#  - location : emprise Config/Buildings.Rental 20 x 14 studs, enveloppe proche de MET_Building_Rental_L1_V3
+#    (16,48 x 14,66 x 12,46), enseigne vierge pour `signs`, emplacements de couleur `_Primary` / `_Secondary` / `_Accent`
+#    (CustomizeRules.SlotOfName).
+import bpy, sys, os, math
+from mathutils import Vector, Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import met_kit as K
+from met_kit import R
+import village_kit as V
+import kit_sheet as S
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
+DO_RENDER = "--no-render" not in argv
+RENDER_ONLY = set()
+for _a in argv:
+    if _a.startswith("--render="):
+        RENDER_ONLY = {x for x in _a.split("=", 1)[1].split(",") if x}
+CAT = "kit_palier1"
+SLUG = "palier1_bois"
+
+S.register_keys(dict(S.BLOCK_KEYS))
+S.register_keys({
+    "BlockIron": ("2A2D33", "SmoothPlastic", 0.55, 0.0, True, "palier 1 : fer lisse gris tres fonce (poulies, ferrures)"),
+    "Pane": ("CFE3F0", "Glass", 0.05, 0.0, False, "vitre claire (transparence 0,45 posee par la finition)"),
+    "BlockSand": ("C4A06E", "SmoothPlastic", 0.60, 0.0, True, "palier 1 : bloc brun sable des planches d'enseigne vierges"),
+})
+# Emplacements de couleur de la location (CustomizeRules.SlotOfName) : bruns du palier 1 par defaut. `Accent` existe deja
+# dans la palette (bleu de piste) : la valeur est remplacee pour ce lot seulement (fiche et table EXTRA de la finition).
+SLOT_KEYS = {
+    "Primary": ("5A3B26", "SmoothPlastic", 0.60, 0.0, True, "emplacement 1 (porte), brun du palier 1"),
+    "Secondary": ("A27A52", "SmoothPlastic", 0.60, 0.0, True, "emplacement 2 (encadrements), brun clair du palier 1"),
+    "Accent": ("4A3020", "SmoothPlastic", 0.60, 0.0, True, "emplacement 3 (planches de rive), brun sombre du palier 1"),
+}
+S.register_keys(SLOT_KEYS)
+K.PALETTE.update(SLOT_KEYS)
+
+T_, L_, D_, ST, IR = "BlockTimber", "BlockLight", "BlockDark", "BlockStone", "BlockIron"
+
+
+# =========================================================================================================== tapis : contrat
+# Repris de model_v1_beginner.py (MET_School_Carpet_A) : profil de la butte et position de la bande, en studs.
+Y_FOOT, Y_TOP, Y_BANK, HY = 58.0, -50.0, -63.0, 75.0
+SLOPE = 0.08
+HTOP = SLOPE * (Y_FOOT - Y_TOP)
+LIFT = 0.25
+CARPET_X = 33.0
+BELT_Y0, BELT_Y1 = 66.0, -54.0
+CARPET_C = (CARPET_X, (BELT_Y0 + 8.0 + (BELT_Y1 - 6.0)) / 2)
+ROWS = [75, 70, 64, 62, 60, 58, 56, 54, 52, 30, 10, -10, -30, -44, -46, -48, -50, -52, -54, -58, -61, -63, -65, -68,
+        -72, -75]
+HW = 1.6                         # demi-largeur de la bande
+OX, OY = CARPET_C
+
+
+def h_raw(y):
+    if y >= Y_FOOT:
+        return 0.0
+    if y >= Y_TOP:
+        return SLOPE * (Y_FOOT - y)
+    if y >= Y_BANK:
+        return HTOP
+    if y >= -HY:
+        return HTOP * (y + HY) / (Y_BANK + HY)
+    return 0.0
+
+
+def h(y, r=4.0, n=32):
+    if y <= -66.0:
+        return h_raw(y)
+    return sum(h_raw(y - r + 2 * r * (i + 0.5) / n) for i in range(n)) / n
+
+
+def belt_top(y):
+    return h(y) + LIFT + 0.6
+
+
+def sweep(a, key, x0, x1, pts):
+    """Boite balayee le long d'une polyligne (y, z_bas, z_haut), section rectangulaire de x0 a x1."""
+    b = a.bm(key)
+    ring = []
+    for y, zb, zt in pts:
+        ring.append([b.verts.new(Vector(v)) for v in ((x0, y, zb), (x1, y, zb), (x1, y, zt), (x0, y, zt))])
+    for i in range(len(ring) - 1):
+        r0, r1 = ring[i], ring[i + 1]
+        for k in range(4):
+            j = (k + 1) % 4
+            b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    b.faces.new(ring[0])
+    b.faces.new(list(reversed(ring[-1])))
+    return [v for r in ring for v in r]
+
+
+def carpet_rows():
+    ys = [y for y in ROWS if BELT_Y1 <= y <= BELT_Y0]
+    return sorted(set(ys + [BELT_Y0, BELT_Y1]), reverse=True)
+
+
+def ly(y):
+    """y de la butte (repere de MET_School_Ground_A) -> y local du tapis."""
+    return y - OY
+
+
+def carpet_contract(a, extra_cols=()):
+    """Bande, reperes et collisions identiques a MET_School_Carpet_A (contrat de SchoolController et V1Service)."""
+    cols, markers = V.Cols(), {}
+    ys = carpet_rows()
+    a.group = "Belt"
+    sweep(a, "Rubber", -HW, HW, [(ly(y), h(y) + LIFT + 0.05, h(y) + LIFT + 0.6) for y in ys])
+    a.group = None
+    a.bx("Rubber", (-HW, ly(BELT_Y0 + 3.4), LIFT), (HW, ly(BELT_Y0 + 5.4), LIFT + 0.12))       # tapis d'embarquement
+    for i, y in enumerate((BELT_Y0, Y_FOOT - 2.0, Y_TOP + 4.0, BELT_Y1)):
+        markers[f"Belt_{i}"] = ((0.0, ly(y), h(y) + LIFT + 0.62), None)
+    markers["RideStart"] = ((0.0, ly(BELT_Y0 - 1.0), h(BELT_Y0 - 1.0) + LIFT + 0.6), (0, -1, 0))
+    markers["RideEnd"] = ((0.0, ly(BELT_Y1 + 0.5), h(BELT_Y1) + LIFT + 0.6), (0, -1, 0))
+    markers["Exit"] = ((-5.0, ly(BELT_Y1 - 2.0), HTOP + LIFT), (-1, 0, 0))
+    for i, y in enumerate((BELT_Y0 + 4.4, BELT_Y0 + 6.2, BELT_Y0 + 7.8), start=1):
+        markers[f"Queue_{i}"] = ((0.0, ly(y), LIFT), (0, -1, 0))
+    zb, zt = h(BELT_Y0) + LIFT, h(BELT_Y1) + LIFT
+    markers["Lights_1"] = ((0.0, ly(BELT_Y0 + 1.6), zb + 2.6), None)
+    markers["Lights_2"] = ((0.0, ly(BELT_Y1 - 1.5), zt + 2.6), None)
+    V.anchor(a, (-5.5, -67.0, 0.0), (5.5, 67.0, 14.0))
+    th = 0.6
+    ang = math.atan(SLOPE)
+    for i, (y0, y1, an) in enumerate([(BELT_Y0, Y_FOOT, 0.0), (Y_FOOT, Y_TOP, ang), (Y_TOP, BELT_Y1, 0.0)], start=1):
+        h0, h1 = h_raw(y0), h_raw(y1)
+        ln = math.hypot(y0 - y1, h1 - h0)
+        n = Vector((0.0, math.sin(an), math.cos(an)))
+        mid = Vector((0.0, (y0 + y1) / 2 - OY, (h0 + h1) / 2 + LIFT + 0.6)) - n * th / 2
+        cols.add_c(f"Belt_{i}", tuple(mid), (2 * HW, ln, th), rotx=-an)
+        for sx in (-1, 1):
+            cols.add_c(f"Kerb{'R' if sx > 0 else 'L'}_{i}", tuple(mid + Vector((sx * (HW + 0.25), 0, 0.2))),
+                       (0.5, ln, th + 0.4), rotx=-an)
+    cols.add("HousingBottom", (-HW - 0.7, ly(BELT_Y0), 0), (HW + 0.7, ly(BELT_Y0 + 3.4), zb + 1.3))
+    cols.add("HousingTop", (-HW - 0.7, ly(BELT_Y1 - 3.0), 0), (HW + 0.7, ly(BELT_Y1), zt + 1.3))
+    cx, cy = HW + 3.2, ly(BELT_Y0 + 2.0)
+    cols.add("Console", (cx - 0.55, cy - 0.45, 0), (cx + 0.55, cy + 0.45, zb + 3.25))
+    for c in extra_cols:
+        cols.append(c)
+    return cols, markers, (zb, zt, cx, cy)
+
+
+CARPET_DOC = ("Même contrat que `MET_School_Carpet_A` (palier 2, en jeu) : boîte `_Anchor` 11 × 14 × 134 studs, pivot = "
+              "repère `Carpet_1` de la butte `MET_School_Ground_A`, bande `*_Belt_Rubber` au même profil (8 studs à plat, "
+              "pente de 8 %, replat), repères `Belt_0..3`, `RideStart`, `RideEnd`, `Exit`, `Queue_1..3`, `Lights_1..2` aux "
+              "mêmes positions (`SchoolController.CARPET_MARKS`), collisions de la bande et des carters identiques, rubans "
+              "`*_RailLight_Light` (allumés par `SchoolController`). Remplacement sans toucher au code des routes.")
+
+
+# =========================================================================================================== tapis palier 1
+def b_carpet_look1(a):
+    """Palier 1 : bande sur bordures de blocs, carters en blocs bruns, portique d'entree a socles de pierre et planche
+    vierge, tunnel de cadres de blocs a dalles de toit plates en escalier (planche 114, palier 1)."""
+    ys = carpet_rows()
+    # bordures en blocs (brun sombre) et ruban lumineux (seule touche chaude) sur l'arete interieure
+    for sx in (-1, 1):
+        x0, x1 = sorted((sx * HW, sx * (HW + 0.6)))
+        sweep(a, T_, x0, x1, [(ly(y), h(y) + LIFT - 0.1, h(y) + LIFT + 1.0) for y in ys])
+        a.group = "RailLight"
+        lx0, lx1 = sorted((sx * (HW + 0.06), sx * (HW + 0.24)))
+        sweep(a, "Light", lx0, lx1, [(ly(y), h(y) + LIFT + 1.0, h(y) + LIFT + 1.06) for y in ys])
+        a.group = None
+    # carters d'entrainement (bas) et de renvoi (haut) : blocs bruns, couvercle clair, tambour carre
+    zb, zt = h(BELT_Y0) + LIFT, h(BELT_Y1) + LIFT
+    for (y0, y1, z) in ((BELT_Y0, BELT_Y0 + 3.4, zb), (BELT_Y1 - 3.0, BELT_Y1, zt)):
+        a.bx(D_, (-HW - 0.7, ly(y0), z - 0.1), (HW + 0.7, ly(y1), z + 1.1))
+        a.bx(L_, (-HW - 0.8, ly(y0) - 0.1, z + 1.1), (HW + 0.8, ly(y1) + 0.1, z + 1.35))
+        a.bx("Snow", (-HW - 0.7, ly(y0), z + 1.35), (HW + 0.7, ly(y1), z + 1.5), bevel=0.06, smooth=True)
+        yc = ly(BELT_Y0) if y0 == BELT_Y0 else ly(BELT_Y1)
+        a.bx(ST, (-HW - 0.95, yc - 0.6, z + 0.0), (HW + 0.95, yc + 0.6, z + 1.0))          # tambour en bloc
+    # pupitre de commande (bas) : poteau de bloc, tablette, bouton d'arret sombre (pas de couleur vive, DEC-077)
+    cx, cy = HW + 3.2, ly(BELT_Y0 + 2.0)
+    a.bx(T_, (cx - 0.45, cy - 0.35, zb - 0.25), (cx + 0.45, cy + 0.35, zb + 3.0))
+    a.bx(L_, (cx - 0.55, cy - 0.45, zb + 3.0), (cx + 0.55, cy + 0.45, zb + 3.25))
+    a.bx(IR, (cx - 0.18, cy + 0.35, zb + 2.3), (cx + 0.18, cy + 0.5, zb + 2.66))
+    a.bx("Snow", (cx - 0.5, cy - 0.4, zb + 3.25), (cx + 0.5, cy + 0.4, zb + 3.45), bevel=0.06, smooth=True)
+    # barre d'arret au sommet : deux poteaux de bloc et une lisse claire
+    yb = ly(BELT_Y1 - 1.0)
+    for sx in (-1, 1):
+        a.bx(T_, (sx * (HW + 1.0) - 0.25, yb - 0.25, zt - 0.2), (sx * (HW + 1.0) + 0.25, yb + 0.25, zt + 3.2))
+    a.bx(L_, (-HW - 1.3, yb - 0.3, zt + 2.7), (HW + 1.3, yb + 0.3, zt + 3.2))
+    # tunnel : cadres tous les 10 studs, dalles plates en escalier (degagement de 6 studs au-dessus de la bande)
+    frames = [64.0, 54.0, 44.0, 34.0, 24.0, 14.0, 4.0, -6.0]
+    PX, PW = 3.4, 0.9
+    under = []
+    for i in range(len(frames) - 1):
+        y_hi = frames[i + 1]                       # bout amont (plus haut) du module
+        under.append(belt_top(y_hi) + 6.0)
+    for i, y in enumerate(frames):
+        adj = [under[j] for j in (i - 1, i) if 0 <= j < len(under)]
+        top, low = max(adj), min(adj)
+        for sx in (-1, 1):
+            a.bx(T_, (sx * PX - PW / 2, ly(y) - PW / 2, h(y) + LIFT - 0.2), (sx * PX + PW / 2, ly(y) + PW / 2, top))
+        a.bx(T_, (-PX - PW / 2, ly(y) - 0.4, low - 0.7), (PX + PW / 2, ly(y) + 0.4, low))         # linteau
+    for i in range(len(frames) - 1):
+        y0, y1 = frames[i], frames[i + 1]
+        z = under[i]
+        a.bx(L_, (-PX - 0.9, ly(y0) + 0.5, z), (PX + 0.9, ly(y1) - 0.5, z + 0.8))
+        a.bx("Snow", (-PX - 0.8, ly(y0) + 0.4, z + 0.8), (PX + 0.8, ly(y1) - 0.4, z + 1.15), bevel=0.1, smooth=True)
+        for sx in (-1, 1):                                                                       # lisses basses
+            a.beam(L_, (sx * PX, ly(y0) - PW / 2, h(y0) + 2.0), (sx * PX, ly(y1) + PW / 2, h(y1) + 2.0), 0.55, 0.7)
+    # portique d'entree : socles de pierre, poteaux de bloc clair, linteau sombre, planche VIERGE (texte : SurfaceGui)
+    yp = ly(BELT_Y0 + 5.8)
+    for sx in (-1, 1):
+        x = sx * 3.45
+        a.bx(ST, (x - 1.0, yp - 1.0, 0), (x + 1.0, yp + 1.0, 1.8))
+        a.bx("Snow", (x - 0.95, yp - 0.95, 1.8), (x + 0.95, yp + 0.95, 1.92), bevel=0.04, smooth=True)
+        a.bx(L_, (x - 0.75, yp - 0.75, 1.8), (x + 0.75, yp + 0.75, 9.6))
+        a.bx(L_, (sx * 2.35 - 0.3, ly(BELT_Y0 + 3.6), 0), (sx * 2.35 + 0.3, yp - 1.0, 1.2))        # bordures du couloir
+    a.bx(T_, (-4.6, yp - 0.8, 9.6), (4.6, yp + 0.8, 10.6))
+    a.bx("Snow", (-4.5, yp - 0.75, 10.6), (4.5, yp + 0.75, 10.85), bevel=0.08, smooth=True)
+    a.group = "Sign"
+    a.bx("BlockSand", (-3.3, yp + 0.8, 9.05), (3.3, yp + 1.1, 10.85))
+    a.group = None
+    extra = V.Cols()
+    for sx, nm in ((-1, "PortalL"), (1, "PortalR")):
+        extra.add(nm, (sx * 3.45 - 1.0, yp - 1.0, 0), (sx * 3.45 + 1.0, yp + 1.0, 9.6))
+    extra.add("PortalTop", (-4.6, yp - 0.8, 9.6), (4.6, yp + 0.8, 10.6))
+    cols, markers, _ = carpet_contract(a, extra)
+    markers["Sign"] = ((0.0, yp + 1.1, 9.95), (0, 1, 0))
+    return dict(cols=cols, markers=markers, expect=(11.0, 14.0, 134.0), attrs={"Stage": 1},
+                groups_doc=[CARPET_DOC,
+                            "Palier 1 (DEC-077) : bordures et carters en blocs bruns, tambours en bloc gris pierre, pupitre "
+                            "brun à bouton sombre, **une seule touche chaude** (les rubans `RailLight`). Aucun jaune ni rouge.",
+                            "Portique d'entrée sur la file (entre `Queue_1` et `Queue_2`) : socles de pierre, poteaux de "
+                            "bloc clair, linteau sombre, planche **vierge** `MET_School_Carpet_A_Look1_Sign_BlockSand` (brun sable) "
+                            "(6,6 × 1,8 studs, face −Z Roblox) pour le texte « Tapis débutants » (SurfaceGui, Strings ; "
+                            "DEC-050). Repère `Sign`. Passage libre de 5,4 studs entre les poteaux.",
+                            "Tunnel : 8 cadres de blocs tous les 10 studs sur la moitié basse, dalles plates en escalier "
+                            "(6 studs au-dessus de la bande), neige sur chaque dalle ; **sans collision** (comme les "
+                            "arceaux du palier 2), seuls le portique (`PortalL`, `PortalR`, `PortalTop`) en a."])
+
+
+# =========================================================================================================== planches
+def butte(coll):
+    """Butte de rendu (profil de MET_School_Ground_A sous le tapis), studs -> metres, rendu seulement."""
+    me = bpy.data.meshes.new("RenderButte")
+    ys = sorted({y for y in range(-75, 76, 2)} | {58, -50, -63}, reverse=True)
+    verts, faces = [], []
+    for y in ys:
+        z = h(y) + LIFT
+        for x in (-12.0, 12.0):
+            verts.append((x * V.U, ly(y) * V.U, z * V.U))
+    for i in range(len(ys) - 1):
+        faces.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    me.from_pydata(verts, [], faces)
+    me.materials.append(V.simple_mat("M_Butte", "EEF3FA", 0.9))
+    ob = bpy.data.objects.new("RenderButte", me)
+    coll.objects.link(ob)
+    return ob
+
+
+def render_sheet(sc, built, mdir):
+    S._TXT_MAT.clear()
+    for b in built:
+        S.preview_materials(root, b["objs"], extra_alpha={"Pane": 0.45})
+    coll = bpy.data.collections.new("Sheet")
+    sc.collection.children.link(coll)
+    ref = V.person(coll, 0.0, 0.0)
+    outs = []
+    res = (800, 560)
+    for b in built:
+        spec = b["spec"]
+        if RENDER_ONLY and spec["file"] not in RENDER_ONLY:
+            continue
+        extra = []
+        if spec.get("carpet"):
+            extra.append(butte(coll))
+        tiles = []
+        for (txt, fmn, fmx, direction, zoom, pxy) in spec["views"]:
+            for bb in built:
+                for o in bb["objs"]:
+                    o.hide_render = (bb is not b) or o.name.endswith("_Anchor")
+            for o in ref:
+                o.location = (pxy[0] * V.U, pxy[1] * V.U, pxy[2] * V.U)
+            for ob in [o for o in sc.objects if o.type == "CAMERA" or o.name.startswith("Label")]:
+                bpy.data.objects.remove(ob)
+            S._scene_ready(sc, res, 32)
+            cam = K.frame_camera(sc, Vector(fmn) * V.U, Vector(fmx) * V.U, direction=direction, lens=45, margin=1.0,
+                                 aspect=res[0] / res[1])
+            c = (Vector(fmn) + Vector(fmx)) * V.U / 2
+            cam.location = c + (cam.location - c) / zoom
+            S.label(sc, f"{spec['short']} : {txt}", res[0] / res[1])
+            p = os.path.join(mdir, f"p1b_tmp_{spec['file']}_{len(tiles)}.png")
+            K.render_to(sc, p)
+            tiles.append(p)
+        rel = f"docs/reports/img/import-palier1-bois-{spec['file'].replace('_', '-')}-{V.TODAY}.png"
+        W_, H_ = S.save_grid(tiles, 2, os.path.join(root, rel))
+        print(f"SHEET {rel} {W_}x{H_}", flush=True)
+        outs.append(rel)
+        for o in extra:
+            bpy.data.objects.remove(o)
+    for o in ref:
+        bpy.data.objects.remove(o)
+    for ob in [o for o in sc.objects if o.name.startswith("Label")]:
+        bpy.data.objects.remove(ob)
+    for b in built:
+        for o in b["objs"]:
+            o.hide_render = o.name.endswith("_Anchor")
+    if RENDER_ONLY:
+        outs = [f"docs/reports/img/import-palier1-bois-{s['file'].replace('_', '-')}-{V.TODAY}.png" for s in SPECS]
+    return outs
+
+
+# =========================================================================================================== lot
+SPECS = [
+    dict(name="MET_School_Carpet_A_Look1", folder="School", builder=b_carpet_look1, budget=2500,
+         file="carpet_look1", short="Tapis roulant, palier 1", carpet=True,
+         views=[("entrée (3/4 avant)", (-6, 30, 0), (6, 67, 12), (0.9, 1.25, 0.6), 1.35, (-5.0, ly(BELT_Y0 + 7.8), LIFT)),
+                ("toute la longueur", (-6, -67, 0), (6, 67, 14), (1.4, 0.35, 0.5), 1.0, (-5.0, ly(BELT_Y0 + 7.8), LIFT)),
+                ("haut du tapis (3/4 arrière)", (-6, -67, 0), (6, -30, 14), (0.9, -1.25, 0.6), 1.3,
+                 (-5.0, ly(BELT_Y1 - 2.0), HTOP + LIFT)),
+                ("face (−Z Roblox)", (-6, 50, 0), (6, 67, 12), (0.0, 1.0, 0.18), 1.2, (-5.5, ly(BELT_Y0 + 7.8), LIFT))]),
+]
+
+INTRO = [
+    "Commande : Studio Director, 2026-12-10 (lot Art suivant, agent Art permanent DEC-088) : modèles des paliers visuels "
+    "qui manquaient pour la V1 du 26/12. Palier 1 « blocs couleur bois » (DEC-077, planche 112 = modèle du palier 1) : clés "
+    "`Block*` (SmoothPlastic, bruns unis, gris pierre), neige, **une seule touche chaude par objet**, jamais de couleur vive "
+    "(les planches 111 et 114 ne servent que pour les formes) ; aucun texte ni marque modélisé (DEC-050).",
+    "",
+    "**Contrats lus dans le code avant de modéliser** :",
+    "- Tapis : `Config/V1Look` (`ground.carpet = School/MET_School_Carpet_A`, repère `Carpet_1`), `SchoolController."
+    "CARPET_MARKS` (positions des repères), `V1Service` (pose au repère). Le tapis n'a **pas de versions** dans le code "
+    "aujourd'hui (pas de `lookAssets`, pas de cible `Look`) : les versions 1 et 3 sont prêtes à brancher (voir « Branchement "
+    "proposé »).",
+    "- Canon à neige : seul `Tree/MET_Tree_SnowCannon` (bois, ≈ palier 2) est cité (`Config/SkillVisuals`, enveloppe "
+    "7,26 × 9,41 × 7,49) ; `MET_Equip_SnowCannon_A` (P2, ≈ palier 3) n'est branché nulle part.",
+    "- Location : `Config/Buildings.Rental` (emprise 20 × 14, `assets` = `_L1_V3` puis `_L1`, `levelAssets[2]` = `_L2_V2`, "
+    "`signs`, recoloration `Customization.Recolorable.Rental`). La location n'a **pas de versions** (`LookRules.TargetOfKind` "
+    "renvoie nil, « ex. la location »).",
+]
+
+BRANCH = [
+    "Aucun fichier de `src/` n'est modifié. Propositions pour le **lead-luau-developer**, après l'import :",
+    "1. **Tapis** : `V1Look` pose un seul modèle (`ground.carpet`). Pour les paliers, soit une liste par version "
+    "(`carpetLooks = { [1] = \"School/MET_School_Carpet_A_Look1\", [2] = \"School/MET_School_Carpet_A\", [3] = "
+    "\"School/MET_School_Carpet_A_Look3\" }`) choisie par une cible `Look` « Carpet » (prix : game-economy-designer), soit "
+    "le palier 1 en modèle de départ. Même pivot, mêmes repères, mêmes collisions : `SchoolController` n'a rien à changer.",
+]
+
+LIMITS = [
+    "Rien n'est importé : statut **généré, exporté, FBX relu**. Captures Studio en qualité haute et basse (éclairage "
+    "Realistic) à faire à l'import, sur la butte `MET_School_Ground_A`, avec un Play pour voir les élèves monter sous le "
+    "tunnel.",
+    "Les clés `Block*`, `BlockIron`, `Pane`, `Primary`, `Secondary` et la valeur brune d'`Accent` ne sont pas dans la copie "
+    "Studio d'ApplyPalette : la finition les pose (table `EXTRA`) ; un avertissement « clé inconnue » est sans conséquence.",
+    "Les SurfaceAppearance ne sont pas utilisées au palier 1 (blocs lisses, DEC-077).",
+]
+
+V.run_pipeline(root, "model_palier1_bois.py", SLUG, "Paliers manquants de la V1 : tapis roulant, canon à neige, location",
+               SPECS, render_fn=render_sheet, do_render=DO_RENDER,
+               fiche=dict(intro=INTRO, limits=LIMITS, sections=[("Branchement proposé (Lead)", BRANCH)]),
+               finish_title="paliers manquants de la V1 (tapis roulant, canon a neige, location)", category=CAT,
+               fiche_prefix="import", finish_prefix="finish")
+print("PALIER1_BOIS_DONE", flush=True)
