@@ -35,8 +35,8 @@ PLINTH = "MET_ChestArena_Plinth_A"
 KIT = "MET_ChestArena_ChestKit_A"
 GLOW_REST = "16171D"
 LID_OPEN_DEG = 105
-BUDGET_ARENA = 25000
-BUDGET_CHEST = 2000
+BUDGET_ARENA = 20000          # V2 (designs du createur, 2026-12-10)
+BUDGET_CHEST = 2500
 
 # ---------------------------------------------------------------------------------------------------------
 # Cles de matiere (une par MeshPart). Valeurs = look « glace » par defaut ; LOOKS donne glace / obsidienne.
@@ -56,6 +56,11 @@ KEYS = {
     "Aurora": ("F0C85A", "Neon", 0.30, 0.0, False, "aura arc-en-ciel du coffre Divin (teinte animee par le code)"),
     "Obsidian": ("1C1726", "Glass", 0.05, 0.0, False, "eclats d'obsidienne du coffre Limited"),
     "Iris": ("4B2A7A", "Neon", 0.30, 0.0, False, "lisere irise du coffre Limited (teinte animee par le code)"),
+    "DaisIce": ("A9D6EF", "Glacier", 0.20, 0.0, False, "gradins de glace du socle central (V2)"),
+    "Filet": ("E8B84A", "Foil", 0.15, 1.0, False, "filets d'or du socle central (violet lumineux en obsidienne)"),
+    "Rune": ("8FE8FF", "Neon", 0.30, 0.0, False, "runes et cercles lumineux au sol et sur le cadre (pieces plates)"),
+    "Vein": ("E6F7FF", "Glass", 0.10, 0.0, False, "fissures de givre (glace) / veines violettes (obsidienne), plates"),
+    "Shaft": ("FFF1C9", "Neon", 0.30, 0.0, False, "rayons de lumiere tombant du plafond (tres transparents)"),
 }
 S.register_keys(KEYS)
 
@@ -65,78 +70,102 @@ def look(hexc, mat, transp=0.0, refl=0.0):
 
 
 # Arene : look par cle (glace / obsidienne). Les memes MeshParts, recolorees par la finition.
+# V2 (designs 01 a 03 du createur) : gradins de glace claire a filets d'or, cadre hexagonal d'or, runes au sol,
+# fissures de givre (glace) / veines violettes lumineuses (obsidienne), rayons de lumiere, socles de pierre grise.
 ARENA_LOOKS = {
     "Ice": {
         "CaveIce": look("7BB1DA", "Glacier"),
         "FloorIce": look("A9D2EE", "Ice", 0.0, 0.05),
         "DeepIce": look("6FB2E0", "Ice"),
         "ClearIce": look("CFF1FF", "Glass", 0.3),
-        "PedStone": look("2C3A55", "Slate"),
+        "PedStone": look("9AA8B6", "Slate"),
         "PedIce": look("D6F4FF", "Glass", 0.35),
         "Rarity": look("7FE6FF", "Neon"),
         "CrystalGlow": look("7FE9FF", "Neon"),
         "Snow": look("EAF2FB", "Snow"),
+        "DaisIce": look("A9D6EF", "Glacier"),
+        "Gold": look("E8B84A", "Foil", 0.0, 0.1),
+        "Filet": look("E8B84A", "Foil", 0.0, 0.1),
+        "Rune": look("8FE8FF", "Neon"),
+        "Vein": look("E6F7FF", "Glass", 0.4),
+        "Shaft": look("FFF1C9", "Neon", 0.86),
     },
     "Obsidian": {
         "CaveIce": look("1A1622", "Glass", 0.0, 0.1),
         "FloorIce": look("0E0C13", "Glass", 0.0, 0.25),
         "DeepIce": look("241B36", "Glass", 0.0, 0.2),
         "ClearIce": look("3B2A5E", "Glass", 0.25),
-        "PedStone": look("110F15", "Basalt"),
+        "PedStone": look("16131C", "Basalt"),
         "PedIce": look("2A1E46", "Glass", 0.3),
         "Rarity": look("9B5CFF", "Neon"),
         "CrystalGlow": look("A46BFF", "Neon"),
         "Snow": look("2E2838", "Slate"),
+        "DaisIce": look("17131F", "Glass", 0.0, 0.25),
+        "Gold": look("C9A04A", "Foil", 0.0, 0.1),
+        "Filet": look("9B5CFF", "Neon"),
+        "Rune": look("B07CFF", "Neon"),
+        "Vein": look("9B5CFF", "Neon"),
+        "Shaft": look("B48CFF", "Neon", 0.86),
     },
 }
 
-# Coffres : pieces (groupes) de chaque rarete. Partage : Body, Lid, Trim, LidTrim, Glow (les 7) ; Gem (Epique et plus).
-SHARED = ["Body", "Lid", "Trim", "LidTrim", "Glow"]
+# Coffres V2 (designs 04 a 11 du createur) : meme gabarit pour les 7 (voute haute et creuse, ferrures rivetees,
+# plaques d'angle a clou de gemme, moraillon en ecusson, serrure, poignees en anneau, lisere lumineux), ornements
+# par palier. Les gravures (montagnes, sapins, volutes) et les fissures sont des pieces PLATES (2 triangles par trait).
+SHARED = ["Body", "Lid", "Trim", "LidTrim", "Glow", "Seam", "Stud"]
 RARITY_ORDER = ["Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited"]
 RARITY_FR = {"Common": "Commun", "Rare": "Rare", "Epic": "Épique", "Legendary": "Légendaire", "Mythic": "Mythique",
              "Divine": "Divin", "Limited": "Limited"}
-# couleur de la rarete (Config/Rarities, Art Bible §47) : lueur du coffre ouvert, halo, socle
+# couleur de la rarete (Config/Rarities, Art Bible §47) : lisere, lueur du coffre ouvert, halo, socle
 RARITY_HEX = {"Common": "60BA60", "Rare": "4682DC", "Epic": "9650C8", "Legendary": "E2B03C", "Mythic": "E8343F",
               "Divine": "F0C85A", "Limited": "7A4AD0"}
 TIER_PARTS = {
-    "Common": [],
-    "Rare": ["RareBase", "RareLid"],
-    "Epic": ["Gem", "EpicLid"],
-    "Legendary": ["Gem", "LegBase", "LegLid"],
-    "Mythic": ["Gem", "MythBase", "MythVein", "MythLid"],
-    "Divine": ["Gem", "DivBase", "DivLid", "DivLidAura"],
-    "Limited": ["Gem", "LimBase", "LimLid", "LimIris"],
+    "Common": ["Engrave", "HaspGem"],
+    "Rare": ["Engrave", "HaspGem", "RareBase", "RareLid"],
+    "Epic": ["Engrave", "Gem", "GemSet", "EpicBase", "EpicLid"],
+    "Legendary": ["Engrave", "Gem", "GemSet", "Scroll", "LegLid"],
+    "Mythic": ["Gem", "GemSet", "MythBase", "MythVein", "MythLid", "MythLidVein"],
+    "Divine": ["Engrave", "Gem", "GemSet", "Scroll", "DivBase", "DivLid", "DivLidAura"],
+    "Limited": ["Engrave", "Gem", "GemSet", "LimBase", "LimLid", "LimIris"],
 }
-LID_GROUPS = {"Lid", "LidTrim", "RareLid", "EpicLid", "LegLid", "MythLid", "DivLid", "DivLidAura", "LimLid"}
+LID_GROUPS = {"Lid", "LidTrim", "HaspGem", "RareLid", "EpicLid", "LegLid", "MythLid", "MythLidVein", "DivLid",
+              "DivLidAura", "LimLid"}
 # teinte animee par le code (un seul script client, Art Bible §47.3 / §55.3) : Rainbow = 7 cles de l'arc-en-ciel dore,
 # Chameleon = violet, sarcelle, vert, cuivre
-COLOR_CYCLE = {("Divine", "DivLidAura"): "Rainbow", ("Divine", "Gem"): "Rainbow",
-               ("Limited", "LimIris"): "Chameleon", ("Limited", "Gem"): "Chameleon"}
+COLOR_CYCLE = {("Divine", "DivLidAura"): "Rainbow", ("Divine", "Gem"): "Rainbow", ("Divine", "Seam"): "Rainbow",
+               ("Limited", "LimIris"): "Chameleon", ("Limited", "Gem"): "Chameleon", ("Limited", "Seam"): "Chameleon"}
+
+
+def _iron(body, trim, stud, extra):
+    d = {"Body": body, "Lid": body, "Trim": trim, "LidTrim": trim, "Stud": stud}
+    d.update(extra)
+    return d
+
 
 CHEST_LOOKS = {
-    "Common": {"Body": look("8A5A34", "Wood"), "Lid": look("8A5A34", "Wood"),
-               "Trim": look("2A2D33", "Metal"), "LidTrim": look("2A2D33", "Metal")},
-    "Rare": {"Body": look("6B7179", "Metal"), "Lid": look("6B7179", "Metal"),
-             "Trim": look("2A2D33", "Metal"), "LidTrim": look("2A2D33", "Metal"),
-             "RareBase": look("3A3E45", "Metal"), "RareLid": look("3A3E45", "Metal")},
-    "Epic": {"Body": look("1E55D6", "SmoothPlastic", 0.0, 0.2), "Lid": look("1E55D6", "SmoothPlastic", 0.0, 0.2),
-             "Trim": look("D5DBE3", "Metal"), "LidTrim": look("D5DBE3", "Metal"),
-             "Gem": look("46B4FF", "Neon"), "EpicLid": look("9EE3FF", "Glass", 0.1, 0.2)},
-    "Legendary": {"Body": look("C9952C", "Metal"), "Lid": look("C9952C", "Metal"),
-                  "Trim": look("7A541A", "Metal"), "LidTrim": look("7A541A", "Metal"),
-                  "Gem": look("FFF1C2", "Neon"), "LegBase": look("F2C14E", "Foil"), "LegLid": look("F2C14E", "Foil")},
-    "Mythic": {"Body": look("7A1020", "SmoothPlastic", 0.0, 0.1), "Lid": look("7A1020", "SmoothPlastic", 0.0, 0.1),
-               "Trim": look("2B1B14", "Metal"), "LidTrim": look("2B1B14", "Metal"),
-               "Gem": look("FF2D2D", "Neon"), "MythBase": look("B8862B", "Metal"),
-               "MythVein": look("FF3A22", "Neon"), "MythLid": look("FF5A2A", "Neon")},
-    "Divine": {"Body": look("F5F1E8", "SmoothPlastic", 0.0, 0.1), "Lid": look("F5F1E8", "SmoothPlastic", 0.0, 0.1),
-               "Trim": look("EFD488", "Metal"), "LidTrim": look("EFD488", "Metal"),
-               "Gem": look("CDB8EE", "Neon"), "DivBase": look("F6DE95", "Foil"),
-               "DivLid": look("F7E7B4", "Foil"), "DivLidAura": look("F0C85A", "Neon")},
-    "Limited": {"Body": look("131118", "Glass", 0.0, 0.3), "Lid": look("131118", "Glass", 0.0, 0.3),
-                "Trim": look("1B1A20", "Metal"), "LidTrim": look("1B1A20", "Metal"),
-                "Gem": look("0F6B6B", "Neon"), "LimBase": look("1C1726", "Glass", 0.0, 0.35),
-                "LimLid": look("1C1726", "Glass", 0.0, 0.35), "LimIris": look("4B2A7A", "Neon")},
+    "Common": _iron(look("8A5A34", "Wood"), look("3A3D44", "Metal"), look("2A2D33", "Metal"),
+                    {"Engrave": look("5A3A20", "Wood"), "HaspGem": look("3CCB6A", "Neon")}),
+    "Rare": _iron(look("5E646D", "Metal"), look("2E3238", "Metal"), look("4AA8FF", "Neon"),
+                  {"Engrave": look("A3ACB8", "Metal"), "HaspGem": look("4AA8FF", "Neon"),
+                   "RareBase": look("2E3238", "Metal"), "RareLid": look("2E3238", "Metal")}),
+    "Epic": _iron(look("6A44C0", "Marble", 0.0, 0.1), look("CDEEFF", "Ice"), look("B07CFF", "Neon"),
+                  {"Engrave": look("E6F6FF", "Ice"), "Gem": look("B36BFF", "Neon"), "GemSet": look("CDEEFF", "Ice"),
+                   "EpicBase": look("9EE3FF", "Glass", 0.1, 0.2), "EpicLid": look("9EE3FF", "Glass", 0.1, 0.2)}),
+    "Legendary": _iron(look("D4A238", "Metal"), look("A8761E", "Metal"), look("FFB020", "Neon"),
+                       {"Engrave": look("F2C14E", "Foil"), "Gem": look("FFB020", "Neon"), "GemSet": look("F2C14E", "Foil"),
+                        "Scroll": look("F2C14E", "Foil"), "LegLid": look("F2C14E", "Foil")}),
+    "Mythic": _iron(look("8A2418", "CrackedLava"), look("3A3533", "Metal"), look("FF2D2D", "Neon"),
+                    {"Gem": look("FF2D2D", "Neon"), "GemSet": look("3A3533", "Metal"), "MythBase": look("D9A441", "Metal"),
+                     "MythVein": look("FF6A1A", "Neon"), "MythLid": look("FF5A2A", "Neon"),
+                     "MythLidVein": look("FF6A1A", "Neon")}),
+    "Divine": _iron(look("F5F1E8", "SmoothPlastic", 0.0, 0.15), look("EFD488", "Metal"), look("F6DE95", "Foil"),
+                    {"Engrave": look("EFD488", "Foil"), "Gem": look("CDB8EE", "Neon"), "GemSet": look("F6DE95", "Foil"),
+                     "Scroll": look("EFD488", "Foil"), "DivBase": look("F6DE95", "Foil"), "DivLid": look("F7E7B4", "Foil"),
+                     "DivLidAura": look("F0C85A", "Neon")}),
+    "Limited": _iron(look("15121E", "Glass", 0.0, 0.3), look("1B1A20", "Metal"), look("DFF3FF", "Neon"),
+                     {"Engrave": look("B4C3F0", "SmoothPlastic"), "Gem": look("0F6B6B", "Neon"),
+                      "GemSet": look("D9A93A", "Foil"), "LimBase": look("1C1726", "Glass", 0.0, 0.35),
+                      "LimLid": look("1C1726", "Glass", 0.0, 0.35), "LimIris": look("4B2A7A", "Neon")}),
 }
 # lueur interieure (Glow) : PointLight LidLight posee par la finition ; Divin et Limited plus forts (DEC-133 point 4)
 LIDLIGHT = {"Common": (1.0, 8), "Rare": (1.5, 9), "Epic": (2.0, 10), "Legendary": (2.5, 12), "Mythic": (3.0, 13),
@@ -147,8 +176,9 @@ LIDLIGHT = {"Common": (1.0, 8), "Rare": (1.5, 9), "Epic": (2.0, 10), "Legendary"
 R0, H0 = 30.0, 22.0            # rayon et hauteur de la grotte
 PED_TOP = 1.7                  # dessus du socle hexagonal (le coffre se pose ici)
 RING_R, RING_N = 10.0, 10      # cercle des petits socles (rayon propose ; 8 a 12 socles possibles)
-PLINTH_Z = 1.4                 # bas des petits socles flottants (le dessus est a PLINTH_Z + PLINTH_H)
-PLINTH_H = 1.25
+PLINTH_Z = 0.0                 # V2 : socles de pierre poses au sol (design 02), l'objet flotte au-dessus
+PLINTH_H = 1.9
+ITEM_FLOAT = 0.55              # hauteur de l'objet tire au-dessus du dessus du socle (repere ItemSpot)
 HALO_C = (0.0, -15.0, 10.5)
 CAM_START = ((0.0, 22.5, 11.5), (0.0, 0.0, 3.6), 50)
 CAM_ZOOM = ((0.0, RING_R + 5.2, 5.4), (0.0, RING_R, PLINTH_Z + PLINTH_H + 1.0), 40)
@@ -213,6 +243,34 @@ def hex_pts(r, z, twist=0.0):
     return [Vector((r * math.cos(twist + math.pi * i / 3), r * math.sin(twist + math.pi * i / 3), z)) for i in range(6)]
 
 
+# Runes inventees pour le jeu (traits simples, aucune ecriture reelle ni logo) : (u, v) dans [-1, 1]
+GLYPHS = [
+    [((0, -1), (0, 1)), ((0, 1), (0.7, 0.4))],
+    [((0, -1), (0, 1)), ((0, 0.4), (0.7, -0.1)), ((0, -0.2), (0.7, -0.7))],
+    [((-0.6, -1), (0, 1)), ((0, 1), (0.6, -1))],
+    [((-0.6, 1), (0, -1)), ((0, -1), (0.6, 1))],
+    [((0, -1), (0, 1)), ((-0.6, 0.5), (0.6, -0.5))],
+    [((-0.5, 0), (0, 1)), ((0, 1), (0.5, 0)), ((0.5, 0), (0, -1)), ((0, -1), (-0.5, 0))],
+    [((-0.5, -1), (-0.5, 1)), ((-0.5, 1), (0.5, 0.3)), ((-0.5, 0.2), (0.5, -0.5))],
+    [((0, -1), (0, 1)), ((0, 0.2), (-0.6, 0.8)), ((0, 0.2), (0.6, 0.8))],
+    [((-0.6, -1), (-0.6, 1)), ((0.6, -1), (0.6, 1)), ((-0.6, 1), (0.6, -1))],
+]
+
+
+def glyph(a, key, c, tu, tv, nrm, su, sv, w, idx):
+    """Rune plate centree en c (tu : largeur, tv : hauteur, nrm : face visible)."""
+    c, tu, tv = Vector(c), Vector(tu), Vector(tv)
+    for (p, q) in GLYPHS[idx % len(GLYPHS)]:
+        ribbon(a, key, [c + tu * (p[0] * su) + tv * (p[1] * sv), c + tu * (q[0] * su) + tv * (q[1] * sv)], w, nrm)
+
+
+def flat_ring(a, key, r0, r1, n=64, z=0.025):
+    for i in range(n):
+        t0, t1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        S.quad(a, key, [(r0 * math.cos(t0), r0 * math.sin(t0), z), (r1 * math.cos(t0), r1 * math.sin(t0), z),
+                        (r1 * math.cos(t1), r1 * math.sin(t1), z), (r0 * math.cos(t1), r0 * math.sin(t1), z)], (0, 0, 1))
+
+
 # =========================================================================================================
 # 1. ARENE
 def b_arena(a):
@@ -263,63 +321,82 @@ def b_arena(a):
     a.faces("FloorIce", verts, faces)
     a.keep_normals.add("Floor_FloorIce")
 
-    # --- socle hexagonal central (pierre bleu nuit, dalle de glace, lueur de rarete dessous et aux aretes) ---
+    # --- socle central V2 (designs 02 et 03) : 3 gradins de glace claire, filets d'or, dalle translucide, escalier ---
     a.group = "Pedestal"
-    hex_prism(a, "PedStone", 6.0, 0.0, 0.6, rtop=5.8)
-    hex_prism(a, "PedStone", 5.0, 0.6, 1.3, rtop=4.8)
-    hex_prism(a, "PedIce", 4.4, 1.32, PED_TOP)
-    # gradins avant (marches) : deux demi-dalles sur la face +Y
-    a.bx("PedStone", (-2.2, 5.0, 0.0), (2.2, 6.6, 0.3), bevel=0.05)
-    a.group = "PedGlow"
-    hex_prism(a, "Rarity", 4.15, 1.26, 1.33)                          # plaque lumineuse sous la glace
-    for (r0, r1, z) in ((5.55, 5.8, 0.6), (4.55, 4.8, 1.3)):           # filets lumineux sur les gradins
-        p0, p1 = hex_pts(r0, z), hex_pts(r1, z)
-        for i in range(6):
-            j = (i + 1) % 6
-            hull_pts(a, "Rarity", [p0[i], p0[j], p1[j], p1[i],
-                                   p0[i] + Vector((0, 0, 0.05)), p0[j] + Vector((0, 0, 0.05)),
-                                   p1[j] + Vector((0, 0, 0.05)), p1[i] + Vector((0, 0, 0.05))])
-    for p in hex_pts(5.02, 0.0):                                       # aretes verticales lumineuses du 2e gradin
-        d = Vector((p.x, p.y, 0)).normalized()
-        a.beam("Rarity", tuple(p + d * 0.02 + Vector((0, 0, 0.62))), tuple(p * 0.96 + d * 0.02 + Vector((0, 0, 1.3))),
-               0.14, 0.08)
-    for i in range(6):                                                 # runes du 1er gradin (6 chevrons)
-        th = math.pi / 6 + math.pi * i / 3
-        c = Vector((5.3 * math.cos(th), 5.3 * math.sin(th), 0.6))
-        t = Vector((-math.sin(th), math.cos(th), 0))
-        n = Vector((math.cos(th), math.sin(th), 0))
-        for s in (-1, 1):
-            a.beam("Rarity", tuple(c + t * s * 0.32 + Vector((0, 0, 0.02))), tuple(c + n * 0.2 + Vector((0, 0, 0.02))),
-                   0.08, 0.05)
+    STEPS = ((6.4, 0.0, 0.5), (5.5, 0.5, 1.0), (4.6, 1.0, 1.42))
+    for (r, z0, z1) in STEPS:
+        hex_prism(a, "DaisIce", r, z0, z1, rtop=r - 0.08)
+    hex_prism(a, "PedIce", 4.3, 1.42, PED_TOP)
+    ap = 6.4 * math.cos(R(30))
+    for k in range(3):
+        a.bx("DaisIce", (-1.5, ap - 0.4, 0.0), (1.5, ap + 1.5 - 0.5 * k, 0.17 * (k + 1)))
     markers["ChestSpot"] = ((0.0, 0.0, PED_TOP), (0.0, 1.0, 0.0))
     markers["PedestalLight"] = ((0.0, 0.0, 1.0), None)
     markers["BurstOrigin"] = ((0.0, 0.0, PED_TOP + 3.0), (0.0, 0.0, 1.0))
 
-    # --- anneau lumineux au sol sous le cercle des socles ---
-    a.group = "Orbit"
-    n = 64
-    pts_i = [Vector(((RING_R - 0.3) * math.cos(2 * math.pi * i / n), (RING_R - 0.3) * math.sin(2 * math.pi * i / n), 0.02)) for i in range(n)]
-    pts_o = [Vector(((RING_R + 0.3) * math.cos(2 * math.pi * i / n), (RING_R + 0.3) * math.sin(2 * math.pi * i / n), 0.02)) for i in range(n)]
-    vv = [tuple(p) for p in pts_i] + [tuple(p) for p in pts_o]
-    ff = [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
-    a.faces("Rarity", vv, ff)
-    a.keep_normals.add("Orbit_Rarity")
+    a.group = "Filet"
+
+    def hex_band(r_in, r_out, z, hgt=0.05):
+        p0, p1 = hex_pts(r_in, z), hex_pts(r_out, z)
+        for i in range(6):
+            j = (i + 1) % 6
+            q = [p0[i], p0[j], p1[j], p1[i]]
+            hull_pts(a, "Filet", q + [v + Vector((0, 0, hgt)) for v in q])
+    for (r, z0, z1) in STEPS:
+        rt = r - 0.08
+        hex_band(rt - 0.22, rt + 0.03, z1 - 0.01)
+    hex_band(4.05, 4.36, PED_TOP - 0.01)
+    hex_band(6.9, 7.25, 0.0, hgt=0.04)
+    for k in range(3):                                                 # chevrons d'or sur les marches
+        y, z = ap + 1.5 - 0.5 * k - 0.12, 0.17 * (k + 1) + 0.015
+        for s in (-1, 1):
+            a.beam("Filet", (s * 0.32, y - 0.22, z), (0.0, y, z), 0.08, 0.03)
+    for s in (-1, 1):                                                  # grand chevron au sol devant l'escalier
+        a.beam("Filet", (s * 0.8, ap + 2.6, 0.02), (0.0, ap + 2.0, 0.02), 0.16, 0.04)
+
+    # --- lueur de rarete : plaque sous la dalle, incrustations « trait - losange - trait » du 2e gradin ---
+    a.group = "PedGlow"
+    hex_prism(a, "Rarity", 4.1, 1.37, 1.43)
+    for i in range(6):
+        th = R(30 + 60 * i)
+        n = Vector((math.cos(th), math.sin(th), 0))
+        tg = Vector((-math.sin(th), math.cos(th), 0))
+        c = n * ((5.5 - 0.04) * math.cos(R(30)) + 0.02) + Vector((0, 0, 0.75))
+        if i == 1:      # face avant : l'escalier la cache en partie, losange seul plus haut
+            c = c + Vector((0, 0, 0.0))
+        for s in (-1, 1):
+            a.beam("Rarity", tuple(c + tg * s * 0.45), tuple(c + tg * s * 1.75), 0.07, 0.06)
+        bipyramid(a, "Rarity", tuple(c), n, 0.2, 0.06, 0.02, seg=4)
+
+    # --- cercle de runes au sol (pieces PLATES Neon : 2 triangles par trait) ---
+    a.group = "Runes"
+    for (r0, r1) in ((8.12, 8.2), (8.72, 8.8), (11.2, 11.28), (11.8, 11.88)):
+        flat_ring(a, "Rune", r0, r1, n=64)
+    gi = 0
+    for (rc, n_g) in ((8.46, 54), (11.54, 74)):
+        for i in range(n_g):
+            th = 2 * math.pi * i / n_g + 0.03
+            rad = Vector((math.cos(th), math.sin(th), 0))
+            tg = Vector((-math.sin(th), math.cos(th), 0))
+            glyph(a, "Rune", rad * rc + Vector((0, 0, 0.03)), tg, rad, (0, 0, 1), 0.12, 0.17, 0.045, i * 7 + gi)
+        gi += 3
+    for i in range(12):                                                # graduations entre le cadre d'or et le cercle
+        th = math.pi * i / 6
+        rad = Vector((math.cos(th), math.sin(th), 0))
+        ribbon(a, "Rune", [rad * 7.45 + Vector((0, 0, 0.03)), rad * 7.95 + Vector((0, 0, 0.03))], 0.07, (0, 0, 1))
     markers["RingCenter"] = ((0.0, 0.0, PLINTH_Z), None)
     for k in range(RING_N):
         th = math.pi / 2 + 2 * math.pi * k / RING_N        # Slot_01 devant (vers la camera), puis sens trigo vu de dessus
         markers[f"Slot_{k + 1:02d}"] = ((RING_R * math.cos(th), RING_R * math.sin(th), PLINTH_Z), (0.0, 1.0, 0.0))
     markers["WinSlot"] = markers["Slot_01"]
 
-    # --- incrustations de glace profonde au sol + arches + colonnes (Frame, DeepIce) ---
+    # --- barres de glace profonde autour du cercle + arches de blocs de glace (Frame, DeepIce) ---
     a.group = "Frame"
-    p0, p1 = hex_pts(7.4, 0.0, R(30)), hex_pts(8.0, 0.0, R(30))
-    for i in range(6):
-        j = (i + 1) % 6
-        hull_pts(a, "DeepIce", [p0[i], p0[j], p1[j], p1[i]] + [q + Vector((0, 0, 0.06)) for q in (p0[i], p0[j], p1[j], p1[i])])
     for i in range(12):
         th = math.pi * i / 6 + R(15)
         u = Vector((math.cos(th), math.sin(th), 0))
-        a.beam("DeepIce", tuple(u * 8.2 + Vector((0, 0, 0.03))), tuple(u * 10.8 + Vector((0, 0, 0.03))), 0.28, 0.06)
+        a.beam("DeepIce", tuple(u * 12.3 + Vector((0, 0, 0.04))), tuple(u * 14.2 + Vector((0, 0, 0.04))), 0.34, 0.08)
+    veins = []
 
     def arch(c, u, S_, Hh, w, seed):
         rr = random.Random(seed)
@@ -330,55 +407,76 @@ def b_arena(a):
             s = -S_ + 2 * S_ * i / m
             z = Hh * max(0.0, 1 - (s / S_) ** 2) ** 0.62
             pts.append(c + u * s + Vector((0, 0, z)))
-        side = u.cross(Vector((0, 0, 1)))
+        side_ = u.cross(Vector((0, 0, 1)))
+        vein = []
         for i in range(m):
             p0, p1 = pts[i], pts[i + 1]
             tdir = (p1 - p0).normalized()
-            nrm = side.cross(tdir).normalized()
+            nrm = side_.cross(tdir).normalized()
             ww = w * rr.uniform(0.8, 1.3)
             chunk = []
             for q, f in ((p0 - tdir * 0.25, 1.0), (p1 + tdir * 0.25, 0.9)):
                 for a_ in range(5):
                     ang = 2 * math.pi * a_ / 5 + rr.uniform(-0.4, 0.4)
                     rad = ww * 0.55 * f * rr.uniform(0.75, 1.2)
-                    chunk.append(q + side * math.cos(ang) * rad + nrm * math.sin(ang) * rad * 1.15)
+                    chunk.append(q + side_ * math.cos(ang) * rad + nrm * math.sin(ang) * rad * 1.15)
             hull_pts(a, "DeepIce", chunk)
+            mid = (p0 + p1) / 2
+            fc = Vector((-mid.x, -mid.y, 0)).normalized()
+            fp = (fc - tdir * fc.dot(tdir)).normalized()
+            ext = max((q - mid).dot(fp) for q in chunk)
+            vein.append(mid + fp * ext * 0.85 + nrm * rr.uniform(-0.25, 0.25) * ww)
             if i % 3 == 1 and 0.15 < i / m < 0.85:
                 g_ = a.group
                 a.group = "Spikes"
                 crystal(a, "ClearIce", (p0 + p1) / 2 - nrm * ww * 0.35, -nrm + Vector((0, 0, -1.5)),
                         rr.uniform(0.18, 0.3), rr.uniform(1.0, 2.2), tip=0.8, seg=5, taper=0.7)
                 a.group = g_
-        # pieds massifs : grappe de cristaux de glace profonde
+        veins.append(vein)
         for s in (-1, 1):
             foot = c + u * s * S_
             for k in range(3):
                 d = Vector((rr.uniform(-0.35, 0.35), rr.uniform(-0.35, 0.35), 1.0)) + u * s * 0.25
-                crystal(a, "DeepIce", foot + side * rr.uniform(-0.8, 0.8) + u * s * rr.uniform(-0.6, 0.6)
+                crystal(a, "DeepIce", foot + side_ * rr.uniform(-0.8, 0.8) + u * s * rr.uniform(-0.6, 0.6)
                         + Vector((0, 0, floor_z(foot.length) - 0.3)), d, rr.uniform(0.9, 1.4), rr.uniform(3.5, 6.0))
         return pts
 
-    back = arch((0.0, -17.0, 0.0), (1, 0, 0), 12.5, 17.0, 1.6, 7)
+    arch((0.0, -17.0, 0.0), (1, 0, 0), 12.5, 17.0, 1.6, 7)
     for sx in (-1, 1):
         th = R(-90 + sx * 60)
         c = (16.0 * math.cos(th), 16.0 * math.sin(th), 0.0)
         arch(c, (-math.sin(th), math.cos(th), 0.0), 8.0, 13.5, 1.3, 11 + sx)
 
-    # --- halo hexagonal derriere le coffre (Neon de rarete, tourne lentement : HaloCenter) ---
+    # --- cadre hexagonal d'or a runes derriere le coffre (design 01 a 03) + anneau de rarete (tourne : HaloCenter) ---
     a.group = "Halo"
     hx, hy, hz = HALO_C
-    hp = [Vector((hx + 6.6 * math.cos(math.pi / 2 + math.pi * i / 3), hy, hz + 6.6 * math.sin(math.pi / 2 + math.pi * i / 3)))
-          for i in range(6)]
+
+    def hv(r):
+        return [Vector((hx + r * math.cos(math.pi / 2 + math.pi * i / 3), hy, hz + r * math.sin(math.pi / 2 + math.pi * i / 3)))
+                for i in range(6)]
+    po, pn = hv(6.75), hv(6.0)
     for i in range(6):
-        a.beam("Rarity", tuple(hp[i]), tuple(hp[(i + 1) % 6]), 0.22, 0.34)
-    ring_xz(a, "Rarity", HALO_C, 5.3, 0.14, 0.12, n=24)
+        j = (i + 1) % 6
+        q = [po[i], po[j], pn[j], pn[i]]
+        hull_pts(a, "Gold", [v + Vector((0, -0.12, 0)) for v in q] + [v + Vector((0, 0.12, 0)) for v in q])
+        a.beam("Gold", tuple(po[i] + Vector((0, 0.1, 0))), tuple(po[j] + Vector((0, 0.1, 0))), 0.12, 0.12)
     for i in range(6):
         th = math.pi / 2 + math.pi * i / 3
         d = Vector((math.cos(th), 0, math.sin(th)))
-        c = Vector(HALO_C) + d * 7.35
-        bipyramid(a, "Rarity", tuple(c), (0, 1, 0), 0.32, 0.12, 0.12, seg=4, twist=th, flat=2.2)
+        bipyramid(a, "Gold", tuple(Vector(HALO_C) + d * 7.55), (0, 1, 0), 0.36, 0.14, 0.14, seg=4, twist=th, flat=2.2)
+    ring_xz(a, "Rarity", HALO_C, 5.3, 0.14, 0.12, n=24)
+    a.group = "HaloRunes"
+    for i in range(6):
+        j = (i + 1) % 6
+        m0, m1 = (po[i] + pn[i]) / 2, (po[j] + pn[j]) / 2
+        tu = (m1 - m0).normalized()
+        rad = ((m0 + m1) / 2 - Vector(HALO_C)).normalized()
+        for k in range(5):
+            c = m0 + (m1 - m0) * (0.16 + 0.68 * k / 4) + Vector((0, 0.13, 0))
+            glyph(a, "Rune", c, tu, rad, (0, 1, 0), 0.12, 0.2, 0.05, i * 5 + k)
     markers["HaloCenter"] = (HALO_C, (0.0, 1.0, 0.0))
     markers["HaloLight"] = ((hx, hy + 1.5, hz), None)
+    markers["Sparkle_Halo"] = (HALO_C, (0.0, 1.0, 0.0))
 
     # --- stalactites et cristaux des parois (ClearIce, translucides) ---
     a.group = "Spikes"
@@ -399,14 +497,12 @@ def b_arena(a):
         crystal(a, "ClearIce", p + Vector((0, 0, 0.4)), Vector((0, 0, -1)) + tilt, r, L + 0.4, tip=0.75, seg=5,
                 taper=0.7, twist=rng.uniform(0, 1))
         n_st += 1
-    clusters = []
     for k in range(13):
         th = R(-90) + R(rng.uniform(-14, 14)) + 2 * math.pi * k / 13
         r = rng.uniform(24.5, 27.5)
         c = Vector((r * math.cos(th), r * math.sin(th), 0))
         if c.y > 17:
             continue
-        clusters.append(c)
         out = Vector((math.cos(th), math.sin(th), 0))
         for m in range(rng.randint(3, 5)):
             d = Vector((0, 0, 1)) - out * rng.uniform(0.15, 0.6) + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0))
@@ -424,6 +520,7 @@ def b_arena(a):
             base = c + Vector((0.7 * math.cos(m * 1.9), 0.7 * math.sin(m * 1.9), floor_z(c.length) - 0.2))
             crystal(a, "CrystalGlow", base, d, 0.35 + 0.08 * (m % 2), 2.2 + 0.9 * ((m * 5) % 3), seg=6)
         markers[f"CrystalLight_{k + 1}"] = ((x * 0.93, y * 0.93, 5.5), None)
+        markers[f"Sound_Crystal_{k + 1}"] = ((x, y, 2.0), None)
 
     # --- eclats flottants (2 MeshParts : le code les fait monter et descendre en opposition de phase) ---
     for grp, seed in (("FloatA", 1), ("FloatB", 2)):
@@ -454,7 +551,63 @@ def b_arena(a):
         a.ico("Snow", 1.0, tuple(c), scale=(rng.uniform(2.8, 4.6), rng.uniform(2.2, 3.4), rng.uniform(1.0, 1.7)),
               rot=(0, 0, th), sub=1)
 
-    # --- reperes : lumieres et cameras ---
+    # --- grappes de cristaux au premier plan (coins bas du cadre de CameraStart, design 03) ---
+    a.group = "Spikes"
+    for sx in (-1, 1):
+        c = Vector((sx * 9.0, 12.8, 0))
+        for m in range(5):
+            d = Vector((sx * rng.uniform(0.15, 0.5), rng.uniform(-0.1, 0.3), 1.0))
+            base = c + Vector((rng.uniform(-1.0, 1.0), rng.uniform(-0.8, 0.8), -0.2))
+            crystal(a, "ClearIce", base, d, rng.uniform(0.45, 0.85), rng.uniform(2.0, 4.6), seg=6)
+
+    # --- fissures (pieces PLATES) : sol, parois, arches. Givre blanc en glace, veines violettes en obsidienne ---
+    a.group = "Veins"
+    for vein in veins:
+        ribbon(a, "Vein", vein, 0.12, lambda p0, p1: Vector((-(p0 + p1).x, -(p0 + p1).y, 0.0)))
+    n_w = 0
+    guard = 0
+    while n_w < 14 and guard < 100:
+        guard += 1
+        th = R(-90) + R(rng.uniform(-100, 100))
+        e = rng.uniform(0.12, 0.5)
+        pts = []
+        for s in range(6):
+            pts.append(shell_pt(th, e) * 0.985)
+            th += rng.uniform(-0.06, 0.06)
+            e += rng.uniform(0.07, 0.15)
+        if max(p.y for p in pts) > 17:
+            continue
+        ribbon(a, "Vein", pts, 0.16, lambda p0, p1: Vector((0, 0, 6)) - (p0 + p1) / 2)
+        n_w += 1
+    n_f = 0
+    guard = 0
+    while n_f < 26 and guard < 200:
+        guard += 1
+        th = rng.uniform(0, 2 * math.pi)
+        r = rng.uniform(7.6, 23.0)
+        p = Vector((r * math.cos(th), r * math.sin(th), 0))
+        if p.y > 17:
+            continue
+        d = rng.uniform(0, 2 * math.pi)
+        pts = [p]
+        for s in range(4):
+            d += rng.uniform(-0.7, 0.7)
+            p = p + Vector((math.cos(d), math.sin(d), 0)) * rng.uniform(0.7, 1.5)
+            pts.append(p)
+        pts = [Vector((q.x, q.y, floor_z(q.length) + 0.02)) for q in pts]
+        ribbon(a, "Vein", pts, rng.uniform(0.06, 0.1), (0, 0, 1))
+        n_f += 1
+
+    # --- rayons de lumiere tombant du plafond derriere le coffre (Neon tres transparent, face a la camera) ---
+    a.group = "Shafts"
+    for (x, y, wt, wb, tilt) in ((-2.3, -3.0, 0.5, 1.8, -0.12), (-0.6, -4.0, 0.7, 2.4, 0.0), (1.2, -3.4, 0.45, 1.6, 0.08),
+                                 (2.8, -4.6, 0.35, 1.3, 0.15)):
+        zt, zb = 19.5, PED_TOP + 0.3
+        xt = x - tilt * (zt - zb)
+        S.quad(a, "Shaft", [(xt - wt / 2, y, zt), (xt + wt / 2, y, zt), (x + wb / 2, y, zb), (x - wb / 2, y, zb)], (0, 1, 0))
+    markers["ShaftTop"] = ((0.0, -3.8, 19.5), (0.0, 0.0, -1.0))
+
+    # --- reperes : lumieres, cameras, particules et sons (monde vivant, DEC-103) ---
     tgt = Vector((0.0, 0.0, PED_TOP + 2.0))
 
     def aim(p, t=tgt):
@@ -467,31 +620,49 @@ def b_arena(a):
         markers[nm] = aim(p, t)
     markers["DustEmitter_1"] = ((0.0, -4.0, 14.0), None)
     markers["DustEmitter_2"] = ((0.0, 6.0, 9.0), None)
+    for k, p in enumerate(((-8.0, -6.0, 18.0), (8.0, -6.0, 18.0), (0.0, 4.0, 17.0))):
+        markers[f"Snow_{k + 1}"] = (p, (0.0, 0.0, -1.0))
+    for k, p in enumerate(((-12.0, -4.0, 0.3), (12.0, -4.0, 0.3), (0.0, -14.0, 0.3))):
+        markers[f"Mist_{k + 1}"] = (p, None)
+    markers["Sound_Ambience"] = ((0.0, 0.0, 6.0), None)
+    markers["Sound_Drip_1"] = ((-9.0, -9.0, 15.0), None)
+    markers["Sound_Drip_2"] = ((10.0, -5.0, 15.5), None)
+    markers["Sound_Wind"] = ((0.0, -26.0, 8.0), None)
 
     a.group = None
     S.center_box(a)
     cols = V.Cols()
     cols.add("Floor", (-30, -30, -1.0), (30, 30, 0.0))
-    cols.add("Pedestal", (-5.0, -4.4, 0.0), (5.0, 4.4, PED_TOP))
+    cols.add("Pedestal", (-5.5, -4.8, 0.0), (5.5, 4.8, PED_TOP))
+    cols.add("Stairs", (-1.5, ap - 0.4, 0.0), (1.5, ap + 1.5, 0.51))
     return dict(markers=markers, cols=cols)
 
 
 # =========================================================================================================
-# 2. PETIT SOCLE FLOTTANT (un objet tire ; clone RING_N fois par le code)
+# 2. SOCLE D'OBJET V2 (design 02) : pierre hexagonale gravee, lisere de rarete, dalle translucide ; l'objet flotte
+#    au-dessus (ItemSpot). Un seul modele, clone RING_N fois par le code (meme MeshId), lisere recolore par le code.
 def b_plinth(a):
     a.group = "Body"
-    hex_prism(a, "PedStone", 1.2, 0.38, 0.98, rtop=1.28)
+    hex_prism(a, "PedStone", 1.5, 0.0, 0.22, rtop=1.45)          # pied
+    hex_prism(a, "PedStone", 1.22, 0.22, 1.42)                    # fut
+    hex_prism(a, "PedStone", 1.45, 1.52, 1.72, rtop=1.5)          # chapiteau
+    hex_prism(a, "PedStone", 1.36, 0.22, 0.34)                    # moulure basse
+    for i in range(6):                                            # losange grave en relief sur chaque face du fut
+        th = R(30 + 60 * i)
+        n = Vector((math.cos(th), math.sin(th), 0))
+        tg = Vector((-math.sin(th), math.cos(th), 0))
+        c = n * (1.22 * math.cos(R(30))) + Vector((0, 0, 0.86))
+        up = Vector((0, 0, 1))
+        hull_pts(a, "PedStone", [c + up * 0.36, c + tg * 0.26, c - up * 0.36, c - tg * 0.26,
+                                 c + n * 0.06 + up * 0.2, c + n * 0.06 + tg * 0.12, c + n * 0.06 - up * 0.2,
+                                 c + n * 0.06 - tg * 0.12, c - n * 0.02])
     a.group = "Top"
-    hex_prism(a, "PedIce", 1.42, 0.98, PLINTH_H)
-    a.cone("PedIce", 0.85, 0.38, (0, 0, 0.38), rot=(R(180), 0, 0), seg=6, smooth=False)   # pointe de glace dessous
+    hex_prism(a, "PedIce", 1.4, 1.72, PLINTH_H)
     a.group = "Glow"
-    hex_prism(a, "Rarity", 1.3, 0.95, 1.0)
-    p0, p1 = hex_pts(1.21, 0.6), hex_pts(1.27, 0.6)
-    for i in range(6):
-        j = (i + 1) % 6
-        hull_pts(a, "Rarity", [p0[i], p0[j], p1[j], p1[i]] + [q + Vector((0, 0, 0.07)) for q in (p0[i], p0[j], p1[j], p1[i])])
+    hex_prism(a, "Rarity", 1.28, 1.42, 1.52)                      # lisere de rarete entre fut et chapiteau
+    hex_prism(a, "Rarity", 1.15, 1.70, 1.735)                     # plaque vue a travers la dalle
     a.group = None
-    markers = {"ItemSpot": ((0.0, 0.0, PLINTH_H), (0.0, 1.0, 0.0)), "GlowCenter": ((0.0, 0.0, 0.98), None)}
+    markers = {"ItemSpot": ((0.0, 0.0, PLINTH_H + ITEM_FLOAT), (0.0, 1.0, 0.0)), "GlowCenter": ((0.0, 0.0, 1.47), None)}
     return dict(markers=markers, cols=V.Cols())
 
 
@@ -499,12 +670,15 @@ def b_plinth(a):
 # 3. KIT DES COFFRES : gabarit commun + ornements par palier
 W, D = 4.4, 3.0
 Z0, ZT = 0.3, 2.5
-GAP, OV, KV = 0.07, 0.08, 0.62
+GAP, OV, KV = 0.12, 0.08, 0.8   # V2 : voute plus haute (designs 04 a 11), lisere plus visible
 RIM, WALL = 0.32, 0.22
 RR = D / 2 + OV
 ZB = ZT + GAP
 YH = -RR
 ZTOP = ZB + KV * RR      # sommet de la voute
+FY = D / 2 + 0.012       # plan des gravures plates de la face avant
+ZH = Z0 + (ZT - Z0) * 0.7   # hauteur des poignees laterales (et racine des cornes du Mythique)
+GC = (0.0, D / 2 + 0.07, Z0 + 0.8)   # gemme avant (Epique et plus)
 
 
 def ell(Rr, k, zb, phi, off=0.0):
@@ -558,37 +732,62 @@ def rivet(a, key, M, r=0.07, h=0.06):
     S.xform(vs, M)
 
 
-def snowflake(a, key, L, M, w=0.09, t=0.06, twigs=True):
-    vs = list(a.cone(key, 0.2 * L, t, (0, 0, 0), seg=6, smooth=False, rtop=0.2 * L))
-    for j in range(6):
-        th = R(90 + 60 * j)
-        u = Vector((math.cos(th), math.sin(th), 0))
-        vs += a.beam(key, (0, 0, t / 2), tuple(u * L + Vector((0, 0, t / 2))), w, t)
-        if not twigs:
-            continue
-        base = u * (0.58 * L) + Vector((0, 0, t / 2))
-        for s in (-1, 1):
-            d = Matrix.Rotation(R(s * 45), 3, "Z") @ u
-            vs += a.beam(key, tuple(base), tuple(base + d * 0.3 * L), w * 0.8, t)
-    S.xform(vs, M)
-
-
 def gem(a, key, c, n, r):
     return bipyramid(a, key, c, n, r, 0.55 * r, 0.1 * r, seg=6, twist=R(30))
 
 
-GEM_FRONT = ((0.0, D / 2 + 0.02, Z0 + 0.8), (0, 1, 0), 0.34)
-GEM_SPOTS = [GEM_FRONT,
-             ((-(W / 2 - 0.4), D / 2 + 0.05, ZT - 0.11), (0, 1, 0), 0.12),
-             ((W / 2 - 0.4, D / 2 + 0.05, ZT - 0.11), (0, 1, 0), 0.12),
-             ((-(W / 2 + 0.02), 0.0, Z0 + 1.1), (-1, 0, 0), 0.26),
-             ((W / 2 + 0.02, 0.0, Z0 + 1.1), (1, 0, 0), 0.26)]
+def ribbon(a, key, pts, w, nrm):
+    """Ruban PLAT (piece « _Light » : gravure, rune, fissure) : 2 triangles par trait, face vers nrm.
+    Le groupe qui le recoit ne doit contenir que des pieces plates (normales gardees)."""
+    pts = [Vector(p) for p in pts]
+    for i in range(len(pts) - 1):
+        p0, p1 = pts[i], pts[i + 1]
+        if (p1 - p0).length < 1e-4:
+            continue
+        nv = Vector(nrm(p0, p1) if callable(nrm) else nrm).normalized()
+        t = (p1 - p0).normalized()
+        s = nv.cross(t).normalized() * (w / 2)
+        e = t * (w * 0.35)
+        S.quad(a, key, [p0 - e - s, p0 - e + s, p1 + e + s, p1 + e - s], nv)
+
+
+MOUNT = [(0.0, 0.0), (0.32, 0.42), (0.5, 0.3), (0.86, 0.9), (1.08, 0.58), (1.28, 0.72), (1.7, 0.0)]
+SNOWL = [(0.68, 0.56), (0.77, 0.47), (0.86, 0.6), (0.95, 0.5), (1.03, 0.6)]
+
+
+def engraving(a, key, P, nrm, u0, u1, v0, h, flip=False, firs=()):
+    """Chaine de montagnes gravee (contour + ligne de neige) et sapins plats, dans le plan P(u, v) -> point 3D."""
+    k = (u1 - u0) / 1.7
+
+    def m(q):
+        u, v = q
+        if flip:
+            u = 1.7 - u
+        return P(u0 + u * k, v0 + v * h)
+    ribbon(a, key, [m(q) for q in MOUNT], 0.06, nrm)
+    ribbon(a, key, [m(q) for q in SNOWL], 0.045, nrm)
+    for (u, s) in firs:
+        for (w_, hh, dv) in ((0.13, 0.2, 0.0), (0.1, 0.16, 0.12)):
+            S.quad(a, key, [P(u - w_ * s, v0 + dv * s), P(u + w_ * s, v0 + dv * s), P(u, v0 + (dv + hh) * s)], nrm)
+
+
+def scroll(a, key, P, nrm, cu, cv, sgn, r1=0.24):
+    pts = []
+    for i in range(15):
+        tt = i / 14
+        ang = (math.pi if sgn < 0 else 0.0) + sgn * tt * 1.25 * 2 * math.pi
+        r = 0.05 + r1 * tt
+        pts.append(P(cu + r * math.cos(ang), cv + r * math.sin(ang)))
+    pts.append(P(sgn * 0.42, cv + 0.02))
+    ribbon(a, key, pts, 0.055, nrm)
 
 
 def b_kit(a):
     e = 0.07
     wood = "WoodLight"
-    # ---------------- corps commun ----------------
+    Pf = lambda u, v: Vector((u, FY, v))
+    NF = (0.0, 1.0, 0.0)
+    # ---------------- corps commun (planches) ----------------
     a.group = "Body"
     a.bx(wood, (-W / 2 + e, -D / 2 + e, Z0), (W / 2 - e, D / 2 - e, ZT - RIM))
     t = WALL
@@ -606,32 +805,45 @@ def b_kit(a):
         a.bx(wood, (-W / 2, -D / 2, za), (W / 2, -D / 2 + e, zb), grain=(1, 0, 0))
         a.bx(wood, (-W / 2, -D / 2 + e, za), (-W / 2 + e, D / 2 - e, zb), grain=(0, 1, 0))
         a.bx(wood, (W / 2 - e, -D / 2 + e, za), (W / 2, D / 2 - e, zb), grain=(0, 1, 0))
+    # ---------------- lueur interieure (lit) + trou de serrure : eteints au repos, rarete a l'ouverture ----------------
     a.group = "Glow"
     i0 = e + t
     a.bx("Light", (-W / 2 + i0, -D / 2 + i0, ZT - RIM), (W / 2 - i0, D / 2 - i0, ZT - RIM + 0.1))
-    s0, s1 = 0.05, 0.16
-    a.bx("Light", (-W / 2 + s0, D / 2 - s1, ZT), (W / 2 - s0, D / 2 - s0, ZB))
-    a.bx("Light", (-W / 2 + s0, -D / 2 + s0, ZT), (W / 2 - s0, -D / 2 + s1, ZB))
-    a.bx("Light", (-W / 2 + s0, -D / 2 + s1, ZT), (-W / 2 + s1, D / 2 - s1, ZB))
-    a.bx("Light", (W / 2 - s1, -D / 2 + s1, ZT), (W / 2 - s0, D / 2 - s1, ZB))
-    # couvercle en voute
+    a.cyl("Light", 0.075, 0.03, (0.0, D / 2 + 0.06, 1.95), rot=(R(-90), 0, 0), seg=6, smooth=False)
+    a.bx("Light", (-0.032, D / 2 + 0.06, 1.74), (0.032, D / 2 + 0.085, 1.95))
+    # ---------------- lisere lumineux entre caisse et couvercle (couleur de rarete, visible ferme : designs) ----------
+    a.group = "Seam"
+    s1 = 0.12
+    a.bx("Light", (-W / 2 - 0.03, D / 2 - s1, ZT), (W / 2 + 0.03, D / 2 + 0.03, ZB))
+    a.bx("Light", (-W / 2 - 0.03, -D / 2 - 0.03, ZT), (W / 2 + 0.03, -D / 2 + s1, ZB))
+    a.bx("Light", (-W / 2 - 0.03, -D / 2 + s1, ZT), (-W / 2 + s1, D / 2 - s1, ZB))
+    a.bx("Light", (W / 2 - s1, -D / 2 + s1, ZT), (W / 2 + 0.03, D / 2 - s1, ZB))
+    # ---------------- couvercle en voute haute et CREUSE (l'interieur se voit a l'ouverture) ----------------
     a.group = "Lid"
     cap = 0.14
     X0, X1 = -W / 2 - OV, W / 2 + OV
-    vault_cap(a, wood, X0 + cap, X1 - cap, off=-0.06)
-    arc_band(a, wood, X0 + cap, X1 - cap, -0.08, 0.0, n=6)
+    arc_band(a, wood, X0 + cap, X1 - cap, -0.16, 0.0, n=6, gap=0.004)
     for sx in (-1, 1):
         x0, x1 = (X0, X0 + cap) if sx < 0 else (X1 - cap, X1)
         vault_cap(a, wood, x0, x1, off=0.0)
-    # ferrures du couvercle
+    # ---------------- ferrures du couvercle : 2 sangles rivetees, cerclages des bouts, bord, moraillon en ecusson ------
     a.group = "LidTrim"
     xs = (-1.35, 1.35)
     for x in xs:
-        strap(a, "Iron", x - 0.16, x + 0.16, -0.01, 0.06)
-    a.bx("Iron", (X0, RR - 0.03, ZB), (X1, RR + 0.05, ZB + 0.14))
-    a.bx("Iron", (-0.16, RR, ZB - 0.38), (0.16, RR + 0.08, ZB + 0.12))
-    a.cyl("Iron", 0.08, 0.34, (-0.17, RR + 0.08, ZB + 0.08), rot=(0, R(90), 0), seg=6)
-    # ferrures fixes : bandes, cornieres, pieds, serrure, charnieres
+        strap(a, "Iron", x - 0.17, x + 0.17, -0.01, 0.07)
+        for ph in (0.22, 0.5, 0.78):
+            rivet(a, "Iron", on_vault(math.pi * ph, x, 0.07), r=0.065, h=0.05)
+    for (x0, x1) in ((X0 - 0.01, X0 + 0.17), (X1 - 0.17, X1 + 0.01)):
+        strap(a, "Iron", x0, x1, -0.02, 0.07)
+    a.bx("Iron", (X0, RR - 0.03, ZB), (X1, RR + 0.05, ZB + 0.15))
+    shield = [(-0.3, ZB + 0.2), (-0.3, ZB - 0.26), (0.0, ZB - 0.5), (0.3, ZB - 0.26), (0.3, ZB + 0.2)]
+    a.prism_y("Iron", shield, RR + 0.05, RR + 0.12)
+    for x in (-0.19, 0.19):
+        rivet(a, "Iron", front(x, RR + 0.12, ZB + 0.1), r=0.05, h=0.04)
+    # gemme du moraillon (Commun vert, Rare bleu)
+    a.group = "HaspGem"
+    gem(a, "Gem", (0.0, RR + 0.12, ZB - 0.17), (0, 1, 0), 0.15)
+    # ---------------- ferrures fixes : bandes, cornieres, pieds, plaques d'angle, serrure, charnieres, poignees ------
     a.group = "Trim"
     for z in (Z0, ZT - 0.2):
         hh = 0.18
@@ -644,146 +856,166 @@ def b_kit(a):
             x, y = sx * W / 2, sy * D / 2
             a.bx("Iron", (min(x, x - sx * 0.26), min(y, y + sy * 0.05), Z0), (max(x, x - sx * 0.26), max(y, y + sy * 0.05), ZT))
             a.bx("Iron", (min(x, x + sx * 0.05), min(y, y - sy * 0.26), Z0), (max(x, x + sx * 0.05), max(y, y - sy * 0.26), ZT))
-            a.bx("Iron", (min(x, x - sx * 0.5), min(y, y - sy * 0.5), 0.0), (max(x, x - sx * 0.5) + 0.0, max(y, y - sy * 0.5), Z0))
-    a.bx("Iron", (-0.25, D / 2, ZT - 0.66), (0.25, D / 2 + 0.06, ZT - 0.04), bevel=0.02)
-    a.cyl("Iron", 0.075, 0.04, (0, D / 2 + 0.06, ZT - 0.24), rot=(R(-90), 0, 0), seg=8, smooth=False)
+            a.bx("Iron", (min(x, x - sx * 0.5), min(y, y - sy * 0.5), 0.0), (max(x, x - sx * 0.5), max(y, y - sy * 0.5), Z0))
+        for (z0, z1) in ((Z0 - 0.04, Z0 + 0.46), (ZT - 0.46, ZT)):
+            x_in, x_out = sx * (W / 2 - 0.46), sx * (W / 2 + 0.06)
+            a.bx("Iron", (min(x_in, x_out), D / 2 + 0.03, z0), (max(x_in, x_out), D / 2 + 0.09, z1))
+    for z in (Z0 + 0.09, ZT - 0.1):
+        for i in range(7):
+            x = -1.62 + i * 0.54
+            if abs(x) < 0.35 and z > 1.5:
+                continue
+            rivet(a, "Iron", front(x, D / 2 + 0.05, z))
+        for sx in (-1, 1):
+            for y in (-0.9, 0.0, 0.9):
+                rivet(a, "Iron", side(sx, y, z) @ Matrix.Translation((0, 0, 0.05)))
+    a.bx("Iron", (-0.27, D / 2, 1.6), (0.27, D / 2 + 0.06, ZT - 0.02), bevel=0.02)
     for x in xs:
         a.cyl("Iron", 0.09, 0.5, (x - 0.25, YH, ZB), rot=(0, R(90), 0), seg=8, smooth=True)
         a.bx("Iron", (x - 0.22, -D / 2 - 0.05, ZT - 0.55), (x + 0.22, -D / 2, ZT + 0.02))
         a.bx("Iron", (x - 0.22, YH - 0.02, ZT - 0.02), (x + 0.22, -D / 2, ZB - 0.01))
-
-    # ---------------- gemmes (Epique et plus) ----------------
-    a.group = "Gem"
-    for c, n, r in GEM_SPOTS:
-        gem(a, "Gem", c, n, r)
-
-    # ---------------- Rare : fer riveté, bande du milieu, poignees ----------------
-    a.group = "RareBase"
-    zm = Z0 + (ZT - Z0) * 0.45
-    for (z, hh) in ((zm, 0.16),):
-        a.bx("Iron", (-W / 2 - 0.05, D / 2, z), (W / 2 + 0.05, D / 2 + 0.05, z + hh))
-        a.bx("Iron", (-W / 2 - 0.05, -D / 2 - 0.05, z), (W / 2 + 0.05, -D / 2, z + hh))
-        a.bx("Iron", (-W / 2 - 0.05, -D / 2, z), (-W / 2, D / 2, z + hh))
-        a.bx("Iron", (W / 2, -D / 2, z), (W / 2 + 0.05, D / 2, z + hh))
-    a.bx("Iron", (-0.17, D / 2, Z0), (0.17, D / 2 + 0.05, ZT - 0.66))
-    for z in (Z0 + 0.09, zm + 0.08, ZT - 0.11):
-        for i in range(9):
-            x = -W / 2 + 0.38 + i * (W - 0.76) / 8
-            if abs(x) < 0.3 and z > zm + 0.1:
-                continue
-            rivet(a, "Iron", front(x, D / 2 + 0.05, z))
     for sx in (-1, 1):
         x = sx * (W / 2 + 0.05)
-        zh = Z0 + (ZT - Z0) * 0.7
-        a.bx("Iron", (min(x, x + sx * 0.06), -0.34, zh - 0.16), (max(x, x + sx * 0.06), 0.34, zh + 0.16))
-        pts = [Vector((x + sx * 0.08, 0.42 * math.cos(math.pi * i / 6), zh - 0.42 * math.sin(math.pi * i / 6) - 0.05))
-               for i in range(7)]
+        a.bx("Iron", (min(x, x + sx * 0.06), -0.3, ZH - 0.15), (max(x, x + sx * 0.06), 0.3, ZH + 0.15))
+        pts = [Vector((x + sx * 0.09, 0.38 * math.cos(math.pi * i / 4), ZH - 0.38 * math.sin(math.pi * i / 4) - 0.04))
+               for i in range(5)]
         for p0, p1 in zip(pts, pts[1:]):
-            a.beam("Iron", tuple(p0), tuple(p1), 0.09, 0.09)
-        for y in (-0.22, 0.22):
-            rivet(a, "Iron", side(sx, y, zh) @ Matrix.Translation((0, 0, 0.06)))
-    a.group = "RareLid"
-    strap(a, "Iron", -0.17, 0.17, -0.01, 0.06)
-    for x in (-1.35, 0.0, 1.35):
-        for k in range(1, 6):
-            rivet(a, "Iron", on_vault(math.pi * k / 6, x, 0.06), r=0.06, h=0.05)
+            a.beam("Iron", tuple(p0), tuple(p1), 0.085, 0.085)
+    # clous de gemme des plaques d'angle (fer en Commun, gemmes Neon ensuite)
+    a.group = "Stud"
+    for sx in (-1, 1):
+        for zc in (Z0 + 0.21, ZT - 0.23):
+            bipyramid(a, "Gem", (sx * (W / 2 - 0.2), D / 2 + 0.09, zc), (0, 1, 0), 0.11, 0.07, 0.01, seg=4)
 
-    # ---------------- Epique : cimier de cristaux bleus ----------------
+    # ---------------- gravures plates : montagnes et sapins (face avant et cotes) ----------------
+    a.group = "Engrave"
+    engraving(a, "Iron", Pf, NF, -1.68, -0.58, 0.62, 0.92, firs=((-1.5, 1.0), (-1.3, 0.8)))
+    engraving(a, "Iron", Pf, NF, 0.58, 1.68, 0.62, 0.92, flip=True, firs=((1.42, 0.9),))
+    for sx in (-1, 1):
+        Ps = (lambda s_: (lambda u, v: Vector((s_ * (W / 2 + 0.012), u, v))))(sx)
+        engraving(a, "Iron", Ps, (sx, 0, 0), -1.05, 1.05, 0.62, 0.62, flip=sx > 0, firs=((0.85 * sx, 0.8),))
+
+    # ---------------- gemme avant et sa monture (Epique et plus) ----------------
+    a.group = "Gem"
+    gem(a, "Gem", GC, (0, 1, 0), 0.33)
+    a.group = "GemSet"
+    gcv = Vector(GC)
+    p0 = [gcv + Vector((0.37 * math.cos(R(60 * i)), 0, 0.37 * math.sin(R(60 * i)))) for i in range(6)]
+    p1 = [gcv + Vector((0.5 * math.cos(R(60 * i)), 0, 0.5 * math.sin(R(60 * i)))) for i in range(6)]
+    for i in range(6):
+        j = (i + 1) % 6
+        q = [p0[i], p0[j], p1[j], p1[i]]
+        hull_pts(a, "Gold", [Vector((v.x, D / 2, v.z)) for v in q] + [Vector((v.x, D / 2 + 0.09, v.z)) for v in q])
+
+    # ---------------- volutes plates (Legendaire, Divin) ----------------
+    a.group = "Scroll"
+    for sgn in (-1, 1):
+        scroll(a, "Gold", Pf, NF, sgn * 1.12, 1.98, sgn)
+
+    # ---------------- Rare : bande centrale, rivets en plus ----------------
+    a.group = "RareBase"
+    a.bx("Iron", (-0.17, D / 2, Z0), (0.17, D / 2 + 0.05, 1.62))
+    for z in (0.75, 1.2):
+        rivet(a, "Iron", front(0.0, D / 2 + 0.05, z))
+    for sx in (-1, 1):
+        for z in (0.85, 1.35, 1.85):
+            rivet(a, "Iron", front(sx * (W / 2 - 0.13), D / 2 + 0.05, z))
+    a.group = "RareLid"
+    strap(a, "Iron", -0.17, 0.17, -0.01, 0.07)
+    for ph in (0.22, 0.5, 0.78):
+        rivet(a, "Iron", on_vault(math.pi * ph, 0.0, 0.07), r=0.065, h=0.05)
+    for x in (-1.9, -0.85, 0.85, 1.9):
+        rivet(a, "Iron", front(x, RR + 0.05, ZB + 0.075), r=0.05, h=0.04)
+
+    # ---------------- Epique : couronne de cristaux de glace, glacons, cristaux aux pieds ----------------
     a.group = "EpicLid"
-    for (x, r, L, tilt) in ((0.0, 0.26, 1.05, 0), (-0.55, 0.18, 0.68, -18), (0.55, 0.18, 0.68, 18),
-                            (-1.05, 0.13, 0.45, -30), (1.05, 0.13, 0.45, 30)):
+    for (x, r, L, tilt) in ((0.0, 0.24, 1.15, 0), (-0.45, 0.17, 0.8, -14), (0.45, 0.17, 0.8, 14),
+                            (-0.9, 0.15, 0.62, -22), (0.9, 0.15, 0.62, 22), (-1.35, 0.12, 0.45, -30), (1.35, 0.12, 0.45, 30)):
         d = Vector((math.sin(R(tilt)), 0, math.cos(R(tilt))))
         crystal(a, "Crystal", (x, 0.0, ZTOP - 0.12), d, r, L + 0.12, seg=6, twist=R(30))
     for sx in (-1, 1):
         y, z = ell(RR, KV, ZB, R(35), 0.0)
         crystal(a, "Crystal", (sx * (W / 2 + OV - 0.16), y - 0.05, z - 0.1), (sx * 0.6, 0.5, 0.8), 0.12, 0.5, seg=6)
-
-    # ---------------- Legendaire : pieds boules, volutes, medaillons, couronne ----------------
-    a.group = "LegBase"
+    a.group = "EpicBase"
+    for i, x in enumerate((-1.85, -1.4, -0.95, -0.5, 0.5, 0.95, 1.4, 1.85)):
+        L = (0.32, 0.2, 0.27, 0.18)[i % 4]
+        a.cone("Crystal", 0.06, L, (x, D / 2 + 0.035, ZT - 0.2), rot=(R(180), 0, 0), seg=4, smooth=False)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            a.uvsphere("Gold", 0.3, (sx * (W / 2 - 0.2), sy * (D / 2 - 0.2), 0.3), seg=6, rings=4)
-    for sx in (-1, 1):
-        cx, cz = sx * 0.98, Z0 + 0.8
-        pts = []
-        for i in range(13):
-            tt = i / 12
-            ang = (R(180) if sx < 0 else 0.0) + sx * tt * 1.25 * 2 * math.pi
-            r = 0.08 + 0.36 * tt
-            pts.append(Vector((cx + r * math.cos(ang), D / 2 + 0.04, cz + r * math.sin(ang))))
-        for p0, p1 in zip(pts, pts[1:]):
-            a.beam("Gold", tuple(p0), tuple(p1), 0.06, 0.07)
-        a.beam("Gold", tuple(pts[-1]), (sx * 0.38, D / 2 + 0.04, Z0 + 0.8), 0.06, 0.07)
-        snowflake(a, "Gold", 0.5, side(sx, 0.0, Z0 + 1.1) @ Matrix.Translation((0, 0, 0.02)), twigs=False)
+            base = Vector((sx * (W / 2 + 0.02), sy * (D / 2 + 0.02), 0.0))
+            crystal(a, "Crystal", base, (sx * 0.5, sy * 0.35, 1.0), 0.14, 0.7, tip=0.5, seg=5)
+            crystal(a, "Crystal", base + Vector((-sx * 0.25, 0, 0)), (sx * 0.2, sy * 0.6, 1.0), 0.1, 0.45, tip=0.5, seg=5)
+
+    # ---------------- Legendaire : couronne a 5 fleches, medaillons ----------------
     a.group = "LegLid"
     a.bx("Gold", (-1.75, -0.13, ZTOP - 0.04), (1.75, 0.13, ZTOP + 0.12))
     for (x, hh) in ((-1.4, 0.35), (-0.7, 0.5), (0.0, 0.78), (0.7, 0.5), (1.4, 0.35)):
         a.cone("Gold", 0.12, hh, (x, 0.0, ZTOP + 0.1), seg=4, smooth=False, twist=R(45))
         bipyramid(a, "Gold", (x, 0.0, ZTOP + 0.1 + hh + 0.06), (0, 0, 1), 0.09, 0.1, 0.1, seg=4)
-    for sx in (-1, 1):
-        y, z = ell(RR, KV, ZB, R(12), 0.04)
-        a.bx("Gold", (sx * (W / 2 + OV) - 0.3 * (sx > 0) - 0.0, y - 0.3, ZB), (sx * (W / 2 + OV) + 0.3 * (sx < 0), y + 0.06, ZB + 0.3))
 
-    # ---------------- Mythique : cornes, pointes, veines et flammes lumineuses ----------------
+    # ---------------- Mythique : cornes, fissures de lave (plates), flammes ----------------
     a.group = "MythBase"
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            root = Vector((sx * (W / 2 + 0.12), sy * (D / 2 - 0.3), ZT - 0.45))
-            rings = []
-            for i in range(5):
-                tt = i / 4
-                c = root + Vector((sx * 0.5 * math.sin(tt * math.pi / 2) - sx * 0.12 * tt ** 3, sy * 0.08 * tt,
-                                   1.05 * tt))
-                r = 0.17 * (1 - tt) + 0.015
-                rings.append([c + Vector((r * math.cos(2 * math.pi * k / 6), r * math.sin(2 * math.pi * k / 6), 0))
-                              for k in range(6)])
-            for r0, r1 in zip(rings, rings[1:]):
-                hull_pts(a, "Gold", r0 + r1)
-            a.cone("Gold", 0.2, 0.32, (sx * (W / 2 - 0.2), sy * (D / 2 - 0.2), 0.32), rot=(R(180), 0, 0), seg=4,
-                   smooth=False, twist=R(45))
+        root = Vector((sx * (W / 2 + 0.14), 0.0, ZH))
+        cs = []
+        for i in range(7):
+            tt = i / 6
+            cs.append(root + Vector((sx * (0.8 * math.sin(tt * math.pi / 2) - 0.3 * tt ** 3), 0.0, 1.85 * tt ** 1.4)))
+        rings = []
+        for i, c in enumerate(cs):
+            tdir = (cs[min(i + 1, 6)] - cs[max(i - 1, 0)]).normalized()
+            Mf = frame_to(c, tdir)
+            r = 0.24 * (1 - i / 6) + 0.015
+            rings.append([Mf @ Vector((r * math.cos(2 * math.pi * k / 6), r * math.sin(2 * math.pi * k / 6), 0)) for k in range(6)])
+        for r0, r1 in zip(rings, rings[1:]):
+            hull_pts(a, "Gold", r0 + r1)
     a.group = "MythVein"
-    gx, gz = 0.0, Z0 + 0.8
-    for path in (((0.3, 0.1), (0.75, 0.38), (1.0, 0.22), (1.45, 0.62), (1.85, 0.5)),
-                 ((-0.3, 0.05), (-0.7, 0.35), (-1.05, 0.2), (-1.5, 0.55), (-1.9, 0.42)),
-                 ((0.25, -0.2), (0.6, -0.42), (1.15, -0.3), (1.6, -0.52)),
-                 ((-0.25, -0.2), (-0.65, -0.45), (-1.2, -0.33), (-1.62, -0.5))):
-        pts = [Vector((gx + px, D / 2 + 0.03, gz + pz)) for px, pz in path]
-        for p0, p1 in zip(pts, pts[1:]):
-            a.beam("Ember", tuple(p0), tuple(p1), 0.07, 0.04)
-    for sx in (-1, 1):
-        pts = [Vector((sx * (W / 2 + 0.03), y, z)) for y, z in ((-0.9, 0.5), (-0.4, 0.95), (0.1, 0.8), (0.5, 1.4), (0.9, 1.25))]
-        for p0, p1 in zip(pts, pts[1:]):
-            a.beam("Ember", tuple(p0), tuple(p1), 0.07, 0.04)
+    half = [[(0.45, 1.3), (0.8, 1.05), (1.2, 1.28), (1.55, 1.02), (1.95, 1.22)],
+            [(0.42, 0.62), (0.7, 0.82), (1.1, 0.6), (1.5, 0.82), (1.95, 0.66)],
+            [(0.45, 1.9), (0.9, 1.7), (1.4, 1.95), (1.95, 1.78)],
+            [(0.8, 1.05), (0.7, 0.82)], [(1.55, 1.02), (1.5, 0.82)], [(1.2, 1.28), (1.4, 1.95)],
+            [(0.45, 1.3), (0.45, 1.9)]]
+    for sgn in (-1, 1):
+        for path in half:
+            ribbon(a, "Ember", [Pf(sgn * u, v) for u, v in path], 0.07, NF)
+        Ps = (lambda s_: (lambda u, v: Vector((s_ * (W / 2 + 0.012), u, v))))(sgn)
+        for path in ([(-1.1, 0.7), (-0.6, 1.0), (-0.1, 0.75), (0.4, 1.1), (1.1, 0.9)],
+                     [(-1.1, 1.55), (-0.5, 1.4), (0.3, 1.6)], [(-0.6, 1.0), (-0.5, 1.4)]):
+            ribbon(a, "Ember", [Ps(u, v) for u, v in path], 0.07, (sgn, 0, 0))
     a.group = "MythLid"
-    flame = [(-0.24, 0.0), (0.24, 0.0), (0.2, 0.28), (0.3, 0.52), (0.12, 0.62), (0.16, 1.0), (-0.02, 0.72),
-             (-0.16, 0.82), (-0.12, 0.5), (-0.26, 0.3)]
-    for (x, hh) in ((-1.4, 0.55), (-0.7, 0.8), (0.0, 1.1), (0.7, 0.8), (1.4, 0.55)):
-        prof = [(x + px * (0.9 + 0.3 * hh), ZTOP - 0.08 + pz * hh * 1.15) for px, pz in flame]
+    # flamme : base large, langue principale courbee, petite langue laterale (design 11)
+    flame = [(-0.26, 0.0), (0.26, 0.0), (0.27, 0.22), (0.2, 0.45), (0.24, 0.66), (0.1, 0.55), (0.06, 0.78),
+             (0.12, 1.0), (-0.06, 0.82), (-0.16, 0.6), (-0.2, 0.72), (-0.26, 0.42), (-0.3, 0.2)]
+    for (x, hh) in ((-1.4, 0.6), (-0.7, 0.85), (0.0, 1.2), (0.7, 0.85), (1.4, 0.6)):
+        prof = [(x + px * 0.95, ZTOP - 0.1 + pz * hh * 1.25) for px, pz in flame]
         a.prism_y("Ember", prof, -0.08, 0.08)
+    a.group = "MythLidVein"
+    vp = lambda x, ph: Vector((x, *ell(RR, KV, ZB, math.pi * ph, 0.012)))
+    vn = lambda p0, p1: ell_n(math.atan2((((p0 + p1) / 2).z - ZB) / KV, ((p0 + p1) / 2).y))
+    for path in ([(-1.95, 0.32), (-1.5, 0.5), (-1.1, 0.36), (-0.6, 0.6), (-0.2, 0.45), (0.3, 0.68), (0.8, 0.5),
+                  (1.2, 0.62), (1.95, 0.4)],
+                 [(-1.9, 0.75), (-1.2, 0.86), (-0.6, 0.6)], [(0.3, 0.68), (0.9, 0.85), (1.6, 0.8)],
+                 [(-1.1, 0.36), (-0.8, 0.15), (-0.3, 0.12)], [(0.8, 0.5), (1.1, 0.22), (1.7, 0.15)]):
+        dense = []
+        for (xa, pa), (xb, pb) in zip(path, path[1:]):
+            dense += [vp(xa + (xb - xa) * s / 4, pa + (pb - pa) * s / 4) for s in range(4)]
+        dense.append(vp(*path[-1]))
+        ribbon(a, "Ember", dense, 0.07, vn)      # densifie : le trait suit la voute au lieu de la traverser
 
-    # ---------------- Divin : rayons d'or blanc, ailes, etoile, aura ----------------
+    # ---------------- Divin : rayons d'or blanc autour de la gemme, ailes, etoile, aura ----------------
     a.group = "DivBase"
-    gc = Vector(GEM_FRONT[0])
     for i in range(10):
         th = 2 * math.pi * i / 10 + R(18)
-        L = 0.95 if i % 2 == 0 else 0.7
+        L = 0.8 if i % 2 == 0 else 0.64
         d = Vector((math.cos(th), 0, math.sin(th)))
-        p0 = gc + d * 0.42 + Vector((0, 0.02, 0))
-        p1 = gc + d * L + Vector((0, 0.02, 0))
-        if p1.z < Z0 + 0.05 and d.z < -0.1:
-            p1 = p0 + d * ((Z0 + 0.05 - p0.z) / d.z)
-        a.beam("Gold", tuple(p0), tuple(p1), 0.07 if i % 2 else 0.1, 0.05)
-    for sx in (-1, 1):
-        c = Vector((sx * (W / 2 + 0.03), 0.0, Z0 + 1.1))
-        for i in range(6):
-            th = 2 * math.pi * i / 6 + R(30)
-            d = Vector((0, math.cos(th), math.sin(th)))
-            a.beam("Gold", tuple(c + d * 0.32), tuple(c + d * (0.62 if i % 2 == 0 else 0.48)), 0.07, 0.05)
-        for sy in (-1, 1):
-            a.uvsphere("Gold", 0.28, (sx * (W / 2 - 0.2), sy * (D / 2 - 0.2), 0.28), seg=6, rings=4)
+        q0 = gcv + d * 0.53 + Vector((0, -0.04, 0))
+        q1 = gcv + d * L + Vector((0, -0.04, 0))
+        if q1.z < Z0 + 0.2 and d.z < -0.1:
+            q1 = q0 + d * ((Z0 + 0.2 - q0.z) / d.z)
+        a.beam("Gold", tuple(q0), tuple(q1), 0.07 if i % 2 else 0.1, 0.05)
     a.group = "DivLid"
     for sx in (-1, 1):
-        root = Vector((sx * (W / 2 + OV - 0.02), -0.35, ZB + 0.42))
+        root = Vector((sx * (W / 2 + OV - 0.02), -0.35, ZB + 0.5))
         for i in range(4):
             ang = R(18 + 21 * i)
             L = 1.5 + 0.3 * i
@@ -832,8 +1064,6 @@ def b_kit(a):
                 d = Vector((sx * rr.uniform(0.3, 0.7), sy * rr.uniform(0.2, 0.5), 1.0))
                 crystal(a, "Obsidian", base + Vector((-sx * 0.2 * k, -sy * 0.15 * k, 0)), d, rr.uniform(0.13, 0.2),
                         rr.uniform(0.7, 1.35), tip=0.5, seg=5, twist=rr.uniform(0, 1))
-    for x in (-0.9, 0.9):
-        crystal(a, "Obsidian", (x, D / 2 + 0.1, 0.0), (0.0, 0.5, 1.0), 0.14, 0.7, tip=0.5, seg=5)
     a.group = "LimLid"
     for (x, hh, tilt) in ((-1.35, 0.5, -24), (-0.7, 0.9, -10), (0.0, 1.3, 4), (0.65, 0.85, 14), (1.3, 0.45, 26)):
         d = Vector((math.sin(R(tilt)), 0.12, math.cos(R(tilt))))
@@ -843,7 +1073,7 @@ def b_kit(a):
         for sy in (-1, 1):
             x, y = sx * (W / 2 + 0.05), sy * (D / 2 + 0.05)
             a.bx("Iris", (x - 0.025, y - 0.025, Z0 + 0.18), (x + 0.025, y + 0.025, ZT - 0.2))
-    for z in (ZT - 0.2 - 0.04,):
+    for z in (ZT - 0.2 - 0.04, Z0 + 0.19):
         a.bx("Iris", (-W / 2 - 0.08, D / 2 + 0.05, z), (W / 2 + 0.08, D / 2 + 0.09, z + 0.04))
         for sx in (-1, 1):
             a.bx("Iris", (sx * (W / 2 + 0.05) - 0.02, -D / 2 - 0.08, z), (sx * (W / 2 + 0.05) + 0.02, D / 2 + 0.08, z + 0.04))
@@ -899,7 +1129,7 @@ def pmat(lk, emit=None, pbr_wood=False):
     col = (*K.hex_rgb(hexc), 1.0)
     b.inputs["Base Color"].default_value = col
     rough = {"Metal": 0.35, "Foil": 0.14, "Glass": 0.04, "Ice": 0.12, "Glacier": 0.3, "Slate": 0.8, "Basalt": 0.7,
-             "Snow": 0.9, "Wood": 0.7, "SmoothPlastic": 0.32, "Marble": 0.25, "Neon": 0.3}.get(mat, 0.5)
+             "Snow": 0.9, "Wood": 0.7, "SmoothPlastic": 0.32, "Marble": 0.25, "Neon": 0.3, "CrackedLava": 0.75}.get(mat, 0.5)
     rough = max(0.03, rough - refl * 0.6)
     b.inputs["Roughness"].default_value = rough
     if mat in ("Metal", "Foil"):
@@ -941,6 +1171,9 @@ def chest_look(objs, rarity):
         g, k = group_of(o.name)
         if g == "Glow":
             set_mat(o, pmat(look(RARITY_HEX[rarity], "Neon"), emit=4.0 if rarity in ("Divine", "Limited") else 2.6))
+            continue
+        if g == "Seam":     # lisere : couleur de la rarete, allume meme ferme (designs du createur)
+            set_mat(o, pmat(look(RARITY_HEX[rarity], "Neon"), emit=2.2))
             continue
         lk = CHEST_LOOKS[rarity][g]
         set_mat(o, pmat(lk, pbr_wood=(rarity == "Common" and g in ("Body", "Lid"))))
@@ -1094,7 +1327,7 @@ def render_arena(sc, built, mdir, lookname, rarity, out_name, cams=("CameraStart
         pc = copies(plinth["objs"], coll, loc=p)
         arena_look(pc, lookname, RARITY_HEX[mix[k]])
         made += pc
-        made.append(item_dummy(coll, (p[0], p[1], p[2] + PLINTH_H + 0.05), RARITY_HEX[mix[k]], s=0.75))
+        made.append(item_dummy(coll, (p[0], p[1], p[2] + PLINTH_H + 0.25), RARITY_HEX[mix[k]], s=0.75))
     # coffre ouvert sur le socle
     hinge = kit["info"]["markers"]["LidHinge"][0]
     cc = copies(chest_objs(kit["objs"], rarity), coll, loc=(0, 0, PED_TOP), lid_deg=lid_deg,
@@ -1159,7 +1392,7 @@ def render_chests(sc, built, mdir, res=(2200, 640), samples=48):
         coll.objects.link(fl)
         set_mat(fl, pmat(look("2C3A55", "Slate")))
         made.append(fl)
-        lights.append(add_light(coll, "Key", "SPOT", (-6, 34, 24), (0, 0, 2), "FFF4E6", 26000, spot_deg=80, radius=1.5))
+        lights.append(add_light(coll, "Key", "SPOT", (-6, 34, 24), (0, 0, 2), "FFF4E6", 17000, spot_deg=80, radius=1.5))
         lights.append(add_light(coll, "Rim", "SPOT", (8, -30, 16), (0, 0, 2), "8FD8FF", 14000, spot_deg=80, radius=1.5))
         set_world(sc, "1A2638", 0.9)
         setup_eevee(sc, res, samples)
@@ -1174,6 +1407,43 @@ def render_chests(sc, built, mdir, res=(2200, 640), samples=48):
     path = os.path.join(mdir, "chests_rarity_sheet.png")
     S.save_grid(tiles, 1, path)
     print(f"RENDER chests_rarity_sheet.png {res[0]}x{2 * res[1]}", flush=True)
+    return [path] + render_chest_closeups(sc, built, mdir)
+
+
+def render_chest_closeups(sc, built, mdir, res=(620, 540), samples=32):
+    """Gros plans trois-quarts (cadrage des designs 05 a 11) : 7 coffres fermes + Legendaire ouvert, grille 4 x 2."""
+    kit = built[KIT]
+    hinge = kit["info"]["markers"]["LidHinge"][0]
+    tiles = []
+    for rar, lid in [(r, 0.0) for r in RARITY_ORDER] + [("Legendary", LID_OPEN_DEG)]:
+        coll = bpy.data.collections.new("ComposeClose")
+        sc.collection.children.link(coll)
+        made = copies(chest_objs(kit["objs"], rar), coll, lid_deg=lid, hinge=hinge)
+        chest_look(made, rar)
+        me = bpy.data.meshes.new("CloseFloor")
+        s_ = 40 * U
+        me.from_pydata([(-s_, -s_, 0), (s_, -s_, 0), (s_, s_, 0), (-s_, s_, 0)], [], [(0, 1, 2, 3)])
+        fl = bpy.data.objects.new("CloseFloor", me)
+        coll.objects.link(fl)
+        set_mat(fl, pmat(look("C9CED6", "Slate")))
+        made.append(fl)
+        lights = [add_light(coll, "Key", "SPOT", (-7, 12, 13), (0, 0, 2), "FFF4E6", 3800, spot_deg=60, radius=1.2),
+                  add_light(coll, "Rim", "SPOT", (8, -9, 9), (0, 0, 2.5), "BFE4FF", 3500, spot_deg=60, radius=1.2)]
+        if lid:
+            lights.append(add_light(coll, "LidGlow", "POINT", (0, 0, ZT + 0.4), None, RARITY_HEX[rar], 260))
+        set_world(sc, "B8BEC8", 0.55)
+        setup_eevee(sc, res, samples)
+        camera_at(sc, (6.2, 9.6, 6.6), (0.15, 0.0, 2.35), 36)
+        p = os.path.join(mdir, f"_close_{len(tiles)}.png")
+        sc.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        tiles.append(p)
+        for o in made + lights:
+            bpy.data.objects.remove(o)
+        bpy.data.collections.remove(coll)
+    path = os.path.join(mdir, "chests_closeup_sheet.png")
+    S.save_grid(tiles, 4, path)
+    print(f"RENDER chests_closeup_sheet.png {4 * res[0]}x{2 * res[1]}", flush=True)
     return [path]
 
 
@@ -1290,6 +1560,14 @@ def write_finish(path, models):
           f"CameraStartFov = {CAM_START[2]}, CameraZoomFov = {CAM_ZOOM[2]}, CameraChestFov = {CAM_CHEST[2]} }},", "}",
           "local PLINTH = {"] + markers_block(pm) + ["}", "local KIT = {",
           f"\thinge = {cf(km['markers']['LidHinge'][0])},"] + markers_block(km) + cols_block(km) + ["}", ""]
+    groups = {}
+    for pn in am["rr"]["parts"]:
+        g, k = group_of(pn)
+        if g:
+            groups.setdefault(g, set()).add(k)
+    multi = sorted(g for g, ks in groups.items() if len(ks) > 1)
+    L += ["-- groupes de l'arène à plusieurs matières : la pièce s'appelle <Groupe><Clé> (ex. HaloGold, HaloRarity)",
+          "local MULTI_KEY: { [string]: boolean } = { " + ", ".join(f"{g} = true" for g in multi) + " }", ""]
     L += LUAU_BODY.split("\n")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(L) + "\n")
@@ -1422,9 +1700,10 @@ local function finishArena(model: Model): string
 				part:SetAttribute("MET_RarityColor", true) -- couleur posée par le code
 			end
 		end
-		-- noms pour le code : Shell, Floor, Pedestal<Clé>, PedGlow, Orbit, Halo, Frame, Spikes, Crystals, FloatA, FloatB, Drift
+		-- noms pour le code (voir la fiche) : Shell, Floor, PedestalDaisIce, PedestalPedIce, Filet, PedGlow, Runes, Frame,
+		-- HaloGold, HaloRarity, HaloRunes, Spikes, Crystals, FloatA, FloatB, Drift, Veins, Shafts
 		if group then
-			part.Name = if group == "Pedestal" then group .. (key or "") else group
+			part.Name = if MULTI_KEY[group] then group .. (key or "") else group
 		end
 	end
 	local host, nMarkers = addMarkers(model, pivot, ARENA.markers)
@@ -1539,6 +1818,13 @@ local function buildChest(kit: Model, rarity: string, dest: Folder): string
 			part.CastShadow = false
 			part.Name = "Glow"
 			glow = part
+		elseif group == "Seam" then
+			-- liseré entre caisse et couvercle : couleur de la rareté, allumé même fermé (designs du créateur)
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.fromHex(RARITY_COLOR[rarity])
+			part.CastShadow = false
+			part.Name = "Seam"
+			part:SetAttribute("MET_RarityColor", true)
 		elseif lk then
 			applyLook(part, lk)
 			part.Name = if group == "Body" then "Base" elseif group == "Lid" then "LidShell" else group
