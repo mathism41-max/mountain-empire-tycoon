@@ -9,7 +9,7 @@
 -- Source : docs/design/NOUVEAU_DEBUT_PLAN_PRECIS.md §2 (positions PROVISOIRES tant que le créateur n'a pas validé le
 -- plan) ; contrôle : py -I -X utf8 tools/studio/check_new_start_plan.py (lit ce fichier) ; spec : tests/unit/NewStart.spec.
 -- Arbitrages du Studio Director (2026-12-11, après le modèle de l'arche de l'Art, commit c7caaf3) : réserve de l'arche
--- 23 × 3 m (murets et jambes de force de la planche 228 gardés), plaque skieurs décalée de 1 m vers -X (7,5 ; -79),
+-- 23 × 3 m (murets et jambes de force de la planche 228 gardés), plaque skieurs décalée de 2,6 m vers -X (5,9 ; -79),
 -- voie à crémaillère visible seulement dès le niveau 9 de l'arche.
 --
 -- Repère : MÈTRES du repère local de la vallée (+X = à GAUCHE du joueur qui regarde la montagne, +Z = vers la
@@ -46,7 +46,7 @@ local LAYOUT: NewStartTypes.NewStartLayout = {
 		-- MET_Landmark_WelcomeArch_B : 22,6 × 2,2 m au sol).
 		footprint = { center = v(20, -82), size = v(57.5, 7.5), rot = 0 },
 	},
-	skiersPad = v(7.5, -79), -- Studio Director (2026-12-11) : 1 m vers -X (réserve de l'arche élargie)
+	skiersPad = v(5.9, -79), -- Studio Director (2026-12-11) : 2,6 m vers -X (réserve de l'arche élargie, 1 m de marge)
 	plaza = { center = v(20, -60), radius = 16 },
 	plazaTree = { center = v(20, -60), radius = 2.5 },
 	campfire = { center = v(13, -63), radius = 3 },

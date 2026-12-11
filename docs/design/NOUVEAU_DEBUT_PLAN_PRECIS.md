@@ -62,7 +62,7 @@ Les deux tailles sont indiquées de deux façons :
 | **Apparition** (1er lancement) | (20 ; −98), regard vers +Z | (50 ; −245) | disque libre de 4,8 m | — | À 16 m de l'arche. On voit le sapin et la montagne à travers l'arche. |
 | **Plaque OpenSlope** (« Offert ») | (20 ; −93) | (50 ; −232,5) | 3,2 × 3,2 | 8 × 8 | À 5 m de l'apparition. Elle disparaît à 0:08. |
 | **Arche** | centre (20 ; −82), cran 0 | (50 ; −205) | **réserve de 23 × 3** (x de 8,5 à 31,5) | 57,5 × 7,5 | **Studio Director, 2026-12-11** (modèle `MET_Landmark_WelcomeArch_B`, 22,6 × 2,2 m au sol) : réserve élargie de 17 à 23 m ; on garde les **murets et les jambes de force** de la planche 228. **Piliers** en (12,5 ; −82) et (27,5 ; −82). **Passage libre de 13 m** : 2 voies de 5 m (entrée en x = 23,5, sortie en x = 16,5). |
-| **Plaque skieurs** (Welcome1) | **(7,5 ; −79)** | (18,75 ; −197,5) | 3,2 × 3,2 | 8 × 8 | Studio Director, 2026-12-11 : **1 m vers −X**. Au pied du côté −X de l'arche (à droite du joueur). **Elle touche encore la réserve de 23 m** : voir le §3.2. |
+| **Plaque skieurs** (Welcome1) | **(5,9 ; −79)** | (14,75 ; −197,5) | 3,2 × 3,2 | 8 × 8 | Studio Director, 2026-12-11 : **2,6 m vers −X**, pour garder 1 m de marge avec la réserve de 23 m de l'arche. Au pied du côté −X de l'arche (à droite du joueur). |
 | **Place** | cercle centré en (20 ; −60), rayon 16 | (50 ; −150), rayon 40 | — | — | Sol de place. Les allées la traversent. |
 | **Grand sapin** | (20 ; −60) | (50 ; −150) | rayon 2,5 | — | Sur l'axe. Les skieurs le contournent. |
 | **Feu et 2 bancs** | (13 ; −63) | (32,5 ; −157,5) | rayon 3 | — | Déplacé de 1 m par rapport au plan HTML (14 ; −66), pour laisser passer la voie de sortie (§3.2). À 2,1 m du sapin. |
@@ -126,11 +126,7 @@ Le script lit :
 ### 3.2 Chevauchements
 
 - Les éléments du début sont à **1 m au moins** les uns des autres. Deux paires sont permises : le guichet avec son tapis, et les 2 côtés de l'arche. L'arche est contrôlée en 2 blocs de 5 × 3 m (pilier, muret et sabot de chaque côté du passage de 13 m).
-- **Échec v1.1 : plaque skieurs et côté −X de l'arche.** La réserve couvre x de 8,5 à 13,5 et z de −83,5 à −80,5. La plaque en (7,5 ; −79) couvre x de 5,9 à 9,1 et z de −80,6 à −77,4. Elles se touchent (0,6 m en x, 0,1 m en z) : il manque 1 m de marge. Trois positions passent le contrôle (essayées, puis la Config est revenue à (7,5 ; −79)) :
-  - **(5,9 ; −79)**, soit 1,6 m de plus vers −X ;
-  - **(7,5 ; −77,9)**, soit 1,1 m vers la place ;
-  - **(7,5 ; −77,5)**.
-  À trancher par le Studio Director. Aucune ne touche une allée ni le feu.
+- **Échec v1.1, réglé** : la plaque skieurs en (7,5 ; −79) touchait la réserve −X de l'arche (x 8,5 à 13,5, z −83,5 à −80,5). Le Studio Director a retenu **(5,9 ; −79)** (2026-12-11) : 1 m de marge, même ligne que l'arche, aucune allée ni le feu touchés. `check_new_start_plan` : « TOUT TIENT ».
 - Les emplacements gardés du front de neige sont à **2 m au moins**.
 - Les vestiges gardés sont à **2 m au moins**. La porte du village est à **8,4 m** du quai.
 - **Les allées ne touchent aucune emprise.** Les seules exceptions sont leurs bouts voulus : quai, gare, buvette, et la plaque OpenSlope, retirée à 0:08.

@@ -171,7 +171,7 @@ return function(test: TestKit.TestFn)
 			Equal(NewStartLayout.IsSpotDisabled("Cafe_1"), false, "autres emplacements gardés")
 			-- Arbitrages du Studio Director (2026-12-11).
 			Equal(layout.arch.footprint.size, Vector2.new(23 * S, 3 * S), "réserve de l'arche 23 × 3 m")
-			Equal(layout.skiersPad, Vector2.new(7.5, -79), "plaque skieurs (7,5 ; -79)")
+			Equal(layout.skiersPad, Vector2.new(5.9, -79), "plaque skieurs (5,9 ; -79)")
 			Equal(layout.arch.passageMeters, 13, "passage libre de 13 m")
 			-- Rien n'a bougé dans les Config d'origine (DEC-137 point 9).
 			Equal(ValleyTemplate.Spots.Counter.z, -60, "ValleyTemplate : guichet d'origine")
@@ -209,7 +209,7 @@ return function(test: TestKit.TestFn)
 	test("lot 1, drapeau allumé : plaques, décors décalés, vestige déplacé", function()
 		with(true, function()
 			Equal(NewStartLayout.PadAt("OpenSlope", nil), Vector2.new(20, -93), "OpenSlope devant l'apparition")
-			Equal(NewStartLayout.PadAt("Welcome1", "WelcomeSign"), Vector2.new(7.5, -79), "plaque skieurs")
+			Equal(NewStartLayout.PadAt("Welcome1", "WelcomeSign"), Vector2.new(5.9, -79), "plaque skieurs")
 			Nil(NewStartLayout.PadAt("TBar1", "TBar"), "autres plaques : règle de PadPlaces")
 			-- Décor de l'accueil : suit le guichet (+22 m en z, sans rotation).
 			local at, yaw = NewStartLayout.ShiftFixed(Vector2.new(17.2, -68.5))
