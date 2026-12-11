@@ -5831,4 +5831,13 @@ Strings.KidPass = deepFreeze({
 	PromptKey = "{key} : {verb}",
 })
 
+-- Bandeau « Sauvegarde en attente » (UI/SaveBanner, relecture QA SAV-02, 2026-12-11 ; docs/ui/SAUVEGARDE_EN_ATTENTE.md).
+-- Ton calme, sans alarme : rien n'est perdu, le serveur réessaie tout seul. Titre ≤ 22 caractères (tient seul dans le
+-- bandeau compact), détail ≤ 34 (2 lignes au plus), « Sauvegardé » ≤ 14.
+Strings.SaveBanner = deepFreeze({
+	Pending = "Sauvegarde en attente",
+	PendingDetail = "Tout est gardé, on réessaie.",
+	Saved = "Sauvegardé !",
+})
+
 return table.freeze(Strings)

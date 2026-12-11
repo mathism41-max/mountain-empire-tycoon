@@ -156,3 +156,6 @@ Constat : le menu des coffres (`UI/ChestPicker`) n'avait aucun point d'entrée ;
 Détail, maquettes et liste de vérification en Play : `docs/ui/SOUS_TITRES_ET_INVITES.md`.
 - **Répliques** (Marcel, Steve, Firmin, clients des missions) : bande sombre semi-transparente en bas au centre, nom en petit onglet de cuir au-dessus (`UI/SubtitleBar`), au-dessus de l'invite du bas, de la barre d'objets et du bouton de réparation ; durée inchangée (2 s + longueur / 14, 5 à 10 s). Les répliques des missions quittent la carte du haut.
 - **Invite d'action** (« [Carré] Acheter · 20 € », Encaisser, Construire ici, cloche, levier, Améliorer, vestiges) : au-dessus de l'objet (`UI/WorldPrompt`, `BillboardGui`), glyphe selon `PreferredInput` ; **une seule invite** (celle que Carré / E déclenche) ; en bas de l'écran seulement si elle ne tient pas sans rien toucher. Les panneaux de prix des plaques s'effacent derrière elle.
+
+## 13. Bandeau « Sauvegarde en attente » (2026-12-11, relecture QA SAV-02 ; statut `généré`)
+Détail : `docs/ui/SAUVEGARDE_EN_ATTENTE.md`. Onglet de cuir dans la rangée du haut, entre Paramètres et l'argent (`UI/SaveBanner`, attribut Player `SavePending`) : « Sauvegarde en attente / Tout est gardé, on réessaie. », puis « Sauvegardé ! » 2,5 s. Rien de sélectionnable, `DisplayOrder` 8 (sous les annonces et les fenêtres), caché pendant une cinématique.
