@@ -1443,5 +1443,5 @@ Validé : les 5 changements de la carte (`docs/design/CARTE_15_MIN_NOUVEAUTES.md
 ## DEC-160 — Ouverture des coffres : animation complète, durées, bouton Passer (2026-12-11, créateur, 11:14-11:16 UTC)
 1. On garde l'animation prévue (DEC-133, vidéo de référence du créateur) : le coffre s'ouvre, les objets sortent et tournent autour, puis un objet est choisi ; avec nos objets, rien de copié.
 2. **Même début pour toutes les raretés** ; la couleur change au milieu (le coffre n'annonce plus la rareté avant la roue : `ChestLookFrom` à revoir).
-3. 3 s est trop court pour cette animation. **Durées proposées jusqu'à la révélation** (à valider) : Commun 5,5 s ; Rare 6,5 s ; Épique 7,5 s ; Légendaire 9 s ; Mythique 11 s ; Divin 13 s ; Limited 15 s.
+3. 3 s est trop court pour cette animation. **Durées validées jusqu'à la révélation** (créateur, 11:19 UTC) : Commun 5,5 s ; Rare 6,5 s ; Épique 7,5 s ; Légendaire 9 s ; Mythique 11 s ; Divin 13 s ; Limited 15 s.
 4. **Bouton « Passer » (Croix)** : saute le tourbillon et mène directement à l'objet obtenu ; ouverture plus rapide quand on enchaîne plusieurs coffres (`FastMaxSeconds`).
