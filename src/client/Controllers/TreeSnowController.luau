@@ -20,8 +20,16 @@
 --   matière Snow du repli), CFrame LOCAL décalé quelques dixièmes de seconde puis remis EXACTEMENT à sa valeur ; au plus
 --   MaxShakes sapins à la fois ; aucun si « réduire les mouvements » ou sans pièce de neige.
 --
--- API : aucune (contrôleur autonome). Diagnostic : attributs LifeTrees* de SnowLifeController, commande "Dump".
+-- - Frôler (finitions du 2026-12-11) : distance à plat au tronc <= SnowLifeRules.BrushReach (au moins BrushMinStuds =
+--   3,5 studs ; grands sapins : sous les branches), personnage entre 2 studs sous le pied et 90 % de la hauteur, en
+--   mouvement (MinSpeed). Joueur local et autres joueurs (skieurs) proches de la caméra. Les figurants (visiteurs)
+--   restent sur les pistes, les files et les allées, alors que la forêt commence à 6 m des zones
+--   (ForestRules.ZoneClearance) : ils ne sont pas suivis (à revoir si des sapins de décor bordent un jour une piste).
+--
+-- API : aucune (contrôleur autonome). Diagnostic : attributs LifeTrees* de SnowLifeController, commandes "Dump" et
+-- "PuffNearest" (attribut `Command` de SnowLifeController, Studio).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -422,10 +430,58 @@ local function onHeartbeat()
 	SnowLifeController.SetDiag("Trees", `{treeCount} suivis, {puffs} bouffées, {#shakes} tremblent`)
 end
 
+-- ===== Commande Studio "PuffNearest" (finitions du 2026-12-11) =====
+
+-- Neige du sapin suivi le plus proche du joueur, recharge ignorée ; imprime de quoi juger le frôlement réel.
+local function puffNearest()
+	if not Features.TreeSnow then
+		print("[SnowLife] PuffNearest : Config/Features.TreeSnow = false")
+		return
+	end
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		print("[SnowLife] PuffNearest : pas de personnage")
+		return
+	end
+	local pos = root.Position
+	local best: Tree? = nil
+	local bestDist = math.huge
+	for _, tree in trees do
+		local d = Vector2.new(pos.X - tree.x, pos.Z - tree.z).Magnitude
+		if d < bestDist then
+			best, bestDist = tree, d
+		end
+	end
+	local waiting = #indexQueue - indexHead + 1
+	if best == nil then
+		print(
+			`[SnowLife] PuffNearest : aucun sapin suivi ({treeCount} suivis, {math.max(waiting, 0)} en attente d'index)`
+		)
+		return
+	end
+	local tree = best :: Tree
+	if level == "Off" then
+		warn("[SnowLife] PuffNearest : effets visuels coupés (niveau Off) : rien ne s'affiche ; commande ForceFull")
+	end
+	local reach = SnowLifeRules.BrushReach(tree.radius)
+	local above = pos.Y - tree.baseY
+	tree.readyAt = nil
+	puff(tree, root, os.clock())
+	tree.readyAt = os.clock() + CFG.CooldownSeconds
+	print(
+		`[SnowLife] PuffNearest : {tree.model:GetFullName()} à {math.floor(bestDist * 10) / 10} studs du tronc`
+			.. ` (portée de frôlement {math.floor(reach * 10) / 10}, couronne {math.floor(tree.radius * 10) / 10},`
+			.. ` hauteur {math.floor(tree.height)}, joueur {math.floor(above * 10) / 10} au-dessus du pied) ;`
+			.. ` niveau {level} ; {#snowPartsOf(tree)} pièces de neige ; {treeCount} sapins suivis, {puffs} bouffées`
+	)
+end
+
 function TreeSnowController.Init() end
 
 function TreeSnowController.Start()
 	SnowLifeController.SetDiag("TreesFeature", Features.TreeSnow)
+	SnowLifeController.RegisterCommand("PuffNearest", puffNearest)
 	if not Features.TreeSnow then
 		return
 	end

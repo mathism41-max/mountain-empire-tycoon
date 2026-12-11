@@ -222,44 +222,170 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"crête : sur un flanc, hors des pistes, remontées, emplacements, vestiges, village, sommet, Spawn",
+		"crête : CHAQUE candidat sur un flanc, hors des pistes, remontées, emplacements, vestiges, village, sommet, Spawn",
 		function()
 			local c = Wildlife.ClearanceMeters
-			local p = Vector2.new(Chamois.Crest.x, Chamois.Crest.z)
-			True(math.abs(p.X) + CREST_HALF_METERS <= ValleyTemplate.BoundsMax.X, "dans la largeur de la vallée")
-			local zones = ValleyTemplate.ProtectedDistanceMeters(p.X, p.Y)
-			True(zones - CREST_HALF_METERS >= c.Zones, `zones protégées : {zones} m`)
-			for _, place in ValleyTemplate.EmplacementList do
-				local d = footprintDistance(p, place.x, place.z, place.size) - CREST_HALF_METERS
-				True(d >= c.Spots, `emplacement {place.id} : {math.floor(d)} m`)
-			end
-			for _, id in Heritage.Order do
-				local h = (Heritage.Specs :: any)[id]
-				local size = h.size / ValleyTemplate.SpotStudsPerMeter / 2
-				local d = if size.Y > 4 * size.X
-					then rectDistance(p, Vector2.new(h.x, h.z) - size, Vector2.new(h.x, h.z) + size)
-					else footprintDistance(p, h.x, h.z, h.size)
-				True(d - CREST_HALF_METERS >= c.Spots, `vestige {id} : {math.floor(d)} m`)
-			end
-			local village = ValleyTemplate.Village
-			True(rectDistance(p, village.AreaMin, village.AreaMax) >= c.Village + CREST_HALF_METERS, "village")
-			True(
-				rectDistance(p, Summit.Relief.PlateauMin, Summit.Relief.PlateauMax) >= c.Summit + CREST_HALF_METERS,
-				"replat du sommet"
-			)
-			local trail = Summit.Trail
-			for index = 1, #trail - 1 do
-				True(segmentDistance(p, trail[index], trail[index + 1]) >= c.Summit + CREST_HALF_METERS, "sentier")
-			end
-			for _, point in { ValleyTemplate.Spawn, ValleyTemplate.VisitorEntrance, ValleyTemplate.VisitorExit } do
-				True((p - point).Magnitude >= c.Spawn, "Spawn et entrées")
-			end
-			for _, spot in Wildlife.Spots do
-				local d = (p - Vector2.new(spot.x, spot.z)).Magnitude
-				True(d >= c.Animals + CREST_HALF_METERS, `animal {spot.id} : {math.floor(d)} m`)
+			local ids: { [string]: boolean } = {}
+			for _, crest in Chamois.Crests do
+				local tag = crest.id
+				True(ids[tag] == nil, `identifiant unique {tag}`)
+				ids[tag] = true
+				local p = Vector2.new(crest.x, crest.z)
+				True(math.abs(p.X) + CREST_HALF_METERS <= ValleyTemplate.BoundsMax.X, `{tag} : dans la largeur`)
+				local zones = ValleyTemplate.ProtectedDistanceMeters(p.X, p.Y)
+				True(zones - CREST_HALF_METERS >= c.Zones, `{tag} : zones protégées {zones} m`)
+				for _, place in ValleyTemplate.EmplacementList do
+					local d = footprintDistance(p, place.x, place.z, place.size) - CREST_HALF_METERS
+					True(d >= c.Spots, `{tag} : emplacement {place.id} {math.floor(d)} m`)
+				end
+				for _, id in Heritage.Order do
+					local h = (Heritage.Specs :: any)[id]
+					local size = h.size / ValleyTemplate.SpotStudsPerMeter / 2
+					local d = if size.Y > 4 * size.X
+						then rectDistance(p, Vector2.new(h.x, h.z) - size, Vector2.new(h.x, h.z) + size)
+						else footprintDistance(p, h.x, h.z, h.size)
+					True(d - CREST_HALF_METERS >= c.Spots, `{tag} : vestige {id} {math.floor(d)} m`)
+				end
+				local village = ValleyTemplate.Village
+				True(
+					rectDistance(p, village.AreaMin, village.AreaMax) >= c.Village + CREST_HALF_METERS,
+					`{tag} : village`
+				)
+				True(
+					rectDistance(p, Summit.Relief.PlateauMin, Summit.Relief.PlateauMax) >= c.Summit + CREST_HALF_METERS,
+					`{tag} : replat du sommet`
+				)
+				local trail = Summit.Trail
+				for index = 1, #trail - 1 do
+					True(
+						segmentDistance(p, trail[index], trail[index + 1]) >= c.Summit + CREST_HALF_METERS,
+						`{tag} : sentier`
+					)
+				end
+				for _, point in { ValleyTemplate.Spawn, ValleyTemplate.VisitorEntrance, ValleyTemplate.VisitorExit } do
+					True((p - point).Magnitude >= c.Spawn, `{tag} : Spawn et entrées`)
+				end
+				for _, alley in ValleyTemplate.Alleys do
+					True(
+						segmentDistance(p, alley.a, alley.b) >= c.Zones + CREST_HALF_METERS,
+						`{tag} : allée {alley.id}`
+					)
+				end
+				for _, spot in Wildlife.Spots do
+					local d = (p - Vector2.new(spot.x, spot.z)).Magnitude
+					True(d >= c.Animals + CREST_HALF_METERS, `{tag} : animal {spot.id} {math.floor(d)} m`)
+				end
+				-- Vue depuis la station : 60 à 150 studs (à plat) du front de neige.
+				local station = ChamoisRules.StationDistanceStuds(p.X, p.Y)
+				True(
+					station >= Chamois.StationMinStuds and station <= Chamois.StationMaxStuds,
+					`{tag} : {math.floor(station)} studs du front de neige`
+				)
 			end
 		end
 	)
+
+	test("crête : au moins un candidat assez plat sur le relief du gabarit (bruit compris)", function()
+		local s = ValleyTemplate.SpotStudsPerMeter
+		local height = ValleyTemplate.HeightFn(s)
+		local passed = 0
+		local notes: { string } = {}
+		for _, crest in Chamois.Crests do
+			local yaw = math.rad(crest.rot * 15)
+			local along = Vector2.new(math.cos(yaw), -math.sin(yaw)) -- axe X de la crête (RightVector)
+			local across = Vector2.new(math.sin(yaw), math.cos(yaw)) -- axe Z de la crête
+			local center = Vector2.new(crest.x * s, crest.z * s)
+			local function at(p: Vector2): number?
+				return height(p)
+			end
+			local hx = ((at(center + Vector2.new(1, 0)) or 0) - (at(center - Vector2.new(1, 0)) or 0)) / 2
+			local hz = ((at(center + Vector2.new(0, 1)) or 0) - (at(center - Vector2.new(0, 1)) or 0)) / 2
+			local normal = Vector3.new(-hx, 1, -hz).Unit
+			local reason = ChamoisRules.SiteCheck({
+				center = at(center),
+				normalY = normal.Y,
+				ends = {
+					at(center + along * Chamois.CrestHalfLengthStuds),
+					at(center - along * Chamois.CrestHalfLengthStuds),
+					at(center + across * Chamois.CrestHalfWidthStuds),
+					at(center - across * Chamois.CrestHalfWidthStuds),
+				},
+				water = false,
+				blocked = false,
+				trees = 0,
+				view = true,
+			})
+			table.insert(notes, `{crest.id}:{reason or "ok"}({math.floor(math.deg(math.acos(normal.Y)))}°)`)
+			if reason == nil then
+				passed += 1
+			end
+		end
+		print(`[LivingWorld2] crêtes sur le relief du gabarit : {table.concat(notes, " ")}`)
+		True(passed >= 1, `aucun candidat assez plat : {table.concat(notes, " ")}`)
+	end)
+
+	test("crête : contrôle d'un emplacement (sol, eau, pièce, pente, bosse, sapins, vue)", function()
+		local flat = {
+			center = 100,
+			normalY = 1,
+			ends = { 100, 100, 100, 100 } :: { number? },
+			water = false,
+			blocked = false,
+			trees = 0,
+			view = true,
+		}
+		local function with(overrides: { [string]: any }): ChamoisRules.SiteSample
+			local copy = table.clone(flat) :: any
+			for key, value in overrides do
+				copy[key] = value
+			end
+			return copy
+		end
+		Equal(ChamoisRules.SiteCheck(flat), nil, "plat, libre, visible")
+		Equal(ChamoisRules.SiteCheck(with({ view = nil })), nil, "vue non mesurée : pas un refus")
+		Equal(ChamoisRules.SiteCheck(with({ center = nil })), "NoGround", "terrain pas chargé : attendre")
+		Equal(ChamoisRules.SiteCheck(with({ center = 0 / 0 })), "NoGround")
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100, nil, 100 } })), "NoGround")
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100 } })), "NoGround", "mesures incomplètes")
+		Equal(ChamoisRules.SiteCheck(with({ water = true })), "Water")
+		Equal(ChamoisRules.SiteCheck(with({ blocked = true })), "Blocked")
+		local maxSlope = math.rad(Chamois.CrestMaxSlopeDegrees)
+		Equal(ChamoisRules.SiteCheck(with({ normalY = math.cos(maxSlope + 0.05) })), "Steep", "normale trop penchée")
+		Equal(ChamoisRules.SiteCheck(with({ normalY = math.cos(maxSlope - 0.05) })), nil, "juste sous la limite")
+		-- En travers : bords à ±7,7 studs ; 20 studs d'écart = 52° : trop raide.
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100, 110, 90 } })), "Steep")
+		-- En long : 43,4 studs ; 30 studs d'écart = 35° : trop raide.
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 115, 85, 100, 100 } })), "Steep")
+		-- Creux sous le centre (bouts à +5) : bosse > CrestMaxBumpStuds.
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 105, 105, 100, 100 } })), "Uneven")
+		Equal(ChamoisRules.SiteCheck(with({ trees = 1 })), "Trees")
+		Equal(ChamoisRules.SiteCheck(with({ view = false })), "Hidden")
+		-- Ordre : eau avant pente, pente avant sapins.
+		Equal(ChamoisRules.SiteCheck(with({ water = true, trees = 3, view = false })), "Water")
+		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100, 110, 90 }, trees = 2 })), "Steep")
+		-- Limite de pente cohérente avec la pose : 12° suivis + enfoncement au plus CrestMaxSinkStuds.
+		local reach = Chamois.CrestMaxTiltDegrees
+			+ math.deg(
+				math.atan((Chamois.CrestMaxSinkStuds - Chamois.CrestBaseSinkStuds) / Chamois.CrestHalfWidthStuds)
+			)
+		True(Chamois.CrestMaxSlopeDegrees <= reach + 1e-6, `pente max {Chamois.CrestMaxSlopeDegrees}° <= {reach}°`)
+	end)
+
+	test("crête : emprise, front de neige le plus proche, distance à plat", function()
+		True(ChamoisRules.InFootprint(0, 0, 0))
+		True(ChamoisRules.InFootprint(Chamois.CrestHalfLengthStuds, Chamois.CrestHalfWidthStuds, 0), "bord compris")
+		Equal(ChamoisRules.InFootprint(Chamois.CrestHalfLengthStuds + 1, 0, 0), false)
+		True(ChamoisRules.InFootprint(Chamois.CrestHalfLengthStuds + 1, 0), "marge par défaut (ObstacleMarginStuds)")
+		Equal(ChamoisRules.InFootprint(0, Chamois.CrestHalfWidthStuds + Chamois.ObstacleMarginStuds + 0.1), false)
+		Equal(ChamoisRules.InFootprint(0 / 0, 0), false, "NaN : dehors")
+		local s = ValleyTemplate.SpotStudsPerMeter
+		Near(ChamoisRules.StationDistanceStuds(0, -50), 0, 1e-9, "dans le front de neige")
+		Near(ChamoisRules.StationDistanceStuds(0, 37), 40 * s, 1e-6, "40 m au-dessus du bord (z = -3)")
+		Near(ChamoisRules.StationDistanceStuds(180, -50), 30 * s, 1e-6, "30 m à droite (x = 150)")
+		local p = ChamoisRules.StationPoint(128, 55)
+		Near(p.X, 128, 1e-9)
+		Near(p.Y, -3, 1e-9)
+	end)
 
 	-- ===== Enfant au forfait =====
 
@@ -539,5 +665,91 @@ return function(test: TestKit.TestFn)
 		Equal(KidPassRules.SpawnLog("NoSpot", "NoSpot"), nil, "même raison : pas de répétition")
 		Equal(KidPassRules.SpawnLog("NoSpot", "NoTemplate"), "Fail", "nouvelle raison")
 		Equal(KidPassRules.SpawnLog("NoSpot", nil), "Resume")
+	end)
+
+	-- ===== Finitions du 2026-12-11 =====
+
+	test("enfant : tenue de ski (casque bleu, masque relevé, tour de cou), désactivable par Look.skiGear", function()
+		local look = KidPass.Look
+		Equal(look.skiGear, true, "tenue allumée")
+		local head = Vector3.new(0.9, 0.9, 0.9) -- tête du gabarit Child (ordre de grandeur)
+		local torso = Vector3.new(1.5, 1.2, 0.75)
+		local parts = KidPassRules.GearParts(head, torso, look)
+		local byName: { [string]: KidPassRules.GearPart } = {}
+		for _, part in parts do
+			byName[part.name] = part
+			True(part.size.X > 0 and part.size.Y > 0 and part.size.Z > 0, `{part.name} : taille`)
+			True(part.size.Magnitude < 3 * head.Magnitude, `{part.name} : à l'échelle de la tête`)
+		end
+		local helmet, frame, lens, strap, collar =
+			byName.Helmet, byName.GoggleFrame, byName.GoggleLens, byName.GoggleStrap, byName.Collar
+		assert(helmet and frame and lens and strap and collar, "cinq pièces")
+		Equal(#parts, 5)
+		Equal(helmet.color, look.helmet, "casque bleu")
+		Equal(lens.color, look.goggleLens)
+		Equal(collar.color, look.collar)
+		Equal(helmet.attach, "Head")
+		Equal(collar.attach, "UpperTorso")
+		-- Casque : plus large que la tête, centré au-dessus du milieu ; bord AVANT au-dessus du milieu du visage.
+		True(helmet.size.X > head.X and helmet.size.Z > head.Z, "coque autour de la tête")
+		local c, half = helmet.offset.Position, helmet.size / 2
+		local dz = (-head.Z / 2 - c.Z) / half.Z
+		local frontLow = c.Y - half.Y * math.sqrt(math.max(0, 1 - dz * dz))
+		True(frontLow > 0, `bord avant du casque au-dessus du milieu du visage ({frontLow})`)
+		-- Masque : devant le front (au-dessus du milieu de la tête), devant la coque, tourné vers l'avant et le haut.
+		local f = frame.offset
+		True(f.Position.Y > 0.25 * head.Y, "masque relevé sur le casque, pas sur les yeux")
+		True(f.Position.Z < -head.Z / 2, "masque devant le visage")
+		local facing = f:VectorToWorldSpace(Vector3.new(0, 0, -1))
+		True(facing.Z < -0.8 and facing.Y > 0.2, "verre tourné vers l'avant, un peu vers le haut")
+		True(lens.offset.Position.Z < f.Position.Z, "verre devant la monture")
+		True(lens.reflectance > 0, "verre miroir")
+		-- Tour de cou : sur le haut du buste, axe vertical (Cylinder : axe X de la Part).
+		True(collar.offset.Position.Y >= torso.Y / 2, "sur le haut du buste")
+		True(collar.offset:VectorToWorldSpace(Vector3.xAxis).Y > 0.99, "axe vertical")
+		Equal(collar.shape, "Cylinder")
+		-- Désactivable, et rien sans tailles valides.
+		local off = table.clone(look) :: any
+		off.skiGear = false
+		Equal(#KidPassRules.GearParts(head, torso, off), 0, "Look.skiGear = false : tenue d'avant")
+		Equal(#KidPassRules.GearParts(nil, torso, look), 0, "pas de tête")
+		Equal(#KidPassRules.GearParts(Vector3.new(0 / 0, 1, 1), torso, look), 0, "NaN")
+		-- À l'échelle : tête deux fois plus grande, pièces deux fois plus grandes.
+		local big = KidPassRules.GearParts(head * 2, torso * 2, look)
+		Near(big[1].size.X, parts[1].size.X * 2, 1e-9, "échelle")
+	end)
+
+	test("enfant : Rond / Retour arrière ferment la vue (contexte KidPassView, Sink, éteint au départ)", function()
+		local contexts: { [string]: InputActions.ContextSpec } = {}
+		for _, context in InputActions.Contexts do
+			contexts[context.name] = context
+		end
+		local view, kid, bag = contexts.KidPassView, contexts.KidPass, contexts.Bag
+		assert(view and kid and bag, "contextes")
+		Equal(view.enabledAtStart, false, "allumé seulement vue ouverte")
+		Equal(view.sink, true, "Rond ne fait pas venir la motoneige")
+		True(view.priority > kid.priority, "au-dessus de KidPass")
+		True(view.priority < bag.priority, "sous le sac")
+		local keys: { [string]: string } = {}
+		for _, action in view.actions do
+			for _, binding in action.bindings do
+				keys[`{binding.device}:{binding.key}`] = action.name
+			end
+		end
+		Equal(keys["Gamepad:ButtonB"], "KidPassClose", "Rond")
+		Equal(keys["Gamepad:ButtonA"], "KidPassClose", "Croix (et pas de saut carte ouverte)")
+		Equal(keys["KeyboardMouse:Backspace"], "KidPassClose", "Retour arrière")
+		Equal(keys["KeyboardMouse:Escape"], nil, "Échap est réservé par Roblox")
+		for _, context in InputActions.Contexts do
+			if context.name ~= "KidPassView" then
+				True(context.priority ~= view.priority, `priorité unique ({context.name})`)
+			end
+		end
+		-- Rond n'est pas pris pendant l'invite : le contexte KidPass ne lie pas ButtonB.
+		for _, action in kid.actions do
+			for _, binding in action.bindings do
+				True(binding.key ~= "ButtonB", "KidPass ne prend pas Rond")
+			end
+		end
 	end)
 end

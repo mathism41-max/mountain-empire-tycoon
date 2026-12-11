@@ -49,6 +49,7 @@ export type TreeSnowConfig = {
 	CellStuds: number, -- maille de la grille des sapins
 	BrushFactor: number, -- part du rayon de la couronne qui compte pour « frôler »
 	BodyRadius: number, -- studs : demi-largeur du personnage
+	BrushMinStuds: number, -- studs : portée minimale (petit sapin, repli greybox) : frôler à 3-4 studs du tronc suffit
 	MinSpeed: number, -- studs/s : il faut bouger (pas de bouffée à l'arrêt contre un tronc)
 	CooldownSeconds: number, -- par sapin
 	MaxPuffsPerSecond: number, -- tous sapins confondus
@@ -144,6 +145,9 @@ local SnowLife: SnowLifeConfig = {
 		CellStuds = 16,
 		BrushFactor = 0.75,
 		BodyRadius = 1.2,
+		-- Finitions du 2026-12-11 : un sapin fin (FirSnow_B, 5,5 studs de large : 0,75 × 2,75 + 1,2 = 3,3) réagit aussi à
+		-- 3,5 studs du tronc ; les grands gardent leur portée (sous les branches).
+		BrushMinStuds = 3.5,
 		MinSpeed = 2.5,
 		CooldownSeconds = 8,
 		MaxPuffsPerSecond = 4,

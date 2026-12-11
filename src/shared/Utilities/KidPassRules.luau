@@ -1,6 +1,6 @@
 --!strict
--- KidPassRules : règles PURES de l'enfant au forfait (cadence rare, conditions d'exclusion, point d'apparition, approche jusqu'à 4 studs, vitesses des clips, forfait dans la main et tenu face à la caméra, bras du repli, invite seule à l'écran, commande Spawn, données de la vue). Propriétaire : lead-luau-developer.
--- Module PUR (aucun service ni Instance ; Vector2, CFrame), testé par tests/unit/LivingWorld2.spec.
+-- KidPassRules : règles PURES de l'enfant au forfait (cadence rare, conditions d'exclusion, point d'apparition, approche jusqu'à 4 studs, vitesses des clips, forfait dans la main et tenu face à la caméra, bras du repli, invite seule à l'écran, commande Spawn, données de la vue, tenue de ski en Parts). Propriétaire : lead-luau-developer.
+-- Module PUR (aucun service ni Instance ; Vector2, Vector3, CFrame, Enum), testé par tests/unit/LivingWorld2.spec.
 -- Valeurs : Config/KidPass. Appliqué par Controllers/KidPassController (client seulement). Contrat : Types/KidPass.
 
 local KidPass = require(script.Parent.Parent.Config.KidPass)
@@ -25,6 +25,19 @@ export type Context = {
 }
 
 export type Approach = { position: Vector2, arrived: boolean }
+
+-- Pièce de la tenue de ski (finitions du 2026-12-11) : Part soudée (Weld, C0 = offset) à la pièce `attach` du rig.
+-- `shape` : "Ellipsoid" (Part + SpecialMesh Sphere, ajusté à Size), "Block", "Cylinder" (axe X de la Part).
+export type GearPart = {
+	name: string,
+	attach: "Head" | "UpperTorso",
+	shape: "Ellipsoid" | "Block" | "Cylinder",
+	size: Vector3,
+	offset: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	reflectance: number,
+}
 
 local KidPassRules = {}
 
@@ -344,6 +357,86 @@ function KidPassRules.PassData(
 		month = math.clamp(math.floor(finite(date.month, 1)), 1, 12),
 		year = math.floor(finite(date.year, 2026)),
 	}
+end
+
+-- ===== Tenue de ski (finitions du 2026-12-11) =====
+
+-- Casque léger, masque relevé et tour de cou, à l'échelle de la tête `head` et du buste `torso` (tailles des pièces du
+-- rig, studs). Repère de la tête : -Z = visage, +Y = haut. Vide si `look.skiGear` est faux ou si une taille manque.
+-- Le casque couvre le haut et l'arrière du crâne ; son bord avant reste AU-DESSUS du milieu du visage (yeux libres) ;
+-- le masque est posé sur le front du casque (pas sur les yeux) : l'enfant reste souriant et lisible.
+function KidPassRules.GearParts(head: Vector3?, torso: Vector3?, look: KidPass.KidLook?): { GearPart }
+	local l = look or KidPass.Look
+	local out: { GearPart } = {}
+	if not l.skiGear or head == nil or torso == nil then
+		return out
+	end
+	local w, h, d = head.X, head.Y, head.Z
+	if not (w > 0 and h > 0 and d > 0 and w == w and h == h and d == d) then
+		return out
+	end
+	local shellCenter = Vector3.new(0, h * 0.26, d * 0.03)
+	local shellSize = Vector3.new(w * 1.14, h * 0.78, d * 1.16)
+	table.insert(out, {
+		name = "Helmet",
+		attach = "Head",
+		shape = "Ellipsoid",
+		size = shellSize,
+		offset = CFrame.new(shellCenter),
+		color = l.helmet,
+		material = Enum.Material.SmoothPlastic,
+		reflectance = 0.06,
+	})
+	-- Bandeau du masque : disque aplati un peu plus large que la coque (seul son bord dépasse).
+	local strapY = h * 0.4
+	table.insert(out, {
+		name = "GoggleStrap",
+		attach = "Head",
+		shape = "Ellipsoid",
+		size = Vector3.new(shellSize.X * 1.03, h * 0.1, shellSize.Z * 1.03),
+		offset = CFrame.new(0, strapY, shellCenter.Z),
+		color = l.goggleFrame,
+		material = Enum.Material.Fabric,
+		reflectance = 0,
+	})
+	-- Avant de la coque à la hauteur du bandeau (ellipse) : la monture s'y appuie, penchée vers le haut de 25°.
+	local ry = (strapY - shellCenter.Y) / (shellSize.Y / 2)
+	local front = shellCenter.Z - (shellSize.Z / 2) * math.sqrt(math.max(0, 1 - ry * ry))
+	local frameDepth = d * 0.12
+	local frame = CFrame.new(0, strapY, front - frameDepth * 0.4) * CFrame.Angles(math.rad(25), 0, 0)
+	table.insert(out, {
+		name = "GoggleFrame",
+		attach = "Head",
+		shape = "Block",
+		size = Vector3.new(w * 0.82, h * 0.2, frameDepth),
+		offset = frame,
+		color = l.goggleFrame,
+		material = Enum.Material.SmoothPlastic,
+		reflectance = 0,
+	})
+	table.insert(out, {
+		name = "GoggleLens",
+		attach = "Head",
+		shape = "Block",
+		size = Vector3.new(w * 0.72, h * 0.15, d * 0.04),
+		offset = frame * CFrame.new(0, 0, -frameDepth / 2 - d * 0.015),
+		color = l.goggleLens,
+		material = Enum.Material.SmoothPlastic,
+		reflectance = 0.35,
+	})
+	-- Tour de cou : cylindre vertical (axe X de la Part tourné vers le haut) sur le haut du buste.
+	local collarDiameter = math.min(w * 0.8, math.max(torso.Z, 0.1) * 1.05)
+	table.insert(out, {
+		name = "Collar",
+		attach = "UpperTorso",
+		shape = "Cylinder",
+		size = Vector3.new(h * 0.24, collarDiameter, collarDiameter),
+		offset = CFrame.new(0, torso.Y / 2 + h * 0.04, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		color = l.collar,
+		material = Enum.Material.Fabric,
+		reflectance = 0,
+	})
+	return out
 end
 
 return KidPassRules

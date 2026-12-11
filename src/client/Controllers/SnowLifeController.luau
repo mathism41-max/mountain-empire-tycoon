@@ -10,7 +10,9 @@
 --   cheminées), écrits au plus une fois par seconde s'ils changent. Commande Studio : attribut `Command` de ce
 --   ModuleScript : "Dump" (imprime l'état des trois effets), "ForceFull" (ignore Paramètres et qualité : niveau Full,
 --   traces Normal ; pour un Play en qualité basse), "Auto" (retour aux Paramètres) ; remis à nil après lecture.
---   Hors Studio, la commande est ignorée.
+--   Commandes enregistrées par les autres contrôleurs (finitions du 2026-12-11, RegisterCommand) : "PuffNearest"
+--   (TreeSnowController : neige du sapin suivi le plus proche du joueur, recharge ignorée) et "SmokeDump"
+--   (ChimneySmokeController : cheminées allumées, la plus proche, fumées du village). Hors Studio, ignorées.
 --
 -- API (client) :
 --   SnowLifeController.GetLevel(): SnowLifeRules.Level
@@ -20,6 +22,7 @@
 --   SnowLifeController.Nearby(range, maxOthers): { Body }   -- joueur local (s'il a un corps) + autres les plus proches
 --   SnowLifeController.SetDiag(name, value)                 -- attribut `Life<name>` (diagnostic)
 --   SnowLifeController.RegisterDump(name, fn)               -- état imprimé par la commande "Dump"
+--   SnowLifeController.RegisterCommand(name, fn)            -- commande Studio de diagnostic (attribut `Command`)
 --   SnowLifeController.GetDebug(): { [string]: any }
 
 local Players = game:GetService("Players")
@@ -62,6 +65,7 @@ local visualEffects: number? = nil
 local perf = false
 local lowQuality = false
 local dumps: { [string]: () -> { [string]: any } } = {}
+local commands: { [string]: () -> () } = {}
 
 -- ===== Paramètres et qualité =====
 
@@ -136,6 +140,11 @@ end
 
 function SnowLifeController.RegisterDump(name: string, fn: () -> { [string]: any })
 	dumps[name] = fn
+end
+
+-- Commande Studio de diagnostic d'un autre contrôleur (jouée par l'attribut `Command`, Studio seulement).
+function SnowLifeController.RegisterCommand(name: string, fn: () -> ())
+	commands[name] = fn
 end
 
 local function bodyOf(player: Player): Body?
@@ -249,8 +258,17 @@ local function onCommand()
 		readSettings()
 		recompute()
 		print(`[SnowLife] niveau selon les Paramètres : {level}`)
+	elseif typeof(command) == "string" and commands[command] ~= nil then
+		local ok, err = pcall(commands[command])
+		if not ok then
+			warn(`[SnowLife] {command} : {err}`)
+		end
 	else
-		warn(`[SnowLife] commande inconnue : {tostring(command)} (Dump, ForceFull, Auto)`)
+		local names = { "Dump", "ForceFull", "Auto" }
+		for key in commands do
+			table.insert(names, key)
+		end
+		warn(`[SnowLife] commande inconnue : {tostring(command)} ({table.concat(names, ", ")})`)
 	end
 end
 

@@ -16,7 +16,21 @@ export type KidClips = {
 
 -- `mittens` et `boots` (2e passe du Play du 2026-12-10, « on dirait l'avatar par défaut ») : moufles et chaussures de ski
 -- peintes sur la copie (mains et pieds), en attendant une vraie tenue (Shirt / Pants) à décider avec l'Art.
-export type KidLook = { skin: Color3, jacket: Color3, pants: Color3, mittens: Color3, boots: Color3 }
+-- `skiGear` (finitions du 2026-12-11, sans nouvel asset) : casque de ski léger (coque bleue, bandeau), masque relevé
+-- sur le front du casque (monture sombre, verre orangé) et tour de cou, en Parts soudées à la tête et au buste
+-- (KidPassRules.GearParts) ; aucun bonnet (accessoires Chapeau et Cheveux du gabarit retirés). false : tenue d'avant.
+export type KidLook = {
+	skin: Color3,
+	jacket: Color3,
+	pants: Color3,
+	mittens: Color3,
+	boots: Color3,
+	skiGear: boolean,
+	helmet: Color3,
+	goggleFrame: Color3, -- monture et bandeau du masque
+	goggleLens: Color3,
+	collar: Color3, -- tour de cou
+}
 
 export type KidPassConfig = {
 	Template: string, -- gabarit R15 nommé réutilisé (Config/CharacterRigs.Named.Child : même taille, échelle 0,75)
@@ -101,6 +115,11 @@ local KidPass: KidPassConfig = deepFreeze({
 		pants = Color3.fromHex("1B2A4E"),
 		mittens = Color3.fromHex("D8362C"), -- rouge du cordon du forfait
 		boots = Color3.fromHex("2E3138"),
+		skiGear = true,
+		helmet = Color3.fromHex("2F6FB5"), -- casque bleu (contraste avec la veste orange)
+		goggleFrame = Color3.fromHex("1F2530"),
+		goggleLens = Color3.fromHex("E89A3C"), -- verre miroir orangé
+		collar = Color3.fromHex("EDE7DC"), -- tour de cou polaire crème
 	},
 	PassModel = "MET_Prop_SkiPass_A",
 	PassFolder = "Characters",

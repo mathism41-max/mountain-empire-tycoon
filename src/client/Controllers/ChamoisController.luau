@@ -6,8 +6,12 @@
 -- - Tout est LOCAL : copies de ReplicatedStorage.MET_Assets.Animals.MET_Animal_ChamoisCrest (crête) et
 --   MET_Animal_ChamoisLive (×4, un par repère Markers.Chamois1..4, attributs Anim et Scale) dans
 --   Workspace.MET_ChamoisHerd. Aucune Remote, rien côté serveur, rien de sauvegardé, aucune collision.
--- - Crête : emplacement de la Config (mètres, repère local de la vallée du joueur), hauteur par rayon sur le Terrain ;
---   elle suit la pente jusqu'à CrestMaxTiltDegrees et s'enfonce du reste (ChamoisRules.CrestFit).
+-- - Crête : 1er candidat VALIDE de Config/Chamois.Crests (mètres, repère local de la vallée du joueur), choisi une fois
+--   par vallée (finitions du 2026-12-11) : rayons au centre, aux bouts et aux bords (sol, eau, pièce posée, pente,
+--   bosse), sapins de MET_Map.Forest et des décors dans l'emprise, vue dégagée depuis le front de neige
+--   (ChamoisRules.SiteCheck). Sol pas encore chargé : nouvel essai chaque seconde (SiteWaitTries au plus) ; aucun
+--   candidat valide : pas de chamois dans cette vallée (diagnostic ChamoisSite = "None", un avertissement).
+--   La crête suit la pente jusqu'à CrestMaxTiltDegrees et s'enfonce du reste (ChamoisRules.CrestFit).
 -- - Animations : clips de Config/Chamois.Clips (0 = pas encore publiés) chargés sur l'Animator du modèle ; sans clip
 --   (ou clip toujours vide après LoadTimeoutSeconds) : REPLI par le code (fiche §1.4), Motor6D.Transform écrit à
 --   chaque image (ChamoisRules.Pose : broute, alerte, bonds de fuite) ; sabots (poudre, son) aux marqueurs HoofHind /
@@ -21,9 +25,11 @@
 --   sifflement ni bruit d'herbe (pas de son libre dans le projet).
 --
 -- Commande Studio (attribut `Command` de CE ModuleScript, vue Client de l'Explorer ; ignorée hors Studio) :
---   "Here"   : crête posée à ~45 studs devant le joueur (test) ; "Home" : retour à la place de la Config ;
+--   "Here"   : crête posée à ~45 studs devant le joueur (test) ; "Home" : retour à sa place (nouveau choix) ;
+--   "Site"   : nouveau choix de l'emplacement, bilan de chaque candidat imprimé ;
 --   "Flee"   : fuite tout de suite ; "Return" : retour tout de suite ; "Dump" : état imprimé.
--- Diagnostic : attributs `ChamoisState`, `ChamoisPresent`, `ChamoisFallback` de ce ModuleScript.
+-- Diagnostic : attributs `ChamoisState`, `ChamoisPresent`, `ChamoisFallback`, `ChamoisSite` (identifiant du candidat
+-- retenu, "Wait" ou "None") et `ChamoisSiteReport` (bilan « id:raison » des candidats mesurés) de ce ModuleScript.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -87,6 +93,11 @@ local members: { Member } = {}
 local present = false
 local valley = 0
 local override: CFrame? = nil -- commande « Here » : pose de la crête forcée (Studio)
+local site: CFrame? = nil -- emplacement retenu dans la vallée courante (repère de la crête : X le long de l'arête)
+local siteId = ""
+local siteTries = 0
+local siteGaveUp = false
+local siteReport = ""
 local state: ChamoisRules.State = "Graze"
 local stateAt = 0
 local returnDelay = CFG.ReturnSeconds
@@ -102,6 +113,11 @@ local rng = Random.new()
 local terrainParams = RaycastParams.new()
 terrainParams.FilterType = Enum.RaycastFilterType.Include
 terrainParams.FilterDescendantsInstances = { Workspace.Terrain }
+-- Contrôle de l'emplacement : tout ce qui a une collision (Terrain, bâtiments, rochers posés), sauf nos copies et les
+-- personnages ; un rayon qui touche d'abord autre chose que le Terrain = place occupée.
+local siteParams = RaycastParams.new()
+siteParams.FilterType = Enum.RaycastFilterType.Exclude
+siteParams.RespectCanCollide = true
 
 local function setDiag(name: string, value: any)
 	if script:GetAttribute(name) ~= value then
@@ -417,17 +433,188 @@ local function clearHerd()
 	setDiag("ChamoisPresent", false)
 end
 
--- Pose de la crête et des 4 chamois ; faux si le terrain n'est pas encore là (nouvel essai plus tard).
-local function placeHerd(origin: CFrame): boolean
+-- ===== Choix de l'emplacement (finitions du 2026-12-11) =====
+
+-- Repère à plat d'un candidat (studs monde ; X le long de l'arête).
+local function spotFrame(origin: CFrame, spot: Chamois.CrestSpot): CFrame
+	local s = World.StudsPerMeter
+	return origin * CFrame.new(spot.x * s, 0, spot.z * s) * CFrame.Angles(0, math.rad(spot.rot * 15), 0)
+end
+
+local function refreshSiteFilter()
+	local list: { Instance } = {}
+	for _, name in { CFG.LocalFolderName, "MET_KidPass", "MET_Wildlife" } do
+		local item = Workspace:FindFirstChild(name)
+		if item then
+			table.insert(list, item)
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	siteParams.FilterDescendantsInstances = list
+end
+
+-- Rayon vertical (contrôle) : hauteur, normale, eau ou glace, pièce touchée avant le Terrain. Une pièce invisible
+-- (limite, zone, repère) est écartée du filtre et le rayon relancé (au plus 4 fois).
+local function probe(at: Vector3): (number?, Vector3?, boolean, boolean)
+	local hit: RaycastResult? = nil
+	for _ = 1, 4 do
+		hit = Workspace:Raycast(
+			at + Vector3.new(0, CFG.RayHeightStuds, 0),
+			Vector3.new(0, -2 * CFG.RayHeightStuds, 0),
+			siteParams
+		)
+		local found = hit
+		if found == nil or found.Instance == Workspace.Terrain then
+			break
+		end
+		local part = found.Instance
+		if part:IsA("BasePart") and part.Transparency >= 0.99 then
+			siteParams:AddToFilter(part)
+		else
+			break
+		end
+	end
+	if hit == nil then
+		return nil, nil, false, false
+	end
+	local water = hit.Material == Enum.Material.Water or hit.Material == Enum.Material.Ice
+	return hit.Position.Y, hit.Normal, water, hit.Instance ~= Workspace.Terrain
+end
+
+-- Pieds des sapins (MET_Map.Forest et dossiers `Trees` des décors de la vallée, posés par BuildMountain, CanQuery
+-- coupé : invisibles aux rayons) : une seule passe pour tous les candidats, préfiltre par distance à plat.
+local function treesInside(bases: { CFrame }, valleyModel: Instance?): { number }
+	local counts: { number } = table.create(#bases, 0)
+	local reach = math.sqrt(CFG.CrestHalfLengthStuds ^ 2 + CFG.CrestHalfWidthStuds ^ 2) + CFG.ObstacleMarginStuds
+	local function consider(model: Instance)
+		if not model:IsA("Model") then
+			return
+		end
+		local at = (model :: Model):GetPivot().Position
+		for k, base in bases do
+			if Vector2.new(at.X - base.X, at.Z - base.Z).Magnitude <= reach then
+				local l = base:PointToObjectSpace(at)
+				if ChamoisRules.InFootprint(l.X, l.Z) then
+					counts[k] += 1
+				end
+			end
+		end
+	end
+	local map = Workspace:FindFirstChild(World.MapName)
+	local forest = if map then map:FindFirstChild("Forest") else nil
+	if forest then
+		for _, child in forest:GetChildren() do
+			consider(child)
+		end
+	end
+	if valleyModel then
+		for _, dressing in valleyModel:GetChildren() do
+			local trees = dressing:FindFirstChild("Trees")
+			if trees then
+				for _, child in trees:GetChildren() do
+					consider(child)
+				end
+			end
+		end
+	end
+	return counts
+end
+
+-- Vue dégagée (Terrain seulement) depuis le point le plus proche du front de neige ; nil : sol pas encore chargé.
+local function viewClear(origin: CFrame, spot: Chamois.CrestSpot, top: Vector3): boolean?
+	local s = World.StudsPerMeter
+	local point = ChamoisRules.StationPoint(spot.x, spot.z)
+	local foot = groundAt(origin:PointToWorldSpace(Vector3.new(point.X * s, 0, point.Y * s)), CFG.RayHeightStuds)
+	if foot == nil then
+		return nil
+	end
+	local eye = foot.Position + Vector3.new(0, CFG.StationEyeStuds, 0)
+	local hit = Workspace:Raycast(eye, top - eye, terrainParams)
+	return hit == nil or (hit.Position - top).Magnitude <= CFG.CrestHalfWidthStuds
+end
+
+-- Mesure des candidats dans l'ordre ; renvoie le repère du 1er valide et son identifiant, sinon nil et "Wait" (sol
+-- pas encore chargé sous le candidat préféré) ou "None" (aucun valide).
+local function chooseSite(origin: CFrame): (CFrame?, string)
+	refreshSiteFilter()
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local valleyModel = if container then container:FindFirstChild(World.ValleyPrefix .. valley) else nil
+	local bases: { CFrame } = {}
+	for _, spot in CFG.Crests do
+		table.insert(bases, spotFrame(origin, spot))
+	end
+	local trees = treesInside(bases, valleyModel)
+	local notes: { string } = {}
+	local waiting = false
+	local chosen: CFrame? = nil
+	local chosenId = ""
+	for k, spot in CFG.Crests do
+		local base = bases[k]
+		local center, normal, water, blocked = probe(base.Position)
+		local ends: { number? } = {}
+		for slot, offset in
+			{
+				Vector3.new(CFG.CrestHalfLengthStuds, 0, 0),
+				Vector3.new(-CFG.CrestHalfLengthStuds, 0, 0),
+				Vector3.new(0, 0, CFG.CrestHalfWidthStuds),
+				Vector3.new(0, 0, -CFG.CrestHalfWidthStuds),
+			}
+		do
+			local y, _, wet, solid = probe(base:PointToWorldSpace(offset))
+			ends[slot] = y -- nil : sol absent (SiteCheck -> NoGround)
+			water = water or wet
+			blocked = blocked or solid
+		end
+		local view: boolean? = nil
+		if center then
+			view = viewClear(origin, spot, Vector3.new(base.X, center + 4, base.Z))
+		end
+		local reason = ChamoisRules.SiteCheck({
+			center = center,
+			normalY = if normal then normal.Y else nil,
+			ends = ends,
+			water = water,
+			blocked = blocked,
+			trees = trees[k],
+			view = view,
+		})
+		table.insert(notes, `{spot.id}:{reason or "ok"}`)
+		if reason == nil then
+			chosen = base
+			chosenId = spot.id
+			break
+		elseif reason == "NoGround" and siteTries < CFG.SiteWaitTries then
+			waiting = true
+			break -- ordre de préférence gardé : on attend ce candidat plutôt que de prendre le suivant
+		end
+	end
+	siteReport = table.concat(notes, " ")
+	setDiag("ChamoisSiteReport", siteReport)
+	if chosen then
+		return chosen, chosenId
+	end
+	return nil, if waiting then "Wait" else "None"
+end
+
+local function resetSite()
+	site = nil
+	siteId = ""
+	siteTries = 0
+	siteGaveUp = false
+	setDiag("ChamoisSite", nil)
+end
+
+-- Pose de la crête et des 4 chamois sur le repère `base` ; faux si le terrain n'est pas encore là (nouvel essai).
+local function placeHerd(base: CFrame): boolean
 	local cTemplate, aTemplate, parent = crestTemplate, chamoisTemplate, folder
 	if cTemplate == nil or aTemplate == nil or parent == nil then
 		return false
 	end
-	local s = World.StudsPerMeter
-	local base = override
-		or origin
-			* CFrame.new(CFG.Crest.x * s, 0, CFG.Crest.z * s)
-			* CFrame.Angles(0, math.rad(CFG.Crest.rot * 15), 0)
 	local hit = groundAt(base.Position, CFG.RayHeightStuds)
 	if hit == nil then
 		return false
@@ -595,6 +782,7 @@ local function step(dt: number)
 	local wanted = if typeof(index) == "number" then index else 0
 	if wanted ~= valley then
 		clearHerd()
+		resetSite()
 		valley = wanted
 	end
 	local camera = Workspace.CurrentCamera
@@ -622,15 +810,38 @@ local function step(dt: number)
 	if origin == nil then
 		return
 	end
-	local s = World.StudsPerMeter
+	if siteGaveUp and override == nil then
+		return
+	end
 	local spot = if override
 		then (override :: CFrame).Position
-		else origin:PointToWorldSpace(Vector3.new(CFG.Crest.x * s, 0, CFG.Crest.z * s))
+		elseif site then (site :: CFrame).Position
+		else spotFrame(origin, CFG.Crests[1]).Position
 	local cameraFlat = if cameraPos then Vector2.new(cameraPos.X - spot.X, cameraPos.Z - spot.Z).Magnitude else nil
 	local want = ChamoisRules.ShouldBePresent(present, cameraFlat)
 	if want and not present then
-		if now >= retryAt and not placeHerd(origin) then
-			retryAt = now + 1
+		if now < retryAt then
+			return
+		end
+		retryAt = now + 1
+		local base = override or site
+		if base == nil then
+			siteTries += 1
+			local chosen, id = chooseSite(origin)
+			if chosen == nil then
+				if id == "None" then
+					siteGaveUp = true
+					warn(`[Chamois] aucun emplacement valide dans la vallée {valley} : pas de chamois ({siteReport})`)
+				end
+				setDiag("ChamoisSite", id)
+				return
+			end
+			site, siteId = chosen, id
+			setDiag("ChamoisSite", id)
+			base = chosen
+		end
+		if base and placeHerd(base) then
+			retryAt = 0
 		end
 		return
 	elseif not want and present then
@@ -709,7 +920,23 @@ local function onCommand()
 	elseif command == "Home" then
 		override = nil
 		clearHerd()
-		print("[Chamois] crête remise à la place de Config/Chamois")
+		resetSite()
+		print("[Chamois] crête remise à sa place (nouveau choix parmi Config/Chamois.Crests)")
+	elseif command == "Site" then
+		override = nil
+		clearHerd()
+		resetSite()
+		local origin = if valley > 0 then originOf(valley) else nil
+		if origin then
+			siteTries = CFG.SiteWaitTries -- bilan complet tout de suite : sol absent compté comme refus
+			local chosen, id = chooseSite(origin)
+			siteTries = 0
+			local verdict = if chosen then id else "aucun (un nouvel essai suivra)"
+			print(`[Chamois] emplacement retenu : {verdict} ; candidats : {siteReport}`)
+		else
+			print("[Chamois] pas de vallée : aucun emplacement mesuré")
+		end
+		retryAt = 0
 	elseif command == "Flee" then
 		if present then
 			enterState("Flee", os.clock())
@@ -722,11 +949,12 @@ local function onCommand()
 	elseif command == "Dump" then
 		print(
 			`[Chamois] drapeau {Features.Chamois} ; vallée {valley} ; posé {present} ; état {state} ; {#members} chamois ;`
-				.. ` crête {crestCenter} ; repli {#members > 0 and usesFallback(members[1], "Graze")} ;`
+				.. ` crête {crestCenter} ; emplacement {if siteGaveUp then "None" elseif site then siteId else "Wait"}`
+				.. ` ({siteReport}) ; repli {#members > 0 and usesFallback(members[1], "Graze")} ;`
 				.. ` niveau {SnowLifeController.GetLevel()} ; mouvements réduits {SnowLifeController.IsReducedMotion()}`
 		)
 	else
-		warn(`[Chamois] commande inconnue : {tostring(command)} (Here, Home, Flee, Return, Dump)`)
+		warn(`[Chamois] commande inconnue : {tostring(command)} (Here, Home, Site, Flee, Return, Dump)`)
 	end
 end
 

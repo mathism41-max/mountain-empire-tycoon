@@ -129,6 +129,7 @@ export type ContextName =
 	| "Spotlight"
 	| "Inspect"
 	| "KidPass"
+	| "KidPassView"
 export type ActionName =
 	"AdminMenu"
 	| "AdminSpeed"
@@ -196,6 +197,7 @@ export type ActionName =
 	| "SpotlightSkip"
 	| "Inspect"
 	| "KidPassInspect"
+	| "KidPassClose"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -567,6 +569,29 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
 						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- Finitions du 2026-12-11 (proposition QA de ui-ux) : fermer la vue du forfait (UI/KidPassView). Actif
+			-- SEULEMENT pendant que la vue est ouverte (Controllers/KidPassController) ; contexte à part pour que Rond reste
+			-- libre pendant l'invite (la motoneige vient toujours). Sink, priorité 1 660 (juste au-dessus de KidPass 1 650,
+			-- sous le sac 1 700) : Rond ferme la carte sans faire venir la motoneige, sans dépendre de la sélection
+			-- d'interface. Clavier : Retour arrière (Échap est réservé par Roblox). Tactile : la carte, le voile.
+			name = "KidPassView",
+			priority = 1660,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "KidPassClose",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "Gamepad", key = "ButtonA" }, -- Croix (spec : Croix ferme aussi ; pas de saut)
+						{ device = "KeyboardMouse", key = "Backspace" },
 					},
 				},
 			},
