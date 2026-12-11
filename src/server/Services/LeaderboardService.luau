@@ -391,6 +391,11 @@ local function sampleWeek(player: Player, data: any, perUser: { [string]: Slot }
 		Skiers = if okS then skiers else nil,
 	}
 	if reach.week ~= week then
+		-- QA 2026-12-11 : base posée seulement si les deux valeurs à vie sont lues (sinon une base à 0 compterait toute
+		-- la valeur à vie comme gain de la semaine) ; nouvel essai au relevé suivant.
+		if lifetime.Wealth == nil or lifetime.Skiers == nil then
+			return
+		end
 		reach.week = week
 		reach.weekEuros = lifetime.Wealth or 0
 		reach.weekSkiers = lifetime.Skiers or 0

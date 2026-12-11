@@ -278,7 +278,9 @@ return function(test: TestKit.TestFn)
 	-- ===== A7 : groupe Roblox =====
 
 	test("A7 : invitation une fois, après 20 min, seulement si NON membre (vérifié), groupe renseigné", function()
-		local function due(overrides: { [string]: any }): boolean
+		-- `cleared` : champs mis à nil. Un `{ member = nil }` passé dans `overrides` serait une table VIDE (Luau ne garde
+		-- pas les clés nil) et ne changerait rien : faux échec vu en Play le 2026-12-11 (QA).
+		local function due(overrides: { [string]: any }, cleared: { string }?): boolean
 			local input: any = {
 				on = true,
 				groupId = 12345,
@@ -290,6 +292,9 @@ return function(test: TestKit.TestFn)
 			for key, value in overrides do
 				input[key] = value
 			end
+			for _, key in cleared or {} do
+				input[key] = nil
+			end
 			return CommunityRules.GroupInviteDue(input)
 		end
 		True(due({}))
@@ -298,9 +303,9 @@ return function(test: TestKit.TestFn)
 		True(not due({ flags = F.GroupInvited }), "déjà invité")
 		True(not due({ flags = F.GroupGift }), "titre déjà donné")
 		True(not due({ member = true }), "déjà membre")
-		True(not due({ member = nil }), "appartenance pas encore vérifiée")
+		True(not due({}, { "member" }), "appartenance pas encore vérifiée")
 		True(not due({ on = false }), "éteint")
-		True(not due({ playSeconds = nil }), "temps inconnu")
+		True(not due({}, { "playSeconds" }), "temps inconnu")
 	end)
 
 	test("A7 : liste des groupes (GetGroupsAsync) : entrée Id, entrées illisibles ignorées", function()

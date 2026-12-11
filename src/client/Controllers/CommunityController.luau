@@ -131,15 +131,22 @@ local function tick()
 		busy = true
 		lastPromptAt = now
 		task.spawn(function()
-			promptNotifications()
+			-- QA 2026-12-11 : une erreur ici laissait `busy` vrai pour toute la session (plus aucune proposition).
+			local ok, err = pcall(promptNotifications)
 			busy = false
+			if not ok then
+				warn(`[Community] {err}`)
+			end
 		end)
 	elseif not groupDone and typeof(groupId) == "number" and groupId > 0 and groupId == math.floor(groupId) then
 		busy = true
 		lastPromptAt = now
 		task.spawn(function()
-			promptGroup(groupId)
+			local ok, err = pcall(promptGroup, groupId)
 			busy = false
+			if not ok then
+				warn(`[Community] {err}`)
+			end
 		end)
 	end
 end
