@@ -46,6 +46,7 @@
 --   valeur : "Epic#2").
 
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1299,6 +1300,108 @@ local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: num
 	end
 end
 
+-- Segment [a, b] qui traverse la boîte d'une pièce (test des plaques, repère de la pièce).
+local function crosses(part: BasePart, a: Vector3, b: Vector3): boolean
+	local cf = part.CFrame
+	local la = cf:PointToObjectSpace(a)
+	local d = cf:PointToObjectSpace(b) - la
+	local half = part.Size / 2
+	local t0, t1 = 0, 1
+	local function slab(s: number, e: number, h: number): boolean
+		if math.abs(e) < 1e-9 then
+			return s >= -h and s <= h
+		end
+		local u, v = (-h - s) / e, (h - s) / e
+		if u > v then
+			u, v = v, u
+		end
+		t0, t1 = math.max(t0, u), math.min(t1, v)
+		return t0 <= t1
+	end
+	return slab(la.X, d.X, half.X) and slab(la.Y, d.Y, half.Y) and slab(la.Z, d.Z, half.Z)
+end
+
+-- Journal Studio de la révélation (Play 3 du 2026-12-11 : Légendaire noir au gros plan) : matière et couleur de la
+-- caisse, lumière d'appoint, lumières actives de la grotte, pièces et interfaces entre la caméra et la caisse.
+local function revealLog(p: Playback, scene: Scene)
+	local chest = p.chest
+	local camera = Workspace.CurrentCamera
+	if not RunService:IsStudio() or chest == nil or camera == nil then
+		return
+	end
+	local ok, err = pcall(function()
+		local base = chest.model.PrimaryPart
+		local center = chest.model:GetPivot():PointToWorldSpace(chest.boxCenter)
+		local eye = camera.CFrame.Position
+		local active, near = 0, 0
+		local blockers: { string } = {}
+		for _, d in scene.root:GetDescendants() do
+			if d:IsA("Light") and d.Enabled and d.Brightness > 0 then
+				active += 1
+				local holder = d.Parent
+				local at = if holder and holder:IsA("Attachment")
+					then holder.WorldPosition
+					elseif holder and holder:IsA("BasePart") then holder.Position
+					else nil
+				-- Range : PointLight, SpotLight et SurfaceLight (pas sur la classe de base Light).
+				local range = (d :: any).Range
+				if at and typeof(range) == "number" and (at - center).Magnitude <= range then
+					near += 1
+				end
+			elseif
+				d:IsA("BasePart")
+				and d.Transparency < 1
+				and d.LocalTransparencyModifier < 1
+				and not d:IsDescendantOf(chest.model)
+				and #blockers < 6
+				and crosses(d, eye, center)
+			then
+				table.insert(blockers, `{d.Name} ({d.Material.Name}, transp. {d.Transparency})`)
+			end
+		end
+		local technology = "?"
+		pcall(function()
+			technology = tostring((Lighting :: any).Technology)
+		end)
+		local aura: { [string]: any } = ChestAura.Debug(chest) or {}
+		print(
+			`[ChestArena] révélation {chest.rarity} : caisse {if base then base.Material.Name else "?"} `
+				.. `#{if base then base.Color:ToHex() else "?"}, transp. {if base then base.Transparency else "?"} `
+				.. `(locale {if base then base.LocalTransparencyModifier else "?"}) ; appoint {aura.fillEnabled} `
+				.. `b {aura.fillBrightness} portée {aura.fillRange} ; lit {if chest.lidLight
+					then chest.lidLight.Brightness
+					else "?"} ; `
+				.. `aura {aura.light} / contour {aura.highlight} ; Neon assombries {aura.neon} (niveau {aura.dim})`
+		)
+		print(
+			`[ChestArena] révélation : lumières actives de la grotte {active}, dont {near} qui atteignent la caisse ; `
+				.. `Lighting {technology}, Brightness {Lighting.Brightness}, exposition {Lighting.ExposureCompensation}, `
+				.. `diffus {Lighting.EnvironmentDiffuseScale}, spéculaire {Lighting.EnvironmentSpecularScale}`
+		)
+		local covering: { string } = {}
+		local screen, onScreen = camera:WorldToScreenPoint(center)
+		local player = Players.LocalPlayer
+		local gui = if player then player:FindFirstChildOfClass("PlayerGui") else nil
+		if gui and onScreen then
+			for _, g in gui:GetGuiObjectsAtPosition(screen.X, screen.Y) do
+				if g.Visible and g.BackgroundTransparency < 1 and #covering < 6 then
+					table.insert(covering, g:GetFullName())
+				end
+			end
+		end
+		print(
+			`[ChestArena] révélation : entre la caméra et la caisse : {if #blockers > 0
+				then table.concat(blockers, ", ")
+				else "rien"} ; interface au centre de la caisse : {if #covering > 0
+				then table.concat(covering, ", ")
+				else "rien"}`
+		)
+	end)
+	if not ok then
+		warn(`[ChestArena] journal de la révélation : {err}`)
+	end
+end
+
 local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt: number)
 	local fx = p.fx :: Fx
 	local tl = p.timeline
@@ -1343,6 +1446,7 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 		p.anyRevealed = true
 		p.revealedAt = now
 		p.shown = math.max(p.shown, p.index)
+		revealLog(p, scene)
 		pcall(function()
 			p.chestSignal:Fire(p.index)
 		end)

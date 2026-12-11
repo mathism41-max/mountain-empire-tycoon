@@ -1165,7 +1165,25 @@ return function(test: TestKit.TestFn)
 				"nacre : ni verre ni néon"
 			)
 			True(nacre.reflectance <= 0.1 + 1e-9, "nacre : peu réfléchissante")
-			True(math.max(nacre.color.R, nacre.color.G, nacre.color.B) < 0.85, "nacre : pastel, pas blanc")
+			-- C9BEDB : canal le plus clair 0,86 ; l'ancienne nacre EEE6F3 : 0,93 (brûlée en blanc avec le Bloom).
+			True(math.max(nacre.color.R, nacre.color.G, nacre.color.B) < 0.9, "nacre : pastel, pas blanc")
+			True(nacre.color ~= Color3.fromHex("EEE6F3"), "nacre : plus la teinte d'origine")
+			-- Play 3 : Légendaire noir au gros plan (tout en Metal : aucun diffus dans la grotte sombre).
+			local metals = {
+				[Enum.Material.Metal] = true,
+				[Enum.Material.Foil] = true,
+				[Enum.Material.DiamondPlate] = true,
+				[Enum.Material.CorrodedMetal] = true,
+			}
+			for _, key in { "GiltDeep", "Gilt" } do
+				local o = ChestArena.SkinOverrides[key]
+				True(o ~= nil, `{key} remplacé dans l'arène`)
+				True(
+					not metals[o.material] and o.material ~= Enum.Material.Neon,
+					`{key} : matière éclairée par les lampes`
+				)
+				True(o.color.R > o.color.B and o.color.G > o.color.B, `{key} : reste doré`)
+			end
 		end
 	)
 
