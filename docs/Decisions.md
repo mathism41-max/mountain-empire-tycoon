@@ -1329,3 +1329,12 @@ Remplace la partie « abîmée au début » de DEC-137 point 1-4. L'arche d'entr
 ## DEC-140 — Pas de fermeture de zone pour l'instant (créateur, 2026-12-11, 04:55 heure de Paris)
 Toute la carte reste accessible à pied. On ne pose ni filets, ni falaises, ni neige profonde pour fermer des zones : la planche 223 (`assets/references/canva/223_limites-douces.jpg`) sert seulement de réserve d'idées. La façon de limiter la carte (le joueur s'enfonce dans la neige, mur invisible ou autre chose) sera décidée **en tout dernier**, après le reste ; rien n'est codé d'ici là.
 Planches ajoutées le même jour : 224 (navette en 3 tailles qui grandissent avec l'arche : minibus, car, petit train à crémaillère, livrée crème et rouge, sans texte ni marque) et 225 (flèche d'amélioration normale, qui pulse, grise ; pastilles 1, 5, 9+ ; effets « +2 skieurs/min » et « +5 beauté » en style carnet).
+
+## DEC-141 — Plaques : peu à l'écran, deux modèles (créateur, 2026-12-11, 05:06 heure de Paris)
+Validé par le créateur.
+1. Une plaque au sol sert seulement à débloquer un nouvel endroit (bâtiment, embauche, lotissement, hôtel, maison endormie), jamais un petit décor ni une pastille d'amélioration.
+2. Seules les 1 ou 2 prochaines plaques utiles sont visibles ; 1 à 3 plaques autour du joueur au plus.
+3. Une plaque achetée disparaît dans des étincelles (planche 229) et le bâtiment apparaît.
+4. Ensuite, tout se fait sans plaque : flèche verte au-dessus du bâtiment (fiche d'amélioration), arche pour le village, menu construction pour les packs.
+5. **Deux modèles de plaque** : la plaque d'achat actuelle (version palier 3, déjà faite) est **gardée pour les grandes occasions** — grands bâtiments qui rapportent, lotissements, grands éléments ; la plaque simple de la planche 229 (verrou gris, verte achetable, étincelles) sert aux petits déblocages.
+Planche 233 (sous-sommet et plateau) : pour la mise à jour « grande montagne », pas pour la sortie.
