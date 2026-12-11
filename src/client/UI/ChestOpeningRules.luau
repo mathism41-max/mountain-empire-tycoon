@@ -37,6 +37,8 @@
 --   ChestOpeningRules.Window(offset, pitch, slots): (number, number) -- carte au centre, décalage des cadres
 --   ChestOpeningRules.Crossed(previous, offset, pitch): number -- cartes passées sous le repère (tic sonore)
 --   ChestOpeningRules.Score(item): number / SummaryOrder(items): { number } -- meilleur en dernier
+--   ChestOpeningRules.SummaryDisplay(items): { number }  -- résumé d'un lot : TOUS les gains, le meilleur d'abord
+--   ChestOpeningRules.SummaryGrid(count): (number, number) -- colonnes, lignes de la grille du résumé
 --   ChestOpeningRules.FrostPlan(level, options?): FrostPlan? -- écran qui gèle (1) ou glace qui éclate (2)
 --   ChestOpeningRules.Engrave(text, share): string           -- gravure du numéro, caractère par caractère (UTF-8)
 --   ChestOpeningRules.BeamSpec(rarity, diamond, options?): BeamSpec?
@@ -591,6 +593,41 @@ function ChestOpeningRules.SummaryOrder(items: { ScoredItem }): { number }
 		return a < b
 	end)
 	return order
+end
+
+-- Résumé d'un lot (créateur, 2026-12-11) : TOUS les gains côte à côte, dans l'ordre de lecture : le meilleur d'abord
+-- (le même que SummaryOrder, mis en avant), puis les autres du plus beau au moins beau ; égalité : ordre des coffres.
+function ChestOpeningRules.SummaryDisplay(items: { ScoredItem }): { number }
+	local order = ChestOpeningRules.SummaryOrder(items)
+	local count = #order
+	if count == 0 then
+		return {}
+	end
+	local best = order[count]
+	local rest: { number } = {}
+	for index = 1, count do
+		if index ~= best then
+			table.insert(rest, index)
+		end
+	end
+	table.sort(rest, function(a: number, b: number): boolean
+		local sa, sb = ChestOpeningRules.Score(items[a]), ChestOpeningRules.Score(items[b])
+		if sa ~= sb then
+			return sa > sb
+		end
+		return a < b
+	end)
+	table.insert(rest, 1, best)
+	return rest
+end
+
+-- Grille du résumé (lisible sur téléphone) : une ligne jusqu'à 5 gains, sinon deux lignes (10 gains : 5 × 2).
+function ChestOpeningRules.SummaryGrid(count: number): (number, number)
+	local n = if typeof(count) == "number" and count == count then math.clamp(math.floor(count), 1, MAX_BATCH) else 1
+	if n <= 5 then
+		return n, 1
+	end
+	return math.ceil(n / 2), 2
 end
 
 -- Meilleure rareté du lot : couleur finale du couvercle du coffre de lot dans le monde.

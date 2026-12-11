@@ -308,6 +308,52 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.BestFrost({ { rarity = "Rare" } }), 0)
 	end)
 
+	test("résumé d'un lot (créateur, 2026-12-11) : TOUS les gains, le meilleur d'abord, grille lisible", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		local items = {
+			{ rarity = "Rare" }, -- 1
+			{ rarity = "Legendary", variant = "DiamondFrost" }, -- 2 : le meilleur
+			{ rarity = "Common" }, -- 3
+			{ rarity = "Legendary" }, -- 4
+			{ rarity = "Rare", duplicate = true }, -- 5
+			{ rarity = "Rare" }, -- 6
+		}
+		local display = Rules.SummaryDisplay(items)
+		Equal(#display, #items, "tous les gains sont montrés")
+		local seen: { [number]: boolean } = {}
+		for _, index in display do
+			True(seen[index] == nil, `gain {index} montré une seule fois`)
+			seen[index] = true
+		end
+		local order = Rules.SummaryOrder(items)
+		Equal(display[1], order[#order], "le meilleur d'abord (le même que sa grande carte)")
+		Equal(display[1], 2)
+		Equal(display[2], 4, "puis le Légendaire")
+		Equal(display[3], 1, "Rares nouveaux dans l'ordre des coffres")
+		Equal(display[4], 6)
+		Equal(display[5], 5, "doublon après les nouveaux")
+		Equal(display[6], 3, "le Commun en dernier")
+		-- Égalité parfaite : le meilleur est celui de SummaryOrder (le dernier coffre), les autres dans l'ordre.
+		local tie = Rules.SummaryDisplay({ { rarity = "Epic" }, { rarity = "Epic" }, { rarity = "Epic" } })
+		Equal(tie[1], 3)
+		Equal(tie[2], 1)
+		Equal(tie[3], 2)
+		Equal(#Rules.SummaryDisplay({}), 0, "aucun gain : rien")
+		-- Grille : une ligne jusqu'à 5 gains, deux au-delà (10 gains : 5 × 2) ; jamais plus de 5 colonnes.
+		for count = 1, 10 do
+			local cols, rows = Rules.SummaryGrid(count)
+			True(cols * rows >= count, `{count} gains : assez de cases`)
+			True(cols <= 5 and rows <= 2, `{count} gains : {cols} × {rows}`)
+			Equal(rows, if count <= 5 then 1 else 2)
+		end
+		local cols, rows = Rules.SummaryGrid(0 / 0)
+		Equal(cols, 1)
+		Equal(rows, 1)
+	end)
+
 	test("givré et diamant givré : écran qui gèle, glace qui éclate, réglages respectés, gravure", function()
 		local Rules = clientModule("ChestOpeningRules")
 		if Rules == nil then
