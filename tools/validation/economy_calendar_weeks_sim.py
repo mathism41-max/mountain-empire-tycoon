@@ -232,8 +232,8 @@ def variant_v3():
         gift(m=10, floor=60, party=180, chests=["Pine"],
              cosm=[(TRAIL, "skin Mythique de la traînée", "Mythic")]),                      # 13
         gift(m=15, floor=90, chests=["Glow", "IceKey"],
-             cosm=[(DOG, "chien de Steve", "Divine"), (SKIS, "skin Divin des skis", "Divine"),
-                   (TRAIL, "skin Divin de la traînée", "Divine")]),                         # 14 : sommet
+             cosm=[(DOG, "chien de Steve", "Mythic"), (SKIS, "skin Divin des skis", "Divine"),
+                   (TRAIL, "skin Divin de la traînée", "Divine")]),                         # 14 : sommet (DEC-147 : chien Mythique)
     ]
     gen = [  # semaine générée : l'argent de A, rangé ; les deux boosts ×3 en fin de semaine
         gift(party=300, chests=["Pine"]),
@@ -410,21 +410,32 @@ def main():
                                                                                     - dg[2]) < 1e-9,
         f"{v7[2] - dg[2]:+.2f} sem.")
 
-    # K1 (DEC-146, 2026-12-11) : la Config appliquée (Daily.FirstWeek, SecondWeek, Days) = variante A, cadeau par cadeau
-    # (argent, plancher, Fête, boosts gagnés, coffres hors glace, chocolats) ; glace : FirstGiftIce (2e, 3e) et
-    # IceKeyMilestones (14e) ; options exclusives des sommets : non branchées (pas tranchées).
+    # K1 (DEC-147, 2026-12-11 ; avant : DEC-146 = variante A) : la Config appliquée (Daily.FirstWeek, SecondWeek, Days)
+    # = v3 validée (chien Mythique), cadeau par cadeau (argent, plancher, Fête, boosts gagnés, coffres hors glace,
+    # chocolats, cosmétiques : famille et rareté lues dans l'identifiant de Config/SteveLegacy) ; glace : FirstGiftIce
+    # (2e, 3e) et IceKeyMilestones (14e).
+    legacy_family = {"SteveSkis": SKIS, "SteveTrail": TRAIL, "SteveDog": DOG, "SteveEggCabin": CABIN}
+
+    def legacy_of(cid):
+        for prefix, fam in legacy_family.items():
+            if cid.startswith(prefix):
+                rest = cid[len(prefix):]
+                return fam, (rest or None)
+        return ("?", cid)
     def from_cfg(spec):
         boosts = [(spec["earnedBoost"], EARNED[spec["earnedBoost"]])] if spec.get("earnedBoost") else []
         return dict(m=spec.get("moneyMinutes", 0), floor=spec.get("moneyMinCents", 0) / 100,
                     party=spec.get("partySeconds", 0), boosts=boosts, chests=list(spec.get("chests", [])),
-                    cocoa=spec.get("cocoa", 0), speed=spec.get("speedSeconds", 0), decor=spec.get("decor"))
+                    cocoa=spec.get("cocoa", 0), speed=spec.get("speedSeconds", 0), decor=spec.get("decor"),
+                    cosm=[legacy_of(c) for c in spec.get("cosmetics", [])])
 
     def core(g):
         return dict(m=g["m"], floor=float(g["floor"]), party=g["party"], boosts=list(g["boosts"]),
                     chests=[k for k in g["chests"] if not k.startswith("Ice")], cocoa=g["cocoa"],
-                    speed=g["speed"], decor=g["decor"])
+                    speed=g["speed"], decor=g["decor"],
+                    cosm=sorted(((c[0], c[-1]) for c in g.get("cosm", [])), key=str))
 
-    a_w1, a_w2, a_gen = variant_a()
+    a_w1, a_w2, a_gen = variant_v3()
     daily_cfg = cfg["Daily"]
     want = {4 + i: g for i, g in enumerate(a_w1[1:])}
     want.update({8 + i: g for i, g in enumerate(a_w2)})
@@ -436,7 +447,8 @@ def main():
     if not (g1["party"] == 300 and g1["chests"] == ["Pine"] and g1["m"] == 0 and core(f2[0])["chests"] == ["Pine"]):
         diffs.append(1)
     ice_ok = G.read_first_gift_ice() == {2: "Epic", 3: "Legendary"} and G.read_ice_key_milestones() == [14]
-    chk("K1 Config Daily (DEC-146) = variante A : cadeaux 1 et 4 à 14, semaine générée ; glace aux 2e, 3e et 14e",
+    chk("K1 Config Daily (DEC-147) = v3 validée (chien Mythique) : cadeaux 1 et 4 à 14 avec les cosmétiques, semaine "
+        "générée ; glace aux 2e, 3e et 14e",
         not diffs and ice_ok and len(daily_cfg["Days"]) == 7,
         "écarts : " + ", ".join(str(d) for d in diffs) if diffs else "cadeau par cadeau")
 

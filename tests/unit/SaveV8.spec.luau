@@ -30,6 +30,7 @@ local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
 local StationModelRules = require(ReplicatedStorage.Shared.Utilities.StationModelRules)
+local SteveLegacy = require(ReplicatedStorage.Shared.Config.SteveLegacy)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 local VillageLevelRules = require(ReplicatedStorage.Shared.Utilities.VillageLevelRules)
 local VillageRules = require(ReplicatedStorage.Shared.Utilities.VillageRules)
@@ -372,6 +373,17 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 		lastAt = NOW,
 		refCentsPerMin = Limits.MaxOfflineRefCents,
 		decorsOwed = { "BollardLight", "BollardLight" },
+		-- DEC-147 : pire cas de la famille « Héritage de Steve » : les 11 objets et un choix posé pour chaque objet.
+		legacy = {
+			owned = (function(): { [string]: boolean }
+				local all: { [string]: boolean } = {}
+				for _, entry in SteveLegacy.Items do
+					all[entry.id] = true
+				end
+				return all
+			end)(),
+			worn = { SteveSkis = "SteveSkisLegendary", SteveTrail = "SteveTrailLegendary", SteveDog = "Off" },
+		},
 	}
 end
 

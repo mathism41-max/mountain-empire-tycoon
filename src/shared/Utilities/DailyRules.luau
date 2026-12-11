@@ -8,10 +8,15 @@
 -- (15 = jour 1, 21 = jour 7, 22 = jour 1…). `nextDay` et `cycle` en sont déduits (Migrate) : un joueur déjà en cours
 -- de calendrier garde son numéro de cadeau, aucune nouvelle clé de sauvegarde. Un cadeau peut avoir plusieurs coffres
 -- gagnés, un boost gagné (×3 à ×5, durée de EconomyRenown.Boosts.Earned) et des chocolats de chance (CocoaMaxCups).
+-- DEC-147 (CALENDRIER_SEMAINES v3.0) : cosmétiques « Héritage de Steve » (DailyDaySpec.cosmetics, Utilities/LegacyRules)
+-- donnés DANS le nouvel état du cadeau (daily.legacy : même écriture que la série, donc jamais redonnés) ; DEC-148 :
+-- cadeaux gratuits, aucune piste payante. Migration : un joueur qui a déjà ouvert un cadeau à cosmétique le reçoit au
+-- chargement (RetroLegacy).
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
+local LegacyRules = require(script.Parent.LegacyRules)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
 type ProgressionConfig = EconomyProgression.ProgressionConfig
@@ -119,18 +124,54 @@ end
 
 -- Migration (DEC-146) : `nextDay` et `cycle` déduits du numéro du cadeau (streak). Copie et vrai si quelque chose a
 -- changé ; l'entrée n'est pas modifiée. Le numéro (streak) n'est JAMAIS changé : le joueur garde son cadeau.
-function DailyRules.Migrate(daily: DailyData): (DailyData, boolean)
+-- DEC-147 : les cosmétiques de la piste gratuite des cadeaux déjà ouverts sont donnés (RetroLegacy ; jamais redonnés).
+function DailyRules.Migrate(daily: DailyData, config: ProgressionConfig?): (DailyData, boolean)
 	local opened = whole(daily.streak) or 0
 	local nextDay = opened % WEEK + 1
 	local cycle = opened // WEEK
-	if daily.nextDay == nextDay and daily.cycle == cycle then
+	local legacy, granted = DailyRules.RetroLegacy(daily.legacy, opened, config)
+	if daily.nextDay == nextDay and daily.cycle == cycle and #granted == 0 then
 		return daily, false
 	end
 	local out = table.clone(daily)
 	out.decorsOwed = table.clone(daily.decorsOwed)
 	out.nextDay = nextDay
 	out.cycle = cycle
+	out.legacy = legacy
 	return out, true
+end
+
+-- DEC-147 : cosmétiques des cadeaux 1 à `opened` (déjà ouverts) pas encore possédés : (nouvel état, objets donnés).
+-- Lit un tour complet du calendrier au plus (1re semaine, 2e, semaine générée).
+function DailyRules.RetroLegacy(
+	legacy: Refonte.LegacyData?,
+	opened: number,
+	config: ProgressionConfig?
+): (Refonte.LegacyData?, { string })
+	local c = config or DEFAULT
+	local last = math.min(whole(opened) or 0, 2 * WEEK + #c.Daily.Days)
+	local ids: { string } = {}
+	for n = 1, last do
+		for _, id in LegacyRules.CosmeticsOf(DailyRules.SpecFor(n, c)) do
+			table.insert(ids, id)
+		end
+	end
+	return LegacyRules.Grant(legacy, ids)
+end
+
+-- DEC-147 : prochain cosmétique À PARTIR du cadeau n° `fromGift` (inclus) : (numéro du cadeau,
+-- identifiant) ; nil si aucun (après le 14e : la semaine générée n'en donne pas). Sert à « Demain : … » (écran du cadeau).
+function DailyRules.NextCosmetic(fromGift: number, config: ProgressionConfig?): (number?, string?)
+	local c = config or DEFAULT
+	local first = math.max(1, whole(fromGift) or 1)
+	local last = math.max(first, 2 * WEEK) + #c.Daily.Days
+	for n = first, last do
+		local free = LegacyRules.CosmeticsOf(DailyRules.SpecFor(n, c))
+		if free[1] ~= nil then
+			return n, free[1]
+		end
+	end
+	return nil, nil
 end
 
 -- Secondes UNIX serveur où le cadeau sera prêt (0 = prêt : jamais ouvert).
@@ -182,6 +223,8 @@ function DailyRules.Open(
 	local spec = DailyRules.SpecFor(number, c)
 	local firstEver = daily.lastAt <= 0 and daily.streak <= 0
 	local boost, boostSeconds = DailyRules.EarnedBoostOf(spec)
+	-- DEC-147 : cosmétiques du cadeau, donnés dans le nouvel état (une seule fois).
+	local legacy, granted = LegacyRules.Grant(daily.legacy, LegacyRules.CosmeticsOf(spec))
 	local result: DailyGiftResult = {
 		day = spec.day,
 		giftNumber = number,
@@ -195,6 +238,7 @@ function DailyRules.Open(
 		earnedBoost = boost,
 		earnedBoostSeconds = boostSeconds,
 		cocoa = DailyRules.CocoaOf(spec),
+		cosmetics = if #granted > 0 then granted else nil,
 	}
 	local out: DailyData = {
 		nextDay = number % WEEK + 1,
@@ -203,6 +247,7 @@ function DailyRules.Open(
 		lastAt = now,
 		refCentsPerMin = daily.refCentsPerMin,
 		decorsOwed = table.clone(daily.decorsOwed),
+		legacy = legacy,
 	}
 	return true, nil, out, result
 end
@@ -243,6 +288,7 @@ function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean
 		out.speed = 0
 		out.decor = nil
 		-- DEC-146 : le coffre de glace seul (cadeaux 2 et 3) : ni coffres gagnés, ni boost gagné, ni chocolats.
+		-- DEC-147 : les cosmétiques restent (déjà écrits avec l'état du cadeau ; les cadeaux 2 et 3 n'en ont pas).
 		out.chests = nil
 		out.earnedBoost = nil
 		out.earnedBoostSeconds = nil
@@ -315,6 +361,9 @@ function DailyRules.Summary(gift: DailyGiftResult): string
 	end
 	if gift.decor ~= nil then
 		table.insert(parts, `décor {gift.decor}`)
+	end
+	if gift.cosmetics ~= nil then
+		table.insert(parts, `héritage {table.concat(gift.cosmetics, ", ")}`)
 	end
 	return `cadeau n° {gift.giftNumber or "?"} (jour {gift.day}) : {table.concat(parts, " ; ")}`
 end

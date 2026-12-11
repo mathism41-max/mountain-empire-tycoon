@@ -77,6 +77,7 @@ export type RemoteName =
 	| "MasteryBuy"
 	| "BoostActivate"
 	| "DailyGiftOpen"
+	| "LegacyWear"
 	| "SignatureUse"
 	| "ProgressEvent"
 	| "BuildAtSpot"
@@ -727,6 +728,15 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
 		description = "Client -> serveur : ouvrir le cadeau du jour prêt",
 	},
+	-- Client -> serveur : (object: Config/SteveLegacy objet, choice: identifiant possédé | "Off" | "Auto") DEC-147 :
+	-- choisir le skin « Héritage de Steve » porté (Utilities/LegacyRules.Choose : objet possédé seulement ; rien ne
+	-- s'achète). Réponse ActionResult { action = "LegacyWear" }. DailyGiftService (seul écrivain du champ daily).
+	LegacyWear = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : choisir le skin Héritage de Steve porté",
+	},
 	-- Serveur -> client : Types/Refonte.ProgressEvent (niveau, XP regroupée, « Nouveau : X skieurs/min », groupe,
 	-- client reparti, fin de boost, palier, boutons). Affichage seulement ; l'état durable est dans les attributs.
 	ProgressEvent = {
@@ -1141,6 +1151,7 @@ local NAMES = table.freeze({
 	MasteryBuy = "MasteryBuy" :: RemoteName,
 	BoostActivate = "BoostActivate" :: RemoteName,
 	DailyGiftOpen = "DailyGiftOpen" :: RemoteName,
+	LegacyWear = "LegacyWear" :: RemoteName,
 	SignatureUse = "SignatureUse" :: RemoteName,
 	ProgressEvent = "ProgressEvent" :: RemoteName,
 	BuildAtSpot = "BuildAtSpot" :: RemoteName,

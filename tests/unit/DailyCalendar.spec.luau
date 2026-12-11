@@ -1,5 +1,7 @@
 --!strict
 -- DailyCalendar.spec : DEC-146 (créateur, 2026-12-11 ; docs/design/CALENDRIER_SEMAINES.md v2.0, variante A) : contenu des cadeaux 1 à 14 (Config/EconomyProgression.Daily.FirstWeek, SecondWeek), semaine générée qui boucle (Daily.Days), aucun boost au-delà de ×5, chocolats bornés, versement unique (DailyOpenRules), migration (le joueur garde son numéro de cadeau = streak), présentation d'un cadeau à plusieurs éléments (UI/DailyGiftRules). Propriétaire : lead-luau-developer.
+-- DEC-147 (2026-12-11) : attendus basculés sur la v3 (CALENDRIER_SEMAINES v3.0, chien Mythique) ; cosmétiques :
+-- tests/unit/SteveLegacy.spec.
 -- Écrite le 2026-12-11, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua` et `rojo build`
 -- seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 
@@ -26,7 +28,7 @@ local NOW = 1_800_000_000
 local DAILY = EconomyProgression.Daily
 local COOLDOWN = DAILY.CooldownSeconds
 
--- Attendu, cadeau par cadeau (CALENDRIER_SEMAINES §1, colonne A ; economy_calendar_weeks_sim.variant_a) :
+-- Attendu, cadeau par cadeau (CALENDRIER_SEMAINES v3.0 §1 ; economy_calendar_weeks_sim.variant_v3, DEC-147) :
 -- m = minutes de recette, floor = plancher (centimes), party = Fête (s), open = Fête lancée à l'ouverture,
 -- chests = coffres gagnés (dans l'ordre), boost = boost gagné, cocoa = chocolats de chance.
 type Expected = {
@@ -37,30 +39,32 @@ type Expected = {
 	chests: string?,
 	boost: number?,
 	cocoa: number?,
+	cos: string?, -- DEC-147 : cosmétiques « Héritage de Steve » (identifiants, piste gratuite)
 }
 local FOURTEEN: { Expected } = {
 	{ party = 300, open = true, chests = "Pine" }, -- 1 : + 20 € de Steve (FirstEverDay1Cents)
 	{ party = 180 }, -- 2 : coffre de glace Épique+ SEUL (ligne = coffres éteints)
 	{ m = 5, floor = 3000 }, -- 3 : clé de glace SEULE (ligne = coffres éteints)
-	{ chests = "Pine,Alpine", cocoa = 2 }, -- 4
-	{ chests = "Glow,Pine" }, -- 5
-	{ m = 5, floor = 3000, party = 180, chests = "Alpine" }, -- 6
-	{ m = 10, floor = 6000, chests = "Glow,Summit" }, -- 7 (option exclusive non tranchée : rien)
-	{ party = 300, open = true, chests = "Pine" }, -- 8
-	{ m = 5, floor = 3000, party = 180, chests = "Pine" }, -- 9
-	{ m = 10, floor = 6000, chests = "Pine" }, -- 10
-	{ party = 300, open = true, chests = "Pine,Pine", cocoa = 2 }, -- 11
-	{ m = 5, floor = 3000, chests = "Glow" }, -- 12
-	{ m = 10, floor = 6000, party = 180, chests = "Pine" }, -- 13
-	{ m = 15, floor = 9000, chests = "Glow" }, -- 14 : + clé de glace (IceKeyMilestones)
+	{ chests = "Pine,Alpine", cocoa = 2, cos = "SteveSkisRare" }, -- 4
+	{ chests = "Glow,Pine", cos = "SteveSkisEpic" }, -- 5
+	{ m = 5, floor = 3000, chests = "Summit", cocoa = 2, cos = "SteveSkisLegendary" }, -- 6 (changé en v3)
+	{ m = 10, floor = 6000, chests = "Glow,Summit", cos = "SteveSkisMythic" }, -- 7
+	{ party = 300, open = true, chests = "Pine", cos = "SteveEggCabin" }, -- 8
+	{ party = 300, open = true, chests = "Pine,Pine", cocoa = 2, cos = "SteveTrailEpic" }, -- 9
+	{ m = 5, floor = 3000, chests = "Glow" }, -- 10
+	{ m = 5, floor = 3000, party = 180, chests = "Pine", cos = "SteveTrailLegendary" }, -- 11
+	{ m = 10, floor = 6000, chests = "Pine" }, -- 12
+	{ m = 10, floor = 6000, party = 180, chests = "Pine", cos = "SteveTrailMythic" }, -- 13
+	-- 14 : + clé de glace (IceKeyMilestones) ; chien Mythique (DEC-147), skis et traînée Divins.
+	{ m = 15, floor = 9000, chests = "Glow", cos = "SteveDogMythic,SteveSkisDivine,SteveTrailDivine" },
 }
 local GENERATED: { Expected } = {
 	{ party = 300, open = true, chests = "Pine" },
+	{ m = 5, floor = 3000, chests = "Glow" },
 	{ m = 5, floor = 3000, party = 180, chests = "Pine" },
 	{ m = 10, floor = 6000, chests = "Pine" },
-	{ boost = 3, chests = "Pine,Pine", cocoa = 2 },
-	{ m = 5, floor = 3000, chests = "Glow" },
 	{ m = 10, floor = 6000, party = 180, chests = "Pine" },
+	{ boost = 3, chests = "Pine,Pine", cocoa = 2 },
 	{ boost = 3, chests = "Glow" },
 }
 
@@ -76,6 +80,7 @@ local function same(spec: Refonte.DailyDaySpec, want: Expected, label: string)
 	Equal(joined(spec.chests), want.chests, `{label} : coffres`)
 	Equal(spec.earnedBoost, want.boost, `{label} : boost gagné`)
 	Equal(spec.cocoa, want.cocoa, `{label} : chocolats`)
+	Equal(joined(spec.cosmetics), want.cos, `{label} : cosmétiques (DEC-147 ; DEC-148 : tous gratuits)`)
 	Nil(spec.speedSeconds, `{label} : aucune Vitesse invisible`)
 	Nil(spec.decor, `{label} : décors du catalogue retirés`)
 end
@@ -140,7 +145,7 @@ local function openWith(before: Refonte.DailyData, chestsOn: boolean?): (DailyOp
 end
 
 return function(test: TestKit.TestFn)
-	test("DEC-146 Config : cadeaux 1 à 14 = colonne A du tableau (CALENDRIER_SEMAINES §1)", function()
+	test("DEC-147 Config : cadeaux 1 à 14 = tableau v3 (CALENDRIER_SEMAINES v3.0 §1, chien Mythique)", function()
 		Equal(#DAILY.FirstWeek, 7, "1re semaine : 7 cadeaux")
 		Equal(#DAILY.SecondWeek, 7, "2e semaine : 7 cadeaux")
 		Equal(#DAILY.Days, 7, "semaine générée : 7 cadeaux")
@@ -192,6 +197,8 @@ return function(test: TestKit.TestFn)
 					Equal(gift.party, if want.party then 1 else 0, `cadeau {n} : Fête`)
 					Equal(gift.ice, if n == 14 then "Legendary" else nil, `cadeau {n} : clé de glace au 14e seulement`)
 				end
+				-- DEC-147 : cosmétiques donnés dans l'état du cadeau (profil sans héritage : tous neufs).
+				Equal(joined(gift.cosmetics), want.cos, `cadeau {n} : cosmétiques donnés`)
 			end
 		end
 	)
@@ -215,13 +222,14 @@ return function(test: TestKit.TestFn)
 			local _, index = DailyRules.WeekOf(DailyRules.GiftNumber(streak))
 			Equal(index, daily(streak).nextDay, `série {streak} : jour du ticket = jour du contenu`)
 		end
-		-- Boost ×3 de la semaine générée : 18e et 21e cadeaux, 25e et 28e…
-		local out = openWith(daily(17))
-		Equal((out.gift :: Refonte.DailyGiftResult).earnedBoost, 3, "18e : boost ×3")
+		-- Boost ×3 de la semaine générée (v3 : jours 6 et 7) : 20e et 21e cadeaux, 27e et 28e…
+		local out = openWith(daily(19))
+		Equal((out.gift :: Refonte.DailyGiftResult).earnedBoost, 3, "20e : boost ×3")
 		Equal((out.gift :: Refonte.DailyGiftResult).earnedBoostSeconds, 15 * 60, "15 min (Config des boosts gagnés)")
 		Equal((out.gift :: Refonte.DailyGiftResult).cocoa, 2)
-		local again = openWith(daily(17 + 7 * 12))
-		Equal((again.gift :: Refonte.DailyGiftResult).earnedBoost, 3, "102e : la boucle redonne le boost")
+		local again = openWith(daily(19 + 7 * 12))
+		Equal((again.gift :: Refonte.DailyGiftResult).earnedBoost, 3, "104e : la boucle redonne le boost")
+		Nil((again.gift :: Refonte.DailyGiftResult).cosmetics, "semaine générée : aucun cosmétique")
 	end)
 
 	test("DEC-146 : aucun boost au-delà de ×5 ; boosts de la Config seulement ; chocolats bornés", function()
@@ -335,11 +343,22 @@ return function(test: TestKit.TestFn)
 		local fromFixed = openWith(fixed)
 		Equal((fromOdd.gift :: Refonte.DailyGiftResult).giftNumber, 11)
 		Equal((fromFixed.gift :: Refonte.DailyGiftResult).giftNumber, 11)
-		Equal((fromOdd.gift :: Refonte.DailyGiftResult).cocoa, 2, "11e : 2 chocolats")
-		-- Joueur loin dans le calendrier (série 40) : 41e cadeau = jour 6 de la semaine générée.
+		Equal(joined((fromOdd.gift :: Refonte.DailyGiftResult).chests), "Pine", "11e (v3) : coffre en pin")
+		-- DEC-147 : le 11e donne la traînée Légendaire, que l'état ait été recalé (cosmétiques 1 à 10 rattrapés) ou non.
+		Equal(joined((fromOdd.gift :: Refonte.DailyGiftResult).cosmetics), "SteveTrailLegendary")
+		Equal(joined((fromFixed.gift :: Refonte.DailyGiftResult).cosmetics), "SteveTrailLegendary")
+		-- Joueur loin dans le calendrier (série 40) : 41e cadeau = jour 6 de la semaine générée. Jour et cycle déjà
+		-- justes ; DEC-147 : la migration lui donne les 11 cosmétiques gratuits des cadeaux 4 à 14 (rattrapage).
 		local far = daily(40)
 		Equal(DailyRules.SpecFor(DailyRules.GiftNumber(far.streak)).day, 6)
-		Equal(select(2, DailyRules.Migrate(far)), false)
+		local farMigrated, farChanged = DailyRules.Migrate(far)
+		True(farChanged, "série 40 sans héritage : rattrapage")
+		local farCount = 0
+		for _ in (farMigrated.legacy :: Refonte.LegacyData).owned do
+			farCount += 1
+		end
+		Equal(farCount, 11, "11 cosmétiques rattrapés")
+		Equal(select(2, DailyRules.Migrate(farMigrated)), false, "rattrapage fait une seule fois")
 		-- Après l'ouverture, jour et cycle suivent la série.
 		local _, b = openWith(daily(6))
 		Equal(b.daily.nextDay, 1, "après le 7e : jour 1 de la 2e semaine")
@@ -363,14 +382,14 @@ return function(test: TestKit.TestFn)
 		for _, key in { "Many", "EarnedBoost", "Cocoa", "CocoaMany", "Nothing", "Received", "EarnedBoostMissed" } do
 			True(typeof(D[key]) == "string" and D[key] ~= "", `Daily.{key}`)
 		end
-		-- 11e cadeau : Fête 5 min + 2 pins + 2 chocolats.
-		local icon, text, items = R.Describe(DailyRules.SpecFor(11), D, nil, names, true, nil)
+		-- 9e cadeau (v3) : Fête 5 min + 2 pins + 2 chocolats (cosmétique non montré sans les noms de rareté).
+		local icon, text, items = R.Describe(DailyRules.SpecFor(9), D, nil, names, true, nil)
 		Equal(icon, "Party")
 		Equal(text, `Fête · 5 min + 2 × {names.Pine} + 2 chocolats de chance`)
 		Equal(#items, 2)
 		Equal(items[1].count, 2)
 		-- Coffres éteints : les coffres ne sont pas annoncés.
-		local _, offText = R.Describe(DailyRules.SpecFor(11), D, nil, names, false, nil)
+		local _, offText = R.Describe(DailyRules.SpecFor(9), D, nil, names, false, nil)
 		Equal(offText, "Fête · 5 min + 2 chocolats de chance")
 		-- Semaine générée, jour 7 : boost ×3 15 min (en tête) + aurore.
 		local spec7 = DAILY.Days[7]
@@ -450,7 +469,7 @@ return function(test: TestKit.TestFn)
 		local reply4 = DailyRules.ExtrasReply(gift4, { "Pine", "Alpine" }, 0, 2)
 		Equal(
 			DailyRules.Summary(reply4),
-			"cadeau n° 4 (jour 4) : argent 0 c ; coffres Pine ×1, Alpine ×1 ; chocolats 2"
+			"cadeau n° 4 (jour 4) : argent 0 c ; coffres Pine ×1, Alpine ×1 ; chocolats 2 ; héritage SteveSkisRare"
 		)
 		local refused = DailyRules.ExtrasReply(openWith(daily(20)).gift :: any, {}, 0, 0)
 		Equal(

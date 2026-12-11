@@ -13,6 +13,7 @@
 -- - Forme disque compacte (TechnicalArchitecture §8 octodecies) : compétences en liste triée d'identifiants (sans
 --   horodatage ; relues avec la valeur 1), records en tables plates.
 
+local LegacyRules = require(script.Parent.LegacyRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -157,6 +158,7 @@ function RefonteSave.Encode(fields: RefonteFields): EncodedRefonteFields
 	local records = progress.records
 	local boosts = fields.boosts
 	local daily = fields.daily
+	local legacyBits, legacyWorn = LegacyRules.Encode(daily.legacy)
 	return {
 		onboarding = {
 			ph = if onboarding.phase == "FreeBuild" then 1 else 0,
@@ -201,6 +203,9 @@ function RefonteSave.Encode(fields: RefonteFields): EncodedRefonteFields
 			la = daily.lastAt,
 			rr = daily.refCentsPerMin,
 			dw = table.clone(daily.decorsOwed),
+			-- DEC-147 : cosmétiques « Héritage de Steve » (bits `lo`, choix `lw`), écrits seulement s'ils existent.
+			lo = legacyBits,
+			lw = legacyWorn,
 		},
 	}
 end
@@ -395,6 +400,9 @@ local function decodeDaily(raw: unknown, tally: Tally): Refonte.DailyData
 			tally.count += 1
 		end
 	end
+	-- DEC-147 : absent = aucun cosmétique ; bits inconnus ou choix invalides écartés (comptés).
+	local legacy, legacyFixes = LegacyRules.Decode(r.lo, r.lw)
+	tally.count += legacyFixes
 	return {
 		nextDay = clampInt(r.nd, 1, 7, 1, tally),
 		cycle = clampInt(r.cy, 0, COUNTER_MAX, 0, tally),
@@ -402,6 +410,7 @@ local function decodeDaily(raw: unknown, tally: Tally): Refonte.DailyData
 		lastAt = clampInt(r.la, 0, INT_MAX, 0, tally),
 		refCentsPerMin = clampInt(r.rr, 0, SCHEMA.MaxCents, 0, tally),
 		decorsOwed = decors,
+		legacy = legacy,
 	}
 end
 

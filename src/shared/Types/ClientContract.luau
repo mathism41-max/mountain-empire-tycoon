@@ -215,6 +215,14 @@ local PlayerAttributes = table.freeze({
 	-- DEC-119 / DEC-120 : string : coffre de glace du PROCHAIN cadeau ("IceEpic" | "IceKey", genre de ChestOddsRequest),
 	-- "" sinon ou si les coffres sont éteints pour le joueur. Sert à montrer « Détails » avant l'ouverture du cadeau.
 	DailyIce = "DailyIce",
+	-- DEC-147 (DailyGiftService, Utilities/LegacyRules.Publish) : famille « Héritage de Steve » ; posés au chargement et
+	-- à chaque changement ; lus par TOUS les clients (Controllers/LegacyController : skin des skis et traînée des autres
+	-- joueurs) et par l'écran du cadeau (UI/DailyGift). Affichage seulement.
+	LegacyOwned = "LegacyOwned", -- string : identifiants possédés (Config/SteveLegacy.Items), séparés par des virgules
+	LegacySkis = "LegacySkis", -- string : rareté du skin des skis de Steve porté (Config/Rarities), "" = aucun
+	LegacyTrail = "LegacyTrail", -- string : rareté de la traînée de poudreuse portée, "" = aucune
+	LegacyDog = "LegacyDog", -- string : rareté du chien de Steve (compagnon animé à venir avec l'Art), "" = aucun
+	LegacyCabin = "LegacyCabin", -- boolean : cabine-œuf possédée (posée à sa place fixe par LegacyService)
 	-- DEC-058 : plus d'attribut VisitorLook (les visiteurs n'ont pas de version d'apparence : modèles P9 dès le départ).
 	-- Grand chalet du sommet (SummitService, DEC-059 ; posé au chargement puis à chaque changement) : `gc` de la
 	-- sauvegarde (Utilities/SummitRules.Decode : blocs, site, découverte, jour de soirée). Lecture seule côté client.
@@ -674,6 +682,7 @@ export type ActionKind =
 	| "MasteryBuy"
 	| "BoostActivate"
 	| "DailyGiftOpen"
+	| "LegacyWear" -- DEC-147 : choix du skin porté (skis, traînée, chien de Steve) ; DailyGiftService
 	| "SignatureUse" -- arbre v2 (DEC-074) : cloche du car d'Émile, levier de l'Heure de pointe
 	-- Construction encadrée (B6) :
 	| "BuildAtSpot"

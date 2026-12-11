@@ -613,6 +613,9 @@ return function(test: TestKit.TestFn)
 				-- DEC-108 : « Revoir les aides », sans argument (1 / 30 s) ; oublie seulement le « déjà vu » des aides du
 				-- projecteur, aucun effet de jeu (Assist.spec).
 				HintsReplay = true,
+				-- DEC-147 : skin « Héritage de Steve » porté (objet et choix de listes fermées ; possession : serveur,
+				-- Utilities/LegacyRules.Choose ; aucun argent, XP ni beauté ; SteveLegacy.spec).
+				LegacyWear = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

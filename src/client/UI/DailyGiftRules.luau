@@ -11,8 +11,23 @@
 -- - Jour à Fête lancée à l'ouverture (DailyDaySpec.partyAtOpen) : la petite ligne au-dessus le dit (« Jour 1 · la Fête
 --   démarre tout de suite »), pour que le joueur ne cherche pas la Fête dans sa réserve.
 -- - Sans montant connu (jours ordinaires) : « Argent » (le montant dépend du revenu, décidé à l'ouverture).
+-- - DEC-147 : cosmétiques « Héritage de Steve » du cadeau, nom « Skis de Steve · Épique » (rareté lue dans Config/SteveLegacy), prochain
+--   cosmétique (« Demain : … ») et choix du skin porté (NextWear).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LegacyRules =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("LegacyRules"))
 
 local DailyGiftRules = {}
+
+-- Icône de chaque objet de la famille Héritage (UI/Icons).
+local LEGACY_ICONS: { [string]: string } = {
+	SteveSkis = "LegacySkis",
+	SteveTrail = "LegacyTrail",
+	SteveDog = "LegacyDog",
+	SteveEggCabin = "LegacyCabin",
+}
 
 export type DaySpec = {
 	day: number?,
@@ -26,6 +41,8 @@ export type DaySpec = {
 	chests: { string }?,
 	earnedBoost: number?,
 	cocoa: number?,
+	-- DEC-147 : cosmétiques « Héritage de Steve » (identifiants de Config/SteveLegacy).
+	cosmetics: { string }?,
 }
 
 -- DEC-146 : un élément d'un cadeau à plusieurs éléments (pastille sous la grosse icône + texte).
@@ -41,6 +58,82 @@ end
 
 local function minutes(seconds: number): number
 	return math.max(1, math.floor(seconds / 60))
+end
+
+-- ===== DEC-147 : famille « Héritage de Steve » =====
+
+-- Nom affiché d'un cosmétique : « Skis de Steve · Épique » ; monument : son nom seul. `legacy` :
+-- Strings.Refonte.Daily.Legacy ; `rarityNames` : Strings.Rarity.Names. nil si l'identifiant est inconnu.
+function DailyGiftRules.CosmeticName(id: string, legacy: any, rarityNames: { [string]: string }): string?
+	local spec = LegacyRules.Spec(id)
+	if spec == nil then
+		return nil
+	end
+	local object = legacy.Objects[spec.object] or spec.object
+	local rarity = spec.rarity
+	if rarity == nil then
+		return object
+	end
+	return fill(legacy.Item, { object = object, rarity = rarityNames[rarity] or rarity })
+end
+
+-- Icône d'un cosmétique (UI/Icons), "Gift" si inconnu.
+function DailyGiftRules.CosmeticIcon(id: string): string
+	local spec = LegacyRules.Spec(id)
+	return if spec then LEGACY_ICONS[spec.object] or "Gift" else "Gift"
+end
+
+-- Pastilles des cosmétiques (dans l'ordre du cadeau).
+function DailyGiftRules.CosmeticItems(ids: { string }, legacy: any, rarityNames: { [string]: string }): { GiftItem }
+	local items: { GiftItem } = {}
+	for _, id in ids do
+		local name = DailyGiftRules.CosmeticName(id, legacy, rarityNames)
+		if name then
+			table.insert(items, { icon = DailyGiftRules.CosmeticIcon(id), text = name, count = 1 })
+		end
+	end
+	return items
+end
+
+-- Cosmétiques d'un jour (identifiants connus), pour l'aperçu.
+function DailyGiftRules.Cosmetics(spec: DaySpec): { string }
+	return LegacyRules.CosmeticsOf(spec :: any)
+end
+
+-- « Demain : Skis de Steve · Épique » (`away` = cadeaux à ouvrir avant celui qui le donne, 0 = le prochain) ou
+-- « Dans 3 cadeaux : … ». nil sans nom.
+function DailyGiftRules.UpcomingText(away: number, name: string?, legacy: any): string?
+	if name == nil then
+		return nil
+	end
+	if away <= 0 then
+		return fill(legacy.Tomorrow, { name = name })
+	end
+	return fill(legacy.Later, { n = away + 1, name = name })
+end
+
+-- Choix suivant du skin porté (cycle) : `choices` = LegacyRules.Choices (skins possédés puis "Off"), `current` = choix
+-- porté (identifiant, ou nil/"Off" = rien). nil si aucun choix.
+function DailyGiftRules.NextWear(choices: { string }, current: string?): string?
+	if #choices == 0 then
+		return nil
+	end
+	local index = table.find(choices, current or LegacyRules.Off) or table.find(choices, LegacyRules.Off) or 0
+	return choices[index % #choices + 1]
+end
+
+-- Identifiant porté pour un objet d'après la rareté publiée (attribut LegacySkis / LegacyTrail / LegacyDog) : l'objet
+-- de cette rareté (unique par objet) ; nil si "" (rien porté).
+function DailyGiftRules.WornId(object: string, rarity: any): string?
+	if typeof(rarity) ~= "string" or rarity == "" then
+		return nil
+	end
+	for _, id in LegacyRules.Ladder(object) do
+		if LegacyRules.RarityOf(id) == rarity then
+			return id
+		end
+	end
+	return nil
 end
 
 -- Vrai si ce cadeau est le tout 1er du profil (DailyRules.MoneyFor : firstEver et jour 1). `streak` = attribut
@@ -99,10 +192,17 @@ function DailyGiftRules.Items(
 	strings: any,
 	names: { [string]: string },
 	chestsOn: boolean,
-	boostSeconds: number?
+	boostSeconds: number?,
+	rarityNames: { [string]: string }?
 ): { GiftItem }
 	local D = strings
 	local items: { GiftItem } = {}
+	-- DEC-147 : cosmétiques en tête (le plus désirable), si les noms de rareté sont fournis.
+	if rarityNames ~= nil and D.Legacy ~= nil then
+		for _, item in DailyGiftRules.CosmeticItems(DailyGiftRules.Cosmetics(spec), D.Legacy, rarityNames) do
+			table.insert(items, item)
+		end
+	end
 	local multiplier = spec.earnedBoost
 	if typeof(multiplier) == "number" and boostSeconds ~= nil and boostSeconds > 0 then
 		table.insert(items, {
@@ -151,10 +251,11 @@ function DailyGiftRules.Describe(
 	amount: string?,
 	names: { [string]: string },
 	chestsOn: boolean,
-	boostSeconds: number?
+	boostSeconds: number?,
+	rarityNames: { [string]: string }?
 ): (string, string, { GiftItem })
 	local D = strings
-	local items = DailyGiftRules.Items(spec, strings, names, chestsOn, boostSeconds)
+	local items = DailyGiftRules.Items(spec, strings, names, chestsOn, boostSeconds, rarityNames)
 	local hasBase = spec.moneyMinutes ~= nil
 		or spec.moneyMinCents ~= nil
 		or spec.partySeconds ~= nil
@@ -199,6 +300,26 @@ function DailyGiftRules.ReceivedText(gift: any, strings: any, names: { [string]:
 		table.insert(parts, item.text)
 	end
 	return fill(strings.Received, { items = table.concat(parts, " + ") })
+end
+
+-- DEC-147 : « Nouveau ! Skis de Steve · Rare » : cosmétiques RÉELLEMENT donnés (réponse `cosmetics`), nil sinon.
+function DailyGiftRules.NewCosmeticsText(gift: any, strings: any, rarityNames: { [string]: string }): string?
+	if typeof(gift) ~= "table" or typeof(gift.cosmetics) ~= "table" or strings.Legacy == nil then
+		return nil
+	end
+	local names: { string } = {}
+	for _, id in gift.cosmetics do
+		local name = if typeof(id) == "string"
+			then DailyGiftRules.CosmeticName(id, strings.Legacy, rarityNames)
+			else nil
+		if name then
+			table.insert(names, name)
+		end
+	end
+	if #names == 0 then
+		return nil
+	end
+	return fill(strings.Legacy.New, { items = table.concat(names, " + ") })
 end
 
 -- Boost gagné annoncé mais PAS rangé (profil sans courbe B, réserve pleine) : message, sinon nil.
