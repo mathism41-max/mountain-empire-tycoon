@@ -1,5 +1,5 @@
 --!strict
--- Spotlight.spec : projecteur du nouveau début (DEC-108 ; Utilities/SpotlightRules) : délai juste à temps (3 s puis 8 s), petite flèche après 10 s, geste fait seul ou pendant l'aide, passer, cible partie, une seule aide à la fois, « déjà vu » déclaré au serveur (Config/Cinematics.SeenIds), contexte d'entrée Spotlight (Rond, Retour arrière, Sink, sous la cinématique). Propriétaire : lead-luau-developer.
+-- Spotlight.spec : projecteur du nouveau début (DEC-108 ; Utilities/SpotlightRules) : délai juste à temps (3 s puis 8 s), petite flèche après 10 s, geste fait seul ou pendant l'aide, passer, cible partie, une seule aide à la fois, « déjà vu » déclaré au serveur (Config/Cinematics.SeenIds), contexte d'entrée Spotlight (Croix, Espace, Entrée, Sink, sous la cinématique ; 2026-12-11), effacée toute seule après ExpireAfter, tour donné par la file des nouveautés (`allowed`). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -64,6 +64,41 @@ return function(test: TestKit.TestFn)
 		state, event = SpotlightRules.Step(state, pad, 113, ELIGIBLE)
 		Equal(state.phase, "Arrow", "petite flèche après 10 s")
 		Equal(event, "Arrow")
+	end)
+
+	-- 2026-12-11 (robustesse du projecteur, DEC-157 point 5) : jamais coincé, et la file des nouveautés donne le tour.
+	test("Spotlight : effacée toute seule après ExpireAfter (vue), attend son tour dans la file", function()
+		local pad = spec("HintPad")
+		True(SpotlightRules.ExpireAfter > SpotlightRules.ArrowAfter)
+		local state = SpotlightRules.Step(SpotlightRules.New(), pad, 0, ELIGIBLE)
+		state = SpotlightRules.Step(state, pad, 3, ELIGIBLE)
+		state = SpotlightRules.Step(state, pad, 13, ELIGIBLE)
+		Equal(state.phase, "Arrow")
+		local still, none = SpotlightRules.Step(state, pad, 3 + SpotlightRules.ExpireAfter - 0.1, ELIGIBLE)
+		Equal(still.phase, "Arrow")
+		Nil(none)
+		local gone, event = SpotlightRules.Step(state, pad, 3 + SpotlightRules.ExpireAfter, ELIGIBLE)
+		Equal(gone.phase, "Done")
+		Equal(event, "Expired")
+		local persist, ending = SpotlightRules.Persist("Expired", SpotlightRules.ExpireAfter, false)
+		True(persist, "effacée toute seule : vue, ne revient pas")
+		Nil(ending)
+		-- File : délai écoulé mais pas son tour -> elle attend, sans événement ; son tour -> montrée.
+		local waiting = SpotlightRules.Step(SpotlightRules.New(), pad, 0, ELIGIBLE)
+		Equal(SpotlightRules.Ready(waiting, pad, 2.9, true), false, "délai pas écoulé")
+		True(SpotlightRules.Ready(waiting, pad, 3, true))
+		Equal(SpotlightRules.Ready(waiting, pad, 3, false), false, "cible partie")
+		local held, heldEvent =
+			SpotlightRules.Step(waiting, pad, 30, { eligible = true, done = false, skip = false, allowed = false })
+		Equal(held.phase, "Waiting")
+		Nil(heldEvent)
+		local _, shown =
+			SpotlightRules.Step(held, pad, 31, { eligible = true, done = false, skip = false, allowed = true })
+		Equal(shown, "Shown")
+		-- Le geste fait pendant l'attente compte toujours (jamais retenu par la file).
+		local _, self =
+			SpotlightRules.Step(held, pad, 31, { eligible = true, done = true, skip = false, allowed = false })
+		Equal(self, "SelfDone")
 	end)
 
 	test("Spotlight : le joueur qui a compris n'est jamais interrompu (geste fait seul)", function()
@@ -192,7 +227,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"Spotlight : contexte d'entrée (Rond / Retour arrière, Sink, inactif au départ, sous la cinématique)",
+		"Spotlight : contexte d'entrée (Croix / Espace / Entrée, Sink, inactif au départ, sous la cinématique)",
 		function()
 			local contexts: { [string]: InputActions.ContextSpec } = {}
 			for _, context in InputActions.Contexts do
@@ -210,9 +245,27 @@ return function(test: TestKit.TestFn)
 					keys[`{binding.device}:{binding.key}`] = action.name
 				end
 			end
-			Equal(keys["Gamepad:ButtonB"], "SpotlightSkip")
-			Equal(keys["KeyboardMouse:Backspace"], "SpotlightSkip")
+			-- 2026-12-11 (PLAN_AIDES §7.0) : un seul appui, Croix / Espace / Entrée ; Croix ne fait pas sauter (Sink).
+			Equal(keys["Gamepad:ButtonA"], "SpotlightSkip")
+			Equal(keys["KeyboardMouse:Space"], "SpotlightSkip")
+			Equal(keys["KeyboardMouse:Return"], "SpotlightSkip")
+			Nil(keys["Gamepad:ButtonB"], "Rond n'est plus pris (plus de Rond maintenu)")
 			Nil(keys["KeyboardMouse:Escape"], "Échap est réservé par Roblox")
+			-- Aide d'interface sur un bouton : Croix reste à la sélection (elle active le bouton éclairé).
+			local ui = contexts.SpotlightUi
+			assert(ui, "contexte SpotlightUi")
+			Equal(ui.sink, true)
+			Equal(ui.enabledAtStart, false)
+			True(ui.priority < spot.priority and ui.priority > repair.priority, "juste sous Spotlight")
+			local uiKeys: { [string]: string } = {}
+			for _, action in ui.actions do
+				for _, binding in action.bindings do
+					uiKeys[`{binding.device}:{binding.key}`] = action.name
+				end
+			end
+			Nil(uiKeys["Gamepad:ButtonA"], "Croix active le bouton sélectionné")
+			Equal(uiKeys["KeyboardMouse:Space"], "SpotlightSkipKeys")
+			Equal(uiKeys["KeyboardMouse:Return"], "SpotlightSkipKeys")
 		end
 	)
 end

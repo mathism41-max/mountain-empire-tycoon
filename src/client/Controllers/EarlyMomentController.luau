@@ -11,6 +11,13 @@
 --   plus en plus aigus (EarlyMomentRules.RushPitch). Sons coupés par le réglage Sons du joueur (UI/Feedback).
 -- - « La musique change » (DEC-110 n° 6) : MusicController.PlayRush à la carte de la navette (réglage « Musique » et
 --   « réduire les mouvements » respectés par MusicController).
+-- - Coffre de Marcel (DEC-157 point 5, DEC-158) : nouveauté de la file unique (Controllers/NoveltyQueue, entrée
+--   « MarcelChest ») : la réplique ET la scène du coffre (ChestController attend IsMarcelChestWaiting) passent à leur
+--   tour (jamais pendant la réparation, la cinématique, un calme, ni à moins d'une minute d'une autre nouveauté), au plus
+--   MARCEL_CHEST_MAX_WAIT s après l'événement. La place est rendue à la fermeture du coffre (ChestController), ce qui
+--   lance le calme « Chest » (Config/NoveltyQueue). Le coffre est déjà écrit par le serveur : rien n'est perdu.
+--
+-- API : EarlyMomentController.IsMarcelChestWaiting(): boolean  -- la scène du coffre de Marcel attend son tour
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -28,14 +35,18 @@ local Strings = require(UI:WaitForChild("Strings"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local MusicController = require(script.Parent:WaitForChild("MusicController"))
+local NoveltyQueue = require(script.Parent:WaitForChild("NoveltyQueue"))
 
 local HOLD_SECONDS = 120 -- attente maximale de la fin d'une cinématique
 local DING_GAP = 0.12 -- s entre deux sons d'un même encaissement regroupé
+local MARCEL_CHEST_MAX_WAIT = 300 -- s : au-delà, le coffre de Marcel est montré quand même (garde-fou)
+local MARCEL_CHEST_POLL = 0.25
 
 local EarlyMomentController = {}
 
 local rushUntil = 0 -- os.clock() de fin de la rafale de caisse
 local rushIndex = 0 -- sons joués depuis le début de la rafale
+local marcelChestWaiting = false
 
 -- Attend qu'aucune cinématique ne joue (HOLD_SECONDS au plus), puis lance `fn`.
 local function whenFree(fn: () -> ())
@@ -52,10 +63,32 @@ local function whenFree(fn: () -> ())
 end
 
 local function onMarcelChest()
-	whenFree(function()
-		Feedback.Play("Gift")
-		MarcelLine.Show("MarcelChest")
+	if marcelChestWaiting then
+		return
+	end
+	marcelChestWaiting = true
+	task.spawn(function()
+		local deadline = os.clock() + MARCEL_CHEST_MAX_WAIT
+		while os.clock() < deadline do
+			local ok, granted = pcall(NoveltyQueue.Ask, "MarcelChest")
+			if not ok or granted then
+				break
+			end
+			task.wait(MARCEL_CHEST_POLL)
+		end
+		if not NoveltyQueue.IsCurrent("MarcelChest") then
+			NoveltyQueue.Begin("MarcelChest") -- garde-fou atteint : montré quand même, la place est tenue
+		end
+		marcelChestWaiting = false
+		whenFree(function()
+			Feedback.Play("Gift")
+			MarcelLine.Show("MarcelChest")
+		end)
 	end)
+end
+
+function EarlyMomentController.IsMarcelChestWaiting(): boolean
+	return marcelChestWaiting
 end
 
 local function onShuttle(count: number)

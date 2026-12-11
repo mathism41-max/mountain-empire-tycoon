@@ -336,6 +336,7 @@ local OfflineService = require(script.Parent.OfflineService)
 local SoloService = require(script.Parent.SoloService)
 local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
+local GuideSeenService = require(script.Parent.GuideSeenService)
 local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
@@ -1916,7 +1917,9 @@ COMMANDS.HintsReset = function(target: unknown): Reply
 			table.insert(cleared, spec.id)
 		end
 	end
-	return { ok = true, cleared = cleared, note = "effet au prochain rejoin" }
+	-- DEC-157 point 5 : guides vus du champ `guides` (Services/GuideSeenService), oubliés aussi.
+	local guides = GuideSeenService.ResetForDebug(player)
+	return { ok = true, cleared = cleared, guides = guides, note = "effet au prochain rejoin" }
 end
 
 COMMANDS.HeritagePrepare = function(target: unknown): Reply

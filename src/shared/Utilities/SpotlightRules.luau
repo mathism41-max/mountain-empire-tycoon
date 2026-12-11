@@ -2,19 +2,25 @@
 -- SpotlightRules : le projecteur du nouveau début (DEC-108 ; scénario point-tuto-scenario-2026-12-09 §1) : notions, délais « juste à temps », passage en petite flèche, une seule fois par notion, choix de l'aide à montrer. Pur. Propriétaire : lead-luau-developer.
 --
 -- Règles du scénario validé (§1) :
--- - Une seule fois par notion : drapeau SAUVEGARDÉ (identifiant « Hint… » de Config/Cinematics.SeenIds, envoyé par la
---   Remote existante CinematicSeen ; aucun effet de jeu). Un joueur qui revient ne revoit jamais une aide vue.
+-- - Une seule fois par notion : drapeau SAUVEGARDÉ. Depuis le 2026-12-11 (DEC-157 point 5) : bit du champ `guides`
+--   (Utilities/GuideSeenRules, Remote GuideSeen) ; le « déjà vu » d'avant (identifiant « Hint… » de
+--   Config/Cinematics.SeenIds, Remote CinematicSeen) reste lu. Un joueur qui revient ne revoit jamais une aide vue.
 -- - Juste à temps : l'aide n'apparaît que si le joueur ne fait pas le geste seul en `delay` secondes (3 s pour les
 --   tout premiers gestes, 8 s ensuite). Le geste fait SEUL compte aussi comme vu (jamais interrompu ensuite).
--- - Jamais bloquant : passable (Rond maintenu, Retour arrière, bouton « Passer ») ; s'efface dès le geste fait ; au bout
---   de ArrowAfter secondes sans geste, il redevient une petite flèche discrète.
+-- - Jamais bloquant : passable d'UN appui (DEC-156 point 5, PLAN_AIDES §7.0, 2026-12-11 : Croix à la manette, Espace ou
+--   Entrée au clavier, bouton « Compris », toucher hors du trou) ; s'efface dès le geste fait ; au bout de ArrowAfter
+--   secondes sans geste, il redevient une petite flèche discrète ; au bout de ExpireAfter secondes, il s'efface tout
+--   seul (« Expired », compté comme vu : on n'y reste jamais coincé).
+-- - File des nouveautés (DEC-157 point 5, Controllers/NoveltyQueue) : une aide prête (délai écoulé) n'apparaît que si la
+--   file lui donne son tour (`allowed`) ; sinon elle attend, sans rien bloquer.
 -- - Une seule aide à l'écran à la fois (la première éligible dans l'ordre du catalogue).
 -- - Deux formes : "World" (bords assombris à 30 %, faisceau doré et anneau sur la cible, bulle au-dessus ; le joueur
 --   bouge) et "Ui" (écran grisé à 60 % avec un trou autour du bouton ; seul le trou répond).
 --
 -- API :
 --   SpotlightRules.Notions                                   -- catalogue ordonné (id, form, delay)
---   SpotlightRules.ArrowAfter, SpotlightRules.SkipHoldSeconds
+--   SpotlightRules.ArrowAfter, SpotlightRules.ExpireAfter
+--   SpotlightRules.Ready(state, spec, now, eligible): boolean -- délai écoulé : l'aide demande son tour à la file
 --   SpotlightRules.Spec(id): NotionSpec?
 --   SpotlightRules.IsNotion(id): boolean
 --   SpotlightRules.New(): State
@@ -32,16 +38,18 @@ export type NotionSpec = {
 export type Phase = "Idle" | "Waiting" | "Shown" | "Arrow" | "Done"
 export type State = { phase: Phase, since: number }
 -- Entrées d'une notion à l'instant `now` : `eligible` (la cible existe et le joueur peut agir), `done` (geste fait),
--- `skip` (le joueur passe l'aide montrée).
-export type Input = { eligible: boolean, done: boolean, skip: boolean }
+-- `skip` (le joueur passe l'aide montrée), `allowed` (la file des nouveautés lui donne son tour ; nil = oui).
+export type Input = { eligible: boolean, done: boolean, skip: boolean, allowed: boolean? }
 -- Événements : Shown (l'aide apparaît), Arrow (petite flèche), Hidden (cible partie, aide rangée sans être vue),
--- Succeeded (geste fait pendant l'aide), SelfDone (geste fait seul, aide jamais montrée), Skipped (passée).
-export type Event = "Shown" | "Arrow" | "Hidden" | "Succeeded" | "SelfDone" | "Skipped"
+-- Succeeded (geste fait pendant l'aide), SelfDone (geste fait seul, aide jamais montrée), Skipped (passée), Expired
+-- (restée ExpireAfter s sans geste : effacée toute seule).
+export type Event = "Shown" | "Arrow" | "Hidden" | "Succeeded" | "SelfDone" | "Skipped" | "Expired"
 
 local SpotlightRules = {}
 
 SpotlightRules.ArrowAfter = 10 -- s d'aide montrée sans geste : petite flèche discrète
-SpotlightRules.SkipHoldSeconds = 0.6 -- s : maintenir Rond pour passer (manette)
+SpotlightRules.ExpireAfter = 20 -- s d'aide à l'écran (forme pleine puis petite flèche) : effacée toute seule
+SpotlightRules.SkipHoldSeconds = 0 -- (ancien Rond maintenu, 2026-12-09) : un seul appui depuis le 2026-12-11
 SpotlightRules.FirstDelay = 3 -- s : tout premiers gestes
 SpotlightRules.LaterDelay = 8 -- s : gestes suivants
 -- Bug du créateur (2026-12-11, joueur de retour) : une aide MONTRÉE puis rangée sans geste (fenêtre ouverte par-dessus,
@@ -110,15 +118,24 @@ function SpotlightRules.Step(state: State, spec: NotionSpec, now: number, input:
 	if phase == "Idle" then
 		return at("Waiting", now), nil
 	elseif phase == "Waiting" then
-		if now - state.since >= spec.delay then
+		if now - state.since >= spec.delay and input.allowed ~= false then
 			return at("Shown", now), "Shown"
 		end
 	elseif phase == "Shown" then
 		if now - state.since >= SpotlightRules.ArrowAfter then
 			return at("Arrow", now), "Arrow"
 		end
+	elseif phase == "Arrow" then
+		if now - state.since >= SpotlightRules.ExpireAfter - SpotlightRules.ArrowAfter then
+			return at("Done", now), "Expired"
+		end
 	end
 	return state, nil
+end
+
+-- Délai écoulé, cible là : l'aide attend seulement son tour dans la file des nouveautés.
+function SpotlightRules.Ready(state: State, spec: NotionSpec, now: number, eligible: boolean): boolean
+	return eligible and state.phase == "Waiting" and now - state.since >= spec.delay
 end
 
 -- Aide à montrer : celle déjà montrée (Shown ou Arrow) en priorité (pas de saut d'une aide à l'autre), sinon la
@@ -147,6 +164,7 @@ end
 -- `shownFor` : secondes passées à l'écran (Shown puis Arrow) avant l'événement ; `persistSelf` : le geste fait SEUL ne
 -- se relit pas dans l'état répliqué (notions d'interface, guichet), il faut donc l'envoyer.
 -- - Succeeded, Skipped : toujours (une aide réussie ou passée ne revient jamais).
+-- - Expired : toujours, sans façon de finir (restée ExpireAfter s à l'écran : vue).
 -- - SelfDone : seulement si `persistSelf` (sinon le geste se relit à chaque session).
 -- - Hidden : si l'aide est restée au moins SeenAfter s à l'écran ; sans façon de finir (la mesure HintFinished /
 --   HintSkipped ne compte que les aides réussies ou passées).
@@ -157,6 +175,8 @@ function SpotlightRules.Persist(
 ): (boolean, ("Finished" | "Skipped")?)
 	if event == "Succeeded" or event == "Skipped" then
 		return true, SpotlightRules.Ending(event)
+	elseif event == "Expired" then
+		return true, nil
 	elseif event == "SelfDone" then
 		return persistSelf, SpotlightRules.Ending(event)
 	elseif event == "Hidden" then

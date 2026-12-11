@@ -212,12 +212,13 @@ return function(test: TestKit.TestFn)
 		Equal(R.PhoneTop(8, 956, 1216, {}, 8), 8)
 	end)
 
-	test("« Passer l'aide » dit ce qu'il passe", function()
-		local S = Strings.Spotlight
-		True(string.find(S.Skip, "aide", 1, true) ~= nil, S.Skip)
-		True(string.find(S.SkipKeyboard, "aide", 1, true) ~= nil, S.SkipKeyboard)
-		True(string.find(S.SkipKeyboard, "Retour arrière", 1, true) ~= nil, "touche du clavier écrite")
+	-- 2026-12-11 (PLAN_AIDES §7.0, validé par le créateur) : « Compris » d'un appui (Croix, Espace, toucher).
+	test("Projecteur : « Compris », touche du clavier écrite, texte du tactile", function()
+		local S = Strings.Spotlight :: any
+		True(string.find(S.Skip, "Compris", 1, true) ~= nil, S.Skip)
+		True(string.find(S.SkipKeyboard, "Espace", 1, true) ~= nil, "touche du clavier écrite")
+		True(typeof(S.SkipTouch) == "string" and S.SkipTouch ~= "", "texte du tactile")
 		True((utf8.len(S.SkipKeyboard) or 0) <= 32, "tient dans le bouton (330 px à 22 px)")
-		True(S.English.Skip ~= "" and S.English.SkipKeyboard ~= "", "anglais présent")
+		True(S.English.Skip ~= "" and S.English.SkipKeyboard ~= "" and S.English.SkipTouch ~= "", "anglais présent")
 	end)
 end

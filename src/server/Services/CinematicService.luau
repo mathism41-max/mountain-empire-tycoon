@@ -15,7 +15,7 @@
 --   l'accusé n'accélère que la fin d'une mission déjà ouverte par les règles du serveur.
 -- - HintsReplay (DEC-108, Paramètres > Aides > « Revoir les aides ») : AUCUN argument, 1 jeton / 30 s. Oublie les
 --   SEULS identifiants des aides du projecteur (SpotlightRules.Notions) : arrivée, réparation, histoire, Onboarding
---   gardés. Une aide oubliée garde une entrée à 0 (CinematicRules.Forget) : non publiée, jamais recomptée par
+--   gardés (DEC-157 : et TOUS les guides du champ `guides`, GuideSeenService.Forget). Une aide oubliée garde une entrée à 0 (CinematicRules.Forget) : non publiée, jamais recomptée par
 --   TelemetryService.HintEnded (mesure « une fois par joueur », même après une reconnexion ; QA m8).
 -- - QA M2 (2026-12-09) : les identifiants de Config/Cinematics.ServerSeenIds (« Heritage ») ne sont écrits que par
 --   MarkSeen ; l'accusé d'un client ne fait partir le signal et la mesure que si l'entrée existe déjà. MarkSeen d'un
@@ -43,6 +43,7 @@ local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Signal = require(Shared.Utilities.Signal)
 local SpotlightRules = require(Shared.Utilities.SpotlightRules)
 
+local GuideSeenService = require(script.Parent.GuideSeenService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local TelemetryService = require(script.Parent.TelemetryService)
 
@@ -115,6 +116,8 @@ local function onHintsReplay(player: Player)
 	if CinematicRules.Forget(set, HINT_IDS) > 0 then
 		PlayerDataService.MarkDirty(player)
 	end
+	-- DEC-157 point 5 : les guides vus (champ `guides`, Services/GuideSeenService) sont oubliés aussi.
+	GuideSeenService.Forget(player)
 	-- Republié (sans effet si rien n'a changé) : le client relit l'attribut à chaque tour et rejoue ses aides dès
 	-- qu'aucune aide n'y figure plus.
 	publish(player, set)

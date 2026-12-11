@@ -24,6 +24,10 @@
 --   d'Interact ni de vestige n'est active. Gros plan de 3 s (passable : 2e appui ou toucher la ligne), une ligne écrite
 --   à la main (Config/StartKit.Lines), son et vibration ; la clé tourne lentement puis rejoint la poche. Secrets :
 --   scintillement à moins de 20 studs, clochette lointaine en entrant dans ce rayon. Clé : reflet doré toutes les 3 s.
+--   DEC-158 (validé le 2026-12-11) : scintillements, clochette et reflet seulement SECRETS_AFTER s (3:00) après
+--   l'arrivée (tout de suite pour un joueur qui a déjà vu la cinématique « Heritage »), puis quand la file des
+--   nouveautés leur donne leur tour (Controllers/NoveltyQueue, entrée « StartKitSecrets » : après la minute de calme
+--   de la cinématique). L'invite « Inspecter » reste là dès le début (on peut toujours les trouver seul).
 --   Repli de la clé (§1) : réparation en attente sans clé -> elle attend au pied de la gare aval ; réparation finie sans
 --   clé -> comptée trouvée (personne n'arrive à la cinématique sans elle).
 -- - Oiseau guide (MET_Animal_Chough, sa vallée seule, en plus du faisceau ; les pas au sol ne sont pas touchés) : posé
@@ -71,6 +75,7 @@ local RefonteKit = require(UI:WaitForChild("RefonteKit"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
+local NoveltyQueue = require(script.Parent:WaitForChild("NoveltyQueue"))
 local SpotlightController = require(script.Parent:WaitForChild("SpotlightController"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -173,6 +178,10 @@ local tarpGlance: ((sign: Model) -> ())? = nil
 local glanceFade: Frame? = nil
 local lastPending = false
 local lastShine = 0
+local SECRETS_AFTER = 180 -- s après l'arrivée (DEC-158 : la clé et les secrets de Steve après 3:00)
+local arrivedAt: number? = nil
+local returning = false -- cinématique « Heritage » déjà vue à l'arrivée
+local secretsGranted = false -- tour donné par la file (une fois par session)
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -1689,10 +1698,41 @@ local function pickPrompt(seen: { [string]: true }): Find?
 	return best
 end
 
+-- DEC-158 : les signaux des trouvailles attendent 3:00 après l'arrivée, puis leur tour dans la file des nouveautés.
+local function secretsSignaled(seen: { [string]: true }): boolean
+	if secretsGranted then
+		return true
+	end
+	if arrivedAt == nil then
+		if not CinematicController.IsArrivalDone() then
+			return false
+		end
+		arrivedAt = os.clock()
+		returning = seen.Heritage ~= nil
+	end
+	if not returning and os.clock() - (arrivedAt :: number) < SECRETS_AFTER then
+		return false
+	end
+	local left = false
+	for id in finds do
+		if not isFound(id, seen) then
+			left = true
+			break
+		end
+	end
+	if not left then
+		return false
+	end
+	local ok, granted = pcall(NoveltyQueue.Ask, "StartKitSecrets")
+	secretsGranted = not ok or granted == true
+	return secretsGranted
+end
+
 -- Scintillements, clochette, reflet de la clé (à chaque tour de POLL).
 local function updateShimmer(seen: { [string]: true })
 	local body = rootPart()
-	local level = visualLevel()
+	local signaled = secretsSignaled(seen)
+	local level = if signaled then visualLevel() else "Off"
 	local now = os.clock()
 	local shine = now - lastShine >= SHINE_PERIOD
 	if shine then
@@ -1715,7 +1755,7 @@ local function updateShimmer(seen: { [string]: true })
 					then (if level == "Reduced" then 0.8 else 1.6)
 					else 0
 			end
-			if near and not done and not item.bellDone then
+			if near and not done and not item.bellDone and signaled then
 				item.bellDone = true
 				Feedback.PlayTone("RevealBell", 0.12, 1.45) -- clochette lointaine
 			elseif distance > BELL_RESET then

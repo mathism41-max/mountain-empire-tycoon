@@ -736,6 +736,14 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 	end)
 end
 
+-- Test PS5 du 2026-12-11 (guide de l'Arbre « pas déclenché ») : 1re compétence à prendre (aucune compétence, au
+-- moins un point, arbre ouvert). UI/Refonte.ToggleStation ouvre alors Ma station sur l'onglet Arbre, où le 2e temps
+-- de l'aide (HintSkill) trouve son nœud. Modification minimale du Lead, À RELIRE par ui-ux.
+function SkillTreeView.WantsFirstSkill(): boolean
+	local current = state()
+	return next(current.owned) == nil and current.points >= 1 and current.level >= TREE.OpenLevel
+end
+
 -- Texte de la condition d'achat d'un nœud.
 local function conditionText(id: string, node: any, current: State): string
 	local ok, refusal = canUnlock(id, current)

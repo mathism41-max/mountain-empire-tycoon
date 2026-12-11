@@ -127,6 +127,7 @@ export type ContextName =
 	| "Equip"
 	| "Repair"
 	| "Spotlight"
+	| "SpotlightUi"
 	| "Inspect"
 	| "KidPass"
 	| "KidPassView"
@@ -195,6 +196,7 @@ export type ActionName =
 	| "EquipSlot6"
 	| "RepairHold"
 	| "SpotlightSkip"
+	| "SpotlightSkipKeys"
 	| "Inspect"
 	| "KidPassInspect"
 	| "KidPassClose"
@@ -621,9 +623,10 @@ local InputActions: InputActionsConfig = deepFreeze({
 		},
 		{
 			-- U1 (DEC-108, projecteur) : aide à l'écran (UI/Spotlight, Controllers/SpotlightController). Actif SEULEMENT
-			-- pendant qu'une aide est montrée. Passer : MAINTENIR Rond (0,6 s) à la manette, Retour arrière au clavier
-			-- (Échap est réservé par Roblox), bouton « Passer » au tactile et à la souris. Sink, priorité 2 400 (sous la
-			-- cinématique 2 500) : Rond ne ferme pas une fenêtre ni ne lance la motoneige pendant l'aide.
+			-- pendant qu'une aide est montrée. Passer d'UN appui (DEC-156 point 5, PLAN_AIDES §7.0, 2026-12-11) : Croix à
+			-- la manette, Espace ou Entrée au clavier (Échap est réservé par Roblox), bouton « Compris » au tactile et à la
+			-- souris. Sink, priorité 2 400 (sous la cinématique 2 500) : Croix ne fait PAS sauter et Espace non plus
+			-- pendant l'aide (même principe que la cinématique et la vue du forfait).
 			name = "Spotlight",
 			priority = 2400,
 			sink = true,
@@ -634,8 +637,30 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "SpotlightSkip",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonB" }, -- Rond maintenu
-						{ device = "KeyboardMouse", key = "Backspace" },
+						{ device = "Gamepad", key = "ButtonA" }, -- Croix
+						{ device = "KeyboardMouse", key = "Space" },
+						{ device = "KeyboardMouse", key = "Return" },
+					},
+				},
+			},
+		},
+		{
+			-- 2026-12-11 (PLAN_AIDES §7.0) : aide d'INTERFACE sur un bouton (écran grisé, trou autour du bouton). À la
+			-- manette, la sélection est tenue sur le bouton éclairé : Croix l'active (un seul appui fait l'action et ferme
+			-- l'aide), donc Croix n'est PAS pris ici. Clavier : Espace ou Entrée passent ; souris : clic dans le trou =
+			-- l'action, clic sur le voile = passer. Sink, juste sous « Spotlight ».
+			name = "SpotlightUi",
+			priority = 2390,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "SpotlightSkipKeys",
+					type = "Bool",
+					bindings = {
+						{ device = "KeyboardMouse", key = "Space" },
+						{ device = "KeyboardMouse", key = "Return" },
 					},
 				},
 			},
