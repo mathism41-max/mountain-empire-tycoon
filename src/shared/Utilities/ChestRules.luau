@@ -520,7 +520,10 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw, cli
 	local charges = table.clone(state.charges or {})
 	owned[draw.item] = true
 	if draw.chargeAdded then
-		charges[draw.item] = math.min((charges[draw.item] or 0) + 1, EconomyShop.Surprises.PotionStackMax)
+		-- QA-B1 : des charges données par un bonus de coffre peuvent dépasser PotionStackMax (borne du format) ; une
+		-- 1re potion tirée ne les fait jamais baisser.
+		local held = charges[draw.item] or 0
+		charges[draw.item] = math.max(held, math.min(held + 1, EconomyShop.Surprises.PotionStackMax))
 	end
 	if draw.stars > 0 then
 		stars[draw.item] = draw.stars

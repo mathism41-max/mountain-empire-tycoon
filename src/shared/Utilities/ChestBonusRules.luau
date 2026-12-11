@@ -4,7 +4,9 @@
 -- Valeurs : Config/EconomyShop.ChestBonus. Types : Types/ChestBonus.
 --
 -- Règles (BONUS_COFFRES §4) :
--- 1. Un bonus par coffre, tiré APRÈS l'objet, dans la table du coffre (poids entiers sur 1 000 : tirage exact).
+-- 1. Un bonus par coffre, donné APRÈS l'objet, dans la table du coffre (poids entiers sur 1 000 : tirage exact), mais
+--    RÉSOLU avec le contexte d'AVANT l'objet (QA-B1, 2026-12-11) : l'objet tiré ne change jamais le bonus affiché.
+--    Charges d'une potion que l'objet du lot a déjà remplies : FitPotion (borne du format, sinon repli).
 -- 2. Même table pour un coffre gagné, acheté en € ou en Robux (le chemin n'entre jamais dans le calcul).
 -- 3. Plafond du jour UTC des bonus d'argent : DailyMoneyTenths (6 min). Un bonus d'argent qui le dépasserait devient son
 --    repli (40 éclats), AVANT l'ouverture (la liste affichée le montre) : la somme du jour ne dépasse jamais le plafond.
@@ -215,6 +217,29 @@ function ChestBonusRules.Advance(ctx: BonusContext, result: BonusResult, config:
 		state.couponLeft = c.CouponPlaySeconds
 	end
 	return out
+end
+
+-- QA-B1 : un bonus « Potion » est résolu avec le contexte d'AVANT l'objet (afficher = tirer), puis donné APRÈS l'objet
+-- du même coffre, qui a pu ajouter des charges de la même potion (ou les objets des coffres précédents du lot). Les
+-- charges du bonus peuvent donc dépasser PotionStackMax, jusqu'à la borne du format `formatMax`
+-- (CollectionSave.Limits.PotionChargesMax). Si même cette borne ne les tient pas (lot de 10 très improbable), le
+-- bonus entier devient son repli en éclats, raison "Full" : jamais une charge perdue en silence. `current` : charges actuelles
+-- (après l'objet). Renvoie `result` tel quel, ou une COPIE remplacée.
+function ChestBonusRules.FitPotion(
+	result: BonusResult,
+	current: number,
+	formatMax: number,
+	config: BonusConfig?
+): BonusResult
+	local spec = cfg(config).Bonuses[result.give]
+	if spec == nil or spec.effect ~= "Potion" then
+		return result
+	end
+	local held = if typeof(current) == "number" and current == current then math.max(0, current) else 0
+	if held + spec.amount <= formatMax then
+		return result
+	end
+	return { bonus = result.bonus, give = fallbackOf(spec), reason = "Full" }
 end
 
 -- ===== Bon de réduction =====

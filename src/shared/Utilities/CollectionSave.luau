@@ -26,6 +26,7 @@
 --        défauts sans correction.
 --   au : aurore boréale : os.time() du serveur où la charge du propriétaire revient (0 = prête), une charge au plus
 --   pc : charges des potions, une par potion dans l'ordre figé (Catalog.Order, catégorie Potion), 0..PotionStackMax
+--        (jusqu'à PotionChargesMax = 15 après un bonus de coffre, QA-B1 : ChestBonusRules.FitPotion)
 --   pa : fins des effets actifs (os.time()) : { tasse 1, tasse 2, thermos, affiche } (0 = rien)
 --   tp : pourboires : { début de la fenêtre de 60 min (os.time()), nombre dans la fenêtre } (SAUVEGARDÉ : un joueur qui
 --        sort et revient ne remet pas son plafond à zéro, COFFRES_V7 §8)

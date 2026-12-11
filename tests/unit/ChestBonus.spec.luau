@@ -369,4 +369,35 @@ return function(test: TestKit.TestFn)
 		Equal(PotionRules.ValidUse(1), false)
 		Equal(PotionRules.ValidUse(nil), false)
 	end)
+
+	test(
+		"QA-B1 : contexte pris AVANT l'objet ; l'objet ne change pas le bonus affiché (charges jusqu'au format)",
+		function()
+			local max = EconomyShop.Surprises.PotionStackMax
+			local formatMax = CollectionSave.Limits.PotionChargesMax
+			True(max < formatMax, "PotionStackMax sous la borne du format")
+			-- 8 chocolats sur 10 : la liste affiche « 2 chocolats » ; l'objet tiré est un chocolat (9/10).
+			local room = table.clone(context().potionRoom)
+			room.PotionLuckCocoa = max - 8
+			local before = context({ potionRoom = room })
+			Equal(ChestBonusRules.Resolve("Cocoa2", before), "Cocoa2", "affiché avant l'ouverture")
+			local drawn: ChestBonus.BonusResult = { bonus = "Cocoa2", give = "Cocoa2" }
+			Equal(
+				ChestBonusRules.FitPotion(drawn, 9, formatMax),
+				drawn,
+				"donné tel quel : 9 + 2 = 11 <= borne du format"
+			)
+			-- Lot extrême : 14 charges après les objets du lot -> repli en éclats (raison Full), jamais une charge perdue.
+			local over = ChestBonusRules.FitPotion(drawn, formatMax - 1, formatMax)
+			Equal(over.give, "Shards30")
+			Equal(over.reason, "Full")
+			Equal(over.bonus, "Cocoa2")
+			Equal(drawn.give, "Cocoa2", "entrée jamais modifiée")
+			-- Hors potion : inchangé.
+			local party: ChestBonus.BonusResult = { bonus = "Party", give = "Party" }
+			Equal(ChestBonusRules.FitPotion(party, 99, formatMax), party)
+			-- Aurore : contexte d'avant l'objet (aurore du catalogue pas encore possédée) -> aurore offerte donnée.
+			Equal(ChestBonusRules.Resolve("Aurora", context({ auroraOwnedReady = false })), "Aurora")
+		end
+	)
 end

@@ -43,7 +43,8 @@
 --   avant le prix et tout débit. Relecture QA m-8 : ChestOddsRequest coffres éteints -> ActionResult
 --   { action = "ChestOddsRequest", ok = false, error = "Unavailable" } (la fenêtre « Détails » n'attend pas en vain).
 -- - DEC-136 point 2 (bonus des coffres, docs/design/BONUS_COFFRES.md) : chaque coffre ouvert (gagné, acheté, coffre de
---   glace) donne AUSSI un bonus, tiré par ChestBonusService.Grant juste après l'écriture de l'objet, dans le même pas
+--   glace) donne AUSSI un bonus, tiré par ChestBonusService.Grant juste après l'écriture de l'objet, avec le contexte
+--   pris AVANT l'objet (ChestBonusService.Snapshot, QA-B1 : afficher = tirer), dans le même pas
 --   synchrone ; ChestResult.bonuses en porte un par coffre. Table : genre du coffre ; coffre de glace "Epic" -> "IceEpic",
 --   "Legendary" -> "IceKey". La fenêtre « Détails » reçoit la liste DU joueur (ChestOdds.bonus), renvoyée quand elle
 --   change (ChestBonusService.ViewKey dans le contrôle de chaque seconde).
@@ -76,6 +77,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Catalog = require(Shared.Config.Catalog)
 local Chest = require(Shared.Types.Chest)
+local ChestBonus = require(Shared.Types.ChestBonus)
 local ChestBuyRules = require(Shared.Utilities.ChestBuyRules)
 local ChestOddsRules = require(Shared.Utilities.ChestOddsRules)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
@@ -303,10 +305,23 @@ local function step(player: Player, name: string, fn: (...any) -> ...any, ...: a
 	end
 end
 
--- DEC-136 point 2 : bonus du lot, juste après l'écriture de l'objet (même pas, sans yield). Une erreur est journalisée
--- et comptée : l'objet reste écrit (jamais un objet repris), le bonus manquant se voit dans le journal.
-local function grantBonuses(player: Player, viewKind: string, count: number): { any }
-	local ok, result = pcall(ChestBonusService.Grant, player, viewKind, count)
+-- QA-B1 (2026-12-11) : contexte des bonus pris AVANT l'écriture de l'objet (même pas, sans yield) : l'objet tiré ne
+-- change jamais le bonus affiché (afficher = tirer). Une erreur rend nil : Grant prend alors le contexte après l'objet.
+local function bonusSnapshot(player: Player): ChestBonus.BonusContext?
+	local ok, result = pcall(ChestBonusService.Snapshot, player)
+	if not ok then
+		stats.anomalies += 1
+		warn(`[Chest] ANOMALIE contexte des bonus (joueur {player.UserId}) : {result}`)
+		return nil
+	end
+	return result
+end
+
+-- DEC-136 point 2 : bonus du lot, juste après l'écriture de l'objet (même pas, sans yield), résolus avec le contexte
+-- `before` pris avant l'objet. Une erreur est journalisée et comptée : l'objet reste écrit (jamais un objet repris),
+-- le bonus manquant se voit dans le journal.
+local function grantBonuses(player: Player, viewKind: string, count: number, before: ChestBonus.BonusContext?): { any }
+	local ok, result = pcall(ChestBonusService.Grant, player, viewKind, count, before)
 	if not ok then
 		stats.anomalies += 1
 		warn(`[Chest] ANOMALIE bonus du coffre ({viewKind}, joueur {player.UserId}) : {result}`)
@@ -359,8 +374,9 @@ local function commit(
 	ice: string?,
 	viewKind: string
 )
+	local bonusBefore = bonusSnapshot(player) -- QA-B1 : avant l'objet
 	write(data, batch)
-	local bonuses = grantBonuses(player, viewKind, batch.opened)
+	local bonuses = grantBonuses(player, viewKind, batch.opened, bonusBefore)
 	announce(player, kind, batch, before, ice, bonuses)
 end
 
@@ -455,6 +471,7 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 	local wallet = data -- profil non nil (lu par le contrôle du solde, m-C)
 	local collection = data.collection
 	local before = ChestOpenRules.PitySlice(data.chestPity, kind)
+	local bonusBefore = bonusSnapshot(player) -- QA-B1 : avant l'objet (et avant le débit, qui ne le change pas)
 	-- Tirage sur des copies, puis débit, puis écriture : un seul pas synchrone (aucun yield).
 	local batch, buyRefusal, lost = ChestBuyRules.Purchase(
 		{
@@ -520,7 +537,7 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 		`[Chest] {player.UserId} achète un coffre {kind} : {price} centimes, {if first then first.id else "?"} `
 			.. `({if first then first.rarity else "?"}{if first and first.pity then ", pitié" else ""})`
 	)
-	local bonuses = grantBonuses(player, kind, batch.opened)
+	local bonuses = grantBonuses(player, kind, batch.opened, bonusBefore)
 	announce(player, kind, batch, before, nil, bonuses)
 	return batch, nil, price
 end

@@ -137,4 +137,19 @@ return function(test: TestKit.TestFn)
 		assert(reopened, "fenêtre rouverte après 60 min")
 		Equal(reopened.count, 1)
 	end)
+
+	test(
+		"m3 (COFFRES_V7 §20.4) : nuit d'hôtel et hôte VIP × radio × affiche × soir (SpendRules.Apply)",
+		function()
+			Equal(SpendRules.Apply(10_000, 1), 10_000)
+			Equal(SpendRules.Apply(10_000, SpendRules.Factor(SpendRules.Permanent(true), 1)), 11_000, "radio +10 %")
+			Equal(SpendRules.Apply(10_000, 1.32), 13_200, "radio × affiche")
+			Equal(SpendRules.Apply(10_001, 1.1), 11_001, "arrondi en dessous")
+			Equal(SpendRules.Apply(10_000, 5), 20_000, "borné à MaxFactor")
+			Equal(SpendRules.Apply(10_000, 0.5), 10_000, "jamais sous 1")
+			Equal(SpendRules.Apply(10_000, 0 / 0), 10_000, "NaN -> 1")
+			Equal(SpendRules.Apply(0, 1.5), 0)
+			Equal(SpendRules.Apply(-5, 1.5), -5, "montant invalide rendu tel quel (refusé par l'appelant)")
+		end
+	)
 end
