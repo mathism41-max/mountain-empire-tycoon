@@ -9,7 +9,11 @@
 --   touche ; petite flèche seule après 10 s.
 -- - Interface : 4 voiles noirs à 60 % autour d'un trou d'au moins 56 px (Active : un appui ailleurs ne fait rien),
 --   contour doré, bulle du côté libre ; manette : la sélection est tenue sur le bouton éclairé (SpotlightController).
--- - « Passer » : bouton (souris, tactile) + aide de touche (Rond maintenu, Retour arrière).
+-- - « Compris » (2026-12-11, PLAN_AIDES §7.0, modification minimale du Lead À RELIRE par ui-ux) : bouton (souris,
+--   tactile) + aide de touche Croix ; au clavier « Compris (Espace) » ; au tactile « Touche pour continuer ». Forme
+--   interface : toucher ou cliquer le VOILE (hors du trou) passe aussi (SkipClicked) ; le trou fait l'action.
+-- - Jamais d'écran grisé coincé : la cible disparaît ou se cache -> voiles rangés à l'image même (layoutHole) ; le
+--   contrôleur range l'aide au tour suivant (et au plus tard après SpotlightRules.ExpireAfter).
 -- - « Réduire les mouvements » : ni pulsation ni respiration (contours et faisceau fixes). Jamais la couleur seule :
 --   la bulle a toujours un texte.
 -- - Relecture ui-ux : la bulle et « Passer » suivent la taille de l'écran (référence 720 px de haut, comme les écrans
@@ -78,6 +82,7 @@ local worldKey: RefonteKit.KeyBadge? = nil
 local arrow: BillboardGui? = nil
 local anchor: Attachment? = nil
 local uiTarget: GuiObject? = nil
+local uiShrunk = false -- forme interface réduite au contour (petite flèche) : plus aucun voile
 local follow: RBXScriptConnection? = nil
 local tweens: { Tween } = {}
 local device: RefonteKit.Device = "KeyboardMouse"
@@ -171,6 +176,13 @@ local function build(playerGui: Instance)
 			ZIndex = 10,
 		}, screen) :: Frame
 		dim:SetAttribute(Components.BlocksPointer, true)
+		-- Toucher ou cliquer hors du trou : « Compris » (PLAN_AIDES §7.0).
+		dim.InputBegan:Connect(function(input: InputObject)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+				Spotlight.SkipClicked:Fire()
+			end
+		end)
 		dims[index] = dim
 	end
 	outline = make("Frame", {
@@ -246,7 +258,7 @@ local function build(playerGui: Instance)
 		Text = Spotlight.TextOf("Skip"),
 		ZIndex = 32,
 	}, 22)
-	local badge = RefonteKit.KeyBadge(skipButton, Enum.KeyCode.ButtonB, nil, {
+	local badge = RefonteKit.KeyBadge(skipButton, Enum.KeyCode.ButtonA, nil, {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
 		Size = UDim2.fromOffset(32, 32),
@@ -411,11 +423,15 @@ local function setKey(badge: RefonteKit.KeyBadge?, keyCode: Enum.KeyCode?, lette
 	end
 end
 
--- « Passer » : rond de la manette (maintenu), texte plus long au clavier (Retour arrière), rien d'autre au tactile.
+-- « Compris » : Croix de la manette, « Compris (Espace) » au clavier, « Touche pour continuer » au tactile.
 local function refreshSkip()
-	setKey(skipKey, Enum.KeyCode.ButtonB, nil)
+	setKey(skipKey, Enum.KeyCode.ButtonA, nil)
 	local keyboard = device == "KeyboardMouse"
-	skipLabel.Text = Spotlight.TextOf(if keyboard then "SkipKeyboard" else "Skip")
+	local touchText = Spotlight.TextOf("SkipTouch")
+	skipLabel.Text = if keyboard
+		then Spotlight.TextOf("SkipKeyboard")
+		elseif device == "Touch" and touchText ~= "" then touchText
+		else Spotlight.TextOf("Skip")
 	skipLabel.Position = UDim2.fromOffset(if device == "Gamepad" then 46 else 12, 0)
 	skipLabel.Size = UDim2.new(1, if device == "Gamepad" then -54 else -20, 1, 0)
 	-- « Passer l'aide » (2e essai du 2026-12-10) : boîtes élargies pour le libellé complet à 22 px.
@@ -442,8 +458,25 @@ end
 local function layoutHole()
 	local target = uiTarget
 	local screen = gui
-	if target == nil or screen == nil or not target.Parent then
+	if target == nil or screen == nil then
 		return
+	end
+	-- Cible partie ou cachée (fenêtre fermée, interface qui se replace) : aucun voile ne reste sur l'écran.
+	if not target.Parent or not target.Visible or target.AbsoluteSize.X <= 0 or target.AbsoluteSize.Y <= 0 then
+		for _, dim in dims do
+			dim.Visible = false
+		end
+		outline.Visible = false
+		bubble.Visible = false
+		return
+	end
+	-- Cible revenue (après un clignotement) : voiles et bulle remis, sauf aide réduite au contour.
+	outline.Visible = true
+	if not uiShrunk then
+		for _, dim in dims do
+			dim.Visible = true
+		end
+		bubble.Visible = true
 	end
 	local size = screen.AbsoluteSize
 	local topLeft = target.AbsolutePosition
@@ -549,6 +582,7 @@ function Spotlight.ShowUi(id: string, target: GuiObject, keyCode: Enum.KeyCode?,
 	Spotlight.Hide()
 	current = id
 	uiTarget = target
+	uiShrunk = false
 	screen.Enabled = true
 	showDims(true)
 	skipButton.Visible = true
@@ -577,6 +611,7 @@ function Spotlight.Shrink()
 	Spotlight.SetSkipProgress(0)
 	if uiTarget then
 		-- Interface : le trou et le contour restent, sans voile (rien ne bloque plus).
+		uiShrunk = true
 		for _, dim in dims do
 			dim.Visible = false
 		end

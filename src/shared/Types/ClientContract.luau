@@ -65,6 +65,10 @@ local PlayerAttributes = table.freeze({
 	-- (CinematicRules.EncodeSeen ; "" si aucune). Posé au chargement AVANT DataState = "Loaded", puis à chaque ajout.
 	-- Lu par CinematicController (arrivée longue au premier lancement, courte ensuite). Sans enjeu (aucune valeur de jeu).
 	CinematicsSeen = "CinematicsSeen",
+	-- DEC-157 point 5 (Services/GuideSeenService, Utilities/GuideSeenRules) : guides déjà vus, entiers de bits séparés par
+	-- des virgules (« 5,0 ») ; "" si aucun. Posé au chargement avant DataState = "Loaded", puis après chaque guide vu.
+	-- Lecture seule (GuideSeenRules.FromAttribute).
+	GuidesSeen = "GuidesSeen",
 	-- Phase 3, tranche A (GDD v1.3 §10.3). Calculés par le SERVEUR seulement (le client ne les envoie jamais) ;
 	-- posés au chargement puis seulement si la valeur change.
 	StationBeauty = "StationBeauty", -- number : beauté de la station 0..100 (BeautyService)

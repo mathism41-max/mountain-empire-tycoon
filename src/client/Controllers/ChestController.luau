@@ -163,6 +163,30 @@ local function onState(state: unknown)
 	end
 end
 
+-- File des nouveautés (DEC-157 point 5) : contrôleurs retrouvés à l'usage (déjà chargés par Lifecycle).
+local ICE_SETTLE = 0.25 -- s : le ProgressEvent « MarcelChest » arrive juste après ChestResult
+local MARCEL_CHEST_HOLD = 310 -- s : attente maximale de la scène du coffre de Marcel
+local function sibling(name: string): any?
+	local module = script.Parent:FindFirstChild(name)
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and typeof(result) == "table" then result else nil
+end
+
+local function earlyMoments(): any?
+	local early = sibling("EarlyMomentController")
+	return if early and typeof(early.IsMarcelChestWaiting) == "function" then early else nil
+end
+
+local function noveltyFinish(id: string)
+	local queue = sibling("NoveltyQueue")
+	if queue then
+		queue.Finish(id)
+	end
+end
+
 local function onResult(payload: unknown)
 	if typeof(payload) ~= "table" or typeof((payload :: any).results) ~= "table" then
 		return
@@ -183,25 +207,49 @@ local function onResult(payload: unknown)
 			end
 		end
 	end
-	call("ChestOpening.Play", ChestOpening.Play, {
-		kind = if typeof(batch.kind) == "string" then batch.kind else nil,
-		results = cards,
-		pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
-		ice = if typeof(batch.ice) == "string" then batch.ice else nil,
-	}, {
-		onClosed = function()
-			for index, text in reveals do
-				call("Notices.Toast", Notices.Toast, text, {
-					key = `ChestBonus{index}`,
-					priority = Notices.Priority.Progress,
-					tone = "success",
-				})
+	local marcelChest = false
+	local function play()
+		call("ChestOpening.Play", ChestOpening.Play, {
+			kind = if typeof(batch.kind) == "string" then batch.kind else nil,
+			results = cards,
+			pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
+			ice = if typeof(batch.ice) == "string" then batch.ice else nil,
+		}, {
+			onClosed = function()
+				if marcelChest then
+					noveltyFinish("MarcelChest") -- place rendue, calme « Chest » (Config/NoveltyQueue)
+				end
+				for index, text in reveals do
+					call("Notices.Toast", Notices.Toast, text, {
+						key = `ChestBonus{index}`,
+						priority = Notices.Priority.Progress,
+						tone = "success",
+					})
+				end
+				-- ui-ux (2026-12-11) : potion, affiche ou aurore gagnée (bonus ou objet) -> « Utiliser maintenant / Garder »
+				-- (UI/PotionsWindow ; rien si ItemsV7 est éteint ou si rien ne peut être lancé maintenant).
+				call("PotionsWindow.OfferFromChest", PotionsWindow.OfferFromChest, batch.bonuses, cards)
+			end,
+		})
+	end
+	if typeof(batch.ice) ~= "string" then
+		play()
+		return
+	end
+	-- Coffre de glace : le ProgressEvent « MarcelChest » suit ChestResult dans le même pas du serveur. Coffre de
+	-- Marcel -> la scène attend son tour dans la file des nouveautés (EarlyMomentController, DEC-157 point 5) ; cadeau
+	-- du jour (ouvert par le joueur) -> joué tout de suite.
+	task.delay(ICE_SETTLE, function()
+		local early = earlyMoments()
+		local deadline = os.clock() + MARCEL_CHEST_HOLD
+		if early and early.IsMarcelChestWaiting() then
+			marcelChest = true
+			while early.IsMarcelChestWaiting() and os.clock() < deadline do
+				task.wait(0.25)
 			end
-			-- ui-ux (2026-12-11) : potion, affiche ou aurore gagnée (bonus ou objet) -> « Utiliser maintenant / Garder »
-			-- (UI/PotionsWindow ; rien si ItemsV7 est éteint ou si rien ne peut être lancé maintenant).
-			call("PotionsWindow.OfferFromChest", PotionsWindow.OfferFromChest, batch.bonuses, cards)
-		end,
-	})
+		end
+		play()
+	end)
 end
 
 local function onBeam(raw: unknown)

@@ -1,5 +1,5 @@
 --!strict
--- SpotlightController : quand montrer le projecteur du nouveau début (DEC-108) : notions du monde (plaque, guichet, embauche de Léa) lues dans l'état répliqué, notions d'interface demandées par les écrans (Request), délais juste à temps, petite flèche, « passer », drapeau « déjà vu » sauvegardé. Propriétaire : lead-luau-developer.
+-- SpotlightController : quand montrer le projecteur du nouveau début (DEC-108) : notions du monde (plaque, guichet, embauche de Léa) lues dans l'état répliqué, notions d'interface demandées par les écrans (Request), délais juste à temps, tour donné par la file des nouveautés, petite flèche, « Compris » d'un appui, drapeau « déjà vu » sauvegardé. Propriétaire : lead-luau-developer.
 --
 -- Règles pures : Utilities/SpotlightRules (tests/unit/Spotlight.spec). Affichage : UI/Spotlight (à relire par ui-ux).
 -- - Notions du monde, évaluées à 5 Hz, seulement joueur LIBRE (HeritageBoltController.IsFree) et arrivée finie :
@@ -7,24 +7,38 @@
 --   HintServe : un client attend au guichet (FrontAt > 0) sans employé -> cible = Station/Counter_Tickets ; fait = un
 --               encaissement du joueur accepté (ActionResult « CounterServe »).
 --   HintHire  : plaque « Embaucher Léa » (HireTickets) visible et ouverte -> cible = la plaque ; fait = Léa embauchée.
--- - Notions d'interface (HintUpgrade, HintSkill, HintCapacity) : un écran appelle SpotlightController.Request(id, bouton)
---   quand le bouton est à l'écran (Cancel s'il disparaît) ; fait = le bouton est activé. Manette : la sélection est
---   tenue sur ce bouton tant que le voile est là. Branchement par ui-ux (UpgradePanel, Ma station) : À FAIRE.
--- - « Déjà vu » : identifiant de la notion envoyé par la Remote EXISTANTE CinematicSeen (2e argument : "Finished" ou
---   "Skipped", mesure seulement), une file espacée de SEND_SPACING s (seau de la Remote : 2 jetons, 0,1 / s, partagé
---   avec l'accusé de l'arrivée : jamais deux envois rapprochés, rien avant la fin de l'arrivée). Le geste fait SEUL n'est
---   envoyé que pour les notions dont le geste ne se relit pas dans l'état (HintServe, notions d'interface) ; les
---   autres se relisent (plaques achetées, équipe) à chaque session. Une aide MONTRÉE puis rangée sans geste (fenêtre,
---   menu, cadeau du jour par-dessus) compte comme vue après SpotlightRules.SeenAfter s à l'écran (bug du créateur du
---   2026-12-11 : chez un joueur de retour, les aides revenaient après la carte « Pendant ton absence » à chaque
---   session) ; règle pure SpotlightRules.Persist.
--- - Passer : Rond MAINTENU SpotlightRules.SkipHoldSeconds (contexte d'entrée « Spotlight », Sink, actif seulement
---   pendant l'aide), Retour arrière, ou le bouton « Passer ». Une aide passée ne revient jamais.
+-- - Notions d'interface (HintUpgrade, HintSkillOpen, HintSkill, HintCapacity) : un écran appelle
+--   SpotlightController.Request(id, bouton) quand le bouton est à l'écran (Cancel s'il disparaît ; UI/SpotlightBridge) ;
+--   fait = le bouton est activé. Manette : la sélection est tenue sur ce bouton tant que le voile est là.
+-- - File des nouveautés (DEC-157 point 5, DEC-158 ; Controllers/NoveltyQueue) : une aide dont le délai est écoulé
+--   demande son tour (NoveltyQueue.Ask) ; elle n'apparaît qu'à son tour (jamais pendant la réparation, la cinématique,
+--   un calme, ni à moins d'une minute d'une autre nouveauté rythmée ; joueur absent : rien). Elle rend sa place dès
+--   qu'elle quitte l'écran (Finish). Une aide qui attend ne bloque rien : le bouton reste utilisable.
+-- - « Déjà vu » (DEC-157 point 5) : identifiant envoyé par la Remote GuideSeen (champ `guides`, Services/
+--   GuideSeenService ; 2e argument "Finished" | "Skipped" : mesure), une file espacée de GUIDE_SPACING s (seau : 4 jetons,
+--   0,25 / s). Lu dans l'union des attributs GuidesSeen et CinematicsSeen (« déjà vu » d'avant le 2026-12-11). Le
+--   geste fait SEUL n'est envoyé que pour les notions dont le geste ne se relit pas dans l'état (HintServe, notions
+--   d'interface). Une aide MONTRÉE puis rangée sans geste compte comme vue après SpotlightRules.SeenAfter s à l'écran
+--   (bug du créateur du 2026-12-11) ; effacée toute seule (Expired) : vue aussi. Les trouvailles du kit du début
+--   (MarkSeen) gardent la Remote CinematicSeen et sa file à part (SEND_SPACING s, rien pendant une cinématique).
+-- - Passer (PLAN_AIDES §7.0, validé le 2026-12-11) : UN appui. Forme monde : Croix, Espace ou Entrée (contexte
+--   « Spotlight », Sink : Croix ne fait pas sauter), bouton « Compris » (souris, tactile). Forme interface sur un bouton :
+--   à la manette, Croix active le bouton sélectionné (un seul appui fait l'action ET ferme l'aide ; contexte
+--   « SpotlightUi » sans Croix), Espace ou Entrée passent, clic ou toucher sur le voile passe. Une aide passée ne revient
+--   jamais. Réduite à la petite flèche (ArrowAfter) : plus rien n'est pris (Croix refait sauter) ; effacée à ExpireAfter.
+-- - Jamais d'écran grisé coincé : cible partie -> voiles rangés à l'image (UI/Spotlight) et aide rangée au tour suivant ;
+--   cible qui change d'objet (interface reconstruite, téléphone tourné) -> l'aide la suit ; garde-fou : tout est rangé
+--   WATCHDOG s après l'apparition, même si la boucle s'est arrêtée.
+-- - Arbre des Améliorations (test PS5 du 2026-12-11, guide « pas déclenché ») : Ma station s'ouvrait sur l'onglet
+--   Station, jamais sur l'Arbre : la 1re étape (« Ouvre Ma station ») était faite ou rangée, la 2e (1re compétence) ne
+--   trouvait jamais son bouton à l'écran. Correctif : UI/Refonte.ToggleStation ouvre l'Arbre tant que la 1re compétence
+--   est à prendre (UI/SkillTreeView.WantsFirstSkill). De plus une aide en petite flèche ne retient plus les autres
+--   au-delà de ExpireAfter (avant : pour toujours).
 -- - Pendant une cinématique, une fenêtre (aide du monde) ou la réparation jouée : rien.
 -- - Paramètres > Aides (réglages format 4, section `assist`) : « Aides à l'écran » Non (assist.screenHints = false) =
 --   aucune aide montrée (l'aide en cours se ferme ; rien n'est marqué vu). « Revoir les aides » (branché sur
---   UI/SettingsScreen.SetReplayHints) : Remote HintsReplay (sans argument), le serveur oublie le « déjà vu » des aides ;
---   les aides reprennent ici quand l'attribut CinematicsSeen n'en contient plus aucune.
+--   UI/SettingsScreen.SetReplayHints) : Remote HintsReplay (sans argument), le serveur oublie le « déjà vu » des aides et
+--   des guides ; les aides reprennent ici quand aucun des deux attributs n'en contient plus.
 -- - HintCapacity attend en plus la file pleine du téléski (attribut Player LiftQueueFull, VisitorRules.QueueFull).
 --
 -- API :
@@ -32,8 +46,10 @@
 --   SpotlightController.Cancel(id)                                 -- écran : le bouton n'est plus là
 --   SpotlightController.Done(id)                                   -- écran : geste fait autrement (rare)
 --   SpotlightController.IsShowing(): boolean
+--   SpotlightController.HasSeen(id): boolean                       -- guide déjà vu (attributs GuidesSeen / CinematicsSeen)
+--   SpotlightController.MarkGuideSeen(id, ending?)                 -- autre guide vu (GuideSeenRules.Ids), même file
 --   SpotlightController.MarkSeen(id)                               -- autre « déjà vu » (StartKitController : trouvailles),
---                                                                  -- même file espacée (seau de CinematicSeen partagé)
+--                                                                  -- file de CinematicSeen (seau partagé)
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -46,6 +62,7 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local GuideSeenRules = require(Utilities:WaitForChild("GuideSeenRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local SpotlightRules = require(Utilities:WaitForChild("SpotlightRules"))
@@ -53,26 +70,31 @@ local World = require(Config:WaitForChild("World"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Feedback = require(UI:WaitForChild("Feedback"))
+local RefonteKit = require(UI:WaitForChild("RefonteKit"))
 local Spotlight = require(UI:WaitForChild("Spotlight"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local NoveltyQueue = require(script.Parent:WaitForChild("NoveltyQueue"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
 local CATTR = ClientContract.CounterAttributes
 local POLL = 0.2
-local QUIET_AFTER_CINEMATIC = 10 -- s sans envoi d'aide après une cinématique (QA m3)
-local SEND_SPACING = 12 -- s entre deux « déjà vu » (seau de CinematicSeen : 1 jeton / 10 s)
+local QUIET_AFTER_CINEMATIC = 10 -- s sans envoi CinematicSeen après une cinématique (QA m3)
+local SEND_SPACING = 12 -- s entre deux CinematicSeen (seau : 2 jetons, 1 / 10 s)
+local GUIDE_SPACING = 4.5 -- s entre deux GuideSeen (seau : 4 jetons, 1 / 4 s)
+local WATCHDOG = SpotlightRules.ExpireAfter + 5 -- s : tout est rangé, même si la boucle s'est arrêtée
 local HIRE_PAD = "HireTickets"
 -- Notions dont le geste fait SEUL est envoyé (il ne se relit pas dans l'état répliqué).
 local PERSIST_SELF: { [string]: boolean } =
 	{ HintServe = true, HintUpgrade = true, HintSkill = true, HintSkillOpen = true, HintCapacity = true }
 
 type Target = { position: Vector3?, gui: GuiObject?, keyCode: Enum.KeyCode?, letter: string? }
+type SendEntry = { id: string, ending: string? }
 
 local player = Players.LocalPlayer
 
@@ -82,15 +104,17 @@ local states: { [string]: SpotlightRules.State } = {}
 local requests: { [string]: GuiObject } = {}
 local requestDone: { [string]: boolean } = {}
 local servedByHand = false
-local skipHeld = false
-local skipSince: number? = nil
-local skipFromButton = false
-local queue: { { id: string, ending: string? } } = {}
+local skipPressed = false
+local guideQueue: { SendEntry } = {} -- GuideSeen
+local cineQueue: { SendEntry } = {} -- CinematicSeen (trouvailles)
 local queued: { [string]: boolean } = {}
+local lastGuideSent = -math.huge
 local lastSent = -math.huge
 local cinematicAt = -math.huge -- dernière fois qu'une cinématique jouait (QA m3)
 local shown: string? = nil
 local shownPhase: SpotlightRules.Phase? = nil
+local shownGui: GuiObject? = nil -- cible de la forme interface à l'écran (suivie si l'objet change)
+local showToken = 0
 local shownAt: { [string]: number } = {} -- os.clock() de l'apparition de chaque aide (durée à l'écran : Persist)
 local screenHints = true -- réglage assist.screenHints (lecture défensive : section absente = Oui)
 local replayPending = false -- « Revoir les aides » envoyé : on attend que le serveur ait oublié les aides
@@ -104,8 +128,13 @@ end
 
 -- ===== Lecture de l'état répliqué =====
 
+-- « Déjà vu » : guides du champ `guides` (GuidesSeen) ET ancien « déjà vu » des cinématiques (CinematicsSeen).
 local function seenSet(): { [string]: true }
-	return CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+	for id in GuideSeenRules.FromAttribute(player:GetAttribute(ATTR.GuidesSeen)) do
+		seen[id] = true
+	end
+	return seen
 end
 
 local function stationFolder(): Instance?
@@ -232,51 +261,84 @@ local function evaluate(): ({ [string]: boolean }, { [string]: boolean }, { [str
 	return eligible, done, targets
 end
 
--- ===== « Déjà vu » (file espacée) =====
+-- ===== « Déjà vu » (deux files espacées) =====
 
 local function enqueue(id: string, ending: string?)
 	if queued[id] then
 		return
 	end
 	queued[id] = true
-	table.insert(queue, { id = id, ending = ending })
+	if GuideSeenRules.IsGuide(id) then
+		table.insert(guideQueue, { id = id, ending = ending })
+	else
+		table.insert(cineQueue, { id = id, ending = ending })
+	end
+end
+
+local function send(name: string, entry: SendEntry)
+	if entry.ending then
+		Net.FireServer(name, entry.id, entry.ending)
+	else
+		Net.FireServer(name, entry.id)
+	end
 end
 
 local function flush()
 	local now = os.clock()
-	-- QA m3 : aucune aide envoyée pendant une cinématique ni QUIET_AFTER_CINEMATIC s après : le seau partagé de
-	-- CinematicSeen (2 jetons) reste plein pour l'accusé « Heritage » (fin de l'accueil sans attendre 90 s).
+	if not CinematicController.IsArrivalDone() then
+		return
+	end
+	-- Guides : leur propre seau (GuideSeen), rien à attendre de la cinématique.
+	if #guideQueue > 0 and now - lastGuideSent >= GUIDE_SPACING then
+		local entry = table.remove(guideQueue, 1)
+		if entry then
+			lastGuideSent = now
+			send(Network.Names.GuideSeen, entry)
+		end
+	end
+	-- QA m3 : aucun CinematicSeen pendant une cinématique ni QUIET_AFTER_CINEMATIC s après : le seau partagé (2 jetons)
+	-- reste plein pour l'accusé « Heritage » (fin de l'accueil sans attendre 90 s).
 	if CinematicController.IsPlaying() then
 		cinematicAt = now
 		return
 	end
-	if #queue == 0 or not CinematicController.IsArrivalDone() or now - cinematicAt < QUIET_AFTER_CINEMATIC then
+	if #cineQueue == 0 or now - cinematicAt < QUIET_AFTER_CINEMATIC or now - lastSent < SEND_SPACING then
 		return
 	end
-	if now - lastSent < SEND_SPACING then
-		return
-	end
-	local entry = table.remove(queue, 1)
-	if entry == nil then
-		return
-	end
-	lastSent = now
-	if entry.ending then
-		Net.FireServer(Network.Names.CinematicSeen, entry.id, entry.ending)
-	else
-		Net.FireServer(Network.Names.CinematicSeen, entry.id)
+	local entry = table.remove(cineQueue, 1)
+	if entry then
+		lastSent = now
+		send(Network.Names.CinematicSeen, entry)
 	end
 end
 
 -- ===== Affichage =====
 
-local function setSkipContext(on: boolean)
-	InputController.SetContext("Spotlight", on)
-	if not on then
-		skipHeld = false
-		skipSince = nil
-		InputController.ResetStates({ "SpotlightSkip" })
+-- "World" : Croix / Espace / Entrée passent (Sink) ; "Ui" : Espace / Entrée seulement (Croix active le bouton
+-- sélectionné) ; nil : rien n'est pris.
+local function setSkipContext(mode: ("World" | "Ui")?)
+	InputController.SetContext("Spotlight", mode == "World")
+	InputController.SetContext("SpotlightUi", mode == "Ui")
+	if mode == nil then
+		skipPressed = false
+		InputController.ResetStates({ "SpotlightSkip", "SpotlightSkipKeys" })
 		Spotlight.SetSkipProgress(0)
+	end
+end
+
+local function hide()
+	if shown == nil then
+		return
+	end
+	local forced = shownGui
+	shown = nil
+	shownPhase = nil
+	shownGui = nil
+	Spotlight.Hide()
+	setSkipContext(nil)
+	-- Sélection posée par l'aide sur un bouton du HUD : rendue (sinon Croix ouvrirait ce bouton au lieu de sauter).
+	if forced and GuiService.SelectedObject == forced and RefonteKit.OpenCount() == 0 then
+		GuiService.SelectedObject = nil
 	end
 end
 
@@ -285,30 +347,31 @@ local function show(id: string, target: Target)
 	if spec == nil then
 		return
 	end
-	if spec.form == "Ui" and target.gui then
-		Spotlight.ShowUi(id, target.gui, target.keyCode, target.letter)
+	local gui = target.gui
+	if spec.form == "Ui" and gui then
+		Spotlight.ShowUi(id, gui, target.keyCode, target.letter)
 		if InputController.GetDevice() == "Gamepad" then
-			GuiService.SelectedObject = target.gui
+			GuiService.SelectedObject = gui
 		end
+		shownGui = gui
+		setSkipContext(if gui:IsA("GuiButton") then "Ui" else "World")
 	elseif target.position then
 		Spotlight.ShowWorld(id, target.position, target.keyCode, target.letter)
+		shownGui = nil
+		setSkipContext("World")
 	else
 		return
 	end
 	shown = id
 	shownPhase = "Shown"
-	setSkipContext(true)
-	Feedback.Play("GuideHint")
-end
-
-local function hide()
-	if shown == nil then
-		return
-	end
-	shown = nil
-	shownPhase = nil
-	Spotlight.Hide()
-	setSkipContext(false)
+	showToken += 1
+	local token = showToken
+	-- Garde-fou : quoi qu'il arrive à la boucle, rien ne reste à l'écran au-delà de WATCHDOG s.
+	task.delay(WATCHDOG, function()
+		if showToken == token and shown == id then
+			hide()
+		end
+	end)
 end
 
 local function onEvent(id: string, event: SpotlightRules.Event?, target: Target?)
@@ -321,19 +384,26 @@ local function onEvent(id: string, event: SpotlightRules.Event?, target: Target?
 		end
 		if shown == id then
 			shownAt[id] = os.clock() -- vraiment à l'écran (cible trouvée)
+			Feedback.Play("GuideHint")
+		else
+			-- Cible introuvable à l'instant : la place est rendue, l'aide repart de zéro.
+			NoveltyQueue.Finish(id)
+			states[id] = SpotlightRules.New()
 		end
 		return
 	elseif event == "Arrow" then
 		if shown == id then
 			shownPhase = "Arrow"
 			Spotlight.Shrink()
+			setSkipContext(nil) -- petite flèche : plus rien n'est pris, Croix refait sauter
 		end
 		return
 	end
-	-- Hidden, Succeeded, SelfDone, Skipped : l'aide quitte l'écran.
+	-- Hidden, Succeeded, SelfDone, Skipped, Expired : l'aide quitte l'écran (ou n'y viendra pas).
 	if shown == id then
 		hide()
 	end
+	NoveltyQueue.Finish(id)
 	local since = shownAt[id]
 	shownAt[id] = nil
 	local persist, ending =
@@ -348,13 +418,16 @@ end
 
 -- Remet toutes les aides à zéro pour la session (après « Revoir les aides »).
 local function resetLocal()
+	if shown then
+		NoveltyQueue.Finish(shown :: string)
+	end
 	hide()
 	for _, spec in SpotlightRules.Notions do
 		states[spec.id] = SpotlightRules.New()
 		queued[spec.id] = nil
 	end
 	table.clear(shownAt)
-	table.clear(queue)
+	table.clear(guideQueue)
 	table.clear(requestDone)
 	servedByHand = false
 end
@@ -378,9 +451,17 @@ local function tick()
 			replayPending = false
 		end
 	end
+	-- Écran de l'aide resté affiché sans aide suivie (erreur passée) : rangé.
+	if shown == nil and Spotlight.Current() ~= nil then
+		Spotlight.Hide()
+		setSkipContext(nil)
+	end
 	if not screenHints then
 		-- « Aides à l'écran » Non : rien n'est montré ni marqué vu ; les envois déjà en file partent quand même. Les
 		-- aides en cours repartent de zéro (sinon une aide « montrée » resterait invisible au retour du réglage).
+		if shown then
+			NoveltyQueue.Finish(shown :: string)
+		end
 		hide()
 		for _, spec in SpotlightRules.Notions do
 			local phase = states[spec.id].phase
@@ -393,17 +474,8 @@ local function tick()
 	end
 	local eligible, done, targets = evaluate()
 	local now = os.clock()
-	local skip = false
-	if shown ~= nil then
-		if skipFromButton then
-			skip = true
-		elseif skipHeld and skipSince then
-			local held = now - (skipSince :: number)
-			Spotlight.SetSkipProgress(held / SpotlightRules.SkipHoldSeconds)
-			skip = held >= SpotlightRules.SkipHoldSeconds
-		end
-	end
-	skipFromButton = false
+	local skip = shown ~= nil and shownPhase == "Shown" and skipPressed
+	skipPressed = false
 	for _, spec in SpotlightRules.Notions do
 		local id = spec.id
 		local state = states[id]
@@ -413,27 +485,45 @@ local function tick()
 				if shown == id then
 					hide()
 				end
+				NoveltyQueue.Finish(id)
 			end
 			continue
 		end
+		local isEligible = eligible[id] == true and not SpotlightRules.Blocks(states, id)
+		local allowed = true
+		if SpotlightRules.Ready(state, spec, now, isEligible) then
+			allowed = NoveltyQueue.Ask(id)
+		end
 		local input = {
-			eligible = eligible[id] == true and not SpotlightRules.Blocks(states, id),
+			eligible = isEligible,
 			done = done[id] == true,
 			skip = skip and shown == id,
+			allowed = allowed,
 		}
 		local nextState, event = SpotlightRules.Step(state, spec, now, input)
 		states[id] = nextState
 		onEvent(id, event, targets[id])
-		-- Cible du monde qui bouge (plaque recréée) : l'aide suit.
 		if shown == id and shownPhase ~= nil then
 			local target = targets[id]
+			-- Cible du monde qui bouge (plaque recréée) : l'aide suit.
 			if target and target.position then
 				Spotlight.MoveWorld(target.position)
 			end
+			-- Cible d'interface remplacée par un autre objet (écran reconstruit, téléphone tourné) : l'aide la suit.
+			local gui = if target then target.gui else nil
+			if gui and gui ~= shownGui then
+				local phase = shownPhase
+				show(id, target :: Target)
+				if phase == "Arrow" then
+					shownPhase = "Arrow"
+					Spotlight.Shrink()
+					setSkipContext(nil)
+				end
+			end
 			-- Manette : la sélection reste sur le bouton éclairé (seul le trou répond).
-			if target and target.gui and InputController.GetDevice() == "Gamepad" and shownPhase == "Shown" then
-				if GuiService.SelectedObject ~= target.gui then
-					GuiService.SelectedObject = target.gui
+			if gui and InputController.GetDevice() == "Gamepad" and shownPhase == "Shown" then
+				if GuiService.SelectedObject ~= gui then
+					GuiService.SelectedObject = gui
 				end
 			end
 		end
@@ -474,6 +564,10 @@ function SpotlightController.IsShowing(): boolean
 	return shown ~= nil
 end
 
+function SpotlightController.HasSeen(id: string): boolean
+	return seenSet()[id] ~= nil or queued[id] == true
+end
+
 -- Paramètres > Aides > « Revoir les aides » : vrai si la demande est partie (profil chargé, pas de demande en cours).
 function SpotlightController.ReplayHints(): boolean
 	if player:GetAttribute(ATTR.DataState) ~= "Loaded" or replayPending or os.clock() - replayAt < REPLAY_SPACING then
@@ -485,20 +579,33 @@ function SpotlightController.ReplayHints(): boolean
 		return false
 	end
 	-- Les accusés encore en file ne doivent pas réécrire une aide que le serveur va oublier.
-	table.clear(queue)
+	table.clear(guideQueue)
+	for _, entry in cineQueue do
+		queued[entry.id] = nil
+	end
+	table.clear(cineQueue)
 	replayPending = true
 	replayAt = os.clock()
 	return true
 end
 
--- Trouvailles du kit du début (StartKitController) : passent par la même file que les aides, jamais deux envois
--- rapprochés. Un identifiant inconnu du serveur est ignoré par lui (CinematicRules.IsSeenId). Rappelable : l'appelant
--- relance tant que l'attribut CinematicsSeen ne contient pas l'identifiant.
+-- Autre guide vu (identifiant de GuideSeenRules.Ids : 1re ouverture d'un onglet, carte, aide à venir) : même file que
+-- les aides, un envoi toutes les GUIDE_SPACING s. Un identifiant inconnu est ignoré.
+function SpotlightController.MarkGuideSeen(id: string, ending: ("Finished" | "Skipped")?)
+	if not GuideSeenRules.IsGuide(id) then
+		return
+	end
+	enqueue(id, ending)
+end
+
+-- Trouvailles du kit du début (StartKitController) : file de CinematicSeen, jamais deux envois rapprochés. Un
+-- identifiant inconnu du serveur est ignoré par lui (CinematicRules.IsSeenId). Rappelable : l'appelant relance tant
+-- que l'attribut CinematicsSeen ne contient pas l'identifiant.
 function SpotlightController.MarkSeen(id: string)
 	if typeof(id) ~= "string" or id == "" then
 		return
 	end
-	for _, entry in queue do
+	for _, entry in cineQueue do
 		if entry.id == id then
 			return -- déjà en file
 		end
@@ -534,25 +641,17 @@ function SpotlightController.Start()
 		Spotlight.SetDevice(device)
 	end)
 	Spotlight.SkipClicked:Connect(function()
-		skipFromButton = true
+		skipPressed = true
 	end)
-	local action = InputController.GetAction("SpotlightSkip")
-	if action then
-		action.Pressed:Connect(function()
-			if InputController.GetDevice() == "Gamepad" then
-				skipHeld = true
-				skipSince = os.clock()
-			else
-				skipFromButton = true -- Retour arrière : passer d'un appui
-			end
-		end)
-		action.Released:Connect(function()
-			skipHeld = false
-			skipSince = nil
-			Spotlight.SetSkipProgress(0)
-		end)
-	else
-		warn("[Spotlight] Action SpotlightSkip absente (Config/InputActions)")
+	for _, name in { "SpotlightSkip", "SpotlightSkipKeys" } :: { any } do
+		local action = InputController.GetAction(name)
+		if action then
+			action.Pressed:Connect(function()
+				skipPressed = true -- un seul appui (PLAN_AIDES §7.0)
+			end)
+		else
+			warn(`[Spotlight] Action {name} absente (Config/InputActions)`)
+		end
 	end
 	local ok, err = pcall(Net.OnClientEvent, Network.Names.ActionResult, function(result: unknown)
 		if typeof(result) == "table" and (result :: any).action == "CounterServe" and (result :: any).ok == true then

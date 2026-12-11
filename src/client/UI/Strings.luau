@@ -5213,8 +5213,11 @@ Strings.Spotlight = deepFreeze({
 	HintCapacity = "File pleine : ajoute de la capacité",
 	-- 2e essai du créateur (2026-12-10) : « Passer » seul ne disait pas ce qu'il passe. Le bouton n'est montré que
 	-- pendant l'aide (faisceau et bulle, ou écran grisé), jamais pendant le jeu normal.
-	Skip = "Passer l'aide",
-	SkipKeyboard = "Passer l'aide (Retour arrière)",
+	-- 2026-12-11 (PLAN_AIDES §7.0, validé par le créateur ; modification minimale du Lead, À RELIRE par ui-ux) : on
+	-- passe d'un appui sur Croix (icône dessinée à côté), Espace / Entrée, ou en touchant l'écran.
+	Skip = "Compris",
+	SkipKeyboard = "Compris (Espace)",
+	SkipTouch = "Touche pour continuer",
 	English = { -- traduction future (non affichée)
 		HintPad = "Step on the plate",
 		HintServe = "Serve the customers",
@@ -5223,8 +5226,9 @@ Strings.Spotlight = deepFreeze({
 		HintSkill = "Pick your first skill",
 		HintSkillOpen = "Open My Resort",
 		HintCapacity = "Queue full: add capacity",
-		Skip = "Skip tip",
-		SkipKeyboard = "Skip tip (Backspace)",
+		Skip = "Got it",
+		SkipKeyboard = "Got it (Space)",
+		SkipTouch = "Tap to continue",
 	},
 })
 

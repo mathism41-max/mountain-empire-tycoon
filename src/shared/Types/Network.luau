@@ -133,6 +133,7 @@ export type RemoteName =
 	| "RobuxShopBuy"
 	| "RobuxShopEvent"
 	| "CommunityAck"
+	| "GuideSeen"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -904,6 +905,18 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 0.1 }),
 		description = "Client -> serveur : proposition de notification / invitation au groupe montrée ou acceptée",
 	},
+	-- DEC-157 point 5 : Client -> serveur : (id: string[, ending]) d'un guide vu (passé, réussi, rangé). Identifiant de la
+	-- liste FERMÉE Utilities/GuideSeenRules.Ids, 2e argument facultatif "Finished" | "Skipped" | "Off" (mesure
+	-- seulement), nombre EXACT d'arguments (GuideSeenRules.ValidSeenArgs). Services/GuideSeenService pose un bit dans
+	-- `guides` (clé `gd`) ; déjà vu : rien n'est écrit. AUCUN effet de jeu (ni argent, ni XP, ni objet) : un client qui
+	-- ment choisit seulement les guides qu'il ne verra plus. 4 en rafale, puis 1 toutes les 4 s (le client espace ses
+	-- envois de 4,5 s). Pas de réponse : l'attribut Player GuidesSeen est republié.
+	GuideSeen = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 0.25 }),
+		description = "Client -> serveur : guide vu (indicateur « déjà vu » des guides, sans effet de jeu)",
+	},
 	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
 	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
@@ -1217,6 +1230,7 @@ local NAMES = table.freeze({
 	RobuxShopBuy = "RobuxShopBuy" :: RemoteName,
 	RobuxShopEvent = "RobuxShopEvent" :: RemoteName,
 	CommunityAck = "CommunityAck" :: RemoteName,
+	GuideSeen = "GuideSeen" :: RemoteName,
 })
 
 for name in NAMES do

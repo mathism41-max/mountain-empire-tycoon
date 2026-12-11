@@ -131,6 +131,7 @@ local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local SignatureUi = require(script.Parent:WaitForChild("SignatureUi"))
+local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
 local SnowmobileUi = require(script.Parent:WaitForChild("SnowmobileUi"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
@@ -211,6 +212,15 @@ local welcomeEndedNow = false
 local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
 local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
+-- File des nouveautés (DEC-157 point 5, DEC-158 ; Controllers/NoveltyQueue, modification minimale du Lead À RELIRE
+-- par ui-ux) : le carrousel, le cadeau du jour, les répliques de Marcel et la révélation du bouton « Construire »
+-- attendent leur tour (une seule à l'écran, une par minute au plus, rien pendant la réparation, la cinématique ni un
+-- calme). File introuvable : tout passe comme avant.
+local noveltyModule: any = nil
+local noveltyLooked = false
+local carouselHeld = false
+local dailyHeld = false
+local pendingReveals: { string } = {}
 local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
@@ -671,7 +681,9 @@ local function onProgress(event: any)
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
 		-- La tuile « Construire » apparaît (phase FreeBuild) avec son nom et la pastille « ! » jusqu'à la 1re ouverture.
 		RefonteHud.SetDot("Build", -1)
-		RefonteHud.Introduce("Build")
+		if not table.find(pendingReveals, "Build") then
+			table.insert(pendingReveals, "Build") -- animation à son tour (tickReveals) ; le bouton est déjà là
+		end
 	end
 end
 
@@ -715,7 +727,40 @@ local function modalPending(): boolean
 		and (OfflineCard.IsPending() or onboardingDue())
 end
 
+-- Contrôleur de la file (déjà chargé par Lifecycle ; il ne requiert aucune interface).
+local function novelty(): any?
+	if not noveltyLooked then
+		noveltyLooked = true
+		local client = script.Parent.Parent
+		local controllers = if client then client:FindFirstChild("Controllers") else nil
+		local module = if controllers then controllers:FindFirstChild("NoveltyQueue") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and typeof(result) == "table" then
+				noveltyModule = result
+			else
+				warn(`[Refonte] NoveltyQueue : {result}`)
+			end
+		end
+	end
+	return noveltyModule
+end
+
+-- `method` de la file ("Ask", "Peek", "Begin", "Finish") ; file absente ou en erreur : vrai (rien n'est retenu).
+local function noveltyCall(method: string, id: string): boolean
+	local queue = novelty()
+	if queue == nil or typeof(queue[method]) ~= "function" then
+		return true
+	end
+	local ok, result = pcall(queue[method], id)
+	return not ok or result ~= false
+end
+
 local function tryAutoDaily()
+	if dailyHeld and not DailyGift.IsOpen() then
+		dailyHeld = false
+		noveltyCall("Finish", "DailyGift")
+	end
 	if dailyShown then
 		return
 	end
@@ -743,8 +788,9 @@ local function tryAutoDaily()
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
 	})
-	if open then
+	if open and noveltyCall("Ask", "DailyGift") then
 		dailyShown = true
+		dailyHeld = true
 		DailyGift.Open()
 	end
 end
@@ -766,15 +812,26 @@ end
 -- Carrousel de prise en main (UI/Onboarding) : une fois (jamais vu), ou à la demande (Paramètres, journal), dès que
 -- le joueur est libre ; passe avant la carte de retour et le cadeau du jour.
 local function tryOnboarding()
-	Onboarding.TryShow(
-		player:GetAttribute(ATTR.DataState) == "Loaded"
-			and arrivalDone()
-			and not playing
-			and not blockedCache
-			and not Notices.CardBusy()
-			and not messagesShown()
-			and (WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)) or Onboarding.IsReplayRequested())
-	)
+	local replay = Onboarding.IsReplayRequested()
+	local free = player:GetAttribute(ATTR.DataState) == "Loaded"
+		and arrivalDone()
+		and not playing
+		and not blockedCache
+		and not Notices.CardBusy()
+		and not messagesShown()
+		and (WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)) or replay)
+	-- Revoir demandé par le joueur : ce n'est pas une nouveauté, la file n'est pas consultée.
+	local granted = true
+	if free and not replay and not Onboarding.IsOpen() and Onboarding.IsPending() then
+		granted = noveltyCall("Ask", "Carousel")
+		carouselHeld = carouselHeld or granted
+	end
+	Onboarding.TryShow(free and granted)
+	-- Fermé, ou plus permis avant de s'ouvrir : la place est rendue.
+	if carouselHeld and not Onboarding.IsOpen() and (not free or not Onboarding.IsPending()) then
+		carouselHeld = false
+		noveltyCall("Finish", "Carousel")
+	end
 end
 
 -- Un bouton acheté pendant la session : l'ouverture automatique laisse finir son effet.
@@ -824,9 +881,10 @@ local function tickMarcel()
 		end
 	end
 	local crew = if awakening then RefonteView.Crew().Tickets else nil
+	-- File des nouveautés : une réplique ne fait jamais la queue (Peek) ; refusée, elle est seulement retardée.
 	local line = MarcelRules.Next({
 		now = now,
-		blocked = blockedCache or playing,
+		blocked = blockedCache or playing or not noveltyCall("Peek", "Marcel:Line"),
 		awakening = awakening,
 		openingDone = arrivalDone(),
 		padsBought = padsBought,
@@ -838,7 +896,17 @@ local function tickMarcel()
 		staffed = staffed,
 	}, memory)
 	if line then
+		noveltyCall("Begin", `Marcel:{line}`)
 		MarcelLine.Show(line)
+	end
+end
+
+-- Boutons révélés (animation « Nouveau ») : attendent leur tour ; le bouton lui-même est déjà utilisable.
+local function tickReveals()
+	local key = pendingReveals[1]
+	if key and noveltyCall("Ask", `Reveal:{key}`) then
+		table.remove(pendingReveals, 1)
+		RefonteHud.Introduce(key)
 	end
 end
 
@@ -1429,6 +1497,7 @@ function Refonte.Init(dependencies: Deps)
 				tryOfflineCard() -- avant le cadeau du jour (qui attend OfflineCard.IsPending)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
+				tickReveals()
 				tickSprintTip()
 				tickGroomGoal() -- lot U0-B : « Pistes damées n / N » pendant la mission 7.2
 			end)
@@ -1523,9 +1592,11 @@ function Refonte.ToggleStation()
 		SpotPads.Close()
 		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
 		-- Juste après l'ouverture du village : ouverture sur l'onglet « Village » (« Montrer »).
+		-- Test PS5 du 2026-12-11 : 1re compétence à prendre -> ouverture sur l'Arbre (le guide y trouve son nœud).
 		local first = if SummitUi.TakeStationDot()
 			then "Summit"
 			elseif VillageUi.TakeStationDot() then "Village"
+			elseif SkillTreeView.WantsFirstSkill() then "Tree"
 			else nil
 		StationMenu.Open(first)
 	end

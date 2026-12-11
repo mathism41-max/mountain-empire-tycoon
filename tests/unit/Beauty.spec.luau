@@ -606,6 +606,9 @@ return function(test: TestKit.TestFn)
 				-- DEC-148 (A1, A7) : réponse aux fenêtres Roblox (notifications, groupe), liste fermée de 4 mots, débit bas ;
 				-- le serveur vérifie la proposition due et l'appartenance au groupe (CommunityRules.ValidAck, Retention.spec).
 				CommunityAck = true,
+				-- DEC-157 point 5 : guide vu (identifiant de la liste fermée GuideSeenRules.Ids, façon de finir facultative) ;
+				-- un bit de sauvegarde, aucun effet de jeu (NoveltyQueue.spec).
+				GuideSeen = true,
 				-- 2026-12-10 (CHANCES_PAR_OBJET) : chances par objet d'un coffre, genre de la liste fermée seulement ; lecture
 				-- seule, aucun prix ni chance du client (ChestOddsRules.ValidRequest, ChestOdds.spec).
 				ChestOddsRequest = true,

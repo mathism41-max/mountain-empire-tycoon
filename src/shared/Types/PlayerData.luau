@@ -16,6 +16,7 @@ local Community = require(script.Parent.Community)
 local CommunityRules = require(script.Parent.Parent.Utilities.CommunityRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
+local GuideSeenRules = require(script.Parent.Parent.Utilities.GuideSeenRules)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -207,6 +208,10 @@ export type PlayerData = {
 	-- ajouté SANS changer de schéma (comme `onboarding.funnel`) : un serveur plus ancien l'ignore (conséquences sans
 	-- risque : Types/Community). Propriétaires : flags, notifSent -> CommunityService ; week* -> LeaderboardService.
 	reach: Community.ReachData,
+	-- DEC-157 point 5 (Utilities/GuideSeenRules) : guides déjà vus, un bit par guide (ordre figé GuideSeenRules.Ids). Clé disque
+	-- `gd`, écrite seulement si un guide est vu. Champ FACULTATIF ajouté SANS changer de schéma (comme `reach`) : un
+	-- serveur plus ancien l'ignore (un guide revient une fois, sans autre effet). Propriétaire : GuideSeenService.
+	guides: GuideSeenRules.Words,
 }
 
 -- Forme sur disque : identique sauf la station, codée par StationCodec.
@@ -266,6 +271,7 @@ export type EncodedPlayerData = {
 	lastLogoutAt: number,
 	processedPurchases: { [string]: number },
 	rc: { [string]: number }?, -- DEC-148 (CommunityRules.Encode) : absent = valeurs par défaut
+	gd: { number }?, -- DEC-157 (GuideSeenRules.Encode) : absent = aucun guide vu
 }
 
 -- Verrou de session posé par le serveur qui détient le profil.
@@ -1070,6 +1076,7 @@ function PlayerData.Default(now: number): PlayerData
 		lastLogoutAt = 0,
 		processedPurchases = {},
 		reach = CommunityRules.Defaults(),
+		guides = GuideSeenRules.New(),
 	}
 end
 
@@ -1319,6 +1326,15 @@ local function reconcile(
 			corrected = "0",
 		})
 	end
+	-- DEC-157 : `gd` (absent -> rien vu sans correction ; illisible -> rien vu, compté).
+	local guides, guidesFixed = GuideSeenRules.Decode(raw.gd)
+	if guidesFixed > 0 then
+		table.insert(corrections, {
+			field = "guides",
+			original = `{guidesFixed} valeur(s) invalide(s)`,
+			corrected = "écartées",
+		})
+	end
 	-- v23 / v24 : bilan de la conversion du catalogue v7 (champ transitoire de toCatalogV7, jamais sauvegardé).
 	local catalogV7 = raw._catalogV7
 	if typeof(catalogV7) == "table" then
@@ -1527,6 +1543,7 @@ local function reconcile(
 		lastLogoutAt = sanitizeInteger(raw.lastLogoutAt, 0, INT_MAX, 0, "lastLogoutAt", corrections),
 		processedPurchases = purchases,
 		reach = reach,
+		guides = guides,
 	}
 	return data, dropped, corrections
 end
@@ -1691,6 +1708,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number, { stri
 		lastLogoutAt = data.lastLogoutAt,
 		processedPurchases = table.clone(data.processedPurchases),
 		rc = CommunityRules.Encode(data.reach),
+		gd = GuideSeenRules.Encode(data.guides),
 	},
 		dropped,
 		nonFinite
