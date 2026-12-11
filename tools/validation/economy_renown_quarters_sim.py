@@ -2,6 +2,9 @@
 Option A retenue par le créateur (2026-12-09 13:34 UTC) : INTEGRE. Depuis, QUARTER_PCT vit dans economy_curve_b_sim
 (qui écrit la Config EconomyRenown : renommée divisée et quarterVisitorsPct) ; ce script le relit et compare AVANT
 (courbe B sans quartier) à la Config.
+DEC-143 puis DEC-144 (réponse A) : les quartiers sortent par les niveaux de l'arche (48 à 60) et la Config est
+ARCHE-R (renommée du palier 6 divisée par 1,12, des paliers 7 à 10 par 1,25 ; quarterVisitorsPct = Q de partage).
+INTEGRE (quartier au palier) reste simulé comme référence historique ; R10 et K2 contrôlent ARCHE-R.
 
 Propriétaire : game-economy-designer. Référence : docs/design/MODELES_STATION.md §9 bis.
 Usage : py -3 -I -X utf8 tools/validation/economy_renown_quarters_sim.py [-v]
@@ -82,7 +85,7 @@ SHAPES = {
     "EN-PLUS-B": dict(QUARTER_PCT),                 # +25 %
     "EN-PLUS-C": {6: 2, 7: 3, 8: 4, 9: 5, 10: 6},   # +20 %
 }
-RECOMMANDEE = "INTEGRE"
+RECOMMANDEE = "ARCHE-R"  # DEC-144 (2026-12-11) : quartiers par l'arche, renommée recalée (avant : INTEGRE)
 EARLY_MAX = 0.10            # R2 : au plus 10 % plus tôt (borne basse du garde-fou 10 à 15 %)
 FID_HIGH, CUM_HIGH = CB.FID_TOL_TIER3, 1.15
 HOUSE_PAYBACK_FACTOR = 1.0  # MAISONS : prix d'une maison = ce facteur × rentabilité d'un niveau sans fin du palier
@@ -260,6 +263,7 @@ def with_quarters(model, shape):
     """Copie du modèle calé avec d'autres quartiers : même renommée totale (mult), renommée seule et facteur des
     quartiers recalculés (Model.split_quarters). shape = {} : courbe B sans quartier (AVANT)."""
     m2 = copy.copy(model)
+    m2.arch = False  # quartier p sorti au palier p (modèle d'avant DEC-144)
     m2.quarter_pct = dict(shape)
     m2.split_quarters()
     return m2
@@ -316,9 +320,10 @@ def main():
 
     print("Quartiers de renommée (paliers 6 à 10) : option A (DEC-098), comparée à la courbe B sans quartier\n")
     cat = CB.build_catalogue()
-    model_i = CB.Model(cat)  # = economy_curve_b_sim = Config EconomyRenown (quartiers pris dans la renommée)
-    cal = CB.calibrate_lambda(model_i)
-    model = with_quarters(model_i, {})  # AVANT : même calage, sans quartier
+    model_r = CB.Model(cat)  # = economy_curve_b_sim = Config EconomyRenown (DEC-144 : ARCHE-R)
+    cal = CB.calibrate_lambda(model_r)
+    model = with_quarters(model_r, {})  # AVANT : même calage, sans quartier
+    model_i = with_quarters(model_r, QUARTER_PCT)  # INTEGRE (DEC-098, avant DEC-144) : quartier p au palier p
     cv = cat["curve"]
     print(f"Courbe B recalée comme la Config : écart log {cal[-1][0]} en {len(cal)} itérations\n")
 
@@ -335,7 +340,11 @@ def main():
     sums["INTEGRE"] = summary("INTEGRE (gratuit, visiteurs pris dans le saut de renommée) — RETENUE (option A)",
                               variants["INTEGRE"], variants["AVANT"], cv)
     print_variant(sums["INTEGRE"], QUARTER_PCT)
-    print("  INTEGRE : valeurs de la Config EconomyRenown (écrites par economy_curve_b_sim --write)")
+    variants["ARCHE-R"] = run_variant(model_r)  # quartiers par l'arche (Player de B), renommée recalée
+    sums["ARCHE-R"] = summary("ARCHE-R (quartiers par l'arche, niveaux 48 à 60 ; renommée recalée) — RETENUE (DEC-144)",
+                              variants["ARCHE-R"], variants["AVANT"], cv)
+    print_variant(sums["ARCHE-R"], QUARTER_PCT)
+    print("  INTEGRE (avant DEC-144) : quartiers au palier, renommée divisée par leur cumul")
     print("    palier  quartier                       visiteurs  cumul   renommée sans quartier -> Config   saut renommée"
           " · saut total   part du quartier dans la recette au début du palier")
     for p in QUARTER_TIERS:
@@ -416,14 +425,22 @@ def main():
           s["first_clip"] is None and s["hours_to_cap"] >= 12,
           f"écrêtage {fmt_t(s['first_clip']) if s['first_clip'] else 'jamais'} ; {s['hours_to_cap']:.1f} h")
     check("R7. aucun achat ajouté, aucun champ de sauvegarde (le quartier se déduit du palier)",
-          RECOMMANDEE in ("INTEGRE",) or RECOMMANDEE.startswith("EN-PLUS"),
+          RECOMMANDEE in ("INTEGRE", "ARCHE-R") or RECOMMANDEE.startswith("EN-PLUS"),
           "le palier est recalculé au chargement (EconomyRenown.Tiers, relecture QA m4)")
-    jr = [model_i.renown[p] / model_i.renown[p - 1] for p in QUARTER_TIERS]
-    jt = [model_i.renown[p] * model_i.quarter[p] / (model_i.renown[p - 1] * model_i.quarter[p - 1])
+    # R8 sur la Config (ARCHE-R) : renommée × partage = renommée totale de B (sauts ×1,4 à ×2) ; renommée seule
+    # >= ×1,4, sauf au palier 7 où DEC-144 accepte ×1,34 (CB.SPLIT_JUMP_MIN, >= ×1,3).
+    jr = [model_r.renown[p] / model_r.renown[p - 1] for p in QUARTER_TIERS]
+    jt = [model_r.renown[p] * model_r.quarter[p] / (model_r.renown[p - 1] * model_r.quarter[p - 1])
           for p in QUARTER_TIERS]
-    check("R8. sauts des paliers 6 à 10 : renommée × quartier entre ×1,4 et ×2 ; renommée seule >= ×1,4",
-          all(1.4 <= j <= 2.0 for j in jt) and all(j >= 1.4 for j in jr),
+    check("R8. sauts des paliers 6 à 10 : renommée × partage entre ×1,4 et ×2 ; renommée seule >= ×1,4 (>= ×1,3 au "
+          "palier 7, DEC-144)",
+          all(1.4 <= j <= 2.0 for j in jt) and all(j >= CB.SPLIT_JUMP_MIN.get(p, 1.4) for p, j in zip(QUARTER_TIERS, jr)),
           "renommée seule " + ", ".join(f"p{p} ×{j:.3f}" for p, j in zip(QUARTER_TIERS, jr)))
+    adv = max(abs(variants["ARCHE-R"][prof].tier_at[p] - variants["AVANT"][prof].tier_at[p])
+              / variants["AVANT"][prof].tier_at[p] for prof in ("prudent", "central", "rapide", "boosts")
+              for p in range(7, 11))
+    check("R10. ARCHE-R (DEC-144) : paliers 7 à 10 à ±3 % d'AVANT (4 profils) : les visiteurs des quartiers restent "
+          "dans les sauts de renommée", adv <= 0.03, f"écart max {adv * 100:.1f} %")
     worst_dev = 0.0
     for prof in ("prudent", "central", "rapide", "boosts"):
         a, b = variants["AVANT"][prof].samples, variants["INTEGRE"][prof].samples
@@ -434,9 +451,10 @@ def main():
     src = open(CONFIG, encoding="utf-8").read()
     tiers = {int(a): (float(b), int(c)) for a, b, c in re.findall(
         r"id = (\d+),\s*name = \"[^\"]*\",\s*opener = [^,]+,\s*affluence = ([\d.]+),\s*quarterVisitorsPct = (\d+),", src)}
-    k2 = len(tiers) == 11 and all(abs(tiers[p][0] - round(model_i.renown[p], 6)) < 5e-7
-                                  and tiers[p][1] == cum_pct(QUARTER_PCT, p) for p in range(11))
-    check("K2. INTEGRE = Config EconomyRenown (affluence = renommée divisée, quarterVisitorsPct = cumul des quartiers)",
+    k2 = len(tiers) == 11 and all(abs(tiers[p][0] - round(model_r.renown[p], 6)) < 5e-7
+                                  and tiers[p][1] == model_r.split_pct(p) for p in range(11))
+    check("K2. ARCHE-R = Config EconomyRenown (affluence = renommée divisée, quarterVisitorsPct = Q de partage "
+          "RENOWN_SPLIT_PCT, DEC-144)",
           k2, ", ".join(f"p{p} ×{tiers[p][0]:.2f} +{tiers[p][1]} %" for p in QUARTER_TIERS if p in tiers)
           if tiers else "champs absents de la Config : lancer economy_curve_b_sim.py --write")
     base_c = variants["AVANT"]["central"].tier_at

@@ -111,12 +111,12 @@ local EconomyNewStart = {
 		{ archLevel = 57, visitorsPct = 6 },
 		{ archLevel = 60, visitorsPct = 7 },
 	},
-	-- GARDE-FOU (Lead) : ne pas brancher les % de Quarters tant que Config/EconomyRenown divise la renommée par les
-	-- quartiers « par palier » (Tiers[7].quarterVisitorsPct = 7 aujourd'hui). Branchés tels quels, ces % accélèrent
-	-- l'argent (contenu fini 1 h 29 plus tôt, 4 contrôles de la courbe B en échec : NOUVEAU_DEBUT_ECONOMIE §11.2).
-	-- Le recalage proposé (renommée du palier 6 divisée par 1,12, des paliers 7 à 10 par 1,25) attend l'accord du
-	-- créateur (terme 1 de COURBE_B_TERMES.md) ; l'économie repassera alors cette valeur à false.
-	QuartersNeedRenownResplit = true,
+	-- GARDE-FOU LEVÉ (DEC-144, réponse A : ARCHE-R). Config/EconomyRenown est recalée : renommée du palier 6 divisée
+	-- par 1,12, des paliers 7 à 10 par 1,25 (Tiers[p].quarterVisitorsPct = Q de PARTAGE, plus le facteur des visiteurs).
+	-- Le Lead peut brancher les % : facteur des visiteurs = 1 + (somme des visitorsPct des quartiers dont archLevel <=
+	-- niveau de l'arche) / 100, sur toute recette client et dans R_ref. Avec l'ancienne renommée, ces % accéléraient
+	-- l'argent (4 contrôles de la courbe B en échec, NOUVEAU_DEBUT_ECONOMIE §11.2) : contrôle N3.
+	QuartersNeedRenownResplit = false,
 }
 
 local function deepFreeze<T>(value: T): T

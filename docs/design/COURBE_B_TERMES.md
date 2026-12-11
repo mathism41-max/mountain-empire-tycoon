@@ -1,8 +1,22 @@
 # Courbe B : les termes à rediscuter avant de l'allumer
 
-Dernière mise à jour : 2026-12-11 (v1.0)
+Dernière mise à jour : 2026-12-11 (v1.1 : réponses du créateur, DEC-144)
 Auteur : game-economy-designer. Pour la conversation avec le créateur (DEC-143 : « courbe B allumée à la sortie, réglages à rediscuter avant »).
-Statut : **liste de discussion**. Rien n'a changé dans la courbe B (`Config/EconomyRenown.luau`, `Enabled = false`) : elle ne bougera qu'après la réponse du créateur.
+Statut : **tranché DEC-144** (les 8 termes). Le recalage ARCHE-R est écrit dans `Config/EconomyRenown.luau` (`Enabled = false` inchangé : la courbe B ne s'allume qu'avec le branchement du Lead).
+
+## Réponses du créateur (DEC-144) et suite donnée
+
+| # | Réponse | Fait par l'économie | Reste à faire |
+|---|---|---|---|
+| 1 | **A : ARCHE-R** ; la règle « renommée seule ≥ ×1,4 » est levée au palier 7 (×1,34) | `economy_curve_b_sim.py --write` : renommée du palier 6 divisée par 1,12, des paliers 7 à 10 par 1,25 ; `EconomyRenown.Quarters` reçoit `archLevel` ; `EconomyNewStart.QuartersNeedRenownResplit = false` ; tous les simulateurs relancés | Lead : facteur des visiteurs par l'arche (voir NOUVEAU_DEBUT_ECONOMIE §11.5) |
+| 2 | Montants en **K, puis M, puis Md, puis Bn** | — | ui-ux et Lead : format court (§2 ci-dessous) |
+| 3 | Paliers longs gardés ; **cadeau visible** aux paliers 7 à 10 plus tard | — | narration et art, plus tard |
+| 4 | **« Tout acheter »** sur chaque ligne : oui | — | Lead et ui-ux (règle au §4) |
+| 5 | Saut du carnet gardé | — | à vérifier en Play |
+| 6 | ~29 h gardées ; **1re saison ~2 semaines après la sortie** | — | plan des saisons |
+| 7 | Plafonds des boosts gardés (≤ ×5 à la fois) | — | — |
+| 8 | Conversion des sauvegardes des testeurs **sur le place de test d'abord** ; le place publié seulement avec l'accord écrit du créateur | — | Lead, le jour où `Enabled` passe à true |
+
 
 Les montants sont ceux **affichés en jeu** : ils tiennent compte des prix ×100 (DEC-126). Les heures sont celles du joueur moyen, sauf mention contraire. Sources : `economy_curve_b_sim.py` et `economy_newstart_quarters_sim.py` (exécutés le 2026-12-11, tous les contrôles passent).
 
@@ -64,6 +78,8 @@ Recommandation :
 - en français : Md, puis Bn, avec le rappel au survol ;
 - en anglais : B, puis T ;
 - garder la valeur complète dans le détail d'un achat (ARGENT_QUI_ACCELERE §6).
+
+**Décidé (DEC-144)** : K, puis M, puis Md, puis Bn (puis Bd). Référence : `money_short_k` de `economy_curve_b_sim.py`, contrôle 11b (« 12,4 K € », « 1,25 Md € », « 4,20 Bn € » ; anglais « €12.4K », « €1.25B », « €4.20T »). Règles et « Tout acheter » : NOUVEAU_DEBUT_ECONOMIE §11.5.
 
 ## 3. La durée des paliers
 
@@ -132,7 +148,8 @@ Recommandation :
 - le place publié seulement avec un « oui » écrit du créateur, déjà exigé par DEC-093 point 4 ;
 - une remise à zéro avec un cadeau reste possible, mais elle est frustrante pour les testeurs.
 
-## Ce qui ne bouge pas tant que le créateur n'a pas parlé
+## Ce qui a bougé après DEC-144
 
-- `Config/EconomyRenown.luau` : `Enabled = false`, valeurs inchangées.
-- `EconomyNewStart.Quarters` : niveaux 48 à 60, de +3 à +7 %, écrits ; garde-fou `QuartersNeedRenownResplit = true`, pour que le Lead ne branche pas les % avant le recalage.
+- `Config/EconomyRenown.luau` : renommée des paliers 6 à 10 recalée (ARCHE-R), `Tiers[p].quarterVisitorsPct` = Q de partage (12 au palier 6, 25 aux paliers 7 à 10), `Quarters` avec `archLevel` ; **`Enabled = false` inchangé**.
+- `EconomyNewStart.QuartersNeedRenownResplit = false` : le Lead peut brancher les % des quartiers.
+- Contrôles : `economy_curve_b_sim.py` (contrôle 13 réécrit pour ARCHE-R), `economy_renown_quarters_sim.py` (R10), `economy_newstart_quarters_sim.py` (N1 à N6), tous les autres `economy*` relancés le 2026-12-11.
