@@ -84,13 +84,43 @@ export type SkisConfig = {
 	DriveSlack: number, -- studs/s : glisse ramenée à la vitesse réelle + cette marge (mur) ; seuil du diagnostic
 }
 
+-- SEC-01 (audit anti-triche du 2026-12-11, docs/reports/security-remotes-fable-2026-12-11.md) : règles pures
+-- Utilities/SpeedGuardRules ; MovementService applique.
 export type SpeedCheckConfig = {
 	Enabled: boolean,
-	WindowSeconds: number, -- fenêtre de mesure du déplacement horizontal
+	WindowSeconds: number, -- fenêtre de mesure du déplacement
 	Tolerance: number, -- marge multiplicative sur la plus haute WalkSpeed écrite par le serveur pendant la fenêtre
 	SlackStuds: number, -- marge fixe par fenêtre (tapis roulant, poussée d'un autre joueur, latence)
-	Strikes: number, -- fenêtres consécutives en excès avant de ramener le personnage
-	TeleportStuds: number, -- saut plus grand en une fenêtre = téléportation du jeu (base remise à zéro, pas de faute)
+	-- SEC-01 point 3 : budget d'excès CUMULÉ (remplace les « Strikes » fenêtres de suite) : somme des durées des fenêtres
+	-- en excès sur les BudgetWindowSeconds dernières secondes ; à OverBudgetSeconds, personnage ramené.
+	OverBudgetSeconds: number,
+	BudgetWindowSeconds: number,
+	-- Rattrapage après un gel du réseau : la marge non utilisée d'une fenêtre est gardée, au plus CarrySeconds de
+	-- déplacement permis (un client honnête qui « saute » après un gel n'est pas en faute ; la vitesse MOYENNE reste
+	-- bornée).
+	CarrySeconds: number,
+	TeleportStuds: number, -- saut plus grand en une fenêtre (au-delà de la marge) = téléportation non annoncée
+	-- SEC-01 point 2 : téléportation NON annoncée par le serveur (NoteTeleport) : retour forcé. Drapeau gardé ACTIVÉ ;
+	-- à couper ici seulement si un faux positif est prouvé (gel réseau plus long que CarrySeconds).
+	PullOnJump: boolean,
+	-- SEC-01 point 4 : montée mesurée aussi (vol). Permis par fenêtre : vitesse permise × Tolerance × ClimbFactor ×
+	-- durée + SlackStuds (pente raide, tremplin), plus une réserve de montée non utilisée d'au plus JumpRiseStuds (un
+	-- saut) + ClimbCarrySeconds de montée permise ; la descente n'est jamais limitée.
+	MeasureClimb: boolean,
+	ClimbFactor: number,
+	JumpRiseStuds: number,
+	ClimbCarrySeconds: number,
+	-- SEC-01 point 5 : expulsion après KickAfterPulls retours forcés en KickWindowSeconds (un recalage pendant
+	-- PullSettleSeconds après un retour, le temps que le client reçoive sa position, ne compte pas).
+	KickEnabled: boolean,
+	KickAfterPulls: number,
+	KickWindowSeconds: number,
+	PullSettleSeconds: number,
+	-- SEC-01 points 1-2 : délais sans contrôle (base reprise à chaque mesure) après une téléportation du serveur
+	-- (NoteTeleport), la fin d'une balade connue du serveur (SetRideExempt off) et l'apparition du personnage.
+	TeleportGraceSeconds: number,
+	RideGraceSeconds: number,
+	SpawnGraceSeconds: number,
 }
 
 local Movement: MovementConfig = table.freeze({
@@ -149,8 +179,23 @@ local Movement: MovementConfig = table.freeze({
 		WindowSeconds = 0.5,
 		Tolerance = 1.35,
 		SlackStuds = 4,
-		Strikes = 6, -- 2026-12-10 : 3 -> 6 (3 s d'excès de suite), tolérance pour une vraie latence (soirée à plusieurs)
+		-- SEC-01 (2026-12-11) : remplace Strikes = 6 (3 s d'excès DE SUITE, contourné par 2,5 s d'excès + 0,5 s normale).
+		OverBudgetSeconds = 2.5,
+		BudgetWindowSeconds = 10,
+		CarrySeconds = 3,
 		TeleportStuds = 120,
+		PullOnJump = true,
+		MeasureClimb = true,
+		ClimbFactor = 2, -- montée soutenue jusqu'à 2 × la marge à plat (pente de 70° en marchant, 60° en courant)
+		JumpRiseStuds = 12, -- saut Roblox par défaut 7,2 studs, saut sur skis 4,5 (Config/SkiFeel)
+		ClimbCarrySeconds = 1,
+		KickEnabled = true,
+		KickAfterPulls = 5,
+		KickWindowSeconds = 300,
+		PullSettleSeconds = 1,
+		TeleportGraceSeconds = 2,
+		RideGraceSeconds = 2,
+		SpawnGraceSeconds = 3,
 	}),
 })
 
@@ -205,9 +250,26 @@ assert(
 assert(
 	Movement.SpeedCheck.Tolerance >= 1
 		and Movement.SpeedCheck.WindowSeconds > 0
-		and Movement.SpeedCheck.Strikes >= 1
 		and Movement.SpeedCheck.TeleportStuds > Movement.Skis.MaxSpeedSteep * Movement.SpeedCheck.WindowSeconds * 2,
 	"[Config.Movement] contrôle de vitesse : téléportation bien au-delà du maximum sur skis"
+)
+assert(
+	Movement.SpeedCheck.OverBudgetSeconds > Movement.SpeedCheck.WindowSeconds
+		and Movement.SpeedCheck.BudgetWindowSeconds > Movement.SpeedCheck.OverBudgetSeconds
+		and Movement.SpeedCheck.CarrySeconds >= 0
+		and Movement.SpeedCheck.ClimbFactor >= 1
+		and Movement.SpeedCheck.JumpRiseStuds > 0
+		and Movement.SpeedCheck.ClimbCarrySeconds >= 0,
+	"[Config.Movement] contrôle de vitesse : une fenêtre isolée ne ramène personne, budget < fenêtre du budget"
+)
+assert(
+	Movement.SpeedCheck.KickAfterPulls >= 2
+		and Movement.SpeedCheck.KickWindowSeconds > 0
+		and Movement.SpeedCheck.PullSettleSeconds >= 0
+		and Movement.SpeedCheck.TeleportGraceSeconds > 0
+		and Movement.SpeedCheck.RideGraceSeconds > 0
+		and Movement.SpeedCheck.SpawnGraceSeconds > 0,
+	"[Config.Movement] contrôle de vitesse : expulsion et délais"
 )
 
 return Movement

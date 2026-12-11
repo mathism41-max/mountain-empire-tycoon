@@ -22,7 +22,9 @@
 --   (DEC-090).
 -- - Contrôle de vitesse (SpeedVerdict) : déplacement horizontal d'une fenêtre comparé à la plus haute WalkSpeed écrite
 --   par le serveur pendant cette fenêtre (× Tolerance + SlackStuds) ; un saut plus grand que TeleportStuds est une
---   téléportation du jeu (pas une faute).
+--   téléportation du jeu (pas une faute). Depuis SEC-01 (2026-12-11), MovementService décide avec
+--   Utilities/SpeedGuardRules (budget cumulé, montée, réserve, saut non annoncé ramené) ; SpeedVerdict reste le verdict
+--   d'UNE fenêtre sans réserve (Skis.spec).
 
 local Movement = require(script.Parent.Parent.Config.Movement)
 local Station = require(script.Parent.Parent.Types.Station)

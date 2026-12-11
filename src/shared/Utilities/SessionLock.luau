@@ -5,9 +5,15 @@
 -- - SAV-05 : ces décisions étaient écrites dans les transformations UpdateAsync de PlayerDataService, qu'aucune spec ne
 --   peut appeler. Elles sont sorties ici SANS CHANGER LE COMPORTEMENT (mêmes conditions, mêmes champs écrits).
 --   PlayerDataService les appelle DANS ses transformations ; tests/unit/SessionLock.spec les vérifie.
--- - SAV-02 : panne DataStore. Au départ, nouveaux essais pendant DepartureWindowSeconds (8 min, sous les 10 min du
---   verrou) ; « sauvegarde en attente » après PendingAfterFailures écritures ratées de suite ; à la demande d'un autre
---   serveur, l'instantané gardé est écrit ET le verrou libéré dans la même écriture (ClearStale).
+-- - SAV-02 : panne DataStore. Au départ, nouveaux essais pendant DepartureWindowSeconds (8 min) ; « sauvegarde en
+--   attente » après PendingAfterFailures écritures ratées de suite ; à la demande d'un autre serveur, l'instantané gardé
+--   est écrit ET le verrou libéré dans la même écriture (ClearStale).
+--   ATTENTION (R-02, relecture du 2026-12-11) : les 10 min du verrou comptent depuis `lockedAt`, c'est-à-dire la dernière
+--   écriture RÉUSSIE, souvent bien avant le départ pendant une panne. Le verrou peut donc expirer PENDANT les 8 min
+--   d'essais. Garde-fou : un serveur qui trouve un verrou étranger EXPIRÉ (ExpiredForeign) demande d'abord la libération
+--   ("Request") et attend "Released" au plus ExpiredAskSeconds avant d'écrire.
+-- - R-03 : après l'abandon, l'instantané gardé est réécrit en arrière-plan toutes les FinalRetrySeconds tant qu'il est
+--   gardé (FinalKeepSeconds) et que le verrou est toujours celui de SA session (ReleaseWithFinal).
 --
 -- Aucun service, aucune horloge : `now` (os.time) et `jobId` (game.JobId) sont passés par l'appelant.
 -- Les transformations UpdateAsync peuvent être rejouées : chaque fonction ci-dessous ne dépend que de ses arguments.
@@ -28,9 +34,17 @@ export type AcquireCheck = "Proceed" | "Locked" | "Invalid"
 -- J1-02 : 10 min = 5 rafraîchissements manqués (autosauvegarde toutes les 120 s). Sans risque de duplication : chaque
 -- écriture vérifie le sessionId.
 SessionLock.ExpirySeconds = 10 * 60
--- SAV-02 : nouveaux essais de la sauvegarde de départ pendant 8 min au plus (le verrou tient 10 min ; chaque écriture
--- vérifie le sessionId : une écriture tardive n'écrase jamais une session plus récente).
+-- SAV-02 : nouveaux essais de la sauvegarde de départ pendant 8 min au plus. Chaque écriture vérifie le sessionId : une
+-- écriture tardive n'écrase jamais une session plus récente. Ces 8 min ne sont PAS garanties sous les 10 min du verrou
+-- (R-02) : `lockedAt` date de la dernière écriture réussie, pas du départ.
 SessionLock.DepartureWindowSeconds = 8 * 60
+-- R-02 : verrou étranger expiré trouvé au chargement : demande "Request" au détenteur, puis attente de "Released" au plus
+-- ce délai (s) avant de prendre le verrou.
+SessionLock.ExpiredAskSeconds = 10
+-- R-03 : instantané de départ gardé après l'abandon (s) et pause entre deux réécritures en arrière-plan (s). Sans risque
+-- de doublon : chaque réécriture exige le verrou de la MÊME session (Owns).
+SessionLock.FinalKeepSeconds = 30 * 60
+SessionLock.FinalRetrySeconds = 60
 -- Attente entre deux essais de départ : 10 s, puis le double, au plus 60 s.
 SessionLock.DepartureFirstDelay = 10
 SessionLock.DepartureMaxDelay = 60
@@ -76,6 +90,38 @@ function SessionLock.CheckAcquire(
 		return "Locked", tostring(session.jobId), nil
 	end
 	return "Proceed", nil, if record then record.data else nil
+end
+
+-- R-02 : verrou d'un AUTRE serveur (autre session, autre JobId non vide) que CheckAcquire laisse prendre parce qu'il a
+-- expiré (ou n'a pas d'horodatage lisible). Renvoie le JobId du détenteur, à qui demander la libération, sinon nil.
+-- Jamais pour notre propre JobId (S1-01) ni sans JobId (Studio : MessagingService désactivé).
+function SessionLock.ExpiredForeign(
+	current: unknown,
+	sessionId: string,
+	jobId: string,
+	now: number,
+	expiry: number?
+): string?
+	if not isTable(current) then
+		return nil
+	end
+	local session = (current :: { [string]: any }).session
+	if typeof(session) ~= "table" then
+		return nil
+	end
+	local holder = session.jobId
+	if typeof(holder) ~= "string" or #holder == 0 or holder == jobId or session.sessionId == sessionId then
+		return nil
+	end
+	local lockedAt = session.lockedAt
+	if
+		typeof(lockedAt) == "number"
+		and lockedAt == lockedAt
+		and now - lockedAt < (expiry or SessionLock.ExpirySeconds)
+	then
+		return nil -- encore valide : CheckAcquire répond "Locked", ce n'est pas ce cas
+	end
+	return holder
 end
 
 -- Écriture : le verrou de l'enregistrement est-il toujours celui de cette session ? (sinon : verrou perdu, rien écrit)
@@ -135,6 +181,16 @@ function SessionLock.ClearStale(current: unknown, jobId: string, final: Final?):
 	end
 	record.session = nil
 	return record, wrote
+end
+
+-- R-03 : réécriture en arrière-plan de l'instantané gardé après l'abandon de la sauvegarde de départ. Enregistrement à
+-- écrire (données de l'instantané, verrou retiré) seulement si le verrou est TOUJOURS celui de sa session ; sinon nil
+-- (un autre serveur a repris le joueur : rien n'est écrit). Même transformation que la libération de départ.
+function SessionLock.ReleaseWithFinal(current: unknown, final: Final?): { [string]: any }?
+	if final == nil or final.data == nil or not SessionLock.Owns(current, final.sessionId) then
+		return nil
+	end
+	return { data = final.data } -- verrou retiré (comme WriteRecord(..., release = true))
 end
 
 -- SAV-02 : le même joueur revient sur CE serveur après l'abandon de sa sauvegarde de départ. Le verrou trouvé est celui

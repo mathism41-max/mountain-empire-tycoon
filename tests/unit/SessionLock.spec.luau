@@ -1,5 +1,5 @@
 --!strict
--- SessionLock.spec : verrou de session de la sauvegarde (relecture QA du 2026-12-11, docs/reports/qa-sauvegarde-fable-2026-12-11.md) : TU-1 (prendre, écrire, libérer, transformation rejouée, verrou perdu), SAV-02 (essais de départ sur 8 min, instantané gardé écrit avec la libération, « sauvegarde en attente »), SAV-04 (trace d'un profil migré ou corrigé), SAV-07 (champ non fini au codage). Propriétaire : lead-luau-developer.
+-- SessionLock.spec : verrou de session de la sauvegarde (relecture QA du 2026-12-11, docs/reports/qa-sauvegarde-fable-2026-12-11.md) : TU-1 (prendre, écrire, libérer, transformation rejouée, verrou perdu), SAV-02 (essais de départ sur 8 min, instantané gardé écrit avec la libération, « sauvegarde en attente »), SAV-04 (trace d'un profil migré ou corrigé), SAV-07 (champ non fini au codage) ; relecture des correctifs (docs/reports/qa-relecture-correctifs-2026-12-11.md) : R-01 (date de la version, copie d'avant migration), R-02 (verrou étranger expiré : demander avant de prendre), R-03 (instantané réécrit en arrière-plan sous le verrou de sa session). Propriétaire : lead-luau-developer.
 -- Modules PURS seulement : Utilities/SessionLock, Utilities/SaveAudit, Types/PlayerData. Le comportement réel entre deux
 -- serveurs ne se vérifie que sur une place de test publiée (TM-1 à TM-3) ; en Studio : MET_Debug « SaveFail » (TP-2).
 
@@ -392,5 +392,116 @@ return function(test: TestKit.TestFn)
 		Equal(#one, 1)
 		Equal(again.cents, 0)
 		Equal(again.reputation, 55.5)
+	end)
+
+	-- ===== Relecture des correctifs du 2026-12-11 : R-01, R-02, R-03 =====
+
+	test("R-02 : verrou étranger EXPIRÉ -> détenteur à prévenir ; valide, à nous, sans JobId -> rien", function()
+		local expiry = SessionLock.ExpirySeconds
+		local stale = record({ jobId = JOB_B, sessionId = "s-old", lockedAt = NOW - expiry })
+		Equal(SessionLock.ExpiredForeign(stale, "s-new", JOB_A, NOW), JOB_B, "10 min pile : expiré")
+		local check = SessionLock.CheckAcquire(stale, "s-new", JOB_A, NOW)
+		Equal(check, "Proceed", "même cas : CheckAcquire laisse prendre (d'où la demande d'abord)")
+		local noStamp = record({ jobId = JOB_B, sessionId = "s-old" })
+		Equal(SessionLock.ExpiredForeign(noStamp, "s-new", JOB_A, NOW), JOB_B, "sans horodatage : à prévenir")
+		local nanStamp = record({ jobId = JOB_B, sessionId = "s-old", lockedAt = 0 / 0 })
+		Equal(SessionLock.ExpiredForeign(nanStamp, "s-new", JOB_A, NOW), JOB_B, "horodatage NaN : à prévenir")
+		local valid = record({ jobId = JOB_B, sessionId = "s-old", lockedAt = NOW - expiry + 1 })
+		Nil(SessionLock.ExpiredForeign(valid, "s-new", JOB_A, NOW), "encore valide : c'est Locked, pas ce cas")
+		local mine = record({ jobId = JOB_A, sessionId = "s-old", lockedAt = NOW - expiry * 2 })
+		Nil(SessionLock.ExpiredForeign(mine, "s-new", JOB_A, NOW), "notre JobId (S1-01)")
+		local same = record({ jobId = JOB_B, sessionId = "s-new", lockedAt = NOW - expiry * 2 })
+		Nil(SessionLock.ExpiredForeign(same, "s-new", JOB_A, NOW), "même session")
+		local studio = record({ jobId = "", sessionId = "s-old", lockedAt = NOW - expiry * 2 })
+		Nil(SessionLock.ExpiredForeign(studio, "s-new", "", NOW), "Studio : pas de JobId, personne à prévenir")
+		Nil(SessionLock.ExpiredForeign(record(nil), "s-new", JOB_A, NOW), "aucun verrou")
+		Nil(SessionLock.ExpiredForeign(nil, "s-new", JOB_A, NOW), "joueur neuf")
+		Nil(SessionLock.ExpiredForeign("texte", "s-new", JOB_A, NOW), "illisible")
+		Nil(SessionLock.ExpiredForeign({ data = {}, session = "verrou" }, "s-new", JOB_A, NOW), "verrou texte")
+		Nil(SessionLock.ExpiredForeign(record({ jobId = 7, sessionId = "s" }), "s-new", JOB_A, NOW), "JobId non texte")
+		True(SessionLock.ExpiredAskSeconds >= 5 and SessionLock.ExpiredAskSeconds <= 10, "attente de 5 à 10 s")
+	end)
+
+	test("R-02 : la fenêtre de départ peut dépasser l'expiration du verrou (cas que R-02 couvre)", function()
+		-- Dernière écriture réussie 3 min avant le départ, puis 8 min d'essais : le verrou expire pendant les essais.
+		local lastWrite = 3 * 60
+		True(lastWrite + SessionLock.DepartureWindowSeconds > SessionLock.ExpirySeconds)
+	end)
+
+	test("R-03 : réécriture en arrière-plan seulement sous le verrou de SA session, verrou retiré", function()
+		local final: SessionLock.Final = { sessionId = "s-1", data = { schemaVersion = 24, cents = 500 } }
+		local own = record(
+			{ jobId = JOB_A, sessionId = "s-1", lockedAt = NOW - 900 },
+			{ schemaVersion = 24, cents = 1 }
+		)
+		local out = SessionLock.ReleaseWithFinal(own, final)
+		True(out ~= nil, "verrou de la même session : écrit")
+		Equal((out :: any).data, final.data, "données de l'instantané")
+		Nil((out :: any).session, "verrou retiré")
+		Equal(own.data.cents, 1, "enregistrement lu non modifié")
+		True(own.session ~= nil, "verrou de l'enregistrement lu non modifié")
+		local again = SessionLock.ReleaseWithFinal(own, final)
+		True(again ~= nil and (again :: any).data == final.data, "transformation rejouée : même résultat")
+		local other = record({ jobId = JOB_B, sessionId = "s-2", lockedAt = NOW })
+		Nil(SessionLock.ReleaseWithFinal(other, final), "autre session (joueur repris ailleurs) : rien")
+		Nil(SessionLock.ReleaseWithFinal(record(nil), final), "verrou déjà retiré : rien")
+		Nil(SessionLock.ReleaseWithFinal(nil, final), "clé absente : rien")
+		Nil(SessionLock.ReleaseWithFinal(own, nil), "aucun instantané")
+		Nil(SessionLock.ReleaseWithFinal(own, { sessionId = "s-1", data = nil }), "instantané vide")
+		Equal(SessionLock.FinalRetrySeconds, 60, "essai toutes les 60 s")
+		True(SessionLock.FinalKeepSeconds >= SessionLock.ExpirySeconds, "gardé au moins la durée du verrou")
+	end)
+
+	test("R-01 : date UTC de la version lue ; valeurs absurdes ignorées", function()
+		Nil(SaveAudit.UtcText(0))
+		Nil(SaveAudit.UtcText(-5))
+		Nil(SaveAudit.UtcText(0 / 0))
+		Nil(SaveAudit.UtcText(math.huge))
+		Nil(SaveAudit.UtcText("1"))
+		Equal(SaveAudit.UtcText(1_800_000_000_000), "2027-01-15T08:00:00Z")
+		Equal(SaveAudit.UtcText(1_800_000_000_999), "2027-01-15T08:00:00Z", "millisecondes tronquées")
+	end)
+
+	test("R-01 : la note cite la date, GetVersionAtTimeAsync et la clé de la copie", function()
+		local note = SaveAudit.LoadNote(12, "08DB-abc", 21, 24, 0, 1_800_000_000_000, "premigration_12") :: string
+		True(string.find(note, "2027-01-15T08:00:00Z", 1, true) ~= nil, "date de la version")
+		True(string.find(note, "GetVersionAtTimeAsync", 1, true) ~= nil, "méthode de restauration")
+		True(string.find(note, "1800000000000", 1, true) ~= nil, "horodatage exact à passer")
+		True(string.find(note, '"premigration_12"', 1, true) ~= nil, "clé de la copie")
+		local plain = SaveAudit.LoadNote(12, "08DB-abc", 21, 24, 0) :: string
+		True(string.find(plain, "ListVersionsAsync", 1, true) ~= nil, "sans date : recours cité")
+		Nil(string.find(plain, "premigration", 1, true), "sans copie : pas de clé citée")
+		True(#note < 600, "ligne bornée")
+	end)
+
+	test("R-01 : copie d'avant migration écrite seulement pour une migration, taille et budget vérifiés", function()
+		Equal(SaveAudit.BackupKey(12), "premigration_12")
+		Nil(string.find(SaveAudit.BackupKey(12), "player_", 1, true), "hors du préfixe des profils")
+		Equal(SaveAudit.BackupDecision(nil, 100, 100), "NotMigrated")
+		Equal(SaveAudit.BackupDecision(21, 100, 100), "Write")
+		Equal(SaveAudit.BackupDecision(21, 100, nil), "Write", "store en mémoire : pas de budget")
+		Equal(SaveAudit.BackupDecision(21, SaveAudit.BackupMaxBytes, 100), "Write", "taille maximale incluse")
+		Equal(SaveAudit.BackupDecision(21, SaveAudit.BackupMaxBytes + 1, 100), "TooBig")
+		Equal(SaveAudit.BackupDecision(21, nil, 100), "TooBig", "non codable")
+		Equal(SaveAudit.BackupDecision(21, 0 / 0, 100), "TooBig")
+		Equal(SaveAudit.BackupDecision(21, 100, SaveAudit.BackupBudgetReserve - 1), "NoBudget")
+		Equal(SaveAudit.BackupDecision(21, 100, SaveAudit.BackupBudgetReserve), "Write")
+		True(SaveAudit.BackupMaxBytes < 4 * 1024 * 1024, "sous la limite d'une valeur DataStore (4 Mo)")
+	end)
+
+	test("R-01 : contenu de la copie (enregistrement brut, versions, échéance indicative)", function()
+		local raw = record({ jobId = JOB_B, sessionId = "s-old", lockedAt = NOW - 30 }, { schemaVersion = 21 })
+		local backup = SaveAudit.Backup(12, raw, 21, 24, "08DB-abc", 1_800_000_000_000, NOW)
+		Equal(backup.userId, 12)
+		Equal(backup.fromSchema, 21)
+		Equal(backup.toSchema, 24)
+		Equal(backup.savedAt, NOW)
+		Equal(backup.expiresAt, NOW + SaveAudit.BackupKeepSeconds)
+		Equal(backup.sourceVersion, "08DB-abc")
+		Equal(backup.sourceUpdatedTime, 1_800_000_000_000)
+		Equal(backup.record, raw, "enregistrement brut tel que lu (verrou compris)")
+		local odd = SaveAudit.Backup(12, raw, 21, 24, string.rep("x", 200), 0 / 0, NOW)
+		Equal(#(odd.sourceVersion :: string), 64, "version bornée")
+		Nil(odd.sourceUpdatedTime, "horodatage absurde écarté")
 	end)
 end

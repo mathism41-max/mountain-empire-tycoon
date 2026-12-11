@@ -174,6 +174,7 @@ local World = require(Shared.Config.World)
 
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
+local MovementService = require(script.Parent.MovementService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -666,6 +667,7 @@ local function clearAvatars(index: number, spot: Spots.SpotSpec)
 				local lift = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2 + 0.5
 				local at = exitGround + Vector3.new(0, lift, 0)
 				character:PivotTo(CFrame.lookAt(at, at + facing))
+				MovementService.NoteTeleport(other) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 			end
 		end
 	end

@@ -442,7 +442,9 @@ return function(test: TestKit.TestFn)
 		Equal(SkiRules.SpeedVerdict(0 / 0, window, 20), "Ok", "mesure absurde ignorée")
 		Equal(SkiRules.SpeedVerdict(10, 0, 20), "Ok", "fenêtre vide")
 		True(check.TeleportStuds > SKIS.MaxSpeedSteep * window * check.Tolerance + check.SlackStuds)
-		True(check.Strikes >= 2, "une téléportation courte du jeu ne ramène personne")
+		-- SEC-01 (2026-12-11) : Strikes remplacé par un budget d'excès cumulé ; même garantie : une fenêtre isolée en
+		-- excès ne ramène personne (détails et scénarios : SpeedGuard.spec).
+		True(check.OverBudgetSeconds >= 2 * window, "une fenêtre isolée en excès ne ramène personne")
 	end)
 
 	-- Scène du don (correctif du Play du 2026-12-09 : mode resté « Foot », rien de planté) : jamais d'état bloqué.

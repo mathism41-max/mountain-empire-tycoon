@@ -32,7 +32,7 @@
 --   Utilities/SessionLock (spec SessionLock.spec), appelé DANS les transformations, comportement inchangé.
 --   SAV-02 (panne DataStore) : au départ, nouveaux essais pendant SessionLock.DepartureWindowSeconds (8 min ; temps de
 --   jeu et lastLogoutAt figés à l'heure du départ), réveillés tout de suite si un autre serveur demande le verrou ou si
---   le joueur revient ici ; après l'abandon, l'instantané est GARDÉ (SessionLock.Final, au plus LOCK_EXPIRY_SECONDS) et
+--   le joueur revient ici ; après l'abandon, l'instantané est GARDÉ (SessionLock.Final, SessionLock.FinalKeepSeconds) et
 --   écrit avec la libération, dans la même écriture, si un autre serveur demande le verrou. Après
 --   SessionLock.PendingAfterFailures écritures ratées de suite : attribut Player SavePending = true (bandeau ui-ux) et
 --   signal SaveHealthChanged, retirés à la première écriture réussie ; compteurs "saveFailed", "savePending".
@@ -41,6 +41,20 @@
 --   SAV-07 : champ non fini (cents, reputation) au codage : remplacé sur le disque par la dernière valeur écrite,
 --   anomalie "nonFinite" ; le profil vivant n'est pas touché.
 --   TP-2 : MET_Debug « SaveFail » (Studio ET store de test) : toutes les écritures DataStore échouent (simulé).
+-- - Relecture des correctifs du 2026-12-11 (docs/reports/qa-relecture-correctifs-2026-12-11.md) :
+--   R-01 : date de la version lue (DataStoreKeyInfo.UpdatedTime) journalisée avec la version ; profil MIGRÉ :
+--   enregistrement brut d'avant copié dans la clé séparée SaveAudit.BackupKey ("premigration_<UserId>", même store,
+--   donc _DEV en Studio et en test), une écriture par migration, taille et budget vérifiés (SaveAudit.BackupDecision),
+--   compteurs "migrationBackups" / "migrationBackupSkipped" / "migrationBackupFailed". Procédure de restauration :
+--   docs/reports/procedure-restauration-joueur-2026-12-11.md.
+--   R-02 : verrou d'un autre serveur trouvé EXPIRÉ au chargement (SessionLock.ExpiredForeign) : "Request" publié une
+--   fois au détenteur, puis attente de "Released" au plus SessionLock.ExpiredAskSeconds (10 s) avant de prendre le
+--   verrou ; le détenteur qui essaie encore sa sauvegarde de départ la refait tout de suite (AwaitRelease) ou écrit son
+--   instantané gardé (ClearStale). Sans MessagingService (Studio) : rien à attendre.
+--   R-03 : après l'abandon de la sauvegarde de départ, l'instantané gardé (SessionLock.FinalKeepSeconds, 30 min) est
+--   réécrit en arrière-plan toutes les SessionLock.FinalRetrySeconds (60 s), un essai à chaque fois, tant que le verrou
+--   est celui de SA session (SessionLock.ReleaseWithFinal) ; aussi un essai à l'arrêt du serveur. Compteur
+--   "departureRecovered".
 --
 -- API publique :
 --   PlayerDataService.ProfileLoaded : Signal<(Player, Profile)>  -- écouteurs exécutés AVANT DataState = "Loaded"
@@ -130,8 +144,9 @@ type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
 
 -- Transformation passée à UpdateAsync : renvoie nil pour annuler l'écriture. `version` (SAV-04) : version DataStore lue
--- (DataStoreKeyInfo.Version ; nil pour une clé neuve ; "memory" pour le store en mémoire).
-type Transform = (current: unknown, version: string?) -> (unknown?, { number }?)
+-- (DataStoreKeyInfo.Version ; nil pour une clé neuve ; "memory" pour le store en mémoire). `updatedTime` (R-01) :
+-- DataStoreKeyInfo.UpdatedTime (ms depuis 1970) de cette version, nil pour une clé neuve ou le store en mémoire.
+type Transform = (current: unknown, version: string?, updatedTime: number?) -> (unknown?, { number }?)
 type Store = {
 	isMemory: boolean,
 	update: (key: string, transform: Transform) -> (),
@@ -191,7 +206,7 @@ local releaseHeard: { [number]: boolean } = {} -- message "Released" reçu penda
 local releaseStats = { published = 0, publishErrors = 0, received = 0, ignored = 0, wakes = 0, cleared = 0 }
 local releaseErrorWarned = false
 -- SAV-02 : instantanés gardés après l'abandon de la sauvegarde de départ (par UserId), écrits à la demande d'un autre
--- serveur (clearStaleLock) ; oubliés après LOCK_EXPIRY_SECONDS.
+-- serveur (clearStaleLock) ou en arrière-plan (R-03, retryFinal) ; oubliés après SessionLock.FinalKeepSeconds.
 local finals: { [number]: SessionLock.Final } = {}
 -- SAV-02 : essai de départ à refaire TOUT DE SUITE (demande d'un autre serveur, retour du joueur sur ce serveur).
 local departureWake: { [number]: boolean } = {}
@@ -245,9 +260,11 @@ local function dataStoreBackend(dataStore: DataStore): Store
 		isMemory = false,
 		update = function(key: string, transform: Transform)
 			dataStore:UpdateAsync(key, function(current: unknown, keyInfo: DataStoreKeyInfo?)
-				-- SAV-04 : version lue, journalisée si le chargement réécrit le profil (migration, correction).
+				-- SAV-04 : version lue, journalisée si le chargement réécrit le profil (migration, correction) ; R-01 : avec
+				-- sa date d'écriture (une version est remplacée par toute écriture faite dans la même heure UTC).
 				local version = if keyInfo then keyInfo.Version else nil
-				return transform(current, version)
+				local updatedTime = if keyInfo then keyInfo.UpdatedTime else nil
+				return transform(current, version, updatedTime)
 			end)
 		end,
 	}
@@ -301,13 +318,20 @@ end
 
 -- UpdateAsync sous pcall, MAX_ATTEMPTS tentatives avec backoff exponentiel (1, 2, 4 s).
 -- Pendant l'arrêt : SHUTDOWN_MAX_ATTEMPTS tentatives au plus, et aucune après shutdownDeadline (relu à chaque
--- tentative : une sauvegarde déjà en cours au début de l'arrêt bascule aussi en mode réduit).
-local function updateWithRetry(label: string, key: string, transform: Transform): (boolean, string?)
+-- tentative : une sauvegarde déjà en cours au début de l'arrêt bascule aussi en mode réduit). `attemptsCap` (R-03) :
+-- nombre de tentatives plus petit (réécriture en arrière-plan : une seule).
+local function updateWithRetry(
+	label: string,
+	key: string,
+	transform: Transform,
+	attemptsCap: number?
+): (boolean, string?)
 	local lastError = "store indisponible"
 	local attempt = 0
 	while true do
 		attempt += 1
-		local maxAttempts = if shuttingDown then SHUTDOWN_MAX_ATTEMPTS else MAX_ATTEMPTS
+		local maxAttempts =
+			math.min(if shuttingDown then SHUTDOWN_MAX_ATTEMPTS else MAX_ATTEMPTS, attemptsCap or math.huge)
 		if attempt > maxAttempts then
 			break
 		end
@@ -353,9 +377,12 @@ end
 
 -- ===== Chargement =====
 
-type AcquireOutcome = "Acquired" | "Locked" | "Invalid" | "Error"
+-- "Expired" (R-02) : verrou d'un autre serveur expiré, rien écrit ; `detail` = JobId du détenteur à qui demander la
+-- libération avant de réessayer.
+type AcquireOutcome = "Acquired" | "Locked" | "Expired" | "Invalid" | "Error"
 
--- Résultat d'une tentative de chargement (SAV-04 : `version` = version DataStore lue avant la réécriture).
+-- Résultat d'une tentative de chargement (SAV-04 : `version` = version DataStore lue avant la réécriture ; R-01 :
+-- `updatedTime` = sa date d'écriture, `rawCopy` = enregistrement brut d'avant migration, copie indépendante).
 type Acquired = {
 	outcome: AcquireOutcome,
 	data: PlayerData.PlayerData?,
@@ -364,20 +391,23 @@ type Acquired = {
 	corrections: { PlayerData.Correction },
 	migratedFrom: number?,
 	version: string?,
+	updatedTime: number?,
+	rawCopy: unknown,
 }
 
 -- Une tentative : lit, migre, pose le verrou dans la même écriture atomique.
 -- Renvoie aussi le nombre d'objets de station écartés, les champs corrigés à l'assainissement, la version
--- d'origine si le profil a été migré, et la version DataStore lue (SAV-04).
-local function tryAcquire(userId: number, sessionId: string): Acquired
+-- d'origine si le profil a été migré, et la version DataStore lue (SAV-04). `takeExpired` (R-02) : false tant que la
+-- libération d'un verrou étranger expiré n'a pas été demandée (résultat "Expired", rien écrit).
+local function tryAcquire(userId: number, sessionId: string, takeExpired: boolean): Acquired
 	local result: Acquired = { outcome = "Error", dropped = 0, corrections = {} }
 
 	local ok, err = updateWithRetry(
 		`chargement {keyFor(userId)}`,
 		keyFor(userId),
-		function(current: unknown, version: string?)
+		function(current: unknown, version: string?, updatedTime: number?)
 			-- Remise à zéro : la transformation peut être appelée plusieurs fois par UpdateAsync.
-			result = { outcome = "Error", dropped = 0, corrections = {}, version = version }
+			result = { outcome = "Error", dropped = 0, corrections = {}, version = version, updatedTime = updatedTime }
 			local now = os.time()
 			-- SAV-05 : décision pure (Utilities/SessionLock), mêmes conditions qu'avant. Un verrou de CE serveur (même
 			-- JobId) est forcément périmé : loadProfile n'appelle tryAcquire que si la libération locale du même joueur
@@ -388,12 +418,26 @@ local function tryAcquire(userId: number, sessionId: string): Acquired
 				result.detail = info
 				return nil
 			end
+			-- R-02 : verrou d'un autre serveur expiré (ses essais de départ peuvent durer plus longtemps que le verrou) :
+			-- d'abord lui demander de libérer (il écrit alors sa progression), rien n'est écrit cette fois.
+			if not takeExpired then
+				local holder = SessionLock.ExpiredForeign(current, sessionId, game.JobId, now, LOCK_EXPIRY_SECONDS)
+				if holder ~= nil then
+					result.outcome, result.detail = "Expired", holder
+					return nil
+				end
+			end
 			-- SAV-02 : retour sur ce serveur après l'abandon de la sauvegarde de départ : l'instantané gardé de la session
 			-- précédente (même verrou) est plus récent que le disque.
 			local source = SessionLock.PreferFinal(current, raw, finals[userId])
 			if source ~= raw then
 				source = PlayerData.DeepCopy(source) -- la transformation peut être rejouée : l'instantané reste intact
 			end
+			-- R-01 : copie brute (indépendante) prise AVANT la migration, qui peut modifier la table lue.
+			local rawSchema = if typeof(source) == "table" then (source :: any).schemaVersion else nil
+			local rawCopy = if source ~= nil and rawSchema ~= PlayerData.CURRENT_SCHEMA_VERSION
+				then PlayerData.DeepCopy(current)
+				else nil
 			local data, migrationError, droppedEntries, fixed, fromVersion = PlayerData.Migrate(source, now)
 			if data == nil then
 				result.outcome, result.detail = "Invalid", migrationError
@@ -402,6 +446,7 @@ local function tryAcquire(userId: number, sessionId: string): Acquired
 			local encoded = PlayerData.Encode(data)
 			result.outcome, result.data, result.dropped = "Acquired", data, droppedEntries
 			result.corrections, result.migratedFrom = fixed, fromVersion
+			result.rawCopy = if fromVersion ~= nil then rawCopy else nil
 			local newRecord: PlayerData.StoredRecord = {
 				data = encoded,
 				session = newSessionLock(sessionId, now),
@@ -593,6 +638,53 @@ local function releaseLockOnly(userId: number, sessionId: string)
 	end
 end
 
+-- R-01 : copie brute d'avant migration dans la clé séparée SaveAudit.BackupKey (même store), écrite en tâche séparée
+-- (le chargement ne l'attend pas). Taille et budget vérifiés avant (SaveAudit.BackupDecision). Renvoie la clé si
+-- l'écriture est lancée, nil sinon (cas journalisé et compté).
+local function writeMigrationBackup(userId: number, acquired: Acquired): string?
+	local migratedFrom = acquired.migratedFrom
+	local current = store
+	if migratedFrom == nil or acquired.rawCopy == nil or current == nil then
+		return nil
+	end
+	local backup = SaveAudit.Backup(
+		userId,
+		acquired.rawCopy,
+		migratedFrom,
+		PlayerData.CURRENT_SCHEMA_VERSION,
+		acquired.version,
+		acquired.updatedTime,
+		os.time()
+	)
+	local okJson, json = pcall(HttpService.JSONEncode, HttpService, backup)
+	local bytes = if okJson then #json else nil
+	local budget = if current.isMemory
+		then nil
+		else DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.UpdateAsync)
+	local decision = SaveAudit.BackupDecision(migratedFrom, bytes, budget)
+	local key = SaveAudit.BackupKey(userId)
+	if decision ~= "Write" then
+		anomalies.migrationBackupSkipped = (anomalies.migrationBackupSkipped or 0) + 1
+		warn(
+			`[PlayerData] Copie d'avant migration NON écrite pour {userId} ({decision} : {bytes or "?"} octets, budget `
+				.. `{budget or "-"}) ; recours : version DataStore horaire`
+		)
+		return nil
+	end
+	task.spawn(function()
+		local ok, err = updateWithRetry(`copie de migration {key}`, key, function()
+			return backup, { userId }
+		end)
+		if ok then
+			anomalies.migrationBackups = (anomalies.migrationBackups or 0) + 1
+		else
+			anomalies.migrationBackupFailed = (anomalies.migrationBackupFailed or 0) + 1
+			warn(`[PlayerData] Copie d'avant migration de {userId} impossible ({key}) : {err}`)
+		end
+	end)
+	return key
+end
+
 local function loadProfile(player: Player)
 	local userId = player.UserId
 	if dataDisabled then
@@ -624,6 +716,8 @@ local function loadProfile(player: Player)
 	local sessionId = HttpService:GenerateGUID(false)
 	local deadline = os.clock() + LOCK_MAX_WAIT
 	local requestedFrom: string? = nil -- détenteur à qui la libération a déjà été demandée
+	-- R-02 : verrou étranger expiré : la libération est demandée UNE fois, puis le verrou est pris.
+	local takeExpired = false
 	waitingUserIds[userId] = (waitingUserIds[userId] or 0) + 1
 	local function stopWaiting()
 		local count = (waitingUserIds[userId] or 1) - 1
@@ -643,11 +737,12 @@ local function loadProfile(player: Player)
 			player:Kick(KICK_LOAD_FAILED)
 			return
 		end
-		local acquired = tryAcquire(userId, sessionId)
+		local acquired = tryAcquire(userId, sessionId, takeExpired)
 		local outcome, data, detail = acquired.outcome, acquired.data, acquired.detail
 		local dropped, corrections, migratedFrom = acquired.dropped, acquired.corrections, acquired.migratedFrom
-		-- Une seule lecture de l'horloge : la branche choisie et l'arrêt de l'attente restent cohérents.
-		local keepWaiting = outcome == "Locked" and os.clock() < deadline
+		-- Une seule lecture de l'horloge : la branche choisie et l'arrêt de l'attente restent cohérents. "Expired" n'arrive
+		-- qu'une fois (takeExpired passe à true) : l'attente reste ouverte pour entendre "Released".
+		local keepWaiting = (outcome == "Locked" and os.clock() < deadline) or outcome == "Expired"
 		if not keepWaiting then
 			stopWaiting()
 		end
@@ -671,13 +766,17 @@ local function loadProfile(player: Player)
 				)
 			end
 			recordCorrections(userId, corrections)
-			-- SAV-04 points 1-2 : version DataStore d'avant la réécriture journalisée, cas comptés.
+			-- SAV-04 points 1-2 : version DataStore d'avant la réécriture journalisée, cas comptés. R-01 : avec sa date
+			-- d'écriture, et copie brute d'avant migration dans une clé séparée.
+			local backupKey = writeMigrationBackup(userId, acquired)
 			local note, counters = SaveAudit.LoadNote(
 				userId,
 				acquired.version,
 				migratedFrom,
 				PlayerData.CURRENT_SCHEMA_VERSION,
-				#corrections
+				#corrections,
+				acquired.updatedTime,
+				backupKey
 			)
 			for _, counter in counters do
 				anomalies[counter] = (anomalies[counter] or 0) + 1
@@ -714,6 +813,22 @@ local function loadProfile(player: Player)
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
 			player:SetAttribute(ATTR.DataState, "Loaded")
 			return
+		elseif outcome == "Expired" then
+			-- R-02 : le détenteur d'un verrou expiré peut encore essayer sa sauvegarde de départ (panne DataStore) : lui
+			-- demander de libérer (il écrit sa progression dans la même écriture), attendre "Released" au plus
+			-- SessionLock.ExpiredAskSeconds, puis prendre le verrou. Sans MessagingService : rien à attendre.
+			takeExpired = true
+			if releaseEnabled and detail ~= nil and detail ~= game.JobId then
+				anomalies.expiredLockAsked = (anomalies.expiredLockAsked or 0) + 1
+				print(
+					`[PlayerData] Verrou expiré de {userId} (serveur {detail}) : libération demandée avant la prise`
+				)
+				if detail ~= requestedFrom then
+					requestedFrom = detail
+					publishRelease("Request", userId, detail)
+				end
+				waitForRelease(userId, SessionLock.ExpiredAskSeconds)
+			end
 		elseif keepWaiting then
 			-- Alpha, lot 1 : demander une fois au détenteur d'effacer son verrou s'il est périmé chez lui, puis attendre
 			-- la tentative suivante (5 s) ou, plus tôt, son message "Released".
@@ -904,6 +1019,52 @@ local function saveSession(state: SessionState, release: boolean): boolean
 	return ok
 end
 
+-- R-03 : un essai d'écriture de l'instantané gardé `final` avec la libération du verrou, seulement si le verrou est
+-- toujours celui de SA session (SessionLock.ReleaseWithFinal). true si écrit (instantané oublié, "Released" publié).
+local function writeFinal(userId: number, final: SessionLock.Final, label: string): boolean
+	local wrote = false
+	local ok = updateWithRetry(`{label} {keyFor(userId)}`, keyFor(userId), function(current: unknown)
+		wrote = false
+		local out = SessionLock.ReleaseWithFinal(current, final)
+		if out == nil then
+			return nil
+		end
+		wrote = true
+		return out, { userId }
+	end, 1)
+	if not ok then
+		return false
+	end
+	if finals[userId] == final then
+		finals[userId] = nil -- écrit, ou verrou repris par une autre session : plus rien à garder
+	end
+	if wrote then
+		anomalies.departureRecovered = (anomalies.departureRecovered or 0) + 1
+		print(`[PlayerData] Instantané de départ de {userId} écrit ({label}) : verrou libéré`)
+		publishRelease("Released", userId, game.JobId)
+	end
+	return wrote
+end
+
+-- R-03 : après l'abandon de la sauvegarde de départ, réessaie l'instantané gardé toutes les FinalRetrySeconds tant qu'il
+-- est gardé (finals[userId] == final : ni écrit par clearStaleLock, ni repris par un retour du joueur ici, ni expiré).
+local function retryFinal(userId: number, final: SessionLock.Final)
+	while not shuttingDown do
+		task.wait(SessionLock.FinalRetrySeconds)
+		if finals[userId] ~= final or shuttingDown then
+			return
+		end
+		-- Retour du joueur sur ce serveur en cours : son chargement lit l'instantané (PreferFinal), pas d'écriture croisée.
+		if releasingUserIds[userId] then
+			continue
+		end
+		local ok, err = pcall(writeFinal, userId, final, "instantané de départ (arrière-plan)")
+		if not ok then
+			warn(`[PlayerData] Réécriture de l'instantané de {userId} : {err}`)
+		end
+	end
+end
+
 local function onPlayerRemoving(player: Player)
 	local ticket = loadTickets[player]
 	if ticket then
@@ -943,21 +1104,26 @@ local function onPlayerRemoving(player: Player)
 	end
 	departureWake[userId] = nil
 	if not state.released and not state.lockLost then
-		-- SAV-02 point 2 : instantané gardé ; écrit avec la libération si un autre serveur demande le verrou.
+		-- SAV-02 point 2 : instantané gardé ; écrit avec la libération si un autre serveur demande le verrou. R-03 : aussi
+		-- réécrit en arrière-plan toutes les FinalRetrySeconds (retryFinal), gardé FinalKeepSeconds.
 		local ok, kept = pcall(buildSnapshot, state, true, os.time())
 		if ok then
 			local final: SessionLock.Final = { sessionId = state.profile.SessionId, data = kept }
 			finals[userId] = final
-			task.delay(LOCK_EXPIRY_SECONDS, function()
+			task.delay(SessionLock.FinalKeepSeconds, function()
 				if finals[userId] == final then
 					finals[userId] = nil
 				end
 			end)
+			if not shuttingDown then
+				task.spawn(retryFinal, userId, final)
+			end
 		end
 		anomalies.departureGaveUp = (anomalies.departureGaveUp or 0) + 1
 		warn(
 			`[PlayerData] Sauvegarde de départ impossible pour {userId} après {attempt} essai(s) : verrou laissé (expire en `
 				.. `{LOCK_EXPIRY_SECONDS // 60} min), instantané gardé {if ok then "" else "IMPOSSIBLE "}pour un autre serveur`
+				.. (if ok then ` et réessayé toutes les {SessionLock.FinalRetrySeconds} s` else "")
 		)
 	end
 	sessions[player] = nil
@@ -976,9 +1142,20 @@ local function onClose()
 	for player in sessions do
 		task.spawn(onPlayerRemoving, player)
 	end
+	-- R-03 : instantanés gardés après un abandon plus ancien : un dernier essai chacun (verrou de SA session seulement).
+	local flushing = 0
+	for userId, final in finals do
+		if not releasingUserIds[userId] then
+			flushing += 1
+			task.spawn(function()
+				pcall(writeFinal, userId, final, "instantané de départ (arrêt)")
+				flushing -= 1
+			end)
+		end
+	end
 	-- S1-04 : attendre aussi les chargements en cours (un UpdateAsync de chargement peut avoir posé le verrou).
 	while
-		(next(sessions) ~= nil or next(releasingUserIds) ~= nil or next(loadTickets) ~= nil)
+		(next(sessions) ~= nil or next(releasingUserIds) ~= nil or next(loadTickets) ~= nil or flushing > 0)
 		and os.clock() - start < SHUTDOWN_TIMEOUT
 	do
 		task.wait(0.25)
@@ -1080,7 +1257,9 @@ end
 -- Compteurs d'anomalies : "stationDropped" (objets écartés), "encodedSize" (profil trop gros ou non codable),
 -- "sanitized" (un compte par champ corrigé à l'assainissement du chargement, J1-01) ; relecture QA du 2026-12-11 :
 -- "migrated" / "correctedProfiles" (SAV-04, un compte par profil), "saveFailed" (écriture ratée), "savePending"
--- (passage en attente), "departureGaveUp" (sauvegarde de départ abandonnée après 8 min) (SAV-02), "nonFinite" (SAV-07).
+-- (passage en attente), "departureGaveUp" (sauvegarde de départ abandonnée après 8 min) (SAV-02), "nonFinite" (SAV-07) ;
+-- relecture des correctifs : "migrationBackups" / "migrationBackupSkipped" / "migrationBackupFailed" (R-01),
+-- "expiredLockAsked" (R-02), "departureRecovered" (R-03 : instantané écrit en arrière-plan ou à l'arrêt).
 function PlayerDataService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
 end

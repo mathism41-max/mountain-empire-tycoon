@@ -100,6 +100,7 @@ local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local LookService = require(script.Parent.LookService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -476,6 +477,7 @@ local function clearPlace(index: number, place: PadPlaces.PadPlace)
 				local lift = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2 + 0.5
 				local to = ground + Vector3.new(0, lift, 0)
 				character:PivotTo(CFrame.lookAt(to, to + facing))
+				MovementService.NoteTeleport(other) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 			end
 		end
 	end

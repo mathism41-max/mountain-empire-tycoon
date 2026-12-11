@@ -25,7 +25,8 @@
 --   SkiFeelRules.RiseLimit (JumpHeight × RiseTolerance + RiseSlackStuds) : anomalie « skiRiseHigh » comptée une fois
 --   par envol, avertissement au plus une fois par minute et par joueur. Pas de sanction : la hauteur ne rapporte ni
 --   argent ni XP et une remise au sol se tromperait après une téléportation du jeu ; sauts vus par le serveur comptés
---   (MET_Debug "SkisFeel"). Ignoré : assis, PlatformStand, racine ancrée, hors mode "Skis".
+--   (MET_Debug "SkisFeel"). Ignoré : balade connue du serveur (MovementService.IsRideExempt), racine ancrée, hors
+--   mode "Skis" (SEC-01 : assis et PlatformStand, posés par le client, ne comptent plus).
 -- - Aucun argent, aucune XP, aucune économie.
 --
 -- API publique (serveur) :
@@ -159,7 +160,9 @@ local function trackRise(player: Player, root: BasePart, humanoid: Humanoid, pro
 	local position = root.Position
 	local last = record.lastPosition
 	record.lastPosition = position
-	if humanoid.Sit or humanoid.PlatformStand or root.Anchored then
+	-- SEC-01 : Humanoid.Sit et PlatformStand (posés par le client) n'exemptent plus ; seules les balades connues du serveur
+	-- (MovementService.IsRideExempt) et une racine ancrée par le serveur.
+	if MovementService.IsRideExempt(player) or root.Anchored then
 		record.groundY, record.airborne, record.flagged = nil, false, false
 		return
 	end

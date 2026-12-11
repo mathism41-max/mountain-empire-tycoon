@@ -75,6 +75,7 @@ local World = require(Shared.Config.World)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -331,6 +332,7 @@ local function eject(chalet: CFrame, boxes: { Summit.SummitBox })
 					and d.Y >= -half.Y - 4
 				then
 					character:PivotTo(CFrame.lookAt(exit.Position, exit.Position + away))
+					MovementService.NoteTeleport(other) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 					break
 				end
 			end
@@ -1025,6 +1027,7 @@ local function travel(player: Player, dir: string): (boolean, string?)
 			and not GroomerService.IsDriving(player)
 		then
 			character:PivotTo(destination)
+			MovementService.NoteTeleport(player) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 		end
 	end)
 	return true, nil

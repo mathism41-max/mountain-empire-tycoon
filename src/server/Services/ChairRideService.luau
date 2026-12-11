@@ -9,8 +9,10 @@
 --   et la place (Utilities/ChairCycle.Assign, heure du serveur, places des autres joueurs exclues). false : retire
 --   l'attribution (le joueur renonce ou est arrivé).
 -- - Rien n'est sauvegardé, aucun argent, aucune XP, aucune réputation : la montée est un déplacement. La position du
---   personnage reste au client (propriétaire réseau) : il s'assoit (Humanoid.Sit, déjà exempté du contrôle de vitesse
---   de MovementService) et suit son siège (Controllers/ChairRideController).
+--   personnage reste au client (propriétaire réseau) : il s'assoit (Humanoid.Sit) et suit son siège
+--   (Controllers/ChairRideController). SEC-01 (audit anti-triche du 2026-12-11) : Humanoid.Sit n'exempte plus du contrôle
+--   de vitesse ; c'est l'attribution du SERVEUR qui exempte (MovementService.SetRideExempt(player, "ChairRide", true) à
+--   l'embarquement, false à chaque retrait de l'attribution, puis RideGraceSeconds pour la descente du siège).
 -- - L'attribution est retirée par le serveur RideGrace s après l'arrivée, au départ du joueur, à la perte du
 --   personnage et si le télésiège disparaît (démolition, vallée libérée).
 --
@@ -35,6 +37,7 @@ local Network = require(Shared.Types.Network)
 local TrackModels = require(Shared.Utilities.TrackModels)
 
 local GroomerService = require(script.Parent.GroomerService)
+local MovementService = require(script.Parent.MovementService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
 local TelemetryService = require(script.Parent.TelemetryService)
 
@@ -99,6 +102,9 @@ local function loopOf(model: Model): Loop?
 end
 
 local function clear(player: Player)
+	if riders[player] ~= nil then
+		MovementService.SetRideExempt(player, "ChairRide", false)
+	end
 	riders[player] = nil
 	if player:GetAttribute(PATTR.ChairRide) ~= nil then
 		player:SetAttribute(PATTR.ChairRide, nil)
@@ -187,6 +193,7 @@ function ChairRideService.Board(player: Player): (boolean, string?)
 		arriveAt = assignment.arriveAt,
 	}
 	riders[player] = rider
+	MovementService.SetRideExempt(player, "ChairRide", true)
 	boarded += 1
 	TelemetryService.Milestone(player, "FirstLift") -- DEC-107 G : entonnoir d'arrivée, étape « 1re remontée »
 	player:SetAttribute(
@@ -291,6 +298,7 @@ function ChairRideService.Register(
 		end
 		local seatAt = ChairCycle.SeatCFrame(bestLoop, bestLoop.boardS, ChairLift.GripDrop)
 		root.CFrame = seatAt * CFrame.new(0, 3, 4)
+		MovementService.NoteTeleport(player)
 		local ok, refusal = ChairRideService.Board(player)
 		local reply = ChairRideService.GetDebug(player)
 		reply.ok = ok
@@ -321,7 +329,7 @@ function ChairRideService.Init() end
 function ChairRideService.Start()
 	Net.OnServerEvent(Network.Names.ChairRide, validate, onChairRide)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		riders[player] = nil
+		riders[player] = nil -- exemption oubliée par MovementService au départ du joueur
 	end)
 	local function watch(player: Player)
 		player.CharacterRemoving:Connect(function()

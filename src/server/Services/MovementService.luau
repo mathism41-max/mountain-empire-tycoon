@@ -7,7 +7,7 @@
 --   pendant un ×2).
 -- - SprintSet(on) : INTENTION seulement (un booléen, schéma MovementRules.IsValidSprintRequest, seau 6 / 4 par s de
 --   Types/Network, rejet silencieux compté par Net). Aucune vitesse n'est lue du client. La course est ignorée pendant
---   la conduite de la dameuse (GroomerService.IsDriving) et assis (Humanoid.Sit) ; construction, menu et cinématique
+--   la conduite de la dameuse (motif "Groomer" de SetRideExempt, posé par GroomerService) et assis (Humanoid.Sit) ; construction, menu et cinématique
 --   sont des états du client, qui n'envoie alors pas de course (et fige son personnage localement).
 -- - EarlySpeedSet(on) (DEC-071, lot U0-A) : INTENTION seulement (un booléen, MovementRules.IsValidEarlySpeedRequest,
 --   seau 4 / 2 par s). Activation refusée (attribut remis à false) si le ×2 du début n'est plus disponible
@@ -27,13 +27,16 @@
 --   plafond (amplitude de Humanoid:Move, Controllers/SkiController) sans jamais écrire WalkSpeed. "Carry" (skis à
 --   l'épaule en montée raide) : marche 20 / course 32, boost Vitesse minuté gardé, ×2 du début suspendu (§8). "Foot" :
 --   inchangé (×2 du début gardé hors de la neige, DEC-090). Dameuse et assis restent prioritaires.
--- - Contrôle de la vitesse réelle (lot des skis, Config/Movement.SpeedCheck) : toutes les WindowSeconds s, le
---   déplacement HORIZONTAL de la HumanoidRootPart est comparé à la plus haute WalkSpeed écrite ici pendant la fenêtre
---   (SkiRules.SpeedVerdict : × Tolerance + SlackStuds). Strikes fenêtres de suite en excès -> personnage ramené à sa
---   dernière position correcte (compté : GetAnomalies). Saut > TeleportStuds en une fenêtre = téléportation du jeu
---   (base remise à zéro, pas de faute). Ignoré : assis (télésiège), dameuse, mort, PlatformStand, racine ancrée,
---   juste après NoteTeleport. Limite : un client modifié qui se téléporte de plus de TeleportStuds n'est pas ramené
---   (aucun gain d'argent ni d'XP n'en dépend).
+-- - Contrôle de la vitesse réelle (lot des skis ; SEC-01 de l'audit anti-triche du 2026-12-11 ; Config/Movement.SpeedCheck,
+--   règles PURES Utilities/SpeedGuardRules) : toutes les WindowSeconds s, déplacement à plat ET montée de la
+--   HumanoidRootPart comparés à la plus haute WalkSpeed écrite ici pendant la fenêtre (× Tolerance + SlackStuds ; montée
+--   × ClimbFactor + un saut). Marge non utilisée gardée (CarrySeconds : rattrapage d'un client honnête après un gel du
+--   réseau). Excès CUMULÉ de OverBudgetSeconds sur BudgetWindowSeconds -> ramené à sa dernière position correcte. Saut
+--   de plus de TeleportStuds que le serveur n'a pas annoncé -> ramené (drapeau PullOnJump). KickAfterPulls retours
+--   forcés en KickWindowSeconds -> expulsion (KickEnabled). Ignoré : mort, racine ancrée par le serveur, balades connues
+--   du SERVEUR (SetRideExempt : télésiège, dameuse, motoneige, puis RideGraceSeconds), TeleportGraceSeconds après
+--   NoteTeleport, SpawnGraceSeconds après l'apparition. Humanoid.Sit et PlatformStand (posés par le client)
+--   n'exemptent plus. Tout service qui déplace un personnage (PivotTo) appelle NoteTeleport juste après.
 --
 -- - Coffres v7, thermos de vitesse (COFFRES_V7 §5.2, Features.ItemsV7) : +10 % à pied, sur les skis et à la course,
 --   jamais en course (bonus 0), jamais assis ni en dameuse ; le x2 du début ou le boost Vitesse ne se cumulent pas (le
@@ -52,7 +55,12 @@
 --                                                     plafond du sol (studs/s) ; WalkSpeed posée tout de suite
 --   MovementService.GetSkiMode(player): SkiMode      -- dernier mode reçu de SkiService ("Foot" par défaut)
 --   MovementService.NoteTeleport(player)             -- un service vient de déplacer le personnage (contrôle de vitesse)
---   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump"
+--   MovementService.SetRideExempt(player, reason, on) -- SEC-01 : balade connue du serveur ("ChairRide", "Groomer",
+--                                                     "Snowmobile") ; off : exemptée encore RideGraceSeconds
+--   MovementService.IsRideExempt(player): boolean     -- balade en cours ou dans son délai
+--   MovementService.IsGroomerDriving(player): boolean -- motif "Groomer" actif (contexte de vitesse)
+--   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump", "speedJumpPulled",
+--                                                     "speedClimb", "speedSettle", "speedKicked"
 --   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
 --   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
@@ -68,8 +76,10 @@ local MovementRules = require(Shared.Utilities.MovementRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local SkiRules = require(Shared.Utilities.SkiRules)
+local SpeedGuardRules = require(Shared.Utilities.SpeedGuardRules)
 
-local GroomerService = require(script.Parent.GroomerService)
+-- SEC-01 : plus de dépendance à GroomerService (c'est lui qui appelle SetRideExempt) : MovementService ne dépend que du
+-- profil, donc tout service qui déplace un personnage peut l'appeler sans boucle de require.
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local HUMANOID_WAIT_SECONDS = 10
@@ -86,7 +96,7 @@ type Track = {
 	at: number, -- os.clock() du début de la fenêtre
 	position: Vector3, -- position de la racine au début de la fenêtre
 	anchor: Vector3, -- dernière position correcte (retour en cas d'excès)
-	strikes: number,
+	guard: SpeedGuardRules.Guard, -- budget d'excès, réserve, recalage après un retour (SEC-01)
 	warnedAt: number,
 }
 
@@ -100,7 +110,21 @@ local skiModes: { [Player]: SkiMode } = {}
 local skiCaps: { [Player]: number } = {}
 local peaks: { [Player]: number } = {} -- plus haute WalkSpeed écrite depuis le début de la fenêtre de contrôle
 local tracks: { [Player]: Track } = {}
-local anomalies: { [string]: number } = { speedPulled = 0, speedOver = 0, speedJump = 0 }
+local anomalies: { [string]: number } = {
+	speedPulled = 0,
+	speedOver = 0,
+	speedJump = 0,
+	speedJumpPulled = 0,
+	speedClimb = 0,
+	speedSettle = 0,
+	speedKicked = 0,
+}
+-- SEC-01 : balades connues du serveur (motif -> fin de l'exemption, math.huge pendant la balade), délai après une
+-- téléportation du serveur ou l'apparition (os.clock), retours forcés gardés d'un personnage à l'autre (expulsion).
+local rides: { [Player]: { [string]: number } } = {}
+local graceUntil: { [Player]: number } = {}
+local pullHistory: { [Player]: { number } } = {}
+local KICK_MESSAGE = "Déplacement anormal détecté plusieurs fois : tu as été déconnecté. Reviens quand tu veux !"
 -- Coffres v7 : source du bonus du thermos (ItemsV7Service) et dernier bonus lu par joueur.
 local bonusSource: ((Player) -> number)? = nil
 local bonuses: { [Player]: number } = {}
@@ -117,10 +141,15 @@ local function humanoidOf(player: Player): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
+local function groomerOn(player: Player): boolean
+	local list = rides[player]
+	return list ~= nil and list.Groomer == math.huge
+end
+
 local function contextOf(player: Player, humanoid: Humanoid): MovementRules.MoveContext
 	if humanoid.Health <= 0 then
 		return "Absent"
-	elseif GroomerService.IsDriving(player) then
+	elseif groomerOn(player) then
 		return "Groomer"
 	elseif humanoid.Sit then
 		return "Seated"
@@ -266,9 +295,43 @@ function MovementService.GetSkiMode(player: Player): SkiMode
 	return skiModes[player] or "Foot"
 end
 
--- Un service vient de déplacer le personnage (téléportation du jeu) : la fenêtre de contrôle repart de là.
+-- Un service vient de déplacer le personnage (téléportation du jeu) : la fenêtre de contrôle repart de là, sans
+-- contrôle pendant TeleportGraceSeconds (positions du client encore en route).
 function MovementService.NoteTeleport(player: Player)
 	tracks[player] = nil
+	graceUntil[player] = math.max(graceUntil[player] or -math.huge, os.clock() + CHECK.TeleportGraceSeconds)
+end
+
+-- SEC-01 : balade connue du SERVEUR (télésiège : ChairRideService ; dameuse : GroomerService ; motoneige :
+-- SnowmobileService). on = true : exemptée tant que la balade dure ; false : encore RideGraceSeconds (descente du
+-- siège, positions en route), puis contrôle repris depuis la position du moment. Motif "Groomer" : contexte de vitesse
+-- (course ignorée), vitesse recalculée à chaque changement (remplace l'écoute de GroomerService.DriveEnded).
+function MovementService.SetRideExempt(player: Player, reason: string, on: boolean)
+	if not SpeedGuardRules.IsValidReason(reason) then
+		return
+	end
+	local now = os.clock()
+	local list = SpeedGuardRules.PruneRides(rides[player], now) or {}
+	local wasGroomer = list.Groomer == math.huge
+	if on then
+		list[reason] = math.huge
+	elseif list[reason] ~= nil then
+		list[reason] = SpeedGuardRules.RideReleasedUntil(now)
+	end
+	rides[player] = if next(list) ~= nil then list else nil
+	tracks[player] = nil
+	if reason == "Groomer" and wasGroomer ~= (on == true) then
+		MovementService.Refresh(player)
+	end
+end
+
+function MovementService.IsRideExempt(player: Player): boolean
+	return SpeedGuardRules.IsExempt(rides[player], nil, os.clock())
+end
+
+-- Remplace GroomerService.IsDriving dans ce service (SEC-01 : sans require de GroomerService).
+function MovementService.IsGroomerDriving(player: Player): boolean
+	return groomerOn(player)
 end
 
 function MovementService.GetAnomalies(): { [string]: number }
@@ -297,12 +360,54 @@ end
 
 -- ===== Contrôle de la vitesse réelle =====
 
-local function exempt(player: Player, humanoid: Humanoid, root: BasePart): boolean
-	return humanoid.Health <= 0
-		or humanoid.Sit
-		or humanoid.PlatformStand
-		or root.Anchored
-		or GroomerService.IsDriving(player)
+-- SEC-01 : seules les décisions du SERVEUR exemptent (mort, racine ancrée par le serveur, balade connue, délai après
+-- une téléportation ou l'apparition) ; Humanoid.Sit et PlatformStand, posés par le client, n'exemptent plus.
+local function exempt(player: Player, humanoid: Humanoid, root: BasePart, now: number): boolean
+	return humanoid.Health <= 0 or root.Anchored or SpeedGuardRules.IsExempt(rides[player], graceUntil[player], now)
+end
+
+local function newTrack(character: Model, position: Vector3, now: number, previous: Track?): Track
+	return {
+		character = character,
+		at = now,
+		position = position,
+		anchor = position,
+		guard = SpeedGuardRules.New(),
+		warnedAt = if previous then previous.warnedAt else -math.huge,
+	}
+end
+
+-- Retour forcé à la dernière position correcte. `counted` : vrai retour (compté pour l'expulsion), sinon recalage
+-- pendant PullSettleSeconds après un retour (le client n'a pas encore reçu sa position).
+local function pullBack(player: Player, character: Model, root: BasePart, track: Track, now: number, counted: boolean)
+	local back = track.anchor
+	character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
+	root.AssemblyLinearVelocity = Vector3.zero
+	track.position = back
+	if not counted then
+		anomalies.speedSettle += 1
+		return
+	end
+	-- Retours gardés par joueur : un nouveau personnage ne remet pas le compteur de l'expulsion à zéro.
+	local history = table.clone(track.guard)
+	history.pulls = pullHistory[player] or {}
+	local kick, guard = SpeedGuardRules.AfterPull(history, now)
+	track.guard = guard
+	pullHistory[player] = guard.pulls
+	if now - track.warnedAt >= WARN_INTERVAL then
+		track.warnedAt = now
+		warn(
+			`[Movement] {player.Name} ({player.UserId}) plus rapide que permis : ramené ({#guard.pulls} retour(s) en `
+				.. `{CHECK.KickWindowSeconds} s)`
+		)
+	end
+	if kick then
+		anomalies.speedKicked += 1
+		warn(
+			`[Movement] {player.Name} ({player.UserId}) expulsé : {#guard.pulls} retours forcés en {CHECK.KickWindowSeconds} s`
+		)
+		player:Kick(KICK_MESSAGE)
+	end
 end
 
 local function checkPlayer(player: Player, now: number)
@@ -318,46 +423,46 @@ local function checkPlayer(player: Player, now: number)
 	peaks[player] = walk -- la fenêtre suivante repart de la valeur actuelle
 	local track = tracks[player]
 	local position = root.Position
-	if track == nil or track.character ~= character or exempt(player, humanoid, root) then
-		tracks[player] = {
-			character = character,
-			at = now,
-			position = position,
-			anchor = position,
-			strikes = 0,
-			warnedAt = if track then track.warnedAt else -math.huge,
-		}
+	if track == nil or track.character ~= character or exempt(player, humanoid, root, now) then
+		tracks[player] = newTrack(character, position, now, track)
 		return
 	end
-	local distance = ((position - track.position) * HORIZONTAL).Magnitude
-	local verdict = SkiRules.SpeedVerdict(distance, now - track.at, peak)
+	local delta = position - track.position
+	local horizontal = (delta * HORIZONTAL).Magnitude
+	local seconds = now - track.at
+	local verdict, guard = SpeedGuardRules.Step(track.guard, {
+		horizontal = horizontal,
+		rise = delta.Y,
+		seconds = seconds,
+		allowedSpeed = peak,
+		now = now,
+	})
+	track.guard = guard
 	track.at = now
 	track.position = position
-	if verdict == "Jump" then
-		anomalies.speedJump += 1
+	if verdict == "Ok" then
 		track.anchor = position
-		track.strikes = 0
-	elseif verdict == "Over" then
-		anomalies.speedOver += 1
-		track.strikes += 1
-		if track.strikes >= CHECK.Strikes then
-			anomalies.speedPulled += 1
-			track.strikes = 0
-			local back = track.anchor
-			character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
-			root.AssemblyLinearVelocity = Vector3.zero
-			track.position = back
-			if now - track.warnedAt >= WARN_INTERVAL then
-				track.warnedAt = now
-				warn(
-					`[Movement] {player.Name} plus rapide que sa vitesse permise : ramené ({math.floor(distance)} studs)`
-				)
-			end
-		end
-	else
-		track.strikes = 0
-		track.anchor = position
+		return
 	end
+	local flat, climb = SpeedGuardRules.Allowances(peak, seconds)
+	if delta.Y > climb and horizontal <= flat then
+		anomalies.speedClimb += 1 -- excès dû à la montée seule (vol)
+	end
+	if verdict == "Over" then
+		anomalies.speedOver += 1
+		return
+	elseif verdict == "Jump" then
+		anomalies.speedJump += 1
+		if not CHECK.PullOnJump then
+			track.anchor = position -- drapeau coupé : comportement d'avant SEC-01 (base reprise, pas de faute)
+			return
+		end
+		anomalies.speedJumpPulled += 1
+	elseif verdict == "Pull" then
+		anomalies.speedOver += 1
+		anomalies.speedPulled += 1
+	end
+	pullBack(player, character, root, track, now, verdict ~= "Settle")
 end
 
 local function checkSpeeds()
@@ -383,6 +488,8 @@ local function onCharacterAdded(player: Player, character: Model)
 	sprinting[player] = false
 	targets[player] = nil
 	tracks[player] = nil
+	-- SEC-01 : l'apparition puis la pose au point d'apparition (ValleyService) ne sont jamais une faute.
+	graceUntil[player] = os.clock() + CHECK.SpawnGraceSeconds
 	task.spawn(function()
 		local humanoid = character:WaitForChild("Humanoid", HUMANOID_WAIT_SECONDS)
 		if humanoid and humanoid:IsA("Humanoid") and player.Character == character then
@@ -406,9 +513,6 @@ function MovementService.Init() end
 function MovementService.Start()
 	Net.OnServerEvent(Network.Names.SprintSet, MovementRules.IsValidSprintRequest, onSprintSet)
 	Net.OnServerEvent(Network.Names.EarlySpeedSet, MovementRules.IsValidEarlySpeedRequest, onEarlySpeedSet)
-	GroomerService.DriveEnded:Connect(function(player: Player, _info)
-		MovementService.Refresh(player)
-	end)
 	-- U0-B (U0A-03) : outils débloqués lus dans le profil dès qu'il est chargé (attributs du ×2 du début à jour).
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		MovementService.Refresh(player)
@@ -427,6 +531,9 @@ function MovementService.Start()
 		peaks[player] = nil
 		tracks[player] = nil
 		bonuses[player] = nil
+		rides[player] = nil
+		graceUntil[player] = nil
+		pullHistory[player] = nil
 	end)
 	-- Coffres v7 : thermos de vitesse (début, fin, course), un relevé par seconde.
 	task.spawn(function()
