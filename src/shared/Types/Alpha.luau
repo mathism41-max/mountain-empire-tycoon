@@ -199,6 +199,10 @@ export type CollectionData = {
 	-- DEC-136 point 2 (`cb`, Utilities/CollectionSave) : état des bonus de coffre (argent du jour, bon, aurore offerte).
 	-- Seul écrivain : ChestBonusService. Absent sur disque = défauts.
 	chestBonus: { day: number, moneyTenths: number, couponLeft: number, aurora: number },
+	-- 2026-12-11 (`ms`, Utilities/CollectionSave ; écran des habillages, Utilities/SnowmobileSkinRules) : habillage de la
+	-- motoneige CHOISI : "" automatique (le plus rare possédé), "Origin", ou identifiant peint possédé. Seul écrivain :
+	-- SnowmobileService (Remote SnowmobileSkinEquip). Absent sur disque = "".
+	snowSkin: string,
 }
 
 -- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->

@@ -22,6 +22,7 @@ local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
 local RobuxShopRules = require(ReplicatedStorage.Shared.Utilities.RobuxShopRules)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
+local Snowmobile = require(ReplicatedStorage.Shared.Config.Snowmobile)
 local Story = require(ReplicatedStorage.Shared.Config.Story)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
@@ -887,6 +888,16 @@ return function(test: TestKit.TestFn)
 			couponLeft = caps.BonusCouponMax,
 			aurora = 1,
 		}
+		-- 2026-12-11 (`ms`) : habillage de motoneige CHOISI, à la place la plus haute de l'ordre figé (le plus de chiffres).
+		local skinPick, skinIndex = "", -1
+		for _, skinId in Snowmobile.SkinCards do
+			local index = Catalog.Index[skinId]
+			if index ~= nil and index > skinIndex then
+				skinPick, skinIndex = skinId, index
+			end
+		end
+		True(skinIndex > 0 and collection.owned[skinPick] == true, "habillage choisi possédé")
+		collection.snowSkin = skinPick
 		-- Schéma v19 : historique des coffres plein (20 entrées, tous les bits à leur maximum : 74 bits par entrée).
 		local history = {}
 		for index = 1, CollectionSave.HistoryMax do
@@ -981,6 +992,9 @@ return function(test: TestKit.TestFn)
 		Equal(reread.collection.auroraNext, collection.auroraNext, "aurore relue (v23)")
 		Equal(reread.collection.purpleSeen, collection.purpleSeen, "soirs violets relus (v23)")
 		SameDeep(reread.collection.chestBonus, collection.chestBonus, "bonus des coffres relus (cb, DEC-136)")
+		Equal(reread.collection.snowSkin, collection.snowSkin, "habillage de motoneige choisi relu (ms, 2026-12-11)")
+		local msBytes = #HttpService:JSONEncode({ ms = (encoded :: any).collection.ms }) - 2
+		True(msBytes > 0 and msBytes <= 12, `sous-clé ms au pire cas : {msBytes} octets (compris dans le total)`)
 		Equal(#reread.collection.history, CollectionSave.HistoryMax, "historique des coffres relu (v19)")
 		Equal(reread.collection.history[1].serial, CollectionSave.SerialMax)
 		Equal(dropped, 0)

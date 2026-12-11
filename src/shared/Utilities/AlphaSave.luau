@@ -81,6 +81,7 @@ function AlphaSave.DefaultCollection(): Alpha.CollectionData
 		tip = v6.tip,
 		purpleSeen = v6.purpleSeen,
 		chestBonus = v6.chestBonus,
+		snowSkin = v6.snowSkin,
 	}
 end
 
@@ -281,6 +282,7 @@ local function decodeCollection(raw: unknown, tally: Tally): Alpha.CollectionDat
 		tip = v6.tip,
 		purpleSeen = v6.purpleSeen,
 		chestBonus = v6.chestBonus,
+		snowSkin = v6.snowSkin,
 	}
 end
 
@@ -569,6 +571,7 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 			tp = compact.tp,
 			vp = compact.vp,
 			cb = compact.cb, -- DEC-136 point 2 (sans cette ligne, `cb` n'arrivait jamais sur le disque)
+			ms = compact.ms, -- 2026-12-11 : habillage choisi de la motoneige (absent = automatique)
 		},
 		discoveries = table.clone(fields.discoveries),
 		guide = { f = guide.flakes, b = guide.best, v = guide.nextVisitIn, l = guide.boostLeft, p = guide.boostPct },

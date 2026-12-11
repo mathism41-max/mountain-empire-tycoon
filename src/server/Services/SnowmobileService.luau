@@ -28,8 +28,8 @@
 --   par SetRideStats (Studio, MET_Debug "SnowmobileStats"), en mode libre seulement ;
 --   course (SetRacing) : égalité, et la balade s'arrête ("Race").
 -- - AUCUN effet sur l'argent, la recette, la réputation ni l'XP : ce service ne requiert ni EconomyService ni aucun
---   service d'argent ; il ne fait que LIRE le profil (palier, collection) pour le déblocage. Rien n'est sauvegardé
---   (aucun champ de profil : SaveV8.spec inchangé).
+--   service d'argent ; il ne fait que LIRE le profil (palier, collection) pour le déblocage. Une seule écriture : le
+--   choix de l'habillage (ci-dessous).
 -- - Passager : ami du conducteur (Player:IsFriendsWith sous pcall, mis en cache par paire ; dans Studio, les joueurs de
 --   test sont acceptés), à moins de BoardDistance studs (à plat) et de SummonMaxDrop studs en hauteur, ni en l'air ni
 --   assis, capacité Passager du conducteur, place libre ET ouverte : le conducteur ferme ou rouvre sa place
@@ -44,6 +44,13 @@
 --   (Config/SnowmobileFx.Overlays, MET_Assets.Collection, attribut OverlayOf, même pivot) est posé DANS le Model de la
 --   motoneige : pièces ancrées, sans collision ni requête ni contact, déplacées avec elle, détruites avec elle à la
 --   descente. Modèle absent : recoloration seule, sans erreur (un message en Studio).
+-- - Écran des habillages (2026-12-11, Remote SnowmobileSkinEquip(skinId?), Utilities/SnowmobileSkinRules) : nil =
+--   automatique, sinon identifiant de la liste fermée Config/Snowmobile.SkinCards ("Origin" compris). Net : seau bas +
+--   schéma exact ; possession lue dans le PROFIL (SnowmobileSkinRules.Check : "Invalid" | "Locked") ; écrit
+--   collection.snowSkin (sous-clé `ms` de CollectionSave, budget SaveV8) et MarkDirty ; attributs Player
+--   SnowmobileSkinChoice / SnowmobileSkinActive / SnowmobileSkinsOwned (relus avec SnowmobileReady). Appliqué au
+--   PROCHAIN départ : une motoneige déjà sortie garde son habillage (rebâtir le modèle, l'habillage 3D, les effets du
+--   client et la capacité en pleine balade n'est pas simple). Aucun argent, XP ni beauté.
 -- - Capacités des habillages (SnowmobileAbility, intention SANS argument) : "Dash" (élan des flammes : poussée et
 --   vitesse max relevée quelques secondes, bornée à HardMaxSpeed) et "MountainCall" (klaxon d'appel : attribut
 --   AbilityUntil, repère montré aux amis par leur client). Conducteur seulement, hors course, recharge sur l'horloge
@@ -64,6 +71,7 @@
 --   SnowmobileService.SetDebugOverride(player, on): boolean   -- Studio : drapeau et déblocage ignorés pour ce joueur
 --   SnowmobileService.UseAbility(player): (boolean, ActionError?, number?) -- capacité de l'habillage (conducteur)
 --   SnowmobileService.SetDebugSkin(player, skinId?): boolean  -- Studio : habillage imposé au prochain départ
+--   SnowmobileService.EquipSkin(player, skinId?): (boolean, ActionError?) -- choix sauvegardé (Remote SnowmobileSkinEquip)
 --   SnowmobileService.DebugDrive(player, throttle, steer, seconds): boolean -- Studio : intentions par la VRAIE Remote
 
 local CollectionService = game:GetService("CollectionService")
@@ -85,6 +93,7 @@ local Snowmobile = require(Shared.Config.Snowmobile)
 local SnowmobileFx = require(Shared.Config.SnowmobileFx)
 local SnowmobileFxRules = require(Shared.Utilities.SnowmobileFxRules)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
+local SnowmobileSkinRules = require(Shared.Utilities.SnowmobileSkinRules)
 local Station = require(Shared.Types.Station)
 local World = require(Shared.Config.World)
 
@@ -201,6 +210,24 @@ local function unlocked(player: Player): boolean
 	return SnowmobileRules.IsUnlockedFor(RenownTier.TierOf(profile.Data), (profile.Data :: any).collection)
 end
 
+local function setIfChanged(player: Player, name: string, value: string)
+	if player:GetAttribute(name) ~= value then
+		player:SetAttribute(name, value)
+	end
+end
+
+-- Écran des habillages : choix sauvegardé, habillage du prochain départ, cartes possédées (lus dans le profil).
+local function publishSkins(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	local choice, active, owned = SnowmobileSkinRules.Publish((profile.Data :: any).collection)
+	setIfChanged(player, PATTR.SnowmobileSkinChoice, choice)
+	setIfChanged(player, PATTR.SnowmobileSkinActive, active)
+	setIfChanged(player, PATTR.SnowmobileSkinsOwned, owned)
+end
+
 local function publishReady(player: Player)
 	if player.Parent ~= Players then
 		return
@@ -209,6 +236,8 @@ local function publishReady(player: Player)
 	if player:GetAttribute(PATTR.SnowmobileReady) ~= ready then
 		player:SetAttribute(PATTR.SnowmobileReady, ready)
 	end
+	-- Habillages gagnés aux coffres ou au pack : vus par l'écran en READY_REFRESH_SECONDS au plus.
+	publishSkins(player)
 end
 
 -- ===== Monde : terrain, zone, obstacles =====
@@ -1066,6 +1095,30 @@ function SnowmobileService.SetDebugSkin(player: Player, skinId: unknown): boolea
 	return true
 end
 
+-- Écran des habillages (2026-12-11) : choix SAUVEGARDÉ de l'habillage (nil = automatique, le plus rare possédé ;
+-- "Origin" = modèle d'origine ; sinon un habillage peint POSSÉDÉ). La possession est lue dans le profil, jamais
+-- fournie par le client. Appliqué au PROCHAIN départ. (true, nil) ou (false, "Unavailable" | "Invalid" | "Locked").
+function SnowmobileService.EquipSkin(player: Player, skinId: unknown): (boolean, ActionError?)
+	if not SnowmobileService.Enabled(player) then
+		return false, "Unavailable"
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	local collection = if profile then (profile.Data :: any).collection else nil
+	if typeof(collection) ~= "table" then
+		return false, "Unavailable"
+	end
+	local value, refusal = SnowmobileSkinRules.Check(collection, skinId)
+	if value == nil then
+		return false, (refusal or "Invalid") :: ActionError
+	end
+	if collection.snowSkin ~= value then -- même choix : rien à sauvegarder (un double appui n'écrit rien)
+		collection.snowSkin = value
+		PlayerDataService.MarkDirty(player)
+	end
+	publishSkins(player)
+	return true, nil
+end
+
 -- Le conducteur ouvre ou ferme sa place passager (DEC-097 point 27). Fermer fait descendre le passager ("Driver").
 function SnowmobileService.SetSeatOpen(player: Player, open: boolean): boolean
 	local session = sessions[player]
@@ -1137,6 +1190,11 @@ function SnowmobileService.GetDebugState(player: Player): { [string]: any }
 		state.boostFactor = math.round(SnowmobileRules.BoostFactor(drive, now) * 100) / 100
 	end
 	state.debugSkin = debugSkins[player]
+	local profile = PlayerDataService.GetProfile(player)
+	local collection = if profile then (profile.Data :: any).collection else nil
+	state.skinChoice = SnowmobileSkinRules.ChoiceOf(collection)
+	state.skinNext = SnowmobileSkinRules.ActiveOf(collection)
+	state.skinsOwned = SnowmobileSkinRules.OwnedList(collection)
 	return state
 end
 
@@ -1223,6 +1281,19 @@ local function onAbility(player: Player)
 	})
 end
 
+local function onSkinEquip(player: Player, skinId: unknown)
+	local ok, refusal = SnowmobileService.EquipSkin(player, skinId)
+	if not ok then
+		count(`Skin{refusal or "Invalid"}`)
+	end
+	sendResult(player, {
+		action = "SnowmobileSkinEquip",
+		ok = ok,
+		error = refusal,
+		item = if ok and typeof(skinId) == "string" then skinId else nil,
+	})
+end
+
 local function onSeat(player: Player, open: unknown)
 	local ok = SnowmobileService.SetSeatOpen(player, open == true)
 	if not ok then
@@ -1276,6 +1347,7 @@ function SnowmobileService.Start()
 	Net.OnServerEvent(Network.Names.SnowmobileBoard, SnowmobileRules.IsValidBoard, onBoard)
 	Net.OnServerEvent(Network.Names.SnowmobileSeat, validateSeat, onSeat)
 	Net.OnServerEvent(Network.Names.SnowmobileAbility, SnowmobileRules.IsValidAbility, onAbility)
+	Net.OnServerEvent(Network.Names.SnowmobileSkinEquip, SnowmobileSkinRules.IsValidRequest, onSkinEquip)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publishReady(player)
 	end)

@@ -111,6 +111,7 @@ export type RemoteName =
 	| "SnowmobileBoard"
 	| "SnowmobileSeat"
 	| "SnowmobileAbility"
+	| "SnowmobileSkinEquip"
 	| "ChairRide"
 	| "BagUse"
 	| "BagAssign"
@@ -978,6 +979,19 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : capacité de l'habillage de la motoneige (élan, klaxon d'appel)",
 	},
+	-- Client -> serveur : (skinId: string?) « je choisis cet habillage pour ma motoneige » (écran des habillages,
+	-- 2026-12-11). nil = automatique (le plus rare possédé) ; sinon identifiant de la LISTE FERMÉE
+	-- Config/Snowmobile.SkinCards ("Origin" = motoneige d'origine) : schéma SnowmobileSkinRules.IsValidRequest (rien
+	-- d'autre). Le serveur vérifie la POSSESSION dans le profil (SnowmobileSkinRules.Check : "Locked" sinon), écrit
+	-- collection.snowSkin (sous-clé `ms`, comptée dans le budget SaveV8) et publie les attributs SnowmobileSkin*.
+	-- Appliqué au PROCHAIN départ (rien ne change sur une motoneige déjà sortie). Aucun argent, XP ni beauté. Seau bas
+	-- (3 puis 1 toutes les 2 s). Réponse : ActionResult (item = choix, absent si automatique).
+	SnowmobileSkinEquip = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : choisir l'habillage de sa motoneige (liste fermée, ou automatique)",
+	},
 	-- DEC-099 (télésiège animé, Services/ChairRideService) : (board: boolean) « je monte » (true, le personnage attend au
 	-- point d'embarquement d'un télésiège) ou « je descends / je renonce » (false). INTENTION seulement : le serveur
 	-- vérifie personnage vivant, ni dameuse ni motoneige, point d'embarquement à moins de Config/ChairLift.BoardReach
@@ -1223,6 +1237,7 @@ local NAMES = table.freeze({
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
 	SnowmobileSeat = "SnowmobileSeat" :: RemoteName,
 	SnowmobileAbility = "SnowmobileAbility" :: RemoteName,
+	SnowmobileSkinEquip = "SnowmobileSkinEquip" :: RemoteName,
 	ChairRide = "ChairRide" :: RemoteName,
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,

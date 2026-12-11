@@ -94,6 +94,8 @@
 --   D:Invoke("SnowmobileSkin", id?, cible?)        -> Studio : habillage imposé au PROCHAIN départ (SnowmobFlames,
 --                                                    SnowmobChrome, SnowmobileAurora, SnowmobPioneer… ; nil = profil)
 --   D:Invoke("SnowmobileAbility", cible?)          -> capacité de l'habillage (élan, klaxon) par la VRAIE Remote
+--   D:Invoke("SnowmobileEquip", id?, cible?)       -> écran des habillages : choix SAUVEGARDÉ par la VRAIE Remote
+--                                                    SnowmobileSkinEquip ("Origin", SnowmobFlames… ; nil = automatique)
 --   D:Invoke("Snowballs", cible?)                  -> QA m12 : boules de neige (drapeau, dérogation, zone, refus comptés)
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
 --   Collection v6 (B8 à B10, DEC-097 point 30) : ChestsOn, BagOn, RenownOn, Collection, GiveChests, GiveItem, Shards,
@@ -474,6 +476,7 @@ COMMANDS.Help = function(): Reply
 			"SnowmobileSeat <true|false> [cible]  (VRAIE Remote)",
 			"SnowmobileSkin <id|nil> [cible]  (Studio : habillage imposé au prochain départ)",
 			"SnowmobileAbility [cible]  (VRAIE Remote : élan des flammes, klaxon de la chromée)",
+			"SnowmobileEquip <Origin|id|nil> [cible]  (VRAIE Remote : habillage choisi, sauvegardé, prochain départ)",
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
@@ -2255,6 +2258,18 @@ COMMANDS.SnowmobileSkin = function(skinId: unknown, target: unknown): Reply
 	end
 	local done = SnowmobileService.SetDebugSkin(player, skinId)
 	return snowmobileReply(player, done, if done then nil else "Studio + id de Config/Snowmobile.Skins (ou nil)")
+end
+
+-- 2026-12-11 : écran des habillages, choix SAUVEGARDÉ par la VRAIE Remote (seau, schéma, possession lue dans le profil).
+-- "nil" (texte) vaut nil : retour au choix automatique.
+COMMANDS.SnowmobileEquip = function(skinId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local id = if skinId == "nil" then nil else skinId
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileSkinEquip, player, id)
+	return snowmobileReply(player, dispatched, why)
 end
 
 COMMANDS.SnowmobileAbility = function(target: unknown): Reply

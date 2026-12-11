@@ -4983,6 +4983,33 @@ Strings.Snowmobile = deepFreeze({
 	TouchThrottle = "Accélérer",
 	TouchBrake = "Freiner",
 	TouchExit = "Descendre",
+	-- Écran des habillages (2026-12-11, UI/SnowmobileUi ; Remote SnowmobileSkinEquip). Étiquette 16 caractères au plus,
+	-- boutons 22, lignes 60.
+	Skins = "Habillage", -- étiquette au-dessus de l'écran de conduite (croix haut / L / toucher)
+	SkinsTitle = "Habillages", -- enseigne de la fenêtre
+	SkinNote = "Ton choix vaut pour ta prochaine sortie en motoneige.",
+	SkinOrigin = "Origine",
+	SkinOriginRarity = "D'origine",
+	SkinEquip = "Équiper",
+	SkinEquipped = "✔ Équipé",
+	SkinLockedButton = "🔒 Verrouillé",
+	SkinActive = "✔ En place",
+	SkinActiveAuto = "✔ En place (auto)",
+	SkinLocked = "🔒 Pas encore à toi",
+	SkinAuto = "Le plus rare (auto)",
+	SkinAutoOn = "✔ Le plus rare (auto)",
+	SkinClose = "Fermer",
+	SkinDone = "{name} : pour ta prochaine sortie.",
+	SkinDoneAuto = "Ton habillage le plus rare : pour ta prochaine sortie.",
+	SkinHelpPad = "Croix : Équiper · Triangle : le plus rare · Rond : fermer",
+	SkinHelpKeys = "Clic : Équiper · Retour arrière : fermer",
+	SkinHelpTouch = "Touche « Équiper » sous une carte.",
+	SkinRefused = {
+		Locked = "Tu n'as pas encore cet habillage : gagne-le aux coffres.",
+		Invalid = "Cet habillage n'existe pas.",
+		Unavailable = "La motoneige n'est pas disponible.",
+		Default = "Impossible de changer d'habillage pour l'instant.",
+	},
 })
 
 -- Menu « Construire » à 3 onglets Bâtir · Décor · Modèles (DEC-098, docs/ui/CONSTRUIRE_MODELES.md). Noms et notes des
