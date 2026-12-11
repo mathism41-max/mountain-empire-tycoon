@@ -30,6 +30,7 @@
 -- Soirée de test (2026-12-10, décision du créateur, docs/ui/HUD.md §10) : cette fenêtre est l'onglet « Cadeau du
 -- jour » de la Boutique (médaillon, croix droite / R) ; intercalaires UI/ShopTabs en haut (à la place de l'enseigne) :
 -- « Coffres » (UI/ChestPicker) seulement coffres allumés (ChestPicker.IsOn) ; L1 / R1, clic ou toucher pour changer.
+-- 2026-12-11 : 3e onglet « Potions » (UI/PotionsWindow, ItemsV7 publié) ; L1 / R1 passent à l'onglet précédent / suivant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -260,19 +261,27 @@ local function build(playerGui: Instance)
 	)
 	created.gui.Enabled = true
 	screen = created
-	-- Onglet « Coffres » de la Boutique (UI/ShopTabs) : fermer ici, ouvrir le menu des coffres.
-	local function toChests()
+	-- Onglets « Coffres » et « Potions » de la Boutique (UI/ShopTabs) : fermer ici, ouvrir l'autre fenêtre.
+	local function toTab(target: ShopTabs.Tab?)
 		local current = window
-		if not ChestPicker.IsOn() or current == nil then
+		if target == nil or target == "Daily" or current == nil then
+			return
+		end
+		if target == "Chests" and not ChestPicker.IsOn() then
 			return
 		end
 		Feedback.Play("UiConfirm")
 		current.close()
-		ChestPicker.Open()
+		if target == "Chests" then
+			ChestPicker.Open()
+		else
+			ShopTabs.Open(target)
+		end
 	end
 	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 604), {
-		onTab = function()
-			toChests() -- L1 / R1 : deux onglets, l'un ou l'autre mène à l'autre
+		onTab = function(direction: number)
+			local bar = tabs
+			toTab(if bar then bar.other(direction) else nil) -- L1 / R1 : onglet précédent / suivant
 		end,
 	})
 	window = win
@@ -281,9 +290,7 @@ local function build(playerGui: Instance)
 	tabs = ShopTabs.Attach(win, "Daily", {
 		input = deps.input,
 		hasChests = ChestPicker.IsOn,
-		onSwitch = function()
-			toChests()
-		end,
+		onSwitch = toTab,
 	})
 	local body = win.body
 

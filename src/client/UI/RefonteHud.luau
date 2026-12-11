@@ -199,6 +199,9 @@ local skiersFrame: Frame
 local skiersText: TextLabel
 local skiersDelta: TextLabel
 local boostLabels: { [string]: TextLabel } = {}
+-- Éléments posés par d'autres écrans dans le coin droit (bandeau des soirs, minuteurs des potions) : la pile des petites
+-- notifications (UI/PhoneNotice) passe dessous (RefonteHud.AddPhoneAvoid, 2026-12-11).
+local phoneAvoid: { () -> GuiObject? } = {}
 local boostGifts: { [string]: Frame } = {}
 local rushChip: TextLabel? = nil -- DEC-068 : « Coup de feu 1:42 », sous les tuiles de boosts, seulement pendant l'effet
 local guideChip: Frame? = nil -- lot V1-G : « Le Guide des Neiges est dans ta station » (attribut GuideVisitLeft)
@@ -1404,7 +1407,15 @@ local function build(playerGui: Instance)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 		avoid = function(): { GuiObject }
-			return { moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
+			local list: { GuiObject } =
+				{ moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
+			for _, read in phoneAvoid do
+				local ok, object = pcall(read)
+				if ok and typeof(object) == "Instance" and object:IsA("GuiObject") then
+					table.insert(list, object)
+				end
+			end
+			return list
 		end,
 		-- 4e essai (2026-12-10) : la pile descend sous réputation et niveau ; jamais sur la colonne des boosts.
 		below = function(): { GuiObject }
@@ -1947,6 +1958,11 @@ end
 -- Bord droit et bas des plaques Niveau et Réputation (cartouches compris ; pixels écran, repère de AbsolutePosition) :
 -- bandeau des soirs (UI/EveningBadge, DEC-105, 2026-12-11) posé juste dessous, aligné à droite. nil si le HUD est
 -- caché (fenêtre, cinématique), pas monté ou sans plaque visible.
+-- Élément d'un autre écran dans le coin droit (lu à chaque placement) : les petites notifications passent dessous.
+function RefonteHud.AddPhoneAvoid(read: () -> GuiObject?)
+	table.insert(phoneAvoid, read)
+end
+
 function RefonteHud.RightPlatesBottom(): { right: number, bottom: number }?
 	local current = screen
 	if current == nil or not visible or not carnetReady or not current.gui.Enabled then

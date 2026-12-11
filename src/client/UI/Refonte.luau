@@ -73,6 +73,10 @@
 --   Refonte.ToggleRewards) : onglets Cadeau du jour (UI/DailyGift) · Coffres (UI/ChestPicker), UI/ShopTabs, L1 / R1.
 --   L'onglet Coffres n'existe que si le serveur a envoyé ChestState (coffres allumés). Pastille de la Boutique = cadeau
 --   prêt + coffres en réserve ; un coffre qui entre en réserve (Marcel, quête) : pop et message « comment l'ouvrir ».
+-- - Objets à lancer (2026-12-11, DEC-136 point 2, drapeau Features.ItemsV7) : 3e onglet « Potions » de la Boutique
+--   (UI/PotionsWindow, ouvreurs des onglets enregistrés dans UI/ShopTabs), proposition « Utiliser maintenant / Garder »
+--   après un coffre (appelée par ChestController), minuteurs, aurore du serveur et carte de la radio (UI/ConsumablesHud,
+--   sous les plaques de droite et le bandeau des soirs). Refonte.OpenPotions : toucher un minuteur.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,6 +105,9 @@ local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local SaveBanner = require(script.Parent:WaitForChild("SaveBanner"))
 local EveningBadge = require(script.Parent:WaitForChild("EveningBadge"))
 local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
+local ConsumablesHud = require(script.Parent:WaitForChild("ConsumablesHud"))
+local PotionsWindow = require(script.Parent:WaitForChild("PotionsWindow"))
+local ShopTabs = require(script.Parent:WaitForChild("ShopTabs"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
@@ -1024,6 +1031,7 @@ function Refonte.Init(dependencies: Deps)
 		closeWindows = function()
 			DailyGift.Close()
 			ChestPicker.CloseAll() -- QA D2 (2026-12-10) : Mes coffres, Dernières ouvertures, Détails
+			PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 			StationMenu.Close()
 			MapBook.Close()
 			UpgradePanel.Close()
@@ -1128,6 +1136,23 @@ function Refonte.Init(dependencies: Deps)
 		RefonteHud.PulseGift(false)
 		DailyGift.Open()
 	end)
+	-- 2026-12-11 : 3e onglet « Potions » (objets à lancer, DEC-136 point 2) ; ouvreurs des onglets (UI/ShopTabs, L1 / R1).
+	ShopTabs.Register("Daily", function()
+		RefonteHud.PulseGift(false)
+		DailyGift.Open()
+	end)
+	ShopTabs.Register("Chests", function()
+		ChestPicker.Open()
+	end, ChestPicker.IsOn)
+	ShopTabs.Register("Potions", PotionsWindow.Open, PotionsWindow.IsOn)
+	PotionsWindow.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		isBlocked = function(): boolean
+			return playing or Components.call(deps.cinematic, "IsPlaying") == true
+		end,
+	})
 	-- Pastille de la Boutique : suit l'état du serveur (ChestState -> ChestPicker.SetData).
 	local lastStock: number? = nil
 	local lastNoticeAt = -math.huge
@@ -1231,12 +1256,25 @@ function Refonte.Init(dependencies: Deps)
 		uiScaleChanged = deps.uiScaleChanged,
 		slot = RefonteHud.RightPlatesBottom,
 	})
+	-- Objets à lancer (2026-12-11, DEC-136 point 2) : minuteurs sous les plaques et le bandeau des soirs, bandeau
+	-- « Aurore lancée par X », carte de la radio ; les petites notifications passent sous les deux.
+	ConsumablesHud.Init({
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		slot = RefonteHud.RightPlatesBottom,
+		eveningBottom = EveningBadge.Bottom,
+		topBandBottom = RefonteHud.TopBandBottom,
+		onOpen = Refonte.OpenPotions,
+	})
+	RefonteHud.AddPhoneAvoid(EveningBadge.Gui)
+	RefonteHud.AddPhoneAvoid(ConsumablesHud.Gui)
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,
 		closeWindows = function()
 			DailyGift.Close()
 			ChestPicker.CloseAll() -- QA D2 (2026-12-10) : Mes coffres, Dernières ouvertures, Détails
+			PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 			StationMenu.Close()
 			MapBook.Close()
 			UpgradePanel.Close()
@@ -1306,6 +1344,7 @@ function Refonte.Init(dependencies: Deps)
 		end
 		DailyGift.Close()
 		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : jamais une fenêtre des coffres sous la cinématique
+		PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 		MapBook.Close()
 		OfflineCard.Interrupt() -- revient après la cinématique
 		Onboarding.Interrupt() -- idem (jamais marqué « vu » par une interruption)
@@ -1401,8 +1440,11 @@ function Refonte.ToggleRewards()
 		ChestPicker.Close()
 	elseif DailyGift.IsOpen() then
 		DailyGift.Close()
+	elseif PotionsWindow.IsOpen() then
+		PotionsWindow.CloseAll()
 	else
 		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : « Dernières ouvertures » ou « Détails » encore ouverts
+		PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 		StationMenu.Close()
 		MapBook.Close()
 		UpgradePanel.Close()
@@ -1410,6 +1452,20 @@ function Refonte.ToggleRewards()
 		RefonteHud.PulseGift(false)
 		DailyGift.Open()
 	end
+end
+
+-- Onglet « Potions » de la Boutique ouvert directement (toucher un minuteur des potions, UI/ConsumablesHud).
+function Refonte.OpenPotions()
+	if playing or not PotionsWindow.IsOn() then
+		return
+	end
+	DailyGift.Close()
+	ChestPicker.CloseAll()
+	StationMenu.Close()
+	MapBook.Close()
+	UpgradePanel.Close()
+	SpotPads.Close()
+	PotionsWindow.Open()
 end
 
 -- Croix haut / N : « Ma station » (Arbre · Équipe · Station ; l'onglet Station porte l'ancien panneau de réputation).
@@ -1422,6 +1478,7 @@ function Refonte.ToggleStation()
 	else
 		DailyGift.Close()
 		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : une seule fenêtre à la fois
+		PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 		MapBook.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()
@@ -1452,6 +1509,7 @@ function Refonte.ToggleMap()
 	else
 		DailyGift.Close()
 		ChestPicker.CloseAll() -- QA D2 (2026-12-10) : une seule fenêtre à la fois
+		PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 		StationMenu.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()

@@ -5,7 +5,7 @@
 
 local ServerBannerRules = {}
 
-export type Kind = string -- "DiamondFrost" | "GoldenSnow" (autres genres : priorité 0, même règle)
+export type Kind = string -- "DiamondFrost" | "GoldenSnow" | "Aurora" | "AuroraAnon" (autres : priorité 0, même règle)
 
 export type Event = {
 	kind: Kind,
@@ -25,7 +25,8 @@ ServerBannerRules.MinGap = 60 -- s entre deux annonces (« pas plus d'une fois p
 ServerBannerRules.MaxWait = 45 -- s : une annonce en attente plus vieille est oubliée
 ServerBannerRules.ShowSeconds = 5
 
-local PRIORITY: { [string]: number } = { DiamondFrost = 2, GoldenSnow = 1 }
+-- Aurore boréale (2026-12-11, UI/ConsumablesHud) : elle touche tout le serveur pendant 10 min, elle passe devant.
+local PRIORITY: { [string]: number } = { Aurora = 3, AuroraAnon = 3, DiamondFrost = 2, GoldenSnow = 1 }
 
 function ServerBannerRules.Priority(kind: Kind): number
 	return PRIORITY[kind] or 0
@@ -128,6 +129,10 @@ function ServerBannerRules.Text(event: Event, strings: any): string?
 		return fill(if event.serial ~= nil then strings.DiamondFrost else strings.DiamondFrostNoSerial)
 	elseif event.kind == "GoldenSnow" then
 		return fill(strings.GoldenSnow)
+	elseif event.kind == "Aurora" and typeof(strings.Aurora) == "string" then
+		return fill(strings.Aurora)
+	elseif event.kind == "AuroraAnon" and typeof(strings.AuroraAnon) == "string" then
+		return strings.AuroraAnon
 	end
 	return nil
 end

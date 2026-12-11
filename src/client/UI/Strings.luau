@@ -2742,7 +2742,7 @@ Strings.Refonte = table.freeze({
 		IceKey = "Clé de glace",
 		IceDetails = "Détails", -- chances du coffre de glace (UI/ChestOddsView) : un MOT, jamais un (i)
 		-- 2026-12-10 (soirée de test, UI/ShopTabs) : intercalaires de la Boutique.
-		Tabs = { Daily = "Cadeau du jour", Chests = "Coffres" },
+		Tabs = { Daily = "Cadeau du jour", Chests = "Coffres", Potions = "Potions" }, -- Potions : UI/PotionsWindow
 	}),
 	-- Carte de retour (lot V1-1, DEC-066 ; UI/OfflineCard). Le montant et la durée viennent du serveur.
 	Offline = table.freeze({
@@ -4813,6 +4813,9 @@ Strings.Banner = deepFreeze({
 	DiamondFrostNoSerial = "{player} a trouvé {item} en diamant givré !",
 	DiamondFrostNoItem = "{player} a trouvé un objet en diamant givré !",
 	GoldenSnow = "{player} a secoué la boule à neige : neige dorée sur la vallée !",
+	-- Aurore boréale lancée par un autre joueur (UI/ConsumablesHud ; DEC-136 point 2).
+	Aurora = "{player} a lancé une aurore boréale : givrés et diamants ×2 pour tout le serveur !",
+	AuroraAnon = "Une aurore boréale brille : givrés et diamants ×2 pour tout le serveur !",
 })
 
 -- Achats satisfaisants (DEC-095, docs/design/ACHATS_SATISFAISANTS.md §8, docs/ui/ACHATS_SATISFAISANTS_UI.md).
@@ -6099,5 +6102,168 @@ Strings.NotebookParty = deepFreeze({
 		Lost = "Stock full: the free Party could not be added.",
 	},
 })
+
+-- Objets à lancer (ui-ux, 2026-12-11 ; DEC-136 point 2, COFFRES_V7 §4, §5, §7) : onglet « Potions » de la Boutique et
+-- proposition après un coffre (UI/PotionsWindow), minuteurs du HUD, aurore du serveur et carte de la radio
+-- (UI/ConsumablesHud). Valeurs ({pct}, {min}, {max}, {cups}, {mult}) tirées de la Config par UI/PotionsRules.EffectValues.
+-- Longueurs : nom 22 caractères, verbe 10, état 34, effet 70, refus 80, bandeau 90.
+Strings.Potions = deepFreeze({
+	Title = "Potions",
+	Intro = "Lance-les quand tu veux : l'effet commence tout de suite.",
+	Empty = "Pas encore de potion : les coffres en donnent (onglet Coffres).",
+	Names = {
+		PotionLuckCocoa = "Chocolat de chance",
+		PotionSpeed = "Thermos de vitesse",
+		PosterAdvert = "Affiche",
+		SkyAurora = "Aurore boréale",
+	},
+	Effects = {
+		PotionLuckCocoa = "+{pct} % de givrés et de diamants, {min} min par tasse ({cups} tasses au plus)",
+		PotionSpeed = "+{pct} % de vitesse hors course, {min} min (jusqu'à {max} min)",
+		PosterAdvert = "+{pct} % de recette des clients, {min} min (jusqu'à {max} min)",
+		SkyAurora = "Givrés et diamants ×{mult} pour tout le serveur pendant {min} min",
+	},
+	Verbs = { PotionLuckCocoa = "Boire", PotionSpeed = "Boire", PosterAdvert = "Afficher", SkyAurora = "Lancer" },
+	Charges = "×{n}",
+	NoCharge = "×0",
+	Status = {
+		Ready = "Prête",
+		Active = "En cours · {time}",
+		ActiveCups = "{n} tasses en cours · {time}",
+		None = "Les coffres en donnent",
+		Gift = "Offerte par un coffre",
+		Sky = "Brille sur le serveur · {time}",
+		Recharging = "Revient dans {time}",
+		Resting = "Ciel calme encore {time}",
+	},
+	Wait = { Hours = "{h} h {m}", HoursOnly = "{h} h", Minutes = "{m} min", Seconds = "{s} s" },
+	Radio = "📻 Radio de la station : tes clients paient +{pct} %",
+	Offer = {
+		Title = "Utiliser maintenant ?",
+		Use = "Utiliser maintenant",
+		UseShort = "Utiliser",
+		Keep = "Garder",
+		Note = "Gardé ? Tu le retrouves dans la Boutique, onglet Potions.",
+		Used = "✔ Fait",
+	},
+	Done = {
+		PotionLuckCocoa = "Chocolat bu : +{pct} % de givrés et de diamants pendant {min} min.",
+		PotionSpeed = "Thermos bu : +{pct} % de vitesse hors course.",
+		PosterAdvert = "Affiche posée : +{pct} % de recette des clients.",
+		SkyAurora = "Ton aurore illumine le ciel : givrés et diamants ×{mult} pour tout le serveur pendant {min} min !",
+	},
+	-- Les 12 codes de refus (Types/Consumables.UseRefusal) ; {time} : attente écrite (PotionsRules.Wait).
+	Refusals = {
+		Unavailable = "Pas encore disponible : ça arrive bientôt !",
+		NoCharge = "Tu n'en as plus : les coffres en donnent.",
+		CupsFull = "Déjà 2 chocolats en cours : attends qu'un finisse.",
+		AtMax = "Déjà au maximum : attends que l'effet baisse un peu.",
+		Recharging = "Ton aurore se recharge : elle revient dans {time}.",
+		Active = "Une aurore brille déjà sur le serveur : profites-en !",
+		SkyResting = "Le ciel se repose après l'aurore : réessaie dans {time}.",
+		Empty = "Pas d'aurore à lancer : le coffre aurore peut t'en offrir une.",
+		Pending = "Un instant, c'est en route…",
+		Busy = "Patiente une seconde…",
+		NotLoaded = "Ta station est encore en cours de chargement.",
+		Invalid = "Action impossible.",
+	},
+	-- Refus sans temps connu (Recharging, SkyResting) : la phrase sans le délai.
+	RefusalsNoTime = {
+		Recharging = "Ton aurore se recharge : elle revient bientôt.",
+		SkyResting = "Le ciel se repose après l'aurore : réessaie un peu plus tard.",
+	},
+	Aurora = "Aurore",
+	RadioCard = {
+		Title = "Cadeau : la radio de la station",
+		Body = "Tes clients paient +{pct} % dès maintenant, dans toute ta station.",
+		Note = "Elle est rangée dans ta collection.",
+	},
+	Hints = { Use = "Utiliser", Tabs = "Onglets", Keep = "Garder", Close = "Fermer" },
+	English = {
+		Title = "Potions",
+		Intro = "Use them whenever you like: the effect starts right away.",
+		Empty = "No potions yet: chests give them (Chests tab).",
+		Names = {
+			PotionLuckCocoa = "Lucky cocoa",
+			PotionSpeed = "Speed thermos",
+			PosterAdvert = "Poster",
+			SkyAurora = "Northern lights",
+		},
+		Effects = {
+			PotionLuckCocoa = "+{pct}% frosted and diamond chance, {min} min per cup (up to {cups} cups)",
+			PotionSpeed = "+{pct}% speed outside races, {min} min (up to {max} min)",
+			PosterAdvert = "+{pct}% customer income, {min} min (up to {max} min)",
+			SkyAurora = "Frosted and diamond ×{mult} for the whole server for {min} min",
+		},
+		Verbs = { PotionLuckCocoa = "Drink", PotionSpeed = "Drink", PosterAdvert = "Put up", SkyAurora = "Launch" },
+		Charges = "×{n}",
+		NoCharge = "×0",
+		Status = {
+			Ready = "Ready",
+			Active = "Active · {time}",
+			ActiveCups = "{n} cups active · {time}",
+			None = "Chests give them",
+			Gift = "Gift from a chest",
+			Sky = "Shining on the server · {time}",
+			Recharging = "Back in {time}",
+			Resting = "Calm sky for {time}",
+		},
+		Wait = { Hours = "{h} h {m}", HoursOnly = "{h} h", Minutes = "{m} min", Seconds = "{s} s" },
+		Radio = "📻 Resort radio: your customers pay +{pct}%",
+		Offer = {
+			Title = "Use it now?",
+			Use = "Use now",
+			UseShort = "Use",
+			Keep = "Keep",
+			Note = "Kept? Find it in the Shop, Potions tab.",
+			Used = "✔ Done",
+		},
+		Done = {
+			PotionLuckCocoa = "Cocoa drunk: +{pct}% frosted and diamond chance for {min} min.",
+			PotionSpeed = "Thermos drunk: +{pct}% speed outside races.",
+			PosterAdvert = "Poster up: +{pct}% customer income.",
+			SkyAurora = "Your northern lights fill the sky: frosted and diamond ×{mult} for the whole server for {min} min!",
+		},
+		Refusals = {
+			Unavailable = "Not available yet: coming soon!",
+			NoCharge = "You have none left: chests give them.",
+			CupsFull = "Already 2 cocoas active: wait for one to finish.",
+			AtMax = "Already at the maximum: wait for the effect to run down a bit.",
+			Recharging = "Your northern lights are recharging: back in {time}.",
+			Active = "Northern lights are already shining on the server: enjoy!",
+			SkyResting = "The sky is resting after the northern lights: try again in {time}.",
+			Empty = "No northern lights to launch: the aurora chest can give you some.",
+			Pending = "One moment, on its way…",
+			Busy = "Wait a second…",
+			NotLoaded = "Your resort is still loading.",
+			Invalid = "Action not possible.",
+		},
+		RefusalsNoTime = {
+			Recharging = "Your northern lights are recharging: back soon.",
+			SkyResting = "The sky is resting after the northern lights: try again a bit later.",
+		},
+		Aurora = "Aurora",
+		RadioCard = {
+			Title = "Gift: the resort radio",
+			Body = "Your customers pay +{pct}% from now on, all over your resort.",
+			Note = "It is stored in your collection.",
+		},
+		Hints = { Use = "Use", Tabs = "Tabs", Keep = "Keep", Close = "Close" },
+	},
+})
+
+-- Texte d'un refus des objets à lancer (code de Types/Consumables, normalisé par UI/PotionsRules.RefusalKey ; temps
+-- d'attente déjà écrit, ou nil). Code inconnu : « Action impossible. »
+function Strings.PotionRefusal(code: string, waitText: string?, english: boolean?): string
+	local P: any = if english then Strings.Potions.English else Strings.Potions
+	if waitText == nil or waitText == "" then
+		local short = P.RefusalsNoTime[code]
+		if typeof(short) == "string" then
+			return short
+		end
+	end
+	local text = P.Refusals[code] or P.Refusals.Invalid
+	return Strings.Fill(text, { time = waitText or "" })
+end
 
 return table.freeze(Strings)
