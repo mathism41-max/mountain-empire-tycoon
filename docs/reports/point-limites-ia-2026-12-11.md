@@ -1,0 +1,18 @@
+# Limites de l'IA sur Mountain Empire, et ce que le créateur peut faire (2026-12-11)
+
+Demande du créateur : savoir honnêtement ce qui risque de manquer s'il ne fait pas certaines choses lui-même, pour une sortie aboutie le 16/01. Classé par priorité.
+
+| # | Limite de l'IA | Ce que le créateur fait | Quand |
+|---|---|---|---|
+| 1 | **Je n'entends pas les sons et je ne ressens pas le jeu.** Je mesure (volume, durée, spectre), mais je ne sais pas si c'est beau ou satisfaisant. Preuve : 2 sélections de sons refusées aujourd'hui. | Écouter et trancher chaque son important ; jouer et dire « ça fait waouh / ça fait cheap ». Donner des références (jeux, vidéos) quand un style est difficile. | Au fil de l'eau ; tous les sons importants choisis avant le 12/01 |
+| 2 | **Je ne teste pas sur une vraie PS5, un vrai téléphone ni un vrai PC.** Studio simule, mais pas la manette réelle, les performances réelles, la taille de l'écran, la latence. | Un test sur PS5 + téléphone + PC à chaque jalon (23/12, 3/01, 12/01), avec une vidéo ou des captures. | 23/12, 3/01, 12/01 |
+| 3 | **Je ne vois pas de vrais joueurs.** Je devine les difficultés (profils A à E). | Faire jouer 2 ou 3 personnes qui ne connaissent pas le jeu (un enfant, un adulte non joueur), sans les aider, et noter où elles bloquent. | Avant le 3/01, puis avant le 12/01 |
+| 4 | **Creator Hub et compte Roblox : je ne peux rien y faire** (ni ne dois : identité, argent, publication). | Questionnaire de maturité, vérification du compte par pièce d'identité (quota audio : 100 envois/30 jours sans), groupe Roblox + son id, texte de notification + son id, produits Robux et gamepass, icône et miniatures, description, réglages du jeu public. | Vérification du compte : maintenant ; le reste avant le 12/01 |
+| 5 | **Publication et mise en ligne** : jamais faite par l'IA. | Publier le place, passer le jeu en public, choisir l'heure de sortie. | 16/01 |
+| 6 | **Modèles 3D et animations** : je les fais par script dans Blender ; le rendu est correct mais moins « fait main » qu'un artiste, et je ne vois le résultat final que par captures. | Regarder les planches et les captures en jeu ; signaler tout ce qui paraît cubique, raide ou cheap. Si un objet phare (lance-boules, motoneige) déçoit, un artiste humain ou un pack gratuit de qualité peut être une option. | À chaque planche |
+| 7 | **Je ne peux pas cliquer « Autoriser » à ta place** (envois Open Cloud, sauvegarde du place Ctrl+S, permissions MCP de Studio). | Garder Studio ouvert sur MET_Sandbox pendant les sessions de travail, faire Ctrl+S quand je le demande, dire « oui » aux lots d'envoi. | Au fil de l'eau |
+| 8 | **Connaissances qui changent** : les nouvelles API Roblox (son, notifications, configs) évoluent plus vite que ce que je sais. Je vérifie dans la doc officielle, mais certaines (notifications, A/B) ne se testent qu'en ligne. | Accepter un petit test privé en ligne (place de test non public) avant la sortie pour vérifier notifications, classements et achats. | Avant le 12/01 |
+| 9 | **Mémoire limitée d'une conversation à l'autre** : je garde l'essentiel dans `docs/Decisions.md` et la mémoire du projet, mais un détail dit à l'oral peut se perdre. | Redire une décision importante si je semble l'avoir oubliée ; elle sera notée. | Au fil de l'eau |
+| 10 | **Quota de travail** (limite hebdomadaire) : à fond, le studio peut s'arrêter avant la fin de semaine. | Prévoir les jalons en tenant compte de la remise à zéro du vendredi. | Toujours |
+
+Outils qui aideraient : rien d'indispensable à acheter. Utile : le compte vérifié (quota audio), un téléphone de test, et éventuellement un compte Freesound gratuit pour les sons en haute qualité.
