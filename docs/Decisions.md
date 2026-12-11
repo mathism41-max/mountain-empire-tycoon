@@ -1391,7 +1391,7 @@ Sur `docs/design/COLLECTION_V8_PROPOSITION.md` :
 1. **Retraits validés** et **découpage en 2 lots validé** : Communs, Rares et effets de rareté à la sortie ; Épiques, Légendaires et Divins retravaillés à la mise à jour.
 2. **Règle de l'objet rare** : un objet rare doit **faire quelque chose** (interaction quand on s'approche, animation, effets), comme la fontaine gelée qui dégèle quand on approche.
 3. **Tyrolienne des sommets, fontaine gelée, tour de glace à toboggan** : très bonnes idées, **réservées aux mises à jour** ; on tranchera ensemble ce qui sort au lancement.
-4. **Snowkite** : le créateur hésite (en attente).
+4. **Snowkite gardé** (09:46 UTC) : glisse Épique. Question du créateur : existe-t-il en plusieurs raretés ? Proposition en attente : version Épique dans les coffres, puis skins d'aile Légendaire, Mythique et Divin par l'atelier des skins (fusion, DEC-147) ou des coffres de mise à jour.
 5. **Bouée des neiges remplacée** par l'idée du créateur : **bulle de neige, Légendaire**. On entre dedans avec une animation ; sur une pente, elle roule et **accélère de plus en plus**.
 6. **Boule de neige géante** : ce n'est plus un objet de coffre, mais un **easter egg d'une mise à jour** (une boule posée sur la carte qu'on fait rouler pour la faire grossir).
 7. **Oui** : ange de neige, glissade à plat ventre, fort de neige.
