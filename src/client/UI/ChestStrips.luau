@@ -17,6 +17,11 @@
 --   visuels, Confort, Cinématiques courtes et Ouverture rapide (plus court) ; sons et vibrations par UI/Feedback.
 -- - DEC-097 point 28 : « Ouvrir encore » sur le résumé (coffres déjà en réserve, jamais un achat) ; battement de cœur
 --   (deux coups) à l'ARRÊT de la bande du meilleur gain s'il est Épique ou mieux, coupé par le réglage Vibrations.
+-- - Résumé (créateur, 2026-12-11) : TOUS les gains côte à côte (icône, nom, rareté sur un ruban de sa couleur,
+--   « Nouveau » ou doublon), le meilleur d'abord et mis en avant (cadre épais, « Le plus beau »), puis sa grande carte
+--   et ses boutons (Poser / Équiper / Sac, Ouvrir encore). Ordre : ChestOpeningRules.SummaryDisplay ; grille : une
+--   ligne jusqu'à 5 gains, deux au-delà (SummaryGrid), lisible sur téléphone. Manette : les boutons seulement (les
+--   cases ne se sélectionnent pas), bouton principal choisi d'office.
 -- - 2026-12-10 : titre fourni par l'appelant (coffre de glace) et ligne de garantie sous les bandes (batch.note) ;
 --   un seul coffre avec callbacks.onSingle : à l'arrêt (ou « Passer »), les bandes se ferment SANS onClosed et
 --   onSingle prend le relais (la révélation appelle ensuite onClosed de l'appelant).
@@ -136,7 +141,8 @@ local PRIMARY_GUARD = 0.4
 local TICK_STEP = 1 / 30 -- s : 30 tics par seconde au plus, toutes bandes confondues
 local NOTE_H = 34 -- ligne de garantie sous les bandes
 local SINGLE_ZOOM = 1.4 -- une seule bande : agrandie (bornée par la zone sûre)
-local GRID_CELL = Vector2.new(140, 150)
+local GRID_CELL = Vector2.new(150, 176)
+local GRID_GAP = 10
 local BEST_SIZE = Vector2.new(330, 420)
 
 local ChestStrips = {}
@@ -342,9 +348,10 @@ local function buildSummary()
 		ZIndex = 3,
 	}, summary) :: Frame
 	make("UIGridLayout", {
+		Name = "Layout",
 		CellSize = UDim2.fromOffset(GRID_CELL.X, GRID_CELL.Y),
-		CellPadding = UDim2.fromOffset(10, 10),
-		FillDirectionMaxCells = 3,
+		CellPadding = UDim2.fromOffset(GRID_GAP, GRID_GAP),
+		FillDirectionMaxCells = 5,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
@@ -823,15 +830,31 @@ end
 
 -- ===== Résumé =====
 
-local function smallCard(item: Result, order: number)
+-- Une case du résumé : icône, nom, rareté sur un ruban de sa couleur, « Nouveau » ou doublon. `best` : mise en avant.
+local function smallCard(item: Result, order: number, best: boolean)
 	local cell = make("Frame", { Name = `Gain{order}`, LayoutOrder = order, ZIndex = 4 }, grid) :: Frame
 	CarnetKit.Paper(cell, 8)
 	local color = RarityRevealRules.Color(item.rarity)
-	Components.stroke(cell, color, 3, "Rarity")
+	Components.stroke(cell, color, if best then 6 else 3, "Rarity")
+	if best then
+		local badge = Components.label(cell, {
+			Name = "BestBadge",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0, 0),
+			Size = UDim2.fromOffset(GRID_CELL.X - 20, 24),
+			BackgroundTransparency = 0,
+			FontFace = F.Hand,
+			TextColor3 = K.Stitch,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = C.Best,
+			ZIndex = 7,
+		}, 18)
+		CarnetKit.Cartouche(badge, K.Brass, K.LeatherDark)
+	end
 	local holder = make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 10),
-		Size = UDim2.fromOffset(64, 64),
+		Position = UDim2.new(0.5, 0, 0, 16),
+		Size = UDim2.fromOffset(70, 70),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, cell) :: Frame
@@ -856,32 +879,41 @@ local function smallCard(item: Result, order: number)
 		Icons.Make(holder, if Icons.Has(item.icon) then item.icon else "Gift", { ZIndex = 5 })
 	end
 	Components.label(cell, {
-		Position = UDim2.fromOffset(6, 78),
-		Size = UDim2.new(1, -12, 0, 22),
+		Name = "ItemName",
+		Position = UDim2.fromOffset(6, 90),
+		Size = UDim2.new(1, -12, 0, 26),
 		FontFace = F.BodyBold,
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = if item.secret then R.Secret.Ribbon else item.name,
 		ZIndex = 5,
-	}, 18)
-	Components.label(cell, {
-		Position = UDim2.fromOffset(6, 100),
-		Size = UDim2.new(1, -12, 0, 22),
+	}, 20)
+	-- Rareté : ruban de sa couleur, texte clair cerné de sombre (jamais la couleur seule : nom et losanges).
+	local ribbon = Components.label(cell, {
+		Name = "Rarity",
+		Position = UDim2.fromOffset(8, 118),
+		Size = UDim2.new(1, -16, 0, 26),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = color,
 		FontFace = F.Hand,
-		TextColor3 = K.Ink,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = K.LeatherDark,
+		TextStrokeTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = `{variantMark(item)}{RarityRevealRules.Name(item.rarity, R)}`,
+		Text = `{variantMark(item)}{RarityRevealRules.Name(item.rarity, R)} {RarityRevealRules.Pips(item.rarity)}`,
 		ZIndex = 5,
-	}, 18)
+	}, 20)
+	make("UICorner", { CornerRadius = UDim.new(0, 6) }, ribbon)
 	Components.label(cell, {
-		Position = UDim2.fromOffset(6, 122),
-		Size = UDim2.new(1, -12, 0, 20),
-		FontFace = F.Body,
+		Name = "Tag",
+		Position = UDim2.fromOffset(6, 148),
+		Size = UDim2.new(1, -12, 0, 22),
+		FontFace = if item.duplicate then F.Body else F.BodyBold,
 		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = `{RarityRevealRules.Pips(item.rarity)} · {noteFor(item)}`,
+		Text = noteFor(item),
 		ZIndex = 5,
-	}, 16)
+	}, 18)
 end
 
 local PRIMARY_TEXT: { [string]: string } = { Place = R.PlaceNow, Equip = R.Equip, Bag = R.ToBag }
@@ -901,16 +933,24 @@ local function showSummary()
 		end
 	end
 	local results = entry.batch.results
-	local order = ChestOpeningRules.SummaryOrder(results :: any)
-	bestIndex = order[#order]
+	-- Tous les gains côte à côte, le meilleur d'abord (mis en avant) ; sa grande carte et ses boutons à droite.
+	local display = ChestOpeningRules.SummaryDisplay(results :: any)
+	bestIndex = display[1]
 	local best = results[bestIndex]
-	for position = 1, #order - 1 do
-		smallCard(results[order[position]], position)
+	for position, index in display do
+		smallCard(results[index], position, position == 1)
 	end
-	local others = #order - 1
-	local rows = math.max(1, math.ceil(others / 3))
-	local gridH = rows * GRID_CELL.Y + (rows - 1) * 10
-	grid.Size = UDim2.fromOffset(3 * GRID_CELL.X + 20, gridH)
+	local cols, rows = ChestOpeningRules.SummaryGrid(#display)
+	local layout = grid:FindFirstChild("Layout")
+	if layout and layout:IsA("UIGridLayout") then
+		layout.FillDirectionMaxCells = cols
+	end
+	local gridW = cols * GRID_CELL.X + (cols - 1) * GRID_GAP
+	local gridH = rows * GRID_CELL.Y + (rows - 1) * GRID_GAP + 12 -- + la pastille « Le plus beau » qui dépasse
+	local columnW = math.max(gridW, 3 * GRID_CELL.X + 2 * GRID_GAP)
+	grid.Size = UDim2.fromOffset(columnW, gridH)
+	summaryTitle.Size = UDim2.fromOffset(columnW, 48)
+	collectionNote.Size = UDim2.fromOffset(columnW, 30)
 	-- « Ouvrir encore » : réserve relue maintenant (après cette ouverture), même nombre au plus.
 	local readStock = entry.callbacks.againCount
 	local stock = 0
@@ -921,10 +961,10 @@ local function showSummary()
 	againN = ChestOpeningRules.AgainCount(#results, stock)
 	local againH = if againN > 0 then 62 else 0
 	local height = math.max(64 + gridH + 40 + againH, 56 + BEST_SIZE.Y + 100)
-	summary.Size = UDim2.fromOffset(3 * GRID_CELL.X + 20 + 40 + BEST_SIZE.X, height)
+	summary.Size = UDim2.fromOffset(columnW + 40 + BEST_SIZE.X, height)
 	collectionNote.Position = UDim2.fromOffset(0, 64 + gridH + 8)
 	againButton.Visible = againN > 0
-	againButton.Position = UDim2.fromOffset((3 * GRID_CELL.X + 20) / 2, 64 + gridH + 48)
+	againButton.Position = UDim2.fromOffset(columnW / 2, 64 + gridH + 48)
 	againButton.Text = if againN > 1 then Strings.Fill(C.AgainCount, { n = againN }) else C.Again
 	-- Manette : gauche depuis les boutons de la carte = « Ouvrir encore » ; droite = retour.
 	laterButton.NextSelectionLeft = if againN > 0 then againButton else nil

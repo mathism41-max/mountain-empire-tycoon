@@ -6,7 +6,9 @@
 -- - Affichage et entrées seulement : l'appel « passer » va à UI/ChestOpening, qui le transmet à l'arène (Skip()).
 -- - Écran « MET_ChestArenaSkip » au rang 30 : au-dessus de l'écran noir de l'arène (29), jamais en même temps que la
 --   révélation (30, 31) : ChestOpening le cache dès que la révélation commence (ses touches à elle prennent le relais).
--- - L'appui qui a ouvert le coffre ne passe rien (ArenaSkipGuard) ; le bouton apparaît à ce moment-là. Deux « passer »
+-- - L'appui qui a ouvert le coffre ne passe rien (ArenaSkipGuard) ; storyboard du 2026-12-11 : « Passer » n'est
+--   possible qu'après `availableAfter` s (1,5 s, Config.ChestArena.Skip.availableAt, donné par ChestOpening) ; le
+--   bouton apparaît à ce moment-là, et les touches (Rond, Espace, Entrée) ne font rien avant. Deux « passer »
 --   rapprochés n'en font qu'un (ArenaSkipGap). Aucun objet sélectionné à la manette pendant la scène : Rond
 --   passent par la touche, pas par la sélection (pas de double appel).
 -- - Lot de coffres (DEC-160 point 5) : le bouton reste pendant tout le lot ; « Passer » saute le tourbillon, puis passe au
@@ -16,7 +18,8 @@
 --
 -- API :
 --   ChestArenaSkip.Init(deps)            -- deps : { input?, getUiScalePreference?, uiScaleChanged? }
---   ChestArenaSkip.Show(onSkip)          -- bouton et touches actifs ; onSkip appelé à chaque « passer » retenu
+--   ChestArenaSkip.Show(onSkip, availableAfter?) -- bouton et touches actifs après availableAfter s (au moins la
+--                                        --   garde d'ouverture) ; onSkip appelé à chaque « passer » retenu
 --   ChestArenaSkip.SetDone(done)         -- dernier coffre du lot montré : le bouton dit « Continuer »
 --   ChestArenaSkip.Hide()
 --   ChestArenaSkip.IsShown(): boolean
@@ -57,6 +60,7 @@ local lastSkipAt = -math.huge
 local connections: { RBXScriptConnection } = {}
 local showToken = 0
 local done = false -- le dernier coffre du lot est montré : « Continuer »
+local guard = ChestOpeningRules.ArenaSkipGuard -- s après Show avant le premier « passer » (et le bouton)
 
 local function build(): boolean
 	if gui ~= nil and (gui :: ScreenGui).Parent ~= nil then
@@ -123,7 +127,7 @@ function ChestArenaSkip.Trigger()
 		return
 	end
 	local now = os.clock()
-	if now - shownAt < ChestOpeningRules.ArenaSkipGuard or now - lastSkipAt < ChestOpeningRules.ArenaSkipGap then
+	if now - shownAt < guard or now - lastSkipAt < ChestOpeningRules.ArenaSkipGap then
 		return
 	end
 	lastSkipAt = now
@@ -133,11 +137,13 @@ function ChestArenaSkip.Trigger()
 	end
 end
 
-function ChestArenaSkip.Show(onSkip: () -> ())
+function ChestArenaSkip.Show(onSkip: () -> (), availableAfter: number?)
 	ChestArenaSkip.Hide()
 	if not build() then
 		return
 	end
+	local after = if typeof(availableAfter) == "number" and availableAfter == availableAfter then availableAfter else 0
+	guard = math.max(ChestOpeningRules.ArenaSkipGuard, math.min(after, 5))
 	onSkipFn = onSkip
 	done = false
 	shownAt = os.clock()
@@ -160,8 +166,8 @@ function ChestArenaSkip.Show(onSkip: () -> ())
 	table.insert(connections, UserInputService.LastInputTypeChanged:Connect(refreshText))
 	local screen = gui :: ScreenGui
 	screen.Enabled = true
-	-- Le bouton apparaît quand passer devient possible (fin de la garde d'ouverture).
-	task.delay(ChestOpeningRules.ArenaSkipGuard, function()
+	-- Le bouton apparaît quand passer devient possible (fin de la garde).
+	task.delay(guard, function()
 		local skip = button
 		if token == showToken and onSkipFn ~= nil and skip then
 			skip.Visible = true

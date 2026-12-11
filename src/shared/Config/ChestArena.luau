@@ -4,12 +4,20 @@
 -- client/Controllers/ChestArenaController. Modèles : docs/reports/import-arene-coffres-2026-12-10.md (le code lit les
 -- NOMS et les REPÈRES, jamais des formes). Storyboard : docs/ui/STORYBOARD_COFFRE.md (§4 : horaire ; §7 : liste du Lead).
 --
--- Choix (2026-12-11, DEC-160) :
--- - Durées jusqu'à l'objet montré, depuis l'appui, transition comprise : Commun 5,5 s ; Rare 6,5 ; Épique 7,5 ;
---   Légendaire 9 ; Mythique 11 ; Divin 13 ; Limited 15 (validées par le créateur). Même début (0 à 3,6 s) pour tous.
+-- Choix (2026-12-11, DEC-160, puis storyboard docs/design/STORYBOARD_OUVERTURE_COFFRE.md, mise à jour du créateur
+-- de 22 h 52) :
+-- - Durées jusqu'à l'objet montré (nom, rareté, boutons), depuis l'appui, transition comprise : Commun 8 s ; Rare 9 ;
+--   Épique 10 ; Légendaire 11,5 ; Mythique 13 ; Divin 14,5 ; Limited 15 (la cinématique Limited, aimée du créateur,
+--   est la référence de rythme et ne change pas). Même début (0 à 3,6 s) pour tous. Révélation V1 « la plongée » pour
+--   toutes les raretés (le « type animé » V3 et le geste de l'avatar sont reportés).
+-- - Plus c'est rare, plus il y a d'ÉTAGES (jamais un même plan vide rallongé) : marches de l'escalier (1 à 7), roue qui
+--   ralentit longtemps (tics de plus en plus espacés), plongée, explosion et ralenti, puis PRÉSENTATION de l'objet
+--   (Commun, Rare, Épique : anneau, étincelles, caméra qui s'approche) ou SÉQUENCE SPÉCIALE (Légendaire et plus).
+-- - « Passer » disponible dès Skip.availableAt (1,5 s), à la manette, au clavier et au toucher.
 -- - Coffre posé : celui du GENRE acheté (ChestLookFrom = "Kind") : il n'annonce rien.
 -- - Plusieurs coffres : on reste dans la grotte, le coffre suivant redescend à la place de l'ancien (Chain, 3 s par
---   coffre, DEC-122). « Passer » (Rond) : objet montré en moins de 0,6 s (Skip).
+--   coffre + 1,2 s de lecture au moins, storyboard du 2026-12-11). « Passer » (Rond) : objet montré en moins de
+--   0,6 s (Skip).
 -- - Sons : les sons de révélation choisis par le créateur sont envoyés et branchés dans UI/FeedbackSounds
 --   (Reveal<Rareté>, une seule source) ; l'explosion tombe pile sur leur impact mesuré (BurstSounds.impact = décalage
 --   de départ du son). Les autres moments ont une clé `id` VIDE en attendant leurs sons, et, quand il existe, un son
@@ -150,8 +158,17 @@ export type AuraBudget = {
 }
 
 -- Son d'un moment : `id` = rbxassetid du son choisi par le créateur (VIDE tant qu'il n'est pas envoyé) ; `tone` = clé
--- provisoire de UI/FeedbackSounds ("" = silence) ; `loop` : boucle (seulement avec un id).
-export type SoundCue = { id: string, tone: string, volume: number, pitch: number, loop: boolean? }
+-- provisoire de UI/FeedbackSounds ("" = silence) ; `loop` : boucle (seulement avec un id) ; `slot` : emplacement de
+-- SoundSlots dont le son est repris quand `id` est vide (même fichier, hauteur et volume du moment).
+export type SoundCue = { id: string, tone: string, volume: number, pitch: number, loop: boolean?, slot: string? }
+
+-- Emplacement d'un des 6 sons retenus pour l'ouverture (storyboard du 2026-12-11) : `id` VIDE tant que le Studio
+-- Director ne l'a pas rempli (après le « oui » du créateur). Un emplacement vide = silence, jamais d'erreur.
+export type SoundSlot = { id: string, label: string }
+
+-- Rampe de vibration recalée sur la durée réelle d'un plan (grondement de la roue, plongée) : de `from` à `to`,
+-- durée du plan bornée à [minSeconds, maxSeconds].
+export type HapticRamp = { from: number, to: number, minSeconds: number, maxSeconds: number }
 
 -- Son d'explosion d'une rareté. Le fichier vient d'UNE seule source : la clé Reveal<Rareté> de UI/FeedbackSounds
 -- (sons choisis par le créateur, envoyés le 2026-12-11). `impact` = instant (s, dans le fichier) de l'impact sur
@@ -329,7 +346,15 @@ export type ChestArenaConfig = {
 		burst: number,
 		reveal: number,
 	},
-	Skip: { fade: number, burst: number },
+	-- « Passer » : fondu, explosion courte ; `availableAt` : s depuis l'appui avant que « Passer » soit possible (le
+	-- bouton apparaît à ce moment, à la manette, au clavier et au toucher).
+	Skip: { fade: number, burst: number, availableAt: number },
+	-- Présentation de l'objet (Commun, Rare, Épique : pas de séquence spéciale) : il faut au moins `minSeconds` entre la
+	-- fin du ralenti et l'objet montré ; `fovPush` : la caméra s'approche (degrés de champ, InOut Sine) ; `sparkles` :
+	-- étincelles de la couleur (avant budget) ; anneau au sol de `waveRadius` studs en `waveSeconds`.
+	Showcase: { minSeconds: number, fovPush: number, sparkles: number, waveRadius: number, waveSeconds: number },
+	-- Mouvements réduits : la caméra ne coupe plus, elle passe par un fondu au noir de `fade` s de part et d'autre.
+	ReducedCut: { fade: number },
 	Transition: { blackIn: number, line: number, open: number, out: number, lineThickness: number },
 	FastMaxSeconds: number,
 	FastRevealHold: number,
@@ -354,10 +379,12 @@ export type ChestArenaConfig = {
 	FloatAmplitude: number,
 	FloatPeriod: number,
 	Sounds: { [string]: SoundCue },
+	SoundSlots: { [string]: SoundSlot },
 	BurstSounds: { [string]: BurstSound },
 	BurstSoundFor: { [string]: string },
 	Haptics: { [string]: { Pulse } },
 	BurstHaptic: { [string]: { Pulse } },
+	HapticRamps: { [string]: HapticRamp },
 	DisplayOrder: number,
 	DebugAttribute: string,
 	Lighting: ArenaLighting,
@@ -471,8 +498,8 @@ local function view(x: number, y: number, z: number, dx: number, dy: number, dz:
 	return CFrame.lookAt(at, at + Vector3.new(dx, dy, dz))
 end
 
-local function cue(id: string, tone: string, volume: number, pitch: number, loop: boolean?): SoundCue
-	return table.freeze({ id = id, tone = tone, volume = volume, pitch = pitch, loop = loop })
+local function cue(id: string, tone: string, volume: number, pitch: number, loop: boolean?, slot: string?): SoundCue
+	return table.freeze({ id = id, tone = tone, volume = volume, pitch = pitch, loop = loop, slot = slot })
 end
 
 local function pulse(motor: "Large" | "Small", intensity: number, ms: number, gapMs: number?): Pulse
@@ -979,15 +1006,18 @@ local ChestArena: ChestArenaConfig = {
 		table.freeze({ rarity = "Divine", start = 6.70, duration = 0.50 }),
 		table.freeze({ rarity = "Limited", start = 7.70, duration = 1.00 }),
 	}),
-	-- Fin de chaque rareté (storyboard §4). `reveal` = durée VALIDÉE par le créateur (DEC-160 point 3).
+	-- Fin de chaque rareté. `reveal` = durée voulue par le créateur (mise à jour du 2026-12-11, 22 h 52). Étages après
+	-- la dernière marche (fin : 4,0 / 4,4 / 4,8 / 5,6 / 6,4 / 7,2 / 8,7 s) : la roue ralentit (1,4 à 2,0 s), plongée
+	-- (0,8 à 1,0 s), explosion et ralenti, puis présentation (Commun à Épique, 1,15 à 1,6 s) ou un temps calme de
+	-- 0,7 à 0,8 s et la séquence spéciale (Légendaire 2,0 s, Mythique 2,6, Divin 2,9, Limited 2,8). Limited inchangé.
 	--                   arrêt  boom  objet spécial ralenti secousse tenue part. rayons explosion
 	Timings = table.freeze({
-		Common = timing(4.5, 5.0, 5.5, 0, 0.40, 0.06, 2.5, 12, 6, "Frost"),
-		Rare = timing(5.2, 5.8, 6.5, 0, 0.40, 0.09, 2.5, 18, 6, "Star"),
-		Epic = timing(6.0, 6.7, 7.5, 0, 0.45, 0.12, 3.0, 24, 8, "Spiral"),
-		Legendary = timing(7.0, 7.8, 9.0, 0, 0.50, 0.16, 3.0, 32, 10, "Gold"),
-		Mythic = timing(7.7, 8.4, 11.0, 1.7, 0.50, 0.20, 3.5, 40, 12, "Shock"),
-		Divine = timing(8.6, 9.4, 13.0, 2.4, 0.60, 0.25, 3.5, 48, 12, "Prism"),
+		Common = timing(5.5, 6.4, 8.0, 0, 0.45, 0.06, 2.5, 12, 6, "Frost"),
+		Rare = timing(6.2, 7.1, 9.0, 0, 0.50, 0.09, 2.5, 18, 6, "Star"),
+		Epic = timing(6.8, 7.8, 10.0, 0, 0.60, 0.12, 3.0, 24, 8, "Spiral"),
+		Legendary = timing(7.4, 8.3, 11.5, 2.0, 0.50, 0.16, 3.0, 32, 10, "Gold"),
+		Mythic = timing(8.2, 9.1, 13.0, 2.6, 0.55, 0.20, 3.5, 40, 12, "Shock"),
+		Divine = timing(9.2, 10.2, 14.5, 2.9, 0.60, 0.25, 3.5, 48, 12, "Prism"),
 		Limited = timing(10.1, 10.9, 15.0, 2.8, 0.60, 0.25, 3.5, 48, 12, "Eclipse"),
 	}),
 	Camera = table.freeze({
@@ -1033,8 +1063,9 @@ local ChestArena: ChestArenaConfig = {
 	Items = table.freeze({ stagger = 0.04, arc = 4, landBounce = 0.1, spinSeconds = 6, heroLift = 0.6 }),
 	DropHeight = 14,
 	SlowmoScale = 0.35,
-	-- Plusieurs coffres (lot) ou ouverture rapide : 3 s par coffre, révélation comprise (storyboard §5, DEC-122) ; le
-	-- coffre suivant redescend à la place de l'ancien, sans écran noir (DEC-160 point 5).
+	-- Plusieurs coffres (lot) ou ouverture rapide : objet montré à 2,5 s, puis LISIBLE au moins 1,2 s avant le coffre
+	-- suivant (storyboard du 2026-12-11 : 0,5 s avant) ; le coffre suivant redescend à la place de l'ancien, sans
+	-- écran noir (DEC-160 point 5). « Passer » pendant ces 1,2 s n'abrège rien.
 	Chain = table.freeze({
 		first = trunk(0, 0.10, 0.14, 0.20, 0, 0.20, 0.35, { 0.42 }, 0.49, 0.52, 0.60, 0.75, 0.90, 0.60, 1.10),
 		next = trunk(0, 0, 0, 0, 0.20, 0.20, 0.35, { 0.42 }, 0.49, 0.52, 0.60, 0.75, 0.90, 0.60, 1.10),
@@ -1042,7 +1073,7 @@ local ChestArena: ChestArenaConfig = {
 		stop = 1.7,
 		burst = 2.0,
 		reveal = 2.5,
-		hold = 0.5,
+		hold = 1.2,
 		shortSpecial = 1.0,
 		itemStagger = 0.02,
 		itemArc = 2,
@@ -1057,10 +1088,12 @@ local ChestArena: ChestArenaConfig = {
 		reveal = 4.0,
 	}),
 	-- « Passer » (Rond, DEC-160 point 5) : fondu de 0,15 s puis explosion courte de 0,4 s : objet montré à 0,55 s.
-	Skip = table.freeze({ fade = 0.15, burst = 0.4 }),
+	Skip = table.freeze({ fade = 0.15, burst = 0.4, availableAt = 1.5 }),
+	Showcase = table.freeze({ minSeconds = 0.4, fovPush = 2, sparkles = 10, waveRadius = 9, waveSeconds = 0.6 }),
+	ReducedCut = table.freeze({ fade = 0.2 }),
 	-- Écran noir (ChestOpening lit blackIn et out) : blackIn = noir complet après l'appui (storyboard plan 1).
 	Transition = table.freeze({ blackIn = 0.35, line = 0.20, open = 0.25, out = 0.35, lineThickness = 0.006 }),
-	FastMaxSeconds = 3,
+	FastMaxSeconds = 3.7, -- lot : 2,5 s jusqu'à l'objet + 1,2 s de lecture
 	FastRevealHold = 0.5,
 	RevealHoldMax = 120,
 	ChestLookFrom = "Kind",
@@ -1099,30 +1132,44 @@ local ChestArena: ChestArenaConfig = {
 	-- Créateur, 2026-12-11 (écoute de l'ouverture) : les sons provisoires empruntés à l'interface (DailyOpen au
 	-- couvercle, toc de pose, Tick, Remove, ding de beauté, BoostOn, cloche) « ne vont pas du tout » : TOUS muets en
 	-- attendant les sons choisis par le créateur. Seul le son d'explosion de la rareté (BurstSounds) reste.
+	-- Storyboard du 2026-12-11 : les moments reprennent l'un des 6 emplacements de SoundSlots (`slot`) avec leur
+	-- hauteur et leur volume (souffle plus aigu à la plongée, chute très basse aux tremblements, glace lente avant
+	-- l'obsidienne, tic plus franc à l'arrêt, ding qui monte d'un ton à chaque marche).
 	Sounds = table.freeze({
-		WhooshIn = cue("", "", 0.6, 1),
-		IceCrack = cue("", "", 0.5, 1),
+		WhooshIn = cue("", "", 0.6, 1, false, "Whoosh"), -- aspiration à l'appui
+		IceCrack = cue("", "", 0.5, 1, false, "Ice"), -- la ligne de glace se fend
 		CaveAmbience = cue("", "", 0.35, 1, true),
-		ChestDrop = cue("", "", 0.6, 1),
+		ChestDrop = cue("", "", 0.6, 1, false, "Drop"), -- chute, impact compris
 		ChestImpact = cue("", "", 0.8, 1),
-		ChestRattle = cue("", "", 0.4, 0.8), -- hauteur montante à chaque tremblement
+		ChestRattle = cue("", "", 0.3, 0.55, false, "Drop"), -- coups sourds (hauteur montante à chaque tremblement)
 		Pulse = cue("", "", 0.4, 1, true), -- pulsation basse qui accélère
-		LidBurst = cue("", "", 0.9, 1),
-		ItemWhoosh = cue("", "", 0.5, 1.1),
-		ItemLand = cue("", "", 0.25, 1), -- gamme qui monte
+		LidBurst = cue("", "", 0.9, 1, false, "Lid"),
+		ItemWhoosh = cue("", "", 0.35, 1.1, false, "Whoosh"), -- souffle léger des objets
+		ItemLand = cue("", "", 0.2, 1, false, "Ding"), -- gamme qui monte
 		WheelSpin = cue("", "", 0.4, 1, true),
-		WheelTick = cue("", "", 0.3, 1),
-		ColorStep = cue("", "", 0.6, 1), -- un ton plus haut à chaque marche
-		DeepIceGroan = cue("", "", 0.7, 1),
+		WheelTick = cue("", "", 0.3, 1, false, "Tick"),
+		ColorStep = cue("", "", 0.6, 1, false, "Ding"), -- un ton plus haut à chaque marche
+		DeepIceGroan = cue("", "", 0.7, 0.6, false, "Ice"), -- craquement grave avant l'obsidienne
 		ObsidianSpread = cue("", "", 0.6, 1),
-		WheelStop = cue("", "", 0.6, 1),
-		DiveWhoosh = cue("", "", 0.6, 1.2),
+		WheelStop = cue("", "", 0.6, 0.9, false, "Tick"), -- le « clac » d'arrêt
+		DiveWhoosh = cue("", "", 0.6, 1.2, false, "Whoosh"), -- plongée, un peu plus aigu
 		IceShatter = cue("", "", 0.6, 1),
-		SpecialIn = cue("", "", 0.6, 1),
+		SpecialIn = cue("", "", 0.6, 1, false, "Whoosh"),
 		SpecialHit = cue("", "", 0.7, 1),
+		Showcase = cue("", "", 0.5, 1.5, false, "Ding"), -- présentation de l'objet (Commun à Épique)
 		-- Le son de la rareté (Reveal<Rareté>) joue à l'EXPLOSION, calé sur son impact : rien de plus à la révélation.
 		RevealSting = cue("", "", 1.0, 1),
 		ItemLoop = cue("", "", 0.3, 1, true),
+	}),
+	-- Les 6 sons retenus pour l'ouverture : identifiants à remplir par le Studio Director après le « oui » du créateur
+	-- (envoi Open Cloud, DEC-025). Vides : silence, sans erreur (ArenaAudio).
+	SoundSlots = table.freeze({
+		Ice = table.freeze({ id = "", label = "Craquement de glace" }),
+		Tick = table.freeze({ id = "", label = "Tic de la roue" }),
+		Drop = table.freeze({ id = "", label = "Chute du coffre" }),
+		Whoosh = table.freeze({ id = "", label = "Souffle de la caméra" }),
+		Lid = table.freeze({ id = "", label = "Couvercle" }),
+		Ding = table.freeze({ id = "", label = "Ding de couleur" }),
 	}),
 	-- Sons d'explosion choisis par le créateur (assets/audio/choisis/CREDITS.md), repères mesurés au centième ; le
 	-- fichier joué est celui de la clé FeedbackSounds Reveal<Rareté> (BurstSoundFor : rareté -> repères de ce son).
@@ -1183,6 +1230,7 @@ local ChestArena: ChestArenaConfig = {
 		SpecialIn = table.freeze({ pulse("Small", 0.3, 80) }),
 		SpecialHit = table.freeze({ pulse("Large", 0.8, 200) }),
 		RevealName = table.freeze({ pulse("Small", 0.2, 60) }),
+		Showcase = table.freeze({ pulse("Small", 0.25, 60, 120), pulse("Small", 0.15, 50) }),
 	}),
 	BurstHaptic = table.freeze({
 		Common = table.freeze({ pulse("Large", 0.5, 150) }),
@@ -1192,6 +1240,12 @@ local ChestArena: ChestArenaConfig = {
 		Mythic = table.freeze({ pulse("Large", 0.9, 300) }),
 		Divine = table.freeze({ pulse("Large", 1, 200), pulse("Large", 0.6, 200) }),
 		Limited = table.freeze({ pulse("Large", 1, 200), pulse("Large", 0.6, 200) }),
+	}),
+	-- Rampes recalées sur les horaires (storyboard du 2026-12-11) : grondement de la roue jusqu'à la 1re marche,
+	-- plongée de l'arrêt à l'explosion (WheelRumble et Dive ci-dessus : valeurs de repli).
+	HapticRamps = table.freeze({
+		WheelRumble = table.freeze({ from = 0.15, to = 0.3, minSeconds = 0.3, maxSeconds = 1 }),
+		Dive = table.freeze({ from = 0.2, to = 0.6, minSeconds = 0.3, maxSeconds = 1.2 }),
 	}),
 	DisplayOrder = 29,
 	DebugAttribute = "MET_DebugArena",
@@ -1311,9 +1365,25 @@ end
 assert(ChestArena.Trunk.climb == ChestArena.Steps[1].start, "[Config.ChestArena] l'escalier suit le tronc commun")
 assert(
 	ChestArena.Chain.reveal + ChestArena.Chain.hold <= ChestArena.FastMaxSeconds + 1e-9,
-	"[Config.ChestArena] lot : 3 s"
+	"[Config.ChestArena] lot : objet à 2,5 s + 1,2 s de lecture"
 )
+assert(ChestArena.Chain.hold >= 1.2 - 1e-9, "[Config.ChestArena] lot : objet lisible au moins 1,2 s")
 assert(ChestArena.Skip.fade + ChestArena.Skip.burst < 0.6, "[Config.ChestArena] Passer : objet en moins de 0,6 s")
+assert(ChestArena.Skip.availableAt == 1.5, "[Config.ChestArena] Passer : disponible dès 1,5 s")
+for _, spec in Rarities.List do
+	local t = ChestArena.Timings[spec.id]
+	local after = t.burst + t.slowmo
+	if t.special <= 0 then
+		-- Sans séquence spéciale : la présentation remplit la fin (jamais un plan vide trop long).
+		local show = t.reveal - after
+		assert(
+			show >= ChestArena.Showcase.minSeconds and show <= 1.8,
+			`[Config.ChestArena] {spec.id} : présentation de 0,4 à 1,8 s`
+		)
+	else
+		assert(t.reveal - t.special - after <= 1, `[Config.ChestArena] {spec.id} : temps calme d'une seconde au plus`)
+	end
+end
 assert(ChestArena.SlotCount >= 4 and ChestArena.SlotCount <= 12, "[Config.ChestArena] 4 à 12 socles")
 assert(
 	ChestArena.Reveal.ScreenHeight > 0 and ChestArena.Reveal.ScreenHeight <= 0.4,
@@ -1351,6 +1421,12 @@ assert(ChestArena.ChestFit.minScale > 0 and ChestArena.ChestFit.minScale <= 1, "
 for key, spec in ChestArena.Sounds do
 	-- Aucun son provisoire de l'interface dans l'arène (créateur, 2026-12-11) : un vrai son (id) ou le silence.
 	assert(spec.tone == "", `[Config.ChestArena] son {key} : aucun son provisoire de l'interface`)
+	assert(spec.slot == nil or ChestArena.SoundSlots[spec.slot] ~= nil, `[Config.ChestArena] son {key} : emplacement`)
+	assert(spec.slot == nil or spec.loop ~= true, `[Config.ChestArena] son {key} : une boucle n'a pas d'emplacement`)
+end
+for key, ramp in ChestArena.HapticRamps do
+	assert(ramp.minSeconds > 0 and ramp.minSeconds <= ramp.maxSeconds, `[Config.ChestArena] rampe {key}`)
+	assert(ramp.from >= 0 and ramp.to <= 1, `[Config.ChestArena] rampe {key} : intensités`)
 end
 
 return table.freeze(ChestArena)

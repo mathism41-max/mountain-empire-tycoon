@@ -206,7 +206,8 @@ return function(test: TestKit.TestFn)
 
 	test("arène des coffres (DEC-133) : rien par-dessus la scène, carte vite, son et vibrations gardés", function()
 		local Rules = clientModule("RarityRevealRules")
-		if Rules == nil then
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
 			return
 		end
 		for _, id in Rules.Ids() do
@@ -233,7 +234,8 @@ return function(test: TestKit.TestFn)
 			Equal(arena.extraSound, plan.extraSound)
 			Equal(#arena.haptic, #plan.haptic, `{id} : vibrations gardées`)
 			Equal(arena.frost, plan.frost, `{id} : glace du givré gardée`)
-			Equal(arena.titleShout, plan.titleShout)
+			Equal(arena.titleShout, true, `{id} : rareté écrite en gros dans l'arène (téléphone)`)
+			True(typeof(Strings.Rarity.Shout[id]) == "string", `{id} : titre crié de l'arène`)
 			Equal(arena.rarity, plan.rarity)
 			True(plan ~= arena, "copie : le plan d'origine n'est pas modifié")
 		end

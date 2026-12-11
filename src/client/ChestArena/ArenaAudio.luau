@@ -2,8 +2,10 @@
 -- ArenaAudio : sons de la nouvelle ouverture des coffres (DEC-160, storyboard §7 point 14) : un son par moment (clé de Config.ChestArena.Sounds), son d'explosion de la rareté lu depuis le bon instant pour que son impact tombe pile sur l'explosion, boucles (ambiance de la grotte, roue, pulsation), baisse pendant les souffles retenus, étouffement pendant le ralenti. Propriétaire : lead-luau-developer.
 -- Son d'explosion : le fichier de la clé Reveal<Rareté> de UI/FeedbackSounds (une seule source, sons choisis par le
 -- créateur), joué ici pour pouvoir le lire depuis le bon instant (TimePosition), à sa vitesse d'origine. Autres
--- moments : `id` VIDE dans la Config = son provisoire de UI/FeedbackSounds (`tone`) par UI/Feedback.PlayTone, ou rien ;
--- un id renseigné est joué ici (Sound dans SoundService, groupe « MET_Effects » de UI/Feedback s'il existe).
+-- moments : le fichier est l'`id` du moment, sinon celui de son emplacement (Config.SoundSlots, storyboard du
+-- 2026-12-11 : glace, tic, chute, souffle, couvercle, ding ; ChestArenaRules.SoundId) ; sans fichier : son provisoire
+-- de UI/FeedbackSounds (`tone`) par UI/Feedback.PlayTone, ou rien (emplacement vide = silence, jamais d'erreur). Un
+-- fichier est joué ici (Sound dans SoundService, groupe « MET_Effects » de UI/Feedback s'il existe).
 -- Réglages : « Sons d'action » coupés = silence ; volume Effets respecté. Ne plante jamais (pcall).
 -- Explosion (Play du 2026-12-11 : clic, début coupé) : un Sound par rareté, PRÉCHAUFFÉ dès la mise en place de la
 -- scène (PrepareBurst) ; TimePosition posé AVANT Play() et seulement sur un son chargé (sinon départ au chargement,
@@ -16,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
 
 local Client = script.Parent.Parent
@@ -95,9 +98,10 @@ function ArenaAudio.Play(key: string, pitch: number?, rarity: string?, volume: n
 	end
 	local p = math.clamp(spec.pitch * (pitch or 1), 0.5, 2)
 	local v = spec.volume * (volume or 1)
-	if spec.id ~= "" then
+	local id = ChestArenaRules.SoundId(key)
+	if id ~= "" then
 		pcall(function()
-			local sound = soundFor(key, spec.id)
+			local sound = soundFor(key, id)
 			sound.Looped = false
 			sound.PlaybackSpeed = p
 			sound.Volume = v * volumeScale(sound) * duck
@@ -279,8 +283,8 @@ end
 -- Clés de son encore sans id (contrôle de lancement : la liste doit être vide avant la sortie).
 function ArenaAudio.MissingIds(): { string }
 	local missing: { string } = {}
-	for key, spec in ChestArena.Sounds do
-		if spec.id == "" then
+	for key in ChestArena.Sounds do
+		if ChestArenaRules.SoundId(key) == "" then
 			table.insert(missing, key)
 		end
 	end

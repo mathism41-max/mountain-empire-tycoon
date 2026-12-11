@@ -524,6 +524,8 @@ function RarityRevealRules.ForArena(plan: Plan): Plan
 	out.tint = 0
 	out.itemMotion = false
 	out.itemScale = ARENA_CARD_SCALE -- carte compacte un peu plus petite : l'objet 3D garde la place
+	-- Storyboard du 2026-12-11 (téléphone) : la rareté est le plus gros texte de l'écran, pour toutes les raretés.
+	out.titleShout = true
 	out.riseSound = nil
 	out.duration = math.min(plan.duration, plan.build + plan.burst + ARENA_REVEAL)
 	out.skipAfter = math.min(plan.skipAfter, out.duration)
