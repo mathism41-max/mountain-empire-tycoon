@@ -415,7 +415,9 @@ return function(test: TestKit.TestFn)
 			Equal(SnowGuideRules.Tick(legacy, 1, ctx(true, 5_000)), "Scheduled")
 			Equal(legacy.nextVisitIn, 1_080)
 			for name, spec in Network.Remotes do
-				if spec.direction ~= "ToClient" then
+				-- DEC-157 points 5 à 7 : GuideSeen (guides vus de la file unique, pas le Guide des neiges) est voulue :
+				-- aucun effet de jeu, liste fermée de guides, débit limité ; seule exception.
+				if spec.direction ~= "ToClient" and name ~= "GuideSeen" then
 					Equal(string.find(name, "Guide", 1, true), nil, `Remote client -> serveur du Guide : {name}`)
 					Equal(AlphaRequests.IsForbiddenName(name), false, `Remote interdite : {name}`)
 				end

@@ -23,6 +23,9 @@ local function context(overrides: { [string]: any }?): any
 		pity = table.create(LiveChecks.PityCount(), 0),
 		globe = false,
 		secretsOwned = {},
+		-- DEC-156 : aucun Limited de coffre dans ces tests (le tirage du Limited passe EN PREMIER et consomme le hasard
+		-- scripté) ; les Limited ont leurs propres tests (FirstChests.spec). Les chances réelles ne changent pas.
+		limitedPool = {},
 	}
 	for key, value in overrides or {} do
 		c[key] = value

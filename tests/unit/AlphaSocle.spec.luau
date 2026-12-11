@@ -240,7 +240,9 @@ return function(test: TestKit.TestFn)
 
 	test("R3 : aucune Remote client -> serveur pour primes, hors ligne, retour, découvertes, notes", function()
 		for name, spec in Network.Remotes do
-			if spec.direction ~= "ToClient" then
+			-- DEC-157 points 5 à 7 : GuideSeen (guides vus de la file unique) est voulue : aucun effet de jeu, liste fermée
+			-- de guides, débit limité ; seule exception.
+			if spec.direction ~= "ToClient" and name ~= "GuideSeen" then
 				Equal(AlphaRequests.IsForbiddenName(name), false, `Remote interdite : {name}`)
 			end
 		end
