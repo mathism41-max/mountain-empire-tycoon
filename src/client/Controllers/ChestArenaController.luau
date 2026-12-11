@@ -2,7 +2,10 @@
 -- ChestArenaController : met en scène l'ouverture d'un coffre (ou d'un lot) dans l'arène 3D « grotte de glace » cachée hors de la carte, selon le storyboard validé (DEC-160) : l'image se resserre, ligne de glace, le coffre du genre acheté tombe, tremble, s'ouvre (colonne de lumière), les objets jaillissent en arcs sur leurs socles, la roue accélère, l'escalier des couleurs monte jusqu'à la rareté gagnée (tirée par le SERVEUR), la roue ralentit et s'arrête pile, plongée en arc, explosion propre à la rareté au ralenti calée sur l'impact du son, séquence spéciale (Mythique, Divin, Limited), objet en 3D qui tourne ; lot : le coffre suivant redescend à la place de l'ancien. Caméra et contrôles toujours rendus. Propriétaire : lead-luau-developer.
 -- Contrat : Types/ChestArena ; valeurs : Config/ChestArena ; règles pures : Utilities/ChestArenaRules (testées par
 -- tests/unit/ChestArena.spec) ; scène : client/ChestArena/ArenaScene ; effets : ArenaFx ; sons : ArenaAudio ;
--- transition : ArenaOverlay ; éclairage : ArenaLight. Storyboard : docs/ui/STORYBOARD_COFFRE.md.
+-- transition : ArenaOverlay ; éclairage : ArenaLight ; brillance du coffre et teintes irisées : ChestAura.
+-- Storyboard : docs/ui/STORYBOARD_COFFRE.md. Coffre posé = peau du coffre ACHETÉ (DEC-160 point 6 : genre de la
+-- boutique via Config.KindChest, plancher du coffre de glace pour Marcel et les cadeaux, sinon KindChestDefault),
+-- gardée toute l'ouverture ; seule la lumière monte l'escalier. CameraChest recule pour les grands coffres.
 --
 -- Règles :
 -- - Mise en scène SEULEMENT : le résultat arrive déjà tiré (Remote ChestResult -> ChestController -> UI/ChestOpening ->
@@ -38,7 +41,9 @@
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugArena", "Epic")   -- barre de commande, vue Client
 --   "<Rareté>[:reduced][:fast][:short][:off][:noflash][:hold][:obsidian][:kind=Pine][:ice=Epic][:chest=Limited]"
 --   "Lot" (3 coffres au hasard), "Lot=Common,Epic,Limited", "All" (les 7 raretés à la suite, une par une),
---   "Skip", "Close". Ce qui suit « # » est ignoré (rejouer la même valeur : "Epic#2").
+--   "Chests" (les 7 peaux de coffre à la suite, DEC-160 point 6), "Skip", "Close". `chest=<Rareté>` : peau posée
+--   (ex. "Common:chest=Divine" : coffre Divin, objet Commun). Ce qui suit « # » est ignoré (rejouer la même
+--   valeur : "Epic#2").
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -63,6 +68,7 @@ local ArenaFx = require(ArenaFolder:WaitForChild("ArenaFx"))
 local ArenaLight = require(ArenaFolder:WaitForChild("ArenaLight"))
 local ArenaOverlay = require(ArenaFolder:WaitForChild("ArenaOverlay"))
 local ArenaScene = require(ArenaFolder:WaitForChild("ArenaScene"))
+local ChestAura = require(ArenaFolder:WaitForChild("ChestAura"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(Client:WaitForChild("UI"):WaitForChild("Strings"))
 
@@ -139,6 +145,7 @@ type Playback = {
 	scene: Scene?,
 	fx: Fx?,
 	chest: ChestRig?,
+	chestView: CFrame, -- CameraChest adaptée à la taille du coffre posé (ChestArenaRules.ChestView)
 	prevChest: ChestRig?,
 	stage: Stage,
 	stageAt: number,
@@ -411,6 +418,7 @@ local function giveBack(p: Playback)
 		if fx then
 			pcall(ArenaFx.Reset, fx, scene)
 		end
+		pcall(ChestAura.OffAll)
 		pcall(ArenaScene.Hide, scene)
 		-- Lumières d'ambiance rendues à leur intensité (souffles retenus).
 		for light, base in p.lightBase do
@@ -609,7 +617,9 @@ local function setup(p: Playback)
 	ArenaScene.SetLowQuality(scene, p.opts.low)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
+	p.chestView = R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot.Position, chest.metrics.size)
 	ArenaScene.LightChest(chest, nil, 0)
+	ChestAura.Off(chest)
 	applySlots(p, scene)
 	local dustOn = p.opts.effects ~= 2 and not p.opts.reduced
 	for _, e in scene.dust do
@@ -704,7 +714,7 @@ local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
 	local tl = p.timeline
 	local tr = tl.trunk
 	local start: CFrame = m.CameraStart
-	local chestView: CFrame = m.CameraChest
+	local chestView: CFrame = p.chestView
 	local wide = chestView:Lerp(start, c.wideMix)
 	local item = winnerPoint(p, scene, t)
 	local eye = heroEye(scene, item)
@@ -824,6 +834,16 @@ local function poseChest(p: Playback, scene: Scene, t: number)
 		p.chestKey = key
 		ArenaScene.LightChest(chest, if level > 0 then color else nil, level)
 	end
+	-- Brillance de la peau (dès la pose, plus forte à l'ouverture) et teintes irisées (MET_ColorCycle).
+	local o = p.opts
+	ChestAura.Step(chest, {
+		phase = R.AuraPhase(tr, t, o.reduceFlashes),
+		clock = os.clock(),
+		reduced = o.reduced,
+		soft = o.reduceFlashes,
+		effects = o.effects,
+		low = o.low,
+	})
 end
 
 -- Socles, objets en vol, roue, couleurs des socles, objet gagné en 3D.
@@ -1093,13 +1113,6 @@ local function ambient(p: Playback, scene: Scene, t: number, now: number, dt: nu
 		local y = ChestArena.FloatAmplitude * math.sin(2 * math.pi * now / ChestArena.FloatPeriod + phase)
 		f.target:PivotTo(f.rest + Vector3.new(0, y, 0))
 	end
-	local chest = p.chest
-	if chest and #chest.cycles > 0 then
-		local color = R.CycleColor(p.plan.chestRarity, now, false)
-		for _, c in chest.cycles do
-			c.Color = color
-		end
-	end
 end
 
 -- Repère ponctuel franchi : son, vibration, particules, secousse.
@@ -1304,7 +1317,13 @@ local function nextChest(p: Playback, now: number)
 	p.index += 1
 	p.plan = preparePlan(p.queue[p.index])
 	p.prevChest = p.chest
-	p.chest = ArenaScene.Chest(scene, p.plan.chestRarity)
+	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
+	p.chest = chest
+	p.chestView = R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot.Position, chest.metrics.size)
+	local previous = p.prevChest
+	if previous and previous ~= chest then
+		ChestAura.Off(previous) -- l'ancien coffre s'envole éteint
+	end
 	ArenaScene.HideHero(scene)
 	ArenaFx.Reset(fx, scene)
 	pcall(ArenaAudio.StopAll)
@@ -1529,6 +1548,7 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		scene = nil,
 		fx = nil,
 		chest = nil,
+		chestView = ChestArena.Markers.CameraChest,
 		prevChest = nil,
 		stage = "In",
 		stageAt = now,
@@ -1650,6 +1670,8 @@ function ChestArenaController.GetDebug(): { [string]: any }
 		t = if p then p.t else nil,
 		rarity = if p then p.plan.rarity else nil,
 		chest = if p then p.plan.chestRarity else nil,
+		chestSource = if p and p.chest then p.chest.source else nil,
+		chestScale = if p and p.chest then p.chest.metrics.scale else nil,
 		look = if p then p.plan.startLook else nil,
 		endLook = if p then p.plan.endLook else nil,
 		winIndex = if p then p.plan.winIndex else nil,
@@ -1700,8 +1722,9 @@ local function report(handle: PlayHandle, label: string)
 		local now = ChestArenaController.GetDebug()
 		local frozen = now.frozen or {}
 		print(
-			`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s ; HUD caché `
-				.. `{now.hudHidden} ; gel {frozen.paused}, marche {frozen.walkSpeed}, saut {frozen.jump}`
+			`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s ; peau `
+				.. `{now.chest} ({now.chestSource}, échelle {now.chestScale}) ; HUD caché {now.hudHidden} ; gel `
+				.. `{frozen.paused}, marche {frozen.walkSpeed}, saut {frozen.jump}`
 		)
 	end)
 	handle.Finished:Once(function(outcome: ArenaOutcome)
@@ -1749,6 +1772,11 @@ local function debugCommand(raw: string)
 		elseif key == "ice" then
 			base.ice = value :: any
 		elseif key == "chest" then
+			if not R.IsRarity(value) then
+				warn(
+					`[ChestArena] MET_DebugArena : peau inconnue « {value} » (Common, Rare, Epic, Legendary, Mythic, Divine, Limited)`
+				)
+			end
 			base.chestRarity = value :: any
 		end
 	end
@@ -1777,6 +1805,24 @@ local function debugCommand(raw: string)
 		else
 			warn("[ChestArena] MET_DebugArena : lot refusé (une ouverture est déjà en cours ?)")
 		end
+		return
+	end
+	if command == "Chests" then
+		-- Les 7 peaux de coffre (DEC-160 point 6), chacune avec un objet de sa rareté (brillance au complet).
+		task.spawn(function()
+			for _, rarity in CHAIN_ALL do
+				local r = request(rarity)
+				r.chestRarity = rarity :: any
+				local handle = ChestArenaController.Play(r, options)
+				if handle == nil then
+					warn(`[ChestArena] MET_DebugArena : coffre {rarity} refusé`)
+					return
+				end
+				report(handle, `peau {rarity}`)
+				handle.Await()
+				task.wait(ChestArena.Transition.out + 0.5)
+			end
+		end)
 		return
 	end
 	if command == "All" then
@@ -1829,7 +1875,8 @@ function ChestArenaController.Start()
 		end
 	end)
 	print(
-		`[ChestArena] Studio : attribut {attribute} = « Epic », « Limited », « Mythic:reduced », « Lot », « All »…`
+		`[ChestArena] Studio : attribut {attribute} = « Epic », « Limited », « Mythic:reduced », « Lot », « All », `
+			.. `« Chests », « Epic:chest=Divine »…`
 	)
 end
 

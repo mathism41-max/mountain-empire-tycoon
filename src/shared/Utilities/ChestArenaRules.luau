@@ -1,5 +1,5 @@
 --!strict
--- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : déroulé (tronc commun identique, escalier des couleurs, roue en 3 parties, plongée, explosion, ralenti, séquence spéciale), versions enchaînée (lot), réduite et « Passer », calage du son d'explosion sur son impact mesuré, repères ponctuels (sons, vibrations), pose du coffre, vol des objets, caméra (secousses, arc de la plongée, repli de CameraHero), leurres, coffre et look de la grotte, éclair, particules, teintes animées. Propriétaire : lead-luau-developer.
+-- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : déroulé (tronc commun identique, escalier des couleurs, roue en 3 parties, plongée, explosion, ralenti, séquence spéciale), versions enchaînée (lot), réduite et « Passer », calage du son d'explosion sur son impact mesuré, repères ponctuels (sons, vibrations), pose du coffre, vol des objets, caméra (secousses, arc de la plongée, repli de CameraHero), leurres, coffre et look de la grotte, éclair, particules, teintes animées, peau du coffre acheté (balayage du couvercle, mise à l'échelle de sécurité, recul de CameraChest, teintes nacre et caméléon) et sa brillance (phases, débits plafonnés, aura qui pulse). Propriétaire : lead-luau-developer.
 -- Module PUR : aucun service, aucune Instance (seulement des valeurs : CFrame, Vector3, Color3, Random, Enum). Appelé par
 -- client/Controllers/ChestArenaController et client/ChestArena/* ; testé par tests/unit/ChestArena.spec.
 -- Le RÉSULTAT vient du serveur : ces règles ne tirent jamais l'objet gagné, seulement la mise en scène (leurres
@@ -1208,6 +1208,180 @@ function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: b
 	local i = math.floor(x) % n + 1
 	local j = i % n + 1
 	return colors[i]:Lerp(colors[j], x - math.floor(x))
+end
+
+-- ===== Peau du coffre acheté (DEC-160 point 6) : teintes, pose, cadrage, brillance =====
+
+-- Teinte irisée d'une pièce MET_ColorCycle (clé = valeur de l'attribut) : Config.SkinCycles, sinon Config.Cycles
+-- (anciens coffres) ; fondu InOut Sine d'une couleur à la suivante (effet nacre ou caméléon) ; « Réduire les
+-- mouvements » : première couleur, figée. nil : clé inconnue (la pièce garde sa couleur).
+function ChestArenaRules.SkinCycleColor(key: unknown, t: number, reducedMotion: boolean?): Color3?
+	if typeof(key) ~= "string" then
+		return nil
+	end
+	local cycle = ChestArena.SkinCycles[key] or ChestArena.Cycles[key]
+	if cycle == nil or #cycle.colors == 0 then
+		return nil
+	end
+	local colors = cycle.colors
+	if reducedMotion == true or #colors == 1 or not (cycle.period > 0) then
+		return colors[1]
+	end
+	local n = #colors
+	local x = ((t % cycle.period) / cycle.period) * n
+	local i = math.floor(x) % n + 1
+	local j = i % n + 1
+	return colors[i]:Lerp(colors[j], ChestArenaRules.Ease("InOutSine", x - math.floor(x)))
+end
+
+-- Balayage du couvercle : `corners` = coins des pièces du couvercle dans le repère de la charnière AU REPOS ; `hinge`
+-- = charnière dans le repère du pivot du coffre. Le couvercle tourne de 0 à `maxDeg` (angle positif : le bord avant
+-- se lève, contrat de l'Art) en `steps` pas. Rend la plus grande distance horizontale à l'axe du coffre, le point le
+-- plus haut et le plus bas (repère du pivot, studs).
+function ChestArenaRules.LidSweep(
+	hinge: CFrame,
+	corners: { Vector3 },
+	maxDeg: number,
+	steps: number
+): (number, number, number)
+	if #corners == 0 then
+		return 0, 0, 0
+	end
+	local n = math.max(1, math.floor(steps))
+	local reach, top, bottom = 0, -math.huge, math.huge
+	for index = 0, n do
+		local turned = hinge * CFrame.Angles(math.rad(maxDeg * index / n), 0, 0)
+		for _, corner in corners do
+			local p = turned:PointToWorldSpace(corner)
+			reach = math.max(reach, math.sqrt(p.X * p.X + p.Z * p.Z))
+			top = math.max(top, p.Y)
+			bottom = math.min(bottom, p.Y)
+		end
+	end
+	return reach, top, bottom
+end
+
+-- Mise à l'échelle de sécurité (Config.ChestFit) : 1 si le coffre (caisse et couvercle sur toute son ouverture) reste
+-- loin des socles du cercle et sous le cadre de la caméra ; sinon le facteur qui l'y ramène (jamais sous minScale).
+function ChestArenaRules.ChestFitScale(size: Vector3, reach: number, top: number): number
+	local cfg = ChestArena.ChestFit
+	local body = math.sqrt((size.X / 2) ^ 2 + (size.Z / 2) ^ 2)
+	local r = math.max(reach, body)
+	local h = math.max(top, size.Y)
+	local k = 1
+	if r > cfg.maxReach and r > 0 then
+		k = math.min(k, cfg.maxReach / r)
+	end
+	if h > cfg.maxTop and h > 0 then
+		k = math.min(k, cfg.maxTop / h)
+	end
+	return math.max(cfg.minScale, k)
+end
+
+-- Vue CameraChest adaptée à la taille du coffre posé en `target` : recul le long de la visée (même axe, le coffre
+-- reste au même endroit de l'image) et légère montée pour un coffre plus haut que les anciens (Config.ChestFit).
+function ChestArenaRules.ChestView(base: CFrame, target: Vector3, size: Vector3): CFrame
+	local cfg = ChestArena.ChestFit
+	local distance = (base.Position - target).Magnitude
+	local k = math.max(size.Y / cfg.refHeight, size.X / cfg.refWidth)
+	local pull = math.clamp((k - 1) * distance, 0, cfg.maxPull)
+	local lift = math.clamp((size.Y - cfg.refHeight) * cfg.liftShare, 0, cfg.maxPull)
+	if pull <= 0 and lift <= 0 then
+		return base
+	end
+	return CFrame.new(0, lift, 0) * base * CFrame.new(0, 0, pull)
+end
+
+-- Éclat du coffre à l'instant t : `posed` monte après l'impact (Config.AuraBudget.settle), `open` à l'ouverture
+-- (openRamp ; « Réduire les flashs » : softRamp, plus douce). Rien pendant la chute ni pendant l'envol d'un lot.
+function ChestArenaRules.AuraPhase(trunk: TrunkTimes, t: number, soft: boolean?): Types.AuraPhase
+	if trunk.swap > 0 and t < trunk.swap then
+		return { posed = 0, open = 0 }
+	end
+	local b = ChestArena.AuraBudget
+	local posed = if t >= trunk.impact
+		then ChestArenaRules.Ease("Smooth", (t - trunk.impact) / math.max(b.settle, 1e-3))
+		else 0
+	local open = 0
+	if t >= trunk.lid then
+		local ramp = if soft == true then b.softRamp else b.openRamp
+		open =
+			ChestArenaRules.Ease(if soft == true then "Smooth" else "OutCubic", (t - trunk.lid) / math.max(ramp, 1e-3))
+	end
+	return { posed = posed, open = open }
+end
+
+-- Débits des couches (particules / s, dans l'ordre de spec.layers) : posé -> ouvert, réglages (effets Réduits ×
+-- reducedFactor, qualité basse × lowFactor), plafond de particules vivantes (Config.AuraBudget.maxAlive). « Réduire
+-- les mouvements » ou effets Désactivés : aucune particule.
+function ChestArenaRules.AuraRates(
+	spec: ChestArena.AuraSpec,
+	phase: Types.AuraPhase,
+	visualEffects: number?,
+	low: boolean?,
+	reducedMotion: boolean?
+): { number }
+	local rates: { number } = table.create(#spec.layers, 0)
+	if reducedMotion == true or visualEffects == 2 or phase.posed <= 0 then
+		return rates
+	end
+	local p = ChestArena.Particles
+	local factor = (if visualEffects == 1 then p.reducedFactor else 1) * (if low == true then p.lowFactor else 1)
+	local open = math.clamp(phase.open, 0, 1)
+	local posed = math.clamp(phase.posed, 0, 1)
+	local alive = 0
+	for index, l in spec.layers do
+		local rate = (l.idle + (l.open - l.idle) * open) * posed * factor
+		rates[index] = rate
+		alive += rate * (l.lifeMin + l.lifeMax) / 2
+	end
+	local cap = ChestArena.AuraBudget.maxAlive
+	if alive > cap then
+		local k = cap / alive
+		for index, rate in rates do
+			rates[index] = rate * k
+		end
+	end
+	return rates
+end
+
+-- Pulsation (InOut Sine) : facteur de 1 - depth à 1 ; « Réduire les flashs » : softDepth de l'amplitude ;
+-- « Réduire les mouvements » : 1 (fixe).
+function ChestArenaRules.AuraPulse(
+	period: number,
+	depth: number,
+	clock: number,
+	soft: boolean?,
+	reducedMotion: boolean?
+): number
+	if reducedMotion == true or not (period > 0) or depth <= 0 then
+		return 1
+	end
+	local d = math.clamp(depth * (if soft == true then ChestArena.AuraBudget.softDepth else 1), 0, 1)
+	local wave = 0.5 - 0.5 * math.cos(2 * math.pi * clock / period)
+	return 1 - d + d * wave
+end
+
+-- Transparences de l'aura (Highlight) : voile, contour. 1 = invisible (avant l'impact).
+function ChestArenaRules.AuraGlow(
+	glow: ChestArena.AuraGlow,
+	phase: Types.AuraPhase,
+	clock: number,
+	soft: boolean?,
+	reducedMotion: boolean?
+): (number, number)
+	local posed = math.clamp(phase.posed, 0, 1)
+	if posed <= 0 then
+		return 1, 1
+	end
+	local b = ChestArena.AuraBudget
+	local boost = glow.openBoost * (if soft == true then b.softBoost else 1) * math.clamp(phase.open, 0, 1)
+	local strength = posed
+		* (1 + boost)
+		* ChestArenaRules.AuraPulse(glow.period, glow.depth, clock, soft, reducedMotion)
+	local fill = math.clamp(1 - (1 - glow.fillTransparency) * strength, 0, 1)
+	local outline = math.clamp(1 - (1 - glow.outlineTransparency) * strength, 0, 1)
+	return fill, outline
 end
 
 -- ===== Cadrage de la révélation =====

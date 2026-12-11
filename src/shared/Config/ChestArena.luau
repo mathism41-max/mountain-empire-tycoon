@@ -1,5 +1,5 @@
 --!strict
--- ChestArena (Config) : réglages de l'arène 3D d'ouverture des coffres « grotte de glace » (DEC-133, DEC-160 : storyboard validé) : position cachée, noms des modèles de l'Art et repères de secours, cercle de socles, caméra, couleurs de rareté, horaire du storyboard (tronc commun, escalier des couleurs, roue, plongée, explosion, séquences spéciales), version enchaînée d'un lot, mouvements réduits, « Passer », particules, sons par moment (clés vides en attendant les envois), sons d'explosion calés sur leurs repères mesurés, vibrations. Propriétaire : lead-luau-developer.
+-- ChestArena (Config) : réglages de l'arène 3D d'ouverture des coffres « grotte de glace » (DEC-133, DEC-160 : storyboard validé) : position cachée, noms des modèles de l'Art et repères de secours, cercle de socles, caméra, couleurs de rareté, horaire du storyboard (tronc commun, escalier des couleurs, roue, plongée, explosion, séquences spéciales), version enchaînée d'un lot, mouvements réduits, « Passer », particules, sons par moment (clés vides en attendant les envois), sons d'explosion calés sur leurs repères mesurés, vibrations, peau du coffre acheté (DEC-160 point 6 : pose et cadrage ChestFit, teintes irisées SkinCycles) et sa brillance par rareté (Aura, AuraBudget). Propriétaire : lead-luau-developer.
 -- Contrat : Types/ChestArena ; règles : Utilities/ChestArenaRules ; scène : client/ChestArena ; pilote :
 -- client/Controllers/ChestArenaController. Modèles : docs/reports/import-arene-coffres-2026-12-10.md (le code lit les
 -- NOMS et les REPÈRES, jamais des formes). Storyboard : docs/ui/STORYBOARD_COFFRE.md (§4 : horaire ; §7 : liste du Lead).
@@ -16,6 +16,7 @@
 --   provisoire de UI/FeedbackSounds (`tone`).
 
 local Rarities = require(script.Parent.Rarities)
+local RarityFx = require(script.Parent.RarityFx)
 local Types = require(script.Parent.Parent.Types.ChestArena)
 
 type RarityTiming = Types.RarityTiming
@@ -51,6 +52,91 @@ export type LookColors = {
 }
 
 export type Cycle = { colors: { Color3 }, period: number }
+
+-- Pose et cadrage des coffres par rareté (DEC-160 point 6 : 4,95 à 8,44 studs de large, 4,0 à 6,4 de haut, couvercle
+-- qui recule jusqu'à 5,7 studs). Repères : coffres de l'ancien kit (le plus grand : 7,29 × 5,42), validés en Play.
+export type ChestFitSpec = {
+	refHeight: number, -- hauteur cadrée par CameraChest sans recul (studs)
+	refWidth: number, -- largeur cadrée sans recul
+	maxPull: number, -- recul maximal de CameraChest pour un grand coffre (studs)
+	liftShare: number, -- la caméra monte de cette part du surplus de hauteur (le coffre reste centré)
+	maxReach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris (socles du cercle au-delà)
+	maxTop: number, -- hauteur maximale, couvercle ouvert compris (cadre de CameraChest)
+	minBottom: number, -- point le plus bas permis du couvercle ouvert (au-dessus du dessus du socle hexagonal)
+	minScale: number, -- jamais plus petit (un coffre trop grand est signalé, pas écrasé)
+	lidOvershoot: number, -- dépassement de l'ouverture (OutBack ≈ 10 %) : LidOpenDeg × lidOvershoot
+	sweepSteps: number, -- angles testés de 0 à l'ouverture maximale
+}
+
+-- Brillance des coffres par rareté (créateur, 2026-12-11 : « de la brillance, des effets, une aura de coffre pour les
+-- plus rares »). Une COUCHE = un ParticleEmitter (créé une fois par coffre, débit réglé à chaque image) :
+-- `source` : "Metal" (ferrures : pièces Metal / Foil du coffre et du couvercle), "Body" (surface de la boîte du coffre),
+-- "Center" (point au centre : aura douce derrière le coffre, ZOffset négatif).
+-- `idle` / `open` : particules par seconde coffre posé / couvercle ouvert (avant budget et réglages).
+export type AuraLayer = {
+	name: string,
+	texture: string,
+	colors: { Color3 },
+	source: "Metal" | "Body" | "Center",
+	idle: number,
+	open: number,
+	lifeMin: number,
+	lifeMax: number,
+	sizeMin: number,
+	sizeMax: number,
+	sizeEnd: number, -- taille en fin de vie (× taille) : 0 = scintillement qui s'éteint
+	transparency: number, -- au plus visible (0..1)
+	speedMin: number,
+	speedMax: number,
+	accelY: number, -- studs/s² (braises : vers le haut ; paillettes, plumes : vers le bas)
+	drag: number,
+	rotSpeed: number, -- degrés/s (± au hasard)
+	spread: number, -- degrés autour du haut
+	lightEmission: number,
+	zOffset: number,
+}
+
+-- Aura (Highlight, DepthMode Occluded) : voile de couleur sur le coffre et contour lumineux. Transparences au repos ;
+-- `openBoost` : part de visibilité en plus à l'ouverture ; `depth` : amplitude de la pulsation (InOut Sine, `period`) ;
+-- `cycle` : clé de SkinCycles (contour et voile irisés).
+export type AuraGlow = {
+	fill: Color3,
+	outline: Color3,
+	fillTransparency: number,
+	outlineTransparency: number,
+	openBoost: number,
+	period: number,
+	depth: number,
+	cycle: string?,
+	cycleFill: number, -- part de la teinte du cycle dans le voile (0 : voile fixe ; le contour suit le cycle)
+}
+
+-- Rayons doux (Divin) : Beams en éventail derrière le coffre, qui se balancent lentement.
+export type AuraRays = {
+	count: number,
+	length: number,
+	width0: number,
+	width1: number,
+	transparency: number, -- au plus visible
+	spreadDeg: number,
+	swayDeg: number,
+	period: number,
+	cycle: string?,
+}
+
+export type AuraLight = { color: Color3, idle: number, open: number, range: number }
+
+export type AuraSpec = { layers: { AuraLayer }, glow: AuraGlow?, rays: AuraRays?, light: AuraLight? }
+
+-- Budget de la brillance (Art Bible §55.3) : particules vivantes au plus par coffre, rampes d'allumage.
+export type AuraBudget = {
+	maxAlive: number,
+	settle: number, -- s : l'éclat monte après l'impact (coffre posé)
+	openRamp: number, -- s : montée à l'ouverture
+	softRamp: number, -- s : montée à l'ouverture avec « Réduire les flashs »
+	softDepth: number, -- « Réduire les flashs » : part de la pulsation gardée
+	softBoost: number, -- « Réduire les flashs » : part du surplus d'ouverture gardé
+}
 
 -- Son d'un moment : `id` = rbxassetid du son choisi par le créateur (VIDE tant qu'il n'est pas envoyé) ; `tone` = clé
 -- provisoire de UI/FeedbackSounds ("" = silence) ; `loop` : boucle (seulement avec un id).
@@ -147,6 +233,7 @@ export type ChestArenaConfig = {
 		CaveObsidian: string,
 		Plinth: string,
 		Chests: string,
+		RarityChests: string, -- MET_Assets.<RarityChests>.<Rareté> : peau du coffre acheté (DEC-160 point 6)
 		Collection: string, -- MET_Assets.<Collection>.MET_Collection_<Id> : modèle 3D d'un objet de coffre
 		HeroMarker: string, -- repère CameraHero (demandé à l'Art ; repli calculé)
 	},
@@ -155,6 +242,12 @@ export type ChestArenaConfig = {
 	RarityGlow: { [string]: Color3 },
 	Neutral: Color3,
 	Cycles: { [string]: Cycle },
+	-- Teintes irisées des pièces MET_ColorCycle des coffres (clé = valeur de l'attribut : "Divine" nacre, "Limited"
+	-- caméléon) ; fondu InOut Sine d'une couleur à l'autre. Les explosions gardent Cycles.
+	SkinCycles: { [string]: Cycle },
+	ChestFit: ChestFitSpec,
+	Aura: { [string]: AuraSpec },
+	AuraBudget: AuraBudget,
 	ChestBody: { [string]: Color3 },
 	Looks: { Ice: LookColors, Obsidian: LookColors },
 	Trunk: TrunkTimes,
@@ -355,6 +448,93 @@ local function ramp(from: number, to: number, seconds: number): { Pulse }
 	return table.freeze(out)
 end
 
+-- ===== Brillance des coffres (couches de particules) =====
+
+local TEX = RarityFx.Textures
+
+local LAYER_BASE: AuraLayer = {
+	name = "",
+	texture = TEX.FrostSparkle,
+	colors = { Color3.new(1, 1, 1) },
+	source = "Body",
+	idle = 0,
+	open = 0,
+	lifeMin = 0.5,
+	lifeMax = 0.8,
+	sizeMin = 0.2,
+	sizeMax = 0.3,
+	sizeEnd = 0,
+	transparency = 0.1,
+	speedMin = 0,
+	speedMax = 0,
+	accelY = 0,
+	drag = 0,
+	rotSpeed = 0,
+	spread = 180,
+	lightEmission = 1,
+	zOffset = 0,
+}
+
+-- Couche : LAYER_BASE + surcharges (`any` : table partielle d'AuraLayer, champs vérifiés par les contrôles de fin).
+local function layer(overrides: { [string]: any }): AuraLayer
+	local out = table.clone(LAYER_BASE) :: any
+	for key, value in overrides do
+		out[key] = value
+	end
+	out.colors = table.freeze(table.clone(out.colors))
+	return table.freeze(out) :: AuraLayer
+end
+
+-- Scintillement des ferrures : petite étoile immobile qui grandit et s'éteint (aucun mouvement propre).
+local function glint(colors: { Color3 }, idle: number, open: number, size: number): AuraLayer
+	return layer({
+		name = "Glint",
+		texture = TEX.FrostSparkle,
+		colors = colors,
+		source = "Metal",
+		idle = idle,
+		open = open,
+		lifeMin = 0.35,
+		lifeMax = 0.6,
+		sizeMin = size * 0.7,
+		sizeMax = size,
+		sizeEnd = 0,
+		transparency = 0.05,
+		rotSpeed = 90,
+	})
+end
+
+-- Aura douce : grande tache lumineuse au centre, rendue derrière le coffre (ZOffset négatif), presque transparente.
+local function halo(colors: { Color3 }, idle: number, open: number, size: number, transparency: number): AuraLayer
+	return layer({
+		name = "Halo",
+		texture = TEX.Orb,
+		colors = colors,
+		source = "Center",
+		idle = idle,
+		open = open,
+		lifeMin = 2.0,
+		lifeMax = 2.6,
+		sizeMin = size * 0.9,
+		sizeMax = size,
+		sizeEnd = 1.15,
+		transparency = transparency,
+		rotSpeed = 15,
+		zOffset = -3,
+	})
+end
+
+local function aura(spec: AuraSpec): AuraSpec
+	return table.freeze({
+		layers = table.freeze(spec.layers),
+		glow = if spec.glow then table.freeze(spec.glow) else nil,
+		rays = if spec.rays then table.freeze(spec.rays) else nil,
+		light = if spec.light then table.freeze(spec.light) else nil,
+	})
+end
+
+local hexColor = Color3.fromHex
+
 local glow: { [string]: Color3 } = {}
 for _, spec in Rarities.List do
 	glow[spec.id] = spec.color
@@ -377,6 +557,7 @@ local ChestArena: ChestArenaConfig = {
 		CaveObsidian = "MET_ChestArena_Cave_A_Obsidian",
 		Plinth = "MET_ChestArena_Plinth_A",
 		Chests = "Chests",
+		RarityChests = "RarityChests", -- sous Root (fiche docs/reports/import-coffres-rarete-2026-12-11.md)
 		Collection = "Collection", -- Utilities/StationDecorRules.CollectionAssetName
 		HeroMarker = "CameraHero",
 	}),
@@ -417,6 +598,255 @@ local ChestArena: ChestArenaConfig = {
 			}),
 			period = 8,
 		}),
+	}),
+	-- Peaux irisées (créateur : effet nacre ou caméléon) : couleurs voisines et lentes, jamais de flash (une boucle
+	-- complète en 7 et 9 s). Divin : gemme prisme (Prism) ; Limited : liserés violets (Violet).
+	SkinCycles = table.freeze({
+		Divine = table.freeze({
+			colors = table.freeze({
+				hexColor("E9DCFF"), -- nacre lilas
+				hexColor("CFEFFF"), -- bleu d'eau
+				hexColor("D9FFE8"), -- vert d'eau
+				hexColor("FFF0CF"), -- champagne
+				hexColor("FFD9EC"), -- rose
+			}),
+			period = 7,
+		}),
+		Limited = table.freeze({
+			colors = table.freeze({
+				hexColor("9A5CFF"), -- violet (couleur d'origine de la pièce)
+				hexColor("5B6CFF"), -- indigo
+				hexColor("2FC6C0"), -- sarcelle
+				hexColor("C25CFF"), -- magenta
+			}),
+			period = 9,
+		}),
+	}),
+	ChestFit = table.freeze({
+		refHeight = 5.4,
+		refWidth = 7.3,
+		maxPull = 3.5,
+		liftShare = 0.5,
+		-- Socles du cercle : rayon 10, socle de 3,0 × 2,6 (demi-diagonale ≈ 2) : 8 studs laissent ~0,5 stud de marge.
+		maxReach = 8,
+		maxTop = 10,
+		minBottom = 0.5,
+		minScale = 0.75,
+		lidOvershoot = 1.1,
+		sweepSteps = 12,
+	}),
+	-- Brillance (créateur, 2026-12-11) : Commun et Rare, scintillement des ferrures ; Épique, quelques étincelles ;
+	-- Légendaire, aura dorée douce et paillettes ; Mythique, aura rouge pulsée et braises ; Divin, aura irisée, rayons
+	-- doux et plumes de lumière ; Limited, aura sombre violette au contour lumineux et éclats de cristal.
+	Aura = table.freeze({
+		Common = aura({
+			layers = { glint({ hexColor("FFF4D8"), hexColor("FFFFFF") }, 1.2, 2.5, 0.32) },
+		}),
+		Rare = aura({
+			layers = { glint({ hexColor("E2F2FF"), hexColor("9FD4FF") }, 1.8, 4, 0.36) },
+		}),
+		Epic = aura({
+			layers = {
+				glint({ hexColor("F0E2FF"), hexColor("C9A2FF") }, 2, 4, 0.36),
+				layer({
+					name = "Sparks",
+					texture = TEX.FrostSparkle,
+					colors = { hexColor("EAD8FF"), hexColor("B36BFF"), hexColor("9650C8") },
+					source = "Body",
+					idle = 1.5,
+					open = 6,
+					lifeMin = 0.8,
+					lifeMax = 1.3,
+					sizeMin = 0.12,
+					sizeMax = 0.2,
+					sizeEnd = 0.2,
+					speedMin = 1.2,
+					speedMax = 2.4,
+					accelY = 1.5,
+					drag = 1,
+					spread = 35,
+				}),
+			},
+		}),
+		Legendary = aura({
+			layers = {
+				glint({ hexColor("FFF1C2"), hexColor("FFD36A") }, 2.5, 5, 0.4),
+				layer({
+					name = "Glitter",
+					texture = TEX.FrostSparkle,
+					colors = { hexColor("FFF4C8"), hexColor("F2C14E"), hexColor("FFE08A") },
+					source = "Body",
+					idle = 4,
+					open = 10,
+					lifeMin = 1.2,
+					lifeMax = 2.0,
+					sizeMin = 0.1,
+					sizeMax = 0.18,
+					sizeEnd = 0.3,
+					speedMin = 0.3,
+					speedMax = 0.9,
+					accelY = -0.6,
+					drag = 0.5,
+					rotSpeed = 180,
+				}),
+				halo({ hexColor("F2C14E"), hexColor("FFD36A") }, 0.6, 1.2, 5.5, 0.88),
+			},
+			glow = {
+				fill = hexColor("F2C14E"),
+				outline = hexColor("FFD36A"),
+				fillTransparency = 0.9,
+				outlineTransparency = 0.6,
+				openBoost = 0.5,
+				period = 2.8,
+				depth = 0.25,
+				cycleFill = 0,
+			},
+			light = { color = hexColor("FFD36A"), idle = 0.5, open = 1.0, range = 10 },
+		}),
+		Mythic = aura({
+			layers = {
+				glint({ hexColor("FFD0B0"), hexColor("FF6A4A") }, 2, 4, 0.36),
+				layer({
+					name = "Embers",
+					texture = TEX.FireworkSpark,
+					colors = { hexColor("FFB347"), hexColor("FF6A1A"), hexColor("FF3A2A") },
+					source = "Body",
+					idle = 4,
+					open = 12,
+					lifeMin = 1.0,
+					lifeMax = 1.8,
+					sizeMin = 0.1,
+					sizeMax = 0.2,
+					sizeEnd = 0.3,
+					speedMin = 0.6,
+					speedMax = 1.6,
+					accelY = 2.5,
+					drag = 0.8,
+					spread = 30,
+				}),
+				halo({ hexColor("D8343E"), hexColor("9B1426") }, 0.6, 1.4, 6, 0.84),
+			},
+			glow = {
+				fill = hexColor("9B1426"),
+				outline = hexColor("FF4A3A"),
+				fillTransparency = 0.86,
+				outlineTransparency = 0.35,
+				openBoost = 0.5,
+				period = 1.1,
+				depth = 0.45,
+				cycleFill = 0,
+			},
+			light = { color = hexColor("FF4A3A"), idle = 0.6, open = 1.4, range = 11 },
+		}),
+		Divine = aura({
+			layers = {
+				glint({ hexColor("FFFFFF"), hexColor("F4E9FF") }, 2, 4, 0.4),
+				layer({
+					name = "Feathers",
+					texture = TEX.VioletWisp,
+					colors = { hexColor("FFF6E6"), hexColor("F7D6F0"), hexColor("D8F3FF"), hexColor("E9FFE9") },
+					source = "Body",
+					idle = 2,
+					open = 6,
+					lifeMin = 2.2,
+					lifeMax = 3.2,
+					sizeMin = 0.35,
+					sizeMax = 0.6,
+					sizeEnd = 0.6,
+					transparency = 0.25,
+					speedMin = 0.2,
+					speedMax = 0.6,
+					accelY = -0.35,
+					drag = 0.6,
+					rotSpeed = 60,
+				}),
+				halo({ hexColor("FFF1E0"), hexColor("F4E1FF"), hexColor("DDF4FF") }, 0.6, 1.4, 6.5, 0.86),
+			},
+			glow = {
+				fill = hexColor("FFF6E6"),
+				outline = hexColor("FFFFFF"),
+				fillTransparency = 0.88,
+				outlineTransparency = 0.45,
+				openBoost = 0.4,
+				period = 3.2,
+				depth = 0.2,
+				cycle = "Divine",
+				cycleFill = 0.7,
+			},
+			rays = {
+				count = 5,
+				length = 7,
+				width0 = 0.35,
+				width1 = 2.4,
+				transparency = 0.82,
+				spreadDeg = 70,
+				swayDeg = 8,
+				period = 9,
+				cycle = "Divine",
+			},
+			light = { color = hexColor("FFF1E0"), idle = 0.6, open = 1.4, range = 12 },
+		}),
+		Limited = aura({
+			layers = {
+				glint({ hexColor("E6D6FF"), hexColor("C08CFF") }, 2, 4, 0.36),
+				layer({
+					name = "Shards",
+					texture = TEX.CrystalShard,
+					colors = { hexColor("C9A2FF"), hexColor("9A5CFF"), hexColor("7FE6FF") },
+					source = "Body",
+					idle = 2.5,
+					open = 7,
+					lifeMin = 1.4,
+					lifeMax = 2.2,
+					sizeMin = 0.18,
+					sizeMax = 0.32,
+					sizeEnd = 0.4,
+					speedMin = 0.4,
+					speedMax = 1.2,
+					accelY = 0.3,
+					drag = 0.6,
+					rotSpeed = 120,
+				}),
+				-- Aura SOMBRE : tache violette foncée sans émission de lumière.
+				layer({
+					name = "Halo",
+					texture = TEX.Orb,
+					colors = { hexColor("2A1240"), hexColor("1B0F2E") },
+					source = "Center",
+					idle = 0.6,
+					open = 1.2,
+					lifeMin = 2.0,
+					lifeMax = 2.6,
+					sizeMin = 5.8,
+					sizeMax = 6.5,
+					sizeEnd = 1.15,
+					transparency = 0.65,
+					rotSpeed = 15,
+					lightEmission = 0,
+					zOffset = -3,
+				}),
+			},
+			glow = {
+				fill = hexColor("1B0F2E"),
+				outline = hexColor("C08CFF"),
+				fillTransparency = 0.7,
+				outlineTransparency = 0.1,
+				openBoost = 0.3,
+				period = 3.6,
+				depth = 0.2,
+				cycle = "Limited",
+				cycleFill = 0.15,
+			},
+			light = { color = hexColor("9A5CFF"), idle = 0.4, open = 1.0, range = 10 },
+		}),
+	}),
+	AuraBudget = table.freeze({
+		maxAlive = 40,
+		settle = 0.3,
+		openRamp = 0.15,
+		softRamp = 0.6,
+		softDepth = 0.3,
+		softBoost = 0.5,
 	}),
 	ChestBody = table.freeze({
 		Common = Color3.fromHex("8A5A34"),
@@ -782,5 +1212,29 @@ assert(
 	"[Config.ChestArena] objet gagné : entièrement dans l'image"
 )
 assert(ChestArena.Lighting.AtmosphereDensity == 0, "[Config.ChestArena] aucune brume dans la grotte fermée")
+for _, spec in Rarities.List do
+	local a = ChestArena.Aura[spec.id]
+	assert(a ~= nil and #a.layers > 0, `[Config.ChestArena] brillance absente pour {spec.id}`)
+	local alive = 0
+	for _, l in a.layers do
+		assert(l.texture ~= "" and #l.colors >= 1, `[Config.ChestArena] {spec.id}.{l.name} : image et couleur`)
+		assert(l.idle >= 0 and l.idle <= l.open, `[Config.ChestArena] {spec.id}.{l.name} : posé <= ouvert`)
+		assert(l.lifeMin > 0 and l.lifeMin <= l.lifeMax, `[Config.ChestArena] {spec.id}.{l.name} : durée de vie`)
+		assert(l.sizeMin > 0 and l.sizeMin <= l.sizeMax, `[Config.ChestArena] {spec.id}.{l.name} : taille`)
+		assert(l.transparency >= 0 and l.transparency < 1, `[Config.ChestArena] {spec.id}.{l.name} : transparence`)
+		alive += l.open * (l.lifeMin + l.lifeMax) / 2
+	end
+	assert(alive <= ChestArena.AuraBudget.maxAlive, `[Config.ChestArena] {spec.id} : brillance dans le budget`)
+	local g = a.glow
+	if g then
+		assert(g.period >= 1 and g.depth >= 0 and g.depth <= 0.5, `[Config.ChestArena] {spec.id} : pulsation douce`)
+		assert(g.cycle == nil or ChestArena.SkinCycles[g.cycle] ~= nil, `[Config.ChestArena] {spec.id} : cycle`)
+	end
+end
+for key, cycle in ChestArena.SkinCycles do
+	-- Teinte lente : au moins 1 s par couleur (aucun clignotement, « Réduire les flashs » compris).
+	assert(#cycle.colors >= 2 and cycle.period / #cycle.colors >= 1, `[Config.ChestArena] peau {key} : cycle lent`)
+end
+assert(ChestArena.ChestFit.minScale > 0 and ChestArena.ChestFit.minScale <= 1, "[Config.ChestArena] ChestFit.minScale")
 
 return table.freeze(ChestArena)

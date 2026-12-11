@@ -1,6 +1,10 @@
 --!strict
 -- ArenaScene : construit UNE seule fois l'arène 3D des coffres (DEC-133) côté client, depuis les modèles de l'Art (ReplicatedStorage.MET_Assets.ChestArena) ou, à défaut, en greybox (Parts simples aux bonnes tailles et couleurs), puis la réutilise à chaque ouverture : look glace / obsidienne, couleur de rareté, coffres par rareté, socles, objets, rayons, particules, lumières ; DEC-160 : onde d'obsidienne (SpreadLook, pièces triées par distance au coffre) et objet gagné en 3D (Hero : modèle de la Collection, ou médaillon de glace de repli). Propriétaire : lead-luau-developer.
 -- Piloté par client/Controllers/ChestArenaController (aucune logique de déroulé ici). Valeurs : Config/ChestArena.
+-- Coffre posé (DEC-160 point 6) : peau du coffre ACHETÉ, MET_Assets.RarityChests.<Rareté> (fiche
+-- docs/reports/import-coffres-rarete-2026-12-11.md : Base + Hinge, Lid, Glow + LidLight, MET_ColorCycle, Markers,
+-- Colliders), puis l'ancien kit MET_Assets.ChestArena.Chests, puis le coffre procédural. Mesuré une fois (caisse et
+-- couvercle sur toute son ouverture) pour le cadrage et la marge des socles. Brillance : ChestAura.
 -- Contrat des modèles (fiche docs/reports/import-arene-coffres-2026-12-10.md) : on lit des NOMS et des REPÈRES
 -- (Attachments sous la Part `Markers`, attributs MET_RarityColor, MET_Obsidian_*, MET_IceColor / MET_ObsidianColor,
 -- Hinge, Lid, LidLight, MET_OpenBrightness, MET_ColorCycle), jamais des formes : la V2 de l'Art se branche sans code.
@@ -9,10 +13,12 @@
 -- par Emit() d'émetteurs réutilisés.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local ChestArenaMotion = require(Shared:WaitForChild("Config"):WaitForChild("ChestArenaMotion"))
 local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
 local StationDecorRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StationDecorRules"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
@@ -60,6 +66,8 @@ export type ItemDisplay = {
 
 export type ChestRig = {
 	model: Model,
+	rarity: string, -- peau posée (rareté du coffre ACHETÉ, DEC-160 point 6)
+	source: "Skin" | "Kit" | "Greybox", -- MET_Assets.RarityChests, ancien kit ChestArena.Chests, ou procédural
 	lid: Model?,
 	hingeLocal: CFrame, -- charnière dans le repère du pivot du coffre (au repos)
 	lidRestLocal: CFrame, -- pivot du couvercle dans le repère de la charnière (au repos)
@@ -67,7 +75,10 @@ export type ChestRig = {
 	lidLight: PointLight?,
 	openBrightness: number,
 	cycles: { BasePart }, -- pièces à teinte animée (MET_ColorCycle)
+	cycleKeys: { string }, -- valeur de MET_ColorCycle de chaque pièce de `cycles` ("Divine", "Limited")
 	burst: Vector3, -- point de l'étincelle du couvercle (repère du pivot)
+	boxCenter: Vector3, -- centre de la boîte des pièces visibles, couvercle fermé (repère du pivot)
+	metrics: Types.ChestMetrics,
 }
 
 export type Animated = { target: PVInstance, rest: CFrame } -- pièce ou modèle animé (halo, éclats flottants)
@@ -742,13 +753,90 @@ local function greyboxChest(rarity: string): Model
 	return model
 end
 
-local function rig(model: Model): ChestRig
+-- Charnière du coffre dans le monde : Attachment `Hinge` (sous Base), sinon `LidHinge` (Markers), sinon pivot du
+-- couvercle, sinon pivot du coffre (même règle que rig).
+local function hingeWorld(model: Model): CFrame
+	local fallback: Attachment? = nil
+	for _, d in model:GetDescendants() do
+		if d:IsA("Attachment") then
+			if d.Name == "Hinge" then
+				return d.WorldCFrame
+			elseif d.Name == "LidHinge" and fallback == nil then
+				fallback = d
+			end
+		end
+	end
+	if fallback then
+		return fallback.WorldCFrame
+	end
+	local lid = model:FindFirstChild("Lid")
+	return if lid and lid:IsA("Model") then lid:GetPivot() else model:GetPivot()
+end
+
+local CORNERS = {
+	Vector3.new(-1, -1, -1),
+	Vector3.new(-1, -1, 1),
+	Vector3.new(-1, 1, -1),
+	Vector3.new(-1, 1, 1),
+	Vector3.new(1, -1, -1),
+	Vector3.new(1, -1, 1),
+	Vector3.new(1, 1, -1),
+	Vector3.new(1, 1, 1),
+}
+
+-- Coins (repère `frame`) des pièces VISIBLES sous `root` (les Parts invisibles Colliders / Markers sont ignorées).
+local function visibleCorners(root: Instance, frame: CFrame, out: { Vector3 }): { Vector3 }
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local half = d.Size / 2
+			for _, c in CORNERS do
+				table.insert(out, frame:PointToObjectSpace(d.CFrame:PointToWorldSpace(half * c)))
+			end
+		end
+	end
+	return out
+end
+
+-- Mesures du coffre posé au pivot (repère du pivot) : boîte des pièces visibles (couvercle fermé) et balayage du
+-- couvercle sur toute son ouverture, dépassement de l'OutBack compris (Config.ChestFit, ChestArenaRules.LidSweep).
+local function measure(model: Model): (Types.ChestMetrics, Vector3)
+	local pivot = model:GetPivot()
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = -lo
+	for _, p in visibleCorners(model, pivot, {}) do
+		lo = lo:Min(p)
+		hi = hi:Max(p)
+	end
+	if lo.X > hi.X then
+		lo, hi = Vector3.zero, Vector3.zero
+	end
+	local hinge = hingeWorld(model)
+	local hingeLocal = pivot:ToObjectSpace(CFrame.new(hinge.Position) * pivot.Rotation)
+	local lid = model:FindFirstChild("Lid")
+	local corners = if lid then visibleCorners(lid, pivot * hingeLocal, {}) else {}
+	local fit = ChestArena.ChestFit
+	local reach, top, bottom =
+		ChestArenaRules.LidSweep(hingeLocal, corners, ChestArenaMotion.LidOpenDeg * fit.lidOvershoot, fit.sweepSteps)
+	local size = hi - lo
+	return {
+		size = size,
+		reach = reach,
+		top = math.max(top, hi.Y),
+		bottom = if #corners > 0 then bottom else hi.Y,
+		scale = model:GetScale(),
+	},
+		(lo + hi) / 2
+end
+
+local function rig(model: Model, rarity: string, source: "Skin" | "Kit" | "Greybox"): ChestRig
 	local pivot = model:GetPivot()
 	local hinge: Attachment? = nil
 	local glow: { BasePart } = {}
 	local cycles: { BasePart } = {}
+	local cycleKeys: { string } = {}
 	local lidLight: PointLight? = nil
 	local burst = Vector3.new(0, 2.6, 0)
+	local metrics, boxCenter = measure(model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -759,8 +847,10 @@ local function rig(model: Model): ChestRig
 			if isGlow then
 				table.insert(glow, d)
 			end
-			if d:GetAttribute("MET_ColorCycle") ~= nil then
+			local cycle = d:GetAttribute("MET_ColorCycle")
+			if cycle ~= nil then
 				table.insert(cycles, d)
+				table.insert(cycleKeys, if typeof(cycle) == "string" then cycle else rarity)
 			end
 		elseif d:IsA("Attachment") then
 			if d.Name == "Hinge" or (hinge == nil and d.Name == "LidHinge") then
@@ -791,8 +881,18 @@ local function rig(model: Model): ChestRig
 	if lidLight then
 		lidLight.Brightness = 0
 	end
+	-- Parts invisibles inutiles dans l'arène (repères déjà lus, collisions coupées) : retirées pour que l'aura
+	-- (Highlight du modèle) ne dessine jamais leur boîte.
+	for _, name in { "Colliders", "Markers" } do
+		local child = model:FindFirstChild(name)
+		if child then
+			child:Destroy()
+		end
+	end
 	return {
 		model = model,
+		rarity = rarity,
+		source = source,
 		lid = lid,
 		hingeLocal = hingeLocal,
 		lidRestLocal = lidRestLocal,
@@ -800,7 +900,10 @@ local function rig(model: Model): ChestRig
 		lidLight = lidLight,
 		openBrightness = openBrightness,
 		cycles = cycles,
+		cycleKeys = cycleKeys,
 		burst = burst,
+		boxCenter = boxCenter,
+		metrics = metrics,
 	}
 end
 
@@ -1020,19 +1123,59 @@ function ArenaScene.IsBuilt(): boolean
 	return scene ~= nil
 end
 
--- Coffre d'une rareté (cloné une fois depuis le kit de l'Art, sinon greybox), rangé hors champ.
+-- Modèle du coffre d'une rareté : peau du coffre acheté (MET_Assets.RarityChests.<Rareté>, DEC-160 point 6), sinon
+-- ancien kit de l'arène (MET_Assets.ChestArena.Chests.<Rareté>), sinon nil (coffre procédural).
+local function chestTemplate(rarity: string): (Model?, "Skin" | "Kit" | "Greybox")
+	local root = ReplicatedStorage:FindFirstChild(ChestArena.Assets.Root)
+	local skins = if root then root:FindFirstChild(ChestArena.Assets.RarityChests) else nil
+	local skin = if skins then skins:FindFirstChild(rarity) else nil
+	if skin and skin:IsA("Model") then
+		return skin, "Skin"
+	end
+	local folder = assets()
+	local kit = if folder then folder:FindFirstChild(ChestArena.Assets.Chests) else nil
+	local template = if kit then kit:FindFirstChild(rarity) else nil
+	if template and template:IsA("Model") then
+		return template, "Kit"
+	end
+	return nil, "Greybox"
+end
+
+local warned: { [string]: boolean } = {}
+
+-- Coffre d'une rareté (cloné une fois, puis réutilisé), rangé hors champ. Pose : pivot au sol sur ChestSpot. Taille :
+-- celle de l'Art, sauf si la caisse ou le couvercle ouvert sortait de Config.ChestFit (socles du cercle, cadre de la
+-- caméra) : mise à l'échelle de sécurité (avertissement une fois en Studio).
 function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
 	local existing = s.chests[rarity]
 	if existing then
 		return existing
 	end
-	local folder = assets()
-	local kit = if folder then folder:FindFirstChild(ChestArena.Assets.Chests) else nil
-	local template = if kit then kit:FindFirstChild(rarity) else nil
-	local model: Model = if template and template:IsA("Model") then template:Clone() else greyboxChest(rarity)
+	local template, source = chestTemplate(rarity)
+	local model: Model = if template then template:Clone() else greyboxChest(rarity)
 	model.Name = `Chest_{rarity}`
 	model:PivotTo(CFrame.new())
-	local r = rig(model)
+	local first = measure(model)
+	local k = ChestArenaRules.ChestFitScale(first.size, first.reach, first.top)
+	if k < 0.999 then
+		pcall(function()
+			model:ScaleTo(model:GetScale() * k)
+		end)
+	end
+	local r = rig(model, rarity, source)
+	local m = r.metrics
+	if RunService:IsStudio() and not warned[rarity] then
+		local fit = ChestArena.ChestFit
+		local reach = math.max(m.reach, math.sqrt((m.size.X / 2) ^ 2 + (m.size.Z / 2) ^ 2))
+		if k < 0.999 or reach > fit.maxReach + 0.01 or m.bottom < fit.minBottom then
+			warned[rarity] = true
+			warn(
+				`[ChestArena] coffre {rarity} ({source}) : échelle {string.format("%.2f", m.scale)}, portée `
+					.. `{string.format("%.2f", reach)} (max {fit.maxReach}), haut {string.format("%.2f", m.top)}, `
+					.. `bas du couvercle {string.format("%.2f", m.bottom)} (min {fit.minBottom})`
+			)
+		end
+	end
 	model:PivotTo(s.chestHome)
 	model.Parent = s.root
 	s.chests[rarity] = r
