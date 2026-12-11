@@ -35,7 +35,15 @@ end
 
 local function checkSettings()
 	local read = readSettings()
-	local diffs = StreamingRules.SettingsDiff(read, Streaming.Expected)
+	-- Vu en Play le 2026-12-11 : un Script du jeu ne peut pas lire la plupart des réglages de streaming (pcall en
+	-- échec, alors que la barre de commande les lit). Une propriété illisible n'est donc pas un écart : la ligne la
+	-- montre « illisible », sans warn. Seules les valeurs lues et différentes déclenchent l'alerte.
+	local diffs: { string } = {}
+	for _, diff in StreamingRules.SettingsDiff(read, Streaming.Expected) do
+		if not string.find(diff, "= illisible", 1, true) then
+			table.insert(diffs, diff)
+		end
+	end
 	lastLine = StreamingRules.SettingsLine(read, Streaming.Logged, diffs)
 	if #diffs > 0 then
 		warn(lastLine)
