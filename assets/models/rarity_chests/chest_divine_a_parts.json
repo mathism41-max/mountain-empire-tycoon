@@ -1,0 +1,39 @@
+{
+ "name": "MET_ChestRarity_Divine_A",
+ "rarity": "Divine",
+ "triangles": 2662,
+ "parts": {
+  "MET_ChestRarity_Divine_A_Base_Nacre": 204,
+  "MET_ChestRarity_Divine_A_Glow_Light": 60,
+  "MET_ChestRarity_Divine_A_Hinge_Gilt": 1032,
+  "MET_ChestRarity_Divine_A_Lid_Gilt": 854,
+  "MET_ChestRarity_Divine_A_Lid_Nacre": 498,
+  "MET_ChestRarity_Divine_A_Lid_Prism": 14
+ },
+ "size_studio": [
+  8.43,
+  6.39,
+  4.54
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.83,
+   0.05
+  ],
+  "BeamOrigin": [
+   0.0,
+   3.4,
+   0.05
+  ],
+  "LidHinge": [
+   0.0,
+   3.12,
+   2.01
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}

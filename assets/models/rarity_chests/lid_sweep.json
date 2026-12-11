@@ -1,0 +1,464 @@
+{
+ "MET_ChestRarity_Common_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 112,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 112,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 112,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 118,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 112,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 130,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 120,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 119,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 138,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 130,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.14,
+  "farthest_back_y": -4.04
+ },
+ "MET_ChestRarity_Rare_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 150,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 178,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 182,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 194,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.23,
+  "farthest_back_y": -4.19
+ },
+ "MET_ChestRarity_Epic_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 138,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 150,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 168,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 182,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 214,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.5,
+  "farthest_back_y": -4.53
+ },
+ "MET_ChestRarity_Legendary_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 138,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 140,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 146,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 190,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 229,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.64,
+  "farthest_back_y": -4.83
+ },
+ "MET_ChestRarity_Mythic_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 142,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 142,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 144,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 156,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 160,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 160,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 174,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 190,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 225,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.76,
+  "farthest_back_y": -5.26
+ },
+ "MET_ChestRarity_Divine_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 134,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 134,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 134,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 152,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 146,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 150,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 158,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 162,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 186,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 213,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.86,
+  "farthest_back_y": -5.72
+ },
+ "MET_ChestRarity_Limited_A": {
+  "angles": [
+   {
+    "angle": 2.5,
+    "contacts": 134,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 5.0,
+    "contacts": 134,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 15.0,
+    "contacts": 132,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 30.0,
+    "contacts": 150,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 45.0,
+    "contacts": 148,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 60.0,
+    "contacts": 148,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 75.0,
+    "contacts": 154,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 90.0,
+    "contacts": 160,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 105.0,
+    "contacts": 186,
+    "outside_axis": 0,
+    "farthest": 0.0
+   },
+   {
+    "angle": 115.5,
+    "contacts": 213,
+    "outside_axis": 0,
+    "farthest": 0.0
+   }
+  ],
+  "lowest_open_z": 2.83,
+  "farthest_back_y": -5.65
+ }
+}

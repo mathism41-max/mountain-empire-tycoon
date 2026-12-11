@@ -1,0 +1,41 @@
+{
+ "name": "MET_ChestRarity_Limited_A",
+ "rarity": "Limited",
+ "triangles": 2350,
+ "parts": {
+  "MET_ChestRarity_Limited_A_Base_ObsidianDark": 204,
+  "MET_ChestRarity_Limited_A_Glow_Light": 60,
+  "MET_ChestRarity_Limited_A_Hinge_IronNight": 1012,
+  "MET_ChestRarity_Limited_A_Hinge_Violet": 60,
+  "MET_ChestRarity_Limited_A_Lid_Amethyst": 54,
+  "MET_ChestRarity_Limited_A_Lid_IronNight": 546,
+  "MET_ChestRarity_Limited_A_Lid_ObsidianDark": 234,
+  "MET_ChestRarity_Limited_A_Lid_Violet": 180
+ },
+ "size_studio": [
+  6.84,
+  6.08,
+  4.75
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.83,
+   0.105
+  ],
+  "BeamOrigin": [
+   0.0,
+   3.4,
+   0.105
+  ],
+  "LidHinge": [
+   0.0,
+   3.12,
+   2.115
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}

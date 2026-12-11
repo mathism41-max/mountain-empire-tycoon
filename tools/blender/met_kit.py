@@ -86,6 +86,23 @@ PALETTE = {
     "Anchor":     ("F4F7FB", "SmoothPlastic",0.90, 0.0, False, "repere d'origine invisible du grand chalet (boite commune des blocs)"),
     # Lot VL1 (village, DEC-062) : peinture creme des voitures du petit train
     "Cream":      ("E6DCC3", "SmoothPlastic",0.45, 0.0, True,  "peinture creme des voitures du petit train (village)"),
+    # Lot coffres de rarete (DEC-160 point 6, 2026-12-11, tools/blender/model_rarity_chests.py) : peaux des 7 coffres.
+    # Noms nouveaux expres : « Obsidian », « Ember », « Gold », « Crystal » existent deja avec d'autres valeurs dans
+    # d'autres lots (enregistres par setdefault) ; les reprendre ici changerait leurs exports.
+    "WoodGreen":  ("5E9447", "Wood",         0.70, 0.0, False, "coffre Commun : planches peintes en vert"),
+    "IronBlue":   ("3E6FB8", "Metal",        0.40, 1.0, False, "coffre Rare : ferrures bleues"),
+    "IronViolet": ("8C4FCB", "Metal",        0.40, 1.0, False, "coffre Epique : ferrures violettes"),
+    "Gilt":       ("E9B949", "Metal",        0.25, 1.0, False, "coffre Legendaire et Divin : or brillant (cadres, ornements)"),
+    "GiltDeep":   ("B8862C", "Metal",        0.35, 1.0, False, "coffre Legendaire : or fonce des panneaux"),
+    "Ruby":       ("9B1426", "Glass",        0.10, 0.0, False, "coffre Mythique : laque rouge rubis (Glass opaque, reflets)"),
+    "RubyLight":  ("D8343E", "Metal",        0.30, 1.0, False, "coffre Mythique : cadre, nervures et pointes rouge clair"),
+    "RubyGlow":   ("FF4A3A", "Neon",         0.30, 0.0, False, "coffre Mythique : rubis et clous lumineux"),
+    "Nacre":      ("EEE6F3", "Glass",        0.10, 0.0, False, "coffre Divin : nacre (Glass opaque, reflets ; pas d'irisation sans texture)"),
+    "Prism":      ("D9C8F5", "Neon",         0.30, 0.0, False, "coffre Divin : gemme, teinte animee par le code (MET_ColorCycle)"),
+    "ObsidianDark":("1B1724","Glass",        0.05, 0.0, False, "coffre Limited : obsidienne noire brillante"),
+    "IronNight":  ("2E2B3B", "Metal",        0.35, 1.0, False, "coffre Limited : fer noirci a reflets"),
+    "Violet":     ("9A5CFF", "Neon",         0.30, 0.0, False, "coffre Limited : liseres violets, teinte animee par le code"),
+    "Amethyst":   ("A77BFF", "Neon",         0.30, 0.0, False, "coffres Epique et Limited : cristal / gemme violette"),
 }
 
 # Modeles dont AUCUNE MeshPart ne doit collisionner (les collisions viennent de Parts simples posees par un script de
