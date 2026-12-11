@@ -183,4 +183,25 @@ return function(test: TestKit.TestFn)
 		True(SteveLegacy.Assets.SkiSkins.name == "MET_SkiSkins_Steve", "skins : MET_Assets.Skis.MET_SkiSkins_Steve")
 		True(#Rarities.List >= 6, "raretés")
 	end)
+
+	-- QA 2026-12-11 (relecture RarityFx) : budget PS5 demandé (6 objets à particules, 8 liserés, 80 / 160 studs, 15 Hz).
+	-- Une baisse de qualité se décide (Studio Director, Art Bible §55.3) : ce test la rend visible.
+	test("Budget PS5 : 6 objets à particules, 8 liserés, 80 et 160 studs, pas commun à 15 Hz", function()
+		Equal(RarityFx.MaxParticleObjects, 6)
+		Equal(RarityFx.MaxHighlights, 8)
+		Equal(RarityFx.ParticleStuds, 80)
+		Equal(RarityFx.DrawStuds, 160)
+		True(
+			RarityFx.ParticleStuds <= RarityFx.AnimateStuds and RarityFx.AnimateStuds <= RarityFx.DrawStuds,
+			"portées"
+		)
+		Equal(RarityFx.UpdateHz, 15)
+		local nine = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }
+		local slots = RarityFxRules.Ranks(nine)
+		local count = 0
+		for _ in slots do
+			count += 1
+		end
+		Equal(count, 6, "réglages par défaut : 6 objets à particules sur 9 proches")
+	end)
 end
