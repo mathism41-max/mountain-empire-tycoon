@@ -13,6 +13,9 @@
 -- - "Settle" : excès ou saut pendant PullSettleSeconds après un retour forcé (le client n'a pas encore reçu sa position)
 --   -> recalage à la même position, SANS compter un nouveau retour.
 -- Chaque retour forcé ("Pull", "Jump" ramené) passe par AfterPull : KickAfterPulls retours en KickWindowSeconds -> expulsion.
+-- SEC-A4 (QA du lot 161f876) : après un retour forcé d'une balade (télésiège : décroché), le 1er retour du contrôle dans
+-- ReturnPardonSeconds passe par Pardon au lieu d'AfterPull (ramené et recalé, NON compté) : le saut d'un client qui
+-- reprend après un gel n'est pas compté une 2e fois.
 -- Exemptions (IsExempt) : balades connues du SERVEUR seulement (télésiège, dameuse, motoneige : SetRideExempt), délai
 -- après une téléportation du serveur (NoteTeleport) et après l'apparition. Humanoid.Sit et PlatformStand, posés par le
 -- client, n'exemptent plus.
@@ -172,6 +175,28 @@ function SpeedGuardRules.AfterPull(guard: Guard, now: number, config: Config?): 
 	nextGuard.climbReserve = 0
 	nextGuard.settleUntil = now + c.PullSettleSeconds
 	return c.KickEnabled and #kept >= c.KickAfterPulls, nextGuard
+end
+
+-- SEC-A4 : fin du pardon ouvert par un retour forcé d'une balade à `now`.
+function SpeedGuardRules.PardonUntil(now: number, config: Config?): number
+	return now + (config or CHECK).ReturnPardonSeconds
+end
+
+-- SEC-A4 : un pardon est-il ouvert ? (`pardonUntil` nil ou non fini : non.)
+function SpeedGuardRules.IsPardoned(pardonUntil: number?, now: number): boolean
+	return pardonUntil ~= nil and finite(pardonUntil) and finite(now) and now < pardonUntil
+end
+
+-- SEC-A4 : retour pardonné. Mêmes effets qu'AfterPull (excès oubliés, réserves vidées, recalage pendant
+-- PullSettleSeconds), mais AUCUN retour noté : l'expulsion n'avance pas. Ne modifie pas la table reçue.
+function SpeedGuardRules.Pardon(guard: Guard, now: number, config: Config?): Guard
+	local c = config or CHECK
+	local nextGuard = copy(guard)
+	nextGuard.over = {}
+	nextGuard.reserve = 0
+	nextGuard.climbReserve = 0
+	nextGuard.settleUntil = now + c.PullSettleSeconds
+	return nextGuard
 end
 
 -- Motif d'exemption valide (SetRideExempt) : texte court non vide.

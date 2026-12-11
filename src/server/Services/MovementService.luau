@@ -55,15 +55,18 @@
 --                                                     plafond du sol (studs/s) ; WalkSpeed posée tout de suite
 --   MovementService.GetSkiMode(player): SkiMode      -- dernier mode reçu de SkiService ("Foot" par défaut)
 --   MovementService.NoteTeleport(player)             -- un service vient de déplacer le personnage (contrôle de vitesse)
---   MovementService.NoteForcedReturn(player, reason) -- SEC-A2 : un service a ramené le joueur de force (télésiège :
---                                                     décroché) ; compté pour l'expulsion comme un retour du contrôle
+--   MovementService.NoteForcedReturn(player, reason, counted) -- SEC-A2 : un service a ramené le joueur de force
+--                                                     (télésiège : décroché) ; counted : compté pour l'expulsion comme
+--                                                     un retour du contrôle (false : gel ou client resté en gare,
+--                                                     SEC-A4 / SEC-A5) ; dans les 2 cas, le 1er retour du contrôle
+--                                                     dans ReturnPardonSeconds est pardonné (saut à la reprise, SEC-A4)
 --   MovementService.SetRideExempt(player, reason, on) -- SEC-01 : balade connue du serveur ("ChairRide", "Groomer",
 --                                                     "Snowmobile") ; off : exemptée encore RideGraceSeconds
 --   MovementService.IsRideExempt(player): boolean     -- balade en cours ou dans son délai
 --   MovementService.IsGroomerDriving(player): boolean -- motif "Groomer" actif (contexte de vitesse)
 --   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump", "speedJumpPulled",
 --                                                     "speedClimb", "speedSettle", "speedKicked", "speedKickStudio",
---                                                     "rideForcedReturn"
+--                                                     "speedPardoned", "rideForcedReturn", "rideStalledReturn"
 --   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
 --   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
@@ -124,12 +127,16 @@ local anomalies: { [string]: number } = {
 	speedKicked = 0,
 	speedKickStudio = 0,
 	rideForcedReturn = 0, -- SEC-A2 : retours forcés hors d'une balade (NoteForcedReturn), comptés pour l'expulsion
+	rideStalledReturn = 0, -- SEC-A4 / SEC-A5 : retours forcés NON comptés (gel du réseau, client resté en gare)
+	speedPardoned = 0, -- SEC-A4 : retour du contrôle pardonné après un retour forcé d'une balade (saut à la reprise)
 }
 -- SEC-01 : balades connues du serveur (motif -> fin de l'exemption, math.huge pendant la balade), délai après une
 -- téléportation du serveur ou l'apparition (os.clock), retours forcés gardés d'un personnage à l'autre (expulsion).
 local rides: { [Player]: { [string]: number } } = {}
 local graceUntil: { [Player]: number } = {}
 local pullHistory: { [Player]: { number } } = {}
+-- SEC-A4 : fin du pardon ouvert par le dernier retour forcé d'une balade (os.clock), un seul retour pardonné.
+local pardonUntil: { [Player]: number } = {}
 local KICK_MESSAGE = "Déplacement anormal détecté plusieurs fois : tu as été déconnecté. Reviens quand tu veux !"
 -- SEC-E (QA 2026-12-11) : en Studio, une téléportation par la barre de commande ou par MCP (sans NoteTeleport) est
 -- ramenée ; l'expulsion y est coupée (retour forcé et avertissement seulement), pour ne pas déconnecter le créateur
@@ -423,6 +430,14 @@ local function pullBack(player: Player, character: Model, root: BasePart, track:
 		anomalies.speedSettle += 1
 		return
 	end
+	if SpeedGuardRules.IsPardoned(pardonUntil[player], now) then
+		-- SEC-A4 : 1er retour après un décrochage du télésiège (le saut d'un client qui reprend après un gel) : ramené et
+		-- recalé, pas compté une 2e fois.
+		pardonUntil[player] = nil
+		anomalies.speedPardoned += 1
+		track.guard = SpeedGuardRules.Pardon(track.guard, now)
+		return
+	end
 	local kick, guard = recordPull(player, track.guard, now)
 	track.guard = guard
 	if now - track.warnedAt >= WARN_INTERVAL then
@@ -438,15 +453,23 @@ local function pullBack(player: Player, character: Model, root: BasePart, track:
 end
 
 -- SEC-A2 (QA du 2026-12-11) : un service a ramené le joueur de force hors d'une balade (télésiège : décroché du siège).
--- Compté dans le même historique que les retours du contrôle de vitesse : une boucle « embarquer, filer, être ramené »
--- mène à l'expulsion (KickAfterPulls en KickWindowSeconds, coupée en Studio). Ne déplace rien (le service l'a fait et
--- appelle NoteTeleport).
-function MovementService.NoteForcedReturn(player: Player, reason: string)
+-- `counted` : compté dans le même historique que les retours du contrôle de vitesse ; une boucle « embarquer, filer,
+-- être ramené » mène à l'expulsion (KickAfterPulls en KickWindowSeconds, coupée en Studio). false (SEC-A4 / SEC-A5,
+-- QA du lot 161f876) : gel du réseau ou client resté en gare, ramené sans être compté. Dans les 2 cas, le 1er retour
+-- du contrôle de vitesse dans ReturnPardonSeconds est pardonné : le saut du client qui reprend après le gel ne compte
+-- pas une 2e fois. Ne déplace rien (le service l'a fait et appelle NoteTeleport).
+function MovementService.NoteForcedReturn(player: Player, reason: string, counted: boolean)
 	if not SpeedGuardRules.IsValidReason(reason) then
 		return
 	end
+	local now = os.clock()
+	pardonUntil[player] = SpeedGuardRules.PardonUntil(now)
+	if not counted then
+		anomalies.rideStalledReturn += 1
+		return
+	end
 	anomalies.rideForcedReturn += 1
-	local kick, guard = recordPull(player, SpeedGuardRules.New(), os.clock())
+	local kick, guard = recordPull(player, SpeedGuardRules.New(), now)
 	if kick then
 		kickFor(player, #guard.pulls)
 	end
@@ -576,6 +599,7 @@ function MovementService.Start()
 		rides[player] = nil
 		graceUntil[player] = nil
 		pullHistory[player] = nil
+		pardonUntil[player] = nil
 	end)
 	-- Coffres v7 : thermos de vitesse (début, fin, course), un relevé par seconde.
 	task.spawn(function()

@@ -55,6 +55,10 @@ export type ChairLiftConfig = {
 	OffSeatRepivotDelay: number, -- s entre deux contrôles de la position après le retour à l'embarquement (SEC-A1)
 	OffSeatRepivotTries: number, -- contrôles au plus (PivotTo refait à chacun si la racine n'y est pas)
 	OffSeatRepivotStuds: number, -- studs : au-delà, la racine n'est pas au point d'embarquement (siège, en l'air)
+	-- SEC-A4 / SEC-A5 (QA du lot 161f876) : décrochage NON compté pour l'expulsion (ChairFollowRules.Stall).
+	OffSeatStationStuds: number, -- studs : racine encore à moins de cette distance du point où il a demandé à monter
+	OffSeatFrozenStuds: number, -- studs : racine immobile (au plus cette distance) entre les 2 derniers contrôles ratés
+	OffSeatFrozenLookback: number, -- s de cibles passées où la racine immobile doit se trouver (gel sur la ligne)
 }
 
 local ChairLift: ChairLiftConfig = table.freeze({
@@ -119,6 +123,9 @@ local ChairLift: ChairLiftConfig = table.freeze({
 	OffSeatRepivotDelay = 0.5,
 	OffSeatRepivotTries = 3,
 	OffSeatRepivotStuds = 6,
+	OffSeatStationStuds = 9,
+	OffSeatFrozenStuds = 1,
+	OffSeatFrozenLookback = 12,
 })
 
 assert(ChairLift.SeatSpacing > 0 and ChairLift.CableOffset > 0, "[Config.ChairLift] géométrie")
@@ -139,6 +146,16 @@ assert(
 		and ChairLift.OffSeatRepivotTries >= 1
 		and ChairLift.OffSeatRepivotStuds > 0,
 	"[Config.ChairLift] après un décrochage : attente avant de réembarquer, contrôles de la position"
+)
+-- Le gel le plus long qui décroche (ligne la plus lente) doit rester dans les cibles examinées ; 64 cibles au plus
+-- (ChairFollowRules.Gap).
+assert(
+	ChairLift.OffSeatStationStuds > 0
+		and ChairLift.OffSeatStationStuds < ChairLift.FollowReach
+		and ChairLift.OffSeatFrozenStuds > 0
+		and ChairLift.OffSeatFrozenLookback > ChairLift.FollowLagSeconds
+		and ChairLift.OffSeatFrozenLookback / ChairLift.FollowLagStep <= 64,
+	"[Config.ChairLift] décrochage non compté : gare < écart toléré, cibles passées entre FollowLag et 64 pas"
 )
 
 return ChairLift
