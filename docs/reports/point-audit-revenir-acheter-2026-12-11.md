@@ -11,7 +11,7 @@ Statut : **rapport et propositions seulement.** Aucun code ni document de design
 - **Ce qui nous manque le plus, c'est ce qui fait revenir APRÈS la 2e semaine** et ce qui fait revenir **avec des amis**. Roblox compte maintenant la fidélité sur **28 jours** (juin 2026), et les jours 8 à 28 pèsent dans les recommandations.
 - **5 choses à faire avant la sortie** (petites, fort effet) : notifications Roblox (« ton cadeau est prêt »), invitation d'amis avec un petit bonus à deux, un rendez-vous fixe chaque semaine, une « caisse hors ligne » qui se remplit et qu'on vient vider, et un VIP plus fourni.
 - **À la 1re mise à jour** : prestige (obligatoire à cause du ×2), saison 1 avec un pass, événements toutes les 2 à 4 semaines, atelier des skins.
-- **Calendrier doré : oui à l'idée, mais sous la forme d'un pass de saison** (on avance en jouant, pas seulement en se connectant), **299 R$**, lancé avec la saison 1, sans boosts ×3 à ×5, sans objets de Steve, sans coffres dans la piste payante. Détail en partie 5.
+- **Calendrier doré (principe déjà validé par Mathis à 9h57) : je propose de le régler comme un pass de saison** (on avance en jouant, pas seulement en se connectant), **299 R$**, lancé avec la saison 1, sans boosts ×3 à ×5, sans objets de Steve, sans coffres dans la piste payante. Détail en partie 5.
 - **À ne pas copier** : vendre de la chance en pass (Pet Simulator 99), punir un jour manqué, offres à prix qui montent, échanges entre joueurs.
 
 ---
@@ -160,6 +160,8 @@ Rappel déjà noté : **ne pas ouvrir la vente de coffres en Robux tant que les 
 ---
 
 ## 5. Avis sur le « calendrier doré »
+
+**Note ajoutée après relecture de la mémoire du projet.** Mathis a déjà validé le principe le 11/12 à 9h57 : piste gratuite (avec 1 ou 2 objets Légendaire ou Mythique) + piste dorée en Robux nettement meilleure, rachat rétroactif, prix à chiffrer. Cet avis ne remet pas ce choix en cause. Il propose seulement **comment le régler** : avancer en jouant plutôt que par la seule connexion, 299 R$, piste dorée en cosmétiques de saison. Si Mathis tient à une piste liée aux connexions, la variante en fin de partie s'applique.
 
 ### Ce que je recommande : en faire le **pass de saison**, pas un calendrier de connexion payant
 
