@@ -49,6 +49,13 @@
 --   TelemetryService.ShopPurchaseStarted(player, product)             -- boutique Robux (à venir)
 --   TelemetryService.ShopPurchaseCredited(player, product)            -- boutique Robux, après l'attribution sauvegardée
 --   TelemetryService.Register(commands, resolvePlayer, noPlayer) / Help -- MET_Debug
+--   TelemetryService.Gift(player, name, value, field?)                -- A8 (DEC-148) : événement des cadeaux et moments
+--       de retour (LogCustomEvent), nom de la liste FERMÉE Config/Analytics.GiftEvents, drapeau Features.GiftAnalytics ;
+--       priorité « Shop » (après l'entonnoir et les départs), sans nouvelle tentative. Valeur : entier >= 0 ; champ :
+--       CustomField01 (texte court fixe, jamais un nom ni un texte du joueur).
+-- A8 (DEC-148) : parcours d'achat sans visite ouverte par le client (bouton de la boutique pas encore branché sur
+-- ShopFunnel) : ShopPurchaseStarted ouvre la visite CÔTÉ SERVEUR (étape 1) et compte le produit comme vu (étape 2)
+-- avant l'étape 3 ; l'achat lancé n'est plus jamais perdu (« outOfVisit » avant).
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local HttpService = game:GetService("HttpService")
@@ -65,6 +72,8 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local SpotlightRules = require(Shared.Utilities.SpotlightRules)
+
+local Features = require(Shared.Config.Features)
 
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -110,7 +119,13 @@ local counters = {
 	shopQuota = 0,
 	cinematicLost = 0,
 	shopClosed = 0,
+	giftRefused = 0, -- A8 : nom hors liste, drapeau éteint ou valeur illisible
+	serverVisits = 0, -- A8 : visites ouvertes par le serveur à l'achat lancé
 }
+local GIFT_EVENTS: { [string]: boolean } = {}
+for _, name in Analytics.GiftEvents do
+	GIFT_EVENTS[name] = true
+end
 -- m6 (audit QA du 2026-12-10) : la boutique Robux dit si elle est ouverte pour ce joueur (SetShopGate). Sans porte
 -- (boutique non branchée) ou porte fermée : les intentions ShopFunnel sont ignorées et comptées « shopClosed » ; en
 -- Studio seulement, sans porte, elles restent acceptées (MET_Debug AnalyticsShop ; Studio n'envoie rien à Roblox).
@@ -515,14 +530,24 @@ function TelemetryService.ShopPurchaseStarted(player: Player, product: string)
 	if session == nil or FunnelRules.ShopProductSet[product] ~= true then
 		return
 	end
-	local visit = activeVisit(session, os.clock())
+	local now = os.clock()
+	local visit = activeVisit(session, now)
 	if visit == nil then
-		counters.outOfVisit += 1
-		return
+		-- A8 : aucune visite ouverte par le client : le serveur l'ouvre (étape 1), l'achat lancé compte toujours.
+		local fresh: Visit = { id = HttpService:GenerateGUID(false), openedAt = now, lastAt = now, viewed = {} }
+		session.visit = fresh
+		visit = fresh
+		counters.serverVisits += 1
+		shopStep(player, fresh.id, 1, nil)
 	end
-	visit.lastAt = os.clock()
-	session.pending[product] = visit.id
-	shopStep(player, visit.id, 3, product)
+	local current = visit :: Visit
+	if not current.viewed[product] then
+		current.viewed[product] = true
+		shopStep(player, current.id, 2, product)
+	end
+	current.lastAt = now
+	session.pending[product] = current.id
+	shopStep(player, current.id, 3, product)
 end
 
 function TelemetryService.ShopPurchaseCredited(player: Player, product: string)
@@ -537,6 +562,28 @@ function TelemetryService.ShopPurchaseCredited(player: Player, product: string)
 	end
 	session.pending[product] = nil
 	shopStep(player, visitId, 4, product)
+end
+
+-- ===== A8 : cadeaux et moments de retour =====
+
+function TelemetryService.Gift(player: Player, name: string, value: number, field: string?)
+	if not Features.GiftAnalytics or GIFT_EVENTS[name] ~= true then
+		counters.giftRefused += 1
+		return
+	end
+	if typeof(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
+		counters.giftRefused += 1
+		return
+	end
+	local amount = math.max(0, math.floor(value))
+	local text = if typeof(field) == "string" and #field <= 50 then field else nil
+	emit(player, "Shop", { kind = "Custom", name = name, value = amount, field = text }, function()
+		if text ~= nil then
+			AnalyticsService:LogCustomEvent(player, name, amount, { [CF1] = text })
+		else
+			AnalyticsService:LogCustomEvent(player, name, amount)
+		end
+	end)
 end
 
 -- ===== Arrivées, départs, arrêt =====

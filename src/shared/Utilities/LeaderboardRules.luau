@@ -11,6 +11,7 @@
 --            lit sa vraie somme, et le tri reste exact.
 --   Skiers : stats.skiersWelcomed (entier). Level : niveau du joueur (ProgressService.GetLevel).
 -- Toute valeur est un entier dans [0, MAX_VALUE] ; NaN, infini, non-nombre -> refusée (aucune écriture).
+-- A6 (DEC-148) : semaines du classement de la semaine (WeekIndex, WeekResetsAt, WeeklyValue, WeekStoreName).
 
 local Format = require(script.Parent.Format)
 
@@ -231,6 +232,57 @@ function LeaderboardRules.StoreName(prefix: string, category: string, kind: stri
 		return prefix .. category
 	end
 	return nil
+end
+
+-- ===== Classement de la semaine (A6, DEC-148 point 3) =====
+-- Une semaine commence le jour `weekday` (0 = dimanche … 6 = samedi) à `hourUtc` h UTC et dure 7 jours. Le 1er janvier
+-- 1970 (os.time() = 0) était un JEUDI (4). Chaque semaine a son propre OrderedDataStore (WeekStoreName) : la remise à
+-- zéro est le passage au store suivant, aucun effacement. Score de la semaine = valeur à vie - base relevée au premier
+-- relevé de la semaine (Types/Community.ReachData) ; jamais négatif.
+
+local WEEK_SECONDS = 7 * 86400
+local EPOCH_WEEKDAY = 4
+
+local function weekOrigin(weekday: number, hourUtc: number): number
+	local offsetDays = (math.floor(weekday) - EPOCH_WEEKDAY) % 7
+	return offsetDays * 86400 + math.floor(hourUtc) * 3600
+end
+
+-- Numéro de la semaine contenant `now` (entier ; même valeur sur tous les serveurs, horloge os.time()).
+function LeaderboardRules.WeekIndex(now: number, weekday: number, hourUtc: number): number
+	return (math.floor(now) - weekOrigin(weekday, hourUtc)) // WEEK_SECONDS
+end
+
+-- os.time() du début de la semaine `index`.
+function LeaderboardRules.WeekStartsAt(index: number, weekday: number, hourUtc: number): number
+	return math.floor(index) * WEEK_SECONDS + weekOrigin(weekday, hourUtc)
+end
+
+-- os.time() de la prochaine remise à zéro après `now` (début de la semaine suivante).
+function LeaderboardRules.WeekResetsAt(now: number, weekday: number, hourUtc: number): number
+	return LeaderboardRules.WeekStartsAt(LeaderboardRules.WeekIndex(now, weekday, hourUtc) + 1, weekday, hourUtc)
+end
+
+-- Score de la semaine : valeur à vie - base, entier >= 0 ; nil si la valeur à vie est illisible. Base illisible : 0.
+function LeaderboardRules.WeeklyValue(current: unknown, base: unknown): number?
+	local value = LeaderboardRules.Sanitize(current)
+	if value == nil then
+		return nil
+	end
+	local floor = LeaderboardRules.Sanitize(base) or 0
+	return if value > floor then value - floor else 0
+end
+
+-- Nom du store de la semaine (mêmes règles que StoreName : "Dev" suffixé, "Production" sans suffixe, sinon nil).
+-- Clés : `player_<UserId>` (droit à l'oubli : effacer cette clé dans chaque store MET_TopWeek_*, liste par préfixe).
+function LeaderboardRules.WeekStoreName(
+	prefix: string,
+	category: string,
+	week: number,
+	kind: string,
+	devSuffix: string
+): string?
+	return LeaderboardRules.StoreName(prefix, `{category}_{string.format("%d", week)}`, kind, devSuffix)
 end
 
 -- Catégories PUBLIÉES (classement mondial) : celles dont `world` est vrai (RaceTime exclue tant que les courses ne

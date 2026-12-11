@@ -25,6 +25,7 @@
 --   - Plafond d'un crédit (CreditCapFor) : Offline.CreditCapCentsByTier[palier] × facteur permanent (borné), SEULEMENT
 --     pour un profil de la courbe B (`rn` présent) : les valeurs sont en centimes de la courbe B. Courbe actuelle : pas
 --     de plafond de palier (comme avant), le reste s'applique.
+-- A3 (DEC-148) : caisse hors ligne visible (BoxSeconds : temps pour la remplir ; BoxFull : pleine au retour).
 
 local AfterChaletRules = require(script.Parent.AfterChaletRules)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
@@ -286,6 +287,25 @@ function OfflineRules.PassWaitOver(passKnown: boolean, waitedSeconds: number, ma
 		then waitedSeconds
 		else math.huge
 	return waited >= limit
+end
+
+-- ===== A3 (DEC-148 point 3) : caisse hors ligne visible =====
+
+-- Secondes pour remplir la caisse si le joueur part MAINTENANT : l'absence comptée au plus (MaxSecondsFor), mais 0 si
+-- rien ne se remplirait (avant le carnet, station fermée, aucune référence). Lecture seule, rien n'est versé ici.
+function OfflineRules.BoxSeconds(eligible: boolean, open: boolean, refCents: unknown, maxSeconds: number): number
+	if not eligible or not open or not isFinite(refCents) or (refCents :: number) <= 0 or not isFinite(maxSeconds) then
+		return 0
+	end
+	return math.max(0, math.floor(maxSeconds))
+end
+
+-- Caisse pleine au retour ? (versement fait et absence réelle au moins égale à l'absence comptée au plus)
+function OfflineRules.BoxFull(settlement: OfflineSettlement, maxSeconds: number): boolean
+	return settlement.outcome == "Paid"
+		and isFinite(maxSeconds)
+		and maxSeconds > 0
+		and settlement.absenceSeconds >= maxSeconds
 end
 
 return table.freeze(OfflineRules)

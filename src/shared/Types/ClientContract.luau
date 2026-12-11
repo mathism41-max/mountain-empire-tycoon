@@ -374,6 +374,22 @@ local PlayerAttributes = table.freeze({
 	-- Classements mondiaux (lot G6, Services/LeaderboardService ; absent tant que Features.Leaderboards est éteint).
 	-- boolean : classements actifs (l'entrée du menu peut s'afficher) ; le top arrive par la Remote LeaderboardUpdate.
 	LeaderboardsOn = "LeaderboardsOn",
+	-- Audit « revenir, acheter » (DEC-148 point 3 ; Services/CommunityService, Services/OfflineService). Écrits par le
+	-- SERVEUR seulement ; le client ne décide rien.
+	-- A1 : boolean, vrai quand la proposition « Me prévenir quand mon cadeau est prêt » est due (après le 1er cadeau,
+	-- une fois par profil) ; absent sinon. Le client montre la fenêtre Roblox puis répond CommunityAck.
+	NotifPromptDue = "NotifPromptDue",
+	-- A7 : number, identifiant du groupe Roblox à proposer (invitation due : 20 min de jeu, une fois par profil) ;
+	-- absent sinon. Le client appelle GroupService:PromptJoinAsync(id) puis répond CommunityAck.
+	GroupInviteDue = "GroupInviteDue",
+	-- A7 : boolean, titre « Habitant de la vallée » (cadeau du groupe, donné une fois) ; répliqué à tous (titre au-dessus
+	-- de la tête, Controllers/VipTitleController ; le titre VIP passe devant).
+	ValleyResident = "ValleyResident",
+	-- A3 : number, secondes pour remplir la caisse hors ligne si le joueur part maintenant (OfflineRules.BoxSeconds :
+	-- 0 avant le carnet, station fermée ou sans référence). Mis à jour toutes les 10 s.
+	OfflineBoxSeconds = "OfflineBoxSeconds",
+	-- A3 : boolean, la caisse était pleine au retour (posé au chargement avec OfflineIncomeCents).
+	OfflineBoxFull = "OfflineBoxFull",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
