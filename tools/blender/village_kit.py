@@ -194,11 +194,14 @@ def to_metres(a):
 def build_objects(a, coll):
     """Une MeshPart par (groupe, cle) ; UV a l'echelle reelle dans le fil du bois pour les cles texturees."""
     objs = []
+    # 2026-12-11 (chalet dans l'arbre) : a.clip_z (studs, <= 0) = niveau de coupe ; defaut 0 (rien sous le sol). Les
+    # racines du chalet dans l'arbre descendent volontairement a -2 studs (pose sur une pente).
+    cz = getattr(a, "clip_z", 0.0) * U
     for key in sorted(a.bms):
         b = a.bms[key]
-        if any(v.co.z < -1e-4 for v in b.verts):
+        if any(v.co.z < cz - 1e-4 for v in b.verts):
             geom = list(b.verts) + list(b.edges) + list(b.faces)
-            bmesh.ops.bisect_plane(b, geom=geom, dist=1e-5, plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
+            bmesh.ops.bisect_plane(b, geom=geom, dist=1e-5, plane_co=(0, 0, cz), plane_no=(0, 0, 1), clear_inner=True)
         bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5)
         if key not in a.keep_normals:
             bmesh.ops.recalc_face_normals(b, faces=b.faces)
@@ -268,8 +271,9 @@ def export_fbx(objs, path):
                              use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=False, path_mode="AUTO")
 
 
-def reread(path):
-    """Relit un FBX dans une scene vide : triangles, pieces, taille Studio (X, Y, Z en studs)."""
+def reread(path, clip_z=0.0):
+    """Relit un FBX dans une scene vide : triangles, pieces, taille Studio (X, Y, Z en studs).
+    clip_z (studs, <= 0) : profondeur voulue sous le sol (racines du chalet dans l'arbre) ; « sous le sol » = plus bas."""
     K.reset_scene()
     bpy.ops.import_scene.fbx(filepath=path, axis_forward="-Z", axis_up="Y")
     back = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -278,7 +282,7 @@ def reread(path):
     return dict(parts={o.name: K.tri_count(o) for o in back}, triangles=sum(K.tri_count(o) for o in back),
                 size_studio=[round(d.x, 2), round(d.z, 2), round(d.y, 2)],
                 min_studs=[round(c / U, 3) for c in mn], max_studs=[round(c / U, 3) for c in mx],
-                below_ground=mn.z < -1e-4)
+                below_ground=mn.z < clip_z * U - 1e-4, clip_z=clip_z)
 
 
 # --- repere Roblox -------------------------------------------------------------------------------------------------
@@ -346,8 +350,9 @@ def write_finish(path, title, models, script_name):
          "-- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :"]
     for m in models:
         x, y, z = m["size"]
+        go = f", groundOffset = {num(m['ground_offset'], 2)}" if m.get("ground_offset") is not None else ""
         L.append(f"--   FinishImport {{ name = \"{m['name']}\", folder = \"{m['folder']}\", x = {num(x, 2)}, y = {num(y, 2)}, "
-                 f"z = {num(z, 2)}, parts = {m['parts']} }}")
+                 f"z = {num(z, 2)}, parts = {m['parts']}{go} }}")
     L += ["-- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre",
           "-- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;",
           "-- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,",
@@ -735,7 +740,9 @@ def write_fiche(path, d):
               f"| MeshParts | {len(rr['parts'])} |",
               f"| Size dans Studio (X × Y × Z) | **{fr(rr['size_studio'][0])} × {fr(rr['size_studio'][1])} × {fr(rr['size_studio'][2])} studs** "
               f"({fr(rr['size_studio'][0] * U)} × {fr(rr['size_studio'][1] * U)} × {fr(rr['size_studio'][2] * U)} m à 0,28 m/stud) |",
-              f"| Sous le sol | {'OUI (à corriger)' if rr['below_ground'] else 'non'} |",
+              (f"| Sous le sol | {'OUI (à corriger)' if rr['below_ground'] else 'non'} |" if not rr.get("clip_z") else
+               f"| Sous le sol | racines et pied jusqu'à **{fr(-rr['clip_z'], 1)} studs** sous l'origine (voulu, pente) ; "
+               f"{'plus bas : OUI (à corriger)' if rr['below_ground'] else 'rien plus bas'} |"),
               "", "| MeshPart | Triangles | Matière Roblox | Couleur | Texture |", "|---|---|---|---|---|"]
         for pn in sorted(rr["parts"]):
             key = pn.rsplit("_", 1)[-1]
@@ -768,8 +775,9 @@ def write_fiche(path, d):
           + d["models"][0]["folder"] + "`) :"]
     for m in d["models"]:
         x, y, z = m["rr"]["size_studio"]
+        go = f", groundOffset = {num(m['ground_offset'], 2)}" if m.get("ground_offset") is not None else ""
         L.append(f"   - `FinishImport {{ name = \"{m['name']}\", folder = \"{m['folder']}\", x = {num(x, 2)}, y = {num(y, 2)}, "
-                 f"z = {num(z, 2)}, parts = {len(m['rr']['parts'])} }}`")
+                 f"z = {num(z, 2)}, parts = {len(m['rr']['parts'])}{go} }}`")
     L += [f"3. Sélectionner le ou les Models, coller `tools/blender/{d['finish']}` ; sortie attendue : une ligne `[MET] <nom> : "
           "n SurfaceAppearance, n Parts de collision, n repères…` par modèle.",
           "4. Palette : les clés du village " + ", ".join(f"`{k}`" for k in VILLAGE_KEYS) + " ne sont pas dans la copie Studio "
@@ -820,7 +828,7 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
     models = []
     for b in built:
         s = b["spec"]
-        rr = reread(os.path.join(root, b["fbx_rel"]))
+        rr = reread(os.path.join(root, b["fbx_rel"]), s.get("clip_z", 0.0))
         info = b["info"]
         ok = rr["triangles"] == b["tris"] and rr["triangles"] <= s["budget"] and not rr["below_ground"]
         exp = info.get("expect")
@@ -835,7 +843,7 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
                            hidden_groups=info.get("hidden_groups", []), attrs=info.get("attrs", {}),
                            groups_doc=info.get("groups_doc", []), size=rr["size_studio"], parts=len(rr["parts"]),
                            sleep_glass=info.get("sleep_glass", False), transp=info.get("transp", {}),
-                           sep_hosts=info.get("sep_hosts", {})))
+                           sep_hosts=info.get("sep_hosts", {}), ground_offset=s.get("ground_offset")))
         with open(os.path.join(mdir, f"{s.get('file', slug)}_parts.json"), "w", encoding="utf-8") as f:
             json.dump(dict(name=s["name"], triangles=rr["triangles"], parts=rr["parts"], size_studio=rr["size_studio"],
                            markers={k: [round(c, 3) for c in rb(p)] for k, (p, _) in info.get("markers", {}).items()},

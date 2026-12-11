@@ -1,0 +1,87 @@
+{
+ "name": "MET_TreeChalet_B_Cabin_Light",
+ "triangles": 3344,
+ "parts": {
+  "MET_TreeChalet_B_Cabin_Light_Anchor": 8,
+  "MET_TreeChalet_B_Cabin_Light_Glass": 156,
+  "MET_TreeChalet_B_Cabin_Light_Iron": 264,
+  "MET_TreeChalet_B_Cabin_Light_Snow": 444,
+  "MET_TreeChalet_B_Cabin_Light_Stone": 36,
+  "MET_TreeChalet_B_Cabin_Light_Timber": 1240,
+  "MET_TreeChalet_B_Cabin_Light_WoodLight": 1196
+ },
+ "size_studio": [
+  47.0,
+  66.0,
+  47.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   16.9,
+   36.706,
+   10.1
+  ],
+  "Cocoa": [
+   12.9,
+   25.2,
+   6.5
+  ],
+  "Lights_3": [
+   8.6,
+   26.775,
+   3.1
+  ],
+  "Chest": [
+   -16.5,
+   32.3,
+   8.65
+  ],
+  "Lights_4": [
+   -17.3,
+   35.25,
+   3.6
+  ],
+  "Spawn": [
+   9.0,
+   22.0,
+   1.2
+  ],
+  "Door": [
+   8.6,
+   22.0,
+   5.5
+  ],
+  "DoorHigh": [
+   -15.1,
+   31.0,
+   3.6
+  ],
+  "InsideZone": [
+   14.5,
+   25.7,
+   7.7
+  ]
+ },
+ "colliders": [
+  "BLE_1",
+  "BLN_1",
+  "BLS_1",
+  "BLS_2",
+  "BLS_L2",
+  "BLW_1",
+  "BLRoof_S",
+  "BLRoof_N",
+  "Hearth",
+  "Table",
+  "BUE_1",
+  "BUE_2",
+  "BUE_L2",
+  "BUN_1",
+  "BUS_1",
+  "BUW_1",
+  "BURoof_S",
+  "BURoof_N",
+  "Chest"
+ ],
+ "date": "2026-12-11"
+}

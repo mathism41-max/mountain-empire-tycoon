@@ -1,0 +1,81 @@
+{
+ "name": "MET_TreeChalet_A_Cabin_Dark",
+ "triangles": 3692,
+ "parts": {
+  "MET_TreeChalet_A_Cabin_Dark_Anchor": 8,
+  "MET_TreeChalet_A_Cabin_Dark_Glass": 180,
+  "MET_TreeChalet_A_Cabin_Dark_Iron": 296,
+  "MET_TreeChalet_A_Cabin_Dark_Snow": 528,
+  "MET_TreeChalet_A_Cabin_Dark_Stone": 36,
+  "MET_TreeChalet_A_Cabin_Dark_Timber": 2644
+ },
+ "size_studio": [
+  47.0,
+  58.0,
+  47.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   -5.303,
+   35.535,
+   11.809
+  ],
+  "Chest": [
+   2.546,
+   23.3,
+   12.869
+  ],
+  "Cocoa": [
+   8.91,
+   25.2,
+   7.071
+  ],
+  "Lights_3": [
+   7.0,
+   26.775,
+   1.909
+  ],
+  "Lights_4": [
+   8.485,
+   27.35,
+   0.919
+  ],
+  "Spawn": [
+   5.162,
+   22.0,
+   2.899
+  ],
+  "Door": [
+   5.303,
+   22.0,
+   3.606
+  ],
+  "InsideZone": [
+   4.243,
+   25.8,
+   10.889
+  ]
+ },
+ "colliders": [
+  "A1N_1",
+  "A1E_1",
+  "A1W_1",
+  "A1S_1",
+  "A1S_2",
+  "A1S_3",
+  "A1S_L3",
+  "A1S_L3",
+  "A1Roof_S",
+  "A1Roof_N",
+  "A2N_1",
+  "A2S_1",
+  "A2E_1",
+  "A2Roof_S",
+  "A2Roof_N",
+  "Hearth",
+  "Chest",
+  "Table",
+  "Firewood"
+ ],
+ "date": "2026-12-11"
+}
