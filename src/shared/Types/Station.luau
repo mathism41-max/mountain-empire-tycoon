@@ -158,8 +158,8 @@ export type ActionError =
 	| "OnSpot" -- décor refusé sur un emplacement (libre ou pris, + 1 m)
 	| "OnAlley" -- décor refusé sur une allée des skieurs
 	-- Modèles de station (DEC-098, Types/StationModels.ModelRefusal ; textes : Strings.BuildMenu.Refusals) :
-	| "Current" -- modèle déjà adopté, ou objet déjà posé sur cet emplacement
-	| "Cooldown" -- 1 changement de modèle / 20 s
+	| "Current" -- modèle déjà adopté, ou objet déjà posé sur cet emplacement ; SkillRespec : aucune compétence à rendre
+	| "Cooldown" -- 1 changement de modèle / 20 s ; SkillRespec (DEC-136) : 1 réattribution / 20 h (waitSeconds)
 	| "Grooming" -- dameuse en route : pas de changement de modèle
 	| "Race" -- descente chronométrée en cours
 	| "Collaborator" -- réservé (station d'un autre joueur) : jamais renvoyé tant que les collaborateurs n'existent pas

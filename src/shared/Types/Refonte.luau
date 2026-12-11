@@ -467,6 +467,13 @@ export type ProgressData = {
 	skills: { [SkillId]: number }, -- compétences acquises : id -> os.time()
 	mastery: { [string]: number }, -- SkillBranch -> maîtrises achetées (cosmétique, jamais rendues)
 	records: XpRecords,
+	-- DEC-136 point 3 (SEC-06) : os.time() SERVEUR de la dernière réattribution demandée par le joueur (clé disque `ra`,
+	-- écrite seulement si > 0). nil / 0 = jamais : la 1re est gratuite et permise tout de suite, puis une toutes les
+	-- Tree.RespecCooldownSeconds (20 h réelles, SkillTreeRules.RespecWait). La réattribution forcée d'une sauvegarde
+	-- corrompue ne la pose pas. Champ FACULTATIF ajouté sans changer de schéma (comme onboarding.funnel / moments) : un
+	-- profil d'avant le lit comme « jamais » ; un serveur plus ancien l'ignore et le perd à sa sauvegarde (le joueur
+	-- regagne alors une réattribution immédiate : sans argent ni XP, risque accepté, voir TechnicalArchitecture).
+	respecAt: number?,
 }
 
 -- Résultat d'un gain d'XP (XpRules.AddXp) : le serveur pose les attributs et envoie ProgressEvent "LevelUp".

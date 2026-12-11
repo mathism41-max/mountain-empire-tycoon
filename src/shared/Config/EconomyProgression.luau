@@ -49,6 +49,9 @@ export type TreeConfig = {
 	SignatureLevel: { [string]: { number } }, -- SkillBranch -> { niveau SA, niveau SB }
 	Cost: { Stage: number, Signature: number, Mastery: number },
 	RespecFree: boolean,
+	-- DEC-136 point 3 (SEC-06) : 1re réattribution gratuite et possible tout de suite, puis une toutes les N secondes
+	-- RÉELLES (horloge du serveur, os.time ; SkillTreeRules.RespecWait).
+	RespecCooldownSeconds: number,
 	Caps: { [string]: number }, -- SkillStat -> plafond (ARBRE §2.2)
 	-- v2 (DEC-074, ARBRE §2.3 bis, §3.7) : réglages des signatures B du lot 1, des navettes et du car du week-end.
 	SignatureRules: Refonte.SignatureRulesConfig,
@@ -428,6 +431,7 @@ local EconomyProgression: ProgressionConfig = {
 		},
 		Cost = { Stage = 1, Signature = 2, Mastery = 1 },
 		RespecFree = true,
+		RespecCooldownSeconds = 20 * 3600, -- DEC-136 point 3 : 20 h réelles
 		Caps = {
 			Arrivals = 0.30,
 			StaffSpeed = 0.35,

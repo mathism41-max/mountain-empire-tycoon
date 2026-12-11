@@ -30,7 +30,9 @@
 --                            calculé par le serveur (× Fête), crédit "Customer" ; XP ClientManual ; cadence par le seau
 --                            (≈ 0,25 s entre deux pressions).
 --   SkillUnlock(skillId)     SkillTreeRules.CanUnlock (TreeClosed, BranchClosed, Previous, Level, Points) ; aucun argent.
---   SkillRespec()            gratuit, sans limite : rend les ❄ des branches (pas la maîtrise), retire tous les effets.
+--   SkillRespec()            gratuit (aucun argent) : rend les ❄ des branches (pas la maîtrise), retire tous les effets.
+--                            DEC-136 point 3 (SEC-06) : 1re tout de suite, puis 1 toutes les 20 h réelles (os.time
+--                            serveur, progress.respecAt) ; trop tôt : "Cooldown" + waitSeconds ; rien à rendre : "Current".
 --   MasteryBuy(branch)       branche complète ; 1 ❄ ; cosmétique seulement (aucun effet de simulation).
 --   BoostActivate("Rush")    DEC-068 : Coup de feu au guichet : vallée du joueur ("NotOwner"), ni actif ("Busy") ni en
 --                            attente ("NotReady") ; ×1,5, 120 s puis 600 s d'attente ; aucun argent ni stock.

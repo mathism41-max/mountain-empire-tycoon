@@ -355,6 +355,7 @@ local function fillRefonteWorst(data: PlayerData.PlayerData)
 			beauty = { Base = 100, Rental = 100, Cafe = 100 },
 			revenue = 200,
 		},
+		respecAt = NOW, -- DEC-136 point 3 : clé `ra` (pire cas : toujours posée)
 	}
 	data.boosts = {
 		stock = { Party = 5, Speed = 5 },

@@ -183,10 +183,54 @@ function SkillTreeRules.AvailablePoints(
 		- SkillTreeRules.MasterySpent(mastery, c)
 end
 
--- Réattribution (gratuite, sans limite) : renvoie les ❄ rendus (branches seulement, pas la maîtrise).
+-- Réattribution (gratuite, sans argent) : renvoie les ❄ rendus (branches seulement, pas la maîtrise).
 -- Le service vide ensuite `skills` ; la maîtrise reste.
 function SkillTreeRules.RespecRefund(owned: { [string]: number }, config: ProgressionConfig?): number
 	return SkillTreeRules.PointsSpent(owned, config)
+end
+
+-- DEC-136 point 3 (SEC-06) : secondes à attendre avant la prochaine réattribution (0 = permise maintenant).
+-- `respecAt` : os.time() SERVEUR de la dernière réattribution demandée par le joueur (nil ou 0 = jamais : la 1re est
+-- permise tout de suite). Une date dans le futur (horloge d'un autre serveur en avance) est ramenée à `now` : jamais
+-- plus d'un délai complet à attendre. `now` non fini : délai complet (prudent, ne devrait jamais arriver).
+function SkillTreeRules.RespecWait(respecAt: number?, now: number, config: ProgressionConfig?): number
+	local c = config or DEFAULT
+	local cooldown = math.max(0, c.Tree.RespecCooldownSeconds)
+	if now ~= now or now == math.huge or now == -math.huge then
+		return cooldown
+	end
+	if respecAt == nil or respecAt ~= respecAt or respecAt <= 0 then
+		return 0
+	end
+	local last = math.min(respecAt, now)
+	return math.max(0, math.ceil(last + cooldown - now))
+end
+
+-- Heure SERVEUR (secondes UNIX) où la prochaine réattribution sera permise ; 0 = permise maintenant. Publiée dans
+-- l'attribut Player RespecReadyAt (affichage du temps restant ; le serveur revérifie à chaque demande).
+function SkillTreeRules.RespecReadyAt(respecAt: number?, now: number, config: ProgressionConfig?): number
+	local wait = SkillTreeRules.RespecWait(respecAt, now, config)
+	return if wait > 0 then now + wait else 0
+end
+
+-- Refus d'une réattribution : "Empty" (aucune compétence à rendre : la réattribution gratuite n'est pas consommée),
+-- "Wait" (trop tôt ; 2e valeur = secondes restantes). (true, nil, 0) si elle est permise.
+export type RespecRefusal = "Empty" | "Wait"
+
+function SkillTreeRules.CanRespec(
+	owned: { [string]: number },
+	respecAt: number?,
+	now: number,
+	config: ProgressionConfig?
+): (boolean, RespecRefusal?, number)
+	if next(owned) == nil then
+		return false, "Empty", 0
+	end
+	local wait = SkillTreeRules.RespecWait(respecAt, now, config)
+	if wait > 0 then
+		return false, "Wait", wait
+	end
+	return true, nil, 0
 end
 
 -- Branche complète (16 / 16) : la maîtrise devient achetable (1 ❄ = 1 récompense cosmétique).
