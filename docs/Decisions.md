@@ -1385,3 +1385,14 @@ Sur les objets de Steve : « il leur manque beaucoup de peps ». Échelle valid�
 2. **Bâtiments, monuments, décors posés** : ils gardent leur place et leur cohérence dans le décor ; **plus la rareté est haute, plus ils sont luxueux** (matières, finitions). **Au-dessus de Légendaire**, ils ont en plus des lueurs et des effets propres à leur rareté, mais **jamais un skin complet recoloré**.
 3. Cabine-œuf de Steve : élément de décor (jour 8), puis habillage des télécabines à leur mise à jour ; jamais sur un télésiège (confirmé).
 4. Espace d'exposition des objets gagnés (créateur, 09:30 UTC) : **galerie des trouvailles à la sortie** (socles, objets en vraie taille avec les effets de leur rareté, 6 socles au départ puis davantage en avançant, visitable) ; **salle des trophées du grand chalet gardée** pour une mise à jour ; vitrine par bâtiment non retenue.
+
+## DEC-151 — Collection V8 : premiers arbitrages du créateur (2026-12-11)
+Sur `docs/design/COLLECTION_V8_PROPOSITION.md` :
+1. **Retraits validés** et **découpage en 2 lots validé** : Communs, Rares et effets de rareté à la sortie ; Épiques, Légendaires et Divins retravaillés à la mise à jour.
+2. **Règle de l'objet rare** : un objet rare doit **faire quelque chose** (interaction quand on s'approche, animation, effets), comme la fontaine gelée qui dégèle quand on approche.
+3. **Tyrolienne des sommets, fontaine gelée, tour de glace à toboggan** : très bonnes idées, **réservées aux mises à jour** ; on tranchera ensemble ce qui sort au lancement.
+4. **Snowkite** : le créateur hésite (en attente).
+5. **Bouée des neiges remplacée** par l'idée du créateur : **bulle de neige, Légendaire**. On entre dedans avec une animation ; sur une pente, elle roule et **accélère de plus en plus**.
+6. **Boule de neige géante** : ce n'est plus un objet de coffre, mais un **easter egg d'une mise à jour** (une boule posée sur la carte qu'on fait rouler pour la faire grossir).
+7. **Oui** : ange de neige, glissade à plat ventre, fort de neige.
+8. Thèmes des 8 Divins : explication demandée par le créateur, décision en attente.
