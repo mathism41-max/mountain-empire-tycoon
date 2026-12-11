@@ -13,7 +13,8 @@
 --   Format.Group(n): string            -- entier groupé par 3 avec une espace : 12450 -> « 12 450 » (sans €)
 --   Format.Money(units): string        -- montant EXACT : « 7 000 € », « 1 234 567 € », « -300 € » (jamais abrégé)
 --   Format.MoneyCompact(units): string -- comme Money, sans « ,00 » quand UnitsPerEuro > 1 (identique à Money avec 1)
---   Format.MoneyShort(units): string   -- court, 3 chiffres significatifs dès 1 M € : « 1,23 M € », « 3,59 Md € »
+--   Format.MoneyShort(units): string   -- court (DEC-144) : 3 chiffres dès 1 000 € : « 12,4 K € », « 1,25 Md € »
+--   Format.MoneyShortEn(units): string -- même règle en anglais (K, M, B, T, Qa) : « €12.4K », « €1.25B »
 --   Format.MoneyPrecise(units): string -- court, 4 chiffres significatifs dès 1 M € : « 25,93 Md € »
 --   Format.Steps(count, total): string -- pastilles d'une ligne d'amélioration (DEC-064)
 
@@ -146,8 +147,60 @@ local function short(units: number, digits: number): string
 	return sign .. exact(absolute, false)
 end
 
+-- DEC-144 point 2 (NOUVEAU_DEBUT_ECONOMIE §11.5 ; référence `money_short_k` de tools/validation/economy_curve_b_sim.py,
+-- contrôle 11b) : K dès 1 000 €, puis M, Md (milliard), Bn (billion = 10^12), Bd (billiard = 10^15). TOUJOURS 3 chiffres
+-- (zéros gardés : « 1,00 K € », « 4,20 Bn € »), arrondi VERS LE BAS (jamais plus que ce que le joueur a), jamais « e+ ».
+-- Sous 1 000 € : « 650 € ». Anglais : K, M, B, T, Qa, « €12.4K ». Calcul ENTIER (aucun flottant au-delà de 2^53).
+-- Remplace l'ancien court (sans K, zéros finaux retirés) ; MoneyPrecise garde l'ancienne règle (4 chiffres dès 1 M €).
+local SHORT_K_FR: { { euros: number, suffix: string } } = {
+	{ euros = 1e15, suffix = "Bd" },
+	{ euros = 1e12, suffix = "Bn" },
+	{ euros = 1e9, suffix = "Md" },
+	{ euros = 1e6, suffix = "M" },
+	{ euros = 1e3, suffix = "K" },
+}
+local SHORT_K_EN: { { euros: number, suffix: string } } = {
+	{ euros = 1e15, suffix = "Qa" },
+	{ euros = 1e12, suffix = "T" },
+	{ euros = 1e9, suffix = "B" },
+	{ euros = 1e6, suffix = "M" },
+	{ euros = 1e3, suffix = "K" },
+}
+
+local function shortK(units: number, english: boolean): string
+	if typeof(units) ~= "number" or not isFinite(units) then
+		return if english then "€?" else "? €"
+	end
+	local sign, absolute = split(units)
+	local euros = idiv(absolute, UNITS_PER_EURO)
+	for _, entry in if english then SHORT_K_EN else SHORT_K_FR do
+		if euros >= entry.euros then
+			local whole = idiv(euros, entry.euros)
+			local decimals = if whole < 10 then 2 elseif whole < 100 then 1 else 0
+			local step = entry.euros // (10 ^ decimals) -- entier exact (entry.euros >= 1 000)
+			local v = idiv(euros, step) -- unités du suffixe × 10^decimals, vers le bas
+			local text = string.format("%d", v // (10 ^ decimals))
+			if decimals > 0 then
+				text ..= (if english then "." else ",") .. string.format("%0" .. decimals .. "d", v % (10 ^ decimals))
+			end
+			return if english then `{sign}€{text}{entry.suffix}` else `{sign}{text} {entry.suffix} €`
+		end
+	end
+	if english then
+		return `{sign}€{string.format("%d", euros)}`
+	end
+	if DECIMALS > 0 then
+		return sign .. exact(absolute, false)
+	end
+	return `{sign}{string.format("%d", euros)} €`
+end
+
 function Format.MoneyShort(units: number): string
-	return short(units, 3)
+	return shortK(units, false)
+end
+
+function Format.MoneyShortEn(units: number): string
+	return shortK(units, true)
 end
 
 function Format.MoneyPrecise(units: number): string

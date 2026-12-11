@@ -47,25 +47,93 @@ return function(test: TestKit.TestFn)
 		Near(withPoints, TOTAL_BEFORE[8] * 1.5 * 1.1, 1e-5)
 	end)
 
-	test("(b) Q = somme des Quarters.visitorsPct des paliers ouverts ; +3 à +7, +25 en tout", function()
-		local expected = { [6] = 3, [7] = 4, [8] = 5, [9] = 6, [10] = 7 }
-		Equal(#EconomyRenown.Quarters, 5)
-		for _, quarter in EconomyRenown.Quarters do
-			Equal(quarter.visitorsPct, expected[quarter.tier], `quartier du palier {quarter.tier}`)
-		end
-		for tier = 0, 10 do
-			local sum = 0
+	-- DEC-143 / DEC-144 (NOUVEAU_DEBUT_ECONOMIE §11.5) : les quartiers s'ouvrent par l'ARCHE ; Tiers[p].quarterVisitorsPct
+	-- devient le Q de PARTAGE de la renommée (ARCHE-R : 12 au palier 6, puis 25), plus le facteur des visiteurs.
+	test(
+		"(b) Q de partage 12 puis 25 ; Q des visiteurs = quartiers ouverts par l'arche (+3 à +7, +25 en tout)",
+		function()
+			local pcts = { [6] = 3, [7] = 4, [8] = 5, [9] = 6, [10] = 7 }
+			local levels = { [6] = 48, [7] = 51, [8] = 54, [9] = 57, [10] = 60 }
+			Equal(#EconomyRenown.Quarters, 5)
 			for _, quarter in EconomyRenown.Quarters do
-				if quarter.tier <= tier then
-					sum += quarter.visitorsPct
-				end
+				Equal(quarter.visitorsPct, pcts[quarter.tier], `% du quartier {quarter.tier}`)
+				Equal(quarter.archLevel, levels[quarter.tier], `niveau d'arche du quartier {quarter.tier}`)
 			end
-			Equal(RenownTier.QuarterPct(tier), sum, `palier {tier}`)
-			Equal(EconomyRenown.Tiers[tier + 1].quarterVisitorsPct, sum)
+			local share = { [6] = 12, [7] = 25, [8] = 25, [9] = 25, [10] = 25 }
+			for tier = 0, 10 do
+				Equal(
+					EconomyRenown.Tiers[tier + 1].quarterVisitorsPct,
+					share[tier] or 0,
+					`Q de partage du palier {tier}`
+				)
+				Equal(RenownTier.SharePct(tier), share[tier] or 0)
+			end
+			Equal(RenownTier.SharePct(99), 0, "palier inconnu")
+			for level = 0, 70 do
+				local sum = 0
+				for _, quarter in EconomyRenown.Quarters do
+					if quarter.archLevel <= level then
+						sum += quarter.visitorsPct
+					end
+				end
+				Equal(RenownTier.QuarterPct(level), sum, `arche {level}`)
+			end
+			Equal(RenownTier.QuarterPct(47), 0, "avant le niveau 48 : aucun quartier")
+			Equal(RenownTier.QuarterPct(48), 3)
+			Equal(RenownTier.QuarterPct(53), 7)
+			Equal(RenownTier.QuarterPct(60), 25)
+			Equal(RenownTier.QuarterPct(0 / 0), 0, "niveau absurde : aucun quartier")
+			Equal(RenownTier.QuarterShown(47), 0)
+			Equal(RenownTier.QuarterShown(48), 6)
+			Equal(RenownTier.QuarterShown(56), 8)
+			Equal(RenownTier.QuarterShown(60), 10)
+			Equal(RenownTier.QuarterShown(500), 10)
 		end
-		Equal(RenownTier.QuarterPct(10), 25)
-		Equal(RenownTier.QuarterPct(99), 0, "palier inconnu : aucun quartier")
-	end)
+	)
+
+	test(
+		"(b2) facteur d'un profil : renommée × (1 + Q de l'arche / 100), arche lue sur le 1er panneau d'accueil",
+		function()
+			local function profile(lines: { [string]: number }?): any
+				return {
+					station = {
+						buildings = {
+							{ id = 9, kind = "WelcomeSign" },
+							{ id = 4, kind = "WelcomeSign" },
+							{ id = 2, kind = "Cafe" },
+						},
+						lifts = {},
+					},
+					upgrades = { o4 = lines, o9 = { Ads = 60 }, o2 = { Menu = 60 } },
+				}
+			end
+			Equal(
+				RenownTier.ArchLevel(profile({ Ads = 20, Partners = 20, Transport = 10 })),
+				50,
+				"plus petit identifiant"
+			)
+			Equal(RenownTier.ArchLevel(profile(nil)), 0)
+			Equal(RenownTier.ArchLevel({}), 0, "profil sans station")
+			Equal(RenownTier.ArchLevel({ station = { buildings = {}, lifts = {} }, upgrades = {} }), 0, "sans panneau")
+			for _, case in { { 0, 0 }, { 50, 3 }, { 60, 25 } } do
+				local data = profile({ Ads = case[1] })
+				local info = RenownTier.Compute(data)
+				Equal(info.archLevel, case[1])
+				Equal(info.quarterPct, case[2], `arche {case[1]}`)
+				local renown = EconomyRenown.Tiers[info.tier + 1].affluence
+				Near(info.factor, renown * (1 + case[2] / 100), 1e-9, `facteur à l'arche {case[1]}`)
+				local expected = RenownTier.FactorFor(info.tier, 0, 0, case[2])
+				Near(info.factor, expected, 1e-12)
+			end
+			-- Sans la courbe B (profil v17 : `rn` absent), rien ne change : facteur 1.
+			Equal(RenownTier.RevenueFactor(profile({ Ads = 60 })), 1, "drapeau éteint : profil actuel inchangé")
+			-- Q fourni : il remplace le repli (Q de partage) ; Q absurde : repli.
+			local _, _, q = RenownTier.FactorFor(7, 0, 0, 0 / 0)
+			Equal(q, 25, "Q absurde : repli sur le Q de partage")
+			_, _, q = RenownTier.FactorFor(7, 0, 0, 7)
+			Equal(q, 7)
+		end
+	)
 
 	test("(c) taux d'arrivée identique avant et après l'ouvreur d'un palier 6 à 10 (même station)", function()
 		-- Le taux d'arrivée se calcule sur la station seule (StationEnv : compteur, village, hôtel, étoiles) ; le palier

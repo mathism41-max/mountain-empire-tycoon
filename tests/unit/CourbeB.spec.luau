@@ -517,18 +517,18 @@ return function(test: TestKit.TestFn)
 	test("TC-CB-10 : Format.MoneyShort aux bornes de la sonde 1 (DEC-126 : euros entiers)", function()
 		local cases: { { number | string } } = {
 			{ 650, "650 €" },
-			{ 452_000, "452 000 €" },
+			{ 452_000, "452 K €" },
 			{ 1_245_050, "1,24 M €" },
 			{ 123_456_789, "123 M €" },
 			{ 1_250_000_000, "1,25 Md €" },
 			{ 98_765_432_100, "98,7 Md €" },
-			{ 8.9e15, "8 900 Bn €" },
+			{ 8.9e15, "8,90 Bd €" },
 			{ 99_999_999, "99,9 M €" },
 			{ 999_999_999, "999 M €" },
 			{ 99_999_999_999, "99,9 Md €" },
-			{ 8_999_999_999_999_999, "8 999 Bn €" },
-			{ 99_999, "99 999 €" },
-			{ 100_000, "100 000 €" },
+			{ 8_999_999_999_999_999, "8,99 Bd €" },
+			{ 99_999, "99,9 K €" },
+			{ 100_000, "100 K €" },
 		}
 		for _, case in cases do
 			local text = Format.MoneyShort(case[1] :: number)
@@ -538,7 +538,7 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(Format.MoneyShort(0 / 0), "? €")
 		Equal(Format.MoneyShort(250_000_000_000), "250 Md €")
-		Equal(Format.MoneyShort(2_500_000_000), "2,5 Md €", "jamais « 2,50 »")
+		Equal(Format.MoneyShort(2_500_000_000), "2,50 Md €", "DEC-144 : toujours 3 chiffres")
 	end)
 
 	test("palier (m4) : recalculé d'après les ouvreurs, chaîne consécutive, facteurs bornés", function()

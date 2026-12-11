@@ -210,7 +210,7 @@ return function(test: TestKit.TestFn)
 		-- DEC-126 : valeur du store = floor(unités / 100) ; affichage = unités × 100 lues en euros entiers.
 		Equal(LeaderboardRules.Display("Wealth", 12_450), "1,24 M €")
 		Equal(LeaderboardRules.Display("Wealth", 1_230_000), "123 M €")
-		Equal(LeaderboardRules.Display("Wealth", 9_999), "999 900 €")
+		Equal(LeaderboardRules.Display("Wealth", 9_999), "999 K €", "DEC-144 : K dès 1 000 €")
 		Equal(LeaderboardRules.Display("Wealth", 0), "0 €")
 		Equal(LeaderboardRules.Display("Skiers", 12_450), "12 450")
 		Equal(LeaderboardRules.Display("Level", 7), "7")

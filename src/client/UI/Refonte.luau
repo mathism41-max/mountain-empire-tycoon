@@ -499,6 +499,7 @@ local OWNERS: { [string]: string } = {
 	SkillRespec = "Station",
 	MasteryBuy = "Station",
 	StepBuy = "Upgrade",
+	StepBuyAll = "Upgrade", -- DEC-144 point 4 : « Tout acheter » (UI/UpgradePanel)
 	BuildUpgrade = "Upgrade",
 	BuildAtSpot = "Spot",
 	BuildMove = "Spot",

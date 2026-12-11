@@ -12,9 +12,12 @@
 --                      Chalet3) sont branchés : k-ième morceau du genre = morceau k du chalet 1 (Refuge) ou 2 (Lac),
 --                      AfterChaletRules. Un autre genre (Revenue, Style, Exception…) n'existe pas encore en jeu : faux.
 -- Quartiers de renommée (DEC-098 option A, docs/design/MODELES_STATION.md §8.1) : Tiers[p].affluence est la renommée
--- SEULE (déjà divisée par 1 + Q / 100 aux paliers 6 à 10) ; le facteur multiplie par (1 + Q / 100), Q =
--- Tiers[p].quarterVisitorsPct. Ainsi renommée × (1 + Q / 100) = renommée totale de la courbe B, et R_ref (garde
--- earnRate, EconomyRules.RenownReferenceCents) qui lit ce facteur compte les quartiers. Jamais sur le taux d'arrivée.
+-- SEULE (déjà divisée par 1 + Tiers[p].quarterVisitorsPct / 100 aux paliers 6 à 10, Q de PARTAGE : 12 puis 25,
+-- ARCHE-R, DEC-144). DEC-143 / DEC-144 (NOUVEAU_DEBUT_ECONOMIE §11.5) : les quartiers s'ouvrent par l'ARCHE ; Q =
+-- somme des Quarters.visitorsPct dont archLevel <= niveau de l'arche (ArchLevel : pastilles des lignes du panneau
+-- d'accueil, Welcome1 à Welcome10 comprises ; aucun champ de sauvegarde). Le facteur (1 + Q / 100) multiplie TOUTE
+-- recette client et R_ref (garde earnRate, EconomyRules.RenownReferenceCents, qui lit ce facteur). Jamais sur le taux
+-- d'arrivée. FactorFor sans Q (repli, tests (a)) : Q de partage du palier = argent exact de la courbe B.
 -- Tant que EconomyRenown.Enabled = false, aucun service ne lit ce module pour l'économie (profil v17 : Compute n'est
 -- appelé que pour un profil v18 ; le MET_Debug « RenownDryRun » l'appelle en lecture seule).
 
@@ -30,6 +33,9 @@ local V1Save = require(script.Parent.V1Save)
 type TierInfo = Renown.TierInfo
 
 local RenownTier = {}
+
+-- Genre de l'arche (panneau d'accueil, Upgrades.WelcomeSign).
+local ARCH_KIND = "WelcomeSign"
 
 -- Achats de la liste v3 de genre Chalet2 / Chalet3 : n° -> { chalet, morceau } (k-ième du genre = morceau k).
 local CHALET_OF_KIND: { [string]: number } = { Chalet2 = 1, Chalet3 = 2 }
@@ -124,20 +130,89 @@ local function afterChaletEffects(data: any): (number, number)
 	return points, pct
 end
 
--- % de visiteurs des quartiers ouverts au palier `tier` (Q, 0 si absent ou invalide).
-function RenownTier.QuarterPct(tier: number): number
+-- Niveau de l'arche (DEC-143) : pastilles achetées sur TOUTES les lignes du premier panneau d'accueil (genre
+-- WelcomeSign, plus petit identifiant), Welcome1 à Welcome10 comprises. 0 sans panneau.
+function RenownTier.ArchLevel(data: any): number
+	if typeof(data) ~= "table" or typeof(data.station) ~= "table" or typeof(data.upgrades) ~= "table" then
+		return 0
+	end
+	local best: number? = nil
+	for _, object in data.station.buildings or {} do
+		if object.kind == ARCH_KIND and typeof(object.id) == "number" and (best == nil or object.id < best) then
+			best = object.id
+		end
+	end
+	if best == nil then
+		return 0
+	end
+	local lines = data.upgrades[UpgradeRules.KeyFor(best)]
+	if typeof(lines) ~= "table" then
+		return 0
+	end
+	local total = 0
+	for _, steps in lines do
+		total += count(steps)
+	end
+	return total
+end
+
+-- Q : % de visiteurs des quartiers ouverts par l'arche au niveau `archLevel` (somme des Quarters.visitorsPct dont
+-- archLevel <= niveau ; 0 si invalide).
+function RenownTier.QuarterPct(archLevel: number): number
+	if typeof(archLevel) ~= "number" or archLevel ~= archLevel then
+		return 0
+	end
+	local sum = 0
+	for _, quarter in EconomyRenown.Quarters do
+		if quarter.archLevel <= archLevel then
+			sum += quarter.visitorsPct
+		end
+	end
+	return sum
+end
+
+-- Dernier quartier sorti (numéro 6 à 10, Quarters.tier) au niveau d'arche `archLevel` ; 0 si aucun. Les quartiers
+-- sortent dans l'ordre de la liste (niveaux croissants) : le premier fermé arrête la suite.
+function RenownTier.QuarterShown(archLevel: number): number
+	local shown = 0
+	if typeof(archLevel) ~= "number" or archLevel ~= archLevel then
+		return 0
+	end
+	for _, quarter in EconomyRenown.Quarters do
+		if quarter.archLevel > archLevel then
+			break
+		end
+		shown = quarter.tier
+	end
+	return shown
+end
+
+-- Q de PARTAGE du palier `tier` (ARCHE-R : % par lequel sa renommée est divisée ; 0 si absent ou invalide). Ce n'est
+-- PAS le facteur des visiteurs (QuarterPct, par l'arche) : seulement le repli de FactorFor.
+function RenownTier.SharePct(tier: number): number
 	local spec = EconomyRenown.Tiers[tier + 1]
 	local q = if spec then spec.quarterVisitorsPct else nil
 	return if typeof(q) == "number" and q == q and q > 0 and q < math.huge then q else 0
 end
 
 -- Facteur de recette client d'un palier (pur, testé palier par palier) : renommée × (1 + Q / 100) × (1 + points) ×
--- (1 + afterChaletPct / 100). Renvoie aussi la renommée seule et Q.
-function RenownTier.FactorFor(tier: number, points: number, afterChaletPct: number): (number, number, number)
+-- (1 + afterChaletPct / 100). `quarterPct` : Q des quartiers ouverts par l'arche (QuarterPct) ; nil = repli sur le Q
+-- de partage du palier (argent exact de la courbe B). Renvoie aussi la renommée seule et le Q utilisé.
+function RenownTier.FactorFor(
+	tier: number,
+	points: number,
+	afterChaletPct: number,
+	quarterPct: number?
+): (number, number, number)
 	local spec = EconomyRenown.Tiers[tier + 1] or EconomyRenown.Tiers[1]
 	local renown = spec.affluence
-	local quarterPct = RenownTier.QuarterPct(spec.id)
-	return renown * (1 + quarterPct / 100) * (1 + points) * (1 + afterChaletPct / 100), renown, quarterPct
+	local q = if quarterPct ~= nil
+			and quarterPct == quarterPct
+			and quarterPct >= 0
+			and quarterPct < math.huge
+		then quarterPct
+		else RenownTier.SharePct(spec.id)
+	return renown * (1 + q / 100) * (1 + points) * (1 + afterChaletPct / 100), renown, q
 end
 
 -- Palier, renommée, quartiers, affluence, après-chalet et facteur total de recette du profil (v18 : `rn` présent ;
@@ -147,9 +222,11 @@ function RenownTier.Compute(data: any): TierInfo
 	local endless = if data.rn then data.rn.endless else {}
 	local acPoints, acPct = afterChaletEffects(data)
 	local points = RenownRules.EndlessPoints(endless) + acPoints
-	local factor, renown, quarterPct = RenownTier.FactorFor(tier, points, acPct)
+	local archLevel = RenownTier.ArchLevel(data)
+	local factor, renown, quarterPct = RenownTier.FactorFor(tier, points, acPct, RenownTier.QuarterPct(archLevel))
 	return {
 		tier = tier,
+		archLevel = archLevel,
 		renown = renown,
 		quarterPct = quarterPct,
 		points = points,

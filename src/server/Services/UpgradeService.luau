@@ -35,6 +35,7 @@
 --
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
+--   UpgradeService.BuyAll(player, objectId, line): (bought, total, stop, steps?, xp, refusedPrice?) -- DEC-144 « Tout acheter »
 --   UpgradeService.BuyLook(player, key, objectId?, expected, price): (ok, error?, xp?)   -- LookService seulement
 --   UpgradeService.BuyLevel(player, objectId): (ok, error?, price?, kind?, level?)  -- ConstructionService.UpgradeAny
 --   UpgradeService.GetFixtureLevel(player, kind): number  -- niveau d'une installation fixe (1 sans achat)
@@ -44,7 +45,11 @@
 --   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
 --   UpgradeService.StepsChanged : Signal<(Player, string key)>
 --   UpgradeService.DebugSetLook(player, key, version): (ok, error?)  -- Studio seulement (MET_Debug "LookSet")
--- Remote : StepBuy. Attribut de bâtiment : Steps.
+-- - DEC-144 point 4 (NOUVEAU_DEBUT_ECONOMIE §11.5) : intention StepBuyAll(objectId, line) (débit 1 toutes les 2 s,
+--   Types/Network) : BuyStep répété sur CETTE ligne seulement (mêmes contrôles, vrai prix de chaque pastille, aucune
+--   remise de lot : même argent que les achats un par un), arrêt au premier refus ("Funds", "Cap", "Locked" = fin de la
+--   tranche ouverte…) ou après UpgradeRules.BuyAllMax (100) pastilles ; une seule réponse ActionResult (bought, cost).
+-- Remote : StepBuy, StepBuyAll. Attribut de bâtiment : Steps.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -507,6 +512,55 @@ function UpgradeService.DebugSetLook(player: Player, key: string, version: numbe
 	return true, nil
 end
 
+-- DEC-144 point 4 : « Tout acheter » sur la ligne `line` de l'objet `objectId`. Chaque pastille passe par BuyStep (prix
+-- lu dans la Config, solde, plafond, porte, quarantaine, état avant argent, XP, quêtes) : aucune boucle côté client.
+-- Renvoie (pastilles achetées, total débité, raison de l'arrêt, pastilles de la ligne après, XP cumulée, prix refusé).
+function UpgradeService.BuyAll(
+	player: Player,
+	objectId: number,
+	line: string
+): (number, number, string, number?, number, number?)
+	local bought, total, xpTotal = 0, 0, 0
+	local steps: number? = nil
+	local stop = "Max"
+	local refusedPrice: number? = nil
+	while bought < UpgradeRules.BuyAllMax do
+		local ok, refusal, cost, nextSteps, xp = UpgradeService.BuyStep(player, objectId, line, nil)
+		if not ok then
+			stop = if typeof(refusal) == "string" then refusal else "Invalid"
+			refusedPrice = cost
+			break
+		end
+		bought += 1
+		total += cost or 0
+		steps = nextSteps
+		xpTotal += xp or 0
+	end
+	return bought, total, stop, steps, xpTotal, refusedPrice
+end
+
+local function onStepBuyAll(player: Player, objectIdArg: unknown, lineArg: unknown)
+	local objectId = objectIdArg :: number -- schéma déjà vérifié par Net (RefonteRequests)
+	local line = lineArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	local bought, total, stop, steps, xp, refusedPrice = UpgradeService.BuyAll(player, objectId, line)
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{
+			action = "StepBuyAll",
+			ok = bought > 0,
+			error = if bought > 0 then nil else stop :: ActionError, -- code de refus de BuyStep
+			cost = if bought > 0 then total else refusedPrice,
+			id = objectId,
+			line = line,
+			steps = steps,
+			xp = xp,
+			bought = bought,
+			reason = stop,
+		} :: ClientContract.ActionResult
+	)
+end
+
 local function onStepBuy(player: Player, objectIdArg: unknown, lineArg: unknown)
 	local objectId = objectIdArg :: number -- schéma déjà vérifié par Net (RefonteRequests)
 	local line = lineArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
@@ -557,6 +611,7 @@ function UpgradeService.Init() end
 function UpgradeService.Start()
 	ConstructionService.SetFixtureUpgrade(UpgradeService.BuyLevel)
 	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
+	Net.OnServerEvent(Network.Names.StepBuyAll, RefonteRequests.Validators.StepBuyAll, onStepBuyAll)
 	ConstructionService.BuildingsChanged:Connect(function(player: Player)
 		prune(player)
 		refreshSharedSteps(player)

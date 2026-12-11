@@ -62,7 +62,8 @@ export type MoneyAfter = {
 export type TierInfo = {
 	tier: number, -- 0..10 (ouvreurs consécutifs acquis)
 	renown: number, -- Tiers[tier].affluence (multiplicateur de clients par skieur visible ; renommée SEULE, DEC-098 A)
-	quarterPct: number, -- Q : % de visiteurs des quartiers ouverts (Tiers[tier].quarterVisitorsPct), 0 avant le palier 6
+	archLevel: number, -- niveau de l'arche (pastilles du panneau d'accueil, RenownTier.ArchLevel ; DEC-143)
+	quarterPct: number, -- Q : % de visiteurs des quartiers ouverts PAR L'ARCHE (RenownTier.QuarterPct ; DEC-144)
 	points: number, -- points d'affluence possédés (niveaux sans fin + achats d'après-chalet qui rapportent)
 	afterChaletPct: number, -- + % de recette de l'après-chalet possédé
 	-- renommée × (1 + Q / 100) × (1 + points) × (1 + afterChaletPct / 100) : multiplicateur de TOUTE recette client

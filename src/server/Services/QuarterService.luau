@@ -1,14 +1,18 @@
 --!strict
--- QuarterService : quartiers de renommée des paliers 6 à 10 (DEC-098 option A, docs/design/MODELES_STATION.md §9 bis ; point 6.6) : quels quartiers sont ouverts dans la vallée du joueur, annonce « <quartier> s'éveillent ». Propriétaire : lead-luau-developer.
+-- QuarterService : quartiers de renommée 6 à 10 (DEC-098 option A, docs/design/MODELES_STATION.md §9 bis ; point 6.6 ; DEC-143 / DEC-144 : ouverts par l'ARCHE) : quels quartiers sont ouverts dans la vallée du joueur, annonce « <quartier> s'éveillent ». Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - ÉTEINT tant que FeatureGate.IsOn("Renown", joueur) est faux (courbe B, EconomyRenown.Enabled ; dérogation Studio
 --   MET_Debug « RenownOn ») : aucun quartier (attribut 0), aucune annonce. La dérogation n'allume PAS la courbe B :
---   elle montre seulement les maisons des paliers déjà acquis (ouvreurs possédés, RenownTier.TierOf).
+--   elle montre seulement les maisons des quartiers déjà ouverts par l'arche.
+-- - DEC-143 / DEC-144 (NOUVEAU_DEBUT_ECONOMIE §11.5) : un quartier sort quand l'arche atteint son niveau
+--   (EconomyRenown.Quarters[*].archLevel : 48, 51, 54, 57, 60 ; RenownTier.ArchLevel = pastilles du panneau d'accueil,
+--   RenownTier.QuarterShown), plus au passage de palier. L'attribut QuarterTier garde son sens : dernier quartier sorti
+--   (6..10, 0 aucun), les quartiers 6..QuarterTier sont montrés.
 -- - Affichage et annonce SEULEMENT : aucune écriture dans le profil, aucune Remote nouvelle, aucun argent. Le +% de
 --   visiteurs des quartiers est déjà dans le facteur de recette (RenownTier, §8.1) : ce service ne le touche pas.
--- - Palier RECALCULÉ (RenownTier.TierOf) au chargement puis toutes les secondes ; un quartier n'est annoncé qu'à un
---   passage de palier PENDANT la session (jamais au chargement ni à l'allumage de la dérogation) : ProgressEvent
+-- - Niveau de l'arche RELU au chargement puis toutes les secondes ; un quartier n'est annoncé qu'à son ouverture
+--   PENDANT la session (jamais au chargement ni à l'allumage de la dérogation) : ProgressEvent
 --   { kind = "QuarterOpened", tier, pct } envoyé au propriétaire après la sortie des maisons (3 s).
 -- - Places des maisons : plan adopté (Config/StationModels, `quarters`) si le drapeau StationModels est allumé pour le
 --   joueur, sinon plan 1. Maisons posées par CHAQUE client (Controllers/QuarterController : versions proche et
@@ -65,7 +69,7 @@ function QuarterService.ShownTier(player: Player): number
 	if profile == nil then
 		return 0
 	end
-	local tier = debugTiers[player] or RenownTier.TierOf(profile.Data)
+	local tier = debugTiers[player] or RenownTier.QuarterShown(RenownTier.ArchLevel(profile.Data))
 	tier = math.clamp(tier, 0, LAST_QUARTER_TIER)
 	return if tier >= FIRST_QUARTER_TIER then tier else 0
 end
@@ -129,6 +133,8 @@ function QuarterService.GetDebugState(player: Player): { [string]: any }
 	return {
 		renownOn = FeatureGate.IsOn("Renown", player),
 		tierOfProfile = if profile then RenownTier.TierOf(profile.Data) else nil,
+		archLevel = if profile then RenownTier.ArchLevel(profile.Data) else nil,
+		quarterOfArch = if profile then RenownTier.QuarterShown(RenownTier.ArchLevel(profile.Data)) else nil,
 		debugTier = debugTiers[player],
 		shownTier = if state then state.tier else 0,
 		model = if state then state.model else nil,

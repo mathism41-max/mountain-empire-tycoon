@@ -176,6 +176,44 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 	return true, nil, price, current + 1
 end
 
+-- DEC-144 point 4 (NOUVEAU_DEBUT_ECONOMIE §11.5) : « Tout acheter » sur une ligne. Borne de sûreté côté serveur : au plus
+-- BuyAllMax pastilles par intention.
+UpgradeRules.BuyAllMax = 100
+
+-- Plan PUR de « Tout acheter » : pastilles SUIVANTES de la ligne `context.line` (et d'elle seule), chacune au prix de
+-- CheckStep (Config × remise de l'arbre, exactement comme un achat à l'unité : ni remise de lot, ni prix groupé), tant
+-- que `cents` couvre la suivante. Arrêt : refus de CheckStep ("Cap" = ligne pleine, "Locked" = fin de la tranche
+-- ouverte : niveau, étoiles ou porte de la pastille suivante, "Invalid"), "Funds", ou "Max" après `maxLevels`
+-- (BuyAllMax par défaut). Renvoie (pastilles, total, raison de l'arrêt, prix de la pastille refusée). Le serveur
+-- (UpgradeService.BuyAll) refait chaque achat par le vrai chemin (BuyStep) ; ce plan sert aux tests et à l'affichage.
+function UpgradeRules.PlanBuyAll(
+	context: StepContext,
+	cents: number,
+	maxLevels: number?,
+	config: ProgressionConfig?
+): (number, number, string, number?)
+	local cap = math.clamp(math.floor(maxLevels or UpgradeRules.BuyAllMax), 0, UpgradeRules.BuyAllMax)
+	local balance = if typeof(cents) == "number" and cents == cents then cents else 0
+	local step = table.clone(context)
+	local levels, total = 0, 0
+	while true do
+		if levels >= cap then
+			return levels, total, "Max", nil
+		end
+		local ok, refusal, price, nextSteps = UpgradeRules.CheckStep(step, config)
+		if not ok or price == nil or nextSteps == nil then
+			return levels, total, refusal or "Invalid", price
+		end
+		if balance < price then
+			return levels, total, "Funds", price
+		end
+		balance -= price
+		total += price
+		levels += 1
+		step.current = nextSteps
+	end
+end
+
 -- Pastilles comptées pour la barre « Niveau n : x / N » d'un objet (lignes countsForLevel), plafonnées par ligne.
 function UpgradeRules.LevelSteps(target: UpgradeTargetSpec, lines: { [string]: number }): number
 	local count = 0

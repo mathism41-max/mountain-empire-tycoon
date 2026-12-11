@@ -20,6 +20,9 @@
 --                            ("Locked") ; prix Config × (1 − remise de l'arbre plafonnée) arrondi à 0,10 € ("Funds") ;
 --                            quarantaine ("Maintenance") ; prix ajouté à `paid` de l'objet (remboursement) ; XP Step
 --                            (record "<genre>#<rang>/<ligne>"). « Passer au niveau 2 » reste BuildUpgrade (barre pleine).
+--   StepBuyAll(objectId, line) DEC-144 point 4 : StepBuy répété par le serveur sur CETTE ligne (mêmes contrôles, vrai
+--                            prix de chaque pastille, sans remise de lot) tant qu'il réussit, au plus
+--                            UpgradeRules.BuyAllMax (100) ; arrêt au premier refus (fonds, ligne pleine, tranche fermée).
 --   PostHire(post)           poste ouvert (Rental : location niv. 2 ; Bar : comptoir réparé ; sinon "Locked") ; pas
 --                            déjà embauché ("Owned") ; prix × (1 − HireDiscount) ("Funds") ; XP Build (record par poste).
 --                            1re embauche : la patience du guichet passe de « infinie » à 60 s (Patience).
@@ -72,6 +75,15 @@ local function noArgument(...: unknown): boolean
 	return count(...) == 0
 end
 
+-- (objectId: entier 1..MaxId, line: identifiant de ligne) : StepBuy et StepBuyAll.
+local function stepTarget(...: unknown): boolean
+	if count(...) ~= 2 then
+		return false
+	end
+	local objectId, line = ...
+	return Guard.Integer(objectId, 1, Limits.MaxId) and isCatalogId(line, LINE_ID_MAX)
+end
+
 local function postOnly(...: unknown): boolean
 	return count(...) == 1 and Guard.OneOf((...), Refonte.StaffPosts)
 end
@@ -80,13 +92,9 @@ local VALIDATORS: { [string]: Validator } = {
 	PadBuy = function(...: unknown): boolean
 		return count(...) == 1 and isCatalogId((...), PAD_ID_MAX)
 	end,
-	StepBuy = function(...: unknown): boolean
-		if count(...) ~= 2 then
-			return false
-		end
-		local objectId, line = ...
-		return Guard.Integer(objectId, 1, Limits.MaxId) and isCatalogId(line, LINE_ID_MAX)
-	end,
+	StepBuy = stepTarget,
+	-- DEC-144 point 4 : « Tout acheter » : même schéma (objet, ligne), aucun nombre de pastilles ni montant du client.
+	StepBuyAll = stepTarget,
 	PostHire = postOnly,
 	PostTrain = function(...: unknown): boolean
 		if count(...) ~= 2 then

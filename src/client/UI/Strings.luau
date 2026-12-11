@@ -2833,6 +2833,10 @@ Strings.Refonte = table.freeze({
 			NotLoaded = "Ta station se charge encore, patiente un instant.",
 		}),
 		LineFull = "Cette ligne est complète.",
+		-- DEC-144 point 4 : « Tout acheter » d'une ligne (Triangle à la manette) et le message du lot acheté.
+		BuyAll = "Tout acheter ×{n}",
+		BuyAllNone = "Tout acheter",
+		BuyAllDone = "{n} niveaux achetés · {price}",
 		-- Compteur des lignes de plus de 10 pastilles (UI/StepBar).
 		StepCount = "{count} / {total}",
 		Max = "Au maximum",

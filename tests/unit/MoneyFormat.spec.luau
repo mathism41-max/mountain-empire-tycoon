@@ -48,25 +48,43 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("Format.MoneyShort : bornes, abréviations M / Md / Bn, vers le bas, sans zéro final", function()
+	-- DEC-144 point 2 (NOUVEAU_DEBUT_ECONOMIE §11.5) : mêmes chaînes que `money_short_k` de economy_curve_b_sim.py
+	-- (contrôle 11b), recopiées telles quelles. Ne pas les adapter au code : un écart doit faire échouer la spec.
+	test("Format.MoneyShort : K, M, Md, Bn, Bd dès 1 000 €, 3 chiffres, vers le bas (référence 11b)", function()
+		local reference: { { any } } = {
+			{ 650, "650 €" },
+			{ 999, "999 €" },
+			{ 1_000, "1,00 K €" },
+			{ 4_529, "4,52 K €" },
+			{ 12_450, "12,4 K €" },
+			{ 999_999, "999 K €" },
+			{ 1_000_000, "1,00 M €" },
+			{ 9_999_999, "9,99 M €" },
+			{ 987_654_321, "987 M €" },
+			{ 1_250_000_000, "1,25 Md €" },
+			{ 4_200_000_000_000, "4,20 Bn €" },
+			{ 999_999_999_999_999, "999 Bn €" },
+			{ 9_000_000_000_000_000, "9,00 Bd €" },
+			{ -1_500, "-1,50 K €" },
+		}
+		for _, case in reference do
+			Equal(Format.MoneyShort(case[1]), case[2], `MoneyShort({case[1]})`)
+		end
+		Equal(Format.MoneyShortEn(12_450), "€12.4K")
+		Equal(Format.MoneyShortEn(1_250_000_000), "€1.25B")
+		Equal(Format.MoneyShortEn(4_200_000_000_000), "€4.20T")
+		Equal(Format.MoneyShortEn(9_000_000_000_000_000), "€9.00Qa")
+		Equal(Format.MoneyShortEn(650), "€650")
+		-- Bornes : vers le bas, division entière exacte près de 2^53.
 		Equal(Format.MoneyShort(0), "0 €")
-		Equal(Format.MoneyShort(999), "999 €")
-		Equal(Format.MoneyShort(1_000), "1 000 €")
-		Equal(Format.MoneyShort(999_999), "999 999 €", "pas de « k » : euros entiers jusqu'au million")
-		Equal(Format.MoneyShort(1_000_000), "1 M €", "jamais « 1,00 M € »")
-		Equal(Format.MoneyShort(MAX_EXACT), "9 007 Bn €", "plus grand montant exact")
-		Equal(Format.MoneyShort(1_200_000), "1,2 M €")
-		Equal(Format.MoneyShort(1_234_567), "1,23 M €")
-		Equal(Format.MoneyShort(1_999_999), "1,99 M €", "vers le bas, jamais « 2 M € »")
-		Equal(Format.MoneyShort(12_500_000), "12,5 M €")
-		Equal(Format.MoneyShort(999_999_999), "999 M €")
-		Equal(Format.MoneyShort(1_000_000_000), "1 Md €")
-		Equal(Format.MoneyShort(3_590_000_000), "3,59 Md €")
-		Equal(Format.MoneyShort(359_000_000_000), "359 Md €")
-		Equal(Format.MoneyShort(3_590_000_000_000), "3,59 Bn €", "billion français = 10^12 €")
-		Equal(Format.MoneyShort(9_006_999_999_999_999), "9 006 Bn €", "division entière exacte, vers le bas")
-		Equal(Format.MoneyShort(-1_500_000), "-1,5 M €")
+		Equal(Format.MoneyShort(1_999_999), "1,99 M €", "vers le bas, jamais « 2,00 M € »")
+		Equal(Format.MoneyShort(MAX_EXACT), "9,00 Bd €", "plus grand montant exact")
+		Equal(Format.MoneyShort(9_006_999_999_999_999), "9,00 Bd €")
+		Equal(Format.MoneyShort(999_999_999_999), "999 Md €")
+		Equal(Format.MoneyShort(12.9), "12 €", "valeur non entière : vers le bas")
 		Equal(Format.MoneyShort(0 / 0), "? €")
+		Equal(Format.MoneyShort(math.huge), "? €")
+		Equal(Format.MoneyShortEn(0 / 0), "€?")
 	end)
 
 	test("Format.MoneyPrecise : 4 chiffres dès 1 M €, comme le court en dessous", function()
@@ -78,26 +96,36 @@ return function(test: TestKit.TestFn)
 		Equal(Format.MoneyPrecise(MAX_EXACT), "9 007 Bn €")
 	end)
 
-	test("aucun « ,00 », jamais « e+ », au plus 9 caractères avant « € » (format court)", function()
-		local value = 1
-		while value <= MAX_EXACT do
-			for _, sample in { value, value * 3 - 1, value * 7 } do
-				if sample <= MAX_EXACT then
-					local short = Format.MoneyShort(sample)
-					local precise = Format.MoneyPrecise(sample)
-					local exact = Format.Money(sample)
-					for _, text in { short, precise, exact } do
-						True(not string.find(text, ",00", 1, true), `pas de « ,00 » : {text}`)
-						True(not string.find(text, "e+", 1, true), `pas de notation e+ : {text}`)
+	test(
+		"exact et précis : aucun « ,00 » ; court : au plus 4 chiffres avant le suffixe ; jamais « e+ »",
+		function()
+			local value = 1
+			while value <= MAX_EXACT do
+				for _, sample in { value, value * 3 - 1, value * 7 } do
+					if sample <= MAX_EXACT then
+						local short = Format.MoneyShort(sample)
+						local precise = Format.MoneyPrecise(sample)
+						local exact = Format.Money(sample)
+						for _, text in { precise, exact } do
+							True(not string.find(text, ",00", 1, true), `pas de « ,00 » : {text}`)
+						end
+						for _, text in { short, precise, exact } do
+							True(not string.find(text, "e+", 1, true), `pas de notation e+ : {text}`)
+						end
+						True(not string.find(precise, ",%d*0 "), `pas de zéro final après la virgule : {precise}`)
+						-- DEC-144 : « 12,4 K € » : 3 chiffres (4 caractères au plus avec la virgule) avant le suffixe.
+						local number = string.match(short, "^%-?([%d,]+) ") or ""
+						True(#(string.gsub(number, ",", "")) <= 4, `au plus 4 chiffres : {short}`)
+						True(
+							(utf8.len((string.gsub(short, " €$", ""))) or 99) <= 9,
+							`au plus 9 caractères : {short}`
+						)
 					end
-					True(not string.find(short, ",%d*0 "), `pas de zéro final après la virgule : {short}`)
-					True(not string.find(precise, ",%d*0 "), `pas de zéro final après la virgule : {precise}`)
-					True((utf8.len((string.gsub(short, " €$", ""))) or 99) <= 9, `au plus 9 caractères : {short}`)
 				end
+				value *= 10
 			end
-			value *= 10
 		end
-	end)
+	)
 
 	test("Format.Group : entier groupé sans unité", function()
 		Equal(Format.Group(0), "0")

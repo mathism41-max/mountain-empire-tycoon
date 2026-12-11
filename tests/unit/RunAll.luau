@@ -188,6 +188,7 @@ local EXPECTED_SPECS = {
 	-- U1 (2026-12-09, DEC-108, DEC-110, DEC-111) : réparation jouée, projecteur, prochaine action de « Bon retour ».
 	"HeritageBolt.spec",
 	"Spotlight.spec",
+	"BuyAll.spec", -- 2026-12-11 : DEC-144 point 4, « Tout acheter » par ligne (UpgradeRules.PlanBuyAll, Remote StepBuyAll)
 	"TrialProfile.spec", -- 2026-12-11 : profil d'essai de Studio, le reset du nouveau début refuse le vrai profil
 	"NextAction.spec",
 	"Welcome.spec",

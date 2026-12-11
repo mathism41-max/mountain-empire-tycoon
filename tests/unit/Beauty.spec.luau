@@ -531,6 +531,7 @@ return function(test: TestKit.TestFn)
 				-- (Utilities/RefonteRequests, Refonte.spec).
 				PadBuy = true,
 				StepBuy = true,
+				StepBuyAll = true, -- DEC-144 point 4 : objet et ligne seulement (UpgradeService.BuyAll)
 				PostHire = true,
 				PostTrain = true,
 				CounterServe = true,

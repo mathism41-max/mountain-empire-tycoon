@@ -41,6 +41,7 @@ end
 local VALID: { [string]: Case } = {
 	PadBuy = args("OpenSlope"),
 	StepBuy = args(12, "Poles"),
+	StepBuyAll = args(12, "Poles"), -- DEC-144 point 4 : même schéma que StepBuy
 	PostHire = args("Tickets"),
 	PostTrain = args("Bar", "Kindness"),
 	CounterServe = args("Rental"),
@@ -62,6 +63,16 @@ local INVALID: { [string]: { Case } } = {
 		args(INF, "Poles"),
 		args(12, ""),
 		args(12, "Poles", 500),
+		args("12", "Poles"),
+	},
+	-- DEC-144 point 4 : jamais de nombre de pastilles, de montant ni de 3e argument.
+	StepBuyAll = {
+		args(12),
+		args(12, "Poles", 100),
+		args(12, "Poles", 1_000_000),
+		args(0, "Poles"),
+		args(NAN, "Poles"),
+		args(12, ""),
 		args("12", "Poles"),
 	},
 	PostHire = { args(), args("Cashier"), args("tickets"), args("Tickets", 1) },
@@ -458,7 +469,7 @@ return function(test: TestKit.TestFn)
 	test(
 		"catalogue : chaque intention de la refonte est déclarée ToServer avec un débit, ProgressEvent ToClient",
 		function()
-			Equal(#RefonteRequests.Names, 11, "10 intentions + SignatureUse (arbre v2)")
+			Equal(#RefonteRequests.Names, 12, "10 intentions + SignatureUse (arbre v2) + StepBuyAll (DEC-144)")
 			for _, name in RefonteRequests.Names do
 				local spec = Network.Remotes[name]
 				assert(spec, `{name} absente du catalogue`)

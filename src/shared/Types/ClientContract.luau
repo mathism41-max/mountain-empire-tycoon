@@ -32,7 +32,8 @@ local PlayerAttributes = table.freeze({
 	-- number : facteur de recette client (renommée × (1 + Q / 100) × affluence × après-chalet, RenownTier.Compute ;
 	-- quartiers compris, DEC-098 option A), affichage « ×n clients par skieur »
 	RenownFactor = "RenownFactor",
-	-- number : Q, % de visiteurs des quartiers ouverts (0 avant le palier 6 ; EconomyRenown.Tiers[p].quarterVisitorsPct),
+	-- number : Q, % de visiteurs des quartiers ouverts par l'arche (DEC-143, DEC-144 : RenownTier.QuarterPct, 0 avant le
+	-- niveau 48 de l'arche),
 	-- fiche du palier et annonce « s'éveillent » (ui-ux). Déjà compris dans RenownFactor : affichage seulement.
 	RenownQuarterPct = "RenownQuarterPct",
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
@@ -664,6 +665,7 @@ export type ActionKind =
 	-- Refonte (Utilities/RefonteRequests ; refusées "Unavailable" tant que B2 ne les a pas branchées) :
 	| "PadBuy"
 	| "StepBuy"
+	| "StepBuyAll" -- DEC-144 point 4 : « Tout acheter » sur une ligne (une intention, UpgradeService.BuyAll)
 	| "PostHire"
 	| "PostTrain"
 	| "CounterServe"
@@ -745,6 +747,9 @@ export type ActionResult = {
 	padId: string?, -- PadBuy : bouton acheté
 	line: string?, -- StepBuy : ligne ; PostTrain : qualité
 	steps: number?, -- StepBuy / PostTrain : pastilles de la ligne après l'achat
+	-- StepBuyAll (DEC-144 point 4) : pastilles achetées par cette intention (0 si refus) ; `cost` = total débité ;
+	-- `reason` = raison de l'arrêt ("Funds", "Cap", "Locked", "Max" = borne de 100, …) ; `xp` = XP cumulée.
+	bought: number?,
 	post: Refonte.StaffPost?, -- PostHire, PostTrain, CounterServe
 	paid: number?, -- CounterServe : CENTIMES payés par le client servi (Fête comprise)
 	skill: string?, -- SkillUnlock : compétence acquise

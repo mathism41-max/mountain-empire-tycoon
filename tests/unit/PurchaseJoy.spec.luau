@@ -37,10 +37,10 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		-- DEC-126 : 1 unité stockée = 1 € (Format, Config/MoneyDisplay) ; euros entiers, jamais de zéro final.
+		-- DEC-126 : 1 unité stockée = 1 € (Format, Config/MoneyDisplay) ; DEC-144 : K dès 1 000 €, toujours 3 chiffres.
 		Equal(Rules.MoneyShort(650), "650 €")
 		Equal(Rules.MoneyShort(0), "0 €")
-		Equal(Rules.MoneyShort(99_999), "99 999 €", "sous 1 M € : euros entiers groupés")
+		Equal(Rules.MoneyShort(99_999), "99,9 K €", "DEC-144 : K dès 1 000 €")
 		Equal(Rules.MoneyShort(1_245_050), "1,24 M €")
 		Equal(Rules.MoneyShort(123_456_789), "123 M €")
 		Equal(Rules.MoneyShort(1_259_999_999), "1,25 Md €", "1,259… Md € -> 1,25 (vers le bas)")
@@ -48,14 +48,14 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.MoneyShort(125_000_000_000), "125 Md €")
 		Equal(Rules.MoneyShort(2_593_000_000_000), "2,59 Bn €")
 		Equal(Rules.MoneyShort(420_000_000_000_000), "420 Bn €")
-		Equal(Rules.MoneyShort(1_200_000), "1,2 M €", "pas de « 1,20 »")
-		Equal(Rules.MoneyShort(2 ^ 53), "9 007 Bn €", "limite technique")
+		Equal(Rules.MoneyShort(1_200_000), "1,20 M €", "DEC-144 : 3 chiffres, zéro gardé")
+		Equal(Rules.MoneyShort(2 ^ 53), "9,00 Bd €", "limite technique")
 		Equal(Rules.MoneyShort(-650), "-650 €")
 		Equal(Rules.MoneyShort(0 / 0), "? €")
 		Equal(Rules.MoneyPrecise(2_593_000_000_000), "2,593 Bn €", "U2 : 4 chiffres")
 		Equal(Rules.MoneyPrecise(2_593_999_999_999), "2,593 Bn €", "vers le bas")
 		Equal(Rules.MoneyPrecise(98_765_000_000), "98,76 Md €")
-		Equal(Rules.MoneyPrecise(999_999), "999 999 €", "sous 1 M € : comme le court")
+		Equal(Rules.MoneyPrecise(999_999), "999 999 €", "sous 1 M € : euros entiers (règle d'avant DEC-144)")
 	end)
 
 	test("gain et effet", function()
@@ -64,7 +64,7 @@ return function(test: TestKit.TestFn)
 			return
 		end
 		Equal(Rules.Gain(379_000_000), "+379 M €/min")
-		Equal(Rules.Gain(5_500), "+5 500 €/min")
+		Equal(Rules.Gain(5_500), "+5,50 K €/min", "DEC-144 : K dès 1 000 €")
 		Equal(Rules.Gain(0), "", "gain nul : rien (l'effet prend le relais)")
 		Equal(Rules.Gain(-5), "")
 		Equal(Rules.Gain("x"), "")
@@ -126,8 +126,8 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		Equal(Rules.BuyAll(12, 41_000_000_000, 2), "12 niveaux · +41 Md €/min · 2 ★")
-		Equal(Rules.BuyAll(3, 5_500, 0), "3 niveaux · +5 500 €/min")
+		Equal(Rules.BuyAll(12, 41_000_000_000, 2), "12 niveaux · +41,0 Md €/min · 2 ★")
+		Equal(Rules.BuyAll(3, 5_500, 0), "3 niveaux · +5,50 K €/min")
 		local title, text = Rules.Milestone(500, "Summit")
 		Equal(title, "500e achat !")
 		Equal(text, "Coffre du sommet offert")

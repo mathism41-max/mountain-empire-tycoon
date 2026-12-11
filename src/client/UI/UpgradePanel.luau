@@ -30,6 +30,11 @@
 -- Nouveau début, lot 3 (ui-ux, 2026-12-11, drapeau NewStart, docs/ui/NOUVEAU_DEBUT_FLECHE.md) : la fiche s'ouvre sur la
 -- ligne conseillée (attribut HintLine de l'objet) ; Targets / AffordableCount / OpenModel servent UI/UpgradeArrows
 -- (flèche verte, pastille « 9+ », toucher la flèche). Drapeau éteint : rien ne change.
+-- DEC-144 point 4 (Lead, 2026-12-11, NOUVEAU_DEBUT_ECONOMIE §11.5) : bouton « Tout acheter ×n » sous le prix de chaque
+-- ligne (n = UpgradeRules.PlanBuyAll : pastilles payables d'affilée, au plus 100 ; affichage seulement). Une pression =
+-- UNE intention StepBuyAll(objet, ligne) ; le serveur achète au vrai prix de chaque pastille (UpgradeService.BuyAll).
+-- Manette : TRIANGLE sur la ligne choisie (pastille Triangle sur le bouton) ; Croix reste l'achat d'une pastille.
+-- Une seule réponse : un son et un message « n niveaux achetés · prix ».
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -42,6 +47,7 @@ local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("Ne
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -105,6 +111,8 @@ type Row = {
 	effect: TextLabel,
 	detail: TextLabel, -- DEC-085 : « avant → après » de la dameuse (ligne 2, à droite des pastilles)
 	buy: TextButton,
+	buyAll: TextButton, -- DEC-144 point 4 : « Tout acheter ×n » (Triangle à la manette)
+	allBadge: RefonteKit.KeyBadge,
 	line: string,
 	gate: number?, -- DEC-085 : porte de niveau du joueur de la pastille suivante (dameuse), nil sinon
 	help: string, -- DEC-085 : aide de la ligne (dameuse), "" sinon
@@ -424,6 +432,7 @@ local function render()
 		row.detail.Visible = false
 		row.gate, row.help = nil, ""
 		row.ready, row.effectId = false, ""
+		row.buyAll.Visible = false
 		if line then
 			row.line = line.id
 			row.effectId = line.effect
@@ -467,6 +476,21 @@ local function render()
 				row.buy.Text = RefonteView.MoneyShort(price)
 				row.buy.BackgroundColor3 = if cents >= price then B.Go else B.Off
 				row.ready = cents >= price
+				-- DEC-144 point 4 : pastilles payables d'affilée (même règle que le serveur, affichage seulement).
+				local levels = UpgradeRules.PlanBuyAll({
+					kind = target.stepKind,
+					line = line.id,
+					current = count,
+					level = level,
+					stars = stars,
+					discount = discount,
+					playerLevel = playerLevel,
+				}, cents)
+				row.buyAll.Visible = true
+				row.buyAll.Text = if levels >= 1 then Strings.Fill(U.BuyAll, { n = levels }) else U.BuyAllNone
+				row.buyAll.BackgroundColor3 = if levels >= 1 then B.Go else B.Off
+				row.buyAll.AutoButtonColor = levels >= 1
+				row.allBadge.set(RefonteKit.Device(deps.input))
 			end
 		end
 	end
@@ -511,6 +535,8 @@ local function render()
 	end
 end
 
+local buyAllOn: (row: Row) -> ()
+
 local function send(name: string, ...: any)
 	if pending then
 		return
@@ -523,6 +549,24 @@ local function send(name: string, ...: any)
 		pending = false
 		Feedback.Play("Refuse")
 		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
+	end
+end
+
+-- DEC-144 point 4 : « Tout acheter » sur la ligne `row` (bouton, ou Triangle sur la ligne choisie). Une intention.
+buyAllOn = function(row: Row)
+	if current == nil or row.line == "" or not row.frame.Visible or not row.buyAll.Visible then
+		return
+	end
+	send("StepBuyAll", (current :: Target).stepId, row.line)
+end
+
+local function buyAllSelected()
+	local selected = GuiService.SelectedObject
+	for _, row in rows do
+		if row.buy == selected then
+			buyAllOn(row)
+			return
+		end
 	end
 end
 
@@ -559,6 +603,7 @@ local function build(playerGui: Instance)
 	screen.gui.Enabled = true
 	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(PANEL_W, 40 + MAX_LINES * ROW_H + 212), {
 		onTab = cycle,
+		onAlt = buyAllSelected, -- DEC-144 point 4 : Triangle = « Tout acheter » sur la ligne choisie
 		onClose = function()
 			current = nil
 		end,
@@ -626,13 +671,34 @@ local function build(playerGui: Instance)
 		}, 18)
 		local buy = RefonteKit.Button(frame, "", B.Go, {
 			Name = "Buy",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.fromOffset(BUY_W, 44),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 3),
+			Size = UDim2.fromOffset(BUY_W, 30),
 			ZIndex = 24,
 		})
 		CarnetKit.DressButton(buy, false)
 		buy.BackgroundColor3 = B.Go -- puis selon l'état (render)
+		-- DEC-144 point 4 : « Tout acheter ×n » sous le prix ; pas un arrêt de la navigation à la manette (Triangle).
+		local buyAll = RefonteKit.Button(frame, "", B.Go, {
+			Name = "BuyAll",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 35),
+			Size = UDim2.fromOffset(BUY_W, 20),
+			ZIndex = 24,
+			Visible = false,
+		})
+		CarnetKit.DressButton(buyAll, false)
+		buyAll.Selectable = false
+		buyAll.TextSize = 14
+		make("UIPadding", { PaddingLeft = UDim.new(0, 18) }, buyAll)
+		local allBadge = RefonteKit.KeyBadge(buyAll, Enum.KeyCode.ButtonY, nil, {
+			Name = "Key",
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -16, 0.5, 0),
+			Size = UDim2.fromOffset(16, 16),
+			ZIndex = 25,
+		})
+		CarnetKit.DressKeyBadge(allBadge)
 		local row: Row = {
 			frame = frame,
 			icon = icon,
@@ -641,6 +707,8 @@ local function build(playerGui: Instance)
 			effect = effect,
 			detail = detail,
 			buy = buy,
+			buyAll = buyAll,
+			allBadge = allBadge,
 			line = "",
 			gate = nil,
 			help = "",
@@ -659,6 +727,9 @@ local function build(playerGui: Instance)
 			if current and row.line ~= "" then
 				send("StepBuy", (current :: Target).stepId, row.line)
 			end
+		end)
+		buyAll.Activated:Connect(function()
+			buyAllOn(row)
 		end)
 		rows[index] = row
 	end
@@ -866,7 +937,7 @@ local function refusalText(result: any): string
 		elseif code == "Cap" then
 			return Strings.UpgradeErrors.Cap
 		end
-	elseif result.action == "StepBuy" then
+	elseif result.action == "StepBuy" or result.action == "StepBuyAll" then
 		if code == "Cap" then
 			return U.LineFull
 		elseif code == "Locked" then
@@ -1081,6 +1152,22 @@ function UpgradePanel.OnResult(result: any)
 	if result.ok then
 		if result.action == "BuildUpgrade" then
 			Feedback.Play("Star", { gui = levelUp })
+		elseif result.action == "StepBuyAll" then
+			-- Une seule réponse pour tout le lot : un son, un message (« 12 niveaux achetés · 41,0 K € »).
+			local row: Row? = nil
+			for _, candidate in rows do
+				if candidate.line == result.line then
+					row = candidate
+				end
+			end
+			Feedback.Play("Upgrade", { gui = if row then row.buyAll else nil })
+			local bought = if typeof(result.bought) == "number" then result.bought else 0
+			local cost = if typeof(result.cost) == "number" then result.cost else 0
+			Components.call(
+				deps.hud,
+				"Toast",
+				Strings.Fill(U.BuyAllDone, { n = bought, price = Format.MoneyShort(cost) })
+			)
 		else
 			local row: Row? = nil
 			for _, candidate in rows do
