@@ -860,7 +860,8 @@ local function tick(player: Player, session: Session, dt: number)
 	end
 	session.openSeconds += dt
 	local cairn = cairnWorld(session.index)
-	if cairn then
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : découverte de la pierre seulement sur une position fiable (relevé suivant sinon).
+	if cairn and MovementService.IsPositionTrusted(player) then
 		local horizontal = (here - Summit.Cairn * S).Magnitude
 		local vertical = root.Position.Y - cairn.Y - 3
 		if
@@ -974,6 +975,11 @@ end
 -- ===== Remotes =====
 
 local function onBuy(player: Player, blockArg: unknown, siteArg: unknown)
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : distance mesurée sur une position fiable (attente courte après un déplacement).
+	if not MovementService.WaitPositionTrusted(player) then
+		sendResult(player, { action = "SummitBuy", ok = false, error = "TooFar", site = siteArg :: number })
+		return
+	end
 	local ok, refusal, cost, xp = SummitService.Buy(player, blockArg, siteArg)
 	local block = EconomySummit.Blocks[blockArg :: number]
 	sendResult(player, {
@@ -1087,6 +1093,9 @@ local function onMove(player: Player, siteArg: unknown)
 end
 
 local function onParty(player: Player)
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : salon mesuré sur une position fiable (attente courte après un déplacement ; sinon
+	-- « pas dans le salon »).
+	local trusted = MovementService.WaitPositionTrusted(player)
 	local data = profileData(player)
 	local session = sessions[player]
 	local result: ActionResult = { action = "SummitParty", ok = false }
@@ -1098,6 +1107,7 @@ local function onParty(player: Player)
 		local chalet = chaletWorld(session, SummitRules.Site(data.gc))
 		local root = rootOf(player)
 		local inLounge = chalet ~= nil
+			and trusted
 			and root ~= nil
 			and SummitGeometry.InBox(Summit.LoungeBox, chalet:PointToObjectSpace(root.Position))
 		local today = SummitRules.UtcDay(os.time())

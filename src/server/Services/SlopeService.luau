@@ -85,6 +85,7 @@ local TrackModels = require(Shared.Utilities.TrackModels)
 local World = require(Shared.Config.World)
 
 local EconomyService = require(script.Parent.EconomyService)
+local MovementService = require(script.Parent.MovementService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
@@ -812,6 +813,11 @@ end
 local function onSlopePlace(player: Player, points: unknown)
 	if inAwakening(player) then
 		sendResult(player, { action = "SlopePlace", ok = false, error = "Phase" })
+		return
+	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : portée mesurée sur une position fiable (attente courte après un déplacement).
+	if not MovementService.WaitPositionTrusted(player) then
+		sendResult(player, { action = "SlopePlace", ok = false, error = "TooFar" })
 		return
 	end
 	local ok, refusal, record, cost, metrics = SlopeService.Place(player, points)

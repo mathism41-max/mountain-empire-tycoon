@@ -120,6 +120,13 @@ export type SpeedCheckConfig = {
 	-- retour du contrôle de vitesse dans ce délai est pardonné (ramené et recalé, NON compté) : c'est le saut d'un client
 	-- qui reprend après un gel du réseau, déjà puni (ou excusé) par le décrochage.
 	ReturnPardonSeconds: number,
+	-- QA du lot 8a37d72 (S3-2) : le pardon ne vaut que pour un verdict "Jump" (la reprise après un gel est toujours un
+	-- saut), au plus ReturnPardonMax pardons par KickWindowSeconds ; au-delà, le retour est compté.
+	ReturnPardonMax: number,
+	-- QA du lot 8a37d72 (S2-1, S2-2) : MovementService.WaitPositionTrusted attend au plus ce délai qu'une position
+	-- redevienne fiable (fin d'un délai, mesure de fin de délai faite) avant qu'une action contrôlée par la distance
+	-- soit refusée. Couvre l'arrivée du télésiège (attribution retirée, puis RideGraceSeconds, puis une mesure).
+	TrustWaitSeconds: number,
 	-- SEC-01 points 1-2 : délais sans contrôle (base reprise à chaque mesure) après une téléportation du serveur
 	-- (NoteTeleport), la fin d'une balade connue du serveur (SetRideExempt off) et l'apparition du personnage.
 	TeleportGraceSeconds: number,
@@ -201,6 +208,9 @@ local Movement: MovementConfig = table.freeze({
 		-- Sans gain pour un tricheur : pendant le recalage, tout excès est ramené à la même position.
 		PullSettleSeconds = 3,
 		ReturnPardonSeconds = 30,
+		-- 5 : les 5 gels de 10 s en 5 min de ChairFollow.spec (pire cas honnête simulé) restent tous pardonnés.
+		ReturnPardonMax = 5,
+		TrustWaitSeconds = 6,
 		TeleportGraceSeconds = 2,
 		RideGraceSeconds = 2,
 		SpawnGraceSeconds = 3,
@@ -279,6 +289,16 @@ assert(
 		and Movement.SpeedCheck.RideGraceSeconds > 0
 		and Movement.SpeedCheck.SpawnGraceSeconds > 0,
 	"[Config.Movement] contrôle de vitesse : expulsion et délais"
+)
+assert(
+	Movement.SpeedCheck.ReturnPardonMax >= 1
+		and Movement.SpeedCheck.TrustWaitSeconds
+			>= math.max(
+				Movement.SpeedCheck.SpawnGraceSeconds,
+				Movement.SpeedCheck.TeleportGraceSeconds,
+				Movement.SpeedCheck.RideGraceSeconds
+			) + 2 * Movement.SpeedCheck.WindowSeconds,
+	"[Config.Movement] pardons par fenêtre >= 1 ; attente d'une position fiable > délais + une mesure"
 )
 
 return Movement

@@ -37,6 +37,20 @@
 --   du SERVEUR (SetRideExempt : télésiège, dameuse, motoneige, puis RideGraceSeconds), TeleportGraceSeconds après
 --   NoteTeleport, SpawnGraceSeconds après l'apparition. Humanoid.Sit et PlatformStand (posés par le client)
 --   n'exemptent plus. Tout service qui déplace un personnage (PivotTo) appelle NoteTeleport juste après.
+-- - Fin d'un délai (QA du lot 8a37d72, S2-1) : pendant un délai, la base n'est plus reprise du client. NoteTeleport retient
+--   la position du SERVEUR juste après le PivotTo (root.Position y est déjà la cible), l'apparition retient le point
+--   d'apparition, SetRideExempt(off, landing) le point de descente donné par le service (télésiège : cible assise à
+--   l'arrivée). Racine ancrée par le serveur pendant le délai : le point suit la racine. À la fin du délai, UNE mesure
+--   part de ce point (SpeedGuardRules.WithinGrace : plus haute WalkSpeed depuis la pose × durée + SlackStuds) ; au-delà,
+--   le joueur est ramené à ce point SANS être compté (anomalie "speedGraceReturn"), puis recalé PullSettleSeconds. Un
+--   client honnête dont la latence dépasse le délai est simplement remis là où le serveur l'avait posé.
+-- - Position fiable (S2-1, S2-2) : IsPositionTrusted est faux pendant une balade, pendant les délais, tant que la mesure
+--   de fin de délai n'est pas faite et pendant le recalage qui suit un retour forcé ; vrai si la racine est ancrée par
+--   le serveur (dameuse, motoneige, cinématique). Toute action contrôlée par la
+--   distance l'exige (plaques, vestiges, pierre du sommet, boulon, comptoir, chocolat, sentier, construction libre,
+--   pistes, embarquement du télésiège et de la motoneige) ; une Remote attend d'abord (WaitPositionTrusted, au plus
+--   TrustWaitSeconds), pour qu'un joueur honnête qui vient d'être déplacé ne soit jamais refusé.
+-- - Pardon (S3-2) : seulement un verdict "Jump", au plus ReturnPardonMax par KickWindowSeconds (SpeedGuardRules.TakePardon).
 --
 -- - Coffres v7, thermos de vitesse (COFFRES_V7 §5.2, Features.ItemsV7) : +10 % à pied, sur les skis et à la course,
 --   jamais en course (bonus 0), jamais assis ni en dameuse ; le x2 du début ou le boost Vitesse ne se cumulent pas (le
@@ -60,13 +74,19 @@
 --                                                     un retour du contrôle (false : gel ou client resté en gare,
 --                                                     SEC-A4 / SEC-A5) ; dans les 2 cas, le 1er retour du contrôle
 --                                                     dans ReturnPardonSeconds est pardonné (saut à la reprise, SEC-A4)
---   MovementService.SetRideExempt(player, reason, on) -- SEC-01 : balade connue du serveur ("ChairRide", "Groomer",
---                                                     "Snowmobile") ; off : exemptée encore RideGraceSeconds
+--   MovementService.SetRideExempt(player, reason, on, landing?) -- SEC-01 : balade connue du serveur ("ChairRide",
+--                                                     "Groomer", "Snowmobile") ; off : exemptée encore RideGraceSeconds ;
+--                                                     landing (S2-1) : point de descente posé par le serveur
+--   MovementService.IsPositionTrusted(player): boolean -- S2-1 / S2-2 : position vue par le serveur fiable (aucune balade,
+--                                                     aucun délai, mesure de fin de délai faite, pas de recalage)
+--   MovementService.WaitPositionTrusted(player): boolean -- attend (yield) au plus TrustWaitSeconds une position fiable
+--                                                     (Remotes contrôlées par la distance) ; faux si le délai passe
 --   MovementService.IsRideExempt(player): boolean     -- balade en cours ou dans son délai
 --   MovementService.IsGroomerDriving(player): boolean -- motif "Groomer" actif (contexte de vitesse)
 --   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump", "speedJumpPulled",
 --                                                     "speedClimb", "speedSettle", "speedKicked", "speedKickStudio",
---                                                     "speedPardoned", "rideForcedReturn", "rideStalledReturn"
+--                                                     "speedPardoned", "rideForcedReturn", "rideStalledReturn",
+--                                                     "speedGraceReturn", "speedPardonDenied"
 --   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
 --   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
@@ -129,6 +149,8 @@ local anomalies: { [string]: number } = {
 	rideForcedReturn = 0, -- SEC-A2 : retours forcés hors d'une balade (NoteForcedReturn), comptés pour l'expulsion
 	rideStalledReturn = 0, -- SEC-A4 / SEC-A5 : retours forcés NON comptés (gel du réseau, client resté en gare)
 	speedPardoned = 0, -- SEC-A4 : retour du contrôle pardonné après un retour forcé d'une balade (saut à la reprise)
+	speedGraceReturn = 0, -- S2-1 : ramené au point posé par le serveur à la fin d'un délai (non compté)
+	speedPardonDenied = 0, -- S3-2 : pardon ouvert mais refusé (verdict autre que "Jump", ou limite de la fenêtre)
 }
 -- SEC-01 : balades connues du serveur (motif -> fin de l'exemption, math.huge pendant la balade), délai après une
 -- téléportation du serveur ou l'apparition (os.clock), retours forcés gardés d'un personnage à l'autre (expulsion).
@@ -137,6 +159,13 @@ local graceUntil: { [Player]: number } = {}
 local pullHistory: { [Player]: { number } } = {}
 -- SEC-A4 : fin du pardon ouvert par le dernier retour forcé d'une balade (os.clock), un seul retour pardonné.
 local pardonUntil: { [Player]: number } = {}
+-- S3-2 : instants des pardons accordés (fenêtre KickWindowSeconds, au plus ReturnPardonMax).
+local pardons: { [Player]: { number } } = {}
+-- S2-1 : point posé par le SERVEUR pendant un délai (téléportation, apparition, descente d'une balade), mesuré à la fin
+-- du délai. peak : plus haute WalkSpeed depuis la pose.
+type GracePoint = { character: Model, position: Vector3, at: number, peak: number }
+local gracePoints: { [Player]: GracePoint } = {}
+local TRUST_POLL_SECONDS = 0.25
 local KICK_MESSAGE = "Déplacement anormal détecté plusieurs fois : tu as été déconnecté. Reviens quand tu veux !"
 -- SEC-E (QA 2026-12-11) : en Studio, une téléportation par la barre de commande ou par MCP (sans NoteTeleport) est
 -- ramenée ; l'expulsion y est coupée (retour forcé et avertissement seulement), pour ne pas déconnecter le créateur
@@ -312,18 +341,47 @@ function MovementService.GetSkiMode(player: Player): SkiMode
 	return skiModes[player] or "Foot"
 end
 
--- Un service vient de déplacer le personnage (téléportation du jeu) : la fenêtre de contrôle repart de là, sans
--- contrôle pendant TeleportGraceSeconds (positions du client encore en route).
+-- S2-1 : retient le point posé par le serveur (racine du personnage actuel), mesuré à la fin du délai. `age` : la pose
+-- date de `age` s (descente du télésiège). Sans racine : aucun point (la base repartira du client, comme avant).
+local function notePoint(player: Player, position: Vector3?, age: number?)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if character == nil or root == nil or not root:IsA("BasePart") then
+		gracePoints[player] = nil
+		return
+	end
+	local at = position or root.Position
+	if at.X ~= at.X or at.Y ~= at.Y or at.Z ~= at.Z then
+		gracePoints[player] = nil
+		return
+	end
+	local walk = if humanoid then humanoid.WalkSpeed else 0
+	gracePoints[player] = {
+		character = character,
+		position = at,
+		at = os.clock() - math.clamp(age or 0, 0, CHECK.KickWindowSeconds),
+		peak = math.max(peaks[player] or 0, walk),
+	}
+end
+
+-- Un service vient de déplacer le personnage (téléportation du jeu) : la fenêtre de contrôle repart de la position
+-- posée par le SERVEUR (S2-1), mesurée une fois à la fin de TeleportGraceSeconds (positions du client encore en route).
+-- À appeler juste APRÈS le PivotTo.
 function MovementService.NoteTeleport(player: Player)
 	tracks[player] = nil
 	graceUntil[player] = math.max(graceUntil[player] or -math.huge, os.clock() + CHECK.TeleportGraceSeconds)
+	notePoint(player, nil, nil)
 end
 
 -- SEC-01 : balade connue du SERVEUR (télésiège : ChairRideService ; dameuse : GroomerService ; motoneige :
 -- SnowmobileService). on = true : exemptée tant que la balade dure ; false : encore RideGraceSeconds (descente du
 -- siège, positions en route), puis contrôle repris depuis la position du moment. Motif "Groomer" : contexte de vitesse
 -- (course ignorée), vitesse recalculée à chaque changement (remplace l'écoute de GroomerService.DriveEnded).
-function MovementService.SetRideExempt(player: Player, reason: string, on: boolean)
+-- S2-1 : `landing` (off seulement) : point de descente posé par le serveur, mesuré à la fin du délai ; sans landing, le
+-- service qui repose le personnage appelle NoteTeleport (dameuse, motoneige, décrochage du télésiège), sinon la base
+-- repartira du client.
+function MovementService.SetRideExempt(player: Player, reason: string, on: boolean, landing: SpeedGuardRules.Landing?)
 	if not SpeedGuardRules.IsValidReason(reason) then
 		return
 	end
@@ -334,6 +392,11 @@ function MovementService.SetRideExempt(player: Player, reason: string, on: boole
 		list[reason] = math.huge
 	elseif list[reason] ~= nil then
 		list[reason] = SpeedGuardRules.RideReleasedUntil(now)
+		if landing ~= nil and typeof(landing.position) == "Vector3" and typeof(landing.age) == "number" then
+			notePoint(player, landing.position, landing.age)
+		else
+			gracePoints[player] = nil -- point d'avant la balade périmé
+		end
 	end
 	rides[player] = if next(list) ~= nil then list else nil
 	tracks[player] = nil
@@ -344,6 +407,48 @@ end
 
 function MovementService.IsRideExempt(player: Player): boolean
 	return SpeedGuardRules.IsExempt(rides[player], nil, os.clock())
+end
+
+-- S2-1 / S2-2 (QA du lot 8a37d72) : la position vue par le serveur est-elle fiable pour une action contrôlée par la
+-- distance ? Vrai si la racine est ancrée par le serveur (dameuse, motoneige : le serveur la déplace). Sinon faux pendant
+-- une balade (télésiège : le client peut quitter son siège ~20 % du temps), pendant un délai (téléportation,
+-- apparition, descente), tant que la mesure de fin de délai n'est pas faite, et pendant le recalage qui suit un retour
+-- forcé (le client n'a pas encore reçu sa position).
+function MovementService.IsPositionTrusted(player: Player): boolean
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root ~= nil and root:IsA("BasePart") and root.Anchored then
+		-- Racine ancrée par le SERVEUR (dameuse, motoneige, cinématique ; l'ancrage posé par un client ne se réplique
+		-- pas) : sa position est celle que le serveur a posée.
+		return true
+	end
+	local now = os.clock()
+	if SpeedGuardRules.IsExempt(rides[player], graceUntil[player], now) then
+		return false
+	end
+	if not CHECK.Enabled then
+		return true
+	end
+	local point = gracePoints[player]
+	if point ~= nil and point.character == player.Character then
+		return false
+	end
+	local track = tracks[player]
+	return track == nil or now >= track.guard.settleUntil
+end
+
+-- Attend (yield) une position fiable, au plus TrustWaitSeconds (Remotes contrôlées par la distance : un joueur honnête
+-- qui vient d'être déplacé ou de descendre du télésiège est servi un peu plus tard au lieu d'être refusé). Faux si le
+-- délai passe ou si le joueur part.
+function MovementService.WaitPositionTrusted(player: Player): boolean
+	local deadline = os.clock() + CHECK.TrustWaitSeconds
+	while not MovementService.IsPositionTrusted(player) do
+		if player.Parent ~= Players or os.clock() >= deadline then
+			return false
+		end
+		task.wait(TRUST_POLL_SECONDS)
+	end
+	return player.Parent == Players
 end
 
 -- Remplace GroomerService.IsDriving dans ce service (SEC-01 : sans require de GroomerService).
@@ -419,24 +524,36 @@ local function kickFor(player: Player, count: number)
 	player:Kick(KICK_MESSAGE)
 end
 
--- Retour forcé à la dernière position correcte. `counted` : vrai retour (compté pour l'expulsion), sinon recalage
--- pendant PullSettleSeconds après un retour (le client n'a pas encore reçu sa position).
-local function pullBack(player: Player, character: Model, root: BasePart, track: Track, now: number, counted: boolean)
+-- Retour forcé à la dernière position correcte. Verdict "Settle" : recalage pendant PullSettleSeconds après un retour
+-- (le client n'a pas encore reçu sa position), rien de compté ; sinon vrai retour (compté pour l'expulsion, sauf pardon).
+local function pullBack(
+	player: Player,
+	character: Model,
+	root: BasePart,
+	track: Track,
+	now: number,
+	verdict: SpeedGuardRules.Verdict
+)
 	local back = track.anchor
 	character:PivotTo(CFrame.new(back) * root.CFrame.Rotation)
 	root.AssemblyLinearVelocity = Vector3.zero
 	track.position = back
-	if not counted then
+	if verdict == "Settle" then
 		anomalies.speedSettle += 1
 		return
 	end
-	if SpeedGuardRules.IsPardoned(pardonUntil[player], now) then
-		-- SEC-A4 : 1er retour après un décrochage du télésiège (le saut d'un client qui reprend après un gel) : ramené et
-		-- recalé, pas compté une 2e fois.
+	-- SEC-A4 : 1er retour après un décrochage du télésiège (le saut d'un client qui reprend après un gel) : ramené et
+	-- recalé, pas compté une 2e fois. S3-2 : un "Jump" seulement, au plus ReturnPardonMax par KickWindowSeconds.
+	local open = SpeedGuardRules.IsPardoned(pardonUntil[player], now)
+	local pardoned, kept = SpeedGuardRules.TakePardon(verdict, pardonUntil[player], pardons[player], now)
+	pardons[player] = if #kept > 0 then kept else nil
+	if pardoned then
 		pardonUntil[player] = nil
 		anomalies.speedPardoned += 1
 		track.guard = SpeedGuardRules.Pardon(track.guard, now)
 		return
+	elseif open then
+		anomalies.speedPardonDenied += 1
 	end
 	local kick, guard = recordPull(player, track.guard, now)
 	track.guard = guard
@@ -475,6 +592,43 @@ function MovementService.NoteForcedReturn(player: Player, reason: string, counte
 	end
 end
 
+-- S2-1 : fin d'un délai. Une seule mesure depuis le point posé par le serveur ; au-delà de la marge, ramené à ce point
+-- SANS être compté, puis recalé PullSettleSeconds (un client honnête en retard reçoit sa position entre-temps).
+local function endGrace(
+	player: Player,
+	character: Model,
+	root: BasePart,
+	point: GracePoint,
+	position: Vector3,
+	now: number,
+	previous: Track?
+)
+	local delta = position - point.position
+	local within = SpeedGuardRules.WithinGrace({
+		horizontal = (delta * HORIZONTAL).Magnitude,
+		rise = delta.Y,
+		seconds = now - point.at,
+		allowedSpeed = point.peak,
+	})
+	if within then
+		tracks[player] = newTrack(character, position, now, previous)
+		return
+	end
+	character:PivotTo(CFrame.new(point.position) * root.CFrame.Rotation)
+	root.AssemblyLinearVelocity = Vector3.zero
+	local track = newTrack(character, point.position, now, previous)
+	track.guard = SpeedGuardRules.Pardon(track.guard, now) -- recalage seulement : aucun retour noté
+	tracks[player] = track
+	anomalies.speedGraceReturn += 1
+	if now - track.warnedAt >= WARN_INTERVAL then
+		track.warnedAt = now
+		warn(
+			`[Movement] {player.Name} ({player.UserId}) loin du point posé par le serveur à la fin d'un délai `
+				.. `({math.round(delta.Magnitude)} studs) : ramené, non compté`
+		)
+	end
+end
+
 local function checkPlayer(player: Player, now: number)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -488,7 +642,30 @@ local function checkPlayer(player: Player, now: number)
 	peaks[player] = walk -- la fenêtre suivante repart de la valeur actuelle
 	local track = tracks[player]
 	local position = root.Position
-	if track == nil or track.character ~= character or exempt(player, humanoid, root, now) then
+	local point = gracePoints[player]
+	if point ~= nil and point.character ~= character then
+		gracePoints[player] = nil
+		point = nil
+	end
+	if exempt(player, humanoid, root, now) then
+		-- S2-1 : pendant le délai, la base n'est PAS reprise du client ; le point posé par le serveur attend la fin du délai.
+		if point ~= nil then
+			point.peak = math.max(point.peak, peak)
+			if root.Anchored then
+				-- Racine ancrée par le serveur (cinématique) : sa position est celle du serveur.
+				point.position = position
+				point.at = now
+			end
+		end
+		tracks[player] = newTrack(character, position, now, track)
+		return
+	end
+	if point ~= nil then
+		gracePoints[player] = nil
+		endGrace(player, character, root, point, position, now, track)
+		return
+	end
+	if track == nil or track.character ~= character then
 		tracks[player] = newTrack(character, position, now, track)
 		return
 	end
@@ -527,7 +704,7 @@ local function checkPlayer(player: Player, now: number)
 		anomalies.speedOver += 1
 		anomalies.speedPulled += 1
 	end
-	pullBack(player, character, root, track, now, verdict ~= "Settle")
+	pullBack(player, character, root, track, now, verdict)
 end
 
 local function checkSpeeds()
@@ -555,10 +732,25 @@ local function onCharacterAdded(player: Player, character: Model)
 	tracks[player] = nil
 	-- SEC-01 : l'apparition puis la pose au point d'apparition (ValleyService) ne sont jamais une faute.
 	graceUntil[player] = os.clock() + CHECK.SpawnGraceSeconds
+	-- S2-1 : point d'apparition posé par le serveur (la réapparition par le bouton Réinitialiser ne garde plus une
+	-- téléportation faite pendant le délai). ValleyService le remplace par NoteTeleport après sa propre pose.
+	gracePoints[player] = nil
+	local function markSpawn()
+		local point = gracePoints[player]
+		if player.Character == character and (point == nil or point.character ~= character) then
+			notePoint(player, nil, nil)
+		end
+	end
+	if character:FindFirstChild("HumanoidRootPart") then
+		markSpawn()
+	end
 	task.spawn(function()
 		local humanoid = character:WaitForChild("Humanoid", HUMANOID_WAIT_SECONDS)
 		if humanoid and humanoid:IsA("Humanoid") and player.Character == character then
 			apply(player, true)
+		end
+		if player.Character == character and character:FindFirstChild("HumanoidRootPart") then
+			markSpawn()
 		end
 	end)
 end
@@ -600,6 +792,8 @@ function MovementService.Start()
 		graceUntil[player] = nil
 		pullHistory[player] = nil
 		pardonUntil[player] = nil
+		pardons[player] = nil
+		gracePoints[player] = nil
 	end)
 	-- Coffres v7 : thermos de vitesse (début, fin, course), un relevé par seconde.
 	task.spawn(function()

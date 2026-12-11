@@ -49,7 +49,8 @@ export type ChairLiftConfig = {
 	FollowReach: number, -- studs : écart toléré entre la racine et la cible assise
 	FollowLagSeconds: number, -- s de cibles passées acceptées (latence d'un client honnête)
 	FollowLagStep: number, -- s entre deux cibles passées examinées
-	FollowMisses: number, -- contrôles ratés DE SUITE avant de retirer l'attribution et de ramener le joueur
+	FollowMisses: number, -- contrôles ratés parmi les FollowWindow derniers avant de retirer l'attribution
+	FollowWindow: number, -- QA du lot 8a37d72 (S2-2) : fenêtre glissante des ratés (contrôles), au lieu de « de suite »
 	-- Après un décrochage (QA du 2026-12-11, SEC-A1 et SEC-A2).
 	OffSeatBoardCooldown: number, -- s : Board refusé ("Cooldown") après un décrochage (SEC-A2)
 	OffSeatRepivotDelay: number, -- s entre deux contrôles de la position après le retour à l'embarquement (SEC-A1)
@@ -119,6 +120,7 @@ local ChairLift: ChairLiftConfig = table.freeze({
 	FollowLagSeconds = 2,
 	FollowLagStep = 0.25,
 	FollowMisses = 2,
+	FollowWindow = 5,
 	OffSeatBoardCooldown = 10,
 	OffSeatRepivotDelay = 0.5,
 	OffSeatRepivotTries = 3,
@@ -137,8 +139,9 @@ assert(
 		and ChairLift.FollowReach > ChairLift.BoardRadius * 2
 		and ChairLift.FollowLagSeconds >= 0
 		and ChairLift.FollowLagStep > 0
-		and ChairLift.FollowMisses >= 2,
-	"[Config.ChairLift] suivi du siège : écart > zone d'attente du client, au moins 2 ratés de suite"
+		and ChairLift.FollowMisses >= 2
+		and ChairLift.FollowWindow >= ChairLift.FollowMisses,
+	"[Config.ChairLift] suivi du siège : écart > zone d'attente du client, au moins 2 ratés dans une fenêtre >= 2"
 )
 assert(
 	ChairLift.OffSeatBoardCooldown >= 0

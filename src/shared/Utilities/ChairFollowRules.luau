@@ -16,13 +16,18 @@
 --   (pas FollowLagStep) : la position d'un client honnête arrive en retard, l'écart ne grandit pas avec la latence.
 -- - Contrôle de FollowStartSeconds après l'attribution (positions en route, marche jusqu'à la place) jusqu'à l'arrivée
 --   (après : descente du siège, sortie de la gare ; l'attribution est retirée RideGrace s plus tard).
--- - Écart au-delà de FollowReach : un raté ; FollowMisses ratés DE SUITE -> "Off" (le service retire l'attribution et
---   l'exemption, et ramène le joueur). Un écart correct remet les ratés à zéro.
+-- - Écart au-delà de FollowReach : un raté ; FollowMisses ratés parmi les FollowWindow derniers contrôles -> "Off" (le
+--   service retire l'attribution et l'exemption, et ramène le joueur). QA du lot 8a37d72 (S2-2) : fenêtre glissante au
+--   lieu de « de suite » : un écart correct n'efface plus un raté récent, et des absences de moins d'une seconde
+--   espacées d'une seconde (aller-retour éclair) sont décrochées. Absence possible sans décrochage : 1 contrôle sur
+--   FollowWindow (~20 %) au lieu de ~50 %.
 --
 -- API :
 --   ChairFollowRules.RootTarget(loop, boardAt, place, t): CFrame
 --   ChairFollowRules.Gap(loop, ride, position, t, settings?): number         -- math.huge si la position n'est pas finie
---   ChairFollowRules.Step(misses, ride, gap, t, settings?): (Verdict, number) -- verdict, ratés de suite
+--   ChairFollowRules.Step(recent, ride, gap, t, settings?): (Verdict, { boolean }) -- verdict, derniers contrôles
+--                                                                            (true = raté, le plus récent en dernier)
+--   ChairFollowRules.MissCount(recent): number                               -- ratés dans la fenêtre (MET_Debug)
 --   ChairFollowRules.Settings(): Settings                                    -- réglages de Config/ChairLift
 --   ChairFollowRules.BoardWait(offAt?, now, cooldown?): number               -- SEC-A2 : attente après un décrochage
 --   ChairFollowRules.NeedsRepivot(position, standAt, tolerance?): boolean    -- SEC-A1 : pas au point d'embarquement
@@ -51,7 +56,8 @@ export type Settings = {
 	reach: number, -- studs
 	lag: number, -- s de cibles passées acceptées
 	step: number, -- s entre deux cibles passées
-	misses: number, -- ratés de suite avant "Off"
+	misses: number, -- ratés dans la fenêtre avant "Off"
+	window: number, -- contrôles de la fenêtre glissante
 	stationStuds: number, -- studs : racine encore près du point où il a demandé à monter -> "Station"
 	frozenStuds: number, -- studs : déplacement au plus entre les 2 derniers contrôles ratés -> immobile
 	frozenLookback: number, -- s de cibles passées où la racine immobile doit se trouver -> "Frozen"
@@ -79,6 +85,7 @@ function ChairFollowRules.Settings(): Settings
 		lag = ChairLift.FollowLagSeconds,
 		step = ChairLift.FollowLagStep,
 		misses = ChairLift.FollowMisses,
+		window = ChairLift.FollowWindow,
 		stationStuds = ChairLift.OffSeatStationStuds,
 		frozenStuds = ChairLift.OffSeatFrozenStuds,
 		frozenLookback = ChairLift.OffSeatFrozenLookback,
@@ -117,26 +124,44 @@ function ChairFollowRules.Gap(
 	return best
 end
 
--- Verdict d'un contrôle (une fois par seconde) et nouveau nombre de ratés de suite.
+-- Ratés (true) parmi les contrôles gardés.
+function ChairFollowRules.MissCount(recent: { boolean }): number
+	local count = 0
+	for _, missed in recent do
+		if missed == true then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Verdict d'un contrôle (une fois par seconde) et nouvelle fenêtre des derniers contrôles (true = raté, le plus récent
+-- en dernier, au plus `window` contrôles). Hors période : "Skip", fenêtre vidée. La table reçue n'est pas modifiée.
 function ChairFollowRules.Step(
-	misses: number,
+	recent: { boolean },
 	ride: Ride,
 	gap: number,
 	t: number,
 	settings: Settings?
-): (Verdict, number)
+): (Verdict, { boolean })
 	local c = settings or ChairFollowRules.Settings()
 	if not real(t) or t < ride.from + c.start or t > ride.arriveAt then
-		return "Skip", 0
+		return "Skip", {}
 	end
-	if gap == gap and gap <= c.reach then
-		return "Ok", 0
+	local missed = not (gap == gap and gap <= c.reach)
+	local window = math.max(1, math.floor(if real(c.window) then c.window else 1))
+	local nextRecent: { boolean } = {}
+	for index = math.max(1, #recent - window + 2), #recent do
+		table.insert(nextRecent, recent[index] == true)
 	end
-	local count = (if real(misses) then math.max(0, math.floor(misses)) else 0) + 1
-	if count >= c.misses then
-		return "Off", count
+	table.insert(nextRecent, missed)
+	if not missed then
+		return "Ok", nextRecent
 	end
-	return "Miss", count
+	if ChairFollowRules.MissCount(nextRecent) >= c.misses then
+		return "Off", nextRecent
+	end
+	return "Miss", nextRecent
 end
 
 -- SEC-A2 (QA du 2026-12-11) : secondes avant de pouvoir réembarquer après un décrochage à `offAt` (0 = permis).
@@ -166,7 +191,8 @@ end
 -- - "Station" : la racine est à moins de stationStuds de `standAt` (point vérifié par le serveur où il a demandé à
 --   monter) : client qui n'a pas trouvé sa ligne et reste debout (SEC-A5), gel avant le passage du siège. Il n'a rien
 --   gagné : il est déjà là où le retour le pose.
--- - "Frozen" : la racine n'a pas bougé de plus de frozenStuds depuis le contrôle raté précédent (`previous`) ET elle
+-- - "Frozen" : la racine n'a pas bougé de plus de frozenStuds depuis le contrôle précédent (`previous` ; QA du lot
+--   8a37d72 : avec la fenêtre glissante, le contrôle précédent peut être correct, gelé mais encore à portée) ET elle
 --   est sur une cible passée de son siège (écart <= reach sur les frozenLookback s précédentes). C'est la marque d'un
 --   gel du réseau : le serveur garde la dernière position reçue, prise sur le siège. Les 2 conditions sont nécessaires :
 --   un tricheur qui file puis s'arrête loin de la ligne avant le 2e contrôle reste compté ; un tricheur qui s'arrête

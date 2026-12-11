@@ -56,6 +56,7 @@ local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
 local ConstructionService = require(script.Parent.ConstructionService)
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -406,6 +407,16 @@ local function onRepair(player: Player, id: unknown)
 		sendResult(player, { action = "HeritageRepair", ok = false, error = "Phase" })
 		return
 	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : portée de la pose mesurée sur une position fiable (attente courte).
+	if not MovementService.WaitPositionTrusted(player) then
+		sendResult(player, {
+			action = "HeritageRepair",
+			ok = false,
+			error = "TooFar",
+			kind = if typeof(id) == "string" then id else nil,
+		})
+		return
+	end
 	local ok, refusal, cost, objectId = HeritageService.Repair(player, id)
 	sendResult(player, {
 		action = "HeritageRepair",
@@ -421,6 +432,16 @@ end
 local function onClear(player: Player, id: unknown)
 	if inAwakening(player) then
 		sendResult(player, { action = "HeritageClear", ok = false, error = "Phase" })
+		return
+	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : distance mesurée sur une position fiable (attente courte après un déplacement).
+	if not MovementService.WaitPositionTrusted(player) then
+		sendResult(player, {
+			action = "HeritageClear",
+			ok = false,
+			error = "TooFar",
+			kind = if typeof(id) == "string" then id else nil,
+		})
 		return
 	end
 	local ok, refusal = HeritageService.Clear(player, id)

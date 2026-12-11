@@ -704,6 +704,16 @@ end
 
 local function onPadBuy(player: Player, padIdArg: unknown)
 	local padId = padIdArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : toutes les plaques (Réveil, apparence, grand chalet, village, chalets 2 et 3, V1)
+	-- mesurent la distance sur une position fiable ; attente courte après un déplacement, AVANT la cadence.
+	if not MovementService.WaitPositionTrusted(player) then
+		Net.FireClient(
+			Network.Names.ActionResult,
+			player,
+			{ action = "PadBuy", ok = false, error = "TooFar", padId = padId } :: ClientContract.ActionResult
+		)
+		return
+	end
 	local now = os.clock()
 	local last = lastBuyAt[player]
 	if last ~= nil and now - last < MIN_BUY_INTERVAL then

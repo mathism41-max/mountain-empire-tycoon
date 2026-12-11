@@ -77,6 +77,7 @@ local World = require(Shared.Config.World)
 local CharacterRigService = require(script.Parent.CharacterRigService)
 local CrewService = require(script.Parent.CrewService)
 local HeritageService = require(script.Parent.HeritageService)
+local MovementService = require(script.Parent.MovementService)
 local PadService = require(script.Parent.PadService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local ProgressService = require(script.Parent.ProgressService)
@@ -746,8 +747,14 @@ local function serveByHand(player: Player)
 	if state == nil or not ValleyService.IsOccupiedBy(player) then
 		return
 	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : position fiable exigée (pas d'attente : les appuis se répètent, la cadence
+	-- n'est vérifiée qu'ici).
 	local here = ValleyService.GetCharacterLocal(player)
-	if here == nil or (here - studs(ValleyTemplate.Spots.CounterMat)).Magnitude > MAT_REACH then
+	if
+		here == nil
+		or not MovementService.IsPositionTrusted(player)
+		or (here - studs(ValleyTemplate.Spots.CounterMat)).Magnitude > MAT_REACH
+	then
 		return
 	end
 	local paid = VisitorService.ServeTicket(player)

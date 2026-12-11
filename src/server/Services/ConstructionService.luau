@@ -1578,6 +1578,11 @@ local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknow
 		sendResult(player, { action = "BuildPlace", ok = false, error = "Phase" })
 		return
 	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : portée mesurée sur une position fiable (attente courte après un déplacement).
+	if not MovementService.WaitPositionTrusted(player) then
+		sendResult(player, { action = "BuildPlace", ok = false, error = "TooFar" })
+		return
+	end
 	local ok, refusal, record, cost, cleared = ConstructionService.Place(player, kind, x, z, rot, fineRot)
 	sendResult(player, {
 		action = "BuildPlace",

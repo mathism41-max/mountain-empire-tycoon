@@ -867,7 +867,8 @@ local function trailTick(player: Player, session: Session)
 	local data = profileData(player)
 	local character = player.Character
 	local root = rootOf(player)
-	if data == nil or character == nil or root == nil then
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : anneaux du sentier seulement sur une position fiable (relevé suivant sinon).
+	if data == nil or character == nil or root == nil or not MovementService.IsPositionTrusted(player) then
 		return
 	end
 	local posts = postsOf(session)
