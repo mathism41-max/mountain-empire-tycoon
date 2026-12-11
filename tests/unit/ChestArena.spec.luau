@@ -805,4 +805,106 @@ return function(test: TestKit.TestFn)
 			Equal(gate:Count(), 0)
 		end
 	)
+
+	test("Planche du 2026-12-11 : éclairage retenu (pas d'image blanche), blanc seulement au flash", function()
+		local light = ChestArena.Lighting
+		True(light.ExposureCompensation <= 0, "exposition baissée")
+		True(
+			light.BloomThreshold >= 1.5 and light.BloomIntensity <= 0.35,
+			"Bloom retenu (seuil haut, intensité basse)"
+		)
+		True(
+			light.Ambient.R + light.Ambient.G + light.Ambient.B < 0.6,
+			"ambiance sombre (la grotte garde son contraste)"
+		)
+		True(light.GradeContrast > 0.08 and light.GradeSaturation > 0.1, "contraste et saturation remontés")
+		True(light.RarityLightScale > 0 and light.RarityLightScale < 1, "lumières de rareté retenues")
+		True(light.ColumnOpacity <= 0.4, "colonne moins opaque")
+		-- Neon : même teinte, luminance retenue.
+		local neon = R.NeonColor(ChestArena.RarityGlow.Mythic)
+		local base = ChestArena.RarityGlow.Mythic
+		Near(neon.R / base.R, light.RarityNeonScale, 1e-6)
+		Near(neon.G / base.G, light.RarityNeonScale, 1e-6)
+		True(neon.R < base.R, "plus sombre")
+		-- Lumière de rareté : part de Config, puis souffle retenu.
+		Near(R.RarityLightLevel(3, 0), 3 * light.RarityLightScale, 1e-9)
+		Near(R.RarityLightLevel(3, 0.4), 3 * light.RarityLightScale * 0.6, 1e-9)
+		Equal(R.RarityLightLevel(3, 1), 0)
+		Equal(R.RarityLightLevel(-1, 0), 0, "valeur négative : éteinte")
+		-- Éclair : blanc seulement pendant whiteSeconds (quelques images), jamais avant l'explosion ni en Rare.
+		local f = ChestArena.Flash
+		True(f.whiteSeconds > 0 and f.whiteSeconds <= 0.15, "≤ 9 images à 60 i/s")
+		local mythic = R.FlashProfile("Mythic", false)
+		True(R.FlashWhite(mythic, 0), "blanc à l'impact")
+		True(R.FlashWhite(mythic, f.whiteSeconds / 2))
+		True(not R.FlashWhite(mythic, f.whiteSeconds + FRAME), "puis couleur de la rareté")
+		True(not R.FlashWhite(mythic, -FRAME), "rien avant l'explosion")
+		True(not R.FlashWhite(R.FlashProfile("Rare", false), 0), "Rare : jamais blanc")
+		True(not R.FlashWhite(R.FlashProfile("Divine", true), 0), "Réduire les flashs : jamais blanc")
+		for _, rarity in ALL do
+			True(f.peak[rarity] <= 3.5, `{rarity} : pic de l'éclair retenu`)
+		end
+		True(f.specialHit <= 2, "coup final de la séquence spéciale retenu")
+	end)
+
+	test("Planche du 2026-12-11 : gros plan final (plongée visible, objet grand dans l'image)", function()
+		local c = ChestArena.Camera
+		local item = Vector3.new(0, 4.85, -10)
+		local zoom = ChestArena.Markers.CameraZoom.Position
+		local eye = R.HeroEye(item, zoom, c.heroDistance, c.heroBelow)
+		True((eye - item).Magnitude < (zoom - item).Magnitude * 0.7, "œil bien plus près que le repère de zoom")
+		True(c.diveFov < ChestArena.Fov.Start - 10, "le champ se resserre nettement pendant la plongée")
+		local size = R.RevealItemSize((eye - item).Magnitude, c.diveFov)
+		local visible = 2 * (eye - item).Magnitude * math.tan(math.rad(c.diveFov) / 2)
+		True(size / visible >= 0.3, `objet ≥ 30 % de la hauteur de l'image ({size / visible})`)
+		-- Repère CameraHero de l'Art trop loin : ramené au gros plan, même direction.
+		local far = item + Vector3.new(0, -1, -12)
+		local clamped = R.ClampEye(item, far, 3.35)
+		Near((clamped - item).Magnitude, 3.35, 1e-4, "ramené à la distance du gros plan")
+		Near((clamped - item).Unit:Dot((far - item).Unit), 1, 1e-6, "même direction")
+		local near = item + Vector3.new(0, 0, -2)
+		Equal(R.ClampEye(item, near, 3.35), near, "déjà assez près : inchangé")
+		Equal(R.ClampEye(item, item, 3.35), item, "œil sur l'objet : aucune erreur")
+		local nan = Vector3.new(0 / 0, 0, 0)
+		local out = R.ClampEye(item, nan, 3.35)
+		True(out.X ~= out.X, "NaN : œil inchangé (pas d'erreur)")
+	end)
+
+	test("Planche du 2026-12-11 : médaillon de glace de repli, jamais le paquet cadeau générique", function()
+		local known = { Sled = true, Bench = true, Gift = true }
+		local function has(key: string?): boolean
+			return key ~= nil and known[key] == true
+		end
+		local content, value = R.MedallionFace({ rarity = "Epic", image = "rbxassetid://1", icon = "Sled" }, has)
+		Equal(content, "Image")
+		Equal(value, "rbxassetid://1")
+		content, value = R.MedallionFace({ rarity = "Epic", icon = "Sled" }, has)
+		Equal(content, "Icon")
+		Equal(value, "Sled")
+		content, value = R.MedallionFace({ rarity = "Epic", icon = "Unknown", category = "Bench" }, has)
+		Equal(content, "Icon", "catégorie connue")
+		Equal(value, "Bench")
+		content, value = R.MedallionFace({ rarity = "Epic", category = "Decor" }, has)
+		Equal(content, "Core", "ni image ni icône connue : cœur de la rareté")
+		Nil(value)
+		content = R.MedallionFace({ rarity = "Epic", icon = "Gift" }, has)
+		Equal(content, "Core", "jamais le paquet cadeau générique")
+		content = R.MedallionFace({ rarity = "Epic", image = "" }, has)
+		Equal(content, "Core", "image vide")
+		Equal((R.MedallionFace(nil, has)), "Core", "objet absent")
+		local m = ChestArena.Medallion
+		True(m.diameter > 0 and m.diameter <= ChestArena.ItemSize, "médaillon plus petit que l'ancienne carte")
+		True(m.tint > 0 and m.tint < 0.5, "glace teintée de la rareté, encore glace")
+		True(m.core > 0 and m.core < m.diameter, "cœur dans le médaillon")
+	end)
+
+	test("Planche du 2026-12-11 : écrans gardés quand l'arène cache le HUD", function()
+		for _, name in { "MET_ChestArenaOverlay", "MET_ChestArenaSkip", "MET_RarityReveal", "MET_RarityRevealVeil" } do
+			True(table.find(ChestArena.HudKeep, name) ~= nil, `{name} gardé`)
+		end
+		for _, name in ChestArena.HudKeep do
+			True(string.sub(name, 1, 4) == "MET_", `{name} : écran du jeu`)
+			True(name ~= "MET_Hud", "le HUD n'est jamais gardé")
+		end
+	end)
 end

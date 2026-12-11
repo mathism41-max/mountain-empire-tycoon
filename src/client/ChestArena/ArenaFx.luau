@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
+local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
 
 local ArenaScene = require(script.Parent:WaitForChild("ArenaScene"))
 
@@ -213,8 +214,9 @@ function ArenaFx.Column(fx: Fx, base: Vector3, color: Color3, alpha: number, pul
 	local width = 1.2 * (0.85 + 0.15 * pulse)
 	fx.column.Size = Vector3.new(height, width, width)
 	fx.column.CFrame = CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-	fx.column.Color = color
-	fx.column.Transparency = 1 - a * 0.55
+	-- Planche du 2026-12-11 : colonne moins opaque et Neon retenu (elle blanchissait le centre de l'image).
+	fx.column.Color = ChestArenaRules.NeonColor(color)
+	fx.column.Transparency = 1 - a * ChestArena.Lighting.ColumnOpacity
 end
 
 -- ===== Anneau de couleur au sol (plan 7, chaque marche ; onde de choc du Mythique) =====

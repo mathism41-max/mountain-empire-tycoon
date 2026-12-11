@@ -762,6 +762,17 @@ function ChestArenaRules.HeroEye(item: Vector3, zoomEye: Vector3, distance: numb
 	return item + dir * distance - Vector3.new(0, below, 0)
 end
 
+-- Repère CameraHero de l'Art trop loin de l'objet (gros plan demandé, planche du 2026-12-11) : on garde sa direction
+-- et on le ramène à `maxDistance` studs au plus. Œil sur l'objet ou valeur invalide : œil inchangé.
+function ChestArenaRules.ClampEye(item: Vector3, eye: Vector3, maxDistance: number): Vector3
+	local offset = eye - item
+	local distance = offset.Magnitude
+	if distance ~= distance or distance <= maxDistance or distance < 1e-3 or not (maxDistance > 0) then
+		return eye
+	end
+	return item + offset.Unit * maxDistance
+end
+
 -- Plongée en arc (pas en ligne droite) : de `from` à l'œil `toEye`, sommet `arc` studs au-dessus du milieu ; le
 -- regard glisse du point visé au départ vers `aim` ; inclinaison `rollDeg` qui se redresse à l'arrivée.
 function ChestArenaRules.DiveFrame(
@@ -1123,6 +1134,48 @@ function ChestArenaRules.FlashAt(profile: FlashProfile, t: number): number
 		return profile.peak * (1 - smooth(down / profile.fall))
 	end
 	return 0
+end
+
+-- Planche du 2026-12-11 : le blanc ne domine qu'au flash de l'explosion, quelques images au plus (`since` = secondes
+-- depuis l'explosion) ; ensuite l'éclair prend la couleur de la rareté.
+function ChestArenaRules.FlashWhite(profile: FlashProfile, since: number): boolean
+	return profile.white and since >= 0 and since < ChestArena.Flash.whiteSeconds
+end
+
+-- Lumière de rareté retenue (planche du 2026-12-11) : intensité d'origine × part de Config × (1 - souffle retenu).
+function ChestArenaRules.RarityLightLevel(base: number, dim: number): number
+	return math.max(0, base) * ChestArena.Lighting.RarityLightScale * (1 - math.clamp(dim, 0, 1))
+end
+
+-- Couleur posée sur les pièces Neon de rareté : même teinte, luminance retenue (le Bloom ne la brûle pas en blanc).
+function ChestArenaRules.NeonColor(color: Color3): Color3
+	local k = math.clamp(ChestArena.Lighting.RarityNeonScale, 0, 1)
+	return Color3.new(color.R * k, color.G * k, color.B * k)
+end
+
+-- Contenu d'une face de médaillon : image de l'objet, sinon son icône CONNUE (clé `icon`, puis catégorie), sinon rien
+-- (le cœur lumineux teinté de la rareté se voit à travers la glace ; jamais le paquet cadeau générique).
+function ChestArenaRules.MedallionFace(
+	item: unknown,
+	hasIcon: (string?) -> boolean
+): ("Image" | "Icon" | "Core", string?)
+	if typeof(item) ~= "table" then
+		return "Core", nil
+	end
+	local image = (item :: any).image
+	if typeof(image) == "string" and image ~= "" then
+		return "Image", image
+	end
+	local function usable(key: unknown): boolean
+		return typeof(key) == "string" and key ~= "" and key ~= "Gift" and hasIcon(key)
+	end
+	local icon, category = (item :: any).icon, (item :: any).category
+	if usable(icon) then
+		return "Icon", icon
+	elseif usable(category) then
+		return "Icon", category
+	end
+	return "Core", nil
 end
 
 function ChestArenaRules.ParticleCount(rarity: string?, visualEffects: number?, low: boolean?): number
