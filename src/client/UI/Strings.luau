@@ -6252,6 +6252,40 @@ Strings.Potions = deepFreeze({
 	},
 })
 
+-- Objectifs du nouveau début (DEC-143, drapeau NewStart) : texte affiché de l'objectif (clé = identifiant de
+-- Types/Economy.ObjectiveId ; repli serveur : Utilities/NewStartEconomy). Ton de Marcel (NOUVEAU_DEBUT_TEXTES §2) :
+-- une phrase courte, la raison avant l'ordre, Steve en souvenir. 45 caractères au plus (ligne d'objectif du HUD).
+-- `Marcel` : sa réplique quand l'objectif apparaît (4 s, passable, aucune touche nommée).
+Strings.Objectives = deepFreeze({
+	HireFirst = "Prends du renfort : embauche ta 1re employée",
+	Marcel = {
+		HireFirst = "Même Steve ne tenait pas la station tout seul !",
+	},
+	English = { -- traduction future (non affichée)
+		HireFirst = "Get some help: hire your first employee",
+		Marcel = {
+			HireFirst = "Even Steve didn't run the station all alone!",
+		},
+	},
+})
+
+-- Nouveau début, lot 3 (ui-ux, 2026-12-11, docs/ui/NOUVEAU_DEBUT_FLECHE.md) : flèche verte au-dessus des objets
+-- (UI/UpgradeArrows). `Open` : nom lu par le lecteur d'écran sur la flèche (jamais la couleur seule).
+Strings.NewStartUi = deepFreeze({
+	Arrow = {
+		Open = "Améliorer",
+		Advised = "Amélioration conseillée",
+		TooExpensive = "Pas encore assez d'argent",
+	},
+	English = {
+		Arrow = {
+			Open = "Upgrade",
+			Advised = "Suggested upgrade",
+			TooExpensive = "Not enough money yet",
+		},
+	},
+})
+
 -- Texte d'un refus des objets à lancer (code de Types/Consumables, normalisé par UI/PotionsRules.RefusalKey ; temps
 -- d'attente déjà écrit, ou nil). Code inconnu : « Action impossible. »
 function Strings.PotionRefusal(code: string, waitText: string?, english: boolean?): string

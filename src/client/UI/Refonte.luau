@@ -77,6 +77,10 @@
 --   (UI/PotionsWindow, ouvreurs des onglets enregistrés dans UI/ShopTabs), proposition « Utiliser maintenant / Garder »
 --   après un coffre (appelée par ChestController), minuteurs, aurore du serveur et carte de la radio (UI/ConsumablesHud,
 --   sous les plaques de droite et le bandeau des soirs). Refonte.OpenPotions : toucher un minuteur.
+-- - Nouveau début, lot 3 (ui-ux, 2026-12-11, drapeau Features.NewStart ; éteint : rien ne change ;
+--   docs/ui/NOUVEAU_DEBUT_FLECHE.md) : invite « Améliorer · prix » pendant le Réveil sur l'objet suggéré par le serveur
+--   (attribut HintPad : l'arche, Welcome2 à Welcome10) ; flèche verte et pastille (UI/UpgradeArrows) ; « Y aller » et
+--   empreintes vers l'arche (UI/PadGuide) ; étincelles d'une plaque achetée (UI/PadBurst).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -89,6 +93,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
+local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
@@ -115,7 +120,6 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GadgetBag = require(script.Parent:WaitForChild("GadgetBag"))
 local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
-local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
 local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
@@ -133,6 +137,8 @@ local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
+local UpgradeArrows = require(script.Parent:WaitForChild("UpgradeArrows"))
+local UpgradeHintRules = require(script.Parent:WaitForChild("UpgradeHintRules"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
@@ -305,9 +311,16 @@ local function chooseKind(): string?
 		return "Summit"
 	end
 	-- 3e essai du créateur (2026-12-10) : pas d'invite « Améliorer » pendant l'accueil (le Réveil) : la consigne y est
-	-- toujours une plaque au sol (UI/OneCueRules.UpgradePrompt). Le panneau reste ouvrable après le Réveil.
-	if UpgradePanel.GetOffer() and OneCueRules.UpgradePrompt(RefonteView.Phase()) then
-		return "Upgrade"
+	-- toujours une plaque au sol (UI/UpgradeHintRules.PromptAllowed, ex-OneCueRules.UpgradePrompt). Le panneau reste
+	-- ouvrable après le Réveil.
+	-- Nouveau début, lot 3 (drapeau NewStart) : l'objet suggéré par le serveur (attribut HintPad, l'arche de Welcome2 à
+	-- Welcome10) garde son invite pendant le Réveil : la consigne n'y est plus une plaque au sol.
+	local building = UpgradePanel.GetOffer()
+	if building then
+		local hinted = NewStartLayout.IsOn() and building.model:GetAttribute("HintPad") ~= nil
+		if UpgradeHintRules.PromptAllowed(RefonteView.Phase(), hinted) then
+			return "Upgrade"
+		end
 	end
 	return nil
 end
@@ -388,9 +401,20 @@ local function refreshPrompt()
 			})
 		elseif kind == "Upgrade" then
 			local building = UpgradePanel.GetOffer()
+			-- Nouveau début, lot 3 : objet suggéré par le serveur (l'arche) -> prix de la pastille conseillée et
+			-- « Il te manque … » si le solde ne suffit pas (même invite que les plaques au sol). Carré ouvre la fiche
+			-- dans les deux cas.
+			local hint = if building and NewStartLayout.IsOn()
+				then UpgradeHintRules.Read(function(name: string): any
+					return building.model:GetAttribute(name)
+				end)
+				else nil
+			local affordable = hint == nil or RefonteView.Number(ATTR.Cents) >= hint.cents
 			RefonteHud.SetPrompt({
 				verb = S.Prompt.Upgrade,
-				ready = true,
+				price = if hint then hint.cents else nil,
+				note = if hint and not affordable then missingNote(hint.cents) else nil,
+				ready = affordable,
 				onPress = Refonte.Interact,
 				id = if building then `Upgrade:{building.id}` else "Upgrade",
 				anchor = if building then WorldPrompt.AnchorAbove(building.model, building.position) else nil,
@@ -1052,6 +1076,8 @@ function Refonte.Init(dependencies: Deps)
 		uiScaleChanged = deps.uiScaleChanged,
 	})
 	UpgradePanel.Init(common :: any)
+	-- Nouveau début, lot 3 (drapeau NewStart ; éteint : rien n'est créé) : flèche verte au-dessus des objets.
+	UpgradeArrows.Init({ isBlocked = isBlocked, getUiScalePreference = deps.getUiScalePreference })
 	SpotPads.Init(common :: any)
 	-- Arbre v2, lot 1 : moments forts de l'arbre (bannière, vue sur l'endroit) et gestes des signatures B.
 	TreeMoments.Init({

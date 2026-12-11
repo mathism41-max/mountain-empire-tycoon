@@ -27,6 +27,9 @@
 -- (identiques au carrousel de prise en main), textes à l'encre, boutons CarnetKit.ButtonColors : Go = achat possible
 -- (vert clair), Off = pas assez d'argent / verrouillé / complet (papier ombré), Primary = niveau suivant prêt (laiton) ;
 -- le texte dit toujours le prix, « ✔ » ou « 🔒 » et la raison (jamais la couleur seule).
+-- Nouveau début, lot 3 (ui-ux, 2026-12-11, drapeau NewStart, docs/ui/NOUVEAU_DEBUT_FLECHE.md) : la fiche s'ouvre sur la
+-- ligne conseillée (attribut HintLine de l'objet) ; Targets / AffordableCount / OpenModel servent UI/UpgradeArrows
+-- (flèche verte, pastille « 9+ », toucher la flèche). Drapeau éteint : rien ne change.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -35,6 +38,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
@@ -834,9 +838,15 @@ local function step()
 	-- la nuit aussi (la dameuse part de Ma station > Tableau). Clavier (E), souris et tactile : inchangé.
 	local night = not GroomerSheetRules.GarageOffered(RefonteView.DayIn())
 		and RefonteKit.Device(deps.input) ~= "Gamepad"
+	-- Nouveau début, lot 3 : pendant le Réveil, seul l'objet suggéré par le serveur (attribut HintPad : l'arche) est
+	-- proposé, même si un autre bâtiment est plus près (une seule consigne à la fois, UI/UpgradeHintRules).
+	local hintedOnly = RefonteView.Phase() == "Awakening" and NewStartLayout.IsOn()
 	for _, target in targets() do
 		local distance = RefonteView.Flat(feet, target.position)
 		if night and target.kind == GroomerSheetRules.Kind then
+			distance = math.huge
+		end
+		if hintedOnly and target.model:GetAttribute("HintPad") == nil then
 			distance = math.huge
 		end
 		if distance < bestDistance then
@@ -948,20 +958,92 @@ function UpgradePanel.GetOffer(): Target?
 	return offer
 end
 
-function UpgradePanel.OpenOffer()
-	local target = offer
+-- Bouton choisi à l'ouverture : la ligne CONSEILLÉE par le serveur (attribut HintLine de l'objet, nouveau début, lot 3 :
+-- l'arche de Welcome2 à Welcome10), sinon la 1re ligne, sinon « Couleurs » / « Déplacer ».
+local function entryButton(target: Target): GuiObject
+	local hintLine = target.model:GetAttribute("HintLine")
+	if NewStartLayout.IsOn() and typeof(hintLine) == "string" then
+		for _, row in rows do
+			if row.frame.Visible and row.line == hintLine then
+				return row.buy
+			end
+		end
+	end
+	return if rows[1] and rows[1].frame.Visible
+		then rows[1].buy
+		elseif colorsButton.Visible then colorsButton
+		else moveButton
+end
+
+local function openOn(target: Target)
 	local win = window
-	if target == nil or win == nil then
+	if win == nil then
 		return
 	end
 	current = target
 	render()
-	win.open(
-		if rows[1] and rows[1].frame.Visible
-			then rows[1].buy
-			elseif colorsButton.Visible then colorsButton
-			else moveButton
-	)
+	win.open(entryButton(target))
+end
+
+function UpgradePanel.OpenOffer()
+	local target = offer
+	if target == nil then
+		return
+	end
+	openOn(target)
+end
+
+-- ===== Nouveau début, lot 3 (UI/UpgradeArrows : flèche verte au-dessus des objets) =====
+
+-- Objets améliorables de la station du joueur (même liste que L1 / R1 dans la fiche).
+function UpgradePanel.Targets(): { Target }
+	return targets()
+end
+
+-- Pastilles payables MAINTENANT sur l'objet (une par ligne au plus : la suivante de chaque ligne), pour la pastille de
+-- notification de la flèche. Affichage seulement : même calcul que les boutons de la fiche (UpgradeRules.CheckStep).
+function UpgradePanel.AffordableCount(target: Target): number
+	local spec = UpgradeRules.Target(target.stepKind)
+	if spec == nil then
+		return 0
+	end
+	local levelValue = target.model:GetAttribute(BATTR.Level)
+	local level = if typeof(levelValue) == "number" then levelValue else 1
+	local lines = RefonteView.ParseCounts(target.model:GetAttribute(BATTR.Steps))
+	local cents = RefonteView.Number(ATTR.Cents)
+	local stars = RefonteView.Number(ATTR.Stars)
+	local playerLevel = RefonteView.Number(ATTR.Level)
+	local discount = UpgradeRules.Discount(spec.family, treeTotals())
+	local count = 0
+	for _, line in spec.lines do
+		local ok, _, price = UpgradeRules.CheckStep({
+			kind = target.stepKind,
+			line = line.id,
+			current = math.clamp(lines[line.id] or 0, 0, #line.steps),
+			level = level,
+			stars = stars,
+			discount = discount,
+			playerLevel = playerLevel,
+		})
+		if ok and price and cents >= price then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Ouvre la fiche sur l'objet `model` (toucher ou clic sur sa flèche), sur la ligne conseillée s'il y en a une. Faux si
+-- le modèle n'est pas un objet améliorable du joueur, ou si l'interface est bloquée (fenêtre, cinématique…).
+function UpgradePanel.OpenModel(model: Instance): boolean
+	if not started or deps.isBlocked() then
+		return false
+	end
+	local target = describe(model)
+	if target == nil then
+		return false
+	end
+	openOn(target)
+	return true
 end
 
 function UpgradePanel.Close()
