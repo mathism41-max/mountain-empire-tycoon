@@ -1396,3 +1396,6 @@ Sur `docs/design/COLLECTION_V8_PROPOSITION.md` :
 6. **Boule de neige géante** : ce n'est plus un objet de coffre, mais un **easter egg d'une mise à jour** (une boule posée sur la carte qu'on fait rouler pour la faire grossir).
 7. **Oui** : ange de neige, glissade à plat ventre, fort de neige.
 8. **Thèmes des 8 Divins validés** (09:45 UTC) : loup de glace, motoneige Feu bleu, Aiguille de cristal (monument, renommée le 2026-12-11 à la demande du créateur, id `AuroraSpire` inchangé), baguette des constellations, lance-comètes, aurore boréale, cadre Soleil de minuit, planche Orage de neige ; signature commune : la couleur qui bouge. Snowkite : en attente.
+
+## DEC-152 — Rien d'incomplet dans les coffres à la sortie (2026-12-11, créateur)
+« Imaginons un joueur débloque un divin le premier jour et cet objet n'a pas d'animation d'effet voulu. Ça serait ridicule. » Règle : **tout objet qu'on peut obtenir à la sortie est complet** (modèle 3D visible en jeu, effets de sa rareté DEC-149, son propre, animation, capacité spéciale qui fonctionne). Un objet incomplet n'est pas dans les tirages ; il arrive à une mise à jour. Choix entre « tout finir avec un décalage de la sortie » et « collection plus petite mais 100 % complète dans chaque rareté » : proposé au créateur, en attente.
