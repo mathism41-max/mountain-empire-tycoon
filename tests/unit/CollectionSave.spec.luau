@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
 local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
+local Chest = require(ReplicatedStorage.Shared.Types.Chest)
 local CollectionSave = require(ReplicatedStorage.Shared.Utilities.CollectionSave)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
@@ -34,6 +35,86 @@ local function count(set: { [string]: any }): number
 		n += 1
 	end
 	return n
+end
+
+-- Égalité profonde (formes disque : chaînes, nombres, listes).
+local function same(a: unknown, b: unknown): boolean
+	if typeof(a) ~= "table" or typeof(b) ~= "table" then
+		return a == b
+	end
+	local ta, tb = a :: { [any]: any }, b :: { [any]: any }
+	for key, value in ta do
+		if not same(value, tb[key]) then
+			return false
+		end
+	end
+	for key in tb do
+		if ta[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Relecture QA bonus des coffres (2026-12-11) : collection où CHAQUE champ v6 (CollectionSave.Defaults) a une valeur
+-- valide DIFFÉRENTE de son défaut. Un nouveau champ v6 doit être ajouté ici (le test « règle de relecture » le réclame).
+local function fullCollection(): any
+	local c = AlphaSave.DefaultCollection() :: any
+	for _, id in Catalog.Order do
+		c.owned[id] = true
+	end
+	local first = Catalog.Order[1]
+	c.stars = { [first] = 2 }
+	c.frost = { [first] = true }
+	c.diamonds = { [first] = 7 }
+	local bag = table.create(CollectionSave.BagSlotsMax, "")
+	for _, id in Catalog.Order do
+		local entry = Catalog.ById[id]
+		if entry and Chest.BagCategories[entry.category] == true then
+			bag[1] = id
+			break
+		end
+	end
+	c.bag = bag
+	local equip: { [string]: string } = {}
+	for _, slot in Chest.EquipSlotList do
+		for _, id in Catalog.Order do
+			local entry = Catalog.ById[id]
+			if entry and CollectionSave.Fits(entry, slot) then
+				equip[slot] = id
+				break
+			end
+		end
+		if next(equip) ~= nil then
+			break
+		end
+	end
+	c.equip = equip
+	c.lantern = 5
+	c.key = { week = 100, summit = 2, ice = 1 }
+	c.friendWeek = 100
+	c.globeNext = NOW
+	c.compass = { week = 100, bits = 3 }
+	c.eggs = 3
+	c.notebook = 5
+	c.history = {
+		{
+			at = NOW,
+			kind = Chest.ChestKindList[1],
+			item = first,
+			variant = "Frost",
+			serial = 0,
+			duplicate = false,
+			secret = false,
+		},
+	}
+	c.auroraNext = NOW
+	c.potions = { [CollectionSave.PotionIds[1]] = 3 }
+	c.potionEnds = { cocoa1 = NOW, cocoa2 = NOW + 1, speed = NOW + 2, poster = NOW + 3 }
+	c.tip = { start = NOW, count = 2 }
+	c.purpleSeen = 4
+	c.chestBonus = { day = 20_833, moneyTenths = 30, couponLeft = 600, aurora = 1 }
+	return c
 end
 
 return function(test: TestKit.TestFn)
@@ -235,4 +316,53 @@ return function(test: TestKit.TestFn)
 		Equal(Limits.SchemaMaxCosmetics, 256)
 		True(#Catalog.Order + Limits.SchemaMaxCollectionOverflow <= Limits.SchemaMaxCosmetics)
 	end)
+
+	-- Relecture QA bonus des coffres (2026-12-11, défaut corrigé par 90fb503) : AlphaSave recopie À LA MAIN les sous-clés
+	-- de CollectionSave.Encode (AlphaSave.Encode) et les champs de CollectionSave.DecodeExtras (decodeCollection,
+	-- DefaultCollection). Une clé oubliée d'un côté n'arrive jamais sur le disque ou n'en revient jamais (cas réel : `cb`).
+	test(
+		"règle de relecture : chaque sous-clé de CollectionSave.Encode va sur le disque et en revient (AlphaSave)",
+		function()
+			local defaults = CollectionSave.Defaults() :: any
+			local sample = fullCollection()
+			local alphaDefaults = AlphaSave.DefaultCollection() :: any
+			-- Garde : l'échantillon couvre CHAQUE champ v6 avec une valeur différente du défaut (sinon une sous-clé facultative,
+			-- comme `cb`, ne serait pas écrite et échapperait au test).
+			for key, value in defaults do
+				True(
+					sample[key] ~= nil and not same(sample[key], value),
+					`fullCollection : donner une valeur non par défaut au champ v6 « {key} »`
+				)
+				True(alphaDefaults[key] ~= nil, `AlphaSave.DefaultCollection oublie le champ v6 « {key} »`)
+			end
+			local compact = CollectionSave.Encode(sample)
+			local fields = AlphaSave.Defaults()
+			fields.collection = sample
+			local encoded = AlphaSave.Encode(fields) :: any
+			local disk = encoded.collection
+			-- Écriture : chaque sous-clé produite par CollectionSave.Encode est recopiée telle quelle par AlphaSave.Encode.
+			for key, value in compact do
+				True(same(disk[key], value), `AlphaSave.Encode oublie ou change la sous-clé « {key} »`)
+			end
+			-- Et AlphaSave n'écrit que ses propres sous-clés (a, c, s, k) en plus.
+			local own = { a = true, c = true, s = true, k = true }
+			for key in disk do
+				True(compact[key] ~= nil or own[key] == true, `sous-clé « {key} » inconnue de CollectionSave.Encode`)
+			end
+			-- Lecture : décodé puis recodé, chaque sous-clé revient identique (decodeCollection recopie chaque champ v6).
+			local decoded, fixes = AlphaSave.Decode(encoded)
+			for _, fix in fixes do
+				True(fix.field ~= "collection", `{fix.fixed} correction(s) de la collection : échantillon invalide`)
+			end
+			local collection = decoded.collection :: any
+			for key in defaults do
+				True(collection[key] ~= nil, `decodeCollection oublie le champ v6 « {key} »`)
+			end
+			local again = CollectionSave.Encode(collection)
+			for key, value in compact do
+				True(same(again[key], value), `AlphaSave.Decode perd ou change la sous-clé « {key} »`)
+			end
+			True(compact.cb ~= nil, "l'échantillon écrit bien la sous-clé facultative cb")
+		end
+	)
 end

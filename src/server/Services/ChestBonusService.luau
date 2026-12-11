@@ -34,6 +34,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local BoostRules = require(Shared.Utilities.BoostRules)
+local Chest = require(Shared.Types.Chest)
 local ChestBonus = require(Shared.Types.ChestBonus)
 local ChestBonusRules = require(Shared.Utilities.ChestBonusRules)
 local ClientContract = require(Shared.Types.ClientContract)
@@ -173,7 +174,7 @@ function ChestBonusService.Grant(player: Player, viewKind: string, amount: numbe
 	if ctx == nil or typeof(amount) ~= "number" or amount ~= amount then
 		return results
 	end
-	for _ = 1, math.clamp(math.floor(amount), 0, 10) do
+	for _ = 1, math.clamp(math.floor(amount), 0, Chest.MaxOpenBatch) do -- QA m5 : constante unique
 		local result = ChestBonusRules.Draw(viewKind, ctx, rng)
 		if result == nil then
 			break
