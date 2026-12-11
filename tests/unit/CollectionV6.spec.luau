@@ -54,10 +54,10 @@ local function find(id: string): any
 end
 
 return function(test: TestKit.TestFn)
-	-- DEC-161 (+ exception motoneige) : la liste de lancement (43 objets tirables : 7/8/9/9/5/5) filtre le catalogue v7
+	-- DEC-161 (+ exception motoneige) : la liste de lancement (44 objets tirables : 7/8/9/9/6/5) filtre le catalogue v7
 	-- + 25 ajouts ; les objets hors liste gardent leur fiche. 7 Limited au catalogue (4 d'événement + 3 de coffre).
-	test("liste de lancement : 7/8/9/9/5/5 tirables, 7 Limited, chaque objet une seule fois", function()
-		local want = { Common = 7, Rare = 8, Epic = 9, Legendary = 9, Mythic = 5, Divine = 5 }
+	test("liste de lancement : 7/8/9/9/6/5 tirables, 7 Limited, chaque objet une seule fois", function()
+		local want = { Common = 7, Rare = 8, Epic = 9, Legendary = 9, Mythic = 6, Divine = 5 }
 		local seen: { [string]: boolean } = {}
 		local limited = 0
 		for _, entry in EconomyShop.Items do
@@ -74,7 +74,7 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(limited, 7, "7 Limited au catalogue")
 		Equal(EconomyShop.ItemsPerRarity.Limited, 7)
-		Equal(#Catalog.LaunchPool, 43, "43 objets dans la liste (DEC-161 : 40 + 3 habillages de motoneige)")
+		Equal(#Catalog.LaunchPool, 44, "44 objets dans la liste (DEC-161 : 40 + 4 habillages de motoneige)")
 		Equal(#EconomyShop.Items, 147, "119 du catalogue v7 + 25 ajouts du lancement + 3 Limited de coffre")
 		Equal(#Catalog.Secrets, 3, "3 objets secrets")
 		for _, entry in Catalog.Secrets do

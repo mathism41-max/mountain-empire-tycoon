@@ -92,7 +92,8 @@
 --                                                    par la VRAIE Remote SnowmobileBoard
 --   D:Invoke("SnowmobileSeat", ouverte, cible?)    -> le conducteur ouvre ou ferme sa place (VRAIE Remote)
 --   D:Invoke("SnowmobileSkin", id?, cible?)        -> Studio : habillage imposé au PROCHAIN départ (SnowmobFlames,
---                                                    SnowmobChrome, SnowmobileAurora, SnowmobPioneer… ; nil = profil)
+--                                                    SnowmobChrome, SnowmobEmber, SnowmobileAurora, SnowmobPioneer… ;
+--                                                    nil = profil)
 --   D:Invoke("SnowmobileAbility", cible?)          -> capacité de l'habillage (élan, klaxon) par la VRAIE Remote
 --   D:Invoke("SnowmobileEquip", id?, cible?)       -> écran des habillages : choix SAUVEGARDÉ par la VRAIE Remote
 --                                                    SnowmobileSkinEquip ("Origin", SnowmobFlames… ; nil = automatique)
@@ -475,7 +476,7 @@ COMMANDS.Help = function(): Reply
 			"SnowmobileBoard <conducteur> [cible]  (VRAIE Remote)",
 			"SnowmobileSeat <true|false> [cible]  (VRAIE Remote)",
 			"SnowmobileSkin <id|nil> [cible]  (Studio : habillage imposé au prochain départ)",
-			"SnowmobileAbility [cible]  (VRAIE Remote : élan des flammes, klaxon de la chromée)",
+			"SnowmobileAbility [cible]  (VRAIE Remote : élan des flammes et de la braise, klaxon de la chromée)",
 			"SnowmobileEquip <Origin|id|nil> [cible]  (VRAIE Remote : habillage choisi, sauvegardé, prochain départ)",
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",

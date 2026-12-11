@@ -1,5 +1,5 @@
 --!strict
--- SnowmobileFxRules : règles PURES des habillages et effets de la motoneige (pièces d'habillage posées, effet par habillage, détail selon la distance, débits de particules plafonnés, réglages de confort, balayage du reflet chromé, repère du klaxon d'appel, hauteur du moteur). Propriétaire : lead-luau-developer.
+-- SnowmobileFxRules : règles PURES des habillages et effets de la motoneige (pièces d'habillage posées, effet par habillage, détail selon la distance, débits de particules plafonnés, braises et lave de la braise, réglages de confort, balayage du reflet chromé, repère du klaxon d'appel, hauteur du moteur). Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service, aucune Instance : Vector3, CFrame, Color3 seulement). Testé par tests/unit/SnowmobileFx.spec.
 -- Valeurs : Config/SnowmobileFx. Appliqué par Services/SnowmobileService (pose) et Controllers/SnowmobileFxController.
 
@@ -8,7 +8,7 @@ local SnowmobileFx = require(script.Parent.Parent.Config.SnowmobileFx)
 type Config = SnowmobileFx.SnowmobileFxConfig
 
 export type Detail = "Near" | "Mid" | "Off"
-export type FxKind = "Flames" | "Chrome" | "Aurora" | "StarTrail"
+export type FxKind = "Flames" | "Chrome" | "Ember" | "Aurora" | "StarTrail"
 
 -- Réglages du joueur lus par le client (Settings.comfort.visualEffects : 0 complets, 1 réduits, 2 coupés).
 export type Comfort = {
@@ -79,7 +79,7 @@ function SnowmobileFxRules.FxOf(skinId: unknown, config: Config?): FxKind?
 		return nil
 	end
 	local kind = c.SkinFx[skinId]
-	if kind == "Flames" or kind == "Chrome" or kind == "Aurora" or kind == "StarTrail" then
+	if kind == "Flames" or kind == "Chrome" or kind == "Ember" or kind == "Aurora" or kind == "StarTrail" then
 		return kind
 	end
 	return nil
@@ -133,6 +133,82 @@ function SnowmobileFxRules.FlameRate(speedRatio: number, dashing: boolean, facto
 	local ratio = if finite(speedRatio) then math.clamp(speedRatio, 0, 1) else 0
 	local rate = (f.rateIdle + (f.rateFull - f.rateIdle) * ratio) * (if dashing then f.dashFactor else 1)
 	return SnowmobileFxRules.CapRate(rate * math.max(factor, 0), f.lifetime.Max, c)
+end
+
+-- Braise : braises du capot selon la vitesse (0..1), l'élan et le facteur permis (aussi à l'arrêt, moteur en marche).
+function SnowmobileFxRules.EmberHoodRate(speedRatio: number, dashing: boolean, factor: number, config: Config?): number
+	local c = config or SnowmobileFx
+	local e = c.Ember
+	local ratio = if finite(speedRatio) then math.clamp(speedRatio, 0, 1) else 0
+	local rate = (e.hoodRateIdle + (e.hoodRateFull - e.hoodRateIdle) * ratio) * (if dashing then e.dashFactor else 1)
+	return SnowmobileFxRules.CapRate(rate * math.max(factor, 0), e.hoodLifetime.Max, c)
+end
+
+-- Braise : braises au-dessus de la lave, rien sous minSpeed, puis proportionnelles à la vitesse (élan : plus fortes).
+function SnowmobileFxRules.EmberTrailRate(
+	speed: number,
+	maxSpeed: number,
+	dashing: boolean,
+	factor: number,
+	config: Config?
+): number
+	local c = config or SnowmobileFx
+	local e = c.Ember
+	if not finite(speed) or not finite(maxSpeed) or maxSpeed <= 0 or math.abs(speed) < e.minSpeed then
+		return 0
+	end
+	local ratio = math.clamp(math.abs(speed) / maxSpeed, 0, 1)
+	local rate = e.trailRateFull * ratio * (if dashing then e.dashFactor else 1)
+	return SnowmobileFxRules.CapRate(rate * math.max(factor, 0), e.trailLifetime.Max, c)
+end
+
+-- Braise : la lave est-elle posée sur la neige (ruban permis et assez de vitesse) et combien de secondes reste-t-elle ?
+-- (false, 0) : ruban coupé (« Réduire les mouvements », effets coupés, hors de portée) ou motoneige trop lente.
+function SnowmobileFxRules.Lava(allow: Allowance, speed: number, comfort: Comfort, config: Config?): (boolean, number)
+	local c = config or SnowmobileFx
+	local e = c.Ember
+	if not allow.ribbon or not finite(speed) or math.abs(speed) < e.minSpeed then
+		return false, 0
+	end
+	local short = comfort.visualEffects == 1 or comfort.perf
+	return true, if short then e.lavaShortSeconds else e.lavaSeconds
+end
+
+-- Braise : lueur orange sur la neige à `t` secondes (0 si la lumière n'est pas permise). Vacille doucement (+-12 %)
+-- sauf « Réduire les mouvements » ou « Réduire les flashs » (allow.pulse faux : lueur fixe) ; plus forte à l'élan,
+-- sauf « Réduire les flashs ».
+function SnowmobileFxRules.EmberGlow(
+	t: number,
+	dashing: boolean,
+	allow: Allowance,
+	comfort: Comfort,
+	config: Config?
+): number
+	local c = config or SnowmobileFx
+	if not allow.light then
+		return 0
+	end
+	local base = c.Ember.glowBrightness
+	local flicker = if allow.pulse and finite(t)
+		then 1 + 0.08 * math.sin(t * 7.3) + 0.04 * math.sin(t * 17.9 + 1.3)
+		else 1
+	local boost = if dashing and not comfort.reduceFlashes then 1.5 else 1
+	return base * flicker * boost
+end
+
+-- Élan : nombre de particules émises d'un coup par émetteur (flammes : étincelles ; braise : braises). Seulement en
+-- détail Near ; facteur des réglages ; moitié avec « Réduire les flashs » ; 0 si les effets sont coupés.
+function SnowmobileFxRules.DashBurst(fx: FxKind?, detail: Detail, allow: Allowance, config: Config?): number
+	local c = config or SnowmobileFx
+	if detail ~= "Near" or (fx ~= "Flames" and fx ~= "Ember") then
+		return 0
+	end
+	local base = if fx == "Ember" then c.Ember.dashBurst else c.Flames.dashBurst
+	local count = math.floor(base * math.max(allow.particles, 0) + 0.5)
+	if not allow.glints then
+		count = math.floor(count / 2)
+	end
+	return count
 end
 
 -- Traînée d'étoiles : rien sous minSpeed, puis proportionnelle à la vitesse.

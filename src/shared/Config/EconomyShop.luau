@@ -230,15 +230,16 @@ local EconomyShop: EconomyShopConfig = {
 	-- en Difficile). Prérequis (2), pour le Lead : tests/unit/LiveContracts.spec attend encore « Provisional » pour
 	-- Chests, Shop, Quests et Legends (test « drapeaux du lot G1 ») : à mettre à jour (Races reste provisoire).
 	Provisional = false,
-	-- DEC-161 (créateur, 2026-12-11 ; SORTIE_ALLEGEE §1.1, §6 point 2) : 40 objets + exception motoneige (3 habillages)
-	-- = 43 (Config/Catalog.LaunchPool ; economy_sortie_allegee_sim.py, economy_collection_launch_sim.py K1). Avant :
+	-- DEC-161 (créateur, 2026-12-11 ; SORTIE_ALLEGEE §1.1, §6 point 2) : 40 objets + exception motoneige (3 habillages,
+	-- puis la braise Mythique le même jour) = 44 (Config/Catalog.LaunchPool ; economy_sortie_allegee_sim.py,
+	-- economy_collection_launch_sim.py K1). Avant la braise : 7/8/9/9/5/5 = 43. Avant :
 	-- DEC-156, 11/11/13/12/9/9 = 65 ; v7 : 28/18/25/21/15/8 (115 objets, toujours dans Items).
 	ItemsPerRarity = table.freeze({
 		Common = 7,
 		Rare = 8,
 		Epic = 9,
 		Legendary = 9,
-		Mythic = 5,
+		Mythic = 6,
 		Divine = 5,
 		-- Tous les Limited du CATALOGUE (fiches gardées) : 4 d'événements (2 à Noël, 2 au carnaval) + 3 de coffre
 		-- (DEC-156 point 4, non tirés à la sortie : ChestLimitedIds vide, DEC-161 point 2) ; hors raretés tirées.

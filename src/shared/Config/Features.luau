@@ -177,7 +177,7 @@ local Features: FeaturesConfig = table.freeze({
 	-- « NewStart false » rend l'ancien début pour la session. Remettre à false rend exactement l'ancien début.
 	NewStart = true,
 	-- DEC-156 puis DEC-161 (2026-12-11, créateur) : liste de lancement (Config/Catalog.LaunchPool, Utilities/LaunchPool) :
-	-- seuls ses 43 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour
+	-- seuls ses 44 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour
 	-- « trésors ») : tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).
 	LaunchPool = true,
 	-- 2026-12-11 (DEC-148, A1-A8) : allumés mais inertes tant que le créateur n'a pas renseigné Config/Community.

@@ -1,8 +1,9 @@
 --!strict
--- SnowmobileFx (Config) : habillages 3D posés sur la motoneige, effets visuels par habillage (flammes, reflet chromé, traînée d'étoiles), repère du klaxon d'appel et points d'accroche des sons. Propriétaire : lead-luau-developer.
+-- SnowmobileFx (Config) : habillages 3D posés sur la motoneige, effets visuels par habillage (flammes, reflet chromé, braises et traînée de lave, traînée d'étoiles), repère du klaxon d'appel et points d'accroche des sons. Propriétaire : lead-luau-developer.
 --
 -- Exception du créateur à DEC-161 (2026-12-11) : la motoneige sort avec 3 habillages (SnowmobFlames Épique,
--- SnowmobChrome Légendaire, SnowmobileAurora Divin). Pose : Services/SnowmobileService (modèles de l'Art, fiches
+-- SnowmobChrome Légendaire, SnowmobileAurora Divin), puis la braise (SnowmobEmber Mythique, même jour : recoloration
+-- seule, aucun habillage 3D, effet "Ember" propre). Pose : Services/SnowmobileService (modèles de l'Art, fiches
 -- docs/reports/import-collection-lotM2 et lotM4) ; effets : Controllers/SnowmobileFxController ; règles pures :
 -- Utilities/SnowmobileFxRules (tests/unit/SnowmobileFx.spec). Règle DEC-103 : monde vivant, budget PS5 et mobile
 -- (Art Bible §55.3), « Réduire les effets / flashs / mouvements » et mode performance respectés.
@@ -27,6 +28,29 @@ export type FlamesSpec = {
 	speed: number, -- studs/s, vers l'arrière
 	dashBurst: number, -- étincelles émises d'un coup à l'élan (par côté)
 	dashFactor: number, -- débit multiplié pendant l'élan
+}
+
+-- Braise (Mythique) : signature distincte des flammes violettes de l'Épique : braises orange qui s'échappent du capot,
+-- traînée de lave rougeoyante POSÉE sur la neige derrière la chenille (ruban à plat qui refroidit en quelques secondes),
+-- braises qui flottent au-dessus de la lave, lueur orange sur la neige (Near seulement).
+export type EmberSpec = {
+	colors: { Color3 }, -- braises : chaud, orange, rouge sombre
+	lavaColors: { Color3 }, -- lave sur la neige : fraîche, rouge, refroidie (charbon)
+	hoodRateIdle: number, -- braises du capot par seconde à l'arrêt, moteur en marche
+	hoodRateFull: number, -- à pleine vitesse
+	hoodLifetime: NumberRange,
+	hoodSize: number,
+	hoodRise: number, -- studs/s vers le haut
+	trailRateFull: number, -- braises au-dessus de la lave à pleine vitesse (aucune sous minSpeed)
+	minSpeed: number, -- studs/s : en dessous, ni lave ni braises de traînée
+	trailLifetime: NumberRange,
+	trailSize: number,
+	lavaSeconds: number, -- la lave reste posée ... secondes (effets complets)
+	lavaShortSeconds: number, -- effets réduits ou mode performance
+	glowBrightness: number, -- lueur orange sur la neige (PointLight, Near, ni mode performance ni éclairage bas)
+	glowRange: number, -- studs
+	dashBurst: number, -- braises émises d'un coup à l'élan (par émetteur)
+	dashFactor: number, -- débits multipliés pendant l'élan
 }
 
 export type SweepSpec = {
@@ -64,7 +88,7 @@ export type SnowmobileFxConfig = {
 	CollectionFolder: string,
 	Overlays: { [string]: OverlaySpec },
 	OverlayDrop: { string }, -- suffixes jamais posés (boîte de calage `_Anchor`)
-	-- Effet par habillage : "Flames" | "Chrome" | "Aurora" | "StarTrail"
+	-- Effet par habillage : "Flames" | "Chrome" | "Ember" | "Aurora" | "StarTrail"
 	SkinFx: { [string]: string },
 	-- Repères de repli (studs, repère du pivot de la motoneige ; avant vers -Z) quand le modèle de l'Art est absent.
 	Fallback: {
@@ -74,6 +98,9 @@ export type SnowmobileFxConfig = {
 		sweepFrom: Vector3,
 		sweepTo: Vector3,
 		call: Vector3,
+		hood: Vector3, -- braises du capot (repère Hood de l'Art s'il existe)
+		lava: { Vector3 }, -- bords de la traînée de lave, au ras de la neige (repères Lava_L / Lava_R)
+		embers: Vector3, -- braises au-dessus de la lave (repère EmberTrail)
 	},
 	-- Détail selon la distance à la caméra : Near (tout), Mid (sans particules ni lumière), au-delà rien.
 	NearStuds: number,
@@ -83,6 +110,7 @@ export type SnowmobileFxConfig = {
 	ReducedFactor: number, -- « Effets visuels : réduits »
 	PerfFactor: number, -- mode performance
 	Flames: FlamesSpec,
+	Ember: EmberSpec,
 	Chrome: SweepSpec,
 	Aurora: TrailSpec,
 	StarTrail: TrailSpec,
@@ -90,7 +118,7 @@ export type SnowmobileFxConfig = {
 	Sounds: {
 		Start: SoundSpec, -- démarrage (montée en selle du conducteur)
 		Engine: SoundSpec, -- moteur en boucle
-		Dash: SoundSpec, -- élan des flammes
+		Dash: SoundSpec, -- élan des flammes et de la braise
 		Horn: SoundSpec, -- klaxon d'appel de la chromée
 	},
 	EnginePitchIdle: number,
@@ -132,6 +160,7 @@ local SnowmobileFx: SnowmobileFxConfig = deepFreeze({
 	SkinFx = {
 		SnowmobFlames = "Flames",
 		SnowmobChrome = "Chrome",
+		SnowmobEmber = "Ember",
 		SnowmobileAurora = "Aurora",
 		SnowmobPioneer = "StarTrail",
 	},
@@ -142,6 +171,10 @@ local SnowmobileFx: SnowmobileFxConfig = deepFreeze({
 		sweepFrom = Vector3.new(0, 2.7, -5.4),
 		sweepTo = Vector3.new(0, 2.7, 5.2),
 		call = Vector3.new(0, 7, 0),
+		-- Braise (2026-12-11, aucun modèle 3D) : repères PROVISOIRES du Lead, pivot au sol (SnowmobileService), avant -Z.
+		hood = Vector3.new(0, 2.2, -3.2),
+		lava = { Vector3.new(-0.7, 0.15, 5.5), Vector3.new(0.7, 0.15, 5.5) },
+		embers = Vector3.new(0, 0.35, 5.6),
 	},
 	NearStuds = 140,
 	MidStuds = 320,
@@ -158,6 +191,26 @@ local SnowmobileFx: SnowmobileFxConfig = deepFreeze({
 		speed = 7,
 		dashBurst = 10,
 		dashFactor = 1.8,
+	},
+	-- Braise (Mythique) : orange et rouge de lave, jamais de violet (DEC-158 : violet = flammes de l'Épique).
+	Ember = {
+		colors = { Color3.fromHex("FFE39A"), Color3.fromHex("FF6A1F"), Color3.fromHex("5A1608") },
+		lavaColors = { Color3.fromHex("FFC45C"), Color3.fromHex("FF4A14"), Color3.fromHex("3A1A14") },
+		hoodRateIdle = 3,
+		hoodRateFull = 8,
+		hoodLifetime = NumberRange.new(1.2, 1.9),
+		hoodSize = 0.22,
+		hoodRise = 2.5,
+		trailRateFull = 10,
+		minSpeed = 4,
+		trailLifetime = NumberRange.new(0.9, 1.5),
+		trailSize = 0.3,
+		lavaSeconds = 3,
+		lavaShortSeconds = 1.5,
+		glowBrightness = 0.9,
+		glowRange = 9,
+		dashBurst = 10,
+		dashFactor = 1.6,
 	},
 	Chrome = {
 		everySeconds = 4.5,
@@ -204,5 +257,9 @@ local SnowmobileFx: SnowmobileFxConfig = deepFreeze({
 assert(SnowmobileFx.NearStuds < SnowmobileFx.MidStuds, "[Config.SnowmobileFx] Near < Mid")
 assert(SnowmobileFx.MaxRides >= 1 and SnowmobileFx.MaxAlivePerEmitter > 0, "[Config.SnowmobileFx] plafonds")
 assert(SnowmobileFx.Chrome.sweepSeconds < SnowmobileFx.Chrome.everySeconds, "[Config.SnowmobileFx] balayage")
+assert(
+	#SnowmobileFx.Fallback.lava == 2 and SnowmobileFx.Ember.lavaShortSeconds <= SnowmobileFx.Ember.lavaSeconds,
+	"[Config.SnowmobileFx] braise : deux bords de lave, durée courte <= durée pleine"
+)
 
 return SnowmobileFx

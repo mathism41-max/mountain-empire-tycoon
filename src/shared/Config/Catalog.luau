@@ -1,5 +1,5 @@
 --!strict
--- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre + 25 objets de la liste de lancement (DEC-156), 4 Limited d'événement + 3 Limited de coffre, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (152 places), liste de lancement `LaunchPool` (43 objets tirables, DEC-161 et exception motoneige) et objets offerts `GiftIds`. Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
+-- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre + 25 objets de la liste de lancement (DEC-156), 4 Limited d'événement + 3 Limited de coffre, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (152 places), liste de lancement `LaunchPool` (44 objets tirables, DEC-161 et exception motoneige) et objets offerts `GiftIds`. Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
 --
 -- Source : docs/design/COFFRES_V7.md (DEC-100 : aucun vêtement, 23 objets retirés et 31 ajoutés ; DEC-101 : radio et
 -- affiche, seules capacités d'argent ; réponses du créateur du 2026-12-09 17:31 UTC : cadre « éclipse » au carnaval).
@@ -298,13 +298,14 @@ local ITEMS: { CatalogItem } = table.freeze({
 	worn("RideSledGold", "Legendary", "Ride", "Ride", cap("RideSpeed", 2, { speedPct = 15 })),
 	worn("RideSledEmber", "Mythic", "Ride", "Ride", cap("RideSpeed", 3, { speedPct = 20 })),
 	worn("RideSledAurora", "Divine", "Ride", "Ride", cap("RideSpeed", 4, { speedPct = 25 })),
-	-- Motoneige de braise (famille motoneige : flammes, chromée, braise, Feu bleu).
+	-- Motoneige de braise (famille motoneige : flammes, chromée, braise, Feu bleu). Élan Mythique (2026-12-11, demande du
+	-- créateur) : +15 % pendant 4 s (flammes : +10 % pendant 3 s), même recharge, toujours borné par HardMaxSpeed.
 	worn(
 		"SnowmobEmber",
 		"Mythic",
 		"RideSkin",
 		"SkinSnowmob",
-		cap("Dash", 3, { speedPct = 15, duration = 3, cooldown = 30 })
+		cap("Dash", 3, { speedPct = 15, duration = 4, cooldown = 30 })
 	),
 	-- Skis en bois (famille skis, autre base que les skis de Steve, DEC-147 ; SkisGoldLeaf est le Légendaire).
 	worn("SkisWoodRare", "Rare", "Ride", "Ride", cap("RideSpeed", 0, { speedPct = 5 })),
@@ -548,9 +549,10 @@ local ORDER: { string } = table.freeze({
 -- DEC-161 (créateur, 2026-12-11 13:25 et 13:47 UTC ; docs/design/SORTIE_ALLEGEE.md §1.1) : 40 objets, dont 6 entrées
 -- déjà modélisées (parasol, cloche, lanterne céleste, torche, boussole, baguette de l'aurore) ; seule la famille du
 -- lance-boules est complète. EXCEPTION du créateur (2026-12-11, après DEC-161) : la motoneige sort aussi, avec 3
--- habillages (flammes Épique, chromée Légendaire, aurore Divine) ; la motoneige de braise (Mythique) reste à venir
--- (pas de modèle). Total 43. Effectifs 7 / 8 / 9 / 9 / 5 / 5 (= Config/EconomyShop.ItemsPerRarity, contrôlé par
--- Utilities/LiveChecks.Catalog ; tools/validation/economy_sortie_allegee_sim.py).
+-- habillages (flammes Épique, chromée Légendaire, aurore Divine), puis la braise (Mythique) le même jour (« on peut la
+-- brancher ») : recoloration seule (pas de modèle 3D), élan plus fort et traînée de braises propre. Total 44.
+-- Effectifs 7 / 8 / 9 / 9 / 6 / 5 (= Config/EconomyShop.ItemsPerRarity, contrôlé par Utilities/LiveChecks.Catalog ;
+-- tools/validation/economy_sortie_allegee_sim.py).
 -- Les Limited de coffre ne sont pas ici : ils ont leur propre ligne (EconomyShop.ChestLimitedIds, VIDE à la sortie).
 local LAUNCH_POOL: { string } = table.freeze({
 	-- Commun (7)
@@ -590,12 +592,13 @@ local LAUNCH_POOL: { string } = table.freeze({
 	"SkisGoldLeaf",
 	"GadgetSkyLantern", -- entrée DEC-161
 	"SnowmobChrome", -- exception motoneige
-	-- Mythique (5)
+	-- Mythique (6)
 	"PalChamoisEmber",
 	"LauncherEmber",
 	"ImpactIceStatue",
 	"GadgetTorch", -- entrée DEC-161
 	"GadgetCompass", -- entrée DEC-161
+	"SnowmobEmber", -- exception motoneige (braise, 2026-12-11)
 	-- Divine (5)
 	"SkyAurora",
 	"PalAuroraSpirit",

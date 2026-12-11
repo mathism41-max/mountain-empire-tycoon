@@ -124,7 +124,7 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	-- DEC-161 (2026-12-11) : liste de lancement (n = 7/8/9/9/5/5 tirables, exception motoneige comprise) et AUCUN
+	-- DEC-161 (2026-12-11) : liste de lancement (n = 7/8/9/9/6/5 tirables, exception motoneige comprise, braise Mythique incluse) et AUCUN
 	-- Limited de coffre à la sortie (Config.ChestLimitedIds vide) ; N gardé pour leur retour (pin 25 000, alpin 12 500,
 	-- sommet 6 000, aurore 3 000). Valeurs : (1 - L/N) × poids / 10 000 / n(r) × 100 (recalculées en fractions exactes,
 	-- même formule que tools/validation/economy_chest_launch_sim.item_table).
@@ -135,7 +135,7 @@ return function(test: TestKit.TestFn)
 		NearShown(itemPct(launch, "Rare"), 1.375, "pin, Rare")
 		NearShown(itemPct(launch, "Epic"), 0.27778, "pin, Épique")
 		NearShown(itemPct(launch, "Legendary"), 0.05, "pin, Légendaire")
-		NearShown(itemPct(launch, "Mythic"), 0.01, "pin, Mythique")
+		NearShown(itemPct(launch, "Mythic"), 0.0083333, "pin, Mythique (0,05 % ÷ 6)")
 		True(launch.rounded, "pin : lignes arrondies, mention obligatoire")
 		local pine5 = ChestOddsRules.View(input("Pine", { limitedPool = LIMITEDS })) :: Chest.OddsView
 		NearShown(itemPct(pine5, "Common"), 12.2833, "pin (5 Limited), Commun")

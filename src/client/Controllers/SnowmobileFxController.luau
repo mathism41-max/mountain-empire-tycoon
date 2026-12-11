@@ -1,5 +1,5 @@
 --!strict
--- SnowmobileFxController : effets des motoneiges en route côté client (flammes violettes à l'échappement et étincelles d'élan, reflet qui balaie la chromée, traînée d'étoiles bleues de l'aurore et dorées du « Pionnier », repère du klaxon d'appel montré aux amis, sons du moteur) ; affichage seulement. Propriétaire : lead-luau-developer.
+-- SnowmobileFxController : effets des motoneiges en route côté client (flammes violettes à l'échappement et étincelles d'élan, braises du capot et traînée de lave de la braise, reflet qui balaie la chromée, traînée d'étoiles bleues de l'aurore et dorées du « Pionnier », repère du klaxon d'appel montré aux amis, sons du moteur) ; affichage seulement. Propriétaire : lead-luau-developer.
 --
 -- - Exception du créateur à DEC-161 (2026-12-11) ; règle DEC-103 (monde vivant, arcade). Aucune donnée envoyée.
 --   Appelé par SnowmobileController sur la COPIE LISSÉE de chaque motoneige en route : Attach à la création de la
@@ -8,16 +8,21 @@
 --   posés avec l'habillage 3D (Trail_L/R, Spark_L/R) ; sinon repères de repli (Config/SnowmobileFx.Fallback), sans
 --   erreur : la recoloration seule a aussi ses effets.
 -- - Capacités : l'attribut AbilityUntil du modèle change quand le serveur accepte une capacité. "Dash" : étincelles
---   aux repères Spark et échappement plus fort pendant l'élan, son d'élan ; "MountainCall" : son de klaxon et, pour
+--   aux repères Spark et échappement plus fort pendant l'élan, son d'élan (braise : gerbe de braises au capot et sur
+--   la lave, débits et lueur plus forts) ; "MountainCall" : son de klaxon et, pour
 --   les AMIS du conducteur (Player:IsFriendsWith sous pcall, en cache ; Studio : tous), un repère doré au-dessus de
 --   la motoneige, visible de toute la vallée jusqu'à la fin publiée par le serveur ; le conducteur le voit aussi
 --   (confirmation de son appel).
 -- - Budget (Art Bible §55.3, PS5 et mobile) : au plus SnowmobileFx.MaxRides motoneiges décorées (les plus proches de
 --   la caméra), détail Near / Mid / Off selon la distance ; chaque émetteur est plafonné (débit × durée de vie <=
 --   MaxAlivePerEmitter) : au pire 4 × 2 émetteurs × 16 particules vivantes, plus 2 × 10 étincelles par élan ; une
---   seule PointLight (chromée, Near).
+--   seule PointLight par motoneige (chromée ou lueur de la braise, Near). Braise (Mythique, 2026-12-11, recoloration
+--   seule) : 2 émetteurs (capot, braises de la traînée) + 1 ruban à plat (lave posée sur la neige, Trail) + 1 lueur.
+--   Repères de l'Art s'ils existent un jour (Hood, Lava_L/R, EmberTrail), sinon repli (Config/SnowmobileFx.Fallback).
 -- - Confort (Paramètres) : effets visuels réduits (moitié) ou coupés (rien) ; « Réduire les mouvements » : ni
---   particules, ni ruban, ni balayage, repère fixe ; « Réduire les flashs » : ni étincelles ni éclat, repère fixe ;
+--   particules, ni ruban, ni balayage, repère fixe, lave coupée ; « Réduire les flashs » : ni étincelles ni éclat,
+--   repère fixe, lueur de la braise fixe et sans éclat à l'élan, gerbe d'élan réduite de moitié ; lave plus courte en
+--   effets réduits ou en mode performance ;
 --   mode performance : débits réduits, aucune lumière ; éclairage en mode bas : aucune lumière.
 -- - Sons (points d'accroche, Config/SnowmobileFx.Sounds) : démarrage, moteur en boucle (hauteur selon la vitesse),
 --   élan, klaxon. Identifiants vides = muet (le créateur choisira, DEC-159). Groupe « MET_Effects » s'il existe.
@@ -53,9 +58,10 @@ type Entry = {
 	owner: number,
 	carrier: BasePart?,
 	created: { Instance }, -- tout ce que ce module a ajouté à la copie (détruit avec elle)
-	emitters: { ParticleEmitter }, -- échappement (flammes) ou étoiles (aurore, Pionnier)
+	emitters: { ParticleEmitter }, -- échappement (flammes), étoiles (aurore, Pionnier) ou braises de la traînée (braise)
 	sparks: { ParticleEmitter },
-	ribbon: Trail?,
+	hood: ParticleEmitter?, -- braises du capot (braise)
+	ribbon: Trail?, -- ruban d'étoiles (aurore, Pionnier) ou lave posée sur la neige (braise)
 	sweep: Attachment?,
 	light: PointLight?,
 	glint: ParticleEmitter?,
@@ -225,6 +231,80 @@ local function buildFlames(entry: Entry)
 	end
 end
 
+-- Braise (Mythique) : braises du capot, lave à plat sur la neige (Trail entre deux repères au ras du sol : le ruban
+-- reste posé et refroidit, du jaune au charbon, en se resserrant), braises au-dessus de la lave, lueur orange.
+local function buildEmber(entry: Entry)
+	local e = SnowmobileFx.Ember
+	local fb = SnowmobileFx.Fallback
+	local hoodAt = anchorAt(entry, "Hood", fb.hood)
+	if hoodAt then
+		local hood =
+			newEmitter(hoodAt, "MET_FxEmberHood", FIRE_TEXTURE, e.colors, e.hoodLifetime, e.hoodSize, e.hoodRise)
+		hood.EmissionDirection = Enum.NormalId.Top
+		hood.SpreadAngle = Vector2.new(25, 25)
+		hood.Acceleration = Vector3.new(0, 1.5, 0)
+		hood.Drag = 1.2
+		hood.RotSpeed = NumberRange.new(-60, 60)
+		hood.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.6, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		entry.hood = hood
+		table.insert(entry.created, hood)
+	end
+	local emberAt = anchorAt(entry, "EmberTrail", fb.embers)
+	if emberAt then
+		local embers =
+			newEmitter(emberAt, "MET_FxEmberTrail", STAR_TEXTURE, e.colors, e.trailLifetime, e.trailSize, 1.5)
+		embers.EmissionDirection = Enum.NormalId.Top
+		embers.SpreadAngle = Vector2.new(60, 60)
+		embers.Acceleration = Vector3.new(0, 0.8, 0)
+		embers.Drag = 2
+		table.insert(entry.emitters, embers)
+		table.insert(entry.created, embers)
+		local glow = Instance.new("PointLight")
+		glow.Name = "MET_FxEmberGlow"
+		glow.Color = e.colors[2]
+		glow.Range = e.glowRange
+		glow.Brightness = 0
+		glow.Shadows = false
+		glow.Enabled = false
+		glow.Parent = emberAt
+		entry.light = glow
+		table.insert(entry.created, glow)
+	end
+	local pair: { Attachment } = {}
+	for index, offset in fb.lava do
+		local at = anchorAt(entry, if index == 1 then "Lava_L" else "Lava_R", offset)
+		if at then
+			table.insert(pair, at)
+		end
+	end
+	if #pair == 2 then
+		local lava = Instance.new("Trail")
+		lava.Name = "MET_FxLava"
+		lava.Attachment0 = pair[1]
+		lava.Attachment1 = pair[2]
+		lava.FaceCamera = false -- à plat entre les deux bords, posé sur la neige
+		lava.Lifetime = e.lavaSeconds
+		lava.Color = sequence(e.lavaColors)
+		lava.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.5, 0.3),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		lava.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.4) })
+		lava.LightEmission = 0.6
+		lava.LightInfluence = 0
+		lava.MinLength = 0.2
+		lava.Enabled = false
+		lava.Parent = pair[1]
+		entry.ribbon = lava
+		table.insert(entry.created, lava)
+	end
+end
+
 local function buildStars(entry: Entry, spec: SnowmobileFx.TrailSpec)
 	local fb = SnowmobileFx.Fallback
 	local pair: { Attachment } = {}
@@ -387,16 +467,17 @@ local function onAbility(entry: Entry)
 	if kind == "Dash" then
 		entry.dashUntil = os.clock() + remaining
 		playOnce(entry.dash)
-		if entry.detail == "Near" then
-			local allow = SnowmobileFxRules.Allow(entry.detail, comfort)
-			local count = math.floor(SnowmobileFx.Flames.dashBurst * allow.particles + 0.5)
-			if not allow.glints then
-				count = math.floor(count / 2)
+		local count =
+			SnowmobileFxRules.DashBurst(entry.fx, entry.detail, SnowmobileFxRules.Allow(entry.detail, comfort))
+		if count > 0 then
+			-- Flammes : étincelles aux repères Spark ; braise : gerbe au capot et au-dessus de la lave.
+			local burst: { ParticleEmitter } = if entry.fx == "Ember" then table.clone(entry.emitters) else entry.sparks
+			local hood = entry.hood
+			if entry.fx == "Ember" and hood then
+				table.insert(burst, hood)
 			end
-			for _, spark in entry.sparks do
-				if count > 0 then
-					spark:Emit(count)
-				end
+			for _, emitter in burst do
+				emitter:Emit(count)
 			end
 		end
 	elseif kind == "MountainCall" then
@@ -407,11 +488,15 @@ end
 
 -- ===== Mise à jour =====
 
+local function setOne(e: ParticleEmitter, rate: number)
+	if math.abs(e.Rate - rate) > 0.5 or (rate == 0 and e.Rate ~= 0) then
+		e.Rate = rate
+	end
+end
+
 local function setRate(emitters: { ParticleEmitter }, rate: number)
 	for _, e in emitters do
-		if math.abs(e.Rate - rate) > 0.5 or (rate == 0 and e.Rate ~= 0) then
-			e.Rate = rate
-		end
+		setOne(e, rate)
 	end
 end
 
@@ -430,6 +515,41 @@ local function update(entry: Entry, dt: number, detail: Detail)
 	local fx = entry.fx
 	if fx == "Flames" then
 		setRate(entry.emitters, SnowmobileFxRules.FlameRate(ratio, os.clock() < entry.dashUntil, allow.particles))
+	elseif fx == "Ember" then
+		local dashing = os.clock() < entry.dashUntil
+		local hood = entry.hood
+		if hood then
+			setOne(hood, SnowmobileFxRules.EmberHoodRate(ratio, dashing, allow.particles))
+		end
+		setRate(
+			entry.emitters,
+			SnowmobileFxRules.EmberTrailRate(entry.speed, Snowmobile.HardMaxSpeed, dashing, allow.particles)
+		)
+		local lava = entry.ribbon
+		if lava then
+			local on, seconds = SnowmobileFxRules.Lava(allow, entry.speed, comfort)
+			if on and lava.Lifetime ~= seconds then
+				lava.Lifetime = seconds
+			end
+			if lava.Enabled ~= on then
+				lava.Enabled = on
+			end
+			local emission = if dashing and allow.glints then 1 else 0.6
+			if lava.LightEmission ~= emission then
+				lava.LightEmission = emission
+			end
+		end
+		local glow = entry.light
+		if glow then
+			local brightness = SnowmobileFxRules.EmberGlow(clock, dashing, allow, comfort)
+			local lit = brightness > 0
+			if lit then
+				glow.Brightness = brightness
+			end
+			if glow.Enabled ~= lit then
+				glow.Enabled = lit
+			end
+		end
 	elseif fx == "Aurora" or fx == "StarTrail" then
 		local spec = if fx == "Aurora" then SnowmobileFx.Aurora else SnowmobileFx.StarTrail
 		setRate(entry.emitters, SnowmobileFxRules.StarRate(spec, entry.speed, Snowmobile.HardMaxSpeed, allow.particles))
@@ -545,6 +665,7 @@ function SnowmobileFxController.Attach(copy: Model, source: Model, fresh: boolea
 		created = {},
 		emitters = {},
 		sparks = {},
+		hood = nil,
 		ribbon = nil,
 		sweep = nil,
 		light = nil,
@@ -568,6 +689,8 @@ function SnowmobileFxController.Attach(copy: Model, source: Model, fresh: boolea
 		buildFlames(entry)
 	elseif fx == "Chrome" then
 		buildChrome(entry)
+	elseif fx == "Ember" then
+		buildEmber(entry)
 	elseif fx == "Aurora" then
 		buildStars(entry, SnowmobileFx.Aurora)
 	elseif fx == "StarTrail" then
@@ -623,7 +746,7 @@ function SnowmobileFxController.GetDebug(): { [string]: any }
 		if entry.detail == "Near" then
 			near += 1
 		end
-		emitters += #entry.emitters + #entry.sparks
+		emitters += #entry.emitters + #entry.sparks + (if entry.hood then 1 else 0)
 	end
 	return {
 		rides = rides,

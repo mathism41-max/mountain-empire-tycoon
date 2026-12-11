@@ -658,6 +658,41 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	-- Braise (Mythique, sortie le 2026-12-11) : version plus forte de l'élan des flammes, jamais un doublon.
+	test("élan de la braise : plus fort et plus long que celui des flammes, même recharge, borné", function()
+		local flames = SnowmobileRules.AbilityOf("SnowmobFlames")
+		local ember = SnowmobileRules.AbilityOf("SnowmobEmber")
+		assert(flames and ember, "deux élans")
+		Equal(ember.kind, "Dash", "même code serveur (SnowmobileService)")
+		Near(ember.boost, 0.15, 1e-9, "catalogue : +15 %")
+		Near(ember.duration, 4, 1e-9, "catalogue : 4 s")
+		Near(ember.cooldown, 30, 1e-9, "recharge 30 s")
+		True(ember.boost > flames.boost and ember.duration > flames.duration, "braise > flammes : distincte")
+		True(ember.boost <= Snowmobile.Ability.DashMaxPct / 100, "borne de l'élan")
+		-- Pleine vitesse puis élan : +15 % au sommet, puis retour ; avec +25 % (aurore) : HardMaxSpeed.
+		local d = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+		local _, now = drive(d, 0, 6, 1, 0, NONE, flatEnv())
+		SnowmobileRules.StartBoost(d, ember, now)
+		local top, t = 0, now
+		while t < now + ember.duration do
+			t += FRAME
+			SnowmobileRules.Intent(d, t, 1, 0)
+			SnowmobileRules.Step(d, t, FRAME, NONE, flatEnv())
+			top = math.max(top, d.speed)
+		end
+		Near(top, Snowmobile.BaseSpeed * 1.15, 1e-6, "+15 % pendant l'élan")
+		local fast = SnowmobileRules.Effective({ speedBonus = 0.25, abilities = {} }, false)
+		local f = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+		local _, t2 = drive(f, 0, 6, 1, 0, fast, flatEnv())
+		SnowmobileRules.StartBoost(f, ember, t2)
+		for _ = 1, 40 do
+			t2 += 0.25
+			SnowmobileRules.Intent(f, t2, 1, 0)
+			SnowmobileRules.Step(f, t2, 0.25, fast, flatEnv())
+			True(f.speed <= Snowmobile.HardMaxSpeed + 1e-9, "plafond de vitesse du serveur")
+		end
+	end)
+
 	test("capacité : recharge sur l'horloge du serveur, refusée en course ou sans capacité", function()
 		local spec = SnowmobileRules.AbilityOf("SnowmobFlames")
 		assert(spec, "élan")

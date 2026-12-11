@@ -18,7 +18,9 @@ local ENTRIES: { [string]: Entry } = table.freeze({
 	-- Motoneige (exception du créateur à DEC-161, 2026-12-11) :
 	-- élan des flammes : Utilities/SnowmobileRules.AbilityOf / UseAbility / StartBoost, Services/SnowmobileService.
 	SnowmobFlames = table.freeze({ kind = "Dash", by = "SnowmobileService" }),
-	-- braise (hors liste de la sortie) : même élan, valeurs du catalogue (aucun effet visuel propre pour l'instant).
+	-- braise (Mythique, dans la liste de la sortie depuis le 2026-12-11) : élan plus fort (valeurs du catalogue : +15 %
+	-- pendant 4 s) par le même code serveur ; signature visuelle propre (traînée de lave, braises du capot) :
+	-- Controllers/SnowmobileFxController, effet "Ember" de Config/SnowmobileFx.
 	SnowmobEmber = table.freeze({ kind = "Dash", by = "SnowmobileService" }),
 	-- klaxon d'appel : SnowmobileService (attribut AbilityUntil), Controllers/SnowmobileFxController (repère des amis).
 	SnowmobChrome = table.freeze({ kind = "MountainCall", by = "SnowmobileService" }),

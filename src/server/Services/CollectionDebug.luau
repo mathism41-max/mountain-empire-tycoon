@@ -68,7 +68,7 @@ CollectionDebug.Help = table.freeze({
 	"Serials [id|cible] [cible]  (état ; avec un id : lecture SEULE du compteur)",
 	"SerialsOffline [true|false]  (Studio : compteur injoignable simulé)",
 	"SerialRetry [cible]",
-	"LaunchPool  (DEC-161 : contrôle « 100 % fini » des 43 objets et des Limited de coffre, lecture seule)",
+	"LaunchPool  (DEC-161 : contrôle « 100 % fini » des 44 objets et des Limited de coffre, lecture seule)",
 })
 
 -- DEC-156 : sonde du contrôle « 100 % fini » d'après ce qui EXISTE aujourd'hui dans le jeu. Modèle : un modèle du
