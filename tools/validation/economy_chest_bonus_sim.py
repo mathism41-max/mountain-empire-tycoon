@@ -277,6 +277,23 @@ def main():
     check("A4", "earnRate : Fête et affiche ensemble = facteur déjà permis aujourd'hui (l'affiche compte dans le boost "
           "actif, SpendRules.Temporary) ; aucun nouveau facteur", worst_factor <= cfg["spend_max"] * cfg["margin"],
           f"×{worst_factor:.2f} <= SpendMax × marge = ×{cfg['spend_max'] * cfg['margin']:.2f}")
+    # A4b (2026-12-11, soirs allumés) : la limite ×2,40 (MaxPartyPoster) couvre le groupe des temporaires (Fête…) ×
+    # affiche × soir (SpendRules.CapTemporary). Soir lu dans Config/Evenings (lecture seule).
+    ev_src = open(os.path.join(ROOT, "src", "shared", "Config", "Evenings.luau"), encoding="utf-8").read()
+    soir = {k: 1 + int(re.search(k + r" = table\.freeze\(\{[^}]*SpendPct = (\d+)", ev_src).group(1)) / 100
+            for k in ("Orange", "Purple")}
+    aff = 1 + cfg["affl_pct"] / 100
+    cap = read_bonus_config()["max_pp"]
+    raw = {"Fête × affiche × soir violet": cfg["party_mult"] * aff * soir["Purple"],
+           "Fête × affiche × soir orangé": cfg["party_mult"] * aff * soir["Orange"],
+           "Fête × soir violet": cfg["party_mult"] * soir["Purple"]}
+    capped = {k: min(v, cap) for k, v in raw.items()}
+    no_party = aff * soir["Purple"]
+    check("A4b", "soirs allumés : avec la limite de cumul (MaxPartyPoster), Fête × affiche × soir reste <= SpendMax × "
+          "marge ; Fête + soir violet seuls ne sont pas réduits ; sans Fête, affiche × soir n'est jamais réduit",
+          max(capped.values()) <= cfg["spend_max"] * cfg["margin"] + 1e-9
+          and raw["Fête × soir violet"] <= cap + 1e-9 and no_party <= cap,
+          " ; ".join(f"{k} ×{raw[k]:.2f} -> ×{capped[k]:.2f}" for k in raw) + f" ; sans Fête ×{no_party:.2f}")
     day_robux = 2 * max(BONUS[k][2] for k in TABLES["IceKey"]) + 3 * max(
         max(BONUS[k][2] for k in TABLES[c]) for c in ("Summit", "Glow"))
     day_capped = min(day_robux, CHEST_MONEY_MIN_PER_DAY)

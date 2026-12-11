@@ -1,8 +1,8 @@
 # Bonus dans les coffres
 
-Dernière mise à jour : 2026-12-11. Auteur : game-economy-designer. Demande : créateur, revue du 2026-12-11 (DEC-135 point 5).
+Dernière mise à jour : 2026-12-11 (après-midi, §11). Auteur : game-economy-designer. Demande : créateur, revue du 2026-12-11 (DEC-135 point 5).
 
-**Statut : PROPOSITION.** Rien n'est codé. Aucune Config n'est changée. Le contenu est validé par le créateur avant d'être codé (DEC-135 point 5).
+**Statut : validé par le créateur (DEC-136 point 2), codé par le Lead** (commit 6bb8ec9, valeurs dans `Config/EconomyShop.ChestBonus`, contrôle K5). Bon −20 % éteint jusqu'à la 1re mise à jour (DEC-136 question c). Arbitrages du 2026-12-11 après-midi : §11.
 Simulateur : `tools/validation/economy_chest_bonus_sim.py` (**exécuté localement** le 2026-12-11, 23/23). Rien n'a été vu en jeu.
 
 Unité : « min » = minutes de recette du joueur central au début de son palier, la même unité que la valeur d'un objet de coffre.
@@ -19,7 +19,7 @@ Unité : « min » = minutes de recette du joueur central au début de son palie
 |---|---|---|---|---|
 | **Sommet** | 49 R$ ou en € | **Le coup de main** : du concret tout de suite | **Bon −20 %** sur ta prochaine étape de bâtiment | Fête ×2 3 min (30 %), bon −20 % (25 %), Vitesse ×2 5 min (25 %), 40 éclats (20 %) |
 | **Aurore** | 129 R$ ou en € | **La chance et le ciel** : pour les collectionneurs | **Aurore boréale prête** (10 min de givrés et diamants ×2 pour tout le serveur) | aurore boréale (30 %), 2 chocolats de chance (30 %), 120 éclats (25 %), Fête ×2 3 min (15 %) |
-| **Clé de glace** | 249 R$ (ou cadeau) | **Le grand coup** : un seul gros bonus | **Grande Fête ×2 de 6 min** | affiche +20 % de recette 15 min (40 %), Grande Fête 6 min (35 %), 250 éclats (25 %) |
+| **Clé de glace** | 249 R$ (ou cadeau) | **Le grand coup** : un seul gros bonus | **Grande Fête ×2 de 6 min** (2 Fêtes de 3 min) | affiche +20 % de recette 15 min (40 %), Grande Fête 6 min (35 %), 250 éclats (25 %) |
 
 Le pin et l'alpin (gagnés ou achetés en €) ont aussi un petit bonus : surtout de la vitesse, du chocolat et des éclats (§3.1).
 
@@ -123,7 +123,7 @@ Trois issues seulement : chaque clé est un vrai moment.
 2. **Même table pour tous** : payé en Robux, acheté en €, gagné. Aucune table « payante ».
 3. **Plafond du jour des bonus d'argent : 6 min de recette en plus par jour UTC** (Fête 3, affiche 3, Grande Fête 6, bon 0,5), toutes sources de coffre comprises. Le plafond quotidien de la Fête (30 min) ne change pas et compte aussi ces Fêtes.
 4. **Un bonus qui ne peut pas servir devient des éclats** : plafond du jour atteint → 40 éclats ; aurore déjà prête → 60 éclats. La liste affichée avant l'ouverture est celle **du joueur, à cet instant** (règle Roblox des « modificateurs »).
-5. **Fête et Vitesse** vont dans la réserve des boosts qui existe déjà (5 au plus). Grande Fête = 2 charges de Fête lancées ensemble (6 min, sous les 9 min d'avance permises).
+5. **Fête et Vitesse** vont dans la réserve des boosts qui existe déjà (5 au plus). Grande Fête = **2 charges de Fête rangées dans la réserve, lancées une par une** par le joueur ; lancées d'affilée, elles font 6 min (sous les 9 min d'avance permises). Il faut 2 places libres, sinon 40 éclats (raison « Full »). Texte d'interface : « Grande Fête : 2 Fêtes ×2 de 3 min » (arbitrage du §11).
 6. **Chocolat, thermos, affiche** : le sac est éteint (`Features.Bag = false`). Ils se lancent à la sortie de l'arène, avec le choix « Utiliser maintenant » ou « Garder » (réserve des boosts étendue à ces 3 genres). À trancher par le Lead.
 7. **Bon −20 %** : un seul bon actif. Il s'applique à la prochaine étape de bâtiment (V1, village, grand chalet), pas aux petites améliorations. Il expire après 30 min de jeu en ligne. Un 2e bon pendant qu'un bon est actif devient 40 éclats.
 8. **Aucun achat** dans l'arène ni sur la révélation (déjà la règle).
@@ -230,3 +230,25 @@ Même mise en scène pour un coffre payé et un coffre gagné (PLAN_BOUTIQUE §7
 | `py -3 -I -X utf8 tools/validation/economy_robux_shop_sim.py` | « TOUS LES CONTRÔLES PASSENT (28/28) » (R4 réécrit pour DEC-135) |
 
 **Non vérifié.** Les valeurs de la Vitesse et de l'aurore sont estimées. Rien n'a été joué. Le temps de code est une estimation.
+
+---
+
+## 11. Arbitrages pour l'allumage d'ItemsV7 (2026-12-11 après-midi)
+
+Contexte : `Features.ItemsV7` est allumé au lancement en périmètre réduit (potions, aurore, radio, affiche). Les potions et l'aurore tirées en bonus ne deviennent donc plus des éclats « Off ». Simulateurs : `economy_chest_bonus_sim.py` (A4b ajouté), carte des 6 heures v2 (`CARTE_6_HEURES.md` §0).
+
+| Question | Arbitrage | Pourquoi |
+|---|---|---|
+| Grande Fête : 2 charges ensemble ou une par une ? | **Une par une** (code actuel). La règle 5 est réécrite. | Même valeur (6 min, contrôle A3). Le joueur garde la main, comme pour toute Fête de la réserve ; aucun code ni écran à ajouter avant le gel. La révélation de la clé reste « un seul grand moment » : les 2 Fêtes arrivent ensemble. |
+| Plafond ×2,40 avec les soirées | **Gardé** : groupe des temporaires (Fête…) × affiche × soir ≤ ×2,40 (`MaxPartyPoster`, `SpendRules.CapTemporary`). | Sans lui : Fête × affiche × soir violet = ×2,88, au-dessus de SpendMax × marge (×2,50). Avec : ×2,40. Fête + soir violet seuls (×2,40) et affiche × soir sans Fête (×1,44) ne sont jamais réduits. Contrôle **A4b**. À montrer au joueur (ui-ux) : le facteur réel affiché, pour qu'une affiche pendant une Fête au soir violet ne semble pas « perdue » sans explication. |
+| Éclats de remplacement (chocolat 15, double chocolat 30, vitesse 5) | **Gardés.** | Même valeur que le bonus (0,78 / 0,83 min, 1,55 / 1,66 min, 0,26 / 0,25 min : contrôle B6). Le bonus promis dans la liste garde sa valeur. Ils sont plus généreux qu'un doublon d'objet (Commun : 5 éclats) : c'est voulu, le doublon est le hasard de l'objet, le repli tient une promesse affichée. Avec ItemsV7 allumé, ils ne servent plus que dans le cas « Full » (10 charges). |
+| Poids de `SummitNoCoupon` (Fête 340, Vitesse 440, 40 éclats 220) | **Gardés.** | Argent attendu 1,02 min, comme avec le bon (contrôle R5) ; valeur 1,58 min = 11,5 % de l'objet, dans la fourchette 8 à 12 % (R1) ; la Vitesse, absente des tables de l'aurore et de la clé, garde au sommet une signature tant que le bon est éteint. |
+
+**Point ouvert, pour le Studio Director (non tranché ici)** : la table de l'aurore (coffre vendu 129 R$) contient « 2 chocolats de chance » et « aurore boréale prête », deux effets de chance. La règle du Studio de DEC-107 (18:24 UTC) dit « aucune potion de chance ni aucun boost de chance dans un produit Robux », reprise dans COFFRES_V7 §20.3. DEC-135 point 5 lève « cosmétique seulement » sans parler de la chance ; DEC-136 point 2 valide pourtant cette table. Voir le rapport de l'économie du 2026-12-11.
+
+### Vérification (2026-12-11 après-midi)
+
+| Commande | Sortie réelle |
+|---|---|
+| `py -3 -I -X utf8 tools/validation/economy_chest_bonus_sim.py` | « OK A4b. […] (Fête × affiche × soir violet ×2.88 -> ×2.40 ; Fête × affiche × soir orangé ×2.64 -> ×2.40 ; Fête × soir violet ×2.40 -> ×2.40 ; sans Fête ×1.44) » ; « OK B6 […] (Cocoa 0.78/0.83, Cocoa2 1.55/1.66, Speed 0.26/0.25) » ; « Résultat : TOUS LES CONTRÔLES PASSENT (27/27) » |
+

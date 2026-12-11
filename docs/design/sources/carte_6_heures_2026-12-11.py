@@ -6,6 +6,10 @@ Usage (depuis la racine du dépôt) :
     py -3 -I -X utf8 docs/design/sources/carte_6_heures_2026-12-11.py            # résumé chiffré
     py -3 -I -X utf8 docs/design/sources/carte_6_heures_2026-12-11.py --md      # les 3 tableaux en Markdown
     py -3 -I -X utf8 docs/design/sources/carte_6_heures_2026-12-11.py --et-si   # essais « contenu plus tôt », en mémoire
+    ... --comparer                     # version 2 : les 5 scénarios côte à côte (fins du contenu, couleurs après 3 h)
+    ... --avant | --sans-v7 | --sans-m3 | --lancement (défaut) | --haut   # scénario du résumé et de --md
+Version 2 (2026-12-11 après-midi) : effets du lancement (Fête au carnet, soirs, radio au palier 2, affiche, m3) appliqués
+EN MÉMOIRE aux courbes de recette ; voir le bloc « effets du lancement » plus bas et CARTE_6_HEURES.md §0 et §4.5.
 
 Ce qui vient des simulateurs officiels (tools/validation, relus tels quels) :
 - 0 -> carnet de Steve : economy_onboarding_sim (lit Config/EconomyProgression), avec trois options qu'il prévoit déjà :
@@ -33,6 +37,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 VAL = os.path.join(ROOT, "tools", "validation")
 MD = "--md" in sys.argv
 ET_SI = "--et-si" in sys.argv
+COMPARER = "--comparer" in sys.argv
+_SC_ARG = next((a[2:] for a in sys.argv[1:] if a[2:] in ("avant", "sans-v7", "sans-m3", "lancement", "haut")), "lancement")
 sys.argv = [sys.argv[0]]  # les simulateurs relisent sys.argv (-v) : on les laisse muets
 if VAL not in sys.path:
     sys.path.insert(0, VAL)
@@ -43,9 +49,116 @@ import economy_v1_content_sim as V1  # noqa: E402
 with contextlib.redirect_stdout(io.StringIO()):
     import economy_village_levels_sim as VL  # noqa: E402
 
+import economy_evenings_sim as EVS  # noqa: E402
+
 U = V1.U
 SIM, GC, VS, VT = U.SIM, U.GC, U.VS, U.VT
 HORIZON = 6 * 3600
+
+# ---------------------------------------------------------------------------
+# 2026-12-11 (2e version) : effets du LANCEMENT sur la recette, appliqués EN MÉMOIRE aux courbes de recette des
+# simulateurs officiels (U.income, GC.income_per_minute, VS.income, VT.income_per_minute ; aucun fichier modifié).
+# Les courbes restent exogènes (la recette ne dépend pas des achats) : un facteur x1,10 avance les achats d'environ
+# 5 % ; avec la courbe B, pilotée par les achats, la radio raccourcit le contenu de 8,9 % (COFFRES_V7 §20.1). Les deux
+# chiffres sont donnés : celui du modèle et la borne « avec effet boule de neige ».
+# Scénarios (--avant, --sans-v7, --sans-m3, --lancement [défaut], --haut ; --comparer = tableau des 5) :
+#   avant      : carte du 11/12 matin (Fête du 1er cadeau pendant l'accueil, ni soirs, ni ItemsV7), Config du jour ;
+#   sans-v7    : Fête x2 lancée au carnet (Daily.FirstPartyAtNotebook), soirs allumés, ItemsV7 éteint ;
+#   sans-m3    : + radio au palier 2 (télésiège section 3, EconomyRenown.Tiers[3].opener) et affiche, mais nuit
+#                d'hôtel et hôte VIP SANS ces facteurs (code d'avant 4b96c37) ;
+#   lancement  : + m3 (radio et affiche aussi sur la nuit d'hôtel et l'hôte VIP ; CustomerSpend.ItemsFactor) ;
+#   haut       : lancement + plafond du jour des bonus d'argent des coffres atteint (6 min) + 1 affiche de plus (3 min)
+#                sur la session de 6 h (borne haute réaliste, un seul jour UTC).
+# ---------------------------------------------------------------------------
+SCENARIOS_CARTE = {
+    "avant": dict(party_carnet=False, soir=False, radio=False, affiche=False, m3=False, extra_min=0.0),
+    "sans-v7": dict(party_carnet=True, soir=True, radio=False, affiche=False, m3=True, extra_min=0.0),
+    "sans-m3": dict(party_carnet=True, soir=True, radio=True, affiche=True, m3=False, extra_min=0.0),
+    "lancement": dict(party_carnet=True, soir=True, radio=True, affiche=True, m3=True, extra_min=0.0),
+    "haut": dict(party_carnet=True, soir=True, radio=True, affiche=True, m3=True, extra_min=9.0),
+}
+SC = dict(SCENARIOS_CARTE[_SC_ARG], nom=_SC_ARG)
+
+
+def _cfg(path, pattern, cast=float):
+    m = re.search(pattern, io.open(os.path.join(ROOT, "src", "shared", "Config", path), encoding="utf-8").read())
+    assert m, f"{pattern} introuvable dans {path}"
+    return cast(m.group(1))
+
+
+RADIO = 1 + _cfg("EconomyShop.luau", r"Radio = table\.freeze\(\{[^}]*ClientPct = (\d+)") / 100
+RADIO_OPENER = _cfg("EconomyRenown.luau", r'opener = "UP:Chair/Sections#(\d)"', int)  # palier 2 = section 3
+ORANGE = _cfg("Evenings.luau", r"Orange = table\.freeze\(\{[^}]*SpendPct = (\d+)") / 100
+PURPLE = _cfg("Evenings.luau", r"Purple = table\.freeze\(\{[^}]*SpendPct = (\d+)") / 100
+_DC = EVS.read_daycycle()
+_EV_FROM, _EV_TO = _cfg("Evenings.luau", r"FromClock = ([\d.]+)"), _cfg("Evenings.luau", r"ToClock = ([\d.]+)")
+EVENING_SHARE = (EVS.hour_to_cycle_s(_EV_TO, _DC) - EVS.hour_to_cycle_s(_EV_FROM, _DC)) / (_DC["day"] + _DC["night"])
+_PS = EVS.purple_schedule(20_000)
+PURPLE_SHARE = sum(_PS) / len(_PS)
+SOIR_AVG = 1 + EVENING_SHARE * ((1 - PURPLE_SHARE) * ORANGE + PURPLE_SHARE * PURPLE)
+# Affiche : effet moyen du joueur TRÈS ACTIF (51 affiches par an, contrôle W10d d'economy_chest_v7_sim : +0,35 %).
+# Le joueur d'une 1re session de 6 h en a bien moins (coffre de Marcel : Épique 47,5 % x 1/25 = 1,9 %) : borne haute.
+AFFICHE_AVG = 1.0035
+_VIP = re.search(r"Vip = \{ EverySeconds = (\d+) \* 60, RefMinutes = (\d+),",
+                 io.open(os.path.join(ROOT, "src", "shared", "Config", "EconomySummit.luau"), encoding="utf-8").read())
+assert _VIP, "EconomySummit.Vip introuvable"
+VIP_SHARE = int(_VIP.group(2)) / int(_VIP.group(1))  # 1 min de recette de référence toutes les 40 min = 2,5 %
+_ORIG = dict(U=U.income, GC=GC.income_per_minute, VS=VS.income, VT=VT.income_per_minute)
+EFFECTS = dict(radio_t=None, hotel=[], vip_t=None)
+
+
+def mult(t_min):
+    """Facteur du lancement sur la recette du modèle (temps du simulateur long, minutes)."""
+    t = t_min * 60
+    m = 2.0 if SC["party_carnet"] and U.CARNET <= t < U.CARNET + PARTY_S else 1.0  # Fête x2 lancée au carnet
+    if t < U.CARNET:
+        return m
+    radio = RADIO if EFFECTS["radio_t"] is not None and t >= EFFECTS["radio_t"] else 1.0
+    aff = AFFICHE_AVG if SC["affiche"] else 1.0
+    cont = radio * aff * (SOIR_AVG if SC["soir"] else 1.0) * (1 + SC["extra_min"] / 360.0)
+    # Recettes en un seul crédit (nuit d'hôtel à l'aube, hôte VIP toutes les 40 min) : le soir ne tombe jamais à l'aube
+    # (16 h 45 -> 19 h 30 du cycle) ; m3 = radio et affiche s'y appliquent ; sans m3 : rien.
+    nights = 0.0
+    for at, n in EFFECTS["hotel"]:
+        if t >= at:
+            nights = n
+    lump = nights / _ORIG["U"](t_min, CUR["scn"]) if nights else 0.0
+    lump = min(1.0, lump + (VIP_SHARE if EFFECTS["vip_t"] is not None and t >= EFFECTS["vip_t"] else 0.0))
+    if lump == 0.0:
+        return m * cont
+    f_lump = radio * aff if SC["m3"] else 1.0
+    return m * ((1 - lump) * cont + lump * f_lump)
+
+
+CUR = dict(scn=None)
+U.income = lambda t_min, scn: _ORIG["U"](t_min, scn) * mult(t_min)
+GC.income_per_minute = lambda t_min, scn: _ORIG["GC"](t_min, scn) * mult(t_min)
+VS.income = lambda t_min, scn: _ORIG["VS"](t_min, scn) * mult(t_min)
+VT.income_per_minute = lambda t_min, scn: _ORIG["VT"](t_min, scn) * mult(t_min)
+
+
+def configure(p):
+    """Règle les effets pour le profil p et le scénario SC (2 passes : date de la radio, hôtel, suite VIP)."""
+    scn = p["scn"]
+    CUR["scn"] = SIM.SCENARIOS[scn]
+    EFFECTS.update(radio_t=None, hotel=[], vip_t=None)
+    if not (SC["radio"] or SC["affiche"]):
+        return
+    delay = {"central": 8 * 60, "prudent": 25 * 60, "rapide": 4 * 60}[scn]
+    share = 0.25 if scn == "prudent" else 0.30
+    for _ in range(3):
+        lines = U.catalog_before(U.PC.load_config())
+        buys, owned_t, _vb, _ud, _ct = V1.simulate(lines, scn, U.side_runs(scn), with_v1=True)
+        radio_t = next((t for t, k, n, _p in buys if k == "Chair/Sections" and n == RADIO_OPENER), None)
+        hotel = []
+        for pid in sorted((x for x in owned_t if x in V1.HOTEL), key=lambda x: owned_t[x]):
+            hotel.append((owned_t[pid], V1.v1_state(owned_t, owned_t[pid])["nights"]))
+        _d, gbuys, _s = GC.run(scn, share, delay)
+        vip_t = gbuys[-1][0] if len(gbuys) == len(GC.IDS) else None
+        new = dict(radio_t=radio_t if SC["radio"] else None, hotel=hotel, vip_t=vip_t)
+        if new == EFFECTS:
+            break
+        EFFECTS.update(new)
 
 # ---------------------------------------------------------------------------
 # Profils. onb = (secondes par plaque, secondes de marche vers le guichet, secondes sans la main après la gare).
@@ -155,18 +268,19 @@ def lots_timeline(scn_name, share, t0):
 
 
 def chest_prices():
-    """Prix des 4 coffres en vente (euros affichés), lus dans la Config (lecture seule)."""
+    """Prix et seuil de clients des 4 coffres en vente (euros affichés), lus dans la Config (lecture seule)."""
     src = io.open(os.path.join(ROOT, "src", "shared", "Config", "EconomyShop.luau"), encoding="utf-8").read()
     out = []
     for key, nom, kind in (("coffre en pin", "pin", "Pine"), ("coffre alpin", "alpin", "Alpine"),
                            ("coffre du sommet", "sommet", "Summit"), ("coffre de l'aurore", "aurore", "Glow")):
-        m = re.search(r'chest\(\s*"' + kind + r'",\s*([\d_]+),', src)
+        m = re.search(r'chest\(\s*"' + kind + r'",\s*([\d_]+),\s*([\d_]+),', src)
         assert m, f"prix du coffre {kind} introuvable dans EconomyShop.luau"
-        out.append((key, nom, int(m.group(1).replace("_", ""))))
+        out.append((key, nom, int(m.group(1).replace("_", "")), int(m.group(2).replace("_", ""))))
     return out
 
 
-CHESTS = chest_prices()
+CHESTS_FULL = chest_prices()
+CHESTS = [c[:3] for c in CHESTS_FULL]
 CHEST_MINUTES = (0.83, 2.5, 7.4, 20)  # EconomyRenown.ShopMinutes.Chests (contrôle K2 d'economy_chest_launch_sim)
 
 
@@ -184,6 +298,10 @@ VARIANTES = [
 
 
 def et_si():
+    SC.clear()
+    SC.update(SCENARIOS_CARTE["avant"], nom="avant")  # contrôles officiels : recette du modèle, sans effet du lancement
+    EFFECTS.update(radio_t=None, hotel=[], vip_t=None)
+
     def hm(t):
         return "jamais" if t is None else mm(t)
 
@@ -247,7 +365,7 @@ def onboarding(p):
     prop = dict(O.PROPOSAL)
     prop["requires"] = {sid: ["__jamais__"] for sid in O.SMALL_IDS}  # = DisabledPads (dec1202)
     sc = O.build_scenario(cfg, pads, after=True, prop=prop)
-    sc["gift_party_s"] = PARTY_S
+    sc["gift_party_s"] = 0 if SC["party_carnet"] else PARTY_S  # lancement : Fête gardée pour le carnet (option C)
     saved = (O.PAD_S, O.COUNTER_WALK_S, O.REPAIR_CINEMATIC_S)
     O.PAD_S, O.COUNTER_WALK_S, O.REPAIR_CINEMATIC_S = p["onb"]
     try:
@@ -259,6 +377,7 @@ def onboarding(p):
 
 def events_for(p):
     """Liste d'événements (t, force, texte, cat, argent, estimé) du profil, de 0 à 6 h."""
+    configure(p)
     ev = []
     res = onboarding(p)
     carnet = res["carnet"]
@@ -270,7 +389,8 @@ def events_for(p):
     for key, s, txt in (("1er encaissement", 3, "1er client encaissé à la main"),
                         ("quête du téléski commencée", 2, "carte de quête « Réparer le téléski de Steve »"),
                         ("1re étoile (+40 €)", 2, "1re étoile, prime de 4 000 €"),
-                        ("cadeau du jour (20 €)", 3, "cadeau du jour 1 : 2 000 € et Fête ×2 de 5 min"),
+                        ("cadeau du jour (20 €)", 3, "cadeau du jour 1 : 2 000 €, Fête ×2 de 5 min gardée pour le carnet"
+                         if SC["party_carnet"] else "cadeau du jour 1 : 2 000 € et Fête ×2 de 5 min"),
                         ("niveau 3", 2, "niveau 3 : l'arbre s'ouvre (branche Accueil)"),
                         ("niveau 5", 2, "niveau 5 : branche Remontées"),
                         ("niveau 7", 2, "niveau 7 : branche Restauration")):
@@ -313,11 +433,30 @@ def events_for(p):
             ev.append((t + shift, 2, "chapitre 6 ; coffre du sommet en vente", "histoire", False, True))
             ev.append((t + shift + 15 * 60, 2, "chapitre 7 (Lina, la nuit)", "histoire", False, True))
             ev.append((t + shift + 75 * 60, 2, "fin du chapitre 7 : fin de l'histoire de la V1", "histoire", False, True))
-    for n, at in ctimes.items():
-        if n == 4000:
-            ev.append((at + shift, 2, "coffre alpin en vente (4 000e client)", "coffre", False, False))
-        if n == 30000:
-            ev.append((at + shift, 2, "coffre de l'aurore en vente (30 000e client)", "coffre", False, False))
+    # Coffres en vente : seuils de clients lus dans Config/EconomyShop (2e version : le seuil de l'aurore n'est plus un
+    # seuil de plaque depuis l'École niv. 2 au 20 000e client ; il est donc calculé ici).
+    gates = {nom: sk for _k, nom, _pr, sk in CHESTS_FULL if sk}
+    ct = V1.client_times(SIM.SCENARIOS[scn], [gates["alpin"], gates["aurore"]])
+    if gates["alpin"] in ct:
+        ev.append((ct[gates["alpin"]] + shift, 2, f"coffre alpin en vente ({gates['alpin']:,}e client)".replace(",", " "),
+                   "coffre", False, False))
+    if gates["aurore"] in ct:
+        ev.append((ct[gates["aurore"]] + shift, 2, f"coffre de l'aurore en vente ({gates['aurore']:,}e client)"
+                   .replace(",", " "), "coffre", False, False))
+    # Lancement (2e version) : Fête du carnet, radio, soirs, quêtes du jour.
+    if SC["party_carnet"]:
+        ev.append((carnet, 2, "Fête ×2 de 5 min lancée à l'achat du carnet (cadeau du jour 1)", "moment", False, False))
+    if EFFECTS["radio_t"] is not None:
+        ev.append((EFFECTS["radio_t"] + shift, 3, "palier 2 : la radio de la station est offerte, les clients paient +10 %",
+                   "moment", False, False))
+    if SC["soir"]:
+        ev.append((14 * 60, 2, "1er soir orangé : ciel orangé, clients +10 % pendant 3 min (un soir toutes les 20 min)",
+                   "moment", False, True))
+        ev.append((110 * 60, 2, "1er soir violet : clients +20 %, chance de variantes +75 % (1 soir sur 5,6)", "moment",
+                   False, True))
+    if SC["party_carnet"]:  # même jeu que le lancement : quêtes du jour allumées (Features.Quests)
+        ev.append((max(carnet, 25 * 60 + 60), 2, "tableau des quêtes du jour ouvert (3 quêtes, récompenses en coffres)",
+                   "moment", False, True))
 
     delay = {"central": 8 * 60, "prudent": 25 * 60, "rapide": 4 * 60}[scn]
     share = 0.25 if scn == "prudent" else 0.30
@@ -378,7 +517,14 @@ def events_for(p):
 
     ev = sorted((tuple(x) + (None,) * (7 - len(x)) for x in ev if 0 <= x[0] < HORIZON), key=lambda x: (x[0], -x[1]))
     gare = next(t for t, pid, *_ in res["log"] if pid == "TBar6")
-    return dict(ev=ev, res=res, carnet=carnet, shift=shift, scn=SIM.SCENARIOS[scn], up_done=up_done,
+    v1d = {pid: t for t, pid, _pr in v1_buys}
+    fins = dict(chalet=gbuys[-1][0] + shift if len(gbuys) == len(GC.IDS) else None,
+                pastilles=up_done + shift if up_done else None,
+                ecole2=v1d["School5"] + shift if "School5" in v1d else None,
+                hotel2=v1d["Hotel5"] + shift if "Hotel5" in v1d else None,
+                village=vres["done"] + shift, lots=lots[-1] + shift if len(lots) == 6 else None,
+                radio=EFFECTS["radio_t"] + shift if EFFECTS["radio_t"] is not None else None)
+    return dict(ev=ev, res=res, carnet=carnet, shift=shift, scn=SIM.SCENARIOS[scn], up_done=up_done, fins=fins,
                 cine=(gare + p["onb"][0], gare + p["onb"][0] + p["onb"][2]))
 
 
@@ -557,9 +703,53 @@ def stretches(rows, level):
     return out
 
 
+def fins_txt(data):
+    f = data["fins"]
+    hm = lambda t: "—" if t is None else mm(t)  # noqa: E731
+    done = [f["chalet"], f["pastilles"]]
+    tout = None if None in done else max(done)
+    return (f"radio {hm(f['radio'])} ; chalet complet {hm(f['chalet'])} ; pastilles finies {hm(f['pastilles'])} ; "
+            f"« tout fini » (chalet + pastilles) {hm(tout)} ; École niv. 2 finie {hm(f['ecole2'])} ; Hôtel niv. 2 fini "
+            f"{hm(f['hotel2'])} ; village {hm(f['village'])} ; 6e lotissement {hm(f['lots'])}"), tout
+
+
+def comparer():
+    """Tableau des 5 scénarios pour les 3 profils (fins du contenu, couleurs après 3 h, recette à 6 h)."""
+    for nom in SCENARIOS_CARTE:
+        SC.clear()
+        SC.update(SCENARIOS_CARTE[nom], nom=nom)
+        print()
+        print(f"##### scénario « {nom} » : soir x{SOIR_AVG if SC['soir'] else 1:.4f} ; radio "
+              f"{'x' + format(RADIO, '.2f') if SC['radio'] else 'non'} ; affiche x{AFFICHE_AVG if SC['affiche'] else 1} ; "
+              f"m3 {'oui' if SC['m3'] else 'non'} ; en plus {SC['extra_min']:.0f} min ; Fête au carnet "
+              f"{'oui' if SC['party_carnet'] else 'non (pendant l accueil)'}")
+        for p in PROFILS:
+            data, rows, rate, cum, _lv = build(p)
+            txt, _t = fins_txt(data)
+            late = [sum((r["b"] - r["a"]) / 60 for r in rows if r["col"] == i and r["a"] >= 3 * 3600) for i in range(4)]
+            t_h = [t for t in (3600 * 2.5, 3600 * 4, 3600 * 5.5)]
+            lump = []
+            for t in t_h:
+                ls = 0.0
+                for at, n in EFFECTS["hotel"]:
+                    if t - data["shift"] >= at:
+                        ls = n / _ORIG["U"]((t - data["shift"]) / 60, CUR["scn"])
+                if EFFECTS["vip_t"] is not None and t - data["shift"] >= EFFECTS["vip_t"]:
+                    ls += VIP_SHARE
+                lump.append(ls)
+            print(f"  {p['id']:8} carnet {mm(data['carnet'])} ; {txt}")
+            print(f"  {'':8} 3 h - 6 h : " + " ; ".join(f"{COLORS[i]} {late[i]:.0f}" for i in range(4)) +
+                  f" ; recette 6 h {short(rate[HORIZON])}/min ; gagné à 6 h {short(cum[HORIZON - 1])} ; part hôtel + VIP "
+                  f"à 2 h 30 / 4 h / 5 h 30 : " + " / ".join(f"{x:.1%}" for x in lump))
+    return 0
+
+
 def main():
     if ET_SI:
         return et_si()
+    if COMPARER:
+        return comparer()
+    print(f"[scénario « {SC['nom']} »]")
     results = []
     for p in PROFILS:
         results.append((p, *build(p)))
@@ -569,6 +759,7 @@ def main():
     for p, data, rows, rate, cum, lv in results:
         ev = data["ev"]
         print(f"\n=== {p['nom']} (scénario long « {p['scn']} ») ===")
+        print("  fins : " + fins_txt(data)[0])
         print(f"  carnet {mm(data['carnet'])} ; décalage du simulateur long {data['shift']:+d} s ; "
               f"pastilles toutes achetées à {mm(data['up_done'] + data['shift']) if data['up_done'] else 'après 14 h'}")
         for h0, h1 in ((0, 600), (600, 1800), (1800, 3600), (3600, 7200), (7200, 10800), (10800, 14400),

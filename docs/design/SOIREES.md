@@ -91,6 +91,11 @@ Tous se multiplient avec la dépense du soir (pass et radio dans R_ref ; affiche
 actif). Aucun ne change la durée ou la fréquence du soir. Le pass ×2 n'agit pas sur la chance de variantes (règle
 anti pay-to-win inchangée).
 
+**2026-12-11 (soirs allumés au lancement, revue de la carte des 6 heures)** : limite de cumul : groupe des temporaires
+(Fête…) × affiche × soir ≤ ×2,40 (`EconomyShop.ChestBonus.MaxPartyPoster`, `SpendRules.CapTemporary`), contrôle A4b
+d'`economy_chest_bonus_sim.py` (BONUS_COFFRES §11). Le soir ne tombe jamais à l'aube : il ne touche pas la nuit
+d'hôtel (COFFRES_V7 §23).
+
 ## 5. Valeurs à donner au Lead (proposition, `Config/EconomyAlpha` ou une `Config/Evenings`)
 
 ```

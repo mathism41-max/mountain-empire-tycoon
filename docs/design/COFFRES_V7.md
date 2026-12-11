@@ -980,7 +980,8 @@ Simulateur : `economy_robux_shop_sim.py`, section X (X1 à X3) ; « TOUS LES CON
 
 | Argent | Pass ×2 (permanent) | ×2 du pack (30 min de jeu) |
 |---|---|---|
-| Ce que paient les clients (forfaits, guichet, café, location, hôtel, VIP du sommet) | ×2 | ×2 |
+| Ce que paient les clients en continu (forfaits, guichet, café, location, cours, bar) | ×2 | ×2 |
+| Recettes de clients versées en un seul crédit : nuit d'hôtel (à l'aube), hôte VIP du sommet (§23) | ×2 | ×1 |
 | Primes en minutes de R_ref (quêtes de la semaine, visiteurs légendaires, courses, pourboires, Guide) | ×2 (R_ref compte le pass, §10 point 3) | ×1 |
 | Cadeau du jour (recette de base, hors temporaires, §20.4 m4) | ×2 | ×1 |
 | Hors ligne (recette de base avec les permanents, §19.1) | ×2 | ×1 |
@@ -991,3 +992,19 @@ Simulateur : `economy_robux_shop_sim.py`, section X (X1 à X3) ; « TOUS LES CON
 - **Texte d'interface proposé** (à valider par ui-ux ; remplace « Ton argent gagné compte double », un peu trop large pour les montants fixes) :
   - pass ×2 : « Tes clients paient ×2, pour toujours » + « Primes, cadeaux et gains hors ligne aussi » (EN : "Your customers pay ×2, forever" + "Bonuses, daily gifts and offline earnings too") ;
   - pack : « Clients ×2 pendant 30 min de jeu » au lieu de « Argent ×2 pendant 30 min » (EN : "Customers ×2 for 30 min of play").
+
+## 23. Nuit d'hôtel et hôte VIP : quels facteurs (2026-12-11, allumage d'ItemsV7)
+
+Point laissé ouvert par le Lead dans `CustomerSpend.ItemsFactor` (commit 4b96c37, m3) : les passes Robux y sont exclus. Arbitrage de l'économie, simulé dans la carte des 6 heures v2 (`CARTE_6_HEURES.md` §0) :
+
+| Facteur | Nuit d'hôtel, hôte VIP | Pourquoi |
+|---|---|---|
+| Radio (+10 %, permanent) | **oui** (m3, §20.4) | « Les clients paient +10 % », une seule règle. |
+| Pass ×2 (permanent) | **oui** (nouveau dans le code) | Le pass promet « Tes clients paient ×2, pour toujours » ; la nuit d'hôtel s'affiche comme un gain à part : un acheteur verrait qu'elle ne double pas. Les simulateurs du pass (`economy_robux_shop_sim.py`, 13 h 22) et la garde earnRate (R_ref compte le pass) supposent déjà toute la recette « Customer » doublée : aucun chiffre ne change. Pass VIP : facteur 1. |
+| Affiche, soir (+20 % au plus, temporaires) | **oui** (m3) | Petit écart possible en plaçant l'affiche avant l'aube (au plus +20 % d'une nuit). Le soir ne tombe jamais à l'aube. |
+| Fête, Coup de feu, boost gagné, ×2 du pack (×2, temporaires) | **non** (code actuel) | Un ×2 de 3 min sur un crédit qui vaut 20 min de chambres pousserait à lancer sa Fête juste avant l'aube : un calcul de moment, contraire à « aucune attente artificielle » (même raison que m4, §20.4). |
+
+**Pour le Lead** : `ItemsFactor = SpendRules.Factor(radio, temporaire) × PassFactor(joueur)`. Petit détail : le temporaire y est aujourd'hui réduit par la limite ×2,40 quand une Fête tourne, alors que la Fête ne s'applique pas à ces crédits ; on peut prendre `SpendRules.CapTemporary(brut, 1)` pour eux (écart au plus +20 % d'une nuit, sans risque pour la garde).
+
+Effet sur le rythme (carte v2, sans pass) : la part hôtel + VIP fait 3 à 7 % de la recette après l'hôtel ; m3 avance la fin du contenu d'1 min au plus. Avec le pass, rien ne change dans les simulateurs (déjà comptés ×2).
+
