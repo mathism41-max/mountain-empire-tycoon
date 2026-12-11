@@ -1466,3 +1466,4 @@ Le temps libéré va aux animations, effets et sons.
 3. Le système qui pose les objets de décor (`Features.StationModels`) est allumé pour la sortie, après un test en Play.
 4. Le bonus « jouer à deux » est gardé avec « inviter un ami ».
 Détail : `docs/design/SORTIE_ALLEGEE.md`.
+- Exception du créateur (2026-12-11, 13:47 UTC) : la motoneige sort au lancement avec 3 habillages (SnowmobFlames Épique, SnowmobChrome Légendaire, SnowmobileAurora Divin) : 43 objets. SnowmobEmber reste en mise à jour. Garde DEC-120 reformulée : au plus 10 % des réguliers ont fini la liste avant la 1re mise à jour (semaine 12 au plus tard).
