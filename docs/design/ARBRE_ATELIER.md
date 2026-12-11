@@ -41,7 +41,7 @@ Chiffres réels (Config du 2026-12-08, simulation du §4) :
 4. **Viser ce qui se voit** : les files (guichet, remontées), les employés, et les arrivées qui viennent **par groupes visibles** (navette, car) au lieu d'un pourcentage dilué.
 5. **Signatures plus tôt** : signature A aux niveaux **10 à 26** (aujourd'hui 15 à 45), signature B aux niveaux **40 à 75** (aujourd'hui 60 à 120).
 6. **La fiche donne envie** : « Prochain palier : encore 2 achats », et un aperçu de ce qu'on va voir.
-7. **Ce qui ne change pas** : 8 branches de 16, 1 ❄ par compétence et 2 ❄ par signature, plafond par chiffre, réattribution gratuite, rien ne débloque un bâtiment. **Aucune compétence ne donne d'argent directement**, aucun multiplicateur n'est vendu (D11), **la Fête reste ×2, jamais ×3**, l'XP ne s'achète pas.
+7. **Ce qui ne change pas** : 8 branches de 16, 1 ❄ par compétence et 2 ❄ par signature, plafond par chiffre, réattribution gratuite (la 1re tout de suite, puis 1 toutes les 20 h réelles, DEC-136), rien ne débloque un bâtiment. **Aucune compétence ne donne d'argent directement**, aucun multiplicateur n'est vendu (D11), **la Fête reste ×2, jamais ×3**, l'XP ne s'achète pas.
 
 Exemple de fiche (à l'ui-ux de la dessiner) :
 

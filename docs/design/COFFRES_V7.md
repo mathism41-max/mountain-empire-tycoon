@@ -706,7 +706,7 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval. 17:43 UTC : Lina sort avec le joueur ou seule. DEC-106 (17:50, 18:10, correction de 18:18 UTC) : Noël confirmé (Limited de Noël non numéroté) ; Lina, 1 piste + enchaînement ; 1 sur N **par objet** ; **pas de stock** ; ciel étoilé validé ; montre de Steve : bonus pendant la durée normale du moment. DEC-107 : radio en progression (C), hors ligne 2 h → 8 h (J), pack « Pionnier » validé.
 
 Nouvelles questions :
-1. **Pack, moment de l'offre** : l'offre apparaît au **carnet** (fin du Réveil, ≈ 12 min 41) et ses 24 h partent de là ? Un achat pendant le Réveil donnerait 500 € = 67 % des plaques du Réveil d'un coup (§17.2). Recommandation : **oui**.
+1. **Pack, moment de l'offre** : l'offre apparaît au **carnet** (fin du Réveil, ≈ 12 min 41) et ses 7 jours (DEC-135) partent de là ? Un achat pendant le Réveil donnerait 500 € = 67 % des plaques du Réveil d'un coup (§17.2). Recommandation : **oui**.
 2. **Pack, propriétaires du pass ×2** : les 30 min de ×2 deviennent **30 min de recette de base en €** (versées avec les 20 min : 50 min d'un coup) ? Recommandation : **oui** (même valeur que pour un non-propriétaire, jamais ×4).
 3. **Hors ligne** : au-delà de 2 h, le taux est **divisé par 5** (« heures de nuit » : 8 h paient 48 min de recette au lieu de 30 aujourd'hui), et le crédit est plafonné à **25 % des recettes du palier** ? Sans la division, le joueur d'1 h par jour tirerait 67 % de ses gains du hors ligne (§19.3). Recommandation : **oui**.
 4. **Hors ligne, chemin vers 8 h** : une ligne « Veilleur de nuit » de 6 niveaux (paliers 2 à 7), plus le grand chalet et les chalets 2 et 3 (§19.2) ? Recommandation : **oui**.
@@ -762,7 +762,7 @@ Simulateur : `tools/validation/economy_robux_shop_sim.py`, section P (contrôles
 | ×2 argent | **30 min de jeu en ligne** | entre dans le **groupe des temporaires** (Fête, boost gagné, ×2 du pack) : seul le plus fort s'applique, les autres **attendent** (règle de DEC-093 §3) ; le minuteur ne tourne qu'en ligne ; compté comme **boost actif** par earnRate |
 | Thermos | 3 charges | vitesse de déplacement seulement (+10 % à pied et à ski) : **aucun effet d'argent** (contrôle P8) |
 | Motoneige « Pionnier », enseigne dorée | exclusives **pour toujours** | jamais en coffre, pass de saison ni événement ; hors de l'ordre figé (liste `o`), aucun effet d'argent |
-| Offre | **à partir du carnet** (fin du Réveil, ≈ 12 min 41), puis 24 h réelles (`os.time` du serveur) | si un achat arrive avant (boutique ouverte tôt), l'argent et le ×2 **attendent le carnet** : « Steve te remet ta prime à la fin de la visite » |
+| Offre | **à partir du carnet** (fin du Réveil, ≈ 12 min 41), puis 7 jours réels (DEC-135, `os.time` du serveur) | si un achat arrive avant (boutique ouverte tôt), l'argent et le ×2 **attendent le carnet** : « Steve te remet ta prime à la fin de la visite » |
 | Crédit | raison réservée **`"Pack"`** | payeur réservé (comme `"Offline"`) : ni largeCredit, ni earnRate, ni prime (hors `BonusCap`), jamais dans le revenu de référence du cadeau du jour |
 
 **Pass ×2 et pack ne se multiplient jamais (contrôle P6).**
@@ -804,7 +804,7 @@ Simulateur : `tools/validation/economy_robux_shop_sim.py`, section P (contrôles
 - [ ] Achat pendant le Réveil (forcé en Studio) : rien n'est crédité avant le carnet ; au carnet, l'argent et le ×2 arrivent.
 - [ ] Boost gagné ×5 pendant le ×2 du pack : ×5 appliqué, le ×2 du pack attend et reprend à la fin, sans perdre de minutes.
 - [ ] earnRate : 30 min de ×2 du pack à la recette maximale d'un profil `_DEV` ne déclenchent aucune alerte.
-- [ ] Après 24 h réelles depuis le carnet, l'offre disparaît et ne revient jamais ; le pack ne s'achète jamais deux fois.
+- [ ] Après 7 jours réels depuis le carnet, l'offre disparaît et ne revient jamais ; le pack ne s'achète jamais deux fois.
 
 ---
 

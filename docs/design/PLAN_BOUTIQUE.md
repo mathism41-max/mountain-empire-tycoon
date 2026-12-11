@@ -52,7 +52,7 @@ Un coffre acheté en Robux est **le même coffre** qu'un coffre gagné : mêmes 
 | DEC-134 | Coffres aussi achetables en Robux au lancement. Chances par objet avant l'achat, PolicyService, déclaration au questionnaire. Prix validés par le créateur avant toute création. |
 | DEC-118 | Sortie le 26/12. Boutique = pack Pionnier, VIP, ×2. |
 | DEC-101, DEC-107 D | Le pass ×2 est permis et gardé. Le prestige doit suivre vite. |
-| DEC-107 | Pack à 99 R$, une fois, 24 h réelles. Prix lus avec `GetProductInfo`. |
+| DEC-107 | Pack à 99 R$, une fois, 7 jours réels (DEC-135, remplace 24 h). Prix lus avec `GetProductInfo`. |
 | DEC-120, DEC-121 | Motoneige Pionnier en Divine dans le pack. VIP = titre doré et tag. |
 | DEC-119, DEC-130 | Coffres de glace en cadeau. Coffres rares en vente. Réductions par quêtes et intempéries. |
 | DEC-133 | Ouverture dans l'arène 3D. Obsidienne pour le Limited. |
@@ -122,7 +122,7 @@ Les prix les plus courants des pass sur Roblox, mesurés le 4 décembre 2026 sur
 Contenu inchangé (DEC-107, DEC-120) : 20 min de recette (50 000 € au moins), clients ×2 pendant 30 min de jeu, motoneige Pionnier, enseigne dorée, 3 thermos.
 
 - **Une seule présentation.** À la fin du Réveil, une petite carte dit « Steve a une offre de bienvenue ». Elle ne bloque rien. La Boutique ne s'ouvre pas toute seule.
-- **Fenêtre.** Aujourd'hui 24 h réelles. Je propose 7 jours réels (question 4). Un enfant doit souvent demander à un parent : 24 h ne laissent pas ce temps. Le minuteur reste vrai et ne repart jamais.
+- **Fenêtre.** **7 jours réels** (DEC-135, qui remplace les 24 h de DEC-107 ; question 4 tranchée). Un enfant doit souvent demander à un parent : 24 h ne laissent pas ce temps. Le minuteur reste vrai et ne repart jamais.
 - **Objets exclusifs pour toujours.** Règle déjà posée : jamais en coffre, en saison ni en événement.
 
 ### 3.3 Les pass
@@ -575,7 +575,7 @@ Le nouveau simulateur lit `Config/EconomyShop` et `Config/Monetization` sans les
 1. **Les prix.** Valides-tu la grille : VIP 199, Argent ×2 399, sommet 49 et 199 les 5, aurore 129 et 499 les 5, clé de glace 249 ? (Le pack reste à 99.)
 2. **Les coffres vendus.** Sommet, aurore et clé de glace, comme proposé ? Ou seulement une partie ?
 3. **Le plafond par jour.** 5 coffres Robux par jour dont 2 clés (recommandé), 10 par jour, ou aucun plafond ?
-4. **Le pack Pionnier.** On garde 24 h, ou on passe à 7 jours réels (recommandé) ?
+4. **Le pack Pionnier.** *Tranché (DEC-135) : 7 jours réels.*
 5. **Ce que les Robux peuvent donner au hasard.** Un coffre payé peut donner le chocolat de chance, l'affiche (+20 % de clients, 15 min) et des objets plus rapides hors course. On l'assume et on corrige les textes (A, recommandé), ou on sort le chocolat et l'affiche de tous les coffres pour les donner par les quêtes (B) ?
 
 ---
