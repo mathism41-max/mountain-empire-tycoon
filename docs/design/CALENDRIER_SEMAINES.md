@@ -1,7 +1,7 @@
 # Calendrier des cadeaux v3 : l'argent de la version A, avec des skins de rareté qui donnent envie de revenir
 
 Version 3.0 · 2026-12-11 · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
-Statut : **proposition**. La Config reste la version A (DEC-146, branchée). **La v3 n'est pas branchée** : elle attend le créateur.
+Statut : **v3 validée (DEC-147, chien Mythique) et branchée** (Config = v3, 2026-12-11).
 Retour du créateur sur la v1 et la v2 :
 - jours 4 et 5 validés ;
 - jour 6 à changer ;
