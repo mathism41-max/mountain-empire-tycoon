@@ -115,7 +115,10 @@ local Monetization: MonetizationConfig = deepFreeze({
 	Vip = { MoneyFactor = 1, ChatTag = "VIP", ChatTagColor = Color3.fromRGB(242, 193, 78) },
 	-- COFFRES_V7 §18 : budget plein (2 × 1,10 × 1 = 2,20) ; groupe des temporaires ≤ MaxMultiplier (×5) ; dépense ≤ ×1,44.
 	Budget = { Permanent = 2.20, TempGroupCap = 5, TempSpendCap = 1.44 },
-	-- Relecture QA M5 : 4 reçus (un reçu accordé n'est jamais renvoyé par Roblox) ; pire cas mesuré par SaveV8.spec.
+	-- Relecture QA M5 : 4 reçus ; pire cas mesuré par SaveV8.spec. Relecture QA SAV-08 (2026-12-11) : Roblox RENVOIE un
+	-- reçu accordé dont la réponse PurchaseGranted s'est perdue ; un reçu sorti de l'historique serait alors refusé par
+	-- le pack (« Owned », jamais accordé deux fois). Suffisant pour un pack unique ; À PASSER À 20 OU PLUS avant tout
+	-- produit achetable plusieurs fois (coffres en Robux, DEC-134), après mesure du pire cas de la sauvegarde.
 	ReceiptHistoryMax = 4,
 	DuplicatePackReceipt = "Compensate" :: DuplicatePackPolicy, -- validé par le créateur (DEC-121)
 	PromptTimeoutSeconds = 90,

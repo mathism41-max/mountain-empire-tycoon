@@ -2,8 +2,9 @@
 -- RobuxPasses : possession des passes Robux (VIP, ×2 argent) par joueur : cache serveur, UserOwnsGamePassAsync sous pcall avec nouveaux essais sans fin à recul exponentiel borné, achat confirmé par PromptGamePassPurchaseFinished. Propriétaire : lead-luau-developer.
 --
 -- Garanties (skill roblox-security-review §2 ; DEC-101, DEC-107 D, DEC-118) :
--- - Le client ne déclare JAMAIS une possession : seul ce service écrit le cache, d'après Roblox (UserOwnsGamePassAsync)
---   ou l'événement SERVEUR PromptGamePassPurchaseFinished (relayé par RobuxShopService.MarkOwned).
+-- - Le client ne déclare JAMAIS une possession : seul ce service écrit le cache, d'après Roblox (UserOwnsGamePassAsync).
+--   Relecture QA SAV-03 (2026-12-11) : l'événement PromptGamePassPurchaseFinished ne suffit plus ; RobuxShopService
+--   appelle ConfirmPurchase, qui attend un « oui » de UserOwnsGamePassAsync (60 s au plus) avant d'accorder.
 -- - Trois états par pass : inconnu (nil, requête en cours ou en échec), possédé (true), non possédé (false). Les effets
 --   (×2 argent, VIP, compensation du pack) ne lisent que Owns = true ; le versement du pack attend IsKnown("X2") pour
 --   ne jamais donner ×2 du pack ET compensation (COFFRES_V7 §17.1, contrôle P6).
@@ -16,7 +17,8 @@
 --   RobuxPasses.IsKnown(player, offer): boolean
 --   RobuxPasses.Changed : Signal<(Player, offer, owned)>   -- possession apprise ou changée
 --   RobuxPasses.Refresh(player)                            -- lance (sans yield) la vérification des deux passes
---   RobuxPasses.SetOwned(player, offer)                    -- achat confirmé par le serveur (PromptGamePassPurchaseFinished)
+--   RobuxPasses.SetOwned(player, offer)                    -- possession posée par le serveur (MET_Debug RobuxPass)
+--   RobuxPasses.ConfirmPurchase(player, offer): boolean    -- SAV-03 : yield ; vrai après un « oui » de Roblox
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -37,7 +39,7 @@ RobuxPasses.Changed = Signal.new() :: Signal.Signal<Player, PassOffer, boolean>
 
 local owned: { [Player]: { [string]: boolean } } = {}
 local querying: { [Player]: { [string]: boolean } } = {}
-local stats = { queries = 0, failures = 0, unknownWarnings = 0 }
+local stats = { queries = 0, failures = 0, unknownWarnings = 0, unconfirmed = 0 }
 
 local function idOf(offer: PassOffer): number
 	return Monetization.Offers[offer].Id
@@ -135,9 +137,72 @@ function RobuxPasses.Refresh(player: Player)
 	end
 end
 
--- Achat confirmé par l'événement SERVEUR PromptGamePassPurchaseFinished (RobuxShopService) : possédé tout de suite.
+-- Possession posée par le serveur : après un « oui » de UserOwnsGamePassAsync (ConfirmPurchase), ou MET_Debug
+-- « RobuxPass » (Studio, store de test). Jamais sur la seule foi de PromptGamePassPurchaseFinished (SAV-03).
 function RobuxPasses.SetOwned(player: Player, offer: PassOffer)
 	setState(player, offer, true)
+end
+
+local confirming: { [Player]: { [string]: boolean } } = {}
+
+-- Relecture QA SAV-03 (2026-12-11) : « acheté » annoncé par PromptGamePassPurchaseFinished. Le pass n'est accordé
+-- qu'après un « oui » de UserOwnsGamePassAsync (sous pcall), interrogé toutes les RobuxShopRules.PassConfirmEverySeconds
+-- pendant RobuxShopRules.PassConfirmSeconds au plus (RobuxShopRules.ConfirmPass). YIELD. Renvoie vrai si le pass est
+-- possédé (déjà, ou confirmé maintenant). Une seule confirmation à la fois par joueur et par pass.
+function RobuxPasses.ConfirmPurchase(player: Player, offer: PassOffer): boolean
+	if RobuxPasses.Owns(player, offer) then
+		return true
+	end
+	local id = idOf(offer)
+	if not RobuxShopRules.OfferVisible(id) then
+		return false
+	end
+	local busy = confirming[player]
+	if busy == nil then
+		busy = {}
+		confirming[player] = busy
+	end
+	if busy[offer] then
+		return false
+	end
+	busy[offer] = true
+	local granted, detail = RobuxShopRules.ConfirmPass({
+		owns = function(): boolean?
+			if RobuxPasses.Owns(player, offer) then
+				return true -- confirmé entre-temps par Refresh
+			end
+			stats.queries += 1
+			local ok, result = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+			end)
+			if ok and typeof(result) == "boolean" then
+				return result
+			end
+			stats.failures += 1
+			return nil
+		end,
+		present = function(): boolean
+			return player.Parent == Players
+		end,
+		clock = os.clock,
+		sleep = function(seconds: number)
+			task.wait(seconds)
+		end,
+	})
+	local current = confirming[player]
+	if current then
+		current[offer] = nil
+	end
+	if granted then
+		setState(player, offer, true)
+	elseif detail ~= "NoPlayer" then
+		stats.unconfirmed += 1
+		warn(
+			`[RobuxPasses] Anomalie : achat du pass {offer} annoncé mais non confirmé par Roblox ({detail}) : pass non `
+				.. `accordé ({stats.unconfirmed} cas)`
+		)
+	end
+	return granted
 end
 
 -- Diagnostic (MET_Debug « RobuxShop »).
@@ -149,6 +214,7 @@ function RobuxPasses.Describe(player: Player): { [string]: any }
 		queries = stats.queries,
 		failures = stats.failures,
 		unknownWarnings = stats.unknownWarnings,
+		unconfirmed = stats.unconfirmed,
 	}
 end
 
@@ -158,6 +224,7 @@ function RobuxPasses.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		owned[player] = nil
 		querying[player] = nil
+		confirming[player] = nil
 	end)
 end
 

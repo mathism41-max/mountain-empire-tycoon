@@ -8,7 +8,8 @@
 -- existant `processedPurchases` ({ [string]: entier }, réservé à la boutique depuis la v1, recopié tel quel par
 -- tous les serveurs depuis) porte :
 --   - les reçus : clé = PurchaseId de Roblox, valeur = os.time() de l'attribution (au plus ReceiptHistoryMax, les plus
---     anciens sortent d'abord : un reçu accordé n'est jamais renvoyé par Roblox) ;
+--     anciens sortent d'abord). Relecture QA SAV-08 : Roblox RENVOIE un reçu accordé si la réponse PurchaseGranted
+--     s'est perdue ; l'historique doit donc couvrir les achats récents (voir Config/Monetization.ReceiptHistoryMax) ;
 --   - l'état du pack sous des clés RÉSERVÉES qui commencent par « ~ » (jamais un PurchaseId) : ~pkOffer, ~pkBuy,
 --     ~pkPaid, ~pkX2, ~pkTh (absentes = 0).
 -- Un serveur d'avant ce lot garde ces clés telles quelles (Types/PlayerData.reconcile recopie toute clé texte à
@@ -174,6 +175,86 @@ function RobuxShopRules.ProcessReceipt(ctx: ReceiptContext): (ReceiptDecision, s
 		return "Granted", "Saved"
 	end
 	return "NotProcessedYet", "SaveFailed"
+end
+
+-- ===== Reçu présenté avant la fin du chargement (relecture QA SAV-01, 2026-12-11) =====
+
+-- Roblox rappelle ProcessReceipt dès l'arrivée du joueur pour un reçu en attente ; le chargement du profil prend au
+-- moins un aller-retour DataStore (jusqu'à 30 s si le verrou est encore pris ailleurs). Avant : NotProcessedYet
+-- immédiat, sans nouvel appel dans la session (pack payé, non livré). Maintenant : attente du profil tant que le joueur
+-- est là, au plus ReceiptLoadWaitSeconds, puis ProcessReceipt habituel.
+RobuxShopRules.ReceiptLoadWaitSeconds = 60
+RobuxShopRules.ReceiptLoadPollSeconds = 0.5
+
+export type ProfileWait = {
+	loaded: () -> boolean, -- profil chargé (PlayerDataService.GetProfile ~= nil)
+	present: () -> boolean, -- joueur toujours sur le serveur
+	clock: () -> number, -- horloge monotone (os.clock)
+	sleep: (seconds: number) -> (), -- attente (task.wait) ; les specs l'avancent à la main
+	timeout: number?, -- défaut ReceiptLoadWaitSeconds
+}
+
+-- Attend le profil. Renvoie (chargé ?, détail) : (true, "Loaded") déjà chargé ; (true, "Waited") chargé pendant
+-- l'attente ; (false, "NoPlayer") joueur parti ; (false, "NotLoaded") toujours pas chargé après `timeout` s.
+-- Dans les deux cas « false », l'appelant renvoie NotProcessedYet SANS rien attribuer ni écrire (Roblox renverra le reçu).
+function RobuxShopRules.AwaitProfile(w: ProfileWait): (boolean, string)
+	if w.loaded() then
+		return true, "Loaded"
+	end
+	local timeout = math.max(0, finite(w.timeout or RobuxShopRules.ReceiptLoadWaitSeconds, 0))
+	local start = w.clock()
+	while true do
+		if not w.present() then
+			return false, "NoPlayer"
+		end
+		if w.clock() - start >= timeout then
+			return false, "NotLoaded"
+		end
+		w.sleep(RobuxShopRules.ReceiptLoadPollSeconds)
+		if w.loaded() then
+			return true, "Waited"
+		end
+	end
+end
+
+-- ===== Achat de pass confirmé par Roblox (relecture QA SAV-03, 2026-12-11) =====
+
+-- PromptGamePassPurchaseFinished(« acheté ») ne suffit plus : le pass n'est accordé qu'après un « oui » de
+-- UserOwnsGamePassAsync, interrogé toutes les PassConfirmEverySeconds pendant PassConfirmSeconds au plus.
+RobuxShopRules.PassConfirmSeconds = 60
+RobuxShopRules.PassConfirmEverySeconds = 3
+
+export type PassConfirm = {
+	owns: () -> boolean?, -- réponse de UserOwnsGamePassAsync : true, false, ou nil (appel en échec)
+	present: () -> boolean,
+	clock: () -> number,
+	sleep: (seconds: number) -> (),
+	timeout: number?, -- défaut PassConfirmSeconds
+}
+
+-- Renvoie (accorder ?, détail) : (true, "Owned") sur le premier « oui » ; (false, "NoPlayer") joueur parti ;
+-- (false, "NotOwned") toujours « non » à l'échéance ; (false, "Unknown") aucune réponse valide à l'échéance. Le pass
+-- n'est JAMAIS accordé sans « oui » (un « acheté » falsifié ne donne rien ; un vrai acheteur attend quelques secondes).
+function RobuxShopRules.ConfirmPass(c: PassConfirm): (boolean, string)
+	local timeout = math.max(0, finite(c.timeout or RobuxShopRules.PassConfirmSeconds, 0))
+	local start = c.clock()
+	local lastAnswer: boolean? = nil
+	while true do
+		if not c.present() then
+			return false, "NoPlayer"
+		end
+		local answer = c.owns()
+		if answer == true then
+			return true, "Owned"
+		end
+		if answer == false then
+			lastAnswer = false
+		end
+		if c.clock() - start >= timeout then
+			return false, if lastAnswer == false then "NotOwned" else "Unknown"
+		end
+		c.sleep(RobuxShopRules.PassConfirmEverySeconds)
+	end
 end
 
 -- ===== État du pack (clés réservées de processedPurchases) =====

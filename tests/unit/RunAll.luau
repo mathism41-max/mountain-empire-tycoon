@@ -196,6 +196,9 @@ local EXPECTED_SPECS = {
 	-- comptées comme un échec si elles disparaissent.
 	"KidPassCard.spec",
 	"IconsCarnet.spec",
+	-- Relecture QA de la sauvegarde du 2026-12-11 : verrou de session (SAV-05), panne DataStore (SAV-02), trace d'un
+	-- profil réécrit (SAV-04), champ non fini (SAV-07).
+	"SessionLock.spec",
 }
 
 return function(): boolean

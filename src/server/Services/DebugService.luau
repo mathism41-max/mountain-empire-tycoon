@@ -3396,6 +3396,8 @@ TelemetryService.Register(COMMANDS, resolvePlayer, noPlayer)
 RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Boutique Robux du lancement (DEC-118) : RobuxShopOn, RobuxShop, RobuxReceipt, RobuxPass, RobuxPackReset.
 RobuxShopService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Relecture QA du 2026-12-11 (SAV-02, TP-2) : panne DataStore simulée (SaveFail) et état de la sauvegarde (SaveHealth).
+PlayerDataService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G5 : quêtes du jour et de la semaine (QuestsOn, Quests, QuestsRewind, QuestEvent).
 QuestService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G6 : classements mondiaux (LeaderboardsOn, Leaderboards, LeaderboardsWrite, LeaderboardsRead).
@@ -3436,6 +3438,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in RobuxShopService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in PlayerDataService.Help do
 				table.insert(reply.commands, line)
 			end
 			for _, line in QuestService.Help do
