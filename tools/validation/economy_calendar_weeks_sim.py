@@ -1,6 +1,10 @@
-"""Calendrier des cadeaux par semaines, v2 : plus d'argent, de boosts et de coffres (demande du créateur du 2026-12-11 :
-« ça me convient pas » sur la v1 ; il veut des cadeaux de jeu qui se sentent, à la place des habits, titres et objets
-de Steve ; quelques objets de collection seulement, en option, aux sommets des jours 7 et 14).
+"""Calendrier des cadeaux par semaines. v2 (DEC-146, variante A branchée) : plus d'argent, de boosts et de coffres.
+v3 (proposition du 2026-12-11, retour du créateur) : l'argent, les boosts et les coffres de A, remis dans un ordre où
+chaque jour vaut au moins la veille, plus des cosmétiques désirables à skins de rareté (skis de Steve : Rare, Épique,
+Légendaire, Mythique au jour 7, Divin au jour 14 ; traînée de poudreuse de Steve ; cabine-œuf au jour 8 ; chien de
+Steve au jour 14). Skins de rareté sur les COSMÉTIQUES seulement (jamais sur un bâtiment ni un objet de station), aucun
+vêtement (DEC-100). Variante v3 : contrôles S1 à S5 de A, plus S6v3 (cosmétiques uniques, échelle des skins) et S7
+(chaque jour au moins la veille).
 
 Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_SEMAINES.md (v2, PROPOSITION, rien n'est
 branché avant l'accord du créateur) ; base = Config d'aujourd'hui (CALENDRIER_CADEAUX §11 : 1er cadeau 20 € + Fête de
@@ -98,9 +102,10 @@ CHEST_MONEY, CHEST_CAP_MIN = read_chest_money()
 #    secondes)] ; party : secondes de Fête ×2 ; m / floor : minutes de recette (au moins floor €) ; opt : objet de
 #    collection en option (sommet seulement).
 # ---------------------------------------------------------------------------------------------------------------------
-def gift(m=0, floor=0.0, party=0, boosts=(), chests=(), cocoa=0, opt=None, speed=0, decor=None):
+def gift(m=0, floor=0.0, party=0, boosts=(), chests=(), cocoa=0, opt=None, speed=0, decor=None, cosm=()):
+    """cosm : cosmétiques exclusifs du calendrier (v3), (famille, nom, rareté du skin ou None) ; aucun effet d'argent."""
     return dict(m=m, floor=floor, party=party, boosts=list(boosts), chests=list(chests), cocoa=cocoa, opt=opt,
-                speed=speed, decor=decor)
+                speed=speed, decor=decor, cosm=list(cosm))
 
 
 X3, X4, X5 = (3, EARNED[3]), (4, EARNED[4]), (5, EARNED[5])
@@ -195,6 +200,49 @@ def variant_b():
         gift(m=5, floor=30, chests=["Glow"]),
         gift(m=10, floor=60, party=180, chests=["Pine"]),
         gift(m=10, floor=60, boosts=[X4], chests=["Glow"]),
+    ]
+    return w1, w2, gen
+
+
+# --- v3 (proposition) : argent, boosts et coffres de A, dans l'ordre « chaque jour au moins la veille » ; cosmétiques.
+RARITY_RANK = {"Common": 0, "Rare": 1, "Epic": 2, "Legendary": 3, "Mythic": 4, "Divine": 5}
+WORN = ("skis", "traînée", "compagnon")  # familles portées : seules à recevoir un skin de rareté (créateur)
+SKIS, TRAIL, DOG, CABIN = "skis", "traînée", "compagnon", "monument"
+
+
+def variant_v3():
+    w1 = [  # cadeaux 3 à 7 (4 et 5 : contenu validé par le créateur, plus le skin du jour)
+        gift(chests=["IceKey"]),                                              # 3 : clé de glace (Config)
+        gift(chests=["Pine", "Alpine"], cocoa=2,
+             cosm=[(SKIS, "skis en bois de Steve", "Rare")]),                 # 4 : validé + skis de Steve (bleu)
+        gift(chests=["Glow", "Pine"], cosm=[(SKIS, "skin Épique des skis", "Epic")]),  # 5 : validé + skin violet
+        gift(m=5, floor=30, chests=["Summit"], cocoa=2,
+             cosm=[(SKIS, "skin Légendaire des skis", "Legendary")]),        # 6 : changé
+        gift(m=10, floor=60, chests=["Glow", "Summit"],
+             cosm=[(SKIS, "skin Mythique des skis", "Mythic")]),             # 7 : sommet
+    ]
+    w2 = [  # cadeaux 8 à 14 : l'argent de A, rangé du plus petit au plus grand
+        gift(party=300, chests=["Pine"], cosm=[(CABIN, "cabine-œuf de Steve", None)]),      # 8
+        gift(party=300, chests=["Pine", "Pine"], cocoa=2,
+             cosm=[(TRAIL, "traînée de poudreuse de Steve", "Epic")]),                       # 9
+        gift(m=5, floor=30, chests=["Glow"]),                                                # 10
+        gift(m=5, floor=30, party=180, chests=["Pine"],
+             cosm=[(TRAIL, "skin Légendaire de la traînée", "Legendary")]),                 # 11
+        gift(m=10, floor=60, chests=["Pine"]),                                               # 12
+        gift(m=10, floor=60, party=180, chests=["Pine"],
+             cosm=[(TRAIL, "skin Mythique de la traînée", "Mythic")]),                      # 13
+        gift(m=15, floor=90, chests=["Glow", "IceKey"],
+             cosm=[(DOG, "chien de Steve", "Divine"), (SKIS, "skin Divin des skis", "Divine"),
+                   (TRAIL, "skin Divin de la traînée", "Divine")]),                         # 14 : sommet
+    ]
+    gen = [  # semaine générée : l'argent de A, rangé ; les deux boosts ×3 en fin de semaine
+        gift(party=300, chests=["Pine"]),
+        gift(m=5, floor=30, chests=["Glow"]),
+        gift(m=5, floor=30, party=180, chests=["Pine"]),
+        gift(m=10, floor=60, chests=["Pine"]),
+        gift(m=10, floor=60, party=180, chests=["Pine"]),
+        gift(boosts=[X3], chests=["Pine", "Pine"], cocoa=2),
+        gift(boosts=[X3], chests=["Glow"]),
     ]
     return w1, w2, gen
 
@@ -297,6 +345,8 @@ def label(g):
         p.append(f"{g['cocoa']} chocolats")
     if g["opt"]:
         p.append(g["opt"])
+    for fam, nm, r in g.get("cosm", []):
+        p.append(nm + (f" [{r}]" if r and not nm.startswith("skin") else ""))
     return " + ".join(p) or "rien"
 
 
@@ -320,7 +370,7 @@ def main():
     f2 = first_two(cyc)
 
     cals = {"Config (aujourd'hui)": config_calendar(cyc)}
-    for name, fn in (("A tient tout", variant_a), ("B généreuse", variant_b)):
+    for name, fn in (("A tient tout", variant_a), ("B généreuse", variant_b), ("v3 proposée", variant_v3)):
         w1, w2, gen = fn()
         cals[name] = build(f2, w1, w2, gen)
 
@@ -417,6 +467,51 @@ def main():
         opts = [k + 1 for k, g in enumerate(cal) if g["opt"]]
         chk("S6 objets de collection seulement aux sommets 7 et 14, en option, une seule fois", opts == [7, 14],
             f"cadeaux {opts}")
+    # v3 (proposition) : mêmes règles que A, plus l'échelle des cosmétiques et « chaque jour au moins la veille ».
+    name = "v3 proposée"
+    rr, cal = runs[name], cals[name]
+    print(f"\n--- {name}")
+    chk("S1 v3 aucun palier sauté ; aucun palier raccourci de plus de 25 % par un cadeau (5 profils)",
+        all(r["skipped"] == 0 and r["worst"] <= SHORT_MAX for r in rr.values()),
+        f"pire {100 * max(r['worst'] for r in rr.values()):.1f} % (cadeau "
+        f"{max(rr.values(), key=lambda r: r['worst'])['worst_at'][0]})")
+    chk("S2 v3 plafonds des boosts (Fête <= 9 min par cadeau, boosts gagnés de la Config, <= 30 min, <= ×5)",
+        boosts_ok(cal))
+    chk("S3 v3 chocolat de chance : au plus CocoaMaxCups par cadeau, jamais vendu", all(g["cocoa"] <= cups for g in cal))
+    ahead = v7[2] - col[name][2]
+    chk(f"S4 v3 collection : avance du régulier <= {G.DEC120_MAX_AHEAD_WEEKS} sem. (DEC-120) ; les cosmétiques du "
+        "calendrier sont hors de la collection des coffres", ahead <= G.DEC120_MAX_AHEAD_WEEKS, f"{ahead:+.2f} sem.")
+    share = rr["central"]["w1"] / (G.PACK_MONEY_MIN + G.PACK_X2_MIN)
+    w1_top = max((RARITY_RANK[r] for g in cal[:7] for _, _, r in g["cosm"] if r), default=-1)
+    chk(f"S5 v3 pack « Pionnier » : 1re semaine < {100 * PACK_SHARE_MAX:.0f} % du pack en argent ; le pack garde le seul "
+        "Divin de la 1re semaine (motoneige Pionnier) : aucun cosmétique Divin du calendrier avant le cadeau 8",
+        share < PACK_SHARE_MAX and w1_top < RARITY_RANK["Divine"],
+        f"{rr['central']['w1']:.1f} min = {100 * share:.0f} % ; meilleur skin de la 1re semaine : rang {w1_top} (Mythique)")
+    items = [(fam, nm) for g in cal for fam, nm, _ in g["cosm"]]
+    ladders = {}
+    for k, g in enumerate(cal):
+        for fam, _, r in g["cosm"]:
+            if r and fam in (SKIS, TRAIL):
+                ladders.setdefault(fam, []).append((k + 1, RARITY_RANK[r]))
+    asc = all(all(b[1] > a[1] for a, b in zip(v, v[1:])) for v in ladders.values())
+    skin_ok = all(fam in WORN for g in cal for fam, _, r in g["cosm"] if r)
+    top7 = [r for _, _, r in cal[6]["cosm"]]
+    top14 = [r for _, _, r in cal[13]["cosm"]]
+    chk("S6v3 cosmétiques : chacun donné une seule fois ; skins de rareté seulement sur les cosmétiques portés (skis, "
+        "traînée, compagnon), jamais sur un bâtiment ; échelles des skins strictement croissantes ; jour 7 = skin Mythique,"
+        " jour 14 = Divin ; rien après le cadeau 14 (semaines générées : argent, boosts, coffres)",
+        len(items) == len(set(items)) and skin_ok and asc and "Mythic" in top7 and "Divine" in top14
+        and not any(g["cosm"] for g in cal[14:]),
+        "skis " + " -> ".join(f"{k}:{r}" for k, r in ladders.get(SKIS, [])) + " ; traînée "
+        + " -> ".join(f"{k}:{r}" for k, r in ladders.get(TRAIL, [])))
+    vals = [money_of(g, G.open_times(30, 30, len(cal))[k])[0] for k, g in enumerate(cal[:28])]
+    week1_ok = all(cal[k]["cosm"] for k in range(3, 7))  # jours 4 à 7 : chaque jour, un skin de rang plus haut
+    mono = all(vals[k + 1] >= vals[k] - 1e-9 for w in (1, 2, 3) for k in range(7 * w, 7 * w + 6))
+    chk("S7 v3 chaque jour au moins la veille : semaines 2, 3 et 4, l'argent du jour (joueur moyen) ne baisse jamais "
+        "d'un jour au suivant ; semaine 1 (argent tenu par le pack) : un skin de rang plus haut chaque jour, du 4 au 7",
+        mono and week1_ok, "semaine 2 : " + ", ".join(f"{v:.1f}" for v in vals[7:14]) + " ; générée : "
+        + ", ".join(f"{v:.1f}" for v in vals[14:21]))
+
     ok = all(results)
     print(f"\n{sum(results)}/{len(results)} contrôles OK")
     return 0 if ok else 1

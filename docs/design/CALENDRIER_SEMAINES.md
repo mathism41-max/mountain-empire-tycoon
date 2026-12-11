@@ -1,140 +1,172 @@
-# Calendrier des cadeaux : plus d'argent, de boosts et de coffres (propositions v2)
+# Calendrier des cadeaux v3 : l'argent de la version A, avec des skins de rareté qui donnent envie de revenir
 
-Version 2.0 · 2026-12-11 (remplace la v1.0 : habits, titres et objets de Steve refusés, « ça me convient pas ») · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
-Statut : **proposition**, en attente du créateur. **Rien n'est branché** ; la Config n'a pas changé.
-Demande du créateur : des cadeaux de jeu qui se sentent (argent, boosts, coffres), et seulement quelques objets de collection, en option, aux sommets (jours 7 et 14).
-Simulateur : `py -3 -I -X utf8 tools/validation/economy_calendar_weeks_sim.py` (5 profils de joueurs, collection sur 200 parties). Exécuté localement le 2026-12-11 : **10/10 contrôles OK**.
-Base : la Config d'aujourd'hui. Les cadeaux 1 et 2 ne changent pas : 20 € + Fête de 5 min + coffre en pin, puis coffre de glace Épique+. La clé de glace du 3e cadeau ne change pas non plus.
+Version 3.0 · 2026-12-11 · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
+Statut : **proposition**. La Config reste la version A (DEC-146, branchée). **La v3 n'est pas branchée** : elle attend le créateur.
+Retour du créateur sur la v1 et la v2 :
+- jours 4 et 5 validés ;
+- jour 6 à changer ;
+- jour 7 : les **skis en bois avec un skin de rareté** (Mythique ou Divin) ;
+- skins aux couleurs de rareté acceptés **sur les cosmétiques seulement** (ni bâtiments, ni objets) ;
+- jour 8 : « voir plus grand » qu'une plaque ;
+- jour 9 : un titre n'est pas assez tape-à-l'œil ;
+- **chaque jour donne mieux que la veille** ; en semaine 1, les jours 2 à 4 doivent donner envie de revenir.
+
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_calendar_weeks_sim.py` (variante « v3 proposée », contrôles S1 v3 à S7 v3). Exécuté localement le 2026-12-11 : **18/18 contrôles OK**. Les versions A (Config) et B restent simulées.
 
 ---
 
 ## 0. En bref
 
-- **A, recommandée, tient toutes les règles.**
-  - Sur 30 cadeaux, elle donne **2,3 fois plus** qu'aujourd'hui : 311 minutes de recette au lieu de 135.
-  - Une semaine générée (à partir du 15e cadeau) vaut environ **102 minutes de recette** au lieu de 32. Elle contient deux boosts ×3 de 15 min et 8 coffres.
-- **La 1re semaine ne peut pas donner plus d'argent.** La règle du pack Pionnier l'en empêche : aujourd'hui, elle vaut déjà 56 % du pack (limite : 60 %). A la remplit donc de **coffres et de chocolats de chance** ; l'argent arrive dès la 2e semaine.
-- **B est plus généreuse.** Elle donne des boosts ×3 dès la 1re semaine (504 minutes sur 30 cadeaux). **Son prix :**
-  - la 1re semaine vaut **189 % du pack** (règle : moins de 60 %) ;
-  - un seul cadeau raccourcit un palier de **37 %** (règle : 25 % au plus).
-- **Prix commun à A et à B : le contenu du lancement finit plus tôt.**
-
-| Joueur moyen (30 min par jour) | Aujourd'hui | A | B |
-|---|---|---|---|
-| Fin du contenu, en heures de jeu | ≈ 25 h 20 | ≈ 21 h | ≈ 18 h 45 |
-| Fin du contenu, en jours | ≈ 51 jours | ≈ 42 jours | ≈ 37 jours |
-
-  C'est moins que les « ~29 h gardées » de DEC-144 point 6 : **à trancher par le créateur**. La 1re saison, environ 2 semaines après la sortie, arrive dans tous les cas avant la fin du contenu de ce joueur.
+- **L'argent, les boosts et les coffres sont ceux de A**, rangés pour que l'argent ne baisse jamais d'un jour au suivant, en semaine 2 et dans les semaines générées.
+  - Le seul changement de contenu est le jour 6 : un coffre du sommet et 2 chocolats remplacent la Fête de 3 min et le coffre alpin.
+  - Sur 30 cadeaux : 307 minutes de recette, contre 312 pour A. La fin du contenu bouge de 2 minutes.
+- **3 points d'escalade.**
+  1. **Jours 2 à 4 forts** : coffre de glace Épique+, puis clé de glace Légendaire+, puis **les skis en bois de Steve** (skin Rare), visibles à chaque descente.
+  2. **Jour 7** : les skis passent au **skin Mythique**, en rouge brillant. Ils montent d'un skin chaque jour : Rare, Épique, Légendaire, Mythique.
+  3. **Jour 14, plus grand encore** : le **chien de Steve en skin Divin**. Les skis et la traînée passent eux aussi au **Divin**, en arc-en-ciel doré. La clé de glace et 15 min de recette s'y ajoutent.
+- **Jour 8** : la **cabine-œuf de Steve**, un monument de la place qui s'allume la nuit. C'est un monument, donc sans skin de rareté.
+- **Jour 9** : à la place du titre, la **traînée de poudreuse de Steve** (skin Épique), qui monte ensuite en Légendaire (jour 11), Mythique (jour 13) et Divin (jour 14).
+- **Pack Pionnier** : la 1re semaine reste à 55 % du pack en argent (limite : 60 %). Le pack garde **le seul Divin de la 1re semaine**, la motoneige Pionnier : le meilleur skin du calendrier, cette semaine-là, est Mythique.
+- **Aucun vêtement** (DEC-100 tient toujours) : skis, traînée, compagnon et monument seulement.
 
 ---
 
 ## 1. Le calendrier jour par jour (pour le créateur)
 
-« min » = minutes de recette du joueur moyen au moment du cadeau. Les Fêtes et les boosts sont comptés comme si le joueur les lançait tout de suite. Chaque coffre compte l'argent moyen de son bonus (BONUS_COFFRES).
+« min » = minutes de recette du joueur moyen au moment du cadeau. Fêtes et boosts sont comptés comme lancés tout de suite. Chaque coffre compte l'argent moyen de son bonus.
 
-| Cadeau | Aujourd'hui (Config) | **A, recommandée** | B, généreuse |
+| Cadeau | Ce que le joueur reçoit | Pourquoi c'est mieux que la veille | Argent |
 |---|---|---|---|
-| 1 | 20 € + Fête 5 min + coffre en pin (5 min) | inchangé | inchangé |
-| 2 | coffre de glace Épique+ | inchangé | inchangé |
-| 3 | clé de glace | inchangé | inchangé |
-| 4 | pin + vitesse invisible (0 min) | **pin + alpin + 2 chocolats de chance** (0,3 min) | Fête 5 min + pin + alpin + 2 chocolats (5,3 min) |
-| 5 | aurore + décor Commun (0,5 min) | **aurore + pin** (0,5 min) | **boost ×3 15 min** + aurore + pin (30 min) |
-| 6 | 5 min + Fête 3 min + pin (8 min) | 5 min + Fête 3 min + **alpin** (8,3 min) | comme A |
-| 7, sommet | 10 min + aurore + décor Rare (10,4 min) | 10 min + aurore + **sommet** + *option : un décor exclusif* (11,5 min) | 10 min + **boost ×3 15 min** + aurore + sommet + *option* (41,5 min) |
-| 8 | Fête 5 min + pin | inchangé | inchangé |
-| 9 | Fête 3 min + pin (3 min) | **5 min** + Fête 3 min + pin (8 min) | comme A |
-| 10 | 5 min + pin | **10 min** + pin | comme A |
-| 11 | pin + vitesse invisible (0 min) | **Fête 5 min + 2 pins + 2 chocolats** (5 min) | **boost ×3 15 min** + 2 pins + 2 chocolats (30 min) |
-| 12 | aurore + décor Commun (0,5 min) | **5 min** + aurore (5,5 min) | comme A |
-| 13 | 5 min + Fête 3 min + pin (8 min) | **10 min** + Fête 3 min + pin (13 min) | comme A |
-| 14, sommet | 10 min + aurore + décor Rare + clé de glace (13,8 min) | **15 min** + aurore + clé de glace + *option : un compagnon ou un monument exclusif* (18,8 min) | 10 min + **boost ×4 12 min** + aurore + clé + *option* (49,8 min) |
-| **Semaine générée**, jour 1 | Fête 5 min + pin | Fête 5 min + pin | comme A |
-| jour 2 | Fête 3 min + pin | **5 min** + Fête 3 min + pin | comme A |
-| jour 3 | 5 min + pin | **10 min** + pin | **boost ×3 15 min** + pin |
-| jour 4 | pin + vitesse invisible | **boost ×3 15 min + 2 pins + 2 chocolats** | comme A |
-| jour 5 | aurore + décor Commun | **5 min** + aurore | comme A |
-| jour 6 | 5 min + Fête 3 min + pin | **10 min** + Fête 3 min + pin | comme A |
-| jour 7 | 10 min + aurore + décor Rare | **boost ×3 15 min** + aurore | 10 min + **boost ×4 12 min** + aurore |
-| **Valeur d'une semaine générée** | ≈ 32 min, 7 coffres | **≈ 102 min, 8 coffres** | ≈ 138 min, 8 coffres |
+| 1 | 20 € + Fête ×2 de 5 min + coffre en pin (Config) | le 1er cadeau | 5 min |
+| 2 | **coffre de glace Épique ou mieux** (Config) | un coffre rare garanti, ouvert dans l'arène | 0,5 min |
+| 3 | **clé de glace : Légendaire ou mieux** (Config) | la rareté garantie monte d'un cran | 3,3 min |
+| 4 | coffre en pin + coffre alpin + 2 chocolats de chance (validé) + **les skis en bois de Steve, skin Rare (bleu)** | le 1er objet **à soi pour toujours**, visible à chaque descente ; l'écran « Demain » montre la barre des skins (1/5) | 0,3 min |
+| 5 | coffre de l'aurore + coffre en pin (validé) + **skin Épique des skis (violet)** | les skis changent de couleur ; le coffre de l'aurore remplace l'alpin | 0,5 min |
+| 6 *(changé)* | 5 min de recette + **coffre du sommet** + 2 chocolats + **skin Légendaire des skis (or brillant)** | 1er argent de la semaine depuis le jour 1 ; coffre du sommet ; skin doré | 6 min |
+| 7, sommet | 10 min + coffre de l'aurore + coffre du sommet + **skin Mythique des skis (rouge brillant)** | le plus gros argent et les plus beaux skis de la semaine | 11,5 min |
+| 8 | Fête 5 min + coffre en pin + **la cabine-œuf de Steve** (monument de la place, s'allume la nuit, les clients s'y prennent en photo) | un **monument**, plus grand qu'une plaque | 5 min |
+| 9 | Fête 5 min + 2 coffres en pin + 2 chocolats + **traînée de poudreuse de Steve, skin Épique** | un effet qui se voit à chaque virage, et un coffre de plus | 5 min |
+| 10 | 5 min + coffre de l'aurore | plus d'argent, coffre de l'aurore | 5,5 min |
+| 11 | 5 min + Fête 3 min + coffre en pin + **skin Légendaire de la traînée** | plus d'argent, traînée dorée | 8 min |
+| 12 | 10 min + coffre en pin | plus d'argent | 10 min |
+| 13 | 10 min + Fête 3 min + coffre en pin + **skin Mythique de la traînée** | plus d'argent, traînée rouge brillant | 13 min |
+| 14, grand sommet | 15 min + coffre de l'aurore + **clé de glace** (DEC-120) + **le chien de Steve, skin Divin** + **skin Divin des skis et de la traînée** | tout passe au Divin ; un compagnon qui suit le joueur partout | 18,8 min |
+| **Semaine générée**, jour 1 | Fête 5 min + coffre en pin | — | 5 min |
+| jour 2 | 5 min + coffre de l'aurore | plus d'argent | 5,5 min |
+| jour 3 | 5 min + Fête 3 min + coffre en pin | plus d'argent | 8 min |
+| jour 4 | 10 min + coffre en pin | plus d'argent | 10 min |
+| jour 5 | 10 min + Fête 3 min + coffre en pin | plus d'argent | 13 min |
+| jour 6 | **boost ×3 15 min** + 2 coffres en pin + 2 chocolats | un boost ×3 | 30 min |
+| jour 7 | **boost ×3 15 min** + coffre de l'aurore | 2e boost, coffre de l'aurore | 30,4 min |
 
-**Après la 2e semaine** : la semaine générée se répète, avec le même argent, les mêmes boosts et les mêmes coffres. Elle ne redonne jamais un objet exclusif. Ce qui change d'une semaine à l'autre, c'est ce qui sort des coffres. Une **semaine de saison** (thème, objets de la saison) peut remplacer une semaine générée : elle repassera par le simulateur.
-
-**Objets de collection** : seulement aux cadeaux 7 et 14, en option. Le simulateur leur donne une valeur nulle en argent (aucun effet de simulation). Les décors Commun et Rare du catalogue, donnés aujourd'hui aux jours 5 et 7, sont retirés.
+- **La semaine générée se répète.** Elle reprend exactement le contenu de A, rangé du plus petit au plus grand : les deux boosts ×3 passent aux jours 6 et 7. Elle ne donne pas de cosmétique ; ce sont les coffres qui changent ce qu'on reçoit.
+- **Option pour plus tard** : un skin de saison des skis de Steve (sans couleur de rareté) apporté par chaque saison.
+- **Semaine 1** : l'argent ne peut pas monter, à cause de la règle du pack (§2). L'escalade se fait donc par les coffres (Épique+, puis Légendaire+) et par le skin des skis, qui monte d'un rang chaque jour du 4 au 7.
+- **Les jours 4 et 5 validés** gardent tout leur contenu ; seul le skin du jour s'ajoute. Si le créateur ne veut rien ajouter au jour 5, l'échelle peut aller directement du Rare au Légendaire.
 
 ---
 
-## 2. Règles tenues par A (contrôlées)
+## 2. Contrôles (variante v3, exécutés le 2026-12-11)
 
-| Règle | Contrôle | A | B |
+| Règle | Résultat v3 | Version A (Config) |
+|---|---|---|
+| Aucun palier sauté | 0 | 0 |
+| Aucun palier raccourci de plus de 25 % par un cadeau (5 profils) | **20,0 %** au pire (joueur de 15 min par jour, cadeau 20) | 21,5 % |
+| Plafonds des boosts (Fête ≤ 9 min par cadeau ; boosts gagnés de la Config ; ≤ 30 min par jour ; ≤ ×5) | oui | oui |
+| Chocolat de chance : jamais vendu, au plus 2 par cadeau | oui | oui |
+| Collection : au plus +2,5 semaines d'avance (DEC-120). Les cosmétiques du calendrier sont hors de la collection des coffres | **+1,55 sem.** | +1,86 sem. |
+| Pack Pionnier : 1re semaine sous 60 % en argent, et aucun Divin du calendrier avant le cadeau 8 | **55 %** ; meilleur skin de la semaine : Mythique | 59 % |
+| Cosmétiques donnés une seule fois ; skins de rareté seulement sur les cosmétiques portés ; échelles strictement croissantes ; jour 7 Mythique, jour 14 Divin | oui (skis 4:Rare → 5:Épique → 6:Légendaire → 7:Mythique → 14:Divin ; traînée 9:Épique → 11 → 13 → 14:Divin) | — |
+| Chaque jour au moins la veille : en semaines 2 à 4, l'argent ne baisse jamais ; en semaine 1, un skin de rang plus haut chaque jour du 4 au 7 | oui (semaine 2 : 5,0 / 5,0 / 5,5 / 8,0 / 10,0 / 13,0 / 18,8 min) | non (A : 5 puis 8 puis 10 puis 5…) |
+| Recette donnée par 30 cadeaux | 306,7 min | 311,5 min |
+| Avance sur la courbe B, joueur moyen | 7 h 58 (A : 8 h 00) ; fin du contenu vers 21 h, comme A | — |
+
+L'écart de collection entre v3 (+1,55) et A (+1,86) est du bruit de tirage, environ ±0,3 semaine. La v3 donne un coffre du sommet au lieu d'un alpin, une seule fois.
+
+---
+
+## 3. Cosmétiques et skins nécessaires
+
+| Objet | Existe déjà ? | À faire | Art (estimation) | Code (estimation) |
+|---|---|---|---|---|
+| **Skis en bois de Steve** | **oui** : `MET_Skis_Emile` et son bâton (ce sont déjà les skis équipés du joueur, `Config/Equipment`). Les skis du catalogue changent seulement l'image du dessus (`MET_Skis_Emile_SkiTop`, bande `Stripe`) | 5 skins de rareté : Rare bleu, Épique violet, Légendaire or brillant, Mythique rouge brillant, Divin arc-en-ciel doré (règles de l'ART_BIBLE §47) | ~0,5 j (5 images de dessus + bandes ; brillant et reflets) | ~0,5 j (choix du skin, 5 bits sauvegardés hors de l'ordre des coffres) |
+| **Effet Divin animé** (skis, traînée, chien) | le style `Rainbow` existe pour les cadres d'interface (`Config/Rarities`), pas en 3D | un dégradé doré qui tourne lentement | ~0,5 j | ~0,25 j |
+| **Traînée de poudreuse de Steve** | des traînées existent : `TrailFlakes`, `TrailBlueMist`, `TrailStars` (Rare) | 1 réglage de particules, en 4 skins (Épique, Légendaire, Mythique, Divin) | ~0,5 j | ~0,25 j |
+| **Chien de Steve** (compagnon) | **en partie** : le chien d'attelage `MET_Animal_SledDog_Run` existe, avec un rig quadrupède ; le suivi des compagnons existe (`CompanionService`, `Config/Companions`) | animations Idle, Walk, Sit et Joy ; pelage Divin ; nom (narration) | ~1 à 1,5 j (rig réutilisé, au lieu de 2 j) ; **action manuelle** : publier les animations | ~0,5 j |
+| **Cabine-œuf de Steve** (monument) | non | modèle de la cabine rouge des années 60, éclairage de nuit | ~1 j | ~0,5 j (emplacement fixe + `GrantGift` + photo des clients) |
+| **Écran « Demain »** et barre des skins (1/5) | l'écran du cadeau existe (DEC-146) | silhouette du cadeau suivant, barre de progression des skins | — | ui-ux ~0,5 j |
+| **Total** | | | **~3,5 à 4 j d'Art** | **~2,5 j de code + 0,5 j d'UI** |
+
+Sauvegarde : environ 11 identifiants (5 skins de skis, 4 skins de traînée, chien, cabine), rangés hors de l'ordre figé des coffres, comme les objets du pack. Le budget DEC-065 est à vérifier par le Lead.
+
+---
+
+## 4. Proposition pour `PLAN_BOUTIQUE.md` (rien n'est appliqué)
+
+**Le risque.** Le calendrier donne gratuitement un skin Mythique au jour 7, puis un compagnon et des skins Divins au jour 14. Si rien ne les distingue des objets vendus, trois choses perdent de leur attrait : un Divin tiré d'un coffre de l'aurore (129 R$), le titre doré du VIP, et la motoneige du pack.
+
+**Règle de complémentarité proposée : trois familles qui ne se mélangent jamais.**
+
+| Famille | D'où elle vient | Ce qu'elle dit du joueur | Règle |
 |---|---|---|---|
-| Aucun palier sauté | S1 | 0 | 0 |
-| Aucun palier raccourci de plus de 25 % par un cadeau (5 profils) | S1 | **21,5 %** au pire (joueur de 15 min par jour, cadeau 18) | **37,3 %** (cadeau 5) : **ne tient pas** |
-| Plafonds des boosts (COFFRES_V7 §18, DEC-144 point 7) : Fête au plus 9 min par cadeau ; boosts gagnés de la Config seulement (×3 15 min, ×4 12 min), au plus 30 min par jour, au plus ×5, un seul à la fois | S2 | oui | oui |
-| Chocolat de chance : jamais vendu, au plus 2 par cadeau | S3 | oui | oui |
-| Collection : au plus +2,5 semaines d'avance (DEC-120) | S4 | **+1,86 sem.** (aujourd'hui +1,70) | +1,86 sem. |
-| Pack Pionnier : 1re semaine sous 60 % du pack (joueur moyen) | S5 | **59 %** (aujourd'hui 56 %) | **189 %** : **ne tient pas** |
-| Objets de collection seulement aux cadeaux 7 et 14, en option | S6 | oui | oui |
+| **Héritage de Steve** | calendrier seulement | « je reviens chaque jour » | jamais vendue, jamais en coffre ; un seul modèle par objet (les skis de Steve, sa traînée, son chien) ; petit sceau « Héritage » sur la carte de l'objet |
+| **Collection** | coffres (gagnés ou achetés) | « je collectionne » | inchangée : 115 objets, chances affichées |
+| **Boutique** | achat direct en Robux | « je choisis mon style » | jamais dans le calendrier ni dans un coffre |
 
-**Pourquoi pas plus de coffres alpins, du sommet ou de l'aurore** : la collection est la limite. Remplacer 3 pins par 3 alpins chaque semaine donne +4,4 semaines d'avance, et c'est refusé. Ajouter des **pins** coûte peu, car ils donnent surtout des objets Communs : tous les coffres en plus de A (1 pin de plus par semaine, et les coffres de la 1re semaine) font +0,16 semaine. A ajoute donc des pins chaque semaine, et des coffres plus rares seulement pendant la 1re semaine.
+**Ce qui reste attractif en boutique, et comment le garder.**
+1. **Pack Pionnier** : il reste le seul Divin de la 1re semaine (contrôle S5 v3). Ajouter au texte : « la seule motoneige Divine du jeu ».
+2. **Coffres en Robux** : le calendrier ne donne qu'un modèle par famille Héritage. Les 115 objets de la collection, dont 8 Divins avec leurs capacités, ne se gagnent que par les coffres. Le calendrier fait découvrir les raretés et donne envie des autres.
+3. **Nouveau, à la mise à jour 1 : un « atelier des skins »**, en vente directe.
+   - Il vend des **skins de rareté pour les cosmétiques de la collection que le joueur possède déjà** : glisses, traînées, compagnons. On choisit l'objet et la couleur.
+   - **Jamais pour les objets Héritage.** Jamais sur un bâtiment ni un objet de station (règle du créateur).
+   - C'est la suite naturelle : le calendrier montre ce qu'est un skin de rareté, la boutique laisse en mettre partout.
+   - Les prix sont à caler avec `economy_robux_prices_sim.py` **avant** toute décision. Piste : Épique au prix d'un coffre du sommet (49 R$), Divin sous le pass VIP.
+4. **VIP** : garder la traînée dorée déjà proposée (§3.3 du plan), dans la famille Boutique. Ne jamais lui donner un skin des skis de Steve.
+5. **Offre de la semaine** (mise à jour 1) : seulement des objets de la famille Boutique.
+6. **Rien ne s'achète pour avancer dans le calendrier** : pas de « rattraper un jour », pas de « débloquer le skin suivant ». De toute façon, un jour manqué ne fait rien perdre (DEC-110).
 
-**Pourquoi pas de boost dans la 1re et la 2e semaine de A** : un boost ×3 de 15 min vaut 30 min de recette. Pour un joueur de 15 à 20 min par jour, encore aux paliers 4 et 5 (90 min chacun), un seul boost raccourcit le palier de 27 %. Ce n'est plus le cas à partir de la 3e semaine (21,5 % au pire).
-
----
-
-## 3. Ce que l'argent en plus change
-
-| | Aujourd'hui | A | B |
-|---|---|---|---|
-| Recette donnée par 30 cadeaux (minutes) | 135 | 311 (×2,3) | 504 (×3,7) |
-| Avance sur la courbe B jusqu'à la fin du contenu (joueur moyen) | 3 h 38 | 8 h 00 (**+4 h 22**) | 10 h 15 (**+6 h 36**) |
-| Avance, joueur de 15 min par jour | 6 h 35 | 12 h 53 (+6 h 18) | 15 h 31 (+8 h 56) |
-| Avance, très actif (2 h par jour) | 1 h 01 | 1 h 28 (+0 h 27) | 3 h 13 (+2 h 12) |
-| Paliers | aucun sauté | aucun sauté ; ils arrivent plus tôt d'autant | aucun sauté ; un cadeau raccourcit un palier de 37 % |
-
-- **Qui profite le plus** : les joueurs courts. Pour eux, un cadeau pèse lourd face à leur temps de jeu. C'est voulu pour la fidélité, mais leur contenu finit plus tôt.
-- **Les très actifs** ne changent presque pas : un cadeau par jour pèse peu dans 2 h de jeu.
-- **Les boosts du calendrier** prennent 15 min sur les 30 min de boosts gagnés permis par jour. Il reste 15 min pour les coffres et les quêtes, et le plus fort s'applique, les autres attendent (COFFRES_V7 §18).
+**Ce que ça change au lancement** : rien. Les 8 produits du 26/12 restent les mêmes. L'atelier des skins et le sceau « Héritage » sont pour la mise à jour 1, après accord.
 
 ---
 
-## 4. Questions pour le créateur
+## 5. Questions pour le créateur
 
-1. **A (recommandée) ou B ?** B dépasse 2 règles (pack Pionnier et palier raccourci), avec les prix du §2.
-2. **Durée du contenu** : avec A, le joueur moyen finit vers 21 h au lieu d'environ 25 h aujourd'hui (DEC-144 point 6 disait « ~29 h gardées »). On accepte, ou on garde les cadeaux d'argent plus bas ?
-3. **Options des sommets** : un décor exclusif au cadeau 7, un compagnon ou un monument au cadeau 14 ? Ou rien que des cadeaux de jeu ?
-
----
-
-## 5. Critères d'acceptation (après l'accord, testables en `_DEV`)
-
-- [ ] Profil neuf : les cadeaux 1 à 14 donnent exactement la colonne choisie du §1. Le 15e donne le jour 1 de la semaine générée, et la semaine générée se répète à l'identique.
-- [ ] Un boost ×3 offert s'ajoute à la réserve des boosts gagnés. Il compte dans les 30 min par jour, ne se cumule pas avec un autre temporaire (le plus fort s'applique) et n'est jamais au-dessus de ×5.
-- [ ] Une Fête offerte prolonge la Fête active sans dépasser 9 min de reste.
-- [ ] 2 chocolats offerts avec 2 tasses déjà actives : ils vont dans le sac, aucun n'est perdu. Le chocolat n'apparaît jamais en vitrine ni à l'atelier.
-- [ ] Les coffres offerts ont les mêmes chances et les mêmes bonus que les coffres gagnés ailleurs (plafond de 6 min d'argent de bonus par jour).
-- [ ] Après une reconnexion ou un changement de serveur, aucun cadeau n'est redonné (numéro du cadeau = `streak`).
-- [ ] `economy_calendar_weeks_sim.py`, `economy_daily_gifts_sim.py`, `skilltree_xp_sim.py` et `economy_progression_check.py` passent avec la Config appliquée.
+1. La v3 vous convient-elle : skis Rare → Mythique du jour 4 au jour 7, cabine-œuf au jour 8, traînée au jour 9, chien et tout en Divin au jour 14 ?
+2. Jour 5 (validé) : ajouter le skin Épique, ou passer directement du Rare au Légendaire ?
+3. Le chien du jour 14 est-il Divin ? Ou bien Mythique, pour garder le Divin aux coffres et seulement aux skis ?
+4. Boutique : oui à la règle des trois familles et à un atelier des skins à la mise à jour 1 ?
 
 ---
 
-## 6. Sortie du simulateur (2026-12-11, 200 parties)
+## 6. Critères d'acceptation (après l'accord, testables en `_DEV`)
+
+- [ ] Profil neuf : les cadeaux 1 à 14 donnent exactement le tableau du §1. Le 15e donne le jour 1 de la semaine générée.
+- [ ] Le 4e cadeau équipe les skis de Steve en skin Rare. Chaque skin reçu ensuite s'ajoute au choix, et les skins déjà reçus restent.
+- [ ] Le skin équipé se voit sur les autres joueurs du serveur.
+- [ ] Les objets Héritage n'apparaissent jamais en vitrine, à l'atelier, dans un coffre ni dans un produit Robux. Leur effet est nul : la recette d'une minute de référence est la même au centime près, avec et sans eux.
+- [ ] La cabine-œuf se pose sur son emplacement fixe sans chevauchement (`economy_construction_spots_check.py`).
+- [ ] Le chien ne bloque jamais un client ni la file, et peut être rangé dans les Paramètres.
+- [ ] Après une reconnexion ou un changement de serveur, rien n'est redonné (numéro du cadeau = `streak`).
+- [ ] `economy_calendar_weeks_sim.py` passe, avec son contrôle K1 basculé sur la v3 si elle est choisie.
+
+---
+
+## 7. Sortie du simulateur (2026-12-11, 200 parties)
 
 ```
-  Config (aujourd'hui) | 30 cadeaux : central  134.9 | avance central 218.3 ; pire palier raccourci 15.4 % ; 1re semaine 27.9 min = 56 % du pack
-  A tient tout         | 30 cadeaux : central  311.5 | avance : départ rapide 773.3 (+378.1) | court 651.4 (+341.8) | central 480.4 (+262.1) | long 242.1 (+122.9) | très actif 88.0 (+26.8)
-                       | pire palier raccourci : départ rapide 21.5 % (cadeau 18) ; paliers sautés 0 ; 1re semaine 29.5 min = 59 % du pack
-  B généreuse          | 30 cadeaux : central  504.5 | avance central 614.6 (+396.2)
-                       | pire palier raccourci : départ rapide 37.3 % (cadeau 5) ; 1re semaine 94.5 min = 189 % du pack
-  Collection : Config +1.70 sem. ; A +1.86 sem. ; B +1.86 sem.
+  v3 proposée          | 30 cadeaux : central  306.7
+                       | avance : départ rapide 768.1 (+372.9) | court 651.9 (+342.2) | central 478.2 (+259.9) | long 225.1 (+105.9) | très actif 85.9 (+24.7)
+                       | pire palier raccourci : départ rapide 20.0 % (cadeau 20) ; paliers sautés 0 ; 1re semaine 27.3 min = 55 % du pack
+  v3 proposée          | médiane sem.  46, 186/200 en 1 an, moyenne  45.9 (avance +1.55 sem.)
  [OK] K0 moteur : la Config redonne l'avance de economy_daily_gifts_sim (J8) : +1.70 sem.
- [OK] S1 (A) pire 21.5 %   [OK] S2   [OK] S3   [OK] S4 (A) +1.86 sem.   [OK] S5 (A) 59 %   [OK] S6
- [INFO] B : S1 pire 37.3 % ; S5 189 % du pack
-10/10 contrôles OK
+ [OK] K1 Config Daily (DEC-146) = variante A : cadeaux 1 et 4 à 14, semaine générée ; glace aux 2e, 3e et 14e : cadeau par cadeau
+ [OK] S1 v3 ... pire 20.0 % (cadeau 20)
+ [OK] S2 v3 plafonds des boosts   [OK] S3 v3 chocolat
+ [OK] S4 v3 collection : +1.55 sem.
+ [OK] S5 v3 pack : 27.3 min = 55 % ; meilleur skin de la 1re semaine : rang 4 (Mythique)
+ [OK] S6v3 cosmétiques : skis 4:1 -> 5:2 -> 6:3 -> 7:4 -> 14:5 ; traînée 9:2 -> 11:3 -> 13:4 -> 14:5 (rangs : 1 Rare … 5 Divin)
+ [OK] S7 v3 chaque jour au moins la veille : semaine 2 : 5.0, 5.0, 5.5, 8.0, 10.0, 13.0, 18.8 ; générée : 5.0, 5.5, 8.0, 10.0, 13.0, 30.0, 30.4
+18/18 contrôles OK
 ```
 
-Essais écartés (même simulateur, script d'exploration non gardé) : 3 coffres alpins à la place de 3 pins chaque semaine (+4,4 semaines de collection) ; un boost ×3 au 11e cadeau (palier raccourci de 27 % pour les joueurs de 15 à 20 min par jour).
-
-Limites :
-- Le modèle d'argent est celui de `economy_daily_gifts_sim` : courbe B de l'étape 1, Fêtes et boosts pris tout de suite (le cas le plus fort).
-- Les heures de fin du contenu sont des ordres de grandeur.
-- Le plaisir réel des boosts et des coffres n'est pas simulé : il est à juger sur PS5.
+Historique : la v1.0 (habits et titres de Steve) a été refusée. La v2.0, variante A, est branchée (DEC-146). La variante B (généreuse) reste simulée pour mémoire : 1re semaine à 189 % du pack, palier raccourci de 37 %.
