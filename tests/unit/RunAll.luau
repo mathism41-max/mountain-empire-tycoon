@@ -178,6 +178,7 @@ local EXPECTED_SPECS = {
 	"HeritageLift.spec",
 	-- DEC-113 (2026-12-09, ui-ux) : menus v2 (Fermer, onglets, voyants, survol, aides, carnet des quêtes).
 	"MenusV2.spec",
+	"MenuBlur.spec", -- 2026-12-11 (ui-ux) : léger flou partagé derrière les menus (UI/MenuBlurRules)
 	-- U1 (2026-12-09, DEC-108, DEC-110, DEC-111) : réparation jouée, projecteur, prochaine action de « Bon retour ».
 	"HeritageBolt.spec",
 	"Spotlight.spec",

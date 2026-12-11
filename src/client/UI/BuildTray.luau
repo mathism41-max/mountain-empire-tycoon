@@ -25,6 +25,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local MenuBlur = require(script.Parent:WaitForChild("MenuBlur"))
 local PlanImages = require(script.Parent:WaitForChild("PlanImages"))
 local PlanPageRules = require(script.Parent:WaitForChild("PlanPageRules"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
@@ -775,6 +776,11 @@ function BuildTray.ShowTray(view: TrayView)
 	bannerFrame.Visible = false
 	pill.Visible = false
 	tray.Visible = true
+	-- Plateau (catalogue) : léger flou du jeu derrière (UI/MenuBlur, ui-ux 2026-12-11) ; jamais sur le bandeau (choix de
+	-- la place, tracés, pose : le monde reste net).
+	MenuBlur.Hold("BuildTray", function(): boolean
+		return MenuBlur.Shown(tray)
+	end)
 	trayTitle.Text = view.title
 	for index, refs in tabs do
 		local tab = view.tabs[index]
@@ -825,6 +831,7 @@ function BuildTray.ShowBanner(view: BannerView)
 	local scaled = screen :: Components.ScaledScreen
 	scaled.gui.Enabled = true
 	tray.Visible = false
+	MenuBlur.Release("BuildTray")
 	bannerFrame.Visible = true
 	fillHints(bannerHints, view.hints, 22)
 	local text = view.pill
@@ -851,6 +858,7 @@ end
 
 function BuildTray.Hide()
 	lastTray, lastBanner = nil, nil
+	MenuBlur.Release("BuildTray")
 	if screen then
 		tray.Visible = false
 		bannerFrame.Visible = false

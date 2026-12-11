@@ -6,6 +6,8 @@
 -- Dans une fenêtre ouverte, Rond (ButtonB) / Retour arrière ferme, L1 / R1 changent d'onglet, L2 / R2 et Triangle
 -- appellent les rappels de l'écran. Lecture de UserInputService.InputBegan seulement PENDANT qu'une fenêtre est
 -- ouverte (comme HeritagePrompt) ; le Lead pourra lier ces gestes à des actions (Config/InputActions) plus tard.
+-- Flou des menus (demande du créateur, 2026-12-11, docs/ui/MENU_BLUR.md) : une fenêtre ouverte dont le voile cache le
+-- jeu tient le léger flou partagé (UI/MenuBlur) ; panneau collé à droite ou voile effacé (carrousel en bandeau) : net.
 
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
@@ -13,6 +15,8 @@ local UserInputService = game:GetService("UserInputService")
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local MenuBlur = require(script.Parent:WaitForChild("MenuBlur"))
+local MenuBlurRules = require(script.Parent:WaitForChild("MenuBlurRules"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
@@ -253,6 +257,7 @@ export type Window = {
 }
 
 local openWindows = 0
+local windowSerial = 0 -- clé de flou unique par fenêtre (deux fenêtres peuvent porter le même nom)
 
 -- Nombre de fenêtres de la refonte ouvertes (le HUD et le guidage se cachent derrière).
 function RefonteKit.OpenCount(): number
@@ -324,6 +329,26 @@ function RefonteKit.Window(
 	local isOpen = false
 	local inputConnection: RBXScriptConnection? = nil
 	local previousSelection: GuiObject? = nil
+	windowSerial += 1
+	local blurKey = `Window{windowSerial}:{name}`
+	local function blurWanted(): boolean
+		return isOpen and MenuBlurRules.VeilBlurs(veil.Visible, veil.BackgroundTransparency)
+	end
+	local function blurGuard(): boolean
+		return blurWanted() and MenuBlur.Shown(veil)
+	end
+	local function syncBlur()
+		MenuBlur.Set(blurKey, blurWanted(), blurGuard)
+	end
+	-- Voile qui s'efface ou revient pendant que la fenêtre est ouverte (carrousel : bandeau du bas).
+	veil:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+		if isOpen then
+			syncBlur()
+		end
+	end)
+	veil.Destroying:Connect(function()
+		MenuBlur.Release(blurKey)
+	end)
 
 	local window: Window
 	local function select(object: GuiObject?)
@@ -338,6 +363,7 @@ function RefonteKit.Window(
 		isOpen = false
 		openWindows = math.max(0, openWindows - 1)
 		veil.Visible = false
+		MenuBlur.Release(blurKey)
 		if inputConnection then
 			inputConnection:Disconnect()
 			inputConnection = nil
@@ -380,6 +406,7 @@ function RefonteKit.Window(
 		isOpen = true
 		openWindows += 1
 		veil.Visible = true
+		syncBlur()
 		previousSelection = GuiService.SelectedObject
 		inputConnection = UserInputService.InputBegan:Connect(onInput)
 		Feedback.Play("UiOpen")
