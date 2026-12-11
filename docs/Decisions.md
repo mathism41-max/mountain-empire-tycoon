@@ -1412,3 +1412,9 @@ Option 2 choisie : « Il faudra faire une collection 100 % finie. Même si on re
 3. Le **menu des cadeaux s'ouvre au moment où le joueur sent que l'argent ne monte pas si vite**, pas à heure fixe.
 4. **Le bouton de la boutique n'apparaît qu'après** ce premier cadeau. Les boutons d'inventaire se dévoilent au fur et à mesure qu'ils deviennent utiles : « Il ne faut pas tout cacher, mais il faut garder l'essentiel. »
 Moment proposé : en attente de validation.
+
+## DEC-156 — Liste de lancement et aides au début (2026-12-11, créateur, 10:26 UTC)
+1. **Liste de lancement de 65 objets validée** (`docs/design/COLLECTION_LANCEMENT.md`) ; **6 objets passent à la mise à jour « trésors »** : train de luges, grappin, traîneau à chiens, montgolfière, parapente, longue-vue. Entrent : luge Épique, motoneige de braise, impact avalanche.
+2. **Aides validées, mais seulement si le joueur reste bloqué** (`docs/ui/PARCOURS_5_PROFILS_15MIN.md`). Un plan de présentation des aides est à préparer avec le créateur avant de coder.
+3. **Validés** : premiers coffres sans doublon ; retrait des 2 000 € de Steve du 1er cadeau ; le ×2 arrive au moment du besoin (DEC-155), pas à l'achat du carnet.
+4. Limited à la sortie (3 objets, chances doublées) : explication demandée, en attente.
