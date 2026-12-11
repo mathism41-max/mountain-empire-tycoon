@@ -51,7 +51,11 @@ return function(test: TestKit.TestFn)
 			local skiers = EarlyMoments.Shuttle.Skiers
 			True(skiers >= 15 and skiers <= 20, "15 à 20 clients")
 			True(skiers <= VisitorRules.GroupRoom(VisitorRules.NewState(50, 0)), "le groupe entier tient (GROUP_MAX)")
-			Equal(EarlyMoments.Chest.IceFloor, "Epic", "DEC-130 §2 : coffre de glace Épique ou mieux")
+			Equal(
+				EarlyMoments.Chest.IceFloor,
+				"Legendary",
+				"DEC-156 point 2 : coffre de Marcel Légendaire ou mieux (DEC-130 : Épique)"
+			)
 			Equal(
 				ChestRules.IceWeights(EarlyMoments.Chest.IceFloor),
 				EconomyShop.IceChestEpicOdds,

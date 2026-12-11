@@ -321,7 +321,7 @@ local EconomyShop: EconomyShopConfig = {
 	-- DEC-156 point 4 (créateur, 2026-12-11 10:27 UTC ; COLLECTION_LANCEMENT §6) : 3 Limited de coffre à la sortie,
 	-- chances DOUBLÉES (COFFRES_V7 §13 : 50 000 / 25 000 / 12 000 / 6 000 ; economy_limited_sim.py, contrôles L).
 	ChestLimitedOneIn = table.freeze({ Pine = 25_000, Alpine = 12_500, Summit = 6_000, Glow = 3_000 }),
-	ChestLimitedIds = table.freeze({ "LtdCometIce", "LtdBoardShootingStar", "LtdSkyStars" } :: { string }),
+	ChestLimitedIds = table.freeze({ "LtdCometIce", "LtdBoardStar", "LtdSkyStars" } :: { string }),
 	FirstChestsNoDuplicate = true,
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.

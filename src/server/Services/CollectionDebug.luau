@@ -38,6 +38,8 @@ local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
 local Companions = require(Shared.Config.Companions)
 local LaunchPool = require(Shared.Utilities.LaunchPool)
+local RaritySkinRules = require(Shared.Utilities.RaritySkinRules)
+local RaritySkins = require(Shared.Config.RaritySkins)
 local WornFx = require(Shared.Config.WornFx)
 
 local ChestService = require(script.Parent.ChestService)
@@ -89,7 +91,10 @@ local function worldProbe(): LaunchPool.Probe
 		hasModel = function(id: string): boolean
 			local key = (Companions.Items :: any)[id]
 			local spec = if key then (Companions.Models :: any)[key] else nil
-			return assetNamed(id) or (spec ~= nil and assetNamed(spec.model))
+			-- 2026-12-11 : habillage de rareté d'une glisse (Config/RaritySkins) = son modèle de base, déjà importé.
+			local family = RaritySkinRules.LookFor(id)
+			local base = if family then RaritySkins.Families[family].model else nil
+			return assetNamed(id) or (spec ~= nil and assetNamed(spec.model)) or assetNamed(base)
 		end,
 		hasFxHost = inWornFx,
 		soundId = function(_id: string): string?

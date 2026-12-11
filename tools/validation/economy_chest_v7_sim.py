@@ -95,7 +95,7 @@ CHEST_LIMITED = [
     ("LtdCometIce", "Limited", "Aura", "Aura", "comète de glace"),
     ("LtdGroomerCrystal", "Limited", "Skin", "GroomerSkin", "dameuse de cristal"),
     ("LtdChairRoyal", "Limited", "Skin", "ChairSkin", "télésiège royal"),
-    ("LtdBoardShootingStar", "Limited", "Gear", "Gear", "planche étoile filante (vole)"),
+    ("LtdBoardStar", "Limited", "Gear", "Gear", "planche étoile filante (vole)"),
     ("LtdSkyStars", "Limited", "Sky", "Sky", "ciel étoilé d'étoiles filantes (biome du serveur)"),
 ]
 CHEST_LIMITED_ONE_IN_V7 = dict(Pine=50_000, Alpine=25_000, Summit=12_000, Glow=6_000)  # COFFRES_V7 (avant DEC-156)

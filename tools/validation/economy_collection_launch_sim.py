@@ -136,7 +136,7 @@ ITEMS_REF = dict(CV7.ITEMS_V7)  # 28/18/25/21/15/8 = 115 (référence de DEC-120
 NEW_FAMILY_IDS = {r: sum(1 for i in merge(FAM154, FAM_EASY, SWAP_IN)[r] if i.endswith("*")) for r in RAR}
 
 # Limited de coffre dès la sortie (§6) : 3 des 5 de DEC-106, les plus spectaculaires et les moins chers à finir.
-LIMITED_LAUNCH = ["LtdCometIce", "LtdSkyStars", "LtdBoardShootingStar"]
+LIMITED_LAUNCH = ["LtdCometIce", "LtdSkyStars", "LtdBoardStar"]
 # N de COFFRES_V7 avant DEC-156 (base des essais ; la Config vaut base ÷ LIMITED_RATE_PROPOSED depuis le 2026-12-11).
 LIMITED_ONE_IN_NOW = dict(CV7.CHEST_LIMITED_ONE_IN_V7)  # Pine 50 000, Alpine 25 000, Summit 12 000, Glow 6 000
 LIMITED_RATE_TRIES = (1, 2, 3)  # diviseur de N essayé (1 = Config)

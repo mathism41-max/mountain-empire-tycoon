@@ -22,7 +22,8 @@
 -- basse) : particules × ReducedFactor ; effets coupés : ni particule, ni lumière, ni liseré. « Réduire les
 -- mouvements » : aucune particule, couleur figée, rubans immobiles, liseré fixe ; la traînée (suit le joueur, aucun
 -- mouvement propre) reste.
--- Images : 4 envoyées le 2026-12-11 (fiche docs/reports/import-heritage-steve-2026-12-11.md) et 2 textures du moteur
+-- Images : 4 envoyées le 2026-12-11 (fiche docs/reports/import-heritage-steve-2026-12-11.md), 6 de rareté (fiche
+-- docs/reports/import-textures-rarete-2026-12-11.md) et 2 textures du moteur
 -- (rbxasset://, aucun contenu importé ni copié).
 -- Purement visuel : aucun argent, aucune capacité.
 
@@ -115,6 +116,14 @@ local TEXTURES = table.freeze({
 	Orb = "rbxasset://textures/particles/smoke_main.dds", -- moteur : tache douce (bulles de lumière)
 	Smoke = "rbxasset://textures/particles/smoke_main.dds", -- moteur : fumée
 	Flame = "rbxasset://textures/particles/fire_main.dds", -- moteur : flamme
+	-- Textures de rareté (envoyées le 2026-12-11, 65 Approved ; fiche docs/reports/import-textures-rarete-2026-12-11.md
+	-- §3 : réglages conseillés).
+	LavaCracks = "rbxassetid://73818109559908", -- Mythique : fissures de lave (traînée, déjà colorée)
+	VioletWisp = "rbxassetid://82363741213127", -- Épique : volute de lumière (particule, blanche)
+	WispRibbon = "rbxassetid://77516450318326", -- Épique : rubans de volutes (Beam, à brancher)
+	FrostLace = "rbxassetid://78214300141323", -- Rare : filet de givre (Beam, à brancher)
+	CompanionHalo = "rbxassetid://80242433171199", -- compagnons : halo doux (à brancher)
+	GoldTrail = "rbxassetid://115280210182114", -- A5 VIP : traînée dorée (à brancher)
 })
 
 -- Couleur de l'objet Divin (planche divin-gros-plan) : ivoire, or pâle, rose violacé, lilas, vert d'eau, ivoire.
@@ -185,20 +194,20 @@ local RarityFx: RarityFxConfig = {
 			particles = table.freeze({
 				particle({
 					slot = "Heel",
-					texture = "Orb",
+					texture = "VioletWisp", -- 2026-12-11 : volute (fiche des textures de rareté §3), remplace « Orb »
 					colors = { hex("E6C8FF"), hex("B07CFF") },
-					rate = 1.2,
+					rate = 1.2, -- taux et vies d'avant gardés (budget et échelle croissante inchangés)
 					lifeMin = 1.0,
 					lifeMax = 1.6,
-					sizeMin = 0.12,
-					sizeMax = 0.24,
-					sizeEnd = 0.6,
-					transparency = 0.15,
+					sizeMin = 0.3,
+					sizeMax = 0.4,
+					sizeEnd = 2,
+					transparency = 0.2,
 					speedMin = 0.2,
-					speedMax = 0.6,
-					accelY = 0.5,
-					lightEmission = 1,
-					rotSpeed = 0,
+					speedMax = 0.5,
+					accelY = 0.4,
+					lightEmission = 0.9,
+					rotSpeed = 25,
 					spread = 70,
 				}),
 				particle({

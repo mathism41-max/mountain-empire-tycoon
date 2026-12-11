@@ -44,7 +44,10 @@ return function(test: TestKit.TestFn)
 		local rare, epic, legendary = RarityFx.Tiers.Rare, RarityFx.Tiers.Epic, RarityFx.Tiers.Legendary
 		local mythic, divine = RarityFx.Tiers.Mythic, RarityFx.Tiers.Divine
 		True(hasTexture(rare, "FrostSparkle") and rare.pulse == nil, "Rare : léger éclat, sans pulsation")
-		True(epic.pulse ~= nil and hasTexture(epic, "Orb"), "Épique : lueur qui pulse, bulles")
+		True(
+			epic.pulse ~= nil and hasTexture(epic, "VioletWisp"),
+			"Épique : lueur qui pulse, volutes (textures du 2026-12-11)"
+		)
 		True(hasTexture(legendary, "FrostSparkle") and legendary.pulse ~= nil, "Légendaire : étincelles dorées")
 		True(hasTexture(mythic, "FireworkSpark") and hasTexture(mythic, "Flame"), "Mythique : braises et flammes")
 		True(hasTexture(mythic, "Smoke") and mythic.trail ~= nil, "Mythique : fumée et traînée")

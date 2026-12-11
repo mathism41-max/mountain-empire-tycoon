@@ -39,7 +39,7 @@ RUNS = 60
 # =====================================================================================================================
 ONE_IN = V7.CHEST_LIMITED_ONE_IN  # chance PAR OBJET : DEC-156 point 4 (2026-12-11), N de COFFRES_V7 divisé par 2
 # DEC-156 point 4 : 3 Limited de coffre à la sortie (Config/EconomyShop.ChestLimitedIds ; COLLECTION_LANCEMENT §6).
-CHEST_LIMITED_LAUNCH = ["LtdCometIce", "LtdBoardShootingStar", "LtdSkyStars"]
+CHEST_LIMITED_LAUNCH = ["LtdCometIce", "LtdBoardStar", "LtdSkyStars"]
 N_CHEST_LTD = len(CHEST_LIMITED_LAUNCH)
 # DEC-106, correction du 2026-12-09 18:18 UTC : PAS de quantité limitée. Ni stock total, ni robinet par jour ; la
 # ligne de chance ne disparaît jamais pour cause de stock. Le numéro de série (n° 1, 2, 3…) reste affiché, SANS maximum.

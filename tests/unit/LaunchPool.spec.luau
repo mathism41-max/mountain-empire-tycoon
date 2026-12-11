@@ -106,9 +106,9 @@ return function(test: TestKit.TestFn)
 		Equal(#LaunchPool.Complete(probe()), 0, "sonde complète : aucun problème")
 		Equal(#LiveChecks.LaunchPoolComplete(probe()), 0, "même résultat par LiveChecks")
 		-- Défaut : pool + 3 Limited de coffre.
-		local missingLtd = LaunchPool.Complete(probe({ model = "LtdBoardShootingStar" }))
+		local missingLtd = LaunchPool.Complete(probe({ model = "LtdBoardStar" }))
 		Equal(#missingLtd, 1)
-		True(contains(missingLtd, "LtdBoardShootingStar : manque modèle"), "Limited de coffre contrôlés")
+		True(contains(missingLtd, "LtdBoardStar : manque modèle"), "Limited de coffre contrôlés")
 		-- Traînée : hôte d'effet, pas de modèle.
 		True(contains(LaunchPool.Complete(probe({ fx = "TrailFlakesEpic" })), "TrailFlakesEpic : manque hôte d'effet"))
 		Equal(#LaunchPool.Complete(probe({ model = "TrailFlakesEpic" })), 0, "une traînée n'a pas de modèle")
