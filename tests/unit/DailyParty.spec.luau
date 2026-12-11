@@ -45,7 +45,7 @@ return function(test: TestKit.TestFn)
 			local day2 = EconomyProgression.Daily.FirstWeek[2]
 			Equal(day2.partySeconds, 180)
 			True(day2.partyAtOpen ~= true, "jour 2 : Fête dans la réserve")
-			Equal(EconomyProgression.Daily.FirstEverDay1Cents, 2000, "20 € de Steve gardés")
+			Equal(EconomyProgression.Daily.FirstEverDay1Cents, 0, "DEC-156 : cagnotte de Steve retirée")
 			True(
 				300 <= PARTY.MaxRemainingSeconds and 300 <= (PARTY.DailyCapSeconds or 0),
 				"300 s tiennent dans les limites"
@@ -53,12 +53,15 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("1er cadeau ouvert : 20 € + Fête de 300 s exactes, aucun coffre de glace", function()
+	test("1er cadeau ouvert (DEC-156) : Fête de 300 s exactes + lagopède, ni argent ni coffre", function()
 		local ok, _, out, gift = DailyRules.Open(daily(1, 0, 0), NOW)
 		True(ok and out ~= nil and gift ~= nil, "ouvert")
 		local g = gift :: Refonte.DailyGiftResult
 		Equal(g.day, 1)
-		Equal(g.cents, 2000, "20 € de Steve (± 0)")
+		Equal(g.cents, 0, "cagnotte de Steve retirée")
+		Equal(#(g.items or {}), 1, "un objet offert")
+		Equal((g.items or {})[1], "PalPtarmigan", "le lagopède")
+		Nil(g.chests, "plus de coffre en pin")
 		Equal(g.party, 1)
 		Equal(g.partyNow, 300, "Fête lancée à l'ouverture, 300 s (pas 180 s + arbre)")
 		Equal(g.speed, 0)
@@ -67,18 +70,24 @@ return function(test: TestKit.TestFn)
 	end)
 
 	-- Créateur, 2026-12-11 (CARTE_6_HEURES §5.B, CALENDRIER_CADEAUX §11.2 option C) : Fête du 1er cadeau au carnet.
+	-- DEC-156 point 3 : interrupteur ÉTEINT dans la Config (le 1er cadeau arrive après le carnet, au moment du besoin) ;
+	-- le mécanisme reste testé avec une Config allumée.
 	test(
-		"option C : 1er cadeau ouvert AVANT le carnet -> Fête gardée, lancée (300 s) à l'achat du carnet",
+		"option C (Config de test allumée) : 1er cadeau ouvert AVANT le carnet -> Fête lancée à l'achat du carnet",
 		function()
-			Equal(EconomyProgression.Daily.FirstPartyAtNotebook, true, "interrupteur allumé")
+			Equal(EconomyProgression.Daily.FirstPartyAtNotebook, false, "DEC-156 : interrupteur éteint")
+			local on = table.clone(EconomyProgression) :: any
+			on.Daily = table.clone(EconomyProgression.Daily)
+			on.Daily.FirstPartyAtNotebook = true
 			local _, _, _, gift = DailyRules.Open(daily(1, 0, 0), NOW)
 			local g = gift :: Refonte.DailyGiftResult
-			True(DailyRules.PartyWaitsForNotebook(g, 0, false), "1er cadeau, carnet pas acheté : attend")
+			Equal(DailyRules.PartyWaitsForNotebook(g, 0, false), false, "Config du jeu : Fête à l'ouverture")
+			True(DailyRules.PartyWaitsForNotebook(g, 0, false, on), "1er cadeau, carnet pas acheté : attend")
 			local deferred = DailyRules.DeferPartyToNotebook(g)
 			Equal(deferred.party, 0, "rien lancé ni rangé maintenant")
 			Nil(deferred.partyNow)
 			Equal(deferred.partyAtNotebook, 300, "300 s promises au carnet")
-			Equal(deferred.cents, 2000, "les 20 € de Steve restent donnés à l'ouverture")
+			Equal(deferred.cents, 0, "aucune cagnotte")
 			Equal(g.party, 1, "copie : contenu d'origine intact")
 			-- Réponse au client : ni « Fête ! » ni réserve (partyStarted absent, party 0).
 			local replyGift = DailyRules.BoostReply(deferred, 0, 0, 0, 0, 0)
@@ -86,15 +95,16 @@ return function(test: TestKit.TestFn)
 			Equal(replyGift.party, 0)
 			Equal(replyGift.partyAtNotebook, 300)
 			-- À l'achat du carnet : au moins 1 cadeau ouvert -> 300 s exactes ; aucun cadeau ouvert -> rien.
-			Equal(DailyRules.NotebookParty(1), 300)
+			Nil(DailyRules.NotebookParty(1), "Config du jeu (DEC-156) : rien au carnet")
+			Equal(DailyRules.NotebookParty(1, on), 300)
 			Equal(
-				DailyRules.NotebookParty(2),
+				DailyRules.NotebookParty(2, on),
 				300,
 				"2 cadeaux ouverts avant le carnet : la Fête du 1er est toujours due"
 			)
-			Nil(DailyRules.NotebookParty(0), "aucun cadeau ouvert : la Fête viendra à l'ouverture")
-			Nil(DailyRules.NotebookParty(0 / 0))
-			Nil(DailyRules.NotebookParty(-1))
+			Nil(DailyRules.NotebookParty(0, on), "aucun cadeau ouvert : la Fête viendra à l'ouverture")
+			Nil(DailyRules.NotebookParty(0 / 0, on))
+			Nil(DailyRules.NotebookParty(-1, on))
 		end
 	)
 

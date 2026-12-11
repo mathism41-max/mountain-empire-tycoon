@@ -84,6 +84,7 @@ local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local StartMomentSignals = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("StartMomentSignals"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -943,6 +944,7 @@ local function refreshBuildTile()
 			CarnetKit.SetMedallionState(entry, state)
 			if key == "Gift" and before == "Hidden" and state ~= "Hidden" then
 				Feedback.Play("HudPop", { gui = entry.button })
+				StartMomentSignals.FireShopShown() -- signal de la file unique des nouveautés du début
 			end
 		end
 	end

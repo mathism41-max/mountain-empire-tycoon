@@ -40,9 +40,10 @@ type Expected = {
 	boost: number?,
 	cocoa: number?,
 	cos: string?, -- DEC-147 : cosmétiques « Héritage de Steve » (identifiants, piste gratuite)
+	items: string?, -- DEC-155 : objets offerts (Catalog.GiftIds)
 }
 local FOURTEEN: { Expected } = {
-	{ party = 300, open = true, chests = "Pine" }, -- 1 : + 20 € de Steve (FirstEverDay1Cents)
+	{ party = 300, open = true, items = "PalPtarmigan" }, -- 1 (DEC-156) : lagopède offert ; ni pin ni cagnotte
 	{ party = 180 }, -- 2 : coffre de glace Épique+ SEUL (ligne = coffres éteints)
 	{ m = 5, floor = 3000 }, -- 3 : clé de glace SEULE (ligne = coffres éteints)
 	{ chests = "Pine,Alpine", cocoa = 2, cos = "SteveSkisRare" }, -- 4
@@ -81,6 +82,7 @@ local function same(spec: Refonte.DailyDaySpec, want: Expected, label: string)
 	Equal(spec.earnedBoost, want.boost, `{label} : boost gagné`)
 	Equal(spec.cocoa, want.cocoa, `{label} : chocolats`)
 	Equal(joined(spec.cosmetics), want.cos, `{label} : cosmétiques (DEC-147 ; DEC-148 : tous gratuits)`)
+	Equal(joined(spec.items), want.items, `{label} : objets offerts (DEC-155)`)
 	Nil(spec.speedSeconds, `{label} : aucune Vitesse invisible`)
 	Nil(spec.decor, `{label} : décors du catalogue retirés`)
 end
@@ -157,7 +159,7 @@ return function(test: TestKit.TestFn)
 		for index, want in GENERATED do
 			same(DAILY.Days[index], want, `semaine générée, jour {index}`)
 		end
-		Equal(DAILY.FirstEverDay1Cents, 2000, "20 € de Steve au tout 1er cadeau")
+		Equal(DAILY.FirstEverDay1Cents, 0, "DEC-156 : cagnotte de Steve retirée du tout 1er cadeau")
 		-- Cadeaux 2 et 3 : le coffre de glace SEUL ; 14 : la clé EN PLUS (inchangés par DEC-146).
 		local floor2, alone2 = DailyRules.IceGift(1)
 		Equal(floor2, "Epic")
@@ -397,9 +399,9 @@ return function(test: TestKit.TestFn)
 		local icon7, text7 = R.Describe(spec7, D, nil, names, true, seconds)
 		Equal(icon7, "Star")
 		Equal(text7, `Boost ×3 · 15 min + {names.Glow}`)
-		-- Tout 1er cadeau : montant de Steve + Fête + coffre en pin.
+		-- Montant écrit devant la Fête (format gardé ; DEC-156 : plus de coffre en pin au 1er cadeau).
 		local _, firstText = R.Describe(DAILY.FirstWeek[1], D, "20 €", names, true, nil)
-		Equal(firstText, `20 € + Fête 5 min + {names.Pine}`)
+		Equal(firstText, `20 € + Fête 5 min`)
 		-- 7e : argent + 2 coffres différents.
 		local _, text7a, items7a = R.Describe(DAILY.FirstWeek[7], D, nil, names, true, nil)
 		Equal(text7a, `Argent + {names.Glow} + {names.Summit}`)
@@ -425,7 +427,8 @@ return function(test: TestKit.TestFn)
 		local out4 = openWith(daily(3))
 		local gift1 = out1.gift :: Refonte.DailyGiftResult
 		local gift4 = out4.gift :: Refonte.DailyGiftResult
-		Equal(joined(gift1.chests), "Pine")
+		Nil(gift1.chests, "DEC-156 : 1er cadeau sans coffre en pin")
+		Equal(joined(gift1.items), "PalPtarmigan", "DEC-156 : lagopède offert")
 		Equal(joined(gift4.chests), "Pine,Alpine")
 		Equal(gift4.cocoa, 2)
 		-- Rangement, même suite d'appels que ChestService.GrantEarned (StockOf, CanStore, WithStock) : le pin va dans
@@ -441,11 +444,11 @@ return function(test: TestKit.TestFn)
 				pine, stock = ChestOpenRules.WithStock(pine, stock, group.kind, current + group.count)
 			end
 		end
-		Equal(pine, 2, "2 coffres en pin : collection.chests (`c`)")
+		Equal(pine, 1, "1 coffre en pin (4e cadeau) : collection.chests (`c`)")
 		Equal(stock[1], 1, "1 coffre alpin : chestStock[1]")
 		Equal(stock[2], 0)
 		Equal(stock[3], 0)
-		Equal(ChestOpenRules.StockOf(pine, stock, "Pine"), 2)
+		Equal(ChestOpenRules.StockOf(pine, stock, "Pine"), 1)
 		Equal(ChestOpenRules.StockOf(pine, stock, "Alpine"), 1)
 		-- Chocolats : charges de collection.potions, sauvegardées dans `pc` de la collection (rang de PotionLuckCocoa).
 		local index = table.find(CollectionSave.PotionIds, PotionRules.CocoaId)
@@ -462,7 +465,7 @@ return function(test: TestKit.TestFn)
 		Equal(
 			(openWith(trueFirst).gift :: Refonte.DailyGiftResult).cents,
 			DAILY.FirstEverDay1Cents,
-			"prêtDans -1 : 20 €"
+			"prêtDans -1 : tout 1er cadeau (cagnotte = Config, 0 depuis DEC-156)"
 		)
 		Equal(gift4.cents, 0, "4e cadeau : aucun argent (pin + alpin + 2 chocolats)")
 		-- Résumé du journal (print du service) : ce qui a vraiment été donné.

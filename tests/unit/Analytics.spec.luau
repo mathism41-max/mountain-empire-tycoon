@@ -11,6 +11,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local CinematicRules = require(ReplicatedStorage.Shared.Utilities.CinematicRules)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local FunnelRules = require(ReplicatedStorage.Shared.Utilities.FunnelRules)
+local LaunchPool = require(ReplicatedStorage.Shared.Utilities.LaunchPool)
 local LiveChecks = require(ReplicatedStorage.Shared.Utilities.LiveChecks)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 local PolicyRules = require(ReplicatedStorage.Shared.Utilities.PolicyRules)
@@ -478,13 +479,12 @@ return function(test: TestKit.TestFn)
 			)
 			Nil(Catalog.ById.EpicPlaceholdV7, "identifiant provisoire disparu")
 			Equal(Catalog.FallbackNames.SpyglassBrass, "Longue-vue en laiton", "jamais l'identifiant à l'écran")
-			local epics = 0
-			for _, entry in EconomyShop.Items do
-				if entry.rarity == "Epic" then
-					epics += 1
-				end
-			end
-			Equal(epics, EconomyShop.ItemsPerRarity.Epic, "toujours 25 Épiques tirables")
+			-- DEC-156 : ItemsPerRarity compte les objets TIRABLES (liste de lancement, LaunchPool.Counts).
+			Equal(
+				LaunchPool.Counts(EconomyShop.Items).Epic,
+				EconomyShop.ItemsPerRarity.Epic,
+				"Épiques tirables = ItemsPerRarity"
+			)
 			Equal(#LiveChecks.Catalog(), 0, table.concat(LiveChecks.Catalog(), " ; "))
 		end
 	)

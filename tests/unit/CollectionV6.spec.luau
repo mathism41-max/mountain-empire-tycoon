@@ -9,6 +9,7 @@ local Catalog = require(ReplicatedStorage.Shared.Config.Catalog)
 local Chest = require(ReplicatedStorage.Shared.Types.Chest)
 local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local LaunchPool = require(ReplicatedStorage.Shared.Utilities.LaunchPool)
 local LiveChecks = require(ReplicatedStorage.Shared.Utilities.LiveChecks)
 local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
@@ -53,20 +54,28 @@ local function find(id: string): any
 end
 
 return function(test: TestKit.TestFn)
-	test("catalogue v7 : 28/18/25/21/15/8 objets de coffre et 4 Limited, chacun dans une seule rareté", function()
-		local want = { Common = 28, Rare = 18, Epic = 25, Legendary = 21, Mythic = 15, Divine = 8, Limited = 4 }
-		local counts: { [string]: number } = {}
+	-- DEC-156 : la liste de lancement (65 objets tirables : 11/11/13/12/9/9) filtre le catalogue v7 + 25 ajouts ; les
+	-- objets hors liste gardent leur fiche. 7 Limited au catalogue (4 d'événement + 3 de coffre).
+	test("liste de lancement : 11/11/13/12/9/9 tirables, 7 Limited, chaque objet une seule fois", function()
+		local want = { Common = 11, Rare = 11, Epic = 13, Legendary = 12, Mythic = 9, Divine = 9 }
 		local seen: { [string]: boolean } = {}
+		local limited = 0
 		for _, entry in EconomyShop.Items do
 			Nil(seen[entry.id], `{entry.id} une seule fois`)
 			seen[entry.id] = true
-			counts[entry.rarity] = (counts[entry.rarity] or 0) + 1
+			if entry.rarity == "Limited" then
+				limited += 1
+			end
 		end
+		local counts = LaunchPool.Counts(EconomyShop.Items)
 		for rarity, count in want do
 			Equal(counts[rarity] or 0, count, rarity)
 			Equal(EconomyShop.ItemsPerRarity[rarity], count, `ItemsPerRarity.{rarity}`)
 		end
-		Equal(#EconomyShop.Items, 119, "115 objets de coffre + 4 Limited")
+		Equal(limited, 7, "7 Limited au catalogue")
+		Equal(EconomyShop.ItemsPerRarity.Limited, 7)
+		Equal(#Catalog.LaunchPool, 65, "65 objets dans la liste")
+		Equal(#EconomyShop.Items, 147, "119 du catalogue v7 + 25 ajouts du lancement + 3 Limited de coffre")
 		Equal(#Catalog.Secrets, 3, "3 objets secrets")
 		for _, entry in Catalog.Secrets do
 			Nil(seen[entry.id], `{entry.id} : secret hors des objets de coffre`)
@@ -298,7 +307,11 @@ return function(test: TestKit.TestFn)
 		Equal(Catalog.Order[123], "SpyglassBrass")
 		-- DEC-120 : motoneige « Pionnier » (exclusive au pack Robux), rang neuf 124 à la fin.
 		Equal(Catalog.Order[124], "SnowmobPioneer")
-		Equal(#Catalog.Order, 124)
+		-- DEC-156 : 25 objets du lancement (125 à 149) puis les 3 Limited de coffre (150 à 152), à la fin.
+		Equal(Catalog.Order[125], "PalTit")
+		Equal(Catalog.Order[150], "LtdCometIce")
+		Equal(Catalog.Order[152], "LtdSkyStars")
+		Equal(#Catalog.Order, 152)
 		for _, entry in Catalog.Exclusives do
 			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)
 		end

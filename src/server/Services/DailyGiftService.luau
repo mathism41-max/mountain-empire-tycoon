@@ -73,6 +73,8 @@
 --   (ChestService.GrantGiftItem, sous pcall, après l'état du cadeau : jamais redonnés) ; rattrapés au chargement pour un
 --   profil qui a déjà ouvert ce cadeau (sans changer son équipement).
 --
+-- Signaux (DEC-156, file unique des nouveautés du début) : DailyGiftService.FirstGiftReady (Player) ;
+-- DailyGiftService.GiftOpened (Player, numéro du cadeau) ; DailyGiftService.NoteNewMenu(player) : un nouveau menu.
 -- Remotes : DailyGiftOpen, LegacyWear. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce,
 -- LegacyOwned, LegacySkis, LegacyTrail, LegacyDog, LegacyCabin.
 
@@ -91,6 +93,7 @@ local EconomyProgression = require(Shared.Config.EconomyProgression)
 local GiftMomentRules = require(Shared.Utilities.GiftMomentRules)
 local LegacyRules = require(Shared.Utilities.LegacyRules)
 local Net = require(Shared.Net)
+local Signal = require(Shared.Utilities.Signal)
 local Network = require(Shared.Types.Network)
 local PadRules = require(Shared.Utilities.PadRules)
 local PotionRules = require(Shared.Utilities.PotionRules)
@@ -120,6 +123,11 @@ local SAVE_EVERY = 30
 type Window = { cents: { number }, pending: number }
 
 local DailyGiftService = {}
+
+-- DEC-155 / DEC-156 : signaux serveur pour la file unique des nouveautés du début (aucun état, affichage et suivi).
+-- FirstGiftReady : le tout 1er cadeau vient d'être libéré (moment du besoin) ; GiftOpened : un cadeau ouvert (numéro).
+DailyGiftService.FirstGiftReady = Signal.new() :: Signal.Signal<Player>
+DailyGiftService.GiftOpened = Signal.new() :: Signal.Signal<Player, number>
 
 local payDailyGift: ((Player, number) -> boolean)? = nil
 local windows: { [Player]: Window } = {}
@@ -412,6 +420,7 @@ local function onDailyGiftOpen(player: Player)
 	print(`[DailyGift] {player.UserId} ouvre le {DailyRules.Summary(gift)}{chestsOff}`)
 	print(`[DailyGift] {player.UserId} réserve après le cadeau : {reserveText(player)}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
+	DailyGiftService.GiftOpened:Fire(player, gift.giftNumber or 0)
 end
 
 -- DEC-147 : LegacyWear(object, choice) : skin porté parmi ceux possédés (forme vérifiée par Net :
@@ -518,6 +527,7 @@ local function stepMoment(player: Player)
 	if fired then
 		print(`[DailyGift] {player.UserId} : moment du 1er cadeau (attente {math.floor(state.waited)} s) : prêt`)
 		publish(player, daily)
+		DailyGiftService.FirstGiftReady:Fire(player)
 	end
 end
 

@@ -38,6 +38,9 @@ local EXPECTED_SPECS = {
 	"ChestOpening.spec", -- 2026-12-09 : ouverture des coffres (DEC-097 point 23, ui-ux) : lumière, bandes, résumé, garantie
 	"ChestBonus.spec", -- 2026-12-11 : DEC-136 point 2, bonus des coffres (tables = sim, afficher = tirer, plafond du jour)
 	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
+	"FirstChests.spec", -- 2026-12-11 : DEC-156, premiers coffres sans doublon (écran = tirage), Limited du lancement
+	"GiftMoment.spec", -- 2026-12-11 : DEC-155, 1er cadeau au moment du besoin, lagopède offert
+	"LaunchPool.spec", -- 2026-12-11 : DEC-156, liste de lancement (65 objets) et LaunchPoolComplete
 	"ChestOdds.spec", -- 2026-12-10 : chances par objet (total 100, plancher Épique, pitié, chocolat, Limited, PolicyService)
 	"ChestOddsUi.spec", -- 2026-12-10 : fenêtre « Détails » des coffres (DEC-118 : chances par objet, garantie, chocolat, restreint), textes ×2 et VIP
 	"ChestLaunchUi.spec", -- 2026-12-10 : achat de coffres (DEC-123 : prix, solde insuffisant, en cours, restreint), secret en %, délai « Détails », coffre de glace

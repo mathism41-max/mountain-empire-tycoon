@@ -20,6 +20,7 @@
 -- - Envoi au client APRÈS l'écriture : ProgressEvent « MarcelChest » / « ShuttleWow » (affichage seulement).
 --
 -- API publique (serveur) :
+--   EarlyMomentService.MarcelChestGiven : Signal<(Player)>         -- DEC-156 : coffre de Marcel donné (file des nouveautés)
 --   EarlyMomentService.GetDebugState(player): { [string]: any }?  -- MET_Debug « EarlyMoments »
 --   EarlyMomentService.SetPlayOffsetForDebug(player, seconds): boolean -- Studio : temps de jeu avancé (session seule)
 --   EarlyMomentService.ResetForDebug(player): boolean             -- Studio + store de test : les deux bits effacés
@@ -34,6 +35,7 @@ local EarlyMomentRules = require(Shared.Utilities.EarlyMomentRules)
 local EarlyMoments = require(Shared.Config.EarlyMoments)
 local HeritageCinematicConfig = require(Shared.Config.HeritageCinematic)
 local Net = require(Shared.Net)
+local Signal = require(Shared.Utilities.Signal)
 local Network = require(Shared.Types.Network)
 local PadRules = require(Shared.Utilities.PadRules)
 
@@ -55,6 +57,8 @@ type State = {
 }
 
 local EarlyMomentService = {}
+
+EarlyMomentService.MarcelChestGiven = Signal.new() :: Signal.Signal<Player>
 
 local states: { [Player]: State } = {}
 
@@ -113,6 +117,7 @@ local function giveChest(player: Player, data: any, state: State, played: number
 	end
 	markDone(player, data, state, "Chest", played)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "MarcelChest", count = 1 })
+	EarlyMomentService.MarcelChestGiven:Fire(player)
 	print(`[EarlyMoment] {player.UserId} : coffre de bienvenue (glace, {floor}) à {math.floor(played)} s de jeu`)
 end
 
