@@ -128,9 +128,11 @@ end
 
 -- ===== Intention du client =====
 
--- Arguments de la Remote GroomerDrive : (throttle: boolean, lateral: nombre fini dans -1..1). Rien d'autre.
-function GroomerRules.IsValidDrive(throttle: unknown, lateral: unknown): boolean
-	return typeof(throttle) == "boolean"
+-- Arguments de la Remote GroomerDrive : (throttle: boolean, lateral: nombre fini dans -1..1). Rien d'autre (SEC-04 :
+-- nombre EXACT d'arguments, comme SnowmobileRules.IsValidDrive).
+function GroomerRules.IsValidDrive(throttle: unknown, lateral: unknown, ...: unknown): boolean
+	return select("#", ...) == 0
+		and typeof(throttle) == "boolean"
 		and typeof(lateral) == "number"
 		and lateral == lateral
 		and lateral >= -1

@@ -14,9 +14,17 @@
 --   réapparition est gérée par MovementService (état du boost redonné à chaque seconde par tick).
 -- - DEC-068 : « Coup de feu au guichet » (Utilities/RushRules), ×1,5 sur les achats des skieurs pendant 120 s puis 600 s
 --   d'attente, gratuit (D11), activé par la MÊME Remote BoostActivate("Rush") (validée côté serveur : vallée du joueur
---   occupée, boost ni actif ni en attente ; seau de la Remote), état en MÉMOIRE de session (jamais sauvegardé). Il ne se
+--   occupée, boost ni actif ni en attente ; seau de la Remote), état en MÉMOIRE du serveur (jamais sauvegardé). Il ne se
 --   cumule pas avec la Fête : GetSpendMultiplier = max(Fête, Coup de feu), jamais ×3. OfflineService divise par ce
 --   multiplicateur : le Coup de feu est neutralisé dans la référence hors ligne comme la Fête.
+-- - SEC-02 (audit anti-triche du 2026-12-11) : quitter puis revenir ne recharge plus le Coup de feu. Au départ, l'état
+--   est GARDÉ par UserId (RushRules.CarryUntil) et rendu au retour sur ce serveur ; à l'arrivée (une fois par session,
+--   profil chargé), si le dernier instant de présence lu au chargement (OfflineService.GetArrivalDepartedAt, fourni par
+--   SetArrivalProvider pour éviter la dépendance circulaire) date de moins de CooldownSeconds (600 s), le Coup de feu
+--   est compté comme utilisé à cet instant (RushRules.ArrivalGuard), sauf état exact gardé ici sans jeu ailleurs depuis
+--   (RushRules.CarriedStateExact). Tant que la garde n'a pas pu être examinée, BoostActivate("Rush") répond "NotLoaded".
+--   Aucun champ de sauvegarde ajouté. Limite connue : un joueur honnête qui revient moins de 600 s après un départ
+--   attend la fin de ces 600 s (pire cas supposé, comme la cloche et le levier).
 --
 -- Courbe B (DEC-093 point 3, ARGENT §21 ; SEULEMENT pour un profil v18, `rn` présent) : boosts GAGNÉS en jeu ×3 / ×4 / ×5
 -- (durées lues dans EconomyRenown.Boosts.Earned, jamais écrites en dur ; D11 : jamais vendus). Réserve et boost en cours
@@ -38,6 +46,9 @@
 --                                                   -- du boost (secondes UNIX) ou nil ; "Speed" seulement
 --   BoostService.StartTimed(player, kind, seconds): number  -- cadeau du jour 1 : boost lancé hors réserve, durée exacte,
 --                                                   -- bornée (reste max, plafond du jour) ; secondes données
+--   BoostService.SetArrivalProvider(fn)             -- SEC-02 : OfflineService.GetArrivalDepartedAt (OfflineService.Init)
+--   BoostService.RushCarriedCount(): number         -- SEC-02 : états gardés pour des joueurs partis (diagnostic)
+--   BoostService.RushArrivalGuardCount(): number    -- SEC-02 : arrivées où la garde a posé une attente (diagnostic)
 -- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt.
 
 local Players = game:GetService("Players")
@@ -70,8 +81,18 @@ local PATTR = ClientContract.PlayerAttributes
 local BoostService = {}
 
 local lastActive: { [Player]: { [string]: boolean } } = {}
--- DEC-068 : état du Coup de feu au guichet par joueur (mémoire de session seulement).
+-- DEC-068 : état du Coup de feu au guichet par joueur présent (mémoire du serveur seulement).
 local rushStates: { [Player]: RushRules.RushState } = {}
+-- SEC-02 : garde d'arrivée examinée (profil chargé) et, si l'état vient de rushCarried, instant du départ d'ici.
+local rushChecked: { [Player]: boolean } = {}
+local rushCarriedLeftAt: { [Player]: number } = {}
+-- SEC-02 : état d'un joueur parti, gardé par UserId jusqu'à `untilAt` (jamais sauvegardé).
+type RushCarry = { state: RushRules.RushState, leftAt: number, untilAt: number }
+local rushCarried: { [number]: RushCarry } = {}
+local rushArrivalGuards = 0
+local lastRushPurge = 0
+-- SEC-02 : OfflineService.GetArrivalDepartedAt (OfflineService requiert déjà BoostService : pas de require ici).
+local arrivalProvider: ((Player) -> number?)? = nil
 
 local function boostsOf(player: Player): (BoostData?, any)
 	local profile = PlayerDataService.GetProfile(player)
@@ -90,6 +111,84 @@ local function publish(player: Player, boosts: BoostData)
 		PATTR.PartyLeftToday,
 		BoostRules.PartyLeftToday(boosts, now, ProgressService.GetTreeTotals(player))
 	)
+end
+
+-- SEC-02 : garde d'arrivée, examinée UNE fois par session dès que le profil est chargé (le fournisseur renvoie nil
+-- avant). Renvoie true si elle a été examinée (Coup de feu activable selon ses règles), false sinon.
+local function checkRushArrival(player: Player): boolean
+	if rushChecked[player] then
+		return true
+	end
+	if player.Parent == nil then
+		return false
+	end
+	local provider = arrivalProvider
+	if provider == nil then
+		return false
+	end
+	local departedAt = provider(player)
+	if departedAt == nil then
+		return false -- profil pas encore chargé : nouvel essai au prochain appel
+	end
+	rushChecked[player] = true
+	local now = os.time()
+	local carry = rushCarried[player.UserId]
+	local state: RushRules.RushState? = rushStates[player]
+	if state == nil and carry and carry.untilAt > now then
+		state = carry.state
+		rushCarriedLeftAt[player] = carry.leftAt
+	end
+	rushCarried[player.UserId] = nil
+	local leftAt = rushCarriedLeftAt[player]
+	if leftAt ~= nil and RushRules.CarriedStateExact(leftAt, departedAt) then
+		if state then
+			rushStates[player] = state
+		end
+		return true -- état exact de ce serveur, aucun jeu ailleurs depuis : aucune supposition
+	end
+	local guarded, applied = RushRules.ArrivalGuard(state, departedAt, now)
+	if guarded then
+		rushStates[player] = guarded
+	end
+	if applied then
+		rushArrivalGuards += 1
+		print(
+			`[Boost] {player.UserId} : arrivée {now - math.min(departedAt, now)} s après un départ, Coup de feu compté utilisé`
+		)
+	end
+	return true
+end
+
+-- Départ : l'état (même jamais lancé) est gardé par UserId, pour qu'un retour rapide sur CE serveur reprenne l'état
+-- exact au lieu de la garde. Session dont la garde n'a pas été examinée : l'état gardé d'avant (s'il existe) reste.
+local function forgetRush(player: Player)
+	local state = rushStates[player]
+	local checked = rushChecked[player]
+	rushStates[player] = nil
+	rushChecked[player] = nil
+	rushCarriedLeftAt[player] = nil
+	if not checked then
+		return
+	end
+	local now = os.time()
+	rushCarried[player.UserId] = {
+		state = state or RushRules.NewState(),
+		leftAt = now,
+		untilAt = RushRules.CarryUntil(state, now),
+	}
+end
+
+-- Purge des états gardés expirés (au plus une passe par minute).
+local function purgeRushCarried(now: number)
+	if now - lastRushPurge < 60 then
+		return
+	end
+	lastRushPurge = now
+	for userId, carry in rushCarried do
+		if carry.untilAt <= now then
+			rushCarried[userId] = nil
+		end
+	end
 end
 
 local function publishRush(player: Player)
@@ -205,6 +304,23 @@ function BoostService.ActivateEarned(player: Player, multiplier: number): (boole
 	return true, nil, endsAt
 end
 
+-- SEC-02 : fournisseur du dernier instant de présence lu au chargement (OfflineService.GetArrivalDepartedAt).
+function BoostService.SetArrivalProvider(provider: (Player) -> number?)
+	arrivalProvider = provider
+end
+
+function BoostService.RushCarriedCount(): number
+	local count = 0
+	for _ in rushCarried do
+		count += 1
+	end
+	return count
+end
+
+function BoostService.RushArrivalGuardCount(): number
+	return rushArrivalGuards
+end
+
 -- DEC-068 : Coup de feu actif ? (affichage, tests de jeu)
 function BoostService.IsRushActive(player: Player): boolean
 	return RushRules.IsActive(rushStates[player], os.time())
@@ -311,6 +427,10 @@ local function onRushActivate(player: Player)
 		reply(false, "NotOwner", nil)
 		return
 	end
+	if not checkRushArrival(player) then
+		reply(false, "NotLoaded", nil) -- SEC-02 : garde d'arrivée pas encore examinée
+		return
+	end
 	local ok, refusal, state, endsAt = RushRules.Activate(rushStates[player], os.time())
 	if ok and state then
 		rushStates[player] = state
@@ -384,8 +504,10 @@ local function tick()
 		end
 		-- Sans écriture si rien ne change (MovementService compare) ; couvre aussi la réapparition et le siège quitté.
 		MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", now))
+		checkRushArrival(player)
 		publishRush(player)
 	end
+	purgeRushCarried(now)
 end
 
 function BoostService.Init() end
@@ -396,6 +518,9 @@ function BoostService.Start()
 		publish(player, profile.Data.boosts)
 		if profile.Data.rn then
 			publishEarned(player, profile.Data.rn)
+		end
+		if player.Parent ~= nil and checkRushArrival(player) then
+			publishRush(player) -- SEC-02 : attente posée par la garde visible tout de suite
 		end
 	end)
 	for _, player in Players:GetPlayers() do
@@ -409,7 +534,7 @@ function BoostService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastActive[player] = nil
-		rushStates[player] = nil
+		forgetRush(player) -- SEC-02 : état gardé par UserId
 	end)
 	task.spawn(function()
 		while true do

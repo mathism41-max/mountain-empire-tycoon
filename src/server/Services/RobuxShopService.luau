@@ -556,7 +556,7 @@ local function promptOpen(player: Player): boolean
 end
 
 local function onBuy(player: Player, offerArg: unknown)
-	local offer = offerArg :: OfferId -- schéma déjà vérifié par Net (validateBuy)
+	local offer = offerArg :: OfferId -- schéma déjà vérifié par Net (RobuxShopRules.IsValidBuy)
 	if not isOn(player) then
 		reply(player, false, "Unavailable")
 		return
@@ -606,10 +606,6 @@ local function onBuy(player: Player, offerArg: unknown)
 		return
 	end
 	reply(player, true, nil)
-end
-
-local function validateBuy(offerId: unknown): boolean
-	return typeof(offerId) == "string" and RobuxShop.OfferSet[offerId] == true
 end
 
 local function closePrompt(player: Player, offer: OfferId, purchased: boolean)
@@ -894,7 +890,8 @@ end
 function RobuxShopService.Start()
 	-- Défini UNE seule fois dans tout le jeu (skill roblox-security-review §2).
 	MarketplaceService.ProcessReceipt = processReceipt
-	Net.OnServerEvent(Network.Names.RobuxShopBuy, validateBuy, onBuy)
+	-- SEC-04 (audit anti-triche du 2026-12-11) : offre connue, nombre EXACT d'arguments.
+	Net.OnServerEvent(Network.Names.RobuxShopBuy, RobuxShopRules.IsValidBuy, onBuy)
 	-- QA M1 : l'entonnoir d'analyse ShopFunnel n'accepte les intentions du client que si la boutique est ouverte pour
 	-- ce joueur (même drapeau effectif que le reste du service).
 	TelemetryService.SetShopGate(isOn)

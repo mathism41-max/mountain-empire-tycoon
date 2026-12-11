@@ -61,6 +61,14 @@ function RobuxShopRules.WindowSeconds(): number
 	return Monetization.Pack.WindowHours * 3600
 end
 
+-- ===== Intention du client =====
+
+-- Remote RobuxShopBuy(offerId) : offre connue (RobuxShop.OfferSet), rien d'autre (SEC-04, audit anti-triche du
+-- 2026-12-11 : nombre EXACT d'arguments).
+function RobuxShopRules.IsValidBuy(offerId: unknown, ...: unknown): boolean
+	return select("#", ...) == 0 and typeof(offerId) == "string" and RobuxShop.OfferSet[offerId] == true
+end
+
 -- ===== Reçus =====
 
 -- PurchaseId de Roblox acceptable comme clé : texte de 1 à 64 caractères, sans le préfixe réservé.
