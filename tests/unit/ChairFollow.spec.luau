@@ -1,5 +1,5 @@
 --!strict
--- ChairFollow.spec : SEC-A (QA du 2026-12-11) : suivi du siège du télésiège (Utilities/ChairFollowRules) : cible assise identique au client, écart toléré à la latence, client honnête jamais décroché (attente sur la ligne, montée, latence de 1,9 s, télésiège le plus rapide), tricheur décroché en 2 contrôles (téléportation, reste à pied en gare, part en courant), positions non finies, réglages. Propriétaire : lead-luau-developer.
+-- ChairFollow.spec : SEC-A (QA du 2026-12-11) : suivi du siège du télésiège (Utilities/ChairFollowRules) : cible assise identique au client, écart toléré à la latence, client honnête jamais décroché (attente sur la ligne, montée, latence de 1,9 s, télésiège le plus rapide), tricheur décroché en 2 contrôles (téléportation, reste à pied en gare, part en courant), positions non finies, réglages ; après un décrochage, attente de 10 s avant de réembarquer (SEC-A2) et PivotTo refait si la racine n’est pas au point d’embarquement (SEC-A1). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -202,6 +202,46 @@ return function(test: TestKit.TestFn)
 		True(
 			(off :: number)
 				<= NOW + ChairLift.FollowStartSeconds + ChairLift.FollowMisses * ChairLift.FollowCheckSeconds
+		)
+	end)
+
+	test("SEC-A2 : réembarquement refusé 10 s après un décrochage, jamais plus", function()
+		local cooldown = ChairLift.OffSeatBoardCooldown
+		Equal(cooldown, 10, "10 s (relecture QA du 2026-12-11)")
+		Equal(ChairFollowRules.BoardWait(nil, 100), 0, "jamais décroché : permis")
+		Equal(ChairFollowRules.BoardWait(100, 100), cooldown, "tout de suite : 10 s")
+		Near(ChairFollowRules.BoardWait(100, 103.5), cooldown - 3.5, 1e-9, "3,5 s plus tard")
+		Equal(ChairFollowRules.BoardWait(100, 100 + cooldown), 0, "pile 10 s : permis")
+		Equal(ChairFollowRules.BoardWait(100, 500), 0, "bien plus tard : permis")
+		Equal(ChairFollowRules.BoardWait(200, 100), cooldown, "instant dans le futur : 10 s au plus")
+		Equal(ChairFollowRules.BoardWait(0 / 0, 100), 0, "instant NaN : jamais décroché")
+		Equal(ChairFollowRules.BoardWait(100, 0 / 0), cooldown, "now NaN : attente complète (prudent)")
+		Equal(ChairFollowRules.BoardWait(100, 101, 0), 0, "attente nulle injectée : permis")
+		-- Boucle du tricheur (test Play 9) : 1 décrochage au plus toutes les 10 s + la montée, donc 5 retours forcés
+		-- (MovementService.KickAfterPulls) tiennent dans la fenêtre de 5 min de l'expulsion.
+		True(5 * (cooldown + ChairLift.FollowStartSeconds + ChairLift.FollowMisses) < 300, "boucle -> expulsion")
+	end)
+
+	test("SEC-A1 : après un décrochage, PivotTo refait si la racine n'est pas au point d'embarquement", function()
+		local standAt = Vector3.new(10, 5, -20)
+		local reach = ChairLift.OffSeatRepivotStuds
+		Equal(ChairFollowRules.NeedsRepivot(standAt, standAt), false, "posé au point : rien à refaire")
+		Equal(ChairFollowRules.NeedsRepivot(standAt + Vector3.new(0, 1.5, 2), standAt), false, "à côté, debout")
+		Equal(ChairFollowRules.NeedsRepivot(standAt + Vector3.new(0, reach + 1, 0), standAt), true, "en l'air")
+		local loop = build(12.5)
+		local current = ride(loop, 2)
+		local boardStand = target(loop, current, NOW) -- à sa place en gare, avant le passage
+		local onSeat = target(loop, current, current.boardAt + 4)
+		Equal(
+			ChairFollowRules.NeedsRepivot(onSeat, boardStand),
+			true,
+			"encore sur le siège 4 s après (client replacé)"
+		)
+		Equal(ChairFollowRules.NeedsRepivot(Vector3.new(0 / 0, 0, 0), standAt), true, "position non finie")
+		Equal(ChairFollowRules.NeedsRepivot(standAt + Vector3.new(3, 0, 0), standAt, 2), true, "tolérance injectée")
+		True(
+			ChairLift.OffSeatRepivotDelay * ChairLift.OffSeatRepivotTries <= ChairLift.OffSeatBoardCooldown,
+			"les contrôles finissent avant qu'il puisse remonter"
 		)
 	end)
 end

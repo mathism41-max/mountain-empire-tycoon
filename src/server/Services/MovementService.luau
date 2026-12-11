@@ -55,12 +55,15 @@
 --                                                     plafond du sol (studs/s) ; WalkSpeed posée tout de suite
 --   MovementService.GetSkiMode(player): SkiMode      -- dernier mode reçu de SkiService ("Foot" par défaut)
 --   MovementService.NoteTeleport(player)             -- un service vient de déplacer le personnage (contrôle de vitesse)
+--   MovementService.NoteForcedReturn(player, reason) -- SEC-A2 : un service a ramené le joueur de force (télésiège :
+--                                                     décroché) ; compté pour l'expulsion comme un retour du contrôle
 --   MovementService.SetRideExempt(player, reason, on) -- SEC-01 : balade connue du serveur ("ChairRide", "Groomer",
 --                                                     "Snowmobile") ; off : exemptée encore RideGraceSeconds
 --   MovementService.IsRideExempt(player): boolean     -- balade en cours ou dans son délai
 --   MovementService.IsGroomerDriving(player): boolean -- motif "Groomer" actif (contexte de vitesse)
 --   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump", "speedJumpPulled",
---                                                     "speedClimb", "speedSettle", "speedKicked", "speedKickStudio"
+--                                                     "speedClimb", "speedSettle", "speedKicked", "speedKickStudio",
+--                                                     "rideForcedReturn"
 --   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
 --   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
@@ -120,6 +123,7 @@ local anomalies: { [string]: number } = {
 	speedSettle = 0,
 	speedKicked = 0,
 	speedKickStudio = 0,
+	rideForcedReturn = 0, -- SEC-A2 : retours forcés hors d'une balade (NoteForcedReturn), comptés pour l'expulsion
 }
 -- SEC-01 : balades connues du serveur (motif -> fin de l'exemption, math.huge pendant la balade), délai après une
 -- téléportation du serveur ou l'apparition (os.clock), retours forcés gardés d'un personnage à l'autre (expulsion).
@@ -383,6 +387,31 @@ local function newTrack(character: Model, position: Vector3, now: number, previo
 	}
 end
 
+-- Retour forcé compté pour l'expulsion. Retours gardés par joueur : un nouveau personnage ne remet pas le compteur à
+-- zéro. Renvoie (expulser ?, nouvel état du garde).
+local function recordPull(player: Player, guard: SpeedGuardRules.Guard, now: number): (boolean, SpeedGuardRules.Guard)
+	local history = table.clone(guard)
+	history.pulls = pullHistory[player] or {}
+	local kick, nextGuard = SpeedGuardRules.AfterPull(history, now)
+	pullHistory[player] = nextGuard.pulls
+	return kick, nextGuard
+end
+
+-- Expulsion après `count` retours forcés (en Studio : warn et compteur seulement, SEC-E).
+local function kickFor(player: Player, count: number)
+	if RunService:IsStudio() and not KICK_IN_STUDIO then
+		anomalies.speedKickStudio += 1
+		warn(
+			`[Movement] {player.Name} ({player.UserId}) : {count} retours forcés en {CHECK.KickWindowSeconds} s `
+				.. "(Studio : expulsion coupée, SEC-E ; en ligne, ce serait une expulsion)"
+		)
+		return
+	end
+	anomalies.speedKicked += 1
+	warn(`[Movement] {player.Name} ({player.UserId}) expulsé : {count} retours forcés en {CHECK.KickWindowSeconds} s`)
+	player:Kick(KICK_MESSAGE)
+end
+
 -- Retour forcé à la dernière position correcte. `counted` : vrai retour (compté pour l'expulsion), sinon recalage
 -- pendant PullSettleSeconds après un retour (le client n'a pas encore reçu sa position).
 local function pullBack(player: Player, character: Model, root: BasePart, track: Track, now: number, counted: boolean)
@@ -394,12 +423,8 @@ local function pullBack(player: Player, character: Model, root: BasePart, track:
 		anomalies.speedSettle += 1
 		return
 	end
-	-- Retours gardés par joueur : un nouveau personnage ne remet pas le compteur de l'expulsion à zéro.
-	local history = table.clone(track.guard)
-	history.pulls = pullHistory[player] or {}
-	local kick, guard = SpeedGuardRules.AfterPull(history, now)
+	local kick, guard = recordPull(player, track.guard, now)
 	track.guard = guard
-	pullHistory[player] = guard.pulls
 	if now - track.warnedAt >= WARN_INTERVAL then
 		track.warnedAt = now
 		warn(
@@ -407,18 +432,23 @@ local function pullBack(player: Player, character: Model, root: BasePart, track:
 				.. `{CHECK.KickWindowSeconds} s)`
 		)
 	end
-	if kick and RunService:IsStudio() and not KICK_IN_STUDIO then
-		anomalies.speedKickStudio += 1
-		warn(
-			`[Movement] {player.Name} ({player.UserId}) : {#guard.pulls} retours forcés en {CHECK.KickWindowSeconds} s `
-				.. "(Studio : expulsion coupée, SEC-E ; en ligne, ce serait une expulsion)"
-		)
-	elseif kick then
-		anomalies.speedKicked += 1
-		warn(
-			`[Movement] {player.Name} ({player.UserId}) expulsé : {#guard.pulls} retours forcés en {CHECK.KickWindowSeconds} s`
-		)
-		player:Kick(KICK_MESSAGE)
+	if kick then
+		kickFor(player, #guard.pulls)
+	end
+end
+
+-- SEC-A2 (QA du 2026-12-11) : un service a ramené le joueur de force hors d'une balade (télésiège : décroché du siège).
+-- Compté dans le même historique que les retours du contrôle de vitesse : une boucle « embarquer, filer, être ramené »
+-- mène à l'expulsion (KickAfterPulls en KickWindowSeconds, coupée en Studio). Ne déplace rien (le service l'a fait et
+-- appelle NoteTeleport).
+function MovementService.NoteForcedReturn(player: Player, reason: string)
+	if not SpeedGuardRules.IsValidReason(reason) then
+		return
+	end
+	anomalies.rideForcedReturn += 1
+	local kick, guard = recordPull(player, SpeedGuardRules.New(), os.clock())
+	if kick then
+		kickFor(player, #guard.pulls)
 	end
 end
 

@@ -470,7 +470,8 @@ export type ProgressData = {
 	-- DEC-136 point 3 (SEC-06) : os.time() SERVEUR de la dernière réattribution demandée par le joueur (clé disque `ra`,
 	-- écrite seulement si > 0). nil / 0 = jamais : la 1re est gratuite et permise tout de suite, puis une toutes les
 	-- Tree.RespecCooldownSeconds (20 h réelles, SkillTreeRules.RespecWait). La réattribution forcée d'une sauvegarde
-	-- corrompue ne la pose pas. Champ FACULTATIF ajouté sans changer de schéma (comme onboarding.funnel / moments) : un
+	-- corrompue ne la pose pas. Une date dans le futur est ramenée à maintenant au chargement (RESP-1,
+	-- SkillTreeRules.RespecAtOnLoad). Champ FACULTATIF ajouté sans changer de schéma (comme onboarding.funnel / moments) : un
 	-- profil d'avant le lit comme « jamais » ; un serveur plus ancien l'ignore et le perd à sa sauvegarde (le joueur
 	-- regagne alors une réattribution immédiate : sans argent ni XP, risque accepté, voir TechnicalArchitecture).
 	respecAt: number?,

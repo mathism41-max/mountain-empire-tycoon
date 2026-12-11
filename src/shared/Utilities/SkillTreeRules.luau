@@ -191,8 +191,10 @@ end
 
 -- DEC-136 point 3 (SEC-06) : secondes à attendre avant la prochaine réattribution (0 = permise maintenant).
 -- `respecAt` : os.time() SERVEUR de la dernière réattribution demandée par le joueur (nil ou 0 = jamais : la 1re est
--- permise tout de suite). Une date dans le futur (horloge d'un autre serveur en avance) est ramenée à `now` : jamais
--- plus d'un délai complet à attendre. `now` non fini : délai complet (prudent, ne devrait jamais arriver).
+-- permise tout de suite). Une date dans le futur (horloge d'un autre serveur en avance) est ramenée à `now` pour CET
+-- appel : jamais plus d'un délai complet affiché. Dans la durée, c'est RespecAtOnLoad (appelé par ProgressService au
+-- chargement, puis sauvegardé) qui garantit les 20 h au plus (RESP-1, QA du 2026-12-11). `now` non fini : délai
+-- complet (prudent, ne devrait jamais arriver).
 function SkillTreeRules.RespecWait(respecAt: number?, now: number, config: ProgressionConfig?): number
 	local c = config or DEFAULT
 	local cooldown = math.max(0, c.Tree.RespecCooldownSeconds)
@@ -204,6 +206,20 @@ function SkillTreeRules.RespecWait(respecAt: number?, now: number, config: Progr
 	end
 	local last = math.min(respecAt, now)
 	return math.max(0, math.ceil(last + cooldown - now))
+end
+
+-- RESP-1 (QA du 2026-12-11) : date de la dernière réattribution à garder au CHARGEMENT du profil. Une date dans le
+-- futur (horloge d'un serveur en avance, profil abîmé) est ramenée à `now`, et le service la sauvegarde : sans cela,
+-- RespecWait la ramenait à « maintenant » à chaque appel et le joueur attendait jusqu'à la date, plus 20 h. Sinon,
+-- `respecAt` est rendu tel quel (nil, 0, passé ; NaN : RespecWait le lit comme « jamais »). `now` non fini : inchangé.
+function SkillTreeRules.RespecAtOnLoad(respecAt: number?, now: number): number?
+	if respecAt == nil or now ~= now or now == math.huge or now == -math.huge then
+		return respecAt
+	end
+	if respecAt == respecAt and respecAt > now then
+		return now
+	end
+	return respecAt
 end
 
 -- Heure SERVEUR (secondes UNIX) où la prochaine réattribution sera permise ; 0 = permise maintenant. Publiée dans

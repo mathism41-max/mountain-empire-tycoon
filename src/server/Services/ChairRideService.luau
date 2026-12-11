@@ -20,12 +20,17 @@
 --   la racine vue par le serveur et la cible assise (Utilities/ChairFollowRules, même cible que le client, latence
 --   comprise) est mesuré ; FollowMisses écarts de plus de FollowReach studs de suite : attribution et exemption
 --   retirées, personnage reposé là où il a demandé à monter (NoteTeleport), anomalie "chairOffSeat".
+-- - Après un décrochage (relecture QA du 2026-12-11) : Board refusé ("Cooldown") pendant OffSeatBoardCooldown s et
+--   retour compté pour l'expulsion (MovementService.NoteForcedReturn, SEC-A2) ; position recontrôlée toutes les
+--   OffSeatRepivotDelay s (OffSeatRepivotTries fois) et PivotTo refait si la racine n'est pas au point d'embarquement,
+--   pour ne jamais lâcher le joueur en l'air (SEC-A1, anomalie "chairRepivot").
 --
 -- API publique (serveur) :
 --   ChairRideService.Board(player): (boolean, string?)     -- même chemin que la Remote (true) ; refus en clair
 --   ChairRideService.Leave(player)                         -- même chemin que la Remote (false)
 --   ChairRideService.GetDebug(player?): { [string]: any }   -- MET_Debug « ChairRide » (anomalies.chairOffSeat,
---                                                            followGap, followMisses : SEC-A)
+--                                                            chairRepivot, followGap, followMisses : SEC-A ;
+--                                                            boardWait : SEC-A2)
 --   ChairRideService.Register(commands, resolvePlayer, noPlayer) / ChairRideService.Help -- commandes MET_Debug
 
 local CollectionService = game:GetService("CollectionService")
@@ -78,8 +83,10 @@ local lines: { [Model]: LineCache } = {}
 local refusals: { [string]: number } = {}
 local boarded = 0
 -- SEC-A : décrochés (attribution retirée par le suivi du siège), dernier avertissement par joueur (os.clock).
-local anomalies = { chairOffSeat = 0 }
+local anomalies = { chairOffSeat = 0, chairRepivot = 0 }
 local warnedAt: { [Player]: number } = {}
+-- SEC-A2 : instant du dernier décrochage par joueur (os.clock) : Board refusé pendant OffSeatBoardCooldown s.
+local offAt: { [Player]: number } = {}
 local WARN_INTERVAL = 60
 
 local function countRefusal(reason: string)
@@ -170,6 +177,9 @@ function ChairRideService.Board(player: Player): (boolean, string?)
 	if riders[player] ~= nil then
 		return false, "AlreadyRiding"
 	end
+	if ChairFollowRules.BoardWait(offAt[player], os.clock()) > 0 then
+		return false, "Cooldown" -- SEC-A2 : décroché il y a moins de OffSeatBoardCooldown s
+	end
 	local root = rootOf(player)
 	if root == nil then
 		return false, "NoCharacter"
@@ -237,16 +247,50 @@ end
 
 -- ===== SEC-A : suivi du siège =====
 
+-- Personnage reposé au point d'où il a demandé à monter (position vérifiée par le serveur à l'attribution).
+local function returnToBoard(player: Player, character: Model, root: BasePart, standAt: Vector3)
+	character:PivotTo(CFrame.new(standAt) * root.CFrame.Rotation)
+	root.AssemblyLinearVelocity = Vector3.zero
+	MovementService.NoteTeleport(player)
+end
+
+-- SEC-A1 (QA du 2026-12-11) : Roblox ne garantit pas l'ordre d'arrivée chez le client du retrait de l'attribut et du
+-- PivotTo. Si le CFrame arrive avant que le client ait lâché le siège (ou pendant un gel du réseau), il se replace sur
+-- le siège puis est lâché en l'air. Toutes les OffSeatRepivotDelay s, OffSeatRepivotTries fois au plus : si la racine
+-- n'est pas au point d'embarquement, le PivotTo est refait. Arrêt si le joueur part, change de personnage, meurt ou
+-- remonte (impossible pendant OffSeatBoardCooldown).
+local function watchLanding(player: Player, character: Model, standAt: Vector3, try: number)
+	task.delay(ChairLift.OffSeatRepivotDelay, function()
+		if player.Parent == nil or player.Character ~= character or riders[player] ~= nil then
+			return
+		end
+		local root = rootOf(player)
+		if root == nil or root.Parent ~= character or not ChairFollowRules.NeedsRepivot(root.Position, standAt) then
+			return
+		end
+		anomalies.chairRepivot += 1
+		returnToBoard(player, character, root, standAt)
+		if try < ChairLift.OffSeatRepivotTries then
+			watchLanding(player, character, standAt, try + 1)
+		end
+	end)
+end
+
 -- Décroché : attribution et exemption retirées (clear : encore RideGraceSeconds), personnage reposé là où il a demandé
--- à monter (position vérifiée par le serveur à l'attribution), sans compter de retour pour l'expulsion.
+-- à monter, position recontrôlée ensuite (SEC-A1). SEC-A2 : réembarquement refusé OffSeatBoardCooldown s, et retour
+-- forcé compté pour l'expulsion (MovementService.NoteForcedReturn, même historique que le contrôle de vitesse : il en
+-- faut KickAfterPulls en KickWindowSeconds, soit 5 en 5 min ; un client honnête n'est décroché que par un gel du réseau
+-- de plus de 3,5 s).
 local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number)
 	anomalies.chairOffSeat += 1
+	offAt[player] = os.clock()
 	clear(player)
 	local character = player.Character
+	local returned = false
 	if character and root.Parent == character then
-		character:PivotTo(CFrame.new(rider.standAt) * root.CFrame.Rotation)
-		root.AssemblyLinearVelocity = Vector3.zero
-		MovementService.NoteTeleport(player)
+		returnToBoard(player, character, root, rider.standAt)
+		watchLanding(player, character, rider.standAt, 1)
+		returned = true
 	end
 	local now = os.clock()
 	if now - (warnedAt[player] or -math.huge) >= WARN_INTERVAL then
@@ -255,6 +299,9 @@ local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number
 			`[ChairRide] {player.Name} ({player.UserId}) ne suit pas son siège ({math.round(gap)} studs, `
 				.. `{rider.misses} contrôles de suite) : exemption retirée, ramené à l'embarquement`
 		)
+	end
+	if returned then
+		MovementService.NoteForcedReturn(player, "ChairRide") -- peut expulser : en dernier
 	end
 end
 
@@ -310,6 +357,7 @@ function ChairRideService.GetDebug(player: Player?): { [string]: any }
 		anomalies = table.clone(anomalies),
 		followGap = if rider and rider.gap then math.round(rider.gap * 10) / 10 else nil,
 		followMisses = if rider then rider.misses else nil,
+		boardWait = if player then math.round(ChairFollowRules.BoardWait(offAt[player], os.clock()) * 10) / 10 else nil,
 		riding = if player then player:GetAttribute(PATTR.ChairRide) else nil,
 		seat = if rider then rider.seat else nil,
 		place = if rider then rider.place else nil,
@@ -401,6 +449,7 @@ function ChairRideService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		riders[player] = nil -- exemption oubliée par MovementService au départ du joueur
 		warnedAt[player] = nil
+		offAt[player] = nil
 	end)
 	-- SEC-A : suivi du siège, une fois par seconde (coût nul sans passager).
 	task.spawn(function()

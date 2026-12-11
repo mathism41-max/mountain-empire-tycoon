@@ -1,5 +1,5 @@
 --!strict
--- Respec.spec : DEC-136 point 3 (SEC-06) : redistribution des ❄ de l'arbre. 1re gratuite et tout de suite, puis une toutes les 20 h réelles (os.time serveur) ; date sauvegardée (clé disque `ra`, champ facultatif sans changement de schéma), profil d'avant lu comme « jamais » ; textes FR et EN du temps restant. Propriétaire : lead-luau-developer.
+-- Respec.spec : DEC-136 point 3 (SEC-06) : redistribution des ❄ de l'arbre. 1re gratuite et tout de suite, puis une toutes les 20 h réelles (os.time serveur) ; date sauvegardée (clé disque `ra`, champ facultatif sans changement de schéma), profil d'avant lu comme « jamais » ; date dans le futur ramenée à maintenant au chargement (RESP-1) ; textes FR et EN du temps restant. Propriétaire : lead-luau-developer.
 -- Références : docs/Decisions.md DEC-136, Utilities/SkillTreeRules (RespecWait, RespecReadyAt, CanRespec),
 -- Utilities/RefonteSave (`ra`), Services/ProgressService (onSkillRespec), UI/Strings (SkillRespec, RespecTime).
 -- À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
@@ -90,6 +90,27 @@ return function(test: TestKit.TestFn)
 		Equal(SkillTreeRules.RespecWait(0 / 0, NOW), 0, "date NaN : comme jamais (le décodage la remet à 0)")
 		Equal(SkillTreeRules.RespecWait(NOW, 0 / 0), H20, "now NaN : délai complet (prudent)")
 		Equal(SkillTreeRules.RespecWait(NOW, NOW + 0.4), H20, "fraction de seconde arrondie au-dessus")
+	end)
+
+	test("RESP-1 : date dans le futur, 20 h au plus, même dans la durée", function()
+		local future = NOW + 10 * 86400
+		-- Sans correction au chargement : 20 h affichées à chaque appel, mais encore 20 h une heure plus tard (le
+		-- joueur attendrait 10 jours et 20 h). C'est le défaut que RespecAtOnLoad ferme.
+		Equal(SkillTreeRules.RespecWait(future, NOW + 3600), H20, "défaut d'origine : l'attente ne baisse pas")
+		local loaded = SkillTreeRules.RespecAtOnLoad(future, NOW)
+		Equal(loaded, NOW, "ramenée à maintenant au chargement")
+		Equal(SkillTreeRules.RespecWait(loaded, NOW), H20, "au chargement : 20 h")
+		Equal(SkillTreeRules.RespecWait(loaded, NOW + 3600), H20 - 3600, "1 h plus tard : 19 h")
+		Equal(SkillTreeRules.RespecWait(loaded, NOW + H20), 0, "20 h plus tard : permise")
+		Equal(SkillTreeRules.RespecAtOnLoad(math.huge, NOW), NOW, "date infinie : maintenant")
+		-- Inchangée sinon (aucune écriture au chargement).
+		Nil(SkillTreeRules.RespecAtOnLoad(nil, NOW), "jamais faite : nil")
+		Equal(SkillTreeRules.RespecAtOnLoad(0, NOW), 0, "0 : jamais")
+		Equal(SkillTreeRules.RespecAtOnLoad(NOW - 3600, NOW), NOW - 3600, "passé : gardée")
+		Equal(SkillTreeRules.RespecAtOnLoad(NOW, NOW), NOW, "maintenant : gardée")
+		Equal(SkillTreeRules.RespecAtOnLoad(future, 0 / 0), future, "now NaN : inchangée")
+		local nan = SkillTreeRules.RespecAtOnLoad(0 / 0, NOW)
+		True(nan ~= nan, "NaN : inchangée (RespecWait la lit comme jamais)")
 	end)
 
 	test("aucune compétence : refus « Empty », la redistribution n'est pas consommée", function()
