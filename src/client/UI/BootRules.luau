@@ -13,7 +13,11 @@
 --   BootRules.WarningAutoContinue(elapsed, touched, seconds): boolean
 --   BootRules.SelectTips(defs, flags): { TipDef }            -- filtre par drapeaux (requires / untilOn)
 --   BootRules.OrderTips(defs, seed): { TipDef }              -- mélange déterministe, alterne Astuce / Bientôt / Secret
---   BootRules.TipSeconds(text): number                       -- temps de lecture d'une astuce
+--   BootRules.TipSeconds(text): number                       -- temps de lecture d'une astuce (6 à 7 s)
+--   BootRules.TipsReadEnough(seen, currentFor, available, minTips, readSeconds): boolean -- assez d'astuces lues
+--   BootRules.TimeCurve(elapsed, seconds): number            -- repli de la barre qui avance avec le temps (≤ 0,97)
+--   BootRules.Target(lead, real, elapsed, seconds, handedOff): number -- cible de la barre (valeur du chargeur ou repli)
+--   BootRules.LeadStage(value): Stage?                       -- étape donnée par le chargeur, si connue
 --   BootRules.TrackPoint(t): (number, number)                -- point de la piste dans sa boîte (0..1, 0..1)
 --   BootRules.TrackAngle(t, boxWidth, boxHeight): number     -- inclinaison du skieur (degrés)
 --   BootRules.ReturnSummary(name, stars, skiers): Summary    -- valeurs assainies pour la carte de la station
@@ -264,10 +268,74 @@ function BootRules.OrderTips(defs: { TipDef }, seed: number): { TipDef }
 	return ordered
 end
 
--- Temps de lecture : 2 s + 1 s pour 16 caractères, entre 3,5 et 7 s (UTF-8 compté en caractères).
+-- Temps de lecture (demande du créateur du 2026-12-11 : « environ 6 à 7 s », chargement de 20 à 25 s) : 6 s, plus
+-- 1 s pour 80 caractères au-delà de 40, plafonné à 7 s (UTF-8 compté en caractères).
+BootRules.TipMinSeconds = 6
+BootRules.TipMaxSeconds = 7
+
 function BootRules.TipSeconds(text: string): number
-	local count = utf8.len(text) or #text
-	return math.clamp(2 + count / 16, 3.5, 7)
+	local count = if typeof(text) == "string" then (utf8.len(text) or #text) else 0
+	return math.clamp(
+		BootRules.TipMinSeconds + math.max(0, count - 40) / 80,
+		BootRules.TipMinSeconds,
+		BootRules.TipMaxSeconds
+	)
+end
+
+-- Assez d'astuces lues pour finir le chargement : `seen` astuces montrées à l'écran (celle en cours comprise), la
+-- dernière depuis `currentFor` s. Il en faut `minTips` (moins s'il y en a moins de disponibles), la dernière lue au
+-- moins `readSeconds`. Aucune astuce disponible : rien à attendre.
+function BootRules.TipsReadEnough(
+	seen: number,
+	currentFor: number,
+	available: number,
+	minTips: number,
+	readSeconds: number
+): boolean
+	local count = math.max(0, finite(available) or 0)
+	local need = math.min(math.max(0, finite(minTips) or 0), count)
+	if need <= 0 then
+		return true
+	end
+	local shown = finite(seen) or 0
+	if shown > need then
+		return true
+	end
+	return shown >= need and (finite(currentFor) or 0) >= (finite(readSeconds) or 0)
+end
+
+-- Courbe de repli de la barre (pas encore de valeur du chargeur) : avance avec le temps, vite au début puis en douceur
+-- (ease-out quadratique), 0,97 au bout de `seconds` ; jamais 100 % (la vraie fin vient du contrôleur).
+function BootRules.TimeCurve(elapsed: number, seconds: number): number
+	local t = finite(elapsed) or 0
+	local total = finite(seconds) or 0
+	if total <= 0 then
+		return 0.97
+	end
+	local x = math.clamp(t / total, 0, 1)
+	return 0.97 * (1 - (1 - x) * (1 - x))
+end
+
+-- Cible de la barre. `lead` : valeur du chargeur d'arrivée (attribut, 0..1) ; absente ou invalide : étapes réelles
+-- (`real`, BootRules.Progress) bornées par la courbe du temps (la barre ne file pas à 90 % puis ne s'arrête pas).
+-- `handedOff` : fin connue -> 1.
+function BootRules.Target(lead: any, real: number, elapsed: number, seconds: number, handedOff: boolean): number
+	if handedOff then
+		return 1
+	end
+	local given = finite(lead)
+	if given ~= nil then
+		return math.clamp(given, 0, 1)
+	end
+	return math.clamp(math.min(finite(real) or 0, BootRules.TimeCurve(elapsed, seconds)), 0, 0.97)
+end
+
+-- Étape donnée par le chargeur (attribut string) : seulement une étape connue, sinon nil (on garde la nôtre).
+function BootRules.LeadStage(value: any): Stage?
+	if value == "Connect" or value == "Profile" or value == "Valley" or value == "Station" or value == "Ready" then
+		return value
+	end
+	return nil
 end
 
 -- Piste : descend de gauche à droite (haut à gauche -> bas à droite) avec deux petites bosses. Toujours en descente

@@ -58,7 +58,7 @@ Une ligne par version (`Strings.Boot.News[NewsId]`), montrée une fois au joueur
 - Manette : 1re fiche choisie à l'ouverture, croix haut / bas pour défiler, L1 / R1 entre sections, Rond ferme ; section vide : « Fermer » devient choisissable ; à la fermeture la sélection revient à l'écran du dessous. Souris : onglets, molette, « Fermer », Retour arrière. Toucher : onglets, glisser, « Fermer ». Mouvements réduits : pas d'entrée animée. Pas de Robux, pas de date. Chaque nouvelle version : changer `BootConfig.Version` et `BootConfig.NewsId` (« News2 »…), ajouter le texte en français et en anglais **et** l'identifiant dans `Config/Cinematics.SeenIds` (sinon le bandeau n'apparaît pas : il reviendrait à chaque session). Les identifiants s'accumulent vers le plafond de 32 : proposition au Lead d'un champ de réglages « dernière version vue » avant la 10e mise à jour.
 
 ## 9. Astuces (à valider par le créateur)
-Chargement : les 14 conseils de jeu seulement (T01 à T14, `BootConfig.Tips`), 90 caractères au plus, ordre mélangé chaque session ; l'astuce des quêtes n'apparaît que si elles sont allumées (`requires`). Les 9 annonces et les 6 secrets (textes inchangés, toujours dans `Strings.Boot.Tips`) sont dans la page « Nouveautés » (§8). Aucune date, aucun contenu payant, aucun secret de la bible §12.
+Chargement (révisé le 2026-12-11, voir §16) : les 12 conseils de jeu seulement (T01 à T12, `BootConfig.Tips`), 90 caractères au plus, deux dans la voix du carnet de Steve (« Carnet de Steve : « … » »), ordre mélangé chaque session ; l'astuce des quêtes n'apparaît que si elles sont allumées (`requires`). Les 9 annonces et les 6 secrets (textes inchangés, toujours dans `Strings.Boot.Tips`) sont dans la page « Nouveautés » (§8). Aucune date, aucun contenu payant, aucun secret de la bible §12.
 
 ## 10. Démonstration (Studio, barre de commande, client)
 `require(game.Players.LocalPlayer.PlayerScripts.Client.UI.LaunchUiDemo).Boot()` (nouveau joueur), `.BootReturning()` (joueur qui revient ; Triangle sur le bandeau ouvre la page), `.BootNoWarning()`, `.News()`, `.NewsSoon()`, `.NewsSecrets()`, `.HideAll()`. Progression imitée, aucun envoi, caméra non touchée.
@@ -100,3 +100,21 @@ Correctif (`UI/BootScreen`, `UI/BootConfig.TipReadSeconds = 3`) :
 - le temps de lecture d'une astuce ne compte que quand elle est vraiment à l'écran (phase Chargement ou Prêt ET voile levé) ; il repart de zéro au lever du voile ;
 - plus de nouvelle astuce après `HandOff` (celle qu'on lit reste jusqu'au noir) ;
 - `HandOff` attend que l'astuce à l'écran ait été visible 3 s (rien de plus si c'est déjà le cas ; au plus 3,5 s ; la Croix, Entrée, Espace ou un clic passent toujours). Le chargement lui-même n'est pas rallongé : l'attente ne commence qu'une fois tout prêt et ne dépasse jamais 3,5 s.
+
+## 16. Chargement de 20 à 25 s avec astuces lisibles (demande du créateur, 2026-12-11 ; statut `généré`)
+Le créateur veut un chargement de 20 à 25 s, utile pour tout charger, pendant lequel il lit **au moins 2 astuces**. Le Lead s'occupe du chargement (phases, progression, durée : `ArrivalLoader`, `ArrivalRules`, `CinematicController`, `Config/Streaming`) ; ui-ux s'occupe de l'écran.
+- **Astuces** : 12 au plus (§9), chacune **6 à 7 s** à l'écran (`BootRules.TipSeconds` : 6 s + 1 s pour 80 caractères au-delà de 40, plafond 7 s). Ordre mélangé chaque session.
+- **Fondu doux** (skill motion-design, papier calme) : sortie 0,35 s Sine In, entrée 0,5 s Sine Out avec une montée de 6 px (Quint Out). Le tampon ASTUCE ne clignote pas (il ne fond que si la famille change). Un jeton annule un fondu dépassé (appui rapide sur la Croix). « Réduire les mouvements » : fondus de 0,15 s, sans montée.
+- **Au moins 2 astuces lues** : `HandOff` attend que `BootConfig.MinTipsRead` (2) astuces aient été montrées à l'écran, la dernière depuis `TipReadSeconds` (3 s) (`BootRules.TipsReadEnough`). Avec un chargement de 20 à 25 s, c'est déjà fait (3 astuces environ) : ce n'est qu'un filet pour un chargement court ; au plus 15 s ; la Croix, Entrée, Espace, un clic ou un toucher passent toujours (DEC-018 : jamais bloqué).
+- **Le temps de lecture ne compte que sous un écran visible** (§15) : si le voile plein écran (`MET_LoadingVeil`, Lead) reste levé pendant les 20 à 25 s, les astuces ne sont pas vues. **Le voile doit se lever sur l'écran de chargement dès qu'il est construit** (ou montrer lui-même les astuces) : point à régler par le Lead.
+
+### Progression du chargement : contrat proposé au Lead
+| Attribut **local** du joueur (posé par le client, jamais lu par le serveur) | Type | Sens |
+|---|---|---|
+| `ArrivalProgress` (`BootConfig.ProgressAttribute`) | number 0..1 | avancement du chargement d'arrivée ; 1 = tout est chargé. Peut monter par paliers : la barre affichée rattrape en douceur (`BootRules.Step`), ne recule jamais. |
+| `ArrivalStage` (`BootConfig.StageAttribute`), facultatif | string | une clé de `Strings.Boot.Stages` : `Connect`, `Profile`, `Valley`, `Station`, `Ready` (toute autre valeur est ignorée). |
+Si le Lead déclare ces noms dans `ClientContract.PlayerAttributes` (`ArrivalProgress`, `ArrivalStage`), ce sont eux qui sont lus. La fin reste `BootScreen.HandOff` (barre à 100 %, inchangé).
+
+**Repli tant que l'attribut n'existe pas** (`BootRules.Target`) : la barre suit les étapes réelles (§4), mais jamais plus vite qu'une courbe qui avance avec le temps (ease-out, 97 % au bout de `BootConfig.LoadSeconds` = 22 s, `BootRules.TimeCurve`) : elle ne file plus à 90 % pour s'arrêter ensuite. Valeur du Lead présente : elle prime (bornée à 0..1).
+
+Vérifications : `stylua --check`, `rojo build` des deux projets ; spec `tests/unit/BootSequence.spec.luau` (temps de lecture 6 à 7 s, astuces lues, courbe et cible de la barre) écrite, **non lancée** ; rien vu en Play.

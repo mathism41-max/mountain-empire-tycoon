@@ -297,10 +297,66 @@ return function(test: TestKit.TestFn)
 		Equal(#R.OrderTips({ { id = "X", kind = "Secret" } }, 1), 1, "une seule famille : rien ne bloque")
 	end)
 
-	test("temps de lecture des astuces", function()
-		Equal(R.TipSeconds(""), 3.5, "plancher")
+	-- Créateur, 2026-12-11 : chargement de 20 à 25 s, « au moins 2 astuces », chacune « environ 6 à 7 s ».
+	test("temps de lecture des astuces : 6 à 7 s", function()
+		Equal(R.TipSeconds(""), 6, "plancher")
 		Equal(R.TipSeconds(string.rep("a", 400)), 7, "plafond")
-		True(R.TipSeconds(string.rep("a", 80)) > R.TipSeconds(string.rep("a", 40)), "plus long : plus de temps")
+		True(R.TipSeconds(string.rep("a", 90)) > R.TipSeconds(string.rep("a", 40)), "plus long : plus de temps")
+		for _, def in Config.Tips do
+			local seconds = R.TipSeconds(Strings.Boot.Tips[def.id] or "")
+			True(seconds >= 6 and seconds <= 7, `{def.id} : {seconds} s entre 6 et 7`)
+		end
+		-- Au moins 2 astuces tiennent dans un chargement de 20 s ; le filet de HandOff reste court.
+		True(Config.MinTipsRead >= 2, "au moins 2 astuces")
+		True(Config.MinTipsRead * R.TipMaxSeconds <= 20, "2 astuces lues en moins de 20 s")
+		True(Config.TipFadeOut < Config.TipFadeIn, "sortie plus courte que l'entrée (motion-design)")
+		True(Config.TipFadeIn <= 0.6 and Config.TipRise <= 10, "fondu doux, petite montée")
+	end)
+
+	test("astuces lues avant la fin du chargement", function()
+		local read = Config.TipReadSeconds
+		True(not R.TipsReadEnough(0, 0, 12, 2, read), "rien vu : on attend")
+		True(not R.TipsReadEnough(1, 9, 12, 2, read), "une seule astuce : on attend")
+		True(not R.TipsReadEnough(2, read - 0.5, 12, 2, read), "2e astuce pas encore lue")
+		True(R.TipsReadEnough(2, read, 12, 2, read), "2e astuce lue")
+		True(R.TipsReadEnough(3, 0, 12, 2, read), "déjà une 3e : fini")
+		True(R.TipsReadEnough(1, read, 1, 2, read), "une seule disponible : elle suffit")
+		True(R.TipsReadEnough(0, 0, 0, 2, read), "aucune astuce : rien à attendre")
+		True(R.TipsReadEnough(0 / 0, 0 / 0, 0 / 0, 2, read), "valeurs absurdes : jamais bloqué")
+	end)
+
+	test("barre de chargement : valeur du chargeur, sinon repli qui avance avec le temps", function()
+		local seconds = Config.LoadSeconds
+		True(seconds >= 20 and seconds <= 25, "chargement prévu de 20 à 25 s")
+		Equal(R.TimeCurve(0, seconds), 0)
+		True(math.abs(R.TimeCurve(seconds, seconds) - 0.97) < 1e-9, "0,97 au bout du temps prévu")
+		Equal(R.TimeCurve(seconds * 3, seconds), R.TimeCurve(seconds, seconds), "jamais au-delà")
+		local previous = -1
+		for i = 0, 40 do
+			local value = R.TimeCurve(i * seconds / 40, seconds)
+			True(value >= previous, "ne recule jamais")
+			previous = value
+		end
+		-- Valeur du chargeur : elle prime, bornée à 0..1.
+		Equal(R.Target(0.4, 0.9, 1, seconds, false), 0.4)
+		Equal(R.Target(1.7, 0, 0, seconds, false), 1)
+		Equal(R.Target(-2, 0.5, 5, seconds, false), 0)
+		-- Pas de valeur (ou une valeur invalide) : étapes réelles, jamais plus vite que la courbe.
+		Equal(R.Target(nil, 0.9, 0, seconds, false), 0, "rien d'affiché d'emblée")
+		Equal(R.Target("x", 0.3, seconds, seconds, false), 0.3, "étapes réelles en retard : elles priment")
+		Equal(R.Target(0 / 0, 0.9, seconds / 2, seconds, false), R.TimeCurve(seconds / 2, seconds))
+		True(R.Target(nil, 1, seconds * 2, seconds, false) <= 0.97, "jamais 100 % sans la fin")
+		-- Fin connue : 1.
+		Equal(R.Target(nil, 0, 0, seconds, true), 1)
+		Equal(R.Target(0.2, 0, 0, seconds, true), 1)
+		-- Étape donnée par le chargeur : seulement une clé connue de Strings.Boot.Stages.
+		Equal(R.LeadStage("Valley"), "Valley")
+		Equal(R.LeadStage("valley"), nil)
+		Equal(R.LeadStage(3), nil)
+		for _, key in { "Connect", "Profile", "Valley", "Station", "Ready" } do
+			True(typeof(Strings.Boot.Stages[key]) == "string", `texte d'étape {key}`)
+		end
+		True(typeof(Config.ProgressAttribute) == "string" and Config.ProgressAttribute ~= "", "attribut nommé")
 	end)
 
 	test("piste : toujours en descente, skieur incliné vers le bas", function()

@@ -1,6 +1,6 @@
 # Bandeau « Sauvegarde en attente » (relecture QA SAV-02)
 
-Propriétaire : ui-ux · Relecteur : lead-luau-developer · 2026-12-11 · Statut : **généré** (`stylua --check`, `rojo build` des deux projets, `check_top_locals`), spec non lancée, **pas vu en Play**.
+Propriétaire : ui-ux · Relecteur : lead-luau-developer · 2026-12-11 · Statut : **généré** (`stylua --check`, `rojo build` des deux projets, `check_top_locals`), spec non lancée. Vu en Play le 2026-12-11 (`docs/reports/img/play-bandeau-sauvegarde.jpg`) : 2e ligne coupée (« Tout est gardé, on ») ; corrigé le jour même (§8), **correctif pas encore revu en Play**.
 Code : `src/client/UI/SaveBanner.luau` (affichage), `src/client/UI/SaveBannerRules.luau` (règles pures), `Strings.SaveBanner`, branché dans `UI/Refonte` ; place lue par `RefonteHud.TopRowSlot`. Spec : `tests/unit/SaveBanner.spec.luau`.
 
 ## 1. Objectif
@@ -22,7 +22,7 @@ Seule la valeur `true` compte comme « en attente ». Repasser à `true` pendant
  PARAMÈTRES [      Tout est gardé, on réessaie. ]   ( 21 SKIEURS )
 ```
 - **Rangée du haut, entre Paramètres (médaillon et étiquette) et la plaque d'argent**, haut aligné sur l'argent, écart de 12 de chaque côté : place vide sur tous les appareils, hors de la zone de jeu, sous la bande où se posent la planche du Réveil, les objectifs, les messages et les annonces.
-- Largeur disponible ≥ 280 (télé, PC) : bandeau complet 280 × 72 (titre + détail sur 2 lignes). ≥ 196 (téléphone, Taille d'interface agrandie) : titre seul, 196 × 40. Moins : bandeau complet centré sous la bande du haut (repli rare ; il peut alors croiser une annonce du serveur ou un message, qui passent devant).
+- **Largeur selon les textes** (`SaveBannerRules.Sizes`, Play du 2026-12-11) : titre et détail tiennent chacun sur **une ligne** (plus de retour à la ligne), à la taille réellement affichée (titre 18, détail 16 en référence, jamais sous 14 px écran). Bandeau complet ≥ 280 × 72 (≈ 308 à la télé, ≈ 340 dans une petite fenêtre) ; titre seul ≥ 196 × 40. Rangée assez large : complet ; sinon titre seul ; sinon sous la bande du haut, jamais plus large que l'écran (le texte rétrécit alors). Moins : bandeau complet centré sous la bande du haut (repli rare ; il peut alors croiser une annonce du serveur ou un message, qui passent devant).
 - HUD caché par une fenêtre : la place mesurée avant reste. Cinématique : bandeau caché (`SaveBanner.SetSuppressed`), l'état continue.
 - **Ne bloque jamais** : rien de sélectionnable (aucun `SelectedObject`, aucun focus manette), aucune entrée captée, `DisplayOrder` 8 : au-dessus du HUD (7), sous les annonces (9) et sous toutes les fenêtres et menus (12 et plus).
 - Zone sûre : `Components.scaledScreen` (`CoreUISafeInsets`, référence 1280 × 720, réglage Taille d'interface) ; plafonds de texte suivis par `TextCaps.Follow`.
@@ -51,3 +51,6 @@ Grands jeux console : petite icône d'écriture discrète dans un coin, texte se
 1. (petit) Dans le menu Roblox ouvert (Échap / Options) pendant une attente, rien à faire : le serveur réessaie 8 min après le départ (SAV-02).
 2. (moyen) Ligne « Dernière sauvegarde : il y a 1 min » dans Paramètres > Compte (demande un attribut d'heure au Lead).
 3. (moyen) Vibration courte à « Sauvegardé ! » sur manette (DEC-110) : non faite pour rester discret ; à trancher.
+
+## 8. Correctif du 2026-12-11 (texte coupé)
+Capture du Play (fenêtre 1734 × 584, échelle 0,81) : le détail « Tout est gardé, on réessaie. » passait sur 2 lignes dans une boîte de 36 de haut ; le plancher de lisibilité (14 px écran, `Components.MinText`) empêchait `TextScaled` de rétrécir, donc la 2e ligne était coupée. Correctif : titre et détail sur une ligne (`TextWrapped = false`), boîtes 30 et 28 de haut, et largeur calculée d'après la longueur des textes et l'échelle (`SaveBannerRules.Sizes`, largeur moyenne d'un caractère 0,56 × taille pour le manuscrit, 0,5 pour Builder Sans), passée à `SaveBannerRules.Place`. Toujours dans la rangée du haut (la place mesurée sur la capture fait ≈ 560 de référence entre Paramètres et l'argent). Estimation de largeur : à confirmer en Play (mesurer `MET_SaveBanner.Root.Slot.Tab.Detail.TextFits`).

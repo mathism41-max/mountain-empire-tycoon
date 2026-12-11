@@ -23,21 +23,21 @@ export type TipDef = {
 
 -- Écran de chargement : SEULEMENT les conseils de jeu (décision du créateur du 2026-12-10 : « on garde que les
 -- astuces conseils de jeu »). Les annonces « Bientôt » et les secrets vont dans la page « Nouveautés » (UI/NewsPage).
+-- 2026-12-11 (chargement de 20 à 25 s voulu par le créateur, au moins 2 astuces lues) : 12 astuces au plus, dans la
+-- voix du carnet de Steve, aucune révélation de l'histoire ; chacune reste 6 à 7 s (BootRules.TipSeconds).
 local TIPS: { TipDef } = {
-	{ id = "T01", kind = "Tip" },
-	{ id = "T02", kind = "Tip" },
-	{ id = "T03", kind = "Tip" },
-	{ id = "T04", kind = "Tip" },
-	{ id = "T05", kind = "Tip" },
-	{ id = "T06", kind = "Tip" },
-	{ id = "T07", kind = "Tip" },
-	{ id = "T08", kind = "Tip" },
-	{ id = "T09", kind = "Tip" },
-	{ id = "T10", kind = "Tip" },
-	{ id = "T11", kind = "Tip" },
-	{ id = "T12", kind = "Tip", requires = "Quests" },
-	{ id = "T13", kind = "Tip" },
-	{ id = "T14", kind = "Tip" },
+	{ id = "T01", kind = "Tip" }, -- bouton au sol qui s'allume
+	{ id = "T02", kind = "Tip" }, -- traces de pas
+	{ id = "T03", kind = "Tip" }, -- courir
+	{ id = "T04", kind = "Tip" }, -- carnet de Steve : décorer l'accueil
+	{ id = "T05", kind = "Tip" }, -- améliorer le téléski
+	{ id = "T06", kind = "Tip" }, -- gains pendant l'absence
+	{ id = "T07", kind = "Tip" }, -- embaucher au guichet
+	{ id = "T08", kind = "Tip" }, -- étoiles de réputation
+	{ id = "T09", kind = "Tip" }, -- carnet de Steve : la dameuse
+	{ id = "T10", kind = "Tip" }, -- flocons et arbre de compétences
+	{ id = "T11", kind = "Tip" }, -- cadeau du jour
+	{ id = "T12", kind = "Tip", requires = "Quests" }, -- quêtes du jour
 }
 
 -- Page « Nouveautés », section « Bientôt » (DEC-118 « A » et « T », PLAN_ULTRA §3) : aucune date, aucun contenu payant.
@@ -86,6 +86,22 @@ return table.freeze({
 	-- Astuce à l'écran lisible au moins ce temps avant la fin du chargement (retour PS5 du créateur, 2026-12-10 :
 	-- « trop rapide pour lire les astuces ») ; compté depuis qu'elle est visible (voile levé) ; la Croix passe.
 	TipReadSeconds = 3,
+	-- Astuces lues avant la fin du chargement (créateur, 2026-12-11 : « au moins 2 astuces ») : HandOff attend que la
+	-- 2e astuce soit restée TipReadSeconds à l'écran (au plus MinTipsRead × 7 + 1 s ; la Croix passe toujours).
+	-- Avec le chargement de 20 à 25 s du Lead, c'est déjà le cas : ce n'est qu'un filet pour un chargement court.
+	MinTipsRead = 2,
+	-- Fondus d'une astuce à l'autre (papier calme, skill motion-design) : sortie Sine In, entrée Sine Out avec une
+	-- montée de quelques pixels. « Réduire les mouvements » : fondus de 0,15 s, sans montée.
+	TipFadeOut = 0.35,
+	TipFadeIn = 0.5,
+	TipRise = 6,
+	-- Progression du chargement (contrat proposé au Lead, docs/ui/DEMARRAGE.md, « Progression du chargement ») :
+	-- attribut LOCAL du joueur, number 0..1, posé par le chargeur d'arrivée ; facultatif : un attribut string d'étape
+	-- (une clé de Strings.Boot.Stages). Si ClientContract.PlayerAttributes déclare ces noms, ils priment.
+	-- Sans valeur du Lead : la barre suit les étapes réelles, jamais plus vite qu'une courbe de LoadSeconds s.
+	ProgressAttribute = "ArrivalProgress",
+	StageAttribute = "ArrivalStage",
+	LoadSeconds = 22,
 	-- Bouton « Jouer » : la partie démarre toute seule après ce temps (le jeu ne bloque jamais, DEC-018).
 	PlayAutoSeconds = 20,
 	-- Garde-fou : l'écran s'efface de lui-même si personne ne l'a relâché (contrôleur en échec).

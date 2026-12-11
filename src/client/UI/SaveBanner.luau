@@ -7,7 +7,8 @@
 -- - Ne bloque jamais le jeu : rien de sélectionnable (aucun focus manette), aucune entrée captée, DisplayOrder 8 :
 --   au-dessus du HUD (7), SOUS les fenêtres et menus (12 et plus) et les annonces (9).
 -- - Zone sûre : écran Components.scaledScreen (CoreUISafeInsets, UIScale 1280 × 720, réglage Taille d'interface).
--- - Place : dans la rangée du haut, entre Paramètres et l'argent (RefonteHud.TopRowSlot) ; trop étroit : titre seul ;
+-- - Place : dans la rangée du haut, entre Paramètres et l'argent (RefonteHud.TopRowSlot), largeur selon les textes
+--   (SaveBannerRules.Sizes : une ligne chacun, plancher 14 px écran) ; trop étroit : titre seul ;
 --   encore trop étroit : sous la bande du haut, centré (SaveBannerRules.Place).
 -- - Mouvement (skill motion-design, papier et cuir « Premium calme ») : l'onglet glisse de derrière la rangée
 --   (0,25 s, Quint Out) et y rentre (0,18 s, Quad In) ; en attente, le carnet se balance doucement (seul élément
@@ -138,10 +139,11 @@ local function layoutInside()
 	local twoLines = p.mode ~= "Compact" and phase == "Pending"
 	detail.Visible = twoLines
 	if twoLines then
+		-- Une ligne chacun (Play du 2026-12-11 : le détail sur 2 lignes était coupé) ; la largeur vient de SaveBannerRules.Sizes.
 		title.Position = UDim2.fromOffset(textX, 5)
-		title.Size = UDim2.fromOffset(textW, 26)
-		detail.Position = UDim2.fromOffset(textX, 31)
-		detail.Size = UDim2.fromOffset(textW, p.h - 31 - 5)
+		title.Size = UDim2.fromOffset(textW, 30)
+		detail.Position = UDim2.fromOffset(textX, 36)
+		detail.Size = UDim2.fromOffset(textW, p.h - 36 - 8)
 	else
 		title.Position = UDim2.fromOffset(textX, 3)
 		title.Size = UDim2.fromOffset(textW, p.h - 6)
@@ -170,7 +172,9 @@ local function place()
 		bandBottom = y
 	end
 	local scale = math.max(s.scale.Scale, 0.01)
-	local p = SaveBannerRules.Place(slot, bandBottom, s.root.AbsoluteSize.X / scale)
+	local titleChars = math.max(utf8.len(S.Pending) or #S.Pending, utf8.len(S.Saved) or #S.Saved)
+	local sizes = SaveBannerRules.Sizes(scale, titleChars, utf8.len(S.PendingDetail) or #S.PendingDetail)
+	local p = SaveBannerRules.Place(slot, bandBottom, s.root.AbsoluteSize.X / scale, sizes)
 	placement = p
 	clip.Position = UDim2.fromOffset(p.x - EDGE, p.y - EDGE)
 	clip.Size = UDim2.fromOffset(p.w + 2 * EDGE, p.h + 2 * EDGE)
@@ -342,6 +346,7 @@ local function build(playerGui: Instance)
 		FontFace = F.Hand,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = false, -- une seule ligne : rétrécit plutôt que d'être coupé
 		ZIndex = 2,
 	}, 22)
 	detail = Components.label(tab, {
@@ -349,7 +354,8 @@ local function build(playerGui: Instance)
 		FontFace = F.Body,
 		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextWrapped = false, -- une seule ligne (2 lignes coupées au Play du 2026-12-11)
 		Text = S.PendingDetail,
 		ZIndex = 2,
 	}, 18)

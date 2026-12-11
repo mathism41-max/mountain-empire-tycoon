@@ -1,5 +1,5 @@
 --!strict
--- SaveBanner.spec : bandeau « Sauvegarde en attente » (UI/SaveBannerRules, UI/Strings.SaveBanner ; relecture QA SAV-02) : états d'après l'attribut SavePending (true, false, absent, valeur étrange), retour « Sauvegardé » puis départ, place dans la rangée du haut (complet, compact, sous la bande), jamais sur Paramètres ni sur l'argent, textes bornés. Propriétaire : ui-ux (relecture lead-luau-developer).
+-- SaveBanner.spec : bandeau « Sauvegarde en attente » (UI/SaveBannerRules, UI/Strings.SaveBanner ; relecture QA SAV-02) : états d'après l'attribut SavePending (true, false, absent, valeur étrange), retour « Sauvegardé » puis départ, place dans la rangée du haut (complet, compact, sous la bande), largeur selon les textes (une ligne chacun), jamais sur Paramètres ni sur l'argent, textes bornés. Propriétaire : ui-ux (relecture lead-luau-developer).
 -- Écrite le 2026-12-11, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 
@@ -102,6 +102,41 @@ return function(test: TestKit.TestFn)
 		Equal(p.x, (1280 - R.FullWidth) / 2)
 		local q = R.Place({ left = 150, right = math.huge, top = 36 }, 100, 1280)
 		Equal(q.mode, "Below")
+	end)
+
+	test("SaveBanner : largeur selon les textes, une ligne chacun (Play du 2026-12-11, détail coupé)", function()
+		local S = Strings.SaveBanner
+		local title = math.max(utf8.len(S.Pending) or 0, utf8.len(S.Saved) or 0)
+		local detail = utf8.len(S.PendingDetail) or 0
+		-- Fenêtre de la capture (1734 × 584) : échelle 0,81 ; le plancher de 14 px écran grossit le texte en référence.
+		local small = R.Sizes(0.81, title, detail)
+		local size = R.TextSize(R.DetailSize, 0.81)
+		True(size >= 14 / 0.81 - 1e-6, "plancher de lisibilité appliqué")
+		True(small.full >= R.FullChrome + detail * R.DetailEm * size, "le détail tient sur une ligne")
+		True(small.full >= R.FullChrome + title * R.TitleEm * R.TextSize(R.TitleSize, 0.81), "le titre aussi")
+		-- Télé 1080p (échelle 1,5) : taille visée, bandeau moins large qu'en petite fenêtre, jamais sous le minimum.
+		local tv = R.Sizes(1.5, title, detail)
+		Equal(R.TextSize(R.DetailSize, 1.5), R.DetailSize)
+		True(tv.full <= small.full and tv.full >= R.FullWidth, "télé : largeur bornée")
+		True(tv.compact >= R.CompactWidth and tv.compact <= tv.full, "titre seul plus étroit")
+		-- Mesures absurdes : minimums.
+		local odd = R.Sizes(0 / 0, -3, 0 / 0)
+		Equal(odd.full, R.FullWidth)
+		Equal(odd.compact, R.CompactWidth)
+	end)
+
+	test("SaveBanner : la place suit la largeur des textes, jamais plus large que l'écran", function()
+		local sizes = { full = 330, compact = 230 }
+		local p = R.Place({ left = 150, right = 520, top = 36 }, 130, 1280, sizes)
+		Equal(p.mode, "Full")
+		Equal(p.w, 330)
+		True(p.x >= 150 + R.Gap and p.x + p.w <= 520 - R.Gap, "entre Paramètres et l'argent")
+		local q = R.Place({ left = 150, right = 480, top = 36 }, 130, 1280, sizes)
+		Equal(q.mode, "Compact")
+		Equal(q.w, 230)
+		local narrow = R.Place(nil, 100, 300, { full = 600, compact = 400 })
+		Equal(narrow.mode, "Below")
+		True(narrow.w <= 300 - 2 * R.Gap or narrow.w == R.CompactWidth, "pas plus large que l'écran")
 	end)
 
 	test("SaveBanner : textes présents et courts (bandeau compact, 2 lignes au plus)", function()

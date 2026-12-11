@@ -148,6 +148,8 @@ local tipIndex = 0
 local tipShownAt = 0
 local tipSeconds = 4
 local tipOnScreen = false -- astuce vraiment visible (chargement montré, voile levé) : son temps de lecture compte
+local tipsSeen = 0 -- astuces montrées à l'écran depuis Show (celle en cours comprise) : BootConfig.MinTipsRead
+local tipFadeToken = 0 -- fondu d'astuce en cours (une demande plus récente annule l'ancienne)
 local connections: { any } = {} -- RBXScriptConnection ou connexion de Utilities/Signal (Disconnect)
 local liveTweens: { Tween } = {}
 local music: Sound? = nil
@@ -1576,20 +1578,40 @@ local function showTip(index: number, animate: boolean)
 	end
 	tipShownAt = os.clock()
 	tipSeconds = BootRules.TipSeconds(text)
+	if tipOnScreen then
+		tipsSeen += 1 -- une astuce de plus vraiment à l'écran (BootRules.TipsReadEnough)
+	end
 	if not animate then
 		apply()
 		return
 	end
-	-- Sortie 0,12 s, entrée 0,25 s (papier : léger glissement vers le haut ; calme : fondu seul).
+	-- Fondu doux (2026-12-11, chargement de 20 à 25 s) : sortie Sine In, entrée Sine Out avec une petite montée (papier
+	-- calme, skill motion-design). « Réduire les mouvements » : fondus de 0,15 s, sans montée. Le tampon ASTUCE ne
+	-- clignote pas : il ne fond que si la famille change. Un appui pendant le fondu repart de l'état courant (jeton).
 	local still = calm()
-	tween(tipText, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	tween(tipKind, 0.12, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	task.delay(0.12, function()
+	local out = if still then 0.15 else BootConfig.TipFadeOut
+	local fadeIn = if still then 0.15 else BootConfig.TipFadeIn
+	local sameKind = tipKind.Text == ((T.Kinds :: any)[def.kind] or "")
+	tipFadeToken += 1
+	local mine = tipFadeToken
+	tween(tipText, out, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+	if not sameKind then
+		tween(tipKind, out, { TextTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+	end
+	task.delay(out, function()
+		if mine ~= tipFadeToken then
+			return -- une autre astuce a été demandée pendant la sortie
+		end
 		apply()
 		local base = UDim2.new(0, 170, 0.5, 0)
-		tipText.Position = if still then base else UDim2.new(0, 170, 0.5, 8)
-		tween(tipText, if still then 0.15 else 0.25, { TextTransparency = 0, Position = base })
-		tween(tipKind, if still then 0.15 else 0.25, { TextTransparency = 0 })
+		tipText.Position = if still then base else UDim2.new(0, 170, 0.5, BootConfig.TipRise)
+		tween(tipText, fadeIn, { TextTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		if not still then
+			tween(tipText, fadeIn, { Position = base }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		end
+		if not sameKind then
+			tween(tipKind, fadeIn, { TextTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		end
 	end)
 end
 
@@ -1979,8 +2001,20 @@ local function update(now: number, dt: number)
 	local state = loadState
 	if state then
 		state.handedOff = handedOff
-		progressShown = BootRules.Step(progressShown, BootRules.Progress(state), dt)
-		stageLabel.Text = `{(T.Stages :: any)[BootRules.Stage(state)]}`
+		-- Barre (2026-12-11) : valeur du chargeur d'arrivée (attribut local, contrat docs/ui/DEMARRAGE.md) si elle existe,
+		-- sinon étapes réelles bornées par une courbe qui avance avec le temps (BootRules.Target).
+		local lead: any = nil
+		local leadStage: BootRules.Stage? = nil
+		if not deps.preview then
+			lead = player:GetAttribute((ATTR :: any).ArrivalProgress or BootConfig.ProgressAttribute)
+			leadStage =
+				BootRules.LeadStage(player:GetAttribute((ATTR :: any).ArrivalStage or BootConfig.StageAttribute))
+		end
+		local target =
+			BootRules.Target(lead, BootRules.Progress(state), now - shownAt, BootConfig.LoadSeconds, handedOff)
+		progressShown = BootRules.Step(progressShown, target, dt)
+		local stage = if handedOff then "Ready" else (leadStage or BootRules.Stage(state))
+		stageLabel.Text = `{(T.Stages :: any)[stage]}`
 	end
 	if phase == "Loading" or phase == "Ready" or phase == "Warning" or phase == "Dark" then
 		placeSkier(progressShown)
@@ -1997,6 +2031,9 @@ local function update(now: number, dt: number)
 			)
 		if onScreen and not tipOnScreen then
 			tipShownAt = now -- l'astuce devient lisible maintenant
+			if tipsSeen == 0 and #tips > 0 then
+				tipsSeen = 1 -- la 1re astuce compte dès qu'elle est visible
+			end
 		end
 		tipOnScreen = onScreen
 		if onScreen and not handedOff and #tips > 0 and now - tipShownAt >= tipSeconds then
@@ -2173,7 +2210,7 @@ function BootScreen.Show(dependencies: Deps)
 	phase = "Dark"
 	shownAt = os.clock()
 	loadingShownAt = nil
-	tipOnScreen = false
+	tipOnScreen, tipsSeen = false, 0
 	skipRequested, warned, warningResolved, warningTouched, pendingReduce = false, false, false, false, false
 	newsShown, playPressed, handedOff = false, false, false
 	liveShown, newsOpen = false, false
@@ -2346,12 +2383,21 @@ function BootScreen.HandOff(kind: HandOffKind, options: HandOffOptions?): boolea
 		local since = loadingShownAt
 		return skipRequested or (since ~= nil and os.clock() - since >= BootConfig.MinLoadingSeconds)
 	end, BootConfig.MinLoadingSeconds + 2)
-	-- 1 bis. Astuce lisible (retour PS5 du créateur, 2026-12-10) : celle à l'écran reste au moins TipReadSeconds,
-	-- comptées depuis qu'elle est visible. Rien de plus si elle est déjà lue ; au plus TipReadSeconds + 0,5 s ; la
-	-- Croix (ou un clic) passe toujours.
+	-- 1 bis. Astuces lues (retour PS5 du créateur, 2026-12-10 ; « au moins 2 astuces », 2026-12-11) : au moins
+	-- MinTipsRead astuces montrées, la dernière restée TipReadSeconds à l'écran (comptées depuis qu'elle est visible).
+	-- Rien de plus si c'est déjà le cas (chargement de 20 à 25 s) ; au plus MinTipsRead × 7 + 1 s ; la Croix (ou un
+	-- clic) passe toujours.
 	waitUntil(function()
-		return skipRequested or #tips == 0 or (tipOnScreen and os.clock() - tipShownAt >= BootConfig.TipReadSeconds)
-	end, BootConfig.TipReadSeconds + 0.5)
+		return skipRequested
+			or (tipOnScreen and BootRules.TipsReadEnough(
+				tipsSeen,
+				os.clock() - tipShownAt,
+				#tips,
+				BootConfig.MinTipsRead,
+				BootConfig.TipReadSeconds
+			))
+			or #tips == 0
+	end, BootConfig.MinTipsRead * BootRules.TipMaxSeconds + 1)
 	if phase == "Off" or phase == "Closing" then
 		return false -- relâché pendant l'attente (garde-fou)
 	end
