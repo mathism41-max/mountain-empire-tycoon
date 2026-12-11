@@ -719,7 +719,9 @@ local function tryAutoDaily()
 	if dailyShown then
 		return
 	end
-	if welcomeEndedNow then
+	-- DEC-155 : le TOUT 1er cadeau (DailyStreak = 0) arrive au moment du besoin choisi par le serveur et s'ouvre seul
+	-- (le bouton Boutique est encore caché) ; les suivants : l'icône respire après l'accueil.
+	if welcomeEndedNow and RefonteView.Number(ATTR.DailyStreak) >= 1 then
 		return -- l'icône respire (RefonteHud.PulseGift) : le joueur ouvre le cadeau quand il veut
 	end
 	local readyKnown = player:GetAttribute(ATTR.DailyReadyAt) ~= nil

@@ -97,7 +97,8 @@ local function giveChest(player: Player, data: any, state: State, played: number
 	-- Même chemin que le 1er cadeau du jour (DailyGiftService) : tirage, écriture et ChestResult sans yield.
 	-- QA 2026-12-10 (D1) : une erreur APRÈS l'écriture du lot (annonce, sac, rayon) ne doit jamais redonner le coffre
 	-- chaque seconde : en cas d'erreur, le moment est marqué fait quand même (au pire un coffre perdu, jamais doublé).
-	local called, ok, err = pcall(ChestService.OpenIce, player, floor)
+	-- DEC-155 / DEC-156 : Légendaire ou mieux, et jamais un objet déjà possédé (premiers coffres sans doublon).
+	local called, ok, err = pcall(ChestService.OpenIce, player, floor, EarlyMoments.Chest.NoDuplicate)
 	if not called then
 		markDone(player, data, state, "Chest", played)
 		warn(`[EarlyMoment] {player.UserId} : erreur à l'ouverture du coffre de bienvenue, marqué donné : {ok}`)

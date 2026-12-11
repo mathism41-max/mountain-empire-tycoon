@@ -36,6 +36,21 @@ export type ShuttleMusic = {
 	SwellVolume: number, -- repli : multiplicateur du volume d'ambiance (1 = rien)
 }
 
+-- DEC-155 point 3 / DEC-156 point 3 (créateur, 2026-12-11 ; CARTE_15_MIN_NOUVEAUTES point 5, PARCOURS_5_PROFILS_15MIN
+-- §6 proposition 5 et §7) : le TOUT 1er cadeau du jour (×2 + lagopède) s'ouvre AU MOMENT DU BESOIN : à la 1re
+-- « attente d'argent » de plus de WaitSeconds. Règle (Utilities/GiftMomentRules, appliquée par DailyGiftService) :
+-- - l'attente ne compte qu'APRÈS le carnet de Steve (avant, un joueur qui n'encaisse pas « attend » dès la 1re minute) ;
+-- - une seconde d'attente = aucune dépense pendant cette seconde ET aucun client à encaisser au guichet (file non vide
+--   sans employé) ; une dépense ou un client qui attend la remet à zéro (attente CONTINUE) ;
+-- - jamais moins de MenuCalmSeconds après un nouveau menu (carnet : menu Construire ; coffre de Marcel : Collection) ;
+-- - filet (PROPOSITION du Lead) : FallbackSeconds de jeu après le carnet sans attente, le cadeau s'ouvre quand même.
+-- Aucune nouvelle clé de sauvegarde : l'état est en mémoire de session (une nouvelle session recompte).
+export type FirstGiftMoment = {
+	WaitSeconds: number, -- attente d'argent continue (secondes) avant d'ouvrir le cadeau
+	MenuCalmSeconds: number, -- au moins ces secondes après un nouveau menu
+	FallbackSeconds: number, -- après le carnet, au plus tard (secondes de session) même sans attente
+}
+
 export type Config = {
 	CheckSeconds: number, -- période de contrôle du serveur
 	SettleSeconds: number, -- secondes de session avant tout moment (arrivée, carte « Bon retour »)
@@ -43,8 +58,11 @@ export type Config = {
 	MinGapSeconds: number, -- écart minimal entre les deux moments (temps de jeu)
 	Chest: {
 		AtSeconds: number, -- temps de jeu cumulé à partir duquel Marcel offre le coffre
-		IceFloor: string, -- plancher du coffre de glace (ChestRules.IceWeights) : "Epic" = Épique ou mieux (DEC-130 §2)
+		IceFloor: string, -- plancher du coffre de glace (ChestRules.IceWeights) : "Legendary" = Légendaire ou mieux (DEC-155)
+		-- DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : tirage parmi les objets non possédés.
+		NoDuplicate: boolean,
 	},
+	FirstGift: FirstGiftMoment,
 	Shuttle: {
 		AtSeconds: number, -- temps de jeu cumulé au plus tôt
 		LatestSeconds: number, -- au-delà, la navette ne vient plus (profils anciens)
@@ -62,7 +80,16 @@ local EarlyMoments: Config = {
 	MinGapSeconds = 180,
 	Chest = table.freeze({
 		AtSeconds = 10 * 60,
-		IceFloor = "Epic",
+		-- DEC-155 point 1 (créateur, 2026-12-11) : le tout 1er coffre ouvert (Marcel) passe Légendaire ou mieux (clé de
+		-- glace, EconomyShop.IceChestOdds) ; simulé : COLLECTION_LANCEMENT §7 (economy_collection_launch_sim.py §E,
+		-- economy_daily_gifts_sim.py J3).
+		IceFloor = "Legendary",
+		NoDuplicate = true,
+	}),
+	FirstGift = table.freeze({
+		WaitSeconds = 20,
+		MenuCalmSeconds = 60,
+		FallbackSeconds = 600,
 	}),
 	Shuttle = table.freeze({
 		AtSeconds = 21 * 60,

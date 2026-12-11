@@ -65,7 +65,7 @@ export type DailyConfig = {
 	FirstWeek: { Refonte.DailyDaySpec },
 	SecondWeek: { Refonte.DailyDaySpec },
 	Days: { Refonte.DailyDaySpec },
-	FirstEverDay1Cents: number, -- le tout 1er jour 1 : 20 € (cagnotte d'Émile)
+	FirstEverDay1Cents: number, -- le tout 1er jour 1 : cagnotte de Steve (0 depuis DEC-156 : retirée)
 	CooldownSeconds: number, -- 20 h après la dernière récupération
 	ResetOnMiss: boolean, -- faux : un jour manqué ne fait rien perdre
 	RefWindowSeconds: number, -- fenêtre du revenu de référence (5 dernières minutes, hors Fête)
@@ -517,15 +517,17 @@ local EconomyProgression: ProgressionConfig = {
 	-- 15 min -> 90 €). chests : coffres gagnés rangés dans la réserve. earnedBoost : boost gagné ×3 (15 min, Config
 	-- EconomyRenown.Boosts.Earned). cocoa : chocolats de chance (2 au plus). cosmetics : famille « Héritage de Steve »
 	-- (Config/SteveLegacy ; rareté lue là-bas), donnés à tous (DEC-148 : cadeaux gratuits, aucune piste payante).
-	-- Cadeau 1 : 20 € de Steve (FirstEverDay1Cents) + Fête ×2 de 300 s lancée à l'ouverture (ou au carnet, option C) +
-	-- coffre en pin. Cadeaux 2 et 3 : coffre de glace Épique+ puis clé de glace, SEULS (EconomyShop.FirstGiftIce) ; leurs
+	-- Cadeau 1 (DEC-155, DEC-156, créateur 2026-12-11) : Fête ×2 de 300 s lancée à l'ouverture + LAGOPÈDE OFFERT (il
+	-- suit le joueur tout de suite, jamais tiré : Config/Catalog.GiftIds) ; ni coffre en pin ni cagnotte de Steve
+	-- (FirstEverDay1Cents = 0). Il s'ouvre « au moment du besoin » (Config/EarlyMoments.FirstGift, DailyGiftService),
+	-- donc toujours après le carnet : la Fête ne part plus au carnet (FirstPartyAtNotebook = false). Cadeaux 2 et 3 : coffre de glace Épique+ puis clé de glace, SEULS (EconomyShop.FirstGiftIce) ; leurs
 	-- lignes ci-dessous ne valent que coffres éteints pour le joueur (contenu d'avant DEC-146, inchangé). Cadeau 14 : la
 	-- clé de glace EN PLUS (EconomyShop.IceKeyMilestones).
 	Daily = {
 		FirstWeek = {
 			-- DEC-110 A : aucune Vitesse au jour 1 (invisible) ; 2026-12-10 soir (CALENDRIER_CADEAUX §11) : Fête ×2 de 300 s
 			-- EXACTES lancée à l'ouverture (partyAtOpen, BoostService.StartTimed) au lieu de 3 min de recette.
-			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
+			{ day = 1, partySeconds = 300, partyAtOpen = true, items = { "PalPtarmigan" } },
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
 			{
@@ -609,8 +611,9 @@ local EconomyProgression: ProgressionConfig = {
 			{ day = 6, earnedBoost = 3, chests = { "Pine", "Pine" }, cocoa = 2 },
 			{ day = 7, earnedBoost = 3, chests = { "Glow" } },
 		},
-		FirstEverDay1Cents = 2000,
-		FirstPartyAtNotebook = true, -- créateur, 2026-12-11 : Fête ×2 du 1er cadeau lancée à l'achat du carnet (option C)
+		FirstEverDay1Cents = 0, -- DEC-156 point 3 : cagnotte de Steve (2 000 €, 3 s de recette) retirée du 1er cadeau
+		-- DEC-156 point 3 : le ×2 arrive au moment du besoin (DEC-155), plus à l'achat du carnet (option C abandonnée).
+		FirstPartyAtNotebook = false,
 		CooldownSeconds = 20 * 3600,
 		ResetOnMiss = false,
 		RefWindowSeconds = 300,
@@ -1830,6 +1833,17 @@ do
 			assert(day.day == index, "[Config.EconomyProgression] Daily : jours dans l'ordre")
 			for _, kind in day.chests or {} do
 				assert(CHEST_KINDS[kind] == true, `[Config.EconomyProgression] Daily : coffre gagnable inconnu {kind}`)
+			end
+			-- DEC-155 : objets offerts (identifiants du catalogue ; Config/Catalog.GiftIds), jamais dans la semaine qui boucle.
+			for _, item in day.items or {} do
+				assert(
+					typeof(item) == "string" and #item > 0,
+					"[Config.EconomyProgression] Daily : objet offert invalide"
+				)
+				assert(
+					week ~= p.Daily.Days,
+					"[Config.EconomyProgression] Daily : aucun objet offert dans la semaine générée"
+				)
 			end
 			assert(
 				day.cocoa == nil or (isPositiveInteger(day.cocoa) and day.cocoa <= 2),

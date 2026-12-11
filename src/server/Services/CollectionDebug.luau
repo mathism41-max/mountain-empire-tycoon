@@ -22,6 +22,8 @@
 --   D:Invoke("Serials", id | cible?, cible?)          -> état de SerialService (+ lecture SEULE du compteur d'un objet)
 --   D:Invoke("SerialsOffline", on?)                   -> compteur injoignable simulé (Studio)
 --   D:Invoke("SerialRetry", cible?)                   -> nouvel essai immédiat des diamants en attente
+--   D:Invoke("LaunchPool")                            -> DEC-156 : contrôle « 100 % fini » de la liste de lancement
+--                                                        (Utilities/LaunchPool.Complete), LECTURE seule
 --
 -- API publique :
 --   CollectionDebug.Register(commands, resolvePlayer, noPlayer)
@@ -34,6 +36,9 @@ local Catalog = require(Shared.Config.Catalog)
 local Chest = require(Shared.Types.Chest)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
+local Companions = require(Shared.Config.Companions)
+local LaunchPool = require(Shared.Utilities.LaunchPool)
+local WornFx = require(Shared.Config.WornFx)
 
 local ChestService = require(script.Parent.ChestService)
 local FeatureGate = require(script.Parent.FeatureGate)
@@ -60,7 +65,47 @@ CollectionDebug.Help = table.freeze({
 	"Serials [id|cible] [cible]  (état ; avec un id : lecture SEULE du compteur)",
 	"SerialsOffline [true|false]  (Studio : compteur injoignable simulé)",
 	"SerialRetry [cible]",
+	"LaunchPool  (DEC-156 : contrôle « 100 % fini » des 65 objets et des Limited de coffre, lecture seule)",
 })
+
+-- DEC-156 : sonde du contrôle « 100 % fini » d'après ce qui EXISTE aujourd'hui dans le jeu. Modèle : un modèle du
+-- même nom sous ReplicatedStorage.MET_Assets, ou le modèle du compagnon (Config/Companions). Hôte d'effet : une entrée
+-- de Config/WornFx. Son propre, animation, hôte RarityFx par catégorie, capacité branchée : AUCUN registre par objet
+-- n'existe encore (COLLECTION_LANCEMENT §1) : la sonde répond « absent » et le contrôle le dit.
+local function worldProbe(): LaunchPool.Probe
+	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
+	local function assetNamed(name: string?): boolean
+		return assets ~= nil and name ~= nil and assets:FindFirstChild(name, true) ~= nil
+	end
+	local function inWornFx(id: string): boolean
+		for _, group in WornFx :: any do
+			if typeof(group) == "table" and group[id] ~= nil then
+				return true
+			end
+		end
+		return false
+	end
+	return {
+		hasModel = function(id: string): boolean
+			local key = (Companions.Items :: any)[id]
+			local spec = if key then (Companions.Models :: any)[key] else nil
+			return assetNamed(id) or (spec ~= nil and assetNamed(spec.model))
+		end,
+		hasFxHost = inWornFx,
+		soundId = function(_id: string): string?
+			return nil
+		end,
+		hasAnimation = function(_id: string): boolean
+			return false
+		end,
+		rarityFxHost = function(_id: string): boolean
+			return false
+		end,
+		capabilityWired = function(_id: string): boolean
+			return false
+		end,
+	}
+end
 
 local function count(map: { [string]: any }): number
 	local n = 0
@@ -148,6 +193,21 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 		}
 	end
 
+	commands.LaunchPool = function(): Reply
+		local problems = LaunchPool.Complete(worldProbe())
+		local listProblems = LaunchPool.ListProblems()
+		print(`[Collection] LaunchPool : {#problems} objet(s) incomplet(s), liste : {#listProblems} problème(s)`)
+		for _, problem in problems do
+			print(`[Collection]   {problem}`)
+		end
+		return {
+			ok = #problems == 0 and #listProblems == 0,
+			on = LaunchPool.IsOn(),
+			pool = #Catalog.LaunchPool,
+			incomplete = problems,
+			list = listProblems,
+		}
+	end
 	commands.GiveItem = function(itemId: unknown, target: unknown): Reply
 		local player = resolvePlayer(target)
 		if player == nil then

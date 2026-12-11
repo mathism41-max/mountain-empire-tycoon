@@ -13,6 +13,7 @@ local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Features = require(script.Parent.Parent.Config.Features)
+local LaunchPool = require(script.Parent.LaunchPool)
 local Legend = require(script.Parent.Parent.Types.Legend)
 local Legends = require(script.Parent.Parent.Config.Legends)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -194,7 +195,13 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 		if k.Index[entry.id] == nil then
 			table.insert(problems, `{entry.id} : absent de l'ordre figé (Config/Catalog.Order)`)
 		end
-		if not secret and not reward and RANK[entry.rarity] ~= nil then
+		-- DEC-156 : objets TIRABLES comptés (liste de lancement, sans les offerts) ; Limited : tous ceux du catalogue.
+		if
+			not secret
+			and not reward
+			and RANK[entry.rarity] ~= nil
+			and (entry.rarity == "Limited" or LaunchPool.IsDrawable(entry, k.LaunchPoolFlag))
+		then
 			counts[entry.rarity] = (counts[entry.rarity] or 0) + 1
 		end
 		checkItem(entry, secret, problems)
@@ -222,6 +229,12 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	if #k.Secrets ~= 3 then
 		table.insert(problems, `Secrets : {#k.Secrets} objets au lieu de 3 (§17.9)`)
 	end
+	-- DEC-156 : la liste de lancement ne nomme que des objets de coffre connus, uniques, ni Limited ni offerts.
+	if k.LaunchPool ~= nil then
+		for _, problem in LaunchPool.ListProblems(k.LaunchPool, c.Items) do
+			table.insert(problems, problem)
+		end
+	end
 	for _, rarity in Alpha.RarityList do
 		local want = c.ItemsPerRarity[rarity] or 0
 		if (counts[rarity] or 0) ~= want then
@@ -243,7 +256,8 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	if diamondRank ~= nil then
 		local eligible = 0
 		for _, entry in c.Items do
-			if (RANK[entry.rarity] or 0) >= diamondRank then
+			-- Un Limited n'a jamais de variante (ChestRules.Draw) : pas de diamant possible.
+			if (RANK[entry.rarity] or 0) >= diamondRank and entry.rarity ~= "Limited" then
 				eligible += 1
 			end
 		end
@@ -325,12 +339,8 @@ function LiveChecks.Chests(config: any?): { string }
 	if LiveChecks.PityCount(c) > Limits.SchemaMaxPityRules then
 		table.insert(problems, "Pitié : trop de compteurs pour le format")
 	end
-	local items: { [string]: number } = {}
-	for _, item in c.Items do
-		if RANK[item.rarity] ~= nil then
-			items[item.rarity] = (items[item.rarity] or 0) + 1
-		end
-	end
+	-- DEC-156 : une rareté tirable doit avoir au moins un objet DANS la liste de lancement (Utilities/LaunchPool).
+	local items: { [string]: number } = LaunchPool.Counts(c.Items)
 	for _, problem in LiveChecks.Catalog(c) do
 		table.insert(problems, problem)
 	end
@@ -768,6 +778,13 @@ end
 function LiveChecks.Enabled(system: System, flag: boolean?): boolean
 	local on = if flag ~= nil then flag else (Features :: any)[system] == true
 	return on and #LiveChecks.Problems(system) == 0
+end
+
+-- DEC-152 / DEC-156 (COLLECTION_LANCEMENT §9 point 4) : contrôle « 100 % fini » de chaque objet du pool et de chaque
+-- Limited de coffre, d'après les faits fournis par `probe` (Utilities/LaunchPool.Probe). Un objet incomplet fait
+-- échouer CE contrôle (liste non vide), jamais le jeu : il n'entre pas dans LiveChecks.Enabled.
+function LiveChecks.LaunchPoolComplete(probe: LaunchPool.Probe, ids: { string }?): { string }
+	return LaunchPool.Complete(probe, ids)
 end
 
 return table.freeze(LiveChecks)

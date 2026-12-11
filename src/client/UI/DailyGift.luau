@@ -175,7 +175,12 @@ end
 -- DEC-146 : + éléments en plus (coffres, boost gagné, chocolats ; DailyGiftRules.Describe).
 local function dayContent(spec: any, current: boolean): (string, string, { DailyGiftRules.GiftItem })
 	local amount: string? = nil
-	if current and DailyGiftRules.FirstEver(spec, player:GetAttribute(ATTR.DailyStreak)) then
+	-- DEC-156 : cagnotte retirée (FirstEverDay1Cents = 0) : aucun « 0 € » écrit.
+	if
+		current
+		and EconomyProgression.Daily.FirstEverDay1Cents > 0
+		and DailyGiftRules.FirstEver(spec, player:GetAttribute(ATTR.DailyStreak))
+	then
 		amount = ChestLaunchRules.Euros(EconomyProgression.Daily.FirstEverDay1Cents)
 	end
 	local _, boostSeconds = DailyRules.EarnedBoostOf(spec)

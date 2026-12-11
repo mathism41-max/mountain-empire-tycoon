@@ -930,14 +930,20 @@ end
 -- États des médaillons (CarnetRules.MedallionState) ; la colonne se resserre si un médaillon apparaît ou disparaît.
 local function refreshBuildTile()
 	local phase = RefonteView.Phase()
+	-- DEC-156 point 5 : Boutique cachée jusqu'au 1er cadeau ouvert (DailyStreak), puis UNE seule lueur à son apparition.
+	local streak = player:GetAttribute(ATTR.DailyStreak)
+	local opened = if typeof(streak) == "number" then streak else nil
 	local moved = false
 	for key, entry in medallions do
-		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase)
+		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened)
 		local before = medallionStates[key]
 		if state ~= before then
 			moved = moved or before == nil or (state == "Hidden") ~= (before == "Hidden")
 			medallionStates[key] = state
 			CarnetKit.SetMedallionState(entry, state)
+			if key == "Gift" and before == "Hidden" and state ~= "Hidden" then
+				Feedback.Play("HudPop", { gui = entry.button })
+			end
 		end
 	end
 	if moved then
@@ -1581,7 +1587,10 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.RushEndsAt] = refreshBoosts,
 		[ATTR.DailyReadyAt] = refreshGiftDot,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
-		[ATTR.DailyStreak] = refreshBoosts, -- DEC-146 : le contenu se lit à la série
+		[ATTR.DailyStreak] = function()
+			refreshBoosts() -- DEC-146 : le contenu se lit à la série
+			refreshBuildTile() -- DEC-156 : Boutique montrée après le 1er cadeau
+		end,
 		[ATTR.GuideVisitLeft] = refreshGuide, -- lot V1-G : visite du Guide des Neiges en cours
 	}
 	-- Vitesse ×2 du début : signal Changed du contrôleur s'il est là, sinon les attributs (mêmes valeurs).
