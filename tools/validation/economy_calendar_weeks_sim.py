@@ -1,41 +1,45 @@
-"""Calendrier des cadeaux par semaines : jours 3 à 7 de la 1re semaine, 2e semaine différente, puis semaines générées
-(demande du créateur du 2026-12-11 : « à la fin des 7 jours, un nouveau calendrier commence avec de nouvelles
-récompenses, plutôt qu'une simple remise à zéro »).
+"""Calendrier des cadeaux par semaines, v2 : plus d'argent, de boosts et de coffres (demande du créateur du 2026-12-11 :
+« ça me convient pas » sur la v1 ; il veut des cadeaux de jeu qui se sentent, à la place des habits, titres et objets
+de Steve ; quelques objets de collection seulement, en option, aux sommets des jours 7 et 14).
 
-Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_SEMAINES.md (proposition, RIEN N'EST BRANCHÉ
-avant l'accord du créateur), docs/design/CALENDRIER_CADEAUX.md (§11 : 1er cadeau = 20 € + Fête de 5 min, 2e = coffre de
-glace Épique+, 3e = clé de glace, 14e = clé de glace DEC-120), COFFRES_V7 (§5.1 chocolat, §13, §18 budget, §20.3).
+Propriétaire : game-economy-designer. Référence : docs/design/CALENDRIER_SEMAINES.md (v2, PROPOSITION, rien n'est
+branché avant l'accord du créateur) ; base = Config d'aujourd'hui (CALENDRIER_CADEAUX §11 : 1er cadeau 20 € + Fête de
+5 min + pin, 2e coffre de glace Épique+, 3e clé de glace, 14e clé de glace DEC-120 ; cycle EconomyProgression.Daily).
 Usage : py -3 -I -X utf8 tools/validation/economy_calendar_weeks_sim.py [-v] [--rapide]
-Python 3 standard, déterministe (graines fixes). LECTURE SEULE de la Config ; n'écrit aucun fichier. Réutilise le
-modèle de economy_daily_gifts_sim (recette au moment du cadeau, avance sur la courbe B, moteur de collection v7, 5
-profils de joueurs) : mêmes hypothèses, écrites dans son en-tête.
+Python 3 standard, déterministe (graines fixes). LECTURE SEULE de la Config ; n'écrit aucun fichier.
 
-Règles tenues (contrôles) :
- S1. Argent : sur 30 et sur 60 cadeaux, la recette donnée (argent + Fêtes prises tout de suite) ne dépasse jamais celle
-     de la Config (cycle qui se répète) ; aucun palier sauté ; aucun palier raccourci de plus de 25 % par un cadeau.
- S2. Boosts (D11, COFFRES_V7 §18) : seule la Fête ×2 est offerte ; aucune Fête au-delà de Boosts.Party.DailyCapSeconds
-     (30 min) ni de MaxRemainingSeconds (9 min) ; aucune vitesse invisible ; aucun facteur permanent (budget plein).
- S3. Chocolat de chance : au plus Shop.Surprises.CocoaMaxCups (2) par cadeau (jamais une 3e tasse refusée à l'ouverture) ;
-     il n'est donné que par un cadeau gagné, aucun prix nulle part ; le plafond ×2,25 de COFFRES_V7 §5.1 borne déjà le
-     pire cas (2 tasses à chaque ouverture), donc un cadeau de chocolat ne peut pas le dépasser.
- S4. Collection (COFFRES_V7 §3.5, exception DEC-120) : avance moyenne du joueur régulier <= 2,5 semaines par rapport au
-     calendrier v7 ; les coffres du calendrier proposé sont exactement ceux de la Config (mêmes coffres, mêmes jours).
- S5. Pack « Pionnier » (DEC-135 : 7 jours réels) : la 1re semaine donne moins de 60 % de la valeur du pack en recette
-     (20 min + 30 min de ×2) ; aucun objet exclusif du pack (motoneige, enseigne dorée), aucun véhicule.
- S6. Unicité : chaque objet exclusif d'une semaine écrite n'est donné qu'une fois sur 2 ans de cadeaux ; une semaine
-     générée ne redonne jamais un objet exclusif.
- S7. Semaines générées : même squelette d'argent et de coffres que le cycle (S1, S4) ; la surprise de la semaine est
-     déterministe (numéro de la semaine) : même cadeau pour tous, rien à sauvegarder en plus du numéro du cadeau.
+Modèle (celui de economy_daily_gifts_sim, mêmes 5 profils, mêmes hypothèses écrites dans son en-tête), plus :
+- boosts gagnés offerts (×3 15 min, ×4 12 min, ×5 9 min : Config EconomyRenown.Boosts.Earned) : valeur =
+  durée × (multiplicateur − 1) × recette, pris tout de suite (cas le plus fort, comme la Fête) ;
+- bonus des coffres (DEC-136, BONUS_COFFRES) : chaque coffre du cadeau compte son ARGENT ATTENDU, lu dans
+  EconomyShop.ChestBonus (tables, poids, dixièmes de minute ; bon éteint -> SummitNoCoupon ; coffre de glace Épique+ ->
+  table de l'aurore), borné par DailyMoneyTenths (6 min) par cadeau. La Config est comptée de la même façon ;
+- collection : moteur v7 de economy_daily_gifts_sim ; chaque cadeau remplace le coffre du cycle par ses coffres.
+
+Contrôles (sur chaque variante marquée « tient tout » ; la variante « généreuse » est chiffrée, ses écarts listés) :
+ S1. Aucun palier sauté ; aucun palier raccourci de plus de 25 % par un seul cadeau (5 profils, 120 cadeaux).
+ S2. Plafonds des boosts (COFFRES_V7 §18, DEC-144 point 7) : Fête ×2 <= MaxRemainingSeconds (9 min) par cadeau et
+     <= DailyCapSeconds (30 min) ; boosts gagnés de la Config seulement (×3, ×4, ×5), au plus DailyCapSeconds (30 min)
+     par cadeau, multiplicateur <= MaxMultiplier (×5) ; aucun facteur permanent ; aucune vitesse invisible.
+ S3. Chocolat de chance : au plus CocoaMaxCups (2) par cadeau, seulement gagné (jamais vendu, aucun prix).
+ S4. Collection : avance moyenne du joueur régulier <= 2,5 semaines (garde-fou de DEC-120) ; K0 : le moteur redonne la
+     Config (même avance que economy_daily_gifts_sim J8).
+ S5. Pack « Pionnier » (7 jours, DEC-135) : la 1re semaine (argent + Fêtes + boosts + argent attendu des coffres) reste
+     sous 60 % de la valeur du pack (20 min + 30 min de ×2 = 50 min), joueur central.
+ S6. Objets de collection : seulement aux sommets (cadeaux 7 et 14), en option, jamais redonnés.
+ Information : argent sur 30 cadeaux et avance sur la courbe B jusqu'à la fin du contenu (29 h), par profil.
 """
 from __future__ import annotations
 
 import io
 import os
+import re
 import statistics
 import sys
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 _argv = sys.argv
@@ -44,149 +48,218 @@ with redirect_stdout(io.StringIO()):
     import economy_daily_gifts_sim as G  # noqa: E402
 sys.argv = _argv
 VERBOSE = "-v" in sys.argv
-
-def gift(cocoa=0, surprise=None, **k):
-    return dict(G.gift(**k), cocoa=cocoa, surprise=surprise)
-
-
-EXCL = "exclusif"  # marque des objets exclusifs dans `extra` (S6)
-COCOA_MAX = 2      # Config EconomyShop.Surprises.CocoaMaxCups (lu au contrôle S3)
-
-
-def X(name):
-    return f"{name} ({EXCL})"
+A = G.A
+RENOWN = os.path.join(ROOT, "src", "shared", "Config", "EconomyRenown.luau")
+N_GIFTS = 150            # assez pour couvrir la fin du contenu (29 h) des 5 profils
+PACK_SHARE_MAX = 0.60    # S5
+SHORT_MAX = 0.25         # S1
+CHESTS_V7 = G.CHESTS_V7
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 1. Semaine 1 « L'héritage de Steve » (une seule fois). Cadeaux 1 à 3 : Config (CALENDRIER_CADEAUX §11) ; 4 à 7 :
-#    proposition. Les coffres du cycle (pin, pin, pin, pin, aurore, pin, aurore) sont gardés, sauf aux 2e et 3e
-#    cadeaux où le coffre de glace les remplace (FirstGiftIce).
+# 0. Lecture de la Config (lecture seule).
 # ---------------------------------------------------------------------------------------------------------------------
-def week1(cyc):
-    w = {
-        1: dict(cyc[1], floor=G.FIRST_EVER_EUR, extra=X("bonnet de Steve, DEC-110 A")),
-        2: gift(ice_epic=1, extra="seul (Config)"),
-        3: gift(ice=1, extra="seule (Config)"),
-        4: gift(chest="Pine", cocoa=2, extra=X("écharpe de Steve, tenue 2/3")),
-        5: gift(decor="Common", chest="Glow", extra=X("titre « Ami de Marcel »")),
-        6: dict(cyc[6], extra=X("veste rouge de Steve, tenue 3/3")),
-        7: dict(cyc[7], extra=X("skis en bois de Steve") + " + " + X("titre « Héritier de Steve »")),
-    }
-    return w
+def read_earned():
+    src = open(RENOWN, encoding="utf-8").read()
+    m = re.search(r"Earned = \{(.*?)\n\t\t\},", src, re.S)
+    earned = {int(a): int(b) * int(c) for a, b, c in re.findall(
+        r"multiplier = (\d+), seconds = (\d+) \* (\d+)", m.group(1))}
+    cap = re.search(r"Boosts = \{.*?DailyCapSeconds = (\d+) \* (\d+)", src, re.S)
+    mx = int(re.search(r"MaxMultiplier = (\d+)", src).group(1))
+    return earned, int(cap.group(1)) * int(cap.group(2)), mx
 
 
-# Variante du sommet du jour 7 (repli si l'Art ne livre pas les skis) : la cabine-œuf (monument fixe).
-def week1_cabin(cyc):
-    w = week1(cyc)
-    w[7] = dict(cyc[7], extra=X("cabine-œuf de Steve") + " + " + X("titre « Héritier de Steve »"))
-    return w
+def read_chest_money():
+    """Argent attendu (minutes de recette) du bonus de chaque coffre, et plafond du jour (minutes)."""
+    src = open(G.SHOP, encoding="utf-8").read()
+    blk = src[src.index("ChestBonus = table.freeze({"):]
+    money = {k: int(t) for k, t in re.findall(r'(\w+) = bonus\("\w+", "\w*", \d+, (\d+)', blk)}
+    cap = int(re.search(r"DailyMoneyTenths = (\d+)", blk).group(1)) / 10
+    coupon_on = re.search(r"CouponEnabled = (true|false)", blk).group(1) == "true"
+    tables = {}
+    for name, body in re.findall(r"(\w+) = table\.freeze\(\{((?:\s*line\([^)]*\),?)+)\s*\}\)", blk):
+        lines = re.findall(r'line\("(\w+)", (\d+)\)', body)
+        tot = sum(int(w) for _, w in lines)
+        tables[name] = sum(int(w) * money.get(b, 0) for b, w in lines) / tot / 10
+    exp = {"Pine": tables["Pine"], "Alpine": tables["Alpine"],
+           "Summit": tables["SummitNoCoupon" if not coupon_on else "Summit"], "Glow": tables["Glow"],
+           "IceEpic": tables["Glow"], "IceKey": tables["IceKey"]}
+    return exp, cap
 
 
-# ---------------------------------------------------------------------------------------------------------------------
-# 2. Semaine 2 « La vallée se réveille » (une seule fois, cadeaux 8 à 14). Argent et coffres = cycle de la Config.
-# ---------------------------------------------------------------------------------------------------------------------
-def week2(cyc):
-    return {
-        1: dict(cyc[1], extra=X("plaque émaillée « Station de Steve, 1962 » pour l'arche")),
-        2: dict(cyc[2], extra=X("titre « Pionnier de la vallée »")),
-        3: dict(cyc[3], extra=X("lunettes de glacier de Steve")),
-        4: gift(chest="Pine", cocoa=2, extra="carte postale animée de Marcel (écran « Demain »)"),
-        5: dict(cyc[5], extra=X("guirlande de fanions de la vieille gare")),
-        6: dict(cyc[6], extra=X("cloche de l'ancienne gare (sonne au 100e client de la session)")),
-        7: dict(cyc[7], ice=cyc[7]["ice"] + 1, extra=X("chien de Steve (compagnon)") + " + clé du 14e cadeau (DEC-120)"),
-    }
+EARNED, BOOST_CAP_S, MAX_MULT = read_earned()
+CHEST_MONEY, CHEST_CAP_MIN = read_chest_money()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 3. Semaines générées (à partir du 15e cadeau) : squelette = cycle de la Config ; jour 4 = 2 chocolats de chance (au
-#    lieu de la vitesse invisible) ; jour 7 = surprise de la semaine, en rotation déterministe sur le numéro de semaine.
+# 1. Cadeaux. chests : coffres du cadeau (Pine, Alpine, Summit, Glow, IceEpic, IceKey) ; boosts : [(multiplicateur,
+#    secondes)] ; party : secondes de Fête ×2 ; m / floor : minutes de recette (au moins floor €) ; opt : objet de
+#    collection en option (sommet seulement).
 # ---------------------------------------------------------------------------------------------------------------------
-SURPRISES = {
-    "titre": "titre d'ancienneté (« 3 semaines », « 1 mois », …)",
-    "teinte": "teinte d'hiver pour un objet déjà possédé (lampadaires, cabine, arche)",
-    "eclats": "éclats",
-    "objet": "1 objet Commun ou Rare qui manque à la collection",
-}
-ROTATIONS = {
-    "R0 remise à zéro (Config, référence)": None,
-    "R1 titre / teinte (recommandée)": ["titre", "teinte"],
-    "R2 titre / teinte / éclats 60": ["titre", "teinte", "eclats"],
-    "R3 objet manquant chaque semaine": ["objet"],
-}
-SHARDS_SURPRISE = 60  # = un doublon Épique (DUP_SHARDS)
+def gift(m=0, floor=0.0, party=0, boosts=(), chests=(), cocoa=0, opt=None, speed=0, decor=None):
+    return dict(m=m, floor=floor, party=party, boosts=list(boosts), chests=list(chests), cocoa=cocoa, opt=opt,
+                speed=speed, decor=decor)
 
 
-def generated_week(cyc, week, rotation):
-    w = {d: dict(cyc[d]) for d in range(1, 8)}
-    if rotation is None:
-        return w  # remise à zéro : le cycle de la Config tel quel (vitesse invisible au jour 4)
-    w[4] = gift(chest="Pine", cocoa=2, extra="2 chocolats de chance")
-    kind = rotation[(week - 3) % len(rotation)]
-    w[7] = dict(cyc[7], extra=f"surprise : {SURPRISES[kind]}", surprise=kind)
-    return w
+X3, X4, X5 = (3, EARNED[3]), (4, EARNED[4]), (5, EARNED[5])
 
 
-def build(cyc, weeks_fn, rotation, n=104 * 7):
-    out = []
-    for k in range(n):
-        week, d = k // 7 + 1, k % 7 + 1
-        w = weeks_fn.get(week, lambda c, _w=week: generated_week(c, _w, rotation))(cyc)
-        g = dict(w[d])
-        g.setdefault("cocoa", 0)
-        g.setdefault("surprise", None)
-        out.append(g)
-    return out
+def from_g(g):
+    """Cadeau de economy_daily_gifts_sim -> forme v2."""
+    ch = [g["chest"]] if g.get("chest") else []
+    ch += ["IceEpic"] * g.get("ice_epic", 0) + ["IceKey"] * g.get("ice", 0)
+    return gift(m=g["m"], floor=g["floor"], party=g["party"], chests=ch, speed=g.get("speed", 0),
+                decor=g.get("decor"))
 
 
-def config_calendar(cyc, n=104 * 7):
-    """La Config d'aujourd'hui : 1re semaine selon §11 (1er, 2e, 3e cadeaux), puis le cycle qui recommence ; clé au 14e."""
-    base = G.dec1012_calendar(cyc)
-    out = [dict(base[k]) if k < len(base) else dict(cyc[k % 7 + 1]) for k in range(n)]
-    for g in out:
-        g.setdefault("cocoa", 0)
-        g.setdefault("surprise", None)
-    return out
+def config_calendar(cyc, n=N_GIFTS):
+    base = [from_g(g) for g in G.dec1012_calendar(cyc)]
+    return [base[k] if k < len(base) else from_g(cyc[k % 7 + 1]) for k in range(n)]
+
+
+def build(first_two, week1, week2, generated, n=N_GIFTS, milestone14=True):
+    """first_two : cadeaux 1 et 2 (Config) ; week1 : cadeaux 3 à 7 ; week2 : 8 à 14 ; generated : semaine type (7)."""
+    out = list(first_two) + list(week1) + list(week2)
+    k = len(out)
+    while len(out) < n:
+        out.append(dict(generated[k % 7], boosts=list(generated[k % 7]["boosts"]),
+                        chests=list(generated[k % 7]["chests"])))
+        k += 1
+    return out[:n]
+
+
+# --- Cadeaux 1 et 2 : Config (CALENDRIER_CADEAUX §11), inchangés.
+def first_two(cyc):
+    cfg = config_calendar(cyc, 2)
+    return cfg[0], cfg[1]
+
+
+# --- A. « Tient tout » : toutes les contraintes demandées, pack compris (1re semaine < 60 % du pack).
+def variant_a():
+    w1 = [  # cadeaux 3 à 7 : l'argent est tenu par la règle du pack ; on donne des coffres et des chocolats
+        gift(chests=["IceKey"]),                                              # 3 : clé de glace (Config)
+        gift(chests=["Pine", "Alpine"], cocoa=2),                             # 4 : pin + alpin + 2 chocolats
+        gift(chests=["Glow", "Pine"]),                                        # 5 : aurore + pin
+        gift(m=5, floor=30, party=180, chests=["Alpine"]),                    # 6 : 5 min + Fête 3 min + alpin
+        gift(m=10, floor=60, chests=["Glow", "Summit"], opt="décor Rare exclusif (option)"),  # 7 : sommet
+    ]
+    w2 = [  # cadeaux 8 à 14 : argent et Fêtes (un boost ×3 casserait la règle des 25 % pour les joueurs de 15-20 min)
+        gift(party=300, chests=["Pine"]),                                     # 8 : Fête 5 min + pin
+        gift(m=5, floor=30, party=180, chests=["Pine"]),                      # 9 : 5 min + Fête 3 min + pin
+        gift(m=10, floor=60, chests=["Pine"]),                                # 10 : 10 min + pin
+        gift(party=300, chests=["Pine", "Pine"], cocoa=2),                    # 11 : Fête 5 min + 2 pins + 2 chocolats
+        gift(m=5, floor=30, chests=["Glow"]),                                 # 12 : 5 min + aurore
+        gift(m=10, floor=60, party=180, chests=["Pine"]),                     # 13 : 10 min + Fête 3 min + pin
+        gift(m=15, floor=90, chests=["Glow", "IceKey"],
+             opt="compagnon ou monument exclusif (option)"),                  # 14 : sommet + clé (DEC-120)
+    ]
+    gen = [  # semaine générée (cadeaux 15 à 21, 22 à 28, ...) : jours 1 à 7
+        gift(party=300, chests=["Pine"]),                                     # 1 : Fête 5 min + pin
+        gift(m=5, floor=30, party=180, chests=["Pine"]),                      # 2 : 5 min + Fête 3 min + pin
+        gift(m=10, floor=60, chests=["Pine"]),                                # 3 : 10 min + pin
+        gift(boosts=[X3], chests=["Pine", "Pine"], cocoa=2),                  # 4 : boost ×3 15 min + 2 pins + 2 chocolats
+        gift(m=5, floor=30, chests=["Glow"]),                                 # 5 : 5 min + aurore
+        gift(m=10, floor=60, party=180, chests=["Pine"]),                     # 6 : 10 min + Fête 3 min + pin
+        gift(boosts=[X3], chests=["Glow"]),                                   # 7 : boost ×3 15 min + aurore
+    ]
+    return w1, w2, gen
+
+
+# --- B. « Généreuse » : boosts dès la 1re semaine, plus d'argent ; mêmes coffres que A (la collection tient) ; elle
+#     dépasse la règle du pack et celle des 25 % (prix chiffrés par le simulateur).
+def variant_b():
+    w1, w2, gen = variant_a()
+    w1 = [
+        gift(chests=["IceKey"]),                                              # 3 : clé de glace (Config)
+        gift(party=300, chests=["Pine", "Alpine"], cocoa=2),                  # 4 : Fête 5 min + pin + alpin + chocolats
+        gift(boosts=[X3], chests=["Glow", "Pine"]),                           # 5 : boost ×3 15 min + aurore + pin
+        gift(m=5, floor=30, party=180, chests=["Alpine"]),                    # 6 : 5 min + Fête 3 min + alpin
+        gift(m=10, floor=60, boosts=[X3], chests=["Glow", "Summit"], opt="décor Rare exclusif (option)"),  # 7
+    ]
+    w2 = [
+        gift(party=300, chests=["Pine"]),
+        gift(m=5, floor=30, party=180, chests=["Pine"]),
+        gift(m=10, floor=60, chests=["Pine"]),
+        gift(boosts=[X3], chests=["Pine", "Pine"], cocoa=2),
+        gift(m=5, floor=30, chests=["Glow"]),
+        gift(m=10, floor=60, party=180, chests=["Pine"]),
+        gift(m=10, floor=60, boosts=[X4], chests=["Glow", "IceKey"], opt="compagnon ou monument exclusif (option)"),
+    ]
+    gen = [
+        gift(party=300, chests=["Pine"]),
+        gift(m=5, floor=30, party=180, chests=["Pine"]),
+        gift(boosts=[X3], chests=["Pine"]),
+        gift(boosts=[X3], chests=["Pine", "Pine"], cocoa=2),
+        gift(m=5, floor=30, chests=["Glow"]),
+        gift(m=10, floor=60, party=180, chests=["Pine"]),
+        gift(m=10, floor=60, boosts=[X4], chests=["Glow"]),
+    ]
+    return w1, w2, gen
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 4. Collection : moteur de economy_daily_gifts_sim + surprises (éclats, objet manquant).
+# 2. Argent et avance sur la courbe B.
 # ---------------------------------------------------------------------------------------------------------------------
-def run_collection(profile, seed, cal_kinds):
-    """cal_kinds : surprises par numéro de cadeau (1 = 1er cadeau ouvert). Mêmes coffres que la Config (contrôle S4)."""
+def money_of(g, t):
+    """(minutes de recette données, dont coffres) au temps de jeu t."""
+    r = G.rate(t)
+    cash = max(g["m"] * r, g["floor"]) / r
+    party = g["party"] / 60 * (G.PARTY_MULT - 1)
+    boost = sum(s / 60 * (mx - 1) for mx, s in g["boosts"])
+    chest = min(CHEST_CAP_MIN, sum(CHEST_MONEY[k] for k in g["chests"]))
+    return cash + party + boost + chest, chest
+
+
+def run_profile(cal, first, per, n=N_GIFTS):
+    """Comme economy_daily_gifts_sim.run_profile, avec boosts et bonus des coffres ; 30 cadeaux d'argent + avance
+    jusqu'à la fin du contenu."""
+    shift, tot30, adv, skipped, worst, worst_at = 0.0, 0.0, 0.0, 0, 0.0, None
+    w1 = 0.0
+    for k, (t, g) in enumerate(zip(G.open_times(first, per, n), cal), start=1):
+        tv = t + shift
+        if tv >= A.T_END and k > 30:
+            break  # après la fin du contenu : le prestige (hors de cette étude)
+        mins, _ = money_of(g, min(tv, A.T_END - 1))
+        tau = 0.0
+        if A.PAL_EXT[1][0] <= tv < A.T_END:
+            tau = G.advance(tv, mins * G.rate(tv))
+            crossed, share = G.shortened(tv, tau)
+            skipped += 1 if crossed >= 2 else 0
+            if share > worst:
+                worst, worst_at = share, (k, round(tv), G.palier_of(tv))
+        shift += tau
+        adv += tau
+        if k <= 30:
+            tot30 += mins
+        if k <= 7:
+            w1 += mins
+    return dict(tot30=tot30, adv=adv, skipped=skipped, worst=worst, worst_at=worst_at, w1=w1)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 3. Collection : le coffre du cycle de chaque cadeau est remplacé par les coffres du cadeau.
+# ---------------------------------------------------------------------------------------------------------------------
+def run_collection(cal, seed):
     V6, CV7 = G.V6, G.CV7
-    weeks = V6.WEEKS_BY[profile]
-    per = 4 if profile == "little" else 7
     p = CV7.Player7(CV7.ITEMS_V7, seed)
     claim, done = 0, None
-    epic_ice, extra_ice, replaced = (2,), tuple([3] + G.ICE_KEY_MILESTONES), (2, 3)
-    for week in range(1, weeks + 1):
-        chests, claim2 = CV7.weekly_free7(profile, week, claim, CV7.FREE_VARIANT_V7)
-        gnums = range((week - 1) * per + 1, week * per + 1)
+    for week in range(1, V6.WEEKS_BY["regular"] + 1):
+        chests, claim2 = CV7.weekly_free7("regular", week, claim, CV7.FREE_VARIANT_V7)
         chests = list(chests)
+        gnums = range((week - 1) * 7 + 1, week * 7 + 1)
+        extra, ice = [], []
         for gnum in gnums:
-            if gnum in replaced:
-                chests.remove(V6.GIFT_CYCLE[(gnum - 1) % 7])
-        for k in chests:
+            g = cal[gnum - 1] if gnum <= len(cal) else cal[len(cal) - 7 + (gnum - len(cal) - 1) % 7]
+            own = [k for k in g["chests"] if not k.startswith("Ice")]
+            if own != [CHESTS_V7[(gnum - 1) % 7]]:  # même ordre que economy_daily_gifts_sim quand rien ne change (K0)
+                chests.remove(CHESTS_V7[(gnum - 1) % 7])
+                extra += own
+            ice.append(sorted((k for k in g["chests"] if k.startswith("Ice")), key=lambda k: k != "IceEpic"))
+        for k in chests + extra:
             p.open7(k, *CV7.luck_mults(False, 0))
-        for gnum in gnums:
-            for _ in range(epic_ice.count(gnum)):
-                p.receive(G.ice_draw(p.rng, G.ICE_EPIC_ODDS))
-                p.craft()
-            for _ in range(extra_ice.count(gnum)):
-                p.receive(G.ice_draw(p.rng))
-                p.craft()
-            kind = cal_kinds.get(gnum)
-            if kind == "eclats":
-                p.shards += SHARDS_SURPRISE
-                p.shards_total += SHARDS_SURPRISE
-                p.craft()
-            elif kind == "objet":
-                for r in ("Common", "Rare"):
-                    if 0 in p.copies[r]:
-                        p.copies[r][p.copies[r].index(0)] = 1
-                        break
-                else:
-                    p.shards += G.DUP_SHARDS["Rare"]
+        for kinds in ice:
+            for k in kinds:
+                p.receive(G.ice_draw(p.rng, G.ICE_EPIC_ODDS if k == "IceEpic" else None))
                 p.craft()
         claim = claim2
         if done is None and p.owned() == p.total():
@@ -194,135 +267,122 @@ def run_collection(profile, seed, cal_kinds):
     return done if done is not None else 999
 
 
-def collection(profile, cal):
-    kinds = {k + 1: g["surprise"] for k, g in enumerate(cal) if g.get("surprise")}
-    done = sorted(run_collection(profile, 1_000 + i, kinds) for i in range(G.RUNS))
+def collection(cal):
+    done = sorted(run_collection(cal, 1_000 + i) for i in range(G.RUNS))
     return done[len(done) // 2], sum(1 for d in done if d <= 52), statistics.mean(min(d, 104) for d in done)
 
 
-def label(g):
-    s = G.label(g)
-    if g.get("cocoa") and "chocolat" not in s:
-        s += f" + {g['cocoa']} chocolats de chance"
-    return s
-
-
 # ---------------------------------------------------------------------------------------------------------------------
+def label(g):
+    p = []
+    if g["m"]:
+        p.append(f"{g['m']} min de recette")
+    elif g["floor"]:
+        p.append(f"{g['floor']:.0f} €")
+    if g["party"]:
+        p.append(f"Fête {g['party'] // 60} min")
+    for mx, s in g["boosts"]:
+        p.append(f"boost ×{mx} {s // 60} min")
+    names = {"Pine": "pin", "Alpine": "alpin", "Summit": "sommet", "Glow": "aurore", "IceEpic": "glace Épique+",
+             "IceKey": "clé de glace"}
+    if g["chests"]:
+        p.append("coffre " + " + ".join(names[k] for k in g["chests"]))
+    if g["decor"]:
+        p.append(f"décor {g['decor']} du catalogue")
+    if g["speed"]:
+        p.append("vitesse (invisible)")
+    if g["cocoa"]:
+        p.append(f"{g['cocoa']} chocolats")
+    if g["opt"]:
+        p.append(g["opt"])
+    return " + ".join(p) or "rien"
+
+
 def main():
     results = []
 
     def chk(name, cond, detail=""):
+        if name.startswith("INFO "):  # variante généreuse : chiffrée, pas contrôlée (son prix est l'écart)
+            print(f" [INFO] {name[5:]}" + (f" : {detail}" if detail else ""))
+            return
         results.append(bool(cond))
         print(f" [{'OK' if cond else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
 
     cfg = G.PC.load_config()
     cyc = G.current_from_config(cfg, G.read_daily_chests())
+    party_cfg = cfg["Boosts"]["Party"]
     shop = open(G.SHOP, encoding="utf-8").read()
-    import re
     cups = int(re.search(r"CocoaMaxCups\s*=\s*(\d+)", shop).group(1))
-    party = cfg["Boosts"]["Party"]
+    f2 = first_two(cyc)
 
-    ref = config_calendar(cyc)
-    props = {"semaines 1 et 2 écrites + " + r: build(cyc, {1: week1, 2: week2}, rot) for r, rot in ROTATIONS.items()}
-    reco_key = "semaines 1 et 2 écrites + R1 titre / teinte (recommandée)"
-    reco = props[reco_key]
-    props["variante : jour 7 = cabine-œuf, R1"] = build(cyc, {1: week1_cabin, 2: week2}, ROTATIONS[
-        "R1 titre / teinte (recommandée)"])
+    cals = {"Config (aujourd'hui)": config_calendar(cyc)}
+    for name, fn in (("A tient tout", variant_a), ("B généreuse", variant_b)):
+        w1, w2, gen = fn()
+        cals[name] = build(f2, w1, w2, gen)
 
-    print("=== Calendrier recommandé, cadeaux 1 à 21 (semaines 1 et 2 écrites, semaine 3 générée) ===")
+    print("Boosts gagnés (Config) : " + ", ".join(f"×{m} {s // 60} min" for m, s in EARNED.items())
+          + f" ; plafond {BOOST_CAP_S // 60} min par jour ; ×{MAX_MULT} au plus")
+    print("Argent attendu du bonus par coffre (min de recette) : "
+          + ", ".join(f"{k} {v:.2f}" for k, v in CHEST_MONEY.items()) + f" ; plafond {CHEST_CAP_MIN:.0f} min par cadeau")
+    print("\n=== Cadeaux 1 à 21, jour par jour ===")
     for k in range(21):
         if k % 7 == 0:
-            print(f"  -- semaine {k // 7 + 1}")
-        print(f"   {k + 1:>2} : {label(reco[k]):<110} | Config : {label(ref[k])}")
+            print(f"  -- semaine {k // 7 + 1}{' (générée)' if k >= 14 else ''}")
+        for name, cal in cals.items():
+            g = cal[k]
+            print(f"   {k + 1:>2} {name:<20} {label(g):<82} | {money_of(g, 30 + 30 * k)[0]:5.1f} min (central)")
 
-    # S1 : argent.
-    print("\n=== Argent : minutes de recette données (Fête prise tout de suite), 30 et 60 cadeaux ===")
-    money = {}
-    for name, cal in [("Config (référence)", ref)] + list(props.items()):
-        row = []
-        for n, f, per in G.PROFILES:
-            r30 = G.run_profile(cal[:30], f, per)
-            row.append((n, r30[1], r30[3], r30[4]))
-        money[name] = row
-        print(f"  {name:<62} | " + " | ".join(f"{n} {t:5.1f} min" for n, t, _, _ in row))
-    # 60 cadeaux : même règle d'ouverture (les cadeaux 31 à 60 suivent le même rythme quotidien).
-    def run60(cal, f, per):
-        times = G.open_times(f, per, 60)
-        tot = 0.0
-        for t, g in zip(times, cal[:60]):
-            tot += G.money_of(g, t)[2]
-        return tot
-    m60 = {name: [run60(cal, f, per) for _, f, per in G.PROFILES] for name, cal in [("ref", ref)] + list(props.items())}
-    ok_money = all(t <= r + 1e-9 for name, row in money.items() for (_, t, _, _), (_, r, _, _) in
-                   zip(row, money["Config (référence)"]))
-    ok_60 = all(a <= b + 1e-9 for name in props for a, b in zip(m60[name], m60["ref"]))
-    worst = max(w for row in money.values() for _, _, _, w in row)
-    skipped = sum(s for row in money.values() for _, _, s, _ in row)
-    chk("S1 argent sur 30 et 60 cadeaux <= Config (5 profils, toutes les variantes) ; aucun palier sauté ; aucun palier "
-        "raccourci de plus de 25 %", ok_money and ok_60 and skipped == 0 and worst <= 0.25,
-        f"recommandé 30 cadeaux, central {money[reco_key][2][1]:.1f} min contre {money['Config (référence)'][2][1]:.1f} ;"
-        f" 60 cadeaux, central {m60[reco_key][2]:.1f} contre {m60['ref'][2]:.1f} ; pire palier raccourci "
-        f"{100 * worst:.1f} %")
+    print("\n=== Argent (minutes de recette ; Fêtes et boosts pris tout de suite ; argent attendu des coffres) ===")
+    runs = {name: {n: run_profile(cal, f, per) for n, f, per in G.PROFILES} for name, cal in cals.items()}
+    ref = runs["Config (aujourd'hui)"]
+    for name, rr in runs.items():
+        print(f"  {name:<20} | 30 cadeaux : " + " | ".join(f"{n} {r['tot30']:6.1f}" for n, r in rr.items()))
+        print(f"  {'':<20} | avance sur la courbe B jusqu'à 29 h (min) : " + " | ".join(
+            f"{n} {r['adv']:6.1f} ({r['adv'] - ref[n]['adv']:+.1f})" for n, r in rr.items()))
+        print(f"  {'':<20} | pire palier raccourci : " + " | ".join(
+            f"{n} {100 * r['worst']:4.1f} % (cadeau {r['worst_at'][0] if r['worst_at'] else '-'})"
+            for n, r in rr.items()) + f" ; paliers sautés {sum(r['skipped'] for r in rr.values())}")
+        print(f"  {'':<20} | 1re semaine (central) : {rr['central']['w1']:.1f} min = "
+              f"{100 * rr['central']['w1'] / (G.PACK_MONEY_MIN + G.PACK_X2_MIN):.0f} % du pack")
 
-    # S2 : boosts.
-    allg = [g for cal in props.values() for g in cal]
-    chk("S2 seule la Fête ×2 est offerte : <= MaxRemainingSeconds et <= DailyCapSeconds ; aucune vitesse (invisible) "
-        "dans les cadeaux proposés ; aucun facteur permanent",
-        party["Multiplier"] == 2 and all(g["party"] <= min(party["MaxRemainingSeconds"], party["DailyCapSeconds"])
-                                         for g in allg)
-        and all(g["speed"] == 0 for name, cal in props.items() if "R0" not in name for g in cal),
-        f"Fête max {max(g['party'] for g in allg)} s ; reste max {party['MaxRemainingSeconds']} s")
-
-    # S3 : chocolat.
-    cocoa_week = [sum(g["cocoa"] for g in reco[k:k + 7]) for k in range(0, 28, 7)]
-    chk("S3 chocolats de chance : au plus CocoaMaxCups par cadeau, seulement par un cadeau gagné (aucun prix) ; le "
-        "plafond ×2,25 (COFFRES_V7 §5.1) borne déjà le pire cas", cups == COCOA_MAX
-        and all(g["cocoa"] <= cups for g in allg) and not any("prix" in (g["extra"] or "") for g in allg),
-        f"CocoaMaxCups {cups} ; chocolats par semaine (recommandé) {cocoa_week}")
-
-    # S4 : collection.
-    print(f"\n=== Collection (moteur v7, {G.RUNS} parties, joueur régulier ; avance par rapport au calendrier v7) ===")
+    print(f"\n=== Collection (moteur v7, {G.RUNS} parties, joueur régulier) ===")
     v7 = G.collection("regular", [])
-    same_chests = all(a.get("chest") == b.get("chest") and a["ice"] == b["ice"] and a["ice_epic"] == b["ice_epic"]
-                      for name, cal in props.items() for a, b in zip(cal[:30], ref[:30]))
-    res = {"Config (référence)": collection("regular", ref)}
-    for name, cal in props.items():
-        if "cabine" in name:
-            continue
-        res[name] = collection("regular", cal)
-    for name, (med, full, mean) in res.items():
-        print(f"  {name:<62} | médiane sem. {med:>3}, {full:>3}/{G.RUNS} en 1 an, moyenne {mean:5.1f} "
+    col = {name: collection(cal) for name, cal in cals.items()}
+    for name, (med, full, mean) in col.items():
+        print(f"  {name:<20} | médiane sem. {med:>3}, {full:>3}/{G.RUNS} en 1 an, moyenne {mean:5.1f} "
               f"(avance {v7[2] - mean:+.2f} sem.)")
-    ahead = {name: v7[2] - mean for name, (_, _, mean) in res.items()}
-    chk("S4 mêmes coffres que la Config (30 premiers cadeaux) ; avance moyenne du régulier <= 2,5 sem. (DEC-120) pour la "
-        "recommandée", same_chests and ahead[reco_key] <= G.DEC120_MAX_AHEAD_WEEKS,
-        f"recommandée {ahead[reco_key]:+.2f} sem. ; Config {ahead['Config (référence)']:+.2f} sem.")
-    for name, a in ahead.items():
-        if a > G.DEC120_MAX_AHEAD_WEEKS:
-            print(f"  (info) {name} : {a:+.2f} sem. -> au-delà du garde-fou de DEC-120, écartée")
+    dg = G.collection("regular", [3] + G.ICE_KEY_MILESTONES, [2], (2, 3))
+    chk("K0 moteur : la Config redonne l'avance de economy_daily_gifts_sim (J8)", abs(col["Config (aujourd'hui)"][2]
+                                                                                    - dg[2]) < 1e-9,
+        f"{v7[2] - dg[2]:+.2f} sem.")
 
-    # S5 : pack.
-    w1 = sum(r[6] for r in G.run_profile(reco[:30], 30, 30)[0][:7])
-    every = " ".join(label(g).lower() for g in allg)
-    chk("S5 pack « Pionnier » (7 jours, DEC-135) : 1re semaine < 60 % de la valeur du pack ; aucune exclusivité du pack, "
-        "aucun véhicule", w1 < 0.6 * (G.PACK_MONEY_MIN + G.PACK_X2_MIN)
-        and not any(x in every for x in G.PACK_EXCLUSIVES + ("véhicule", "motoneige")),
-        f"1re semaine {w1:.1f} min de recette, pack {G.PACK_MONEY_MIN} min + {G.PACK_X2_MIN} min de ×2")
+    def boosts_ok(cal):
+        return all(g["party"] <= min(party_cfg["MaxRemainingSeconds"], party_cfg["DailyCapSeconds"])
+                   and sum(s for _, s in g["boosts"]) <= BOOST_CAP_S
+                   and all((m, s) in EARNED.items() and m <= MAX_MULT for m, s in g["boosts"])
+                   and g["speed"] == 0 and g["cocoa"] <= cups for g in cal[2:])
 
-    # S6 : unicité.
-    names = [part.strip() for g in reco for part in (g["extra"] or "").split(" + ") if EXCL in part]
-    gen_excl = [g for g in reco[14:] if EXCL in (g["extra"] or "")]
-    chk("S6 chaque objet exclusif n'est donné qu'une fois en 2 ans ; aucune semaine générée ne redonne un exclusif",
-        len(names) == len(set(names)) and not gen_excl, f"{len(names)} objets exclusifs, tous différents")
-
-    # S7 : semaines générées.
-    gen_ok = all(a.get("chest") == b.get("chest") and a["m"] == b["m"] and a["party"] == b["party"]
-                 and a["floor"] == b["floor"] for a, b in zip(reco[14:], ref[14:]))
-    rot = [reco[k]["surprise"] for k in range(20, 7 * 10, 7)]
-    chk("S7 semaines générées : même argent, mêmes Fêtes et mêmes coffres que le cycle ; surprise déterministe par "
-        "numéro de semaine", gen_ok and rot == [ROTATIONS["R1 titre / teinte (recommandée)"][(w - 3) % 2]
-                                                for w in range(3, 11)], f"semaines 3 à 10 : {rot}")
-
+    for name in ("A tient tout", "B généreuse"):
+        rr, cal = runs[name], cals[name]
+        print(f"\n--- {name}")
+        tag = "" if name.startswith("A") else " (B : prix)"
+        pre = "" if not tag else "INFO "
+        s1 = all(r["skipped"] == 0 and r["worst"] <= SHORT_MAX for r in rr.values())
+        chk(f"{pre}S1{tag} aucun palier sauté ; aucun palier raccourci de plus de 25 % par un cadeau (5 profils)",
+            s1, f"pire {100 * max(r['worst'] for r in rr.values()):.1f} %")
+        chk(f"S2 plafonds des boosts : Fête <= {party_cfg['MaxRemainingSeconds']} s par cadeau ; boosts gagnés de la "
+            f"Config seulement, <= {BOOST_CAP_S} s par cadeau, <= ×{MAX_MULT} ; aucune vitesse invisible",
+            boosts_ok(cal))
+        chk("S3 chocolat de chance : au plus CocoaMaxCups par cadeau, jamais vendu", all(g["cocoa"] <= cups for g in cal))
+        ahead = v7[2] - col[name][2]
+        chk(f"{pre}S4{tag} collection : avance du régulier <= {G.DEC120_MAX_AHEAD_WEEKS} sem. (DEC-120)",
+            ahead <= G.DEC120_MAX_AHEAD_WEEKS, f"{ahead:+.2f} sem.")
+        share = rr["central"]["w1"] / (G.PACK_MONEY_MIN + G.PACK_X2_MIN)
+        chk(f"{pre}S5{tag} pack « Pionnier » : 1re semaine < {100 * PACK_SHARE_MAX:.0f} % du pack (central)",
+            share < PACK_SHARE_MAX, f"{rr['central']['w1']:.1f} min = {100 * share:.0f} %")
+        opts = [k + 1 for k, g in enumerate(cal) if g["opt"]]
+        chk("S6 objets de collection seulement aux sommets 7 et 14, en option, une seule fois", opts == [7, 14],
+            f"cadeaux {opts}")
     ok = all(results)
     print(f"\n{sum(results)}/{len(results)} contrôles OK")
     return 0 if ok else 1
