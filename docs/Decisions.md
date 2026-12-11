@@ -1363,3 +1363,6 @@ Source : `docs/design/COURBE_B_TERMES.md`. Réponses de Mathis :
 
 ## DEC-145 — La cinématique « L'héritage » part quand le joueur répare le téléski (2026-12-11, créateur)
 Le créateur : « je veux que la cinématique se déclenche lorsqu'on appuie sur R2 pour réparer le téléski ». Remplace le déclencheur du lot 4 (2e client encaissé après le café, garde-fou 2:10, secours 90 s) : nouveau début seulement (Features.NewStart). La réparation jouée existante (HeritageBoltController, maintien R2 / F / souris / tactile, intention HeritageBolt) est le déclencheur ; elle est proposée après le café (le guide y mène) ; le téléski de Steve est accordé à la fin de la cinématique. L'ancien déclencheur est désactivé et gardé.
+
+## DEC-146 — Calendrier des cadeaux : version A (2026-12-11, créateur)
+`docs/design/CALENDRIER_SEMAINES.md` v2.0, variante **A** : plus d'argent, de boosts et de coffres (≈ ×2,3 la recette donnée par 30 cadeaux), semaines 1 et 2 écrites puis semaines générées (boost ×3 au jour 4). Toutes les contraintes tiennent (aucun palier sauté, ≤ 25 % de palier par cadeau, 1re semaine < 60 % du pack Pionnier, plafonds des boosts, collection ≤ +2,5 semaines). Conséquence acceptée : le joueur moyen finit le contenu du lancement environ 4 h plus tôt. Objets exclusifs en option aux cadeaux 7 et 14 : non tranché (rien de branché pour eux).
