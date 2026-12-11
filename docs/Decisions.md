@@ -1379,3 +1379,9 @@ Source : `docs/reports/audit-revenir-acheter-2026-12-11.md`.
 
 ## DEC-149 — Effets visuels croissants par rareté, couleurs animées en haut de gamme (2026-12-11, créateur)
 Sur les objets de Steve : « il leur manque beaucoup de peps ». Échelle validée (« Oui, complètement. On fait ça. ») : **Rare** = léger éclat ; **Épique** = lueur qui pulse ; **Légendaire** = étincelles dorées ; **Mythique** = braises + traînée ; **Divin** = couleur qui change et bouge sans arrêt, aurore qui coule sur l'objet. Remplace la règle « aucune particule de Commun à Épique » (Art Bible §47.3). Doit rester fluide sur PS5 (budget de particules par objet, réglage « réduire les mouvements » respecté). S'applique aux skins de Steve puis à toute la collection. Cabine-œuf : souvenir posé au jour 8, puis habillage des télécabines à la mise à jour des télécabines (proposition faite au créateur, en attente).
+
+## DEC-150 — Direction artistique des raretés : skins « waouh », bâtiments et monuments cohérents (2026-12-11, créateur)
+1. **Skins** (objets portés, glisses, traînées, compagnons, habillages) : direction « waouh » — lueur, effets, couleur qui bouge (échelle DEC-149). Aux mises à jour : **plusieurs skins par rareté** (Légendaire, Mythique, Divin, Limited…).
+2. **Bâtiments, monuments, décors posés** : ils gardent leur place et leur cohérence dans le décor ; **plus la rareté est haute, plus ils sont luxueux** (matières, finitions). **Au-dessus de Légendaire**, ils ont en plus des lueurs et des effets propres à leur rareté, mais **jamais un skin complet recoloré**.
+3. Cabine-œuf de Steve : élément de décor (jour 8), puis habillage des télécabines à leur mise à jour ; jamais sur un télésiège (confirmé).
+4. Espace d'exposition des objets gagnés : 3 formes proposées (galerie des trouvailles, salle des trophées du grand chalet, vitrine par bâtiment) ; objets exposés avec les effets de leur rareté. Choix en attente.
