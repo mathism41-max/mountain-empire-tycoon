@@ -1395,4 +1395,4 @@ Sur `docs/design/COLLECTION_V8_PROPOSITION.md` :
 5. **Bouée des neiges remplacée** par l'idée du créateur : **bulle de neige, Légendaire**. On entre dedans avec une animation ; sur une pente, elle roule et **accélère de plus en plus**.
 6. **Boule de neige géante** : ce n'est plus un objet de coffre, mais un **easter egg d'une mise à jour** (une boule posée sur la carte qu'on fait rouler pour la faire grossir).
 7. **Oui** : ange de neige, glissade à plat ventre, fort de neige.
-8. Thèmes des 8 Divins : explication demandée par le créateur, décision en attente.
+8. **Thèmes des 8 Divins validés** (09:45 UTC) : loup de glace, motoneige Feu bleu, flèche de cristal (monument), baguette des constellations, lance-comètes, aurore boréale, cadre Soleil de minuit, planche Orage de neige ; signature commune : la couleur qui bouge. Snowkite : en attente.
