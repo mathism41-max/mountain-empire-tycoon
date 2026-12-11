@@ -95,6 +95,7 @@ local AfterChaletService = require(script.Parent.AfterChaletService)
 local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CrewService = require(script.Parent.CrewService)
+local DailyGiftService = require(script.Parent.DailyGiftService)
 local EconomyService = require(script.Parent.EconomyService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local HeritageService = require(script.Parent.HeritageService)
@@ -679,6 +680,12 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	xp += ProgressService.Refresh(player)
 	if spec.effect == "Notebook" then
 		setOnboarding(data, { phase = "FreeBuild" })
+		-- Créateur, 2026-12-11 (CALENDRIER_CADEAUX §11.2 option C) : Fête du 1er cadeau lancée à l'achat du carnet, si
+		-- elle attendait (DailyGiftService). Sous pcall : le carnet reste acheté quoi qu'il arrive.
+		local partyOk, partyErr = pcall(DailyGiftService.OnNotebookBought, player)
+		if not partyOk then
+			warn(`[Pad] Fête du carnet en erreur : {partyErr}`)
+		end
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "FreeBuildUnlocked" })
 		print(`[Pad] {player.UserId} ouvre le carnet d'Émile : construction par emplacements (DEC-048)`)
 	end

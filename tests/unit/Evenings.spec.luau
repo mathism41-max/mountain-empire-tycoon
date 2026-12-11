@@ -6,9 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ChestRules = require(ReplicatedStorage.Shared.Utilities.ChestRules)
 local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
+local EconomyShop = require(ReplicatedStorage.Shared.Config.EconomyShop)
 local EveningRules = require(ReplicatedStorage.Shared.Utilities.EveningRules)
 local Evenings = require(ReplicatedStorage.Shared.Config.Evenings)
+local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local Features = require(ReplicatedStorage.Shared.Config.Features)
+local ItemCapabilities = require(ReplicatedStorage.Shared.Config.ItemCapabilities)
 local SpendRules = require(ReplicatedStorage.Shared.Utilities.SpendRules)
 local TestKit = require(script.Parent.TestKit)
 
@@ -28,7 +31,7 @@ return function(test: TestKit.TestFn)
 		Equal(Evenings.Purple.SpendPct, 20)
 		Equal(Evenings.Orange.TipMult, 1.5)
 		Equal(Evenings.Purple.TipMult, 2)
-		Equal(Features.Evenings, false, "drapeau éteint (accord du créateur, relecture QA)")
+		Equal(Features.Evenings, true, "drapeau allumé (créateur, revue de la carte des 6 heures, 2026-12-11)")
 	end)
 
 	test("hachage : vecteurs de référence (port Python identique, scratchpad evening_sim.py)", function()
@@ -173,4 +176,44 @@ return function(test: TestKit.TestFn)
 			Equal(EconomyRules.EarnRateThresholdCents(wild), EconomyRules.EarnRateThresholdCents(capped), "bornes")
 		end
 	)
+
+	-- 2026-12-11 (soirs allumés) : Fête × affiche × soir donnait ×2,88. Limite de cumul lue dans la Config :
+	-- EconomyShop.ChestBonus.MaxPartyPoster (×2,40, BONUS_COFFRES §5.1, DEC-136) ; SpendRules.CapTemporary.
+	test("cumul Fête × affiche × soir : jamais au-dessus de la limite de la Config (×2,40)", function()
+		local cap = EconomyShop.ChestBonus.MaxPartyPoster
+		Near(cap, 2.4, 1e-9, "limite en vigueur")
+		local fete = EconomyProgression.Boosts.Party.Multiplier
+		Equal(fete, 2, "Fête ×2")
+		Near(1 + ItemCapabilities.Potions.AffluencePct / 100, 1.2, 1e-9, "affiche ×1,20")
+		local function total(poster: boolean, evening: EveningRules.EveningKind?, group: number): number
+			return group * SpendRules.CapTemporary(SpendRules.Temporary(poster, evening), group)
+		end
+		-- Les 3 ensemble : ×2,88 sans limite (violet), ×2,64 (orangé) -> ×2,40.
+		Near(fete * SpendRules.Temporary(true, "Purple"), 2.88, 1e-9, "sans limite : ×2,88")
+		Near(total(true, "Purple", fete), cap, 1e-9, "Fête × affiche × soir violet = limite")
+		Near(total(true, "Orange", fete), cap, 1e-9, "Fête × affiche × soir orangé = limite")
+		-- Deux sur trois : déjà dans la limite, inchangés.
+		Near(total(true, nil, fete), 2.4, 1e-9, "Fête × affiche = ×2,40 (inchangé)")
+		Near(total(false, "Purple", fete), 2.4, 1e-9, "Fête × soir violet = ×2,40 (inchangé)")
+		Near(total(false, "Orange", fete), 2.2, 1e-9, "Fête × soir orangé = ×2,20 (inchangé)")
+		-- Sans Fête : affiche × soir inchangés (×1,44 au plus).
+		Near(total(true, "Purple", 1), 1.44, 1e-9, "affiche × soir violet sans Fête")
+		Near(total(false, "Orange", 1), 1.1, 1e-9, "soir orangé seul")
+		Equal(total(false, nil, 1), 1, "rien")
+		-- Groupe déjà au-dessus de la limite (courbe B : boost gagné ×5) : il garde sa valeur, rien n'y est ajouté.
+		Equal(SpendRules.CapTemporary(1.44, 5), 1, "×5 : affiche et soir n'ajoutent rien")
+		-- Entrées invalides : bornées, jamais sous 1.
+		Equal(SpendRules.CapTemporary(0 / 0, 2), 1, "NaN")
+		Equal(SpendRules.CapTemporary(1.44, 0 / 0), 1.44, "groupe NaN = 1")
+		Equal(SpendRules.CapTemporary(0.5, 1), 1, "jamais sous 1")
+		-- Garde earnRate : elle reçoit le facteur LIMITÉ (CustomerSpend.Temporary) ; Fête × facteur <= limite.
+		local kinds: { EveningRules.EveningKind } = { "Orange", "Purple" }
+		for _, evening in kinds do
+			local temp = SpendRules.CapTemporary(SpendRules.Temporary(true, evening), fete)
+			True(
+				fete * EconomyRules.TempSpendFactor({ tempFactor = temp } :: any) <= cap + 1e-9,
+				`garde, soir {evening}`
+			)
+		end
+	end)
 end

@@ -66,6 +66,62 @@ return function(test: TestKit.TestFn)
 		Nil((DailyRules.IceGift(0)), "1er cadeau : plus de coffre de glace (celui de Marcel en tient lieu)")
 	end)
 
+	-- Créateur, 2026-12-11 (CARTE_6_HEURES §5.B, CALENDRIER_CADEAUX §11.2 option C) : Fête du 1er cadeau au carnet.
+	test(
+		"option C : 1er cadeau ouvert AVANT le carnet -> Fête gardée, lancée (300 s) à l'achat du carnet",
+		function()
+			Equal(EconomyProgression.Daily.FirstPartyAtNotebook, true, "interrupteur allumé")
+			local _, _, _, gift = DailyRules.Open(daily(1, 0, 0), NOW)
+			local g = gift :: Refonte.DailyGiftResult
+			True(DailyRules.PartyWaitsForNotebook(g, 0, false), "1er cadeau, carnet pas acheté : attend")
+			local deferred = DailyRules.DeferPartyToNotebook(g)
+			Equal(deferred.party, 0, "rien lancé ni rangé maintenant")
+			Nil(deferred.partyNow)
+			Equal(deferred.partyAtNotebook, 300, "300 s promises au carnet")
+			Equal(deferred.cents, 2000, "les 20 € de Steve restent donnés à l'ouverture")
+			Equal(g.party, 1, "copie : contenu d'origine intact")
+			-- Réponse au client : ni « Fête ! » ni réserve (partyStarted absent, party 0).
+			local replyGift = DailyRules.BoostReply(deferred, 0, 0, 0, 0, 0)
+			Nil(replyGift.partyStarted)
+			Equal(replyGift.party, 0)
+			Equal(replyGift.partyAtNotebook, 300)
+			-- À l'achat du carnet : au moins 1 cadeau ouvert -> 300 s exactes ; aucun cadeau ouvert -> rien.
+			Equal(DailyRules.NotebookParty(1), 300)
+			Equal(
+				DailyRules.NotebookParty(2),
+				300,
+				"2 cadeaux ouverts avant le carnet : la Fête du 1er est toujours due"
+			)
+			Nil(DailyRules.NotebookParty(0), "aucun cadeau ouvert : la Fête viendra à l'ouverture")
+			Nil(DailyRules.NotebookParty(0 / 0))
+			Nil(DailyRules.NotebookParty(-1))
+		end
+	)
+
+	test("option C : carnet déjà acheté, 2e cadeau ou interrupteur éteint -> comme avant", function()
+		local _, _, _, gift = DailyRules.Open(daily(1, 0, 0), NOW)
+		local g = gift :: Refonte.DailyGiftResult
+		Equal(DailyRules.PartyWaitsForNotebook(g, 0, true), false, "carnet acheté : Fête à l'ouverture")
+		Equal(
+			DailyRules.PartyWaitsForNotebook(g, 7, false),
+			false,
+			"8e cadeau (jour 1 du cycle suivant) : à l'ouverture"
+		)
+		local _, _, _, second = DailyRules.Open(daily(2, 1, NOW - 86_400), NOW)
+		Equal(DailyRules.PartyWaitsForNotebook(second :: Refonte.DailyGiftResult, 1, false), false, "2e cadeau")
+		local off = table.clone(EconomyProgression) :: any
+		off.Daily = table.clone(EconomyProgression.Daily)
+		off.Daily.FirstPartyAtNotebook = false
+		Equal(DailyRules.PartyWaitsForNotebook(g, 0, false, off), false, "interrupteur éteint : option A")
+		Nil(DailyRules.NotebookParty(1, off), "interrupteur éteint : rien au carnet")
+		local noOpen = table.clone(EconomyProgression) :: any
+		noOpen.Daily = table.clone(EconomyProgression.Daily)
+		local days = table.clone(EconomyProgression.Daily.Days) :: any
+		days[1] = { day = 1, partySeconds = 300 }
+		noOpen.Daily.Days = days
+		Nil(DailyRules.NotebookParty(1, noOpen), "jour 1 sans Fête lancée à l'ouverture : rien au carnet")
+	end)
+
 	test(
 		"2e cadeau : coffre Épique+ SEUL ; 3e : clé SEULE ; 4e : cycle ; 8e : Fête de 5 min ; 9e : Fête en réserve",
 		function()
