@@ -543,7 +543,8 @@ return function(test: TestKit.TestFn)
 	test(
 		"DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (au numéro du cadeau)",
 		function()
-			-- DEC-146 (variante A) : 1re semaine : Fête aux cadeaux 1, 2 et 6 ; 2e semaine : 8, 9, 11, 13 ; plus de Vitesse.
+			-- DEC-147 (v3) : 1re semaine : Fête aux cadeaux 1 et 2 (coffres éteints) ; le 6e n'en a plus (coffre du sommet
+			-- + 2 chocolats) ; 2e semaine : 8, 9, 11, 13 ; plus de Vitesse.
 			local offset, day = DailyRules.GiftsUntilBoost(0, "Party")
 			Equal(offset, 0, "1er cadeau : Fête de 5 min")
 			Equal(day, 1)
@@ -551,8 +552,8 @@ return function(test: TestKit.TestFn)
 			Equal(offset, 0, "2e cadeau (coffres éteints : Fête de la réserve)")
 			Equal(day, 2)
 			offset, day = DailyRules.GiftsUntilBoost(2, "Party")
-			Equal(offset, 3, "cadeaux 3, 4, 5 puis 6")
-			Equal(day, 6)
+			Equal(offset, 5, "cadeaux 3 à 7 sans Fête, puis le 8e (jour 1 de la 2e semaine)")
+			Equal(day, 1)
 			offset, day = DailyRules.GiftsUntilBoost(6, "Party")
 			Equal(offset, 1, "7e sans Fête, 8e (jour 1 de la 2e semaine) avec")
 			Equal(day, 1)
