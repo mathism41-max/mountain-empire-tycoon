@@ -94,7 +94,7 @@ export type CinematicsConfig = {
 	-- disparaissent, neige qui lag » pendant ArrivalReturn) : écran carnet pendant le chargement de la station, fondu sur
 	-- la caméra de jeu, titre « Bon retour » ~3 s, neige légère (Utilities/ArrivalRules, client/Cinematic/Arrival*).
 	Arrival: {
-		LoadTimeout: number, -- secondes : attente au plus de la station (puis on continue quand même)
+		LoadTimeout: number, -- ancien délai max (gardé, plus lu) : remplacé par Config/Streaming.Arrival (audit C-02, C-16)
 		MinCover: number, -- secondes : écran de chargement gardé au moins ce temps
 		Settle: number, -- secondes de stabilité du nombre de modèles présents qui suffisent
 		StreamTimeout: number, -- secondes passées au moteur pour RequestStreamAroundAsync

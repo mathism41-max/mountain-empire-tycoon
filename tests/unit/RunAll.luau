@@ -29,6 +29,7 @@ local EXPECTED_SPECS = {
 	"CatalogOrder.spec", -- 2026-12-09 : instantané de l'ordre figé du catalogue, ajout à la fin seulement (QA v6 M3)
 	"CatalogRemap.spec", -- 2026-12-09 : migration du catalogue v6 -> v7 (schéma v23 / v24, objets retirés en éclats, `dk`, album)
 	"Characters.spec",
+	"ChimneySmoke.spec", -- 2026-12-11 : fumée des bâtiments sans repère (point estimé) et des maisons du village
 	"Cinematic.spec",
 	"CinematicLoading.spec",
 	"CinematicV2.spec",
@@ -116,6 +117,7 @@ local EXPECTED_SPECS = {
 	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint
 	"Snowmobile.spec", -- 2026-12-09 : motoneige du joueur (DEC-097 point 12), service prêt mais éteint
 	"Spots.spec",
+	"Streaming.spec", -- 2026-12-11 : correctifs du chargement (audit perf-chargement : C-01 à C-06, C-14, C-16)
 	"StationCodec.spec",
 	"Story.spec",
 	"StoryChapters.spec",

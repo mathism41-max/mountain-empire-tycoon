@@ -11,6 +11,14 @@
 --   * modèles `Building_<id>` (ConstructionService) : mêmes repères, sinon la pièce `Chimney` du greybox (café de
 --     BuildingModels), sinon (finitions du 2026-12-11) la plus haute pièce du modèle de l'Art dont le nom dit
 --     « cheminée » (SnowLifeRules.IsChimneyPartName) : Attachment local posé au sommet.
+--   * (2026-12-11, Play : SmokeDump « 0/0 cheminées ») bâtiments `Building_<id>` SANS repère ni pièce « cheminée »
+--     (modèles de l'Art dont la cheminée est fondue dans la pièce `_Stone`) : point estimé par genre (attribut Kind)
+--     dans Config/SnowLife.Smoke.BuildingChimneys, affiné par une grille de rayons verticaux sur les pièces visibles
+--     du modèle (SnowLifeRules.ProbeOffsets, ChimneyPoint : sommet le plus haut près du point) ; Attachment local
+--     `MET_ChimneyEstimated` posé une fois sur la plus grande pièce du modèle.
+--   * (2026-12-11) maisons du village de la vallée du JOUEUR (Valley_<i>/Village/Houses/House_<n>, repères Smoke_*
+--     sous `Markers`) : mêmes règles de budget ; seulement réveillées (VillageAwakeOnly) et jamais si
+--     VillageLifeController fume déjà le repère (SnowLifeRules.VillageSmokeEligible, relu à chaque contrôle).
 --   Commande Studio "SmokeDump" (attribut `Command` de SnowLifeController) : cheminées suivies et allumées par ce
 --   module, la plus proche du joueur (position, distance, allumée ou non, pourquoi), et les fumées du village et des
 --   bâtiments V1 posées par VillageLifeController (émetteurs `Life_Smoke`) dans la vallée du joueur.
@@ -37,17 +45,26 @@ local Features = require(Config:WaitForChild("Features"))
 local SnowLife = require(Config:WaitForChild("SnowLife"))
 local SnowLifeRules = require(Utilities:WaitForChild("SnowLifeRules"))
 local World = require(Config:WaitForChild("World"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 
 local SnowLifeController = require(script.Parent:WaitForChild("SnowLifeController"))
 
 local CFG = SnowLife.Smoke
 local EMITTER_NAME = "MET_ChimneySmoke"
 local GREYBOX_ATTACHMENT = "MET_ChimneyTop"
+local ESTIMATED_ATTACHMENT = "MET_ChimneyEstimated"
+local LEVEL_BADGE = "LevelBadge" -- pancarte « NIV. 2 » au-dessus du toit (BuildingModels.AddLevelBadge) : pas un toit
+local BATTR = ClientContract.BuildingAttributes
+local VATTR = ClientContract.ValleyAttributes
+local VILLAGE_AWAKE = ClientContract.VillageAttributes.Awake
 
 type Source = {
 	attachment: Attachment,
 	emitter: ParticleEmitter?,
 	on: boolean,
+	house: Model?, -- maison du village (vallée du joueur, réveillée) : éligibilité relue à chaque contrôle
+	valley: Instance?,
+	kind: string, -- "Marker" | "Greybox" | "Named" | "Estimated" | "Village" (diagnostic SmokeDump)
 }
 
 local ChimneySmokeController = {}
@@ -60,6 +77,8 @@ local lastRate = -1
 local lastAlpha = -1
 local lastEvening = -1
 local active = 0
+local eligibleCount = 0
+local localUserId = Players.LocalPlayer.UserId
 
 -- ===== Émetteurs =====
 
@@ -101,11 +120,18 @@ local function makeEmitter(attachment: Attachment): ParticleEmitter
 	return emitter
 end
 
-local function add(attachment: Attachment)
-	if sources[attachment] ~= nil or hasForeignEffect(attachment) then
+local function add(attachment: Attachment, kind: string?, house: Model?, valley: Instance?)
+	if sources[attachment] ~= nil or (house == nil and hasForeignEffect(attachment)) then
 		return
 	end
-	sources[attachment] = { attachment = attachment, emitter = nil, on = false }
+	sources[attachment] = {
+		attachment = attachment,
+		emitter = nil,
+		on = false,
+		house = house,
+		valley = valley,
+		kind = kind or "Marker",
+	}
 	sourceCount += 1
 end
 
@@ -140,6 +166,57 @@ local function scanMarkers(root: Instance): number
 	return found
 end
 
+-- 2026-12-11 : cheminée d'un bâtiment de l'Art sans repère : point estimé de la Config (genre du bâtiment), affiné par
+-- une grille de rayons verticaux sur les pièces VISIBLES du modèle (les boîtes invisibles d'ancrage sont ignorées).
+local function estimatedChimney(model: Model): Attachment?
+	local existing = model:FindFirstChild(ESTIMATED_ATTACHMENT, true)
+	if existing and existing:IsA("Attachment") then
+		return existing
+	end
+	local kind = model:GetAttribute(BATTR.Kind)
+	local entry = if typeof(kind) == "string" then CFG.BuildingChimneys[kind] else nil
+	if entry == nil then
+		return nil
+	end
+	local visible: { Instance } = {}
+	local host: BasePart? = nil
+	local hostVolume = -1
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.Transparency < 1 and descendant.Name ~= LEVEL_BADGE then
+			table.insert(visible, descendant)
+			local size = descendant.Size
+			local volume = size.X * size.Y * size.Z
+			if volume > hostVolume then
+				host, hostVolume = descendant, volume
+			end
+		end
+	end
+	if host == nil then
+		return nil
+	end
+	local pivot = model:GetPivot()
+	local box, size = model:GetBoundingBox()
+	local startY = box.Position.Y + size.Y / 2 + 2
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = visible
+	local hits: { Vector3 } = {}
+	for _, d in SnowLifeRules.ProbeOffsets(CFG.ProbeStuds, CFG.ProbeStep) do
+		local at = pivot:PointToWorldSpace(Vector3.new(entry.offset.X + d.X, 0, entry.offset.Z + d.Y))
+		local hit = Workspace:Raycast(Vector3.new(at.X, startY, at.Z), Vector3.new(0, -(size.Y + 4), 0), params)
+		if hit then
+			table.insert(hits, hit.Position)
+		end
+	end
+	local point =
+		SnowLifeRules.ChimneyPoint(hits, pivot:PointToWorldSpace(entry.offset), CFG.ChimneyLift, CFG.TopTolerance)
+	local attachment = Instance.new("Attachment")
+	attachment.Name = ESTIMATED_ATTACHMENT
+	attachment.Parent = host
+	attachment.WorldCFrame = CFrame.new(point) -- repère droit : la fumée part vers le haut
+	return attachment
+end
+
 -- Bâtiment de la station : repères de l'Art, sinon sommet de la pièce `Chimney` du greybox.
 local function scanBuilding(model: Instance)
 	if not model:IsA("Model") or string.sub(model.Name, 1, #CFG.BuildingPrefix) ~= CFG.BuildingPrefix then
@@ -164,6 +241,11 @@ local function scanBuilding(model: Instance)
 		chimney = best
 	end
 	if chimney == nil or not chimney:IsA("BasePart") then
+		-- 2026-12-11 : ni repère, ni pièce « cheminée » : point estimé de la Config (BuildingChimneys).
+		local estimated = estimatedChimney(model :: Model)
+		if estimated then
+			add(estimated, "Estimated")
+		end
 		return
 	end
 	local top = chimney:FindFirstChild(GREYBOX_ATTACHMENT)
@@ -182,7 +264,7 @@ local function scanBuilding(model: Instance)
 		top = attachment
 	end
 	if top and top:IsA("Attachment") then
-		add(top)
+		add(top, "Greybox")
 	end
 end
 
@@ -199,6 +281,10 @@ local function watchAfterChalet(folder: Instance)
 	end)
 end
 
+-- Audit C-13 (2026-12-11) : une seule connexion ChildAdded par modèle de bâtiment, même s'il sort et revient du
+-- streaming (avant : une connexion de plus à chaque retour). Clés faibles : un modèle détruit libère son entrée.
+local buildingWatch: { [Instance]: RBXScriptConnection } = setmetatable({}, { __mode = "k" }) :: any
+
 local function watchStation(station: Instance)
 	local function consider(child: Instance)
 		if child.Name == CFG.AfterChaletFolder then
@@ -206,11 +292,13 @@ local function watchStation(station: Instance)
 		elseif child:IsA("Model") and string.sub(child.Name, 1, #CFG.BuildingPrefix) == CFG.BuildingPrefix then
 			scanBuilding(child)
 			-- Modèle arrivé en morceaux (streaming non atomique) : nouvelle lecture quand `Markers` ou `Chimney` arrive.
-			child.ChildAdded:Connect(function(part)
-				if part.Name == CFG.MarkersHost or part.Name == CFG.GreyboxChimney then
-					task.defer(scanBuilding, child)
-				end
-			end)
+			if buildingWatch[child] == nil then
+				buildingWatch[child] = child.ChildAdded:Connect(function(part)
+					if part.Name == CFG.MarkersHost or part.Name == CFG.GreyboxChimney then
+						task.defer(scanBuilding, child)
+					end
+				end)
+			end
 		end
 	end
 	for _, child in station:GetChildren() do
@@ -221,7 +309,71 @@ local function watchStation(station: Instance)
 	end)
 end
 
+-- 2026-12-11 : maisons du village fixe de la vallée (Valley_<i>/Village/Houses/House_<n>) : repères Smoke_* sous
+-- `Markers`, enregistrés avec leur maison et leur vallée ; l'éligibilité (vallée du joueur, réveil, fumée de
+-- VillageLifeController) est relue à chaque contrôle.
+local function houseOf(houses: Instance, descendant: Instance): Model?
+	local current: Instance? = descendant
+	while current and current.Parent ~= houses do
+		current = current.Parent
+	end
+	return if current and current:IsA("Model") then current else nil
+end
+
+local function watchHouses(houses: Instance, valley: Instance)
+	local function consider(descendant: Instance)
+		if isMarker(descendant) then
+			local house = houseOf(houses, descendant)
+			if house then
+				add(descendant :: Attachment, "Village", house, valley)
+			end
+		end
+	end
+	for _, descendant in houses:GetDescendants() do
+		consider(descendant)
+	end
+	houses.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("Attachment") then
+			task.defer(consider, descendant)
+		end
+	end)
+end
+
+local function watchVillage(valley: Instance)
+	local function onVillage(village: Instance)
+		local houses = village:FindFirstChild(CFG.VillageHouses)
+		if houses then
+			watchHouses(houses, valley)
+			return
+		end
+		local connection: RBXScriptConnection? = nil
+		connection = village.ChildAdded:Connect(function(child)
+			if child.Name == CFG.VillageHouses then
+				if connection then
+					connection:Disconnect()
+				end
+				watchHouses(child, valley)
+			end
+		end)
+	end
+	local village = valley:FindFirstChild(CFG.VillageFolder)
+	if village then
+		onVillage(village)
+		return
+	end
+	local connection: RBXScriptConnection? = nil
+	connection = valley.ChildAdded:Connect(function(child)
+		if child.Name == CFG.VillageFolder then
+			if connection then
+				connection:Disconnect()
+			end
+			onVillage(child)
+		end
+	end)
+end
+
 local function watchValley(valley: Instance)
+	watchVillage(valley)
 	local station = valley:FindFirstChild(World.StationName)
 	if station then
 		watchStation(station)
@@ -236,6 +388,22 @@ local function watchValley(valley: Instance)
 			watchStation(child)
 		end
 	end)
+end
+
+-- Source utilisable à ce contrôle : toujours, sauf une maison du village (vallée du joueur, réveil, autre fumée).
+local function eligible(source: Source): boolean
+	local house = source.house
+	if house == nil then
+		return true
+	end
+	local valley = source.valley
+	local owner = if valley then valley:GetAttribute(VATTR.OwnerUserId) else nil
+	return SnowLifeRules.VillageSmokeEligible(
+		owner == localUserId,
+		house:GetAttribute(VILLAGE_AWAKE) == true,
+		CFG.VillageAwakeOnly,
+		hasForeignEffect(source.attachment)
+	)
 end
 
 -- ===== Boucle (une fois par CheckSeconds) =====
@@ -283,10 +451,14 @@ local function check()
 	local eye = if camera then camera.CFrame.Position else nil
 	local wanted: { [Attachment]: boolean } = {}
 	local slots = SnowLifeRules.SmokeSlots(level)
+	eligibleCount = 0
 	if eye and slots > 0 then
 		local candidates: { { item: Attachment, dist: number } } = {}
-		for attachment in sources do
-			table.insert(candidates, { item = attachment, dist = (attachment.WorldPosition - eye).Magnitude })
+		for attachment, source in sources do
+			if eligible(source) then
+				eligibleCount += 1
+				table.insert(candidates, { item = attachment, dist = (attachment.WorldPosition - eye).Magnitude })
+			end
 		end
 		for _, attachment in SnowLifeRules.RankNearest(candidates, slots, CFG.OnStuds) do
 			wanted[attachment] = true
@@ -309,7 +481,7 @@ local function check()
 	end
 	SnowLifeController.SetDiag(
 		"Smoke",
-		`{active}/{sourceCount} cheminées (soir {math.floor(lastEvening * 100 + 0.5)} %)`
+		`{active}/{eligibleCount} cheminées ({sourceCount} suivies ; soir {math.floor(lastEvening * 100 + 0.5)} %)`
 	)
 end
 
@@ -335,8 +507,18 @@ local function smokeDump()
 			end
 		end
 	end
+	local byKind: { [string]: number } = {}
+	for _, source in sources do
+		byKind[source.kind] = (byKind[source.kind] or 0) + 1
+	end
+	local kinds: { string } = {}
+	for kind, n in byKind do
+		table.insert(kinds, `{kind} {n}`)
+	end
+	table.sort(kinds)
 	print(
-		`[SnowLife] SmokeDump : drapeau {Features.ChimneySmoke} ; niveau {level} ; {active}/{sourceCount} cheminées`
+		`[SnowLife] SmokeDump : drapeau {Features.ChimneySmoke} ; niveau {level} ; {active}/{eligibleCount} cheminées`
+			.. ` ({sourceCount} suivies : {if #kinds > 0 then table.concat(kinds, ", ") else "aucune"})`
 			.. ` allumées (au plus {SnowLifeRules.SmokeSlots(level)}, à moins de {CFG.OnStuds} studs de la caméra) ;`
 			.. ` débit {math.floor(lastRate * 100 + 0.5) / 100}/s ; soir {math.floor(lastEvening * 100 + 0.5)} %`
 	)
@@ -344,6 +526,7 @@ local function smokeDump()
 		local source = sources[nearest]
 		local why = if source and source.on
 			then "allumée"
+			elseif source and not eligible(source) then "éteinte : maison endormie, autre vallée ou déjà fumée"
 			elseif SnowLifeRules.SmokeSlots(level) == 0 then "éteinte : effets coupés"
 			elseif nearestDist > CFG.OnStuds then "éteinte : trop loin de la caméra"
 			else "éteinte : d'autres plus proches de la caméra"
@@ -354,7 +537,8 @@ local function smokeDump()
 		)
 	else
 		print(
-			"[SnowLife] aucune cheminée suivie (bâtiments Building_* sans repère ni pièce « cheminée », ou pas chargés)"
+			"[SnowLife] aucune cheminée suivie (bâtiments Building_* sans repère, sans pièce « cheminée » ni point"
+				.. " BuildingChimneys pour leur genre ; maisons du village pas chargées)"
 		)
 	end
 	-- Fumées du village et des bâtiments V1 (VillageLifeController), pour comparaison.
@@ -435,6 +619,7 @@ function ChimneySmokeController.Start()
 		return {
 			level = level,
 			sources = sourceCount,
+			eligible = eligibleCount,
 			active = active,
 			rate = lastRate,
 			evening = lastEvening,

@@ -68,6 +68,8 @@
 --   R15Rig.GestureTime(rig, clip): number?         -- temps écoulé d'un geste joué une fois (nil : ne joue pas)
 --   R15Rig.Freeze(rig)                            -- plus d'animation (au loin, ou rangé)
 --   R15Rig.Available(): { [string]: boolean }     -- clips jouables
+--   R15Rig.PreloadTemplates()                     -- audit C-05 : précharge les gabarits (corps, vêtements), une fois
+--   R15Rig.TemplatesPreloaded(): boolean           -- premier lot préchargé (ou délai TemplatePreloadSeconds passé)
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,6 +79,7 @@ local CharacterRigs = require(Shared:WaitForChild("Config"):WaitForChild("Charac
 local R15Paint = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Paint"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
 local RigAccessories = require(Shared:WaitForChild("Utilities"):WaitForChild("RigAccessories"))
+local Streaming = require(Shared:WaitForChild("Config"):WaitForChild("Streaming"))
 
 export type Rig = {
 	appearance: number,
@@ -536,6 +539,97 @@ local function fromTemplate(template: Instance?, appearance: number, wrapperName
 	}
 	created[rig] = true
 	return rig
+end
+
+-- ===== Préchargement des gabarits (audit C-05, 2026-12-11) =====
+-- Avant : seules les animations passaient par ContentProvider ; les corps (maillages R15, chemise, pantalon, visage)
+-- arrivaient au premier figurant montré : corps gris puis vêtements. Maintenant : dès le démarrage du client (pendant
+-- le voile), les gabarits présents sont préchargés en un lot ; « prêt » une fois ce lot fini ou après
+-- Streaming.Crowd.TemplatePreloadSeconds (jamais bloquant). Gabarits ajoutés ensuite par le serveur : préchargés en
+-- arrière-plan, sans retenir la foule.
+local templatePreloadStarted = false
+local templatesPreloaded = false
+local templateSeen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function preloadTemplates(items: { Instance }, onDone: (() -> ())?)
+	task.spawn(function()
+		local ok, err = pcall(function()
+			ContentProvider:PreloadAsync(items)
+		end)
+		if not ok then
+			warn(`[R15Rig] préchargement des gabarits : {err}`)
+		end
+		if onDone then
+			onDone()
+		end
+	end)
+end
+
+local function freshTemplates(holder: Instance): { Instance }
+	local fresh: { Instance } = {}
+	for _, child in holder:GetChildren() do
+		if child:IsA("Model") and not templateSeen[child] then
+			templateSeen[child] = true
+			table.insert(fresh, child)
+		end
+	end
+	return fresh
+end
+
+function R15Rig.TemplatesPreloaded(): boolean
+	return templatesPreloaded
+end
+
+function R15Rig.PreloadTemplates()
+	if templatePreloadStarted then
+		return
+	end
+	templatePreloadStarted = true
+	task.spawn(function()
+		local crowd = Streaming.Crowd
+		local startedAt = os.clock()
+		local holder: Instance? = templates()
+		-- Gabarits pas encore construits par le serveur : attente au plus HoldSeconds (la foule attend autant).
+		while (holder == nil or #holder:GetChildren() == 0) and os.clock() - startedAt < crowd.HoldSeconds do
+			task.wait(0.1)
+			holder = templates()
+		end
+		if holder == nil then
+			templatesPreloaded = true -- aucun gabarit : la foule suit l'ancien système (StreamingRules.CrowdMode)
+			return
+		end
+		local folder = holder :: Instance
+		local first = freshTemplates(folder)
+		local finishedAt = os.clock()
+		if #first == 0 then
+			templatesPreloaded = true
+		else
+			preloadTemplates(first, function()
+				if not templatesPreloaded then
+					templatesPreloaded = true
+					print(
+						`[R15Rig] {#first} gabarit(s) préchargé(s) en {string.format("%.2f", os.clock() - finishedAt)} s`
+					)
+				end
+			end)
+			task.delay(crowd.TemplatePreloadSeconds, function()
+				if not templatesPreloaded then
+					templatesPreloaded = true
+					warn(
+						`[R15Rig] préchargement des gabarits : plus de {crowd.TemplatePreloadSeconds} s, foule montrée`
+					)
+				end
+			end)
+		end
+		folder.ChildAdded:Connect(function(child)
+			task.defer(function()
+				local later = freshTemplates(folder)
+				if #later > 0 and child.Parent == folder then
+					preloadTemplates(later, nil)
+				end
+			end)
+		end)
+	end)
 end
 
 function R15Rig.New(appearance: number): Rig?

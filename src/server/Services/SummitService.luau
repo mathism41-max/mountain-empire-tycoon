@@ -63,6 +63,7 @@ local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local StreamingRules = require(Shared.Utilities.StreamingRules)
 local Summit = require(Shared.Config.Summit)
 local SummitGeometry = require(Shared.Utilities.SummitGeometry)
 local SummitRequests = require(Shared.Utilities.SummitRequests)
@@ -79,6 +80,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
 local TelemetryService = require(script.Parent.TelemetryService)
+local TeleportStream = require(script.Parent.TeleportStream)
 local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
@@ -1003,7 +1005,13 @@ local function travel(player: Player, dir: string): (boolean, string?)
 	session.lastTravelAt = os.clock()
 	-- Le client fond au noir pendant TravelFadeSeconds : le personnage est déplacé à mi-fondu.
 	local destination = target :: CFrame
+	-- Audit C-04 (2026-12-11) : décor de l'arrivée demandé au moteur dès l'acceptation ; à mi-fondu, le déplacement
+	-- attend la fin de cette demande au plus jusqu'à Streaming.Teleport.MaxWaitSeconds après l'acceptation (le client
+	-- garde le noir jusqu'au déplacement vu, UI/SummitUi).
+	local fromPosition = if root then root.Position else nil
+	local ticket = TeleportStream.Begin(player, destination.Position, fromPosition)
 	task.delay(EconomySummit.TravelFadeSeconds / 2, function()
+		TeleportStream.Await(ticket, StreamingRules.WaitDeadline(ticket.startedAt))
 		-- SUM-09 : revérifié au moment du déplacement (dameuse lancée, personnage mort, vallée quittée entre-temps).
 		local character = player.Character
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil

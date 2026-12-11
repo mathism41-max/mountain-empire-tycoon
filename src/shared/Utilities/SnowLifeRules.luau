@@ -372,6 +372,58 @@ function SnowLifeRules.IsChimneyPartName(name: unknown): boolean
 		or string.find(lower, "stovepipe", 1, true) ~= nil
 end
 
+-- Cheminée d'un bâtiment sans repère (2026-12-11) : `hits` = points touchés par des rayons verticaux sur le modèle
+-- autour du point estimé (Config SnowLife.Smoke.BuildingChimneys). Sommet = le plus haut ; centre = moyenne (X, Z) des
+-- points à moins de `tolerance` de ce sommet (le dessus de la cheminée) ; fumée `lift` studs au-dessus. Aucun point
+-- touché : le point estimé (`fallback`), relevé de `lift`. Valeurs non finies ignorées.
+function SnowLifeRules.ChimneyPoint(hits: { Vector3 }, fallback: Vector3, lift: number, tolerance: number): Vector3
+	local top = -math.huge
+	for _, hit in hits do
+		if finite(hit.Y) and finite(hit.X) and finite(hit.Z) and hit.Y > top then
+			top = hit.Y
+		end
+	end
+	local up = finite(lift) or 0
+	if top == -math.huge then
+		return fallback + Vector3.new(0, up, 0)
+	end
+	local sumX, sumZ, n = 0, 0, 0
+	for _, hit in hits do
+		if finite(hit.Y) and finite(hit.X) and finite(hit.Z) and hit.Y >= top - math.max(tolerance, 0) then
+			sumX += hit.X
+			sumZ += hit.Z
+			n += 1
+		end
+	end
+	return Vector3.new(sumX / n, top + up, sumZ / n)
+end
+
+-- Grille de décalages (studs, à plat) autour du point estimé : de -radius à +radius par pas de `step` (au plus 9 x 9).
+function SnowLifeRules.ProbeOffsets(radius: number, step: number): { Vector2 }
+	local list: { Vector2 } = {}
+	if not finite(radius) or not finite(step) or step <= 0 or radius < 0 then
+		return { Vector2.zero }
+	end
+	local n = math.min(math.floor(radius / step), 4)
+	for i = -n, n do
+		for j = -n, n do
+			table.insert(list, Vector2.new(i * step, j * step))
+		end
+	end
+	return list
+end
+
+-- Maison du village candidate à la fumée de ChimneySmokeController : vallée du joueur local, réveillée si exigé, et pas
+-- déjà fumée par VillageLifeController (`foreign`).
+function SnowLifeRules.VillageSmokeEligible(
+	ownValley: boolean,
+	awake: boolean,
+	awakeOnly: boolean,
+	foreign: boolean
+): boolean
+	return ownValley and not foreign and (awake or not awakeOnly)
+end
+
 -- Part du « soir » (0 plein jour .. 1 soir et nuit) selon l'heure 0..24 : 0 de 9 h à 16 h, montée de 16 h à 19 h,
 -- 1 de 19 h à 6 h, descente de 6 h à 9 h. Heure invalide : 0.
 function SnowLifeRules.EveningFactor(clock: number): number

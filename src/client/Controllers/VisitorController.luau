@@ -92,6 +92,7 @@ local VisitorPlaces = require(Utilities:WaitForChild("VisitorPlaces"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
 local R15Rules = require(Utilities:WaitForChild("R15Rules"))
+local StreamingRules = require(Utilities:WaitForChild("StreamingRules"))
 local CharacterRigs = require(Config:WaitForChild("CharacterRigs"))
 local World = require(Config:WaitForChild("World"))
 
@@ -259,6 +260,9 @@ local shown: { [number]: boolean } = {}
 local groundCache: { [number]: number } = {}
 local groundCacheSize = 0
 local groundValley = 0
+local groundMissFirst: { [number]: number } = {} -- audit C-03 : premier échec du rayon par case (jamais en cache)
+local groundMissRetry: { [number]: number } = {} -- prochain rayon permis par case
+local crowdStartedAt = os.clock() -- audit C-05 : départ de l'attente des gabarits R15 (remis au Start)
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -918,30 +922,50 @@ local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number)
 	return VisitorPlaces.LocalPosition(geo.places, visitor.stage, visitor.progress, t, visitor.id)
 end
 
-local function groundHeight(geo: Geometry, p: Vector2): number
+-- Audit C-03 (2026-12-11) : un rayon qui rate le terrain (pas encore chargé par le streaming) ne met plus de hauteur
+-- en cache : nouvel essai après Streaming.Ground.RetrySeconds, figurant rangé pendant au plus MissGraceSeconds
+-- (StreamingRules.Ground), puis hauteur de l'Origin en repli, toujours sans cache. Renvoie (hauteur, sol manquant).
+local function groundHeight(geo: Geometry, p: Vector2): (number, boolean)
 	if groundValley ~= geo.valley or groundCacheSize > GROUND_CACHE_MAX then
 		table.clear(groundCache)
+		table.clear(groundMissFirst)
+		table.clear(groundMissRetry)
 		groundCacheSize = 0
 		groundValley = geo.valley
 	end
 	local key = math.floor(p.X / 2) * 65536 + math.floor(p.Y / 2)
 	local cached = groundCache[key]
 	if cached then
-		return cached
+		return cached, false
 	end
-	local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
-	local from = Vector3.new(flat.X, geo.origin.Y + World.RaycastHeight, flat.Z)
-	local hit = Workspace:Raycast(from, Vector3.new(0, -2 * World.RaycastHeight, 0), rayParams)
-	local height = if hit then hit.Position.Y else geo.origin.Y
-	groundCache[key] = height
-	groundCacheSize += 1
-	return height
+	local now = os.clock()
+	local retryAt = groundMissRetry[key]
+	local hitY: number? = nil
+	if retryAt == nil or now >= retryAt then
+		local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
+		local from = Vector3.new(flat.X, geo.origin.Y + World.RaycastHeight, flat.Z)
+		local hit = Workspace:Raycast(from, Vector3.new(0, -2 * World.RaycastHeight, 0), rayParams)
+		hitY = if hit then hit.Position.Y else nil
+	end
+	local result = StreamingRules.Ground(hitY, geo.origin.Y, groundMissFirst[key], now)
+	if result.cache then
+		groundCache[key] = result.height
+		groundMissFirst[key] = nil
+		groundMissRetry[key] = nil
+		groundCacheSize += 1
+	elseif hitY == nil and (retryAt == nil or now >= retryAt) then
+		groundMissFirst[key] = result.firstMissAt
+		groundMissRetry[key] = result.retryAt
+	end
+	return result.height, result.hide
 end
 
 -- Point au sol (dessous des skis) : le corps y pose son pivot (Body.rootOffset, abaissé de la semelle à pied).
-local function groundPosition(geo: Geometry, p: Vector2): Vector3
+-- 2e valeur : sol pas encore chargé (le figurant attend, rangé ; audit C-03).
+local function groundPosition(geo: Geometry, p: Vector2): (Vector3, boolean)
 	local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
-	return Vector3.new(flat.X, groundHeight(geo, p), flat.Z)
+	local height, missing = groundHeight(geo, p)
+	return Vector3.new(flat.X, height, flat.Z), missing
 end
 
 -- ===== Pièces flottantes =====
@@ -955,7 +979,8 @@ local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
 		if not coin.active then
 			coin.active = true
 			coin.startedAt = os.clock()
-			coin.base = groundPosition(geo, at) + Vector3.new(0, 7.6, 0)
+			local ground = groundPosition(geo, at)
+			coin.base = ground + Vector3.new(0, 7.6, 0)
 			coin.part.CFrame = CFrame.new(coin.base)
 			coin.part.Parent = folder
 			coin.label.Text = `+{Format.Money(cents)}`
@@ -1280,7 +1305,19 @@ local function update(dt: number)
 	local r15Allowed = CharacterLooks.ShowVisitorModels(lowQuality, function()
 		return true
 	end)
-	local r15Count = if r15Allowed and R15Rig.Ready() then R15Rig.Count() else 0
+	-- Audit C-05 (2026-12-11) : foule en R15 seulement une fois les gabarits préchargés (R15Rig.PreloadTemplates) ; au
+	-- démarrage, foule cachée au plus Streaming.Crowd.HoldSeconds au lieu d'une bascule blocs -> R15 sous les yeux.
+	local crowd = StreamingRules.CrowdMode(
+		r15Allowed and CharacterRigs.VisitorRigs == "R15",
+		R15Rig.Count(),
+		R15Rig.TemplatesPreloaded(),
+		now - crowdStartedAt
+	)
+	if crowd == "Hold" then
+		hideAll()
+		return
+	end
+	local r15Count = if crowd == "R15" and R15Rig.Ready() then R15Rig.Count() else 0
 	local selected = VisitorRules.SelectVisible(
 		current.visitors,
 		math.min(visibleMax(r15Count > 0, #current.visitors), #figures),
@@ -1449,7 +1486,18 @@ local function update(dt: number)
 		else
 			figure.yieldSide = nil
 		end
-		local targetPosition = groundPosition(geo, p)
+		local targetPosition, groundMissing = groundPosition(geo, p)
+		if groundMissing then
+			-- Audit C-03 : terrain de cette case pas encore chargé : figurant rangé (nouvel essai à l'image suivante).
+			figure.distance = nil
+			if not figure.hiddenFar then
+				figure.hiddenFar = true
+				body.bubble.Enabled = false
+				body.model.Parent = nil
+			end
+			figure.position = nil
+			continue
+		end
 		if seated then
 			targetPosition += Vector3.new(0, chairSeatHeight(math.clamp(t, 0, 1)), 0) -- lot 2 : assis sur le siège
 		end
@@ -1627,6 +1675,8 @@ function VisitorController.Start()
 	container.Parent = Workspace
 	folder = container
 	rayParams.FilterDescendantsInstances = { Workspace.Terrain }
+	crowdStartedAt = os.clock()
+	R15Rig.PreloadTemplates() -- audit C-05 : corps, vêtements et visages des gabarits, pendant le voile
 	-- DEC-115/117 : assez de figurants pour le plafond R15 (CharacterRigs.VisibleMax) comme pour l'ancien système.
 	for index = 1, R15Rules.VisibleCeiling(Economy.Visitors.MaxVisible) do
 		table.insert(figures, newFigure(index))
