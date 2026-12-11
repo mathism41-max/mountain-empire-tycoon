@@ -1924,6 +1924,26 @@ function RefonteHud.TopBandBottom(): number?
 	return bottom
 end
 
+-- Place libre de la rangée du haut entre Paramètres (médaillon ET étiquette) et la plaque d'argent (pixels écran,
+-- repère de AbsolutePosition) : bandeau « Sauvegarde en attente » (UI/SaveBanner, SAV-02, 2026-12-11). nil si le HUD
+-- est caché, pas monté ou sans Paramètres.
+function RefonteHud.TopRowSlot(): { left: number, right: number, top: number }?
+	local current = screen
+	local settings = medallions.Settings
+	if current == nil or not visible or not carnetReady or settings == nil or not settings.button.Visible then
+		return nil
+	end
+	local plate = moneyPlate.frame
+	if not plate.Visible or plate.AbsoluteSize.X <= 0 then
+		return nil
+	end
+	local left = settings.button.AbsolutePosition.X + settings.button.AbsoluteSize.X
+	if settings.name.Visible and settings.name.AbsoluteSize.X > 0 then
+		left = math.max(left, settings.name.AbsolutePosition.X + settings.name.AbsoluteSize.X)
+	end
+	return { left = left, right = plate.AbsolutePosition.X, top = plate.AbsolutePosition.Y }
+end
+
 -- Cadre du solde (cible des pièces qui volent, pop des gains).
 function RefonteHud.BalanceGui(): GuiObject?
 	return balanceFrame

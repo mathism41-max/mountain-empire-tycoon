@@ -98,6 +98,7 @@ local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
+local SaveBanner = require(script.Parent:WaitForChild("SaveBanner"))
 local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
@@ -1190,6 +1191,23 @@ function Refonte.Init(dependencies: Deps)
 				or Components.call(deps.menu, "IsOpen") == true
 		end,
 	})
+	-- Relecture QA SAV-02 (2026-12-11, docs/ui/SAUVEGARDE_EN_ATTENTE.md) : bandeau « Sauvegarde en attente » lu sur
+	-- l'attribut Player SavePending ; rangée du haut entre Paramètres et l'argent, sous les fenêtres, jamais sélectionnable.
+	SaveBanner.Init({
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		topRowSlot = RefonteHud.TopRowSlot,
+		topBandBottom = RefonteHud.TopBandBottom,
+		topRowObjects = function(): { GuiObject }
+			local list: { GuiObject } = {}
+			for _, object in { RefonteHud.BalanceGui(), RefonteHud.TileGui("Settings") } do
+				if object then
+					table.insert(list, object)
+				end
+			end
+			return list
+		end,
+	})
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,
@@ -1274,11 +1292,13 @@ function Refonte.Init(dependencies: Deps)
 		MarcelLine.Hide()
 		RefonteHud.SetVisible(false)
 		SignatureUi.SetVisible(false)
+		SaveBanner.SetSuppressed(true)
 	end)
 	Components.connect(deps.cinematic, "Ended", function()
 		playing = false
 		RefonteHud.SetVisible(true)
 		SignatureUi.SetVisible(true)
+		SaveBanner.SetSuppressed(false)
 	end)
 	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
 	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)
