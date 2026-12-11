@@ -1,0 +1,764 @@
+{
+ "_note": "Genere par tools/blender/rarity_skin_tex.py (2026-12-11). Fiche : docs/reports/import-textures-rarete-2026-12-11.md",
+ "images": {
+  "fx": [
+   {
+    "file": "assets/textures/fx/MET_FX_LavaCracks.png",
+    "size": [
+     1024,
+     512
+    ],
+    "use": "Mythique : fissures de lave qui defilent (Beam/Trail TextureMode Wrap, ou Texture sur une face dont OffsetStudsV avance). Pre-coloree : Color blanc."
+   },
+   {
+    "file": "assets/textures/fx/MET_FX_VioletWisp.png",
+    "size": [
+     512,
+     512
+    ],
+    "use": "Epique : volute de lumiere (ParticleEmitter, Rotation au hasard). Blanche : teinte violette par Color."
+   },
+   {
+    "file": "assets/textures/fx/MET_FX_WispRibbon.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Epique : rubans de volutes (Beam entre 2 reperes, CurveSize en S, TextureMode Wrap, defile). Blanc : teinte par Color."
+   },
+   {
+    "file": "assets/textures/fx/MET_FX_FrostLace.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Rare : filet de givre (Beam courbe entre la spatule et le talon, ou Trail). Presque blanc : teinte bleu glacier par Color."
+   },
+   {
+    "file": "assets/textures/fx/MET_FX_CompanionHalo.png",
+    "size": [
+     512,
+     512
+    ],
+    "use": "Compagnons : halo doux derriere l'animal (ParticleEmitter LockedToPart, 1 particule, ou BillboardGui). Blanc : teinte par rarete."
+   },
+   {
+    "file": "assets/textures/fx/MET_FX_GoldTrail.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "A5 VIP : traînee doree (Trail entre 2 reperes des skis ou de la planche). Pre-coloree : Color blanc."
+   }
+  ],
+  "skis": [
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodRare.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Rare : bois naturel, liseré bleu glacier, givre (Color)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodEpic.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Epique : bois teinte violette, néon violet, volutes (Color)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodLegendary.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Legendaire : bois dore, chants d'or, etoiles (Color)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodLegendary_Metal.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Legendaire : bois dore, chants d'or, etoiles (Metal)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodLegendary_Rough.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Legendaire : bois dore, chants d'or, etoiles (Rough)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodMythic.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Mythique : bois brule, fissures de lave, chants de braise (Color)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodMythic_Rough.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Mythique : bois brule, fissures de lave, chants de braise (Rough)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodMythic_Emissive.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Mythique : bois brule, fissures de lave, chants de braise (Emissive)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodDivine.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Divin : ivoire nacre, or pale, zone couleur (alpha) (Color)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodDivine_Metal.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Divin : ivoire nacre, or pale, zone couleur (alpha) (Metal)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodDivine_Rough.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Divin : ivoire nacre, or pale, zone couleur (alpha) (Rough)"
+   },
+   {
+    "file": "assets/textures/skis/MET_SkiTop_WoodDivine_Emissive.png",
+    "size": [
+     512,
+     128
+    ],
+    "use": "Skis en bois Divin : ivoire nacre, or pale, zone couleur (alpha) (Emissive)"
+   }
+  ],
+  "board": [
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Epic.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Epique : pin, néon violet (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Legendary.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Legendaire : pin dore, filet d'or (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Legendary_Metal.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Legendaire : pin dore, filet d'or (Metal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Legendary_Rough.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Legendaire : pin dore, filet d'or (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Mythic.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Mythique : pin brule, lave (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Mythic_Rough.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Mythique : pin brule, lave (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Mythic_Emissive.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Mythique : pin brule, lave (Emissive)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Divine.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Divin : ivoire nacre, or pale, zone couleur (alpha) (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Divine_Metal.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Divin : ivoire nacre, or pale, zone couleur (alpha) (Metal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Divine_Rough.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Divin : ivoire nacre, or pale, zone couleur (alpha) (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_BoardTop_Divine_Emissive.png",
+    "size": [
+     1024,
+     256
+    ],
+    "use": "Snowboard Divin : ivoire nacre, or pale, zone couleur (alpha) (Emissive)"
+   }
+  ],
+  "luge": [
+   {
+    "file": "assets/textures/glisse/MET_Luge_Wood_Normal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge : normales du bois (communes a Rare, Legendaire et Divin) (Normal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Rare_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Rare : frene verni, givre dans les pores (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Rare_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Rare : frene verni, givre dans les pores (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Legendary_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Legendaire : bois dore a la feuille, etoiles (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Legendary_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Legendaire : bois dore a la feuille, etoiles (Metal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Legendary_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Legendaire : bois dore a la feuille, etoiles (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Mythic_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Mythique : bois carbonise, lave dans les fentes (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Mythic_Normal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Mythique : bois carbonise, lave dans les fentes (Normal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Mythic_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Mythique : bois carbonise, lave dans les fentes (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Mythic_Emissive.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Mythique : bois carbonise, lave dans les fentes (Emissive)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Divine_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha) (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Divine_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha) (Metal)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Divine_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha) (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Divine_Emissive.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha) (Emissive)"
+   }
+  ],
+  "snowmob": [
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Flake_Normal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige : normales a paillettes (Epique, Divin, Nuit d'or) (Normal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Epic_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Epique : laque violette a paillettes (Color)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Epic_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Epique : laque violette a paillettes (Metal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Epic_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Epique : laque violette a paillettes (Rough)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Legendary_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Legendaire : chrome dore brosse (Color)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Legendary_Normal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Legendaire : chrome dore brosse (Normal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Legendary_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Legendaire : chrome dore brosse (Metal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Legendary_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Legendaire : chrome dore brosse (Rough)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Divine_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Divine Feu bleu : nacre ivoire, or pale, flammes = zone couleur (alpha) (Color)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Divine_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Divine Feu bleu : nacre ivoire, or pale, flammes = zone couleur (alpha) (Metal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Divine_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Divine Feu bleu : nacre ivoire, or pale, flammes = zone couleur (alpha) (Rough)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Divine_Emissive.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Divine Feu bleu : nacre ivoire, or pale, flammes = zone couleur (alpha) (Emissive)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_NuitOr_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige A5 Nuit d'or : laque bleu nuit, poussiere et etoiles d'or (Color)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_NuitOr_Metal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige A5 Nuit d'or : laque bleu nuit, poussiere et etoiles d'or (Metal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_NuitOr_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige A5 Nuit d'or : laque bleu nuit, poussiere et etoiles d'or (Rough)"
+   }
+  ]
+ },
+ "skins": {
+  "skis": {
+   "Rare": [
+    {
+     "Color": "assets/textures/skis/MET_SkiTop_WoodRare.png"
+    },
+    {
+     "color": "6E4428",
+     "material": "Wood"
+    },
+    "TextureID"
+   ],
+   "Epic": [
+    {
+     "Color": "assets/textures/skis/MET_SkiTop_WoodEpic.png"
+    },
+    {
+     "color": "7A4FA8",
+     "material": "SmoothPlastic"
+    },
+    "TextureID"
+   ],
+   "Legendary": [
+    {
+     "Color": "assets/textures/skis/MET_SkiTop_WoodLegendary.png",
+     "Metal": "assets/textures/skis/MET_SkiTop_WoodLegendary_Metal.png",
+     "Rough": "assets/textures/skis/MET_SkiTop_WoodLegendary_Rough.png"
+    },
+    {
+     "color": "E2B03C",
+     "material": "Metal"
+    },
+    "SurfaceAppearance"
+   ],
+   "Mythic": [
+    {
+     "Color": "assets/textures/skis/MET_SkiTop_WoodMythic.png",
+     "Rough": "assets/textures/skis/MET_SkiTop_WoodMythic_Rough.png",
+     "Emissive": "assets/textures/skis/MET_SkiTop_WoodMythic_Emissive.png"
+    },
+    {
+     "color": "FF7A2A",
+     "material": "Neon"
+    },
+    "SurfaceAppearance"
+   ],
+   "Divine": [
+    {
+     "Color": "assets/textures/skis/MET_SkiTop_WoodDivine.png",
+     "Metal": "assets/textures/skis/MET_SkiTop_WoodDivine_Metal.png",
+     "Rough": "assets/textures/skis/MET_SkiTop_WoodDivine_Rough.png",
+     "Emissive": "assets/textures/skis/MET_SkiTop_WoodDivine_Emissive.png"
+    },
+    {
+     "color": "FFF6E6",
+     "material": "Neon",
+     "cycle": "AuroraColors"
+    },
+    "SurfaceAppearance"
+   ]
+  },
+  "board": {
+   "Epic": [
+    {
+     "Color": "assets/textures/glisse/MET_BoardTop_Epic.png"
+    },
+    {
+     "Light": [
+      "C77DFF",
+      "Neon"
+     ]
+    },
+    "TextureID"
+   ],
+   "Legendary": [
+    {
+     "Color": "assets/textures/glisse/MET_BoardTop_Legendary.png",
+     "Metal": "assets/textures/glisse/MET_BoardTop_Legendary_Metal.png",
+     "Rough": "assets/textures/glisse/MET_BoardTop_Legendary_Rough.png"
+    },
+    {
+     "Light": [
+      "FFD86B",
+      "Neon"
+     ]
+    },
+    "SurfaceAppearance"
+   ],
+   "Mythic": [
+    {
+     "Color": "assets/textures/glisse/MET_BoardTop_Mythic.png",
+     "Rough": "assets/textures/glisse/MET_BoardTop_Mythic_Rough.png",
+     "Emissive": "assets/textures/glisse/MET_BoardTop_Mythic_Emissive.png"
+    },
+    {
+     "Light": [
+      "FF7A2A",
+      "Neon"
+     ]
+    },
+    "SurfaceAppearance"
+   ],
+   "Divine": [
+    {
+     "Color": "assets/textures/glisse/MET_BoardTop_Divine.png",
+     "Metal": "assets/textures/glisse/MET_BoardTop_Divine_Metal.png",
+     "Rough": "assets/textures/glisse/MET_BoardTop_Divine_Rough.png",
+     "Emissive": "assets/textures/glisse/MET_BoardTop_Divine_Emissive.png"
+    },
+    {
+     "Light": [
+      "FFF6E6",
+      "Neon",
+      "cycle AuroraColors"
+     ]
+    },
+    "SurfaceAppearance"
+   ]
+  },
+  "luge": {
+   "Rare": [
+    {
+     "Color": "assets/textures/glisse/MET_Luge_Rare_Color.png",
+     "Rough": "assets/textures/glisse/MET_Luge_Rare_Rough.png",
+     "Normal": "assets/textures/glisse/MET_Luge_Wood_Normal.png"
+    },
+    {
+     "Secondary": [
+      "3F6FA8",
+      "Fabric"
+     ],
+     "Iron": [
+      "2A2D33",
+      "Metal"
+     ]
+    }
+   ],
+   "Legendary": [
+    {
+     "Color": "assets/textures/glisse/MET_Luge_Legendary_Color.png",
+     "Metal": "assets/textures/glisse/MET_Luge_Legendary_Metal.png",
+     "Rough": "assets/textures/glisse/MET_Luge_Legendary_Rough.png",
+     "Normal": "assets/textures/glisse/MET_Luge_Wood_Normal.png"
+    },
+    {
+     "Secondary": [
+      "F1E4C2",
+      "Fabric"
+     ],
+     "Iron": [
+      "E2B03C",
+      "Metal"
+     ]
+    }
+   ],
+   "Mythic": [
+    {
+     "Color": "assets/textures/glisse/MET_Luge_Mythic_Color.png",
+     "Normal": "assets/textures/glisse/MET_Luge_Mythic_Normal.png",
+     "Rough": "assets/textures/glisse/MET_Luge_Mythic_Rough.png",
+     "Emissive": "assets/textures/glisse/MET_Luge_Mythic_Emissive.png"
+    },
+    {
+     "Secondary": [
+      "2A1A14",
+      "Fabric"
+     ],
+     "Iron": [
+      "1A1A1C",
+      "Metal"
+     ]
+    }
+   ],
+   "Divine": [
+    {
+     "Color": "assets/textures/glisse/MET_Luge_Divine_Color.png",
+     "Metal": "assets/textures/glisse/MET_Luge_Divine_Metal.png",
+     "Rough": "assets/textures/glisse/MET_Luge_Divine_Rough.png",
+     "Emissive": "assets/textures/glisse/MET_Luge_Divine_Emissive.png",
+     "Normal": "assets/textures/glisse/MET_Luge_Wood_Normal.png"
+    },
+    {
+     "Secondary": [
+      "FFF6E6",
+      "Fabric"
+     ],
+     "Iron": [
+      "F3E2B0",
+      "Metal"
+     ]
+    }
+   ]
+  },
+  "snowmob": {
+   "Epic": [
+    {
+     "Color": "assets/textures/vehicles/MET_Snowmob_Epic_Color.png",
+     "Metal": "assets/textures/vehicles/MET_Snowmob_Epic_Metal.png",
+     "Rough": "assets/textures/vehicles/MET_Snowmob_Epic_Rough.png",
+     "Normal": "assets/textures/vehicles/MET_Snowmob_Flake_Normal.png"
+    },
+    {
+     "Steel": [
+      "1E1A24",
+      "Metal"
+     ],
+     "Iron": [
+      "2A2D33",
+      "Metal"
+     ],
+     "Light": [
+      "C77DFF",
+      "Neon"
+     ]
+    }
+   ],
+   "Legendary": [
+    {
+     "Color": "assets/textures/vehicles/MET_Snowmob_Legendary_Color.png",
+     "Normal": "assets/textures/vehicles/MET_Snowmob_Legendary_Normal.png",
+     "Metal": "assets/textures/vehicles/MET_Snowmob_Legendary_Metal.png",
+     "Rough": "assets/textures/vehicles/MET_Snowmob_Legendary_Rough.png"
+    },
+    {
+     "Steel": [
+      "D5D9DE",
+      "Metal"
+     ],
+     "Iron": [
+      "B08D57",
+      "Metal"
+     ],
+     "Light": [
+      "FFD86B",
+      "Neon"
+     ]
+    }
+   ],
+   "Divine": [
+    {
+     "Color": "assets/textures/vehicles/MET_Snowmob_Divine_Color.png",
+     "Metal": "assets/textures/vehicles/MET_Snowmob_Divine_Metal.png",
+     "Rough": "assets/textures/vehicles/MET_Snowmob_Divine_Rough.png",
+     "Emissive": "assets/textures/vehicles/MET_Snowmob_Divine_Emissive.png",
+     "Normal": "assets/textures/vehicles/MET_Snowmob_Flake_Normal.png"
+    },
+    {
+     "Steel": [
+      "F3E2B0",
+      "Metal"
+     ],
+     "Iron": [
+      "EFE6D2",
+      "Metal"
+     ],
+     "Light": [
+      "8FD3FF",
+      "Neon"
+     ]
+    }
+   ],
+   "NuitOr": [
+    {
+     "Color": "assets/textures/vehicles/MET_Snowmob_NuitOr_Color.png",
+     "Metal": "assets/textures/vehicles/MET_Snowmob_NuitOr_Metal.png",
+     "Rough": "assets/textures/vehicles/MET_Snowmob_NuitOr_Rough.png",
+     "Normal": "assets/textures/vehicles/MET_Snowmob_Flake_Normal.png"
+    },
+    {
+     "Steel": [
+      "C9A24A",
+      "Metal"
+     ],
+     "Iron": [
+      "12151F",
+      "Metal"
+     ],
+     "Light": [
+      "FFD27A",
+      "Neon"
+     ]
+    }
+   ]
+  }
+ }
+}
