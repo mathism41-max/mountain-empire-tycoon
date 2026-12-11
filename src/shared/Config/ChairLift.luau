@@ -147,15 +147,18 @@ assert(
 		and ChairLift.OffSeatRepivotStuds > 0,
 	"[Config.ChairLift] après un décrochage : attente avant de réembarquer, contrôles de la position"
 )
--- Le gel le plus long qui décroche (ligne la plus lente) doit rester dans les cibles examinées ; 64 cibles au plus
--- (ChairFollowRules.Gap).
+-- Un gel honnête est décroché au plus FollowLagSeconds + FollowMisses × FollowCheckSeconds après que son siège a
+-- quitté la portée de la position gelée, QUELLE QUE SOIT la vitesse de la ligne (relecture QA du lot 8a37d72 :
+-- l'ancien minimum, > FollowLagSeconds, laissait passer une valeur qui compte chaque gel). Les cibles passées examinées
+-- doivent couvrir cette durée plus un pas ; 64 cibles au plus (ChairFollowRules.Gap). Spec : ChairFollow.spec.
 assert(
 	ChairLift.OffSeatStationStuds > 0
 		and ChairLift.OffSeatStationStuds < ChairLift.FollowReach
 		and ChairLift.OffSeatFrozenStuds > 0
-		and ChairLift.OffSeatFrozenLookback > ChairLift.FollowLagSeconds
+		and ChairLift.OffSeatFrozenLookback >= ChairLift.FollowLagSeconds + ChairLift.FollowMisses * ChairLift.FollowCheckSeconds + ChairLift.FollowLagStep
 		and ChairLift.OffSeatFrozenLookback / ChairLift.FollowLagStep <= 64,
-	"[Config.ChairLift] décrochage non compté : gare < écart toléré, cibles passées entre FollowLag et 64 pas"
+	"[Config.ChairLift] décrochage non compté : gare < écart toléré, cibles passées >= FollowLag + FollowMisses "
+		.. "contrôles + un pas, 64 pas au plus"
 )
 
 return ChairLift

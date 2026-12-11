@@ -536,6 +536,64 @@ return function(test: TestKit.TestFn)
 		Equal(settings.frozenLookback, ChairLift.OffSeatFrozenLookback)
 	end)
 
+	-- Relecture QA du lot 8a37d72 : la borne de OffSeatFrozenLookback ne dépend pas de la vitesse de la ligne. Un gel
+	-- honnête est décroché entre 3 et 4 s (FollowLag + FollowMisses contrôles) après que son siège a quitté la portée de
+	-- la position gelée ; l'ancien minimum de la Config (> FollowLagSeconds) laissait passer une valeur qui compte tout gel.
+	test(
+		"Stall : cibles passées suffisantes pour tout gel honnête, à toutes les vitesses (borne de la Config)",
+		function()
+			local need = ChairLift.FollowLagSeconds
+				+ ChairLift.FollowMisses * ChairLift.FollowCheckSeconds
+				+ ChairLift.FollowLagStep
+			True(ChairLift.OffSeatFrozenLookback >= need, `OffSeatFrozenLookback >= {need} s`)
+			-- Client honnête sur son siège, gelé à boardAt + 5 s (racine vue par le serveur immobile ensuite) ; contrôles une
+			-- fois par seconde décalés de `phase` quarts de seconde. Renvoie le verdict de Stall au décrochage.
+			local function frozenStall(speed: number, phase: number, lookback: number): ChairFollowRules.Stall?
+				local loop = longLine(speed)
+				local current = rideAt(loop, 2, NOW)
+				local freezeAt = current.boardAt + 5
+				local still = target(loop, current, freezeAt)
+				local settings = ChairFollowRules.Settings()
+				settings.frozenLookback = lookback
+				local misses = 0
+				local lastMiss: Vector3? = nil
+				local t = NOW + phase * TICK
+				while t < freezeAt + 30 do
+					local position = if t < freezeAt then target(loop, current, t) else still
+					local verdict
+					verdict, misses =
+						ChairFollowRules.Step(misses, current, ChairFollowRules.Gap(loop, current, position, t), t)
+					if verdict == "Off" then
+						return ChairFollowRules.Stall(
+							loop,
+							current,
+							position,
+							lastMiss,
+							standOf(loop, current),
+							t,
+							settings
+						)
+					elseif verdict == "Miss" then
+						lastMiss = position
+					else
+						lastMiss = nil
+					end
+					t += ChairLift.FollowCheckSeconds
+				end
+				error(`gel jamais décroché ({speed} studs/s, phase {phase})`)
+			end
+			local weak = ChairLift.FollowLagSeconds + ChairLift.FollowLagStep -- permis par l'ancienne assertion
+			for _, speed in { ChairLift.SpeedRange.min, 12.5, ChairLift.SpeedRange.max } do
+				for phase = 0, 3 do
+					local label = `{speed} studs/s, phase {phase}`
+					Equal(frozenStall(speed, phase, need), "Frozen", `{label} : borne minimale suffisante`)
+					Equal(frozenStall(speed, phase, ChairLift.OffSeatFrozenLookback), "Frozen", `{label} : Config`)
+					Nil(frozenStall(speed, phase, weak), `{label} : ancien minimum, le gel est compté`)
+				end
+			end
+		end
+	)
+
 	test(
 		"Simulation : sans les correctifs, un gel de 10 s sur la ligne la plus rapide compte 2 retours (QA)",
 		function()
