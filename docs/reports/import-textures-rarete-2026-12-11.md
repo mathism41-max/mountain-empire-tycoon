@@ -1,8 +1,8 @@
-# Import — Textures de rareté (DEC-149, DEC-150, DEC-154, DEC-148 A5) — 2026-12-11
+# Import — Textures de rareté (DEC-149, DEC-150, DEC-154, DEC-156, DEC-148 A5) — 2026-12-11
 
 Statut : **généré** (images écrites et relues, planche rendue dans Blender : exécuté localement). **Rien n'est envoyé ni importé dans Studio**, rien n'est vérifié en jeu. Le « oui » du créateur est obligatoire avant l'envoi (DEC-025).
 
-- **58 images à envoyer** (type `Image`, Open Cloud), 14,7 Mo au total : 6 d'effets, 12 pour les skis, 11 pour le snowboard, 14 pour la luge, 15 pour la motoneige. **Aucun nouveau modèle 3D** : tout se pose sur des modèles déjà livrés.
+- **65 images à envoyer** (type `Image`, Open Cloud), 17,6 Mo au total : 6 d'effets, 12 pour les skis, 11 pour le snowboard, 17 pour la luge, 19 pour la motoneige (dont 7 ajoutées le 2026-12-11 pour la liste de lancement DEC-156 : luge Épique et motoneige de braise). **Aucun nouveau modèle 3D** : tout se pose sur des modèles déjà livrés.
 - Générées par `tools/blender/rarity_skin_tex.py` (numpy seul : `python tools/blender/rarity_skin_tex.py`), outils `tools/blender/rarity_tex_lib.py`, contours UV `tools/blender/rarity_uv_outlines.json` (relevés dans les FBX par Blender 5.3). Tout est calculé (bruits, Voronoi, traits) : aucune image extérieure, aucune IA, rien de copié d'un autre jeu. Les planches du créateur (`docs/reports/raretes-reference-2026-12-11/`) ne servent que de référence de style.
 - Liste lisible par le code : `assets/textures/rarity_skins.json` (images, rôle, couleurs proposées des pièces sans image).
 - Planche de contrôle : `docs/reports/textures-rarete-planche-2026-12-11.jpg` (rendu `tools/blender/render_rarity_sheet.py`, EEVEE). Sur les Divins, une couleur de démonstration est posée sous la zone couleur.
@@ -14,16 +14,16 @@ Statut : **généré** (images écrites et relues, planche rendue dans Blender :
 |---|---|---|---|---|
 | Skis en bois, Rare → Divin | `MET_Skis_Emile` | `MET_Skis_Emile_SkiTop` | dédiées 0-1 (talon u = 0, pointe u = 1), mécanisme `SkiSkin` de Steve | — |
 | Snowboard, Épique → Divin | `MET_Glisse_Snowboard_A` (« snowboard de pin », `RideBoardPine`) | `MET_Glisse_Snowboard_A_BoardTop` | dédiées 0-1 (comme `MET_BoardTop_Artisan`) | `MET_Collection_RideBoardCarved` (fer forgé) |
-| Luge : Rare, Légendaire, Mythique, Divin | `MET_Glisse_Luge_A` | `MET_Glisse_Luge_A_Primary` (bois) | boîte, **1 tuile = 2 m** (mesuré : aire UV / aire = 0,243) | `MET_Collection_RideSledRed`, `MET_Collection_RideSledTrain` |
-| Motoneige : Épique, Légendaire, Divin (+ A5) | `MET_Vehicle_Snowmobile` | `MET_Vehicle_Snowmobile_Red` (capot, carénages) | boîte, **1 tuile = 2 m** (0,233) | `MET_Collection_SnowmobFlames` (Épique), `MET_Collection_SnowmobileAurora` (Divin) |
+| Luge : Rare, Épique (DEC-156), Légendaire, Mythique, Divin | `MET_Glisse_Luge_A` | `MET_Glisse_Luge_A_Primary` (bois) | boîte, **1 tuile = 2 m** (mesuré : aire UV / aire = 0,243) | `MET_Collection_RideSledRed`, `MET_Collection_RideSledTrain` |
+| Motoneige : Épique, Légendaire, Mythique de braise (DEC-156), Divin (+ A5) | `MET_Vehicle_Snowmobile` | `MET_Vehicle_Snowmobile_Red` (capot, carénages) | boîte, **1 tuile = 2 m** (0,233) | `MET_Collection_SnowmobFlames` (Épique), `MET_Collection_SnowmobileAurora` (Divin) |
 
-Écart avec la commande : DEC-154 fixe la luge en **Rare, Légendaire, Mythique, Divin** (sans Épique) et la motoneige en **Épique (flammes), Légendaire (chromée), Divin (Feu bleu)** (sans Mythique). J'ai suivi DEC-154. Une luge Épique ou une motoneige Mythique coûterait 3 ou 4 images de plus, si le créateur le demande.
+DEC-156 (liste de lancement, `docs/design/COLLECTION_LANCEMENT.md`) ajoute aux familles de DEC-154 la **luge Épique** (`RideSledEpic`) et la **motoneige de braise** (`SnowmobEmber`, Mythique) : la luge va donc de Rare à Divin, et la motoneige d'Épique à Divin.
 
 ## 2. Pose dans Roblox
 
 - **Rare et Épique (skis, snowboard)** : une seule image en `MeshPart.TextureID`, avec `MeshPart.Color` blanc, comme `MET_SkiTop_SteveRare`.
 - **Légendaire, Mythique, Divin** : une `SurfaceAppearance` clonée sur la pièce. `ColorMap`, `MetalnessMap`, `RoughnessMap` et `NormalMap` selon les images présentes.
-- **Lueur (Mythique, Divin)** : les images `_Emissive` sont des masques d'émission (`EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint`). **Je n'ai pas pu vérifier ces propriétés dans Studio.** Si elles n'existent pas, on n'envoie pas les 5 images `_Emissive` : la lave et les zones restent vives dans la couleur, mais sans lueur propre. Le liseré et la pulsation du module (`Highlight`, PointLight) gardent l'effet.
+- **Lueur (Mythique, Divin)** : les images `_Emissive` sont des masques d'émission (`EmissiveMaskContent`, `EmissiveStrength`, `EmissiveTint`). **Je n'ai pas pu vérifier ces propriétés dans Studio.** Si elles n'existent pas, on n'envoie pas les 7 images `_Emissive` : la lave et les zones restent vives dans la couleur, mais sans lueur propre. Le liseré et la pulsation du module (`Highlight`, PointLight) gardent l'effet.
 - **Divin, zone couleur** : la `ColorMap` des Divins a un **canal alpha**. Là où l'alpha est bas (0,18 à 0,22 au cœur de la zone), on voit la couleur de la pièce. Réglage : `SurfaceAppearance.AlphaMode = Overlay`, puis le code fait parcourir `AuroraColors` à `MeshPart.Color` (`Config/RarityFx.AuroraColors`, même horloge que le voile `Highlight` Divin). Autre réglage possible, à vérifier dans Studio : `AlphaMode = TintMask` avec `SurfaceAppearance.Color`. Hors de la zone, ivoire nacré et or pâle (`MetalnessMap` = 1 sur l'or).
 - **Pièces sans image** (bande, chants, ferrures) : couleur et matière posées par le code, comme `StripeColor` et `StripeMaterial` pour Steve. Valeurs ci-dessous et dans `rarity_skins.json`.
 
@@ -67,11 +67,12 @@ Un plus grand format que la planche artisan (512 × 128) : 1,46 × 1,14 mm par p
 
 ## 6. Luge (`assets/textures/glisse/`, 1024 × 1024 qui se raccordent, pièce `MET_Glisse_Luge_A_Primary`)
 
-Les UV de la pièce sont en projection boîte (1 tuile = 2 m) : les images se raccordent dans les 2 sens, sans dessin lié aux arêtes. Le veinage suit les lattes, vues de dessus. Sur le flanc des patins, il est en travers : je l'ai gardé discret pour cette raison. Normales partagées : `MET_Luge_Wood_Normal.png` (Rare, Légendaire, Divin).
+Les UV de la pièce sont en projection boîte (1 tuile = 2 m) : les images se raccordent dans les 2 sens, sans dessin lié aux arêtes. Le veinage suit les lattes, vues de dessus. Sur le flanc des patins, il est en travers : je l'ai gardé discret pour cette raison. Normales partagées : `MET_Luge_Wood_Normal.png` (Rare, Épique, Légendaire, Divin).
 
 | Skin | Images | Pose | `Secondary` (sangles, plaid) | `Iron` (ferrures) | Description |
 |---|---|---|---|---|---|
 | Rare | `MET_Luge_Rare_Color.png`, `_Rough` + `MET_Luge_Wood_Normal.png` | SurfaceAppearance (sans métal) | #3F6FA8 Fabric | #2A2D33 Metal | frêne verni, givre bleuté dans les pores |
+| **Épique** (DEC-156) | `MET_Luge_Epic_Color.png`, `_Rough`, `_Emissive` + `Wood_Normal` (3 images neuves) | SurfaceAppearance, `EmissiveTint` #C77DFF, `EmissiveStrength` 1,5, pulsé avec `Tiers.Epic.pulse` (2,4 s) | #6A3FA0 Fabric | #2A2D33 Metal | « luge violette qui brille » : frêne teinté violet, pores et veines qui luisent |
 | Légendaire | `MET_Luge_Legendary_Color.png`, `_Metal`, `_Rough` + `Wood_Normal` | SurfaceAppearance | #F1E4C2 Fabric | #E2B03C Metal | bois doré à la feuille (carrés de 6 cm, craquelures rouges de l'assiette), étoiles gravées |
 | Mythique | `MET_Luge_Mythic_Color.png`, `_Normal`, `_Rough`, `_Emissive` | SurfaceAppearance, `EmissiveTint` #FF7A2A, `EmissiveStrength` 2 | #2A1A14 Fabric | #1A1A1C Metal | bois carbonisé en écailles, lave dans les grandes fentes |
 | Divin | `MET_Luge_Divine_Color.png` (alpha), `_Metal`, `_Rough`, `_Emissive` + `Wood_Normal` | SurfaceAppearance, `AlphaMode` Overlay | #FFF6E6 Fabric | #F3E2B0 Metal | laque ivoire nacrée, veines d'or pâle ; zone couleur : rideaux d'aurore à rayons (2 par 2 m) |
@@ -84,6 +85,7 @@ Ces images remplacent la simple recoloration de `Config/Snowmobile.Skins` sur la
 |---|---|---|---|---|---|
 | Épique « flammes » | `MET_Snowmob_Epic_Color.png`, `_Metal`, `_Rough` + `Flake_Normal` | #1E1A24 Metal | #2A2D33 Metal | #C77DFF Neon | laque violette nuit à paillettes violettes (planche) ; les flammes de `SnowmobFlames` peuvent rester orange ou passer en violet (au choix du créateur) |
 | Légendaire « chromée » | `MET_Snowmob_Legendary_Color.png`, `_Normal`, `_Metal`, `_Rough` | #D5D9DE Metal | #B08D57 Metal | #FFD86B Neon | chrome doré champagne, brossage fin (métal 1, rugosité 0,10) |
+| **Mythique « de braise »** `SnowmobEmber` (DEC-156) | `MET_Snowmob_Mythic_Color.png`, `_Normal`, `_Rough`, `_Emissive` (4 images) | #1C1A19 Metal | #2A1A14 Metal | #FF7A2A Neon | signature propre (COLLECTION_LANCEMENT §137), pas un repeint des skis et du snowboard Mythiques (bois brûlé à fissures serrées) : **carrosserie noir charbon satinée** à voile de cendre, **veines de lave fines et espacées** (même dégradé que `MET_FX_LavaCracks`), **braises incandescentes étirées qui dérivent par bouffées** dans la laque. `EmissiveTint` #FF7A2A, `EmissiveStrength` 2, pulsé (1,6 s). Effets proposés au Lead : braises `FireworkSpark` qui montent au repère `Exhaust` et aux spatules, et **trace de lave** derrière la chenille (`Trail` avec `MET_FX_LavaCracks`, `TextureMode` Wrap, `TextureLength` 2, `TextureSpeed` 0, `Lifetime` 0,5 s, largeur 1,2 stud, `LightEmission` 1). C'est la signature de cet objet. |
 | Divin « Feu bleu » | `MET_Snowmob_Divine_Color.png` (alpha), `_Metal`, `_Rough`, `_Emissive` + `Flake_Normal` | #F3E2B0 Metal | #EFE6D2 Metal | #8FD3FF Neon | nacre ivoire à paillettes d'or pâle ; zone couleur : **langues de flamme** cernées d'or. `MeshPart.Color` bleu feu (#4FA8FF), ou qui parcourt `AuroraColors` (signature Divine commune, DEC-151 §8) |
 | **A5 « Nuit d'or »** | `MET_Snowmob_NuitOr_Color.png`, `_Metal`, `_Rough` + `Flake_Normal` | #C9A24A Metal | #12151F Metal | #FFD27A Neon | laque bleu nuit, poussière d'or, étoiles d'or à 4 branches (métal 1) |
 
@@ -95,7 +97,7 @@ Ces images remplacent la simple recoloration de `Config/Snowmobile.Skins` sur la
 
 ## 9. Checklist d'envoi (Studio Director, après le « oui » du créateur)
 
-1. Instance **MET_Sandbox** ; Open Cloud `POST /assets/v1/assets`, `assetType "Image"`, **un seul envoi par fichier** (58). On peut envoyer par famille : effets (6), skis (12), snowboard (11), luge (14), motoneige (15). Avant d'envoyer, regarder si `EmissiveMaskContent` existe dans Studio : sinon, retirer les 5 `_Emissive` (on passe à 53 images).
+1. Instance **MET_Sandbox** ; Open Cloud `POST /assets/v1/assets`, `assetType "Image"`, **un seul envoi par fichier** (65). On peut envoyer par famille : effets (6), skis (12), snowboard (11), luge (17), motoneige (19). Avant d'envoyer, regarder si `EmissiveMaskContent` existe dans Studio : sinon, retirer les 7 `_Emissive` (on passe à 58 images).
 2. Noter chaque Asset ID et son état de modération dans une section « Résultat de l'import » de cette fiche. Les IDs vont ensuite dans `Config/RarityFx.Textures` (effets) et dans les tables de skins du Lead (familles).
 3. Captures sur une copie, éclairage Realistic, qualité haute et basse, pour chaque famille : Rare et Épique en TextureID, Légendaire à Divin en SurfaceAppearance. Contrôler le sens des images (spatule des skis à u = 1, normales OpenGL) et la zone couleur Divine (AlphaMode Overlay + `MeshPart.Color` qui change).
 4. Commit des fiches et captures avec des chemins précis.
