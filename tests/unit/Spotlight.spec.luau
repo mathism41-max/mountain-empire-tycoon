@@ -108,12 +108,72 @@ return function(test: TestKit.TestFn)
 			Equal(state.phase, "Shown")
 			local away, event = SpotlightRules.Step(state, hire, 4, AWAY)
 			Equal(away.phase, "Idle")
-			Equal(event, "Hidden", "rangée, pas marquée vue")
+			Equal(event, "Hidden", "rangée (vue ou non : SpotlightRules.Persist)")
 			local back = SpotlightRules.Step(away, hire, 5, ELIGIBLE)
 			Equal(back.phase, "Waiting", "le délai repart de zéro")
 			local waitingAway, quiet = SpotlightRules.Step(back, hire, 6, AWAY)
 			Equal(waitingAway.phase, "Idle")
 			Nil(quiet, "attente interrompue : aucun événement")
+		end
+	)
+
+	-- Bug du créateur (2026-12-11, profil DEV niveau 20) : au retour, après la carte « Pendant ton absence », les aides du
+	-- début revenaient à chaque session. Cause : une aide MONTRÉE puis rangée sans geste (fenêtre ouverte par-dessus :
+	-- cadeau du jour, Ma station ouverte par la croix haut au lieu de l'icône éclairée) ne déclenchait que « Hidden »,
+	-- jamais envoyé au serveur. Ce test rejoue trois sessions du même joueur avec la règle du contrôleur
+	-- (SpotlightController.tick : une notion présente dans le « déjà vu » publié ne repart jamais).
+	test(
+		"Spotlight : joueur de retour : aide vue puis rangée sous une fenêtre = déjà vue, jamais remontrée",
+		function()
+			local open = spec("HintSkillOpen")
+			local serverSeen: { [string]: true } = {} -- profil sauvegardé (attribut CinematicsSeen relu à chaque session)
+			local shownCount = 0
+			local function session(start: number)
+				if serverSeen[open.id] then
+					return -- tick : déjà vue -> Done, rien à l'écran
+				end
+				-- La carte « Pendant ton absence » se ferme : l'icône « Ma station » est à l'écran, le joueur ne la touche pas.
+				local state, event = SpotlightRules.Step(SpotlightRules.New(), open, start, ELIGIBLE)
+				state, event = SpotlightRules.Step(state, open, start + open.delay, ELIGIBLE)
+				Equal(event, "Shown")
+				shownCount += 1
+				local shownAt = start + open.delay
+				-- 4 s plus tard, le joueur ouvre Ma station par la croix haut (l'icône n'est pas activée) : cible partie.
+				local hiddenAt = shownAt + 4
+				state, event = SpotlightRules.Step(state, open, hiddenAt, AWAY)
+				Equal(event, "Hidden")
+				local persist, ending = SpotlightRules.Persist(event, hiddenAt - shownAt, true)
+				True(persist, "aide vue 4 s puis rangée : « déjà vu » envoyé")
+				Nil(ending, "pas de mesure HintFinished / HintSkipped pour une aide simplement rangée")
+				if persist then
+					serverSeen[open.id] = true
+				end
+			end
+			session(0)
+			session(1000)
+			session(2000)
+			Equal(shownCount, 1, "montrée une seule fois en trois sessions")
+
+			-- Clignotement (cible invisible un instant, < SeenAfter) : pas « vue », l'aide peut revenir.
+			local flicker, flickerEnding = SpotlightRules.Persist("Hidden", SpotlightRules.SeenAfter - 0.1, true)
+			True(not flicker, "rangée trop tôt : pas vue")
+			Nil(flickerEnding)
+			True(not (SpotlightRules.Persist("Hidden", 0 / 0, true)), "durée invalide : pas vue")
+			-- Le reste ne change pas : réussie et passée toujours envoyées (avec la mesure), geste seul selon la notion.
+			local ok, okEnding = SpotlightRules.Persist("Succeeded", 0.2, false)
+			True(ok)
+			Equal(okEnding, "Finished")
+			local skipped, skipEnding = SpotlightRules.Persist("Skipped", 0.2, false)
+			True(skipped)
+			Equal(skipEnding, "Skipped")
+			True(SpotlightRules.Persist("SelfDone", 0, true), "geste seul qui ne se relit pas : envoyé")
+			True(
+				not (SpotlightRules.Persist("SelfDone", 0, false)),
+				"geste seul relu dans l'état (plaques) : pas envoyé"
+			)
+			True(not (SpotlightRules.Persist("Shown", 5, true)), "apparition : rien envoyé")
+			True(not (SpotlightRules.Persist("Arrow", 15, true)), "petite flèche : rien envoyé")
+			True(not (SpotlightRules.Persist(nil, 15, true)))
 		end
 	)
 

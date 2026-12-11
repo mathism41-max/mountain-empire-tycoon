@@ -14,7 +14,10 @@
 --   "Skipped", mesure seulement), une file espacée de SEND_SPACING s (seau de la Remote : 2 jetons, 0,1 / s, partagé
 --   avec l'accusé de l'arrivée : jamais deux envois rapprochés, rien avant la fin de l'arrivée). Le geste fait SEUL n'est
 --   envoyé que pour les notions dont le geste ne se relit pas dans l'état (HintServe, notions d'interface) ; les
---   autres se relisent (plaques achetées, équipe) à chaque session.
+--   autres se relisent (plaques achetées, équipe) à chaque session. Une aide MONTRÉE puis rangée sans geste (fenêtre,
+--   menu, cadeau du jour par-dessus) compte comme vue après SpotlightRules.SeenAfter s à l'écran (bug du créateur du
+--   2026-12-11 : chez un joueur de retour, les aides revenaient après la carte « Pendant ton absence » à chaque
+--   session) ; règle pure SpotlightRules.Persist.
 -- - Passer : Rond MAINTENU SpotlightRules.SkipHoldSeconds (contexte d'entrée « Spotlight », Sink, actif seulement
 --   pendant l'aide), Retour arrière, ou le bouton « Passer ». Une aide passée ne revient jamais.
 -- - Pendant une cinématique, une fenêtre (aide du monde) ou la réparation jouée : rien.
@@ -88,6 +91,7 @@ local lastSent = -math.huge
 local cinematicAt = -math.huge -- dernière fois qu'une cinématique jouait (QA m3)
 local shown: string? = nil
 local shownPhase: SpotlightRules.Phase? = nil
+local shownAt: { [string]: number } = {} -- os.clock() de l'apparition de chaque aide (durée à l'écran : Persist)
 local screenHints = true -- réglage assist.screenHints (lecture défensive : section absente = Oui)
 local replayPending = false -- « Revoir les aides » envoyé : on attend que le serveur ait oublié les aides
 local replayAt = -math.huge
@@ -315,26 +319,30 @@ local function onEvent(id: string, event: SpotlightRules.Event?, target: Target?
 		if target then
 			show(id, target)
 		end
+		if shown == id then
+			shownAt[id] = os.clock() -- vraiment à l'écran (cible trouvée)
+		end
+		return
 	elseif event == "Arrow" then
 		if shown == id then
 			shownPhase = "Arrow"
 			Spotlight.Shrink()
 		end
-	elseif event == "Hidden" then
-		if shown == id then
-			hide()
-		end
-	else
-		if shown == id then
-			hide()
-		end
-		local ending = SpotlightRules.Ending(event)
-		if event ~= "SelfDone" or PERSIST_SELF[id] then
-			enqueue(id, ending)
-		end
-		if event == "Succeeded" then
-			Feedback.PlayTone("PadReady", 0.5, 1.1)
-		end
+		return
+	end
+	-- Hidden, Succeeded, SelfDone, Skipped : l'aide quitte l'écran.
+	if shown == id then
+		hide()
+	end
+	local since = shownAt[id]
+	shownAt[id] = nil
+	local persist, ending =
+		SpotlightRules.Persist(event, if since then os.clock() - since else 0, PERSIST_SELF[id] == true)
+	if persist then
+		enqueue(id, ending)
+	end
+	if event == "Succeeded" then
+		Feedback.PlayTone("PadReady", 0.5, 1.1)
 	end
 end
 
@@ -345,6 +353,7 @@ local function resetLocal()
 		states[spec.id] = SpotlightRules.New()
 		queued[spec.id] = nil
 	end
+	table.clear(shownAt)
 	table.clear(queue)
 	table.clear(requestDone)
 	servedByHand = false
