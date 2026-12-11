@@ -1184,6 +1184,25 @@ return function(test: TestKit.TestFn)
 				)
 				True(o.color.R > o.color.B and o.color.G > o.color.B, `{key} : reste doré`)
 			end
+			-- Mythique (rubis en verre) et Limited (obsidienne en verre) : même noircissement possible au gros plan.
+			for _, key in { "Ruby", "RubyLight", "ObsidianDark" } do
+				local o = ChestArena.SkinOverrides[key]
+				True(o ~= nil, `{key} remplacé dans l'arène`)
+				True(
+					not metals[o.material] and o.material ~= Enum.Material.Glass and o.material ~= Enum.Material.Neon,
+					`{key} : ni métal, ni verre, ni néon`
+				)
+				True(o.reflectance <= 0.15 + 1e-9, `{key} : peu réfléchissant`)
+			end
+			local ruby = ChestArena.SkinOverrides.Ruby
+			True(ruby.color.R > ruby.color.G * 3 and ruby.color.R > ruby.color.B * 3, "rubis : reste rouge")
+			True(ruby.color.R > Color3.fromHex("9B1426").R, "rubis : un peu plus clair que l'asset")
+			local obsidian = ChestArena.SkinOverrides.ObsidianDark
+			True(obsidian.color.B >= obsidian.color.G, "obsidienne : nuit violette")
+			True(math.max(obsidian.color.R, obsidian.color.G, obsidian.color.B) > 0.2, "obsidienne : pas noire")
+			for _, key in { "RubyGlow", "Violet", "Amethyst", "Prism" } do
+				True(ChestArena.SkinOverrides[key] == nil, `liseré Neon {key} gardé`)
+			end
 		end
 	)
 
