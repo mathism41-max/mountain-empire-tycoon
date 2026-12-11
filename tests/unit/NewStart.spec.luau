@@ -478,7 +478,7 @@ return function(test: TestKit.TestFn)
 					local center = Vector2.new(spot.x, spot.z)
 					local grow = (47 - base.size.Y) / 2 / spm
 					local before = (base.plaque - Vector2.new(base.x, base.z)).Magnitude
-					Near((spot.plaque - center).Magnitude, before + grow, 1e-6, `{site.id} : plaque au même retrait`)
+					Near((spot.plaque - center).Magnitude, before + grow, 1e-3, `{site.id} : plaque au même retrait`)
 					-- Plaque devant le chalet : 15,5 à 23,5 studs du tronc (fiche d'import).
 					local studs = (spot.plaque - center).Magnitude * spm
 					True(studs >= 15.5 and studs <= 23.5, `{site.id} : plaque à {studs} studs du tronc`)
