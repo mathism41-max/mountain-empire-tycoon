@@ -1,0 +1,94 @@
+{
+ "name": "MET_Place_Buvette_A",
+ "triangles": 2275,
+ "parts": {
+  "MET_Place_Buvette_A_Anchor": 8,
+  "MET_Place_Buvette_A_Garland_Light": 168,
+  "MET_Place_Buvette_A_Glass": 24,
+  "MET_Place_Buvette_A_GlassDark": 280,
+  "MET_Place_Buvette_A_Iron": 412,
+  "MET_Place_Buvette_A_Sign_WoodLight": 44,
+  "MET_Place_Buvette_A_Snow": 260,
+  "MET_Place_Buvette_A_Timber": 192,
+  "MET_Place_Buvette_A_White": 220,
+  "MET_Place_Buvette_A_WoodDark": 363,
+  "MET_Place_Buvette_A_WoodLight": 304
+ },
+ "size_studio": [
+  25.39,
+  14.63,
+  16.79
+ ],
+ "markers": {
+  "Steam": [
+   3.6,
+   5.9,
+   3.5
+  ],
+  "Sign": [
+   0.0,
+   8.25,
+   -4.375
+  ],
+  "Lights_1": [
+   -7.9,
+   6.95,
+   -3.5
+  ],
+  "Lights_2": [
+   7.9,
+   6.95,
+   -3.5
+  ],
+  "Smoke_1": [
+   4.6,
+   14.984,
+   3.6
+  ],
+  "Vendor": [
+   0.0,
+   0.5,
+   -1.9
+  ],
+  "Order_1": [
+   -4.2,
+   2.75,
+   -6.1
+  ],
+  "Order_2": [
+   -1.4,
+   2.75,
+   -6.1
+  ],
+  "Order_3": [
+   1.4,
+   2.75,
+   -6.1
+  ],
+  "Order_4": [
+   4.2,
+   2.75,
+   -6.1
+  ],
+  "Garland": [
+   0.0,
+   7.841,
+   -5.8
+  ]
+ },
+ "colliders": [
+  "Stool_1",
+  "Stool_2",
+  "Stool_3",
+  "Stool_4",
+  "Barrel_4",
+  "Barrel_5",
+  "Deck",
+  "Back",
+  "SideR",
+  "SideL",
+  "Counter",
+  "Shed"
+ ],
+ "date": "2026-12-11"
+}

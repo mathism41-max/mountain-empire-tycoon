@@ -1,0 +1,32 @@
+{
+ "name": "MET_Place_RackTrack_7",
+ "triangles": 528,
+ "parts": {
+  "MET_Place_RackTrack_7_Iron": 60,
+  "MET_Place_RackTrack_7_Rock": 28,
+  "MET_Place_RackTrack_7_Snow": 56,
+  "MET_Place_RackTrack_7_Steel": 264,
+  "MET_Place_RackTrack_7_WoodDark": 120
+ },
+ "size_studio": [
+  10.0,
+  0.85,
+  25.0
+ ],
+ "markers": {
+  "Joint_Front": [
+   0.0,
+   0.85,
+   -12.5
+  ],
+  "Joint_Rear": [
+   0.0,
+   0.85,
+   12.5
+  ]
+ },
+ "colliders": [
+  "Ballast"
+ ],
+ "date": "2026-12-11"
+}

@@ -1,0 +1,73 @@
+{
+ "name": "MET_Place_ShuttleQuay_A",
+ "triangles": 629,
+ "parts": {
+  "MET_Place_ShuttleQuay_A_Concrete": 44,
+  "MET_Place_ShuttleQuay_A_Iron": 224,
+  "MET_Place_ShuttleQuay_A_Snow": 309,
+  "MET_Place_ShuttleQuay_A_SnowShade": 12,
+  "MET_Place_ShuttleQuay_A_Stone": 28,
+  "MET_Place_ShuttleQuay_A_Yellow": 12
+ },
+ "size_studio": [
+  100.0,
+  3.37,
+  15.0
+ ],
+ "markers": {
+  "Stop": [
+   0.0,
+   0.0,
+   -3.0
+  ],
+  "DropOff": [
+   10.0,
+   0.55,
+   4.5
+  ],
+  "PickUp": [
+   -10.0,
+   0.55,
+   4.5
+  ],
+  "Exit_N1": [
+   10.0,
+   0.55,
+   7.5
+  ],
+  "Exit_N4": [
+   -10.0,
+   0.55,
+   7.5
+  ],
+  "Shelter": [
+   -30.0,
+   0.55,
+   5.0
+  ],
+  "Lamp_1": [
+   -40.0,
+   0.55,
+   6.5
+  ],
+  "Lamp_2": [
+   -20.0,
+   0.55,
+   6.5
+  ],
+  "Lamp_3": [
+   20.0,
+   0.55,
+   6.5
+  ],
+  "Lamp_4": [
+   40.0,
+   0.55,
+   6.5
+  ]
+ },
+ "colliders": [
+  "Sidewalk"
+ ],
+ "date": "2026-12-11"
+}

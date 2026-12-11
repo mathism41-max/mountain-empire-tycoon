@@ -1,0 +1,27 @@
+{
+ "name": "MET_Place_RackTrack_End",
+ "triangles": 316,
+ "parts": {
+  "MET_Place_RackTrack_End_Anchor": 8,
+  "MET_Place_RackTrack_End_Iron": 100,
+  "MET_Place_RackTrack_End_Red": 88,
+  "MET_Place_RackTrack_End_Snow": 64,
+  "MET_Place_RackTrack_End_Steel": 56
+ },
+ "size_studio": [
+  8.4,
+  5.8,
+  6.67
+ ],
+ "markers": {
+  "Lamp": [
+   0.0,
+   5.45,
+   -0.3
+  ]
+ },
+ "colliders": [
+  "Stop"
+ ],
+ "date": "2026-12-11"
+}

@@ -1,0 +1,55 @@
+{
+ "name": "MET_Place_BigTree_A",
+ "triangles": 2084,
+ "parts": {
+  "MET_Place_BigTree_A_Anchor": 8,
+  "MET_Place_BigTree_A_Bark": 28,
+  "MET_Place_BigTree_A_Fir": 260,
+  "MET_Place_BigTree_A_Garland1_Light": 192,
+  "MET_Place_BigTree_A_Garland2_Light": 168,
+  "MET_Place_BigTree_A_Garland3_Light": 168,
+  "MET_Place_BigTree_A_PisteBlue": 144,
+  "MET_Place_BigTree_A_PisteGreen": 24,
+  "MET_Place_BigTree_A_Red": 284,
+  "MET_Place_BigTree_A_Snow": 20,
+  "MET_Place_BigTree_A_Star_Light": 52,
+  "MET_Place_BigTree_A_Yellow": 736
+ },
+ "size_studio": [
+  11.87,
+  33.8,
+  11.97
+ ],
+ "markers": {
+  "Garland_1": [
+   0.0,
+   7.42,
+   0.0
+  ],
+  "Garland_2": [
+   0.0,
+   16.12,
+   0.0
+  ],
+  "Garland_3": [
+   0.0,
+   24.82,
+   0.0
+  ],
+  "Star": [
+   0.0,
+   32.65,
+   0.0
+  ],
+  "Gifts": [
+   0.0,
+   0.0,
+   -4.6
+  ]
+ },
+ "colliders": [
+  "Trunk",
+  "Gifts"
+ ],
+ "date": "2026-12-11"
+}

@@ -1,0 +1,77 @@
+{
+ "name": "MET_Place_ShuttleShelter_A",
+ "triangles": 1150,
+ "parts": {
+  "MET_Place_ShuttleShelter_A_Anchor": 8,
+  "MET_Place_ShuttleShelter_A_Decor_Fir": 112,
+  "MET_Place_ShuttleShelter_A_Decor_Glass": 12,
+  "MET_Place_ShuttleShelter_A_Decor_Iron": 90,
+  "MET_Place_ShuttleShelter_A_Decor_Light": 136,
+  "MET_Place_ShuttleShelter_A_Decor_WoodDark": 24,
+  "MET_Place_ShuttleShelter_A_Iron": 36,
+  "MET_Place_ShuttleShelter_A_Sign_WoodLight": 88,
+  "MET_Place_ShuttleShelter_A_Snow": 260,
+  "MET_Place_ShuttleShelter_A_Stone": 44,
+  "MET_Place_ShuttleShelter_A_StopSign_WoodLight": 24,
+  "MET_Place_ShuttleShelter_A_Timber": 96,
+  "MET_Place_ShuttleShelter_A_WoodDark": 76,
+  "MET_Place_ShuttleShelter_A_WoodLight": 144
+ },
+ "size_studio": [
+  18.3,
+  11.4,
+  8.33
+ ],
+ "markers": {
+  "Timetable": [
+   5.55,
+   5.0,
+   -0.3
+  ],
+  "Map": [
+   -2.6,
+   5.6,
+   1.55
+  ],
+  "Lights_1": [
+   0.0,
+   6.65,
+   -2.0
+  ],
+  "StopSign": [
+   8.0,
+   6.1,
+   -1.0
+  ],
+  "Wait_1": [
+   -3.0,
+   2.3,
+   1.1
+  ],
+  "Wait_2": [
+   -0.5,
+   2.3,
+   1.1
+  ],
+  "Wait_3": [
+   2.0,
+   2.3,
+   1.1
+  ],
+  "Stop": [
+   0.0,
+   0.0,
+   -9.5
+  ]
+ },
+ "colliders": [
+  "Floor",
+  "Back",
+  "SideL",
+  "Bench",
+  "Post_R",
+  "Post_L",
+  "StopPost"
+ ],
+ "date": "2026-12-11"
+}

@@ -1,0 +1,121 @@
+{
+ "name": "MET_Landmark_WelcomeArch_B",
+ "triangles": 5264,
+ "parts": {
+  "MET_Landmark_WelcomeArch_B_DecoratedFirs_Light": 480,
+  "MET_Landmark_WelcomeArch_B_FamilySign_WoodLight": 108,
+  "MET_Landmark_WelcomeArch_B_Garlands_Light": 1072,
+  "MET_Landmark_WelcomeArch_B_Glass": 24,
+  "MET_Landmark_WelcomeArch_B_Iron": 588,
+  "MET_Landmark_WelcomeArch_B_LitSign_Light": 108,
+  "MET_Landmark_WelcomeArch_B_PartnerFlags_Fabric": 136,
+  "MET_Landmark_WelcomeArch_B_Poster_WoodLight": 84,
+  "MET_Landmark_WelcomeArch_B_PotFirs_Fir": 308,
+  "MET_Landmark_WelcomeArch_B_Snow": 804,
+  "MET_Landmark_WelcomeArch_B_Speaker_WoodDark": 40,
+  "MET_Landmark_WelcomeArch_B_Stone": 312,
+  "MET_Landmark_WelcomeArch_B_WoodDark": 384,
+  "MET_Landmark_WelcomeArch_B_WoodLight": 816
+ },
+ "size_studio": [
+  56.9,
+  36.2,
+  12.4
+ ],
+ "markers": {
+  "SignFront": [
+   0.0,
+   20.75,
+   -3.0
+  ],
+  "SignUp": [
+   0.0,
+   16.6,
+   -3.95
+  ],
+  "Lantern_Right": [
+   -18.75,
+   13.5,
+   -4.65
+  ],
+  "Lantern_Left": [
+   18.75,
+   13.5,
+   -4.65
+  ],
+  "Poster": [
+   0.0,
+   15.0,
+   -2.48
+  ],
+  "Speaker": [
+   15.4,
+   19.5,
+   -1.8
+  ],
+  "FamilySign": [
+   -23.25,
+   4.4,
+   -2.95
+  ],
+  "Garland_Left": [
+   10.312,
+   26.0,
+   0.0
+  ],
+  "Garland_Right": [
+   -10.312,
+   26.0,
+   0.0
+  ],
+  "Firs": [
+   0.0,
+   8.0,
+   -4.1
+  ],
+  "Flag_Right": [
+   -26.8,
+   15.4,
+   0.0
+  ],
+  "Flag_Left": [
+   26.8,
+   15.4,
+   0.0
+  ],
+  "Pass_In": [
+   7.0,
+   0.0,
+   0.0
+  ],
+  "Pass_Out": [
+   -7.0,
+   0.0,
+   0.0
+  ],
+  "Glow": [
+   0.0,
+   0.6,
+   0.0
+  ],
+  "SnowFx": [
+   0.0,
+   38.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Pillar_Right",
+  "Wall_Right",
+  "Posts_Right",
+  "Pillar_Left",
+  "Wall_Left",
+  "Posts_Left",
+  "Strut_Right",
+  "Strut_Left",
+  "Planter_Right",
+  "Planter_Left",
+  "Opt_FamilySign"
+ ],
+ "date": "2026-12-11"
+}

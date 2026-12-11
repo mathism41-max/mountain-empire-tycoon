@@ -1,0 +1,30 @@
+{
+ "name": "MET_Place_LogBench_A",
+ "triangles": 148,
+ "parts": {
+  "MET_Place_LogBench_A_Bark": 92,
+  "MET_Place_LogBench_A_Snow": 44,
+  "MET_Place_LogBench_A_WoodLight": 12
+ },
+ "size_studio": [
+  6.4,
+  2.59,
+  1.56
+ ],
+ "markers": {
+  "Seat_1": [
+   -1.7,
+   2.35,
+   0.0
+  ],
+  "Seat_2": [
+   1.7,
+   2.35,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Bench"
+ ],
+ "date": "2026-12-11"
+}

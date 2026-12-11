@@ -1,0 +1,89 @@
+{
+ "name": "MET_Debut_Shuttle_RackTrain",
+ "triangles": 2840,
+ "parts": {
+  "MET_Debut_Shuttle_RackTrain_Cream": 612,
+  "MET_Debut_Shuttle_RackTrain_Glass": 240,
+  "MET_Debut_Shuttle_RackTrain_Iron": 1016,
+  "MET_Debut_Shuttle_RackTrain_Light": 120,
+  "MET_Debut_Shuttle_RackTrain_Red": 44,
+  "MET_Debut_Shuttle_RackTrain_Snow": 108,
+  "MET_Debut_Shuttle_RackTrain_Steel": 572,
+  "MET_Debut_Shuttle_RackTrain_White": 80,
+  "MET_Debut_Shuttle_RackTrain_Yellow": 48
+ },
+ "size_studio": [
+  10.7,
+  15.4,
+  19.2
+ ],
+ "markers": {
+  "Lights_5": [
+   -3.0,
+   4.9,
+   8.8
+  ],
+  "Lights_6": [
+   3.0,
+   4.9,
+   8.8
+  ],
+  "Lights_4": [
+   0.0,
+   11.75,
+   8.8
+  ],
+  "Lights_2": [
+   -3.0,
+   4.9,
+   -8.8
+  ],
+  "Lights_3": [
+   3.0,
+   4.9,
+   -8.8
+  ],
+  "Lights_1": [
+   0.0,
+   11.75,
+   -8.8
+  ],
+  "Coupler_Front": [
+   0.0,
+   3.05,
+   -9.6
+  ],
+  "Coupler_Rear": [
+   0.0,
+   3.05,
+   9.6
+  ],
+  "Door_1": [
+   6.0,
+   0.0,
+   -4.9
+  ],
+  "Door_2": [
+   -6.0,
+   0.0,
+   -4.9
+  ],
+  "Door_3": [
+   6.0,
+   0.0,
+   4.9
+  ],
+  "Door_4": [
+   -6.0,
+   0.0,
+   4.9
+  ],
+  "Pinion": [
+   0.0,
+   0.5,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-11"
+}

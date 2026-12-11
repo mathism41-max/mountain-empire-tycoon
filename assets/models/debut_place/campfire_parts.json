@@ -1,0 +1,56 @@
+{
+ "name": "MET_Place_Campfire_A",
+ "triangles": 729,
+ "parts": {
+  "MET_Place_Campfire_A_Anchor": 8,
+  "MET_Place_Campfire_A_Bark": 268,
+  "MET_Place_Campfire_A_Concrete": 44,
+  "MET_Place_Campfire_A_Flame_Light": 44,
+  "MET_Place_Campfire_A_Rock": 253,
+  "MET_Place_Campfire_A_Snow": 88,
+  "MET_Place_Campfire_A_WoodLight": 24
+ },
+ "size_studio": [
+  13.43,
+  2.95,
+  12.72
+ ],
+ "markers": {
+  "Fire": [
+   0.0,
+   1.2,
+   0.0
+  ],
+  "Smoke_1": [
+   0.0,
+   3.2,
+   0.0
+  ],
+  "Seat_1_1": [
+   -2.967,
+   2.35,
+   -4.709
+  ],
+  "Seat_1_2": [
+   -5.153,
+   2.35,
+   -2.104
+  ],
+  "Seat_2_1": [
+   -5.153,
+   2.35,
+   2.104
+  ],
+  "Seat_2_2": [
+   -2.967,
+   2.35,
+   4.709
+  ]
+ },
+ "colliders": [
+  "Bench_1",
+  "Bench_2",
+  "FireRing"
+ ],
+ "date": "2026-12-11"
+}

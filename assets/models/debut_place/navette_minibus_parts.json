@@ -1,0 +1,47 @@
+{
+ "name": "MET_Debut_Shuttle_Minibus",
+ "triangles": 2476,
+ "parts": {
+  "MET_Debut_Shuttle_Minibus_Anchor": 8,
+  "MET_Debut_Shuttle_Minibus_Cream": 448,
+  "MET_Debut_Shuttle_Minibus_GlassDark": 144,
+  "MET_Debut_Shuttle_Minibus_Iron": 964,
+  "MET_Debut_Shuttle_Minibus_Light": 88,
+  "MET_Debut_Shuttle_Minibus_Red": 280,
+  "MET_Debut_Shuttle_Minibus_Rubber": 208,
+  "MET_Debut_Shuttle_Minibus_Steel": 168,
+  "MET_Debut_Shuttle_Minibus_Timber": 88,
+  "MET_Debut_Shuttle_Minibus_Yellow": 80
+ },
+ "size_studio": [
+  8.62,
+  10.93,
+  19.04
+ ],
+ "markers": {
+  "Door_1": [
+   5.1,
+   0.0,
+   -2.4
+  ],
+  "Lights_FL": [
+   -2.0,
+   3.8,
+   -9.3
+  ],
+  "Lights_FR": [
+   2.0,
+   3.8,
+   -9.3
+  ],
+  "Exhaust": [
+   -2.2,
+   1.25,
+   9.55
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-11"
+}

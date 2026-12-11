@@ -1,0 +1,47 @@
+{
+ "name": "MET_Debut_Shuttle_Coach",
+ "triangles": 2780,
+ "parts": {
+  "MET_Debut_Shuttle_Coach_Anchor": 8,
+  "MET_Debut_Shuttle_Coach_Cream": 464,
+  "MET_Debut_Shuttle_Coach_GlassDark": 240,
+  "MET_Debut_Shuttle_Coach_Iron": 996,
+  "MET_Debut_Shuttle_Coach_Light": 88,
+  "MET_Debut_Shuttle_Coach_PisteBlue": 96,
+  "MET_Debut_Shuttle_Coach_Red": 192,
+  "MET_Debut_Shuttle_Coach_Rubber": 312,
+  "MET_Debut_Shuttle_Coach_Steel": 216,
+  "MET_Debut_Shuttle_Coach_Yellow": 168
+ },
+ "size_studio": [
+  10.22,
+  13.7,
+  40.0
+ ],
+ "markers": {
+  "Door_1": [
+   5.9,
+   0.0,
+   -17.95
+  ],
+  "Lights_FL": [
+   -3.4,
+   2.8,
+   -19.8
+  ],
+  "Lights_FR": [
+   3.4,
+   2.8,
+   -19.8
+  ],
+  "Exhaust": [
+   -3.0,
+   1.35,
+   20.05
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-11"
+}
