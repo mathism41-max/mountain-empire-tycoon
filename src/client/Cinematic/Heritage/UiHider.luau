@@ -14,7 +14,13 @@
 -- - Invite flottante (UI/WorldPrompt, proposition ui-ux de la relecture QA 2) : WorldPrompt.SetSuppressed(true) au début,
 --   (false) à la fin : aucune invite proposée pendant la cinématique (sous pcall : jamais bloquant).
 --
--- API : UiHider.Begin(keep, worldRoot?): State ; UiHider.SetHintAlpha(alpha) ; UiHider.End(state)
+-- - Appels imbriqués (2026-12-11, arène des coffres : ChestArenaController ET UI/ChestOpening masquent tous deux) :
+--   l'interface de Roblox, la garde des messages et l'invite flottante sont prises au PREMIER Begin et rendues au
+--   DERNIER End (compteur `depth`), quel que soit l'ordre des fins. Les écrans restent par état : chacun rallume ceux
+--   qu'il a lui-même éteints.
+--
+-- API : UiHider.Begin(keep, worldRoot?): State ; UiHider.SetHintAlpha(alpha) ; UiHider.End(state) ;
+--       UiHider.Depth(): number (masquages en cours)
 
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
@@ -35,6 +41,8 @@ local UiHider = {}
 local OVERLAY_NAME = "MET_CinematicV2"
 local gateActive = false
 local gatesAdded = false
+local depth = 0 -- masquages en cours (Begin sans End)
+local savedCore: { [Enum.CoreGuiType]: boolean } = {} -- interface de Roblox d'avant le premier Begin
 
 local function addGates()
 	if gatesAdded then
@@ -60,6 +68,8 @@ end
 
 function UiHider.Begin(keep: { string }, worldRoot: Instance?): State
 	local state: State = { guis = {}, core = {}, connections = {}, keep = {}, active = true }
+	depth += 1
+	local first = depth == 1
 	pcall(WorldPrompt.SetSuppressed, true)
 	for _, name in keep do
 		state.keep[name] = true
@@ -87,16 +97,20 @@ function UiHider.Begin(keep: { string }, worldRoot: Instance?): State
 			end)
 		)
 	end
-	for _, coreType in Enum.CoreGuiType:GetEnumItems() do
-		if coreType ~= Enum.CoreGuiType.All then
-			local ok, enabled = pcall(function(): boolean
-				return StarterGui:GetCoreGuiEnabled(coreType)
-			end)
-			if ok then
-				state.core[coreType] = enabled
+	if first then
+		table.clear(savedCore)
+		for _, coreType in Enum.CoreGuiType:GetEnumItems() do
+			if coreType ~= Enum.CoreGuiType.All then
+				local ok, enabled = pcall(function(): boolean
+					return StarterGui:GetCoreGuiEnabled(coreType)
+				end)
+				if ok then
+					savedCore[coreType] = enabled
+				end
 			end
 		end
 	end
+	state.core = table.clone(savedCore)
 	local okCore, errCore = pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 	end)
@@ -148,7 +162,11 @@ function UiHider.End(state: State)
 		return
 	end
 	state.active = false
-	pcall(WorldPrompt.SetSuppressed, false)
+	depth = math.max(0, depth - 1)
+	local last = depth == 0
+	if last then
+		pcall(WorldPrompt.SetSuppressed, false)
+	end
 	UiHider.SetHintAlpha(1)
 	for _, connection in state.connections do
 		connection:Disconnect()
@@ -162,13 +180,21 @@ function UiHider.End(state: State)
 		end)
 	end
 	table.clear(state.guis)
-	for coreType, enabled in state.core do
+	if not last then
+		return -- un autre masquage est encore en cours : Roblox, messages et invite restent coupés
+	end
+	for coreType, enabled in savedCore do
 		pcall(function()
 			StarterGui:SetCoreGuiEnabled(coreType, enabled)
 		end)
 	end
+	table.clear(savedCore)
 	gateActive = false
 	pcall(Notices.Poke)
+end
+
+function UiHider.Depth(): number
+	return depth
 end
 
 return UiHider

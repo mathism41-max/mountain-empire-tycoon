@@ -34,19 +34,27 @@ export type Hero = {
 	model: Model?,
 	medallion: BasePart?,
 	rim: BasePart?,
+	core: BasePart?, -- cœur lumineux du médaillon sans image ni icône
 	extent: number, -- plus grande dimension à l'échelle 1 (studs)
 	center: CFrame, -- centre de la boîte englobante dans le repère du pivot (échelle 1)
 	size: number, -- taille posée (studs)
 	id: string?,
 }
 
+-- Objet d'un socle (planche du 2026-12-11 : plus de paquet cadeau générique en image plate) : médaillon de glace à deux
+-- faces (storyboard §7 point 11, repli sans modèle 3D), liseré Neon de la couleur, cœur lumineux visible à travers la
+-- glace quand l'objet n'a ni image ni icône connue (ChestArenaRules.MedallionFace).
 export type ItemDisplay = {
 	plinth: Model,
 	glow: { BasePart },
-	gem: BasePart,
-	billboard: BillboardGui,
-	image: ImageLabel,
-	icon: Frame,
+	gem: BasePart, -- cœur lumineux (au centre du médaillon)
+	disc: BasePart, -- disque de glace (cylindre : axe X = axe de visée)
+	rim: BasePart, -- liseré Neon
+	faces: { SurfaceGui }, -- une par face (image ou icône) ; éteintes si le cœur suffit
+	images: { ImageLabel },
+	icons: { Frame },
+	content: "Image" | "Icon" | "Core",
+	shown: boolean, -- dernier état visible posé (aucune écriture inutile)
 	spot: Vector3, -- dessus du socle (ItemSpot) dans le repère du pivot du socle
 }
 
@@ -576,33 +584,80 @@ local function makeDisplay(template: Model, index: number, parent: Instance, loo
 			spot = pivot:PointToObjectSpace(d.WorldPosition)
 		end
 	end
+	local m = ChestArena.Medallion
+	local at = pivot * CFrame.new(spot + Vector3.new(0, 0.5 + ChestArena.ItemHover, 0))
+	local disc = part({
+		Name = "ItemMedallion",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.14 * m.diameter / 2, m.diameter, m.diameter),
+		CFrame = at,
+		Material = Enum.Material.Glass,
+		Color = ChestArena.Looks.Ice.pedIce,
+		Transparency = 1,
+		Reflectance = 0.1,
+		CastShadow = false,
+	}, plinth)
+	local rim = part({
+		Name = "ItemRim",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.09 * m.diameter / 2, m.diameter * 1.08, m.diameter * 1.08),
+		CFrame = at,
+		Material = Enum.Material.Neon,
+		Transparency = 1,
+		CastShadow = false,
+	}, plinth)
 	local gem = part({
 		Name = "ItemGem",
-		Size = Vector3.new(0.7, 0.7, 0.7),
-		CFrame = pivot * CFrame.new(spot + Vector3.new(0, 0.5, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		Size = Vector3.new(m.core, m.core, m.core),
+		CFrame = at * CFrame.Angles(math.rad(45), 0, math.rad(45)),
 		Material = Enum.Material.Neon,
-		Transparency = 0.15,
+		Transparency = 1,
+		CastShadow = false,
 	}, plinth)
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "ItemCard"
-	billboard.Size = UDim2.fromScale(ChestArena.ItemSize, ChestArena.ItemSize)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, ChestArena.ItemHover, 0)
-	billboard.LightInfluence = 0
-	billboard.AlwaysOnTop = false
-	billboard.MaxDistance = 200
-	billboard.Adornee = gem
-	billboard.Enabled = false
-	local image = Instance.new("ImageLabel")
-	image.Name = "Image"
-	image.BackgroundTransparency = 1
-	image.Size = UDim2.fromScale(1, 1)
-	image.ScaleType = Enum.ScaleType.Fit
-	image.Visible = false
-	image.Parent = billboard
-	local icon = Icons.Make(billboard, "Gift", { Name = "IconHolder" })
-	billboard.Parent = gem
+	local faces: { SurfaceGui } = {}
+	local images: { ImageLabel } = {}
+	local icons: { Frame } = {}
+	for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = `Face{face.Name}`
+		gui.Face = face
+		gui.LightInfluence = 0
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		gui.CanvasSize = Vector2.new(128, 128)
+		gui.Enabled = false
+		local image = Instance.new("ImageLabel")
+		image.Name = "Image"
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(0.8, 0.8)
+		image.Position = UDim2.fromScale(0.1, 0.1)
+		image.ScaleType = Enum.ScaleType.Fit
+		image.Visible = false
+		image.Parent = gui
+		local icon = Icons.Make(gui, "Flake", {
+			Name = "IconHolder",
+			Size = UDim2.fromScale(0.7, 0.7),
+			Position = UDim2.fromScale(0.15, 0.15),
+		})
+		icon.Visible = false
+		gui.Parent = disc
+		table.insert(faces, gui)
+		table.insert(images, image)
+		table.insert(icons, icon)
+	end
 	plinth.Parent = parent
-	return { plinth = plinth, glow = glow, gem = gem, billboard = billboard, image = image, icon = icon, spot = spot }
+	return {
+		plinth = plinth,
+		glow = glow,
+		gem = gem,
+		disc = disc,
+		rim = rim,
+		faces = faces,
+		images = images,
+		icons = icons,
+		content = "Core",
+		shown = false,
+		spot = spot,
+	}
 end
 
 -- ===== Coffres =====
@@ -889,8 +944,8 @@ local function build(): Scene
 	end
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "MET_ChestArenaGrade"
-	grade.Contrast = 0.08
-	grade.Saturation = 0.1
+	grade.Contrast = ChestArena.Lighting.GradeContrast
+	grade.Saturation = ChestArena.Lighting.GradeSaturation
 	grade.Enabled = true
 	-- Placement : tout le modèle passe à HiddenOrigin (repères recalculés dans le monde).
 	root.WorldPivot = CFrame.new() -- tout a été construit autour de l'origine : pivot explicite (aucune boîte englobante)
@@ -1044,29 +1099,90 @@ function ArenaScene.LookRadius(s: Scene): number
 end
 
 function ArenaScene.SetRarityColor(s: Scene, color: Color3)
+	-- Pièces Neon : luminance retenue (planche du 2026-12-11 : le Bloom brûlait l'anneau et les runes en blanc).
+	local neon = ChestArenaRules.NeonColor(color)
 	for _, p in s.rarityParts do
-		p.Color = color
+		p.Color = neon
 	end
 	for _, light in s.rarityLights do
 		light.Color = color
 	end
 end
 
--- Objet d'une place : image, sinon icône (clé de UI/Icons, puis catégorie), lueur de sa rareté.
+-- Objet d'une place (caché jusqu'à sa sortie du coffre) : faces du médaillon (image, sinon icône connue, sinon le cœur
+-- seul, ChestArenaRules.MedallionFace), couleur de départ.
 function ArenaScene.SetItem(display: ItemDisplay, item: Types.ArenaItem, color: Color3)
+	local content, value = ChestArenaRules.MedallionFace(item, Icons.Has)
+	display.content = content
+	for index in display.faces do
+		local image = display.images[index]
+		local icon = display.icons[index]
+		image.Visible = content == "Image"
+		icon.Visible = content == "Icon"
+		if content == "Image" then
+			image.Image = value :: string
+		elseif content == "Icon" then
+			Icons.Set(icon, value)
+		end
+	end
+	ArenaScene.ShowItem(display, false)
+	ArenaScene.TintItem(display, color, 0)
+end
+
+-- Médaillon visible ou caché (écrit seulement au changement).
+function ArenaScene.ShowItem(display: ItemDisplay, visible: boolean)
+	if display.shown == visible then
+		return
+	end
+	display.shown = visible
+	local withFace = visible and display.content ~= "Core"
+	for _, gui in display.faces do
+		gui.Enabled = withFace
+	end
+	if not visible then
+		display.disc.Transparency = 1
+		display.rim.Transparency = 1
+		display.gem.Transparency = 1
+	end
+end
+
+-- Couleur et pâleur (`fade` 0..1 : socles dépassés, autres objets à la plongée) : liseré et cœur de la couleur
+-- (luminance retenue, ChestArenaRules.NeonColor), glace légèrement teintée.
+function ArenaScene.TintItem(display: ItemDisplay, color: Color3, fade: number)
 	for _, g in display.glow do
-		g.Color = color
+		g.Color = ChestArenaRules.NeonColor(color)
+		g.Transparency = fade
 	end
-	display.gem.Color = color
-	local hasImage = typeof(item.image) == "string" and item.image ~= ""
-	display.image.Visible = hasImage
-	display.icon.Visible = not hasImage
-	if hasImage then
-		display.image.Image = item.image :: string
-	else
-		local key = if Icons.Has(item.icon) then item.icon elseif Icons.Has(item.category) then item.category else "Gift"
-		Icons.Set(display.icon, key)
+	local m = ChestArena.Medallion
+	local neon = ChestArenaRules.NeonColor(color)
+	display.rim.Color = neon
+	display.gem.Color = neon
+	display.disc.Color = ChestArena.Looks.Ice.pedIce:Lerp(color, m.tint)
+	if display.shown then
+		display.disc.Transparency = 0.2 + 0.6 * fade
+		display.rim.Transparency = 0.1 + 0.8 * fade
+		display.gem.Transparency = if display.content == "Core" then 0.1 + 0.8 * fade else 1
 	end
+end
+
+-- Pose le médaillon : centre `at`, face tournée vers `eye` (lacet seulement) avec un balancement de `swayDeg`,
+-- diamètre × `scale` (vol depuis le coffre).
+function ArenaScene.PlaceItem(display: ItemDisplay, at: Vector3, eye: Vector3, swayDeg: number, scale: number)
+	local flat = Vector3.new(eye.X, at.Y, eye.Z)
+	local face = if (flat - at).Magnitude > 1e-3 then CFrame.lookAt(at, flat) else CFrame.new(at)
+	local cf = face * CFrame.Angles(0, math.rad(swayDeg) + math.pi / 2, 0)
+	local m = ChestArena.Medallion
+	local d = m.diameter * math.clamp(scale, 0.05, 1.5)
+	local discSize = Vector3.new(0.14 * d / 2, d, d)
+	if (display.disc.Size - discSize).Magnitude > 0.01 then
+		display.disc.Size = discSize
+		display.rim.Size = Vector3.new(0.09 * d / 2, d * 1.08, d * 1.08)
+		local core = m.core * math.clamp(scale, 0.05, 1.5)
+		display.gem.Size = Vector3.new(core, core, core)
+	end
+	display.disc.CFrame = cf
+	display.rim.CFrame = cf
+	display.gem.CFrame = CFrame.new(at) * CFrame.Angles(math.rad(45), math.rad(swayDeg * 2), math.rad(45))
 end
 
 function ArenaScene.SetLowQuality(s: Scene, low: boolean)
@@ -1091,7 +1207,7 @@ local function quiet(model: Instance)
 	end
 end
 
-local function medallion(item: Types.ArenaItem, color: Color3): (BasePart, BasePart)
+local function medallion(item: Types.ArenaItem, color: Color3): (BasePart, BasePart, BasePart?)
 	-- Disque de glace (l'axe d'un cylindre Roblox est X : les deux faces regardent ±X), image sur chaque face.
 	local holder = Instance.new("Folder")
 	local disc = part({
@@ -1105,42 +1221,54 @@ local function medallion(item: Types.ArenaItem, color: Color3): (BasePart, BaseP
 	}, holder)
 	disc.Parent = nil
 	holder:Destroy()
+	-- Glace teintée de la rareté, liseré Neon (luminance retenue) : même médaillon que sur les socles.
+	disc.Color = ChestArena.Looks.Ice.pedIce:Lerp(color, ChestArena.Medallion.tint)
+	local neon = ChestArenaRules.NeonColor(color)
 	local rim = part({
 		Name = "HeroRim",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.1, 2.15, 2.15),
 		Material = Enum.Material.Neon,
-		Color = color,
+		Color = neon,
 	}, disc)
-	local hasImage = typeof(item.image) == "string" and item.image ~= ""
+	local content, value = ChestArenaRules.MedallionFace(item, Icons.Has)
+	local core: BasePart? = nil
+	if content == "Core" then
+		-- Ni image ni icône connue : cœur lumineux de la rareté (jamais le paquet cadeau générique).
+		core = part({
+			Name = "HeroCore",
+			Size = Vector3.new(0.5, 0.5, 0.5),
+			Material = Enum.Material.Neon,
+			Color = neon,
+		}, disc)
+	end
 	for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
+		if content == "Core" then
+			break
+		end
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
 		gui.LightInfluence = 0
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 		gui.CanvasSize = Vector2.new(256, 256)
 		gui.Parent = disc
-		if hasImage then
+		if content == "Image" then
 			local image = Instance.new("ImageLabel")
 			image.BackgroundTransparency = 1
 			image.Size = UDim2.fromScale(0.8, 0.8)
 			image.Position = UDim2.fromScale(0.1, 0.1)
 			image.ScaleType = Enum.ScaleType.Fit
-			image.Image = item.image :: string
+			image.Image = value :: string
 			image.Parent = gui
 		else
-			local key = if Icons.Has(item.icon)
-				then item.icon
-				elseif Icons.Has(item.category) then item.category
-				else "Gift"
-			Icons.Make(gui, key, {
+			Icons.Make(gui, value, {
 				Name = "Icon",
 				Size = UDim2.fromScale(0.7, 0.7),
 				Position = UDim2.fromScale(0.15, 0.15),
 			})
 		end
 	end
-	return disc, rim
+	return disc, rim, core
 end
 
 -- Objet gagné en 3D (un seul à la fois ; l'ancien est détruit). Modèle de l'Art s'il existe, sinon médaillon.
@@ -1163,18 +1291,20 @@ function ArenaScene.Hero(s: Scene, item: Types.ArenaItem, color: Color3): Hero
 			model = model,
 			medallion = nil,
 			rim = nil,
+			core = nil,
 			extent = math.max(size.X, size.Y, size.Z, 0.1),
 			center = box,
 			size = 0,
 			id = id,
 		}
 	else
-		local disc, rim = medallion(item, color)
+		local disc, rim, core = medallion(item, color)
 		hero = {
 			root = disc,
 			model = nil,
 			medallion = disc,
 			rim = rim,
+			core = core,
 			extent = 2,
 			center = CFrame.new(),
 			size = 0,
@@ -1203,6 +1333,11 @@ function ArenaScene.PlaceHero(hero: Hero, cframe: CFrame, size: number)
 			if rim then
 				rim.Size = Vector3.new(0.1 * size / 2, size * 1.075, size * 1.075)
 			end
+			local core = hero.core
+			if core then
+				local c = size * ChestArena.Medallion.core / ChestArena.Medallion.diameter
+				core.Size = Vector3.new(c, c, c)
+			end
 		end
 	end
 	if model then
@@ -1216,6 +1351,10 @@ function ArenaScene.PlaceHero(hero: Hero, cframe: CFrame, size: number)
 		local rim = hero.rim
 		if rim then
 			rim.CFrame = disc.CFrame
+		end
+		local core = hero.core
+		if core then
+			core.CFrame = cframe * CFrame.Angles(math.rad(45), 0, math.rad(45))
 		end
 	end
 end

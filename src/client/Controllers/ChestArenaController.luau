@@ -13,10 +13,15 @@
 -- - Accessibilité : « Réduire les mouvements » (≈ 4 s, fondus, caméra qui coupe) ; « Réduire les flashs » (jamais de
 --   blanc, baisses et montées douces) ; effets visuels Réduits / Désactivés ; cinématiques courtes (version enchaînée)
 --   ou désactivées (comme « Passer » dès le départ) ; vibrations par UI/Feedback (manette seulement, réglages).
--- - Pendant la scène : caméra Scriptable, contrôles coupés (ControlModule), invites coupées (PromptGate), gel propre à
---   l'arène (BuildController.SetPaused("ChestArena")) ; tout est RENDU à la fin, en cas d'erreur (pcall à chaque image)
---   et au plus tard RevealHoldMax secondes après la révélation si l'interface n'appelle pas Close().
--- - Le HUD n'est pas caché ici : c'est l'ui-ux qui le fait (UI/ChestOpening).
+-- - Pendant la scène : caméra Scriptable, contrôles coupés (ControlModule s'il existe ; sinon, contrôles du moteur, le
+--   gel suffit : marche et saut à 0, skis en pause), invites coupées (PromptGate), gel propre à l'arène
+--   (BuildController.SetPaused("ChestArena")) ; tout est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au
+--   plus tard RevealHoldMax secondes après la révélation si l'interface n'appelle pas Close().
+-- - HUD (planche du 2026-12-11 : argent, barre Réveil, boutons, réputation, Vitesse ×2 restaient affichés) : caché ici,
+--   sous le noir d'ouverture (mise en place de la scène), par le masquage des cinématiques (Cinematic/Heritage/UiHider :
+--   écrans de PlayerGui, interface de Roblox, messages en file) ; écrans gardés : Config.HudKeep + ArenaKeep de
+--   UI/ChestOpeningRules. Rendu à la fin (Close, Passer puis fermeture, fin d'un lot, erreur), sous le noir de sortie.
+--   UI/ChestOpening masque aussi de son côté : UiHider accepte les appels imbriqués (rendu au dernier End).
 -- - Replis (demandes à l'Art) : mouvement d'ouverture commun = ChestArenaRules.TrunkPose (procédural) ; repère
 --   CameraHero absent = ChestArenaRules.HeroEye ; modèle 3D de l'objet absent = médaillon de glace (ArenaScene.Hero).
 --
@@ -104,6 +109,7 @@ type Saved = {
 	fov: number,
 	controls: any, -- ControlModule du PlayerModule de Roblox (module du moteur sans type exporté)
 	paused: boolean,
+	hud: any, -- UiHider.State (module chargé sans attente : type non importé)
 }
 
 type Stage = "In" | "Scene" | "Out" | "OutFade"
@@ -263,13 +269,102 @@ local function controlModule(): any
 		return nil
 	end)
 	local controls = if ok then result else nil
-	if controls == nil and not controlWarned then
+	if controls == nil and not controlWarned and RunService:IsStudio() then
+		-- Pas de PlayerModule (contrôles du moteur) : rien d'anormal, le gel coupe les déplacements (vérifié ci-dessous).
 		controlWarned = true
-		warn(
-			"[ChestArena] module des contrôles introuvable : contrôles coupés par le gel de BuildController seulement"
+		print(
+			"[ChestArena] pas de PlayerModule : déplacements coupés par le gel (marche et saut à 0, skis en pause)"
 		)
 	end
 	return controls
+end
+
+-- Déplacements réellement coupés ? (gel posé, marche et saut à 0) ; écrit dans GetDebug et signalé s'il manque.
+local frozenCheck: { [string]: any } = {}
+
+local function checkFrozen()
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local paused = false
+	pcall(function()
+		local BuildController = require(script.Parent:WaitForChild("BuildController")) :: any
+		paused = BuildController.IsPaused() == true
+	end)
+	frozenCheck = {
+		paused = paused,
+		walkSpeed = if humanoid then humanoid.WalkSpeed else nil,
+		jump = if humanoid then (if humanoid.UseJumpPower then humanoid.JumpPower else humanoid.JumpHeight) else nil,
+	}
+	if humanoid and (not paused or humanoid.WalkSpeed > 0) then
+		warn(`[ChestArena] déplacements NON coupés : gel {paused}, marche {humanoid.WalkSpeed}`)
+	end
+end
+
+-- Masquage du HUD (Cinematic/Heritage/UiHider), chargé sans attente : absent, le HUD reste et rien ne bloque.
+local hiderModule: any = nil
+local hiderTried = false
+
+local function hider(): any
+	if not hiderTried then
+		hiderTried = true
+		local ok, result = pcall(function(): any
+			local folder = Client:FindFirstChild("Cinematic")
+			local heritage = if folder then folder:FindFirstChild("Heritage") else nil
+			local module = if heritage then heritage:FindFirstChild("UiHider") else nil
+			return if module and module:IsA("ModuleScript") then require(module) else nil
+		end)
+		if ok then
+			hiderModule = result
+		else
+			warn(`[ChestArena] masquage du HUD indisponible : {result}`)
+		end
+	end
+	return hiderModule
+end
+
+-- Écrans gardés allumés : ceux de l'arène (Config) + ceux de l'interface des coffres (ArenaKeep, ui-ux), relus à chaque
+-- scène (un écran ajouté par l'ui-ux est pris sans toucher à ce fichier).
+local function hudKeep(): { string }
+	local keep = table.clone(ChestArena.HudKeep)
+	pcall(function()
+		local ui = Client:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("ChestOpeningRules") else nil
+		if module and module:IsA("ModuleScript") then
+			local rules = require(module) :: any
+			if typeof(rules.ArenaKeep) == "table" then
+				for _, name in rules.ArenaKeep do
+					if typeof(name) == "string" and not table.find(keep, name) then
+						table.insert(keep, name)
+					end
+				end
+			end
+		end
+	end)
+	return keep
+end
+
+local function hideHud(): any
+	local module = hider()
+	if module == nil then
+		return nil
+	end
+	local ok, state = pcall(module.Begin, hudKeep())
+	if not ok then
+		warn(`[ChestArena] HUD non masqué : {state}`)
+		return nil
+	end
+	return state
+end
+
+local function showHud(state: any)
+	local module = hider()
+	if state == nil or module == nil then
+		return
+	end
+	local ok, err = pcall(module.End, state)
+	if not ok then
+		warn(`[ChestArena] HUD non rendu : {err}`)
+	end
 end
 
 local PAUSE_REASON = "ChestArena"
@@ -294,6 +389,7 @@ local function takeOver(p: Playback, camera: Camera)
 		fov = camera.FieldOfView,
 		controls = controls,
 		paused = true,
+		hud = hideHud(),
 	}
 	camera.CameraType = Enum.CameraType.Scriptable
 	if controls then
@@ -302,6 +398,7 @@ local function takeOver(p: Playback, camera: Camera)
 		end)
 	end
 	PromptGate.Set(PAUSE_REASON, true)
+	checkFrozen()
 end
 
 local function giveBack(p: Playback)
@@ -357,6 +454,7 @@ local function giveBack(p: Playback)
 	if saved.paused then
 		setPaused(false)
 	end
+	showHud(saved.hud)
 end
 
 -- ===== Fin =====
@@ -487,9 +585,9 @@ local function applySlots(p: Playback, scene: Scene)
 	for index, display in scene.slots do
 		local entry = p.plan.slots[index]
 		if entry then
-			ArenaScene.SetItem(display, entry.item, ChestArena.Neutral)
-			display.billboard.Enabled = false
-			display.gem.Transparency = 1
+			ArenaScene.SetItem(display, entry.item, ChestArena.Neutral) -- caché jusqu'à sa sortie du coffre
+		else
+			ArenaScene.ShowItem(display, false)
 		end
 	end
 end
@@ -583,11 +681,12 @@ local function winnerPoint(p: Playback, scene: Scene, t: number): Vector3
 end
 
 local function heroEye(scene: Scene, item: Vector3): Vector3
+	local c = ChestArena.Camera
 	local marker = scene.markers[ChestArena.Assets.HeroMarker]
 	if marker then
-		return marker.Position
+		-- Repère de l'Art : sa direction, ramené au gros plan (planche du 2026-12-11).
+		return R.ClampEye(item, marker.Position, c.heroDistance + c.heroBelow)
 	end
-	local c = ChestArena.Camera
 	return R.HeroEye(item, scene.markers.CameraZoom.Position, c.heroDistance, c.heroBelow)
 end
 
@@ -752,6 +851,9 @@ local function placeItems(p: Playback, scene: Scene, t: number, now: number)
 	local stepRank = if climb.step > 0 then R.Rank(tl.steps[climb.step].rarity) else 0
 	local winnerRarity = p.plan.rarity
 	local swapping = tr.swap > 0 and t < tr.itemsOut
+	local camera = Workspace.CurrentCamera
+	local camEye = if camera then camera.CFrame.Position else ring.Position
+	local swayAmp = if p.opts.reduced then 0 else ChestArena.Medallion.sway
 	for index, display in scene.slots do
 		local entry = p.plan.slots[index]
 		local offset = R.SlotOffset(index, count, radius, angle)
@@ -763,12 +865,12 @@ local function placeItems(p: Playback, scene: Scene, t: number, now: number)
 		local visible = u ~= nil and not swapping and not (isWinner and t >= tl.stopAt)
 		if visible then
 			local at = if (u :: number) < 1 then R.Arc(origin, top, u :: number, arc) else top
-			display.gem.CFrame = CFrame.new(at) * CFrame.Angles(math.rad(45), 0, math.rad(45))
-			display.billboard.Size = UDim2.fromScale(ChestArena.ItemSize * scale, ChestArena.ItemSize * scale)
+			at += Vector3.new(0, ChestArena.ItemHover, 0)
+			-- Médaillon tourné vers la caméra, qui se balance doucement (tourner sur lui-même montrerait sa tranche).
+			local sway = swayAmp * math.sin(2 * math.pi * now / ChestArena.Items.spinSeconds + index)
+			ArenaScene.PlaceItem(display, at, camEye, sway, scale)
 		end
-		if display.billboard.Enabled ~= visible then
-			display.billboard.Enabled = visible
-		end
+		ArenaScene.ShowItem(display, visible)
 		-- Couleur et éclat : neutres avant l'escalier ; puis rareté de l'objet ; pâles quand dépassés.
 		local rank = if entry then R.Rank(entry.item.rarity) else 0
 		local fade = 0
@@ -793,12 +895,7 @@ local function placeItems(p: Playback, scene: Scene, t: number, now: number)
 			local color = if colored
 				then ChestArena.RarityGlow[(entry :: SlotEntry).item.rarity] or ChestArena.Neutral
 				else ChestArena.Neutral
-			for _, g in display.glow do
-				g.Color = color
-				g.Transparency = fade
-			end
-			display.gem.Color = color
-			display.gem.Transparency = if visible then 0.15 + fade * 0.7 else 1
+			ArenaScene.TintItem(display, color, fade)
 		end
 	end
 	-- Objet gagné en 3D : dès l'arrêt de la roue (plongée), tourne sur lui-même (ralenti compris).
@@ -812,8 +909,15 @@ local function placeItems(p: Playback, scene: Scene, t: number, now: number)
 			local item = winnerPoint(p, scene, t)
 			local eye = heroEye(scene, item)
 			local target = R.RevealItemSize((eye - item).Magnitude, ChestArena.Camera.diveFov)
-			local size = target * (0.6 + 0.4 * ease("OutBack", window(t, tl.stopAt, tl.burstAt)))
-			local spin = if p.opts.reduced then 0 else p.fxClock * 2 * math.pi / ChestArena.Items.spinSeconds
+			-- Part de la taille du médaillon du socle (aucun saut à l'arrêt), finit à la taille du gros plan.
+			local from = ChestArena.Medallion.diameter
+			local size = from + (target - from) * ease("OutCubic", window(t, tl.stopAt, tl.burstAt))
+			local turn = p.fxClock * 2 * math.pi / ChestArena.Items.spinSeconds
+			-- Modèle 3D : un tour en spinSeconds ; médaillon : balancement (un tour complet montrerait sa tranche).
+			local spin = if p.opts.reduced
+				then 0
+				elseif hero.medallion then math.rad(ChestArena.Medallion.sway) * math.sin(turn)
+				else turn
 			local face = CFrame.lookAt(item, Vector3.new(eye.X, item.Y, eye.Z))
 			ArenaScene.PlaceHero(hero, face * CFrame.Angles(0, spin, 0), size)
 		end
@@ -851,7 +955,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local dim = R.DimLevel(tl, t, o.reduceFlashes)
 	scene.grade.Brightness = -0.3 * dim
 	for light, base in p.lightBase do
-		light.Brightness = base * (1 - dim)
+		light.Brightness = R.RarityLightLevel(base, dim)
 	end
 	ArenaAudio.Duck(1 - 0.8 * dim)
 	-- Colonne de lumière : du couvercle à l'arrêt de la roue.
@@ -902,10 +1006,12 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local level = R.FlashAt(flash, since)
 	local hitAt = if tl.special > 0 then R.SpecialHitAt(tl) else math.huge
 	if t >= hitAt then
-		level = math.max(level, 3 * (1 - window(t, hitAt, hitAt + 0.4)))
+		local hit = if o.reduceFlashes then ChestArena.Flash.reducedPeak else ChestArena.Flash.specialHit
+		level = math.max(level, hit * (1 - window(t, hitAt, hitAt + 0.4)))
 	end
 	scene.flash.Brightness = level
-	scene.flash.Color = if flash.white and t < hitAt then Color3.new(1, 1, 1) else plan.color
+	-- Blanc seulement pendant Flash.whiteSeconds après l'explosion (quelques images), puis couleur de la rareté.
+	scene.flash.Color = if R.FlashWhite(flash, since) and t < hitAt then Color3.new(1, 1, 1) else plan.color
 	-- Rayons de l'explosion (dans le plan de l'image, autour de l'objet) ; séquence spéciale : orbiteurs.
 	local camera = Workspace.CurrentCamera
 	local recipe = R.TimingFor(plan.rarity).recipe
@@ -925,7 +1031,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 		local spin = if o.reduced then 0 else (p.fxClock * (if recipe == "Prism" then 1.6 else 0.6))
 		local reach = if soft then 3 + 3 * e else 2 + 10 * (1 - (1 - e) ^ 3)
 		local transparency = if soft then 0.6 + 0.4 * e else 0.1 + 0.9 * e ^ 1.5
-		local rayColor = if flash.white then plan.color:Lerp(Color3.new(1, 1, 1), 0.55) else plan.color
+		local rayColor = if R.FlashWhite(flash, since) then plan.color:Lerp(Color3.new(1, 1, 1), 0.3) else plan.color
 		for index, ray in scene.rays do
 			if index <= n then
 				local a = (index / n) * 2 * math.pi + spin
@@ -1559,6 +1665,9 @@ function ChestArenaController.GetDebug(): { [string]: any }
 		built = ArenaScene.IsBuilt(),
 		greybox = if p and p.scene then p.scene.greybox else nil,
 		missingSounds = ArenaAudio.MissingIds(),
+		hudHidden = if p and p.saved then p.saved.hud ~= nil else nil,
+		controlsModule = if p and p.saved then p.saved.controls ~= nil else nil,
+		frozen = frozenCheck,
 	}
 end
 
@@ -1588,7 +1697,12 @@ local function report(handle: PlayHandle, label: string)
 			.. `son à {string.format("%.2f", info.soundAt)} s (lu depuis {string.format("%.2f", info.soundFrom)} s)`
 	)
 	handle.ChestRevealed:Connect(function(index: number)
-		print(`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s`)
+		local now = ChestArenaController.GetDebug()
+		local frozen = now.frozen or {}
+		print(
+			`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s ; HUD caché `
+				.. `{now.hudHidden} ; gel {frozen.paused}, marche {frozen.walkSpeed}, saut {frozen.jump}`
+		)
 	end)
 	handle.Finished:Once(function(outcome: ArenaOutcome)
 		print(

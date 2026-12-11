@@ -88,6 +88,15 @@ export type ArenaLighting = {
 	BloomIntensity: number,
 	BloomSize: number,
 	BloomThreshold: number,
+	-- Étalonnage de la scène (ColorCorrection de ArenaScene) : contraste et saturation gardés dans les couleurs vives.
+	GradeContrast: number,
+	GradeSaturation: number,
+	-- Lumières de rareté (HaloLight, PedestalLight, lumières MET_RarityColor de l'Art) : part de leur intensité d'origine.
+	RarityLightScale: number,
+	-- Pièces Neon de rareté (anneau du halo, runes, lueurs des socles) : luminance gardée sous le seuil du Bloom.
+	RarityNeonScale: number,
+	-- Colonne de lumière du couvercle : opacité maximale (0..1).
+	ColumnOpacity: number,
 }
 
 export type RevealFraming = {
@@ -203,6 +212,8 @@ export type ChestArenaConfig = {
 		reducedRise: number,
 		reducedFall: number,
 		whiteFromRank: number,
+		whiteSeconds: number, -- le cœur blanc ne dure que ces secondes après l'explosion (quelques images)
+		specialHit: number, -- éclat (couleur de la rareté) du coup final de la séquence spéciale
 	},
 	Particles: { reducedFactor: number, lowFactor: number, dustRate: number, maxBurst: number, maxAlive: number },
 	MaxRays: number,
@@ -218,6 +229,12 @@ export type ChestArenaConfig = {
 	DebugAttribute: string,
 	Lighting: ArenaLighting,
 	Reveal: RevealFraming,
+	-- Écrans de PlayerGui gardés allumés quand l'arène cache le HUD (Cinematic/Heritage/UiHider) ; s'ajoutent à
+	-- UI/ChestOpeningRules.ArenaKeep (ui-ux), relu à chaque scène.
+	HudKeep: { string },
+	-- Médaillons de glace des socles (storyboard §7 point 11, repli sans modèle 3D) : diamètre (studs), part de la
+	-- couleur de rareté dans la glace, taille du cœur lumineux.
+	Medallion: { diameter: number, tint: number, core: number, sway: number },
 }
 
 local function timing(
@@ -496,11 +513,13 @@ local ChestArena: ChestArenaConfig = {
 		stepShake = 0.05,
 		impactShake = 0.12,
 		rattleShake = table.freeze({ 0, 0.05, 0.08 }),
-		diveFov = 38,
+		-- Gros plan final (planche du 2026-12-11 : plongée à peine visible, objet petit) : œil à 3 studs de l'objet,
+		-- champ 34° (la vue large est à 50°), objet à 34 % de la hauteur de l'image.
+		diveFov = 34,
 		diveRoll = 3,
 		diveArc = 3,
-		heroDistance = 5.2,
-		heroBelow = 0.5,
+		heroDistance = 3,
+		heroBelow = 0.35,
 		slowmoFov = 2,
 		revealOrbit = 2,
 		revealFov = 0.5,
@@ -556,22 +575,26 @@ local ChestArena: ChestArenaConfig = {
 	-- Coffre posé selon le genre ouvert (DEC-160 point 2). Coffre de glace du cadeau du jour : coffre de son plancher.
 	KindChest = table.freeze({ Pine = "Common", Alpine = "Rare", Summit = "Epic", Glow = "Legendary" }),
 	KindChestDefault = "Common",
+	-- Éclair de l'explosion (planche du 2026-12-11 : image presque blanche) : pics plus bas, descente plus courte, et
+	-- blanc seulement pendant `whiteSeconds` (≈ 7 images à 60 i/s), puis la couleur de la rareté.
 	Flash = table.freeze({
 		peak = table.freeze({
-			Common = 2,
-			Rare = 2.5,
-			Epic = 3,
-			Legendary = 4,
-			Mythic = 5,
-			Divine = 6,
-			Limited = 6,
+			Common = 1.5,
+			Rare = 1.8,
+			Epic = 2.2,
+			Legendary = 2.6,
+			Mythic = 3,
+			Divine = 3.4,
+			Limited = 3.4,
 		}),
-		rise = 0.15,
-		fall = 0.8,
-		reducedPeak = 1.2,
+		rise = 0.08,
+		fall = 0.5,
+		reducedPeak = 1,
 		reducedRise = 0.6,
 		reducedFall = 1.2,
 		whiteFromRank = 4,
+		whiteSeconds = 0.12,
+		specialHit = 1.8,
 	}),
 	-- Budget PS5 et mobile (Art Bible §55.3, storyboard §6) : une émission ≤ 60, ≤ 150 particules vivantes.
 	Particles = table.freeze({ reducedFactor = 0.4, lowFactor = 0.5, dustRate = 4, maxBurst = 60, maxAlive = 150 }),
@@ -677,28 +700,45 @@ local ChestArena: ChestArenaConfig = {
 	}),
 	DisplayOrder = 29,
 	DebugAttribute = "MET_DebugArena",
+	-- Planche du 2026-12-11 (essai Mythique) : dès la 2e moitié (violet, rose), l'image devenait presque blanche et la
+	-- grotte disparaissait. Exposition, ambiance et Bloom baissés (ambiance proposée par la fiche de l'Art : #1E2A3A,
+	-- seuil du Bloom 1,6), lumières et Neon de rareté retenus, contraste et saturation remontés.
 	Lighting = table.freeze({
 		ClockTime = 0.6,
-		Brightness = 1,
-		ExposureCompensation = 0.15,
-		Ambient = Color3.fromHex("303A62"),
-		OutdoorAmbient = Color3.fromHex("5A6AA4"),
-		ColorShiftTop = Color3.fromHex("A8BCEE"),
-		ColorShiftBottom = Color3.fromHex("34467A"),
+		Brightness = 0.6,
+		ExposureCompensation = -0.35,
+		Ambient = Color3.fromHex("1E2A3A"),
+		OutdoorAmbient = Color3.fromHex("2A3458"),
+		ColorShiftTop = Color3.fromHex("8296C8"),
+		ColorShiftBottom = Color3.fromHex("1E2A4A"),
 		FogEnd = 100_000,
 		AtmosphereDensity = 0,
 		AtmosphereHaze = 0,
 		AtmosphereGlare = 0,
 		AtmosphereOffset = 0,
-		BloomIntensity = 0.5,
-		BloomSize = 24,
-		BloomThreshold = 1.2,
+		BloomIntensity = 0.3,
+		BloomSize = 16,
+		BloomThreshold = 1.6,
+		GradeContrast = 0.18,
+		GradeSaturation = 0.28,
+		RarityLightScale = 0.55,
+		RarityNeonScale = 0.78,
+		ColumnOpacity = 0.35,
 	}),
 	Reveal = table.freeze({
-		ScreenHeight = 0.24,
-		AboveCenter = 0.12,
+		ScreenHeight = 0.34,
+		AboveCenter = 0.06,
 		MinItemStuds = 0.6,
 	}),
+	HudKeep = table.freeze({
+		"MET_ChestArenaOverlay",
+		"MET_ChestArenaSkip",
+		"MET_RarityRevealVeil",
+		"MET_RarityReveal",
+		"MET_FrostScreen",
+		"MET_GadgetBagPick",
+	}),
+	Medallion = table.freeze({ diameter = 1.7, tint = 0.3, core = 0.5, sway = 25 }),
 }
 
 -- Contrôles au chargement (une erreur ici empêche une Config incohérente d'atteindre le jeu).
