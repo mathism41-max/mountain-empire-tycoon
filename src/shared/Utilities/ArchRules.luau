@@ -122,6 +122,23 @@ function ArchRules.IsHintPad(padId: unknown, on: boolean): boolean
 	return table.find(NewStart.ArchGroundPads, padId :: string) == nil
 end
 
+-- Plaques Hint de l'arche NOUVELLEMENT inscrites (dans `after`, absentes de `before`), triées ; vide drapeau éteint.
+-- Utilisé par Services/PadService.syncDonePads : une pastille achetée par la fiche (Welcome3) envoie ses clients comme
+-- la plaque l'aurait fait (QA 2026-12-11 : l'appel était dans syncHiredPads, qui n'inscrit que des plaques Hire).
+function ArchRules.NewHintPads(before: { [string]: any }, after: { [string]: any }, on: boolean): { string }
+	local out: { string } = {}
+	if not on then
+		return out
+	end
+	for id in after do
+		if before[id] == nil and ArchRules.IsHintPad(id, true) then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out)
+	return out
+end
+
 -- Attribut MET_Layers de l'Art (« 0:Case9;1:PillarLanterns;3:Speaker,PotFirs;… ») -> couche -> niveau. Lecture
 -- méfiante (texte borné, niveaux 0..10) ; sert à vérifier que le modèle importé et la Config disent la même chose.
 function ArchRules.ParseLayersAttribute(value: unknown): { [string]: number }

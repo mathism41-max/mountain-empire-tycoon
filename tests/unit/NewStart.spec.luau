@@ -19,6 +19,7 @@ local ArchRules = require(Shared.Utilities.ArchRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
+local PadRules = require(Shared.Utilities.PadRules)
 local V1Rules = require(Shared.Utilities.V1Rules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
@@ -521,5 +522,57 @@ return function(test: TestKit.TestFn)
 		Equal(V1Rules.InCabinBox(Vector3.new(10, 0, 0), size, 1.5), true, "bord + marge")
 		Equal(V1Rules.InCabinBox(Vector3.new(11, 0, 0), size, 1.5), false, "dehors")
 		Equal(V1Rules.InCabinBox(Vector3.new(0, -6, 0), size, 1.5), false, "au pied de l'arbre")
+	end)
+
+	-- ===== Relecture QA du 2026-12-11 (docs/reports/qa-nouveau-debut-lots1-2-2026-12-11.md) =====
+
+	-- QA-NS-01 : pas de prime à la pastille de Léa d'un ancien profil (embauchée avant cette session).
+	test("QA lots 1-2 : HireFirst seulement pour une 1re embauche de la session", function()
+		local base = { awakening = true, hiredNow = true, hiredAtLoad = false, completed = false }
+		local function due(changes: { [string]: any }): boolean
+			local input = table.clone(base) :: any
+			for key, value in changes do
+				input[key] = if value == "none" then nil else value
+			end
+			return NewStartRules.HireFirstDue(input)
+		end
+		Equal(due({}), true, "1re embauche pendant le Réveil : prime")
+		Equal(due({ hiredAtLoad = true }), false, "Léa embauchée au chargement : pastille sans prime")
+		Equal(due({ hiredAtLoad = "none" }), false, "relevé du chargement inconnu : refus prudent")
+		Equal(due({ hiredNow = false }), false, "personne d'embauché")
+		Equal(due({ awakening = false }), false, "Réveil fini")
+		Equal(due({ completed = true }), false, "une seule fois par sauvegarde")
+	end)
+
+	test("QA lots 1-2 : clients de Welcome3 achetée par la fiche (syncDonePads, pas syncHiredPads)", function()
+		local before = { OpenSlope = 1, OpenTBar = 1, RentalCabin = 1, Welcome1 = 1, Welcome2 = 1 }
+		local onboarding = { phase = "Awakening", pads = before } :: any
+		-- Pastille Ads 3 achetée par la fiche de l'arche : MarkDonePads inscrit Welcome3 (rang 3 sur Ads).
+		local done = PadRules.MarkDonePads(onboarding, function(spec: any): number?
+			if spec.target == "WelcomeSign" and spec.line == "Ads" then
+				return 3
+			end
+			return nil
+		end, 100)
+		True(done ~= nil and done.Welcome3 ~= nil, "Welcome3 marquée faite")
+		Equal(join(ArchRules.NewHintPads(before, done or {}, true)), "Welcome3", "allumé : clients envoyés")
+		Equal(join(ArchRules.NewHintPads(before, done or {}, false)), "", "éteint : rien (comme aujourd'hui)")
+		Equal(join(ArchRules.NewHintPads(done or {}, done or {}, true)), "", "déjà inscrite : rien de plus")
+		-- Ce que voyait l'ancien emplacement (syncHiredPads) : seulement des plaques Hire, jamais une plaque Hint.
+		local hired = PadRules.MarkHiredPads(onboarding, function(post: string): boolean
+			return post == "Tickets"
+		end, 100)
+		True(hired ~= nil and hired.HireTickets ~= nil, "HireTickets marquée par l'embauche")
+		Equal(join(ArchRules.NewHintPads(before, hired or {}, true)), "", "syncHiredPads ne voit aucune plaque Hint")
+		Equal(numbers(WelcomeRules.PadSkiersFor("Welcome3", true, false, true) or {}), "8", "1 client à 8 s")
+	end)
+
+	test("QA lots 1-2 : drapeau éteint, l'ancienne cabane garde le cylindre (InsideBoxSize)", function()
+		local oldCabin = Vector3.new(8.9, 7.3, 6.9) -- attribut InsideSize de l'ancienne cabane (treehouse_2)
+		Nil(V1Rules.InsideBoxSize(false, oldCabin), "éteint : cylindre d'aujourd'hui (QA-NS-03)")
+		Equal(V1Rules.InsideBoxSize(true, oldCabin), oldCabin, "allumé : boîte du modèle")
+		Nil(V1Rules.InsideBoxSize(true, Vector3.zero), "taille nulle refusée")
+		Nil(V1Rules.InsideBoxSize(true, Vector3.new(0 / 0, 1, 1)), "NaN refusé")
+		Nil(V1Rules.InsideBoxSize(true, "8,7,6"), "pas un Vector3")
 	end)
 end

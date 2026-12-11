@@ -444,6 +444,20 @@ function V1Rules.InCabinZone(offset: Vector3, radius: number, minHeight: number,
 	return flat <= radius and offset.Y >= minHeight and offset.Y <= maxHeight
 end
 
+-- Lot 11 : taille de la boîte « dans le chalet » à utiliser (attribut InsideSize du modèle), nil = cylindre
+-- d'aujourd'hui (InCabinZone). `newStart` = Utilities/NewStartLayout.IsOn(). QA 2026-12-11 : l'ANCIENNE cabane porte
+-- aussi InsideZone et InsideSize (assets/models/v1/treehouse_2_parts.json) : drapeau éteint, toujours nil.
+function V1Rules.InsideBoxSize(newStart: boolean, value: unknown): Vector3?
+	if not newStart or typeof(value) ~= "Vector3" then
+		return nil
+	end
+	local size = value :: Vector3
+	if size.X ~= size.X or size.Y ~= size.Y or size.Z ~= size.Z or size.Magnitude <= 0 then
+		return nil
+	end
+	return size
+end
+
 -- Lot 11 : zone « dans le chalet » = boîte orientée. `offset` = position du personnage dans le repère du repère
 -- `InsideZone` ; `size` = InsideSize (studs, complet), `margin` ajouté de chaque côté.
 function V1Rules.InCabinBox(offset: Vector3, size: Vector3, margin: number): boolean

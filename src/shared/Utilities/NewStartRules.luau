@@ -1,5 +1,5 @@
 --!strict
--- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café. Propriétaire : lead-luau-developer.
+-- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café ; prime HireFirst (lot 2, DEC-143). Propriétaire : lead-luau-developer.
 --
 -- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 2, LatestSecondsAfter = 40, LatestSessionSeconds = 130).
 -- Utilisé par Services/NewStartService seulement si Utilities/NewStartLayout.IsOn() ; testé par tests/unit/NewStart.spec.
@@ -41,6 +41,21 @@ function NewStartRules.CinematicDue(input: CinematicInput): (boolean, CinematicR
 		return true, "Session"
 	end
 	return false, nil
+end
+
+-- Prime HireFirst (DEC-143, « Embauche ta 1re employée ») : relue à chaque CrewChanged, qui part aussi à chaque
+-- pastille d'un employé (CrewService.Train), pas seulement à l'embauche.
+export type HireFirstInput = {
+	awakening: boolean, -- phase « Réveil » (le début n'est pas fini)
+	hiredNow: boolean, -- au moins un employé embauché maintenant
+	hiredAtLoad: boolean?, -- au moins un employé embauché au chargement du profil ; nil = inconnu (refus prudent)
+	completed: boolean, -- HireFirst déjà dans objectivesCompleted
+}
+
+-- QA 2026-12-11 (relecture des lots 1 et 2) : un profil qui avait DÉJÀ un employé au chargement ne reçoit jamais la
+-- prime (sinon la 1re pastille de Léa versait +2 500 € à un ancien profil encore au Réveil).
+function NewStartRules.HireFirstDue(input: HireFirstInput): boolean
+	return input.awakening and input.hiredNow and input.hiredAtLoad == false and not input.completed
 end
 
 return table.freeze(NewStartRules)

@@ -9,7 +9,7 @@
 -- Pas encore fait (lot 4) : OpenTBar accordé par la fin de la cinématique, nouvel ordre des plaques.
 -- Lot 2 (DEC-143) : objectif HireFirst (« Embauche ta 1re employée », +2 500 €, Utilities/NewStartEconomy) validé à
 -- l'EMBAUCHE d'un 1er employé pendant le Réveil (CrewService.CrewChanged), jamais au chargement (un ancien profil qui
--- avait déjà Léa ne reçoit rien en plus). Décor fixe de la place et du quai (Config/NewStart.PlaceDecor : quai, abri,
+-- avait déjà Léa ne reçoit rien en plus : relevé des embauches au chargement, NewStartRules.HireFirstDue, QA 2026-12-11). Décor fixe de la place et du quai (Config/NewStart.PlaceDecor : quai, abri,
 -- grand sapin, feu) posé dans Station/NewStartPlaza de la vallée occupée, vu de tous ; ses couches cachées (abri :
 -- « Decor ») sont montrées par Controllers/ArchController (niveau 7 de l'arche).
 --
@@ -135,9 +135,13 @@ function NewStartService.GetDebug(player: Player): { [string]: any }?
 	}
 end
 
--- MET_Debug « NewStart » après ResetProfile : compteurs de la session remis à zéro.
+-- MET_Debug « NewStart » après ResetProfile : compteurs de la session remis à zéro (et relevé des embauches refait,
+-- défini plus bas).
+local resetHiredAtLoad: (Player) -> ()
+
 function NewStartService.ResetForDebug(player: Player)
 	states[player] = nil
+	resetHiredAtLoad(player)
 end
 
 -- ===== Objectif HireFirst (DEC-143) =====
@@ -155,15 +159,33 @@ local function anyHired(player: Player): boolean
 	return false
 end
 
+-- QA 2026-12-11 : employé(s) déjà embauché(s) au chargement du profil (CrewChanged part aussi à chaque pastille
+-- d'un employé : sans ce relevé, la 1re pastille de Léa d'un ancien profil au Réveil versait HireFirst).
+local hiredAtLoad: { [Player]: boolean } = {}
+
+resetHiredAtLoad = function(player: Player)
+	hiredAtLoad[player] = if PlayerDataService.GetProfile(player) then anyHired(player) else nil
+end
+
 local function onCrewChanged(player: Player)
 	if not NewStartLayout.IsOn() then
 		return
 	end
 	local profile = PlayerDataService.GetProfile(player)
-	if profile == nil or not PadRules.IsActive((profile.Data :: any).onboarding) then
-		return -- Réveil fini : un ancien profil ne reçoit pas la prime (total des primes inchangé)
+	if profile == nil then
+		return
 	end
-	if anyHired(player) and not ObjectiveService.IsCompleted(player, NewStartEconomy.HireFirstId :: any) then
+	local input: NewStartRules.HireFirstInput = {
+		awakening = PadRules.IsActive((profile.Data :: any).onboarding), -- Réveil fini : pas de prime
+		hiredNow = anyHired(player),
+		hiredAtLoad = hiredAtLoad[player],
+		completed = ObjectiveService.IsCompleted(player, NewStartEconomy.HireFirstId :: any),
+	}
+	local due = NewStartRules.HireFirstDue(input)
+	if input.hiredAtLoad == nil and input.awakening and input.hiredNow and not input.completed then
+		warn(`[NewStart] {player.UserId} : embauches au chargement inconnues, prime HireFirst refusée par prudence`)
+	end
+	if due then
 		local ok, refusal = ObjectiveService.Complete(player, NewStartEconomy.HireFirstId)
 		if not ok then
 			warn(`[NewStart] {player.UserId} : prime HireFirst non versée ({refusal})`)
@@ -274,8 +296,18 @@ function NewStartService.Init() end
 function NewStartService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
+		hiredAtLoad[player] = nil
 		clearPlaza(player)
 	end)
+	-- Relevé des embauches au chargement (avant toute embauche ou pastille de la session), drapeau allumé ou non.
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		resetHiredAtLoad(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		if hiredAtLoad[player] == nil and PlayerDataService.GetProfile(player) ~= nil then
+			resetHiredAtLoad(player)
+		end
+	end
 	CrewService.CrewChanged:Connect(onCrewChanged)
 	ValleyService.ValleyOccupied:Connect(function(player: Player, index: number)
 		local ok, err = pcall(buildPlaza, player, index)

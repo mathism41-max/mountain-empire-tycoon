@@ -304,17 +304,7 @@ local function syncHiredPads(data: any): boolean
 	if pads == nil then
 		return false
 	end
-	local before = data.onboarding.pads
 	setOnboarding(data, { pads = pads })
-	-- Nouveau début, lot 2 : une pastille de l'arche achetée par la fiche (Welcome3) envoie ses clients comme la
-	-- plaque l'aurait fait (VisitorService.SendPadSkiers ; différé : jamais au milieu d'un achat).
-	if NewStartLayout.IsOn() then
-		for id in pads do
-			if before[id] == nil and ArchRules.IsHintPad(id, true) then
-				task.defer(VisitorService.SendPadSkiers, player, id)
-			end
-		end
-	end
 	return true
 end
 
@@ -364,7 +354,15 @@ local function syncDonePads(player: Player, data: any): boolean
 	if pads == nil then
 		return false
 	end
+	local before = data.onboarding.pads
 	setOnboarding(data, { pads = pads })
+	-- Nouveau début, lot 2 : une pastille de l'arche achetée par la fiche (Welcome3) envoie ses clients comme la
+	-- plaque l'aurait fait (VisitorService.SendPadSkiers : accueil en cours, une fois par plaque et par session ;
+	-- différé : jamais au milieu d'un achat). QA 2026-12-11 : déplacé depuis syncHiredPads (plaques Hire seulement,
+	-- et `player` hors de portée) où il ne partait jamais.
+	for _, id in ArchRules.NewHintPads(before, pads, NewStartLayout.IsOn()) do
+		task.defer(VisitorService.SendPadSkiers, player, id)
+	end
 	return true
 end
 

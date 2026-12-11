@@ -1016,12 +1016,15 @@ function V1Service.GetTreehouseFrame(player: Player): CFrame?
 end
 
 -- Lot 11 : zone « dans le chalet » du chalet dans l'arbre fini : repère `InsideZone` (monde) et attribut `InsideSize`
--- du modèle de l'étape 2 ; (nil, nil) pour l'ancienne cabane ou un repère absent (TreehouseService garde le cylindre).
+-- du modèle de l'étape 2 ; (nil, nil) drapeau éteint (ancienne cabane) ou repère absent (TreehouseService garde le
+-- cylindre).
 function V1Service.GetTreehouseInside(player: Player): (CFrame?, Vector3?)
 	local session = sessions[player]
 	local data = profileData(player)
 	local config = V1Rules.Config("Treehouse")
-	if session == nil or data == nil or config == nil or not V1Rules.IsDone(v1Of(data), "Treehouse") then
+	-- QA 2026-12-11 : drapeau éteint, l'ancienne cabane (qui porte aussi InsideZone / InsideSize) garde le cylindre.
+	local on = NewStartLayout.IsOn()
+	if not on or session == nil or data == nil or config == nil or not V1Rules.IsDone(v1Of(data), "Treehouse") then
 		return nil, nil
 	end
 	local piece = session.pieces[config.Steps[#config.Steps].Plate]
@@ -1030,8 +1033,8 @@ function V1Service.GetTreehouseInside(player: Player): (CFrame?, Vector3?)
 		return nil, nil
 	end
 	for _, descendant in piece:GetDescendants() do
-		local size = descendant:GetAttribute(V1Look.Cabin.InsideSizeAttribute)
-		if typeof(size) == "Vector3" and size.Magnitude > 0 then
+		local size = V1Rules.InsideBoxSize(on, descendant:GetAttribute(V1Look.Cabin.InsideSizeAttribute))
+		if size then
 			return marker.WorldCFrame, size
 		end
 	end
