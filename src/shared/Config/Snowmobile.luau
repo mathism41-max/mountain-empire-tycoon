@@ -94,9 +94,14 @@ export type SnowmobileConfig = {
 	-- "SkinSnowmob" : SnowmobFlames, SnowmobChrome, SnowmobPioneer) et motoneige de l'aurore (objet de glisse "Ride").
 	-- Choix de l'habillage : Utilities/SnowmobileRules.SkinOf ; pose : Services/SnowmobileService (au départ).
 	Skins: { [string]: SkinSpec },
-	-- Sans écran d'équipement de la collection (aucune Remote ne pose encore l'emplacement "SkinSnowmob" ni "Ride",
-	-- 2026-12-11), un habillage POSSÉDÉ s'applique quand rien n'est équipé : premier de cette liste (rareté décroissante).
+	-- Choix AUTOMATIQUE (aucun habillage choisi par le joueur, ou choix « le plus rare » de l'écran des habillages) : un
+	-- habillage POSSÉDÉ s'applique quand rien n'est équipé : premier de cette liste (rareté décroissante).
 	OwnedSkinOrder: { string },
+	-- Écran des habillages (2026-12-11, Utilities/SnowmobileSkinRules, Remote SnowmobileSkinEquip) : LISTE FERMÉE des
+	-- choix, dans l'ordre des cartes. OriginSkin = la motoneige d'origine (toujours possédée, sans peinture) ; les autres
+	-- identifiants ont une peinture dans Skins. Le choix est sauvegardé dans collection.snowSkin (sous-clé `ms`).
+	OriginSkin: string,
+	SkinCards: { string },
 	Ability: AbilityConfig,
 }
 
@@ -200,6 +205,9 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 		},
 	},
 	OwnedSkinOrder = { "SnowmobileAurora", "SnowmobEmber", "SnowmobChrome", "SnowmobFlames" },
+	OriginSkin = "Origin",
+	-- Cartes : origine, puis rareté croissante (Épique, Légendaire, Mythique, Divin des coffres, Divin du pack).
+	SkinCards = { "Origin", "SnowmobFlames", "SnowmobChrome", "SnowmobEmber", "SnowmobileAurora", "SnowmobPioneer" },
 	Ability = {
 		DashKick = 14,
 		DashFadeSeconds = 0.6,
@@ -219,6 +227,13 @@ assert(
 for _, id in Snowmobile.OwnedSkinOrder do
 	assert(Snowmobile.Skins[id] ~= nil, `[Config.Snowmobile] OwnedSkinOrder : {id} sans peinture`)
 end
+for index, id in Snowmobile.SkinCards do
+	assert(
+		(index == 1 and id == Snowmobile.OriginSkin) or (index > 1 and Snowmobile.Skins[id] ~= nil),
+		`[Config.Snowmobile] SkinCards : {id} (origine en tête, puis des habillages peints)`
+	)
+end
+assert(Snowmobile.Skins[Snowmobile.OriginSkin] == nil, "[Config.Snowmobile] l'origine n'a pas de peinture")
 assert(
 	Snowmobile.Ability.MinCooldownSeconds > 0 and Snowmobile.Ability.DashKick > 0,
 	"[Config.Snowmobile] capacités : recharge et élan positifs"

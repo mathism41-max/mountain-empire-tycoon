@@ -34,6 +34,10 @@
 --   cb : DEC-136 point 2 (bonus des coffres, Types/ChestBonus.BonusState) : { jour UTC, dixièmes de minute d'argent donnés
 --        ce jour-là, secondes de jeu restantes au bon de réduction, aurore offerte prête 0/1 }. Écrit SEULEMENT s'il
 --        n'est pas à ses défauts (absent = défauts sans correction, aucune migration ni changement de schéma).
+--   ms : 2026-12-11 (écran des habillages de la motoneige, Utilities/SnowmobileSkinRules) : habillage CHOISI. Absent =
+--        automatique ("" en mémoire, le plus rare possédé) ; 0 = motoneige d'origine ("Origin") ; n >= 1 = place n de
+--        l'ordre figé (habillage peint de Config/Snowmobile.Skins, POSSÉDÉ). Écrit SEULEMENT s'il n'est pas automatique
+--        (aucune migration ni changement de schéma). Seul écrivain : SnowmobileService.
 -- Chaînes de bits : alphabet base 64 sûr pour JSON (A-Z a-z 0-9 - _), 6 bits par caractère, bit de poids faible
 -- d'abord, caractères nuls de fin retirés (un profil sans étoile écrit "").
 -- Décodage (mêmes principes que AlphaSave) : champ absent = défaut sans correction ; caractère hors alphabet = champ
@@ -47,6 +51,7 @@ local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local ChestBonus = require(script.Parent.Parent.Types.ChestBonus)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Snowmobile = require(script.Parent.Parent.Config.Snowmobile)
 
 export type KeyState = { week: number, summit: number, ice: number }
 export type HistoryEntry = Chest.HistoryEntry
@@ -74,6 +79,7 @@ export type V6Fields = {
 	tip: TipWindow, -- `tp`
 	purpleSeen: number, -- `vp`
 	chestBonus: ChestBonus.BonusState, -- `cb` (DEC-136 point 2 ; seul écrivain : ChestBonusService)
+	snowSkin: string, -- `ms` (2026-12-11) : "" automatique, "Origin", ou habillage peint possédé (SnowmobileService)
 }
 
 -- Fins des effets de potion actifs (os.time() du serveur ; 0 = rien).
@@ -247,6 +253,7 @@ function CollectionSave.Defaults(): V6Fields
 		tip = { start = 0, count = 0 },
 		purpleSeen = 0,
 		chestBonus = { day = 0, moneyTenths = 0, couponLeft = 0, aurora = 0 },
+		snowSkin = "",
 	}
 end
 
@@ -298,6 +305,14 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 	local tip: TipWindow = collection.tip or defaults.tip
 	local bonus: ChestBonus.BonusState = collection.chestBonus or defaults.chestBonus
 	local bonusDefault = bonus.day == 0 and bonus.moneyTenths == 0 and bonus.couponLeft == 0 and bonus.aurora == 0
+	-- `ms` : choix de l'habillage de la motoneige (absent = automatique ; un identifiant hors du catalogue : absent).
+	local snowSkin = collection.snowSkin
+	local snowSkinCode: number? = nil
+	if snowSkin == Snowmobile.OriginSkin then
+		snowSkinCode = 0
+	elseif typeof(snowSkin) == "string" and snowSkin ~= "" and Snowmobile.Skins[snowSkin] ~= nil then
+		snowSkinCode = Catalog.Index[snowSkin]
+	end
 	local charges: { number } = {}
 	for index, id in POTION_IDS do
 		charges[index] = math.clamp(math.floor(potions[id] or 0), 0, POTION_CHARGES_MAX)
@@ -387,6 +402,7 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 				math.clamp(math.floor(bonus.couponLeft), 0, BONUS_COUPON_MAX),
 				if bonus.aurora == 1 then 1 else 0,
 			},
+		ms = snowSkinCode,
 	}
 end
 
@@ -658,6 +674,25 @@ function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boo
 		}
 	elseif bonus ~= nil then
 		tally.count += 1
+	end
+	-- `ms` (2026-12-11) : habillage choisi. Habillage inconnu, sans peinture ou non possédé : écarté et compté
+	-- (automatique).
+	local skinCode = raw.ms
+	if skinCode ~= nil then
+		local id: string? = nil
+		if skinCode == 0 then
+			id = Snowmobile.OriginSkin
+		elseif typeof(skinCode) == "number" and skinCode == skinCode and math.floor(skinCode) == skinCode then
+			local candidate = order[skinCode]
+			if candidate ~= nil and owned[candidate] and Snowmobile.Skins[candidate] ~= nil then
+				id = candidate
+			end
+		end
+		if id ~= nil then
+			fields.snowSkin = id
+		else
+			tally.count += 1
+		end
 	end
 	return fields
 end

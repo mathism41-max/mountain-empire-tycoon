@@ -585,6 +585,10 @@ return function(test: TestKit.TestFn)
 				-- 2026-12-11 : capacité de l'habillage, SANS argument (élan, klaxon) ; recharge et effet : serveur, aucune
 				-- beauté ni argent (SnowmobileRules.UseAbility, Snowmobile.spec).
 				SnowmobileAbility = true,
+				-- 2026-12-11 : écran des habillages, identifiant de la liste fermée Config/Snowmobile.SkinCards ou nil (seau 3 puis
+				-- 1 / 2 s) ; possession lue dans le profil, appliqué au prochain départ, aucune beauté, argent ni XP
+				-- (SnowmobileSkinRules, SnowmobileSkins.spec).
+				SnowmobileSkinEquip = true,
 				-- Collection v6 (point 6) : sac (place 1..5, identifiant du catalogue) ; possession, taille, course et
 				-- cadence : serveur, aucun effet sur l'argent ni l'XP (Utilities/BagRules, BagRules.spec).
 				BagUse = true,

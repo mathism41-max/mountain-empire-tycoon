@@ -114,6 +114,7 @@ local function fullCollection(): any
 	c.tip = { start = NOW, count = 2 }
 	c.purpleSeen = 4
 	c.chestBonus = { day = 20_833, moneyTenths = 30, couponLeft = 600, aurora = 1 }
+	c.snowSkin = "SnowmobChrome" -- `ms` (2026-12-11) : possédé (tout l'ordre figé l'est ici)
 	return c
 end
 
@@ -363,6 +364,7 @@ return function(test: TestKit.TestFn)
 				True(same(again[key], value), `AlphaSave.Decode perd ou change la sous-clé « {key} »`)
 			end
 			True(compact.cb ~= nil, "l'échantillon écrit bien la sous-clé facultative cb")
+			True(compact.ms ~= nil, "l'échantillon écrit bien la sous-clé facultative ms (habillage choisi)")
 		end
 	)
 end

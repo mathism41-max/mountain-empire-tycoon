@@ -89,8 +89,9 @@
 --   (L2 ; S / flèche bas : freine puis recule), SnowmobileSteer (stick gauche ; Q / D, flèches gauche / droite),
 --   SnowmobileExit (Rond ; X ou Retour arrière), SnowmobileSeat (Triangle ; K : le conducteur ouvre ou ferme sa place
 --   passager, DEC-097 point 27), SnowmobileAbility (Carré ; E : capacité de l'habillage, élan des flammes ou klaxon
---   de la chromée, 2026-12-11). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*, ToggleSeat,
---   RequestAbility).
+--   de la chromée, 2026-12-11), SnowmobileSkins (croix haut ; L : écran des habillages, 2026-12-11 ; ignorée tant que
+--   l'écran est ouvert : la croix y navigue). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*,
+--   ToggleSeat, RequestAbility, OpenSkins).
 -- Collection v6, point 6 (sac, docs/ui/SAC_ET_REVELATION.md §1, mode Hold de UI/GadgetBagRules ; Controllers/
 -- BagController ; inactif tant que Config/Features.Bag est éteint : l'attribut BagOn reste absent) :
 -- - Contexte BagHold (priorité 1 100, sans Sink, inactif au départ ; activé par BagController quand le sac est proposé
@@ -184,6 +185,7 @@ export type ActionName =
 	| "SnowmobileExit"
 	| "SnowmobileSeat"
 	| "SnowmobileAbility"
+	| "SnowmobileSkins"
 	| "BagModifier"
 	| "BagSlot1"
 	| "BagSlot2"
@@ -985,6 +987,16 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
 						{ device = "KeyboardMouse", key = "E" },
+					},
+				},
+				{
+					-- 2026-12-11 : écran des habillages de la motoneige (UI/SnowmobileUi), depuis l'écran de conduite.
+					-- Croix haut (Ma station, en exploration, reste à pied) ; L : libre partout, même place en AZERTY.
+					name = "SnowmobileSkins",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadUp" },
+						{ device = "KeyboardMouse", key = "L" },
 					},
 				},
 			},

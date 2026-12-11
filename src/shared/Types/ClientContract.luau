@@ -305,6 +305,10 @@ local PlayerAttributes = table.freeze({
 	SnowmobileReady = "SnowmobileReady", -- boolean : « Prendre la motoneige » possible (drapeau allumé ET débloquée)
 	SnowmobileState = "SnowmobileState", -- string : "" (à pied) | "Driving" | "Passenger" (Types/Ride.RideState)
 	SnowmobileSpeed = "SnowmobileSpeed", -- number : vitesse du serveur (studs/s, entier, signée) pendant la conduite
+	-- Écran des habillages (2026-12-11, Utilities/SnowmobileSkinRules.Publish ; lecture : UI/SnowmobileUi) :
+	SnowmobileSkinChoice = "SnowmobileSkinChoice", -- string : choix sauvegardé ("" automatique, "Origin", identifiant)
+	SnowmobileSkinActive = "SnowmobileSkinActive", -- string : habillage posé au PROCHAIN départ ("Origin" si aucun)
+	SnowmobileSkinsOwned = "SnowmobileSkinsOwned", -- string : cartes possédées (origine comprise), séparées par « , »
 	-- Sac (collection v6, Services/BagService ; lecture : Controllers/BagController -> UI/GadgetBag). Lecture seule.
 	BagOn = "BagOn", -- boolean : le sac est proposé (Config/Features.Bag allumé ET profil chargé)
 	BagSlots = "BagSlots", -- string : identifiants des 5 places séparés par « , » ("" = place vide)
@@ -736,6 +740,7 @@ export type ActionKind =
 	| "SnowmobileExit"
 	| "SnowmobileSeat"
 	| "SnowmobileAbility" -- 2026-12-11 : kind = capacité, waitSeconds si "Cooldown"
+	| "SnowmobileSkinEquip" -- 2026-12-11 : item = habillage choisi (absent : automatique) ; refus "Invalid" | "Locked"
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"

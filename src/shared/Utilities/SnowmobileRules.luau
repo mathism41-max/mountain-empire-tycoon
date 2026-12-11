@@ -221,14 +221,42 @@ local function ownedEquip(collection: unknown, slot: string): string?
 	return id
 end
 
+-- Choix de l'écran des habillages (collection.snowSkin, Utilities/SnowmobileSkinRules) : "Origin" (modèle d'origine),
+-- identifiant peint POSSÉDÉ (gardé), ou "" / absent / non possédé (nil : choix automatique ci-dessous).
+local function chosenSkin(collection: unknown, c: Config): (boolean, string?)
+	if typeof(collection) ~= "table" then
+		return false, nil
+	end
+	local choice, owned = (collection :: any).snowSkin, (collection :: any).owned
+	if choice == c.OriginSkin then
+		return true, nil
+	end
+	if
+		typeof(choice) == "string"
+		and c.Skins[choice] ~= nil
+		and Catalog.ById[choice] ~= nil
+		and typeof(owned) == "table"
+		and owned[choice] == true
+	then
+		return true, choice
+	end
+	return false, nil
+end
+
 -- Apparence de la motoneige du joueur (identifiant de Config/Snowmobile.Skins, nil = modèle d'origine), lue dans le
 -- profil par le SERVEUR au départ de la balade. Ordre :
+--   0. (2026-12-11) choix de l'écran des habillages (collection.snowSkin) : "Origin" = modèle d'origine, ou un
+--      habillage peint POSSÉDÉ ; "" (le plus rare, automatique) ou choix plus possédé : règles 1 à 4 ;
 --   1. habillage ÉQUIPÉ et possédé à l'emplacement "SkinSnowmob" (choix explicite du joueur) ;
 --   2. motoneige de l'aurore ÉQUIPÉE et possédée comme objet de glisse ("Ride") ;
 --   3. motoneige « Pionnier » POSSÉDÉE (pack, DEC-120 : l'acheteur la voit tout de suite, sans rien équiper).
 -- Un identifiant sans peinture dans la Config, non possédé ou d'un autre emplacement est ignoré.
 function SnowmobileRules.SkinOf(collection: unknown, config: Config?): string?
 	local c = config or Snowmobile
+	local decided, chosen = chosenSkin(collection, c)
+	if decided then
+		return chosen
+	end
 	local equipped = ownedEquip(collection, SnowmobileRules.SkinSlot)
 	if equipped ~= nil and c.Skins[equipped] ~= nil then
 		local entry = Catalog.ById[equipped]
@@ -245,8 +273,8 @@ function SnowmobileRules.SkinOf(collection: unknown, config: Config?): string?
 	if typeof(owned) == "table" and owned[pioneer] == true and c.Skins[pioneer] ~= nil then
 		return pioneer
 	end
-	-- 4. (2026-12-11) aucun écran d'équipement n'existe encore : habillage POSSÉDÉ le plus rare (OwnedSkinOrder), pour
-	--    que l'objet gagné au coffre se voie tout de suite. Toujours relu dans le profil, jamais fourni par le client.
+	-- 4. (2026-12-11) choix automatique (rien de choisi à l'écran des habillages) : habillage POSSÉDÉ le plus rare
+	--    (OwnedSkinOrder), pour que l'objet gagné au coffre se voie tout de suite. Toujours relu dans le profil, jamais fourni par le client.
 	if typeof(owned) == "table" then
 		for _, id in c.OwnedSkinOrder do
 			if owned[id] == true and c.Skins[id] ~= nil and Catalog.ById[id] ~= nil then

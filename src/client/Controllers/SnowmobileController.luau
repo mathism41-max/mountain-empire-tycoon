@@ -33,6 +33,14 @@
 --       motoneige si elle est prête, et ne monte derrière un ami que si elle ne l'est pas.
 --   SnowmobileController.IsRiding(): boolean
 --   SnowmobileController.RequestAbility(): boolean      -- conducteur : capacité de l'habillage (le serveur décide)
+--   Écran des habillages (2026-12-11, UI/SnowmobileUi) :
+--   SnowmobileController.SkinsRequested : Signal<()>   -- croix haut / L / bouton : ouvrir l'écran (conducteur)
+--   SnowmobileController.OpenSkins(): boolean           -- même demande depuis un bouton (souris, tactile)
+--   SnowmobileController.SetSkinMenuOpen(open)          -- l'écran est ouvert : gâchettes, Rond, Triangle, Carré et
+--       croix haut ne pilotent plus la motoneige (elle roule sur son élan et s'arrête) ; Rond qui FERME l'écran ne
+--       fait pas descendre (garde de SKIN_MENU_GRACE s après la fermeture)
+--   SnowmobileController.RequestSkin(skinId?): boolean  -- intention SnowmobileSkinEquip (nil = automatique)
+--   SnowmobileController.SkinResult : Signal<(ActionResult)> -- réponse du serveur à RequestSkin
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -86,9 +94,12 @@ local RIDE_ACTIONS: { any } = {
 	"SnowmobileExit",
 	"SnowmobileSeat",
 	"SnowmobileAbility",
+	"SnowmobileSkins",
 }
 local STATUS_TICK = 0.25 -- s : relecture du décompte de la capacité pendant la conduite
 local FRESH_SECONDS = 2 -- s : une copie créée si vite après l'apparition du modèle = démarrage (son)
+local SKIN_MENU_GRACE = 0.35 -- s : après la fermeture de l'écran des habillages, Rond / Triangle / Carré ignorés
+local SKIN_SEND_GAP = 0.4 -- s : écart minimal entre deux choix envoyés (le seau du serveur reste l'autorité)
 
 -- Textes de REPLI (définitifs : UI/Strings.Snowmobile de l'ui-ux, mêmes clés).
 local FALLBACK: { [string]: string } = table.freeze({
@@ -110,6 +121,8 @@ local FALLBACK: { [string]: string } = table.freeze({
 local SnowmobileController = {}
 
 SnowmobileController.StateChanged = Signal.new() :: Signal.Signal<()>
+SnowmobileController.SkinsRequested = Signal.new() :: Signal.Signal<()>
+SnowmobileController.SkinResult = Signal.new() :: Signal.Signal<ClientContract.ActionResult>
 
 local player = Players.LocalPlayer
 local riding = false
@@ -122,6 +135,14 @@ local boardPromptShown = false
 local nextBoardCheck = 0
 local lastSignature = ""
 local statusAt = 0
+local skinMenuOpen = false
+local skinMenuClosedAt = -math.huge
+local skinSentAt = -math.huge
+
+-- Écran des habillages ouvert, ou fermé à l'instant (le Rond qui l'a fermé ne doit pas faire descendre).
+local function skinMenuBlocks(): boolean
+	return skinMenuOpen or os.clock() - skinMenuClosedAt < SKIN_MENU_GRACE
+end
 
 local function text(key: string): string
 	local source = (Strings :: any).Snowmobile
@@ -409,7 +430,7 @@ function SnowmobileController.RequestSummon(): boolean
 end
 
 function SnowmobileController.RequestExit(): boolean
-	if not riding then
+	if not riding or skinMenuBlocks() then
 		return false
 	end
 	Net.FireServer(Network.Names.SnowmobileExit)
@@ -417,7 +438,7 @@ function SnowmobileController.RequestExit(): boolean
 end
 
 function SnowmobileController.ToggleSeat(): boolean
-	if not riding or state() ~= "Driving" then
+	if not riding or state() ~= "Driving" or skinMenuBlocks() then
 		return false
 	end
 	Net.FireServer(Network.Names.SnowmobileSeat, not seatOpen())
@@ -427,7 +448,7 @@ end
 -- Capacité de l'habillage (conducteur) : intention seulement ; décompte local pour ne pas envoyer pour rien (le
 -- serveur revérifie tout sur SON horloge).
 function SnowmobileController.RequestAbility(): boolean
-	if not riding or state() ~= "Driving" or BuildController.IsPaused() then
+	if not riding or state() ~= "Driving" or BuildController.IsPaused() or skinMenuBlocks() then
 		return false
 	end
 	local kind, waitSeconds = abilityStatus()
@@ -440,6 +461,49 @@ function SnowmobileController.RequestAbility(): boolean
 		return false
 	end
 	Net.FireServer(Network.Names.SnowmobileAbility)
+	return true
+end
+
+-- Écran des habillages (2026-12-11) : le conducteur demande l'écran (croix haut, L, bouton de l'écran de conduite).
+-- Rien si l'écran est déjà ouvert (la croix y navigue) ni hors conduite.
+function SnowmobileController.OpenSkins(): boolean
+	if not riding or state() ~= "Driving" or skinMenuOpen or BuildController.IsPaused() then
+		return false
+	end
+	SnowmobileController.SkinsRequested:Fire()
+	return true
+end
+
+function SnowmobileController.SetSkinMenuOpen(open: boolean)
+	local value = open == true
+	if value == skinMenuOpen then
+		return
+	end
+	skinMenuOpen = value
+	if not value then
+		skinMenuClosedAt = os.clock()
+	end
+	touchThrottle, touchBrake = false, false
+	InputController.ResetStates(RIDE_ACTIONS)
+end
+
+function SnowmobileController.IsSkinMenuOpen(): boolean
+	return skinMenuOpen
+end
+
+-- Intention seulement : (skinId?) de la liste fermée, nil = automatique. Le serveur vérifie la possession et répond
+-- par ActionResult (SkinResult). Un appui trop rapproché du précédent est ignoré.
+function SnowmobileController.RequestSkin(skinId: string?): boolean
+	local now = os.clock()
+	if now - skinSentAt < SKIN_SEND_GAP then
+		return false
+	end
+	skinSentAt = now
+	if skinId == nil then
+		Net.FireServer(Network.Names.SnowmobileSkinEquip)
+	else
+		Net.FireServer(Network.Names.SnowmobileSkinEquip, skinId)
+	end
 	return true
 end
 
@@ -464,7 +528,7 @@ end
 -- ResendSeconds tant qu'une commande est tenue (le serveur ne la garde que IntentHoldSeconds).
 local function updateDrive()
 	local now = os.clock()
-	local paused = BuildController.IsPaused()
+	local paused = BuildController.IsPaused() or skinMenuOpen
 	local forward = not paused and (InputController.GetState("SnowmobileThrottle") == true or touchThrottle)
 	local back = not paused and (InputController.GetState("SnowmobileBrake") == true or touchBrake)
 	local throttle = (if forward then 1 else 0) - (if back then 1 else 0)
@@ -514,6 +578,11 @@ local function onActionResult(payload: unknown)
 	end
 	local result = payload :: ClientContract.ActionResult
 	local action = result.action
+	if action == "SnowmobileSkinEquip" then
+		skinSentAt = -math.huge
+		SnowmobileController.SkinResult:Fire(result)
+		return
+	end
 	if action == "SnowmobileSeat" then
 		task.defer(publishIfChanged) -- l'attribut SeatOpen du modèle arrive avec la réponse
 		return
@@ -569,6 +638,12 @@ function SnowmobileController.Start()
 	if seatAction then
 		seatAction.Pressed:Connect(function()
 			SnowmobileController.ToggleSeat()
+		end)
+	end
+	local skinsAction = InputController.GetAction("SnowmobileSkins")
+	if skinsAction then
+		skinsAction.Pressed:Connect(function()
+			SnowmobileController.OpenSkins()
 		end)
 	end
 	local abilityAction = InputController.GetAction("SnowmobileAbility")
