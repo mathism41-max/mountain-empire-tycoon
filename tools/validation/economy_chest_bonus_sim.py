@@ -1,8 +1,10 @@
-"""Bonus dans les coffres (PROPOSITION du 2026-12-11, docs/design/BONUS_COFFRES.md ; DEC-135 point 5).
+"""Bonus dans les coffres (docs/design/BONUS_COFFRES.md ; DEC-135 point 5 ; VALIDÉ : DEC-136 point 2, codé le 2026-12-11).
 
 Propriétaire : game-economy-designer. Décisions : DEC-134 (coffres aussi en Robux), DEC-135 (prix validés ; 5 coffres
 Robux par jour dont 2 clés ; les coffres payés ET gagnés contiennent aussi des bonus ; Sommet, Aurore et clé de glace
-vraiment différents). RIEN n'est codé : la Config n'est pas touchée ; ce script la lit seulement.
+vraiment différents). Codé (DEC-136 point 2) : Config/EconomyShop.ChestBonus ; ce script la lit seulement (contrôle K5 :
+recopie exacte des tables, de l'argent, du plafond et des replis ; contrôle R5 : table du sommet sans le bon, question c
+tranchée par le créateur : le bon arrive à la 1re mise à jour).
 Usage : py -3 -I -X utf8 tools/validation/economy_chest_bonus_sim.py [-v]
 Python 3 standard, DÉTERMINISTE (calcul exact des espérances, aucun tirage). Lecture seule de la Config (EconomyShop,
 EconomyProgression, Economy, ItemCapabilities, Catalog) et de trois simulateurs (economy_chest_launch_sim,
@@ -60,7 +62,7 @@ BONUS = {
     "Cocoa2": ("2 chocolats de chance (+25 % de givrés et de diamants, 10 min chacun)", "chance", 0.0, 1.66, 1),
     "Aurora": ("Aurore boréale prête : 10 min de givrés et diamants ×2 pour tout le serveur", "ciel", 0.0, 2.0, 1),
 }
-for _n in (5, 10, 40, 60, 120, 250):
+for _n in (5, 10, 15, 30, 40, 60, 120, 250):
     BONUS[f"Shards{_n}"] = (f"{_n} éclats", "collection", 0.0, round(_n * SHARD_MIN, 4), 1)
 
 # Tables (poids sur 1 000). Pin et alpin : gagnés ou achetés en € seulement ; sommet, aurore, clé : aussi en Robux.
@@ -88,6 +90,16 @@ SMALL_SHARE_MAX = 0.20  # pin et alpin (gagnés ou en €) : au plus 20 % (un bo
 SPREAD_MAX = 0.05  # même valeur par Robux à l'unité (règle G5 de economy_robux_prices_sim)
 ONE_HOUR_DAY = 60.0  # joueur d'une heure par jour
 DAY_GAIN_MAX = 0.10  # au plus +10 % de recette sur une journée d'une heure, même en achetant le maximum
+# DEC-136 question c (créateur : le bon arrive à la 1re mise à jour) : au lancement, le sommet tire cette table
+# (« une Fête de plus et des éclats à sa place », §9 point 3 ; poids du Lead) ; sa signature devient la Vitesse.
+SUMMIT_NO_COUPON = {"Party": 340, "Speed": 440, "Shards40": 220}
+SIGNATURE_NO_COUPON = "Speed"
+# Replis d'un bonus qui ne peut pas servir (§4 règle 4) : argent et aurore = document ; chocolat, double chocolat et
+# vitesse = PROPOSITION du Lead (ItemsV7 éteint, charges au plafond, réserve pleine), neutres en valeur (contrôle B6).
+FALLBACK = {"Party": "Shards40", "BigParty": "Shards40", "Poster": "Shards40", "Coupon": "Shards40",
+            "Aurora": "Shards60", "Cocoa": "Shards15", "Cocoa2": "Shards30", "Speed": "Shards5"}
+FALLBACK_NEUTRAL = 0.10  # repli proposé : valeur à ±10 % du bonus qu'il remplace
+MONEY_TENTHS = {k: round(v[2] * 10) for k, v in BONUS.items()}
 # Variante pour la question 1 : boost ×3 de 5 min dans la clé de glace (DEC-093 : ×3 « gagné en jeu »).
 X3_VARIANT = {"Poster": 300, "BigParty": 250, "X3": 200, "Shards250": 250}
 X3_BONUS = ("Boost ×3 pendant 5 min (tes clients paient triple)", "argent", 10.0, 10.0, 3)
@@ -106,6 +118,34 @@ def block_num(src, block_pat, key):
     assert m, f"bloc introuvable : {block_pat}"
     k = re.search(r"\b" + key + r"\s*=\s*([\d_.]+)", m.group(0))
     return float(k.group(1).replace("_", "")) if k else None
+
+
+def read_bonus_config():
+    """Bloc ChestBonus de Config/EconomyShop : tables, bonus (effet, cible, quantité, argent, repli), réglages."""
+    shop = read("EconomyShop.luau")
+    m = re.search(r"\tChestBonus = table\.freeze\(\{(.*?)\n\t\}\),\n\}", shop, re.S)
+    assert m, "bloc ChestBonus introuvable"
+    block = m.group(1)
+
+    def num(key):
+        return float(re.search(r"\b" + key + r"\s*=\s*([\d_.]+)", block).group(1).replace("_", ""))
+
+    coupon = re.search(r"CouponEnabled\s*=\s*(true|false)", block).group(1) == "true"
+    bonuses = {}
+    for key, effect, target, amount, money, fb in re.findall(
+            r'(\w+) = bonus\("(\w+)", "(\w*)", (\d+), (\d+), (?:"(\w+)"|nil)\)', block):
+        bonuses[key] = dict(effect=effect, target=target, amount=int(amount), money=int(money), fallback=fb or None)
+    tables = {}
+    tm = re.search(r"Tables = table\.freeze\(\{(.*?)\n\t\t\}", block, re.S)
+    for name, body in re.findall(r"(\w+) = table\.freeze\(\{(.*?)\}\)", tm.group(1), re.S):
+        tables[name] = {k: int(w) for k, w in re.findall(r'line\("(\w+)", (\d+)\)', body)}
+    views = dict(re.findall(r'(\w+) = "(\w+)"',
+                            re.search(r"ViewTables = table\.freeze\(\{(.*?)\}", block, re.S).group(1)))
+    off = dict(re.findall(r'(\w+) = "(\w+)"',
+                          re.search(r"CouponOffTable = table\.freeze\(\{(.*?)\}", block, re.S).group(1)))
+    return dict(coupon=coupon, daily=num("DailyMoneyTenths"), pct=num("CouponPct"), play=num("CouponPlaySeconds"),
+                max_mult=num("MaxMultiplier"), max_pp=num("MaxPartyPoster"), bonuses=bonuses, tables=tables,
+                views=views, off=off)
 
 
 def read_config():
@@ -199,6 +239,11 @@ def main():
           "objet restent ceux de economy_chest_launch_sim", True,
           "Divine au 30e coffre de l'aurore : " + str(dict(chests["Glow"]["pity"]).get("Divine")))
 
+    bad = {k: (value_ev({FALLBACK[k]: 1}), BONUS[k][3]) for k in ("Cocoa", "Cocoa2", "Speed")}
+    check("B6", f"replis proposés par le Lead (chocolat 15, double chocolat 30, vitesse 5 éclats) neutres en valeur "
+          f"(±{FALLBACK_NEUTRAL:.0%})", all(abs(a / b - 1) <= FALLBACK_NEUTRAL for a, b in bad.values()),
+          ", ".join(f"{k} {a:.2f}/{b:.2f}" for k, (a, b) in bad.items()))
+
     # ----- I. Identité
     print("\n=== I. Trois coffres vraiment différents (contenu, chances, présentation) ===")
     others = {k: set().union(*(set(TABLES[o]) for o in SOLD_ROBUX if o != k)) for k in SOLD_ROBUX}
@@ -289,6 +334,28 @@ def main():
           all(v >= 20 * pack_rate for v in money_rate.values()),
           f"pack {pack_rate:.2f} ; " + ", ".join(f"{k} {v:.0f}" for k, v in money_rate.items()))
 
+    # ----- R5 : lancement sans le bon (DEC-136 question c)
+    nc_value = value_ev(SUMMIT_NO_COUPON)
+    nc_total = item_value["Summit"] + nc_value
+    nc_per = dict(per, Summit=unit["Summit"] / nc_total)
+    nc_spread = max(nc_per.values()) / min(nc_per.values()) - 1
+    nc_others = set().union(*(set(TABLES[o]) for o in ("Glow", "IceKey")))
+    nc_money = money_ev(SUMMIT_NO_COUPON)
+    nc_lot = RP.PRICE["Summit5"] / (5 * nc_total)
+    check("R5", "sommet SANS le bon (lancement) : 1 000 sur 1 000, argent attendu inchangé à 0,05 min près, bonus "
+          f"{BONUS_SHARE[0]:.0%}-{BONUS_SHARE[1]:.0%} de l'objet, même valeur par Robux (≤ {SPREAD_MAX:.0%}), lot de 5 de "
+          "l'aurore toujours le moins cher, pack 20 fois plus avantageux, signature (Vitesse) absente de l'aurore et de la "
+          "clé, plus de Fête ET plus d'éclats",
+          sum(SUMMIT_NO_COUPON.values()) == 1_000 and abs(nc_money - money_ev(TABLES["Summit"])) <= 0.05
+          and BONUS_SHARE[0] <= nc_value / item_value["Summit"] <= BONUS_SHARE[1] and nc_spread <= SPREAD_MAX
+          and lot < min(min(nc_per.values()), nc_lot)
+          and unit["Summit"] / nc_money >= 20 * pack_rate and SIGNATURE_NO_COUPON not in nc_others
+          and SUMMIT_NO_COUPON["Party"] > TABLES["Summit"]["Party"]
+          and SUMMIT_NO_COUPON["Shards40"] > TABLES["Summit"]["Shards40"],
+          f"valeur {nc_value:.2f} min ({nc_value / item_value['Summit']:.1%}), argent {nc_money:.3f} (avec le bon "
+          f"{money_ev(TABLES['Summit']):.3f}), {nc_per['Summit']:.2f} R$/min, écart {nc_spread:.1%}, "
+          f"sommet ×5 {nc_lot:.2f}")
+
     # ----- Variante ×3 (question 1)
     print("\n=== Variante de la question 1 : boost ×3 de 5 min dans la clé de glace (non retenue) ===")
     bx = dict(BONUS, X3=X3_BONUS)
@@ -311,6 +378,27 @@ def main():
     check("K4", "valeur des objets lue dans economy_chest_launch_sim (vitrine) et prix Robux dans economy_robux_prices_sim "
           "(DEC-135)", RP.PRICE["Summit1"] == 49 and RP.PRICE["Glow1"] == 129 and RP.PRICE["IceKey1"] == 249
           and abs(item_value["Glow"] - 35.59) < 0.01, ", ".join(f"{k} {v:.2f}" for k, v in item_value.items()))
+
+    bc = read_bonus_config()
+    expected_tables = dict(TABLES, SummitNoCoupon=SUMMIT_NO_COUPON)
+    used = {k for t in expected_tables.values() for k in t} | set(FALLBACK.values())
+    cfg_money = {k: b["money"] for k, b in bc["bonuses"].items()}
+    cfg_fb = {k: b["fallback"] for k, b in bc["bonuses"].items() if b["fallback"]}
+    k5 = (bc["tables"] == expected_tables and bc["daily"] == CHEST_MONEY_MIN_PER_DAY * 10
+          and all(cfg_money.get(k, -1) == MONEY_TENTHS[k] for k in used)
+          and cfg_fb == FALLBACK and bc["max_mult"] == cfg["spend_max"]
+          and abs(bc["max_pp"] - cfg["party_mult"] * (1 + cfg["affl_pct"] / 100)) < 1e-9
+          and not bc["coupon"] and bc["off"] == {"Summit": "SummitNoCoupon"} and bc["pct"] == 20 and bc["play"] == 1800
+          and bc["views"] == {"Pine": "Pine", "Alpine": "Alpine", "Summit": "Summit", "Glow": "Glow",
+                              "IceEpic": "Glow", "IceKey": "IceKey"}
+          and bc["bonuses"]["BigParty"]["amount"] == 2 and bc["bonuses"]["Cocoa2"]["amount"] == 2
+          and all(bc["bonuses"][k]["amount"] == int(k[6:]) for k in bc["bonuses"] if k.startswith("Shards")))
+    diff = [k for k in set(bc["tables"]) | set(expected_tables) if bc["tables"].get(k) != expected_tables.get(k)]
+    check("K5", "Config/EconomyShop.ChestBonus = ce script : 6 tables (dont SummitNoCoupon), argent en dixièmes, plafond "
+          "60, replis, bon ÉTEINT (−20 %, 1 800 s), MaxMultiplier = SpendMax, Fête × affiche = ×2,40, coffre de glace "
+          "Épique+ -> table de l'aurore", k5, "tables différentes : " + (", ".join(sorted(diff)) or "aucune"))
+    if VERBOSE:
+        print(f"    Config lue : {bc}")
 
     ok = all(results)
     print(f"\nRésultat : {'TOUS LES CONTRÔLES PASSENT' if ok else 'ÉCHECS'} ({sum(results)}/{len(results)})")

@@ -72,6 +72,7 @@ local AlphaRequests = require(Shared.Utilities.AlphaRequests)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local ChestBonusService = require(script.Parent.ChestBonusService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
@@ -899,7 +900,9 @@ function SummitService.Buy(
 	if SummitRules.CinematicLocked(os.clock(), session.lockedUntil) then
 		return false, "Busy", nil, nil
 	end
-	local ok, refusal, price, site = SummitRules.CheckBuy(data.gc, blockArg, siteArg, data.cents)
+	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
+	local ok, refusal, price, site =
+		SummitRules.CheckBuy(data.gc, blockArg, siteArg, ChestBonusService.CouponBalance(player, data.cents))
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -919,12 +922,15 @@ function SummitService.Buy(
 	local before = data.gc
 	local marked = SummitRules.WithBlock(SummitRules.WithSite(before, site), index)
 	data.gc = marked
-	if not EconomyService.TryDebit(player, price, "Summit") then
+	local paid = ChestBonusService.CouponPrice(player, price)
+	if not EconomyService.TryDebit(player, paid, "Summit") then
 		if data.gc == marked then
 			data.gc = before
 		end
 		return false, "Funds", price, nil
 	end
+	ChestBonusService.UseCoupon(player, price, paid)
+	price = paid
 	PlayerDataService.MarkDirty(player)
 	player:SetAttribute(PATTR.SummitState, marked)
 	if SummitRules.CompletedBy(before, marked) then

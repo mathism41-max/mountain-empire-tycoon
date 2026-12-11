@@ -318,6 +318,16 @@ local PlayerAttributes = table.freeze({
 	PotionCharges = "PotionCharges", -- string : « <chocolat>|<thermos>|<affiche> » charges restantes
 	AuroraNext = "AuroraNext", -- number : os.time() du retour de la charge d'aurore (0 = prête ; propriétaire seulement)
 	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
+	-- DEC-136 point 2 (bonus des coffres ; Services/ChestBonusService). Affichage seulement ; le serveur décide de tout.
+	-- number : dixièmes de minute de recette encore permis aujourd'hui aux bonus d'argent des coffres (plafond du jour) ;
+	-- toujours posé dès le profil chargé, coffres allumés.
+	ChestBonusMoneyLeft = "ChestBonusMoneyLeft",
+	-- number : secondes de jeu en ligne restantes au bon de −20 % (0 = aucun bon ; posé seulement si le bon est allumé
+	-- par la Config). Le client peut barrer le prix d'une étape de bâtiment (prix remisé : Utilities/ChestBonusRules
+	-- .DiscountedPrice) ; le serveur applique la remise lui-même.
+	ChestCoupon = "ChestCoupon",
+	-- boolean : une aurore boréale offerte par un coffre est prête (lancement : Remote ConsumableUse("SkyAurora")).
+	AuroraGift = "AuroraGift",
 	-- DEC-107 C : number : os.time() serveur du DON de la radio par la progression (palier EconomyShop.Radio.GrantTier),
 	-- posé UNE fois, pendant la session du don (absent sinon). Le client peut fêter le don (« La radio de la station est
 	-- à toi : les clients paient +10 % ») ; affichage seulement.
@@ -687,6 +697,8 @@ export type ActionKind =
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"
+	-- DEC-136 point 2 : potion ou aurore lancée HORS du sac (ItemsV7Service ; "Unavailable" tant que ItemsV7 est éteint).
+	| "ConsumableUse"
 	-- Modèles de station (StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
 	| "BuildKind"
 	| "ModelAdopt"

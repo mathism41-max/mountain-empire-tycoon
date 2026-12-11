@@ -17,6 +17,7 @@
 --   champ v16 `chestStock` (Utilities/LiveSave). Ouverture d'un coffre du stock : Remote ChestOpenKind(kind).
 
 local Alpha = require(script.Parent.Alpha)
+local ChestBonus = require(script.Parent.ChestBonus)
 
 export type CosmeticRarity = Alpha.CosmeticRarity
 
@@ -256,6 +257,9 @@ export type OpenPayload = {
 	-- 2026-12-10 (DEC-119) : coffre de glace du cadeau du jour (ouvert tout de suite) : son plancher ("Epic" : coffre de
 	-- glace du 2e cadeau ; "Legendary" : clé de glace). Absent pour un coffre ordinaire. `kind` vaut alors "Glow".
 	ice: CosmeticRarity?,
+	-- DEC-136 point 2 : un bonus par coffre, dans l'ordre de `results` (Types/ChestBonus.BonusResult : ligne tirée,
+	-- bonus donné, raison du remplacement par des éclats). Absent ou plus court : bonus non donné (anomalie journalisée).
+	bonuses: { ChestBonus.BonusResult }?,
 }
 
 -- ===== Chances PAR OBJET affichées (Remote ChestOdds ; Utilities/ChestOddsRules ; CHANCES_PAR_OBJET.md) =====
@@ -295,6 +299,9 @@ export type OddsView = {
 	pity: OddsViewPity?, -- absent pour les coffres de glace
 	luck: OddsViewLuck?, -- présent seulement pendant un chocolat de chance
 	restricted: boolean, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables quand même)
+	-- DEC-136 point 2 : 2e liste « Le bonus (en plus) » (Types/ChestBonus.BonusView), celle du tirage pour CE joueur à cet
+	-- instant (bonus remplacés par des éclats déjà montrés). Absent : coffres sans bonus (Config incomplète).
+	bonus: ChestBonus.BonusView?,
 }
 
 -- État des coffres pour ChestPicker et ChestHistory (Remote ChestState, serveur -> client propriétaire) : réserve par

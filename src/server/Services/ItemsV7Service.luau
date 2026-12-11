@@ -10,6 +10,12 @@
 -- - Argent : AUCUN crédit ici. L'affiche est lue par Services/CustomerSpend, le chocolat et l'aurore par
 --   Services/LuckService (tirage des coffres), le thermos par SpeedBonus (source posée dans MovementService au Start ;
 --   course lue par RaceService : bonus 0).
+-- - DEC-136 point 2 (bonus des coffres, sac éteint) : Remote ConsumableUse(identifiant) : lancer une potion gardée
+--   (chocolat, thermos, affiche) ou l'aurore HORS du sac (« Utiliser maintenant » à la révélation, ou plus tard).
+--   Intention seulement (PotionRules.ValidUse) ; mêmes règles que le sac (PotionRules.Drink, AuroraRules) ; refus sans
+--   rien dépenser. Aurore : d'abord l'aurore OFFERTE par un coffre (ChestBonusService.TakeAuroraGift : ciel libre
+--   seulement, la recharge `au` du propriétaire n'est pas touchée), sinon l'aurore du catalogue possédée (`au`).
+--   Réponse : ActionResult { action = "ConsumableUse", ok, error?, item, endsAt?, waitSeconds? }.
 -- - Drapeau éteint : chaque utilisation est refusée (false -> BagService répond « Empty ») sans rien dépenser ;
 --   aucun attribut publié. Dérogation Studio par joueur : MET_Debug « ItemsV7On » (FeatureGate, store _DEV).
 --
@@ -31,11 +37,14 @@ local ClientContract = require(Shared.Types.ClientContract)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
 local EconomyShop = require(Shared.Config.EconomyShop)
 local Features = require(Shared.Config.Features)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
 local PotionRules = require(Shared.Utilities.PotionRules)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local SpendRules = require(Shared.Utilities.SpendRules)
 
 local BagService = require(script.Parent.BagService)
+local ChestBonusService = require(script.Parent.ChestBonusService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local FeatureGate = require(script.Parent.FeatureGate)
 local MovementService = require(script.Parent.MovementService)
@@ -180,57 +189,115 @@ local function publishSky()
 	)
 end
 
--- Boire une potion (chocolat, thermos, affiche) : charge dépensée seulement si l'effet est appliqué.
-local function drink(player: Player, itemId: string): boolean
+-- Boire une potion (chocolat, thermos, affiche) : charge dépensée seulement si l'effet est appliqué. Renvoie (bu,
+-- refus?, fin de l'effet?).
+local function drinkCore(player: Player, itemId: string): (boolean, string?, number?)
 	if not FeatureGate.IsOn(FEATURE, player) then
 		count("Disabled")
-		return false
+		return false, "Unavailable", nil
 	end
 	local collection = collectionOf(player)
 	if collection == nil then
 		count("NotLoaded")
-		return false
+		return false, "NotLoaded", nil
 	end
 	local potions = if typeof(collection.potions) == "table" then collection.potions else {}
 	local result, err = PotionRules.Drink(potions, endsOf(collection), itemId, os.time())
 	if result == nil then
 		count(err or "Refused")
-		BagService.NoteRefusal(player, err or "Empty") -- QA m2 : vraie raison jusqu'au client
-		return false
+		return false, err or "Empty", nil
 	end
 	collection.potions = result.potions
 	collection.potionEnds = result.ends
 	PlayerDataService.MarkDirty(player)
 	ItemsV7Service.Refresh(player)
-	return true
+	local ends = result.ends
+	local endsAt = if result.effect == "Speed"
+		then ends.speed
+		elseif result.effect == "Poster" then ends.poster
+		else math.max(ends.cocoa1, ends.cocoa2)
+	return true, nil, endsAt
+end
+
+-- Sac : même chose, refus transmis au sac (QA m2 : vraie raison jusqu'au client).
+local function drink(player: Player, itemId: string): boolean
+	local ok, err = drinkCore(player, itemId)
+	if not ok and err ~= "Unavailable" and err ~= "NotLoaded" then
+		BagService.NoteRefusal(player, err or "Empty")
+	end
+	return ok
 end
 
 -- Lancer l'aurore (SkyAurora) : une charge par propriétaire toutes les 4 h, une aurore par serveur, puis 20 min de calme.
-local function startAurora(player: Player, _itemId: string): boolean
+-- `gift` (DEC-136 point 2) : aurore OFFERTE par un coffre : seul le ciel du serveur compte, la recharge `au` n'est ni
+-- lue ni écrite ; la charge offerte est consommée dans le même pas. Renvoie (lancée, refus?, secondes d'attente, fin).
+local function auroraCore(player: Player, gift: boolean): (boolean, string?, number, number?)
 	if not FeatureGate.IsOn(FEATURE, player) then
 		count("Disabled")
-		return false
+		return false, "Unavailable", 0, nil
 	end
 	local collection = collectionOf(player)
 	if collection == nil then
 		count("NotLoaded")
-		return false
+		return false, "NotLoaded", 0, nil
 	end
 	local now = os.time()
-	local ownerNext = if typeof(collection.auroraNext) == "number" then collection.auroraNext else 0
+	local ownerNext = if gift then 0 elseif typeof(collection.auroraNext) == "number" then collection.auroraNext else 0
 	local ok, refusal, seconds = AuroraRules.CanStart(sky, ownerNext, now)
 	if not ok then
 		count(refusal or "Refused")
-		BagService.NoteRefusal(player, refusal or "Empty", seconds) -- QA m2 : « Le ciel se repose : encore X min »
-		return false
+		return false, refusal or "Empty", seconds, nil
+	end
+	if gift and not ChestBonusService.TakeAuroraGift(player) then
+		return false, "Empty", 0, nil
 	end
 	local nextSky, nextCharge = AuroraRules.Start(player.UserId, now)
 	sky = nextSky
-	collection.auroraNext = nextCharge
-	PlayerDataService.MarkDirty(player)
+	if not gift then
+		collection.auroraNext = nextCharge
+		PlayerDataService.MarkDirty(player)
+	end
 	publishSky()
 	ItemsV7Service.Refresh(player)
-	return true
+	return true, nil, 0, sky.activeUntil
+end
+
+local function startAurora(player: Player, _itemId: string): boolean
+	local ok, refusal, seconds = auroraCore(player, false)
+	if not ok and refusal ~= "Unavailable" and refusal ~= "NotLoaded" then
+		BagService.NoteRefusal(player, refusal or "Empty", seconds) -- QA m2 : « Le ciel se repose : encore X min »
+	end
+	return ok
+end
+
+-- DEC-136 point 2 : Remote ConsumableUse (sac éteint). Aurore : offerte d'abord, sinon celle du catalogue possédée.
+local function onConsumableUse(player: Player, itemArg: unknown)
+	local itemId = itemArg :: string -- schéma déjà vérifié par Net (PotionRules.ValidUse)
+	local ok: boolean, refusal: string?, wait: number, endsAt: number? = false, nil, 0, nil
+	if itemId == PotionRules.AuroraId then
+		local collection = collectionOf(player)
+		if ChestBonusService.HasAuroraGift(player) then
+			ok, refusal, wait, endsAt = auroraCore(player, true)
+		elseif collection and typeof(collection.owned) == "table" and collection.owned[itemId] == true then
+			ok, refusal, wait, endsAt = auroraCore(player, false)
+		else
+			refusal = if FeatureGate.IsOn(FEATURE, player) then "Empty" else "Unavailable"
+		end
+	else
+		ok, refusal, endsAt = drinkCore(player, itemId)
+	end
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{
+			action = "ConsumableUse",
+			ok = ok,
+			error = refusal :: any,
+			item = itemId,
+			endsAt = endsAt,
+			waitSeconds = if wait > 0 then wait else nil,
+		} :: ClientContract.ActionResult
+	)
 end
 
 -- Boutique Robux (pack « Pionnier », DEC-107) : ajoute `charges` charges d'une potion du catalogue (thermos), au plus
@@ -365,6 +432,7 @@ function ItemsV7Service.Init()
 end
 
 function ItemsV7Service.Start()
+	Net.OnServerEvent(Network.Names.ConsumableUse, PotionRules.ValidUse, onConsumableUse)
 	-- Thermos de vitesse (COFFRES_V7 §5.2) : MovementService relit ce bonus une fois par seconde ; 0 en course.
 	MovementService.SetSpeedBonusSource(function(player: Player): number
 		return ItemsV7Service.SpeedBonus(player, RaceService.IsRacing(player))

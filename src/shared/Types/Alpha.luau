@@ -196,6 +196,9 @@ export type CollectionData = {
 	potionEnds: { cocoa1: number, cocoa2: number, speed: number, poster: number }, -- fins des effets (os.time())
 	tip: { start: number, count: number }, -- fenêtre de 60 min des pourboires
 	purpleSeen: number, -- soirs violets vus (souvenir d'album « Vu 10 soirs violets »)
+	-- DEC-136 point 2 (`cb`, Utilities/CollectionSave) : état des bonus de coffre (argent du jour, bon, aurore offerte).
+	-- Seul écrivain : ChestBonusService. Absent sur disque = défauts.
+	chestBonus: { day: number, moneyTenths: number, couponLeft: number, aurora: number },
 }
 
 -- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->

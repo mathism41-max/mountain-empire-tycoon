@@ -30,6 +30,9 @@
 --   tp : pourboires : { début de la fenêtre de 60 min (os.time()), nombre dans la fenêtre } (SAUVEGARDÉ : un joueur qui
 --        sort et revient ne remet pas son plafond à zéro, COFFRES_V7 §8)
 --   vp : soirs violets vus (souvenir d'album « Vu 10 soirs violets », DEC-105 point 4), 0..1023
+--   cb : DEC-136 point 2 (bonus des coffres, Types/ChestBonus.BonusState) : { jour UTC, dixièmes de minute d'argent donnés
+--        ce jour-là, secondes de jeu restantes au bon de réduction, aurore offerte prête 0/1 }. Écrit SEULEMENT s'il
+--        n'est pas à ses défauts (absent = défauts sans correction, aucune migration ni changement de schéma).
 -- Chaînes de bits : alphabet base 64 sûr pour JSON (A-Z a-z 0-9 - _), 6 bits par caractère, bit de poids faible
 -- d'abord, caractères nuls de fin retirés (un profil sans étoile écrit "").
 -- Décodage (mêmes principes que AlphaSave) : champ absent = défaut sans correction ; caractère hors alphabet = champ
@@ -41,6 +44,7 @@
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
+local ChestBonus = require(script.Parent.Parent.Types.ChestBonus)
 local Limits = require(script.Parent.Parent.Config.Limits)
 
 export type KeyState = { week: number, summit: number, ice: number }
@@ -68,6 +72,7 @@ export type V6Fields = {
 	potionEnds: PotionEnds, -- `pa`
 	tip: TipWindow, -- `tp`
 	purpleSeen: number, -- `vp`
+	chestBonus: ChestBonus.BonusState, -- `cb` (DEC-136 point 2 ; seul écrivain : ChestBonusService)
 }
 
 -- Fins des effets de potion actifs (os.time() du serveur ; 0 = rien).
@@ -102,6 +107,9 @@ local VARIANTS: { Chest.Variant } = { "Normal", "Frost", "DiamondFrost" }
 local POTION_CHARGES_MAX = 15 -- borne du format (Config : PotionStackMax = 10)
 local PURPLE_SEEN_MAX = 1_023
 local TIP_COUNT_MAX = 255
+-- `cb` (DEC-136 point 2) : bornes du format (Config : plafond 60 dixièmes, bon 1 800 s).
+local BONUS_MONEY_MAX = 1_000
+local BONUS_COUPON_MAX = 86_400
 
 -- Potions dans l'ordre figé (champ `pc`).
 local POTION_IDS: { string } = {}
@@ -237,6 +245,7 @@ function CollectionSave.Defaults(): V6Fields
 		potionEnds = { cocoa1 = 0, cocoa2 = 0, speed = 0, poster = 0 },
 		tip = { start = 0, count = 0 },
 		purpleSeen = 0,
+		chestBonus = { day = 0, moneyTenths = 0, couponLeft = 0, aurora = 0 },
 	}
 end
 
@@ -286,6 +295,8 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 	local potions: { [string]: number } = collection.potions or defaults.potions
 	local ends: PotionEnds = collection.potionEnds or defaults.potionEnds
 	local tip: TipWindow = collection.tip or defaults.tip
+	local bonus: ChestBonus.BonusState = collection.chestBonus or defaults.chestBonus
+	local bonusDefault = bonus.day == 0 and bonus.moneyTenths == 0 and bonus.couponLeft == 0 and bonus.aurora == 0
 	local charges: { number } = {}
 	for index, id in POTION_IDS do
 		charges[index] = math.clamp(math.floor(potions[id] or 0), 0, POTION_CHARGES_MAX)
@@ -367,6 +378,14 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 		pa = { ends.cocoa1, ends.cocoa2, ends.speed, ends.poster },
 		tp = { tip.start, tip.count },
 		vp = collection.purpleSeen or 0,
+		cb = if bonusDefault
+			then nil
+			else {
+				math.clamp(math.floor(bonus.day), 0, Limits.SchemaMaxDay),
+				math.clamp(math.floor(bonus.moneyTenths), 0, BONUS_MONEY_MAX),
+				math.clamp(math.floor(bonus.couponLeft), 0, BONUS_COUPON_MAX),
+				if bonus.aurora == 1 then 1 else 0,
+			},
 	}
 end
 
@@ -627,6 +646,18 @@ function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boo
 		tally.count += 1
 	end
 	fields.purpleSeen = clampInt(raw.vp, 0, PURPLE_SEEN_MAX, tally)
+	local bonus = raw.cb
+	if typeof(bonus) == "table" then
+		local b = bonus :: any
+		fields.chestBonus = {
+			day = clampInt(b[1], 0, Limits.SchemaMaxDay, tally),
+			moneyTenths = clampInt(b[2], 0, BONUS_MONEY_MAX, tally),
+			couponLeft = clampInt(b[3], 0, BONUS_COUPON_MAX, tally),
+			aurora = clampInt(b[4], 0, 1, tally),
+		}
+	elseif bonus ~= nil then
+		tally.count += 1
+	end
 	return fields
 end
 
@@ -711,6 +742,8 @@ CollectionSave.Limits = table.freeze({
 	PotionChargesMax = POTION_CHARGES_MAX,
 	PurpleSeenMax = PURPLE_SEEN_MAX,
 	TipCountMax = TIP_COUNT_MAX,
+	BonusMoneyMax = BONUS_MONEY_MAX,
+	BonusCouponMax = BONUS_COUPON_MAX,
 })
 
 return table.freeze(CollectionSave)

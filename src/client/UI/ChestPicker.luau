@@ -142,6 +142,8 @@ local historyBadge: RefonteKit.KeyBadge
 local detailsButton: TextButton
 local detailsBadge: RefonteKit.KeyBadge
 local oddsViews: { [string]: ChestOddsRules.View } = {} -- dernière OddsView reçue par genre (SetOdds)
+-- DEC-136 point 2 : 2e liste « Le bonus (en plus) » (OddsView.bonus du serveur, gardée telle quelle par genre).
+local bonusViews: { [string]: any } = {}
 local oddsRequest: ((kind: string) -> ())? = nil
 local requested: { [string]: boolean } = {} -- genres demandés depuis la dernière ouverture du menu
 -- DEC-123 : achat.
@@ -190,7 +192,7 @@ local function maxFor(kind: string): number
 end
 
 -- Lignes « Variantes » (givré, diamant givré, objet secret « en plus ») : panneau de droite et fenêtre « Détails ».
-local function variantLines(kind: string): { string }
+local function surpriseLines(kind: string): { string }
 	local lines: { string } = {}
 	local d = data
 	if d == nil then
@@ -213,6 +215,15 @@ local function variantLines(kind: string): { string }
 			lines,
 			Strings.Fill(C.SecretOdds, { n = ChestOddsRules.Group(n), pct = ChestOddsRules.OneInPct(n) })
 		)
+	end
+	return lines
+end
+
+-- Variantes puis, DEC-136 point 2 (strict nécessaire du Lead, À RELIRE par ui-ux), la liste des bonus du joueur.
+local function variantLines(kind: string): { string }
+	local lines = surpriseLines(kind)
+	for _, line in Strings.ChestBonusLines(bonusViews[kind]) do
+		table.insert(lines, line)
 	end
 	return lines
 end
@@ -986,6 +997,7 @@ function ChestPicker.SetOdds(view: any)
 		return
 	end
 	oddsViews[clean.kind] = clean
+	bonusViews[clean.kind] = if typeof(view) == "table" then (view :: any).bonus else nil
 	if built and window.isOpen() and focused == clean.kind then
 		oddsBody.Text = oddsText(clean.kind)
 		refreshBuy() -- `restricted` de la vue : bouton d'achat retiré
