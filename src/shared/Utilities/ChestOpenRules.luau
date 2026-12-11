@@ -234,6 +234,13 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 		return out
 	end
 	for position = 1, count do
+		-- Relecture QA S3-18 (2026-12-11) : plafond des éclats décidé AVANT le tirage (ChestRules.ShardCapBlocks) : aucun
+		-- tirage n'est fait, donc ni « relance gratuite » ni pitié avancée ; le coffre reste en réserve (ou n'est pas
+		-- acheté). Le coffre de glace (`clipShards`) s'ouvre toujours, les éclats en trop sont perdus (journal).
+		if input.clipShards ~= true and ChestRules.ShardCapBlocks(shards) then
+			out.stopped = "Cap"
+			break
+		end
 		-- QA m1 : le forçage ne vaut que pour le 1er coffre du lot.
 		local drawn = draw(input, state, pity, rng, position == 1)
 		if drawn == nil then

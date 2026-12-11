@@ -107,6 +107,38 @@ return function(test: TestKit.TestFn)
 		Equal(#capped.history, 0)
 	end)
 
+	test(
+		"QA S3-18 : plafond des éclats décidé AVANT le tirage : même un objet neuf est refusé, pitié intacte",
+		function()
+			local max = ChestRules.MaxShardsPerDraw
+			True(max >= ChestRules.LimitedOwnedShards + EconomyShop.Surprises.DiamondOwnedShards, "borne prudente")
+			-- Rien n'est possédé : tout tirage donnerait un objet NEUF (aucun éclat). Avant S3-18 il passait et le joueur ne
+			-- payait que les objets neufs (les doublons étaient refusés gratuitement).
+			local near = input({ count = 10, shards = Limits.SchemaMaxShards - max + 1, pity = { 3, 2 } })
+			local refused = ChestOpenRules.Batch(near, Random.new(SEED))
+			Equal(refused.stopped, "Cap")
+			Equal(refused.opened, 0, "aucun tirage")
+			Equal(#refused.results, 0)
+			True(rawequal(refused.pity, near.pity), "pitié non avancée")
+			Equal(refused.shards, near.shards)
+			-- Juste à la limite (le pire tirage atteindrait le plafond sans le dépasser) : le lot s'ouvre.
+			local edge = ChestOpenRules.Batch(input({ shards = Limits.SchemaMaxShards - max }), Random.new(SEED))
+			Equal(edge.opened, 1)
+			True(edge.shards <= Limits.SchemaMaxShards, "jamais au-delà du plafond")
+			-- Achat : refus « Cap » sans débit, quel que soit le tirage.
+			local called = false
+			local bought, why = ChestBuyRules.Purchase(near, 50_000, Random.new(SEED), function(): boolean
+				called = true
+				return true
+			end)
+			Nil(bought)
+			Equal(why, "Cap")
+			Equal(called, false, "aucun débit")
+			True(ChestRules.ShardCapBlocks(0 / 0), "NaN : refusé")
+			True(not ChestRules.ShardCapBlocks(0))
+		end
+	)
+
 	test("sac : un objet à utiliser NEUF va dans la 1re place libre ; sac plein -> bagFull", function()
 		local rng = Random.new(SEED)
 		local found = false

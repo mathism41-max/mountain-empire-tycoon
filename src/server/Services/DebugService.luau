@@ -291,6 +291,7 @@ local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
+local DailyGiftService = require(script.Parent.DailyGiftService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local NextActionService = require(script.Parent.NextActionService)
 local ConstructionService = require(script.Parent.ConstructionService)
@@ -3398,6 +3399,8 @@ RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
 RobuxShopService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Relecture QA du 2026-12-11 (SAV-02, TP-2) : panne DataStore simulée (SaveFail) et état de la sauvegarde (SaveHealth).
 PlayerDataService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Relecture QA du 2026-12-11 (S3-29) : série, jour et heure du cadeau du jour (DailySet), état (Daily).
+DailyGiftService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G5 : quêtes du jour et de la semaine (QuestsOn, Quests, QuestsRewind, QuestEvent).
 QuestService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G6 : classements mondiaux (LeaderboardsOn, Leaderboards, LeaderboardsWrite, LeaderboardsRead).
@@ -3441,6 +3444,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in PlayerDataService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in DailyGiftService.Help do
 				table.insert(reply.commands, line)
 			end
 			for _, line in QuestService.Help do

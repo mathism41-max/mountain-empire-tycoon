@@ -284,6 +284,17 @@ local function write(data: any, batch: BatchResult)
 	data.chestPity = batch.pity
 end
 
+-- Relecture QA S3-21 (2026-12-11) : chaque étape APRÈS l'écriture tourne sous pcall ; une erreur (ex. BagService) est
+-- journalisée et comptée (stats.refused.AnnounceError) mais n'empêche ni les étapes suivantes (numéros de série) ni la
+-- réponse de l'appelant (ActionResult, cadeau du jour) : l'objet est déjà écrit et la sauvegarde demandée.
+local function step(player: Player, name: string, fn: (...any) -> ...any, ...: any)
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		stats.refused.AnnounceError = (stats.refused.AnnounceError or 0) + 1
+		warn(`[Chest] ANOMALIE après l'écriture ({name}, joueur {player.UserId}) : {err}`)
+	end
+end
+
 -- Après l'écriture : compteurs, résultats, état, sac, numéros de série, rayon, chances.
 local function announce(player: Player, kind: Chest.ChestKind, batch: BatchResult, before: { number }, ice: string?)
 	PlayerDataService.MarkDirty(player)
@@ -296,14 +307,14 @@ local function announce(player: Player, kind: Chest.ChestKind, batch: BatchResul
 	end
 	-- Après l'écriture : résultats, état, sac, numéros de série.
 	local payload: Chest.OpenPayload = { kind = kind, results = batch.results, pityCounters = before, ice = ice }
-	Net.FireClient(Network.Names.ChestResult, player, payload)
-	ChestService.SendState(player)
-	BagService.Refresh(player)
+	step(player, "ChestResult", Net.FireClient, Network.Names.ChestResult, player, payload)
+	step(player, "SendState", ChestService.SendState, player)
+	step(player, "BagService.Refresh", BagService.Refresh, player)
 	for _, itemId in batch.newDiamonds do
-		SerialService.Request(player, itemId)
+		step(player, "SerialService.Request", SerialService.Request, player, itemId)
 	end
-	sendBeam(player, batch)
-	refreshOdds(player)
+	step(player, "sendBeam", sendBeam, player, batch)
+	step(player, "refreshOdds", refreshOdds, player)
 end
 
 local function commit(

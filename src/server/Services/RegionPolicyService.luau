@@ -2,8 +2,9 @@
 -- RegionPolicyService : PolicyService (ArePaidRandomItemsRestricted) lu à l'arrivée de chaque joueur pour les coffres PAYANTS en € (DEC-107 E) ; attribut d'affichage, refus serveur "RegionRestricted", dérogation Studio. Propriétaire : lead-luau-developer.
 --
 -- Garanties (DEC-107 E ; docs/reports/point-boutique-robux-lancement-2026-12-09.md §5 C ; skill roblox-security-review) :
--- - `PolicyService:GetPolicyInfoForPlayerAsync` appelé CÔTÉ SERVEUR, dans un pcall, à l'arrivée ; jusqu'à
---   RETRY_DELAYS.n + 1 essais (0, 5, 20 s). Tant qu'aucune réponse valide n'est arrivée, ou si tout échoue, le joueur
+-- - `PolicyService:GetPolicyInfoForPlayerAsync` appelé CÔTÉ SERVEUR, dans un pcall, à l'arrivée ;
+--   essais à 0, 5 et 20 s, puis toutes les 60 s tant que la réponse est inconnue (relecture QA S3-19,
+--   PolicyRules.RetryDelay). Tant qu'aucune réponse valide n'est arrivée, le joueur
 --   est RESTREINT (Utilities/PolicyRules : seul ArePaidRandomItemsRestricted == false ouvre l'achat).
 -- - Restreint : TOUT achat de coffre en € est refusé par le serveur (raison "RegionRestricted") : la Remote ChestBuy
 --   (AlphaGateService aujourd'hui, ChestService quand l'achat sera branché) DOIT appeler CheckPaidChest AVANT tout
@@ -34,7 +35,6 @@ type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
 
 local PATTR = ClientContract.PlayerAttributes
-local RETRY_DELAYS = { 5, 15 } -- s entre deux essais (après le premier, immédiat)
 
 local RegionPolicyService = {}
 
@@ -53,9 +53,13 @@ local function query(player: Player)
 	if state == nil then
 		return
 	end
-	for attempt = 1, #RETRY_DELAYS + 1 do
+	-- Relecture QA S3-19 (2026-12-11) : on ne renonce plus. 5 s, 15 s, puis toutes les 60 s tant que la réponse est
+	-- inconnue et que le joueur est là (PolicyRules.RetryDelay) ; le joueur reste restreint en attendant.
+	local attempt = 0
+	while true do
+		attempt += 1
 		if attempt > 1 then
-			task.wait(RETRY_DELAYS[attempt - 1])
+			task.wait(PolicyRules.RetryDelay(attempt - 1))
 		end
 		if states[player] ~= state or player.Parent ~= Players then
 			return
@@ -80,13 +84,16 @@ local function query(player: Player)
 			return
 		end
 		stats.failures += 1
+		if attempt == #PolicyRules.RetryDelays + 1 then
+			-- Essais rapides épuisés : le joueur reste restreint (prudence, DEC-107 E) et on réessaie toutes les 60 s.
+			-- Relecture QA m8 : aucun identifiant de joueur dans la sortie (compteur `gaveUp`, MET_Debug « Policy »).
+			stats.gaveUp += 1
+			warn(
+				`[RegionPolicy] PolicyService sans réponse : coffres payants fermés, nouvel essai toutes les `
+					.. `{PolicyRules.SlowRetrySeconds} s ({stats.gaveUp} joueur(s))`
+			)
+		end
 	end
-	-- Toutes les tentatives ont échoué : le joueur reste restreint pour la session (prudence, DEC-107 E). Relecture QA
-	-- m8 : aucun identifiant de joueur dans la sortie (compteur `gaveUp`, MET_Debug « Policy »).
-	stats.gaveUp += 1
-	warn(
-		`[RegionPolicy] PolicyService sans réponse : coffres payants fermés pour la session ({stats.gaveUp} joueur(s))`
-	)
 end
 
 local function onPlayerAdded(player: Player)

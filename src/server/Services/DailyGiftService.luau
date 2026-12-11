@@ -32,6 +32,13 @@
 --   refusé APRÈS le coffre (plafond du solde), le coffre reste donné et le cadeau consommé (argent 0, journalisé) : pas
 --   de 2e coffre possible.
 --
+-- - Relecture QA du 2026-12-11 (docs/reports/qa-sensibles-fable-2026-12-11.md) : l'enchaînement état -> coffre de glace
+--   -> argent passe par Utilities/DailyOpenRules (chemin pur testé, S3-29). Erreur du coffre de glace (S3-21) ou refus
+--   DURABLE (Invalid, Cap : S3-22, S3-24) : cadeau consommé, contenu RÉDUIT de §11 sans le coffre, journalisé ; refus
+--   passager : état rétabli. Boosts et décor sous pcall : le client reçoit TOUJOURS une réponse (S3-21).
+--   MET_Debug « DailySet(série?, jour?, prêtDans?, joueur?) » (Studio ET store de test) règle la série, le jour et l'heure
+--   du cadeau (S3-29, tests Play P-32 à P-34).
+--
 -- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce.
 
 local Players = game:GetService("Players")
@@ -39,6 +46,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local DailyOpenRules = require(Shared.Utilities.DailyOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
@@ -52,11 +60,14 @@ local ChestService = require(script.Parent.ChestService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
 local WelcomeService = require(script.Parent.WelcomeService)
 
 type DailyData = Refonte.DailyData
+type Reply = { [string]: any }
+type Commands = { [string]: (...unknown) -> Reply }
 
 local PATTR = ClientContract.PlayerAttributes
 local SAVE_EVERY = 30
@@ -68,6 +79,9 @@ local DailyGiftService = {}
 
 local payDailyGift: ((Player, number) -> boolean)? = nil
 local windows: { [Player]: Window } = {}
+-- Relecture QA du 2026-12-11 : anomalies de l'ouverture (DailyOpenRules : IceError, IceRefused:<raison>, PayError,
+-- PayRefusedAfterIce ; RestError = erreur des boosts ou du décor après l'ouverture). MET_Debug « DailySet » les montre.
+local stats: { [string]: number } = {}
 
 -- U1 : le tout 1er cadeau est-il retenu par l'accueil ?
 local function heldByWelcome(player: Player, daily: DailyData): boolean
@@ -108,62 +122,9 @@ local function reply(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
-local function onDailyGiftOpen(player: Player)
-	local profile = PlayerDataService.GetProfile(player)
-	local pay = payDailyGift
-	if profile == nil or pay == nil then
-		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotLoaded" })
-		return
-	end
-	local data = profile.Data
-	local before: DailyData = data.daily
-	if heldByWelcome(player, before) then
-		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotReady" })
-		return
-	end
-	local ok, refusal, out, opened = DailyRules.Open(before, os.time())
-	if not ok or out == nil or opened == nil then
-		reply(player, { action = "DailyGiftOpen", ok = false, error = (refusal or "NotReady") :: any })
-		return
-	end
+-- Boosts (Fête, Vitesse) et décor du cadeau déjà consommé ; renvoie la réponse (ce qui a réellement été donné).
+local function giveRest(player: Player, opened: Refonte.DailyGiftResult): Refonte.DailyGiftResult
 	local gift = opened
-	-- DEC-119 / DEC-120 : coffre de glace de ce numéro de cadeau, seulement si les coffres sont allumés pour le joueur.
-	local iceFloor, alone = DailyRules.IceGift(before.streak)
-	if iceFloor ~= nil and ChestService.IsOn(player) then
-		gift = DailyRules.WithIce(gift, iceFloor, alone)
-	end
-	store(player, data, out)
-	if gift.ice ~= nil then
-		local iceOk, iceErr = ChestService.OpenIce(player, gift.ice)
-		if not iceOk and iceErr == "Cap" then
-			-- Relecture QA m-6 : OpenIce écrête déjà les éclats (le coffre s'ouvre) ; filet : si un "Cap" revenait, le
-			-- cadeau du cycle est donné SANS le coffre de glace (jamais tout le cadeau bloqué), journalisé.
-			warn(
-				`[DailyGift] {player.UserId} : coffre de glace {gift.ice} refusé (éclats au plafond), cadeau donné sans`
-			)
-			gift = opened -- contenu du cycle (argent, boosts, décor), sans le coffre
-		elseif not iceOk then
-			if data.daily == out then
-				store(player, data, before)
-			end
-			reply(player, { action = "DailyGiftOpen", ok = false, error = (iceErr or "Unavailable") :: any })
-			return
-		end
-	end
-	if gift.cents > 0 and not pay(player, gift.cents) then
-		if gift.ice ~= nil then
-			-- Le coffre de glace est déjà donné : le cadeau reste consommé (jamais un 2e coffre), argent perdu.
-			warn(`[DailyGift] {player.UserId} : argent du cadeau refusé (plafond) après le coffre de glace`)
-			gift = table.clone(gift)
-			gift.cents = 0
-		else
-			if data.daily == out then
-				store(player, data, before)
-			end
-			reply(player, { action = "DailyGiftOpen", ok = false, error = "Cap" })
-			return
-		end
-	end
 	local partyNow = gift.partyNow
 	local started, storedParty, storedSpeed = 0, 0, 0
 	local activatedParty, activatedSpeed = 0, 0 -- QA 2, S3-12 : boosts activés tout de suite (réserve pleine)
@@ -197,6 +158,62 @@ local function onDailyGiftOpen(player: Player)
 	if gift.decor ~= nil then
 		ConstructionService.GrantGift(player)
 	end
+	return gift
+end
+
+local function onDailyGiftOpen(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	local pay = payDailyGift
+	if profile == nil or pay == nil then
+		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotLoaded" })
+		return
+	end
+	local payNow: (Player, number) -> boolean = pay
+	local data = profile.Data
+	local before: DailyData = data.daily
+	if heldByWelcome(player, before) then
+		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotReady" })
+		return
+	end
+	-- Relecture QA du 2026-12-11 (S3-21, S3-22, S3-24, S3-29) : état -> coffre de glace -> argent par le chemin pur et
+	-- testé Utilities/DailyOpenRules (effets réels injectés). Erreur ou refus durable du coffre : cadeau consommé, contenu
+	-- réduit sans le coffre, journalisé ; refus passager : état rétabli, cadeau toujours prêt.
+	local outcome = DailyOpenRules.Open({
+		before = before,
+		now = os.time(),
+		chestsOn = ChestService.IsOn(player),
+		store = function(daily: DailyData)
+			store(player, data, daily)
+		end,
+		current = function(): DailyData
+			return data.daily
+		end,
+		openIce = function(floor: string): (boolean, string?)
+			return ChestService.OpenIce(player, floor)
+		end,
+		pay = function(cents: number): boolean
+			return payNow(player, cents)
+		end,
+		log = function(message: string)
+			warn(`[DailyGift] {player.UserId} : {message}`)
+		end,
+	})
+	for _, note in outcome.notes do
+		stats[note] = (stats[note] or 0) + 1
+	end
+	local opened = outcome.gift
+	if not outcome.ok or opened == nil then
+		reply(player, { action = "DailyGiftOpen", ok = false, error = (outcome.error or "NotReady") :: any })
+		return
+	end
+	-- S3-21 : à partir d'ici le cadeau est consommé et écrit ; une erreur des boosts ou du décor ne doit jamais
+	-- laisser le client sans réponse.
+	local granted, result = pcall(giveRest, player, opened)
+	if not granted then
+		stats.RestError = (stats.RestError or 0) + 1
+		warn(`[DailyGift] {player.UserId} : erreur après l'ouverture (boosts, décor) : {result}`)
+	end
+	local gift = if granted then result :: Refonte.DailyGiftResult else opened
 	local iceNote = if gift.ice then " + coffre de glace " .. gift.ice else ""
 	print(`[DailyGift] {player.UserId} ouvre le jour {gift.day} : {gift.cents} centimes{iceNote}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
@@ -240,6 +257,69 @@ local function tick(count: number)
 				store(player, profile.Data, daily)
 			end
 		end
+	end
+end
+
+-- ===== MET_Debug (Studio ET store de test seulement) =====
+
+DailyGiftService.Help = table.freeze({
+	"DailySet(série?, jour?, prêtDans?, joueur?) : Studio + store de test : cadeaux déjà ouverts (0..100000), prochain "
+		.. "jour (1..7), secondes avant « prêt » (0 = prêt maintenant, -1 = jamais ouvert) ; nil = inchangé (S3-29)",
+	"Daily(joueur?) : état du cadeau du jour, prochain coffre de glace, anomalies d'ouverture",
+})
+
+function DailyGiftService.Register(
+	commands: Commands,
+	resolvePlayer: (unknown) -> Player?,
+	noPlayer: (unknown) -> Reply
+)
+	local function describe(player: Player): Reply
+		local profile = PlayerDataService.GetProfile(player)
+		local daily = if profile then profile.Data.daily else nil
+		local ice = if daily then DailyRules.IceGift(daily.streak) else nil
+		return {
+			ok = true,
+			daily = if daily then table.clone(daily) else nil,
+			readyAt = if daily then readyAtFor(player, daily) else nil,
+			now = os.time(),
+			nextIce = ice,
+			chestsOn = ChestService.IsOn(player),
+			anomalies = table.clone(stats),
+		}
+	end
+	commands.DailySet = function(streak: unknown, nextDay: unknown, readyIn: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		local profile = PlayerDataService.GetProfile(player)
+		if not FeatureGate.OverridesAllowed() or profile == nil then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement, profil chargé" }
+		end
+		local daily = DailyOpenRules.DebugState(
+			profile.Data.daily,
+			streak,
+			nextDay,
+			readyIn,
+			os.time(),
+			EconomyProgression.Daily.CooldownSeconds,
+			#EconomyProgression.Daily.Days
+		)
+		if daily == nil then
+			return { ok = false, error = "série 0..100000, jour 1..7, prêtDans 0..cooldown ou -1" }
+		end
+		store(player, profile.Data, daily)
+		print(
+			`[DailyGift] MET_Debug DailySet {player.UserId} : série {daily.streak}, jour {daily.nextDay}, lastAt {daily.lastAt}`
+		)
+		return describe(player)
+	end
+	commands.Daily = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		return describe(player)
 	end
 end
 

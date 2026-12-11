@@ -285,6 +285,15 @@ local function grant(
 	if reward.boost ~= nil and reward.boostCount > 0 then
 		granted.boost = reward.boost
 		granted.boosts = BoostService.Grant(player, reward.boost, reward.boostCount)
+		if granted.boosts <= 0 then
+			-- Relecture QA S3-25 (2026-12-11) : réserve pleine ET activation refusée : rien n'a été donné. Journalisé et
+			-- compté comme ChestLost (la réponse porte déjà boosts = 0 pour l'interface).
+			count("BoostLost")
+			warn(
+				`[Quest] {player.UserId} : boost {reward.boost} x{reward.boostCount} de la quête non donné (réserve pleine, `
+					.. "activation refusée)"
+			)
+		end
 	end
 	return true, granted
 end

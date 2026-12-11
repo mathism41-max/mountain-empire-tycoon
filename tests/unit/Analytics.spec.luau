@@ -375,6 +375,18 @@ return function(test: TestKit.TestFn)
 
 	-- ===== PolicyService (DEC-107 E) =====
 
+	test(
+		"PolicyService (QA S3-19) : 5 s, 15 s, puis toutes les 60 s sans jamais renoncer ; restreint en attendant",
+		function()
+			Equal(PolicyRules.RetryDelay(1), 5)
+			Equal(PolicyRules.RetryDelay(2), 15)
+			Equal(PolicyRules.RetryDelay(3), 60)
+			Equal(PolicyRules.RetryDelay(500), 60, "jamais d'abandon")
+			Equal(PolicyRules.RetryDelay(0 / 0), 5)
+			True(PolicyRules.IsRestricted(PolicyRules.NewState()), "inconnu = restreint pendant l'attente")
+		end
+	)
+
 	test("PolicyService : échec, réponse vide ou champ absent = restreint ; seul false ouvre", function()
 		local known, restricted = PolicyRules.FromCall(false, "HTTP 500")
 		Equal(known, false)

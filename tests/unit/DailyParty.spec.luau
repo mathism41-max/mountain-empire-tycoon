@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local BoostRules = require(Shared.Utilities.BoostRules)
+local DailyOpenRules = require(Shared.Utilities.DailyOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyShop = require(Shared.Config.EconomyShop)
@@ -215,5 +216,187 @@ return function(test: TestKit.TestFn)
 			True(string.find(problem, "FirstGiftIce", 1, true) == nil, problem)
 			True(string.find(problem, "IceKeyMilestones", 1, true) == nil, problem)
 		end
+	end)
+
+	-- ===== Relecture QA du 2026-12-11 : enchaînement serveur de l'ouverture (S3-21, S3-22, S3-24, S3-29) =====
+
+	-- Banc : effets simulés de DailyGiftService (état, coffre de glace, payeur) ; les fonctions ice et pay décident.
+	type OpenBench = { daily: Refonte.DailyData, iceCalls: number, pays: number, logs: { string } }
+	local COOLDOWN = EconomyProgression.Daily.CooldownSeconds
+
+	local function openWith(
+		before: Refonte.DailyData,
+		ice: (string) -> (boolean, string?),
+		pay: (number) -> boolean,
+		chestsOn: boolean?
+	): (DailyOpenRules.OpenOutcome, OpenBench)
+		local b: OpenBench = { daily = before, iceCalls = 0, pays = 0, logs = {} }
+		local outcome = DailyOpenRules.Open({
+			before = before,
+			now = NOW,
+			chestsOn = chestsOn ~= false,
+			store = function(d: Refonte.DailyData)
+				b.daily = d
+			end,
+			current = function(): Refonte.DailyData
+				return b.daily
+			end,
+			openIce = function(floor: string): (boolean, string?)
+				b.iceCalls += 1
+				return ice(floor)
+			end,
+			pay = function(cents: number): boolean
+				b.pays += 1
+				return pay(cents)
+			end,
+			log = function(message: string)
+				table.insert(b.logs, message)
+			end,
+		})
+		return outcome, b
+	end
+
+	local function iceOk(): (boolean, string?)
+		return true, nil
+	end
+	local function payOk(): boolean
+		return true
+	end
+
+	test("S3-29 : chemin normal : 2e cadeau = coffre de glace Épique SEUL, état écrit, aucun argent", function()
+		local out, b = openWith(daily(2, 1, NOW - COOLDOWN), iceOk, payOk)
+		True(out.ok)
+		local gift = out.gift :: Refonte.DailyGiftResult
+		Equal(gift.ice, "Epic")
+		Equal(gift.cents, 0)
+		Equal(b.iceCalls, 1)
+		Equal(b.pays, 0)
+		Equal(b.daily.streak, 2, "cadeau consommé")
+		Equal(#out.notes, 0)
+	end)
+
+	test("S3-21 : coffre de glace en ERREUR -> réponse quand même, cadeau consommé, jamais un 2e coffre", function()
+		local before = daily(2, 1, NOW - COOLDOWN)
+		local out, b = openWith(before, function(): (boolean, string?)
+			error("BagService en panne")
+		end, payOk)
+		True(out.ok, "le client reçoit une réponse")
+		Nil((out.gift :: Refonte.DailyGiftResult).ice, "coffre non annoncé")
+		Equal(out.notes[1], "IceError")
+		Equal(b.daily.streak, 2, "consommé : jamais un 2e coffre")
+		Equal(#b.logs, 1, "journalisé")
+		-- Nouvelle demande aussitôt : pas prêt (20 h).
+		local again = openWith(b.daily, iceOk, payOk)
+		Equal(again.error, "NotReady")
+	end)
+
+	test(
+		"S3-22 : refus Cap au 2e cadeau -> contenu RÉDUIT de §11 (ni argent ni Fête), jamais le cycle entier",
+		function()
+			local out, b = openWith(daily(2, 1, NOW - COOLDOWN), function(): (boolean, string?)
+				return false, "Cap"
+			end, payOk)
+			True(out.ok)
+			local gift = out.gift :: Refonte.DailyGiftResult
+			Nil(gift.ice)
+			Equal(gift.cents, 0)
+			Equal(gift.party, 0)
+			Nil(gift.partyNow)
+			Equal(gift.speed, 0)
+			Nil(gift.decor)
+			Equal(b.pays, 0)
+			Equal(out.notes[1], "IceRefused:Cap")
+		end
+	)
+
+	test("S3-24 : refus durable Invalid au 3e cadeau -> consommé, le calendrier continue", function()
+		local refuse = function(): (boolean, string?)
+			return false, "Invalid"
+		end
+		local out, b = openWith(daily(3, 2, NOW - COOLDOWN), refuse, payOk)
+		True(out.ok)
+		Equal(b.daily.streak, 3, "plus jamais bloqué sur ce cadeau")
+		Equal(out.notes[1], "IceRefused:Invalid")
+		-- Le cadeau suivant (4e, sans coffre de glace) s'ouvre normalement 20 h plus tard.
+		local nextDaily = table.clone(b.daily)
+		nextDaily.lastAt = NOW - COOLDOWN
+		local after, b2 = openWith(nextDaily, refuse, payOk)
+		True(after.ok)
+		Equal(b2.iceCalls, 0)
+		Equal(b2.daily.streak, 4)
+	end)
+
+	test("Refus PASSAGER du coffre (NotLoaded, Unavailable) -> état rétabli, cadeau toujours prêt", function()
+		local before = daily(2, 1, NOW - COOLDOWN)
+		local out, b = openWith(before, function(): (boolean, string?)
+			return false, "NotLoaded"
+		end, payOk)
+		Equal(out.ok, false)
+		Equal(out.error, "NotLoaded")
+		True(rawequal(b.daily, before), "état d'avant rétabli")
+	end)
+
+	test("14e cadeau : clé de glace + argent refusé (plafond) -> consommé, argent 0, jamais une 2e clé", function()
+		local out, b = openWith(daily(7, 13, NOW - COOLDOWN), iceOk, function(): boolean
+			return false
+		end)
+		True(out.ok)
+		local gift = out.gift :: Refonte.DailyGiftResult
+		Equal(gift.ice, "Legendary")
+		Equal(gift.cents, 0)
+		Equal(b.pays, 1)
+		Equal(b.daily.streak, 14)
+		Equal(out.notes[1], "PayRefusedAfterIce")
+	end)
+
+	test(
+		"Sans coffre de glace : argent refusé -> Cap, état rétabli ; payeur en erreur -> consommé, argent 0",
+		function()
+			local before = daily(7, 5, NOW - COOLDOWN)
+			local refused, b = openWith(before, iceOk, function(): boolean
+				return false
+			end)
+			Equal(refused.ok, false)
+			Equal(refused.error, "Cap")
+			True(rawequal(b.daily, before))
+			Equal(b.iceCalls, 0)
+			local thrown, b2 = openWith(before, iceOk, function(): boolean
+				error("panne du payeur")
+			end)
+			True(thrown.ok, "réponse quand même")
+			Equal((thrown.gift :: Refonte.DailyGiftResult).cents, 0)
+			Equal(thrown.notes[1], "PayError")
+			Equal(b2.daily.streak, 6, "jamais un 2e versement")
+		end
+	)
+
+	test("Coffres éteints pour le joueur : aucun coffre de glace demandé, cadeau du cycle", function()
+		local out, b = openWith(daily(2, 1, NOW - COOLDOWN), iceOk, payOk, false)
+		True(out.ok)
+		Equal(b.iceCalls, 0)
+		Nil((out.gift :: Refonte.DailyGiftResult).ice)
+	end)
+
+	test("S3-29 : MET_Debug DailySet : série, jour et heure du cadeau ; arguments invalides refusés", function()
+		local base = daily(1, 0, 0)
+		local set = DailyOpenRules.DebugState(base, 13, 7, 0, NOW, COOLDOWN, 7) :: Refonte.DailyData
+		Equal(set.streak, 13)
+		Equal(set.nextDay, 7)
+		True(DailyRules.IsReady(set, NOW), "prêt maintenant")
+		Equal(DailyRules.ReadyAt(set), NOW)
+		local later = DailyOpenRules.DebugState(base, nil, nil, 60, NOW, COOLDOWN, 7) :: Refonte.DailyData
+		Equal(DailyRules.ReadyAt(later), NOW + 60)
+		Equal(later.streak, 0, "nil = inchangé")
+		local never = DailyOpenRules.DebugState(set, nil, nil, -1, NOW, COOLDOWN, 7) :: Refonte.DailyData
+		Equal(never.lastAt, 0)
+		True(rawequal(base.decorsOwed, base.decorsOwed) and not rawequal(set.decorsOwed, base.decorsOwed), "copie")
+		Nil(DailyOpenRules.DebugState(base, -1, nil, nil, NOW, COOLDOWN, 7))
+		Nil(DailyOpenRules.DebugState(base, nil, 8, nil, NOW, COOLDOWN, 7))
+		Nil(DailyOpenRules.DebugState(base, nil, nil, COOLDOWN + 1, NOW, COOLDOWN, 7))
+		Nil(DailyOpenRules.DebugState(base, 0 / 0, nil, nil, NOW, COOLDOWN, 7))
+		-- Le 14e cadeau réglé par DailySet donne bien la clé de glace en plus du cycle.
+		local floor, alone = DailyRules.IceGift(set.streak)
+		Equal(floor, "Legendary")
+		Equal(alone, false)
 	end)
 end
