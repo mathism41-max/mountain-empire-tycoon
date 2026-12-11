@@ -12,6 +12,9 @@ Ce que le script vérifie :
   « piège », badge « Meilleure affaire » vrai) ;
 - M : aucun multiplicateur de gains en plus de ceux déjà décidés (pass ×2, ×2 de 30 min du pack) ; l'affiche
   publicitaire tirée d'un coffre payé en Robux n'est pas un chemin rentable vers de l'argent ;
+- S : pass de saison 1 (DEC-148, 299 R$ ; contenu lu dans economy_season_pass_sim, docs/design/PASS_SAISON.md) : place
+  sur l'échelle, coffres et valeur de la piste dorée, pas un produit d'argent, variante sans hasard (PolicyService) ;
+  V : VIP plus fourni (A5) sans ombre sur le pass ;
 - E : exposition d'un joueur (coût de la garantie, coût moyen d'une Divine, plafond par jour) ;
 - K : Config <-> hypothèses du script.
 Hypothèse marquée : 400 Robux ~ 5 EUR (ordre de grandeur, varie selon la plateforme et le pays ; NON vérifié).
@@ -44,7 +47,28 @@ PRODUCTS = [
     ("Glow1", "Coffre de l'aurore", "Coffres", 129, "Glow", 1),
     ("Glow5", "Coffre de l'aurore ×5", "Coffres", 499, "Glow", 5),
     ("IceKey1", "Clé de glace (Légendaire ou mieux)", "Coffres", 249, "IceKey", 1),
+    # DEC-148 point 2 (2026-12-11) : pass de saison 1, 299 R$, avec la saison 1 (mise à jour 1). PROPOSITION de contenu :
+    # docs/design/PASS_SAISON.md, contenu lu dans economy_season_pass_sim (section S ci-dessous).
+    ("Season", "Pass de saison 1 (piste dorée)", "Pass", 299, None, 0),
 ]
+# Section S (pass de saison) et V (VIP plus fourni, A5). Prix de REPÈRE d'un cosmétique s'il était vendu à part : jamais
+# affichés (« valeur : 500 R$ » est une pratique trompeuse, PLAN_BOUTIQUE §12), servent seulement à juger le pass.
+# Base : habillage de motoneige 149 R$ (PLAN_BOUTIQUE §3.1) ; le reste sur l'échelle 49 / 99 / 149 / 199 / 249.
+REF_COSM = {
+    "habillage de motoneige « Givre »": 149,
+    "habillage « Givre », version nuit": 49,
+    "traînée de givre": 99,
+    "traînée de givre, version or": 49,
+    "enseigne de guichet « Givre »": 99,
+    "sculpture de glace de la place": 199,
+    "cadre de nom « Givre » (Mythique)": 149,
+    "fanions « Givre » autour de la place": 99,
+    "renard polaire de la saison 1": 249,
+}
+VIP_ITEMS = {"titre doré et tag « VIP »": 99, "traînée dorée": 99, "habillage de motoneige « Nuit d'or »": 149}  # A5
+SEASON_VALUE_MIN = 3.0          # S3 : la piste dorée vaut au moins 3 fois son prix (« donne clairement envie »)
+SEASON_CHEST_BAND = (1.0, 2.5)  # S2 : coffres de la piste dorée au prix de la boutique, en multiples du prix du pass
+SEASON_NOT_MONEY = 5.0          # S4 : Robux par minute de recette au moins 5 fois plus cher que le pack
 PRICE = {k: p for k, _, _, p, _, _ in PRODUCTS}
 TIER_BOUNDS = (25, 1_500)  # demande du créateur : paliers de 25 à 1 500 Robux environ
 ROBUX_PACKS = (400, 800)  # paquets de Robux courants : un panier « rond » doit y entrer
@@ -154,6 +178,51 @@ def main():
           "plus chère par minute de recette que le pack (aucun chemin rentable vers de l'argent)",
           per_min >= 100 * pack_rate, f"1 affiche tous les {1 / p_poster:.0f} coffres ≈ {sp(cost_poster)} Robux, soit "
           f"{sp(per_min)} Robux par minute de recette ; pack {pack_rate:.2f}")
+
+    print("\n=== S. Pass de saison 1 (DEC-148, PASS_SAISON.md) et V. VIP plus fourni (A5) ===")
+    import io
+    from contextlib import redirect_stdout
+    with redirect_stdout(io.StringIO()):
+        import economy_season_pass_sim as SP  # contenu des pistes (lecture seule)
+    season = PRICE["Season"]
+    gs = SP.gold_summary()
+    unit = {"Summit": PRICE["Summit1"], "Glow": PRICE["Glow1"], "IceKey": PRICE["IceKey1"]}
+    chest_r = sum(unit[c] for c in gs["chests"])
+    r_per_vmin = sum(singles.values()) / len(singles)  # Robux par minute de vitrine, coffres à l'unité
+    craft = SP.craft_shards()
+    shard_r = gs["shards"] * L.REF_VALUE_MIN["Legendary"] / craft["Legendary"] * r_per_vmin
+    money_min = gs["party_min"] + sum(SP.C.CHEST_MONEY[c] for c in gs["chests"])  # Fête ×2 : 1 min de Fête = 1 min
+    party_r = gs["party_min"] * pack_rate
+    missing = [nm for nm in gs["cosm"] if nm not in REF_COSM]
+    cosm_r = sum(REF_COSM.get(nm, 0) for nm in gs["cosm"])
+    total = chest_r + cosm_r + shard_r + party_r
+    print(f"  piste dorée : {len(gs['chests'])} coffres = {chest_r} R$ au prix de la boutique ; {len(gs['cosm'])} "
+          f"cosmétiques exclusifs = {cosm_r} R$ (repères) ; {gs['shards']} éclats ≈ {shard_r:.0f} R$ ; Fêtes "
+          f"{gs['party_min']:.0f} min ≈ {party_r:.0f} R$ ; total ≈ {total:.0f} R$ = {total / season:.1f} × {season} R$")
+    check("S1", "pass de saison : prix courant (fin en 9), entre le VIP et le pass ×2 sur l'échelle du rayon Pass",
+          season % 10 == 9 and PRICE["Vip"] < season < PRICE["X2"], f"{PRICE['Vip']} < {season} < {PRICE['X2']}")
+    check("S2", f"coffres de la piste dorée au prix de la boutique : entre {SEASON_CHEST_BAND[0]:g} et "
+          f"{SEASON_CHEST_BAND[1]:g} fois le prix du pass (assez pour donner envie, pas au point de faire paraître la "
+          "boutique chère)", SEASON_CHEST_BAND[0] * season <= chest_r <= SEASON_CHEST_BAND[1] * season,
+          f"{chest_r} R$ = {chest_r / season:.2f} ×")
+    check("S3", f"valeur de la piste dorée >= {SEASON_VALUE_MIN:g} fois son prix, et les cosmétiques exclusifs seuls >= "
+          "son prix (le pass n'est pas qu'un lot de coffres) ; chaque cosmétique a un prix de repère",
+          total >= SEASON_VALUE_MIN * season and cosm_r >= season and not missing,
+          f"{total / season:.1f} × ; cosmétiques {cosm_r} R$" + (f" ; sans repère : {missing}" if missing else ""))
+    check("S4", f"le pass n'est pas un produit d'argent : Robux par minute de recette au moins {SEASON_NOT_MONEY:g} fois "
+          "plus cher que le pack", season / money_min >= SEASON_NOT_MONEY * pack_rate,
+          f"{money_min:.1f} min de recette (Fêtes + bonus attendu des coffres) ; {season / money_min:.1f} R$ par minute "
+          f"contre {pack_rate:.2f} pour le pack")
+    fx = SP.fixed_ratio()
+    check("S5", "joueur restreint (PolicyService) : chaque coffre doré a une variante SANS HASARD (éclats d'un objet de la "
+          "rareté du nom, au choix) qui vaut 0,8 à 1,25 fois le coffre ; aucun chocolat, aucun boost ×3+ dans la piste "
+          "dorée", all(0.8 <= v[0] <= 1.25 for v in fx.values()) and gs["cocoa"] == 0 and not gs["boosts"],
+          ", ".join(f"{k} {v[0]:.2f}" for k, v in fx.items()))
+    vip_r = sum(VIP_ITEMS.values())
+    check("V1", "VIP plus fourni (A5) : cosmétique seulement (facteur d'argent 1, aucun coffre ni boost), aucun objet "
+          "commun avec le pass, et ses repères restent sous la moitié des cosmétiques du pass (il ne lui fait pas "
+          "d'ombre) ; le VIP reste sous le pass en prix", monet["vip"] == 1 and not set(VIP_ITEMS) & set(gs["cosm"])
+          and vip_r < cosm_r / 2 and PRICE["Vip"] < season, f"VIP {vip_r} R$ de repères contre {cosm_r} R$")
 
     print("\n=== E. Exposition d'un joueur (public jeune) ===")
     pity = dict(chests["Glow"]["pity"])

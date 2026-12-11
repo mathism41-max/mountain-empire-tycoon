@@ -1,6 +1,6 @@
 # Plan complet de la boutique Robux
 
-Dernière mise à jour : 2026-12-11. Auteur : game-economy-designer. Demande : créateur, 2026-12-11 (DEC-134).
+Dernière mise à jour : 2026-12-11 (DEC-148 : pass de saison 299 R$, VIP plus fourni, voir PASS_SAISON.md). Auteur : game-economy-designer. Demande : créateur, 2026-12-11 (DEC-134).
 
 **Statut : PROPOSITION.** Rien n'est codé, aucune Config n'est changée, aucun produit Robux n'existe. Le seul prix déjà validé est le pack « Pionnier » à 99 Robux (DEC-107). Tout le reste attend l'accord du créateur, produit par produit.
 
@@ -106,7 +106,7 @@ Les prix les plus courants des pass sur Roblox, mesurés le 4 décembre 2026 sur
 | 249 R$ | Clé de glace | 26/12 | **Ancre haute** des coffres à l'unité. Légendaire ou mieux garanti. |
 | 299 R$ | Pass « Plus de place » | après | Confort. |
 | 399 R$ | Pass Argent ×2 | 26/12 | **Ancre du rayon Pass.** À côté, le VIP paraît abordable. |
-| 399 R$ | Pass de saison (piste payante) | plus tard | Avec une piste gratuite à côté. |
+| ~~399 R$~~ **299 R$** | Pass de saison (piste dorée) | saison 1, mise à jour 1 | **DEC-148** : 299 R$, piste gratuite à côté. Contenu proposé : `PASS_SAISON.md` (cosmétiques exclusifs + coffres Épique minimum). « Plus de place » doit alors quitter la marche 299 du rayon Pass. |
 | 499 R$ | Coffre de l'aurore ×5 | 26/12 | **Meilleure affaire** des coffres (G6). |
 | 799 R$ | Lot « Grand domaine » (contenu fixe, sans hasard) | à étudier | Seulement avec des chiffres réels. |
 | 1 000 à 1 500 R$ | Rien | — | Voir ci-dessous. |
@@ -129,7 +129,7 @@ Contenu inchangé (DEC-107, DEC-120) : 20 min de recette (50 000 € au moins), 
 
 | Pass | Contenu au 26/12 | Prix | Remarque |
 |---|---|---|---|
-| **VIP** | Titre doré, tag « VIP » dans le chat | 199 R$ | Mince pour 199 R$. Deux ajouts possibles avec l'existant, sans effet de jeu : un habillage de motoneige « Nuit d'or » (simple recoloration dans `Config/Snowmobile.Skins`) et une traînée dorée à ski. Le belvédère arrive à la mise à jour 1. |
+| **VIP** | Titre doré, tag « VIP » dans le chat ; **DEC-148 (A5, avant la sortie)** : + traînée dorée à ski et habillage de motoneige « Nuit d'or » (recoloration dans `Config/Snowmobile.Skins`), sans effet de jeu ; contrôle V1 de `economy_robux_prices_sim.py` (`PASS_SAISON.md` §8) | 199 R$ | Le belvédère arrive à la mise à jour 1. |
 | **Argent ×2** | Clients ×2 pour toujours ; primes, cadeaux et hors ligne aussi | 399 R$ | Il divise par deux la durée du contenu : 29 h deviennent environ 14 h 40. Le prestige doit sortir dans les deux semaines. |
 | Plus de place (après) | 5e place de sac, +20 décors, 2e garage | 299 R$ | Dépend du sac et des véhicules, encore éteints. |
 
