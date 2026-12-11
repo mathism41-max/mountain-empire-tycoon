@@ -176,18 +176,19 @@ function NewStartProgression.LiftGrantDue(input: LiftGrantInput): boolean
 	return input.acked or input.fallbackDue
 end
 
--- Accord sans accusé du client ? « L'héritage » vue lors d'une SESSION PRÉCÉDENTE (aucun ordre ni réparation pendant
--- celle-ci : départ pendant la cinématique), ou, si GrantFallbackEnabled (coupé par DEC-145), GrantFallbackSeconds
--- après l'ordre. `cineAt`, `now` : même horloge (os.clock du serveur).
-export type FallbackInput = { seen: boolean, fired: boolean, cineAt: number?, now: number }
+-- Accord sans accusé du client ? « L'héritage » DÉJÀ vue AU CHARGEMENT du profil (`seenAtLoad` : vue lors d'une
+-- session précédente, départ pendant la cinématique), ou, si GrantFallbackEnabled (coupé par DEC-145),
+-- GrantFallbackSeconds après l'ordre. `cineAt`, `now` : même horloge (os.clock du serveur).
+-- Play du 2026-12-11 (bug) : la réparation écrit « Heritage » vu AVANT l'ordre de la cinématique ; lire l'état
+-- COURANT (« vue, ordre pas encore parti ») accordait le téléski 0,3 s après le boulon, avant la cinématique. Seul
+-- l'état relevé au chargement compte : dans la session de la réparation, seuls l'accusé de fin du client et le repli
+-- « cinématiques désactivées » accordent le téléski.
+export type FallbackInput = { seenAtLoad: boolean, fired: boolean, cineAt: number?, now: number }
 
 function NewStartProgression.FallbackDue(input: FallbackInput): boolean
-	if not input.seen then
-		return false
-	end
 	local cineAt = input.cineAt
 	if cineAt == nil then
-		return not input.fired
+		return input.seenAtLoad and not input.fired
 	end
 	return NewStartProgression.GrantFallbackEnabled and input.now - cineAt >= NewStartProgression.GrantFallbackSeconds
 end
