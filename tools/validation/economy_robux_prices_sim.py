@@ -190,8 +190,8 @@ def main():
           nth / DAILY_CHESTS >= 6, f"{nth / DAILY_CHESTS:.0f} jours")
 
     print("\n=== K. Config <-> hypothèses ===")
-    check("K1", "Monetization.Pack : 20 min de recette, ×2 de 30 min, fenêtre de 24 h réelles",
-          (monet["ref_minutes"], monet["boost_minutes"], monet["window_hours"]) == (20, 30, 24)
+    check("K1", "Monetization.Pack : 20 min de recette, ×2 de 30 min, fenêtre de 7 jours réels (168 h, DEC-135)",
+          (monet["ref_minutes"], monet["boost_minutes"], monet["window_hours"]) == (20, 30, 168)
           and monet["ref_minutes"] + monet["boost_minutes"] == PACK_EQUIV_MIN, str(monet))
     check("K2", "Monetization : pass ×2 = 2, VIP sans effet d'argent (1), budget des permanents 2,20 (plein)",
           (monet["x2"], monet["vip"], monet["permanent"]) == (2, 1, 2.2))

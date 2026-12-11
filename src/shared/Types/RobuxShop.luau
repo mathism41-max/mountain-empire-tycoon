@@ -35,7 +35,7 @@ export type OfferKind = "Product" | "GamePass"
 
 -- État du pack « Pionnier » pour le joueur (attribut PackState).
 --   Hidden  : pas encore proposé (avant le carnet, drapeau éteint ou produit pas créé)
---   Offered : proposé, fenêtre de 24 h réelles en cours (PackEndsAt)
+--   Offered : proposé, fenêtre de 7 jours réels en cours (PackEndsAt ; DEC-135)
 --   Expired : fenêtre passée sans achat (ne revient jamais)
 --   Bought  : acheté (une seule fois par joueur)
 export type PackStatus = "Hidden" | "Offered" | "Expired" | "Bought"
@@ -83,7 +83,7 @@ export type ShopEvent =
 -- État du pack dans la sauvegarde (Utilities/RobuxShopRules.ReadPack / WritePack ; clés réservées « ~… » du champ
 -- processedPurchases, voir docs/TechnicalArchitecture.md « Boutique Robux »). Horodatages : os.time() du serveur.
 export type PackSave = {
-	offeredAt: number, -- 1re proposition (début des 24 h) ; 0 = jamais proposé
+	offeredAt: number, -- 1re proposition (début des 7 jours) ; 0 = jamais proposé
 	boughtAt: number, -- achat (reçu accordé) ; 0 = pas acheté. > 0 : motoneige « Pionnier » et enseigne possédées
 	deliveredAt: number, -- argent et ×2 versés ; 0 = pas encore (achat avant le carnet, ou pas acheté)
 	boostLeft: number, -- secondes de ×2 du pack restantes (temps en ligne)

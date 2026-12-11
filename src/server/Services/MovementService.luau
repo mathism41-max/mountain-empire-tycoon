@@ -33,7 +33,7 @@
 --   × ClimbFactor + un saut). Marge non utilisée gardée (CarrySeconds : rattrapage d'un client honnête après un gel du
 --   réseau). Excès CUMULÉ de OverBudgetSeconds sur BudgetWindowSeconds -> ramené à sa dernière position correcte. Saut
 --   de plus de TeleportStuds que le serveur n'a pas annoncé -> ramené (drapeau PullOnJump). KickAfterPulls retours
---   forcés en KickWindowSeconds -> expulsion (KickEnabled). Ignoré : mort, racine ancrée par le serveur, balades connues
+--   forcés en KickWindowSeconds -> expulsion (KickEnabled ; en Studio, retour et warn seulement : SEC-E). Ignoré : mort, racine ancrée par le serveur, balades connues
 --   du SERVEUR (SetRideExempt : télésiège, dameuse, motoneige, puis RideGraceSeconds), TeleportGraceSeconds après
 --   NoteTeleport, SpawnGraceSeconds après l'apparition. Humanoid.Sit et PlatformStand (posés par le client)
 --   n'exemptent plus. Tout service qui déplace un personnage (PivotTo) appelle NoteTeleport juste après.
@@ -60,13 +60,14 @@
 --   MovementService.IsRideExempt(player): boolean     -- balade en cours ou dans son délai
 --   MovementService.IsGroomerDriving(player): boolean -- motif "Groomer" actif (contexte de vitesse)
 --   MovementService.GetAnomalies(): { [string]: number } -- "speedPulled", "speedOver", "speedJump", "speedJumpPulled",
---                                                     "speedClimb", "speedSettle", "speedKicked"
+--                                                     "speedClimb", "speedSettle", "speedKicked", "speedKickStudio"
 --   MovementService.SetSpeedBonusSource(source?)      -- coffres v7 : (player) -> fraction du thermos (0 en course)
 --   MovementService.GetSpeedBonus(player): number     -- dernier bonus appliqué (MET_Debug)
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
@@ -118,6 +119,7 @@ local anomalies: { [string]: number } = {
 	speedClimb = 0,
 	speedSettle = 0,
 	speedKicked = 0,
+	speedKickStudio = 0,
 }
 -- SEC-01 : balades connues du serveur (motif -> fin de l'exemption, math.huge pendant la balade), délai après une
 -- téléportation du serveur ou l'apparition (os.clock), retours forcés gardés d'un personnage à l'autre (expulsion).
@@ -125,6 +127,10 @@ local rides: { [Player]: { [string]: number } } = {}
 local graceUntil: { [Player]: number } = {}
 local pullHistory: { [Player]: { number } } = {}
 local KICK_MESSAGE = "Déplacement anormal détecté plusieurs fois : tu as été déconnecté. Reviens quand tu veux !"
+-- SEC-E (QA 2026-12-11) : en Studio, une téléportation par la barre de commande ou par MCP (sans NoteTeleport) est
+-- ramenée ; l'expulsion y est coupée (retour forcé et avertissement seulement), pour ne pas déconnecter le créateur
+-- pendant ses tests. Place publiée : inchangé (Config/Movement.SpeedCheck.KickEnabled).
+local KICK_IN_STUDIO = false
 -- Coffres v7 : source du bonus du thermos (ItemsV7Service) et dernier bonus lu par joueur.
 local bonusSource: ((Player) -> number)? = nil
 local bonuses: { [Player]: number } = {}
@@ -401,7 +407,13 @@ local function pullBack(player: Player, character: Model, root: BasePart, track:
 				.. `{CHECK.KickWindowSeconds} s)`
 		)
 	end
-	if kick then
+	if kick and RunService:IsStudio() and not KICK_IN_STUDIO then
+		anomalies.speedKickStudio += 1
+		warn(
+			`[Movement] {player.Name} ({player.UserId}) : {#guard.pulls} retours forcés en {CHECK.KickWindowSeconds} s `
+				.. "(Studio : expulsion coupée, SEC-E ; en ligne, ce serait une expulsion)"
+		)
+	elseif kick then
 		anomalies.speedKicked += 1
 		warn(
 			`[Movement] {player.Name} ({player.UserId}) expulsé : {#guard.pulls} retours forcés en {CHECK.KickWindowSeconds} s`

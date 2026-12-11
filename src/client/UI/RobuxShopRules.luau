@@ -5,7 +5,7 @@
 -- - Une offre `available = false` et non possédée est MASQUÉE (produit à 0, interrupteur éteint, région) : jamais de
 --   bouton grisé « bientôt » qui fait envie sans pouvoir acheter.
 -- - Une offre dont la fin (`endsAt`, temps réel du serveur, secondes) est passée est masquée, même possédée (le pack
---   de bienvenue disparaît au bout de ses 24 h).
+--   de bienvenue disparaît au bout de ses 7 jours, DEC-135).
 -- - Le compte à rebours affiche le temps RÉEL restant (jamais un temps de jeu ni une durée inventée), sans couleur
 --   d'alerte ni clignotement (aucun motif trompeur).
 -- - Le prix n'est montré que s'il est fourni (lu par GetProductInfo côté Lead) : jamais de prix écrit en dur.
@@ -22,8 +22,10 @@ export type Hint = { pads: { string }, keys: { string }, text: string }
 RobuxShopRules.Order = table.freeze({ "Pack", "Vip", "X2" } :: { OfferId })
 -- Un achat reste « en cours » au plus ce temps sans réponse du Lead (fenêtre d'achat de Roblox laissée ouverte).
 RobuxShopRules.PendingTimeout = 60
--- Compte à rebours affiché au plus 99:59:59 (une valeur absurde du serveur ne casse pas la ligne).
-RobuxShopRules.MaxCountdown = 99 * 3600 + 59 * 60 + 59
+-- Compte à rebours affiché au plus 999:59:59 (une valeur absurde du serveur ne casse pas la ligne). DEC-135 (2026-12-11,
+-- Lead, strict nécessaire) : 99:59:59 -> 999:59:59, le pack étant proposé 7 jours (168 h) : avec 99 h, le compte à
+-- rebours aurait affiché moins que le vrai temps restant les 3 premiers jours. Présentation en jours à revoir par l'ui-ux.
+RobuxShopRules.MaxCountdown = 999 * 3600 + 59 * 60 + 59
 
 local KNOWN: { [string]: boolean } = { Pack = true, Vip = true, X2 = true }
 

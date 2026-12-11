@@ -15,11 +15,17 @@
 --   l'embarquement, false à chaque retrait de l'attribution, puis RideGraceSeconds pour la descente du siège).
 -- - L'attribution est retirée par le serveur RideGrace s après l'arrivée, au départ du joueur, à la perte du
 --   personnage et si le télésiège disparaît (démolition, vallée libérée).
+-- - SEC-A (QA du 2026-12-11) : l'exemption n'est gardée que si le joueur SUIT son siège. Une fois par seconde
+--   (Config/ChairLift.FollowCheckSeconds), de FollowStartSeconds après l'attribution jusqu'à l'arrivée, l'écart entre
+--   la racine vue par le serveur et la cible assise (Utilities/ChairFollowRules, même cible que le client, latence
+--   comprise) est mesuré ; FollowMisses écarts de plus de FollowReach studs de suite : attribution et exemption
+--   retirées, personnage reposé là où il a demandé à monter (NoteTeleport), anomalie "chairOffSeat".
 --
 -- API publique (serveur) :
 --   ChairRideService.Board(player): (boolean, string?)     -- même chemin que la Remote (true) ; refus en clair
 --   ChairRideService.Leave(player)                         -- même chemin que la Remote (false)
---   ChairRideService.GetDebug(player?): { [string]: any }   -- MET_Debug « ChairRide »
+--   ChairRideService.GetDebug(player?): { [string]: any }   -- MET_Debug « ChairRide » (anomalies.chairOffSeat,
+--                                                            followGap, followMisses : SEC-A)
 --   ChairRideService.Register(commands, resolvePlayer, noPlayer) / ChairRideService.Help -- commandes MET_Debug
 
 local CollectionService = game:GetService("CollectionService")
@@ -30,6 +36,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local ChairCycle = require(Shared.Utilities.ChairCycle)
+local ChairFollowRules = require(Shared.Utilities.ChairFollowRules)
 local ChairLift = require(Shared.Config.ChairLift)
 local ClientContract = require(Shared.Types.ClientContract)
 local Net = require(Shared.Net)
@@ -53,6 +60,10 @@ type Rider = {
 	place: number,
 	boardAt: number,
 	arriveAt: number,
+	from: number, -- heure du serveur de l'attribution (SEC-A)
+	standAt: Vector3, -- position de la racine à l'attribution : retour si le joueur décroche (SEC-A)
+	misses: number, -- contrôles ratés de suite (SEC-A)
+	gap: number?, -- dernier écart mesuré (MET_Debug)
 }
 
 type LineCache = { path: string, offset: number, speed: number, loop: Loop }
@@ -66,6 +77,10 @@ local riders: { [Player]: Rider } = {}
 local lines: { [Model]: LineCache } = {}
 local refusals: { [string]: number } = {}
 local boarded = 0
+-- SEC-A : décrochés (attribution retirée par le suivi du siège), dernier avertissement par joueur (os.clock).
+local anomalies = { chairOffSeat = 0 }
+local warnedAt: { [Player]: number } = {}
+local WARN_INTERVAL = 60
 
 local function countRefusal(reason: string)
 	refusals[reason] = (refusals[reason] or 0) + 1
@@ -191,6 +206,10 @@ function ChairRideService.Board(player: Player): (boolean, string?)
 		place = assignment.place,
 		boardAt = assignment.boardAt,
 		arriveAt = assignment.arriveAt,
+		from = Workspace:GetServerTimeNow(),
+		standAt = root.Position,
+		misses = 0,
+		gap = nil,
 	}
 	riders[player] = rider
 	MovementService.SetRideExempt(player, "ChairRide", true)
@@ -214,6 +233,54 @@ end
 
 function ChairRideService.Leave(player: Player)
 	clear(player)
+end
+
+-- ===== SEC-A : suivi du siège =====
+
+-- Décroché : attribution et exemption retirées (clear : encore RideGraceSeconds), personnage reposé là où il a demandé
+-- à monter (position vérifiée par le serveur à l'attribution), sans compter de retour pour l'expulsion.
+local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number)
+	anomalies.chairOffSeat += 1
+	clear(player)
+	local character = player.Character
+	if character and root.Parent == character then
+		character:PivotTo(CFrame.new(rider.standAt) * root.CFrame.Rotation)
+		root.AssemblyLinearVelocity = Vector3.zero
+		MovementService.NoteTeleport(player)
+	end
+	local now = os.clock()
+	if now - (warnedAt[player] or -math.huge) >= WARN_INTERVAL then
+		warnedAt[player] = now
+		warn(
+			`[ChairRide] {player.Name} ({player.UserId}) ne suit pas son siège ({math.round(gap)} studs, `
+				.. `{rider.misses} contrôles de suite) : exemption retirée, ramené à l'embarquement`
+		)
+	end
+end
+
+local function checkRiders()
+	local now = Workspace:GetServerTimeNow()
+	local off: { { player: Player, rider: Rider, root: BasePart, gap: number } } = {}
+	for player, rider in riders do
+		local loop = loopOf(rider.model)
+		local root = rootOf(player)
+		if loop and root then
+			local gap = ChairFollowRules.Gap(loop, rider, root.Position, now)
+			local verdict, misses = ChairFollowRules.Step(rider.misses, rider, gap, now)
+			rider.misses = misses
+			if verdict ~= "Skip" then
+				rider.gap = gap
+			end
+			if verdict == "Off" then
+				table.insert(off, { player = player, rider = rider, root = root, gap = gap })
+			end
+		end
+	end
+	for _, entry in off do
+		if riders[entry.player] == entry.rider then
+			offSeat(entry.player, entry.rider, entry.root, entry.gap)
+		end
+	end
 end
 
 function ChairRideService.GetDebug(player: Player?): { [string]: any }
@@ -240,6 +307,9 @@ function ChairRideService.GetDebug(player: Player?): { [string]: any }
 		lines = list,
 		boarded = boarded,
 		refusals = table.clone(refusals),
+		anomalies = table.clone(anomalies),
+		followGap = if rider and rider.gap then math.round(rider.gap * 10) / 10 else nil,
+		followMisses = if rider then rider.misses else nil,
 		riding = if player then player:GetAttribute(PATTR.ChairRide) else nil,
 		seat = if rider then rider.seat else nil,
 		place = if rider then rider.place else nil,
@@ -330,6 +400,19 @@ function ChairRideService.Start()
 	Net.OnServerEvent(Network.Names.ChairRide, validate, onChairRide)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		riders[player] = nil -- exemption oubliée par MovementService au départ du joueur
+		warnedAt[player] = nil
+	end)
+	-- SEC-A : suivi du siège, une fois par seconde (coût nul sans passager).
+	task.spawn(function()
+		while true do
+			task.wait(ChairLift.FollowCheckSeconds)
+			if next(riders) ~= nil then
+				local ok, err = pcall(checkRiders)
+				if not ok then
+					warn(`[ChairRide] Suivi du siège : {err}`)
+				end
+			end
+		end
 	end)
 	local function watch(player: Player)
 		player.CharacterRemoving:Connect(function()

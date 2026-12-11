@@ -164,6 +164,7 @@ local EXPECTED_SPECS = {
 	"StationDecor.spec",
 	-- DEC-099 (2026-12-09) : télésiège animé (cycle des sièges, embarquement), compagnons, routines des visiteurs.
 	"ChairCycle.spec",
+	"ChairFollow.spec", -- 2026-12-11 : SEC-A, suivi du siège du télésiège (exemption retirée si le joueur décroche)
 	"Companions.spec",
 	"VisitorMotion.spec",
 	-- DEC-102 (2026-12-09) : dameuse réaliste (neige devant la lame, traces, phares, gyrophares, son).

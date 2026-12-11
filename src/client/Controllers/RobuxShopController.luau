@@ -8,7 +8,7 @@
 --       - offers : seulement les offres dont l'identifiant Roblox existe (Config/Monetization, 0 = masquée), dans
 --         l'ordre de la Config ; vide si la boutique est éteinte pour ce joueur.
 --       - priceRobux : prix lu par le SERVEUR avec GetProductInfo ; nil tant qu'il n'est pas connu (ne rien inventer).
---       - endsAt (pack) : fin de la fenêtre de 24 h en temps SERVEUR (os.time) : compte à rebours =
+--       - endsAt (pack) : fin de la fenêtre de 7 jours (DEC-135) en temps SERVEUR (os.time) : compte à rebours =
 --         endsAt - Workspace:GetServerTimeNow() (temps réel, jamais un temps de jeu : DEC-101).
 --   RobuxShopController.onChanged : Signal<()>  -- relire GetView() (regroupé : au plus un signal par image)
 --   RobuxShopController.Buy(offerId): boolean   -- INTENTION « ouvre-moi l'achat de X » ; false si l'offre n'est pas

@@ -1,5 +1,5 @@
 --!strict
--- RobuxShopRules : règles PURES de la boutique Robux (reçus idempotents, état du pack dans la sauvegarde, fenêtre de 24 h, versement, ×2 du pack dans le groupe des temporaires, conversion au pass ×2, budget des multiplicateurs). Propriétaire : lead-luau-developer.
+-- RobuxShopRules : règles PURES de la boutique Robux (reçus idempotents, état du pack dans la sauvegarde, fenêtre de 7 jours (DEC-135), versement, ×2 du pack dans le groupe des temporaires, conversion au pass ×2, budget des multiplicateurs). Propriétaire : lead-luau-developer.
 --
 -- Aucun service, aucune Instance, aucune horloge : `now` est toujours passé par l'appelant (Services/RobuxShopService).
 -- Testé par tests/unit/RobuxShop.spec. Valeurs : Config/Monetization (COFFRES_V7 §17, §18).
@@ -298,7 +298,7 @@ function RobuxShopRules.WritePack(purchases: Purchases, pack: PackSave)
 	put(KEY_THERMOS, pack.thermosOwed)
 end
 
--- ===== Fenêtre de l'offre (24 h réelles depuis la 1re proposition, une seule fois) =====
+-- ===== Fenêtre de l'offre (Monetization.Pack.WindowHours = 168 h réelles depuis la 1re proposition, une seule fois) =====
 
 function RobuxShopRules.OfferEndsAt(pack: PackSave): number?
 	if pack.offeredAt <= 0 then
@@ -323,7 +323,7 @@ end
 
 -- Peut-on proposer le pack maintenant ? (drapeau, produit créé et carnet atteint : décidés par l'appelant)
 -- Renvoie le nouvel état : offeredAt posé à `now` s'il ne l'était pas. Une date sauvegardée dans le futur (horloge
--- reculée) est ramenée à `now` (la fenêtre ne s'allonge jamais au-delà de 24 h).
+-- reculée) est ramenée à `now` (la fenêtre ne s'allonge jamais au-delà de WindowHours).
 function RobuxShopRules.StartOffer(pack: PackSave, now: number): (PackSave, boolean)
 	local out = table.clone(pack)
 	if out.offeredAt <= 0 then

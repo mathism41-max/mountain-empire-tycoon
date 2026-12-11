@@ -26,6 +26,7 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local ChairCycle = require(Utilities:WaitForChild("ChairCycle"))
+local ChairFollowRules = require(Utilities:WaitForChild("ChairFollowRules"))
 local ChairLift = require(Config:WaitForChild("ChairLift"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -93,12 +94,10 @@ local function parse(value: unknown): Ride?
 	}
 end
 
--- Cible de la racine du personnage assis à la place de son siège, à l'heure t.
+-- Cible de la racine du personnage assis à la place de son siège, à l'heure t. SEC-A : même calcul que le contrôle du
+-- serveur (Utilities/ChairFollowRules), qui retire l'attribution si la racine s'en écarte trop.
 local function seatedTarget(current: Ride, t: number): CFrame
-	local loop = current.line.loop
-	local s = ChairCycle.RideDistance(loop, current.boardAt, t)
-	local seatCFrame = ChairCycle.SeatCFrame(loop, s, ChairLift.GripDrop)
-	return seatCFrame * CFrame.new(ChairLift.SeatPlaces[current.place]) * CFrame.new(0, ChairLift.RootAboveSeat, 0)
+	return ChairFollowRules.RootTarget(current.line.loop, current.boardAt, current.place, t)
 end
 
 local function release(humanoid: Humanoid?, root: BasePart?, stepOut: boolean)

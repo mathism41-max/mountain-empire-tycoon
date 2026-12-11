@@ -1,5 +1,5 @@
 --!strict
--- RobuxShop.spec : boutique Robux du lancement (DEC-101, DEC-107, DEC-118 ; COFFRES_V7 §17, §18) : reçus idempotents (doublé, avant chargement, écriture ratée, refus), état du pack dans la sauvegarde, fenêtre de 24 h réelles, versement, ×2 du pack dans le groupe des temporaires, pass ×2 acheté pendant le ×2 du pack (prorata en €), budget des multiplicateurs, raison "Pack", drapeau éteint. Propriétaire : lead-luau-developer.
+-- RobuxShop.spec : boutique Robux du lancement (DEC-101, DEC-107, DEC-118 ; COFFRES_V7 §17, §18) : reçus idempotents (doublé, avant chargement, écriture ratée, refus), état du pack dans la sauvegarde, fenêtre de 7 jours réels (DEC-135), versement, ×2 du pack dans le groupe des temporaires, pass ×2 acheté pendant le ×2 du pack (prorata en €), budget des multiplicateurs, raison "Pack", drapeau éteint. Propriétaire : lead-luau-developer.
 -- Modules PURS seulement : Utilities/RobuxShopRules, Config/Monetization, Types/PlayerData, Utilities/EconomyRules,
 -- Utilities/AnalyticsRules. Les services (MarketplaceService, SaveAsync réel, enseigne, prix GetProductInfo) se
 -- vérifient en Play avec MET_Debug (RobuxShopOn, RobuxReceipt, RobuxPass, RobuxShop).
@@ -36,6 +36,7 @@ local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKi
 
 local NOW = 1_800_000_000
 local HOUR = 3600
+local WEEK = 168 * HOUR -- DEC-135 : fenêtre du pack, 7 jours réels
 local PACK = Monetization.Pack
 
 -- Banc d'essai d'un reçu : un « profil » (table processedPurchases + solde), une attribution qui crédite le pack et un
@@ -205,7 +206,7 @@ return function(test: TestKit.TestFn)
 		Equal(PACK.PassCompMinutes, 30)
 		Equal(PACK.Thermos, 3)
 		Equal(PACK.OfferFrom, "CARNET")
-		Equal(PACK.WindowHours, 24)
+		Equal(PACK.WindowHours, 168, "DEC-135 : 7 jours réels")
 		Equal(PACK.RefDivisor, 1.5)
 		Equal(PACK.ThermosItemId, "PotionSpeed")
 		True(RobuxShopRules.OfferVisible(123) and not RobuxShopRules.OfferVisible(0 / 0))
@@ -564,43 +565,47 @@ return function(test: TestKit.TestFn)
 		Nil(purchases["~pkX2"], "valeur nulle : clé retirée")
 	end)
 
-	-- ===== Fenêtre de 24 h réelles =====
+	-- ===== Fenêtre de 7 jours réels (DEC-135, WindowHours = 168) =====
 
-	test("Minuteur 24 h : caché avant la 1re proposition, proposé 24 h, puis expiré pour toujours", function()
+	test("Minuteur 7 jours : caché avant la 1re proposition, proposé 168 h, puis expiré pour toujours", function()
 		local hidden = RobuxShopRules.ReadPack({})
 		Equal(RobuxShopRules.Status(hidden, NOW), "Hidden")
 		local ok0, refusal0 = RobuxShopRules.CanBuyPack(hidden, NOW)
 		Equal(ok0, false)
 		Equal(refusal0, "Phase")
 		local pack = offered(NOW)
-		Equal(RobuxShopRules.OfferEndsAt(pack), NOW + 24 * HOUR)
-		Equal(RobuxShopRules.Status(pack, NOW + 24 * HOUR - 1), "Offered")
-		True((RobuxShopRules.CanBuyPack(pack, NOW + 24 * HOUR - 1)))
-		Equal(RobuxShopRules.Status(pack, NOW + 24 * HOUR), "Expired")
-		local ok1, refusal1 = RobuxShopRules.CanBuyPack(pack, NOW + 24 * HOUR)
+		Equal(RobuxShopRules.OfferEndsAt(pack), NOW + WEEK)
+		Equal(RobuxShopRules.Status(pack, NOW + 24 * HOUR), "Offered", "encore proposé après 24 h")
+		Equal(RobuxShopRules.Status(pack, NOW + WEEK - 1), "Offered")
+		True((RobuxShopRules.CanBuyPack(pack, NOW + WEEK - 1)))
+		Equal(RobuxShopRules.Status(pack, NOW + WEEK), "Expired")
+		local ok1, refusal1 = RobuxShopRules.CanBuyPack(pack, NOW + WEEK)
 		Equal(ok1, false)
 		Equal(refusal1, "Unavailable")
 		-- Une nouvelle proposition ne relance pas le minuteur.
-		local again, changed = RobuxShopRules.StartOffer(pack, NOW + 30 * HOUR)
+		local again, changed = RobuxShopRules.StartOffer(pack, NOW + WEEK + 6 * HOUR)
 		Equal(changed, false)
 		Equal(again.offeredAt, NOW)
-		Equal(RobuxShopRules.Status(again, NOW + 30 * HOUR), "Expired", "ne revient jamais")
+		Equal(RobuxShopRules.Status(again, NOW + WEEK + 6 * HOUR), "Expired", "ne revient jamais")
 	end)
 
-	test("Minuteur 24 h : date sauvegardée dans le futur ramenée à maintenant (jamais plus de 24 h)", function()
-		local future = RobuxShopRules.ReadPack({ ["~pkOffer"] = NOW + 10 * HOUR })
-		local fixed, changed = RobuxShopRules.StartOffer(future, NOW)
-		True(changed)
-		Equal(fixed.offeredAt, NOW)
-	end)
+	test(
+		"Minuteur 7 jours : date sauvegardée dans le futur ramenée à maintenant (jamais plus de 7 jours)",
+		function()
+			local future = RobuxShopRules.ReadPack({ ["~pkOffer"] = NOW + 10 * HOUR })
+			local fixed, changed = RobuxShopRules.StartOffer(future, NOW)
+			True(changed)
+			Equal(fixed.offeredAt, NOW)
+		end
+	)
 
 	test("Achat : une seule fois ; un reçu arrivé après la fenêtre est quand même accordé", function()
 		local pack = offered(NOW)
-		local ok, bought = RobuxShopRules.MarkBought(pack, NOW + 24 * HOUR + 30)
-		True(ok, "fenêtre d'achat ouverte à 23:59 : le joueur a payé")
-		Equal(RobuxShopRules.Status(bought, NOW + 48 * HOUR), "Bought")
+		local ok, bought = RobuxShopRules.MarkBought(pack, NOW + WEEK + 30)
+		True(ok, "fenêtre d'achat ouverte à la dernière minute : le joueur a payé")
+		Equal(RobuxShopRules.Status(bought, NOW + WEEK + 24 * HOUR), "Bought")
 		Equal(bought.thermosOwed, PACK.Thermos)
-		local again, _, refusal = RobuxShopRules.MarkBought(bought, NOW + 25 * HOUR)
+		local again, _, refusal = RobuxShopRules.MarkBought(bought, NOW + WEEK + HOUR)
 		Equal(again, false)
 		Equal(refusal, "Owned")
 		local okBuy, refusalBuy = RobuxShopRules.CanBuyPack(bought, NOW + HOUR)

@@ -748,6 +748,9 @@ local function loadProfile(player: Player)
 		end
 		if outcome == "Acquired" and data then
 			loadTickets[player] = nil
+			-- SAV-B (QA 2026-12-11) : le profil migré est DÉJÀ écrit (même écriture que la prise du verrou) ; la copie
+			-- d'avant migration part donc avant le test d'annulation, sinon un départ ou un arrêt à cet instant la perdait.
+			local backupKey = writeMigrationBackup(userId, acquired)
 			if ticket.cancelled or shuttingDown then
 				-- Parti pendant le chargement : rien n'est sauvegardé, seul le verrou est rendu.
 				releasingUserIds[userId] = true
@@ -767,8 +770,7 @@ local function loadProfile(player: Player)
 			end
 			recordCorrections(userId, corrections)
 			-- SAV-04 points 1-2 : version DataStore d'avant la réécriture journalisée, cas comptés. R-01 : avec sa date
-			-- d'écriture, et copie brute d'avant migration dans une clé séparée.
-			local backupKey = writeMigrationBackup(userId, acquired)
+			-- d'écriture, et copie brute d'avant migration dans une clé séparée (lancée plus haut, SAV-B).
 			local note, counters = SaveAudit.LoadNote(
 				userId,
 				acquired.version,
