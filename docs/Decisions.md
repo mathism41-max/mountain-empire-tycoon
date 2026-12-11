@@ -1339,3 +1339,6 @@ Validé par le créateur.
 5. **Deux modèles de plaque** : la plaque d'achat actuelle (version palier 3, déjà faite) est **gardée pour les grandes occasions** — grands bâtiments qui rapportent, lotissements, grands éléments ; la plaque simple de la planche 229 (verrou gris, verte achetable, étincelles) sert aux petits déblocages.
 Planche 233 (sous-sommet et plateau) : pour la mise à jour « grande montagne », pas pour la sortie.
 Complément DEC-141 (05:06) : le grand chalet perd ses plaques par morceau (11 morceaux). À côté du chalet, un seul point « Améliorer » (flèche verte) ouvre un menu d'amélioration du chalet : liste des morceaux, prix, gain ; chaque achat fait apparaître le morceau avec la scène de croissance (planche 227). Même principe pour les chalets 2 et 3. Mêmes identifiants, prix, gains et sauvegarde.
+
+## DEC-142 — Date de sortie : samedi 16 janvier 2027 (créateur, 2026-12-11, 05:09 heure de Paris)
+Sortie fixée au **16/01/2027** (chiffrage `docs/design/CHIFFRAGE_NOUVEAU_DEBUT.md`). Le créateur veut qu'on lui **propose de l'avancer** si c'est possible : point d'étape après le test PS5 du 31/12 (avancer au 9/01 si les lots 0 à 11 sont finis et verts).
