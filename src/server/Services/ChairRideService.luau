@@ -21,16 +21,23 @@
 --   comprise) est mesuré ; FollowMisses écarts de plus de FollowReach studs de suite : attribution et exemption
 --   retirées, personnage reposé là où il a demandé à monter (NoteTeleport), anomalie "chairOffSeat".
 -- - Après un décrochage (relecture QA du 2026-12-11) : Board refusé ("Cooldown") pendant OffSeatBoardCooldown s et
---   retour compté pour l'expulsion (MovementService.NoteForcedReturn, SEC-A2) ; position recontrôlée toutes les
---   OffSeatRepivotDelay s (OffSeatRepivotTries fois) et PivotTo refait si la racine n'est pas au point d'embarquement,
---   pour ne jamais lâcher le joueur en l'air (SEC-A1, anomalie "chairRepivot").
+--   retour compté pour l'expulsion (MovementService.NoteForcedReturn, SEC-A2), SAUF si ce n'est pas une fuite
+--   (ChairFollowRules.Stall, QA du lot 161f876) : racine encore près du point d'embarquement (client qui n'a pas trouvé
+--   sa ligne, SEC-A5) ou immobile sur une cible passée de son siège entre les 2 contrôles ratés (gel du réseau, SEC-A4) :
+--   ramené avec un warn, non compté (anomalies "chairAtStation", "chairFrozen"). Le 1er retour du contrôle de vitesse
+--   qui suit (saut du client à la reprise) est pardonné par MovementService. Position recontrôlée toutes les
+--   OffSeatRepivotDelay s (OffSeatRepivotTries fois) et PivotTo refait si la racine n'est pas au point d'embarquement :
+--   cela RÉDUIT le risque de lâcher le joueur en l'air, sans l'écarter (SEC-A1, anomalie "chairRepivot" ; SEC-A1-bis :
+--   pendant un gel, ces contrôles voient la position d'avant le gel ; un client qui reprend après le dernier contrôle
+--   peut encore se retrouver sur son siège puis tomber, ou être ramené par le contrôle de vitesse).
 --
 -- API publique (serveur) :
 --   ChairRideService.Board(player): (boolean, string?)     -- même chemin que la Remote (true) ; refus en clair
 --   ChairRideService.Leave(player)                         -- même chemin que la Remote (false)
 --   ChairRideService.GetDebug(player?): { [string]: any }   -- MET_Debug « ChairRide » (anomalies.chairOffSeat,
 --                                                            chairRepivot, followGap, followMisses : SEC-A ;
---                                                            boardWait : SEC-A2)
+--                                                            boardWait : SEC-A2 ; chairAtStation, chairFrozen,
+--                                                            lastStall : SEC-A4 / SEC-A5)
 --   ChairRideService.Register(commands, resolvePlayer, noPlayer) / ChairRideService.Help -- commandes MET_Debug
 
 local CollectionService = game:GetService("CollectionService")
@@ -68,6 +75,7 @@ type Rider = {
 	from: number, -- heure du serveur de l'attribution (SEC-A)
 	standAt: Vector3, -- position de la racine à l'attribution : retour si le joueur décroche (SEC-A)
 	misses: number, -- contrôles ratés de suite (SEC-A)
+	lastMiss: Vector3?, -- racine au dernier contrôle raté de la série (SEC-A4 : immobile = gel)
 	gap: number?, -- dernier écart mesuré (MET_Debug)
 }
 
@@ -83,10 +91,13 @@ local lines: { [Model]: LineCache } = {}
 local refusals: { [string]: number } = {}
 local boarded = 0
 -- SEC-A : décrochés (attribution retirée par le suivi du siège), dernier avertissement par joueur (os.clock).
-local anomalies = { chairOffSeat = 0, chairRepivot = 0 }
+-- SEC-A4 / SEC-A5 : décrochages non comptés pour l'expulsion (client resté en gare, gel du réseau sur la ligne).
+local anomalies = { chairOffSeat = 0, chairRepivot = 0, chairAtStation = 0, chairFrozen = 0 }
 local warnedAt: { [Player]: number } = {}
 -- SEC-A2 : instant du dernier décrochage par joueur (os.clock) : Board refusé pendant OffSeatBoardCooldown s.
 local offAt: { [Player]: number } = {}
+-- SEC-A4 / SEC-A5 : nature du dernier décrochage par joueur (MET_Debug) : "Station", "Frozen" ou "Counted".
+local lastStall: { [Player]: string } = {}
 local WARN_INTERVAL = 60
 
 local function countRefusal(reason: string)
@@ -219,6 +230,7 @@ function ChairRideService.Board(player: Player): (boolean, string?)
 		from = Workspace:GetServerTimeNow(),
 		standAt = root.Position,
 		misses = 0,
+		lastMiss = nil,
 		gap = nil,
 	}
 	riders[player] = rider
@@ -258,7 +270,11 @@ end
 -- PivotTo. Si le CFrame arrive avant que le client ait lâché le siège (ou pendant un gel du réseau), il se replace sur
 -- le siège puis est lâché en l'air. Toutes les OffSeatRepivotDelay s, OffSeatRepivotTries fois au plus : si la racine
 -- n'est pas au point d'embarquement, le PivotTo est refait. Arrêt si le joueur part, change de personnage, meurt ou
--- remonte (impossible pendant OffSeatBoardCooldown).
+-- remonte (impossible pendant OffSeatBoardCooldown). SEC-A1-bis (QA du lot 161f876) : cela RÉDUIT le risque, sans
+-- l'écarter : pendant un gel, le serveur voit encore la position qu'il vient de poser (rien à refaire) ; un client qui
+-- reprend plus de OffSeatRepivotDelay × OffSeatRepivotTries s après le décrochage peut encore se replacer sur son
+-- siège puis tomber (ou être ramené par le contrôle de vitesse s'il saute de plus de TeleportStuds). Effet mineur : un
+-- joueur qui s'éloigne de plus de OffSeatRepivotStuds pendant ces contrôles est reposé une fois (non compté).
 local function watchLanding(player: Player, character: Model, standAt: Vector3, try: number)
 	task.delay(ChairLift.OffSeatRepivotDelay, function()
 		if player.Parent == nil or player.Character ~= character or riders[player] ~= nil then
@@ -279,10 +295,17 @@ end
 -- Décroché : attribution et exemption retirées (clear : encore RideGraceSeconds), personnage reposé là où il a demandé
 -- à monter, position recontrôlée ensuite (SEC-A1). SEC-A2 : réembarquement refusé OffSeatBoardCooldown s, et retour
 -- forcé compté pour l'expulsion (MovementService.NoteForcedReturn, même historique que le contrôle de vitesse : il en
--- faut KickAfterPulls en KickWindowSeconds, soit 5 en 5 min ; un client honnête n'est décroché que par un gel du réseau
--- de plus de 3,5 s).
-local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number)
+-- faut KickAfterPulls en KickWindowSeconds, soit 5 en 5 min). Un client honnête n'est décroché que par un gel du réseau
+-- d'environ 3,4 s au moins (ligne la plus rapide, 30 studs/s ; 6 s à 4 studs/s) ou s'il n'a pas trouvé sa ligne :
+-- `stall` (ChairFollowRules.Stall, SEC-A4 / SEC-A5) le reconnaît, et il est ramené sans être compté.
+local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number, stall: ChairFollowRules.Stall?)
 	anomalies.chairOffSeat += 1
+	if stall == "Station" then
+		anomalies.chairAtStation += 1
+	elseif stall == "Frozen" then
+		anomalies.chairFrozen += 1
+	end
+	lastStall[player] = stall or "Counted"
 	offAt[player] = os.clock()
 	clear(player)
 	local character = player.Character
@@ -295,37 +318,48 @@ local function offSeat(player: Player, rider: Rider, root: BasePart, gap: number
 	local now = os.clock()
 	if now - (warnedAt[player] or -math.huge) >= WARN_INTERVAL then
 		warnedAt[player] = now
+		local why = if stall == "Station"
+			then "resté au point d'embarquement (ligne introuvable ?), non compté"
+			elseif stall == "Frozen" then "immobile sur la ligne (gel du réseau ?), non compté"
+			else "compté pour l'expulsion"
 		warn(
 			`[ChairRide] {player.Name} ({player.UserId}) ne suit pas son siège ({math.round(gap)} studs, `
-				.. `{rider.misses} contrôles de suite) : exemption retirée, ramené à l'embarquement`
+				.. `{rider.misses} contrôles de suite) : exemption retirée, ramené à l'embarquement ; {why}`
 		)
 	end
 	if returned then
-		MovementService.NoteForcedReturn(player, "ChairRide") -- peut expulser : en dernier
+		MovementService.NoteForcedReturn(player, "ChairRide", stall == nil) -- peut expulser : en dernier
 	end
 end
 
 local function checkRiders()
 	local now = Workspace:GetServerTimeNow()
-	local off: { { player: Player, rider: Rider, root: BasePart, gap: number } } = {}
+	local off: { { player: Player, rider: Rider, root: BasePart, gap: number, stall: ChairFollowRules.Stall? } } = {}
 	for player, rider in riders do
 		local loop = loopOf(rider.model)
 		local root = rootOf(player)
 		if loop and root then
-			local gap = ChairFollowRules.Gap(loop, rider, root.Position, now)
+			local position = root.Position
+			local gap = ChairFollowRules.Gap(loop, rider, position, now)
 			local verdict, misses = ChairFollowRules.Step(rider.misses, rider, gap, now)
 			rider.misses = misses
 			if verdict ~= "Skip" then
 				rider.gap = gap
 			end
 			if verdict == "Off" then
-				table.insert(off, { player = player, rider = rider, root = root, gap = gap })
+				-- SEC-A4 / SEC-A5 : gel ou client resté en gare -> non compté (racine comparée au raté précédent).
+				local stall = ChairFollowRules.Stall(loop, rider, position, rider.lastMiss, rider.standAt, now)
+				table.insert(off, { player = player, rider = rider, root = root, gap = gap, stall = stall })
+			elseif verdict == "Miss" then
+				rider.lastMiss = position
+			else
+				rider.lastMiss = nil
 			end
 		end
 	end
 	for _, entry in off do
 		if riders[entry.player] == entry.rider then
-			offSeat(entry.player, entry.rider, entry.root, entry.gap)
+			offSeat(entry.player, entry.rider, entry.root, entry.gap, entry.stall)
 		end
 	end
 end
@@ -358,6 +392,7 @@ function ChairRideService.GetDebug(player: Player?): { [string]: any }
 		followGap = if rider and rider.gap then math.round(rider.gap * 10) / 10 else nil,
 		followMisses = if rider then rider.misses else nil,
 		boardWait = if player then math.round(ChairFollowRules.BoardWait(offAt[player], os.clock()) * 10) / 10 else nil,
+		lastStall = if player then lastStall[player] else nil,
 		riding = if player then player:GetAttribute(PATTR.ChairRide) else nil,
 		seat = if rider then rider.seat else nil,
 		place = if rider then rider.place else nil,
@@ -450,6 +485,7 @@ function ChairRideService.Start()
 		riders[player] = nil -- exemption oubliée par MovementService au départ du joueur
 		warnedAt[player] = nil
 		offAt[player] = nil
+		lastStall[player] = nil
 	end)
 	-- SEC-A : suivi du siège, une fois par seconde (coût nul sans passager).
 	task.spawn(function()

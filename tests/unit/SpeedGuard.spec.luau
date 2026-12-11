@@ -275,6 +275,38 @@ return function(test: TestKit.TestFn)
 		Equal(#guard.pulls, 0, "état reçu non modifié")
 	end)
 
+	-- QA du lot 161f876 (SEC-A4) : le saut d'un client qui reprend après un gel, juste après un décrochage du télésiège.
+	test(
+		"Pardon : ramené et recalé comme après un retour, sans retour noté ; fenêtre ReturnPardonSeconds",
+		function()
+			local _, guard = SpeedGuardRules.AfterPull(SpeedGuardRules.New(), 10)
+			guard.reserve = 50
+			guard.over = { { at = 99, seconds = W } }
+			local pardoned = SpeedGuardRules.Pardon(guard, 100)
+			Equal(#pardoned.pulls, 1, "aucun retour ajouté (l'expulsion n'avance pas)")
+			Equal(pardoned.reserve, 0)
+			Equal(#pardoned.over, 0)
+			Equal(pardoned.settleUntil, 100 + CHECK.PullSettleSeconds, "recalage comme après AfterPull")
+			Equal(guard.reserve, 50, "état reçu non modifié")
+			local v = SpeedGuardRules.Step(
+				pardoned,
+				{ horizontal = 300, rise = 0, seconds = W, allowedSpeed = 20, now = 100.5 }
+			)
+			Equal(v, "Settle", "positions d'avant le retour encore reçues : recalage")
+			Equal(SpeedGuardRules.PardonUntil(100), 100 + CHECK.ReturnPardonSeconds)
+			True(
+				CHECK.ReturnPardonSeconds > CHECK.TeleportGraceSeconds,
+				"couvre une reprise après le délai de NoteTeleport"
+			)
+			True(SpeedGuardRules.IsPardoned(130, 129.9))
+			True(not SpeedGuardRules.IsPardoned(130, 130), "fenêtre close")
+			True(not SpeedGuardRules.IsPardoned(nil, 0), "aucun pardon ouvert")
+			True(not SpeedGuardRules.IsPardoned(0 / 0, 0), "NaN")
+			True(not SpeedGuardRules.IsPardoned(math.huge, 0), "infini : jamais")
+			True(not SpeedGuardRules.IsPardoned(130, 0 / 0), "now NaN")
+		end
+	)
+
 	-- QA 2026-12-11 (docs/reports/qa-sauvegarde-sec01-2026-12-11.md, SEC-B) : avec un recalage de 1 s, ce cas comptait
 	-- 2 retours par incident et expulsait au 3e incident (simulation Python du même code).
 	test(

@@ -26,6 +26,8 @@
 --   ChairFollowRules.Settings(): Settings                                    -- réglages de Config/ChairLift
 --   ChairFollowRules.BoardWait(offAt?, now, cooldown?): number               -- SEC-A2 : attente après un décrochage
 --   ChairFollowRules.NeedsRepivot(position, standAt, tolerance?): boolean    -- SEC-A1 : pas au point d'embarquement
+--   ChairFollowRules.Stall(loop, ride, position, previous?, standAt, t, settings?): Stall? -- SEC-A4 / SEC-A5 : décrochage
+--                                                                            NON compté (gel, client resté en gare)
 
 local ChairCycle = require(script.Parent.ChairCycle)
 local ChairLift = require(script.Parent.Parent.Config.ChairLift)
@@ -40,12 +42,19 @@ export type Ride = {
 -- "Skip" : hors de la période contrôlée ; "Ok" : suit son siège ; "Miss" : un raté ; "Off" : décroché.
 export type Verdict = "Skip" | "Ok" | "Miss" | "Off"
 
+-- Décrochage qui n'est pas une fuite (SEC-A4 / SEC-A5) : "Station" (jamais parti du point d'embarquement), "Frozen"
+-- (gel du réseau sur la ligne). nil : décrochage compté pour l'expulsion.
+export type Stall = "Station" | "Frozen"
+
 export type Settings = {
 	start: number, -- s après l'attribution
 	reach: number, -- studs
 	lag: number, -- s de cibles passées acceptées
 	step: number, -- s entre deux cibles passées
 	misses: number, -- ratés de suite avant "Off"
+	stationStuds: number, -- studs : racine encore près du point où il a demandé à monter -> "Station"
+	frozenStuds: number, -- studs : déplacement au plus entre les 2 derniers contrôles ratés -> immobile
+	frozenLookback: number, -- s de cibles passées où la racine immobile doit se trouver -> "Frozen"
 }
 
 local COORD_LIMIT = 1e6
@@ -70,6 +79,9 @@ function ChairFollowRules.Settings(): Settings
 		lag = ChairLift.FollowLagSeconds,
 		step = ChairLift.FollowLagStep,
 		misses = ChairLift.FollowMisses,
+		stationStuds = ChairLift.OffSeatStationStuds,
+		frozenStuds = ChairLift.OffSeatFrozenStuds,
+		frozenLookback = ChairLift.OffSeatFrozenLookback,
 	}
 end
 
@@ -147,6 +159,49 @@ function ChairFollowRules.NeedsRepivot(position: Vector3, standAt: Vector3, tole
 		return true
 	end
 	return (position - standAt).Magnitude > (tolerance or ChairLift.OffSeatRepivotStuds)
+end
+
+-- SEC-A4 / SEC-A5 (QA du lot 161f876) : un décrochage ("Off" au contrôle de l'heure t, racine vue par le serveur à
+-- `position`) est-il une fuite ? Non compté pour l'expulsion (le joueur est ramené quand même) si :
+-- - "Station" : la racine est à moins de stationStuds de `standAt` (point vérifié par le serveur où il a demandé à
+--   monter) : client qui n'a pas trouvé sa ligne et reste debout (SEC-A5), gel avant le passage du siège. Il n'a rien
+--   gagné : il est déjà là où le retour le pose.
+-- - "Frozen" : la racine n'a pas bougé de plus de frozenStuds depuis le contrôle raté précédent (`previous`) ET elle
+--   est sur une cible passée de son siège (écart <= reach sur les frozenLookback s précédentes). C'est la marque d'un
+--   gel du réseau : le serveur garde la dernière position reçue, prise sur le siège. Les 2 conditions sont nécessaires :
+--   un tricheur qui file puis s'arrête loin de la ligne avant le 2e contrôle reste compté ; un tricheur qui s'arrête
+--   sur la ligne, là où son siège est déjà passé, ne gagne rien (il est ramené en gare).
+-- Position, `previous` ou `t` non finis : compté (nil).
+function ChairFollowRules.Stall(
+	loop: ChairCycle.Loop,
+	ride: Ride,
+	position: Vector3,
+	previous: Vector3?,
+	standAt: Vector3,
+	t: number,
+	settings: Settings?
+): Stall?
+	local c = settings or ChairFollowRules.Settings()
+	if not (finite(position.X) and finite(position.Y) and finite(position.Z) and real(t)) then
+		return nil
+	end
+	if finite(standAt.X) and finite(standAt.Y) and finite(standAt.Z) then
+		if (position - standAt).Magnitude <= c.stationStuds then
+			return "Station"
+		end
+	end
+	if previous == nil or not (finite(previous.X) and finite(previous.Y) and finite(previous.Z)) then
+		return nil
+	end
+	if (position - previous).Magnitude > c.frozenStuds then
+		return nil
+	end
+	local wide = table.clone(c)
+	wide.lag = c.frozenLookback
+	if ChairFollowRules.Gap(loop, ride, position, t, wide) <= c.reach then
+		return "Frozen"
+	end
+	return nil
 end
 
 return table.freeze(ChairFollowRules)

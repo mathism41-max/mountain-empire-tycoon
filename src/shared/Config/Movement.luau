@@ -116,6 +116,10 @@ export type SpeedCheckConfig = {
 	KickAfterPulls: number,
 	KickWindowSeconds: number,
 	PullSettleSeconds: number,
+	-- SEC-A4 (QA du lot 161f876) : après un retour forcé d'une balade (NoteForcedReturn : décroché du télésiège), le 1er
+	-- retour du contrôle de vitesse dans ce délai est pardonné (ramené et recalé, NON compté) : c'est le saut d'un client
+	-- qui reprend après un gel du réseau, déjà puni (ou excusé) par le décrochage.
+	ReturnPardonSeconds: number,
 	-- SEC-01 points 1-2 : délais sans contrôle (base reprise à chaque mesure) après une téléportation du serveur
 	-- (NoteTeleport), la fin d'une balade connue du serveur (SetRideExempt off) et l'apparition du personnage.
 	TeleportGraceSeconds: number,
@@ -196,6 +200,7 @@ local Movement: MovementConfig = table.freeze({
 		-- dépasse 1 s envoie encore sa position d'avant le retour : 2e retour compté, expulsion en 3 incidents au lieu de 5.
 		-- Sans gain pour un tricheur : pendant le recalage, tout excès est ramené à la même position.
 		PullSettleSeconds = 3,
+		ReturnPardonSeconds = 30,
 		TeleportGraceSeconds = 2,
 		RideGraceSeconds = 2,
 		SpawnGraceSeconds = 3,
@@ -269,6 +274,7 @@ assert(
 	Movement.SpeedCheck.KickAfterPulls >= 2
 		and Movement.SpeedCheck.KickWindowSeconds > 0
 		and Movement.SpeedCheck.PullSettleSeconds >= 0
+		and Movement.SpeedCheck.ReturnPardonSeconds > Movement.SpeedCheck.TeleportGraceSeconds
 		and Movement.SpeedCheck.TeleportGraceSeconds > 0
 		and Movement.SpeedCheck.RideGraceSeconds > 0
 		and Movement.SpeedCheck.SpawnGraceSeconds > 0,
