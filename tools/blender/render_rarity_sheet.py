@@ -224,6 +224,8 @@ for row, (fbx, model, scale, target) in ROWS.items():
             eh, es = EMIT["Mythic"]
         elif rar == "Divine":
             eh, es = tint, 1.2
+        elif rar == "Epic" and "Emissive" in files:
+            eh, es = "C77DFF", 1.5
         else:
             eh, es = None, 0.0
         special = {target: tex_mat(f"S_{row}_{rar}", files, tint=tint, emit_hex=eh, emit_strength=es)}
@@ -311,10 +313,10 @@ for c in COLS:
     label(COL_LABEL[c], COL_X[c], 1.9, size=0.5 if c != "NuitOr" else 0.42)
 for r, txt in ROW_LABEL.items():
     label(txt, -4.2, ROW_Y[r] + 0.2, size=0.34, hexcol="2A2D33" if r != "fx" else "2A2D33")
-label("Textures de rareté (DEC-149, DEC-154, A5) — planche de contrôle, rendu Blender EEVEE, 2026-12-11. "
+label("Textures de rareté (DEC-149, DEC-154, DEC-156, A5) — planche de contrôle, rendu Blender EEVEE, 2026-12-11. "
       "Divins : couleur de démonstration sous la zone couleur (dans le jeu, MeshPart.Color parcourt l'aurore).",
       11.0, -18.7, size=0.3, hexcol="2A2D33")
-label("Cases vides = pas de skin à cette rareté (DEC-154). Objets agrandis pour la lecture (échelle non respectée). "
+label("Cases vides = pas de skin à cette rareté (DEC-154, DEC-156). Objets agrandis pour la lecture (échelle non respectée). "
       "Liseré, particules et rubans : posés par le code (RarityFx), non montrés ici.", 11.0, -19.3, size=0.3, hexcol="2A2D33")
 
 sun = bpy.data.lights.new("Sun", "SUN")

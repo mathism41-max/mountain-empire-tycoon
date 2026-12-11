@@ -351,6 +351,30 @@
      1024
     ],
     "use": "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha) (Emissive)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Epic_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Epique : frene teinte violet, pores et veines qui luisent (Color)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Epic_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Epique : frene teinte violet, pores et veines qui luisent (Rough)"
+   },
+   {
+    "file": "assets/textures/glisse/MET_Luge_Epic_Emissive.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Luge Epique : frene teinte violet, pores et veines qui luisent (Emissive)"
    }
   ],
   "snowmob": [
@@ -473,6 +497,38 @@
      1024
     ],
     "use": "Motoneige A5 Nuit d'or : laque bleu nuit, poussiere et etoiles d'or (Rough)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Mythic_Color.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Mythique de braise SnowmobEmber : noir charbon, veines de lave, braises qui derivent (Color)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Mythic_Normal.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Mythique de braise SnowmobEmber : noir charbon, veines de lave, braises qui derivent (Normal)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Mythic_Rough.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Mythique de braise SnowmobEmber : noir charbon, veines de lave, braises qui derivent (Rough)"
+   },
+   {
+    "file": "assets/textures/vehicles/MET_Snowmob_Mythic_Emissive.png",
+    "size": [
+     1024,
+     1024
+    ],
+    "use": "Motoneige Mythique de braise SnowmobEmber : noir charbon, veines de lave, braises qui derivent (Emissive)"
    }
   ]
  },
@@ -667,6 +723,24 @@
       "Metal"
      ]
     }
+   ],
+   "Epic": [
+    {
+     "Color": "assets/textures/glisse/MET_Luge_Epic_Color.png",
+     "Rough": "assets/textures/glisse/MET_Luge_Epic_Rough.png",
+     "Emissive": "assets/textures/glisse/MET_Luge_Epic_Emissive.png",
+     "Normal": "assets/textures/glisse/MET_Luge_Wood_Normal.png"
+    },
+    {
+     "Secondary": [
+      "6A3FA0",
+      "Fabric"
+     ],
+     "Iron": [
+      "2A2D33",
+      "Metal"
+     ]
+    }
    ]
   },
   "snowmob": {
@@ -755,6 +829,28 @@
      ],
      "Light": [
       "FFD27A",
+      "Neon"
+     ]
+    }
+   ],
+   "Mythic": [
+    {
+     "Color": "assets/textures/vehicles/MET_Snowmob_Mythic_Color.png",
+     "Normal": "assets/textures/vehicles/MET_Snowmob_Mythic_Normal.png",
+     "Rough": "assets/textures/vehicles/MET_Snowmob_Mythic_Rough.png",
+     "Emissive": "assets/textures/vehicles/MET_Snowmob_Mythic_Emissive.png"
+    },
+    {
+     "Steel": [
+      "1C1A19",
+      "Metal"
+     ],
+     "Iron": [
+      "2A1A14",
+      "Metal"
+     ],
+     "Light": [
+      "FF7A2A",
       "Neon"
      ]
     }

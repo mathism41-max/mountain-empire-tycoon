@@ -620,6 +620,22 @@ def luge_family():
     res["Divine"] = ({**save("Divine", {"Color": color, "Metal": metal, "Rough": rough, "Emissive": emis},
                              "Luge Divine : ivoire nacre, veines d'or, zone couleur (alpha)"), "Normal": shared["Normal"]},
                      {"Secondary": ("FFF6E6", "Fabric"), "Iron": ("F3E2B0", "Metal")})
+
+    # --- Epique (DEC-156, ajout) : frene teinte violet (teinture qui charge le veinage), pores qui luisent
+    # graine propre : les images deja generees ci-dessus ne changent pas
+    erng = np.random.default_rng(1740)
+    c = L.fill(shape, "B596B8")
+    c = L.mix(c, L.fill(shape, "6A3E8C"), np.clip(g, 0, 1) ** 3 * 0.6)
+    c = L.mix(c, L.fill(shape, "D4BEDC"), np.clip(-g, 0, 1) ** 4 * 0.3)
+    c = L.mix(c, L.fill(shape, "5A3478"), np.clip(fib - 0.5, 0, 1) * 0.9)
+    glowp = pores * L.smoothstep(0.55, 0.7, L.fbm(U, V, 7, 7, erng, 3))
+    vein = np.clip(g, 0, 1) ** 6 * L.smoothstep(0.5, 0.7, L.fbm(U, V, 3, 5, erng, 3))
+    c = L.mix(c, L.fill(shape, "E2B8FF"), np.clip(glowp * 0.7 + vein * 0.5, 0, 1))
+    rough = np.clip(0.34 + (fib - 0.5) * 0.2 - glowp * 0.1, 0.1, 1)
+    emis = np.clip(glowp * 0.9 + vein * 0.6, 0, 1)
+    res["Epic"] = ({**save("Epic", {"Color": c, "Rough": rough, "Emissive": emis},
+                           "Luge Epique : frene teinte violet, pores et veines qui luisent"), "Normal": shared["Normal"]},
+                   {"Secondary": ("6A3FA0", "Fabric"), "Iron": ("2A2D33", "Metal")})
     return res
 
 
@@ -718,6 +734,35 @@ def snowmob_family():
                              "Motoneige A5 Nuit d'or : laque bleu nuit, poussiere et etoiles d'or"),
                       "Normal": shared_flake["Normal"]},
                      {"Steel": ("C9A24A", "Metal"), "Iron": ("12151F", "Metal"), "Light": ("FFD27A", "Neon")})
+
+    # --- Mythique « de braise » SnowmobEmber (DEC-156, ajout) : signature propre (COLLECTION_LANCEMENT §137), pas un
+    # repeint des skis et de la planche Mythiques (bois brule a fissures serrees) : carrosserie NOIR CHARBON satinee,
+    # quelques veines de lave fines et espacees (meme degrade que MET_FX_LavaCracks), BRAISES qui derivent dans la
+    # laque (points incandescents etires, comme emportes par le vent de la course), cendre grise en voile.
+    erng = np.random.default_rng(1830)
+    base = L.fbm(U, V, 5, 5, erng, 4)
+    c = L.mix(L.fill(shape, "141313"), L.fill(shape, "2A2725"), L.smoothstep(0.35, 0.8, base) * 0.8)
+    ash = L.smoothstep(0.6, 0.85, L.fbm(U, V, 12, 12, erng, 4))
+    c = L.mix(c, L.fill(shape, "4A4642"), ash * 0.45)
+    veins = L.cracks(U, V, np.random.default_rng(1831), 9, T_W, T_W, 3.2, warp=0.07, breakup=0.42, cells=4)
+    vglow = L.blur(veins, 5.0)
+    # braises : petites taches incandescentes etirees le long de la machine (u), denses par bouffees
+    er = np.random.default_rng(1832)
+    seeds = (er.random(shape) > 0.9975).astype(F)
+    seeds *= L.smoothstep(0.45, 0.65, L.fbm(U, V, 6, 6, erng, 3))
+    embers = np.clip(L.blur(seeds, 6.0, 1.2) * 60.0, 0, 1)
+    ehalo = L.blur(embers, 5.0)
+    heat = np.clip(np.maximum(veins, embers) + (vglow + ehalo) * 0.5, 0, 1)
+    c = L.mix(c, L.fill(shape, "5A140A"), np.clip((vglow + ehalo) * 1.6, 0, 1) * 0.6)
+    c = L.mix(c, L.ramp(heat, [(0.0, "6E1006"), (0.22, "B82A14"), (0.45, "F2561A"), (0.7, "FFA436"), (0.9, "FFE08A"),
+                               (1.0, "FFF6D8")]), np.clip(np.maximum(veins, embers) * 1.3, 0, 1))
+    hgt = 0.6 - veins * 0.45 + (base - 0.5) * 0.1 - ash * 0.05
+    n_em = L.normal_from_height(L.blur(hgt, 1.0), 4.0)
+    rough = np.clip(0.38 + ash * 0.35 - veins * 0.15 - embers * 0.1, 0.1, 1)
+    emis = np.clip(np.maximum(veins, embers) * 1.2 + (vglow + ehalo) * 0.5, 0, 1)
+    res["Mythic"] = (save("Mythic", {"Color": c, "Normal": n_em, "Rough": rough, "Emissive": emis},
+                          "Motoneige Mythique de braise SnowmobEmber : noir charbon, veines de lave, braises qui derivent"),
+                     {"Steel": ("1C1A19", "Metal"), "Iron": ("2A1A14", "Metal"), "Light": ("FF7A2A", "Neon")})
     return res
 
 
