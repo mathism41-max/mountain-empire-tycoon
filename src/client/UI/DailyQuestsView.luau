@@ -25,7 +25,10 @@
 --                                           --   onClose?(), onOpenStory?() }
 --   DailyQuestsView.Update(model)
 --   DailyQuestsView.Hide()                  -- fermeture par le code (n'appelle pas onClose)
+--   DailyQuestsView.ClearPending(id?)       -- réclamation refusée : le bouton redevient actif
 --   DailyQuestsView.IsOpen(): boolean
+-- Branchement réel (ui-ux, 2026-12-11) : UI/DailyQuestsBook (Controllers/QuestController.GetViewModel), ouvert par
+-- l'intercalaire « Du jour » d'UI/StoryJournal ; `model.emptyText` : page vide avant l'ouverture du tableau.
 -- `resetsAt` : secondes, horloge du serveur (Workspace:GetServerTimeNow()). Pour QJ20 (objectif en centimes), le titre
 -- et le compte sont des montants (Format.Money).
 
@@ -61,11 +64,14 @@ local ROW_H = 66
 local TAB_TINTS = { Color3.fromHex("EFE0BC"), Color3.fromHex("E9D6AA") }
 
 export type Quest = DailyQuestsRules.Quest
-export type Model = { daily: { Quest }, resetsAt: number }
+-- `emptyText` (2026-12-11) : phrase de la page sans quête (nil : Strings.DailyQuests.Empty).
+export type Model = { daily: { Quest }, resetsAt: number?, emptyText: string? }
 export type Callbacks = {
 	onClaim: (id: string) -> (),
 	onClose: (() -> ())?,
-	onOpenStory: (() -> ())?, -- intercalaire « Histoire » : le Lead ferme cette page et ouvre UI/StoryJournal
+	-- Intercalaire « Histoire » (L1 / R1, flèches, clic) : cette page se ferme, puis le journal s'ouvre ; `direction`
+	-- -1 = L1 / flèche gauche, +1 = R1 / flèche droite / clic (UI/StoryJournal via UI/DailyQuestsBook).
+	onOpenStory: ((direction: number?) -> ())?,
 }
 export type Deps = { input: any?, getUiScalePreference: (() -> number)?, uiScaleChanged: any? }
 
@@ -87,6 +93,8 @@ local window: RefonteKit.Window? = nil
 local callbacks: Callbacks? = nil
 local quests: { Quest } = {}
 local resetsAt: any = nil
+local emptyText: string? = nil -- phrase de la page vide (tableau pas encore ouvert : quand les quêtes arrivent)
+local shownAt = -math.huge -- os.clock() de la dernière ouverture (garde de la pression qui a ouvert la page)
 local selectedId: string? = nil
 local pending: { [string]: number } = {} -- réclamations envoyées (os.clock)
 local claimedBefore: { [string]: boolean } = {}
@@ -203,7 +211,7 @@ local function renderFocal()
 	local hours, minutes = DailyQuestsRules.Split(remaining)
 	if #quests == 0 or DailyQuestsRules.AllClaimed(quests) then
 		-- Rien à faire aujourd'hui : une phrase en grand, le temps avant les prochaines quêtes dessous.
-		focalTitle.Text = if #quests == 0 then D.Empty else D.AllDone
+		focalTitle.Text = if #quests == 0 then emptyText or D.Empty else D.AllDone
 		focalCount.Text = if remaining > 0 then Strings.QuestReset(hours, minutes) else ""
 		focalCount.FontFace = F.Hand
 		focalCount.TextSize = 30
@@ -477,15 +485,21 @@ local function startTicker()
 	end)
 end
 
-local function openStory()
+-- `direction` : -1 = L1 / flèche gauche (le journal revient sur sa dernière page), +1 ou nil = R1, flèche droite,
+-- intercalaire « Histoire » (1re page). Ajout du 2026-12-11 (UI/StoryJournal, onglet « Du jour »).
+local function openStory(direction: number?)
 	local current = callbacks
 	if current == nil or current.onOpenStory == nil then
 		return
 	end
+	-- La pression L1 / R1 qui vient d'ouvrir cette page depuis le journal ne la referme pas aussitôt.
+	if os.clock() - shownAt < 0.2 then
+		return
+	end
 	Feedback.Play("UiTab")
-	local open = current.onOpenStory
+	local open = current.onOpenStory :: (number?) -> ()
 	DailyQuestsView.Hide()
-	task.spawn(open :: () -> ())
+	task.spawn(open, direction)
 end
 
 -- ===== Construction =====
@@ -516,8 +530,8 @@ local function build()
 				task.spawn(current.onClose)
 			end
 		end,
-		onTab = function(_direction: number)
-			openStory()
+		onTab = function(direction: number)
+			openStory(direction)
 		end,
 	})
 	window = win
@@ -576,12 +590,16 @@ local function build()
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 		}, holder)
-		holder.Activated:Connect(openStory)
+		holder.Activated:Connect(function()
+			openStory(if side == 1 then -1 else 1)
+		end)
 		tabKeys[side] = holder
 	end
 	local story = MenuKit.PaperTab(tabsBar, D.TabStory, TAB_TINTS[1], 1)
 	story.button.ZIndex = 24
-	story.button.Activated:Connect(openStory)
+	story.button.Activated:Connect(function()
+		openStory(1)
+	end)
 	storyTab = story
 	local daily = MenuKit.PaperTab(tabsBar, D.TabDaily, TAB_TINTS[2], 2)
 	daily.button.ZIndex = 24
@@ -692,6 +710,7 @@ local function build()
 		Size = UDim2.fromScale(1, 1),
 		FontFace = F.Hand,
 		TextScaled = true,
+		TextWrapped = true, -- 2026-12-11 : « coffre · éclats · XP » tient sur 2 lignes au lieu de rapetisser
 		TextColor3 = K.GoldInk,
 		ZIndex = 25,
 	})
@@ -780,6 +799,7 @@ local function applyModel(model: any)
 	local before = DailyQuestsRules.ClaimedSet(quests)
 	quests = DailyQuestsRules.Sanitize(if typeof(model) == "table" then model.daily else nil)
 	resetsAt = if typeof(model) == "table" then model.resetsAt else nil
+	emptyText = if typeof(model) == "table" and typeof(model.emptyText) == "string" then model.emptyText else nil
 	if selectedId and find(selectedId) == nil then
 		selectedId = nil
 	end
@@ -799,6 +819,7 @@ function DailyQuestsView.Show(model: Model, newCallbacks: Callbacks)
 	applyModel(model)
 	if not wasOpen then
 		selectedId = DailyQuestsRules.FirstChoice(quests)
+		shownAt = os.clock()
 	end
 	hintKey = ""
 	DailyQuestsView.Refresh()
@@ -813,8 +834,10 @@ function DailyQuestsView.Show(model: Model, newCallbacks: Callbacks)
 			if processed then
 				return
 			end
-			if input.KeyCode == Enum.KeyCode.Left or input.KeyCode == Enum.KeyCode.Right then
-				openStory()
+			if input.KeyCode == Enum.KeyCode.Left then
+				openStory(-1)
+			elseif input.KeyCode == Enum.KeyCode.Right then
+				openStory(1)
 			end
 		end)
 		-- Entrée en cascade (MENUS_V2 §9) : la quête en grand puis le pense-bête (< 0,5 s).
@@ -850,6 +873,19 @@ function DailyQuestsView.Hide()
 	if win and win.isOpen() then
 		closingByCode = true
 		win.close()
+	end
+end
+
+-- Réclamation refusée par le serveur (2026-12-11, UI/DailyQuestsBook) : « Patiente… » redevient « Réclamer » tout de
+-- suite (nil : toutes les réclamations en attente). Le message de refus est affiché par UI/Refonte.
+function DailyQuestsView.ClearPending(id: string?)
+	if id then
+		pending[id] = nil
+	else
+		table.clear(pending)
+	end
+	if window and window.isOpen() then
+		DailyQuestsView.Refresh()
 	end
 end
 

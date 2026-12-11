@@ -87,6 +87,8 @@ local later: TextButton
 local streak: TextLabel
 local countdown: TextLabel
 local partyLeft: TextLabel
+local notebookNote: TextLabel -- « Fête ×2 offerte à l'ouverture du carnet » (option C, 2026-12-11)
+local notebookReplied = false -- la réponse du cadeau contenait `partyAtNotebook` (cette session)
 local focalIcon: Frame
 local focalDay: TextLabel
 local focalText: TextLabel
@@ -229,6 +231,13 @@ local function refresh()
 		end
 	end
 	refreshHints(ready)
+	local firstDay = EconomyProgression.Daily.Days[1]
+	notebookNote.Visible = DailyGiftRules.NotebookNote(
+		EconomyProgression.Daily.FirstPartyAtNotebook == true,
+		firstDay ~= nil and firstDay.partyAtOpen == true,
+		player:GetAttribute(ATTR.Phase),
+		notebookReplied
+	)
 	local leftToday = player:GetAttribute(ATTR.PartyLeftToday)
 	partyLeft.Visible = typeof(leftToday) == "number"
 	if tabs then
@@ -506,6 +515,17 @@ local function build(playerGui: Instance)
 		Visible = false,
 		ZIndex = 23,
 	}, 18)
+	-- Option C (2026-12-11) : la Fête du 1er cadeau démarre à l'achat du carnet de Steve ; à gauche de « Fête du jour ».
+	notebookNote = Components.label(body, {
+		Name = "NotebookParty",
+		Position = UDim2.fromOffset(0, 378),
+		Size = UDim2.fromOffset(480, 28),
+		FontFace = F.Hand,
+		TextColor3 = K.ForestInk,
+		Text = "🎉 " .. Strings.NotebookParty.Note,
+		Visible = false,
+		ZIndex = 23,
+	}, 22)
 	for index, kind in { "Party", "Speed" } do
 		local row = make("Frame", {
 			Name = kind,
@@ -627,6 +647,7 @@ function DailyGift.Init(dependencies: Deps)
 			ATTR.SpeedEndsAt,
 			ATTR.PartyLeftToday,
 			ATTR.DailyIce,
+			ATTR.Phase, -- carnet acheté : la ligne « Fête offerte à l'ouverture du carnet » s'en va
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -770,6 +791,12 @@ function DailyGift.OnResult(result: any)
 		Feedback.Play("BoostGet", { gui = boostRows.Party.use })
 	elseif outcome == "Lost" then
 		Components.call(deps.hud, "Toast", D.PartyLost)
+	end
+	-- Option C (2026-12-11) : 1er cadeau ouvert avant le carnet : la Fête attend l'achat du carnet de Steve.
+	if DailyGiftRules.PartyAtNotebook(gift) then
+		notebookReplied = true
+		Feedback.Play("BoostGet", { gui = notebookNote })
+		Components.call(deps.hud, "Toast", Strings.NotebookParty.Waiting)
 	end
 	local speedOutcome = DailyGiftRules.BoostOutcome(gift, "Speed")
 	if speedOutcome == "Activated" then

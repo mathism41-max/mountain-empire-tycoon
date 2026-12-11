@@ -6029,4 +6029,75 @@ function Strings.ChestBonusReveal(result: any, english: boolean?): string?
 	return Strings.Fill(S.Reveal, { label = label })
 end
 
+-- Carte des 6 heures (ui-ux, 2026-12-11) : quêtes du jour branchées dans le journal (UI/DailyQuestsBook, onglet « Du
+-- jour » d'UI/StoryJournal), soirs orangés et violets (UI/EveningBadge, DEC-105, docs/design/SOIREES.md), Fête du
+-- 1er cadeau offerte à l'ouverture du carnet de Steve (UI/DailyGift, UI/Refonte ; CALENDRIER_CADEAUX §11.2 option C).
+-- Longueurs : intercalaire 12 caractères, morceau de récompense 20, lignes du bandeau du soir 32, messages 90.
+Strings.QuestBook = deepFreeze({
+	TabCount = "Du jour ({n})", -- intercalaire du journal quand des quêtes sont à réclamer
+	Locked = "Les quêtes du jour arrivent après le chapitre 1, quand ta station a bien tourné.",
+	Rewards = {
+		Shards = "{n} éclats",
+		Xp = "+{n} % d'XP",
+		Minutes = "{n} min de recettes",
+		Boosts = { Party = "Fête ×2", Speed = "Vitesse ×2" },
+		BoostMany = "{name} · {n} fois",
+		Sep = " · ",
+	},
+	DoneTitle = "Quête réussie",
+	Done = "{quest} · Réclame-la dans Quêtes, onglet « Du jour »",
+	AutoOne = "1 quête finie récupérée pour toi",
+	AutoMany = "{n} quêtes finies récupérées pour toi",
+	English = {
+		TabCount = "Daily ({n})",
+		Locked = "Daily quests arrive after chapter 1, once your resort has been running a while.",
+		Rewards = {
+			Shards = "{n} shards",
+			Xp = "+{n} % XP",
+			Minutes = "{n} min of takings",
+			Boosts = { Party = "Party ×2", Speed = "Speed ×2" },
+			BoostMany = "{name} · {n} times",
+			Sep = " · ",
+		},
+		DoneTitle = "Quest done",
+		Done = "{quest} · Claim it in Quests, “Daily” tab",
+		AutoOne = "1 finished quest claimed for you",
+		AutoMany = "{n} finished quests claimed for you",
+	},
+})
+
+Strings.Evening = deepFreeze({
+	Names = { Orange = "Soir orangé", Purple = "Soir violet" },
+	Title = "{name} · {time}",
+	Spend = "Clients +{n} %",
+	Tip = "Pourboires ×{n}",
+	Luck = "Chance des coffres +{n} %",
+	Announce = "Le ciel rosit… un soir violet arrive !",
+	StartPurple = "Soir violet ! Ouvre tes coffres : la chance est plus grande.",
+	English = {
+		Names = { Orange = "Orange evening", Purple = "Purple evening" },
+		Title = "{name} · {time}",
+		Spend = "Customers +{n} %",
+		Tip = "Tips ×{n}",
+		Luck = "Chest luck +{n} %",
+		Announce = "The sky turns pink… a purple evening is coming!",
+		StartPurple = "Purple evening! Open your chests: luck is higher.",
+	},
+})
+
+Strings.NotebookParty = deepFreeze({
+	Note = "Fête ×2 offerte à l'ouverture du carnet", -- ligne du cadeau du jour (avant l'achat du carnet)
+	Waiting = "Ta Fête ×2 t'attend : elle démarrera quand tu ouvriras le carnet de Steve.",
+	Started = "Fête ×2 offerte ! Tes clients dépensent ×2 pendant {time}.",
+	Stored = "Ta Fête ×2 offerte est rangée dans ta réserve (Boutique, Cadeau du jour).",
+	Lost = "Réserve pleine : la Fête offerte n'a pas pu être ajoutée.",
+	English = {
+		Note = "Party ×2 given when you open the notebook",
+		Waiting = "Your Party ×2 is waiting: it starts when you open Steve's notebook.",
+		Started = "Party ×2 given! Your customers spend ×2 for {time}.",
+		Stored = "Your free Party ×2 is in your stock (Shop, Daily gift).",
+		Lost = "Stock full: the free Party could not be added.",
+	},
+})
+
 return table.freeze(Strings)

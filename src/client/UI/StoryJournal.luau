@@ -37,7 +37,14 @@
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
 --   StoryJournal.Open() / Close() / Toggle()
---   StoryJournal.IsOpen(): boolean
+--   StoryJournal.OpenDaily()          -- carnet ouvert sur la page « Du jour » (quêtes du jour)
+--   StoryJournal.IsOpen(): boolean    -- vrai aussi pendant la page « Du jour »
+--
+-- Quêtes du jour (ui-ux, 2026-12-11, carte des 6 heures : Features.Quests allumé) : 4e intercalaire « Du jour »
+-- (« Du jour (2) » s'il y a des quêtes à réclamer), présent dès que Features.Quests est allumé. L1 depuis Histoire ou
+-- R1 depuis Lettre (ou clic) ouvre la page UI/DailyQuestsView par UI/DailyQuestsBook (contrat
+-- Controllers/QuestController.GetViewModel) ; L1 / R1 / « Histoire » y ramènent au journal. Un seul carnet pour le
+-- Lead : Opened / Closed une fois, IsOpen vrai sur les deux pages, Close() ferme les deux.
 --   StoryJournal.Opened : Signal<()>   -- le Lead gèle la construction et ignore OpenSettings (croix bas) pendant ce temps
 --   StoryJournal.Closed : Signal<()>
 
@@ -58,6 +65,8 @@ local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Vill
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
+local DailyQuestsBook = require(script.Parent:WaitForChild("DailyQuestsBook"))
+local DailyQuestsRules = require(script.Parent:WaitForChild("DailyQuestsRules"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MenuBlur = require(script.Parent:WaitForChild("MenuBlur"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
@@ -88,6 +97,8 @@ local PAPER = Color3.fromHex("F3E9D2")
 local INK = Color3.fromHex("2B2418")
 local BRISTOL = Color3.fromHex("FBF7EC")
 local TAB_TINTS = { Color3.fromHex("EFE0BC"), Color3.fromHex("E9D6AA"), Color3.fromHex("E4D2B2") }
+local DAILY_TINT = Color3.fromHex("EBD9B0") -- intercalaire « Du jour »
+local TAB_W_FOUR = 128 -- largeur d'un intercalaire quand « Du jour » est là (4 × 128 + 3 × 8 = 536 px)
 
 export type Deps = {
 	story: any, -- StoryController : GetMissions(), GetFinds(), GetSouvenirCount(), GetChapter(), Changed
@@ -131,6 +142,9 @@ local tabButtons: { [TabId]: MenuKit.PaperTab } = {}
 local tabKeys: { Frame } = {} -- [1] = avant les onglets (L1 / ←), [2] = après (R1 / →)
 local currentTab = 1
 local isOpen = false
+local dailyTab: MenuKit.PaperTab? = nil -- intercalaire « Du jour » (quêtes du jour, 2026-12-11)
+local dailyShown = false -- page « Du jour » à l'écran à la place du journal (le carnet reste « ouvert »)
+local switchedAt = -math.huge -- os.clock() du dernier passage journal <-> « Du jour »
 local gotoTarget: string? = nil -- mission du bouton « Y aller » affiché (Carré à la manette), nil sans bouton
 local replayShown = false
 
@@ -1256,11 +1270,26 @@ local function refreshTabKeys()
 end
 
 local function refreshTabs()
+	-- Intercalaire « Du jour » (quêtes du jour, 2026-12-11) : présent si Features.Quests ; « Du jour (2) » s'il y a des
+	-- quêtes à réclamer. Avec lui, les 4 intercalaires sont un peu plus étroits (la rangée reste dans le cuir).
+	local hasDaily = DailyQuestsBook.Enabled()
+	local width = if hasDaily then TAB_W_FOUR else 150
 	for index, id in TABS do
 		local tab = tabButtons[id]
 		if tab then
+			tab.setWidth(width)
 			tab.setActive(index == currentTab)
 		end
+	end
+	local daily = dailyTab
+	if daily then
+		daily.button.Visible = hasDaily
+		local ready = if hasDaily then DailyQuestsBook.ReadyCount() else 0
+		daily.button.Text = if ready > 0
+			then Strings.Fill(Strings.QuestBook.TabCount, { n = ready })
+			else Strings.DailyQuests.TabDaily
+		daily.setWidth(width)
+		daily.setActive(false)
 	end
 end
 
@@ -1269,7 +1298,7 @@ function StoryJournal.Refresh()
 	local left = leftList
 	local rightBody = listBody
 	local leftColumn = leftBody
-	if right == nil or left == nil or rightBody == nil or leftColumn == nil or not isOpen then
+	if right == nil or left == nil or rightBody == nil or leftColumn == nil or not isOpen or dailyShown then
 		return
 	end
 	local keepRight = right.CanvasPosition
@@ -1347,9 +1376,78 @@ local function moveChoice(direction: number)
 	end
 end
 
+-- Léger flou du jeu derrière (UI/MenuBlur, docs/ui/MENU_BLUR.md) ; rendu tout seul si l'écran disparaît.
+local function holdBlur(scaled: Components.ScaledScreen)
+	MenuBlur.Hold("StoryJournal", function(): boolean
+		return isOpen and not dailyShown and MenuBlur.Shown(scaled.gui)
+	end)
+end
+
+-- ===== Intercalaire « Du jour » (quêtes du jour, ui-ux, 2026-12-11) =====
+-- La page « Du jour » est une fenêtre à part (UI/DailyQuestsView, RefonteKit.Window : sélection manette, flou) ; pour
+-- le joueur et pour le Lead, c'est toujours le même carnet : IsOpen reste vrai, Opened / Closed ne sont émis qu'une
+-- fois (gel de la construction, croix bas ignorée), ToggleJournal (croix gauche / J) ferme les deux.
+
+-- Retour de « Du jour » vers le journal (L1 -> dernière page, R1 / « Histoire » -> 1re page).
+local function backFromDaily(direction: number?)
+	local scaled = screen
+	if not dailyShown then
+		return
+	end
+	dailyShown = false
+	if not isOpen or scaled == nil then
+		return
+	end
+	switchedAt = os.clock()
+	currentTab = DailyQuestsRules.BackTab(direction, #TABS)
+	for _, frame in { list, leftList } do
+		if frame then
+			(frame :: ScrollingFrame).CanvasPosition = Vector2.zero
+		end
+	end
+	scaled.gui.Enabled = true
+	StoryJournal.Refresh()
+	cascade()
+	revealChosen()
+	holdBlur(scaled)
+end
+
+-- La page « Du jour » a été fermée par le joueur (Rond, Retour arrière, Fermer) : tout le carnet se ferme.
+local function closedFromDaily()
+	if not dailyShown then
+		return
+	end
+	dailyShown = false
+	if isOpen then
+		isOpen = false
+		MenuBlur.Release("StoryJournal")
+		StoryJournal.Closed:Fire()
+	end
+end
+
+local function showDaily()
+	local scaled = screen
+	if dailyShown or not isOpen or scaled == nil or not DailyQuestsBook.Enabled() then
+		return
+	end
+	dailyShown = true
+	switchedAt = os.clock()
+	if not DailyQuestsBook.Open(backFromDaily, closedFromDaily) then
+		dailyShown = false
+		Feedback.Play("Refuse")
+		return
+	end
+	Feedback.Play("UiTab")
+	scaled.gui.Enabled = false
+	MenuBlur.Release("StoryJournal") -- la fenêtre « Du jour » tient son propre flou (même effet, sans saut)
+end
+
 local function switchTab(index: number)
-	local count = #TABS
-	local target = ((index - 1) % count) + 1
+	local target, isDaily = DailyQuestsRules.JournalTab(index, #TABS, DailyQuestsBook.Enabled())
+	if isDaily then
+		showDaily()
+		return
+	end
 	if target == currentTab then
 		return
 	end
@@ -1383,7 +1481,9 @@ local function scrollBy(amount: number)
 end
 
 local function onInputBegan(input: InputObject, processed: boolean)
-	if not isOpen then
+	-- Page « Du jour » à l'écran : c'est sa fenêtre qui lit les touches. Juste après un passage d'une page à l'autre, la
+	-- même pression n'agit pas deux fois (L1 qui ramène au journal ne tourne pas aussi sa page).
+	if not isOpen or dailyShown or os.clock() - switchedAt < 0.2 then
 		return
 	end
 	local key = input.KeyCode
@@ -1558,7 +1658,7 @@ local function build(playerGui: Instance, current: Deps)
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, 40),
-			LayoutOrder = if side == 1 then 0 else #TABS + 1,
+			LayoutOrder = if side == 1 then 0 else #TABS + 2, -- après « Du jour » (#TABS + 1)
 			Selectable = false,
 			Text = "",
 			ZIndex = 6,
@@ -1580,6 +1680,12 @@ local function build(playerGui: Instance, current: Deps)
 		end)
 		tabButtons[id] = tab
 	end
+	-- « Du jour » (quêtes du jour, 2026-12-11) : dernier intercalaire ; il ouvre la page UI/DailyQuestsView.
+	local daily = MenuKit.PaperTab(tabsBar, Strings.DailyQuests.TabDaily, DAILY_TINT, #TABS + 1)
+	daily.button.ZIndex = 6
+	daily.button.Visible = DailyQuestsBook.Enabled()
+	daily.button.Activated:Connect(showDaily)
+	dailyTab = daily
 
 	-- Bouton Fermer sur le cuir, en haut à droite.
 	closeButton = MenuKit.CloseButton(
@@ -1712,6 +1818,17 @@ function StoryJournal.Init(dependencies: Deps)
 	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
 	build(playerGui, dependencies)
 	UserInputService.InputBegan:Connect(onInputBegan)
+	-- Quêtes du jour (2026-12-11) : page « Du jour », pastille du médaillon, messages « Quête réussie ».
+	DailyQuestsBook.Init({
+		input = dependencies.input,
+		getUiScalePreference = dependencies.getUiScalePreference,
+		uiScaleChanged = dependencies.uiScaleChanged,
+	})
+	DailyQuestsBook.Changed:Connect(function()
+		if isOpen and not dailyShown then
+			refreshTabs()
+		end
+	end)
 	Components.connect(dependencies.story, "Changed", StoryJournal.Refresh)
 	Components.connect(dependencies.heritage, "StatesChanged", StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(StoryJournal.Refresh)
@@ -1748,17 +1865,35 @@ function StoryJournal.Open()
 	cascade()
 	revealChosen()
 	Feedback.Play("UiOpen")
-	-- Léger flou du jeu derrière (UI/MenuBlur, docs/ui/MENU_BLUR.md) ; rendu tout seul si l'écran disparaît.
-	MenuBlur.Hold("StoryJournal", function(): boolean
-		return isOpen and MenuBlur.Shown(scaled.gui)
-	end)
+	holdBlur(scaled)
 	StoryJournal.Opened:Fire()
+end
+
+-- Ouvre le carnet directement sur la page « Du jour » (message « Quête réussie », pastille du médaillon). Proposé au
+-- Lead : même garde que ToggleJournal (exploration, hors gel) avant l'appel.
+function StoryJournal.OpenDaily()
+	if not DailyQuestsBook.Enabled() then
+		StoryJournal.Open()
+		return
+	end
+	if not isOpen then
+		StoryJournal.Open()
+	end
+	if isOpen and not dailyShown then
+		switchedAt = -math.huge
+		showDaily()
+	end
 end
 
 function StoryJournal.Close()
 	local scaled = screen
 	if not isOpen or scaled == nil then
 		return
+	end
+	if dailyShown then
+		-- Fermé par le code ou par ToggleJournal pendant la page « Du jour » : sa fenêtre se ferme aussi.
+		dailyShown = false
+		DailyQuestsBook.Hide()
 	end
 	isOpen = false
 	scaled.gui.Enabled = false

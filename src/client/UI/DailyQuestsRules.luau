@@ -225,4 +225,119 @@ function DailyQuestsRules.Hints(canClaim: boolean, hasStory: boolean, words: { [
 	return hints
 end
 
+-- ===== Branchement sur Controllers/QuestController (ui-ux, 2026-12-11 ; UI/DailyQuestsBook) =====
+
+export type RewardWords = {
+	Shards: string,
+	Xp: string,
+	Minutes: string,
+	Boosts: { [string]: string },
+	BoostMany: string,
+	Sep: string,
+}
+export type BookModel = { daily: { Quest }, resetsAt: number?, emptyText: string? }
+
+local function fill(template: string, values: { [string]: any }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string?
+			local value = values[key]
+			return if value ~= nil then tostring(value) else nil
+		end)
+	)
+end
+
+local function positive(value: any): boolean
+	return finite(value) and value > 0
+end
+
+-- Texte de la récompense d'une quête (QuestController.QuestReward : minutes, xpShare, shards, chest, boost,
+-- boostCount) : coffre, éclats, boost de repli, minutes de recettes, part d'XP, dans cet ordre, séparés par `words.Sep`.
+-- `chestNames` : nom par genre de coffre (Strings.Chest.Kinds). nil si la quête ne donne rien de lisible.
+function DailyQuestsRules.RewardText(reward: any, words: RewardWords, chestNames: { [string]: string }): string?
+	if typeof(reward) ~= "table" then
+		return nil
+	end
+	local parts: { string } = {}
+	if typeof(reward.chest) == "string" and typeof(chestNames[reward.chest]) == "string" then
+		table.insert(parts, chestNames[reward.chest])
+	end
+	if positive(reward.shards) then
+		table.insert(parts, fill(words.Shards, { n = math.floor(reward.shards) }))
+	end
+	if typeof(reward.boost) == "string" and typeof(words.Boosts[reward.boost]) == "string" then
+		local name = words.Boosts[reward.boost]
+		local count = if positive(reward.boostCount) then math.floor(reward.boostCount) else 1
+		table.insert(parts, if count > 1 then fill(words.BoostMany, { name = name, n = count }) else name)
+	end
+	if positive(reward.minutes) then
+		table.insert(parts, fill(words.Minutes, { n = math.floor(reward.minutes) }))
+	end
+	if positive(reward.xpShare) then
+		table.insert(parts, fill(words.Xp, { n = math.max(1, math.floor(reward.xpShare * 100 + 0.5)) }))
+	end
+	if #parts == 0 then
+		return nil
+	end
+	return table.concat(parts, words.Sep)
+end
+
+-- Clé de titre (Strings.Quests) : « Quests.QJ01 » -> « QJ01 » ; une clé déjà courte est gardée.
+function DailyQuestsRules.TitleKey(titleKey: any, id: string): string
+	if typeof(titleKey) == "string" and titleKey ~= "" then
+		local short = string.match(titleKey, "^Quests%.(.+)$")
+		return short or titleKey
+	end
+	return id
+end
+
+-- Modèle de la page « Du jour » depuis QuestController.GetViewModel() : quêtes du JOUR seulement (la semaine a son
+-- propre écran, carnet de Marcel), titre court, récompense écrite. Tableau pas encore ouvert par le serveur
+-- (`open` faux) : liste vide et `lockedText` (la page dit quand les quêtes arrivent, jamais un écran muet).
+function DailyQuestsRules.FromViewModel(
+	vm: any,
+	words: RewardWords,
+	chestNames: { [string]: string },
+	lockedText: string
+): BookModel
+	if typeof(vm) ~= "table" or vm.open ~= true then
+		return { daily = {}, resetsAt = nil, emptyText = lockedText }
+	end
+	local daily: { Quest } = {}
+	if typeof(vm.daily) == "table" then
+		for _, row in vm.daily do
+			if typeof(row) == "table" and typeof(row.id) == "string" then
+				table.insert(daily, {
+					id = row.id,
+					titleKey = DailyQuestsRules.TitleKey(row.titleKey, row.id),
+					progress = if finite(row.progress) then row.progress else 0,
+					goal = if finite(row.goal) then row.goal else 1,
+					rewardText = DailyQuestsRules.RewardText(row.reward, words, chestNames),
+					done = row.done == true,
+					claimed = row.claimed == true,
+				})
+			end
+		end
+	end
+	return { daily = daily, resetsAt = if finite(vm.resetsAt) then vm.resetsAt else nil, emptyText = nil }
+end
+
+-- Intercalaires du journal (UI/StoryJournal) : `pages` pages du journal, plus « Du jour » en dernier si `hasDaily`.
+-- Renvoie l'onglet visé (1..total) en tournant aux deux bouts, et vrai si c'est « Du jour ».
+function DailyQuestsRules.JournalTab(index: number, pages: number, hasDaily: boolean): (number, boolean)
+	local total = pages + (if hasDaily then 1 else 0)
+	if total <= 0 then
+		return 1, false
+	end
+	local target = ((math.floor(index) - 1) % total) + 1
+	return target, hasDaily and target == total
+end
+
+-- Retour de « Du jour » vers le journal : L1 / flèche gauche -> dernière page, R1 / flèche droite -> 1re page.
+function DailyQuestsRules.BackTab(direction: number?, pages: number): number
+	if typeof(direction) == "number" and direction < 0 then
+		return math.max(1, pages)
+	end
+	return 1
+end
+
 return table.freeze(DailyQuestsRules)

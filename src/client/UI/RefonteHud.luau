@@ -1944,6 +1944,28 @@ function RefonteHud.TopRowSlot(): { left: number, right: number, top: number }?
 	return { left = left, right = plate.AbsolutePosition.X, top = plate.AbsolutePosition.Y }
 end
 
+-- Bord droit et bas des plaques Niveau et Réputation (cartouches compris ; pixels écran, repère de AbsolutePosition) :
+-- bandeau des soirs (UI/EveningBadge, DEC-105, 2026-12-11) posé juste dessous, aligné à droite. nil si le HUD est
+-- caché (fenêtre, cinématique), pas monté ou sans plaque visible.
+function RefonteHud.RightPlatesBottom(): { right: number, bottom: number }?
+	local current = screen
+	if current == nil or not visible or not carnetReady or not current.gui.Enabled then
+		return nil
+	end
+	local right, bottom = -math.huge, -math.huge
+	for _, plate in { repPlate, levelPlate } do
+		local frame = plate.frame
+		if frame.Visible and frame.AbsoluteSize.X > 0 then
+			right = math.max(right, frame.AbsolutePosition.X + frame.AbsoluteSize.X)
+			bottom = math.max(bottom, frame.AbsolutePosition.Y + frame.AbsoluteSize.Y)
+		end
+	end
+	if right == -math.huge then
+		return nil
+	end
+	return { right = right, bottom = bottom }
+end
+
 -- Cadre du solde (cible des pièces qui volent, pop des gains).
 function RefonteHud.BalanceGui(): GuiObject?
 	return balanceFrame
