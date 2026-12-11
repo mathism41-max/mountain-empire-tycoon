@@ -201,6 +201,7 @@ local EXPECTED_SPECS = {
 	-- Relecture QA de la sauvegarde du 2026-12-11 : verrou de session (SAV-05), panne DataStore (SAV-02), trace d'un
 	-- profil réécrit (SAV-04), champ non fini (SAV-07).
 	"SessionLock.spec",
+	"SaveBanner.spec", -- 2026-12-11 : bandeau « sauvegarde en attente » (ui-ux)
 }
 
 return function(): boolean
