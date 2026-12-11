@@ -1360,3 +1360,6 @@ Source : `docs/design/COURBE_B_TERMES.md`. Réponses de Mathis :
 6. Durée du contenu de lancement (~29 h joueur moyen) : réponse donnée, 1re saison ~2 semaines après la sortie.
 7. Plafonds des boosts gardés (≤ ×5 à la fois).
 8. Conversion des sauvegardes des testeurs sur le place de test d'abord, le place publié seulement avec l'accord écrit du créateur.
+
+## DEC-145 — La cinématique « L'héritage » part quand le joueur répare le téléski (2026-12-11, créateur)
+Le créateur : « je veux que la cinématique se déclenche lorsqu'on appuie sur R2 pour réparer le téléski ». Remplace le déclencheur du lot 4 (2e client encaissé après le café, garde-fou 2:10, secours 90 s) : nouveau début seulement (Features.NewStart). La réparation jouée existante (HeritageBoltController, maintien R2 / F / souris / tactile, intention HeritageBolt) est le déclencheur ; elle est proposée après le café (le guide y mène) ; le téléski de Steve est accordé à la fin de la cinématique. L'ancien déclencheur est désactivé et gardé.
