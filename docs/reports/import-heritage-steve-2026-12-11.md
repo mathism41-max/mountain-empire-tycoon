@@ -225,3 +225,30 @@ Clés hors palette posées par la finition (table `EXTRA`) : `CabinRed`, `PhotoP
 - Skins des skis : l'existence de `MetalnessMap` / `RoughnessMap` sur une SurfaceAppearance créée par la barre de commande est protégée par un `pcall` ; Rare et Épique passent par `TextureID` (aucune SurfaceAppearance).
 - Cabine : collisions en boîtes (porte libre de 2,5 studs) ; l'avatar de 5 studs passe la porte de face, à vérifier en Play. La porte est figée ouverte (aucune charnière animée).
 - `MET_FX_FrostSparkle` et `MET_FX_FireworkSpark` : aucun Asset ID trouvé dans le dépôt (lot Commun non envoyé ?).
+
+## Résultat de l'import (Studio Director, 2026-12-11 ~09:30 UTC, accord du créateur : « Oui, tu peux tout publier »)
+
+Statut : **importé dans Studio** (MET_Sandbox), **place non sauvegardé** (save_place refusé par le contrôle automatique : le créateur doit faire Ctrl+S dans Studio). Pas encore vu en Play.
+
+| Asset | ID | Modération |
+|---|---|---|
+| MET_Heritage_EggCabin (Model) | 90138382925557 | Approved |
+| MET_Skis_Steve_Aurora (Model) | 70593202653265 | Approved |
+| MET_Companion_SteveDog (Model) | 109775993692103 | Approved |
+| MET_SteveDog_Sit (Animation) | 124162505284303 | Approved |
+| MET_SteveDog_Joy (Animation) | 74990050457350 | Approved |
+| MET_SkiTop_SteveRare / Epic | 128921238009920 / 79911397736480 | Approved |
+| MET_SkiTop_SteveLegendary (+Metal, Rough) | 91261694392351 / 102611788775940 / 100673253272873 | Approved |
+| MET_SkiTop_SteveMythic (+Metal, Rough) | 95598618789561 / 77691311544177 / 140315459935659 | Approved |
+| MET_SkiTop_SteveDivine (+Metal, Rough) | 81794108829502 / 88947509596285 / 111556635314598 | Approved |
+| MET_FX_CrystalShard | 105441913310308 | Approved |
+| MET_FX_PowderTrail | 124378623309467 | Approved |
+| MET_FX_FrostSparkle | 75941510255542 | Approved |
+| MET_FX_FireworkSpark | 74966291248093 | Approved |
+
+- FinishImport : cabine 9,26 × 14,61 × 10,80 (14/14 MeshParts) → `MET_Assets.Heritage` ; skis Aurora 1,31 × 0,64 × 5,25 (2/2) → `MET_Assets.Skis`.
+- Chien : ScaleTo(1/0,28), hauteur 2,59 studs ; rangé `MET_Assets.Companions.MET_Companion_SteveDog`.
+- Finition : `[MET] MET_Heritage_EggCabin : 2 SA, 12 collisions, 11 repères, 1 vitres éteintes` ; `MET_Skis_Steve_Aurora : 0 SA` ; `MET_Companion_SteveDog : 17 os, 5 animations, sens : demi-tour fait (z=-1.15)` ; `MET_SkiSkins_Steve : 5 skins, 3 SurfaceAppearance`.
+- Animations : Sit 61 images clés (2,00 s), Joy 46 (1,50 s), lues par KeyframeSequenceProvider.
+- Contrôle visuel (copies sur sol temporaire, supprimées) : cabine façade vers la caméra, lanternes allumées, chien à l'endroit. `MET_ImportStaging` vide.
+- IDs des images de particules à brancher par le Lead (traînée, éclats).

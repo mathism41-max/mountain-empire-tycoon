@@ -270,8 +270,8 @@ do
 		Idle = "rbxassetid://76309488601937", -- déjà envoyée (MET_Anim_SledDog_Idle, Approved)
 		Walk = "rbxassetid://110233750580544", -- déjà envoyée (MET_Anim_SledDog_Walk, Approved)
 		Run = "rbxassetid://122673191710625", -- déjà envoyée (MET_Anim_SledDog_Run, Approved)
-		Sit = "", -- rbxassetid:// de assets/models/heritage_steve/anim_steve_dog_sit.fbx (à envoyer)
-		Joy = "", -- rbxassetid:// de assets/models/heritage_steve/anim_steve_dog_joy.fbx (à envoyer)
+		Sit = "rbxassetid://124162505284303", -- rbxassetid:// de assets/models/heritage_steve/anim_steve_dog_sit.fbx (à envoyer)
+		Joy = "rbxassetid://74990050457350", -- rbxassetid:// de assets/models/heritage_steve/anim_steve_dog_joy.fbx (à envoyer)
 	}
 	local MARKERS: { [string]: CFrame } = {
 		Head = CFrame.lookAt(Vector3.new(0, 2.08, -1.16), Vector3.new(0, 2.08, -2.16)),
@@ -409,20 +409,20 @@ do
 	type Skin = { id: string, rarity: string, stripe: string, stripeMaterial: Enum.Material, texture: string,
 		colorMap: string, metalMap: string, roughMap: string, fx: string, overlay: string }
 	local SKINS: { Skin } = {
-		{ id = "SteveSkisRare", rarity = "Rare", stripe = "E6DCC3", stripeMaterial = Enum.Material.SmoothPlastic, texture = "" --[[ rbxassetid:// de MET_SkiTop_SteveRare.png ]],
+		{ id = "SteveSkisRare", rarity = "Rare", stripe = "E6DCC3", stripeMaterial = Enum.Material.SmoothPlastic, texture = "rbxassetid://128921238009920" --[[ rbxassetid:// de MET_SkiTop_SteveRare.png ]],
 			colorMap = "", metalMap = "", roughMap = "",
 			fx = "", overlay = "" },
-		{ id = "SteveSkisEpic", rarity = "Epic", stripe = "B08D57", stripeMaterial = Enum.Material.Metal, texture = "" --[[ rbxassetid:// de MET_SkiTop_SteveEpic.png ]],
+		{ id = "SteveSkisEpic", rarity = "Epic", stripe = "B08D57", stripeMaterial = Enum.Material.Metal, texture = "rbxassetid://79911397736480" --[[ rbxassetid:// de MET_SkiTop_SteveEpic.png ]],
 			colorMap = "", metalMap = "", roughMap = "",
 			fx = "", overlay = "" },
 		{ id = "SteveSkisLegendary", rarity = "Legendary", stripe = "E2B03C", stripeMaterial = Enum.Material.Metal, texture = "",
-			colorMap = "", metalMap = "", roughMap = "", --[[ MET_SkiTop_SteveLegendary.png, _Metal.png, _Rough.png ]]
+			colorMap = "rbxassetid://91261694392351", metalMap = "rbxassetid://102611788775940", roughMap = "rbxassetid://100673253272873", --[[ MET_SkiTop_SteveLegendary.png, _Metal.png, _Rough.png ]]
 			fx = "Glint", overlay = "" },
 		{ id = "SteveSkisMythic", rarity = "Mythic", stripe = "E8343F", stripeMaterial = Enum.Material.Neon, texture = "",
-			colorMap = "", metalMap = "", roughMap = "", --[[ MET_SkiTop_SteveMythic.png, _Metal.png, _Rough.png ]]
+			colorMap = "rbxassetid://95598618789561", metalMap = "rbxassetid://77691311544177", roughMap = "rbxassetid://140315459935659", --[[ MET_SkiTop_SteveMythic.png, _Metal.png, _Rough.png ]]
 			fx = "Embers", overlay = "" },
 		{ id = "SteveSkisDivine", rarity = "Divine", stripe = "E9BF52", stripeMaterial = Enum.Material.Metal, texture = "",
-			colorMap = "", metalMap = "", roughMap = "", --[[ MET_SkiTop_SteveDivine.png, _Metal.png, _Rough.png ]]
+			colorMap = "rbxassetid://81794108829502", metalMap = "rbxassetid://88947509596285", roughMap = "rbxassetid://111556635314598", --[[ MET_SkiTop_SteveDivine.png, _Metal.png, _Rough.png ]]
 			fx = "CrystalDust", overlay = "MET_Skis_Steve_Aurora" },
 	}
 	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
