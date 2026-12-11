@@ -52,6 +52,7 @@ local V1Save = require(Shared.Utilities.V1Save)
 
 local BoostService = require(script.Parent.BoostService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local V1Service = require(script.Parent.V1Service)
@@ -267,7 +268,8 @@ end
 local function inCabin(player: Player): boolean
 	local frame = V1Service.GetTreehouseFrame(player)
 	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
-	if frame == nil or root == nil or not root:IsA("BasePart") then
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : position fiable exigée (relevé suivant sinon).
+	if frame == nil or root == nil or not root:IsA("BasePart") or not MovementService.IsPositionTrusted(player) then
 		return false
 	end
 	local cabin = V1Look.Cabin

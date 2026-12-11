@@ -1045,6 +1045,12 @@ local function validateSeat(open: unknown, ...: unknown): boolean
 end
 
 local function onBoard(player: Player, driverUserId: unknown)
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : distance à la motoneige mesurée sur une position fiable (attente courte).
+	if not MovementService.WaitPositionTrusted(player) then
+		count("TooFar")
+		sendResult(player, { action = "SnowmobileBoard", ok = false, error = "TooFar" })
+		return
+	end
 	local ok, refusal = SnowmobileService.Board(player, driverUserId :: number)
 	if not ok then
 		count(refusal or "Invalid")

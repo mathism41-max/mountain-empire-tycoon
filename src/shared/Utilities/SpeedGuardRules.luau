@@ -16,6 +16,11 @@
 -- SEC-A4 (QA du lot 161f876) : après un retour forcé d'une balade (télésiège : décroché), le 1er retour du contrôle dans
 -- ReturnPardonSeconds passe par Pardon au lieu d'AfterPull (ramené et recalé, NON compté) : le saut d'un client qui
 -- reprend après un gel n'est pas compté une 2e fois.
+-- QA du lot 8a37d72 (S3-2) : pardon seulement pour un verdict "Jump", au plus ReturnPardonMax par KickWindowSeconds
+-- (TakePardon).
+-- QA du lot 8a37d72 (S2-1) : pendant un délai (téléportation du serveur, apparition, fin de balade), la base n'est plus
+-- reprise du client. À la fin du délai, UNE mesure part du point posé par le serveur (WithinGrace : vitesse permise ×
+-- durée + SlackStuds, montée + un saut) ; au-delà, le joueur est ramené à ce point SANS être compté.
 -- Exemptions (IsExempt) : balades connues du SERVEUR seulement (télésiège, dameuse, motoneige : SetRideExempt), délai
 -- après une téléportation du serveur (NoteTeleport) et après l'apparition. Humanoid.Sit et PlatformStand, posés par le
 -- client, n'exemptent plus.
@@ -54,6 +59,17 @@ export type Sample = {
 }
 
 export type Verdict = "Ok" | "Over" | "Pull" | "Jump" | "Settle"
+
+-- Mesure de fin de délai (S2-1) : déplacement depuis le point posé par le serveur.
+export type GraceSample = {
+	horizontal: number, -- studs à plat depuis le point posé par le serveur
+	rise: number, -- studs de montée depuis ce point (négatif = descente, jamais limitée)
+	seconds: number, -- durée depuis la pose
+	allowedSpeed: number, -- plus haute WalkSpeed écrite par le serveur depuis la pose
+}
+
+-- Point de descente d'une balade connu du serveur (télésiège : cible assise à l'arrivée), posé `age` s plus tôt.
+export type Landing = { position: Vector3, age: number }
 
 local function finite(value: unknown): boolean
 	return typeof(value) == "number" and value == value and value > -math.huge and value < math.huge
@@ -197,6 +213,49 @@ function SpeedGuardRules.Pardon(guard: Guard, now: number, config: Config?): Gua
 	nextGuard.climbReserve = 0
 	nextGuard.settleUntil = now + c.PullSettleSeconds
 	return nextGuard
+end
+
+-- S3-2 (QA du lot 8a37d72) : ce retour forcé est-il pardonné ? Seulement un verdict "Jump" (le saut d'un client qui
+-- reprend après un gel), pendant un pardon ouvert, et au plus ReturnPardonMax pardons sur les KickWindowSeconds
+-- dernières secondes. Renvoie (pardonné ?, pardons gardés dans la fenêtre, `now` ajouté si pardonné). Ne modifie pas la
+-- table reçue.
+function SpeedGuardRules.TakePardon(
+	verdict: Verdict,
+	pardonUntil: number?,
+	pardons: { number }?,
+	now: number,
+	config: Config?
+): (boolean, { number })
+	local c = config or CHECK
+	local kept: { number } = {}
+	if finite(now) then
+		for _, at in pardons or {} do
+			if finite(at) and now - at < c.KickWindowSeconds then
+				table.insert(kept, at)
+			end
+		end
+	end
+	if verdict ~= "Jump" or not SpeedGuardRules.IsPardoned(pardonUntil, now) or #kept >= c.ReturnPardonMax then
+		return false, kept
+	end
+	table.insert(kept, now)
+	return true, kept
+end
+
+-- S2-1 (QA du lot 8a37d72) : mesure de fin de délai. Vrai si le déplacement depuis le point posé par le serveur tient
+-- dans la marge : à plat, vitesse permise × Tolerance × durée + SlackStuds ; en montée, la même marge × ClimbFactor +
+-- un saut (JumpRiseStuds). Aucune réserve (le serveur sait où il a posé le joueur). Mesure absurde (non finie) : faux.
+function SpeedGuardRules.WithinGrace(sample: GraceSample, config: Config?): boolean
+	local c = config or CHECK
+	local horizontal, seconds = sample.horizontal, sample.seconds
+	if not finite(horizontal) or not finite(seconds) or not finite(sample.rise) then
+		return false
+	end
+	local flat, climb = SpeedGuardRules.Allowances(sample.allowedSpeed, math.max(seconds, 0), c)
+	if horizontal > flat then
+		return false
+	end
+	return not c.MeasureClimb or sample.rise <= climb + c.JumpRiseStuds
 end
 
 -- Motif d'exemption valide (SetRideExempt) : texte court non vide.

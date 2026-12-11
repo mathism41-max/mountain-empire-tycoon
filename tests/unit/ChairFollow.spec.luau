@@ -1,5 +1,5 @@
 --!strict
--- ChairFollow.spec : SEC-A (QA du 2026-12-11) : suivi du siège du télésiège (Utilities/ChairFollowRules) : cible assise identique au client, écart toléré à la latence, client honnête jamais décroché (attente sur la ligne, montée, latence de 1,9 s, télésiège le plus rapide), tricheur décroché en 2 contrôles (téléportation, reste à pied en gare, part en courant), positions non finies, réglages ; après un décrochage, attente de 10 s avant de réembarquer (SEC-A2) et PivotTo refait si la racine n’est pas au point d’embarquement (SEC-A1) ; relecture QA du lot 161f876 : décrochage non compté pour un gel du réseau ou un client resté en gare (SEC-A4, SEC-A5, ChairFollowRules.Stall), saut à la reprise pardonné (SpeedGuardRules.Pardon), simulés avec le contrôle de vitesse (gels de 6 et 10 s, 3 gels en 5 min, boucle du tricheur jusqu’à l’expulsion). Propriétaire : lead-luau-developer.
+-- ChairFollow.spec : SEC-A (QA du 2026-12-11) : suivi du siège du télésiège (Utilities/ChairFollowRules) : cible assise identique au client, écart toléré à la latence, client honnête jamais décroché (attente sur la ligne, montée, latence de 1,9 s, télésiège le plus rapide), tricheur décroché en 2 contrôles (téléportation, reste à pied en gare, part en courant), positions non finies, réglages ; après un décrochage, attente de 10 s avant de réembarquer (SEC-A2) et PivotTo refait si la racine n’est pas au point d’embarquement (SEC-A1) ; relecture QA du lot 161f876 : décrochage non compté pour un gel du réseau ou un client resté en gare (SEC-A4, SEC-A5, ChairFollowRules.Stall), saut à la reprise pardonné (SpeedGuardRules.Pardon), simulés avec le contrôle de vitesse (gels de 6 et 10 s, 3 gels en 5 min, boucle du tricheur jusqu’à l’expulsion) ; relecture QA du lot 8a37d72 : ratés sur une fenêtre glissante (2 sur 5, aller-retour éclair décroché), mesure de fin de délai depuis le point posé par le serveur (descente du télésiège honnête jamais ramenée, téléportation à l’arrivée ramenée sans compter), pardon pour un saut seulement et limité. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,12 +41,13 @@ local function simulate(
 	untilT: number,
 	positionAt: (number) -> Vector3
 ): (number?, number)
-	local misses, seen = 0, 0
+	local recent: { boolean } = {}
+	local seen = 0
 	local t = NOW
 	while t <= untilT do
 		local gap = ChairFollowRules.Gap(loop, current, positionAt(t), t)
 		local verdict
-		verdict, misses = ChairFollowRules.Step(misses, current, gap, t)
+		verdict, recent = ChairFollowRules.Step(recent, current, gap, t)
 		if verdict == "Miss" then
 			seen += 1
 		elseif verdict == "Off" then
@@ -62,8 +63,9 @@ local function target(loop: ChairCycle.Loop, current: ChairFollowRules.Ride, t: 
 end
 
 -- ===== SEC-A4 / SEC-A5 (relecture QA du lot 161f876) : le serveur pendant un gel du réseau =====
--- Même enchaînement que ChairRideService (checkRiders, offSeat, watchLanding) et MovementService (checkPlayer, pullBack,
--- NoteForcedReturn, recordPull), sur les règles pures, au quart de seconde. Pire cas de SEC-A1 : un PivotTo envoyé
+-- Même enchaînement que ChairRideService (checkRiders, offSeat, watchLanding, clear et son point de descente) et
+-- MovementService (checkPlayer, endGrace, pullBack, NoteTeleport, NoteForcedReturn, recordPull), sur les règles pures,
+-- au quart de seconde. Pire cas de SEC-A1 : un PivotTo envoyé
 -- pendant le gel est perdu (à la reprise, le client se replace sur son siège) ; après la reprise, le client applique
 -- un PivotTo `latency` s après son envoi et le serveur reçoit ses positions `latency` s après leur envoi. Le joueur
 -- debout a la plus petite marge du contrôle de vitesse (marche, 20 studs/s) : pire cas pour le compte.
@@ -84,6 +86,8 @@ type Account = {
 	pardoned: number,
 	kickAt: number?,
 	stalls: { string },
+	pardons: { number }, -- S3-2 : pardons accordés (fenêtre de l'expulsion)
+	graceReturns: number, -- S2-1 : ramené au point posé par le serveur à la fin d'un délai (non compté)
 }
 
 type Scenario = {
@@ -96,10 +100,11 @@ type Scenario = {
 	followPhase: number, -- 0..3 : décalage du suivi du siège (quarts de seconde)
 	speedPhase: number, -- 0..1 : décalage du contrôle de vitesse
 	seconds: number,
-	fixed: boolean, -- false : comportement du lot 161f876 (ni Stall, ni pardon)
+	fixed: boolean, -- false : comportement du lot 161f876 (ni Stall, ni pardon, ni mesure de fin de délai)
 }
 
 type Track = { at: number, position: Vector3, anchor: Vector3, guard: Guard }
+type GracePoint = { position: Vector3, at: number }
 
 local function longLine(speed: number): ChairCycle.Loop
 	local loop = ChairCycle.Build(LONG, OFFSET, speed, SPACING, ChairLift.BoardAlong, ChairLift.UnloadAlong)
@@ -108,7 +113,16 @@ local function longLine(speed: number): ChairCycle.Loop
 end
 
 local function newAccount(): Account
-	return { history = SpeedGuardRules.New(), pardonUntil = nil, counted = 0, pardoned = 0, kickAt = nil, stalls = {} }
+	return {
+		history = SpeedGuardRules.New(),
+		pardonUntil = nil,
+		counted = 0,
+		pardoned = 0,
+		kickAt = nil,
+		stalls = {},
+		pardons = {},
+		graceReturns = 0,
+	}
 end
 
 -- recordPull de MovementService : historique du joueur, AfterPull, expulsion au KickAfterPulls-ième retour.
@@ -128,11 +142,12 @@ end
 local function serverRun(s: Scenario, account: Account): Vector3
 	local current = s.ride
 	local riding = true
-	local misses = 0
-	local lastMiss: Vector3? = nil
+	local recent: { boolean } = {}
+	local lastSeen: Vector3? = nil
 	local rideEnd = -math.huge
 	local graceUntil = -math.huge
 	local track: Track? = nil
+	local point: GracePoint? = nil -- S2-1 : point posé par le serveur (gracePoints de MovementService)
 	local applied: { { from: number, position: Vector3 } } = {}
 	local watchTry = 0
 	local watchAt: number? = nil
@@ -156,9 +171,26 @@ local function serverRun(s: Scenario, account: Account): Vector3
 			table.insert(applied, { from = deliver, position = position })
 		end
 	end
+	-- NoteTeleport : délai, et (S2-1) point posé par le serveur = sa position juste après le PivotTo.
 	local function noteTeleport(t: number)
 		track = nil
 		graceUntil = math.max(graceUntil, t + CHECK.TeleportGraceSeconds)
+		if s.fixed then
+			point = { position = serverPos, at = t }
+		end
+	end
+	-- clear : SetRideExempt(off, landing), cible assise à l'arrivée (ou à l'instant du retrait, avant l'arrivée).
+	local function release(t: number)
+		riding = false
+		rideEnd = t + CHECK.RideGraceSeconds
+		track = nil
+		if s.fixed then
+			local at = math.min(t, current.arriveAt)
+			point = { position = target(s.loop, current, at), at = at }
+		end
+	end
+	local function fresh(t: number, position: Vector3): Track
+		return { at = t, position = position, anchor = position, guard = SpeedGuardRules.New() }
 	end
 
 	for i = 0, math.floor(s.seconds / TICK) do
@@ -168,23 +200,19 @@ local function serverRun(s: Scenario, account: Account): Vector3
 			serverPos = clientAt(sent)
 		end
 		if riding and t >= current.arriveAt + ChairLift.RideGrace then
-			riding = false
-			rideEnd = t + CHECK.RideGraceSeconds
-			track = nil
+			release(t)
 		end
 		-- ChairRideService.checkRiders, une fois par seconde.
 		if riding and i % 4 == s.followPhase then
 			local gap = ChairFollowRules.Gap(s.loop, current, serverPos, t)
 			local verdict
-			verdict, misses = ChairFollowRules.Step(misses, current, gap, t)
+			verdict, recent = ChairFollowRules.Step(recent, current, gap, t)
 			if verdict == "Off" then
 				local stall = if s.fixed
-					then ChairFollowRules.Stall(s.loop, current, serverPos, lastMiss, s.standAt, t)
+					then ChairFollowRules.Stall(s.loop, current, serverPos, lastSeen, s.standAt, t)
 					else nil
 				table.insert(account.stalls, stall or "Counted")
-				riding = false -- clear
-				rideEnd = t + CHECK.RideGraceSeconds
-				track = nil
+				release(t) -- clear
 				pivot(t, s.standAt) -- returnToBoard
 				noteTeleport(t)
 				watchTry, watchAt = 1, t + ChairLift.OffSeatRepivotDelay
@@ -194,10 +222,10 @@ local function serverRun(s: Scenario, account: Account): Vector3
 				if stall == nil then
 					countPull(account, SpeedGuardRules.New(), t)
 				end
-			elseif verdict == "Miss" then
-				lastMiss = serverPos
+			elseif verdict == "Skip" then
+				lastSeen = nil
 			else
-				lastMiss = nil
+				lastSeen = serverPos
 			end
 		end
 		-- watchLanding (SEC-A1).
@@ -220,8 +248,30 @@ local function serverRun(s: Scenario, account: Account): Vector3
 		if i % 2 == s.speedPhase then
 			local exempt = riding or t < rideEnd or t < graceUntil
 			local tr = track
-			if tr == nil or exempt then
-				track = { at = t, position = serverPos, anchor = serverPos, guard = SpeedGuardRules.New() }
+			local posed = point
+			if exempt then
+				track = fresh(t, serverPos) -- S2-1 : le point posé attend la fin du délai
+			elseif posed ~= nil then
+				-- endGrace (S2-1) : une mesure depuis le point posé par le serveur ; au-delà, ramené sans compter.
+				point = nil
+				local delta = serverPos - posed.position
+				local within = SpeedGuardRules.WithinGrace({
+					horizontal = Vector3.new(delta.X, 0, delta.Z).Magnitude,
+					rise = delta.Y,
+					seconds = t - posed.at,
+					allowedSpeed = WALK,
+				})
+				if within then
+					track = fresh(t, serverPos)
+				else
+					pivot(t, posed.position)
+					account.graceReturns += 1
+					local back = fresh(t, posed.position)
+					back.guard = SpeedGuardRules.Pardon(back.guard, t)
+					track = back
+				end
+			elseif tr == nil then
+				track = fresh(t, serverPos)
 			else
 				local delta = serverPos - tr.position
 				local verdict, guard = SpeedGuardRules.Step(tr.guard, {
@@ -240,7 +290,15 @@ local function serverRun(s: Scenario, account: Account): Vector3
 					pivot(t, tr.anchor) -- pullBack
 					tr.position = tr.anchor
 					if verdict ~= "Settle" then
-						if s.fixed and SpeedGuardRules.IsPardoned(account.pardonUntil, t) then
+						-- S3-2 : pardon pour un "Jump" seulement, au plus ReturnPardonMax par fenêtre.
+						local pardoned = false
+						if s.fixed then
+							local ok, kept =
+								SpeedGuardRules.TakePardon(verdict, account.pardonUntil, account.pardons, t)
+							pardoned = ok
+							account.pardons = kept
+						end
+						if pardoned then
 							account.pardonUntil = nil
 							account.pardoned += 1
 							tr.guard = SpeedGuardRules.Pardon(tr.guard, t)
@@ -341,23 +399,84 @@ return function(test: TestKit.TestFn)
 		Equal(ChairFollowRules.Gap(loop, current, Vector3.new(math.huge, 0, 0), t), math.huge, "infini")
 	end)
 
-	test("Step : hors période, écart correct, ratés de suite, remise à zéro", function()
+	test(
+		"Step : hors période, écart correct, fenêtre glissante de FollowWindow contrôles (QA lot 8a37d72)",
+		function()
+			local loop = build(10)
+			local current = ride(loop, 4)
+			local far = ChairLift.FollowReach + 1
+			local window = ChairLift.FollowWindow
+			local step, count = ChairFollowRules.Step, ChairFollowRules.MissCount
+			Equal(window, 5, "2 ratés sur les 5 derniers contrôles (S2-2)")
+			Equal((step({}, current, far, NOW + ChairLift.FollowStartSeconds - 0.01)), "Skip", "trop tôt")
+			local skipped, cleared = step({ true }, current, far, current.arriveAt + 0.01)
+			Equal(skipped, "Skip", "arrivé : descente libre")
+			Equal(#cleared, 0, "hors période : fenêtre vidée")
+			local verdict, recent = step({}, current, far, current.boardAt + 3)
+			Equal(verdict, "Miss")
+			Equal(count(recent), 1)
+			verdict, recent = step(recent, current, ChairLift.FollowReach, current.boardAt + 4)
+			Equal(verdict, "Ok", "écart égal à la limite : correct")
+			Equal(count(recent), 1, "un écart correct n'efface plus un raté récent (fenêtre glissante)")
+			verdict, recent = step(recent, current, far, current.boardAt + 5)
+			Equal(verdict, "Off", "2 ratés sur les 3 derniers contrôles")
+			Equal(count(recent), 2)
+			-- Raté encore dans la fenêtre : un raté, FollowWindow - 2 contrôles corrects, un raté -> "Off".
+			local inside: { boolean } = {}
+			verdict, inside = step(inside, current, far, current.boardAt + 3)
+			for k = 1, window - 2 do
+				verdict, inside = step(inside, current, 0, current.boardAt + 3 + k)
+			end
+			Equal(verdict, "Ok")
+			Equal(
+				(step(inside, current, far, current.boardAt + 2 + window)),
+				"Off",
+				"raté dans les 5 derniers contrôles"
+			)
+			-- Raté sorti de la fenêtre : un raté, FollowWindow - 1 contrôles corrects, un raté -> "Miss".
+			local outside: { boolean } = {}
+			verdict, outside = step(outside, current, far, current.boardAt + 3)
+			for k = 1, window - 1 do
+				verdict, outside = step(outside, current, 0, current.boardAt + 3 + k)
+			end
+			Equal(#outside, window, "fenêtre bornée à FollowWindow contrôles")
+			Equal((step(outside, current, far, current.boardAt + 3 + window)), "Miss", "raté sorti de la fenêtre")
+			Equal((step({ true }, current, 0 / 0, current.boardAt + 5)), "Off", "écart NaN = raté")
+			Equal((step({}, current, far, current.boardAt + 5)), "Miss", "fenêtre vide : un raté")
+			local before = { true }
+			step(before, current, far, current.boardAt + 5)
+			Equal(#before, 1, "table reçue intacte")
+		end
+	)
+
+	-- QA du lot 8a37d72, S2-2 : absences de 0,8 s (200 studs) qui reviennent toutes les `period` s à partir de
+	-- NOW + 3 + phase. Toutes les 2 s : 1 contrôle sur 2 raté -> décroché (« 2 de suite » ne l'était jamais). Toutes les
+	-- 5 s : au plus 1 raté sur 5 contrôles -> limite restante (~20 % d'absence ; suivi plus fréquent non fait).
+	test("S2-2 : aller-retour éclair toutes les 2 s décroché ; 1 contrôle sur 5 reste toléré", function()
 		local loop = build(10)
-		local current = ride(loop, 4)
-		local far = ChairLift.FollowReach + 1
-		Equal((ChairFollowRules.Step(0, current, far, NOW + ChairLift.FollowStartSeconds - 0.01)), "Skip", "trop tôt")
-		Equal((ChairFollowRules.Step(1, current, far, current.arriveAt + 0.01)), "Skip", "arrivé : descente libre")
-		local verdict, misses = ChairFollowRules.Step(0, current, far, current.boardAt + 3)
-		Equal(verdict, "Miss")
-		Equal(misses, 1)
-		verdict, misses = ChairFollowRules.Step(misses, current, ChairLift.FollowReach, current.boardAt + 4)
-		Equal(verdict, "Ok", "écart égal à la limite : correct")
-		Equal(misses, 0, "un écart correct remet à zéro")
-		verdict, misses = ChairFollowRules.Step(1, current, far, current.boardAt + 5)
-		Equal(verdict, "Off", "2e raté de suite")
-		Equal(misses, 2)
-		Equal((ChairFollowRules.Step(1, current, 0 / 0, current.boardAt + 5)), "Off", "écart NaN = raté")
-		Equal((ChairFollowRules.Step(0 / 0, current, far, current.boardAt + 5)), "Miss", "compteur NaN repart de 0")
+		local function flash(period: number, phase: number): (ChairFollowRules.Ride, (number) -> Vector3)
+			local current = ride(loop, 4)
+			return current,
+				function(t: number): Vector3
+					local since = t - NOW - 3 - phase
+					if since >= 0 and since % period < 0.8 then
+						return target(loop, current, t) + Vector3.new(200, 0, 0)
+					end
+					return target(loop, current, t)
+				end
+		end
+		for _, phase in { 0, 0.25, 0.5 } do
+			local current, positionAt = flash(2, phase)
+			local off = simulate(loop, current, current.arriveAt, positionAt)
+			True(off ~= nil, `toutes les 2 s (phase {phase}) : décroché`)
+			True((off or math.huge) <= NOW + 3 + phase + 5, `phase {phase} : en 5 contrôles au plus`)
+		end
+		for _, phase in { 0, 0.25, 0.5, 0.9 } do
+			local current, positionAt = flash(5, phase)
+			local off, seen = simulate(loop, current, current.arriveAt, positionAt)
+			Nil(off, `toutes les 5 s (phase {phase}) : jamais 2 ratés sur 5 contrôles`)
+			True(seen > 0, "les absences sont bien vues")
+		end
 	end)
 
 	test("Honnête : attend sur la ligne à 8 studs de sa place, puis monte assis : jamais décroché", function()
@@ -555,28 +674,28 @@ return function(test: TestKit.TestFn)
 				local still = target(loop, current, freezeAt)
 				local settings = ChairFollowRules.Settings()
 				settings.frozenLookback = lookback
-				local misses = 0
-				local lastMiss: Vector3? = nil
+				local recent: { boolean } = {}
+				local lastSeen: Vector3? = nil
 				local t = NOW + phase * TICK
 				while t < freezeAt + 30 do
 					local position = if t < freezeAt then target(loop, current, t) else still
 					local verdict
-					verdict, misses =
-						ChairFollowRules.Step(misses, current, ChairFollowRules.Gap(loop, current, position, t), t)
+					verdict, recent =
+						ChairFollowRules.Step(recent, current, ChairFollowRules.Gap(loop, current, position, t), t)
 					if verdict == "Off" then
 						return ChairFollowRules.Stall(
 							loop,
 							current,
 							position,
-							lastMiss,
+							lastSeen,
 							standOf(loop, current),
 							t,
 							settings
 						)
-					elseif verdict == "Miss" then
-						lastMiss = position
+					elseif verdict == "Skip" then
+						lastSeen = nil
 					else
-						lastMiss = nil
+						lastSeen = position
 					end
 					t += ChairLift.FollowCheckSeconds
 				end
@@ -757,6 +876,90 @@ return function(test: TestKit.TestFn)
 						`{label} : au {CHECK.KickAfterPulls}e décrochage au plus tard`
 					)
 					True((account.kickAt or math.huge) - NOW < CHECK.KickWindowSeconds, `{label} : en moins de 5 min`)
+				end
+			end
+		end
+	)
+	-- ===== Relecture QA du lot 8a37d72 : S2-1 (fin des délais mesurée depuis le point posé par le serveur) =====
+
+	-- Client honnête : monte assis, descend à l'arrivée et s'éloigne en marchant (WALK), latence jusqu'à 1,9 s.
+	test(
+		"S2-1 : descente honnête du télésiège (latence 0,05 à 1,9 s, 3 vitesses) : jamais ramenée, rien de compté",
+		function()
+			for _, speed in { ChairLift.SpeedRange.max, 12.5, ChairLift.SpeedRange.min } do
+				local loop = build(speed)
+				for _, latency in { 0.05, 0.3, 1, 1.9 } do
+					for followPhase = 0, 3 do
+						for speedPhase = 0, 1 do
+							local label = `{speed} studs/s, latence {latency}, phases {followPhase}/{speedPhase}`
+							local current = rideAt(loop, 3, NOW)
+							local landing = target(loop, current, current.arriveAt)
+							local account = newAccount()
+							serverRun({
+								loop = loop,
+								ride = current,
+								standAt = standOf(loop, current),
+								client = function(t: number): Vector3
+									if t < current.arriveAt then
+										return target(loop, current, t)
+									end
+									return landing + Vector3.new(WALK * (t - current.arriveAt), 0, 0)
+								end,
+								frozen = function(): boolean
+									return false
+								end,
+								latency = latency,
+								followPhase = followPhase,
+								speedPhase = speedPhase,
+								seconds = (current.arriveAt - NOW) + 15,
+								fixed = true,
+							}, account)
+							Equal(#account.stalls, 0, `{label} : jamais décroché`)
+							Equal(account.graceReturns, 0, `{label} : jamais ramené à la descente`)
+							Equal(account.counted, 0, `{label} : rien de compté`)
+						end
+					end
+				end
+			end
+		end
+	)
+
+	-- Test Play P8 de la QA : téléportation de 300 studs 1 s après l'arrivée. Avant : gardée (base reprise du client
+	-- pendant les délais). Maintenant : ramené au point de descente à la fin du délai, sans être compté.
+	test(
+		"S2-1 : téléportation à l'arrivée du télésiège (P8) : ramené au point de descente, non compté",
+		function()
+			for _, speed in { ChairLift.SpeedRange.max, ChairLift.SpeedRange.min } do
+				local loop = build(speed)
+				for followPhase = 0, 3 do
+					for speedPhase = 0, 1 do
+						local label = `{speed} studs/s, phases {followPhase}/{speedPhase}`
+						local current = rideAt(loop, 3, NOW)
+						local landing = target(loop, current, current.arriveAt)
+						local account = newAccount()
+						local last = serverRun({
+							loop = loop,
+							ride = current,
+							standAt = standOf(loop, current),
+							client = function(t: number): Vector3
+								if t < current.arriveAt + 1 then
+									return target(loop, current, t)
+								end
+								return landing + Vector3.new(300, 0, 0)
+							end,
+							frozen = function(): boolean
+								return false
+							end,
+							latency = 0.1,
+							followPhase = followPhase,
+							speedPhase = speedPhase,
+							seconds = (current.arriveAt - NOW) + 12,
+							fixed = true,
+						}, account)
+						Equal(account.graceReturns, 1, `{label} : ramené une fois à la fin du délai`)
+						Equal(account.counted, 0, `{label} : non compté`)
+						True((last - landing).Magnitude < 10, `{label} : finit au point de descente`)
+					end
 				end
 			end
 		end

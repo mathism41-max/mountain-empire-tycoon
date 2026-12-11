@@ -47,6 +47,7 @@ local OwnedRun = require(Shared.Utilities.OwnedRun)
 
 local CinematicService = require(script.Parent.CinematicService)
 local LiftService = require(script.Parent.LiftService)
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ValleyService = require(script.Parent.ValleyService)
 
@@ -245,7 +246,12 @@ local function nearBottom(player: Player): boolean
 end
 
 local function onBolt(player: Player)
-	if PlayerDataService.GetProfile(player) ~= nil and pendingOf(player) and not nearBottom(player) then
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : distance mesurée sur une position fiable (attente courte après un déplacement).
+	if
+		PlayerDataService.GetProfile(player) ~= nil
+		and pendingOf(player)
+		and not (MovementService.WaitPositionTrusted(player) and nearBottom(player))
+	then
 		refuse("TooFar")
 		return
 	end

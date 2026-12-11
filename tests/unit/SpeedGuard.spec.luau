@@ -426,4 +426,114 @@ return function(test: TestKit.TestFn)
 		Equal(#guard.over, 0, "état reçu intact")
 		Equal(#nextGuard.over, 1)
 	end)
+
+	-- ===== QA du lot 8a37d72 : S2-1 (mesure de fin de délai) et S3-2 (pardon "Jump" seulement, limité) =====
+
+	test(
+		"S2-1 WithinGrace : honnête dans la marge (marche, course, skis, chute, saut) ; téléportation refusée",
+		function()
+			local tolerance = CHECK.Tolerance
+			-- Délai de téléportation (2 s) + une mesure (0,5 s) : marge = vitesse × Tolerance × 2,5 + SlackStuds.
+			local seconds = CHECK.TeleportGraceSeconds + W
+			for _, speed in { 20, 32, 40, 80 } do
+				local edge = speed * tolerance * seconds + CHECK.SlackStuds
+				True(
+					SpeedGuardRules.WithinGrace({
+						horizontal = speed * seconds,
+						rise = 0,
+						seconds = seconds,
+						allowedSpeed = speed,
+					}),
+					`{speed} studs/s tenus pendant tout le délai`
+				)
+				True(
+					SpeedGuardRules.WithinGrace({ horizontal = edge, rise = 0, seconds = seconds, allowedSpeed = speed }),
+					`{speed} studs/s : pile à la marge`
+				)
+				True(not SpeedGuardRules.WithinGrace({
+					horizontal = edge + 1,
+					rise = 0,
+					seconds = seconds,
+					allowedSpeed = speed,
+				}), `{speed} studs/s : au-delà de la marge`)
+			end
+			True(
+				SpeedGuardRules.WithinGrace({ horizontal = 0, rise = -200, seconds = seconds, allowedSpeed = 20 }),
+				"chute libre"
+			)
+			True(
+				SpeedGuardRules.WithinGrace({
+					horizontal = 2,
+					rise = CHECK.JumpRiseStuds,
+					seconds = 0.1,
+					allowedSpeed = 20,
+				}),
+				"saut sur place juste après la pose"
+			)
+			True(SpeedGuardRules.WithinGrace({ horizontal = 0, rise = 0, seconds = 0, allowedSpeed = 0 }), "immobile")
+			-- Scénarios P6 à P8 de la QA : téléportation de 300 studs pendant un délai.
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 300, rise = 0, seconds = seconds, allowedSpeed = 32 }),
+				"P6/P7"
+			)
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 300, rise = 0, seconds = 3 + 2 + W, allowedSpeed = 32 }),
+				"P8 : arrivée du télésiège (attribution retirée 3 s après, puis 2 s)"
+			)
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 0, rise = 200, seconds = seconds, allowedSpeed = 20 }),
+				"envol de 200 studs"
+			)
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 0 / 0, rise = 0, seconds = 1, allowedSpeed = 20 }),
+				"NaN"
+			)
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 1, rise = math.huge, seconds = 1, allowedSpeed = 20 }),
+				"inf"
+			)
+			True(
+				not SpeedGuardRules.WithinGrace({ horizontal = 1, rise = 0, seconds = 0 / 0, allowedSpeed = 20 }),
+				"durée NaN"
+			)
+		end
+	)
+
+	test(
+		"S3-2 TakePardon : seulement un Jump, pendant un pardon ouvert, au plus ReturnPardonMax par fenêtre",
+		function()
+			local now = 1000
+			local open = SpeedGuardRules.PardonUntil(now)
+			for _, verdict in { "Pull", "Over", "Settle", "Ok" } :: { Verdict } do
+				local pardoned, kept = SpeedGuardRules.TakePardon(verdict, open, nil, now + 1)
+				True(not pardoned, `{verdict} : jamais pardonné (un excès soutenu n'est pas la reprise d'un gel)`)
+				Equal(#kept, 0)
+			end
+			local pardoned, kept = SpeedGuardRules.TakePardon("Jump", open, nil, now + 1)
+			True(pardoned, "Jump pendant le pardon")
+			Equal(#kept, 1)
+			True(not (SpeedGuardRules.TakePardon("Jump", nil, nil, now + 1)), "aucun pardon ouvert")
+			True(not (SpeedGuardRules.TakePardon("Jump", open, nil, open + 1)), "pardon échu")
+			-- Limite : ReturnPardonMax pardons sur KickWindowSeconds, puis refus ; de nouveau permis quand le plus ancien sort.
+			local history: { number } = {}
+			local t = now
+			for k = 1, CHECK.ReturnPardonMax do
+				local ok, nextHistory = SpeedGuardRules.TakePardon("Jump", SpeedGuardRules.PardonUntil(t), history, t)
+				True(ok, `pardon {k}`)
+				history = nextHistory
+				t += 20
+			end
+			local denied, after = SpeedGuardRules.TakePardon("Jump", SpeedGuardRules.PardonUntil(t), history, t)
+			True(not denied, `pardon {CHECK.ReturnPardonMax + 1} refusé dans la fenêtre`)
+			Equal(#after, CHECK.ReturnPardonMax)
+			local later = now + CHECK.KickWindowSeconds + 1
+			local again = SpeedGuardRules.TakePardon("Jump", SpeedGuardRules.PardonUntil(later), history, later)
+			True(again, "le plus ancien est sorti de la fenêtre")
+			-- Table reçue intacte ; valeurs absurdes ignorées.
+			Equal(#history, CHECK.ReturnPardonMax, "historique reçu intact")
+			local _, cleaned = SpeedGuardRules.TakePardon("Pull", open, { 0 / 0, math.huge, now }, now + 1)
+			Equal(#cleaned, 1, "instants non finis retirés")
+			True(not (SpeedGuardRules.TakePardon("Jump", open, nil, 0 / 0)), "now NaN")
+		end
+	)
 end
