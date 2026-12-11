@@ -123,7 +123,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"2e cadeau : coffre Épique+ SEUL ; 3e : clé SEULE ; 4e : cycle ; 8e : Fête de 5 min ; 9e : Fête en réserve",
+		"2e cadeau : coffre Épique+ SEUL ; 3e : clé SEULE ; 4e : cycle ; 8e et 9e : Fête de 5 min ; 11e : Fête en réserve",
 		function()
 			local floor, alone = DailyRules.IceGift(1)
 			Equal(floor, "Epic", "2e cadeau : coffre de glace Épique ou mieux")
@@ -147,11 +147,17 @@ return function(test: TestKit.TestFn)
 			Equal(g8.cents, 0, "8e : pas d'argent (les 20 € ne valent qu'au tout 1er cadeau)")
 			Equal(g8.partyNow, 300)
 			Nil((DailyRules.IceGift(7)))
-			-- 9e cadeau (jour 2) : Fête de la réserve.
+			-- DEC-147 (CALENDRIER_SEMAINES v3 §1) : 9e cadeau = Fête 5 min, lancée à l'ouverture comme au 8e (une Fête de
+			-- la réserve ne dure que Boosts.Party.DurationSeconds, 3 min).
 			local _, _, _, day9 = DailyRules.Open(daily(2, 8, NOW - 21 * 3600), NOW)
 			local g9 = day9 :: Refonte.DailyGiftResult
 			Equal(g9.party, 1)
-			Nil(g9.partyNow, "jour 2 : Fête ajoutée à la réserve")
+			Equal(g9.partyNow, 300, "9e : Fête de 5 min à l'ouverture")
+			-- 11e cadeau (2e semaine, jour 4) : 5 min + Fête 3 min, ajoutée à la réserve.
+			local _, _, _, day11 = DailyRules.Open(daily(4, 10, NOW - 21 * 3600), NOW)
+			local g11 = day11 :: Refonte.DailyGiftResult
+			Equal(g11.party, 1)
+			Nil(g11.partyNow, "11e : Fête de 3 min ajoutée à la réserve")
 		end
 	)
 
