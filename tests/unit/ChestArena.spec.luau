@@ -958,6 +958,8 @@ return function(test: TestKit.TestFn)
 		Near(r0, math.sqrt(4 + 1.5 * 1.5), 1e-6, "fermé : coin de la boîte")
 		local far = R.LidSweep(hinge, corners, 115.5, 12)
 		True(far > reach, "le dépassement de l'OutBack recule encore")
+		local _, _, _, back = R.LidSweep(hinge, corners, 90, 2)
+		Near(back, 2.5, 1e-6, "à 90° le dessus du couvercle passe 1 stud derrière la charnière")
 		local none = R.LidSweep(hinge, {}, 105, 12)
 		Equal(none, 0, "sans couvercle : rien")
 	end)
@@ -996,21 +998,77 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Coffres par rareté : CameraChest recule pour les grands coffres, même visée", function()
-		local base = ChestArena.Markers.CameraChest
-		local target = ChestArena.Markers.ChestSpot.Position
-		local small = R.ChestView(base, target, Vector3.new(4.95, 4.0, 3.58))
-		True(small == base, "Commun : vue d'origine")
-		local divine = R.ChestView(base, target, Vector3.new(8.44, 6.39, 4.54))
-		local d0 = (base.Position - target).Magnitude
-		local d1 = (divine.Position - target).Magnitude
-		True(d1 > d0 + 1, `Divin : recul ({d1 - d0} studs)`)
-		True(d1 - d0 <= ChestArena.ChestFit.maxPull * 2, "recul borné")
-		Near(divine.LookVector:Dot(base.LookVector), 1, 1e-6, "même direction de visée")
-		True(divine.Position.Y > base.Position.Y, "monte un peu pour un coffre plus haut")
-		local limited = R.ChestView(base, target, Vector3.new(6.84, 6.08, 4.75))
-		True((limited.Position - target).Magnitude < d1, "Limited : recul plus court que le Divin")
-	end)
+	test(
+		"Coffres par rareté : CameraChest voit tout le coffre (socle au couvercle ouvert) en 16:9 et 1734 × 584",
+		function()
+			-- Play du 2026-12-11 : coffre qui remplissait l'image, bas de la caisse coupé. Fiche des 7 peaux :
+			-- X × Y × Z, recul du couvercle ; haut du couvercle ouvert ≈ haut fermé + 2,5 (majorant).
+			local measured = {
+				Common = { 4.95, 4.00, 3.58, 4.04 },
+				Rare = { 5.20, 4.23, 3.67, 4.19 },
+				Epic = { 5.75, 4.65, 4.08, 4.53 },
+				Legendary = { 6.16, 5.27, 4.25, 4.83 },
+				Mythic = { 7.26, 5.74, 5.16, 5.26 },
+				Divine = { 8.44, 6.39, 4.54, 5.72 },
+				Limited = { 6.84, 6.08, 4.75, 5.65 },
+			}
+			local base = ChestArena.Markers.CameraChest
+			local spot = ChestArena.Markers.ChestSpot
+			local cam = ChestArena.Camera
+			local tanV = math.tan(math.rad(cam.approachFov - cam.lidKick) / 2) -- champ le plus serré du plan
+			local function metricsOf(m: { number }): any
+				return {
+					size = Vector3.new(m[1], m[2], m[3]),
+					reach = 0,
+					top = m[2] + 2.5,
+					bottom = 0,
+					back = m[4],
+					scale = 1,
+				}
+			end
+			local function worst(view: CFrame, metrics: any, aspect: number): number
+				local lo, hi = R.ChestBounds(metrics)
+				local w = 0
+				for _, x in { lo.X, hi.X } do
+					for _, y in { lo.Y, hi.Y } do
+						for _, z in { lo.Z, hi.Z } do
+							local p = view:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(x, y, z)))
+							local depth = -p.Z
+							True(depth > 0, "coin devant la caméra")
+							w = math.max(w, math.abs(p.Y) / depth / tanV, math.abs(p.X) / depth / (tanV * aspect))
+						end
+					end
+				end
+				return w
+			end
+			local d0 = (base.Position - spot.Position).Magnitude
+			local previous = 0
+			for _, rarity in ALL do
+				local metrics = metricsOf(measured[rarity])
+				for _, aspect in { 16 / 9, 1734 / 584, 4 / 3 } do
+					local view = R.ChestView(base, spot, metrics, aspect)
+					local w = worst(view, metrics, aspect)
+					True(
+						w <= ChestArena.ChestFit.fill + 0.02,
+						`{rarity} ({aspect}) : coffre entier dans le cadre ({w})`
+					)
+					True(w >= 0.5, `{rarity} ({aspect}) : coffre encore grand à l'image ({w})`)
+					Near(view.LookVector:Dot(base.LookVector), 1, 1e-6, "même direction de visée")
+					local d = (view.Position - spot.Position).Magnitude
+					True(d >= d0 * 0.95, `{rarity} : jamais plus près que CameraChest`)
+					True(d <= d0 + ChestArena.ChestFit.maxPull + 3, `{rarity} : recul borné`)
+					True(view.Position.Z > -30 and view.Position.Y < 20, `{rarity} : caméra dans la grotte`)
+				end
+				-- Aucun format inconnu : cadré comme du 16:9.
+				True(R.ChestView(base, spot, metrics, nil) == R.ChestView(base, spot, metrics, 16 / 9), "format absent")
+				local d = (R.ChestView(base, spot, metrics, 16 / 9).Position - spot.Position).Magnitude
+				if rarity == "Divine" then
+					True(d >= previous, "Divin : le plus grand recul")
+				end
+				previous = math.max(previous, d)
+			end
+		end
+	)
 
 	test("Brillance : visible dès la pose, plus forte à l'ouverture ; rien pendant la chute ni l'envol", function()
 		local tr = ChestArena.Trunk
@@ -1088,13 +1146,14 @@ return function(test: TestKit.TestFn)
 			local fill0, out0 = R.AuraGlow(g, { posed = 0, open = 0 }, 1)
 			Equal(fill0, 1, "avant la pose : invisible")
 			Equal(out0, 1)
-			local idleFill = R.AuraGlow(g, { posed = 1, open = 0 }, g.period / 2)
-			local openFill = R.AuraGlow(g, { posed = 1, open = 1 }, g.period / 2)
-			True(openFill < idleFill, "plus forte à l'ouverture")
+			local idleFill, idleOut = R.AuraGlow(g, { posed = 1, open = 0 }, g.period / 2)
+			local openFill, openOut = R.AuraGlow(g, { posed = 1, open = 1 }, g.period / 2)
+			True(openOut < idleOut, "contour plus fort à l'ouverture")
+			Equal(openFill, idleFill, "voile constant (les matières restent lisibles)")
 			local function range(soft: boolean?, reduced: boolean?): number
 				local lo, hi = math.huge, -math.huge
 				for index = 0, 40 do
-					local f = R.AuraGlow(g, { posed = 1, open = 1 }, g.period * index / 40, soft, reduced)
+					local _, f = R.AuraGlow(g, { posed = 1, open = 1 }, g.period * index / 40, soft, reduced)
 					lo, hi = math.min(lo, f), math.max(hi, f)
 				end
 				return hi - lo
@@ -1106,7 +1165,12 @@ return function(test: TestKit.TestFn)
 				local spec = ChestArena.Aura[rarity].glow :: any
 				local fill, outline = R.AuraGlow(spec, { posed = 1, open = 1 }, 0)
 				True(fill >= 0 and fill <= 1 and outline >= 0 and outline <= 1, `{rarity} : transparences valides`)
-				True(fill > 0.5, `{rarity} : voile léger (le coffre reste lisible)`)
+				-- Play du 2026-12-11 (couleurs aplaties) : voile entre 0,85 et 0,92, jamais plus opaque.
+				True(fill >= 0.85 and fill <= 0.95, `{rarity} : voile léger (le coffre reste lisible : {fill})`)
+				for index = 0, 20 do
+					local f = R.AuraGlow(spec, { posed = 1, open = 1 }, spec.period * index / 20)
+					True(f >= spec.fillTransparency - 1e-9, `{rarity} : le voile ne dépasse jamais sa transparence`)
+				end
 			end
 		end
 	)
