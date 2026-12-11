@@ -1,0 +1,88 @@
+{
+ "model": "MET_Skis_Emile",
+ "piece": "MET_Skis_Emile_SkiTop",
+ "stripe_group": "Stripe",
+ "skins": [
+  {
+   "id": "SteveSkisRare",
+   "rarity": "Rare",
+   "mode": "TextureID",
+   "images": {
+    "Color": "assets/textures/skis/MET_SkiTop_SteveRare.png"
+   },
+   "stripe": {
+    "color": "E6DCC3",
+    "material": "SmoothPlastic"
+   },
+   "fx": "aucun (Commun à Épique : aucune particule, Art Bible §47.3)",
+   "overlay": null,
+   "signature": "laque bleue, double filet crème, flocons"
+  },
+  {
+   "id": "SteveSkisEpic",
+   "rarity": "Epic",
+   "mode": "TextureID",
+   "images": {
+    "Color": "assets/textures/skis/MET_SkiTop_SteveEpic.png"
+   },
+   "stripe": {
+    "color": "B08D57",
+    "material": "Metal"
+   },
+   "fx": "aucun",
+   "overlay": null,
+   "signature": "laque violette, filets de laiton, volutes de fer forgé"
+  },
+  {
+   "id": "SteveSkisLegendary",
+   "rarity": "Legendary",
+   "mode": "SurfaceAppearance",
+   "images": {
+    "Color": "assets/textures/skis/MET_SkiTop_SteveLegendary.png",
+    "Metal": "assets/textures/skis/MET_SkiTop_SteveLegendary_Metal.png",
+    "Rough": "assets/textures/skis/MET_SkiTop_SteveLegendary_Rough.png"
+   },
+   "stripe": {
+    "color": "E2B03C",
+    "material": "Metal"
+   },
+   "fx": "scintillement `Glint` : 1 `ParticleEmitter` par ski aux repères `Tip_L`, `Tip_R` (image `MET_FX_FrostSparkle`, teinte #FFD27A, `Rate` 1,5, durée 0,6 à 1 s), à moins de 80 studs, qualité ≥ 4",
+   "overlay": null,
+   "signature": "bois verni, feuille d'or gravée d'étoiles, soleil d'or ; scintillement Glint aux spatules"
+  },
+  {
+   "id": "SteveSkisMythic",
+   "rarity": "Mythic",
+   "mode": "SurfaceAppearance",
+   "images": {
+    "Color": "assets/textures/skis/MET_SkiTop_SteveMythic.png",
+    "Metal": "assets/textures/skis/MET_SkiTop_SteveMythic_Metal.png",
+    "Rough": "assets/textures/skis/MET_SkiTop_SteveMythic_Rough.png"
+   },
+   "stripe": {
+    "color": "E8343F",
+    "material": "Neon"
+   },
+   "fx": "braises : 1 émetteur par ski, Attachment créé par le code à `Boot_L` / `Boot_R` + (0 ; 0,15 ; +2,30) (talon), `MET_FX_FireworkSpark` teinte #E8343F → #FF7A5C, `Rate` 3, 10 vivantes au plus par ski (20 par objet, §55.3)",
+   "overlay": null,
+   "signature": "laque rouge, flammes d'or à cœur de braise, liseré Neon rouge ; braises aux talons"
+  },
+  {
+   "id": "SteveSkisDivine",
+   "rarity": "Divine",
+   "mode": "SurfaceAppearance",
+   "images": {
+    "Color": "assets/textures/skis/MET_SkiTop_SteveDivine.png",
+    "Metal": "assets/textures/skis/MET_SkiTop_SteveDivine_Metal.png",
+    "Rough": "assets/textures/skis/MET_SkiTop_SteveDivine_Rough.png"
+   },
+   "stripe": {
+    "color": "E9BF52",
+    "material": "Metal"
+   },
+   "fx": "carres d'aurore (`MET_Skis_Steve_Aurora`, pièce `_Aurora` animée) + poussière de cristal aux repères `Dust_L`, `Dust_R` (talons) et éclats aux repères `Glint_L`, `Glint_R` (spatules), image `MET_FX_CrystalShard`, 7 couleurs, `Rate` 2 par repère, 16 vivantes au plus par objet",
+   "overlay": "MET_Skis_Steve_Aurora",
+   "signature": "nacre, dégradé de l'aurore, rayons d'or, soleil de cristal ; carres d'aurore animées et poussière de cristal"
+  }
+ ]
+}
