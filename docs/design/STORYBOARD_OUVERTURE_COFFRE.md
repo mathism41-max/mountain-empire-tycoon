@@ -163,3 +163,8 @@ Recommandation complète (A + V3) : environ **6 jours**, avant le gel du 26/12. 
 1. **Durées** : on remplace les durées de DEC-160 (5,5 à 15 s) par celles-ci (≈ 3 s et 6 à 8,5 s) ? Et l'ancienne version longue, on la garde en réglage « Cinématiques complètes » (sans coût de code) ou on la retire ?
 2. **Révélation** : V1, V2 ou V3 ? Ma recommandation : V1 pour Commun à Légendaire, V3 pour Mythique, Divin et Limited.
 3. **Geste du personnage (R15)** : on le garde pour plus tard et on sort avec V3 seul, ou on prévoit déjà ~2 s de plus pour Mythique et Divin ?
+
+## Décisions du créateur (2026-12-11, 21 h 32)
+1. Toutes les ouvertures durent **environ 8 s ou plus**, Commun, Rare et Épique compris (la longueur de la cinématique Limited actuelle est la bonne). La version courte de 3 s est abandonnée ; les durées de DEC-160 restent la référence, plutôt vers le haut.
+2. Révélation **« type animé » (V3) pour Légendaire, Mythique et Divin** (et Limited) ; V1 « la plongée », allongée, pour Commun, Rare et Épique.
+3. Geste du personnage : question renvoyée au créateur (quel personnage), en attente.
