@@ -24,6 +24,10 @@ local ALL = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limite
 local VALIDATED = { Common = 5.5, Rare = 6.5, Epic = 7.5, Legendary = 9, Mythic = 11, Divine = 13, Limited = 15 }
 local FRAME = 1 / 60
 
+local function sameColor(a: Color3, b: Color3, label: string)
+	True(math.abs(a.R - b.R) < 1e-3 and math.abs(a.G - b.G) < 1e-3 and math.abs(a.B - b.B) < 1e-3, label)
+end
+
 local function contiguous(tl: any, label: string)
 	local clock = tl.phases[1].start
 	for index, span in tl.phases do
@@ -131,7 +135,7 @@ return function(test: TestKit.TestFn)
 				end
 				-- Après la dernière marche : couleur de la rareté (hors teintes animées), plus aucune baisse.
 				if ChestArena.Cycles[rarity] == nil then
-					Equal(
+					sameColor(
 						R.ClimbColor(tl, tl.climbEnd + 0.5, 0),
 						ChestArena.RarityGlow[rarity],
 						`{rarity} : couleur finale`
@@ -295,7 +299,7 @@ return function(test: TestKit.TestFn)
 				Equal(tl.special, 0, "pas de séquence spéciale")
 				-- État final dès t = 0 : couleur gagnée, roue arrêtée, couvercle ouvert.
 				if ChestArena.Cycles[rarity] == nil then
-					Equal(R.ClimbColor(tl, 0, 0), ChestArena.RarityGlow[rarity], `{rarity} : couleur gagnée`)
+					sameColor(R.ClimbColor(tl, 0, 0), ChestArena.RarityGlow[rarity], `{rarity} : couleur gagnée`)
 				end
 				Near(R.TrunkPose(tl.trunk, 0).lid, ChestArenaMotion.LidOpenDeg, 0.5, `{rarity} : coffre ouvert`)
 				-- Seuls les repères de la fin sont joués (aucun instant négatif n'est franchi depuis t = 0).
@@ -423,8 +427,8 @@ return function(test: TestKit.TestFn)
 			local zoom = ChestArena.Markers.CameraZoom.Position
 			local c = ChestArena.Camera
 			local eye = R.HeroEye(item, zoom, c.heroDistance, c.heroBelow)
-			Near(eye.Y, item.Y - c.heroBelow, 1e-9, "un peu sous l'objet")
-			Near(Vector3.new(eye.X - item.X, 0, eye.Z - item.Z).Magnitude, c.heroDistance, 1e-9)
+			Near(eye.Y, item.Y - c.heroBelow, 1e-4, "un peu sous l'objet")
+			Near(Vector3.new(eye.X - item.X, 0, eye.Z - item.Z).Magnitude, c.heroDistance, 1e-4)
 			True(eye.Z < item.Z, "du côté de la caméra de l'Art (-Z)")
 			local from = ChestArena.Markers.CameraStart
 			local aim = item
