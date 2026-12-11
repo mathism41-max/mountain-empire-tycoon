@@ -747,9 +747,12 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	-- v1.4 (§14) : client envoyé par la plaque (Welcome3) pendant l'accueil ; achat déjà payé et inscrit ici.
 	VisitorService.SendPadSkiers(player, padId)
-	NewStartService.OnPadBought(player, padId) -- nouveau début (lot 1) : café réparé -> déclencheur de la cinématique
-	-- Lot 4 : nouveau début : la cinématique a déjà joué (2e client après le café) : TBar6 / TBar8 ne sont que des
-	-- pastilles du téléski (aucune réparation en attente, aucun préchargement).
+	NewStartService.OnPadBought(player, padId) -- nouveau début (lot 1) : café réparé
+	-- Lot 4 / DEC-145 : nouveau début : la cinématique a déjà joué (réparation du téléski proposée après le café, avant
+	-- OpenTBar) : TBar6 / TBar8 ne sont que des pastilles du téléski (aucune réparation en attente, aucun préchargement).
+	if NewStartLayout.IsOn() then
+		HeritageCinematic.RefreshPending(player) -- café acheté : grand bouton de la réparation proposé tout de suite
+	end
 	if
 		(padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad) and not NewStartLayout.IsOn()
 	then
@@ -829,6 +832,7 @@ function PadService.GrantLift(player: Player): (boolean, string?)
 	publish(player)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	print(`[Pad] {player.UserId} : téléski accordé à la fin de « L'héritage » (OpenTBar)`)
+	HeritageCinematic.RefreshPending(player)
 	return true, nil
 end
 

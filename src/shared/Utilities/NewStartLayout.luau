@@ -178,6 +178,13 @@ function NewStartLayout.LiftLine(): (Vector2?, Vector2?)
 	return LAYOUT.liftLine.bottom, LAYOUT.liftLine.top
 end
 
+-- DEC-145 : gare aval de la ligne fixe (plan local, STUDS) : où la réparation du téléski est proposée avant qu'il
+-- existe. nil drapeau éteint.
+function NewStartLayout.LiftBottomStuds(studsPerMeter: number): Vector2?
+	local bottom = NewStartLayout.LiftLine()
+	return if bottom then bottom * studsPerMeter else nil
+end
+
 function NewStartLayout.IsSpotDisabled(id: string): boolean
 	return NewStartLayout.IsOn() and table.find(LAYOUT.disabledSpots, id) ~= nil
 end

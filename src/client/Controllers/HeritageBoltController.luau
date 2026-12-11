@@ -4,6 +4,9 @@
 -- Règles (Utilities/HeritageBoltRules, tests/unit/HeritageBolt.spec) :
 -- - Réparation en attente = attribut Player HeritageBoltPending (posé par le SERVEUR : plaque TBar6 payée, dernier
 --   boulon pas serré). Le client ne décide rien : il propose le bouton et envoie l'intention SANS argument.
+-- - DEC-145 (nouveau début) : en attente après le café, AVANT que le téléski existe : le bouton est proposé à la gare
+--   aval de la ligne FIXE (NewStartLayout.LiftBottomStuds) ; la réparation lance « L'héritage », puis le téléski est
+--   accordé. Sans téléski, aucune lanterne à allumer (le moteur toussote seulement).
 -- - Proposé seulement au joueur LIBRE (à pied, hors menu, fenêtre, construction, plateau, cinématique, dameuse,
 --   motoneige ; même lecture que Controllers/EquipController) : grand bouton à moins de Tuning.ButtonDistance studs de
 --   la gare aval du téléski de Steve, repère discret au-dessus d'elle plus loin. Contexte d'entrée « Repair » (Sink,
@@ -44,6 +47,7 @@ local ClientContract = require(Types:WaitForChild("ClientContract"))
 local HeritageBoltRules = require(Utilities:WaitForChild("HeritageBoltRules"))
 local HeritageLiftRules = require(Utilities:WaitForChild("HeritageLiftRules"))
 local MovementRules = require(Utilities:WaitForChild("MovementRules"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local World = require(Config:WaitForChild("World"))
@@ -126,13 +130,8 @@ local function heritageLift(): (Model?, CFrame?)
 	return best, origin
 end
 
--- Gare aval (plan local) et sa position monde au sol (rayon vers le bas, repli : hauteur de l'origine).
-local function bottomOf(model: Model, origin: CFrame): (Vector2?, Vector3?)
-	local x, z = model:GetAttribute(LATTR.BottomX), model:GetAttribute(LATTR.BottomZ)
-	if typeof(x) ~= "number" or typeof(z) ~= "number" then
-		return nil, nil
-	end
-	local flatPoint = Vector2.new(x, z)
+-- Point du plan local posé au sol (rayon vers le bas, repli : hauteur de l'origine).
+local function groundOf(origin: CFrame, flatPoint: Vector2): (Vector2?, Vector3?)
 	local world = BuildGeometry.ToWorldFlat(origin, flatPoint)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -140,6 +139,34 @@ local function bottomOf(model: Model, origin: CFrame): (Vector2?, Vector3?)
 	params.FilterDescendantsInstances = if character then { character } else {}
 	local hit = Workspace:Raycast(world + Vector3.new(0, 600, 0), Vector3.new(0, -1200, 0), params)
 	return flatPoint, if hit then hit.Position else world
+end
+
+-- Gare aval (plan local) et sa position monde au sol.
+local function bottomOf(model: Model, origin: CFrame): (Vector2?, Vector3?)
+	local x, z = model:GetAttribute(LATTR.BottomX), model:GetAttribute(LATTR.BottomZ)
+	if typeof(x) ~= "number" or typeof(z) ~= "number" then
+		return nil, nil
+	end
+	return groundOf(origin, Vector2.new(x, z))
+end
+
+-- Gare aval où serrer le boulon : DEC-145, nouveau début : ligne FIXE (le téléski n'existe pas encore, comme le
+-- contrôle du serveur) ; sinon celle du téléski de Steve.
+local function boltBottom(): (Vector2?, Vector3?)
+	local fixed = NewStartLayout.LiftBottomStuds(World.StudsPerMeter)
+	if fixed then
+		local valley = valleyModel()
+		local origin = if valley then valley:GetAttribute(VATTR.OriginCFrame) else nil
+		if typeof(origin) ~= "CFrame" then
+			return nil, nil
+		end
+		return groundOf(origin, fixed)
+	end
+	local model, origin = heritageLift()
+	if model and origin then
+		return bottomOf(model, origin)
+	end
+	return nil, nil
 end
 
 -- ===== Joueur libre (même lecture que Controllers/EquipController) =====
@@ -307,11 +334,8 @@ local function poll()
 	if not pending then
 		boltSpot = nil
 	elseif boltSpot == nil then
-		local model, origin = heritageLift()
-		if model and origin then
-			local _, ground = bottomOf(model, origin)
-			boltSpot = ground
-		end
+		local _, ground = boltBottom()
+		boltSpot = ground
 	end
 	if sentAt ~= nil then
 		if not pending then
@@ -335,11 +359,12 @@ local function poll()
 	local distance: number? = nil
 	local markerAt: Vector3? = nil
 	if free then
-		local model, origin = heritageLift()
+		local valley = valleyModel()
+		local origin = if valley then valley:GetAttribute(VATTR.OriginCFrame) else nil
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		if model and origin and root and root:IsA("BasePart") then
-			local flatPoint, ground = bottomOf(model, origin)
+		if typeof(origin) == "CFrame" and root and root:IsA("BasePart") then
+			local flatPoint, ground = boltBottom()
 			if flatPoint and ground then
 				distance = (BuildGeometry.ToLocal(origin, root.Position) - flatPoint).Magnitude
 				markerAt = ground

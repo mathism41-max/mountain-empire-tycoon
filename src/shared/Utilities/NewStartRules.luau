@@ -1,5 +1,5 @@
 --!strict
--- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café ; prime HireFirst (lot 2, DEC-143). Propriétaire : lead-luau-developer.
+-- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143). Propriétaire : lead-luau-developer.
 --
 -- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 2, LatestSecondsAfter = 40, LatestSessionSeconds = 130).
 -- Utilisé par Services/NewStartService seulement si Utilities/NewStartLayout.IsOn() ; testé par tests/unit/NewStart.spec.
@@ -19,6 +19,11 @@ export type CinematicInput = {
 export type CinematicReason = "Served" | "AfterCafe" | "Session"
 
 local NewStartRules = {}
+
+-- DEC-145 (2026-12-11, créateur : « je veux que la cinématique se déclenche lorsqu'on appuie sur R2 pour réparer le
+-- téléski ») : déclencheur « Bolt » = réparation jouée (HeritageCinematic.Repair). « Served » = ancien déclencheur du
+-- lot 1 (2e client après le café, 40 s, 2:10 : CinematicDue), DÉSACTIVÉ et gardé.
+NewStartRules.CinematicTrigger = "Bolt" :: "Bolt" | "Served"
 
 local CINE = EconomyNewStart.Cinematic
 
@@ -41,6 +46,15 @@ function NewStartRules.CinematicDue(input: CinematicInput): (boolean, CinematicR
 		return true, "Session"
 	end
 	return false, nil
+end
+
+-- Déclenchement par les CLIENTS (NewStartService, à chaque encaissement et chaque seconde) : CinematicDue seulement si
+-- le déclencheur est « Served » ; DEC-145 (« Bolt ») : jamais.
+function NewStartRules.ClientTrigger(input: CinematicInput): (boolean, CinematicReason?)
+	if NewStartRules.CinematicTrigger ~= "Served" then
+		return false, nil
+	end
+	return NewStartRules.CinematicDue(input)
 end
 
 -- Prime HireFirst (DEC-143, « Embauche ta 1re employée ») : relue à chaque CrewChanged, qui part aussi à chaque

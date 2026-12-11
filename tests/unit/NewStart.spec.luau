@@ -19,6 +19,8 @@ local NewStart = require(Shared.Types.NewStart)
 local ArchRules = require(Shared.Utilities.ArchRules)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local HeritageBoltRules = require(Shared.Utilities.HeritageBoltRules)
+local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local PadRules = require(Shared.Utilities.PadRules)
@@ -904,31 +906,115 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.ServeTicket(state, env, report), nil, "file vide : rien")
 	end)
 
-	test("Play 2026-12-11 : café acheté, puis 2e client encaissé -> cinématique « L'héritage »", function()
-		Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "2e client")
-		local env = beforeLiftEnv()
-		env.cafeLevel = 1
-		local state = VisitorRules.NewState(50, 0)
-		for id = 1, 3 do
-			table.insert(state.visitors, walker(id))
+	test(
+		"DEC-145 : café acheté, clients encaissés -> AUCUNE cinématique (ancien déclencheur gardé, coupé)",
+		function()
+			Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "2e client")
+			local env = beforeLiftEnv()
+			env.cafeLevel = 1
+			local state = VisitorRules.NewState(50, 0)
+			for id = 1, 3 do
+				table.insert(state.visitors, walker(id))
+			end
+			local report = VisitorRules.NewReport()
+			for _ = 1, 5 do
+				VisitorRules.Step(state, env, report)
+			end
+			-- Comptage de NewStartService : un encaissement ne compte qu'APRÈS le café (cafeAt).
+			local input =
+				{ seen = false, awakening = true, cafeAt = nil, servedSinceCafe = 0, now = 70, playSeconds = 70 }
+			True(VisitorRules.ServeTicket(state, env, report) ~= nil, "client avant le café")
+			Equal((NewStartRules.CinematicDue(input :: any)), false, "avant le café : pas de cinématique")
+			input.cafeAt = 70 -- CafeCrepes acheté (achetable depuis ce correctif)
+			for served = 1, 2 do
+				True(VisitorRules.ServeTicket(state, env, report) ~= nil, `client {served} après le café`)
+				input.servedSinceCafe = served
+				input.now += 3
+				input.playSeconds += 3
+			end
+			local due, reason = NewStartRules.CinematicDue(input :: any)
+			True(due, "règle gardée : 2e client après le café")
+			Equal(reason, "Served", "raison Served")
+			-- DEC-145 : le service passe par ClientTrigger : les clients ne lancent plus rien (ni 2e client, ni 40 s, ni 2:10).
+			Equal(NewStartRules.CinematicTrigger, "Bolt", "déclencheur : réparation du téléski")
+			Equal((NewStartRules.ClientTrigger(input :: any)), false, "2e client : rien")
+			input.servedSinceCafe = 9
+			input.now = 70 + 120
+			input.playSeconds = 600
+			Equal((NewStartRules.ClientTrigger(input :: any)), false, "40 s après le café, 2:10 de jeu : rien")
 		end
-		local report = VisitorRules.NewReport()
-		for _ = 1, 5 do
-			VisitorRules.Step(state, env, report)
+	)
+
+	test("DEC-145 : réparation du téléski (R2) après le café -> cinématique -> téléski accordé", function()
+		local pads: { [string]: number } = { OpenSlope = 1, Welcome1 = 1 }
+		local base = { on = true, awakening = true, pads = pads, heritageSeen = false }
+		local function pending(changes: { [string]: any }): boolean
+			local input = table.clone(base) :: any
+			for key, value in changes do
+				input[key] = if value == "none" then nil else value
+			end
+			return NewStartProgression.BoltPending(input)
 		end
-		-- Comptage de NewStartService : un encaissement ne compte qu'APRÈS le café (cafeAt).
-		local input = { seen = false, awakening = true, cafeAt = nil, servedSinceCafe = 0, now = 70, playSeconds = 70 }
-		True(VisitorRules.ServeTicket(state, env, report) ~= nil, "client avant le café")
-		Equal((NewStartRules.CinematicDue(input :: any)), false, "avant le café : pas de cinématique")
-		input.cafeAt = 70 -- CafeCrepes acheté (achetable depuis ce correctif)
-		for served = 1, 2 do
-			True(VisitorRules.ServeTicket(state, env, report) ~= nil, `client {served} après le café`)
-			input.servedSinceCafe = served
-			input.now += 3
-			input.playSeconds += 3
+		Equal(NewStartProgression.BoltAfterPad, "CafeCrepes", "proposée après le café")
+		Equal(pending({}), false, "avant le café : pas de réparation")
+		pads.CafeCrepes = 2
+		True(pending({}), "café acheté : grand bouton à la gare aval")
+		Equal(pending({ on = false }), false, "drapeau éteint : règle de la plaque TBar6")
+		Equal(pending({ awakening = false }), false, "Réveil fini")
+		Equal(pending({ pads = "none" }), false, "sans plaques")
+		-- Réparation faite : « Heritage » vu (écrit par le serveur avant l'ordre de la cinématique).
+		Equal(pending({ heritageSeen = true }), false, "réparée : plus proposée")
+		-- Fin de la cinématique : accusé du client (finie, passée, désactivée) -> téléski accordé.
+		local grant = { on = true, awakening = true, granted = false, heritageSeen = true, acked = false }
+		local function due(acked: boolean, fallback: boolean): boolean
+			local input = table.clone(grant) :: any
+			input.acked = acked
+			input.fallbackDue = fallback
+			return NewStartProgression.LiftGrantDue(input)
 		end
-		local due, reason = NewStartRules.CinematicDue(input :: any)
-		True(due, "2e client après le café : cinématique")
-		Equal(reason, "Served", "raison Served")
+		Equal(NewStartProgression.GrantFallbackEnabled, false, "secours de 90 s coupé")
+		local cinematicRunning = NewStartProgression.FallbackDue({ seen = true, fired = true, cineAt = 10, now = 30 })
+		Equal(due(false, cinematicRunning), false, "cinématique en cours : pas encore")
+		local late = NewStartProgression.FallbackDue({ seen = true, fired = true, cineAt = 10, now = 400 })
+		Equal(late, false, "plus de secours après 90 s (accusé attendu)")
+		True(due(true, late), "fin de la cinématique : téléski accordé")
+		-- Repli « cinématiques désactivées » : le serveur pose l'accusé lui-même à la réparation.
+		True(due(true, false), "cinématiques désactivées : accordé tout de suite")
+		-- Départ pendant la cinématique : vue et sauvegardée, accordé au chargement suivant (aucun ordre cette session).
+		True(NewStartProgression.FallbackDue({ seen = true, fired = false, now = 5 }), "session suivante")
+		Equal(
+			NewStartProgression.FallbackDue({ seen = false, fired = false, now = 5 }),
+			false,
+			"jamais avant la réparation"
+		)
+		pads.OpenTBar = 3
+		Equal(pending({}), false, "téléski accordé : plus de réparation")
+		local work =
+			PadRules.Visible({ phase = "Awakening", pads = pads } :: any, NewStartProgression.Config(true)).Work
+		Equal(if work then work.id else nil, "RentalCabin", "la location suit")
 	end)
+
+	test(
+		"DEC-145 : bouton de la réparation à la gare aval de la ligne fixe (avant que le téléski existe)",
+		function()
+			with(false, function()
+				Nil(NewStartLayout.LiftBottomStuds(S), "éteint : gare du téléski de Steve (modèle)")
+			end)
+			with(true, function()
+				local bottom = NewStartLayout.LiftBottomStuds(S)
+				local line = NewStartLayout.LiftLine()
+				True(bottom ~= nil and line ~= nil, "ligne fixe")
+				if bottom and line then
+					Equal(bottom, line * S, "gare aval en studs")
+					local reach = HeritageBoltRules.Tuning.ButtonDistance
+					True(HeritageLiftRules.InBoltReach(bottom + Vector2.new(reach, 0), bottom, reach), "au bouton")
+					Equal(
+						HeritageLiftRules.InBoltReach(bottom + Vector2.new(reach + 40, 0), bottom, reach),
+						false,
+						"loin : refusé par le serveur"
+					)
+				end
+			end)
+		end
+	)
 end

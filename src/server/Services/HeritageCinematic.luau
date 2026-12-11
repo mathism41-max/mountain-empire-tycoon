@@ -9,6 +9,12 @@
 -- et, HeritageBoltRules.LampTimes(count) secondes plus tard (lanternes allumées une à une chez le client), l'ordre de la
 -- cinématique. Un départ pendant les lanternes ne perd rien (déjà réparé et sauvegardé ; cinématique revue au journal).
 -- La plaque 2/3 « Câble » (TBar8) déclenche Prepare (préchargement).
+-- DEC-145 (2026-12-11, nouveau début seulement : Utilities/NewStartLayout.IsOn()) : la réparation jouée est le
+-- DÉCLENCHEUR de « L'héritage ». En attente dès le café acheté, tant que le téléski (OpenTBar) n'est pas accordé et que
+-- « Heritage » n'est pas vu (NewStartProgression.BoltPending) ; proposée à la gare aval de la ligne FIXE
+-- (NewStartLayout.LiftBottomStuds : le téléski n'existe pas encore, aucune lanterne à allumer). Après l'ordre de la
+-- cinématique, le signal Repaired part (NewStartService : session « lancée », repli « cinématiques désactivées »,
+-- téléski accordé à la fin). Drapeau éteint : règle de la plaque TBar6, inchangée.
 --
 -- Contrat d'origine (Play, gardé pour MET_Debug « HeritageCinematic { real = true } ») :
 --   1. le service de la quête RÉPARE le téléski (état du monde, argent, sauvegarde de ses propres données) ;
@@ -28,6 +34,9 @@
 --   HeritageCinematic.OnRepairPadBought(player)          -- PadService : plaque TBar6 payée (réparation en attente)
 --   HeritageCinematic.OnPadBought(player, padId)         -- PadService : TBar6 (en attente) ou TBar8 (préchargement)
 --   HeritageCinematic.DebugPlay(player, options): boolean  -- Studio seulement (MET_Debug « HeritageCinematic »)
+--   HeritageCinematic.RefreshPending(player)             -- attribut HeritageBoltPending relu (PadService, NewStartService)
+--   HeritageCinematic.RepairForDebug(player): (boolean, string?)  -- Studio : réparation sans contrôle de distance
+--   HeritageCinematic.Repaired : Signal<(Player)>         -- DEC-145 : ordre de la cinématique envoyé après la réparation
 --   HeritageCinematic.DebugProbe(player): boolean          -- Studio seulement (MET_Debug « HeritageProbe »)
 -- Monde : Play (et DebugPlay, pour la session) passe le téléski de Steve à son état restauré AVANT l'ordre de lancement
 -- (LiftService.RefreshHeritage) : le décor du plan 6 existe dans le monde quand le joueur réapparaît.
@@ -44,7 +53,11 @@ local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local OwnedRun = require(Shared.Utilities.OwnedRun)
+local PadRules = require(Shared.Utilities.PadRules)
+local Signal = require(Shared.Utilities.Signal)
+local World = require(Shared.Config.World)
 
 local CinematicService = require(script.Parent.CinematicService)
 local LiftService = require(script.Parent.LiftService)
@@ -55,6 +68,9 @@ local ValleyService = require(script.Parent.ValleyService)
 local PATTR = ClientContract.PlayerAttributes
 
 local HeritageCinematic = {}
+
+-- DEC-145 : ordre de « L'héritage » envoyé à la fin de la réparation jouée (écouté par NewStartService).
+HeritageCinematic.Repaired = Signal.new() :: Signal.Signal<Player>
 
 -- Réparation en cours (entre l'intention et l'ordre de la cinématique) : une 2e intention est ignorée. SEC-07 : jeton
 -- de la réparation en cours (OwnedRun), remis à nil dans tous les cas, erreur comprise.
@@ -72,6 +88,15 @@ local function pendingOf(player: Player): boolean
 	end
 	local data = profile.Data
 	local onboarding = (data :: any).onboarding
+	if NewStartLayout.IsOn() then
+		-- DEC-145 : après le café, avant le téléski (« Heritage » vu = réparation faite, écrit par repair()).
+		return NewStartProgression.BoltPending({
+			on = true,
+			awakening = onboarding ~= nil and PadRules.IsActive(onboarding),
+			pads = if onboarding then onboarding.pads else nil,
+			heritageSeen = CinematicService.HasSeen(player, HeritageConfig.SeenId),
+		})
+	end
 	return HeritageLiftRules.RepairPending(data.cinematicsSeen, if onboarding then onboarding.pads else nil)
 end
 
@@ -184,7 +209,8 @@ local function repair(player: Player, token: OwnedRun.Token): (boolean, string?)
 		return refuse("SeenFull")
 	end
 	local refreshed, why = LiftService.RefreshHeritage(player)
-	if not refreshed then
+	if not refreshed and not (why == "NoLift" and NewStartLayout.IsOn()) then
+		-- Nouveau début (DEC-145) : le téléski n'existe pas encore (accordé à la fin de la cinématique) : "NoLift" attendu.
 		-- Restauration acquise (sauvegardée plus bas) ; LiftService refait une tentative 2 s plus tard. Les lanternes du
 		-- client attendent le modèle restauré jusqu'à 3 s (HeritageBoltController) ; sinon la cinématique part quand même.
 		warn(`[HeritageCinematic] {player.UserId} : téléski non reconstruit tout de suite après le boulon : {why}`)
@@ -208,6 +234,7 @@ local function repair(player: Player, token: OwnedRun.Token): (boolean, string?)
 		return true, nil -- réparé et sauvegardé ; la cinématique se revoit depuis le journal
 	end
 	fire(player, { kind = "HeritageCinematic" })
+	HeritageCinematic.Repaired:Fire(player)
 	return true, nil
 end
 
@@ -233,12 +260,17 @@ end
 -- QA m1 : le joueur est près de la gare aval de SON téléski de Steve (positions du serveur ; le client montre le bouton
 -- à ButtonDistance studs). Sans personnage ou sans téléski : refusé (le client renvoie toutes les 6 s).
 local function nearBottom(player: Player): boolean
+	local here = ValleyService.GetCharacterLocal(player)
+	-- DEC-145 : nouveau début, gare aval de la ligne FIXE (le téléski n'existe pas encore pendant l'attente).
+	local fixedBottom = NewStartLayout.LiftBottomStuds(World.StudsPerMeter)
+	if fixedBottom then
+		return HeritageLiftRules.InBoltReach(here, fixedBottom, HeritageBoltRules.Tuning.ButtonDistance)
+	end
 	local lifts = LiftService.Describe(player)
 	if lifts == nil then
 		return false
 	end
 	local id = HeritageLiftRules.HeritageLiftId(lifts)
-	local here = ValleyService.GetCharacterLocal(player)
 	for _, lift in lifts do
 		if lift.id == id then
 			return HeritageLiftRules.InBoltReach(here, lift.bottom, HeritageBoltRules.Tuning.ButtonDistance)
@@ -258,6 +290,29 @@ local function onBolt(player: Player)
 		return
 	end
 	task.spawn(HeritageCinematic.Repair, player)
+end
+
+-- Attribut HeritageBoltPending relu (achat d'une plaque, téléski accordé, drapeau NewStart changé en Studio).
+function HeritageCinematic.RefreshPending(player: Player)
+	local was = player:GetAttribute(PATTR.HeritageBoltPending) == true
+	publishPending(player)
+	if NewStartLayout.IsOn() and not was and pendingOf(player) then
+		HeritageCinematic.Prepare(player) -- DEC-145 : préchargement dès que la réparation est proposée (café acheté)
+	end
+end
+
+-- MET_Debug « RepairLift » (Studio) : même réparation que l'intention HeritageBolt, sans contrôle de distance ni seau.
+-- Refus : ceux de Repair ("NotPending" : café non acheté, téléski déjà accordé ou « L'héritage » déjà vue).
+function HeritageCinematic.RepairForDebug(player: Player): (boolean, string?)
+	if not RunService:IsStudio() then
+		return false, "Studio"
+	end
+	if not pendingOf(player) then
+		publishPending(player)
+		return false, "NotPending"
+	end
+	task.spawn(HeritageCinematic.Repair, player)
+	return true, nil
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)

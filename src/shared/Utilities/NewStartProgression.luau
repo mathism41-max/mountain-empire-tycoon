@@ -16,6 +16,8 @@
 --   NewStartProgression.IsGrantPad(id, on): boolean        -- OpenTBar : accordé, jamais acheté ni posé au sol
 --   NewStartProgression.Placeable(id, pads, on): boolean   -- plaque au sol permise (avant le téléski : BeforeLift)
 --   NewStartProgression.LiftGrantDue(input): boolean       -- accorder OpenTBar maintenant ?
+--   NewStartProgression.BoltPending(input): boolean        -- DEC-145 : réparation du téléski proposée (après le café)
+--   NewStartProgression.FallbackDue(input): boolean        -- accord sans accusé (session précédente ; secours coupé)
 
 local EconomyNewStart = require(script.Parent.Parent.Config.EconomyNewStart)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
@@ -43,6 +45,12 @@ NewStartProgression.RentalSpot = NewStart.Layout.rentalSpot -- Rental_N
 -- Sans accusé du client (cinématique de 44 s, chargement compris), le téléski est accordé ce délai après l'ordre
 -- (même marge que la fin de l'accueil sans accusé, WelcomeRules.AckGraceSeconds).
 NewStartProgression.GrantFallbackSeconds = 90
+-- DEC-145 (2026-12-11) : secours de 90 s DÉSACTIVÉ (gardé) : le téléski n'est accordé qu'à la fin de la cinématique
+-- (accusé du client : finie, passée ou désactivée), au repli « cinématiques désactivées » du serveur, ou au chargement
+-- suivant si « L'héritage » a été vue dans une session précédente.
+NewStartProgression.GrantFallbackEnabled = false
+-- Plaque après laquelle la réparation du téléski est proposée (dernière plaque d'avant le téléski : le café).
+NewStartProgression.BoltAfterPad = "CafeCrepes"
 
 local OLD_RENTAL_SPOT = "Rental_A"
 local HOLD_ABOVE = 5_000 -- même règle que la Config : maintien de 0,5 s au-delà de 50 €
@@ -166,6 +174,39 @@ function NewStartProgression.LiftGrantDue(input: LiftGrantInput): boolean
 		return false
 	end
 	return input.acked or input.fallbackDue
+end
+
+-- Accord sans accusé du client ? « L'héritage » vue lors d'une SESSION PRÉCÉDENTE (aucun ordre ni réparation pendant
+-- celle-ci : départ pendant la cinématique), ou, si GrantFallbackEnabled (coupé par DEC-145), GrantFallbackSeconds
+-- après l'ordre. `cineAt`, `now` : même horloge (os.clock du serveur).
+export type FallbackInput = { seen: boolean, fired: boolean, cineAt: number?, now: number }
+
+function NewStartProgression.FallbackDue(input: FallbackInput): boolean
+	if not input.seen then
+		return false
+	end
+	local cineAt = input.cineAt
+	if cineAt == nil then
+		return not input.fired
+	end
+	return NewStartProgression.GrantFallbackEnabled and input.now - cineAt >= NewStartProgression.GrantFallbackSeconds
+end
+
+-- DEC-145 : réparation jouée du téléski de Steve proposée (grand bouton R2 / F à la gare aval de la ligne fixe) ?
+-- Nouveau début allumé, Réveil en cours, café acheté, téléski pas encore accordé, « L'héritage » pas encore vue.
+export type BoltInput = {
+	on: boolean,
+	awakening: boolean,
+	pads: { [string]: any }?, -- onboarding.pads
+	heritageSeen: boolean,
+}
+
+function NewStartProgression.BoltPending(input: BoltInput): boolean
+	local pads = input.pads
+	if not input.on or not input.awakening or input.heritageSeen or typeof(pads) ~= "table" then
+		return false
+	end
+	return pads[NewStartProgression.BoltAfterPad] ~= nil and pads[NewStartProgression.GrantPad] == nil
 end
 
 return table.freeze(NewStartProgression)

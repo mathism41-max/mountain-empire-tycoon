@@ -113,6 +113,8 @@
 --   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
 --   D:Invoke("HeritageBolt", cible?)               -> U1 : dernier boulon serré par la VRAIE Remote (Net.DebugDispatch) :
 --                                                    téléski restauré, lanternes, cinématique (plaque TBar6 requise)
+--   D:Invoke("RepairLift", cible?)                 -> DEC-145 (Studio) : réparation du téléski SANS contrôle de distance
+--                                                    (nouveau début : après le café) : cinématique, puis téléski accordé
 --   D:Invoke("HeritageBoltReset", cible?)          -> U1 : oublie « Heritage » vu (le bouton revient si TBar6 est payée ;
 --                                                    le téléski repasse non restauré au prochain rafraîchissement)
 --   D:Invoke("NextAction", cible?)                 -> U1 : calcule et pose l'action conseillée de la carte « Bon retour »
@@ -467,6 +469,7 @@ COMMANDS.Help = function(): Reply
 			'HeritageCinematic { skipAt = 1..6, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, anims = true, real = true } [cible]',
 			"HeritagePrepare [cible]",
 			"HeritageBolt [cible]  (VRAIE Remote : réparation jouée, U1)",
+			"RepairLift [cible]  (Studio, DEC-145 : réparation du téléski sans distance -> cinématique -> téléski)",
 			"HeritageBoltReset [cible]  (Studio : oublie « Heritage » vu)",
 			"NextAction [cible]  (U1 : action conseillée de la carte Bon retour)",
 			"HintsReset [cible]  (U1 : oublie les aides du projecteur, effet au rejoin)",
@@ -1847,6 +1850,32 @@ COMMANDS.HeritageBolt = function(target: unknown): Reply
 		pending = player:GetAttribute(ATTR.HeritageBoltPending),
 		refusals = HeritageCinematic.GetRefusals(),
 		note = "lanternes puis cinématique ; refus éventuel dans `refusals` (NotPending : plaque TBar6 non payée ou déjà fait)",
+	}
+end
+
+-- DEC-145 (Studio) : réparation du téléski en essai, sans aller à la gare aval (même chaîne que HeritageBolt après
+-- le contrôle de distance : « Heritage » vu, sauvegarde, cinématique ; nouveau début : téléski accordé à la fin).
+COMMANDS.RepairLift = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if not RunService:IsStudio() then
+		return { ok = false, error = "Studio seulement" }
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	local pads = if profile then (profile.Data :: any).onboarding.pads else {}
+	local started, refusal = HeritageCinematic.RepairForDebug(player)
+	return {
+		ok = started,
+		error = if started
+			then nil
+			else `refus : {tostring(refusal)} (nouveau début : acheter CafeCrepes d'abord ; téléski pas encore accordé ; « L'héritage » pas encore vue)`,
+		newStart = NewStartLayout.IsOn(),
+		cafe = pads.CafeCrepes ~= nil,
+		granted = pads.OpenTBar ~= nil,
+		heritageSeen = CinematicService.HasSeen(player, "Heritage"),
+		note = 'lanternes puis cinématique ; téléski accordé à la fin (accusé du client) : relire Invoke("NewStart")',
 	}
 end
 

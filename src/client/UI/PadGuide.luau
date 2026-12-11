@@ -1330,6 +1330,7 @@ local function step()
 	-- 2026-12-10 (test PS5) : plaque TBar6 payée, dernier boulon pas encore serré : les pas vont à la gare aval du
 	-- téléski de Steve (HeritageBoltController.GetBoltSpot), plus vers la buvette. Le grand bouton et son repère
 	-- (UI/RepairButton) disent quoi faire : pas de chevron ni de bandeau « prochain achat » pendant ce temps.
+	-- DEC-145 (nouveau début) : la réparation du téléski lance « L'héritage » après le café : le bandeau le dit aussi.
 	local boltAt = Components.call(deps.bolt, "GetBoltSpot")
 	if typeof(boltAt) == "Vector3" then
 		guideTarget, guidePale = boltAt, false
@@ -1338,7 +1339,13 @@ local function step()
 			if chevron then
 				chevron.Enabled = false
 			end
-			Components.call(deps.hud, "SetNext", nil)
+			Components.call(
+				deps.hud,
+				"SetNext",
+				if NewStartLayout.IsOn()
+					then { icon = "TBar", name = Strings.HeritageBolt.Next, price = nil, ready = true }
+					else nil
+			)
 		end
 		updateEdge(boltAt)
 		return

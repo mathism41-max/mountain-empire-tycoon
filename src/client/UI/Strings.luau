@@ -5205,11 +5205,14 @@ Strings.HeritageBolt = deepFreeze({
 	Tap = "Appuie pour réparer",
 	Done = "Serré !",
 	Marker = "Le dernier boulon",
+	-- DEC-145 : bandeau « prochain » du guidage (nouveau début, après le café).
+	Next = "Répare le téléski de Steve",
 	English = { -- traduction future (non affichée)
 		Hold = "Hold to repair",
 		Tap = "Press to repair",
 		Done = "Tight!",
 		Marker = "The last bolt",
+		Next = "Repair Steve's T-bar",
 	},
 })
 

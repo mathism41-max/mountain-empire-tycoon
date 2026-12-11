@@ -1,5 +1,13 @@
 --!strict
--- NewStartService : rythme serveur du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : la cinématique « L'héritage » part au 2e client encaissé après la réparation du café (au plus tard 40 s après, et à 2:10 de jeu dans tous les cas). Propriétaire : lead-luau-developer.
+-- NewStartService : rythme serveur du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2 ; DEC-145) : la cinématique « L'héritage » part quand le joueur RÉPARE le téléski (R2 / F, après le café : HeritageCinematic.Repair), et le téléski est accordé à sa fin. Propriétaire : lead-luau-developer.
+--
+-- DEC-145 (2026-12-11, créateur) : l'ancien déclencheur (2e client encaissé après le café, au plus tard 40 s après,
+-- 2:10 de jeu dans tous les cas : NewStartRules.CinematicDue) et le secours de 90 s (NewStartProgression.
+-- GrantFallbackSeconds) sont DÉSACTIVÉS et gardés (NewStartRules.CinematicTrigger = "Bolt",
+-- NewStartProgression.GrantFallbackEnabled = false). HeritageCinematic.Repaired marque la session « lancée » (cineAt) ;
+-- cinématiques désactivées dans les Paramètres (SettingsService : Cinematics.Off) : téléski accordé sans attendre
+-- l'accusé (repli). Départ pendant la cinématique : « L'héritage » est déjà vue et sauvegardée, téléski accordé au
+-- chargement suivant (NewStartProgression.FallbackDue).
 --
 -- DERRIÈRE LE DRAPEAU : rien ne se passe si Utilities/NewStartLayout.IsOn() est faux (Features.NewStart, ou dérogation
 -- Studio MET_Debug « NewStart ») ; drapeau éteint, la cinématique reste liée à la grande réparation du téléski (TBar6,
@@ -35,6 +43,7 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
+local SettingsTypes = require(Shared.Types.Settings)
 local NewStart = require(Shared.Config.NewStart)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
@@ -50,6 +59,7 @@ local CrewService = require(script.Parent.CrewService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local SettingsService = require(script.Parent.SettingsService)
 local ValleyService = require(script.Parent.ValleyService)
 
 local CAFE_PAD = "CafeCrepes"
@@ -96,12 +106,13 @@ end
 local function checkGrant(player: Player, state: State, profile: any)
 	local data = profile.Data
 	local seen = CinematicService.HasSeen(player, HeritageConfig.SeenId)
-	local cineAt = state.cineAt
-	local fallback = seen
-		and (
-			(cineAt == nil and not state.fired) -- vue avant cette session (départ pendant la cinématique)
-			or (cineAt ~= nil and os.clock() - cineAt >= NewStartProgression.GrantFallbackSeconds)
-		)
+	-- Vue avant cette session (départ pendant la cinématique) ; secours de 90 s coupé par DEC-145.
+	local fallback = NewStartProgression.FallbackDue({
+		seen = seen,
+		fired = state.fired,
+		cineAt = state.cineAt,
+		now = os.clock(),
+	})
 	local due = NewStartProgression.LiftGrantDue({
 		on = true,
 		awakening = PadRules.IsActive(data.onboarding),
@@ -135,7 +146,8 @@ local function check(player: Player)
 	if state.fired then
 		return
 	end
-	local due, reason = NewStartRules.CinematicDue({
+	-- DEC-145 : déclencheur « Bolt » : les clients ne lancent plus rien (NewStartRules.ClientTrigger rend faux).
+	local due, reason = NewStartRules.ClientTrigger({
 		seen = CinematicService.HasSeen(player, HeritageConfig.SeenId),
 		awakening = PadRules.IsActive((profile.Data :: any).onboarding),
 		cafeAt = state.cafeAt,
@@ -407,6 +419,26 @@ function NewStartService.Start()
 		end
 	end
 	CrewService.CrewChanged:Connect(onCrewChanged)
+	-- DEC-145 : réparation jouée -> ordre de la cinématique envoyé (HeritageCinematic.Repair).
+	HeritageCinematic.Repaired:Connect(function(player: Player)
+		if not NewStartLayout.IsOn() then
+			return
+		end
+		local state = stateOf(player)
+		state.fired = true
+		state.reason = "Bolt"
+		state.cineAt = os.clock()
+		-- Repli : cinématiques désactivées dans les Paramètres : la réparation accorde le téléski tout de suite.
+		local settings = SettingsService.Get(player)
+		if settings and settings.cinematics == SettingsTypes.Enums.Cinematics.Off then
+			state.acked = true
+		end
+		print(`[NewStart] {player.UserId} : téléski réparé, cinématique « L'héritage » lancée (DEC-145)`)
+		local ok, err = pcall(check, player)
+		if not ok then
+			warn(`[NewStart] {err}`)
+		end
+	end)
 	-- Lot 4 : fin de la cinématique « L'héritage » (accusé du client : finie, passée ou désactivée) -> téléski accordé.
 	CinematicService.SeenReceived:Connect(function(player: Player, id: string)
 		if id ~= HeritageConfig.SeenId or not NewStartLayout.IsOn() then
@@ -443,6 +475,12 @@ function NewStartService.Start()
 					if not ok then
 						warn(`[NewStart] {err}`)
 					end
+				end
+				-- DEC-145 : réparation proposée après le café (attribut HeritageBoltPending) ; drapeau changé en Studio :
+				-- règle de la plaque TBar6 reprise.
+				local okBolt, errBolt = pcall(HeritageCinematic.RefreshPending, player)
+				if not okBolt then
+					warn(`[NewStart] réparation du téléski : {errBolt}`)
 				end
 				publishGoal(player) -- éteint : attribut retiré
 			end
