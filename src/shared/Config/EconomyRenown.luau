@@ -10,9 +10,11 @@
 -- Avec Enabled = false, aucun service ne lit ce module : les prix actuels (Config/Economy*) restent en vigueur.
 -- Avec Enabled = true : chaque prix d'un objet unique se lit ici (même clé, même ordre que la Config d'origine) ;
 -- les prix répétables et les primes fixes sont multipliés par TierScale[palier du joueur].
--- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + Tiers[palier].quarterVisitorsPct / 100)
--- × (1 + points d'affluence possédés) × après-chalet. Quartiers (DEC-098, option A) : le facteur (1 + Q / 100)
+-- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + Q / 100) × (1 + points d'affluence possédés)
+-- × après-chalet. Q = somme des visitorsPct des Quarters dont archLevel <= niveau de l'arche (DEC-143, DEC-144 :
+-- pastilles des 3 lignes de Upgrades.WelcomeSign, Welcome1 à Welcome10 comprises). Le facteur (1 + Q / 100)
 -- s'applique à TOUTE recette client, jamais au taux d'arrivée, et entre dans R_ref (MODELES_STATION §8).
+-- ARCHE-R (DEC-144) : Tiers[p].affluence = renommée totale de B / (1 + Tiers[p].quarterVisitorsPct / 100).
 
 export type Tier = {
 	id: number, -- 0..10 : RECALCULÉ au chargement d'après les ouvreurs acquis (jamais du temps) ; la valeur
@@ -20,9 +22,10 @@ export type Tier = {
 	name: string,
 	opener: string?, -- objet qui ouvre le palier ("Source:Clé") ; nil = départ ; "CARNET" = fin du Réveil
 	affluence: number, -- RENOMMÉE seule : multiplicateur de clients par skieur visible, appliqué à toute recette
-	-- client ; DEC-098 option A : déjà divisée par (1 + quarterVisitorsPct / 100) (paliers 6 à 10)
-	quarterVisitorsPct: number, -- Q : % de visiteurs des quartiers ouverts à ce palier (somme de Quarters, tier <= id) ;
-	-- facteur (1 + Q / 100) sur toute recette client, jamais sur le taux d'arrivée ; compris dans R_ref
+	-- client ; ARCHE-R (DEC-144) : déjà divisée par (1 + quarterVisitorsPct / 100) (paliers 6 à 10)
+	quarterVisitorsPct: number, -- Q de PARTAGE (DEC-144) : % par lequel la renommée de ce palier est divisée
+	-- (12 au palier 6, 25 aux paliers 7 à 10). Ce n'est PAS le facteur des visiteurs : il vient des Quarters ouverts
+	-- par l'arche. Repli tant que l'arche n'est pas branchée : (1 + quarterVisitorsPct / 100), même argent que B
 	centralStartMin: number, -- heure du joueur central (information, jamais lue par le serveur)
 	refStartCents: number, -- revenu par minute visé au début du palier (prix des coffres, vitrine)
 	refEndCents: number, -- revenu par minute visé à la fin du palier
@@ -32,7 +35,9 @@ export type Tier = {
 }
 
 export type Quarter = {
-	tier: number, -- palier dont l'ouvreur fait sortir le quartier (8 maisons, gratuit, aucun champ de sauvegarde)
+	tier: number, -- numéro du quartier (6 à 10 : palier d'origine, DEC-098) ; il ne sort PLUS à ce palier
+	archLevel: number, -- DEC-143 : le quartier (8 maisons, gratuit) sort quand l'arche atteint ce niveau ; aucun
+	-- champ de sauvegarde (déduit des pastilles de Upgrades.WelcomeSign)
 	visitorsPct: number, -- % de visiteurs en plus de ce quartier (les % des quartiers ouverts s'additionnent)
 }
 
@@ -147,8 +152,8 @@ local EconomyRenown = {
 			id = 6,
 			name = "Station nationale",
 			opener = "GC:Lounge",
-			affluence = 23.352683,
-			quarterVisitorsPct = 3,
+			affluence = 21.476128,
+			quarterVisitorsPct = 12,
 			centralStartMin = 303.2,
 			refStartCents = 1_000_000_000,
 			refEndCents = 4_000_000_000,
@@ -160,8 +165,8 @@ local EconomyRenown = {
 			id = 7,
 			name = "Grande station",
 			opener = "V1:Hotel4",
-			affluence = 33.719528,
-			quarterVisitorsPct = 7,
+			affluence = 28.863916,
+			quarterVisitorsPct = 25,
 			centralStartMin = 419.5,
 			refStartCents = 6_000_000_000,
 			refEndCents = 30_000_000_000,
@@ -173,8 +178,8 @@ local EconomyRenown = {
 			id = 8,
 			name = "Station internationale",
 			opener = "AC:21",
-			affluence = 53.690320,
-			quarterVisitorsPct = 12,
+			affluence = 48.106527,
+			quarterVisitorsPct = 25,
 			centralStartMin = 600.0,
 			refStartCents = 50_000_000_000,
 			refEndCents = 300_000_000_000,
@@ -186,8 +191,8 @@ local EconomyRenown = {
 			id = 9,
 			name = "Station de légende",
 			opener = "AC:38",
-			affluence = 76.440456,
-			quarterVisitorsPct = 18,
+			affluence = 72.159791,
+			quarterVisitorsPct = 25,
 			centralStartMin = 960.0,
 			refStartCents = 450_000_000_000,
 			refEndCents = 1_200_000_000_000,
@@ -209,14 +214,15 @@ local EconomyRenown = {
 			questRefCapCents = 5_400_000_000_000,
 		},
 	} :: { Tier },
-	-- Quartiers de renommée (DEC-098, option A ; MODELES_STATION §9 bis) : visiteurs PRIS dans le saut de renommée.
+	-- Quartiers de renommée (DEC-098 option A, DEC-143, DEC-144 ARCHE-R) : ouverts par l'arche ; leurs visiteurs sont
+	-- PRIS dans les sauts des paliers 6 et 7 (Tiers[p].quarterVisitorsPct). Mêmes valeurs que EconomyNewStart.Quarters.
 	-- Noms et annonce (« {nom} s'éveillent : +{pct} % de visiteurs ! ») : textes de l'interface, pas ici.
 	Quarters = {
-		{ tier = 6, visitorsPct = 3 },
-		{ tier = 7, visitorsPct = 4 },
-		{ tier = 8, visitorsPct = 5 },
-		{ tier = 9, visitorsPct = 6 },
-		{ tier = 10, visitorsPct = 7 },
+		{ tier = 6, archLevel = 48, visitorsPct = 3 },
+		{ tier = 7, archLevel = 51, visitorsPct = 4 },
+		{ tier = 8, archLevel = 54, visitorsPct = 5 },
+		{ tier = 9, archLevel = 57, visitorsPct = 6 },
+		{ tier = 10, archLevel = 60, visitorsPct = 7 },
 	} :: { Quarter },
 	EndlessLines = { "WelcomeSign", "TBar", "Chair", "Counter", "Rental", "Cafe" },
 	Endless = {
@@ -239,7 +245,7 @@ local EconomyRenown = {
 		{
 			tier = 3,
 			levelsPerLine = 16,
-			firstAffluence = 0.0201909,
+			firstAffluence = 0.0201604,
 			affluenceGrowth = 1.00898254,
 			firstPriceCents = 1_200_000,
 			growth = 1.01647397,
@@ -247,7 +253,7 @@ local EconomyRenown = {
 		{
 			tier = 4,
 			levelsPerLine = 17,
-			firstAffluence = 0.237374,
+			firstAffluence = 0.237663,
 			affluenceGrowth = 1.01181388,
 			firstPriceCents = 9_320_000,
 			growth = 1.01590395,
@@ -255,7 +261,7 @@ local EconomyRenown = {
 		{
 			tier = 5,
 			levelsPerLine = 21,
-			firstAffluence = 0.139052,
+			firstAffluence = 0.129947,
 			affluenceGrowth = 1.00835679,
 			firstPriceCents = 70_500_000,
 			growth = 1.01106308,
@@ -263,7 +269,7 @@ local EconomyRenown = {
 		{
 			tier = 6,
 			levelsPerLine = 26,
-			firstAffluence = 1.01416,
+			firstAffluence = 1.05897,
 			affluenceGrowth = 1.00726199,
 			firstPriceCents = 484_000_000,
 			growth = 1.00892610,
@@ -271,7 +277,7 @@ local EconomyRenown = {
 		{
 			tier = 7,
 			levelsPerLine = 40,
-			firstAffluence = 1.38646,
+			firstAffluence = 1.32531,
 			affluenceGrowth = 1.00566280,
 			firstPriceCents = 3_680_000_000,
 			growth = 1.00672853,
@@ -279,7 +285,7 @@ local EconomyRenown = {
 		{
 			tier = 8,
 			levelsPerLine = 80,
-			firstAffluence = 4.55738,
+			firstAffluence = 4.62763,
 			affluenceGrowth = 1.00354234,
 			firstPriceCents = 31_500_000_000,
 			growth = 1.00373981,
@@ -287,7 +293,7 @@ local EconomyRenown = {
 		{
 			tier = 9,
 			levelsPerLine = 67,
-			firstAffluence = 11.1238,
+			firstAffluence = 10.855,
 			affluenceGrowth = 1.00217007,
 			firstPriceCents = 281_000_000_000,
 			growth = 1.00244285,
@@ -295,7 +301,7 @@ local EconomyRenown = {
 		{
 			tier = 10,
 			levelsPerLine = 107,
-			firstAffluence = 24.4143,
+			firstAffluence = 24.7207,
 			affluenceGrowth = 1.00108025,
 			firstPriceCents = 1_230_000_000_000,
 			growth = 1.00108025,
@@ -744,7 +750,7 @@ local EconomyRenown = {
 			priceCents = 3_650_000_000,
 			tier = 6,
 			affluencePct = 1.5,
-			affluencePoints = 6.01309,
+			affluencePoints = 6.27878,
 			offlineMinutes = 0,
 			centralMin = 391.9,
 		},
@@ -766,7 +772,7 @@ local EconomyRenown = {
 			priceCents = 4_770_000_000,
 			tier = 6,
 			affluencePct = 1.5,
-			affluencePoints = 7.74208,
+			affluencePoints = 8.08416,
 			offlineMinutes = 0,
 			centralMin = 414.4,
 		},
@@ -788,7 +794,7 @@ local EconomyRenown = {
 			priceCents = 9_040_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 3.35123,
+			affluencePoints = 3.20342,
 			offlineMinutes = 0,
 			centralMin = 436.9,
 		},
@@ -810,7 +816,7 @@ local EconomyRenown = {
 			priceCents = 11_000_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 3.70228,
+			affluencePoints = 3.53899,
 			offlineMinutes = 0,
 			centralMin = 459.4,
 		},
@@ -832,7 +838,7 @@ local EconomyRenown = {
 			priceCents = 13_500_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 4.39476,
+			affluencePoints = 4.20092,
 			offlineMinutes = 0,
 			centralMin = 481.9,
 		},
@@ -854,7 +860,7 @@ local EconomyRenown = {
 			priceCents = 16_500_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 5.292,
+			affluencePoints = 5.05858,
 			offlineMinutes = 0,
 			centralMin = 504.4,
 		},
@@ -876,7 +882,7 @@ local EconomyRenown = {
 			priceCents = 20_200_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 6.0857,
+			affluencePoints = 5.81728,
 			offlineMinutes = 0,
 			centralMin = 526.9,
 		},
@@ -909,7 +915,7 @@ local EconomyRenown = {
 			priceCents = 27_000_000_000,
 			tier = 7,
 			affluencePct = 0,
-			affluencePoints = 8.0056,
+			affluencePoints = 7.6525,
 			offlineMinutes = 0,
 			centralMin = 560.6,
 		},
@@ -920,7 +926,7 @@ local EconomyRenown = {
 			priceCents = 30_100_000_000,
 			tier = 7,
 			affluencePct = 0,
-			affluencePoints = 8.92477,
+			affluencePoints = 8.53113,
 			offlineMinutes = 0,
 			centralMin = 571.9,
 		},
@@ -931,7 +937,7 @@ local EconomyRenown = {
 			priceCents = 33_000_000_000,
 			tier = 7,
 			affluencePct = 1.5,
-			affluencePoints = 9.64003,
+			affluencePoints = 9.21484,
 			offlineMinutes = 0,
 			centralMin = 583.1,
 		},
@@ -942,7 +948,7 @@ local EconomyRenown = {
 			priceCents = 36_800_000_000,
 			tier = 7,
 			affluencePct = 0,
-			affluencePoints = 10.7501,
+			affluencePoints = 10.2759,
 			offlineMinutes = 0,
 			centralMin = 594.4,
 		},
@@ -953,7 +959,7 @@ local EconomyRenown = {
 			priceCents = 19_700_000_000,
 			tier = 8,
 			affluencePct = 0,
-			affluencePoints = 2.8535,
+			affluencePoints = 2.89749,
 			offlineMinutes = 15,
 			centralMin = 600.0,
 		},
@@ -975,7 +981,7 @@ local EconomyRenown = {
 			priceCents = 151_000_000_000,
 			tier = 8,
 			affluencePct = 2.0,
-			affluencePoints = 21.4431,
+			affluencePoints = 21.7737,
 			offlineMinutes = 0,
 			centralMin = 633.8,
 		},
@@ -986,7 +992,7 @@ local EconomyRenown = {
 			priceCents = 169_000_000_000,
 			tier = 8,
 			affluencePct = 1.5,
-			affluencePoints = 23.6446,
+			affluencePoints = 24.0091,
 			offlineMinutes = 0,
 			centralMin = 656.2,
 		},
@@ -997,7 +1003,7 @@ local EconomyRenown = {
 			priceCents = 189_000_000_000,
 			tier = 8,
 			affluencePct = 1.5,
-			affluencePoints = 26.052,
+			affluencePoints = 26.4536,
 			offlineMinutes = 0,
 			centralMin = 678.8,
 		},
@@ -1019,7 +1025,7 @@ local EconomyRenown = {
 			priceCents = 236_000_000_000,
 			tier = 8,
 			affluencePct = 0,
-			affluencePoints = 32.5305,
+			affluencePoints = 33.032,
 			offlineMinutes = 0,
 			centralMin = 723.8,
 		},
@@ -1030,7 +1036,7 @@ local EconomyRenown = {
 			priceCents = 264_000_000_000,
 			tier = 8,
 			affluencePct = 1.5,
-			affluencePoints = 35.8523,
+			affluencePoints = 36.405,
 			offlineMinutes = 0,
 			centralMin = 746.2,
 		},
@@ -1063,7 +1069,7 @@ local EconomyRenown = {
 			priceCents = 370_000_000_000,
 			tier = 8,
 			affluencePct = 1.5,
-			affluencePoints = 49.5049,
+			affluencePoints = 50.2681,
 			offlineMinutes = 0,
 			centralMin = 813.8,
 		},
@@ -1096,7 +1102,7 @@ local EconomyRenown = {
 			priceCents = 518_000_000_000,
 			tier = 8,
 			affluencePct = 1.5,
-			affluencePoints = 68.2827,
+			affluencePoints = 69.3353,
 			offlineMinutes = 0,
 			centralMin = 881.2,
 		},
@@ -1107,7 +1113,7 @@ local EconomyRenown = {
 			priceCents = 579_000_000_000,
 			tier = 8,
 			affluencePct = 0,
-			affluencePoints = 76.3237,
+			affluencePoints = 77.5003,
 			offlineMinutes = 0,
 			centralMin = 903.8,
 		},
@@ -1118,7 +1124,7 @@ local EconomyRenown = {
 			priceCents = 648_000_000_000,
 			tier = 8,
 			affluencePct = 0,
-			affluencePoints = 85.4193,
+			affluencePoints = 86.7361,
 			offlineMinutes = 0,
 			centralMin = 926.2,
 		},
@@ -1140,7 +1146,7 @@ local EconomyRenown = {
 			priceCents = 394_000_000_000,
 			tier = 9,
 			affluencePct = 0,
-			affluencePoints = 15.6042,
+			affluencePoints = 15.2271,
 			offlineMinutes = 15,
 			centralMin = 960.0,
 		},
@@ -1151,7 +1157,7 @@ local EconomyRenown = {
 			priceCents = 636_000_000_000,
 			tier = 9,
 			affluencePct = 2.0,
-			affluencePoints = 24.6946,
+			affluencePoints = 24.0979,
 			offlineMinutes = 0,
 			centralMin = 971.5,
 		},
@@ -1162,7 +1168,7 @@ local EconomyRenown = {
 			priceCents = 1_340_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 51.2605,
+			affluencePoints = 50.0219,
 			offlineMinutes = 0,
 			centralMin = 994.6,
 		},
@@ -1173,7 +1179,7 @@ local EconomyRenown = {
 			priceCents = 1_450_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 54.6487,
+			affluencePoints = 53.3283,
 			offlineMinutes = 0,
 			centralMin = 1017.7,
 		},
@@ -1195,7 +1201,7 @@ local EconomyRenown = {
 			priceCents = 1_690_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 62.7528,
+			affluencePoints = 61.2365,
 			offlineMinutes = 0,
 			centralMin = 1063.8,
 		},
@@ -1228,7 +1234,7 @@ local EconomyRenown = {
 			priceCents = 2_120_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 77.5561,
+			affluencePoints = 75.6821,
 			offlineMinutes = 0,
 			centralMin = 1133.1,
 		},
@@ -1272,7 +1278,7 @@ local EconomyRenown = {
 			priceCents = 2_860_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 103.081,
+			affluencePoints = 100.591,
 			offlineMinutes = 0,
 			centralMin = 1225.4,
 		},
@@ -1283,7 +1289,7 @@ local EconomyRenown = {
 			priceCents = 3_080_000_000_000,
 			tier = 9,
 			affluencePct = 1.5,
-			affluencePoints = 109.37,
+			affluencePoints = 106.727,
 			offlineMinutes = 0,
 			centralMin = 1248.5,
 		},
@@ -1294,7 +1300,7 @@ local EconomyRenown = {
 			priceCents = 1_630_000_000_000,
 			tier = 10,
 			affluencePct = 3.0,
-			affluencePoints = 32.2876,
+			affluencePoints = 32.6928,
 			offlineMinutes = 0,
 			centralMin = 1260.0,
 		},
@@ -1419,7 +1425,7 @@ local EconomyRenown = {
 		MaxMultiplier = 5, -- remplace l'assert « Fête ×2, jamais ×3 » et Guards.EarnRate.SpendMax (2 -> 5)
 	},
 	-- Gardes (ARGENT §8) : R_ref = recette théorique (capacité × dépense max × renommée × (1 + Q / 100) × sans-fin
-	-- × après-chalet), Q = Tiers[palier].quarterVisitorsPct (DEC-098).
+	-- × après-chalet), Q = quartiers ouverts par l'arche (DEC-144 ; repli : Tiers[palier].quarterVisitorsPct).
 	Guards = {
 		MaxCents = 9_000_000_000_000_000, -- remplace Limits.MaxCents (1e14)
 		RefMargin = 1.5, -- R_ref = 1,5 × recette théorique

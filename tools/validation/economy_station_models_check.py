@@ -667,7 +667,9 @@ def main() -> int:
     m = re.search(r"^QUARTER_PCT = (\{[^}]*\})", sim_src, re.M)
     sim_pct = ast.literal_eval(m.group(1)) if m else None
     renown = read("EconomyRenown.luau")
-    cfg_pct = {int(a): int(b) for a, b in re.findall(r"\{ tier = (\d+), visitorsPct = (\d+) \}", renown)}
+    # DEC-143, DEC-144 : chaque quartier porte aussi son niveau d'arche ({ tier = p, archLevel = n, visitorsPct = v }).
+    cfg_pct = {int(a): int(b) for a, b in re.findall(
+        r"\{ tier = (\d+),(?: archLevel = \d+,)? visitorsPct = (\d+) \}", renown)}
     vals = [QUARTERS[p]["pct"] for p in sorted(QUARTERS)]
     chk(f"Q1 : quartiers aux paliers {sorted(QUARTERS)} ({sum(q['houses'] for q in QUARTERS.values())} maisons), "
         f"visiteurs " + " / ".join(f"+{v} %" for v in vals) + f" (total +{sum(vals)} %) = simulation",
