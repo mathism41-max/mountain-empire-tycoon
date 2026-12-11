@@ -24,12 +24,20 @@
 --   aucun 2e exemplaire ni numéro, anomalie "LimitedOwned" renvoyée à l'appelant (journal).
 -- - Prix (COFFRES_V7 §21.3) : ChestRules.PriceCents(genre, palier) : courbe B allumée -> sig2(ShopMinutes × début du
 --   palier) (RenownRules.ShopPriceCents) ; éteinte -> prix de Config/EconomyShop.Chests (inchangés).
+-- - DEC-156 (liste de lancement) : les objets tirables de chaque rareté viennent de Utilities/LaunchPool (Config/Catalog
+--   .LaunchPool quand Features.LaunchPool est allumé ; jamais les objets offerts, Catalog.GiftIds). n(r) est donc compté
+--   DANS le pool : la même table sert à l'écran des chances (ChestOddsRules) et au tirage.
+-- - DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : `noDuplicate` (coffre de Marcel, coffres de
+--   glace des 2e et 3e cadeaux) : chaque rareté tire SEULEMENT parmi ses objets non possédés (odds.pools) ; une rareté
+--   sans objet neuf est retirée de la table (les autres se partagent son poids). Tout possédé dans toutes les raretés
+--   du coffre : tirage normal (un doublon vaut mieux qu'un coffre vide).
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
+local LaunchPool = require(script.Parent.LaunchPool)
 local Rarities = require(script.Parent.Parent.Config.Rarities)
 local RenownRules = require(script.Parent.RenownRules)
 
@@ -48,6 +56,8 @@ export type OddsContext = {
 	-- Limited de coffre candidats (TESTS seulement : remplace Config/EconomyShop.ChestLimitedIds) ; les possédés
 	-- (secretsOwned, qui est la liste `owned` complète) sont retirés.
 	limitedPool: { string }?,
+	-- DEC-156 : premiers coffres sans doublon (coffre de Marcel, 2e et 3e cadeaux) ; les possédés = secretsOwned.
+	noDuplicate: boolean?,
 }
 
 local PPM = 1_000_000
@@ -60,10 +70,11 @@ for index, spec in Rarities.List do
 	RANK[spec.id] = index
 end
 
--- Objets tirables par rareté (Config/EconomyShop.Items, ordre de la Config), calculés une fois.
+-- Objets tirables par rareté (Config/EconomyShop.Items filtré par Utilities/LaunchPool, ordre de la Config), calculés
+-- une fois.
 local function buildPools(items: { Chest.CatalogItem }): { [string]: { string } }
 	local pools: { [string]: { string } } = {}
-	for _, entry in items do
+	for _, entry in LaunchPool.Drawable(items) do
 		local pool = pools[entry.rarity]
 		if pool == nil then
 			pool = {}
@@ -150,11 +161,15 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 		end
 	end
 	local floorRank = if floor then RANK[floor] else 0
+	local pools = if context.noDuplicate == true
+		then ChestRules.UnownedPools(weights, floorRank, context.secretsOwned)
+		else nil
 	local lines: { Chest.OddsLine } = {}
 	local total = 0
 	for _, rarity in Rarities.List do
 		local weight = weights[rarity.id] or 0
-		if weight > 0 and RANK[rarity.id] >= floorRank and POOLS[rarity.id] ~= nil then
+		local pool = if pools then pools[rarity.id] else POOLS[rarity.id]
+		if weight > 0 and RANK[rarity.id] >= floorRank and pool ~= nil then
 			table.insert(lines, { rarity = rarity.id, weight = weight })
 			total += weight
 		end
@@ -188,7 +203,45 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 		iceFloor = if ice then (iceFloor or "Legendary") else nil,
 		limiteds = limiteds,
 		limitedOneIn = if #limiteds > 0 then limitedOneIn else 0,
+		noDuplicate = if pools then true else nil,
+		pools = pools,
 	}
+end
+
+-- DEC-156 (premiers coffres sans doublon) : objets NON possédés de chaque rareté tirable (poids > 0, au plancher ou
+-- au-dessus). nil si AUCUNE rareté n'a d'objet neuf : le coffre tire alors normalement (doublon plutôt que rien).
+function ChestRules.UnownedPools(
+	weights: { [string]: number },
+	floorRank: number,
+	owned: { [string]: boolean }
+): { [string]: { string } }?
+	local out: { [string]: { string } } = {}
+	local any = false
+	for _, rarity in Rarities.List do
+		local pool = POOLS[rarity.id]
+		if pool ~= nil and (weights[rarity.id] or 0) > 0 and RANK[rarity.id] >= floorRank then
+			local left: { string } = {}
+			for _, id in pool do
+				if not owned[id] then
+					table.insert(left, id)
+				end
+			end
+			if #left > 0 then
+				out[rarity.id] = left
+				any = true
+			end
+		end
+	end
+	return if any then out else nil
+end
+
+-- Objets tirables d'une rareté À CETTE ouverture (pools sans doublon, sinon le pool de la rareté).
+function ChestRules.PoolFor(odds: OpenOdds, rarity: string): { string }?
+	local pools = odds.pools
+	if pools ~= nil then
+		return pools[rarity]
+	end
+	return POOLS[rarity]
 end
 
 -- DEC-119 : chances du coffre de glace de plancher `floor` ("Epic" : IceChestEpicOdds ; "Legendary" ou nil :
@@ -354,7 +407,7 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 			return nil
 		end
 		rarity = picked
-		local pool = POOLS[rarity]
+		local pool = ChestRules.PoolFor(odds, rarity) :: { string }
 		item = pool[rng:NextInteger(1, #pool)]
 	end
 	local potion = ChestRules.IsPotion(item)

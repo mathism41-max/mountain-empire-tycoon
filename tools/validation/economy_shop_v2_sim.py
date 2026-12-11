@@ -97,6 +97,10 @@ CRAFT_SHARDS = {r: 4 * DUP_SHARDS[r] for r in RAR}  # atelier : 4 doublons de la
 LIMITED = dict(events={"Christmas": "Noël", "Carnival": "Carnaval"}, items_per_event=2, goal_ref_minutes=(45, 150),
                min_days=14, shards=0)
 LIMITED_COUNT = len(LIMITED["events"]) * LIMITED["items_per_event"]  # 4 la 1re année
+# DEC-156 (2026-12-11) : Config/EconomyShop.ItemsPerRarity = objets TIRABLES de la liste de lancement (Utilities/LaunchPool,
+# simulée par economy_collection_launch_sim) ; Limited = tous les Limited du catalogue (4 d'événement + 3 de coffre).
+# Le modèle de ce script garde ITEMS (référence v6) ; seul le contrôle K1 lit ces effectifs.
+LAUNCH_ITEMS_PER_RARITY = dict(Common=11, Rare=11, Epic=13, Legendary=12, Mythic=9, Divine=9, Limited=7)
 
 # Coffres : prix (€), ouverture à l'achat (moment), chances (sur 10 000), pitié [(rareté plancher, Nième coffre)]
 # (pitié écrite ici du plus haut au plus bas ; la Config l'écrit du plus bas au plus haut)
@@ -130,7 +134,7 @@ GIFT_CHEST = {1: "Pine", 2: "Pine", 3: "Pine", 4: "Pine", 5: "Alpine", 6: "Pine"
 # DEC-096 (avant : sommet ; avec 96 objets, le joueur qui n'achète rien n'avait que 94 % de la collection en un an, médiane de 200 parties)
 GIFT_MONEY_MIN = {3: 5, 6: 5, 7: 10}  # minutes de revenu (Config/EconomyProgression.Daily ; 2026-12-10 soir :
 # le jour 1 donne une Fête de 5 min au lieu de 3 min de recette, CALENDRIER_CADEAUX §11)
-GIFT_FIRST_EVER_EUR = 20.0  # Daily.FirstEverDay1Cents : le tout 1er cadeau (1re session) garde les 20 € de Steve
+GIFT_FIRST_EVER_EUR = 0.0  # Daily.FirstEverDay1Cents : DEC-156 point 3 (2026-12-11) : cagnotte de Steve retirée (avant : 20 €)
 
 # Album : pages par rareté et par catégorie -> coffres ou éclats, JAMAIS d'argent (pas de boucle « acheter pour gagner »)
 # Pages de rareté (6, raretés des coffres) ; la page Divine donne aussi le cadre doré (cosmétique). AUCUNE page Limited :
@@ -1148,7 +1152,7 @@ def main():
     print("\n=== K. Config/EconomyShop.luau (lecture seule) ===")
     cfg = read_shop_config()
     diffs = []
-    want_items = dict(ITEMS, Limited=LIMITED_COUNT)
+    want_items = dict(LAUNCH_ITEMS_PER_RARITY)
     if cfg["items"] != want_items:
         diffs.append(f"ItemsPerRarity {cfg['items']} != {want_items}")
     unlock_want = dict(Pine=(1_000, False), Alpine=(4_000, False), Summit=(0, True), Glow=(30_000, False))

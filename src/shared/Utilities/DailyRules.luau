@@ -239,6 +239,8 @@ function DailyRules.Open(
 		earnedBoostSeconds = boostSeconds,
 		cocoa = DailyRules.CocoaOf(spec),
 		cosmetics = if #granted > 0 then granted else nil,
+		-- DEC-155 : objets offerts (lagopède du 1er cadeau), possédés par DailyGiftService juste après l'état du cadeau.
+		items = if spec.items and #spec.items > 0 then table.clone(spec.items) else nil,
 	}
 	local out: DailyData = {
 		nextDay = number % WEEK + 1,
@@ -275,6 +277,41 @@ function DailyRules.IceGift(openedBefore: number): (string?, boolean)
 		end
 	end
 	return nil, false
+end
+
+-- DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : le coffre de glace du cadeau OUVERT numéro
+-- `openedBefore + 1` tire-t-il seulement des objets non possédés ? Vrai pour les coffres de EconomyShop.FirstGiftIce
+-- (2e et 3e cadeaux) quand EconomyShop.FirstChestsNoDuplicate ; jamais pour la clé du 14e cadeau (IceKeyMilestones).
+function DailyRules.IceNoDuplicate(openedBefore: number): boolean
+	if EconomyShop.FirstChestsNoDuplicate ~= true then
+		return false
+	end
+	if typeof(openedBefore) ~= "number" or openedBefore ~= openedBefore or openedBefore < 0 then
+		return false
+	end
+	return EconomyShop.FirstGiftIce[math.floor(openedBefore) + 1] ~= nil
+end
+
+-- DEC-155 : objets offerts par les cadeaux DÉJÀ ouverts (`opened` = daily.streak), pour les rattraper au chargement
+-- (cadeau ouvert avant DEC-156, ou remise en erreur). Lit les deux semaines uniques (la semaine qui boucle n'en a pas).
+function DailyRules.GiftItemsDue(opened: number, config: ProgressionConfig?): { string }
+	local c = config or DEFAULT
+	local out: { string } = {}
+	local n = whole(opened) or 0
+	local weeks = { c.Daily.FirstWeek, c.Daily.SecondWeek }
+	for index, week in weeks do
+		for day, spec in week do
+			local number = (index - 1) * WEEK + day
+			if number <= n then
+				for _, item in spec.items or {} do
+					if not table.find(out, item) then
+						table.insert(out, item)
+					end
+				end
+			end
+		end
+	end
+	return out
 end
 
 -- Contenu du cadeau avec son coffre de glace (copie). `alone` : seul le coffre est donné.

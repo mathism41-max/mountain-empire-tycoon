@@ -13,6 +13,7 @@ local Catalog = require(script.Parent.Parent.Config.Catalog)
 local ChestArena = require(script.Parent.Parent.Config.ChestArena)
 local ChestArenaMotion = require(script.Parent.Parent.Config.ChestArenaMotion)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
+local LaunchPool = require(script.Parent.LaunchPool)
 local Rarities = require(script.Parent.Parent.Config.Rarities)
 local Types = require(script.Parent.Parent.Types.ChestArena)
 
@@ -254,10 +255,11 @@ function ChestArenaRules.OddsFor(kind: string?, ice: string?): { [string]: numbe
 	return nil
 end
 
--- Objets de coffre (Config/Catalog.Items) qui peuvent sortir de ce coffre, sauf `excludeId` (l'objet gagné).
+-- Objets de coffre (Config/Catalog.Items) qui peuvent sortir de ce coffre, sauf `excludeId` (l'objet gagné). DEC-156 :
+-- seulement les objets tirables (Utilities/LaunchPool) : jamais un objet « à venir » ni un objet offert en leurre.
 function ChestArenaRules.DecoyPool(odds: { [string]: number }?, excludeId: string?): { ArenaItem }
 	local pool: { ArenaItem } = {}
-	for _, item in Catalog.Items do
+	for _, item in LaunchPool.Drawable(Catalog.Items) do
 		local weight = 0
 		if odds then
 			weight = odds[item.rarity] or 0

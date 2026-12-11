@@ -745,7 +745,7 @@ return function(test: TestKit.TestFn)
 			Equal(entry.equip, "SkinSnowmob", "habillage de la motoneige")
 			True(table.find(Snowmobile.Unlock.ItemEquips, "SkinSnowmob") ~= nil, "l'habillage débloque la motoneige")
 			True(Catalog.ExclusiveIds[id] == true, "objet exclusif")
-			Equal(Catalog.Index[id], #Catalog.Order, "rang neuf, à la fin de l'ordre figé")
+			Equal(Catalog.Index[id], 124, "rang neuf 124 (à la fin de l'ordre figé à sa création)")
 			for _, item in EconomyShop.Items do
 				True(item.id ~= id, "jamais tirée en coffre ni vendue en vitrine (Items)")
 			end

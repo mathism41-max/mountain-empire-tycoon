@@ -51,7 +51,8 @@ SHOP = os.path.join(ROOT, "src", "shared", "Config", "EconomyShop.luau")
 # 0. Constantes (contrôles Config <-> sim au §6)
 # ---------------------------------------------------------------------------------------------------------------------
 ACCUEIL_END = 8.75          # fin de l'accueil, cadeau du jour 1 (ACCUEIL_10_MIN v1.1, 8:45)
-FIRST_EVER_EUR = 20.0       # Daily.FirstEverDay1Cents
+FIRST_EVER_EUR = 20.0       # Daily.FirstEverDay1Cents AVANT DEC-156 (historique : sections 1 à 8 la gardent)
+FIRST_EVER_EUR_CONFIG = 0.0  # DEC-156 point 3 (créateur, 2026-12-11) : cagnotte de Steve retirée du 1er cadeau
 PARTY_S, PARTY_MULT, PARTY_CAP_S = 180, 2, 1800     # Boosts.Party
 PACK_MONEY_MIN, PACK_X2_MIN = 20, 30                # COFFRES_V7 §17.1 (futur Config/Monetization, pas encore écrit)
 PACK_EXCLUSIVES = ("motoneige", "enseigne dorée")   # COFFRES_V7 §17.1 : jamais ailleurs
@@ -69,7 +70,8 @@ FIRST_GIFT_ICE = {2: "Epic", 3: "Legendary"}  # EconomyShop.FirstGiftIce (index 
 FIRST_GIFT_ICE_REPLACES_PINE = True  # le coffre de glace REMPLACE le pin du cycle de ce cadeau (contrôle W1)
 DAY1_PARTY_S = 300  # Daily.Days[1].partySeconds : Fête x2 de 5 min (décision du 2026-12-10 soir ; contrôle J2)
 DEC1012_MAX_MONEY_GAIN = 0.10  # garde-fou J5 : au plus +10 % de recette sur 30 cadeaux par rapport à DEC-119
-WELCOME_CHEST_FLOOR, WELCOME_CHEST_AT_S = "Epic", 600  # Config/EarlyMoments.Chest (DEC-130 §2, lecture seule, J3)
+# Config/EarlyMoments.Chest (DEC-130 §2 ; DEC-155 point 1 : Légendaire ou mieux depuis le 2026-12-11), lecture seule, J3.
+WELCOME_CHEST_FLOOR, WELCOME_CHEST_AT_S = "Legendary", 600
 REVEIL_MIN_AFTER_GIFT_S = 120  # garde-fou J7 : au moins 2 min de Réveil entre le cadeau du jour 1 et le carnet
 # DEC-120 (créateur, 2026-12-10 03:04) : la clé de glace du 14e cadeau est GARDÉE, EN PLUS du cadeau du cycle de ce
 # jour-là. Exception assumée à la règle « pas plus vite » (COFFRES_V7 §3.5) : environ 1,7 semaine d'avance moyenne.
@@ -725,7 +727,9 @@ def main():
     party = cfg["Boosts"]["Party"]
     chk("Config Boosts.Party (x2, 180 s, 1 800 s par jour)", party["Multiplier"] == PARTY_MULT and
         party["DurationSeconds"] == PARTY_S and party["DailyCapSeconds"] == PARTY_CAP_S)
-    chk("Config Daily.FirstEverDay1Cents = 2 000", cfg["Daily"]["FirstEverDay1Cents"] == FIRST_EVER_EUR * 100)
+    chk("Config Daily.FirstEverDay1Cents = 0 (DEC-156 : cagnotte retirée ; les sections historiques gardent 20 €, "
+        "l'écart rend l'argent simulé du 1er cadeau plus généreux que la Config)",
+        cfg["Daily"]["FirstEverDay1Cents"] == FIRST_EVER_EUR_CONFIG * 100)
     # DEC-110 A (Config du 2026-12-09) : la vitesse du jour 1 est retirée (bonnet de Steve à la place) ; le jour 4 garde
     # la sienne tant que le créateur n'a pas choisi le calendrier (CALENDRIER_CADEAUX).
     chk("Config Daily : 7 jours, jour 1 sans vitesse (DEC-110 A), vitesse au jour 4 (encore la version actuelle)",
@@ -761,7 +765,7 @@ def main():
     # J3 : aucun doublon avec le coffre de bienvenue de Marcel (même coffre de glace Épique+, 1re session).
     w_at, w_floor = read_welcome_chest()
     ice_per_gift = [g["ice"] + g["ice_epic"] for g in new_cal]
-    chk("J3 1er cadeau sans coffre de glace (le coffre de bienvenue de Marcel, Épique+ vers 10:00, est le seul coffre "
+    chk("J3 1er cadeau sans coffre de glace (le coffre de bienvenue de Marcel, Légendaire+ vers 10:00 depuis DEC-155, est le seul coffre "
         "rare de la 1re session) ; au plus 1 coffre de glace par cadeau",
         w_floor == WELCOME_CHEST_FLOOR and w_at == WELCOME_CHEST_AT_S and ice_per_gift[0] == 0
         and max(ice_per_gift) <= 1, f"Marcel : {w_floor} à {w_at} s ; coffres de glace des cadeaux 1-4 : "

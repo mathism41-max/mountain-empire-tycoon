@@ -175,6 +175,10 @@ export type OpenOdds = {
 	-- limitedOneIn ; les raretés se partagent le reste (1 - #limiteds / limitedOneIn). Vide au lancement.
 	limiteds: { string },
 	limitedOneIn: number, -- 0 si aucun Limited tirable
+	-- DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : vrai = chaque rareté tire SEULEMENT parmi ses
+	-- objets NON possédés (`pools`) ; une rareté sans objet neuf est retirée de la table. nil / false : tirage normal.
+	noDuplicate: boolean?,
+	pools: { [string]: { string } }?, -- objets tirables de chaque rareté À CETTE ouverture (absent : ChestRules.Pool)
 }
 
 -- v7 : sources de la chance de variantes d'une ouverture (serveur ; ChestRules.LuckMultipliers).
@@ -299,6 +303,9 @@ export type OddsView = {
 	pity: OddsViewPity?, -- absent pour les coffres de glace
 	luck: OddsViewLuck?, -- présent seulement pendant un chocolat de chance
 	restricted: boolean, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables quand même)
+	-- DEC-156 (premiers coffres sans doublon) : vrai = les objets déjà possédés sont RETIRÉS de cette table (le client
+	-- l'annonce en tête : « Objets déjà possédés retirés »). Absent : table normale.
+	noDuplicate: boolean?,
 	-- DEC-136 point 2 : 2e liste « Le bonus (en plus) » (Types/ChestBonus.BonusView), celle du tirage pour CE joueur à cet
 	-- instant (bonus remplacés par des éclats déjà montrés). Absent : coffres sans bonus (Config incomplète).
 	bonus: ChestBonus.BonusView?,
@@ -521,6 +528,7 @@ local CAPABILITY_LIST: { string } = table.freeze({
 	"Flight", -- planche volante de l'aurore (vrai vol)
 	"AuroraBiome", -- aurore boréale : « biome » du serveur (variantes des coffres, jamais d'argent)
 	"RenownBeacon", -- cadre aurore : nom vu de toute la vallée, ami qui rejoint
+	"StarSky", -- DEC-156 : ciel étoilé (Limited) : biome du serveur, étoiles filantes à attraper (jamais d'argent)
 	"GoldBeams", -- dameuse dorée : phares d'or la nuit
 	"SnowWear", -- canon à neige doré : neige de sa piste qui s'use moins vite
 	-- Potions (Consumable) :

@@ -1,5 +1,5 @@
 --!strict
--- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre, 4 Limited, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (124 places). Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
+-- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre + 25 objets de la liste de lancement (DEC-156), 4 Limited d'événement + 3 Limited de coffre, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (152 places), liste de lancement `LaunchPool` (65 objets tirables) et objets offerts `GiftIds`. Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
 --
 -- Source : docs/design/COFFRES_V7.md (DEC-100 : aucun vêtement, 23 objets retirés et 31 ajoutés ; DEC-101 : radio et
 -- affiche, seules capacités d'argent ; réponses du créateur du 2026-12-09 17:31 UTC : cadre « éclipse » au carnaval).
@@ -280,6 +280,58 @@ local ITEMS: { CatalogItem } = table.freeze({
 	placed("LtdCarnivalFloat", "Limited", "Monument", "Monument", cap("Parade", 2, { count = 4 })),
 	-- Cadre « éclipse » (noir caméléon) : gagné au carnaval (créateur, 2026-12-09 17:31 UTC).
 	worn("LtdFrameEclipse", "Limited", "Frame", "Frame", cap("GuideFollow", 2, { range = 20 })),
+	-- ===== Liste de lancement (DEC-156, docs/design/COLLECTION_LANCEMENT.md §2 et §9) : 25 objets neufs, rangs 125 à
+	-- 149 de l'ordre figé, et les 3 Limited de coffre (DEC-156 point 4, §6), rangs 150 à 152. Familles DEC-154 : même
+	-- modèle de base, skin et effets de rareté des planches docs/reports/raretes-reference-2026-12-11/. Capacités (§3) :
+	-- glisses à l'échelle RIDE_SPEED (+5 à +25 % hors course) ; traînées et auras : trace plus longue (StarTrail, 30 / 60
+	-- / 90 / 120 s d'Épique à Divin), jamais de vitesse ni d'argent. Habillage de motoneige de braise : élan (comme la
+	-- flammes, un cran au-dessus). Valeurs des capacités : PROPOSITION du Lead (aucun argent), à relire par l'économie.
+	-- Commun (§2.1) : mésange, émotes, jeux de neige (le fort et la cible se posent sur un SmallDecor en attendant
+	-- l'emplacement PlayArea du §1).
+	worn("PalTit", "Common", "Companion", "Companion", cap("Follow", 0)),
+	worn("EmoteSnowAngel", "Common", "Emote", "Emote"),
+	worn("EmoteBellySlide", "Common", "Emote", "Emote"),
+	placed("SnowFort", "Common", "Decor", "SmallDecor"),
+	placed("SnowTarget", "Common", "Decor", "SmallDecor"),
+	-- Luges (famille, Rare -> Divin : RideSledWood est le Rare).
+	worn("RideSledEpic", "Epic", "Ride", "Ride", cap("RideSpeed", 1, { speedPct = 10 })),
+	worn("RideSledGold", "Legendary", "Ride", "Ride", cap("RideSpeed", 2, { speedPct = 15 })),
+	worn("RideSledEmber", "Mythic", "Ride", "Ride", cap("RideSpeed", 3, { speedPct = 20 })),
+	worn("RideSledAurora", "Divine", "Ride", "Ride", cap("RideSpeed", 4, { speedPct = 25 })),
+	-- Motoneige de braise (famille motoneige : flammes, chromée, braise, Feu bleu).
+	worn(
+		"SnowmobEmber",
+		"Mythic",
+		"RideSkin",
+		"SkinSnowmob",
+		cap("Dash", 3, { speedPct = 15, duration = 3, cooldown = 30 })
+	),
+	-- Skis en bois (famille skis, autre base que les skis de Steve, DEC-147 ; SkisGoldLeaf est le Légendaire).
+	worn("SkisWoodRare", "Rare", "Ride", "Ride", cap("RideSpeed", 0, { speedPct = 5 })),
+	worn("SkisWoodEpic", "Epic", "Ride", "Ride", cap("RideSpeed", 1, { speedPct = 10 })),
+	worn("SkisWoodMyth", "Mythic", "Ride", "Ride", cap("RideSpeed", 3, { speedPct = 20 })),
+	worn("SkisWoodDiv", "Divine", "Ride", "Ride", cap("RideSpeed", 4, { speedPct = 25 })),
+	-- Planches (famille planche : RideBoardPine est l'Épique).
+	worn("BoardLegend", "Legendary", "Ride", "Ride", cap("RideSpeed", 2, { speedPct = 15 })),
+	worn("BoardMyth", "Mythic", "Ride", "Ride", cap("RideSpeed", 3, { speedPct = 20 })),
+	worn("BoardDiv", "Divine", "Ride", "Ride", cap("RideSpeed", 4, { speedPct = 25 })),
+	-- Traînées de flocons (famille : TrailFlakes est le Rare) ; autre motif que la poudreuse de Steve (DEC-147).
+	worn("TrailFlakesEpic", "Epic", "Effect", "Effect", cap("StarTrail", 1, { duration = 30 })),
+	worn("TrailFlakesLeg", "Legendary", "Effect", "Effect", cap("StarTrail", 2, { duration = 60 })),
+	worn("TrailFlakesMyth", "Mythic", "Effect", "Effect", cap("StarTrail", 3, { duration = 90 })),
+	worn("TrailFlakesDiv", "Divine", "Effect", "Effect", cap("StarTrail", 4, { duration = 120 })),
+	-- Auras de givre (famille : AuraFrost est le Rare).
+	worn("AuraFrostEpic", "Epic", "Aura", "Aura", cap("StarTrail", 1, { duration = 30 })),
+	worn("AuraFrostLeg", "Legendary", "Aura", "Aura", cap("StarTrail", 2, { duration = 60 })),
+	worn("AuraFrostMyth", "Mythic", "Aura", "Aura", cap("StarTrail", 3, { duration = 90 })),
+	worn("AuraFrostDiv", "Divine", "Aura", "Aura", cap("StarTrail", 4, { duration = 120 })),
+	-- Limited de coffre (DEC-106, DEC-156 point 4 ; COLLECTION_LANCEMENT §6) : numérotés, 1 sur N par objet NON possédé
+	-- (Config/EconomyShop.ChestLimitedIds) ; jamais en vitrine ni à l'atelier. Comète de glace : aura caméléon ;
+	-- planche étoile filante : vol plané de 8 s, recharge 60 s, hors course ; ciel étoilé : biome du serveur (étoiles
+	-- filantes à attraper : 1 coffre du sommet chacune, 3 au plus par ciel, une fois par semaine ; capacité à coder).
+	worn("LtdCometIce", "Limited", "Aura", "Aura", cap("StarTrail", 4, { duration = 120 })),
+	worn("LtdBoardShootingStar", "Limited", "Ride", "Ride", cap("Glide", 4, { duration = 8, cooldown = 60 })),
+	gadget("LtdSkyStars", "Limited", "Instant", cap("StarSky", 4, { duration = 600, count = 3 })),
 })
 
 -- ===== Objets secrets (3), §17.9 : hors coffres de rareté, ni vitrine, ni atelier, ni éclats ; une fois chacun =====
@@ -456,8 +508,128 @@ local ORDER: { string } = table.freeze({
 	"SpyglassBrass",
 	-- 124 : DEC-120, motoneige « Pionnier » (Divine, exclusive au pack « Pionnier »).
 	"SnowmobPioneer",
+	-- 125 à 149 : liste de lancement (DEC-156, COLLECTION_LANCEMENT §9 point 5 : identifiants neufs, à la fin).
+	"PalTit",
+	"EmoteSnowAngel",
+	"EmoteBellySlide",
+	"SnowFort",
+	"SnowTarget",
+	"RideSledEpic",
+	"RideSledGold",
+	"RideSledEmber",
+	"RideSledAurora",
+	"SnowmobEmber",
+	"SkisWoodRare",
+	"SkisWoodEpic",
+	"SkisWoodMyth",
+	"SkisWoodDiv",
+	"BoardLegend",
+	"BoardMyth",
+	"BoardDiv",
+	"TrailFlakesEpic",
+	"TrailFlakesLeg",
+	"TrailFlakesMyth",
+	"TrailFlakesDiv",
+	"AuraFrostEpic",
+	"AuraFrostLeg",
+	"AuraFrostMyth",
+	"AuraFrostDiv",
+	-- 150 à 152 : Limited de coffre du lancement (DEC-156 point 4).
+	"LtdCometIce",
+	"LtdBoardShootingStar",
+	"LtdSkyStars",
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
+
+-- ===== Liste de lancement (DEC-156 ; COLLECTION_LANCEMENT §9) : identifiants TIRABLES à la sortie =====
+-- Un objet de Items absent de cette liste est « à venir » (mise à jour « trésors ») : ni tiré, ni en vitrine, ni à
+-- l'atelier, ni dans les chances ; il garde son rang dans Order, son bit de sauvegarde et sa fiche ById, et un joueur
+-- qui le possède le GARDE. Filtre unique : Utilities/LaunchPool (drapeau Config/Features.LaunchPool). Effectifs :
+-- 11 / 11 / 13 / 12 / 9 / 9 = 65 (= Config/EconomyShop.ItemsPerRarity, contrôlé par Utilities/LiveChecks.Catalog).
+-- Les Limited de coffre ne sont pas ici : ils sont tirés par leur propre ligne (EconomyShop.ChestLimitedIds).
+local LAUNCH_POOL: { string } = table.freeze({
+	-- Commun (11)
+	"PalStoat",
+	"PalTit",
+	"EmoteSnowAngel",
+	"EmoteBellySlide",
+	"SnowFort",
+	"SnowTarget",
+	"PotionLuckCocoa",
+	"ImpactPof",
+	"ArchLantern",
+	"BenchCastIron",
+	"DeckchairPlaid",
+	-- Rare (11)
+	"PalMarmot",
+	"PalMarmotBeanie",
+	"RideSledWood",
+	"SkisWoodRare",
+	"TrailFlakes",
+	"TrailBlueMist",
+	"AuraFrost",
+	"GadgetShovel",
+	"PotionSpeed",
+	"SnowmanSkier",
+	"DanceChamois",
+	-- Épique (13)
+	"PalOwlSnowy",
+	"PalOwlLantern",
+	"RideBoardPine",
+	"SkisWoodEpic",
+	"TrailFlakesEpic",
+	"AuraFrostEpic",
+	"RideSledEpic",
+	"SprayIce",
+	"IglooLantern",
+	"SnowmobFlames",
+	"GadgetCamera",
+	"LauncherPine",
+	"GearPogo",
+	-- Légendaire (12)
+	"PalFoxGold",
+	"SkisGoldLeaf",
+	"BoardLegend",
+	"TrailFlakesLeg",
+	"AuraFrostLeg",
+	"RideSledGold",
+	"LauncherGold",
+	"SnowmobChrome",
+	"Carousel",
+	"StatueChamois",
+	"FireGolden",
+	"ImpactAvalanche",
+	-- Mythique (9)
+	"PalChamoisEmber",
+	"LauncherEmber",
+	"RideSledEmber",
+	"SkisWoodMyth",
+	"BoardMyth",
+	"TrailFlakesMyth",
+	"AuraFrostMyth",
+	"SnowmobEmber",
+	"ImpactIceStatue",
+	-- Divine (9)
+	"SkyAurora",
+	"PalAuroraSpirit",
+	"SnowmobileAurora",
+	"LauncherAurora",
+	"RideSledAurora",
+	"SkisWoodDiv",
+	"BoardDiv",
+	"TrailFlakesDiv",
+	"AuraFrostDiv",
+})
+local LAUNCH_POOL_IDS: { [string]: boolean } = {}
+for _, id in LAUNCH_POOL do
+	LAUNCH_POOL_IDS[id] = true
+end
+table.freeze(LAUNCH_POOL_IDS)
+
+-- ===== Objets OFFERTS par le jeu (DEC-155 point 2) : jamais tirés, quel que soit le drapeau LaunchPool =====
+-- Le lagopède est donné à tous au 1er cadeau du jour (Config/EconomyProgression.Daily.FirstWeek[1].items) : tiré en
+-- coffre, il ne serait qu'un doublon assuré. Il reste dans Items (sa fiche, son rang, sa rareté d'affichage).
+local GIFT_IDS: { [string]: boolean } = table.freeze({ PalPtarmigan = true })
 
 -- Index (identifiant -> position dans ORDER, identifiant -> fiche).
 local INDEX: { [string]: number } = {}
@@ -493,9 +665,41 @@ table.freeze(EXCLUSIVE_IDS)
 local FALLBACK_NAMES: { [string]: string } = table.freeze({
 	SpyglassBrass = "Longue-vue en laiton",
 	SnowmobPioneer = "Motoneige Pionnier",
+	-- DEC-156 : liste de lancement (noms de repli ; noms définitifs : ui-ux, Strings.Collection.Items).
+	PalTit = "Mésange",
+	EmoteSnowAngel = "Ange de neige",
+	EmoteBellySlide = "Glissade à plat ventre",
+	SnowFort = "Fort de neige",
+	SnowTarget = "Cible",
+	RideSledEpic = "Luge violette",
+	RideSledGold = "Luge dorée",
+	RideSledEmber = "Luge de braise",
+	RideSledAurora = "Luge d'aurore",
+	SnowmobEmber = "Motoneige de braise",
+	SkisWoodRare = "Skis en bois",
+	SkisWoodEpic = "Skis violets",
+	SkisWoodMyth = "Skis de lave",
+	SkisWoodDiv = "Skis nacrés",
+	BoardLegend = "Planche dorée",
+	BoardMyth = "Planche de braise",
+	BoardDiv = "Planche d'aurore",
+	TrailFlakesEpic = "Traînée violette",
+	TrailFlakesLeg = "Traînée dorée",
+	TrailFlakesMyth = "Traînée de braises",
+	TrailFlakesDiv = "Traînée d'aurore",
+	AuraFrostEpic = "Aura violette",
+	AuraFrostLeg = "Aura dorée",
+	AuraFrostMyth = "Aura de braise",
+	AuraFrostDiv = "Aura d'aurore",
+	LtdCometIce = "Comète de glace",
+	LtdBoardShootingStar = "Planche étoile filante",
+	LtdSkyStars = "Ciel étoilé",
 })
 
 return table.freeze({
+	LaunchPool = LAUNCH_POOL,
+	LaunchPoolIds = LAUNCH_POOL_IDS,
+	GiftIds = GIFT_IDS,
 	Items = ITEMS,
 	Secrets = SECRETS,
 	SecretIds = SECRET_IDS,

@@ -98,7 +98,9 @@ CHEST_LIMITED = [
     ("LtdBoardShootingStar", "Limited", "Gear", "Gear", "planche étoile filante (vole)"),
     ("LtdSkyStars", "Limited", "Sky", "Sky", "ciel étoilé d'étoiles filantes (biome du serveur)"),
 ]
-CHEST_LIMITED_ONE_IN = dict(Pine=50_000, Alpine=25_000, Summit=12_000, Glow=6_000)
+CHEST_LIMITED_ONE_IN_V7 = dict(Pine=50_000, Alpine=25_000, Summit=12_000, Glow=6_000)  # COFFRES_V7 (avant DEC-156)
+# DEC-156 point 4 (créateur, 2026-12-11) : 3 Limited de coffre dès la sortie, N divisé par 2 (Config/EconomyShop).
+CHEST_LIMITED_ONE_IN = {k: v // 2 for k, v in CHEST_LIMITED_ONE_IN_V7.items()}
 
 # Répartition par catégorie (v7) : doit faire exactement ITEMS_V7 (contrôle W1)
 CATALOG_V7 = {

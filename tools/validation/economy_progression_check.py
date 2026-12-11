@@ -200,8 +200,9 @@ def main():
     days = cfg["Daily"]["FirstWeek"]  # DEC-146 : 1re semaine (argent inchangé) ; Days = semaine générée
     sim_days = [(d["day"], d.get("moneyMinutes", 0), d.get("moneyMinCents", 0) / 100) for d in days]
     chk("cadeau du jour (minutes de RR, planchers)", sim_days == [(d, m, f) for d, m, f, _ in SIM.DAILY])
-    chk("cadeau : 20 h, rien perdu, 1er jour 20 €", cfg["Daily"]["CooldownSeconds"] == 72000 and
-        cfg["Daily"]["ResetOnMiss"] is False and cfg["Daily"]["FirstEverDay1Cents"] == 2000)
+    # DEC-156 point 3 (créateur, 2026-12-11) : la cagnotte de Steve (20 €) est retirée du tout 1er cadeau.
+    chk("cadeau : 20 h, rien perdu, 1er jour sans cagnotte (DEC-156)", cfg["Daily"]["CooldownSeconds"] == 72000 and
+        cfg["Daily"]["ResetOnMiss"] is False and cfg["Daily"]["FirstEverDay1Cents"] == 0)
     post_of = {"Guichet des forfaits": "Tickets", "Location": "Rental", "Buvette": "Bar"}
     for name, e in SIM.EMPLOYEES.items():
         st = cfg["Staff"][post_of[name]]

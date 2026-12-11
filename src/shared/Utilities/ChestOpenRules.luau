@@ -54,6 +54,9 @@ export type BatchInput = {
 	-- Relecture QA m-6 : éclats au-delà du plafond PERDUS (BatchResult.shardsLost) au lieu d'arrêter le lot ("Cap").
 	-- Seulement pour le coffre de glace du cadeau du jour (OpenIce) : un coffre ACHETÉ ou gagné reste refusé "Cap".
 	clipShards: boolean?,
+	-- DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : coffre de Marcel et coffres de glace des 2e et
+	-- 3e cadeaux : chaque rareté tire parmi ses objets NON possédés (ChestRules.Odds, même table que l'écran).
+	noDuplicate: boolean?,
 }
 
 export type BatchResult = {
@@ -176,6 +179,7 @@ local function draw(
 		secretsOwned = state.owned,
 		luck = input.luck,
 		iceFloor = input.iceFloor,
+		noDuplicate = input.noDuplicate,
 	}
 	local result = ChestRules.Draw(input.kind, state, context, rng)
 	local rig = if rigged then input.rig else nil

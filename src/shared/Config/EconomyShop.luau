@@ -28,7 +28,9 @@ export type RewardSpec = { refMinutes: number, chest: ChestKind? }
 
 export type EconomyShopConfig = {
 	Provisional: boolean,
-	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (COFFRES_V7 §1.1 : 115 objets de coffre + 4 Limited)
+	-- DEC-156 : objets TIRABLES par rareté (Utilities/LaunchPool : liste de lancement, sans les objets offerts) ; Limited :
+	-- tous les Limited du catalogue (événements + coffre). Contrôlé par LiveChecks.Catalog.
+	ItemsPerRarity: { [CosmeticRarity]: number },
 	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v7) ; vérifié par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
 	-- Surprises de chaque ouverture (§17.6, liste v6, DEC-097 point 22) : « 1 sur N », entiers (tirage exact,
@@ -96,10 +98,13 @@ export type EconomyShopConfig = {
 	IceKeyMilestones: { number },
 	-- Limited de coffre numérotés (DEC-106, COFFRES_V7 §3.7 et §13 ; CHANCES_PAR_OBJET §2.1) : chance PAR OBJET non possédé,
 	-- « 1 sur N » (lignes disjointes, un seul tirage uniforme ; Utilities/ChestRules). Coffres de glace : N du coffre de
-	-- l'aurore. ChestLimitedIds : identifiants du catalogue (rareté "Limited") tirables en coffre ; VIDE tant que les 5
-	-- Limited de coffre ne sont pas dans Config/Catalog (au lancement : aucune ligne Limited, chances m = 0 du §3).
+	-- l'aurore. ChestLimitedIds : identifiants du catalogue (rareté "Limited") tirables en coffre (DEC-156 : 3 au
+	-- lancement ; les 2 autres de DEC-106 attendent la mise à jour « trésors »).
 	ChestLimitedOneIn: { [ChestKind]: number },
 	ChestLimitedIds: { string },
+	-- DEC-156 (COLLECTION_LANCEMENT §7) : premiers coffres SANS DOUBLON (coffre de Marcel, Config/EarlyMoments.Chest, et
+	-- coffres de glace des cadeaux de FirstGiftIce : 2e et 3e) : chaque rareté tire parmi ses objets non possédés.
+	FirstChestsNoDuplicate: boolean,
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
 	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
 	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
@@ -225,14 +230,16 @@ local EconomyShop: EconomyShopConfig = {
 	-- en Difficile). Prérequis (2), pour le Lead : tests/unit/LiveContracts.spec attend encore « Provisional » pour
 	-- Chests, Shop, Quests et Legends (test « drapeaux du lot G1 ») : à mettre à jour (Races reste provisoire).
 	Provisional = false,
+	-- DEC-156 (créateur, 2026-12-11) : liste de lancement de 65 objets (COLLECTION_LANCEMENT §2, §9 ; Config/Catalog
+	-- .LaunchPool ; economy_collection_launch_sim.py K1). v7 : 28/18/25/21/15/8 (115 objets, toujours dans Items).
 	ItemsPerRarity = table.freeze({
-		Common = 28, -- COFFRES_V7 §1.1 (DEC-100) : 115 objets de coffre ; v6 : 30/24/18/16/12/6
-		Rare = 18,
-		Epic = 25,
-		Legendary = 21,
-		Mythic = 15,
-		Divine = 8,
-		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (char, cadre « éclipse ») ; hors coffres
+		Common = 11,
+		Rare = 11,
+		Epic = 13,
+		Legendary = 12,
+		Mythic = 9,
+		Divine = 9,
+		Limited = 7, -- 4 d'événements (2 à Noël, 2 au carnaval) + 3 de coffre (DEC-156 point 4) ; hors raretés tirées
 	}),
 	Items = Catalog.Items, -- liste v7 (COFFRES_V7 §1.3) ; ordre figé de la sauvegarde : Config/Catalog.Order
 	-- §2.2 à §2.4 : prix, mise en vente, chances sur 10 000, pitié (« garanti au plus tard au N-ième coffre »).
@@ -311,9 +318,11 @@ local EconomyShop: EconomyShopConfig = {
 	FirstGiftIce = table.freeze({ [2] = "Epic", [3] = "Legendary" } :: { CosmeticRarity }),
 	-- DEC-120 : la clé de glace du 14e cadeau est GARDÉE (CALENDRIER_CADEAUX §4, option 14 A).
 	IceKeyMilestones = table.freeze({ 14 }),
-	-- COFFRES_V7 §13 (valeurs de l'économie, reportées par le Lead le 2026-12-10).
-	ChestLimitedOneIn = table.freeze({ Pine = 50_000, Alpine = 25_000, Summit = 12_000, Glow = 6_000 }),
-	ChestLimitedIds = table.freeze({} :: { string }),
+	-- DEC-156 point 4 (créateur, 2026-12-11 10:27 UTC ; COLLECTION_LANCEMENT §6) : 3 Limited de coffre à la sortie,
+	-- chances DOUBLÉES (COFFRES_V7 §13 : 50 000 / 25 000 / 12 000 / 6 000 ; economy_limited_sim.py, contrôles L).
+	ChestLimitedOneIn = table.freeze({ Pine = 25_000, Alpine = 12_500, Summit = 6_000, Glow = 3_000 }),
+	ChestLimitedIds = table.freeze({ "LtdCometIce", "LtdBoardShootingStar", "LtdSkyStars" } :: { string }),
+	FirstChestsNoDuplicate = true,
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({

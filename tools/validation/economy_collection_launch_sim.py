@@ -18,7 +18,8 @@ servent tout de suite.
 Contrôles :
  K0. Moteur : avec la liste v7 (115) et sans mise à jour, on retrouve EXACTEMENT la collection v3 de
      economy_calendar_weeks_sim (même moyenne).
- K1. Config : EconomyShop.ItemsPerRarity = liste de référence v7 du simulateur (28/18/25/21/15/8).
+ K1. Config (DEC-156, appliquée le 2026-12-11) : EconomyShop.ItemsPerRarity = liste proposée (11/11/13/12/9/9) et
+     Config/Catalog.LaunchPool = exactement les identifiants de la liste proposée (§2) ; 3 Limited de coffre à N ÷ 2.
  K2. Les listes proposées comptent exactement les objets nommés dans COLLECTION_LANCEMENT.md (par rareté).
  G1. DEC-120 lu à la lettre sur la liste de lancement SEULE (aucune mise à jour) : avance <= 2,5 semaines. Avec
      l'atelier actuel (4 doublons) : INFO (+4,8 et +7,2 sem.) ; contrôlé avec l'option B (atelier à 5 ou 6 doublons
@@ -136,7 +137,8 @@ NEW_FAMILY_IDS = {r: sum(1 for i in merge(FAM154, FAM_EASY, SWAP_IN)[r] if i.end
 
 # Limited de coffre dès la sortie (§6) : 3 des 5 de DEC-106, les plus spectaculaires et les moins chers à finir.
 LIMITED_LAUNCH = ["LtdCometIce", "LtdSkyStars", "LtdBoardShootingStar"]
-LIMITED_ONE_IN_NOW = dict(CV7.CHEST_LIMITED_ONE_IN)  # Config : Pine 50 000, Alpine 25 000, Summit 12 000, Glow 6 000
+# N de COFFRES_V7 avant DEC-156 (base des essais ; la Config vaut base ÷ LIMITED_RATE_PROPOSED depuis le 2026-12-11).
+LIMITED_ONE_IN_NOW = dict(CV7.CHEST_LIMITED_ONE_IN_V7)  # Pine 50 000, Alpine 25 000, Summit 12 000, Glow 6 000
 LIMITED_RATE_TRIES = (1, 2, 3)  # diviseur de N essayé (1 = Config)
 LIMITED_RATE_PROPOSED = 2       # proposé : N divisé par 2 (pin 25 000, alpin 12 500, sommet 6 000, aurore 3 000)
 LIMITED_MIN_RARER = 10          # garde de economy_limited_sim L1 : un Limited précis >= 10 fois plus rare qu'un Divin
@@ -275,6 +277,25 @@ def read_items_per_rarity():
     return {r: int(n) for r, n in re.findall(r"(\w+) = (\d+)", blk) if r in RAR}  # Limited : hors tirage de rareté
 
 
+CATALOG = os.path.join(ROOT, "src", "shared", "Config", "Catalog.luau")
+
+
+def read_launch_pool():
+    """Config/Catalog.luau : identifiants de LAUNCH_POOL (lecture seule)."""
+    src = open(CATALOG, encoding="utf-8").read()
+    blk = src[src.index("local LAUNCH_POOL"):]
+    blk = blk[blk.index("{"):blk.index("})")]
+    return re.findall(r'"(\w+)"', blk)
+
+
+def read_chest_limited():
+    """Config/EconomyShop.luau : ChestLimitedIds et ChestLimitedOneIn (lecture seule)."""
+    src = open(SHOP, encoding="utf-8").read()
+    ids = re.search(r"ChestLimitedIds\s*=\s*table\.freeze\(\{([^}]*)\}", src).group(1)
+    one = re.search(r"ChestLimitedOneIn\s*=\s*table\.freeze\(\{([^}]*)\}", src).group(1)
+    return re.findall(r'"(\w+)"', ids), {k: int(v.replace("_", "")) for k, v in re.findall(r"(\w+) = ([\d_]+)", one)}
+
+
 def read_shards():
     src = open(SHOP, encoding="utf-8").read()
     out = {}
@@ -322,8 +343,17 @@ def main():
     ref120 = G.collection("regular", [])[2]
     print(f"  Référence DEC-120 (v7, sans les coffres des cadeaux) : {ref120:.2f} sem. ; v3 : avance {ref120 - ref['mean']:+.2f}")
     ipr = read_items_per_rarity()
-    chk("K1 Config EconomyShop.ItemsPerRarity = référence v7 du simulateur (la Config n'est pas touchée)",
-        ipr == ITEMS_REF, fmt(ipr))
+    chk("K1 Config EconomyShop.ItemsPerRarity = liste proposée (DEC-156 : liste de lancement appliquée)",
+        ipr == counts(LIST_REC), fmt(ipr))
+    pool = read_launch_pool()
+    rec_ids = sorted(i.rstrip("*") for v in LIST_REC.values() for i in v)
+    chk("K1c Config Catalog.LaunchPool = identifiants de la liste proposée (65, sans doublon)",
+        sorted(pool) == rec_ids and len(pool) == len(set(pool)) == sum(counts(LIST_REC).values()),
+        f"{len(pool)} identifiants")
+    ltd_ids, ltd_one = read_chest_limited()
+    want_one = {k: v // LIMITED_RATE_PROPOSED for k, v in LIMITED_ONE_IN_NOW.items()}
+    chk("K1d Config Limited de coffre : les 3 de §6 (LIMITED_LAUNCH), N ÷ 2 (DEC-156 point 4)",
+        sorted(ltd_ids) == sorted(LIMITED_LAUNCH) and ltd_one == want_one, f"{ltd_ids} ; {ltd_one}")
     sh = read_shards()
     chk("K1b Config EconomyShop.DuplicateShards et CraftShards = moteur (doublon -> éclats ; atelier = 4 doublons)",
         sh["DuplicateShards"] == CV7.S.DUP_SHARDS and sh["CraftShards"] == CV7.S.CRAFT_SHARDS

@@ -56,10 +56,10 @@ PALIER0_EUR = dict(Pine=500, Alpine=1_500, Summit=4_500, Glow=12_000)  # Economy
 VALUE_BAND = (1.5, 2.2)  # contrôle A2 d'ECONOMIE_BOUTIQUE_V2 : aucun coffre « piège », aucun trop généreux
 PACK_MIN = 20  # pack « Pionnier » : 20 min de recette de base (COFFRES_V7 §17)
 MAX_CENTS = 9e15  # EconomyRenown.Guards.MaxCents
-# Limited de coffre (COFFRES_V7 §3.7, DEC-106 ; pas encore dans la Config : ChestLimitedOneIn à ajouter par le Lead) :
-# 1 sur N PAR OBJET ; coffres de glace : chances de l'aurore (§3.8).
-LTD_ONE_IN = dict(Pine=50_000, Alpine=25_000, Summit=12_000, Glow=6_000, IceEpic=6_000, IceLeg=6_000)
-LTD_COUNT = 5
+# Limited de coffre (COFFRES_V7 §3.7, DEC-106) : 1 sur N PAR OBJET ; coffres de glace : chances de l'aurore (§3.8).
+# DEC-156 point 4 (créateur, 2026-12-11) : 3 Limited dès la sortie (Config/EconomyShop.ChestLimitedIds), N divisé par 2.
+LTD_ONE_IN = dict(Pine=25_000, Alpine=12_500, Summit=6_000, Glow=3_000, IceEpic=3_000, IceLeg=3_000)
+LTD_COUNT = 3
 # Variantes (COFFRES_V7 §5.1 ; EconomyShop.Surprises)
 FROST_ONE_IN, DIAMOND_ONE_IN, LUCK_CAP = 50, 1_000, 2.25
 COCOA_PCT, AURORA_PCT, GLOBE_PCT = 25, 100, 100
@@ -357,8 +357,10 @@ def main():
           cb == CHEST_MIN, str(cb))
     sv2 = read_py_dict(SHOP_V2_SIM, "SHOP_PRICE_MIN")
     check("K5. economy_shop_v2_sim.SHOP_PRICE_MIN = vitrine (même ancrage)", sv2 == SHOWCASE_MIN, str(sv2))
-    check("K6. EconomyShop : 115 objets de coffre (28 / 18 / 25 / 21 / 15 / 8), chances de chaque coffre sur 10 000",
-          [items[r] for r in RAR] == [28, 18, 25, 21, 15, 8]
+    # DEC-156 (2026-12-11) : ItemsPerRarity = objets TIRABLES de la liste de lancement (65 : 11/11/13/12/9/9).
+    check("K6. EconomyShop : liste de lancement, 65 objets de coffre (11 / 11 / 13 / 12 / 9 / 9), chances de chaque "
+          "coffre sur 10 000",
+          [items[r] for r in RAR] == [11, 11, 13, 12, 9, 9]
           and all(sum(chests[k]["odds"].values()) == 10_000 for k in KINDS))
     check("K7. EconomyShop.Surprises et DuplicateShards = simulateur (givré 1/50, diamant 1/1 000, chocolat 25 %, "
           "2 tasses, plafond ×2,25, 10 charges, 1 000 éclats)",

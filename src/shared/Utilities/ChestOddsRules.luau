@@ -15,6 +15,7 @@
 --     pity = { opens: number, threshold: number, guarantee: string, pctNext: number? }?,  -- absent : coffre de glace
 --     luck = { cups: number, bonusPct: number }?,          -- présent seulement pendant un chocolat de chance
 --     restricted: boolean,       -- PolicyService (ArePaidRandomItemsRestricted) : achat en € interdit à ce joueur
+--     noDuplicate: boolean?,     -- DEC-156 : objets déjà possédés RETIRÉS (en tête : « Objets déjà possédés retirés »)
 --   }
 --
 -- Règles (CHANCES_PAR_OBJET §2 à §7) :
@@ -52,6 +53,7 @@ export type OddsInput = {
 	globe: boolean?,
 	restricted: boolean, -- RegionPolicyService.IsPaidRandomRestricted
 	limitedPool: { string }?, -- TESTS seulement (remplace Config/EconomyShop.ChestLimitedIds)
+	noDuplicate: boolean?, -- DEC-156 : premiers coffres sans doublon (même règle que le tirage, ChestRules)
 }
 
 -- Numérateurs exacts (tests) : chance d'une ligne = num / denominator.
@@ -174,6 +176,7 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 		iceFloor = iceFloor,
 		luck = input.luck,
 		limitedPool = input.limitedPool,
+		noDuplicate = input.noDuplicate,
 	})
 	if odds == nil or odds.total <= 0 then
 		return nil, nil
@@ -183,7 +186,7 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 	local w = odds.total
 	local lcm = 1
 	for _, line in odds.rarities do
-		local pool = ChestRules.Pool(line.rarity)
+		local pool = ChestRules.PoolFor(odds, line.rarity)
 		if pool ~= nil and #pool > 0 then
 			lcm = lcm // gcd(lcm, #pool) * #pool
 		end
@@ -204,7 +207,7 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 	local rarities: { Chest.OddsViewRarity } = {}
 	local groupNum: { [string]: number } = {}
 	for _, line in odds.rarities do
-		local pool = ChestRules.Pool(line.rarity)
+		local pool = ChestRules.PoolFor(odds, line.rarity)
 		if pool == nil or #pool == 0 then
 			continue
 		end
@@ -278,6 +281,7 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 		pity = pity,
 		luck = luck,
 		restricted = input.restricted == true,
+		noDuplicate = if odds.noDuplicate then true else nil,
 	}
 	return view, exact
 end

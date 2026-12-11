@@ -28,6 +28,7 @@ local Strings = require(UI:WaitForChild("Strings"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local MusicController = require(script.Parent:WaitForChild("MusicController"))
+local StartMomentSignals = require(script.Parent:WaitForChild("StartMomentSignals"))
 
 local HOLD_SECONDS = 120 -- attente maximale de la fin d'une cinématique
 local DING_GAP = 0.12 -- s entre deux sons d'un même encaissement regroupé
@@ -52,6 +53,7 @@ local function whenFree(fn: () -> ())
 end
 
 local function onMarcelChest()
+	StartMomentSignals.FireMarcelChest() -- DEC-156 : signal de la file unique des nouveautés du début
 	whenFree(function()
 		Feedback.Play("Gift")
 		MarcelLine.Show("MarcelChest")

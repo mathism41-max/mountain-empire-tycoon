@@ -1009,7 +1009,12 @@ def main():
         (pat["QueueVisibleMax"], pat["AfterHireSeconds"], pat["GuideToCounterSeconds"]) ==
         (QUEUE_PAUSE, PATIENCE_AFTER_HIRE, GUIDE_TO_COUNTER_S))
     chk("Léa = Staff.Tickets.BaseRatePerMinute", cfg["Staff"]["Tickets"]["BaseRatePerMinute"] == LEA_PER_MIN)
-    chk("cadeau du tout 1er jour = Daily.FirstEverDay1Cents", cfg["Daily"]["FirstEverDay1Cents"] == GIFT_CENTS)
+    # DEC-156 point 3 (créateur, 2026-12-11) : cagnotte retirée (Config = 0) et 1er cadeau au « moment du besoin »
+    # (Config/EarlyMoments.FirstGift). Le modèle garde les 20 € à la fin de l'accueil, comme economy_onboarding_sim
+    # (cohérence des deux modèles) : il est donc un peu plus généreux que la Config ; le nouveau moment est à modéliser
+    # par le Game & Economy Designer.
+    chk("cadeau du tout 1er jour = Daily.FirstEverDay1Cents (DEC-156 : 0 ; modèle à 20 €, plus généreux)",
+        cfg["Daily"]["FirstEverDay1Cents"] == 0)
     chk("hors ligne = EconomyAlpha.Offline et OfflineRules (15 % + 5 %/poste, 25 % max, 2 h, 5 min, 10 min, 60 s)",
         all(abs(econ["Offline"].get(k, -1) - v) < 1e-9 for k, v in OFFLINE.items())
         and econ["MinRefSeconds"] == OFFLINE_MIN_REF_S, str(econ["Offline"]))

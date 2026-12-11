@@ -15,7 +15,7 @@
 -- - Décoration offerte : ConstructionService.GrantGift (décoration gratuite en attente, mécanisme du jalon 5) ;
 --   `decorsOwed` (liste des décors du calendrier) reste vide tant que l'économie n'a pas fixé la liste.
 --
--- - U1 (ACCUEIL_10_MIN §6, DEC-110 A) : le TOUT 1er cadeau (cagnotte de Steve, 20 €) attend la fin de l'accueil
+-- - [Remplacé par DEC-155, voir plus bas] U1 (ACCUEIL_10_MIN §6, DEC-110 A) : le TOUT 1er cadeau (cagnotte de Steve, 20 €) attend la fin de l'accueil
 --   (WelcomeService) ou la 2e session (WelcomeRules.FirstGiftAllowed). En attendant, DailyReadyAt annonce au plus tard
 --   la fin de l'accueil (10:00 de jeu) ; il passe à 0 (prêt, l'icône pulse) dès WelcomeService.Ended. Refus
 --   « NotReady » si le client l'ouvre avant. Le bonnet de Steve n'est PAS encore donné (contradiction DEC-100 à
@@ -62,6 +62,19 @@
 --   (LegacyRules.Choose ; refus "NotLoaded" | "Invalid" | "NotOwned"). Attributs publiés pour tous les clients
 --   (LegacyRules.Publish) : le skin porté se voit sur les autres joueurs (Controllers/LegacyController).
 --
+-- - DEC-155 / DEC-156 (créateur, 2026-12-11) : le TOUT 1er cadeau (×2 + lagopède, sans coffre ni cagnotte) est RETENU
+--   jusqu'au « moment du besoin » (Utilities/GiftMomentRules, Config/EarlyMoments.FirstGift) : 1re attente d'argent de
+--   20 s (aucune dépense, aucun client à encaisser au guichet), comptée seulement après le carnet, au moins 60 s après un
+--   nouveau menu (carnet ; Collection au coffre de Marcel) ; filet : 10 min après le carnet. Évalué chaque seconde, en
+--   mémoire de session (aucune clé de sauvegarde). Remplace la retenue par l'accueil (WelcomeRules.FirstGiftAllowed).
+--   Au moment venu, DailyReadyAt passe à 0 : le client ouvre le cadeau tout seul (UI/Refonte.tryAutoDaily) et montre
+--   ensuite le bouton Boutique (UI/RefonteHud, une seule lueur).
+-- - DEC-155 point 2 : objets OFFERTS du cadeau (`items` : le lagopède) possédés et équipés tout de suite
+--   (ChestService.GrantGiftItem, sous pcall, après l'état du cadeau : jamais redonnés) ; rattrapés au chargement pour un
+--   profil qui a déjà ouvert ce cadeau (sans changer son équipement).
+--
+-- Signaux (DEC-156, file unique des nouveautés du début) : DailyGiftService.FirstGiftReady (Player) ;
+-- DailyGiftService.GiftOpened (Player, numéro du cadeau) ; DailyGiftService.NoteNewMenu(player) : un nouveau menu.
 -- Remotes : DailyGiftOpen, LegacyWear. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce,
 -- LegacyOwned, LegacySkis, LegacyTrail, LegacyDog, LegacyCabin.
 
@@ -74,15 +87,18 @@ local DailyOpenRules = require(Shared.Utilities.DailyOpenRules)
 local Chest = require(Shared.Types.Chest)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
+local EarlyMomentRules = require(Shared.Utilities.EarlyMomentRules)
+local EarlyMoments = require(Shared.Config.EarlyMoments)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local GiftMomentRules = require(Shared.Utilities.GiftMomentRules)
 local LegacyRules = require(Shared.Utilities.LegacyRules)
 local Net = require(Shared.Net)
+local Signal = require(Shared.Utilities.Signal)
 local Network = require(Shared.Types.Network)
 local PadRules = require(Shared.Utilities.PadRules)
 local PotionRules = require(Shared.Utilities.PotionRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
-local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 
 local BoostService = require(script.Parent.BoostService)
 local ChestService = require(script.Parent.ChestService)
@@ -93,6 +109,7 @@ local FeatureGate = require(script.Parent.FeatureGate)
 local ItemsV7Service = require(script.Parent.ItemsV7Service)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
+local VisitorService = require(script.Parent.VisitorService)
 local WelcomeService = require(script.Parent.WelcomeService)
 
 type DailyData = Refonte.DailyData
@@ -107,24 +124,38 @@ type Window = { cents: { number }, pending: number }
 
 local DailyGiftService = {}
 
+-- DEC-155 / DEC-156 : signaux serveur pour la file unique des nouveautés du début (aucun état, affichage et suivi).
+-- FirstGiftReady : le tout 1er cadeau vient d'être libéré (moment du besoin) ; GiftOpened : un cadeau ouvert (numéro).
+DailyGiftService.FirstGiftReady = Signal.new() :: Signal.Signal<Player>
+DailyGiftService.GiftOpened = Signal.new() :: Signal.Signal<Player, number>
+
 local payDailyGift: ((Player, number) -> boolean)? = nil
 local windows: { [Player]: Window } = {}
 -- Relecture QA du 2026-12-11 : anomalies de l'ouverture (DailyOpenRules : IceError, IceRefused:<raison>, PayError,
 -- PayRefusedAfterIce ; RestError = erreur des boosts ou du décor après l'ouverture). MET_Debug « DailySet » les montre.
 local stats: { [string]: number } = {}
+-- DEC-155 : moment du 1er cadeau (session), dépense vue depuis le pas précédent, coffre de Marcel déjà vu.
+local moments: { [Player]: GiftMomentRules.State } = {}
+local spent: { [Player]: boolean } = {}
+local marcelSeen: { [Player]: boolean } = {}
 
--- U1 : le tout 1er cadeau est-il retenu par l'accueil ?
-local function heldByWelcome(player: Player, daily: DailyData): boolean
-	local profile = PlayerDataService.GetProfile(player)
-	local firstEver = daily.lastAt <= 0 and daily.streak <= 0
-	local sessions = if profile then profile.Data.stats.sessionCount else 1
-	return not WelcomeRules.FirstGiftAllowed(firstEver, WelcomeService.IsOver(player), sessions)
+local function firstEver(daily: DailyData): boolean
+	return daily.lastAt <= 0 and daily.streak <= 0
+end
+
+-- DEC-155 : le tout 1er cadeau est-il retenu (moment du besoin pas encore venu dans cette session) ?
+local function heldFirst(player: Player, daily: DailyData): boolean
+	if not firstEver(daily) then
+		return false
+	end
+	local moment = moments[player]
+	return moment == nil or not moment.ready
 end
 
 local function readyAtFor(player: Player, daily: DailyData): number
-	if heldByWelcome(player, daily) then
-		local played = PlayerDataService.GetPlayTime(player) or 0
-		return os.time() + math.max(1, WelcomeRules.MaxPlaySeconds - played)
+	if heldFirst(player, daily) then
+		-- Affichage seulement (le bouton Boutique est caché tant que ce cadeau n'est pas ouvert) : au plus tard le filet.
+		return os.time() + EarlyMoments.FirstGift.FallbackSeconds
 	end
 	return DailyRules.ReadyAt(daily)
 end
@@ -172,6 +203,38 @@ local function migrate(player: Player, data: any)
 	else
 		publish(player, daily)
 	end
+	-- DEC-155 : objets offerts des cadeaux déjà ouverts (lagopède), rattrapés sans toucher à l'équipement.
+	for _, item in DailyRules.GiftItemsDue(data.daily.streak) do
+		if data.collection.owned[item] ~= true then
+			local ok, granted = pcall(ChestService.GrantGiftItem, player, item, false)
+			if ok and granted then
+				print(`[DailyGift] {player.UserId} : objet offert rattrapé : {item}`)
+			else
+				warn(`[DailyGift] {player.UserId} : objet offert {item} non rattrapé ({granted})`)
+			end
+		end
+	end
+end
+
+-- DEC-155 : objets offerts du cadeau déjà consommé (lagopède), possédés et équipés ; renvoie ceux réellement donnés.
+local function giveItems(player: Player, gift: Refonte.DailyGiftResult): Refonte.DailyGiftResult
+	local items = gift.items
+	if items == nil then
+		return gift
+	end
+	local given: { string } = {}
+	for _, item in items do
+		local ok, granted = pcall(ChestService.GrantGiftItem, player, item, true)
+		if ok and granted then
+			table.insert(given, item)
+		else
+			stats.ItemRefused = (stats.ItemRefused or 0) + 1
+			warn(`[DailyGift] {player.UserId} : objet offert {item} non donné ({granted}) : rattrapé au chargement`)
+		end
+	end
+	local out = table.clone(gift)
+	out.items = if #given > 0 then given else nil
+	return out
 end
 
 local function reply(player: Player, result: ClientContract.ActionResult)
@@ -299,7 +362,7 @@ local function onDailyGiftOpen(player: Player)
 	local payNow: (Player, number) -> boolean = pay
 	local data = profile.Data
 	local before: DailyData = data.daily
-	if heldByWelcome(player, before) then
+	if heldFirst(player, before) then
 		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotReady" })
 		return
 	end
@@ -317,7 +380,8 @@ local function onDailyGiftOpen(player: Player)
 			return data.daily
 		end,
 		openIce = function(floor: string): (boolean, string?)
-			return ChestService.OpenIce(player, floor)
+			-- DEC-156 : coffres de glace des 2e et 3e cadeaux sans doublon (DailyRules.IceNoDuplicate).
+			return ChestService.OpenIce(player, floor, DailyRules.IceNoDuplicate(before.streak))
 		end,
 		pay = function(cents: number): boolean
 			return payNow(player, cents)
@@ -349,12 +413,14 @@ local function onDailyGiftOpen(player: Player)
 	end
 	local rest = if granted then result :: Refonte.DailyGiftResult else opened
 	-- DEC-146 : coffres, boost gagné et chocolats, même si les boosts ou le décor ont échoué (chacun sous pcall).
-	local gift = giveExtras(player, rest)
+	-- DEC-155 : puis les objets offerts (lagopède).
+	local gift = giveItems(player, giveExtras(player, rest))
 	-- Play du 2026-12-11 : un résumé par cadeau (ce qui a VRAIMENT été donné) et la réserve relue dans le profil.
 	local chestsOff = if table.find(outcome.notes, "ChestsOff") then " (coffres éteints : coffres non donnés)" else ""
 	print(`[DailyGift] {player.UserId} ouvre le {DailyRules.Summary(gift)}{chestsOff}`)
 	print(`[DailyGift] {player.UserId} réserve après le cadeau : {reserveText(player)}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
+	DailyGiftService.GiftOpened:Fire(player, gift.giftNumber or 0)
 end
 
 -- DEC-147 : LegacyWear(object, choice) : skin porté parmi ceux possédés (forme vérifiée par Net :
@@ -382,6 +448,8 @@ end
 -- (Days[1].partySeconds) ; rien n'a pu démarrer (reste max, plafond du jour) : réserve, comme à l'ouverture. Renvoie les
 -- secondes lancées (nil : aucune Fête due). Aucun argent (D11) : la Fête multiplie seulement ce que paient les clients.
 function DailyGiftService.OnNotebookBought(player: Player): number?
+	-- DEC-155 : le carnet ouvre un nouveau menu (Construire) : le 1er cadeau attend au moins MenuCalmSeconds.
+	DailyGiftService.NoteNewMenu(player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return nil
@@ -408,10 +476,58 @@ function DailyGiftService.OnNotebookBought(player: Player): number?
 	return started
 end
 
+-- DEC-155 : un nouveau menu vient d'apparaître (carnet, Collection) : le 1er cadeau attend MenuCalmSeconds de plus.
+function DailyGiftService.NoteNewMenu(player: Player)
+	moments[player] = GiftMomentRules.NoteMenu(moments[player] or GiftMomentRules.New(), os.clock())
+end
+
 local function onBalanceChanged(player: Player, _balance: number, delta: number, reason: string)
 	local window = windows[player]
 	if window and reason == "Customer" and delta > 0 then
 		window.pending += delta
+	end
+	if delta < 0 then
+		spent[player] = true -- DEC-155 : toute dépense interrompt l'attente d'argent
+	end
+end
+
+-- DEC-155 : un client attend-il d'être encaissé par le joueur (file non vide, aucun employé au guichet) ?
+local function customerWaiting(player: Player): boolean
+	local view = VisitorService.GetCounterView(player)
+	return view ~= nil and view.queue > 0 and view.staffCount <= 0
+end
+
+-- DEC-155 : un pas du moment du 1er cadeau (chaque seconde) pour un joueur dont ce cadeau est encore retenu.
+local function stepMoment(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	local data = profile.Data :: any
+	local daily: DailyData = data.daily
+	local didSpend = spent[player] == true
+	spent[player] = nil
+	if not firstEver(daily) then
+		return
+	end
+	-- Coffre de Marcel ouvert pendant la session : la Collection est un nouveau menu.
+	local marcel = EarlyMomentRules.Has(data.onboarding.moments, "Chest")
+	local seen = marcelSeen[player]
+	marcelSeen[player] = marcel
+	if marcel and seen == false then
+		DailyGiftService.NoteNewMenu(player)
+	end
+	local state, fired = GiftMomentRules.Step(moments[player] or GiftMomentRules.New(), {
+		now = os.clock(),
+		notebookOwned = PadRules.EffectivePhase(data.onboarding) == "FreeBuild",
+		spent = didSpend,
+		customerWaiting = customerWaiting(player),
+	})
+	moments[player] = state
+	if fired then
+		print(`[DailyGift] {player.UserId} : moment du 1er cadeau (attente {math.floor(state.waited)} s) : prêt`)
+		publish(player, daily)
+		DailyGiftService.FirstGiftReady:Fire(player)
 	end
 end
 
@@ -433,6 +549,10 @@ local function tick(count: number)
 			end
 		end
 		window.pending = 0
+		local ok, err = pcall(stepMoment, player)
+		if not ok then
+			warn(`[DailyGift] moment du 1er cadeau ({player.UserId}) : {err}`)
+		end
 		if count % SAVE_EVERY == 0 then
 			local total = 0
 			for _, cents in window.cents do
@@ -477,6 +597,8 @@ function DailyGiftService.Register(
 			-- DEC-147 : héritage de Steve (possédés, portés).
 			legacy = if daily then LegacyRules.Publish(daily.legacy) else nil,
 			legacyWorn = if daily and daily.legacy then table.clone(daily.legacy.worn) else nil,
+			-- DEC-155 : moment du 1er cadeau (attente continue, prêt, calme du menu).
+			firstGiftMoment = if moments[player] then table.clone(moments[player]) else nil,
 			anomalies = table.clone(stats),
 		}
 	end
@@ -537,8 +659,11 @@ function DailyGiftService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		windows[player] = nil
+		moments[player] = nil
+		spent[player] = nil
+		marcelSeen[player] = nil
 	end)
-	-- U1 : fin de l'accueil : le 1er cadeau devient prêt (l'icône pulse).
+	-- Fin de l'accueil : republie l'état (DEC-155 : le 1er cadeau attend toujours son moment, GiftMomentRules).
 	WelcomeService.Ended:Connect(function(player: Player)
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then

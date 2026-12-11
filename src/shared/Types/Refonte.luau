@@ -552,6 +552,9 @@ export type DailyDaySpec = {
 	-- cocoa : chocolats de chance (PotionLuckCocoa) rangés dans le sac (charges, ItemsV7Service.AddCharges), jamais bus
 	-- d'office ; au plus EconomyShop.Surprises.CocoaMaxCups (2) par cadeau ; jamais vendus.
 	cocoa: number?,
+	-- DEC-155 point 2 : objets de la collection OFFERTS (Config/Catalog.GiftIds : le lagopède du 1er cadeau), possédés
+	-- tout de suite (ChestService.GrantGiftItem), jamais tirés en coffre ; rattrapés au chargement s'ils manquent.
+	items: { string }?,
 }
 
 -- Champ sauvegardé `daily` (propriétaire prévu : DailyGiftService, B2). Jour manqué : rien n'est perdu, on reprend
@@ -613,6 +616,8 @@ export type DailyGiftResult = {
 	-- DEC-147 : cosmétiques « Héritage de Steve » DONNÉS par ce cadeau (identifiants, déjà écrits avec l'état du
 	-- cadeau) ; absent : aucun.
 	cosmetics: { string }?,
+	-- DEC-155 : objets de la collection OFFERTS par ce cadeau (dans la réponse : réellement possédés) ; absent : aucun.
+	items: { string }?,
 }
 
 -- ===== 8. Tous les champs sauvegardés de la refonte (schéma v9, B2) =====

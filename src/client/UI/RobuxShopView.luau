@@ -19,7 +19,9 @@
 -- API (branchement : Lead Luau) :
 --   RobuxShopView.Init(deps?)            -- facultatif : { input?, getUiScalePreference?, uiScaleChanged? }
 --   RobuxShopView.Show(model, callbacks) -- model = { offers = { { id = "Pack"|"Vip"|"X2", owned, available,
---                                        --   priceRobux?, endsAt? } } } ; callbacks = { onBuy(id), onClose() }
+--                                        --   priceRobux?, endsAt? } } } ; callbacks = { onBuy(id), onClose(),
+--                                        --   onView(id)? } ; onView (A8, mesure seulement) : l'affiche montrée à
+--                                        --   l'ouverture, puis chaque offre choisie (manette, souris)
 --   RobuxShopView.Update(model)          -- nouvelles données (prix lus, achat fini, possession)
 --   RobuxShopView.Hide()                 -- fermeture par le code (n'appelle pas onClose)
 --   RobuxShopView.SetPending(id?)        -- nil : la fenêtre d'achat de Roblox s'est fermée (achat fini ou annulé)
@@ -66,7 +68,7 @@ export type Offer = {
 	endsAt: number?,
 }
 export type Model = { offers: { Offer } }
-export type Callbacks = { onBuy: (id: string) -> (), onClose: (() -> ())? }
+export type Callbacks = { onBuy: (id: string) -> (), onClose: (() -> ())?, onView: ((id: string) -> ())? }
 export type Deps = {
 	input: any?, -- InputController : GetDevice(), DeviceChanged
 	getUiScalePreference: (() -> number)?,
@@ -691,12 +693,28 @@ end
 
 -- ===== API =====
 
+-- A8 (Lead, 2026-12-11) : offre regardée -> callbacks.onView(id) (mesure seulement ; doublons filtrés par l'appelant).
+local function notifyView(id: string?)
+	local cb = callbacks
+	if id ~= nil and cb ~= nil and cb.onView ~= nil and window ~= nil and (window :: any).isOpen() then
+		pcall(cb.onView :: (string) -> (), id)
+	end
+end
+
 function RobuxShopView.Init(dependencies: Deps?)
 	if screen then
 		return
 	end
 	deps = dependencies or {}
 	build()
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		local selected = GuiService.SelectedObject
+		for id, card in cards do
+			if selected ~= nil and card.button == selected then
+				notifyView(id)
+			end
+		end
+	end)
 end
 
 function RobuxShopView.Show(newModel: Model, newCallbacks: Callbacks)
@@ -718,6 +736,9 @@ function RobuxShopView.Show(newModel: Model, newCallbacks: Callbacks)
 	local first = RobuxShopRules.FirstChoice(layout)
 	local target: GuiObject? = if first and cards[first] then cards[first].button else closeChoice
 	win.open(target)
+	if layout.focal then
+		notifyView(layout.focal.id) -- A8 : l'offre mise en avant est regardée à l'ouverture
+	end
 	if not wasOpen then
 		-- Entrée en cascade (MENUS_V2 §9) : l'affiche puis les forfaits (< 0,5 s ; rien avec Réduire les mouvements).
 		local items: { GuiObject? } = {}

@@ -182,8 +182,18 @@ end
 
 -- État d'un médaillon : sans action branchée, il n'existe pas (caché, la colonne se resserre) ; « Construire » est
 -- verrouillé (cadenas + raison à la pression) tant que le carnet d'Émile n'est pas reçu (phase "FreeBuild").
-function CarnetRules.MedallionState(key: string, hasHandler: boolean, phase: string?): MedallionState
+-- DEC-156 point 5 : `giftsOpened` = attribut DailyStreak ; le médaillon "Gift" (Boutique) reste caché tant que le tout
+-- 1er cadeau n'est pas ouvert (0) ; absent (nil, profil pas encore publié) : comportement d'avant (montré).
+function CarnetRules.MedallionState(
+	key: string,
+	hasHandler: boolean,
+	phase: string?,
+	giftsOpened: number?
+): MedallionState
 	if not hasHandler then
+		return "Hidden"
+	end
+	if key == "Gift" and giftsOpened ~= nil and giftsOpened < 1 then
 		return "Hidden"
 	end
 	if key == "Build" and phase ~= "FreeBuild" then

@@ -135,6 +135,7 @@ export type FeaturesConfig = {
 	Chamois: boolean,
 	KidPass: boolean,
 	NewStart: boolean,
+	LaunchPool: boolean,
 	Notifications: boolean,
 	GroupGift: boolean,
 	WeeklyLeaderboard: boolean,
@@ -166,6 +167,10 @@ local Features: FeaturesConfig = table.freeze({
 	Chamois = true, -- 2026-12-10 : monde vivant 2 approuvé par le créateur (Play à faire ; animations pas encore publiées)
 	KidPass = true,
 	NewStart = false, -- 2026-12-11 : lot 1 du nouveau début branché derrière ce drapeau (ÉTEINT : rien ne change)
+	-- DEC-156 (2026-12-11, créateur) : liste de lancement (Config/Catalog.LaunchPool, Utilities/LaunchPool) : seuls ses
+	-- 65 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour « trésors ») :
+	-- tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).
+	LaunchPool = true,
 	-- 2026-12-11 (DEC-148, A1-A8) : allumés mais inertes tant que le créateur n'a pas renseigné Config/Community.
 	Notifications = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	GroupGift = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)

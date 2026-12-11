@@ -53,7 +53,10 @@
 --
 -- API publique :
 --   ChestService.Open(player, kind, count, rig?): (BatchResult?, string?) -- chemin de la Remote (et de MET_Debug)
---   ChestService.OpenIce(player, floor): (boolean, string?) -- DEC-119 / DEC-120 : coffre de glace du cadeau du jour
+--   ChestService.OpenIce(player, floor, noDuplicate?): (boolean, string?) -- DEC-119 / DEC-120 : coffre de glace du
+--                                                      -- cadeau du jour ; DEC-156 : noDuplicate = premiers coffres
+--                                                      -- sans doublon (Marcel, 2e et 3e cadeaux)
+--   ChestService.GrantGiftItem(player, itemId, equip): boolean -- DEC-155 : objet OFFERT (lagopède du 1er cadeau)
 --   ChestService.IsOn(player): boolean                -- coffres allumés pour ce joueur (FeatureGate « Chests »)
 --   ChestService.PriceFor(player, kind): number?      -- prix en € du jeu (centimes) : ChestRules.PriceCents au palier
 --   ChestService.Buy(player, kind): (BatchResult?, string?, number?) -- DEC-123 : achat d'un coffre (chemin de la
@@ -87,6 +90,7 @@ local Limits = require(Shared.Config.Limits)
 local LiveRequests = require(Shared.Utilities.LiveRequests)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local DailyRules = require(Shared.Utilities.DailyRules)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local V1Rules = require(Shared.Utilities.V1Rules)
 
@@ -149,6 +153,9 @@ function ChestService.SendOdds(player: Player, kind: string): boolean
 		return false
 	end
 	local data = profile.Data
+	-- DEC-156 : la fenêtre « Détails » du coffre de glace du PROCHAIN cadeau suit la règle de ce cadeau (2e et 3e
+	-- cadeaux : sans doublon), exactement comme son tirage (DailyGiftService -> OpenIce).
+	local noDuplicate = (kind == "IceEpic" or kind == "IceKey") and DailyRules.IceNoDuplicate(data.daily.streak)
 	local view = ChestOddsRules.View({
 		kind = kind,
 		pity = data.chestPity,
@@ -157,6 +164,7 @@ function ChestService.SendOdds(player: Player, kind: string): boolean
 		luck = LuckService.For(player),
 		globe = false,
 		restricted = RegionPolicyService.IsPaidRandomRestricted(player),
+		noDuplicate = noDuplicate,
 	})
 	if view == nil then
 		return false
@@ -546,7 +554,7 @@ end
 -- cadeau du jour (DailyGiftService, jamais une Remote). Aucune réserve, aucune pitié, aucun objet secret ; écriture en
 -- un pas, sans yield. (false, "Unavailable") si les coffres sont éteints pour le joueur. Relecture QA m-6 : éclats au
 -- plafond -> l'objet est donné, les éclats en trop sont perdus et journalisés (jamais "Cap" pour un coffre de glace).
-function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
+function ChestService.OpenIce(player: Player, floor: string, noDuplicate: boolean?): (boolean, string?)
 	if not enabled(player) then
 		return false, "Unavailable"
 	end
@@ -583,6 +591,7 @@ function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 		iceFloor = floor,
 		-- Relecture QA m-6 : éclats au plafond -> le coffre s'ouvre quand même, le surplus d'éclats est perdu (journal).
 		clipShards = true,
+		noDuplicate = noDuplicate == true,
 	}, rng)
 	if batch.opened <= 0 then
 		return false, if batch.stopped == "Cap" then "Cap" else "Invalid"
@@ -594,6 +603,50 @@ function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 	stats.ice += 1
 	commit(player, data, "Glow", batch, before, floor, if floor == "Epic" then "IceEpic" else "IceKey")
 	return true, nil
+end
+
+-- DEC-155 point 2 : objet OFFERT par le jeu (Catalog.GiftIds : le lagopède du 1er cadeau du jour), appelé par
+-- DailyGiftService seulement (jamais une Remote). Possédé tout de suite, sans tirage ni éclats ; `equip` : posé dans sa
+-- place d'équipement si elle est libre (le compagnon suit le joueur dès que Features.Companions est allumé). Déjà
+-- possédé : rien ne change (vrai). Ne dépend PAS de Features.Chests (la collection est toujours sauvegardée).
+-- Écriture en un pas, sans yield, puis MarkDirty. false : objet non offert ou profil absent.
+function ChestService.GrantGiftItem(player: Player, itemId: string, equip: boolean): boolean
+	local entry = Catalog.ById[itemId]
+	if entry == nil or not Catalog.GiftIds[itemId] then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local collection = profile.Data.collection
+	local changed = false
+	if collection.owned[itemId] ~= true then
+		local owned = table.clone(collection.owned)
+		owned[itemId] = true
+		collection.owned = owned
+		changed = true
+	end
+	local slot = entry.equip
+	if
+		equip
+		and slot ~= nil
+		and slot ~= "Emote"
+		and (collection.equip[slot] == nil or collection.equip[slot] == "")
+	then
+		local equipped = table.clone(collection.equip)
+		equipped[slot] = itemId
+		collection.equip = equipped
+		changed = true
+	end
+	if changed then
+		PlayerDataService.MarkDirty(player)
+		if enabled(player) then
+			ChestService.SendState(player)
+			refreshOdds(player)
+		end
+	end
+	return true
 end
 
 -- Lot G5 (quêtes, ECONOMIE_BOUTIQUE_V2 §4.1) : coffres GAGNÉS ajoutés à la réserve et éclats, décidés par le serveur

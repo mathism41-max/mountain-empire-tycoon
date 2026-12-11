@@ -37,8 +37,10 @@ RUNS = 60
 # =====================================================================================================================
 # PROPOSITION (miroir de COFFRES_V7 §16.1 à §16.3)
 # =====================================================================================================================
-ONE_IN = V7.CHEST_LIMITED_ONE_IN  # chance PAR OBJET, validée par le créateur
-N_CHEST_LTD = len(V7.CHEST_LIMITED)
+ONE_IN = V7.CHEST_LIMITED_ONE_IN  # chance PAR OBJET : DEC-156 point 4 (2026-12-11), N de COFFRES_V7 divisé par 2
+# DEC-156 point 4 : 3 Limited de coffre à la sortie (Config/EconomyShop.ChestLimitedIds ; COLLECTION_LANCEMENT §6).
+CHEST_LIMITED_LAUNCH = ["LtdCometIce", "LtdBoardShootingStar", "LtdSkyStars"]
+N_CHEST_LTD = len(CHEST_LIMITED_LAUNCH)
 # DEC-106, correction du 2026-12-09 18:18 UTC : PAS de quantité limitée. Ni stock total, ni robinet par jour ; la
 # ligne de chance ne disparaît jamais pour cause de stock. Le numéro de série (n° 1, 2, 3…) reste affiché, SANS maximum.
 STOCK = None
@@ -153,15 +155,16 @@ def main():
         r1 = sum(n / ONE_IN[k] for k, n in o.items())
         rate[pr] = r1
         print(f"  {pr:<8} ouvertures par an : " + ", ".join(f"{k} {n:.0f}" for k, n in sorted(o.items())) +
-              f" ; un Limited précis : {r1:.3f} par an (1 tous les {1 / r1:.1f} ans) ; l'un des 5 : "
+              f" ; un Limited précis : {r1:.3f} par an (1 tous les {1 / r1:.1f} ans) ; l'un des {N_CHEST_LTD} : "
               f"{N_CHEST_LTD * r1:.2f} par an ; un Divin précis : {div_item[pr]:.2f} par an")
     avg = sum(POP_MIX[p] * rate[p] for p in POP_MIX)
     print(f"  moyenne de la population (60/30/10) : {avg:.4f} exemplaire d'un objet précis par joueur et par an")
     check("L1. un Limited de coffre précis est au moins 10 fois plus rare qu'un Divin précis, pour chaque profil "
           "(DEC-106 : « plus rares que le Divin »)", all(rate[p] * 10 <= div_item[p] for p in rate),
           ", ".join(f"{p} {div_item[p] / rate[p]:.0f}x" for p in rate))
-    check("L1b. le très actif n'a pas la collection des 5 en un an (espérance de l'un des 5 < 5 par an)",
-          N_CHEST_LTD * rate["active"] < 5, f"{N_CHEST_LTD * rate['active']:.2f}")
+    check(f"L1b. le très actif n'a pas la collection des {N_CHEST_LTD} en un an (espérance de l'un des {N_CHEST_LTD} "
+          f"< {N_CHEST_LTD} par an)",
+          N_CHEST_LTD * rate["active"] < N_CHEST_LTD, f"{N_CHEST_LTD * rate['active']:.2f}")
 
     # ----- L2. Sans stock (DEC-106, 18:18 UTC) : exemplaires distribués, numéro de série sans maximum
     print("\n=== L2. Sans stock ni robinet (DEC-106, correction de 18:18 UTC) : exemplaires distribués et numéros ===")
@@ -181,7 +184,7 @@ def main():
           "DAILY_RELEASE_DAYS vides)", STOCK is None and DAILY_RELEASE_DAYS is None)
 
     # ----- L5. « 1 sur N » par objet : tirage proposé (un seul nombre uniforme) contre tirages successifs
-    print("\n=== L5. « 1 sur N » PAR OBJET (DEC-106, 18:10 UTC) : un seul tirage uniforme, 5 lignes disjointes ===")
+    print("\n=== L5. « 1 sur N » PAR OBJET (DEC-106, 18:10 UTC) : un seul tirage uniforme, lignes disjointes ===")
     rng = random.Random(106)
     draws = 3_000_000
     n_aur = ONE_IN["Glow"]
@@ -205,11 +208,12 @@ def main():
           f"(écart {1 - seq_bias[-1] * n_aur:.3%}) ; tirage unique : exactement 1 sur N pour chacun".replace("_", " "))
     for kind, n in sorted(ONE_IN.items(), key=lambda kv: kv[1]):
         total = N_CHEST_LTD / n
-        print(f"  {kind:<7} : chaque Limited 1 sur {n:>6_} = {100 / n:.4f} % ; l'un des 5 : 1 sur {n / N_CHEST_LTD:>6_.0f} "
+        print(f"  {kind:<7} : chaque Limited 1 sur {n:>6_} = {100 / n:.4f} % ; l'un des {N_CHEST_LTD} : 1 sur {n / N_CHEST_LTD:>6_.0f} "
               f"= {100 * total:.4f} % ; le reste des chances par rareté × (1 − {total:.5f})".replace("_", " "))
     check("L5. tirage proposé (un seul nombre uniforme, lignes disjointes) : chaque Limited sort à 1 sur N, à 4 "
           "écarts-types près sur 3 millions d'ouvertures de l'aurore", worst <= 4.0, f"{worst:.1f}")
-    check("L5b. les chances affichées font 100 % : 5 lignes Limited à 1/N + raretés × (1 − 5/N), pour chaque coffre",
+    check(f"L5b. les chances affichées font 100 % : {N_CHEST_LTD} lignes Limited à 1/N + raretés × (1 − {N_CHEST_LTD}/N), "
+          "pour chaque coffre",
           all(abs(N_CHEST_LTD / n + (1 - N_CHEST_LTD / n) - 1) < 1e-12 for n in ONE_IN.values()))
 
     # ----- L3. Ciel étoilé
