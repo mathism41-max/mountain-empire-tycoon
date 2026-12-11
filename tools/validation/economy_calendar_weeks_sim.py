@@ -444,7 +444,12 @@ def main():
     diffs = [n for n in want if core(want[n]) != core(got[n])]
     diffs += [f"générée {d + 1}" for d in range(7) if core(a_gen[d]) != core(from_cfg(daily_cfg["Days"][d]))]
     g1 = from_cfg(daily_cfg["FirstWeek"][0])
-    if not (g1["party"] == 300 and g1["chests"] == ["Pine"] and g1["m"] == 0 and core(f2[0])["chests"] == ["Pine"]):
+    # DEC-156 point 3 (créateur, 2026-12-11) : le 1er cadeau = Fête x2 + lagopède OFFERT (Catalog.GiftIds), sans coffre
+    # en pin. Le modèle (f2) garde ce pin : la collection simulée est un peu PLUS rapide que la Config (marge prudente
+    # pour les gardes « pas plus vite »).
+    g1_items = list(daily_cfg["FirstWeek"][0].get("items", []))
+    if not (g1["party"] == 300 and g1["chests"] == [] and g1_items == ["PalPtarmigan"] and g1["m"] == 0
+            and core(f2[0])["chests"] == ["Pine"]):
         diffs.append(1)
     ice_ok = G.read_first_gift_ice() == {2: "Epic", 3: "Legendary"} and G.read_ice_key_milestones() == [14]
     chk("K1 Config Daily (DEC-147) = v3 validée (chien Mythique) : cadeaux 1 et 4 à 14 avec les cosmétiques, semaine "

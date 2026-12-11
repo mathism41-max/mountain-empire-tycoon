@@ -269,8 +269,12 @@ def main():
           and sum(odds["Glow"].values()) == 10_000 and sum(odds["IceKey"].values()) == 4_200 and nth == 30,
           ", ".join(f"{k} {v:.2f} min" for k, v in value.items()))
     src = open(L.SHOP, encoding="utf-8").read()
-    check("K4", "EconomyShop.ChestLimitedIds vide : aucun Limited de coffre au lancement (la ligne E « Limited » "
-          "concerne la suite)", re.search(r"ChestLimitedIds = table\.freeze\(\{\}", src) is not None)
+    # DEC-156 point 4 (créateur, 2026-12-11) : 3 Limited de coffre dès la sortie. Leur valeur n'entre pas dans les
+    # prix Robux (aucun éclat, jamais vendus) : la ligne E « Limited » reste hors du calcul.
+    ltd = re.search(r"ChestLimitedIds = table\.freeze\(\{([^}]*)\}", src)
+    check("K4", "EconomyShop.ChestLimitedIds = les 3 Limited de DEC-156 (comète de glace, planche étoile filante, ciel "
+          "étoilé) ; hors de la valeur des coffres", ltd is not None and sorted(re.findall(r'"(\w+)"', ltd.group(1)))
+          == ["LtdBoardShootingStar", "LtdCometIce", "LtdSkyStars"])
 
     ok = all(results)
     print(f"\nRésultat : {'TOUS LES CONTRÔLES PASSENT' if ok else 'ÉCHECS'} ({sum(results)}/{len(results)})")
