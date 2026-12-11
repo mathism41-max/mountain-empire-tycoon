@@ -14,6 +14,8 @@
 -- - noms seulement dans la fiche de droite (Strings.Refonte.Tree.Skills).
 -- Règles : affichage indicatif avec SkillTreeRules.CanUnlock (attributs Level, SkillPoints, Skills, Mastery) ; le
 -- serveur décide (Remotes SkillUnlock(id), SkillRespec(), MasteryBuy(branch)). Aucune compétence ne coûte d'argent.
+-- DEC-136 point 3 (SEC-06, lead-luau-developer, strict nécessaire, à relire par ui-ux) : « Rendre mes ❄ » montre le
+-- temps restant avant la prochaine redistribution (attribut RespecReadyAt ; Strings.SkillRespec, FR et EN).
 -- Arbre v2, lot 1 (ui-ux, 2026-12-09 ; ARBRE v2 §2.3, §2.3 bis, §7.1 ; docs/ui/ARBRE_V2_UI.md) : fiche « avant → après »
 -- en unités du jeu, le % en petit (UI/SkillSheetRules.Lines, valeurs vivantes : ArrivalsPerMinute, Crew, LiftWaitTBar) ;
 -- « Tu verras : … » ; « Prochain palier : encore N achats » ; « Au bout de la branche : <game changer> · niv. N » dès
@@ -108,7 +110,35 @@ local sheet: {
 	respec: TextButton,
 }
 local respecArmedUntil = 0
+local respecTicking = false
 local pendingUnlock = false
+local RS = Strings.SkillRespec -- DEC-136 point 3 : 1 redistribution / 20 h (textes du lead, à relire par ui-ux)
+
+-- DEC-136 point 3 (SEC-06) : secondes avant la prochaine redistribution, d'après l'attribut RespecReadyAt posé par le
+-- serveur (heure serveur). Affichage seulement : le serveur revérifie à chaque demande.
+local function respecWait(): number
+	return math.max(0, math.ceil(RefonteView.Number(ATTR.RespecReadyAt) - RefonteView.ServerNow()))
+end
+
+-- Texte du bouton « Rendre mes ❄ » : confirmation armée, temps restant, ou libellé normal. Pendant l'attente, se
+-- redessine seul (toutes les 20 s, chaque seconde sous 2 min) ; s'arrête quand la redistribution redevient permise.
+local function renderRespec()
+	if sheet == nil then
+		return
+	end
+	if os.clock() <= respecArmedUntil then
+		return
+	end
+	local wait = respecWait()
+	sheet.respec.Text = if wait > 0 then Strings.Fill(RS.Wait, { time = Strings.RespecTime(wait) }) else T.Respec
+	if wait > 0 and not respecTicking then
+		respecTicking = true
+		task.delay(if wait > 120 then 20 else 1, function()
+			respecTicking = false
+			renderRespec()
+		end)
+	end
+end
 
 -- ===== Lecture de l'état =====
 
@@ -622,18 +652,27 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 	})
 	respec.Activated:Connect(function()
 		local now = os.clock()
+		-- DEC-136 point 3 : pendant l'attente, refus tout de suite avec le temps restant (le serveur décide aussi).
+		local wait = respecWait()
+		if wait > 0 then
+			respecArmedUntil = 0
+			Feedback.Play("Refuse", { gui = respec })
+			Components.call(deps.hud, "Refuse", Strings.RespecRefusal("Cooldown", wait))
+			renderRespec()
+			return
+		end
 		if now > respecArmedUntil then
 			respecArmedUntil = now + RESPEC_CONFIRM_SECONDS
-			respec.Text = T.RespecConfirm
+			respec.Text = Strings.Fill(RS.Confirm, { h = math.floor(TREE.RespecCooldownSeconds / 3600 + 0.5) })
 			task.delay(RESPEC_CONFIRM_SECONDS, function()
 				if os.clock() >= respecArmedUntil then
-					respec.Text = T.Respec
+					renderRespec()
 				end
 			end)
 			return
 		end
 		respecArmedUntil = 0
-		respec.Text = T.Respec
+		renderRespec()
 		if not deps.send("SkillRespec") then
 			Feedback.Play("Refuse")
 			Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
@@ -653,6 +692,8 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 		respec = respec,
 	}
 	layoutTrees(false)
+	player:GetAttributeChangedSignal(ATTR.RespecReadyAt):Connect(renderRespec)
+	renderRespec()
 	-- Aide du projecteur « Choisis ta 1re compétence » (DEC-108, scénario §2, 2e temps) : aucune compétence encore, au
 	-- moins un point ; le nœud achetable du sapin du milieu, sinon d'un voisin visible. L'onglet Arbre doit être affiché
 	-- (SpotlightBridge vérifie la visibilité réelle). 1er temps : HintSkillOpen ci-dessous.
@@ -857,6 +898,7 @@ function SkillTreeView.Refresh()
 		renderTree(trees[branch], current)
 	end
 	SkillTreeView.RefreshSheet()
+	renderRespec()
 end
 
 -- Centre la rangée sur la branche `position` (1..8) ; `reselect` : la sélection passe au 1er nœud utile du sapin.
@@ -980,6 +1022,10 @@ function SkillTreeView.OnResult(result: any)
 		else
 			Feedback.Play("Star")
 		end
+	elseif result.action == "SkillRespec" then
+		-- DEC-136 point 3 : trop tôt (temps restant du serveur) ou rien à rendre.
+		Feedback.Play("Refuse", { gui = sheet.respec })
+		Components.call(deps.hud, "Refuse", Strings.RespecRefusal(result.error, result.waitSeconds))
 	else
 		Feedback.Play("Refuse", { gui = sheet.unlock })
 		local refusal = result.refusal

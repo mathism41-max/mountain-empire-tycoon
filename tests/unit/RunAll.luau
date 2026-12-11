@@ -101,6 +101,7 @@ local EXPECTED_SPECS = {
 	"Refonte.spec",
 	"RefonteB2.spec",
 	"Relief.spec",
+	"Respec.spec", -- 2026-12-11 : DEC-136 point 3 (SEC-06), 1 redistribution des ❄ toutes les 20 h réelles
 	"RigHold.spec", -- 2026-12-10 : test PS5 de « L'héritage » : accessoires soudés au corps, clé tenue dans la paume, Steve en R15
 	"RenownQuarters.spec", -- 2026-12-09 : quartiers de renommée, option A (MODELES_STATION §8.1, tests (a) à (e))
 	"RobuxShop.spec", -- 2026-12-10 : boutique Robux (DEC-118) : reçus idempotents, pack 24 h, ×2 du pack, pass ×2, budget

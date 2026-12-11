@@ -176,6 +176,8 @@ function RefonteSave.Encode(fields: RefonteFields): EncodedRefonteFields
 			pb = progress.pointsBonus,
 			sk = sortedKeys(progress.skills),
 			ms = cloneCounts(progress.mastery),
+			-- DEC-136 point 3 : dernière réattribution, écrite seulement si posée (profils d'avant : clé absente).
+			ra = if progress.respecAt and progress.respecAt > 0 then progress.respecAt else nil,
 			rc = {
 				c = cloneCounts(records.copies),
 				s = cloneCounts(records.steps),
@@ -365,6 +367,9 @@ local function decodeProgress(raw: unknown, tally: Tally): Refonte.ProgressData
 			beauty = decodeCounts(rc.b, isRecordKey, 0, 100, SCHEMA.MaxRecordKeys, tally),
 			revenue = clampInt(rc.r, 0, SCHEMA.MaxRevenueRank, 0, tally),
 		},
+		-- DEC-136 point 3 : absent = nil (jamais : 1re réattribution permise) ; hors bornes = borné (compté). Une date
+		-- dans le futur est gardée telle quelle : SkillTreeRules.RespecWait la ramène à « maintenant ».
+		respecAt = if r.ra == nil then nil else clampInt(r.ra, 0, INT_MAX, 0, tally),
 	}
 end
 

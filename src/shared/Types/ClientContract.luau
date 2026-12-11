@@ -172,6 +172,9 @@ local PlayerAttributes = table.freeze({
 	SkillPoints = "SkillPoints", -- number : ❄ disponibles (dérivés, SkillTreeRules.AvailablePoints)
 	Skills = "Skills", -- string : compétences acquises, identifiants triés séparés par des virgules
 	Mastery = "Mastery", -- string : « BRANCHE=n » séparés par des virgules (maîtrises, cosmétique)
+	-- DEC-136 point 3 (SEC-06) : secondes UNIX serveur où la prochaine réattribution sera permise (0 ou passé = permise ;
+	-- comparer à workspace:GetServerTimeNow()). Affichage seulement : le serveur revérifie (SkillTreeRules.RespecWait).
+	RespecReadyAt = "RespecReadyAt", -- number
 	Crew = "Crew", -- string : « Poste=embauché(0|1):Speed:Kindness:Extra » séparés par des virgules (ex. « Tickets=1:2:1:0 »)
 	BoostStock = "BoostStock", -- string : « Party=n,Speed=n » (boosts gratuits en réserve)
 	PartyEndsAt = "PartyEndsAt", -- number : fin de la Fête (secondes UNIX serveur ; comparer à workspace:GetServerTimeNow()), 0 = aucune
@@ -719,6 +722,8 @@ export type ActionResult = {
 	-- BagUse refusé (QA m2) : raison exacte ("CupsFull", "AtMax", "NoCharge", "Recharging", "Active", "SkyResting",
 	-- "Cooldown", "Empty"…)
 	waitSeconds: number?, -- BagUse refusé (QA m2) : secondes avant de réessayer (« Le ciel se repose : encore X min »)
+	-- SkillRespec refusé "Cooldown" (DEC-136 point 3) : secondes avant la prochaine réattribution (20 h au plus) ;
+	-- SkillRespec refusé "Current" : aucune compétence à rendre (la réattribution n'est pas consommée).
 	-- Refonte (B2) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement.
 	xp: number?, -- XP gagnée par cette action (0 si record déjà atteint)
 	padId: string?, -- PadBuy : bouton acheté

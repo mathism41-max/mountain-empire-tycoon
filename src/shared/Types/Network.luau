@@ -680,7 +680,7 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
 		description = "Client -> serveur : acheter une compétence (identifiant)",
 	},
-	-- Client -> serveur : () rendre tous ses ❄ des branches (gratuit, confirmation côté interface).
+	-- Client -> serveur : () rendre tous ses ❄ des branches (gratuit, confirmation côté interface ; DEC-136 : 1 / 20 h).
 	SkillRespec = {
 		kind = "RemoteEvent",
 		direction = "ToServer",

@@ -27,7 +27,8 @@
 --   ProgressService.SetLevelForDebug(player, level): boolean  -- Studio
 --   ProgressService.AlignRecordsForDebug(player): boolean    -- Studio : records alignés sans XP
 -- Remotes : SkillUnlock(skillId), SkillRespec(), MasteryBuy(branch). Remote serveur -> client : ProgressEvent.
--- Attributs Player : Level, Xp, XpNeeded, SkillPoints, Skills, Mastery.
+-- SkillRespec (DEC-136 point 3, SEC-06) : 1re tout de suite, puis 1 toutes les 20 h réelles (progress.respecAt, os.time).
+-- Attributs Player : Level, Xp, XpNeeded, SkillPoints, Skills, Mastery, RespecReadyAt.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -112,6 +113,7 @@ local function publish(player: Player, p: ProgressData)
 		end
 	end
 	player:SetAttribute(PATTR.Mastery, table.concat(mastery, ","))
+	player:SetAttribute(PATTR.RespecReadyAt, SkillTreeRules.RespecReadyAt(p.respecAt, os.time()))
 end
 
 -- Remplace le champ `progress` par une copie modifiée (aucune écriture « .level = » : check_field_ownership).
@@ -124,6 +126,7 @@ local function replace(data: any, p: ProgressData, changes: { [string]: any }): 
 		skills = changes.skills or p.skills,
 		mastery = changes.mastery or p.mastery,
 		records = p.records,
+		respecAt = if changes.respecAt ~= nil then changes.respecAt else p.respecAt,
 	}
 	data.progress = out
 	return out
@@ -394,13 +397,28 @@ local function onSkillUnlock(player: Player, skillIdArg: unknown)
 	ProgressService.SkillsChanged:Fire(player)
 end
 
+-- DEC-136 point 3 (SEC-06) : 1re réattribution tout de suite, puis 1 toutes les Tree.RespecCooldownSeconds (20 h
+-- réelles, os.time() du serveur). Trop tôt : "Cooldown" + waitSeconds ; aucune compétence : "Current" (rien n'est
+-- consommé). La date est posée dans le même remplacement du champ que les compétences vidées (une seule sauvegarde).
 local function onSkillRespec(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		sendResult(player, { action = "SkillRespec", ok = false, error = "NotLoaded" })
 		return
 	end
-	local p = replace(profile.Data, profile.Data.progress, { skills = {} })
+	local now = os.time()
+	local current = profile.Data.progress
+	local ok, refusal, wait = SkillTreeRules.CanRespec(current.skills, current.respecAt, now)
+	if not ok then
+		sendResult(player, {
+			action = "SkillRespec",
+			ok = false,
+			error = (if refusal == "Wait" then "Cooldown" else "Current") :: any, -- Station.ActionError
+			waitSeconds = if refusal == "Wait" then wait else nil,
+		})
+		return
+	end
+	local p = replace(profile.Data, current, { skills = {}, respecAt = now })
 	recomputeTotals(player, p)
 	publish(player, p)
 	PlayerDataService.MarkDirty(player)

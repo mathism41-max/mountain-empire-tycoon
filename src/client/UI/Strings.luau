@@ -5836,4 +5836,62 @@ Strings.SaveBanner = deepFreeze({
 	Saved = "Sauvegardé !",
 })
 
+-- DEC-136 point 3 (SEC-06, 2026-12-11) : redistribution des ❄ de l'arbre (UI/SkillTreeView, bouton « Rendre mes ❄ »).
+-- La 1re est gratuite et tout de suite, puis une toutes les 20 h réelles (le serveur décide, attribut RespecReadyAt).
+-- Écrit par le lead-luau-developer (strict nécessaire) : À RELIRE par ui-ux. Bouton en TextScaled : textes courts.
+Strings.SkillRespec = deepFreeze({
+	Wait = "Rendre mes ❄ · dans {time}", -- bouton pendant l'attente
+	Confirm = "Rendre tes ❄ ? Suivante dans {h} h", -- 2e pression pour confirmer ({h} : Config, 20)
+	Refused = "Prochaine redistribution dans {time}", -- refus du serveur (ou bouton pressé pendant l'attente)
+	Empty = "Aucun ❄ à rendre", -- aucune compétence acquise (rien n'est consommé)
+	Hours = "{h} h {m}", -- « 19 h 05 »
+	HoursOnly = "{h} h",
+	Minutes = "{m} min",
+	Seconds = "{s} s",
+	English = {
+		Wait = "Return my ❄ · in {time}",
+		Confirm = "Return your ❄? Next in {h} h",
+		Refused = "Next reset in {time}",
+		Empty = "No ❄ to return",
+		Hours = "{h} h {m}",
+		HoursOnly = "{h} h",
+		Minutes = "{m} min",
+		Seconds = "{s} s",
+	},
+})
+
+-- Temps restant avant la prochaine redistribution : « 20 h », « 19 h 05 », « 12 min », « 40 s ». Arrondi à la minute
+-- SUPÉRIEURE au-delà d'une minute (jamais « 0 min » pendant l'attente) ; valeur absurde : 0 s.
+function Strings.RespecTime(seconds: number): string
+	local S = Strings.SkillRespec
+	local total = if typeof(seconds) == "number"
+			and seconds == seconds
+			and seconds ~= math.huge
+		then math.max(0, math.ceil(seconds))
+		else 0
+	if total < 60 then
+		return Strings.Fill(S.Seconds, { s = total })
+	end
+	local minutes = math.ceil(total / 60)
+	if minutes < 60 then
+		return Strings.Fill(S.Minutes, { m = minutes })
+	end
+	local hours, rest = minutes // 60, minutes % 60
+	if rest == 0 then
+		return Strings.Fill(S.HoursOnly, { h = hours })
+	end
+	return Strings.Fill(S.Hours, { h = hours, m = string.format("%02d", rest) })
+end
+
+-- Refus de SkillRespec : « Cooldown » (temps restant du serveur), « Current » (rien à rendre), sinon RefonteError.
+function Strings.RespecRefusal(code: string?, waitSeconds: any): string
+	if code == "Cooldown" then
+		local wait = if typeof(waitSeconds) == "number" then waitSeconds else 0
+		return Strings.Fill(Strings.SkillRespec.Refused, { time = Strings.RespecTime(wait) })
+	elseif code == "Current" then
+		return Strings.SkillRespec.Empty
+	end
+	return Strings.RefonteError(code)
+end
+
 return table.freeze(Strings)
