@@ -100,6 +100,10 @@ local NoveltyQueue: Config = {
 		}),
 		-- Tuile « Construire » révélée au carnet (nom + pastille) : même moment que le carnet, ni écart ni calme.
 		["Reveal:Build"] = entry({ priority = 75, paced = false, hold = 3, calmExempt = { Notebook = true } }),
+		-- Nouveau début, interface bouton par bouton (UI/HudRevealRules, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §5) : après
+		-- l'accueil, Quêtes d'abord (DEC-158 : « vers 3:00 la 1re quête »), avant le carrousel (55) ; Carte et
+		-- Améliorations gardent la famille Reveal (45), une par minute.
+		["Reveal:Journal"] = entry({ priority = 56, paced = true, hold = 3 }),
 		-- Coffre de Marcel (guide obligatoire 4) : réplique puis scène ; 60 s de calme ensuite.
 		MarcelChest = entry({ priority = 80, paced = true, calmAfter = "Chest" }),
 		-- Autres guides du projecteur existants (seulement juste à temps).

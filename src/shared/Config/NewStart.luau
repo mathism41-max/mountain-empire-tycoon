@@ -303,6 +303,28 @@ local NewStart = {
 	-- Lina au volant de la dameuse : cachée avant ce chapitre (NOUVEAU_DEBUT_TEXTES §5 Q3 ; GroomerFxController).
 	LinaDriverFromChapter = 7,
 
+	-- Tour du joueur à sens unique (DEC-137 point 1, plan précis §2.3 ; spec docs/ui/NOUVEAU_DEBUT_INTERFACE.md §1) :
+	-- les empreintes de la Lueur (UI/PadGuide) suivent ce tour quand le joueur ET la cible sont sur la place
+	-- (Utilities/PlazaLoopRules). Points de passage en mètres, dans le sens du tour : plaque skieurs de l'arche, devant
+	-- le café (à gauche), entre la location et le guichet, derrière le guichet (tapis), gare aval du téléski, devant la
+	-- buvette (à droite), retour à l'arche. ≈ 153 m, ≈ 19 s à 8 m/s. Affichage seulement (aucune règle de jeu).
+	PlayerLoop = {
+		points = {
+			v(5.9, -79), -- plaque skieurs (Layout.skiersPad)
+			v(40, -60), -- devant le café (façade à x ≈ 43,8)
+			v(28, -44), -- entre la location (x ≥ 29,6) et le guichet (x ≤ 26), devant
+			v(28, -33), -- même passage, derrière
+			v(20, -33), -- tapis du guichet (Layout.counterMat, 1 m plus loin)
+			v(20, -21), -- devant la gare aval (Layout.liftLine.bottom, 5 m avant)
+			v(1, -60), -- devant la buvette (façade à x ≈ -3,4)
+		},
+		nearMeters = 14, -- joueur ou cible à plus de 14 m du tour : empreintes en ligne droite (comme avant)
+		-- Sens unique, sauf si le chemin à rebours est au plus cette part du chemin dans le sens du tour (guichet -> café :
+		-- 36 m à rebours contre 123 m dans le sens ; le simulateur garde le café à 0:57). 0 = sens unique strict.
+		backwardShare = 0.5,
+		reachedMeters = 3.5, -- point de passage atteint : on vise le suivant (au-delà des 3 m où PadGuide efface les pas)
+	} :: NewStartTypes.PlayerLoopSpec,
+
 	-- ===== Lot 11 : chalet dans l'arbre (fiche import-chalet-arbre-2026-12-11 ; accord d'import du créateur) =====
 	-- A en lisière gauche (bande plate entre la marge de la piste et la crête), B côté Lac (bord droit du front de
 	-- neige) ; Treehouse_B en réserve (A bis de la fiche), gardé pour les profils qui l'ont déjà choisi.

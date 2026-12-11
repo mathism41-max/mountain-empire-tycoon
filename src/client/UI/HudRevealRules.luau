@@ -1,0 +1,172 @@
+--!strict
+-- HudRevealRules : interface qui apparaît bouton par bouton au nouveau début (DEC-137 point 7, DEC-158 « boutons révélés au fil du besoin », point 5 du 2026-12-11) : au début, seulement l'argent (et Paramètres, toujours) ; chaque bouton apparaît, avec son animation, au moment où il devient utile. Pur. Propriétaire : lead-luau-developer (main sur src/client/UI pour ce chantier, accord du Studio Director ; relecture ui-ux).
+-- Spécification : docs/ui/NOUVEAU_DEBUT_INTERFACE.md §5 ; tests : tests/unit/NewStartUi.spec.
+--
+-- Clés gérées (les autres, dont Paramètres et l'argent, sont toujours là) :
+--   "Journal" (Quêtes), "Map" (Carte), "Station" (Améliorations / Ma station), "Build" (Construire), "Reputation"
+--   (plaque de réputation en haut à droite). Le niveau a déjà sa règle (attribut LevelVisible), la Boutique aussi
+--   (DEC-156 point 5 : après le 1er cadeau, CarnetRules.MedallionState).
+--
+-- Règles :
+-- - Drapeau du nouveau début éteint : tout est là, comme avant (aucun changement).
+-- - Décision prise UNE fois, DecideSeconds après le chargement du profil (DataState = "Loaded" ; les attributs posés
+--   juste après, comme WelcomeOver, ont le temps d'arriver) : un joueur qui REVIENT
+--   (accueil déjà fini : WelcomeOver, « L'héritage » déjà vue, ou carnet reçu) voit toute son interface tout de suite,
+--   sans animation, Construire compris (verrouillé avant le carnet, comme avant). Avant cette décision, les boutons
+--   gérés restent cachés (pas de clignotement « tout puis rien » au chargement).
+-- - Joueur qui DÉCOUVRE (nouveau départ) : argent et Paramètres seulement ; puis, à la fin de l'accueil (« L'héritage »
+--   vue ou WelcomeOver pendant la session, téléski ouvert) : Quêtes, Carte, Améliorations, chacun à son tour dans la
+--   file unique des nouveautés (Controllers/NoveltyQueue : une nouveauté par minute, calme de 60 s après la
+--   cinématique) ; la réputation apparaît avec la Carte ; Construire apparaît au carnet (phase FreeBuild), jamais
+--   verrouillé avant.
+-- - Un bouton voulu mais pas encore montré (la file attend) apparaît quand même après ForceSeconds, sans animation :
+--   rien ne reste caché indéfiniment.
+--
+-- API :
+--   HudRevealRules.New(): State
+--   HudRevealRules.Update(state, input): { string }   -- clés devenues voulues à ce passage (dans l'ordre de la file)
+--   HudRevealRules.Visible(state, key): boolean        -- le bouton est-il affiché ?
+--   HudRevealRules.Pending(state): { string }          -- voulues, pas encore montrées (ordre de la file)
+--   HudRevealRules.MarkShown(state, key)               -- la file a donné son tour (animation jouée)
+--   HudRevealRules.Overdue(state, now): { string }     -- voulues depuis ForceSeconds sans tour : à montrer sans animation
+
+export type Input = {
+	now: number,
+	newStart: boolean, -- Utilities/NewStartLayout.IsOn()
+	loaded: boolean, -- attribut DataState = "Loaded"
+	phase: string?, -- attribut Phase ("Awakening" | "FreeBuild")
+	welcomeOver: boolean, -- attribut WelcomeOver
+	heritageSeen: boolean, -- « Heritage » dans l'attribut CinematicsSeen
+}
+
+export type State = {
+	decided: boolean,
+	loadedAt: number?, -- 1er passage avec le profil chargé
+	newStart: boolean,
+	returning: boolean,
+	wantedAt: { [string]: number },
+	order: { string },
+	shown: { [string]: boolean },
+}
+
+local HudRevealRules = {}
+
+HudRevealRules.Keys = table.freeze({ "Journal", "Map", "Station", "Build", "Reputation" })
+-- Ordre d'apparition après l'accueil (DEC-158 : « vers 3:00 la 1re quête », puis la carte, puis les améliorations).
+HudRevealRules.AfterWelcome = table.freeze({ "Journal", "Map", "Station" })
+-- Montrée en même temps qu'une autre (pas de tour à elle dans la file).
+HudRevealRules.Companions = table.freeze({ Map = "Reputation" } :: { [string]: string })
+HudRevealRules.ForceSeconds = 180 -- au-delà, montré sans attendre la file (joueur absent, file bloquée)
+HudRevealRules.DecideSeconds = 1.5 -- attente après le chargement avant de décider « revient » ou « découvre »
+
+local MANAGED: { [string]: boolean } = {}
+for _, key in HudRevealRules.Keys do
+	MANAGED[key] = true
+end
+
+function HudRevealRules.New(): State
+	return {
+		decided = false,
+		loadedAt = nil,
+		newStart = false,
+		returning = false,
+		wantedAt = {},
+		order = {},
+		shown = {},
+	}
+end
+
+local function startOver(input: Input): boolean
+	return input.welcomeOver or input.heritageSeen or input.phase == "FreeBuild"
+end
+
+local function want(state: State, key: string, now: number, out: { string })
+	if state.wantedAt[key] ~= nil or state.shown[key] then
+		return
+	end
+	state.wantedAt[key] = now
+	table.insert(state.order, key)
+	table.insert(out, key)
+end
+
+function HudRevealRules.Update(state: State, input: Input): { string }
+	local out: { string } = {}
+	-- Drapeau basculé en cours de Play (Studio : MET_Debug « NewStart ») : nouvelle décision.
+	if state.decided and input.newStart ~= state.newStart then
+		state.decided, state.returning, state.loadedAt = false, false, nil
+		table.clear(state.wantedAt)
+		table.clear(state.order)
+		table.clear(state.shown)
+	end
+	if not state.decided then
+		if not input.newStart then
+			state.decided, state.newStart, state.returning = true, false, true
+		elseif input.loaded then
+			local loadedAt = state.loadedAt or input.now
+			state.loadedAt = loadedAt
+			if input.now - loadedAt >= HudRevealRules.DecideSeconds then
+				state.decided, state.newStart = true, true
+				state.returning = startOver(input)
+			end
+		end
+		if state.decided and state.returning then
+			for _, key in HudRevealRules.Keys do
+				state.shown[key] = true
+			end
+		end
+		return out
+	end
+	if state.returning then
+		return out
+	end
+	if startOver(input) then
+		for _, key in HudRevealRules.AfterWelcome do
+			want(state, key, input.now, out)
+		end
+	end
+	if input.phase == "FreeBuild" then
+		want(state, "Build", input.now, out)
+	end
+	return out
+end
+
+function HudRevealRules.Visible(state: State, key: string): boolean
+	if not MANAGED[key] then
+		return true
+	end
+	if not state.decided then
+		return false
+	end
+	return state.shown[key] == true
+end
+
+function HudRevealRules.Pending(state: State): { string }
+	local list: { string } = {}
+	for _, key in state.order do
+		if not state.shown[key] then
+			table.insert(list, key)
+		end
+	end
+	return list
+end
+
+function HudRevealRules.MarkShown(state: State, key: string)
+	state.shown[key] = true
+	local companion = HudRevealRules.Companions[key]
+	if companion then
+		state.shown[companion] = true
+	end
+end
+
+function HudRevealRules.Overdue(state: State, now: number): { string }
+	local list: { string } = {}
+	for _, key in state.order do
+		local at = state.wantedAt[key]
+		if not state.shown[key] and at ~= nil and now - at >= HudRevealRules.ForceSeconds then
+			table.insert(list, key)
+		end
+	end
+	return list
+end
+
+return HudRevealRules

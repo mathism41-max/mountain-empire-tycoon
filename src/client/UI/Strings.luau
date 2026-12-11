@@ -1863,6 +1863,31 @@ Strings.Story = deepFreeze({
 			-- U1 (DEC-111 n° 8, Services/EarlyMomentService) : Marcel offre le 1er coffre vers 18 min de jeu (texte PROVISOIRE,
 			-- ui-ux et narration à relire).
 			MarcelChest = "Tiens, {player}, un coffre de glace de la remise de Steve. Il est pour toi : voyons ce qu'il cache !",
+			-- Nouveau début (DEC-137 ; docs/narrative/NOUVEAU_DEBUT_TEXTES.md §2 v2, narrative-designer ; choix :
+			-- Utilities/MarcelRules.NextNewStart). Aucune touche nommée ; défilent seules (ligne du bas, UI/SubtitleBar).
+			N1 = "Te voilà, {player} ! Avance sur la plaque : la piste de Steve s'ouvre !",
+			N2 = "Les lanternes s'allument, la navette arrive : voici tes premiers skieurs !",
+			N3 = "La vieille buvette de Steve servait le meilleur chocolat de la vallée !",
+			N4 = "Ho là ! Un skieur ! Vite au guichet, il veut son forfait !",
+			N5 = "Viens avec moi, {player}. Je vais te montrer la station de Steve.",
+			N6 = "La cloche du téléski… Trente ans que je ne l'avais pas entendue !",
+			N7 = "Une buvette, pour réchauffer les skieurs qui redescendent !",
+			N8 = "La flèche verte, là-haut : elle fait venir encore plus de skieurs !",
+			N9 = "Ho là ! La plaque, juste devant toi !",
+			N10 = "Suis les empreintes bleues : elles mènent où ça compte.",
+		},
+		-- Anglais des répliques du nouveau début (même source ; branché quand la langue anglaise le sera).
+		HintEnglish = {
+			N1 = "There you are, {player}! Step on the pad and Steve's slope opens!",
+			N2 = "The lanterns light up, the shuttle arrives: here are your first skiers!",
+			N3 = "Steve's old café served the best hot chocolate in the valley!",
+			N4 = "Whoa! A skier! Quick, to the ticket booth, he wants his pass!",
+			N5 = "Come with me, {player}. I'll show you Steve's station.",
+			N6 = "The T-bar bell… I haven't heard it in thirty years!",
+			N7 = "A refreshment stand, to warm up the skiers on their way down!",
+			N8 = "That green arrow up there brings in even more skiers!",
+			N9 = "Whoa there! The pad, right in front of you!",
+			N10 = "Follow the blue footprints: they lead where it matters.",
 		},
 		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
 		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).

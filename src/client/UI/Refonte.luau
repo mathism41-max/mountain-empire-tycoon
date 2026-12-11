@@ -94,6 +94,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
+local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
@@ -139,6 +140,7 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
 local UpgradeArrows = require(script.Parent:WaitForChild("UpgradeArrows"))
+local HudRevealRules = require(script.Parent:WaitForChild("HudRevealRules"))
 local UpgradeHintRules = require(script.Parent:WaitForChild("UpgradeHintRules"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
@@ -221,6 +223,8 @@ local noveltyLooked = false
 local carouselHeld = false
 local dailyHeld = false
 local pendingReveals: { string } = {}
+-- Nouveau début : interface qui apparaît bouton par bouton (UI/HudRevealRules ; docs/ui/NOUVEAU_DEBUT_INTERFACE.md §5).
+local hudReveal = HudRevealRules.New()
 local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
@@ -858,13 +862,23 @@ local function tickMarcel()
 	local awakening = RefonteView.Phase() == "Awakening"
 	local cents = RefonteView.Number(ATTR.Cents)
 	local affordable, leaPadVisible = false, false
+	-- Nouveau début (DEC-137, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §4) : répliques N1 à N10 (MarcelRules.NextNewStart).
+	local newStart = NewStartLayout.IsOn()
+	local padsVisible: { [string]: boolean } = {}
+	local cafeAffordable, buvetteAffordable = false, false
 	if awakening then
 		for _, pad in RefonteView.Pads() do
+			padsVisible[pad.id] = true
 			if pad.id == "HireTickets" then
 				leaPadVisible = true
 			end
 			if pad.serverState == "Open" and pad.price <= cents then
 				affordable = true
+				if pad.id == "CafeCrepes" then
+					cafeAffordable = true
+				elseif pad.id == NewStartProgression.BuvettePad then
+					buvetteAffordable = true
+				end
 			end
 		end
 	end
@@ -894,6 +908,13 @@ local function tickMarcel()
 		queue = queue,
 		frontWait = frontWait,
 		staffed = staffed,
+		newStart = newStart,
+		padsVisible = padsVisible,
+		cafeAffordable = cafeAffordable,
+		buvetteAffordable = buvetteAffordable,
+		boltPending = player:GetAttribute(ATTR.HeritageBoltPending) == true,
+		welcomeOver = player:GetAttribute(ATTR.WelcomeOver) == true,
+		archArrow = newStart and UpgradeArrows.HintShown(),
 	}, memory)
 	if line then
 		noveltyCall("Begin", `Marcel:{line}`)
@@ -901,12 +922,67 @@ local function tickMarcel()
 	end
 end
 
--- Boutons révélés (animation « Nouveau ») : attendent leur tour ; le bouton lui-même est déjà utilisable.
+-- « Heritage » dans les cinématiques vues (écrit par le serveur à la réparation du téléski, avant la cinématique).
+local function heritageSeen(): boolean
+	local text = player:GetAttribute(ATTR.CinematicsSeen)
+	if typeof(text) ~= "string" then
+		return false
+	end
+	for id in string.gmatch(text, "[^,]+") do
+		if id == "Heritage" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nouveau début (point 5 du 2026-12-11) : au début, seulement l'argent et Paramètres ; chaque bouton apparaît à son
+-- tour (file des nouveautés, « Reveal:<clé> », tickReveals). Joueur qui revient : tout, tout de suite.
+local function tickHudReveal()
+	local phase = player:GetAttribute(ATTR.Phase)
+	local wanted = HudRevealRules.Update(hudReveal, {
+		now = os.clock(),
+		newStart = NewStartLayout.IsOn(),
+		loaded = player:GetAttribute(ATTR.DataState) == "Loaded",
+		phase = if typeof(phase) == "string" then phase else nil,
+		welcomeOver = player:GetAttribute(ATTR.WelcomeOver) == true,
+		heritageSeen = heritageSeen(),
+	})
+	for _, key in wanted do
+		if not table.find(pendingReveals, key) then
+			table.insert(pendingReveals, key)
+		end
+	end
+	-- Rien ne reste caché indéfiniment : montré sans animation après HudRevealRules.ForceSeconds.
+	for _, key in HudRevealRules.Overdue(hudReveal, os.clock()) do
+		HudRevealRules.MarkShown(hudReveal, key)
+		local index = table.find(pendingReveals, key)
+		if index then
+			table.remove(pendingReveals, index)
+		end
+	end
+	for _, key in HudRevealRules.Keys do
+		RefonteHud.SetRevealed(key, HudRevealRules.Visible(hudReveal, key), false)
+	end
+end
+
+-- Boutons révélés (animation « Nouveau ») : attendent leur tour. Ancien début / joueur qui revient : le bouton est déjà
+-- là (seule l'animation attend) ; nouveau début : il apparaît à son tour (RefonteHud.SetRevealed, animé).
 local function tickReveals()
+	tickHudReveal()
 	local key = pendingReveals[1]
 	if key and noveltyCall("Ask", `Reveal:{key}`) then
 		table.remove(pendingReveals, 1)
-		RefonteHud.Introduce(key)
+		if HudRevealRules.Visible(hudReveal, key) then
+			RefonteHud.Introduce(key)
+		else
+			HudRevealRules.MarkShown(hudReveal, key)
+			RefonteHud.SetRevealed(key, true, true)
+			local companion = HudRevealRules.Companions[key]
+			if companion then
+				RefonteHud.SetRevealed(companion, true, true)
+			end
+		end
 	end
 end
 

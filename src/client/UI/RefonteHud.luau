@@ -186,6 +186,8 @@ local levelPlate: CarnetKit.Plate
 local repValue: TextLabel
 local medallions: { [string]: CarnetKit.Medallion } = {}
 local medallionStates: { [string]: CarnetRules.MedallionState } = {}
+-- Nouveau début (UI/HudRevealRules, posé par UI/Refonte) : false = élément pas encore apparu ; nil = montré.
+local revealed: { [string]: boolean } = {}
 local handlers: { [string]: (() -> ())? } = {}
 local columnKeys: { string } = {}
 local pinned: { [string]: boolean } = {}
@@ -936,7 +938,7 @@ local function refreshBuildTile()
 	local opened = if typeof(streak) == "number" then streak else nil
 	local moved = false
 	for key, entry in medallions do
-		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened)
+		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened, revealed[key])
 		local before = medallionStates[key]
 		if state ~= before then
 			moved = moved or before == nil or (state == "Hidden") ~= (before == "Hidden")
@@ -1059,6 +1061,7 @@ local function build(playerGui: Instance)
 		CarnetKit.Plate(croot, "Reputation", Z.ReputationWidth, "Star", { fill = K.RepFill, light = K.RepFillLight })
 	levelPlate = CarnetKit.Plate(croot, "Level", Z.LevelWidth, nil, { fill = K.LevelFill, light = K.LevelFillLight })
 	levelPlate.frame.Visible = false
+	repPlate.frame.Visible = revealed.Reputation ~= false -- nouveau début : pas encore apparue (RefonteHud.SetRevealed)
 	-- Plafonds de texte des plaques à l'échelle de l'écran (piège UIScale : 26 restait 26 px à la télé).
 	for _, plate in { moneyPlate, repPlate, levelPlate } do
 		TextCaps.Follow(plate.frame, sheet.scale)
@@ -1864,6 +1867,45 @@ function RefonteHud.SetDot(key: string, count: number)
 	if entry then
 		RefonteKit.SetDot(entry, count)
 	end
+end
+
+-- Nouveau début (point 5 du 2026-12-11, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §5) : un élément apparaît (on) ou reste
+-- caché (off). Clés : médaillons de la colonne ("Journal", "Map", "Station", "Build"…) et "Reputation" (plaque du haut à
+-- droite). `animate` : petit rebond depuis 60 % (Back Out, 0,35 s) et son d'ouverture ; « Réduire les mouvements » :
+-- apparition directe, son seul. Paramètres n'est jamais caché.
+function RefonteHud.SetRevealed(key: string, on: boolean, animate: boolean?)
+	if key == "Settings" or revealed[key] == (if on then nil else false) then
+		return
+	end
+	revealed[key] = if on then nil else false
+	local gui: GuiObject? = nil
+	if key == "Reputation" then
+		if repPlate then
+			repPlate.frame.Visible = on
+			gui = repPlate.frame
+		end
+	else
+		refreshBuildTile()
+		local entry = medallions[key]
+		gui = if entry then entry.button else nil
+	end
+	if not (on and animate and gui) then
+		return
+	end
+	local target = gui :: GuiObject
+	Feedback.Play("UiOpen", { gui = target })
+	if Motion.IsCalm() then
+		return
+	end
+	local scaler = target:FindFirstChild("MET_RevealScale") :: UIScale?
+	if scaler == nil then
+		scaler = make("UIScale", { Name = "MET_RevealScale", Scale = 1 }, target) :: UIScale
+	end
+	local current = scaler :: UIScale
+	current.Scale = 0.6
+	TweenService:Create(current, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	Feedback.Play("HudPop", { gui = target })
 end
 
 function RefonteHud.Introduce(key: string)
