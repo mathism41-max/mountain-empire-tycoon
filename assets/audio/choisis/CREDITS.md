@@ -11,3 +11,16 @@
 | `encaissement_cash_register.ogg` | proposé : encaissement au guichet | https://pixabay.com/sound-effects/film-special-effects-cash-register-open-567194/ | Universfield | Pixabay Content License | 0 à 1,36 s, fondu 0,25 s, crête −4 dB |
 
 Repères mesurés (forme d'onde, au centième) pour caler l'animation du coffre : Magic Boom, boom à 0,49 s puis éclats à 0,66 / 0,82 / 1,21 / 1,40 / 1,56 / 1,79 s, traîne jusqu'à 3,12 s ; Epic Hybrid Logo, attaques 0,20 / 0,51 / 0,71 / 1,08 / 2,60 / 3,07 / 3,30 / 4,17 s, gros impact à 4,22 s, traîne jusqu'à 7,56 s ; Level Up 08, sommet à 1,03 s, traîne 2,77 s ; Shimmering, sommet à 1,51 s.
+
+## Envoyés sur Roblox (2026-12-11, oui du créateur ; modération « Reviewing » à l'envoi)
+| Fichier | Asset ID | Clé branchée (`UI/FeedbackSounds`) |
+|---|---|---|
+| menu_fermer_woosh.ogg | 116892556547059 | UiClose |
+| revelation_commun_rare_shimmering.ogg | 80485824887539 | RevealCommon, RevealRare |
+| revelation_epique_legendaire_levelup08.ogg | 118603175224910 | RevealEpic, RevealLegendary |
+| revelation_mythique_divin_magicboom.ogg | 116648716903113 | RevealMythic, RevealDivine |
+| revelation_limited_epiclogo.ogg | 118259787924227 | RevealLimited |
+| niveau_superieur_levelup.ogg | 94176440616491 | LevelUp |
+| encaissement_cash_register.ogg | 125077526834635 | Serve |
+
+Provisoires (le créateur pourra les remplacer : un nouvel envoi + une ligne dans FeedbackSounds).

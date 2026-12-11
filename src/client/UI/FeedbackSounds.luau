@@ -88,8 +88,8 @@ return table.freeze({
 	-- Refonte (docs/ui/REFONTE_UI.md §11) : clés « neuves ». Choix à faire dans la bibliothèque gratuite de Roblox
 	-- (tâche A5, famille bois, neige, cloches, grelots) ; vide = silence, aucune erreur. Aucun envoi de son par l'ui-ux.
 	-- LevelUp : provisoire, reprend le « Roblox_UI_Tonal_Stinger » déjà relevé (non écouté) en attendant la tâche A5.
-	LevelUp = "rbxassetid://15675043410", -- passage de niveau : carillon montant + souffle, ≤ 1,2 s
-	Serve = "rbxassetid://9113728625", -- encaisser un client : caisse courte + pièce, ≤ 0,3 s (hauteur réglée par le jeu)
+	LevelUp = "rbxassetid://94176440616491", -- Level-up (Sunovia, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
+	Serve = "rbxassetid://125077526834635", -- Cash Register Open (Universfield, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
 	PadAppear = "rbxassetid://9126073001", -- nouveau bouton au sol (ding repris, Tuning), ≤ 0,6 s
 	PadReady = "rbxassetid://9126073001", -- bouton abordable (ding repris, Tuning), ≤ 0,5 s
 	PadHold = "rbxassetid://9116393976", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
@@ -104,17 +104,17 @@ return table.freeze({
 	UiMove = "rbxassetid://9119713951", -- sélection déplacée : tic très léger, ≤ 0,05 s
 	UiTab = "rbxassetid://9117230665", -- onglet : page de carnet qui tourne, ≤ 0,3 s
 	UiOpen = "rbxassetid://9118835650", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s
-	UiClose = "rbxassetid://9118835420", -- fenêtre fermée : bois qui se pose, ≤ 0,3 s
+	UiClose = "rbxassetid://116892556547059", -- woosh (RibhavAgrawal, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
 	-- DEC-097 : déblocage par rareté (UI/RarityReveal) ; PROVISOIRES, ids repris ci-dessus (Tuning les distingue).
-	RevealCommon = "rbxassetid://9125635297", -- Gift : grelots
-	RevealRare = "rbxassetid://9126072453", -- Upgrade : arpège
-	RevealEpic = "rbxassetid://9126076030", -- SkillUnlock : carillon de verre
+	RevealCommon = "rbxassetid://80485824887539", -- Shimmering Object (Pixabay), créateur 2026-12-11 (assets/audio/choisis)
+	RevealRare = "rbxassetid://80485824887539", -- Shimmering Object (Pixabay), créateur 2026-12-11 (assets/audio/choisis)
+	RevealEpic = "rbxassetid://118603175224910", -- Level Up 08 (Universfield, Pixabay), créateur 2026-12-11 (assets/audio/choisis)
 	RevealRise = "rbxassetid://9125805579", -- BoostOn : souffle montant
-	RevealLegendary = "rbxassetid://9125644661", -- Star : fanfare de cloches
-	RevealMythic = "rbxassetid://9125644661", -- Star, plus grave
-	RevealDivine = "rbxassetid://15675043410", -- LevelUp : carillon montant + souffle
+	RevealLegendary = "rbxassetid://118603175224910", -- Level Up 08 (Universfield, Pixabay), créateur 2026-12-11 (assets/audio/choisis)
+	RevealMythic = "rbxassetid://116648716903113", -- Magic Boom FX (Pixabay), boom à 0,49 s, créateur 2026-12-11 (assets/audio/choisis)
+	RevealDivine = "rbxassetid://116648716903113", -- Magic Boom FX (Pixabay), boom à 0,49 s, créateur 2026-12-11 (assets/audio/choisis)
 	RevealBell = "rbxassetid://9114826593", -- StationOpen : cloche
-	RevealLimited = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus grave
+	RevealLimited = "rbxassetid://118259787924227", -- Epic Hybrid Logo (Ivan_Luzan, Pixabay), impact à 4,22 s, créateur 2026-12-11 (assets/audio/choisis)
 	-- DEC-097 (UI/RarityReveal, UI/ServerBanner, UI/GadgetBag) : PROVISOIRES, ids repris ci-dessus (Tuning).
 	RevealFrost = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus aigu
 	RevealDiamond = "rbxassetid://15675043410", -- LevelUp : carillon montant, plus aigu
