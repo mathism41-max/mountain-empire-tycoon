@@ -133,7 +133,11 @@ local function metalParts(rig: ChestRig): { BasePart }
 	local best: { [string]: BasePart } = {}
 	local volume: { [string]: number } = {}
 	for _, d in rig.model:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 and METALS[d.Material] then
+		if
+			d:IsA("BasePart")
+			and d.Transparency < 1
+			and (METALS[d.Material] or d:GetAttribute("MET_WasMetal") == true)
+		then
 			local slot = if lid and d:IsDescendantOf(lid) then "Lid" else "Base"
 			local v = d.Size.X * d.Size.Y * d.Size.Z
 			if v > (volume[slot] or 0) then
@@ -493,6 +497,27 @@ function ChestAura.Off(rig: ChestRig)
 		beam.Enabled = false
 	end
 	stepReveal(aura, nil, 0)
+end
+
+-- Journal de la révélation (Studio, MET_DebugArena) : état de la lumière d'appoint et des pièces Neon.
+function ChestAura.Debug(rig: ChestRig): { [string]: any }?
+	local aura = cache[rig]
+	if aura == nil then
+		return nil
+	end
+	local fill = aura.fill
+	local at = fill.Parent
+	local h = aura.highlight
+	return {
+		fillEnabled = fill.Enabled,
+		fillBrightness = fill.Brightness,
+		fillRange = fill.Range,
+		fillAt = if at and at:IsA("Attachment") then at.WorldPosition else nil,
+		neon = #aura.neon,
+		dim = aura.dim,
+		light = if aura.light then aura.light.Brightness else nil,
+		highlight = if h and h.Enabled then `{h.FillTransparency}/{h.OutlineTransparency}` else "off",
+	}
 end
 
 function ChestAura.OffAll()

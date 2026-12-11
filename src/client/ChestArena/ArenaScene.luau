@@ -1165,6 +1165,15 @@ function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
 			local key = d:GetAttribute("MET_Key")
 			local override = if typeof(key) == "string" then ChestArena.SkinOverrides[key] else nil
 			if override then
+				local was = d.Material
+				if
+					was == Enum.Material.Metal
+					or was == Enum.Material.Foil
+					or was == Enum.Material.DiamondPlate
+					or was == Enum.Material.CorrodedMetal
+				then
+					d:SetAttribute("MET_WasMetal", true)
+				end
 				d.Color = override.color
 				d.Material = override.material
 				d.Reflectance = override.reflectance

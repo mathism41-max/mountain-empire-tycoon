@@ -1244,8 +1244,18 @@ local ChestArena: ChestArenaConfig = {
 	}),
 	-- Nacre du Divin (Glass EEE6F3, Reflectance 0,25) : aplat blanc avec le Bloom au gros plan (Play 2 du 2026-12-11).
 	-- Dans l'arène : marbre pastel, peu réfléchissant ; ferrures et ailes lisibles.
+	-- Or du Légendaire (Play 3 du 2026-12-11 : caisse NOIRE au gros plan) : seule peau tout en Metal ; en rendu
+	-- physique, un métal ne renvoie presque pas de lumière diffuse, il reflète la grotte sombre (lumière d'appoint sans
+	-- effet). Dans l'arène : or peint satiné, éclairé par les lampes. Le scintillement suit toujours ces pièces
+	-- (attribut MET_WasMetal).
 	SkinOverrides = table.freeze({
 		Nacre = table.freeze({ color = hexColor("C9BEDB"), material = Enum.Material.Marble, reflectance = 0.1 }),
+		GiltDeep = table.freeze({
+			color = hexColor("C99A3E"),
+			material = Enum.Material.SmoothPlastic,
+			reflectance = 0.1,
+		}),
+		Gilt = table.freeze({ color = hexColor("E9B949"), material = Enum.Material.SmoothPlastic, reflectance = 0.2 }),
 	}),
 	HudKeep = table.freeze({
 		"MET_ChestArenaOverlay",
