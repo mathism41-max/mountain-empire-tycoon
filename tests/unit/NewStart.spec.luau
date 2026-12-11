@@ -973,17 +973,18 @@ return function(test: TestKit.TestFn)
 			return NewStartProgression.LiftGrantDue(input)
 		end
 		Equal(NewStartProgression.GrantFallbackEnabled, false, "secours de 90 s coupé")
-		local cinematicRunning = NewStartProgression.FallbackDue({ seen = true, fired = true, cineAt = 10, now = 30 })
+		local cinematicRunning =
+			NewStartProgression.FallbackDue({ seenAtLoad = false, fired = true, cineAt = 10, now = 30 })
 		Equal(due(false, cinematicRunning), false, "cinématique en cours : pas encore")
-		local late = NewStartProgression.FallbackDue({ seen = true, fired = true, cineAt = 10, now = 400 })
+		local late = NewStartProgression.FallbackDue({ seenAtLoad = false, fired = true, cineAt = 10, now = 400 })
 		Equal(late, false, "plus de secours après 90 s (accusé attendu)")
 		True(due(true, late), "fin de la cinématique : téléski accordé")
 		-- Repli « cinématiques désactivées » : le serveur pose l'accusé lui-même à la réparation.
 		True(due(true, false), "cinématiques désactivées : accordé tout de suite")
 		-- Départ pendant la cinématique : vue et sauvegardée, accordé au chargement suivant (aucun ordre cette session).
-		True(NewStartProgression.FallbackDue({ seen = true, fired = false, now = 5 }), "session suivante")
+		True(NewStartProgression.FallbackDue({ seenAtLoad = true, fired = false, now = 5 }), "session suivante")
 		Equal(
-			NewStartProgression.FallbackDue({ seen = false, fired = false, now = 5 }),
+			NewStartProgression.FallbackDue({ seenAtLoad = false, fired = false, now = 5 }),
 			false,
 			"jamais avant la réparation"
 		)
@@ -992,6 +993,53 @@ return function(test: TestKit.TestFn)
 		local work =
 			PadRules.Visible({ phase = "Awakening", pads = pads } :: any, NewStartProgression.Config(true)).Work
 		Equal(if work then work.id else nil, "RentalCabin", "la location suit")
+	end)
+
+	test("Play 2026-12-11 : RepairLift -> téléski accordé à la FIN de la cinématique, jamais avant", function()
+		-- Séquence du journal : chargement (« Heritage » pas vu) -> boulon serré (« Heritage » vu, sauvegarde, lanternes)
+		-- -> ordre de la cinématique (Repaired : fired, cineAt) -> accusé de fin du client. Chaque seconde, NewStartService
+		-- calcule LiftGrantDue avec l'état COURANT : seul l'accusé doit accorder le téléski.
+		local seenAtLoad = false
+		local session = { fired = false, cineAt = nil :: number?, acked = false }
+		local function grantNow(heritageSeen: boolean, now: number): boolean
+			return NewStartProgression.LiftGrantDue({
+				on = true,
+				awakening = true,
+				granted = false,
+				heritageSeen = heritageSeen,
+				acked = session.acked,
+				fallbackDue = NewStartProgression.FallbackDue({
+					seenAtLoad = seenAtLoad,
+					fired = session.fired,
+					cineAt = session.cineAt,
+					now = now,
+				}),
+			})
+		end
+		Equal(grantNow(false, 100), false, "avant le boulon")
+		-- Boulon serré à 100 s : « Heritage » vu tout de suite ; l'ordre part ~2,3 s plus tard (sauvegarde, lanternes).
+		for _, now in { 100.3, 101, 102 } do
+			Equal(
+				grantNow(true, now),
+				false,
+				`{now} s : « vu » mais ordre pas encore parti -> PAS de téléski (le bug)`
+			)
+		end
+		session.fired, session.cineAt = true, 102.3 -- HeritageCinematic.Repaired
+		for _, now in { 103, 130, 146, 400 } do
+			Equal(grantNow(true, now), false, `{now} s : cinématique en cours ou accusé attendu -> pas de téléski`)
+		end
+		session.acked = true -- CinematicSeen « Heritage » (finie, passée, ou désactivée côté client)
+		True(grantNow(true, 147), "accusé de fin : téléski accordé")
+		-- Repli Paramètres : le serveur pose l'accusé lui-même à Repaired (cinématiques désactivées).
+		session.acked = false
+		Equal(grantNow(true, 103), false, "sans repli : rien")
+		session.acked = true
+		True(grantNow(true, 103), "cinématiques désactivées : accordé dès l'ordre")
+		-- Chargement suivant (départ pendant la cinématique) : vue au chargement, aucun ordre cette session.
+		seenAtLoad = true
+		session = { fired = false, cineAt = nil, acked = false }
+		True(grantNow(true, 5), "session suivante : accordé au chargement")
 	end)
 
 	test(

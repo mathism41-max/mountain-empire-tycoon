@@ -84,6 +84,9 @@ local NewStartService = {}
 NewStartService.LiftGrantDue = Signal.new() :: Signal.Signal<Player>
 
 local states: { [Player]: State } = {}
+-- « L'héritage » déjà vue au CHARGEMENT du profil (relevé avec les embauches : resetHiredAtLoad). Seule source du
+-- repli « vue dans une session précédente » (bug du 2026-12-11 : la réparation écrit « vu » avant l'ordre).
+local heritageAtLoad: { [Player]: boolean } = {}
 
 local function stateOf(player: Player): State
 	local state = states[player]
@@ -106,9 +109,9 @@ end
 local function checkGrant(player: Player, state: State, profile: any)
 	local data = profile.Data
 	local seen = CinematicService.HasSeen(player, HeritageConfig.SeenId)
-	-- Vue avant cette session (départ pendant la cinématique) ; secours de 90 s coupé par DEC-145.
+	-- Vue AVANT cette session (relevé du chargement : départ pendant la cinématique) ; secours de 90 s coupé (DEC-145).
 	local fallback = NewStartProgression.FallbackDue({
-		seen = seen,
+		seenAtLoad = heritageAtLoad[player] == true,
 		fired = state.fired,
 		cineAt = state.cineAt,
 		now = os.clock(),
@@ -215,6 +218,7 @@ function NewStartService.GetDebug(player: Player): { [string]: any }?
 		reason = state.reason,
 		cineSecondsAgo = if state.cineAt then math.floor(os.clock() - state.cineAt) else nil,
 		acked = state.acked,
+		heritageAtLoad = heritageAtLoad[player],
 		hiredAtLoad = hiredAtLoadOf(player),
 	}
 end
@@ -248,7 +252,9 @@ end
 local hiredAtLoad: { [Player]: boolean } = {}
 
 resetHiredAtLoad = function(player: Player)
-	hiredAtLoad[player] = if PlayerDataService.GetProfile(player) then anyHired(player) else nil
+	local loaded = PlayerDataService.GetProfile(player) ~= nil
+	hiredAtLoad[player] = if loaded then anyHired(player) else nil
+	heritageAtLoad[player] = if loaded then CinematicService.HasSeen(player, HeritageConfig.SeenId) else nil
 end
 
 hiredAtLoadOf = function(player: Player): boolean?
@@ -407,6 +413,7 @@ function NewStartService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
 		hiredAtLoad[player] = nil
+		heritageAtLoad[player] = nil
 		clearPlaza(player)
 	end)
 	-- Relevé des embauches au chargement (avant toute embauche ou pastille de la session), drapeau allumé ou non.
