@@ -139,6 +139,45 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"QA relecture S3-18 : la borne MaxShardsPerDraw tient (tout possédé, diamants compris) : jamais de Cap APRÈS le tirage",
+		function()
+			-- Pire cas réel : chaque tirage est un doublon (éclats), potions au maximum, diamants déjà possédés. Juste sous
+			-- le seuil du refus préalable, aucun tirage ne doit buter sur le plafond après coup (sinon : relance gratuite).
+			local owned: { [string]: boolean } = {}
+			local diamonds: { [string]: number } = {}
+			local charges: { [string]: number } = {}
+			for id in Catalog.ById do
+				owned[id] = true
+				diamonds[id] = 1
+				charges[id] = EconomyShop.Surprises.PotionStackMax
+			end
+			local edge = Limits.SchemaMaxShards - ChestRules.MaxShardsPerDraw
+			local opened, gained, kinds = 0, 0, 0
+			for _, spec in EconomyShop.Chests do
+				kinds += 1
+				for seed = 1, 150 do
+					local batch = ChestOpenRules.Batch(
+						input({
+							kind = spec.kind,
+							shards = edge,
+							state = { owned = owned, stars = {}, frost = {}, diamonds = diamonds, charges = charges },
+						}),
+						Random.new(seed)
+					)
+					True(batch.stopped ~= "Cap", `{spec.kind}, graine {seed} : refus « Cap » après le tirage`)
+					True(batch.shards <= Limits.SchemaMaxShards, `{spec.kind}, graine {seed} : plafond dépassé`)
+					opened += batch.opened
+					gained = math.max(gained, batch.shards - edge)
+				end
+			end
+			True(kinds > 0, "des genres de coffre testés")
+			True(opened > 0, "des tirages ont eu lieu")
+			True(gained > 0, "des doublons ont donné des éclats")
+			True(gained <= ChestRules.MaxShardsPerDraw, "jamais plus que la borne en un tirage")
+		end
+	)
+
 	test("sac : un objet à utiliser NEUF va dans la 1re place libre ; sac plein -> bagFull", function()
 		local rng = Random.new(SEED)
 		local found = false

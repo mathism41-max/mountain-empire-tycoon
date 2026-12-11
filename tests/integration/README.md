@@ -29,3 +29,14 @@ Dictionnaire `ALLOWED`, en tête du script (chemins relatifs à `src/`). `Statio
 - Une écriture via un alias local au nom neutre (`local t = profile.Data; t.x = ...` est vu, mais `local c = profile.Data.objectivesCompleted; c[id] = ...` ne l'est pas) échappe à la recherche. C'est pourquoi `EconomyRules.CompleteObjective` (qui reçoit la table en paramètre) n'apparaît pas.
 - Les champs génériques (`level`, `paid`) peuvent donner un faux positif dans un futur fichier sans rapport (UI) : renommer, ou ajouter le fichier à la liste blanche après revue.
 - Ne remplace pas une vue en lecture seule de `GetProfile` (correctif (2) de E2-05, au choix du lead-luau-developer).
+
+## `check_prompt_gate.py` : invites de proximité coupées seulement par PromptGate (relecture S3-27, 2026-12-11)
+
+Vérification statique (aucun Studio requis). Elle échoue si un fichier de `src/` autre que `client/Controllers/PromptGate.luau` écrit `ProximityPromptService.Enabled` (directement ou par un alias local du service). Règle : chaque système appelle `PromptGate.Set(raison, true|false)` ; les invites reviennent quand la dernière raison tombe.
+
+```
+py -3 -I tests/integration/check_prompt_gate.py
+```
+Codes de sortie : `0` conforme, `1` écriture interdite (fichier:ligne), `2` erreur du script (auto-test ou chemin). Preuve rouge/vert du 2026-12-11 : sur l'ancien `ChestArenaController` (avant `091cf27`), le script signale les lignes 302 et 343 ; sur le code actuel, `OK`.
+
+Limite : un alias passé en paramètre ou rangé dans une table (`services.pps.Enabled = ...`) n'est pas vu.

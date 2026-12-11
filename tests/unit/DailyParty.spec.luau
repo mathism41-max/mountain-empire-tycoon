@@ -389,7 +389,9 @@ return function(test: TestKit.TestFn)
 		Equal(later.streak, 0, "nil = inchangé")
 		local never = DailyOpenRules.DebugState(set, nil, nil, -1, NOW, COOLDOWN, 7) :: Refonte.DailyData
 		Equal(never.lastAt, 0)
-		True(rawequal(base.decorsOwed, base.decorsOwed) and not rawequal(set.decorsOwed, base.decorsOwed), "copie")
+		-- Relecture QA du 2026-12-11 : la 1re moitié de l'ancienne assertion (base comparé à lui-même) était toujours vraie.
+		True(not rawequal(set, base), "copie de l'état")
+		True(not rawequal(set.decorsOwed, base.decorsOwed), "copie des décors dus")
 		Nil(DailyOpenRules.DebugState(base, -1, nil, nil, NOW, COOLDOWN, 7))
 		Nil(DailyOpenRules.DebugState(base, nil, 8, nil, NOW, COOLDOWN, 7))
 		Nil(DailyOpenRules.DebugState(base, nil, nil, COOLDOWN + 1, NOW, COOLDOWN, 7))
