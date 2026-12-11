@@ -37,6 +37,9 @@ export type PlacementContext = {
 	zones: { Zone }, -- zones "Building" de la vallée du joueur
 	buildings: { Placed }, -- objets déjà posés dans SA station
 	stationOpen: boolean,
+	-- Bouton au sol du Réveil (PadRules a vérifié l'ordre) : la station fermée ne verrouille pas le genre (nouveau
+	-- début : le café se répare AVANT le téléski, Play du 2026-12-11).
+	fromPad: boolean?,
 	stars: number?, -- phase 3 : étoiles de réputation du joueur (genre à unlockStars : refus Locked en dessous ; nil = 0)
 	balance: number?, -- solde en centimes ; nil = fonds non vérifiés
 	-- E3-06 : portée. checkReach = true -> refus TooFar si `reachFrom` (position locale du personnage) est nil ou
@@ -311,7 +314,8 @@ function ConstructionRules.IsStarLocked(kind: string, stars: number?): boolean
 	return needed ~= nil and (stars or 0) < needed
 end
 
--- Contrôle complet d'une pose, dans l'ordre : Invalid (fineRot compris), Locked (station fermée, puis étoiles),
+-- Contrôle complet d'une pose, dans l'ordre : Invalid (fineRot compris), Locked (station fermée sauf bouton au sol,
+-- puis étoiles),
 -- Cap, OutOfZone, SpawnArea (si spawnPoint), Overlap, OnAvatar (si avatars), TooFar (si demandé), OutOfZone /
 -- TooSteep (si heightAt), Funds. Toutes les emprises sont tournées au degré près (rot x 15 + fineRot).
 -- (La propriété de la vallée et le débit sont vérifiés par le serveur en plus.)
@@ -330,7 +334,7 @@ function ConstructionRules.CheckPlacement(
 	local spec = Buildings.Specs[kind :: string]
 	local p = Vector2.new(x :: number, z :: number)
 	local r = CustomizeRules.Turn(rot :: number, fineRot :: number?)
-	if spec.requiresOpen and not context.stationOpen then
+	if spec.requiresOpen and not context.stationOpen and context.fromPad ~= true then
 		return false, "Locked", spec.cost
 	end
 	if ConstructionRules.IsStarLocked(spec.kind, context.stars) then

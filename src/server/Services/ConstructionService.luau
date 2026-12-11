@@ -426,6 +426,7 @@ local function place(
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
+		fromPad = fromPad, -- bouton au sol : station fermée permise (café du nouveau début, avant le téléski)
 		-- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars (bouton au sol : ordre du Réveil)
 		stars = if fromPad then math.huge else data.stars,
 		balance = if useGift or landmark or priceOverride ~= nil or restored ~= nil then nil else data.cents,

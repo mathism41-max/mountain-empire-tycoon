@@ -241,9 +241,11 @@ local function unlockRefusal(context: BuildContext, kind: string): ActionError?
 		if spec.unlockStars ~= nil and context.stars < spec.unlockStars then
 			return "Locked"
 		end
-	end
-	if spec.requiresOpen and not context.stationOpen then
-		return "Locked"
+		-- Bouton au sol : l'ordre du Réveil (PadRules) suffit, station fermée comprise (nouveau début : café et
+		-- location avant ou juste après l'accord du téléski, Play du 2026-12-11).
+		if spec.requiresOpen and not context.stationOpen then
+			return "Locked"
+		end
 	end
 	return nil
 end

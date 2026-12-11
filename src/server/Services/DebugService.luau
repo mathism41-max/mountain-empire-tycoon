@@ -1308,7 +1308,8 @@ COMMANDS.Level = function(level: unknown, target: unknown): Reply
 end
 
 -- Refonte B2 (Studio) : le joueur encaisse n clients (1 à 50) SANS contrôle de distance au tapis (mêmes effets que
--- CounterServe : prix du serveur, crédit "Customer", XP ClientManual, compteur servedByHand).
+-- CounterServe : prix du serveur, crédit "Customer", XP ClientManual, compteur servedByHand, nouveau début : clients
+-- comptés après le café -> cinématique au 2e, événement TicketServedByHand). Sans cadence de 2,5 s.
 COMMANDS.ServeTicket = function(count: unknown, target: unknown): Reply
 	if count ~= nil and typeof(count) ~= "number" and target == nil then
 		count, target = nil, count
@@ -1331,8 +1332,17 @@ COMMANDS.ServeTicket = function(count: unknown, target: unknown): Reply
 		cents += paid
 		ProgressService.AwardFixed(player, "ClientManual")
 		PadService.CountServedByHand(player)
+		NewStartService.OnServedByHand(player) -- Play du 2026-12-11 : oublié ici, la cinématique n'en tenait pas compte
+		PlayEvents.Emit(player, "TicketServedByHand")
 	end
-	return { ok = true, served = served, cents = cents }
+	local view = VisitorService.GetCounterView(player)
+	return {
+		ok = true,
+		served = served,
+		cents = cents,
+		waiting = if view then view.queue else nil, -- clients encore dans la file du guichet
+		newStart = NewStartService.GetDebug(player),
+	}
 end
 
 -- B6 (Studio) : boutons au sol du Réveil achetés en série (PadService.BuyForDebug : mêmes effets que PadBuy, sans

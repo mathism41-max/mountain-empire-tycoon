@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared.Config.Economy)
 local EconomyNewStart = require(Shared.Config.EconomyNewStart)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local Buildings = require(Shared.Config.Buildings)
 local Features = require(Shared.Config.Features)
 local Heritage = require(Shared.Config.Heritage)
 local NewStartConfig = require(Shared.Config.NewStart)
@@ -16,6 +17,7 @@ local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local NewStart = require(Shared.Types.NewStart)
 local ArchRules = require(Shared.Utilities.ArchRules)
+local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
@@ -25,6 +27,7 @@ local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
 local ShuttleRules = require(Shared.Utilities.ShuttleRules)
+local SpotRules = require(Shared.Utilities.SpotRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local VisitorTypes = require(Shared.Types.Visitor)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
@@ -807,5 +810,125 @@ return function(test: TestKit.TestFn)
 		Equal(goal({ hiredAtLoad = true }), "", "déjà une employée au chargement")
 		Equal(goal({ hiredAtLoad = "none" }), "", "relevé inconnu")
 		Equal(goal({ awakening = false }), "", "Réveil fini")
+	end)
+
+	-- ===== Play du 2026-12-11 (profil d'essai) : bloqué au café =====
+
+	-- Guichet d'avant le téléski et d'avant Léa : personne n'encaisse tout seul, patience infinie, pause à 12.
+	local function beforeLiftEnv(): any
+		local env = VisitorRules.EmptyEnv()
+		env.open = false -- StationOpen = false : aucune remontée en service
+		env.liftClosed = true
+		env.counter = {
+			arrivalsPerMinute = 0,
+			staffPerMinute = 0,
+			patienceSeconds = 0,
+			pauseAt = 12,
+			spendMultiplier = 1,
+			rentalPrice = 300,
+		} :: any
+		return env
+	end
+
+	local function walker(id: number): any
+		return {
+			id = id,
+			stage = VisitorTypes.Stages.WalkIn,
+			timer = 1,
+			duration = 1,
+			needsRental = false,
+			lapsLeft = 2,
+			wait = 0,
+			satExtra = 0,
+			noCafe = false,
+			counterWait = 0,
+		}
+	end
+
+	test("Play 2026-12-11 : le café (CafeCrepes) s'achète avant le téléski, station fermée", function()
+		local cfg = NewStartProgression.Config(true)
+		local pads: { [string]: number } = { OpenSlope = 1, Welcome1 = 1 }
+		local onboarding = { phase = "Awakening", pads = pads } :: any
+		local work = PadRules.Visible(onboarding, cfg).Work
+		Equal(if work then work.id else nil, "CafeCrepes", "PadsVisible = CafeCrepes")
+		local ok, refusal = PadRules.CanBuy("CafeCrepes", onboarding, 0, cfg)
+		True(ok, `PadRules.CanBuy : {tostring(refusal)}`)
+		True(NewStartProgression.Placeable("CafeCrepes", pads, true), "plaque d'avant le téléski")
+		-- Cause du blocage : la réparation pose un Cafe (requiresOpen) et la station est fermée avant le téléski.
+		True(Buildings.Specs.Cafe.requiresOpen, "le café du catalogue attend l'ouverture")
+		local zone = { center = Vector2.new(0, -60), half = Vector2.new(150, 52), yaw = 0 }
+		local context = { zones = { zone }, buildings = {}, stationOpen = false } :: any
+		local refused, why = ConstructionRules.CheckPlacement(context, "Cafe", 0, -60, 0)
+		Equal(refused, false, "pose libre, station fermée : refusée comme avant")
+		Equal(why, "Locked", "pose libre : Locked")
+		context.fromPad = true
+		local placed, padWhy = ConstructionRules.CheckPlacement(context, "Cafe", 0, -60, 0)
+		True(placed, `bouton au sol, station fermée : {tostring(padWhy)}`)
+		-- Même règle pour les emplacements (location, buvette : SpotRules), bouton au sol seulement.
+		local spot = {
+			buildings = {},
+			phase = "Awakening",
+			stationOpen = false,
+			stars = 0,
+			balance = 1_000_000,
+			fromPad = true,
+		} :: any
+		local spotOk, spotWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_3")
+		True(spotOk, `emplacement par bouton, station fermée : {tostring(spotWhy)}`)
+		spot.fromPad = nil
+		spot.phase = "FreeBuild"
+		local _, freeWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_3")
+		Equal(freeWhy, "Locked", "construction libre, station fermée : Locked comme avant")
+	end)
+
+	test("Play 2026-12-11 : avant le téléski, le client attend au guichet et paie quand on l'encaisse", function()
+		local env = beforeLiftEnv()
+		True(VisitorRules.CanRun(env), "la station tourne sans téléski")
+		local state = VisitorRules.NewState(50, 0)
+		for id = 1, 2 do
+			table.insert(state.visitors, walker(id))
+		end
+		local report = VisitorRules.NewReport()
+		for _ = 1, 30 do
+			VisitorRules.Step(state, env, report)
+		end
+		Equal(#state.ticketQueue, 2, "les 2 clients attendent au guichet (avant Léa : personne ne sert seul)")
+		Equal(report.earned, 0, "rien d'encaissé sans le joueur : IncomePerMinute = 0 tant qu'on ne sert pas")
+		Equal(#state.visitors, 2, "patience infinie avant Léa : personne ne repart")
+		local paid = VisitorRules.ServeTicket(state, env, report)
+		Equal(paid, VisitorRules.TicketPrice(env, false), "encaissé au prix du forfait")
+		True((paid or 0) > 0, "le client paie")
+		Equal(#state.liftQueue, 1, "servi : il attend à la gare du téléski")
+		True(VisitorRules.IncomePerMinute(state) > 0, "le revenu par minute bouge")
+		True(VisitorRules.ServeTicket(state, env, report) ~= nil, "2e client encaissé")
+		Equal(VisitorRules.ServeTicket(state, env, report), nil, "file vide : rien")
+	end)
+
+	test("Play 2026-12-11 : café acheté, puis 2e client encaissé -> cinématique « L'héritage »", function()
+		Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "2e client")
+		local env = beforeLiftEnv()
+		env.cafeLevel = 1
+		local state = VisitorRules.NewState(50, 0)
+		for id = 1, 3 do
+			table.insert(state.visitors, walker(id))
+		end
+		local report = VisitorRules.NewReport()
+		for _ = 1, 5 do
+			VisitorRules.Step(state, env, report)
+		end
+		-- Comptage de NewStartService : un encaissement ne compte qu'APRÈS le café (cafeAt).
+		local input = { seen = false, awakening = true, cafeAt = nil, servedSinceCafe = 0, now = 70, playSeconds = 70 }
+		True(VisitorRules.ServeTicket(state, env, report) ~= nil, "client avant le café")
+		Equal((NewStartRules.CinematicDue(input :: any)), false, "avant le café : pas de cinématique")
+		input.cafeAt = 70 -- CafeCrepes acheté (achetable depuis ce correctif)
+		for served = 1, 2 do
+			True(VisitorRules.ServeTicket(state, env, report) ~= nil, `client {served} après le café`)
+			input.servedSinceCafe = served
+			input.now += 3
+			input.playSeconds += 3
+		end
+		local due, reason = NewStartRules.CinematicDue(input :: any)
+		True(due, "2e client après le café : cinématique")
+		Equal(reason, "Served", "raison Served")
 	end)
 end
