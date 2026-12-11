@@ -1405,3 +1405,10 @@ Option 2 choisie : « Il faudra faire une collection 100 % finie. Même si on re
 
 ## DEC-154 — Objets phares en plusieurs raretés dans les coffres (2026-12-11, créateur)
 « Oui, évidemment. C'est même essentiel. » Certains objets phares existent directement en plusieurs raretés dans les coffres (modèle commun + skin et effets de rareté selon les planches de référence), comme les skis de Steve. **Lance-boules** : objet préféré du créateur ; il le veut en plusieurs raretés, avec des effets à chaque tir, bien visible en main, et une **vue à la première personne** pour viser avec ce genre d'objet. **Familles validées (09:55 UTC)** : lance-boules (pin Épique, doré Légendaire, braise Mythique, lance-comètes Divin), motoneige (flammes Épique, chromée Légendaire, Feu bleu Divin), luge (bois Rare, dorée Légendaire, braise Mythique, aurore Divin). **4 familles faciles validées (09:56 UTC)** : traînée de flocons (Rare→Divin), aura de givre (Rare→Divin), skis en bois (Rare→Divin), snowboard (Épique→Divin). Compagnons déclinés à la mise à jour ; monuments jamais recolorés. Toujours soumis à DEC-152 (seulement des versions 100 % finies).
+
+## DEC-155 — Premier cadeau au moment du besoin, boutique ensuite, Marcel Légendaire (2026-12-11, créateur)
+1. Le **tout premier coffre ouvert est celui de Marcel** (vers 10 min), passé en **coffre Légendaire** (Légendaire ou mieux). Simulation d'économie en cours avant application.
+2. Le **1er cadeau du jour n'a plus de coffre**. Il garde le **×2 d'argent** (Fête 5 min). Lagopède offert : proposé, en attente.
+3. Le **menu des cadeaux s'ouvre au moment où le joueur sent que l'argent ne monte pas si vite**, pas à heure fixe.
+4. **Le bouton de la boutique n'apparaît qu'après** ce premier cadeau. Les boutons d'inventaire se dévoilent au fur et à mesure qu'ils deviennent utiles : « Il ne faut pas tout cacher, mais il faut garder l'essentiel. »
+Moment proposé : en attente de validation.
