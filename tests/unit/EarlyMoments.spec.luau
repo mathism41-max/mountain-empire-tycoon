@@ -58,11 +58,11 @@ return function(test: TestKit.TestFn)
 			)
 			Equal(
 				ChestRules.IceWeights(EarlyMoments.Chest.IceFloor),
-				EconomyShop.IceChestEpicOdds,
-				"mêmes chances que le 1er cadeau du jour (IceChestEpicOdds, affichées par « IceEpic »)"
+				EconomyShop.IceChestOdds,
+				"DEC-156 : mêmes chances que la clé de glace (IceChestOdds, affichées par « IceKey »)"
 			)
 			for rarity in ChestRules.IceWeights(EarlyMoments.Chest.IceFloor) :: any do
-				True(rarity ~= "Common" and rarity ~= "Rare", `Épique ou mieux : {rarity}`)
+				True(rarity ~= "Common" and rarity ~= "Rare" and rarity ~= "Epic", `Légendaire ou mieux : {rarity}`)
 			end
 			True(EarlyMoments.Shuttle.LatestSeconds > SHUTTLE_AT)
 			Equal(EarlyMomentRules.MaxEncoded, 3, "même borne que RefonteSave (MaxMoments)")
