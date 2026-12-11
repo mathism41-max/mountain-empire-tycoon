@@ -1,5 +1,7 @@
 # La collection des coffres, rareté par rareté (2026-12-11)
 
+> **DEC-161 (2026-12-11) : la sortie garde environ 40 objets** (état des lieux ci-dessous = catalogue v7 complet, inchangé). Quels objets, lesquels passent en mise à jour : `docs/design/SORTIE_ALLEGEE.md` §1.
+
 État des lieux pour le créateur. Source : `src/shared/Config/Catalog.luau` (catalogue v7, DEC-100/101/107) et `docs/reports/inventaire-objets-2026-12-11.md`. Rien n'est changé : c'est une base pour décider quoi rendre plus alléchant.
 
 **Rappel de la règle actuelle (DEC-097, DEC-101)** : les objets donnent du **style** et des **capacités de confort ou de jeu entre amis**, presque jamais d'argent. Seuls la radio (progression), l'affiche (+20 % de clients 15 min) et le chocolat de chance touchent à l'argent ou au tirage. C'est voulu pour que la collection ne soit pas « payer pour gagner ».

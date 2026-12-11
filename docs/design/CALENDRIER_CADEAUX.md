@@ -1,5 +1,7 @@
 # Calendrier des cadeaux du jour (propositions, DEC-110)
 
+> **DEC-161 (2026-12-11) : le cadeau du jour est gardé à la sortie, au moins le calendrier des 7 premiers jours.** Le classement de la semaine, le rendez-vous du samedi et le cadeau de groupe passent après la sortie. Les coffres des jours 4 à 7 tirent dans la liste de 40 objets. Détail : `docs/design/SORTIE_ALLEGEE.md` §4.
+
 Version 0.3 · 2026-12-10 (§10 : DEC-119 appliquée ; §11 : décision du 10/12 soir, jour 1 = Fête de 5 min, Épique+ au 2e cadeau) · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
 Statut : jours 1 et 2 **décidés** (DEC-119 puis §11, valeurs dans la Config de la branche de l'économie, à brancher par le Lead le 11/12) ; jours 3 à 7 et jalons : propositions, en attente du créateur.
 Demande du créateur : « il faut que le cadeau du jour 2 soit exceptionnel. On va décider ensemble de ce cadeau, ainsi que des autres. »

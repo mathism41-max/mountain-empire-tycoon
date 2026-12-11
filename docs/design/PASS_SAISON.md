@@ -1,5 +1,7 @@
 # Pass de saison 1 (299 R$), coffres nommés par rareté, bonus à deux, VIP plus fourni
 
+> **DEC-161 (2026-12-11) : le pass de saison est décalé** à la 1re saison, environ 2 semaines après la sortie. À la sortie : aucun produit, aucun onglet, aucune XP de saison, aucune mention dans le jeu (liste de ce qui est caché : `docs/design/SORTIE_ALLEGEE.md` §3). Le contenu ci-dessous ne change pas. Le « bonus à deux » (§7) suit « inviter un ami », gardé à la sortie.
+
 Version 1.0 · Dernière mise à jour : 2026-12-11 · Propriétaire : game-economy-designer · Relecteur : lead-luau-developer
 Demande : DEC-148 (points 2, 3 et 4), audit `docs/reports/audit-revenir-acheter-2026-12-11.md` (parties 3 et 5).
 

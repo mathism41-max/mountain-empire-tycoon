@@ -1,5 +1,7 @@
 # Plan complet de la boutique Robux
 
+> **DEC-161 (2026-12-11) : boutique de la sortie réduite à 6 produits** : pack Pionnier 99, VIP 199, Argent ×2 399, coffre du sommet 49, sommet ×5 199, clé de glace 249. **Le coffre de l'aurore (129 / 499 R$) et le pass de saison (299 R$) passent en mise à jour** ; le tampon « Meilleure affaire » va au lot de 5 du sommet. Raisons et contrôles : `docs/design/SORTIE_ALLEGEE.md` §2 et `tools/validation/economy_sortie_allegee_sim.py` (D1 à D6). Les tableaux ci-dessous restent la référence complète pour les mises à jour.
+
 Dernière mise à jour : 2026-12-11 (DEC-148 : pass de saison 299 R$, VIP plus fourni, voir PASS_SAISON.md). Auteur : game-economy-designer. Demande : créateur, 2026-12-11 (DEC-134).
 
 **Statut : PROPOSITION.** Rien n'est codé, aucune Config n'est changée, aucun produit Robux n'existe. Le seul prix déjà validé est le pack « Pionnier » à 99 Robux (DEC-107). Tout le reste attend l'accord du créateur, produit par produit.

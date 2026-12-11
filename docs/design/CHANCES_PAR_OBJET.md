@@ -1,5 +1,7 @@
 # Chances affichées par objet (coffres du lancement)
 
+> **DEC-161 (2026-12-11) : tables à refaire pour la sortie.** La liste tirable passe à 40 objets (7 / 8 / 8 / 8 / 5 / 4) et les 3 Limited de coffre sortent des tirages : les chances par rareté sont inchangées, la chance d'un objet précis est environ 1,6 fois plus grande (Divin précis dans le coffre de l'aurore : 1 sur 80). Chiffres : `docs/design/SORTIE_ALLEGEE.md` §5. Les tables ci-dessous (65 objets, 3 Limited) restent valables pour les mises à jour.
+
 Version 1.0 · Dernière mise à jour : 2026-12-10 · Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (calcul, `ChestRules.Odds`), ui-ux (écran « Détails »), qa-engineer (tests).
 Statut : **méthode simulée** (`tools/validation/economy_chest_launch_sim.py`, section D, exécuté localement le 2026-12-10 : « TOUS LES CONTRÔLES PASSENT (20/20) »). Rien n'est codé : l'affichage reste à faire (Lead + ui-ux).
 Cadre : DEC-118 (coffres au lancement), DEC-119 (coffres de glace des 1er et 2e cadeaux), DEC-107 E (PolicyService, chances affichées), DEC-106 (Limited de coffre, 1 sur N par objet, sans stock), COFFRES_V7 §3 à §5, règles Roblox vérifiées (`docs/gemini/RELECTURE_COFFRES_LANCEMENT.md` §1 ; page officielle « Paid random items », relue le 2026-12-10).
