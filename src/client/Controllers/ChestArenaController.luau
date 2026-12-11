@@ -602,6 +602,14 @@ end
 
 -- ===== Mise en place (sous l'écran noir) =====
 
+-- CameraChest cadrée sur le coffre posé (ChestArenaRules.ChestView : coffre entier, format de la fenêtre).
+local function chestViewFor(scene: Scene, chest: ChestRig): CFrame
+	local camera = Workspace.CurrentCamera
+	local size = if camera then camera.ViewportSize else Vector2.new(16, 9)
+	local aspect = if size.Y > 0 then size.X / size.Y else nil
+	return R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot, chest.metrics, aspect)
+end
+
 local function setup(p: Playback)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -617,9 +625,18 @@ local function setup(p: Playback)
 	ArenaScene.SetLowQuality(scene, p.opts.low)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
-	p.chestView = R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot.Position, chest.metrics.size)
+	p.chestView = chestViewFor(scene, chest)
 	ArenaScene.LightChest(chest, nil, 0)
 	ChestAura.Off(chest)
+	-- Sons d'explosion du lot préchauffés dès maintenant (≥ 4 s avant le premier) : départ net, sans clic.
+	local rarities: { string } = {}
+	for _, request in p.queue do
+		local rarity = request.winner.rarity
+		if not table.find(rarities, rarity) then
+			table.insert(rarities, rarity)
+		end
+	end
+	pcall(ArenaAudio.PrepareBurst, rarities)
 	applySlots(p, scene)
 	local dustOn = p.opts.effects ~= 2 and not p.opts.reduced
 	for _, e in scene.dust do
@@ -1319,7 +1336,7 @@ local function nextChest(p: Playback, now: number)
 	p.prevChest = p.chest
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
-	p.chestView = R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot.Position, chest.metrics.size)
+	p.chestView = chestViewFor(scene, chest)
 	local previous = p.prevChest
 	if previous and previous ~= chest then
 		ChestAura.Off(previous) -- l'ancien coffre s'envole éteint
@@ -1655,6 +1672,7 @@ end
 function ChestArenaController.Preload()
 	local ok, err = pcall(function()
 		ArenaFx.Get(ArenaScene.Get())
+		ArenaAudio.PrepareBurst({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" })
 	end)
 	if not ok then
 		warn(`[ChestArena] préchargement : {err}`)

@@ -815,7 +815,7 @@ local function measure(model: Model): (Types.ChestMetrics, Vector3)
 	local lid = model:FindFirstChild("Lid")
 	local corners = if lid then visibleCorners(lid, pivot * hingeLocal, {}) else {}
 	local fit = ChestArena.ChestFit
-	local reach, top, bottom =
+	local reach, top, bottom, back =
 		ChestArenaRules.LidSweep(hingeLocal, corners, ChestArenaMotion.LidOpenDeg * fit.lidOvershoot, fit.sweepSteps)
 	local size = hi - lo
 	return {
@@ -823,7 +823,8 @@ local function measure(model: Model): (Types.ChestMetrics, Vector3)
 		reach = reach,
 		top = math.max(top, hi.Y),
 		bottom = if #corners > 0 then bottom else hi.Y,
-		scale = model:GetScale(),
+		back = if #corners > 0 then math.max(back, hi.Z) else hi.Z,
+		scale = 1, -- posé par ArenaScene.Chest (mise à l'échelle de sécurité appliquée)
 	},
 		(lo + hi) / 2
 end
@@ -864,13 +865,15 @@ local function rig(model: Model, rarity: string, source: "Skin" | "Kit" | "Greyb
 	end
 	local lidInstance = model:FindFirstChild("Lid")
 	local lid: Model? = if lidInstance and lidInstance:IsA("Model") then lidInstance else nil
-	local hingeWorld = if hinge then hinge.WorldCFrame else (if lid then lid:GetPivot() else pivot)
-	local hingeLocal = pivot:ToObjectSpace(CFrame.new(hingeWorld.Position) * pivot.Rotation)
+	local hingeAt = if hinge then hinge.WorldCFrame else (if lid then lid:GetPivot() else pivot)
+	local hingeLocal = pivot:ToObjectSpace(CFrame.new(hingeAt.Position) * pivot.Rotation)
 	local lidRestLocal = if lid then (pivot * hingeLocal):ToObjectSpace(lid:GetPivot()) else CFrame.new()
 	local openBrightness = 2
-	local source: Instance? = if lidLight then lidLight.Parent else nil
+	-- (Play du 2026-12-11 : une locale `source` masquait le paramètre `source` du même nom : la source rendue était
+	-- la pièce Glow. Nom distinct.)
+	local lightHolder: Instance? = if lidLight then lidLight.Parent else nil
 	local value = (if lidLight then lidLight:GetAttribute("MET_OpenBrightness") else nil)
-		or (if source then source:GetAttribute("MET_OpenBrightness") else nil)
+		or (if lightHolder then lightHolder:GetAttribute("MET_OpenBrightness") else nil)
 	if typeof(value) == "number" then
 		openBrightness = value
 	end
@@ -1157,13 +1160,23 @@ function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
 	model:PivotTo(CFrame.new())
 	local first = measure(model)
 	local k = ChestArenaRules.ChestFitScale(first.size, first.reach, first.top)
+	local applied = 1
 	if k < 0.999 then
 		pcall(function()
-			model:ScaleTo(model:GetScale() * k)
+			local before = model:GetScale()
+			model:ScaleTo(before * k)
+			applied = model:GetScale() / before
 		end)
 	end
 	local r = rig(model, rarity, source)
 	local m = r.metrics
+	m.scale = applied
+	-- Lumière du lit du coffre : facteur de la brillance (nacre du Divin brûlée en blanc au Play du 2026-12-11).
+	local spec = ChestArena.Aura[rarity]
+	local lidFactor = if spec then spec.lidLight else nil
+	if lidFactor then
+		r.openBrightness *= lidFactor
+	end
 	if RunService:IsStudio() and not warned[rarity] then
 		local fit = ChestArena.ChestFit
 		local reach = math.max(m.reach, math.sqrt((m.size.X / 2) ^ 2 + (m.size.Z / 2) ^ 2))

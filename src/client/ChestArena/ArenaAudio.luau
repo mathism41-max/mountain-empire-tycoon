@@ -5,9 +5,14 @@
 -- moments : `id` VIDE dans la Config = son provisoire de UI/FeedbackSounds (`tone`) par UI/Feedback.PlayTone, ou rien ;
 -- un id renseigné est joué ici (Sound dans SoundService, groupe « MET_Effects » de UI/Feedback s'il existe).
 -- Réglages : « Sons d'action » coupés = silence ; volume Effets respecté. Ne plante jamais (pcall).
+-- Explosion (Play du 2026-12-11 : clic, début coupé) : un Sound par rareté, PRÉCHAUFFÉ dès la mise en place de la
+-- scène (PrepareBurst) ; TimePosition posé AVANT Play() et seulement sur un son chargé (sinon départ au chargement,
+-- recalé sur le temps écoulé, abandonné après BURST_WAIT) ; attaque en fondu de BURST_FADE s.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
@@ -27,6 +32,10 @@ local sounds: { [string]: Sound } = {}
 local loops: { [string]: number } = {} -- volume de base des boucles en cours
 local duck = 1
 local muffle: EqualizerSoundEffect? = nil
+local burstToken = 0 -- dernier départ demandé (un départ attendu est annulé par un plus récent ou par StopAll)
+
+local BURST_FADE = 0.04 -- s : attaque du son d'explosion (pas de clic)
+local BURST_WAIT = 0.5 -- s : au-delà, un son pas encore chargé n'est pas joué (il tomberait à contretemps)
 
 local function enabled(): (boolean, number)
 	local ok, settings = pcall(function(): any
@@ -126,38 +135,104 @@ function ArenaAudio.Loop(key: string, level: number, pitch: number?)
 	end)
 end
 
+local function burstId(rarity: string): string?
+	local id = (FeedbackSounds :: any)[`Reveal{rarity}`]
+	return if typeof(id) == "string" and id ~= "" then id else nil
+end
+
+-- Sound d'explosion d'une rareté (un par rareté : un lot qui change de rareté ne recharge rien).
+local function burstSound(rarity: string, id: string): Sound
+	local sound = soundFor(`Burst_{rarity}`, id)
+	sound.Looped = false
+	sound.PlaybackSpeed = 1 -- vitesse d'origine : les repères mesurés restent exacts (Tuning de hauteur ignoré)
+	local eq = sound:FindFirstChild("Muffle")
+	if eq == nil then
+		local created = Instance.new("EqualizerSoundEffect")
+		created.Name = "Muffle"
+		created.LowGain = 0
+		created.MidGain = 0
+		created.HighGain = 0
+		created.Parent = sound
+	end
+	return sound
+end
+
+-- Préchauffe les sons d'explosion des raretés à venir (mise en place de la scène, sous l'écran noir) : le fichier est
+-- chargé bien avant l'explosion (≥ 4 s plus tard).
+function ArenaAudio.PrepareBurst(rarities: { string })
+	local list: { Instance } = {}
+	for _, rarity in rarities do
+		local id = burstId(rarity)
+		if id then
+			local ok, sound = pcall(burstSound, rarity, id)
+			if ok and not sound.IsLoaded then
+				table.insert(list, sound)
+			end
+		end
+	end
+	if #list > 0 then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync(list)
+			end)
+		end)
+	end
+end
+
+-- Démarre un son chargé : position d'abord, volume 0, Play, puis fondu court jusqu'au volume voulu.
+local function startBurst(sound: Sound, from: number, volume: number)
+	sound.TimePosition = math.max(0, from)
+	sound.Volume = 0
+	local eq = sound:FindFirstChild("Muffle")
+	if eq and eq:IsA("EqualizerSoundEffect") then
+		muffle = eq
+	end
+	sound:Play()
+	TweenService:Create(sound, TweenInfo.new(BURST_FADE, Enum.EasingStyle.Linear), { Volume = volume }):Play()
+end
+
 -- Son d'explosion de la rareté (clé FeedbackSounds Reveal<Rareté>), lu depuis plan.timePosition (+ skipBy) : son
--- impact tombe sur l'explosion. Faux si la clé n'a pas de fichier : l'appelant joue alors IceShatter à l'explosion.
+-- impact tombe sur l'explosion. Faux si la clé n'a pas de fichier (l'explosion reste alors muette).
 function ArenaAudio.Burst(plan: BurstSoundPlan, rarity: string, skipBy: number?): boolean
 	local spec = ChestArena.BurstSounds[plan.key]
 	local tone = `Reveal{rarity}`
-	local id = (FeedbackSounds :: any)[tone]
-	if spec == nil or typeof(id) ~= "string" or id == "" then
+	local id = burstId(rarity)
+	if spec == nil or id == nil then
 		return false
 	end
 	local tuning = (FeedbackSounds :: any).Tuning
 	local tuned = if typeof(tuning) == "table" then tuning[tone] else nil
 	local tunedVolume = if typeof(tuned) == "table" and typeof(tuned.volume) == "number" then tuned.volume else 1
+	local from = math.max(0, plan.timePosition + (skipBy or 0))
+	burstToken += 1
+	local token = burstToken
 	local ok = pcall(function()
-		local sound = soundFor("Burst", id)
-		sound.Looped = false
-		sound.PlaybackSpeed = 1 -- vitesse d'origine : les repères mesurés restent exacts (Tuning de hauteur ignoré)
-		sound.Volume = spec.volume * tunedVolume * volumeScale(sound)
-		sound.TimePosition = math.max(0, plan.timePosition + (skipBy or 0))
-		local eq = muffle
-		if eq == nil or eq.Parent ~= sound then
-			if eq then
-				eq:Destroy()
-			end
-			local created = Instance.new("EqualizerSoundEffect")
-			created.Name = "Muffle"
-			created.LowGain = 0
-			created.MidGain = 0
-			created.HighGain = 0
-			created.Parent = sound
-			muffle = created
+		local sound = burstSound(rarity, id)
+		local volume = spec.volume * tunedVolume * volumeScale(sound)
+		if sound.IsLoaded then
+			startBurst(sound, from, volume)
+			return
 		end
-		sound:Play()
+		-- Pas encore chargé : départ au chargement, recalé sur le temps écoulé (l'impact reste sur l'explosion).
+		local asked = os.clock()
+		task.spawn(function()
+			local loaded = sound.IsLoaded
+			if not loaded then
+				local done = false
+				local connection = sound.Loaded:Once(function()
+					done = true
+				end)
+				local deadline = asked + BURST_WAIT
+				while not done and os.clock() < deadline and token == burstToken do
+					task.wait()
+				end
+				connection:Disconnect()
+				loaded = done or sound.IsLoaded
+			end
+			if loaded and token == burstToken and os.clock() - asked < BURST_WAIT then
+				pcall(startBurst, sound, from + (os.clock() - asked), volume)
+			end
+		end)
 	end)
 	return ok
 end
@@ -191,6 +266,7 @@ end
 
 function ArenaAudio.StopAll()
 	duck = 1
+	burstToken += 1
 	table.clear(loops)
 	for _, sound in sounds do
 		pcall(function()

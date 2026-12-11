@@ -193,7 +193,10 @@ export type ChestMetrics = {
 	reach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris sur toute son ouverture
 	top: number, -- point le plus haut (couvercle compris, toute l'ouverture)
 	bottom: number, -- point le plus bas du couvercle (toute l'ouverture)
-	scale: number, -- mise à l'échelle appliquée (1 = taille de l'Art ; < 1 : le coffre aurait touché les socles)
+	back: number, -- point le plus en arrière (+Z) du couvercle (toute l'ouverture)
+	-- Mise à l'échelle de SÉCURITÉ appliquée par l'arène (1 = taille de l'Art ; < 1 : le coffre aurait touché les
+	-- socles). Ce n'est pas Model:GetScale() (3,57 après FinishImport : conversion de l'export, sans effet sur la taille).
+	scale: number,
 }
 
 -- Éclat du coffre (ChestArenaRules.AuraPhase) : `posed` 0..1 dès que le coffre touche le socle, `open` 0..1 quand le

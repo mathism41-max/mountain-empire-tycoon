@@ -56,10 +56,11 @@ export type Cycle = { colors: { Color3 }, period: number }
 -- Pose et cadrage des coffres par rareté (DEC-160 point 6 : 4,95 à 8,44 studs de large, 4,0 à 6,4 de haut, couvercle
 -- qui recule jusqu'à 5,7 studs). Repères : coffres de l'ancien kit (le plus grand : 7,29 × 5,42), validés en Play.
 export type ChestFitSpec = {
-	refHeight: number, -- hauteur cadrée par CameraChest sans recul (studs)
-	refWidth: number, -- largeur cadrée sans recul
-	maxPull: number, -- recul maximal de CameraChest pour un grand coffre (studs)
-	liftShare: number, -- la caméra monte de cette part du surplus de hauteur (le coffre reste centré)
+	fill: number, -- part du demi-champ occupée au plus par le coffre (caisse + couvercle ouvert), au champ le plus serré
+	minAspect: number, -- format le plus étroit cadré (largeur / hauteur)
+	maxAspect: number, -- format le plus large pris en compte (16:9 : une fenêtre plus large est cadrée comme du 16:9)
+	maxPull: number, -- recul maximal de CameraChest (studs)
+	pullStep: number, -- pas de la recherche du recul (studs)
 	maxReach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris (socles du cercle au-delà)
 	maxTop: number, -- hauteur maximale, couvercle ouvert compris (cadre de CameraChest)
 	minBottom: number, -- point le plus bas permis du couvercle ouvert (au-dessus du dessus du socle hexagonal)
@@ -122,11 +123,19 @@ export type AuraRays = {
 	swayDeg: number,
 	period: number,
 	cycle: string?,
+	lightEmission: number, -- part ajoutée à l'image (Bloom) : basse sur la nacre du Divin
 }
 
 export type AuraLight = { color: Color3, idle: number, open: number, range: number }
 
-export type AuraSpec = { layers: { AuraLayer }, glow: AuraGlow?, rays: AuraRays?, light: AuraLight? }
+-- `lidLight` : facteur sur MET_OpenBrightness (lumière du lit du coffre) ; nacre du Divin : plus bas (Bloom).
+export type AuraSpec = {
+	layers: { AuraLayer },
+	glow: AuraGlow?,
+	rays: AuraRays?,
+	light: AuraLight?,
+	lidLight: number?,
+}
 
 -- Budget de la brillance (Art Bible §55.3) : particules vivantes au plus par coffre, rampes d'allumage.
 export type AuraBudget = {
@@ -505,7 +514,14 @@ local function glint(colors: { Color3 }, idle: number, open: number, size: numbe
 end
 
 -- Aura douce : grande tache lumineuse au centre, rendue derrière le coffre (ZOffset négatif), presque transparente.
-local function halo(colors: { Color3 }, idle: number, open: number, size: number, transparency: number): AuraLayer
+local function halo(
+	colors: { Color3 },
+	idle: number,
+	open: number,
+	size: number,
+	transparency: number,
+	lightEmission: number
+): AuraLayer
 	return layer({
 		name = "Halo",
 		texture = TEX.Orb,
@@ -520,6 +536,7 @@ local function halo(colors: { Color3 }, idle: number, open: number, size: number
 		sizeEnd = 1.15,
 		transparency = transparency,
 		rotSpeed = 15,
+		lightEmission = lightEmission,
 		zOffset = -3,
 	})
 end
@@ -530,6 +547,7 @@ local function aura(spec: AuraSpec): AuraSpec
 		glow = if spec.glow then table.freeze(spec.glow) else nil,
 		rays = if spec.rays then table.freeze(spec.rays) else nil,
 		light = if spec.light then table.freeze(spec.light) else nil,
+		lidLight = spec.lidLight,
 	})
 end
 
@@ -623,10 +641,13 @@ local ChestArena: ChestArenaConfig = {
 		}),
 	}),
 	ChestFit = table.freeze({
-		refHeight = 5.4,
-		refWidth = 7.3,
-		maxPull = 3.5,
-		liftShare = 0.5,
+		-- Play du 2026-12-11 (fenêtre 1734 × 584) : coffre qui remplissait l'image à l'ouverture. Le coffre entier,
+		-- du socle au couvercle ouvert, tient dans 78 % du demi-champ à 40° (champ le plus serré du plan).
+		fill = 0.78,
+		minAspect = 1,
+		maxAspect = 16 / 9,
+		maxPull = 10,
+		pullStep = 0.25,
 		-- Socles du cercle : rayon 10, socle de 3,0 × 2,6 (demi-diagonale ≈ 2) : 8 studs laissent ~0,5 stud de marge.
 		maxReach = 8,
 		maxTop = 10,
@@ -689,13 +710,13 @@ local ChestArena: ChestArenaConfig = {
 					drag = 0.5,
 					rotSpeed = 180,
 				}),
-				halo({ hexColor("F2C14E"), hexColor("FFD36A") }, 0.6, 1.2, 5.5, 0.88),
+				halo({ hexColor("F2C14E"), hexColor("FFD36A") }, 0.6, 1.2, 5.5, 0.9, 0.5),
 			},
 			glow = {
 				fill = hexColor("F2C14E"),
 				outline = hexColor("FFD36A"),
 				fillTransparency = 0.9,
-				outlineTransparency = 0.6,
+				outlineTransparency = 0.55,
 				openBoost = 0.5,
 				period = 2.8,
 				depth = 0.25,
@@ -724,12 +745,12 @@ local ChestArena: ChestArenaConfig = {
 					drag = 0.8,
 					spread = 30,
 				}),
-				halo({ hexColor("D8343E"), hexColor("9B1426") }, 0.6, 1.4, 6, 0.84),
+				halo({ hexColor("D8343E"), hexColor("9B1426") }, 0.6, 1.4, 6, 0.88, 0.6),
 			},
 			glow = {
 				fill = hexColor("9B1426"),
 				outline = hexColor("FF4A3A"),
-				fillTransparency = 0.86,
+				fillTransparency = 0.88,
 				outlineTransparency = 0.35,
 				openBoost = 0.5,
 				period = 1.1,
@@ -760,31 +781,34 @@ local ChestArena: ChestArenaConfig = {
 					drag = 0.6,
 					rotSpeed = 60,
 				}),
-				halo({ hexColor("FFF1E0"), hexColor("F4E1FF"), hexColor("DDF4FF") }, 0.6, 1.4, 6.5, 0.86),
+				-- Nacre (Play du 2026-12-11 : brûlée en blanc) : halo pastel plus sombre, presque sans émission.
+				halo({ hexColor("D9C9EE"), hexColor("C9DCEE") }, 0.6, 1.2, 6.5, 0.92, 0.15),
 			},
 			glow = {
-				fill = hexColor("FFF6E6"),
-				outline = hexColor("FFFFFF"),
-				fillTransparency = 0.88,
-				outlineTransparency = 0.45,
+				fill = hexColor("CDBFE6"),
+				outline = hexColor("E2D6F2"),
+				fillTransparency = 0.92,
+				outlineTransparency = 0.5,
 				openBoost = 0.4,
 				period = 3.2,
 				depth = 0.2,
 				cycle = "Divine",
-				cycleFill = 0.7,
+				cycleFill = 0.3,
 			},
 			rays = {
 				count = 5,
 				length = 7,
 				width0 = 0.35,
 				width1 = 2.4,
-				transparency = 0.82,
+				transparency = 0.9,
 				spreadDeg = 70,
 				swayDeg = 8,
 				period = 9,
 				cycle = "Divine",
+				lightEmission = 0.3,
 			},
-			light = { color = hexColor("FFF1E0"), idle = 0.6, open = 1.4, range = 12 },
+			light = { color = hexColor("E6D8FF"), idle = 0.3, open = 0.7, range = 12 },
+			lidLight = 0.5,
 		}),
 		Limited = aura({
 			layers = {
@@ -829,8 +853,8 @@ local ChestArena: ChestArenaConfig = {
 			glow = {
 				fill = hexColor("1B0F2E"),
 				outline = hexColor("C08CFF"),
-				fillTransparency = 0.7,
-				outlineTransparency = 0.1,
+				fillTransparency = 0.85,
+				outlineTransparency = 0.15,
 				openBoost = 0.3,
 				period = 3.6,
 				depth = 0.2,
@@ -1034,27 +1058,30 @@ local ChestArena: ChestArenaConfig = {
 	FloatPeriod = 3.2,
 	-- Sons par moment (storyboard §7 point 14). `id` VIDE : le son choisi n'est pas encore envoyé ; `tone` : son
 	-- provisoire déjà dans le jeu (UI/FeedbackSounds), "" = silence.
+	-- Créateur, 2026-12-11 (écoute de l'ouverture) : les sons provisoires empruntés à l'interface (DailyOpen au
+	-- couvercle, toc de pose, Tick, Remove, ding de beauté, BoostOn, cloche) « ne vont pas du tout » : TOUS muets en
+	-- attendant les sons choisis par le créateur. Seul le son d'explosion de la rareté (BurstSounds) reste.
 	Sounds = table.freeze({
 		WhooshIn = cue("", "", 0.6, 1),
-		IceCrack = cue("", "IceCrack", 0.5, 1),
+		IceCrack = cue("", "", 0.5, 1),
 		CaveAmbience = cue("", "", 0.35, 1, true),
 		ChestDrop = cue("", "", 0.6, 1),
-		ChestImpact = cue("", "ChestThud", 0.8, 1),
-		ChestRattle = cue("", "IceCrack", 0.4, 0.8), -- hauteur montante à chaque tremblement
+		ChestImpact = cue("", "", 0.8, 1),
+		ChestRattle = cue("", "", 0.4, 0.8), -- hauteur montante à chaque tremblement
 		Pulse = cue("", "", 0.4, 1, true), -- pulsation basse qui accélère
-		LidBurst = cue("", "ChestCreak", 0.9, 1),
-		ItemWhoosh = cue("", "RevealRise", 0.5, 1.1),
-		ItemLand = cue("", "ChestTick", 0.25, 1), -- gamme qui monte
+		LidBurst = cue("", "", 0.9, 1),
+		ItemWhoosh = cue("", "", 0.5, 1.1),
+		ItemLand = cue("", "", 0.25, 1), -- gamme qui monte
 		WheelSpin = cue("", "", 0.4, 1, true),
-		WheelTick = cue("", "ChestTick", 0.3, 1),
-		ColorStep = cue("", "ChestClimb", 0.6, 1), -- un ton plus haut à chaque marche
+		WheelTick = cue("", "", 0.3, 1),
+		ColorStep = cue("", "", 0.6, 1), -- un ton plus haut à chaque marche
 		DeepIceGroan = cue("", "", 0.7, 1),
 		ObsidianSpread = cue("", "", 0.6, 1),
-		WheelStop = cue("", "ChestStop", 0.6, 1),
-		DiveWhoosh = cue("", "RevealRise", 0.6, 1.2),
-		IceShatter = cue("", "IceShatter", 0.6, 1),
+		WheelStop = cue("", "", 0.6, 1),
+		DiveWhoosh = cue("", "", 0.6, 1.2),
+		IceShatter = cue("", "", 0.6, 1),
 		SpecialIn = cue("", "", 0.6, 1),
-		SpecialHit = cue("", "RevealBell", 0.7, 1),
+		SpecialHit = cue("", "", 0.7, 1),
 		-- Le son de la rareté (Reveal<Rareté>) joue à l'EXPLOSION, calé sur son impact : rien de plus à la révélation.
 		RevealSting = cue("", "", 1.0, 1),
 		ItemLoop = cue("", "", 0.3, 1, true),
@@ -1236,5 +1263,9 @@ for key, cycle in ChestArena.SkinCycles do
 	assert(#cycle.colors >= 2 and cycle.period / #cycle.colors >= 1, `[Config.ChestArena] peau {key} : cycle lent`)
 end
 assert(ChestArena.ChestFit.minScale > 0 and ChestArena.ChestFit.minScale <= 1, "[Config.ChestArena] ChestFit.minScale")
+for key, spec in ChestArena.Sounds do
+	-- Aucun son provisoire de l'interface dans l'arène (créateur, 2026-12-11) : un vrai son (id) ou le silence.
+	assert(spec.tone == "", `[Config.ChestArena] son {key} : aucun son provisoire de l'interface`)
+end
 
 return table.freeze(ChestArena)

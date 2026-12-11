@@ -1237,18 +1237,18 @@ end
 -- Balayage du couvercle : `corners` = coins des pièces du couvercle dans le repère de la charnière AU REPOS ; `hinge`
 -- = charnière dans le repère du pivot du coffre. Le couvercle tourne de 0 à `maxDeg` (angle positif : le bord avant
 -- se lève, contrat de l'Art) en `steps` pas. Rend la plus grande distance horizontale à l'axe du coffre, le point le
--- plus haut et le plus bas (repère du pivot, studs).
+-- plus haut, le plus bas et le plus en arrière (+Z ; repère du pivot, studs).
 function ChestArenaRules.LidSweep(
 	hinge: CFrame,
 	corners: { Vector3 },
 	maxDeg: number,
 	steps: number
-): (number, number, number)
+): (number, number, number, number)
 	if #corners == 0 then
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	end
 	local n = math.max(1, math.floor(steps))
-	local reach, top, bottom = 0, -math.huge, math.huge
+	local reach, top, bottom, back = 0, -math.huge, math.huge, -math.huge
 	for index = 0, n do
 		local turned = hinge * CFrame.Angles(math.rad(maxDeg * index / n), 0, 0)
 		for _, corner in corners do
@@ -1256,9 +1256,10 @@ function ChestArenaRules.LidSweep(
 			reach = math.max(reach, math.sqrt(p.X * p.X + p.Z * p.Z))
 			top = math.max(top, p.Y)
 			bottom = math.min(bottom, p.Y)
+			back = math.max(back, p.Z)
 		end
 	end
-	return reach, top, bottom
+	return reach, top, bottom, back
 end
 
 -- Mise à l'échelle de sécurité (Config.ChestFit) : 1 si le coffre (caisse et couvercle sur toute son ouverture) reste
@@ -1278,18 +1279,59 @@ function ChestArenaRules.ChestFitScale(size: Vector3, reach: number, top: number
 	return math.max(cfg.minScale, k)
 end
 
--- Vue CameraChest adaptée à la taille du coffre posé en `target` : recul le long de la visée (même axe, le coffre
--- reste au même endroit de l'image) et légère montée pour un coffre plus haut que les anciens (Config.ChestFit).
-function ChestArenaRules.ChestView(base: CFrame, target: Vector3, size: Vector3): CFrame
+-- Vue CameraChest adaptée au coffre posé sur `spot` (Play du 2026-12-11 : coffre qui remplissait l'image, bas de la
+-- caisse coupé). Même direction de visée que `base` ; la caméra vise le CENTRE de l'emprise du coffre (caisse fermée
+-- et couvercle sur toute son ouverture, ChestArenaRules.ChestBounds) et recule jusqu'à ce que les 8 coins tiennent
+-- dans `fill` du demi-champ, au champ le plus serré du plan (Camera.approachFov - lidKick) et au format `aspect`
+-- (borné à Config.ChestFit.minAspect .. maxAspect : une fenêtre plus large que 16:9 est cadrée comme du 16:9).
+-- Jamais plus près que `base`, au plus maxPull studs plus loin.
+function ChestArenaRules.ChestBounds(metrics: Types.ChestMetrics): (Vector3, Vector3)
+	local size = metrics.size
+	local lo = Vector3.new(-size.X / 2, 0, -size.Z / 2)
+	local hi = Vector3.new(size.X / 2, math.max(metrics.top, size.Y), math.max(metrics.back, size.Z / 2))
+	return lo, hi
+end
+
+function ChestArenaRules.ChestView(base: CFrame, spot: CFrame, metrics: Types.ChestMetrics, aspect: number?): CFrame
 	local cfg = ChestArena.ChestFit
-	local distance = (base.Position - target).Magnitude
-	local k = math.max(size.Y / cfg.refHeight, size.X / cfg.refWidth)
-	local pull = math.clamp((k - 1) * distance, 0, cfg.maxPull)
-	local lift = math.clamp((size.Y - cfg.refHeight) * cfg.liftShare, 0, cfg.maxPull)
-	if pull <= 0 and lift <= 0 then
-		return base
+	local cam = ChestArena.Camera
+	local lo, hi = ChestArenaRules.ChestBounds(metrics)
+	local center = spot:PointToWorldSpace((lo + hi) / 2)
+	local corners: { Vector3 } = {}
+	for _, x in { lo.X, hi.X } do
+		for _, y in { lo.Y, hi.Y } do
+			for _, z in { lo.Z, hi.Z } do
+				table.insert(corners, spot:PointToWorldSpace(Vector3.new(x, y, z)))
+			end
+		end
 	end
-	return CFrame.new(0, lift, 0) * base * CFrame.new(0, 0, pull)
+	local ratio = if typeof(aspect) == "number" and aspect == aspect and aspect > 0 then aspect else cfg.maxAspect
+	ratio = math.clamp(ratio, cfg.minAspect, cfg.maxAspect)
+	local half = math.rad(cam.approachFov - cam.lidKick) / 2
+	local tanV = math.tan(half) * cfg.fill
+	local tanH = math.tan(half) * ratio * cfg.fill
+	local dir = base.LookVector
+	local start = (base.Position - center):Dot(-dir)
+	start = math.max(start, (base.Position - spot.Position).Magnitude * 0.5)
+	local view = CFrame.lookAt(center - dir * start, center)
+	local d = start
+	while d <= start + cfg.maxPull + 1e-6 do
+		view = CFrame.lookAt(center - dir * d, center)
+		local fits = true
+		for _, c in corners do
+			local p = view:PointToObjectSpace(c)
+			local depth = -p.Z
+			if depth <= 0.1 or math.abs(p.Y) / depth > tanV or math.abs(p.X) / depth > tanH then
+				fits = false
+				break
+			end
+		end
+		if fits then
+			return view
+		end
+		d += cfg.pullStep
+	end
+	return view
 end
 
 -- Éclat du coffre à l'instant t : `posed` monte après l'impact (Config.AuraBudget.settle), `open` à l'ouverture
@@ -1376,10 +1418,12 @@ function ChestArenaRules.AuraGlow(
 	end
 	local b = ChestArena.AuraBudget
 	local boost = glow.openBoost * (if soft == true then b.softBoost else 1) * math.clamp(phase.open, 0, 1)
+	-- Play du 2026-12-11 (couleurs aplaties) : le VOILE ne dépasse jamais fillTransparency (ni pulsation ni montée
+	-- d'ouverture : matières et ferrures restent lisibles) ; seul le CONTOUR pulse et monte à l'ouverture.
 	local strength = posed
 		* (1 + boost)
 		* ChestArenaRules.AuraPulse(glow.period, glow.depth, clock, soft, reducedMotion)
-	local fill = math.clamp(1 - (1 - glow.fillTransparency) * strength, 0, 1)
+	local fill = math.clamp(1 - (1 - glow.fillTransparency) * posed, glow.fillTransparency, 1)
 	local outline = math.clamp(1 - (1 - glow.outlineTransparency) * strength, 0, 1)
 	return fill, outline
 end

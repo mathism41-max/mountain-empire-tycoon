@@ -238,7 +238,7 @@ local function build(rig: ChestRig): Aura
 				beam.Segments = 1
 				beam.Width0 = raySpec.width0
 				beam.Width1 = raySpec.width1
-				beam.LightEmission = 1
+				beam.LightEmission = raySpec.lightEmission
 				beam.LightInfluence = 0
 				beam.Transparency = NumberSequence.new(1)
 				beam.Enabled = false
