@@ -1,5 +1,5 @@
 --!strict
--- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre + 25 objets de la liste de lancement (DEC-156), 4 Limited d'événement + 3 Limited de coffre, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (152 places), liste de lancement `LaunchPool` (65 objets tirables) et objets offerts `GiftIds`. Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
+-- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre + 25 objets de la liste de lancement (DEC-156), 4 Limited d'événement + 3 Limited de coffre, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C), 1 objet exclusif de la boutique Robux (motoneige « Pionnier », DEC-120) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (152 places), liste de lancement `LaunchPool` (43 objets tirables, DEC-161 et exception motoneige) et objets offerts `GiftIds`. Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
 --
 -- Source : docs/design/COFFRES_V7.md (DEC-100 : aucun vêtement, 23 objets retirés et 31 ajoutés ; DEC-101 : radio et
 -- affiche, seules capacités d'argent ; réponses du créateur du 2026-12-09 17:31 UTC : cadre « éclipse » au carnaval).
@@ -541,84 +541,67 @@ local ORDER: { string } = table.freeze({
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
 
--- ===== Liste de lancement (DEC-156 ; COLLECTION_LANCEMENT §9) : identifiants TIRABLES à la sortie =====
--- Un objet de Items absent de cette liste est « à venir » (mise à jour « trésors ») : ni tiré, ni en vitrine, ni à
+-- ===== Liste de lancement (DEC-156, puis DEC-161 « sortie allégée ») : identifiants TIRABLES à la sortie =====
+-- Un objet de Items absent de cette liste est « à venir » (mises à jour de contenu) : ni tiré, ni en vitrine, ni à
 -- l'atelier, ni dans les chances ; il garde son rang dans Order, son bit de sauvegarde et sa fiche ById, et un joueur
--- qui le possède le GARDE. Filtre unique : Utilities/LaunchPool (drapeau Config/Features.LaunchPool). Effectifs :
--- 11 / 11 / 13 / 12 / 9 / 9 = 65 (= Config/EconomyShop.ItemsPerRarity, contrôlé par Utilities/LiveChecks.Catalog).
--- Les Limited de coffre ne sont pas ici : ils sont tirés par leur propre ligne (EconomyShop.ChestLimitedIds).
+-- qui le possède le GARDE. Filtre unique : Utilities/LaunchPool (drapeau Config/Features.LaunchPool).
+-- DEC-161 (créateur, 2026-12-11 13:25 et 13:47 UTC ; docs/design/SORTIE_ALLEGEE.md §1.1) : 40 objets, dont 6 entrées
+-- déjà modélisées (parasol, cloche, lanterne céleste, torche, boussole, baguette de l'aurore) ; seule la famille du
+-- lance-boules est complète. EXCEPTION du créateur (2026-12-11, après DEC-161) : la motoneige sort aussi, avec 3
+-- habillages (flammes Épique, chromée Légendaire, aurore Divine) ; la motoneige de braise (Mythique) reste à venir
+-- (pas de modèle). Total 43. Effectifs 7 / 8 / 9 / 9 / 5 / 5 (= Config/EconomyShop.ItemsPerRarity, contrôlé par
+-- Utilities/LiveChecks.Catalog ; tools/validation/economy_sortie_allegee_sim.py).
+-- Les Limited de coffre ne sont pas ici : ils ont leur propre ligne (EconomyShop.ChestLimitedIds, VIDE à la sortie).
 local LAUNCH_POOL: { string } = table.freeze({
-	-- Commun (11)
+	-- Commun (7)
 	"PalStoat",
-	"PalTit",
-	"EmoteSnowAngel",
-	"EmoteBellySlide",
-	"SnowFort",
-	"SnowTarget",
 	"PotionLuckCocoa",
 	"ImpactPof",
 	"ArchLantern",
 	"BenchCastIron",
 	"DeckchairPlaid",
-	-- Rare (11)
+	"ParasolStripe", -- entrée DEC-161
+	-- Rare (8)
 	"PalMarmot",
 	"PalMarmotBeanie",
-	"RideSledWood",
-	"SkisWoodRare",
 	"TrailFlakes",
 	"TrailBlueMist",
 	"AuraFrost",
 	"GadgetShovel",
 	"PotionSpeed",
 	"SnowmanSkier",
-	"DanceChamois",
-	-- Épique (13)
+	-- Épique (9)
 	"PalOwlSnowy",
 	"PalOwlLantern",
-	"RideBoardPine",
-	"SkisWoodEpic",
-	"TrailFlakesEpic",
-	"AuraFrostEpic",
-	"RideSledEpic",
-	"SprayIce",
-	"IglooLantern",
-	"SnowmobFlames",
-	"GadgetCamera",
 	"LauncherPine",
 	"GearPogo",
-	-- Légendaire (12)
+	"GadgetCamera",
+	"IglooLantern",
+	"SprayIce",
+	"GadgetCowbell", -- entrée DEC-161
+	"SnowmobFlames", -- exception motoneige
+	-- Légendaire (9)
 	"PalFoxGold",
-	"SkisGoldLeaf",
-	"BoardLegend",
-	"TrailFlakesLeg",
-	"AuraFrostLeg",
-	"RideSledGold",
 	"LauncherGold",
-	"SnowmobChrome",
 	"Carousel",
 	"StatueChamois",
 	"FireGolden",
 	"ImpactAvalanche",
-	-- Mythique (9)
+	"SkisGoldLeaf",
+	"GadgetSkyLantern", -- entrée DEC-161
+	"SnowmobChrome", -- exception motoneige
+	-- Mythique (5)
 	"PalChamoisEmber",
 	"LauncherEmber",
-	"RideSledEmber",
-	"SkisWoodMyth",
-	"BoardMyth",
-	"TrailFlakesMyth",
-	"AuraFrostMyth",
-	"SnowmobEmber",
 	"ImpactIceStatue",
-	-- Divine (9)
+	"GadgetTorch", -- entrée DEC-161
+	"GadgetCompass", -- entrée DEC-161
+	-- Divine (5)
 	"SkyAurora",
 	"PalAuroraSpirit",
-	"SnowmobileAurora",
 	"LauncherAurora",
-	"RideSledAurora",
-	"SkisWoodDiv",
-	"BoardDiv",
-	"TrailFlakesDiv",
-	"AuraFrostDiv",
+	"GadgetAuroraWand", -- entrée DEC-161
+	"SnowmobileAurora", -- exception motoneige
 })
 local LAUNCH_POOL_IDS: { [string]: boolean } = {}
 for _, id in LAUNCH_POOL do

@@ -143,6 +143,7 @@ export type FeaturesConfig = {
 	OfflineBox: boolean,
 	GiftAnalytics: boolean,
 	Experiments: boolean,
+	InviteFriend: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -155,9 +156,13 @@ local Features: FeaturesConfig = table.freeze({
 	Races = false,
 	Snowballs = false,
 	Wildlife = true,
-	Snowmobile = false,
+	-- 2026-12-11 : ALLUMÉ, exception du créateur à DEC-161 (la motoneige sort : véhicule de base au palier 3, ou tout
+	-- de suite avec le pack Pionnier ou un habillage gagné, Config/Snowmobile.Unlock). Play du Studio Director à faire.
+	Snowmobile = true,
 	Bag = false,
-	StationModels = false,
+	-- 2026-12-11 : ALLUMÉ, DEC-161 (suite) point 3 : 8 objets posés de la liste de lancement (lanterne d'arche, banc,
+	-- transat, parasol, bonhomme skieur, igloo lanterne, carrousel, statue). Play du Studio Director à faire.
+	StationModels = true,
 	Companions = false,
 	ItemsV7 = false,
 	Evenings = true, -- 2026-12-11 : allumé (créateur, revue de la carte des 6 heures : « OUI soirées »)
@@ -171,17 +176,21 @@ local Features: FeaturesConfig = table.freeze({
 	-- 11, file des nouveautés, guides vus, liste de lancement ; chocard retiré du début, DEC-157). Studio : MET_Debug
 	-- « NewStart false » rend l'ancien début pour la session. Remettre à false rend exactement l'ancien début.
 	NewStart = true,
-	-- DEC-156 (2026-12-11, créateur) : liste de lancement (Config/Catalog.LaunchPool, Utilities/LaunchPool) : seuls ses
-	-- 65 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour « trésors ») :
-	-- tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).
+	-- DEC-156 puis DEC-161 (2026-12-11, créateur) : liste de lancement (Config/Catalog.LaunchPool, Utilities/LaunchPool) :
+	-- seuls ses 43 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour
+	-- « trésors ») : tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).
 	LaunchPool = true,
 	-- 2026-12-11 (DEC-148, A1-A8) : allumés mais inertes tant que le créateur n'a pas renseigné Config/Community.
 	Notifications = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	GroupGift = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
-	WeeklyLeaderboard = true, -- suit Leaderboards (éteint aujourd'hui)
+	WeeklyLeaderboard = false, -- DEC-161 point 5 : après la sortie (éteint explicitement, même si Leaderboards s'allume)
 	OfflineBox = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	GiftAnalytics = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	Experiments = false, -- tests A/B : éteints par défaut (demande du Studio Director)
+	-- DEC-161 point 5 et (suite) point 4 : « inviter un ami » GARDÉ pour la sortie, avec le bonus « jouer à deux »
+	-- (1 coffre Commun par jour pour les deux, jamais exigé pour jouer, D1). AUCUN code encore : éteint jusqu'à ce que
+	-- le bouton (fenêtre Roblox d'invitation) et le bonus soient codés, relus (argent, sauvegarde) et vus en Play.
+	InviteFriend = false,
 })
 
 return Features

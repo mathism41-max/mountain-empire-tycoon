@@ -1,5 +1,5 @@
 --!strict
--- FirstChests.spec : premiers coffres sans doublon (DEC-156 ; COLLECTION_LANCEMENT §7) : coffre de Marcel Légendaire ou mieux (Config/EarlyMoments), coffres de glace des 2e et 3e cadeaux (DailyRules.IceNoDuplicate), tirage parmi les objets NON possédés (ChestRules.UnownedPools), écran des chances = tirage (ChestOddsRules, noDuplicate), Limited de coffre du lancement (3 objets, N ÷ 2). Propriétaire : lead-luau-developer.
+-- FirstChests.spec : premiers coffres sans doublon (DEC-156 ; COLLECTION_LANCEMENT §7) : coffre de Marcel Légendaire ou mieux (Config/EarlyMoments), coffres de glace des 2e et 3e cadeaux (DailyRules.IceNoDuplicate), tirage parmi les objets NON possédés (ChestRules.UnownedPools), écran des chances = tirage (ChestOddsRules, noDuplicate), Limited de coffre (aucun à la sortie, DEC-161 ; retour à 3 objets, N ÷ 2). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -207,34 +207,49 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Limited de coffre du lancement : 3 objets, N ÷ 2, total exact 100 dans chaque coffre", function()
-		Equal(#EconomyShop.ChestLimitedIds, 3)
-		Equal(EconomyShop.ChestLimitedIds[1], "LtdCometIce")
-		Equal(EconomyShop.ChestLimitedIds[2], "LtdBoardStar")
-		Equal(EconomyShop.ChestLimitedIds[3], "LtdSkyStars")
+	-- DEC-161 point 2 (créateur, 2026-12-11) : les 3 Limited de coffre sortent plus tard, en événement. Liste VIDE à la
+	-- sortie : aucun groupe Limited (ni vide ni « bientôt »), total exact 100 ; N gardé pour leur retour.
+	test("Limited de coffre : aucun à la sortie (DEC-161), aucun groupe vide, N gardé pour le retour", function()
+		Equal(#EconomyShop.ChestLimitedIds, 0, "DEC-161 point 2 : liste vide")
 		Equal(EconomyShop.ChestLimitedOneIn.Pine, 25_000)
 		Equal(EconomyShop.ChestLimitedOneIn.Alpine, 12_500)
 		Equal(EconomyShop.ChestLimitedOneIn.Summit, 6_000)
 		Equal(EconomyShop.ChestLimitedOneIn.Glow, 3_000)
+		Equal(#ChestRules.LimitedsLeft({}), 0, "LimitedsLeft : liste vide acceptée")
 		for _, kind in ChestOddsRules.ViewKinds do
 			local input = viewInput({}, nil)
 			input.kind = kind
 			local view, exact = ChestOddsRules.View(input)
 			assert(view ~= nil and exact ~= nil, `{kind} : vue`)
 			Equal(exact.sum, exact.denominator, `{kind} : total exact`)
+			for _, entry in view.rarities do
+				True(entry.rarity ~= "Limited", `{kind} : aucun groupe Limited à la sortie`)
+				True(#entry.items > 0, `{kind} : aucun groupe vide ({entry.rarity})`)
+			end
+		end
+		-- Retour des Limited (même code, liste de test) : 3 objets, total exact ; tous possédés : plus de
+		-- groupe.
+		local pool = { "LtdCometIce", "LtdBoardStar", "LtdSkyStars" }
+		for _, kind in ChestOddsRules.ViewKinds do
+			local input = viewInput({}, nil)
+			input.kind = kind
+			input.limitedPool = pool
+			local view, exact = ChestOddsRules.View(input)
+			assert(view ~= nil and exact ~= nil, `{kind} : vue (retour)`)
+			Equal(exact.sum, exact.denominator, `{kind} : total exact (retour)`)
 			local limited = nil :: Chest.OddsViewRarity?
 			for _, entry in view.rarities do
 				if entry.rarity == "Limited" then
 					limited = entry
 				end
 			end
-			assert(limited ~= nil, `{kind} : groupe Limited`)
-			Equal(#limited.items, 3, `{kind} : 3 Limited`)
+			assert(limited ~= nil, `{kind} : groupe Limited (retour)`)
+			Equal(#limited.items, 3, `{kind} : 3 Limited (retour)`)
 		end
-		-- Un Limited possédé n'est plus tiré ni affiché ; tous possédés : plus de groupe.
 		local all = { LtdCometIce = true, LtdBoardStar = true, LtdSkyStars = true }
 		local input = viewInput(all, nil)
 		input.kind = "Glow"
+		input.limitedPool = pool
 		local none = ChestOddsRules.View(input) :: Chest.OddsView
 		for _, entry in none.rarities do
 			True(entry.rarity ~= "Limited", "tous possédés : aucun groupe Limited")

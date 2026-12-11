@@ -97,10 +97,11 @@ CRAFT_SHARDS = {r: 4 * DUP_SHARDS[r] for r in RAR}  # atelier : 4 doublons de la
 LIMITED = dict(events={"Christmas": "Noël", "Carnival": "Carnaval"}, items_per_event=2, goal_ref_minutes=(45, 150),
                min_days=14, shards=0)
 LIMITED_COUNT = len(LIMITED["events"]) * LIMITED["items_per_event"]  # 4 la 1re année
-# DEC-156 (2026-12-11) : Config/EconomyShop.ItemsPerRarity = objets TIRABLES de la liste de lancement (Utilities/LaunchPool,
-# simulée par economy_collection_launch_sim) ; Limited = tous les Limited du catalogue (4 d'événement + 3 de coffre).
+# DEC-161 (2026-12-11, avec l'exception motoneige du créateur) : Config/EconomyShop.ItemsPerRarity = objets TIRABLES de
+# la sortie allégée (Utilities/LaunchPool ; simulée par economy_sortie_allegee_sim et economy_collection_launch_sim) ;
+# Limited = tous les Limited du catalogue (4 d'événement + 3 de coffre, fiches gardées). Avant : DEC-156, 11/11/13/12/9/9.
 # Le modèle de ce script garde ITEMS (référence v6) ; seul le contrôle K1 lit ces effectifs.
-LAUNCH_ITEMS_PER_RARITY = dict(Common=11, Rare=11, Epic=13, Legendary=12, Mythic=9, Divine=9, Limited=7)
+LAUNCH_ITEMS_PER_RARITY = dict(Common=7, Rare=8, Epic=9, Legendary=9, Mythic=5, Divine=5, Limited=7)
 
 # Coffres : prix (€), ouverture à l'achat (moment), chances (sur 10 000), pitié [(rareté plancher, Nième coffre)]
 # (pitié écrite ici du plus haut au plus bas ; la Config l'écrit du plus bas au plus haut)
@@ -144,6 +145,13 @@ ALBUM_RARITY = dict(Common=("Summit", 1), Rare=("Summit", 2), Epic=("Glow", 1), 
                     Mythic=("Glow", 3), Divine=("shards", 2_500))
 ALBUM_FRAME = "Divine"
 ALBUM_CATEGORIES = 6  # décor, façades, tenues, skis, effets, enseignes et drapeaux : 1 coffre du sommet chacune
+# Valeurs de la Config fixées APRÈS ce modèle (v6) par des décisions simulées ailleurs ; seul le contrôle K1 (recopie)
+# les lit, le modèle de ce script garde ses valeurs v6 (prudent : moins de coffres gratuits). Sources :
+#   jour 5 du cadeau = coffre de l'aurore (COFFRES_V7 §3.5 ; economy_chest_v7_sim, variante « WeeklyUpD5 ») ;
+#   album v7 = 6 pages de rareté + 18 pages de catégorie (COFFRES_V7 §1.4, Types/Shop.AlbumOrder) ;
+#   quêtes de la semaine Moyenne -> sommet, Difficile -> aurore (liste v6, §17.2, DEC-097 point 22).
+GIFT_CHEST_CFG = {**GIFT_CHEST, 5: "Glow"}
+ALBUM_CATEGORIES_CFG = 18
 
 # Quêtes : récompense en minutes du revenu de référence (k), XP en part du niveau, coffre
 # (k minutes d'argent, XP en part du niveau, coffre, éclats, durée visée en min de jeu actif)
@@ -156,6 +164,8 @@ Q_REWARD = {
     ("Weekly", "Medium"): (3.0, 0.50, "Alpine", 0, 120),
     ("Weekly", "Hard"): (5.0, 0.80, "Summit", 0, 210),
 }
+Q_REWARD_CFG = {**Q_REWARD, ("Weekly", "Medium"): (3.0, 0.50, "Summit", 0, 120),
+                ("Weekly", "Hard"): (5.0, 0.80, "Glow", 0, 210)}  # K1 seulement (voir ALBUM_CATEGORIES_CFG)
 QUESTS_OPEN_MIN = 26.0  # chapitre 1 fini ET 25 min de station ouverte (QUETES_V2 §2 ; station ouverte vers 1 min)
 REF_FLOOR_EUR, REF_CAP_PER_LEVEL = 20.0, 60.0  # revenu de référence borné : [20 €/min ; 60 € x niveau] (garde §4 ter)
 
@@ -1167,7 +1177,7 @@ def main():
             diffs.append(f"{k} chances {cc['odds']}")
         if cc["pity"] != list(reversed(ch["pity"])):
             diffs.append(f"{k} pitié {cc['pity']}")
-    if cfg["daily"] != [GIFT_CHEST[d] for d in range(1, 8)]:
+    if cfg["daily"] != [GIFT_CHEST_CFG[d] for d in range(1, 8)]:
         diffs.append(f"DailyChests {cfg['daily']}")
     if cfg["dup"] != DUP_SHARDS or cfg["craft"] != CRAFT_SHARDS:
         diffs.append(f"éclats {cfg['dup']} / {cfg['craft']}")
@@ -1180,18 +1190,19 @@ def main():
         got = ("shards", p["shards"]) if p["shards"] else next(iter(p["chests"].items()), None)
         if want is None or got != want or p["frame"] != (p["rarity"] == ALBUM_FRAME):
             diffs.append(f"page {p['rarity']} {got} cadre {p['frame']}")
-    if [p["rarity"] for p in rar_pages] != list(ALBUM_RARITY) or len(cat_pages) != ALBUM_CATEGORIES or any(
+    if [p["rarity"] for p in rar_pages] != list(ALBUM_RARITY) or len(cat_pages) != ALBUM_CATEGORIES_CFG or any(
             p["chests"] != {"Summit": 1} or p["shards"] or p["frame"] for p in cat_pages):
         diffs.append("pages d'album (ordre, nombre ou récompense des catégories)")
-    for key, (k, xp, chest, shards_q, _dur) in Q_REWARD.items():
+    for key, (k, xp, chest, shards_q, _dur) in Q_REWARD_CFG.items():
         if cfg["rewards"].get(key) != (k, xp, chest, shards_q):
             diffs.append(f"quête {key} {cfg['rewards'].get(key)}")
     print(f"  Provisional = {str(cfg['provisional']).lower()} ; {len(cfg['chests'])} coffres, {len(cfg['album'])} pages "
           f"d'album, {len(cfg['rewards'])} récompenses de quête lues ; écarts : {len(diffs)}")
     for dline in diffs:
         print(f"    écart : {dline}")
-    check("K1. Config/EconomyShop.luau contient exactement les valeurs simulées (objets, coffres, pitié, éclats, vitrine, "
-          "album, récompenses des quêtes, coffres du cadeau du jour)",
+    check("K1. Config/EconomyShop.luau contient exactement les valeurs simulées (objets de la sortie allégée, coffres, "
+          "pitié, éclats, vitrine) et les valeurs v7 décidées ensuite (album à 24 pages, quêtes de la semaine sommet / "
+          "aurore, cadeau du jour 5 en aurore)",
           not diffs and len(cfg["chests"]) == 4 and len(cfg["rewards"]) == 6,
           f"{len(diffs)} écart(s)")
 
