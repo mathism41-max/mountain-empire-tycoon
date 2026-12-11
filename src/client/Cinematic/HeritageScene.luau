@@ -48,6 +48,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -58,6 +59,7 @@ local HeritageCinematic = require(Config:WaitForChild("HeritageCinematic"))
 local HeldItemRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeldItemRules"))
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
+local RigAccessories = require(Shared:WaitForChild("Utilities"):WaitForChild("RigAccessories"))
 local Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageCinematicRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
@@ -240,8 +242,15 @@ type HideGroup = {
 	keep: (Instance) -> boolean, -- vrai : cette instance n'est PAS cachée par ce groupe
 }
 
+-- 2026-12-11 (écharpes qui volent) : une pièce déjà notée est RECACHÉE quand même (figurant rangé puis remontré pendant
+-- la scène : avant, la sortie anticipée laissait visible ce qu'un autre script avait remontré entre-temps).
 local function hideOne(group: HideGroup, item: Instance)
-	if group.saved[item] ~= nil or group.keep(item) then
+	local known = group.saved[item] ~= nil
+	if known and (item:IsA("BasePart") or item:IsA("Decal")) then
+		(item :: any).LocalTransparencyModifier = 1
+		return
+	end
+	if known or group.keep(item) then
 		return
 	end
 	if item:IsA("BasePart") or item:IsA("Decal") then
@@ -307,6 +316,39 @@ local function setHidden(group: HideGroup, hidden: boolean)
 		end
 		table.clear(group.saved)
 	end
+end
+
+-- Garde-fou (1 fois par seconde) : une pièce cachée qu'un autre script a remise visible (fondu, détail à distance) est
+-- recachée, comme PlayerHider.Refresh pour les joueurs.
+local function refreshHidden(group: HideGroup)
+	if not group.active then
+		return
+	end
+	for item in group.saved do
+		if
+			item.Parent
+			and (item:IsA("BasePart") or item:IsA("Decal"))
+			and (item :: any).LocalTransparencyModifier < 1
+		then
+			(item :: any).LocalTransparencyModifier = 1
+		end
+	end
+end
+
+-- Studio : contrôle des accessoires (Utilities/RigAccessories.Audit : poignées libres, orphelines, figées ou visibles
+-- sans leur corps) une seconde après chaque plan et après la fin ; résultat dans la sortie, préfixe [Heritage].
+local function auditAccessories(label: string)
+	if not RunService:IsStudio() then
+		return
+	end
+	task.delay(1, function()
+		local ok, findings = pcall(RigAccessories.Audit, Workspace)
+		if ok then
+			print(`[Heritage] accessoires {label} : {RigAccessories.Describe(findings)}`)
+		else
+			warn(`[Heritage] contrôle des accessoires impossible : {findings}`)
+		end
+	end)
 end
 
 -- ===== Effets =====
@@ -1203,6 +1245,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 
 	-- ----- Ancrage : tout ce qui n'est pas un membre de personnage est ancré, rien ne touche ni ne collisionne -----
 	local function anchorAll()
+		-- 2026-12-11 (écharpes qui volent) : visiteurs et sièges cachés recachés si un autre script les a remontrés.
+		refreshHidden(visitorsGroup)
+		refreshHidden(alwaysGroup)
 		for _, part in partsOf(Props.Folder()) do
 			if not limbs[part] and not part.Anchored then
 				part.Anchored = true
@@ -1464,6 +1509,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		setHidden(builtGroup, index <= 4)
 		setHidden(liftGroup, realLift and index <= 5)
 		setHidden(visitorsGroup, index <= 5)
+		auditAccessories(`plan {index}`)
 		-- Particules de l'ambiance : posées autour de la nouvelle caméra et pré-remplies (aucune neige qui « arrive »).
 		local cf = cams[index].cf
 		snowHolder.CFrame = cf * CFrame.new(0, 14, -22)
@@ -1734,6 +1780,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		setHidden(visitorsGroup, false)
 		setHidden(alwaysGroup, false)
 		AnimationBank.StopAll()
+		auditAccessories("après la fin")
 		-- Les accessoires (dossier Props) sont détruits par Props.ClearAll (HeritagePlayer).
 	end
 

@@ -80,7 +80,8 @@
 --   « MET_DebugCinematic » = "Opening" | "OpeningShort" | "OpeningOff" | "Notebook" | "NotebookShort" |
 --   "NotebookOff" | "SummitDiscovery" | "SummitDiscoveryShort" | "SummitComplete" | "SummitCompleteShort" |
 --   "VillageOpen" | "VillageOpenShort" | "VillageOpenOff" | "VillageComplete" | "VillageCompleteShort" |
---   "VillageCompleteOff"
+--   "VillageCompleteOff" ; « AccessoryAudit » (2026-12-11) : contrôle des accessoires (Utilities/RigAccessories.Audit)
+--   imprimé dans la sortie, préfixe [Accessoires]
 --   (barre de commande en mode Client :
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
 
@@ -98,6 +99,7 @@ local ArrivalRules = require(Utilities:WaitForChild("ArrivalRules"))
 local CinematicLoading = require(Utilities:WaitForChild("CinematicLoading"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local LoadingVeilRules = require(Utilities:WaitForChild("LoadingVeilRules"))
+local RigAccessories = require(Utilities:WaitForChild("RigAccessories"))
 local StreamingRules = require(Utilities:WaitForChild("StreamingRules"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
@@ -1535,6 +1537,11 @@ function CinematicController.Start()
 				return
 			elseif wanted == "HeritageProbe" then
 				task.spawn(MusicProbe.Run)
+				return
+			elseif wanted == "AccessoryAudit" then
+				-- 2026-12-11 (écharpes qui volent) : poignées d'accessoires libres, orphelines, figées ou visibles sans
+				-- leur corps, dans tout le Workspace de ce client (Utilities/RigAccessories.Audit).
+				print(`[Accessoires] {RigAccessories.Describe(RigAccessories.Audit(Workspace), 20)}`)
 				return
 			end
 			if wanted == "OpeningOff" then

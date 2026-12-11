@@ -149,6 +149,8 @@ local available: { [string]: boolean } = {}
 local failed: { [string]: boolean } = {}
 local clipsRead = false
 local accessoryTally: RigAccessories.Report = { kept = 0, rewelded = 0, dropped = 0 }
+-- Transparence d'origine des accessoires cachés au loin (SetDetail ; clés faibles : un rig détruit disparaît).
+local accessoryBase: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Diagnostic seulement (clés faibles : un rig détruit disparaît). `any` : setmetatable perd le type de la table.
 local created: { [Rig]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -784,9 +786,10 @@ function R15Rig.SetDetail(rig: Rig, detailed: boolean)
 		return
 	end
 	rig.detailed = detailed
-	for _, handle in rig.accessories do
-		handle.LocalTransparencyModifier = if detailed then 0 else 1
-	end
+	-- 2026-12-11 (écharpes qui volent, encore) : Transparency, jamais LocalTransparencyModifier. Avant, un visiteur caché
+	-- par « L'héritage » (LocalTransparencyModifier = 1 sur chaque pièce) qui se rapprochait de la caméra de la scène
+	-- retrouvait ses accessoires à 0 : corps caché, écharpe montrée seule (Utilities/RigAccessories.SetShown).
+	RigAccessories.SetShown(rig.accessories, accessoryBase, detailed)
 	if not detailed then
 		showSkis(rig, false)
 	end
