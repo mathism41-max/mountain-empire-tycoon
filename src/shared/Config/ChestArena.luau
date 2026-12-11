@@ -129,12 +129,14 @@ export type AuraRays = {
 export type AuraLight = { color: Color3, idle: number, open: number, range: number }
 
 -- `lidLight` : facteur sur MET_OpenBrightness (lumière du lit du coffre) ; nacre du Divin : plus bas (Bloom).
+-- `fill` : facteur sur la lumière d'appoint de la révélation (RevealLight) : métal sombre plus, nacre moins.
 export type AuraSpec = {
 	layers: { AuraLayer },
 	glow: AuraGlow?,
 	rays: AuraRays?,
 	light: AuraLight?,
 	lidLight: number?,
+	fill: number?,
 }
 
 -- Budget de la brillance (Art Bible §55.3) : particules vivantes au plus par coffre, rampes d'allumage.
@@ -198,7 +200,36 @@ export type RevealFraming = {
 	ScreenHeight: number,
 	AboveCenter: number,
 	MinItemStuds: number,
+	-- Gros plan de révélation (Play 2 du 2026-12-11 : caisse coupée en bas, couvercle qui remplissait le haut) : la
+	-- caisse ENTIÈRE (socle -> couvercle ouvert) tient dans ChestFill de l'image, derrière et sous l'objet. L'œil
+	-- recule de Camera.heroDistance jusqu'à MaxDistance (pas DistanceStep) et descend sous l'objet de 0 à MaxBelow
+	-- (pas BelowStep), jamais à moins de MinEyeAboveSpot au-dessus du pied du coffre.
+	ChestFill: number,
+	MaxDistance: number,
+	MaxBelow: number,
+	MinEyeAboveSpot: number,
+	DistanceStep: number,
+	BelowStep: number,
 }
+
+-- Lumière d'appoint de la révélation (Play 2 du 2026-12-11 : caisse noire dans la phase sombre de la plongée) :
+-- SpotLight blanc chaud, faible, sans ombre, `distance` studs devant la caisse (côté caméra) et `up` au-dessus de son
+-- centre, tourné vers elle ; monte en `ramp` s dès l'arrêt de la roue. Pièces Neon de la peau (lit, liseré, gemmes)
+-- assombries de `neonDim` et lumière du lit baissée de `lidDim` pendant la révélation : l'objet reste la vedette.
+export type RevealLightSpec = {
+	color: Color3,
+	brightness: number,
+	range: number,
+	angle: number,
+	distance: number,
+	up: number,
+	ramp: number,
+	neonDim: number,
+	lidDim: number,
+}
+
+-- Matière d'une clé de peau (attribut MET_Key) remplacée sur le CLONE de l'arène (l'asset n'est pas modifié).
+export type SkinOverride = { color: Color3, material: Enum.Material, reflectance: number }
 
 export type StoryStepSpec = { rarity: string, start: number, duration: number }
 
@@ -331,6 +362,8 @@ export type ChestArenaConfig = {
 	DebugAttribute: string,
 	Lighting: ArenaLighting,
 	Reveal: RevealFraming,
+	RevealLight: RevealLightSpec,
+	SkinOverrides: { [string]: SkinOverride },
 	-- Écrans de PlayerGui gardés allumés quand l'arène cache le HUD (Cinematic/Heritage/UiHider) ; s'ajoutent à
 	-- UI/ChestOpeningRules.ArenaKeep (ui-ux), relu à chaque scène.
 	HudKeep: { string },
@@ -548,6 +581,7 @@ local function aura(spec: AuraSpec): AuraSpec
 		rays = if spec.rays then table.freeze(spec.rays) else nil,
 		light = if spec.light then table.freeze(spec.light) else nil,
 		lidLight = spec.lidLight,
+		fill = spec.fill,
 	})
 end
 
@@ -723,6 +757,7 @@ local ChestArena: ChestArenaConfig = {
 				cycleFill = 0,
 			},
 			light = { color = hexColor("FFD36A"), idle = 0.5, open = 1.0, range = 10 },
+			fill = 1.4, -- or profond (GiltDeep) : presque noir sans lumière (Play 2)
 		}),
 		Mythic = aura({
 			layers = {
@@ -809,6 +844,7 @@ local ChestArena: ChestArenaConfig = {
 			},
 			light = { color = hexColor("E6D8FF"), idle = 0.3, open = 0.7, range = 12 },
 			lidLight = 0.5,
+			fill = 0.6,
 		}),
 		Limited = aura({
 			layers = {
@@ -968,7 +1004,9 @@ local ChestArena: ChestArenaConfig = {
 		impactShake = 0.12,
 		rattleShake = table.freeze({ 0, 0.05, 0.08 }),
 		-- Gros plan final (planche du 2026-12-11 : plongée à peine visible, objet petit) : œil à 3 studs de l'objet,
-		-- champ 34° (la vue large est à 50°), objet à 34 % de la hauteur de l'image.
+		-- champ 34° (la vue large est à 50°), objet à 34 % de la hauteur de l'image. Play 2 du 2026-12-11 :
+		-- heroDistance est la distance MINIMALE ; ChestArenaRules.HeroFit recule l'œil et règle la contre-plongée par
+		-- coffre pour que la caisse entière tienne sous l'objet (Reveal.ChestFill).
 		diveFov = 34,
 		diveRoll = 3,
 		diveArc = 3,
@@ -1186,6 +1224,28 @@ local ChestArena: ChestArenaConfig = {
 		ScreenHeight = 0.34,
 		AboveCenter = 0.06,
 		MinItemStuds = 0.6,
+		ChestFill = 0.86,
+		MaxDistance = 10.5,
+		MaxBelow = 2.5,
+		MinEyeAboveSpot = 0.8,
+		DistanceStep = 0.25,
+		BelowStep = 0.05,
+	}),
+	RevealLight = table.freeze({
+		color = hexColor("FFE6CC"),
+		brightness = 1.4,
+		range = 16,
+		angle = 70,
+		distance = 6,
+		up = 2.5,
+		ramp = 0.5,
+		neonDim = 0.45,
+		lidDim = 0.6,
+	}),
+	-- Nacre du Divin (Glass EEE6F3, Reflectance 0,25) : aplat blanc avec le Bloom au gros plan (Play 2 du 2026-12-11).
+	-- Dans l'arène : marbre pastel, peu réfléchissant ; ferrures et ailes lisibles.
+	SkinOverrides = table.freeze({
+		Nacre = table.freeze({ color = hexColor("C9BEDB"), material = Enum.Material.Marble, reflectance = 0.1 }),
 	}),
 	HudKeep = table.freeze({
 		"MET_ChestArenaOverlay",
