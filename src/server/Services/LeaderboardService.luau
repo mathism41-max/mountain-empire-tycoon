@@ -1,15 +1,16 @@
 --!strict
--- LeaderboardService : classements mondiaux Wealth, Skiers, Level (lot G6, DEC-089, DEC-118) : relevé des valeurs dans le profil, écritures groupées dans des OrderedDataStore (UpdateAsync qui garde le meilleur score), lecture du top 10 et envoi au client (Remote ToClient LeaderboardUpdate). ÉTEINT tant que Utilities/LiveChecks.Enabled("Leaderboards") est faux. Propriétaire : lead-luau-developer.
+-- LeaderboardService : classements mondiaux Wealth, Skiers, Level (lot G6, DEC-089, DEC-118) et classement de la semaine Wealth, Skiers (A6, DEC-148) : relevé des valeurs dans le profil, écritures groupées dans des OrderedDataStore (UpdateAsync qui garde le meilleur score), lecture du top 10 et envoi au client (Remote ToClient LeaderboardUpdate). ÉTEINT tant que Utilities/LiveChecks.Enabled("Leaderboards") est faux. Propriétaire : lead-luau-developer.
 --
 -- Reprise du ClassementService Gemini relu (docs/gemini/TOUS_LES_SCRIPTS_V2.txt fichier 6/7) avec les 7 adaptations de
 -- PLAN_INTEGRATION_V2 §6 : stores « fermés par défaut », UpdateAsync (meilleur score) au lieu de SetAsync, budget,
 -- noms par GetNameFromUserIdAsync en cache, nettoyage au départ, aucune Remote client -> serveur, RaceTime non publié.
--- Règles PURES : Utilities/LeaderboardRules (tests/unit/Leaderboard.spec). Contrats : Types/Leaderboard,
--- Config/Leaderboards, attribut Player LeaderboardsOn (Types/ClientContract), Remote LeaderboardUpdate (Types/Network).
+-- Règles PURES : Utilities/LeaderboardRules (tests/unit/Leaderboard.spec, tests/unit/Retention.spec). Contrats :
+-- Types/Leaderboard, Config/Leaderboards, attribut Player LeaderboardsOn (Types/ClientContract), Remote
+-- LeaderboardUpdate (Types/Network).
 --
 -- Garanties (skills roblox-data, roblox-security-review) :
 -- - ÉTEINT : aucun relevé, aucune requête DataStore, aucune Remote, aucun attribut. Studio + store de test seulement :
---   MET_Debug « LeaderboardsOn » l'allume pour la session du serveur (jamais sur un place publié).
+--   MET_Debug « LeaderboardsOn » l'allume pour la session du serveur (jamais sur un place publié), semaine comprise.
 -- - Stores (Config/Leaderboards.StorePrefix .. catégorie), d'après PlayerDataService.GetStoreKind() : "Dev" (Studio,
 --   places de test) -> suffixe Deployment.DevSuffix ; "Production" (place de ProductionPlaceIds, vide aujourd'hui) ->
 --   sans suffixe ; "Memory" (Studio sans API) -> store en mémoire, portée "Server" ; "None" -> aucun store, top des
@@ -17,13 +18,13 @@
 -- - Valeurs : entiers bornés à [0, 2^53 - 1] ; Wealth en EUROS entiers (LeaderboardRules, échelle fixée à vie).
 --   Le serveur lit lui-même le profil : aucune valeur ne vient du client.
 -- - Écritures : relevé toutes les SampleSeconds ; un passage d'écriture toutes les WriteIntervalSeconds (180 s), un seul
---   fil d'écriture ; une catégorie n'est écrite que si sa valeur est MEILLEURE que la dernière écrite (jamais 0). Au
+--   fil d'écriture ; un classement n'est écrit que si sa valeur est MEILLEURE que la dernière écrite (jamais 0). Au
 --   départ du joueur et à la fermeture (BindToClose, CloseBudgetSeconds au plus), écriture sans attendre l'intervalle. Avant
 --   chaque UpdateAsync : budget GetAsync > BudgetReserve (les sauvegardes passent d'abord) et SetIncrementSortedAsync
 --   > 0 ; sinon le passage s'arrête et l'écriture attend le suivant (rien n'est perdu tant que le serveur vit). Pas de
 --   task.wait de nouvel essai : un échec reste en attente pour le passage suivant.
---   Budget (6 joueurs, 3 catégories) : <= 18 écritures triées par 180 s (6 par minute) pour 30 + 5 x 6 = 60 permises.
--- - Lectures : un GetSortedAsync par catégorie toutes les ReadIntervalSeconds (300 s), budget GetSortedAsync > 0 ;
+--   Budget (6 joueurs, 3 + 2 classements) : <= 30 écritures triées par 180 s (10 par minute) pour 30 + 5 x 6 = 60.
+-- - Lectures : un GetSortedAsync par classement toutes les ReadIntervalSeconds (300 s), budget GetSortedAsync > 0 ;
 --   échec -> le dernier top lu reste affiché (ou, s'il n'y en a pas, le top des joueurs présents, portée "Server").
 -- - Noms : joueur présent -> Player.Name ; sinon Players:GetNameFromUserIdAsync en pcall, cache (NameCacheSize,
 --   NameTtlSeconds, NameRetrySeconds après un échec), au plus MaxNameLookupsPerRead appels par lecture ; "" si inconnu.
@@ -31,9 +32,19 @@
 -- - Rien ne bloque la connexion : à l'arrivée, le dernier top en mémoire est envoyé (aucun appel réseau).
 -- - Mémoire : relevés d'un joueur parti gardés seulement jusqu'à son écriture de départ (au plus MaxDepartedTracked).
 --
+-- A6 (DEC-148 point 3, drapeau Config/Features.WeeklyLeaderboard, Config/Leaderboards.Weekly) : classement de la
+-- semaine à côté du classement à vie. Une semaine = un store par catégorie (LeaderboardRules.WeekStoreName :
+-- « MET_TopWeek_Wealth_<semaine> » + _DEV), clés `player_<UserId>` (droit à l'oubli : effacer la clé dans chaque store
+-- MET_TopWeek_*, listés par préfixe). Score = valeur à vie - base relevée au premier relevé de la semaine (champ de
+-- sauvegarde `reach.week`, `reach.weekEuros`, `reach.weekSkiers`, écrit ICI seulement, MarkDirty au changement de
+-- semaine) ; jamais négatif. Remise à zéro le samedi (ResetWeekday, ResetHourUtc) : passage au store suivant, top lu
+-- tout de suite. Un relevé fait pour une semaine est écrit dans le store de CETTE semaine (jamais dans la suivante).
+-- Le pass ×2 garde son avantage au classement à vie (DEC-123) ; la semaine donne sa chance aux nouveaux.
+--
 -- API publique (serveur) :
 --   LeaderboardService.IsEnabled(): boolean
---   LeaderboardService.GetSnapshot(category): Types/Leaderboard.LeaderboardUpdate?
+--   LeaderboardService.IsWeeklyOn(): boolean
+--   LeaderboardService.GetSnapshot(category, period?): Types/Leaderboard.LeaderboardUpdate?
 --   LeaderboardService.GetDebugState(player?): { [string]: any }
 --   LeaderboardService.RegisterDebug(commands, resolvePlayer, noPlayer)  -- DebugService (Studio) ; LeaderboardService.Help
 
@@ -44,7 +55,9 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local CommunityRules = require(Shared.Utilities.CommunityRules)
 local Deployment = require(Shared.Config.Deployment)
+local Features = require(Shared.Config.Features)
 local Leaderboard = require(Shared.Types.Leaderboard)
 local LeaderboardRules = require(Shared.Utilities.LeaderboardRules)
 local Leaderboards = require(Shared.Config.Leaderboards)
@@ -57,6 +70,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 
 type Category = Leaderboard.LeaderboardCategory
+type Period = Leaderboard.LeaderboardPeriod
 type Update = Leaderboard.LeaderboardUpdate
 type Entry = Leaderboard.LeaderboardEntry
 type Track = LeaderboardRules.Track
@@ -64,31 +78,54 @@ type Spec = Leaderboards.CategorySpec
 type Reply = { [string]: any }
 type Scope = "World" | "Server"
 
+-- Un classement publié : catégorie et période (id = "All:Wealth", "Week:Skiers").
+type Board = { id: string, category: Category, ascending: boolean, period: Period }
+-- Un relevé à écrire : classement, semaine (classements de la semaine), clé du store (id, ou id:semaine), suivi.
+type Slot = { board: Board, week: number?, storeKey: string, track: Track }
+
 type Backend = {
 	label: string,
 	scope: Scope,
 	-- (ok, valeur trouvée dans le store, raison d'un refus : "budget" | message d'erreur)
-	write: (category: Category, ascending: boolean, key: string, value: number) -> (boolean, unknown, string?),
+	write: (slot: Slot, key: string, value: number) -> (boolean, unknown, string?),
 	-- (ok, page brute { { key, value } } ou nil, raison d'un refus)
-	top: (category: Category, ascending: boolean, size: number) -> (boolean, unknown, string?),
+	top: (board: Board, week: number?, size: number) -> (boolean, unknown, string?),
 }
 
 local PATTR = ClientContract.PlayerAttributes
-local SPECS: { Spec } = LeaderboardRules.PublicCategories(Leaderboards.Categories) :: { Spec }
+local WEEKLY = Leaderboards.Weekly
 local CLOSE_POLL_SECONDS = 0.1
+
+local function buildBoards(): ({ Board }, { Board })
+	local all: { Board } = {}
+	for _, spec in LeaderboardRules.PublicCategories(Leaderboards.Categories) :: { Spec } do
+		table.insert(
+			all,
+			{ id = `All:{spec.category}`, category = spec.category, ascending = spec.ascending, period = "All" }
+		)
+	end
+	local week: { Board } = {}
+	for _, category in WEEKLY.Categories do
+		table.insert(week, { id = `Week:{category}`, category = category, ascending = false, period = "Week" })
+	end
+	return all, week
+end
+
+local ALL_BOARDS: { Board }, WEEK_BOARDS: { Board } = buildBoards()
 
 local LeaderboardService = {}
 
 local enabledByConfig = false
-local debugOn = false -- MET_Debug « LeaderboardsOn » (Studio + store de test)
+local debugOn = false -- MET_Debug « LeaderboardsOn » (Studio + store de test) : classement à vie ET de la semaine
 local backend: Backend? = nil
 local backendResolved = false
 local stopping = false
 
-local tracks: { [number]: { [Category]: Track } } = {}
+local tracks: { [number]: { [string]: Slot } } = {} -- UserId -> clé du store -> relevé
 local present: { [number]: Player } = {}
 local departed: { [number]: number } = {} -- UserId -> os.clock() du départ (écriture de départ en attente)
-local snapshots: { [Category]: Update } = {}
+local snapshots: { [string]: Update } = {} -- id du classement -> dernier top lu (semaine en cours)
+local snapshotWeek: number? = nil -- semaine des tops de la semaine en mémoire
 
 local writing = false
 local flushRequested = false
@@ -112,6 +149,7 @@ local stats = {
 	readFailures = 0,
 	names = 0,
 	nameFailures = 0,
+	weekBases = 0, -- bases de la semaine posées (changement de semaine d'un joueur)
 	lastError = "",
 	lastWriteAt = 0,
 	lastReadAt = 0,
@@ -121,8 +159,30 @@ function LeaderboardService.IsEnabled(): boolean
 	return enabledByConfig or debugOn
 end
 
+function LeaderboardService.IsWeeklyOn(): boolean
+	return LeaderboardService.IsEnabled() and (Features.WeeklyLeaderboard or debugOn)
+end
+
 local function debugAllowed(): boolean
 	return RunService:IsStudio() and PlayerDataService.CanResetProfile()
+end
+
+local function currentWeek(): number
+	return LeaderboardRules.WeekIndex(os.time(), WEEKLY.ResetWeekday, WEEKLY.ResetHourUtc)
+end
+
+local function storeKeyOf(board: Board, week: number?): string
+	return if board.period == "Week" and week ~= nil then `{board.id}:{string.format("%d", week)}` else board.id
+end
+
+local function activeBoards(): { Board }
+	local list: { Board } = table.clone(ALL_BOARDS)
+	if LeaderboardService.IsWeeklyOn() then
+		for _, board in WEEK_BOARDS do
+			table.insert(list, board)
+		end
+	end
+	return list
 end
 
 -- ===== Stores =====
@@ -136,58 +196,100 @@ end
 
 -- Store en mémoire (Studio sans accès aux API) : même transformation que le vrai store.
 local function memoryBackend(): Backend
-	local values: { [Category]: { [string]: number } } = {}
+	local values: { [string]: { [string]: number } } = {}
+	local function topOf(storeKey: string, ascending: boolean, size: number): { { key: string, value: number } }
+		local byUser: { [number]: number } = {}
+		for key, value in values[storeKey] or {} do
+			local userId = LeaderboardRules.UserIdFromKey(key)
+			if userId ~= nil then
+				byUser[userId] = value
+			end
+		end
+		local page = {}
+		for _, row in LeaderboardRules.SortTop(byUser, ascending, size) do
+			table.insert(page, { key = LeaderboardRules.Key(row.userId), value = row.value })
+		end
+		return page
+	end
 	return {
 		label = "mémoire",
 		scope = "Server",
-		write = function(
-			category: Category,
-			ascending: boolean,
-			key: string,
-			value: number
-		): (boolean, unknown, string?)
-			local map = values[category]
+		write = function(slot: Slot, key: string, value: number): (boolean, unknown, string?)
+			local map = values[slot.storeKey]
 			if map == nil then
 				map = {}
-				values[category] = map
+				values[slot.storeKey] = map
 			end
 			local seen = map[key]
-			local nextValue = LeaderboardRules.KeepBest(ascending, seen, value)
+			local nextValue = LeaderboardRules.KeepBest(slot.board.ascending, seen, value)
 			if nextValue ~= nil then
 				map[key] = nextValue
 			end
 			return true, seen, nil
 		end,
-		top = function(category: Category, ascending: boolean, size: number): (boolean, unknown, string?)
-			local byUser: { [number]: number } = {}
-			for key, value in values[category] or {} do
-				local userId = LeaderboardRules.UserIdFromKey(key)
-				if userId ~= nil then
-					byUser[userId] = value
-				end
-			end
-			local page = {}
-			for _, row in LeaderboardRules.SortTop(byUser, ascending, size) do
-				table.insert(page, { key = LeaderboardRules.Key(row.userId), value = row.value })
-			end
-			return true, page, nil
+		top = function(board: Board, week: number?, size: number): (boolean, unknown, string?)
+			return true, topOf(storeKeyOf(board, week), board.ascending, size), nil
 		end,
 	}
 end
 
-local function dataStoreBackend(stores: { [Category]: OrderedDataStore }, label: string): Backend
+-- Stores réels (genre "Dev" ou "Production"), ouverts au premier usage ; ceux des semaines passées sont oubliés.
+local function dataStoreBackend(kind: string): Backend
+	local stores: { [string]: OrderedDataStore } = {}
+	local function nameOf(board: Board, week: number?): string?
+		if board.period == "Week" then
+			if week == nil then
+				return nil
+			end
+			return LeaderboardRules.WeekStoreName(
+				WEEKLY.WeekStorePrefix,
+				board.category,
+				week,
+				kind,
+				Deployment.DevSuffix
+			)
+		end
+		return LeaderboardRules.StoreName(Leaderboards.StorePrefix, board.category, kind, Deployment.DevSuffix)
+	end
+	local function storeOf(board: Board, week: number?): (OrderedDataStore?, string?)
+		local storeKey = storeKeyOf(board, week)
+		local cached = stores[storeKey]
+		if cached ~= nil then
+			return cached, nil
+		end
+		local name = nameOf(board, week)
+		if name == nil then
+			return nil, "store absent"
+		end
+		local ok, result = pcall(function()
+			return DataStoreService:GetOrderedDataStore(name)
+		end)
+		if not ok then
+			return nil, tostring(result)
+		end
+		-- Oublie les stores des semaines passées (la clé contient la semaine).
+		if week ~= nil then
+			for key in stores do
+				local suffix = string.match(key, ":(%d+)$")
+				if suffix ~= nil and tonumber(suffix) ~= nil and (tonumber(suffix) :: number) < week - 1 then
+					stores[key] = nil
+				end
+			end
+		end
+		stores[storeKey] = result
+		return result, nil
+	end
+	local allNames: { string } = {}
+	for _, board in ALL_BOARDS do
+		table.insert(allNames, nameOf(board, nil) or "?")
+	end
 	return {
-		label = label,
+		label = table.concat(allNames, ", ") .. ` (+ semaine : {WEEKLY.WeekStorePrefix}<catégorie>_<n>)`,
 		scope = "World",
-		write = function(
-			category: Category,
-			ascending: boolean,
-			key: string,
-			value: number
-		): (boolean, unknown, string?)
-			local store = stores[category]
+		write = function(slot: Slot, key: string, value: number): (boolean, unknown, string?)
+			local store, reason = storeOf(slot.board, slot.week)
 			if store == nil then
-				return false, nil, "store absent"
+				return false, nil, reason
 			end
 			-- UpdateAsync d'un store trié = une lecture (GetAsync) + une écriture triée (SetIncrementSortedAsync).
 			if
@@ -196,6 +298,7 @@ local function dataStoreBackend(stores: { [Category]: OrderedDataStore }, label:
 			then
 				return false, nil, "budget"
 			end
+			local ascending = slot.board.ascending
 			local seen: unknown = nil
 			local ok, err = pcall(function()
 				store:UpdateAsync(key, function(current: any): any
@@ -209,16 +312,16 @@ local function dataStoreBackend(stores: { [Category]: OrderedDataStore }, label:
 			end
 			return true, seen, nil
 		end,
-		top = function(category: Category, ascending: boolean, size: number): (boolean, unknown, string?)
-			local store = stores[category]
+		top = function(board: Board, week: number?, size: number): (boolean, unknown, string?)
+			local store, reason = storeOf(board, week)
 			if store == nil then
-				return false, nil, "store absent"
+				return false, nil, reason
 			end
 			if not LeaderboardRules.CanSpend(budget(Enum.DataStoreRequestType.GetSortedAsync), 0) then
 				return false, nil, "budget"
 			end
 			local ok, result = pcall(function()
-				local pages = store:GetSortedAsync(ascending, size)
+				local pages = store:GetSortedAsync(board.ascending, size)
 				return pages:GetCurrentPage()
 			end)
 			if not ok then
@@ -241,26 +344,13 @@ local function getBackend(): Backend?
 		print("[Leaderboard] Classements en mémoire (Studio sans API) : portée Server")
 		return backend
 	end
-	local stores: { [Category]: OrderedDataStore } = {}
-	local names: { string } = {}
-	for _, spec in SPECS do
-		local name = LeaderboardRules.StoreName(Leaderboards.StorePrefix, spec.category, kind, Deployment.DevSuffix)
-		if name == nil then
-			print(`[Leaderboard] Aucun store (genre {kind}) : top des joueurs présents seulement`)
-			return nil
-		end
-		local ok, result = pcall(function()
-			return DataStoreService:GetOrderedDataStore(name)
-		end)
-		if not ok then
-			warn(`[Leaderboard] Store {name} indisponible : top des joueurs présents seulement ({result})`)
-			return nil
-		end
-		stores[spec.category] = result
-		table.insert(names, name)
+	if LeaderboardRules.StoreName(Leaderboards.StorePrefix, "Wealth", kind, Deployment.DevSuffix) == nil then
+		print(`[Leaderboard] Aucun store (genre {kind}) : top des joueurs présents seulement`)
+		return nil
 	end
-	backend = dataStoreBackend(stores, table.concat(names, ", "))
-	print(`[Leaderboard] Stores : {table.concat(names, ", ")}`)
+	local created = dataStoreBackend(kind)
+	backend = created
+	print(`[Leaderboard] Stores : {created.label}`)
 	return backend
 end
 
@@ -277,6 +367,55 @@ local function valueFor(category: Category, player: Player, data: any): number?
 	return nil
 end
 
+local function slotFor(perUser: { [string]: Slot }, board: Board, week: number?): Slot
+	local storeKey = storeKeyOf(board, week)
+	local slot = perUser[storeKey]
+	if slot == nil then
+		slot = { board = board, week = week, storeKey = storeKey, track = LeaderboardRules.NewTrack() }
+		perUser[storeKey] = slot
+	end
+	return slot
+end
+
+-- A6 : base de la semaine (premier relevé de la semaine) puis score de la semaine de chaque classement.
+local function sampleWeek(player: Player, data: any, perUser: { [string]: Slot })
+	local week = currentWeek()
+	local reach = data.reach
+	if reach == nil then
+		return
+	end
+	local okW, euros = pcall(valueFor, "Wealth", player, data)
+	local okS, skiers = pcall(valueFor, "Skiers", player, data)
+	local lifetime: { [string]: number? } = {
+		Wealth = if okW then euros else nil,
+		Skiers = if okS then skiers else nil,
+	}
+	if reach.week ~= week then
+		reach.week = week
+		reach.weekEuros = lifetime.Wealth or 0
+		reach.weekSkiers = lifetime.Skiers or 0
+		stats.weekBases += 1
+		PlayerDataService.MarkDirty(player)
+	end
+	local bases: { [string]: number } = { Wealth = reach.weekEuros, Skiers = reach.weekSkiers }
+	for _, board in WEEK_BOARDS do
+		local value = LeaderboardRules.WeeklyValue(lifetime[board.category], bases[board.category])
+		if value ~= nil then
+			slotFor(perUser, board, week).track.value = value
+		end
+	end
+	-- Relevés des semaines passées déjà écrits (ou nuls) : oubliés.
+	for storeKey, slot in perUser do
+		if
+			slot.week ~= nil
+			and slot.week ~= week
+			and not LeaderboardRules.NeedsWrite(slot.track, slot.board.ascending, os.clock(), 0, true)
+		then
+			perUser[storeKey] = nil
+		end
+	end
+end
+
 local function sample(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -287,15 +426,16 @@ local function sample(player: Player)
 		perUser = {}
 		tracks[player.UserId] = perUser
 	end
-	for _, spec in SPECS do
-		local ok, value = pcall(valueFor, spec.category, player, profile.Data)
+	for _, board in ALL_BOARDS do
+		local ok, value = pcall(valueFor, board.category, player, profile.Data)
 		if ok and value ~= nil then
-			local track = perUser[spec.category]
-			if track == nil then
-				track = LeaderboardRules.NewTrack()
-				perUser[spec.category] = track
-			end
-			track.value = value
+			slotFor(perUser, board, nil).track.value = value
+		end
+	end
+	if LeaderboardService.IsWeeklyOn() then
+		local ok, err = pcall(sampleWeek, player, profile.Data, perUser)
+		if not ok then
+			stats.lastError = tostring(err)
 		end
 	end
 end
@@ -308,12 +448,16 @@ end
 
 -- ===== Écritures (un seul fil) =====
 
-local function pendingFor(perUser: { [Category]: Track }, force: boolean): boolean
-	for _, spec in SPECS do
-		local track = perUser[spec.category]
+local function pendingFor(perUser: { [string]: Slot }, force: boolean): boolean
+	for _, slot in perUser do
 		if
-			track ~= nil
-			and LeaderboardRules.NeedsWrite(track, spec.ascending, os.clock(), Leaderboards.WriteIntervalSeconds, force)
+			LeaderboardRules.NeedsWrite(
+				slot.track,
+				slot.board.ascending,
+				os.clock(),
+				Leaderboards.WriteIntervalSeconds,
+				force
+			)
 		then
 			return true
 		end
@@ -345,7 +489,7 @@ local function forgetDeparted()
 	end
 end
 
--- Un passage : chaque catégorie de chaque joueur suivi qui doit être écrite. S'arrête si le budget manque.
+-- Un passage : chaque relevé de chaque joueur suivi qui doit être écrit. S'arrête si le budget manque.
 local function writePass()
 	local current = backend
 	if current == nil then
@@ -362,35 +506,32 @@ local function writePass()
 	for _, userId in userIds do
 		local perUser = tracks[userId]
 		local force = passForce or departed[userId] ~= nil
-		for _, spec in SPECS do
+		local slots: { Slot } = {}
+		for _, slot in perUser or {} do
+			table.insert(slots, slot)
+		end
+		for _, slot in slots do
 			local deadline = writeDeadline
 			if deadline ~= nil and os.clock() > deadline then
 				forgetDeparted()
 				return
 			end
-			local track = if perUser then perUser[spec.category] else nil
-			local value = if track then track.value else nil
+			local track = slot.track
+			local value = track.value
+			local ascending = slot.board.ascending
 			if
-				track ~= nil
-				and value ~= nil
-				and LeaderboardRules.NeedsWrite(
-					track,
-					spec.ascending,
-					os.clock(),
-					Leaderboards.WriteIntervalSeconds,
-					force
-				)
+				value ~= nil
+				and LeaderboardRules.NeedsWrite(track, ascending, os.clock(), Leaderboards.WriteIntervalSeconds, force)
 			then
-				local ok, seen, reason =
-					current.write(spec.category, spec.ascending, LeaderboardRules.Key(userId), value)
+				local ok, seen, reason = current.write(slot, LeaderboardRules.Key(userId), value)
 				if ok then
 					local stored = LeaderboardRules.Sanitize(seen)
-					if stored ~= nil and not LeaderboardRules.Better(spec.ascending, value, stored) then
+					if stored ~= nil and not LeaderboardRules.Better(ascending, value, stored) then
 						stats.unchanged += 1
 					else
 						stats.writes += 1
 					end
-					LeaderboardRules.MarkWritten(track, spec.ascending, value, seen, os.clock())
+					LeaderboardRules.MarkWritten(track, ascending, value, seen, os.clock())
 					stats.lastWriteAt = os.time()
 				elseif reason == "budget" then
 					stats.budgetSkips += 1
@@ -458,20 +599,21 @@ local function resolveName(userId: number, lookups: { n: number }): string
 	return cached or ""
 end
 
-local function serverTop(spec: Spec): { LeaderboardRules.RawRow }
+local function serverTop(board: Board, week: number?): { LeaderboardRules.RawRow }
+	local storeKey = storeKeyOf(board, week)
 	local values: { [number]: number } = {}
 	for userId in present do
 		local perUser = tracks[userId]
-		local track = if perUser then perUser[spec.category] else nil
-		if track ~= nil and track.value ~= nil then
-			values[userId] = track.value
+		local slot = if perUser then perUser[storeKey] else nil
+		if slot ~= nil and slot.track.value ~= nil then
+			values[userId] = slot.track.value
 		end
 	end
-	return LeaderboardRules.SortTop(values, spec.ascending, Leaderboards.TopSize)
+	return LeaderboardRules.SortTop(values, board.ascending, Leaderboards.TopSize)
 end
 
 local function buildUpdate(
-	category: Category,
+	board: Board,
 	rows: { LeaderboardRules.RawRow },
 	scope: Scope,
 	lookups: { n: number }
@@ -485,15 +627,20 @@ local function buildUpdate(
 			rank = index,
 		})
 	end
-	return { category = category, entries = entries, at = os.time(), scope = scope }
+	local update: Update =
+		{ category = board.category, entries = entries, at = os.time(), scope = scope, period = board.period }
+	if board.period == "Week" then
+		update.resetsAt = LeaderboardRules.WeekResetsAt(os.time(), WEEKLY.ResetWeekday, WEEKLY.ResetHourUtc)
+	end
+	return update
 end
 
 local function push(player: Player?)
 	if not LeaderboardService.IsEnabled() then
 		return
 	end
-	for _, spec in SPECS do
-		local update = snapshots[spec.category]
+	for _, board in activeBoards() do
+		local update = snapshots[board.id]
 		if update ~= nil then
 			if player ~= nil then
 				Net.FireClient(Network.Names.LeaderboardUpdate, player, update)
@@ -507,27 +654,36 @@ end
 local function readBody()
 	local lookups = { n = Leaderboards.MaxNameLookupsPerRead }
 	local current = getBackend()
-	for _, spec in SPECS do
+	local week = currentWeek()
+	if snapshotWeek ~= week then
+		-- Nouvelle semaine : les tops de la semaine passée ne s'affichent plus.
+		for _, board in WEEK_BOARDS do
+			snapshots[board.id] = nil
+		end
+		snapshotWeek = week
+	end
+	for _, board in activeBoards() do
+		local boardWeek = if board.period == "Week" then week else nil
 		local update: Update? = nil
 		if current ~= nil then
-			local ok, page, reason = current.top(spec.category, spec.ascending, Leaderboards.TopSize)
+			local ok, page, reason = current.top(board, boardWeek, Leaderboards.TopSize)
 			if ok then
 				stats.reads += 1
 				local rows = LeaderboardRules.ParsePage(page, Leaderboards.TopSize)
-				update = buildUpdate(spec.category, rows, current.scope, lookups)
+				update = buildUpdate(board, rows, current.scope, lookups)
 			else
 				stats.readFailures += 1
 				stats.lastError = reason or "?"
 			end
 		end
 		if update == nil then
-			local previous = snapshots[spec.category]
+			local previous = snapshots[board.id]
 			if previous == nil or previous.scope == "Server" then
-				update = buildUpdate(spec.category, serverTop(spec), "Server", lookups)
+				update = buildUpdate(board, serverTop(board, boardWeek), "Server", lookups)
 			end
 		end
 		if update ~= nil then
-			snapshots[spec.category] = update
+			snapshots[board.id] = update
 		end
 	end
 	stats.lastReadAt = os.time()
@@ -613,14 +769,18 @@ end
 
 -- ===== API =====
 
-function LeaderboardService.GetSnapshot(category: Category): Update?
-	return snapshots[category]
+function LeaderboardService.GetSnapshot(category: Category, period: Period?): Update?
+	return snapshots[`{period or "All"}:{category}`]
 end
 
 function LeaderboardService.GetDebugState(player: Player?): { [string]: any }
+	local week = currentWeek()
 	local state: { [string]: any } = {
 		enabled = LeaderboardService.IsEnabled(),
 		enabledByConfig = enabledByConfig,
+		weeklyOn = LeaderboardService.IsWeeklyOn(),
+		week = week,
+		weekResetsAt = LeaderboardRules.WeekResetsAt(os.time(), WEEKLY.ResetWeekday, WEEKLY.ResetHourUtc),
 		debugOn = debugOn,
 		storeKind = PlayerDataService.GetStoreKind(),
 		backend = if backend then backend.label else "aucun",
@@ -635,40 +795,49 @@ function LeaderboardService.GetDebugState(player: Player?): { [string]: any }
 	for _ in departed do
 		state.departedPending += 1
 	end
-	for _, spec in SPECS do
-		local update = snapshots[spec.category]
+	for _, board in activeBoards() do
+		local update = snapshots[board.id]
 		if update ~= nil then
 			local rows = {}
 			for _, entry in update.entries do
 				table.insert(rows, `{entry.rank}. {entry.name} ({entry.userId}) = {entry.value}`)
 			end
-			state.tops[spec.category] = { scope = update.scope, at = update.at, rows = rows }
+			state.tops[board.id] = { scope = update.scope, at = update.at, rows = rows }
 		end
 	end
 	if player ~= nil then
 		local perUser = tracks[player.UserId]
 		local mine = {}
-		for _, spec in SPECS do
-			local track = if perUser then perUser[spec.category] else nil
-			mine[spec.category] = if track
-				then {
-					value = track.value,
-					written = track.written,
-					sinceWrite = if track.writtenAt > -math.huge then os.clock() - track.writtenAt else nil,
-				}
-				else nil
+		for storeKey, slot in perUser or {} do
+			local track = slot.track
+			mine[storeKey] = {
+				value = track.value,
+				written = track.written,
+				sinceWrite = if track.writtenAt > -math.huge then os.clock() - track.writtenAt else nil,
+			}
 		end
 		state.player = player.Name
 		state.tracks = mine
+		local profile = PlayerDataService.GetProfile(player)
+		local reach = if profile then profile.Data.reach else nil
+		state.weekBase = if reach
+			then {
+				week = reach.week,
+				euros = reach.weekEuros,
+				skiers = reach.weekSkiers,
+				encoded = CommunityRules.Encode(reach),
+			}
+			else nil
 	end
 	return state
 end
 
 LeaderboardService.Help = table.freeze({
-	'D:Invoke("LeaderboardsOn", on?)           -> classements allumés pour la session (Studio + store _DEV ou mémoire)',
-	'D:Invoke("Leaderboards", cible?)          -> état : store, portée, compteurs, tops en mémoire, relevés du joueur',
+	'D:Invoke("LeaderboardsOn", on?)           -> classements (à vie ET semaine) allumés pour la session (Studio + store _DEV ou mémoire)',
+	'D:Invoke("Leaderboards", cible?)          -> état : store, portée, semaine, compteurs, tops en mémoire, relevés et base de la semaine du joueur',
 	'D:Invoke("LeaderboardsWrite")             -> relevé puis écriture SANS attendre l\'intervalle (meilleur score seulement)',
-	'D:Invoke("LeaderboardsRead")              -> lecture du top de chaque catégorie puis envoi aux clients',
+	'D:Invoke("LeaderboardsRead")              -> lecture du top de chaque classement puis envoi aux clients',
+	'D:Invoke("LeaderboardsWeekBase", cible?)  -> base de la semaine remise à « maintenant » (Studio + store de test) : score de la semaine à 0',
 })
 
 local function waitIdle(isBusy: () -> boolean, seconds: number)
@@ -681,7 +850,7 @@ end
 function LeaderboardService.RegisterDebug(
 	commands: { [string]: (...unknown) -> Reply },
 	resolvePlayer: (unknown) -> Player?,
-	_noPlayer: (unknown) -> Reply
+	noPlayer: (unknown) -> Reply
 )
 	local refused = "Studio + store _DEV ou mémoire seulement"
 	commands.LeaderboardsOn = function(on: unknown): Reply
@@ -690,7 +859,7 @@ function LeaderboardService.RegisterDebug(
 		end
 		debugOn = on ~= false
 		applyEnabled()
-		return { ok = true, enabled = LeaderboardService.IsEnabled() }
+		return { ok = true, enabled = LeaderboardService.IsEnabled(), weeklyOn = LeaderboardService.IsWeeklyOn() }
 	end
 	commands.Leaderboards = function(target: unknown): Reply
 		local state = LeaderboardService.GetDebugState(resolvePlayer(target))
@@ -725,6 +894,24 @@ function LeaderboardService.RegisterDebug(
 		state.ok = true
 		return state
 	end
+	commands.LeaderboardsWeekBase = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not debugAllowed() then
+			return { ok = false, error = refused }
+		end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile == nil or profile.Data.reach == nil then
+			return { ok = false, error = "profil non chargé" }
+		end
+		profile.Data.reach.week = 0 -- le prochain relevé pose la base à « maintenant »
+		sample(player)
+		local state = LeaderboardService.GetDebugState(player)
+		state.ok = true
+		return state
+	end
 end
 
 function LeaderboardService.Init()
@@ -748,6 +935,7 @@ function LeaderboardService.Start()
 		local nextWriteAt = os.clock() + Leaderboards.WriteIntervalSeconds
 		local nextReadAt = os.clock() + Leaderboards.FirstReadDelaySeconds
 		local wasEnabled = LeaderboardService.IsEnabled()
+		local lastWeek = currentWeek()
 		while not stopping do
 			task.wait(Leaderboards.SampleSeconds)
 			local enabled = LeaderboardService.IsEnabled()
@@ -755,6 +943,12 @@ function LeaderboardService.Start()
 				nextReadAt = os.clock()
 			end
 			wasEnabled = enabled
+			-- A6 : remise à zéro du samedi : relevé (nouvelles bases) et lecture des nouveaux stores tout de suite.
+			local week = currentWeek()
+			if week ~= lastWeek then
+				lastWeek = week
+				nextReadAt = os.clock()
+			end
 			if enabled and not stopping then
 				sampleAll()
 				local now = os.clock()

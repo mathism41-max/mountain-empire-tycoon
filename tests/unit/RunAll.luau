@@ -56,6 +56,7 @@ local EXPECTED_SPECS = {
 	"DailyParty.spec", -- 2026-12-10 soir : cadeau du jour 1 = Fête de 300 s à l'ouverture, glace aux 2e et 3e cadeaux
 	"DailyGiftUi.spec", -- 2026-12-10 soir : aperçu du 1er cadeau (montant de Steve + Fête 5 min, « démarre tout de suite »)
 	"DailyCalendar.spec", -- DEC-146 : calendrier variante A (cadeaux 1-14, semaine générée, boosts <= ×5, versement unique, migration) ; DEC-147 : v3
+	"Retention.spec", -- 2026-12-11 : DEC-148 A1 A3 A6 A7 A8 (notifications, caisse, semaine, groupe, tests A/B)
 	"SteveLegacy.spec", -- DEC-147 : « Héritage de Steve » (skins des cadeaux, remise unique, rangs, skin porté, sauvegarde, hors coffres et produits)
 	"RarityFx.spec", -- DEC-149 / DEC-150 : échelle d'effets par rareté (paliers, plan, budget, plus proches, liseré, aurore, traînée de Steve)
 	"SubtitlesPrompts.spec", -- 2026-12-10 soir : sous-titres façon cinéma et invite au-dessus de l'objet (ui-ux)

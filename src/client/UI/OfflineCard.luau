@@ -81,6 +81,7 @@ local amountLabel: TextLabel
 local awayLabel: TextLabel
 local leadLabel: TextLabel
 local nextLabel: TextLabel
+local boxLabel: TextLabel -- A3 (DEC-148) : « Ta caisse sera pleine dans 3 h »
 local closeButton: TextButton
 local keyBadge: RefonteKit.KeyBadge? = nil
 local pending: Pending? = nil
@@ -120,7 +121,7 @@ local function build(playerGui: Instance)
 	)
 	created.gui.Enabled = true
 	screen = created
-	local win = RefonteKit.Window(created.root, "Offline", Vector2.new(640, 436), {
+	local win = RefonteKit.Window(created.root, "Offline", Vector2.new(640, 472), {
 		onClose = function()
 			if not interrupted then
 				pending = nil -- vue par le joueur : plus rien en attente (consumed reste vrai toute la session)
@@ -130,7 +131,7 @@ local function build(playerGui: Instance)
 	window = win
 	win.title.Text = T.Title
 	CarnetKit.DressWindow(win)
-	local body = win.body -- 600 x 380
+	local body = win.body -- 600 x 416 (A3 : +36 pour la ligne de la caisse)
 
 	-- Billet vert (l'argent du HUD, choix du créateur du 2026-12-09) dans un médaillon de cuir à cœur de papier.
 	local seal = make("Frame", {
@@ -193,6 +194,15 @@ local function build(playerGui: Instance)
 		Visible = false,
 		ZIndex = 23,
 	}, 24)
+	boxLabel = Components.label(body, {
+		Name = "OfflineBox",
+		Position = UDim2.fromOffset(0, 314),
+		Size = UDim2.new(1, 0, 0, 32),
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 23,
+	}, 22)
 	closeButton = RefonteKit.Button(body, T.Close, K.LevelFillLight, {
 		Name = "Close",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -291,6 +301,24 @@ local function refreshNext(card: Pending)
 	nextLabel.Position = UDim2.fromOffset(0, if gains then 258 else 150)
 end
 
+-- A3 (DEC-148, attributs OfflineBoxFull / OfflineBoxSeconds écrits par le serveur) : caisse pleine au retour, ou temps
+-- pour la remplir si le joueur repart ; rien si la caisse ne se remplit pas encore (avant le carnet, station fermée).
+local function refreshBox(card: Pending)
+	local text: string? = nil
+	local gains = card.cents > 0
+	if gains and player:GetAttribute(ATTR.OfflineBoxFull) == true then
+		text = T.BoxWasFull
+	else
+		local seconds = player:GetAttribute(ATTR.OfflineBoxSeconds)
+		if typeof(seconds) == "number" and seconds == seconds and seconds >= 60 then
+			text = Strings.Fill(T.BoxFill, { duration = Strings.AbsenceDuration(math.floor(seconds / 60)) })
+		end
+	end
+	boxLabel.Text = text or ""
+	boxLabel.Visible = text ~= nil
+	boxLabel.Position = UDim2.fromOffset(0, if gains then 314 else 206)
+end
+
 -- ===== API =====
 
 function OfflineCard.Init(dependencies: Deps)
@@ -311,6 +339,12 @@ function OfflineCard.Init(dependencies: Deps)
 			local card = pending
 			if card and OfflineCard.IsOpen() then
 				refreshNext(card)
+			end
+		end)
+		player:GetAttributeChangedSignal(ATTR.OfflineBoxSeconds):Connect(function()
+			local card = pending
+			if card and OfflineCard.IsOpen() then
+				refreshBox(card)
 			end
 		end)
 	end
@@ -363,6 +397,7 @@ function OfflineCard.TryShow(allowed: boolean)
 	amountLabel.Text = if gains then Format.Money(card.cents) else ""
 	awayLabel.Text = if gains then Strings.Fill(T.Away, { duration = Strings.AbsenceDuration(card.minutes) }) else ""
 	refreshNext(card)
+	refreshBox(card)
 	local key = keyBadge
 	if key then
 		key.set(RefonteKit.Device(deps.input))

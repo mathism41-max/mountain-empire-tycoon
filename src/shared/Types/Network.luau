@@ -132,6 +132,7 @@ export type RemoteName =
 	-- Boutique Robux du lancement (DEC-118, Services/RobuxShopService ; "Unavailable" tant que Features.RobuxShop est éteint) :
 	| "RobuxShopBuy"
 	| "RobuxShopEvent"
+	| "CommunityAck"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -891,6 +892,18 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : événements de la boutique Robux (Types/RobuxShop.ShopEvent), affichage",
 	},
+	-- A1 / A7 (DEC-148 point 3) : Client -> serveur : (kind) une fenêtre Roblox a été proposée ou a répondu : "NotifShown",
+	-- "NotifUnavailable", "GroupShown", "GroupJoined" (liste FERMÉE Types/Community.AckKinds ; CommunityRules.ValidAck,
+	-- nombre EXACT d'arguments). Aucune intention ne donne rien par elle-même : le serveur n'accepte une intention que si
+	-- la proposition correspondante est due pour ce joueur, et revérifie l'appartenance au groupe lui-même
+	-- (GroupService:GetGroupsAsync, Player:IsInGroupAsync ; 3 vérifications par session, 20 s d'écart). Aucune
+	-- réponse ; aucun argent, aucune XP. Débit bas : 4 appels, puis 1 toutes les 10 s.
+	CommunityAck = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : proposition de notification / invitation au groupe montrée ou acceptée",
+	},
 	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
 	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
@@ -1203,6 +1216,7 @@ local NAMES = table.freeze({
 	ModelsState = "ModelsState" :: RemoteName,
 	RobuxShopBuy = "RobuxShopBuy" :: RemoteName,
 	RobuxShopEvent = "RobuxShopEvent" :: RemoteName,
+	CommunityAck = "CommunityAck" :: RemoteName,
 })
 
 for name in NAMES do
