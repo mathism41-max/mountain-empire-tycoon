@@ -240,3 +240,126 @@ Elle a vu 3 aides et 1 carte en 2 minutes, jamais deux à la fois, et elle n'a j
 6. Ce plan est écrit sur le **début actuel**. Le nouveau début (DEC-137) garde les mêmes situations : guichet, plaque, R2 vers 1:20, flèche verte d'amélioration à la place de la carte 4. Il s'applique donc aux deux.
 
 Après son accord : ui-ux (écran, textes, cartes), Lead (compteurs, signes de blocage, réglage `ui.helps`, Rond), Art (manette dessinée et 8 images), Narration (répliques de 6 mots), QA (test observé avec des enfants et un grand-parent).
+
+---
+
+## 7. Le projecteur (retours du créateur, 2026-12-11)
+
+Le projecteur existe déjà (`UI/Spotlight`, DEC-108). Il a deux formes :
+- **forme « monde »** : bords de l'écran assombris, faisceau doré, anneau et bulle sur la cible dans le monde. Le joueur garde la main ;
+- **forme « interface »** : écran grisé, avec un trou autour du bouton ; seul le trou répond.
+
+### 7.0 Validé par le créateur : passer avec Croix
+
+**Validé (créateur, 2026-12-11)** : le projecteur s'affiche **à la 1re ouverture de chaque menu et de chaque onglet**, et **à chaque principe clé à comprendre pour avancer au début**. Le joueur voit ce petit guide, puis **appuie sur Croix pour passer**.
+
+| Appareil | Passer le projecteur | Écrit dans la bulle |
+|---|---|---|
+| **PS5 (manette)** | **Croix** (un appui) | icône de la Croix + « Compris » |
+| **PC** | **Espace** ou **Entrée**, ou un clic n'importe où hors du trou | touche « Espace » + « Compris » |
+| **Mobile (tactile)** | **toucher n'importe où** hors du trou, ou le bouton « Compris » | « Touche pour continuer » |
+
+Ce que ça change, à faire par le Lead (`SpotlightController`, `Config/InputActions`) :
+- aujourd'hui, on passe avec **Rond maintenu** ou **Retour arrière**. C'est remplacé par Croix, Espace ou Entrée, et le toucher ;
+- pendant un projecteur, **Croix ne fait pas sauter** : un contexte d'entrée de priorité plus haute, en mode Sink, capte Croix, Espace et Entrée tant que la bulle est affichée ;
+- **faire l'action montrée** ferme aussi le projecteur (par exemple Carré au guichet) ;
+- quand l'action montrée est elle-même Croix (ouvrir le coffre, choisir dans un menu), **un seul appui** fait les deux : il ferme le projecteur et fait l'action.
+
+**Durée** : le projecteur reste jusqu'à ce que le joueur appuie sur Croix ou fasse l'action. Si le joueur ne fait rien au bout de 20 s, il s'efface tout seul, et les aides du §2 prennent le relais si le joueur bloque. On ne le passe donc jamais par erreur, et on n'y reste jamais coincé.
+
+### 7.1 Projecteur obligatoire : la 1re fois de chaque menu, onglet et principe clé
+
+Il passe par la **file des nouveautés** :
+- jamais deux projecteurs de suite (60 s au moins entre deux, sauf quand le 2e est l'étape suivante du même menu : bouton, puis 1re page) ;
+- jamais pendant la réparation, la cinématique et les 60 s de calme qui suivent ;
+- jamais pendant une aide de niveau 2 ou 3, ni pendant une autre fenêtre.
+
+S'il tombe pendant un moment interdit, il **attend** : le bouton du menu reste visible et peut s'ouvrir sans projecteur, et le projecteur s'affiche à la 1re ouverture.
+
+**Principes clés et systèmes du début**
+
+| Moment | Forme | Cible | Phrase (10 mots au plus) | Arrive |
+|---|---|---|---|---|
+| 1re plaque | monde | la plaque | « Marche sur le rond qui brille ! » | 0:00 (existe déjà) |
+| **1er client à faire payer** | monde | le client au guichet + invite | « [Carré] Fais payer ton client : voilà ton argent ! » | 1er client (0:18). Remplace « Encaisse les clients » |
+| 1er achat avec l'argent des clients | monde | la plaque suivante + billets qui volent | « Ton argent achète de quoi attirer plus de skieurs. » | 1re plaque payée par les clients (vers 0:40) |
+| **Coffre de Marcel** | monde | le coffre | « [Croix] Ouvre le coffre de Marcel : un trésor ! » | proposition 4 de la carte (~10:30) |
+| **Collection** | interface | bouton Collection (l'objet vient d'y voler) | « Ton trésor est rangé ici. Reviens le voir ! » | **60 s après** le coffre, au 1er moment calme (pas collé au coffre) |
+| **Construire** (au carnet) | interface | 1) bouton Construire ; 2) la carte du télésiège dans le menu | 1) « [Triangle] Construire : pose ton premier télésiège. » 2) « [Croix] Pose-le ici ! » | carnet (~13:20) ; les 2 étapes s'enchaînent |
+| **Arbre des Améliorations** (oublié au test PS5) | interface | 1) bouton Ma station / Améliorations ; 2) la 1re branche abordable | 1) « Tes ❄ améliorent toute ta station. Ouvre l'arbre ! » 2) « [Croix] Prends ta 1re amélioration. » | niveau 3 avec des ❄ à dépenser, au 1er moment calme (~4:00 à 5:00). Existe déjà (`HintSkillOpen`, `HintSkill`) : **vérifier en Play pourquoi il n'a pas été vu** (Lead) |
+| **Carte** | interface | bouton Carte | « [R3] La carte montre toute ta vallée. » | 1re cible à plus de 80 m et hors de vue (vieux panneaux, carnet) |
+| **Quêtes** | interface | bouton Quêtes | « Tes missions sont ici : chacune donne une récompense. » | 1re carte de quête (~3:00) |
+| **Boutique** (version légère) | **monde légère** : anneau doré autour du bouton, sans écran grisé | bouton Boutique | « La boutique : cadeaux et coffres. Ouvre-la quand tu veux. » | à la fermeture du 1er cadeau (proposition 5 de la carte) ; 6 s, rien n'est bloqué |
+| 1er client qui part (patience) | monde | le client qui part | « Il a trop attendu : fais payer vite, ou embauche ! » | 1er départ réel (§4.3 du parcours) |
+
+**1re ouverture de chaque onglet** (une phrase sur la zone principale de la page ; Croix passe) :
+
+| Menu › onglet | Phrase (10 mots au plus) |
+|---|---|
+| Ma station › Station | « L'état de ta station : note, skieurs, remontées. » |
+| Ma station › Guide | « Tous tes prochains achats. [Croix] Y aller ! » |
+| Ma station › Arbre | (voir le tableau ci-dessus) |
+| Ma station › Équipe | « Tes employés travaillent pour toi, même sans toi. » |
+| Construire › Bâtir | (voir le tableau ci-dessus) |
+| Construire › Décor | « Embellis ta station : plus beau, plus de skieurs. » |
+| Construire › Modèles | « Choisis un style tout prêt pour ta station. » |
+| Boutique › Cadeau du jour | « Un cadeau chaque jour. Reviens demain ! » |
+| Boutique › Coffres | « Tes coffres à ouvrir, et ceux à gagner. » |
+| Quêtes › Du jour | « Petits défis du jour : récompenses en plus. » |
+| Journal › Histoire / Souvenirs / Lettre | « L'histoire de Steve, page par page. » (seulement la 1re fois, sur Histoire) |
+| Collection | (voir le tableau ci-dessus) |
+| Carte | (voir le tableau ci-dessus) |
+
+Les onglets qui s'ouvrent plus tard (Chalet, Village, Styles) suivent la même règle à leur 1re ouverture. Les **Paramètres** n'ont pas de projecteur, puisque ce n'est pas un menu pour avancer : **à confirmer par le créateur**. Avec « Réduire les mouvements », le faisceau ne bouge pas et la bulle apparaît sans glisser.
+
+### 7.2 Projecteur quand le joueur bloque : le dernier niveau
+
+Pour les 4 situations où l'on peut vraiment rester coincé, le **niveau 3** devient le projecteur, en forme « monde ». La manette dessinée s'affiche **dans la bulle** du projecteur quand le problème vient d'une touche. Ailleurs, le niveau 3 reste la manette seule (§2).
+
+| Situation | Niveau 3 = | Dans la bulle | Délai (§2) | Ensuite |
+|---|---|---|---|---|
+| **Maintenir R2** | projecteur sur le boulon + manette avec R2 allumé | « Garde [R2] appuyé jusqu'au bout ! » | 2e lâcher trop tôt | au 3e lâcher : un simple appui suffit (coup de pouce) |
+| **Plaque à atteindre** | projecteur sur la plaque, faisceau du joueur jusqu'à elle (**à la place** de la manette) ; la manette avec le stick gauche seulement si le joueur ne bouge pas du tout | « Marche sur le rond qui brille ! » | 26 s | rien de plus : la plaque attend |
+| **Faire payer** | projecteur sur le client + manette avec Carré allumé | « [Carré] Fais payer ton client ! » | 18 s | rien de plus : c'est au joueur de jouer |
+| **Coffre fermé** | projecteur sur le coffre + manette avec Croix allumée | « [Croix] Ouvre ton trésor ! » | 20 s | 20 s plus tard, le coffre s'ouvre tout seul |
+
+Croix passe aussi ce projecteur. S'il est passé sans que l'action soit faite, il ne revient pas avant 60 s.
+
+### 7.3 Vraiment bloqué, il explore, ou il est absent ?
+
+| **Bloqué** → aides (§2), puis projecteur (§7.2) | **Explore** → rien, compteur en pause | **Absent** → rien, on attend |
+|---|---|---|
+| Il a l'argent mais n'achète pas | Il ramasse des trouvailles, inspecte un secret | La manette (ou le clavier, la souris, l'écran) ne bouge plus depuis **plus de 60 s** |
+| Il tourne en rond, fait des allers-retours | Il avance droit vers un but | La fenêtre du jeu est en arrière-plan |
+| Il ouvre et ferme un menu sans rien faire | Il parle à un personnage | — |
+| Il appuie sur la mauvaise touche | Il regarde le paysage (caméra lente, sans bouger) | — |
+| Il tourne la caméra vite, sans avancer | Il est sur le téléski, à ski, en dameuse | — |
+
+**Comment le jeu mesure chaque signe** (côté client seulement : aucune Remote, aucun envoi au serveur, sauf un événement d'analytics « aide affichée »).
+
+| Signe | Mesure proposée (valeurs de départ) |
+|---|---|
+| A l'argent, n'achète pas | `Cents` ≥ prix de la plaque guidée, et distance à la plaque qui ne baisse pas d'au moins 3 m en 3 s (position lue 2 fois par seconde). Le compteur est en pause pendant qu'il fait payer des clients. |
+| Tourne en rond, allers-retours | Sur 10 s : chemin parcouru plus de 3 fois supérieur au déplacement net, **ou** au moins 2 demi-tours (le sens de la marche change de plus de 120°), avec un déplacement net de moins de 15 m. |
+| Ouvre et ferme un menu sans rien faire | Même fenêtre ouverte puis fermée 2 fois en moins de 20 s, sans aucune intention envoyée (achat, choix). |
+| Mauvaise touche | À moins de 15 m de la cible, invite affichée : au moins 2 appuis sur d'autres boutons (Croix = saut, Triangle, Rond…) en 5 s, sans la bonne touche. |
+| Caméra qui tourne sans avancer | Stick droit (ou souris) actif plus de 4 s, vitesse de rotation de plus de 90° par seconde avec des changements de sens, et avatar à moins de 1 m/s. |
+| R2 lâché trop tôt | Nombre de lâchers avant 3 s, compté par `HeritageBoltController`. |
+| Ramasse des trouvailles | Invite « Inspecter » utilisée, secret ou trouvaille trouvé : pause de 10 s après chaque. |
+| Avance vers un but | Sur 10 s : déplacement net de 30 m ou plus, et chemin parcouru moins de 1,5 fois le déplacement net (ligne presque droite). |
+| Parle à un personnage | Dialogue ou invite de personnage ouverts. |
+| Regarde le paysage | Avatar immobile, rotation de la caméra **lente** (moins de 30° par seconde) ou nulle, aucun bouton pressé depuis 5 s. |
+| Téléski, ski, dameuse | Avatar assis (`Seated`) ou dans un état de glisse, contexte Groomer actif. |
+| **Absent** | Aucune entrée sur aucun appareil depuis 60 s (`InputBegan`, et `InputChanged` des sticks au-delà de la zone morte, souris, toucher), **ou** `WindowFocusReleased`. Tous les compteurs sont en pause. **Au retour, ils repartent de zéro, avec 5 s de grâce.** |
+
+**À coder par le Lead** (un petit module client de détection, par exemple `StuckDetector`, qui ne fait que mesurer) :
+1. l'état « absent » (60 s sans entrée, fenêtre en arrière-plan) ;
+2. le chemin parcouru et le déplacement net sur 10 s (tours en rond, allers-retours, avance droite) ;
+3. la distance à la cible des empreintes (`PadGuide`) et l'argent par rapport à son prix ;
+4. les mauvaises touches près d'une invite ;
+5. la caméra rapide sans avancer, et la caméra lente qui admire ;
+6. les ouvertures et fermetures de fenêtres sans intention ;
+7. les lâchers de R2 ;
+8. les pauses (trouvaille, personnage, téléski, ski, dameuse, cinématique, fenêtre utilisée).
+
+Le module donne à l'interface un seul état par situation : « en cours », « bloqué niveau 1, 2 ou 3 », « en pause » ou « réussi ». ui-ux affiche les aides et les projecteurs à partir de cet état.
