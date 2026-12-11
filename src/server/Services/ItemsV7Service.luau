@@ -15,7 +15,9 @@
 --   Intention seulement (PotionRules.ValidUse) ; mêmes règles que le sac (PotionRules.Drink, AuroraRules) ; refus sans
 --   rien dépenser. Aurore : d'abord l'aurore OFFERTE par un coffre (ChestBonusService.TakeAuroraGift : ciel libre
 --   seulement, la recharge `au` du propriétaire n'est pas touchée), sinon l'aurore du catalogue possédée (`au`).
---   Réponse : ActionResult { action = "ConsumableUse", ok, error?, item, endsAt?, waitSeconds? }.
+--   Réponse : ActionResult { action = "ConsumableUse", ok, error?, item, endsAt?, waitSeconds? }. QA-B4 : un appel
+--   rejeté par le seau de Net reçoit aussi sa réponse, error = "Busy" (sans item : le schéma n'a pas été lu).
+--   Client : Controllers/ConsumablesController (intention Use, vue des potions, minuteurs, aurore, radio).
 -- - Drapeau éteint : chaque utilisation est refusée (false -> BagService répond « Empty ») sans rien dépenser ;
 --   aucun attribut publié. Dérogation Studio par joueur : MET_Debug « ItemsV7On » (FeatureGate, store _DEV).
 --
@@ -150,6 +152,7 @@ function ItemsV7Service.Refresh(player: Player)
 				PATTR.PosterEnds,
 				PATTR.PotionCharges,
 				PATTR.AuroraNext,
+				PATTR.AuroraOwned,
 				PATTR.RadioOwned,
 				PATTR.SpendFactor,
 			}
@@ -171,6 +174,8 @@ function ItemsV7Service.Refresh(player: Player)
 	setAttr(player, PATTR.PosterEnds, ends.poster)
 	setAttr(player, PATTR.PotionCharges, table.concat(charges, "|"))
 	setAttr(player, PATTR.AuroraNext, if typeof(collection.auroraNext) == "number" then collection.auroraNext else 0)
+	local owned = collection.owned
+	setAttr(player, PATTR.AuroraOwned, typeof(owned) == "table" and owned[PotionRules.AuroraId] == true)
 	setAttr(player, PATTR.RadioOwned, CustomerSpend.OwnsRadio(player))
 	setAttr(player, PATTR.SpendFactor, math.round(CustomerSpend.Factor(player) * 1000) / 1000)
 end
@@ -432,7 +437,15 @@ function ItemsV7Service.Init()
 end
 
 function ItemsV7Service.Start()
-	Net.OnServerEvent(Network.Names.ConsumableUse, PotionRules.ValidUse, onConsumableUse)
+	-- QA-B4 : seau vide -> réponse "Busy" (le client ne reste pas sans réponse ; Net borne la cadence des réponses).
+	Net.OnServerEvent(Network.Names.ConsumableUse, PotionRules.ValidUse, onConsumableUse, function(player: Player)
+		count("Busy")
+		Net.FireClient(
+			Network.Names.ActionResult,
+			player,
+			{ action = "ConsumableUse", ok = false, error = "Busy" } :: ClientContract.ActionResult
+		)
+	end)
 	-- Thermos de vitesse (COFFRES_V7 §5.2) : MovementService relit ce bonus une fois par seconde ; 0 en course.
 	MovementService.SetSpeedBonusSource(function(player: Player): number
 		return ItemsV7Service.SpeedBonus(player, RaceService.IsRacing(player))

@@ -43,6 +43,7 @@ local EXPECTED_SPECS = {
 	"ChestLaunchUi.spec", -- 2026-12-10 : achat de coffres (DEC-123 : prix, solde insuffisant, en cours, restreint), secret en %, délai « Détails », coffre de glace
 	"ChestOpen.spec", -- 2026-12-09 : ouverture de 1 à 10 coffres gagnés (réserve, plafond des éclats, sac, historique, ChestOpenKind)
 	"CollectionSave.spec", -- 2026-12-09 : format compact de la collection v6 (bits, migration, décodage défensif)
+	"ConsumableView.spec", -- 2026-12-11 : QA-B3, vue client des potions, aurore et radio (refus = serveur)
 	"CollectionV6.spec", -- 2026-12-09 : catalogue v7 (115 + 4 + 3 objets, 18 catégories), capacités, album à 24 pages, impacts, potions
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures

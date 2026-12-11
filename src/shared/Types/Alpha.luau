@@ -192,7 +192,7 @@ export type CollectionData = {
 	-- pa, tp, vp). Propriétaires : ItemsV7Service (auroraNext, potions, potionEnds), TipService (tip),
 	-- EveningService (purpleSeen). Aucun n'écrit tant que son drapeau est éteint.
 	auroraNext: number, -- os.time() du serveur du retour de la charge d'aurore (0 = prête)
-	potions: { [string]: number }, -- charges par potion (1..PotionStackMax ; absent = 0)
+	potions: { [string]: number }, -- charges par potion (1..PotionStackMax, 15 au plus après un bonus ; absent = 0)
 	potionEnds: { cocoa1: number, cocoa2: number, speed: number, poster: number }, -- fins des effets (os.time())
 	tip: { start: number, count: number }, -- fenêtre de 60 min des pourboires
 	purpleSeen: number, -- soirs violets vus (souvenir d'album « Vu 10 soirs violets »)

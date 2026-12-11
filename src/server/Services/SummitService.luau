@@ -63,6 +63,7 @@ local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local SpendRules = require(Shared.Utilities.SpendRules)
 local StreamingRules = require(Shared.Utilities.StreamingRules)
 local Summit = require(Shared.Config.Summit)
 local SummitGeometry = require(Shared.Utilities.SummitGeometry)
@@ -74,6 +75,7 @@ local World = require(Shared.Config.World)
 
 local ChestBonusService = require(script.Parent.ChestBonusService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
 local MovementService = require(script.Parent.MovementService)
@@ -800,7 +802,10 @@ end
 -- Un hôte arrive : UN crédit "Customer" (référence bornée), hôte visible, événement d'affichage. Renvoie le montant.
 local function payVip(player: Player, session: Session, data: any): number
 	-- Relecture QA MA6 : plafond du palier pour un profil v18 (courbe B), garde-fou actuel sinon.
-	local cents = SummitRules.VipPayout(session.vipSamples, RenownTier.OfflineRefCap(data))
+	local base = SummitRules.VipPayout(session.vipSamples, RenownTier.OfflineRefCap(data))
+	-- COFFRES_V7 §20.4 (m3) : radio, affiche et soir s'appliquent aussi à l'hôte VIP (relevés IncomePerMinute = recette
+	-- de la simulation AVANT ces facteurs : aucun double compte). 1 drapeaux ItemsV7 et Evenings éteints.
+	local cents = SpendRules.Apply(base, CustomerSpend.ItemsFactor(player))
 	-- DEC-107 G (mesure seulement) : SKU annoncé avant le crédit, montant réellement crédité (relecture QA AN-02, m1).
 	if
 		cents > 0

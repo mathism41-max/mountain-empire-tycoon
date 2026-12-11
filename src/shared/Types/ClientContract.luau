@@ -317,6 +317,7 @@ local PlayerAttributes = table.freeze({
 	PosterEnds = "PosterEnds", -- number : fin de l'affiche (os.time(), 0 = aucune)
 	PotionCharges = "PotionCharges", -- string : « <chocolat>|<thermos>|<affiche> » charges restantes
 	AuroraNext = "AuroraNext", -- number : os.time() du retour de la charge d'aurore (0 = prête ; propriétaire seulement)
+	AuroraOwned = "AuroraOwned", -- boolean : aurore du catalogue (SkyAurora) possédée (Controllers/ConsumablesController)
 	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
 	-- DEC-136 point 2 (bonus des coffres ; Services/ChestBonusService). Affichage seulement ; le serveur décide de tout.
 	-- number : dixièmes de minute de recette encore permis aujourd'hui aux bonus d'argent des coffres (plafond du jour) ;

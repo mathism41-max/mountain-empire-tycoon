@@ -1,5 +1,5 @@
 --!strict
--- CustomerSpend : facteurs de la recette « Customer » du catalogue v7 et des soirs (radio, affiche, soir ; DEC-101, DEC-105), lus par VisitorService à chaque crédit et par la garde earnRate. Propriétaire : lead-luau-developer.
+-- CustomerSpend : facteurs de la recette « Customer » du catalogue v7 et des soirs (radio, affiche, soir ; DEC-101, DEC-105), lus par VisitorService à chaque crédit, par la nuit d'hôtel et l'hôte VIP du sommet (ItemsFactor, m3) et par la garde earnRate. Propriétaire : lead-luau-developer.
 --
 -- - Lecture seule : ne crédite rien, n'écrit rien. VisitorService multiplie SA recette client (raison "Customer") par
 --   Factor(joueur) ; la garde earnRate reçoit Permanent (dans R_ref) et Temporary (dans le boost actif).
@@ -85,6 +85,14 @@ end
 function CustomerSpend.Factor(player: Player): number
 	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
 	return SpendRules.Factor(radio, CustomerSpend.Temporary(player)) * CustomerSpend.PassFactor(player)
+end
+
+-- COFFRES_V7 §20.4 (m3) : facteur des recettes « Customer » encaissées hors de VisitorService (nuit d'hôtel :
+-- V1Service ; hôte VIP du sommet : SummitService) : radio × affiche × soir, borné (SpendRules.Factor). Les passes
+-- Robux (PassFactor) n'y entrent PAS : leur extension à ces recettes n'est pas décidée (à trancher par l'économie).
+function CustomerSpend.ItemsFactor(player: Player): number
+	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
+	return SpendRules.Factor(radio, CustomerSpend.Temporary(player))
 end
 
 function CustomerSpend.Init() end

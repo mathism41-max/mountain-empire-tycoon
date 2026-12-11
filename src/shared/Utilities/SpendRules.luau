@@ -50,4 +50,18 @@ function SpendRules.Factor(permanent: number, temporary: number): number
 	return math.clamp(p * t, 1, SpendRules.MaxFactor)
 end
 
+-- COFFRES_V7 §20.4 (m3, « oui, partout ») : montant d'une recette « Customer » encaissée à la main (nuit d'hôtel, hôte
+-- VIP du sommet) × facteur (SpendRules.Factor : radio × affiche × soir). Entier, arrondi en dessous ; facteur invalide
+-- ou < 1 : montant inchangé ; borné à MaxFactor. `cents` <= 0 ou invalide : rendu tel quel (l'appelant le refuse).
+function SpendRules.Apply(cents: number, factor: number): number
+	if typeof(cents) ~= "number" or cents ~= cents or cents <= 0 or cents == math.huge then
+		return cents
+	end
+	local f = if typeof(factor) == "number" and factor == factor then math.clamp(factor, 1, SpendRules.MaxFactor) else 1
+	if f == 1 then
+		return cents
+	end
+	return math.floor(cents * f)
+end
+
 return table.freeze(SpendRules)

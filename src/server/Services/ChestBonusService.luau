@@ -3,9 +3,12 @@
 --
 -- Garanties :
 -- - Appelé par ChestService SEULEMENT (Open, Buy, OpenIce), juste APRÈS l'écriture de l'objet, sans yield : objet et
---   bonus sont écrits dans le même pas synchrone (aucune sauvegarde ne peut passer entre les deux). Aucune Remote ne
---   donne de bonus ; le client ne choisit rien. Coffre gagné, acheté en € ou en Robux : même table (le chemin n'est pas
---   un paramètre). Futur coffre en Robux : le reçu (PurchaseId) doit être inscrit dans ce même pas que l'ouverture
+--   bonus sont écrits dans le même pas synchrone (aucune sauvegarde ne peut passer entre les deux).
+-- - QA-B1 (2026-12-11) : le contexte (charges, aurore prête, réserve, plafond) est pris AVANT l'écriture de l'objet
+--   (Snapshot), puis passé à Grant : l'objet tiré ne change jamais le bonus affiché (afficher = tirer). Charges d'une
+--   potion que l'objet a déjà remplies : jusqu'à la borne du format (ChestBonusRules.FitPotion), sinon repli en éclats.
+-- - Aucune Remote ne donne de bonus ; le client ne choisit rien. Coffre gagné, acheté en € ou en Robux : même table
+--   (le chemin n'est pas un paramètre). Futur coffre en Robux : le reçu (PurchaseId) doit être inscrit dans ce même pas que l'ouverture
 --   (objet + bonus), comme le pack dans RobuxShopRules.ProcessReceipt : un reçu rejoué ne redonne jamais le bonus.
 -- - Tirage : Random du serveur ; résolution identique à la liste affichée (Utilities/ChestBonusRules.Resolve) : un bonus
 --   qui ne peut pas servir devient ses éclats, et la liste le montrait déjà.
@@ -13,12 +16,14 @@
 --   paient les clients, plafond quotidien de la Fête inchangé) ; affiche = charge de potion (×1,2 sur la recette des
 --   clients quand elle est lancée) ; bon = remise sur un prix. Plafond du jour : Config ChestBonus.DailyMoneyTenths.
 -- - Seul écrivain de collection.chestBonus (`cb`). Écrit aussi collection.shards (éclats en plus, bornés au format) et
---   collection.potions (charges, PotionStackMax au plus ; la potion n'est PAS marquée possédée).
+--   collection.potions (charges : la place est comptée sur PotionStackMax AVANT l'objet ; après l'objet, au plus
+--   CollectionSave.Limits.PotionChargesMax ; la potion n'est PAS marquée possédée).
 -- - Bon de −20 % : Config ChestBonus.CouponEnabled = false (DEC-136 question c : arrive à la 1re mise à jour). Éteint,
 --   CouponBalance / CouponPrice rendent leurs entrées telles quelles et UseCoupon ne fait rien : aucun achat changé.
 --
 -- API (serveur) :
---   ChestBonusService.Grant(player, viewKind, count): { BonusResult }  -- ChestService : bonus d'un lot (synchrone)
+--   ChestBonusService.Snapshot(player): BonusContext?                   -- contexte pris AVANT l'objet (QA-B1)
+--   ChestBonusService.Grant(player, viewKind, count, before?): { BonusResult }  -- bonus d'un lot (synchrone)
 --   ChestBonusService.View(player, viewKind): BonusView?                -- liste affichée (ChestOdds.bonus)
 --   ChestBonusService.ViewKey(player): string                           -- change quand la liste affichée change
 --   ChestBonusService.HasAuroraGift(player): boolean
@@ -158,27 +163,58 @@ local function apply(player: Player, data: any, result: BonusResult)
 			)
 		end
 	elseif spec.effect == "Potion" then
+		-- QA-B1 : place vérifiée AVANT l'objet ; FitPotion a garanti que la borne du format tient ces charges.
 		local potions = if typeof(collection.potions) == "table" then table.clone(collection.potions) else {}
-		potions[spec.target] = math.min((potions[spec.target] or 0) + spec.amount, EconomyShop.Surprises.PotionStackMax)
+		potions[spec.target] =
+			math.min((potions[spec.target] or 0) + spec.amount, CollectionSave.Limits.PotionChargesMax)
 		collection.potions = potions
 	end
+end
+
+-- QA-B1 : contexte du joueur pris AVANT l'écriture de l'objet (ChestService), même pas synchrone que Grant.
+function ChestBonusService.Snapshot(player: Player): BonusContext?
+	return contextOf(player, dataOf(player))
+end
+
+-- Charges actuelles (après l'objet) d'une potion visée par `result` : bonus remplacé par son repli si la borne du
+-- format ne les tient pas (ChestBonusRules.FitPotion).
+local function fitPotion(data: any, result: BonusResult): BonusResult
+	local potions = data.collection.potions
+	local spec = ChestBonusRules.Spec(result.give)
+	if spec == nil or spec.effect ~= "Potion" then
+		return result
+	end
+	local current = if typeof(potions) == "table" then potions[spec.target] or 0 else 0
+	local fitted = ChestBonusRules.FitPotion(result, current, CollectionSave.Limits.PotionChargesMax)
+	if fitted ~= result then
+		print(`[ChestBonus] {result.give} -> {fitted.give} : charges déjà au plafond du format après l'objet`)
+	end
+	return fitted
 end
 
 -- Bonus d'un lot de `count` coffres du genre affiché `viewKind` (Types/Chest.OddsViewKind), tirés un par un (le
 -- contexte avance entre deux coffres : plafond du jour, réserve, aurore). Synchrone, sans yield. L'état est écrit
 -- après CHAQUE coffre : une erreur au milieu ne laisse jamais un bonus d'argent sans son compte.
-function ChestBonusService.Grant(player: Player, viewKind: string, amount: number): { BonusResult }
+-- `before` (QA-B1) : contexte pris par Snapshot AVANT l'écriture de l'objet, dans le même pas ; absent : contexte
+-- pris maintenant (repli, l'objet déjà écrit compte alors).
+function ChestBonusService.Grant(
+	player: Player,
+	viewKind: string,
+	amount: number,
+	before: BonusContext?
+): { BonusResult }
 	local results: { BonusResult } = {}
 	local data = dataOf(player)
-	local ctx = contextOf(player, data)
-	if ctx == nil or typeof(amount) ~= "number" or amount ~= amount then
+	local ctx = before or contextOf(player, data)
+	if data == nil or ctx == nil or typeof(amount) ~= "number" or amount ~= amount then
 		return results
 	end
 	for _ = 1, math.clamp(math.floor(amount), 0, Chest.MaxOpenBatch) do -- QA m5 : constante unique
-		local result = ChestBonusRules.Draw(viewKind, ctx, rng)
-		if result == nil then
+		local drawn = ChestBonusRules.Draw(viewKind, ctx, rng)
+		if drawn == nil then
 			break
 		end
+		local result = fitPotion(data, drawn)
 		apply(player, data, result)
 		ctx = ChestBonusRules.Advance(ctx, result)
 		data.collection.chestBonus = ctx.state

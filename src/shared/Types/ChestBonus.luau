@@ -5,7 +5,10 @@
 --
 -- CONTRAT CLIENT (écran « Détails » et révélation de l'arène, ui-ux) :
 -- - Types/Chest.OddsView.bonus : BonusView (liste DU JOUEUR, à cet instant : un bonus qui ne peut pas servir y est déjà
---   remplacé par ses éclats, avec la raison). Le tirage suit EXACTEMENT cette liste (mêmes règles, même état).
+--   remplacé par ses éclats, avec la raison). Le tirage suit EXACTEMENT cette liste (mêmes règles, même état : le
+--   contexte est pris AVANT l'écriture de l'objet du coffre, QA-B1 ; l'objet tiré ne change jamais le bonus). Seul
+--   écart possible : un bonus de potion dont les charges, ajoutées à celles des objets du même lot, dépasseraient la
+--   borne du format (15) devient son repli, raison "Full" (ChestBonusRules.FitPotion ; lot de 10, très improbable).
 -- - Types/Chest.OpenPayload.bonuses : un BonusResult par coffre, dans l'ordre de `results`.
 -- - Le client écrit les textes d'après les clés (UI/Strings) et les chiffres de Config/EconomyShop.ChestBonus ; il ne
 --   calcule aucune chance et n'envoie jamais de bonus, de prix ni de montant.
@@ -61,7 +64,7 @@ export type BonusContext = {
 	itemsOn: boolean, -- FeatureGate « ItemsV7 » pour ce joueur (potions et aurore utilisables)
 	auroraOwnedReady: boolean, -- aurore du catalogue possédée ET sa recharge prête (`au` <= now)
 	boostRoom: { [string]: number }, -- places libres dans la réserve, par genre ("Party", "Speed")
-	potionRoom: { [string]: number }, -- charges encore possibles, par potion (PotionStackMax - charges)
+	potionRoom: { [string]: number }, -- charges encore possibles, par potion (PotionStackMax - charges), AVANT l'objet
 }
 
 -- Ligne affichée (BonusView) : bonus de la table, chance, bonus réellement donné (éclats si remplacé) et raison.
