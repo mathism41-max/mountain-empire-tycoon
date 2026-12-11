@@ -517,10 +517,11 @@ end
 -- cadeau n'est pas encore publié par le serveur (on ne promet rien). 2e valeur : vrai pour « Jour 2 » (pictogramme
 -- cadeau devant, constat 7).
 local function emptyBoostText(kind: "Party" | "Speed"): (string, boolean)
-	if player:GetAttribute(ATTR.DailyNextDay) == nil or player:GetAttribute(ATTR.DailyReadyAt) == nil then
+	if player:GetAttribute(ATTR.DailyStreak) == nil or player:GetAttribute(ATTR.DailyReadyAt) == nil then
 		return "", false
 	end
-	local offset, day = DailyRules.GiftsUntilBoost(RefonteView.Number(ATTR.DailyNextDay), kind)
+	-- DEC-146 : lu au numéro du cadeau (série : 1re semaine, 2e, puis semaine générée).
+	local offset, day = DailyRules.GiftsUntilBoost(RefonteView.Number(ATTR.DailyStreak), kind)
 	if offset == nil or day == nil then
 		return "", false
 	end
@@ -1580,6 +1581,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.RushEndsAt] = refreshBoosts,
 		[ATTR.DailyReadyAt] = refreshGiftDot,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
+		[ATTR.DailyStreak] = refreshBoosts, -- DEC-146 : le contenu se lit à la série
 		[ATTR.GuideVisitLeft] = refreshGuide, -- lot V1-G : visite du Guide des Neiges en cours
 	}
 	-- Vitesse ×2 du début : signal Changed du contrôleur s'il est là, sinon les attributs (mêmes valeurs).

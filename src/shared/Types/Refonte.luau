@@ -532,12 +532,26 @@ export type DailyDaySpec = {
 	-- Champ PRÉVU seulement : pas encore donné par DailyGiftService (objet absent du catalogue ; DEC-100 « aucun
 	-- vêtement » à concilier avec le bonnet de Steve, décision du créateur attendue).
 	cosmetic: string?,
+	-- DEC-146 (CALENDRIER_SEMAINES v2.0, variante A, 2026-12-11) : éléments en plus d'un même cadeau.
+	-- chests : coffres GAGNÉS rangés dans la réserve (ChestService.GrantEarned), un par entrée, genres "Pine" | "Alpine" |
+	-- "Summit" | "Glow" (les coffres de glace restent à EconomyShop.FirstGiftIce / IceKeyMilestones) ; mêmes chances et
+	-- mêmes bonus qu'un coffre gagné ailleurs (ouverts plus tard par le chemin habituel).
+	chests: { string }?,
+	-- earnedBoost : multiplicateur d'un boost GAGNÉ (courbe B, EconomyRenown.Boosts.Earned : ×3 = 15 min) rangé dans la
+	-- réserve des boosts gagnés (BoostService.GrantEarned) ; jamais au-dessus de Boosts.MaxMultiplier (×5).
+	earnedBoost: number?,
+	-- cocoa : chocolats de chance (PotionLuckCocoa) rangés dans le sac (charges, ItemsV7Service.AddCharges), jamais bus
+	-- d'office ; au plus EconomyShop.Surprises.CocoaMaxCups (2) par cadeau ; jamais vendus.
+	cocoa: number?,
 }
 
 -- Champ sauvegardé `daily` (propriétaire prévu : DailyGiftService, B2). Jour manqué : rien n'est perdu, on reprend
 -- au jour suivant du cycle (`nextDay`) ; `streak` = jours récupérés au total, ne baisse jamais.
+-- DEC-146 (2026-12-11) : le NUMÉRO du prochain cadeau est `streak + 1` (DailyRules.GiftNumber) ; il choisit le contenu
+-- (Daily.FirstWeek, Daily.SecondWeek, puis Daily.Days qui boucle). `nextDay` et `cycle` en sont DÉDUITS
+-- (DailyRules.Migrate : nextDay = streak % 7 + 1, cycle = streak // 7) ; aucune nouvelle clé de sauvegarde.
 export type DailyData = {
-	nextDay: number, -- 1..7 : prochain jour à ouvrir
+	nextDay: number, -- 1..7 : prochain jour à ouvrir (affichage ; déduit de streak depuis DEC-146)
 	cycle: number, -- cycles de 7 jours terminés (choix des décors du cycle suivant)
 	streak: number, -- jours récupérés au total (« Série : 12 jours »)
 	lastAt: number, -- os.time() de la dernière récupération ; 0 = jamais (le tout 1er jour 1 vaut FirstEverDay1)
@@ -572,6 +586,19 @@ export type DailyGiftResult = {
 	-- DEC-119 / DEC-120 : coffre de glace donné ET déjà ouvert par ce cadeau (plancher "Epic" | "Legendary" ; résultat par
 	-- ChestResult, `ice`). Absent : aucun coffre de glace (ou coffres éteints pour ce joueur).
 	ice: string?,
+	-- DEC-146 : numéro du cadeau ouvert (1 = tout 1er cadeau du profil ; = streak après l'ouverture).
+	giftNumber: number?,
+	-- DEC-146 : coffres du cadeau. Avant la remise : ceux à donner ; dans la réponse : ceux RÉELLEMENT rangés dans la
+	-- réserve (absent : aucun). Coffres éteints pour le joueur : absent.
+	chests: { string }?,
+	-- DEC-146 : boost gagné du cadeau (multiplicateur) et sa durée (s). Dans la réponse : présent seulement s'il a été
+	-- rangé dans la réserve des boosts gagnés ; `earnedBoostMissed` = multiplicateur PAS rangé (profil sans courbe B,
+	-- réserve pleine), pour que le client le dise.
+	earnedBoost: number?,
+	earnedBoostSeconds: number?,
+	earnedBoostMissed: number?,
+	-- DEC-146 : chocolats de chance du cadeau (dans la réponse : réellement rangés dans le sac).
+	cocoa: number?,
 }
 
 -- ===== 8. Tous les champs sauvegardés de la refonte (schéma v9, B2) =====

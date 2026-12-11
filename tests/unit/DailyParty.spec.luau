@@ -37,12 +37,12 @@ return function(test: TestKit.TestFn)
 	test(
 		"Config : jour 1 = Fête de 300 s lancée à l'ouverture, sans argent ; jour 2 inchangé (réserve)",
 		function()
-			local day1 = EconomyProgression.Daily.Days[1]
+			local day1 = EconomyProgression.Daily.FirstWeek[1] -- DEC-146 : 1er cadeau = jour 1 de la 1re semaine
 			Equal(day1.partySeconds, 300, "Fête du jour 1 : 5 min")
 			Equal(day1.partyAtOpen, true, "option A (CALENDRIER_CADEAUX §11.2) : lancée à l'ouverture")
 			Nil(day1.moneyMinutes, "3 min de recette du jour 1 retirées")
 			Nil(day1.moneyMinCents)
-			local day2 = EconomyProgression.Daily.Days[2]
+			local day2 = EconomyProgression.Daily.FirstWeek[2]
 			Equal(day2.partySeconds, 180)
 			True(day2.partyAtOpen ~= true, "jour 2 : Fête dans la réserve")
 			Equal(EconomyProgression.Daily.FirstEverDay1Cents, 2000, "20 € de Steve gardés")
@@ -116,9 +116,9 @@ return function(test: TestKit.TestFn)
 		Nil(DailyRules.NotebookParty(1, off), "interrupteur éteint : rien au carnet")
 		local noOpen = table.clone(EconomyProgression) :: any
 		noOpen.Daily = table.clone(EconomyProgression.Daily)
-		local days = table.clone(EconomyProgression.Daily.Days) :: any
+		local days = table.clone(EconomyProgression.Daily.FirstWeek) :: any
 		days[1] = { day = 1, partySeconds = 300 }
-		noOpen.Daily.Days = days
+		noOpen.Daily.FirstWeek = days
 		Nil(DailyRules.NotebookParty(1, noOpen), "jour 1 sans Fête lancée à l'ouverture : rien au carnet")
 	end)
 

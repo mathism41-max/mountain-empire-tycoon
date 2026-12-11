@@ -40,7 +40,7 @@ return function(test: TestKit.TestFn)
 		return
 	end
 	local D = Strings.Refonte.Daily
-	local day1 = EconomyProgression.Daily.Days[1]
+	local day1 = EconomyProgression.Daily.FirstWeek[1] -- DEC-146 : 1er cadeau = jour 1 de la 1re semaine
 
 	test("Textes présents (Strings.Refonte.Daily)", function()
 		for _, key in { "AmountPlus", "PartyFor", "SpeedFor", "PartyNow", "Party", "MoneyPlus", "Money", "Day" } do
@@ -61,7 +61,7 @@ return function(test: TestKit.TestFn)
 		True(not R.FirstEver(day1, 1), "série 1")
 		True(not R.FirstEver(day1, 7), "8e cadeau (cycle, jour 1)")
 		True(not R.FirstEver(day1, nil), "données pas encore arrivées : jamais « 1er cadeau »")
-		True(not R.FirstEver(EconomyProgression.Daily.Days[2], 0), "jour 2")
+		True(not R.FirstEver(EconomyProgression.Daily.FirstWeek[2], 0), "jour 2")
 		local icon, text = R.Content(day1, D, nil)
 		Equal(icon, "Party")
 		Equal(text, "Fête · 5 min")
@@ -72,8 +72,8 @@ return function(test: TestKit.TestFn)
 		Equal(day1.partyAtOpen, true, "Config : option A")
 		Equal(R.DayLabel(1, day1, D), "Jour 1 · la Fête démarre tout de suite")
 		-- Jour 2 : Fête dans la réserve, ligne simple.
-		Equal(R.DayLabel(2, EconomyProgression.Daily.Days[2], D), "Jour 2")
-		Equal(R.DayLabel(7, EconomyProgression.Daily.Days[7], D), D.Big)
+		Equal(R.DayLabel(2, EconomyProgression.Daily.FirstWeek[2], D), "Jour 2")
+		Equal(R.DayLabel(7, EconomyProgression.Daily.FirstWeek[7], D), D.Big)
 	end)
 
 	test("Jours ordinaires inchangés", function()

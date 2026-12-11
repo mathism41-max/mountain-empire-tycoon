@@ -27,6 +27,8 @@ Contrôles (sur chaque variante marquée « tient tout » ; la variante « gén�
  S5. Pack « Pionnier » (7 jours, DEC-135) : la 1re semaine (argent + Fêtes + boosts + argent attendu des coffres) reste
      sous 60 % de la valeur du pack (20 min + 30 min de ×2 = 50 min), joueur central.
  S6. Objets de collection : seulement aux sommets (cadeaux 7 et 14), en option, jamais redonnés.
+ K1 (DEC-146, 2026-12-11) : la Config appliquée (EconomyProgression.Daily.FirstWeek, SecondWeek, Days) = variante A,
+     cadeau par cadeau ; la colonne « Config (aujourd'hui) » reste le calendrier d'avant DEC-146 (figé).
  Information : argent sur 30 cadeaux et avance sur la courbe B jusqu'à la fin du contenu (29 h), par profil.
 """
 from __future__ import annotations
@@ -309,7 +311,9 @@ def main():
         print(f" [{'OK' if cond else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
 
     cfg = G.PC.load_config()
-    cyc = G.current_from_config(cfg, G.read_daily_chests())
+    # DEC-146 : la colonne « Config (aujourd'hui) » reste le calendrier d'AVANT DEC-146 (figé dans
+    # economy_daily_gifts_sim) ; la Config appliquée est contrôlée par K1 ci-dessous.
+    cyc = G.pre_dec146_cycle(G.read_daily_chests())
     party_cfg = cfg["Boosts"]["Party"]
     shop = open(G.SHOP, encoding="utf-8").read()
     cups = int(re.search(r"CocoaMaxCups\s*=\s*(\d+)", shop).group(1))
@@ -355,6 +359,36 @@ def main():
     chk("K0 moteur : la Config redonne l'avance de economy_daily_gifts_sim (J8)", abs(col["Config (aujourd'hui)"][2]
                                                                                     - dg[2]) < 1e-9,
         f"{v7[2] - dg[2]:+.2f} sem.")
+
+    # K1 (DEC-146, 2026-12-11) : la Config appliquée (Daily.FirstWeek, SecondWeek, Days) = variante A, cadeau par cadeau
+    # (argent, plancher, Fête, boosts gagnés, coffres hors glace, chocolats) ; glace : FirstGiftIce (2e, 3e) et
+    # IceKeyMilestones (14e) ; options exclusives des sommets : non branchées (pas tranchées).
+    def from_cfg(spec):
+        boosts = [(spec["earnedBoost"], EARNED[spec["earnedBoost"]])] if spec.get("earnedBoost") else []
+        return dict(m=spec.get("moneyMinutes", 0), floor=spec.get("moneyMinCents", 0) / 100,
+                    party=spec.get("partySeconds", 0), boosts=boosts, chests=list(spec.get("chests", [])),
+                    cocoa=spec.get("cocoa", 0), speed=spec.get("speedSeconds", 0), decor=spec.get("decor"))
+
+    def core(g):
+        return dict(m=g["m"], floor=float(g["floor"]), party=g["party"], boosts=list(g["boosts"]),
+                    chests=[k for k in g["chests"] if not k.startswith("Ice")], cocoa=g["cocoa"],
+                    speed=g["speed"], decor=g["decor"])
+
+    a_w1, a_w2, a_gen = variant_a()
+    daily_cfg = cfg["Daily"]
+    want = {4 + i: g for i, g in enumerate(a_w1[1:])}
+    want.update({8 + i: g for i, g in enumerate(a_w2)})
+    got = {n: from_cfg(daily_cfg["FirstWeek"][n - 1]) for n in range(4, 8)}
+    got.update({n: from_cfg(daily_cfg["SecondWeek"][n - 8]) for n in range(8, 15)})
+    diffs = [n for n in want if core(want[n]) != core(got[n])]
+    diffs += [f"générée {d + 1}" for d in range(7) if core(a_gen[d]) != core(from_cfg(daily_cfg["Days"][d]))]
+    g1 = from_cfg(daily_cfg["FirstWeek"][0])
+    if not (g1["party"] == 300 and g1["chests"] == ["Pine"] and g1["m"] == 0 and core(f2[0])["chests"] == ["Pine"]):
+        diffs.append(1)
+    ice_ok = G.read_first_gift_ice() == {2: "Epic", 3: "Legendary"} and G.read_ice_key_milestones() == [14]
+    chk("K1 Config Daily (DEC-146) = variante A : cadeaux 1 et 4 à 14, semaine générée ; glace aux 2e, 3e et 14e",
+        not diffs and ice_ok and len(daily_cfg["Days"]) == 7,
+        "écarts : " + ", ".join(str(d) for d in diffs) if diffs else "cadeau par cadeau")
 
     def boosts_ok(cal):
         return all(g["party"] <= min(party_cfg["MaxRemainingSeconds"], party_cfg["DailyCapSeconds"])

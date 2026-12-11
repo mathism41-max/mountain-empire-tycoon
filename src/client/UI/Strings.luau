@@ -2741,6 +2741,14 @@ Strings.Refonte = table.freeze({
 		IceChest = "Coffre de glace",
 		IceKey = "Clé de glace",
 		IceDetails = "Détails", -- chances du coffre de glace (UI/ChestOddsView) : un MOT, jamais un (i)
+		-- DEC-146 (CALENDRIER_SEMAINES, variante A ; UI/DailyGiftRules.Items) : cadeau à plusieurs éléments.
+		Many = "{n} × {name}", -- « 2 × Coffre en pin »
+		EarnedBoost = "Boost ×{mult} · {min} min",
+		Cocoa = "Chocolat de chance",
+		CocoaMany = "{n} chocolats de chance",
+		Nothing = "Rien aujourd'hui", -- coffres éteints pour ce joueur et rien d'autre ce jour-là
+		Received = "Reçu : {items}", -- après « Récupérer » : ce qui est rangé (réserve des coffres, sac, boosts)
+		EarnedBoostMissed = "Le boost ×{mult} n'a pas pu être rangé dans ta réserve.",
 		-- 2026-12-10 (soirée de test, UI/ShopTabs) : intercalaires de la Boutique.
 		Tabs = { Daily = "Cadeau du jour", Chests = "Coffres", Potions = "Potions" }, -- Potions : UI/PotionsWindow
 	}),

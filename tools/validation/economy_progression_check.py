@@ -197,7 +197,7 @@ def main():
                                             for b in SIM.SIG_A_LEVEL))
     chk("coûts (étage 1, signature 2, maîtrise 1)", (tree["Cost"]["Stage"], tree["Cost"]["Signature"],
                                                     tree["Cost"]["Mastery"]) == (SIM.COST[1], SIM.COST["SA"], SIM.MASTERY_COST))
-    days = cfg["Daily"]["Days"]
+    days = cfg["Daily"]["FirstWeek"]  # DEC-146 : 1re semaine (argent inchangé) ; Days = semaine générée
     sim_days = [(d["day"], d.get("moneyMinutes", 0), d.get("moneyMinCents", 0) / 100) for d in days]
     chk("cadeau du jour (minutes de RR, planchers)", sim_days == [(d, m, f) for d, m, f, _ in SIM.DAILY])
     chk("cadeau : 20 h, rien perdu, 1er jour 20 €", cfg["Daily"]["CooldownSeconds"] == 72000 and
@@ -273,7 +273,7 @@ def main():
             objs.get(o) == ONB.PROPOSAL["primes"][p] for p, o in obj_of.items()),
             ", ".join(f"{o} {objs.get(o)}/{ONB.PROPOSAL['primes'][p]}" for p, o in obj_of.items()))
         chk("DEC-110 A : cadeau du jour 1 sans Vitesse (remplacée par le bonnet de Steve)",
-            cfg["Daily"]["Days"][0].get("speedSeconds") is None)
+            cfg["Daily"]["FirstWeek"][0].get("speedSeconds") is None)
         repair = [pid for pid, _ in order if pid in ONB.REPAIR]
         chk("grande réparation dans l'ordre pylône, câble, gare ; TBar6 (gare) en dernier (HeritageLiftRules.RepairPad)",
             repair == list(ONB.REPAIR) and ONB.REPAIR[-1] == "TBar6" and [p["id"] for p in work].index("TBar6") ==

@@ -106,6 +106,26 @@ def current_from_config(cfg, chests):
     return out
 
 
+# DEC-146 (2026-12-11, variante A de CALENDRIER_SEMAINES appliquée par le Lead) : Config/EconomyProgression.Daily.Days
+# est devenu la semaine GÉNÉRÉE (cadeaux 15+) ; les cadeaux 1 à 14 sont dans Daily.FirstWeek et Daily.SecondWeek
+# (contrôle K1 de economy_calendar_weeks_sim). Les sections 1 à 8 de cette étude portent sur le cycle d'AVANT DEC-146
+# (décision du 2026-12-10 soir) : il est figé ici, à l'identique de l'ancienne Config.
+DAILY_DAYS_PRE_DEC146 = [
+    {"day": 1, "partySeconds": 300, "partyAtOpen": True},
+    {"day": 2, "partySeconds": 180},
+    {"day": 3, "moneyMinutes": 5, "moneyMinCents": 3000},
+    {"day": 4, "speedSeconds": 300},
+    {"day": 5, "decor": "Common"},
+    {"day": 6, "moneyMinutes": 5, "moneyMinCents": 3000, "partySeconds": 180},
+    {"day": 7, "moneyMinutes": 10, "moneyMinCents": 6000, "decor": "Rare"},
+]
+
+
+def pre_dec146_cycle(chests):
+    """Cycle de 7 jours de la Config d'avant DEC-146 (même forme que current_from_config)."""
+    return current_from_config({"Daily": {"Days": DAILY_DAYS_PRE_DEC146}}, chests)
+
+
 def read_daily_chests():
     src = open(SHOP, encoding="utf-8").read()
     m = re.search(r"DailyChests\s*=\s*table\.freeze\(\{([^}]*)\}", src)
@@ -508,7 +528,7 @@ def main():
 
     cfg = PC.load_config()
     shop_chests = read_daily_chests()
-    cfg_cycle = current_from_config(cfg, shop_chests)  # cycle de la Config (section 8)
+    cfg_cycle = pre_dec146_cycle(shop_chests)  # cycle de la Config d'AVANT DEC-146 (section 8, figé)
     cur = {d: dict(g) for d, g in CYCLE_DEC119.items()}  # référence figée des sections 1 à 7 (étude DEC-110 / 119)
 
     # 1. Calendrier de référence, valeur au moment où il tombe (profil central et départ rapide).

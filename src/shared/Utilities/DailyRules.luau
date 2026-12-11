@@ -3,18 +3,135 @@
 -- Aucun service ni Instance : testé par tests/unit/RefonteB2.spec. Appliqué par DailyGiftService (horloge SERVEUR).
 -- Jour manqué : RIEN n'est perdu, rien ne repart à zéro (on reprend au jour suivant du cycle ; la série ne baisse jamais).
 -- Aucune XP, aucun achat, aucun « passer un jour » (D11, DEC-009).
+-- DEC-146 (CALENDRIER_SEMAINES v2.0, variante A, 2026-12-11) : le contenu se lit au NUMÉRO du cadeau, `streak + 1`
+-- (GiftNumber) : 1 à 7 dans Daily.FirstWeek, 8 à 14 dans Daily.SecondWeek, puis Daily.Days (semaine générée) qui boucle
+-- (15 = jour 1, 21 = jour 7, 22 = jour 1…). `nextDay` et `cycle` en sont déduits (Migrate) : un joueur déjà en cours
+-- de calendrier garde son numéro de cadeau, aucune nouvelle clé de sauvegarde. Un cadeau peut avoir plusieurs coffres
+-- gagnés, un boost gagné (×3 à ×5, durée de EconomyRenown.Boosts.Earned) et des chocolats de chance (CocoaMaxCups).
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
 type ProgressionConfig = EconomyProgression.ProgressionConfig
 type DailyData = Refonte.DailyData
 type DailyGiftResult = Refonte.DailyGiftResult
+type DaySpec = Refonte.DailyDaySpec
 
 local DailyRules = {}
 
 local DEFAULT = EconomyProgression
+local WEEK = 7
+-- Coffres GAGNABLES qu'un cadeau peut ranger dans la réserve (les coffres de glace passent par IceGift).
+local CHEST_KINDS: { [string]: boolean } = table.freeze({ Pine = true, Alpine = true, Summit = true, Glow = true })
+
+local function whole(value: unknown): number?
+	if typeof(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
+		return nil
+	end
+	return math.floor(value :: number)
+end
+
+-- ===== DEC-146 : numéro du cadeau, semaine, contenu =====
+
+-- Numéro du PROCHAIN cadeau (1 = tout 1er du profil) d'après `openedBefore` = daily.streak (cadeaux déjà ouverts).
+-- Valeur illisible : 1 (jamais un numéro au-delà de ce que la série dit).
+function DailyRules.GiftNumber(openedBefore: number): number
+	return (whole(openedBefore) or 0) + 1
+end
+
+-- Semaine du cadeau n° `giftNumber` : (liste des 7 jours, rang du jour 1..7, semaine 1 | 2 | 3 = générée).
+function DailyRules.WeekOf(giftNumber: number, config: ProgressionConfig?): ({ DaySpec }, number, number)
+	local c = (config or DEFAULT).Daily
+	local n = math.max(1, whole(giftNumber) or 1)
+	local generated = c.Days
+	local first = c.FirstWeek or generated
+	local second = c.SecondWeek or generated
+	if n <= WEEK and #first > 0 then
+		return first, math.min(n, #first), 1
+	elseif n <= 2 * WEEK and #second > 0 then
+		return second, math.min(n - WEEK, #second), 2
+	end
+	local count = math.max(1, #generated)
+	return generated, (n - 2 * WEEK - 1) % count + 1, 3
+end
+
+-- Contenu du cadeau n° `giftNumber`.
+function DailyRules.SpecFor(giftNumber: number, config: ProgressionConfig?): DaySpec
+	local week, index = DailyRules.WeekOf(giftNumber, config)
+	return week[index]
+end
+
+-- Coffres gagnables du jour (copie ; nil si aucun). Un genre inconnu (ou de glace) est ignoré.
+function DailyRules.ChestsOf(spec: DaySpec): { string }?
+	local out: { string } = {}
+	for _, kind in spec.chests or {} do
+		if typeof(kind) == "string" and CHEST_KINDS[kind] == true then
+			table.insert(out, kind)
+		end
+	end
+	return if #out > 0 then out else nil
+end
+
+-- Chocolats de chance du jour, bornés à EconomyShop.Surprises.CocoaMaxCups ; nil si aucun.
+function DailyRules.CocoaOf(spec: DaySpec): number?
+	local count = whole(spec.cocoa)
+	if count == nil or count < 1 then
+		return nil
+	end
+	return math.min(count, EconomyShop.Surprises.CocoaMaxCups)
+end
+
+-- Boost gagné du jour : (multiplicateur, durée en s) seulement s'il est dans EconomyRenown.Boosts.Earned et au plus
+-- Boosts.MaxMultiplier (×5) ; (nil, nil) sinon (jamais un boost inventé ni au-delà de ×5).
+function DailyRules.EarnedBoostOf(spec: DaySpec): (number?, number?)
+	local multiplier = spec.earnedBoost
+	if typeof(multiplier) ~= "number" or multiplier > EconomyRenown.Boosts.MaxMultiplier then
+		return nil, nil
+	end
+	for _, earned in EconomyRenown.Boosts.Earned do
+		if earned.multiplier == multiplier then
+			return earned.multiplier, earned.seconds
+		end
+	end
+	return nil, nil
+end
+
+-- Coffres regroupés par genre, dans l'ordre de la liste : { { kind, count } } (une remise par genre).
+function DailyRules.ChestGroups(chests: { string }?): { { kind: string, count: number } }
+	local out: { { kind: string, count: number } } = {}
+	for _, kind in chests or {} do
+		local found = false
+		for _, group in out do
+			if group.kind == kind then
+				group.count += 1
+				found = true
+				break
+			end
+		end
+		if not found then
+			table.insert(out, { kind = kind, count = 1 })
+		end
+	end
+	return out
+end
+
+-- Migration (DEC-146) : `nextDay` et `cycle` déduits du numéro du cadeau (streak). Copie et vrai si quelque chose a
+-- changé ; l'entrée n'est pas modifiée. Le numéro (streak) n'est JAMAIS changé : le joueur garde son cadeau.
+function DailyRules.Migrate(daily: DailyData): (DailyData, boolean)
+	local opened = whole(daily.streak) or 0
+	local nextDay = opened % WEEK + 1
+	local cycle = opened // WEEK
+	if daily.nextDay == nextDay and daily.cycle == cycle then
+		return daily, false
+	end
+	local out = table.clone(daily)
+	out.decorsOwed = table.clone(daily.decorsOwed)
+	out.nextDay = nextDay
+	out.cycle = cycle
+	return out, true
+end
 
 -- Secondes UNIX serveur où le cadeau sera prêt (0 = prêt : jamais ouvert).
 function DailyRules.ReadyAt(daily: DailyData, config: ProgressionConfig?): number
@@ -60,23 +177,29 @@ function DailyRules.Open(
 	if not DailyRules.IsReady(daily, now, c) then
 		return false, "NotReady", nil, nil
 	end
-	local dayIndex = math.clamp(math.floor(daily.nextDay), 1, #c.Daily.Days)
-	local spec = c.Daily.Days[dayIndex]
+	-- DEC-146 : contenu choisi au NUMÉRO du cadeau (streak + 1), jamais au `nextDay` sauvegardé (déduit, Migrate).
+	local number = DailyRules.GiftNumber(daily.streak)
+	local spec = DailyRules.SpecFor(number, c)
 	local firstEver = daily.lastAt <= 0 and daily.streak <= 0
+	local boost, boostSeconds = DailyRules.EarnedBoostOf(spec)
 	local result: DailyGiftResult = {
-		day = dayIndex,
+		day = spec.day,
+		giftNumber = number,
 		cents = DailyRules.MoneyFor(spec, daily.refCentsPerMin, firstEver, c),
 		party = if spec.partySeconds then 1 else 0,
 		-- CALENDRIER_CADEAUX §11 (option A) : Fête lancée à l'ouverture pendant EXACTEMENT partySeconds (BoostService).
 		partyNow = if spec.partySeconds and spec.partyAtOpen == true then spec.partySeconds else nil,
 		speed = if spec.speedSeconds then 1 else 0,
 		decor = spec.decor,
+		chests = DailyRules.ChestsOf(spec),
+		earnedBoost = boost,
+		earnedBoostSeconds = boostSeconds,
+		cocoa = DailyRules.CocoaOf(spec),
 	}
-	local wraps = dayIndex >= #c.Daily.Days
 	local out: DailyData = {
-		nextDay = if wraps then 1 else dayIndex + 1,
-		cycle = daily.cycle + (if wraps then 1 else 0),
-		streak = daily.streak + 1,
+		nextDay = number % WEEK + 1,
+		cycle = number // WEEK,
+		streak = number,
 		lastAt = now,
 		refCentsPerMin = daily.refCentsPerMin,
 		decorsOwed = table.clone(daily.decorsOwed),
@@ -119,7 +242,43 @@ function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean
 		out.partyNow = nil
 		out.speed = 0
 		out.decor = nil
+		-- DEC-146 : le coffre de glace seul (cadeaux 2 et 3) : ni coffres gagnés, ni boost gagné, ni chocolats.
+		out.chests = nil
+		out.earnedBoost = nil
+		out.earnedBoostSeconds = nil
+		out.cocoa = nil
 	end
+	return out
+end
+
+-- DEC-146 : coffres éteints pour le joueur (FeatureGate « Chests ») : le cadeau ne range aucun coffre (copie).
+function DailyRules.WithoutChests(gift: DailyGiftResult): DailyGiftResult
+	local out = table.clone(gift)
+	out.chests = nil
+	return out
+end
+
+-- DEC-146 : réponse après la remise des éléments en plus (copie) : ce qui a RÉELLEMENT été donné. `chestsGiven` :
+-- coffres rangés dans la réserve ; `boostGiven` : boosts gagnés rangés (0 ou 1) ; `cocoaGiven` : charges rangées.
+function DailyRules.ExtrasReply(
+	gift: DailyGiftResult,
+	chestsGiven: { string },
+	boostGiven: number,
+	cocoaGiven: number
+): DailyGiftResult
+	local out = table.clone(gift)
+	out.chests = if #chestsGiven > 0 then table.clone(chestsGiven) else nil
+	if gift.earnedBoost ~= nil then
+		if (whole(boostGiven) or 0) >= 1 then
+			out.earnedBoostMissed = nil
+		else
+			out.earnedBoostMissed = gift.earnedBoost
+			out.earnedBoost = nil
+			out.earnedBoostSeconds = nil
+		end
+	end
+	local cocoa = math.min(whole(cocoaGiven) or 0, gift.cocoa or 0)
+	out.cocoa = if cocoa > 0 then cocoa else nil
 	return out
 end
 
@@ -165,7 +324,8 @@ function DailyRules.NotebookParty(openedAtNotebook: number, config: ProgressionC
 	if typeof(openedAtNotebook) ~= "number" or openedAtNotebook ~= openedAtNotebook or openedAtNotebook < 1 then
 		return nil
 	end
-	local first = c.Daily.Days[1]
+	-- DEC-146 : le 1er cadeau est le jour 1 de la 1re semaine (Daily.FirstWeek).
+	local first = DailyRules.SpecFor(1, c)
 	if first == nil or first.partyAtOpen ~= true then
 		return nil
 	end
@@ -263,25 +423,26 @@ function DailyRules.ShouldAutoOpen(input: AutoOpenInput): boolean
 	return true
 end
 
--- Nombre de cadeaux à ouvrir AVANT celui qui contient le boost `kind` (0 = le prochain cadeau, celui de `nextDay`) et
--- le jour (1..7) de ce cadeau ; nil si aucun jour du cycle ne donne ce boost. Sert à dire quand un boost revient.
+-- Nombre de cadeaux à ouvrir AVANT celui qui contient le boost `kind` (0 = le prochain cadeau) et le jour (1..7) de ce
+-- cadeau ; nil si aucun cadeau ne donne ce boost. Sert à dire quand un boost revient.
+-- DEC-146 : lu au numéro du cadeau (`openedBefore` = attribut DailyStreak) sur la 1re semaine, la 2e, puis la semaine
+-- générée (un tour complet de chacune suffit).
 function DailyRules.GiftsUntilBoost(
-	nextDay: number,
+	openedBefore: number,
 	kind: "Party" | "Speed",
 	config: ProgressionConfig?
 ): (number?, number?)
-	local days = (config or DEFAULT).Daily.Days
-	local count = #days
+	local c = config or DEFAULT
+	local count = #c.Daily.Days
 	if count == 0 then
 		return nil, nil
 	end
-	local start = if nextDay == nextDay then math.clamp(math.floor(nextDay), 1, count) else 1
-	for offset = 0, count - 1 do
-		local index = (start - 1 + offset) % count + 1
-		local spec = days[index]
-		local gives = if kind == "Party" then spec.partySeconds ~= nil else spec.speedSeconds ~= nil
+	local first = DailyRules.GiftNumber(openedBefore)
+	for offset = 0, 2 * WEEK + count - 1 do
+		local spec = DailyRules.SpecFor(first + offset, c)
+		local gives = spec ~= nil and (if kind == "Party" then spec.partySeconds ~= nil else spec.speedSeconds ~= nil)
 		if gives then
-			return offset, index
+			return offset, spec.day
 		end
 	end
 	return nil, nil

@@ -59,6 +59,10 @@ export type TreeConfig = {
 }
 
 export type DailyConfig = {
+	-- DEC-146 (CALENDRIER_SEMAINES v2.0, variante A) : cadeaux 1 à 7 (une seule fois par profil), 8 à 14 (une seule
+	-- fois), puis la semaine générée `Days` (cadeaux 15 à 21, 22 à 28…) qui boucle. Numéro du cadeau = streak + 1.
+	FirstWeek: { Refonte.DailyDaySpec },
+	SecondWeek: { Refonte.DailyDaySpec },
 	Days: { Refonte.DailyDaySpec },
 	FirstEverDay1Cents: number, -- le tout 1er jour 1 : 20 € (cagnotte d'Émile)
 	CooldownSeconds: number, -- 20 h après la dernière récupération
@@ -502,27 +506,49 @@ local EconomyProgression: ProgressionConfig = {
 		Nodes = NODES,
 	},
 	-- ARBRE §3.1. Remplace la récompense de retour de DEC-029 point 6 (DEC-047) ; jour manqué : rien n'est perdu.
+	-- DEC-146 (créateur, 2026-12-11) : variante A de docs/design/CALENDRIER_SEMAINES.md v2.0 (§1, tableau jour par jour ;
+	-- tools/validation/economy_calendar_weeks_sim.py, variant_a, contrôle K1 Config = simulateur). Valeurs reprises
+	-- EXACTEMENT du tableau par le Lead (fichier de l'économie, à relire par game-economy-designer).
+	-- moneyMinutes / moneyMinCents : minutes de recette du revenu de référence, plancher (5 min -> 30 €, 10 min -> 60 €,
+	-- 15 min -> 90 €). chests : coffres gagnés rangés dans la réserve. earnedBoost : boost gagné ×3 (15 min, Config
+	-- EconomyRenown.Boosts.Earned). cocoa : chocolats de chance (2 au plus). Les décors Commun et Rare des jours 5 et 7
+	-- et la Vitesse invisible du jour 4 sont retirés. Objets exclusifs en option aux cadeaux 7 et 14 : PAS tranchés, rien
+	-- de branché.
+	-- Cadeau 1 : 20 € de Steve (FirstEverDay1Cents) + Fête ×2 de 300 s lancée à l'ouverture (ou au carnet, option C) +
+	-- coffre en pin. Cadeaux 2 et 3 : coffre de glace Épique+ puis clé de glace, SEULS (EconomyShop.FirstGiftIce) ; leurs
+	-- lignes ci-dessous ne valent que coffres éteints pour le joueur (contenu d'avant DEC-146, inchangé). Cadeau 14 : la
+	-- clé de glace EN PLUS (EconomyShop.IceKeyMilestones).
 	Daily = {
-		Days = {
-			-- DEC-110 A : la Vitesse du jour 1 (invisible : le déplacement ×2 est déjà actif) est retirée ; elle est
-			-- remplacée par le bonnet de Steve (cosmétique, aucun effet d'argent), à ajouter par le Lead quand
-			-- Refonte.DailyDaySpec aura un champ cosmétique (ACCUEIL_10_MIN §6). Les 20 € (FirstEverDay1Cents) sont
-			-- donnés à la fin de l'accueil, ou à la 2e session.
-			-- Créateur, 2026-12-10 soir (CALENDRIER_CADEAUX §11, economy_daily_gifts_sim.py J1 à J9) : jour 1 = Fête ×2
-			-- pendant 5 min (300 s, durée EXACTE de ce cadeau, à brancher par le Lead : aujourd'hui une Fête offerte vaut
-			-- 1 Fête de Boosts.Party.DurationSeconds) ; les 3 min de recette du jour 1 sont retirées (la Fête vaut 5 min
-			-- de recette à qui joue) ; jour 2 inchangé. Le tout 1er jour 1 garde les 20 € de Steve (FirstEverDay1Cents,
-			-- DailyRules.MoneyFor) EN PLUS de la Fête.
-			-- Branché par le Lead le 2026-12-10 : partyAtOpen = true (option A de CALENDRIER_CADEAUX §11.2, en attente du
-			-- créateur) : la Fête démarre à l'ouverture, 300 s exactes (BoostService.StartTimed). Option B (réserve) :
-			-- retirer partyAtOpen ; la Fête irait alors dans la réserve avec la durée normale (180 s + arbre), pas 300 s.
-			{ day = 1, partySeconds = 300, partyAtOpen = true },
+		FirstWeek = {
+			-- DEC-110 A : aucune Vitesse au jour 1 (invisible) ; 2026-12-10 soir (CALENDRIER_CADEAUX §11) : Fête ×2 de 300 s
+			-- EXACTES lancée à l'ouverture (partyAtOpen, BoostService.StartTimed) au lieu de 3 min de recette.
+			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
-			{ day = 4, speedSeconds = 300 },
-			{ day = 5, decor = "Common" },
-			{ day = 6, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180 },
-			{ day = 7, moneyMinutes = 10, moneyMinCents = 6000, decor = "Rare" },
+			{ day = 4, chests = { "Pine", "Alpine" }, cocoa = 2 },
+			{ day = 5, chests = { "Glow", "Pine" } },
+			{ day = 6, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Alpine" } },
+			{ day = 7, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Glow", "Summit" } },
+		},
+		SecondWeek = {
+			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
+			{ day = 2, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 3, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
+			{ day = 4, partySeconds = 300, partyAtOpen = true, chests = { "Pine", "Pine" }, cocoa = 2 },
+			{ day = 5, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
+			{ day = 6, moneyMinutes = 10, moneyMinCents = 6000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 7, moneyMinutes = 15, moneyMinCents = 9000, chests = { "Glow" } },
+		},
+		-- Semaine générée (cadeaux 15 à 21, puis 22 à 28…) : boucle à l'identique ; ce qui change, c'est ce qui sort
+		-- des coffres. ≈ 102 min de recette et 8 coffres par semaine (joueur moyen).
+		Days = {
+			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
+			{ day = 2, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 3, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
+			{ day = 4, earnedBoost = 3, chests = { "Pine", "Pine" }, cocoa = 2 },
+			{ day = 5, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
+			{ day = 6, moneyMinutes = 10, moneyMinCents = 6000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 7, earnedBoost = 3, chests = { "Glow" } },
 		},
 		FirstEverDay1Cents = 2000,
 		FirstPartyAtNotebook = true, -- créateur, 2026-12-11 : Fête ×2 du 1er cadeau lancée à l'achat du carnet (option C)
@@ -1733,9 +1759,31 @@ do
 	)
 	assert(sig.NightSkiing.NightArrivals <= 0.20, "[Config.EconomyProgression] nocturne <= +20 %")
 	assert(sig.Shuttle.MinGroup >= 1 and sig.Shuttle.IntervalSeconds > 0, "[Config.EconomyProgression] navettes")
-	assert(#p.Daily.Days == 7, "[Config.EconomyProgression] cadeau du jour : 7 jours")
-	for index, day in p.Daily.Days do
-		assert(day.day == index, "[Config.EconomyProgression] Daily.Days dans l'ordre")
+	-- DEC-146 : trois semaines de 7 cadeaux (1re, 2e, semaine générée qui boucle). Coffres : genres gagnables seulement ;
+	-- chocolats : 1 ou 2 (CocoaMaxCups, vérifié contre EconomyShop par tests/unit/DailyCalendar.spec) ; boost gagné :
+	-- ×3 à ×5 (liste EconomyRenown.Boosts.Earned vérifiée par la même spec ; pas de require ici, aucun cycle).
+	local CHEST_KINDS: { [string]: boolean } = { Pine = true, Alpine = true, Summit = true, Glow = true }
+	local allDays: { Refonte.DailyDaySpec } = {}
+	for _, week in { p.Daily.FirstWeek, p.Daily.SecondWeek, p.Daily.Days } do
+		assert(#week == 7, "[Config.EconomyProgression] cadeau du jour : 7 jours par semaine")
+		for index, day in week do
+			assert(day.day == index, "[Config.EconomyProgression] Daily : jours dans l'ordre")
+			for _, kind in day.chests or {} do
+				assert(CHEST_KINDS[kind] == true, `[Config.EconomyProgression] Daily : coffre gagnable inconnu {kind}`)
+			end
+			assert(
+				day.cocoa == nil or (isPositiveInteger(day.cocoa) and day.cocoa <= 2),
+				"[Config.EconomyProgression] Daily : 1 ou 2 chocolats de chance"
+			)
+			assert(
+				day.earnedBoost == nil
+					or (isPositiveInteger(day.earnedBoost) and day.earnedBoost >= 3 and day.earnedBoost <= 5),
+				"[Config.EconomyProgression] Daily : boost gagné ×3 à ×5"
+			)
+			table.insert(allDays, day)
+		end
+	end
+	for _, day in allDays do
 		assert(day.moneyMinCents == nil or isPositiveInteger(day.moneyMinCents), "[Config.EconomyProgression] plancher")
 		-- CALENDRIER_CADEAUX §11 : une Fête lancée à l'ouverture a une durée entière > 0 qui tient dans le reste maximal
 		-- et le plafond quotidien (sinon elle serait coupée dès l'ouverture d'un profil neuf).

@@ -160,14 +160,25 @@ return function(test: TestKit.TestFn)
 	test(
 		"Cadeau du jour 1 : Vitesse retirée (DEC-110 A), Fête de 300 s (2026-12-10 soir), jour 4 inchangé",
 		function()
-			local day1 = EconomyProgression.Daily.Days[1]
+			local day1 = EconomyProgression.Daily.FirstWeek[1] -- DEC-146 : 1er cadeau = 1re semaine
 			Equal(
 				day1.speedSeconds,
 				nil,
 				"DEC-110 A : Vitesse du jour 1 invisible (déplacement ×2 déjà actif), retirée"
 			)
 			Equal(day1.moneyMinCents, nil, "CALENDRIER_CADEAUX §11 : recette du jour 1 remplacée par la Fête")
-			Equal(EconomyProgression.Daily.Days[4].speedSeconds, 300)
+			-- DEC-146 (variante A) : la Vitesse invisible du jour 4 est retirée ; plus aucune Vitesse au calendrier.
+			for _, week in
+				{
+					EconomyProgression.Daily.FirstWeek,
+					EconomyProgression.Daily.SecondWeek,
+					EconomyProgression.Daily.Days,
+				}
+			do
+				for _, spec in week do
+					Equal(spec.speedSeconds, nil, `jour {spec.day} : aucune Vitesse`)
+				end
+			end
 			local daily: Refonte.DailyData =
 				{ nextDay = 1, cycle = 0, streak = 0, lastAt = 0, refCentsPerMin = 0, decorsOwed = {} }
 			local ok, _, _, gift = DailyRules.Open(daily, 1_000_000)

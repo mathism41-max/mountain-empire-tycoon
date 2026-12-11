@@ -75,6 +75,10 @@ function DailyOpenRules.Open(fx: OpenEffects): OpenOutcome
 		end
 	end
 	local gift = opened
+	-- DEC-146 : coffres éteints pour le joueur : le cadeau ne range aucun coffre gagné (réponse honnête).
+	if not fx.chestsOn and gift.chests ~= nil then
+		gift = DailyRules.WithoutChests(gift)
+	end
 	-- DEC-119 / DEC-120 : coffre de glace de ce numéro de cadeau, seulement si les coffres sont allumés pour le joueur.
 	local iceFloor, alone = DailyRules.IceGift(fx.before.streak)
 	if iceFloor ~= nil and fx.chestsOn then
@@ -144,7 +148,7 @@ local function wholeIn(value: unknown, low: number, high: number): number?
 end
 
 -- Nouvel état du cadeau (copie ; nil si un argument fourni est invalide) : `streak` (cadeaux déjà ouverts, 0..100 000),
--- `nextDay` (1..`days`), `readyIn` (secondes avant que le cadeau soit prêt, 0..`cooldown` ; -1 = « jamais ouvert »,
+-- `nextDay` (1..`days` ; DEC-146 : déplace la série sur ce jour de sa semaine, le contenu se lisant à la série), `readyIn` (secondes avant que le cadeau soit prêt, 0..`cooldown` ; -1 = « jamais ouvert »,
 -- lastAt = 0). Un argument nil garde la valeur actuelle. `cooldown` : EconomyProgression.Daily.CooldownSeconds.
 function DailyOpenRules.DebugState(
 	daily: DailyData,
@@ -169,7 +173,8 @@ function DailyOpenRules.DebugState(
 		if value == nil then
 			return nil
 		end
-		out.nextDay = value
+		-- DEC-146 : le contenu se lit à la série ; « jour » place la série sur ce jour de la même semaine.
+		out.streak = (out.streak // days) * days + value - 1
 	end
 	if readyIn ~= nil then
 		if readyIn == -1 then
@@ -182,7 +187,8 @@ function DailyOpenRules.DebugState(
 			out.lastAt = now + value - cooldown
 		end
 	end
-	return out
+	-- DEC-146 : jour et cycle déduits de la série (DailyRules.Migrate).
+	return (DailyRules.Migrate(out))
 end
 
 return table.freeze(DailyOpenRules)

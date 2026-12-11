@@ -45,6 +45,15 @@
 --   démarrer), ProgressEvent "NotebookParty". Aucune nouvelle clé de sauvegarde (DailyRules.NotebookParty : au moins
 --   1 cadeau ouvert au moment du carnet). Ouvert après le carnet : Fête à l'ouverture, comme avant.
 --
+-- - DEC-146 (créateur, 2026-12-11 ; CALENDRIER_SEMAINES v2.0, variante A) : le contenu se lit au NUMÉRO du cadeau
+--   (streak + 1 : Daily.FirstWeek, Daily.SecondWeek, puis Daily.Days qui boucle ; DailyRules.SpecFor). Après l'état et
+--   l'argent, giveRest range aussi les éléments en plus, chacun sous son pcall (une erreur n'empêche pas les autres) :
+--   coffres gagnés (ChestService.GrantEarned, réserve, mêmes chances et bonus qu'ailleurs), boost gagné ×3
+--   (BoostService.GrantEarned : profils de la courbe B SEULEMENT ; sinon réponse earnedBoostMissed, journalisé) et
+--   chocolats de chance (ItemsV7Service.AddCharges : charges dans le sac, jamais bues d'office). Jamais redonnés : l'état
+--   (streak) est écrit AVANT. Migration au chargement : nextDay et cycle déduits de streak (DailyRules.Migrate), le
+--   joueur garde son numéro de cadeau.
+--
 -- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce.
 
 local Players = game:GetService("Players")
@@ -58,6 +67,7 @@ local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadRules = require(Shared.Utilities.PadRules)
+local PotionRules = require(Shared.Utilities.PotionRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
@@ -68,6 +78,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
+local ItemsV7Service = require(script.Parent.ItemsV7Service)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
 local WelcomeService = require(script.Parent.WelcomeService)
@@ -125,8 +136,74 @@ local function store(player: Player, data: any, daily: DailyData)
 	publish(player, daily)
 end
 
+-- DEC-146 : au chargement, jour et cycle déduits de la série (le numéro du cadeau ne change jamais), puis publiés.
+local function migrate(player: Player, data: any)
+	local daily, changed = DailyRules.Migrate(data.daily)
+	if changed then
+		print(
+			`[DailyGift] {player.UserId} : jour du cadeau recalé sur la série {daily.streak} (jour {daily.nextDay})`
+		)
+		store(player, data, daily)
+	else
+		publish(player, daily)
+	end
+end
+
 local function reply(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+-- DEC-146 : coffres gagnés, boost gagné et chocolats du cadeau déjà consommé, chacun sous pcall ; renvoie la réponse
+-- (DailyRules.ExtrasReply : ce qui a RÉELLEMENT été rangé).
+local function giveExtras(player: Player, gift: Refonte.DailyGiftResult): Refonte.DailyGiftResult
+	local function attempt(what: string, fn: () -> ())
+		local ok, err = pcall(fn)
+		if not ok then
+			stats.ExtrasError = (stats.ExtrasError or 0) + 1
+			warn(`[DailyGift] {player.UserId} : {what} du cadeau en erreur : {err}`)
+		end
+	end
+	local chestsGiven: { string } = {}
+	for _, group in DailyRules.ChestGroups(gift.chests) do
+		attempt("coffre", function()
+			local added, _, refusal = ChestService.GrantEarned(player, group.kind :: any, group.count, 0)
+			for _ = 1, added do
+				table.insert(chestsGiven, group.kind)
+			end
+			if added < group.count then
+				stats.ChestRefused = (stats.ChestRefused or 0) + 1
+				warn(
+					`[DailyGift] {player.UserId} : {group.count - added} coffre(s) {group.kind} non rangé(s) ({refusal})`
+				)
+			end
+		end)
+	end
+	local boostGiven = 0
+	local multiplier = gift.earnedBoost
+	if multiplier ~= nil then
+		attempt("boost gagné", function()
+			boostGiven = BoostService.GrantEarned(player, multiplier, 1)
+		end)
+		if boostGiven <= 0 then
+			-- Profil sans courbe B (v17 : aucune réserve de boosts gagnés) ou réserve pleine : non rangé, dit au client.
+			stats.EarnedBoostMissed = (stats.EarnedBoostMissed or 0) + 1
+			warn(
+				`[DailyGift] {player.UserId} : boost gagné ×{multiplier} du cadeau non rangé (profil sans courbe B ?)`
+			)
+		end
+	end
+	local cocoaGiven = 0
+	local cocoa = gift.cocoa
+	if cocoa ~= nil and cocoa > 0 then
+		attempt("chocolat", function()
+			cocoaGiven = ItemsV7Service.AddCharges(player, PotionRules.CocoaId, cocoa)
+		end)
+		if cocoaGiven < cocoa then
+			stats.CocoaRefused = (stats.CocoaRefused or 0) + 1
+			warn(`[DailyGift] {player.UserId} : {cocoa - cocoaGiven} chocolat(s) non rangé(s) (sac plein ?)`)
+		end
+	end
+	return DailyRules.ExtrasReply(gift, chestsGiven, boostGiven, cocoaGiven)
 end
 
 -- Boosts (Fête, Vitesse) et décor du cadeau déjà consommé ; renvoie la réponse (ce qui a réellement été donné).
@@ -226,9 +303,13 @@ local function onDailyGiftOpen(player: Player)
 		stats.RestError = (stats.RestError or 0) + 1
 		warn(`[DailyGift] {player.UserId} : erreur après l'ouverture (boosts, décor) : {result}`)
 	end
-	local gift = if granted then result :: Refonte.DailyGiftResult else opened
+	local rest = if granted then result :: Refonte.DailyGiftResult else opened
+	-- DEC-146 : coffres, boost gagné et chocolats, même si les boosts ou le décor ont échoué (chacun sous pcall).
+	local gift = giveExtras(player, rest)
 	local iceNote = if gift.ice then " + coffre de glace " .. gift.ice else ""
-	print(`[DailyGift] {player.UserId} ouvre le jour {gift.day} : {gift.cents} centimes{iceNote}`)
+	print(
+		`[DailyGift] {player.UserId} ouvre le cadeau n° {gift.giftNumber} (jour {gift.day}) : {gift.cents} centimes{iceNote}`
+	)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
 end
 
@@ -308,7 +389,7 @@ end
 
 DailyGiftService.Help = table.freeze({
 	"DailySet(série?, jour?, prêtDans?, joueur?) : Studio + store de test : cadeaux déjà ouverts (0..100000), prochain "
-		.. "jour (1..7), secondes avant « prêt » (0 = prêt maintenant, -1 = jamais ouvert) ; nil = inchangé (S3-29)",
+		.. "jour (1..7, DEC-146 : place la série sur ce jour de sa semaine), secondes avant « prêt » (0 = prêt maintenant, -1 = jamais ouvert) ; nil = inchangé (S3-29)",
 	"Daily(joueur?) : état du cadeau du jour, prochain coffre de glace, anomalies d'ouverture",
 })
 
@@ -376,13 +457,13 @@ function DailyGiftService.Start()
 	EconomyService.BalanceChanged:Connect(onBalanceChanged)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player, profile: PlayerDataService.Profile)
 		windows[player] = { cents = {}, pending = 0 }
-		publish(player, profile.Data.daily)
+		migrate(player, profile.Data)
 	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then
 			windows[player] = { cents = {}, pending = 0 }
-			publish(player, profile.Data.daily)
+			migrate(player, profile.Data)
 		end
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)

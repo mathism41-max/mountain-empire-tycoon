@@ -31,6 +31,13 @@
 -- jour » de la Boutique (médaillon, croix droite / R) ; intercalaires UI/ShopTabs en haut (à la place de l'enseigne) :
 -- « Coffres » (UI/ChestPicker) seulement coffres allumés (ChestPicker.IsOn) ; L1 / R1, clic ou toucher pour changer.
 -- 2026-12-11 : 3e onglet « Potions » (UI/PotionsWindow, ItemsV7 publié) ; L1 / R1 passent à l'onglet précédent / suivant.
+-- DEC-146 (2026-12-11, CALENDRIER_SEMAINES variante A) : les 7 tickets montrent la SEMAINE du prochain cadeau (1re, 2e,
+-- puis semaine générée ; DailyRules.WeekOf(DailyStreak + 1)). Un cadeau à plusieurs éléments (coffres, boost gagné ×3,
+-- chocolats de chance) : texte complet « Argent + Fête + Coffre alpin » (taille ajustée) et une rangée de pastilles
+-- sous la grosse icône (icône + « ×2 ») ; coffres montrés seulement coffres allumés (ChestPicker.IsOn). Après
+-- « Récupérer » : « Reçu : … » (ce que le serveur a vraiment rangé) et un petit pop de la rangée (Feedback, « réduire
+-- les mouvements » respecté). Pas d'objet exclusif en option aux cadeaux 7 et 14 (non tranché). Règles pures :
+-- UI/DailyGiftRules.Describe, Items, ReceivedText, MissedBoostText (tests/unit/DailyCalendar.spec).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -72,7 +79,16 @@ export type Deps = {
 	uiScaleChanged: any?,
 }
 
-type Card = { frame: Frame, check: TextLabel, label: TextLabel, day: TextLabel, stroke: UIStroke, scale: UIScale }
+type Card = {
+	frame: Frame,
+	check: TextLabel,
+	label: TextLabel,
+	day: TextLabel,
+	stroke: UIStroke,
+	scale: UIScale,
+	icon: Frame,
+	iconKey: string,
+}
 type BoostRow = { use: TextButton, state: TextLabel }
 
 local player = Players.LocalPlayer
@@ -93,6 +109,8 @@ local notebookReplied = false -- la réponse du cadeau contenait `partyAtNoteboo
 local focalIcon: Frame
 local focalDay: TextLabel
 local focalText: TextLabel
+local focalItems: Frame -- DEC-146 : pastilles des éléments du cadeau (coffres, boost gagné, chocolats)
+local focalItemsKey = ""
 local iceDetails: TextButton
 local tabs: ShopTabs.Bar? = nil
 local focalKey = ""
@@ -130,12 +148,24 @@ end
 -- Contenu affiché d'un jour (règle pure UI/DailyGiftRules) : sans montant (il dépend du revenu de référence, décidé
 -- par le serveur à l'ouverture), sauf le tout 1er cadeau (DailyStreak = 0, jour 1) : les 20 € de Steve
 -- (FirstEverDay1Cents, écrits en chiffres) + la Fête de 5 min (CALENDRIER_CADEAUX §11.5).
-local function dayContent(spec: any, current: boolean): (string, string)
+-- DEC-146 : + éléments en plus (coffres, boost gagné, chocolats ; DailyGiftRules.Describe).
+local function dayContent(spec: any, current: boolean): (string, string, { DailyGiftRules.GiftItem })
 	local amount: string? = nil
 	if current and DailyGiftRules.FirstEver(spec, player:GetAttribute(ATTR.DailyStreak)) then
 		amount = ChestLaunchRules.Euros(EconomyProgression.Daily.FirstEverDay1Cents)
 	end
-	return DailyGiftRules.Content(spec, D, amount)
+	local _, boostSeconds = DailyRules.EarnedBoostOf(spec)
+	return DailyGiftRules.Describe(spec, D, amount, Strings.Chest.Kinds, ChestPicker.IsOn(), boostSeconds)
+end
+
+-- DEC-146 : cadeaux déjà ouverts (DailyStreak), et la semaine du prochain cadeau (liste des 7 jours, jour du jour).
+local function opened(): number
+	return math.max(0, math.floor(RefonteView.Number(ATTR.DailyStreak)))
+end
+
+local function currentWeek(): ({ any }, number)
+	local days, index = DailyRules.WeekOf(DailyRules.GiftNumber(opened()))
+	return days, index
 end
 
 local function isReady(): boolean
@@ -146,8 +176,56 @@ local function isReady(): boolean
 end
 
 local function nextDay(): number
+	-- DEC-146 : le jour se lit à la série (même règle que le serveur, DailyRules.Migrate) quand elle est connue.
+	if player:GetAttribute(ATTR.DailyStreak) ~= nil then
+		local _, index = currentWeek()
+		return index
+	end
 	local value = RefonteView.Number(ATTR.DailyNextDay)
 	return if value >= 1 and value <= 7 then math.floor(value) else 1
+end
+
+-- Pastilles des éléments du cadeau montré (refaites seulement si la liste change).
+local function showItems(items: { DailyGiftRules.GiftItem })
+	local parts: { string } = {}
+	for _, item in items do
+		table.insert(parts, `{item.icon}:{item.count}`)
+	end
+	local key = table.concat(parts, ",")
+	if key == focalItemsKey then
+		return
+	end
+	focalItemsKey = key
+	for _, child in focalItems:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for order, item in items do
+		local chip = make("Frame", {
+			Name = `Item{order}`,
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(44, 44),
+			ZIndex = 25,
+		}, focalItems) :: Frame
+		Icons.Make(chip, item.icon, { Size = UDim2.fromScale(1, 1), ZIndex = 25 })
+		if item.count > 1 then
+			Components.label(chip, {
+				Name = "Count",
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, 6, 1, 4),
+				Size = UDim2.fromOffset(30, 22),
+				BackgroundColor3 = K.Paper,
+				BackgroundTransparency = 0,
+				FontFace = F.BodyBold,
+				TextColor3 = K.Ink,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Text = `×{item.count}`,
+				ZIndex = 26,
+			}, 16)
+		end
+	end
 end
 
 -- Coffre de glace du prochain cadeau (DEC-119 / DEC-120) : nil si aucun, ou coffres éteints pour ce joueur.
@@ -160,16 +238,19 @@ end
 -- Jour montré en grand (passe anti-IA, MENUS_V2 §9) : le jour du jour par défaut ; un ticket survolé, touché ou choisi
 -- à la manette (croix haut depuis « Récupérer ») le montre à la place, le temps du survol.
 local function showFocal(index: number)
-	local spec: any = EconomyProgression.Daily.Days[index] or {}
-	local iconKey, text = dayContent(spec, index == nextDay())
+	local days = currentWeek()
+	local spec: any = days[index] or {}
+	local iconKey, text, items = dayContent(spec, index == nextDay())
 	-- Le coffre de glace appartient au PROCHAIN cadeau seulement (pas aux autres tickets survolés).
 	local ice = if index == nextDay() then iceGift() else nil
 	if ice then
 		text = ChestLaunchRules.GiftText(text, ice)
 		if ice.alone then
 			iconKey = "Flake"
+			items = {} -- cadeaux 2 et 3 : le coffre de glace SEUL
 		end
 	end
+	showItems(items)
 	iceDetails.Visible = ice ~= nil
 	if focalKey ~= iconKey then
 		focalKey = iconKey
@@ -189,7 +270,14 @@ local function refresh()
 	local known = player:GetAttribute(ATTR.DailyNextDay) ~= nil
 	local today = nextDay()
 	local ready = isReady()
+	local days = currentWeek()
 	for index, card in cards do
+		-- DEC-146 : icône du ticket d'après la semaine du prochain cadeau (1re, 2e, générée).
+		local iconKey = dayContent(days[index] or {}, false)
+		if iconKey ~= card.iconKey then
+			card.iconKey = iconKey
+			Icons.Set(card.icon, iconKey)
+		end
 		local taken = known and index < today
 		local current = index == today
 		local style = CarnetRules.DayCard(taken, current, ready, index == 7)
@@ -232,7 +320,7 @@ local function refresh()
 		end
 	end
 	refreshHints(ready)
-	local firstDay = EconomyProgression.Daily.Days[1]
+	local firstDay = DailyRules.SpecFor(1)
 	notebookNote.Visible = DailyGiftRules.NotebookNote(
 		EconomyProgression.Daily.FirstPartyAtNotebook == true,
 		firstDay ~= nil and firstDay.partyAtOpen == true,
@@ -295,7 +383,7 @@ local function build(playerGui: Instance)
 	local body = win.body
 
 	-- Les 7 jours : une bande de petits tickets penchés (jour + icône, sans texte) ; jours pris : ✓ vert.
-	local days = EconomyProgression.Daily.Days
+	local days = currentWeek()
 	local x = 96
 	for index = 1, 7 do
 		local spec: any = days[index] or {}
@@ -326,7 +414,7 @@ local function build(playerGui: Instance)
 			ZIndex = 23,
 		}, 22)
 		local iconKey = dayContent(spec, false)
-		Icons.Make(card, iconKey, {
+		local icon = Icons.Make(card, iconKey, {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0.5, if big then -31 else -27),
 			Size = UDim2.fromOffset(if big then 62 else 54, if big then 62 else 54),
@@ -347,7 +435,16 @@ local function build(playerGui: Instance)
 			ZIndex = 25,
 		}, 32)
 		Components.corner(check, 0.5)
-		cards[index] = { frame = card, check = check, label = day, day = day, stroke = stroke, scale = scale }
+		cards[index] = {
+			frame = card,
+			check = check,
+			label = day,
+			day = day,
+			stroke = stroke,
+			scale = scale,
+			icon = icon,
+			iconKey = iconKey,
+		}
 		local function preview()
 			previewIndex = index
 			showFocal(index)
@@ -394,6 +491,25 @@ local function build(playerGui: Instance)
 		TextColor3 = K.Ink,
 		ZIndex = 23,
 	}, 48)
+	-- DEC-146 : un cadeau à plusieurs éléments s'écrit en entier (« Argent + Fête + Coffre alpin ») : la taille du texte
+	-- descend jusqu'à 22 pour tenir sur deux lignes au plus.
+	focalText.TextWrapped = true
+	focalText.TextScaled = true
+	make("UITextSizeConstraint", { MaxTextSize = 48, MinTextSize = 22 }, focalText)
+	-- DEC-146 : rangée de pastilles posée sur le bas de la grosse icône (coffres, boost gagné, chocolats).
+	focalItems = make("Frame", {
+		Name = "FocalItems",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(220, 244), -- centré sous la grosse icône (250..380) ; 3 pastilles : 243..387
+		Size = UDim2.fromOffset(190, 44),
+		ZIndex = 25,
+	}, body) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+	}, focalItems)
 	-- « Détails » du coffre de glace (un MOT souligné, comme « Utiliser ») : ses chances avant d'ouvrir le cadeau.
 	iceDetails = make("TextButton", {
 		Name = "IceDetails",
@@ -813,6 +929,16 @@ function DailyGift.OnResult(result: any)
 	end
 	if typeof(gift.decor) == "string" then
 		Components.call(deps.hud, "Toast", D.DecorOwed)
+	end
+	-- DEC-146 : coffres, boost gagné et chocolats RÉELLEMENT rangés (réponse du serveur), et un petit pop de la rangée.
+	local received = DailyGiftRules.ReceivedText(gift, D, Strings.Chest.Kinds)
+	if received then
+		Feedback.Play("Gift", { gui = focalItems })
+		Components.call(deps.hud, "Toast", received)
+	end
+	local missed = DailyGiftRules.MissedBoostText(gift, D)
+	if missed then
+		Components.call(deps.hud, "Toast", missed)
 	end
 	-- DEC-119 / DEC-120 : le coffre de glace est déjà tiré et s'ouvre dans le monde (ChestResult, `ice`) ; la scène
 	-- attend qu'aucune fenêtre ne soit ouverte : on laisse voir la coche, puis la fenêtre se ferme d'elle-même.

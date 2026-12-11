@@ -477,17 +477,19 @@ return function(test: TestKit.TestFn)
 			Equal(DailyRules.ReadyAt(next1), NOW + 20 * 3600)
 			Equal(select(2, DailyRules.Open(next1, NOW + 3600)), "NotReady")
 			-- Jour 3 : 5 min de revenu de référence (777 c/min -> 3 885), arrondi à 0,50 € en dessous.
-			local day3 = CONFIG.Daily.Days[3]
+			local day3 = CONFIG.Daily.FirstWeek[3] -- DEC-146 : 3e cadeau (5 min, plancher 30 €)
 			Equal(DailyRules.MoneyFor(day3, 777, false), 3850)
 			Equal(DailyRules.MoneyFor(day3, 10, false), 3000, "plancher")
-			Equal(DailyRules.MoneyFor(CONFIG.Daily.Days[2], 999, false), 0, "jour sans argent")
+			Equal(DailyRules.MoneyFor(CONFIG.Daily.FirstWeek[2], 999, false), 0, "jour sans argent")
 			local last: Refonte.DailyData =
 				{ nextDay = 7, cycle = 0, streak = 6, lastAt = NOW, refCentsPerMin = 0, decorsOwed = {} }
 			local _, _, wrapped, gift7 = DailyRules.Open(last, NOW + 30 * 3600)
 			Equal((wrapped :: Refonte.DailyData).nextDay, 1)
 			Equal((wrapped :: Refonte.DailyData).cycle, 1)
 			Equal((wrapped :: Refonte.DailyData).streak, 7)
-			Equal((gift7 :: Refonte.DailyGiftResult).decor, "Rare")
+			-- DEC-146 (variante A) : le 7e cadeau = 10 min + aurore + sommet ; le décor Rare est retiré.
+			Nil((gift7 :: Refonte.DailyGiftResult).decor)
+			Equal(table.concat((gift7 :: Refonte.DailyGiftResult).chests or {}, ","), "Glow,Summit")
 			Nil(DailyRules.RefFromWindow(500, 30), "fenêtre trop courte")
 			Equal(DailyRules.RefFromWindow(1500, 300), 300)
 		end
@@ -538,33 +540,34 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (cycle de 7 jours)", function()
-		-- Cycle : J1 Fête de 300 s (CALENDRIER_CADEAUX §11, 2026-12-10), J2 Fête, J4 Vitesse, J6 argent + Fête.
-		local offset, day = DailyRules.GiftsUntilBoost(1, "Party")
-		Equal(offset, 0, "J1 donne maintenant la Fête")
-		Equal(day, 1)
-		offset, day = DailyRules.GiftsUntilBoost(2, "Party")
-		Equal(offset, 0, "le prochain cadeau")
-		Equal(day, 2)
-		offset, day = DailyRules.GiftsUntilBoost(3, "Party")
-		Equal(offset, 3)
-		Equal(day, 6)
-		offset, day = DailyRules.GiftsUntilBoost(7, "Party")
-		Equal(offset, 1, "tour du cycle : J7 puis J1 (Fête du jour 1)")
-		Equal(day, 1)
-		offset, day = DailyRules.GiftsUntilBoost(5, "Speed")
-		Equal(offset, 6, "DEC-110 A : J5, J6, J7, J1, J2, J3 puis J4 (plus de Vitesse au jour 1)")
-		Equal(day, 4)
-		offset, day = DailyRules.GiftsUntilBoost(2, "Speed")
-		Equal(offset, 2, "J2, J3 puis J4")
-		Equal(day, 4)
-		offset, day = DailyRules.GiftsUntilBoost(0 / 0, "Speed")
-		Equal(offset, 3, "jour illisible : lu comme jour 1, Vitesse au jour 4 (DEC-110 A)")
-		Equal(day, 4)
-		local none = table.clone(CONFIG) :: any
-		none.Daily = { Days = { { day = 1, moneyMinutes = 1 } } }
-		Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))
-	end)
+	test(
+		"DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (au numéro du cadeau)",
+		function()
+			-- DEC-146 (variante A) : 1re semaine : Fête aux cadeaux 1, 2 et 6 ; 2e semaine : 8, 9, 11, 13 ; plus de Vitesse.
+			local offset, day = DailyRules.GiftsUntilBoost(0, "Party")
+			Equal(offset, 0, "1er cadeau : Fête de 5 min")
+			Equal(day, 1)
+			offset, day = DailyRules.GiftsUntilBoost(1, "Party")
+			Equal(offset, 0, "2e cadeau (coffres éteints : Fête de la réserve)")
+			Equal(day, 2)
+			offset, day = DailyRules.GiftsUntilBoost(2, "Party")
+			Equal(offset, 3, "cadeaux 3, 4, 5 puis 6")
+			Equal(day, 6)
+			offset, day = DailyRules.GiftsUntilBoost(6, "Party")
+			Equal(offset, 1, "7e sans Fête, 8e (jour 1 de la 2e semaine) avec")
+			Equal(day, 1)
+			offset, day = DailyRules.GiftsUntilBoost(20, "Party")
+			Equal(offset, 1, "semaine générée : jour 7 (boost ×3) puis jour 1 (Fête)")
+			Equal(day, 1)
+			Nil((DailyRules.GiftsUntilBoost(0, "Speed")), "DEC-146 : plus aucune Vitesse au calendrier")
+			offset, day = DailyRules.GiftsUntilBoost(0 / 0, "Party")
+			Equal(offset, 0, "série illisible : lue comme le 1er cadeau")
+			Equal(day, 1)
+			local none = table.clone(CONFIG) :: any
+			none.Daily = { Days = { { day = 1, moneyMinutes = 1 } } }
+			Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))
+		end
+	)
 
 	test("PadRules (réarmement) : sortir de la zone et relâcher la touche entre deux achats", function()
 		local arming = PadRules.NewArming()

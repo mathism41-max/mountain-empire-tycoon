@@ -22,7 +22,14 @@ export type DaySpec = {
 	partyAtOpen: boolean?,
 	speedSeconds: number?,
 	decor: string?,
+	-- DEC-146 (CALENDRIER_SEMAINES, variante A) : éléments en plus (Types/Refonte.DailyDaySpec).
+	chests: { string }?,
+	earnedBoost: number?,
+	cocoa: number?,
 }
+
+-- DEC-146 : un élément d'un cadeau à plusieurs éléments (pastille sous la grosse icône + texte).
+export type GiftItem = { icon: string, text: string, count: number }
 
 local function fill(template: string, values: { [string]: string | number }): string
 	local result = string.gsub(template, "{(%w+)}", function(key: string): string?
@@ -81,6 +88,125 @@ function DailyGiftRules.Content(spec: DaySpec, strings: any, amount: string?): (
 		return "Speed", fill(D.Speed, { min = minutes(spec.speedSeconds) })
 	end
 	return "Coin", D.Money
+end
+
+-- ===== DEC-146 : cadeau à plusieurs éléments (coffres, boost gagné, chocolats de chance) =====
+
+-- Éléments en plus du jour, dans l'ordre : boost gagné, coffres (regroupés par genre, seulement `chestsOn`), chocolats.
+-- `names` : Strings.Chest.Kinds ; `boostSeconds` : durée du boost gagné (DailyRules.EarnedBoostOf, Config).
+function DailyGiftRules.Items(
+	spec: DaySpec,
+	strings: any,
+	names: { [string]: string },
+	chestsOn: boolean,
+	boostSeconds: number?
+): { GiftItem }
+	local D = strings
+	local items: { GiftItem } = {}
+	local multiplier = spec.earnedBoost
+	if typeof(multiplier) == "number" and boostSeconds ~= nil and boostSeconds > 0 then
+		table.insert(items, {
+			icon = "Star",
+			text = fill(D.EarnedBoost, { mult = multiplier, min = minutes(boostSeconds) }),
+			count = 1,
+		})
+	end
+	if chestsOn then
+		local order: { string } = {}
+		local counts: { [string]: number } = {}
+		for _, kind in spec.chests or {} do
+			if typeof(kind) == "string" and names[kind] ~= nil then
+				if counts[kind] == nil then
+					table.insert(order, kind)
+				end
+				counts[kind] = (counts[kind] or 0) + 1
+			end
+		end
+		for _, kind in order do
+			local count = counts[kind]
+			table.insert(items, {
+				icon = if kind == "Glow" then "Aurora" else "Chest",
+				text = if count > 1 then fill(D.Many, { n = count, name = names[kind] }) else names[kind],
+				count = count,
+			})
+		end
+	end
+	local cocoa = spec.cocoa
+	if typeof(cocoa) == "number" and cocoa >= 1 then
+		local count = math.floor(cocoa)
+		table.insert(items, {
+			icon = "Cocoa",
+			text = if count > 1 then fill(D.CocoaMany, { n = count }) else D.Cocoa,
+			count = count,
+		})
+	end
+	return items
+end
+
+-- Icône, texte complet et éléments du cadeau : la partie habituelle (Content : argent, Fête, Vitesse, décor) puis les
+-- éléments en plus, joints par « + » (« Argent + Fête + Coffre alpin »). Rien du tout : D.Nothing.
+function DailyGiftRules.Describe(
+	spec: DaySpec,
+	strings: any,
+	amount: string?,
+	names: { [string]: string },
+	chestsOn: boolean,
+	boostSeconds: number?
+): (string, string, { GiftItem })
+	local D = strings
+	local items = DailyGiftRules.Items(spec, strings, names, chestsOn, boostSeconds)
+	local hasBase = spec.moneyMinutes ~= nil
+		or spec.moneyMinCents ~= nil
+		or spec.partySeconds ~= nil
+		or spec.speedSeconds ~= nil
+		or spec.decor ~= nil
+		or (amount ~= nil and amount ~= "")
+	local parts: { string } = {}
+	local icon: string? = nil
+	if hasBase then
+		local baseIcon, baseText = DailyGiftRules.Content(spec, strings, amount)
+		icon = baseIcon
+		table.insert(parts, baseText)
+	end
+	for _, item in items do
+		table.insert(parts, item.text)
+	end
+	if icon == nil then
+		icon = if items[1] then items[1].icon else "Gift"
+	end
+	local text = if #parts > 0 then table.concat(parts, " + ") else D.Nothing
+	return icon :: string, text, items
+end
+
+-- Message après « Récupérer » : ce qui a été RÉELLEMENT rangé (réponse du serveur, DailyRules.ExtrasReply) ; nil si
+-- rien en plus. `gift` : réponse (chests, cocoa, earnedBoost, earnedBoostSeconds).
+function DailyGiftRules.ReceivedText(gift: any, strings: any, names: { [string]: string }): string?
+	if typeof(gift) ~= "table" then
+		return nil
+	end
+	local spec: DaySpec = {
+		chests = if typeof(gift.chests) == "table" then gift.chests else nil,
+		earnedBoost = if typeof(gift.earnedBoost) == "number" then gift.earnedBoost else nil,
+		cocoa = if typeof(gift.cocoa) == "number" then gift.cocoa else nil,
+	}
+	local seconds = if typeof(gift.earnedBoostSeconds) == "number" then gift.earnedBoostSeconds else nil
+	local items = DailyGiftRules.Items(spec, strings, names, true, seconds)
+	if #items == 0 then
+		return nil
+	end
+	local parts: { string } = {}
+	for _, item in items do
+		table.insert(parts, item.text)
+	end
+	return fill(strings.Received, { items = table.concat(parts, " + ") })
+end
+
+-- Boost gagné annoncé mais PAS rangé (profil sans courbe B, réserve pleine) : message, sinon nil.
+function DailyGiftRules.MissedBoostText(gift: any, strings: any): string?
+	if typeof(gift) ~= "table" or typeof(gift.earnedBoostMissed) ~= "number" then
+		return nil
+	end
+	return fill(strings.EarnedBoostMissed, { mult = gift.earnedBoostMissed })
 end
 
 -- Petite ligne au-dessus du cadeau : « Jour 3 », « Grand cadeau » (jour 7), suivie de « · la Fête démarre tout de
