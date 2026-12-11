@@ -78,6 +78,7 @@ local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local TeleportStream = require(script.Parent.TeleportStream)
 
 type Zone = BuildGeometry.Zone
 type ZoneKind = Station.ZoneKind
@@ -331,6 +332,11 @@ local function placeCharacter(player: Player, character: Model)
 		if not ok then
 			warn(`[Valley] Point d'apparition choisi non calculé pour {player.UserId} : {chosen}`)
 		elseif typeof(chosen) == "CFrame" then
+			-- Audit C-04 (2026-12-11) : point choisi loin du front de neige (« Sommet » du grand chalet) : décor de
+			-- l'arrivée demandé au moteur en même temps que le déplacement, SANS l'attendre (l'arrivée du client,
+			-- CinematicController, suppose le personnage posé 0,3 s après son apparition ; voile au 1er chargement).
+			local from = if root:IsA("BasePart") then root.Position else nil
+			TeleportStream.Begin(player, chosen.Position, from)
 			character:PivotTo(clearView(character, chosen))
 			return
 		end
