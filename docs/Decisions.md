@@ -1349,3 +1349,14 @@ Réponses du créateur aux 3 questions de `docs/design/NOUVEAU_DEBUT_ECONOMIE.md
 2. Prime du café **4 000 → 1 500 €**, et **+2 500 €** au nouvel objectif « Embauche ta 1re employée » (Léa) ; total des primes inchangé.
 3. Quartiers de renommée 6 à 10 ouverts aux **niveaux 48, 51, 54, 57 et 60 de l'arche**. Précision : « je veux toujours que chaque quartier amène plus de visiteurs. Il faudra donc activer la courbe de renommée. » Donc +3, +4, +5, +6 et +7 % de visiteurs (DEC-098 option A gardée), et **courbe B allumée à la sortie** (déjà voulu le 11/12, réglages à rediscuter avant). L'Économie doit resimuler ces % avec l'ouverture par l'arche avant tout code.
 Imports du 11/12 (05:48, « c'est parfait comme ça » ; « pour les 2 chalets et l'arbre, on importe ça, comme ça ») : arche B, place, navettes, quai, voie, heurtoir, chalets dans l'arbre A et B (18 modèles).
+
+## DEC-144 — Termes de la courbe B (2026-12-11, réponse du créateur)
+Source : `docs/design/COURBE_B_TERMES.md`. Réponses de Mathis :
+1. **A** : quartiers 6-10 avec leurs % (+3 à +7), renommée recalée ARCHE-R (palier 6 ÷1,12, paliers 7-10 ÷1,25) ; la règle « renommée seule ≥ ×1,4 » est levée au palier 7 (×1,34).
+2. Montants écrits en K, puis M, puis Md (milliard), puis Bn, etc.
+3. Paliers longs gardés ; un cadeau visible aux paliers 7 à 10 (plus tard, narration et art).
+4. Bouton « Tout acheter » sur chaque ligne.
+5. Saut du carnet (×4,6 pendant 5 min) gardé, à vérifier en Play.
+6. Durée du contenu de lancement (~29 h joueur moyen) : réponse donnée, 1re saison ~2 semaines après la sortie.
+7. Plafonds des boosts gardés (≤ ×5 à la fois).
+8. Conversion des sauvegardes des testeurs sur le place de test d'abord, le place publié seulement avec l'accord écrit du créateur.
