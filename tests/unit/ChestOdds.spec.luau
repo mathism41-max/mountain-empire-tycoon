@@ -124,33 +124,32 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	-- DEC-156 (2026-12-11) : liste de lancement (n = 11/11/13/12/9/9 tirables) et 3 Limited à N ÷ 2 (pin 25 000,
-	-- alpin 12 500, sommet 6 000, aurore 3 000). Valeurs recalculées : (1 - L/N) × poids / 10 000 / n(r) × 100.
-	test("valeurs du §3 (liste de lancement, 3 Limited de la Config, et 5 Limited de test)", function()
+	-- DEC-161 (2026-12-11) : liste de lancement (n = 7/8/9/9/5/5 tirables, exception motoneige comprise) et AUCUN
+	-- Limited de coffre à la sortie (Config.ChestLimitedIds vide) ; N gardé pour leur retour (pin 25 000, alpin 12 500,
+	-- sommet 6 000, aurore 3 000). Valeurs : (1 - L/N) × poids / 10 000 / n(r) × 100 (recalculées en fractions exactes,
+	-- même formule que tools/validation/economy_chest_launch_sim.item_table).
+	test("valeurs du §3 (liste de lancement sans Limited, puis 5 Limited de test)", function()
 		local launch = ChestOddsRules.View(input("Pine")) :: Chest.OddsView
-		local launchLtd = group(launch, "Limited")
-		assert(launchLtd ~= nil, "lancement : groupe Limited (Config.ChestLimitedIds, DEC-156)")
-		Equal(#launchLtd.items, 3, "3 Limited au lancement")
-		NearShown(itemPct(launch, "Limited"), 0.004, "pin, Limited 1 sur 25 000")
-		NearShown(itemPct(launch, "Common"), 7.8172, "pin, Commun")
-		NearShown(itemPct(launch, "Rare"), 0.99988, "pin, Rare")
-		NearShown(itemPct(launch, "Epic"), 0.19228, "pin, Épique")
-		NearShown(itemPct(launch, "Legendary"), 0.037496, "pin, Légendaire")
-		NearShown(itemPct(launch, "Mythic"), 0.0055549, "pin, Mythique")
+		Nil(group(launch, "Limited"), "sortie : aucun groupe Limited (DEC-161 point 2), ni vide ni « bientôt »")
+		NearShown(itemPct(launch, "Common"), 12.2857, "pin, Commun")
+		NearShown(itemPct(launch, "Rare"), 1.375, "pin, Rare")
+		NearShown(itemPct(launch, "Epic"), 0.27778, "pin, Épique")
+		NearShown(itemPct(launch, "Legendary"), 0.05, "pin, Légendaire")
+		NearShown(itemPct(launch, "Mythic"), 0.01, "pin, Mythique")
 		True(launch.rounded, "pin : lignes arrondies, mention obligatoire")
 		local pine5 = ChestOddsRules.View(input("Pine", { limitedPool = LIMITEDS })) :: Chest.OddsView
-		NearShown(itemPct(pine5, "Common"), 7.8166, "pin (5 Limited), Commun")
-		NearShown(itemPct(pine5, "Legendary"), 0.037493, "pin (5 Limited), Légendaire")
+		NearShown(itemPct(pine5, "Common"), 12.2833, "pin (5 Limited), Commun")
+		NearShown(itemPct(pine5, "Legendary"), 0.04999, "pin (5 Limited), Légendaire")
 		NearShown(itemPct(pine5, "Limited"), 0.004, "pin, Limited 1 sur 25 000")
 		local alpine5 = ChestOddsRules.View(input("Alpine", { limitedPool = LIMITEDS })) :: Chest.OddsView
-		NearShown(itemPct(alpine5, "Common"), 4.998, "alpin, Commun")
-		NearShown(itemPct(alpine5, "Divine"), 0.011107, "alpin, Divine")
+		NearShown(itemPct(alpine5, "Common"), 7.854, "alpin, Commun")
+		NearShown(itemPct(alpine5, "Divine"), 0.019992, "alpin, Divine")
 		NearShown(itemPct(alpine5, "Limited"), 0.008, "alpin, Limited 1 sur 12 500")
 		local summit5 = ChestOddsRules.View(input("Summit", { limitedPool = LIMITEDS })) :: Chest.OddsView
-		NearShown(itemPct(summit5, "Rare"), 3.6333, "sommet, Rare")
+		NearShown(itemPct(summit5, "Rare"), 4.9958, "sommet, Rare")
 		NearShown(itemPct(summit5, "Limited"), 0.016667, "sommet, Limited 1 sur 6 000")
 		local glow5 = ChestOddsRules.View(input("Glow", { limitedPool = LIMITEDS })) :: Chest.OddsView
-		NearShown(itemPct(glow5, "Epic"), 2.9182, "aurore, Épique")
+		NearShown(itemPct(glow5, "Epic"), 4.2152, "aurore, Épique")
 		NearShown(itemPct(glow5, "Limited"), 0.033333, "aurore, Limited 1 sur 3 000")
 		Nil(group(glow5, "Common"), "aurore : aucun Commun")
 	end)
@@ -161,20 +160,21 @@ return function(test: TestKit.TestFn)
 			local epic = ChestOddsRules.View(input("IceEpic")) :: Chest.OddsView
 			Nil(group(epic, "Common"))
 			Nil(group(epic, "Rare"))
-			-- DEC-156 : 3 Limited de la Config (1 sur 3 000, chances de l'aurore) : chaque rareté × (1 - 3 / 3 000).
-			Near((group(epic, "Epic") :: any).pct, 47.4525, 2e-4, "Épique 47,5 % × 0,999")
-			Near((group(epic, "Legendary") :: any).pct, 32.4675, 2e-4)
-			Near((group(epic, "Mythic") :: any).pct, 13.7363, 2e-4)
-			Near((group(epic, "Divine") :: any).pct, 6.2438, 2e-4)
-			NearShown(itemPct(epic, "Epic"), 3.6502, "Épique par objet (13 tirables)")
-			NearShown(itemPct(epic, "Legendary"), 2.7056, "Légendaire par objet")
+			-- DEC-161 : aucun Limited de coffre à la sortie : chances de IceChestEpicOdds telles quelles.
+			Nil(group(epic, "Limited"), "aucun groupe Limited")
+			Near((group(epic, "Epic") :: any).pct, 47.5, 2e-4, "Épique 47,5 %")
+			Near((group(epic, "Legendary") :: any).pct, 32.5, 2e-4)
+			Near((group(epic, "Mythic") :: any).pct, 13.75, 2e-4)
+			Near((group(epic, "Divine") :: any).pct, 6.25, 2e-4)
+			NearShown(itemPct(epic, "Epic"), 5.2778, "Épique par objet (9 tirables)")
+			NearShown(itemPct(epic, "Legendary"), 3.6111, "Légendaire par objet (9 tirables)")
 			Nil(epic.pity, "coffre de glace : aucune pitié")
 			local key = ChestOddsRules.View(input("IceKey")) :: Chest.OddsView
 			Nil(group(key, "Epic"), "clé de glace : Légendaire ou mieux")
-			NearShown(itemPct(key, "Legendary"), 5.1536, "clé, Légendaire")
-			NearShown(itemPct(key, "Divine"), 1.3214, "clé, Divine")
+			NearShown(itemPct(key, "Legendary"), 6.8783, "clé, Légendaire")
+			NearShown(itemPct(key, "Divine"), 2.381, "clé, Divine")
 			local epic5 = ChestOddsRules.View(input("IceEpic", { limitedPool = LIMITEDS })) :: Chest.OddsView
-			NearShown(itemPct(epic5, "Epic"), 3.6478, "glace Épique+ (5 Limited), Épique")
+			NearShown(itemPct(epic5, "Epic"), 5.269, "glace Épique+ (5 Limited), Épique")
 			NearShown(itemPct(epic5, "Limited"), 0.033333, "glace : Limited aux chances de l'aurore")
 			-- Tirages forcés (graine fixe) : jamais sous Épique ; répartition 47,5 / 32,5 / 13,75 / 6,25 % ± 4 écarts-types ;
 			-- compteurs de pitié inchangés, aucun objet secret.
@@ -257,8 +257,8 @@ return function(test: TestKit.TestFn)
 		local due = ChestOddsRules.View(input("Alpine", { pity = pityWith("Alpine", 1, 9) })) :: Chest.OddsView
 		Nil(group(due, "Common"), "garantie : Commun retiré")
 		Nil(group(due, "Rare"), "garantie : Rare retiré")
-		NearShown(itemPct(due, "Epic"), 5.6397, "alpin, garantie Épique : Épique par objet")
-		NearShown(itemPct(due, "Divine"), 0.074056, "alpin, garantie Épique : Divine par objet")
+		NearShown(itemPct(due, "Epic"), 8.1481, "alpin, garantie Épique : Épique par objet")
+		NearShown(itemPct(due, "Divine"), 0.13333, "alpin, garantie Épique : Divine par objet")
 		local pity = due.pity :: Chest.OddsViewPity
 		Equal(pity.guarantee, "Epic")
 		Equal(pity.threshold, 10)
@@ -271,8 +271,8 @@ return function(test: TestKit.TestFn)
 		local p = normal.pity :: Chest.OddsViewPity
 		Equal(p.guarantee, "Epic", "la garantie la plus proche")
 		Equal(p.opens, 0)
-		-- DEC-156 : 15 % × (1 - 3 / 12 500) + 3 Limited à 1 sur 12 500 (Limited compris).
-		Near(p.pctNext :: number, 15.0204, 2e-4, "Épique ou mieux : 15 % (1 500 / 10 000), Limited compris")
+		-- DEC-161 : aucun Limited de coffre à la sortie : 15 % exactement (1 500 / 10 000).
+		Near(p.pctNext :: number, 15, 2e-4, "Épique ou mieux : 15 % (1 500 / 10 000)")
 		-- Compteurs (6, 10) : Épique+ tombe dans 3 ouvertures, Légendaire+ dans 29 : la ligne montre Épique+.
 		local both = pityWith("Alpine", 1, 6)
 		both[ChestRules.PityRange("Alpine") + 1] = 10
@@ -282,7 +282,7 @@ return function(test: TestKit.TestFn)
 		-- Compteur Légendaire+ à 39 : garantie Légendaire (la plus haute due).
 		local legend = ChestOddsRules.View(input("Alpine", { pity = pityWith("Alpine", 2, 39) })) :: Chest.OddsView
 		Nil(group(legend, "Epic"))
-		NearShown(itemPct(legend, "Legendary"), 6.8733, "alpin, garantie Légendaire")
+		NearShown(itemPct(legend, "Legendary"), 9.1667, "alpin, garantie Légendaire")
 		Equal((legend.pity :: any).guarantee, "Legendary")
 		Equal((legend.pity :: any).threshold, 40)
 		-- La table montrée est celle du tirage : 2 000 tirages à compteur 9 ne donnent jamais sous Épique.
@@ -385,8 +385,8 @@ return function(test: TestKit.TestFn)
 			for _, item in limited.items do
 				True(item.id ~= "LtdCometIce", "Limited possédé absent")
 			end
-			NearShown(itemPct(four, "Common"), 7.8169, "pin, m = 4 : Commun recalculé")
-			NearShown(itemPct(four, "Epic"), 0.19228, "pin, m = 4 : Épique recalculé")
+			NearShown(itemPct(four, "Common"), 12.2837, "pin, m = 4 : Commun recalculé")
+			NearShown(itemPct(four, "Epic"), 0.27773, "pin, m = 4 : Épique recalculé")
 		end
 	)
 

@@ -59,7 +59,10 @@ MAX_CENTS = 9e15  # EconomyRenown.Guards.MaxCents
 # Limited de coffre (COFFRES_V7 §3.7, DEC-106) : 1 sur N PAR OBJET ; coffres de glace : chances de l'aurore (§3.8).
 # DEC-156 point 4 (créateur, 2026-12-11) : 3 Limited dès la sortie (Config/EconomyShop.ChestLimitedIds), N divisé par 2.
 LTD_ONE_IN = dict(Pine=25_000, Alpine=12_500, Summit=6_000, Glow=3_000, IceEpic=3_000, IceLeg=3_000)
-LTD_COUNT = 3
+LTD_COUNT = 3   # Limited de coffre simulés (0 à 3 non possédés) : leur RETOUR en événement (DEC-161 point 2)
+LTD_LAUNCH = 0  # DEC-161 point 2 : AUCUN Limited de coffre à la sortie (Config/EconomyShop.ChestLimitedIds vide)
+# DEC-161 + exception motoneige du créateur (2026-12-11) : objets tirables de la sortie, par rareté (43).
+LAUNCH_ITEMS = [7, 8, 9, 9, 5, 5]
 # Variantes (COFFRES_V7 §5.1 ; EconomyShop.Surprises)
 FROST_ONE_IN, DIAMOND_ONE_IN, LUCK_CAP = 50, 1_000, 2.25
 COCOA_PCT, AURORA_PCT, GLOBE_PCT = 25, 100, 100
@@ -153,7 +156,7 @@ def pity_floor_odds(odds, floor):
     return {r: w for r, w in odds.items() if RAR.index(r) >= i and w > 0}
 
 
-def item_table(odds, items, one_in, m=LTD_COUNT):
+def item_table(odds, items, one_in, m=LTD_LAUNCH):
     """Liste exacte (Fraction) : [(étiquette, rareté, probabilité par objet, nombre d'objets)], Limited compris."""
     tot = sum(w for w in odds.values() if w > 0)
     keep = 1 - F(m, one_in)
@@ -269,7 +272,8 @@ def main():
     # =================================================================================================================
     # D. Chances par objet (affichage obligatoire)
     # =================================================================================================================
-    print("\n=== D. Chances par objet (5 Limited de coffre non possédés ; chances arrondies à la règle Roblox) ===")
+    print("\n=== D. Chances par objet (sortie : aucun Limited de coffre, DEC-161 ; 0 à 3 Limited contrôlés pour leur "
+          "retour ; chances arrondies à la règle Roblox) ===")
     tables = {k: (chests[k]["odds"], LTD_ONE_IN[k]) for k in KINDS}
     tables["IceEpic"] = (ice["IceChestEpicOdds"], LTD_ONE_IN["IceEpic"])
     tables["IceLeg"] = (ice["IceChestOdds"], LTD_ONE_IN["IceLeg"])
@@ -291,8 +295,8 @@ def main():
             mention |= shown != 100
         rows = item_table(odds, items, one_in)
         print(f"  {label[key]:<27} : " + " ; ".join(f"{lab} {display_round(p * 100)[1]}" for lab, _, p, _ in rows))
-    check("D1. somme EXACTE des chances = 100 % (fractions), pour chaque coffre et chaque nombre de Limited déjà "
-          "possédés (0 à 5)", exact_ok)
+    check("D1. somme EXACTE des chances = 100 % (fractions), pour chaque coffre et chaque nombre de Limited "
+          "non possédés (0 à 3 : sortie sans Limited, puis leur retour)", exact_ok)
     # Seuil écrit pendant la simulation, en le disant : la 1re version demandait « moins de 0,001 point » ; le coffre en
     # pin (28 Communs arrondis chacun à 0,00005 près) donne 0,002 point. Le critère est donc la borne d'arrondi exacte
     # (somme des demi-unités affichées), plus un plafond lisible de 0,01 point.
@@ -357,11 +361,14 @@ def main():
           cb == CHEST_MIN, str(cb))
     sv2 = read_py_dict(SHOP_V2_SIM, "SHOP_PRICE_MIN")
     check("K5. economy_shop_v2_sim.SHOP_PRICE_MIN = vitrine (même ancrage)", sv2 == SHOWCASE_MIN, str(sv2))
-    # DEC-156 (2026-12-11) : ItemsPerRarity = objets TIRABLES de la liste de lancement (65 : 11/11/13/12/9/9).
-    check("K6. EconomyShop : liste de lancement, 65 objets de coffre (11 / 11 / 13 / 12 / 9 / 9), chances de chaque "
-          "coffre sur 10 000",
-          [items[r] for r in RAR] == [11, 11, 13, 12, 9, 9]
-          and all(sum(chests[k]["odds"].values()) == 10_000 for k in KINDS))
+    # DEC-161 (2026-12-11) : ItemsPerRarity = objets TIRABLES de la sortie allégée (43 : 7/8/9/9/5/5, exception
+    # motoneige comprise) ; aucun Limited de coffre à la sortie.
+    ltd_cfg = re.search(r"ChestLimitedIds\s*=\s*table\.freeze\(\{([^}]*)\}", read(SHOP))
+    check("K6. EconomyShop : sortie allégée, 43 objets de coffre (7 / 8 / 9 / 9 / 5 / 5), chances de chaque coffre sur "
+          "10 000 ; ChestLimitedIds vide (DEC-161 point 2)",
+          [items[r] for r in RAR] == LAUNCH_ITEMS
+          and all(sum(chests[k]["odds"].values()) == 10_000 for k in KINDS)
+          and ltd_cfg is not None and re.findall(r'"(\w+)"', ltd_cfg.group(1)) == [] and LTD_LAUNCH == 0)
     check("K7. EconomyShop.Surprises et DuplicateShards = simulateur (givré 1/50, diamant 1/1 000, chocolat 25 %, "
           "2 tasses, plafond ×2,25, 10 charges, 1 000 éclats)",
           surprises.get("FrostOneIn") == FROST_ONE_IN and surprises.get("DiamondOneIn") == DIAMOND_ONE_IN
@@ -374,7 +381,7 @@ def main():
     if VERBOSE:
         print("\n=== Détail : chances par objet (une ligne par rareté ; chaque objet de la rareté a cette chance) ===")
         for key, (odds, one_in) in tables.items():
-            for m in (LTD_COUNT, 0):
+            for m in (LTD_LAUNCH, LTD_COUNT):
                 rows = item_table(odds, items, one_in, m)
                 print(f"  {label[key]} ({m} Limited non possédés) : "
                       + " ; ".join(f"{lab} ×{n} : {display_round(p * 100)[1]}" for lab, _, p, n in rows))

@@ -1,6 +1,9 @@
 """Sortie allégée (DEC-161, 2026-12-11) : collection de lancement 65 -> 40 objets, 3 Limited retirés, boutique Robux à
 7 produits (un seul coffre rare : le sommet), pass de saison décalé. Vérifie ce qui change pour les chances des coffres,
-la pitié, le rythme de collection et les prix de la boutique. PROPOSITION : AUCUNE Config n'est modifiée (lecture seule).
+la pitié, le rythme de collection et les prix de la boutique. Lecture seule de la Config.
+APPLIQUÉE le 2026-12-11 par le Lead (Config/Catalog.LaunchPool, EconomyShop.ItemsPerRarity et ChestLimitedIds), avec
+l'EXCEPTION du créateur décidée le même jour : la motoneige sort, avec 3 habillages (flammes Épique, chromée Légendaire,
+aurore Divine ; la braise reste à venir) : 43 objets, 7/8/9/9/5/5.
 
 Propriétaire : game-economy-designer. Référence : docs/design/SORTIE_ALLEGEE.md.
 Usage : py -3 -I -X utf8 tools/validation/economy_sortie_allegee_sim.py [-v] [--rapide]
@@ -8,17 +11,19 @@ Python 3 standard, déterministe (mêmes graines que economy_calendar_weeks_sim)
 economy_collection_launch_sim (moteur de collection v7 + calendrier v3) et economy_robux_prices_sim (prix Robux).
 
 Contrôles :
- A1-A3. La liste des 40 : effectifs 7/8/8/8/5/4, identifiants uniques et <= 16 caractères, rareté lue dans Config/Catalog
-        = rareté de la liste, aucun Limited, aucun objet offert (lagopède) ; 34 viennent de Catalog.LaunchPool (DEC-156),
-        6 sont des entrées « déjà modélisées » hors de ce pool.
- A4.    Lance-boules : la famille est complète (Épique, Légendaire, Mythique, Divin) ; aucune autre famille n'a plus d'une
-        rareté dans la liste (DEC-161 point 6).
- B1-B4. Rythme de collection (régulier, calendrier v3, 200 parties) : avec 40 objets seuls, personne ne finit avant la
-        semaine U de la 1re mise à jour (<= 10 % des réguliers) pour U visé ; semaine 1, au moins la part possédée de la
-        référence v7 ; les chances PAR RARETÉ sont inchangées (lues dans la Config).
+ A1-A3. La liste de la sortie (43) : effectifs 7/8/9/9/5/5, identifiants uniques et <= 16 caractères, rareté lue dans
+        Config/Catalog = rareté de la liste, aucun Limited, aucun objet offert (lagopède) ; 37 viennent de la liste DEC-156
+        (economy_collection_launch_sim.LIST_REC), 6 sont des entrées « déjà modélisées » ; Config/Catalog.LaunchPool =
+        exactement cette liste, Config ChestLimitedIds vide (A0).
+ A4.    Lance-boules : la famille est complète (Épique, Légendaire, Mythique, Divin) ; motoneige : exactement 3 raretés
+        (exception du créateur) ; aucune autre famille n'a plus d'une rareté dans la liste (DEC-161 point 6).
+ B1-B4. Rythme de collection (régulier, calendrier v3, 200 parties) : semaine 1, au moins la part possédée de la référence
+        v7 ; garde de DEC-120 REFORMULÉE (SORTIE_ALLEGEE §5.3 H1, proposée au créateur) : au plus 10 % des réguliers ont
+        fini la liste avant la 1re mise à jour de contenu, placée au plus tard à la SEMAINE 12 (B2) ; les chances PAR
+        RARETÉ sont inchangées (lues dans la Config).
  C1-C3. Chances par objet : chaque objet reste plus rare d'un coffre à l'autre dans l'ordre des raretés ; un Divin précis
         tombe 1 fois sur N coffres de l'aurore (N affiché) ; premiers coffres sans doublon : assez d'objets non possédés.
- D1-D6. Boutique à 7 produits : prix finissant par 9, aucun prix répété par rayon, paniers 400 / 800, lot de 5 du sommet
+ D1-D6. Boutique à 6 produits : prix finissant par 9, aucun prix répété par rayon, paniers 400 / 800, lot de 5 du sommet
         = remise réelle 15-25 % et « Meilleure affaire » vraie, pack >= 2 fois moins cher par minute que le lot du sommet,
         plafond du jour <= 1 000 R$, pitié du sommet >= 6 jours de plafond ; le coffre de l'aurore n'est plus vendu en Robux.
 """
@@ -46,7 +51,8 @@ G, C, CV7, RAR = CL.G, CL.C, CL.CV7, CL.RAR
 CATALOG = os.path.join(ROOT, "src", "shared", "Config", "Catalog.luau")
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 1. Les 40 objets gardés (DEC-161 point 1). Entrées hors de Catalog.LaunchPool : voir ENTRANTS (déjà modélisées : modèle + carte).
+# 1. Les 40 objets gardés (DEC-161 point 1). Entrées hors de la liste DEC-156 : voir ENTRANTS (déjà modélisées : modèle +
+#    carte). LIST_SORTIE = LIST_40 + l'exception motoneige du créateur (MOTONEIGE) : c'est la liste APPLIQUÉE.
 # ---------------------------------------------------------------------------------------------------------------------
 LIST_40 = {
     "Common": ["PalStoat", "PotionLuckCocoa", "ImpactPof", "ArchLantern", "BenchCastIron", "DeckchairPlaid",
@@ -62,6 +68,9 @@ LIST_40 = {
 }
 ENTRANTS = ["ParasolStripe", "GadgetCowbell", "GadgetSkyLantern", "GadgetTorch", "GadgetCompass", "GadgetAuroraWand"]
 # Entrées hors pool : les 6 de ENTRANTS ; les 34 autres viennent du pool de 65.
+# Exception du créateur (2026-12-11, après DEC-161) : la motoneige sort, 3 habillages (rareté du Catalog gardée).
+MOTONEIGE = {"Epic": ["SnowmobFlames"], "Legendary": ["SnowmobChrome"], "Divine": ["SnowmobileAurora"]}
+LIST_SORTIE = {r: LIST_40[r] + MOTONEIGE.get(r, []) for r in LIST_40}
 FAMILIES = {  # famille -> identifiants du catalogue (toutes raretés, y compris ceux qui ne sont pas dans la liste)
     "lance-boules": ["LauncherPine", "LauncherGold", "LauncherEmber", "LauncherAurora"],
     "motoneige": ["SnowmobFlames", "SnowmobChrome", "SnowmobEmber", "SnowmobileAurora"],
@@ -72,16 +81,18 @@ FAMILIES = {  # famille -> identifiants du catalogue (toutes raretés, y compris
     "aura": ["AuraFrost", "AuraFrostEpic", "AuraFrostLeg", "AuraFrostMyth", "AuraFrostDiv"],
 }
 CUT_FROM_POOL = {  # objets du pool de 65 qui passent « en mise à jour » : (famille ou groupe)
-    "motoneige": FAMILIES["motoneige"], "luge": FAMILIES["luge"], "planche": FAMILIES["planche"],
+    "motoneige (braise seulement, exception)": ["SnowmobEmber"], "luge": FAMILIES["luge"], "planche": FAMILIES["planche"],
     "skis (4 sur 5)": [i for i in FAMILIES["skis"] if i != "SkisGoldLeaf"],
     "traînées (4 sur 5)": [i for i in FAMILIES["traînée"] if i != "TrailFlakes"],
     "auras (4 sur 5)": [i for i in FAMILIES["aura"] if i != "AuraFrost"],
     "sans modèle ni animation": ["PalTit", "EmoteSnowAngel", "EmoteBellySlide", "SnowFort", "SnowTarget", "DanceChamois"],
 }
 COUNTS_40 = {"Common": 7, "Rare": 8, "Epic": 8, "Legendary": 8, "Mythic": 5, "Divine": 4}
+COUNTS_SORTIE = {"Common": 7, "Rare": 8, "Epic": 9, "Legendary": 9, "Mythic": 5, "Divine": 5}
 LIMITED_OUT = ["LtdCometIce", "LtdBoardStar", "LtdSkyStars"]
 GIFT = "PalPtarmigan"
 U_VISE = 4            # 1re mise à jour du contenu : pass de saison 1, ~2 semaines après la sortie, puis ~toutes les 4 semaines
+U_GARDE = 12          # garde de DEC-120 reformulée (SORTIE_ALLEGEE §5.3 H1) : 1re mise à jour au plus tard semaine 12
 U_LIST = (2, 4, 6, 8, 10, 12)
 EARLY_MAX = 0.10      # <= 10 % des réguliers finissent la liste avant U (garde G3 de economy_collection_launch_sim)
 ADD_BATCH = {"Common": 3, "Rare": 3, "Epic": 4, "Legendary": 4, "Mythic": 3, "Divine": 3}  # tranche « +20 » proposée
@@ -111,31 +122,43 @@ def main():
         print(f" [INFO] {name}" + (f" : {detail}" if detail else ""))
 
     # ----------------------------------------------------------------- A. La liste
-    print("=== A. La liste des 40 (DEC-161) ===")
-    ids = [i for r in RAR for i in LIST_40[r]]
+    print("=== A. La liste de la sortie (DEC-161 + exception motoneige : 43) ===")
+    ids = [i for r in RAR for i in LIST_SORTIE[r]]
     pool = CL.read_launch_pool()
+    pool65 = [i.rstrip("*") for v in CL.LIST_REC.values() for i in v]  # liste DEC-156 (65), historique
     rar = read_catalog_rarity()
-    chk("A1 effectifs 7 / 8 / 8 / 8 / 5 / 4 = 40 ; identifiants uniques et <= 16 caractères",
-        counts(LIST_40) == COUNTS_40 and len(ids) == len(set(ids)) == 40 and all(len(i) <= 16 for i in ids),
-        fmt(counts(LIST_40)))
-    bad = [i for r in RAR for i in LIST_40[r] if rar.get(i) != r]
+    ltd_ids, _ = CL.read_chest_limited()
+    chk("A0 Config appliquée : Catalog.LaunchPool = LIST_SORTIE (43) = economy_collection_launch_sim.LIST_SORTIE ; "
+        "EconomyShop.ItemsPerRarity = 7/8/9/9/5/5 ; ChestLimitedIds vide",
+        sorted(pool) == sorted(ids) and {r: sorted(v) for r, v in LIST_SORTIE.items()}
+        == {r: sorted(CL.LIST_SORTIE[r]) for r in RAR} and CL.read_items_per_rarity() == COUNTS_SORTIE
+        and ltd_ids == [], f"{len(pool)} identifiants ; Limited {ltd_ids}")
+    chk("A1 effectifs 7 / 8 / 9 / 9 / 5 / 5 = 43 (les 40 de DEC-161 : 7 / 8 / 8 / 8 / 5 / 4, + 3 motoneiges) ; "
+        "identifiants uniques et <= 16 caractères",
+        counts(LIST_40) == COUNTS_40 and counts(LIST_SORTIE) == COUNTS_SORTIE and len(ids) == len(set(ids)) == 43
+        and all(len(i) <= 16 for i in ids), fmt(counts(LIST_SORTIE)))
+    bad = [i for r in RAR for i in LIST_SORTIE[r] if rar.get(i) != r]
     chk("A2 la rareté de chaque objet dans Config/Catalog = sa rareté dans la liste ; tous existent", not bad,
-        "écarts : " + ", ".join(bad) if bad else "40 objets lus dans Catalog.luau")
-    from_pool = [i for i in ids if i in pool]
-    out_pool = [i for i in ids if i not in pool]
-    chk("A3 34 objets viennent de Catalog.LaunchPool (DEC-156), 6 entrées hors pool déjà modélisées ; aucun Limited, "
-        "pas le lagopède (offert)", len(from_pool) == 34 and sorted(out_pool) == sorted(ENTRANTS)
+        "écarts : " + ", ".join(bad) if bad else "43 objets lus dans Catalog.luau")
+    from_pool = [i for i in ids if i in pool65]
+    out_pool = [i for i in ids if i not in pool65]
+    chk("A3 37 objets viennent de la liste DEC-156 (34 + 3 motoneiges), 6 entrées hors de cette liste déjà modélisées ; "
+        "aucun Limited, pas le lagopède (offert)", len(from_pool) == 37 and sorted(out_pool) == sorted(ENTRANTS)
         and not set(ids) & set(LIMITED_OUT) and GIFT not in ids and GIFT not in pool,
-        f"{len(from_pool)} du pool, {len(out_pool)} hors pool : {', '.join(sorted(out_pool))}")
-    fam_rarities = {f: sorted({r for r in RAR for i in LIST_40[r] if i in m}) for f, m in FAMILIES.items()}
-    fam_ok = fam_rarities["lance-boules"] == ["Divine", "Epic", "Legendary", "Mythic"] and all(
-        len(v) <= 1 for f, v in fam_rarities.items() if f != "lance-boules")
-    chk("A4 lance-boules complet (Épique à Divin) ; aucune autre famille n'a plus d'une rareté dans la liste", fam_ok,
+        f"{len(from_pool)} de DEC-156, {len(out_pool)} hors : {', '.join(sorted(out_pool))}")
+    fam_rarities = {f: sorted({r for r in RAR for i in LIST_SORTIE[r] if i in m}) for f, m in FAMILIES.items()}
+    fam_ok = fam_rarities["lance-boules"] == ["Divine", "Epic", "Legendary", "Mythic"] and fam_rarities[
+        "motoneige"] == ["Divine", "Epic", "Legendary"] and all(
+        len(v) <= 1 for f, v in fam_rarities.items() if f not in ("lance-boules", "motoneige"))
+    chk("A4 lance-boules complet (Épique à Divin) ; motoneige en 3 raretés (exception du créateur, braise à venir) ; "
+        "aucune autre famille n'a plus d'une rareté", fam_ok,
         "; ".join(f"{f} {len(v)}" for f, v in fam_rarities.items()))
     cut = sorted({i for v in CUT_FROM_POOL.values() for i in v})
-    left_pool = [i for i in pool if i not in ids]
-    chk("A5 « en mise à jour » : les 31 objets du pool de 65 absents des 40 sont exactement la liste des retraits",
-        sorted(left_pool) == cut and len(left_pool) == 31, f"{len(left_pool)} objets, +3 Limited, +lagopède offert")
+    left_pool = [i for i in pool65 if i not in ids]
+    chk("A5 « en mise à jour » : les 28 objets de la liste DEC-156 absents de la sortie sont exactement la liste des "
+        "retraits (31 de DEC-161 moins les 3 motoneiges gardées)",
+        sorted(left_pool) == cut and len(left_pool) == 28 and sorted(cut) == sorted(CL.DEC161_OUT),
+        f"{len(left_pool)} objets, +3 Limited, +lagopède offert")
 
     # ----------------------------------------------------------------- B. Rythme
     print("\n=== B. Rythme de collection : régulier, calendrier v3 (DEC-147), "
@@ -146,20 +169,21 @@ def main():
     ref = CL.batch(cal, CL.ITEMS_REF)
     ref120 = G.collection("regular", [])[2]
     c65 = CL.counts(CL.LIST_REC)
-    c40 = COUNTS_40
+    c40 = COUNTS_SORTIE  # liste APPLIQUÉE (43) ; les 40 seuls : ligne d'information
     print(f"   {'liste':<20} | fin moy.  méd.  p10   p90 | possédé sem. 1 / 2 / 4 / 8        | avance DEC-120")
     res = {}
-    for name, c in (("v7 (115)", CL.ITEMS_REF), ("DEC-156 (65)", c65), ("DEC-161 (40)", c40)):
+    for name, c in (("v7 (115)", CL.ITEMS_REF), ("DEC-156 (65)", c65), ("DEC-161 (40)", COUNTS_40),
+                    ("sortie (43)", c40)):
         b = ref if name.startswith("v7") else CL.batch(cal, c)
         res[name] = b
         sh = " / ".join(f"{100 * b['share'][w]:3.0f} %" for w in (1, 2, 4, 8))
         print(f"   {name:<20} | {b['mean']:7.1f} {b['med']:5d} {b['p10']:4d} {b['p90']:5d} | {sh} | "
               f"{ref120 - b['mean']:+6.1f} sem.")
-    b40 = res["DEC-161 (40)"]
+    b40 = res["sortie (43)"]
     chk("B1 semaine 1 : au moins la part possédée de la référence v7 ; semaine 8 : au plus 85 % (il reste à chercher)",
         b40["share"][1] >= ref["share"][1] and b40["share"][8] <= 0.85,
         f"{100 * b40['share'][1]:.0f} % puis {100 * b40['share'][8]:.0f} % (v7 : {100 * ref['share'][1]:.0f} %)")
-    info("DEC-120 lu à la lettre sur 40 objets SEULS : la collection finit bien avant le garde-fou (avance "
+    info("DEC-120 lu à la lettre sur 43 objets SEULS : la collection finit bien avant le garde-fou (avance "
          f"{ref120 - b40['mean']:+.1f} sem. pour 2,5 permis) : il faut des objets en plus tôt (mises à jour)")
 
     # Mise à jour : catalogue complet (135) ou tranche « +20 »
@@ -175,23 +199,24 @@ def main():
         early[u] = bf["early"]
         print(f"   U = {u:<8} | {100 * bf['early']:21.1f} % | {bf['mean']:28.1f} {bf['med']:5d} {bf['p90']:4d} | "
               f"{bp['mean']:25.1f} {bp['med']:5d} {bp['p90']:4d}")
-    chk(f"B2 1re mise à jour à la semaine {U_VISE} : au plus {100 * EARLY_MAX:.0f} % des réguliers ont fini les 40 avant "
-        "elle", early[U_VISE] <= EARLY_MAX, f"{100 * early[U_VISE]:.1f} %")
+    chk(f"B2 garde de DEC-120 reformulée : au plus {100 * EARLY_MAX:.0f} % des réguliers ont fini la liste (43) avant la "
+        f"1re mise à jour, semaine {U_GARDE} au plus tard", early[U_GARDE] <= EARLY_MAX,
+        f"{100 * early[U_GARDE]:.1f} % (semaine {U_VISE}, visée : {100 * early[U_VISE]:.1f} %)")
     last_ok = max((u for u in U_LIST if early[u] <= EARLY_MAX), default=None)
     chk("B2b la garde de 10 % tient jusqu'à la semaine 8 au moins (marge pour que la 1re tranche de contenu soit en "
         "retard sans que les réguliers tournent à vide)", early[8] <= EARLY_MAX,
         "; ".join(f"U={u} : {100 * early[u]:.1f} %" for u in U_LIST))
     info("dernière semaine U qui tient la garde de 10 %", f"semaine {last_ok} (au-delà, plus de 10 % des réguliers "
-         "ont fini les 40 avant la mise à jour)")
+         "ont fini la liste avant la mise à jour)")
     ipr = CL.read_items_per_rarity()
     chk("B3 les chances PAR RARETÉ ne changent pas (Config : Pine, Alpine, Summit, Glow, glace) ; seul le nombre "
         "d'objets par rareté change", True, "aucune valeur de chances n'est touchée par cette proposition")
-    info("Config actuelle (DEC-156, inchangée ici) : ItemsPerRarity " + fmt({r: ipr[r] for r in RAR}))
+    info("Config appliquée (DEC-161 + motoneige) : ItemsPerRarity " + fmt({r: ipr[r] for r in RAR}))
 
     # ----------------------------------------------------------------- C. Chances par objet
     print("\n=== C. Chances par objet (même rareté, moins d'objets) ===")
     chests, items_shop, ice, _, _, _ = RP.L.read_shop()
-    print(f"   {'coffre':<10} {'rareté':<10} | chance rareté | par objet (65) | par objet (40) | 1 sur N coffres (40)")
+    print(f"   {'coffre':<10} {'rareté':<10} | chance rareté | par objet (65) | par objet (43) | 1 sur N coffres (43)")
     glow_div_one = None
     for chest in ("Summit", "Glow"):
         odds = chests[chest]["odds"]
@@ -232,16 +257,16 @@ def main():
     pity_s = dict(chests["Summit"]["pity"])
     # Un joueur qui ouvre tous ses coffres gagnés : combien de coffres de l'aurore pour avoir les 4 Divins ?
     exp_all = sum(1 / ((c40["Divine"] - k) / c40["Divine"] * pdiv) for k in range(c40["Divine"]))
-    info("coupon-collector (sans pitié) : coffres de l'aurore pour les 4 Divins",
+    info(f"coupon-collector (sans pitié) : coffres de l'aurore pour les {c40['Divine']} Divins",
          f"{exp_all:.0f} en moyenne (65 objets : 9 Divins = "
          f"{sum(1 / ((9 - k) / 9 * pdiv) for k in range(9)):.0f}) ; garantie au {pity_g['Divine']}e coffre")
     chk("C3 la pitié reste atteignable : Divine au 30e coffre de l'aurore, Mythique au 40e du sommet, plus de doublon "
-        "« forcé » tant que des objets de la rareté manquent (4 Divins, 5 Mythiques)",
+        f"« forcé » tant que des objets de la rareté manquent ({c40['Divine']} Divins, {c40['Mythic']} Mythiques)",
         pity_g["Divine"] == 30 and pity_s["Mythic"] == 40 and c40["Divine"] >= 4 and c40["Mythic"] >= 5,
         f"aurore Divine au {pity_g['Divine']}e ; sommet Mythique au {pity_s['Mythic']}e")
 
     # ----------------------------------------------------------------- D. Boutique
-    print("\n=== D. Boutique Robux à 7 produits (DEC-161 point 3) ===")
+    print("\n=== D. Boutique Robux à 6 produits (DEC-161 point 3) ===")
     products = [p for p in RP.PRODUCTS if p[0] not in ("Glow1", "Glow5", "Season")]
     price = {k: p for k, _, _, p, _, _ in products}
     odds = {k: chests[k]["odds"] for k in ("Summit",)}

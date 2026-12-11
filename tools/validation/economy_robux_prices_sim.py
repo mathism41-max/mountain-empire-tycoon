@@ -269,12 +269,11 @@ def main():
           and sum(odds["Glow"].values()) == 10_000 and sum(odds["IceKey"].values()) == 4_200 and nth == 30,
           ", ".join(f"{k} {v:.2f} min" for k, v in value.items()))
     src = open(L.SHOP, encoding="utf-8").read()
-    # DEC-156 point 4 (créateur, 2026-12-11) : 3 Limited de coffre dès la sortie. Leur valeur n'entre pas dans les
-    # prix Robux (aucun éclat, jamais vendus) : la ligne E « Limited » reste hors du calcul.
+    # DEC-161 point 2 (créateur, 2026-12-11) : les 3 Limited de coffre de DEC-156 sortent plus tard, en événement :
+    # liste VIDE à la sortie. Leur valeur n'entrait déjà pas dans les prix Robux (aucun éclat, jamais vendus).
     ltd = re.search(r"ChestLimitedIds = table\.freeze\(\{([^}]*)\}", src)
-    check("K4", "EconomyShop.ChestLimitedIds = les 3 Limited de DEC-156 (comète de glace, planche étoile filante, ciel "
-          "étoilé) ; hors de la valeur des coffres", ltd is not None and sorted(re.findall(r'"(\w+)"', ltd.group(1)))
-          == ["LtdBoardStar", "LtdCometIce", "LtdSkyStars"])
+    check("K4", "EconomyShop.ChestLimitedIds vide à la sortie (DEC-161 point 2 : Limited en événement plus tard) ; "
+          "hors de la valeur des coffres", ltd is not None and re.findall(r'"(\w+)"', ltd.group(1)) == [])
 
     ok = all(results)
     print(f"\nRésultat : {'TOUS LES CONTRÔLES PASSENT' if ok else 'ÉCHECS'} ({sum(results)}/{len(results)})")

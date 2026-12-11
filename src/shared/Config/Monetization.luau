@@ -99,6 +99,10 @@ local Monetization: MonetizationConfig = deepFreeze({
 		Pack = { Kind = "Product" :: OfferKind, Id = 0, Analytics = "PackPioneer", Order = 1 },
 		Vip = { Kind = "GamePass" :: OfferKind, Id = 0, Analytics = "Vip", Order = 2 },
 		X2 = { Kind = "GamePass" :: OfferKind, Id = 0, Analytics = "Money2x", Order = 3 },
+		-- DEC-161 point 3 et (suite) point 2 (SORTIE_ALLEGEE §2, §6 point 7) : à la sortie, s'ajoutent SEULEMENT Summit1
+		-- (49 R$), Summit5 (199 R$) et IceKey1 (249 R$), quand les coffres Robux sont codés (avec ReceiptHistoryMax >= 20,
+		-- ci-dessous). Jamais Glow1, Glow5 ni Season à la sortie (coffre de l'aurore en Robux : mise à jour 1 ; pass de
+		-- saison : saison 1).
 	},
 	-- COFFRES_V7 §13 / §17.1 : Pack = { RefMinutes = 20, MinCents = 50_000, BoostMult = 2, BoostPlayMinutes = 30,
 	-- PassCompMinutes = 30, Thermos = 3, OfferFrom = "CARNET", WindowHours = 24 } ; CAP_MARGIN = 1,5.

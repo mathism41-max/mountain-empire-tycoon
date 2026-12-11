@@ -58,8 +58,8 @@ end
 return function(test: TestKit.TestFn)
 	-- ===== Drapeau, déblocage =====
 
-	test("drapeau Snowmobile éteint au livrage ; déblocage par le palier 3 ou un objet de motoneige", function()
-		Equal(Features.Snowmobile, false, "Features.Snowmobile (allumé par le Studio Director après Play)")
+	test("drapeau Snowmobile allumé (sortie) ; déblocage par le palier 3 ou un objet de motoneige", function()
+		Equal(Features.Snowmobile, true, "Features.Snowmobile (exception du créateur à DEC-161, 2026-12-11)")
 		Equal(Snowmobile.Unlock.Provisional, false, "règle définitive (M4, 2026-12-10)")
 		local tier = Snowmobile.Unlock.Tier
 		Equal(tier, 3, "« Station locale »")

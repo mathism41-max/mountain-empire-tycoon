@@ -18,8 +18,10 @@ servent tout de suite.
 Contrôles :
  K0. Moteur : avec la liste v7 (115) et sans mise à jour, on retrouve EXACTEMENT la collection v3 de
      economy_calendar_weeks_sim (même moyenne).
- K1. Config (DEC-156, appliquée le 2026-12-11) : EconomyShop.ItemsPerRarity = liste proposée (11/11/13/12/9/9) et
-     Config/Catalog.LaunchPool = exactement les identifiants de la liste proposée (§2) ; 3 Limited de coffre à N ÷ 2.
+ K1. Config (DEC-161 appliquée le 2026-12-11, remplace la liste DEC-156) : EconomyShop.ItemsPerRarity = liste de la
+     sortie allégée (7/8/9/9/5/5 : 40 objets + exception motoneige) et Config/Catalog.LaunchPool = exactement ses
+     identifiants (LIST_SORTIE) ; AUCUN Limited de coffre à la sortie (ChestLimitedIds vide), N ÷ 2 gardé pour le retour.
+     Les listes DEC-153 à DEC-156 restent simulées ci-dessous (historique, contrôles G et L).
  K2. Les listes proposées comptent exactement les objets nommés dans COLLECTION_LANCEMENT.md (par rareté).
  G1. DEC-120 lu à la lettre sur la liste de lancement SEULE (aucune mise à jour) : avance <= 2,5 semaines. Avec
      l'atelier actuel (4 doublons) : INFO (+4,8 et +7,2 sem.) ; contrôlé avec l'option B (atelier à 5 ou 6 doublons
@@ -124,6 +126,19 @@ LIST_REC = merge(minus(LIST_VALID, CUT), SWAP_IN)         # liste proposée par 
 WAVE3 = ["ArchLantern", "BenchCastIron", "DeckchairPlaid", "SnowmanSkier", "IglooLantern", "Carousel", "StatueChamois",
          "EmoteSnowAngel*", "EmoteBellySlide*", "DanceChamois", "FireGolden", "GadgetCamera", "GearPogo", "SprayIce"]
 LIST_CORE = minus(LIST_REC, WAVE3)                        # socle sûr (vagues 1 et 2)
+# DEC-161 (créateur, 2026-12-11 ; docs/design/SORTIE_ALLEGEE.md §1.1) : 40 objets = 34 de la liste DEC-156 + 6 entrées
+# déjà modélisées ; EXCEPTION du créateur (même jour) : 3 habillages de motoneige gardés (la braise reste à venir) -> 43.
+# Miroir explicite et contrôlé : economy_sortie_allegee_sim.LIST_SORTIE.
+DEC161_OUT = ["PalTit", "EmoteSnowAngel", "EmoteBellySlide", "SnowFort", "SnowTarget", "DanceChamois",
+              "RideSledWood", "RideSledEpic", "RideSledGold", "RideSledEmber", "RideSledAurora",
+              "RideBoardPine", "BoardLegend", "BoardMyth", "BoardDiv",
+              "SkisWoodRare", "SkisWoodEpic", "SkisWoodMyth", "SkisWoodDiv",
+              "TrailFlakesEpic", "TrailFlakesLeg", "TrailFlakesMyth", "TrailFlakesDiv",
+              "AuraFrostEpic", "AuraFrostLeg", "AuraFrostMyth", "AuraFrostDiv", "SnowmobEmber"]
+DEC161_IN = {"Common": ["ParasolStripe"], "Epic": ["GadgetCowbell"], "Legendary": ["GadgetSkyLantern"],
+             "Mythic": ["GadgetTorch", "GadgetCompass"], "Divine": ["GadgetAuroraWand"]}
+LIST_SORTIE = merge({r: [i.rstrip("*") for i in v if i.rstrip("*") not in DEC161_OUT] for r, v in LIST_REC.items()},
+                    DEC161_IN)
 
 
 def counts(d):
@@ -343,17 +358,17 @@ def main():
     ref120 = G.collection("regular", [])[2]
     print(f"  Référence DEC-120 (v7, sans les coffres des cadeaux) : {ref120:.2f} sem. ; v3 : avance {ref120 - ref['mean']:+.2f}")
     ipr = read_items_per_rarity()
-    chk("K1 Config EconomyShop.ItemsPerRarity = liste proposée (DEC-156 : liste de lancement appliquée)",
-        ipr == counts(LIST_REC), fmt(ipr))
+    chk("K1 Config EconomyShop.ItemsPerRarity = liste de la sortie allégée (DEC-161 + motoneige : 7/8/9/9/5/5)",
+        ipr == counts(LIST_SORTIE), fmt(ipr))
     pool = read_launch_pool()
-    rec_ids = sorted(i.rstrip("*") for v in LIST_REC.values() for i in v)
-    chk("K1c Config Catalog.LaunchPool = identifiants de la liste proposée (65, sans doublon)",
-        sorted(pool) == rec_ids and len(pool) == len(set(pool)) == sum(counts(LIST_REC).values()),
+    sortie_ids = sorted(i for v in LIST_SORTIE.values() for i in v)
+    chk("K1c Config Catalog.LaunchPool = identifiants de la sortie allégée (43, sans doublon)",
+        sorted(pool) == sortie_ids and len(pool) == len(set(pool)) == sum(counts(LIST_SORTIE).values()) == 43,
         f"{len(pool)} identifiants")
     ltd_ids, ltd_one = read_chest_limited()
     want_one = {k: v // LIMITED_RATE_PROPOSED for k, v in LIMITED_ONE_IN_NOW.items()}
-    chk("K1d Config Limited de coffre : les 3 de §6 (LIMITED_LAUNCH), N ÷ 2 (DEC-156 point 4)",
-        sorted(ltd_ids) == sorted(LIMITED_LAUNCH) and ltd_one == want_one, f"{ltd_ids} ; {ltd_one}")
+    chk("K1d Config Limited de coffre : AUCUN à la sortie (DEC-161 point 2) ; N ÷ 2 gardé pour leur retour (§D)",
+        ltd_ids == [] and ltd_one == want_one, f"{ltd_ids} ; {ltd_one}")
     sh = read_shards()
     chk("K1b Config EconomyShop.DuplicateShards et CraftShards = moteur (doublon -> éclats ; atelier = 4 doublons)",
         sh["DuplicateShards"] == CV7.S.DUP_SHARDS and sh["CraftShards"] == CV7.S.CRAFT_SHARDS

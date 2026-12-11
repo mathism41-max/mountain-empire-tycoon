@@ -1,5 +1,5 @@
 --!strict
--- LaunchPool.spec : liste de lancement (DEC-156 ; COLLECTION_LANCEMENT §9) : filtre des objets tirables (Utilities/LaunchPool), objets hors liste gardés (fiche, rang), objets offerts et Limited jamais dans le pool, contrôle de la liste et contrôle « 100 % fini » (LaunchPoolComplete). Propriétaire : lead-luau-developer.
+-- LaunchPool.spec : liste de lancement (DEC-156, puis DEC-161 et l'exception motoneige : 43 objets ; SORTIE_ALLEGEE §1.1) : filtre des objets tirables (Utilities/LaunchPool), objets hors liste gardés (fiche, rang), objets offerts et Limited jamais dans le pool, contrôle de la liste et contrôle « 100 % fini » (LaunchPoolComplete). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,6 +9,7 @@ local EconomyShop = require(Shared.Config.EconomyShop)
 local Features = require(Shared.Config.Features)
 local LaunchPool = require(Shared.Utilities.LaunchPool)
 local LiveChecks = require(Shared.Utilities.LiveChecks)
+local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
@@ -48,25 +49,71 @@ local function probe(missing: { [string]: string }?): LaunchPool.Probe
 end
 
 return function(test: TestKit.TestFn)
-	test("Config : 65 objets, 11/11/13/12/9/9, drapeau allumé, aucun problème de liste", function()
+	test("Config : 43 objets, 7/8/9/9/5/5, drapeau allumé, aucun problème de liste", function()
 		Equal((Features :: any).LaunchPool, true, "Features.LaunchPool allumé")
 		True(LaunchPool.IsOn(), "IsOn lit le drapeau")
-		Equal(#Catalog.LaunchPool, 65)
+		Equal(#Catalog.LaunchPool, 43, "DEC-161 : 40 objets + 3 habillages de motoneige (exception du créateur)")
 		local counts = LaunchPool.Counts(EconomyShop.Items)
 		local total = 0
-		for rarity, want in { Common = 11, Rare = 11, Epic = 13, Legendary = 12, Mythic = 9, Divine = 9 } do
+		for rarity, want in { Common = 7, Rare = 8, Epic = 9, Legendary = 9, Mythic = 5, Divine = 5 } do
 			Equal(counts[rarity] or 0, want, rarity)
+			Equal(EconomyShop.ItemsPerRarity[rarity], want, `ItemsPerRarity.{rarity}`)
 			total += want
 		end
-		Equal(total, 65)
+		Equal(total, 43)
 		Nil(counts.Limited, "les Limited ne passent jamais par le pool")
 		Equal(#LaunchPool.ListProblems(), 0, table.concat(LaunchPool.ListProblems(), " ; "))
 		Equal(#LiveChecks.Catalog(), 0, table.concat(LiveChecks.Catalog(), " ; "))
 	end)
 
+	-- DEC-161 (suite) points 1 et 3 ; exception motoneige du créateur (2026-12-11, après DEC-161).
+	test(
+		"DEC-161 : 6 entrées, lance-boules complet, 3 habillages de motoneige qui débloquent la motoneige",
+		function()
+			for _, id in
+				{
+					"ParasolStripe",
+					"GadgetCowbell",
+					"GadgetSkyLantern",
+					"GadgetTorch",
+					"GadgetCompass",
+					"GadgetAuroraWand",
+				}
+			do
+				True(Catalog.LaunchPoolIds[id] == true, `{id} : entrée DEC-161 dans la liste`)
+			end
+			for _, id in { "LauncherPine", "LauncherGold", "LauncherEmber", "LauncherAurora" } do
+				True(Catalog.LaunchPoolIds[id] == true, `{id} : famille du lance-boules complète`)
+			end
+			-- Habillages gardés (rareté du Catalog inchangée) ; la braise reste à venir (pas de modèle).
+			local skins = { SnowmobFlames = "Epic", SnowmobChrome = "Legendary", SnowmobileAurora = "Divine" }
+			for id, rarity in skins do
+				True(Catalog.LaunchPoolIds[id] == true, `{id} : exception motoneige`)
+				Equal((Catalog.ById[id] :: any).rarity, rarity, `{id} : rareté du Catalog`)
+				-- COLLECTION_LANCEMENT §10 Q3 : un habillage gagné AVANT le palier 3 débloque la motoneige (jamais inutilisable).
+				True(
+					SnowmobileRules.IsUnlockedFor(0, { owned = { [id] = true } }),
+					`{id} : débloque la motoneige au palier 0`
+				)
+			end
+			True(not Catalog.LaunchPoolIds.SnowmobEmber, "motoneige de braise : à venir")
+			True(Catalog.ById.SnowmobEmber ~= nil, "motoneige de braise : fiche gardée")
+			Equal((Features :: any).Snowmobile, true, "motoneige allumée pour la sortie")
+			Equal((Features :: any).StationModels, true, "DEC-161 (suite) point 3 : objets de décor posés")
+			-- Familles en une seule rareté (DEC-161 point 6), sauf le lance-boules et la motoneige.
+			for _, id in
+				{ "RideSledWood", "RideBoardPine", "SkisWoodRare", "TrailFlakesEpic", "AuraFrostEpic", "PalTit" }
+			do
+				True(not Catalog.LaunchPoolIds[id], `{id} : en mise à jour`)
+				True(Catalog.Index[id] ~= nil and Catalog.ById[id] ~= nil, `{id} : rang et fiche gardés`)
+			end
+			Equal(#EconomyShop.ChestLimitedIds, 0, "DEC-161 point 2 : aucun Limited de coffre à la sortie")
+		end
+	)
+
 	test("filtre : pool, objet offert, Limited, objet « à venir » (drapeau allumé / éteint)", function()
-		local tit = Catalog.ById.PalTit
-		True(LaunchPool.IsDrawable(tit), "mésange : dans la liste")
+		local stoat = Catalog.ById.PalStoat
+		True(LaunchPool.IsDrawable(stoat), "hermine : dans la liste")
 		local ptarmigan = Catalog.ById.PalPtarmigan
 		assert(ptarmigan, "lagopède gardé au catalogue")
 		True(Catalog.GiftIds.PalPtarmigan == true)
@@ -89,7 +136,7 @@ return function(test: TestKit.TestFn)
 		True(Catalog.ById[later.id] ~= nil, "fiche gardée")
 		-- Drawable garde l'ordre de la Config et rend une liste neuve.
 		local drawn = LaunchPool.Drawable(EconomyShop.Items)
-		Equal(#drawn, 65)
+		Equal(#drawn, 43)
 		True(drawn ~= EconomyShop.Items)
 	end)
 
@@ -105,20 +152,42 @@ return function(test: TestKit.TestFn)
 	test("LaunchPoolComplete : tout présent -> vide ; chaque manque nommé", function()
 		Equal(#LaunchPool.Complete(probe()), 0, "sonde complète : aucun problème")
 		Equal(#LiveChecks.LaunchPoolComplete(probe()), 0, "même résultat par LiveChecks")
-		-- Défaut : pool + 3 Limited de coffre.
-		local missingLtd = LaunchPool.Complete(probe({ model = "LtdBoardStar" }))
+		-- Défaut : pool + Limited de coffre de la Config (aucun à la sortie, DEC-161) ; liste donnée : contrôlés.
+		Equal(
+			#LaunchPool.Complete(probe({ model = "LtdBoardStar" })),
+			0,
+			"sortie : aucun Limited contrôlé par défaut"
+		)
+		local missingLtd = LaunchPool.Complete(probe({ model = "LtdBoardStar" }), { "LtdBoardStar" })
 		Equal(#missingLtd, 1)
-		True(contains(missingLtd, "LtdBoardStar : manque modèle"), "Limited de coffre contrôlés")
+		True(contains(missingLtd, "LtdBoardStar : manque modèle"), "Limited contrôlé quand il est nommé (retour)")
 		-- Traînée : hôte d'effet, pas de modèle.
-		True(contains(LaunchPool.Complete(probe({ fx = "TrailFlakesEpic" })), "TrailFlakesEpic : manque hôte d'effet"))
-		Equal(#LaunchPool.Complete(probe({ model = "TrailFlakesEpic" })), 0, "une traînée n'a pas de modèle")
-		-- Émote : animation.
-		True(contains(LaunchPool.Complete(probe({ animation = "EmoteSnowAngel" })), "manque animation"))
+		True(contains(LaunchPool.Complete(probe({ fx = "TrailFlakes" })), "TrailFlakes : manque hôte d'effet"))
+		Equal(#LaunchPool.Complete(probe({ model = "TrailFlakes" })), 0, "une traînée n'a pas de modèle")
+		-- Émote (aucune dans la liste de la sortie) : animation, quand elle est nommée.
+		True(
+			contains(
+				LaunchPool.Complete(probe({ animation = "EmoteSnowAngel" }), { "EmoteSnowAngel" }),
+				"manque animation"
+			)
+		)
+		Equal(
+			#LaunchPool.Complete(probe({ animation = "EmoteSnowAngel" })),
+			0,
+			"émote hors de la liste : non contrôlée"
+		)
 		-- Son, effets de rareté (Commun : aucun), capacité.
-		True(contains(LaunchPool.Complete(probe({ sound = "PalTit" })), "PalTit : manque son"))
-		Equal(#LaunchPool.Complete(probe({ rarity = "PalTit" })), 0, "Commun : aucun effet de rareté exigé")
-		True(contains(LaunchPool.Complete(probe({ rarity = "BoardDiv" })), "BoardDiv : manque effets de rareté"))
-		True(contains(LaunchPool.Complete(probe({ capability = "RideSledGold" })), "RideSledGold : manque capacité"))
+		True(contains(LaunchPool.Complete(probe({ sound = "PalStoat" })), "PalStoat : manque son"))
+		Equal(#LaunchPool.Complete(probe({ rarity = "PalStoat" })), 0, "Commun : aucun effet de rareté exigé")
+		True(
+			contains(
+				LaunchPool.Complete(probe({ rarity = "LauncherAurora" })),
+				"LauncherAurora : manque effets de rareté"
+			)
+		)
+		True(contains(LaunchPool.Complete(probe({ capability = "GadgetTorch" })), "GadgetTorch : manque capacité"))
+		-- Habillage de motoneige (exception) : contrôlé comme les autres (modèle = motoneige de base, Play).
+		True(contains(LaunchPool.Complete(probe({ model = "SnowmobChrome" })), "SnowmobChrome : manque modèle"))
 		-- Liste donnée : identifiant inconnu.
 		True(contains(LaunchPool.Complete(probe(), { "Nope" }), "Nope : inconnu"))
 	end)
