@@ -1408,7 +1408,7 @@ Option 2 choisie : « Il faudra faire une collection 100 % finie. Même si on re
 
 ## DEC-155 — Premier cadeau au moment du besoin, boutique ensuite, Marcel Légendaire (2026-12-11, créateur)
 1. Le **tout premier coffre ouvert est celui de Marcel** (vers 10 min), passé en **coffre Légendaire** (Légendaire ou mieux). Simulation d'économie en cours avant application.
-2. Le **1er cadeau du jour n'a plus de coffre**. Il garde le **×2 d'argent** (Fête 5 min). Lagopède offert : proposé, en attente.
+2. Le **1er cadeau du jour n'a plus de coffre**. Il garde le **×2 d'argent** (Fête 5 min). **Lagopède offert** directement (validé 10:08 UTC), sans tirage, il suit le joueur tout de suite.
 3. Le **menu des cadeaux s'ouvre au moment où le joueur sent que l'argent ne monte pas si vite**, pas à heure fixe.
 4. **Le bouton de la boutique n'apparaît qu'après** ce premier cadeau. Les boutons d'inventaire se dévoilent au fur et à mesure qu'ils deviennent utiles : « Il ne faut pas tout cacher, mais il faut garder l'essentiel. »
 Moment proposé : en attente de validation.
