@@ -1319,3 +1319,6 @@ Validé en bloc (« je valide le tout… je suis tes recommandations ») sur le 
 7. **Interface** : Quêtes et Améliorations fusionnées, boutons qui apparaissent un par un, dialogues en bas qui défilent seuls, pastille 1-9 puis 9+, compteur de visiteurs plus gros.
 8. **Rythme** : Léa à 10-12 min, ×2 vers 12-15 min, navette toutes les 45 s, un son unique « dring » de caisse, encaissement animé + vibration. Dameuse avec bulles drôles, panneau du haut de piste retiré, PNJ plus riches avec le temps.
 9. **La date du 26/12 n'est plus fixe** : la sortie peut glisser en janvier, on vise un début parfait. Rien ne se supprime : on désactive et on garde.
+
+## DEC-138 — Exception de chance pour le coffre Aurore (créateur, 2026-12-11, 04:37 heure de Paris)
+Contradiction relevée entre DEC-107 (aucune potion ni boost de chance dans un produit Robux) et DEC-136 point 2 (table de l'aurore : chocolats de chance et aurore boréale, coffre Aurore vendu 129 R$, identique au coffre gagné selon DEC-135 point 2). Le créateur suit la recommandation : **exception pour le coffre Aurore**, qui garde la chance et l'aurore. Conditions : coffre Robux filtré par PolicyService (pays où ce type de coffre est autorisé) et chances affichées qui tiennent compte des effets de chance. DEC-107 reste vrai pour tous les autres produits Robux.
