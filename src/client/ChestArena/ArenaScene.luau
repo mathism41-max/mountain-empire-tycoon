@@ -1,5 +1,5 @@
 --!strict
--- ArenaScene : construit UNE seule fois l'arène 3D des coffres (DEC-133) côté client, depuis les modèles de l'Art (ReplicatedStorage.MET_Assets.ChestArena) ou, à défaut, en greybox (Parts simples aux bonnes tailles et couleurs), puis la réutilise à chaque ouverture : look glace / obsidienne, couleur de rareté, coffres par rareté, socles, objets, rayons, particules, lumières. Propriétaire : lead-luau-developer.
+-- ArenaScene : construit UNE seule fois l'arène 3D des coffres (DEC-133) côté client, depuis les modèles de l'Art (ReplicatedStorage.MET_Assets.ChestArena) ou, à défaut, en greybox (Parts simples aux bonnes tailles et couleurs), puis la réutilise à chaque ouverture : look glace / obsidienne, couleur de rareté, coffres par rareté, socles, objets, rayons, particules, lumières ; DEC-160 : onde d'obsidienne (SpreadLook, pièces triées par distance au coffre) et objet gagné en 3D (Hero : modèle de la Collection, ou médaillon de glace de repli). Propriétaire : lead-luau-developer.
 -- Piloté par client/Controllers/ChestArenaController (aucune logique de déroulé ici). Valeurs : Config/ChestArena.
 -- Contrat des modèles (fiche docs/reports/import-arene-coffres-2026-12-10.md) : on lit des NOMS et des REPÈRES
 -- (Attachments sous la Part `Markers`, attributs MET_RarityColor, MET_Obsidian_*, MET_IceColor / MET_ObsidianColor,
@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ChestArena = require(Shared:WaitForChild("Config"):WaitForChild("ChestArena"))
 local ChestArenaRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ChestArenaRules"))
+local StationDecorRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StationDecorRules"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
 
 local Icons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Icons"))
@@ -23,7 +24,21 @@ type LookColors = ChestArena.LookColors
 
 -- Apparence d'une pièce ou d'une lumière dans chaque look (glace / obsidienne).
 type LookState = ChestArenaRules.LookState
-type LookEntry = { target: Instance, ice: LookState, obsidian: LookState }
+-- `distance` : distance au coffre (onde d'obsidienne de la 7e marche, pièce par pièce, DEC-160).
+type LookEntry = { target: Instance, ice: LookState, obsidian: LookState, distance: number, fixed: number? }
+
+-- Objet gagné en 3D (storyboard plan 12) : modèle du catalogue de l'Art (MET_Assets.Collection.MET_Collection_<Id>)
+-- cloné sur son socle, ou, à défaut, médaillon de glace à deux faces avec l'image de l'objet.
+export type Hero = {
+	root: PVInstance,
+	model: Model?,
+	medallion: BasePart?,
+	rim: BasePart?,
+	extent: number, -- plus grande dimension à l'échelle 1 (studs)
+	center: CFrame, -- centre de la boîte englobante dans le repère du pivot (échelle 1)
+	size: number, -- taille posée (studs)
+	id: string?,
+}
 
 export type ItemDisplay = {
 	plinth: Model,
@@ -74,6 +89,10 @@ export type Scene = {
 	winnerLight: PointLight,
 	grade: ColorCorrectionEffect,
 	look: ArenaLook,
+	lookOrder: { LookEntry }, -- pièces triées par distance au coffre (onde d'obsidienne)
+	spreadLook: ArenaLook,
+	spreadCursor: number,
+	hero: Hero?,
 }
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds" -- texture intégrée au moteur Roblox
@@ -149,8 +168,22 @@ local function applyState(target: Instance, state: LookState)
 	end
 end
 
-local function lookEntry(target: Instance, obsidian: LookState): LookEntry
-	return { target = target, ice = stateOf(target), obsidian = obsidian }
+local function lookEntry(target: Instance, obsidian: LookState, fixed: number?): LookEntry
+	return { target = target, ice = stateOf(target), obsidian = obsidian, distance = 0, fixed = fixed }
+end
+
+-- Position d'une pièce ou d'une lumière (son support) dans le monde, pour l'onde d'obsidienne.
+local function worldPosition(target: Instance): Vector3?
+	if target:IsA("BasePart") then
+		return target.Position
+	end
+	local parent = target.Parent
+	if parent and parent:IsA("BasePart") then
+		return parent.Position
+	elseif parent and parent:IsA("Attachment") then
+		return parent.WorldPosition
+	end
+	return nil
 end
 
 -- Look obsidienne porté par les attributs MET_Obsidian_* (contrat de la finition de l'Art ; la greybox les pose aussi).
@@ -537,7 +570,7 @@ local function makeDisplay(template: Model, index: number, parent: Instance, loo
 			end
 			local obsidian = obsidianOf(d)
 			if obsidian then
-				table.insert(looks, lookEntry(d, obsidian))
+				table.insert(looks, lookEntry(d, obsidian, ChestArena.RingRadius))
 			end
 		elseif d:IsA("Attachment") and d.Name == "ItemSpot" then
 			spot = pivot:PointToObjectSpace(d.WorldPosition)
@@ -873,6 +906,16 @@ local function build(): Scene
 		markers[name] = origin * value
 	end
 	local chestHome = origin * CFrame.new(0, -60, 0)
+	-- Ordre de l'onde d'obsidienne : distance de chaque pièce au coffre (repère ChestSpot), une fois pour toutes.
+	local chestAt = (markers.ChestSpot or origin).Position
+	for _, entry in s.looks do
+		local at = worldPosition(entry.target)
+		entry.distance = entry.fixed or (if at then (at - chestAt).Magnitude else 0)
+	end
+	local lookOrder = table.clone(s.looks)
+	table.sort(lookOrder, function(a, b)
+		return a.distance < b.distance
+	end)
 	return {
 		root = root,
 		greybox = greybox,
@@ -898,6 +941,10 @@ local function build(): Scene
 		winnerLight = winnerLight,
 		grade = grade,
 		look = "Ice",
+		lookOrder = lookOrder,
+		spreadLook = "Ice",
+		spreadCursor = #lookOrder,
+		hero = nil,
 	}
 end
 
@@ -952,16 +999,48 @@ function ArenaScene.LightChest(r: ChestRig, color: Color3?, level: number)
 	end
 end
 
-function ArenaScene.SetLook(s: Scene, look: ArenaLook)
-	for _, entry in s.looks do
-		applyState(entry.target, if look == "Obsidian" then entry.obsidian else entry.ice)
-	end
+local function lookColors(s: Scene, look: ArenaLook)
 	local colors: LookColors = if look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice
 	s.grade.TintColor = colors.grade
 	for _, e in s.dust do
 		e.Color = ColorSequence.new(colors.dust)
 	end
 	s.look = look
+end
+
+function ArenaScene.SetLook(s: Scene, look: ArenaLook)
+	for _, entry in s.looks do
+		applyState(entry.target, if look == "Obsidian" then entry.obsidian else entry.ice)
+	end
+	lookColors(s, look)
+	s.spreadLook = look
+	s.spreadCursor = #s.lookOrder
+end
+
+-- Onde de look (7e marche, DEC-160) : chaque pièce à moins de `radius` studs du coffre prend le look `look`, dans
+-- l'ordre des distances ; seules les pièces nouvellement atteintes sont écrites (aucun travail inutile par image).
+function ArenaScene.SpreadLook(s: Scene, look: ArenaLook, radius: number)
+	if look ~= s.spreadLook then
+		s.spreadLook = look
+		s.spreadCursor = 0
+	end
+	local order = s.lookOrder
+	local cursor = s.spreadCursor
+	while cursor < #order and order[cursor + 1].distance <= radius do
+		cursor += 1
+		local entry = order[cursor]
+		applyState(entry.target, if look == "Obsidian" then entry.obsidian else entry.ice)
+	end
+	s.spreadCursor = cursor
+	if s.look ~= look and (cursor >= #order or radius >= ChestArena.Climb.waveRadius) then
+		lookColors(s, look)
+	end
+end
+
+-- Rayon qui couvre toute la grotte (fin de l'onde).
+function ArenaScene.LookRadius(s: Scene): number
+	local last = s.lookOrder[#s.lookOrder]
+	return if last then last.distance + 1 else 0
 end
 
 function ArenaScene.SetRarityColor(s: Scene, color: Color3)
@@ -996,6 +1075,159 @@ function ArenaScene.SetLowQuality(s: Scene, low: boolean)
 	end
 end
 
+-- ===== Objet gagné en 3D =====
+
+local function quiet(model: Instance)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BaseScript") or d:IsA("ModuleScript") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+		end
+	end
+end
+
+local function medallion(item: Types.ArenaItem, color: Color3): (BasePart, BasePart)
+	-- Disque de glace (l'axe d'un cylindre Roblox est X : les deux faces regardent ±X), image sur chaque face.
+	local holder = Instance.new("Folder")
+	local disc = part({
+		Name = "HeroMedallion",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.16, 2, 2),
+		Material = Enum.Material.Glass,
+		Color = ChestArena.Looks.Ice.pedIce,
+		Transparency = 0.15,
+		Reflectance = 0.1,
+	}, holder)
+	disc.Parent = nil
+	holder:Destroy()
+	local rim = part({
+		Name = "HeroRim",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.1, 2.15, 2.15),
+		Material = Enum.Material.Neon,
+		Color = color,
+	}, disc)
+	local hasImage = typeof(item.image) == "string" and item.image ~= ""
+	for _, face in { Enum.NormalId.Right, Enum.NormalId.Left } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.LightInfluence = 0
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		gui.CanvasSize = Vector2.new(256, 256)
+		gui.Parent = disc
+		if hasImage then
+			local image = Instance.new("ImageLabel")
+			image.BackgroundTransparency = 1
+			image.Size = UDim2.fromScale(0.8, 0.8)
+			image.Position = UDim2.fromScale(0.1, 0.1)
+			image.ScaleType = Enum.ScaleType.Fit
+			image.Image = item.image :: string
+			image.Parent = gui
+		else
+			local key = if Icons.Has(item.icon)
+				then item.icon
+				elseif Icons.Has(item.category) then item.category
+				else "Gift"
+			Icons.Make(gui, key, {
+				Name = "Icon",
+				Size = UDim2.fromScale(0.7, 0.7),
+				Position = UDim2.fromScale(0.15, 0.15),
+			})
+		end
+	end
+	return disc, rim
+end
+
+-- Objet gagné en 3D (un seul à la fois ; l'ancien est détruit). Modèle de l'Art s'il existe, sinon médaillon.
+function ArenaScene.Hero(s: Scene, item: Types.ArenaItem, color: Color3): Hero
+	ArenaScene.HideHero(s)
+	local folder = ReplicatedStorage:FindFirstChild(ChestArena.Assets.Root)
+	local collection = if folder then folder:FindFirstChild(ChestArena.Assets.Collection) else nil
+	local id = item.id
+	local template = if collection and typeof(id) == "string"
+		then collection:FindFirstChild(StationDecorRules.CollectionAssetName(id))
+		else nil
+	local hero: Hero
+	if template and template:IsA("Model") then
+		local model = template:Clone()
+		quiet(model)
+		model:PivotTo(CFrame.new())
+		local box, size = model:GetBoundingBox()
+		hero = {
+			root = model,
+			model = model,
+			medallion = nil,
+			rim = nil,
+			extent = math.max(size.X, size.Y, size.Z, 0.1),
+			center = box,
+			size = 0,
+			id = id,
+		}
+	else
+		local disc, rim = medallion(item, color)
+		hero = {
+			root = disc,
+			model = nil,
+			medallion = disc,
+			rim = rim,
+			extent = 2,
+			center = CFrame.new(),
+			size = 0,
+			id = id,
+		}
+	end
+	hero.root.Parent = s.root
+	s.hero = hero
+	return hero
+end
+
+-- Pose l'objet gagné : centre de sa boîte en `cframe`, plus grande dimension = `size` studs (mise à l'échelle
+-- seulement quand la taille change de plus de 2 % : ScaleTo n'est pas appelé à chaque image).
+function ArenaScene.PlaceHero(hero: Hero, cframe: CFrame, size: number)
+	local model = hero.model
+	local disc = hero.medallion
+	if math.abs(size - hero.size) > 0.02 * math.max(size, 0.1) then
+		hero.size = size
+		if model then
+			pcall(function()
+				model:ScaleTo(size / hero.extent)
+			end)
+		elseif disc then
+			disc.Size = Vector3.new(0.16 * size / 2, size, size)
+			local rim = hero.rim
+			if rim then
+				rim.Size = Vector3.new(0.1 * size / 2, size * 1.075, size * 1.075)
+			end
+		end
+	end
+	if model then
+		local scale = model:GetScale()
+		local center = hero.center
+		local offset = CFrame.new(center.Position * scale) * center.Rotation
+		model:PivotTo(cframe * offset:Inverse())
+	elseif disc then
+		-- Le disque regarde la caméra de face (axe X du cylindre = axe de visée).
+		disc.CFrame = cframe * CFrame.Angles(0, math.pi / 2, 0)
+		local rim = hero.rim
+		if rim then
+			rim.CFrame = disc.CFrame
+		end
+	end
+end
+
+function ArenaScene.HideHero(s: Scene)
+	local hero = s.hero
+	if hero then
+		hero.root:Destroy()
+		s.hero = nil
+	end
+end
+
 -- Affiche l'arène (Workspace) et son étalonnage (sous la caméra), ou la range (Parent = nil, rien n'est détruit).
 function ArenaScene.Show(s: Scene, camera: Camera?)
 	s.root.Parent = Workspace
@@ -1017,6 +1249,7 @@ function ArenaScene.Hide(s: Scene)
 	for _, r in s.chests do
 		r.model:PivotTo(s.chestHome)
 	end
+	ArenaScene.HideHero(s)
 	s.grade.Parent = nil
 	s.root.Parent = nil
 end

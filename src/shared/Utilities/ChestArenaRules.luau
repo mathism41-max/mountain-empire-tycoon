@@ -1,5 +1,5 @@
 --!strict
--- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133) : déroulé et durées par rareté (complet, court, rapide, mouvements réduits), angle d'arrêt de la roue, place qui passe devant la caméra, ordre des objets dans le cercle, leurres, coffre et look de la grotte, lecture des mouvements du coffre, éclair, particules, teintes animées. Propriétaire : lead-luau-developer.
+-- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : déroulé (tronc commun identique, escalier des couleurs, roue en 3 parties, plongée, explosion, ralenti, séquence spéciale), versions enchaînée (lot), réduite et « Passer », calage du son d'explosion sur son impact mesuré, repères ponctuels (sons, vibrations), pose du coffre, vol des objets, caméra (secousses, arc de la plongée, repli de CameraHero), leurres, coffre et look de la grotte, éclair, particules, teintes animées. Propriétaire : lead-luau-developer.
 -- Module PUR : aucun service, aucune Instance (seulement des valeurs : CFrame, Vector3, Color3, Random, Enum). Appelé par
 -- client/Controllers/ChestArenaController et client/ChestArena/* ; testé par tests/unit/ChestArena.spec.
 -- Le RÉSULTAT vient du serveur : ces règles ne tirent jamais l'objet gagné, seulement la mise en scène (leurres
@@ -21,24 +21,39 @@ type ArenaItem = Types.ArenaItem
 type ArenaLook = Types.ArenaLook
 type ArenaPhase = Types.ArenaPhase
 type ArenaRequest = Types.ArenaRequest
+type BurstSoundPlan = Types.BurstSoundPlan
+type ClimbStep = Types.ClimbStep
 type PhaseSpan = Types.PhaseSpan
 type RarityTiming = Types.RarityTiming
 type SlotEntry = Types.SlotEntry
 type Timeline = Types.Timeline
+type TrunkTimes = Types.TrunkTimes
 type WheelPlan = Types.WheelPlan
+type WheelProfile = Types.WheelProfile
 
 export type TimelineMode = {
 	reduced: boolean?,
-	fast: boolean?,
-	short: boolean?,
-	special: number?,
+	fast: boolean?, -- « Ouverture rapide » : version enchaînée, sans séquence spéciale
+	short: boolean?, -- « Cinématiques courtes » : version enchaînée, séquence spéciale raccourcie
+	chain: boolean?, -- coffre d'un lot
+	first: boolean?, -- premier coffre du lot (écran noir raccourci) ; sinon le coffre redescend (Swap)
+	special: number?, -- ignoré (durée fixe par rareté, DEC-160)
 }
 
 export type Pose = { px: number, py: number, pz: number, rx: number, ry: number, rz: number, lid: number }
 
 export type FlashProfile = { peak: number, rise: number, fall: number, white: boolean }
 
+-- Repère ponctuel du déroulé (son, vibration, particules) : `at` en secondes de la scène ; `index` : n° du tremblement,
+-- de la marche, de l'objet ou de l'éclat ; `rarity` : couleur de la marche.
+export type TimedEvent = { at: number, name: string, index: number?, rarity: string? }
+
+-- État de l'escalier à l'instant t : marche courante (0 = lumière neutre), avancement du fondu, baisse des lumières
+-- (0..1, souffle retenu) et la marche qui suit (0 = aucune).
+export type ClimbState = { step: number, blend: number, dim: number, next: number }
+
 local TAU = 2 * math.pi
+local LID_OPEN = ChestArenaMotion.LidOpenDeg
 
 local RANK: { [string]: number } = {}
 for index, spec in Rarities.List do
@@ -46,6 +61,29 @@ for index, spec in Rarities.List do
 end
 
 local ChestArenaRules = {}
+
+-- ===== Courbes =====
+
+-- Courbes de la skill motion-design (entrée Out, sortie In, à l'écran InOut Sine, rebond Back Out ≈ 10 %).
+function ChestArenaRules.Ease(name: string, x: number): number
+	local a = math.clamp(x, 0, 1)
+	if name == "OutQuint" then
+		return 1 - (1 - a) ^ 5
+	elseif name == "OutCubic" then
+		return 1 - (1 - a) ^ 3
+	elseif name == "InQuad" then
+		return a * a
+	elseif name == "InOutSine" then
+		return -(math.cos(math.pi * a) - 1) / 2
+	elseif name == "OutBack" then
+		local c1 = 1.70158 -- dépassement ≈ 10 %
+		local c3 = c1 + 1
+		return 1 + c3 * (a - 1) ^ 3 + c1 * (a - 1) ^ 2
+	elseif name == "Smooth" then
+		return a * a * (3 - 2 * a)
+	end
+	return a
+end
 
 -- ===== Raretés =====
 
@@ -61,107 +99,223 @@ function ChestArenaRules.TimingFor(rarity: string?): RarityTiming
 	return (if rarity then ChestArena.Timings[rarity] else nil) or ChestArena.Timings.Common
 end
 
+-- Mouvements de l'Art par rareté (Config/ChestArenaMotion). Depuis DEC-160, le tronc commun utilise TrunkPose (même
+-- mouvement pour tous) ; gardé pour le jour où l'Art livre un clip commun.
 function ChestArenaRules.MotionFor(rarity: string?): ChestArenaMotion.RarityMotion
 	return (if rarity then ChestArenaMotion.ByRarity[rarity] else nil) or ChestArenaMotion.ByRarity.Common
 end
 
+-- ===== Escalier des couleurs =====
+
+-- Marches jusqu'à la rareté gagnée (version complète) : horaire de Config.Steps, souffle retenu = écart avec la marche
+-- précédente. Jamais de marche au-dessus de la rareté gagnée (aucune fausse marche).
+function ChestArenaRules.Steps(rarity: string): { ClimbStep }
+	local rank = math.max(1, ChestArenaRules.Rank(rarity))
+	local out: { ClimbStep } = {}
+	local previousEnd = ChestArena.Steps[1].start
+	for index = 1, math.min(rank, #ChestArena.Steps) do
+		local spec = ChestArena.Steps[index]
+		table.insert(out, {
+			rarity = spec.rarity :: any,
+			start = spec.start,
+			duration = spec.duration,
+			hold = math.max(0, spec.start - previousEnd),
+		})
+		previousEnd = spec.start + spec.duration
+	end
+	return out
+end
+
+-- Instant où la rareté devient connue à l'écran : fin de sa marche (la suivante ne vient pas) ; pour la plus haute,
+-- début de son long souffle retenu (fin de la marche d'avant). Le son de l'explosion ne démarre jamais avant.
+function ChestArenaRules.KnownAt(steps: { ClimbStep }): number
+	local count = #steps
+	if count == 0 then
+		return 0
+	end
+	local last = steps[count]
+	if count >= #ChestArena.Steps and count > 1 then
+		local before = steps[count - 1]
+		return before.start + before.duration
+	end
+	return last.start + last.duration
+end
+
+-- Plan du son de l'explosion : il démarre `impact` s avant l'explosion pour que l'impact tombe pile dessus ; s'il
+-- devait démarrer avant `notBefore`, il démarre à `notBefore`, lu plus loin dans le fichier (timePosition).
+function ChestArenaRules.BurstSound(rarity: string, burstAt: number, notBefore: number): BurstSoundPlan
+	local key = ChestArena.BurstSoundFor[rarity] or ChestArena.BurstSoundFor.Common
+	local spec = ChestArena.BurstSounds[key]
+	local impact = if spec then spec.impact else 0
+	local startAt = burstAt - impact
+	local timePosition = 0
+	if startAt < notBefore then
+		timePosition = math.min(notBefore - startAt, impact)
+		startAt = burstAt - impact + timePosition
+	end
+	return { key = key, startAt = startAt, timePosition = timePosition, impact = impact }
+end
+
 -- ===== Déroulé =====
 
-local ORDER: { ArenaPhase } = { "Enter", "Land", "Idle", "Open", "Rise", "Spin", "Zoom", "Burst", "Special" }
+local function phasesFrom(bounds: { { any } }, revealAt: number, hold: number): { PhaseSpan }
+	local phases: { PhaseSpan } = {}
+	for index, entry in bounds do
+		local phase = entry[1] :: ArenaPhase
+		local start = entry[2] :: number
+		local nextStart = if index < #bounds then bounds[index + 1][2] :: number else revealAt
+		local duration = nextStart - start
+		if duration > 1e-9 then
+			table.insert(phases, { phase = phase, start = start, duration = duration })
+		end
+	end
+	table.insert(phases, { phase = "Reveal", start = revealAt, duration = hold })
+	return phases
+end
 
--- Déroulé d'une ouverture. Règles :
--- - complet : durées de Config.Timings ; land et open = durées des mouvements de l'Art ;
--- - short (« Cinématiques courtes ») : phases hors mouvements × ShortFactor ;
--- - reduced (« Réduire les mouvements ») : Config.Reduced, roue immobile (turns = 0), open sans secousses plus vite ;
--- - fast (lot ou « Ouverture rapide », DEC-122) : tout ce qui précède la révélation tient dans
---   FastMaxSeconds - FastRevealHold (mouvements accélérés d'autant), pas d'animation spéciale.
+local function build(
+	rarity: string,
+	mode: Types.TimelineMode,
+	trunk: TrunkTimes,
+	steps: { ClimbStep },
+	stopAt: number,
+	burstAt: number,
+	revealAt: number,
+	special: number,
+	slowmo: number,
+	hold: number,
+	notBefore: number
+): Timeline
+	local climbStart = if #steps > 0 then steps[1].start else trunk.climb
+	local last = steps[#steps]
+	local climbEnd = if last then last.start + last.duration else climbStart
+	local specialAt = revealAt - special
+	local first: ArenaPhase = if trunk.swap > 0 then "Swap" else "Enter"
+	local idleAt = if #trunk.rattles > 0 then trunk.rattles[1] else trunk.squash
+	local bounds: { { any } } = {
+		{ first, 0 },
+		{ "Land", trunk.dropStart },
+		{ "Idle", idleAt },
+		{ "Open", trunk.lid },
+		{ "Rise", trunk.itemsOut },
+		{ "Spin", trunk.wheel },
+		{ "Climb", climbStart },
+		{ "Settle", climbEnd },
+		{ "Zoom", stopAt },
+		{ "Burst", burstAt },
+	}
+	if special > 0 then
+		table.insert(bounds, { "Special", specialAt })
+	end
+	if mode == "Skip" then
+		bounds = { { "Burst", 0 } }
+	end
+	return {
+		rarity = rarity :: any,
+		mode = mode,
+		phases = phasesFrom(bounds, revealAt, hold),
+		trunk = trunk,
+		steps = steps,
+		climbStart = climbStart,
+		climbEnd = climbEnd,
+		stopAt = stopAt,
+		burstAt = burstAt,
+		specialAt = specialAt,
+		special = special,
+		slowmo = slowmo,
+		revealAt = revealAt,
+		total = revealAt + hold,
+		sound = ChestArenaRules.BurstSound(rarity, burstAt, notBefore),
+		clipSpeed = 1,
+		turns = 0,
+		reduced = mode == "Reduced",
+		fast = mode == "Chain",
+	}
+end
+
+local function oneStep(rarity: string, start: number, duration: number): { ClimbStep }
+	return { { rarity = rarity :: any, start = start, duration = duration, hold = 0 } }
+end
+
+-- Coffre d'un lot, « Ouverture rapide » ou « Cinématiques courtes » : 3 s par coffre, révélation comprise (storyboard
+-- §5). `first` : écran noir et ligne raccourcis ; sinon le coffre redescend à la place de l'ancien (Swap). Un seul
+-- changement de couleur, directement à la rareté gagnée ; pas de ralenti ; séquence spéciale seulement si `special`.
+function ChestArenaRules.ChainTimeline(rarity: string?, first: boolean?, special: number?): Timeline
+	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
+	local c = ChestArena.Chain
+	local trunk = if first == false then c.next else c.first
+	local extra = 0
+	if typeof(special) == "number" and special == special and ChestArenaRules.TimingFor(id).special > 0 then
+		extra = math.clamp(special, 0, c.shortSpecial)
+	end
+	local steps = oneStep(id, trunk.climb, c.stepSeconds)
+	return build(id, "Chain", trunk, steps, c.stop, c.burst, c.reveal + extra, extra, 0, c.hold, trunk.climb)
+end
+
+-- « Passer » : déroulé de la fin seule, compté depuis la fin du fondu (t = 0) : explosion courte sans ralenti, objet
+-- montré après Config.Skip.burst. Tout ce qui précède est déjà « passé » (instants négatifs) : la grotte est dans
+-- son état final (couleur gagnée, obsidienne, roue arrêtée, caméra de la révélation).
+function ChestArenaRules.SkipTimeline(rarity: string?): Timeline
+	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
+	local past = -10
+	local trunk: TrunkTimes = {
+		closeStart = past,
+		closeEnd = past,
+		lineEnd = past,
+		openEnd = past,
+		swap = 0,
+		dropStart = past,
+		impact = past,
+		rattles = {},
+		squash = past,
+		lid = past,
+		itemsOut = past,
+		itemsLand = past,
+		itemsDone = past,
+		wheel = past,
+		climb = past,
+	}
+	local steps = oneStep(id, -3, 0.1)
+	local burst = ChestArena.Skip.burst
+	return build(id, "Skip", trunk, steps, -1, 0, burst, 0, 0, ChestArenaRules.TimingFor(id).revealHold, 0)
+end
+
+-- Déroulé d'une ouverture (t = 0 : l'appui qui ouvre le coffre ; transition comprise). Règles :
+-- - complet : tronc commun de Config.Trunk (0 à 3,6 s, identique pour tous), escalier jusqu'à la rareté gagnée, puis
+--   arrêt, plongée, explosion et séquence spéciale de Config.Timings ; objet montré à la durée validée (DEC-160) ;
+-- - reduced (« Réduire les mouvements ») : Config.Reduced, ≈ 4 s, un seul fondu de couleur, sans ralenti ni spécial ;
+-- - fast / short / chain : ChainTimeline (3 s par coffre).
 function ChestArenaRules.Timeline(rarity: string?, mode: TimelineMode?): Timeline
 	local m: TimelineMode = mode or {}
 	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
 	local t = ChestArenaRules.TimingFor(id)
-	local motion = ChestArenaRules.MotionFor(id)
-	local reduced = m.reduced == true
-	local fast = m.fast == true
-	local specialRaw = m.special
-	local special = 0
-	if typeof(specialRaw) == "number" and specialRaw == specialRaw then
-		special = math.clamp(specialRaw, 0, ChestArena.SpecialMaxSeconds)
-	end
-	local durations: { [string]: number }
-	local clipSpeed = 1
-	local turns = t.turns
-	if reduced then
+	if m.reduced == true then
 		local r = ChestArena.Reduced
-		clipSpeed = r.openSpeed
-		turns = 0
-		durations = {
-			Enter = r.enter,
-			Land = r.land,
-			Idle = r.idle,
-			Open = motion.open.duration / r.openSpeed,
-			Rise = r.rise,
-			Spin = r.focus,
-			Zoom = r.zoom,
-			Burst = r.burst,
-			Special = math.min(special, 2),
-		}
-	else
-		local k = if m.short == true then ChestArena.ShortFactor else 1
-		durations = {
-			Enter = t.enter * k,
-			Land = motion.land.duration,
-			Idle = t.idle * k,
-			Open = motion.open.duration,
-			Rise = t.rise * k,
-			Spin = t.spin * k,
-			Zoom = t.zoom * k,
-			Burst = t.burst * k,
-			Special = special,
-		}
+		local steps = oneStep(id, r.trunk.climb, r.stepSeconds)
+		return build(id, "Reduced", r.trunk, steps, r.stop, r.burst, r.reveal, 0, 0, t.revealHold, r.trunk.climb)
 	end
-	local hold = t.revealHold
-	if fast then
-		durations.Special = 0
-		local before = 0
-		for _, phase in ORDER do
-			before += durations[phase]
-		end
-		local budget = ChestArena.FastMaxSeconds - ChestArena.FastRevealHold
-		local factor = if before > budget then budget / before else 1
-		for _, phase in ORDER do
-			durations[phase] *= factor
-		end
-		clipSpeed /= factor
-		hold = ChestArena.FastRevealHold
-		if turns > 1 then
-			turns -= 1
-		end
+	if m.fast == true or m.short == true or m.chain == true then
+		local special = if m.short == true and m.fast ~= true then ChestArena.Chain.shortSpecial else 0
+		return ChestArenaRules.ChainTimeline(id, m.first ~= false, special)
 	end
-	local phases: { PhaseSpan } = {}
-	local clock = 0
-	for _, phase in ORDER do
-		local duration = durations[phase]
-		if phase ~= "Special" or duration > 0 then
-			table.insert(phases, { phase = phase, start = clock, duration = duration })
-			clock += duration
-		end
-	end
-	local revealAt = clock
-	table.insert(phases, { phase = "Reveal", start = revealAt, duration = hold })
-	return {
-		rarity = id,
-		phases = phases,
-		revealAt = revealAt,
-		total = revealAt + hold,
-		clipSpeed = clipSpeed,
-		turns = turns,
-		reduced = reduced,
-		fast = fast,
-	}
+	local steps = ChestArenaRules.Steps(id)
+	return build(
+		id,
+		"Full",
+		ChestArena.Trunk,
+		steps,
+		t.stop,
+		t.burst,
+		t.reveal,
+		t.special,
+		t.slowmo,
+		t.revealHold,
+		ChestArenaRules.KnownAt(steps)
+	)
 end
 
--- Phase en cours à l'instant t (secondes depuis le début) et avancement 0..1 dans cette phase. Au-delà de la fin :
--- la dernière phase ("Reveal"), avancement 1.
+-- Phase en cours à l'instant t et avancement 0..1 dans cette phase. Avant la première : la première, avancement 0 ;
+-- au-delà de la fin : la dernière ("Reveal"), avancement 1.
 function ChestArenaRules.PhaseAt(timeline: Timeline, t: number): (PhaseSpan, number)
 	local phases = timeline.phases
 	for index = #phases, 1, -1 do
@@ -183,13 +337,171 @@ function ChestArenaRules.SpanOf(timeline: Timeline, phase: ArenaPhase): PhaseSpa
 	return nil
 end
 
+-- ===== Repères ponctuels =====
+
+-- Repères du déroulé, triés : le contrôleur joue ceux qu'il franchit (instant dans ]précédent, t]). Les instants
+-- négatifs (déroulé « Passer ») ne sont jamais joués.
+function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEvent }
+	local tr = timeline.trunk
+	local events: { TimedEvent } = {}
+	local function add(at: number, name: string, index: number?, rarity: string?)
+		table.insert(events, { at = at, name = name, index = index, rarity = rarity })
+	end
+	if tr.closeEnd > tr.closeStart then
+		add(tr.closeStart, "WhooshIn")
+		add(tr.closeEnd, "IceCrack")
+		add(tr.lineEnd, "CaveIn")
+	end
+	if tr.swap > 0 then
+		add(0, "SwapOut")
+	end
+	if tr.impact > tr.dropStart then
+		add(tr.dropStart, "ChestDrop")
+	end
+	add(tr.impact, "Impact")
+	for index, at in tr.rattles do
+		add(at, "Rattle", index)
+	end
+	add(tr.squash, "Squash")
+	add(tr.lid, "LidBurst")
+	add(tr.itemsOut, "ItemsOut")
+	local n = count or ChestArena.SlotCount
+	local stagger = if timeline.mode == "Chain" then ChestArena.Chain.itemStagger else ChestArena.Items.stagger
+	local flight = tr.itemsLand - tr.itemsOut
+	for index = 1, n do
+		add(tr.itemsOut + flight + (index - 1) * stagger, "ItemLand", index)
+	end
+	add(tr.wheel, "WheelStart")
+	for index, step in timeline.steps do
+		if step.hold > 0 then
+			add(step.start - step.hold, "Hold", index, step.rarity)
+		end
+		add(step.start, "Step", index, step.rarity)
+	end
+	add(timeline.climbEnd, "Settle")
+	add(timeline.stopAt, "Stop")
+	local recipe = ChestArenaRules.TimingFor(timeline.rarity).recipe
+	if recipe == "Eclipse" and timeline.mode ~= "Skip" then
+		add(timeline.burstAt - 0.2, "Implode")
+	end
+	add(timeline.burstAt, "Burst")
+	local sound = timeline.sound
+	add(sound.startAt, "BurstSound")
+	local spec = ChestArena.BurstSounds[sound.key]
+	if spec then
+		for index, hit in spec.hits do
+			-- Attaques audibles (après le point de départ dans le fichier), sauf l'impact lui-même (= Burst).
+			if hit > sound.timePosition + 1e-6 and math.abs(hit - spec.impact) > 1e-6 then
+				add(sound.startAt + hit - sound.timePosition, "SoundHit", index)
+			end
+		end
+	end
+	if timeline.special > 0 then
+		add(timeline.specialAt, "SpecialIn")
+		add(ChestArenaRules.SpecialHitAt(timeline), "SpecialHit")
+	end
+	add(timeline.revealAt, "Reveal")
+	table.sort(events, function(a, b)
+		if a.at == b.at then
+			return a.name < b.name
+		end
+		return a.at < b.at
+	end)
+	return events
+end
+
+-- Coup final de la séquence spéciale : 0,5 s avant l'objet montré (arrêt sur image 0,2 s, puis sortie 0,3 s).
+function ChestArenaRules.SpecialHitAt(timeline: Timeline): number
+	return timeline.revealAt - math.min(0.5, timeline.special * 0.5)
+end
+
+-- ===== Escalier : état et couleur =====
+
+function ChestArenaRules.ClimbAt(timeline: Timeline, t: number): ClimbState
+	local steps = timeline.steps
+	local current = 0
+	for index, step in steps do
+		if t >= step.start then
+			current = index
+		end
+	end
+	local blend = 1
+	if current > 0 then
+		local step = steps[current]
+		blend = math.clamp((t - step.start) / math.max(ChestArena.Climb.blend, 1e-3), 0, 1)
+	end
+	local dim = 0
+	local nextIndex = if current < #steps then current + 1 else 0
+	if nextIndex > 0 then
+		local nextStep = steps[nextIndex]
+		local from = nextStep.start - nextStep.hold
+		if nextStep.hold > 0 and t >= from and t < nextStep.start then
+			dim = math.clamp((t - from) / math.max(ChestArena.Climb.dimFade, 1e-3), 0, 1)
+		end
+	end
+	return { step = current, blend = blend, dim = dim, next = nextIndex }
+end
+
+-- Couleur d'une marche (Divin et Limited : teinte animée à l'instant `clock`).
+function ChestArenaRules.StepColor(rarity: string?, clock: number, reducedMotion: boolean?): Color3
+	if rarity == nil then
+		return ChestArena.Neutral
+	end
+	return ChestArenaRules.CycleColor(rarity, clock, reducedMotion)
+end
+
+-- Couleur de la grotte à l'instant t : blanc de glace avant la 1re marche, puis fondu court vers chaque marche.
+-- « Réduire les flashs » : fondu sur toute la marche (aucun saut de luminosité).
+function ChestArenaRules.ClimbColor(
+	timeline: Timeline,
+	t: number,
+	clock: number,
+	soft: boolean?,
+	reduced: boolean?
+): Color3
+	local state = ChestArenaRules.ClimbAt(timeline, t)
+	if state.step == 0 then
+		return ChestArena.Neutral
+	end
+	local steps = timeline.steps
+	local step = steps[state.step]
+	local current = ChestArenaRules.StepColor(step.rarity, clock, reduced)
+	local previous = if state.step > 1
+		then ChestArenaRules.StepColor(steps[state.step - 1].rarity, clock, reduced)
+		else ChestArena.Neutral
+	local k = state.blend
+	if soft == true then
+		k = math.clamp((t - step.start) / math.max(step.duration, 1e-3), 0, 1)
+	end
+	return previous:Lerp(current, ChestArenaRules.Ease("Smooth", k))
+end
+
+-- Baisse des lumières pendant un souffle retenu (0 = aucune) : -40 %, -60 % avant l'obsidienne ; « Réduire les
+-- flashs » : baisse douce et lente.
+function ChestArenaRules.DimLevel(timeline: Timeline, t: number, soft: boolean?): number
+	local state = ChestArenaRules.ClimbAt(timeline, t)
+	if state.next == 0 then
+		return 0
+	end
+	local nextStep = timeline.steps[state.next]
+	if nextStep.hold <= 0 or t < nextStep.start - nextStep.hold then
+		return 0
+	end
+	local c = ChestArena.Climb
+	if soft == true then
+		local k = math.clamp((t - (nextStep.start - nextStep.hold)) / c.reducedDimFade, 0, 1)
+		return c.reducedDim * k
+	end
+	local level = if nextStep.rarity == "Limited" then c.longHoldDim else c.holdDim
+	return level * state.dim
+end
+
 -- ===== Roue =====
 
 function ChestArenaRules.SlotAngle(index: number, count: number): number
 	return TAU * (index - 1) / count
 end
 
--- Position de la place i dans le repère de RingCenter (roue à l'angle `wheel`, 0 par défaut).
 function ChestArenaRules.SlotOffset(index: number, count: number, radius: number, wheel: number?): Vector3
 	local theta = ChestArenaRules.SlotAngle(index, count) + (wheel or 0)
 	return Vector3.new(-radius * math.sin(theta), 0, -radius * math.cos(theta))
@@ -219,8 +531,7 @@ function ChestArenaRules.WheelPlan(
 	}
 end
 
--- Courbe de la roue : départ doux, vitesse max au quart, longue décélération (dérivée 20 a (1 - a)^3, nulle aux deux
--- bouts : aucun à-coup).
+-- Courbe d'un seul élan (ancienne roue) : gardée pour la compatibilité des appelants.
 function ChestArenaRules.WheelEase(alpha: number): number
 	local a = math.clamp(alpha, 0, 1)
 	return 1 - (1 - a) ^ 4 * (1 + 4 * a)
@@ -230,6 +541,85 @@ function ChestArenaRules.WheelAngle(plan: WheelPlan, alpha: number): number
 	return plan.startAngle + plan.totalAngle * ChestArenaRules.WheelEase(alpha)
 end
 
+-- Roue en 3 parties : accélère (t0 -> t1, montée linéaire de la vitesse), pleine vitesse (t1 -> t2), ralentit
+-- (t2 -> t3, courbe cubique, vitesse nulle à l'arrêt). La vitesse est réglée pour que l'arrêt tombe PILE sur l'objet
+-- gagné après un nombre entier de tours proche de Config.Wheel.turnsPerSecond. `static` : roue immobile (mouvements
+-- réduits), déjà arrêtée sur l'objet gagné.
+function ChestArenaRules.WheelProfile(
+	timeline: Timeline,
+	winIndex: number,
+	count: number,
+	direction: number?,
+	startAngle: number?,
+	static: boolean?
+): WheelProfile
+	local start = startAngle or 0
+	local t0 = timeline.trunk.wheel
+	local t1 = math.max(t0, timeline.climbStart)
+	local t2 = math.max(t1, timeline.climbEnd)
+	local t3 = math.max(t2, timeline.stopAt)
+	if static == true or t3 <= t0 then
+		local stop = -ChestArenaRules.SlotAngle(winIndex, count)
+		return {
+			plan = { count = count, winIndex = winIndex, startAngle = stop, totalAngle = 0 },
+			t0 = t0,
+			t1 = t0,
+			t2 = t0,
+			t3 = t0,
+			omega = 0,
+		}
+	end
+	local dir = if direction ~= nil and direction < 0 then -1 else 1
+	local length = (t1 - t0) / 2 + (t2 - t1) + (t3 - t2) / 3
+	local base = ChestArenaRules.WheelPlan(winIndex, count, 0, dir, start)
+	local extra = math.abs(base.totalAngle)
+	local nominal = TAU * ChestArena.Wheel.turnsPerSecond * length
+	local turns = math.max(ChestArena.Wheel.minTurns, math.floor((nominal - extra) / TAU + 0.5))
+	local plan = ChestArenaRules.WheelPlan(winIndex, count, turns, dir, start)
+	local omega = if length > 0 then plan.totalAngle / length else 0
+	return { plan = plan, t0 = t0, t1 = t1, t2 = t2, t3 = t3, omega = omega }
+end
+
+function ChestArenaRules.WheelAngleAt(profile: WheelProfile, t: number): number
+	local plan = profile.plan
+	local w = profile.omega
+	local a0 = plan.startAngle
+	if w == 0 or t <= profile.t0 then
+		return if w == 0 then a0 + plan.totalAngle else a0
+	end
+	if t >= profile.t3 then
+		return a0 + plan.totalAngle
+	end
+	local ta = profile.t1 - profile.t0
+	if t < profile.t1 then
+		local x = t - profile.t0
+		return a0 + w * x * x / (2 * math.max(ta, 1e-6))
+	end
+	local angle = a0 + w * ta / 2
+	if t < profile.t2 then
+		return angle + w * (t - profile.t1)
+	end
+	angle += w * (profile.t2 - profile.t1)
+	local td = profile.t3 - profile.t2
+	local u = math.clamp((t - profile.t2) / math.max(td, 1e-6), 0, 1)
+	return angle + w * td * (1 - (1 - u) ^ 3) / 3
+end
+
+-- Vitesse de la roue (rad/s, valeur absolue) : halo, tics, grondement.
+function ChestArenaRules.WheelSpeedAt(profile: WheelProfile, t: number): number
+	local w = math.abs(profile.omega)
+	if w == 0 or t <= profile.t0 or t >= profile.t3 then
+		return 0
+	end
+	if t < profile.t1 then
+		return w * (t - profile.t0) / math.max(profile.t1 - profile.t0, 1e-6)
+	elseif t < profile.t2 then
+		return w
+	end
+	local u = (t - profile.t2) / math.max(profile.t3 - profile.t2, 1e-6)
+	return w * (1 - u) ^ 2
+end
+
 -- Place qui passe devant la caméra quand la roue est à l'angle `angle` (la plus proche).
 function ChestArenaRules.FrontSlot(angle: number, count: number): number
 	local step = TAU / count
@@ -237,10 +627,167 @@ function ChestArenaRules.FrontSlot(angle: number, count: number): number
 	return k + 1
 end
 
+-- ===== Coffre et objets : mouvements procéduraux du tronc commun =====
+
+-- Pose du coffre à l'instant t (même mouvement pour toutes les raretés, storyboard plans 3 à 5) : chute accélérée,
+-- tassement à l'impact, 3 tremblements qui accélèrent (couvercle soulevé d'un cheveu), tassement, couvercle qui saute
+-- (rebond Back Out), petit saut. Lot : l'ancien coffre s'envole d'abord (Swap). reduced : sans secousse ni roulis.
+-- Repli du « mouvement d'ouverture commun » demandé à l'Art. `out` : table réutilisée (aucune allocation par image).
+function ChestArenaRules.TrunkPose(trunk: TrunkTimes, t: number, reduced: boolean?, out: Pose?): Pose
+	local pose: Pose = out or { px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, lid = 0 }
+	pose.px, pose.py, pose.pz, pose.rx, pose.ry, pose.rz, pose.lid = 0, 0, 0, 0, 0, 0, 0
+	local height = ChestArena.DropHeight
+	if trunk.swap > 0 and t < trunk.swap then
+		-- L'ancien coffre (ouvert) s'envole hors du cadre.
+		local k = math.clamp(t / trunk.swap, 0, 1)
+		pose.py = height * k * k
+		pose.lid = LID_OPEN
+		return pose
+	end
+	if t < trunk.dropStart then
+		pose.py = if trunk.impact > trunk.dropStart then height else 0
+		return pose
+	end
+	if t < trunk.impact then
+		local k = (t - trunk.dropStart) / math.max(trunk.impact - trunk.dropStart, 1e-6)
+		pose.py = height * (1 - k * k)
+		return pose
+	end
+	local calm = reduced == true
+	-- Tassement de l'impact (amorti).
+	local since = t - trunk.impact
+	if not calm and since < 0.4 then
+		local decay = math.exp(-10 * since)
+		pose.py = -0.1 * decay * math.cos(28 * since)
+		pose.rx = 1.5 * decay * math.sin(26 * since)
+	end
+	-- Tremblements : chacun plus fort que le précédent.
+	if not calm then
+		local rattles = trunk.rattles
+		for index, at in rattles do
+			local nextAt = if index < #rattles then rattles[index + 1] else trunk.squash
+			local span = math.min(0.18, math.max(0.05, nextAt - at))
+			local x = t - at
+			if x >= 0 and x < span then
+				local env = math.sin(math.pi * x / span)
+				local amp = 1.2 * index ^ 0.75
+				pose.rz += amp * math.sin(TAU * 16 * x) * env
+				pose.py += 0.03 * index * env
+				pose.lid += (index - 1) * 2.5 * env
+			end
+		end
+	end
+	-- Tassement avant l'ouverture (anticipation).
+	if t >= trunk.squash and t < trunk.lid then
+		local k = math.clamp((t - trunk.squash) / math.max(trunk.lid - trunk.squash, 1e-6), 0, 1)
+		pose.py -= (if calm then 0 else 0.12) * ChestArenaRules.Ease("Smooth", k)
+	end
+	-- Le couvercle saute, le coffre fait un petit saut.
+	if t >= trunk.lid then
+		local x = t - trunk.lid
+		local open = if calm then ChestArenaRules.Ease("Smooth", x / 0.3) else ChestArenaRules.Ease("OutBack", x / 0.12)
+		pose.lid = LID_OPEN * open
+		if not calm then
+			local squash = 0.12 * (1 - math.clamp(x / 0.06, 0, 1))
+			pose.py += 0.15 * math.sin(math.pi * math.clamp(x / 0.3, 0, 1)) - squash
+		end
+	end
+	return pose
+end
+
+-- Vol de l'objet `index` du coffre vers son socle : avancement 0..1 (nil avant le départ), et échelle du rebond à
+-- l'arrivée (Back Out, dépassement ≈ 10 %).
+function ChestArenaRules.ItemFlight(trunk: TrunkTimes, index: number, t: number, stagger: number): (number?, number)
+	local leave = trunk.itemsOut + (index - 1) * stagger
+	if t < leave then
+		return nil, 0
+	end
+	local flight = trunk.itemsLand - trunk.itemsOut
+	if flight <= 1e-6 then
+		return 1, 1
+	end
+	local u = math.clamp((t - leave) / flight, 0, 1)
+	if u < 1 then
+		return u, 0.4 + 0.6 * u
+	end
+	local after = t - (leave + flight)
+	return 1, ChestArenaRules.Ease("OutBack", after / ChestArena.Items.landBounce)
+end
+
+-- Position sur un arc (parabole) de `from` à `to`, sommet `arc` studs au-dessus du milieu.
+function ChestArenaRules.Arc(from: Vector3, to: Vector3, u: number, arc: number): Vector3
+	local k = math.clamp(u, 0, 1)
+	return from:Lerp(to, k) + Vector3.new(0, 4 * arc * k * (1 - k), 0)
+end
+
+-- ===== Ralenti, secousses, caméra =====
+
+-- Vitesse de l'horloge des effets (1 = normale) : chute à Config.SlowmoScale juste après l'explosion, tenue, puis
+-- reprise douce (InOut Sine). Les durées validées restent du temps réel.
+function ChestArenaRules.Slowmo(timeline: Timeline, t: number): number
+	local s = timeline.slowmo
+	local x = t - timeline.burstAt
+	if s <= 0 or x < 0 or x >= s then
+		return 1
+	end
+	local low = ChestArena.SlowmoScale
+	local fall = math.min(0.06, s * 0.2)
+	if x < fall then
+		return 1 + (low - 1) * (x / fall)
+	end
+	local holdUntil = s * 0.5
+	if x < holdUntil then
+		return low
+	end
+	return low + (1 - low) * ChestArenaRules.Ease("InOutSine", (x - holdUntil) / (s - holdUntil))
+end
+
+-- Secousse (studs, repère de la caméra) : `oscillations` allers-retours sur `duration`, amortie ; 0 hors fenêtre.
+function ChestArenaRules.Shake(since: number, duration: number, amplitude: number, oscillations: number): Vector3
+	if since < 0 or since >= duration or amplitude <= 0 then
+		return Vector3.zero
+	end
+	local env = (1 - since / duration) ^ 2
+	local f = oscillations / duration
+	local x = amplitude * env * math.sin(TAU * f * since)
+	local y = amplitude * env * 0.7 * math.sin(TAU * f * since * 1.37 + 1.1)
+	return Vector3.new(x, y, 0)
+end
+
+-- Repli du repère CameraHero (demandé à l'Art) : devant l'objet gagné, du côté du repère de révélation de l'Art
+-- (CameraZoom), à `distance` studs à l'horizontale et `below` studs SOUS l'objet (légère contre-plongée).
+function ChestArenaRules.HeroEye(item: Vector3, zoomEye: Vector3, distance: number, below: number): Vector3
+	local flat = Vector3.new(zoomEye.X - item.X, 0, zoomEye.Z - item.Z)
+	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	return item + dir * distance - Vector3.new(0, below, 0)
+end
+
+-- Plongée en arc (pas en ligne droite) : de `from` à l'œil `toEye`, sommet `arc` studs au-dessus du milieu ; le
+-- regard glisse du point visé au départ vers `aim` ; inclinaison `rollDeg` qui se redresse à l'arrivée.
+function ChestArenaRules.DiveFrame(
+	from: CFrame,
+	toEye: Vector3,
+	aim: Vector3,
+	alpha: number,
+	arc: number,
+	rollDeg: number
+): CFrame
+	local k = math.clamp(alpha, 0, 1)
+	local p0 = from.Position
+	local mid = p0:Lerp(toEye, 0.5) + Vector3.new(0, arc, 0)
+	local a = p0:Lerp(mid, k)
+	local b = mid:Lerp(toEye, k)
+	local position = a:Lerp(b, k)
+	local startAim = p0 + from.LookVector * math.max((aim - p0).Magnitude, 1)
+	local look = startAim:Lerp(aim, ChestArenaRules.Ease("Smooth", k))
+	if (look - position).Magnitude < 1e-3 then
+		return CFrame.new(position)
+	end
+	return CFrame.lookAt(position, look) * CFrame.Angles(0, 0, math.rad(rollDeg * (1 - k)))
+end
+
 -- ===== Objets du cercle =====
 
--- Chances affichées du coffre ouvert (leurres). Coffre de glace : "Epic" -> IceChestEpicOdds, "Legendary" ->
--- IceChestOdds. Genre inconnu : nil (leurres à chances égales parmi le catalogue de coffre).
 function ChestArenaRules.OddsFor(kind: string?, ice: string?): { [string]: number }?
 	if ice == "Epic" then
 		return EconomyShop.IceChestEpicOdds
@@ -365,9 +912,6 @@ function ChestArenaRules.Layout(
 		local j = rng:NextInteger(1, i)
 		list[i], list[j] = list[j], list[i]
 	end
-	-- Répartition gloutonne : à chaque place, un leurre d'une autre rareté que la place précédente, pris dans la
-	-- rareté qui a le plus de leurres restants (égalité : le premier dans l'ordre mélangé). Évite deux voisins de
-	-- même rareté chaque fois que c'est possible.
 	local spread: { ArenaItem } = {}
 	local previous: string? = nil
 	while #list > 0 do
@@ -378,9 +922,9 @@ function ChestArenaRules.Layout(
 		local take = 1
 		local best = -1
 		for k, item in list do
-			local n = remaining[item.rarity]
-			if item.rarity ~= previous and n > best then
-				best = n
+			local n2 = remaining[item.rarity]
+			if item.rarity ~= previous and n2 > best then
+				best = n2
 				take = k
 			end
 		end
@@ -404,8 +948,9 @@ end
 
 -- ===== Coffre et grotte =====
 
--- Rareté du coffre posé au centre : demandée, sinon selon Config.ChestLookFrom (ou `from`) : "Winner" = rareté de
--- l'objet gagné ; "Kind" = plancher du coffre de glace, ou Config.KindChest[genre].
+-- Rareté du coffre posé au centre : demandée, sinon selon Config.ChestLookFrom (ou `from`). "Kind" (DEC-160 point 2) :
+-- plancher du coffre de glace, ou Config.KindChest[genre], sinon KindChestDefault : JAMAIS la rareté gagnée (le coffre
+-- n'annonce rien). "Winner" (ancien réglage) : rareté de l'objet gagné.
 function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Winner" | "Kind")?): string
 	if ChestArenaRules.IsRarity(request.chestRarity) then
 		return request.chestRarity :: string
@@ -416,34 +961,34 @@ function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Winner" | "K
 			return request.ice :: string
 		end
 		local mapped = if request.kind then ChestArena.KindChest[request.kind] else nil
-		if mapped then
-			return mapped
-		end
+		return mapped or ChestArena.KindChestDefault
 	end
 	local winner = request.winner
 	return if winner and ChestArenaRules.IsRarity(winner.rarity) then winner.rarity else "Common"
 end
 
--- Look de la grotte : demandé, sinon obsidienne pour un coffre ou un objet Limited (DEC-133 point 6).
+-- Look de DÉPART de la grotte : demandé, sinon obsidienne pour un coffre Limited (DEC-133 point 6), sinon glace, même
+-- pour un objet Limited (même début pour tous, DEC-160 point 2 : l'obsidienne vient à la 7e marche).
 function ChestArenaRules.Look(request: ArenaRequest, chestRarity: string): ArenaLook
 	if request.look == "Ice" or request.look == "Obsidian" then
 		return request.look :: ArenaLook
 	end
+	return if chestRarity == "Limited" then "Obsidian" else "Ice"
+end
+
+-- Look de FIN : obsidienne si la grotte l'est déjà ou si l'objet gagné est Limited.
+function ChestArenaRules.EndLook(request: ArenaRequest, chestRarity: string): ArenaLook
 	local winner = request.winner
-	if chestRarity == "Limited" or (winner ~= nil and winner.rarity == "Limited") then
+	if winner ~= nil and winner.rarity == "Limited" then
 		return "Obsidian"
 	end
-	return "Ice"
+	return ChestArenaRules.Look(request, chestRarity)
 end
 
 -- ===== Look des pièces (attributs de la finition de l'Art) =====
 
--- Apparence d'une pièce ou d'une lumière dans un look (glace / obsidienne). Champ absent = inchangé.
 export type LookState = { color: Color3?, material: Enum.Material?, transparency: number?, reflectance: number? }
 
--- Couleur d'un attribut de look : Color3 (greybox), ou texte hexadécimal « 1A1622 » / « #1A1622 » (la finition de
--- l'Art, finish_arene_coffres_studio.luau, écrit MET_Obsidian_Color, MET_IceColor et MET_ObsidianColor en texte).
--- Correctif du 2026-12-10 : seule la forme Color3 était lue, l'arène de l'Art restait en glace pour un Limited.
 function ChestArenaRules.LookColor(value: unknown): Color3?
 	if typeof(value) == "Color3" then
 		return value :: Color3
@@ -466,8 +1011,6 @@ local function unit(value: unknown): number?
 	return math.clamp(value :: number, 0, 1)
 end
 
--- Look obsidienne d'une pièce d'après ses attributs MET_Obsidian_* (nil si la couleur manque ou est illisible).
--- material : nom d'Enum.Material (texte) ou EnumItem ; inconnu = matière inchangée.
 function ChestArenaRules.LookFromAttributes(
 	color: unknown,
 	material: unknown,
@@ -492,11 +1035,8 @@ function ChestArenaRules.LookFromAttributes(
 	return { color = c, material = mat, transparency = unit(transparency), reflectance = unit(reflectance) }
 end
 
--- ===== Mouvements du coffre =====
+-- ===== Mouvements de l'Art (clips) =====
 
--- Pose du coffre à l'instant t d'un clip (interpolation linéaire des échantillons à 30 Hz ; boucle pour idle).
--- reduced : secousses et roulis retirés (rx, ry, rz, px, pz à 0 ; py et lid gardés), comme le prévoit la fiche.
--- `out` : table réutilisée (aucune allocation par image).
 function ChestArenaRules.SampleClip(clip: ChestArenaMotion.Clip, t: number, reduced: boolean?, out: Pose?): Pose
 	local pose: Pose = out or { px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, lid = 0 }
 	local samples = clip.samples
@@ -534,7 +1074,6 @@ function ChestArenaRules.SampleClip(clip: ChestArenaMotion.Clip, t: number, redu
 	return pose
 end
 
--- Événements d'un clip franchis entre t0 (exclu) et t1 (inclus), dans l'ordre (clip non bouclé).
 function ChestArenaRules.EventsBetween(clip: ChestArenaMotion.Clip, t0: number, t1: number): { string }
 	local found: { { name: string, t: number } } = {}
 	for name, at in clip.events do
@@ -554,8 +1093,6 @@ end
 
 -- ===== Lumière, particules, teintes =====
 
--- Éclair de l'explosion : une montée puis une descente (jamais de clignotement). Réduire les flashs : montée lente,
--- pic bas, jamais blanc (DEC-122).
 function ChestArenaRules.FlashProfile(rarity: string?, reduceFlashes: boolean?): FlashProfile
 	local f = ChestArena.Flash
 	if reduceFlashes == true then
@@ -588,8 +1125,6 @@ function ChestArenaRules.FlashAt(profile: FlashProfile, t: number): number
 	return 0
 end
 
--- Particules de l'explosion : budget de la rareté, × reducedFactor (effets Réduits), 0 (effets Désactivés),
--- × lowFactor (mode performance), au plus maxBurst.
 function ChestArenaRules.ParticleCount(rarity: string?, visualEffects: number?, low: boolean?): number
 	if visualEffects == 2 then
 		return 0
@@ -605,7 +1140,6 @@ function ChestArenaRules.ParticleCount(rarity: string?, visualEffects: number?, 
 	return math.clamp(math.floor(count), 0, p.maxBurst)
 end
 
--- Teinte animée (Divin arc-en-ciel, Limited caméléon) à l'instant t ; couleur fixe si pas de cycle.
 function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: boolean?): Color3
 	local base = (if rarity then ChestArena.RarityGlow[rarity] else nil) or ChestArena.RarityGlow.Common
 	local cycle = if rarity then ChestArena.Cycles[rarity] else nil
@@ -623,14 +1157,12 @@ function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: b
 	return colors[i]:Lerp(colors[j], x - math.floor(x))
 end
 
--- ===== Cadrage de la révélation (Play du 2026-12-10 : objet gagné trop gros, il cachait le coffre) =====
+-- ===== Cadrage de la révélation =====
 
 local function positiveFinite(x: unknown): boolean
 	return typeof(x) == "number" and x == x and x > 0 and x < math.huge
 end
 
--- Taille (studs) de l'objet gagné à la révélation : Reveal.ScreenHeight de la hauteur de l'image à `distance` studs de
--- la caméra (champ vertical `fovDeg`), bornée à [Reveal.MinItemStuds, ItemSize]. Entrée invalide : ItemSize.
 function ChestArenaRules.RevealItemSize(distance: number, fovDeg: number): number
 	local cfg = ChestArena.Reveal
 	if not positiveFinite(distance) or not positiveFinite(fovDeg) or fovDeg >= 179 then
@@ -641,8 +1173,6 @@ function ChestArenaRules.RevealItemSize(distance: number, fovDeg: number): numbe
 	return math.clamp(cfg.ScreenHeight * visible, low, ChestArena.ItemSize)
 end
 
--- Caméra de la révélation : à `eye` (repère CameraZoom de l'Art), elle vise un peu SOUS l'objet gagné `item`, qui
--- apparaît Reveal.AboveCenter (part de la hauteur de l'image) au-dessus du centre. Objet sur l'œil : regard inchangé.
 function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number): CFrame
 	local distance = (item - eye).Magnitude
 	if distance < 1e-3 or not positiveFinite(fovDeg) or fovDeg >= 179 then
@@ -653,11 +1183,6 @@ function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number
 	return CFrame.lookAt(eye, item - straight.UpVector * drop)
 end
 
--- Relecture QA 2, S3-14 (2026-12-10) : écriture de `Enabled` d'un effet d'image du monde (ArenaLight.WriteEffect).
--- Pendant l'arène (`holding`), un effet du monde suivi (`tracked`) reste éteint : le souhait est NOTÉ et rendu à la
--- sortie (« Record »), qu'il soit d'allumer OU d'éteindre (une écriture `false` sur un effet déjà éteint ne déclenche
--- aucun signal : elle était perdue). Un effet du monde pas encore suivi est d'abord éteint puis noté (« SilenceRecord ») ;
--- hors arène, ou effet propre de l'arène (`own`) : écriture directe (« Write »).
 function ChestArenaRules.EffectWrite(
 	holding: boolean,
 	tracked: boolean,
