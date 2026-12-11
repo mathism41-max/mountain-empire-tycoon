@@ -4,7 +4,31 @@
 --   require(game.ServerStorage.UnitTests.RunAll)()
 -- Renvoie true si tous les tests passent ET si toutes les specs attendues sont présentes.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NewStartLayout =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local TestKit = require(script.Parent.TestKit)
+
+-- Nouveau début ALLUMÉ par défaut (Config/Features.NewStart, 2026-12-11) : les specs écrites avant l'allumage testent
+-- l'ANCIEN début (drapeau éteint quand elles ont été écrites). Plutôt que de les effacer, le drapeau est forcé à false
+-- (NewStartLayout.SetTestOverride) pendant leur chargement et leur exécution, puis rendu à la règle normale.
+-- NewStart.spec part de la même base et force lui-même true (ou la règle normale) dans ses tests (`with`, qui rend la
+-- dérogation précédente).
+-- Attention : la dérogation est celle du module partagé ; pendant RunAll, le jeu en cours voit aussi l'ancien début.
+-- Lancer RunAll dans un Play séparé de celui où l'on teste le début.
+
+-- Exécute `spec` avec l'ancien début forcé, puis rend TOUJOURS la règle normale (même en cas d'erreur).
+local function withOldStart(spec: TestKit.Spec): TestKit.Spec
+	return function(test: TestKit.TestFn)
+		NewStartLayout.SetTestOverride(false)
+		local ok, err = pcall(spec, test)
+		NewStartLayout.SetTestOverride(nil)
+		if not ok then
+			error(err, 0)
+		end
+	end
+end
 
 -- Specs attendues (jalons 1-5 D3, phases 2 et 3, vestiges et histoire du chapitre 1, alpha, refonte B1, passe PS5 P5) : une spec absente (fichier non synchronisé, renommé) compte comme un échec.
 local EXPECTED_SPECS = {
@@ -95,7 +119,7 @@ local EXPECTED_SPECS = {
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",
-	"NewStart.spec", -- 2026-12-11 : lot 0 du nouveau début (drapeau éteint, contrat Types/NewStart, identifiants de l'arche)
+	"NewStart.spec", -- 2026-12-11 : lot 0 du nouveau début (drapeau allumé le soir, contrat Types/NewStart, identifiants de l'arche)
 	"NewsPage.spec", -- 2026-12-10 : page « Nouveautés » (nouveau, bientôt, secrets ; décision du créateur), invite « Il te manque »
 	"Notices.spec",
 	"OpeningOff.spec", -- 2026-12-10 : ouverture du premier lancement retirée (Cinematics.OpeningEnabled, ChooseArrival)
@@ -237,9 +261,12 @@ return function(): boolean
 	end)
 	for _, child in children do
 		if child:IsA("ModuleScript") and child.Name:sub(-5) == ".spec" then
+			NewStartLayout.SetTestOverride(false)
 			local ok, spec = pcall(require, child)
+			NewStartLayout.SetTestOverride(nil)
 			if ok and typeof(spec) == "function" then
-				table.insert(specs, { name = child.Name, spec = spec :: TestKit.Spec })
+				local run = spec :: TestKit.Spec
+				table.insert(specs, { name = child.Name, spec = withOldStart(run) })
 			else
 				warn(`[UnitTests] Spec illisible {child.Name} : {spec}`)
 				table.insert(specs, {

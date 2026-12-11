@@ -91,9 +91,10 @@
 --                  « plaque = poser puis flèche », effets « +N ». Lu par Utilities/NewStartLayout.IsOn (lot 1 branché : positions
 --                  de Config/NewStart, zones Lift, ligne fixe, navette affichée, skieurs de l'ouverture à Welcome1,
 --                  client du café, skieurs équipés avant la location, cinématique au 2e client après le café). Éteint :
---                  rien ne change. En Studio, MET_Debug « NewStart true » l'allume pour UNE session (attribut, jamais
---                  sauvegardé). Lots 2 à 4 à brancher, puis allumer après : relecture QA (argent, sauvegarde), Play, test
---                  PS5 du créateur (jalon 1).
+--                  rien ne change. En Studio, MET_Debug « NewStart true|false » l'allume ou l'éteint pour UNE session
+--                  (attribut, jamais sauvegardé). ALLUMÉ le 2026-12-11 (lots 1 à 4 et 11 branchés, cinématique à la
+--                  réparation DEC-145, chocard retiré DEC-157, file des nouveautés DEC-158) pour le test du créateur sur
+--                  une partie neuve ; restent : relecture QA (argent, sauvegarde), migration des anciens profils (lot 13).
 
 -- Audit « revenir, acheter » (DEC-148 point 3, oui du créateur à A1-A8 avant la sortie ; Lead, 2026-12-11) :
 --   Notifications     : A1, « Me prévenir quand mon cadeau est prêt » proposé UNE fois juste après le 1er cadeau du
@@ -166,7 +167,10 @@ local Features: FeaturesConfig = table.freeze({
 	ChimneySmoke = true,
 	Chamois = true, -- 2026-12-10 : monde vivant 2 approuvé par le créateur (Play à faire ; animations pas encore publiées)
 	KidPass = true,
-	NewStart = false, -- 2026-12-11 : lot 1 du nouveau début branché derrière ce drapeau (ÉTEINT : rien ne change)
+	-- 2026-12-11 (soir, Studio Director) : ALLUMÉ par défaut pour le test du créateur sur une partie neuve (lots 1 à 4 et
+	-- 11, file des nouveautés, guides vus, liste de lancement ; chocard retiré du début, DEC-157). Studio : MET_Debug
+	-- « NewStart false » rend l'ancien début pour la session. Remettre à false rend exactement l'ancien début.
+	NewStart = true,
 	-- DEC-156 (2026-12-11, créateur) : liste de lancement (Config/Catalog.LaunchPool, Utilities/LaunchPool) : seuls ses
 	-- 65 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour « trésors ») :
 	-- tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).

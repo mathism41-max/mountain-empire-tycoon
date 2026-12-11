@@ -5,10 +5,12 @@
 -- (Config/ValleyTemplate, Config/Heritage, Config/SkillVisuals) : rien ne change pour le joueur ni pour les profils
 -- existants. Allumé = valeurs de Config/NewStart.
 --
--- Allumé si Config/Features.NewStart, ou (Studio seulement) si l'attribut ReplicatedStorage « MET_NewStart » vaut true :
--- posé par le SERVEUR (MET_Debug « NewStart », store _DEV), répliqué aux clients, jamais sauvegardé (il disparaît à la
--- fin du Play). Hors Studio, l'attribut est ignoré (un client ne peut rien allumer : il ne change de toute façon que
--- son propre affichage). Les specs forcent l'état par SetTestOverride.
+-- Allumé si Config/Features.NewStart (ALLUMÉ depuis le 2026-12-11), sauf en Studio si l'attribut ReplicatedStorage
+-- « MET_NewStart » est un booléen : il décide alors pour la session (true allume, false éteint). Posé par le SERVEUR
+-- (MET_Debug « NewStart », store _DEV), répliqué aux clients, jamais sauvegardé (il disparaît à la fin du Play). Hors
+-- Studio, l'attribut est ignoré (un client ne peut rien changer : il ne toucherait de toute façon que son propre
+-- affichage). Les specs forcent l'état par SetTestOverride (RunAll : ancien début comme base ;
+-- NewStart.spec force true dans ses tests).
 --
 -- Lecture À CHAQUE APPEL (pas de valeur figée au chargement) : la dérogation Studio peut s'allumer en cours de Play.
 -- Aucun service, aucune Remote ; Vector2 seulement (testable sans Instance hors de la lecture de l'attribut).
@@ -42,15 +44,25 @@ function NewStartLayout.IsOn(): boolean
 	if forced ~= nil then
 		return forced
 	end
-	if Features.NewStart then
-		return true
+	-- 2026-12-11 (drapeau allumé par défaut) : en Studio, l'attribut vaut dans LES DEUX SENS (true allume, false éteint
+	-- pour la session : retour à l'ancien début pour un ancien profil) ; absent : la Config décide.
+	if RunService:IsStudio() then
+		local session = ReplicatedStorage:GetAttribute(NewStartLayout.Attribute)
+		if typeof(session) == "boolean" then
+			return session
+		end
 	end
-	return RunService:IsStudio() and ReplicatedStorage:GetAttribute(NewStartLayout.Attribute) == true
+	return Features.NewStart
 end
 
 -- Specs seulement : force l'état (nil = retour à la règle normale).
 function NewStartLayout.SetTestOverride(on: boolean?)
 	testOverride = on
+end
+
+-- Specs seulement : dérogation en cours (nil = règle normale), pour la rendre après un test.
+function NewStartLayout.GetTestOverride(): boolean?
+	return testOverride
 end
 
 -- ===== Valeurs (mètres du repère local de la vallée) =====

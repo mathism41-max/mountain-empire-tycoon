@@ -1,5 +1,5 @@
 --!strict
--- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart éteint, contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone) ; lot 4 : parcours des plaques (NewStartProgression), téléski accordé, file d'avant l'ouverture (VisitorRules, liftClosed), Rental_N et Shop_N, HireFirst réservé, primes affichées. Propriétaire : lead-luau-developer.
+-- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart (allumé par défaut le 2026-12-11 ; base des tests : ancien début forcé par RunAll), contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone) ; lot 4 : parcours des plaques (NewStartProgression), téléski accordé, file d'avant l'ouverture (VisitorRules, liftClosed), Rental_N et Shop_N, HireFirst réservé, primes affichées. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -54,11 +54,13 @@ local function numbers(list: { number }): string
 	return table.concat(out, ",")
 end
 
--- Exécute `body` avec le drapeau forcé, puis rend TOUJOURS la règle normale (même en cas d'échec).
-local function with(on: boolean, body: () -> ())
+-- Exécute `body` avec le drapeau forcé (nil : règle normale), puis rend TOUJOURS la dérogation précédente (même en cas
+-- d'échec). Base de RunAll depuis le 2026-12-11 : ancien début forcé (false) ; les tests sans `with` le voient.
+local function with(on: boolean?, body: () -> ())
+	local previous = NewStartLayout.GetTestOverride()
 	NewStartLayout.SetTestOverride(on)
 	local ok, err = pcall(body)
-	NewStartLayout.SetTestOverride(nil)
+	NewStartLayout.SetTestOverride(previous)
 	if not ok then
 		error(err, 0)
 	end
@@ -75,9 +77,25 @@ local function liftZonesStuds(): { any }
 end
 
 return function(test: TestKit.TestFn)
-	test("drapeau NewStart éteint (lot 1 branché derrière lui)", function()
-		Equal(Features.NewStart, false, "Features.NewStart")
-		Equal(NewStartLayout.IsOn(), false, "NewStartLayout.IsOn sans dérogation")
+	-- 2026-12-11 (soir) : drapeau ALLUMÉ par défaut (test du créateur sur une partie neuve). Les tests de l'ancien début
+	-- ci-dessous le voient éteint : RunAll force false comme base, `with` force true ou rend la règle normale.
+	test("drapeau NewStart allumé par défaut (2026-12-11), dérogation de session en Studio", function()
+		Equal(Features.NewStart, true, "Features.NewStart")
+		with(nil, function()
+			local session = ReplicatedStorage:GetAttribute(NewStartLayout.Attribute)
+			if typeof(session) == "boolean" then
+				-- MET_Debug « NewStart true|false » posé dans ce Play : il décide pour la session.
+				Equal(NewStartLayout.IsOn(), session, "NewStartLayout.IsOn suit la dérogation de session")
+			else
+				Equal(NewStartLayout.IsOn(), true, "NewStartLayout.IsOn sans dérogation")
+			end
+		end)
+		with(false, function()
+			Equal(NewStartLayout.IsOn(), false, "dérogation de test : ancien début")
+		end)
+		with(true, function()
+			Equal(NewStartLayout.IsOn(), true, "dérogation de test : nouveau début")
+		end)
 	end)
 
 	test("listes du contrat", function()

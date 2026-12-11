@@ -257,7 +257,9 @@
 --                                                    panneau, vestiges et décors de l'arbre reposés ; reset = true : profil
 --                                                    NEUF d'abord (comme ResetProfile) puis réapparition ; nil : lecture.
 --                                                    reset = true REFUSÉ hors profil d'essai (TrialProfileRules) : le
---                                                    vrai profil player_<UserId> n'est jamais effacé par cette commande
+--                                                    vrai profil player_<UserId> n'est jamais effacé par cette commande.
+--                                                    Depuis le 2026-12-11 (Features.NewStart allumé), « false » éteint
+--                                                    vraiment pour la session (ancien début, ancien profil)
 -- Profil d'essai (2026-12-11, Utilities/TrialProfileRules) :
 --   D:Invoke("TrialProfile", on?, cible?)          -> Studio ET store _DEV ou mémoire. true : repère trialmode_<UserId>
 --                                                    allumé (nouvel essai), déconnexion ; au Play suivant, profil NEUF sur
@@ -1698,7 +1700,8 @@ COMMANDS.NewStart = function(on: unknown, reset: unknown, target: unknown): Repl
 			return { ok = false, error = refusal, trial = PlayerDataService.GetTrialInfo(resetTarget) }
 		end
 	end
-	ReplicatedStorage:SetAttribute(NewStartLayout.Attribute, if on then true else nil)
+	-- 2026-12-11 : booléen dans les deux sens (Features.NewStart est allumé : « NewStart false » rend l'ancien début).
+	ReplicatedStorage:SetAttribute(NewStartLayout.Attribute, on)
 	ValleyService.ApplyLayout()
 	local player = resolvePlayer(target)
 	local resetReply: Reply? = nil
