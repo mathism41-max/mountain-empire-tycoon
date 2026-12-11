@@ -9,6 +9,12 @@ local Station = require(script.Parent.Station)
 -- Attributs posés par le serveur sur l'objet Player (répliqués à tous les clients).
 local PlayerAttributes = table.freeze({
 	DataState = "DataState", -- string : "Loading" | "Loaded" (PlayerDataService)
+	-- boolean (relecture QA SAV-02, 2026-12-11 ; PlayerDataService) : true = la sauvegarde est EN ATTENTE (au moins
+	-- SessionLock.PendingAfterFailures écritures ratées de suite, panne DataStore) ; false = rétablie (première écriture
+	-- réussie) ; absent = jamais en attente pendant la session. Affichage seulement (bandeau ui-ux « Sauvegarde en
+	-- attente, ne quitte pas tout de suite ») ; le client ne décide rien. Même valeur que le signal serveur
+	-- PlayerDataService.SaveHealthChanged.
+	SavePending = "SavePending",
 	Cents = "Cents", -- number : solde en CENTIMES entiers (EconomyService, au chargement et à chaque mouvement)
 	-- Courbe B (DEC-093 ; posés SEULEMENT pour un profil v18, EconomyRenown.Enabled = true ; absents sinon : l'interface
 	-- tolère nil). Lecture seule côté client, aucune autorité.

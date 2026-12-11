@@ -244,7 +244,7 @@ return function(test: TestKit.TestFn)
 		Equal(b.saves, 1, "le doublon déjà confirmé n'écrit plus")
 	end)
 
-	test("Reçu avant le chargement du profil : NotProcessedYet, rien d'attribué", function()
+	test("ProcessReceipt sans profil (filet après l'attente) : NotProcessedYet, rien d'attribué", function()
 		local b = bench()
 		local decision, detail = receipt(b, "P-2", false)
 		Equal(decision, "NotProcessedYet")
@@ -255,6 +255,133 @@ return function(test: TestKit.TestFn)
 		-- Une fois chargé, Roblox renvoie le reçu : attribué une fois.
 		Equal((receipt(b, "P-2")), "Granted")
 		Equal(b.grants, 1)
+	end)
+
+	-- ===== Relecture QA SAV-01 (2026-12-11) : reçu présenté avant la fin du chargement =====
+
+	-- Chemin du service (handleReceipt) : AwaitProfile, puis ProcessReceipt sur le profil chargé. `loadAt` : instant
+	-- (horloge simulée) où le profil devient chargé (nil = jamais) ; `leaveAt` : instant du départ (nil = reste).
+	local function receiptOnArrival(
+		b: Bench,
+		purchaseId: string,
+		loadAt: number?,
+		leaveAt: number?
+	): (string, string, number)
+		local clock = 0
+		local loaded, detail = RobuxShopRules.AwaitProfile({
+			loaded = function(): boolean
+				return loadAt ~= nil and clock >= loadAt and (leaveAt == nil or clock < leaveAt)
+			end,
+			present = function(): boolean
+				return leaveAt == nil or clock < leaveAt
+			end,
+			clock = function(): number
+				return clock
+			end,
+			sleep = function(seconds: number)
+				clock += seconds
+			end,
+		})
+		if not loaded then
+			return "NotProcessedYet", detail, clock
+		end
+		local decision, receiptDetail = receipt(b, purchaseId)
+		return decision, receiptDetail, clock
+	end
+
+	test("SAV-01 : profil chargé pendant l'attente -> reçu accordé une fois, sans attendre un 2e envoi", function()
+		local b = bench()
+		local decision, detail, waited = receiptOnArrival(b, "P-20", 3)
+		Equal(decision, "Granted")
+		Equal(detail, "Saved")
+		Equal(b.grants, 1)
+		Equal(b.cents, 50_000)
+		True(waited >= 3 and waited < 3 + RobuxShopRules.ReceiptLoadPollSeconds + 1e-9, "attente jusqu'au chargement")
+		-- Roblox renvoie le même reçu plus tard (réponse perdue) : jamais recrédité.
+		Equal((receiptOnArrival(b, "P-20", 0)), "Granted")
+		Equal(b.grants, 1)
+	end)
+
+	test("SAV-01 : profil déjà chargé -> aucune attente", function()
+		local b = bench()
+		local decision, _, waited = receiptOnArrival(b, "P-21", 0)
+		Equal(decision, "Granted")
+		Equal(waited, 0)
+	end)
+
+	test("SAV-01 : joueur parti pendant l'attente -> NotProcessedYet, rien attribué ni écrit", function()
+		local b = bench()
+		local decision, detail = receiptOnArrival(b, "P-22", nil, 10)
+		Equal(decision, "NotProcessedYet")
+		Equal(detail, "NoPlayer")
+		Equal(b.grants, 0)
+		Equal(b.saves, 0)
+		Nil(b.purchases["P-22"])
+	end)
+
+	test(
+		"SAV-01 : profil jamais chargé -> NotProcessedYet après ReceiptLoadWaitSeconds (60 s), rien écrit",
+		function()
+			Equal(RobuxShopRules.ReceiptLoadWaitSeconds, 60)
+			local b = bench()
+			local decision, detail, waited = receiptOnArrival(b, "P-23", nil)
+			Equal(decision, "NotProcessedYet")
+			Equal(detail, "NotLoaded")
+			True(waited >= 60 and waited <= 60 + RobuxShopRules.ReceiptLoadPollSeconds, "borne de 60 s")
+			Equal(b.grants, 0)
+			Equal(b.saves, 0)
+		end
+	)
+
+	-- ===== Relecture QA SAV-03 (2026-12-11) : pass accordé seulement sur un « oui » de Roblox =====
+
+	-- `answers` : réponses successives de UserOwnsGamePassAsync (true / false / "err" = appel en échec) ; la dernière
+	-- se répète. `leaveAt` : départ du joueur (horloge simulée).
+	local function confirm(answers: { any }, leaveAt: number?): (boolean, string, number, number)
+		local clock, calls = 0, 0
+		local granted, detail = RobuxShopRules.ConfirmPass({
+			owns = function(): boolean?
+				calls += 1
+				local answer = answers[math.min(calls, #answers)]
+				return if answer == "err" then nil else answer
+			end,
+			present = function(): boolean
+				return leaveAt == nil or clock < leaveAt
+			end,
+			clock = function(): number
+				return clock
+			end,
+			sleep = function(seconds: number)
+				clock += seconds
+			end,
+		})
+		return granted, detail, calls, clock
+	end
+
+	test("SAV-03 : « acheté » annoncé mais Roblox répond « non » -> pass NON accordé (60 s au plus)", function()
+		local granted, detail, calls, waited = confirm({ false })
+		Equal(granted, false)
+		Equal(detail, "NotOwned")
+		True(waited >= RobuxShopRules.PassConfirmSeconds, "interrogé jusqu'à l'échéance")
+		True(waited <= RobuxShopRules.PassConfirmSeconds + RobuxShopRules.PassConfirmEverySeconds, "borné")
+		True(calls >= 2, "plusieurs essais")
+	end)
+
+	test("SAV-03 : vrai acheteur : « non » (cache), puis « oui » -> accordé au premier « oui »", function()
+		local granted, detail, calls, waited = confirm({ false, "err", true })
+		Equal(granted, true)
+		Equal(detail, "Owned")
+		Equal(calls, 3)
+		Equal(waited, 2 * RobuxShopRules.PassConfirmEverySeconds)
+	end)
+
+	test("SAV-03 : appels en échec jusqu'au bout -> non accordé (Unknown) ; joueur parti -> NoPlayer", function()
+		local granted, detail = confirm({ "err" })
+		Equal(granted, false)
+		Equal(detail, "Unknown")
+		local left, why = confirm({ false }, 4)
+		Equal(left, false)
+		Equal(why, "NoPlayer")
 	end)
 
 	test("Écriture ratée : NotProcessedYet ; reçu renvoyé : écriture refaite, jamais de 2e crédit", function()

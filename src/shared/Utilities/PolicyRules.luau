@@ -50,6 +50,19 @@ function PolicyRules.IsRestricted(state: PolicyState?): boolean
 	return not state.known or state.restricted
 end
 
+-- Relecture QA S3-19 (2026-12-11) : attente avant le n-ième NOUVEL essai de GetPolicyInfoForPlayerAsync (n >= 1) :
+-- 5 s, 15 s, puis toutes les 60 s TANT QUE la réponse est inconnue (avant : abandon après 3 essais, joueur restreint
+-- toute la session). Le refus par défaut reste en place pendant l'attente.
+PolicyRules.RetryDelays = table.freeze({ 5, 15 })
+PolicyRules.SlowRetrySeconds = 60
+
+function PolicyRules.RetryDelay(attempt: number): number
+	if typeof(attempt) ~= "number" or attempt ~= attempt or attempt < 1 then
+		return PolicyRules.RetryDelays[1]
+	end
+	return PolicyRules.RetryDelays[math.floor(attempt)] or PolicyRules.SlowRetrySeconds
+end
+
 -- Raison du refus d'un achat de coffre en € (nil : permis).
 function PolicyRules.PaidChestRefusal(state: PolicyState?): "RegionRestricted"?
 	return if PolicyRules.IsRestricted(state) then "RegionRestricted" else nil

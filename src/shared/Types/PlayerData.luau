@@ -197,7 +197,7 @@ export type PlayerData = {
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
 	-- Boutique Robux (DEC-118, Services/RobuxShopService ; Utilities/RobuxShopRules) : reçus (PurchaseId -> os.time() de
-	-- l'attribution, 32 au plus) et état du pack « Pionnier » sous les clés réservées « ~pk… » (absentes = 0). Même
+	-- l'attribution, Monetization.ReceiptHistoryMax au plus : 4 aujourd'hui) et état du pack « Pionnier » sous les clés réservées « ~pk… » (absentes = 0). Même
 	-- forme qu'avant (texte -> entier) : aucune version du schéma ; reconcile recopie toute clé texte à valeur entière.
 	processedPurchases: { [string]: number },
 }
@@ -1575,9 +1575,39 @@ function PlayerData.DeepCopy<T>(value: T): T
 	return copy :: any
 end
 
+-- Champs numériques recopiés tels quels par Encode (relecture QA SAV-07) : un NaN ou un infini ferait échouer TOUTES
+-- les sauvegardes de la session. Remplacement sur le disque seulement (le profil vivant n'est pas touché) : 0 pour
+-- un NaN ou -infini, la borne haute pour +infini ; l'appelant (PlayerDataService) préfère la dernière valeur écrite.
+local FINITE_FIELDS: { { name: string, high: () -> number } } = {
+	{
+		name = "cents",
+		high = function(): number
+			return Limits.MaxCents
+		end,
+	},
+	{
+		name = "reputation",
+		high = function(): number
+			return Economy.Reputation.Max
+		end,
+	},
+}
+
 -- Forme sur disque d'un profil en mémoire (copie indépendante). Deuxième valeur : objets de station écartés
--- au codage (0 en fonctionnement normal ; > 0 = anomalie à journaliser).
-function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
+-- au codage (0 en fonctionnement normal ; > 0 = anomalie à journaliser). Troisième valeur (SAV-07) : noms des champs
+-- non finis remplacés (vide en fonctionnement normal ; sinon anomalie à journaliser).
+function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number, { string })
+	local nonFinite: { string } = {}
+	local finite: { [string]: number } = {}
+	for _, field in FINITE_FIELDS do
+		local value = (data :: any)[field.name]
+		if isFinite(value) then
+			finite[field.name] = value
+		else
+			table.insert(nonFinite, field.name)
+			finite[field.name] = if value == math.huge then field.high() else 0
+		end
+	end
 	local station, dropped = StationCodec.Encode(data.station)
 	local models = StationModelSave.Encode(data.models)
 	local alpha = AlphaSave.Encode(data)
@@ -1592,12 +1622,12 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	})
 	return {
 		schemaVersion = data.schemaVersion,
-		cents = data.cents,
+		cents = finite.cents,
 		startingBalanceGranted = data.startingBalanceGranted,
 		station = station,
 		stats = table.clone(data.stats),
 		objectivesCompleted = table.clone(data.objectivesCompleted),
-		reputation = data.reputation,
+		reputation = finite.reputation,
 		stars = data.stars,
 		giftsPending = data.giftsPending,
 		settings = SettingsRules.Encode(data.settings),
@@ -1642,7 +1672,8 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		lastLogoutAt = data.lastLogoutAt,
 		processedPurchases = table.clone(data.processedPurchases),
 	},
-		dropped
+		dropped,
+		nonFinite
 end
 
 return table.freeze(PlayerData)

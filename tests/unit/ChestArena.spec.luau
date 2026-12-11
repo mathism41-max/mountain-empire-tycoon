@@ -11,6 +11,7 @@ local ChestArenaMotion = require(Shared.Config.ChestArenaMotion)
 local ChestArenaRules = require(Shared.Utilities.ChestArenaRules)
 local EconomyShop = require(Shared.Config.EconomyShop)
 local Rarities = require(Shared.Config.Rarities)
+local ReasonGate = require(Shared.Utilities.ReasonGate)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Near, Nil = TestKit.Equal, TestKit.True, TestKit.Near, TestKit.Nil
@@ -419,4 +420,28 @@ return function(test: TestKit.TestFn)
 		Equal(ChestArenaRules.EffectWrite(true, false, false), "SilenceRecord", "effet nouveau : éteint puis noté")
 		Equal(ChestArenaRules.EffectWrite(true, true, true), "Write", "effet propre de l'arène : jamais touché")
 	end)
+
+	test(
+		"QA S3-27 : invites coupées par raisons CUMULÉES ; rendues seulement quand la dernière raison tombe",
+		function()
+			local applied: { boolean } = {}
+			local gate = ReasonGate.new(function(blocked: boolean)
+				table.insert(applied, blocked)
+			end)
+			True(not gate:IsBlocked())
+			True(gate:Set("ChestArena", true), "coupé")
+			True(not gate:Set("Cinematic", true), "2e raison : rien ne change")
+			True(not gate:Set("ChestArena", false), "l'arène finit : la cinématique garde les invites coupées")
+			True(gate:IsBlocked())
+			True(gate:Has("Cinematic") and not gate:Has("ChestArena"))
+			True(gate:Set("Cinematic", false), "dernière raison levée : rendu")
+			True(not gate:IsBlocked())
+			Equal(#applied, 2, "un seul effet par changement")
+			Equal(applied[1], true)
+			Equal(applied[2], false)
+			True(not gate:Set("", true), "raison vide ignorée")
+			True(not gate:Set("ChestArena", false), "levée en double : sans effet")
+			Equal(gate:Count(), 0)
+		end
+	)
 end

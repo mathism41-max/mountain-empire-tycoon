@@ -13,8 +13,10 @@
 --   Roblox (PromptProductPurchase / PromptGamePassPurchase). Aucun prix, montant ni identifiant Roblox ne vient du client.
 -- - ProcessReceipt défini UNE fois, ici (MarketplaceService.ProcessReceipt). Idempotent (RobuxShopRules.ProcessReceipt) :
 --   PurchaseId inscrit dans profile.Data.processedPurchases dans le MÊME pas synchrone que l'attribution, puis
---   PlayerDataService.SaveAsync ; PurchaseGranted seulement après une écriture confirmée ; NotProcessedYet si le profil
---   n'est pas chargé, si le drapeau est éteint ou si l'écriture échoue. Jamais de double crédit, jamais de crédit perdu.
+--   PlayerDataService.SaveAsync ; PurchaseGranted seulement après une écriture confirmée ; NotProcessedYet si le drapeau
+--   est éteint ou si l'écriture échoue. Jamais de double crédit, jamais de crédit perdu. Relecture QA SAV-01
+--   (2026-12-11) : reçu présenté avant la fin du chargement -> attente du profil tant que le joueur est là, au plus
+--   RobuxShopRules.ReceiptLoadWaitSeconds (60 s), puis NotProcessedYet ("NotLoaded" / "NoPlayer") sans rien écrire.
 -- - Pack « Pionnier » : une seule fois par joueur (MarkBought) ; proposé à partir du carnet d'Émile, pendant 24 h
 --   RÉELLES (os.time du serveur) depuis la 1re proposition, minuteur gardé dans la sauvegarde ; un reçu arrivé après la
 --   fin de la fenêtre est quand même accordé (le joueur a payé). Argent et ×2 versés AU CARNET (achat avant : ils
@@ -34,7 +36,9 @@
 --   pendant un temporaire plus fort ou égal (RobuxShopRules.TickBoost).
 -- - Pass ×2 acquis pendant le ×2 du pack : les secondes restantes deviennent de la recette de base en € (prorata,
 --   RobuxShopRules.ConvertBoost), ×2 du pack arrêté.
--- - Passes : Services/RobuxPasses (UserOwnsGamePassAsync sous pcall, cache, PromptGamePassPurchaseFinished SERVEUR).
+-- - Passes : Services/RobuxPasses (UserOwnsGamePassAsync sous pcall, cache). Relecture QA SAV-03 : sur
+--   PromptGamePassPurchaseFinished « acheté », le pass n'est accordé qu'après un « oui » de UserOwnsGamePassAsync
+--   (RobuxPasses.ConfirmPurchase, toutes les 3 s pendant 60 s au plus).
 -- - Prix : GetProductInfoAsync sous pcall (GetProductInfo est dépréciée), relu toutes les
 --   Monetization.PriceRefreshSeconds ; inconnu = 0 (rien affiché).
 -- - Entonnoir d'analyse (relecture QA M1) : TelemetryService.SetShopGate(isOn) branché au Start.
@@ -431,9 +435,29 @@ local function pendingOf(player: Player): { [string]: boolean }
 	return pending
 end
 
+-- TP-4 (MET_Debug « RobuxReceiptBeforeLoad », Studio ET store de test) : profil vu « non chargé » jusqu'à cette heure
+-- (os.clock) pour CE joueur, le temps de rejouer un reçu présenté avant la fin du chargement.
+local debugHideProfileUntil: { [Player]: number } = {}
+local debugJoinReceipt: string? = nil -- TP-4 : reçu armé par MET_Debug « RobuxReceiptOnJoin »
+
+local function profileOf(player: Player): PlayerDataService.Profile?
+	local hidden = debugHideProfileUntil[player]
+	if hidden ~= nil then
+		if os.clock() < hidden then
+			return nil
+		end
+		debugHideProfileUntil[player] = nil
+	end
+	return PlayerDataService.GetProfile(player)
+end
+
 -- Reçu d'un produit de développeur. `info` : ReceiptInfo de Roblox (PlayerId, ProductId, PurchaseId…).
-local function handleReceipt(info: { [string]: any }): (Enum.ProductPurchaseDecision, string)
-	local offer = if typeof(info.ProductId) == "number" then offerOfId("Product", info.ProductId) else nil
+-- `forcedOffer` : MET_Debug seulement (Studio ET store de test : produit pas encore créé, identifiant à 0).
+local function handleReceipt(info: { [string]: any }, forcedOffer: OfferId?): (Enum.ProductPurchaseDecision, string)
+	local offer = if forcedOffer ~= nil and FeatureGate.OverridesAllowed()
+		then forcedOffer
+		elseif typeof(info.ProductId) == "number" then offerOfId("Product", info.ProductId)
+		else nil
 	if offer == nil then
 		recordAnomaly("unknownProduct", `produit inconnu {tostring(info.ProductId)}`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet, "UnknownProduct"
@@ -445,7 +469,33 @@ local function handleReceipt(info: { [string]: any }): (Enum.ProductPurchaseDeci
 	if not isOn(player) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet, "Disabled"
 	end
-	local profile = PlayerDataService.GetProfile(player)
+	-- Relecture QA SAV-01 : reçu présenté à l'arrivée, avant la fin du chargement : on ATTEND le profil tant que le
+	-- joueur est là (RobuxShopRules.ReceiptLoadWaitSeconds au plus) au lieu d'un NotProcessedYet immédiat.
+	local who = player
+	local loaded, waitDetail = RobuxShopRules.AwaitProfile({
+		loaded = function(): boolean
+			return profileOf(who) ~= nil
+		end,
+		present = function(): boolean
+			return who.Parent == Players
+		end,
+		clock = os.clock,
+		sleep = function(seconds: number)
+			task.wait(seconds)
+		end,
+	})
+	if not loaded then
+		print(
+			`[RobuxShop] Reçu {tostring(info.PurchaseId)} ({offer}) de {player.UserId} : attente du profil {waitDetail}`
+		)
+		return Enum.ProductPurchaseDecision.NotProcessedYet, waitDetail
+	end
+	if waitDetail == "Waited" then
+		print(
+			`[RobuxShop] Reçu {tostring(info.PurchaseId)} ({offer}) de {player.UserId} : profil chargé pendant l'attente`
+		)
+	end
+	local profile = profileOf(player)
 	local decision, detail = RobuxShopRules.ProcessReceipt({
 		purchases = if profile then profile.Data.processedPurchases else nil,
 		purchaseId = info.PurchaseId,
@@ -673,6 +723,10 @@ RobuxShopService.Help = {
 	"RobuxReceipt(purchaseId?, joueur?) : Studio : rejoue un reçu du pack (ProcessReceipt réel, même PurchaseId = doublon)",
 	'RobuxPass("Vip"|"X2", joueur?) : Studio : pass reconnu comme acheté pour la session',
 	"RobuxPackReset(joueur?) : Studio : efface l'état du pack (offre, achat, versement, ×2)",
+	"RobuxReceiptBeforeLoad(secondes?, purchaseId?, joueur?) : Studio : reçu du pack présenté alors que le profil est vu "
+		.. "« non chargé » pendant N s (5 par défaut, 0 à 90 ; SAV-01, TP-4) ; produit à 0 accepté (Studio seulement)",
+	"RobuxReceiptOnJoin(purchaseId?) : Studio : reçu du pack présenté à la PROCHAINE arrivée d'un joueur, avant son "
+		.. "chargement (boutique allumée pour lui ; SAV-01, TP-4)",
 }
 
 function RobuxShopService.Register(
@@ -777,6 +831,58 @@ function RobuxShopService.Register(
 		publish(player)
 		return { ok = true }
 	end
+	-- TP-4 (relecture QA SAV-01) : reçu présenté pendant que le profil est vu « non chargé » (chemin réel de
+	-- handleReceipt, attente comprise). Réponse tout de suite ; le résultat du reçu est imprimé ([RobuxShop] Reçu …).
+	commands.RobuxReceiptBeforeLoad = function(seconds: unknown, purchaseId: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not studioOnly() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		local hide = if typeof(seconds) == "number" and seconds == seconds then math.clamp(seconds, 0, 90) else 5
+		local id = if typeof(purchaseId) == "string" then purchaseId else `debug-{os.time()}-{math.random(1, 1e6)}`
+		debugHideProfileUntil[player] = os.clock() + hide
+		task.spawn(function()
+			local ok, decision, detail = pcall(handleReceipt, {
+				PlayerId = player.UserId,
+				ProductId = Monetization.Offers.Pack.Id,
+				PurchaseId = id,
+			}, "Pack")
+			print(
+				`[RobuxShop] MET_Debug RobuxReceiptBeforeLoad {id} : `
+					.. (if ok then `{(decision :: any).Name} ({detail})` else `erreur {decision}`)
+			)
+		end)
+		return { ok = true, purchaseId = id, hiddenSeconds = hide, waitMax = RobuxShopRules.ReceiptLoadWaitSeconds }
+	end
+	commands.RobuxReceiptOnJoin = function(purchaseId: unknown): Reply
+		if not studioOnly() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		debugJoinReceipt = if typeof(purchaseId) == "string" then purchaseId else `debug-join-{os.time()}`
+		return { ok = true, purchaseId = debugJoinReceipt, note = "présenté à la prochaine arrivée d'un joueur" }
+	end
+end
+
+-- TP-4 : reçu armé par RobuxReceiptOnJoin, présenté dès l'arrivée (avant la fin du chargement). Studio ET store de test.
+local function onDebugJoin(player: Player)
+	local id = debugJoinReceipt
+	if id == nil or not FeatureGate.OverridesAllowed() then
+		return
+	end
+	debugJoinReceipt = nil
+	FeatureGate.SetOverride(FEATURE, player, true)
+	local ok, decision, detail = pcall(handleReceipt, {
+		PlayerId = player.UserId,
+		ProductId = Monetization.Offers.Pack.Id,
+		PurchaseId = id,
+	}, "Pack")
+	print(
+		`[RobuxShop] MET_Debug RobuxReceiptOnJoin {id} : `
+			.. (if ok then `{(decision :: any).Name} ({detail})` else `erreur {decision}`)
+	)
 end
 
 -- ===== Cycle de vie =====
@@ -801,8 +907,14 @@ function RobuxShopService.Start()
 			end
 			closePrompt(player, offer, purchased)
 			if purchased and isOn(player) then
-				RobuxPasses.SetOwned(player, offer :: any)
-				TelemetryService.ShopPurchaseCredited(player, Monetization.Offers[offer].Analytics)
+				-- Relecture QA SAV-03 : « acheté » ne suffit pas (événement peut-être falsifiable) : le pass n'est accordé
+				-- qu'après un « oui » de UserOwnsGamePassAsync (RobuxPasses.ConfirmPurchase, 60 s au plus).
+				local alreadyOwned = RobuxPasses.Owns(player, offer :: any)
+				task.spawn(function()
+					if RobuxPasses.ConfirmPurchase(player, offer :: any) and not alreadyOwned then
+						TelemetryService.ShopPurchaseCredited(player, Monetization.Offers[offer].Analytics)
+					end
+				end)
 			end
 		end
 	)
@@ -846,7 +958,14 @@ function RobuxShopService.Start()
 			onLoaded(player)
 		end
 	end)
+	-- TP-4 (MET_Debug « RobuxReceiptOnJoin », Studio ET store de test seulement ; sans effet sinon).
+	Players.PlayerAdded:Connect(function(player: Player)
+		if debugJoinReceipt ~= nil then
+			task.spawn(onDebugJoin, player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
+		debugHideProfileUntil[player] = nil
 		pendingReceipts[player] = nil
 		prompts[player] = nil
 		packAwaiting[player] = nil

@@ -442,6 +442,28 @@ export type Applied = {
 -- Éclats d'un Limited de coffre déjà possédé (valeur d'un doublon Divine, CHANCES_PAR_OBJET §7).
 ChestRules.LimitedOwnedShards = EconomyShop.DuplicateShards.Divine or 1_000
 
+-- Relecture QA S3-18 (2026-12-11) : plus gros gain d'éclats possible en UN tirage, quel que soit le coffre : plus gros
+-- doublon (DuplicateShards, garde-fou du Limited compris) + diamant déjà possédé. Borne prudente (un tirage réel en
+-- donne au plus autant).
+local function maxShardsPerDraw(): number
+	local biggest = ChestRules.LimitedOwnedShards
+	for _, shards in EconomyShop.DuplicateShards :: { [string]: number } do
+		biggest = math.max(biggest, shards)
+	end
+	return biggest + EconomyShop.Surprises.DiamondOwnedShards
+end
+ChestRules.MaxShardsPerDraw = maxShardsPerDraw()
+
+-- S3-18 : le refus « Cap » (plafond des éclats) est décidé AVANT le tirage, d'après les éclats déjà possédés : un
+-- tirage qui POURRAIT dépasser Limits.SchemaMaxShards est refusé, quel que soit son résultat. Avant : seul un tirage
+-- qui donnait des éclats était refusé, gratuitement et sans avancer la pitié (relance gratuite jusqu'à un objet neuf).
+function ChestRules.ShardCapBlocks(shards: number): boolean
+	if typeof(shards) ~= "number" or shards ~= shards then
+		return true
+	end
+	return shards + ChestRules.MaxShardsPerDraw > Limits.SchemaMaxShards
+end
+
 -- Vrai si l'objet est un Limited (rareté "Limited" du catalogue).
 function ChestRules.IsLimited(item: string): boolean
 	local entry = Catalog.ById[item]

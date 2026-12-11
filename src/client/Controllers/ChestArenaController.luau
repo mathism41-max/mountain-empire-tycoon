@@ -48,7 +48,6 @@
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -70,6 +69,7 @@ local ArenaScene = require(Client:WaitForChild("ChestArena"):WaitForChild("Arena
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(Client:WaitForChild("UI"):WaitForChild("Strings"))
 
+local PromptGate = require(script.Parent:WaitForChild("PromptGate"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 type ArenaRequest = Types.ArenaRequest
@@ -110,7 +110,6 @@ type Saved = {
 	subject: Instance?,
 	cframe: CFrame,
 	fov: number,
-	prompts: boolean,
 	controls: any, -- ControlModule du PlayerModule de Roblox (module du moteur sans type exporté)
 	paused: boolean, -- gel « ChestArena » posé (levé une seule fois par giveBack)
 }
@@ -251,16 +250,41 @@ end
 
 -- ===== Caméra, contrôles, invites =====
 
+-- Relecture QA S3-28 (2026-12-11) : PlayerScripts trouvé par sa CLASSE (le nom peut changer) ; le PlayerModule de Roblox
+-- n'a pas de classe propre : nom attendu, puis un ModuleScript enfant dont le nom contient « PlayerModule » (variante
+-- renommée) et qui expose GetControls ; aucun autre module n'est chargé. Introuvable : une seule
+-- ligne dans la sortie, et le gel de BuildController (raison « ChestArena ») reste le filet des contrôles.
+local controlWarned = false
+
 local function controlModule(): any
 	local ok, result = pcall(function(): any
-		local scripts = player:FindFirstChild("PlayerScripts")
-		local module = if scripts then scripts:FindFirstChild("PlayerModule") else nil
-		if module and module:IsA("ModuleScript") then
-			return (require(module) :: any):GetControls()
+		local scripts = player:FindFirstChildOfClass("PlayerScripts")
+		if scripts == nil then
+			return nil
+		end
+		local named = scripts:FindFirstChild("PlayerModule")
+		local candidates: { Instance } = if named then { named } else scripts:GetChildren()
+		for _, module in candidates do
+			if
+				module:IsA("ModuleScript")
+				and string.find(string.lower(module.Name), "playermodule", 1, true) ~= nil
+			then
+				local loaded, api = pcall(require, module)
+				if loaded and typeof(api) == "table" and typeof((api :: any).GetControls) == "function" then
+					return (api :: any):GetControls()
+				end
+			end
 		end
 		return nil
 	end)
-	return if ok then result else nil
+	local controls = if ok then result else nil
+	if controls == nil and not controlWarned then
+		controlWarned = true
+		warn(
+			"[ChestArena] module des contrôles introuvable : contrôles coupés par le gel de BuildController seulement"
+		)
+	end
+	return controls
 end
 
 -- Gel propre à l'arène (raison cumulée avec les autres dans BuildController). Require paresseux : BuildController
@@ -289,7 +313,6 @@ local function takeOver(p: Playback, camera: Camera)
 		subject = camera.CameraSubject,
 		cframe = camera.CFrame,
 		fov = camera.FieldOfView,
-		prompts = ProximityPromptService.Enabled,
 		controls = controls,
 		paused = true,
 	}
@@ -299,7 +322,8 @@ local function takeOver(p: Playback, camera: Camera)
 			controls:Disable()
 		end)
 	end
-	ProximityPromptService.Enabled = false
+	-- Relecture QA S3-27 : raison cumulée (Controllers/PromptGate), jamais l'état lu au départ puis réécrit.
+	PromptGate.Set(PAUSE_REASON, true)
 end
 
 -- Rend la caméra, les contrôles et les invites ; range l'arène. Chaque étape sous pcall : rien ne reste bloqué.
@@ -339,9 +363,7 @@ local function giveBack(p: Playback)
 			controls:Enable()
 		end)
 	end
-	pcall(function()
-		ProximityPromptService.Enabled = saved.prompts
-	end)
+	pcall(PromptGate.Set, PAUSE_REASON, false)
 	if saved.paused then
 		setPaused(false)
 	end
