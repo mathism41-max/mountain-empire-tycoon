@@ -86,9 +86,12 @@ local function write(instance: Instance, property: string, value: any)
 end
 
 function Foley.Preload()
-	local assets: { string } = {}
+	-- 2026-12-11 : des objets Sound (une chaîne seule serait préchargée comme une image et le son ne chargerait pas).
+	local assets: { Instance } = {}
 	for _, sound in CFG.FoleySounds do
-		table.insert(assets, sound.asset)
+		local probe = Instance.new("Sound")
+		probe.SoundId = sound.asset
+		table.insert(assets, probe)
 	end
 	task.spawn(function()
 		local ok, err = pcall(function()

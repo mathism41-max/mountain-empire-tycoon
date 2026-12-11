@@ -55,6 +55,9 @@ end
 local function applySkis(player: Player, entry: Tracked)
 	RarityFx.Detach(entry.handle)
 	entry.handle = nil
+	if tracked[player] ~= entry then
+		return -- QA 2026-12-11 : appel différé (ChildAdded) arrivé après le départ du joueur : aucun handle orphelin
+	end
 	local model = wornSkis(entry.character)
 	entry.skisModel = model
 	if model == nil then

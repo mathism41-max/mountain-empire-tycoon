@@ -538,8 +538,15 @@ local function onPlayerRemoving(player: Player)
 		connection:Disconnect()
 	end
 	task.spawn(function()
-		schedule(player, session)
-		sessions[player] = nil
+		-- QA 2026-12-11 : une erreur de schedule ne doit pas laisser la session en mémoire.
+		local ok, err = pcall(schedule, player, session)
+		if sessions[player] == session then
+			sessions[player] = nil
+		end
+		if not ok then
+			counters.lastError = tostring(err)
+			warn(`[Community] Envoi prévu au départ : {err}`)
+		end
 	end)
 end
 
@@ -674,8 +681,12 @@ function CommunityService.Start()
 			if not session.scheduled then
 				pending += 1
 				task.spawn(function()
-					schedule(player, session)
+					-- QA 2026-12-11 : compteur rendu même en cas d'erreur (sinon attente jusqu'à l'échéance).
+					local ok, err = pcall(schedule, player, session)
 					pending -= 1
+					if not ok then
+						counters.lastError = tostring(err)
+					end
 				end)
 			end
 		end

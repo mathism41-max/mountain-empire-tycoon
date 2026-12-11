@@ -167,11 +167,11 @@ local Features: FeaturesConfig = table.freeze({
 	KidPass = true,
 	NewStart = false, -- 2026-12-11 : lot 1 du nouveau début branché derrière ce drapeau (ÉTEINT : rien ne change)
 	-- 2026-12-11 (DEC-148, A1-A8) : allumés mais inertes tant que le créateur n'a pas renseigné Config/Community.
-	Notifications = true,
-	GroupGift = true,
+	Notifications = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	GroupGift = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	WeeklyLeaderboard = true, -- suit Leaderboards (éteint aujourd'hui)
-	OfflineBox = true,
-	GiftAnalytics = true,
+	OfflineBox = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	GiftAnalytics = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
 	Experiments = false, -- tests A/B : éteints par défaut (demande du Studio Director)
 })
 
