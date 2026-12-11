@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan du nouveau début</title>
+<meta name="claude:search" content="Plan vu de dessus du début d'un jeu de station de ski : arrêt de navette, arche d'entrée, petite place avec sapin et feu, café, buvette, guichet et téléski sur un seul axe, avec une boucle à sens unique. Légende à droite avec les distances et temps de marche, comparés à l'ancien début en gris.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plan d'architecte clair, à valider d'un coup d'œil
+   IDEA: le même plan vu de dessus que celui du village (carte à gauche, légende à droite)
+   PICTURE: la carte SVG du début, neige, allée, boucle fléchée
+   COLOUR and TYPE: neige blanc bleuté, allée bois, orange = joueur, bleu = skieurs ; Jost
+   LAYOUT: carte 60 %, légende 40 %, empilé sous 900px */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f9,#11161c);--ink:light-dark(#1d2633,#e6ecf2);--mute:light-dark(#5b6878,#9aa8b8);--panel:light-dark(#fff,#18202a);--line:light-dark(#d7dee6,#2a3542)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:0;max-width:1500px;margin:0 auto}
+.map{padding:16px;background:#dfe7dc}@media(min-width:901px){.map svg{position:sticky;top:16px}}
+.map svg{width:100%;height:auto;display:block;background:#f4f7fa;border-radius:6px}
+.leg{padding:28px clamp(16px,3vw,36px);background:var(--panel);border-left:3px solid #26364a}
+h1{font-size:38px;line-height:1.05;margin:0 0 4px;font-weight:600}
+h2{font-size:22px;margin:26px 0 8px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 14px}
+.k{display:grid;grid-template-columns:34px 1fr;gap:6px 12px;align-items:center;font-size:15px}
+.sw{width:34px;height:22px;border-radius:3px;border:1px solid #0003}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+ol{padding-left:20px;margin:6px 0}li{margin:3px 0}
+.note{font-size:14px;color:var(--mute)}
+.box{background:light-dark(#eef7ee,#16261a);border-left:4px solid #2f9e44;padding:10px 14px;border-radius:4px;margin-top:10px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid #26364a;background:var(--panel);color:var(--ink);cursor:pointer;margin-top:10px}
+button:focus-visible{outline:3px solid #f08c00;outline-offset:2px}
+.old{transition:opacity .3s}.hide .old{opacity:0}
+@media(prefers-reduced-motion:reduce){.old{transition:none}.pulse{animation:none!important}}
+.pulse{animation:p 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes p{50%{transform:translateY(-4px) scale(1.12)}}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.leg{border-left:0;border-top:3px solid #26364a}}
+</style></head><body>
+<div class="wrap">
+<div class="map" id="mapbox"><svg id="m" viewBox="0 0 720 830" role="img" aria-label="Plan vu de dessus du nouveau début"></svg></div>
+<div class="leg">
+<h1>Nouveau début</h1>
+<p class="sub">plan vu de dessus, devant la station (proposition du 11/12/2026, à valider)</p>
+<p class="note"><b>Nouveau :</b> l'axe du début est maintenant dans le prolongement de la Grand-Rue du village. De la gare du village jusqu'au téléski, tout est sur une seule ligne droite. Le village qui pousse avec l'arche est dessiné plus bas.</p><p class="note">Couleurs = nouveau début proposé. Gris en pointillés = début actuel (positions réelles de la Config du jeu). Montagne en haut, village et navette en bas. Comme sur le plan du village, on regarde la montagne : ta gauche est à gauche. Rien n'est construit dans le jeu.</p>
+<button id="tg" aria-pressed="true">Cacher l'ancien début (gris)</button>
+<div class="k" style="margin-top:16px" id="keys"></div>
+
+<h2>Récapitulatif des décisions du 11/12</h2>
+<ol class="recap">
+<li>Tout est sur un axe droit, dans le prolongement de la Grand-Rue : navette (toutes les 45 s), allée, apparition face à l'arche, arche, place (sapin et feu), guichet, téléski.</li>
+<li>L'arche est proche, droite, abîmée au début, puis de plus en plus belle.</li>
+<li>Le café est à gauche (réparé dans les 2-3 premières minutes) et la buvette à droite (une simple plaque). Le téléski est débloqué par la cinématique, avant 3 min.</li>
+<li>Le tour se fait à sens unique (environ 20 s), sans petit décor à plaques au début. Les pas au sol ne mènent qu'à ce qui fait avancer.</li>
+<li>La plaque pose l'objet. Ensuite, une flèche verte et un contour lumineux ouvrent une petite fiche d'amélioration.</li>
+<li>Il n'y a qu'une seule plaque skieurs, à l'arche. Ses 10 niveaux reprennent les plaques « Venir », avec les mêmes prix et les mêmes gains. La navette grandit avec les niveaux.</li>
+<li>L'arche (60 améliorations) fait pousser les rues, les allées, les places, les lampadaires et les murets du grand village, en haut et en bas.</li>
+<li>Le grand village (120 maisons) est là dès la sortie. Les lotissements, les maisons endormies, les hôtels et les bâtiments gardent leurs plaques. Les 5 quartiers sortent aux paliers de renommée.</li>
+<li>À chaque achat, une scène de croissance d'environ 2 s. Seul le prochain morceau est montré, en hologramme bleu très léger.</li>
+<li>Le village rapporte de l'argent et de la beauté.</li>
+<li>L'arche sert aussi de « tableau de la station » pour tout améliorer, en plus de la flèche sur place. Elle apparaît au bon moment.</li>
+<li>Menu construction : places conseillées, aimant fort, packs d'objets en 2 ou 3 styles. Les packs se débloquent avec l'arche, puis s'achètent avec l'argent du jeu. On les pose autour de la station et dans les coins libres du village. Déplacer et annuler sont gratuits.</li>
+<li>La sortie peut glisser en janvier : on vise un début parfait.</li>
+</ol>
+<p class="note">À voir plus tard : les habitants qui arrivent. À caler avec le simulateur : le moment de chaque étape du village et l'ouverture du tableau de la station.</p>
+<h2>La plaque skieurs, c'est quoi ?</h2>
+<p>C'est la plaque qui <b>fait venir plus de skieurs</b> dans ta station. Aujourd'hui ce sont les plaques « Venir » du panneau d'accueil : chacune ajoute environ 45 % de clients. Au test, on ne comprenait pas qu'elles rapportaient des skieurs, parce qu'elles étaient loin, à côté de décor.</p>
+<div class="box"><b>Ce que tu as choisi :</b> une seule plaque, au pied de l'arche. Tu l'actives : l'arche est réparée, « +1 skieur/min » s'affiche et les premiers skieurs descendent de la navette juste sous tes yeux. Ensuite, la flèche verte qui pulse au-dessus de l'arche (et le contour lumineux) ouvre la petite fiche pour en faire venir plus. À chaque niveau, l'arche devient plus belle : bâche retirée, lanternes, guirlandes, enseigne lumineuse.</div>
+
+<h2>Les niveaux de l'arche (proposition)</h2>
+<p class="note">Les 10 plaques « Venir » d'aujourd'hui deviennent les 10 niveaux de l'arche, avec les mêmes prix et les mêmes gains (l'économie ne bouge pas). Niveau 1 = la plaque ; les suivants = flèche verte au-dessus de l'arche.</p>
+<table class="stack"><thead><tr><th>Niv.</th><th>Ce qui change sur l'arche</th><th class="n">Prix</th><th class="n">Skieurs</th></tr></thead><tbody>
+<tr><td>1</td><td>Plaque : arche redressée, bâche retirée</td><td class="n">600 €</td><td class="n">+45 %</td></tr>
+<tr><td>2</td><td>Grande affiche de la station</td><td class="n">1 700 €</td><td class="n">+45 %</td></tr>
+<tr><td>3</td><td>Lanternes allumées + haut-parleur (radio), un skieur arrive tout de suite</td><td class="n">2 000 €</td><td class="n">+45 %</td></tr>
+<tr><td>4</td><td>Navette repeinte, plus de places</td><td class="n">900 €</td><td class="n">+11 %</td></tr>
+<tr><td>5</td><td>Panneau « Forfait famille »</td><td class="n">1 220 €</td><td class="n">+26 %</td></tr>
+<tr><td>6</td><td>Guirlandes</td><td class="n">1 730 €</td><td class="n">+26 %</td></tr>
+<tr><td>7</td><td>Car des écoles à l'arrêt</td><td class="n">2 460 €</td><td class="n">+26 %</td></tr>
+<tr><td>8</td><td>Enseigne lumineuse « Mountain Empire »</td><td class="n">2 000 €</td><td class="n">+26 %</td></tr>
+<tr><td>9</td><td>Navette de la gare (plus grande)</td><td class="n">4 000 €</td><td class="n">+26 %</td></tr>
+<tr><td>10</td><td>Drapeaux des hôtels partenaires, arche magnifique</td><td class="n">7 040 €</td><td class="n">+26 %</td></tr>
+</tbody></table>
+<p class="note">Chaque achat affiche « +N skieurs/min » et un « +1 » qui saute sur le compteur de visiteurs. Prix et gains lus dans le code du jeu (dépôt GitHub) ; les dessins de chaque niveau sont à choisir.</p>
+<h2>Le tour de la place</h2>
+<ol>
+<li><b>0:00</b> Tu apparais devant l'arche abîmée. À travers, tu vois le sapin, le feu et la montagne.</li>
+<li><b>Arche</b> : plaque skieurs. Les premiers clients arrivent.</li>
+<li><b>Café</b> (à gauche) : réparé dans les 2-3 premières minutes.</li>
+<li><b>Guichet</b> (en haut) : tu encaisses les skieurs qui passent.</li>
+<li><b>Téléski</b> : la cinématique de l'héritage (avant 3 min), Marcel le remet en marche.</li>
+<li><b>Buvette</b> (à droite) : une simple plaque. Les skieurs qui redescendent s'y arrêtent.</li>
+<li>Retour à l'<b>arche</b> : flèche verte pour faire venir plus de monde.</li>
+</ol>
+<p class="note">On tourne toujours dans le même sens, donc pas d'aller-retour. Les pas au sol ne montrent que la prochaine étape utile.</p>
+
+<h2>Les chiffres</h2>
+<table><thead><tr><th>Trajet</th><th class="n">Distance</th><th class="n">À pied</th></tr></thead><tbody id="dist"></tbody></table>
+<p class="note">Marche du jeu : 20 studs/s = 8 m/s (course : 12,8 m/s). 1 m de carte = 2,5 studs.</p>
+<table style="margin-top:10px"><thead><tr><th>Aujourd'hui (pour comparer)</th><th class="n">Distance</th><th class="n">À pied</th></tr></thead><tbody>
+<tr><td>Guichet → téléski</td><td class="n">61 m</td><td class="n">7,6 s</td></tr>
+<tr><td>Panneau « Venir » → guichet</td><td class="n">50 m</td><td class="n">6,3 s</td></tr>
+<tr><td>Guichet → vieille buvette</td><td class="n">41 m</td><td class="n">5,1 s</td></tr>
+<tr><td>Zigzag des 10 petits décors</td><td class="n">≈ 950 m</td><td class="n">≈ 2 min</td></tr>
+</tbody></table>
+
+<h2>À trancher avec toi</h2>
+<ol>
+<li><b>La location de skis</b> n'est pas sur le plan. Je propose de la coller à gauche du guichet, sur le chemin (les skieurs louent puis paient).</li>
+<li><b>Le sapin au milieu de l'axe</b> : les skieurs le contournent des deux côtés. Ça fait un beau point de vue depuis l'arche. Sinon on le décale à gauche.</li>
+<li>La <b>dameuse et son garage</b> restent hors du début (après le téléski).</li>
+</ol>
+<p class="note">Positions en mètres de la vallée, à recaler sur le relief par le studio. Distances calculées à vol d'oiseau, sur le chemin dessiné.</p>
+</div></div>
+<section class="band vil" id="village">
+<h2 style="font-size:32px;margin-top:0">Le village qui pousse avec l'arche</h2>
+<p class="vsub">C'est le <b>grand village de 120 maisons</b>, là dès la sortie. On part d'un petit village de 6 maisons avec le haut de la Grand-Rue. Il y a deux façons de le faire grandir :</p>
+<ul class="vsub">
+<li><b>L'arche</b> fait pousser ce qui relie le village : les rues, les places, les allées, les lampadaires et les murets, dans la partie du haut (les terrasses) et dans la partie du bas (sous la voie ferrée). Tout pousse sur un plan fixe dessiné par nous, en couleurs sur la carte.</li>
+<li><b>Les plaques</b> restent pour les endroits importants : les 10 lotissements de chalets (68 maisons), les 6 autres maisons « endormies », les 3 hôtels, les boutiques, le café du village, la patinoire, la gare… et les décors qui rapportent de la beauté. Ils sont en gris sur la carte.</li>
+<li><b>Les 5 quartiers</b> (40 maisons) sortent aux paliers de renommée 6 à 10, comme prévu. Ils sont en bleu-gris hachuré sur la carte.</li>
+</ul>
+<div class="vgrid">
+<div class="vmap"><svg id="v" viewBox="0 0 800 960" role="img" aria-label="Plan du grand village par étapes de croissance"></svg></div>
+<div>
+<table><thead><tr><th>Étape</th><th>Niveaux de l'arche</th><th>Ce qui pousse avec l'arche</th><th class="n">Prix des niveaux</th></tr></thead><tbody id="stg"></tbody></table>
+<p class="note">Le menu de l'arche contient 60 améliorations : 3 lignes de 20 (Publicité, Transport, Partenaires), avec les prix et les gains d'aujourd'hui. Les 10 premières sont celles du tableau du haut. Le moment où chaque étape arrive dans la partie sera calé dans la carte des 6 heures avec le simulateur. Le bas de la vallée (sous la voie ferrée) doit être remodelé une fois pour les étapes D et E. Comme sur le plan du village, le côté Lac est à gauche : on regarde la montagne depuis le village.</p>
+</div></div>
+<div class="box" style="margin-top:18px"><b>Validé par Mathis (11/12) :</b> à chaque achat à l'arche, une <b>petite scène de croissance d'environ 2 s</b> montre la maison qui sort de la neige, avec de la poudreuse, un son et une vibration. Seul <b>le prochain morceau</b> est montré à l'avance, en <b>hologramme bleu très léger mais visible</b>. C'est une exception au refus du 10/12, limitée à l'étape suivante. Le village rapporte <b>de l'argent et de la beauté</b>. Les plaques restent pour les endroits importants et les décors de beauté. Le grand village est là à la sortie, même si la sortie glisse en janvier. Les habitants qui arrivent : à voir plus tard.</div>
+<div class="box" style="margin-top:18px"><b>Validé par Mathis (11/12) : l'arche devient aussi le « tableau de la station ».</b> On peut améliorer de deux façons : sur place (flèche verte au-dessus du bâtiment) ou depuis l'arche, qui liste tous les bâtiments déjà débloqués par plaques et permet de les améliorer, beauté comprise. Ce menu apparaît pile quand le joueur en a besoin, ni trop tôt ni trop tard. <b>Règle proposée :</b> il s'ouvre la première fois que le joueur a au moins 3 améliorations possibles sur des bâtiments hors de sa vue (à plus de 40 m), sans doute vers 30 à 45 min. Marcel le présente en une phrase. Le moment exact sera calé avec la carte des 6 heures.</div>
+<div class="cols">
+<div>
+<h2>Idées pour le menu construction : guidé, mais libre</h2>
+<ol>
+<li><b>Des zones, pas des points.</b> Chaque objet a 2 ou 3 zones permises, dessinées au sol par des piquets en bois et une corde (pas d'hologramme bleu). Dans une zone, tu poses où tu veux et tu tournes comme tu veux. Hors zone, l'objet devient rouge et ne se pose pas.</li>
+<li><b>Une place conseillée.</b> Dans chaque zone, une place est marquée par des piquets plus hauts. Un seul bouton la pose directement. Le joueur pressé suit le conseil, et le joueur créatif fait autrement.</li>
+<li><b>L'aimant.</b> L'objet se colle aux allées et se tourne tout seul face au chemin des skieurs. On peut le décoller en gardant le bouton appuyé.</li>
+<li><b>La récompense plutôt que l'interdiction.</b> Bien placer un objet rapporte de la beauté : « +3 beauté, près de la piste » s'affiche en vert. C'est le système « beauté qui rapporte » qui existe déjà.</li>
+<li><b>De plus en plus de liberté.</b> Pendant les 6 premières heures, on utilise des zones guidées. Après, on ouvre un « coin libre » où l'on pose ses décors partout.</li>
+</ol>
+<div class="box"><b>Validé par Mathis (11/12) :</b> les places conseillées, une aimantation forte, et des objets regroupés en petits <b>packs</b> pour faire son village en quelques clics, tout en sentant qu'on choisit soi-même. Exemples de packs : coin feu de camp (feu, 2 bancs, bûches), terrasse du café (3 tables, parasols, lanternes), jardin d'hiver (sapins, bonhomme de neige), allée illuminée (lampadaires, guirlande), arrêt de navette décoré. Un pack se pose en un seul geste, s'aimante à l'allée et se tourne par crans de 45°. Chaque pack existe en 2 ou 3 styles (bois, pierre, lanternes…). Déplacer et annuler sont gratuits. Les packs se posent autour de la station <b>et dans les coins libres du village</b>. Ils <b>se débloquent avec l'arche</b>, puis <b>s'achètent avec l'argent du jeu</b>.</div>
+<p class="note">Mon conseil : les idées 1, 2 et 3 avant la sortie. Les idées 4 et 5 existent déjà en partie, à brancher après.</p>
+</div>
+<div>
+</div></div>
+</section>
+<style>
+.vil{background:var(--panel);border-top:3px solid #26364a;max-width:1500px;margin:0 auto}
+.vsub{max-width:900px}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+.vmap svg{width:100%;height:auto;background:#f4f7fa;border-radius:6px;border:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px;margin-top:10px}
+@media(max-width:900px){.vgrid{grid-template-columns:1fr}}
+</style>
+<script>
+{
+const D={"street":[-6.0,-371.0,6.0,-125.0],"squares":[[-18.0,-236.0,18.0,-200.0],[-24.0,-390.0,24.0,-371.0]],"alleys":[["Rue Haute (c\u00f4t\u00e9 Lac)",[9.0,-136.2,140.0,-131.8]],["Rue Haute (c\u00f4t\u00e9 Refuge)",[-140.0,-136.2,-9.0,-131.8]],["Promenade des Chalets",[-112.0,-202.8,91.0,-198.8]],["Ruelle du Lac",[77.0,-340.0,81.0,-131.8]],["Ruelle du Refuge",[-81.0,-340.0,-77.0,-131.8]],["Rue des Terrasses (c\u00f4t\u00e9 Lac)",[22.0,-255.0,133.0,-251.0]],["Rue des Terrasses (c\u00f4t\u00e9 Refuge)",[-133.0,-255.0,-22.0,-251.0]],["All\u00e9e de la gare (c\u00f4t\u00e9 Lac)",[9.0,-342.0,81.0,-338.0]],["All\u00e9e de la gare (c\u00f4t\u00e9 Refuge)",[-81.0,-342.0,-9.0,-338.0]],["All\u00e9e de la voie",[-150.0,-371.0,150.0,-367.0]],["All\u00e9e des Myrtilles",[-126.0,-395.0,-24.0,-391.0]],["All\u00e9e du train",[24.0,-395.0,126.0,-391.0]],["All\u00e9e du Pr\u00e9",[26.0,-434.0,30.0,-371.0]],["Ruelle du Pr\u00e9",[-26.0,-434.0,26.0,-430.0]]],"lanes":[["Ruelle R1 (c\u00f4t\u00e9 Lac)",[18.6,-174.6,136.3,-170.6]],["Ruelle R1 (c\u00f4t\u00e9 Refuge)",[-136.3,-174.6,-18.6,-170.6]],["Ruelle R2 (c\u00f4t\u00e9 Lac)",[18.6,-284.0,78.3,-280.0]],["Ruelle R2 (c\u00f4t\u00e9 Refuge)",[-78.3,-284.0,-18.6,-280.0]]],"lots":[["Lot7",[[-27.6,-142.0],[-39.6,-142.0],[-51.6,-142.0],[-63.6,-142.0],[-87.6,-142.0],[-99.6,-142.0],[-111.6,-142.0],[-123.6,-142.0]]],["Lot8",[[27.6,-142.0],[39.6,-142.0],[51.6,-142.0],[63.6,-142.0],[87.6,-142.0],[99.6,-142.0],[111.6,-142.0],[123.6,-142.0]]],["Lot9",[[-30.6,-245.7],[-42.6,-245.7],[-54.6,-245.7],[-66.6,-245.7],[-30.6,-260.3],[-42.6,-260.3],[-54.6,-260.3],[-66.6,-260.3]]],["Lot10",[[30.6,-245.7],[42.6,-245.7],[54.6,-245.7],[66.6,-245.7],[30.6,-260.3],[42.6,-260.3],[54.6,-260.3],[66.6,-260.3]]]],"hotels":[["H1",0.0,-402.0,[64.0,44.0]],["H2",-62.0,-218.0,[64.0,44.0]],["H3",62.0,-218.0,[64.0,44.0]]],"quarters":[[6,"Les Sorbiers",[[87.5,-245.7],[87.5,-260.3],[100.5,-245.7],[100.5,-260.3],[113.5,-245.7],[113.5,-260.3],[126.5,-245.7],[126.5,-260.3]]],[7,"Les Balcons",[[-126.5,-245.7],[-126.5,-260.3],[-113.5,-245.7],[-113.5,-260.3],[-100.5,-245.7],[-100.5,-260.3],[-87.5,-245.7],[-87.5,-260.3]]],[8,"Les Myrtilles",[[-119.5,-385.7],[-119.5,-400.3],[-106.5,-385.7],[-106.5,-400.3],[-93.5,-385.7],[-93.5,-400.3],[-80.5,-385.7],[-80.5,-400.3]]],[9,"Le Quartier du train",[[80.5,-385.7],[80.5,-400.3],[93.5,-385.7],[93.5,-400.3],[106.5,-385.7],[106.5,-400.3],[119.5,-385.7],[119.5,-400.3]]],[10,"Le Pr\u00e9 de Steve",[[-19.5,-424.7],[-19.5,-439.3],[-6.5,-424.7],[-6.5,-439.3],[6.5,-424.7],[6.5,-439.3],[19.5,-424.7],[19.5,-439.3]]]],"lamps":[[15.0,-131.0],[59.0,-131.0],[81.0,-137.0],[103.0,-131.0],[-134.0,-131.0],[-90.0,-131.0],[-46.0,-131.0],[-106.0,-198.0],[-84.0,-203.6],[-62.0,-198.0],[-18.0,-198.0],[26.0,-198.0],[48.0,-203.6],[70.0,-198.0],[76.2,-159.8],[81.8,-181.8],[76.2,-203.8],[81.8,-225.8],[76.2,-247.8],[81.8,-269.8],[76.2,-291.8],[81.8,-313.8],[76.2,-335.8],[-76.2,-137.8],[-81.8,-159.8],[-76.2,-181.8],[-76.2,-225.8],[-76.2,-269.8],[-81.8,-291.8],[-76.2,-313.8],[-81.8,-335.8],[94.0,-255.8],[15.0,-337.2],[37.0,-342.8],[59.0,-337.2],[81.0,-342.8],[-31.0,-337.2],[-9.0,-342.8],[-144.0,-366.2],[-122.0,-371.8],[-100.0,-366.2],[-78.0,-371.8],[-56.0,-366.2],[-34.0,-371.8],[-12.0,-366.2],[32.0,-366.2],[54.0,-371.8],[76.0,-366.2],[98.0,-371.8],[120.0,-366.2],[142.0,-371.8],[-54.0,-395.8],[-32.0,-390.2],[30.0,-390.2],[52.0,-395.8],[74.0,-390.2],[30.8,-377.0],[25.2,-399.0],[30.8,-421.0],[24.6,-169.8],[134.6,-175.4],[-42.3,-169.8],[-20.3,-175.4],[24.6,-279.2],[-25.2,-369.8]],"murets":[[22.8,128.4,-147.4],[-128.4,-22.8,-147.4],[25.8,131.3,-250.5],[-131.3,-25.8,-250.5],[25.8,131.3,-265.1],[-131.3,-25.8,-265.1]]};
+const S=2.6,X=x=>(150-x)*S,Z=z=>(-118-z)*S,v=document.getElementById('v');
+const ST=[['0','Départ','#7a4a2a'],['A','1 à 10','#e8590c'],['B','11 à 20','#e0a800'],['C','21 à 30','#2f9e44'],['D','31 à 45','#1c7ed6'],['E','46 à 60','#7048e8']];
+const col=k=>ST.find(s=>s[0]==k)[2];
+let o='';
+const R=(r,f,e='')=>{const [x0,z0,x1,z1]=r;return `<rect x="${Math.min(X(x0),X(x1))}" y="${Math.min(Z(z0),Z(z1))}" width="${Math.abs(x1-x0)*S}" height="${Math.abs(z1-z0)*S}" fill="${f}" ${e}/>`};
+const box=(x,z,w,d,f,e='')=>R([x-w/2,z-d/2,x+w/2,z+d/2],f,e);
+const t=(x,z,s,sz=12,f='#1d2633',a='middle',w=500)=>`<text x="${X(x)}" y="${Z(z)}" font-size="${sz}" fill="${f}" text-anchor="${a}" font-weight="${w}" font-family="Jost,sans-serif">${s}</text>`;
+const GR='#c9ced4',GE='stroke="#9aa3ad" stroke-width="1"';
+o+=t(0,-121,'↑ arrêt de la navette, arche et station',13,'#3b5878');
+o+=R([-150,-358,150,-366],'#3a3f47')+t(-120,-356,'voie ferrée',11,'#3a3f47');
+// rues
+[[-125,-170,'0'],[-170,-236,'A'],[-236,-300,'C'],[-300,-371,'D']].forEach(([a,b,k])=>{o+=R([-6,a,6,b],col(k),'opacity=".6"')});
+o+=R(D.squares[0],col('A'),'opacity=".45"')+R(D.squares[1],col('D'),'opacity=".45"');
+const AS={'Rue Haute':'A','Promenade':'B','Ruelle du Lac':'C','Ruelle du Refuge':'C','Rue des Terrasses':'C','Allée de la gare':'D','Allée de la voie':'D','Allée des Myrtilles':'D','Allée du train':'E','Allée du Pré':'E','Ruelle du Pré':'E'};
+const st=n=>{for(const k in AS)if(n.startsWith(k))return AS[k];return 'E'};
+D.alleys.forEach(([n,r])=>{o+=R(r,col(st(n)),'opacity=".5"')});
+D.lanes.forEach(([n,r])=>{o+=R(r,col(n.includes('R1')?'B':'C'),'opacity=".5"')});
+D.murets.forEach(([a,b,z])=>{o+=R([a,z-.6,b,z+.6],col('C'))});
+// bâtiments à plaques (gris)
+const PB=[[0,-130,14.4,3.2],[-55,-349.8,25.6,11.2],[55,-349.8,25.6,11.2],[-13,-179.4,8,9.6],[13,-193,8,9.6],[-13,-191.4,8,9.6],[13.4,-180.2,8.8,11.2],[13,-275.2,8,9.6],[-15.4,-248,12.8,16],[15.4,-248,12.8,16],[-29.1,-218,19.2,28.8],[29.1,-218,19.2,28.8],[-13.8,-275.2,9.6,9.6],[13.8,-288.8,9.6,9.6],[-13.8,-288.8,9.6,9.6],[-17,-319.2,16,22.4],[17,-319.2,16,22.4],[-112,-282,16,19.2],[112,-282,16,19.2]];
+o+=PB.map(([x,z,w,d])=>box(x,z,w,d,GR,GE)).join('');
+const H=9.6;
+const oldLots=[[-32,-50,-68],[32,50,68],[-32,-50,-68],[32,50,68],[-90,-108,-126],[90,108,126]],oz=[[-165.8,-179.4],[-165.8,-179.4],[-275.2,-288.8],[-275.2,-288.8],[-165.8,-179.4],[-165.8,-179.4]];
+oldLots.forEach((xs,i)=>xs.forEach(x=>oz[i].forEach(z=>{o+=box(x,z,H,H,GR,GE)})));
+D.lots.forEach(([id,hs])=>hs.forEach(([x,z])=>{o+=box(x,z,H,H,GR,GE)}));
+D.hotels.forEach(([id,x,z,sz])=>{o+=box(x,z,sz[0]/2.5,sz[1]/2.5,GR,GE)+t(x,z-1.5,id,11,'#5b6878')});
+// maisons qui poussent avec l'arche
+const HS=[];
+[-141.8,-153.8,-165.8].forEach(z=>{HS.push([-13.8,z,'0'],[13.8,z,'0'])});
+[[-13.8,-263.2],[13.8,-263.2],[-13.8,-300.8],[13.8,-300.8],[-76.1,-349.8],[76.1,-349.8]].forEach(([x,z])=>{o+=box(x,z,H,H,GR,GE)});
+o+=`<defs><pattern id="hq" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#b8c6d6"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8197b0" stroke-width="2"/></pattern></defs>`;
+D.quarters.forEach(([tier,n,hs])=>{hs.forEach(([x,z])=>{o+=box(x,z,H,H,'url(#hq)','stroke="#8197b0" stroke-width="1"')});const cx=hs.reduce((a,h)=>a+h[0],0)/hs.length,cz=Math.min(...hs.map(h=>h[1]));o+=t(cx,cz-9,n+' (palier '+tier+')',11,'#4a6280','middle',600)});
+o+=HS.map(([x,z,k])=>box(x,z,H,H,col(k),'stroke="#0005" stroke-width="1" rx="1"')).join('');
+// lampadaires
+const ls=z=>z>-170?'A':z>-240?'B':z>-310?'C':z>-371?'D':'E';
+for(let k=0;k<16;k++){const sd=k%2?1:-1,z=-137.5-12.5*k;let x=sd*6.8;if(Math.hypot(x,z+218)<18)x=sd*18.5;o+=`<circle cx="${X(x)}" cy="${Z(z)}" r="2.6" fill="${col(k<3?'0':ls(z))}" stroke="#fff" stroke-width=".8"/>`}
+D.lamps.forEach(([x,z])=>{o+=`<circle cx="${X(x)}" cy="${Z(z)}" r="2.6" fill="${col(ls(z))}" stroke="#fff" stroke-width=".8"/>`});
+o+=t(120,-196,'côté Lac',12,'#5b6878')+t(-120,-196,'côté Refuge',12,'#5b6878');
+// légende
+o+=ST.map(([k,n,c],i)=>`<rect x="${14+i*128}" y="932" width="16" height="16" rx="3" fill="${c}"/><text x="${36+i*128}" y="945" font-size="13" font-family="Jost">${k==='0'?'Départ':'Étape '+k}</text>`).join('')+`<rect x="14" y="906" width="16" height="14" fill="${GR}" ${GE}/><text x="36" y="918" font-size="13" font-family="Jost">À plaques : lotissements, hôtels, bâtiments</text><rect x="360" y="906" width="16" height="14" fill="url(#hq)" stroke="#8197b0"/><text x="382" y="918" font-size="13" font-family="Jost">Quartiers : paliers de renommée 6 à 10</text>`;
+v.innerHTML=o;
+const rows=[['0','—','6 maisons déjà réveillées, haut de la Grand-Rue, 3 lampadaires','déjà là'],['A','1 à 10','Grand-Rue jusqu\'à la Grande Place, Grande Place pavée, Rue Haute, lampadaires du haut','600 à 7 040 €'],['B','11 à 20','Promenade des Chalets, ruelles R1 pavées, lampadaires du milieu','10 900 à 38 870 €'],['C','21 à 30','Rue des Terrasses, ruelles du Lac et du Refuge, ruelles R2, murets','40 600 à 90 720 €'],['D','31 à 45','Grand-Rue jusqu\'à la gare, passage à niveau, Place Basse, allées de la gare et de la voie','108 860 à 325 060 €'],['E','46 à 60','Allées du bas (train, Pré), derniers lampadaires, guirlandes et sapins du bas','358 270 à 1 087 690 €']];
+document.getElementById('stg').innerHTML=rows.map(r=>`<tr><td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;background:${col(r[0])}"></span> ${r[0]==='0'?'Départ':'Étape '+r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="n">${r[3]}</td></tr>`).join('');
+}
+</script>
+
+<script>
+{
+const S=6,X=x=>(x+72)*S,Z=z=>(10-z)*S,svg=document.getElementById('m');
+const C={snow:'#f4f7fa',alley:'#c9a27a',place:'#e4c49c',arch:'#d9822b',cafe:'#b5654a',buv:'#2f8fa8',gui:'#6b4fa0',lift:'#3a4a5e',bus:'#7a8ea3',tree:'#2f7d4a',fire:'#f08c00',player:'#e8590c',npc:'#1c7ed6',pad:'#ffffff'};
+let o='';
+const rect=(x,z,w,d,f,extra='')=>`<rect x="${X(x-w/2)}" y="${Z(z+d/2)}" width="${w*S}" height="${d*S}" fill="${f}" ${extra}/>`;
+const txt=(x,z,t,s=14,f='#1d2633',w=500,a='middle')=>`<text x="${X(x)}" y="${Z(z)}" font-size="${s}" fill="${f}" font-weight="${w}" text-anchor="${a}" font-family="Jost,sans-serif">${t}</text>`;
+const pl=(pts,st,extra='')=>`<polyline points="${pts.map(p=>X(p[0])+','+Z(p[1])).join(' ')}" fill="none" stroke="${st}" ${extra}/>`;
+// fond : pistes en haut
+o+=`<rect x="0" y="0" width="720" height="${Z(-3)}" fill="#dbe8f5"/>`;
+o+=`<g stroke="#b9cde3" stroke-width="2">${Array.from({length:40},(_,i)=>`<line x1="${i*24}" y1="0" x2="${i*24-60}" y2="${Z(-3)}"/>`).join('')}</g>`;
+o+=txt(-48,3,'↑ pistes et montagne',16,'#3b5878',500,'start');
+// ancien début (gris)
+const old=[['Spawn actuel',8,-78,4,4],['Portique actuel',-20,-83.6,8,2],['Panneau « Venir »',-20,-90,5,3],['Guichet actuel',20,-60,10,5],['Vieille buvette',60,-70,10,14],['Location',-5,-45,13,10],['Téléski actuel',40,-1,6,6]];
+o+='<g class="old">'+old.map(([n,x0,z,w,d])=>{const x=-x0;return rect(x,z,w,d,'#9aa3ad','fill-opacity=".25" stroke="#7b8590" stroke-dasharray="5 4" stroke-width="1.5"')+txt(x,z-d/2-2.2,n,12,'#6b7580',400)}).join('')+'</g>';
+o+='<g transform="translate(-240 0)">';
+// allée centrale et place
+o+=rect(20,-96,7,42,C.alley);
+o+=`<circle cx="${X(20)}" cy="${Z(-60)}" r="${16*S}" fill="${C.place}" stroke="#a8825c" stroke-width="2"/>`;
+o+=rect(20,-28,7,24,C.alley);
+o+=txt(20,-44.5,'',1);
+// arrêt navette
+o+=rect(20,-118,40,7,C.bus,'rx="6"')+txt(20,-117.5,'Arrêt de la navette',14,'#fff',600)+txt(20,-120.5,'toutes les 45 s',11,'#eef',400);
+// téléski
+o+=rect(20,-16,8,6,C.lift,'rx="3"')+`<line x1="${X(20)}" y1="${Z(-13)}" x2="${X(20)}" y2="0" stroke="${C.lift}" stroke-width="4" stroke-dasharray="10 6"/>`;
+o+=txt(29,-16,'Départ du téléski',14,'#1d2633',600,'start')+txt(29,-19.5,'débloqué par la cinématique (≤ 3 min)',12,'#5b6878',400,'start');
+// guichet
+o+=rect(20,-38,12,5,C.gui,'rx="2"')+txt(20,-39,'Guichet',14,'#fff',600);
+// café et buvette
+o+=rect(-7,-60,11,9,C.cafe,'rx="2"')+txt(-7,-59,'Café',15,'#fff',600)+txt(-7,-62.5,'à réparer',11,'#fde',400);
+o+=rect(47,-60,9,7,C.buv,'rx="2"')+txt(47,-59.5,'Buvette',14,'#fff',600)+txt(47,-62.5,'plaque',11,'#e0f4f8',400);
+// sapin + feu
+o+=`<polygon points="${X(20)},${Z(-54)} ${X(15.5)},${Z(-64)} ${X(24.5)},${Z(-64)}" fill="${C.tree}"/>`;
+o+=`<circle cx="${X(26)}" cy="${Z(-66)}" r="9" fill="${C.fire}"/><circle cx="${X(26)}" cy="${Z(-66)}" r="4" fill="#ffd43b"/>`;
+o+=txt(20,-68.5,'Grand sapin + feu',12,'#5a3d1f',500);
+// arche
+o+=rect(13,-82,2,2,C.arch)+rect(27,-82,2,2,C.arch)+rect(20,-82,16,1.2,C.arch,'fill-opacity=".85"');
+o+=txt(4,-80.5,'Arche d\'entrée',14,'#9c4f10',600,'end')+txt(4,-84,'abîmée → magnifique',11,'#9c4f10',400,'end');
+// plaque skieurs + flèche verte
+o+=rect(31.5,-79,3.2,3.2,C.pad,'stroke="#1d2633" stroke-width="2"')+txt(31.5,-80,'P',13,'#1d2633',700);
+o+=`<g class="pulse"><polygon points="${X(25.5)},${Z(-76.5)} ${X(28.5)},${Z(-76.5)} ${X(27)},${Z(-79)}" fill="#2f9e44"/></g>`;
+o+=txt(36,-77.5,'Plaque skieurs',13,'#1d2633',600,'start')+txt(36,-81,'puis flèche verte',11,'#2f7d3a',500,'start')+txt(36,-84,'au-dessus de l\'arche',11,'#2f7d3a',500,'start');
+// spawn
+o+=`<circle cx="${X(20)}" cy="${Z(-98)}" r="11" fill="#fff" stroke="${C.player}" stroke-width="3"/><polygon points="${X(20)},${Z(-96.6)} ${X(18.6)},${Z(-99)} ${X(21.4)},${Z(-99)}" fill="${C.player}"/>`;
+o+=txt(25,-97.5,'Tu apparais ici,',13,'#b4430a',600,'start')+txt(25,-100.5,'face à l\'arche',13,'#b4430a',600,'start');
+// trajet des skieurs (PNJ)
+const npcIn=[[20,-114],[20,-74],[17,-70],[15,-63],[17,-53],[20,-48],[20,-41]],npcUp=[[20,-36],[20,-19]];
+o+=pl(npcIn,C.npc,'stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"')+pl(npcUp,C.npc,'stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"');
+const npcBack=[[33,-6],[44,-30],[51,-54]],npcOut=[[46,-66],[30,-84],[26,-112]];
+o+=pl(npcBack,'#74b9f0','stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"')+pl(npcOut,'#74b9f0','stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"');
+// boucle du joueur
+const loop=[[22,-80],[2,-72],[-1,-60],[4,-48],[13,-41],[13,-22],[16,-12],[27,-14],[34,-28],[41,-48],[41,-58],[36,-70],[31,-76],[24,-80]];
+o+=`<defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${C.player}"/></marker></defs>`;
+o+=pl(loop,C.player,'stroke-width="4" stroke-linejoin="round" stroke-dasharray="14 8" marker-mid="url(#ar)" opacity=".9"');
+o+='</g>';
+// échelle
+o+=`<g><rect x="12" y="805" width="${20*S}" height="8" fill="#1d2633"/><rect x="${12+10*S}" y="805" width="${10*S}" height="8" fill="#fff" stroke="#1d2633"/></g>`+`<text x="12" y="799" font-size="12" font-family="Jost">0</text><text x="${18+20*S}" y="814" font-size="12" text-anchor="start" font-family="Jost">20 m = 50 studs = 2,5 s à pied</text>`;
+svg.innerHTML=o;
+// légende
+const keys=[[C.bus,'Arrêt de la navette'],[C.alley,'Allée centrale (axe droit)'],[C.place,'Petite place'],[C.arch,'Arche d\'entrée + plaque skieurs'],[C.cafe,'Café (gauche, à réparer)'],[C.buv,'Buvette (droite, plaque)'],[C.gui,'Guichet'],[C.lift,'Départ du téléski'],[C.player,'Ton tour, sens unique (tirets fléchés)'],[C.npc,'Skieurs qui arrivent (pointillés)'],['#74b9f0','Skieurs qui repartent par la buvette'],['#9aa3ad','Ancien début (gris, pointillés)']];
+document.getElementById('keys').innerHTML=keys.map(([c,t])=>`<span class="sw" style="background:${c}"></span><span>${t}</span>`).join('');
+// distances
+const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const legs=[['Navette → arche',[20,-114],[20,-82]],['Apparition → arche',[20,-98],[20,-82]],['Arche → café',[20,-82],[0,-60]],['Café → guichet',[0,-60],[20,-41]],['Guichet → téléski',[20,-41],[20,-19]],['Téléski → buvette',[20,-19],[42,-60]],['Buvette → plaque skieurs',[42,-60],[31,-79]]];
+let tot=0;const rows=legs.map(([n,a,b])=>{const m=d(a,b);if(!n.startsWith('Navette')&&!n.startsWith('Apparition'))tot+=m;return `<tr><td>${n}</td><td class="n">${Math.round(m)} m</td><td class="n">${(m/8).toFixed(1).replace('.',',')} s</td></tr>`});
+rows.push(`<tr><td><b>Tour complet de la place</b></td><td class="n"><b>${Math.round(tot+11)} m</b></td><td class="n"><b>${Math.round((tot+11)/8)} s</b></td></tr>`);
+document.getElementById('dist').innerHTML=rows.join('');
+const tg=document.getElementById('tg'),mb=document.getElementById('mapbox');
+tg.addEventListener('click',()=>{const h=mb.classList.toggle('hide');tg.setAttribute('aria-pressed',String(!h));tg.textContent=h?'Montrer l\'ancien début (gris)':'Cacher l\'ancien début (gris)'});
+}
+</script></body></html>
