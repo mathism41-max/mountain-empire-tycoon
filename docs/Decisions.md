@@ -1449,3 +1449,13 @@ Validé : les 5 changements de la carte (`docs/design/CARTE_15_MIN_NOUVEAUTES.md
 - 11:33 UTC : seule `navette_A_diesel_pschit` est gardée (Épique A abandonnée). **Nouvelle méthode** : le créateur choisit lui-même ses sons sur Pixabay (liens de recherche fournis par le coordinateur) et envoie ses liens ; le studio vérifie la licence, découpe, règle le volume et branche.
 5. **Storyboard validé** (créateur, 11:51 UTC, `docs/ui/STORYBOARD_COFFRE.md`) : l'**escalier des couleurs** plaît ; **Passer = Rond** dans l'arène du coffre (remplace « Croix » du point 4 ; les guides se passent toujours avec Croix, DEC-157) ; **plusieurs coffres** : un nouveau coffre redescend à la place de l'ancien, s'ouvre et la roue repart (dans la grotte) ; séquences spéciales par haute rareté validées (braise Mythique, aurore Divin, éclipse Limited, à scénariser). Sons : calage sur les repères mesurés des sons choisis (`assets/audio/choisis/CREDITS.md`) dès que le créateur valide leurs usages.
 6. **Peau du coffre** (créateur, 2026-12-11 12:52 UTC) : les 7 coffres générés par le créateur (Tripo3D, un par rareté) sont la peau du coffre **acheté** ; le coffre garde sa peau pendant toute l'ouverture, seule la lumière (escalier des couleurs) monte jusqu'à la rareté gagnée. Import après découpe du couvercle, allègement et vérification de la licence commerciale.
+
+## DEC-161 — Sortie allégée : moins de systèmes, plus de finition (2026-12-11, créateur, 13:25 UTC)
+Objectif de qualité fixé par le créateur : **8/10 à la sortie** face aux tycoons Roblox (évaluation du jour : 6/10 ; leviers : animations, effets, sons, ouverture de coffre, 3D moins cubique, 5 premières minutes). Coupes validées, **rien n'est supprimé** (désactivé à la sortie, gardé pour les mises à jour) :
+1. Collection de lancement : 65 → **environ 40 objets**, les mieux finis ; on pourra en rajouter.
+2. Les **3 Limited** : plus tard, en événement.
+3. **Boutique : 6 à 8 produits** (Pionnier, VIP, ×2, un pack de coffres, clé de glace ; un seul des coffres Sommet/Aurore).
+4. **Pass de saison** décalé à la 1re saison (~2 semaines après la sortie).
+5. **Gardés** : cadeau du jour (au moins le calendrier des 7 premiers jours), notifications, inviter un ami. Classement de la semaine, rendez-vous du samedi, cadeau de groupe : après la sortie.
+6. Familles en plusieurs raretés : seule celle du **lance-boules** est complète à la sortie (motoneige, luge… en mise à jour).
+Le temps libéré va aux animations, effets et sons.
