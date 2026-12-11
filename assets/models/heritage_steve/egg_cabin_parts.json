@@ -1,0 +1,97 @@
+{
+ "name": "MET_Heritage_EggCabin",
+ "triangles": 1988,
+ "parts": {
+  "MET_Heritage_EggCabin_Anchor": 8,
+  "MET_Heritage_EggCabin_Brass": 12,
+  "MET_Heritage_EggCabin_CabinRed": 444,
+  "MET_Heritage_EggCabin_Cream": 524,
+  "MET_Heritage_EggCabin_Glass": 52,
+  "MET_Heritage_EggCabin_Iron": 432,
+  "MET_Heritage_EggCabin_Light": 104,
+  "MET_Heritage_EggCabin_PhotoPrint": 12,
+  "MET_Heritage_EggCabin_Snow": 120,
+  "MET_Heritage_EggCabin_SnowShade": 20,
+  "MET_Heritage_EggCabin_Steel": 108,
+  "MET_Heritage_EggCabin_Stone": 56,
+  "MET_Heritage_EggCabin_Timber": 72,
+  "MET_Heritage_EggCabin_WoodLight": 24
+ },
+ "size_studio": [
+  9.26,
+  14.61,
+  10.8
+ ],
+ "markers": {
+  "Seat_L": [
+   -0.8,
+   3.346,
+   1.75
+  ],
+  "Seat_R": [
+   0.8,
+   3.346,
+   1.75
+  ],
+  "Door": [
+   0.0,
+   0.6,
+   -4.8
+  ],
+  "Plaque": [
+   2.55,
+   0.63,
+   -4.26
+  ],
+  "Initials": [
+   0.0,
+   4.896,
+   2.36
+  ],
+  "Photo": [
+   0.0,
+   5.85,
+   2.755
+  ],
+  "LampIn": [
+   0.0,
+   8.26,
+   0.0
+  ],
+  "Lantern_L": [
+   -4.1,
+   13.725,
+   0.0
+  ],
+  "Lantern_R": [
+   4.1,
+   13.725,
+   0.0
+  ],
+  "Grip": [
+   0.0,
+   12.6,
+   0.0
+  ],
+  "PhotoSpot": [
+   0.0,
+   0.0,
+   -12.2
+  ]
+ },
+ "colliders": [
+  "Plinth",
+  "Step",
+  "Floor",
+  "WallL",
+  "WallR",
+  "WallBack",
+  "WallFrontL",
+  "WallFrontR",
+  "Roof",
+  "Bench",
+  "PostL",
+  "PostR"
+ ],
+ "date": "2026-12-11"
+}

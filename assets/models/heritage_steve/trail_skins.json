@@ -1,0 +1,163 @@
+{
+ "trails": [
+  {
+   "id": "SteveTrailEpic",
+   "rarity": "Epic",
+   "trail_texture": "assets/textures/fx/MET_FX_PowderTrail.png",
+   "trail_colors": [
+    "F4F7FB",
+    "CDB8EE"
+   ],
+   "trail_light": 0.0,
+   "trail_transp": [
+    0.35,
+    1.0
+   ],
+   "lifetime": 1.6,
+   "width": 0.75,
+   "spray": "E8DEFA",
+   "accent": null,
+   "note": "poudreuse recolorée : ruban et gerbe blancs teintés de violet pâle (« effet de base recoloré », aucune particule ajoutée : le mouvement commence à Légendaire, DEC-097)"
+  },
+  {
+   "id": "SteveTrailLegendary",
+   "rarity": "Legendary",
+   "trail_texture": "assets/textures/fx/MET_FX_PowderTrail.png",
+   "trail_colors": [
+    "FFF6DE",
+    "F0C85A"
+   ],
+   "trail_light": 0.15,
+   "trail_transp": [
+    0.3,
+    1.0
+   ],
+   "lifetime": 1.8,
+   "width": 0.8,
+   "spray": "FFF1CF",
+   "accent": {
+    "tex": "MET_FX_FrostSparkle.png",
+    "color": [
+     "FFD27A"
+    ],
+    "rate": 6,
+    "life": [
+     0.6,
+     1.0
+    ],
+    "size": [
+     0.15,
+     0.35
+    ],
+    "speed": [
+     0.5,
+     2
+    ],
+    "max_alive": 8,
+    "light": 0.6,
+    "kind": "scintillement Glint doré (même image et teinte que §55.3)"
+   },
+   "note": "ruban crème qui finit en or, scintillement doré dans la gerbe"
+  },
+  {
+   "id": "SteveTrailMythic",
+   "rarity": "Mythic",
+   "trail_texture": "assets/textures/fx/MET_FX_PowderTrail.png",
+   "trail_colors": [
+    "FFE4DC",
+    "E8343F",
+    "FF7A5C"
+   ],
+   "trail_light": 0.25,
+   "trail_transp": [
+    0.3,
+    1.0
+   ],
+   "lifetime": 1.8,
+   "width": 0.8,
+   "spray": "FFE9E3",
+   "accent": {
+    "tex": "MET_FX_FireworkSpark.png",
+    "color": [
+     "FF7A5C",
+     "E8343F"
+    ],
+    "rate": 10,
+    "life": [
+     0.8,
+     1.3
+    ],
+    "size": [
+     0.12,
+     0.25
+    ],
+    "speed": [
+     1,
+     3
+    ],
+    "max_alive": 18,
+    "light": 0.8,
+    "kind": "braises montantes (20 au plus, §55.3), accélération +2 en Y"
+   },
+   "note": "ruban qui rougit comme une braise, braises qui montent derrière le skieur"
+  },
+  {
+   "id": "SteveTrailDivine",
+   "rarity": "Divine",
+   "trail_texture": "assets/textures/fx/MET_FX_PowderTrail.png",
+   "trail_colors": [
+    "F0C85A",
+    "F6C3A0",
+    "EFB3C8",
+    "CDB8EE",
+    "A9D3F2",
+    "B5E8CF",
+    "F0C85A"
+   ],
+   "trail_light": 0.45,
+   "trail_transp": [
+    0.25,
+    1.0
+   ],
+   "lifetime": 2.0,
+   "width": 0.85,
+   "spray": "FFFFFF",
+   "accent": {
+    "tex": "MET_FX_CrystalShard.png",
+    "color": [
+     "F0C85A",
+     "F6C3A0",
+     "EFB3C8",
+     "CDB8EE",
+     "A9D3F2",
+     "B5E8CF",
+     "F0C85A"
+    ],
+    "rate": 8,
+    "life": [
+     0.8,
+     1.4
+    ],
+    "size": [
+     0.15,
+     0.3
+    ],
+    "speed": [
+     0.3,
+     1.5
+    ],
+    "max_alive": 16,
+    "light": 0.7,
+    "kind": "poussière de cristal aux 7 couleurs de l'aurore, rotation lente (RotSpeed ±40)"
+   },
+   "note": "ruban arc-en-ciel doré (7 clés), éclats de cristal ; la couleur du ruban glisse lentement (Offset de la ColorSequence, même script que la pièce `_Aurora`)"
+  }
+ ],
+ "budget": {
+  "range_studs": 160,
+  "max_skiers": 8,
+  "particles_studs": 80,
+  "min_quality": 4,
+  "reduce_motion": "ruban gardé, particules d'accent coupées, couleur figée"
+ }
+}
