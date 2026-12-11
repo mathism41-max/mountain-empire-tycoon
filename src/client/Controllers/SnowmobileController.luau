@@ -10,12 +10,14 @@
 --   pas encore débloquée) : SnowmobileSummon ne fait rien, sauf monter derrière un ami dont la motoneige a une place.
 -- - Entrées (D6) : SnowmobileSummon (contexte Explore : Rond / H, provisoire, DEC-097 point 24) ; pendant une balade,
 --   contexte Snowmobile (SnowmobileThrottle R2, SnowmobileBrake L2, SnowmobileSteer stick gauche, SnowmobileExit Rond,
---   SnowmobileSeat Triangle / K : le conducteur ouvre ou ferme sa place passager, DEC-097 point 27). Construction
+--   SnowmobileSeat Triangle / K : le conducteur ouvre ou ferme sa place passager, DEC-097 point 27 ; SnowmobileAbility
+--   Carré / E : capacité de l'habillage, élan des flammes ou klaxon de la chromée, 2026-12-11). Construction
 --   bloquée pendant la balade (BuildController.SetBlocked("Snowmobile")) ; boules de neige et sac aussi (serveur).
 -- - Copie lissée (comme la dameuse, U0-B) : pour CHAQUE motoneige en route (tag Types/Ride.Tag), le modèle du serveur
 --   est caché localement et une copie rejoint sa pose en douceur (GroomerRules.SmoothPose) ; les avatars du conducteur
 --   et du passager sont reposés LOCALEMENT sur les sièges de la copie à chaque image, juste avant la caméra
---   (affichage seulement : le serveur garde la vraie position, rien n'est envoyé).
+--   (affichage seulement : le serveur garde la vraie position, rien n'est envoyé). Effets et sons de chaque copie :
+--   Controllers/SnowmobileFxController (Attach à la création de la copie, Detach avant sa destruction).
 -- - Textes : UI/Strings.Snowmobile (ui-ux) s'il existe, repli local sinon. Écran de conduite (vitesse, boutons
 --   tactiles) : à faire par l'ui-ux à partir de GetStatus / StateChanged.
 --
@@ -30,6 +32,7 @@
 --       VISIBLE. QA m6 (réserve) : une invite cachée ne fait jamais monter ; sans invite visible, Rond sort sa propre
 --       motoneige si elle est prête, et ne monte derrière un ami que si elle ne l'est pas.
 --   SnowmobileController.IsRiding(): boolean
+--   SnowmobileController.RequestAbility(): boolean      -- conducteur : capacité de l'habillage (le serveur décide)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -53,6 +56,7 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
+local SnowmobileFxController = require(script.Parent:WaitForChild("SnowmobileFxController"))
 
 export type Status = {
 	ready: boolean, -- « Prendre la motoneige » possible (attribut serveur)
@@ -61,6 +65,11 @@ export type Status = {
 	pending: boolean, -- une demande attend sa réponse
 	boardTarget: number, -- UserId d'un ami tout proche dont la motoneige a une place, 0 sinon
 	seatOpen: boolean, -- conducteur : sa place passager est ouverte (attribut SeatOpen de son modèle)
+	-- 2026-12-11 : capacité de l'habillage du conducteur ("" : aucune ; "Dash" | "MountainCall"), secondes avant de
+	-- pouvoir la relancer (0 : prête), effet en cours.
+	ability: string,
+	abilityReadyIn: number,
+	abilityActive: boolean,
 }
 
 local ATTR = ClientContract.PlayerAttributes
@@ -70,8 +79,16 @@ local PENDING_TIMEOUT = 3
 local STEER_STEP = 0.1
 local BOARD_CHECK = 0.25 -- s entre deux recherches d'une place libre à proximité
 local POSE_BIND = "MET_SnowmobileSmoothPose"
-local RIDE_ACTIONS: { any } =
-	{ "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit", "SnowmobileSeat" }
+local RIDE_ACTIONS: { any } = {
+	"SnowmobileThrottle",
+	"SnowmobileBrake",
+	"SnowmobileSteer",
+	"SnowmobileExit",
+	"SnowmobileSeat",
+	"SnowmobileAbility",
+}
+local STATUS_TICK = 0.25 -- s : relecture du décompte de la capacité pendant la conduite
+local FRESH_SECONDS = 2 -- s : une copie créée si vite après l'apparition du modèle = démarrage (son)
 
 -- Textes de REPLI (définitifs : UI/Strings.Snowmobile de l'ui-ux, mêmes clés).
 local FALLBACK: { [string]: string } = table.freeze({
@@ -86,6 +103,8 @@ local FALLBACK: { [string]: string } = table.freeze({
 	Unavailable = "La motoneige n'est pas disponible.",
 	Driver = "Le conducteur s'est arrêté : tu descends.",
 	Race = "Course en cours : la motoneige attendra.",
+	AbilityCooldown = "Encore {seconds} s avant de recommencer.",
+	AbilityNone = "Cette motoneige n'a pas de capacité.",
 })
 
 local SnowmobileController = {}
@@ -102,6 +121,7 @@ local boardTarget = 0
 local boardPromptShown = false
 local nextBoardCheck = 0
 local lastSignature = ""
+local statusAt = 0
 
 local function text(key: string): string
 	local source = (Strings :: any).Snowmobile
@@ -114,21 +134,43 @@ local function state(): string
 	return if typeof(value) == "string" then value else ""
 end
 
--- Place passager de la motoneige que ce joueur conduit (attribut SeatOpen de son modèle ; ouverte par défaut).
-local function seatOpen(): boolean
+-- Modèle du serveur de la motoneige que ce joueur conduit (nil s'il ne conduit pas ou si elle n'est pas diffusée).
+local function ownModel(): Model?
 	if state() ~= "Driving" then
-		return true
+		return nil
 	end
 	for _, model in CollectionService:GetTagged(Ride.Tag) do
 		if model:IsA("Model") and model:GetAttribute(SATTR.OwnerUserId) == player.UserId then
-			return model:GetAttribute(SATTR.SeatOpen) ~= false
+			return model
 		end
 	end
-	return true
+	return nil
+end
+
+-- Place passager de la motoneige que ce joueur conduit (attribut SeatOpen de son modèle ; ouverte par défaut).
+local function seatOpen(): boolean
+	local model = ownModel()
+	return model == nil or model:GetAttribute(SATTR.SeatOpen) ~= false
+end
+
+-- Capacité de son habillage : (genre ou "", secondes avant de la relancer, effet en cours), attributs du serveur.
+local function abilityStatus(): (string, number, boolean)
+	local model = ownModel()
+	local kind = if model then model:GetAttribute(SATTR.Ability) else nil
+	if model == nil or typeof(kind) ~= "string" then
+		return "", 0, false
+	end
+	local now = Workspace:GetServerTimeNow()
+	local readyAt = model:GetAttribute(SATTR.AbilityReadyAt)
+	local untilTime = model:GetAttribute(SATTR.AbilityUntil)
+	local waitSeconds = if typeof(readyAt) == "number" then math.max(0, math.ceil(readyAt - now)) else 0
+	local active = typeof(untilTime) == "number" and now < untilTime
+	return kind, waitSeconds, active
 end
 
 function SnowmobileController.GetStatus(): Status
 	local speed = player:GetAttribute(ATTR.SnowmobileSpeed)
+	local ability, readyIn, active = abilityStatus()
 	return {
 		ready = player:GetAttribute(ATTR.SnowmobileReady) == true,
 		state = state(),
@@ -136,6 +178,9 @@ function SnowmobileController.GetStatus(): Status
 		pending = os.clock() < pendingUntil,
 		boardTarget = boardTarget,
 		seatOpen = seatOpen(),
+		ability = ability,
+		abilityReadyIn = readyIn,
+		abilityActive = active,
 	}
 end
 
@@ -145,7 +190,8 @@ end
 
 local function publishIfChanged()
 	local s = SnowmobileController.GetStatus()
-	local signature = `{s.ready}|{s.state}|{s.speed}|{s.pending}|{s.boardTarget}|{s.seatOpen}`
+	local signature = `{s.ready}|{s.state}|{s.speed}|{s.pending}|{s.boardTarget}|{s.seatOpen}|{s.ability}|`
+		.. `{s.abilityReadyIn}|{s.abilityActive}`
 	if signature ~= lastSignature then
 		lastSignature = signature
 		SnowmobileController.StateChanged:Fire()
@@ -164,6 +210,7 @@ type Smoother = {
 	seat: Attachment?,
 	pose: CFrame?,
 	hidden: { Instance },
+	addedAt: number,
 }
 
 local smoothers: { [Model]: Smoother } = {}
@@ -223,6 +270,10 @@ local function buildCopy(smoother: Smoother): boolean
 	end
 	smoother.pose = source:GetPivot()
 	copy:PivotTo(smoother.pose :: CFrame)
+	local ok, err = pcall(SnowmobileFxController.Attach, copy, source, os.clock() - smoother.addedAt < FRESH_SECONDS)
+	if not ok then
+		warn(`[Snowmobile] effets : {err}`)
+	end
 	return true
 end
 
@@ -295,6 +346,7 @@ local function removeSmoother(source: Model)
 		setModifier(instance, 0)
 	end
 	if smoother.copy then
+		pcall(SnowmobileFxController.Detach, smoother.copy)
 		smoother.copy:Destroy()
 	end
 	updateBinding()
@@ -304,7 +356,8 @@ local function addSmoother(instance: Instance)
 	if not instance:IsA("Model") or smoothers[instance :: Model] ~= nil or not instance:IsDescendantOf(Workspace) then
 		return
 	end
-	smoothers[instance :: Model] = { source = instance :: Model, copy = nil, seat = nil, pose = nil, hidden = {} }
+	smoothers[instance :: Model] =
+		{ source = instance :: Model, copy = nil, seat = nil, pose = nil, hidden = {}, addedAt = os.clock() }
 	updateBinding()
 end
 
@@ -368,6 +421,25 @@ function SnowmobileController.ToggleSeat(): boolean
 		return false
 	end
 	Net.FireServer(Network.Names.SnowmobileSeat, not seatOpen())
+	return true
+end
+
+-- Capacité de l'habillage (conducteur) : intention seulement ; décompte local pour ne pas envoyer pour rien (le
+-- serveur revérifie tout sur SON horloge).
+function SnowmobileController.RequestAbility(): boolean
+	if not riding or state() ~= "Driving" or BuildController.IsPaused() then
+		return false
+	end
+	local kind, waitSeconds = abilityStatus()
+	if kind == "" then
+		message(text("AbilityNone"), "info")
+		return false
+	end
+	if waitSeconds > 0 then
+		message((string.gsub(text("AbilityCooldown"), "{seconds}", tostring(waitSeconds))), "info")
+		return false
+	end
+	Net.FireServer(Network.Names.SnowmobileAbility)
 	return true
 end
 
@@ -446,6 +518,21 @@ local function onActionResult(payload: unknown)
 		task.defer(publishIfChanged) -- l'attribut SeatOpen du modèle arrive avec la réponse
 		return
 	end
+	if action == "SnowmobileAbility" then
+		if not result.ok then
+			local refusal = result.error
+			if refusal == "Cooldown" then
+				local seconds = tostring(result.waitSeconds or 1)
+				message((string.gsub(text("AbilityCooldown"), "{seconds}", seconds)), "info")
+			elseif refusal == "Locked" then
+				message(text("AbilityNone"), "info")
+			elseif refusal == "Race" then
+				message(text("Race"), "info")
+			end
+		end
+		task.defer(publishIfChanged)
+		return
+	end
 	if action == "SnowmobileStart" or action == "SnowmobileBoard" then
 		pendingUntil = 0
 		if not result.ok then
@@ -484,6 +571,12 @@ function SnowmobileController.Start()
 			SnowmobileController.ToggleSeat()
 		end)
 	end
+	local abilityAction = InputController.GetAction("SnowmobileAbility")
+	if abilityAction then
+		abilityAction.Pressed:Connect(function()
+			SnowmobileController.RequestAbility()
+		end)
+	end
 	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
 	player:GetAttributeChangedSignal(ATTR.SnowmobileState):Connect(onStateChanged)
 	player:GetAttributeChangedSignal(ATTR.SnowmobileReady):Connect(publishIfChanged)
@@ -498,14 +591,18 @@ function SnowmobileController.Start()
 		addSmoother(instance)
 	end
 	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
 		if riding then
 			if state() == "Driving" then
 				updateDrive()
+				if now >= statusAt then
+					statusAt = now + STATUS_TICK
+					publishIfChanged() -- décompte de la capacité (écran de conduite)
+				end
 			end
 			keepSeated()
 			return
 		end
-		local now = os.clock()
 		if now >= nextBoardCheck and next(smoothers) ~= nil then
 			nextBoardCheck = now + BOARD_CHECK
 			local target = findBoardTarget()

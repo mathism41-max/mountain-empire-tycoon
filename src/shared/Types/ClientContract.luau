@@ -629,6 +629,12 @@ local SnowmobileAttributes = table.freeze({
 	SeatOpen = "SeatOpen",
 	-- string : habillage posé par le serveur (Config/Snowmobile.Skins, SnowmobileRules.SkinOf) ; absent = d'origine
 	Skin = "Skin",
+	-- Capacité active de l'habillage (2026-12-11 ; Types/Ride.ActiveAbility) : string "Dash" | "MountainCall", absent =
+	-- aucune. Heures en temps du SERVEUR (Workspace:GetServerTimeNow) : AbilityReadyAt = de nouveau utilisable,
+	-- AbilityUntil = fin de l'effet en cours (0 : aucun). Affichage et effets seulement (le serveur décide de tout).
+	Ability = "Ability",
+	AbilityReadyAt = "AbilityReadyAt",
+	AbilityUntil = "AbilityUntil",
 })
 
 -- Chargement du début (consigne du créateur du 2026-12-11) : attributs LOCAUX du joueur, posés par le CLIENT
@@ -729,6 +735,7 @@ export type ActionKind =
 	| "SnowmobileBoard"
 	| "SnowmobileExit"
 	| "SnowmobileSeat"
+	| "SnowmobileAbility" -- 2026-12-11 : kind = capacité, waitSeconds si "Cooldown"
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"
