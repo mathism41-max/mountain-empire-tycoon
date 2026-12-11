@@ -1399,3 +1399,6 @@ Sur `docs/design/COLLECTION_V8_PROPOSITION.md` :
 
 ## DEC-152 — Rien d'incomplet dans les coffres à la sortie (2026-12-11, créateur)
 « Imaginons un joueur débloque un divin le premier jour et cet objet n'a pas d'animation d'effet voulu. Ça serait ridicule. » Règle : **tout objet qu'on peut obtenir à la sortie est complet** (modèle 3D visible en jeu, effets de sa rareté DEC-149, son propre, animation, capacité spéciale qui fonctionne). Un objet incomplet n'est pas dans les tirages ; il arrive à une mise à jour. Choix entre « tout finir avec un décalage de la sortie » et « collection plus petite mais 100 % complète dans chaque rareté » : proposé au créateur, en attente.
+
+## DEC-153 — Collection de lancement plus petite mais 100 % finie (2026-12-11, créateur)
+Option 2 choisie : « Il faudra faire une collection 100 % finie. Même si on retire des objets. » Sortie maintenue au **16/01/2027**. Liste de départ : environ 47 objets (12 Communs, 10 Rares, 10 Épiques, 7 Légendaires, 5 Mythiques, 3 Divins : aurore boréale, loup de glace, motoneige « Feu bleu »), plus le chien de Steve au calendrier. Le créateur peut changer des objets. Tous les autres objets sortent des tirages (gardés, marqués « à venir ») et arrivent avec la mise à jour « trésors ». Chances par rareté inchangées ; rythme de collection (DEC-120) à revérifier par simulation. Applique DEC-152.
