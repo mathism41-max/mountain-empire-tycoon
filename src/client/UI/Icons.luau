@@ -165,6 +165,13 @@ local ICONS: { [string]: IconSpec } = {
 	TraitSpeed = icon("⏱\u{FE0F}"),
 	TraitKindness = icon("❤\u{FE0F}"),
 	TraitExtra = carnet(105157102482735, "👥"),
+	-- Objets à lancer (UI/PotionsWindow, UI/ConsumablesHud ; 2026-12-11) : emoji anciens (rendus par Roblox) en attendant
+	-- des icônes de l'Art dans le style du carnet.
+	Cocoa = icon("☕"),
+	Thermos = icon("🍵"),
+	Poster = icon("📜"),
+	Aurora = icon("🌌"),
+	Radio = icon("📻"),
 }
 
 -- Effet d'une sous-amélioration -> clé d'icône.

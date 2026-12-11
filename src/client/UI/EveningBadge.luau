@@ -18,6 +18,8 @@
 -- API (UI/Refonte) :
 --   EveningBadge.Init(deps)        -- { getUiScalePreference?, uiScaleChanged?, slot?: () -> { right, bottom }? }
 --   EveningBadge.SetSuppressed(on) -- cinématique : bandeau caché, revient après
+--   EveningBadge.Bottom(): number? -- bas du bandeau à l'écran (minuteurs des potions dessous), nil si caché
+--   EveningBadge.Gui(): GuiObject? -- le bandeau (évité par UI/PhoneNotice)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -375,6 +377,20 @@ function EveningBadge.Init(dependencies: Deps?)
 	if current then
 		startTicker()
 	end
+end
+
+-- Bas du bandeau (pixels écran, repère de AbsolutePosition) s'il est à l'écran, sinon nil : les minuteurs des potions
+-- (UI/ConsumablesHud, 2026-12-11) se posent dessous.
+function EveningBadge.Bottom(): number?
+	if not built or not chip.Visible or chip.AbsoluteSize.Y <= 0 then
+		return nil
+	end
+	return chip.AbsolutePosition.Y + chip.AbsoluteSize.Y
+end
+
+-- Le bandeau (à éviter par les petites notifications du coin droit, UI/PhoneNotice).
+function EveningBadge.Gui(): GuiObject?
+	return if built then chip else nil
 end
 
 function EveningBadge.SetSuppressed(on: boolean)

@@ -52,6 +52,7 @@ local ChestHistory = require(UI:WaitForChild("ChestHistory"))
 local ChestOpening = require(UI:WaitForChild("ChestOpening"))
 local ChestPicker = require(UI:WaitForChild("ChestPicker"))
 local Notices = require(UI:WaitForChild("Notices"))
+local PotionsWindow = require(UI:WaitForChild("PotionsWindow"))
 local RarityBeam = require(UI:WaitForChild("RarityBeam"))
 local Strings = require(UI:WaitForChild("Strings"))
 
@@ -196,6 +197,9 @@ local function onResult(payload: unknown)
 					tone = "success",
 				})
 			end
+			-- ui-ux (2026-12-11) : potion, affiche ou aurore gagnée (bonus ou objet) -> « Utiliser maintenant / Garder »
+			-- (UI/PotionsWindow ; rien si ItemsV7 est éteint ou si rien ne peut être lancé maintenant).
+			call("PotionsWindow.OfferFromChest", PotionsWindow.OfferFromChest, batch.bonuses, cards)
 		end,
 	})
 end

@@ -33,7 +33,8 @@
 -- Accès du joueur (2026-12-10, soirée de test : aucun point d'entrée n'ouvrait ce menu ; décision du créateur,
 -- docs/ui/HUD.md §10) : ce menu est l'onglet « Coffres » de la Boutique (médaillon « Boutique », croix droite / R,
 -- puis L1 / R1 ou l'intercalaire ; UI/ShopTabs, à la place de l'enseigne). L1 / R1 ou « Cadeau du jour » : retour au
--- cadeau du jour (rappel SetShopBack, posé par UI/Refonte).
+-- cadeau du jour (rappel SetShopBack, posé par UI/Refonte). 2026-12-11 : 3e onglet « Potions » (UI/PotionsWindow,
+-- ouvreur enregistré dans UI/ShopTabs) ; L1 / R1 passent à l'onglet précédent / suivant.
 --   ChestPicker.IsOn(): boolean      -- vrai dès que le serveur a envoyé ChestState (coffres allumés pour ce joueur)
 --   ChestPicker.TotalStock(): number -- coffres en réserve, tous genres (pastille de la Boutique)
 --   ChestPicker.OnChanged(fn)        -- fn() après chaque SetData (pastille du HUD, intercalaires du cadeau du jour)
@@ -662,6 +663,24 @@ local function toDaily()
 	back()
 end
 
+-- Onglet choisi (L1 / R1 ou intercalaire) : « Cadeau du jour » par le rappel SetShopBack, les autres (« Potions »,
+-- 2026-12-11) par l'ouvreur enregistré dans UI/ShopTabs.
+local function toTab(target: ShopTabs.Tab?)
+	if target == nil or target == "Chests" then
+		return
+	end
+	if target == "Daily" then
+		toDaily()
+		return
+	end
+	if not built or not window.isOpen() then
+		return
+	end
+	Feedback.Play("UiConfirm")
+	window.close()
+	ShopTabs.Open(target)
+end
+
 local function build(playerGui: Instance)
 	local old = playerGui:FindFirstChild("MET_ChestPicker")
 	if old then
@@ -686,8 +705,9 @@ local function build(playerGui: Instance)
 			end
 		end,
 		onAlt = openHistory, -- Triangle : dernières ouvertures
-		onTab = function()
-			toDaily() -- L1 / R1 : onglet « Cadeau du jour » de la Boutique
+		onTab = function(direction: number)
+			local bar = tabs
+			toTab(if bar then bar.other(direction) else "Daily") -- L1 / R1 : onglet précédent / suivant
 		end,
 	})
 	CarnetKit.DressWindow(window)
@@ -697,9 +717,7 @@ local function build(playerGui: Instance)
 		hasChests = function(): boolean
 			return true
 		end,
-		onSwitch = function()
-			toDaily()
-		end,
+		onSwitch = toTab,
 	})
 	local body = window.body :: Frame
 	list = make("Frame", {
