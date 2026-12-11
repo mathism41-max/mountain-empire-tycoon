@@ -98,6 +98,7 @@ local ArrivalRules = require(Utilities:WaitForChild("ArrivalRules"))
 local CinematicLoading = require(Utilities:WaitForChild("CinematicLoading"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local LoadingVeilRules = require(Utilities:WaitForChild("LoadingVeilRules"))
+local StreamingRules = require(Utilities:WaitForChild("StreamingRules"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -1262,6 +1263,10 @@ local function arrivalFocus(refs: ValleyRefs): { Vector3 }
 	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
 	if look.Magnitude > 1e-3 then
 		table.insert(points, root.Position + look.Unit * Cinematics.Arrival.LookAhead)
+		-- Audit C-02 (2026-12-11) : décor lointain dans le champ de la caméra (400 et 800 studs, 3 directions).
+		for _, point in StreamingRules.FocusPoints(root.Position, look) do
+			table.insert(points, point)
+		end
 	end
 	return points
 end
