@@ -295,7 +295,7 @@ local function buildEmber(entry: Entry)
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		lava.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.4) })
-		lava.LightEmission = 0.6
+		lava.LightEmission = 0 -- additif sur la neige blanche = lave creme (Play 11-12) : couleur pleine
 		lava.LightInfluence = 0
 		lava.MinLength = 0.2
 		lava.Enabled = false
@@ -534,7 +534,7 @@ local function update(entry: Entry, dt: number, detail: Detail)
 			if lava.Enabled ~= on then
 				lava.Enabled = on
 			end
-			local emission = if dashing and allow.glints then 1 else 0.6
+			local emission = if dashing and allow.glints then 0.35 else 0
 			if lava.LightEmission ~= emission then
 				lava.LightEmission = emission
 			end
