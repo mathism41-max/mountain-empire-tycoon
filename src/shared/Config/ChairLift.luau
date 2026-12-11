@@ -43,6 +43,13 @@ export type ChairLiftConfig = {
 	PlayerPlaces: { number }, -- ordre des places données aux joueurs (les visiteurs prennent les autres)
 	RootAboveSeat: number, -- studs : racine du personnage assis au-dessus de la place (à régler en Play)
 	UnloadStep: number, -- studs : pas latéral au débarquement (regard +X de la gare amont)
+	-- SEC-A (QA du 2026-12-11) : le serveur vérifie que la racine suit son siège (Utilities/ChairFollowRules).
+	FollowCheckSeconds: number, -- s entre deux contrôles
+	FollowStartSeconds: number, -- s après l'attribution avant le 1er contrôle (positions en route, marche à la place)
+	FollowReach: number, -- studs : écart toléré entre la racine et la cible assise
+	FollowLagSeconds: number, -- s de cibles passées acceptées (latence d'un client honnête)
+	FollowLagStep: number, -- s entre deux cibles passées examinées
+	FollowMisses: number, -- contrôles ratés DE SUITE avant de retirer l'attribution et de ramener le joueur
 }
 
 local ChairLift: ChairLiftConfig = table.freeze({
@@ -97,10 +104,25 @@ local ChairLift: ChairLiftConfig = table.freeze({
 	PlayerPlaces = table.freeze({ 4, 3, 2, 1 }),
 	RootAboveSeat = 1.6,
 	UnloadStep = 4,
+	FollowCheckSeconds = 1,
+	FollowStartSeconds = 1,
+	FollowReach = 12,
+	FollowLagSeconds = 2,
+	FollowLagStep = 0.25,
+	FollowMisses = 2,
 })
 
 assert(ChairLift.SeatSpacing > 0 and ChairLift.CableOffset > 0, "[Config.ChairLift] géométrie")
 assert(#ChairLift.SeatPlaces == 4 and #ChairLift.PlayerPlaces == 4, "[Config.ChairLift] 4 places")
 assert(ChairLift.NearStuds < ChairLift.FarStuds and ChairLift.MidHz > 0, "[Config.ChairLift] détail")
+assert(
+	ChairLift.FollowCheckSeconds > 0
+		and ChairLift.FollowStartSeconds >= 0
+		and ChairLift.FollowReach > ChairLift.BoardRadius * 2
+		and ChairLift.FollowLagSeconds >= 0
+		and ChairLift.FollowLagStep > 0
+		and ChairLift.FollowMisses >= 2,
+	"[Config.ChairLift] suivi du siège : écart > zone d'attente du client, au moins 2 ratés de suite"
+)
 
 return ChairLift

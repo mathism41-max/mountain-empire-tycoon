@@ -470,6 +470,9 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		return false
 	end
 	sessions[player] = nil
+	-- SEC-C (QA 2026-12-11) : exemption du passage levée TOUT DE SUITE (encore RideGraceSeconds), avant les calculs du
+	-- bilan : une erreur plus bas ne peut plus laisser l'exemption ni le contexte « dameuse » actifs. Vitesse recalculée.
+	MovementService.SetRideExempt(player, "Groomer", false)
 	keepLifts[player] = nil -- réglage Studio valable pour UN passage
 	for _, connection in session.connections do
 		connection:Disconnect()
@@ -502,9 +505,8 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		motion = diag,
 	}
 	pcall(releaseCharacter, player, session)
-	-- SEC-01 : avatar reposé devant le garage ; exemption du passage levée (encore RideGraceSeconds), vitesse recalculée.
+	-- SEC-01 : avatar reposé devant le garage (exemption déjà levée en tête de finish, SEC-C).
 	MovementService.NoteTeleport(player)
-	MovementService.SetRideExempt(player, "Groomer", false)
 	session.model:Destroy()
 	local parked, parkedParent = session.parked, session.parkedParent
 	if parked then

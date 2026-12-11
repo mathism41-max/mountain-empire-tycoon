@@ -1,5 +1,5 @@
 --!strict
--- RobuxShopService : boutique Robux du lancement (pack « Pionnier », pass VIP, pass ×2 argent) : ProcessReceipt idempotent, fenêtres d'achat ouvertes par le serveur, offre du pack 24 h réelles depuis le carnet, versement, ×2 du pack, enseigne dorée, prix lus par GetProductInfoAsync. Propriétaire : lead-luau-developer.
+-- RobuxShopService : boutique Robux du lancement (pack « Pionnier », pass VIP, pass ×2 argent) : ProcessReceipt idempotent, fenêtres d'achat ouvertes par le serveur, offre du pack 7 jours réels depuis le carnet (DEC-135), versement, ×2 du pack, enseigne dorée, prix lus par GetProductInfoAsync. Propriétaire : lead-luau-developer.
 --
 -- Décisions : DEC-101, DEC-107 (pack validé 18:26 UTC ; aucune chance ni coffre en Robux ; prix par GetProductInfoAsync),
 -- DEC-118 (boutique du lancement). Valeurs : Config/Monetization (COFFRES_V7 §17, §18). Règles pures et tests :
@@ -17,10 +17,10 @@
 --   est éteint ou si l'écriture échoue. Jamais de double crédit, jamais de crédit perdu. Relecture QA SAV-01
 --   (2026-12-11) : reçu présenté avant la fin du chargement -> attente du profil tant que le joueur est là, au plus
 --   RobuxShopRules.ReceiptLoadWaitSeconds (60 s), puis NotProcessedYet ("NotLoaded" / "NoPlayer") sans rien écrire.
--- - Pack « Pionnier » : une seule fois par joueur (MarkBought) ; proposé à partir du carnet d'Émile, pendant 24 h
---   RÉELLES (os.time du serveur) depuis la 1re proposition, minuteur gardé dans la sauvegarde ; un reçu arrivé après la
---   fin de la fenêtre est quand même accordé (le joueur a payé). Argent et ×2 versés AU CARNET (achat avant : ils
---   attendent, événement PackDeferred) et seulement quand la possession du pass ×2 est connue (jamais ×2 du pack ET
+-- - Pack « Pionnier » : une seule fois par joueur (MarkBought) ; proposé à partir du carnet d'Émile, pendant 7 jours
+--   RÉELS (DEC-135, WindowHours = 168 ; os.time du serveur) depuis la 1re proposition, minuteur gardé dans la
+--   sauvegarde ; un reçu arrivé après la fin de la fenêtre est quand même accordé (le joueur a payé). Argent et ×2
+--   versés AU CARNET (achat avant : ils attendent, événement PackDeferred) et seulement quand la possession du pass ×2 est connue (jamais ×2 du pack ET
 --   compensation). Argent par le payeur RÉSERVÉ "Pack" (EconomyService.IssuePackPayer) : état « versé » écrit AVANT le
 --   crédit, défait si le crédit est refusé. Contenu : motoneige « Pionnier » Divine (DEC-120 : objet du catalogue
 --   Monetization.Pack.SledItemId inscrit dans la collection DANS LE MÊME PAS que le reçu, puis
@@ -663,7 +663,7 @@ local function tickPlayer(player: Player, now: number)
 	end
 	local data = profile.Data
 	local pack = readPack(data)
-	-- 1re proposition : drapeau, produit créé, carnet atteint (OfferFrom = "CARNET") ; minuteur de 24 h réelles.
+	-- 1re proposition : drapeau, produit créé, carnet atteint (OfferFrom = "CARNET") ; minuteur de 7 jours réels (Monetization.Pack.WindowHours).
 	if pack.boughtAt <= 0 and visible("Pack") and carnetReached(data) then
 		local out, changed = RobuxShopRules.StartOffer(pack, now)
 		if changed then

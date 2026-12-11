@@ -6,8 +6,8 @@
 -- « Plus de place » et véhicules exclusifs plus tard), DEC-134 et DEC-135 (2026-12-11, remplacent « aucune chance ni
 -- coffre dans un produit Robux » de DEC-107) : coffres du Sommet (49 R$, 199 les 5), de l'Aurore (129 R$, 499 les 5) et
 -- clé de glace (249 R$) vendus en Robux, mêmes chances, même garantie et même arène qu'un coffre gagné ; au plus 5
--- coffres Robux par jour dont 2 clés ; pack Pionnier 99 R$ offert 7 jours RÉELS (WindowHours ci-dessous est encore à 24 :
--- à passer à 168 avec le Lead) ; VIP 199 R$ ; Argent ×2 399 R$. Les coffres, payés comme gagnés, contiennent aussi des
+-- coffres Robux par jour dont 2 clés ; pack Pionnier 99 R$ offert 7 jours RÉELS (WindowHours = 168, validé par le
+-- créateur le 2026-12-11) ; VIP 199 R$ ; Argent ×2 399 R$. Les coffres, payés comme gagnés, contiennent aussi des
 -- bonus (DEC-135 point 5 : plus « cosmétique seulement ») ; contenu proposé dans docs/design/BONUS_COFFRES.md, codé
 -- seulement après l'accord du créateur. Aucun boost ×3 à ×5 vendu ; aucun nouveau multiplicateur permanent (budget plein).
 -- Valeurs : docs/design/COFFRES_V7.md §13 (ligne « Pack Pionnier »), §17 et §18, simulées par
@@ -15,7 +15,7 @@
 --
 -- Règles de lecture :
 -- - Un identifiant à 0 = offre MASQUÉE (produit pas encore créé par le Studio) : aucun appel à MarketplaceService, aucune
---   proposition, le minuteur de 24 h du pack ne démarre pas.
+--   proposition, le minuteur de 7 jours du pack ne démarre pas.
 -- - AUCUN prix en Robux ici : le prix affiché vient de MarketplaceService:GetProductInfoAsync (DEC-107).
 -- - Drapeau : Config/Features.RobuxShop. Éteint = aucune offre, aucun effet (ni ×2, ni VIP, ni pack), aucune écriture.
 -- Service : Services/RobuxShopService ; règles pures : Utilities/RobuxShopRules ; contrat client : Types/RobuxShop.
@@ -102,6 +102,7 @@ local Monetization: MonetizationConfig = deepFreeze({
 	},
 	-- COFFRES_V7 §13 / §17.1 : Pack = { RefMinutes = 20, MinCents = 50_000, BoostMult = 2, BoostPlayMinutes = 30,
 	-- PassCompMinutes = 30, Thermos = 3, OfferFrom = "CARNET", WindowHours = 24 } ; CAP_MARGIN = 1,5.
+	-- DEC-135 (validé par le créateur le 2026-12-11) : fenêtre du pack 24 h -> 7 jours réels (WindowHours = 168).
 	Pack = {
 		RefMinutes = 20,
 		MinCents = 50_000,
@@ -112,7 +113,7 @@ local Monetization: MonetizationConfig = deepFreeze({
 		ThermosItemId = "PotionSpeed",
 		SledItemId = "SnowmobPioneer",
 		OfferFrom = "CARNET" :: "CARNET",
-		WindowHours = 24,
+		WindowHours = 168,
 		RefDivisor = 1.5,
 	},
 	-- DEC-107 D : ×2 argent permanent (facteur PERMANENT, dans R_ref).
