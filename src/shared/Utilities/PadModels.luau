@@ -139,13 +139,16 @@ end
 
 -- Plaque posée : `ground` = CFrame du centre de la dalle au niveau de la neige (yaw de la vallée et du gabarit).
 -- Renvoie le Model (pivot = `ground`) et vrai si c'est le modèle de l'Art (faux : repli greybox carré).
+-- Audit C-09 (2026-12-11) : modèle envoyé en un seul bloc par le streaming (Atomic) : l'anneau et la lanterne arrivent
+-- avec la dalle (UI/PadGuide ne cherche l'anneau qu'à la première lecture). Sans effet sur une copie locale du client.
 function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Model, boolean)
 	local asset = PadModels.FindAsset(PadModels.PadAssets[kind])
 		or PadModels.FindAsset(PadModels.PadFallbackAssets[kind])
-	if asset then
-		return placeAsset(asset, ground), true
-	end
-	return fallbackPlate(PadRules.Side[kind], FALLBACK_COLORS[kind], ground), false
+	local model = if asset
+		then placeAsset(asset, ground)
+		else fallbackPlate(PadRules.Side[kind], FALLBACK_COLORS[kind], ground)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	return model, asset ~= nil
 end
 
 -- ===== Aperçu d'une plaque à venir (serveur ; décision du créateur du 2026-12-07) =====

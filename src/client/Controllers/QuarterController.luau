@@ -12,12 +12,19 @@
 --   les secondes, la maison n'apparaît qu'une fois posée au sol.
 -- - Sortie de la neige : seulement pour un quartier ouvert PENDANT la session (attribut qui monte) ; au chargement et
 --   avec « Réduire les mouvements », les maisons sont debout tout de suite.
+-- - Audit C-06 (2026-12-11, docs/reports/perf-chargement-fable-2026-12-11.md) : plus aucun clone posé hors de la boucle
+--   par image ; les clones sont faits au plus Streaming.Appear.BudgetMs ms par image (BudgetMsTouch sur téléphone,
+--   StreamingRules.SliceContinue : au moins un par image), les maisons restantes attendent l'image suivante. Apparition
+--   et bascule proche / lointaine en fondu court (LocalTransparencyModifier, Streaming.Appear.FadeSeconds ; 0,15 s avec
+--   « Réduire les mouvements », sans aucun mouvement) ; au plus MaxFading maisons en fondu à la fois, les autres
+--   s'affichent directement. Une maison qui sort de la neige n'a pas de fondu (elle monte déjà du sol).
 --
 -- API publique :
 --   QuarterController.GetDebugState(): { [string]: any }   -- maisons par vallée, versions, en attente de sol
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,9 +36,11 @@ local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local QuarterRules = require(Utilities:WaitForChild("QuarterRules"))
 local StationModelsConfig = require(Config:WaitForChild("StationModels"))
+local StreamingRules = require(Utilities:WaitForChild("StreamingRules"))
 local World = require(Config:WaitForChild("World"))
 
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local Streaming = require(Config:WaitForChild("Streaming"))
 
 local VATTR = ClientContract.ValleyAttributes
 local FOLDER_NAME = "MET_LocalQuarters"
@@ -51,6 +60,11 @@ type Placed = {
 	shown: Model?,
 	riseAt: number?, -- os.clock() de départ (sortie de la neige)
 	riseFor: number,
+	fadeIn: Model?, -- audit C-06 : version qui apparaît en fondu
+	fadeOut: Model?, -- version qui disparaît en fondu (retirée du monde à la fin)
+	fadeAt: number?, -- os.clock() de départ du fondu
+	fadeFor: number,
+	noModel: boolean, -- aucun modèle du kit : plus essayée qu'aux contrôles LOD (pas à chaque image)
 }
 type ValleyState = { model: Model, tier: number, plan: number, houses: { [string]: Placed }, seen: boolean }
 
@@ -62,6 +76,12 @@ local folder: Folder? = nil
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 rayParams.FilterDescendantsInstances = { Workspace.Terrain }
+-- Audit C-06 : budget de clonage de l'image en cours (remis à zéro au début de chaque step) et fondus en cours.
+local frameStart = 0
+local clonesThisFrame = 0
+local budgetMs = 2
+local fading = 0
+local fadeParts: { [Model]: { Instance } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function localFolder(): Folder
 	local current = folder
@@ -102,6 +122,58 @@ local function cloneOf(variant: string, far: boolean): Model?
 		end
 	end
 	return model
+end
+
+-- Clone budgété : (modèle, différé). Modèle absent du kit : (nil, false), sans rien dépenser.
+local function cloneBudgeted(variant: string, far: boolean): (Model?, boolean)
+	if template(QuarterRules.AssetName(variant, far)) == nil then
+		return nil, false
+	end
+	if not StreamingRules.SliceContinue(clonesThisFrame, (os.clock() - frameStart) * 1000, budgetMs) then
+		return nil, true
+	end
+	clonesThisFrame += 1
+	return cloneOf(variant, far), false
+end
+
+-- Pièces et décalques d'un modèle (fondu par LocalTransparencyModifier : l'aspect du modèle n'est jamais écrit).
+local function partsOf(model: Model): { Instance }
+	local list = fadeParts[model]
+	if list == nil then
+		local found: { Instance } = {}
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") or descendant:IsA("Decal") then
+				table.insert(found, descendant)
+			end
+		end
+		fadeParts[model] = found
+		list = found
+	end
+	return list :: { Instance }
+end
+
+local function setModifier(model: Model?, value: number)
+	if model == nil then
+		return
+	end
+	for _, item in partsOf(model) do
+		(item :: any).LocalTransparencyModifier = value
+	end
+end
+
+-- Fin (ou arrêt) d'un fondu : version entrante pleinement visible, version sortante retirée du monde.
+local function endFade(placed: Placed)
+	if placed.fadeAt == nil then
+		return
+	end
+	setModifier(placed.fadeIn, 0)
+	local out = placed.fadeOut
+	if out and out ~= placed.shown then
+		out.Parent = nil
+		setModifier(out, 0)
+	end
+	placed.fadeIn, placed.fadeOut, placed.fadeAt = nil, nil, nil
+	fading = math.max(fading - 1, 0)
 end
 
 local function warnOnce(variant: string)
@@ -163,42 +235,94 @@ local function riseOffset(placed: Placed, now: number): number
 	return -RISE_DEPTH * (1 - eased)
 end
 
--- Montre la version voulue (proche / lointaine), crée les clones à la demande.
+-- Montre la version voulue (proche / lointaine), crée les clones à la demande, dans le budget de l'image (audit
+-- C-06 : budget dépassé = rien ne change, nouvel essai à l'image suivante).
 local function show(placed: Placed, wantFar: boolean, now: number)
 	local base = placed.base
 	if base == nil then
 		return
 	end
+	local variant = placed.house.variant
 	local target: Model? = nil
 	if wantFar then
-		placed.far = placed.far or cloneOf(placed.house.variant, true)
-		target = placed.far or placed.near or cloneOf(placed.house.variant, false)
-		if target and target ~= placed.far then
-			placed.near = target
+		if placed.far == nil then
+			local made, deferred = cloneBudgeted(variant, true)
+			if deferred then
+				return
+			end
+			placed.far = made
+		end
+		target = placed.far or placed.near
+		if target == nil then
+			local made, deferred = cloneBudgeted(variant, false)
+			if deferred then
+				return
+			end
+			placed.near = made
+			target = made
 		end
 	else
-		placed.near = placed.near or cloneOf(placed.house.variant, false)
-		target = placed.near or placed.far or cloneOf(placed.house.variant, true)
-		if target and target ~= placed.near then
-			placed.far = target
+		if placed.near == nil then
+			local made, deferred = cloneBudgeted(variant, false)
+			if deferred then
+				return
+			end
+			placed.near = made
+		end
+		target = placed.near or placed.far
+		if target == nil then
+			local made, deferred = cloneBudgeted(variant, true)
+			if deferred then
+				return
+			end
+			placed.far = made
+			target = made
 		end
 	end
 	if target == nil then
-		warnOnce(placed.house.variant)
+		placed.noModel = true
+		warnOnce(variant)
 		return
 	end
+	placed.noModel = false
 	placed.isFar = wantFar
 	if placed.shown ~= target then
-		if placed.shown then
-			placed.shown.Parent = nil
-		end
+		endFade(placed) -- bascule pendant un fondu : le fondu précédent est fini d'un coup
+		local previous = placed.shown
 		target:PivotTo(base * CFrame.new(0, riseOffset(placed, now), 0))
-		target.Parent = localFolder()
+		local duration = StreamingRules.FadeSeconds(reducedMotion())
+		if placed.riseAt == nil and duration > 0 and fading < Streaming.Appear.MaxFading then
+			setModifier(target, 1)
+			target.Parent = localFolder()
+			placed.fadeIn, placed.fadeOut, placed.fadeAt, placed.fadeFor = target, previous, now, duration
+			fading += 1
+		else
+			target.Parent = localFolder()
+			if previous then
+				previous.Parent = nil
+			end
+		end
 		placed.shown = target
 	end
 end
 
+-- Fondu en cours : entrante de 1 à 0, sortante de 0 à 1 (fondu croisé), puis fin.
+local function stepFade(placed: Placed, now: number)
+	local startedAt = placed.fadeAt
+	if startedAt == nil then
+		return
+	end
+	local alpha = StreamingRules.FadeIn(now - startedAt, placed.fadeFor)
+	if alpha <= 0 then
+		endFade(placed)
+		return
+	end
+	setModifier(placed.fadeIn, alpha)
+	setModifier(placed.fadeOut, 1 - alpha)
+end
+
 local function destroyPlaced(placed: Placed)
+	endFade(placed)
 	for _, model in { placed.near, placed.far } do
 		if model then
 			model:Destroy()
@@ -240,7 +364,6 @@ local function refreshValley(index: number, state: ValleyState)
 		end
 	end
 	local now = os.clock()
-	local camera = cameraPosition()
 	for _, list in fresh do
 		for position, house in list do
 			local placed: Placed = {
@@ -253,6 +376,11 @@ local function refreshValley(index: number, state: ValleyState)
 				shown = nil,
 				riseAt = nil,
 				riseFor = 0,
+				fadeIn = nil,
+				fadeOut = nil,
+				fadeAt = nil,
+				fadeFor = 0,
+				noModel = false,
 			}
 			if animate then
 				local delay, duration = QuarterRules.Rise(position, #list)
@@ -260,9 +388,7 @@ local function refreshValley(index: number, state: ValleyState)
 			end
 			placed.base = findBase(state, house)
 			state.houses[house.key] = placed
-			if placed.base and camera then
-				show(placed, QuarterRules.WantFar((placed.base.Position - camera).Magnitude, true), now)
-			end
+			-- Audit C-06 : la maison est montrée par step, dans le budget de clonage de l'image.
 		end
 	end
 end
@@ -295,6 +421,7 @@ end
 local lodAt, groundAt = 0, 0
 local function step()
 	local now = os.clock()
+	frameStart, clonesThisFrame = now, 0
 	local camera = cameraPosition()
 	local checkLod = now >= lodAt
 	local checkGround = now >= groundAt
@@ -309,16 +436,19 @@ local function step()
 			if placed.base == nil then
 				if checkGround then
 					placed.base = findBase(state, placed.house)
-					if placed.base and camera then
-						show(placed, QuarterRules.WantFar((placed.base.Position - camera).Magnitude, true), now)
-					end
 				end
-				continue
+				if placed.base == nil then
+					continue
+				end
 			end
 			local base = placed.base :: CFrame
-			if checkLod and camera then
-				show(placed, QuarterRules.WantFar((base.Position - camera).Magnitude, placed.isFar), now)
+			-- Pas encore montrée (nouvelle, sol trouvé, ou clone remis à plus tard) : essai à chaque image ; sinon
+			-- bascule proche / lointaine toutes les LOD_SECONDS.
+			if camera and ((placed.shown == nil and not placed.noModel) or checkLod) then
+				local hysteresis = if placed.shown == nil then true else placed.isFar
+				show(placed, QuarterRules.WantFar((base.Position - camera).Magnitude, hysteresis), now)
 			end
+			stepFade(placed, now)
 			if placed.riseAt ~= nil and placed.shown then
 				placed.shown:PivotTo(base * CFrame.new(0, riseOffset(placed, now), 0))
 			end
@@ -347,6 +477,13 @@ end
 function QuarterController.Init() end
 
 function QuarterController.Start()
+	budgetMs = StreamingRules.BudgetMs(
+		StreamingRules.IsTouchOnly(
+			UserInputService.TouchEnabled,
+			UserInputService.KeyboardEnabled,
+			UserInputService.GamepadEnabled
+		)
+	)
 	task.spawn(function()
 		local map = Workspace:WaitForChild(World.MapName, 60)
 		local container = if map then map:WaitForChild(World.ValleysFolderName, 30) else nil
