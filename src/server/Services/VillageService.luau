@@ -84,6 +84,7 @@ local World = require(Shared.Config.World)
 local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -283,6 +284,7 @@ local function eject(index: number, site: VillageSite)
 			if math.abs(p.X) <= halfX and math.abs(p.Y) <= halfZ then
 				local to = hit + Vector3.new(0, ROOT_LIFT, 0)
 				character:PivotTo(CFrame.lookAt(to, to + away))
+				MovementService.NoteTeleport(other) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 			end
 		end
 	end
@@ -309,6 +311,7 @@ local function ejectFromLamps(index: number)
 					local to =
 						Vector3.new(flat.X, (if hit then hit.Y else root.Position.Y - ROOT_LIFT) + ROOT_LIFT, flat.Z)
 					character:PivotTo(CFrame.new(to) * root.CFrame.Rotation)
+					MovementService.NoteTeleport(other) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 					break
 				end
 			end

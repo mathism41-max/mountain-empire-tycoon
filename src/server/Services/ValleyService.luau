@@ -77,6 +77,7 @@ local Station = require(Shared.Types.Station)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local TeleportStream = require(script.Parent.TeleportStream)
 
@@ -321,6 +322,7 @@ local function placeCharacter(player: Player, character: Model)
 				local gap = math.floor(look.Magnitude + 0.5)
 				print(`[Valley] {player.UserId} : premier lancement, apparition à {gap} studs de la 1re plaque`)
 				character:PivotTo(clearView(character, cframe))
+				MovementService.NoteTeleport(player) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 				return
 			end
 		end
@@ -338,11 +340,13 @@ local function placeCharacter(player: Player, character: Model)
 			local from = if root:IsA("BasePart") then root.Position else nil
 			TeleportStream.Begin(player, chosen.Position, from)
 			character:PivotTo(clearView(character, chosen))
+			MovementService.NoteTeleport(player) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 			return
 		end
 	end
 	local spawn = ValleyService.GetFreeSpawnCFrame(player) or (valley.spawn.CFrame + Vector3.new(0, 4, 0))
 	character:PivotTo(clearView(character, spawn))
+	MovementService.NoteTeleport(player) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 end
 
 -- Point d'apparition du front de neige de la vallée du joueur, RÉSOLU (R1 : un bâtiment sauvegardé avant la zone

@@ -113,6 +113,7 @@ local EXPECTED_SPECS = {
 	"Settings.spec",
 	"SkillVisuals.spec",
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
+	"SpeedGuard.spec", -- 2026-12-11 : SEC-01, contrôle de vitesse (budget cumulé, montée, saut non annoncé, expulsion)
 	"SkiFeel.spec", -- DEC-094 : sensations du ski (rotation, inclinaison, saut, gerbe)
 	"Snow.spec",
 	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint

@@ -1,0 +1,219 @@
+--!strict
+-- SpeedGuardRules : décisions PURES du contrôle serveur de la vitesse réelle du personnage (excès cumulé, montée, saut non annoncé, rattrapage après un gel réseau, expulsion, exemptions des balades connues du serveur). Propriétaire : lead-luau-developer.
+--
+-- SEC-01 (audit anti-triche du 2026-12-11, docs/reports/security-remotes-fable-2026-12-11.md). MovementService mesure la
+-- racine du personnage toutes les Config/Movement.SpeedCheck.WindowSeconds et applique le verdict :
+-- - "Ok" : dans la marge. La marge NON utilisée est gardée (au plus CarrySeconds de déplacement permis) : après un gel
+--   du réseau, le rattrapage d'un client honnête tient dans cette réserve. La vitesse MOYENNE reste bornée.
+-- - "Over" : excès (à plat au-delà de la marge + réserve, ou montée au-delà de ClimbFactor × la vitesse permise + un
+--   saut). Durée comptée dans un budget CUMULÉ sur BudgetWindowSeconds (remplace « Strikes fenêtres de suite »).
+-- - "Pull" : budget épuisé (OverBudgetSeconds) -> retour forcé à la dernière position correcte.
+-- - "Jump" : saut de plus de TeleportStuds au-delà de toute marge, que le serveur n'a pas annoncé -> retour forcé si
+--   PullOnJump (sinon : base reprise, comme avant SEC-01).
+-- - "Settle" : excès ou saut pendant PullSettleSeconds après un retour forcé (le client n'a pas encore reçu sa position)
+--   -> recalage à la même position, SANS compter un nouveau retour.
+-- Chaque retour forcé ("Pull", "Jump" ramené) passe par AfterPull : KickAfterPulls retours en KickWindowSeconds -> expulsion.
+-- Exemptions (IsExempt) : balades connues du SERVEUR seulement (télésiège, dameuse, motoneige : SetRideExempt), délai
+-- après une téléportation du serveur (NoteTeleport) et après l'apparition. Humanoid.Sit et PlatformStand, posés par le
+-- client, n'exemptent plus.
+--
+-- Aucun service, aucune horloge : `now` (os.clock) est passé par l'appelant. Les fonctions ne modifient pas la table
+-- reçue (copie rendue).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Movement = require(ReplicatedStorage.Shared.Config.Movement)
+
+local SpeedGuardRules = {}
+
+local CHECK = Movement.SpeedCheck
+local EPSILON = 1e-9
+local REASON_MAX = 32
+
+type Config = Movement.SpeedCheckConfig
+
+export type OverEntry = { at: number, seconds: number }
+
+export type Guard = {
+	reserve: number, -- studs de marge à plat non utilisée (rattrapage après un gel réseau)
+	climbReserve: number, -- studs de marge de montée non utilisée (saut, rattrapage), au plus un saut + ClimbCarrySeconds
+	over: { OverEntry }, -- fenêtres en excès encore dans la fenêtre du budget
+	pulls: { number }, -- instants des retours forcés (fenêtre de l'expulsion)
+	settleUntil: number, -- jusqu'à cet instant, un excès est un recalage (pas un nouveau retour)
+}
+
+export type Sample = {
+	horizontal: number, -- studs à plat depuis la mesure précédente
+	rise: number, -- studs de montée depuis la mesure précédente (négatif = descente, jamais limitée)
+	seconds: number, -- durée de la fenêtre
+	allowedSpeed: number, -- plus haute WalkSpeed écrite par le serveur pendant la fenêtre
+	now: number,
+}
+
+export type Verdict = "Ok" | "Over" | "Pull" | "Jump" | "Settle"
+
+local function finite(value: unknown): boolean
+	return typeof(value) == "number" and value == value and value > -math.huge and value < math.huge
+end
+
+function SpeedGuardRules.New(): Guard
+	return { reserve = 0, climbReserve = 0, over = {}, pulls = {}, settleUntil = -math.huge }
+end
+
+local function copy(guard: Guard): Guard
+	return {
+		reserve = guard.reserve,
+		climbReserve = guard.climbReserve,
+		over = table.clone(guard.over),
+		pulls = table.clone(guard.pulls),
+		settleUntil = guard.settleUntil,
+	}
+end
+
+-- Fenêtres en excès encore dans la fenêtre du budget (les plus anciennes sont retirées).
+local function prune(over: { OverEntry }, now: number, span: number): { OverEntry }
+	local kept: { OverEntry } = {}
+	for _, entry in over do
+		if now - entry.at < span then
+			table.insert(kept, entry)
+		end
+	end
+	return kept
+end
+
+local function overSeconds(over: { OverEntry }): number
+	local total = 0
+	for _, entry in over do
+		total += entry.seconds
+	end
+	return total
+end
+
+-- Marges d'une fenêtre (studs), sans les réserves : à plat et en montée.
+function SpeedGuardRules.Allowances(allowedSpeed: number, seconds: number, config: Config?): (number, number)
+	local c = config or CHECK
+	local speed = if finite(allowedSpeed) then math.max(allowedSpeed, 0) else 0
+	local rate = speed * c.Tolerance
+	local flat = rate * seconds + c.SlackStuds
+	local climb = rate * c.ClimbFactor * seconds + c.SlackStuds
+	return flat, climb
+end
+
+-- Plafonds des réserves (studs) : à plat CarrySeconds de déplacement permis ; en montée un saut + ClimbCarrySeconds.
+function SpeedGuardRules.ReserveCaps(allowedSpeed: number, config: Config?): (number, number)
+	local c = config or CHECK
+	local speed = if finite(allowedSpeed) then math.max(allowedSpeed, 0) else 0
+	local rate = speed * c.Tolerance
+	return rate * c.CarrySeconds, c.JumpRiseStuds + rate * c.ClimbFactor * c.ClimbCarrySeconds
+end
+
+-- Une mesure : verdict et nouvel état (la table reçue n'est pas modifiée).
+function SpeedGuardRules.Step(guard: Guard, sample: Sample, config: Config?): (Verdict, Guard)
+	local c = config or CHECK
+	local seconds, horizontal, now = sample.seconds, sample.horizontal, sample.now
+	if not finite(seconds) or seconds <= 0 or not finite(horizontal) or not finite(now) then
+		return "Ok", guard -- mesure absurde : ignorée
+	end
+	horizontal = math.max(horizontal, 0)
+	local rise = if finite(sample.rise) then math.max(sample.rise, 0) else 0
+	local speed = if finite(sample.allowedSpeed) then math.max(sample.allowedSpeed, 0) else 0
+	local flat, climb = SpeedGuardRules.Allowances(speed, seconds, c)
+	local flatCap, climbCap = SpeedGuardRules.ReserveCaps(speed, c)
+	local available = flat + math.max(guard.reserve, 0)
+	local climbAvailable = climb + math.max(guard.climbReserve, 0)
+	local flatOver = horizontal > available
+	local climbOver = c.MeasureClimb and rise > climbAvailable
+	local nextGuard = copy(guard)
+	nextGuard.over = prune(guard.over, now, c.BudgetWindowSeconds)
+	-- Réserves : marge non utilisée gardée (bornée) ; vidée dans la direction en excès.
+	nextGuard.reserve = if flatOver then 0 else math.clamp(available - horizontal, 0, flatCap)
+	nextGuard.climbReserve = if climbOver then 0 else math.clamp(climbAvailable - rise, 0, climbCap)
+
+	if not flatOver and not climbOver then
+		return "Ok", nextGuard
+	end
+	if now < guard.settleUntil then
+		return "Settle", nextGuard -- le client n'a pas encore reçu le retour forcé : recalage, rien de compté
+	end
+	local jump = (flatOver and horizontal > c.TeleportStuds) or (climbOver and rise > c.TeleportStuds)
+	if jump then
+		nextGuard.over = {}
+		return "Jump", nextGuard
+	end
+	table.insert(nextGuard.over, { at = now, seconds = seconds })
+	if overSeconds(nextGuard.over) >= c.OverBudgetSeconds - EPSILON then
+		nextGuard.over = {}
+		return "Pull", nextGuard
+	end
+	return "Over", nextGuard
+end
+
+-- Le verdict ramène-t-il le personnage ? ("Jump" seulement si PullOnJump ; "Settle" = recalage sans compter.)
+function SpeedGuardRules.PullsBack(verdict: Verdict, config: Config?): boolean
+	local c = config or CHECK
+	return verdict == "Pull" or verdict == "Settle" or (verdict == "Jump" and c.PullOnJump)
+end
+
+-- Après un retour forcé (pas un recalage) : instant noté, recalages permis pendant PullSettleSeconds. Renvoie (expulser ?,
+-- nouvel état). KickAfterPulls retours en moins de KickWindowSeconds -> expulsion (si KickEnabled).
+function SpeedGuardRules.AfterPull(guard: Guard, now: number, config: Config?): (boolean, Guard)
+	local c = config or CHECK
+	local nextGuard = copy(guard)
+	local kept: { number } = {}
+	for _, at in guard.pulls do
+		if now - at < c.KickWindowSeconds then
+			table.insert(kept, at)
+		end
+	end
+	table.insert(kept, now)
+	nextGuard.pulls = kept
+	nextGuard.over = {}
+	nextGuard.reserve = 0
+	nextGuard.climbReserve = 0
+	nextGuard.settleUntil = now + c.PullSettleSeconds
+	return c.KickEnabled and #kept >= c.KickAfterPulls, nextGuard
+end
+
+-- Motif d'exemption valide (SetRideExempt) : texte court non vide.
+function SpeedGuardRules.IsValidReason(reason: unknown): boolean
+	return typeof(reason) == "string" and #reason >= 1 and #reason <= REASON_MAX
+end
+
+-- Fin d'exemption d'une balade (instant jusqu'auquel elle reste exemptée) : maintenant + RideGraceSeconds.
+function SpeedGuardRules.RideReleasedUntil(now: number, config: Config?): number
+	return now + (config or CHECK).RideGraceSeconds
+end
+
+-- Exempté maintenant ? `rides` : motif -> instant de fin (math.huge pendant la balade) ; `graceUntil` : fin du délai
+-- après une téléportation du serveur ou l'apparition.
+function SpeedGuardRules.IsExempt(rides: { [string]: number }?, graceUntil: number?, now: number): boolean
+	if graceUntil ~= nil and now < graceUntil then
+		return true
+	end
+	if rides ~= nil then
+		for _, untilAt in rides do
+			if now < untilAt then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Motifs encore actifs ou dans leur délai (les autres sont retirés) ; nil si plus aucun.
+function SpeedGuardRules.PruneRides(rides: { [string]: number }?, now: number): { [string]: number }?
+	if rides == nil then
+		return nil
+	end
+	local kept: { [string]: number } = {}
+	local any = false
+	for reason, untilAt in rides do
+		if now < untilAt then
+			kept[reason] = untilAt
+			any = true
+		end
+	end
+	return if any then kept else nil
+end
+
+return table.freeze(SpeedGuardRules)

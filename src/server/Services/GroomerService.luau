@@ -59,6 +59,9 @@
 -- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied) ; DEC-085 :
 -- GroomerCruiseReady, GroomerCruise, GroomerLeg, GroomerLegs. Attributs du Model en route : BandStuds, Kit ; QA M2 :
 -- Colors (couleurs du garage, pour les pièces du kit posées par le client).
+-- SEC-01 (audit anti-triche du 2026-12-11) : le conducteur est exempté du contrôle de vitesse par
+-- MovementService.SetRideExempt(player, "Groomer", on) (début et fin du passage) ; tout avatar reposé par ce service
+-- (sortie du conducteur, avatars dégagés du garage) est signalé par MovementService.NoteTeleport.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -82,6 +85,7 @@ local World = require(Shared.Config.World)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -453,6 +457,7 @@ local function clearParkedArea(session: Session, parked: Instance)
 			local localPos = box:PointToObjectSpace(root.Position)
 			if math.abs(localPos.X) <= half.X and math.abs(localPos.Y) <= half.Y and math.abs(localPos.Z) <= half.Z then
 				character:PivotTo(CFrame.new(ground + Vector3.new(0, EXIT_LIFT, 0)))
+				MovementService.NoteTeleport(other)
 			end
 		end
 	end
@@ -497,6 +502,9 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		motion = diag,
 	}
 	pcall(releaseCharacter, player, session)
+	-- SEC-01 : avatar reposé devant le garage ; exemption du passage levée (encore RideGraceSeconds), vitesse recalculée.
+	MovementService.NoteTeleport(player)
+	MovementService.SetRideExempt(player, "Groomer", false)
 	session.model:Destroy()
 	local parked, parkedParent = session.parked, session.parkedParent
 	if parked then
@@ -662,6 +670,8 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		diagAt = 0,
 	}
 	sessions[player] = session
+	-- SEC-01 : conducteur posé dans la cabine et déplacé par ce service : exempté du contrôle de vitesse jusqu'à finish.
+	MovementService.SetRideExempt(player, "Groomer", true)
 	-- U0-B (P3) : piste du passage en cours, pour l'écran de conduite (ui-ux) ; remis à 0 / "" par finish.
 	player:SetAttribute(PATTR.GroomerSlope, info.id)
 	player:SetAttribute(PATTR.GroomerColor, info.difficulty)

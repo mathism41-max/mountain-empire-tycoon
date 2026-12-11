@@ -57,6 +57,7 @@ local World = require(Shared.Config.World)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
+local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -905,6 +906,7 @@ local function trailTick(player: Player, session: Session)
 				local look = arrive.LookVector
 				local at = arrive.Position + look * AfterChalet.TrailArriveAhead + Vector3.new(0, ROOT_LIFT, 0)
 				character:PivotTo(CFrame.lookAt(at, at + look))
+				MovementService.NoteTeleport(player) -- SEC-01 : déplacement du serveur annoncé au contrôle de vitesse (sinon : saut non annoncé, retour forcé).
 				session.trailArmed = false
 				session.arrivalPost = target
 				session.lastTrailAt = os.clock()

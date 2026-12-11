@@ -35,6 +35,9 @@
 --   (SnowmobileSeat, DEC-097 point 27 ; fermer fait descendre le passager). Le passager n'a pas besoin du déblocage.
 --   Après l'attente d'IsFriendsWith, TOUT est revérifié, distance et position comprises (relecture du 2026-12-10).
 -- - Une seule boucle Heartbeat pour toutes les balades, rien quand personne ne roule ; chaque balade sous pcall.
+-- - SEC-01 (audit anti-triche du 2026-12-11) : conducteur et passager exemptés du contrôle de vitesse par
+--   MovementService.SetRideExempt(player, "Snowmobile", on) (grabRider ; releaseRider dans tous les cas), descente
+--   annoncée par NoteTeleport.
 --
 -- API publique (serveur) :
 --   SnowmobileService.Enabled(player?): boolean                -- drapeau (ou dérogation Studio du joueur)
@@ -472,6 +475,8 @@ local function grabRider(player: Player, role: RideState): Rider?
 			humanoid.Sit = true
 		end)
 	end
+	-- SEC-01 : avatar tenu et déplacé par ce service : exempté du contrôle de vitesse jusqu'à releaseRider.
+	MovementService.SetRideExempt(player, "Snowmobile", true)
 	return rider
 end
 
@@ -483,6 +488,8 @@ local function releaseRider(session: Session, rider: Rider, keepPlace: boolean)
 	end
 	table.clear(rider.connections)
 	riders[rider.player] = nil
+	-- SEC-01 : exemption levée dans TOUS les cas (encore RideGraceSeconds), même si le personnage a disparu.
+	pcall(MovementService.SetRideExempt, rider.player, "Snowmobile", false)
 	local root = rider.root
 	if root.Parent == nil or rider.character.Parent == nil then
 		return
