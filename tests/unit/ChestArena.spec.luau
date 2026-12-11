@@ -1,5 +1,5 @@
 --!strict
--- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : durées validées jusqu'à l'objet (5,5 à 15 s), même début pour toutes les raretés (rien ne fuit avant 3,6 s, son compris), escalier des couleurs sans fausse marche, son d'explosion calé sur son impact mesuré, roue en 3 parties qui s'arrête pile sur l'objet gagné, version enchaînée d'un lot (3 s), mouvements réduits, « Passer » (< 0,6 s), pose procédurale du coffre, vol des objets, ralenti, caméra (plongée, CameraHero de repli), cercle, leurres, coffre et look, éclair, particules, teintes. Propriétaire : lead-luau-developer.
+-- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : durées validées jusqu'à l'objet (5,5 à 15 s), même début pour toutes les raretés (rien ne fuit avant 3,6 s, son compris), escalier des couleurs sans fausse marche, son d'explosion calé sur son impact mesuré, roue en 3 parties qui s'arrête pile sur l'objet gagné, version enchaînée d'un lot (3 s), mouvements réduits, « Passer » (< 0,6 s), pose procédurale du coffre, vol des objets, ralenti, caméra (plongée, CameraHero de repli), cercle, leurres, coffre et look, éclair, particules, teintes, peau du coffre acheté (DEC-160 point 6 : boutique, Marcel, cadeaux, balayage du couvercle, cadrage) et sa brillance (échelle par rareté, budget, réglages, teintes irisées). Propriétaire : lead-luau-developer.
 -- Règles PURES (Utilities/ChestArenaRules, Config/ChestArena, Config/ChestArenaMotion) : aucun service. Réécrite le
 -- 2026-12-11 (DEC-160), NON exécutée à la livraison (aucun runner Luau hors Studio) : RunAll en Play.
 
@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage.Shared
 local ChestArena = require(Shared.Config.ChestArena)
 local ChestArenaMotion = require(Shared.Config.ChestArenaMotion)
 local ChestArenaRules = require(Shared.Utilities.ChestArenaRules)
+local EarlyMoments = require(Shared.Config.EarlyMoments)
 local EconomyShop = require(Shared.Config.EconomyShop)
 local Rarities = require(Shared.Config.Rarities)
 local ReasonGate = require(Shared.Utilities.ReasonGate)
@@ -907,4 +908,243 @@ return function(test: TestKit.TestFn)
 			True(name ~= "MET_Hud", "le HUD n'est jamais gardé")
 		end
 	end)
+
+	test(
+		"DEC-160 point 6 : peau du coffre ACHETÉ (boutique, Marcel, cadeaux, défaut), jamais la rareté gagnée",
+		function()
+			Equal(ChestArena.Assets.RarityChests, "RarityChests", "MET_Assets.RarityChests.<Rareté>")
+			local shop = { Pine = "Common", Alpine = "Rare", Summit = "Epic", Glow = "Legendary" }
+			for kind, expected in shop do
+				Equal(ChestArena.KindChest[kind], expected, `boutique : {kind} = {expected}`)
+				for _, rarity in ALL do
+					Equal(
+						R.ChestRarity({ winner = { rarity = rarity }, kind = kind } :: any),
+						expected,
+						`{kind} gagne {rarity}`
+					)
+				end
+			end
+			-- Coffre de Marcel (EarlyMoments.Chest.IceFloor) et coffres de glace des cadeaux (FirstGiftIce) : leur plancher.
+			local marcel = EarlyMoments.Chest.IceFloor
+			Equal(R.ChestRarity({ winner = { rarity = "Divine" }, ice = marcel } :: any), marcel, "coffre de Marcel")
+			for n = 2, 3 do
+				local floor = EconomyShop.FirstGiftIce[n]
+				if floor then
+					Equal(R.ChestRarity({ winner = { rarity = "Mythic" }, ice = floor } :: any), floor, `cadeau {n}`)
+				end
+			end
+			Equal(R.ChestRarity({ winner = { rarity = "Divine" } } :: any), "Common", "sans coffre acheté : Commun")
+			Equal(R.ChestRarity({ winner = { rarity = "Divine" }, kind = "Inconnu" } :: any), "Common", "genre inconnu")
+			Equal(ChestArena.KindChestDefault, "Common")
+		end
+	)
+
+	test("Coffres par rareté : balayage du couvercle (charnière, ouverture vers l'arrière)", function()
+		-- Couvercle de 4 × 1 × 3 studs, charnière à (0 ; 3 ; 1,5), bord avant vers -Z : coins dans le repère de la charnière.
+		local corners = {}
+		for _, x in { -2, 2 } do
+			for _, y in { 0, 1 } do
+				for _, z in { -3, 0 } do
+					table.insert(corners, Vector3.new(x, y, z))
+				end
+			end
+		end
+		local hinge = CFrame.new(0, 3, 1.5)
+		local reach, top, bottom = R.LidSweep(hinge, corners, 90, 2)
+		Near(top, 6, 1e-6, "à 90° le bord avant monte de 3 studs au-dessus de la charnière")
+		Near(bottom, 3, 1e-6, "jamais sous la charnière jusqu'à 90°")
+		Near(reach, math.sqrt(4 + 2.5 * 2.5), 1e-6, "le dessus du couvercle recule derrière la charnière")
+		local r0 = R.LidSweep(hinge, corners, 0, 4)
+		Near(r0, math.sqrt(4 + 1.5 * 1.5), 1e-6, "fermé : coin de la boîte")
+		local far = R.LidSweep(hinge, corners, 115.5, 12)
+		True(far > reach, "le dépassement de l'OutBack recule encore")
+		local none = R.LidSweep(hinge, {}, 105, 12)
+		Equal(none, 0, "sans couvercle : rien")
+	end)
+
+	test(
+		"Coffres par rareté : les 7 tailles mesurées tiennent sans réduction ; un coffre géant est réduit",
+		function()
+			-- Fiche docs/reports/import-coffres-rarete-2026-12-11.md : taille X × Y × Z et recul maximal du couvercle.
+			local measured = {
+				Common = { 4.95, 4.00, 3.58, 4.04 },
+				Rare = { 5.20, 4.23, 3.67, 4.19 },
+				Epic = { 5.75, 4.65, 4.08, 4.53 },
+				Legendary = { 6.16, 5.27, 4.25, 4.83 },
+				Mythic = { 7.26, 5.74, 5.16, 5.26 },
+				Divine = { 8.44, 6.39, 4.54, 5.72 },
+				Limited = { 6.84, 6.08, 4.75, 5.65 },
+			}
+			local fit = ChestArena.ChestFit
+			for rarity, m in measured do
+				local size = Vector3.new(m[1], m[2], m[3])
+				-- Majorant : demi-largeur et recul maximal au même coin ; haut du couvercle ouvert ≈ haut fermé + 2,5.
+				local reach = math.sqrt((m[1] / 2) ^ 2 + m[4] ^ 2)
+				True(reach < fit.maxReach, `{rarity} : loin des socles ({reach})`)
+				Equal(R.ChestFitScale(size, reach, m[2] + 2.5), 1, `{rarity} : taille de l'Art`)
+			end
+			-- Socles du cercle : rayon 10, socle de 3,0 × 2,6 studs (demi-diagonale ≈ 2).
+			True(fit.maxReach <= ChestArena.RingRadius - math.sqrt(1.5 ^ 2 + 1.3 ^ 2), "marge des socles")
+			local k = R.ChestFitScale(Vector3.new(14, 4, 4), 12, 6)
+			True(k < 1 and k >= fit.minScale, "trop large : réduit, jamais sous minScale")
+			Near(
+				R.ChestFitScale(Vector3.new(4, 4, 4), 4, 20),
+				math.max(fit.minScale, fit.maxTop / 20),
+				1e-9,
+				"trop haut"
+			)
+		end
+	)
+
+	test("Coffres par rareté : CameraChest recule pour les grands coffres, même visée", function()
+		local base = ChestArena.Markers.CameraChest
+		local target = ChestArena.Markers.ChestSpot.Position
+		local small = R.ChestView(base, target, Vector3.new(4.95, 4.0, 3.58))
+		True(small == base, "Commun : vue d'origine")
+		local divine = R.ChestView(base, target, Vector3.new(8.44, 6.39, 4.54))
+		local d0 = (base.Position - target).Magnitude
+		local d1 = (divine.Position - target).Magnitude
+		True(d1 > d0 + 1, `Divin : recul ({d1 - d0} studs)`)
+		True(d1 - d0 <= ChestArena.ChestFit.maxPull * 2, "recul borné")
+		Near(divine.LookVector:Dot(base.LookVector), 1, 1e-6, "même direction de visée")
+		True(divine.Position.Y > base.Position.Y, "monte un peu pour un coffre plus haut")
+		local limited = R.ChestView(base, target, Vector3.new(6.84, 6.08, 4.75))
+		True((limited.Position - target).Magnitude < d1, "Limited : recul plus court que le Divin")
+	end)
+
+	test("Brillance : visible dès la pose, plus forte à l'ouverture ; rien pendant la chute ni l'envol", function()
+		local tr = ChestArena.Trunk
+		local b = ChestArena.AuraBudget
+		local before = R.AuraPhase(tr, tr.impact - 0.05)
+		Equal(before.posed, 0, "en chute : rien")
+		Equal(before.open, 0)
+		local posed = R.AuraPhase(tr, tr.impact + b.settle + 0.01)
+		Near(posed.posed, 1, 1e-9, "posé")
+		Equal(posed.open, 0, "fermé")
+		local open = R.AuraPhase(tr, tr.lid + b.openRamp + 0.01)
+		Near(open.open, 1, 1e-9, "ouvert")
+		local soft = R.AuraPhase(tr, tr.lid + b.openRamp, true)
+		True(soft.open < 1, "Réduire les flashs : montée plus douce")
+		local chain = ChestArena.Chain.next
+		local flying = R.AuraPhase(chain, chain.swap * 0.5)
+		Equal(flying.posed, 0, "lot : rien pendant l'envol")
+		local skip = R.AuraPhase(R.SkipTimeline("Epic").trunk, 0)
+		Equal(skip.open, 1, "Passer : coffre déjà ouvert")
+	end)
+
+	test("Brillance : échelle par rareté (créateur), budget, réglages", function()
+		local A = ChestArena.Aura
+		for _, rarity in ALL do
+			True(A[rarity] ~= nil, `brillance {rarity}`)
+			Equal(A[rarity].layers[1].name, "Glint", `{rarity} : scintillement des ferrures`)
+			Equal(A[rarity].layers[1].source, "Metal")
+		end
+		Nil(A.Common.glow, "Commun : pas d'aura")
+		Nil(A.Rare.glow, "Rare : pas d'aura")
+		Nil(A.Epic.glow, "Épique : étincelles seulement")
+		True(#A.Epic.layers >= 2, "Épique : quelques étincelles")
+		for _, rarity in { "Legendary", "Mythic", "Divine", "Limited" } do
+			True(A[rarity].glow ~= nil, `{rarity} : aura`)
+			True(#A[rarity].layers >= 2, `{rarity} : particules propres`)
+		end
+		local legendaryGlow = A.Legendary.glow :: any
+		local mythicGlow = A.Mythic.glow :: any
+		local limitedGlow = A.Limited.glow :: any
+		True(mythicGlow.depth > legendaryGlow.depth, "Mythique : aura PULSÉE")
+		True(A.Divine.rays ~= nil, "Divin : rayons doux")
+		Nil(A.Legendary.rays, "rayons : Divin seulement")
+		True(limitedGlow.outlineTransparency <= 0.2, "Limited : contour lumineux")
+		True(limitedGlow.fill.R < 0.2 and limitedGlow.fill.G < 0.2, "Limited : aura sombre")
+		local full = { posed = 1, open = 1 }
+		for _, rarity in ALL do
+			local spec = A[rarity]
+			local function alive(rates: { number }): number
+				local sum = 0
+				for index, l in spec.layers do
+					sum += rates[index] * (l.lifeMin + l.lifeMax) / 2
+				end
+				return sum
+			end
+			local rates = R.AuraRates(spec, full, 0, false, false)
+			True(alive(rates) <= ChestArena.AuraBudget.maxAlive + 1e-9, `{rarity} : budget`)
+			True(alive(R.AuraRates(spec, full, 1, false, false)) < alive(rates), `{rarity} : effets réduits`)
+			True(alive(R.AuraRates(spec, full, 0, true, false)) < alive(rates), `{rarity} : qualité basse`)
+			True(alive(R.AuraRates(spec, { posed = 1, open = 0 }, 0, false, false)) <= alive(rates), "posé <= ouvert")
+			Equal(alive(R.AuraRates(spec, full, 2, false, false)), 0, `{rarity} : effets désactivés`)
+			Equal(alive(R.AuraRates(spec, full, 0, false, true)), 0, `{rarity} : mouvements réduits`)
+			Equal(alive(R.AuraRates(spec, { posed = 0, open = 0 }, 0, false, false)), 0, `{rarity} : en chute`)
+		end
+		-- Plafond : une couche démesurée est ramenée au budget.
+		local huge = table.clone(A.Common.layers[1]) :: any
+		huge.idle, huge.open = 500, 500
+		local capped = R.AuraRates({ layers = { huge } } :: any, full, 0, false, false)
+		Near(capped[1] * (huge.lifeMin + huge.lifeMax) / 2, ChestArena.AuraBudget.maxAlive, 1e-6, "plafonné")
+	end)
+
+	test(
+		"Brillance : aura (Highlight) qui pulse doucement ; figée si mouvements réduits ; douce sans flashs",
+		function()
+			local g = ChestArena.Aura.Mythic.glow :: any
+			local fill0, out0 = R.AuraGlow(g, { posed = 0, open = 0 }, 1)
+			Equal(fill0, 1, "avant la pose : invisible")
+			Equal(out0, 1)
+			local idleFill = R.AuraGlow(g, { posed = 1, open = 0 }, g.period / 2)
+			local openFill = R.AuraGlow(g, { posed = 1, open = 1 }, g.period / 2)
+			True(openFill < idleFill, "plus forte à l'ouverture")
+			local function range(soft: boolean?, reduced: boolean?): number
+				local lo, hi = math.huge, -math.huge
+				for index = 0, 40 do
+					local f = R.AuraGlow(g, { posed = 1, open = 1 }, g.period * index / 40, soft, reduced)
+					lo, hi = math.min(lo, f), math.max(hi, f)
+				end
+				return hi - lo
+			end
+			True(range() > 0.02, "pulse")
+			Near(range(false, true), 0, 1e-9, "mouvements réduits : fixe")
+			True(range(true) < range(), "Réduire les flashs : pulsation plus faible")
+			for _, rarity in { "Legendary", "Mythic", "Divine", "Limited" } do
+				local spec = ChestArena.Aura[rarity].glow :: any
+				local fill, outline = R.AuraGlow(spec, { posed = 1, open = 1 }, 0)
+				True(fill >= 0 and fill <= 1 and outline >= 0 and outline <= 1, `{rarity} : transparences valides`)
+				True(fill > 0.5, `{rarity} : voile léger (le coffre reste lisible)`)
+			end
+		end
+	)
+
+	test(
+		"Peaux irisées (MET_ColorCycle) : nacre et caméléon lents, sans saut ; figées si mouvements réduits",
+		function()
+			for _, key in { "Divine", "Limited" } do
+				local cycle = ChestArena.SkinCycles[key]
+				True(cycle ~= nil, `cycle {key}`)
+				sameColor(R.SkinCycleColor(key, 0) :: Color3, cycle.colors[1], `{key} : départ`)
+				Equal(R.SkinCycleColor(key, 3.3, true), cycle.colors[1], `{key} : figé`)
+				sameColor(
+					R.SkinCycleColor(key, cycle.period / #cycle.colors) :: Color3,
+					cycle.colors[2],
+					`{key} : 2e couleur`
+				)
+				sameColor(R.SkinCycleColor(key, cycle.period) :: Color3, cycle.colors[1], `{key} : boucle`)
+				local previous = R.SkinCycleColor(key, 0) :: Color3
+				local worst = 0
+				for index = 1, 600 do
+					local c = R.SkinCycleColor(key, cycle.period * index / 600) :: Color3
+					worst = math.max(
+						worst,
+						math.abs(c.R - previous.R),
+						math.abs(c.G - previous.G),
+						math.abs(c.B - previous.B)
+					)
+					previous = c
+				end
+				True(worst < 0.05, `{key} : aucun saut de couleur ({worst})`)
+			end
+			Nil(R.SkinCycleColor("Inconnu", 1), "clé inconnue : la pièce garde sa couleur")
+			Nil(R.SkinCycleColor(nil, 1))
+			True(
+				R.SkinCycleColor("Divine", 1) ~= R.CycleColor("Divine", 1),
+				"peau : nacre, pas l'arc-en-ciel de l'explosion"
+			)
+		end
+	)
 end

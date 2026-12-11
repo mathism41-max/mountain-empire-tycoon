@@ -37,7 +37,9 @@ export type ArenaRequest = {
 	winner: ArenaItem, -- objet gagné, tiré par le serveur (OpenResult)
 	kind: string?, -- Types/Chest.ChestKind : chances affichées (leurres) et coffre posé (ChestLookFrom = "Kind")
 	ice: CosmeticRarity?, -- coffre de glace du cadeau du jour (plancher "Epic" | "Legendary") : chances de glace
-	chestRarity: CosmeticRarity?, -- coffre à poser (Common..Divine, Limited) ; absent : Config.ChestLookFrom
+	-- Coffre à poser (Common..Divine, Limited) = PEAU du coffre acheté (DEC-160 point 6), gardée pendant toute
+	-- l'ouverture ; absent : Config.ChestLookFrom (genre acheté, plancher du coffre de glace, sinon KindChestDefault).
+	chestRarity: CosmeticRarity?,
 	look: ArenaLook?, -- look de DÉPART ; absent : "Obsidian" pour un coffre Limited, sinon "Ice"
 	decoys: { ArenaItem }?, -- leurres fournis par l'appelant ; absent : choisis dans Config/Catalog d'après les chances
 	seed: number?, -- graine des leurres et de l'ordre du cercle (tests, rejouer la même scène)
@@ -183,5 +185,19 @@ export type ArenaOutcome = {
 	error: string?, -- erreur rattrapée : caméra et contrôles rendus quand même
 	count: number?, -- coffres montrés (lot)
 }
+
+-- Mesures d'un coffre posé (ArenaScene.Chest, coffres par rareté de DEC-160 point 6), dans le repère de son pivot
+-- (au sol, au centre, façade vers -Z), APRÈS la mise à l'échelle de sécurité. Calculées une fois par rareté.
+export type ChestMetrics = {
+	size: Vector3, -- boîte englobante, couvercle fermé (studs)
+	reach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris sur toute son ouverture
+	top: number, -- point le plus haut (couvercle compris, toute l'ouverture)
+	bottom: number, -- point le plus bas du couvercle (toute l'ouverture)
+	scale: number, -- mise à l'échelle appliquée (1 = taille de l'Art ; < 1 : le coffre aurait touché les socles)
+}
+
+-- Éclat du coffre (ChestArenaRules.AuraPhase) : `posed` 0..1 dès que le coffre touche le socle, `open` 0..1 quand le
+-- couvercle saute. Les deux sont à 0 pendant la chute et pendant l'envol d'un lot.
+export type AuraPhase = { posed: number, open: number }
 
 return {}
