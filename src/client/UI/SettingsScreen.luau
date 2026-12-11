@@ -57,6 +57,7 @@ local Signal = require(Utilities:WaitForChild("Signal"))
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local MenuBlur = require(script.Parent:WaitForChild("MenuBlur"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local NewsPage = require(script.Parent:WaitForChild("NewsPage"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
@@ -2061,6 +2062,10 @@ function SettingsScreen.Open()
 		TweenService:Create(box, OPEN_TWEEN, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 	end
 	Feedback.Play("UiConfirm")
+	-- Léger flou du jeu derrière (UI/MenuBlur, docs/ui/MENU_BLUR.md) ; rendu tout seul si l'écran disparaît.
+	MenuBlur.Hold("Settings", function(): boolean
+		return isOpen and MenuBlur.Shown(gui)
+	end)
 	SettingsScreen.Opened:Fire()
 end
 
@@ -2082,6 +2087,7 @@ function SettingsScreen.Close()
 	end
 	setFocus(nil)
 	gui.Enabled = false
+	MenuBlur.Release("Settings")
 	updateSampler(current())
 	Feedback.Play("UiBack")
 	SettingsScreen.Closed:Fire()

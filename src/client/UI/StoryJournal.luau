@@ -59,6 +59,7 @@ local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Vill
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local MenuBlur = require(script.Parent:WaitForChild("MenuBlur"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
@@ -1747,6 +1748,10 @@ function StoryJournal.Open()
 	cascade()
 	revealChosen()
 	Feedback.Play("UiOpen")
+	-- Léger flou du jeu derrière (UI/MenuBlur, docs/ui/MENU_BLUR.md) ; rendu tout seul si l'écran disparaît.
+	MenuBlur.Hold("StoryJournal", function(): boolean
+		return isOpen and MenuBlur.Shown(scaled.gui)
+	end)
 	StoryJournal.Opened:Fire()
 end
 
@@ -1757,6 +1762,7 @@ function StoryJournal.Close()
 	end
 	isOpen = false
 	scaled.gui.Enabled = false
+	MenuBlur.Release("StoryJournal")
 	Feedback.Play("UiClose")
 	StoryJournal.Closed:Fire()
 end
