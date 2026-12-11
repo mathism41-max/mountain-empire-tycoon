@@ -95,6 +95,23 @@
 --                  sauvegardé). Lots 2 à 4 à brancher, puis allumer après : relecture QA (argent, sauvegarde), Play, test
 --                  PS5 du créateur (jalon 1).
 
+-- Audit « revenir, acheter » (DEC-148 point 3, oui du créateur à A1-A8 avant la sortie ; Lead, 2026-12-11) :
+--   Notifications     : A1, « Me prévenir quand mon cadeau est prêt » proposé UNE fois juste après le 1er cadeau du
+--                       jour, puis au plus une notification Roblox par 24 h quand le cadeau est prêt
+--                       (Services/CommunityService, Controllers/CommunityController, Config/Community). Inerte tant que
+--                       Community.Notifications.MessageId est vide et que le paquet Open Cloud n'est pas posé.
+--   GroupGift         : A7, invitation douce au groupe Roblox après 20 min de jeu (une fois), titre « Habitant de la
+--                       vallée » donné une fois aux membres (vérifié par le serveur). Inerte tant que
+--                       Community.Group.GroupId vaut 0.
+--   WeeklyLeaderboard : A6, classement de la semaine (Wealth, Skiers) à côté du classement à vie, remis à zéro le
+--                       samedi (Config/Leaderboards.Weekly). Ne fait rien tant que Leaderboards est éteint.
+--   OfflineBox        : A3, caisse hors ligne visible : ligne de la carte « Bon retour » et petit message à
+--                       l'ouverture du menu Roblox (« Ta caisse sera pleine dans 3 h »). Affichage seulement.
+--   GiftAnalytics     : A8, événements d'analyse des cadeaux et du parcours d'achat (TelemetryService.Gift ; rien
+--                       n'est envoyé depuis Studio).
+--   Experiments       : A8, lecture des tests A/B par ConfigService (Services/ExperimentService, Config/Experiments).
+--                       ÉTEINT : toujours la valeur de repli ; aucune clé n'est encore branchée dans le jeu.
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -119,6 +136,12 @@ export type FeaturesConfig = {
 	KidPass: boolean,
 	NewStart: boolean,
 	LaunchPool: boolean,
+	Notifications: boolean,
+	GroupGift: boolean,
+	WeeklyLeaderboard: boolean,
+	OfflineBox: boolean,
+	GiftAnalytics: boolean,
+	Experiments: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -148,6 +171,13 @@ local Features: FeaturesConfig = table.freeze({
 	-- 65 objets sont tirés ; les autres sont « à venir » (gardés par qui les possède). Éteint (mise à jour « trésors ») :
 	-- tout Items redevient tirable (EconomyShop.ItemsPerRarity à revoir : LiveChecks le contrôle).
 	LaunchPool = true,
+	-- 2026-12-11 (DEC-148, A1-A8) : allumés mais inertes tant que le créateur n'a pas renseigné Config/Community.
+	Notifications = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	GroupGift = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	WeeklyLeaderboard = true, -- suit Leaderboards (éteint aujourd'hui)
+	OfflineBox = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	GiftAnalytics = false, -- 2026-12-11 Studio Director : éteint jusqu'au Play de vérification (QA P1)
+	Experiments = false, -- tests A/B : éteints par défaut (demande du Studio Director)
 })
 
 return Features

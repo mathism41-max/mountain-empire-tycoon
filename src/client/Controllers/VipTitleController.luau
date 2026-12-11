@@ -20,6 +20,10 @@
 --   lent (UIGradient, un Tween en boucle par titre) coupé par « réduire les mouvements » (CinematicController
 --   .IsReducedMotion, lu à la création du titre) : le titre reste alors fixe.
 --
+-- - A7 (DEC-148 point 3) : titre « Habitant de la vallée » (UI/Strings.Community.ResidentTitle) pour un joueur
+--   membre du groupe Roblox, d'après l'attribut Player ValleyResident écrit par le SERVEUR seulement
+--   (CommunityService). Même étiquette, bleu glacier, sans reflet ; le titre VIP passe avant (un seul titre par tête).
+--
 -- API publique : aucune.
 
 local Players = game:GetService("Players")
@@ -35,6 +39,9 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 
 local ATTR = ClientContract.PlayerAttributes.RobuxVip
+local RESIDENT_ATTR = ClientContract.PlayerAttributes.ValleyResident
+local RESIDENT_COLOR = Color3.fromRGB(214, 236, 250) -- bleu glacier (A7) : distinct de l'or du VIP
+local KIND_ATTR = "MET_TitleKind" -- "Vip" | "Resident" : titre à refaire quand il change
 local GUI_NAME = "MET_VipTitle"
 local MAX_DISTANCE = 90 -- studs : au-delà, le titre disparaît (pas de fouillis au loin)
 local STUDS_OFFSET = Vector3.new(0, 2.7, 0) -- au-dessus du nom Roblox
@@ -93,9 +100,10 @@ local function startShine(player: Player, gradient: UIGradient)
 	tween:Play()
 end
 
-local function makeTitle(player: Player, head: BasePart)
+local function makeTitle(player: Player, head: BasePart, kind: string)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = GUI_NAME
+	gui:SetAttribute(KIND_ATTR, kind)
 	gui.Adornee = head
 	gui.Size = SIZE
 	gui.StudsOffset = STUDS_OFFSET
@@ -109,8 +117,8 @@ local function makeTitle(player: Player, head: BasePart)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = FONT
-	label.Text = Strings.RobuxShop.VipTitle
-	label.TextColor3 = Color3.new(1, 1, 1) -- teinte portée par le dégradé doré
+	label.Text = if kind == "Vip" then Strings.RobuxShop.VipTitle else Strings.Community.ResidentTitle
+	label.TextColor3 = if kind == "Vip" then Color3.new(1, 1, 1) else RESIDENT_COLOR -- VIP : teinte du dégradé doré
 	label.TextScaled = true
 	label.Parent = gui
 
@@ -119,6 +127,12 @@ local function makeTitle(player: Player, head: BasePart)
 	stroke.Thickness = 2
 	stroke.Transparency = 0.1
 	stroke.Parent = label
+
+	if kind ~= "Vip" then
+		gui.Parent = head
+		stopShine(player)
+		return
+	end
 
 	local gradient = Instance.new("UIGradient")
 	gradient.Rotation = 20
@@ -142,16 +156,23 @@ local function refresh(player: Player)
 	if player.Parent ~= Players then
 		return
 	end
-	local isVip = player:GetAttribute(ATTR) == true
+	local kind = if player:GetAttribute(ATTR) == true
+		then "Vip"
+		elseif player:GetAttribute(RESIDENT_ATTR) == true then "Resident"
+		else nil
 	local character = player.Character
 	local head = if character then character:FindFirstChild("Head") else nil
-	if not isVip or head == nil or not head:IsA("BasePart") then
+	if kind == nil or head == nil or not head:IsA("BasePart") then
 		removeTitle(player)
 		return
 	end
 	local existing = head:FindFirstChild(GUI_NAME)
+	if existing ~= nil and existing:GetAttribute(KIND_ATTR) ~= kind then
+		removeTitle(player)
+		existing = nil
+	end
 	if existing == nil then
-		makeTitle(player, head)
+		makeTitle(player, head, kind)
 		return
 	end
 	-- m-G : titre déjà là (modèle revenu dans workspace) : reflet relancé s'il avait été arrêté.
@@ -220,6 +241,9 @@ local function watch(player: Player)
 	end
 	connections[player] = {
 		player:GetAttributeChangedSignal(ATTR):Connect(function()
+			refresh(player)
+		end),
+		player:GetAttributeChangedSignal(RESIDENT_ATTR):Connect(function()
 			refresh(player)
 		end),
 		player.CharacterAdded:Connect(function(character: Model)

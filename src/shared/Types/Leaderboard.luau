@@ -27,12 +27,19 @@ export type LeaderboardEntry = {
 	rank: number, -- 1..TopSize
 }
 
--- Charge de la Remote ToClient LeaderboardUpdate (au plus 1 par catégorie toutes les ReadIntervalSeconds).
+-- A6 (DEC-148) : période d'un classement : "All" = à vie (classement général), "Week" = semaine en cours
+-- (Config/Leaderboards.Weekly, remis à zéro le samedi ; valeur = gain de la semaine).
+export type LeaderboardPeriod = "All" | "Week"
+
+-- Charge de la Remote ToClient LeaderboardUpdate (au plus 1 par catégorie et par période toutes les
+-- ReadIntervalSeconds).
 export type LeaderboardUpdate = {
 	category: LeaderboardCategory,
 	entries: { LeaderboardEntry },
 	at: number, -- os.time() du serveur à la lecture
 	scope: "World" | "Server", -- "Server" : aucun store accessible (place inconnue, budget épuisé)
+	period: LeaderboardPeriod?, -- absent = "All" (charges d'avant A6)
+	resetsAt: number?, -- "Week" seulement : os.time() de la prochaine remise à zéro
 }
 
 local CATEGORY_LIST: { LeaderboardCategory } =

@@ -193,7 +193,11 @@ local function inventory(center: Vector3, cap: number): ({ Candidate }, number)
 	for name, id in FeedbackSounds :: { [string]: any } do
 		if name ~= "Tuning" and typeof(id) == "string" and id ~= "" and not seen["A" .. id] then
 			seen["A" .. id] = true
-			table.insert(found, { item = id, distance = 0 })
+			-- 2026-12-11 : une chaîne seule est préchargée comme une image (« Asset type does not match requested type »)
+			-- et le son n'était pas chargé : on précharge un objet Sound non parenté.
+			local sound = Instance.new("Sound")
+			sound.SoundId = id
+			table.insert(found, { item = sound, distance = 0 })
 		end
 	end
 	for _, root in { SoundService :: Instance, Workspace :: Instance } do

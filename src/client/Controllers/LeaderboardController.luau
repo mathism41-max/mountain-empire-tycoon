@@ -31,7 +31,14 @@
 --     },
 --     Skiers = { ... }, Level = { ... },
 --   }
---   vm.onChanged : Signal<(category: string)>    -- après chaque top reçu ou changement de `enabled` ("" dans ce cas)
+--   vm.onChanged : Signal<(category: string)>    -- après chaque top reçu ou changement de `enabled` ("" dans ce cas) ;
+--                                                --   top de la semaine : "Week:Wealth", "Week:Skiers"
+--   -- A6 (DEC-148) : classement de la SEMAINE, à côté du classement à vie (onglet ou bascule « Semaine / Toujours ») :
+--   vm.weekOrder     : { "Wealth", "Skiers" }    -- Config/Leaderboards.Weekly.Categories
+--   vm.weekBoards    : { Wealth = Board, Skiers = Board } -- même forme que `boards` ; value = gagné CETTE semaine
+--                                                --   (euros) ou skieurs accueillis cette semaine ; vide = semaine éteinte
+--   vm.weekResetsAt  : number?                   -- os.time() du serveur de la remise à zéro (samedi 17 h Paris) :
+--                                                --   « Fin dans 2 j 5 h » (workspace:GetServerTimeNow())
 --
 -- Fréquence : le serveur envoie le top à l'arrivée (dernier top en mémoire) puis toutes les 5 min
 -- (Config/Leaderboards.ReadIntervalSeconds) : aucun bouton « actualiser » (pas de Remote client -> serveur).
@@ -74,6 +81,9 @@ export type ViewModel = {
 	enabled: boolean,
 	order: { string },
 	boards: { [string]: Board },
+	weekOrder: { string },
+	weekBoards: { [string]: Board },
+	weekResetsAt: number?,
 	onChanged: Signal.Signal<string>,
 }
 
@@ -87,10 +97,18 @@ for _, spec in LeaderboardRules.PublicCategories(Leaderboards.Categories) do
 	table.insert(order, spec.category)
 end
 
+local weekPublished: { [string]: boolean } = {}
+for _, category in Leaderboards.Weekly.Categories do
+	weekPublished[category] = true
+end
+
 local viewModel: ViewModel = {
 	enabled = false,
 	order = table.freeze(order),
 	boards = {},
+	weekOrder = table.freeze(table.clone(Leaderboards.Weekly.Categories)),
+	weekBoards = {},
+	weekResetsAt = nil,
 	onChanged = Signal.new() :: Signal.Signal<string>,
 }
 
@@ -98,16 +116,21 @@ function LeaderboardController.GetViewModel(): ViewModel
 	return viewModel
 end
 
--- Charge reçue -> tableau d'affichage ; nil si illisible (catégorie non publiée, forme inattendue).
-local function toBoard(payload: unknown): Board?
+-- Charge reçue -> (tableau d'affichage, semaine ?, fin de la semaine) ; nil si illisible (catégorie non publiée,
+-- forme inattendue).
+local function toBoard(payload: unknown): (Board?, boolean, number?)
 	if typeof(payload) ~= "table" then
-		return nil
+		return nil, false, nil
 	end
 	local update = payload :: { [string]: unknown }
 	local category, entries, at, scope = update.category, update.entries, update.at, update.scope
-	if typeof(category) ~= "string" or not published[category] or typeof(entries) ~= "table" then
-		return nil
+	local isWeek = update.period == "Week"
+	local allowed = if isWeek then weekPublished else published
+	if typeof(category) ~= "string" or not allowed[category] or typeof(entries) ~= "table" then
+		return nil, false, nil
 	end
+	local resetsAt = update.resetsAt
+	local weekEnd = if isWeek and typeof(resetsAt) == "number" and resetsAt == resetsAt then resetsAt else nil
 	local rows: { BoardRow } = {}
 	local myRank: number? = nil
 	for index, entry in ipairs(entries :: { unknown }) do
@@ -136,7 +159,9 @@ local function toBoard(payload: unknown): Board?
 		rows = rows,
 		myRank = myRank,
 		updatedAt = if typeof(at) == "number" and at == at then at else 0,
-	}
+	},
+		isWeek,
+		weekEnd
 end
 
 local function readEnabled()
@@ -145,6 +170,8 @@ local function readEnabled()
 		viewModel.enabled = on
 		if not on then
 			viewModel.boards = {}
+			viewModel.weekBoards = {}
+			viewModel.weekResetsAt = nil
 		end
 		viewModel.onChanged:Fire("")
 	end
@@ -154,8 +181,20 @@ function LeaderboardController.Init() end
 
 function LeaderboardController.Start()
 	Net.OnClientEvent(Network.Names.LeaderboardUpdate, function(payload: unknown)
-		local board = toBoard(payload)
+		local board, isWeek, weekEnd = toBoard(payload)
 		if board == nil then
+			return
+		end
+		if isWeek then
+			if weekEnd ~= nil and weekEnd ~= viewModel.weekResetsAt then
+				-- Nouvelle semaine : les tops de la semaine passée disparaissent.
+				if viewModel.weekResetsAt ~= nil then
+					viewModel.weekBoards = {}
+				end
+				viewModel.weekResetsAt = weekEnd
+			end
+			viewModel.weekBoards[board.category] = board
+			viewModel.onChanged:Fire(`Week:{board.category}`)
 			return
 		end
 		viewModel.boards[board.category] = board

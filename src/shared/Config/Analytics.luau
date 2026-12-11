@@ -40,6 +40,18 @@ export type AnalyticsConfig = {
 	-- l'entonnoir d'arrivée, la fin de la cinématique et les départs gardent toujours leur part (relecture QA AN-03).
 	Budget: { BaseShare: number, PerPlayer: number, EconomyReserve: number, ShopReserve: number },
 	JournalSize: number, -- lignes gardées pour MET_Debug « Analytics »
+	-- A8 (DEC-148 point 3, drapeau Features.GiftAnalytics) : événements personnalisés des cadeaux et des moments de
+	-- retour (LogCustomEvent, TelemetryService.Gift ; liste FERMÉE : un nom absent n'est jamais envoyé). Valeur et
+	-- champ CustomField01 par événement :
+	--   DailyGiftOpened        : numéro du cadeau ouvert ; « First » (1er) ou « Next »
+	--   NotifPromptShown       : cadeaux ouverts au moment de la proposition (fenêtre Roblox ouverte)
+	--   NotifPromptUnavailable : idem (moins de 13 ans, notifications déjà activées, ou vues il y a moins de 30 jours)
+	--   GroupInviteShown       : minutes de jeu cumulées à l'invitation
+	--   GroupGiftGiven         : minutes de jeu cumulées ; « Invite » (après l'invitation) ou « Load » (déjà membre)
+	--   OfflineReturn          : minutes comptées ; « Full » (caisse pleine) ou « Partial »
+	--   ExperimentSeen         : 1 ; « <clé>=<valeur> » (1re lecture d'une clé de test A/B dans la session)
+	-- Les notifications envoyées ne sont pas mesurées ici (le joueur est absent) : tableau de bord Roblox des notifications.
+	GiftEvents: { string },
 }
 
 local Analytics: AnalyticsConfig = table.freeze({
@@ -86,6 +98,15 @@ local Analytics: AnalyticsConfig = table.freeze({
 	ShopQuota = table.freeze({ NewVisitSeconds = 30, EventsPerMinute = 12 }),
 	Budget = table.freeze({ BaseShare = 20, PerPlayer = 20, EconomyReserve = 0.3, ShopReserve = 0.5 }),
 	JournalSize = 200,
+	GiftEvents = table.freeze({
+		"DailyGiftOpened",
+		"NotifPromptShown",
+		"NotifPromptUnavailable",
+		"GroupInviteShown",
+		"GroupGiftGiven",
+		"OfflineReturn",
+		"ExperimentSeen",
+	}),
 })
 
 return Analytics

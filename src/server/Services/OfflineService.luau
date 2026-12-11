@@ -35,7 +35,14 @@
 --                                                        -- SEC-02 : aussi fourni à BoostService (Coup de feu)
 --   OfflineService.GetReference(player): number?        -- référence courante de la fenêtre (diagnostic)
 --   OfflineService.SimulateAbsenceForDebug(player, seconds): OfflineSettlement?  -- Studio : règlement réel simulé
--- Attributs Player : OfflineIncomeCents, OfflineIncomeMinutes. Remote : Notice (serveur -> client).
+-- - A3 (DEC-148 point 3, drapeau Features.OfflineBox) : caisse hors ligne visible. Attribut OfflineBoxSeconds = temps
+--   pour remplir la caisse si le joueur part maintenant (OfflineRules.BoxSeconds : absence comptée au plus, 0 avant le
+--   carnet, station fermée ou sans référence), mis à jour toutes les REFERENCE_EVERY s ; OfflineBoxFull = caisse
+--   pleine au retour (OfflineRules.BoxFull), posé au règlement. Affichage seulement (carte « Bon retour », message à
+--   l'ouverture du menu Roblox : Controllers/CommunityController). A8 : TelemetryService.Gift("OfflineReturn", minutes
+--   comptées, "Full" | "Partial") à chaque versement.
+-- Attributs Player : OfflineIncomeCents, OfflineIncomeMinutes, OfflineBoxSeconds, OfflineBoxFull. Remote : Notice
+-- (serveur -> client).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,9 +64,11 @@ local BoostService = require(script.Parent.BoostService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
+local Features = require(Shared.Config.Features)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RobuxPasses = require(script.Parent.RobuxPasses)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 type OfflineSettlement = V1.OfflineSettlement
 
@@ -128,7 +137,15 @@ local function settle(player: Player, data: PlayerData.PlayerData, now: number):
 		result.cents = 0
 	end
 	PlayerDataService.MarkDirty(player)
+	-- A3 : caisse pleine au retour ? (posé AVANT la Notice : la carte le lit à l'ouverture)
+	local full = OfflineRules.BoxFull(result, maxSeconds)
+	if Features.OfflineBox then
+		player:SetAttribute(PATTR.OfflineBoxFull, if full then true else nil)
+	end
 	publish(player, result.cents, result.seconds // 60, result.capped)
+	if result.outcome == "Paid" and result.cents > 0 then
+		TelemetryService.Gift(player, "OfflineReturn", result.seconds // 60, if full then "Full" else "Partial")
+	end
 	print(
 		`[Offline] {player.UserId} : {result.outcome}, absence {result.absenceSeconds} s, comptée {result.seconds} s `
 			.. `(max {maxSeconds} s), taux {result.ratePct} %, {result.cents} centimes`
@@ -218,6 +235,18 @@ local function tick(count: number)
 			local ref = OfflineRules.Reference(entry.window, RenownTier.OfflineRefCap(profile.Data))
 			if ref ~= nil then
 				away.refCents = ref
+			end
+			-- A3 : temps pour remplir la caisse si le joueur part maintenant (affichage seulement).
+			if Features.OfflineBox then
+				local box = OfflineRules.BoxSeconds(
+					OfflineRules.EligibleFor(profile.Data),
+					open,
+					away.refCents,
+					OfflineRules.MaxSecondsFor(profile.Data)
+				)
+				if player:GetAttribute(PATTR.OfflineBoxSeconds) ~= box then
+					player:SetAttribute(PATTR.OfflineBoxSeconds, box)
+				end
 			end
 		end
 	end

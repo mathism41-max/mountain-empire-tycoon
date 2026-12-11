@@ -12,6 +12,8 @@ local CatalogRemap = require(script.Parent.Parent.Utilities.CatalogRemap)
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
 local ChairLine = require(script.Parent.Parent.Utilities.ChairLine)
 local CollectionSave = require(script.Parent.Parent.Utilities.CollectionSave)
+local Community = require(script.Parent.Community)
+local CommunityRules = require(script.Parent.Parent.Utilities.CommunityRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
 local Heritage = require(script.Parent.Heritage)
@@ -200,6 +202,11 @@ export type PlayerData = {
 	-- l'attribution, Monetization.ReceiptHistoryMax au plus : 4 aujourd'hui) et état du pack « Pionnier » sous les clés réservées « ~pk… » (absentes = 0). Même
 	-- forme qu'avant (texte -> entier) : aucune version du schéma ; reconcile recopie toute clé texte à valeur entière.
 	processedPurchases: { [string]: number },
+	-- DEC-148 point 3 (A1, A6, A7 ; Types/Community.ReachData, codage Utilities/CommunityRules) : notifications, groupe,
+	-- base du classement de la semaine. Clé disque `rc`, écrite seulement si un champ n'est pas nul. Champ FACULTATIF
+	-- ajouté SANS changer de schéma (comme `onboarding.funnel`) : un serveur plus ancien l'ignore (conséquences sans
+	-- risque : Types/Community). Propriétaires : flags, notifSent -> CommunityService ; week* -> LeaderboardService.
+	reach: Community.ReachData,
 }
 
 -- Forme sur disque : identique sauf la station, codée par StationCodec.
@@ -258,6 +265,7 @@ export type EncodedPlayerData = {
 	lastSavedAt: number,
 	lastLogoutAt: number,
 	processedPurchases: { [string]: number },
+	rc: { [string]: number }?, -- DEC-148 (CommunityRules.Encode) : absent = valeurs par défaut
 }
 
 -- Verrou de session posé par le serveur qui détient le profil.
@@ -1061,6 +1069,7 @@ function PlayerData.Default(now: number): PlayerData
 		lastSavedAt = now,
 		lastLogoutAt = 0,
 		processedPurchases = {},
+		reach = CommunityRules.Defaults(),
 	}
 end
 
@@ -1301,6 +1310,15 @@ local function reconcile(
 			corrected = "défauts ou bornées",
 		})
 	end
+	-- DEC-148 : `rc` (absent -> défauts sans correction ; illisible -> 0, compté).
+	local reach, reachFixed = CommunityRules.Decode(raw.rc)
+	if reachFixed > 0 then
+		table.insert(corrections, {
+			field = "reach",
+			original = `{reachFixed} valeur(s) invalide(s)`,
+			corrected = "0",
+		})
+	end
 	-- v23 / v24 : bilan de la conversion du catalogue v7 (champ transitoire de toCatalogV7, jamais sauvegardé).
 	local catalogV7 = raw._catalogV7
 	if typeof(catalogV7) == "table" then
@@ -1508,6 +1526,7 @@ local function reconcile(
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
 		lastLogoutAt = sanitizeInteger(raw.lastLogoutAt, 0, INT_MAX, 0, "lastLogoutAt", corrections),
 		processedPurchases = purchases,
+		reach = reach,
 	}
 	return data, dropped, corrections
 end
@@ -1671,6 +1690,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number, { stri
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,
 		processedPurchases = table.clone(data.processedPurchases),
+		rc = CommunityRules.Encode(data.reach),
 	},
 		dropped,
 		nonFinite

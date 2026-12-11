@@ -360,6 +360,9 @@ local RaceService = require(script.Parent.RaceService)
 local RegionPolicyService = require(script.Parent.RegionPolicyService)
 local RobuxShopService = require(script.Parent.RobuxShopService)
 local TelemetryService = require(script.Parent.TelemetryService)
+-- DEC-148 (A1, A7, A8) : notifications, groupe Roblox, tests A/B.
+local CommunityService = require(script.Parent.CommunityService)
+local ExperimentService = require(script.Parent.ExperimentService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
@@ -3567,6 +3570,9 @@ DailyGiftService.Register(COMMANDS, resolvePlayer, noPlayer)
 QuestService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 -- Lot G6 : classements mondiaux (LeaderboardsOn, Leaderboards, LeaderboardsWrite, LeaderboardsRead).
 LeaderboardService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
+-- DEC-148 : notifications et groupe (Community, CommunityTest, CommunityPoll), tests A/B (Experiments).
+CommunityService.Register(COMMANDS, resolvePlayer, noPlayer)
+ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3615,6 +3621,12 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in LeaderboardService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in CommunityService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ExperimentService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

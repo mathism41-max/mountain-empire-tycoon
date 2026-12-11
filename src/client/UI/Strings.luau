@@ -2782,6 +2782,9 @@ Strings.Refonte = table.freeze({
 		Hours = "{n} h",
 		HoursMinutes = "{h} h {m} min",
 		Moments = "quelques instants",
+		-- A3 (DEC-148, Lead, à relire par ui-ux) : caisse hors ligne. {duration} : Strings.AbsenceDuration.
+		BoxFill = "Ta caisse sera pleine dans {duration}",
+		BoxWasFull = "Ta caisse était pleine !",
 		-- « Une amélioration à faire » (U1 lot 3, DEC-111 point 18 ; UI/NextActionLine, relu par ui-ux le 2026-12-09).
 		Next = table.freeze({
 			Lead = "Une amélioration à faire :",
@@ -5380,6 +5383,17 @@ Strings.MenusV2 = deepFreeze({
 			HintsTouch = "Tap a line to go there",
 		},
 	},
+})
+
+-- ===== DEC-148 (A1, A3, A7) : notifications, caisse hors ligne, groupe Roblox (Lead, 2026-12-11, à relire par ui-ux) =====
+-- Montrés en message court (Notices.Toast) juste avant la fenêtre Roblox ; textes de la fenêtre elle-même : Roblox.
+Strings.Community = deepFreeze({
+	NotifAsk = "Un cadeau t'attend chaque jour. On te prévient ?",
+	GroupAsk = "Rejoins le groupe : un titre t'attend !",
+	GroupThanks = "Bienvenue, habitant de la vallée !",
+	ResidentTitle = "Habitant de la vallée",
+	-- Ouverture du menu Roblox (le joueur va peut-être partir). {duration} : Strings.AbsenceDuration.
+	BoxLeaving = "Ta caisse sera pleine dans {duration}",
 })
 
 -- ===== Lancement (DEC-118) : boutique Robux, célébration du pack, quêtes du jour (ui-ux, 2026-12-10) =====
