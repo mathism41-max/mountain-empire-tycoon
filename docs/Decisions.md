@@ -1287,3 +1287,8 @@ Remplace, pour le lancement, la bande qui défile de DEC-130 (la bande est **gar
 5. **Durée selon la rareté** : plus c'est rare, plus c'est long (8 s jugé court) ; les animations spéciales des objets spéciaux s'y logent.
 6. **Coffre Limited** : même plan, même animation, la glace devient **obsidienne brillante**.
 Estimation : 2 à 3 jours de studio, après la version du 10/12. Reste dans le périmètre du 26/12 (remplacement, pas ajout, DEC-131).
+
+## DEC-134 — Coffres aussi achetables en Robux au lancement ; plan complet de la boutique (créateur, 2026-12-11, 01:46 heure de Paris)
+- Tranche la contradiction C-1 de la relecture QA du 2026-12-11 (`docs/reports/qa-sensibles-fable-2026-12-11.md`) : **les coffres sont aussi achetables en Robux** au lancement (« Non, avec Robux »). Remplace DEC-097 point 14 et DEC-101 sur ce point ; confirme DEC-130 point 4.
+- Obligations Roblox (objets aléatoires payants) : chances par objet affichées avant l'achat, accès selon l'âge et le pays via PolicyService (fermé en cas de doute), déclaration dans le questionnaire de l'expérience (action du créateur). Prix en Robux : à proposer par l'économie, validés par le créateur avant toute création de produit (aucun produit Robux créé sans son accord).
+- Demande liée : un **plan complet de la boutique** inspiré des codes des meilleures boutiques Roblox (offre de départ, packs, pass, VIP, mise en avant, prix d'appel, offres limitées, présentation). Plan à revoir avec le créateur ; rien ne change dans le jeu sans son accord.
