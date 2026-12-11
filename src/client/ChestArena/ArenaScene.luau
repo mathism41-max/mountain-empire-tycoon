@@ -1158,6 +1158,19 @@ function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
 	local model: Model = if template then template:Clone() else greyboxChest(rarity)
 	model.Name = `Chest_{rarity}`
 	model:PivotTo(CFrame.new())
+	-- Matières remplacées sur le CLONE seulement (Config.SkinOverrides, attribut MET_Key de la finition) : nacre
+	-- du Divin brûlée en blanc au gros plan (Play 2 du 2026-12-11).
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local key = d:GetAttribute("MET_Key")
+			local override = if typeof(key) == "string" then ChestArena.SkinOverrides[key] else nil
+			if override then
+				d.Color = override.color
+				d.Material = override.material
+				d.Reflectance = override.reflectance
+			end
+		end
+	end
 	local first = measure(model)
 	local k = ChestArenaRules.ChestFitScale(first.size, first.reach, first.top)
 	local applied = 1

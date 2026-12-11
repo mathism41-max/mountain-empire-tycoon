@@ -1454,6 +1454,103 @@ function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number
 	return CFrame.lookAt(eye, item - straight.UpVector * drop)
 end
 
+-- Part de l'image (-0,5..0,5 de la hauteur ; largeur ramenée au même repère par le format) la plus éloignée du
+-- centre parmi les 8 coins de la caisse (socle -> couvercle ouvert, ChestBounds), vue depuis `frame` au champ
+-- `fovDeg`. Un coin derrière la caméra : math.huge.
+function ChestArenaRules.ChestSpread(
+	frame: CFrame,
+	spot: CFrame,
+	metrics: Types.ChestMetrics,
+	fovDeg: number,
+	aspect: number
+): number
+	local lo, hi = ChestArenaRules.ChestBounds(metrics)
+	local tanV = math.tan(math.rad(fovDeg) / 2)
+	local worst = 0
+	for _, x in { lo.X, hi.X } do
+		for _, y in { lo.Y, hi.Y } do
+			for _, z in { lo.Z, hi.Z } do
+				local p = frame:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(x, y, z)))
+				local depth = -p.Z
+				if depth <= 0.1 then
+					return math.huge
+				end
+				local v = math.abs(p.Y) / depth / (2 * tanV)
+				local h = math.abs(p.X) / depth / (2 * tanV * aspect)
+				worst = math.max(worst, v, h)
+			end
+		end
+	end
+	return worst
+end
+
+-- Œil du gros plan : l'objet garde sa place (RevealFrame : un peu au-dessus du centre, RevealItemSize : même part de
+-- l'image), la caisse entière tient dans Reveal.ChestFill de l'image, derrière et sous l'objet. Plus petite distance
+-- qui y arrive (Camera.heroDistance au moins), contre-plongée la mieux centrée ; sinon le meilleur essai. Format
+-- `aspect` borné à Config.ChestFit.minAspect .. maxAspect (absent : 16:9). Rend (distance, below).
+function ChestArenaRules.HeroFit(
+	item: Vector3,
+	toward: Vector3,
+	spot: CFrame,
+	metrics: Types.ChestMetrics,
+	fovDeg: number,
+	aspect: number?
+): (number, number)
+	local cfg = ChestArena.Reveal
+	local cam = ChestArena.Camera
+	local fit = ChestArena.ChestFit
+	local ratio = if typeof(aspect) == "number" and aspect == aspect and aspect > 0 then aspect else fit.maxAspect
+	ratio = math.clamp(ratio, fit.minAspect, fit.maxAspect)
+	local limit = cfg.ChestFill / 2
+	local bestD, bestB, bestSpread = cam.heroDistance, cam.heroBelow, math.huge
+	local maxBelow = math.min(cfg.MaxBelow, item.Y - (spot.Position.Y + cfg.MinEyeAboveSpot))
+	local d = cam.heroDistance
+	while d <= cfg.MaxDistance + 1e-6 do
+		local foundB, foundSpread = nil :: number?, math.huge
+		local b = 0
+		while b <= math.max(0, maxBelow) + 1e-6 do
+			local eye = ChestArenaRules.HeroEye(item, toward, d, b)
+			local spread = ChestArenaRules.ChestSpread(
+				ChestArenaRules.RevealFrame(eye, item, fovDeg),
+				spot,
+				metrics,
+				fovDeg,
+				ratio
+			)
+			if spread < foundSpread then
+				foundB, foundSpread = b, spread
+			end
+			b += cfg.BelowStep
+		end
+		if foundB and foundSpread < bestSpread then
+			bestD, bestB, bestSpread = d, foundB, foundSpread
+		end
+		if foundB and foundSpread <= limit then
+			return d, foundB
+		end
+		d += cfg.DistanceStep
+	end
+	return bestD, bestB
+end
+
+-- Révélation : 0 avant l'arrêt de la roue, monte en RevealLight.ramp s (OutCubic), 1 ensuite.
+function ChestArenaRules.RevealLevel(timeline: Timeline, t: number): number
+	local ramp = ChestArena.RevealLight.ramp
+	if t < timeline.stopAt then
+		return 0
+	end
+	if ramp <= 0 then
+		return 1
+	end
+	return ChestArenaRules.Ease("OutCubic", math.clamp((t - timeline.stopAt) / ramp, 0, 1))
+end
+
+-- Pièce Neon de la peau pendant la révélation : couleur assombrie de RevealLight.neonDim au plus.
+function ChestArenaRules.RevealDim(color: Color3, level: number): Color3
+	local k = ChestArena.RevealLight.neonDim * math.clamp(level, 0, 1)
+	return Color3.new(color.R * (1 - k), color.G * (1 - k), color.B * (1 - k))
+end
+
 function ChestArenaRules.EffectWrite(
 	holding: boolean,
 	tracked: boolean,

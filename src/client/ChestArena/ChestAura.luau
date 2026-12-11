@@ -9,6 +9,9 @@
 -- Réglages : effets Désactivés = rien ; Réduits = particules × reducedFactor ; qualité basse = particules ×
 -- lowFactor, ni lumière ni rayons ; « Réduire les mouvements » = aucune particule, aura et teintes figées, rayons
 -- immobiles ; « Réduire les flashs » = pulsation et montée d'ouverture adoucies.
+-- Révélation (Play 2 du 2026-12-11, gros plan) : lumière d'appoint blanc chaud devant la caisse (SpotLight sans ombre,
+-- Config.RevealLight) pour que bois et métal restent lisibles dans la phase sombre, et pièces Neon de la peau (hors lit
+-- Glow, piloté par ArenaScene.LightChest) assombries : l'objet reste la vedette. Montée douce (aucun flash).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -30,6 +33,7 @@ export type AuraState = {
 	soft: boolean, -- « Réduire les flashs »
 	effects: number, -- 0 Complets, 1 Réduits, 2 Désactivés
 	low: boolean, -- mode performance
+	reveal: number, -- 0..1 : révélation (ChestArenaRules.RevealLevel)
 }
 
 type Aura = {
@@ -48,6 +52,10 @@ type Aura = {
 	outlineT: number,
 	cycleAt: number,
 	on: boolean,
+	fill: SpotLight,
+	neon: { BasePart }, -- pièces Neon de la peau hors lit et hors teintes animées
+	neonColors: { Color3 },
+	dim: number, -- dernier niveau de révélation appliqué aux pièces Neon
 }
 
 local METALS: { [Enum.Material]: boolean } = {
@@ -174,7 +182,40 @@ local function build(rig: ChestRig): Aura
 		outlineT = 1,
 		cycleAt = -math.huge,
 		on = false,
+		fill = Instance.new("SpotLight"),
+		neon = {},
+		neonColors = {},
+		dim = 0,
 	}
+	-- Lumière d'appoint : devant la caisse (façade vers -Z), un peu au-dessus, tournée vers son centre.
+	local r = ChestArena.RevealLight
+	local fillAt = Instance.new("Attachment")
+	fillAt.Name = "RevealFill"
+	fillAt.CFrame = CFrame.lookAt(Vector3.new(0, r.up, -(size.Z / 2 + r.distance)), Vector3.zero)
+	fillAt.Parent = holder
+	local fill = aura.fill
+	fill.Name = "MET_RevealFill"
+	fill.Face = Enum.NormalId.Front
+	fill.Color = r.color
+	fill.Range = r.range
+	fill.Angle = r.angle
+	fill.Brightness = 0
+	fill.Shadows = false
+	fill.Enabled = false
+	fill.Parent = fillAt
+	local skip: { [BasePart]: boolean } = {}
+	for _, g in rig.glow do
+		skip[g] = true
+	end
+	for _, c in rig.cycles do
+		skip[c] = true
+	end
+	for _, d in rig.model:GetDescendants() do
+		if d:IsA("BasePart") and d.Material == Enum.Material.Neon and d.Transparency < 1 and not skip[d] then
+			table.insert(aura.neon, d)
+			table.insert(aura.neonColors, d.Color)
+		end
+	end
 	if spec then
 		local center = Instance.new("Attachment")
 		center.Name = "AuraCenter"
@@ -277,17 +318,35 @@ local function setRates(aura: Aura, rates: { number })
 	end
 end
 
-local function cycleColors(rig: ChestRig, aura: Aura, clock: number, reduced: boolean)
-	if #rig.cycles == 0 or clock - aura.cycleAt < CYCLE_GAP then
+local function cycleColors(rig: ChestRig, aura: Aura, clock: number, reduced: boolean, force: boolean)
+	if #rig.cycles == 0 or (clock - aura.cycleAt < CYCLE_GAP and not force) then
 		return
 	end
 	aura.cycleAt = clock
 	for index, p in rig.cycles do
 		local color = R.SkinCycleColor(rig.cycleKeys[index], clock, reduced)
 		if color then
-			p.Color = color
+			p.Color = if aura.dim > 0 then R.RevealDim(color, aura.dim) else color
 		end
 	end
+end
+
+-- Révélation : lumière d'appoint et pièces Neon assombries (écrites seulement quand le niveau change).
+local function stepReveal(aura: Aura, spec: AuraSpec?, level: number): boolean
+	local k = math.clamp(level, 0, 1)
+	local brightness = ChestArena.RevealLight.brightness * (if spec and spec.fill then spec.fill else 1) * k
+	if math.abs(aura.fill.Brightness - brightness) > 0.01 or (brightness == 0 and aura.fill.Enabled) then
+		aura.fill.Brightness = brightness
+		aura.fill.Enabled = brightness > 0
+	end
+	if math.abs(k - aura.dim) < 0.01 and not (k == 0 and aura.dim ~= 0) then
+		return false
+	end
+	aura.dim = k
+	for index, p in aura.neon do
+		p.Color = R.RevealDim(aura.neonColors[index], k)
+	end
+	return true
 end
 
 local function stepGlow(aura: Aura, spec: AuraSpec, state: AuraState, off: boolean)
@@ -392,7 +451,8 @@ end
 function ChestAura.Step(rig: ChestRig, state: AuraState)
 	local aura = get(rig)
 	aura.holder.CFrame = rig.model:GetPivot() * aura.offset
-	cycleColors(rig, aura, state.clock, state.reduced)
+	local dimmed = stepReveal(aura, aura.spec, state.reveal)
+	cycleColors(rig, aura, state.clock, state.reduced, dimmed)
 	local spec = aura.spec
 	if spec == nil then
 		return
@@ -432,6 +492,7 @@ function ChestAura.Off(rig: ChestRig)
 	for _, beam in aura.rays do
 		beam.Enabled = false
 	end
+	stepReveal(aura, nil, 0)
 end
 
 function ChestAura.OffAll()

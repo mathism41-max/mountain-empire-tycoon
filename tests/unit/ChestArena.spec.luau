@@ -1070,6 +1070,105 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("Gros plan (Play 2 du 2026-12-11) : objet en vedette, caisse entière sous lui, pour les 7 tailles", function()
+		local measured = {
+			Common = { 4.95, 4.00, 3.58, 4.04 },
+			Rare = { 5.20, 4.23, 3.67, 4.19 },
+			Epic = { 5.75, 4.65, 4.08, 4.53 },
+			Legendary = { 6.16, 5.27, 4.25, 4.83 },
+			Mythic = { 7.26, 5.74, 5.16, 5.26 },
+			Divine = { 8.44, 6.39, 4.54, 5.72 },
+			Limited = { 6.84, 6.08, 4.75, 5.65 },
+		}
+		local cfg = ChestArena.Reveal
+		local c = ChestArena.Camera
+		local spot = ChestArena.Markers.ChestSpot
+		local toward = ChestArena.Markers.CameraZoom.Position
+		local item = Vector3.new(0, 4.85 + ChestArena.Items.heroLift, -10)
+		local half = math.tan(math.rad(c.diveFov) / 2)
+		local distances: { [string]: number } = {}
+		for _, rarity in ALL do
+			local m = measured[rarity]
+			local metrics: any = {
+				size = Vector3.new(m[1], m[2], m[3]),
+				reach = 0,
+				top = m[2] + 2.5,
+				bottom = 0,
+				back = m[4],
+				scale = 1,
+			}
+			for _, aspect in { 16 / 9, 1734 / 584, 4 / 3 } do
+				local d, below = R.HeroFit(item, toward, spot, metrics, c.diveFov, aspect)
+				True(d >= c.heroDistance - 1e-9 and d <= cfg.MaxDistance + 1e-9, `{rarity} : distance bornée ({d})`)
+				True(below >= 0 and below <= cfg.MaxBelow + 1e-9, `{rarity} : contre-plongée bornée ({below})`)
+				local eye = R.HeroEye(item, toward, d, below)
+				True(
+					eye.Y >= spot.Position.Y + cfg.MinEyeAboveSpot - 1e-6,
+					`{rarity} : œil au-dessus du pied du coffre`
+				)
+				local frame = R.RevealFrame(eye, item, c.diveFov)
+				local spread = R.ChestSpread(frame, spot, metrics, c.diveFov, math.min(aspect, 16 / 9))
+				True(
+					spread <= cfg.ChestFill / 2 + 1e-6,
+					`{rarity} ({aspect}) : caisse entière dans l'image ({spread})`
+				)
+				-- L'objet garde sa place et sa part de l'image (taille du médaillon suivant la distance).
+				local rel = frame:PointToObjectSpace(item)
+				Near(
+					(rel.Y / -rel.Z) / (2 * half),
+					cfg.AboveCenter,
+					0.01,
+					`{rarity} : objet un peu au-dessus du centre`
+				)
+				local dist = (eye - item).Magnitude
+				local share = R.RevealItemSize(dist, c.diveFov) / (2 * dist * half)
+				True(share >= 0.3, `{rarity} : objet ≥ 30 % de la hauteur ({share})`)
+				-- Caisse SOUS l'objet : le haut de la caisse fermée passe sous le centre de l'objet.
+				local lid = frame:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(0, m[2] * 0.62, -m[3] / 2)))
+				True(lid.Y / -lid.Z < rel.Y / -rel.Z, `{rarity} : caisse sous l'objet`)
+				distances[rarity] = d
+			end
+		end
+		True(distances.Divine > distances.Common, "le plus grand coffre recule plus")
+		-- Repli sans coffre mesurable : jamais d'erreur, valeurs de la planche au plus près.
+		local tiny: any = { size = Vector3.new(1, 1, 1), reach = 0, top = 1, bottom = 0, back = 0.5, scale = 1 }
+		local d0, b0 = R.HeroFit(item, toward, spot, tiny, c.diveFov, nil)
+		Near(d0, c.heroDistance, 1e-9, "petit coffre : distance de la planche")
+		True(b0 >= 0, "petit coffre : contre-plongée valide")
+	end)
+
+	test(
+		"Révélation : lumière d'appoint et pièces Neon assombries, montée douce dès l'arrêt de la roue",
+		function()
+			local tl = R.Timeline("Legendary")
+			local light = ChestArena.RevealLight
+			Equal(R.RevealLevel(tl, tl.stopAt - 0.01), 0, "avant l'arrêt : rien")
+			Equal(R.RevealLevel(tl, tl.stopAt), 0, "départ à 0 (aucun saut)")
+			local mid = R.RevealLevel(tl, tl.stopAt + light.ramp / 2)
+			True(mid > 0 and mid < 1, "montée progressive")
+			Near(R.RevealLevel(tl, tl.stopAt + light.ramp), 1, 1e-9, "plein après la montée")
+			Near(R.RevealLevel(tl, tl.revealAt + 5), 1, 1e-9)
+			True(light.neonDim >= 0.4 and light.neonDim <= 0.5, "Neon assombri de 40 à 50 %")
+			local green = Color3.fromRGB(96, 186, 96)
+			local dark = R.RevealDim(green, 1)
+			Near(dark.G, green.G * (1 - light.neonDim), 1e-6, "assombri")
+			Equal(R.RevealDim(green, 0), green, "hors révélation : couleur d'origine")
+			True(light.brightness > 0 and light.brightness <= 2, "lumière d'appoint faible")
+			True(light.color.R >= light.color.B, "blanc chaud")
+			True(light.lidDim > 0 and light.lidDim < 1, "lumière du lit baissée, pas éteinte")
+			True((ChestArena.Aura.Legendary.fill or 1) > 1, "or profond : plus de lumière d'appoint")
+			True((ChestArena.Aura.Divine.fill or 1) < 1, "nacre : moins de lumière d'appoint")
+			local nacre = ChestArena.SkinOverrides.Nacre
+			True(nacre ~= nil, "nacre du Divin remplacée dans l'arène")
+			True(
+				nacre.material ~= Enum.Material.Glass and nacre.material ~= Enum.Material.Neon,
+				"nacre : ni verre ni néon"
+			)
+			True(nacre.reflectance <= 0.1 + 1e-9, "nacre : peu réfléchissante")
+			True(math.max(nacre.color.R, nacre.color.G, nacre.color.B) < 0.85, "nacre : pastel, pas blanc")
+		end
+	)
+
 	test("Brillance : visible dès la pose, plus forte à l'ouverture ; rien pendant la chute ni l'envol", function()
 		local tr = ChestArena.Trunk
 		local b = ChestArena.AuraBudget

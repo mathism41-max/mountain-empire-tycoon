@@ -146,6 +146,7 @@ type Playback = {
 	fx: Fx?,
 	chest: ChestRig?,
 	chestView: CFrame, -- CameraChest adaptée à la taille du coffre posé (ChestArenaRules.ChestView)
+	heroFit: { distance: number, below: number }?, -- œil du gros plan (ChestArenaRules.HeroFit), une fois par coffre
 	prevChest: ChestRig?,
 	stage: Stage,
 	stageAt: number,
@@ -626,6 +627,7 @@ local function setup(p: Playback)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
+	p.heroFit = nil
 	ArenaScene.LightChest(chest, nil, 0)
 	ChestAura.Off(chest)
 	-- Sons d'explosion du lot préchauffés dès maintenant (≥ 4 s avant le premier) : départ net, sans clic.
@@ -707,14 +709,31 @@ local function winnerPoint(p: Playback, scene: Scene, t: number): Vector3
 	return top + Vector3.new(0, 0.5 + ChestArena.ItemHover + lift, 0)
 end
 
-local function heroEye(scene: Scene, item: Vector3): Vector3
+-- Œil du gros plan. Dès l'arrêt de la roue (objet gagné à sa place), calculé UNE fois par coffre pour que la caisse
+-- entière tienne sous l'objet (ChestArenaRules.HeroFit, Play 2 du 2026-12-11) ; avant : repli d'origine.
+local function heroEye(p: Playback, scene: Scene, item: Vector3, t: number): Vector3
 	local c = ChestArena.Camera
 	local marker = scene.markers[ChestArena.Assets.HeroMarker]
+	local toward = if marker then marker.Position else scene.markers.CameraZoom.Position
+	local fit = p.heroFit
+	local chest = p.chest
+	if fit == nil and chest and t >= p.timeline.stopAt then
+		local final = winnerPoint(p, scene, p.timeline.burstAt)
+		local camera = Workspace.CurrentCamera
+		local size = if camera then camera.ViewportSize else Vector2.new(16, 9)
+		local aspect = if size.Y > 0 then size.X / size.Y else nil
+		local distance, below = R.HeroFit(final, toward, scene.markers.ChestSpot, chest.metrics, c.diveFov, aspect)
+		fit = { distance = distance, below = below }
+		p.heroFit = fit
+	end
+	if fit then
+		return R.HeroEye(item, toward, fit.distance, fit.below)
+	end
 	if marker then
 		-- Repère de l'Art : sa direction, ramené au gros plan (planche du 2026-12-11).
 		return R.ClampEye(item, marker.Position, c.heroDistance + c.heroBelow)
 	end
-	return R.HeroEye(item, scene.markers.CameraZoom.Position, c.heroDistance, c.heroBelow)
+	return R.HeroEye(item, toward, c.heroDistance, c.heroBelow)
 end
 
 local function orbitAround(cf: CFrame, pivot: Vector3, degrees: number): CFrame
@@ -734,7 +753,7 @@ local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
 	local chestView: CFrame = p.chestView
 	local wide = chestView:Lerp(start, c.wideMix)
 	local item = winnerPoint(p, scene, t)
-	local eye = heroEye(scene, item)
+	local eye = heroEye(p, scene, item, t)
 	local hero = R.RevealFrame(eye, item, c.diveFov)
 	if p.opts.reduced then
 		-- Caméra qui coupe : coffre, plan large, révélation.
@@ -846,6 +865,12 @@ local function poseChest(p: Playback, scene: Scene, t: number)
 		level = 0
 	end
 	local color = R.ClimbColor(p.timeline, t, os.clock(), p.opts.reduceFlashes, p.opts.reduced)
+	-- Révélation : lit Neon assombri et lumière du lit baissée (Play 2 : Commun vert fluo, Divin brûlé).
+	local reveal = R.RevealLevel(p.timeline, t)
+	if reveal > 0 then
+		color = R.RevealDim(color, reveal)
+		level *= 1 - ChestArena.RevealLight.lidDim * reveal
+	end
 	local key = string.format("%.2f|%s", level, color:ToHex())
 	if key ~= p.chestKey then
 		p.chestKey = key
@@ -860,6 +885,7 @@ local function poseChest(p: Playback, scene: Scene, t: number)
 		soft = o.reduceFlashes,
 		effects = o.effects,
 		low = o.low,
+		reveal = reveal,
 	})
 end
 
@@ -944,7 +970,7 @@ local function placeItems(p: Playback, scene: Scene, t: number, now: number)
 		local hero = scene.hero
 		if hero then
 			local item = winnerPoint(p, scene, t)
-			local eye = heroEye(scene, item)
+			local eye = heroEye(p, scene, item, t)
 			local target = R.RevealItemSize((eye - item).Magnitude, ChestArena.Camera.diveFov)
 			-- Part de la taille du médaillon du socle (aucun saut à l'arrêt), finit à la taille du gros plan.
 			local from = ChestArena.Medallion.diameter
@@ -1337,6 +1363,7 @@ local function nextChest(p: Playback, now: number)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
+	p.heroFit = nil
 	local previous = p.prevChest
 	if previous and previous ~= chest then
 		ChestAura.Off(previous) -- l'ancien coffre s'envole éteint
@@ -1566,6 +1593,7 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		fx = nil,
 		chest = nil,
 		chestView = ChestArena.Markers.CameraChest,
+		heroFit = nil,
 		prevChest = nil,
 		stage = "In",
 		stageAt = now,
@@ -1690,6 +1718,8 @@ function ChestArenaController.GetDebug(): { [string]: any }
 		chest = if p then p.plan.chestRarity else nil,
 		chestSource = if p and p.chest then p.chest.source else nil,
 		chestScale = if p and p.chest then p.chest.metrics.scale else nil,
+		heroDistance = if p and p.heroFit then p.heroFit.distance else nil,
+		heroBelow = if p and p.heroFit then p.heroFit.below else nil,
 		look = if p then p.plan.startLook else nil,
 		endLook = if p then p.plan.endLook else nil,
 		winIndex = if p then p.plan.winIndex else nil,
@@ -1744,6 +1774,13 @@ local function report(handle: PlayHandle, label: string)
 				.. `{now.chest} ({now.chestSource}, échelle {now.chestScale}) ; HUD caché {now.hudHidden} ; gel `
 				.. `{frozen.paused}, marche {frozen.walkSpeed}, saut {frozen.jump}`
 		)
+		local hero = ChestArenaController.GetDebug()
+		if hero.heroDistance then
+			print(
+				`[ChestArena] gros plan : œil à {string.format("%.2f", hero.heroDistance)} studs de l'objet, `
+					.. `{string.format("%.2f", hero.heroBelow)} sous lui`
+			)
+		end
 	end)
 	handle.Finished:Once(function(outcome: ArenaOutcome)
 		print(
