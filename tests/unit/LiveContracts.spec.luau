@@ -82,13 +82,16 @@ return function(test: TestKit.TestFn)
 			-- 2026-12-10 : coffres allumés pour la soirée de test du créateur (DEC-123 avancé) : seuls les autres restent éteints.
 			Equal(Features.Chests, true, "Features.Chests (allumé le 2026-12-10)")
 			Equal(LiveChecks.Enabled("Chests"), true, "Chests allumé (Config complète)")
-			for _, system in { "Shop", "Quests", "Legends", "Leaderboards", "Races" } do
+			-- 2026-12-11 : quêtes du jour allumées (créateur, revue de la carte des 6 heures) : Config complète, coffres allumés.
+			Equal(Features.Quests, true, "Features.Quests (allumé le 2026-12-11)")
+			Equal(LiveChecks.Enabled("Quests"), true, "Quests allumé (Config complète)")
+			for _, system in { "Shop", "Legends", "Leaderboards", "Races" } do
 				Equal((Features :: any)[system], false, `Features.{system}`)
 			end
 			-- 2026-12-10 : EconomyShop.Provisional = false (prix définitifs des coffres, DEC-118/119). Un système n'est plus
 			-- forcément provisoire : le drapeau effectif suit exactement la liste des problèmes ; les courses restent provisoires.
 			for _, system in SYSTEMS do
-				if system ~= "Chests" then
+				if system ~= "Chests" and system ~= "Quests" then
 					Equal(LiveChecks.Enabled(system :: any), false, `{system} éteint`)
 				end
 			end
@@ -99,7 +102,10 @@ return function(test: TestKit.TestFn)
 			Equal(LiveChecks.Enabled("Chests", true), true, "Chests : allumable (Config complète)")
 			-- Quêtes : coffres éteints -> repli (Fête) encore provisoire (EconomyShop.Quests.FallbackProvisional) : bloqué.
 			-- 2026-12-10 : coffres allumés -> le repli provisoire (Fête) ne compte plus pour les quêtes.
-			True(not has(LiveChecks.Problems("Quests"), "Provisional"), "Quests : coffres allumés, plus de repli provisoire")
+			True(
+				not has(LiveChecks.Problems("Quests"), "Provisional"),
+				"Quests : coffres allumés, plus de repli provisoire"
+			)
 			-- Coffres allumés : le repli ne compte plus ; ni Quests.Provisional ni EconomyShop.Provisional.
 			True(not has(LiveChecks.Quests(nil, nil, true), "Provisional"), "Quests avec coffres : plus provisoire")
 			-- Courses : Config/Races.Provisional = true : bloqué.

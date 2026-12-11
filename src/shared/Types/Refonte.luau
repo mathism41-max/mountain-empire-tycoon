@@ -557,6 +557,10 @@ export type DailyGiftResult = {
 	-- Relecture QA S3-1 : jour à Fête lancée à l'ouverture seulement : secondes données tout de suite (0 = rien lancé :
 	-- Fête mise dans la réserve, ou perdue si `party` = 0). Absent : jour sans Fête lancée à l'ouverture.
 	partyStarted: number?,
+	-- Créateur, 2026-12-11 (CALENDRIER_CADEAUX §11.2 option C, DailyRules.PartyWaitsForNotebook) : TOUT 1er cadeau ouvert
+	-- avant le carnet de Steve : la Fête (secondes) démarrera à l'achat du carnet (ProgressEvent "NotebookParty").
+	-- Alors party = 0 et partyNow / partyStarted absents (rien lancé ni rangé maintenant). Absent : cas habituel.
+	partyAtNotebook: number?,
 	-- Vitesse réellement DONNÉE (QA 2, S3-12) : rangée dans la réserve, ou activée tout de suite si la réserve était
 	-- pleine (alors speedActivated) ; 0 = réserve pleine ET activation refusée (rien donné).
 	speed: number,
@@ -593,6 +597,10 @@ export type ProgressEventKind =
 	| "Milestone" -- cents : palier de recettes atteint
 	| "PadsChanged" -- nouveaux boutons visibles (pop + carillon) ; le détail est dans les attributs
 	| "FreeBuildUnlocked" -- carnet d'Émile : construction libre
+	-- Créateur, 2026-12-11 (DailyGiftService.OnNotebookBought) : Fête du 1er cadeau lancée à l'achat du carnet ; boost =
+	-- "Party", count = secondes réellement lancées ; 0 = rien lancé (limites) : points = 1 si la Fête est allée dans la
+	-- réserve, 0 si elle est perdue (réserve pleine et plafond du jour). Envoyé AVANT « FreeBuildUnlocked ». Le compte à rebours vient des attributs de la Fête.
+	| "NotebookParty"
 	| "SmallSales" -- sales : achats aux petits endroits de la seconde (genre -> centimes) : « +2,00 € » au-dessus (B6)
 	-- Grand chalet (SummitService, DEC-059) : affichage seulement ; l'état durable est l'attribut SummitState.
 	| "SummitDiscovered" -- site du sommet découvert : message d'une ligne (4 s) et plaques des fondations

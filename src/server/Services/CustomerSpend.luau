@@ -8,7 +8,8 @@
 -- - Sources : radio POSSÉDÉE (collection.owned.RadioVintage ; posée ou non, COFFRES_V7 §7.1), affiche active
 --   (collection.potionEnds.poster > os.time()), soir en cours. Valeurs : Utilities/SpendRules.
 -- - Boutique Robux (DEC-107 D) : pass ×2 argent = facteur PERMANENT en plus de la radio (PassFactor), drapeau RobuxShop.
--- - Requiert seulement FeatureGate, PlayerDataService, EveningService, RobuxPasses (aucun cycle avec VisitorService).
+-- - Requiert seulement BoostService (limite de cumul), FeatureGate, PlayerDataService, EveningService, RobuxPasses (aucun
+--   cycle : BoostService ne requiert ni CustomerSpend ni VisitorService, vérifié le 2026-12-11).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +18,7 @@ local EconomyShop = require(Shared.Config.EconomyShop)
 local RobuxShopRules = require(Shared.Utilities.RobuxShopRules)
 local SpendRules = require(Shared.Utilities.SpendRules)
 
+local BoostService = require(script.Parent.BoostService)
 local EveningService = require(script.Parent.EveningService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -67,9 +69,15 @@ function CustomerSpend.Permanent(player: Player): number
 	return SpendRules.Permanent(CustomerSpend.OwnsRadio(player)) * CustomerSpend.PassFactor(player)
 end
 
--- Facteur TEMPORAIRE (affiche × soir) : compté dans le boost actif de la garde, jamais dans R_ref.
+-- Facteur TEMPORAIRE (affiche × soir) : compté dans le boost actif de la garde, jamais dans R_ref. Limite de cumul
+-- (2026-12-11) : réduit pour que groupe des temporaires (Fête…) × affiche × soir <= EconomyShop.ChestBonus.MaxPartyPoster
+-- (×2,40 ; SpendRules.CapTemporary). Sans Fête : inchangé.
 function CustomerSpend.Temporary(player: Player): number
-	return SpendRules.Temporary(CustomerSpend.PosterActive(player), EveningService.KindFor(player))
+	local raw = SpendRules.Temporary(CustomerSpend.PosterActive(player), EveningService.KindFor(player))
+	if raw <= 1 then
+		return 1
+	end
+	return SpendRules.CapTemporary(raw, BoostService.GetSpendMultiplier(player))
 end
 
 -- Facteur appliqué à la recette « Customer » : (radio × affiche × soir, borné à SpendRules.MaxFactor) × passes. Le pass

@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Cinematics = require(ReplicatedStorage.Shared.Config.Cinematics)
+local Features = require(ReplicatedStorage.Shared.Config.Features)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local TestKit = require(script.Parent.TestKit)
 
@@ -266,6 +267,16 @@ return function(test: TestKit.TestFn)
 		)
 		local kept = R.SelectTips(defs, { Quests = true })
 		Equal(#kept, 3)
+		-- 2026-12-11 : quêtes du jour allumées (Config/Features.Quests) : l'astuce T12 revient d'elle-même (BootScreen
+		-- passe Config/Features tel quel à SelectTips).
+		local live = R.SelectTips(Config.Tips, Features :: any)
+		local seen = false
+		for _, def in live do
+			if def.id == "T12" then
+				seen = true
+			end
+		end
+		True(seen, "T12 (quêtes du jour) visible avec les vrais drapeaux")
 	end)
 
 	test("astuces : ordre déterministe, toutes présentes, alternance", function()

@@ -39,6 +39,12 @@
 --   MET_Debug « DailySet(série?, jour?, prêtDans?, joueur?) » (Studio ET store de test) règle la série, le jour et l'heure
 --   du cadeau (S3-29, tests Play P-32 à P-34).
 --
+-- - Créateur, 2026-12-11 (CARTE_6_HEURES §5.B ; CALENDRIER_CADEAUX §11.2 option C ; Daily.FirstPartyAtNotebook) : le
+--   TOUT 1er cadeau ouvert AVANT le carnet de Steve ne lance pas sa Fête (réponse : party 0, partyAtNotebook = 300) ;
+--   PadService appelle OnNotebookBought à l'achat du carnet : Fête de 300 s exactes (StartTimed ; réserve si rien n'a pu
+--   démarrer), ProgressEvent "NotebookParty". Aucune nouvelle clé de sauvegarde (DailyRules.NotebookParty : au moins
+--   1 cadeau ouvert au moment du carnet). Ouvert après le carnet : Fête à l'ouverture, comme avant.
+--
 -- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce.
 
 local Players = game:GetService("Players")
@@ -51,6 +57,7 @@ local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
@@ -206,6 +213,12 @@ local function onDailyGiftOpen(player: Player)
 		reply(player, { action = "DailyGiftOpen", ok = false, error = (outcome.error or "NotReady") :: any })
 		return
 	end
+	-- Créateur, 2026-12-11 (option C) : 1er cadeau ouvert avant le carnet : la Fête attend l'achat du carnet.
+	local notebookOwned = PadRules.EffectivePhase(data.onboarding) == "FreeBuild"
+	if DailyRules.PartyWaitsForNotebook(opened, before.streak, notebookOwned) then
+		opened = DailyRules.DeferPartyToNotebook(opened)
+		print(`[DailyGift] {player.UserId} : Fête du 1er cadeau gardée pour l'achat du carnet`)
+	end
 	-- S3-21 : à partir d'ici le cadeau est consommé et écrit ; une erreur des boosts ou du décor ne doit jamais
 	-- laisser le client sans réponse.
 	local granted, result = pcall(giveRest, player, opened)
@@ -217,6 +230,37 @@ local function onDailyGiftOpen(player: Player)
 	local iceNote = if gift.ice then " + coffre de glace " .. gift.ice else ""
 	print(`[DailyGift] {player.UserId} ouvre le jour {gift.day} : {gift.cents} centimes{iceNote}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
+end
+
+-- Créateur, 2026-12-11 (option C) : achat du carnet (PadService, plaque « Notebook », une seule fois par profil). Si au
+-- moins un cadeau a déjà été ouvert, la Fête du 1er cadeau (gardée à son ouverture) démarre maintenant, durée exacte
+-- (Days[1].partySeconds) ; rien n'a pu démarrer (reste max, plafond du jour) : réserve, comme à l'ouverture. Renvoie les
+-- secondes lancées (nil : aucune Fête due). Aucun argent (D11) : la Fête multiplie seulement ce que paient les clients.
+function DailyGiftService.OnNotebookBought(player: Player): number?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local seconds = DailyRules.NotebookParty(profile.Data.daily.streak)
+	if seconds == nil then
+		return nil
+	end
+	local started = BoostService.StartTimed(player, "Party", seconds)
+	local stored = 0
+	if started <= 0 then
+		stored = BoostService.Grant(player, "Party", 1)
+		if stored <= 0 then
+			warn(`[DailyGift] {player.UserId} : Fête du carnet perdue (réserve pleine, plafond du jour atteint)`)
+		end
+	end
+	Net.FireClient(Network.Names.ProgressEvent, player, {
+		kind = "NotebookParty",
+		boost = "Party",
+		count = started,
+		points = if stored > 0 then 1 else 0,
+	})
+	print(`[DailyGift] {player.UserId} : Fête du 1er cadeau lancée à l'achat du carnet : {started} s sur {seconds}`)
+	return started
 end
 
 local function onBalanceChanged(player: Player, _balance: number, delta: number, reason: string)

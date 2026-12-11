@@ -29,6 +29,18 @@ function SpendRules.Temporary(posterActive: boolean, evening: EveningRules.Eveni
 	return poster * EveningRules.SpendFactor(evening)
 end
 
+-- Limite de cumul (2026-12-11, soirs allumés) : Fête × affiche × soir donnait ×2,88. Le facteur temporaire (affiche ×
+-- soir) est réduit pour que `groupe` (Fête, Coup de feu, boost gagné, ×2 du pack : BoostService.GetSpendMultiplier) ×
+-- temporaire ne dépasse jamais EconomyShop.ChestBonus.MaxPartyPoster (×2,40, BONUS_COFFRES §5.1, DEC-136). Il ne descend
+-- jamais sous 1 : un groupe déjà au-dessus de la limite (courbe B, boost gagné jusqu'à ×5) garde sa propre valeur,
+-- l'affiche et le soir n'y ajoutent alors rien. Sans boost du groupe (×1), rien ne change (affiche × soir violet = 1,44).
+function SpendRules.CapTemporary(temporary: number, group: number, cap: number?): number
+	local t = if typeof(temporary) == "number" and temporary == temporary and temporary >= 1 then temporary else 1
+	local g = if typeof(group) == "number" and group == group and group >= 1 and group < math.huge then group else 1
+	local limit = cap or EconomyShop.ChestBonus.MaxPartyPoster
+	return math.clamp(math.min(t, limit / g), 1, math.huge)
+end
+
 -- Plafond de sûreté du produit (radio × affiche × soir violet = 1,584) : une Config fautive ne peut pas dépasser ×2.
 SpendRules.MaxFactor = 2
 

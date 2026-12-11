@@ -65,6 +65,10 @@ export type DailyConfig = {
 	ResetOnMiss: boolean, -- faux : un jour manqué ne fait rien perdre
 	RefWindowSeconds: number, -- fenêtre du revenu de référence (5 dernières minutes, hors Fête)
 	RoundDownCents: number, -- arrondi à 0,50 € en dessous
+	-- Créateur, 2026-12-11 (CARTE_6_HEURES §5.B, CALENDRIER_CADEAUX §11.2 option C) : true = la Fête du TOUT 1er cadeau,
+	-- ouvert AVANT le carnet de Steve, démarre à l'achat du carnet (DailyRules.PartyWaitsForNotebook / NotebookParty) ;
+	-- ouvert après le carnet : à l'ouverture (partyAtOpen). Les jours 1 suivants (8e cadeau…) : à l'ouverture.
+	FirstPartyAtNotebook: boolean?,
 }
 
 -- B6 (construction encadrée, CONSTRUCTION_ENCADREE §5.5) : un petit endroit construit sur un emplacement. SOURCE UNIQUE
@@ -521,6 +525,7 @@ local EconomyProgression: ProgressionConfig = {
 			{ day = 7, moneyMinutes = 10, moneyMinCents = 6000, decor = "Rare" },
 		},
 		FirstEverDay1Cents = 2000,
+		FirstPartyAtNotebook = true, -- créateur, 2026-12-11 : Fête ×2 du 1er cadeau lancée à l'achat du carnet (option C)
 		CooldownSeconds = 20 * 3600,
 		ResetOnMiss = false,
 		RefWindowSeconds = 300,

@@ -181,15 +181,16 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"Config : quêtes éteintes tant que le repli ou EconomyShop est provisoire ; repli valide ; QJ06 justifiée",
+		"Config : quêtes allumées (coffres allumés, Config complète) ; repli encore provisoire ; QJ06 justifiée",
 		function()
-			Equal(Features.Quests, false, "drapeau laissé éteint")
-			Equal(LiveChecks.Enabled("Quests"), false)
+			-- 2026-12-11 : allumées par le créateur (revue de la carte des 6 heures, « OUI quêtes du jour au lancement »).
+			Equal(Features.Quests, true, "drapeau allumé")
+			Equal(Features.Chests, true, "récompenses par les coffres (pas le repli)")
+			Equal(LiveChecks.Enabled("Quests"), true, table.concat(LiveChecks.Problems("Quests"), " ; "))
+			Equal(#LiveChecks.Quests(nil, nil, true), 0, "coffres allumés : aucun problème")
+			-- Coffres éteints : le repli (boost) reste provisoire, seul problème attendu.
 			for _, problem in LiveChecks.Quests(nil, nil, false) do
 				Equal(problem, "Provisional", `problème inattendu : {problem}`)
-			end
-			for _, problem in LiveChecks.Quests(nil, nil, true) do
-				Equal(problem, "Provisional", `coffres allumés : {problem}`)
 			end
 			True(typeof(Quests.Disabled.QJ06) == "string" and Quests.Disabled.QJ06 ~= "", "QJ06 : raison")
 			Equal(EconomyShop.Quests.FallbackProvisional, true, "repli : à valider par l'économie")

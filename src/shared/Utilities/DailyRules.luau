@@ -123,6 +123,59 @@ function DailyRules.WithIce(gift: DailyGiftResult, floor: string, alone: boolean
 	return out
 end
 
+-- ===== Fête du 1er cadeau lancée au carnet (créateur, 2026-12-11 ; CARTE_6_HEURES §5.B, CALENDRIER_CADEAUX §11.2 C) =====
+-- Règle (aucune nouvelle clé de sauvegarde) : le TOUT 1er cadeau (`openedBefore` = daily.streak AVANT l'ouverture = 0)
+-- ouvert AVANT l'achat du carnet garde sa Fête ; elle démarre à l'achat du carnet. Le carnet ne s'achète qu'une fois et le
+-- cadeau n° 1 qu'une fois : « au moins 1 cadeau ouvert au moment du carnet » équivaut à « Fête du 1er cadeau en attente ».
+-- Ouvert après le carnet : Fête à l'ouverture (partyAtOpen), comme avant. Interrupteur : Daily.FirstPartyAtNotebook.
+
+-- La Fête de ce cadeau attend-elle le carnet ? (`gift` = contenu de DailyRules.Open, avant BoostReply.)
+function DailyRules.PartyWaitsForNotebook(
+	gift: DailyGiftResult,
+	openedBefore: number,
+	notebookOwned: boolean,
+	config: ProgressionConfig?
+): boolean
+	local c = config or DEFAULT
+	return c.Daily.FirstPartyAtNotebook == true
+		and openedBefore == 0
+		and not notebookOwned
+		and gift.party > 0
+		and gift.partyNow ~= nil
+end
+
+-- Contenu du cadeau dont la Fête attend le carnet (copie) : rien lancé ni rangé maintenant (party 0, partyNow nil :
+-- le client ne montre ni « Fête ! » ni la réserve) ; `partyAtNotebook` = secondes promises à l'achat du carnet.
+function DailyRules.DeferPartyToNotebook(gift: DailyGiftResult): DailyGiftResult
+	local out = table.clone(gift)
+	out.partyAtNotebook = gift.partyNow
+	out.party = 0
+	out.partyNow = nil
+	return out
+end
+
+-- Secondes de Fête à lancer à l'achat du carnet : `openedAtNotebook` = daily.streak au moment de l'achat. nil si aucun
+-- cadeau n'a été ouvert avant (la Fête du 1er cadeau sera lancée à son ouverture), si l'interrupteur est éteint ou si
+-- le jour 1 n'a pas de Fête lancée à l'ouverture.
+function DailyRules.NotebookParty(openedAtNotebook: number, config: ProgressionConfig?): number?
+	local c = config or DEFAULT
+	if c.Daily.FirstPartyAtNotebook ~= true then
+		return nil
+	end
+	if typeof(openedAtNotebook) ~= "number" or openedAtNotebook ~= openedAtNotebook or openedAtNotebook < 1 then
+		return nil
+	end
+	local first = c.Daily.Days[1]
+	if first == nil or first.partyAtOpen ~= true then
+		return nil
+	end
+	local seconds = first.partySeconds
+	if seconds == nil or seconds <= 0 then
+		return nil
+	end
+	return seconds
+end
+
 -- Réponse envoyée au client après la remise des boosts (relecture QA S3-1, 2026-12-10) : ce qui a RÉELLEMENT été donné.
 -- `started` : secondes de Fête lancées tout de suite (jour à Fête lancée à l'ouverture) ; `storedParty` / `storedSpeed` :
 -- boosts réellement DONNÉS par BoostService.Grant (rangés dans la réserve, ou activés tout de suite si elle était
