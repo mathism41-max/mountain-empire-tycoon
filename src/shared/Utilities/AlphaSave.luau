@@ -568,6 +568,7 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 			pa = compact.pa,
 			tp = compact.tp,
 			vp = compact.vp,
+			cb = compact.cb, -- DEC-136 point 2 (sans cette ligne, `cb` n'arrivait jamais sur le disque)
 		},
 		discoveries = table.clone(fields.discoveries),
 		guide = { f = guide.flakes, b = guide.best, v = guide.nextVisitIn, l = guide.boostLeft, p = guide.boostPct },

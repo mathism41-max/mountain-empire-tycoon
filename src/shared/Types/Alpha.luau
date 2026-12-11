@@ -383,6 +383,7 @@ export type EncodedCollection = {
 	pa: { number }?, -- fins des effets : tasse 1, tasse 2, thermos, affiche
 	tp: { number }?, -- pourboires : début de la fenêtre, nombre
 	vp: number?, -- soirs violets vus
+	cb: { number }?, -- DEC-136 point 2 : bonus des coffres { jour UTC, dixièmes de minute d'argent, bon (s), aurore offerte }
 }
 export type EncodedGuide = { f: number, b: number, v: number, l: number, p: number }
 export type EncodedSocial = { r: number, g: { [string]: number } }
