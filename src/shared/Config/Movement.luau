@@ -192,7 +192,10 @@ local Movement: MovementConfig = table.freeze({
 		KickEnabled = true,
 		KickAfterPulls = 5,
 		KickWindowSeconds = 300,
-		PullSettleSeconds = 1,
+		-- QA 2026-12-11 (qa-sauvegarde-sec01-2026-12-11, SEC-B) : 1 -> 3. Avec 1 s, un client honnête dont l'aller-retour
+		-- dépasse 1 s envoie encore sa position d'avant le retour : 2e retour compté, expulsion en 3 incidents au lieu de 5.
+		-- Sans gain pour un tricheur : pendant le recalage, tout excès est ramené à la même position.
+		PullSettleSeconds = 3,
 		TeleportGraceSeconds = 2,
 		RideGraceSeconds = 2,
 		SpawnGraceSeconds = 3,

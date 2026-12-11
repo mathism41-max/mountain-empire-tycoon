@@ -275,6 +275,50 @@ return function(test: TestKit.TestFn)
 		Equal(#guard.pulls, 0, "état reçu non modifié")
 	end)
 
+	-- QA 2026-12-11 (docs/reports/qa-sauvegarde-sec01-2026-12-11.md, SEC-B) : avec un recalage de 1 s, ce cas comptait
+	-- 2 retours par incident et expulsait au 3e incident (simulation Python du même code).
+	test(
+		"Recalage : client lent (aller-retour 2,5 s) après un retour forcé : un retour par incident, jamais expulsé",
+		function()
+			True(CHECK.PullSettleSeconds >= 2.5, "recalage plus long qu'un aller-retour de 2,5 s")
+			local guard = SpeedGuardRules.New()
+			local kick = false
+			local counted = 0
+			for incident = 0, 2 do
+				local t0 = 100 + incident * 60
+				kick, guard = SpeedGuardRules.AfterPull(guard, t0)
+				counted += 1
+				True(not kick, `incident {incident + 1}`)
+				-- Skieur honnête à 80 studs/s, ramené à l'ancre (0) : jusqu'à t0 + 2,5 s, le serveur reçoit encore les positions
+				-- d'avant le retour (400 studs plus loin, et il continue) ; ensuite, il repart de l'ancre.
+				local track = 0
+				local now = t0
+				for _ = 1, 20 do
+					now += W
+					local position = if now < t0 + 2.5 then 400 + 80 * (now - t0) else 80 * (now - t0 - 2.5)
+					local verdict, nextGuard = SpeedGuardRules.Step(guard, {
+						horizontal = math.abs(position - track),
+						rise = 0,
+						seconds = W,
+						allowedSpeed = 80,
+						now = now,
+					})
+					guard = nextGuard
+					track = position
+					if SpeedGuardRules.PullsBack(verdict) then
+						track = 0
+						if verdict ~= "Settle" then
+							kick, guard = SpeedGuardRules.AfterPull(guard, now)
+							counted += 1
+							True(not kick, `retour compté à {now}`)
+						end
+					end
+				end
+			end
+			Equal(counted, 3, "un seul retour compté par incident")
+		end
+	)
+
 	test(
 		"Expulsion : 5 retours forcés en 5 min ; 4 non ; jamais 5 dans 5 min (76 s d'écart) non ; drapeau coupé non",
 		function()
