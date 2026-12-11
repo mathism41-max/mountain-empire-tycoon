@@ -101,6 +101,21 @@ function PotionsRules.Candidates(bonuses: unknown, cards: unknown, bonusSpecs: u
 	return out
 end
 
+-- Relecture QA ItemsV7 (2026-12-11, S2) : la proposition s'ouvre dans la même image que la fin de la révélation, la
+-- sélection posée sur « Utiliser maintenant ». Un joueur qui tape Croix pour passer l'ouverture lançait l'objet sans
+-- l'avoir voulu (aurore offerte comprise). Les boutons « lancer » ne répondent qu'après OfferArmSeconds ; « Garder »
+-- et Rond répondent tout de suite (ils ne dépensent rien).
+PotionsRules.OfferArmSeconds = 0.6
+
+-- Un bouton « lancer » de la proposition répond-il ? `openedAt` et `now` : os.clock() de l'appelant. Valeurs illisibles :
+-- non (jamais de lancement sur une horloge invalide).
+function PotionsRules.OfferArmed(openedAt: unknown, now: unknown, armSeconds: number?): boolean
+	if typeof(openedAt) ~= "number" or typeof(now) ~= "number" or openedAt ~= openedAt or now ~= now then
+		return false
+	end
+	return now - openedAt >= (armSeconds or PotionsRules.OfferArmSeconds)
+end
+
 -- Propositions : candidats qu'on peut lancer MAINTENANT (`canUse(id)` : ConsumableViewRules.Check de la vue). Un objet
 -- qu'on ne peut pas lancer (2 tasses déjà, aurore en recharge) est gardé sans rien demander.
 function PotionsRules.Offers(candidates: { string }, canUse: (id: string) -> boolean): { string }

@@ -232,6 +232,17 @@ function OfflineRules.Unboosted(cents: number, multiplier: number): number
 	return cents / m
 end
 
+-- Relecture QA ItemsV7 (2026-12-11) : COFFRES_V7 §19.1 / §22 : la référence hors ligne est la recette de base SANS
+-- AUCUN temporaire, avec les permanents (radio, pass). Une recette « Customer » créditée vaut base × groupe (Fête, Coup
+-- de feu, boost gagné, ×2 du pack : BoostService.GetSpendMultiplier) × temporaire (affiche × soir, déjà réduit par la
+-- limite ×2,40 : CustomerSpend.Temporary) × permanents : on divise par groupe × temporaire. Chaque facteur < 1 ou
+-- invalide compte pour 1 (jamais de hausse). Même règle que le cadeau du jour (m4, DailyGiftService).
+function OfflineRules.BaseCustomer(cents: number, group: number, temporary: number): number
+	local g = if isFinite(group) and group > 1 then group else 1
+	local t = if isFinite(temporary) and temporary > 1 then temporary else 1
+	return OfflineRules.Unboosted(cents, g * t)
+end
+
 function OfflineRules.NewWindow(size: number?): Window
 	local n = math.max(MIN_REF_SECONDS, math.floor(size or EconomyAlpha.Offline.RefWindowSeconds))
 	return { values = table.create(n, 0), size = n, nextIndex = 1, count = 0 }

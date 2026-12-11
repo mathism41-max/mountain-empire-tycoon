@@ -256,6 +256,34 @@ return function(test: TestKit.TestFn)
 		Equal(OfflineRules.Unboosted(0 / 0, 2), 0)
 	end)
 
+	-- Relecture QA ItemsV7 (2026-12-11) : COFFRES_V7 §19.1 : référence sans AUCUN temporaire (affiche, soir compris),
+	-- avec les permanents. Avant : seule la Fête était retirée ; une affiche bue avant de partir donnait ×1,2 hors ligne.
+	test("référence hors ligne : ni Fête, ni affiche, ni soir ; radio et pass gardés", function()
+		local base = 100
+		local radio, pass = 1.1, 2
+		-- Recette créditée = base × groupe × temporaire (déjà limité à ×2,40 avec le groupe) × permanents.
+		local cases = {
+			{ group = 1, temp = 1, label = "rien" },
+			{ group = 1, temp = 1.2, label = "affiche" },
+			{ group = 1, temp = 1.2 * 1.2, label = "affiche × soir violet" },
+			{ group = 2, temp = 1.2, label = "Fête × affiche (limite ×2,40)" },
+			{ group = 5, temp = 1, label = "boost gagné ×5 (temporaire ramené à 1)" },
+		}
+		for _, case in cases do
+			local credited = base * case.group * case.temp * radio * pass
+			local counted = OfflineRules.BaseCustomer(credited, case.group, case.temp)
+			True(math.abs(counted - base * radio * pass) < 1e-6, `{case.label} : {counted} au lieu de 220`)
+		end
+		local window = OfflineRules.NewWindow()
+		for _ = 1, 600 do
+			OfflineRules.Push(window, OfflineRules.BaseCustomer(100 * 1.2, 1, 1.2))
+		end
+		Equal(OfflineRules.Reference(window), 6_000, "10 min sous l'affiche : même référence que sans elle")
+		Equal(OfflineRules.BaseCustomer(100, 0.5, 0.5), 100, "facteurs < 1 : jamais de hausse")
+		Equal(OfflineRules.BaseCustomer(100, 0 / 0, math.huge), 100, "facteurs illisibles : 1")
+		Equal(OfflineRules.BaseCustomer(-5, 2, 1.2), 0)
+	end)
+
 	-- ===== Entier `v1` (CONTENU_V1 §3.9) =====
 
 	test("v1 : codage, plaques, emplacements, plafond du format", function()

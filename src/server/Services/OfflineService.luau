@@ -15,8 +15,8 @@
 -- - Pendant la session, chaque seconde : `away.departedAt` = maintenant (dernier instant de présence : après un
 --   plantage, l'absence part de la dernière sauvegarde), `away.wasOpen` = station ouverte, `away.roles` = postes
 --   embauchés (refonte : Guichet, Location, Buvette ; au plus 3) ; toutes les 10 s, `away.refCents` = référence de la
---   fenêtre (10 dernières minutes OUVERTES, recettes "Customer" divisées par le multiplicateur de la Fête). Aucune
---   sauvegarde anticipée : l'autosauvegarde (120 s) et la sauvegarde de départ emportent ces valeurs.
+--   fenêtre (10 dernières minutes OUVERTES, recettes "Customer" divisées par le groupe (Fête…) et par l'affiche ×
+--   soir : OfflineRules.BaseCustomer, COFFRES_V7 §19.1). Aucune sauvegarde anticipée : l'autosauvegarde (120 s) et la sauvegarde de départ emportent ces valeurs.
 -- - « Jouer seul » (lot V1-5) : MarkTeleport(player) AVANT la sauvegarde de départ ; au chargement de l'autre côté,
 --   le règlement voit `teleport` et ne verse rien (ce n'est pas une absence). ClearTeleport si la téléportation échoue.
 -- - Plafond d'absence (DEC-107 J, OfflineRules.MaxSecondsFor) : 2 h + Veilleur de nuit donné par le palier (5 h aux
@@ -184,11 +184,17 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	end)
 end
 
--- Recette client : comptée sans l'effet de la Fête (multiplicateur lu à l'encaissement).
+-- Recette client : comptée sans AUCUN temporaire (COFFRES_V7 §19.1) : ni Fête / groupe, ni affiche, ni soir
+-- (facteurs lus à l'encaissement). Relecture QA ItemsV7 (2026-12-11) : l'affiche et le soir entraient dans la
+-- référence (affiche bue avant de partir = ×1,2 sur jusqu'à 8 h d'absence).
 local function onBalanceChanged(player: Player, _balance: number, delta: number, reason: string)
 	local entry = tracked[player]
 	if entry and reason == "Customer" and delta > 0 then
-		entry.pending += OfflineRules.Unboosted(delta, BoostService.GetSpendMultiplier(player))
+		entry.pending += OfflineRules.BaseCustomer(
+			delta,
+			BoostService.GetSpendMultiplier(player),
+			CustomerSpend.Temporary(player)
+		)
 	end
 end
 

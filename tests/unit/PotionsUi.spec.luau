@@ -115,6 +115,23 @@ return function(test: TestKit.TestFn)
 		end), 0)
 	end)
 
+	-- Relecture QA ItemsV7 (2026-12-11, S2) : la proposition s'ouvre dans la même image que la fin de la révélation ;
+	-- une Croix tapée pour passer l'ouverture ne doit rien lancer.
+	test("proposition : « lancer » armé après un délai (Croix de l'ouverture ignorée)", function()
+		local arm = R.OfferArmSeconds
+		True(typeof(arm) == "number" and arm >= 0.4 and arm <= 1, `délai raisonnable ({arm} s)`)
+		Equal(R.OfferArmed(100, 100), false, "même image que l'ouverture")
+		Equal(R.OfferArmed(100, 100 + 0.05), false, "Croix tapée 50 ms après")
+		Equal(R.OfferArmed(100, 100 + arm - 0.01), false, "juste avant le délai")
+		Equal(R.OfferArmed(100, 100 + arm), true, "au délai")
+		Equal(R.OfferArmed(100, 105), true, "bien après")
+		Equal(R.OfferArmed(-math.huge, 100), true, "jamais ouverte : sans effet (bouton caché)")
+		Equal(R.OfferArmed(0 / 0, 100), false, "horloge illisible : rien")
+		Equal(R.OfferArmed(nil, 100), false)
+		Equal(R.OfferArmed(100, nil), false)
+		Equal(R.OfferArmed(100, 100.2, 0.1), true, "délai donné")
+	end)
+
 	test("onglets de la Boutique : suivant / précédent parmi ceux qui existent, en boucle", function()
 		local order = { "Daily", "Chests", "Potions" }
 		local all = function(): boolean

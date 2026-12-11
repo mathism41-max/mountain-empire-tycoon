@@ -17,7 +17,9 @@
 -- - Proposition après un coffre (ChestController -> PotionsWindow.OfferFromChest à la fermeture de l'ouverture) : objets
 --   gagnés (bonus ou objet) qu'on peut lancer maintenant (UI/PotionsRules.Offers) ; un seul : « Utiliser maintenant » ;
 --   plusieurs : un bouton par ligne. « Garder » (ou Rond) ferme : l'objet reste dans la Boutique, onglet Potions (dit
---   sur la fenêtre). Rien pendant une cinématique (deps.isBlocked) : l'objet est gardé, un message le dit.
+--   sur la fenêtre). Rien pendant une cinématique (deps.isBlocked) : l'objet est gardé, un message le dit. Relecture QA
+--   (S2) : les boutons « lancer » ne répondent qu'après PotionsRules.OfferArmSeconds (Croix tapée pour passer
+--   l'ouverture : rien n'est lancé) ; « Garder » et Rond tout de suite.
 -- - Manette PS5 d'abord : RefonteKit.Window (SelectionGroup fermé, Rond ferme, flou MenuBlur), sélection posée à
 --   l'ouverture sur la 1re action possible, voisins haut / bas posés à la main. « Réduire les mouvements » : la
 --   cascade d'entrée et l'agrandissement sont coupés par MenuKit / RefonteKit.
@@ -111,6 +113,7 @@ local tabs: ShopTabs.Bar? = nil
 local offerLayout: ((count: number) -> ())? = nil
 local offerIds: { string } = {}
 local lastAsk: { id: string, at: number }? = nil -- dernière demande envoyée d'ici (réponse attendue)
+local offerOpenedAt = -math.huge -- os.clock() de la dernière proposition (QA : boutons « lancer » armés après un délai)
 
 local function controller(): any?
 	if ctrl == nil then
@@ -663,7 +666,8 @@ local function buildOffer()
 		local row = buildRow(list, id, index)
 		row.frame.Visible = false
 		row.button.Activated:Connect(function()
-			if not row.done then
+			-- QA ItemsV7 (S2) : Croix tapée pour passer l'ouverture du coffre ignorée les 0,6 premières secondes.
+			if not row.done and PotionsRules.OfferArmed(offerOpenedAt, os.clock()) then
 				use(id, row.button)
 			end
 		end)
@@ -867,6 +871,7 @@ function PotionsWindow.OfferFromChest(bonuses: unknown, cards: unknown)
 	setMessage(screen, nil)
 	screen.hintKey = ""
 	refreshOffer()
+	offerOpenedAt = os.clock()
 	screen.win.open(firstUsable(screen) or keepButton)
 	Feedback.Play("BoostGet", { gui = screen.win.frame })
 end
