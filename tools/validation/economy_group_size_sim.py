@@ -76,7 +76,8 @@ class Logged(CB.Player):
 
     def parts(self):
         base = self.m.base(self.n_station, self.owned_v)
-        g = self.m.renown[self.tier] * self.m.quarter[self.tier] * self.aff * self.ac_mult
+        # DEC-144 : quartiers par l'arche (Model.visitors_q), et non plus par le palier.
+        g = self.m.renown[self.tier] * self.m.visitors_q(self.tier, self.arch_level) * self.aff * self.ac_mult
         return base, g, self.tier, self.income() / self.eff
 
     def buy(self, o, t):
