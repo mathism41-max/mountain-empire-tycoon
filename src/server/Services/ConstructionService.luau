@@ -149,6 +149,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local PadRules = require(Shared.Utilities.PadRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local BuildRequests = require(Shared.Utilities.BuildRequests)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Buildings = require(Shared.Config.Buildings)
 local Economy = require(Shared.Config.Economy)
@@ -1558,18 +1559,8 @@ local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
-local function validatePlace(kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown): boolean
-	return Guard.OneOf(kind, Station.BuildingKinds)
-		and Guard.NumberInRange(x, -Limits.CoordinateLimit, Limits.CoordinateLimit)
-		and Guard.NumberInRange(z, -Limits.CoordinateLimit, Limits.CoordinateLimit)
-		and Guard.Integer(rot, 0, Limits.RotationSteps - 1)
-		and CustomizeRules.IsFineRot(fineRot) -- tranche B : absent (ancien client) ou entier 0..14
-end
-
--- Tranche B : (id, c1, c2, c3) ; indices hors palette rejetés ici, sans réponse (critère 15).
-local function validatePaint(id: unknown, c1: unknown, c2: unknown, c3: unknown): boolean
-	return Guard.Integer(id, 1, Limits.MaxId) and CustomizeRules.IsValidColors(c1, c2, c3)
-end
+-- SEC-04 (audit anti-triche du 2026-12-11) : BuildPlace, BuildRemove, BuildUpgrade et BuildPaint passent par
+-- Utilities/BuildRequests (types, bornes et nombre EXACT d'arguments).
 
 -- B6 : nombre EXACT d'arguments et types (SpotRules) ; tout le reste est décidé par PlaceAtSpot / Move.
 local function validateBuildAtSpot(...: unknown): boolean
@@ -1578,10 +1569,6 @@ end
 
 local function validateBuildMove(...: unknown): boolean
 	return SpotRules.ValidBuildMove(...)
-end
-
-local function validateRemove(id: unknown): boolean
-	return Guard.Integer(id, 1, Limits.MaxId)
 end
 
 local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown)
@@ -1696,10 +1683,10 @@ end
 function ConstructionService.Init() end
 
 function ConstructionService.Start()
-	Net.OnServerEvent(Network.Names.BuildPlace, validatePlace, onBuildPlace)
-	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
-	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
-	Net.OnServerEvent(Network.Names.BuildPaint, validatePaint, onBuildPaint)
+	Net.OnServerEvent(Network.Names.BuildPlace, BuildRequests.BuildPlace, onBuildPlace)
+	Net.OnServerEvent(Network.Names.BuildRemove, BuildRequests.Id, onBuildRemove)
+	Net.OnServerEvent(Network.Names.BuildUpgrade, BuildRequests.Id, onBuildUpgrade)
+	Net.OnServerEvent(Network.Names.BuildPaint, BuildRequests.BuildPaint, onBuildPaint)
 	Net.OnServerEvent(Network.Names.BuildAtSpot, validateBuildAtSpot, onBuildAtSpot)
 	Net.OnServerEvent(Network.Names.BuildMove, validateBuildMove, onBuildMove)
 	ValleyService.SetSpawnResolver(resolveSpawn)

@@ -11,11 +11,17 @@
 --   Net.DebugDispatch(name, player, ...) : Studio seulement, rejoue un appel client sur la chaîne réelle
 -- Client  : Net.FireServer(name, ...) / Net.InvokeServer(name, ...) / Net.OnClientEvent(name, handler)
 -- Pas d'InvokeClient : les RemoteFunction ne vont que du client vers le serveur.
+-- SEC-03 (audit anti-triche du 2026-12-11) : les rejets "rate", "invalid" et "direction" sont aussi comptés PAR JOUEUR
+-- (Utilities/FloodGuard, fenêtre Limits.FloodWindowSeconds) ; au-delà de Limits.FloodRejectThreshold, le joueur est
+-- expulsé avec un message et une ligne de journal donne son UserId. Les erreurs de handler ("error") ne comptent jamais
+-- (faute du serveur) et figurent TOUJOURS dans le bilan périodique. Net.GetFloodKicks() : expulsions (diagnostic).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FloodGuard = require(script.Parent.Utilities.FloodGuard)
+local Limits = require(script.Parent.Config.Limits)
 local Network = require(script.Parent.Types.Network)
 local RateLimiter = require(script.Parent.Utilities.RateLimiter)
 
@@ -30,6 +36,10 @@ local REJECTION_SUMMARY_SECONDS = 600
 -- n'atteint jamais le seau ; un client qui inonde la Remote ne reçoit pas une réponse par appel.
 local REPLY_CAPACITY = 2
 local REPLY_REFILL = 0.5
+-- SEC-03 : message montré au joueur expulsé pour inondation (aucun détail technique).
+local FLOOD_KICK_MESSAGE = "Trop de demandes envoyées au serveur. Reconnecte-toi pour reprendre ta partie."
+-- SEC-03 : nombre maximal de clés hors ":error" dans le bilan périodique.
+local SUMMARY_TOP = 8
 
 local IS_SERVER = RunService:IsServer()
 
@@ -41,6 +51,9 @@ local limiters: { [string]: RateLimiter.RateLimiter } = {}
 local rejections: { [string]: number } = {}
 -- Seau des réponses aux rejets "rate" (Net.OnServerEvent, onRateLimited), créé au premier usage.
 local replyLimiter: RateLimiter.RateLimiter? = nil
+-- SEC-03 : rejets par joueur (créé par CreateRemotes, serveur seulement) et expulsions faites.
+local floodGuard: FloodGuard.FloodGuard? = nil
+local floodKicks = 0
 -- Chaîne complète (rate limit + validation + handler) de chaque Remote ToServer, pour Net.DebugDispatch (Studio).
 local dispatchers: { [string]: (Player, ...unknown) -> (boolean, string?) } = {}
 
@@ -82,11 +95,29 @@ local function assertDirection(spec: RemoteSpec, name: string, wanted: "ToServer
 end
 
 -- Rejet silencieux côté client, compteur côté serveur (lisible via Net.GetRejections()).
+-- SEC-03 : un rejet "error" (erreur du handler) n'est jamais compté contre le joueur.
 local function reject(name: string, player: Player, reason: string)
 	local key = `{name}:{reason}`
 	rejections[key] = (rejections[key] or 0) + 1
 	if rejections[key] == 1 then
 		warn(`[Net] Premier rejet {reason} sur {name} (joueur {player.UserId})`)
+	end
+	local guard = floodGuard
+	if guard == nil or reason == "error" then
+		return
+	end
+	if guard:Note(player, os.clock()) then
+		floodKicks += 1
+		warn(
+			`[Net] Inondation : joueur {player.UserId} expulsé, plus de {Limits.FloodRejectThreshold} rejets en `
+				.. `{Limits.FloodWindowSeconds} s (dernier : {key})`
+		)
+		local ok, err = pcall(function()
+			player:Kick(FLOOD_KICK_MESSAGE)
+		end)
+		if not ok then
+			warn(`[Net] Expulsion de {player.UserId} impossible : {err}`)
+		end
 	end
 end
 
@@ -147,6 +178,7 @@ function Net.CreateRemotes()
 	end
 	newFolder.Parent = ReplicatedStorage
 	folder = newFolder
+	floodGuard = FloodGuard.new(Limits.FloodRejectThreshold, Limits.FloodWindowSeconds)
 
 	Players.PlayerRemoving:Connect(function(player)
 		for _, limiter in limiters do
@@ -155,16 +187,21 @@ function Net.CreateRemotes()
 		if replyLimiter ~= nil then
 			replyLimiter:Clear(player)
 		end
+		if floodGuard ~= nil then
+			floodGuard:Clear(player)
+		end
 	end)
 
 	-- m7 (audit QA du 2026-12-10) : bilan agrégé des rejets, UNE ligne par serveur toutes les
 	-- REJECTION_SUMMARY_SECONDS, seulement s'il y a eu de nouveaux rejets (les 8 clés les plus fréquentes). Visible dans
-	-- la console serveur du jeu publié : abus repérables après le lancement sans inonder la sortie.
+	-- la console serveur du jeu publié : abus repérables après le lancement sans inonder la sortie. SEC-03 : TOUTES les
+	-- clés ":error" y figurent en plus des 8 (FloodGuard.SummaryParts), avec le nombre d'expulsions pour inondation.
 	task.spawn(function()
 		local seen: { [string]: number } = {}
+		local seenKicks = 0
 		while true do
 			task.wait(REJECTION_SUMMARY_SECONDS)
-			local fresh: { { key: string, delta: number } } = {}
+			local fresh: { FloodGuard.SummaryEntry } = {}
 			local total = 0
 			for key, value in rejections do
 				local delta = value - (seen[key] or 0)
@@ -174,17 +211,14 @@ function Net.CreateRemotes()
 					table.insert(fresh, { key = key, delta = delta })
 				end
 			end
+			local kicks = floodKicks - seenKicks
+			seenKicks = floodKicks
 			if total > 0 then
-				table.sort(fresh, function(a, b)
-					return a.delta > b.delta or (a.delta == b.delta and a.key < b.key)
-				end)
-				local parts: { string } = {}
-				for index = 1, math.min(#fresh, 8) do
-					table.insert(parts, `{fresh[index].key} {fresh[index].delta}`)
-				end
+				local parts = FloodGuard.SummaryParts(fresh, SUMMARY_TOP)
+				local kickText = if kicks > 0 then `, {kicks} expulsion(s) pour inondation` else ""
 				warn(
 					`[Net] Rejets des {REJECTION_SUMMARY_SECONDS // 60} dernières min : {total} `
-						.. `({#Players:GetPlayers()} joueurs) : {table.concat(parts, ", ")}`
+						.. `({#Players:GetPlayers()} joueurs{kickText}) : {table.concat(parts, ", ")}`
 				)
 			end
 		end
@@ -308,6 +342,11 @@ end
 -- "invalid" (arguments), "error" (erreur du handler, J1-08), "direction" (FireServer sur une Remote ToClient, J1-05).
 function Net.GetRejections(): { [string]: number }
 	return table.clone(rejections)
+end
+
+-- SEC-03 : expulsions pour inondation depuis le démarrage du serveur (diagnostic).
+function Net.GetFloodKicks(): number
+	return floodKicks
 end
 
 -- STUDIO SEULEMENT (outil de playtest, DebugService) : rejoue un appel client sur la chaîne serveur réelle

@@ -92,6 +92,10 @@ export type LimitsConfig = {
 	-- À PLAT dans le plan local de la vallée, entre le personnage (HumanoidRootPart) et le point le plus proche
 	-- de l'objet posé (centre d'un bâtiment, tracé de piste, ligne du téléski). Sans personnage : refus TooFar.
 	MaxBuildReach: number, -- studs (300 m de jeu x World.StudsPerMeter)
+	-- SEC-03 (audit anti-triche du 2026-12-11 ; Net, Utilities/FloodGuard) : rejets de Remotes ("rate", "invalid",
+	-- "direction" ; jamais "error") tolérés par joueur sur FloodWindowSeconds ; au-delà, expulsion et ligne de journal.
+	FloodRejectThreshold: number,
+	FloodWindowSeconds: number,
 }
 
 local EconomyRenown = require(script.Parent.EconomyRenown)
@@ -193,6 +197,13 @@ local Limits: LimitsConfig = table.freeze({
 	-- redescendre pour construire en bas (et inversement). Bloque la construction « à distance » (depuis le
 	-- massif ou le fond d'une autre vallée). À ajuster en playtest (Game & Economy).
 	MaxBuildReach = World.MetersToStuds(300),
+	-- SEC-03 : 600 rejets en 60 s = 10 rejets PAR SECONDE pendant une minute entière. Un client honnête n'y arrive pas :
+	-- les envois continus sont espacés côté client sous le débit de leur seau (GroomerDrive et SnowmobileDrive au plus
+	-- 1/0,15 s pour 8/s, SprintSet 4/s pour 4/s, SnowballBusy 4/s pour 4/s, EarlySpeedSet 2/s pour 2/s) ; restent les
+	-- boutons martelés sur un seau serré (ex. 1 jeton puis 1/60 s) : ≈ 1 rejet par pression, il faudrait 10 pressions par
+	-- seconde tenues 60 s. Un gel du serveur qui libère d'un coup les appels en file coûte quelques dizaines de rejets.
+	FloodRejectThreshold = 600,
+	FloodWindowSeconds = 60,
 })
 
 return Limits

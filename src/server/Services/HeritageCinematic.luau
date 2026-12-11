@@ -43,6 +43,7 @@ local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local OwnedRun = require(Shared.Utilities.OwnedRun)
 
 local CinematicService = require(script.Parent.CinematicService)
 local LiftService = require(script.Parent.LiftService)
@@ -53,8 +54,9 @@ local PATTR = ClientContract.PlayerAttributes
 
 local HeritageCinematic = {}
 
--- Réparation en cours (entre l'intention et l'ordre de la cinématique) : une 2e intention est ignorée.
-local repairing: { [Player]: boolean } = {}
+-- Réparation en cours (entre l'intention et l'ordre de la cinématique) : une 2e intention est ignorée. SEC-07 : jeton
+-- de la réparation en cours (OwnedRun), remis à nil dans tous les cas, erreur comprise.
+local repairing: { [Player]: OwnedRun.Token } = {}
 local refusals: { [string]: number } = {}
 
 local function fire(player: Player, event: { [string]: any })
@@ -156,8 +158,8 @@ end
 
 -- Dernier boulon serré. Ordre sûr : « Heritage » vu (= téléski restauré) -> décor refait -> sauvegarde ATTENDUE ->
 -- annonce des lanternes -> ordre de la cinématique. Refus : "NotLoaded", "Busy", "NotPending", "NotOwner", "SeenFull",
--- "Left".
-function HeritageCinematic.Repair(player: Player): (boolean, string?)
+-- "Left", "Error" (SEC-07 : erreur journalisée, réparation libérée).
+local function repair(player: Player, token: OwnedRun.Token): (boolean, string?)
 	if PlayerDataService.GetProfile(player) == nil then
 		return refuse("NotLoaded")
 	end
@@ -171,7 +173,7 @@ function HeritageCinematic.Repair(player: Player): (boolean, string?)
 	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
 		return refuse("NotOwner")
 	end
-	repairing[player] = true
+	repairing[player] = token
 	CinematicService.MarkSeen(player, HeritageConfig.SeenId)
 	if pendingOf(player) then
 		-- « Déjà vu » refusé (ensemble plein, Limits.SchemaMaxCinematics) : rien n'a changé, le bouton reste proposé.
@@ -204,6 +206,19 @@ function HeritageCinematic.Repair(player: Player): (boolean, string?)
 	end
 	fire(player, { kind = "HeritageCinematic" })
 	return true, nil
+end
+
+-- SEC-07 (audit anti-triche du 2026-12-11) : la réparation tourne sous pcall (OwnedRun) ; quoi qu'il arrive, la marque
+-- « en cours » est remise à nil (sinon toute nouvelle intention répondait « Busy » jusqu'au départ du joueur).
+function HeritageCinematic.Repair(player: Player): (boolean, string?)
+	local ran, ok, refusal, err = OwnedRun.Call(repairing, player, function(token: OwnedRun.Token): (boolean, string?)
+		return repair(player, token)
+	end)
+	if not ran then
+		warn(`[HeritageCinematic] {player.UserId} : erreur pendant la réparation, réparation libérée : {err}`)
+		return refuse("Error")
+	end
+	return ok, refusal
 end
 
 function HeritageCinematic.GetRefusals(): { [string]: number }

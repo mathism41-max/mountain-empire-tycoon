@@ -64,6 +64,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local PadRules = require(Shared.Utilities.PadRules)
 local ClientContract = require(Shared.Types.ClientContract)
+local BuildRequests = require(Shared.Utilities.BuildRequests)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
@@ -805,14 +806,8 @@ local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
-local function validatePlace(points: unknown): boolean
-	return Guard.NumberList(points, Economy.Slope.MinPoints * 2, Economy.Slope.MaxPoints * 2, Limits.CoordinateLimit)
-		and #(points :: { number }) % 2 == 0
-end
-
-local function validateRemove(id: unknown): boolean
-	return Guard.Integer(id, 1, Limits.MaxId)
-end
+-- SEC-04 (audit anti-triche du 2026-12-11) : SlopePlace et SlopeRemove passent par Utilities/BuildRequests (types,
+-- bornes et nombre EXACT d'arguments).
 
 local function onSlopePlace(player: Player, points: unknown)
 	if inAwakening(player) then
@@ -857,8 +852,8 @@ end
 function SlopeService.Init() end
 
 function SlopeService.Start()
-	Net.OnServerEvent(Network.Names.SlopePlace, validatePlace, onSlopePlace)
-	Net.OnServerEvent(Network.Names.SlopeRemove, validateRemove, onSlopeRemove)
+	Net.OnServerEvent(Network.Names.SlopePlace, BuildRequests.SlopePlace, onSlopePlace)
+	Net.OnServerEvent(Network.Names.SlopeRemove, BuildRequests.Id, onSlopeRemove)
 	ValleyService.ValleyOccupied:Connect(rebuild)
 	ValleyService.ValleyReleased:Connect(forget)
 	Players.PlayerRemoving:Connect(forget)

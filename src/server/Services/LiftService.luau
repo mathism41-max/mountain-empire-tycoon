@@ -75,6 +75,7 @@ local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local BuildRequests = require(Shared.Utilities.BuildRequests)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
@@ -889,9 +890,7 @@ local function validatePlace(bx: unknown, bz: unknown, tx: unknown, tz: unknown,
 		and select("#", ...) == 0
 end
 
-local function validateRemove(id: unknown): boolean
-	return Guard.Integer(id, 1, Limits.MaxId)
-end
+-- SEC-04 (audit anti-triche du 2026-12-11) : LiftRemove passe par BuildRequests.Id (nombre EXACT d'arguments).
 
 -- B6 : gares de la ligne prédéfinie du genre (plan local, studs), calculées par le SERVEUR ; nil + refus sinon.
 local function lineFor(player: Player, kind: unknown): (Vector2?, Vector2?, ActionError?)
@@ -983,7 +982,7 @@ function LiftService.Init() end
 
 function LiftService.Start()
 	Net.OnServerEvent(Network.Names.LiftPlace, validatePlace, onLiftPlace)
-	Net.OnServerEvent(Network.Names.LiftRemove, validateRemove, onLiftRemove)
+	Net.OnServerEvent(Network.Names.LiftRemove, BuildRequests.Id, onLiftRemove)
 	ValleyService.ValleyOccupied:Connect(rebuild)
 	ValleyService.ValleyReleased:Connect(forget)
 	Players.PlayerRemoving:Connect(forget)

@@ -31,7 +31,8 @@
 --   OfflineService.MarkTeleport(player): boolean        -- lot V1-5 : la prochaine arrivée n'est pas une absence
 --   OfflineService.ClearTeleport(player): boolean       -- lot V1-5 : téléportation échouée, le joueur reste
 --   OfflineService.GetLastSettlement(player): OfflineSettlement?  -- règlement du chargement de cette session
---   OfflineService.GetArrivalDepartedAt(player): number? -- QA M4 : `away.departedAt` lu au chargement (0 = inconnu)
+--   OfflineService.GetArrivalDepartedAt(player): number? -- QA M4 : `away.departedAt` lu au chargement (0 = inconnu) ;
+--                                                        -- SEC-02 : aussi fourni à BoostService (Coup de feu)
 --   OfflineService.GetReference(player): number?        -- référence courante de la fenêtre (diagnostic)
 --   OfflineService.SimulateAbsenceForDebug(player, seconds): OfflineSettlement?  -- Studio : règlement réel simulé
 -- Attributs Player : OfflineIncomeCents, OfflineIncomeMinutes. Remote : Notice (serveur -> client).
@@ -297,6 +298,9 @@ end
 
 function OfflineService.Init()
 	payOffline = EconomyService.IssueOfflinePayer()
+	-- SEC-02 : BoostService lit le dernier instant de présence (garde d'arrivée du Coup de feu) sans requérir ce module
+	-- (OfflineService requiert déjà BoostService).
+	BoostService.SetArrivalProvider(OfflineService.GetArrivalDepartedAt)
 end
 
 function OfflineService.Start()
