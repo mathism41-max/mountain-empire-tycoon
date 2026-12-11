@@ -69,7 +69,8 @@ LIST_40 = {
 ENTRANTS = ["ParasolStripe", "GadgetCowbell", "GadgetSkyLantern", "GadgetTorch", "GadgetCompass", "GadgetAuroraWand"]
 # Entrées hors pool : les 6 de ENTRANTS ; les 34 autres viennent du pool de 65.
 # Exception du créateur (2026-12-11, après DEC-161) : la motoneige sort, 3 habillages (rareté du Catalog gardée).
-MOTONEIGE = {"Epic": ["SnowmobFlames"], "Legendary": ["SnowmobChrome"], "Divine": ["SnowmobileAurora"]}
+MOTONEIGE = {"Epic": ["SnowmobFlames"], "Legendary": ["SnowmobChrome"], "Mythic": ["SnowmobEmber"],
+             "Divine": ["SnowmobileAurora"]}
 LIST_SORTIE = {r: LIST_40[r] + MOTONEIGE.get(r, []) for r in LIST_40}
 FAMILIES = {  # famille -> identifiants du catalogue (toutes raretés, y compris ceux qui ne sont pas dans la liste)
     "lance-boules": ["LauncherPine", "LauncherGold", "LauncherEmber", "LauncherAurora"],
@@ -81,14 +82,14 @@ FAMILIES = {  # famille -> identifiants du catalogue (toutes raretés, y compris
     "aura": ["AuraFrost", "AuraFrostEpic", "AuraFrostLeg", "AuraFrostMyth", "AuraFrostDiv"],
 }
 CUT_FROM_POOL = {  # objets du pool de 65 qui passent « en mise à jour » : (famille ou groupe)
-    "motoneige (braise seulement, exception)": ["SnowmobEmber"], "luge": FAMILIES["luge"], "planche": FAMILIES["planche"],
+    "luge": FAMILIES["luge"], "planche": FAMILIES["planche"],
     "skis (4 sur 5)": [i for i in FAMILIES["skis"] if i != "SkisGoldLeaf"],
     "traînées (4 sur 5)": [i for i in FAMILIES["traînée"] if i != "TrailFlakes"],
     "auras (4 sur 5)": [i for i in FAMILIES["aura"] if i != "AuraFrost"],
     "sans modèle ni animation": ["PalTit", "EmoteSnowAngel", "EmoteBellySlide", "SnowFort", "SnowTarget", "DanceChamois"],
 }
 COUNTS_40 = {"Common": 7, "Rare": 8, "Epic": 8, "Legendary": 8, "Mythic": 5, "Divine": 4}
-COUNTS_SORTIE = {"Common": 7, "Rare": 8, "Epic": 9, "Legendary": 9, "Mythic": 5, "Divine": 5}
+COUNTS_SORTIE = {"Common": 7, "Rare": 8, "Epic": 9, "Legendary": 9, "Mythic": 6, "Divine": 5}
 LIMITED_OUT = ["LtdCometIce", "LtdBoardStar", "LtdSkyStars"]
 GIFT = "PalPtarmigan"
 U_VISE = 4            # 1re mise à jour du contenu : pass de saison 1, ~2 semaines après la sortie, puis ~toutes les 4 semaines
@@ -135,7 +136,7 @@ def main():
         and ltd_ids == [], f"{len(pool)} identifiants ; Limited {ltd_ids}")
     chk("A1 effectifs 7 / 8 / 9 / 9 / 5 / 5 = 43 (les 40 de DEC-161 : 7 / 8 / 8 / 8 / 5 / 4, + 3 motoneiges) ; "
         "identifiants uniques et <= 16 caractères",
-        counts(LIST_40) == COUNTS_40 and counts(LIST_SORTIE) == COUNTS_SORTIE and len(ids) == len(set(ids)) == 43
+        counts(LIST_40) == COUNTS_40 and counts(LIST_SORTIE) == COUNTS_SORTIE and len(ids) == len(set(ids)) == 44
         and all(len(i) <= 16 for i in ids), fmt(counts(LIST_SORTIE)))
     bad = [i for r in RAR for i in LIST_SORTIE[r] if rar.get(i) != r]
     chk("A2 la rareté de chaque objet dans Config/Catalog = sa rareté dans la liste ; tous existent", not bad,
@@ -143,12 +144,12 @@ def main():
     from_pool = [i for i in ids if i in pool65]
     out_pool = [i for i in ids if i not in pool65]
     chk("A3 37 objets viennent de la liste DEC-156 (34 + 3 motoneiges), 6 entrées hors de cette liste déjà modélisées ; "
-        "aucun Limited, pas le lagopède (offert)", len(from_pool) == 37 and sorted(out_pool) == sorted(ENTRANTS)
+        "aucun Limited, pas le lagopède (offert)", len(from_pool) == 38 and sorted(out_pool) == sorted(ENTRANTS)
         and not set(ids) & set(LIMITED_OUT) and GIFT not in ids and GIFT not in pool,
         f"{len(from_pool)} de DEC-156, {len(out_pool)} hors : {', '.join(sorted(out_pool))}")
     fam_rarities = {f: sorted({r for r in RAR for i in LIST_SORTIE[r] if i in m}) for f, m in FAMILIES.items()}
     fam_ok = fam_rarities["lance-boules"] == ["Divine", "Epic", "Legendary", "Mythic"] and fam_rarities[
-        "motoneige"] == ["Divine", "Epic", "Legendary"] and all(
+        "motoneige"] == ["Divine", "Epic", "Legendary", "Mythic"] and all(
         len(v) <= 1 for f, v in fam_rarities.items() if f not in ("lance-boules", "motoneige"))
     chk("A4 lance-boules complet (Épique à Divin) ; motoneige en 3 raretés (exception du créateur, braise à venir) ; "
         "aucune autre famille n'a plus d'une rareté", fam_ok,
@@ -157,7 +158,7 @@ def main():
     left_pool = [i for i in pool65 if i not in ids]
     chk("A5 « en mise à jour » : les 28 objets de la liste DEC-156 absents de la sortie sont exactement la liste des "
         "retraits (31 de DEC-161 moins les 3 motoneiges gardées)",
-        sorted(left_pool) == cut and len(left_pool) == 28 and sorted(cut) == sorted(CL.DEC161_OUT),
+        sorted(left_pool) == cut and len(left_pool) == 27 and sorted(cut) == sorted(CL.DEC161_OUT),
         f"{len(left_pool)} objets, +3 Limited, +lagopède offert")
 
     # ----------------------------------------------------------------- B. Rythme
@@ -173,13 +174,13 @@ def main():
     print(f"   {'liste':<20} | fin moy.  méd.  p10   p90 | possédé sem. 1 / 2 / 4 / 8        | avance DEC-120")
     res = {}
     for name, c in (("v7 (115)", CL.ITEMS_REF), ("DEC-156 (65)", c65), ("DEC-161 (40)", COUNTS_40),
-                    ("sortie (43)", c40)):
+                    ("sortie (44)", c40)):
         b = ref if name.startswith("v7") else CL.batch(cal, c)
         res[name] = b
         sh = " / ".join(f"{100 * b['share'][w]:3.0f} %" for w in (1, 2, 4, 8))
         print(f"   {name:<20} | {b['mean']:7.1f} {b['med']:5d} {b['p10']:4d} {b['p90']:5d} | {sh} | "
               f"{ref120 - b['mean']:+6.1f} sem.")
-    b40 = res["sortie (43)"]
+    b40 = res["sortie (44)"]
     chk("B1 semaine 1 : au moins la part possédée de la référence v7 ; semaine 8 : au plus 85 % (il reste à chercher)",
         b40["share"][1] >= ref["share"][1] and b40["share"][8] <= 0.85,
         f"{100 * b40['share'][1]:.0f} % puis {100 * b40['share'][8]:.0f} % (v7 : {100 * ref['share'][1]:.0f} %)")

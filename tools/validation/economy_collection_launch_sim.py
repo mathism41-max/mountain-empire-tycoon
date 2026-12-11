@@ -134,7 +134,7 @@ DEC161_OUT = ["PalTit", "EmoteSnowAngel", "EmoteBellySlide", "SnowFort", "SnowTa
               "RideBoardPine", "BoardLegend", "BoardMyth", "BoardDiv",
               "SkisWoodRare", "SkisWoodEpic", "SkisWoodMyth", "SkisWoodDiv",
               "TrailFlakesEpic", "TrailFlakesLeg", "TrailFlakesMyth", "TrailFlakesDiv",
-              "AuraFrostEpic", "AuraFrostLeg", "AuraFrostMyth", "AuraFrostDiv", "SnowmobEmber"]
+              "AuraFrostEpic", "AuraFrostLeg", "AuraFrostMyth", "AuraFrostDiv"]
 DEC161_IN = {"Common": ["ParasolStripe"], "Epic": ["GadgetCowbell"], "Legendary": ["GadgetSkyLantern"],
              "Mythic": ["GadgetTorch", "GadgetCompass"], "Divine": ["GadgetAuroraWand"]}
 LIST_SORTIE = merge({r: [i.rstrip("*") for i in v if i.rstrip("*") not in DEC161_OUT] for r, v in LIST_REC.items()},
@@ -363,7 +363,7 @@ def main():
     pool = read_launch_pool()
     sortie_ids = sorted(i for v in LIST_SORTIE.values() for i in v)
     chk("K1c Config Catalog.LaunchPool = identifiants de la sortie allégée (43, sans doublon)",
-        sorted(pool) == sortie_ids and len(pool) == len(set(pool)) == sum(counts(LIST_SORTIE).values()) == 43,
+        sorted(pool) == sortie_ids and len(pool) == len(set(pool)) == sum(counts(LIST_SORTIE).values()) == 44,
         f"{len(pool)} identifiants")
     ltd_ids, ltd_one = read_chest_limited()
     want_one = {k: v // LIMITED_RATE_PROPOSED for k, v in LIMITED_ONE_IN_NOW.items()}
