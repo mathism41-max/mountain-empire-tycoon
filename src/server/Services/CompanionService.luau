@@ -6,6 +6,8 @@
 -- - Allumé : modèle = objet équipé dans la place « Companion » de la collection (lu seulement, jamais écrit ;
 --   Utilities/CompanionRules.ModelForItem), ou le choix de MET_Debug « Companion » (Studio + store de test, session
 --   seulement, jamais sauvegardé). Aucune Remote, aucun argent, aucune XP, aucune sauvegarde.
+-- - Chien de Steve (DEC-147) : porté (attribut LegacyDog, DailyGiftService) = montré avant l'objet équipé ; relu à
+--   chaque changement de l'attribut. Toujours derrière le même interrupteur Features.Companions.
 -- - Relecture toutes les Config/Companions.CheckSeconds × 4 s (l'équipement n'a pas encore de Remote : quand l'ui-ux la
 --   branchera, son service appellera CompanionService.Refresh) et à chaque dérogation posée ou retirée.
 --
@@ -44,7 +46,9 @@ end
 function CompanionService.Refresh(player: Player)
 	local value: string? = nil
 	if FeatureGate.IsOn(FEATURE, player) then
-		value = CompanionRules.Published(equippedItem(player), debugChoice[player])
+		-- Chien de Steve (DEC-147) : attribut LegacyDog, publié par DailyGiftService (seul écrivain, choix LegacyWear).
+		value =
+			CompanionRules.Published(equippedItem(player), debugChoice[player], player:GetAttribute(PATTR.LegacyDog))
 	end
 	if player:GetAttribute(PATTR.Companion) ~= value then
 		player:SetAttribute(PATTR.Companion, value)
@@ -55,7 +59,7 @@ end
 
 CompanionService.Help = table.freeze({
 	"CompanionsOn [true|false] [cible]  (Studio + store de test : drapeau Companions ignoré pour ce joueur)",
-	"Companion <Ptarmigan|Ermine|Marmot|Owl|Fox|EmberChamois|AuroraWolf|SledDog|off> [cible]  (Studio : compagnon montré)",
+	"Companion <Ptarmigan|Ermine|Marmot|Owl|Fox|EmberChamois|AuroraWolf|SledDog|SteveDog|off> [cible]  (Studio : compagnon montré)",
 })
 
 function CompanionService.Register(
@@ -115,8 +119,25 @@ function CompanionService.Start()
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		task.defer(CompanionService.Refresh, player)
 	end)
+	local dogWatch: { [Player]: RBXScriptConnection } = {}
+	local function watchDog(player: Player)
+		if dogWatch[player] == nil then
+			dogWatch[player] = player:GetAttributeChangedSignal(PATTR.LegacyDog):Connect(function()
+				CompanionService.Refresh(player)
+			end)
+		end
+	end
+	Players.PlayerAdded:Connect(watchDog)
+	for _, player in Players:GetPlayers() do
+		watchDog(player)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		debugChoice[player] = nil
+		local connection = dogWatch[player]
+		dogWatch[player] = nil
+		if connection then
+			connection:Disconnect()
+		end
 	end)
 	task.spawn(function()
 		while true do

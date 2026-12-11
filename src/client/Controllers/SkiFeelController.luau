@@ -22,7 +22,8 @@
 --   Trail (ruban sous les skis) sur la HumanoidRootPart, créés à la demande, gardés désactivés, détruits avec le
 --   personnage. Actifs seulement pour les FxMaxSkiers skieurs les plus proches à moins de FxRange de la caméra
 --   (SkiFeelRules.FxRanks). Texture : SkiFeel.SprayTexture (image du projet MET_FX_Snowflake6, envoyée le
---   2026-12-09).
+--   2026-12-09). Traînée de Steve portée (attribut LegacyTrail, DEC-147/149) : gerbe recolorée, rubans et particules
+--   de rareté (Utilities/LegacyTrailFx), allumés aux mêmes conditions que les traces.
 -- - Diagnostic : attributs LOCAUX du Player (SkiFeel.Diag : rotation max °/s, inclinaison max °, sauts, réceptions,
 --   état des animations, effets actifs), écrits au plus toutes les DiagInterval s s'ils changent ; lisibles dans
 --   l'Explorer en vue Client. Studio : attribut `Command` de ce ModuleScript : "Reset" (remet les maxima à zéro), "Dump"
@@ -40,6 +41,7 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local LegacyTrailFx = require(Utilities:WaitForChild("LegacyTrailFx"))
 local SkiFeel = require(Config:WaitForChild("SkiFeel"))
 local SkiFeelRules = require(Utilities:WaitForChild("SkiFeelRules"))
 local SkiProbe = require(Utilities:WaitForChild("SkiProbe"))
@@ -80,6 +82,9 @@ type Fx = {
 	emitter: ParticleEmitter,
 	trail: Trail,
 	parts: { Instance },
+	ground: number, -- décalage du sol sous la racine (studs, négatif)
+	legacy: LegacyTrailFx.TrailFx?, -- skin « Héritage de Steve » de la traînée (DEC-147, DEC-149)
+	legacyRarity: string,
 	lastYaw: number?,
 	yawRate: number,
 	lastSpeed: number,
@@ -346,8 +351,32 @@ local function destroyFx(target: Player)
 		return
 	end
 	fxByPlayer[target] = nil
+	LegacyTrailFx.Destroy(fx.legacy)
+	fx.legacy = nil
 	for _, part in fx.parts do
 		part:Destroy()
+	end
+end
+
+-- Skin « Héritage de Steve » de la traînée (attribut Player LegacyTrail, publié par DailyGiftService) : refait quand la
+-- rareté portée change ; gerbe recolorée ; rubans et particules de rareté (Utilities/LegacyTrailFx, DEC-149).
+local function stepLegacy(fx: Fx, target: Player, on: boolean, speed: number)
+	local value = target:GetAttribute(ATTR.LegacyTrail)
+	local wanted = if typeof(value) == "string" then value else ""
+	if wanted ~= fx.legacyRarity then
+		fx.legacyRarity = wanted
+		LegacyTrailFx.Destroy(fx.legacy)
+		local ok, built = pcall(LegacyTrailFx.Build, fx.root, fx.ground, wanted, target == player)
+		fx.legacy = if ok then built else nil
+		if not ok then
+			warn(`[SkiFeel] Traînée de Steve : {built}`)
+		end
+		local legacy = fx.legacy
+		fx.emitter.Color = ColorSequence.new(if legacy then legacy.spray else SkiFeel.SprayColor)
+	end
+	local legacy = fx.legacy
+	if legacy then
+		LegacyTrailFx.Step(legacy, on, speed, os.clock())
 	end
 end
 
@@ -404,6 +433,9 @@ local function createFx(character: Model, root: BasePart, humanoid: Humanoid): F
 		emitter = emitter,
 		trail = trail,
 		parts = { sprayAt, left, right, trail },
+		ground = ground,
+		legacy = nil,
+		legacyRarity = "",
 		lastYaw = nil,
 		yawRate = 0,
 		lastSpeed = 0,
@@ -463,6 +495,7 @@ local function stepFx(feel: SkiFeelRules.Feel, dt: number)
 			table.insert(distances, (root.Position - eye).Magnitude)
 		elseif fx then
 			setFx(fx, 0, false)
+			stepLegacy(fx, other, false, 0)
 		end
 	end
 	local active = SkiFeelRules.FxRanks(distances)
@@ -472,6 +505,7 @@ local function stepFx(feel: SkiFeelRules.Feel, dt: number)
 		if not active[index] then
 			if fx then
 				setFx(fx, 0, false)
+				stepLegacy(fx, skier.player, false, 0)
 			end
 			continue
 		end
@@ -490,7 +524,9 @@ local function stepFx(feel: SkiFeelRules.Feel, dt: number)
 			grounded = state ~= Enum.HumanoidStateType.Freefall and state ~= Enum.HumanoidStateType.Jumping
 		end
 		local rate = if grounded then SkiFeelRules.SprayRate(speed, yawRate, brake) else 0
-		setFx(current, rate, SkiFeelRules.TrailOn(speed, grounded))
+		local trailOn = SkiFeelRules.TrailOn(speed, grounded)
+		setFx(current, rate, trailOn)
+		stepLegacy(current, skier.player, trailOn, speed)
 	end
 	stats.fxActive = count
 end

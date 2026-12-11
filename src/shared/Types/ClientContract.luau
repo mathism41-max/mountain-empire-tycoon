@@ -221,7 +221,7 @@ local PlayerAttributes = table.freeze({
 	LegacyOwned = "LegacyOwned", -- string : identifiants possédés (Config/SteveLegacy.Items), séparés par des virgules
 	LegacySkis = "LegacySkis", -- string : rareté du skin des skis de Steve porté (Config/Rarities), "" = aucun
 	LegacyTrail = "LegacyTrail", -- string : rareté de la traînée de poudreuse portée, "" = aucune
-	LegacyDog = "LegacyDog", -- string : rareté du chien de Steve (compagnon animé à venir avec l'Art), "" = aucun
+	LegacyDog = "LegacyDog", -- string : rareté du chien de Steve porté (compagnon SteveDog, CompanionService), "" = aucun
 	LegacyCabin = "LegacyCabin", -- boolean : cabine-œuf possédée (posée à sa place fixe par LegacyService)
 	-- DEC-058 : plus d'attribut VisitorLook (les visiteurs n'ont pas de version d'apparence : modèles P9 dès le départ).
 	-- Grand chalet du sommet (SummitService, DEC-059 ; posé au chargement puis à chaque changement) : `gc` de la

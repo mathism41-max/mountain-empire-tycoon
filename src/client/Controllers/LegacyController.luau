@@ -1,48 +1,40 @@
 --!strict
--- LegacyController : montre, chez CHAQUE client, le skin « Héritage de Steve » porté par chaque joueur (DEC-147) : couleur de rareté des skis de Steve et traînée de poudreuse en glisse. Affichage seulement. Propriétaire : lead-luau-developer.
+-- LegacyController : montre, chez CHAQUE client, le skin « Héritage de Steve » des skis portés par chaque joueur (DEC-147) avec l'échelle d'effets de rareté (DEC-149, style DEC-150), et démarre le pas commun des effets de rareté (Utilities/RarityFx). Affichage seulement. Propriétaire : lead-luau-developer.
 --
--- - Source : attributs Player LegacySkis / LegacyTrail (rareté portée, publiés par DailyGiftService) et SkisMode
---   (SkiService) de chaque joueur : le skin d'un joueur se voit chez tous les autres. Aucune Remote, rien d'envoyé.
--- - Skis : le modèle porté (Utilities/SkiModels.WornName, posé par le serveur) est teint localement par
---   Utilities/LegacyModels.ApplySkiSkin (modèle de l'Art SkiSkin_<Rarity> s'il existe, sinon la bande à la couleur de la
---   rareté) ; refait à chaque nouveau modèle (changement de mode) et à chaque changement d'attribut.
--- - Traînée : un émetteur sous les pieds (LegacyModels.TrailEmitter), allumé seulement en glisse (SkisMode "Skis") et
---   au-dessus de MIN_SPEED (vitesse mesurée par la position, aussi juste pour les autres joueurs).
--- - Budget (Art Bible §55.3) : mesures à STEP_HZ (pas par image), un émetteur par joueur au plus, 28 particules/s au
---   plus (10 en effets réduits) ; seulement les joueurs à moins de RANGE studs de la caméra.
--- - « Réduire les mouvements » ou effets réduits (Controllers/SnowLifeController) : Divin fixe (or, sans changement de
---   teinte), traînée plus courte et plus calme ; effets coupés (« Off ») : aucune traînée.
+-- - Source : attribut Player LegacySkis (rareté portée, publié par DailyGiftService) : le skin d'un joueur se voit chez
+--   tous les autres. Aucune Remote, rien d'envoyé.
+-- - Skis : le modèle porté (Utilities/SkiModels.WornName, posé par le serveur) reçoit localement le skin de l'Art
+--   (Utilities/LegacyModels.ApplySkiSkin : SurfaceAppearance ou image du dessus, bande, surcouche Divine) puis ses
+--   effets (LegacyModels.SkiFxHost + RarityFx.Attach : liseré, éclats, lueur, étincelles, flammes, aurore) ; refait à
+--   chaque nouveau modèle (changement de mode) et à chaque changement d'attribut.
+-- - Traînée de poudreuse : Controllers/SkiFeelController (Utilities/LegacyTrailFx), avec la gerbe.
+-- - Budget, distance, « réduire les mouvements », effets réduits ou coupés : Utilities/RarityFx (contexte lu ici :
+--   Controllers/SnowLifeController.GetLevel / IsReducedMotion).
+--
+-- API : LegacyController.GetDebug(): { [string]: any }
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local LegacyModels = require(Utilities:WaitForChild("LegacyModels"))
+local RarityFx = require(Utilities:WaitForChild("RarityFx"))
 local SkiModels = require(Utilities:WaitForChild("SkiModels"))
 
 local SnowLifeController = require(script.Parent:WaitForChild("SnowLifeController"))
 
 local ATTR = ClientContract.PlayerAttributes
-local STEP_HZ = 10
-local MIN_SPEED = 10 -- studs/s : sous cette vitesse, pas de poudreuse
-local RANGE = 220 -- studs : au-delà, aucune traînée allumée
-local FOOT_OFFSET = 0.6 -- studs derrière le centre du personnage
 
 type Tracked = {
 	character: Model?,
 	connections: { RBXScriptConnection },
 	skisRarity: string,
-	tinted: { BasePart }, -- pièces teintes du Divin (animées)
-	trailRarity: string,
-	trailReduced: boolean,
-	attachment: Attachment?,
-	emitter: ParticleEmitter?,
-	prev: Vector3?,
+	skisModel: Instance?,
+	handle: RarityFx.Handle?,
+	art: boolean,
 }
 
 local LegacyController = {}
@@ -50,67 +42,41 @@ local LegacyController = {}
 local tracked: { [Player]: Tracked } = {}
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
 
-local function reducedMotion(): boolean
-	local ok, value = pcall(SnowLifeController.IsReducedMotion)
-	return ok and value == true
-end
-
-local function effectsLevel(): string
-	local ok, value = pcall(SnowLifeController.GetLevel)
-	return if ok and typeof(value) == "string" then value else "Full"
+local function context(): (string, boolean)
+	local okLevel, level = pcall(SnowLifeController.GetLevel)
+	local okMotion, motion = pcall(SnowLifeController.IsReducedMotion)
+	return if okLevel and typeof(level) == "string" then level else "Full", okMotion and motion == true
 end
 
 local function wornSkis(character: Model?): Instance?
 	return if character then character:FindFirstChild(SkiModels.WornName) else nil
 end
 
-local function applySkis(entry: Tracked)
+local function applySkis(player: Player, entry: Tracked)
+	RarityFx.Detach(entry.handle)
+	entry.handle = nil
 	local model = wornSkis(entry.character)
+	entry.skisModel = model
 	if model == nil then
-		entry.tinted = {}
 		return
 	end
-	local ok, tinted = pcall(LegacyModels.ApplySkiSkin, model, entry.skisRarity, ReplicatedStorage)
-	entry.tinted = if ok and entry.skisRarity == "Divine" then tinted else {}
-end
-
-local function clearTrail(entry: Tracked)
-	if entry.attachment then
-		entry.attachment:Destroy()
-	end
-	entry.attachment = nil
-	entry.emitter = nil
-end
-
-local function buildTrail(entry: Tracked)
-	clearTrail(entry)
-	local character = entry.character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if entry.trailRarity == "" or root == nil or not root:IsA("BasePart") or effectsLevel() == "Off" then
+	local ok, skin = pcall(LegacyModels.ApplySkiSkin, model, entry.skisRarity, ReplicatedStorage)
+	if not ok then
+		warn(`[Legacy] Skin des skis : {skin}`)
 		return
 	end
-	local reduced = reducedMotion() or effectsLevel() ~= "Full"
-	local emitter = LegacyModels.TrailEmitter(entry.trailRarity, ReplicatedStorage, reduced)
-	if emitter == nil then
-		return
+	entry.art = skin.art
+	local okHost, host = pcall(LegacyModels.SkiFxHost, model, skin, player == Players.LocalPlayer)
+	if okHost and host then
+		entry.handle = RarityFx.Attach(host, skin.rarity)
+	elseif not okHost then
+		warn(`[Legacy] Effets des skis : {host}`)
 	end
-	local hip = if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
-	local attachment = Instance.new("Attachment")
-	attachment.Name = LegacyModels.TrailName
-	attachment.Position = Vector3.new(0, -(root.Size.Y / 2 + hip) + 0.2, FOOT_OFFSET)
-	attachment.Parent = root
-	emitter.Parent = attachment
-	entry.attachment = attachment
-	entry.emitter = emitter
-	entry.trailReduced = reduced
 end
 
 local function readAttributes(player: Player, entry: Tracked)
 	local skis = player:GetAttribute(ATTR.LegacySkis)
-	local trail = player:GetAttribute(ATTR.LegacyTrail)
 	entry.skisRarity = if typeof(skis) == "string" then skis else ""
-	entry.trailRarity = if typeof(trail) == "string" then trail else ""
 end
 
 local function attachCharacter(player: Player, character: Model)
@@ -123,17 +89,25 @@ local function attachCharacter(player: Player, character: Model)
 	end
 	entry.connections = {}
 	entry.character = character
-	entry.prev = nil
 	table.insert(
 		entry.connections,
 		character.ChildAdded:Connect(function(child: Instance)
 			if child.Name == SkiModels.WornName then
-				task.defer(applySkis, entry) -- pièces du modèle soudées au même pas
+				task.defer(applySkis, player, entry) -- pièces du modèle soudées au même pas
 			end
 		end)
 	)
-	applySkis(entry)
-	buildTrail(entry)
+	table.insert(
+		entry.connections,
+		character.ChildRemoved:Connect(function(child: Instance)
+			if child == entry.skisModel then
+				RarityFx.Detach(entry.handle)
+				entry.handle = nil
+				entry.skisModel = nil
+			end
+		end)
+	)
+	applySkis(player, entry)
 end
 
 local function track(player: Player)
@@ -144,12 +118,9 @@ local function track(player: Player)
 		character = nil,
 		connections = {},
 		skisRarity = "",
-		tinted = {},
-		trailRarity = "",
-		trailReduced = false,
-		attachment = nil,
-		emitter = nil,
-		prev = nil,
+		skisModel = nil,
+		handle = nil,
+		art = false,
 	}
 	tracked[player] = entry
 	readAttributes(player, entry)
@@ -158,14 +129,7 @@ local function track(player: Player)
 		list,
 		player:GetAttributeChangedSignal(ATTR.LegacySkis):Connect(function()
 			readAttributes(player, entry)
-			applySkis(entry)
-		end)
-	)
-	table.insert(
-		list,
-		player:GetAttributeChangedSignal(ATTR.LegacyTrail):Connect(function()
-			readAttributes(player, entry)
-			buildTrail(entry)
+			applySkis(player, entry)
 		end)
 	)
 	table.insert(
@@ -187,7 +151,8 @@ local function untrack(player: Player)
 		for _, connection in entry.connections do
 			connection:Disconnect()
 		end
-		clearTrail(entry)
+		RarityFx.Detach(entry.handle)
+		entry.handle = nil
 	end
 	for _, connection in playerConnections[player] or {} do
 		connection:Disconnect()
@@ -195,66 +160,30 @@ local function untrack(player: Player)
 	playerConnections[player] = nil
 end
 
--- Pas à STEP_HZ : traînée allumée en glisse et en mouvement près de la caméra ; or Divin animé.
-local function step(dt: number, now: number)
-	local camera = Workspace.CurrentCamera
-	local eye = if camera then camera.CFrame.Position else nil
-	local calm = reducedMotion()
-	local level = effectsLevel()
+-- MET_Debug / Studio : skin et effets de chaque joueur.
+function LegacyController.GetDebug(): { [string]: any }
+	local list = {}
 	for player, entry in tracked do
-		local character = entry.character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		local position = if root and root:IsA("BasePart") then root.Position else nil
-		local speed = 0
-		if position and entry.prev and dt > 0 then
-			speed = (position - entry.prev).Magnitude / dt
-		end
-		entry.prev = position
-		-- Réglage changé (effets réduits, « réduire les mouvements ») : émetteur refait.
-		local wantReduced = calm or level ~= "Full"
-		if entry.emitter and (entry.trailReduced ~= wantReduced or level == "Off") then
-			buildTrail(entry)
-		elseif entry.emitter == nil and entry.trailRarity ~= "" and level ~= "Off" and character then
-			buildTrail(entry)
-		end
-		local emitter = entry.emitter
-		if emitter then
-			local near = eye ~= nil and position ~= nil and (position - eye).Magnitude <= RANGE
-			local gliding = player:GetAttribute(ATTR.SkisMode) == "Skis"
-			emitter.Enabled = near and gliding and speed >= MIN_SPEED
-		end
-		if #entry.tinted > 0 then
-			local color = if calm then (LegacyModels.Rarity("Divine") :: any).color else LegacyModels.DivineColor(now)
-			for _, part in entry.tinted do
-				if part.Parent ~= nil then
-					part.Color = color
-				end
-			end
-		end
+		table.insert(list, {
+			player = player.Name,
+			skis = entry.skisRarity,
+			art = entry.art,
+			fx = entry.handle ~= nil,
+		})
 	end
+	local level, reduced = context()
+	return { players = list, fxObjects = RarityFx.Count(), level = level, reducedMotion = reduced }
 end
 
 function LegacyController.Init() end
 
 function LegacyController.Start()
+	RarityFx.Start(context)
 	Players.PlayerAdded:Connect(track)
 	Players.PlayerRemoving:Connect(untrack)
 	for _, player in Players:GetPlayers() do
 		track(player)
 	end
-	local acc = 0
-	RunService.Heartbeat:Connect(function(dt: number)
-		acc += dt
-		if acc < 1 / STEP_HZ then
-			return
-		end
-		local elapsed = acc
-		acc = 0
-		local ok, err = pcall(step, elapsed, os.clock())
-		if not ok then
-			warn(`[Legacy] {err}`)
-		end
-	end)
 end
 
 return LegacyController

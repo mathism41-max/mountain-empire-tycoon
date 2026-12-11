@@ -14,14 +14,16 @@
 -- l'ordre figé des coffres (Config/Catalog.Order). AJOUTER À LA FIN SEULEMENT ; ne jamais retirer ni déplacer une
 -- ligne (un objet retiré garde sa ligne, marqué `retired = true`). Au plus 48 objets (LegacyRules.MaxItems).
 --
--- Modèles de l'Art (à brancher plus tard, rien à changer dans le code) : sous ReplicatedStorage.MET_Assets.<AssetsFolder>
---   MET_SteveEggCabin          : Model, pivot au centre du socle, au sol, façade vers -Z (remplace le bloc provisoire)
---   SkiSkin_<Rarity>           : Model ou Folder de pièces : si présent, ses enfants BasePart (même nom qu'une pièce de
---                                MET_Skis_Emile, ex. MET_Skis_Emile_SkiTop) donnent Color, Material et TextureID à la pièce
---                                du même nom des skis portés ; absent : la bande est recolorée (couleur de la rareté)
---   Trail_<Rarity>             : ParticleEmitter modèle de la traînée (copié sous les pieds) ; absent : particules de
---                                couleur de la rareté (Utilities/LegacyModels)
---   MET_SteveDog               : compagnon (Art ; pas encore utilisé : remise seulement)
+-- Modèles de l'Art (importés dans MET_Sandbox le 2026-12-11, fiche docs/reports/import-heritage-steve-2026-12-11.md),
+-- chemins sous ReplicatedStorage.MET_Assets (`Assets` ci-dessous ; les modèles ne sont PAS déplacés) :
+--   Heritage.MET_Heritage_EggCabin  : cabine-œuf (pivot au centre du socle, façade vers -Z), vitres `_Glass` (attribut
+--                                     GlowColor), ampoules `_Light`, repères LampIn, Lantern_L/R, PhotoSpot…
+--   Skis.MET_SkiSkins_Steve         : 5 Configuration (attributs Rarity, StripeColor, StripeMaterial, Fx, Overlay,
+--                                     TextureID ; SurfaceAppearance « SkiTop » pour Légendaire, Mythique, Divin)
+--   Skis.MET_Skis_Steve_Aurora      : surcouche Divine (pièce `_Aurora`, repères Glint_L/R, Dust_L/R)
+--   Companions.MET_Companion_SteveDog : compagnon (Config/Companions.Models.SteveDog)
+-- Absents : remplaçants provisoires (Utilities/LegacyModels).
+-- Traînée de poudreuse : réglages de la fiche (lot HS-2) dans `Trails` (images : Config/RarityFx.Textures).
 
 local Rarities = require(script.Parent.Rarities)
 
@@ -46,17 +48,61 @@ export type ObjectSpec = {
 -- fixes et des emplacements, 1 m du bord des allées). Façade vers +X (cran 18) : vers l'allée d'arrivée.
 export type CabinSpot = { x: number, z: number, rot: number, size: Vector2, height: number }
 
+-- Chemin d'un modèle : dossier sous ReplicatedStorage.MET_Assets, puis nom.
+export type AssetPath = { folder: string, name: string }
+
+-- Skin de la traînée de poudreuse (fiche HS-2) : ruban par ski, gerbe recolorée, accent = palier Config/RarityFx.
+export type TrailSkin = {
+	colors: { Color3 }, -- ruban (Trail.Color)
+	lightEmission: number,
+	transparency: number, -- au départ du ruban (1 à la fin)
+	lifetime: number, -- s
+	width: number, -- studs : largeur des DEUX rubans ensemble (un par ski, chacun la moitié)
+	spray: Color3, -- couleur de la gerbe (SkiFeelController)
+	accent: boolean, -- particules du palier Config/RarityFx (DEC-149 : dès Épique ; fiche HS-2 : dès Légendaire)
+}
+
 export type SteveLegacyConfig = {
 	Items: { LegacyItem },
 	Objects: { [string]: ObjectSpec },
 	ObjectOrder: { LegacyObject },
 	Cabin: CabinSpot,
-	AssetsFolder: string, -- dossier sous ReplicatedStorage.MET_Assets
+	Assets: {
+		Cabin: AssetPath,
+		SkiSkins: AssetPath,
+		SkiOverlay: AssetPath, -- surcouche Divine (posée si la Configuration du skin la nomme dans Overlay)
+		Skis: AssetPath, -- skis portés (Utilities/SkiModels) : pièce dessus `<name>_SkiTop`, bandes `*Stripe*`
+	},
+	Trails: { [string]: TrailSkin }, -- rareté -> skin de la traînée
 	FolderName: string, -- Station.<FolderName> : modèles de la famille posés dans la vallée du joueur
 }
 
 local function item(id: string, object: LegacyObject, rarity: string?): LegacyItem
 	return table.freeze({ id = id, object = object, rarity = rarity })
+end
+
+local function trail(
+	colors: { string },
+	lightEmission: number,
+	transparency: number,
+	lifetime: number,
+	width: number,
+	spray: string,
+	accent: boolean
+): TrailSkin
+	local list: { Color3 } = {}
+	for _, h in colors do
+		table.insert(list, Color3.fromHex(h))
+	end
+	return table.freeze({
+		colors = table.freeze(list),
+		lightEmission = lightEmission,
+		transparency = transparency,
+		lifetime = lifetime,
+		width = width,
+		spray = Color3.fromHex(spray),
+		accent = accent,
+	})
 end
 
 local SteveLegacy: SteveLegacyConfig = table.freeze({
@@ -81,8 +127,28 @@ local SteveLegacy: SteveLegacyConfig = table.freeze({
 		SteveEggCabin = table.freeze({ kind = "Monument", choosable = false }),
 	}) :: any,
 	ObjectOrder = table.freeze({ "SteveSkis", "SteveTrail", "SteveDog", "SteveEggCabin" }) :: any,
-	Cabin = table.freeze({ x = -55, z = -98, rot = 18, size = Vector2.new(12, 12), height = 12 }),
-	AssetsFolder = "SteveLegacy",
+	-- Emprise réelle 9,26 × 10,80 studs (avec la marche) dans 12 × 12 ; hauteur 14,61 studs (fiche HS-3).
+	Cabin = table.freeze({ x = -55, z = -98, rot = 18, size = Vector2.new(12, 12), height = 15 }),
+	Assets = table.freeze({
+		Cabin = table.freeze({ folder = "Heritage", name = "MET_Heritage_EggCabin" }),
+		SkiSkins = table.freeze({ folder = "Skis", name = "MET_SkiSkins_Steve" }),
+		SkiOverlay = table.freeze({ folder = "Skis", name = "MET_Skis_Steve_Aurora" }),
+		Skis = table.freeze({ folder = "Skis", name = "MET_Skis_Emile" }),
+	}),
+	Trails = table.freeze({
+		Epic = trail({ "F4F7FB", "CDB8EE" }, 0, 0.35, 1.6, 0.75, "E8DEFA", true), -- DEC-149 : bulles dès Épique
+		Legendary = trail({ "FFF6DE", "F0C85A" }, 0.15, 0.3, 1.8, 0.8, "FFF1CF", true),
+		Mythic = trail({ "FFE4DC", "E8343F", "FF7A5C" }, 0.25, 0.3, 1.8, 0.8, "FFE9E3", true),
+		Divine = trail(
+			{ "F0C85A", "F6C3A0", "EFB3C8", "CDB8EE", "A9D3F2", "B5E8CF", "F0C85A" },
+			0.45,
+			0.25,
+			2.0,
+			0.85,
+			"FFFFFF",
+			true
+		),
+	}) :: any,
 	FolderName = "SteveLegacy",
 })
 
@@ -105,6 +171,11 @@ for _, entry in SteveLegacy.Items do
 		assert(entry.rarity == nil, "[Config.SteveLegacy] un monument n'a pas de skin de rareté")
 	else
 		assert(entry.rarity ~= nil and rarityIds[entry.rarity] == true, `[Config.SteveLegacy] rareté de {entry.id}`)
+	end
+end
+for _, entry in SteveLegacy.Items do
+	if entry.object == "SteveTrail" and entry.rarity then
+		assert(SteveLegacy.Trails[entry.rarity] ~= nil, `[Config.SteveLegacy] traînée sans skin : {entry.id}`)
 	end
 end
 assert(#SteveLegacy.Items <= 48, "[Config.SteveLegacy] 48 objets au plus (bits sauvegardés)")

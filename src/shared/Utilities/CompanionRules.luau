@@ -18,12 +18,44 @@ function CompanionRules.ModelForItem(itemId: unknown): string?
 	return Companions.Items[itemId]
 end
 
--- Modèle publié pour un joueur : choix de debug (Studio, prioritaire) sinon l'objet équipé ; nil si aucun.
-function CompanionRules.Published(equipped: unknown, debugChoice: string?): string?
+-- Clé de modèle du chien de Steve porté (attribut Player LegacyDog = rareté) ; nil : aucun ou inconnu.
+function CompanionRules.ModelForLegacyDog(rarity: unknown): string?
+	if typeof(rarity) ~= "string" or rarity == "" then
+		return nil
+	end
+	return Companions.LegacyDog[rarity]
+end
+
+-- Modèle publié pour un joueur : choix de debug (Studio, prioritaire), puis le chien de Steve s'il le porte (choix fait
+-- par LegacyWear, DEC-147), sinon l'objet équipé de la collection ; nil si aucun.
+function CompanionRules.Published(equipped: unknown, debugChoice: string?, legacyDog: unknown?): string?
 	if debugChoice ~= nil and Companions.Models[debugChoice] ~= nil then
 		return debugChoice
 	end
-	return CompanionRules.ModelForItem(equipped)
+	return CompanionRules.ModelForLegacyDog(legacyDog) or CompanionRules.ModelForItem(equipped)
+end
+
+-- Animation de repos : Sit si le compagnon a cette piste et reste immobile (Idle) depuis SitAfterSeconds.
+function CompanionRules.RestPose(gait: Gait, idleFor: number, hasSit: boolean): "Idle" | "Sit" | "Move"
+	if gait ~= "Idle" then
+		return "Move"
+	end
+	if hasSit and idleFor == idleFor and idleFor >= Companions.SitAfterSeconds then
+		return "Sit"
+	end
+	return "Idle"
+end
+
+-- Joy à l'ouverture d'un cadeau : la série de cadeaux (attribut DailyStreak) MONTE depuis une valeur connue (pas au
+-- premier chargement, pas à une remise à zéro), et le dernier Joy date d'au moins JoyCooldown secondes.
+function CompanionRules.ShouldJoy(previous: unknown, current: unknown, now: number, lastJoy: number?): boolean
+	if typeof(previous) ~= "number" or typeof(current) ~= "number" then
+		return false
+	end
+	if current <= previous then
+		return false
+	end
+	return lastJoy == nil or now - lastJoy >= Companions.JoyCooldown
 end
 
 -- Allure d'après la vitesse du compagnon (studs/s), avec une petite hystérésis autour de chaque seuil pour ne pas
