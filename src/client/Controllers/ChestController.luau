@@ -51,6 +51,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local ChestHistory = require(UI:WaitForChild("ChestHistory"))
 local ChestOpening = require(UI:WaitForChild("ChestOpening"))
 local ChestPicker = require(UI:WaitForChild("ChestPicker"))
+local Notices = require(UI:WaitForChild("Notices"))
 local RarityBeam = require(UI:WaitForChild("RarityBeam"))
 local Strings = require(UI:WaitForChild("Strings"))
 
@@ -170,11 +171,32 @@ local function onResult(payload: unknown)
 	if #cards == 0 then
 		return
 	end
+	-- DEC-136 point 2 (strict nécessaire, À RELIRE par ui-ux) : bonus de chaque coffre montré à la fin de l'ouverture,
+	-- une ligne par bonus (Notices : file unique). La mise en scène propre à chaque coffre (BONUS_COFFRES §6) : ui-ux.
+	local reveals: { string } = {}
+	if typeof(batch.bonuses) == "table" then
+		for _, result in batch.bonuses do
+			local text = Strings.ChestBonusReveal(result)
+			if text then
+				table.insert(reveals, text)
+			end
+		end
+	end
 	call("ChestOpening.Play", ChestOpening.Play, {
 		kind = if typeof(batch.kind) == "string" then batch.kind else nil,
 		results = cards,
 		pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
 		ice = if typeof(batch.ice) == "string" then batch.ice else nil,
+	}, {
+		onClosed = function()
+			for index, text in reveals do
+				call("Notices.Toast", Notices.Toast, text, {
+					key = `ChestBonus{index}`,
+					priority = Notices.Priority.Progress,
+					tone = "success",
+				})
+			end
+		end,
 	})
 end
 

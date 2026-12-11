@@ -82,6 +82,7 @@ local VisitorTypes = require(Shared.Types.Visitor)
 local World = require(Shared.Config.World)
 
 local BeautyService = require(script.Parent.BeautyService)
+local ChestBonusService = require(script.Parent.ChestBonusService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local MovementService = require(script.Parent.MovementService)
@@ -1027,7 +1028,9 @@ local function buy(
 	if isLocked(player) then
 		return false, "Busy", nil, nil
 	end
-	local ok, refusal, price, site = VillageRules.CheckBuy(data.vg, plateArg, siteArg, data.cents)
+	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
+	local ok, refusal, price, site =
+		VillageRules.CheckBuy(data.vg, plateArg, siteArg, ChestBonusService.CouponBalance(player, data.cents))
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -1057,7 +1060,8 @@ local function buy(
 	end
 	marked = VillageRules.WithPlate(marked, plateIndex)
 	data.vg = marked
-	if not EconomyService.TryDebit(player, price, "Village") then
+	local paid = ChestBonusService.CouponPrice(player, price)
+	if not EconomyService.TryDebit(player, paid, "Village") then
 		-- M1 (revue QA) : retour arrière sur la valeur COURANTE, seuls les bits posés ici sont défaits (jamais une
 		-- plaque gratuite, même si une autre écriture avait eu lieu entre-temps).
 		local current = VillageRules.WithoutPlate(data.vg, plateIndex)
@@ -1067,6 +1071,8 @@ local function buy(
 		data.vg = current
 		return false, "Funds", price, nil
 	end
+	ChestBonusService.UseCoupon(player, price, paid)
+	price = paid
 	-- A1 (revue QA) : payé -> sauvegarde, état publié et XP d'abord ; le visuel ensuite sous pcall (une erreur du
 	-- visuel ne coûte ni l'XP ni la réponse au client) ; les événements enfin.
 	PlayerDataService.MarkDirty(player)
@@ -1187,7 +1193,14 @@ local function buyLevel(player: Player, index: number, skipReach: boolean?): (bo
 		return false, "Busy", nil, nil
 	end
 	local vn = if typeof(data.vn) == "number" then data.vn else 0
-	local ok, refusal, price = VillageLevelRules.CheckBuy(data.vg, vn, index, data.stats.skiersWelcomed, data.cents)
+	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
+	local ok, refusal, price = VillageLevelRules.CheckBuy(
+		data.vg,
+		vn,
+		index,
+		data.stats.skiersWelcomed,
+		ChestBonusService.CouponBalance(player, data.cents)
+	)
 	if not ok or price == nil then
 		return false, refusal, price, nil
 	end
@@ -1209,10 +1222,13 @@ local function buyLevel(player: Player, index: number, skipReach: boolean?): (bo
 	end
 	-- État avant argent : bit de la plaque écrit AVANT le débit, défait (lui seul, sur la valeur COURANTE) s'il échoue.
 	data.vn = VillageLevelRules.With(vn, index)
-	if not EconomyService.TryDebit(player, price, "Village") then
+	local paid = ChestBonusService.CouponPrice(player, price)
+	if not EconomyService.TryDebit(player, paid, "Village") then
 		data.vn = VillageLevelRules.Without(data.vn, index)
 		return false, "Funds", price, nil
 	end
+	ChestBonusService.UseCoupon(player, price, paid)
+	price = paid
 	-- Payé -> sauvegarde, état publié, XP et beauté d'abord ; le visuel ensuite sous pcall ; les événements enfin.
 	PlayerDataService.MarkDirty(player)
 	player:SetAttribute(PATTR.VillageLevels, data.vn)

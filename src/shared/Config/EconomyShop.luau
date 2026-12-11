@@ -16,6 +16,7 @@
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local Catalog = require(script.Parent.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
+local ChestBonus = require(script.Parent.Parent.Types.ChestBonus)
 local Legend = require(script.Parent.Parent.Types.Legend)
 local Quest = require(script.Parent.Parent.Types.Quest)
 local Shop = require(script.Parent.Parent.Types.Shop)
@@ -132,6 +133,21 @@ export type EconomyShopConfig = {
 		MedalFactors: { number }, -- bronze, argent, or : temps de référence × facteur
 		GoldChest: ChestKind, -- 1re médaille d'or d'une piste (+ trophée exclusif)
 	},
+	-- DEC-136 point 2 (docs/design/BONUS_COFFRES.md, validé par le créateur le 2026-12-11) : 1 objet + 1 bonus par coffre
+	-- (gagné, acheté en €, ou en Robux quand ces produits existeront), tiré par le serveur dans la table du coffre.
+	-- Types : Types/ChestBonus ; règles : Utilities/ChestBonusRules ; service : Services/ChestBonusService.
+	ChestBonus: {
+		CouponEnabled: boolean, -- bon de −20 % (DEC-136 question c EN ATTENTE) : false = table SummitNoCoupon
+		CouponPct: number, -- remise du bon (arrondi au centime en faveur du joueur)
+		CouponPlaySeconds: number, -- durée du bon en secondes de jeu EN LIGNE
+		DailyMoneyTenths: number, -- plafond du jour UTC des bonus d'argent (dixièmes de minute de recette en plus)
+		MaxMultiplier: number, -- aucun bonus au-dessus de ×2 (pas de ×3 au lancement, DEC-136 question a)
+		MaxPartyPoster: number, -- Fête × affiche au plus ×2,40 (créateur, DEC-136)
+		Bonuses: { [string]: ChestBonus.BonusSpec },
+		Tables: { [string]: { ChestBonus.BonusLine } }, -- genre affiché -> table (somme des poids = 1 000)
+		CouponOffTable: { [string]: string }, -- bon éteint : table remplacée (Summit -> SummitNoCoupon)
+		ViewTables: { [string]: string }, -- genre affiché (Types/Chest.OddsViewKind) -> clé de Tables
+	},
 }
 
 local function chest(
@@ -176,6 +192,28 @@ end
 
 local function fallback(boost: Quest.QuestBoostKind, count: number): Quest.QuestFallback
 	return table.freeze({ boost = boost, count = count })
+end
+
+-- DEC-136 point 2 : un bonus de coffre (Types/ChestBonus.BonusSpec).
+local function bonus(
+	effect: ChestBonus.BonusEffect,
+	target: string,
+	amount: number,
+	moneyTenths: number,
+	replacement: string?
+): ChestBonus.BonusSpec
+	return table.freeze({
+		effect = effect,
+		target = target,
+		amount = amount,
+		moneyTenths = moneyTenths,
+		fallback = replacement,
+	})
+end
+
+-- Une ligne de table de bonus : clé et poids sur 1 000.
+local function line(key: string, weight: number): ChestBonus.BonusLine
+	return table.freeze({ bonus = key, weight = weight })
 end
 
 local EconomyShop: EconomyShopConfig = {
@@ -408,6 +446,74 @@ local EconomyShop: EconomyShopConfig = {
 		MedalMinutes = table.freeze({ 0.5, 1, 2 }),
 		MedalFactors = table.freeze({ 1.45, 1.25, 1.10 }),
 		GoldChest = "Summit",
+	}),
+	-- DEC-136 point 2 : tables de docs/design/BONUS_COFFRES.md §3 (economy_chest_bonus_sim.py ; contrôle K5 = recopie
+	-- exacte de ce bloc). Argent en DIXIÈMES de minute de recette du joueur : Fête 3 min, Grande Fête 6 min (2 charges
+	-- de Fête), affiche 3 min, bon 0,5 min ; plafond du jour 6 min (BONUS_COFFRES §4 règle 3).
+	-- Replis (« un bonus qui ne peut pas servir devient des éclats », §4 règle 4) : argent -> 40 éclats et aurore -> 60
+	-- éclats (document) ; chocolat -> 15, double chocolat -> 30, vitesse -> 5 (PROPOSITION du Lead, neutres en valeur au
+	-- taux de l'atelier : 0,78 / 1,55 / 0,26 min contre 0,83 / 1,66 / 0,25 min ; contrôle B6 du simulateur).
+	ChestBonus = table.freeze({
+		CouponEnabled = false, -- DEC-136 question c en attente : bon codé, ÉTEINT
+		CouponPct = 20,
+		CouponPlaySeconds = 1_800,
+		DailyMoneyTenths = 60,
+		MaxMultiplier = 2,
+		MaxPartyPoster = 2.4,
+		Bonuses = table.freeze({
+			Party = bonus("Boost", "Party", 1, 30, "Shards40"),
+			BigParty = bonus("Boost", "Party", 2, 60, "Shards40"),
+			Speed = bonus("Boost", "Speed", 1, 0, "Shards5"),
+			Poster = bonus("Potion", "PosterAdvert", 1, 30, "Shards40"),
+			Coupon = bonus("Coupon", "", 1, 5, "Shards40"),
+			Cocoa = bonus("Potion", "PotionLuckCocoa", 1, 0, "Shards15"),
+			Cocoa2 = bonus("Potion", "PotionLuckCocoa", 2, 0, "Shards30"),
+			Aurora = bonus("Aurora", "", 1, 0, "Shards60"),
+			Shards5 = bonus("Shards", "", 5, 0, nil),
+			Shards10 = bonus("Shards", "", 10, 0, nil),
+			Shards15 = bonus("Shards", "", 15, 0, nil),
+			Shards30 = bonus("Shards", "", 30, 0, nil),
+			Shards40 = bonus("Shards", "", 40, 0, nil),
+			Shards60 = bonus("Shards", "", 60, 0, nil),
+			Shards120 = bonus("Shards", "", 120, 0, nil),
+			Shards250 = bonus("Shards", "", 250, 0, nil),
+		} :: { [string]: ChestBonus.BonusSpec }),
+		Tables = table.freeze({
+			-- Pin et alpin (cadeau du jour, quêtes, achat en €) : pas de Fête dans le pin.
+			Pine = table.freeze({ line("Speed", 700), line("Shards5", 200), line("Cocoa", 100) }),
+			Alpine = table.freeze({ line("Cocoa", 350), line("Speed", 300), line("Shards10", 250), line("Party", 100) }),
+			-- Sommet « le coup de main » (signature : bon −20 %).
+			Summit = table.freeze({
+				line("Party", 300),
+				line("Coupon", 250),
+				line("Speed", 250),
+				line("Shards40", 200),
+			}),
+			-- Bon éteint (DEC-136 question c) : « une Fête de plus et des éclats à sa place » (BONUS_COFFRES §9 q. 3),
+			-- poids du Lead : argent attendu 1,02 min (1,025 avec le bon : neutre), valeur 1,59 min (11,5 % de l'objet,
+			-- dans 8-12 %) ; signature : la Vitesse (absente de l'aurore et de la clé). Contrôle R5 du simulateur.
+			SummitNoCoupon = table.freeze({ line("Party", 340), line("Speed", 440), line("Shards40", 220) }),
+			-- Aurore « la chance et le ciel » (signature : aurore boréale prête).
+			Glow = table.freeze({
+				line("Aurora", 300),
+				line("Cocoa2", 300),
+				line("Shards120", 250),
+				line("Party", 150),
+			}),
+			-- Clé de glace « le grand coup » (signature : Grande Fête 6 min).
+			IceKey = table.freeze({ line("Poster", 400), line("BigParty", 350), line("Shards250", 250) }),
+		} :: { [string]: { ChestBonus.BonusLine } }),
+		CouponOffTable = table.freeze({ Summit = "SummitNoCoupon" } :: { [string]: string }),
+		-- Coffre de glace Épique+ du 2e cadeau (DEC-119, sans table dans le document) : table de l'aurore (même famille,
+		-- chances de l'aurore sans les raretés du bas). Clé de glace : sa table.
+		ViewTables = table.freeze({
+			Pine = "Pine",
+			Alpine = "Alpine",
+			Summit = "Summit",
+			Glow = "Glow",
+			IceEpic = "Glow",
+			IceKey = "IceKey",
+		} :: { [string]: string }),
 	}),
 }
 

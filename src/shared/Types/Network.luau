@@ -118,6 +118,7 @@ export type RemoteName =
 	-- Chances par objet (CHANCES_PAR_OBJET.md ; Services/ChestService, Utilities/ChestOddsRules) :
 	| "ChestOddsRequest"
 	| "ChestOdds"
+	| "ConsumableUse"
 	-- Modèles de station (DEC-098, StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
 	| "BuildKind"
 	| "ModelAdopt"
@@ -1003,6 +1004,18 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : chances par objet d'un coffre (Types/Chest.OddsView), affichage seulement",
 	},
+	-- Client -> serveur : (itemId: "PotionLuckCocoa" | "PotionSpeed" | "PosterAdvert" | "SkyAurora") DEC-136 point 2 :
+	-- lancer une potion gardée ou l'aurore offerte par un coffre HORS du sac (sac éteint, BONUS_COFFRES §4 règle 6 :
+	-- « Utiliser maintenant » à la révélation, ou plus tard). Intention seulement (Utilities/PotionRules.ValidUse : 1
+	-- argument de la liste fermée) ; charge, effet, plafonds, recharge et ciel du serveur : ItemsV7Service (PotionRules, AuroraRules).
+	-- Réponse : ActionResult { action = "ConsumableUse", ok, error?, item, endsAt?, waitSeconds? }. "Unavailable" tant
+	-- que FeatureGate « ItemsV7 » est éteint pour le joueur. Rien n'est dépensé sur un refus.
+	ConsumableUse = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : lancer une potion gardée ou l'aurore offerte (identifiant)",
+	},
 	-- ===== Modèles de station (DEC-098, docs/design/MODELES_STATION.md, docs/ui/CONSTRUIRE_MODELES.md §6.3) =====
 	-- Services/StationModelService ; arguments : Utilities/StationModelRequests. "Unavailable" tant que
 	-- FeatureGate.IsOn("StationModels", joueur) est faux. INTENTIONS seulement : le serveur revérifie modèle débloqué,
@@ -1158,6 +1171,7 @@ local NAMES = table.freeze({
 	RarityBeam = "RarityBeam" :: RemoteName,
 	ChestOddsRequest = "ChestOddsRequest" :: RemoteName,
 	ChestOdds = "ChestOdds" :: RemoteName,
+	ConsumableUse = "ConsumableUse" :: RemoteName,
 	BuildKind = "BuildKind" :: RemoteName,
 	ModelAdopt = "ModelAdopt" :: RemoteName,
 	DecorSet = "DecorSet" :: RemoteName,

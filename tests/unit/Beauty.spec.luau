@@ -585,6 +585,9 @@ return function(test: TestKit.TestFn)
 				-- cadence : serveur, aucun effet sur l'argent ni l'XP (Utilities/BagRules, BagRules.spec).
 				BagUse = true,
 				BagAssign = true,
+				-- DEC-136 point 2 : potion gardée ou aurore offerte lancée hors du sac (identifiant de la liste fermée ;
+				-- charge, effet, recharge : serveur, ItemsV7Service ; aucun effet sur la beauté). Ajoutée le 2026-12-11.
+				ConsumableUse = true,
 				-- DEC-098 : modèles de station (genre, identifiants de modèle et d'emplacement ; prix, possession, places :
 				-- serveur, Utilities/StationModelRequests, StationModelRequests.spec). Ajoutés le 2026-12-09 (DEC-099).
 				BuildKind = true,

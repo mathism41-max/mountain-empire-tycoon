@@ -5894,4 +5894,139 @@ function Strings.RespecRefusal(code: string?, waitSeconds: any): string
 	return Strings.RefonteError(code)
 end
 
+-- DEC-136 point 2 (2026-12-11) : bonus des coffres (« 1 objet + 1 bonus », docs/design/BONUS_COFFRES.md §6). Clés des
+-- bonus = Config/EconomyShop.ChestBonus.Bonuses (chiffres recopiés : tests/unit/ChestBonus.spec les compare à la Config).
+-- Chaque ligne porte son effet chiffré et sa durée (règle Roblox des objets aléatoires payants). Écrit par le
+-- lead-luau-developer (strict nécessaire : 2e liste de « Détails » et ligne de la révélation) : À RELIRE par ui-ux.
+Strings.ChestBonus = deepFreeze({
+	Card = "1 objet + 1 bonus",
+	Header = "Le bonus (en plus) :",
+	Line = "{label} : {pct}",
+	Replaced = "{label} : {pct} (au lieu de : {original}, {reason})",
+	MoneyLeft = "Bonus d'argent encore possibles aujourd'hui : {min} min de recette",
+	Reveal = "Bonus : {label}",
+	RevealReplaced = "Bonus : {label} (au lieu de : {original}, {reason})",
+	Shards = "{n} éclats",
+	Labels = {
+		Party = "Fête ×2 pendant 3 min (tes clients paient double)",
+		BigParty = "Grande Fête ×2 pendant 6 min (tes clients paient double)",
+		Speed = "Vitesse ×2 pendant 5 min (marche et ski hors course)",
+		Poster = "Affiche : +20 % de recette des clients pendant 15 min",
+		Coupon = "Bon : −20 % sur ta prochaine étape de bâtiment, valable 30 min de jeu",
+		Cocoa = "Chocolat de chance : +25 % de givrés et de diamants pendant 10 min",
+		Cocoa2 = "2 chocolats de chance (+25 % de givrés et de diamants, 10 min chacun)",
+		Aurora = "Aurore boréale prête : 10 min de givrés et diamants ×2 pour tout le serveur",
+	},
+	Reasons = {
+		DailyCap = "plafond du jour atteint",
+		Ready = "aurore déjà prête",
+		Active = "un bon est déjà actif",
+		Full = "réserve pleine",
+		Off = "pas encore disponible",
+	},
+	English = {
+		Card = "1 item + 1 bonus",
+		Header = "The bonus (extra):",
+		Line = "{label}: {pct}",
+		Replaced = "{label}: {pct} (instead of: {original}, {reason})",
+		MoneyLeft = "Money bonuses still possible today: {min} min of income",
+		Reveal = "Bonus: {label}",
+		RevealReplaced = "Bonus: {label} (instead of: {original}, {reason})",
+		Shards = "{n} shards",
+		Labels = {
+			Party = "Party ×2 for 3 min (your customers pay double)",
+			BigParty = "Big Party ×2 for 6 min (your customers pay double)",
+			Speed = "Speed ×2 for 5 min (walking and skiing outside races)",
+			Poster = "Poster: +20% customer income for 15 min",
+			Coupon = "Voucher: −20% on your next building step, valid for 30 min of play",
+			Cocoa = "Lucky cocoa: +25% frosted and diamond chance for 10 min",
+			Cocoa2 = "2 lucky cocoas (+25% frosted and diamond chance, 10 min each)",
+			Aurora = "Northern lights ready: 10 min of frosted and diamond ×2 for the whole server",
+		},
+		Reasons = {
+			DailyCap = "daily limit reached",
+			Ready = "northern lights already ready",
+			Active = "a voucher is already active",
+			Full = "reserve full",
+			Off = "not available yet",
+		},
+	},
+})
+
+-- Texte d'un bonus (clé de la Config) : libellé, ou « N éclats » pour une clé « ShardsN ». Clé inconnue : la clé.
+function Strings.ChestBonusLabel(key: string, english: boolean?): string
+	local S: any = if english then Strings.ChestBonus.English else Strings.ChestBonus
+	local label = S.Labels[key]
+	if typeof(label) == "string" then
+		return label
+	end
+	local n = string.match(key, "^Shards(%d+)$")
+	if n then
+		return Strings.Fill(S.Shards, { n = tonumber(n) :: number })
+	end
+	return key
+end
+
+-- Chance d'une ligne (0..100, un chiffre après la virgule au plus) : « 70 % », « 34 % », « 12,5 % ».
+local function bonusPct(pct: number, english: boolean?): string
+	local text = string.format("%.1f", pct)
+	text = string.gsub(text, "%.0$", "")
+	if english then
+		return text .. "%"
+	end
+	return (string.gsub(text, "%.", ",")) .. " %"
+end
+
+-- 2e liste de « Détails » (Types/ChestBonus.BonusView du serveur) : titre puis une ligne par bonus, avec le remplacement
+-- en éclats déjà décidé pour CE joueur. Vue absente ou illisible : aucune ligne.
+function Strings.ChestBonusLines(view: any, english: boolean?): { string }
+	local lines: { string } = {}
+	if typeof(view) ~= "table" or typeof(view.lines) ~= "table" then
+		return lines
+	end
+	local S: any = if english then Strings.ChestBonus.English else Strings.ChestBonus
+	table.insert(lines, S.Header)
+	for _, line in view.lines do
+		if typeof(line) ~= "table" or typeof(line.bonus) ~= "string" or typeof(line.pct) ~= "number" then
+			continue
+		end
+		local pct = bonusPct(line.pct, english)
+		local give = if typeof(line.give) == "string" then line.give else line.bonus
+		if give ~= line.bonus and typeof(line.reason) == "string" then
+			table.insert(
+				lines,
+				Strings.Fill(S.Replaced, {
+					label = Strings.ChestBonusLabel(give, english),
+					pct = pct,
+					original = Strings.ChestBonusLabel(line.bonus, english),
+					reason = S.Reasons[line.reason] or line.reason,
+				})
+			)
+		else
+			table.insert(
+				lines,
+				Strings.Fill(S.Line, { label = Strings.ChestBonusLabel(line.bonus, english), pct = pct })
+			)
+		end
+	end
+	return lines
+end
+
+-- Ligne de la révélation d'un bonus (Types/ChestBonus.BonusResult). nil si illisible.
+function Strings.ChestBonusReveal(result: any, english: boolean?): string?
+	if typeof(result) ~= "table" or typeof(result.give) ~= "string" then
+		return nil
+	end
+	local S: any = if english then Strings.ChestBonus.English else Strings.ChestBonus
+	local label = Strings.ChestBonusLabel(result.give, english)
+	if typeof(result.bonus) == "string" and result.bonus ~= result.give and typeof(result.reason) == "string" then
+		return Strings.Fill(S.RevealReplaced, {
+			label = label,
+			original = Strings.ChestBonusLabel(result.bonus, english),
+			reason = S.Reasons[result.reason] or result.reason,
+		})
+	end
+	return Strings.Fill(S.Reveal, { label = label })
+end
+
 return table.freeze(Strings)

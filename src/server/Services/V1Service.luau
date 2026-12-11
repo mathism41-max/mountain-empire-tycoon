@@ -66,6 +66,7 @@ local VillageArtRules = require(Shared.Utilities.VillageArtRules)
 local VillageMarkers = require(Shared.Utilities.VillageMarkers)
 local World = require(Shared.Config.World)
 
+local ChestBonusService = require(script.Parent.ChestBonusService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local DayCycleService = require(script.Parent.DayCycleService)
@@ -562,7 +563,10 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		return false, "Maintenance", nil, nil
 	end
 	local before = v1Of(data)
-	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, contextOf(data), LOOK_INFO)
+	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
+	local ctx = contextOf(data)
+	ctx.cents = ChestBonusService.CouponBalance(player, ctx.cents)
+	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, ctx, LOOK_INFO)
 	if not ok or price == nil or plate == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -587,7 +591,8 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	end
 	marked = V1Rules.WithPlate(marked, plate)
 	data.v1 = marked
-	if not EconomyService.TryDebit(player, price, "V1") then
+	local paid = ChestBonusService.CouponPrice(player, price)
+	if not EconomyService.TryDebit(player, paid, "V1") then
 		local current = V1Rules.WithoutPlate(v1Of(data), plate)
 		if step == 1 then
 			current = V1Rules.WithSite(current, building, siteBefore)
@@ -595,6 +600,8 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		data.v1 = current
 		return false, "Funds", price, nil
 	end
+	ChestBonusService.UseCoupon(player, price, paid)
+	price = paid
 	-- Payé : sauvegarde, état publié et XP d'abord ; le visuel ensuite sous pcall ; prime et événements enfin.
 	setV1(player, data, data.v1)
 	local xp = ProgressService.AwardFixed(player, "Build")

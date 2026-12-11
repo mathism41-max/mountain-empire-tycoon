@@ -868,6 +868,13 @@ return function(test: TestKit.TestFn)
 		collection.potionEnds = { cocoa1 = 2 ^ 31 - 1, cocoa2 = 2 ^ 31 - 1, speed = 2 ^ 31 - 1, poster = 2 ^ 31 - 1 }
 		collection.tip = { start = 2 ^ 31 - 1, count = caps.TipCountMax }
 		collection.purpleSeen = caps.PurpleSeenMax
+		-- DEC-136 point 2 : état des bonus de coffre (`cb`) au plafond du FORMAT.
+		collection.chestBonus = {
+			day = Limits.SchemaMaxDay,
+			moneyTenths = caps.BonusMoneyMax,
+			couponLeft = caps.BonusCouponMax,
+			aurora = 1,
+		}
 		-- Schéma v19 : historique des coffres plein (20 entrées, tous les bits à leur maximum : 74 bits par entrée).
 		local history = {}
 		for index = 1, CollectionSave.HistoryMax do
@@ -961,6 +968,7 @@ return function(test: TestKit.TestFn)
 		SameDeep(reread.collection.tip, collection.tip, "fenêtre des pourboires relue (v23)")
 		Equal(reread.collection.auroraNext, collection.auroraNext, "aurore relue (v23)")
 		Equal(reread.collection.purpleSeen, collection.purpleSeen, "soirs violets relus (v23)")
+		SameDeep(reread.collection.chestBonus, collection.chestBonus, "bonus des coffres relus (cb, DEC-136)")
 		Equal(#reread.collection.history, CollectionSave.HistoryMax, "historique des coffres relu (v19)")
 		Equal(reread.collection.history[1].serial, CollectionSave.SerialMax)
 		Equal(dropped, 0)

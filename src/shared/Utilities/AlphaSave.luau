@@ -80,6 +80,7 @@ function AlphaSave.DefaultCollection(): Alpha.CollectionData
 		potionEnds = v6.potionEnds,
 		tip = v6.tip,
 		purpleSeen = v6.purpleSeen,
+		chestBonus = v6.chestBonus,
 	}
 end
 
@@ -279,6 +280,7 @@ local function decodeCollection(raw: unknown, tally: Tally): Alpha.CollectionDat
 		potionEnds = v6.potionEnds,
 		tip = v6.tip,
 		purpleSeen = v6.purpleSeen,
+		chestBonus = v6.chestBonus,
 	}
 end
 

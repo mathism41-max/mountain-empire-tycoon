@@ -22,6 +22,25 @@ local PotionRules = {}
 PotionRules.CocoaId = "PotionLuckCocoa"
 PotionRules.SpeedId = "PotionSpeed"
 PotionRules.PosterId = "PosterAdvert"
+PotionRules.AuroraId = "SkyAurora" -- aurore boréale (ItemsV7Service, AuroraRules) : pas une potion, même Remote
+
+-- DEC-136 point 2 : identifiants acceptés par la Remote ConsumableUse (lancement HORS du sac).
+local USABLE: { [string]: boolean } = {
+	PotionLuckCocoa = true,
+	PotionSpeed = true,
+	PosterAdvert = true,
+	SkyAurora = true,
+}
+PotionRules.Usable = table.freeze(USABLE)
+
+-- Schéma de ConsumableUse : exactement 1 argument, identifiant de la liste fermée (jamais d'erreur).
+function PotionRules.ValidUse(...: unknown): boolean
+	if select("#", ...) ~= 1 then
+		return false
+	end
+	local id = ...
+	return typeof(id) == "string" and USABLE[id] == true
+end
 
 local MIN_GAIN = 60 -- s : en dessous, une prolongation est refusée (la charge reste)
 

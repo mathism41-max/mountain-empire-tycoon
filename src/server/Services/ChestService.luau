@@ -42,6 +42,11 @@
 --   bloquée ici ; l'achat en € (ChestBuy, branché ici depuis DEC-123) passe par RegionPolicyService.CheckPaidChest
 --   avant le prix et tout débit. Relecture QA m-8 : ChestOddsRequest coffres éteints -> ActionResult
 --   { action = "ChestOddsRequest", ok = false, error = "Unavailable" } (la fenêtre « Détails » n'attend pas en vain).
+-- - DEC-136 point 2 (bonus des coffres, docs/design/BONUS_COFFRES.md) : chaque coffre ouvert (gagné, acheté, coffre de
+--   glace) donne AUSSI un bonus, tiré par ChestBonusService.Grant juste après l'écriture de l'objet, dans le même pas
+--   synchrone ; ChestResult.bonuses en porte un par coffre. Table : genre du coffre ; coffre de glace "Epic" -> "IceEpic",
+--   "Legendary" -> "IceKey". La fenêtre « Détails » reçoit la liste DU joueur (ChestOdds.bonus), renvoyée quand elle
+--   change (ChestBonusService.ViewKey dans le contrôle de chaque seconde).
 -- - Garde-fou du Limited de coffre déjà possédé (CHANCES_PAR_OBJET §7, ChestRules.Apply) : éclats, aucun 2e exemplaire
 --   ni numéro ; chaque cas est journalisé (warn « [Chest] ANOMALIE ») et compté (stats.anomalies).
 --
@@ -87,6 +92,7 @@ local AnnounceService = require(script.Parent.AnnounceService)
 local SettingsService = require(script.Parent.SettingsService)
 local ValleyService = require(script.Parent.ValleyService)
 local BagService = require(script.Parent.BagService)
+local ChestBonusService = require(script.Parent.ChestBonusService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local LuckService = require(script.Parent.LuckService)
@@ -153,6 +159,8 @@ function ChestService.SendOdds(player: Player, kind: string): boolean
 	if view == nil then
 		return false
 	end
+	-- DEC-136 point 2 : 2e liste « Le bonus (en plus) », celle du tirage pour CE joueur.
+	view.bonus = ChestBonusService.View(player, kind)
 	stats.odds += 1
 	Net.FireClient(Network.Names.ChestOdds, player, view)
 	return true
@@ -295,8 +303,27 @@ local function step(player: Player, name: string, fn: (...any) -> ...any, ...: a
 	end
 end
 
+-- DEC-136 point 2 : bonus du lot, juste après l'écriture de l'objet (même pas, sans yield). Une erreur est journalisée
+-- et comptée : l'objet reste écrit (jamais un objet repris), le bonus manquant se voit dans le journal.
+local function grantBonuses(player: Player, viewKind: string, count: number): { any }
+	local ok, result = pcall(ChestBonusService.Grant, player, viewKind, count)
+	if not ok then
+		stats.anomalies += 1
+		warn(`[Chest] ANOMALIE bonus du coffre ({viewKind}, joueur {player.UserId}) : {result}`)
+		return {}
+	end
+	return result
+end
+
 -- Après l'écriture : compteurs, résultats, état, sac, numéros de série, rayon, chances.
-local function announce(player: Player, kind: Chest.ChestKind, batch: BatchResult, before: { number }, ice: string?)
+local function announce(
+	player: Player,
+	kind: Chest.ChestKind,
+	batch: BatchResult,
+	before: { number },
+	ice: string?,
+	bonuses: { any }?
+)
 	PlayerDataService.MarkDirty(player)
 	stats.batches += 1
 	stats.chests += batch.opened
@@ -306,7 +333,13 @@ local function announce(player: Player, kind: Chest.ChestKind, batch: BatchResul
 		warn(`[Chest] ANOMALIE {anomaly} (joueur {player.UserId}) : éclats donnés, aucun 2e exemplaire ni numéro`)
 	end
 	-- Après l'écriture : résultats, état, sac, numéros de série.
-	local payload: Chest.OpenPayload = { kind = kind, results = batch.results, pityCounters = before, ice = ice }
+	local payload: Chest.OpenPayload = {
+		kind = kind,
+		results = batch.results,
+		pityCounters = before,
+		ice = ice,
+		bonuses = bonuses,
+	}
 	step(player, "ChestResult", Net.FireClient, Network.Names.ChestResult, player, payload)
 	step(player, "SendState", ChestService.SendState, player)
 	step(player, "BagService.Refresh", BagService.Refresh, player)
@@ -323,10 +356,12 @@ local function commit(
 	kind: Chest.ChestKind,
 	batch: BatchResult,
 	before: { number },
-	ice: string?
+	ice: string?,
+	viewKind: string
 )
 	write(data, batch)
-	announce(player, kind, batch, before, ice)
+	local bonuses = grantBonuses(player, viewKind, batch.opened)
+	announce(player, kind, batch, before, ice, bonuses)
 end
 
 -- Ouvre `count` coffres gagnés du genre `kind` (sans yield). Renvoie le lot écrit, ou nil et la raison du refus.
@@ -377,7 +412,7 @@ function ChestService.Open(
 	local chests, chestStock = ChestOpenRules.WithStock(collection.chests, data.chestStock, kind, stock - batch.opened)
 	collection.chests = chests
 	data.chestStock = chestStock
-	commit(player, data, kind, batch, before, nil)
+	commit(player, data, kind, batch, before, nil, kind)
 	return batch, nil
 end
 
@@ -485,7 +520,8 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 		`[Chest] {player.UserId} achète un coffre {kind} : {price} centimes, {if first then first.id else "?"} `
 			.. `({if first then first.rarity else "?"}{if first and first.pity then ", pitié" else ""})`
 	)
-	announce(player, kind, batch, before, nil)
+	local bonuses = grantBonuses(player, kind, batch.opened)
+	announce(player, kind, batch, before, nil, bonuses)
 	return batch, nil, price
 end
 
@@ -539,7 +575,7 @@ function ChestService.OpenIce(player: Player, floor: string): (boolean, string?)
 		warn(`[Chest] {player.UserId} : coffre de glace au plafond des éclats, {batch.shardsLost} éclat(s) perdu(s)`)
 	end
 	stats.ice += 1
-	commit(player, data, "Glow", batch, before, floor)
+	commit(player, data, "Glow", batch, before, floor, if floor == "Epic" then "IceEpic" else "IceKey")
 	return true, nil
 end
 
@@ -742,7 +778,7 @@ local function luckKey(player: Player): string
 			shop ..= if ChestBuyRules.ForSale(kind, skiers, hotelDone) then "1" else "0"
 		end
 	end
-	return `{luck.cocoaCups}|{luck.aurora}|{luck.eveningPct}|{restricted}|{shop}`
+	return `{luck.cocoaCups}|{luck.aurora}|{luck.eveningPct}|{restricted}|{shop}|{ChestBonusService.ViewKey(player)}`
 end
 
 -- Chaque seconde : si une source a changé, ChestState (givré, diamant) et les chances regardées sont renvoyés.
