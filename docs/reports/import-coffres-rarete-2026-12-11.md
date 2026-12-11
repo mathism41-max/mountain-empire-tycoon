@@ -302,3 +302,18 @@ LidLight : `MET_OpenBrightness` = 4.0, Range = 16. Collisions : dossier `Collide
 - **Bois peint** du Commun : couleur unie sur matière Wood (pas de texture peinte usée).
 - La planche est un rendu Blender (EEVEE) ; les matières Glass, Metal et Neon de Roblox rendront différemment, surtout en qualité basse : captures Studio obligatoires (point 7).
 - Rien n'est importé : orientation, sens d'ouverture et tailles restent à confirmer dans Studio.
+
+## Résultat de l'import (2026-12-11, Studio Director, oui du créateur 13:31 UTC)
+Statut : **importé dans Studio** (MET_Sandbox, place non enregistré : Ctrl+S du créateur).
+
+| Coffre | Asset ID | Modération | Taille mesurée (studs) | MeshParts | SurfaceAppearance |
+|---|---|---|---|---|---|
+| Common | 138293385283823 | Approved | 4,95 × 4,00 × 3,58 | 7 | 2 |
+| Rare | 139035971245670 | Approved | 5,20 × 4,23 × 3,67 | 6 | 2 |
+| Epic | 112851488934876 | Approved | 5,75 × 4,65 × 4,08 | 6 | 2 |
+| Legendary | 126842377268427 | Approved | 6,16 × 5,27 × 4,25 | 6 | 0 |
+| Mythic | 126528154152375 | Approved | 7,26 × 5,74 × 5,16 | 7 | 0 |
+| Divine | 88524809631260 | Approved | 8,44 × 6,39 × 4,54 | 6 | 0 |
+| Limited | 87237365590226 | Approved | 6,84 × 6,08 × 4,75 | 8 | 0 |
+
+Rangement : `ReplicatedStorage.MET_Assets.RarityChests.<Rareté>` (7 Models finis : Base, Hinge, Lid, Glow + LidLight, Colliders, Markers). Finition exécutée par execute_luau (copie du script, sans enregistrement d'annulation). MET_ImportStaging vide. Capture (qualité de l'éditeur seulement, coffres pairs ouverts à 105°) : `docs/reports/import-coffres-rarete-studio-2026-12-11.jpg`. Non fait : captures en qualité basse, contrôle dans l'arène (branchement par le Lead).
