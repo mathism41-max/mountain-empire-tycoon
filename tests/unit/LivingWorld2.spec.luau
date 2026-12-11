@@ -334,16 +334,18 @@ return function(test: TestKit.TestFn)
 			trees = 0,
 			view = true,
 		}
+		-- `{ center = nil }` est une table vide en Luau : NIL marque un champ à retirer.
+		local NIL = newproxy(false)
 		local function with(overrides: { [string]: any }): ChamoisRules.SiteSample
 			local copy = table.clone(flat) :: any
 			for key, value in overrides do
-				copy[key] = value
+				copy[key] = if value == NIL then nil else value
 			end
 			return copy
 		end
 		Equal(ChamoisRules.SiteCheck(flat), nil, "plat, libre, visible")
-		Equal(ChamoisRules.SiteCheck(with({ view = nil })), nil, "vue non mesurée : pas un refus")
-		Equal(ChamoisRules.SiteCheck(with({ center = nil })), "NoGround", "terrain pas chargé : attendre")
+		Equal(ChamoisRules.SiteCheck(with({ view = NIL })), nil, "vue non mesurée : pas un refus")
+		Equal(ChamoisRules.SiteCheck(with({ center = NIL })), "NoGround", "terrain pas chargé : attendre")
 		Equal(ChamoisRules.SiteCheck(with({ center = 0 / 0 })), "NoGround")
 		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100, nil, 100 } })), "NoGround")
 		Equal(ChamoisRules.SiteCheck(with({ ends = { 100, 100 } })), "NoGround", "mesures incomplètes")
