@@ -142,7 +142,7 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 		{ min = Vector2.new(-190, -375), max = Vector2.new(190, -118) }, -- village (ValleyTemplate.Village), raccordé
 	},
 	-- Couleurs PROVISOIRES du Lead (à valider par l'Art en Play, éclairage Realistic) ; matières Roblox de base, aucune
-	-- texture ni image nouvelle. Vitres (Glass) et phares (Light) gardés partout : lisibilité de nuit.
+	-- texture ici (images de rareté : Config/RaritySkins). Vitres (Glass) gardées partout : lisibilité de nuit.
 	Skins = {
 		-- Pack « Pionnier » (DEC-120) : « rouge et bois » : capot rouge profond, carénages et galerie en bois chaud,
 		-- châssis en bois sombre, laiton sur rien d'autre (sobre, premium).
@@ -151,29 +151,36 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 			Steel = { color = Color3.fromRGB(142, 96, 56), material = Enum.Material.Wood },
 			Iron = { color = Color3.fromRGB(86, 56, 34), material = Enum.Material.Wood },
 		},
-		-- Flammes (Épique) : orange braise sur noir.
+		-- Textures de rareté (2026-12-11, fiche docs/reports/import-textures-rarete-2026-12-11.md §7) : la pièce `Red`
+		-- reçoit la SurfaceAppearance préparée (Config/RaritySkins.Families.Snowmob) ; la peinture `Red` ci-dessous est son
+		-- REPLI (même valeur que RaritySkins), les autres pièces suivent la fiche.
+		-- Flammes (Épique) : laque violette nuit à paillettes, flammes violettes (DEC-158), phares violets.
 		SnowmobFlames = {
-			Red = { color = Color3.fromRGB(232, 92, 28), material = Enum.Material.SmoothPlastic },
-			Steel = { color = Color3.fromRGB(34, 34, 38), material = Enum.Material.Metal },
+			Red = { color = Color3.fromHex("4A2A78"), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromHex("1E1A24"), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromHex("2A2D33"), material = Enum.Material.Metal },
+			Light = { color = Color3.fromHex("C77DFF"), material = Enum.Material.Neon },
 		},
-		-- Chrome (Légendaire) : capot et carénages chromés.
+		-- Chrome (Légendaire) : chrome doré champagne, brossage fin.
 		SnowmobChrome = {
-			Red = { color = Color3.fromRGB(214, 220, 228), material = Enum.Material.Foil },
-			Steel = { color = Color3.fromRGB(178, 186, 196), material = Enum.Material.Foil },
+			Red = { color = Color3.fromHex("D6DCE4"), material = Enum.Material.Foil },
+			Steel = { color = Color3.fromHex("D5D9DE"), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromHex("B08D57"), material = Enum.Material.Metal },
+			Light = { color = Color3.fromHex("FFD86B"), material = Enum.Material.Neon },
 		},
-		-- Braise (Mythique, DEC-156, liste de lancement) : rouge braise rougeoyant sur noir charbon, phares orangés.
+		-- Braise (Mythique, DEC-156) : noir charbon satiné, veines de lave, braises ; phares de braise.
 		SnowmobEmber = {
-			Red = { color = Color3.fromRGB(196, 46, 18), material = Enum.Material.SmoothPlastic },
-			Steel = { color = Color3.fromRGB(28, 24, 24), material = Enum.Material.Metal },
-			Iron = { color = Color3.fromRGB(58, 30, 22), material = Enum.Material.Metal },
-			Light = { color = Color3.fromRGB(255, 140, 60), material = Enum.Material.Neon },
+			Red = { color = Color3.fromHex("2A2220"), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromHex("1C1A19"), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromHex("2A1A14"), material = Enum.Material.Metal },
+			Light = { color = Color3.fromHex("FF7A2A"), material = Enum.Material.Neon },
 		},
-		-- Motoneige de l'aurore (Divine, objet de glisse) : vert-bleu d'aurore, châssis nuit, phares turquoise.
+		-- Motoneige de l'aurore (Divine, objet de glisse) « Feu bleu » : nacre ivoire, langues de flamme bleu feu.
 		SnowmobileAurora = {
-			Red = { color = Color3.fromRGB(40, 170, 160), material = Enum.Material.SmoothPlastic },
-			Steel = { color = Color3.fromRGB(96, 82, 170), material = Enum.Material.Metal },
-			Iron = { color = Color3.fromRGB(26, 34, 64), material = Enum.Material.Metal },
-			Light = { color = Color3.fromRGB(120, 255, 220), material = Enum.Material.Neon },
+			Red = { color = Color3.fromHex("4FA8FF"), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromHex("F3E2B0"), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromHex("EFE6D2"), material = Enum.Material.Metal },
+			Light = { color = Color3.fromHex("8FD3FF"), material = Enum.Material.Neon },
 		},
 	},
 } :: SnowmobileConfig)

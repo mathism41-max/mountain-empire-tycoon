@@ -61,6 +61,7 @@ local EXPECTED_SPECS = {
 	"DailyCalendar.spec", -- DEC-146 : calendrier variante A (cadeaux 1-14, semaine générée, boosts <= ×5, versement unique, migration) ; DEC-147 : v3
 	"Retention.spec", -- 2026-12-11 : DEC-148 A1 A3 A6 A7 A8 (notifications, caisse, semaine, groupe, tests A/B)
 	"SteveLegacy.spec", -- DEC-147 : « Héritage de Steve » (skins des cadeaux, remise unique, rangs, skin porté, sauvegarde, hors coffres et produits)
+	"RaritySkins.spec", -- 2026-12-11 : habillages de rareté des glisses (65 images Approved : Config, pose, repli)
 	"RarityFx.spec", -- DEC-149 / DEC-150 : échelle d'effets par rareté (paliers, plan, budget, plus proches, liseré, aurore, traînée de Steve)
 	"SubtitlesPrompts.spec", -- 2026-12-10 soir : sous-titres façon cinéma et invite au-dessus de l'objet (ui-ux)
 	"DayLighting.spec",

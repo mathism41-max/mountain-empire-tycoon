@@ -68,6 +68,7 @@ local Features = require(Shared.Config.Features)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local RaritySkinRules = require(Shared.Utilities.RaritySkinRules)
 local Ride = require(Shared.Types.Ride)
 local Snowmobile = require(Shared.Config.Snowmobile)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
@@ -321,13 +322,22 @@ end
 local function makeModel(source: Model, owner: Player, skin: string?): Model
 	local model = source:Clone()
 	model.Name = `Snowmobile_{owner.UserId}`
+	-- Textures de rareté (2026-12-11, Config/RaritySkins) : la pièce `Red` reçoit la SurfaceAppearance préparée dans
+	-- Studio si elle existe ; sinon la peinture de Config/Snowmobile.Skins (repli, comme avant).
+	local family, lookKey, look = RaritySkinRules.LookFor(skin)
+	local prepared: Instance? = nil
+	if family == "Snowmob" and lookKey ~= nil then
+		local holder = RaritySkinRules.Holder(ReplicatedStorage)
+		prepared = if holder then holder:FindFirstChild(RaritySkinRules.AppearanceName(family, lookKey)) else nil
+	end
+	local lookPiece = `{Snowmobile.ModelName}_Red`
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide = false
 			d.CanTouch = false
 			d.CanQuery = false
-			-- Habillage (B-2) : recoloration des pièces existantes, côté serveur (vue par tous) ; aucune image nouvelle.
+			-- Habillage (B-2) : recoloration des pièces existantes, côté serveur (vue par tous) ; image de rareté ci-dessous.
 			local paint = SnowmobileRules.PaintFor(skin, d.Name)
 			if paint ~= nil then
 				d.Color = paint.color
@@ -335,6 +345,9 @@ local function makeModel(source: Model, owner: Player, skin: string?): Model
 				local surface = d:FindFirstChildOfClass("SurfaceAppearance")
 				if surface then
 					surface:Destroy() -- une texture d'origine masquerait la couleur de l'habillage
+				end
+				if look ~= nil and prepared ~= nil and d.Name == lookPiece then
+					RaritySkinRules.Dress(d, look, prepared)
 				end
 			end
 		elseif d:IsA("LuaSourceContainer") then
