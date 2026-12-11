@@ -38,6 +38,12 @@
 -- « Récupérer » : « Reçu : … » (ce que le serveur a vraiment rangé) et un petit pop de la rangée (Feedback, « réduire
 -- les mouvements » respecté). Pas d'objet exclusif en option aux cadeaux 7 et 14 (non tranché). Règles pures :
 -- UI/DailyGiftRules.Describe, Items, ReceivedText, MissedBoostText (tests/unit/DailyCalendar.spec).
+-- DEC-147 (CALENDRIER_SEMAINES v3.0) : cosmétiques « Héritage de Steve » dans le cadeau (pastille en tête, nom
+-- « Skis de Steve · Épique »), colonne « Héritage de Steve » à gauche du cadeau : prochain
+-- cosmétique (« Demain : … », DailyRules.NextCosmetic), barre des skins de son objet (« 1/5 », couleur de la rareté) et
+-- choix du skin porté (skis, traînée : un mot souligné par objet possédé ; Croix ou clic passe au skin suivant puis à
+-- « rangé » ; intention LegacyWear, le serveur vérifie la possession). Après « Récupérer » : « Nouveau ! … ». Règles
+-- pures : UI/DailyGiftRules.CosmeticName, UpcomingText, NextWear, WornId, NewCosmeticsText (SteveLegacy.spec).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +52,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
+local LegacyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("LegacyRules"))
+local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
@@ -119,6 +127,22 @@ local previewIndex: number? = nil -- ticket survolé ou choisi (nil : le jour du
 local TILTS = { -7, 4, -3, 6, -5, 3, -8 }
 local DROPS = { 6, 0, 10, 2, 12, 4, 0 } -- tickets posés à des hauteurs différentes
 local boostRows: { [string]: BoostRow } = {}
+-- DEC-147 : colonne « Héritage de Steve » (prochain cosmétique, barre des skins, choix du skin porté).
+type LegacyColumn = {
+	frame: Frame,
+	upcoming: TextLabel,
+	barBack: Frame,
+	barFill: Frame,
+	barText: TextLabel,
+	wear: { [string]: TextButton },
+}
+local legacyColumn: LegacyColumn? = nil
+local LEGACY_WEAR_OBJECTS = { "SteveSkis", "SteveTrail" } -- objets qui se voient en jeu aujourd'hui
+local LEGACY_ATTRS: { [string]: string } = {
+	SteveSkis = ATTR.LegacySkis,
+	SteveTrail = ATTR.LegacyTrail,
+	SteveDog = ATTR.LegacyDog,
+}
 local pending = false
 local hintBar: MenuKit.HintBar? = nil
 local closeButton: MenuKit.CloseButton? = nil
@@ -155,7 +179,72 @@ local function dayContent(spec: any, current: boolean): (string, string, { Daily
 		amount = ChestLaunchRules.Euros(EconomyProgression.Daily.FirstEverDay1Cents)
 	end
 	local _, boostSeconds = DailyRules.EarnedBoostOf(spec)
-	return DailyGiftRules.Describe(spec, D, amount, Strings.Chest.Kinds, ChestPicker.IsOn(), boostSeconds)
+	return DailyGiftRules.Describe(
+		spec,
+		D,
+		amount,
+		Strings.Chest.Kinds,
+		ChestPicker.IsOn(),
+		boostSeconds,
+		Strings.Rarity.Names -- DEC-147 : cosmétiques « Héritage de Steve »
+	)
+end
+
+-- DEC-147 : couleur d'une rareté (Config/Rarities), encre sinon.
+local function rarityColor(rarity: string?): Color3
+	for _, spec in Rarities.List do
+		if spec.id == rarity then
+			return spec.color
+		end
+	end
+	return K.InkSoft
+end
+
+-- DEC-147 : colonne « Héritage de Steve » : prochain cosmétique après le cadeau montré, barre des
+-- skins de son objet, choix du skin porté. Cachée si rien n'est possédé ni à venir.
+local function refreshLegacy(ready: boolean)
+	local column = legacyColumn
+	if column == nil then
+		return
+	end
+	local L = D.Legacy
+	local owned = LegacyRules.ParseOwned(player:GetAttribute(ATTR.LegacyOwned))
+	-- Le cadeau prêt est montré en grand : « Demain » parle du suivant ; sinon, du prochain à ouvrir.
+	local openedCount = math.max(0, math.floor(RefonteView.Number(ATTR.DailyStreak)))
+	local from = openedCount + (if ready then 2 else 1)
+	local giftNumber, id = DailyRules.NextCosmetic(from)
+	local name = if id then DailyGiftRules.CosmeticName(id, L, Strings.Rarity.Names) else nil
+	local text = if giftNumber then DailyGiftRules.UpcomingText(giftNumber - from, name, L) else nil
+	column.upcoming.Text = text or ""
+	local spec = if id then LegacyRules.Spec(id) else nil
+	local barObject = if spec and spec.rarity then spec.object else nil
+	if barObject then
+		-- Barre de l'objet à venir : skins déjà reçus / échelle ; couleur du skin qui arrive.
+		local count, total = LegacyRules.Progress(owned, barObject)
+		column.barBack.Visible = true
+		column.barFill.Size = UDim2.fromScale(if total > 0 then count / total else 0, 1)
+		column.barFill.BackgroundColor3 = rarityColor(spec and spec.rarity)
+		column.barText.Text = Strings.Fill(L.Progress, { n = count, total = total })
+	else
+		column.barBack.Visible = false
+		column.barText.Text = ""
+	end
+	local anyWear = false
+	for _, object in LEGACY_WEAR_OBJECTS do
+		local button = column.wear[object]
+		local choices = LegacyRules.Choices(owned, object)
+		button.Visible = #choices > 0
+		if #choices > 0 then
+			anyWear = true
+			local worn = DailyGiftRules.WornId(object, player:GetAttribute(LEGACY_ATTRS[object]))
+			local rarity = LegacyRules.RarityOf(worn)
+			-- « Skis de Steve : Épique » (nom de la rareté portée) ou « … : rangé ».
+			local choice = if rarity then Strings.Rarity.Names[rarity] or rarity else L.Off
+			button.Text = Strings.Fill(L.Wear, { object = L.Objects[object] or object, choice = choice })
+			button.TextColor3 = if rarity then rarityColor(rarity) else K.InkSoft
+		end
+	end
+	column.frame.Visible = text ~= nil or anyWear
 end
 
 -- DEC-146 : cadeaux déjà ouverts (DailyStreak), et la semaine du prochain cadeau (liste des 7 jours, jour du jour).
@@ -320,6 +409,7 @@ local function refresh()
 		end
 	end
 	refreshHints(ready)
+	refreshLegacy(ready)
 	local firstDay = DailyRules.SpecFor(1)
 	notebookNote.Visible = DailyGiftRules.NotebookNote(
 		EconomyProgression.Daily.FirstPartyAtNotebook == true,
@@ -544,6 +634,100 @@ local function build(playerGui: Instance)
 			DailyGift.Open()
 		end)
 	end)
+	-- DEC-147 : colonne « Héritage de Steve », à gauche de la grosse icône (x 0..230).
+	do
+		local L = D.Legacy
+		local frame = make("Frame", {
+			Name = "Legacy",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 136),
+			Size = UDim2.fromOffset(232, 160),
+			Visible = false,
+			ZIndex = 23,
+		}, body) :: Frame
+		Components.label(frame, {
+			Name = "Title",
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, 0, 0, 24),
+			FontFace = F.BodyBold,
+			TextColor3 = K.GoldInk,
+			Text = L.Title,
+			ZIndex = 23,
+		}, 18)
+		local upcoming = Components.label(frame, {
+			Name = "Upcoming",
+			Position = UDim2.fromOffset(0, 24),
+			Size = UDim2.new(1, 0, 0, 42),
+			FontFace = F.Hand,
+			TextColor3 = K.Ink,
+			TextWrapped = true,
+			ZIndex = 23,
+		}, 18)
+		local barBack = make("Frame", {
+			Name = "Bar",
+			Position = UDim2.fromOffset(0, 70),
+			Size = UDim2.new(1, -52, 0, 12),
+			BackgroundColor3 = K.PaperEdge,
+			BorderSizePixel = 0,
+			ZIndex = 23,
+		}, frame) :: Frame
+		Components.corner(barBack, 0.5)
+		local barFill = make("Frame", {
+			Name = "Fill",
+			Size = UDim2.fromScale(0, 1),
+			BackgroundColor3 = K.GoldInk,
+			BorderSizePixel = 0,
+			ZIndex = 24,
+		}, barBack) :: Frame
+		Components.corner(barFill, 0.5)
+		local barText = Components.label(frame, {
+			Name = "BarText",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 64),
+			Size = UDim2.fromOffset(48, 24),
+			FontFace = F.BodyBold,
+			TextColor3 = K.InkSoft,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 23,
+		}, 16)
+		local wear: { [string]: TextButton } = {}
+		for index, object in LEGACY_WEAR_OBJECTS do
+			-- Un mot souligné par objet (comme « Utiliser ») : Croix ou clic passe au skin suivant.
+			local button = make("TextButton", {
+				Name = `Wear{object}`,
+				Position = UDim2.fromOffset(0, 88 + (index - 1) * 36),
+				Size = UDim2.new(1, 0, 0, 34),
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				FontFace = F.Hand,
+				TextSize = 19,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = K.InkSoft,
+				Visible = false,
+				Selectable = true,
+				ZIndex = 24,
+			}, frame) :: TextButton
+			button.Activated:Connect(function()
+				local owned = LegacyRules.ParseOwned(player:GetAttribute(ATTR.LegacyOwned))
+				local worn = DailyGiftRules.WornId(object, player:GetAttribute(LEGACY_ATTRS[object]))
+				local nextChoice = DailyGiftRules.NextWear(LegacyRules.Choices(owned, object), worn)
+				if nextChoice == nil or not deps.send("LegacyWear", object, nextChoice) then
+					Feedback.Play("Refuse", { gui = button })
+					return
+				end
+				Feedback.Play("UiConfirm", { gui = button })
+			end)
+			wear[object] = button
+		end
+		legacyColumn = {
+			frame = frame,
+			upcoming = upcoming,
+			barBack = barBack,
+			barFill = barFill,
+			barText = barText,
+			wear = wear,
+		}
+	end
 	-- Série : une ligne, lanterne + « Série : 2 jours ».
 	Icons.Make(body, "Lantern", { Position = UDim2.fromOffset(404, 236), Size = UDim2.fromOffset(30, 30), ZIndex = 23 })
 	streak = Components.label(body, {
@@ -771,6 +955,9 @@ function DailyGift.Init(dependencies: Deps)
 			ATTR.PartyLeftToday,
 			ATTR.DailyIce,
 			ATTR.Phase, -- carnet acheté : la ligne « Fête offerte à l'ouverture du carnet » s'en va
+			ATTR.LegacyOwned, -- DEC-147 : colonne « Héritage de Steve »
+			ATTR.LegacySkis,
+			ATTR.LegacyTrail,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -855,6 +1042,15 @@ end
 
 -- Réponses du serveur : DailyGiftOpen (contenu de la carte) et BoostActivate.
 function DailyGift.OnResult(result: any)
+	if result.action == "LegacyWear" then
+		-- DEC-147 : le skin porté change par l'attribut (refresh) ; un refus est dit.
+		if not result.ok then
+			Feedback.Play("Refuse")
+			Components.call(deps.hud, "Refuse", D.Legacy.Refused)
+		end
+		refresh()
+		return
+	end
 	if result.action == "BoostActivate" then
 		if result.ok then
 			local kind = if typeof(result.boost) == "string" then result.boost else "Party"
@@ -935,6 +1131,12 @@ function DailyGift.OnResult(result: any)
 	if received then
 		Feedback.Play("Gift", { gui = focalItems })
 		Components.call(deps.hud, "Toast", received)
+	end
+	-- DEC-147 : cosmétiques « Héritage de Steve » reçus (déjà portés : le plus haut skin remplace le précédent).
+	local newLegacy = DailyGiftRules.NewCosmeticsText(gift, D, Strings.Rarity.Names)
+	if newLegacy then
+		Feedback.Play("Star", { gui = legacyColumn and legacyColumn.frame or focalItems })
+		Components.call(deps.hud, "Toast", newLegacy)
 	end
 	local missed = DailyGiftRules.MissedBoostText(gift, D)
 	if missed then

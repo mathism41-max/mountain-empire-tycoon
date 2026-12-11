@@ -516,6 +516,14 @@ export type BoostData = {
 
 -- Contenu d'un jour (Config/EconomyProgression.Daily.Days). money : minutes du revenu de référence (RR) avec un
 -- plancher, arrondi à 0,50 € en dessous ; party / speed : boost ajouté au stock ; decor : décoration offerte.
+-- DEC-147 : cosmétiques « Héritage de Steve » possédés, dans le champ `daily` (seul écrivain : DailyGiftService).
+-- owned : identifiants possédés (Config/SteveLegacy.Items ; disque : bits `lo`) ; worn : objet -> choix du joueur
+-- (identifiant possédé de cet objet, ou "Off" = rien) ; objet absent = le plus haut skin possédé (disque : `lw`).
+export type LegacyData = {
+	owned: { [string]: boolean },
+	worn: { [string]: string },
+}
+
 export type DailyDaySpec = {
 	day: number, -- 1..7
 	moneyMinutes: number?, -- minutes de RR
@@ -528,10 +536,11 @@ export type DailyDaySpec = {
 	partyAtOpen: boolean?,
 	speedSeconds: number?, -- Vitesse offerte (durée)
 	decor: ("Common" | "Rare")?, -- décoration de la liste du calendrier (commune) ou rare (exclusive)
-	-- U1 (ACCUEIL_10_MIN §6, DEC-110 A) : objet cosmétique offert (identifiant, ex. "EmileBeanie"), aucun effet d'argent.
-	-- Champ PRÉVU seulement : pas encore donné par DailyGiftService (objet absent du catalogue ; DEC-100 « aucun
-	-- vêtement » à concilier avec le bonnet de Steve, décision du créateur attendue).
-	cosmetic: string?,
+	-- DEC-147 (CALENDRIER_SEMAINES v3.0) : cosmétiques « Héritage de Steve » du cadeau (identifiants de
+	-- Config/SteveLegacy.Items ; rareté lue là-bas). Donnés à TOUS (DEC-148 : cadeaux gratuits, aucune piste payante),
+	-- une seule fois (bits du champ daily, Utilities/LegacyRules.Grant), dans la même écriture que l'état du cadeau.
+	-- Remplace le champ prévu `cosmetic` (U1, jamais branché).
+	cosmetics: { string }?,
 	-- DEC-146 (CALENDRIER_SEMAINES v2.0, variante A, 2026-12-11) : éléments en plus d'un même cadeau.
 	-- chests : coffres GAGNÉS rangés dans la réserve (ChestService.GrantEarned), un par entrée, genres "Pine" | "Alpine" |
 	-- "Summit" | "Glow" (les coffres de glace restent à EconomyShop.FirstGiftIce / IceKeyMilestones) ; mêmes chances et
@@ -558,6 +567,8 @@ export type DailyData = {
 	refCentsPerMin: number, -- revenu de référence : centimes payés par les skieurs par minute de station ouverte,
 	-- moyenne des RefWindowSeconds dernières secondes de la dernière session, hors Fête (posé au départ)
 	decorsOwed: { string }, -- décorations offertes pas encore posées (genres de bâtiment ; pose gratuite, remboursée 0 €)
+	-- DEC-147 : cosmétiques « Héritage de Steve » (absent = aucun ; profils d'avant : clé absente sur le disque).
+	legacy: LegacyData?,
 }
 
 -- Ce que le serveur a donné à l'ouverture (ActionResult.gift : affichage de la carte qui s'ouvre).
@@ -599,6 +610,9 @@ export type DailyGiftResult = {
 	earnedBoostMissed: number?,
 	-- DEC-146 : chocolats de chance du cadeau (dans la réponse : réellement rangés dans le sac).
 	cocoa: number?,
+	-- DEC-147 : cosmétiques « Héritage de Steve » DONNÉS par ce cadeau (identifiants, déjà écrits avec l'état du
+	-- cadeau) ; absent : aucun.
+	cosmetics: { string }?,
 }
 
 -- ===== 8. Tous les champs sauvegardés de la refonte (schéma v9, B2) =====

@@ -21,6 +21,7 @@
 -- (0,02 = +2 %), points de part ou de note en unités. Table gelée en profondeur. Contrôles : tests/unit/Refonte.spec.
 
 local Refonte = require(script.Parent.Parent.Types.Refonte)
+local SteveLegacy = require(script.Parent.SteveLegacy)
 
 type SkillEffect = Refonte.SkillEffect
 type SkillNodeSpec = Refonte.SkillNodeSpec
@@ -506,14 +507,16 @@ local EconomyProgression: ProgressionConfig = {
 		Nodes = NODES,
 	},
 	-- ARBRE §3.1. Remplace la récompense de retour de DEC-029 point 6 (DEC-047) ; jour manqué : rien n'est perdu.
-	-- DEC-146 (créateur, 2026-12-11) : variante A de docs/design/CALENDRIER_SEMAINES.md v2.0 (§1, tableau jour par jour ;
-	-- tools/validation/economy_calendar_weeks_sim.py, variant_a, contrôle K1 Config = simulateur). Valeurs reprises
-	-- EXACTEMENT du tableau par le Lead (fichier de l'économie, à relire par game-economy-designer).
+	-- DEC-147 (créateur, 2026-12-11) : docs/design/CALENDRIER_SEMAINES.md v3.0 (§1, tableau jour par jour ;
+	-- tools/validation/economy_calendar_weeks_sim.py, variant_v3, contrôle K1 Config = simulateur), SAUF le chien de
+	-- Steve du 14e cadeau : Mythique (pas Divin). Valeurs reprises EXACTEMENT du tableau par le Lead (fichier de
+	-- l'économie, à relire par game-economy-designer). Remplace la variante A de DEC-146 (même argent, mêmes boosts et
+	-- coffres, rangés pour que chaque jour vaille au moins la veille ; jour 6 : sommet + 2 chocolats au lieu de Fête 3 min
+	-- + alpin).
 	-- moneyMinutes / moneyMinCents : minutes de recette du revenu de référence, plancher (5 min -> 30 €, 10 min -> 60 €,
 	-- 15 min -> 90 €). chests : coffres gagnés rangés dans la réserve. earnedBoost : boost gagné ×3 (15 min, Config
-	-- EconomyRenown.Boosts.Earned). cocoa : chocolats de chance (2 au plus). Les décors Commun et Rare des jours 5 et 7
-	-- et la Vitesse invisible du jour 4 sont retirés. Objets exclusifs en option aux cadeaux 7 et 14 : PAS tranchés, rien
-	-- de branché.
+	-- EconomyRenown.Boosts.Earned). cocoa : chocolats de chance (2 au plus). cosmetics : famille « Héritage de Steve »
+	-- (Config/SteveLegacy ; rareté lue là-bas), donnés à tous (DEC-148 : cadeaux gratuits, aucune piste payante).
 	-- Cadeau 1 : 20 € de Steve (FirstEverDay1Cents) + Fête ×2 de 300 s lancée à l'ouverture (ou au carnet, option C) +
 	-- coffre en pin. Cadeaux 2 et 3 : coffre de glace Épique+ puis clé de glace, SEULS (EconomyShop.FirstGiftIce) ; leurs
 	-- lignes ci-dessous ne valent que coffres éteints pour le joueur (contenu d'avant DEC-146, inchangé). Cadeau 14 : la
@@ -525,29 +528,85 @@ local EconomyProgression: ProgressionConfig = {
 			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
-			{ day = 4, chests = { "Pine", "Alpine" }, cocoa = 2 },
-			{ day = 5, chests = { "Glow", "Pine" } },
-			{ day = 6, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Alpine" } },
-			{ day = 7, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Glow", "Summit" } },
+			{
+				day = 4,
+				chests = { "Pine", "Alpine" },
+				cocoa = 2,
+				cosmetics = { "SteveSkisRare" },
+			},
+			{ day = 5, chests = { "Glow", "Pine" }, cosmetics = { "SteveSkisEpic" } },
+			{
+				day = 6,
+				moneyMinutes = 5,
+				moneyMinCents = 3000,
+				chests = { "Summit" },
+				cocoa = 2,
+				cosmetics = { "SteveSkisLegendary" },
+			},
+			{
+				day = 7,
+				moneyMinutes = 10,
+				moneyMinCents = 6000,
+				chests = { "Glow", "Summit" },
+				cosmetics = { "SteveSkisMythic" },
+			},
 		},
 		SecondWeek = {
-			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
-			{ day = 2, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Pine" } },
-			{ day = 3, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
-			{ day = 4, partySeconds = 300, partyAtOpen = true, chests = { "Pine", "Pine" }, cocoa = 2 },
-			{ day = 5, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
-			{ day = 6, moneyMinutes = 10, moneyMinCents = 6000, partySeconds = 180, chests = { "Pine" } },
-			{ day = 7, moneyMinutes = 15, moneyMinCents = 9000, chests = { "Glow" } },
+			{
+				day = 1,
+				partySeconds = 300,
+				partyAtOpen = true,
+				chests = { "Pine" },
+				cosmetics = { "SteveEggCabin" },
+			},
+			{
+				day = 2,
+				partySeconds = 300,
+				partyAtOpen = true,
+				chests = { "Pine", "Pine" },
+				cocoa = 2,
+				cosmetics = { "SteveTrailEpic" },
+			},
+			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
+			{
+				day = 4,
+				moneyMinutes = 5,
+				moneyMinCents = 3000,
+				partySeconds = 180,
+				chests = { "Pine" },
+				cosmetics = { "SteveTrailLegendary" },
+			},
+			{ day = 5, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
+			{
+				day = 6,
+				moneyMinutes = 10,
+				moneyMinCents = 6000,
+				partySeconds = 180,
+				chests = { "Pine" },
+				cosmetics = { "SteveTrailMythic" },
+			},
+			{
+				day = 7,
+				moneyMinutes = 15,
+				moneyMinCents = 9000,
+				chests = { "Glow" },
+				cosmetics = {
+					"SteveDogMythic", -- DEC-147 : Mythique
+					"SteveSkisDivine",
+					"SteveTrailDivine",
+				},
+			},
 		},
 		-- Semaine générée (cadeaux 15 à 21, puis 22 à 28…) : boucle à l'identique ; ce qui change, c'est ce qui sort
-		-- des coffres. ≈ 102 min de recette et 8 coffres par semaine (joueur moyen).
+		-- des coffres. Contenu de A rangé du plus petit au plus grand (les deux boosts ×3 en fin de semaine) ; aucun
+		-- cosmétique.
 		Days = {
 			{ day = 1, partySeconds = 300, partyAtOpen = true, chests = { "Pine" } },
-			{ day = 2, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Pine" } },
-			{ day = 3, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
-			{ day = 4, earnedBoost = 3, chests = { "Pine", "Pine" }, cocoa = 2 },
-			{ day = 5, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
-			{ day = 6, moneyMinutes = 10, moneyMinCents = 6000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 2, moneyMinutes = 5, moneyMinCents = 3000, chests = { "Glow" } },
+			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 4, moneyMinutes = 10, moneyMinCents = 6000, chests = { "Pine" } },
+			{ day = 5, moneyMinutes = 10, moneyMinCents = 6000, partySeconds = 180, chests = { "Pine" } },
+			{ day = 6, earnedBoost = 3, chests = { "Pine", "Pine" }, cocoa = 2 },
 			{ day = 7, earnedBoost = 3, chests = { "Glow" } },
 		},
 		FirstEverDay1Cents = 2000,
@@ -1764,6 +1823,7 @@ do
 	-- ×3 à ×5 (liste EconomyRenown.Boosts.Earned vérifiée par la même spec ; pas de require ici, aucun cycle).
 	local CHEST_KINDS: { [string]: boolean } = { Pine = true, Alpine = true, Summit = true, Glow = true }
 	local allDays: { Refonte.DailyDaySpec } = {}
+	local legacySeen: { [string]: boolean } = {}
 	for _, week in { p.Daily.FirstWeek, p.Daily.SecondWeek, p.Daily.Days } do
 		assert(#week == 7, "[Config.EconomyProgression] cadeau du jour : 7 jours par semaine")
 		for index, day in week do
@@ -1780,6 +1840,21 @@ do
 					or (isPositiveInteger(day.earnedBoost) and day.earnedBoost >= 3 and day.earnedBoost <= 5),
 				"[Config.EconomyProgression] Daily : boost gagné ×3 à ×5"
 			)
+			-- DEC-147 : cosmétiques de la famille Héritage (Config/SteveLegacy), chacun donné une seule fois dans tout le
+			-- calendrier (la semaine générée boucle : elle n'en donne jamais).
+			for _, cosmetic in day.cosmetics or {} do
+				local known = false
+				for _, entry in SteveLegacy.Items do
+					known = known or entry.id == cosmetic
+				end
+				assert(known, `[Config.EconomyProgression] Daily : cosmétique inconnu {cosmetic}`)
+				assert(not legacySeen[cosmetic], `[Config.EconomyProgression] Daily : {cosmetic} donné deux fois`)
+				assert(
+					week ~= p.Daily.Days,
+					"[Config.EconomyProgression] Daily : aucun cosmétique dans la semaine générée"
+				)
+				legacySeen[cosmetic] = true
+			end
 			table.insert(allDays, day)
 		end
 	end

@@ -493,6 +493,7 @@ local OWNERS: { [string]: string } = {
 	CounterServe = "Counter",
 	DailyGiftOpen = "Daily",
 	BoostActivate = "Daily",
+	LegacyWear = "Daily", -- DEC-147 : skin « Héritage de Steve » porté (UI/DailyGift)
 	PostHire = "Station",
 	PostTrain = "Station",
 	SkillUnlock = "Station",

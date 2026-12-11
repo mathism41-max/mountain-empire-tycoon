@@ -2751,6 +2751,25 @@ Strings.Refonte = table.freeze({
 		EarnedBoostMissed = "Le boost ×{mult} n'a pas pu être rangé dans ta réserve.",
 		-- 2026-12-10 (soirée de test, UI/ShopTabs) : intercalaires de la Boutique.
 		Tabs = { Daily = "Cadeau du jour", Chests = "Coffres", Potions = "Potions" }, -- Potions : UI/PotionsWindow
+		-- DEC-147 (CALENDRIER_SEMAINES v3.0 ; UI/DailyGiftRules, UI/DailyGift) : famille « Héritage de Steve ». Nom d'un
+		-- objet : « Skis de Steve · Épique » (Item : objet + nom de rareté de Strings.Rarity.Names) ; monument sans rareté.
+		Legacy = {
+			Title = "Héritage de Steve",
+			Objects = {
+				SteveSkis = "Skis de Steve",
+				SteveTrail = "Traînée de poudreuse",
+				SteveDog = "Chien de Steve",
+				SteveEggCabin = "Cabine-œuf de Steve",
+			},
+			Item = "{object} · {rarity}",
+			Tomorrow = "Demain : {name}", -- prochain cosmétique au prochain cadeau
+			Later = "Dans {n} cadeaux : {name}",
+			Progress = "{n}/{total}", -- barre des skins d'un objet (« 1/5 »)
+			Wear = "{object} : {choice}", -- choix du skin porté (bouton : Croix ou clic pour changer)
+			Off = "rangé", -- rien porté pour cet objet
+			New = "Nouveau ! {items}", -- après « Récupérer » : cosmétiques reçus
+			Refused = "Ce skin n'est pas disponible.",
+		},
 	}),
 	-- Carte de retour (lot V1-1, DEC-066 ; UI/OfflineCard). Le montant et la durée viennent du serveur.
 	Offline = table.freeze({

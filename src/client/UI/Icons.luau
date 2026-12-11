@@ -172,6 +172,12 @@ local ICONS: { [string]: IconSpec } = {
 	Poster = icon("📜"),
 	Aurora = icon("🌌"),
 	Radio = icon("📻"),
+	-- DEC-147 : famille « Héritage de Steve » (UI/DailyGift, pastilles du cadeau) : emoji anciens (Unicode 6.0, rendus par
+	-- Roblox) en attendant les icônes de l'Art.
+	LegacySkis = icon("🎿"),
+	LegacyTrail = icon("✨"),
+	LegacyDog = icon("🐶"),
+	LegacyCabin = icon("🚠"),
 }
 
 -- Effet d'une sous-amélioration -> clé d'icône.

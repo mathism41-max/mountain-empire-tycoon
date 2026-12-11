@@ -54,7 +54,16 @@
 --   (streak) est écrit AVANT. Migration au chargement : nextDay et cycle déduits de streak (DailyRules.Migrate), le
 --   joueur garde son numéro de cadeau.
 --
--- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce.
+-- - DEC-147 (créateur, 2026-12-11 ; CALENDRIER_SEMAINES v3.0) : cosmétiques « Héritage de Steve » (skins des skis et
+--   de la traînée de Steve, cabine-œuf, chien ; Config/SteveLegacy, Utilities/LegacyRules). Donnés par DailyRules.Open
+--   DANS le nouvel état du cadeau (daily.legacy, même écriture que la série : jamais redonnés après une reconnexion ou
+--   un changement de serveur ; état rétabli = cosmétique pas donné). DEC-148 : cadeaux gratuits, aucune piste payante.
+--   Migration au chargement : cosmétiques des cadeaux déjà ouverts (DailyRules.RetroLegacy). LegacyWear(object, choice) : choix du skin porté parmi ceux possédés
+--   (LegacyRules.Choose ; refus "NotLoaded" | "Invalid" | "NotOwned"). Attributs publiés pour tous les clients
+--   (LegacyRules.Publish) : le skin porté se voit sur les autres joueurs (Controllers/LegacyController).
+--
+-- Remotes : DailyGiftOpen, LegacyWear. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed, DailyIce,
+-- LegacyOwned, LegacySkis, LegacyTrail, LegacyDog, LegacyCabin.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -66,6 +75,7 @@ local Chest = require(Shared.Types.Chest)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local LegacyRules = require(Shared.Utilities.LegacyRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadRules = require(Shared.Utilities.PadRules)
@@ -130,6 +140,13 @@ local function publish(player: Player, daily: DailyData)
 		then (if floor == "Epic" then "IceEpic" else "IceKey")
 		else ""
 	player:SetAttribute(PATTR.DailyIce, ice)
+	-- DEC-147 : famille « Héritage de Steve » (lue par tous les clients : skins portés visibles des autres joueurs).
+	local legacy = LegacyRules.Publish(daily.legacy)
+	player:SetAttribute(PATTR.LegacyOwned, legacy.owned)
+	player:SetAttribute(PATTR.LegacySkis, legacy.skis)
+	player:SetAttribute(PATTR.LegacyTrail, legacy.trail)
+	player:SetAttribute(PATTR.LegacyDog, legacy.dog)
+	player:SetAttribute(PATTR.LegacyCabin, legacy.cabin)
 end
 
 local function store(player: Player, data: any, daily: DailyData)
@@ -140,11 +157,17 @@ end
 
 -- DEC-146 : au chargement, jour et cycle déduits de la série (le numéro du cadeau ne change jamais), puis publiés.
 local function migrate(player: Player, data: any)
-	local daily, changed = DailyRules.Migrate(data.daily)
+	local before = data.daily
+	local daily, changed = DailyRules.Migrate(before)
 	if changed then
 		print(
 			`[DailyGift] {player.UserId} : jour du cadeau recalé sur la série {daily.streak} (jour {daily.nextDay})`
 		)
+		-- DEC-147 : cosmétiques des cadeaux déjà ouverts, donnés une fois (journalisés).
+		local _, retro = DailyRules.RetroLegacy(before.legacy, before.streak)
+		if #retro > 0 then
+			print(`[DailyGift] {player.UserId} : héritage de Steve rattrapé : {table.concat(retro, ", ")}`)
+		end
 		store(player, data, daily)
 	else
 		publish(player, daily)
@@ -334,6 +357,26 @@ local function onDailyGiftOpen(player: Player)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
 end
 
+-- DEC-147 : LegacyWear(object, choice) : skin porté parmi ceux possédés (forme vérifiée par Net :
+-- LegacyRules.IsValidWearRequest ; possession et objet : LegacyRules.Choose). Rien ne s'achète, aucun argent.
+local function onLegacyWear(player: Player, object: string, choice: string)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		reply(player, { action = "LegacyWear", ok = false, error = "NotLoaded" })
+		return
+	end
+	local data = profile.Data
+	local ok, refusal, legacy = LegacyRules.Choose(data.daily.legacy, object, choice)
+	if not ok or legacy == nil then
+		reply(player, { action = "LegacyWear", ok = false, error = (refusal or "Invalid") :: any })
+		return
+	end
+	local daily = table.clone(data.daily)
+	daily.legacy = legacy
+	store(player, data, daily)
+	reply(player, { action = "LegacyWear", ok = true })
+end
+
 -- Créateur, 2026-12-11 (option C) : achat du carnet (PadService, plaque « Notebook », une seule fois par profil). Si au
 -- moins un cadeau a déjà été ouvert, la Fête du 1er cadeau (gardée à son ouverture) démarre maintenant, durée exacte
 -- (Days[1].partySeconds) ; rien n'a pu démarrer (reste max, plafond du jour) : réserve, comme à l'ouverture. Renvoie les
@@ -411,7 +454,7 @@ end
 DailyGiftService.Help = table.freeze({
 	"DailySet(série?, jour?, prêtDans?, joueur?) : Studio + store de test : cadeaux déjà ouverts (0..100000), prochain "
 		.. "jour (1..7, DEC-146 : place la série sur ce jour de sa semaine), secondes avant « prêt » (0 = prêt maintenant, -1 = jamais ouvert) ; nil = inchangé (S3-29)",
-	"Daily(joueur?) : état du cadeau du jour, prochain coffre de glace, anomalies d'ouverture",
+	"Daily(joueur?) : état du cadeau du jour, prochain coffre de glace, héritage de Steve, anomalies d'ouverture",
 })
 
 function DailyGiftService.Register(
@@ -431,6 +474,9 @@ function DailyGiftService.Register(
 			nextIce = ice,
 			chestsOn = ChestService.IsOn(player),
 			reserve = reserveText(player), -- DEC-146 : coffres par genre et chocolats dans le sac
+			-- DEC-147 : héritage de Steve (possédés, portés).
+			legacy = if daily then LegacyRules.Publish(daily.legacy) else nil,
+			legacyWorn = if daily and daily.legacy then table.clone(daily.legacy.worn) else nil,
 			anomalies = table.clone(stats),
 		}
 	end
@@ -476,6 +522,7 @@ end
 
 function DailyGiftService.Start()
 	Net.OnServerEvent(Network.Names.DailyGiftOpen, RefonteRequests.Validators.DailyGiftOpen, onDailyGiftOpen)
+	Net.OnServerEvent(Network.Names.LegacyWear, LegacyRules.IsValidWearRequest, onLegacyWear)
 	EconomyService.BalanceChanged:Connect(onBalanceChanged)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player, profile: PlayerDataService.Profile)
 		windows[player] = { cents = {}, pending = 0 }
