@@ -21,6 +21,7 @@
 --   SpotlightRules.Step(state, spec, now, input): (State, Event?)
 --   SpotlightRules.Pick(states, eligible): string?          -- aide à montrer (une seule)
 --   SpotlightRules.Ending(event): "Finished" | "Skipped" | nil  -- 2e argument de CinematicSeen (mesure)
+--   SpotlightRules.Persist(event, shownFor, persistSelf): (boolean, ending?)  -- « déjà vu » à envoyer au serveur ?
 
 export type Form = "World" | "Ui"
 export type NotionSpec = {
@@ -43,6 +44,11 @@ SpotlightRules.ArrowAfter = 10 -- s d'aide montrée sans geste : petite flèche 
 SpotlightRules.SkipHoldSeconds = 0.6 -- s : maintenir Rond pour passer (manette)
 SpotlightRules.FirstDelay = 3 -- s : tout premiers gestes
 SpotlightRules.LaterDelay = 8 -- s : gestes suivants
+-- Bug du créateur (2026-12-11, joueur de retour) : une aide MONTRÉE puis rangée sans geste (fenêtre ouverte par-dessus,
+-- menu ouvert par un raccourci, cadeau du jour après la carte « Pendant ton absence ») n'était jamais marquée vue : elle
+-- revenait à chaque session. Rangée après au moins SeenAfter s à l'écran, elle compte comme vue (Persist) ; en dessous,
+-- c'est un clignotement (cible invisible un instant) et l'aide peut revenir.
+SpotlightRules.SeenAfter = 1 -- s
 
 local FIRST = SpotlightRules.FirstDelay
 local LATER = SpotlightRules.LaterDelay
@@ -135,6 +141,29 @@ function SpotlightRules.Ending(event: Event?): ("Finished" | "Skipped")?
 		return "Skipped"
 	end
 	return nil
+end
+
+-- « Déjà vu » à envoyer au serveur (Remote CinematicSeen) après l'événement `event`, et la façon de finir (mesure).
+-- `shownFor` : secondes passées à l'écran (Shown puis Arrow) avant l'événement ; `persistSelf` : le geste fait SEUL ne
+-- se relit pas dans l'état répliqué (notions d'interface, guichet), il faut donc l'envoyer.
+-- - Succeeded, Skipped : toujours (une aide réussie ou passée ne revient jamais).
+-- - SelfDone : seulement si `persistSelf` (sinon le geste se relit à chaque session).
+-- - Hidden : si l'aide est restée au moins SeenAfter s à l'écran ; sans façon de finir (la mesure HintFinished /
+--   HintSkipped ne compte que les aides réussies ou passées).
+function SpotlightRules.Persist(
+	event: Event?,
+	shownFor: number,
+	persistSelf: boolean
+): (boolean, ("Finished" | "Skipped")?)
+	if event == "Succeeded" or event == "Skipped" then
+		return true, SpotlightRules.Ending(event)
+	elseif event == "SelfDone" then
+		return persistSelf, SpotlightRules.Ending(event)
+	elseif event == "Hidden" then
+		local seen = typeof(shownFor) == "number" and shownFor == shownFor and shownFor >= SpotlightRules.SeenAfter
+		return seen, nil
+	end
+	return false, nil
 end
 
 -- Une seule aide à la fois : une notion n'a le droit d'avancer vers « Shown » que si aucune autre n'est à l'écran.
