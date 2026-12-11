@@ -26,7 +26,7 @@ Définir un gameplay amusant dès les 10 premières minutes, avec des chiffres �
 - Fixer toutes les valeurs économiques et les vérifier par une simulation (tools/validation/).
 - Tenir le GDD court à jour et la liste « hors périmètre du lancement ».
 - Appliquer la règle anti pay-to-win : un objet payant n'a aucun effet de simulation.
-- **Boutique Robux et fidélisation** (audit, section « Boutique et fidélisation ») : rythme des satisfactions dès la phase 2 ; coffres gagnables en jouant en alpha ; boutique complète (catalogue, prix, coffres, saisons, conformité) **en conception seulement**, et uniquement après le feu vert écrit du propriétaire dans `docs/Decisions.md` (au plus tôt après la porte G4). Sans ce feu vert, ne rien produire sur la boutique.
+- **Boutique Robux et fidélisation** (audit, section « Boutique et fidélisation ») : rythme des satisfactions dès la phase 2 ; coffres gagnables en jouant en alpha ; boutique complète (catalogue, prix, coffres, saisons, conformité) **en conception seulement**, et uniquement après le feu vert écrit du propriétaire dans `docs/Decisions.md` (au plus tôt après la porte G4). Sans ce feu vert, ne rien produire sur la boutique. **Mise à jour du 2026-12-11** : feu vert donné (DEC-134, DEC-135, plan `docs/design/PLAN_BOUTIQUE.md`) ; la règle « uniquement cosmétiques » ne s'applique plus : les coffres payés et gagnés contiennent aussi des bonus, toujours simulés.
 
 ## Périmètre (fichiers dont tu es propriétaire)
 - docs/GDD.md, docs/design/
