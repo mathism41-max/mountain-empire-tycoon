@@ -289,3 +289,20 @@ Collisions : dossier `Colliders`, 1 Parts invisibles (Stop) ; aucune MeshPart ne
 - Le petit train garde la forme compacte du train du village (1 voiture motrice, 5,3 m) : la planche 224 montre une automotrice un peu plus longue ; skis latéraux non posés sur le train.
 - Les bus ont des chaînes sur la planche 224 : non modélisées (roues simples).
 - Occlusion ambiante non cuite ; neige en matière Snow (pas de texture).
+
+## Résultat de l'import (Studio Director, 2026-12-11 vers 05:50 heure de Paris, accord du créateur : « c'est parfait comme ça »)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 552). Pas encore vérifié en jeu (le code du nouveau début est derrière `Features.NewStart = false`).
+
+Envoi Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX ; tous **Approved**. Insertion par `InsertService:LoadAsset` dans `MET_ImportStaging` (vide après), `FinishImport` (± 2 %), puis finition : le corps des scripts `finish_*_studio.luau` étant identique, il est rangé une fois dans `ServerStorage.DevTools.FinishKit` et appelé avec la table SPECS du lot (Selection non utilisée).
+
+| Modèle | Asset ID | Taille après FinishImport | MeshParts | Finition |
+|---|---|---|---|---|
+| `MET_Debut_Shuttle_Minibus` → Shuttle | 112179690612973 | 8,62 × 10,93 × 19,04 | 10 / 10 | 1 collision, 4 repères |
+| `MET_Debut_Shuttle_Coach` → Shuttle | 115887082857508 | 10,22 × 13,70 × 40,00 | 10 / 10 | 1 collision, 4 repères |
+| `MET_Debut_Shuttle_RackTrain` → Shuttle | 125856190713105 | 10,70 × 15,40 × 19,20 | 9 / 9 | 0 collision, 13 repères |
+| `MET_Place_ShuttleQuay_A` → Place | 117259354812152 | 100,00 × 3,37 × 15,00 | 6 / 6 | 1 SA, 1 collision, 10 repères |
+| `MET_Place_RackTrack_7` → Place | 132018799616785 | 10,00 × 0,85 × 25,00 | 5 / 5 | 1 SA, 1 collision, 2 repères |
+| `MET_Place_RackTrack_End` → Place | 83446679077357 | 8,40 × 5,80 × 6,67 | 5 / 5 | 1 collision, 1 repère |
+
+Dossier créé : `ReplicatedStorage.MET_Assets.Shuttle`. Capture : `import-debut-studio-navettes-2026-12-11.jpg`.

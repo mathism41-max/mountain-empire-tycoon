@@ -272,3 +272,19 @@ Le contenu réel de `ReplicatedStorage.MET_Assets` dans le place n'a **pas** ét
 - La planche montre des tasses et bouteilles en détail : ici des cylindres simples (lisibles de loin seulement).
 - Le café, le guichet, les barrières et la gare du téléski ne sont pas refaits (existants gardés).
 - Occlusion ambiante non cuite ; neige en matière Snow (pas de texture).
+
+## Résultat de l'import (Studio Director, 2026-12-11 vers 05:50 heure de Paris, accord du créateur : « c'est parfait comme ça »)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 552). Pas encore vérifié en jeu (le code du nouveau début est derrière `Features.NewStart = false`).
+
+Envoi Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX ; tous **Approved**. Insertion par `InsertService:LoadAsset` dans `MET_ImportStaging` (vide après), `FinishImport` (± 2 %), puis finition : le corps des scripts `finish_*_studio.luau` étant identique, il est rangé une fois dans `ServerStorage.DevTools.FinishKit` et appelé avec la table SPECS du lot (Selection non utilisée).
+
+| Modèle | Asset ID | Taille après FinishImport | MeshParts | Finition |
+|---|---|---|---|---|
+| `MET_Place_BigTree_A` → Place | 100601439694516 | 11,87 × 33,80 × 11,97 | 12 / 12 | 0 SA, 2 collisions, 5 repères |
+| `MET_Place_Campfire_A` → Place | 112862924568787 | 13,43 × 2,95 × 12,72 | 7 / 7 | 1 SA, 3 collisions, 6 repères |
+| `MET_Place_LogBench_A` → Place | 95660955242682 | 6,40 × 2,59 × 1,56 | 3 / 3 | 1 SA, 1 collision, 2 repères |
+| `MET_Place_Buvette_A` → Place | 98377738899860 | 25,38 × 14,63 × 16,79 | 11 / 11 | 3 SA, 12 collisions, 11 repères |
+| `MET_Place_ShuttleShelter_A` → Place | 138152408097214 | 18,30 × 11,40 × 8,33 | 14 / 14 | 6 SA, 7 collisions, 8 repères, 5 pièces `Decor` cachées |
+
+Dossier créé : `ReplicatedStorage.MET_Assets.Place`. Captures : `import-debut-studio-arche-2026-12-11.jpg`, `import-debut-studio-navettes-2026-12-11.jpg` (au fond).

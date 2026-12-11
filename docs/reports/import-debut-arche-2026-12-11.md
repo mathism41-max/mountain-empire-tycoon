@@ -136,3 +136,15 @@ Attribut `MET_Layers` posé sur le Model (niveau:couches). Montrer une couche : 
 - Les drapeaux des partenaires sont rouges (une seule matière par MeshPart) et vierges.
 - Le rendu du soir ajoute 4 lampes de rendu seulement : dans le jeu, la lueur vient des lumières du code.
 - Occlusion ambiante non cuite ; neige et glaçons en matière Snow (pas de texture).
+
+## Résultat de l'import (Studio Director, 2026-12-11 vers 05:50 heure de Paris, accord du créateur : « Non, je trouve ça beau. On repeaufinera tout dans Roblox Studio. Mais c'est parfait comme ça. »)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 552). Pas encore vérifié en jeu (le code du nouveau début est derrière `Features.NewStart = false`).
+
+Envoi Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX ; tous **Approved**. Insertion par `InsertService:LoadAsset` dans `MET_ImportStaging` (vide après), `FinishImport` (± 2 %), puis finition : le corps des scripts `finish_*_studio.luau` étant identique, il est rangé une fois dans `ServerStorage.DevTools.FinishKit` et appelé avec la table SPECS du lot (Selection non utilisée).
+
+| Modèle | Asset ID | Taille après FinishImport | MeshParts | Finition |
+|---|---|---|---|---|
+| `MET_Landmark_WelcomeArch_B` → Landmarks | 88860294942688 | 56,89 × 36,20 × 12,40 | 14 / 14 | 6 SurfaceAppearance, 11 collisions, 16 repères, 8 pièces de couches cachées, 1 vitre éteinte, attribut `MET_Layers` |
+
+Capture : `import-debut-studio-arche-2026-12-11.jpg` (façade vers −Z, à l'endroit, niveau 0 : lanternes éteintes). Qualité basse non capturée.

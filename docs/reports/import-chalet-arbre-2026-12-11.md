@@ -332,3 +332,20 @@ Relief mesuré par `py -I tools/blender/check_chalet_arbre_sites.py` (relief nat
 - Rondins clairs et marches texturés (SurfaceAppearance déjà envoyées `rough_wood`) ; tronc, toit, sapin, pierre en matières Roblox ; occlusion ambiante non cuite.
 - Fumée, neige qui tombe et vapeur du chocolat : repères seulement (`Smoke_1`, `CrownSnow`, `Cocoa`).
 - Emplacements : relief naturel seulement, bruit non recopié ; le côté Lac au sud de z = −120 m n'est pas mesuré.
+
+## Résultat de l'import (Studio Director, 2026-12-11 vers 05:50 heure de Paris, accord du créateur : « Oui, pour les 2 chalets et l'arbre, on importe ça, comme ça. »)
+
+Statut : **importé dans Studio** (MET_Sandbox, version du place 552). Pas encore vérifié en jeu (le code du nouveau début est derrière `Features.NewStart = false`).
+
+Envoi Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX ; tous **Approved**. Insertion par `InsertService:LoadAsset` dans `MET_ImportStaging` (vide après), `FinishImport` (± 2 %), puis finition : le corps des scripts `finish_*_studio.luau` étant identique, il est rangé une fois dans `ServerStorage.DevTools.FinishKit` et appelé avec la table SPECS du lot (Selection non utilisée).
+
+| Modèle | Asset ID | Taille après FinishImport | MeshParts | Finition |
+|---|---|---|---|---|
+| `MET_TreeChalet_A_Tree` | 124835248783108 | 47,00 × 58,07 × 47,00 | 9 / 9 | 1 SA, 73 collisions, 6 repères |
+| `MET_TreeChalet_A_Cabin_Light` | 78950052603407 | 47,00 × 58,00 × 47,00 | 7 / 7 | 2 SA, 19 collisions, 8 repères |
+| `MET_TreeChalet_A_Cabin_Dark` | 85027735124581 | 47,00 × 58,00 × 47,00 | 6 / 6 | 1 SA, 19 collisions, 8 repères |
+| `MET_TreeChalet_B_Tree` | 115148522333135 | 47,00 × 66,07 × 47,00 | 9 / 9 | 1 SA, 80 collisions, 9 repères |
+| `MET_TreeChalet_B_Cabin_Light` | 106026131353283 | 47,00 × 66,00 × 47,00 | 7 / 7 | 2 SA, 19 collisions, 9 repères |
+| `MET_TreeChalet_B_Cabin_Dark` | 99355026785601 | 47,00 × 66,00 × 47,00 | 6 / 6 | 1 SA, 19 collisions, 9 repères |
+
+Dossier créé : `ReplicatedStorage.MET_Assets.TreeChalet` (rangé par FinishImport). Les collisions ont été passées en position + angles XYZ (écart mesuré ≤ 0,0001 sur deux rampes témoins) ; nombres identiques à la fiche (73, 80, 19). Capture : `import-chalet-arbre-studio-2026-12-11.jpg`. Montée de l'escalier par un avatar : **non vérifiée**. Le code (V1Look TREEHOUSE, sites, clairière) reste à faire par le Lead.
