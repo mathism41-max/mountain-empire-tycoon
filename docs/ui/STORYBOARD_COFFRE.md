@@ -184,13 +184,13 @@ Place réservée dans le temps validé : **Mythique 1,7 s, Divin 2,4 s, Limited 
 
 La roue démarre à la fin du plan 6, quand le dernier objet est posé ; son accélération fait encore partie du tronc commun. Le ralentissement est plus long pour les raretés hautes (le suspense est déjà monté). Toutes les valeurs sont des réglages de Config, à ajuster au premier Play sans changer les totaux validés.
 
-## 5. Passer (Croix) et plusieurs coffres
+## 5. Passer (Rond) et plusieurs coffres
 
-**Passer** (Croix ; aussi Espace et Entrée au clavier, bouton « Passer » en bas à droite à la souris et au toucher, comme aujourd'hui) :
+**Passer** (**Rond** à la manette, décision du créateur, DEC-160 point 5 : la Croix ne passe plus rien dans l'arène ; aussi Espace et Entrée au clavier, bouton « Passer » en bas à droite à la souris et au toucher) :
 - Pendant les plans 1 à 11 : **coupe le tourbillon et montre tout de suite l'objet**. Déroulé : fondu court 0,15 s (vers le blanc de glace, ou vers le noir si « Réduire les flashs »), la grotte prend **directement** la couleur gagnée (et le look obsidienne si Limited), caméra au cadrage de révélation, **explosion raccourcie à 0,4 s sans ralenti** (on garde la récompense), puis révélation. **Objet montré moins de 0,6 s après l'appui.**
 - L'appui qui a ouvert le coffre ne passe rien (garde de 0,35 s déjà en place).
-- Pendant la révélation, Croix active le bouton principal de la carte (comportement actuel de la carte).
-- Question au créateur : on garde **Rond** pour passer aussi (c'est le cas aujourd'hui) ou seulement Croix ?
+- Pendant la révélation d'un coffre seul, Croix active le bouton principal de la carte (comportement actuel de la carte). Dans un lot, les cartes n'ont pas de bouton : Rond passe au coffre suivant, puis « ◯ Continuer » mène au résumé.
+- ~~Question au créateur : Rond ou seulement Croix ?~~ **Tranché (11:51 UTC) : Rond seulement** ; les guides, eux, se passent toujours avec la Croix (DEC-157).
 
 **Plusieurs coffres à la suite** (lot, ou réglage « Ouverture rapide ») : **3 s au plus par coffre, révélation comprise** (DEC-122).
 
@@ -253,6 +253,6 @@ Le code actuel (`Config/ChestArena`, `Utilities/ChestArenaRules`, `Controllers/C
 ## 9. Questions au créateur (avant le code)
 
 1. Valider le principe de l'**escalier des couleurs** (la rareté se dévoile marche par marche au milieu de la roue).
-2. **Rond** passe aussi la scène (comme aujourd'hui), ou seulement Croix ?
+2. ~~**Rond** passe aussi la scène, ou seulement Croix ?~~ Tranché : **Rond seulement** (DEC-160 point 5).
 3. **Lots de coffres** : garder la grotte ouverte d'un coffre à l'autre (§5) au lieu des bandes ?
 4. **Séquences spéciales** (plan 11) : les trois pistes (braise, aurore, éclipse) sont-elles un bon point de départ pour les scénariser ensemble ?

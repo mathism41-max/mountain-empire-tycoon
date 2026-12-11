@@ -42,6 +42,12 @@
 --   RarityReveal.IsOpen(): boolean
 --   RarityReveal.SetHold(on)              -- arène des coffres (DEC-133) : les autres déblocages attendent la fin de la
 --                                         --   scène ; item.inArena = true : carte compacte en bas, titre en haut
+-- Arène (DEC-160) : le son Reveal<Rareté> (et la cloche des hautes raretés) est joué par l'ARÈNE, calé sur l'explosion :
+--   ici, rien n'est rejoué quand item.inArena (sinon il passait deux fois). Les sons du givre restent.
+-- Lot dans l'arène (DEC-160 point 5) : item.chain = true (avec inArena) : la carte de chaque coffre s'affiche à l'instant
+--   de ChestArenaController.ChestRevealed(n), sans bouton et sans « Passer » (Rond et Espace vont à UI/ChestArenaSkip, qui
+--   passe au coffre suivant) ; la suivante la remplace (Play puis Close(true), sans clignotement) ; le résumé de fin
+--   (UI/ChestStrips) donne les boutons Poser / Équiper / Sac.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -92,6 +98,8 @@ export type Item = {
 	-- compacte (sans image : l'objet est sur son socle) et les boutons en bas ; ni voile ni rayons par-dessus la scène
 	-- (RarityRevealRules.ForArena). Passe devant la file et n'attend pas les autres fenêtres.
 	inArena: boolean?,
+	-- Lot dans l'arène (DEC-160 point 5, UI/ChestOpening) : carte d'information seulement (voir l'en-tête).
+	chain: boolean?,
 }
 
 export type Callbacks = {
@@ -190,6 +198,7 @@ local engraveBase = ""
 local engraveFrom = 0
 local engraveFor = 0
 local arenaMode = false -- déblocage en cours venu de l'arène des coffres (carte compacte)
+local chainMode = false -- carte d'un lot dans l'arène : information seulement, aucune touche, aucun bouton
 local holdOthers = false -- RarityReveal.SetHold : les déblocages ordinaires attendent la fin de la scène
 
 -- ===== Construction (une fois) =====
@@ -754,14 +763,18 @@ local function doBurst(p: RarityRevealRules.Plan)
 	burstSparks(p)
 	shockwaves(p)
 	rainLeft = p.sparkleRain
-	Feedback.PlayTone(p.sound, p.soundVolume, p.soundPitch)
-	local extra = p.extraSound
-	if extra then
-		task.delay(0.25, function()
-			if plan == p then
-				Feedback.PlayTone(extra, p.soundVolume * 0.8, 1)
-			end
-		end)
+	-- Dans l'arène (DEC-160) : le son de la rareté (et la cloche) est joué par l'arène, calé sur l'explosion ; le rejouer
+	-- ici le faisait passer deux fois. Le son du givre (variantSound) reste : l'arène ne le connaît pas.
+	if not arenaMode then
+		Feedback.PlayTone(p.sound, p.soundVolume, p.soundPitch)
+		local extra = p.extraSound
+		if extra then
+			task.delay(0.25, function()
+				if plan == p then
+					Feedback.PlayTone(extra, p.soundVolume * 0.8, 1)
+				end
+			end)
+		end
 	end
 	local variantSound = p.variantSound
 	if variantSound then
@@ -828,6 +841,9 @@ local function showCard()
 	cardShownAt = os.clock()
 	revealName()
 	skipButton.Visible = false
+	if chainMode then
+		return -- lot dans l'arène : carte d'information, aucun bouton (le résumé de fin les donne)
+	end
 	buttons.Visible = true
 	local entry = current
 	local callbacks: Callbacks = if entry and entry.callbacks then entry.callbacks else {}
@@ -940,7 +956,7 @@ end
 -- ===== Entrées =====
 
 local function onInput(input: InputObject, processed: boolean)
-	if current == nil then
+	if current == nil or chainMode then
 		return
 	end
 	local key = input.KeyCode
@@ -984,6 +1000,7 @@ local function start(entry: Entry)
 		{ variant = entry.item.variant, secret = entry.item.secret }
 	)
 	arenaMode = entry.item.inArena == true
+	chainMode = arenaMode and entry.item.chain == true
 	if arenaMode then
 		p = RarityRevealRules.ForArena(p)
 	end
@@ -1052,7 +1069,7 @@ local function start(entry: Entry)
 	ribbonLabel.Text = `{RarityRevealRules.Name(p.rarity, R)}  {RarityRevealRules.Pips(p.rarity)}`
 	noteLabel.Text = note(entry.item)
 	cardStroke.Thickness = 2 + p.rank + p.frost
-	skipButton.Visible = true
+	skipButton.Visible = not chainMode
 	buttons.Visible = false
 	veilGui.Enabled = true
 	fxGui.Enabled = true
@@ -1064,7 +1081,7 @@ local function start(entry: Entry)
 	-- Coffre déjà secoué dans le monde (UI/ChestOpening) : on commence à l'éclatement, sans le coffre dessiné.
 	startClock = if fromChest then os.clock() - p.build else os.clock()
 	chest.Visible = not fromChest
-	if gamepad() then
+	if gamepad() and not chainMode then
 		GuiService.SelectedObject = skipButton
 	end
 end
@@ -1179,6 +1196,7 @@ function RarityReveal.Play(item: Item, callbacks: Callbacks?)
 			fromChest = item.fromChest,
 			fast = item.fast,
 			inArena = item.inArena,
+			chain = item.chain,
 		})
 		return
 	end

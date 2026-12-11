@@ -24,7 +24,8 @@
 -- API :
 --   ChestStrips.Init(deps)
 --   ChestStrips.SetPool(pool)              -- { [rareté]: { "rbxassetid://…" } } : images des cartes de remplissage
---   ChestStrips.Play(batch, callbacks?, options?)
+--   ChestStrips.Play(batch, callbacks?, options?)  -- batch.summaryOnly = true (DEC-160 point 5) : le résumé seul, sans
+--                                          --   bandes, ni son, ni givre, ni rayon (l'arène les a déjà donnés)
 --   ChestStrips.Skip()                     -- va au résumé
 --   ChestStrips.Again()                    -- « Ouvrir encore » (résumé ; coffres en réserve seulement, DEC-097 pt 28)
 --   ChestStrips.Close()
@@ -81,6 +82,9 @@ export type Batch = {
 	results: { Result },
 	title: string?, -- titre au-dessus des bandes (coffre de glace) ; sinon « Ouverture de… »
 	note: string?, -- ligne de garantie, sous les bandes (neutre)
+	-- DEC-160 point 5 : le lot vient de passer par l'arène (UI/ChestOpening) ; seul le résumé reste (les boutons Poser /
+	-- Équiper / Sac du meilleur gain, « Ouvrir encore »). Son, vibration, givre et rayon : déjà donnés par l'arène.
+	summaryOnly: boolean?,
 }
 
 export type Callbacks = {
@@ -1010,29 +1014,37 @@ local function showSummary()
 		(pop :: UIScale).Scale = 0.7
 		tween(pop :: UIScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
-	-- Son, vibration, givre et rayon du meilleur gain (une fois pour tout le lot).
-	Feedback.PlayTone(plan.sound, plan.soundVolume, plan.soundPitch)
-	local extra = plan.extraSound
-	if extra then
-		task.delay(0.25, Feedback.PlayTone, extra, plan.soundVolume * 0.8, 1)
-	end
-	local variantSound = plan.variantSound
-	if variantSound then
-		task.delay(0.15, Feedback.PlayTone, variantSound, plan.soundVolume, 1)
-	end
-	Feedback.PlayPulses(plan.haptic, 1)
-	local frostLevel = ChestOpeningRules.BestFrost(results :: any)
-	local frostPlan = if frostLevel > 0 then FrostScreen.Play(frostLevel, entry.options) else nil
-	engraveFrom = os.clock() + (if frostPlan and frostPlan.engraveAt >= 0 then frostPlan.engraveAt else 0.4)
-	engraveFor = if frostPlan then frostPlan.engrave else 0.6
-	if engraveText then
-		bestVariant.Text = engraveBase
-	end
-	-- Rayon au-dessus du joueur dès Légendaire (le grand rayon du diamant au-dessus de la station vient du serveur).
-	local player = Players.LocalPlayer
-	local bestRarity = ChestOpeningRules.BestRarity(results :: any)
-	if player and RarityRevealRules.Rank(bestRarity) >= RarityRevealRules.LimitedRank then
-		RarityBeam.Show(player, bestRarity, false)
+	-- Son, vibration, givre et rayon du meilleur gain (une fois pour tout le lot). Résumé seul (lot passé par l'arène,
+	-- DEC-160 point 5) : l'arène et ses cartes les ont déjà donnés, on ne les rejoue pas ; le numéro gravé reste lisible.
+	if entry.batch.summaryOnly == true then
+		if engraveText then
+			bestVariant.Text = `{engraveBase} · {engraveText}`
+			engraveText = nil
+		end
+	else
+		Feedback.PlayTone(plan.sound, plan.soundVolume, plan.soundPitch)
+		local extra = plan.extraSound
+		if extra then
+			task.delay(0.25, Feedback.PlayTone, extra, plan.soundVolume * 0.8, 1)
+		end
+		local variantSound = plan.variantSound
+		if variantSound then
+			task.delay(0.15, Feedback.PlayTone, variantSound, plan.soundVolume, 1)
+		end
+		Feedback.PlayPulses(plan.haptic, 1)
+		local frostLevel = ChestOpeningRules.BestFrost(results :: any)
+		local frostPlan = if frostLevel > 0 then FrostScreen.Play(frostLevel, entry.options) else nil
+		engraveFrom = os.clock() + (if frostPlan and frostPlan.engraveAt >= 0 then frostPlan.engraveAt else 0.4)
+		engraveFor = if frostPlan then frostPlan.engrave else 0.6
+		if engraveText then
+			bestVariant.Text = engraveBase
+		end
+		-- Rayon au-dessus du joueur dès Légendaire (le grand rayon du diamant au-dessus de la station vient du serveur).
+		local player = Players.LocalPlayer
+		local bestRarity = ChestOpeningRules.BestRarity(results :: any)
+		if player and RarityRevealRules.Rank(bestRarity) >= RarityRevealRules.LimitedRank then
+			RarityBeam.Show(player, bestRarity, false)
+		end
 	end
 	if gamepad() then
 		GuiService.SelectedObject = if choice.primary then primaryButton else laterButton
@@ -1167,7 +1179,8 @@ local function onInput(input: InputObject, processed: boolean)
 		if back or go then
 			ChestStrips.Skip()
 		end
-	elseif back or go then
+	elseif (back or go) and os.clock() - summaryShownAt >= PRIMARY_GUARD then
+		-- Garde 0,4 s : les appuis qui passaient les coffres de l'arène (lot) ne ferment pas le résumé d'emblée.
 		Feedback.Play("UiConfirm")
 		ChestStrips.Close()
 	end
@@ -1219,7 +1232,14 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 	local o: ChestOpeningRules.Options = options or {}
 	local note = if typeof(batch.note) == "string" and batch.note ~= "" then batch.note else nil
 	current = {
-		batch = { kind = batch.kind, odds = batch.odds, results = results, title = batch.title, note = note },
+		batch = {
+			kind = batch.kind,
+			odds = batch.odds,
+			results = results,
+			title = batch.title,
+			note = note,
+			summaryOnly = batch.summaryOnly == true,
+		},
 		callbacks = callbacks or {},
 		options = o,
 	}
@@ -1232,9 +1252,28 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 	summary.Visible = false
 	veilGui.Enabled = true
 	gui.Enabled = true
-	placeStrips(count, note ~= nil)
 	local t = ChestOpeningRules.StripTiming(count, o)
 	timing = t
+	if batch.summaryOnly == true then
+		-- DEC-160 point 5 : le lot a joué dans l'arène ; le résumé seul (pas de bandes, pas de « Passer »).
+		startClock = os.clock()
+		previousSelection = GuiService.SelectedObject
+		if stepConnection == nil then
+			stepConnection = RunService.RenderStepped:Connect(function()
+				local ok, err = pcall(step)
+				if not ok then
+					warn(`[ChestStrips] {err}`)
+					ChestStrips.Close()
+				end
+			end)
+		end
+		if inputConnection == nil then
+			inputConnection = UserInputService.InputBegan:Connect(onInput)
+		end
+		showSummary()
+		return
+	end
+	placeStrips(count, note ~= nil)
 	local l = layoutNow :: ChestOpeningRules.StripLayout
 	local random = Random.new()
 	local half = (l.slots - 1) / 2

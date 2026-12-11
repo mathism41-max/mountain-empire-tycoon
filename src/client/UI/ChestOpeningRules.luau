@@ -16,10 +16,12 @@
 --   ChestOpeningRules.ClampBatch(n): number                  -- 1..10 (entier)
 --   ChestOpeningRules.UseStrips(count, fast?): boolean       -- toujours vrai depuis le 2026-12-10 : 1 à 10 bandes
 --   ChestOpeningRules.AfterStrips(count): "Reveal" | "Summary" -- 1 bande : révélation ; 2 ou plus : résumé
---   ChestOpeningRules.UseArena(count, hasArena): boolean     -- DEC-133 : arène 3D pour UN coffre (sinon les bandes)
+--   ChestOpeningRules.UseArena(count, hasArena, strips?): boolean -- DEC-133 / DEC-160 pt 5 : arène 3D pour 1 à 10 coffres
+--   ChestOpeningRules.StripsForBatch: boolean                -- réglage : vrai = bandes pour 2 à 10 coffres (défaut faux)
 --   ChestOpeningRules.ArenaRequest(item, kind?, ice?)        -- demande de l'arène (objet secret : rien sur le socle)
---   ChestOpeningRules.ArenaOptions(options?)                 -- options de l'arène (son joué par la révélation)
---   ChestOpeningRules.ArenaSkipKey(key, processed): boolean  -- Croix, Rond, Espace, Entrée
+--   ChestOpeningRules.ArenaRequests(items, kind?, ice?)      -- lot : une demande par coffre, nil si l'une est invalide
+--   ChestOpeningRules.ArenaOptions(options?)                 -- options de l'arène (le son de révélation est celui de l'arène)
+--   ChestOpeningRules.ArenaSkipKey(key, processed): boolean  -- Rond (manette), Espace, Entrée (DEC-160 pt 5)
 --   ChestOpeningRules.ArenaKeep / ArenaSkipGuard / ArenaSkipGap
 --   ChestOpeningRules.DrawRarity(odds, roll01): string?      -- rareté selon les chances (dix-millièmes), roll dans [0, 1[
 --   ChestOpeningRules.LidBase(odds?): string                 -- rareté la plus basse du coffre (départ de la lumière)
@@ -184,8 +186,9 @@ function ChestOpeningRules.AfterStrips(count: number): string
 end
 
 -- ===== Arène 3D (DEC-133, 2026-12-10 soir) =====
--- Un seul coffre : l'arène « grotte de glace » (Controllers/ChestArenaController, injectée par ChestOpening.SetArena) ;
--- 2 à 10 coffres : les bandes et le résumé, comme avant. Sans arène (non injectée, refus de Play) : les bandes.
+-- 1 à 10 coffres : l'arène « grotte de glace » (Controllers/ChestArenaController, injectée par ChestOpening.SetArena ;
+-- DEC-160 point 5 : un lot reste dans la grotte, le coffre suivant redescend à la place de l'ancien, puis le résumé).
+-- Sans arène (non injectée, refus de Play) : les bandes et le résumé, comme avant.
 
 -- Écrans gardés allumés pendant la scène (UI/ChestOpening -> Cinematic/Heritage/UiHider.Begin(keep)) : écran noir de
 -- l'arène (29), bouton « Passer » (30), révélation (30, 31), glace des objets givrés, choix de la place du sac.
@@ -236,8 +239,17 @@ export type ArenaOptionsOut = {
 	holdAtReveal: boolean,
 }
 
-function ChestOpeningRules.UseArena(count: number, hasArena: boolean): boolean
-	return hasArena == true and typeof(count) == "number" and count == 1
+-- Réglage (DEC-160 point 5, 2026-12-11) : les bandes de UI/ChestStrips pour 2 à 10 coffres sont DÉSACTIVÉES (le lot passe
+-- par l'arène). Le code des bandes reste (secours, et ce réglage à vrai pour les remettre). Un seul coffre : toujours l'arène.
+ChestOpeningRules.StripsForBatch = false
+
+-- `stripsForBatch` : valeur de remplacement du réglage (tests) ; absent : ChestOpeningRules.StripsForBatch.
+function ChestOpeningRules.UseArena(count: number, hasArena: boolean, stripsForBatch: boolean?): boolean
+	if hasArena ~= true or typeof(count) ~= "number" or count ~= count or count < 1 or count > MAX_BATCH then
+		return false
+	end
+	local strips = if stripsForBatch ~= nil then stripsForBatch else ChestOpeningRules.StripsForBatch
+	return count == 1 or strips ~= true
 end
 
 -- Demande pour l'arène (Types/ChestArena.ArenaRequest) à partir du résultat DÉJÀ tiré par le serveur. Objet secret :
@@ -265,8 +277,27 @@ function ChestOpeningRules.ArenaRequest(item: any, kind: string?, ice: string?):
 	}
 end
 
--- Options pour l'arène (Types/ChestArena.ArenaOptions) : réglages du joueur, son de révélation joué par
--- UI/RarityReveal (pas par l'arène), scène tenue sur la révélation jusqu'à la fermeture de la carte.
+-- Demande par coffre d'un lot (Types/ChestArena.ArenaRequest), dans l'ordre : l'index de ChestRevealed(n) est celui des
+-- résultats. Une seule demande invalide : nil (l'arène ignorerait ce coffre et décalerait les index ; les bandes
+-- prennent le relais).
+function ChestOpeningRules.ArenaRequests(items: { any }, kind: string?, ice: string?): { ArenaRequestOut }?
+	if typeof(items) ~= "table" or #items == 0 or #items > MAX_BATCH then
+		return nil
+	end
+	local requests: { ArenaRequestOut } = {}
+	for index, item in items do
+		local request = ChestOpeningRules.ArenaRequest(item, kind, ice)
+		if request == nil then
+			return nil
+		end
+		requests[index] = request
+	end
+	return requests
+end
+
+-- Options pour l'arène (Types/ChestArena.ArenaOptions) : réglages du joueur ; le son de révélation est joué par l'arène
+-- (DEC-160 : calé sur l'explosion ; UI/RarityReveal ne le rejoue pas dans l'arène) ; scène tenue sur la révélation
+-- jusqu'à la fermeture de la carte (un coffre) ou jusqu'au « Continuer » (lot).
 function ChestOpeningRules.ArenaOptions(options: Options?): ArenaOptionsOut
 	local o: Options = options or {}
 	local level = o.visualEffects
@@ -277,15 +308,16 @@ function ChestOpeningRules.ArenaOptions(options: Options?): ArenaOptionsOut
 		visualEffects = if level then VISUAL_LEVEL[level] or 0 else 0,
 		fast = o.fast == true,
 		short = o.short == true,
-		revealSound = false,
+		revealSound = true,
 		holdAtReveal = true,
 	}
 end
 
--- Touche qui passe la scène de l'arène : Croix, Rond (manette), Espace, Entrée (clavier, pas dans une zone de texte).
--- Échap reste au menu de Roblox.
+-- Touche qui passe la scène de l'arène : Rond seulement à la manette (décision du créateur, DEC-160 point 5 : la Croix ne
+-- passe plus rien ici ; les guides, eux, se passent toujours avec la Croix), Espace et Entrée au clavier (pas dans une
+-- zone de texte). Échap reste au menu de Roblox.
 function ChestOpeningRules.ArenaSkipKey(key: Enum.KeyCode, processed: boolean): boolean
-	if key == Enum.KeyCode.ButtonA or key == Enum.KeyCode.ButtonB then
+	if key == Enum.KeyCode.ButtonB then
 		return true
 	end
 	return (key == Enum.KeyCode.Space or key == Enum.KeyCode.Return) and not processed

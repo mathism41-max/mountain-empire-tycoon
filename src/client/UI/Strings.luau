@@ -4700,10 +4700,17 @@ Strings.Chest = deepFreeze({
 	StripsTitle = "Ouverture de {n} coffres",
 	StripsTitleOne = "Ouverture du coffre", -- un seul coffre : une bande (2026-12-10)
 	Skip = "Passer",
+	-- Aide du bouton « Passer » de l'arène (DEC-160 point 5 : Rond seulement à la manette ; Espace ou Entrée au clavier).
 	SkipHint = {
 		Gamepad = "◯ Passer",
 		KeyboardMouse = "Espace : passer",
 		Touch = "Passer",
+	},
+	-- Même bouton quand le dernier coffre d'un lot est montré : « Continuer » mène au résumé.
+	ContinueHint = {
+		Gamepad = "◯ Continuer",
+		KeyboardMouse = "Espace : continuer",
+		Touch = "Continuer",
 	},
 	-- Résumé.
 	SummaryTitle = "Tes trouvailles",
