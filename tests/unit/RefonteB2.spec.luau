@@ -464,14 +464,14 @@ return function(test: TestKit.TestFn)
 	-- ===== Cadeau du jour =====
 
 	test(
-		"DailyRules : prêt 20 h après, 20 € le tout 1er jour, montant plancher et arrondi, cycle de 7 jours",
+		"DailyRules : prêt 20 h après, 0 € le tout 1er jour (DEC-156), montant plancher et arrondi, cycle de 7 jours",
 		function()
 			local daily: Refonte.DailyData =
 				{ nextDay = 1, cycle = 0, streak = 0, lastAt = 0, refCentsPerMin = 0, decorsOwed = {} }
 			Equal(DailyRules.ReadyAt(daily), 0)
 			local ok, _, out, gift = DailyRules.Open(daily, NOW)
 			True(ok)
-			Equal((gift :: Refonte.DailyGiftResult).cents, 2000, "cagnotte d'Émile")
+			Equal((gift :: Refonte.DailyGiftResult).cents, 0, "DEC-156 point 3 : plus de cagnotte au 1er jour")
 			local next1 = out :: Refonte.DailyData
 			Equal(next1.nextDay, 2)
 			Equal(DailyRules.ReadyAt(next1), NOW + 20 * 3600)

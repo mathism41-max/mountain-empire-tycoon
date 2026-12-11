@@ -274,7 +274,7 @@ def main():
     ltd = re.search(r"ChestLimitedIds = table\.freeze\(\{([^}]*)\}", src)
     check("K4", "EconomyShop.ChestLimitedIds = les 3 Limited de DEC-156 (comète de glace, planche étoile filante, ciel "
           "étoilé) ; hors de la valeur des coffres", ltd is not None and sorted(re.findall(r'"(\w+)"', ltd.group(1)))
-          == ["LtdBoardShootingStar", "LtdCometIce", "LtdSkyStars"])
+          == ["LtdBoardStar", "LtdCometIce", "LtdSkyStars"])
 
     ok = all(results)
     print(f"\nRésultat : {'TOUS LES CONTRÔLES PASSENT' if ok else 'ÉCHECS'} ({sum(results)}/{len(results)})")

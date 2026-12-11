@@ -99,24 +99,27 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("18 catégories, nombres par catégorie (COFFRES_V7 §1.3)", function()
+	-- DEC-156 (2026-12-11) : + 25 objets du lancement (fiches gardées même hors liste) : Companion +1 (mésange), Emote +2,
+	-- Decor +2 (fort, cible), Ride +11 (luges, skis en bois, planches), RideSkin +1 (motoneige de braise), Effect +4
+	-- (traînées), Aura +4 (auras de givre).
+	test("18 catégories, nombres par catégorie (COFFRES_V7 §1.3 + DEC-156)", function()
 		Equal(#Chest.CategoryList, 18)
 		local want = {
-			Companion = 9,
-			Ride = 9,
+			Companion = 10,
+			Ride = 20,
 			Gadget = 14,
 			Monument = 9,
-			Decor = 17,
+			Decor = 19,
 			Facade = 4,
 			Impact = 4,
-			Effect = 8,
-			Emote = 9,
+			Effect = 12,
+			Emote = 11,
 			Title = 4,
 			Trinket = 4,
 			Skin = 6,
-			Aura = 5,
+			Aura = 9,
 			Frame = 2,
-			RideSkin = 3,
+			RideSkin = 4,
 			Potion = 3,
 			Gear = 4,
 			Equipment = 1,
@@ -220,12 +223,15 @@ return function(test: TestKit.TestFn)
 				"RideSledRed",
 				"PotionLuckCocoa",
 				"PotionSpeed",
+				-- DEC-156 : mésange (suit le joueur) et skis en bois Rare (+5 %, comme les luges Rare).
+				"PalTit",
+				"SkisWoodRare",
 			}
 			local count = 0
 			for _ in tier0 do
 				count += 1
 			end
-			Equal(count, #exceptions, "exactement les exceptions du point 15 et les 2 potions Commun / Rare")
+			Equal(count, #exceptions, "exactement les exceptions du point 15, les 2 potions et les 2 de DEC-156")
 			for _, id in exceptions do
 				True(tier0[id] == true, id)
 			end
@@ -241,7 +247,8 @@ return function(test: TestKit.TestFn)
 		function()
 			local want = { Rare = 5, Epic = 10, Legendary = 15, Mythic = 20, Divine = 25 }
 			for _, entry in EconomyShop.Items do
-				if entry.category == "Ride" then
+				-- DEC-156 : la planche étoile filante (Limited) vole (Glide), hors de l'échelle de vitesse.
+				if entry.category == "Ride" and entry.rarity ~= "Limited" then
 					local capability = entry.capability
 					assert(capability, entry.id)
 					Equal(capability.kind, "RideSpeed", entry.id)

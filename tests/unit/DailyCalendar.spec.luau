@@ -369,8 +369,13 @@ return function(test: TestKit.TestFn)
 		local set = DailyOpenRules.DebugState(daily(9), nil, 6, nil, NOW, COOLDOWN, 7) :: Refonte.DailyData
 		Equal(set.streak, 12, "série 9 (semaine 2) -> jour 6 = série 12")
 		Equal(set.nextDay, 6)
-		-- Fête du carnet : lue sur le 1er cadeau (1re semaine).
-		Equal(DailyRules.NotebookParty(1), 300)
+		-- Fête du carnet : lue sur le 1er cadeau (1re semaine) quand l'interrupteur est allumé ; DEC-156 point 3 l'a
+		-- éteint dans la Config (le 1er cadeau arrive après le carnet, au moment du besoin) : rien au carnet.
+		Equal(DailyRules.NotebookParty(1), nil)
+		local on = table.clone(EconomyProgression) :: any
+		on.Daily = table.clone(EconomyProgression.Daily)
+		on.Daily.FirstPartyAtNotebook = true
+		Equal(DailyRules.NotebookParty(1, on), 300)
 	end)
 
 	test("DEC-146 interface : cadeau à plusieurs éléments (texte complet, pastilles, « Reçu »)", function()

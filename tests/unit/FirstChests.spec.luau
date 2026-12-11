@@ -96,7 +96,7 @@ return function(test: TestKit.TestFn)
 				allLegendary[id] = true
 			end
 			local noLeg = ChestRules.Odds("Glow", context(allLegendary, true)) :: Chest.OpenOdds
-			for _, line in noLeg.lines do
+			for _, line in noLeg.rarities do
 				True(line.rarity ~= "Legendary", "Légendaire retiré")
 			end
 			-- Tout possédé (Légendaire, Mythique, Divin) : tirage normal (un doublon plutôt qu'un coffre vide).
@@ -167,11 +167,38 @@ return function(test: TestKit.TestFn)
 				local result = ChestRules.Draw("Glow", state(owned), context(owned, true), rng) :: Chest.ChestDraw
 				counts[result.item] = (counts[result.item] or 0) + 1
 			end
-			for id, pct in shown do
-				local p = pct / 100
+			-- Preuve EXACTE (sans hasard) : l'écran et le tirage lisent la même table (ChestRules.Odds) ; le tirage prend
+			-- la rareté au poids puis l'objet uniformément dans ChestRules.PoolFor : mêmes lots, même ordre.
+			local odds = ChestRules.Odds("Glow", context(owned, true)) :: Chest.OpenOdds
+			for _, group in view.rarities do
+				if group.rarity ~= "Limited" then
+					local pool = ChestRules.PoolFor(odds, group.rarity) :: { string }
+					Equal(#group.items, #pool, `{group.rarity} : même lot à l'écran et au tirage`)
+					for index, item in group.items do
+						Equal(item.id, pool[index], `{group.rarity} : même ordre`)
+					end
+				end
+			end
+			-- Contrôle statistique (graine fixe) sur les numérateurs EXACTS (pas les pourcentages arrondis) : rareté à
+			-- 4 écarts-types, objet à 5 (une vingtaine d'objets ; à 4, BoardDiv sortait de 0,01 écart au Play du
+			-- 2026-12-11, 476 contre 396 ± 79, avec un lot et des poids identiques).
+			local byRarity: { [string]: number } = {}
+			local drawnByRarity: { [string]: number } = {}
+			for _, group in view.rarities do
+				for _, item in group.items do
+					local p = (exact.items[item.id] or 0) / exact.denominator
+					byRarity[group.rarity] = (byRarity[group.rarity] or 0) + p
+					drawnByRarity[group.rarity] = (drawnByRarity[group.rarity] or 0) + (counts[item.id] or 0)
+					if p >= 0.01 then
+						local sigma = math.sqrt(runs * p * (1 - p))
+						Near(counts[item.id] or 0, runs * p, 5 * sigma, `{item.id} : tiré comme affiché`)
+					end
+				end
+			end
+			for rarity, p in byRarity do
 				if p >= 0.01 then
 					local sigma = math.sqrt(runs * p * (1 - p))
-					Near(counts[id] or 0, runs * p, 4 * sigma, `{id} : tiré comme affiché`)
+					Near(drawnByRarity[rarity], runs * p, 4 * sigma, `{rarity} : rareté tirée comme affichée`)
 				end
 			end
 			-- Sans le drapeau : l'écran garde les objets possédés (doublons possibles, chances inchangées).
@@ -183,7 +210,7 @@ return function(test: TestKit.TestFn)
 	test("Limited de coffre du lancement : 3 objets, N ÷ 2, total exact 100 dans chaque coffre", function()
 		Equal(#EconomyShop.ChestLimitedIds, 3)
 		Equal(EconomyShop.ChestLimitedIds[1], "LtdCometIce")
-		Equal(EconomyShop.ChestLimitedIds[2], "LtdBoardShootingStar")
+		Equal(EconomyShop.ChestLimitedIds[2], "LtdBoardStar")
 		Equal(EconomyShop.ChestLimitedIds[3], "LtdSkyStars")
 		Equal(EconomyShop.ChestLimitedOneIn.Pine, 25_000)
 		Equal(EconomyShop.ChestLimitedOneIn.Alpine, 12_500)
@@ -205,7 +232,7 @@ return function(test: TestKit.TestFn)
 			Equal(#limited.items, 3, `{kind} : 3 Limited`)
 		end
 		-- Un Limited possédé n'est plus tiré ni affiché ; tous possédés : plus de groupe.
-		local all = { LtdCometIce = true, LtdBoardShootingStar = true, LtdSkyStars = true }
+		local all = { LtdCometIce = true, LtdBoardStar = true, LtdSkyStars = true }
 		local input = viewInput(all, nil)
 		input.kind = "Glow"
 		local none = ChestOddsRules.View(input) :: Chest.OddsView

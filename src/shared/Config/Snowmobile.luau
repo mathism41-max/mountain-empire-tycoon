@@ -161,6 +161,13 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 			Red = { color = Color3.fromRGB(214, 220, 228), material = Enum.Material.Foil },
 			Steel = { color = Color3.fromRGB(178, 186, 196), material = Enum.Material.Foil },
 		},
+		-- Braise (Mythique, DEC-156, liste de lancement) : rouge braise rougeoyant sur noir charbon, phares orangés.
+		SnowmobEmber = {
+			Red = { color = Color3.fromRGB(196, 46, 18), material = Enum.Material.SmoothPlastic },
+			Steel = { color = Color3.fromRGB(28, 24, 24), material = Enum.Material.Metal },
+			Iron = { color = Color3.fromRGB(58, 30, 22), material = Enum.Material.Metal },
+			Light = { color = Color3.fromRGB(255, 140, 60), material = Enum.Material.Neon },
+		},
 		-- Motoneige de l'aurore (Divine, objet de glisse) : vert-bleu d'aurore, châssis nuit, phares turquoise.
 		SnowmobileAurora = {
 			Red = { color = Color3.fromRGB(40, 170, 160), material = Enum.Material.SmoothPlastic },

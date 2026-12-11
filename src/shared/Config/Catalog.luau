@@ -330,7 +330,7 @@ local ITEMS: { CatalogItem } = table.freeze({
 	-- planche étoile filante : vol plané de 8 s, recharge 60 s, hors course ; ciel étoilé : biome du serveur (étoiles
 	-- filantes à attraper : 1 coffre du sommet chacune, 3 au plus par ciel, une fois par semaine ; capacité à coder).
 	worn("LtdCometIce", "Limited", "Aura", "Aura", cap("StarTrail", 4, { duration = 120 })),
-	worn("LtdBoardShootingStar", "Limited", "Ride", "Ride", cap("Glide", 4, { duration = 8, cooldown = 60 })),
+	worn("LtdBoardStar", "Limited", "Ride", "Ride", cap("Glide", 4, { duration = 8, cooldown = 60 })),
 	gadget("LtdSkyStars", "Limited", "Instant", cap("StarSky", 4, { duration = 600, count = 3 })),
 })
 
@@ -536,7 +536,7 @@ local ORDER: { string } = table.freeze({
 	"AuraFrostDiv",
 	-- 150 à 152 : Limited de coffre du lancement (DEC-156 point 4).
 	"LtdCometIce",
-	"LtdBoardShootingStar",
+	"LtdBoardStar",
 	"LtdSkyStars",
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
@@ -692,7 +692,7 @@ local FALLBACK_NAMES: { [string]: string } = table.freeze({
 	AuraFrostMyth = "Aura de braise",
 	AuraFrostDiv = "Aura d'aurore",
 	LtdCometIce = "Comète de glace",
-	LtdBoardShootingStar = "Planche étoile filante",
+	LtdBoardStar = "Planche étoile filante",
 	LtdSkyStars = "Ciel étoilé",
 })
 

@@ -185,7 +185,7 @@ return function(test: TestKit.TestFn)
 			True(ok)
 			local result = gift :: Refonte.DailyGiftResult
 			Equal(result.day, 1)
-			Equal(result.cents, 2000, "argent du tout 1er jour")
+			Equal(result.cents, 0, "DEC-156 point 3 : plus de 20 € au tout 1er jour (lagopède à la place)")
 			Equal(result.speed, 0, "aucun boost Vitesse (DEC-110 A)")
 			Equal(result.party, 1, "Fête du jour 1")
 			Equal(result.partyNow, 300, "lancée à l'ouverture, 300 s")
