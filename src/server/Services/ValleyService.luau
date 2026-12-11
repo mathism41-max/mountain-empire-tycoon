@@ -53,6 +53,8 @@
 --   ValleyService.SetSpawnOverride(override)                   -- point d'apparition choisi (SummitService : « Sommet »)
 --   ValleyService.SetArrivalPlate(provider)                    -- 1er lancement : apparition près de la 1re plaque (PadService)
 --   ValleyService.SetValleyAttribute(index, name, value)       -- attribut répliqué du Model de la vallée (QuarterService)
+--   ValleyService.ApplyLayout()                                -- nouveau début (lot 1) : Spawn des 6 vallées recalés sur
+--                                                                 Utilities/NewStartLayout (MET_Debug « NewStart »)
 --
 -- Critère 19c (risques QA R1, R2, 2026-12-06) : attribut de vallée SpawnLocal (Vector2) pour l'aperçu client ;
 -- à chaque apparition (arrivée, mort, Reset), le résolveur enregistré (ConstructionService) peut proposer un
@@ -74,8 +76,9 @@ local SpawnView = require(Shared.Utilities.SpawnView)
 local StartKit = require(Shared.Config.StartKit)
 local StartKitRules = require(Shared.Utilities.StartKitRules)
 local Station = require(Shared.Types.Station)
-local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
+
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 
 local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -90,6 +93,8 @@ type Valley = {
 	model: Model,
 	originCFrame: CFrame,
 	spawn: BasePart,
+	spawnLift: number, -- hauteur locale de la pièce Spawn posée par BuildMountain (gardée quand le Spawn bouge)
+	spawnRotation: CFrame, -- orientation locale d'origine de la pièce Spawn (drapeau éteint)
 	station: Folder,
 	dressing: Instance?,
 	zones: { [string]: { Zone } },
@@ -175,6 +180,18 @@ local function indexZones(valley: Valley, zonesContainer: Instance)
 	end
 end
 
+-- Pièce Spawn au point du gabarit (Utilities/NewStartLayout : Config/ValleyTemplate.Spawn drapeau éteint, apparition
+-- du nouveau début sinon), même hauteur locale ; regard : celui de la carte, ou celui du nouveau début (vers l'arche).
+local function placeSpawn(valley: Valley)
+	local spawnLocal = NewStartLayout.Spawn() * World.StudsPerMeter
+	local look = NewStartLayout.SpawnLook()
+	local rotation = valley.spawnRotation
+	if look then
+		rotation = CFrame.lookAt(Vector3.zero, Vector3.new(look.X, 0, look.Y)).Rotation
+	end
+	valley.spawn.CFrame = valley.originCFrame * (CFrame.new(spawnLocal.X, valley.spawnLift, spawnLocal.Y) * rotation)
+end
+
 -- Lit une vallée ; renvoie nil et la raison si elle est incomplète.
 local function readValley(index: number, container: Instance): (Valley?, string?)
 	local model = container:FindFirstChild(World.ValleyPrefix .. index)
@@ -194,9 +211,8 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 	-- DEC-053 : le point d'apparition suit le GABARIT (Config/ValleyTemplate.Spawn, 12,6 m de la 1re plaque) sans
 	-- reconstruire la carte : la pièce Spawn posée par tools/studio/BuildMountain est recalée (même hauteur locale et
 	-- même orientation qu'avant). Tout le reste lit cette pièce (apparition, disque libre, cinématiques).
-	local spawnLocal = ValleyTemplate.Spawn * World.StudsPerMeter
+	-- Nouveau début (lot 1) : place et regard de Utilities/NewStartLayout (inchangés drapeau éteint), voir placeSpawn.
 	local before = origin.CFrame:ToObjectSpace(spawn.CFrame)
-	spawn.CFrame = origin.CFrame * (CFrame.new(spawnLocal.X, before.Position.Y, spawnLocal.Y) * before.Rotation)
 	if station == nil or not station:IsA("Folder") then
 		return nil, `{model.Name}.{World.StationName} absent (Folder attendu)`
 	end
@@ -216,6 +232,8 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 		model = model,
 		originCFrame = origin.CFrame,
 		spawn = spawn,
+		spawnLift = before.Position.Y,
+		spawnRotation = before.Rotation,
 		station = station,
 		dressing = model:FindFirstChild(World.DressingName),
 		zones = { Building = {}, Slope = {}, Lift = {} },
@@ -225,6 +243,7 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 		owner = nil,
 	}
 	indexZones(valley, zonesContainer)
+	placeSpawn(valley)
 	for kind in ZONE_KINDS do
 		if #valley.zones[kind] == 0 then
 			return nil, `{model.Name} : aucune zone "{kind}" valide`
@@ -305,7 +324,8 @@ local function placeCharacter(player: Player, character: Model)
 		return
 	end
 	-- Premier lancement : à Config/StartKit.ArrivalSpawnStuds de la 1re plaque, tourné vers elle (PadService).
-	local arrival = arrivalPlate
+	-- Nouveau début (lot 1) : pas de placement près de la 1re plaque ; apparition du plan (20 ; -98), face à l'arche.
+	local arrival = if NewStartLayout.IsOn() then nil else arrivalPlate
 	if arrival then
 		local ok, plate = pcall(arrival, player, state.index)
 		if not ok then
@@ -535,7 +555,29 @@ function ValleyService.GetZones(index: number, kind: ZoneKind): { Zone }
 	if valley == nil then
 		return {}
 	end
-	return valley.zones[kind] or {}
+	local zones = valley.zones[kind] or {}
+	-- Nouveau début (lot 1) : zones Lift élargie et ajoutée (Config/NewStart.Layout.zonePatches), en mémoire seulement
+	-- (le relief ne change pas, aucune Part). Drapeau éteint : liste vide, zones de la carte seules.
+	local extra = NewStartLayout.ExtraZones()
+	if #extra == 0 then
+		return zones
+	end
+	local merged = table.clone(zones)
+	for _, spec in extra do
+		if spec.kind == kind then
+			table.insert(merged, NewStartLayout.ZoneStuds(spec, World.StudsPerMeter))
+		end
+	end
+	return merged
+end
+
+-- Nouveau début (lot 1) : recale la pièce Spawn des vallées sur Utilities/NewStartLayout (après MET_Debug « NewStart »)
+-- et republie SpawnLocal. Sans effet drapeau éteint (mêmes valeurs qu'au chargement).
+function ValleyService.ApplyLayout()
+	for _, valley in valleys do
+		placeSpawn(valley)
+		publishValley(valley)
+	end
 end
 
 function ValleyService.IsInZone(index: number, kind: ZoneKind, p: Vector2): boolean

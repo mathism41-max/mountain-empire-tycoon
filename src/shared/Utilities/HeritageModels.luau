@@ -561,7 +561,7 @@ local function fromAsset(model: Model, asset: Instance)
 end
 
 function HeritageModels.Create(id: string, open: boolean, groundOffset: GroundOffset?): Model?
-	local spec = Heritage.Specs[id]
+	local spec = Heritage.Specs[id] -- modèle seul (aucune position ici : HeritageService le pose)
 	if spec == nil then
 		return nil
 	end

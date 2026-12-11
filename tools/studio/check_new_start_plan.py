@@ -3,8 +3,8 @@
 Propriétaire : lead-luau-developer. Usage (depuis n'importe quel dossier) : py -I -X utf8 tools/studio/check_new_start_plan.py [-v]
 Python 3 standard, sans dépendance. LECTURE SEULE : rien n'est écrit, aucune Config ne change.
 
-Les positions PROPOSÉES (provisoires) sont recopiées ici depuis le document (section 2) : tant que le lot 1 ne les a pas
-mises dans Config/ValleyTemplate, ce script est leur seule forme vérifiable. Ce qui est LU dans le code :
+Lot 1 : les positions (provisoires) sont LUES dans src/shared/Config/NewStart.luau (Layout, AlleyHalfWidths, Shuttle) ;
+seules les réserves au sol des bâtiments du plan précis §2.1 restent dans ce script. Ce qui est LU dans le code :
 - src/shared/Config/ValleyTemplate.luau : zones, emplacements (`spot(...)`), porte du village (Gate), allées actuelles ;
 - src/shared/Config/Heritage.luau : vestiges d'Émile (x, z, size, rotDeg) ;
 - src/shared/Config/SkillVisuals.luau : décors fixes de l'arbre (`v("MET_...", ..., x, z, ...)`) ;
@@ -56,43 +56,125 @@ def read(path):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# 1. Plan proposé (MÈTRES du repère de la vallée ; +X = à GAUCHE du joueur qui regarde la montagne, +Z = la montagne)
-# Rectangles : (cx, cz, largeur en x, profondeur en z) APRÈS rotation. Copie du document, section 2.
-AXIS_X = 20.0
+# 1. Plan (MÈTRES du repère de la vallée ; +X = à GAUCHE du joueur qui regarde la montagne, +Z = la montagne)
+# Lot 1 : les positions sont LUES dans src/shared/Config/NewStart.luau (Layout, AlleyHalfWidths, Shuttle). Seules les
+# RÉSERVES au sol des bâtiments (plan précis §2.1) restent ici : la Config donne la taille des MODÈLES.
+# Rectangles : (cx, cz, largeur en x, profondeur en z) APRÈS rotation.
+NEW_START = os.path.join(ROOT, "src", "shared", "Config", "NewStart.luau")
+NUM = r"(-?[\d.]+)"
+VEC = r"v\(" + NUM + r", " + NUM + r"\)"
+
+
+def _vec(src, key):
+    m = re.search(r"\b" + key + r" = " + VEC, src)
+    if not m:
+        raise SystemExit(f"Config/NewStart : clé {key} introuvable")
+    return float(m.group(1)), float(m.group(2))
+
+
+def _block(src, key):
+    m = re.search(r"\b" + key + r" = \{", src)
+    if not m:
+        raise SystemExit(f"Config/NewStart : bloc {key} introuvable")
+    depth = 0
+    for j in range(m.end() - 1, len(src)):
+        if src[j] == "{":
+            depth += 1
+        elif src[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[m.end():j]
+    raise SystemExit(f"Config/NewStart : bloc {key} non fermé")
+
+
+def _footprint(src, key):
+    b = _block(src, key)
+    c, size = _vec(b, "center"), _vec(b, "size")
+    rot = int(re.search(r"rot = (\d+)", b).group(1))
+    wd = (size[1] / S, size[0] / S) if rot % 12 == 6 else (size[0] / S, size[1] / S)
+    return c, wd, rot
+
+
+def _disc(src, key):
+    b = _block(src, key)
+    return _vec(b, "center"), float(re.search(r"radius = " + NUM, b).group(1))
+
+
+def load_new_start():
+    src = read(NEW_START)
+    layout, rest = src.split("local LAYOUT", 1)[1].split("\nlocal NewStart = {", 1)
+    out = {"axis_x": float(re.search(r"axisX = " + NUM, layout).group(1)), "spawn": _vec(layout, "spawn")}
+    stop = _block(layout, "shuttleStop")
+    quay_c, quay_wd, _ = _footprint(stop, "quay")
+    out["quay"] = (*quay_c, *quay_wd)
+    out["open_slope_pad"], out["skiers_pad"] = _vec(layout, "openSlopePad"), _vec(layout, "skiersPad")
+    arch = _block(layout, "arch")
+    out["arch_center"] = _vec(arch, "center")
+    out["arch_passage"] = float(re.search(r"passageMeters = " + NUM, arch).group(1))
+    _, out["arch_reserve"], _ = _footprint(arch, "footprint")
+    out["plaza"], out["tree"], out["campfire"] = _disc(layout, "plaza"), _disc(layout, "plazaTree"), _disc(layout, "campfire")
+    for key in ("cafe", "buvette", "counter"):
+        out[key] = _footprint(layout, key)
+    out["counter_mat"] = _vec(layout, "counterMat")
+    lift = _block(layout, "liftLine")
+    out["lift_bottom"], out["lift_top"] = _vec(lift, "bottom"), _vec(lift, "top")
+    out["guide"] = [(float(a), float(b)) for a, b in re.findall(VEC, _block(layout, "guideSlope"))]
+    widths = {k: float(w) for k, w in re.findall(r"(\w+) = " + NUM, _block(rest, "AlleyHalfWidths"))}
+    out["alleys"] = [
+        (aid, (float(a1), float(a2)), (float(b1), float(b2)), widths.get(aid, 3.0))
+        for aid, a1, a2, b1, b2 in re.findall(r'alley\("(\w+)", ' + VEC + r", " + VEC + r"\)", _block(layout, "alleys"))
+    ]
+    patches = _block(layout, "zonePatches")
+    widen = re.search(r'action = "Widen".*?from = \{ min = ' + VEC + r", max = " + VEC + r" \},\s*min = " + VEC, patches, re.S)
+    add = re.search(r'action = "Add", min = ' + VEC + r", max = " + VEC, patches)
+    out["widen_from_min"] = (float(widen.group(1)), float(widen.group(2)))
+    out["lift_min_x"] = float(widen.group(5))
+    out["foot"] = ((float(add.group(1)), float(add.group(2))), (float(add.group(3)), float(add.group(4))))
+    out["disabled_spots"] = set(re.findall(r'"(\w+)"', _block(layout, "disabledSpots")))
+    out["disabled_heritage"] = set(re.findall(r'"(\w+)"', _block(layout, "disabledHeritage")))
+    out["track_from_level"] = int(re.search(r"trackFromLevel = (\d+)", _block(rest, "Shuttle")).group(1))
+    return out
+
+
+NS = load_new_start()
+AXIS_X = NS["axis_x"]
+# Réserves au sol (m) du plan précis §2.1 (les modèles sont plus petits) ; centres lus dans la Config.
+RESERVES = {"cafe": (11.0, 9.0), "buvette": (9.0, 7.0), "rental": (12.8, 10.4), "lift_station": (8.0, 6.0)}
+PAD_M = 3.2  # dalle de plaque : 8 studs
+_AC = NS["arch_center"]
+_AW, _AD = NS["arch_reserve"]
+_SIDE_W = (_AW - NS["arch_passage"]) / 2  # bloc de chaque côté du passage libre (pilier, muret, sabot)
 NEW_RECTS = {
-    "Arrêt de la navette (quai)": (20.0, -117.0, 40.0, 6.0),
-    "Plaque OpenSlope": (20.0, -93.0, 3.2, 3.2),
-    "Arche, pilier droit (côté -X)": (12.5, -82.0, 2.0, 2.0),
-    "Arche, pilier gauche (côté +X)": (27.5, -82.0, 2.0, 2.0),
-    "Plaque skieurs (Welcome1)": (8.5, -79.0, 3.2, 3.2),
-    "Café (réserve 11 x 9)": (47.0, -60.0, 11.0, 9.0),
-    "Buvette (réserve 9 x 7)": (-7.0, -60.0, 9.0, 7.0),
-    "Guichet": (20.0, -38.0, 12.0, 5.0),
-    "Tapis de service": (20.0, -34.0, 3.2, 3.2),
-    "Location (Rental_N, 32 x 26 studs, cran 0)": (36.0, -36.0, 12.8, 10.4),
-    "Gare aval du téléski": (20.0, -16.0, 8.0, 6.0),
+    "Arrêt de la navette (quai)": NS["quay"],
+    "Plaque OpenSlope": (*NS["open_slope_pad"], PAD_M, PAD_M),
+    f"Arche, côté droit (-X : pilier, muret, sabot ; réserve {_AW:g} x {_AD:g})":
+        (_AC[0] - NS["arch_passage"] / 2 - _SIDE_W / 2, _AC[1], _SIDE_W, _AD),
+    f"Arche, côté gauche (+X : pilier, muret, sabot ; réserve {_AW:g} x {_AD:g})":
+        (_AC[0] + NS["arch_passage"] / 2 + _SIDE_W / 2, _AC[1], _SIDE_W, _AD),
+    "Plaque skieurs (Welcome1)": (*NS["skiers_pad"], PAD_M, PAD_M),
+    "Café (réserve 11 x 9)": (*NS["cafe"][0], *RESERVES["cafe"]),
+    "Buvette (réserve 9 x 7)": (*NS["buvette"][0], *RESERVES["buvette"]),
+    "Guichet": (*NS["counter"][0], *NS["counter"][1]),
+    "Tapis de service": (*NS["counter_mat"], PAD_M, PAD_M),
+    "Location (Rental_N, 32 x 26 studs, cran 0)": (36.0, -36.0, *RESERVES["rental"]),  # lot 4 : pas encore en Config
+    "Gare aval du téléski": (*NS["lift_bottom"], *RESERVES["lift_station"]),
 }
 NEW_DISCS = {
-    "Sapin de la place": (20.0, -60.0, 2.5),
-    "Feu et 2 bancs": (13.0, -63.0, 3.0),
+    "Sapin de la place": (*NS["tree"][0], NS["tree"][1]),
+    "Feu et 2 bancs": (*NS["campfire"][0], NS["campfire"][1]),
 }
-PLACE = (20.0, -60.0, 16.0)  # cercle de la place (sol pavé ; les allées le traversent)
-SPAWN = (20.0, -98.0)
+PLACE = (*NS["plaza"][0], NS["plaza"][1])  # cercle de la place (sol pavé ; les allées le traversent)
+SPAWN = NS["spawn"]
 SPAWN_CLEAR_M = 12 / S
+_LABELS = {
+    "N1a": "N1 navette -> arche (voie d'entrée)", "N1b": "N1 sous l'arche (entrée)",
+    "N1c": "N1 tour du sapin (côté café)", "N1d": "N1 vers la file du guichet", "N2": "N2 guichet -> gare aval",
+    "N3a": "N3 arrivée des pistes -> pied du guichet", "N3b": "N3 le long du guichet (côté -X)",
+    "N3c": "N3 -> buvette", "N4a": "N4 buvette -> arche (sortie)", "N4b": "N4 sous l'arche (sortie)",
+    "N4c": "N4 arche -> navette",
+}
 # Allées (centre, demi-largeur) : arrivée, file, téléski, retour des pistes, sortie.
-ALLEYS = [
-    ("N1 navette -> arche (voie d'entrée)", (24.0, -114.0), (23.5, -88.0), 3.0),
-    ("N1 sous l'arche (entrée)", (23.5, -88.0), (23.5, -76.0), 2.5),
-    ("N1 tour du sapin (côté café)", (23.5, -76.0), (27.0, -62.0), 2.5),
-    ("N1 vers la file du guichet", (27.0, -62.0), (21.5, -46.0), 2.5),
-    ("N2 guichet -> gare aval", (20.0, -32.0), (20.0, -19.5), 3.0),
-    ("N3 arrivée des pistes -> pied du guichet", (4.0, 8.0), (8.0, -10.0), 3.0),
-    ("N3 le long du guichet (côté -X)", (8.0, -10.0), (8.0, -44.0), 3.0),
-    ("N3 -> buvette", (8.0, -44.0), (-2.0, -57.0), 3.0),
-    ("N4 buvette -> arche (sortie)", (-2.0, -64.0), (16.5, -76.0), 2.5),
-    ("N4 sous l'arche (sortie)", (16.5, -76.0), (16.5, -88.0), 2.5),
-    ("N4 arche -> navette", (16.5, -88.0), (16.0, -114.0), 3.0),
-]
+ALLEYS = [(_LABELS.get(aid, aid), a, b, hw) for aid, a, b, hw in NS["alleys"]]
 # Allées qui touchent volontairement une emprise (bout de l'allée = porte de l'objet).
 ALLEY_ENDS_AT = {
     ("N2 guichet -> gare aval", "Gare aval du téléski"),
@@ -104,17 +186,17 @@ ALLEY_ENDS_AT = {
     ("N1 navette -> arche (voie d'entrée)", "Plaque OpenSlope"),  # plaque offerte, achetée à 0:08 puis retirée
     ("N4 arche -> navette", "Plaque OpenSlope"),
 }
-LIFT_BOTTOM = (20.0, -16.0)
-LIFT_TOP = (44.0, 300.0)
+LIFT_BOTTOM = NS["lift_bottom"]
+LIFT_TOP = NS["lift_top"]
 LIFT_HALF_WIDTH = 1.5  # m : câble, perches et piste de montée
-GUIDE_NEW = [(18.0, 300.0), (-40.0, 200.0), (-20.0, 100.0), (4.0, 8.0)]
+GUIDE_NEW = NS["guide"]
 SLOPE_HALF_WIDTH = 40 / S / 2  # piste bleue : 40 studs (World.SlopeWidths.Blue)
-# Zones proposées : couloir Lift élargi de x = 40 à x = 20 (la bande x 20..40 est déjà plate dans le relief) + pied de
-# la gare aval sur l'axe.
-ZONE_CHANGES = {"lift_min_x": 20.0, "foot": ((14.0, -20.0), (26.0, 0.0))}
-# Emplacements et vestiges désactivés pour un nouveau départ (gardés pour les anciens profils et les specs).
-DISABLED_SPOTS = {"Rental_A", "Shop_3"}
-DISABLED_HERITAGE = {"StationSign", "Buvette"}  # le portique (drapeau) ; la buvette devient le café, déplacée
+# Zones de la Config : couloir Lift élargi (bande déjà plate dans le relief) + pied de la gare aval sur l'axe.
+ZONE_CHANGES = {"lift_min_x": NS["lift_min_x"], "widen_from_min": NS["widen_from_min"], "foot": NS["foot"]}
+# Emplacements et vestiges désactivés pour un nouveau départ (gardés pour les anciens profils et les specs) ; la vieille
+# buvette est DÉPLACÉE (elle devient le café) : son ancienne place n'est pas une emprise du nouveau début.
+DISABLED_SPOTS = NS["disabled_spots"]
+DISABLED_HERITAGE = NS["disabled_heritage"] | {"Buvette"}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -238,7 +320,7 @@ def in_zones(p, zones, kind):
 def proposed_zones(zones):
     out = []
     for k, mn, mx in zones:
-        if k == "Lift" and mn == (40.0, 0.0):
+        if k == "Lift" and mn == ZONE_CHANGES["widen_from_min"]:
             mn = (ZONE_CHANGES["lift_min_x"], mn[1])
         out.append((k, mn, mx))
     foot = ZONE_CHANGES["foot"]
@@ -285,7 +367,7 @@ def main():
     worst = []
     for i, a in enumerate(names):
         for b in names[i + 1:]:
-            if ("pilier" in a and "pilier" in b) or {a, b} == {"Guichet", "Tapis de service"}:
+            if (a.startswith("Arche") and b.startswith("Arche")) or {a, b} == {"Guichet", "Tapis de service"}:
                 continue
             if a in NEW_DISCS and b in NEW_DISCS:
                 (ax, az, ar), (bx, bz, br) = NEW_DISCS[a], NEW_DISCS[b]
@@ -336,8 +418,9 @@ def main():
     print("\n3. Apparition")
     near = [n for n, r in placed.items() if point_rect_distance(SPAWN, r) < SPAWN_CLEAR_M and not n.startswith("Plaque")]
     check(f"disque libre de {SPAWN_CLEAR_M:.1f} m autour de l'apparition", not near, ", ".join(near))
-    print(f"   apparition -> arche {abs(SPAWN[1] + 82):.1f} m ; -> plaque OpenSlope {math.dist(SPAWN, (20, -93)):.1f} m ;"
-          f" -> plaque skieurs {math.dist(SPAWN, (8.5, -79)):.1f} m")
+    print(f"   apparition -> arche {abs(SPAWN[1] - NS['arch_center'][1]):.1f} m ; -> plaque OpenSlope"
+          f" {math.dist(SPAWN, NS['open_slope_pad']):.1f} m ; -> plaque skieurs {math.dist(SPAWN, NS['skiers_pad']):.1f} m")
+    print(f"   voie à crémaillère visible dès le niveau {NS['track_from_level']} de l'arche (Config/NewStart.Shuttle)")
 
     # 4. Téléski
     print("\n4. Téléski (ligne fixe)")

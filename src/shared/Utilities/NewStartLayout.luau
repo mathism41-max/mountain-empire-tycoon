@@ -1,0 +1,257 @@
+--!strict
+-- NewStartLayout : source UNIQUE des positions du front de neige quand le nouveau début est allumé (lot 1, DEC-137) : apparition, guichet, tapis, arche (ancien panneau d'accueil), entrée et sortie des visiteurs (arrêt de la navette), allées, piste conseillée, zones Lift, ligne fixe du téléski, café déplacé, décors de l'arbre qui suivent leur objet. Propriétaire : lead-luau-developer.
+--
+-- Règle absolue (DEC-137 point 9) : drapeau ÉTEINT = chaque fonction renvoie EXACTEMENT la valeur d'aujourd'hui
+-- (Config/ValleyTemplate, Config/Heritage, Config/SkillVisuals) : rien ne change pour le joueur ni pour les profils
+-- existants. Allumé = valeurs de Config/NewStart.
+--
+-- Allumé si Config/Features.NewStart, ou (Studio seulement) si l'attribut ReplicatedStorage « MET_NewStart » vaut true :
+-- posé par le SERVEUR (MET_Debug « NewStart », store _DEV), répliqué aux clients, jamais sauvegardé (il disparaît à la
+-- fin du Play). Hors Studio, l'attribut est ignoré (un client ne peut rien allumer : il ne change de toute façon que
+-- son propre affichage). Les specs forcent l'état par SetTestOverride.
+--
+-- Lecture À CHAQUE APPEL (pas de valeur figée au chargement) : la dérogation Studio peut s'allumer en cours de Play.
+-- Aucun service, aucune Remote ; Vector2 seulement (testable sans Instance hors de la lecture de l'attribut).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local BuildGeometry = require(script.Parent.BuildGeometry)
+local Features = require(script.Parent.Parent.Config.Features)
+local Heritage = require(script.Parent.Parent.Config.Heritage)
+local NewStart = require(script.Parent.Parent.Config.NewStart)
+local NewStartTypes = require(script.Parent.Parent.Types.NewStart)
+local Spots = require(script.Parent.Parent.Types.Spots)
+local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
+
+type Spot = ValleyTemplate.Spot
+type ZoneSpec = ValleyTemplate.ZoneSpec
+type VestigeSpec = Heritage.VestigeSpec
+
+local NewStartLayout = {}
+
+NewStartLayout.Attribute = "MET_NewStart" -- attribut de ReplicatedStorage (Studio : MET_Debug « NewStart »)
+
+local LAYOUT = NewStart.Layout
+local testOverride: boolean? = nil
+
+-- ===== État =====
+
+function NewStartLayout.IsOn(): boolean
+	local forced = testOverride
+	if forced ~= nil then
+		return forced
+	end
+	if Features.NewStart then
+		return true
+	end
+	return RunService:IsStudio() and ReplicatedStorage:GetAttribute(NewStartLayout.Attribute) == true
+end
+
+-- Specs seulement : force l'état (nil = retour à la règle normale).
+function NewStartLayout.SetTestOverride(on: boolean?)
+	testOverride = on
+end
+
+-- ===== Valeurs (mètres du repère local de la vallée) =====
+
+function NewStartLayout.Spawn(): Vector2
+	return if NewStartLayout.IsOn() then LAYOUT.spawn else ValleyTemplate.Spawn
+end
+
+-- Regard de l'apparition (plan local, vecteur unitaire) : nil = regard de la pièce Spawn de la carte (aujourd'hui).
+function NewStartLayout.SpawnLook(): Vector2?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	local yaw = math.rad(LAYOUT.spawnYawDeg)
+	return Vector2.new(math.sin(yaw), math.cos(yaw)) -- 0° = +Z
+end
+
+local function spot(at: Vector2, rot: number): Spot
+	return table.freeze({ x = at.X, z = at.Y, rot = rot })
+end
+
+local NEW_SPOTS: { [string]: Spot } = (function()
+	local out: { [string]: Spot } = table.clone(ValleyTemplate.Spots)
+	out.Counter = spot(LAYOUT.counter.center, LAYOUT.counter.rot)
+	out.CounterMat = spot(LAYOUT.counterMat, LAYOUT.counter.rot)
+	out.WelcomeSign = spot(LAYOUT.arch.center, LAYOUT.arch.rot) -- l'arche prend la place du panneau d'accueil
+	return table.freeze(out)
+end)()
+
+-- Places fixes du Réveil (mêmes clés que ValleyTemplate.Spots) : guichet, tapis et panneau d'accueil (= arche) déplacés.
+function NewStartLayout.Spots(): { [string]: Spot }
+	return if NewStartLayout.IsOn() then NEW_SPOTS else ValleyTemplate.Spots
+end
+
+function NewStartLayout.Spot(name: string): Spot?
+	return NewStartLayout.Spots()[name]
+end
+
+function NewStartLayout.VisitorEntrance(): Vector2
+	return if NewStartLayout.IsOn() then LAYOUT.shuttleStop.dropOff else ValleyTemplate.VisitorEntrance
+end
+
+function NewStartLayout.VisitorExit(): Vector2
+	return if NewStartLayout.IsOn() then LAYOUT.shuttleStop.pickUp else ValleyTemplate.VisitorExit
+end
+
+function NewStartLayout.Alleys(): { Spots.Alley }
+	return if NewStartLayout.IsOn() then LAYOUT.alleys else ValleyTemplate.Alleys
+end
+
+function NewStartLayout.AlleyHalfWidth(id: string): number
+	if NewStartLayout.IsOn() then
+		return NewStart.AlleyHalfWidths[id] or ValleyTemplate.AlleyHalfWidth
+	end
+	return ValleyTemplate.AlleyHalfWidth
+end
+
+function NewStartLayout.GuideSlope(): { Vector2 }
+	return if NewStartLayout.IsOn() then LAYOUT.guideSlope else ValleyTemplate.GuideSlope
+end
+
+local function scaled(points: { Vector2 }, s: number): { Vector2 }
+	local out = table.create(#points)
+	for index, point in points do
+		out[index] = point * s
+	end
+	return table.freeze(out)
+end
+local GUIDE_STUDS_OLD: { [number]: { Vector2 } } = {}
+local GUIDE_STUDS_NEW: { [number]: { Vector2 } } = {}
+
+-- Piste conseillée en STUDS du plan local (comme World.GuideSlope), du haut vers le bas.
+function NewStartLayout.GuideSlopeStuds(s: number): { Vector2 }
+	local on = NewStartLayout.IsOn()
+	local cache = if on then GUIDE_STUDS_NEW else GUIDE_STUDS_OLD
+	local found = cache[s]
+	if found == nil then
+		found = scaled(if on then LAYOUT.guideSlope else ValleyTemplate.GuideSlope, s)
+		cache[s] = found
+	end
+	return found
+end
+
+-- Zones du gabarit (mètres), avec les zones Lift du nouveau début (élargie et ajoutée) quand il est allumé. Les zones
+-- ACTUELLES restent incluses : une ligne de téléski déjà posée par un ancien profil reste valide.
+local NEW_ZONES: { ZoneSpec } = (function()
+	local out: { ZoneSpec } = {}
+	for _, zone in ValleyTemplate.Zones do
+		table.insert(out, zone)
+	end
+	for _, patch in LAYOUT.zonePatches do
+		table.insert(out, table.freeze({ kind = patch.kind, min = patch.min, max = patch.max }))
+	end
+	return table.freeze(out)
+end)()
+
+function NewStartLayout.Zones(): { ZoneSpec }
+	return if NewStartLayout.IsOn() then NEW_ZONES else ValleyTemplate.Zones
+end
+
+-- Zones AJOUTÉES (mètres) quand le nouveau début est allumé (vide sinon) : ValleyService les ajoute en mémoire aux
+-- zones lues dans la carte (aucune régénération, aucune Part créée).
+function NewStartLayout.ExtraZones(): { ZoneSpec }
+	if not NewStartLayout.IsOn() then
+		return {}
+	end
+	local out: { ZoneSpec } = {}
+	for _, patch in LAYOUT.zonePatches do
+		table.insert(out, { kind = patch.kind, min = patch.min, max = patch.max })
+	end
+	return out
+end
+
+-- Zone du plan local en STUDS (forme de BuildGeometry, sans rotation) d'un rectangle en mètres.
+function NewStartLayout.ZoneStuds(zone: ZoneSpec, s: number): BuildGeometry.Zone
+	local min, max = zone.min * s, zone.max * s
+	return { center = (min + max) / 2, half = (max - min) / 2, yaw = 0 }
+end
+
+-- Ligne FIXE du téléski d'un nouveau départ (mètres) ; nil drapeau éteint (LiftRules.Suggest, comme aujourd'hui).
+function NewStartLayout.LiftLine(): (Vector2?, Vector2?)
+	if not NewStartLayout.IsOn() then
+		return nil, nil
+	end
+	return LAYOUT.liftLine.bottom, LAYOUT.liftLine.top
+end
+
+function NewStartLayout.IsSpotDisabled(id: string): boolean
+	return NewStartLayout.IsOn() and table.find(LAYOUT.disabledSpots, id) ~= nil
+end
+
+-- ===== Vestiges d'Émile déplacés =====
+
+local MOVED_HERITAGE: { [string]: VestigeSpec } = (function()
+	local out: { [string]: VestigeSpec } = {}
+	for id, move in NewStart.Heritage do
+		local base = Heritage.Specs[id]
+		if base then
+			local copy = table.clone(base)
+			copy.x = move.x
+			copy.z = move.z
+			copy.rotDeg = move.rotDeg
+			local repair = base.repair
+			if repair then
+				local fixed = table.clone(repair)
+				fixed.rot = move.repairRot
+				copy.repair = table.freeze(fixed)
+			end
+			out[id] = table.freeze(copy)
+		end
+	end
+	return table.freeze(out)
+end)()
+
+-- Fiche d'un vestige à SA place (déplacée par le nouveau début, sinon Config/Heritage) ; nil si inconnu.
+function NewStartLayout.HeritageSpec(id: string): VestigeSpec?
+	if NewStartLayout.IsOn() then
+		local moved = MOVED_HERITAGE[id]
+		if moved then
+			return moved
+		end
+	end
+	return Heritage.Specs[id]
+end
+
+-- ===== Décors fixes de l'arbre (Config/SkillVisuals, ancrage "Fixed") =====
+
+-- Place d'un décor fixe : (point en mètres, yaw ajouté en radians). Drapeau éteint : inchangé.
+function NewStartLayout.ShiftFixed(at: Vector2): (Vector2, number)
+	if not NewStartLayout.IsOn() then
+		return at, 0
+	end
+	for _, shift in NewStart.VisualShifts do
+		local offset = at - shift.from
+		if offset.Magnitude <= shift.radius then
+			local yaw = BuildGeometry.YawOf(shift.turnSteps)
+			return shift.to + BuildGeometry.Rotate(offset, yaw), yaw
+		end
+	end
+	return at, 0
+end
+
+-- ===== Plaques =====
+
+-- Place forcée d'une plaque du début (mètres) : OpenSlope devant l'apparition ; plaques de l'arche (cible
+-- WelcomeSign) au pied du pilier côté -X. nil = règle de Utilities/PadPlaces (aujourd'hui).
+function NewStartLayout.PadAt(padId: string, target: string?): Vector2?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	if padId == "OpenSlope" then
+		return LAYOUT.openSlopePad
+	elseif target == "WelcomeSign" then
+		return LAYOUT.skiersPad
+	end
+	return nil
+end
+
+-- Plan complet (lecture ; specs, contrôleurs du nouveau début).
+function NewStartLayout.Layout(): NewStartTypes.NewStartLayout
+	return LAYOUT
+end
+
+return table.freeze(NewStartLayout)

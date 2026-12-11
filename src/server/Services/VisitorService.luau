@@ -118,6 +118,7 @@ local NoteRules = require(Shared.Utilities.NoteRules)
 local PlayerDataTypes = require(Shared.Types.PlayerData)
 local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local VisitorTypes = require(Shared.Types.Visitor)
@@ -125,6 +126,7 @@ local Signal = require(Shared.Utilities.Signal)
 
 local CrewRules = require(Shared.Utilities.CrewRules)
 local DayCycleRules = require(Shared.Utilities.DayCycleRules)
+local EconomyNewStart = require(Shared.Config.EconomyNewStart)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local GroomerRules = require(Shared.Utilities.GroomerRules)
 local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
@@ -487,6 +489,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")
 	-- DEC-087 : paliers de beauté par lieu (clients en plus sur 100, calculés par BeautyService ; nil : aucun palier).
 	env.beautyTiers = BeautyService.GetTierPoints(player)
+	-- Nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §6) : skieurs équipés tant que la station n'a pas de location.
+	env.equippedBeforeRental = if NewStartLayout.IsOn() and EconomyNewStart.EquippedBeforeRental then true else nil
 	-- Bâtiments : rien pendant une quarantaine de reconstruction (modèles absents).
 	local smallKinds: { [string]: boolean } = {}
 	if not ConstructionService.IsInMaintenance(player) then
@@ -781,14 +785,22 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	-- U1 (ACCUEIL_10_MIN §3.5 point 2) : à l'ouverture (plaque OpenTBar achetée il y a moins d'une minute), 3 skieurs
 	-- équipés déjà en route vers le guichet (6, 14 et 22 s). Une fois par session, à la 1re seconde ouverte.
 	if not sim.openingChecked then
-		sim.openingChecked = true
 		local onboarding = (data :: any).onboarding
-		local boughtAt = if onboarding then onboarding.pads.OpenTBar else nil
-		-- QA m2 : achetée pendant CETTE session (création de la simulation) : pas rejoués à une reconnexion rapide.
-		local fresh =
-			WelcomeRules.OpeningFresh(if typeof(boughtAt) == "number" then boughtAt else nil, os.time(), sim.startedAt)
-		if fresh then
-			report.arrivals += VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
+		-- Nouveau début (lot 1) : la navette de Welcome1 amène les skieurs de l'ouverture (Config/EconomyNewStart).
+		-- Welcome1 peut venir après l'ouverture de la station : examiné à chaque seconde ouverte jusqu'à son achat.
+		local newStart = NewStartLayout.IsOn()
+		local boughtAt = if onboarding then onboarding.pads[WelcomeRules.OpeningPad(newStart)] else nil
+		if not newStart or typeof(boughtAt) == "number" then
+			sim.openingChecked = true
+			-- QA m2 : achetée pendant CETTE session (création de la simulation) : pas rejoués à une reconnexion rapide.
+			local fresh = WelcomeRules.OpeningFresh(
+				if typeof(boughtAt) == "number" then boughtAt else nil,
+				os.time(),
+				sim.startedAt
+			)
+			if fresh then
+				report.arrivals += VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiersFor(newStart))
+			end
 		end
 	end
 	-- ACCUEIL_10_MIN v1.4 (§14) : client(s) envoyé(s) par l'achat de Welcome3 (SendPadSkiers), équipés, hors du motif
@@ -1280,7 +1292,7 @@ function VisitorService.SendPadSkiers(player: Player, padId: string): number
 		return 0
 	end
 	local welcoming = not WelcomeService.IsOver(player)
-	local seconds = WelcomeRules.PadSkiersFor(padId, welcoming, sim.padSkiersSent[padId] == true)
+	local seconds = WelcomeRules.PadSkiersFor(padId, welcoming, sim.padSkiersSent[padId] == true, NewStartLayout.IsOn())
 	if seconds == nil then
 		return 0
 	end

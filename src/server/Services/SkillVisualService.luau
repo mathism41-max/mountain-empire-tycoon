@@ -35,9 +35,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local SkillVisualRules = require(Shared.Utilities.SkillVisualRules)
 local SkillVisuals = require(Shared.Config.SkillVisuals)
-local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local R15Rules = require(Shared.Utilities.R15Rules)
 
@@ -309,7 +309,7 @@ local function contextOf(player: Player): SkillVisualRules.Context
 		end
 		table.insert(slopes, { points = points })
 	end
-	return { lifts = lifts, slopes = slopes, guide = ValleyTemplate.GuideSlope }
+	return { lifts = lifts, slopes = slopes, guide = NewStartLayout.GuideSlope() } -- nouveau début : fin en (4 ; 8)
 end
 
 type Wanted = { skillId: string, visual: Visual, place: Place, signature: string }

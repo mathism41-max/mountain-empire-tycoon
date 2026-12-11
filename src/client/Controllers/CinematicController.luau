@@ -108,6 +108,7 @@ local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local SpotRules = require(Utilities:WaitForChild("SpotRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local World = require(Config:WaitForChild("World"))
 
 local CinematicShots = require(Config:WaitForChild("CinematicShots"))
@@ -506,7 +507,7 @@ end
 local function makeContext(refs: ValleyRefs, groundAt: (number, number) -> number?): CinematicRules.Context
 	local s = World.StudsPerMeter
 	local spawn = refs.model:FindFirstChild(World.SpawnName)
-	local spawnLocal = ValleyTemplate.Spawn * s
+	local spawnLocal = NewStartLayout.Spawn() * s
 	local fallback = if spawn and spawn:IsA("BasePart")
 		then spawn.CFrame
 		else refs.origin * CFrame.new(spawnLocal.X, 3, spawnLocal.Y) * CFrame.Angles(0, math.pi, 0)
@@ -1258,7 +1259,7 @@ end
 local function arrivalFocus(refs: ValleyRefs): { Vector3 }
 	local root = rootPart()
 	if root == nil then
-		local spawnLocal = ValleyTemplate.Spawn * World.StudsPerMeter
+		local spawnLocal = NewStartLayout.Spawn() * World.StudsPerMeter
 		return { (refs.origin * CFrame.new(spawnLocal.X, 0, spawnLocal.Y)).Position }
 	end
 	local points = { root.Position }

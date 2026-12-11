@@ -190,6 +190,9 @@ export type StationEnv = {
 	slopeLengthMeters: number, -- 0 = aucune piste
 	rentalLevel: number, -- 0 = aucune location
 	cafeLevel: number, -- 0 = aucun café
+	-- Nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §6) : tant qu'il n'y a pas de location, les skieurs arrivent avec leurs
+	-- skis (forfait seul). Posé par VisitorService seulement si Utilities/NewStartLayout.IsOn() ; nil : comme aujourd'hui.
+	equippedBeforeRental: boolean?,
 	-- Phase 3 (GDD v1.3 §10.3) : beauté recalculée par BeautyService (serveur), neige de la piste (SlopeService).
 	stationBeauty: number, -- 0..100 (terme Beauté de la satisfaction)
 	cafeBeauty: number, -- 0..100, beauté du lieu Café (part de 2e tasse)

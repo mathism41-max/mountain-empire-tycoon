@@ -1,10 +1,10 @@
 --!strict
 -- NewStart (types) : contrats du nouveau début (DEC-137, DEC-139, DEC-140) : plan de l'axe droit, étapes des 3 premières minutes, arche belle dès le départ et ses 10 niveaux visibles, taille de la navette, « plaque = poser puis flèche » (UpgradeHint, pastilles), effets « +N ». Propriétaire : lead-luau-developer.
 --
--- LOT 0 : TYPES SEULS, AUCUN BRANCHEMENT. Aucun service, contrôleur, règle ni Config ne lit ce module tant que
--- Config/Features.NewStart = false (lots 1 à 4 : docs/design/CHIFFRAGE_NOUVEAU_DEBUT.md §2). Les valeurs PROVISOIRES
--- (positions, heures, niveaux de l'arche) sont dans docs/design/NOUVEAU_DEBUT_PLAN_PRECIS.md et contrôlées par
--- tools/studio/check_new_start_plan.py ; le lot 1 les recopiera dans une Config (Config/NewStart, à créer).
+-- LOT 1 (2026-12-11) : plan de l'axe (§1) et navette (ShuttleDisplay) BRANCHÉS derrière le drapeau : Config/NewStart
+-- (valeurs provisoires du plan précis), lue par Utilities/NewStartLayout seulement si Features.NewStart = true (ou la
+-- dérogation Studio MET_Debug « NewStart ») ; contrôle : tools/studio/check_new_start_plan.py (lit Config/NewStart).
+-- Le reste (étapes, arche à niveaux, pastilles, effets « +N ») : types seuls, lots 2 à 4 (CHIFFRAGE_NOUVEAU_DEBUT §2).
 --
 -- Règles communes (rappel, non négociables) :
 -- - Mêmes identifiants SAUVEGARDÉS : OpenSlope, OpenTBar, Welcome1 à Welcome10, CafeCrepes, RentalCabin, lignes Ads /
@@ -107,6 +107,32 @@ export type NewStartLayout = {
 	disabledHeritage: { string }, -- vestiges d'Émile (ex. "StationSign")
 }
 
+-- Lot 1 : demi-largeur (m) des allées étroites (sous l'arche, autour du sapin) ; les autres gardent
+-- ValleyTemplate.AlleyHalfWidth (3 m).
+export type AlleyWidths = { [string]: number }
+
+-- Lot 1 : vestige d'Émile déplacé pour un nouveau départ (même identifiant, même modèle) : centre (m), orientation du
+-- modèle (degrés, comme Heritage.Specs.rotDeg) et cran de la réparation (repair.rot).
+export type HeritageMove = { x: number, z: number, rotDeg: number, repairRot: number }
+
+-- Lot 1 : décors FIXES de l'arbre (Config/SkillVisuals, ancrage "Fixed") qui suivent leur objet : un décor à moins de
+-- `radius` m de `from` est tourné de `turnSteps` crans (15°) autour de `from` puis posé autour de `to`. Le premier
+-- groupe qui contient le décor l'emporte (ordre de la liste).
+export type VisualShift = { name: string, from: Vector2, to: Vector2, radius: number, turnSteps: number }
+
+-- Lot 1 : navette (affichage seulement, client) : véhicule, voie et rythme.
+export type ShuttleDisplay = {
+	steps: { ShuttleStep }, -- 3 tailles, fromLevel croissant
+	intervalSeconds: number, -- un passage toutes les 45 s
+	trackFromLevel: number, -- la voie à crémaillère n'apparaît qu'à ce niveau (9 : les bus ne roulent pas sur les rails)
+	trackFrom: Vector2, -- bout de voie au quai (m)
+	trackTo: Vector2,
+	laneZ: number, -- m : voie de la navette le long du quai
+	approachMeters: number, -- m parcourus avant l'arrêt (depuis +X), puis départ vers -X
+	stopSeconds: number, -- arrêt au quai (portes ouvertes)
+	speedMetersPerSecond: number,
+}
+
 -- ===== 2. Étapes des 3 premières minutes (lot 4) =====
 
 -- Ordre fixé par le Studio Director (2026-12-11) : piste, plaque skieurs, café, guichet, cinématique, téléski.
@@ -132,8 +158,8 @@ export type NewStartStepKind =
 -- lancée après `latestSessionSeconds` de session sans que le café soit réparé (garde-fou : elle part alors à ce moment).
 export type CinematicTrigger = {
 	afterPad: PadId, -- "CafeCrepes"
-	servedAfter: number, -- 1 (1er client encaissé après la réparation)
-	latestSecondsAfter: number, -- 45
+	servedAfter: number, -- 2 (2e client encaissé après la réparation ; Config/EconomyNewStart.Cinematic, lot 1)
+	latestSecondsAfter: number, -- 40
 	latestSessionSeconds: number, -- 130 (lancée à 2:10 au plus tard : fin avant 3:00 avec 3 s de maintien + 44 s)
 }
 
@@ -185,6 +211,7 @@ export type ShuttleStep = {
 	size: ShuttleSize,
 	fromLevel: number, -- 0, 4, 9 (provisoire)
 	asset: string, -- chemin du modèle (dossier de modèles ; l'Art le fournit, import après le « oui » du créateur)
+	fallback: { string }?, -- lot 1 : véhicules existants essayés si `asset` n'est pas importé (dans l'ordre)
 	seats: number, -- skieurs visibles qui descendent au plus par passage (affichage ; le surplus arrive à pied)
 }
 

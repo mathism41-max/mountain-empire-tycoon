@@ -157,6 +157,15 @@ function VisitorRules.NeedsRental(arrivalNumber: number): boolean
 		> math.floor((arrivalNumber - 1) * V.NoGearShare + EPSILON)
 end
 
+-- Nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §6) : sans location et avec `env.equippedBeforeRental`, le client arrive
+-- équipé (forfait seul) ; sinon la règle « 1 sur 2 sans matériel » (NeedsRental) comme aujourd'hui.
+function VisitorRules.NeedsRentalAt(arrivalNumber: number, env: StationEnv): boolean
+	if env.equippedBeforeRental == true and env.rentalLevel <= 0 then
+		return false
+	end
+	return VisitorRules.NeedsRental(arrivalNumber)
+end
+
 function VisitorRules.LiftInterval(level: number): number
 	return if level >= 2 then LIFT.Level2IntervalSeconds else LIFT.IntervalSeconds
 end
@@ -1218,7 +1227,7 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 	end
 	state.arrivals += 1
 	report.arrivals += 1
-	local needsRental = VisitorRules.NeedsRental(state.arrivals)
+	local needsRental = VisitorRules.NeedsRentalAt(state.arrivals, env)
 	if simulated >= maxSimulated then
 		report.ghosts += 1
 		-- U0-A : il marche jusqu'au guichet comme un client simulé (la location se décide à la fin de sa marche).
@@ -1571,7 +1580,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 				stage = S.WalkIn,
 				timer = V.WalkInSeconds,
 				duration = V.WalkInSeconds,
-				needsRental = VisitorRules.NeedsRental(state.arrivals),
+				needsRental = VisitorRules.NeedsRentalAt(state.arrivals, env),
 				lapsLeft = V.Descents,
 				wait = 0,
 				satExtra = 0,

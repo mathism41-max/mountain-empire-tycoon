@@ -12,6 +12,7 @@ local CustomizeRules = require(script.Parent.CustomizeRules)
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local HeritageRules = require(script.Parent.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local Spots = require(script.Parent.Parent.Types.Spots)
 local Station = require(script.Parent.Parent.Types.Station)
 local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
@@ -55,7 +56,6 @@ assert(
 
 local S = World.StudsPerMeter
 local SPOT_DECOR_MARGIN = 1 * S -- décor : emplacement (libre ou pris) + 1 m (spec §4.5)
-local COUNTER = ValleyTemplate.Spots.Counter -- repère du tri « par distance au guichet »
 
 local SpotRules = {}
 
@@ -143,7 +143,8 @@ end
 
 -- Distance (studs) au point du guichet (tri des emplacements libres : n° 1 = le plus proche, REFONTE_UI §9.3).
 function SpotRules.CounterDistance(spot: SpotSpec): number
-	return (Vector2.new(spot.x, spot.z) - Vector2.new(COUNTER.x, COUNTER.z)).Magnitude * S
+	local counter = NewStartLayout.Spots().Counter -- nouveau début (lot 1) : guichet sur l'axe
+	return (Vector2.new(spot.x, spot.z) - Vector2.new(counter.x, counter.z)).Magnitude * S
 end
 
 -- Le point `p` (studs) est-il dans l'emplacement agrandi de `margin` studs ?
@@ -178,7 +179,8 @@ end
 function SpotRules.FreeSpots(buildings: { Placed }, family: string): { SpotSpec }
 	local list: { SpotSpec } = {}
 	for _, spot in SpotRules.SpotsOfFamily(family) do
-		if SpotRules.Occupant(buildings, spot.id) == nil then
+		-- Nouveau début (lot 1) : Rental_A et Shop_3 fermés à la pose (allée N3, axe) ; gardés (identifiants sauvegardés).
+		if SpotRules.Occupant(buildings, spot.id) == nil and not NewStartLayout.IsSpotDisabled(spot.id) then
 			table.insert(list, spot)
 		end
 	end
@@ -400,7 +402,7 @@ end
 -- Distance (studs) du point `p` à l'allée la plus proche (axe du segment).
 function SpotRules.AlleyDistance(p: Vector2): number
 	local best = math.huge
-	for _, alley in ValleyTemplate.Alleys do
+	for _, alley in NewStartLayout.Alleys() do -- nouveau début (lot 1) : allées N1 à N4
 		best = math.min(best, BuildGeometry.DistanceToSegment(p, alley.a * S, alley.b * S))
 	end
 	return best
@@ -515,7 +517,8 @@ end
 
 -- Place fixe du café (buvette d'Émile réparée) en studs : HeritageRules.RepairPlacement fait foi.
 local function cafePlace(): (Vector2, number, number)
-	local _, x, z, rot, fineRot = HeritageRules.RepairPlacement(Heritage.Specs.Buvette)
+	local buvette = NewStartLayout.HeritageSpec("Buvette") or Heritage.Specs.Buvette -- nouveau début : (47 ; -60)
+	local _, x, z, rot, fineRot = HeritageRules.RepairPlacement(buvette)
 	return Vector2.new(x, z), rot, fineRot
 end
 

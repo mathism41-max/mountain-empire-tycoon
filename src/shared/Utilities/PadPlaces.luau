@@ -24,6 +24,7 @@ local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgressio
 local EconomyRules = require(script.Parent.EconomyRules)
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local LiftRules = require(script.Parent.LiftRules)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local PadRules = require(script.Parent.PadRules)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
@@ -106,6 +107,11 @@ local templateBottom: Vector2? = nil
 local templateTop: Vector2? = nil
 
 function PadPlaces.TemplateLiftBottom(): Vector2
+	-- Nouveau début (lot 1) : ligne FIXE de Config/NewStart (gare aval sur l'axe), au lieu de LiftRules.Suggest.
+	local fixedBottom = NewStartLayout.LiftLine()
+	if fixedBottom then
+		return fixedBottom
+	end
 	local cached = templateBottom
 	if cached then
 		return cached
@@ -123,7 +129,7 @@ function PadPlaces.TemplateLiftBottom(): Vector2
 			liftMinX = math.min(liftMinX, zone.min.X)
 		end
 	end
-	local guide = World.GuideSlope
+	local guide = World.GuideSlope -- drapeau éteint seulement (la ligne fixe du nouveau début est rendue plus haut)
 	local ok, bottom, top = pcall(function(): (Vector2?, Vector2?)
 		local b, t = LiftRules.Suggest({
 			zones = zones,
@@ -146,6 +152,10 @@ end
 -- Ligne conseillée du téléski du gabarit (gare aval, gare amont), en MÈTRES ; gare amont nil si le calcul échoue.
 -- Sert aux contrôles d'emprise du téléski de Steve restauré (tests/unit/HeritageLift.spec).
 function PadPlaces.TemplateLiftLine(): (Vector2, Vector2?)
+	local fixedBottom, fixedTop = NewStartLayout.LiftLine()
+	if fixedBottom then
+		return fixedBottom, fixedTop
+	end
 	local bottom = PadPlaces.TemplateLiftBottom()
 	return bottom, templateTop
 end
@@ -165,7 +175,7 @@ function PadPlaces.AnchorOf(spec: PadSpec): string?
 		return spec.spot
 	elseif target == "Cafe" then
 		return "Cafe"
-	elseif ValleyTemplate.Spots[spec.spot] ~= nil then
+	elseif NewStartLayout.Spots()[spec.spot] ~= nil then
 		return spec.spot
 	end
 	local vestige = Heritage.Specs[spec.spot]
@@ -187,7 +197,9 @@ local function decorExit(spec: PadSpec, at: Vector2, rot: number): (Vector2?, nu
 	return at + facade(rot) * radius, radius
 end
 
-local anchors: { [string]: Anchor } = {}
+-- Cache par état du nouveau début (les places du guichet, du panneau et du café changent avec lui).
+local anchorsOld: { [string]: Anchor } = {}
+local anchorsNew: { [string]: Anchor } = {}
 
 local function anchorOf(name: string, spec: PadSpec, liftBottom: Vector2?): Anchor?
 	if name == "TBar" then
@@ -202,15 +214,17 @@ local function anchorOf(name: string, spec: PadSpec, liftBottom: Vector2?): Anch
 			clear = LIFT_STATION_HALF * math.sqrt(2) + 0.5,
 		}
 	end
+	local anchors = if NewStartLayout.IsOn() then anchorsNew else anchorsOld
 	local cached = anchors[name]
 	if cached then
 		return cached
 	end
 	local anchor: Anchor? = nil
 	local emplacement = ValleyTemplate.Emplacements[name]
-	local spots = ValleyTemplate.Spots
+	local spots = NewStartLayout.Spots()
 	if name == "Slope" then
-		local foot = ValleyTemplate.GuideSlope[#ValleyTemplate.GuideSlope] -- pied du tracé conseillé
+		local guide = NewStartLayout.GuideSlope()
+		local foot = guide[#guide] -- pied du tracé conseillé (nouveau début : (4 ; 8))
 		local slope = frontOf(foot, 0, 0, 0, 1)
 		slope.on = foot
 		anchor = slope
@@ -230,11 +244,14 @@ local function anchorOf(name: string, spec: PadSpec, liftBottom: Vector2?): Anch
 		-- Cases suivantes vers la gauche : loin de l'allée d'entrée des visiteurs (A1).
 		anchor = frontOf(Vector2.new(spot.x, spot.z), spot.rot, SIGN_HALF_DEPTH, 0, -1)
 	elseif name == "Cafe" then
-		local buvette = Heritage.Specs.Buvette
+		local buvette = NewStartLayout.HeritageSpec("Buvette") or Heritage.Specs.Buvette
 		local halfDepth = buvette.size.Y / 2 / S
 		local halfWidth = buvette.size.X / 2 / S
-		-- File de la buvette dans l'axe et départ de l'allée A4 : plaques à droite, au coin de la façade.
-		anchor = frontOf(Vector2.new(buvette.x, buvette.z), 0, halfDepth, halfWidth + 0.2, 1)
+		local repair = buvette.repair
+		-- File de la buvette dans l'axe et départ de l'allée A4 : plaques à droite, au coin de la façade. Nouveau
+		-- début : café au cran 6, façade vers la place (cran de la réparation ; 0 drapeau éteint).
+		local rot = if repair then repair.rot else 0
+		anchor = frontOf(Vector2.new(buvette.x, buvette.z), rot, halfDepth, halfWidth + 0.2, 1)
 	elseif name == "OldStation" or name == "Quay" then
 		local gare = Heritage.Specs.OldStation
 		local center = Vector2.new(gare.x, gare.z)
@@ -368,6 +385,15 @@ function PadPlaces.Place(spec: PadSpec, options: Options?): PadPlace?
 	local mode = modeOf(spec, anchor)
 	local slot = if mode == "On" then 0 else slotOf(spec, if options then options.config else nil)
 	local at = if mode == "On" then anchor.on :: Vector2 else anchor.front + anchor.step * slot
+	local exit = if mode == "On" then anchor.exit else nil
+	local clear = if mode == "On" then anchor.clear else nil
+	-- Nouveau début (lot 1) : plaque « Ouvrir la piste » devant l'apparition, plaques de l'arche au pied du pilier côté
+	-- -X (cases suivantes vers -X, loin du passage). Rien d'autre ne bouge ; drapeau éteint : nil.
+	local forced = NewStartLayout.PadAt(spec.id, spec.target)
+	if forced then
+		at = forced + Vector2.new(-PadPlaces.SlotStep, 0) * slot
+		exit, clear = nil, nil
+	end
 	return {
 		id = spec.id,
 		anchor = name,
@@ -376,8 +402,8 @@ function PadPlaces.Place(spec: PadSpec, options: Options?): PadPlace?
 		rot = anchor.rot,
 		half = PadRules.Side[PadRules.ModelKind(spec)] / 2 / S,
 		slot = slot,
-		exit = if mode == "On" then anchor.exit else nil,
-		clear = if mode == "On" then anchor.clear else nil,
+		exit = exit,
+		clear = clear,
 	}
 end
 
