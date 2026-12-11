@@ -1,6 +1,10 @@
 --!strict
 -- NewStart (types) : contrats du nouveau début (DEC-137, DEC-139, DEC-140) : plan de l'axe droit, étapes des 3 premières minutes, arche belle dès le départ et ses 10 niveaux visibles, taille de la navette, « plaque = poser puis flèche » (UpgradeHint, pastilles), effets « +N ». Propriétaire : lead-luau-developer.
 --
+-- LOT 2 (2026-12-11) : arche à niveaux (ArchLookSpec, ArchModelSpec : Utilities/ArchRules, Controllers/ArchController,
+-- Services/CounterService), décor de la place et du quai (PlaceDecor : Services/NewStartService), « Hint » des plaques
+-- Welcome2 à Welcome10 (PadService) et chalet dans l'arbre (TreeChaletSpec, lot 11 : Services/V1Service) BRANCHÉS
+-- derrière le même drapeau.
 -- LOT 1 (2026-12-11) : plan de l'axe (§1) et navette (ShuttleDisplay) BRANCHÉS derrière le drapeau : Config/NewStart
 -- (valeurs provisoires du plan précis), lue par Utilities/NewStartLayout seulement si Features.NewStart = true (ou la
 -- dérogation Studio MET_Debug « NewStart ») ; contrôle : tools/studio/check_new_start_plan.py (lit Config/NewStart).
@@ -237,6 +241,65 @@ export type ArchLookSpec = {
 	shuttle: { ShuttleStep }, -- 3 tailles, fromLevel croissant, la 1re à 0
 	maxLights: number, -- budget de lumières de l'arche (PS5 et mobile, Art Bible §55.3)
 	villageFromStep: number, -- 11 : les pastilles 11 à 60 font pousser le village (lot 5), pas l'arche
+}
+
+-- Lot 2 : modèle de l'Art de l'arche (MET_Landmark_WelcomeArch_B, fiche docs/reports/import-debut-arche-2026-12-11.md).
+-- Une couche = les MeshParts « <partPrefix><Couche>_<Clé> » (cachées par la finition, Transparency 1), sauf
+-- PillarLanterns (vitres `<partPrefix>Glass`, éteintes) et NightGlow (aucune pièce : halo et neige du code). La couche
+-- StopShelter est la couche « Decor » de l'abri de l'arrêt (shelterDecorPrefix). Repères : Attachments sous `Markers`.
+export type ArchModelSpec = {
+	asset: string, -- "Landmarks/MET_Landmark_WelcomeArch_B"
+	layersAttribute: string, -- "MET_Layers" (« niveau:couche,couche;… »), recopié sur le Model du jeu par le serveur
+	partPrefix: string, -- "MET_Landmark_WelcomeArch_B_"
+	glassPart: string, -- vitres des lanternes (couche PillarLanterns)
+	familySignCollider: string, -- "Opt_FamilySign" : solide seulement quand le panneau est montré (serveur)
+	shelterDecorPrefix: string, -- "MET_Place_ShuttleShelter_A_Decor_"
+	growSeconds: number, -- fondu d'une couche à l'achat (scène de croissance, ~2 s ; fixe en « réduire les mouvements »)
+}
+
+-- Lumière d'une couche : repère du modèle (ou de l'abri), genre, portée, éclat.
+export type ArchLight = {
+	layer: ArchLayer,
+	marker: string,
+	kind: "Point" | "Spot",
+	range: number,
+	brightness: number,
+	inShelter: boolean?, -- repère de l'abri (couche StopShelter)
+}
+
+-- Lot 2 : décor FIXE de la place et du quai (posé par le SERVEUR dans Station/NewStartPlaza, vu de tous) : modèle de
+-- l'Art, centre (m), cran ; `onMarker` : posé au repère d'un autre décor (l'abri sur le repère `Shelter` du quai).
+export type PlaceDecor = {
+	id: string,
+	asset: string,
+	at: Vector2,
+	rot: number,
+	onMarker: { decor: string, marker: string }?,
+	lampKind: boolean?, -- genre "Lamp" (LightingController : ampoules sombres le jour, lumières au budget de la vallée)
+	light: { marker: string, range: number, brightness: number }?, -- lumière ajoutée (éteinte, budget)
+}
+
+-- Lot 11 : chalet dans l'arbre (MET_TreeChalet_*, fiche docs/reports/import-chalet-arbre-2026-12-11.md), nouveau
+-- début seulement. Les identifiants de site (Treehouse_A/B/C, sauvegardés) gardent leur rang ; seules leurs
+-- coordonnées et leur emprise (47 × 47 studs) changent. `offered` : sites proposés à l'achat (B en réserve : un profil
+-- qui l'a déjà le garde).
+export type TreeSite = { id: string, x: number, z: number, rot: number, model: "A" | "B" }
+
+export type GroveSpec = {
+	clearRadiusStuds: number, -- disque sans sapin de la carte autour du pivot
+	ring: { Vector2 }, -- sapins de la couronne : décalages (studs) dans le repère du chalet (façade -Z)
+	ringAssets: { string },
+	pathLengthStuds: number, -- chemin de neige tassée depuis StairBottom, vers la façade
+	pathWidthStuds: number,
+	lanternAsset: string, -- lanterne sur poteau (début et milieu du chemin)
+}
+
+export type TreeChaletSpec = {
+	sites: { TreeSite }, -- rang = site sauvegardé (1 = A, 2 = B, 3 = C)
+	offered: { number },
+	sizeStuds: Vector2, -- emprise (47 × 47)
+	variant: "Light" | "Dark", -- étape 2 (Cabin_Light par défaut, planche 217)
+	grove: GroveSpec,
 }
 
 -- État calculé par le client (ArchController, lot 2) à partir des pastilles sauvegardées de WelcomeSign.

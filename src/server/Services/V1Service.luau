@@ -35,14 +35,16 @@
 --   V1Service.GetAltBarEnv(player): Types/V1.AltBarEnv?                    -- VisitorService (achats au sommet du télésiège)
 --   V1Service.GetSpawnTreehouse / SetSpawnTreehouse(player, on) / GetSpawnCFrame(player)  -- SummitService (SpawnChoose)
 --   V1Service.GetTreehouseFrame(player): CFrame?                           -- pivot de la cabane finie (TreehouseService)
+--   V1Service.GetTreehouseInside(player): (CFrame?, Vector3?)              -- lot 11 : boîte InsideZone du chalet
 --   V1Service.ChocolateReady(player, today): boolean / ClaimChocolate(player, today): boolean  -- chocolat d'Émile (V1-3 bis)
 --   V1Service.GetState(player): number?                                    -- `v1`
---   V1Service.GetDebugState / SetStepsForDebug / ResetForDebug (Studio, MET_Debug)
+--   V1Service.GetDebugState / SetStepsForDebug / ResetForDebug / RebuildForDebug (Studio, MET_Debug)
 -- Attribut Player : V1State (`v1`). ProgressEvent : V1Plate { building, step, plate, count }, PadsChanged.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -53,6 +55,8 @@ local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NewStart = require(Shared.Config.NewStart)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local V1 = require(Shared.Types.V1)
@@ -102,6 +106,15 @@ local LOOK_INFO: { [string]: V1Rules.LookInfo } = {}
 for name, look in V1Look.Buildings do
 	LOOK_INFO[name] = { sites = #look.sites, previewShare = look.previewShare }
 end
+-- Lot 11 (nouveau début) : mêmes aspects, sites du chalet dans l'arbre proposés selon Config/NewStart.TreeChalet.
+local LOOK_INFO_NEW: { [string]: V1Rules.LookInfo } = table.clone(LOOK_INFO)
+LOOK_INFO_NEW.Treehouse = table.clone(LOOK_INFO.Treehouse)
+LOOK_INFO_NEW.Treehouse.offered = NewStart.TreeChalet.offered
+
+-- Aspects lus par les règles pures, selon le drapeau du moment (NewStartLayout.IsOn, relu à chaque appel).
+local function lookInfo(): { [string]: V1Rules.LookInfo }
+	return if NewStartLayout.IsOn() then LOOK_INFO_NEW else LOOK_INFO
+end
 
 type Session = {
 	index: number,
@@ -111,7 +124,12 @@ type Session = {
 	scaffolds: { [string]: { Model } },
 	plates: { [string]: Model }, -- padId -> Station/Pad_<padId>
 	visibleKey: string, -- plaques visibles et leur état (resynchronisées seulement s'il change)
+	grove: Folder?, -- lot 11 : couronne, chemin et lanternes du chalet dans l'arbre (Station/V1/Grove)
+	stashed: { { model: Instance, parent: Instance } }, -- lot 11 : sapins de la carte rangés, rendus ensuite
 }
+
+-- Lot 11 : clairière du chalet (définie plus bas, après le repère du bâtiment).
+local buildGrove: (Session, number) -> ()
 
 local V1Service = {}
 
@@ -165,16 +183,49 @@ local function lookOf(building: string): V1BuildingLook?
 	return V1Look.Buildings[building]
 end
 
--- Emplacement (Config/ValleyTemplate.Emplacements) du site `site` d'un bâtiment.
+-- Emplacement (Config/ValleyTemplate.Emplacements) du site `site` d'un bâtiment. Lot 11 : chalet dans l'arbre déplacé
+-- (NewStartLayout.TreeSpot : centre, cran et emprise 47 × 47 du nouveau début), même identifiant sauvegardé.
 local function spotOf(building: string, site: number): any
 	local look = lookOf(building)
 	local id = if look then look.sites[site] or look.sites[1] else nil
+	if id and building == "Treehouse" then
+		local moved = NewStartLayout.TreeSpot(id)
+		if moved then
+			return moved
+		end
+	end
 	return if id then ValleyTemplate.Emplacements[id] else nil
+end
+
+-- Clé du relevé de sol : distincte quand le chalet est déplacé (le drapeau peut changer en Studio).
+local function siteKey(prefix: string, building: string, site: number): string
+	local moved = building == "Treehouse" and NewStartLayout.IsOn()
+	return `{prefix}#{building}#{site}{if moved then "#NS" else ""}`
 end
 
 local function buildingFrame(index: number, building: string, site: number): CFrame?
 	local spot = spotOf(building, site)
-	return if spot then VillageService.SiteFrame(index, spot, `V1#{building}#{site}`) else nil
+	return if spot then VillageService.SiteFrame(index, spot, siteKey("V1", building, site)) else nil
+end
+
+-- Pièces d'une étape : celles de V1Look, ou (lot 11, drapeau allumé) celles du chalet dans l'arbre de l'exemplaire du
+-- site (Config/NewStart.TreeChalet : A ou B, variante claire par défaut).
+local function stepPieces(building: string, site: number, step: number): { Village.VillagePiece }?
+	local look = lookOf(building)
+	local stepLook = if look then look.steps[step] else nil
+	if stepLook == nil then
+		return nil
+	end
+	if building == "Treehouse" then
+		local tree = NewStartLayout.TreeSite(site)
+		local byModel = if tree then V1Look.TreeChaletSteps[tree.model] else nil
+		local steps = if byModel then byModel[NewStart.TreeChalet.variant] else nil
+		local pieces = if steps then steps[step] else nil
+		if pieces then
+			return { pieces }
+		end
+	end
+	return stepLook.pieces
 end
 
 -- Lot V1-6 : annexe d'un agrandissement (école niv. 2, hôtel niv. 2) : décalage du centre dans le repère du bâtiment de base
@@ -214,7 +265,7 @@ local function plateCFrame(index: number, building: string, site: number): CFram
 		return nil
 	end
 	local at = spot.plaque * S
-	local y = VillageService.GroundY(index, at, `V1Pad#{building}#{site}`)
+	local y = VillageService.GroundY(index, at, siteKey("V1Pad", building, site))
 	if y == nil then
 		return nil
 	end
@@ -227,6 +278,226 @@ local function stamp(container: Model, plate: string, building: string, appear: 
 	container:SetAttribute(VATTR.Building, building)
 	container:SetAttribute(VATTR.Appear, appear)
 	container:SetAttribute(VATTR.AppearAt, appearAt)
+end
+
+-- ===== Lot 11 : clairière du chalet dans l'arbre (Config/NewStart.TreeChalet.grove, drapeau NewStart) =====
+-- Sapins de la carte (MET_Map.Forest et dossiers `Trees` des décors de la vallée) à moins de clearRadiusStuds du pivot
+-- RANGÉS dans ServerStorage pendant la session (rendus à leur dossier d'origine ensuite : la carte n'est jamais
+-- refaite) ; couronne de sapins du kit, chemin de neige tassée depuis StairBottom et 2 lanternes (genre "Lamp" : allumées
+-- la nuit par LightingController, au budget de la vallée). Avant le 1er achat : clairière seule autour des sites proposés
+-- (plaques dégagées).
+
+local GROVE = NewStart.TreeChalet.grove
+local GROVE_STASH = "MET_GroveStash"
+local PATH_COLOR = Color3.fromHex("E9EEF4")
+local PATH_SEGMENT_STUDS = 6
+
+local function groveStash(): Folder
+	local existing = ServerStorage:FindFirstChild(GROVE_STASH)
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = GROVE_STASH
+	folder.Parent = ServerStorage
+	return folder
+end
+
+local function restoreGrove(session: Session)
+	if session.grove then
+		session.grove:Destroy()
+		session.grove = nil
+	end
+	for _, entry in session.stashed do
+		if entry.model.Parent ~= nil and entry.parent.Parent ~= nil then
+			entry.model.Parent = entry.parent
+		end
+	end
+	table.clear(session.stashed)
+end
+
+local function treeContainers(index: number): { Instance }
+	local out: { Instance } = {}
+	local map = Workspace:FindFirstChild(World.MapName)
+	local forest = if map then map:FindFirstChild("Forest") else nil
+	if forest then
+		table.insert(out, forest)
+	end
+	local valleys = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local valley = if valleys then valleys:FindFirstChild(World.ValleyPrefix .. index) else nil
+	if valley then
+		for _, dressing in valley:GetChildren() do
+			local trees = dressing:FindFirstChild("Trees")
+			if trees then
+				table.insert(out, trees)
+			end
+		end
+	end
+	return out
+end
+
+-- Range les sapins de la carte proches des centres donnés (monde, distance à plat).
+local function clearTrees(session: Session, centers: { Vector3 })
+	if #centers == 0 then
+		return
+	end
+	local stash = groveStash()
+	local radius = GROVE.clearRadiusStuds
+	for _, container in treeContainers(session.index) do
+		for _, tree in container:GetChildren() do
+			if tree:IsA("Model") then
+				local at = tree:GetPivot().Position
+				for _, center in centers do
+					if Vector2.new(at.X - center.X, at.Z - center.Z).Magnitude <= radius then
+						table.insert(session.stashed, { model = tree, parent = container })
+						tree.Parent = stash
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.FilterDescendantsInstances = { Workspace.Terrain }
+
+local function groundAt(at: Vector3): Vector3?
+	local hit = Workspace:Raycast(Vector3.new(at.X, at.Y + 120, at.Z), Vector3.new(0, -240, 0), groundParams)
+	return if hit then hit.Position else nil
+end
+
+-- Repli d'une lanterne non importée : poteau sombre et lanterne chaude (pivot au sol).
+local function greyLantern(name: string): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	do
+		local post = Instance.new("Part")
+		post.Name = "Post"
+		post.Anchored = true
+		post.CanTouch = false
+		post.Size = Vector3.new(0.6, 8, 0.6)
+		post.Color = Color3.fromHex("2A2D33")
+		post.Material = Enum.Material.Metal
+		post.CFrame = CFrame.new(0, 4, 0)
+		post.Parent = model
+		local bulb = Instance.new("Part")
+		bulb.Name = "Lantern_Light"
+		bulb.Anchored = true
+		bulb.CanCollide = false
+		bulb.CanTouch = false
+		bulb.Size = Vector3.new(1, 1.2, 1)
+		bulb.Color = Color3.fromHex("FFB65C")
+		bulb.Material = Enum.Material.Neon
+		bulb.CFrame = CFrame.new(0, 8.4, 0)
+		bulb.Parent = model
+		model.WorldPivot = CFrame.new()
+	end
+	return model
+end
+
+local function groveLantern(name: string, at: Vector3, parent: Instance)
+	local model = BuildingModels.CreateFromAsset(name, { GROVE.lanternAsset }) or greyLantern(name)
+	-- Lumière du soir (éteinte ici ; LightingController l'allume la nuit, au budget de la vallée).
+	local top: BasePart? = nil
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and (top == nil or part.Position.Y > (top :: BasePart).Position.Y) then
+			top = part
+		end
+	end
+	if top and top:FindFirstChildWhichIsA("Light") == nil then
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromHex("FFB65C")
+		light.Range = 14
+		light.Brightness = 0.8
+		light.Shadows = false
+		light.Enabled = false
+		light.Parent = top
+	end
+	model:SetAttribute(ClientContract.BuildingAttributes.Kind, "Lamp")
+	model:PivotTo(CFrame.new(at))
+	model.Parent = parent
+end
+
+buildGrove = function(session: Session, site: number)
+	restoreGrove(session)
+	if NewStartLayout.TreeSite(site) == nil then
+		return
+	end
+	local frame = buildingFrame(session.index, "Treehouse", site)
+	if frame == nil then
+		return
+	end
+	clearTrees(session, { frame.Position })
+	local folder = Instance.new("Folder")
+	folder.Name = "Grove"
+	-- Couronne : décalages dans le repère du chalet (façade -Z), orientation variée mais fixe.
+	for k, offset in GROVE.ring do
+		local asset = GROVE.ringAssets[(k - 1) % #GROVE.ringAssets + 1]
+		local model = BuildingModels.CreateFromAsset(`GroveFir_{k}`, { asset })
+		local spot = frame:PointToWorldSpace(Vector3.new(offset.X, 0, offset.Y))
+		local ground = groundAt(spot)
+		if model and ground then
+			model:PivotTo(CFrame.new(ground) * CFrame.Angles(0, math.rad((k * 47) % 360), 0))
+			model.Parent = folder
+		elseif model then
+			model:Destroy()
+		end
+	end
+	-- Chemin : du repère StairBottom (étape 1), vers l'avant (-Z du chalet), en tronçons qui suivent le sol.
+	local config = V1Rules.Config("Treehouse")
+	local first = if config then session.pieces[config.Steps[1].Plate] else nil
+	local marker = if first then VillageMarkers.Find(first, "StairBottom") else nil
+	local start = if marker then marker.WorldPosition else frame:PointToWorldSpace(Vector3.new(6.1, 0, -13.7))
+	local forward = frame.LookVector -- façade : -Z local = LookVector du repère
+	forward = Vector3.new(forward.X, 0, forward.Z).Unit
+	local count = math.max(1, math.floor(GROVE.pathLengthStuds / PATH_SEGMENT_STUDS + 0.5))
+	for k = 0, count - 1 do
+		local middle = start + forward * (PATH_SEGMENT_STUDS * (k + 0.5))
+		local ground = groundAt(middle)
+		if ground then
+			local part = Instance.new("Part")
+			part.Name = `GrovePath_{k}`
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = false
+			part.Material = Enum.Material.Snow
+			part.Color = PATH_COLOR
+			part.Size = Vector3.new(GROVE.pathWidthStuds, 0.2, PATH_SEGMENT_STUDS + 0.4)
+			part.CFrame = CFrame.lookAt(ground + Vector3.new(0, 0.08, 0), ground + Vector3.new(0, 0.08, 0) + forward)
+			part.Parent = folder
+		end
+	end
+	-- 2 lanternes : au début (loin de l'escalier) et au milieu du chemin, sur le bord droit.
+	local side = forward:Cross(Vector3.yAxis).Unit * (GROVE.pathWidthStuds / 2 + 1.5)
+	for k, along in { GROVE.pathLengthStuds, GROVE.pathLengthStuds / 2 } do
+		local ground = groundAt(start + forward * along + side)
+		if ground then
+			groveLantern(`GroveLantern_{k}`, ground, folder)
+		end
+	end
+	folder.Parent = session.folder
+	session.grove = folder
+end
+
+-- Avant le 1er achat : clairière seule autour des sites proposés (plaques dégagées des sapins de la carte).
+local function clearOffered(session: Session)
+	restoreGrove(session)
+	local offered = NewStartLayout.TreeOffered()
+	if offered == nil then
+		return
+	end
+	local centers: { Vector3 } = {}
+	for _, site in offered do
+		local frame = buildingFrame(session.index, "Treehouse", site)
+		if frame then
+			table.insert(centers, frame.Position)
+		end
+	end
+	clearTrees(session, centers)
 end
 
 -- ===== Étapes, terrain, échafaudages =====
@@ -272,14 +543,16 @@ local function placeStep(session: Session, v1: number, building: string, step: n
 	if session.pieces[plate] then
 		return
 	end
-	local frame = stepFrame(session.index, building, V1Rules.SiteOf(v1, building))
-	if frame == nil then
+	local site = V1Rules.SiteOf(v1, building)
+	local frame = stepFrame(session.index, building, site)
+	local pieces = stepPieces(building, site, step)
+	if frame == nil or pieces == nil then
 		return
 	end
 	local container = Instance.new("Model")
 	container.Name = `Plate_{plate}`
 	local placeholder = false
-	for k, piece in stepLook.pieces do
+	for k, piece in pieces do
 		local model, grey = VillageService.MakePiece(`Piece{k}`, piece, frame)
 		placeholder = placeholder or grey
 		model.Parent = container
@@ -292,6 +565,12 @@ local function placeStep(session: Session, v1: number, building: string, step: n
 	end
 	container.Parent = session.folder
 	session.pieces[plate] = container
+	if building == "Treehouse" and step == 1 then
+		local ok, err = pcall(buildGrove, session, site)
+		if not ok then
+			warn(`[V1] clairière du chalet : {err}`)
+		end
+	end
 end
 
 -- Collisions `Belt_1..3` du tapis : vitesse le long de leur tronçon (Belt_<k-1> -> Belt_<k>), vers le haut.
@@ -396,6 +675,7 @@ local function syncScaffolds(session: Session, v1: number, building: string)
 end
 
 local function clearBuildings(session: Session)
+	restoreGrove(session)
 	for _, model in session.pieces do
 		model:Destroy()
 	end
@@ -415,7 +695,7 @@ end
 -- ===== Plaques (Station/Pad_V1_<…>, lues par le client comme les autres plaques) =====
 
 local function visibleOf(data: any): { V1VisiblePlate }
-	return V1Rules.Visible(v1Of(data), contextOf(data), LOOK_INFO)
+	return V1Rules.Visible(v1Of(data), contextOf(data), lookInfo())
 end
 
 local function keyOf(list: { V1VisiblePlate }): string
@@ -516,6 +796,9 @@ local function rebuild(player: Player)
 		syncScaffolds(session, v1, building)
 		applyWorksite(session, v1, building)
 	end
+	if V1Rules.StepsOwned(v1, "Treehouse") == 0 then
+		clearOffered(session)
+	end
 	syncPlates(player, session, data)
 	publish(player)
 end
@@ -568,7 +851,7 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
 	local ctx = contextOf(data)
 	ctx.cents = ChestBonusService.CouponBalance(player, ctx.cents)
-	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, ctx, LOOK_INFO)
+	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, ctx, lookInfo())
 	if not ok or price == nil or plate == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -732,6 +1015,29 @@ function V1Service.GetTreehouseFrame(player: Player): CFrame?
 	return if piece then piece:GetPivot() else nil
 end
 
+-- Lot 11 : zone « dans le chalet » du chalet dans l'arbre fini : repère `InsideZone` (monde) et attribut `InsideSize`
+-- du modèle de l'étape 2 ; (nil, nil) pour l'ancienne cabane ou un repère absent (TreehouseService garde le cylindre).
+function V1Service.GetTreehouseInside(player: Player): (CFrame?, Vector3?)
+	local session = sessions[player]
+	local data = profileData(player)
+	local config = V1Rules.Config("Treehouse")
+	if session == nil or data == nil or config == nil or not V1Rules.IsDone(v1Of(data), "Treehouse") then
+		return nil, nil
+	end
+	local piece = session.pieces[config.Steps[#config.Steps].Plate]
+	local marker = if piece then VillageMarkers.Find(piece, V1Look.Cabin.InsideMarker) else nil
+	if piece == nil or marker == nil then
+		return nil, nil
+	end
+	for _, descendant in piece:GetDescendants() do
+		local size = descendant:GetAttribute(V1Look.Cabin.InsideSizeAttribute)
+		if typeof(size) == "Vector3" and size.Magnitude > 0 then
+			return marker.WorldCFrame, size
+		end
+	end
+	return nil, nil
+end
+
 -- Cabane finie et chocolat du jour UTC `today` pas encore reçu.
 function V1Service.ChocolateReady(player: Player, today: number): boolean
 	local data = profileData(player)
@@ -826,6 +1132,7 @@ local function onOccupied(player: Player, index: number)
 	local old = sessions[player]
 	if old then
 		clearPlates(old)
+		restoreGrove(old)
 		old.folder:Destroy()
 	end
 	local folder = Instance.new("Folder")
@@ -839,6 +1146,8 @@ local function onOccupied(player: Player, index: number)
 		scaffolds = {},
 		plates = {},
 		visibleKey = "",
+		grove = nil,
+		stashed = {},
 	}
 	rebuild(player)
 end
@@ -847,6 +1156,7 @@ local function onReleased(player: Player)
 	local session = sessions[player]
 	if session then
 		clearPlates(session)
+		restoreGrove(session)
 		session.folder:Destroy()
 	end
 	sessions[player] = nil
@@ -960,6 +1270,16 @@ function V1Service.HotelNightForDebug(player: Player, dayIndex: number?): number
 end
 
 -- Remet `v1` à 0 (toutes les plaques V1) ; le reste du profil n'est pas touché (les primes déjà versées le restent).
+-- MET_Debug « NewStart » (lot 11) : bâtiments V1 reposés (chalet dans l'arbre déplacé ou non, clairière) après un
+-- changement du drapeau. Faux si la session n'existe pas.
+function V1Service.RebuildForDebug(player: Player): boolean
+	if sessions[player] == nil then
+		return false
+	end
+	rebuild(player)
+	return true
+end
+
 function V1Service.ResetForDebug(player: Player): boolean
 	local data = profileData(player)
 	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil then

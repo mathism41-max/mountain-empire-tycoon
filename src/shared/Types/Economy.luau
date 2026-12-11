@@ -97,6 +97,7 @@ export type ObjectiveId =
 	| "OpenHotel" -- V1-4 (CONTENU_V1 §3.5) : « Ouvre ton hôtel » (condition HotelOpen, V1Service)
 	| "Star4" -- DEC-068 : 4 étoiles (réputation 88), prime 200 €
 	| "Star5" -- DEC-068 : 5 étoiles (réputation 95), prime 400 €
+	| "HireFirst" -- DEC-143 : « Embauche ta 1re employée », NOUVEAU DÉBUT seulement (Utilities/NewStartEconomy)
 
 -- Condition de réussite (évaluée par le serveur ; le branchement réel arrive avec construction et visiteurs).
 --   threshold : réputation minimale (Reputation), niveau (LiftLevel), compteur (ChocolatesServed, SkiersWelcomed).
@@ -122,6 +123,8 @@ export type ObjectiveConditionKind =
 	| "HotelOpen"
 	-- Lot V1-3 : bar d'altitude ouvert (2e étape achetée). Validé par V1Service seulement.
 	| "AltBarOpen"
+	-- Nouveau début (DEC-143) : 1er employé embauché. Validé par NewStartService seulement (drapeau NewStart).
+	| "StaffHired"
 
 -- reward : prime en centimes, entier > 0, versée une seule fois par sauvegarde ; OU 0 avec `gift` (phase 3,
 -- DEC-027 point 3 : récompense en OBJET, AUCUN argent). gift : genre de bâtiment « repère » (catégorie Landmark de

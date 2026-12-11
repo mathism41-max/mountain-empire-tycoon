@@ -35,7 +35,9 @@ type V1BuildingConfig = EconomyAlpha.V1BuildingConfig
 type V1StepConfig = EconomyAlpha.V1StepConfig
 
 -- Description minimale de l'aspect d'un bâtiment (Config/V1Look) : injectée pour garder ce module testable.
-export type LookInfo = { sites: number, previewShare: number }
+-- `offered` (lot 11 du nouveau début) : rangs des sites proposés à un 1er achat ; nil = tous (1..sites). Un site déjà
+-- retenu (étape 1 achetée) reste valable même s'il n'est plus proposé.
+export type LookInfo = { sites: number, previewShare: number, offered: { number }? }
 
 local PREFIX = "V1_"
 local LETTERS = { "A", "B", "C" }
@@ -281,7 +283,9 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 		local sites: { number } = {}
 		if owned == 0 and base == nil then
 			for site = 1, math.clamp(look.sites, 1, 3) do
-				table.insert(sites, site)
+				if look.offered == nil or table.find(look.offered, site) then
+					table.insert(sites, site)
+				end
 			end
 		else
 			table.insert(sites, V1Rules.SiteOf(v1, building))
@@ -326,6 +330,9 @@ function V1Rules.CheckBuy(
 	local owned = V1Rules.StepsOwned(v1, building)
 	if (step > 1 and owned >= 1 or baseBuilding(building) ~= nil) and site ~= V1Rules.SiteOf(v1, building) then
 		return false, "Invalid", price, nil, nil
+	end
+	if owned == 0 and baseBuilding(building) == nil and look.offered and not table.find(look.offered, site) then
+		return false, "Invalid", price, nil, nil -- site en réserve (lot 11) : pas proposé à un 1er achat
 	end
 	if V1Save.HasPlate(v1, plate) then
 		return false, "Owned", price, nil, nil
@@ -435,6 +442,14 @@ end
 function V1Rules.InCabinZone(offset: Vector3, radius: number, minHeight: number, maxHeight: number): boolean
 	local flat = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
 	return flat <= radius and offset.Y >= minHeight and offset.Y <= maxHeight
+end
+
+-- Lot 11 : zone « dans le chalet » = boîte orientée. `offset` = position du personnage dans le repère du repère
+-- `InsideZone` ; `size` = InsideSize (studs, complet), `margin` ajouté de chaque côté.
+function V1Rules.InCabinBox(offset: Vector3, size: Vector3, margin: number): boolean
+	return math.abs(offset.X) <= size.X / 2 + margin
+		and math.abs(offset.Y) <= size.Y / 2 + margin
+		and math.abs(offset.Z) <= size.Z / 2 + margin
 end
 
 -- Coffre de rangement : refus d'un rangement ("Locked" : cabane pas finie ; "Invalid" : pas une décoration ; "Cap" :

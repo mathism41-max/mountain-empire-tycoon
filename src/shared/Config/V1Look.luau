@@ -286,6 +286,27 @@ local TREEHOUSE: V1BuildingLook = {
 	spawnFallback = CFrame.new(0.4, 11, -2.6),
 }
 
+-- Lot 11 du nouveau début (fiche docs/reports/import-chalet-arbre-2026-12-11.md, drapeau NewStart) : le chalet dans
+-- l'arbre remplace la cabane ci-dessus (gardée, plus utilisée quand le drapeau est allumé ; rien n'est supprimé).
+-- Exemplaire A (Treehouse_A, et Treehouse_B en réserve) ou B (Treehouse_C), pivot au pied du tronc, façade -Z. Étape 1 :
+-- sapin, escaliers, plates-formes ; étape 2 : chalet perché (variante claire par défaut). Repli greybox : boîtes de
+-- l'ancienne cabane (le modèle est importé, version 552).
+local function chalet(model: string, step: number, variant: string): VillagePiece
+	local old = TREEHOUSE.steps[step].pieces[1]
+	local name = if step == 1 then `MET_TreeChalet_{model}_Tree` else `MET_TreeChalet_{model}_Cabin_{variant}`
+	return table.freeze({ asset = `TreeChalet/{name}`, at = Vector3.zero, boxes = old.boxes })
+end
+
+local TREE_CHALET_STEPS: { [string]: { [string]: { VillagePiece } } } = {}
+for _, model in { "A", "B" } do
+	local variants: { [string]: { VillagePiece } } = {}
+	for _, variant in { "Light", "Dark" } do
+		variants[variant] = table.freeze({ chalet(model, 1, variant), chalet(model, 2, variant) })
+	end
+	TREE_CHALET_STEPS[model] = table.freeze(variants)
+end
+table.freeze(TREE_CHALET_STEPS)
+
 -- École niv. 2 (lot V1-6, CONTENU_V1 §3.6) : ANNEXE derrière l'école finie (+Z local), même façade, sur le site retenu
 -- (décision du Studio Director : l'emprise de l'école est pleine). Emprise 40 × 28 studs (16 × 11,2 m), à 6 studs (2,4 m)
 -- du bâtiment : centre à 20 + 6 + 14 = 40 studs derrière le pivot. Sur School_B (cran 12, façade vers le terrain des
@@ -377,12 +398,20 @@ local V1Look = {
 		SchoolL2 = SCHOOL_L2,
 		HotelL2 = HOTEL_L2,
 	} :: { [string]: V1BuildingLook },
+	-- Lot 11 : pièces du chalet dans l'arbre par exemplaire ("A" | "B") et variante ("Light" | "Dark") ; rang = étape.
+	TreeChaletSteps = TREE_CHALET_STEPS,
 	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
 	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
 	-- Cabane finie (lot V1-3 bis ; serveur, Services/TreehouseService). Chocolat d'Émile : le personnage est « dans la
 	-- cabane » quand il est à moins de ChocolateRadiusStuds du pivot (au sol, plateforme à 11 studs) et entre
 	-- ChocolateMinHeight et ChocolateMaxHeight au-dessus (plateforme et cabane ; pas au pied des sapins).
+	-- Lot 11 : chalet dans l'arbre (plancher à 22 studs) : « dans le chalet » = boîte orientée du repère `InsideZone` de
+	-- l'étape 2 × attribut `InsideSize` du modèle (InsideMarginStuds ajoutés de chaque côté) ; le cylindre ci-dessous
+	-- reste le repli (ancienne cabane, ou repère absent).
 	Cabin = table.freeze({
+		InsideMarker = "InsideZone",
+		InsideSizeAttribute = "InsideSize",
+		InsideMarginStuds = 1.5,
 		ChocolateRadiusStuds = 12,
 		ChocolateMinHeight = 8,
 		ChocolateMaxHeight = 34,

@@ -1,11 +1,12 @@
 --!strict
--- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart éteint, contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules). Propriétaire : lead-luau-developer.
+-- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart éteint, contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TestKit = require(script.Parent.TestKit)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Economy = require(Shared.Config.Economy)
 local EconomyNewStart = require(Shared.Config.EconomyNewStart)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Features = require(Shared.Config.Features)
@@ -14,7 +15,11 @@ local NewStartConfig = require(Shared.Config.NewStart)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local NewStart = require(Shared.Types.NewStart)
+local ArchRules = require(Shared.Utilities.ArchRules)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
+local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
+local V1Rules = require(Shared.Utilities.V1Rules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
 local ShuttleRules = require(Shared.Utilities.ShuttleRules)
@@ -323,5 +328,198 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "Config : 2e client")
 		Equal(EconomyNewStart.Cinematic.LatestSecondsAfter, 40, "Config : 40 s")
 		Equal(EconomyNewStart.Cinematic.LatestSessionSeconds, 130, "Config : 2:10")
+	end)
+	-- ===== Lot 2 : arche à niveaux =====
+
+	test("lot 2 : niveaux de l'arche = plaques Welcome1 à Welcome10 (ligne et rang de pastille)", function()
+		local pads: { [string]: any } = {}
+		for _, pad in EconomyProgression.Pads do
+			pads[pad.id] = pad
+		end
+		local rank: { [string]: number } = {}
+		for _, level in NewStartConfig.Arch.levels do
+			local pad = pads[level.pad]
+			True(pad ~= nil, `plaque {level.pad}`)
+			if pad then
+				rank[pad.line] = (rank[pad.line] or 0) + 1
+				Equal(level.line, pad.line, `{level.pad} : ligne`)
+				Equal(level.step, rank[pad.line], `{level.pad} : rang sur sa ligne`)
+				Equal(level.pad, `Welcome{level.level}`, `niveau {level.level}`)
+			end
+		end
+		Equal(#NewStartConfig.Arch.levels, 10, "10 niveaux")
+		Equal(ArchRules.PlannedLights(), NewStartConfig.Arch.maxLights, "8 lumières prévues")
+		Equal(#NewStartConfig.ArchLights, NewStartConfig.Arch.maxLights, "8 lumières posées au plus")
+		local art = "0:Case9;1:PillarLanterns;2:Poster;3:Speaker,PotFirs;5:FamilySign;6:Garlands;7:StopShelter;"
+			.. "8:LitSign;9:DecoratedFirs;10:PartnerFlags,NightGlow"
+		Equal(join(ArchRules.LayerMismatches(ArchRules.ParseLayersAttribute(art))), "", "MET_Layers de l'Art = Config")
+		Equal(
+			join(ArchRules.LayerMismatches(ArchRules.ParseLayersAttribute("0:Case9;1:Poster"))) ~= "",
+			true,
+			"écart signalé"
+		)
+		Equal(join(NewStartConfig.ArchGroundPads), "Welcome1", "seule Welcome1 reste au sol (DEC-141)")
+	end)
+
+	test("lot 2 : couches visibles, panneau famille, suggestions (ArchRules)", function()
+		local lines = ArchRules.ParseSteps("Ads=3,Partners=1")
+		Equal(lines.Ads, 3, "Ads lu")
+		Equal(lines.Partners, 1, "Partners lu")
+		Equal(next(ArchRules.ParseSteps(42)), nil, "pas une chaîne : rien")
+		Equal(ArchRules.ParseSteps("Ads=99").Ads, 20, "borné à 20")
+		local none = ArchRules.Layers({})
+		Equal(none.Case9, true, "base toujours là")
+		Equal(none.PillarLanterns, nil, "lanternes éteintes au départ")
+		local three = ArchRules.Layers({ Ads = 3 })
+		True(three.PillarLanterns and three.Poster and three.Speaker and three.PotFirs, "niveaux 1 à 3")
+		Equal(three.FamilySign, nil, "pas de panneau famille")
+		Equal(ArchRules.FamilySignShown({ Ads = 5 }), false, "Partners 0 : collision coupée")
+		Equal(ArchRules.FamilySignShown({ Partners = 1 }), true, "Partners 1 : panneau solide")
+		Equal(ArchRules.VisibleLevel({ Ads = 4, Transport = 4, Partners = 2 }), 10, "niveau 10")
+		Equal(ArchRules.VisibleLevel({ Ads = 20, Transport = 20 }), 10, "plafond 10")
+		local full = ArchRules.State({ Ads = 4, Transport = 4, Partners = 2 })
+		Equal(full.shuttle, "RackTrain", "petit train au niveau 10")
+		Nil(full.nextPad, "plus rien à suggérer")
+		Equal(ArchRules.State({}).nextPad, "Welcome1", "1re plaque")
+		Equal(ArchRules.State({ Ads = 1 }).nextPad, "Welcome2", "puis la 1re suggestion")
+		Equal(ArchRules.IsHintPad("Welcome1", true), false, "Welcome1 : plaque au sol")
+		Equal(ArchRules.IsHintPad("Welcome2", true), true, "Welcome2 : suggestion")
+		Equal(ArchRules.IsHintPad("Welcome10", true), true, "Welcome10 : suggestion")
+		Equal(ArchRules.IsHintPad("Welcome2", false), false, "drapeau éteint : plaque au sol")
+		Equal(ArchRules.IsHintPad("Notebook", true), false, "autre plaque")
+		Equal(ArchRules.IsHintPad(nil, true), false, "pas un identifiant")
+		Equal(ArchRules.HintState(600, 599), "Grey", "pas assez : gris")
+		Equal(ArchRules.HintState(600, 600), "Pulse", "assez : pulse")
+		local prefix = NewStartConfig.ArchModel.partPrefix
+		local all = ArchRules.AllLayers()
+		Equal(ArchRules.PartLayer(prefix .. "PotFirs_Fir", prefix, all), "PotFirs", "pièce de couche")
+		Equal(ArchRules.PartLayer(prefix .. "PartnerFlags_Fabric", prefix, all), "PartnerFlags", "drapeaux")
+		Nil(ArchRules.PartLayer(NewStartConfig.ArchModel.glassPart, prefix, all), "vitre : pas une couche")
+		Nil(ArchRules.PartLayer("MET_Other_PotFirs_Fir", prefix, all), "autre modèle")
+	end)
+
+	test("lot 2 : modèles importés de la navette et de la voie (chemins de MET_Assets)", function()
+		for _, step in SHUTTLE.steps do
+			Equal(string.sub(step.asset, 1, 8), "Shuttle/", `{step.size} : dossier Shuttle`)
+		end
+		Equal(NewStartConfig.Track.piece, "Place/MET_Place_RackTrack_7", "tronçon")
+		Equal(NewStartConfig.Track.buffer, "Place/MET_Place_RackTrack_End", "heurtoir")
+		Near(SHUTTLE.laneZ, -118.2, 1e-9, "axe de la voie = repère Stop du quai")
+		local length = (SHUTTLE.trackTo - SHUTTLE.trackFrom).Magnitude
+		Equal(math.floor(length / NewStartConfig.Track.pieceMeters + 0.5), 10, "10 tronçons de 7 m")
+		local ids: { string } = {}
+		for _, decor in NewStartConfig.PlaceDecor do
+			table.insert(ids, decor.id)
+			True(string.find(decor.asset, "Buvette", 1, true) == nil, "la buvette est un achat, pas un décor")
+		end
+		Equal(join(ids), "Quay,Shelter,BigTree,Campfire", "décor fixe de la place")
+	end)
+
+	test("lot 2 : primes DEC-143 (NewStartEconomy), drapeau éteint puis allumé", function()
+		Nil(NewStartEconomy.Objective("BuildCafe", false), "éteint : Config/Economy")
+		Nil(NewStartEconomy.Objective("HireFirst", false), "éteint : pas d'embauche primée")
+		Nil(NewStartEconomy.BuvettePrice(false), "éteint : prix du catalogue")
+		local cafe = NewStartEconomy.Objective("BuildCafe", true)
+		True(cafe ~= nil, "café remplacé")
+		Equal(if cafe then cafe.reward else nil, EconomyNewStart.Objectives.BuildCafe, "café 1 500 €")
+		local hire = NewStartEconomy.Objective("HireFirst", true)
+		Equal(if hire then hire.reward else nil, EconomyNewStart.Objectives.HireFirst, "HireFirst 2 500 €")
+		Equal(if hire then hire.condition else nil, "StaffHired", "condition")
+		Nil(NewStartEconomy.Objective("TraceSlope", true), "prime inchangée : Config/Economy")
+		Equal(NewStartEconomy.BuvettePrice(true), EconomyNewStart.PadPrices.MulledWineStand, "buvette 9 000 €")
+		local oldCafe = EconomyRules.GetObjective("BuildCafe")
+		Equal(
+			EconomyNewStart.Objectives.BuildCafe + EconomyNewStart.Objectives.HireFirst,
+			if oldCafe then oldCafe.reward else -1,
+			"total des primes inchangé (NOUVEAU_DEBUT_ECONOMIE §4)"
+		)
+		-- Paiement : la prime versée est celle du nouveau début ; une seule fois par sauvegarde.
+		local override = function(id: unknown)
+			return NewStartEconomy.Objective(id, true)
+		end
+		local completed: { [string]: number } = {}
+		local paid = 0
+		local function pay(spec: any): boolean
+			paid += spec.reward
+			return true
+		end
+		local ok = EconomyRules.CompleteObjective(completed, "HireFirst", 100, pay, override)
+		Equal(ok, true, "HireFirst réussi")
+		Equal(paid, EconomyNewStart.Objectives.HireFirst, "2 500 € versés")
+		local again, refusal = EconomyRules.CompleteObjective(completed, "HireFirst", 101, pay, override)
+		Equal(again, false, "pas deux fois")
+		Equal(refusal, "AlreadyCompleted", "refus")
+		local _, unknown = EconomyRules.CompleteObjective({}, "HireFirst", 100, pay)
+		Equal(unknown, "Unknown", "sans le nouveau début : objectif inconnu")
+		paid = 0
+		EconomyRules.CompleteObjective({}, "BuildCafe", 100, pay, override)
+		Equal(paid, EconomyNewStart.Objectives.BuildCafe, "café : 1 500 €")
+		Equal(#Economy.Objectives > 0, true, "Config/Economy intacte")
+	end)
+
+	-- ===== Lot 11 : chalet dans l'arbre =====
+
+	test("lot 11 : emplacements du chalet dans l'arbre (drapeau éteint puis allumé)", function()
+		with(false, function()
+			Nil(NewStartLayout.TreeSpot("Treehouse_A"), "éteint : emplacement d'aujourd'hui")
+			Nil(NewStartLayout.TreeOffered(), "éteint : tous les sites")
+		end)
+		with(true, function()
+			local spm = ValleyTemplate.SpotStudsPerMeter
+			for _, site in NewStartConfig.TreeChalet.sites do
+				local spot = NewStartLayout.TreeSpot(site.id)
+				local base = ValleyTemplate.Emplacements[site.id]
+				True(spot ~= nil and base ~= nil, `{site.id} déplacé`)
+				if spot and base then
+					Equal(spot.x, site.x, `{site.id} : x`)
+					Equal(spot.z, site.z, `{site.id} : z`)
+					Equal(spot.rot, site.rot, `{site.id} : cran`)
+					Equal(spot.size, Vector2.new(47, 47), `{site.id} : emprise 47 × 47`)
+					local center = Vector2.new(spot.x, spot.z)
+					local grow = (47 - base.size.Y) / 2 / spm
+					local before = (base.plaque - Vector2.new(base.x, base.z)).Magnitude
+					Near((spot.plaque - center).Magnitude, before + grow, 1e-6, `{site.id} : plaque au même retrait`)
+					-- Plaque devant le chalet : 15,5 à 23,5 studs du tronc (fiche d'import).
+					local studs = (spot.plaque - center).Magnitude * spm
+					True(studs >= 15.5 and studs <= 23.5, `{site.id} : plaque à {studs} studs du tronc`)
+				end
+			end
+			local a = NewStartLayout.TreeSpot("Treehouse_A")
+			True(a ~= nil and a.plaque.X > a.x, "A (cran 18) : façade +X")
+			local c = NewStartLayout.TreeSpot("Treehouse_C")
+			True(c ~= nil and c.plaque.X < c.x, "C (cran 6) : façade -X")
+			Equal(numbers(NewStartLayout.TreeOffered() or {}), "1,3", "A et C proposés, B en réserve")
+			Equal((NewStartLayout.TreeSite(3) :: any).model, "B", "Treehouse_C = exemplaire B")
+		end)
+	end)
+
+	test("lot 11 : site en réserve refusé, boîte « dans le chalet » (V1Rules)", function()
+		local looks = {
+			Treehouse = { sites = 3, previewShare = 0, offered = { 1, 3 } },
+			AltBar = { sites = 3, previewShare = 0.5 },
+		}
+		local school = V1Rules.WithPlate(V1Rules.WithPlate(V1Rules.WithPlate(0, "School1"), "School2"), "School3")
+		local rich = { skiersWelcomed = 10_000, chairlift = false, cents = 1_000_000_000 }
+		local visible = V1Rules.Visible(school, rich :: any, looks)
+		local ids: { string } = {}
+		for _, entry in visible do
+			if entry.building == "Treehouse" then
+				table.insert(ids, entry.padId)
+			end
+		end
+		Equal(join(ids), "V1_Treehouse1_A,V1_Treehouse1_C", "B non proposé")
+		local _, why = V1Rules.CheckBuy(school, "V1_Treehouse1_B", rich :: any, looks)
+		Equal(why, "Invalid", "B refusé (requête forgée)")
+		local ok = V1Rules.CheckBuy(school, "V1_Treehouse1_C", rich :: any, looks)
+		Equal(ok, true, "C accepté")
+		-- Un profil qui a déjà choisi B le garde (étape 2 sur son site).
+		local onB = V1Rules.WithSite(V1Rules.WithPlate(school, "Treehouse1"), "Treehouse", 2)
+		local okB = V1Rules.CheckBuy(onB, "V1_Treehouse2_B", rich :: any, looks)
+		Equal(okB, true, "site B déjà retenu : étape 2 permise")
+		local size = Vector3.new(17.8, 7.4, 5.8)
+		Equal(V1Rules.InCabinBox(Vector3.zero, size, 1.5), true, "centre")
+		Equal(V1Rules.InCabinBox(Vector3.new(10, 0, 0), size, 1.5), true, "bord + marge")
+		Equal(V1Rules.InCabinBox(Vector3.new(11, 0, 0), size, 1.5), false, "dehors")
+		Equal(V1Rules.InCabinBox(Vector3.new(0, -6, 0), size, 1.5), false, "au pied de l'arbre")
 	end)
 end

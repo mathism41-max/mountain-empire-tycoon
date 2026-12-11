@@ -495,11 +495,14 @@ end
 
 -- Un objectif peut être validé s'il existe dans la Config et n'est pas déjà dans l'ensemble des réussis
 -- (une seule prime par sauvegarde, dans n'importe quel ordre). Renvoie (possible, refus, définition).
+-- `override` (nouveau début, DEC-143 : Utilities/NewStartEconomy.Objective) : définition qui remplace celle de la Config
+-- (prime changée) ou s'y ajoute (HireFirst) ; nil = Config seule (aujourd'hui).
 function EconomyRules.CanCompleteObjective(
 	completed: { [string]: number },
-	id: unknown
+	id: unknown,
+	override: ((unknown) -> ObjectiveSpec?)?
 ): (boolean, ("Unknown" | "AlreadyCompleted")?, ObjectiveSpec?)
-	local objective = EconomyRules.GetObjective(id)
+	local objective = (if override then override(id) else nil) or EconomyRules.GetObjective(id)
 	if objective == nil then
 		return false, "Unknown", nil
 	end
@@ -522,9 +525,10 @@ function EconomyRules.CompleteObjective(
 	completed: { [string]: number },
 	id: unknown,
 	now: number,
-	pay: (ObjectiveSpec) -> boolean
+	pay: (ObjectiveSpec) -> boolean,
+	override: ((unknown) -> ObjectiveSpec?)?
 ): (boolean, ("Unknown" | "AlreadyCompleted" | "PaymentFailed")?, ObjectiveSpec?)
-	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, id)
+	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, id, override)
 	if not possible or objective == nil then
 		return false, refusal, objective
 	end

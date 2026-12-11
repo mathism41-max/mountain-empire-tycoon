@@ -32,6 +32,7 @@
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
 --   PadService.CountServedByHand(player)          -- CounterService : client encaissé par le joueur
+--   PadService.ArchHint(player): { pad, line, step, cents, state }?  -- lot 2 : suggestion de l'arche (CounterService)
 --   PadService.NextForDebug(player): (PadSpec?, string?)   -- Studio : prochain bouton du parcours (ordre de la Config)
 --   PadService.BuyForDebug(player, padId): (ok, refus, prix) -- Studio : achat SANS contrôle de portée (MET_Debug PadsUntil)
 -- Remote : PadBuy. Attributs Player : Phase, PadsVisible, PadsBought, PadsTotal. Modèles Station/Pad_<PadId> : copie de
@@ -65,6 +66,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
+local ArchRules = require(Shared.Utilities.ArchRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local CinematicRules = require(Shared.Utilities.CinematicRules)
 local CrewRules = require(Shared.Utilities.CrewRules)
@@ -75,6 +77,7 @@ local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
@@ -301,7 +304,17 @@ local function syncHiredPads(data: any): boolean
 	if pads == nil then
 		return false
 	end
+	local before = data.onboarding.pads
 	setOnboarding(data, { pads = pads })
+	-- Nouveau début, lot 2 : une pastille de l'arche achetée par la fiche (Welcome3) envoie ses clients comme la
+	-- plaque l'aurait fait (VisitorService.SendPadSkiers ; différé : jamais au milieu d'un achat).
+	if NewStartLayout.IsOn() then
+		for id in pads do
+			if before[id] == nil and ArchRules.IsHintPad(id, true) then
+				task.defer(VisitorService.SendPadSkiers, player, id)
+			end
+		end
+	end
 	return true
 end
 
@@ -404,7 +417,13 @@ local function publish(player: Player)
 	plaques[player] = current
 	local wanted: { [string]: { spec: PadSpec?, look: LookService.ShownLook?, preview: boolean, place: PadPlaces.PadPlace } } =
 		{}
+	-- Nouveau début, lot 2 (DEC-141 point 1) : Welcome2 à Welcome10 ne sont jamais posées au sol (suggestion sur
+	-- l'arche : PadService.ArchHint, CounterService).
+	local archHints = NewStartLayout.IsOn()
 	for _, shown in PadRules.Shown(onboarding) do
+		if archHints and ArchRules.IsHintPad(shown.spec.id, true) then
+			continue
+		end
 		local place = placeOf(data, shown.spec)
 		if place then
 			wanted[shown.spec.id] = { spec = shown.spec, preview = shown.preview, place = place }
@@ -649,6 +668,11 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil
 	end
+	-- Lot 2 : plaque Hint de l'arche (aucune plaque au sol) achetée par la fiche, pas par PadBuy ; MET_Debug
+	-- (skipReach) garde le raccourci « PadsUntil » pour les essais.
+	if skipReach ~= true and ArchRules.IsHintPad(padId, NewStartLayout.IsOn()) then
+		return false, "Locked", spec.price, nil
+	end
 	local place = placeOf(data, spec)
 	if place == nil then
 		return false, "Invalid", spec.price, nil
@@ -765,6 +789,44 @@ end
 -- Prochain bouton du parcours : parmi les boutons visibles et ouverts, le premier dans l'ordre de la Config (l'ordre
 -- du parcours conseillé). Sinon (nil, raison) : "Phase" (Réveil fini), "NotLoaded", ou la condition du premier
 -- bouton visible ("Stars2", "Requires"), "None" s'il n'y a plus rien.
+-- Lot 2 (contrat Types/NewStart.UpgradeHint) : suggestion de l'arche quand la plaque COURANTE de la voie Work est
+-- une plaque Hint (Welcome2 à Welcome10, nouveau début allumé, Réveil) ; nil sinon. Lu par CounterService (attributs
+-- Hint* du modèle de l'arche, 1 fois par seconde).
+function PadService.ArchHint(player: Player): { pad: string, line: string, step: number, cents: number, state: string }?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local data = profile.Data
+	if not PadRules.IsActive(data.onboarding) then
+		return nil
+	end
+	local work = PadRules.Visible(data.onboarding).Work
+	if work == nil or not ArchRules.IsHintPad(work.id, true) then
+		return nil
+	end
+	local level = ArchRules.LevelOfPad(work.id)
+	local step: number? = nil
+	for _, entry in NewStart.Arch.levels do
+		if entry.level == level then
+			step = entry.step
+		end
+	end
+	if step == nil or work.line == nil then
+		return nil
+	end
+	return {
+		pad = work.id,
+		line = work.line,
+		step = step,
+		cents = work.price,
+		state = ArchRules.HintState(work.price, data.cents),
+	}
+end
+
 function PadService.NextForDebug(player: Player): (PadSpec?, string?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then

@@ -1671,6 +1671,8 @@ COMMANDS.NewStart = function(on: unknown, reset: unknown, target: unknown): Repl
 		NewStartService.ResetForDebug(player)
 		rebuilt.counter = CounterService.Rebuild(player)
 		rebuilt.heritage = HeritageService.RebuildModelsForDebug(player)
+		rebuilt.plaza = NewStartService.RebuildPlaza(player) -- lot 2 : quai, abri, grand sapin, feu
+		rebuilt.v1 = V1Service.RebuildForDebug(player) -- lot 11 : chalet dans l'arbre et clairière
 		SkillVisualService.Refresh(player)
 		if reset == true then
 			task.spawn(function()

@@ -7,24 +7,41 @@
 -- les clients sont comptés pour la SESSION (un départ avant la cinématique : le garde-fou de 2:10 la relance).
 -- Lancement par HeritageCinematic.Play (« déjà vu » écrit et sauvegardé AVANT l'ordre, téléski de Steve restauré).
 -- Pas encore fait (lot 4) : OpenTBar accordé par la fin de la cinématique, nouvel ordre des plaques.
+-- Lot 2 (DEC-143) : objectif HireFirst (« Embauche ta 1re employée », +2 500 €, Utilities/NewStartEconomy) validé à
+-- l'EMBAUCHE d'un 1er employé pendant le Réveil (CrewService.CrewChanged), jamais au chargement (un ancien profil qui
+-- avait déjà Léa ne reçoit rien en plus). Décor fixe de la place et du quai (Config/NewStart.PlaceDecor : quai, abri,
+-- grand sapin, feu) posé dans Station/NewStartPlaza de la vallée occupée, vu de tous ; ses couches cachées (abri :
+-- « Decor ») sont montrées par Controllers/ArchController (niveau 7 de l'arche).
 --
 -- API (serveur) :
 --   NewStartService.OnPadBought(player, padId)   -- PadService, après un achat validé
 --   NewStartService.OnServedByHand(player)       -- CounterService, après un encaissement à la main validé
 --   NewStartService.GetDebug(player): { [string]: any }?
+--   NewStartService.RebuildPlaza(player): boolean  -- MET_Debug « NewStart » : décor de la place refait
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local BuildingModels = require(Shared.Utilities.BuildingModels)
+local ClientContract = require(Shared.Types.ClientContract)
+local CrewRules = require(Shared.Utilities.CrewRules)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
+local NewStart = require(Shared.Config.NewStart)
+local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
 local PadRules = require(Shared.Utilities.PadRules)
+local VillageMarkers = require(Shared.Utilities.VillageMarkers)
+local World = require(Shared.Config.World)
 
 local CinematicService = require(script.Parent.CinematicService)
+local CrewService = require(script.Parent.CrewService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
+local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ValleyService = require(script.Parent.ValleyService)
 
 local CAFE_PAD = "CafeCrepes"
 local TICK_SECONDS = 1
@@ -123,12 +140,158 @@ function NewStartService.ResetForDebug(player: Player)
 	states[player] = nil
 end
 
+-- ===== Objectif HireFirst (DEC-143) =====
+
+local function anyHired(player: Player): boolean
+	local crew = CrewService.GetCrew(player)
+	if typeof(crew) ~= "table" then
+		return false
+	end
+	for _, record in crew :: any do
+		if CrewRules.IsHired(record) then
+			return true
+		end
+	end
+	return false
+end
+
+local function onCrewChanged(player: Player)
+	if not NewStartLayout.IsOn() then
+		return
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not PadRules.IsActive((profile.Data :: any).onboarding) then
+		return -- Réveil fini : un ancien profil ne reçoit pas la prime (total des primes inchangé)
+	end
+	if anyHired(player) and not ObjectiveService.IsCompleted(player, NewStartEconomy.HireFirstId :: any) then
+		local ok, refusal = ObjectiveService.Complete(player, NewStartEconomy.HireFirstId)
+		if not ok then
+			warn(`[NewStart] {player.UserId} : prime HireFirst non versée ({refusal})`)
+		end
+	end
+end
+
+-- ===== Décor fixe de la place et du quai (lot 2) =====
+
+local PLAZA_FOLDER = "NewStartPlaza"
+local BATTR = ClientContract.BuildingAttributes
+local plazas: { [Player]: Folder } = {}
+
+local function clearPlaza(player: Player)
+	local folder = plazas[player]
+	plazas[player] = nil
+	if folder then
+		folder:Destroy()
+	end
+end
+
+-- Copie ancrée du modèle de l'Art (collisions de la fiche gardées : dossier `Colliders`), nil s'il n'est pas importé.
+local function decorModel(id: string, asset: string): Model?
+	local model = BuildingModels.CreateFromAsset(id, { asset })
+	if model == nil then
+		warn(`[NewStart] décor {id} : modèle {asset} absent de MET_Assets (rien n'est posé)`)
+	end
+	return model
+end
+
+local function addDecorLight(model: Model, spec: { marker: string, range: number, brightness: number })
+	local marker = VillageMarkers.Find(model, spec.marker)
+	if marker == nil then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "DecorLight"
+	light.Color = Color3.fromHex("FFB65C")
+	light.Range = spec.range
+	light.Brightness = spec.brightness
+	light.Shadows = false
+	light.Enabled = false -- allumée la nuit par LightingController (genre "Lamp", budget de la vallée)
+	light.Parent = marker
+end
+
+local function buildPlaza(player: Player, index: number)
+	clearPlaza(player)
+	if not NewStartLayout.IsOn() then
+		return
+	end
+	local station = ValleyService.GetStationFolder(index)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if station == nil or origin == nil then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = PLAZA_FOLDER
+	local placed: { [string]: Model } = {}
+	local s = World.StudsPerMeter
+	for _, decor in NewStart.PlaceDecor do
+		local model = decorModel(decor.id, decor.asset)
+		if model == nil then
+			continue
+		end
+		local cframe: CFrame? = nil
+		local on = decor.onMarker
+		local host = if on then placed[on.decor] else nil
+		local marker = if host and on then VillageMarkers.Find(host, on.marker) else nil
+		if marker then
+			cframe = marker.WorldCFrame
+		else
+			local at = decor.at * s
+			local ground = ValleyService.ToWorld(index, at)
+			cframe = if ground then BuildGeometry.ObjectCFrame(origin, at, decor.rot, ground.Y) else nil
+		end
+		if cframe == nil then
+			model:Destroy()
+			continue
+		end
+		model:PivotTo(cframe)
+		if decor.lampKind then
+			model:SetAttribute(BATTR.Kind, "Lamp")
+		end
+		if decor.light then
+			addDecorLight(model, decor.light)
+		end
+		model:SetAttribute("NewStartDecor", decor.id)
+		model.Parent = folder
+		placed[decor.id] = model
+	end
+	folder.Parent = station
+	plazas[player] = folder
+end
+
+-- MET_Debug « NewStart » : décor refait (ou retiré) selon l'état du moment. false si la vallée n'est pas occupée.
+function NewStartService.RebuildPlaza(player: Player): boolean
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil or not ValleyService.IsOccupiedBy(player) then
+		clearPlaza(player)
+		return false
+	end
+	buildPlaza(player, index)
+	return plazas[player] ~= nil
+end
+
 function NewStartService.Init() end
 
 function NewStartService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
+		clearPlaza(player)
 	end)
+	CrewService.CrewChanged:Connect(onCrewChanged)
+	ValleyService.ValleyOccupied:Connect(function(player: Player, index: number)
+		local ok, err = pcall(buildPlaza, player, index)
+		if not ok then
+			warn(`[NewStart] décor de la place : {err}`)
+		end
+	end)
+	ValleyService.ValleyReleased:Connect(function(player: Player)
+		clearPlaza(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		local index = ValleyService.GetValleyIndex(player)
+		if index and ValleyService.IsOccupiedBy(player) then
+			pcall(buildPlaza, player, index)
+		end
+	end
 	task.spawn(function()
 		while true do
 			task.wait(TICK_SECONDS)

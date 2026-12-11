@@ -109,40 +109,220 @@ local NewStart = {
 	} :: { NewStartTypes.VisualShift },
 
 	-- Navette (planche 224, plan précis §5.2) : affichage seulement (Controllers/ShuttleStopController). Modèles de
-	-- l'Art (MET_Debut_Shuttle_*) quand ils seront importés ; d'ici là, véhicules existants (fallback).
+	-- l'Art importés le 2026-12-11 (MET_Assets.Shuttle, version 552) ; véhicules existants en repli (fallback).
 	Shuttle = {
 		steps = {
 			{
 				size = "Minibus",
 				fromLevel = 0,
-				asset = "Debut/MET_Debut_Shuttle_Minibus",
+				asset = "Shuttle/MET_Debut_Shuttle_Minibus",
 				fallback = { "Tree/MET_Tree_Minibus" },
 				seats = 8,
 			},
 			{
 				size = "Coach",
 				fromLevel = 4,
-				asset = "Debut/MET_Debut_Shuttle_Coach",
+				asset = "Shuttle/MET_Debut_Shuttle_Coach",
 				fallback = { "Tree/MET_Tree_Coach", "Tree/MET_Tree_ShuttleBus" },
 				seats = 12,
 			},
 			{
 				size = "RackTrain",
 				fromLevel = 9,
-				asset = "Debut/MET_Debut_Shuttle_RackTrain",
+				asset = "Shuttle/MET_Debut_Shuttle_RackTrain",
 				fallback = { "Village/MET_Village_Train_Loco", "Tree/MET_Tree_Coach" },
 				seats = 16,
 			},
 		},
 		intervalSeconds = 45,
 		trackFromLevel = 9, -- Studio Director (2026-12-11) : rails visibles seulement avec le petit train
-		trackFrom = v(-10, -118),
-		trackTo = v(60, -118),
-		laneZ = -118,
+		trackFrom = v(-10, -118.2),
+		trackTo = v(60, -118.2),
+		laneZ = -118.2, -- repère `Stop` du quai (MET_Place_ShuttleQuay_A, z local -3 studs)
 		approachMeters = 70,
 		stopSeconds = 8,
 		speedMetersPerSecond = 9,
 	} :: NewStartTypes.ShuttleDisplay,
+	-- Voie à crémaillère (fiche import-debut-navette) : tronçon de 7 m (axe le long de Z local, tourné le long de X),
+	-- heurtoir au bout +X (tampons vers -X), dessus des rails à 0,85 stud (attribut RailTop du tronçon).
+	Track = {
+		piece = "Place/MET_Place_RackTrack_7",
+		pieceMeters = 7,
+		buffer = "Place/MET_Place_RackTrack_End",
+		railTopStuds = 0.85,
+	},
+
+	-- ===== Lot 2 : l'arche à niveaux (DEC-139 ; plan précis §5.1) =====
+	-- Niveau n = plaque Welcome<n> = pastille `step` de la ligne `line` de Upgrades.WelcomeSign (mêmes prix, mêmes gains,
+	-- mêmes clés de sauvegarde). Couche visible si sa ligne a au moins `step` pastilles (Utilities/ArchRules).
+	Arch = {
+		base = { "Case9" },
+		levels = {
+			{
+				level = 1,
+				pad = "Welcome1",
+				line = "Ads",
+				step = 1,
+				adds = { "PillarLanterns" },
+				motion = "Flicker",
+				lights = 2,
+			},
+			{ level = 2, pad = "Welcome2", line = "Ads", step = 2, adds = { "Poster" }, motion = "None", lights = 0 },
+			{
+				level = 3,
+				pad = "Welcome3",
+				line = "Ads",
+				step = 3,
+				adds = { "Speaker", "PotFirs" },
+				motion = "None",
+				lights = 0,
+			},
+			{ level = 4, pad = "Welcome4", line = "Transport", step = 1, adds = {}, motion = "None", lights = 0 },
+			{
+				level = 5,
+				pad = "Welcome5",
+				line = "Partners",
+				step = 1,
+				adds = { "FamilySign" },
+				motion = "None",
+				lights = 0,
+			},
+			{
+				level = 6,
+				pad = "Welcome6",
+				line = "Transport",
+				step = 2,
+				adds = { "Garlands" },
+				motion = "Twinkle",
+				lights = 2,
+			},
+			{
+				level = 7,
+				pad = "Welcome7",
+				line = "Transport",
+				step = 3,
+				adds = { "StopShelter" },
+				motion = "None",
+				lights = 1,
+			},
+			{ level = 8, pad = "Welcome8", line = "Ads", step = 4, adds = { "LitSign" }, motion = "None", lights = 1 },
+			{
+				level = 9,
+				pad = "Welcome9",
+				line = "Transport",
+				step = 4,
+				adds = { "DecoratedFirs" },
+				motion = "Twinkle",
+				lights = 1,
+			},
+			{
+				level = 10,
+				pad = "Welcome10",
+				line = "Partners",
+				step = 2,
+				adds = { "PartnerFlags", "NightGlow" },
+				motion = "Sway",
+				lights = 1,
+			},
+		},
+		shuttle = {}, -- rempli plus bas avec Shuttle.steps (une seule source)
+		maxLights = 8,
+		villageFromStep = 11,
+	} :: NewStartTypes.ArchLookSpec,
+	-- Pastilles de l'arche qui restent une PLAQUE AU SOL (DEC-141 point 1 : seulement Welcome1) ; Welcome2 à
+	-- Welcome10 sont des suggestions (« Hint ») : achetées par la fiche de l'arche (UpgradePanel, Remote StepBuy),
+	-- marquées faites par PadService (syncDonePads), même identifiant, même prix, même gain.
+	ArchGroundPads = { "Welcome1" },
+	ArchModel = {
+		asset = "Landmarks/MET_Landmark_WelcomeArch_B",
+		layersAttribute = "MET_Layers",
+		partPrefix = "MET_Landmark_WelcomeArch_B_",
+		glassPart = "MET_Landmark_WelcomeArch_B_Glass",
+		familySignCollider = "Opt_FamilySign",
+		shelterDecorPrefix = "MET_Place_ShuttleShelter_A_Decor_",
+		growSeconds = 2,
+	} :: NewStartTypes.ArchModelSpec,
+	-- 8 lumières au plus (7 dans l'arche + 1 dans l'abri), fiche de l'arche ; allumées la nuit seulement
+	-- (LightingController.LightAllowed), couche montrée.
+	ArchLights = {
+		{ layer = "PillarLanterns", marker = "Lantern_Left", kind = "Point", range = 10, brightness = 1 },
+		{ layer = "PillarLanterns", marker = "Lantern_Right", kind = "Point", range = 10, brightness = 1 },
+		{ layer = "Garlands", marker = "Garland_Left", kind = "Point", range = 8, brightness = 0.5 },
+		{ layer = "Garlands", marker = "Garland_Right", kind = "Point", range = 8, brightness = 0.5 },
+		{ layer = "StopShelter", marker = "Lights_1", kind = "Point", range = 10, brightness = 0.8, inShelter = true },
+		{ layer = "LitSign", marker = "SignUp", kind = "Spot", range = 14, brightness = 1.2 },
+		{ layer = "DecoratedFirs", marker = "Firs", kind = "Point", range = 8, brightness = 0.6 },
+		{ layer = "NightGlow", marker = "Glow", kind = "Point", range = 18, brightness = 0.6 },
+	} :: { NewStartTypes.ArchLight },
+
+	-- ===== Lot 2 : décor fixe de la place et du quai (fiches import-debut-place / -navette, 2026-12-11) =====
+	-- La buvette (MET_Place_Buvette_A) n'est PAS posée ici : c'est un achat (plaque, lot 4 ; prix DEC-143 9 000 €).
+	PlaceDecor = {
+		{ id = "Quay", asset = "Place/MET_Place_ShuttleQuay_A", at = v(20, -117), rot = 0 },
+		{
+			id = "Shelter",
+			asset = "Place/MET_Place_ShuttleShelter_A",
+			at = v(8, -115),
+			rot = 0,
+			onMarker = { decor = "Quay", marker = "Shelter" },
+		},
+		{
+			id = "BigTree",
+			asset = "Place/MET_Place_BigTree_A",
+			at = v(20, -60),
+			rot = 0,
+			lampKind = true,
+			light = { marker = "Star", range = 14, brightness = 0.8 },
+		},
+		-- Côté ouvert du feu (+X local) tourné vers le sapin : cran 22 (-30°, sapin à +23° de +X vu du feu).
+		{
+			id = "Campfire",
+			asset = "Place/MET_Place_Campfire_A",
+			at = v(13, -63),
+			rot = 22,
+			lampKind = true,
+			light = { marker = "Fire", range = 16, brightness = 1 }, -- flammes et fumée : Controllers/ArchController
+		},
+	} :: { NewStartTypes.PlaceDecor },
+
+	-- Lina au volant de la dameuse : cachée avant ce chapitre (NOUVEAU_DEBUT_TEXTES §5 Q3 ; GroomerFxController).
+	LinaDriverFromChapter = 7,
+
+	-- ===== Lot 11 : chalet dans l'arbre (fiche import-chalet-arbre-2026-12-11 ; accord d'import du créateur) =====
+	-- A en lisière gauche (bande plate entre la marge de la piste et la crête), B côté Lac (bord droit du front de
+	-- neige) ; Treehouse_B en réserve (A bis de la fiche), gardé pour les profils qui l'ont déjà choisi.
+	TreeChalet = {
+		sites = {
+			{ id = "Treehouse_A", x = -160, z = 112, rot = 18, model = "A" },
+			{ id = "Treehouse_B", x = -160, z = 140, rot = 18, model = "A" },
+			{ id = "Treehouse_C", x = 152, z = -60, rot = 6, model = "B" },
+		},
+		offered = { 1, 3 },
+		sizeStuds = v(47, 47),
+		variant = "Light",
+		grove = {
+			clearRadiusStuds = 30,
+			-- Couronne de 10 sapins entre 32 et 48 studs, plus serrés derrière (+Z local, côté crête) ; aucun devant
+			-- l'escalier (-Z local, x > 0 : chemin).
+			ring = {
+				v(-36, -18),
+				v(-42, 4),
+				v(-34, 26),
+				v(-14, 40),
+				v(6, 44),
+				v(22, 38),
+				v(36, 24),
+				v(44, 2),
+				v(38, -20),
+				v(-20, -34),
+			},
+			ringAssets = { "Vegetation/MET_Tree_Fir_L", "Vegetation/MET_Tree_FirSnow_A", "Vegetation/MET_Tree_Fir_S" },
+			pathLengthStuds = 30,
+			pathWidthStuds = 8,
+			-- Lampadaire alpin du kit de la rue (importé le 2026-12-09) ; repli : poteau gris (V1Service).
+			lanternAsset = "KitStreet/MET_KitStreet_Lamp_Alpine",
+		},
+	} :: NewStartTypes.TreeChaletSpec,
 }
 
 local function deepFreeze<T>(value: T): T
@@ -154,5 +334,7 @@ local function deepFreeze<T>(value: T): T
 	end
 	return value
 end
+
+NewStart.Arch.shuttle = NewStart.Shuttle.steps
 
 return deepFreeze(NewStart)

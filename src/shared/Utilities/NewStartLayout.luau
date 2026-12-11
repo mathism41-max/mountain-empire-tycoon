@@ -249,6 +249,68 @@ function NewStartLayout.PadAt(padId: string, target: string?): Vector2?
 	return nil
 end
 
+-- ===== Lot 11 : chalet dans l'arbre (Config/NewStart.TreeChalet) =====
+
+local TREE = NewStart.TreeChalet
+
+-- Emplacement recalculé : centre et cran de la Config, emprise 47 × 47 ; plaque et sortie gardent le RETRAIT de
+-- l'emplacement d'origine (ValleyTemplate) par rapport au bord de façade, reporté sur la nouvelle demi-profondeur.
+local function treeSpot(site: NewStartTypes.TreeSite): Spots.SpotSpec?
+	local base = ValleyTemplate.Emplacements[site.id]
+	if base == nil then
+		return nil
+	end
+	local spm = ValleyTemplate.SpotStudsPerMeter
+	local oldCenter = Vector2.new(base.x, base.z)
+	local grow = (TREE.sizeStuds.Y - base.size.Y) / 2 / spm
+	local plaqueDistance = (base.plaque - oldCenter).Magnitude + grow
+	local exitDistance = (base.exit - oldCenter).Magnitude + grow
+	local facade = ValleyTemplate.FacadeOf(site.rot)
+	local center = Vector2.new(site.x, site.z)
+	return table.freeze({
+		id = base.id,
+		family = base.family,
+		x = site.x,
+		z = site.z,
+		rot = site.rot,
+		size = TREE.sizeStuds,
+		place = base.place,
+		plaque = center + facade * plaqueDistance,
+		exit = center + facade * exitDistance,
+	})
+end
+
+local TREE_SPOTS: { [string]: Spots.SpotSpec } = {}
+for _, site in TREE.sites do
+	local built = treeSpot(site)
+	if built then
+		TREE_SPOTS[site.id] = built
+	end
+end
+table.freeze(TREE_SPOTS)
+
+-- Emplacement du chalet dans l'arbre qui remplace `id` (Treehouse_A/B/C), drapeau allumé ; nil sinon (emplacement
+-- d'aujourd'hui, ValleyTemplate.Emplacements).
+function NewStartLayout.TreeSpot(id: string): Spots.SpotSpec?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	return TREE_SPOTS[id]
+end
+
+-- Site du chalet par rang (1 = A, 2 = B, 3 = C) ; nil drapeau éteint ou rang inconnu.
+function NewStartLayout.TreeSite(rank: number): NewStartTypes.TreeSite?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	return TREE.sites[rank]
+end
+
+-- Sites proposés à l'achat (rangs) : nil drapeau éteint (tous les sites de V1Look).
+function NewStartLayout.TreeOffered(): { number }?
+	return if NewStartLayout.IsOn() then TREE.offered else nil
+end
+
 -- Plan complet (lecture ; specs, contrôleurs du nouveau début).
 function NewStartLayout.Layout(): NewStartTypes.NewStartLayout
 	return LAYOUT

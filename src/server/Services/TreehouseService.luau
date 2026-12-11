@@ -24,7 +24,8 @@
 -- - Chocolat : jour UTC écrit dans `v1` par V1Service.ClaimChocolate AVANT que le boost soit donné ; boost par
 --   BoostService.GrantFree (Vitesse seulement, durée Config/EconomyAlpha.V1.Treehouse.ChocolateBoostSeconds, plafond
 --   des boosts respecté). Présence : position du personnage lue par le SERVEUR dans le repère de SA cabane finie
---   (V1Look.Cabin). Aucun argent, aucun Robux (D11). Une téléportation « Jouer seul » ne le redonne pas (jour sauvegardé).
+--   (V1Look.Cabin ; lot 11 : boîte orientée `InsideZone` du chalet dans l'arbre, V1Service.GetTreehouseInside).
+--   Aucun argent, aucun Robux (D11). Une téléportation « Jouer seul » ne le redonne pas (jour sauvegardé).
 --
 -- API publique (serveur) :
 --   TreehouseService.GetDebugState(player): { [string]: any }      -- MET_Debug "Chest"
@@ -273,6 +274,11 @@ local function inCabin(player: Player): boolean
 		return false
 	end
 	local cabin = V1Look.Cabin
+	-- Lot 11 (chalet dans l'arbre, plancher à 22 studs) : boîte orientée InsideZone × InsideSize quand le modèle la porte.
+	local zone, size = V1Service.GetTreehouseInside(player)
+	if zone and size then
+		return V1Rules.InCabinBox(zone:PointToObjectSpace(root.Position), size, cabin.InsideMarginStuds)
+	end
 	return V1Rules.InCabinZone(
 		frame:PointToObjectSpace(root.Position),
 		cabin.ChocolateRadiusStuds,

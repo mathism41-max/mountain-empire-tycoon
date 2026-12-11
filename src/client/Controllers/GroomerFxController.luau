@@ -45,6 +45,8 @@ local GroomerFx = require(Config:WaitForChild("GroomerFx"))
 local GroomerFxRules = require(Utilities:WaitForChild("GroomerFxRules"))
 local GroomerKitRules = require(Utilities:WaitForChild("GroomerKitRules"))
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
+local NewStart = require(Config:WaitForChild("NewStart"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local SettingsRules = require(Utilities:WaitForChild("SettingsRules"))
 
 local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
@@ -898,6 +900,16 @@ local function applyBeacons(entry: Entry, mode: GroomerFxRules.BeaconMode, now: 
 	end
 end
 
+-- Lina connue du propriétaire ? Drapeau éteint : toujours (comportement d'aujourd'hui).
+local function linaMet(entry: Entry): boolean
+	if not NewStartLayout.IsOn() then
+		return true
+	end
+	local owner = Players:GetPlayerByUserId(entry.owner)
+	local chapter = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.StoryChapter) else nil
+	return typeof(chapter) == "number" and chapter >= NewStart.LinaDriverFromChapter
+end
+
 local function showLina(entry: Entry, show: boolean)
 	local lina = entry.lina
 	if lina == nil or entry.linaShown == show then
@@ -998,8 +1010,9 @@ function GroomerFxController.Step(copy: Model, source: Model, dt: number)
 		beep:Play()
 	end
 
-	-- 5. Lina au volant (proche seulement).
-	showLina(entry, detail == "Near")
+	-- 5. Lina au volant (proche seulement). Nouveau début (NOUVEAU_DEBUT_TEXTES §5 Q3) : conducteur invisible tant que
+	-- le propriétaire de la dameuse n'a pas atteint le chapitre de Lina (attribut Player StoryChapter, serveur).
+	showLina(entry, detail == "Near" and linaMet(entry))
 end
 
 function GroomerFxController.Detach(copy: Model)

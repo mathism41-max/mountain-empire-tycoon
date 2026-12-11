@@ -5,8 +5,10 @@
 -- arrivées restent celles de VisitorService ; les visiteurs eux-mêmes sont dessinés par VisitorController depuis
 -- l'entrée du nouveau début, la descente de la navette). Actif seulement si Utilities/NewStartLayout.IsOn() (drapeau
 -- Features.NewStart, ou dérogation Studio de MET_Debug « NewStart ») et dans la vallée du joueur ; éteint : rien.
--- Modèles : ceux de l'Art (MET_Debut_Shuttle_*, non importés au 2026-12-11), sinon véhicules existants (Config/NewStart
--- .Shuttle.steps[].fallback). Voie à crémaillère : seulement dès le niveau 9 et si son modèle est importé.
+-- Modèles : ceux de l'Art (MET_Assets.Shuttle.MET_Debut_Shuttle_*, importés le 2026-12-11), sinon véhicules existants
+-- (Config/NewStart.Shuttle.steps[].fallback). Voie à crémaillère (Config/NewStart.Track : 10 tronçons de 7 m tournés le
+-- long de X, heurtoir au bout +X) : seulement dès le niveau 9 et si son modèle est importé ; le petit train roule alors
+-- sur le dessus des rails (RailTop). Lot 2 : le quai et l'abri sont posés par le SERVEUR (NewStartService, décor fixe).
 -- Même horaire pour tous les clients (heure du serveur). « Réduire les mouvements » : pas de trajet, le véhicule
 -- apparaît garé puis disparaît ; les skieurs ne marchent pas.
 
@@ -33,6 +35,7 @@ local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
 local VATTR = ClientContract.ValleyAttributes
 local CFG = NewStart.Shuttle
+local TRACK = NewStart.Track
 local LAYOUT = NewStart.Layout
 local S = World.StudsPerMeter
 local FOLDER_NAME = "MET_ShuttleStop"
@@ -194,8 +197,9 @@ local function syncTrack(valley: Valley, parent: Folder, level: number)
 	if not wanted then
 		return
 	end
-	local piece = findAsset("Debut/MET_Place_RackTrack_7")
+	local piece = findAsset(TRACK.piece)
 	if piece == nil then
+		trackShown = false
 		return
 	end
 	local track = Instance.new("Folder")
@@ -203,13 +207,20 @@ local function syncTrack(valley: Valley, parent: Folder, level: number)
 	track.Parent = parent
 	local from, to = CFG.trackFrom, CFG.trackTo
 	local length = (to - from).Magnitude
-	local count = math.max(1, math.floor(length / 7 + 0.5))
+	local count = math.max(1, math.floor(length / TRACK.pieceMeters + 0.5))
 	local dir = (to - from).Unit
+	-- Le tronçon est long selon son Z local : lookAt aligne cet axe sur la voie (le long de X du repère de la vallée).
+	local look = valley.origin:VectorToWorldSpace(Vector3.new(dir.X, 0, dir.Y))
 	for k = 0, count - 1 do
-		local at = from + dir * (7 * (k + 0.5))
+		local at = from + dir * (TRACK.pieceMeters * (k + 0.5))
 		local world = worldAt(valley, at)
-		local look = valley.origin:VectorToWorldSpace(Vector3.new(dir.X, 0, dir.Y))
 		decorCopy(piece, `Track_{k}`, track):PivotTo(CFrame.lookAt(world, world + look))
+	end
+	-- Heurtoir au bout +X, tampons (façade -Z du modèle) tournés vers la voie (-X).
+	local buffer = findAsset(TRACK.buffer)
+	if buffer then
+		local world = worldAt(valley, to)
+		decorCopy(buffer, "Track_End", track):PivotTo(CFrame.lookAt(world, world - look))
 	end
 end
 
@@ -235,9 +246,13 @@ local function startPass(valley: Valley, parent: Folder, cycle: number, level: n
 		{ cycle = cycle, size = step.size, vehicle = vehicle, half = half, skiers = {}, shown = shown, dropped = false }
 end
 
--- Repère du véhicule : sur la voie, avant vers +X local (portes côté +Z : vers la station).
-local function vehicleFrame(valley: Valley, x: number): CFrame
+-- Repère du véhicule : sur la voie, avant vers +X local (portes côté +Z : vers la station). Le petit train roule sur
+-- le dessus des rails quand la voie est posée.
+local function vehicleFrame(valley: Valley, x: number, size: NewStartTypes.ShuttleSize?): CFrame
 	local at = worldAt(valley, Vector2.new(x, CFG.laneZ))
+	if size == "RackTrain" and trackShown then
+		at += Vector3.new(0, TRACK.railTopStuds, 0)
+	end
 	local look = valley.origin:VectorToWorldSpace(Vector3.new(1, 0, 0))
 	return CFrame.lookAt(at, at + look)
 end
@@ -314,7 +329,7 @@ local function update()
 		x = stopX
 	end
 	local vehicle = pass.vehicle
-	local frame = vehicleFrame(valley, x)
+	local frame = vehicleFrame(valley, x, pass.size)
 	if vehicle then
 		if phase == "Away" then
 			if vehicle.Parent ~= nil then
@@ -326,7 +341,7 @@ local function update()
 		end
 	end
 	if phase == "Stopped" and not pass.dropped then
-		dropSkiers(valley, pass, vehicleFrame(valley, stopX))
+		dropSkiers(valley, pass, vehicleFrame(valley, stopX, pass.size))
 	end
 	if pass.dropped then
 		local drive = ShuttleRules.DriveSeconds(CFG)

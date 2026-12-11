@@ -46,6 +46,15 @@
 --   le portique « STATION DE STEVE » est debout (vestige StationSign, HeritageService) ; une fois le portique retiré,
 --   il est refait et affiche « Bienvenue dans la station de <DisplayName> » (StartKitRules.WelcomeText). Jamais les
 --   deux panneaux d'entrée à la fois.
+-- - Nouveau début, lot 2 (DEC-139, drapeau NewStart) : le genre WelcomeSign devient l'ARCHE de l'Art
+--   (Config/NewStart.ArchModel : Landmarks/MET_Landmark_WelcomeArch_B) à sa place du lot 1 (20 ; -82), cran 0 ; même
+--   BuildingId, mêmes attributs Steps (pastilles des lignes Ads / Transport / Partners), aucune nouvelle sauvegarde.
+--   Couches cachées par la finition, montrées par les CLIENTS (Controllers/ArchController, attribut MET_Layers recopié
+--   sur le Model du jeu). Seule la collision Opt_FamilySign est décidée ici : solide seulement quand le panneau
+--   « Forfait famille » est montré (Utilities/ArchRules.FamilySignShown, pastilles du SERVEUR). Suggestion de la voie
+--   (plaques Welcome2 à Welcome10, « Hint ») publiée en attributs HintPad / HintLine / HintStep / HintCents /
+--   HintState (PadService.ArchHint, 1 fois par seconde, écrits seulement s'ils changent). Arche absente de MET_Assets :
+--   panneau caché comme au lot 1 (repli).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -55,6 +64,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local ArchRules = require(Shared.Utilities.ArchRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Buildings = require(Shared.Config.Buildings)
@@ -67,6 +77,7 @@ local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local StartKitRules = require(Shared.Utilities.StartKitRules)
@@ -92,6 +103,9 @@ local BATTR = ClientContract.BuildingAttributes
 local MAT_REACH = World.MetersToStuds(4) -- distance du personnage au centre du tapis (studs, plan local)
 local SIGN_KEY = "WelcomeSign"
 local SIGN_SHOWN_ATTR = "WelcomeShown" -- panneau d'accueil montré (portique retiré) ; diagnostic
+local ARCH_ATTR = "NewStartArch" -- true : le modèle du genre WelcomeSign est l'arche du nouveau début (lot 2)
+local ARCH = NewStart.ArchModel
+local HINT_ATTRS = { "HintPad", "HintLine", "HintStep", "HintCents", "HintState" } -- Types/NewStart.UpgradeHint
 -- Panneaux vierges des modèles de l'Art (fiches assets/models/signage/*_FICHE.md) : texte écrit par le jeu.
 local SIGN_BOARDS = {
 	{ part = "MET_Sign_Welcome_A_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
@@ -117,6 +131,10 @@ type Built = { index: number, counter: Model, sign: Model, lea: Model?, leaPath:
 local CounterService = {}
 
 local built: { [Player]: Built } = {}
+
+-- Fonctions de l'arche (lot 2), définies plus bas (avant makeModel).
+local archModel: () -> Model?
+local syncFamilySign: (Player, Model) -> ()
 
 local function studs(spot: ValleyTemplate.Spot): Vector2
 	return Vector2.new(World.MetersToStuds(spot.x), World.MetersToStuds(spot.z))
@@ -481,6 +499,60 @@ local function addCounterLamp(model: Model)
 	lamp.Parent = model
 end
 
+-- ===== Arche du nouveau début (lot 2, DEC-139) =====
+
+-- Copie de l'arche de l'Art (ancrée, collisions du dossier `Colliders` gardées), attribut MET_Layers recopié sur le
+-- Model du jeu ; vitres des lanternes NON taguées pour la nuit (ArchController les allume au niveau 1). nil si l'arche
+-- n'est pas importée (repli : panneau caché du lot 1).
+archModel = function(): Model?
+	local model = BuildingModels.CreateFromAsset(SIGN_KEY, { ARCH.asset })
+	if model == nil then
+		return nil
+	end
+	local asset = BuildingModels.FindAsset(ARCH.asset)
+	local layers = if asset then asset:GetAttribute(ARCH.layersAttribute) else nil
+	if typeof(layers) == "string" then
+		model:SetAttribute(ARCH.layersAttribute, layers)
+		local mismatches = ArchRules.LayerMismatches(ArchRules.ParseLayersAttribute(layers))
+		if #mismatches > 0 then
+			warn(
+				`[Counter] arche : MET_Layers et Config/NewStart.Arch diffèrent pour {table.concat(mismatches, ", ")}`
+			)
+		end
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.Name == ARCH.glassPart then
+			descendant:RemoveTag(BuildingModels.NightGlowTag)
+		end
+	end
+	return model
+end
+
+-- Collision du panneau « Forfait famille » : solide seulement quand le panneau est montré (pastilles du serveur).
+syncFamilySign = function(player: Player, model: Model)
+	local lines = UpgradeService.GetLines(player, SIGN_KEY) or {}
+	local solid = ArchRules.FamilySignShown(lines :: any)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant.Name == ARCH.familySignCollider then
+			descendant.CanCollide = solid
+			descendant.CanQuery = solid
+		end
+	end
+end
+
+-- Suggestion de la voie sur l'arche (attributs écrits seulement s'ils changent ; effacés hors suggestion).
+local function syncArchHint(player: Player, model: Model)
+	local hint = PadService.ArchHint(player)
+	local values: { any } = if hint
+		then { hint.pad, hint.line, hint.step, hint.cents, hint.state }
+		else { nil, nil, nil, nil, nil }
+	for index, name in HINT_ATTRS do
+		if model:GetAttribute(name) ~= values[index] then
+			model:SetAttribute(name, values[index])
+		end
+	end
+end
+
 -- Comptoir + tapis (niveau 1 : modèles de l'Art, repli greybox), ou panneau (modèle de l'Art à sa version, DEC-056,
 -- repli greybox). Rien si le terrain n'est pas trouvé sous l'emplacement.
 local function makeModel(player: Player, index: number, name: string, spot: ValleyTemplate.Spot, id: number): Model?
@@ -493,12 +565,15 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	local isSign = name == SIGN_KEY
 	local version = if isSign then signVersion(player) else 1
 	local boards = if isSign then signBoards(player) else nil
-	local shown = isSign and signShown(player)
+	-- Lot 2 : arche du nouveau début (drapeau NewStart), sinon panneau d'accueil d'aujourd'hui.
+	local arch = if isSign and NewStartLayout.IsOn() then archModel() else nil
+	local shown = isSign and (arch ~= nil or signShown(player))
 	-- DEC-068 : niveau (installation fixe : ligne "Level" de la clé "Counter", jamais une valeur du client).
 	local level = if isSign then 1 else UpgradeService.GetFixtureLevel(player, name)
 	local origin = ValleyService.GetOriginCFrame(index)
 	local art = if origin == nil
 		then nil
+		elseif arch then arch
 		elseif isSign then signAsset(version, boards or {})
 		elseif level == 1 then BuildingModels.CreateFromAsset(name, { COUNTER_ASSET }, COUNTER_BOARDS)
 		else nil
@@ -507,7 +582,9 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	if art and origin then
 		local placed = BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, ground.Y)
 		art:PivotTo(placed)
-		if isSign then
+		if arch then
+			art:SetAttribute(ARCH_ATTR, true)
+		elseif isSign then
 			for _, board in SIGN_BOARDS do
 				local part = art:FindFirstChild(board.part, true)
 				if part and part:IsA("BasePart") then
@@ -562,8 +639,14 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		NoSnowZone.Mark(model) -- guichet et sa file : sans boules de neige (QA M4, §16.5.6)
 	end
 	-- 3e Play du 2026-12-10 : la caméra s'arrête devant le guichet et le panneau au lieu d'y entrer (côté client
-	-- seulement : Controllers/CameraShellController ; règles : Utilities/CameraShellRules).
-	model:AddTag(CameraShellRules.Tag)
+	-- seulement : Controllers/CameraShellController ; règles : Utilities/CameraShellRules). Pas l'arche (lot 2) : on
+	-- passe dessous, la caméra la traverse.
+	if arch == nil then
+		model:AddTag(CameraShellRules.Tag)
+	end
+	if arch then
+		syncFamilySign(player, model)
+	end
 	if isSign then
 		-- Décision du créateur (2026-12-10) : caché tant que le portique « STATION DE STEVE » est debout.
 		model:SetAttribute(SIGN_SHOWN_ATTR, shown)
@@ -578,7 +661,14 @@ end
 -- Portique retiré (ou remis en ruine par MET_Debug) : panneau refait, montré avec le nom du joueur ou caché.
 local function syncSignShown(player: Player)
 	local state = built[player]
-	if state == nil or state.sign:GetAttribute(SIGN_SHOWN_ATTR) == signShown(player) then
+	if state == nil then
+		return
+	end
+	-- Lot 2 : l'arche est voulue (drapeau allumé, modèle importé) ou non ; refaite aussi quand le drapeau change.
+	local archWanted = NewStartLayout.IsOn() and BuildingModels.HasAsset(ARCH.asset)
+	local isArch = state.sign:GetAttribute(ARCH_ATTR) == true
+	local shownWanted = archWanted or signShown(player)
+	if isArch == archWanted and state.sign:GetAttribute(SIGN_SHOWN_ATTR) == shownWanted then
 		return
 	end
 	local fresh = makeModel(
@@ -757,6 +847,9 @@ local function refresh()
 		updateLea(player, state)
 		-- Filet : profil chargé après la pose du panneau (StatesChanged ne part qu'au changement d'un vestige).
 		syncSignShown(player)
+		if state.sign:GetAttribute(ARCH_ATTR) == true then
+			syncArchHint(player, state.sign)
+		end
 	end
 end
 
@@ -843,6 +936,9 @@ function CounterService.Start()
 			else nil
 		if model then
 			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, key)))
+			if model:GetAttribute(ARCH_ATTR) == true then
+				syncFamilySign(player, model) -- lot 2 : panneau « Forfait famille » montré -> collision
+			end
 		end
 		-- DEC-068 : niveau du guichet acheté -> modèle refait à son nouveau niveau.
 		if
@@ -871,7 +967,13 @@ function CounterService.Start()
 			end
 		end
 		-- DEC-056 : apparence du panneau achetée -> modèle refait à sa nouvelle version.
-		if state and key == SIGN_KEY and state.sign:GetAttribute(BATTR.LookVersion) ~= signVersion(player) then
+		-- Lot 2 : l'arche ne change pas de modèle avec la version (ses couches suivent l'attribut Steps).
+		if
+			state
+			and key == SIGN_KEY
+			and state.sign:GetAttribute(ARCH_ATTR) ~= true
+			and state.sign:GetAttribute(BATTR.LookVersion) ~= signVersion(player)
+		then
 			local spot = NewStartLayout.Spots().WelcomeSign
 			local fresh = makeModel(player, state.index, SIGN_KEY, spot, UpgradeRules.FixtureIds.WelcomeSign)
 			if fresh then

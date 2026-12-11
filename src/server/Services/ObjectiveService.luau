@@ -18,6 +18,7 @@
 -- API publique (serveur seulement) :
 --   ObjectiveService.ObjectiveCompleted : Signal<(Player, ObjectiveId, number rewardCents)>
 --   ObjectiveService.Complete(player, objectiveId): (boolean, ObjectiveRefusal?)
+--     Nouveau début (DEC-143) : primes de Utilities/NewStartEconomy (café 1 500 €, HireFirst 2 500 € par NewStartService).
 --   ObjectiveService.IsCompleted(player, objectiveId): boolean
 --   ObjectiveService.GetCompleted(player): { [string]: number }?   -- copie id -> os.time(), nil si non chargé
 --   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché, nil si tous réussis
@@ -33,6 +34,8 @@ local ClientContract = require(Shared.Types.ClientContract)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomyTypes = require(Shared.Types.Economy)
 local Format = require(Shared.Utilities.Format)
+local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local Signal = require(Shared.Utilities.Signal)
 
 local EconomyService = require(script.Parent.EconomyService)
@@ -70,9 +73,17 @@ function ObjectiveService.Complete(player: Player, objectiveId: unknown): (boole
 		return false, "PaymentFailed"
 	end
 	local completed = profile.Data.objectivesCompleted
+	-- Nouveau début (DEC-143, drapeau NewStart) : prime du café 1 500 € et objectif HireFirst (+2 500 €), lus dans
+	-- Config/EconomyNewStart par Utilities/NewStartEconomy ; éteint : Config/Economy seule.
+	local on = NewStartLayout.IsOn()
+	local override = if on
+		then function(id: unknown): EconomyTypes.ObjectiveSpec?
+			return NewStartEconomy.Objective(id, true)
+		end
+		else nil
 	local ok, refusal, objective = EconomyRules.CompleteObjective(completed, objectiveId, os.time(), function(spec)
 		return pay(player, spec.reward)
-	end)
+	end, override)
 	if not ok or objective == nil then
 		return false, refusal
 	end
