@@ -6,7 +6,8 @@
 -- Types/PlayerData (version 18 FORCÉE par MigrateTo : la bascule EconomyRenown.Enabled reste à false). Les services
 -- (crédit écrêté, attributs, boosts gagnés) se vérifient en Play (MET_Debug « RenownDryRun », « RenownJson »).
 -- Valeurs attendues de la migration : `migrate_profile` de tools/validation/economy_curve_b_sim.py exécuté avec les
--- lignes de Config/EconomyRenown (2026-12-09), tolérance 1 centime (arrondis flottants).
+-- lignes de Config/EconomyRenown (régénérée le 2026-12-11, commit 002e21c : sondes 3, 4, 5 et 7 recalculées), tolérance
+-- 1 centime (arrondis flottants).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -75,10 +76,10 @@ local PROBES = {
 	{
 		before = { cents = 4_335_316, totalEarned = 82_100_000, customerEarned = 65_680_000, bonusEarned = 16_420_000 },
 		t = 360.0940,
-		cents = 19_715_621_472,
-		totalCents = 116_580_547_585,
-		customerCents = 93_264_438_068,
-		bonusCents = 23_316_109_517,
+		cents = 19_713_707_248,
+		totalCents = 116_576_148_176,
+		customerCents = 93_260_918_540,
+		bonusCents = 23_315_229_635,
 	},
 	{
 		before = {
@@ -89,9 +90,9 @@ local PROBES = {
 		},
 		t = 711.7412,
 		cents = 872_316_489_948,
-		totalCents = 10_376_044_083_123,
-		customerCents = 8_300_835_266_498,
-		bonusCents = 2_075_208_816_624,
+		totalCents = 10_375_861_292_768,
+		customerCents = 8_300_689_034_214,
+		bonusCents = 2_075_172_258_553,
 	},
 	{
 		before = {
@@ -102,9 +103,9 @@ local PROBES = {
 		},
 		t = 1740,
 		cents = 53_999_998_264_159,
-		totalCents = 1_529_094_697_571_622,
-		customerCents = 1_223_275_758_057_297,
-		bonusCents = 305_818_939_514_324,
+		totalCents = 1_529_094_518_437_546,
+		customerCents = 1_223_275_614_750_036,
+		bonusCents = 305_818_903_687_509,
 	},
 	{
 		before = { cents = 100_000_000_000_000, totalEarned = 100_000, customerEarned = 100_000, bonusEarned = 0 },
@@ -117,10 +118,10 @@ local PROBES = {
 	{
 		before = { cents = 82_100_000, totalEarned = 82_100_000, customerEarned = 70_000_000, bonusEarned = 12_100_000 },
 		t = 360.0940,
-		cents = 116_580_547_585,
-		totalCents = 116_580_547_585,
-		customerCents = 99_398_761_643,
-		bonusCents = 17_181_785_941,
+		cents = 116_576_148_176,
+		totalCents = 116_576_148_176,
+		customerCents = 99_395_010_625,
+		bonusCents = 17_181_137_550,
 	},
 	{
 		before = { cents = 5_000, totalEarned = 0, customerEarned = 0, bonusEarned = 0 },
