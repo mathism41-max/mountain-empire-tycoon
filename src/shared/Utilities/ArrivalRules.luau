@@ -38,6 +38,9 @@ export type LoadState = {
 	preloaded: boolean, -- préchargement (ContentProvider) des modèles présents terminé
 	stableFor: number, -- secondes depuis le dernier changement du nombre de modèles présents
 	settle: number, -- secondes de stabilité qui suffisent quand le compte attendu n'est pas atteint ou inconnu
+	-- Audit C-02 (2026-12-11) : forêt proche (sapins de MET_Map.Forest près de l'avatar). nil : pas d'attente de forêt.
+	forestStableFor: number?, -- secondes depuis le dernier changement du nombre de sapins proches
+	forestSettle: number?, -- secondes de stabilité exigées
 }
 
 export type Report = {
@@ -47,6 +50,8 @@ export type Report = {
 	expected: number?,
 	status: Status,
 	stream: string, -- "ok" | "timeout" | "off"
+	forest: number?, -- audit C-02 : sapins proches présents à la fin (nil : pas de forêt suivie)
+	timeout: number?, -- délai max appliqué (selon l'appareil, audit C-16)
 }
 
 local ENUM = Settings.Enums.Cinematics
@@ -66,6 +71,7 @@ function ArrivalRules.Smooth(u: number): number
 end
 
 -- Ordre : délai max d'abord (on n'attend jamais plus), puis écran minimal, puis chargement du flux et préchargement,
+-- puis forêt proche stable (si demandée, audit C-02),
 -- puis station complète (compte attendu atteint) ou stable depuis `settle` s (modèles hors du rayon de streaming :
 -- ils n'arriveront pas tant que le joueur est loin, inutile d'attendre le délai max).
 function ArrivalRules.LoadStatus(state: LoadState): Status
@@ -75,6 +81,14 @@ function ArrivalRules.LoadStatus(state: LoadState): Status
 	end
 	if elapsed < state.minimum or not state.streamDone or not state.preloaded then
 		return "Waiting"
+	end
+	-- Audit C-02 : la forêt proche doit avoir fini d'arriver (compte stable), dans le même délai max.
+	local forestSettle = state.forestSettle
+	if forestSettle ~= nil then
+		local forestStable = state.forestStableFor
+		if forestStable == nil or not finite(forestStable) or forestStable < forestSettle then
+			return "Waiting"
+		end
 	end
 	local expected = state.expected
 	if expected ~= nil and state.present >= expected then
@@ -156,7 +170,9 @@ end
 function ArrivalRules.Summary(report: Report): string
 	local expected = if report.expected ~= nil then tostring(report.expected) else "?"
 	local timedOut = if report.status == "Timeout" then "oui" else "non"
-	return `[Arrival] {report.kind} : chargement {seconds(report.seconds)} s, station {report.present}/{expected} modèles prêts, fin {report.status}, délai max atteint : {timedOut}, flux {report.stream}`
+	local forest = if report.forest ~= nil then `, sapins proches {report.forest}` else ""
+	local limit = if report.timeout ~= nil then ` (délai max {seconds(report.timeout)} s)` else ""
+	return `[Arrival] {report.kind} : chargement {seconds(report.seconds)} s, station {report.present}/{expected} modèles prêts, fin {report.status}, délai max atteint : {timedOut}{limit}, flux {report.stream}{forest}`
 end
 
 return table.freeze(ArrivalRules)
