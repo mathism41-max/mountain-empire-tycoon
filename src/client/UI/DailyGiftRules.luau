@@ -182,4 +182,28 @@ function DailyGiftRules.OpenFocus(ready: boolean, stock: { [string]: number }, l
 	return "Day"
 end
 
+-- Ligne « Fête ×2 offerte à l'ouverture du carnet » (2026-12-11, CALENDRIER_CADEAUX §11.2 option C ;
+-- DailyRules.PartyWaitsForNotebook / NotebookParty) : tant que le carnet de Steve n'est pas acheté (phase autre que
+-- "FreeBuild"), la Fête du 1er cadeau attend le carnet (à venir si aucun cadeau n'est ouvert, gardée sinon).
+-- `replied` : la réponse du serveur contenait `partyAtNotebook` (fait foi même si la phase n'est pas encore connue).
+-- `flagOn` : Daily.FirstPartyAtNotebook ; `partyAtOpen` : Days[1].partyAtOpen.
+function DailyGiftRules.NotebookNote(flagOn: boolean, partyAtOpen: boolean, phase: any, replied: boolean): boolean
+	if phase == "FreeBuild" then
+		return false
+	end
+	if replied then
+		return true
+	end
+	return flagOn and partyAtOpen and typeof(phase) == "string" and phase ~= ""
+end
+
+-- Secondes de la Fête gardée pour le carnet dans la réponse (nil : champ absent ou illisible).
+function DailyGiftRules.PartyAtNotebook(gift: any): number?
+	if typeof(gift) ~= "table" then
+		return nil
+	end
+	local value = gift.partyAtNotebook
+	return if positive(value) then value else nil
+end
+
 return table.freeze(DailyGiftRules)

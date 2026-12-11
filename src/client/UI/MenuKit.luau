@@ -1068,7 +1068,11 @@ function MenuKit.BookPage(
 	return { frame = page, lines = lines }
 end
 
-export type PaperTab = { button: TextButton, setActive: (active: boolean) -> () }
+export type PaperTab = {
+	button: TextButton,
+	setActive: (active: boolean) -> (),
+	setWidth: (width: number) -> (),
+}
 
 -- Onglet intercalaire de papier (A) : actif plus haut, de la couleur de la page, souligné au crayon ; teinte `tint`.
 function MenuKit.PaperTab(parent: Instance, text: string, tint: Color3, layoutOrder: number): PaperTab
@@ -1100,14 +1104,22 @@ function MenuKit.PaperTab(parent: Instance, text: string, tint: Color3, layoutOr
 		Visible = false,
 	}, button) :: Frame
 	button:SetAttribute(Components.BlocksPointer, true)
-	local function setActive(active: boolean)
-		button.Size = UDim2.fromOffset(150, if active then 52 else 42)
-		button.BackgroundColor3 = if active then K.PaperLight else tint
-		button.TextColor3 = if active then K.Ink else K.InkSoft
-		underline.Visible = active
+	local width = 150
+	local active = false
+	local function setActive(value: boolean)
+		active = value
+		button.Size = UDim2.fromOffset(width, if value then 52 else 42)
+		button.BackgroundColor3 = if value then K.PaperLight else tint
+		button.TextColor3 = if value then K.Ink else K.InkSoft
+		underline.Visible = value
+	end
+	-- 2026-12-11 (journal à 4 intercalaires, onglet « Du jour ») : largeur réglable, 150 par défaut.
+	local function setWidth(value: number)
+		width = value
+		setActive(active)
 	end
 	setActive(false)
-	return { button = button, setActive = setActive }
+	return { button = button, setActive = setActive, setWidth = setWidth }
 end
 
 -- Tampon encré (« EN COURS », « RÉUSSIE ») : texte Special Elite dans un cadre encré ; `rotation` seulement hors d'un

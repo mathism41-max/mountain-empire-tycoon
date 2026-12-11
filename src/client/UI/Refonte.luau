@@ -99,6 +99,7 @@ local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
 local ChestPicker = require(script.Parent:WaitForChild("ChestPicker"))
 local ChestOddsView = require(script.Parent:WaitForChild("ChestOddsView"))
 local SaveBanner = require(script.Parent:WaitForChild("SaveBanner"))
+local EveningBadge = require(script.Parent:WaitForChild("EveningBadge"))
 local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
@@ -615,6 +616,22 @@ local function onProgress(event: any)
 		V1Ui.OnProgress(event) -- nuit d'hôtel payée à l'aube : « Hôtel : +2 754 € »
 	elseif kind == "Chocolate" then
 		V1Ui.OnProgress(event) -- chocolat chaud d'Émile : message d'une ligne (boost Vitesse : compteur existant)
+	elseif kind == "NotebookParty" then
+		-- 2026-12-11 (CALENDRIER_CADEAUX §11.2 option C) : Fête du 1er cadeau lancée à l'achat du carnet ; count =
+		-- secondes lancées ; 0 : rangée dans la réserve (points = 1) ou perdue. Envoyé juste avant FreeBuildUnlocked
+		-- (cinématique du carnet) : le message attend son tour dans la file (60 s au plus).
+		local NP = Strings.NotebookParty
+		local seconds = if typeof(event.count) == "number" and event.count == event.count then event.count else 0
+		if seconds > 0 then
+			Feedback.Play("BoostOn", { gui = RefonteHud.TileGui("Gift") })
+			local time = if seconds >= 60 then `{math.floor(seconds / 60 + 0.5)} min` else `{math.floor(seconds)} s`
+			RefonteHud.Info(Strings.Fill(NP.Started, { time = time }), "NotebookParty", Notices.Priority.Star, 60)
+		elseif event.points == 1 then
+			Feedback.Play("BoostGet", { gui = RefonteHud.TileGui("Gift") })
+			RefonteHud.Info(NP.Stored, "NotebookParty", Notices.Priority.Star, 60)
+		else
+			RefonteHud.Info(NP.Lost, "NotebookParty", Notices.Priority.Progress, 60, "Error")
+		end
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
@@ -1208,6 +1225,12 @@ function Refonte.Init(dependencies: Deps)
 			return list
 		end,
 	})
+	-- Soirs orangés et violets (DEC-105, Features.Evenings allumé le 2026-12-11) : bandeau sous Niveau et Réputation.
+	EveningBadge.Init({
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		slot = RefonteHud.RightPlatesBottom,
+	})
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,
@@ -1293,12 +1316,14 @@ function Refonte.Init(dependencies: Deps)
 		RefonteHud.SetVisible(false)
 		SignatureUi.SetVisible(false)
 		SaveBanner.SetSuppressed(true)
+		EveningBadge.SetSuppressed(true)
 	end)
 	Components.connect(deps.cinematic, "Ended", function()
 		playing = false
 		RefonteHud.SetVisible(true)
 		SignatureUi.SetVisible(true)
 		SaveBanner.SetSuppressed(false)
+		EveningBadge.SetSuppressed(false)
 	end)
 	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
 	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)
