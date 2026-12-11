@@ -50,6 +50,11 @@ export type ChairLiftConfig = {
 	FollowLagSeconds: number, -- s de cibles passées acceptées (latence d'un client honnête)
 	FollowLagStep: number, -- s entre deux cibles passées examinées
 	FollowMisses: number, -- contrôles ratés DE SUITE avant de retirer l'attribution et de ramener le joueur
+	-- Après un décrochage (QA du 2026-12-11, SEC-A1 et SEC-A2).
+	OffSeatBoardCooldown: number, -- s : Board refusé ("Cooldown") après un décrochage (SEC-A2)
+	OffSeatRepivotDelay: number, -- s entre deux contrôles de la position après le retour à l'embarquement (SEC-A1)
+	OffSeatRepivotTries: number, -- contrôles au plus (PivotTo refait à chacun si la racine n'y est pas)
+	OffSeatRepivotStuds: number, -- studs : au-delà, la racine n'est pas au point d'embarquement (siège, en l'air)
 }
 
 local ChairLift: ChairLiftConfig = table.freeze({
@@ -110,6 +115,10 @@ local ChairLift: ChairLiftConfig = table.freeze({
 	FollowLagSeconds = 2,
 	FollowLagStep = 0.25,
 	FollowMisses = 2,
+	OffSeatBoardCooldown = 10,
+	OffSeatRepivotDelay = 0.5,
+	OffSeatRepivotTries = 3,
+	OffSeatRepivotStuds = 6,
 })
 
 assert(ChairLift.SeatSpacing > 0 and ChairLift.CableOffset > 0, "[Config.ChairLift] géométrie")
@@ -123,6 +132,13 @@ assert(
 		and ChairLift.FollowLagStep > 0
 		and ChairLift.FollowMisses >= 2,
 	"[Config.ChairLift] suivi du siège : écart > zone d'attente du client, au moins 2 ratés de suite"
+)
+assert(
+	ChairLift.OffSeatBoardCooldown >= 0
+		and ChairLift.OffSeatRepivotDelay > 0
+		and ChairLift.OffSeatRepivotTries >= 1
+		and ChairLift.OffSeatRepivotStuds > 0,
+	"[Config.ChairLift] après un décrochage : attente avant de réembarquer, contrôles de la position"
 )
 
 return ChairLift

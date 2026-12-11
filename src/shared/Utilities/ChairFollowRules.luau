@@ -24,6 +24,8 @@
 --   ChairFollowRules.Gap(loop, ride, position, t, settings?): number         -- math.huge si la position n'est pas finie
 --   ChairFollowRules.Step(misses, ride, gap, t, settings?): (Verdict, number) -- verdict, ratés de suite
 --   ChairFollowRules.Settings(): Settings                                    -- réglages de Config/ChairLift
+--   ChairFollowRules.BoardWait(offAt?, now, cooldown?): number               -- SEC-A2 : attente après un décrochage
+--   ChairFollowRules.NeedsRepivot(position, standAt, tolerance?): boolean    -- SEC-A1 : pas au point d'embarquement
 
 local ChairCycle = require(script.Parent.ChairCycle)
 local ChairLift = require(script.Parent.Parent.Config.ChairLift)
@@ -123,6 +125,28 @@ function ChairFollowRules.Step(
 		return "Off", count
 	end
 	return "Miss", count
+end
+
+-- SEC-A2 (QA du 2026-12-11) : secondes avant de pouvoir réembarquer après un décrochage à `offAt` (0 = permis).
+-- `offAt` nil ou non fini : jamais décroché. `now` non fini : attente complète (prudent). Jamais plus de `cooldown`.
+function ChairFollowRules.BoardWait(offAt: number?, now: number, cooldown: number?): number
+	local c = math.max(0, cooldown or ChairLift.OffSeatBoardCooldown)
+	if offAt == nil or not real(offAt) then
+		return 0
+	end
+	if not real(now) then
+		return c
+	end
+	return math.clamp(offAt + c - now, 0, c)
+end
+
+-- SEC-A1 (QA du 2026-12-11) : après un décrochage, la racine n'est pas au point d'embarquement `standAt` (encore sur
+-- le siège, ou lâchée en l'air) : le service refait le PivotTo. Position non finie : à refaire.
+function ChairFollowRules.NeedsRepivot(position: Vector3, standAt: Vector3, tolerance: number?): boolean
+	if not (finite(position.X) and finite(position.Y) and finite(position.Z)) then
+		return true
+	end
+	return (position - standAt).Magnitude > (tolerance or ChairLift.OffSeatRepivotStuds)
 end
 
 return table.freeze(ChairFollowRules)

@@ -28,6 +28,7 @@
 --   ProgressService.AlignRecordsForDebug(player): boolean    -- Studio : records alignés sans XP
 -- Remotes : SkillUnlock(skillId), SkillRespec(), MasteryBuy(branch). Remote serveur -> client : ProgressEvent.
 -- SkillRespec (DEC-136 point 3, SEC-06) : 1re tout de suite, puis 1 toutes les 20 h réelles (progress.respecAt, os.time).
+--   Au chargement, une date dans le futur est ramenée à os.time() et sauvegardée (RESP-1 : jamais plus de 20 h).
 -- Attributs Player : Level, Xp, XpNeeded, SkillPoints, Skills, Mastery, RespecReadyAt.
 
 local Players = game:GetService("Players")
@@ -462,6 +463,15 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	if availablePoints(p) < 0 then
 		warn(`[Progress] ❄ négatifs pour {player.UserId} : réattribution forcée`)
 		p = replace(data, p, { skills = {} })
+		PlayerDataService.MarkDirty(player)
+	end
+	-- RESP-1 (QA du 2026-12-11) : date de redistribution dans le futur ramenée à maintenant et sauvegardée (20 h au plus
+	-- dans la durée, pas « jusqu'à la date + 20 h »).
+	local now = os.time()
+	local respecAt = SkillTreeRules.RespecAtOnLoad(p.respecAt, now)
+	if respecAt ~= nil and respecAt ~= p.respecAt then
+		warn(`[Progress] date de redistribution dans le futur pour {player.UserId} : ramenée à maintenant`)
+		p = replace(data, p, { respecAt = respecAt })
 		PlayerDataService.MarkDirty(player)
 	end
 	sessions[player] = { beautySeen = false, pendingXp = 0, totals = SkillTreeRules.Totals(p.skills), fresh = 0 }

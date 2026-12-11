@@ -2,7 +2,7 @@
 
 Lead Luau Developer, 2026-12-11. Point 3 de SAV-04 et défaut R-01 de `qa-relecture-correctifs-2026-12-11.md`. **À relire par la QA**, qui la teste sur le store `_DEV` (section 6).
 
-Statut : **procédure écrite, jamais exécutée**. Corrigée après la relecture QA du 2026-12-11 (`qa-sauvegarde-sec01-2026-12-11.md`, PROC-A à C).
+Statut : **procédure écrite, jamais exécutée**. Corrigée après la relecture QA du 2026-12-11 (`qa-sauvegarde-sec01-2026-12-11.md`, PROC-A à C ; `qa-seca-respec-2026-12-11.md`, PROC-D : `prerestore_` garde une liste de copies, la 1re n'est jamais écrasée).
 
 ## 0. Règles
 
@@ -62,10 +62,30 @@ print("schéma", restored.schemaVersion, "argent (centimes)", restored.cents, "d
 
 -- c) Copie de l'état ACTUEL avant toute écriture (une seule version gardée par heure UTC : sans cette copie, l'état
 --    d'avant la restauration peut être perdu), puis impression en JSON dans la sortie (à garder avec le ticket).
+--    PROC-D : la copie est AJOUTÉE à la liste `copies` de prerestore_<UserId>, jamais écrasée. copies[1] (état d'avant
+--    la toute 1re restauration) n'est jamais retirée ; au-delà, seules les KEEP_LAST plus récentes sont gardées
+--    (5 profils au plus, bien sous la limite de 4 Mo d'une clé). Même clé qu'avant : le modèle d'effacement
+--    prerestore_{UserId} reste valable. Une copie de l'ancienne forme ({ savedAt, record }) devient copies[1].
 local HttpService = game:GetService("HttpService")
 local before = store:GetAsync("player_" .. USER_ID)
 assert(before ~= nil, "aucun profil actuel : vérifier USER_ID et le store")
-store:SetAsync("prerestore_" .. USER_ID, { savedAt = os.time(), record = before }, { USER_ID })
+local KEEP_LAST = 4
+local kept = 0
+store:UpdateAsync("prerestore_" .. USER_ID, function(old)
+	local copies = {}
+	if type(old) == "table" and type(old.copies) == "table" then
+		copies = old.copies
+	elseif type(old) == "table" and old.record ~= nil then
+		copies = { { savedAt = old.savedAt, record = old.record } } -- ancienne forme : une seule copie
+	end
+	table.insert(copies, { savedAt = os.time(), record = before })
+	while #copies > 1 + KEEP_LAST do
+		table.remove(copies, 2) -- la plus ancienne APRÈS la 1re
+	end
+	kept = #copies
+	return { copies = copies }, { USER_ID }
+end)
+print("copies d'avant restauration gardées :", kept)
 print("état d'avant restauration :", HttpService:JSONEncode(before))
 
 -- d) Écriture : refusée si le joueur a une session de moins de 10 min.
@@ -79,7 +99,7 @@ store:UpdateAsync("player_" .. USER_ID, function(current)
 end)
 ```
 
-Revenir en arrière après une restauration : relire `prerestore_<UserId>` et réécrire son `record` par la même transformation d) (avec `restored = record.data`).
+Revenir en arrière après une restauration : relire `prerestore_<UserId>`, choisir la copie (`copies[1]` = état d'avant la **1re** restauration, `copies[#copies]` = état d'avant la **dernière**), puis réécrire son `record` par la même transformation d) (avec `restored = copie.record.data`). Si l'écriture c) échoue (erreur dans la sortie), le script s'arrête avant d) : rien n'est restauré.
 
 Au chargement suivant, le jeu migre ce profil vers le schéma courant. Si c'est un ancien schéma, il réécrit aussi `premigration_<UserId>` avec ce même profil.
 
@@ -113,5 +133,6 @@ Au chargement suivant, le jeu migre ce profil vers le schéma courant. Si c'est 
    - `SaveHealth.anomalies.migrationBackups = 1` ;
    - après le Play, `store:GetAsync("premigration_" .. USER_ID).record.data.schemaVersion == 21`.
 3. **Play arrêté**, restaurer avec la section 4 a) puis c) et d). Attendu : `prerestore_` écrite, le profil d'avant revient, puis il est remigré au chargement suivant (Play).
+   - **2e restauration de suite (PROC-D)** : relancer a), c) et d). Attendu : `copies d'avant restauration gardées : 2`, et `store:GetAsync("prerestore_" .. USER_ID).copies[1].savedAt` inchangé (l'état d'avant la 1re restauration est toujours là).
 4. **Play arrêté**, restaurer avec la section 4 b), à l'horodatage `sourceUpdatedTime` de la copie. Vérifier que `schemaVersion` est l'ancien, ou sinon noter que la version a été remplacée dans l'heure.
 5. Essai de garde-fou : lancer la section 4 d) **pendant** un Play. Attendu : « joueur en jeu : restauration annulée », rien écrit.
