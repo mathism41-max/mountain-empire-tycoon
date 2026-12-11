@@ -8,11 +8,15 @@ local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage.Shared
+local Chest = require(Shared.Types.Chest)
+local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
+local CollectionSave = require(Shared.Utilities.CollectionSave)
 local DailyOpenRules = require(Shared.Utilities.DailyOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRenown = require(Shared.Config.EconomyRenown)
 local EconomyShop = require(Shared.Config.EconomyShop)
+local PotionRules = require(Shared.Utilities.PotionRules)
 local Refonte = require(Shared.Types.Refonte)
 local TestKit = require(script.Parent.TestKit)
 
@@ -392,5 +396,72 @@ return function(test: TestKit.TestFn)
 		Nil(R.ReceivedText({ cents = 500 }, D, names), "rien en plus : pas de message")
 		Equal(R.MissedBoostText({ earnedBoostMissed = 3 }, D), "Le boost ×3 n'a pas pu être rangé dans ta réserve.")
 		Nil(R.MissedBoostText({}, D))
+	end)
+
+	-- Play du 2026-12-11 (profil d'essai n° 6) : DailySet(0, nil, 0) puis DailySet(3, nil, 0) ; « 0 centimes » aux
+	-- cadeaux 1 et 4, et le DataStore montrait chestStock 1=1, 2=0, 3=0. Ce test rejoue ce que fait le serveur.
+	test("Play 2026-12-11 : où vont les coffres et les chocolats des cadeaux 1 et 4 ; argent du 1er cadeau", function()
+		-- Ce que les cadeaux 1 et 4 donnent (DailyOpenRules, comme DailyGiftService).
+		local out1 = openWith(daily(0)) -- comme DailySet(0, nil, 0) : lastAt = maintenant - 20 h
+		local out4 = openWith(daily(3))
+		local gift1 = out1.gift :: Refonte.DailyGiftResult
+		local gift4 = out4.gift :: Refonte.DailyGiftResult
+		Equal(joined(gift1.chests), "Pine")
+		Equal(joined(gift4.chests), "Pine,Alpine")
+		Equal(gift4.cocoa, 2)
+		-- Rangement, même suite d'appels que ChestService.GrantEarned (StockOf, CanStore, WithStock) : le pin va dans
+		-- collection.chests (sauvegarde `c`), PAS dans chestStock ; chestStock[1] = Alpine (Chest.StockKinds).
+		Equal(Chest.StockKinds[1], "Alpine", "chestStock : 1 = alpin")
+		Equal(Chest.StockKinds[2], "Summit", "2 = sommet")
+		Equal(Chest.StockKinds[3], "Glow", "3 = aurore")
+		local pine, stock = 0, { 0, 0, 0 }
+		for _, gift in { gift1, gift4 } do
+			for _, group in DailyRules.ChestGroups(gift.chests) do
+				local current = ChestOpenRules.StockOf(pine, stock, group.kind)
+				True(ChestOpenRules.CanStore(current, group.count), `{group.kind} : place dans la réserve`)
+				pine, stock = ChestOpenRules.WithStock(pine, stock, group.kind, current + group.count)
+			end
+		end
+		Equal(pine, 2, "2 coffres en pin : collection.chests (`c`)")
+		Equal(stock[1], 1, "1 coffre alpin : chestStock[1]")
+		Equal(stock[2], 0)
+		Equal(stock[3], 0)
+		Equal(ChestOpenRules.StockOf(pine, stock, "Pine"), 2)
+		Equal(ChestOpenRules.StockOf(pine, stock, "Alpine"), 1)
+		-- Chocolats : charges de collection.potions, sauvegardées dans `pc` de la collection (rang de PotionLuckCocoa).
+		local index = table.find(CollectionSave.PotionIds, PotionRules.CocoaId)
+		True(index ~= nil, "PotionLuckCocoa a un rang dans `pc`")
+		local encoded = CollectionSave.Encode({ owned = {}, potions = { [PotionRules.CocoaId] = gift4.cocoa } })
+		Equal((encoded.pc :: any)[index :: number], 2, "2 charges de chocolat dans `pc`")
+		-- Argent : DailySet(0, nil, 0) pose lastAt = maintenant - 20 h, donc ce n'est PAS le « tout 1er cadeau » (il
+		-- faut lastAt = 0 : DailySet(0, nil, -1)) ; le 4e cadeau n'a pas d'argent (variante A). Normal dans les deux cas.
+		Equal(gift1.cents, 0, "DailySet(0, nil, 0) : pas les 20 € de Steve")
+		local debugFirst = DailyOpenRules.DebugState(daily(5), 0, nil, 0, NOW, COOLDOWN, 7) :: Refonte.DailyData
+		Equal((openWith(debugFirst).gift :: Refonte.DailyGiftResult).cents, 0, "prêtDans 0 : lastAt > 0")
+		local trueFirst = DailyOpenRules.DebugState(daily(5), 0, nil, -1, NOW, COOLDOWN, 7) :: Refonte.DailyData
+		Equal(trueFirst.lastAt, 0)
+		Equal(
+			(openWith(trueFirst).gift :: Refonte.DailyGiftResult).cents,
+			DAILY.FirstEverDay1Cents,
+			"prêtDans -1 : 20 €"
+		)
+		Equal(gift4.cents, 0, "4e cadeau : aucun argent (pin + alpin + 2 chocolats)")
+		-- Résumé du journal (print du service) : ce qui a vraiment été donné.
+		local reply4 = DailyRules.ExtrasReply(gift4, { "Pine", "Alpine" }, 0, 2)
+		Equal(
+			DailyRules.Summary(reply4),
+			"cadeau n° 4 (jour 4) : argent 0 c ; coffres Pine ×1, Alpine ×1 ; chocolats 2"
+		)
+		local refused = DailyRules.ExtrasReply(openWith(daily(20)).gift :: any, {}, 0, 0)
+		Equal(
+			DailyRules.Summary(refused),
+			"cadeau n° 21 (jour 7) : argent 0 c ; aucun coffre ; boost ×3 NON rangé",
+			"rien de rangé : le journal le dit"
+		)
+		-- Coffres éteints : plus de chemin muet (note « ChestsOff » pour le journal du service).
+		local off = openWith(daily(3), false)
+		True(table.find(off.notes, "ChestsOff") ~= nil, "coffres éteints : noté")
+		Nil((off.gift :: Refonte.DailyGiftResult).chests)
+		Equal(#out4.notes, 0, "coffres allumés : aucune note")
 	end)
 end

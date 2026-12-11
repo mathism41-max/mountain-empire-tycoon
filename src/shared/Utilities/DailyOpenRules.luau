@@ -47,7 +47,8 @@ export type OpenEffects = {
 }
 
 -- Issue d'une ouverture : `notes` = anomalies journalisées ("IceError", "IceRefused:<raison>", "PayError",
--- "PayRefusedAfterIce"), pour le journal et les specs.
+-- "PayRefusedAfterIce" ; DEC-146 : "ChestsOff" = coffres du cadeau non donnés, coffres éteints pour le joueur), pour le
+-- journal et les specs.
 export type OpenOutcome = {
 	ok: boolean,
 	error: string?, -- refus renvoyé au client (ok = false)
@@ -77,6 +78,8 @@ function DailyOpenRules.Open(fx: OpenEffects): OpenOutcome
 	local gift = opened
 	-- DEC-146 : coffres éteints pour le joueur : le cadeau ne range aucun coffre gagné (réponse honnête).
 	if not fx.chestsOn and gift.chests ~= nil then
+		-- Play du 2026-12-11 : ce chemin était muet ; noté pour le résumé du service (« ChestsOff »).
+		table.insert(notes, "ChestsOff")
 		gift = DailyRules.WithoutChests(gift)
 	end
 	-- DEC-119 / DEC-120 : coffre de glace de ce numéro de cadeau, seulement si les coffres sont allumés pour le joueur.

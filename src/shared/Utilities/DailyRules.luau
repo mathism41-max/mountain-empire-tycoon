@@ -282,6 +282,43 @@ function DailyRules.ExtrasReply(
 	return out
 end
 
+-- Play du 2026-12-11 (DEC-146) : résumé d'une ouverture pour le journal du serveur (`print`), d'après la RÉPONSE (ce
+-- qui a vraiment été donné) : « cadeau n° 4 (jour 4) : argent 0 c ; coffres Pine ×1, Alpine ×1 ; chocolats 2 ».
+-- Coffres comptés par genre ; boost gagné « rangé » ou « NON rangé » ; Fête lancée, rangée ou gardée pour le carnet.
+function DailyRules.Summary(gift: DailyGiftResult): string
+	local parts: { string } = { `argent {gift.cents} c` }
+	if gift.partyNow ~= nil then
+		table.insert(parts, `Fête lancée {gift.partyNow} s`)
+	elseif gift.partyAtNotebook ~= nil then
+		table.insert(parts, `Fête {gift.partyAtNotebook} s gardée pour le carnet`)
+	elseif gift.party > 0 then
+		table.insert(parts, `Fête ×{gift.party} en réserve`)
+	end
+	if gift.speed > 0 then
+		table.insert(parts, `Vitesse ×{gift.speed}`)
+	end
+	local groups: { string } = {}
+	for _, group in DailyRules.ChestGroups(gift.chests) do
+		table.insert(groups, `{group.kind} ×{group.count}`)
+	end
+	table.insert(parts, if #groups > 0 then `coffres {table.concat(groups, ", ")}` else "aucun coffre")
+	if gift.cocoa ~= nil then
+		table.insert(parts, `chocolats {gift.cocoa}`)
+	end
+	if gift.earnedBoost ~= nil then
+		table.insert(parts, `boost ×{gift.earnedBoost} rangé ({gift.earnedBoostSeconds or 0} s)`)
+	elseif gift.earnedBoostMissed ~= nil then
+		table.insert(parts, `boost ×{gift.earnedBoostMissed} NON rangé`)
+	end
+	if gift.ice ~= nil then
+		table.insert(parts, `coffre de glace {gift.ice}`)
+	end
+	if gift.decor ~= nil then
+		table.insert(parts, `décor {gift.decor}`)
+	end
+	return `cadeau n° {gift.giftNumber or "?"} (jour {gift.day}) : {table.concat(parts, " ; ")}`
+end
+
 -- ===== Fête du 1er cadeau lancée au carnet (créateur, 2026-12-11 ; CARTE_6_HEURES §5.B, CALENDRIER_CADEAUX §11.2 C) =====
 -- Règle (aucune nouvelle clé de sauvegarde) : le TOUT 1er cadeau (`openedBefore` = daily.streak AVANT l'ouverture = 0)
 -- ouvert AVANT l'achat du carnet garde sa Fête ; elle démarre à l'achat du carnet. Le carnet ne s'achète qu'une fois et le

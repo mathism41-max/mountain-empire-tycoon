@@ -62,6 +62,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local DailyOpenRules = require(Shared.Utilities.DailyOpenRules)
+local Chest = require(Shared.Types.Chest)
+local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
@@ -151,6 +153,25 @@ end
 
 local function reply(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+-- Play du 2026-12-11 (DEC-146) : réserve RELUE dans le profil après la remise, pour le journal et MET_Debug « Daily ».
+-- Coffres en pin : collection.chests (sauvegarde `c` de la collection) ; alpin, sommet, aurore : chestStock[1..3]
+-- (Chest.StockKinds) ; chocolats : collection.potions.PotionLuckCocoa (sauvegarde `pc`, charges dans le sac).
+local function reserveText(player: Player): string
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return "profil absent"
+	end
+	local data = profile.Data :: any
+	local parts: { string } = {}
+	for _, kind in Chest.ChestKindList do
+		local count = ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind)
+		table.insert(parts, `{kind} {count}`)
+	end
+	local potions = data.collection.potions
+	local cocoa = if typeof(potions) == "table" then potions[PotionRules.CocoaId] or 0 else 0
+	return `{table.concat(parts, ", ")} ; chocolats dans le sac {cocoa}`
 end
 
 -- DEC-146 : coffres gagnés, boost gagné et chocolats du cadeau déjà consommé, chacun sous pcall ; renvoie la réponse
@@ -306,10 +327,10 @@ local function onDailyGiftOpen(player: Player)
 	local rest = if granted then result :: Refonte.DailyGiftResult else opened
 	-- DEC-146 : coffres, boost gagné et chocolats, même si les boosts ou le décor ont échoué (chacun sous pcall).
 	local gift = giveExtras(player, rest)
-	local iceNote = if gift.ice then " + coffre de glace " .. gift.ice else ""
-	print(
-		`[DailyGift] {player.UserId} ouvre le cadeau n° {gift.giftNumber} (jour {gift.day}) : {gift.cents} centimes{iceNote}`
-	)
+	-- Play du 2026-12-11 : un résumé par cadeau (ce qui a VRAIMENT été donné) et la réserve relue dans le profil.
+	local chestsOff = if table.find(outcome.notes, "ChestsOff") then " (coffres éteints : coffres non donnés)" else ""
+	print(`[DailyGift] {player.UserId} ouvre le {DailyRules.Summary(gift)}{chestsOff}`)
+	print(`[DailyGift] {player.UserId} réserve après le cadeau : {reserveText(player)}`)
 	reply(player, { action = "DailyGiftOpen", ok = true, gift = gift, cost = nil })
 end
 
@@ -409,6 +430,7 @@ function DailyGiftService.Register(
 			now = os.time(),
 			nextIce = ice,
 			chestsOn = ChestService.IsOn(player),
+			reserve = reserveText(player), -- DEC-146 : coffres par genre et chocolats dans le sac
 			anomalies = table.clone(stats),
 		}
 	end
