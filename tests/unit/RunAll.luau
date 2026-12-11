@@ -87,6 +87,7 @@ local EXPECTED_SPECS = {
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",
+	"NewStart.spec", -- 2026-12-11 : lot 0 du nouveau début (drapeau éteint, contrat Types/NewStart, identifiants de l'arche)
 	"NewsPage.spec", -- 2026-12-10 : page « Nouveautés » (nouveau, bientôt, secrets ; décision du créateur), invite « Il te manque »
 	"Notices.spec",
 	"OpeningOff.spec", -- 2026-12-10 : ouverture du premier lancement retirée (Cinematics.OpeningEnabled, ChooseArrival)

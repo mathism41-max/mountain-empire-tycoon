@@ -86,6 +86,12 @@
 --   KidPass      : enfant qui court RAREMENT vers le joueur (au plus une fois toutes les 10 à 15 min, jamais dans les
 --                  10 premières minutes) pour lui montrer son forfait (Controllers/KidPassController, Config/KidPass).
 
+-- Nouveau début (DEC-137, DEC-139 ; docs/design/NOUVEAU_DEBUT_PLAN_PRECIS.md, lot 0) :
+--   NewStart     : axe droit (navette, arche, place, café, buvette, guichet, téléski), arche à une plaque skieurs,
+--                  « plaque = poser puis flèche », effets « +N ». Lot 0 : contrats seulement (Types/NewStart) ; AUCUN code ne
+--                  lit encore ce drapeau : allumé ou éteint, rien ne change en jeu. À brancher lot par lot (lots 1 à 4),
+--                  puis allumer après : relecture QA (argent, sauvegarde), Play, test PS5 du créateur (jalon 1).
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -108,6 +114,7 @@ export type FeaturesConfig = {
 	ChimneySmoke: boolean,
 	Chamois: boolean,
 	KidPass: boolean,
+	NewStart: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -132,6 +139,7 @@ local Features: FeaturesConfig = table.freeze({
 	ChimneySmoke = true,
 	Chamois = true, -- 2026-12-10 : monde vivant 2 approuvé par le créateur (Play à faire ; animations pas encore publiées)
 	KidPass = true,
+	NewStart = false, -- 2026-12-11 : lot 0 du nouveau début (contrats seulement, rien de branché)
 })
 
 return Features
