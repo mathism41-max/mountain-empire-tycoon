@@ -1256,6 +1256,21 @@ local ChestArena: ChestArenaConfig = {
 			reflectance = 0.1,
 		}),
 		Gilt = table.freeze({ color = hexColor("E9B949"), material = Enum.Material.SmoothPlastic, reflectance = 0.2 }),
+		-- Rubis du Mythique (Glass 9B1426, reflet 0,15) et obsidienne du Limited (Glass 1B1724, reflet 0,25) : même
+		-- risque de caisse noire (le verre reflète la grotte sombre). Dans l'arène : rubis un peu plus clair, obsidienne
+		-- violet nuit, peu réfléchissants ; liserés Neon (RubyGlow, Violet, Amethyst) inchangés. RubyLight (Metal) suit
+		-- l'or du Légendaire : laque rouge, scintillement gardé (MET_WasMetal).
+		Ruby = table.freeze({ color = hexColor("B01E30"), material = Enum.Material.SmoothPlastic, reflectance = 0.1 }),
+		RubyLight = table.freeze({
+			color = hexColor("D8343E"),
+			material = Enum.Material.SmoothPlastic,
+			reflectance = 0.1,
+		}),
+		ObsidianDark = table.freeze({
+			color = hexColor("2A2438"),
+			material = Enum.Material.SmoothPlastic,
+			reflectance = 0.15,
+		}),
 	}),
 	HudKeep = table.freeze({
 		"MET_ChestArenaOverlay",

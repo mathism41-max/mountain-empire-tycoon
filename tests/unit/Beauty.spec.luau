@@ -582,6 +582,9 @@ return function(test: TestKit.TestFn)
 				SnowmobileExit = true,
 				SnowmobileBoard = true,
 				SnowmobileSeat = true, -- DEC-097 point 27 : le conducteur ouvre ou ferme sa place (booléen seul)
+				-- 2026-12-11 : capacité de l'habillage, SANS argument (élan, klaxon) ; recharge et effet : serveur, aucune
+				-- beauté ni argent (SnowmobileRules.UseAbility, Snowmobile.spec).
+				SnowmobileAbility = true,
 				-- Collection v6 (point 6) : sac (place 1..5, identifiant du catalogue) ; possession, taille, course et
 				-- cadence : serveur, aucun effet sur l'argent ni l'XP (Utilities/BagRules, BagRules.spec).
 				BagUse = true,

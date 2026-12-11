@@ -154,6 +154,7 @@ local EXPECTED_SPECS = {
 	"Snow.spec",
 	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint
 	"Snowmobile.spec", -- 2026-12-09 : motoneige du joueur (DEC-097 point 12), service prêt mais éteint
+	"SnowmobileFx.spec", -- 2026-12-11 : habillages 3D, effets, sons muets et capacités de la motoneige (exception à DEC-161)
 	"Spots.spec",
 	"Streaming.spec", -- 2026-12-11 : correctifs du chargement (audit perf-chargement : C-01 à C-06, C-14, C-16)
 	"StationCodec.spec",

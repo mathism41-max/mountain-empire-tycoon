@@ -91,6 +91,9 @@
 --   D:Invoke("SnowmobileBoard", conducteur, cible?) -> QA M3 : la cible monte derrière ce conducteur (UserId ou nom),
 --                                                    par la VRAIE Remote SnowmobileBoard
 --   D:Invoke("SnowmobileSeat", ouverte, cible?)    -> le conducteur ouvre ou ferme sa place (VRAIE Remote)
+--   D:Invoke("SnowmobileSkin", id?, cible?)        -> Studio : habillage imposé au PROCHAIN départ (SnowmobFlames,
+--                                                    SnowmobChrome, SnowmobileAurora, SnowmobPioneer… ; nil = profil)
+--   D:Invoke("SnowmobileAbility", cible?)          -> capacité de l'habillage (élan, klaxon) par la VRAIE Remote
 --   D:Invoke("Snowballs", cible?)                  -> QA m12 : boules de neige (drapeau, dérogation, zone, refus comptés)
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
 --   Collection v6 (B8 à B10, DEC-097 point 30) : ChestsOn, BagOn, RenownOn, Collection, GiveChests, GiveItem, Shards,
@@ -469,6 +472,8 @@ COMMANDS.Help = function(): Reply
 			'SnowmobileStats <bonus|nil> <"Passenger,Climb"> [cible]  (Studio : données de glisse imposées)',
 			"SnowmobileBoard <conducteur> [cible]  (VRAIE Remote)",
 			"SnowmobileSeat <true|false> [cible]  (VRAIE Remote)",
+			"SnowmobileSkin <id|nil> [cible]  (Studio : habillage imposé au prochain départ)",
+			"SnowmobileAbility [cible]  (VRAIE Remote : élan des flammes, klaxon de la chromée)",
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
@@ -2239,6 +2244,25 @@ COMMANDS.SnowmobileSeat = function(open: unknown, target: unknown): Reply
 		return noPlayer(target)
 	end
 	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileSeat, player, open ~= false)
+	return snowmobileReply(player, dispatched, why)
+end
+
+-- 2026-12-11 (exception du créateur à DEC-161) : habillage imposé au prochain départ (Studio, rien n'est sauvegardé).
+COMMANDS.SnowmobileSkin = function(skinId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = SnowmobileService.SetDebugSkin(player, skinId)
+	return snowmobileReply(player, done, if done then nil else "Studio + id de Config/Snowmobile.Skins (ou nil)")
+end
+
+COMMANDS.SnowmobileAbility = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileAbility, player)
 	return snowmobileReply(player, dispatched, why)
 end
 

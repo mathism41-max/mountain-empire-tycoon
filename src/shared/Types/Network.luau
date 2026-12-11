@@ -110,6 +110,7 @@ export type RemoteName =
 	| "SnowmobileExit"
 	| "SnowmobileBoard"
 	| "SnowmobileSeat"
+	| "SnowmobileAbility"
 	| "ChairRide"
 	| "BagUse"
 	| "BagAssign"
@@ -966,6 +967,17 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
 		description = "Client -> serveur : le conducteur ouvre ou ferme sa place passager",
 	},
+	-- Client -> serveur : () « j'utilise la capacité de mon habillage » (exception du créateur à DEC-161, 2026-12-11 :
+	-- élan des flammes "Dash", klaxon d'appel de la chromée "MountainCall"). AUCUN argument : le serveur lit
+	-- l'habillage de la balade en cours (posé par lui au départ, d'après le profil), vérifie qu'il conduit, hors course,
+	-- et la recharge sur SON horloge (SnowmobileRules.UseAbility). Vitesse toujours bornée à HardMaxSpeed (aucune
+	-- téléportation). Aucun argent, XP ni sauvegarde. Réponse : ActionResult (kind, waitSeconds si "Cooldown").
+	SnowmobileAbility = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : capacité de l'habillage de la motoneige (élan, klaxon d'appel)",
+	},
 	-- DEC-099 (télésiège animé, Services/ChairRideService) : (board: boolean) « je monte » (true, le personnage attend au
 	-- point d'embarquement d'un télésiège) ou « je descends / je renonce » (false). INTENTION seulement : le serveur
 	-- vérifie personnage vivant, ni dameuse ni motoneige, point d'embarquement à moins de Config/ChairLift.BoardReach
@@ -1210,6 +1222,7 @@ local NAMES = table.freeze({
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
 	SnowmobileSeat = "SnowmobileSeat" :: RemoteName,
+	SnowmobileAbility = "SnowmobileAbility" :: RemoteName,
 	ChairRide = "ChairRide" :: RemoteName,
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,

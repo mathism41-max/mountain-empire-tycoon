@@ -40,6 +40,7 @@ local Companions = require(Shared.Config.Companions)
 local LaunchPool = require(Shared.Utilities.LaunchPool)
 local RaritySkinRules = require(Shared.Utilities.RaritySkinRules)
 local RaritySkins = require(Shared.Config.RaritySkins)
+local WiredCapabilities = require(Shared.Utilities.WiredCapabilities)
 local WornFx = require(Shared.Config.WornFx)
 
 local ChestService = require(script.Parent.ChestService)
@@ -72,8 +73,9 @@ CollectionDebug.Help = table.freeze({
 
 -- DEC-156 : sonde du contrôle « 100 % fini » d'après ce qui EXISTE aujourd'hui dans le jeu. Modèle : un modèle du
 -- même nom sous ReplicatedStorage.MET_Assets, ou le modèle du compagnon (Config/Companions). Hôte d'effet : une entrée
--- de Config/WornFx. Son propre, animation, hôte RarityFx par catégorie, capacité branchée : AUCUN registre par objet
--- n'existe encore (COLLECTION_LANCEMENT §1) : la sonde répond « absent » et le contrôle le dit.
+-- de Config/WornFx. Capacité branchée : registre Utilities/WiredCapabilities (2026-12-11 : motoneige). Son propre,
+-- animation, hôte RarityFx par catégorie : AUCUN registre par objet n'existe encore (COLLECTION_LANCEMENT §1) : la
+-- sonde répond « absent » et le contrôle le dit.
 local function worldProbe(): LaunchPool.Probe
 	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
 	local function assetNamed(name: string?): boolean
@@ -106,9 +108,7 @@ local function worldProbe(): LaunchPool.Probe
 		rarityFxHost = function(_id: string): boolean
 			return false
 		end,
-		capabilityWired = function(_id: string): boolean
-			return false
-		end,
+		capabilityWired = WiredCapabilities.IsWired,
 	}
 end
 

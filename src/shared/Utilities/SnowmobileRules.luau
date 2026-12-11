@@ -11,12 +11,15 @@
 -- Repère : plan local de la vallée en studs, `heading` unitaire ; « à droite » de (x, z) = (-z, x) (même sens que la
 -- caméra de Roblox : regard -Z, droite +X). Hauteurs : n'importe quel repère vertical, du moment qu'il est le même.
 
+local CapabilityRules = require(script.Parent.CapabilityRules)
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Ride = require(script.Parent.Parent.Types.Ride)
 local Snowmobile = require(script.Parent.Parent.Config.Snowmobile)
 
 type RideStats = Ride.RideStats
 type RideEffect = Ride.RideEffect
+type AbilitySpec = Ride.AbilitySpec
+type AbilityState = Ride.AbilityState
 type Config = Snowmobile.SnowmobileConfig
 
 -- État de conduite tenu par le serveur seulement.
@@ -33,6 +36,11 @@ export type Drive = {
 	obstacleStops: number, -- arrêts devant un obstacle
 	climbStops: number, -- arrêts devant une pente trop raide
 	maxStep: number, -- plus grand déplacement en un pas (studs)
+	-- Élan (capacité "Dash", 2026-12-11) : vitesse max relevée de `boostPct` jusqu'à `boostUntil` (horloge serveur),
+	-- et `kick` studs/s ajoutés au pas suivant (en avant seulement).
+	boostUntil: number,
+	boostPct: number,
+	kick: number,
 }
 
 -- Monde vu par un pas, fourni par le service (rayons sur le terrain, obstacles, zone de conduite).
@@ -69,6 +77,11 @@ function SnowmobileRules.IsValidDrive(throttle: unknown, steer: unknown, ...: un
 		and (throttle :: number) <= 1
 		and (steer :: number) >= -1
 		and (steer :: number) <= 1
+end
+
+-- Remote SnowmobileAbility : aucun argument (le serveur lit l'habillage de la balade).
+function SnowmobileRules.IsValidAbility(...: unknown): boolean
+	return select("#", ...) == 0
 end
 
 -- Argument de la Remote SnowmobileBoard : (driverUserId), entier positif (UserId du conducteur visé).
@@ -232,7 +245,124 @@ function SnowmobileRules.SkinOf(collection: unknown, config: Config?): string?
 	if typeof(owned) == "table" and owned[pioneer] == true and c.Skins[pioneer] ~= nil then
 		return pioneer
 	end
+	-- 4. (2026-12-11) aucun écran d'équipement n'existe encore : habillage POSSÉDÉ le plus rare (OwnedSkinOrder), pour
+	--    que l'objet gagné au coffre se voie tout de suite. Toujours relu dans le profil, jamais fourni par le client.
+	if typeof(owned) == "table" then
+		for _, id in c.OwnedSkinOrder do
+			if owned[id] == true and c.Skins[id] ~= nil and Catalog.ById[id] ~= nil then
+				return id
+			end
+		end
+	end
 	return nil
+end
+
+-- Données de glisse de la motoneige (QA M3) : objet ÉQUIPÉ à la place "Ride" (CapabilityRules.RideStatsOf) ; sinon,
+-- place "Ride" vide et motoneige de l'aurore POSSÉDÉE (2026-12-11, aucun écran d'équipement) : ses données (+25 %,
+-- Passager, Grimpe). Toujours bornées par SanitizeStats ; nil = vitesse de base, aucune capacité.
+function SnowmobileRules.RideStatsFor(collection: unknown, config: Config?): RideStats?
+	if typeof(collection) ~= "table" then
+		return nil
+	end
+	local raw = collection :: any
+	local equipped = CapabilityRules.RideStatsOf(raw)
+	if equipped ~= nil then
+		return SnowmobileRules.SanitizeStats(equipped, config)
+	end
+	local owned, equip = raw.owned, raw.equip
+	local rideSlot = if typeof(equip) == "table" then equip.Ride else nil
+	if typeof(owned) == "table" and owned[SnowmobileRules.SkinRide] == true and (rideSlot == nil or rideSlot == "") then
+		local id = SnowmobileRules.SkinRide
+		return SnowmobileRules.SanitizeStats(
+			CapabilityRules.RideStatsOf({ owned = { [id] = true }, equip = { Ride = id } }),
+			config
+		)
+	end
+	return nil
+end
+
+-- ===== Capacités actives des habillages (2026-12-11) =====
+
+local function finiteOr(value: unknown, fallback: number): number
+	return if finite(value) then value :: number else fallback
+end
+
+-- Capacité active de l'habillage `skinId` (Config/Catalog : objet de l'emplacement "SkinSnowmob" dont la capacité est
+-- dans Types/Ride.ActiveAbilities), valeurs du catalogue bornées par Config/Snowmobile.Ability ; nil sinon (aurore,
+-- « Pionnier », habillage inconnu : aucune capacité à déclencher).
+function SnowmobileRules.AbilityOf(skinId: string?, config: Config?): AbilitySpec?
+	local c = config or Snowmobile
+	local entry = if skinId ~= nil then Catalog.ById[skinId] else nil
+	local capability = if entry ~= nil then entry.capability else nil
+	if entry == nil or capability == nil or entry.equip ~= SnowmobileRules.SkinSlot then
+		return nil
+	end
+	local kind = capability.kind
+	if not Ride.ActiveAbilities[kind] then
+		return nil
+	end
+	local a = c.Ability
+	local duration = math.clamp(finiteOr(capability.duration, 1), 0.5, a.MaxSeconds)
+	local boost = if kind == "Dash" then math.clamp(finiteOr(capability.speedPct, 0), 0, a.DashMaxPct) / 100 else 0
+	local fallback = if kind == "MountainCall" then a.CallCooldownSeconds else a.MinCooldownSeconds
+	local cooldown = math.max(finiteOr(capability.cooldown, fallback), a.MinCooldownSeconds, duration)
+	return {
+		kind = kind :: Ride.ActiveAbility,
+		itemId = skinId :: string,
+		boost = boost,
+		duration = duration,
+		cooldown = cooldown,
+	}
+end
+
+function SnowmobileRules.NewAbilityState(): AbilityState
+	return { readyAt = -math.huge, activeUntil = -math.huge, uses = 0 }
+end
+
+-- Déclenche la capacité (horloge du SERVEUR) : (true) ou (false, refus, secondes à attendre si "Cooldown").
+-- Refus : "Locked" (aucune capacité), "Race" (course : égalité, voie B), "Cooldown".
+function SnowmobileRules.UseAbility(
+	state: AbilityState,
+	spec: AbilitySpec?,
+	now: number,
+	racing: boolean
+): (boolean, string?, number?)
+	if spec == nil then
+		return false, "Locked", nil
+	end
+	if racing then
+		return false, "Race", nil
+	end
+	if now ~= now then
+		return false, "Locked", nil
+	end
+	if now < state.readyAt then
+		return false, "Cooldown", math.max(1, math.ceil(state.readyAt - now))
+	end
+	state.activeUntil = now + spec.duration
+	state.readyAt = now + spec.cooldown
+	state.uses += 1
+	return true, nil, nil
+end
+
+-- Élan (Dash) : relève la vitesse max de `spec.boost` jusqu'à now + duration et pousse vers l'avant au pas suivant.
+function SnowmobileRules.StartBoost(drive: Drive, spec: AbilitySpec, now: number, config: Config?)
+	local c = config or Snowmobile
+	drive.boostPct = math.clamp(spec.boost, 0, c.Ability.DashMaxPct / 100)
+	drive.boostUntil = now + spec.duration
+	drive.kick = c.Ability.DashKick
+end
+
+-- Facteur de vitesse max de l'élan à `now` : 1 + boostPct, qui retombe à 1 sur les DashFadeSeconds de la fin.
+function SnowmobileRules.BoostFactor(drive: Drive, now: number, config: Config?): number
+	local c = config or Snowmobile
+	if now ~= now or now >= drive.boostUntil or drive.boostPct <= 0 then
+		return 1
+	end
+	local fade = c.Ability.DashFadeSeconds
+	local remaining = drive.boostUntil - now
+	local k = if fade <= 0 or remaining >= fade then 1 else remaining / fade
+	return 1 + drive.boostPct * k
 end
 
 -- Peinture d'une pièce du modèle pour cet habillage : nom de la MeshPart `<Modèle>_<Suffixe>` -> PartPaint, ou nil
@@ -303,6 +433,9 @@ function SnowmobileRules.NewDrive(pos: Vector2, heading: Vector2, now: number): 
 		obstacleStops = 0,
 		climbStops = 0,
 		maxStep = 0,
+		boostUntil = -math.huge,
+		boostPct = 0,
+		kick = 0,
 	}
 end
 
@@ -340,10 +473,17 @@ function SnowmobileRules.Step(
 	end
 	dt = math.min(dt, c.MaxStepSeconds)
 	local throttle, steer = SnowmobileRules.ActiveInput(drive, now, c)
-	local maxForward = SnowmobileRules.MaxSpeed(effect, c)
+	-- Élan : vitesse max relevée (jamais au-delà de HardMaxSpeed : le pas reste borné, aucune téléportation).
+	local maxForward =
+		math.min(SnowmobileRules.MaxSpeed(effect, c) * SnowmobileRules.BoostFactor(drive, now, c), c.HardMaxSpeed)
 	local v = drive.speed
 	if v ~= v then
 		v = 0
+	end
+	local kick = drive.kick
+	drive.kick = 0
+	if kick > 0 and v >= 0 then
+		v += kick -- poussée vers l'avant (bornée ci-dessous à maxForward)
 	end
 	-- Gâchettes : avant (accélère, ou freine en marche arrière), arrière (freine, puis recule), aucune (ralentit).
 	if throttle > 0 then

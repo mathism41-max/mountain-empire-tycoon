@@ -32,6 +32,18 @@ export type AreaRect = { min: Vector2, max: Vector2 } -- mètres, repère local 
 export type PartPaint = { color: Color3, material: Enum.Material }
 export type SkinSpec = { [string]: PartPaint }
 
+-- Capacités actives des habillages (exception du créateur à DEC-161, 2026-12-11 ; Utilities/SnowmobileRules.AbilityOf,
+-- UseAbility). Les valeurs de l'OBJET (bonus, durée, recharge) viennent de Config/Catalog ; celles-ci les BORNENT et
+-- complètent ce que le catalogue ne dit pas. ⚠ PROVISOIRE : à régler en Play sur PS5.
+export type AbilityConfig = {
+	DashKick: number, -- studs/s ajoutés d'un coup à l'élan (jamais au-delà de la vitesse max de l'élan)
+	DashFadeSeconds: number, -- fin de l'élan : le surplus de vitesse max retombe en douceur sur ce temps
+	DashMaxPct: number, -- borne du bonus d'élan (%), quel que soit le catalogue
+	MaxSeconds: number, -- borne de la durée d'une capacité (s)
+	MinCooldownSeconds: number, -- plancher de recharge (s), quel que soit le catalogue
+	CallCooldownSeconds: number, -- « Appel de la montagne » : le catalogue ne fixe pas de recharge
+}
+
 export type SnowmobileConfig = {
 	Unlock: UnlockConfig,
 	AssetsFolder: string, -- ReplicatedStorage.<AssetsFolder>.<VehiclesFolder>.<ModelName>
@@ -82,6 +94,10 @@ export type SnowmobileConfig = {
 	-- "SkinSnowmob" : SnowmobFlames, SnowmobChrome, SnowmobPioneer) et motoneige de l'aurore (objet de glisse "Ride").
 	-- Choix de l'habillage : Utilities/SnowmobileRules.SkinOf ; pose : Services/SnowmobileService (au départ).
 	Skins: { [string]: SkinSpec },
+	-- Sans écran d'équipement de la collection (aucune Remote ne pose encore l'emplacement "SkinSnowmob" ni "Ride",
+	-- 2026-12-11), un habillage POSSÉDÉ s'applique quand rien n'est équipé : premier de cette liste (rareté décroissante).
+	OwnedSkinOrder: { string },
+	Ability: AbilityConfig,
 }
 
 local function deepFreeze<T>(value: T): T
@@ -183,6 +199,15 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 			Light = { color = Color3.fromHex("8FD3FF"), material = Enum.Material.Neon },
 		},
 	},
+	OwnedSkinOrder = { "SnowmobileAurora", "SnowmobEmber", "SnowmobChrome", "SnowmobFlames" },
+	Ability = {
+		DashKick = 14,
+		DashFadeSeconds = 0.6,
+		DashMaxPct = 25,
+		MaxSeconds = 30,
+		MinCooldownSeconds = 10,
+		CallCooldownSeconds = 60,
+	},
 } :: SnowmobileConfig)
 
 assert(Snowmobile.BaseSpeed * (1 + Snowmobile.MaxSpeedBonus) <= Snowmobile.HardMaxSpeed, "[Config.Snowmobile] plafond")
@@ -190,6 +215,13 @@ assert(Snowmobile.ClimbGrade > Snowmobile.MaxClimbGrade, "[Config.Snowmobile] Gr
 assert(
 	Snowmobile.Unlock.Tier >= 1 and math.floor(Snowmobile.Unlock.Tier) == Snowmobile.Unlock.Tier,
 	"[Config.Snowmobile] Unlock.Tier : palier entier >= 1 (jamais pendant le Réveil)"
+)
+for _, id in Snowmobile.OwnedSkinOrder do
+	assert(Snowmobile.Skins[id] ~= nil, `[Config.Snowmobile] OwnedSkinOrder : {id} sans peinture`)
+end
+assert(
+	Snowmobile.Ability.MinCooldownSeconds > 0 and Snowmobile.Ability.DashKick > 0,
+	"[Config.Snowmobile] capacités : recharge et élan positifs"
 )
 assert(
 	Snowmobile.IntentHoldSeconds > Snowmobile.ResendSeconds,

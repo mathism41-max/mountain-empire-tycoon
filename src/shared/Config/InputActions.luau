@@ -88,7 +88,9 @@
 --   SnowmobileController seulement pendant une balade : SnowmobileThrottle (R2 ; Z / flèche haut), SnowmobileBrake
 --   (L2 ; S / flèche bas : freine puis recule), SnowmobileSteer (stick gauche ; Q / D, flèches gauche / droite),
 --   SnowmobileExit (Rond ; X ou Retour arrière), SnowmobileSeat (Triangle ; K : le conducteur ouvre ou ferme sa place
---   passager, DEC-097 point 27). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*, ToggleSeat).
+--   passager, DEC-097 point 27), SnowmobileAbility (Carré ; E : capacité de l'habillage, élan des flammes ou klaxon
+--   de la chromée, 2026-12-11). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*, ToggleSeat,
+--   RequestAbility).
 -- Collection v6, point 6 (sac, docs/ui/SAC_ET_REVELATION.md §1, mode Hold de UI/GadgetBagRules ; Controllers/
 -- BagController ; inactif tant que Config/Features.Bag est éteint : l'attribut BagOn reste absent) :
 -- - Contexte BagHold (priorité 1 100, sans Sink, inactif au départ ; activé par BagController quand le sac est proposé
@@ -181,6 +183,7 @@ export type ActionName =
 	| "SnowmobileSteer"
 	| "SnowmobileExit"
 	| "SnowmobileSeat"
+	| "SnowmobileAbility"
 	| "BagModifier"
 	| "BagSlot1"
 	| "BagSlot2"
@@ -971,6 +974,17 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonY" }, -- Triangle
 						{ device = "KeyboardMouse", key = "K" }, -- libre partout (P ouvre les Paramètres)
+					},
+				},
+				{
+					-- 2026-12-11 (exception du créateur à DEC-161) : capacité de l'habillage (élan, klaxon d'appel) ; le
+					-- serveur décide (SnowmobileAbility). Carré / E : la touche « action » des autres contextes, que
+					-- celui-ci (Sink, au-dessus d'Interact, Build et Tray) garde pendant la balade.
+					name = "SnowmobileAbility",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" },
 					},
 				},
 			},

@@ -24,8 +24,9 @@
 --   avatars exclus : on traverse les joueurs, comme la dameuse ; RaycastParams créé une fois par balade) ; pente
 --   montante bornée (capacité Grimpe : plus raide), y compris sur un long pas (QA m5).
 -- - Voie B : bonus de vitesse et capacités de l'objet de glisse ÉQUIPÉ à la place "Ride" de la collection et POSSÉDÉ
---   (CapabilityRules.RideStatsOf, lu au départ ; QA M3), ou données posées par SetRideStats (Studio, MET_Debug
---   "SnowmobileStats"), en mode libre seulement ; course (SetRacing) : égalité, et la balade s'arrête ("Race").
+--   (SnowmobileRules.RideStatsFor, lu au départ ; QA M3 ; aurore possédée si rien n'est équipé), ou données posées
+--   par SetRideStats (Studio, MET_Debug "SnowmobileStats"), en mode libre seulement ;
+--   course (SetRacing) : égalité, et la balade s'arrête ("Race").
 -- - AUCUN effet sur l'argent, la recette, la réputation ni l'XP : ce service ne requiert ni EconomyService ni aucun
 --   service d'argent ; il ne fait que LIRE le profil (palier, collection) pour le déblocage. Rien n'est sauvegardé
 --   (aucun champ de profil : SaveV8.spec inchangé).
@@ -38,6 +39,15 @@
 -- - SEC-01 (audit anti-triche du 2026-12-11) : conducteur et passager exemptés du contrôle de vitesse par
 --   MovementService.SetRideExempt(player, "Snowmobile", on) (grabRider ; releaseRider dans tous les cas), descente
 --   annoncée par NoteTeleport.
+-- - Habillages (exception du créateur à DEC-161, 2026-12-11) : au départ, l'habillage lu dans le profil
+--   (SnowmobileRules.SkinOf) recolore le corps (Config/Snowmobile.Skins) et, si l'Art l'a importé, son modèle 3D
+--   (Config/SnowmobileFx.Overlays, MET_Assets.Collection, attribut OverlayOf, même pivot) est posé DANS le Model de la
+--   motoneige : pièces ancrées, sans collision ni requête ni contact, déplacées avec elle, détruites avec elle à la
+--   descente. Modèle absent : recoloration seule, sans erreur (un message en Studio).
+-- - Capacités des habillages (SnowmobileAbility, intention SANS argument) : "Dash" (élan des flammes : poussée et
+--   vitesse max relevée quelques secondes, bornée à HardMaxSpeed) et "MountainCall" (klaxon d'appel : attribut
+--   AbilityUntil, repère montré aux amis par leur client). Conducteur seulement, hors course, recharge sur l'horloge
+--   du serveur (SnowmobileRules.UseAbility). Aucun argent, XP ni sauvegarde.
 --
 -- API publique (serveur) :
 --   SnowmobileService.Enabled(player?): boolean                -- drapeau (ou dérogation Studio du joueur)
@@ -52,6 +62,8 @@
 --   SnowmobileService.GetDebugState(player): { [string]: any } -- MET_Debug "Snowmobile"
 --   SnowmobileService.RefreshReady(player)                    -- relit le déblocage (après le don d'un objet de motoneige)
 --   SnowmobileService.SetDebugOverride(player, on): boolean   -- Studio : drapeau et déblocage ignorés pour ce joueur
+--   SnowmobileService.UseAbility(player): (boolean, ActionError?, number?) -- capacité de l'habillage (conducteur)
+--   SnowmobileService.SetDebugSkin(player, skinId?): boolean  -- Studio : habillage imposé au prochain départ
 --   SnowmobileService.DebugDrive(player, throttle, steer, seconds): boolean -- Studio : intentions par la VRAIE Remote
 
 local CollectionService = game:GetService("CollectionService")
@@ -62,7 +74,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
-local CapabilityRules = require(Shared.Utilities.CapabilityRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local Features = require(Shared.Config.Features)
 local Net = require(Shared.Net)
@@ -71,6 +82,8 @@ local RenownTier = require(Shared.Utilities.RenownTier)
 local RaritySkinRules = require(Shared.Utilities.RaritySkinRules)
 local Ride = require(Shared.Types.Ride)
 local Snowmobile = require(Shared.Config.Snowmobile)
+local SnowmobileFx = require(Shared.Config.SnowmobileFx)
+local SnowmobileFxRules = require(Shared.Utilities.SnowmobileFxRules)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
 local Station = require(Shared.Types.Station)
 local World = require(Shared.Config.World)
@@ -83,6 +96,8 @@ local ValleyService = require(script.Parent.ValleyService)
 
 type ActionError = Station.ActionError
 type RideEffect = Ride.RideEffect
+type AbilitySpec = Ride.AbilitySpec
+type AbilityState = Ride.AbilityState
 type RideStats = Ride.RideStats
 type RideState = Ride.RideState
 
@@ -114,6 +129,10 @@ type Session = {
 	passenger: Player?,
 	seatOpen: boolean, -- le conducteur accepte un passager (DEC-097 point 27)
 	env: SnowmobileRules.Env?, -- monde vu par un pas (créé une fois par balade)
+	skin: string?, -- habillage posé au départ (lu dans le profil)
+	ability: AbilitySpec?, -- capacité active de l'habillage (nil : aucune)
+	abilityState: AbilityState,
+	overlay: boolean, -- modèle 3D de l'habillage posé
 }
 
 local PATTR = ClientContract.PlayerAttributes
@@ -134,6 +153,8 @@ local lastRides: { [Player]: { [string]: any } } = {}
 local rejected: { [string]: number } = {}
 local bottomCache: { [Model]: number } = {}
 local playerConnections: { [Player]: { RBXScriptConnection } } = {}
+local debugSkins: { [Player]: string } = {} -- Studio seulement (MET_Debug "SnowmobileSkin")
+local overlayMissing: { [string]: boolean } = {}
 -- Liste des personnages (exclus des rayons d'obstacle), refaite seulement quand un personnage apparaît ou part (QA m8).
 local characterList: { Instance } = {}
 local characterVersion = 0
@@ -313,10 +334,81 @@ local function bottomOffset(source: Model): number
 	return value
 end
 
--- Relecture QA B-2 : habillage lu dans le profil (SnowmobileRules.SkinOf : équipé, aurore, ou « Pionnier » possédée).
+-- Relecture QA B-2 : habillage lu dans le profil (SnowmobileRules.SkinOf : équipé, aurore, « Pionnier », possédé) ;
+-- Studio : habillage imposé par MET_Debug "SnowmobileSkin" (dérogations permises seulement).
 local function skinOf(player: Player): string?
+	local forced = debugSkins[player]
+	if forced ~= nil and overridesAllowed() then
+		return forced
+	end
 	local profile = PlayerDataService.GetProfile(player)
 	return if profile then SnowmobileRules.SkinOf((profile.Data :: any).collection) else nil
+end
+
+-- Modèle 3D de l'habillage (MET_Assets.Collection.<model>, attribut OverlayOf = le modèle de la motoneige s'il est posé).
+local function overlayTemplate(spec: SnowmobileFx.OverlaySpec): Model?
+	local assets = ReplicatedStorage:FindFirstChild(SnowmobileFx.AssetsFolder)
+	local folder = if assets then assets:FindFirstChild(SnowmobileFx.CollectionFolder) else nil
+	local found = if folder then folder:FindFirstChild(spec.model) else nil
+	if found == nil or not found:IsA("Model") then
+		return nil
+	end
+	local of = found:GetAttribute("OverlayOf")
+	if of ~= nil and of ~= Snowmobile.ModelName then
+		return nil
+	end
+	return found
+end
+
+-- Pose l'habillage 3D dans `model` (même pivot, pièces ancrées sans collision, peinture de Config/SnowmobileFx).
+-- false sans habillage 3D pour ce skin ou sans modèle importé : la recoloration seule reste (aucune erreur).
+local function poseOverlay(model: Model, skin: string?): boolean
+	local spec = SnowmobileFxRules.OverlayFor(skin)
+	if spec == nil then
+		return false
+	end
+	local source = overlayTemplate(spec)
+	if source == nil then
+		if not overlayMissing[spec.model] then
+			overlayMissing[spec.model] = true
+			if IS_STUDIO then
+				print(`[Snowmobile] Habillage 3D {spec.model} absent de MET_Assets.Collection : recoloration seule`)
+			end
+		end
+		return false
+	end
+	local overlay = source:Clone()
+	overlay.Name = "MET_SkinOverlay"
+	local colliders = overlay:FindFirstChild("Colliders")
+	if colliders then
+		colliders:Destroy()
+	end
+	local overlayPivot = source:GetPivot()
+	local vehiclePivot = model:GetPivot()
+	for _, d in overlay:GetDescendants() do
+		if d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		elseif d:IsA("BasePart") then
+			if not SnowmobileFxRules.KeepPart(spec.model, d.Name) then
+				d:Destroy()
+				continue
+			end
+			d.CFrame = SnowmobileFxRules.OverlayCFrame(vehiclePivot, overlayPivot, d.CFrame)
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+			d.Massless = true
+			local paint = SnowmobileFxRules.OverlayPaint(spec, d.Name)
+			if paint ~= nil then
+				d.Color = paint.color
+				d.Material = paint.material
+			end
+		end
+	end
+	overlay.WorldPivot = vehiclePivot
+	overlay.Parent = model
+	return true
 end
 
 local function makeModel(source: Model, owner: Player, skin: string?): Model
@@ -408,6 +500,20 @@ local function placeRider(session: Session, rider: Rider)
 	rider.placedAt = rider.root.Position
 end
 
+-- Capacité de l'habillage, en heure du SERVEUR (Workspace:GetServerTimeNow) pour tous les clients.
+local function publishAbility(session: Session)
+	local model = session.model
+	local spec = session.ability
+	if spec == nil then
+		return
+	end
+	local state = session.abilityState
+	local offset = Workspace:GetServerTimeNow() - os.clock()
+	model:SetAttribute(SATTR.Ability, spec.kind)
+	model:SetAttribute(SATTR.AbilityReadyAt, if state.readyAt > -math.huge then state.readyAt + offset else 0)
+	model:SetAttribute(SATTR.AbilityUntil, if state.activeUntil > -math.huge then state.activeUntil + offset else 0)
+end
+
 local function publishModel(session: Session)
 	local model = session.model
 	model:SetAttribute(SATTR.PassengerUserId, if session.passenger then session.passenger.UserId else 0)
@@ -465,7 +571,7 @@ local function rideStatsOf(player: Player): RideStats?
 	end
 	local profile = PlayerDataService.GetProfile(player)
 	local collection = if profile then (profile.Data :: any).collection else nil
-	return SnowmobileRules.SanitizeStats(CapabilityRules.RideStatsOf(collection))
+	return SnowmobileRules.RideStatsFor(collection)
 end
 
 local function grabRider(player: Player, role: RideState): Rider?
@@ -760,6 +866,7 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 	end
 	local skin = skinOf(player)
 	local model = makeModel(source, player, skin)
+	local overlay = poseOverlay(model, skin)
 	local seat = model:FindFirstChild("Seat", true)
 	local now = os.clock()
 	local session: Session = {
@@ -780,6 +887,10 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 		passenger = nil,
 		seatOpen = true,
 		env = nil,
+		skin = skin,
+		ability = SnowmobileRules.AbilityOf(skin),
+		abilityState = SnowmobileRules.NewAbilityState(),
+		overlay = overlay,
 	}
 	model:PivotTo(poseOf(session))
 	local rides = folder:FindFirstChild(RIDES_FOLDER)
@@ -801,11 +912,13 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 	watchRider(session, rider)
 	placeRider(session, rider)
 	publishModel(session)
+	publishAbility(session)
 	setState(player, "Driving")
 	player:SetAttribute(PATTR.SnowmobileSpeed, 0)
 	print(
 		`[Snowmobile] {player.UserId} prend sa motoneige : vitesse max {SnowmobileRules.MaxSpeed(session.effect)} `
 			.. `studs/s, Passager {session.effect.passenger}, Grimpe {session.effect.climb}, habillage {skin or "aucun"}`
+			.. ` (3D {overlay}), capacité {if session.ability then session.ability.kind else "aucune"}`
 	)
 	return true, nil
 end
@@ -898,7 +1011,7 @@ function SnowmobileService.Exit(player: Player, reason: Ride.EndReason?): boolea
 end
 
 -- Données de glisse imposées (Types/Ride.RideStats ; Studio : MET_Debug "SnowmobileStats" ; l'APPELANT vérifie la
--- possession). nil = de nouveau celles de l'objet équipé dans la collection (CapabilityRules.RideStatsOf).
+-- possession). nil = de nouveau celles de l'objet équipé dans la collection (SnowmobileRules.RideStatsFor).
 function SnowmobileService.SetRideStats(player: Player, value: RideStats?)
 	stats[player] = if value ~= nil then SnowmobileRules.SanitizeStats(value) else nil
 	local session = sessions[player]
@@ -909,6 +1022,48 @@ function SnowmobileService.SetRideStats(player: Player, value: RideStats?)
 		end
 		publishModel(session)
 	end
+end
+
+-- Capacité de l'habillage (conducteur en route, hors course, recharge du serveur) : (true) ou (false, refus, secondes
+-- à attendre si "Cooldown"). Élan : vitesse max relevée et poussée au pas suivant (SnowmobileRules.Step, toujours
+-- bornée à HardMaxSpeed). Klaxon d'appel : AbilityUntil publié, rien d'autre côté serveur.
+function SnowmobileService.UseAbility(player: Player): (boolean, ActionError?, number?)
+	local rider = riders[player]
+	local session = sessions[player]
+	if rider == nil or rider.role ~= "Driving" or session == nil then
+		return false, "Invalid", nil
+	end
+	if not SnowmobileService.Enabled(player) then
+		return false, "Unavailable", nil
+	end
+	local now = os.clock()
+	local ok, refusal, waitSeconds =
+		SnowmobileRules.UseAbility(session.abilityState, session.ability, now, racing[player] == true)
+	if not ok then
+		return false, refusal :: ActionError?, waitSeconds
+	end
+	local spec = session.ability :: AbilitySpec
+	if spec.kind == "Dash" then
+		SnowmobileRules.StartBoost(session.drive, spec, now)
+	end
+	publishAbility(session)
+	return true, nil, nil
+end
+
+-- Studio seulement : habillage imposé au PROCHAIN départ (identifiant de Config/Snowmobile.Skins ; nil = profil).
+function SnowmobileService.SetDebugSkin(player: Player, skinId: unknown): boolean
+	if not overridesAllowed() then
+		return false
+	end
+	if skinId == nil then
+		debugSkins[player] = nil
+		return true
+	end
+	if typeof(skinId) ~= "string" or Snowmobile.Skins[skinId] == nil then
+		return false
+	end
+	debugSkins[player] = skinId
+	return true
 end
 
 -- Le conducteur ouvre ou ferme sa place passager (DEC-097 point 27). Fermer fait descendre le passager ("Driver").
@@ -973,7 +1128,15 @@ function SnowmobileService.GetDebugState(player: Player): { [string]: any }
 		state.lastStop = session.lastStop
 		state.passenger = if session.passenger then session.passenger.UserId else 0
 		state.seatOpen = session.seatOpen
+		state.skin = session.skin
+		state.overlay = session.overlay
+		state.ability = if session.ability then table.clone(session.ability) else nil
+		local now = os.clock()
+		state.abilityUses = session.abilityState.uses
+		state.abilityReadyIn = math.max(0, math.round((session.abilityState.readyAt - now) * 10) / 10)
+		state.boostFactor = math.round(SnowmobileRules.BoostFactor(drive, now) * 100) / 100
 	end
+	state.debugSkin = debugSkins[player]
 	return state
 end
 
@@ -1045,6 +1208,21 @@ local function onExit(player: Player)
 	end
 end
 
+local function onAbility(player: Player)
+	local ok, refusal, waitSeconds = SnowmobileService.UseAbility(player)
+	if not ok then
+		count(refusal or "Invalid")
+	end
+	local session = sessions[player]
+	sendResult(player, {
+		action = "SnowmobileAbility",
+		ok = ok,
+		error = refusal,
+		waitSeconds = waitSeconds,
+		kind = if session and session.ability then session.ability.kind else nil,
+	})
+end
+
 local function onSeat(player: Player, open: unknown)
 	local ok = SnowmobileService.SetSeatOpen(player, open == true)
 	if not ok then
@@ -1097,6 +1275,7 @@ function SnowmobileService.Start()
 	Net.OnServerEvent(Network.Names.SnowmobileExit, validateNoArgs, onExit)
 	Net.OnServerEvent(Network.Names.SnowmobileBoard, SnowmobileRules.IsValidBoard, onBoard)
 	Net.OnServerEvent(Network.Names.SnowmobileSeat, validateSeat, onSeat)
+	Net.OnServerEvent(Network.Names.SnowmobileAbility, SnowmobileRules.IsValidAbility, onAbility)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publishReady(player)
 	end)
@@ -1116,6 +1295,7 @@ function SnowmobileService.Start()
 		stats[player] = nil
 		racing[player] = nil
 		overrides[player] = nil
+		debugSkins[player] = nil
 		lastRides[player] = nil
 		for _, connection in playerConnections[player] or {} do
 			connection:Disconnect()

@@ -561,9 +561,12 @@ return function(test: TestKit.TestFn)
 				"SnowmobileAurora",
 				"motoneige de l'aurore équipée comme glisse"
 			)
-			Nil(
+			-- 2026-12-11 : aucun écran d'équipement n'existe (aucune Remote ne pose "SkinSnowmob" ni "Ride") : un
+			-- habillage POSSÉDÉ s'applique quand rien n'est équipé (Config/Snowmobile.OwnedSkinOrder).
+			Equal(
 				SnowmobileRules.SkinOf({ owned = { SnowmobileAurora = true }, equip = {} }),
-				"aurore possédée mais non équipée : apparence d'origine"
+				"SnowmobileAurora",
+				"aurore possédée, rien d'équipé : visible tout de suite"
 			)
 			Nil(
 				SnowmobileRules.SkinOf({ owned = { SkisGoldLeaf = true }, equip = { SkinSnowmob = "SkisGoldLeaf" } }),
@@ -580,4 +583,177 @@ return function(test: TestKit.TestFn)
 			Equal(ClientContract.SnowmobileAttributes.Skin, "Skin")
 		end
 	)
+
+	-- ===== Sortie : 3 habillages jouables (exception du créateur à DEC-161, 2026-12-11) =====
+
+	test(
+		"habillage possédé sans équipement : le plus rare d'abord ; l'équipé et le Pionnier gardent la main",
+		function()
+			local function skin(owned: { [string]: boolean }, equip: { [string]: string }?): string?
+				return SnowmobileRules.SkinOf({ owned = owned, equip = equip or {} })
+			end
+			Equal(skin({ SnowmobFlames = true }), "SnowmobFlames", "flammes gagnées au coffre de bienvenue")
+			Equal(skin({ SnowmobFlames = true, SnowmobChrome = true }), "SnowmobChrome", "Légendaire avant Épique")
+			Equal(skin({ SnowmobChrome = true, SnowmobileAurora = true }), "SnowmobileAurora", "Divin d'abord")
+			Equal(skin({ SnowmobFlames = true }, { SkinSnowmob = "SnowmobFlames" }), "SnowmobFlames")
+			Equal(
+				skin({ SnowmobFlames = true, SnowmobChrome = true }, { SkinSnowmob = "SnowmobFlames" }),
+				"SnowmobFlames",
+				"choix explicite du joueur respecté"
+			)
+			Equal(skin({ SnowmobPioneer = true, SnowmobChrome = true }), "SnowmobPioneer", "pack acheté : gardé")
+			Nil(skin({ SkisGoldLeaf = true }), "objet sans rapport : apparence d'origine")
+			Nil(SnowmobileRules.SkinOf({ owned = "x", equip = {} }), "forme fausse")
+			for _, id in Snowmobile.OwnedSkinOrder do
+				True(Snowmobile.Skins[id] ~= nil and Catalog.ById[id] ~= nil, `{id} : peinture et fiche`)
+			end
+		end
+	)
+
+	test(
+		"aurore possédée sans rien d'équipé : +25 %, Passager, Grimpe ; une glisse équipée garde la main",
+		function()
+			local aurora = SnowmobileRules.RideStatsFor({ owned = { SnowmobileAurora = true }, equip = {} })
+			assert(aurora, "aurore possédée")
+			Near(aurora.speedBonus, 0.25, 1e-9)
+			local effect = SnowmobileRules.Effective(aurora, false)
+			True(effect.passenger and effect.climb, "Passager et Grimpe")
+			local skis = SnowmobileRules.RideStatsFor({
+				owned = { SnowmobileAurora = true, SkisGoldLeaf = true },
+				equip = { Ride = "SkisGoldLeaf" },
+			})
+			assert(skis, "skis équipés")
+			Near(skis.speedBonus, 0.15, 1e-9, "objet équipé d'abord")
+			Nil(SnowmobileRules.RideStatsFor({ owned = {}, equip = {} }), "rien : vitesse de base")
+			Nil(
+				SnowmobileRules.RideStatsFor({ owned = { SnowmobFlames = true }, equip = {} }),
+				"un habillage n'est pas une glisse"
+			)
+			Nil(SnowmobileRules.RideStatsFor(nil))
+		end
+	)
+
+	test(
+		"capacités : élan (flammes) et klaxon d'appel (chromée) d'après le catalogue, bornés ; rien ailleurs",
+		function()
+			local dash = SnowmobileRules.AbilityOf("SnowmobFlames")
+			assert(dash, "élan des flammes")
+			Equal(dash.kind, "Dash")
+			Near(dash.boost, 0.10, 1e-9, "catalogue : +10 %")
+			Near(dash.duration, 3, 1e-9)
+			Near(dash.cooldown, 30, 1e-9)
+			local call = SnowmobileRules.AbilityOf("SnowmobChrome")
+			assert(call, "klaxon de la chromée")
+			Equal(call.kind, "MountainCall")
+			Equal(call.boost, 0, "le klaxon ne pousse pas")
+			Near(call.duration, 15, 1e-9, "catalogue : 15 s")
+			Near(call.cooldown, Snowmobile.Ability.CallCooldownSeconds, 1e-9, "recharge de la Config")
+			True(call.cooldown >= call.duration, "pas deux appels en même temps")
+			Nil(SnowmobileRules.AbilityOf("SnowmobileAurora"), "aurore : vitesse et capacités passives")
+			Nil(SnowmobileRules.AbilityOf("SnowmobPioneer"), "Pionnier : traînée visuelle seulement")
+			Nil(SnowmobileRules.AbilityOf("PalChamoisEmber"), "élan d'un compagnon : pas celui de la motoneige")
+			Nil(SnowmobileRules.AbilityOf(nil))
+			Nil(SnowmobileRules.AbilityOf("Inconnu"))
+			True(Ride.ActiveAbilities.Dash and Ride.ActiveAbilities.MountainCall, "liste fermée")
+		end
+	)
+
+	test("capacité : recharge sur l'horloge du serveur, refusée en course ou sans capacité", function()
+		local spec = SnowmobileRules.AbilityOf("SnowmobFlames")
+		assert(spec, "élan")
+		local state = SnowmobileRules.NewAbilityState()
+		local ok = SnowmobileRules.UseAbility(state, spec, 100, false)
+		Equal(ok, true, "1er appui")
+		Equal(state.uses, 1)
+		local again, refusal, waitSeconds = SnowmobileRules.UseAbility(state, spec, 101, false)
+		Equal(again, false)
+		Equal(refusal, "Cooldown")
+		Equal(waitSeconds, 29, "secondes restantes, arrondies au-dessus")
+		Equal(SnowmobileRules.UseAbility(state, spec, 100 + spec.cooldown, false), true, "de nouveau prête")
+		local _, race = SnowmobileRules.UseAbility(SnowmobileRules.NewAbilityState(), spec, 0, true)
+		Equal(race, "Race", "voie B : aucune capacité en course")
+		local _, none = SnowmobileRules.UseAbility(SnowmobileRules.NewAbilityState(), nil, 0, false)
+		Equal(none, "Locked", "aucune capacité")
+		local _, nan = SnowmobileRules.UseAbility(SnowmobileRules.NewAbilityState(), spec, 0 / 0, false)
+		Equal(nan, "Locked", "horloge illisible : refus")
+		Equal(SnowmobileRules.IsValidAbility(), true, "Remote sans argument")
+		Equal(SnowmobileRules.IsValidAbility("Dash"), false, "le client ne choisit rien")
+		Equal(SnowmobileRules.IsValidAbility(nil), false)
+	end)
+
+	test(
+		"élan : poussée vers l'avant, vitesse max relevée puis retombée ; jamais au-delà de HardMaxSpeed",
+		function()
+			local spec = SnowmobileRules.AbilityOf("SnowmobFlames")
+			assert(spec, "élan")
+			local d = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			local _, now = drive(d, 0, 6, 1, 0, NONE, flatEnv())
+			Near(d.speed, Snowmobile.BaseSpeed, 1e-6, "pleine vitesse avant l'élan")
+			SnowmobileRules.StartBoost(d, spec, now)
+			local top = 0
+			local t = now
+			while t < now + spec.duration do
+				t += FRAME
+				SnowmobileRules.Intent(d, t, 1, 0)
+				SnowmobileRules.Step(d, t, FRAME, NONE, flatEnv())
+				top = math.max(top, d.speed)
+			end
+			Near(top, Snowmobile.BaseSpeed * (1 + spec.boost), 1e-6, "+10 % pendant l'élan")
+			drive(d, t, 1, 1, 0, NONE, flatEnv())
+			Near(d.speed, Snowmobile.BaseSpeed, 1e-6, "retour à la vitesse max normale")
+			-- Depuis l'arrêt, sans gâchette : poussée vers l'avant.
+			local still = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			SnowmobileRules.StartBoost(still, spec, 0)
+			SnowmobileRules.Step(still, FRAME, FRAME, NONE, flatEnv())
+			True(still.speed > 5, "poussée")
+			True(still.pos.Y < 0, "vers l'avant")
+			-- En marche arrière : aucune poussée.
+			local back = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			back.speed = -8
+			SnowmobileRules.StartBoost(back, spec, 0)
+			SnowmobileRules.Step(back, FRAME, FRAME, NONE, flatEnv())
+			True(back.speed <= 0, "marche arrière : pas de poussée")
+			-- Aurore (+25 %) + élan : borné à HardMaxSpeed, pas toujours <= MaxStepStuds.
+			local fast = SnowmobileRules.Effective({ speedBonus = 0.25, abilities = {} }, false)
+			local f = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			local _, t2 = drive(f, 0, 6, 1, 0, fast, flatEnv())
+			SnowmobileRules.StartBoost(f, spec, t2)
+			for _ = 1, 200 do
+				t2 += 0.5
+				SnowmobileRules.Intent(f, t2, 1, 0)
+				local before = f.pos
+				SnowmobileRules.Step(f, t2, 0.5, fast, flatEnv())
+				True(f.speed <= Snowmobile.HardMaxSpeed + 1e-9, "plafond absolu")
+				True((f.pos - before).Magnitude <= SnowmobileRules.MaxStepStuds() + 1e-9, "aucune téléportation")
+			end
+			Equal(SnowmobileRules.BoostFactor(f, 0 / 0), 1, "horloge illisible : aucun bonus")
+		end
+	)
+
+	test("Remote SnowmobileAbility, touche Carré / E pendant la balade, attributs du modèle", function()
+		local spec = (Network.Remotes :: any).SnowmobileAbility
+		assert(spec, "SnowmobileAbility au catalogue")
+		Equal(spec.kind, "RemoteEvent")
+		Equal(spec.direction, "ToServer")
+		True(spec.rateLimit ~= nil and spec.rateLimit.capacity <= 3, "débit bas")
+		Equal(Network.Names.SnowmobileAbility, "SnowmobileAbility")
+		local found: any = nil
+		for _, context in InputActions.Contexts do
+			for _, action in context.actions do
+				if action.name == "SnowmobileAbility" then
+					Equal(context.name, "Snowmobile", "pendant la balade seulement")
+					found = action
+				end
+			end
+		end
+		assert(found, "action SnowmobileAbility")
+		local keys: { [string]: boolean } = {}
+		for _, binding in found.bindings do
+			keys[`{binding.device}:{binding.key}`] = true
+		end
+		True(keys["Gamepad:ButtonX"] and keys["KeyboardMouse:E"], "Carré / E")
+		for _, name in { "Ability", "AbilityReadyAt", "AbilityUntil" } do
+			Equal((ClientContract.SnowmobileAttributes :: any)[name], name)
+		end
+	end)
 end

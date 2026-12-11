@@ -21,7 +21,8 @@
 --   les autres sont TRAVERSÉS (exclus du lancer).
 --   Un lanceur reste touchable ExposedSeconds après son dernier tir, quels que soient ses états déclarés (QA m1).
 --   Personnages de l'histoire (étiquette Config/Snowball.StoryCharacterTag) :
---   la boule fond ("Melt").
+--   la boule fond ("Melt"). Une pièce INVISIBLE et sans collision qui n'est ni un avatar ni un personnage de l'histoire
+--   (volume de déclenchement, zone, repère) est traversée (QA m14 a, 2026-12-11).
 -- - Coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : un visiteur dessiné par les clients peut être touché. La sonde
 --   (SetVisitorProbe, posée par Services/VisitorHitService) calcule côté SERVEUR la position des visiteurs ; si elle
 --   trouve un visiteur avant le décor, le résultat est "Visitor" et, à l'arrivée de la boule, le rappel de la sonde est
@@ -260,6 +261,20 @@ local function isStoryCharacter(part: Instance): boolean
 	return false
 end
 
+-- QA m14 a : pièce invisible et sans collision (volume, zone, repère) qui n'est ni un avatar ni un personnage de
+-- l'histoire : la boule la traverse au lieu de s'arrêter en l'air.
+local GHOST_PASSES = 4
+local function isGhost(part: Instance): boolean
+	if not part:IsA("BasePart") or part.CanCollide or part.Transparency < 0.98 then
+		return false
+	end
+	local model = part:FindFirstAncestorOfClass("Model")
+	if model ~= nil and Players:GetPlayerFromCharacter(model) ~= nil then
+		return false
+	end
+	return not isStoryCharacter(part)
+end
+
 -- Ce qu'une boule rencontre (serveur seul). Le résultat ne porte que kind, target, point, time (Types/Gadget).
 local function resolveBall(
 	origin: Vector3,
@@ -274,6 +289,14 @@ local function resolveBall(
 		local delta = segment.to - segment.from
 		if delta.Magnitude > 0 then
 			local hit = Workspace:Spherecast(segment.from, Snowball.BallRadius, delta, params)
+			local passes = 0
+			while hit ~= nil and passes < GHOST_PASSES and isGhost(hit.Instance) do
+				passes += 1
+				local filter = params.FilterDescendantsInstances
+				table.insert(filter, hit.Instance)
+				params.FilterDescendantsInstances = filter
+				hit = Workspace:Spherecast(segment.from, Snowball.BallRadius, delta, params)
+			end
 			-- Coffres v7 : un visiteur touché AVANT le décor sur ce segment (sonde du serveur, jamais le client).
 			if probe ~= nil then
 				local limit = if hit ~= nil then math.clamp(hit.Distance / delta.Magnitude, 0, 1) else 1

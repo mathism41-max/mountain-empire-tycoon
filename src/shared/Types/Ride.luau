@@ -44,11 +44,38 @@ export type RideState = "" | "Driving" | "Passenger"
 -- "Released" (vallée libérée), "Disabled" (drapeau éteint), "Error".
 export type EndReason = "Exit" | "Driver" | "Race" | "Character" | "Moved" | "Released" | "Disabled" | "Error"
 
+-- Capacité ACTIVE d'un habillage de motoneige (exception du créateur à DEC-161, 2026-12-11), déclenchée par le
+-- conducteur (Remote SnowmobileAbility, intention sans argument ; le serveur décide de tout) :
+-- "Dash"         : élan des flammes (SnowmobFlames) : brève poussée vers l'avant, vitesse max relevée quelques
+--                  secondes (jamais au-delà de Config/Snowmobile.HardMaxSpeed), puis recharge ;
+-- "MountainCall" : klaxon d'appel de la chromée (SnowmobChrome) : les amis du serveur voient où est la motoneige
+--                  pendant la durée du catalogue (repère affiché par leur client), puis recharge.
+-- Aucune ne touche l'argent, la recette, la réputation ni l'XP ; en course, aucune capacité (voie B).
+export type ActiveAbility = "Dash" | "MountainCall"
+
+-- Capacité active résolue par le serveur (SnowmobileRules.AbilityOf) : valeurs du catalogue bornées par la Config.
+export type AbilitySpec = {
+	kind: ActiveAbility,
+	itemId: string, -- habillage qui porte la capacité
+	boost: number, -- Dash : fraction ajoutée à la vitesse max (0,1 = +10 %) ; 0 sinon
+	duration: number, -- s
+	cooldown: number, -- s, depuis le déclenchement (>= duration)
+}
+
+-- État d'une capacité active pendant une balade (horloge du serveur, os.clock).
+export type AbilityState = {
+	readyAt: number, -- utilisable à partir de cet instant
+	activeUntil: number, -- effet en cours jusqu'à cet instant
+	uses: number, -- déclenchements acceptés (diagnostic)
+}
+
 local ABILITIES: { [string]: boolean } = table.freeze({ Passenger = true, Climb = true })
+local ACTIVE: { [string]: boolean } = table.freeze({ Dash = true, MountainCall = true })
 
 return table.freeze({
 	Abilities = ABILITIES,
 	AbilityList = table.freeze({ "Passenger", "Climb" } :: { RideAbility }),
+	ActiveAbilities = ACTIVE,
 	-- Nom du tag CollectionService du Model de motoneige en route (posé par SnowmobileService).
 	Tag = "MET_Snowmobile",
 })
