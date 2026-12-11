@@ -35,6 +35,8 @@
 --   attente, ou joueur tout près), sur l'enseigne après le Réveil. Vol en arc ; ailes autour des repères WingL / WingR
 --   (± 35°, 3 battements / s au départ et à l'arrivée, plané au milieu), repliées une fois posé. « Réduire les
 --   mouvements » : plané seul, vols plus lents, aucun petit geste au repos. Caché pendant une cinématique.
+--   DEC-157 (créateur, 2026-12-11) : RETIRÉ du nouveau début (StartKitRules.GuideBirdShown : jamais posé quand
+--   NewStartLayout.IsOn, retiré s'il l'était) ; code gardé pour la mise à jour (guide facultatif vers les secrets).
 -- - Budget : aucune lumière ajoutée (Neon seulement), particules réglées par « Effets visuels » (Off : aucune).
 --
 -- Places : Config/StartKit (PROVISOIRES, à vérifier en Play). Règles pures : Utilities/StartKitRules
@@ -2015,7 +2017,14 @@ local function poll()
 	if promptBadge then
 		promptBadge.set(InputController.GetDevice())
 	end
-	if bird == nil and ownValley() ~= nil then
+	-- DEC-157 : chocard retiré du nouveau début (relu à chaque tour : la dérogation Studio peut changer en cours de Play).
+	if not StartKitRules.GuideBirdShown(NewStartLayout.IsOn()) then
+		local old = bird
+		if old then
+			bird = nil
+			old.model:Destroy()
+		end
+	elseif bird == nil and ownValley() ~= nil then
 		bird = buildBird()
 	end
 	local b = bird

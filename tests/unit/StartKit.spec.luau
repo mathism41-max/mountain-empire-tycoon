@@ -220,6 +220,13 @@ return function(test: TestKit.TestFn)
 		Equal(StartKitRules.PivotNeedsFix(center, center, size), false, "centre")
 	end)
 
+	test("DEC-157 : chocard guide retiré du nouveau début, gardé dans l'ancien", function()
+		Equal(StartKitRules.GuideBirdInNewStart, false, "réglage du nouveau début")
+		Equal(StartKitRules.GuideBirdShown(true), false, "nouveau début : pas d'oiseau")
+		Equal(StartKitRules.GuideBirdShown(false), true, "ancien début : inchangé")
+		True(typeof(StartKit.Assets.Bird) == "string", "modèle du chocard gardé dans la Config (mise à jour)")
+	end)
+
 	test("Coup d'œil sur la bâche (OpenSlope, 2026-12-10) : ≈ 2,5 s, la glissade tombe dans la tenue", function()
 		local fallAt = StartKit.TarpHoldSeconds + StartKit.TarpSlideSeconds
 		for _, reduced in { false, true } do

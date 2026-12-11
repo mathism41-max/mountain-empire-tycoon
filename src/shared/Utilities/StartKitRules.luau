@@ -21,6 +21,7 @@
 --   StartKitRules.NearestIndex(points, target): number?      -- point le plus proche (bâche : panneau près de la plaque)
 --   StartKitRules.GlanceTimeline(reduced): Glance            -- coup d'œil caméra sur la bâche (≈ 2,5 s)
 --   StartKitRules.PivotNeedsFix(pivot, center, size): boolean -- pivot d'un modèle loin de ses pièces (WorldPivot non posé)
+--   StartKitRules.GuideBirdShown(newStart): boolean        -- chocard guide posé ? (DEC-157 : jamais dans le nouveau début)
 --   StartKitRules.ArrivalSpawnPoint(plate, spawn, distance): Vector2? -- apparition du 1er lancement près de la plaque
 --   StartKitRules.SignVestige : string                     -- vestige du portique (Config/Heritage.Specs.StationSign)
 --   StartKitRules.SignStanding(heritageAttribute): boolean  -- portique debout (client)
@@ -278,6 +279,18 @@ function StartKitRules.GlanceTimeline(reduced: boolean, tarpHold: number?, tarpS
 		total = backAt + StartKitRules.GlanceBack,
 		afterFall = StartKitRules.GlanceAfterFall,
 	}
+end
+
+-- DEC-157 point 2 et point 5 (créateur, 2026-12-11) : le chocard guide ne sert à rien dans le nouveau début (les pas au
+-- sol guident déjà) : il en est RETIRÉ (code gardé, rien de supprimé) et passe à une mise à jour (guide facultatif vers
+-- les trouvailles et secrets de Steve). Ancien début (drapeau éteint) : inchangé.
+StartKitRules.GuideBirdInNewStart = false
+
+function StartKitRules.GuideBirdShown(newStart: boolean): boolean
+	if newStart then
+		return StartKitRules.GuideBirdInNewStart
+	end
+	return true
 end
 
 -- Même Play : le chocard (GuideBird) avait son pivot à l'origine du monde (WorldPivot jamais posé sur l'oiseau). Vrai

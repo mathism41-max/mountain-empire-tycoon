@@ -8,11 +8,16 @@
 -- Usage (Studio Director, avec l'accord de modifier le place) : Rojo connecté (Config/RaritySkins à jour), puis coller
 -- ce fichier dans la barre de commande de Studio, ou l'exécuter par le MCP en mode édition. Crée ou remplace le
 -- dossier ReplicatedStorage.MET_Assets.MET_RaritySkins (une SurfaceAppearance par habillage : <Famille>_<Clé>).
--- Annulable par Ctrl+Z (un seul pas d'historique). Rejouable : le dossier est reconstruit à l'identique.
--- Statut : généré, NON exécuté dans Studio à ce jour.
+-- Annulable par Ctrl+Z (un seul pas d'historique) quand l'historique est libre. Rejouable : le dossier est reconstruit
+-- à l'identique.
+-- 2026-12-11 : par le MCP, TryBeginRecording renvoie nil (« historique occupé ») alors que Studio est en édition : on
+-- garde l'enregistrement s'il est possible, sinon on continue SANS (pas de Ctrl+Z, l'outil reste rejouable). En Play
+-- (RunService:IsRunning), rien n'est fait : le changement serait perdu à l'arrêt.
+-- Statut : exécuté à la main dans Studio le 2026-12-11 (16 SurfaceAppearance).
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RaritySkins = (require :: any)(Shared.Config.RaritySkins:Clone())
@@ -31,16 +36,33 @@ local LEGACY: { [string]: string } = { -- repli si une propriété *Content manq
 	Normal = "NormalMap",
 }
 
-local recording = ChangeHistoryService:TryBeginRecording("MET BuildRaritySkins")
-if recording == nil then
-	warn("[MET] BuildRaritySkins : historique occupé (Play en cours ?) : rien fait")
+if RunService:IsRunning() then
+	warn("[MET] BuildRaritySkins : Play en cours (changement perdu à l'arrêt) : rien fait")
 	return
+end
+
+local began, recordingId = pcall(function()
+	return ChangeHistoryService:TryBeginRecording("MET BuildRaritySkins")
+end)
+local recording: string? = if began and typeof(recordingId) == "string" then recordingId else nil
+if recording == nil then
+	warn("[MET] BuildRaritySkins : historique occupé (MCP ?) : on continue sans enregistrement (pas de Ctrl+Z)")
+end
+
+-- Termine l'enregistrement s'il existe (sinon rien).
+local function finish(operation: Enum.FinishRecordingOperation)
+	local id = recording
+	if id then
+		pcall(function()
+			ChangeHistoryService:FinishRecording(id, operation)
+		end)
+	end
 end
 
 local assets = ReplicatedStorage:FindFirstChild(RaritySkins.AssetsFolder)
 if assets == nil then
 	warn(`[MET] BuildRaritySkins : ReplicatedStorage.{RaritySkins.AssetsFolder} introuvable : rien fait`)
-	ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Cancel)
+	finish(Enum.FinishRecordingOperation.Cancel)
 	return
 end
 local old = assets:FindFirstChild(RaritySkins.Holder)
@@ -97,5 +119,5 @@ for familyKey, family in RaritySkins.Families do
 	end
 end
 holder.Parent = assets
-ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+finish(Enum.FinishRecordingOperation.Commit)
 print(`[MET] MET_RaritySkins : {made} SurfaceAppearance préparées, {failed} avec une carte refusée`)
