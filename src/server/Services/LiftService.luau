@@ -87,6 +87,7 @@ local ChairLine = require(Shared.Utilities.ChairLine)
 local LookRules = require(Shared.Utilities.LookRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local Snowball = require(Shared.Config.Snowball)
 local Limits = require(Shared.Config.Limits)
@@ -906,6 +907,11 @@ local function lineFor(player: Player, kind: unknown): (Vector2?, Vector2?, Acti
 	local slope = data.station.slopes[1]
 	if slope == nil then
 		return nil, nil, "NoSlope"
+	end
+	-- Nouveau début (lot 1) : ligne FIXE du téléski (Config/NewStart) ; drapeau éteint : LiftRules.Suggest.
+	local fixedBottom, fixedTop = NewStartLayout.LiftLine()
+	if fixedBottom and fixedTop then
+		return fixedBottom * World.StudsPerMeter, fixedTop * World.StudsPerMeter, nil
 	end
 	local bottom, top = LiftRules.Suggest({
 		zones = ValleyService.GetZones(index, "Lift"),

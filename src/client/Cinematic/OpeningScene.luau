@@ -36,6 +36,7 @@ local Format = require(Utilities:WaitForChild("Format"))
 local HeritageModels = require(Utilities:WaitForChild("HeritageModels"))
 local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
 local PadPlaces = require(Utilities:WaitForChild("PadPlaces"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local ShotRules = require(Utilities:WaitForChild("ShotRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -89,7 +90,7 @@ local function fallbackPlate(ctx: SceneContext): (Vector3, string)
 	if first and place then
 		return ctx.toWorld(place.at.X, place.at.Y), first.id
 	end
-	local spawn = ValleyTemplate.Spawn
+	local spawn = NewStartLayout.Spawn()
 	return ctx.toWorld(spawn.X, spawn.Y), "OpenSlope"
 end
 

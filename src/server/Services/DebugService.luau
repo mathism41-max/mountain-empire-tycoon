@@ -248,6 +248,12 @@
 --                                                    vestiges en ruine, histoire vide),
 --                                                    modèles détruits, sauvegarde ; refusé si le store n'est ni
 --                                                    "_DEV" ni en mémoire (PlayerDataService.CanResetProfile)
+-- Nouveau début (lot 1, DEC-137) :
+--   D:Invoke("NewStart", on?, reset?, cible?)      -> Studio ET store _DEV : allume (true) ou éteint (false) le nouveau
+--                                                    début POUR LA SESSION (attribut ReplicatedStorage MET_NewStart, jamais
+--                                                    sauvegardé ; Features.NewStart inchangé) ; Spawn des vallées, guichet,
+--                                                    panneau, vestiges et décors de l'arbre reposés ; reset = true : profil
+--                                                    NEUF d'abord (comme ResetProfile) puis réapparition ; nil : lecture
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
@@ -322,6 +328,9 @@ local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
 local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
+local CounterService = require(script.Parent.CounterService)
+local NewStartService = require(script.Parent.NewStartService)
+local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
@@ -517,6 +526,7 @@ COMMANDS.Help = function(): Reply
 			"SessionRelease",
 			"AlphaGate [nom] [arguments...] [cible]",
 			"ResetProfile [cible]",
+			"NewStart [true|false|nil] [reset=false] [cible]  (Studio + store _DEV : nouveau début pour la session ; reset = profil neuf)",
 			"Refonte [cible]",
 			"Level <n> [cible]",
 			"ServeTicket [n] [cible]",
@@ -1623,6 +1633,59 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		models = if station then #station:GetChildren() else nil,
 		stationOpen = StationService.IsOpen(player),
 		visitors = VisitorService.GetDebugState(player),
+	}
+end
+
+-- ===== Nouveau début (lot 1, DEC-137) =====
+
+-- Studio ET store de test seulement (comme ResetProfile) ; la dérogation vaut pour la session (attribut répliqué de
+-- ReplicatedStorage, lu par Utilities/NewStartLayout ; ignoré hors Studio). Features.NewStart n'est jamais modifié.
+COMMANDS.NewStart = function(on: unknown, reset: unknown, target: unknown): Reply
+	local storeName = PlayerDataService.GetStoreName()
+	if on == nil then
+		local player = resolvePlayer(target)
+		return {
+			ok = true,
+			on = NewStartLayout.IsOn(),
+			attribute = ReplicatedStorage:GetAttribute(NewStartLayout.Attribute),
+			storeName = storeName,
+			spawn = NewStartLayout.Spawn(),
+			session = if player then NewStartService.GetDebug(player) else nil,
+		}
+	end
+	if typeof(on) ~= "boolean" then
+		return { ok = false, error = "NewStart <true|false|nil> [reset] [cible]" }
+	end
+	if not RunService:IsStudio() or not PlayerDataService.CanResetProfile() then
+		return { ok = false, error = `refusé : store "{storeName}" (seulement Studio, store _DEV ou en mémoire)` }
+	end
+	ReplicatedStorage:SetAttribute(NewStartLayout.Attribute, if on then true else nil)
+	ValleyService.ApplyLayout()
+	local player = resolvePlayer(target)
+	local resetReply: Reply? = nil
+	if player and reset == true then
+		resetReply = COMMANDS.ResetProfile(player)
+	end
+	local rebuilt: { [string]: boolean } = {}
+	if player then
+		NewStartService.ResetForDebug(player)
+		rebuilt.counter = CounterService.Rebuild(player)
+		rebuilt.heritage = HeritageService.RebuildModelsForDebug(player)
+		SkillVisualService.Refresh(player)
+		if reset == true then
+			task.spawn(function()
+				player:LoadCharacter() -- réapparition : nouvelle apparition (20 ; -98), face à l'arche
+			end)
+		end
+	end
+	print(`[Debug] Studio : nouveau début {if on then "ALLUMÉ" else "éteint"} pour la session (store {storeName})`)
+	return {
+		ok = resetReply == nil or resetReply.ok == true,
+		on = NewStartLayout.IsOn(),
+		storeName = storeName,
+		spawn = NewStartLayout.Spawn(),
+		rebuilt = rebuilt,
+		reset = if resetReply then { ok = resetReply.ok, error = resetReply.error } else nil,
 	}
 end
 

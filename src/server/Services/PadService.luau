@@ -75,6 +75,7 @@ local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local LookRules = require(Shared.Utilities.LookRules)
@@ -98,6 +99,7 @@ local CrewService = require(script.Parent.CrewService)
 local DailyGiftService = require(script.Parent.DailyGiftService)
 local EconomyService = require(script.Parent.EconomyService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
+local NewStartService = require(script.Parent.NewStartService)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local LookService = require(script.Parent.LookService)
@@ -503,7 +505,7 @@ local function placeBuilding(player: Player, kind: string, spotName: string, pri
 		local placed, refused = ConstructionService.PlaceAtSpotForPad(player, kind, spotName, price)
 		return placed, refused
 	end
-	local spot = ValleyTemplate.Spots[spotName]
+	local spot = NewStartLayout.Spot(spotName)
 	if spot == nil then
 		warn(`[Pad] Emplacement inconnu : {spotName}`)
 		return false, "Invalid"
@@ -517,7 +519,9 @@ local function build(player: Player, data: any, spec: PadSpec): (boolean, any)
 	local target = spec.target or ""
 	local price = spec.price
 	if target == "Slope" then
-		local ok, refusal = SlopeService.PlaceForPad(player, SlopeRules.ToFlat(World.GuideSlope), price)
+		-- Nouveau début (lot 1) : fin de la piste conseillée en (4 ; 8) au lieu de (18 ; 15) (croisait la ligne du téléski).
+		local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+		local ok, refusal = SlopeService.PlaceForPad(player, SlopeRules.ToFlat(guide), price)
 		return ok, refusal
 	elseif target == "TBar" then
 		local index = ValleyService.GetValleyIndex(player)
@@ -525,15 +529,23 @@ local function build(player: Player, data: any, spec: PadSpec): (boolean, any)
 		if index == nil or slope == nil then
 			return false, "NoSlope"
 		end
-		local bottom, top = LiftRules.Suggest({
-			zones = ValleyService.GetZones(index, "Lift"),
-			liftCount = #data.station.lifts,
-			slopes = data.station.slopes,
-			heightAt = ValleyTemplate.HeightFn(World.StudsPerMeter),
-			balance = nil,
-			allowSwap = true,
-			checkReach = false,
-		}, slope.points[1], slope.points[#slope.points])
+		local bottom, top
+		local fixedBottom, fixedTop = NewStartLayout.LiftLine()
+		if fixedBottom and fixedTop then
+			-- Nouveau début (lot 1) : ligne FIXE de Config/NewStart (gare aval sur l'axe), contrôlée comme toute pose par
+			-- LiftService.PlaceForPad (zones Lift du nouveau début, liaison à la piste, longueur).
+			bottom, top = fixedBottom * World.StudsPerMeter, fixedTop * World.StudsPerMeter
+		else
+			bottom, top = LiftRules.Suggest({
+				zones = ValleyService.GetZones(index, "Lift"),
+				liftCount = #data.station.lifts,
+				slopes = data.station.slopes,
+				heightAt = ValleyTemplate.HeightFn(World.StudsPerMeter),
+				balance = nil,
+				allowSwap = true,
+				checkReach = false,
+			}, slope.points[1], slope.points[#slope.points])
+		end
 		if bottom == nil or top == nil then
 			return false, "NotLinked"
 		end
@@ -694,6 +706,7 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	-- v1.4 (§14) : client envoyé par la plaque (Welcome3) pendant l'accueil ; achat déjà payé et inscrit ici.
 	VisitorService.SendPadSkiers(player, padId)
+	NewStartService.OnPadBought(player, padId) -- nouveau début (lot 1) : café réparé -> déclencheur de la cinématique
 	if padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad then
 		-- U1 (DEC-110 technique 1) : la plaque 3/3 « Gare » met la réparation EN ATTENTE (le joueur serre le dernier
 		-- boulon : HeritageCinematic.Repair restaure alors le téléski, puis la cinématique) ; la 2/3 précharge.

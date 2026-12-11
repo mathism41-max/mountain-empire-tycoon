@@ -21,6 +21,7 @@ local CustomizeRules = require(script.Parent.CustomizeRules)
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local HeritageTypes = require(script.Parent.Parent.Types.Heritage)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local Station = require(script.Parent.Parent.Types.Station)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -54,7 +55,7 @@ function HeritageRules.GetSpec(id: unknown): VestigeSpec?
 	if typeof(id) ~= "string" or #id < 1 or #id > ID_MAX_LENGTH then
 		return nil
 	end
-	return Heritage.Specs[id]
+	return NewStartLayout.HeritageSpec(id) -- nouveau début (lot 1) : vestige à sa place du moment
 end
 
 function HeritageRules.IsVestigeId(id: unknown): boolean
@@ -115,7 +116,7 @@ end
 function HeritageRules.MissionVestiges(missionId: string): { string }
 	local list: { string } = {}
 	for _, id in Heritage.Order do
-		if Heritage.Specs[id].mission == missionId then
+		if (NewStartLayout.HeritageSpec(id) :: VestigeSpec).mission == missionId then
 			table.insert(list, id)
 		end
 	end
@@ -199,7 +200,7 @@ end
 function HeritageRules.InitialStates(station: StationLike): SavedStates
 	local states: SavedStates = {}
 	for _, id in Heritage.Order do
-		if HeritageRules.TouchedByStation(Heritage.Specs[id], station, nil) then
+		if HeritageRules.TouchedByStation(NewStartLayout.HeritageSpec(id) :: VestigeSpec, station, nil) then
 			states[id] = CLEARED
 		end
 	end
@@ -222,7 +223,7 @@ function HeritageRules.ClearedByPlacement(
 	end
 	local center, yaw = Vector2.new(x, z), BuildGeometry.YawOf(turn)
 	for _, id in Heritage.Order do
-		local spec = Heritage.Specs[id]
+		local spec = NewStartLayout.HeritageSpec(id) :: VestigeSpec
 		if
 			spec.clearable
 			and HeritageRules.StateOf(states, id) == "Ruin"
@@ -243,7 +244,7 @@ function HeritageRules.BlockingPlacement(states: SavedStates, kind: string, x: n
 	end
 	local center, yaw = Vector2.new(x, z), BuildGeometry.YawOf(turn)
 	for _, id in Heritage.Order do
-		local spec = Heritage.Specs[id]
+		local spec = NewStartLayout.HeritageSpec(id) :: VestigeSpec
 		if
 			not spec.clearable
 			and HeritageRules.StateOf(states, id) == "Ruin"
@@ -351,7 +352,7 @@ function HeritageRules.Revalidate(states: SavedStates, station: StationLike): (S
 		end
 	end
 	for _, id in Heritage.Order do
-		local spec = Heritage.Specs[id]
+		local spec = NewStartLayout.HeritageSpec(id) :: VestigeSpec
 		local state, objectId = HeritageRules.StateOf(out, id)
 		if state == "Repaired" and (objectId == nil or not ids[objectId]) then
 			HeritageRules.SetState(out, id, "Ruin")
@@ -437,7 +438,7 @@ function HeritageRules.FromAttribute(text: unknown): { [string]: VestigeState }
 		return out
 	end
 	for id, state in string.gmatch(text, "([%w_]+)=([%a]+)") do
-		if Heritage.Specs[id] ~= nil and HeritageTypes.States[state] == true then
+		if NewStartLayout.HeritageSpec(id) ~= nil and HeritageTypes.States[state] == true then
 			out[id] = (state :: any) :: VestigeState
 		end
 	end

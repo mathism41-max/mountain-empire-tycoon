@@ -56,6 +56,7 @@ local ClientContract = require(Types:WaitForChild("ClientContract"))
 local EconomyProgression = require(Config:WaitForChild("EconomyProgression"))
 local HeritageLiftRules = require(Utilities:WaitForChild("HeritageLiftRules"))
 local PadPlaces = require(Utilities:WaitForChild("PadPlaces"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local StartKit = require(Config:WaitForChild("StartKit"))
 local StartKitRules = require(Utilities:WaitForChild("StartKitRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
@@ -416,10 +417,10 @@ local function placeFrame(valley: Valley, place: StartKit.Place): (CFrame, boole
 		yaw = frame.yaw + math.rad(place.yaw)
 		onLift = real
 	elseif place.from == "Spawn" then
-		at = ValleyTemplate.Spawn * S + Vector2.new(place.x, place.z)
+		at = NewStartLayout.Spawn() * S + Vector2.new(place.x, place.z) -- nouveau début : (20 ; -98)
 		yaw = math.rad(place.yaw)
 	else
-		local spot = ValleyTemplate.Spots.WelcomeSign
+		local spot = NewStartLayout.Spots().WelcomeSign -- nouveau début (lot 1) : l'arche, (20 ; -82)
 		local r = math.rad(spot.rot * 15)
 		local offset =
 			Vector2.new(place.x * math.cos(r) + place.z * math.sin(r), -place.x * math.sin(r) + place.z * math.cos(r))
@@ -873,6 +874,18 @@ local function updateWake(kit: WakeKit, valley: Valley)
 	local state = StartKitRules.Wake(work, phase)
 	-- Décision du créateur (2026-12-10) : portique = vestige à retirer (attribut Heritage du propriétaire).
 	local standing = StartKitRules.SignStanding(owner:GetAttribute(ATTR.Heritage))
+	-- Nouveau début (lot 1, plan précis §7) : ni portique ni escalier (l'arche les remplace) ; rien n'est supprimé, ils
+	-- ne sont simplement pas posés tant que le nouveau début est allumé.
+	local newStart = NewStartLayout.IsOn()
+	if newStart then
+		standing = false
+		if kit.steps then
+			kit.steps:Destroy()
+			kit.steps = nil
+			kit.stepLayers = {}
+			kit.stepMarks = {}
+		end
+	end
 	if not standing then
 		if kit.sign then
 			dropSign(kit, own, kit.state ~= nil)
@@ -885,7 +898,7 @@ local function updateWake(kit: WakeKit, valley: Valley)
 			setSignSnow(kit, kit.state.signSnowCleared)
 		end
 	end
-	if kit.steps == nil then
+	if kit.steps == nil and not newStart then
 		buildSteps(kit, valley)
 	end
 	local before = kit.state

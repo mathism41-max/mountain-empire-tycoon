@@ -1,8 +1,8 @@
 # Nouveau début : plan précis (lot 0, DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-11 (v1.0)
+Dernière mise à jour : 2026-12-11 (v1.1 : lot 1, arbitrages du Studio Director après le modèle de l'arche, heures de l'Économie)
 Auteur : lead-luau-developer, à la demande du Studio Director. Relecteurs proposés : game-economy-designer (§4, heures), art-blender-artist (§2, emprises), qa-engineer (§3).
-Statut : **document et contrats seulement**. Rien n'a changé en jeu : aucune Config de jeu, aucun service, aucun contrôleur, rien dans Studio. Toutes les valeurs ci-dessous sont **provisoires** tant que le créateur n'a pas validé ce plan.
+Statut : **lot 1 branché derrière `Features.NewStart`, qui reste à `false`** (voir le §11). Drapeau éteint, rien ne change en jeu. Toutes les valeurs ci-dessous sont **provisoires** tant que le créateur n'a pas validé ce plan.
 
 Sources : `docs/design/PLAN_NOUVEAU_DEBUT.html`, `docs/design/CHIFFRAGE_NOUVEAU_DEBUT.md`, `docs/Decisions.md` (DEC-137, DEC-139, DEC-140), `docs/narrative/NOUVEAU_DEBUT_TEXTES.md`, planches `assets/references/canva/224_navette-3-tailles.jpg` et `225_icones-amelioration-pastilles.jpg`, et la Config lue sur `prototype-d3` (commit `ed087c0` et suivants).
 
@@ -45,7 +45,7 @@ Décisions arrivées pendant le lot et appliquées ici :
 
 Repère : **mètres du repère local de la vallée** (`Config/ValleyTemplate`), avec **1 m = 2,5 studs**. +Z va vers la montagne, et **+X est à gauche** du joueur qui regarde la montagne.
 
-Ces positions sont recopiées dans `tools/studio/check_new_start_plan.py` (`NEW_RECTS`, `NEW_DISCS`, `ALLEYS`, ligne et piste). Au lot 1, elles iront dans une Config `Config/NewStart.Layout` (type `NewStartLayout`).
+Depuis le lot 1, ces positions sont dans `src/shared/Config/NewStart.luau` (`Layout`, type `NewStartLayout`). `tools/studio/check_new_start_plan.py` les **lit** dans cette Config. Seules les réserves au sol des bâtiments (colonne « Taille (m) ») restent écrites dans le script.
 
 Les deux tailles sont indiquées de deux façons :
 - **Taille (m)** : emprise réservée au sol (x × z), en mètres ;
@@ -61,8 +61,8 @@ Les deux tailles sont indiquées de deux façons :
 | Montée des partants (sortie des visiteurs) | (16 ; −114) | (40 ; −285) | — | — | Remplace `VisitorExit` (30 ; −116). |
 | **Apparition** (1er lancement) | (20 ; −98), regard vers +Z | (50 ; −245) | disque libre de 4,8 m | — | À 16 m de l'arche. On voit le sapin et la montagne à travers l'arche. |
 | **Plaque OpenSlope** (« Offert ») | (20 ; −93) | (50 ; −232,5) | 3,2 × 3,2 | 8 × 8 | À 5 m de l'apparition. Elle disparaît à 0:08. |
-| **Arche** | centre (20 ; −82), cran 0 | (50 ; −205) | réserve de 17 × 3 | ≈ 42,5 × 7,5 | **Piliers** en (12,5 ; −82) et (27,5 ; −82), 2 × 2 m chacun. **Passage libre de 13 m** : 2 voies de 5 m (entrée en x = 23,5, sortie en x = 16,5). |
-| **Plaque skieurs** (Welcome1) | (8,5 ; −79) | (21,25 ; −197,5) | 3,2 × 3,2 | 8 × 8 | Au pied du pilier côté −X (à droite du joueur). À 1,4 m du pilier. |
+| **Arche** | centre (20 ; −82), cran 0 | (50 ; −205) | **réserve de 23 × 3** (x de 8,5 à 31,5) | 57,5 × 7,5 | **Studio Director, 2026-12-11** (modèle `MET_Landmark_WelcomeArch_B`, 22,6 × 2,2 m au sol) : réserve élargie de 17 à 23 m ; on garde les **murets et les jambes de force** de la planche 228. **Piliers** en (12,5 ; −82) et (27,5 ; −82). **Passage libre de 13 m** : 2 voies de 5 m (entrée en x = 23,5, sortie en x = 16,5). |
+| **Plaque skieurs** (Welcome1) | **(7,5 ; −79)** | (18,75 ; −197,5) | 3,2 × 3,2 | 8 × 8 | Studio Director, 2026-12-11 : **1 m vers −X**. Au pied du côté −X de l'arche (à droite du joueur). **Elle touche encore la réserve de 23 m** : voir le §3.2. |
 | **Place** | cercle centré en (20 ; −60), rayon 16 | (50 ; −150), rayon 40 | — | — | Sol de place. Les allées la traversent. |
 | **Grand sapin** | (20 ; −60) | (50 ; −150) | rayon 2,5 | — | Sur l'axe. Les skieurs le contournent. |
 | **Feu et 2 bancs** | (13 ; −63) | (32,5 ; −157,5) | rayon 3 | — | Déplacé de 1 m par rapport au plan HTML (14 ; −66), pour laisser passer la voie de sortie (§3.2). À 2,1 m du sapin. |
@@ -108,7 +108,9 @@ L'objectif était d'environ 20 s.
 
 ## 3. Vérifications (exécutées)
 
-Commande : `py -I -X utf8 tools/studio/check_new_start_plan.py`. Résultat : **« TOUT TIENT »** (code 0), en 3,7 s.
+Commande : `py -I -X utf8 tools/studio/check_new_start_plan.py`. Le script lit maintenant `Config/NewStart`.
+- **v1.0 (17 m d'arche, plaque en 8,5)** : « TOUT TIENT » (code 0).
+- **v1.1 (2026-12-11, arche de 23 m, plaque en 7,5)** : **1 échec**, celui de la plaque et de l'arche (§3.2). Tout le reste tient.
 
 Le script lit :
 - `Config/ValleyTemplate` : zones, emplacements, porte, allées ;
@@ -123,7 +125,12 @@ Le script lit :
 
 ### 3.2 Chevauchements
 
-- Les éléments du début sont à **1 m au moins** les uns des autres. Deux paires sont permises : le guichet avec son tapis, et les 2 piliers de l'arche.
+- Les éléments du début sont à **1 m au moins** les uns des autres. Deux paires sont permises : le guichet avec son tapis, et les 2 côtés de l'arche. L'arche est contrôlée en 2 blocs de 5 × 3 m (pilier, muret et sabot de chaque côté du passage de 13 m).
+- **Échec v1.1 : plaque skieurs et côté −X de l'arche.** La réserve couvre x de 8,5 à 13,5 et z de −83,5 à −80,5. La plaque en (7,5 ; −79) couvre x de 5,9 à 9,1 et z de −80,6 à −77,4. Elles se touchent (0,6 m en x, 0,1 m en z) : il manque 1 m de marge. Trois positions passent le contrôle (essayées, puis la Config est revenue à (7,5 ; −79)) :
+  - **(5,9 ; −79)**, soit 1,6 m de plus vers −X ;
+  - **(7,5 ; −77,9)**, soit 1,1 m vers la place ;
+  - **(7,5 ; −77,5)**.
+  À trancher par le Studio Director. Aucune ne touche une allée ni le feu.
 - Les emplacements gardés du front de neige sont à **2 m au moins**.
 - Les vestiges gardés sont à **2 m au moins**. La porte du village est à **8,4 m** du quai.
 - **Les allées ne touchent aucune emprise.** Les seules exceptions sont leurs bouts voulus : quai, gare, buvette, et la plaque OpenSlope, retirée à 0:08.
@@ -201,13 +208,13 @@ Le reste est le modèle de l'Économie : 4 s par plaque, 3 s de marche vers le g
 | # | Étape (`NewStartStepId`) | Plaque | Prix affiché | Heure prévue | Fenêtre acceptée | Ce qui se passe |
 |---|---|---|---|---|---|---|
 | 0 | `Arrive` | — | — | **0:00** | — | Apparition face à l'arche, déjà belle (DEC-139). Marcel dit N1. |
-| 1 | `OpenSlope` | OpenSlope | **Offert** (prime « Trace ta piste » +500 €) | **0:08** | 0:03 – 0:15 | La piste s'ouvre. Le coup d'œil sur la bâche est coupé (§7). |
-| 2 | `Welcome1` | Welcome1 (Ads 1) | 600 € | **0:12** | 0:08 – 0:25 | La 1re navette (minibus) dépose les 4 premiers skieurs. « +N skieurs/min » s'affiche. Les lanternes de l'arche s'allument (niveau 1). |
+| 1 | `OpenSlope` | OpenSlope | **Offert** (prime « Trace ta piste » +500 €) | **0:07** | 0:03 – 0:15 | La piste s'ouvre. Le coup d'œil sur la bâche est coupé (§7). |
+| 2 | `Welcome1` | Welcome1 (Ads 1) | 600 € | **0:13** | 0:08 – 0:25 | La 1re navette (minibus) dépose les 4 premiers skieurs. « +N skieurs/min » s'affiche. Les lanternes de l'arche s'allument (niveau 1). |
 | — | *(encaissements)* | — | — | 0:21, 0:29, 0:37, 0:53 | — | **Voir l'encadré ci-dessous.** Le café coûte 2 500 € et le joueur n'a que 900 € : la Lueur mène donc d'abord au guichet (règle actuelle de `PadGuide` : un client attend). |
-| 3 | `CafeRepair` | CafeCrepes | 2 500 € (prime « Café » +4 000 €) | **0:56** | 0:45 – 2:00 | Le café est réparé. La Lueur mène ensuite au guichet. |
-| 4 | `Counter` | aucune | — | **≈ 1:33** | au plus tard 45 s après le café | 1er client encaissé après le café. Marcel dit N4, puis N5. |
-| 5 | `Cinematic` | aucune | — | **départ ≈ 1:35, fin ≈ 2:22** | départ au plus tard à 2:10, fin avant 3:00 | Maintien R2 de 3 s, puis « L'héritage » (44 s), recadrée sur la gare aval (20 ; −16). Marcel remet le téléski en marche. |
-| 6 | `LiftOpen` | OpenTBar (**accordé**) | 0 (prime « Ouvre ta station » +1 000 €) | **≈ 2:22** | avant 3:00 | Le téléski tourne et les skieurs qui attendaient montent. Marcel dit N6. Le carrousel des cartes suit. |
+| 3 | `CafeRepair` | CafeCrepes | 2 500 € (prime « Café » : voir l'Économie) | **0:57** | 0:45 – 2:00 | Le café est réparé. La Lueur mène ensuite au guichet. |
+| 4 | `Counter` | aucune | — | **1:07** | au plus tard 40 s après le café | 1er client encaissé après le café (le skieur envoyé par le café, 20 s de marche). Marcel dit N4, puis N5. |
+| 5 | `Cinematic` | aucune | — | **départ 1:21, fin 2:08** | départ au plus tard à 2:10, fin avant 3:00 | Maintien R2 de 3 s, puis « L'héritage » (44 s), recadrée sur la gare aval (20 ; −16). Marcel remet le téléski en marche. |
+| 6 | `LiftOpen` | OpenTBar (**accordé**) | 0 (prime « Ouvre ta station » +1 000 €) | **2:08** | avant 3:00 | Le téléski tourne et les skieurs qui attendaient montent. Marcel dit N6. Le carrousel des cartes suit. |
 
 > **Encadré : l'ordre café, puis guichet.** Avec les prix d'aujourd'hui, le joueur ne peut pas payer le café avant d'avoir encaissé les 4 premiers skieurs : 1 000 € au départ + 500 € (piste) − 600 € (arche) = 900 €, pour un café à 2 500 €.
 >
@@ -220,12 +227,15 @@ Le reste est le modèle de l'Économie : 4 s par plaque, 3 s de marche vers le g
 >
 > **Provisoire : option (a)**, sans aucun changement d'argent.
 
-**Déclencheur de la cinématique** (type `CinematicTrigger`, provisoire) :
-- elle part au **1er client encaissé après CafeCrepes** ;
-- au plus tard **45 s** après la réparation du café ;
+**Heures retenues (Économie, `NOUVEAU_DEBUT_ECONOMIE.md` §2, 2026-12-11)** : les heures du tableau ci-dessus sont celles de la simulation de l'Économie (`economy_onboarding_sim.py`, section 5). Valeurs `plannedSeconds` (analytics seulement, jamais une condition de jeu) : **OpenSlope 7, Welcome1 13, CafeRepair 57, Counter 67, Cinematic 81, LiftOpen 128**. Les heures v1.0 du Lead (0:08, 0:12, 0:56, 1:33, 1:35, 2:22) sont remplacées.
+
+**Déclencheur de la cinématique** (type `CinematicTrigger`, valeurs de `Config/EconomyNewStart.Cinematic`, branché au lot 1 derrière le drapeau : `Services/NewStartService`) :
+- la réparation du café envoie un skieur équipé (`PadSkiers.CafeCrepes = {20}`) ;
+- la cinématique part au **2e client encaissé après CafeCrepes** (`ServedAfter = 2`) ;
+- au plus tard **40 s** après la réparation du café ;
 - dans tous les cas, au plus tard à **2:10** de session.
 
-C'est le déclencheur que proposait la Narration (« café réparé + 1er client encaissé »).
+Le 4e skieur de l'ouverture marche 36 s au lieu de 38 s.
 
 Pour les anciens profils, `HeritageLiftRules.RepairPad = "TBar6"` ne change pas.
 
@@ -283,7 +293,7 @@ Livrée crème et rouge, sans texte ni marque.
 |---|---|---|
 | `Minibus` | 0 | Modèle `ClubShuttle` existant, à repeindre dans la livrée 224, ou nouveau modèle |
 | `Coach` | 4 | Car |
-| `RackTrain` | 9 | Petit train à crémaillère : il faut un **bout de voie** au quai (décor client, x de −10 à 60, z ≈ −118). L'Art le vérifie avec l'emprise. |
+| `RackTrain` | 9 | Petit train à crémaillère sur un **bout de voie** au quai (décor client, x de −10 à 60, z = −118 ; modèle `MET_Place_RackTrack_7`). **La voie n'est visible qu'à partir du niveau 9** de l'arche (Studio Director, 2026-12-11 : les bus ne roulent pas sur les rails ; `Shuttle.trackFromLevel = 9`). |
 
 - La navette passe **toutes les 45 s**. C'est de l'affichage seulement : l'accumulateur des arrivées ne change pas.
 - Au plus `seats` skieurs visibles descendent à chaque passage. Le surplus arrive à pied.
@@ -389,11 +399,29 @@ Proposition : on les **décale de +22 m en z**, avec le guichet. Le lot 1 refait
    - la Narration écrit « café vers 2:00 ». La simulation donne **0:56**, avec les prix actuels (§4).
 2. **Chiffrage** (`CHIFFRAGE_NOUVEAU_DEBUT.md`) :
    - le lot 2 parle encore de « l'arche abîmée » et des « 10 états : bâche retirée… ». Cela est remplacé par DEC-139 et le §5 ci-dessus ;
-   - la plaque skieurs « (8,5 ; −79) » est gardée telle quelle ;
-   - l'arche passe de 16 à 17 m de large, pour 13 m de passage libre.
+   - la plaque skieurs passe de (8,5 ; −79) à **(7,5 ; −79)** (Studio Director, 2026-12-11), et touche encore l'arche (§3.2) ;
+   - l'arche passe de 16 à **23 m** de réserve (murets et jambes de force de la planche 228), pour 13 m de passage libre.
 3. **Plan HTML** : le feu (14 ; −66) est déplacé en (13 ; −63) (§3.2), et l'arrêt de navette (z = −118, 7 m) passe à z = −117, 6 m de profondeur. Le quai reste ainsi dans la bande plate (le bord de la vallée est à z = −120).
 
 ---
+
+## 11. État du lot 1 (2026-12-11)
+
+Tout est derrière `Features.NewStart = false`. Pour tester en Studio : `MET_Debug` « NewStart true true » (session seulement, store `_DEV`).
+
+Branché, drapeau allumé :
+- **positions** de `Config/NewStart` (lues par `Utilities/NewStartLayout`) : apparition, guichet et tapis, arche à la place du panneau, café (la vieille buvette déplacée), entrée et sortie des visiteurs au quai, allées, kit du début ;
+- **zones Lift** ajoutées en mémoire, **ligne fixe** du téléski et **fin de la piste conseillée** en (4 ; 8). Les anciens profils gardent les anciennes valeurs ;
+- **décors de l'arbre** qui suivent le guichet et le café ;
+- **navette** affichée toutes les 45 s (`Controllers/ShuttleStopController`), avec des véhicules existants en attendant ceux de l'Art. Minibus, car au niveau 4, train au niveau 9, et voie au niveau 9 ;
+- **économie** (`Config/EconomyNewStart`) : skieurs de l'ouverture lancés par Welcome1 (6, 14, 22 et 36 s), client du café (20 s), skieurs équipés avant la location, cinématique au 2e client après le café.
+
+Pas encore branché :
+- le prix de la buvette, la prime du café et l'objectif `HireFirst` (questions ouvertes) ;
+- OpenTBar accordé par la fin de la cinématique et l'ordre des plaques (lot 4) ;
+- la location `Rental_N` (lot 4) ;
+- l'arche à niveaux (lot 2) ;
+- la migration des anciens profils (lot 13).
 
 ## 10. Suite
 

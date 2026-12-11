@@ -7,6 +7,7 @@
 -- regarder la direction d.
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local SkillVisuals = require(script.Parent.Parent.Config.SkillVisuals)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -81,7 +82,10 @@ function SkillVisualRules.Places(visual: Visual, context: Context, budget: { n: 
 	local out: { Place } = {}
 	local anchor = visual.anchor
 	if anchor == "Fixed" then
-		addPlace(out, Vector2.new(visual.x, visual.z), 0, visual, 0)
+		-- Nouveau début (lot 1) : les décors de l'accueil suivent le guichet, ceux de la restauration suivent le café
+		-- (Config/NewStart.VisualShifts) ; drapeau éteint : place de la Config, inchangée.
+		local at, turn = NewStartLayout.ShiftFixed(Vector2.new(visual.x, visual.z))
+		addPlace(out, at, turn, visual, 0)
 	elseif anchor == "LiftBottom" or anchor == "LiftRoof" then
 		for _, lift in context.lifts do
 			local along = lift.top - lift.bottom

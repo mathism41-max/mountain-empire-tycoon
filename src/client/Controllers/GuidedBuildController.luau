@@ -59,6 +59,7 @@ local SpotRules = require(Utilities:WaitForChild("SpotRules"))
 local StationModels = require(Types:WaitForChild("StationModels"))
 local StationModelsConfig = require(Config:WaitForChild("StationModels"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local World = require(Config:WaitForChild("World"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -1013,7 +1014,7 @@ local function routeEnds(plan: BuildController.Plan): (Vector2, Vector2)
 	if lift then
 		return lift.top, lift.bottom
 	end
-	local guide = World.GuideSlope
+	local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter) -- nouveau début : fin en (4 ; 8)
 	return guide[1], guide[#guide]
 end
 
@@ -1167,7 +1168,7 @@ local function enterDecor(card: Card): boolean
 	if frame then
 		local S = World.StudsPerMeter
 		local alleys: { { a: Vector2, b: Vector2 } } = {}
-		for _, alley in ValleyTemplate.Alleys do
+		for _, alley in NewStartLayout.Alleys() do -- nouveau début (lot 1) : allées N1 à N4
 			table.insert(alleys, { a = alley.a * S, b = alley.b * S })
 		end
 		local marks: { BuildWorld.SpotMark } = {}

@@ -105,7 +105,7 @@ local function groundY(index: number, p: Vector2): number?
 end
 
 local function createModel(player: Player, state: Placed, id: string, ruin: boolean): Model?
-	local spec = Heritage.Specs[id]
+	local spec = HeritageRules.GetSpec(id) :: Heritage.VestigeSpec -- nouveau début (lot 1) : café déplacé
 	local center = HeritageRules.Center(spec)
 	local origin = ValleyService.GetOriginCFrame(state.valley)
 	local baseY = groundY(state.valley, center)
@@ -159,7 +159,7 @@ local function syncModels(player: Player, states: SavedStates)
 		return
 	end
 	for _, id in Heritage.Order do
-		local spec = Heritage.Specs[id]
+		local spec = HeritageRules.GetSpec(id) :: Heritage.VestigeSpec
 		local current, objectId = HeritageRules.StateOf(states, id)
 		-- Ruine : modèle. Un vestige jamais dégageable ni réparable (gare, panneau, vieux télésiège) garde le sien même
 		-- s'il était marqué dégagé par une ancienne sauvegarde (impossible en jeu normal : hors des zones).
@@ -320,7 +320,7 @@ local function repairVestige(player: Player, id: unknown, padPrice: number?): (b
 		return false, refusal or "Invalid", nil, nil
 	end
 	local key = id :: string
-	local kind, x, z, rot, fineRot = HeritageRules.RepairPlacement(Heritage.Specs[key])
+	local kind, x, z, rot, fineRot = HeritageRules.RepairPlacement(HeritageRules.GetSpec(key) :: Heritage.VestigeSpec)
 	if kind == nil then
 		return false, "Invalid", nil, nil
 	end
@@ -370,6 +370,24 @@ function HeritageService.ResetProfileForDebug(player: Player): boolean
 	PlayerDataService.MarkDirty(player)
 	refresh(player, "debug")
 	HeritageService.StatesChanged:Fire(player)
+	return true
+end
+
+-- MET_Debug « NewStart » (Studio, lot 1 du nouveau début) : modèles des vestiges détruits puis reposés à leur place du
+-- moment (Utilities/NewStartLayout : vieille buvette en (47 ; -60) allumé). États sauvegardés inchangés.
+function HeritageService.RebuildModelsForDebug(player: Player): boolean
+	local state = placed[player]
+	local states = statesOf(player)
+	if not IS_STUDIO or state == nil or states == nil then
+		return false
+	end
+	for id, model in state.models do
+		if model then
+			model:Destroy()
+		end
+		state.models[id] = nil
+	end
+	syncModels(player, states)
 	return true
 end
 

@@ -88,9 +88,12 @@
 
 -- Nouveau début (DEC-137, DEC-139 ; docs/design/NOUVEAU_DEBUT_PLAN_PRECIS.md, lot 0) :
 --   NewStart     : axe droit (navette, arche, place, café, buvette, guichet, téléski), arche à une plaque skieurs,
---                  « plaque = poser puis flèche », effets « +N ». Lot 0 : contrats seulement (Types/NewStart) ; AUCUN code ne
---                  lit encore ce drapeau : allumé ou éteint, rien ne change en jeu. À brancher lot par lot (lots 1 à 4),
---                  puis allumer après : relecture QA (argent, sauvegarde), Play, test PS5 du créateur (jalon 1).
+--                  « plaque = poser puis flèche », effets « +N ». Lu par Utilities/NewStartLayout.IsOn (lot 1 branché : positions
+--                  de Config/NewStart, zones Lift, ligne fixe, navette affichée, skieurs de l'ouverture à Welcome1,
+--                  client du café, skieurs équipés avant la location, cinématique au 2e client après le café). Éteint :
+--                  rien ne change. En Studio, MET_Debug « NewStart true » l'allume pour UNE session (attribut, jamais
+--                  sauvegardé). Lots 2 à 4 à brancher, puis allumer après : relecture QA (argent, sauvegarde), Play, test
+--                  PS5 du créateur (jalon 1).
 
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
@@ -139,7 +142,7 @@ local Features: FeaturesConfig = table.freeze({
 	ChimneySmoke = true,
 	Chamois = true, -- 2026-12-10 : monde vivant 2 approuvé par le créateur (Play à faire ; animations pas encore publiées)
 	KidPass = true,
-	NewStart = false, -- 2026-12-11 : lot 0 du nouveau début (contrats seulement, rien de branché)
+	NewStart = false, -- 2026-12-11 : lot 1 du nouveau début branché derrière ce drapeau (ÉTEINT : rien ne change)
 })
 
 return Features

@@ -67,6 +67,7 @@ local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local StartKitRules = require(Shared.Utilities.StartKitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
@@ -78,6 +79,7 @@ local CharacterRigService = require(script.Parent.CharacterRigService)
 local CrewService = require(script.Parent.CrewService)
 local HeritageService = require(script.Parent.HeritageService)
 local MovementService = require(script.Parent.MovementService)
+local NewStartService = require(script.Parent.NewStartService)
 local PadService = require(script.Parent.PadService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local ProgressService = require(script.Parent.ProgressService)
@@ -340,6 +342,9 @@ end
 -- Panneau d'accueil montré ? Seulement une fois le portique « STATION DE STEVE » retiré (jamais deux panneaux
 -- d'entrée à la fois ; StartKitRules.WelcomeSignShown).
 local function signShown(player: Player): boolean
+	if NewStartLayout.IsOn() then
+		return false -- nouveau début : l'arche remplace le panneau (lot 2) ; panneau gardé (pastilles, achats), caché
+	end
 	return StartKitRules.WelcomeSignShown(HeritageService.GetStates(player))
 end
 
@@ -397,7 +402,7 @@ end
 
 -- Tapis de service greybox (repli) au point CounterMat : traversable.
 local function addGreyboxMat(model: Model, index: number)
-	local matGround = ValleyService.ToWorld(index, studs(ValleyTemplate.Spots.CounterMat))
+	local matGround = ValleyService.ToWorld(index, studs(NewStartLayout.Spots().CounterMat))
 	if matGround then
 		local mat = box(model, "Mat", matGround, Vector3.new(1.6, 0.05, 1.2) * World.StudsPerMeter, MAT_COLOR)
 		mat.CanCollide = false
@@ -407,7 +412,7 @@ end
 -- Tapis de service de l'Art (niveau 1) dans le guichet, au point CounterMat : traversable, comme le greybox. false
 -- s'il n'est pas importé ou si le terrain manque (l'appelant pose le greybox).
 local function addArtMat(model: Model, index: number, origin: CFrame): boolean
-	local spot = ValleyTemplate.Spots.CounterMat
+	local spot = NewStartLayout.Spots().CounterMat
 	local matGround = ValleyService.ToWorld(index, studs(spot))
 	local mat = if matGround then BuildingModels.CreateFromAsset("Mat", { COUNTER_MAT_ASSET }) else nil
 	if mat == nil or matGround == nil then
@@ -543,7 +548,7 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	if not isSign then
 		model:SetAttribute(BATTR.Level, level)
 		model:SetAttribute(CATTR.Post, "Tickets")
-		local mat = studs(ValleyTemplate.Spots.CounterMat)
+		local mat = studs(NewStartLayout.Spots().CounterMat)
 		model:SetAttribute(CATTR.MatX, mat.X)
 		model:SetAttribute(CATTR.MatZ, mat.Y)
 	end
@@ -576,8 +581,13 @@ local function syncSignShown(player: Player)
 	if state == nil or state.sign:GetAttribute(SIGN_SHOWN_ATTR) == signShown(player) then
 		return
 	end
-	local fresh =
-		makeModel(player, state.index, SIGN_KEY, ValleyTemplate.Spots.WelcomeSign, UpgradeRules.FixtureIds.WelcomeSign)
+	local fresh = makeModel(
+		player,
+		state.index,
+		SIGN_KEY,
+		NewStartLayout.Spots().WelcomeSign,
+		UpgradeRules.FixtureIds.WelcomeSign
+	)
 	if fresh then
 		state.sign:Destroy()
 		state.sign = fresh
@@ -621,7 +631,7 @@ end
 -- `host` : guichet de l'Art dont le repère Staff (sur le plancher) donne la position (orientation : celle du poste).
 local function makeStaff(index: number, post: string, path: string, host: Model?): Model?
 	local place = Characters.StaffPlaces[post]
-	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
+	local anchor = if place then NewStartLayout.Spots()[place.anchor] else nil
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
 	if place == nil or anchor == nil or folder == nil or origin == nil then
@@ -685,8 +695,8 @@ end
 local function build(player: Player, index: number)
 	destroy(player)
 	local ids = UpgradeRules.FixtureIds
-	local counter = makeModel(player, index, "Counter", ValleyTemplate.Spots.Counter, ids.Counter)
-	local sign = makeModel(player, index, "WelcomeSign", ValleyTemplate.Spots.WelcomeSign, ids.WelcomeSign)
+	local counter = makeModel(player, index, "Counter", NewStartLayout.Spots().Counter, ids.Counter)
+	local sign = makeModel(player, index, "WelcomeSign", NewStartLayout.Spots().WelcomeSign, ids.WelcomeSign)
 	if counter and sign then
 		counter.Name = "Counter_Tickets"
 		local state: Built = { index = index, counter = counter, sign = sign, lea = nil, leaPath = nil }
@@ -701,6 +711,17 @@ local function build(player: Player, index: number)
 			sign:Destroy()
 		end
 	end
+end
+
+-- Nouveau début (lot 1, MET_Debug « NewStart ») : guichet, tapis et panneau refaits à leur place du moment
+-- (Utilities/NewStartLayout). false si le joueur n'occupe pas sa vallée.
+function CounterService.Rebuild(player: Player): boolean
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil or not ValleyService.IsOccupiedBy(player) then
+		return false
+	end
+	build(player, index)
+	return built[player] ~= nil
 end
 
 function CounterService.GetModel(player: Player): Model?
@@ -753,7 +774,7 @@ local function serveByHand(player: Player)
 	if
 		here == nil
 		or not MovementService.IsPositionTrusted(player)
-		or (here - studs(ValleyTemplate.Spots.CounterMat)).Magnitude > MAT_REACH
+		or (here - studs(NewStartLayout.Spots().CounterMat)).Magnitude > MAT_REACH
 	then
 		return
 	end
@@ -764,6 +785,7 @@ local function serveByHand(player: Player)
 	lastServeAt[player] = WelcomeRules.HandServeSlot(lastServeAt[player], os.clock())
 	local xp = ProgressService.AwardFixed(player, "ClientManual")
 	PadService.CountServedByHand(player)
+	NewStartService.OnServedByHand(player) -- nouveau début (lot 1) : 2e client après le café -> cinématique
 	PlayEvents.Emit(player, "TicketServedByHand") -- lot G1 : forfait encaissé à la main (QUETES_V2 QJ03)
 	Net.FireClient(
 		Network.Names.ActionResult,
@@ -828,8 +850,13 @@ function CounterService.Start()
 			and key == "Counter"
 			and state.counter:GetAttribute(BATTR.Level) ~= UpgradeService.GetFixtureLevel(player, "Counter")
 		then
-			local fresh =
-				makeModel(player, state.index, "Counter", ValleyTemplate.Spots.Counter, UpgradeRules.FixtureIds.Counter)
+			local fresh = makeModel(
+				player,
+				state.index,
+				"Counter",
+				NewStartLayout.Spots().Counter,
+				UpgradeRules.FixtureIds.Counter
+			)
 			if fresh then
 				fresh.Name = "Counter_Tickets"
 				state.counter:Destroy()
@@ -845,7 +872,7 @@ function CounterService.Start()
 		end
 		-- DEC-056 : apparence du panneau achetée -> modèle refait à sa nouvelle version.
 		if state and key == SIGN_KEY and state.sign:GetAttribute(BATTR.LookVersion) ~= signVersion(player) then
-			local spot = ValleyTemplate.Spots.WelcomeSign
+			local spot = NewStartLayout.Spots().WelcomeSign
 			local fresh = makeModel(player, state.index, SIGN_KEY, spot, UpgradeRules.FixtureIds.WelcomeSign)
 			if fresh then
 				state.sign:Destroy()

@@ -10,13 +10,13 @@
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local Economy = require(script.Parent.Parent.Config.Economy)
-local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
 local World = require(script.Parent.Parent.Config.World)
 local AlphaTypes = require(script.Parent.Parent.Types.Alpha)
 local ClientContract = require(script.Parent.Parent.Types.ClientContract)
 local VisitorTypes = require(script.Parent.Parent.Types.Visitor)
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local DomainRules = require(script.Parent.DomainRules)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local VisitorMotion = require(script.Parent.VisitorMotion)
 
 -- Lieux de la station dans le plan local de la vallée (nil : objet absent).
@@ -208,7 +208,7 @@ function VisitorPlaces.AlongPath(points: { Vector2 }, t: number): Vector2
 end
 
 local function liftQueueSpot(places: Places, rank: number): Vector2
-	local bottom = places.liftBottom or World.VisitorEntrance
+	local bottom = places.liftBottom or NewStartLayout.VisitorEntrance() * World.StudsPerMeter
 	-- File en léger zigzag au-delà de la gare aval.
 	local side = Vector2.new(-places.liftAway.Y, places.liftAway.X) * (if rank % 2 == 0 then 0.6 else -0.6)
 	return bottom + places.liftAway * (4 + rank * VisitorPlaces.QueueSpacing) + side
@@ -234,7 +234,7 @@ end
 
 -- Refonte B2 : file du guichet d'Émile (Config/ValleyTemplate.Spots.Counter), vers l'entrée, 1er client au comptoir.
 local function ticketQueueSpot(rank: number): Vector2
-	local counter = ValleyTemplate.Spots.Counter
+	local counter = NewStartLayout.Spots().Counter -- nouveau début (lot 1) : guichet sur l'axe, (20 ; -38)
 	local front = Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z - 2))
 	return front + Vector2.new(0, -1) * (rank * VisitorPlaces.QueueSpacing)
 end
@@ -248,7 +248,9 @@ function VisitorPlaces.LocalPosition(
 	t: number,
 	id: number
 ): (Vector2, boolean)
-	local entrance, exit = World.VisitorEntrance, World.VisitorExit
+	-- Nouveau début (lot 1) : descente et montée à l'arrêt de la navette (Utilities/NewStartLayout ; inchangé éteint).
+	local entrance = NewStartLayout.VisitorEntrance() * World.StudsPerMeter
+	local exit = NewStartLayout.VisitorExit() * World.StudsPerMeter
 	-- Lot 2 : ligne du télésiège.
 	if stage == S.ChairQueue then
 		return chairQueueSpot(places, rank), true

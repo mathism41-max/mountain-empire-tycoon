@@ -24,7 +24,9 @@
 --   WelcomeRules.HandServeSlot(lastAt, now): number    -- créneau à retenir comme `lastAt` après un encaissement
 --   WelcomeRules.OpeningSkiers : { number }   -- secondes de marche jusqu'au guichet des 4 clients de l'ouverture
 --   WelcomeRules.PadSkiers : { [padId]: { number } }   -- client(s) envoyé(s) par l'achat d'une plaque pendant l'accueil
---   WelcomeRules.PadSkiersFor(padId, welcoming, alreadySent): { number }?   -- ceux à envoyer maintenant (nil : aucun)
+--   WelcomeRules.PadSkiersFor(padId, welcoming, alreadySent, newStart?): { number }?   -- ceux à envoyer maintenant (nil : aucun)
+--   WelcomeRules.OpeningPad(newStart): string            -- plaque qui lance les skieurs de l'ouverture (OpenTBar ; Welcome1)
+--   WelcomeRules.OpeningSkiersFor(newStart): { number }  -- leurs secondes de marche (nouveau début : Config/EconomyNewStart)
 --   WelcomeRules.OpeningFresh(boughtAt, now, sessionStartedAt?): boolean
 --   WelcomeRules.CarouselAllowed(welcomeOver): boolean   -- carrousel « Bienvenue dans ta station » (Play du 2026-12-10)
 --   WelcomeRules.ShowBoostTile(available, welcomeOver): boolean  -- tuile de boost du HUD (réserve 0 cachée à l'accueil)
@@ -39,6 +41,8 @@ export type OverInput = {
 }
 
 export type HandServeDecision = "Serve" | "Hold" | "Ignore"
+
+local EconomyNewStart = require(script.Parent.Parent.Config.EconomyNewStart)
 
 local WelcomeRules = {}
 
@@ -56,6 +60,17 @@ WelcomeRules.OpeningSkiers = table.freeze({ 6, 14, 22, 38 })
 -- la changer sans le simulateur.
 WelcomeRules.PadSkiers = table.freeze({ Welcome3 = table.freeze({ 8 }) })
 WelcomeRules.OpeningFreshSeconds = 60 -- la plaque OpenTBar achetée il y a moins d'une minute : c'est l'ouverture
+
+-- Nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : `newStart` = Utilities/NewStartLayout.IsOn(), passé par le serveur.
+-- Éteint : exactement les valeurs ci-dessus. Allumé : la navette (Welcome1) amène les skieurs de l'ouverture
+-- (6, 14, 22, 36 s) et la réparation du café envoie un client (20 s), valeurs de Config/EconomyNewStart.
+function WelcomeRules.OpeningPad(newStart: boolean): string
+	return if newStart then "Welcome1" else "OpenTBar"
+end
+
+function WelcomeRules.OpeningSkiersFor(newStart: boolean): { number }
+	return if newStart then EconomyNewStart.OpeningSkiers else WelcomeRules.OpeningSkiers
+end
 
 local function finite(value: unknown): boolean
 	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -148,12 +163,17 @@ end
 -- ACCUEIL_10_MIN v1.4 (§14) : clients envoyés par l'achat de la plaque `padId`. `welcoming` = Réveil en cours ET accueil
 -- pas fini ; `alreadySent` = déjà envoyés pour cette plaque (garde du serveur). nil : aucun client (autre plaque,
 -- accueil fini, déjà envoyés). Appelé seulement à l'achat validé par le serveur : jamais au chargement d'une sauvegarde.
-function WelcomeRules.PadSkiersFor(padId: unknown, welcoming: boolean, alreadySent: boolean): { number }?
+function WelcomeRules.PadSkiersFor(
+	padId: unknown,
+	welcoming: boolean,
+	alreadySent: boolean,
+	newStart: boolean?
+): { number }?
 	if typeof(padId) ~= "string" or welcoming ~= true or alreadySent ~= false then
 		return nil
 	end
 	-- Table à clés connues (Welcome3) lue par une clé quelconque : vue « par identifiant » (nil = plaque sans client).
-	local byPad = WelcomeRules.PadSkiers :: any
+	local byPad = (if newStart == true then EconomyNewStart.PadSkiers else WelcomeRules.PadSkiers) :: any
 	return byPad[padId] :: { number }?
 end
 
