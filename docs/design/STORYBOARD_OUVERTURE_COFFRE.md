@@ -167,4 +167,4 @@ Recommandation complète (A + V3) : environ **6 jours**, avant le gel du 26/12. 
 ## Décisions du créateur (2026-12-11, 21 h 32)
 1. Toutes les ouvertures durent **environ 8 s ou plus**, Commun, Rare et Épique compris (la longueur de la cinématique Limited actuelle est la bonne). La version courte de 3 s est abandonnée ; les durées de DEC-160 restent la référence, plutôt vers le haut.
 2. Révélation **« type animé » (V3) pour Légendaire, Mythique et Divin** (et Limited) ; V1 « la plongée », allongée, pour Commun, Rare et Épique.
-3. Geste du personnage : question renvoyée au créateur (quel personnage), en attente.
+3. Geste du personnage : **l avatar du joueur** fait une pose pendant la séquence animée (Légendaire, Mythique, Divin, Limited) ; choix du créateur à 22 h 42 (« Fais » sur la recommandation).
