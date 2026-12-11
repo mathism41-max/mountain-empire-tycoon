@@ -1483,6 +1483,13 @@ function Refonte.ToggleRewards()
 		SpotPads.Close()
 		RefonteHud.PulseGift(false)
 		DailyGift.Open()
+		-- A8 (mesure seulement) : la Boutique vient d'être ouverte par son bouton.
+		pcall(function()
+			local funnel = findController(nil, "ShopFunnelController")
+			if funnel then
+				funnel.Opened()
+			end
+		end)
 	end
 end
 
