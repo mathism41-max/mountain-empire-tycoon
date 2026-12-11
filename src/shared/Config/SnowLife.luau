@@ -71,6 +71,15 @@ export type TreeSnowConfig = {
 	TreePrefix: string,
 }
 
+-- Point de cheminée d'un genre de bâtiment SANS repère de l'Art (2026-12-11, SmokeDump « 0/0 cheminées ») : `offset` =
+-- position relative au PIVOT du modèle (au sol, au centre de l'emprise ; X à droite, Y vers le haut, Z vers l'arrière,
+-- façade = -Z), estimée d'après la taille mesurée du modèle (haut du toit) et, quand elle est connue, d'après la
+-- cheminée de pierre du script Blender. Le contrôleur affine sur place (rayons sur le modèle autour de ce point).
+export type ChimneyPoint = {
+	offset: Vector3,
+	source: string, -- d'où vient l'estimation (relecture, demande d'un vrai repère à l'Art)
+}
+
 export type SmokeConfig = {
 	CheckSeconds: number, -- tri des cheminées par distance, heure du soir
 	OnStuds: number, -- au-delà, fumée arrêtée
@@ -96,6 +105,18 @@ export type SmokeConfig = {
 	BuildingPrefix: string,
 	MarkersHost: string,
 	GreyboxChimney: string,
+	-- Repli des bâtiments du joueur sans repère (`Building_<id>`, attribut Kind) : un point par genre de bâtiment.
+	BuildingChimneys: { [string]: ChimneyPoint },
+	ProbeStuds: number, -- rayons verticaux sur le modèle jusqu'à cette distance (à plat) du point estimé
+	ProbeStep: number, -- pas entre deux rayons
+	TopTolerance: number, -- rayons à moins de ceci (studs) du plus haut = sommet de la cheminée (centre moyen)
+	ChimneyLift: number, -- fumée posée à cette hauteur au-dessus du sommet trouvé
+	-- Maisons du village de la vallée du JOUEUR (Valley_<i>/<VillageFolder>/<VillageHouses>/House_<n>, repères Smoke_*),
+	-- dans le même budget (MaxActive). VillageAwakeOnly : seulement les maisons réveillées (attribut VillageAwake) ;
+	-- celles que VillageLifeController fume déjà (émetteur Life_Smoke sur le repère) sont toujours ignorées.
+	VillageFolder: string,
+	VillageHouses: string,
+	VillageAwakeOnly: boolean,
 }
 
 export type SnowLifeConfig = {
@@ -193,6 +214,25 @@ local SnowLife: SnowLifeConfig = {
 		BuildingPrefix = "Building_",
 		MarkersHost = "Markers",
 		GreyboxChimney = "Chimney",
+		-- Estimations (studs, repère du pivot) ; à remplacer par de vrais repères Smoke_1 de l'Art (rapport du 2026-12-11).
+		BuildingChimneys = table.freeze({
+			-- Location : cheminée de pierre de MET_Building_Rental_L1 (tools/blender/assets_p1.py : x -1,5 m, y -0,75 m,
+			-- à l'arrière à gauche) ; toit des modèles en jeu (Look1 13,22 ; L1_V3 12,46 ; L2_V2 13,90 studs de haut).
+			Rental = table.freeze({ offset = Vector3.new(-5.4, 14, 2.7), source = "assets_p1 rental_l1 + tailles" }),
+			-- Café : cheminée de MET_Building_Cafe_L2 (x -2,0 m, y -1,2 m) ; hauteur 16,51 (L1) et 15,85 (L2) studs.
+			Cafe = table.freeze({ offset = Vector3.new(-7.1, 16, 4.3), source = "assets_p1 cafe_l2 + tailles" }),
+			-- Garage de la dameuse : cheminée du poêle (assets_v1.py : x 5,2, y -9,0, sommet 18,9 studs) ; 20 studs de haut.
+			Groomer = table.freeze({ offset = Vector3.new(5.2, 19, 9), source = "assets_v1 groomer_garage" }),
+			-- Stand de vin chaud : aucune cheminée connue, conduit estimé sur l'arrière du toit (14 x 10,36 x 12,01 studs).
+			MulledWineStand = table.freeze({ offset = Vector3.new(3.5, 10.4, 3), source = "estimation (taille)" }),
+		}),
+		ProbeStuds = 3,
+		ProbeStep = 1,
+		TopTolerance = 0.4,
+		ChimneyLift = 0.4,
+		VillageFolder = "Village",
+		VillageHouses = "Houses",
+		VillageAwakeOnly = true,
 	}),
 }
 
@@ -212,6 +252,10 @@ assert(T.MaxPuffEmitters >= 1 and T.MaxPuffEmitters <= 8, "[Config.SnowLife] ém
 assert(T.CooldownSeconds > 0 and T.CellStuds > 0, "[Config.SnowLife] sapins : recharge et maille")
 local S = SnowLife.Smoke
 assert(S.ReducedMaxActive <= S.MaxActive and S.MaxActive <= 10, "[Config.SnowLife] cheminées bornées")
+assert(S.ProbeStep > 0 and S.ProbeStuds / S.ProbeStep <= 4, "[Config.SnowLife] cheminées : au plus 9 x 9 rayons")
+for kind, point in S.BuildingChimneys do
+	assert(point.offset.Y > 0 and point.offset.Y < 40, `[Config.SnowLife] cheminée {kind} : hauteur 0 à 40 studs`)
+end
 assert(S.DayRate <= S.EveningRate, "[Config.SnowLife] fumée plus dense le soir")
 
 table.freeze(SnowLife)
