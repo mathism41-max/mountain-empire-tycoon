@@ -1417,4 +1417,4 @@ Moment proposé : en attente de validation.
 1. **Liste de lancement de 65 objets validée** (`docs/design/COLLECTION_LANCEMENT.md`) ; **6 objets passent à la mise à jour « trésors »** : train de luges, grappin, traîneau à chiens, montgolfière, parapente, longue-vue. Entrent : luge Épique, motoneige de braise, impact avalanche.
 2. **Aides validées, mais seulement si le joueur reste bloqué** (`docs/ui/PARCOURS_5_PROFILS_15MIN.md`). Un plan de présentation des aides est à préparer avec le créateur avant de coder.
 3. **Validés** : premiers coffres sans doublon ; retrait des 2 000 € de Steve du 1er cadeau ; le ×2 arrive au moment du besoin (DEC-155), pas à l'achat du carnet.
-4. Limited à la sortie (3 objets, chances doublées) : explication demandée, en attente.
+4. **3 Limited à la sortie, chances doublées validés** (10:27 UTC) : comète de glace, planche étoile filante (vol plané 8 s), ciel étoilé ; `ChestLimitedOneIn` divisé par 2 (ex. coffre Épique 1 sur 6 000). Obtention animée DEC-116.
