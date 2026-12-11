@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ChairCycle = require(ReplicatedStorage.Shared.Utilities.ChairCycle)
 local ChairFollowRules = require(ReplicatedStorage.Shared.Utilities.ChairFollowRules)
 local ChairLift = require(ReplicatedStorage.Shared.Config.ChairLift)
+local Movement = require(ReplicatedStorage.Shared.Config.Movement)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
@@ -219,7 +220,14 @@ return function(test: TestKit.TestFn)
 		Equal(ChairFollowRules.BoardWait(100, 101, 0), 0, "attente nulle injectée : permis")
 		-- Boucle du tricheur (test Play 9) : 1 décrochage au plus toutes les 10 s + la montée, donc 5 retours forcés
 		-- (MovementService.KickAfterPulls) tiennent dans la fenêtre de 5 min de l'expulsion.
-		True(5 * (cooldown + ChairLift.FollowStartSeconds + ChairLift.FollowMisses) < 300, "boucle -> expulsion")
+		-- QA lot 161f876 : FollowMisses est un nombre de contrôles (x FollowCheckSeconds), et la fenêtre vient de la
+		-- Config (plus de 300 en dur).
+		True(
+			Movement.SpeedCheck.KickAfterPulls
+					* (cooldown + ChairLift.FollowStartSeconds + ChairLift.FollowMisses * ChairLift.FollowCheckSeconds)
+				< Movement.SpeedCheck.KickWindowSeconds,
+			"boucle -> expulsion"
+		)
 	end)
 
 	test("SEC-A1 : après un décrochage, PivotTo refait si la racine n'est pas au point d'embarquement", function()
