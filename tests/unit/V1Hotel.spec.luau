@@ -198,14 +198,14 @@ return function(test: TestKit.TestFn)
 	)
 
 	test(
-		"V1Rules.HotelEnv : les 20 suites du niveau 2 (450 €, 85 %) s'ajoutent une fois ses 2 étapes achetées",
+		"V1Rules.HotelEnv : les 20 suites du niveau 2 (540 €, 85 %) s'ajoutent une fois ses 2 étapes achetées",
 		function()
 			local half = V1Rules.HotelEnv(withPlates(withPlates(0, HOTEL), { "HotelL2_1" })) :: any
 			Equal(#half.blocks, 1, "niveau 2 commencé : rien de plus")
 			local full = V1Rules.HotelEnv(withPlates(withPlates(0, HOTEL), HOTEL_L2)) :: any
 			Equal(#full.blocks, 2)
 			Near(full.arrivalsPct, 7, 1e-9, "+4 % puis +3 %")
-			Equal(V1Rules.HotelNightCents(full, 3), 275_400 + 765_000, "2 754 € + 7 650 € = 10 404 € par aube")
+			Equal(V1Rules.HotelNightCents(full, 3), 275_400 + 918_000, "2 754 € + 9 180 € = 11 934 € par aube")
 		end
 	)
 

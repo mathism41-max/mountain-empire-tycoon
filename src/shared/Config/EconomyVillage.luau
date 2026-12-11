@@ -160,7 +160,7 @@ local LOTS: { VillageLotSpec } = {
 	lot("Lot6", "La Combe", 3_450_000, 1.5), -- 34 500 €
 }
 
--- DEC-087 (VILLAGE_NIVEAUX §2 = PLAQUES de economy_village_levels_sim.py, 2026-12-09) : 12 plaques, 53 500 €, +5 de
+-- DEC-087 (VILLAGE_NIVEAUX §2 = PLAQUES de economy_village_levels_sim.py, 2026-12-09) : 12 plaques, 46 000 € depuis le 2026-12-11 (53 500 € avant), +5 de
 -- beauté chacune. Relancer le script après tout changement de prix, d'ouverture ou d'effet.
 local function level(
 	id: string,
@@ -188,9 +188,11 @@ end
 
 local LEVELS: { VillageLevelSpec } = {
 	level("CafeL2", "Cafe", 2, 1, 1, 150_000, 15_000, 30, 250), -- 1 Café : terrasse chauffée
-	level("Shop1L2", "Shop1", 2, 1, 1, 400_000, 45_000, 30, 300), -- 2 Souvenirs : vitrine et auvent
-	level("Shop2L2", "Shop2", 2, 1, 1, 350_000, 45_000, 25, 350), -- 3 Sport : vitrine et auvent
-	level("Shop3L2", "Shop3", 2, 1, 1, 350_000, 45_000, 25, 350), -- 4 Fromages : vitrine et auvent
+	-- 2026-12-11 (CARTE_6_HEURES, accord du créateur) : boutiques niv. 2 au 20 000e client (45 000e avant), effet et
+	-- prix réduits (inflation et rentabilité ; economy_village_levels_sim.py, tous les contrôles passent).
+	level("Shop1L2", "Shop1", 2, 1, 1, 150_000, 20_000, 25, 275), -- 2 Souvenirs : vitrine et auvent
+	level("Shop2L2", "Shop2", 2, 1, 1, 100_000, 20_000, 20, 300), -- 3 Sport : vitrine et auvent
+	level("Shop3L2", "Shop3", 2, 1, 1, 100_000, 20_000, 20, 300), -- 4 Fromages : vitrine et auvent
 	level("RestoL2", "Resto", 2, 1, 1, 600_000, 50_000, 25, 600), -- 5 Restaurant : salle à l'étage
 	level("CafeL3a", "Cafe", 3, 1, 2, 350_000, 55_000, 40, 350), -- 6 Café : véranda vitrée (moitié du gain)
 	level("CafeL3b", "Cafe", 3, 2, 2, 500_000, 55_000, 40, 350), -- 7 Café : salon de thé et poêle

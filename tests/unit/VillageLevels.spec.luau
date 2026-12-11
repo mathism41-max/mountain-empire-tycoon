@@ -1,5 +1,5 @@
 --!strict
--- VillageLevels.spec : niveaux 2 et 3 des commerces du village (DEC-087, docs/design/VILLAGE_NIVEAUX.md §1, §2, §4, §6) : Config = spec (12 plaques, 53 500 €), champ `vn` (codage, assainissement, migration v14 -> v15), plaques visibles (N-ième client, niveau d'avant fini), achat (refus), effets (part × prix qui remplace, 1re étape à mi-gain, ventes à l'encaissement), beauté (+5, meilleur niveau), position des plaques et des pièces (aucun chevauchement), aspect sans lumière. Le service (VillageService : plaques, achat, pièces) se vérifie en Play. Propriétaire : lead-luau-developer.
+-- VillageLevels.spec : niveaux 2 et 3 des commerces du village (DEC-087, docs/design/VILLAGE_NIVEAUX.md §1, §2, §4, §6) : Config = spec (12 plaques, 46 000 € depuis le 2026-12-11), champ `vn` (codage, assainissement, migration v14 -> v15), plaques visibles (N-ième client, niveau d'avant fini), achat (refus), effets (part × prix qui remplace, 1re étape à mi-gain, ventes à l'encaissement), beauté (+5, meilleur niveau), position des plaques et des pièces (aucun chevauchement), aspect sans lumière. Le service (VillageService : plaques, achat, pièces) se vérifie en Play. Propriétaire : lead-luau-developer.
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,9 +25,10 @@ local LAYOUT = ValleyTemplate.Village
 -- VILLAGE_NIVEAUX §2 : id, commerce, niveau, étape, étapes, prix (c), N-ième client, part, prix d'un achat (c).
 local SPEC = {
 	{ "CafeL2", "Cafe", 2, 1, 1, 150_000, 15_000, 30, 250 },
-	{ "Shop1L2", "Shop1", 2, 1, 1, 400_000, 45_000, 30, 300 },
-	{ "Shop2L2", "Shop2", 2, 1, 1, 350_000, 45_000, 25, 350 },
-	{ "Shop3L2", "Shop3", 2, 1, 1, 350_000, 45_000, 25, 350 },
+	-- 2026-12-11 (CARTE_6_HEURES, accord du créateur) : boutiques niv. 2 au 20 000e client, effet et prix réduits.
+	{ "Shop1L2", "Shop1", 2, 1, 1, 150_000, 20_000, 25, 275 },
+	{ "Shop2L2", "Shop2", 2, 1, 1, 100_000, 20_000, 20, 300 },
+	{ "Shop3L2", "Shop3", 2, 1, 1, 100_000, 20_000, 20, 300 },
 	{ "RestoL2", "Resto", 2, 1, 1, 600_000, 50_000, 25, 600 },
 	{ "CafeL3a", "Cafe", 3, 1, 2, 350_000, 55_000, 40, 350 },
 	{ "CafeL3b", "Cafe", 3, 2, 2, 500_000, 55_000, 40, 350 },
@@ -134,7 +135,7 @@ end
 
 return function(test: TestKit.TestFn)
 	test(
-		"Config = spec : 12 plaques (ordre, commerce, niveau, étape, prix, N-ième client, effet), 53 500 €, +5",
+		"Config = spec : 12 plaques (ordre, commerce, niveau, étape, prix, N-ième client, effet), 46 000 €, +5",
 		function()
 			local levels = EconomyVillage.Levels
 			Equal(#levels, #SPEC)
@@ -156,7 +157,7 @@ return function(test: TestKit.TestFn)
 				Equal(VillageLevelRules.PadId(n), `Village_N{n}`)
 				total += spec.price
 			end
-			Equal(total, 5_350_000, "53 500 €")
+			Equal(total, 4_600_000, "46 000 €")
 		end
 	)
 

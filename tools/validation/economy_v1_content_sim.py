@@ -72,7 +72,8 @@ PLATES = [
     ("Hotel1", "Hotel", 1, 3, "Hôtel : fondations et rez", 350_000, ("clients", 6_000)),
     ("Hotel2", "Hotel", 2, 3, "Hôtel : étages et balcons", 500_000, ("after", "Hotel1")),
     ("Hotel3", "Hotel", 3, 3, "Hôtel : toit, enseigne, 1re nuit", 700_000, ("after", "Hotel2")),
-    ("School4", "Ecole2", 1, 2, "École niv. 2 : 2e tapis et jardin des neiges", 1_000_000, ("niv2", (30_000, "Hotel3"))),
+    # 2026-12-11 (CARTE_6_HEURES, accord du créateur) : École niv. 2 au 20 000e client (30 000e avant).
+    ("School4", "Ecole2", 1, 2, "École niv. 2 : 2e tapis et jardin des neiges", 1_000_000, ("niv2", (20_000, "Hotel3"))),
     ("School5", "Ecole2", 2, 2, "École niv. 2 : club des moniteurs", 1_400_000, ("after", "School4")),
     ("Hotel4", "Hotel2", 1, 2, "Hôtel niv. 2 : aile des suites", 2_400_000, ("niv2", (40_000, "School5"))),
     ("Hotel5", "Hotel2", 2, 2, "Hôtel niv. 2 : spa et salon panoramique", 3_200_000, ("after", "Hotel4")),
@@ -93,13 +94,19 @@ SCHOOL_STEPS = {
     # 2026-12-09 (v0.3) : 27 -> 20 et 36 -> 22 élèves/min, cours de l'étape 2 12 -> 12,50 €. Depuis Léa x2 (a3084b0),
     # le guichet ne bride plus les élèves (+655 €/min au lieu de +262) : 1,242 x la courbe à 6 h 17, contrôles 1
     # « ne s'emballe pas » et G4 en échec. Les 12,50 € tiennent « 10 h >= 0,95 » de economy_village_levels_sim.
-    "School4": (20.0, 0.22, 10.00),
-    "School5": (22.0, 0.25, 12.50),
+    # 2026-12-11 : École niv. 2 avancée au 20 000e client (CARTE_6_HEURES, accord du créateur). Sans autre changement :
+    # 1,163 x la courbe à 5 h 12 (contrôles 1 et G4 en échec). Élèves 20 -> 19 et 22 -> 20 par minute, parts 0,22 -> 0,21
+    # et 0,25 -> 0,23, cours de l'étape 1 10 -> 9 € : max 1,146 à 5 h 12. (Le tapis est toujours plein : la part ne
+    # bride jamais ; seuls la capacité et le prix du cours comptent.)
+    "School4": (19.0, 0.21, 9.00),
+    "School5": (20.0, 0.23, 12.50),
 }
 BAR_SHARE, BAR_PRICE = 0.25, 4.50  # part des skieurs du télésiège qui s'arrêtent ; vin chaud ou soupe
 HOTEL = {  # bloc terminé -> (chambres en plus, prix de la nuit en €, arrivées en plus)
     "Hotel3": (24, 135.00, 0.04),
-    "Hotel5": (20, 450.00, 0.03),
+    # 2026-12-11 : suite 450 -> 540 € la nuit. Compense, après 6 h 30 seulement, l'école niv. 2 réduite : sans cela,
+    # « 10 h >= 0,95 » de economy_village_levels_sim tombe à 0,949 (l'école et l'hôtel niv. 2 portent la fin).
+    "Hotel5": (20, 540.00, 0.03),
 }
 HOTEL_OCC = 0.85  # occupation à 3 flocons (valeur validée DEC-066) ; v0.2 : varie avec les flocons (GUIDE ci-dessous)
 
@@ -163,6 +170,58 @@ REF_GUARD_PROPOSED = 1_500_000  # 15 000 €/min
 # site, 20 cabane : point d'apparition choisi) + offlineRefCents (entier) ; rangement de la cabane : déjà au schéma.
 SAVE_NOW_WORST = 19_926  # SaveV8.spec, DEC-065
 SAVE_BUDGET = 24_576
+
+
+def config_mismatches():
+    """K1 (2026-12-11) : Config/EconomyAlpha.V1 (lecture seule) = proposition simulée ici. Liste des écarts."""
+    import re
+    path = os.path.join(os.path.dirname(os.path.dirname(HERE)), "src", "shared", "Config", "EconomyAlpha.luau")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    v1 = src[src.index("\tV1 = {"):]
+
+    def block(name):
+        m = re.search(r"\n\t\t" + name + r" = \{(.*?)\n\t\t\},", v1, re.S)
+        assert m, f"bloc V1.{name} introuvable dans EconomyAlpha.luau"
+        return m.group(1)
+
+    def num(txt, key):
+        m = re.search(r"\b" + key + r" = ([\d_.]+)", txt)
+        return None if m is None else float(m.group(1).replace("_", ""))
+
+    def steps(txt):
+        return re.findall(r"\{\s*Plate = \"(\w+)\",\s*Price = ([\d_]+),?(?:\s*StudentsPerMin = ([\d.]+),\s*StudentShare = "
+                          r"([\d.]+),\s*LessonCents = ([\d_]+),?)?\s*\}", txt)
+
+    bad = []
+    for name, pids in (("School", ("School1", "School2", "School3")), ("SchoolL2", ("School4", "School5"))):
+        txt = block(name)
+        got = steps(txt)
+        if len(got) != len(pids):
+            bad.append(f"{name} : {len(got)} étapes")
+            continue
+        for (plate, price, cap, part, lesson), pid in zip(got, pids):
+            want = SCHOOL_STEPS[pid]
+            if int(price.replace("_", "")) != P[pid][5] or float(cap) != want[0] or float(part) != want[1] \
+                    or int(lesson.replace("_", "")) != round(want[2] * 100):
+                bad.append(f"{plate} ≠ {pid}")
+        gate = P[pids[0]][6][1]
+        want_gate = gate[0] if P[pids[0]][6][0] == "niv2" else gate
+        if num(txt, "UnlockSkiers") != want_gate:
+            bad.append(f"{name}.UnlockSkiers {num(txt, 'UnlockSkiers')} ≠ {want_gate}")
+    for name, pids, last in (("Hotel", ("Hotel1", "Hotel2", "Hotel3"), "Hotel3"), ("HotelL2", ("Hotel4", "Hotel5"), "Hotel5")):
+        txt = block(name)
+        got = steps(txt)
+        if [int(g[1].replace("_", "")) for g in got] != [P[p][5] for p in pids]:
+            bad.append(f"{name} : prix des étapes")
+        rooms, price, arr = HOTEL[last]
+        if num(txt, "Rooms") != rooms or num(txt, "NightCents") != round(price * 100) or num(txt, "ArrivalsBonus") != arr:
+            bad.append(f"{name} : chambres, nuit ou arrivées")
+        gate = P[pids[0]][6][1]
+        want_gate = gate[0] if P[pids[0]][6][0] == "niv2" else gate
+        if num(txt, "UnlockSkiers") != want_gate:
+            bad.append(f"{name}.UnlockSkiers {num(txt, 'UnlockSkiers')} ≠ {want_gate}")
+    return bad
 
 
 def mmss(t):
@@ -568,6 +627,10 @@ def main():
           g_max <= 1.15, f"max {g_max:.3f} à {mmss(g_max_at * 60)}")
     check("G5. Guide : la mission 4.2 tient en 15 min avec le rattrapage (5 à 10 min + visite de 3 min)",
           GUIDE_CATCHUP[1] + GUIDE_VISIT <= 15, f"{GUIDE_CATCHUP[1] + GUIDE_VISIT:.0f} min")
+
+    k1 = config_mismatches()
+    check("K1. Config/EconomyAlpha.V1 (école, école niv. 2, hôtel, hôtel niv. 2) = valeurs simulées ici", not k1,
+          "; ".join(k1) or "école, hôtel et agrandissements identiques")
 
     if VERBOSE:
         print("\nAchats des améliorations APRÈS (central) :")

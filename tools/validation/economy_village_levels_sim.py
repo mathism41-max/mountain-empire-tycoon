@@ -43,9 +43,13 @@ NAMES = {"Cafe": "Café du village", "Restaurant": "Restaurant", "Boutique1": "B
 #  à la fin du niveau, beauté du village)
 PLAQUES = [
     ("Cafe2", "Cafe", 2, 1, 1, "Café : terrasse chauffée", 150_000, 15_000, (30, 2.50), 5),
-    ("Shop1L2", "Boutique1", 2, 1, 1, "Souvenirs : vitrine et auvent", 400_000, 45_000, (30, 3.00), 5),
-    ("Shop2L2", "Boutique2", 2, 1, 1, "Sport : vitrine et auvent", 350_000, 45_000, (25, 3.50), 5),
-    ("Shop3L2", "Boutique3", 2, 1, 1, "Fromages : vitrine et auvent", 350_000, 45_000, (25, 3.50), 5),
+    # 2026-12-11 (CARTE_6_HEURES, accord du créateur) : les 3 boutiques niv. 2 au 20 000e client (45 000e avant).
+    # Effets réduits pour le contrôle d'inflation (pic 1,23 sinon) : souvenirs (30 %, 3 €) -> (25 %, 2,75 €), sport et
+    # fromages (25 %, 3,50 €) -> (20 %, 3 €) ; prix réduits pour la rentabilité (4 000 / 3 500 € -> 1 500 / 1 000 €).
+    # Le niveau 3 (inchangé) remplace le niveau 2 : la fin de partie (10 h) ne bouge pas.
+    ("Shop1L2", "Boutique1", 2, 1, 1, "Souvenirs : vitrine et auvent", 150_000, 20_000, (25, 2.75), 5),
+    ("Shop2L2", "Boutique2", 2, 1, 1, "Sport : vitrine et auvent", 100_000, 20_000, (20, 3.00), 5),
+    ("Shop3L2", "Boutique3", 2, 1, 1, "Fromages : vitrine et auvent", 100_000, 20_000, (20, 3.00), 5),
     ("Resto2", "Restaurant", 2, 1, 1, "Restaurant : salle à l'étage", 600_000, 50_000, (25, 6.00), 5),
     ("Cafe3a", "Cafe", 3, 1, 2, "Café : véranda vitrée", 350_000, 55_000, (40, 3.50), 5),
     ("Cafe3b", "Cafe", 3, 2, 2, "Café : salon de thé et poêle", 500_000, 55_000, (40, 3.50), 5),
@@ -262,6 +266,19 @@ def main():
             and isinstance(p[9], int) and 0 <= p[9] <= 5 and len(p) == 10 for p in PLAQUES))
     chk(f"borné : 5 commerces au niv. 3 <= 2,5 × le niv. 1 ({(vil1 + delta_per_client(full)) / vil1:.2f} ×)",
         (vil1 + delta_per_client(full)) / vil1 <= 2.5)
+
+    # K1 (2026-12-11) : Config/EconomyVillage (lecture seule) = PLAQUES simulées (même ordre, mêmes valeurs).
+    import re
+    cfg_path = os.path.join(os.path.dirname(os.path.dirname(HERE)), "src", "shared", "Config", "EconomyVillage.luau")
+    with open(cfg_path, encoding="utf-8") as f:
+        cfg_src = f.read()
+    rows = re.findall(r'level\("(\w+)", "\w+", (\d), (\d), (\d), ([\d_]+), ([\d_]+), (\d+), (\d+)\)', cfg_src)
+    sim_rows = [(p[2], p[3], p[4], p[6], p[7], p[8][0], round(p[8][1] * 100)) for p in PLAQUES]
+    cfg_rows = [(int(a), int(b), int(c), int(d.replace("_", "")), int(e.replace("_", "")), int(g), int(h))
+                for _, a, b, c, d, e, g, h in rows]
+    diff = [rows[i][0] for i in range(min(len(rows), len(sim_rows))) if cfg_rows[i] != sim_rows[i]]
+    chk(f"K1. Config/EconomyVillage (niveaux) = plaques simulées ({len(cfg_rows)} plaques lues"
+        + (f" ; écarts : {', '.join(diff)}" if diff else "") + ")", len(rows) == len(PLAQUES) and not diff)
 
     print("\nRésultat : " + ("TOUS LES CONTRÔLES PASSENT" if all(results) else f"{results.count(False)} CONTRÔLE(S) EN ÉCHEC"))
     return 0 if all(results) else 1

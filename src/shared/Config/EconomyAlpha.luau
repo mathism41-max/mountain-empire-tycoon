@@ -589,28 +589,33 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		-- Depuis Léa x2 (a3084b0), le guichet ne bride plus les élèves : l'école niv. 2 rapportait +655 €/min au lieu
 		-- de +262 (1,24 x la courbe à 6 h 17). economy_v1_content_sim.py 22/24 -> 24/24 (max 1,149 à 6 h 04) ;
 		-- economy_village_levels_sim.py : 10 h >= 0,95 tenu grâce aux 12,50 € (à 12 € : échec).
+		-- 2026-12-11 (CARTE_6_HEURES, accord du créateur) : 30 000e -> 20 000e client [4 h 16 au lieu de 5 h 29], pour
+		-- combler le creux de 4 h à 6 h. Effet réduit pour ne pas s'emballer (1,163 sinon) : élèves 20 -> 19 et 22 -> 20,
+		-- parts 0,22 -> 0,21 et 0,25 -> 0,23, cours de l'étape 1 10 -> 9 €. economy_v1_content_sim.py 24/24 (max 1,146).
 		SchoolL2 = {
-			UnlockSkiers = 30_000,
+			UnlockSkiers = 20_000,
 			Needs = "HotelOpen",
 			Steps = {
 				{
 					Plate = "SchoolL2_1",
 					Price = 1_000_000,
-					StudentsPerMin = 20,
-					StudentShare = 0.22,
-					LessonCents = 1_000,
+					StudentsPerMin = 19,
+					StudentShare = 0.21,
+					LessonCents = 900,
 				},
 				{
 					Plate = "SchoolL2_2",
 					Price = 1_400_000,
-					StudentsPerMin = 22,
-					StudentShare = 0.25,
+					StudentsPerMin = 20,
+					StudentShare = 0.23,
 					LessonCents = 1_250,
 				},
 			},
 			OpenBonusCents = 0,
 		},
-		-- §3.6 Hôtel niv. 2 : 40 000e client [6 h 34] et école niv. 2 finie ; +20 suites à 450 € (85 %) = +7 650 € par aube.
+		-- §3.6 Hôtel niv. 2 : 40 000e client [6 h 34] et école niv. 2 finie ; +20 suites à 540 € (85 %) = +9 180 € par aube.
+		-- 2026-12-11 : 450 -> 540 € la nuit, pour tenir « 10 h >= 0,95 » (economy_village_levels_sim) avec l'école niv. 2
+		-- réduite ci-dessus ; n'agit qu'après 6 h 30 (pic de 5 h 12 inchangé).
 		HotelL2 = {
 			UnlockSkiers = 40_000,
 			Needs = "SchoolL2Done",
@@ -620,7 +625,7 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 			},
 			OpenBonusCents = 0,
 			Rooms = 20,
-			NightCents = 45_000,
+			NightCents = 54_000,
 			Occupancy = 0.85,
 			ArrivalsBonus = 0.03,
 		},

@@ -46,7 +46,7 @@ PACK_X2_MULT = 2.0
 PACK_X2_MINUTES = 30  # minutes de JEU (en ligne) ; mis en attente pendant un multiplicateur temporaire plus fort
 PACK_PASS_COMP_MINUTES = 30  # propriétaire du pass x2 : les 30 min de x2 deviennent 30 min de recette de base en €
 PACK_THERMOS = 3  # vitesse de déplacement seulement : AUCUN effet d'argent (jamais compté dans ce simulateur)
-PACK_OFFER_FROM = "CARNET"  # offre visible et achetable après le Réveil ; les 24 h réelles partent de là
+PACK_OFFER_FROM = "CARNET"  # offre visible et achetable après le Réveil ; les 7 jours réels (DEC-135, 24 h avant) partent de là
 
 # --- Radio (DEC-107 C) : sortie des coffres, donnée à tous par la progression, +10 %
 RADIO_PCT = 10
@@ -62,7 +62,14 @@ CHEST_REPLACEMENT = ("SpyglassBrass", "Longue-vue en laiton", "Epic", "Decor", "
 COCOA_SOURCES = ("coffres", "quêtes", "cadeau du jour", "événements")  # gagné seulement ; coffres payants : PolicyService
 COCOA_IN_SHOP = False  # la vitrine ne propose jamais le chocolat (les € s'achètent en Robux : « luck boost » payant)
 COCOA_IN_WORKSHOP = False  # l'atelier ne le fabrique pas non plus (règle simple : aucune chance achetée)
-LUCK_IN_ROBUX_PRODUCTS = False  # règle du Studio (DEC-107, 18:24 UTC) : aucune potion ni aucun boost de chance en Robux
+# 2026-12-11, DEC-134 et DEC-135 (option A élargie) : la règle du Studio de DEC-107 (18:24 UTC, « aucun boost de chance
+# dans un produit Robux ») est remplacée. Un coffre payé en Robux PEUT donner le chocolat de chance, au hasard, comme le
+# même coffre gagné. Ce qui reste interdit : un produit Robux qui EST de la chance (potion, boost de chance vendu seul).
+LUCK_DIRECT_ROBUX_PRODUCT = False  # aucun produit Robux n'est une potion ou un boost de chance
+COCOA_IN_PAID_CHESTS = True  # DEC-135 point 5 : le chocolat peut sortir d'un coffre payé (au hasard)
+PAID_CHEST_SAME_ODDS = True  # DEC-135 point 2 : même table de chances, même garantie que le coffre gagné (une seule
+#                              table dans Config/EconomyShop ; vérifié par economy_robux_prices_sim, K1 à K4)
+LUCK_EFFECT_SHOWN = True  # règle Roblox des objets aléatoires payants : effet chiffré, chances mises à jour quand actif
 
 # --- Budget des multiplicateurs (DEC-107, accepté)
 PERMANENT = dict(pass_x2=2.0, radio=1 + RADIO_PCT / 100, vip=1.0)  # facteurs d'argent permanents en plus de B
@@ -313,14 +320,18 @@ def main():
     check("R3. remplaçant de coffre : Épique, Décor, sans argent (même répartition W1 : Épique 25, dont Décor 4)",
           CHEST_REPLACEMENT[2] == "Epic" and CHEST_REPLACEMENT[3] == "Decor")
     print(f"  chocolat chaud de chance : sources {', '.join(COCOA_SOURCES)} ; vitrine {COCOA_IN_SHOP} ; atelier "
-          f"{COCOA_IN_WORKSHOP} ; produits Robux {LUCK_IN_ROBUX_PRODUCTS} (DEC-107 E : les € s'achètent en Robux)")
-    check("R4. aucune chance ne s'achète, même indirectement : le chocolat n'est ni en vitrine ni à l'atelier, et aucun "
-          "produit Robux ne donne de chance", not (COCOA_IN_SHOP or COCOA_IN_WORKSHOP or LUCK_IN_ROBUX_PRODUCTS))
+          f"{COCOA_IN_WORKSHOP} ; produit Robux de chance {LUCK_DIRECT_ROBUX_PRODUCT} ; dans les coffres payés "
+          f"{COCOA_IN_PAID_CHESTS} (DEC-135 A : au hasard, mêmes chances que gagné)")
+    check("R4. (DEC-135) la chance ne s'achète jamais directement : le chocolat n'est ni en vitrine ni à l'atelier, aucun "
+          "produit Robux n'est une potion de chance ; s'il sort d'un coffre payé, c'est avec les mêmes chances que le "
+          "coffre gagné et un effet chiffré affiché avant l'achat",
+          not (COCOA_IN_SHOP or COCOA_IN_WORKSHOP or LUCK_DIRECT_ROBUX_PRODUCT)
+          and (not COCOA_IN_PAID_CHESTS or (PAID_CHEST_SAME_ODDS and LUCK_EFFECT_SHOWN)))
 
     # ================================================================================================================
     # P. Pack « Pionnier »
     # ================================================================================================================
-    print(f"\n=== P. Pack « Pionnier » ({PACK_ROBUX} Robux, une fois, 24 h) : {PACK_REF_MINUTES} min de recette de "
+    print(f"\n=== P. Pack « Pionnier » ({PACK_ROBUX} Robux, une fois, 7 jours réels : DEC-135) : {PACK_REF_MINUTES} min de recette de "
           f"base (au moins {PACK_MIN_CENTS // 100} €), x2 pendant {PACK_X2_MINUTES} min de jeu, {PACK_THERMOS} thermos "
           "(vitesse seulement) ===")
     print(f"  référence : central, radio au palier {RADIO_TIER} ; fin du contenu sans pack {fmt(base['end'])}")

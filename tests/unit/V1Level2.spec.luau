@@ -1,5 +1,5 @@
 --!strict
--- V1Level2.spec : tests du lot V1-6 (DEC-060, DEC-066, CONTENU_V1 §3.6) : agrandissements de fin de V1. École niv. 2 (30 000e client et hôtel ouvert ; 10 000 € « 2e tapis et jardin des neiges » : 20 élèves/min, cours 10 € ; 14 000 € « Club des moniteurs » : 22 élèves/min, cours 12,50 €) et hôtel niv. 2 (40 000e client et école niv. 2 finie ; 24 000 € « Aile des suites » : rien ; 32 000 € « Spa et salon panoramique » : +20 suites à 450 €, 85 %, +7 650 € par aube, +3 % d'arrivées). Plaques toujours sur le site déjà retenu, bâtiment de base fini exigé, annexes (emprise, aucun octet de sauvegarde en plus). Propriétaire : lead-luau-developer.
+-- V1Level2.spec : tests du lot V1-6 (DEC-060, DEC-066, CONTENU_V1 §3.6) : agrandissements de fin de V1. École niv. 2 (20 000e client depuis le 2026-12-11, 30 000e avant, et hôtel ouvert ; 10 000 € « 2e tapis et jardin des neiges » : 19 élèves/min, cours 9 € ; 14 000 € « Club des moniteurs » : 20 élèves/min, cours 12,50 €) et hôtel niv. 2 (40 000e client et école niv. 2 finie ; 24 000 € « Aile des suites » : rien ; 32 000 € « Spa et salon panoramique » : +20 suites à 540 € (450 € avant le 2026-12-11), 85 %, +9 180 € par aube, +3 % d'arrivées). Plaques toujours sur le site déjà retenu, bâtiment de base fini exigé, annexes (emprise, aucun octet de sauvegarde en plus). Propriétaire : lead-luau-developer.
 -- Règles PURES (Utilities/V1Rules, V1Save, Config/V1Look) : aucun service. Le service (Services/V1Service : annexe posée au
 -- bon repère, avatars dégagés, plaques) se vérifie en Play (MET_Debug V1Steps SchoolL2 / HotelL2). Emprises : contrôle
 -- tools/studio/check_village_footprints.py (§11).
@@ -52,22 +52,22 @@ return function(test: TestKit.TestFn)
 
 	test("Config : prix, déblocages et effets des 4 plaques d'agrandissement", function()
 		local school, hotel = EconomyAlpha.V1.SchoolL2, EconomyAlpha.V1.HotelL2
-		Equal(school.UnlockSkiers, 30_000)
+		Equal(school.UnlockSkiers, 20_000)
 		Equal(school.Needs, "HotelOpen")
 		Equal(school.Steps[1].Price, 1_000_000)
 		Equal(school.Steps[2].Price, 1_400_000)
-		Equal(school.Steps[1].StudentsPerMin, 20)
-		Near(school.Steps[1].StudentShare :: number, 0.22, 1e-9)
-		Equal(school.Steps[1].LessonCents, 1_000)
-		Equal(school.Steps[2].StudentsPerMin, 22)
-		Near(school.Steps[2].StudentShare :: number, 0.25, 1e-9)
+		Equal(school.Steps[1].StudentsPerMin, 19)
+		Near(school.Steps[1].StudentShare :: number, 0.21, 1e-9)
+		Equal(school.Steps[1].LessonCents, 900)
+		Equal(school.Steps[2].StudentsPerMin, 20)
+		Near(school.Steps[2].StudentShare :: number, 0.23, 1e-9)
 		Equal(school.Steps[2].LessonCents, 1_250)
 		Equal(hotel.UnlockSkiers, 40_000)
 		Equal(hotel.Needs, "SchoolL2Done")
 		Equal(hotel.Steps[1].Price, 2_400_000)
 		Equal(hotel.Steps[2].Price, 3_200_000)
 		Equal(hotel.Rooms, 20)
-		Equal(hotel.NightCents, 45_000)
+		Equal(hotel.NightCents, 54_000)
 		Equal(school.OpenBonusCents, 0, "aucune prime d'ouverture (D11 : l'argent vient des clients)")
 		Equal(hotel.OpenBonusCents, 0)
 	end)
@@ -99,15 +99,15 @@ return function(test: TestKit.TestFn)
 	-- ===== Déblocage et plaques =====
 
 	test(
-		"Déblocage : école niv. 2 = 30 000e client ET hôtel ouvert ET école finie ; hôtel niv. 2 = 40 000e ET école niv. 2",
+		"Déblocage : école niv. 2 = 20 000e client ET hôtel ouvert ET école finie ; hôtel niv. 2 = 40 000e ET école niv. 2",
 		function()
 			local v1 = base(1)
-			Equal(V1Rules.Condition(v1, "SchoolL2", ctx(29_999)), "Clients30000")
-			Equal(V1Rules.Condition(v1, "SchoolL2", ctx(30_000)), "")
+			Equal(V1Rules.Condition(v1, "SchoolL2", ctx(19_999)), "Clients20000")
+			Equal(V1Rules.Condition(v1, "SchoolL2", ctx(20_000)), "")
 			local noHotel = withPlates(0, SCHOOL)
-			Equal(V1Rules.Condition(noHotel, "SchoolL2", ctx(30_000)), "NeedsHotelOpen")
+			Equal(V1Rules.Condition(noHotel, "SchoolL2", ctx(20_000)), "NeedsHotelOpen")
 			local noSchool = withPlates(0, HOTEL)
-			Equal(V1Rules.Condition(noSchool, "SchoolL2", ctx(30_000)), "NeedsSchoolOpen", "école pas finie : fermée")
+			Equal(V1Rules.Condition(noSchool, "SchoolL2", ctx(20_000)), "NeedsSchoolOpen", "école pas finie : fermée")
 			Equal(V1Rules.Condition(v1, "HotelL2", ctx(39_999)), "Clients40000")
 			Equal(V1Rules.Condition(v1, "HotelL2", ctx(40_000)), "NeedsSchoolL2Done", "école niv. 2 pas finie")
 			local both = withPlates(v1, SCHOOL_L2)
@@ -120,7 +120,7 @@ return function(test: TestKit.TestFn)
 		"Visible : une seule plaque, sur le site retenu ; rien tant que le bâtiment de base n'est pas commencé",
 		function()
 			Equal(
-				#V1Rules.Visible(0, ctx(30_000), LOOKS),
+				#V1Rules.Visible(0, ctx(20_000), LOOKS),
 				4,
 				"école et hôtel : une plaque par site, aucun agrandissement"
 			)
@@ -131,21 +131,21 @@ return function(test: TestKit.TestFn)
 				)
 			end
 			for site = 1, 2 do
-				local list = V1Rules.Visible(base(site), ctx(30_000), LOOKS)
+				local list = V1Rules.Visible(base(site), ctx(20_000), LOOKS)
 				Equal(#list, 1, "école niv. 2 : une plaque")
 				Equal(list[1].padId, `V1_SchoolL2_1_{if site == 1 then "A" else "B"}`)
 				Equal(list[1].site, site)
 				Equal(list[1].state, "Open")
 				Equal(list[1].price, 1_000_000)
 			end
-			local grey = V1Rules.Visible(base(2), ctx(15_000), LOOKS)
+			local grey = V1Rules.Visible(base(2), ctx(10_000), LOOKS)
 			Equal(#grey, 1)
 			Equal(grey[1].state, "Locked", "grise dès la moitié des clients")
-			Equal(grey[1].condition, "Clients30000")
-			Equal(#V1Rules.Visible(base(2), ctx(14_999), LOOKS), 0, "rien avant la moitié")
+			Equal(grey[1].condition, "Clients20000")
+			Equal(#V1Rules.Visible(base(2), ctx(9_999), LOOKS), 0, "rien avant la moitié")
 			-- École en cours (étape 3 manquante) : plaque grise « NeedsSchoolOpen » sur le site de l'école, aucune d'hôtel niv. 2.
 			local partial = V1Rules.WithSite(withPlates(withPlates(0, { "School1", "School2" }), HOTEL), "School", 2)
-			local list = V1Rules.Visible(partial, ctx(30_000), LOOKS)
+			local list = V1Rules.Visible(partial, ctx(20_000), LOOKS)
 			local found: { [string]: any } = {}
 			for _, entry in list do
 				found[entry.building] = entry
@@ -156,7 +156,7 @@ return function(test: TestKit.TestFn)
 			Equal(found.SchoolL2.condition, "NeedsSchoolOpen")
 			Nil(found.HotelL2, "hôtel niv. 2 caché tant que l'école niv. 2 n'est pas finie")
 			-- Étape 2 : la plaque suivante après l'étape 1.
-			local stepTwo = V1Rules.Visible(withPlates(base(1), { "SchoolL2_1" }), ctx(30_000), LOOKS)
+			local stepTwo = V1Rules.Visible(withPlates(base(1), { "SchoolL2_1" }), ctx(20_000), LOOKS)
 			Equal(stepTwo[1].padId, "V1_SchoolL2_2_A")
 			Equal(stepTwo[1].price, 1_400_000)
 			-- École niv. 2 finie : l'hôtel niv. 2 prend le relais.
@@ -171,28 +171,28 @@ return function(test: TestKit.TestFn)
 
 	test("CheckBuy : ordre des refus, jamais de choix de site, aucun achat sans bâtiment fini", function()
 		local v1 = base(1)
-		local ok, refusal, price, plate, site = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(30_000), LOOKS)
+		local ok, refusal, price, plate, site = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(20_000), LOOKS)
 		True(ok and refusal == nil)
 		Equal(price, 1_000_000)
 		Equal(plate, "SchoolL2_1")
 		Equal(site, 1)
-		local _, wrongSite = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_B", ctx(30_000), LOOKS)
+		local _, wrongSite = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_B", ctx(20_000), LOOKS)
 		Equal(wrongSite, "Invalid", "autre site que celui de l'école : refusé")
-		local _, wrongSiteB = V1Rules.CheckBuy(base(2), "V1_SchoolL2_1_A", ctx(30_000), LOOKS)
+		local _, wrongSiteB = V1Rules.CheckBuy(base(2), "V1_SchoolL2_1_A", ctx(20_000), LOOKS)
 		Equal(wrongSiteB, "Invalid")
-		local _, clients = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(29_999), LOOKS)
+		local _, clients = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(19_999), LOOKS)
 		Equal(clients, "Locked")
-		local _, funds, fundsPrice = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(30_000, 999_999), LOOKS)
+		local _, funds, fundsPrice = V1Rules.CheckBuy(v1, "V1_SchoolL2_1_A", ctx(20_000, 999_999), LOOKS)
 		Equal(funds, "Funds")
 		Equal(fundsPrice, 1_000_000)
-		local _, noBase = V1Rules.CheckBuy(withPlates(0, HOTEL), "V1_SchoolL2_1_A", ctx(30_000), LOOKS)
+		local _, noBase = V1Rules.CheckBuy(withPlates(0, HOTEL), "V1_SchoolL2_1_A", ctx(20_000), LOOKS)
 		Equal(noBase, "Locked", "école pas finie")
-		local _, order = V1Rules.CheckBuy(v1, "V1_SchoolL2_2_A", ctx(30_000), LOOKS)
+		local _, order = V1Rules.CheckBuy(v1, "V1_SchoolL2_2_A", ctx(20_000), LOOKS)
 		Equal(order, "Locked", "étape 2 avant l'étape 1")
 		local owned = withPlates(v1, { "SchoolL2_1" })
-		local _, again = V1Rules.CheckBuy(owned, "V1_SchoolL2_1_A", ctx(30_000), LOOKS)
+		local _, again = V1Rules.CheckBuy(owned, "V1_SchoolL2_1_A", ctx(20_000), LOOKS)
 		Equal(again, "Owned")
-		local okTwo, _, priceTwo = V1Rules.CheckBuy(owned, "V1_SchoolL2_2_A", ctx(30_000), LOOKS)
+		local okTwo, _, priceTwo = V1Rules.CheckBuy(owned, "V1_SchoolL2_2_A", ctx(20_000), LOOKS)
 		True(okTwo)
 		Equal(priceTwo, 1_400_000)
 		-- Hôtel niv. 2 : école niv. 2 finie exigée.
@@ -233,19 +233,19 @@ return function(test: TestKit.TestFn)
 	-- ===== Effets =====
 
 	test(
-		"École : l'étape 1 de l'école niv. 2 sert tout de suite (20 élèves/min, cours 10 €), l'étape 2 passe à 22 et 12,50 €",
+		"École : l'étape 1 de l'école niv. 2 sert tout de suite (19 élèves/min, cours 9 €), l'étape 2 passe à 20 et 12,50 €",
 		function()
 			local v1 = base(1)
 			local before = V1Rules.SchoolEnv(v1) :: any
 			Equal(before.studentsPerMinute, 18)
 			Equal(before.lessonCents, 650)
 			local one = V1Rules.SchoolEnv(withPlates(v1, { "SchoolL2_1" })) :: any
-			Equal(one.studentsPerMinute, 20)
-			Near(one.share, 0.22, 1e-9)
-			Equal(one.lessonCents, 1_000)
+			Equal(one.studentsPerMinute, 19)
+			Near(one.share, 0.21, 1e-9)
+			Equal(one.lessonCents, 900)
 			local two = V1Rules.SchoolEnv(withPlates(v1, SCHOOL_L2)) :: any
-			Equal(two.studentsPerMinute, 22)
-			Near(two.share, 0.25, 1e-9)
+			Equal(two.studentsPerMinute, 20)
+			Near(two.share, 0.23, 1e-9)
 			Equal(two.lessonCents, 1_250)
 			-- École pas finie : le niveau 2 (sauvegarde éditée) n'améliore rien.
 			local edited = V1Rules.SchoolEnv(withPlates(withPlates(0, { "School1" }), SCHOOL_L2)) :: any
@@ -254,7 +254,7 @@ return function(test: TestKit.TestFn)
 	)
 
 	test(
-		"Hôtel : +20 suites à 450 € seulement à la dernière étape (10 404 € par aube), +7 % d'arrivées",
+		"Hôtel : +20 suites à 540 € seulement à la dernière étape (11 934 € par aube), +7 % d'arrivées",
 		function()
 			local v1 = withPlates(base(1), SCHOOL_L2)
 			local level1 = V1Rules.HotelEnv(v1) :: any
@@ -268,9 +268,9 @@ return function(test: TestKit.TestFn)
 			local full = V1Rules.HotelEnv(withPlates(v1, { "HotelL2_1", "HotelL2_2" })) :: any
 			Equal(#full.blocks, 2)
 			Equal(full.blocks[2].rooms, 20)
-			Equal(full.blocks[2].nightCents, 45_000)
-			Equal(V1Rules.HotelNightCents(full, 3), 1_040_400, "2 754 € + 7 650 € = 10 404 €")
-			Equal(V1Rules.HotelNightCents(full, 5), 1_040_400, "au-delà de 3 flocons : occupation de 85 %")
+			Equal(full.blocks[2].nightCents, 54_000)
+			Equal(V1Rules.HotelNightCents(full, 3), 1_193_400, "2 754 € + 9 180 € = 11 934 €")
+			Equal(V1Rules.HotelNightCents(full, 5), 1_193_400, "au-delà de 3 flocons : occupation de 85 %")
 			Near(full.arrivalsPct, 7, 1e-9)
 			Nil(V1Rules.HotelEnv(withPlates(0, { "HotelL2_1", "HotelL2_2" })), "hôtel pas fini : rien")
 		end
