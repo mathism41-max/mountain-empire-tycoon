@@ -1,5 +1,7 @@
 # Collection de lancement : revue complète, objet par objet (sortie du 16/01/2027)
 
+> **DEC-161 (2026-12-11) : sortie allégée.** Ce document reste la référence de la liste de 65 (DEC-156), mais **la sortie n'en garde qu'environ 40** : 34 de ces 65 objets + 6 entrées déjà modélisées, le lance-boules étant la seule famille complète ; les 3 Limited de coffre (§6) passent en événement plus tard ; le système de glisse (luges, planches) et la motoneige de coffre passent en mise à jour. Liste, raisons, chiffres et drapeaux : `docs/design/SORTIE_ALLEGEE.md`. Rien n'est supprimé du catalogue.
+
 Propriétaire : game-economy-designer · Relecteurs : Studio Director, lead-luau-developer (Catalog, LaunchPool, sauvegarde), art-blender-artist (charges) · Dernière mise à jour : 2026-12-11 · Statut : **proposition**. Aucune Config, aucun modèle, aucun son n'est modifié.
 
 Cadre : DEC-152 (rien d'incomplet dans les coffres), DEC-153 (collection plus petite mais 100 % finie), DEC-154 (familles en plusieurs raretés : lance-boules, motoneige, luge, puis skis, planche, traînée de flocons, aura de givre, validées le 11/12), DEC-155 (Marcel Légendaire, 1er cadeau = ×2 + lagopède), DEC-106 (Limited de coffre), DEC-116 (obtention animée), DEC-120 (garde-fou de 2,5 semaines), DEC-147 (Héritage de Steve : jamais en coffre), DEC-149 et DEC-150 (effets par rareté).
