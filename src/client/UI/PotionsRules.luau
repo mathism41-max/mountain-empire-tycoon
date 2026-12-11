@@ -113,7 +113,8 @@ function PotionsRules.OfferArmed(openedAt: unknown, now: unknown, armSeconds: nu
 	if typeof(openedAt) ~= "number" or typeof(now) ~= "number" or openedAt ~= openedAt or now ~= now then
 		return false
 	end
-	return now - openedAt >= (armSeconds or PotionsRules.OfferArmSeconds)
+	-- 1e-6 : 100.6 - 100 vaut 0.5999… en flottant ; « au délai » doit compter comme armé.
+	return now - openedAt >= (armSeconds or PotionsRules.OfferArmSeconds) - 1e-6
 end
 
 -- Propositions : candidats qu'on peut lancer MAINTENANT (`canUse(id)` : ConsumableViewRules.Check de la vue). Un objet
