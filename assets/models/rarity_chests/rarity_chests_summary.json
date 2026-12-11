@@ -1,0 +1,86 @@
+{
+ "MET_ChestRarity_Common_A": {
+  "rarity": "Common",
+  "tris": 1474,
+  "parts": 7,
+  "size": [
+   4.95,
+   4.0,
+   3.58
+  ],
+  "kb": 67,
+  "ok": true
+ },
+ "MET_ChestRarity_Rare_A": {
+  "rarity": "Rare",
+  "tris": 1890,
+  "parts": 6,
+  "size": [
+   5.2,
+   4.23,
+   3.67
+  ],
+  "kb": 71,
+  "ok": true
+ },
+ "MET_ChestRarity_Epic_A": {
+  "rarity": "Epic",
+  "tris": 2344,
+  "parts": 6,
+  "size": [
+   5.74,
+   4.65,
+   4.08
+  ],
+  "kb": 82,
+  "ok": true
+ },
+ "MET_ChestRarity_Legendary_A": {
+  "rarity": "Legendary",
+  "tris": 2572,
+  "parts": 6,
+  "size": [
+   6.16,
+   5.27,
+   4.25
+  ],
+  "kb": 86,
+  "ok": true
+ },
+ "MET_ChestRarity_Mythic_A": {
+  "rarity": "Mythic",
+  "tris": 2370,
+  "parts": 7,
+  "size": [
+   7.27,
+   5.74,
+   5.17
+  ],
+  "kb": 91,
+  "ok": true
+ },
+ "MET_ChestRarity_Divine_A": {
+  "rarity": "Divine",
+  "tris": 2662,
+  "parts": 6,
+  "size": [
+   8.43,
+   6.39,
+   4.54
+  ],
+  "kb": 97,
+  "ok": true
+ },
+ "MET_ChestRarity_Limited_A": {
+  "rarity": "Limited",
+  "tris": 2350,
+  "parts": 8,
+  "size": [
+   6.84,
+   6.08,
+   4.75
+  ],
+  "kb": 91,
+  "ok": true
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "name": "MET_ChestRarity_Common_A",
+ "rarity": "Common",
+ "triangles": 1474,
+ "parts": {
+  "MET_ChestRarity_Common_A_Base_WoodGreen": 252,
+  "MET_ChestRarity_Common_A_Base_WoodLight": 188,
+  "MET_ChestRarity_Common_A_Glow_Light": 60,
+  "MET_ChestRarity_Common_A_Hinge_Iron": 360,
+  "MET_ChestRarity_Common_A_Lid_Iron": 232,
+  "MET_ChestRarity_Common_A_Lid_WoodGreen": 168,
+  "MET_ChestRarity_Common_A_Lid_WoodLight": 214
+ },
+ "size_studio": [
+  4.95,
+  4.0,
+  3.58
+ ],
+ "markers": {
+  "GlowCenter": [
+   -0.015,
+   2.08,
+   0.03
+  ],
+  "BeamOrigin": [
+   -0.015,
+   2.65,
+   0.03
+  ],
+  "LidHinge": [
+   -0.015,
+   2.37,
+   1.69
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}

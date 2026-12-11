@@ -1,0 +1,39 @@
+{
+ "name": "MET_ChestRarity_Rare_A",
+ "rarity": "Rare",
+ "triangles": 1890,
+ "parts": {
+  "MET_ChestRarity_Rare_A_Base_WoodLight": 252,
+  "MET_ChestRarity_Rare_A_Glow_Light": 60,
+  "MET_ChestRarity_Rare_A_Hinge_Iron": 236,
+  "MET_ChestRarity_Rare_A_Hinge_IronBlue": 608,
+  "MET_ChestRarity_Rare_A_Lid_IronBlue": 470,
+  "MET_ChestRarity_Rare_A_Lid_WoodLight": 264
+ },
+ "size_studio": [
+  5.2,
+  4.23,
+  3.67
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.2,
+   0.006
+  ],
+  "BeamOrigin": [
+   0.0,
+   2.77,
+   0.006
+  ],
+  "LidHinge": [
+   0.0,
+   2.49,
+   1.716
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}

@@ -1,0 +1,39 @@
+{
+ "name": "MET_ChestRarity_Legendary_A",
+ "rarity": "Legendary",
+ "triangles": 2572,
+ "parts": {
+  "MET_ChestRarity_Legendary_A_Base_GiltDeep": 252,
+  "MET_ChestRarity_Legendary_A_Glow_Light": 60,
+  "MET_ChestRarity_Legendary_A_Hinge_Gilt": 1244,
+  "MET_ChestRarity_Legendary_A_Hinge_GiltDeep": 20,
+  "MET_ChestRarity_Legendary_A_Lid_Gilt": 698,
+  "MET_ChestRarity_Legendary_A_Lid_GiltDeep": 298
+ },
+ "size_studio": [
+  6.16,
+  5.27,
+  4.25
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.63,
+   0.045
+  ],
+  "BeamOrigin": [
+   0.0,
+   3.2,
+   0.045
+  ],
+  "LidHinge": [
+   0.0,
+   2.92,
+   1.905
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}

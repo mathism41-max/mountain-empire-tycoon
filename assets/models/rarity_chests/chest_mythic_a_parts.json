@@ -1,0 +1,40 @@
+{
+ "name": "MET_ChestRarity_Mythic_A",
+ "rarity": "Mythic",
+ "triangles": 2370,
+ "parts": {
+  "MET_ChestRarity_Mythic_A_Base_Ruby": 204,
+  "MET_ChestRarity_Mythic_A_Glow_Light": 60,
+  "MET_ChestRarity_Mythic_A_Hinge_RubyGlow": 24,
+  "MET_ChestRarity_Mythic_A_Hinge_RubyLight": 1120,
+  "MET_ChestRarity_Mythic_A_Lid_Ruby": 234,
+  "MET_ChestRarity_Mythic_A_Lid_RubyGlow": 14,
+  "MET_ChestRarity_Mythic_A_Lid_RubyLight": 714
+ },
+ "size_studio": [
+  7.27,
+  5.74,
+  5.17
+ ],
+ "markers": {
+  "GlowCenter": [
+   0.0,
+   2.73,
+   0.0
+  ],
+  "BeamOrigin": [
+   0.0,
+   3.3,
+   0.0
+  ],
+  "LidHinge": [
+   0.0,
+   3.02,
+   1.91
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-11"
+}
