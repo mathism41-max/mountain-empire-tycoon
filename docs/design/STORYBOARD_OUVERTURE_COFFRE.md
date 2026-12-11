@@ -168,3 +168,8 @@ Recommandation complète (A + V3) : environ **6 jours**, avant le gel du 26/12. 
 1. Toutes les ouvertures durent **environ 8 s ou plus**, Commun, Rare et Épique compris (la longueur de la cinématique Limited actuelle est la bonne). La version courte de 3 s est abandonnée ; les durées de DEC-160 restent la référence, plutôt vers le haut.
 2. Révélation **« type animé » (V3) pour Légendaire, Mythique et Divin** (et Limited) ; V1 « la plongée », allongée, pour Commun, Rare et Épique.
 3. Geste du personnage : **l avatar du joueur** fait une pose pendant la séquence animée (Légendaire, Mythique, Divin, Limited) ; choix du créateur à 22 h 42 (« Fais » sur la recommandation).
+
+### Mise à jour du créateur (2026-12-11, 22 h 52)
+- Chaque rareté est **allongée d'environ ×1,2 à ×1,5**. Tout reste passable, mais la plupart des joueurs regarderont l'animation en entier (sauf quand on enchaîne les coffres).
+- Le **« type animé » (V3) est reporté à plus tard**, à creuser ; le geste de l'avatar, lié à V3, part avec lui. Pour la sortie, toutes les raretés utilisent **V1 « la plongée »**, allongée, avec plus d'étages pour les plus rares.
+- Durées de travail proposées par le Studio Director (au milieu de la fourchette, environ ×1,35 sur une base de 8 s) : Commun 8 s, Rare 9 s, Épique 10 s, Légendaire 11,5 s, Mythique 13 s, Divin 14,5 s, Limited 15 s. Le bouton « passer » reste dispo dès 1,5 s, et une version courte sert seulement à l'ouverture en série.
