@@ -1342,3 +1342,10 @@ Complément DEC-141 (05:06) : le grand chalet perd ses plaques par morceau (11 m
 
 ## DEC-142 — Date de sortie : samedi 16 janvier 2027 (créateur, 2026-12-11, 05:09 heure de Paris)
 Sortie fixée au **16/01/2027** (chiffrage `docs/design/CHIFFRAGE_NOUVEAU_DEBUT.md`). Le créateur veut qu'on lui **propose de l'avancer** si c'est possible : point d'étape après le test PS5 du 31/12 (avancer au 9/01 si les lots 0 à 11 sont finis et verts).
+
+## DEC-143 — Économie du nouveau début et quartiers (créateur, 2026-12-11, 05:49-05:51 heure de Paris)
+Réponses du créateur aux 3 questions de `docs/design/NOUVEAU_DEBUT_ECONOMIE.md` : « Oui, je dis oui aux 3 questions sur les prix du nouveau début. »
+1. Buvette (`MulledWineStand`) à **9 000 €** pour un nouveau départ, au lieu de 30 000 €.
+2. Prime du café **4 000 → 1 500 €**, et **+2 500 €** au nouvel objectif « Embauche ta 1re employée » (Léa) ; total des primes inchangé.
+3. Quartiers de renommée 6 à 10 ouverts aux **niveaux 48, 51, 54, 57 et 60 de l'arche**. Précision : « je veux toujours que chaque quartier amène plus de visiteurs. Il faudra donc activer la courbe de renommée. » Donc +3, +4, +5, +6 et +7 % de visiteurs (DEC-098 option A gardée), et **courbe B allumée à la sortie** (déjà voulu le 11/12, réglages à rediscuter avant). L'Économie doit resimuler ces % avec l'ouverture par l'arche avant tout code.
+Imports du 11/12 (05:48, « c'est parfait comme ça » ; « pour les 2 chalets et l'arbre, on importe ça, comme ça ») : arche B, place, navettes, quai, voie, heurtoir, chalets dans l'arbre A et B (18 modèles).
