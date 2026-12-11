@@ -87,6 +87,12 @@ function ObjectiveService.Complete(player: Player, objectiveId: unknown): (boole
 	if not ok or objective == nil then
 		return false, refusal
 	end
+	-- Lot 4 : café payé au tarif du nouveau départ -> repère sauvegardé (NewStartEconomy.CafeMarkerId), lu par
+	-- NewStartService pour réserver HireFirst aux nouveaux départs (jamais payé, jamais affiché).
+	local marker = NewStartEconomy.MarkerAfter(objective.id, on)
+	if marker and completed[marker] == nil then
+		completed[marker] = os.time()
+	end
 	publish(player, completed)
 	PlayerDataService.MarkDirty(player)
 	print(`[Objective] {player.UserId} a réussi {objective.id} : +{Format.Money(objective.reward)}`)

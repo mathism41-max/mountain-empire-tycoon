@@ -63,6 +63,8 @@ local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local GuideRules = require(Utilities:WaitForChild("GuideRules"))
 local Format = require(Utilities:WaitForChild("Format"))
+local NewStartEconomy = require(Utilities:WaitForChild("NewStartEconomy"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local Limits = require(Config:WaitForChild("Limits"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
@@ -673,7 +675,8 @@ local function refreshWallet()
 		lastCents = cents
 	end
 	local current = player:GetAttribute(ATTR.CurrentObjective)
-	local objective = EconomyRules.GetObjective(current)
+	-- Nouveau début, lot 4 (DEC-143) : prime affichée = prime versée (café 1 500 € drapeau allumé ; éteint : Config).
+	local objective = NewStartEconomy.DisplayObjective(current, NewStartLayout.IsOn())
 	if objective and objective.gift ~= nil and objective.reward == 0 then
 		-- Phase 3 : récompense OBJET (repère offert, aucun argent) : « (cadeau : Arche d'accueil) ».
 		local giftSpec = Buildings.Specs[objective.gift]

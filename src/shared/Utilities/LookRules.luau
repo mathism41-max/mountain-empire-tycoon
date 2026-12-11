@@ -26,6 +26,7 @@ local BuildGeometry = require(script.Parent.BuildGeometry)
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local NewStartLayout = require(script.Parent.NewStartLayout)
 local PadPlaces = require(script.Parent.PadPlaces)
 local PadRules = require(script.Parent.PadRules)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
@@ -529,7 +530,7 @@ function LookRules.IsFree(at: Vector2, half: number, objects: { LookObject }): b
 	if SpotRules.AlleyDistance(p) < (ValleyTemplate.AlleyHalfWidth + half) * S then
 		return false
 	end
-	for _, spot in ValleyTemplate.EmplacementList do
+	for _, spot in NewStartLayout.EmplacementList() do
 		if spot.place == "Front" and SpotRules.InSpot(spot, p, half * S) then
 			return false
 		end
@@ -598,7 +599,7 @@ function LookRules.Place(offer: LookOffer, objects: { LookObject }): PadPlaces.P
 		return fromFront(offer, PadPlaces.FrontOf("TBar", 0, half, Vector2.new(anchor.x, anchor.z) / S))
 	end
 	local spot = anchor.spot
-	if spot ~= nil and ValleyTemplate.Emplacements[spot] ~= nil then
+	if spot ~= nil and NewStartLayout.Emplacement(spot) ~= nil then
 		local front = PadPlaces.FrontOf(spot, 0, half)
 		if front and LookRules.IsFree(front.at, half, objects) then
 			return fromFront(offer, front)

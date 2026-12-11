@@ -6,7 +6,13 @@
 -- HeritageCinematic.OnPadBought), comme aujourd'hui. Aucune Remote, aucune nouvelle clé de sauvegarde : le café et
 -- les clients sont comptés pour la SESSION (un départ avant la cinématique : le garde-fou de 2:10 la relance).
 -- Lancement par HeritageCinematic.Play (« déjà vu » écrit et sauvegardé AVANT l'ordre, téléski de Steve restauré).
--- Pas encore fait (lot 4) : OpenTBar accordé par la fin de la cinématique, nouvel ordre des plaques.
+-- Lot 4 : le téléski (OpenTBar, « Offert ») est ACCORDÉ à la fin de la cinématique : accusé du client (finie, passée ou
+-- désactivée : CinematicService.SeenReceived) ou, faute d'accusé, NewStartProgression.GrantFallbackSeconds après
+-- l'ordre ; au chargement si « L'héritage » a été vue dans une session précédente. Le serveur décide seul : un faux
+-- accusé ne fait qu'avancer ce que « Passer » permet déjà. L'accord passe par le signal LiftGrantDue (PadService.
+-- GrantLift : même effet que la plaque, 0 €). Avant lui, la station accueille sans téléski (VisitorRules, liftClosed).
+-- Objectif HireFirst réservé aux nouveaux départs (café payé 1 500 € : NewStartEconomy.CafePaidOldRate) ; ligne
+-- d'objectif publiée dans l'attribut Player HireFirstGoal (UI/NewStartGoalUi).
 -- Lot 2 (DEC-143) : objectif HireFirst (« Embauche ta 1re employée », +2 500 €, Utilities/NewStartEconomy) validé à
 -- l'EMBAUCHE d'un 1er employé pendant le Réveil (CrewService.CrewChanged), jamais au chargement (un ancien profil qui
 -- avait déjà Léa ne reçoit rien en plus : relevé des embauches au chargement, NewStartRules.HireFirstDue, QA 2026-12-11). Décor fixe de la place et du quai (Config/NewStart.PlaceDecor : quai, abri,
@@ -18,6 +24,7 @@
 --   NewStartService.OnServedByHand(player)       -- CounterService, après un encaissement à la main validé
 --   NewStartService.GetDebug(player): { [string]: any }?
 --   NewStartService.RebuildPlaza(player): boolean  -- MET_Debug « NewStart » : décor de la place refait
+--   NewStartService.LiftGrantDue : Signal<(Player)>  -- lot 4 : accorder OpenTBar maintenant (écouté par PadService)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,7 +39,9 @@ local NewStart = require(Shared.Config.NewStart)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
+local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local PadRules = require(Shared.Utilities.PadRules)
+local Signal = require(Shared.Utilities.Signal)
 local VillageMarkers = require(Shared.Utilities.VillageMarkers)
 local World = require(Shared.Config.World)
 
@@ -44,21 +53,72 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ValleyService = require(script.Parent.ValleyService)
 
 local CAFE_PAD = "CafeCrepes"
+local LEA_PAD = "HireTickets"
 local TICK_SECONDS = 1
+local GRANT_RETRY_SECONDS = 2 -- accord refusé (piste absente, vallée pas encore occupée) : nouvel essai
+local PATTR = ClientContract.PlayerAttributes
 
-type State = { cafeAt: number?, served: number, fired: boolean, reason: string? }
+-- `cineAt` : ordre de la cinématique envoyé pendant cette session (os.clock) ; `acked` : accusé « Heritage » reçu.
+type State = {
+	cafeAt: number?,
+	served: number,
+	fired: boolean,
+	reason: string?,
+	cineAt: number?,
+	acked: boolean,
+	grantTryAt: number?,
+}
 
 local NewStartService = {}
+
+NewStartService.LiftGrantDue = Signal.new() :: Signal.Signal<Player>
 
 local states: { [Player]: State } = {}
 
 local function stateOf(player: Player): State
 	local state = states[player]
 	if state == nil then
-		state = { cafeAt = nil, served = 0, fired = false, reason = nil }
+		state = {
+			cafeAt = nil,
+			served = 0,
+			fired = false,
+			reason = nil,
+			cineAt = nil,
+			acked = false,
+			grantTryAt = nil,
+		}
 		states[player] = state
 	end
 	return state
+end
+
+-- Lot 4 : accorder le téléski ? (fin de la cinématique, ou délai de secours, ou vue lors d'une session précédente.)
+local function checkGrant(player: Player, state: State, profile: any)
+	local data = profile.Data
+	local seen = CinematicService.HasSeen(player, HeritageConfig.SeenId)
+	local cineAt = state.cineAt
+	local fallback = seen
+		and (
+			(cineAt == nil and not state.fired) -- vue avant cette session (départ pendant la cinématique)
+			or (cineAt ~= nil and os.clock() - cineAt >= NewStartProgression.GrantFallbackSeconds)
+		)
+	local due = NewStartProgression.LiftGrantDue({
+		on = true,
+		awakening = PadRules.IsActive(data.onboarding),
+		granted = data.onboarding.pads[NewStartProgression.GrantPad] ~= nil,
+		heritageSeen = seen,
+		acked = state.acked,
+		fallbackDue = fallback,
+	})
+	if not due then
+		return
+	end
+	local now = os.clock()
+	if state.grantTryAt ~= nil and now - state.grantTryAt < GRANT_RETRY_SECONDS then
+		return
+	end
+	state.grantTryAt = now
+	NewStartService.LiftGrantDue:Fire(player)
 end
 
 local function check(player: Player)
@@ -66,12 +126,13 @@ local function check(player: Player)
 		return
 	end
 	local state = stateOf(player)
-	if state.fired then
-		return
-	end
 	local profile = PlayerDataService.GetProfile(player)
 	local playSeconds = PlayerDataService.GetPlayTime(player)
 	if profile == nil or playSeconds == nil then
+		return
+	end
+	checkGrant(player, state, profile)
+	if state.fired then
 		return
 	end
 	local due, reason = NewStartRules.CinematicDue({
@@ -91,9 +152,14 @@ local function check(player: Player)
 		`[NewStart] {player.UserId} : cinématique « L'héritage » ({reason}, {state.served} client(s) après le café)`
 	)
 	task.spawn(function()
-		local ok, err = pcall(HeritageCinematic.Play, player)
+		local ok, played = pcall(HeritageCinematic.Play, player)
 		if not ok then
-			warn(`[NewStart] lancement de la cinématique en erreur pour {player.UserId} : {err}`)
+			warn(`[NewStart] lancement de la cinématique en erreur pour {player.UserId} : {played}`)
+		end
+		-- Ordre parti (ou refusé) : le délai de secours de l'accord du téléski court à partir d'ici.
+		local current = states[player]
+		if current == state then
+			state.cineAt = os.clock()
 		end
 	end)
 end
@@ -120,6 +186,9 @@ function NewStartService.OnServedByHand(player: Player)
 	end
 end
 
+-- Relevé des embauches au chargement (défini plus bas, avec l'objectif HireFirst).
+local hiredAtLoadOf: (Player) -> boolean?
+
 -- MET_Debug « NewStart » : état de la session (lecture seule).
 function NewStartService.GetDebug(player: Player): { [string]: any }?
 	local state = states[player]
@@ -132,6 +201,9 @@ function NewStartService.GetDebug(player: Player): { [string]: any }?
 		served = state.served,
 		fired = state.fired,
 		reason = state.reason,
+		cineSecondsAgo = if state.cineAt then math.floor(os.clock() - state.cineAt) else nil,
+		acked = state.acked,
+		hiredAtLoad = hiredAtLoadOf(player),
 	}
 end
 
@@ -167,6 +239,10 @@ resetHiredAtLoad = function(player: Player)
 	hiredAtLoad[player] = if PlayerDataService.GetProfile(player) then anyHired(player) else nil
 end
 
+hiredAtLoadOf = function(player: Player): boolean?
+	return hiredAtLoad[player]
+end
+
 local function onCrewChanged(player: Player)
 	if not NewStartLayout.IsOn() then
 		return
@@ -180,6 +256,8 @@ local function onCrewChanged(player: Player)
 		hiredNow = anyHired(player),
 		hiredAtLoad = hiredAtLoad[player],
 		completed = ObjectiveService.IsCompleted(player, NewStartEconomy.HireFirstId :: any),
+		-- Lot 4 : café payé 4 000 € (ancien début) : pas de +2 500 € (total des primes 6 000 €).
+		cafeOldRate = NewStartEconomy.CafePaidOldRate(profile.Data.objectivesCompleted),
 	}
 	local due = NewStartRules.HireFirstDue(input)
 	if input.hiredAtLoad == nil and input.awakening and input.hiredNow and not input.completed then
@@ -190,6 +268,26 @@ local function onCrewChanged(player: Player)
 		if not ok then
 			warn(`[NewStart] {player.UserId} : prime HireFirst non versée ({refusal})`)
 		end
+	end
+end
+
+-- Lot 4 : ligne d'objectif HireFirst (attribut HireFirstGoal : "" | "Open" | "Done" ; absent drapeau éteint).
+local function publishGoal(player: Player)
+	local value: string? = nil
+	local profile = PlayerDataService.GetProfile(player)
+	if NewStartLayout.IsOn() and profile ~= nil then
+		local data = profile.Data :: any
+		local work = PadRules.Visible(data.onboarding, NewStartProgression.Config(true)).Work
+		value = NewStartRules.HireFirstGoal({
+			completed = data.objectivesCompleted[NewStartEconomy.HireFirstId] ~= nil,
+			awakening = PadRules.IsActive(data.onboarding),
+			hiredAtLoad = hiredAtLoad[player],
+			cafeOldRate = NewStartEconomy.CafePaidOldRate(data.objectivesCompleted),
+			leaPadCurrent = work ~= nil and work.id == LEA_PAD,
+		})
+	end
+	if player:GetAttribute(PATTR.HireFirstGoal) ~= value then
+		player:SetAttribute(PATTR.HireFirstGoal, value)
 	end
 end
 
@@ -309,6 +407,17 @@ function NewStartService.Start()
 		end
 	end
 	CrewService.CrewChanged:Connect(onCrewChanged)
+	-- Lot 4 : fin de la cinématique « L'héritage » (accusé du client : finie, passée ou désactivée) -> téléski accordé.
+	CinematicService.SeenReceived:Connect(function(player: Player, id: string)
+		if id ~= HeritageConfig.SeenId or not NewStartLayout.IsOn() then
+			return
+		end
+		stateOf(player).acked = true
+		local ok, err = pcall(check, player)
+		if not ok then
+			warn(`[NewStart] {err}`)
+		end
+	end)
 	ValleyService.ValleyOccupied:Connect(function(player: Player, index: number)
 		local ok, err = pcall(buildPlaza, player, index)
 		if not ok then
@@ -327,13 +436,15 @@ function NewStartService.Start()
 	task.spawn(function()
 		while true do
 			task.wait(TICK_SECONDS)
-			if NewStartLayout.IsOn() then
-				for _, player in Players:GetPlayers() do
+			local on = NewStartLayout.IsOn()
+			for _, player in Players:GetPlayers() do
+				if on then
 					local ok, err = pcall(check, player)
 					if not ok then
 						warn(`[NewStart] {err}`)
 					end
 				end
+				publishGoal(player) -- éteint : attribut retiré
 			end
 		end
 	end)

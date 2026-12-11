@@ -437,8 +437,10 @@ end
 
 -- La simulation tourne seulement station ouverte, avec au moins une ligne (remontée et piste mesurées) : une
 -- ouverture forcée en Studio sans piste ni remontée ne fait venir personne.
+-- Nouveau début, lot 4 : `liftClosed` (téléski pas encore accordé) : la station accueille aussi (arrivées, guichet,
+-- café), les skieurs servis attendent à la gare aval (ChooseLine, Step).
 function VisitorRules.CanRun(env: StationEnv): boolean
-	return env.open and (tbarRunnable(env) or chairRunnable(env))
+	return (env.open and (tbarRunnable(env) or chairRunnable(env))) or env.liftClosed == true
 end
 
 -- Attentes estimées (secondes) avant de monter : file x intervalle, plus l'horloge en cours.
@@ -454,6 +456,9 @@ end
 -- aucune ligne n'est utilisable.
 function VisitorRules.ChooseLine(state: SimState, env: StationEnv): ("TBar" | "Chair")?
 	local tbar, chair = tbarRunnable(env), chairRunnable(env)
+	if env.liftClosed == true and not tbar and not chair then
+		return "TBar" -- lot 4 : file à la gare aval du téléski qui va ouvrir
+	end
 	if tbar and chair then
 		return if VisitorRules.ChairWait(state) <= VisitorRules.TBarWait(state, env) then "Chair" else "TBar"
 	elseif chair then
@@ -1595,7 +1600,8 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	-- 2. Téléski : une perche toutes les LiftInterval(niveau) secondes, un skieur par perche.
 	-- Refonte : capacité calculée par le serveur (skieurs/min, non entière) : crédit de perches.
 	-- 2026-12-08 : dameuse en route (env.liftsPaused) : aucune remontée n'embarque (la file attend, la piste se vide).
-	local liftsPaused = env.liftsPaused == true
+	-- Lot 4 : téléski pas encore accordé (liftClosed) : personne n'embarque, la file attend l'ouverture.
+	local liftsPaused = env.liftsPaused == true or env.liftClosed == true
 	-- Arbre v2, REM_SA : files partagées entre les deux remontées en service (avant l'embarquement).
 	if env.sharedQueues == true and tbarRunnable(env) and chairRunnable(env) then
 		shareQueues(state)
@@ -1668,7 +1674,10 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	for _, visitor in table.clone(state.visitors) do
 		local stage = visitor.stage
 		if stage == S.LiftQueue or stage == S.ChairQueue then
-			visitor.wait += 1
+			-- Lot 4 : l'attente de l'ouverture du téléski ne compte pas (pas de malus d'attente ni de note).
+			if env.liftClosed ~= true then
+				visitor.wait += 1
+			end
 			-- Arbre v2, SER_SB : le serveur d'Émile passe dans la file (une commande au plus par visite).
 			if env.queueSales ~= nil then
 				earned += queueSale(state, env, report, visitor)

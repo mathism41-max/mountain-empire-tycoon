@@ -75,6 +75,7 @@ local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayo
 local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
+local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
@@ -288,7 +289,8 @@ local function iconFor(info: RefonteView.PadInfo): string
 	if v1Plate then
 		return VillageText.V1IconFor(v1Plate) -- école de ski (V1-2) : icônes déjà dessinées, pas l'attribut Icon
 	end
-	local spec = PadRules.Spec(info.id)
+	-- Lot 4 : la plaque « Buvette » n'existe que dans le parcours du nouveau début (NewStartProgression).
+	local spec = NewStartProgression.Spec(info.id, NewStartLayout.IsOn())
 	-- Embauche et renfort AVANT l'attribut Icon (qui vaut le poste, « Tickets ») : pictogramme d'embauche (lot U1-UI-2,
 	-- l'étoile s'affichait faute de clé « Tickets »).
 	if spec and (spec.effect == "Hire" or spec.effect == "Renfort") then

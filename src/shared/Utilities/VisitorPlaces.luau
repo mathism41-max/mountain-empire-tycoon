@@ -177,6 +177,18 @@ function VisitorPlaces.Read(station: Instance?): Places
 			places.chairSlope = chair.slope.points
 		end
 	end
+	-- Nouveau début, lot 4 : avant le téléski accordé, la file attend à SA gare aval (ligne fixe de Config/NewStart) ;
+	-- drapeau éteint ou téléski posé : rien ne change.
+	if places.liftBottom == nil then
+		local bottom, top = NewStartLayout.LiftLine()
+		if bottom and top then
+			local s = World.StudsPerMeter
+			places.liftBottom, places.liftTop = bottom * s, top * s
+			if (bottom - top).Magnitude > 1 then
+				places.liftAway = (bottom - top).Unit
+			end
+		end
+	end
 	return places
 end
 

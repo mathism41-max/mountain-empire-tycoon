@@ -1172,7 +1172,7 @@ local function enterDecor(card: Card): boolean
 			table.insert(alleys, { a = alley.a * S, b = alley.b * S })
 		end
 		local marks: { BuildWorld.SpotMark } = {}
-		for _, spot in ValleyTemplate.EmplacementList do
+		for _, spot in NewStartLayout.EmplacementList() do -- lot 4 : Rental_N, Shop_N
 			if spot.place == "Front" then
 				table.insert(marks, spotMark(spot, nil))
 			end

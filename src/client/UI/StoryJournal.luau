@@ -57,6 +57,8 @@ local Config = Shared:WaitForChild("Config")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Economy = require(Config:WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local NewStartEconomy = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartEconomy"))
+local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Story = require(Config:WaitForChild("Story"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
@@ -545,13 +547,9 @@ end
 -- Contenu V1, lot V1-2 (CONTENU_V1 §3.1 et §3.2) : carte « Objectifs de la station » : « Trace une 3e piste » (dès que le
 -- télésiège est posé : attribut ThirdSlopeGoal) et « Ouvre ton école de ski » (dès la 1re plaque : attribut V1State),
 -- avec la prime, la prochaine étape et son prix. Lecture seule ; textes et primes lus dans Config/Economy.Objectives.
+-- Nouveau début, lot 4 (DEC-143) : prime du nouveau départ drapeau allumé (café 1 500 €) ; éteint : Config/Economy.
 local function objectiveSpec(id: string): any?
-	for _, spec in Economy.Objectives do
-		if spec.id == id then
-			return spec
-		end
-	end
-	return nil
+	return NewStartEconomy.DisplayObjective(id, NewStartLayout.IsOn())
 end
 
 -- Autres bâtiments de la V1 (lots V1-3 et V1-4), montrés dès leur 1re plaque : bar d'altitude (prime), cabane (aucune

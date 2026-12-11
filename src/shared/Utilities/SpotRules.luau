@@ -70,7 +70,7 @@ function SpotRules.GetSpot(id: unknown): SpotSpec?
 	if not SpotRules.IsSpotId(id) then
 		return nil
 	end
-	return ValleyTemplate.Emplacements[id :: string]
+	return NewStartLayout.Emplacement(id) -- lot 4 : Rental_N et Shop_N quand le nouveau début est allumé
 end
 
 -- Placement d'un genre ("Spot" | "Decor" | "Fixed"), nil si genre inconnu.
@@ -111,7 +111,7 @@ end
 -- Emplacements d'une famille (ordre du gabarit).
 function SpotRules.SpotsOfFamily(family: string): { SpotSpec }
 	local list: { SpotSpec } = {}
-	for _, spot in ValleyTemplate.EmplacementList do
+	for _, spot in NewStartLayout.EmplacementList() do
 		if spot.family == family then
 			table.insert(list, spot)
 		end
@@ -357,7 +357,7 @@ export type PlaqueOffer = { spot: SpotSpec, kinds: { string }, price: number }
 function SpotRules.PlaqueOffers(context: BuildContext): { PlaqueOffer }
 	local offers: { PlaqueOffer } = {}
 	local kindsByFamily: { [string]: { string } } = {}
-	for _, spot in ValleyTemplate.EmplacementList do
+	for _, spot in NewStartLayout.EmplacementList() do
 		local kinds = kindsByFamily[spot.family]
 		if kinds == nil then
 			kinds = SpotRules.BuildableKinds(context, spot.family)
@@ -417,7 +417,7 @@ function SpotRules.DecorProblem(kind: string, x: number, z: number, turn: number
 	end
 	local p = Vector2.new(x, z)
 	local yaw = BuildGeometry.YawOf(turn)
-	for _, spot in ValleyTemplate.EmplacementList do
+	for _, spot in NewStartLayout.EmplacementList() do
 		if spot.place == "Front" then
 			local grown = spot.size + Vector2.new(SPOT_DECOR_MARGIN * 2, SPOT_DECOR_MARGIN * 2)
 			if

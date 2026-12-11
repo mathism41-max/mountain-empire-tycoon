@@ -136,6 +136,7 @@ local EXPECTED_SPECS = {
 	"U0Speed.spec",
 	"U0Story.spec",
 	"U1Ui2.spec",
+	"UpgradeHintRules.spec", -- 2026-12-11 : flèche verte du nouveau début, lot 3 (UI/UpgradeHintRules, demande ui-ux)
 	"UpgradeSteps1208.spec",
 	"V1BarCabin.spec",
 	"V1Chest.spec",

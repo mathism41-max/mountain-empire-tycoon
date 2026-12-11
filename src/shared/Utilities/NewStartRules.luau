@@ -50,12 +50,39 @@ export type HireFirstInput = {
 	hiredNow: boolean, -- au moins un employé embauché maintenant
 	hiredAtLoad: boolean?, -- au moins un employé embauché au chargement du profil ; nil = inconnu (refus prudent)
 	completed: boolean, -- HireFirst déjà dans objectivesCompleted
+	cafeOldRate: boolean?, -- lot 4 : prime du café versée 4 000 € (NewStartEconomy.CafePaidOldRate) : pas de HireFirst
 }
 
 -- QA 2026-12-11 (relecture des lots 1 et 2) : un profil qui avait DÉJÀ un employé au chargement ne reçoit jamais la
 -- prime (sinon la 1re pastille de Léa versait +2 500 € à un ancien profil encore au Réveil).
+-- Lot 4 (QA 2026-12-11 §3 point 1) : réservé aux nouveaux départs : un profil dont le café a été payé au tarif d'avant
+-- (4 000 €) ne touche pas les +2 500 € (le total des primes reste 6 000 €).
 function NewStartRules.HireFirstDue(input: HireFirstInput): boolean
-	return input.awakening and input.hiredNow and input.hiredAtLoad == false and not input.completed
+	return input.awakening
+		and input.hiredNow
+		and input.hiredAtLoad == false
+		and not input.completed
+		and input.cafeOldRate ~= true
+end
+
+-- Ligne d'objectif « Embauche ta 1re employée » (attribut HireFirstGoal, lot 4) : "Done" réussi ; "Open" quand la
+-- plaque de Léa est la plaque de chantier courante et que la prime est encore possible ; "" sinon.
+export type HireFirstGoalInput = {
+	completed: boolean,
+	awakening: boolean,
+	hiredAtLoad: boolean?,
+	cafeOldRate: boolean,
+	leaPadCurrent: boolean,
+}
+
+function NewStartRules.HireFirstGoal(input: HireFirstGoalInput): string
+	if input.completed then
+		return "Done"
+	end
+	if input.awakening and input.hiredAtLoad == false and not input.cafeOldRate and input.leaPadCurrent then
+		return "Open"
+	end
+	return ""
 end
 
 return table.freeze(NewStartRules)

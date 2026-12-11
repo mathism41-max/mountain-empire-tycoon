@@ -101,11 +101,12 @@ local NewStart = {
 	} :: { [string]: NewStartTypes.HeritageMove },
 
 	-- Décors fixes de l'arbre qui suivent leur objet (plan précis §8) : accueil autour du guichet (+22 m en z),
-	-- restauration autour du café (tournée d'un quart de tour, façade vers la place). Les décors de la location
-	-- (SER02, SER08) restent à Rental_A tant que la location n'a pas sa nouvelle place (lot 4).
+	-- restauration autour du café (tournée d'un quart de tour, façade vers la place). Lot 4 : les décors de la location
+	-- (SER02 à 12,5 m, SER08 à 8,9 m de Rental_A ; aucun autre décor fixe à moins de 20 m) suivent Rental_N (même cran).
 	VisualShifts = {
 		{ name = "Counter", from = v(20, -60), to = v(20, -38), radius = 15, turnSteps = 0 },
 		{ name = "Cafe", from = v(60, -70), to = v(47, -60), radius = 25, turnSteps = 6 },
+		{ name = "Rental", from = v(-5, -45), to = v(36, -36), radius = 14, turnSteps = 0 },
 	} :: { NewStartTypes.VisualShift },
 
 	-- Navette (planche 224, plan précis §5.2) : affichage seulement (Controllers/ShuttleStopController). Modèles de
@@ -284,6 +285,20 @@ local NewStart = {
 			light = { marker = "Fire", range = 16, brightness = 1 }, -- flammes et fumée : Controllers/ArchController
 		},
 	} :: { NewStartTypes.PlaceDecor },
+
+	-- ===== Lot 4 : emplacements AJOUTÉS (drapeau allumé seulement ; identifiants SAUVEGARDÉS dans `spot` d'un bâtiment) =====
+	-- Location collée à gauche du guichet (plan précis §2.1, point 13) ; buvette de la place (DEC-141 : une plaque simple,
+	-- genre MulledWineStand de la famille Shop, prix NewStartEconomy.BuvettePrice) avec le modèle de l'Art
+	-- MET_Place_Buvette_A (25,4 × 16,8 studs, fiche import-debut-place) au lieu du stand de vin chaud. Taille en studs
+	-- (L le long de la façade × P), `rot` = cran.
+	Emplacements = {
+		{ id = "Rental_N", family = "Rental", at = v(36, -36), rot = 0, size = v(32, 26) },
+		{ id = "Shop_N", family = "Shop", at = v(-7, -60), rot = 18, size = v(26, 18) },
+	} :: { NewStartTypes.ExtraEmplacement },
+	-- Modèle propre à un emplacement ajouté (genre attendu, chemin dans MET_Assets).
+	SpotModels = {
+		Shop_N = { kind = "MulledWineStand", asset = "Place/MET_Place_Buvette_A" },
+	} :: { [string]: NewStartTypes.SpotModel },
 
 	-- Lina au volant de la dameuse : cachée avant ce chapitre (NOUVEAU_DEBUT_TEXTES §5 Q3 ; GroomerFxController).
 	LinaDriverFromChapter = 7,

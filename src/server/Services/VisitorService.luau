@@ -119,6 +119,7 @@ local PlayerDataTypes = require(Shared.Types.PlayerData)
 local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local PadRules = require(Shared.Utilities.PadRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local VisitorTypes = require(Shared.Types.Visitor)
@@ -491,6 +492,16 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	env.beautyTiers = BeautyService.GetTierPoints(player)
 	-- Nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §6) : skieurs équipés tant que la station n'a pas de location.
 	env.equippedBeforeRental = if NewStartLayout.IsOn() and EconomyNewStart.EquippedBeforeRental then true else nil
+	-- Nouveau début, lot 4 (plan précis §4, NOUVEAU_DEBUT_ECONOMIE §1) : avant le téléski (accordé à la fin de la
+	-- cinématique), la station ACCUEILLE déjà : arrivées, guichet, café ; les skieurs servis attendent à la gare aval et
+	-- montent quand il tourne (VisitorRules, liftClosed). Réveil seulement, piste posée.
+	if NewStartLayout.IsOn() and not env.open then
+		local profile = PlayerDataService.GetProfile(player)
+		local data = if profile then profile.Data :: any else nil
+		if data and PadRules.IsActive(data.onboarding) and #data.station.slopes > 0 and #data.station.lifts == 0 then
+			env.liftClosed = true
+		end
+	end
 	-- Bâtiments : rien pendant une quarantaine de reconstruction (modèles absents).
 	local smallKinds: { [string]: boolean } = {}
 	if not ConstructionService.IsInMaintenance(player) then
@@ -628,8 +639,12 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.LiftWaitTBar, waitTBar)
 	player:SetAttribute(PATTR.LiftWaitChair, waitChair)
 	-- U1 (DEC-108) : « file pleine » au téléski (aide « + capacité » du projecteur ; affichage seulement).
-	local queueSince, queueFull =
-		VisitorRules.QueueFullStep(sim.queueLongSince, if sim.running then #state.liftQueue else 0, now)
+	local queueSince, queueFull = VisitorRules.QueueFullStep(
+		sim.queueLongSince,
+		-- Lot 4 : file d'avant l'ouverture du téléski : pas d'aide « + capacité ».
+		if sim.running and env.liftClosed ~= true then #state.liftQueue else 0,
+		now
+	)
 	sim.queueLongSince = queueSince
 	if player:GetAttribute(PATTR.LiftQueueFull) ~= queueFull then
 		player:SetAttribute(PATTR.LiftQueueFull, queueFull)
@@ -1291,8 +1306,15 @@ function VisitorService.SendPadSkiers(player: Player, padId: string): number
 	if sim == nil then
 		return 0
 	end
+	local newStart = NewStartLayout.IsOn()
 	local welcoming = not WelcomeService.IsOver(player)
-	local seconds = WelcomeRules.PadSkiersFor(padId, welcoming, sim.padSkiersSent[padId] == true, NewStartLayout.IsOn())
+	if newStart and not welcoming then
+		-- Lot 4 : la cinématique (fin de l'accueil) arrive vers 2:08 ; Welcome3 (vers 2:40) envoie quand même son client
+		-- pendant le Réveil (NOUVEAU_DEBUT_ECONOMIE §2, simulation).
+		local profile = PlayerDataService.GetProfile(player)
+		welcoming = profile ~= nil and PadRules.IsActive((profile.Data :: any).onboarding)
+	end
+	local seconds = WelcomeRules.PadSkiersFor(padId, welcoming, sim.padSkiersSent[padId] == true, newStart)
 	if seconds == nil then
 		return 0
 	end

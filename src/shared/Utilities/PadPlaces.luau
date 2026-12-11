@@ -171,7 +171,7 @@ function PadPlaces.AnchorOf(spec: PadSpec): string?
 		return "Counter"
 	elseif target == "Slope" or target == "TBar" then
 		return target
-	elseif ValleyTemplate.Emplacements[spec.spot] ~= nil then
+	elseif NewStartLayout.Emplacement(spec.spot) ~= nil then
 		return spec.spot
 	elseif target == "Cafe" then
 		return "Cafe"
@@ -220,7 +220,7 @@ local function anchorOf(name: string, spec: PadSpec, liftBottom: Vector2?): Anch
 		return cached
 	end
 	local anchor: Anchor? = nil
-	local emplacement = ValleyTemplate.Emplacements[name]
+	local emplacement = NewStartLayout.Emplacement(name) -- lot 4 : Rental_N, Shop_N (drapeau allumé)
 	local spots = NewStartLayout.Spots()
 	if name == "Slope" then
 		local guide = NewStartLayout.GuideSlope()
@@ -425,7 +425,7 @@ function PadPlaces.FrontOf(name: string, slot: number, half: number, liftBottom:
 		or name == "WelcomeSign"
 		or name == "Cafe"
 		or name == "TBar"
-		or ValleyTemplate.Emplacements[name] ~= nil
+		or NewStartLayout.Emplacement(name) ~= nil
 	if not known then
 		return nil
 	end

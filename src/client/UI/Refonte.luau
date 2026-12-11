@@ -142,6 +142,7 @@ local UpgradeHintRules = require(script.Parent:WaitForChild("UpgradeHintRules"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
+local NewStartGoalUi = require(script.Parent:WaitForChild("NewStartGoalUi"))
 local VillageUi = require(script.Parent:WaitForChild("VillageUi"))
 local EquipBar = require(script.Parent:WaitForChild("EquipBar"))
 local HeritagePrompt = require(script.Parent:WaitForChild("HeritagePrompt"))
@@ -1308,6 +1309,7 @@ function Refonte.Init(dependencies: Deps)
 		end,
 	})
 	V1Ui.Init({ hud = RefonteHud, send = send })
+	NewStartGoalUi.Init({ hud = RefonteHud }) -- nouveau début, lot 4 : objectif HireFirst et réplique de Marcel
 	SoloUi.Init({ hud = RefonteHud, send = send })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	-- Sous-titres et invites au-dessus des objets (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md) :

@@ -215,6 +215,9 @@ export type StationEnv = {
 	-- 2026-12-08 (retour PS5 du créateur) : dameuse du joueur en route (GroomerService.IsDriving) : aucune remontée
 	-- n'embarque pendant le passage (les skieurs déjà en route finissent ; la file attend).
 	liftsPaused: boolean?,
+	-- Nouveau début, lot 4 : téléski pas encore accordé (Réveil, piste posée, station fermée) : la station accueille, les
+	-- skieurs servis attendent à la gare aval sans monter ni s'impatienter (VisitorRules.CanRun, ChooseLine).
+	liftClosed: boolean?,
 	-- DEC-064 : satisfaction en plus des niveaux 3 et 4 du téléski (« Satisfaction+1 » chacun, UpgradeRules.LevelBonus),
 	-- ajoutée à chaque départ dans le même plafond 0..100 ; nil ou 0 sous le niveau 3.
 	liftSatisfaction: number?,

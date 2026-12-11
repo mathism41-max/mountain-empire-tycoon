@@ -182,6 +182,67 @@ function NewStartLayout.IsSpotDisabled(id: string): boolean
 	return NewStartLayout.IsOn() and table.find(LAYOUT.disabledSpots, id) ~= nil
 end
 
+-- ===== Lot 4 : emplacements ajoutés (Config/NewStart.Emplacements : Rental_N, Shop_N) =====
+-- Même calcul que le gabarit (Config/ValleyTemplate) : plaque à 4 studs du bord de façade, sortie 3 m devant.
+local PLAQUE_HALF_STUDS = 4
+local EXIT_METERS = 3
+
+local function extraSpot(spec: NewStartTypes.ExtraEmplacement): Spots.SpotSpec
+	local spm = ValleyTemplate.SpotStudsPerMeter
+	local facade = ValleyTemplate.FacadeOf(spec.rot)
+	local halfDepth = spec.size.Y / 2 / spm
+	return table.freeze({
+		id = spec.id,
+		family = spec.family :: any,
+		x = spec.at.X,
+		z = spec.at.Y,
+		rot = spec.rot,
+		size = spec.size,
+		place = "Front" :: Spots.SpotPlace,
+		plaque = spec.at + facade * (halfDepth - PLAQUE_HALF_STUDS / spm),
+		exit = spec.at + facade * (halfDepth + EXIT_METERS),
+	})
+end
+
+local EXTRA_SPOTS: { [string]: Spots.SpotSpec } = {}
+local NEW_SPOT_LIST: { Spots.SpotSpec } = table.clone(ValleyTemplate.EmplacementList)
+for _, spec in NewStart.Emplacements do
+	local built = extraSpot(spec)
+	EXTRA_SPOTS[spec.id] = built
+	table.insert(NEW_SPOT_LIST, built)
+end
+table.freeze(EXTRA_SPOTS)
+table.freeze(NEW_SPOT_LIST)
+
+-- Emplacement par identifiant : les emplacements ajoutés quand le nouveau début est allumé, sinon le gabarit seul
+-- (drapeau éteint : exactement ValleyTemplate.Emplacements[id]).
+function NewStartLayout.Emplacement(id: unknown): Spots.SpotSpec?
+	if typeof(id) ~= "string" then
+		return nil
+	end
+	if NewStartLayout.IsOn() then
+		local extra = EXTRA_SPOTS[id]
+		if extra then
+			return extra
+		end
+	end
+	return ValleyTemplate.Emplacements[id]
+end
+
+-- Liste ordonnée des emplacements (gabarit, puis les ajoutés quand le nouveau début est allumé).
+function NewStartLayout.EmplacementList(): { Spots.SpotSpec }
+	return if NewStartLayout.IsOn() then NEW_SPOT_LIST else ValleyTemplate.EmplacementList
+end
+
+-- Modèle de l'Art propre à un emplacement ajouté (buvette de la place), nil sinon ou drapeau éteint.
+function NewStartLayout.SpotModel(spotId: unknown, kind: string): string?
+	if not NewStartLayout.IsOn() or typeof(spotId) ~= "string" then
+		return nil
+	end
+	local model = NewStart.SpotModels[spotId]
+	return if model and model.kind == kind then model.asset else nil
+end
+
 -- ===== Vestiges d'Émile déplacés =====
 
 local MOVED_HERITAGE: { [string]: VestigeSpec } = (function()

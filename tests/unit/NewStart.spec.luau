@@ -1,5 +1,5 @@
 --!strict
--- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart éteint, contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone). Propriétaire : lead-luau-developer.
+-- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart éteint, contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone) ; lot 4 : parcours des plaques (NewStartProgression), téléski accordé, file d'avant l'ouverture (VisitorRules, liftClosed), Rental_N et Shop_N, HireFirst réservé, primes affichées. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,9 +22,11 @@ local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local PadRules = require(Shared.Utilities.PadRules)
 local V1Rules = require(Shared.Utilities.V1Rules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local NewStartRules = require(Shared.Utilities.NewStartRules)
 local ShuttleRules = require(Shared.Utilities.ShuttleRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
+local VisitorTypes = require(Shared.Types.Visitor)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 
 local Equal = TestKit.Equal
@@ -528,7 +530,7 @@ return function(test: TestKit.TestFn)
 
 	-- QA-NS-01 : pas de prime à la pastille de Léa d'un ancien profil (embauchée avant cette session).
 	test("QA lots 1-2 : HireFirst seulement pour une 1re embauche de la session", function()
-		local base = { awakening = true, hiredNow = true, hiredAtLoad = false, completed = false }
+		local base = { awakening = true, hiredNow = true, hiredAtLoad = false, completed = false, cafeOldRate = false }
 		local function due(changes: { [string]: any }): boolean
 			local input = table.clone(base) :: any
 			for key, value in changes do
@@ -542,6 +544,8 @@ return function(test: TestKit.TestFn)
 		Equal(due({ hiredNow = false }), false, "personne d'embauché")
 		Equal(due({ awakening = false }), false, "Réveil fini")
 		Equal(due({ completed = true }), false, "une seule fois par sauvegarde")
+		Equal(due({ cafeOldRate = true }), false, "lot 4 : café payé 4 000 € : pas de +2 500 €")
+		Equal(due({ cafeOldRate = "none" }), true, "repère absent (appel d'avant le lot 4) : règle des lots 1-2")
 	end)
 
 	test("QA lots 1-2 : clients de Welcome3 achetée par la fiche (syncDonePads, pas syncHiredPads)", function()
@@ -574,5 +578,234 @@ return function(test: TestKit.TestFn)
 		Nil(V1Rules.InsideBoxSize(true, Vector3.zero), "taille nulle refusée")
 		Nil(V1Rules.InsideBoxSize(true, Vector3.new(0 / 0, 1, 1)), "NaN refusé")
 		Nil(V1Rules.InsideBoxSize(true, "8,7,6"), "pas un Vector3")
+	end)
+
+	-- ===== Lot 4 : téléski accordé, ordre des plaques, Rental_N, buvette, HireFirst réservé, primes affichées =====
+
+	test("lot 4 : parcours des plaques (NewStartProgression), drapeau éteint puis allumé", function()
+		True(
+			rawequal(NewStartProgression.Config(false), EconomyProgression),
+			"éteint : Config d'aujourd'hui (même table)"
+		)
+		local cfg = NewStartProgression.Config(true)
+		local ids: { string } = {}
+		local count: { [string]: number } = {}
+		for _, spec in cfg.Pads do
+			table.insert(ids, spec.id)
+			count[spec.id] = (count[spec.id] or 0) + 1
+		end
+		Equal(
+			table.concat(ids, ",", 1, 5),
+			"OpenSlope,Welcome1,CafeCrepes,OpenTBar,RentalCabin",
+			"téléski juste après le café (EconomyNewStart.BeforeLift)"
+		)
+		Equal(#cfg.Pads, #EconomyProgression.Pads + 1, "toutes les plaques + la buvette")
+		for _, spec in EconomyProgression.Pads do
+			Equal(count[spec.id], 1, `{spec.id} une seule fois`)
+		end
+		-- Ordre conseillé : chaque identifiant de EconomyNewStart.Order à son rang.
+		local at: { [string]: number } = {}
+		for index, id in ids do
+			at[id] = index
+		end
+		local previous = 0
+		for _, id in EconomyNewStart.Order do
+			True(at[id] ~= nil and at[id] > previous, `{id} dans l'ordre`)
+			previous = at[id] or previous
+		end
+		-- Rang des pastilles sur leur ligne inchangé (identifiants sauvegardés, MarkDonePads).
+		for _, spec in cfg.Pads do
+			if spec.id ~= NewStartProgression.BuvettePad then
+				local old = PadRules.Spec(spec.id)
+				Equal(PadRules.Rank(spec, cfg), if old then PadRules.Rank(old) else -1, `rang de {spec.id}`)
+			end
+		end
+		-- Location sur Rental_N ; plus rien sur Rental_A.
+		for _, spec in cfg.Pads do
+			True(spec.spot ~= "Rental_A", `{spec.id} : pas sur Rental_A`)
+		end
+		local rental = PadRules.Spec("RentalCabin", cfg)
+		Equal(if rental then rental.spot else nil, "Rental_N", "location sur Rental_N")
+		-- Buvette : plaque simple, MulledWineStand sur Shop_N, 9 000 €.
+		local buvette = NewStartProgression.Spec("Buvette", true)
+		True(buvette ~= nil, "plaque Buvette")
+		if buvette then
+			Equal(buvette.price, EconomyNewStart.PadPrices.MulledWineStand, "9 000 €")
+			Equal(buvette.price, NewStartEconomy.BuvettePrice(true), "même prix que NewStartEconomy")
+			Equal(buvette.effect, "Build", "pose")
+			Equal(buvette.target, "MulledWineStand", "genre")
+			Equal(buvette.spot, "Shop_N", "emplacement")
+			Equal(buvette.lane, "Work", "voie des chantiers")
+			True(PadRules.Rank(buvette, cfg) == nil, "pas une pastille")
+		end
+		Nil(NewStartProgression.Spec("Buvette", false), "éteint : pas de plaque Buvette")
+		-- Garage et dameuse : après le carnet (coupés du Réveil).
+		for _, id in EconomyNewStart.AfterNotebook do
+			local spec = PadRules.Spec(id, cfg)
+			True(spec ~= nil and PadRules.IsDisabled(spec, cfg), `{id} coupé du Réveil`)
+		end
+		True(table.isfrozen(cfg) and table.isfrozen(cfg.Pads), "gelée")
+	end)
+
+	test("lot 4 : téléski accordé (jamais une plaque) et plaques d'avant le téléski", function()
+		local cfg = NewStartProgression.Config(true)
+		local pads: { [string]: number } = { OpenSlope = 1, Welcome1 = 1, CafeCrepes = 1 }
+		local onboarding = { phase = "Awakening", pads = pads } :: any
+		local work = PadRules.Visible(onboarding, cfg).Work
+		Equal(if work then work.id else nil, "OpenTBar", "après le café : le téléski bloque la voie")
+		True(NewStartProgression.IsGrantPad("OpenTBar", true), "OpenTBar accordé")
+		Equal(NewStartProgression.IsGrantPad("OpenTBar", false), false, "éteint : plaque d'aujourd'hui")
+		Equal(NewStartProgression.Placeable("OpenTBar", pads, true), false, "jamais au sol")
+		Equal(NewStartProgression.Placeable("RentalCabin", pads, true), false, "location : après le téléski")
+		Equal(NewStartProgression.Placeable("CafeCrepes", {}, true), true, "café : avant le téléski")
+		Equal(NewStartProgression.Placeable("Welcome1", {}, true), true, "Welcome1 : avant le téléski")
+		Equal(NewStartProgression.Placeable("RentalCabin", { OpenTBar = 1 }, true), true, "après le téléski")
+		Equal(NewStartProgression.Placeable("OpenTBar", {}, false), true, "éteint : tout comme aujourd'hui")
+		Equal(NewStartProgression.Placeable("RentalCabin", {}, false), true, "éteint")
+		pads.OpenTBar = 2
+		local following = PadRules.Visible(onboarding, cfg).Work
+		Equal(if following then following.id else nil, "RentalCabin", "téléski accordé : la location suit")
+		-- Décision d'accorder.
+		local base =
+			{ on = true, awakening = true, granted = false, heritageSeen = true, acked = true, fallbackDue = false }
+		local function due(changes: { [string]: any }): boolean
+			local input = table.clone(base) :: any
+			for key, value in changes do
+				input[key] = value
+			end
+			return NewStartProgression.LiftGrantDue(input)
+		end
+		Equal(due({}), true, "fin de la cinématique (accusé)")
+		Equal(due({ acked = false }), false, "cinématique en cours")
+		Equal(due({ acked = false, fallbackDue = true }), true, "délai de secours ou vue avant cette session")
+		Equal(due({ heritageSeen = false, fallbackDue = true }), false, "jamais avant « L'héritage »")
+		Equal(due({ granted = true }), false, "une seule fois")
+		Equal(due({ awakening = false }), false, "Réveil fini")
+		Equal(due({ on = false }), false, "drapeau éteint")
+		True(NewStartProgression.GrantFallbackSeconds >= 60, "délai de secours plus long que la cinématique (44 s)")
+	end)
+
+	test("lot 4 : avant le téléski, la station accueille et la file attend à la gare (VisitorRules)", function()
+		local Stages = VisitorTypes.Stages
+		local closed = VisitorRules.EmptyEnv()
+		closed.open = false
+		Equal(VisitorRules.CanRun(closed), false, "sans liftClosed : station fermée comme aujourd'hui")
+		closed.liftClosed = true
+		closed.counter = {
+			arrivalsPerMinute = 0,
+			staffPerMinute = 600,
+			patienceSeconds = 0,
+			pauseAt = nil,
+			spendMultiplier = 1,
+			rentalPrice = 300,
+		} :: any
+		True(VisitorRules.CanRun(closed), "liftClosed : la station tourne")
+		local state = VisitorRules.NewState(50, 0)
+		Equal(VisitorRules.ChooseLine(state, closed), "TBar", "servi au guichet : file du téléski")
+		for id = 1, 3 do
+			local visitor = {
+				id = id,
+				stage = Stages.LiftQueue,
+				timer = 0,
+				duration = 0,
+				needsRental = false,
+				lapsLeft = 2,
+				wait = 0,
+				satExtra = 0,
+				noCafe = false,
+			} :: any
+			table.insert(state.visitors, visitor)
+			table.insert(state.liftQueue, visitor)
+		end
+		local report = VisitorRules.NewReport()
+		for _ = 1, 60 do
+			VisitorRules.Step(state, closed, report)
+		end
+		Equal(#state.liftQueue, 3, "personne ne monte ni ne repart")
+		Equal(state.liftQueue[1].wait, 0, "attente de l'ouverture : aucun malus")
+		local open = VisitorRules.EmptyEnv()
+		open.open = true
+		open.liftLevel = 1
+		open.liftLengthMeters = 290
+		open.slopeLengthMeters = 315.8
+		open.rentalLevel = 1
+		open.counter = closed.counter
+		VisitorRules.Step(state, open, report)
+		Equal(#state.liftQueue, 2, "téléski accordé : les skieurs qui attendaient montent")
+	end)
+
+	test("lot 4 : emplacements Rental_N et Shop_N, modèle de la buvette, décors de la location", function()
+		Nil(NewStartLayout.Emplacement("Rental_N"), "éteint : gabarit seul")
+		Nil(NewStartLayout.Emplacement("Shop_N"), "éteint")
+		True(rawequal(NewStartLayout.EmplacementList(), ValleyTemplate.EmplacementList), "éteint : même liste")
+		Nil(NewStartLayout.SpotModel("Shop_N", "MulledWineStand"), "éteint : modèle du genre")
+		Equal(NewStartLayout.ShiftFixed(Vector2.new(-13, -49)), Vector2.new(-13, -49), "éteint : décor en place")
+		with(true, function()
+			local rental = NewStartLayout.Emplacement("Rental_N")
+			True(rental ~= nil, "Rental_N")
+			if rental then
+				Equal(rental.family, "Rental", "famille")
+				Equal(Vector2.new(rental.x, rental.z), Vector2.new(36, -36), "(36 ; −36)")
+				Equal(rental.rot, 0, "cran 0")
+				Equal(rental.size, Vector2.new(32, 26), "32 × 26 studs")
+			end
+			local shop = NewStartLayout.Emplacement("Shop_N")
+			True(shop ~= nil, "Shop_N")
+			if shop then
+				Equal(shop.family, "Shop", "famille")
+				Equal(Vector2.new(shop.x, shop.z), Vector2.new(-7, -60), "(−7 ; −60)")
+				Equal(shop.rot, 18, "cran 18 (façade vers la place)")
+			end
+			Equal(#NewStartLayout.EmplacementList(), #ValleyTemplate.EmplacementList + 2, "2 emplacements ajoutés")
+			True(NewStartLayout.Emplacement("Shop_1") == ValleyTemplate.Emplacements.Shop_1, "gabarit gardé")
+			Equal(
+				NewStartLayout.SpotModel("Shop_N", "MulledWineStand"),
+				"Place/MET_Place_Buvette_A",
+				"buvette : modèle de l'Art"
+			)
+			Nil(NewStartLayout.SpotModel("Shop_N", "PhotoSpot"), "autre genre : modèle du genre")
+			Nil(NewStartLayout.SpotModel("Rental_N", "Rental"), "location : modèle du genre")
+			local moved = NewStartLayout.ShiftFixed(Vector2.new(-13, -49))
+			Near((moved - Vector2.new(28, -40)).Magnitude, 0, 1e-6, "SER08 suit Rental_N")
+		end)
+	end)
+
+	test("lot 4 : HireFirst réservé aux nouveaux départs, primes affichées", function()
+		Equal(NewStartEconomy.MarkerAfter("BuildCafe", true), NewStartEconomy.CafeMarkerId, "repère avec le café")
+		Nil(NewStartEconomy.MarkerAfter("BuildCafe", false), "éteint : aucun repère")
+		Nil(NewStartEconomy.MarkerAfter("TraceSlope", true), "autre objectif : aucun repère")
+		Equal(NewStartEconomy.CafePaidOldRate({}), false, "café pas encore payé")
+		Equal(NewStartEconomy.CafePaidOldRate({ BuildCafe = 1 }), true, "café payé 4 000 € (ancien début)")
+		Equal(NewStartEconomy.CafePaidOldRate({ BuildCafe = 1, NewStartCafe = 1 }), false, "café payé 1 500 €")
+		Nil(EconomyRules.GetObjective(NewStartEconomy.CafeMarkerId), "repère : jamais un objectif de la Config")
+		Equal(EconomyRules.CompletedCount({ BuildCafe = 1, NewStartCafe = 1 }), 1, "repère jamais compté")
+		Equal(EconomyRules.CompletedList({ BuildCafe = 1, NewStartCafe = 1 }), "BuildCafe", "repère jamais affiché")
+		local oldCafe = EconomyRules.GetObjective("BuildCafe")
+		local shownOff = NewStartEconomy.DisplayObjective("BuildCafe", false)
+		Equal(if shownOff then shownOff.reward else nil, if oldCafe then oldCafe.reward else -1, "éteint : 4 000 €")
+		local shownOn = NewStartEconomy.DisplayObjective("BuildCafe", true)
+		Equal(if shownOn then shownOn.reward else nil, EconomyNewStart.Objectives.BuildCafe, "allumé : 1 500 €")
+		local slope = NewStartEconomy.DisplayObjective("TraceSlope", true)
+		True(slope ~= nil and slope == EconomyRules.GetObjective("TraceSlope"), "prime inchangée : Config")
+		Nil(NewStartEconomy.DisplayObjective("HireFirst", false), "éteint : pas de HireFirst")
+		Nil(NewStartEconomy.DisplayObjective("Nope", true), "inconnu")
+		Nil(NewStartEconomy.DisplayObjective(42, true), "pas une chaîne")
+		-- Ligne d'objectif (attribut HireFirstGoal).
+		local base =
+			{ completed = false, awakening = true, hiredAtLoad = false, cafeOldRate = false, leaPadCurrent = true }
+		local function goal(changes: { [string]: any }): string
+			local input = table.clone(base) :: any
+			for key, value in changes do
+				input[key] = if value == "none" then nil else value
+			end
+			return NewStartRules.HireFirstGoal(input)
+		end
+		Equal(goal({}), "Open", "plaque de Léa courante : objectif affiché")
+		Equal(goal({ completed = true }), "Done", "réussi")
+		Equal(goal({ leaPadCurrent = false }), "", "pas encore")
+		Equal(goal({ cafeOldRate = true }), "", "ancien profil : jamais affiché")
+		Equal(goal({ hiredAtLoad = true }), "", "déjà une employée au chargement")
+		Equal(goal({ hiredAtLoad = "none" }), "", "relevé inconnu")
+		Equal(goal({ awakening = false }), "", "Réveil fini")
 	end)
 end

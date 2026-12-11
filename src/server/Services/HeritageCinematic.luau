@@ -43,6 +43,7 @@ local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local OwnedRun = require(Shared.Utilities.OwnedRun)
 
 local CinematicService = require(script.Parent.CinematicService)
@@ -96,7 +97,8 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	-- 2026-12-09 (retour du créateur) : le téléski de Steve passe à son état restauré AVANT l'ordre (poulie, cabane,
 	-- lanternes, pylônes : Utilities/HeritageLiftRules) ; la cinématique le filme au plan 6 et il reste ensuite.
 	local refreshed, why = LiftService.RefreshHeritage(player)
-	if not refreshed then
+	if not refreshed and not (why == "NoLift" and NewStartLayout.IsOn()) then
+		-- Nouveau début (lot 4) : le téléski n'existe pas encore (accordé à la fin de la cinématique) : "NoLift" attendu.
 		-- LiftService journalise l'échec (anomalie heritageRefresh) et refait une tentative 2 s plus tard.
 		warn(`[HeritageCinematic] téléski de Steve non restauré avant la cinématique pour {player.UserId} : {why}`)
 	end

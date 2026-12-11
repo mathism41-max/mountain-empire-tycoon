@@ -163,6 +163,7 @@ local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local SpotRules = require(Shared.Utilities.SpotRules)
@@ -242,7 +243,11 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 		return nil
 	end
 	local version = lookVersion(player, record)
-	local model = BuildingModels.Create(record.kind, record.level, version)
+	-- Nouveau début, lot 4 : buvette de la place (emplacement Shop_N, genre MulledWineStand) : modèle de l'Art
+	-- MET_Place_Buvette_A (NewStartLayout.SpotModel ; enseigne vierge) ; absent ou drapeau éteint : modèle du genre.
+	local spotAsset = NewStartLayout.SpotModel(record.spot, record.kind)
+	local model = if spotAsset then BuildingModels.CreateFromAsset(record.kind, { spotAsset }) else nil
+	model = model or BuildingModels.Create(record.kind, record.level, version)
 	if model == nil then
 		return nil
 	end

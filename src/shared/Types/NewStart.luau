@@ -302,6 +302,13 @@ export type TreeChaletSpec = {
 	grove: GroveSpec,
 }
 
+-- Lot 4 : emplacement AJOUTÉ par le nouveau début (Rental_N, Shop_N), mètres du repère local ; `size` en studs (L le long
+-- de la façade × P), `rot` = cran. Identifiant SAUVEGARDÉ (champ `spot` d'un bâtiment) : ne jamais le renommer.
+export type ExtraEmplacement = { id: string, family: string, at: Vector2, rot: number, size: Vector2 }
+
+-- Lot 4 : modèle propre à un emplacement ajouté (buvette de la place : MET_Place_Buvette_A pour le genre MulledWineStand).
+export type SpotModel = { kind: string, asset: string }
+
 -- État calculé par le client (ArchController, lot 2) à partir des pastilles sauvegardées de WelcomeSign.
 export type ArchState = {
 	visibleLevel: number, -- 0 à 10

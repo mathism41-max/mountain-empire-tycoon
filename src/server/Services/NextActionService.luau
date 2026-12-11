@@ -21,6 +21,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local NextActionRules = require(Shared.Utilities.NextActionRules)
 local PadRules = require(Shared.Utilities.PadRules)
 local Story = require(Shared.Config.Story)
@@ -54,10 +56,16 @@ function NextActionService.Compute(player: Player): Candidate?
 	end
 	local awakening = onboarding ~= nil and PadRules.IsActive(onboarding)
 	if awakening then
-		local visible = PadRules.Visible(onboarding)
+		-- Nouveau début, lot 4 : parcours du nouveau début ; le téléski accordé (OpenTBar) n'est jamais une action.
+		local on = NewStartLayout.IsOn()
+		local visible = PadRules.Visible(onboarding, NewStartProgression.Config(on))
 		for _, lane in { "Work", "Small" } do
 			local spec = (visible :: any)[lane]
-			if spec and PadRules.Condition(spec, onboarding, data.stars or 0) == "" then
+			if
+				spec
+				and NewStartProgression.Placeable(spec.id, onboarding.pads, on)
+				and PadRules.Condition(spec, onboarding, data.stars or 0) == ""
+			then
 				table.insert(candidates, { kind = "Pad", id = spec.id, cost = spec.price })
 			end
 		end

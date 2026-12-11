@@ -260,6 +260,9 @@ local PlayerAttributes = table.freeze({
 	V1State = "V1State", -- number : entier `v1` du profil (Utilities/V1Save.Decode : plaques V1, sites)
 	SchoolStudents = "SchoolStudents", -- number : élèves passés au tapis de l'école sur les 60 dernières secondes
 	ThirdSlopeGoal = "ThirdSlopeGoal", -- string : "" | "Open" (télésiège posé, objectif 3e piste) | "Done"
+	-- Nouveau début, lot 4 (DEC-143) : objectif « Embauche ta 1re employée » ; string "" | "Open" (plaque de Léa courante,
+	-- prime encore possible) | "Done" ; absent drapeau éteint (Services/NewStartService ; affichage : UI/NewStartGoalUi).
+	HireFirstGoal = "HireFirstGoal",
 	-- Cabane, lot V1-3 bis (TreehouseService ; contrat : Types/V1). Lecture seule côté client.
 	ChocolateReady = "ChocolateReady", -- boolean : cabane finie ET chocolat d'Émile du jour pas encore reçu
 	-- « Jouer seul », lot V1-5 (SoloService ; contrat : Types/V1). Lecture seule côté client.

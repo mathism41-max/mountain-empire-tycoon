@@ -79,6 +79,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local LookRules = require(Shared.Utilities.LookRules)
@@ -136,6 +137,12 @@ local buying: { [Player]: boolean } = {} -- effet d'une plaque en cours (QA O1 :
 local KIND_ALIAS: { [string]: string } = EconomyRules.PadKindAlias
 
 local PadService = {}
+
+-- Nouveau début, lot 4 : parcours des plaques (ordre conseillé, OpenTBar accordé, Rental_N, buvette) ; drapeau éteint :
+-- Config/EconomyProgression telle quelle (NewStartProgression.Config).
+local function progression(): EconomyProgression.ProgressionConfig
+	return NewStartProgression.Config(NewStartLayout.IsOn())
+end
 
 -- Plaques posées d'un joueur, par bouton : modèle, aperçu ou non, et clé de place (recréée si la place change).
 -- `beautyRevision` (QA M4, plaques d'apparence) : recalcul de la beauté dont les attributs LookPlace / LookOpensTier
@@ -300,7 +307,7 @@ local function syncHiredPads(data: any): boolean
 	end
 	local pads = PadRules.MarkHiredPads(data.onboarding, function(post: string): boolean
 		return CrewRules.IsHired(crew[post])
-	end, os.time())
+	end, os.time(), progression())
 	if pads == nil then
 		return false
 	end
@@ -350,7 +357,7 @@ local function syncDonePads(player: Player, data: any): boolean
 			return math.max(0, math.floor(record.traits.Extra or 0))
 		end
 		return nil
-	end, os.time())
+	end, os.time(), progression())
 	if pads == nil then
 		return false
 	end
@@ -401,11 +408,12 @@ local function publish(player: Player)
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	end
 	local onboarding = data.onboarding
-	local visible = PadRules.Visible(onboarding)
+	local config = progression()
+	local visible = PadRules.Visible(onboarding, config)
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
 	player:SetAttribute(PATTR.PadsVisible, PadRules.VisibleAttribute(visible))
-	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding))
-	player:SetAttribute(PATTR.PadsTotal, PadRules.Total()) -- QA S1 (2026-12-10) : sans les plaques coupées
+	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding, config))
+	player:SetAttribute(PATTR.PadsTotal, PadRules.Total(config)) -- QA S1 (2026-12-10) : sans les plaques coupées
 	local index = ValleyService.GetValleyIndex(player)
 	if index == nil or not ValleyService.IsOccupiedBy(player) then
 		clearPlaques(player)
@@ -418,8 +426,13 @@ local function publish(player: Player)
 	-- Nouveau début, lot 2 (DEC-141 point 1) : Welcome2 à Welcome10 ne sont jamais posées au sol (suggestion sur
 	-- l'arche : PadService.ArchHint, CounterService).
 	local archHints = NewStartLayout.IsOn()
-	for _, shown in PadRules.Shown(onboarding) do
+	for _, shown in PadRules.Shown(onboarding, config) do
 		if archHints and ArchRules.IsHintPad(shown.spec.id, true) then
+			continue
+		end
+		-- Lot 4 : OpenTBar n'est jamais une plaque (accordé par la fin de la cinématique) ; avant lui, seules les
+		-- plaques de EconomyNewStart.BeforeLift (piste, arche, café) existent.
+		if not NewStartProgression.Placeable(shown.spec.id, onboarding.pads, archHints) then
 			continue
 		end
 		local place = placeOf(data, shown.spec)
@@ -662,9 +675,15 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		publish(player)
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	end
-	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars)
+	local config = progression()
+	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars, config)
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil
+	end
+	-- Lot 4 : OpenTBar est ACCORDÉ par la fin de la cinématique (PadService.GrantLift), jamais acheté, même en Studio ;
+	-- avant lui, seules les plaques d'avant le téléski s'achètent (la voie Small attend aussi).
+	if not NewStartProgression.Placeable(padId, data.onboarding.pads, NewStartLayout.IsOn()) then
+		return false, "Locked", spec.price, nil
 	end
 	-- Lot 2 : plaque Hint de l'arche (aucune plaque au sol) achetée par la fiche, pas par PadBuy ; MET_Debug
 	-- (skipReach) garde le raccourci « PadsUntil » pour les essais.
@@ -729,12 +748,88 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	-- v1.4 (§14) : client envoyé par la plaque (Welcome3) pendant l'accueil ; achat déjà payé et inscrit ici.
 	VisitorService.SendPadSkiers(player, padId)
 	NewStartService.OnPadBought(player, padId) -- nouveau début (lot 1) : café réparé -> déclencheur de la cinématique
-	if padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad then
+	-- Lot 4 : nouveau début : la cinématique a déjà joué (2e client après le café) : TBar6 / TBar8 ne sont que des
+	-- pastilles du téléski (aucune réparation en attente, aucun préchargement).
+	if
+		(padId == HeritageLiftRules.RepairPad or padId == HeritageLiftRules.PreparePad) and not NewStartLayout.IsOn()
+	then
 		-- U1 (DEC-110 technique 1) : la plaque 3/3 « Gare » met la réparation EN ATTENTE (le joueur serre le dernier
 		-- boulon : HeritageCinematic.Repair restaure alors le téléski, puis la cinématique) ; la 2/3 précharge.
 		HeritageCinematic.OnPadBought(player, padId)
+	elseif padId == HeritageLiftRules.RepairPad then
+		-- Lot 4 : « L'héritage » déjà vue : la plaque 3/3 suffit à restaurer le téléski de Steve (HeritageLiftRules).
+		LiftService.RefreshHeritage(player)
 	end
 	return true, nil, spec.price, xp
+end
+
+-- Nouveau début, lot 4 : téléski ACCORDÉ (OpenTBar, 0 €) à la fin de la cinématique « L'héritage » (décision du
+-- serveur : NewStartService.LiftGrantDue). Même effet que la plaque (ligne fixe, LiftService.PlaceForPad), même
+-- inscription « état avant argent » ; jamais par la Remote. Refus : "Off", "NotLoaded", "NotOwner", "Phase", "Owned",
+-- "Busy", ou celui de l'effet ("NoSlope"… : nouvel essai par NewStartService).
+function PadService.GrantLift(player: Player): (boolean, string?)
+	if not NewStartLayout.IsOn() then
+		return false, "Off"
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner"
+	end
+	local data = profile.Data
+	if not PadRules.IsActive(data.onboarding) then
+		return false, "Phase"
+	end
+	local padId = NewStartProgression.GrantPad
+	if data.onboarding.pads[padId] ~= nil then
+		return false, "Owned"
+	end
+	if buying[player] then
+		return false, "Busy"
+	end
+	local spec = PadRules.Spec(padId, progression())
+	if spec == nil then
+		return false, "Invalid"
+	end
+	local pads = table.clone(data.onboarding.pads)
+	pads[padId] = os.time()
+	if #data.station.lifts > 0 then
+		-- Remontée déjà posée (profil d'avant le drapeau, menu Construire) : bouton marqué fait, aucune 2e ligne.
+		setOnboarding(data, { pads = pads })
+		PlayerDataService.MarkDirty(player)
+		publish(player)
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+		return true, nil
+	end
+	local place = placeOf(data, spec)
+	if place then
+		clearPlace(index, place) -- la gare aval sort de la neige : personne coincé dedans
+	end
+	local marked = setOnboarding(data, { pads = pads })
+	buying[player] = true
+	local okEffect, applied, failure = pcall(applyEffect, player, data, spec)
+	buying[player] = nil
+	if not okEffect then
+		warn(`[Pad] téléski accordé en erreur : {applied}`)
+		applied, failure = false, "Invalid"
+	end
+	if not applied then
+		if data.onboarding == marked then
+			local restored = table.clone(data.onboarding.pads)
+			restored[padId] = nil
+			setOnboarding(data, { pads = restored })
+		end
+		return false, if typeof(failure) == "string" then failure else "Invalid"
+	end
+	ProgressService.Refresh(player)
+	PlayerDataService.MarkDirty(player)
+	publish(player)
+	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+	print(`[Pad] {player.UserId} : téléski accordé à la fin de « L'héritage » (OpenTBar)`)
+	return true, nil
 end
 
 local function onPadBuy(player: Player, padIdArg: unknown)
@@ -802,7 +897,7 @@ function PadService.ArchHint(player: Player): { pad: string, line: string, step:
 	if not PadRules.IsActive(data.onboarding) then
 		return nil
 	end
-	local work = PadRules.Visible(data.onboarding).Work
+	local work = PadRules.Visible(data.onboarding, progression()).Work
 	if work == nil or not ArchRules.IsHintPad(work.id, true) then
 		return nil
 	end
@@ -834,10 +929,15 @@ function PadService.NextForDebug(player: Player): (PadSpec?, string?)
 	if not PadRules.IsActive(data.onboarding) then
 		return nil, "Phase"
 	end
-	local visible = PadRules.Visible(data.onboarding)
+	local config = progression()
+	local on = NewStartLayout.IsOn()
+	local visible = PadRules.Visible(data.onboarding, config)
 	local blocked: string? = nil
-	for _, spec in EconomyProgression.Pads do
-		if (visible :: any)[spec.lane] == spec then
+	for _, spec in config.Pads do
+		-- Lot 4 : OpenTBar reste proposé (BuyForDebug l'accorde) ; les autres plaques attendent le téléski.
+		local allowed = NewStartProgression.Placeable(spec.id, data.onboarding.pads, on)
+			or NewStartProgression.IsGrantPad(spec.id, on)
+		if allowed and (visible :: any)[spec.lane] == spec then
 			local condition = PadRules.Condition(spec, data.onboarding, data.stars)
 			if condition == "" then
 				return spec, nil
@@ -854,7 +954,14 @@ function PadService.BuyForDebug(player: Player, padId: string): (boolean, any, n
 	if not RunService:IsStudio() then
 		return false, "Studio", nil
 	end
-	local ok, refusal, cost = buy(player, padId, true)
+	local ok: boolean, refusal: any, cost: number?
+	if NewStartProgression.IsGrantPad(padId, NewStartLayout.IsOn()) then
+		-- Lot 4 : raccourci d'essai (PadsUntil) : téléski accordé sans attendre la fin de la cinématique.
+		ok, refusal = PadService.GrantLift(player)
+		cost = 0
+	else
+		ok, refusal, cost = buy(player, padId, true)
+	end
 	Net.FireClient(
 		Network.Names.ActionResult,
 		player,
@@ -878,7 +985,7 @@ local function arrivalPlate(player: Player, _index: number): Vector2?
 	if typeof(seen) ~= "table" or CinematicRules.IsSeenValue(seen[ARRIVAL_SEEN_ID]) then
 		return nil
 	end
-	local work = (PadRules.Visible(data.onboarding) :: any).Work :: PadSpec?
+	local work = (PadRules.Visible(data.onboarding, progression()) :: any).Work :: PadSpec?
 	if work == nil then
 		return nil
 	end
@@ -889,6 +996,15 @@ end
 function PadService.Start()
 	Net.OnServerEvent(Network.Names.PadBuy, RefonteRequests.Validators.PadBuy, onPadBuy)
 	ValleyService.SetArrivalPlate(arrivalPlate)
+	-- Lot 4 : téléski accordé à la fin de la cinématique (NewStartService décide, PadService pose).
+	NewStartService.LiftGrantDue:Connect(function(player: Player)
+		local ok, granted, why = pcall(PadService.GrantLift, player)
+		if not ok then
+			warn(`[Pad] accord du téléski : {granted}`)
+		elseif not granted and why ~= "Owned" and why ~= "Off" then
+			warn(`[Pad] {player.UserId} : téléski pas encore accordé ({why}), nouvel essai`)
+		end
+	end)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publish(player)
 	end)
