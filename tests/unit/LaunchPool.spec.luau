@@ -1,5 +1,5 @@
 --!strict
--- LaunchPool.spec : liste de lancement (DEC-156, puis DEC-161 et l'exception motoneige : 43 objets ; SORTIE_ALLEGEE §1.1) : filtre des objets tirables (Utilities/LaunchPool), objets hors liste gardés (fiche, rang), objets offerts et Limited jamais dans le pool, contrôle de la liste et contrôle « 100 % fini » (LaunchPoolComplete). Propriétaire : lead-luau-developer.
+-- LaunchPool.spec : liste de lancement (DEC-156, puis DEC-161 et l'exception motoneige : 44 objets, braise comprise ; SORTIE_ALLEGEE §1.1) : filtre des objets tirables (Utilities/LaunchPool), objets hors liste gardés (fiche, rang), objets offerts et Limited jamais dans le pool, contrôle de la liste et contrôle « 100 % fini » (LaunchPoolComplete). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,8 +9,11 @@ local EconomyShop = require(Shared.Config.EconomyShop)
 local Features = require(Shared.Config.Features)
 local LaunchPool = require(Shared.Utilities.LaunchPool)
 local LiveChecks = require(Shared.Utilities.LiveChecks)
+local Snowmobile = require(Shared.Config.Snowmobile)
+local SnowmobileFx = require(Shared.Config.SnowmobileFx)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
 local TestKit = require(script.Parent.TestKit)
+local WiredCapabilities = require(Shared.Utilities.WiredCapabilities)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
@@ -49,18 +52,18 @@ local function probe(missing: { [string]: string }?): LaunchPool.Probe
 end
 
 return function(test: TestKit.TestFn)
-	test("Config : 43 objets, 7/8/9/9/5/5, drapeau allumé, aucun problème de liste", function()
+	test("Config : 44 objets, 7/8/9/9/6/5, drapeau allumé, aucun problème de liste", function()
 		Equal((Features :: any).LaunchPool, true, "Features.LaunchPool allumé")
 		True(LaunchPool.IsOn(), "IsOn lit le drapeau")
-		Equal(#Catalog.LaunchPool, 43, "DEC-161 : 40 objets + 3 habillages de motoneige (exception du créateur)")
+		Equal(#Catalog.LaunchPool, 44, "DEC-161 : 40 objets + 4 habillages de motoneige (exception du créateur)")
 		local counts = LaunchPool.Counts(EconomyShop.Items)
 		local total = 0
-		for rarity, want in { Common = 7, Rare = 8, Epic = 9, Legendary = 9, Mythic = 5, Divine = 5 } do
+		for rarity, want in { Common = 7, Rare = 8, Epic = 9, Legendary = 9, Mythic = 6, Divine = 5 } do
 			Equal(counts[rarity] or 0, want, rarity)
 			Equal(EconomyShop.ItemsPerRarity[rarity], want, `ItemsPerRarity.{rarity}`)
 			total += want
 		end
-		Equal(total, 43)
+		Equal(total, 44)
 		Nil(counts.Limited, "les Limited ne passent jamais par le pool")
 		Equal(#LaunchPool.ListProblems(), 0, table.concat(LaunchPool.ListProblems(), " ; "))
 		Equal(#LiveChecks.Catalog(), 0, table.concat(LiveChecks.Catalog(), " ; "))
@@ -68,7 +71,7 @@ return function(test: TestKit.TestFn)
 
 	-- DEC-161 (suite) points 1 et 3 ; exception motoneige du créateur (2026-12-11, après DEC-161).
 	test(
-		"DEC-161 : 6 entrées, lance-boules complet, 3 habillages de motoneige qui débloquent la motoneige",
+		"DEC-161 : 6 entrées, lance-boules complet, 4 habillages de motoneige qui débloquent la motoneige",
 		function()
 			for _, id in
 				{
@@ -85,8 +88,13 @@ return function(test: TestKit.TestFn)
 			for _, id in { "LauncherPine", "LauncherGold", "LauncherEmber", "LauncherAurora" } do
 				True(Catalog.LaunchPoolIds[id] == true, `{id} : famille du lance-boules complète`)
 			end
-			-- Habillages gardés (rareté du Catalog inchangée) ; la braise reste à venir (pas de modèle).
-			local skins = { SnowmobFlames = "Epic", SnowmobChrome = "Legendary", SnowmobileAurora = "Divine" }
+			-- Habillages gardés (rareté du Catalog inchangée) ; la braise sort aussi (2026-12-11, recoloration seule).
+			local skins = {
+				SnowmobFlames = "Epic",
+				SnowmobChrome = "Legendary",
+				SnowmobEmber = "Mythic",
+				SnowmobileAurora = "Divine",
+			}
 			for id, rarity in skins do
 				True(Catalog.LaunchPoolIds[id] == true, `{id} : exception motoneige`)
 				Equal((Catalog.ById[id] :: any).rarity, rarity, `{id} : rareté du Catalog`)
@@ -96,8 +104,9 @@ return function(test: TestKit.TestFn)
 					`{id} : débloque la motoneige au palier 0`
 				)
 			end
-			True(not Catalog.LaunchPoolIds.SnowmobEmber, "motoneige de braise : à venir")
-			True(Catalog.ById.SnowmobEmber ~= nil, "motoneige de braise : fiche gardée")
+			True(Catalog.LaunchPoolIds.SnowmobEmber == true, "motoneige de braise : dans la liste de la sortie")
+			Nil(SnowmobileFx.Overlays.SnowmobEmber, "braise : aucun habillage 3D (recoloration seule, aucun FBX)")
+			True(Snowmobile.Skins.SnowmobEmber ~= nil, "braise : recoloration (Config/Snowmobile.Skins)")
 			Equal((Features :: any).Snowmobile, true, "motoneige allumée pour la sortie")
 			Equal((Features :: any).StationModels, true, "DEC-161 (suite) point 3 : objets de décor posés")
 			-- Familles en une seule rareté (DEC-161 point 6), sauf le lance-boules et la motoneige.
@@ -136,7 +145,7 @@ return function(test: TestKit.TestFn)
 		True(Catalog.ById[later.id] ~= nil, "fiche gardée")
 		-- Drawable garde l'ordre de la Config et rend une liste neuve.
 		local drawn = LaunchPool.Drawable(EconomyShop.Items)
-		Equal(#drawn, 43)
+		Equal(#drawn, 44)
 		True(drawn ~= EconomyShop.Items)
 	end)
 
@@ -188,6 +197,13 @@ return function(test: TestKit.TestFn)
 		True(contains(LaunchPool.Complete(probe({ capability = "GadgetTorch" })), "GadgetTorch : manque capacité"))
 		-- Habillage de motoneige (exception) : contrôlé comme les autres (modèle = motoneige de base, Play).
 		True(contains(LaunchPool.Complete(probe({ model = "SnowmobChrome" })), "SnowmobChrome : manque modèle"))
+		-- Braise (2026-12-11) : le critère « capacité » est rempli par le VRAI registre (WiredCapabilities), modèle de
+		-- base (recoloration) donné par la sonde comme en Studio (RaritySkins, famille Snowmob).
+		local real = probe()
+		real.capabilityWired = WiredCapabilities.IsWired
+		Equal(#LaunchPool.Complete(real, { "SnowmobEmber" }), 0, "braise : capacité branchée")
+		local ember = LaunchPool.Complete(probe({ capability = "SnowmobEmber" }), { "SnowmobEmber" })
+		True(contains(ember, "SnowmobEmber : manque capacité"), "le critère « capacité » est bien contrôlé")
 		-- Liste donnée : identifiant inconnu.
 		True(contains(LaunchPool.Complete(probe(), { "Nope" }), "Nope : inconnu"))
 	end)

@@ -62,7 +62,7 @@ LTD_ONE_IN = dict(Pine=25_000, Alpine=12_500, Summit=6_000, Glow=3_000, IceEpic=
 LTD_COUNT = 3   # Limited de coffre simulés (0 à 3 non possédés) : leur RETOUR en événement (DEC-161 point 2)
 LTD_LAUNCH = 0  # DEC-161 point 2 : AUCUN Limited de coffre à la sortie (Config/EconomyShop.ChestLimitedIds vide)
 # DEC-161 + exception motoneige du créateur (2026-12-11) : objets tirables de la sortie, par rareté (43).
-LAUNCH_ITEMS = [7, 8, 9, 9, 5, 5]
+LAUNCH_ITEMS = [7, 8, 9, 9, 6, 5]
 # Variantes (COFFRES_V7 §5.1 ; EconomyShop.Surprises)
 FROST_ONE_IN, DIAMOND_ONE_IN, LUCK_CAP = 50, 1_000, 2.25
 COCOA_PCT, AURORA_PCT, GLOBE_PCT = 25, 100, 100

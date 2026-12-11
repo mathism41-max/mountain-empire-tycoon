@@ -101,7 +101,7 @@ LIMITED_COUNT = len(LIMITED["events"]) * LIMITED["items_per_event"]  # 4 la 1re 
 # la sortie allégée (Utilities/LaunchPool ; simulée par economy_sortie_allegee_sim et economy_collection_launch_sim) ;
 # Limited = tous les Limited du catalogue (4 d'événement + 3 de coffre, fiches gardées). Avant : DEC-156, 11/11/13/12/9/9.
 # Le modèle de ce script garde ITEMS (référence v6) ; seul le contrôle K1 lit ces effectifs.
-LAUNCH_ITEMS_PER_RARITY = dict(Common=7, Rare=8, Epic=9, Legendary=9, Mythic=5, Divine=5, Limited=7)
+LAUNCH_ITEMS_PER_RARITY = dict(Common=7, Rare=8, Epic=9, Legendary=9, Mythic=6, Divine=5, Limited=7)
 
 # Coffres : prix (€), ouverture à l'achat (moment), chances (sur 10 000), pitié [(rareté plancher, Nième coffre)]
 # (pitié écrite ici du plus haut au plus bas ; la Config l'écrit du plus bas au plus haut)
