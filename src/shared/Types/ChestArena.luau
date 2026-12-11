@@ -9,8 +9,9 @@
 --   résultat déjà reçu (Remote ChestResult). Les objets « leurres » du cercle sont choisis par le client pour le
 --   spectacle seulement (chances affichées du coffre, sans biais « presque gagné ») : ils ne sont jamais gagnés.
 -- - Même début pour toutes les raretés (DEC-160 point 2) : rien ne trahit la rareté avant l'escalier des couleurs.
--- - Tout est passable (DEC-122 ; « Passer » = Rond, DEC-160 point 5) ; « Réduire les mouvements » : fondus, caméra qui
---   coupe ; « Réduire les flashs » : aucune montée brusque de lumière, jamais de blanc.
+-- - Tout est passable (DEC-122 ; « Passer » = Rond, DEC-160 point 5), dès Config.Skip.availableAt (1,5 s) ;
+--   « Réduire les mouvements » : fondus (aucune coupe sèche) ; « Réduire les flashs » : aucune montée brusque de
+--   lumière, jamais de blanc. Au plus UN flash blanc doux par ouverture (explosion, dès Légendaire).
 -- - L'arène n'envoie AUCUNE intention au serveur.
 
 local Chest = require(script.Parent.Chest)
@@ -62,7 +63,8 @@ export type ArenaOptions = {
 }
 
 -- Phases dans l'ordre (signal PhaseChanged). "Swap" remplace "Enter" pour les coffres suivants d'un lot (le coffre
--- redescend à la place de l'ancien, DEC-160 point 5). "Special" n'existe que pour Mythique, Divin et Limited.
+-- redescend à la place de l'ancien, DEC-160 point 5). "Special" : Légendaire, Mythique, Divin et Limited (storyboard du
+-- 2026-12-11, un étage de plus pour les plus rares) ; "Showcase" : Commun, Rare et Épique (présentation de l'objet).
 export type ArenaPhase =
 	"Enter" -- noir qui se resserre, ligne de glace qui se fend (plans 1-2)
 	| "Swap" -- lot : l'ancien coffre s'envole, les socles redescendent
@@ -76,11 +78,12 @@ export type ArenaPhase =
 	| "Zoom" -- plongée en arc sur l'objet (plan 9)
 	| "Burst" -- explosion de la rareté et léger ralenti (plan 10)
 	| "Special" -- séquence spéciale (plan 11)
+	| "Showcase" -- présentation : l'objet tourne dans sa lumière, anneau et étincelles, la caméra s'approche (sans spécial)
 	| "Reveal" -- objet montré (plan 12)
 	| "Exit"
 
--- Valeurs d'une rareté (secondes depuis l'appui, transition comprise ; Config.Story.ByRarity). Les instants viennent du
--- tableau du §4 du storyboard ; `reveal` = durée validée par le créateur (DEC-160 point 3).
+-- Valeurs d'une rareté (secondes depuis l'appui, transition comprise ; Config.ChestArena.Timings). `reveal` = durée
+-- voulue par le créateur (mise à jour du 2026-12-11, 22 h 52 : 8 s pour Commun à 15 s pour Limited).
 export type RarityTiming = {
 	stop: number, -- la roue s'arrête (fin du plan 8)
 	burst: number, -- explosion = impact du son de la rareté (fin de la plongée)
@@ -140,6 +143,7 @@ export type Timeline = {
 	burstAt: number,
 	specialAt: number, -- début de la séquence spéciale (= revealAt si aucune)
 	special: number,
+	showcaseAt: number, -- début de la présentation (= revealAt si aucune : séquence spéciale, lot, réduit, passé)
 	slowmo: number,
 	revealAt: number,
 	total: number,

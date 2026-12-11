@@ -134,6 +134,8 @@ local TWINKLE_STEP = 0.14 -- s entre deux scintillements de la carte (diamant gi
 local ARENA_SHIFT = 188
 local ARENA_CARD_H = CARD_SIZE.Y - ARENA_SHIFT
 local ARENA_VIEW = 220
+-- Storyboard du 2026-12-11 (téléphone) : dans l'arène, la rareté est le plus gros texte de l'écran (pixels de référence).
+local ARENA_SHOUT_SIZE = 72
 
 local RarityReveal = {}
 
@@ -1024,7 +1026,7 @@ local function start(entry: Entry)
 		then R.Secret.Shout
 		elseif variant then (R.VariantShout :: any)[variant]
 		else (R.Shout :: any)[p.rarity] or ""
-	shout.TextSize = p.titleSize + 8
+	shout.TextSize = if arenaMode then math.max(p.titleSize + 8, ARENA_SHOUT_SIZE) else p.titleSize + 8
 	layout()
 	itemHolder.Rotation = 0
 	itemHolder.Position = UDim2.new(0.5, 0, 0, 24)

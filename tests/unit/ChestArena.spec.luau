@@ -1,5 +1,5 @@
 --!strict
--- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : durées validées jusqu'à l'objet (5,5 à 15 s), même début pour toutes les raretés (rien ne fuit avant 3,6 s, son compris), escalier des couleurs sans fausse marche, son d'explosion calé sur son impact mesuré, roue en 3 parties qui s'arrête pile sur l'objet gagné, version enchaînée d'un lot (3 s), mouvements réduits, « Passer » (< 0,6 s), pose procédurale du coffre, vol des objets, ralenti, caméra (plongée, CameraHero de repli), cercle, leurres, coffre et look, éclair, particules, teintes, peau du coffre acheté (DEC-160 point 6 : boutique, Marcel, cadeaux, balayage du couvercle, cadrage) et sa brillance (échelle par rareté, budget, réglages, teintes irisées). Propriétaire : lead-luau-developer.
+-- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : durées jusqu'à l'objet (8 à 15 s, storyboard du 2026-12-11 : plus d'étages pour les plus rares, présentation ou séquence spéciale), même début pour toutes les raretés (rien ne fuit avant 3,6 s, son compris), escalier des couleurs sans fausse marche, son d'explosion calé sur son impact mesuré, roue en 3 parties qui s'arrête pile sur l'objet gagné, version enchaînée d'un lot (objet à 2,5 s, lisible 1,2 s), mouvements réduits (fondus), « Passer » (dès 1,5 s, objet < 0,6 s), vibrations recalées, emplacements des 6 sons, un flash blanc doux au plus, pose procédurale du coffre, vol des objets, ralenti, caméra (plongée, CameraHero de repli), cercle, leurres, coffre et look, éclair, particules, teintes, peau du coffre acheté (DEC-160 point 6 : boutique, Marcel, cadeaux, balayage du couvercle, cadrage) et sa brillance (échelle par rareté, budget, réglages, teintes irisées). Propriétaire : lead-luau-developer.
 -- Règles PURES (Utilities/ChestArenaRules, Config/ChestArena, Config/ChestArenaMotion) : aucun service. Réécrite le
 -- 2026-12-11 (DEC-160), NON exécutée à la livraison (aucun runner Luau hors Studio) : RunAll en Play.
 
@@ -21,8 +21,9 @@ local R = ChestArenaRules
 local TAU = 2 * math.pi
 local CHEST_RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" }
 local ALL = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" }
--- DEC-160 point 3 : durées validées par le créateur, de l'appui à l'objet montré.
-local VALIDATED = { Common = 5.5, Rare = 6.5, Epic = 7.5, Legendary = 9, Mythic = 11, Divine = 13, Limited = 15 }
+-- Durées voulues par le créateur (storyboard du 2026-12-11, mise à jour de 22 h 52), de l'appui à l'objet montré
+-- (nom, rareté, boutons). Limited : la cinématique de référence, inchangée.
+local VALIDATED = { Common = 8, Rare = 9, Epic = 10, Legendary = 11.5, Mythic = 13, Divine = 14.5, Limited = 15 }
 local FRAME = 1 / 60
 
 local function sameColor(a: Color3, b: Color3, label: string)
@@ -58,7 +59,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"DEC-160 : objet montré à la durée validée (± 0,05 s), plus rare = plus long, déroulé contigu",
+		"storyboard du 2026-12-11 : objet montré à la durée voulue (± 0,05 s), plus rare = plus long, déroulé contigu",
 		function()
 			local previous = 0
 			for _, rarity in ALL do
@@ -176,23 +177,23 @@ return function(test: TestKit.TestFn)
 			-- Valeurs attendues (repères de CREDITS.md).
 			local common = R.Timeline("Common").sound
 			Equal(common.key, "Shimmering")
-			Near(common.startAt, 4.0, 1e-6, "Commun : départ à la fin de sa marche")
-			Near(common.timePosition, 0.51, 1e-6, "Commun : lu depuis 0,51 s (sommet 1,51 s à 5,0 s)")
+			Near(common.startAt, 6.4 - 1.51, 1e-6, "Commun : départ 1,51 s avant l'explosion (6,4 s)")
+			Near(common.timePosition, 0, 1e-9, "Commun : lu depuis le début (sa marche finit à 4,0 s)")
 			local mythic = R.Timeline("Mythic").sound
-			Near(mythic.startAt, 8.4 - 0.49, 1e-6, "Mythique : boom à 0,49 s")
+			Near(mythic.startAt, 9.1 - 0.49, 1e-6, "Mythique : boom à 0,49 s")
 			Near(mythic.timePosition, 0, 1e-9)
 			local limited = R.Timeline("Limited").sound
 			Equal(limited.key, "EpicHybridLogo")
 			Near(limited.startAt, 7.2, 1e-6, "Limited : départ au long souffle retenu")
 			Near(limited.timePosition, 0.52, 1e-6, "Limited : impact 4,22 s à 10,9 s")
 			local epic = R.Timeline("Epic").sound
-			Near(epic.startAt, 6.7 - 1.03, 1e-6, "Épique : sommet à 1,03 s")
+			Near(epic.startAt, 7.8 - 1.03, 1e-6, "Épique : sommet à 1,03 s")
 			-- Attaques mesurées repérées (petits éclats synchronisés), après le point de lecture.
 			local hits = 0
 			for _, ev in R.Events(R.Timeline("Mythic"), 8) do
 				if ev.name == "SoundHit" then
 					hits += 1
-					True(ev.at > 8.4, "éclats du Magic Boom après le boom")
+					True(ev.at > 9.1, "éclats du Magic Boom après le boom")
 				end
 			end
 			Equal(hits, 6, "6 éclats du Magic Boom")
@@ -238,14 +239,17 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"lot (DEC-160 point 5, DEC-122) : 3 s par coffre, le suivant redescend (Swap), un seul changement de couleur",
+		"lot (DEC-160 point 5) : version rapide, objet lisible 1,2 s, le suivant redescend (Swap), un seul changement de couleur",
 		function()
 			for _, rarity in ALL do
 				local first = R.ChainTimeline(rarity, true)
 				local nextOne = R.ChainTimeline(rarity, false)
 				for _, tl in { first, nextOne } do
 					contiguous(tl, `{rarity} lot`)
-					True(tl.total <= ChestArena.FastMaxSeconds + 1e-6, `{rarity} lot : {tl.total} s <= 3 s`)
+					True(tl.total <= ChestArena.FastMaxSeconds + 1e-6, `{rarity} lot : {tl.total} s <= 3,7 s`)
+					True(tl.revealAt <= 2.5 + 1e-9, `{rarity} lot : objet à 2,5 s au plus (version rapide)`)
+					True(tl.total - tl.revealAt >= 1.2 - 1e-9, `{rarity} lot : objet lisible 1,2 s au moins`)
+					Equal(tl.showcaseAt, tl.revealAt, `{rarity} lot : pas de présentation`)
 					Equal(#tl.steps, 1, `{rarity} lot : une seule marche`)
 					Equal(tl.steps[1].rarity, rarity)
 					Equal(R.SpanOf(tl, "Special"), nil, `{rarity} lot : pas de séquence spéciale`)
@@ -337,9 +341,12 @@ return function(test: TestKit.TestFn)
 		Equal(span.phase, "Reveal")
 		Near(alpha, 1, 1e-9)
 		True(R.SpanOf(R.Timeline("Mythic"), "Special") ~= nil, "Mythique : séquence spéciale")
-		Near((R.SpanOf(R.Timeline("Divine"), "Special") :: any).duration, 2.4, 1e-9, "Divin : 2,4 s")
-		Near((R.SpanOf(R.Timeline("Limited"), "Special") :: any).duration, 2.8, 1e-9, "Limited : 2,8 s")
-		Equal(R.SpanOf(R.Timeline("Legendary"), "Special"), nil, "Légendaire : aucune")
+		Near((R.SpanOf(R.Timeline("Divine"), "Special") :: any).duration, 2.9, 1e-9, "Divin : 2,9 s")
+		Near((R.SpanOf(R.Timeline("Limited"), "Special") :: any).duration, 2.8, 1e-9, "Limited : 2,8 s (référence)")
+		Near((R.SpanOf(R.Timeline("Legendary"), "Special") :: any).duration, 2.0, 1e-9, "Légendaire : 2,0 s")
+		Equal(R.SpanOf(R.Timeline("Epic"), "Special"), nil, "Épique : pas de séquence spéciale")
+		True(R.SpanOf(R.Timeline("Epic"), "Showcase") ~= nil, "Épique : présentation")
+		Equal(R.SpanOf(R.Timeline("Legendary"), "Showcase"), nil, "Légendaire : pas de présentation")
 	end)
 
 	test("repères : triés, tremblements, 8 objets posés, une marche par rareté, explosion, objet", function()
@@ -359,6 +366,7 @@ return function(test: TestKit.TestFn)
 			Equal(counts.Burst, 1)
 			Equal(counts.Reveal, 1)
 			Equal(counts.SpecialHit or 0, if tl.special > 0 then 1 else 0, `{rarity} : coup final`)
+			Equal(counts.Showcase or 0, if tl.showcaseAt < tl.revealAt then 1 else 0, `{rarity} : présentation`)
 			Equal(counts.Implode or 0, if rarity == "Limited" then 1 else 0, `{rarity} : implosion du Limited`)
 		end
 		-- Les tremblements accélèrent (0,30 s puis 0,22 s d'écart).
@@ -1347,4 +1355,192 @@ return function(test: TestKit.TestFn)
 			)
 		end
 	)
+
+	-- ===== Storyboard du 2026-12-11 (docs/design/STORYBOARD_OUVERTURE_COFFRE.md, mise à jour de 22 h 52) =====
+
+	test("storyboard : durées mesurées par rareté (8 à 15 s), journal des instants clés", function()
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity)
+			Near(tl.revealAt, VALIDATED[rarity], 1e-9, `{rarity} : objet montré à {VALIDATED[rarity]} s`)
+			print(
+				string.format(
+					"[ChestArena.spec] %s : marches %d, fin de l'escalier %.2f, arrêt %.2f, explosion %.2f, "
+						.. "présentation %.2f, spécial %.2f (%.2f s), objet %.2f s",
+					rarity,
+					#tl.steps,
+					tl.climbEnd,
+					tl.stopAt,
+					tl.burstAt,
+					tl.showcaseAt,
+					tl.specialAt,
+					tl.special,
+					tl.revealAt
+				)
+			)
+		end
+		-- La cinématique Limited (référence de rythme aimée du créateur) ne change pas.
+		local limited = R.Timeline("Limited")
+		Near(limited.stopAt, 10.1, 1e-9)
+		Near(limited.burstAt, 10.9, 1e-9)
+		Near(limited.special, 2.8, 1e-9)
+	end)
+
+	test("storyboard : plus c'est rare, plus il y a d'étages ; jamais un plan vide rallongé", function()
+		local previous = 0
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity)
+			local hasShowcase = tl.showcaseAt < tl.revealAt
+			local hasSpecial = tl.special > 0
+			True(
+				hasShowcase ~= hasSpecial,
+				`{rarity} : présentation OU séquence spéciale, jamais les deux ni aucune`
+			)
+			local floors = #tl.steps + (if hasShowcase then 1 else 0) + (if hasSpecial then 1 else 0)
+			True(floors > previous, `{rarity} : {floors} étages, plus que la rareté d'avant`)
+			previous = floors
+			-- Spécial dès Légendaire (V3 « type animé » reportée : V1 « la plongée » pour toutes).
+			Equal(hasSpecial, R.Rank(rarity) >= 4, `{rarity} : séquence spéciale dès Légendaire`)
+			-- La roue ralentit longtemps mais tourne encore (tics) : jamais un arrêt sur image avant l'arrêt.
+			local settle = tl.stopAt - tl.climbEnd
+			True(settle >= 1.4 - 1e-9 and settle <= 2.0 + 1e-9, `{rarity} : la roue ralentit 1,4 à 2,0 s`)
+			local profile = R.WheelProfile(tl, 1, 8, 1, 0)
+			True(R.WheelSpeedAt(profile, tl.climbEnd + settle * 0.5) > 0, `{rarity} : la roue tourne encore`)
+			local dive = tl.burstAt - tl.stopAt
+			True(dive >= 0.8 - 1e-9 and dive <= 1.0 + 1e-9, `{rarity} : plongée de 0,8 à 1,0 s`)
+			-- Fin : présentation de 0,4 à 1,8 s, ou un temps calme d'une seconde au plus avant le spécial.
+			local after = tl.burstAt + tl.slowmo
+			if hasShowcase then
+				Near(tl.showcaseAt, after, 1e-9, `{rarity} : présentation dès la fin du ralenti`)
+				local show = tl.revealAt - tl.showcaseAt
+				True(show >= ChestArena.Showcase.minSeconds - 1e-9 and show <= 1.8, `{rarity} : présentation {show} s`)
+			else
+				True(tl.specialAt - after <= 1 + 1e-9, `{rarity} : temps calme d'une seconde au plus`)
+			end
+		end
+	end)
+
+	test("storyboard : « Passer » dès 1,5 s ; lot : objet lisible 1,2 s ; dernier coffre : fermeture", function()
+		Equal(ChestArena.Skip.availableAt, 1.5)
+		local function action(
+			t: number,
+			first: boolean,
+			revealed: boolean,
+			revealedFor: number,
+			more: boolean,
+			mode: any
+		)
+			return R.SkipAction({
+				t = t,
+				first = first,
+				revealed = revealed,
+				revealedFor = revealedFor,
+				more = more,
+				mode = mode,
+			})
+		end
+		Equal(action(0.2, true, false, 0, false, "Full"), "Ignore", "l'appui qui ouvre ne passe rien")
+		Equal(action(1.49, true, false, 0, false, "Full"), "Ignore", "pas avant 1,5 s")
+		Equal(action(1.5, true, false, 0, false, "Full"), "Fade", "dès 1,5 s")
+		Equal(action(1.0, true, false, 0, true, "Chain"), "Ignore", "lot : pas avant 1,5 s non plus")
+		Equal(action(0.3, false, false, 0, true, "Chain"), "Fade", "lot : coffres suivants, passer tout de suite")
+		Equal(action(5, true, false, 0, false, "Skip"), "Ignore", "déjà en fin : rien")
+		Equal(action(3, false, true, 0.5, true, "Chain"), "Ignore", "lot : l'objet reste lisible 1,2 s")
+		Equal(action(3, false, true, 1.2, true, "Chain"), "Next", "lot : coffre suivant après 1,2 s")
+		Equal(action(3, false, true, 0.1, false, "Chain"), "Close", "dernier coffre : fermeture (résumé)")
+		Equal(action(9, true, true, 0.1, false, "Full"), "Close", "coffre seul : fermeture")
+		-- « Passer » montre l'objet vite, pour toutes les raretés.
+		for _, rarity in ALL do
+			True(ChestArena.Skip.fade + R.SkipTimeline(rarity).revealAt < 0.6, `{rarity} : objet < 0,6 s`)
+		end
+	end)
+
+	test("storyboard : Réduire les mouvements = fondus au noir aux changements de plan, rien ailleurs", function()
+		local full = R.Timeline("Epic")
+		for k = 0, 100 do
+			Equal(R.ReducedVeil(full, k * 0.1), 0, "complet : aucun voile")
+		end
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity, { reduced = true })
+			local fade = ChestArena.ReducedCut.fade
+			for _, at in { tl.trunk.itemsOut, tl.stopAt } do
+				Near(R.ReducedVeil(tl, at), 1, 1e-9, `{rarity} réduit : noir au changement de plan ({at} s)`)
+				Equal(R.ReducedVeil(tl, at - fade - 0.01), 0, `{rarity} réduit : clair avant`)
+				Equal(R.ReducedVeil(tl, at + fade + 0.01), 0, `{rarity} réduit : clair après`)
+				True(R.ReducedVeil(tl, at - fade / 2) > 0, `{rarity} réduit : fondu, pas une coupe`)
+			end
+			Near(R.ReducedVeil(tl, tl.revealAt), 0, 1e-9, `{rarity} réduit : objet lisible, sans voile`)
+			Equal(tl.showcaseAt, tl.revealAt, `{rarity} réduit : pas de présentation (rien ne bouge)`)
+		end
+	end)
+
+	test("storyboard : au plus UN flash blanc doux ; Réduire les flashs = jamais de blanc", function()
+		for _, rarity in ALL do
+			for _, soft in { false, true } do
+				local tl = R.Timeline(rarity)
+				local profile = R.FlashProfile(rarity, soft)
+				local runs, inWhite = 0, false
+				for k = 0, math.floor(tl.revealAt * 60) do
+					local white = R.FlashWhite(profile, k / 60 - tl.burstAt)
+					if white and not inWhite then
+						runs += 1
+					end
+					inWhite = white
+				end
+				if soft then
+					Equal(runs, 0, `{rarity} : Réduire les flashs, aucun blanc`)
+				else
+					True(runs <= 1, `{rarity} : un flash blanc au plus ({runs})`)
+				end
+			end
+		end
+		True(ChestArena.Flash.whiteSeconds <= 0.15, "flash blanc : quelques images seulement (doux)")
+	end)
+
+	test("storyboard : vibrations recalées sur la durée réelle des plans", function()
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity)
+			local dive = R.HapticRamp("Dive", tl.burstAt - tl.stopAt - 0.08)
+			local spec = ChestArena.HapticRamps.Dive
+			local expected = math.clamp(tl.burstAt - tl.stopAt - 0.08, spec.minSeconds, spec.maxSeconds)
+			Equal(#dive, math.max(1, math.floor(expected * 10 + 0.5)), `{rarity} : plongée, une impulsion par 100 ms`)
+			Near(dive[1].intensity, spec.from, 1e-9)
+			Near(dive[#dive].intensity, spec.to, 1e-9, `{rarity} : la rampe finit à l'explosion`)
+			True(#dive * 0.1 <= tl.burstAt - tl.stopAt + 1e-9, `{rarity} : la rampe ne dépasse pas l'explosion`)
+		end
+		Equal(#R.HapticRamp("Inconnue", 1), 0, "rampe inconnue : rien")
+		Equal(#R.HapticRamp("Dive", 0 / 0), math.floor(ChestArena.HapticRamps.Dive.minSeconds * 10 + 0.5), "NaN")
+		True(ChestArena.Haptics.Showcase ~= nil, "présentation : petite vibration")
+	end)
+
+	test("storyboard : 6 emplacements de sons, vides = silence, chaque moment relié", function()
+		for _, name in { "Ice", "Tick", "Drop", "Whoosh", "Lid", "Ding" } do
+			local slot = ChestArena.SoundSlots[name]
+			True(slot ~= nil, `emplacement {name}`)
+			True(typeof(slot.id) == "string", `emplacement {name} : identifiant (vide permis)`)
+		end
+		local used: { [string]: boolean } = {}
+		for key, spec in ChestArena.Sounds do
+			local slotName = spec.slot
+			if slotName then
+				used[slotName] = true
+				local slot = ChestArena.SoundSlots[slotName]
+				local expected = if spec.id ~= "" then spec.id else slot.id
+				Equal(R.SoundId(key), expected, `{key} : fichier de son emplacement`)
+			elseif spec.id == "" then
+				Equal(R.SoundId(key), "", `{key} : silence`)
+			end
+		end
+		for name in ChestArena.SoundSlots do
+			True(used[name] == true, `emplacement {name} utilisé par au moins un moment`)
+		end
+		Equal(R.SoundId("Inconnu"), "", "moment inconnu : silence")
+		for _, key in { "WhooshIn", "IceCrack", "ChestDrop", "LidBurst", "WheelTick", "ColorStep", "DiveWhoosh" } do
+			True(ChestArena.Sounds[key].slot ~= nil, `{key} : relié à un emplacement`)
+		end
+	end)
+
+	test("storyboard : téléphone, l'objet gagné occupe environ un tiers de la hauteur de l'image", function()
+		local h = ChestArena.Reveal.ScreenHeight
+		True(h >= 0.3 and h <= 0.36, `objet à {h} de la hauteur (≈ 1/3)`)
+	end)
 end

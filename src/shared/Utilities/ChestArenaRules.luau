@@ -190,6 +190,14 @@ local function build(
 	local last = steps[#steps]
 	local climbEnd = if last then last.start + last.duration else climbStart
 	local specialAt = revealAt - special
+	-- Présentation (storyboard du 2026-12-11) : sans séquence spéciale, la fin du ralenti jusqu'à l'objet montré.
+	local showcaseAt = revealAt
+	if mode == "Full" and special <= 0 then
+		local from = burstAt + slowmo
+		if revealAt - from >= ChestArena.Showcase.minSeconds - 1e-9 then
+			showcaseAt = from
+		end
+	end
 	local first: ArenaPhase = if trunk.swap > 0 then "Swap" else "Enter"
 	local idleAt = if #trunk.rattles > 0 then trunk.rattles[1] else trunk.squash
 	local bounds: { { any } } = {
@@ -207,6 +215,9 @@ local function build(
 	if special > 0 then
 		table.insert(bounds, { "Special", specialAt })
 	end
+	if showcaseAt < revealAt then
+		table.insert(bounds, { "Showcase", showcaseAt })
+	end
 	if mode == "Skip" then
 		bounds = { { "Burst", 0 } }
 	end
@@ -222,6 +233,7 @@ local function build(
 		burstAt = burstAt,
 		specialAt = specialAt,
 		special = special,
+		showcaseAt = showcaseAt,
 		slowmo = slowmo,
 		revealAt = revealAt,
 		total = revealAt + hold,
@@ -282,7 +294,8 @@ end
 
 -- Déroulé d'une ouverture (t = 0 : l'appui qui ouvre le coffre ; transition comprise). Règles :
 -- - complet : tronc commun de Config.Trunk (0 à 3,6 s, identique pour tous), escalier jusqu'à la rareté gagnée, puis
---   arrêt, plongée, explosion et séquence spéciale de Config.Timings ; objet montré à la durée validée (DEC-160) ;
+--   la roue qui ralentit, plongée, explosion, ralenti, et présentation (Commun à Épique) ou séquence spéciale
+--   (Légendaire et plus) de Config.Timings ; objet montré à la durée voulue (storyboard du 2026-12-11 : 8 à 15 s) ;
 -- - reduced (« Réduire les mouvements ») : Config.Reduced, ≈ 4 s, un seul fondu de couleur, sans ralenti ni spécial ;
 -- - fast / short / chain : ChainTimeline (3 s par coffre).
 function ChestArenaRules.Timeline(rarity: string?, mode: TimelineMode?): Timeline
@@ -400,6 +413,9 @@ function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEven
 		add(timeline.specialAt, "SpecialIn")
 		add(ChestArenaRules.SpecialHitAt(timeline), "SpecialHit")
 	end
+	if timeline.showcaseAt < timeline.revealAt then
+		add(timeline.showcaseAt, "Showcase")
+	end
 	add(timeline.revealAt, "Reveal")
 	table.sort(events, function(a, b)
 		if a.at == b.at then
@@ -408,6 +424,89 @@ function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEven
 		return a.at < b.at
 	end)
 	return events
+end
+
+-- ===== « Passer », mouvements réduits, vibrations, sons =====
+
+export type SkipState = {
+	t: number, -- secondes depuis l'appui (premier coffre) ou depuis le début du coffre (suivants d'un lot)
+	first: boolean, -- premier coffre de l'ouverture
+	revealed: boolean, -- l'objet de ce coffre est montré
+	revealedFor: number, -- depuis combien de secondes (0 si pas montré)
+	more: boolean, -- d'autres coffres suivent dans le lot
+	mode: Types.TimelineMode,
+}
+
+-- Que fait un « Passer » ? "Ignore" : trop tôt (avant Skip.availableAt au 1er coffre ; ou pendant les 1,2 s de
+-- lecture d'un objet du lot), ou déjà en fin ; "Fade" : fondu puis la fin seule ; "Next" : coffre suivant du lot ;
+-- "Close" : l'objet du dernier coffre est montré, la scène se ferme.
+function ChestArenaRules.SkipAction(state: SkipState): "Ignore" | "Fade" | "Next" | "Close"
+	if state.revealed then
+		if not state.more then
+			return "Close"
+		end
+		return if state.revealedFor >= ChestArena.Chain.hold - 1e-9 then "Next" else "Ignore"
+	end
+	if state.first and state.t < ChestArena.Skip.availableAt then
+		return "Ignore"
+	end
+	if state.mode == "Skip" then
+		return "Ignore"
+	end
+	return "Fade"
+end
+
+-- « Réduire les mouvements » : la caméra change de plan (coffre -> plan large à la sortie des objets ; plan large ->
+-- objet à l'arrêt de la roue) derrière un fondu au noir (0..1) de Config.ReducedCut.fade s de part et d'autre, au lieu
+-- d'une coupe sèche. Hors mode réduit : 0.
+function ChestArenaRules.ReducedVeil(timeline: Timeline, t: number): number
+	if not timeline.reduced then
+		return 0
+	end
+	local fade = ChestArena.ReducedCut.fade
+	if fade <= 0 then
+		return 0
+	end
+	local level = 0
+	for _, at in { timeline.trunk.itemsOut, timeline.stopAt } do
+		local x = math.abs(t - at)
+		if x < fade then
+			level = math.max(level, 1 - ChestArenaRules.Ease("Smooth", x / fade))
+		end
+	end
+	return level
+end
+
+-- Rampe de vibration (impulsions de 100 ms) de Config.HapticRamps[name], recalée sur `seconds` (durée réelle du plan,
+-- bornée). Clé inconnue : aucune impulsion.
+function ChestArenaRules.HapticRamp(name: string, seconds: number): { ChestArena.Pulse }
+	local spec = ChestArena.HapticRamps[name]
+	if spec == nil then
+		return {}
+	end
+	local span = if seconds == seconds then math.clamp(seconds, spec.minSeconds, spec.maxSeconds) else spec.minSeconds
+	local steps = math.max(1, math.floor(span * 10 + 0.5))
+	local out: { ChestArena.Pulse } = {}
+	for index = 1, steps do
+		local k = if steps > 1 then (index - 1) / (steps - 1) else 1
+		local pulse: ChestArena.Pulse = { motor = "Large", intensity = spec.from + (spec.to - spec.from) * k, ms = 100 }
+		table.insert(out, pulse)
+	end
+	return out
+end
+
+-- Fichier d'un moment : son propre `id`, sinon celui de son emplacement (Config.SoundSlots) ; "" = silence.
+function ChestArenaRules.SoundId(key: string): string
+	local spec = ChestArena.Sounds[key]
+	if spec == nil then
+		return ""
+	end
+	if spec.id ~= "" then
+		return spec.id
+	end
+	local slotName = spec.slot
+	local slot = if slotName then ChestArena.SoundSlots[slotName] else nil
+	return if slot then slot.id else ""
 end
 
 -- Coup final de la séquence spéciale : 0,5 s avant l'objet montré (arrêt sur image 0,2 s, puis sortie 0,3 s).

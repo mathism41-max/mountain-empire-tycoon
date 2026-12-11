@@ -1,5 +1,5 @@
 --!strict
--- ChestOpening : ouverture d'un ou de plusieurs coffres. DEC-160 point 5 (2026-12-11) : 1 à 10 coffres passent par l'ARÈNE 3D (Controllers/ChestArenaController : Play pour un coffre, PlayBatch pour un lot) ; la carte de chaque coffre (UI/RarityReveal : titre de rareté, rayon UI/RarityBeam dès Limité) s'affiche à l'instant exact de Revealed / ChestRevealed(n) ; un lot finit par le résumé (UI/ChestStrips, résumé seul : Poser / Équiper / Sac, Ouvrir encore). Les bandes (UI/ChestStrips : défilement, tics, arrêt) restent en SECOURS (arène absente ou refusée) et derrière le réglage ChestOpeningRules.StripsForBatch (vrai = bandes pour 2 à 10 coffres). Propriétaire : ui-ux.
+-- ChestOpening : ouverture d'un ou de plusieurs coffres. DEC-160 point 5 (2026-12-11) : 1 à 10 coffres passent par l'ARÈNE 3D (Controllers/ChestArenaController : Play pour un coffre, PlayBatch pour un lot) ; la carte de chaque coffre (UI/RarityReveal : titre de rareté, rayon UI/RarityBeam dès Limité) s'affiche à l'instant exact de Revealed / ChestRevealed(n) ; un lot finit par le résumé (UI/ChestStrips, résumé seul : TOUS les gains côte à côte, le meilleur mis en avant, puis Poser / Équiper / Sac, Ouvrir encore ; créateur, 2026-12-11). Les bandes (UI/ChestStrips : défilement, tics, arrêt) restent en SECOURS (arène absente ou refusée) et derrière le réglage ChestOpeningRules.StripsForBatch (vrai = bandes pour 2 à 10 coffres). Propriétaire : ui-ux.
 -- Spécification : docs/ui/OUVERTURE_COFFRE.md (§2 à §4, mise à jour du 2026-12-10). Règles pures : UI/ChestOpeningRules (testées).
 -- Règles :
 -- - Affichage seulement : TOUS les résultats sont tirés par le serveur avant l'appel (Remote d'ouverture, Lead).
@@ -16,7 +16,8 @@
 --   de glace » (ChestArenaController du Lead, injecté par ChestOpening.SetArena ; PlayBatch pour 2 à 10). « Passer » :
 --   Rond seulement à la manette (Espace / Entrée au clavier, bouton à l'écran). Lot : une carte d'information par coffre
 --   sur ChestRevealed(n) (sans bouton, remplacée par la suivante), « Passer » devient « Continuer » au dernier coffre,
---   puis le résumé (ChestStrips.summaryOnly : les boutons Poser / Équiper / Sac du meilleur gain). Pendant la scène : HUD et
+--   puis le résumé (ChestStrips.summaryOnly : tous les gains, le meilleur d'abord, ses boutons Poser / Équiper / Sac ;
+--   « Passer » dès 1,5 s, Config.ChestArena.Skip.availableAt ; carte de chaque coffre lisible 1,2 s). Pendant la scène : HUD et
 --   interface de Roblox cachés (Cinematic/Heritage/UiHider, sauf ChestOpeningRules.ArenaKeep), textes flottants et
 --   retours de jeu coupés (Feedback.SetSceneMode), messages non vitaux en file (gardes de UiHider), autres déblocages
 --   en attente (RarityReveal.SetHold) ; « Passer » : UI/ChestArenaSkip -> arena.Skip(). À la révélation : RarityReveal
@@ -445,13 +446,14 @@ local function startArena(entry: Entry, o: ChestOpeningRules.Options): boolean
 			warn(`[ChestOpening] arène, fermeture : {err}`)
 		end
 	end
+	-- « Passer » dès 1,5 s (storyboard du 2026-12-11), à la manette, au clavier et au toucher.
 	ChestArenaSkip.Show(function()
 		hideWorld(scene)
 		local ok, err = pcall(arena.Skip)
 		if not ok then
 			warn(`[ChestOpening] arène, passer : {err}`)
 		end
-	end)
+	end, ChestArenaConfig.Skip.availableAt)
 	local function defer(fn: () -> ())
 		if scene.ended then
 			task.spawn(fn)
@@ -589,7 +591,7 @@ local function startArena(entry: Entry, o: ChestOpeningRules.Options): boolean
 			finish(entry)
 		end)
 	)
-	-- Filet : un lot dure plus longtemps (3 s par coffre).
+	-- Filet : un lot dure plus longtemps (3,7 s par coffre : objet à 2,5 s, lisible 1,2 s).
 	task.delay(ARENA_WATCHDOG + 5 * (count - 1), function()
 		if not scene.ended then
 			warn("[ChestOpening] arène sans fin : interface rendue")

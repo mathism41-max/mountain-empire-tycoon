@@ -4304,6 +4304,10 @@ Strings.Rarity = deepFreeze({
 		Limited = "Limitée",
 	},
 	Shout = {
+		-- Arène des coffres (storyboard du 2026-12-11) : la rareté est toujours écrite en gros, lisible sur téléphone.
+		Common = "COMMUN",
+		Rare = "RARE !",
+		Epic = "ÉPIQUE !",
 		Legendary = "LÉGENDAIRE !",
 		Mythic = "MYTHIQUE !",
 		Divine = "DIVIN !",

@@ -10,12 +10,17 @@
 -- Règles :
 -- - Mise en scène SEULEMENT : le résultat arrive déjà tiré (Remote ChestResult -> ChestController -> UI/ChestOpening ->
 --   ici). Les leurres du cercle suivent les chances AFFICHÉES du coffre, sans biais. Aucune intention envoyée.
--- - Même début pour toutes les raretés (0 à 3,6 s) ; durées jusqu'à l'objet : 5,5 / 6,5 / 7,5 / 9 / 11 / 13 / 15 s.
--- - Une ouverture (ou un lot) à la fois. Skip() (« Passer », Rond) : fondu de 0,15 s puis explosion courte, objet en
---   moins de 0,6 s ; pendant la révélation : coffre suivant du lot, ou Close() pour le dernier.
--- - Accessibilité : « Réduire les mouvements » (≈ 4 s, fondus, caméra qui coupe) ; « Réduire les flashs » (jamais de
---   blanc, baisses et montées douces) ; effets visuels Réduits / Désactivés ; cinématiques courtes (version enchaînée)
---   ou désactivées (comme « Passer » dès le départ) ; vibrations par UI/Feedback (manette seulement, réglages).
+-- - Même début pour toutes les raretés (0 à 3,6 s) ; durées jusqu'à l'objet (storyboard du 2026-12-11, mise à jour du
+--   créateur de 22 h 52) : 8 / 9 / 10 / 11,5 / 13 / 14,5 / 15 s ; V1 « la plongée » pour toutes ; plus c'est rare, plus
+--   il y a d'étages (marches, roue qui ralentit, plongée, explosion, présentation ou séquence spéciale).
+-- - Une ouverture (ou un lot) à la fois. Skip() (« Passer », Rond) : possible dès Config.Skip.availableAt (1,5 s) ;
+--   fondu de 0,15 s puis explosion courte, objet en moins de 0,6 s ; pendant la révélation : coffre suivant du lot
+--   (après ses 1,2 s de lecture), ou Close() pour le dernier (ChestArenaRules.SkipAction).
+-- - Lot : version rapide (objet à 2,5 s, lisible 1,2 s au moins, Chain).
+-- - Accessibilité : « Réduire les mouvements » (≈ 4 s, la caméra change de plan derrière un fondu au noir, rien ne
+--   bouge) ; « Réduire les flashs » (jamais de blanc, baisses et montées douces) ; effets visuels Réduits / Désactivés ;
+--   cinématiques courtes (version enchaînée) ou désactivées (comme « Passer » dès le départ) ; vibrations par
+--   UI/Feedback (manette seulement, réglages), rampes recalées sur la durée réelle des plans (HapticRamps).
 -- - Pendant la scène : caméra Scriptable, contrôles coupés (ControlModule s'il existe ; sinon, contrôles du moteur, le
 --   gel suffit : marche et saut à 0, skis en pause), invites coupées (PromptGate), gel propre à l'arène
 --   (BuildController.SetPaused("ChestArena")) ; tout est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au
@@ -250,6 +255,16 @@ local function haptic(key: string, strength: number?)
 	if pulses then
 		pcall(Feedback.PlayPulses, pulses, strength)
 	end
+end
+
+-- Rampe recalée sur la durée réelle du plan (Config.HapticRamps) ; repli : la rampe fixe de Haptics.
+local function hapticRamp(key: string, seconds: number)
+	local pulses = R.HapticRamp(key, seconds)
+	if #pulses == 0 then
+		haptic(key)
+		return
+	end
+	pcall(Feedback.PlayPulses, pulses, nil)
 end
 
 -- ===== Caméra, contrôles, invites =====
@@ -770,6 +785,10 @@ local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
 	if t >= tl.burstAt then
 		cf = hero
 		fov = c.diveFov
+		-- Présentation (Commun à Épique) : la caméra s'approche doucement de l'objet, et le reste à la révélation.
+		if tl.showcaseAt < tl.revealAt then
+			fov -= ChestArena.Showcase.fovPush * ease("InOutSine", window(t, tl.showcaseAt, tl.revealAt))
+		end
 		if t >= tl.revealAt then
 			-- Respiration de la révélation : orbite ± et champ ± (InOut Sine).
 			local x = math.sin(2 * math.pi * (t - tl.revealAt) / c.revealPeriod)
@@ -1213,7 +1232,7 @@ local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: num
 		end
 	elseif name == "WheelStart" then
 		ArenaAudio.Loop("WheelSpin", 0.8)
-		haptic("WheelRumble")
+		hapticRamp("WheelRumble", tl.climbStart - tl.trunk.wheel)
 	elseif name == "Hold" then
 		if ev.rarity == "Limited" then
 			ArenaAudio.Play("DeepIceGroan")
@@ -1246,7 +1265,7 @@ local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: num
 		ArenaAudio.Play("WheelStop")
 		haptic("WheelStop")
 		ArenaAudio.Play("DiveWhoosh")
-		task.delay(0.08, haptic, "Dive")
+		task.delay(0.08, hapticRamp, "Dive", tl.burstAt - tl.stopAt - 0.08)
 	elseif name == "Implode" then
 		if o.effects ~= 2 then
 			ArenaFx.Implode(
@@ -1292,6 +1311,22 @@ local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: num
 		if o.effects ~= 2 then
 			scene.burstEmitter.Color = ColorSequence.new(plan.color)
 			scene.burstEmitter:Emit(math.min(20, R.ParticleCount(plan.rarity, o.effects, o.low)))
+		end
+	elseif name == "Showcase" then
+		-- Présentation : anneau de la couleur au sol, quelques étincelles autour de l'objet, double tap, ding.
+		ArenaAudio.Play("Showcase", 1, plan.rarity)
+		haptic("Showcase")
+		local spec = ChestArena.Showcase
+		p.ringAt = t
+		p.ringColor = R.StepColor(plan.rarity, os.clock(), o.reduced)
+		p.ringRadius = spec.waveRadius
+		p.ringSeconds = spec.waveSeconds
+		if o.effects ~= 2 then
+			local count = spec.sparkles * (if o.effects == 1 then ChestArena.Particles.reducedFactor else 1)
+			count *= if o.low then ChestArena.Particles.lowFactor else 1
+			scene.chestEmitterAttachment.WorldPosition = winnerPoint(p, scene, t)
+			scene.chestEmitter.Color = ColorSequence.new(p.ringColor)
+			scene.chestEmitter:Emit(math.max(1, math.floor(count)))
 		end
 	elseif name == "Reveal" then
 		haptic("RevealName")
@@ -1537,12 +1572,15 @@ local function stepPlayback(p: Playback, dt: number)
 		p.t = t
 		drawOverlay(p, t)
 		local tr = p.timeline.trunk
-		if t >= tr.closeEnd or p.skipRequested or not p.opts.transition then
+		if p.skipRequested then
+			-- « Passer » seulement dès Skip.availableAt (bien après le noir d'ouverture) : appui ignoré ici.
+			p.skipRequested = false
+		end
+		if t >= tr.closeEnd or not p.opts.transition then
 			setup(p)
 			p.stage = "Scene"
 			p.stageAt = now
-			if p.skipRequested or p.opts.off then
-				p.skipRequested = false
+			if p.opts.off then
 				p.skipFromBlack = p.opts.transition
 				switchToSkip(p, now)
 			end
@@ -1554,14 +1592,20 @@ local function stepPlayback(p: Playback, dt: number)
 		local scene = p.scene :: Scene
 		if p.skipRequested then
 			p.skipRequested = false
-			if p.revealed then
-				if p.index < #p.queue then
-					nextChest(p, now)
-				else
-					beginOut(p)
-					return
-				end
-			elseif p.skipAt == nil and p.timeline.mode ~= "Skip" then
+			local action = R.SkipAction({
+				t = now - p.sceneAt,
+				first = p.index == 1,
+				revealed = p.revealed,
+				revealedFor = if p.revealed then now - p.revealedAt else 0,
+				more = p.index < #p.queue,
+				mode = p.timeline.mode,
+			})
+			if action == "Next" then
+				nextChest(p, now)
+			elseif action == "Close" then
+				beginOut(p)
+				return
+			elseif action == "Fade" and p.skipAt == nil then
 				p.skipAt = now
 			end
 		end
@@ -1575,6 +1619,9 @@ local function stepPlayback(p: Playback, dt: number)
 			end
 		elseif p.timeline.mode == "Skip" then
 			ArenaOverlay.SetVeil(1 - window(now - p.sceneAt, 0, ChestArena.Skip.fade), veilColor(p))
+		elseif p.opts.reduced then
+			-- Mouvements réduits : changement de plan derrière un fondu au noir (jamais de coupe sèche).
+			ArenaOverlay.SetVeil(R.ReducedVeil(p.timeline, now - p.sceneAt), Color3.new(0, 0, 0))
 		end
 		local t = now - p.sceneAt
 		p.t = t
