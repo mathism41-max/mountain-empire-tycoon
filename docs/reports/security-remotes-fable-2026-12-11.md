@@ -54,7 +54,7 @@ Le jeu n'utilise pas le mode Server Authority de Roblox : le client décide de l
 | SEC-03 | `Net.luau:85-91,138-140,182` | Une inondation d'appels n'est jamais sanctionnée ; les rejets sont comptés pour tout le serveur, pas par joueur | Compteur de rejets par joueur sur 60 s, expulsion au-delà d'un seuil (par exemple 600), lignes `:error` toujours gardées dans le bilan |
 | SEC-04 | `ConstructionService:1561,1570,1583`, `SlopeService:808,813`, `LiftService:892`, `GroomerRules:132`, `RobuxShopService:561` | 9 Remotes n'exigent pas le nombre exact d'arguments | `select("#", ...)` comme dans `AlphaRequests` |
 | SEC-05 | `CinematicService:100`, `StoryService:306-318` | La mission 1.3 est validée sur simple accusé du client | Choix accepté (DEC-031) ; option : durée minimale vue par le serveur |
-| SEC-06 | `ProgressService:397-409` | Réattribution des points de compétence gratuite et sans limite | Décision d'économie à prendre |
+| SEC-06 | `ProgressService:397-409` | Réattribution des points de compétence gratuite et sans limite | **Traité** (DEC-136 point 3, commit `265d60b`) : 1 redistribution toutes les 20 h réelles, date sauvegardée (`progress.respecAt`, clé `ra`). Relu par la QA : `qa-seca-respec-2026-12-11.md` (un défaut S3 restant, RESP-1). RunAll vert selon le Studio Director ; non joué |
 | SEC-07 | `HeritageCinematic:237,174-201` | `Repair` tourne hors du `xpcall` : une erreur laisse `repairing[player]` bloqué | `pcall`, remise à `nil` dans tous les cas, erreur journalisée |
 
 Notes sans gain pour un tricheur :
