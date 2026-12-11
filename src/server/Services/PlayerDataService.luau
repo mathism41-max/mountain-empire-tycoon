@@ -75,6 +75,13 @@
 --   PlayerDataService.SetWriteFailureForDebug(on): boolean -- TP-2 : Studio ET store de test seulement
 --   PlayerDataService.Register(commands, resolvePlayer, noPlayer) / Help -- MET_Debug « SaveFail », « SaveHealth »
 --   PlayerDataService.ResetAlphaForDebug(player): boolean  -- Studio : champs v8 (alpha) remis à neuf
+--   PlayerDataService.SetTrialForDebug(player, on): (boolean, string?) -- MET_Debug « TrialProfile » (Studio ET store de
+--                                                         -- test, Utilities/TrialProfileRules) : repère trialmode_<UserId>
+--                                                         -- écrit puis déconnexion ; au Play suivant, profil d'essai neuf
+--                                                         -- (clé trial_<UserId>_<n>) ou vrai profil
+--   PlayerDataService.IsTrial(player): boolean            -- session sur un profil d'essai ?
+--   PlayerDataService.TrialContext(player): TrialProfileRules.Context -- contexte des refus (NewStart reset)
+--   PlayerDataService.GetTrialInfo(player): { [string]: any } -- diagnostic (clé chargée, essai ?)
 -- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
 -- service propriétaire, suivie de MarkDirty) : cents, startingBalanceGranted, stats.totalEarned/totalSpent ->
 -- EconomyService ; objectivesCompleted -> ObjectiveService ; station -> ConstructionService, SlopeService,
@@ -112,6 +119,7 @@ local SaveAudit = require(Shared.Utilities.SaveAudit)
 local SessionLock = require(Shared.Utilities.SessionLock)
 local SessionRelease = require(Shared.Utilities.SessionRelease)
 local Signal = require(Shared.Utilities.Signal)
+local TrialProfileRules = require(Shared.Utilities.TrialProfileRules)
 
 export type Profile = {
 	Player: Player,
@@ -138,6 +146,8 @@ type SessionState = {
 	failedSaves: number, -- écritures ratées de suite (hors verrou perdu) ; remis à 0 à la première réussite
 	-- SAV-07 : dernières valeurs finies écrites (ou chargées), reprises si un champ n'est plus fini au codage.
 	lastGood: { [string]: number },
+	-- MET_Debug « TrialProfile » (Studio) : session chargée sur une clé trial_<UserId>_<n>, jamais sur player_<UserId>.
+	trial: boolean,
 }
 
 type Reply = { [string]: any }
@@ -252,6 +262,11 @@ local function recordCorrections(userId: number, corrections: { PlayerData.Corre
 		recordAnomaly(userId, "sanitized", message)
 	end
 end
+
+-- MET_Debug « TrialProfile » (Studio) : clé chargée pour chaque joueur, décidée AU CHARGEMENT (repère trialmode_<UserId>
+-- allumé : trial_<UserId>_<n>) ; absente = vrai profil (player_<UserId>). Toutes les écritures de la session passent par
+-- keyFor : un profil d'essai n'écrit jamais dans player_<UserId>.
+local trialKeys: { [number]: string } = {}
 
 -- ===== Stockage =====
 
@@ -368,7 +383,7 @@ local function updateWithRetry(
 end
 
 local function keyFor(userId: number): string
-	return KEY_PREFIX .. tostring(userId)
+	return trialKeys[userId] or (KEY_PREFIX .. tostring(userId))
 end
 
 local function newSessionLock(sessionId: string, now: number): PlayerData.SessionLock
@@ -644,7 +659,8 @@ end
 local function writeMigrationBackup(userId: number, acquired: Acquired): string?
 	local migratedFrom = acquired.migratedFrom
 	local current = store
-	if migratedFrom == nil or acquired.rawCopy == nil or current == nil then
+	-- Profil d'essai (MET_Debug « TrialProfile ») : pas de copie, elle écraserait celle du VRAI profil (même clé).
+	if migratedFrom == nil or acquired.rawCopy == nil or current == nil or trialKeys[userId] ~= nil then
 		return nil
 	end
 	local backup = SaveAudit.Backup(
@@ -685,6 +701,37 @@ local function writeMigrationBackup(userId: number, acquired: Acquired): string?
 	return key
 end
 
+-- Repère trialmode_<UserId> lu (sans écriture : la transformation renvoie nil) ; Studio ET store de test seulement.
+-- Échec de lecture : vrai profil (le reset du nouveau début y reste refusé).
+local function resolveLoadKey(userId: number)
+	trialKeys[userId] = nil
+	if not RunService:IsStudio() or not PlayerDataService.CanResetProfile() then
+		return
+	end
+	local markerValue: unknown = nil
+	local ok, err = updateWithRetry(
+		`repère d'essai {TrialProfileRules.MarkerKey(userId)}`,
+		TrialProfileRules.MarkerKey(userId),
+		function(current: unknown)
+			markerValue = PlayerData.DeepCopy(current)
+			return nil
+		end,
+		2
+	)
+	if not ok then
+		warn(`[PlayerData] Repère d'essai de {userId} illisible ({err}) : vrai profil chargé`)
+		return
+	end
+	local key, trial = TrialProfileRules.LoadKey(userId, markerValue, true, true)
+	if trial then
+		trialKeys[userId] = key
+		warn(
+			`[PlayerData] Studio : PROFIL D'ESSAI pour {userId} (clé {key}) ; {TrialProfileRules.RealKey(userId)} n'est `
+				.. `ni lu ni écrit. Retour : MET_Debug:Invoke("TrialProfile", false) puis relancer Play.`
+		)
+	end
+end
+
 local function loadProfile(player: Player)
 	local userId = player.UserId
 	if dataDisabled then
@@ -712,6 +759,9 @@ local function loadProfile(player: Player)
 		player:Kick(KICK_LOAD_FAILED)
 		return
 	end
+
+	-- MET_Debug « TrialProfile » : clé décidée ici, une fois la libération précédente finie (Studio ET store de test).
+	resolveLoadKey(userId)
 
 	local sessionId = HttpService:GenerateGUID(false)
 	local deadline = os.clock() + LOCK_MAX_WAIT
@@ -807,6 +857,7 @@ local function loadProfile(player: Player)
 				leftAt = nil,
 				failedSaves = 0,
 				lastGood = { cents = data.cents, reputation = data.reputation },
+				trial = trialKeys[userId] ~= nil,
 			}
 			-- La nouvelle session vient de reprendre le verrou : un instantané de départ gardé n'a plus d'usage.
 			finals[userId] = nil
@@ -1416,6 +1467,68 @@ function PlayerDataService.ResetAllForDebug(player: Player): boolean
 	state.playMark = os.clock()
 	PlayerDataService.MarkDirty(player)
 	return true
+end
+
+-- ===== Profil d'essai (MET_Debug « TrialProfile », Studio, 2026-12-11 ; Utilities/TrialProfileRules) =====
+
+function PlayerDataService.IsTrial(player: Player): boolean
+	local state = sessions[player]
+	return state ~= nil and state.trial
+end
+
+function PlayerDataService.TrialContext(player: Player): TrialProfileRules.Context
+	return {
+		isStudio = RunService:IsStudio(),
+		storeAllowed = PlayerDataService.CanResetProfile(),
+		loaded = PlayerDataService.GetProfile(player) ~= nil,
+		trial = PlayerDataService.IsTrial(player),
+		userId = player.UserId,
+	}
+end
+
+function PlayerDataService.GetTrialInfo(player: Player): { [string]: any }
+	return {
+		trial = PlayerDataService.IsTrial(player),
+		key = keyFor(player.UserId),
+		realKey = TrialProfileRules.RealKey(player.UserId),
+		markerKey = TrialProfileRules.MarkerKey(player.UserId),
+		store = PlayerDataService.GetStoreName(),
+	}
+end
+
+-- Allume (nouvel essai, n + 1 : clé jamais utilisée, profil neuf) ou éteint le repère trialmode_<UserId>, puis
+-- déconnecte le joueur si la clé du prochain chargement change (allumer : toujours ; éteindre : si un essai est en
+-- cours). Le départ sauvegarde la session EN COURS sur SA clé et relâche son verrou (chemin habituel). Échec de
+-- l'écriture du repère : rien ne change, aucune déconnexion. Yield.
+function PlayerDataService.SetTrialForDebug(player: Player, on: boolean): (boolean, string?)
+	local allowed, refusal = TrialProfileRules.CheckSwitch(PlayerDataService.TrialContext(player))
+	if not allowed then
+		return false, refusal
+	end
+	local userId = player.UserId
+	local written: TrialProfileRules.Marker? = nil
+	local ok, err = updateWithRetry(
+		`repère d'essai {TrialProfileRules.MarkerKey(userId)}`,
+		TrialProfileRules.MarkerKey(userId),
+		function(current: unknown)
+			local marker = TrialProfileRules.NextMarker(current, on, os.time())
+			written = marker
+			return marker, { userId }
+		end
+	)
+	if not ok or written == nil then
+		return false, `repère d'essai non écrit ({err or "?"}) : rien n'a changé`
+	end
+	local marker = written :: TrialProfileRules.Marker
+	local wasTrial = PlayerDataService.IsTrial(player)
+	print(
+		`[PlayerData] Studio : repère d'essai de {userId} {if on then "ALLUMÉ" else "éteint"} `
+			.. (if on then `(prochain chargement : {TrialProfileRules.TrialKey(userId, marker.n)})` else "")
+	)
+	if on or wasTrial then
+		player:Kick(if on then TrialProfileRules.KickEnter else TrialProfileRules.KickExit)
+	end
+	return true, nil
 end
 
 -- ===== Cycle de vie =====

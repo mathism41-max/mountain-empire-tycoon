@@ -253,7 +253,15 @@
 --                                                    début POUR LA SESSION (attribut ReplicatedStorage MET_NewStart, jamais
 --                                                    sauvegardé ; Features.NewStart inchangé) ; Spawn des vallées, guichet,
 --                                                    panneau, vestiges et décors de l'arbre reposés ; reset = true : profil
---                                                    NEUF d'abord (comme ResetProfile) puis réapparition ; nil : lecture
+--                                                    NEUF d'abord (comme ResetProfile) puis réapparition ; nil : lecture.
+--                                                    reset = true REFUSÉ hors profil d'essai (TrialProfileRules) : le
+--                                                    vrai profil player_<UserId> n'est jamais effacé par cette commande
+-- Profil d'essai (2026-12-11, Utilities/TrialProfileRules) :
+--   D:Invoke("TrialProfile", on?, cible?)          -> Studio ET store _DEV ou mémoire. true : repère trialmode_<UserId>
+--                                                    allumé (nouvel essai), déconnexion ; au Play suivant, profil NEUF sur
+--                                                    la clé trial_<UserId>_<n> (player_<UserId> ni lu ni écrit, session
+--                                                    nil). false : repère éteint, déconnexion si essai ; au Play suivant,
+--                                                    vrai profil. nil : lecture (essai ?, clé chargée)
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
@@ -331,6 +339,7 @@ local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
 local NewStartService = require(script.Parent.NewStartService)
 local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
+local TrialProfileRules = require(ReplicatedStorage.Shared.Utilities.TrialProfileRules)
 local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
@@ -526,7 +535,8 @@ COMMANDS.Help = function(): Reply
 			"SessionRelease",
 			"AlphaGate [nom] [arguments...] [cible]",
 			"ResetProfile [cible]",
-			"NewStart [true|false|nil] [reset=false] [cible]  (Studio + store _DEV : nouveau début pour la session ; reset = profil neuf)",
+			"NewStart [true|false|nil] [reset=false] [cible]  (Studio + store _DEV : nouveau début pour la session ; reset = profil neuf, profil d'essai seulement)",
+			"TrialProfile [true|false|nil] [cible]  (Studio + store _DEV : profil d'essai neuf au Play suivant, vrai profil jamais touché)",
 			"Refonte [cible]",
 			"Level <n> [cible]",
 			"ServeTicket [n] [cible]",
@@ -1611,6 +1621,7 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 	)
 	return {
 		ok = allDone and saved,
+		trial = PlayerDataService.GetTrialInfo(player),
 		error = if not allDone
 			then "remise à zéro incomplète (voir steps)"
 			elseif not saved then "sauvegarde échouée (voir la sortie)"
@@ -1659,6 +1670,17 @@ COMMANDS.NewStart = function(on: unknown, reset: unknown, target: unknown): Repl
 	if not RunService:IsStudio() or not PlayerDataService.CanResetProfile() then
 		return { ok = false, error = `refusé : store "{storeName}" (seulement Studio, store _DEV ou en mémoire)` }
 	end
+	if reset == true then
+		-- 2026-12-11 : le reset effaçait le vrai profil DEV du créateur ; il n'agit plus que sur un profil d'essai.
+		local resetTarget = resolvePlayer(target)
+		if resetTarget == nil then
+			return noPlayer(target)
+		end
+		local allowed, refusal = TrialProfileRules.CheckNewStartReset(PlayerDataService.TrialContext(resetTarget))
+		if not allowed then
+			return { ok = false, error = refusal, trial = PlayerDataService.GetTrialInfo(resetTarget) }
+		end
+	end
 	ReplicatedStorage:SetAttribute(NewStartLayout.Attribute, if on then true else nil)
 	ValleyService.ApplyLayout()
 	local player = resolvePlayer(target)
@@ -1688,6 +1710,42 @@ COMMANDS.NewStart = function(on: unknown, reset: unknown, target: unknown): Repl
 		spawn = NewStartLayout.Spawn(),
 		rebuilt = rebuilt,
 		reset = if resetReply then { ok = resetReply.ok, error = resetReply.error } else nil,
+	}
+end
+
+-- ===== Profil d'essai (2026-12-11, Utilities/TrialProfileRules) =====
+
+-- Studio ET store _DEV ou mémoire. Le changement de profil se fait AU CHARGEMENT (PlayerDataService) : la commande écrit
+-- le repère puis déconnecte ; relancer Play.
+COMMANDS.TrialProfile = function(on: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if on == nil then
+		local info = PlayerDataService.GetTrialInfo(player)
+		info.ok = true
+		return info
+	end
+	if typeof(on) ~= "boolean" then
+		return { ok = false, error = "TrialProfile <true|false|nil> [cible]" }
+	end
+	local wasTrial = PlayerDataService.IsTrial(player)
+	local done, err = PlayerDataService.SetTrialForDebug(player, on)
+	if not done then
+		return { ok = false, error = err, trial = wasTrial }
+	end
+	local kicked = on or wasTrial
+	return {
+		ok = true,
+		on = on,
+		kicked = kicked,
+		text = if kicked
+			then "déconnecté : arrête Play puis relance-le (" .. (if on
+				then "profil d'essai neuf)"
+				else "vrai profil)")
+			else "déjà sur le vrai profil",
+		realKey = TrialProfileRules.RealKey(player.UserId),
 	}
 end
 
