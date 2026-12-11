@@ -6,13 +6,15 @@
 --   champ daily). Aucune Remote, aucun argent, aucune écriture.
 -- - Place FIXE (Config/SteveLegacy.Cabin, mètres du repère local de la vallée ; contrôlée par tests/unit/SteveLegacy.spec :
 --   hors emplacements, allées, vestiges, Spawn). Jamais envoyée par le client.
--- - Modèle : Utilities/LegacyModels.Cabin (modèle de l'Art MET_Assets.SteveLegacy.MET_SteveEggCabin s'il existe,
---   sinon bloc provisoire). Lumière « NightLight » allumée la nuit (DayCycleService).
+-- - Modèle : Utilities/LegacyModels.Cabin (modèle de l'Art MET_Assets.Heritage.MET_Heritage_EggCabin, importé le
+--   2026-12-11, sinon bloc provisoire). La nuit (DayCycleService) : lumière « NightLight » au repère LampIn, ampoules
+--   `_Light` des lanternes et du plafonnier en Neon ; vitres `_Glass` (GlowColor) allumées côté client par
+--   LightingController. Monument (DEC-150 §2) : aucun skin de rareté, aucune particule.
 -- - Posée quand la vallée est occupée (ValleyService.ValleyOccupied) ou dès que la cabine est donnée (cadeau n° 8) ;
 --   retirée quand le joueur part (ValleyReleased) ou si l'attribut redevient faux (profil remis à zéro en Studio).
 -- - Streaming : comme les vestiges (PersistentPerPlayer pour le propriétaire, Atomic sinon).
 --
--- Chien de Steve : remise seulement (attribut LegacyDog) ; le compagnon animé viendra avec l'Art (CompanionService).
+-- Chien de Steve : compagnon (attribut LegacyDog -> Services/CompanionService, Config/Companions.Models.SteveDog).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

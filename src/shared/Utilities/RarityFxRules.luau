@@ -12,12 +12,14 @@ export type Context = {
 	level: string, -- réglage d'effets (Controllers/SnowLifeController.GetLevel) : "Full" | "Reduced" | "Off"
 	reducedMotion: boolean, -- « réduire les mouvements »
 	particleSlot: boolean?, -- false : hors des MaxParticleObjects objets les plus proches (défaut : vrai)
+	outlineSlot: boolean?, -- false : hors des MaxHighlights objets les plus proches (défaut : vrai)
 }
 export type Plan = {
 	particles: number, -- facteur des taux de particules (0 : aucune)
 	animate: boolean, -- pulsation, teinte qui change, aurore qui défile
 	light: boolean, -- PointLight de la lueur
-	extras: boolean, -- ruban d'aurore et traînée posés et visibles
+	outline: boolean, -- liseré et voile (Highlight)
+	extras: boolean, -- rubans d'aurore et traînée posés et visibles
 }
 
 local RarityFxRules = {}
@@ -62,6 +64,7 @@ function RarityFxRules.Plan(ctx: Context, config: RarityFx.RarityFxConfig?): Pla
 		particles = factor,
 		animate = not ctx.reducedMotion and not off and distance <= c.AnimateStuds,
 		light = not off and inDraw,
+		outline = not off and inDraw and ctx.outlineSlot ~= false,
 		extras = not off and inDraw,
 	}
 end
@@ -76,19 +79,57 @@ function RarityFxRules.Alive(tier: RarityFx.Tier, tips: number, heels: number, f
 	return total
 end
 
--- Facteur (0..1) qui ramène l'objet sous MaxAlivePerObject particules vivantes.
+-- Facteur (0..1) qui ramène l'objet sous MaxAlivePerObject particules vivantes quand ses taux sont multipliés par
+-- `factor` (plan × vitesse pour une traînée).
 function RarityFxRules.BudgetFactor(
+	tier: RarityFx.Tier,
+	tips: number,
+	heels: number,
+	factor: number?,
+	config: RarityFx.RarityFxConfig?
+): number
+	local c = config or RarityFx
+	local alive = RarityFxRules.Alive(tier, tips, heels, factor)
+	if alive <= c.MaxAlivePerObject then
+		return 1
+	end
+	return c.MaxAlivePerObject / alive
+end
+
+-- Taux final d'un émetteur : taux de base × facteur, ramené dans le budget de l'objet ; arrondi au 1/10 pour ne pas
+-- réécrire la propriété à chaque pas.
+function RarityFxRules.Rate(
+	base: number,
+	factor: number,
 	tier: RarityFx.Tier,
 	tips: number,
 	heels: number,
 	config: RarityFx.RarityFxConfig?
 ): number
-	local c = config or RarityFx
-	local alive = RarityFxRules.Alive(tier, tips, heels)
-	if alive <= c.MaxAlivePerObject then
-		return 1
+	if not finite(factor) or factor <= 0 or not finite(base) or base <= 0 then
+		return 0
 	end
-	return c.MaxAlivePerObject / alive
+	local rate = base * factor * RarityFxRules.BudgetFactor(tier, tips, heels, factor, config)
+	return math.floor(rate * 10 + 0.5) / 10
+end
+
+-- Liseré et voile du Highlight : (couleur des arêtes, couleur du voile, transparence des arêtes, du voile).
+-- `alpha` : pulsation 0..1 ; `hue` : couleur Divine du moment (cycle).
+function RarityFxRules.OutlineLook(
+	outline: RarityFx.Outline,
+	pulse: RarityFx.Pulse?,
+	alpha: number,
+	hue: Color3?
+): (Color3, Color3, number, number)
+	local depth = if pulse then pulse.depth else 0
+	-- Pulsation : au creux (alpha 0) le liseré s'estompe de `depth`, au sommet il est plein.
+	local fade = depth * (1 - math.clamp(alpha, 0, 1))
+	local edge = math.clamp(outline.outlineTransparency + fade, 0, 1)
+	local fill = if outline.fillTransparency >= 1 then 1 else math.clamp(outline.fillTransparency + fade * 0.5, 0, 1)
+	if outline.cycle and hue then
+		return hue, hue, edge, fill
+	end
+	return outline.color, outline.fill, edge, fill
 end
 
 -- Objets qui ont droit aux particules : les `max` plus proches à moins de `range` ; `priority[i]` (objet du joueur
@@ -159,12 +200,12 @@ end
 
 -- Suite de couleurs de l'aurore DÉCALÉE de `t` (elle « coule » le long d'un ruban) : `count` points répartis de 0 à 1,
 -- chacun pris à AuroraColor(t + position × période).
-function RarityFxRules.AuroraKeys(t: number, count: number?, period: number?): { Color3 }
+function RarityFxRules.AuroraKeys(t: number, count: number?, period: number?, colors: { Color3 }?): { Color3 }
 	local p = period or (RarityFx.Tiers.Divine.aurora :: RarityFx.AuroraSpec).period
 	local n = math.clamp(math.floor(count or 5), 2, 19)
 	local out: { Color3 } = {}
 	for i = 0, n - 1 do
-		table.insert(out, RarityFxRules.AuroraColor(t + (i / (n - 1)) * p, p))
+		table.insert(out, RarityFxRules.AuroraColor(t + (i / (n - 1)) * p, p, colors))
 	end
 	return out
 end

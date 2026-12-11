@@ -59,7 +59,7 @@ export type TrailSkin = {
 	lifetime: number, -- s
 	width: number, -- studs : largeur des DEUX rubans ensemble (un par ski, chacun la moitié)
 	spray: Color3, -- couleur de la gerbe (SkiFeelController)
-	accent: boolean, -- émetteur d'accent (Légendaire et plus : particules du palier Config/RarityFx)
+	accent: boolean, -- particules du palier Config/RarityFx (DEC-149 : dès Épique ; fiche HS-2 : dès Légendaire)
 }
 
 export type SteveLegacyConfig = {
@@ -136,7 +136,7 @@ local SteveLegacy: SteveLegacyConfig = table.freeze({
 		Skis = table.freeze({ folder = "Skis", name = "MET_Skis_Emile" }),
 	}),
 	Trails = table.freeze({
-		Epic = trail({ "F4F7FB", "CDB8EE" }, 0, 0.35, 1.6, 0.75, "E8DEFA", false),
+		Epic = trail({ "F4F7FB", "CDB8EE" }, 0, 0.35, 1.6, 0.75, "E8DEFA", true), -- DEC-149 : bulles dès Épique
 		Legendary = trail({ "FFF6DE", "F0C85A" }, 0.15, 0.3, 1.8, 0.8, "FFF1CF", true),
 		Mythic = trail({ "FFE4DC", "E8343F", "FF7A5C" }, 0.25, 0.3, 1.8, 0.8, "FFE9E3", true),
 		Divine = trail(

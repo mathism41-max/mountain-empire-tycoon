@@ -1,21 +1,23 @@
 --!strict
--- RarityFx : pose et anime, CÔTÉ CLIENT, l'échelle d'effets par rareté (DEC-149) sur n'importe quel objet porté ou suivi : éclats, lueur qui pulse, étincelles, braises, traînée, aurore Divine. Module commun réutilisable par toute la collection. Propriétaire : lead-luau-developer.
+-- RarityFx : pose et anime, CÔTÉ CLIENT, l'échelle d'effets par rareté (DEC-149, style DEC-150) sur n'importe quel objet porté ou suivi : liseré lumineux et voile de couleur, éclats, bulles, lueur qui pulse, étincelles, flammes, braises, fumée, traînée, rubans d'aurore Divins. Module commun réutilisable par toute la collection. Propriétaire : lead-luau-developer.
 --
 -- Utilisation :
 --   local handle = RarityFx.Attach(host, rarity)   -- nil si la rareté n'a aucun effet
 --   RarityFx.Detach(handle)                        -- retire tout ce qui a été ajouté, couleurs d'origine rendues
 --   RarityFx.Start(contextFn)                      -- une fois par client (idempotent) : pas commun à UpdateHz
--- `host` décrit l'objet : pièce de référence (distance), repères des pointes et des talons, pièces d'accent (lueur),
--- pièces `_Aurora` (teinte Divine), paires de repères des rubans d'aurore et des traînées. Les Instances listées dans
--- host.owned (repères créés pour l'occasion) sont détruites avec le handle.
+-- `host` décrit l'objet : modèle entouré du liseré, pièce de référence (distance), repères des pointes et des talons,
+-- pièces d'accent (lueur), pièces `_Aurora` (teinte Divine), paires de repères des rubans d'aurore et des traînées,
+-- facteur `scale` (traînée : proportionnel à la vitesse). Les Instances de host.owned (repères créés pour l'occasion)
+-- sont détruites avec le handle.
 --
 -- Règles (pures, testées) : Utilities/RarityFxRules ; valeurs : Config/RarityFx. Budget :
--- - un pas commun pour tous les objets (UpdateHz), propriétés écrites seulement si elles changent ;
+-- - un pas commun pour tous les objets (UpdateHz), propriétés écrites seulement si elles changent (taux arrondis) ;
 -- - particules : MaxParticleObjects objets les plus proches (objet du joueur local d'abord), à moins de ParticleStuds,
 --   taux ramenés sous MaxAlivePerObject particules vivantes par objet ;
+-- - liseré (Highlight) : MaxHighlights objets les plus proches à moins de DrawStuds ;
 -- - pulsation, teinte, défilement : à moins de AnimateStuds ; lumière, rubans et traînées : à moins de DrawStuds ;
--- - « réduire les mouvements » : aucune particule, lueur fixe, aurore figée (ruban immobile), traînée gardée ;
---   effets coupés (« Off ») : seulement les couleurs fixes.
+-- - « réduire les mouvements » : aucune particule, liseré et lueur fixes, couleur figée, rubans immobiles, traînée
+--   gardée ; effets coupés (« Off ») : seulement les couleurs fixes des pièces.
 -- Objets locaux seulement : rien n'est répliqué, aucune Remote, aucun argent.
 
 local RunService = game:GetService("RunService")
@@ -25,15 +27,17 @@ local RarityFxConfig = require(script.Parent.Parent.Config.RarityFx)
 local RarityFxRules = require(script.Parent.RarityFxRules)
 
 export type Host = {
+	adornee: Instance?, -- modèle entouré du liseré (Highlight) ; nil : aucun liseré
 	ref: BasePart, -- position de l'objet (distance à la caméra) ; objet retiré du monde = effets éteints
-	tips: { Attachment }, -- repères des pointes (éclats, étincelles)
-	heels: { Attachment }, -- repères des talons (braises, poussière)
+	tips: { Attachment }, -- repères des pointes (éclats, étincelles, fumée)
+	heels: { Attachment }, -- repères des talons (bulles, braises, flammes, poussière)
 	glowParts: { BasePart }, -- pièces d'accent : leur couleur pulse vers la lueur
 	auroraParts: { BasePart }, -- pièces `_Aurora` (Divin) : couleur qui parcourt l'aurore
-	beams: { { Attachment } }, -- paires {début, fin} des rubans d'aurore (Divin)
+	beams: { { Attachment } }, -- paires {début, fin} des rubans d'aurore (Divin) ; axe X des repères = vers le haut
 	trails: { { Attachment } }, -- paires des traînées (Mythique et plus)
 	lightAt: Attachment?, -- lueur (PointLight) ; défaut : ref
-	priority: boolean?, -- objet du joueur local (particules en premier)
+	priority: boolean?, -- objet du joueur local (particules et liseré en premier)
+	scale: number?, -- facteur des particules (défaut 1 ; traînée : vitesse)
 	owned: { Instance }, -- créés pour cet objet : détruits avec le handle
 }
 
@@ -43,8 +47,8 @@ export type Handle = {
 	host: Host,
 	rarity: string,
 	tier: RarityFxConfig.Tier,
-	budget: number,
 	emitters: { Emitter },
+	highlight: Highlight?,
 	light: PointLight?,
 	beams: { Beam },
 	trails: { Trail },
@@ -54,6 +58,7 @@ export type Handle = {
 	staticDone: boolean,
 	lastExtras: boolean?,
 	lastAnimate: boolean?,
+	lastOutline: boolean?,
 }
 
 export type ContextFn = () -> (string, boolean) -- (niveau d'effets, réduire les mouvements)
@@ -64,27 +69,23 @@ local handles: { [Handle]: boolean } = {}
 local contextFn: ContextFn? = nil
 local started = false
 
-local function sizeSequence(p: RarityFxConfig.Particle): NumberSequence
+local function makeEmitter(p: RarityFxConfig.Particle, parent: Attachment): ParticleEmitter
 	local mid = (p.sizeMin + p.sizeMax) / 2
 	local spread = (p.sizeMax - p.sizeMin) / 2
-	return NumberSequence.new({
-		NumberSequenceKeypoint.new(0, mid, spread),
-		NumberSequenceKeypoint.new(1, mid * 0.3, spread * 0.3),
-	})
-end
-
-local function makeEmitter(p: RarityFxConfig.Particle, parent: Attachment): ParticleEmitter
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Name = "MET_RarityFx"
 	emitter.Texture = RarityFxConfig.Textures[p.texture] or ""
 	emitter.Color = RarityFxRules.Sequence(p.colors)
 	emitter.LightEmission = p.lightEmission
-	emitter.LightInfluence = 0.2
+	emitter.LightInfluence = if p.lightEmission > 0 then 0.2 else 1
 	emitter.Lifetime = NumberRange.new(p.lifeMin, p.lifeMax)
-	emitter.Size = sizeSequence(p)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, mid, spread),
+		NumberSequenceKeypoint.new(1, mid * p.sizeEnd, spread * p.sizeEnd),
+	})
 	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.7, 0.35),
+		NumberSequenceKeypoint.new(0, p.transparency),
+		NumberSequenceKeypoint.new(0.7, math.min(1, p.transparency + 0.3)),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	emitter.Speed = NumberRange.new(p.speedMin, p.speedMax)
@@ -101,13 +102,16 @@ local function makeEmitter(p: RarityFxConfig.Particle, parent: Attachment): Part
 	return emitter
 end
 
-local function makeBeam(spec: RarityFxConfig.AuroraSpec, a0: Attachment, a1: Attachment): Beam
+local function makeBeam(spec: RarityFxConfig.AuroraSpec, a0: Attachment, a1: Attachment, curve: number): Beam
 	local beam = Instance.new("Beam")
 	beam.Name = "MET_RarityAurora"
 	beam.Attachment0 = a0
 	beam.Attachment1 = a1
 	beam.FaceCamera = true
-	beam.Segments = 1
+	beam.Segments = 12
+	-- Courbe en S le long de l'axe X des repères (vers le haut) : deux rubans de signes opposés = spirale.
+	beam.CurveSize0 = curve
+	beam.CurveSize1 = curve
 	beam.Texture = RarityFxConfig.Textures.PowderTrail
 	beam.TextureMode = Enum.TextureMode.Wrap
 	beam.TextureLength = spec.textureLength
@@ -115,13 +119,13 @@ local function makeBeam(spec: RarityFxConfig.AuroraSpec, a0: Attachment, a1: Att
 	beam.Width0 = spec.beamWidth
 	beam.Width1 = spec.beamWidth
 	beam.LightEmission = spec.lightEmission
-	beam.LightInfluence = 0.2
-	beam.Color = RarityFxRules.Sequence(RarityFxRules.AuroraKeys(0, 5, spec.period))
+	beam.LightInfluence = 0.1
+	beam.Color = RarityFxRules.Sequence(RarityFxConfig.RibbonColors)
 	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.85),
-		NumberSequenceKeypoint.new(0.15, spec.transparency),
-		NumberSequenceKeypoint.new(0.85, spec.transparency),
-		NumberSequenceKeypoint.new(1, 0.85),
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, spec.transparency),
+		NumberSequenceKeypoint.new(0.8, spec.transparency),
+		NumberSequenceKeypoint.new(1, 1),
 	})
 	beam.Enabled = false
 	beam.Parent = a0
@@ -148,7 +152,8 @@ local function makeTrail(spec: RarityFxConfig.TrailSpec, a0: Attachment, a1: Att
 	return trail
 end
 
--- Pose les effets de `rarity` sur l'objet décrit par `host` (éteints jusqu'au prochain pas). nil : aucun effet.
+-- Pose les effets de `rarity` sur l'objet décrit par `host` (éteints jusqu'au prochain pas). nil : aucun effet (les
+-- repères de host.owned sont alors détruits).
 function RarityFx.Attach(host: Host, rarity: string?): Handle?
 	if not RarityFxRules.HasFx(rarity) then
 		for _, instance in host.owned do
@@ -161,8 +166,8 @@ function RarityFx.Attach(host: Host, rarity: string?): Handle?
 		host = host,
 		rarity = rarity :: string,
 		tier = tier,
-		budget = RarityFxRules.BudgetFactor(tier, #host.tips, #host.heels),
 		emitters = {},
+		highlight = nil,
 		light = nil,
 		beams = {},
 		trails = {},
@@ -172,6 +177,7 @@ function RarityFx.Attach(host: Host, rarity: string?): Handle?
 		staticDone = false,
 		lastExtras = nil,
 		lastAnimate = nil,
+		lastOutline = nil,
 	}
 	for _, p in tier.particles do
 		local anchors = if p.slot == "Tip" then host.tips else host.heels
@@ -180,6 +186,21 @@ function RarityFx.Attach(host: Host, rarity: string?): Handle?
 			table.insert(handle.emitters, { emitter = emitter, rate = p.rate, written = -1 })
 			table.insert(handle.created, emitter)
 		end
+	end
+	local outline = tier.outline
+	if outline and host.adornee then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "MET_RarityOutline"
+		highlight.Adornee = host.adornee
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.OutlineColor = outline.color
+		highlight.FillColor = outline.fill
+		highlight.OutlineTransparency = outline.outlineTransparency
+		highlight.FillTransparency = outline.fillTransparency
+		highlight.Enabled = false
+		highlight.Parent = host.adornee
+		handle.highlight = highlight
+		table.insert(handle.created, highlight)
 	end
 	local pulse = tier.pulse
 	if pulse and pulse.light > 0 then
@@ -203,9 +224,11 @@ function RarityFx.Attach(host: Host, rarity: string?): Handle?
 	if aurora then
 		for _, pair in host.beams do
 			if pair[1] and pair[2] then
-				local beam = makeBeam(aurora, pair[1], pair[2])
-				table.insert(handle.beams, beam)
-				table.insert(handle.created, beam)
+				for _, sign in { 1, -1 } do
+					local beam = makeBeam(aurora, pair[1], pair[2], sign * aurora.curve)
+					table.insert(handle.beams, beam)
+					table.insert(handle.created, beam)
+				end
 			end
 		end
 		for _, part in host.auroraParts do
@@ -253,9 +276,11 @@ end
 
 local function apply(handle: Handle, plan: RarityFxRules.Plan, now: number)
 	local tier = handle.tier
-	-- Particules (écrites seulement quand le taux change).
+	local host = handle.host
+	-- Particules (écrites seulement quand le taux arrondi change).
+	local factor = plan.particles * math.max(0, host.scale or 1)
 	for _, entry in handle.emitters do
-		local rate = entry.rate * plan.particles * handle.budget
+		local rate = RarityFxRules.Rate(entry.rate, factor, tier, #host.tips, #host.heels)
 		if rate ~= entry.written then
 			entry.written = rate
 			entry.emitter.Rate = rate
@@ -264,19 +289,17 @@ local function apply(handle: Handle, plan: RarityFxRules.Plan, now: number)
 	end
 	local aurora = tier.aurora
 	local pulse = tier.pulse
+	local outline = tier.outline
 	local animate = plan.animate
-	-- Une écriture de plus pour figer l'état quand l'animation s'arrête.
 	local animateChanged = handle.lastAnimate ~= animate
 	handle.lastAnimate = animate
-	local needWrite = animate or animateChanged or not handle.staticDone
-	if needWrite then
+	if animate or animateChanged or not handle.staticDone then
 		handle.staticDone = true
-		local alpha = if animate and pulse then RarityFxRules.Pulse(now, pulse.period) else 0.5
-		local hue = if aurora
-			then (if animate
-				then RarityFxRules.AuroraColor(now, aurora.period)
-				else RarityFxConfig.AuroraColors[1])
-			else nil
+		local alpha = if animate and pulse then RarityFxRules.Pulse(now, pulse.period) else 0.6
+		local hue: Color3? = nil
+		if aurora then
+			hue = if animate then RarityFxRules.AuroraColor(now, aurora.period) else RarityFxConfig.AuroraColors[1]
+		end
 		if pulse then
 			local glow = hue or pulse.color
 			for part, base in handle.glowBase do
@@ -290,6 +313,14 @@ local function apply(handle: Handle, plan: RarityFxRules.Plan, now: number)
 				light.Color = glow
 			end
 		end
+		local highlight = handle.highlight
+		if highlight and outline then
+			local edgeColor, fillColor, edge, fill = RarityFxRules.OutlineLook(outline, pulse, alpha, hue)
+			highlight.OutlineColor = edgeColor
+			highlight.FillColor = fillColor
+			highlight.OutlineTransparency = edge
+			highlight.FillTransparency = fill
+		end
 		if hue then
 			for part in handle.auroraBase do
 				if part.Parent ~= nil then
@@ -298,26 +329,28 @@ local function apply(handle: Handle, plan: RarityFxRules.Plan, now: number)
 			end
 		end
 		if aurora then
-			local keys = RarityFxRules.Sequence(
-				RarityFxRules.AuroraKeys(if animate then now else 0, 5, aurora.period)
+			local ribbon = RarityFxRules.Sequence(
+				RarityFxRules.AuroraKeys(if animate then now else 0, 5, aurora.period, RarityFxConfig.RibbonColors)
 			)
 			for _, beam in handle.beams do
-				beam.Color = keys
+				beam.Color = ribbon
 				beam.TextureSpeed = if animate then aurora.textureSpeed else 0
 			end
-			local trailSpec = tier.trail
-			if trailSpec and animate then
+			if animate then
 				for _, trail in handle.trails do
-					trail.Color = keys
+					trail.Color = ribbon
 				end
 			end
 		end
 	end
-	if handle.light then
-		local on = plan.light
-		if handle.light.Enabled ~= on then
-			handle.light.Enabled = on
-		end
+	local light = handle.light
+	if light and light.Enabled ~= plan.light then
+		light.Enabled = plan.light
+	end
+	local highlight = handle.highlight
+	if highlight and handle.lastOutline ~= plan.outline then
+		handle.lastOutline = plan.outline
+		highlight.Enabled = plan.outline
 	end
 	if handle.lastExtras ~= plan.extras then
 		handle.lastExtras = plan.extras
@@ -330,19 +363,23 @@ local function apply(handle: Handle, plan: RarityFxRules.Plan, now: number)
 	end
 end
 
-local function off(handle: Handle)
-	apply(handle, { particles = 0, animate = false, light = false, extras = false }, 0)
-end
+local OFF: RarityFxRules.Plan = table.freeze({
+	particles = 0,
+	animate = false,
+	light = false,
+	outline = false,
+	extras = false,
+})
 
--- Un pas pour tous les objets : classement par distance, plan, écritures.
+-- Un pas pour tous les objets : classement par distance (particules, liserés), plan, écritures.
 function RarityFx.Step(now: number, eye: Vector3?, level: string, reducedMotion: boolean)
 	local list: { Handle } = {}
 	local distances: { number } = {}
 	local priority: { [number]: boolean } = {}
 	for handle in handles do
 		local ref = handle.host.ref
-		if ref.Parent == nil or not ref:IsDescendantOf(Workspace) or eye == nil then
-			off(handle)
+		if eye == nil or not ref:IsDescendantOf(Workspace) then
+			apply(handle, OFF, now)
 			continue
 		end
 		table.insert(list, handle)
@@ -351,16 +388,31 @@ function RarityFx.Step(now: number, eye: Vector3?, level: string, reducedMotion:
 			priority[#list] = true
 		end
 	end
-	local slots = RarityFxRules.Ranks(distances, priority)
+	local particleSlots = RarityFxRules.Ranks(distances, priority)
+	local outlineSlots =
+		RarityFxRules.Ranks(distances, priority, RarityFxConfig.MaxHighlights, RarityFxConfig.DrawStuds)
 	for index, handle in list do
 		local plan = RarityFxRules.Plan({
 			distance = distances[index],
 			level = level,
 			reducedMotion = reducedMotion,
-			particleSlot = slots[index] == true,
+			particleSlot = particleSlots[index] == true,
+			outlineSlot = outlineSlots[index] == true,
 		})
 		apply(handle, plan, now)
 	end
+end
+
+-- Niveau d'effets et « réduire les mouvements » du moment (fonction donnée à Start ; défaut "Full", faux).
+function RarityFx.Context(): (string, boolean)
+	local read = contextFn
+	if read then
+		local ok, level, reduced = pcall(read)
+		if ok then
+			return if typeof(level) == "string" then level else "Full", reduced == true
+		end
+	end
+	return "Full", false
 end
 
 -- Nombre d'objets suivis (MET_Debug, diagnostic).
@@ -388,15 +440,7 @@ function RarityFx.Start(context: ContextFn)
 			return
 		end
 		acc = 0
-		local level, reduced = "Full", false
-		local read = contextFn
-		if read then
-			local ok, l, r = pcall(read)
-			if ok then
-				level = if typeof(l) == "string" then l else "Full"
-				reduced = r == true
-			end
-		end
+		local level, reduced = RarityFx.Context()
 		local camera = Workspace.CurrentCamera
 		local ok, err = pcall(RarityFx.Step, os.clock(), if camera then camera.CFrame.Position else nil, level, reduced)
 		if not ok then

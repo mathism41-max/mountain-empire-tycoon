@@ -270,9 +270,10 @@ function LegacyModels.ApplySkiSkin(model: Instance, rarity: string?, assetsRoot:
 	end
 	local overlayName = config:GetAttribute("Overlay")
 	if typeof(overlayName) == "string" and overlayName ~= "" and model:IsA("Model") then
-		local source = LegacyModels.Find(assetsRoot, { folder = SteveLegacy.Assets.SkiOverlay.folder, name = overlayName })
+		local source =
+			LegacyModels.Find(assetsRoot, { folder = SteveLegacy.Assets.SkiOverlay.folder, name = overlayName })
 		if source then
-			result.overlay = attachOverlay(model, source)
+			result.overlay = attachOverlay(model :: Model, source)
 		end
 	end
 	return result
@@ -313,7 +314,7 @@ function LegacyModels.SkiFxHost(model: Instance, skin: SkinResult, isLocal: bool
 	local beams: { { Attachment } } = {}
 	local trails: { { Attachment } } = {}
 	local overlay = skin.overlay
-	local ref: BasePart? = anchorPart(model) or (if model:IsA("Model") then model.PrimaryPart else nil)
+	local ref: BasePart? = anchorPart(model) or (if model:IsA("Model") then (model :: Model).PrimaryPart else nil)
 	for _, side in { "L", "R" } do
 		local boot = findAttachment(model, `Boot_{side}`)
 		local tip = (if overlay then findAttachment(overlay, `Glint_{side}`) else nil)
@@ -337,9 +338,11 @@ function LegacyModels.SkiFxHost(model: Instance, skin: SkinResult, isLocal: bool
 			end
 		end
 		if boot then
-			-- Ruban d'aurore sur le plat du ski (talon -> avant la spatule) ; traînée de deux repères au talon.
-			local a0 = makeAnchor(boot, `Fx_Beam0_{side}`, CFrame.new(0, -0.02, 2.1), owned)
-			local a1 = makeAnchor(boot, `Fx_Beam1_{side}`, CFrame.new(0, -0.02, -1.9), owned)
+			-- Rubans d'aurore enroulés le long du ski (talon -> spatule), axe X des repères vers le haut (courbe en S) ;
+			-- traînée de deux repères au talon.
+			local up = CFrame.Angles(0, 0, math.rad(90))
+			local a0 = makeAnchor(boot, `Fx_Beam0_{side}`, CFrame.new(0, 0.25, 2.3) * up, owned)
+			local a1 = makeAnchor(boot, `Fx_Beam1_{side}`, CFrame.new(0, 0.25, -2.3) * up, owned)
 			if a0 and a1 then
 				table.insert(beams, { a0, a1 })
 			end
@@ -384,6 +387,7 @@ function LegacyModels.SkiFxHost(model: Instance, skin: SkinResult, isLocal: bool
 		end
 	end
 	return {
+		adornee = model,
 		ref = refPart,
 		tips = tips,
 		heels = heels,
