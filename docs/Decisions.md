@@ -1459,3 +1459,10 @@ Objectif de qualité fixé par le créateur : **8/10 à la sortie** face aux tyc
 5. **Gardés** : cadeau du jour (au moins le calendrier des 7 premiers jours), notifications, inviter un ami. Classement de la semaine, rendez-vous du samedi, cadeau de groupe : après la sortie.
 6. Familles en plusieurs raretés : seule celle du **lance-boules** est complète à la sortie (motoneige, luge… en mise à jour).
 Le temps libéré va aux animations, effets et sons.
+
+### DEC-161 (suite) : les 4 questions tranchées (2026-12-11, 13:47 UTC, « Oui à tout, ça me va. »)
+1. Les 6 objets déjà modélisés (cloche, lanterne céleste, torche, boussole, baguette d'aurore, parasol) entrent dans la liste : 40 objets.
+2. Coffre vendu en Robux : le Coffre du sommet (49 R$, lot de 5 à 199 R$). L'aurore reste gagnable en jeu.
+3. Le système qui pose les objets de décor (`Features.StationModels`) est allumé pour la sortie, après un test en Play.
+4. Le bonus « jouer à deux » est gardé avec « inviter un ami ».
+Détail : `docs/design/SORTIE_ALLEGEE.md`.
