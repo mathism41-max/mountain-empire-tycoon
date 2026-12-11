@@ -1,5 +1,5 @@
 --!strict
--- ChestArenaSkip : bouton « Passer » et touches qui passent la scène de l'arène 3D des coffres (DEC-133) : Croix, Rond (manette), Espace, Entrée (clavier), bouton en bas à droite (souris, toucher). Propriétaire : ui-ux.
+-- ChestArenaSkip : bouton « Passer » et touches qui passent la scène de l'arène 3D des coffres (DEC-133, DEC-160 point 5) : Rond seulement à la manette (la Croix ne passe plus rien ici), Espace, Entrée (clavier), bouton en bas à droite (souris, toucher). Propriétaire : ui-ux.
 -- Spécification : docs/ui/OUVERTURE_COFFRE.md §14. Règles pures : UI/ChestOpeningRules (ArenaSkipKey, ArenaSkipGuard,
 -- ArenaSkipGap ; testées par tests/unit/ChestOpening.spec).
 -- Règles :
@@ -7,14 +7,17 @@
 -- - Écran « MET_ChestArenaSkip » au rang 30 : au-dessus de l'écran noir de l'arène (29), jamais en même temps que la
 --   révélation (30, 31) : ChestOpening le cache dès que la révélation commence (ses touches à elle prennent le relais).
 -- - L'appui qui a ouvert le coffre ne passe rien (ArenaSkipGuard) ; le bouton apparaît à ce moment-là. Deux « passer »
---   rapprochés n'en font qu'un (ArenaSkipGap). Aucun objet sélectionné à la manette pendant la scène : Croix et Rond
+--   rapprochés n'en font qu'un (ArenaSkipGap). Aucun objet sélectionné à la manette pendant la scène : Rond
 --   passent par la touche, pas par la sélection (pas de double appel).
+-- - Lot de coffres (DEC-160 point 5) : le bouton reste pendant tout le lot ; « Passer » saute le tourbillon, puis passe au
+--   coffre suivant ; au dernier coffre il devient « Continuer » (SetDone) et mène au résumé.
 -- - Texte selon l'appareil (Strings.Chest.SkipHint : « ◯ Passer », « Espace : passer », « Passer »), relu quand le
 --   joueur change d'appareil.
 --
 -- API :
 --   ChestArenaSkip.Init(deps)            -- deps : { input?, getUiScalePreference?, uiScaleChanged? }
 --   ChestArenaSkip.Show(onSkip)          -- bouton et touches actifs ; onSkip appelé à chaque « passer » retenu
+--   ChestArenaSkip.SetDone(done)         -- dernier coffre du lot montré : le bouton dit « Continuer »
 --   ChestArenaSkip.Hide()
 --   ChestArenaSkip.IsShown(): boolean
 
@@ -53,6 +56,7 @@ local shownAt = 0
 local lastSkipAt = -math.huge
 local connections: { RBXScriptConnection } = {}
 local showToken = 0
+local done = false -- le dernier coffre du lot est montré : « Continuer »
 
 local function build(): boolean
 	if gui ~= nil and (gui :: ScreenGui).Parent ~= nil then
@@ -79,7 +83,7 @@ local function build(): boolean
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -SZ.SafeX, 1, -SZ.SafeY),
 		Size = UDim2.fromOffset(190, 50),
-		Selectable = false, -- Croix et Rond passent par la touche (aucune sélection pendant la scène)
+		Selectable = false, -- Rond passe par la touche (aucune sélection pendant la scène)
 		Visible = false,
 		ZIndex = 10,
 	})
@@ -96,7 +100,8 @@ local function refreshText()
 	local skip = button
 	if skip then
 		local device = RefonteKit.Device(deps.input)
-		skip.Text = (C.SkipHint :: any)[device] or C.Skip
+		local hints: any = if done then C.ContinueHint else C.SkipHint
+		skip.Text = hints[device] or C.Skip
 	end
 end
 
@@ -134,6 +139,7 @@ function ChestArenaSkip.Show(onSkip: () -> ())
 		return
 	end
 	onSkipFn = onSkip
+	done = false
 	shownAt = os.clock()
 	lastSkipAt = -math.huge
 	showToken += 1
@@ -163,8 +169,15 @@ function ChestArenaSkip.Show(onSkip: () -> ())
 	end)
 end
 
+-- Dernier coffre du lot montré (ou retour au « Passer ») : le texte est relu tout de suite.
+function ChestArenaSkip.SetDone(value: boolean)
+	done = value == true
+	refreshText()
+end
+
 function ChestArenaSkip.Hide()
 	showToken += 1
+	done = false
 	onSkipFn = nil
 	disconnectAll()
 	local skip = button

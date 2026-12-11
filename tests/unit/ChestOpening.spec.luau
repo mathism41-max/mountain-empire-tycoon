@@ -562,18 +562,41 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("arène 3D (DEC-133) : un seul coffre, demande fidèle, options, touches, écrans gardés", function()
+	test("arène 3D (DEC-160) : 1 à 10 coffres, demande, options, touches, écrans gardés", function()
 		local Rules = clientModule("ChestOpeningRules")
 		local Strings = clientModule("Strings")
 		if Rules == nil or Strings == nil then
 			return
 		end
-		-- Un seul coffre et une arène branchée ; sinon les bandes.
+		-- 1 à 10 coffres et une arène branchée (DEC-160 point 5) ; sinon les bandes.
 		Equal(Rules.UseArena(1, true), true)
 		Equal(Rules.UseArena(1, false), false, "arène absente : bandes")
-		Equal(Rules.UseArena(2, true), false, "lot : bandes et résumé")
-		Equal(Rules.UseArena(10, true), false)
+		Equal(Rules.StripsForBatch, false, "bandes désactivées pour les lots (réglage)")
+		Equal(Rules.UseArena(2, true), true, "lot : l'arène (PlayBatch)")
+		Equal(Rules.UseArena(10, true), true)
+		Equal(Rules.UseArena(2, false), false, "lot sans arène : bandes")
 		Equal(Rules.UseArena(0, true), false)
+		Equal(Rules.UseArena(11, true), false, "plus de 10 : découpé en lots de 10 avant")
+		-- Réglage remis à vrai : les bandes reprennent les lots (le code des bandes est gardé), pas le coffre seul.
+		Equal(Rules.UseArena(3, true, true), false, "réglage StripsForBatch : bandes")
+		Equal(Rules.UseArena(1, true, true), true, "un seul coffre : toujours l'arène")
+		-- Lot : une demande par coffre, dans l'ordre (l'index de ChestRevealed est celui des résultats).
+		local requests = Rules.ArenaRequests({
+			{ id = "A", rarity = "Common", name = "Un" },
+			{ id = "B", rarity = "Epic", name = "Deux" },
+			{ id = "C", rarity = "Limited", name = "Trois" },
+		}, "Summit", "Epic")
+		True(requests ~= nil)
+		Equal(#requests, 3)
+		Equal(requests[2].winner.id, "B")
+		Equal(requests[3].winner.rarity, "Limited")
+		Equal(requests[1].kind, "Summit")
+		Equal(requests[1].ice, "Epic")
+		Nil(
+			Rules.ArenaRequests({ { rarity = "Common", name = "Un" }, { rarity = "Epic" } }, "Summit", nil),
+			"un résultat invalide : nil"
+		)
+		Nil(Rules.ArenaRequests({}, "Summit", nil), "lot vide")
 		-- Demande : l'objet tiré par le serveur, tel quel.
 		local request = Rules.ArenaRequest({
 			id = "Lantern",
@@ -612,7 +635,7 @@ return function(test: TestKit.TestFn)
 		Nil(Rules.ArenaRequest({ name = "X" }, "Pine", nil), "sans rareté")
 		-- Options : son joué par la révélation, scène tenue jusqu'à la fermeture de la carte, réglages du joueur.
 		local o = Rules.ArenaOptions(nil)
-		Equal(o.revealSound, false)
+		Equal(o.revealSound, true, "le son de révélation est celui de l'arène (RarityReveal ne le rejoue pas)")
 		Equal(o.holdAtReveal, true)
 		Equal(o.reducedMotion, false)
 		Equal(o.visualEffects, 0)
@@ -630,8 +653,11 @@ return function(test: TestKit.TestFn)
 		Equal(full.short, true)
 		Equal(Rules.ArenaOptions({ visualEffects = "Reduced" }).visualEffects, 1)
 		Equal(Rules.ArenaOptions({ reduceShake = true }).reducedMotion, true, "comme les cinématiques")
-		-- Touches : Croix, Rond, Espace, Entrée ; Échap reste à Roblox ; Espace dans une zone de texte : rien.
-		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonA, false), true)
+		-- Touches (DEC-160 point 5) : Rond seulement à la manette (la Croix ne passe plus rien), Espace et Entrée au clavier ;
+		-- Échap reste à Roblox ; Espace dans une zone de texte : rien.
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonA, false), false, "Croix : plus de « Passer »")
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonA, true), false)
+		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonB, false), true)
 		Equal(Rules.ArenaSkipKey(Enum.KeyCode.ButtonB, true), true)
 		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Space, false), true)
 		Equal(Rules.ArenaSkipKey(Enum.KeyCode.Return, false), true)
@@ -644,8 +670,11 @@ return function(test: TestKit.TestFn)
 			True(table.find(Rules.ArenaKeep, name) ~= nil, `{name} gardé`)
 		end
 		True(table.find(Rules.ArenaKeep, "MET_Feedback") == nil, "textes flottants cachés")
+		True(string.find(Strings.Chest.SkipHint.Gamepad, "◯", 1, true) ~= nil, "manette : Rond")
+		True(string.find(Strings.Chest.SkipHint.Gamepad, "Croix", 1, true) == nil, "manette : pas de Croix")
 		for _, device in { "Gamepad", "KeyboardMouse", "Touch" } do
 			True(typeof(Strings.Chest.SkipHint[device]) == "string", `« Passer » ({device})`)
+			True(typeof(Strings.Chest.ContinueHint[device]) == "string", `« Continuer » ({device})`)
 		end
 	end)
 
