@@ -16,15 +16,21 @@
 --   l'invite flottante « [Carré] Améliorer » (UI/WorldPrompt) les couvrirait.
 -- - Manette : la flèche n'est pas sélectionnable (monde 3D) ; Carré devant l'objet ouvre la fiche (invite Améliorer).
 --   Souris et tactile : toucher la flèche ouvre la fiche (UpgradePanel.OpenModel).
+-- - Contour lumineux (nouveau début, point 3 du 2026-12-11 ; docs/ui/NOUVEAU_DEBUT_INTERFACE.md §3) : cliquer ou
+--   toucher l'objet entouré ouvre aussi la fiche (rayon depuis la caméra, objet du contour seulement, jamais quand
+--   l'interface est bloquée ni quand Roblox a déjà pris l'entrée : bouton, chat).
 -- - Boucle à 2 Hz, aucune boucle par image ; une BillboardGui par objet, réutilisée.
 --
 -- API :
 --   UpgradeArrows.Init(deps)
 --   UpgradeArrows.StateOf(model): UpgradeHintState?   -- état affiché (diagnostic, tests en Play)
+--   UpgradeArrows.HintShown(): boolean                 -- une flèche suggérée par le serveur (HintPad : l'arche) est
+--                                                         à l'écran (réplique N8 de Marcel, UI/Refonte)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -57,6 +63,8 @@ local MOVED = 1 -- studs : l'objet a bougé (déplacement gratuit), le haut est 
 local PULSE_SCALE = 1.12
 local PULSE_SECONDS = 0.7 -- demi-période (InOut Sine)
 local OUTLINE_LOW, OUTLINE_HIGH, OUTLINE_CALM = 0.1, 0.55, 0.2
+local CLICK_RANGE = 400 -- studs : portée du rayon du clic sur l'objet entouré
+local CLICK_SLOP = 12 -- px : au-delà, le doigt ou la souris a tourné la caméra, ce n'est pas un clic
 local HALO_LOW, HALO_HIGH = 0.55, 0.8
 local FOLDER = "MET_UpgradeArrowsClient"
 local GREEN = Color3.fromHex("5BC96A") -- flèche (planche 225), contour de l'objet : vert Sapin des plaques
@@ -506,6 +514,48 @@ local function step()
 	firstPass = false
 end
 
+-- Clic ou toucher sur l'objet entouré (contour lumineux) : ouvre la fiche, comme la flèche.
+local pressedAt: { [InputObject]: Vector3 } = {}
+
+local function isPointer(input: InputObject): boolean
+	local kind = input.UserInputType
+	return kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch
+end
+
+local function onPress(input: InputObject, processed: boolean)
+	if not processed and isPointer(input) then
+		pressedAt[input] = input.Position
+	end
+end
+
+local function onPointer(input: InputObject, processed: boolean)
+	local from = pressedAt[input]
+	pressedAt[input] = nil
+	if processed or not isPointer(input) or from == nil or (input.Position - from).Magnitude > CLICK_SLOP then
+		return
+	end
+	local model = highlightModel
+	local camera = Workspace.CurrentCamera
+	if model == nil or model.Parent == nil or camera == nil or not NewStartLayout.IsOn() or deps.isBlocked() then
+		return
+	end
+	local ray = camera:ViewportPointToRay(input.Position.X, input.Position.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude: { Instance } = {}
+	if player.Character then
+		table.insert(exclude, player.Character)
+	end
+	if worldFolder then
+		table.insert(exclude, worldFolder)
+	end
+	params.FilterDescendantsInstances = exclude
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * CLICK_RANGE, params)
+	if hit and hit.Instance:IsDescendantOf(model) and UpgradePanel.OpenModel(model) then
+		Feedback.Play("UiConfirm")
+	end
+end
+
 -- ===== API =====
 
 function UpgradeArrows.Init(dependencies: Deps)
@@ -514,6 +564,8 @@ function UpgradeArrows.Init(dependencies: Deps)
 	end
 	started = true
 	deps = dependencies
+	UserInputService.InputBegan:Connect(onPress)
+	UserInputService.InputEnded:Connect(onPointer)
 	task.spawn(function()
 		local lastWarn = -math.huge
 		while started do
@@ -525,6 +577,15 @@ function UpgradeArrows.Init(dependencies: Deps)
 			task.wait(TICK)
 		end
 	end)
+end
+
+function UpgradeArrows.HintShown(): boolean
+	for model, view in views do
+		if view.gui.Enabled and model:GetAttribute("HintPad") ~= nil then
+			return true
+		end
+	end
+	return false
 end
 
 function UpgradeArrows.StateOf(model: Instance): string?

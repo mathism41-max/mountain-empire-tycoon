@@ -184,13 +184,16 @@ end
 -- verrouillé (cadenas + raison à la pression) tant que le carnet d'Émile n'est pas reçu (phase "FreeBuild").
 -- DEC-156 point 5 : `giftsOpened` = attribut DailyStreak ; le médaillon "Gift" (Boutique) reste caché tant que le tout
 -- 1er cadeau n'est pas ouvert (0) ; absent (nil, profil pas encore publié) : comportement d'avant (montré).
+-- Nouveau début (point 5 du 2026-12-11, UI/HudRevealRules) : `revealed` faux = pas encore apparu (caché) ; nil ou vrai :
+-- règles d'avant.
 function CarnetRules.MedallionState(
 	key: string,
 	hasHandler: boolean,
 	phase: string?,
-	giftsOpened: number?
+	giftsOpened: number?,
+	revealed: boolean?
 ): MedallionState
-	if not hasHandler then
+	if not hasHandler or revealed == false then
 		return "Hidden"
 	end
 	if key == "Gift" and giftsOpened ~= nil and giftsOpened < 1 then

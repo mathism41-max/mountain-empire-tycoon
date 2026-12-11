@@ -124,6 +124,15 @@ export type HeritageMove = { x: number, z: number, rotDeg: number, repairRot: nu
 -- groupe qui contient le décor l'emporte (ordre de la liste).
 export type VisualShift = { name: string, from: Vector2, to: Vector2, radius: number, turnSteps: number }
 
+-- Tour du joueur à sens unique (DEC-137 point 1 ; Config/NewStart.PlayerLoop, Utilities/PlazaLoopRules) : points de
+-- passage (m, dans le sens du tour, boucle fermée), affichage des empreintes seulement.
+export type PlayerLoopSpec = {
+	points: { Vector2 },
+	nearMeters: number, -- au-delà, joueur ou cible hors du tour : ligne droite
+	backwardShare: number, -- 0..1 : à rebours seulement si ce chemin <= part × chemin dans le sens du tour
+	reachedMeters: number, -- point de passage atteint en deçà
+}
+
 -- Lot 1 : navette (affichage seulement, client) : véhicule, voie et rythme.
 export type ShuttleDisplay = {
 	steps: { ShuttleStep }, -- 3 tailles, fromLevel croissant

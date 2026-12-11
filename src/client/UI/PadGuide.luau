@@ -76,6 +76,9 @@ local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadMode
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
+local NewStart = require(Shared:WaitForChild("Config"):WaitForChild("NewStart"))
+local PlazaLoopRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PlazaLoopRules"))
+local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
@@ -99,6 +102,7 @@ local K = CarnetTheme.Colors
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
+local VATTR = ClientContract.ValleyAttributes
 local make = Components.make
 
 local TICK = 0.1 -- s : maintien, flèche de bord
@@ -728,12 +732,45 @@ local function hideFootprints(from: number, keepArrow: boolean?)
 	end
 end
 
+-- Nouveau début (DEC-137 point 1, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §1) : sur la place, les empreintes suivent le
+-- tour à sens unique (Config/NewStart.PlayerLoop, Utilities/PlazaLoopRules) : elles visent le prochain point de passage
+-- au lieu d'aller tout droit. Hors de la place (ou drapeau éteint, vallée inconnue) : la cible, comme avant.
+local plazaLoop, plazaOptions = PlazaLoopRules.Scaled(NewStart.PlayerLoop, World.StudsPerMeter)
+
+local function valleyOrigin(): CFrame?
+	local index = player:GetAttribute(ATTR.ValleyIndex)
+	local map = if typeof(index) == "number" then Workspace:FindFirstChild(World.MapName) else nil
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local valley = if container then container:FindFirstChild(World.ValleyPrefix .. tostring(index)) else nil
+	local origin = if valley then valley:GetAttribute(VATTR.OriginCFrame) else nil
+	return if typeof(origin) == "CFrame" then origin else nil
+end
+
+local function loopWaypoint(target: Vector3, feet: Vector3): Vector3
+	local loop = plazaLoop
+	if loop == nil or not NewStartLayout.IsOn() then
+		return target
+	end
+	local origin = valleyOrigin()
+	if origin == nil then
+		return target
+	end
+	local from = origin:PointToObjectSpace(feet)
+	local to = origin:PointToObjectSpace(target)
+	local point, route = PlazaLoopRules.Route(loop, Vector2.new(from.X, from.Z), Vector2.new(to.X, to.Z), plazaOptions)
+	if route == "Direct" then
+		return target
+	end
+	return origin:PointToWorldSpace(Vector3.new(point.X, from.Y, point.Y))
+end
+
 local function drawFootprints(target: Vector3?, hint: boolean)
 	local feet = RefonteView.CharacterPosition()
 	if target == nil or feet == nil then
 		hideFootprints(1)
 		return
 	end
+	target = loopWaypoint(target, feet)
 	local flat = Vector3.new(target.X - feet.X, 0, target.Z - feet.Z)
 	local distance = flat.Magnitude
 	if distance < CLOSE_ENOUGH then
