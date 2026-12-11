@@ -17,7 +17,7 @@
 -- - Course : Kid_RunEager (Config/KidPass.Clips, 0 = pas publié) à vitesse réglée pour 3,7 studs/s ; repli : Run du jeu
 --   ralenti (R15Rig). Montre : Kid_ShowPass, pose tenue à 2,45 s ; repli : bras levé par le code (RightShoulder,
 --   RightElbow). « Réduire les mouvements » : marche (Walk), ShowPass posé directement, aucun rebond.
--- - Invite : UI/WorldPrompt (propriétaire « KidPass »), contexte d'entrée KidPass (Carré / E, Sink, priorité 1 520)
+-- - Invite : UI/WorldPrompt (propriétaire « KidPass »), contexte d'entrée KidPass (Carré / E, Sink, priorité 1 650)
 --   allumé SEULEMENT si aucune invite d'Interact, de vestige ni d'inspection n'est active (une seule invite à l'écran).
 -- - Petits appuis : crissement (toc feutré déjà dans le projet, très bas) et poudre de neige au niveau « Full ».
 -- - Budget : rien par image hors de la scène (une mesure par seconde) ; un rayon par image pendant la scène (≈ 20 s).
@@ -54,6 +54,13 @@
 --   l'épaule (bras / buste), images PreSimulation, pistes jouées, contexte, tête (classe, couleur, visage).
 -- - Contexte KidPass rallumé si l'invite est montrée et qu'il est éteint.
 -- - Moufles et chaussures peintes (Look.mittens, Look.boots) : l'enfant ressemblait à l'avatar par défaut.
+--
+-- Finitions du 2026-12-11 :
+-- - Tenue de ski sans nouvel asset (Look.skiGear) : casque bleu léger, masque relevé sur le casque, tour de cou, en
+--   Parts soudées à la tête et au buste (KidPassRules.GearParts) ; chapeaux et cheveux du gabarit retirés.
+-- - Fermeture de la vue à la manette : action KidPassClose (Rond, Retour arrière) dans le contexte KidPassView (Sink,
+--   1 660), allumé SEULEMENT pendant que la vue est ouverte : Rond ferme la carte et ne fait pas venir la motoneige,
+--   sans dépendre de la sélection d'interface ; pendant l'invite, Rond reste libre (contexte éteint).
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -104,6 +111,7 @@ local VATTR = ClientContract.ValleyAttributes
 local IS_STUDIO = RunService:IsStudio()
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local OWNER = "KidPass"
+local VIEW_CONTEXT = "KidPassView" -- Rond / Retour arrière ferment la vue (allumé seulement vue ouverte)
 local CHECK_SECONDS = 1
 local DEFAULT_HAND = CFrame.new(0, -0.02, 0) * CFrame.Angles(math.pi, 0, 0) -- fiche §3.2
 
@@ -789,6 +797,7 @@ local function onClose()
 	if s then
 		s.viewClosedAt = os.clock()
 	end
+	InputController.SetContext(VIEW_CONTEXT, false)
 	if not promptShown then
 		InputController.SetContext(OWNER, false)
 	end
@@ -811,11 +820,24 @@ local function inspect()
 		WorldPrompt.Set(OWNER, nil)
 	end
 	InputController.SetContext(OWNER, true) -- 2e appui : ferme la vue
+	InputController.SetContext(VIEW_CONTEXT, true) -- Rond / Retour arrière : ferment la vue (Sink : pas de motoneige)
 	local ok, err = pcall(KidPassView.Show, s.data, onClose)
 	if not ok then
 		warn(`[KidPass] la vue du forfait ne s'ouvre pas : {err}`)
 		s.viewClosedAt = os.clock() -- il repart comme après une vue fermée
 		InputController.SetContext(OWNER, false)
+		InputController.SetContext(VIEW_CONTEXT, false)
+	elseif not KidPassView.IsOpen() then
+		InputController.SetContext(VIEW_CONTEXT, false) -- vue refusée (rappel onClose déjà parti)
+	end
+end
+
+-- Rond / Retour arrière (contexte KidPassView, vue ouverte seulement).
+local function closeView()
+	if KidPassView.IsOpen() then
+		KidPassView.Hide()
+	else
+		InputController.SetContext(VIEW_CONTEXT, false)
 	end
 end
 
@@ -908,6 +930,62 @@ local function findSpawn(root: BasePart): (Vector3?, Vector3?, string)
 	return nil, nil, `sans sol {noGround}, pente {steep}, vue bouchée {hidden} sur {CFG.SpawnTries}`
 end
 
+-- Tenue de ski (finitions du 2026-12-11, Config/KidPass.Look.skiGear) : casque léger, masque relevé, tour de cou, en
+-- Parts soudées (KidPassRules.GearParts) ; chapeaux et cheveux du gabarit retirés (pas de bonnet sous le casque).
+-- Pièces massless, sans collision ni requête, dans l'avatar : le fondu (setAlpha) les prend avec le reste.
+local function dressSkiGear(rig: R15Rig.Rig)
+	local look = CFG.Look
+	if not look.skiGear then
+		return
+	end
+	local head = rig.avatar:FindFirstChild("Head", true)
+	local torso = rig.avatar:FindFirstChild("UpperTorso", true)
+	if head == nil or not head:IsA("BasePart") or torso == nil or not torso:IsA("BasePart") then
+		return
+	end
+	for _, item in rig.avatar:GetDescendants() do
+		if item:IsA("Accessory") then
+			local kind = item.AccessoryType
+			if kind == Enum.AccessoryType.Hat or kind == Enum.AccessoryType.Hair then
+				item:Destroy()
+			end
+		end
+	end
+	local anchors: { [string]: BasePart } = { Head = head, UpperTorso = torso }
+	for _, spec in KidPassRules.GearParts(head.Size, torso.Size, look) do
+		local base = anchors[spec.attach]
+		local part = Instance.new("Part")
+		part.Name = `KidGear_{spec.name}`
+		if spec.shape == "Cylinder" then
+			part.Shape = Enum.PartType.Cylinder
+		end
+		part.Size = spec.size
+		part.Color = spec.color
+		part.Material = spec.material
+		part.Reflectance = spec.reflectance
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = spec.name == "Helmet"
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		part.CFrame = base.CFrame * spec.offset
+		if spec.shape == "Ellipsoid" then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
+		end
+		local weld = Instance.new("Weld")
+		weld.Part0 = base
+		weld.Part1 = part
+		weld.C0 = spec.offset
+		weld.Parent = part
+		part.Parent = rig.avatar
+	end
+end
+
 local function spawnKid(now: number, root: BasePart): string?
 	spawnDetail = ""
 	local parent = folder
@@ -933,6 +1011,7 @@ local function spawnKid(now: number, root: BasePart): string?
 			part.Color = if string.find(name, "Hand", 1, true) then look.mittens else look.boots
 		end
 	end
+	dressSkiGear(rig)
 	local date = os.date("*t") :: any -- table de date (champs day, month, year)
 	local data = KidPassRules.PassData(
 		KidPassRules.PickName(CFG.Names, rng:NextNumber()),
@@ -1033,7 +1112,8 @@ local function sceneLine(s: Scene, label: string): string
 		.. ` {if arm then tostring(math.floor(arm + 0.5)) else "?"}° (repos ~0, levée ~{CFG.FallbackShoulder}) ; images PreSimulation`
 		.. ` {s.presimFrames}, Heartbeat {s.heartbeatFrames} ; pistes jouées {playing} ; forfait face caméra`
 		.. ` {math.floor(s.passBlend * 100)} % ; invite {script:GetAttribute("KidPrompt") or ""} (montrée {promptShown})`
-		.. ` ; contexte KidPass {InputController.IsContextEnabled(OWNER)} ; vue {KidPassView.IsOpen()} ; tête {headText}`
+		.. ` ; contexte KidPass {InputController.IsContextEnabled(OWNER)}`
+		.. ` (vue : {InputController.IsContextEnabled(VIEW_CONTEXT)}) ; vue {KidPassView.IsOpen()} ; tête {headText}`
 		.. ` ; veste {if torso then hex(torso.Color) else "?"}`
 end
 
@@ -1298,6 +1378,12 @@ function KidPassController.Start()
 		action.Pressed:Connect(inspect)
 	else
 		warn("[KidPass] Action KidPassInspect absente (Config/InputActions)")
+	end
+	local closeAction = InputController.GetAction("KidPassClose")
+	if closeAction then
+		closeAction.Pressed:Connect(closeView)
+	else
+		warn("[KidPass] Action KidPassClose absente (Config/InputActions)")
 	end
 	script:GetAttributeChangedSignal("Command"):Connect(onCommand)
 	-- Après l'Animator, avant la physique : bras du repli et forfait tenu (rien hors de la scène).

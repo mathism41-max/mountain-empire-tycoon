@@ -297,6 +297,13 @@ end
 
 -- Le personnage frôle-t-il le sapin ? `horizontal` : distance à plat du centre du sapin (studs) ; `above` : hauteur
 -- du personnage au-dessus du pied du sapin ; `radius` : demi-largeur de la couronne ; il faut bouger.
+-- Portée (finitions du 2026-12-11) : max(BrushMinStuds, radius × BrushFactor + BodyRadius) : 3,5 studs au moins.
+function SnowLifeRules.BrushReach(radius: number, config: SnowLife.TreeSnowConfig?): number
+	local cfg = config or SnowLife.TreeSnow
+	local r = finite(radius) or 0
+	return math.max(cfg.BrushMinStuds, math.max(r, 0) * cfg.BrushFactor + cfg.BodyRadius)
+end
+
 function SnowLifeRules.Brushes(
 	horizontal: number,
 	above: number,
@@ -313,7 +320,7 @@ function SnowLifeRules.Brushes(
 	if d < 0 or r <= 0 or h <= 0 or s < cfg.MinSpeed then
 		return false
 	end
-	return d <= r * cfg.BrushFactor + cfg.BodyRadius and y >= -2 and y <= h * 0.9
+	return d <= SnowLifeRules.BrushReach(r, cfg) and y >= -2 and y <= h * 0.9
 end
 
 function SnowLifeRules.CooldownReady(now: number, readyAt: number?): boolean
@@ -350,6 +357,19 @@ function SnowLifeRules.IsChimneyMarker(name: unknown): boolean
 		return false
 	end
 	return string.match(name, "^Smoke_%d+$") ~= nil or string.sub(name, 1, 7) == "Chimney"
+end
+
+-- Pièce de cheminée d'un modèle de l'Art SANS repère `Smoke_*` (finitions du 2026-12-11) : nom contenant « chimney »,
+-- « cheminee » / « cheminée » ou « stovepipe » (casse ignorée). Le contrôleur pose la fumée au sommet de la plus haute.
+function SnowLifeRules.IsChimneyPartName(name: unknown): boolean
+	if typeof(name) ~= "string" then
+		return false
+	end
+	local lower = string.lower(name)
+	return string.find(lower, "chimney", 1, true) ~= nil
+		or string.find(lower, "cheminee", 1, true) ~= nil
+		or string.find(lower, "chemin\u{e9}e", 1, true) ~= nil
+		or string.find(lower, "stovepipe", 1, true) ~= nil
 end
 
 -- Part du « soir » (0 plein jour .. 1 soir et nuit) selon l'heure 0..24 : 0 de 9 h à 16 h, montée de 16 h à 19 h,

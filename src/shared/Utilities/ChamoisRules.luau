@@ -12,6 +12,7 @@
 --   "Gone"    : parti ; retour sur la crête après ReturnDelay s si le joueur est à plus de ReturnClearStuds.
 
 local Chamois = require(script.Parent.Parent.Config.Chamois)
+local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
 
 export type State = "Graze" | "Alert" | "Startle" | "Flee" | "Fade" | "Gone"
 
@@ -25,6 +26,21 @@ export type Input = {
 }
 
 export type JointPose = { [string]: CFrame }
+
+-- Mesures d'un emplacement de crête (ChamoisController, rayons sur le Terrain). Hauteurs en studs (nil : aucun sol
+-- trouvé, terrain pas encore chargé) ; `ends` = bout +X, bout -X (le long de l'arête), bord +Z, bord -Z (en travers).
+export type SiteSample = {
+	center: number?,
+	normalY: number?, -- composante verticale de la normale au centre
+	ends: { number? },
+	water: boolean, -- un rayon est tombé sur l'eau ou la glace
+	blocked: boolean, -- un rayon a d'abord touché une pièce (bâtiment, décor) au lieu du Terrain
+	trees: number, -- sapins dont le pied est dans l'emprise (+ ObstacleMarginStuds)
+	view: boolean?, -- vue dégagée depuis le front de neige (nil : pas mesurée)
+}
+
+-- Raison d'un refus (nil : emplacement valide). "NoGround" : attendre le terrain (streaming), pas un refus définitif.
+export type SiteReason = "NoGround" | "Water" | "Steep" | "Uneven" | "Blocked" | "Trees" | "Hidden"
 
 local ChamoisRules = {}
 
@@ -233,6 +249,79 @@ function ChamoisRules.Pose(kind: string, t: number, phase: number, config: Chamo
 		HipJoint = CFrame.Angles(rad(-p.FleeHind * math.cos(w)), 0, 0),
 		HockJoint = CFrame.Angles(rad(p.FleeHock * math.max(0, math.sin(w))), 0, 0),
 	}
+end
+
+-- ===== Emplacement de la crête (finitions du 2026-12-11) =====
+
+local function buildingZone(): (Vector2, Vector2)
+	for _, zone in ValleyTemplate.Zones do
+		if zone.kind == "Building" then
+			return zone.min, zone.max
+		end
+	end
+	return Vector2.zero, Vector2.zero
+end
+
+-- Point (mètres, repère local de la vallée) du front de neige (zone Building) le plus proche de (x, z).
+function ChamoisRules.StationPoint(x: number, z: number): Vector2
+	local min, max = buildingZone()
+	return Vector2.new(math.clamp(finite(x, 0), min.X, max.X), math.clamp(finite(z, 0), min.Y, max.Y))
+end
+
+-- Distance À PLAT (studs) de (x, z) mètres au front de neige (0 dedans).
+function ChamoisRules.StationDistanceStuds(x: number, z: number): number
+	local p = Vector2.new(finite(x, 0), finite(z, 0))
+	return (p - ChamoisRules.StationPoint(p.X, p.Y)).Magnitude * ValleyTemplate.SpotStudsPerMeter
+end
+
+-- Point (studs, repère de la crête : X le long de l'arête, Z en travers) dans l'emprise élargie de `margin` ?
+function ChamoisRules.InFootprint(lx: number, lz: number, margin: number?, config: Chamois.ChamoisConfig?): boolean
+	local c = config or Chamois
+	local m = math.max(0, finite(margin, c.ObstacleMarginStuds))
+	local x, z = finite(lx, math.huge), finite(lz, math.huge)
+	return math.abs(x) <= c.CrestHalfLengthStuds + m and math.abs(z) <= c.CrestHalfWidthStuds + m
+end
+
+-- Emplacement mesuré : nil si valide, sinon la raison (ordre : sol, eau, pièce, pente, bosse, sapins, vue).
+function ChamoisRules.SiteCheck(sample: SiteSample, config: Chamois.ChamoisConfig?): SiteReason?
+	local c = config or Chamois
+	local center = sample.center
+	if center == nil or center ~= center or #sample.ends < 4 then
+		return "NoGround"
+	end
+	local h: { number } = {}
+	for k = 1, 4 do
+		local value = sample.ends[k]
+		if value == nil or value ~= value or math.abs(value) == math.huge then
+			return "NoGround"
+		end
+		h[k] = value
+	end
+	if sample.water then
+		return "Water"
+	end
+	if sample.blocked then
+		return "Blocked"
+	end
+	local maxSlope = math.rad(c.CrestMaxSlopeDegrees)
+	local normalY = math.clamp(finite(sample.normalY, 0), -1, 1)
+	local along = math.atan(math.abs(h[1] - h[2]) / (2 * c.CrestHalfLengthStuds))
+	local across = math.atan(math.abs(h[3] - h[4]) / (2 * c.CrestHalfWidthStuds))
+	if math.acos(normalY) > maxSlope or along > maxSlope or across > maxSlope then
+		return "Steep"
+	end
+	local bumpAlong = math.abs(center - (h[1] + h[2]) / 2)
+	local bumpAcross = math.abs(center - (h[3] + h[4]) / 2)
+	if math.max(bumpAlong, bumpAcross) > c.CrestMaxBumpStuds then
+		return "Uneven"
+	end
+	if finite(sample.trees, 0) > 0 then
+		return "Trees"
+	end
+	if sample.view == false then
+		return "Hidden"
+	end
+	return nil
 end
 
 -- Coefficient de rapprochement exponentiel (0..1) pour un pas `dt` à la vitesse `rate` (1/s).

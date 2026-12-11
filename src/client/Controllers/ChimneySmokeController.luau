@@ -9,7 +9,11 @@
 --     `Chimney*` sous la pièce invisible `Markers` des modèles de l'Art (refuge_03_roof, lake_02_walls,
 --     lake_05_fishinghuts) ;
 --   * modèles `Building_<id>` (ConstructionService) : mêmes repères, sinon la pièce `Chimney` du greybox (café de
---     BuildingModels) : Attachment local posé au sommet.
+--     BuildingModels), sinon (finitions du 2026-12-11) la plus haute pièce du modèle de l'Art dont le nom dit
+--     « cheminée » (SnowLifeRules.IsChimneyPartName) : Attachment local posé au sommet.
+--   Commande Studio "SmokeDump" (attribut `Command` de SnowLifeController) : cheminées suivies et allumées par ce
+--   module, la plus proche du joueur (position, distance, allumée ou non, pourquoi), et les fumées du village et des
+--   bâtiments V1 posées par VillageLifeController (émetteurs `Life_Smoke`) dans la vallée du joueur.
 --   NON branchées (fumée déjà posée ailleurs) : Station/Village et Station/V1 (VillageLifeController), Station/Summit
 --   (SummitService), Station/Skills (SkillVisualController), dameuses (GroomerKitController), cinématiques.
 -- - Un repère qui porte déjà un émetteur (ParticleEmitter, Smoke, Fire) d'un autre module est ignoré (aucun doublon).
@@ -21,6 +25,7 @@
 -- API : aucune (contrôleur autonome). Diagnostic : attributs LifeSmoke* de SnowLifeController, commande "Dump".
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -145,14 +150,35 @@ local function scanBuilding(model: Instance)
 	end
 	local chimney = model:FindFirstChild(CFG.GreyboxChimney)
 	if chimney == nil or not chimney:IsA("BasePart") then
+		-- Modèle de l'Art sans repère : la plus haute pièce « cheminée » (une seule fumée par bâtiment).
+		local best: BasePart? = nil
+		local bestTop = -math.huge
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") and SnowLifeRules.IsChimneyPartName(descendant.Name) then
+				local top = descendant.Position.Y + descendant.Size.Y / 2
+				if top > bestTop then
+					best, bestTop = descendant, top
+				end
+			end
+		end
+		chimney = best
+	end
+	if chimney == nil or not chimney:IsA("BasePart") then
 		return
 	end
 	local top = chimney:FindFirstChild(GREYBOX_ATTACHMENT)
 	if top == nil then
+		-- Sommet MONDE de la pièce (une pièce de l'Art peut être tournée : son axe Y local n'est pas toujours vertical) ;
+		-- repère droit (la fumée part vers le haut, EmissionDirection Top).
+		local part = chimney :: BasePart
+		local cf, half = part.CFrame, part.Size / 2
+		local up = math.abs(cf.RightVector.Y) * half.X
+			+ math.abs(cf.UpVector.Y) * half.Y
+			+ math.abs(cf.LookVector.Y) * half.Z
 		local attachment = Instance.new("Attachment")
 		attachment.Name = GREYBOX_ATTACHMENT
-		attachment.Position = Vector3.new(0, chimney.Size.Y / 2 + 0.2, 0)
-		attachment.Parent = chimney
+		attachment.Parent = part
+		attachment.WorldCFrame = CFrame.new(cf.Position + Vector3.new(0, up + 0.2, 0))
 		top = attachment
 	end
 	if top and top:IsA("Attachment") then
@@ -287,6 +313,94 @@ local function check()
 	)
 end
 
+-- ===== Commande Studio "SmokeDump" (finitions du 2026-12-11) =====
+
+local VILLAGE_SMOKE = "Life_Smoke" -- émetteurs de VillageLifeController (PREFIX .. "Smoke")
+
+local function smokeDump()
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local from: Vector3? = if root and root:IsA("BasePart") then root.Position else nil
+	if from == nil then
+		local camera = Workspace.CurrentCamera
+		from = if camera then camera.CFrame.Position else nil
+	end
+	local nearest: Attachment? = nil
+	local nearestDist = math.huge
+	for attachment in sources do
+		if from and attachment:IsDescendantOf(Workspace) then
+			local d = (attachment.WorldPosition - (from :: Vector3)).Magnitude
+			if d < nearestDist then
+				nearest, nearestDist = attachment, d
+			end
+		end
+	end
+	print(
+		`[SnowLife] SmokeDump : drapeau {Features.ChimneySmoke} ; niveau {level} ; {active}/{sourceCount} cheminées`
+			.. ` allumées (au plus {SnowLifeRules.SmokeSlots(level)}, à moins de {CFG.OnStuds} studs de la caméra) ;`
+			.. ` débit {math.floor(lastRate * 100 + 0.5) / 100}/s ; soir {math.floor(lastEvening * 100 + 0.5)} %`
+	)
+	if nearest then
+		local source = sources[nearest]
+		local why = if source and source.on
+			then "allumée"
+			elseif SnowLifeRules.SmokeSlots(level) == 0 then "éteinte : effets coupés"
+			elseif nearestDist > CFG.OnStuds then "éteinte : trop loin de la caméra"
+			else "éteinte : d'autres plus proches de la caméra"
+		local p = nearest.WorldPosition
+		print(
+			`[SnowLife] cheminée la plus proche : {nearest:GetFullName()} à ({math.floor(p.X)}, {math.floor(p.Y)},`
+				.. ` {math.floor(p.Z)}), {math.floor(nearestDist)} studs ; {why}`
+		)
+	else
+		print(
+			"[SnowLife] aucune cheminée suivie (bâtiments Building_* sans repère ni pièce « cheminée », ou pas chargés)"
+		)
+	end
+	-- Fumées du village et des bâtiments V1 (VillageLifeController), pour comparaison.
+	local total, lit = 0, 0
+	local villageNearest: ParticleEmitter? = nil
+	local villageDist = math.huge
+	local map = Workspace:FindFirstChild(World.MapName)
+	local valleys = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	if valleys then
+		for _, valley in valleys:GetChildren() do
+			local station = valley:FindFirstChild(World.StationName)
+			if station then
+				for _, d in station:GetDescendants() do
+					if d:IsA("ParticleEmitter") and d.Name == VILLAGE_SMOKE then
+						total += 1
+						if d.Enabled then
+							lit += 1
+						end
+						local holder = d.Parent
+						local at = if holder and holder:IsA("Attachment")
+							then holder.WorldPosition
+							elseif holder and holder:IsA("BasePart") then holder.Position
+							else nil
+						if at and from then
+							local dist = (at - (from :: Vector3)).Magnitude
+							if dist < villageDist then
+								villageNearest, villageDist = d, dist
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	print(
+		`[SnowLife] fumées du village (VillageLifeController) : {lit}/{total} allumées`
+			.. (
+				if villageNearest
+					then ` ; la plus proche {(villageNearest :: ParticleEmitter):GetFullName()} à {math.floor(
+						villageDist
+					)} studs`
+					else ""
+			)
+	)
+end
+
 local function onHeartbeat()
 	local now = os.clock()
 	if now < checkAt then
@@ -300,6 +414,7 @@ function ChimneySmokeController.Init() end
 
 function ChimneySmokeController.Start()
 	SnowLifeController.SetDiag("SmokeFeature", Features.ChimneySmoke)
+	SnowLifeController.RegisterCommand("SmokeDump", smokeDump)
 	if not Features.ChimneySmoke then
 		return
 	end

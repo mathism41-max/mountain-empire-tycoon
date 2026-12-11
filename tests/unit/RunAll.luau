@@ -191,6 +191,11 @@ local EXPECTED_SPECS = {
 	"SnowLife.spec",
 	-- Monde vivant 2 (2026-12-10, DEC-103) : chamois de la crête, enfant au forfait (cadence rare, exclusions).
 	"LivingWorld2.spec",
+	-- 2026-12-10 (ui-ux) : carte du forfait de l'enfant (UI/KidPassCardRules) ; icônes « Carnet de Steve » (UI/Icons).
+	-- Ajoutées à la liste attendue le 2026-12-11 (proposition QA de ui-ux) : déjà lancées par RunAll, désormais
+	-- comptées comme un échec si elles disparaissent.
+	"KidPassCard.spec",
+	"IconsCarnet.spec",
 }
 
 return function(): boolean
