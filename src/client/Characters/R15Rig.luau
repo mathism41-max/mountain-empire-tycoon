@@ -70,6 +70,8 @@
 --   R15Rig.Available(): { [string]: boolean }     -- clips jouables
 --   R15Rig.PreloadTemplates()                     -- audit C-05 : précharge les gabarits (corps, vêtements), une fois
 --   R15Rig.TemplatesPreloaded(): boolean           -- premier lot préchargé (ou délai TemplatePreloadSeconds passé)
+--   R15Rig.WarmUp()                               -- chargement du début (2026-12-11) : gabarits + clips, une fois
+--   R15Rig.WarmState(): (boolean, boolean)        -- (gabarits VRAIMENT préchargés, clips de l'Art préchargés)
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -549,6 +551,9 @@ end
 -- arrière-plan, sans retenir la foule.
 local templatePreloadStarted = false
 local templatesPreloaded = false
+-- Chargement du début (2026-12-11) : vrai seulement quand le préchargement a fini (ou qu'il n'y a aucun gabarit), jamais
+-- au simple délai TemplatePreloadSeconds (qui ne sert qu'à ne pas retenir la foule).
+local templatesLoaded = false
 local templateSeen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function preloadTemplates(items: { Instance }, onDone: (() -> ())?)
@@ -596,6 +601,7 @@ function R15Rig.PreloadTemplates()
 		end
 		if holder == nil then
 			templatesPreloaded = true -- aucun gabarit : la foule suit l'ancien système (StreamingRules.CrowdMode)
+			templatesLoaded = true
 			return
 		end
 		local folder = holder :: Instance
@@ -603,8 +609,10 @@ function R15Rig.PreloadTemplates()
 		local finishedAt = os.clock()
 		if #first == 0 then
 			templatesPreloaded = true
+			templatesLoaded = true
 		else
 			preloadTemplates(first, function()
+				templatesLoaded = true
 				if not templatesPreloaded then
 					templatesPreloaded = true
 					print(
@@ -630,6 +638,17 @@ function R15Rig.PreloadTemplates()
 			end)
 		end)
 	end)
+end
+
+-- Chargement du début (consigne du créateur du 2026-12-11, client/Cinematic/ArrivalLoader) : gabarits et clips
+-- préchargés derrière l'écran de démarrage, avant le premier figurant. Sans effet la 2e fois.
+function R15Rig.WarmUp()
+	R15Rig.PreloadTemplates()
+	readClips()
+end
+
+function R15Rig.WarmState(): (boolean, boolean)
+	return templatesLoaded, clipsRead and next(preloadPending) == nil
 end
 
 function R15Rig.New(appearance: number): Rig?

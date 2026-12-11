@@ -10,6 +10,10 @@
 -- - les décors proches préchargés (`nearbyPreloaded` : ContentProvider:PreloadAsync sur les pièces autour de l'avatar,
 --   au plus PreloadMaxSeconds s) ;
 -- - l'écran de démarrage construit (`bootReady` : BootController, aussi quand il est sauté ou en échec).
+-- Chargement du début allongé (consigne du créateur du 2026-12-11, Utilities/StartupLoadRules) : quand l'écran de
+-- démarrage (UI/BootScreen, opaque) est construit et actif (`bootCovers`, BootController), le voile se lève dès que le
+-- jeu est chargé : c'est l'écran de démarrage, avec ses astuces et sa barre, qui couvre tout le chargement de la carte.
+-- Sans écran de démarrage (MET_SkipBoot, échec) : règle d'avant (monde prêt et décors proches préchargés).
 -- Jamais bloqué : au-delà de MaxSeconds (20 s, règle < 60 s) le voile se lève quand même. Puis fondu vers l'écran
 -- suivant (avertissement des flashs ou chargement / « Jouer » de UI/BootScreen, qui attend le voile : BootMayProceed).
 -- Testé par tests/unit/LoadingVeil.spec.
@@ -31,6 +35,7 @@ export type Input = {
 	worldReady: boolean,
 	nearbyPreloaded: boolean,
 	bootReady: boolean,
+	bootCovers: boolean?, -- écran de démarrage construit et actif (opaque) : il prend le relais du voile
 }
 
 local LoadingVeilRules = {}
@@ -41,6 +46,7 @@ LoadingVeilRules.Attributes = table.freeze({
 	State = "MET_LoadingVeil", -- "Up" | "Lifting" | "Done" (voile) ; nil = pas de voile (place de test, aperçu)
 	WorldReady = "MET_VeilWorldReady", -- true : CinematicController (station chargée, ou arrivée finie / impossible)
 	BootReady = "MET_VeilBootReady", -- true : BootController (écran de démarrage construit, sauté ou en échec)
+	BootCovers = "MET_VeilBootCovers", -- true : BootController (écran de démarrage construit ET actif : il couvre)
 })
 
 LoadingVeilRules.MinSeconds = 0.8 -- voile gardé au moins ce temps (pas de clignement)
@@ -69,6 +75,9 @@ function LoadingVeilRules.Decide(input: Input): Decision
 	end
 	if elapsed < LoadingVeilRules.MinSeconds then
 		return "Wait"
+	end
+	if input.gameLoaded and input.bootReady and input.bootCovers == true then
+		return "Lift" -- l'écran de démarrage couvre le chargement (astuces, barre)
 	end
 	if input.gameLoaded and input.worldReady and input.nearbyPreloaded and input.bootReady then
 		return "Lift"
@@ -128,13 +137,14 @@ end
 function LoadingVeilRules.Summary(decision: Decision, elapsed: number, input: Input): string
 	local seconds = if typeof(elapsed) == "number" and finite(elapsed) then elapsed else -1
 	return string.format(
-		"[LoadingVeil] levé après %.2f s (%s) : jeu %s, monde %s, décors %s, démarrage %s",
+		"[LoadingVeil] levé après %.2f s (%s) : jeu %s, monde %s, décors %s, démarrage %s, relais de l'écran de démarrage %s",
 		seconds,
 		if decision == "Timeout" then "délai max" else "prêt",
 		yes(input.gameLoaded),
 		yes(input.worldReady),
 		yes(input.nearbyPreloaded),
-		yes(input.bootReady)
+		yes(input.bootReady),
+		yes(input.bootCovers == true)
 	)
 end
 

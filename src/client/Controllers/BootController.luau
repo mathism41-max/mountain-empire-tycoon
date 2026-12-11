@@ -6,6 +6,9 @@
 -- Studio seulement : attribut « MET_SkipBoot » = true sur Workspace (posé en mode édition) pour ne pas monter l'écran.
 -- Voile de chargement (ReplicatedFirst/MET_LoadingVeil, 2026-12-10) : attribut LOCAL MET_VeilBootReady posé quand
 -- l'écran est construit, sauté ou en échec (le voile ne se lève qu'après, Utilities/LoadingVeilRules).
+-- Chargement du début allongé (consigne du créateur du 2026-12-11) : attribut LOCAL MET_VeilBootCovers posé quand l'écran
+-- est construit ET actif (il couvre, opaque : le voile se lève tout de suite et les astuces se lisent pendant tout le
+-- chargement de la carte, client/Cinematic/ArrivalLoader).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +42,8 @@ function BootController.Init()
 		})
 		if not ok then
 			warn(`[Boot] écran de démarrage : {err}`)
+		elseif BootScreen.IsActive() then
+			Players.LocalPlayer:SetAttribute(LoadingVeilRules.Attributes.BootCovers, true)
 		end
 		markBootReady()
 	end)

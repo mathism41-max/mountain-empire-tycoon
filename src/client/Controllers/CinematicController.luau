@@ -1285,7 +1285,10 @@ local function loadStation(refs: ValleyRefs, kind: string, reason: string)
 	BuildController.SetPaused(reason, true)
 	-- Le serveur pose le personnage sur son point d'apparition une image après son apparition (ValleyService).
 	task.wait(ROOT_SETTLE_SECONDS)
-	local ok, result = pcall(ArrivalLoader.Wait, refs.model, arrivalFocus(refs), kind)
+	-- Chargement du début (consigne du créateur du 2026-12-11) : toute la vallée, décors, sons, animations, gabarits R15
+	-- ; au moins Config/Streaming.Startup.MinSeconds depuis la 1re image quand l'écran de démarrage montre ses astuces.
+	local ok, result =
+		pcall(ArrivalLoader.Wait, refs.model, arrivalFocus(refs), kind, { withTips = BootScreen.IsActive() })
 	if ok then
 		print(ArrivalRules.Summary(result))
 	else

@@ -15,6 +15,13 @@ local PlayerAttributes = table.freeze({
 	-- attente, ne quitte pas tout de suite ») ; le client ne décide rien. Même valeur que le signal serveur
 	-- PlayerDataService.SaveHealthChanged.
 	SavePending = "SavePending",
+	-- Chargement du début (consigne du créateur du 2026-12-11 ; contrat ui-ux docs/ui/DEMARRAGE.md §16). EXCEPTION à
+	-- l'en-tête : attributs LOCAUX posés par le CLIENT (client/Cinematic/ArrivalLoader), jamais répliqués ni lus par le
+	-- serveur, affichage seulement. Lus par UI/BootScreen (barre et étiquette). Absents : l'écran garde sa progression.
+	-- number 0..1 : avancement du chargement (Utilities/StartupLoadRules.ArrivalProgress) ; 1 = tout est chargé.
+	ArrivalProgress = "ArrivalProgress",
+	-- string : "Valley" | "Station" | "Ready" (clés de Strings.Boot.Stages ; StartupLoadRules.ScreenStage).
+	ArrivalStage = "ArrivalStage",
 	Cents = "Cents", -- number : solde en CENTIMES entiers (EconomyService, au chargement et à chaque mouvement)
 	-- Courbe B (DEC-093 ; posés SEULEMENT pour un profil v18, EconomyRenown.Enabled = true ; absents sinon : l'interface
 	-- tolère nil). Lecture seule côté client, aucune autorité.
@@ -578,6 +585,27 @@ local SnowmobileAttributes = table.freeze({
 	Skin = "Skin",
 })
 
+-- Chargement du début (consigne du créateur du 2026-12-11) : attributs LOCAUX du joueur, posés par le CLIENT
+-- (ReplicatedFirst/MET_LoadingVeil, client/Cinematic/ArrivalLoader), jamais répliqués ni lus par le serveur (affichage
+-- et diagnostic seulement). La barre de l'écran lit PlayerAttributes.ArrivalProgress / ArrivalStage (ci-dessus).
+local StartupLoadAttributes = table.freeze({
+	StartedAt = "MET_LoadStartedAt", -- number : os.clock() de la 1re image (voile de ReplicatedFirst)
+	Phase = "MET_LoadPhase", -- string : StartupLoadPhase en cours (détail, plus fin que ArrivalStage)
+	-- boolean : true = chargement fini (tout prêt et minimum passé, ou délai max) ; l'arrivée appelle ensuite
+	-- BootScreen.HandOff, qui lève l'écran. Règle « prêt à lever » : Utilities/StartupLoadRules.Decide.
+	Ready = "MET_LoadReady",
+})
+
+-- "Waiting" : avant le chargement (profil, vallée, personnage) ; "Ready" : tout est fini.
+-- Étiquette de l'écran : StartupLoadRules.ScreenStage (Valley, Station, Ready).
+export type StartupLoadPhase = "Waiting" | "Stream" | "Station" | "Content" | "Characters" | "Settle" | "Ready"
+
+export type StartupLoadState = {
+	progress: number, -- 0..1
+	phase: StartupLoadPhase,
+	ready: boolean, -- prêt à lever
+}
+
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
 
@@ -805,6 +833,7 @@ return table.freeze({
 	SummitAttributes = SummitAttributes,
 	VillageAttributes = VillageAttributes,
 	SkillObjectAttributes = SkillObjectAttributes,
+	StartupLoadAttributes = StartupLoadAttributes,
 	GroomerTag = GROOMER_TAG,
 	ChairLiftTag = CHAIR_LIFT_TAG,
 })

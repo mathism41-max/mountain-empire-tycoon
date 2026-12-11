@@ -203,6 +203,7 @@ local EXPECTED_SPECS = {
 	-- profil réécrit (SAV-04), champ non fini (SAV-07).
 	"SessionLock.spec",
 	"SaveBanner.spec", -- 2026-12-11 : bandeau « sauvegarde en attente » (ui-ux)
+	"StartupLoad.spec", -- 2026-12-11 : chargement du début de 20 à 25 s (phases, barre, durée, relais du voile)
 }
 
 return function(): boolean

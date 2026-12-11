@@ -1,5 +1,5 @@
 --!strict
--- Streaming (Config) : réglages des correctifs du chargement par morceaux (audit docs/reports/perf-chargement-fable-2026-12-11.md : C-01 à C-06, C-14, C-16) : valeurs attendues du place, compteur d'instances par station, hauteur des visiteurs, foule R15, téléports serveur, arrivée élargie, apparitions étalées. Propriétaire : lead-luau-developer.
+-- Streaming (Config) : réglages des correctifs du chargement par morceaux (audit docs/reports/perf-chargement-fable-2026-12-11.md : C-01 à C-06, C-14, C-16) : valeurs attendues du place, compteur d'instances par station, hauteur des visiteurs, foule R15, téléports serveur, arrivée élargie, chargement du début (2026-12-11), apparitions étalées. Propriétaire : lead-luau-developer.
 --
 -- Valeurs d'AFFICHAGE et de diagnostic seulement : aucun effet sur l'argent, la progression ou la sauvegarde.
 -- Règles pures : Utilities/StreamingRules (tests/unit/Streaming.spec). Utilisé par Services/StreamingGuardService,
@@ -32,8 +32,43 @@ export type ArrivalConfig = {
 	ForestStuds: number, -- sapins (MET_Map.Forest) comptés à moins de cette distance à plat de l'avatar
 	ForestSettle: number, -- secondes : compte des sapins proches stable depuis ce temps = forêt arrivée
 	ForestCheckSeconds: number, -- cadence du compte des sapins proches
-	LoadTimeout: number, -- délai max de l'arrivée (PS5, PC) ; remplace Cinematics.Arrival.LoadTimeout
+	-- délai max de l'arrivée (PS5, PC) ; remplace Cinematics.Arrival.LoadTimeout. Plus lu depuis le 2026-12-11 :
+	-- remplacé par Startup.MaxSeconds / MaxSecondsTouch (gardé pour StreamingRules.LoadTimeout et Streaming.spec).
+	LoadTimeout: number,
 	LoadTimeoutTouch: number, -- délai max sur un appareil tactile sans clavier ni manette (téléphone, tablette)
+}
+
+-- Chargement du début (consigne du créateur du 2026-12-11 : « 20-25 secondes », « tout ce temps-là nécessaire à charger
+-- absolument toute la carte », « au moins voir 2 petites astuces défiler »). Règles pures : Utilities/StartupLoadRules ;
+-- exécuté par client/Cinematic/ArrivalLoader. Durées comptées depuis la 1re image (ReplicatedFirst/MET_LoadingVeil).
+export type StartupWeights = {
+	Stream: number, -- RequestStreamAroundAsync sur toute la vallée (grille) et le champ de la caméra
+	Station: number, -- modèles du dossier Station présents et préchargés
+	Content: number, -- ContentProvider:PreloadAsync (maillages, SurfaceAppearance, textures, sons, animations)
+	Characters: number, -- gabarits R15 et clips d'animation (R15Rig.WarmUp)
+	Settle: number, -- forêt, lointain et station stables (plus rien n'arrive)
+}
+
+export type StartupConfig = {
+	MinSeconds: number, -- écran de démarrage visible : fin au plus tôt (2 astuces lisibles) ; 0 sans écran
+	MaxSeconds: number, -- PS5, PC : plafond total (fin de l'écran comprise, voir HandOffReserve)
+	MaxSecondsTouch: number, -- appareil lent (tactile sans clavier ni manette)
+	HandOffReserve: number, -- secondes gardées sous le plafond pour la fin de l'écran (barre au bout, dernière astuce)
+	LoaderFloor: number, -- le chargement a toujours au moins ce temps de travail, même si l'avant (profil, vallée) a été très long
+	GridColumns: number, -- grille de points RequestStreamAroundAsync sur l'emprise de la vallée
+	GridRows: number,
+	StreamTimeout: number, -- secondes passées au moteur par point
+	StreamParallel: number, -- demandes en cours à la fois
+	StreamMaxSeconds: number, -- au-delà, le préchargement commence même si des points sont en retard
+	LoadRadius: number, -- studs à plat autour du centre de la vallée : sapins suivis pour la stabilité
+	MaxAssets: number, -- objets distincts envoyés à PreloadAsync (PS5, PC), les plus proches d'abord
+	MaxAssetsTouch: number, -- idem sur tactile (mémoire du téléphone)
+	BatchSize: number, -- objets par appel à PreloadAsync (progression fine)
+	BatchParallel: number, -- appels en cours à la fois
+	ScanYieldEvery: number, -- inventaire du monde : pause d'une image toutes les N instances (écran fluide)
+	SettleSeconds: number, -- compte des sapins et des modèles stable depuis ce temps = plus rien n'arrive
+	ScreenShare: number, -- part de la barre de l'écran pour l'avant (profil, vallée) ; le reste = ce chargement
+	Weights: StartupWeights,
 }
 
 export type AppearConfig = {
@@ -54,6 +89,7 @@ export type StreamingConfig = {
 	Crowd: CrowdConfig,
 	Teleport: TeleportConfig,
 	Arrival: ArrivalConfig,
+	Startup: StartupConfig,
 	Appear: AppearConfig,
 }
 
@@ -101,6 +137,34 @@ local Streaming: StreamingConfig = {
 		LoadTimeout = 8,
 		LoadTimeoutTouch = 10,
 	}),
+	-- VALEURS PROPOSÉES, à mesurer en Play puis sur PS5 (ligne « [Startup] » de la sortie).
+	Startup = table.freeze({
+		MinSeconds = 14, -- 2 astuces de 6 à 7 s
+		MaxSeconds = 25,
+		MaxSecondsTouch = 30,
+		HandOffReserve = 2,
+		LoaderFloor = 3,
+		GridColumns = 3,
+		GridRows = 4,
+		StreamTimeout = 5,
+		StreamParallel = 6,
+		StreamMaxSeconds = 10,
+		LoadRadius = 1600,
+		MaxAssets = 1500,
+		MaxAssetsTouch = 600,
+		BatchSize = 24,
+		BatchParallel = 2,
+		ScanYieldEvery = 2000,
+		SettleSeconds = 1.5,
+		ScreenShare = 0.25,
+		Weights = table.freeze({
+			Stream = 0.3,
+			Station = 0.15,
+			Content = 0.35,
+			Characters = 0.1,
+			Settle = 0.1,
+		}),
+	}),
 	Appear = table.freeze({
 		BudgetMs = 2,
 		BudgetMsTouch = 3,
@@ -127,6 +191,29 @@ assert(
 	Streaming.Arrival.LoadTimeout <= Streaming.Arrival.LoadTimeoutTouch and Streaming.Arrival.LoadTimeoutTouch < 20,
 	"[Config.Streaming] arrivée : délai tactile >= délai PS5, et sous le délai max du voile (20 s)"
 )
+do
+	local startup = Streaming.Startup
+	local w = startup.Weights
+	assert(
+		math.abs(w.Stream + w.Station + w.Content + w.Characters + w.Settle - 1) < 1e-6,
+		"[Config.Streaming] chargement du début : somme des poids = 1"
+	)
+	assert(
+		startup.MinSeconds >= 0
+			and startup.MinSeconds + startup.HandOffReserve <= startup.MaxSeconds
+			and startup.MaxSeconds <= startup.MaxSecondsTouch
+			and startup.MaxSecondsTouch < 60,
+		"[Config.Streaming] chargement du début : minimum + réserve <= maximum <= maximum tactile < 60 s"
+	)
+	assert(
+		startup.MaxAssetsTouch <= startup.MaxAssets and startup.BatchSize >= 1 and startup.StreamParallel >= 1,
+		"[Config.Streaming] chargement du début : plafonds"
+	)
+	assert(
+		startup.ScreenShare > 0 and startup.ScreenShare < 1 and startup.LoaderFloor > 0,
+		"[Config.Streaming] chargement du début : part de l'écran"
+	)
+end
 assert(
 	Streaming.Appear.FadeReducedSeconds <= Streaming.Appear.FadeSeconds and Streaming.Appear.BudgetMs > 0,
 	"[Config.Streaming] apparitions"

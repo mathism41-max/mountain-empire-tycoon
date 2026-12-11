@@ -14,6 +14,10 @@
 -- 3. Levé (Decide = "Lift") ou délai max (MaxSeconds = 20 s, jamais bloqué) : "Lifting", fondu (court si « réduire les
 --    mouvements » de Roblox), puis "Done" et le ScreenGui est détruit ; ligne « [LoadingVeil] » dans la sortie.
 --    UI/BootScreen attend "Done" avant d'ouvrir l'avertissement des flashs (LoadingVeilRules.BootMayProceed).
+-- Chargement du début allongé (consigne du créateur du 2026-12-11) : heure de la 1re image posée dans l'attribut LOCAL
+-- MET_LoadStartedAt (ClientContract.StartupLoadAttributes.StartedAt : la durée du chargement se compte depuis ici) ;
+-- dès que l'écran de démarrage couvre (MET_VeilBootCovers, BootController), le voile se lève sans attendre le monde :
+-- l'écran de démarrage (astuces, barre) couvre tout le chargement de la carte (client/Cinematic/ArrivalLoader).
 -- Affichage seulement : rien n'est envoyé au serveur. Le réglage « réduire les mouvements » du jeu n'est pas encore
 -- chargé à ce moment : seul celui de Roblox (GuiService.ReducedMotionEnabled, lu sous pcall) compte ; il fige le logo et
 -- les flocons et raccourcit le fondu.
@@ -28,6 +32,8 @@ local Workspace = game:GetService("Workspace")
 
 -- Recopié de LoadingVeilRules.Attributes.State : le voile est posé avant que Shared ne soit répliqué.
 local STATE_ATTRIBUTE = "MET_LoadingVeil"
+-- Recopié de ClientContract.StartupLoadAttributes.StartedAt (même raison).
+local STARTED_AT_ATTRIBUTE = "MET_LoadStartedAt"
 local GUI_NAME = "MET_LoadingVeil"
 local VEIL_ORDER = 1000
 local CHECK_SECONDS = 0.1
@@ -45,6 +51,7 @@ local ENGRAVED = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeig
 
 local player = Players.LocalPlayer
 local startedAt = os.clock()
+player:SetAttribute(STARTED_AT_ATTRIBUTE, startedAt)
 
 local function make(className: string, props: { [string]: any }, parent: Instance?): Instance
 	local instance = Instance.new(className)
@@ -302,6 +309,7 @@ local function waitForWorld()
 			worldReady = worldReady,
 			nearbyPreloaded = nearbyDone,
 			bootReady = attribute(names.BootReady),
+			bootCovers = attribute(names.BootCovers),
 		}
 		local decision = current.Decide(input)
 		if decision ~= "Wait" then
