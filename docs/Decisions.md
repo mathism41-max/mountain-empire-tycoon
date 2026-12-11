@@ -1445,3 +1445,4 @@ Validé : les 5 changements de la carte (`docs/design/CARTE_15_MIN_NOUVEAUTES.md
 2. **Même début pour toutes les raretés** ; la couleur change au milieu (le coffre n'annonce plus la rareté avant la roue : `ChestLookFrom` à revoir).
 3. 3 s est trop court pour cette animation. **Durées validées jusqu'à la révélation** (créateur, 11:19 UTC) : Commun 5,5 s ; Rare 6,5 s ; Épique 7,5 s ; Légendaire 9 s ; Mythique 11 s ; Divin 13 s ; Limited 15 s.
 4. **Bouton « Passer » (Croix)** : saute le tourbillon et mène directement à l'objet obtenu ; ouverture plus rapide quand on enchaîne plusieurs coffres (`FastMaxSeconds`).
+- 11:31 UTC : 2e sélection (banques CC0) jugée « très médiocre ». Gardés **à la limite** : `revelation_epique_A_montee_verre` et `navette_A_diesel_pschit` (assets/audio/candidats). Tout le reste rejeté. Plus aucune proposition de son tant que le créateur n'a pas donné de références (le coordinateur change de méthode avec lui).
