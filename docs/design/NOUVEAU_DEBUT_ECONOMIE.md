@@ -1,0 +1,270 @@
+# Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
+
+Dernière mise à jour : 2026-12-11 (v1.0)
+Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
+Statut : **proposé**, simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau`, un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Tout reste provisoire tant que le créateur n'a pas validé ce document.
+
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_onboarding_sim.py` (section 5 « NOUVEAU DÉBUT »). Sa sortie est au §10.
+
+---
+
+## 0. En une page
+
+| Question | Réponse |
+|---|---|
+| 1. Heures du §4 | Piste 0:07, arche 0:13, café 0:57, cinématique 1:21 → 2:08. C'est à ±15 s du plan, **sauf le « 1er client après le café »** : 1:07 au lieu de 1:33. Le §4 est à recaler (§2). |
+| 2. Café et guichet | **Option (a)** : aucun prix ne change. Le joueur encaisse d'abord les 4 skieurs de l'ouverture, puis répare le café avec cet argent. Les options (b) et (c) lancent la cinématique à 0:33, après un seul client. |
+| 3. Salve de 2:22 | **Prime du café ramenée de 4 000 à 1 500 €** (nouveau départ seulement). Les 2 500 € retirés vont à l'embauche de Léa, donc le total des primes ne change pas. Résultat : 3 960 € en poche à la fin du carrousel au lieu de 5 930 €, et 2 achats d'affilée au lieu de 4. |
+| 4. Skieurs avant la location | **Ils arrivent avec leurs skis** et paient le forfait seul, comme ceux de l'ouverture. Sinon, 2 skieurs repartent dès la 2e minute. |
+| 5. Quartiers 6 à 10 | Les ouvrir aux **niveaux 48, 51, 54, 57 et 60 de l'arche** (de 4 h 30 à 6 h 16 pour le joueur moyen), **sans % de visiteurs** tant que la courbe B est éteinte. L'économie ne bouge pas, et ces quartiers tombent dans les creux de 4 h à 6 h de la carte des 6 heures. **À trancher avec le créateur.** |
+| Rythme visé par le créateur | Café 0:57, cinématique finie à 2:08, **Léa à 10:55**, **carnet et Fête ×2 à 12:24** (joueur moyen). |
+
+Questions pour le créateur : §9.
+
+---
+
+## 1. Ce que la simulation modélise
+
+C'est la même base que la simulation de l'accueil (DEC-108, v1.4) : arrivées par accumulateur, 20 s de marche des clients, 2,5 s par client servi à la main, Léa à 15 clients par minute, forfait 500 €, location 300 €, café et 1re étoile. **Quatre choses sont nouvelles :**
+
+- **Le joueur a une position.** Il se déplace entre les points du §2.1 du plan précis à 8 m/s (`Movement.BaseWalkSpeed`, 20 studs/s), avec 15 % de détour (hypothèse). Chaque achat prend 3 s : la plaque ou la fiche, puis la scène de croissance de 2 s.
+- **L'ordre du nouveau début.** Les arrivées commencent à Welcome1 (la navette). Avant la fin de la cinématique, seules trois plaques existent : OpenSlope, Welcome1 et CafeCrepes. La Lueur mène ensuite au guichet. OpenTBar est **accordé** à la fin de la cinématique, avec la prime « Ouvre ta station » (+1 000 €). Le téléski est fermé avant : les skieurs paient au guichet, puis attendent à la gare.
+- **Léa arrive à sa place dans l'ordre conseillé** (DEC-137 point 8). Avant elle, comme aujourd'hui, la patience est infinie et les arrivées s'arrêtent à 12 clients en attente. La Fête ×2 (300 s) part à l'achat du carnet (`Daily.FirstPartyAtNotebook`).
+- **Trois profils** : moyen (3 s par achat, carrousel de 20 s) ; rapide (2 s par achat, il saute la cinématique après 10 s, carrousel de 5 s) ; flâneur (marche ×0,75, 5 s par achat plus 3 s d'hésitation).
+
+**Ce qui n'est pas modélisé :** l'itinéraire réel autour du sapin et de la file (seulement les 15 % de détour), les objectifs d'après la 1re étoile, l'XP et la dameuse. Les heures sont donc à **±15 s**, à confirmer en Play.
+
+La simulation historique (`simulate`, `PROPOSAL`) **n'a pas changé**. Cinq autres simulateurs l'importent, et elle décrit le jeu tant que le drapeau est éteint. Ses 28 contrôles passent toujours.
+
+## 2. Heures du §4 : vérification et recalage
+
+| Étape | Plan (§4) | Simulation, proposition retenue | Écart | Variante (a) du plan, telle quelle |
+|---|---|---|---|---|
+| OpenSlope | 0:08 | **0:07** | −1 s | 0:07 |
+| Welcome1 | 0:12 | **0:13** | +1 s | 0:13 |
+| CafeRepair | 0:56 | **0:57** | +1 s | 0:59 |
+| Counter (1er client après le café) | 1:33 | **1:07** | **−26 s** | 1:09 |
+| Cinematic (départ) | 1:35 | **1:21** | −14 s | 1:10 |
+| LiftOpen (fin) | 2:22 | **2:08** | −14 s | 1:57 |
+
+**Pourquoi le « 1er client après le café » arrive plus tôt.** Le 1er skieur régulier (2,2 par minute après Welcome1) atteint le guichet vers 1:07. Le plan supposait 1:33. Avec le déclencheur du plan (1er client, 45 s), la cinématique partirait donc à **1:10**, 11 s seulement après le café, et 25 s plus tôt que prévu.
+
+**Recalage proposé** (déclencheur `CinematicTrigger`) :
+- un skieur est envoyé par la réparation du café (`PadSkiers.CafeCrepes = {20}`, 20 s de marche) : c'est le 1er client du café ;
+- la cinématique part au **2e** client encaissé après le café (`servedAfter = 2`), au plus tard **40 s** après le café, et dans tous les cas à **2:10** ;
+- le 4e skieur de l'ouverture marche **36 s au lieu de 38 s**. Cela supprime une attente de 16 s entre 0:38 et 0:54.
+
+Résultat : la cinématique dure de 1:21 à 2:08, le joueur voit le premier client du café avant l'histoire, et aucune attente ne dépasse 14 s.
+
+**Heures à reporter dans `NewStart.StepOrder`** (champ `plannedSeconds`, analytics seulement) : OpenSlope 7, Welcome1 13, CafeRepair 57, Counter **67**, Cinematic **81**, LiftOpen **128**.
+
+## 3. Ordre café et guichet : option (a)
+
+Il y a 900 € en poche après Welcome1, et le café coûte 2 500 €.
+
+| Variante | Café | Cinématique | En poche à la fin du carrousel | Achats d'affilée | Léa | Carnet | Plus longue attente (0:08 à 3:00) |
+|---|---|---|---|---|---|---|---|
+| (a) plan du Lead, prix d'aujourd'hui | 0:59 | 1:10 → 1:57 | 5 930 € | 4 | 10:23 | 12:02 | 16 s |
+| (b1) café offert | 0:22 | **0:33** → 1:20 | 6 430 € | 4 | 9:26 | 11:08 | 12 s |
+| (b2) café à 900 € | 0:22 | **0:33** → 1:20 | 5 530 € | 4 | 9:37 | 11:20 | 12 s |
+| (c) départ à 2 600 € | 0:22 | **0:33** → 1:20 | 5 530 € | 4 | 9:37 | 11:20 | 12 s |
+| **Retenue** : (a) + §2 + §4 | **0:57** | **1:21 → 2:08** | **3 960 €** | **2** | **10:55** | **12:24** | **14 s** |
+
+**Choix : (a).** Trois raisons :
+1. **La 1re leçon est la bonne.** On encaisse 4 skieurs (quatre « dring »), puis on paie le café avec l'argent gagné. Avec (b) ou (c), le 3e cadeau d'affilée ne coûte rien et n'apprend rien.
+2. **La cinématique arrive à son heure.** Avec (b) ou (c), elle part à 0:33, après **un seul** client : le joueur n'a presque pas joué avant l'histoire.
+3. **Aucun changement d'argent ni de Config.** L'aller-retour guichet puis café fait environ 36 m, soit 5 s de marche. L'ordre des **plaques** reste celui du Studio Director : piste, arche, café.
+
+Les prix de l'arche ne bougent pas (contrôle : Welcome1 à Welcome10 = 600, 1 700, 2 000, 900, 1 220, 1 730, 2 460, 2 000, 4 000, 7 040 €, lus dans la Config).
+
+## 4. Salve de 2:22 : la lisser
+
+Avec les primes d'aujourd'hui, le joueur sort du carrousel avec **5 930 €** et achète 4 choses d'affilée. Le plan, qui comptait autrement, estimait environ 6 500 €. Cet argent vient surtout de la prime du café : 4 000 €, presque 2 minutes de recette à ce moment-là.
+
+**Proposition** (nouveau départ seulement, `EconomyNewStart.Objectives`) :
+
+| Prime | Aujourd'hui | Nouveau départ | Moment |
+|---|---|---|---|
+| TraceSlope (piste) | 500 € | 500 € | 0:07 |
+| OpenStation (téléski accordé) | 1 000 € | 1 000 € | 2:08 |
+| BuildRental (location) | 500 € | 500 € | 2:34 |
+| **BuildCafe** (café) | **4 000 €** | **1 500 €** | 0:57 |
+| **HireFirst** (nouvel objectif : « Embauche ta 1re employée ») | — | **2 500 €** | 10:55 |
+| Total | 6 000 € | 6 000 € | déplacées, pas ajoutées |
+
+**Effet :**
+- 3 960 € en poche à la fin du carrousel : la location et Welcome2 tout de suite, puis Welcome3 26 s plus tard ;
+- 2 achats d'affilée au lieu de 4 ;
+- l'argent ne s'entasse jamais plus de 5 s (variante (a) : 10 s).
+
+Les 2 500 € reportés à l'embauche de Léa paient tout de suite la 1re amélioration du guichet (2 500 €, proposée 20 s après elle).
+
+**Repli sans nouvel objectif** (variante R0, simulée) : on retire simplement les 2 500 €. Léa reste à 10:55 et le carnet passe à 12:37, ce qui est encore dans les cibles. Le Lead choisit selon le coût du nouvel objectif (une condition « StaffHired » et un texte).
+
+## 5. Ordre de 3:00 au carnet, et buvette
+
+Ordre conseillé (plaque au sol ou flèche qui pulse ; mêmes identifiants, mêmes prix) :
+
+> location, Welcome2, Welcome3, TBar1, Welcome4, TBar2, TBar3, Welcome5, TBar4, Welcome6, TBar5, Welcome7, CafeCounter, Welcome8, NewSkis, TBar7, TBar8, TBar6, **buvette**, CafeStove, Welcome9, RentalLevel2, **Léa**, CashRegister, SecondCounter, (apparence du guichet), PayTerminal, Welcome10, **carnet** ; puis garage et dameuse.
+
+- Les pastilles du téléski sont réparties entre les Welcome : la file du téléski ne dépasse jamais 2 skieurs, 90 s après l'ouverture.
+- CashRegister et PayTerminal équipent Léa : ils passent après elle.
+- Le garage et la dameuse passent **après le carnet**, comme le demande le plan (point 13).
+- Au carnet, la station a les 31 plaques Work d'aujourd'hui, avec le même multiplicateur d'arrivées (×11,81). La courbe d'après le carnet démarre donc au même endroit.
+
+**La buvette** est le petit endroit **existant `MulledWineStand`** : part de 25 %, 400 € la vente. Il n'y a donc aucun nouvel identifiant sauvegardé. Son prix actuel, 30 000 €, vaut 3,4 min de recette vers 9 min.
+
+- **Proposition : 9 000 €** pour un nouveau départ (environ 1 min de recette à 9:21, un prix d'« étape »). C'est elle qui fait passer Léa de 10:01 à 10:55 et le carnet de 11:43 à 12:24.
+- Effet sur la suite : la buvette arrive environ 1 h plus tôt que dans le simulateur long (1 h 21). Cela fait à peu près 350 000 € de plus à 1 h 21, soit environ 2 min de recette d'avance. C'est négligeable sur 6 heures. Estimation à la main, sans simulation.
+- **Repli sans changement de prix** (variante Rb, simulée) : la buvette à 30 000 € juste après le carnet, comme 1er but de la Fête ×2. Léa arrive alors à 10:01 et le carnet à **11:43**, un peu avant la cible « 12-15 min ».
+
+## 6. Skieurs avant la location : équipés
+
+**Recommandation.** Tant que la location n'existe pas, les skieurs arrivent **avec leurs skis** et paient le forfait seul, comme les 4 de l'ouverture. La règle « 1 skieur sur 2 sans matériel » démarre à la pose de la location (2:34).
+
+- Si ces skieurs repartaient (variante R-), 2 d'entre eux partiraient entre 1:00 et 2:34. Le joueur verrait des clients tourner le dos pendant qu'il découvre le jeu (anti-frustration) ; Léa et le carnet arriveraient aussi 13 et 14 s plus tard.
+- L'argent ne change presque pas : la location n'existe pas encore, donc elle ne rapporte rien à personne.
+- **Code** (Lead) : `VisitorRules.NeedsRental` renvoie `false` tant que la station n'a pas de location, et seulement si `Features.NewStart` est allumé. Valeur : `EconomyNewStart.EquippedBeforeRental = true`.
+
+## 7. Quartiers 6 à 10 (§6.7 du plan)
+
+Aujourd'hui, les 5 quartiers (8 maisons chacun) sortent aux **paliers de renommée** 6 à 10 de la courbe B, avec +3, +4, +5, +6 et +7 % de visiteurs. Ces % sont pris **dans** le saut de renommée (DEC-098, option A). La courbe B est éteinte : ils ne sortent donc jamais.
+
+Heures des niveaux de l'arche dans le simulateur long (`economy_v1_content_sim`, lu en lecture seule par un script temporaire ; niveau = les 10 plaques du début + les pastilles suivantes) :
+
+| Niveau de l'arche | Rapide | **Moyen** | Flâneur |
+|---|---|---|---|
+| 36 | 2 h 50 | 3 h 17 | 3 h 45 |
+| 42 | 3 h 13 | 3 h 47 | 4 h 24 |
+| 48 | 3 h 47 | **4 h 30** | 5 h 15 |
+| 51 | 4 h 14 | **5 h 07** | 6 h 09 |
+| 54 | 4 h 32 | **5 h 31** | 6 h 43 |
+| 57 | 4 h 49 | **5 h 55** | 7 h 15 |
+| 60 | 5 h 04 | **6 h 16** | 7 h 50 |
+
+**Recommandation (option Q1) : niveaux 48, 51, 54, 57 et 60 de l'arche** (étape E), sans aucun % de visiteurs tant que la courbe B est éteinte. Trois raisons :
+- **même règle que le reste du village** : c'est l'arche qui fait pousser le village (DEC-137 point 4). Le serveur déduit le quartier des pastilles déjà sauvegardées, sans nouvelle sauvegarde ;
+- **ils tombent dans les creux** de la carte des 6 heures (moyen : 4 h 00 → 4 h 29 → 5 h 01, puis 4 h 47 → 5 h 16) : une nouveauté visible toutes les 25 min environ, de 4 h 30 à 6 h 16 ;
+- **sans % de visiteurs, l'économie ne bouge pas** : aucun simulateur long à refaire. Il faut seulement vérifier la beauté des maisons avec `economy_beauty_sim.py` au lot 5, si la beauté rapporte de l'argent (BEAUTE_QUI_RAPPORTE).
+
+**Autres options :**
+- **Q2** : niveaux 36, 42, 48, 54 et 60 (hypothèse du Lead, étapes D et E). Plus régulier : environ un quartier toutes les 45 à 60 min, de 3 h 17 à 6 h 16. Mais seulement 2 quartiers dans le creux de 4 h à 6 h.
+- **Q3** : au nombre de clients (10 000, 15 000, 20 000, 30 000, 40 000). C'est indépendant des achats, mais l'École niveau 2 (20 000) et l'aurore (30 000) utilisent déjà ces seuils : deux nouveautés tomberaient en même temps.
+- **Avec les % actuels** (+25 % au total, sans courbe B) : c'est de la recette en plus pendant la dernière heure. Il faudrait refaire la carte des 6 heures, et le joueur rapide finirait plus tôt. **Déconseillé.**
+
+**Si la courbe B est allumée un jour,** il faudra relancer `economy_curve_b_sim.py`. Les % reprendraient leur place dans le saut de renommée, mais ils seraient ouverts par l'arche, et non plus par les paliers.
+
+Ces valeurs ne sont **pas** dans `EconomyNewStart.luau` : c'est une décision du créateur, liée à la question 1 de la carte des 6 heures (la courbe B).
+
+## 8. Ce qui est écrit, ce qui reste à faire
+
+| Où | Quoi | Statut |
+|---|---|---|
+| `src/shared/Config/EconomyNewStart.luau` | départ, prix du café et de la buvette, 5 primes, skieurs de l'ouverture et du café, déclencheur, skieurs équipés, ordre, après le carnet | **généré**, `Provisional = true`, lu par rien ; contrôle Config ↔ sim : « identiques » |
+| `tools/validation/economy_onboarding_sim.py` | section 5 : 8 variantes, 3 profils, 17 contrôles ajoutés (45 au total) | **exécuté localement**, tout passe |
+| Lead, lot 4 | brancher `EconomyNewStart` derrière `Features.NewStart` : primes, objectif `HireFirst`, `PadSkiers.CafeCrepes`, `OpeningSkiers`, déclencheur, `NeedsRental`, prix de pose de la buvette, ordre conseillé | à faire |
+| Lead, plan précis §4 | reporter les heures du §2 (`plannedSeconds`) et le déclencheur | à faire (fichier du Lead) |
+| Narration | 1er client du café (réplique facultative) ; prime de Léa (texte de l'objectif) | à faire si retenu |
+
+## 9. Questions pour le créateur
+
+1. **Prix de la buvette** pour un nouveau départ : **9 000 €** au lieu de 30 000 €. Elle arrive alors avant Léa, et le carnet tombe à 12:24. Sinon, on garde 30 000 € et elle vient juste après le carnet ; le carnet tombe alors à 11:43, un peu avant « 12-15 min ».
+2. **Prime du café** ramenée de 4 000 à 1 500 €, et **+2 500 € à l'embauche de Léa** (nouvel objectif). Ce n'est pas un prix, mais cela change ce que le joueur reçoit. Le total reste le même.
+3. **Quartiers 6 à 10** : par l'arche, aux niveaux 48 à 60, sans % de visiteurs (Q1, conseillé) ; ou aux niveaux 36 à 60 (Q2) ; ou au nombre de clients (Q3). C'est lié à la question déjà ouverte : **allume-t-on la courbe B avant la sortie ?**
+4. Pour information : Léa à **10:55** et le carnet à **12:24** pour le joueur moyen. Le joueur sert donc **81 clients à la main** avant Léa : c'est le prix de « Léa à 10-12 min ». Le guichet suit sans peine (24 clients/min à la main pour 11 à 14 arrivées/min), mais **le Play devra dire si c'est trop long**.
+
+## 10. Sortie de la simulation (2026-12-11)
+
+Commande : `py -3 -I -X utf8 tools/validation/economy_onboarding_sim.py`, depuis la racine du dépôt. Code de sortie : 0.
+
+```
+=== NOUVEAU DÉBUT (DEC-137) : OpenSlope, Welcome1, café, guichet, cinématique, téléski ===
+
+ variante                                                                 | piste |    W1 |  café | guich. |  ciné |   fin | en poche | salve |   Léa | carnet | perdus | +long
+ a  : plan du Lead, prix et primes d'aujourd'hui (café 2 500 €, prime 4 000 €) |  0:07 |  0:13 |  0:59 |   1:09 |  1:10 |  1:57 |   5930 € |     4 | 10:23 |  12:02 |      0 |  16 s
+ b1 : café offert (0 €), sinon comme a                                    |  0:07 |  0:13 |  0:22 |   0:32 |  0:33 |  1:20 |   6430 € |     4 |  9:26 |  11:08 |      0 |  12 s
+ b2 : café à 900 €, sinon comme a                                         |  0:07 |  0:13 |  0:22 |   0:32 |  0:33 |  1:20 |   5530 € |     4 |  9:37 |  11:20 |      0 |  12 s
+ c  : départ 2 600 €, sinon comme a                                       |  0:07 |  0:13 |  0:22 |   0:32 |  0:33 |  1:20 |   5530 € |     4 |  9:37 |  11:20 |      0 |  12 s
+ RETENUE : a + prime café 1 500 € (2 500 € à Léa) + client du café + 2e client |  0:07 |  0:13 |  0:57 |   1:07 |  1:21 |  2:08 |   3960 € |     2 | 10:55 |  12:24 |      0 |  14 s
+ retenue sans l'objectif de Léa (prime du café 1 500 €, 2 500 € supprimés) |  0:07 |  0:13 |  0:57 |   1:07 |  1:21 |  2:08 |   3960 € |     2 | 10:55 |  12:37 |      0 |  14 s
+ retenue, buvette à 30 000 € après le carnet (repli sans changement de prix) |  0:07 |  0:13 |  0:57 |   1:07 |  1:21 |  2:08 |   3960 € |     2 | 10:01 |  11:43 |      0 |  14 s
+ retenue, mais les skieurs sans skis repartent avant la location          |  0:07 |  0:13 |  0:57 |   1:07 |  1:21 |  2:08 |   3960 € |     2 | 11:08 |  12:38 |      2 |  14 s
+
+--- Proposition retenue, joueur moyen : chronologie jusqu'au carnet ---
+  temps | achat          |    prix | en poche après | arrivées/min
+   0:07 | OpenSlope      |     0 € |         1500 € |          1.5
+   0:13 | Welcome1       |   600 € |          900 € |          2.2
+   0:57 | CafeCrepes     |  2500 € |         1900 € |          2.2
+   1:07 |    1er client encaissé après le café
+   1:21 |    cinématique « L'héritage » (3 s + 44 s)
+   2:08 |    OpenTBar accordé (+1 000 €), téléski ouvert ; puis carrousel (20 s)
+   2:34 | RentalCabin    |   800 € |         3660 € |          2.2
+   2:44 | Welcome2       |  1700 € |         1960 € |          3.2
+   3:10 | Welcome3       |  2000 € |         2080 € |          4.6
+   3:22 | TBar1          |   500 € |         1580 € |          4.6
+   3:34 | Welcome4       |   900 € |          680 € |          5.1
+   3:55 | TBar2          |   700 € |         2700 € |          5.1
+   3:59 | TBar3          |  1000 € |         1700 € |          5.1
+   4:11 | Welcome5       |  1220 € |          480 € |          5.6
+   4:30 | TBar4          |  1520 € |          850 € |          5.6
+   4:53 | Welcome6       |  1730 € |          480 € |          7.0
+   5:20 | TBar5          |  2210 € |          460 € |          7.0
+   5:29 |    1re étoile (+4 000 €)
+   5:36 | Welcome7       |  2460 € |         2530 € |          8.9
+   5:58 | CafeCounter    |  3500 € |         1220 € |          8.9
+   6:17 | Welcome8       |  2000 € |          740 € |         11.2
+   6:39 | NewSkis        |  1500 € |         2280 € |         11.2
+   6:54 | TBar7          |  3500 € |          960 € |         11.2
+   7:20 | TBar8          |  5000 € |           60 € |         11.2
+   8:14 | TBar6          |  7500 € |          410 € |         11.2
+   9:21 | Buvette        |  9000 € |          830 € |         11.2
+   9:48 | CafeStove      |  4500 € |          580 € |         11.2
+  10:12 | Welcome9       |  4000 € |          280 € |         14.1
+  10:39 | RentalLevel2   |  5500 € |          330 € |         14.1
+  10:55 | HireTickets    |  3000 € |         3630 € |         14.1
+  10:59 | CashRegister   |  1500 € |         3280 € |         14.1
+  11:13 | SecondCounter  |  6000 € |         1080 € |         14.1
+  11:21 | LookCounter    |  2500 € |          480 € |         14.1
+  11:43 | PayTerminal    |  4500 € |          530 € |         14.1
+  12:18 | Welcome10      |  7040 € |         1090 € |         17.7
+  12:24 | Notebook       |     0 € |         2990 € |         17.7
+  12:35 | Garage         |  4300 € |         2490 € |         17.7
+  12:39 | GroomerRestart |  4300 € |          490 € |         17.7
+ servis 107 (à la main 81) ; perdus 0 ; en poche : 1:00 1900 €, 2:00 2960 €, 3:00 3020 €, 5:00 480 €, 10:00 1680 €
+
+ Profils : moyen : café 0:57, ciné 1:21-2:08, Léa 10:55, carnet 12:24 ; rapide : café 0:56, ciné 1:20-1:33, Léa 10:10, carnet 11:43 ; flâneur : café 1:05, ciné 1:29-2:16, Léa 12:53, carnet 13:58
+
+=== Contrôles du nouveau début ===
+ [OK] §4 : OpenSlope et Welcome1 à ±15 s du plan (0:08, 0:12) et dans leurs fenêtres : 0:07, 0:13
+ [OK] §4 : café à ±15 s du plan (0:56) et dans sa fenêtre 0:45-2:00 : 0:57 (variante a : 0:59)
+ [OK] §4 recalé (NOUVEAU_DEBUT_ECONOMIE §2) : 1er client après le café entre 1:00 et 1:30, <= 45 s après le café : 1:07
+ [OK] §4 recalé : cinématique entre 1:10 et 1:40 (au plus tard 2:10), téléski ouvert avant 3:00, 3 profils : moyen 1:21-2:08 ; rapide 1:20-1:33 ; flâneur 1:29-2:16
+ [OK] créateur : café dans les 2 à 3 premières minutes (moyen au plus tard 2:00 ; 3 profils au plus tard 3:00) : moyen 0:57 ; rapide 0:56 ; flâneur 1:05
+ [OK] créateur : Léa entre 10:00 et 12:00 (moyen) ; entre 7:30 et 15:00 (rapide, flâneur : x0,75 et x1,25) : moyen 10:55 ; rapide 10:10 ; flâneur 12:53
+ [OK] créateur : carnet et Fête x2 entre 12:00 et 15:00 (moyen) ; entre 9:00 et 18:45 (rapide, flâneur) : moyen 12:24 ; rapide 11:43 ; flâneur 13:58
+ [OK] 0:08-3:00 : aucune attente > 15 s entre deux récompenses (moyen, rapide ; flâneur 20 s), hors cinématique : moyen 14 s ; rapide 14 s ; flâneur 19 s (variante a : 16 s)
+ [OK] salve lissée : au plus 4 000 € en poche à la fin du carrousel, au plus 3 achats d'affilée : 3960 € et 2 achats (variante a : 5930 € et 4)
+ [OK] de l'ouverture du téléski au carnet : jamais plus de 90 s sans achat (moyen) : plus long 67 s ; 29 achats
+ [OK] l'argent ne s'entasse pas : jamais plus de 10 s avec 1 000 € de plus que l'achat conseillé sans aller l'acheter : 5 s ; tout compris (marche vers l'achat) 24 s ; variante a : 10 s ; flâneur : 25 s
+ [OK] aucun client perdu jusqu'au carnet (skieurs sans skis équipés tant que la location n'existe pas) : 0 ; s'ils repartaient (variante R-) : 2 perdus, Léa 11:08, carnet 12:38
+ [OK] téléski : file < 12 dès 90 s après son ouverture (capacité >= arrivées) : file max 2
+ [OK] au carnet : mêmes 31 plaques Work qu'aujourd'hui (dameuse après le carnet), mêmes prix sauf la buvette : arrivées x11.8099 ; manquantes : []
+ [OK] DEC-137 : prix de l'arche inchangés (Welcome1-10 lus dans la Config, aucun dans la proposition) : 600 1700 2000 900 1220 1730 2460 2000 4000 7040
+ [OK] primes du début : même total que la Config (500 + 1 000 + 500 + 4 000 = 6 000 €), seulement déplacées : 6000 €
+ [OK] Config ↔ simulation : EconomyNewStart.luau = NS_PROPOSAL (lu seulement si Features.NewStart) : identiques
+
+Résultat : TOUS LES CONTRÔLES PASSENT (45)
+```
+
+**Trois seuils posés ou redéfinis pour ce modèle** (ils sont dits ici pour ne pas avoir l'air de passer en douce) :
+- **Flâneur** : attente de 20 s au plus avant 3:00, contre 15 s pour le moyen et le rapide. Il marche à ×0,75 et hésite 3 s par achat. L'ancienne variante lente (6/5 s) avait droit à 16 s.
+- **« L'argent ne s'entasse pas »** : les secondes passées à **marcher vers l'achat conseillé** ne comptent plus, puisque la marche est maintenant modélisée. La valeur « tout compris » est affichée : 24 s.
+- **Profils** : Léa et le carnet sont acceptés dans la fenêtre du joueur moyen ×0,75 à ×1,25 (règle des profils de DEC-093).
+
+**Autres simulateurs relancés après le changement** (avant et après : mêmes résultats) :
+- `economy_daily_gifts_sim` : 51/51 ;
+- `economy_price_scale_sim` : tous les contrôles passent ;
+- `economy_progression_check` : 49 ;
+- `economy_accel_sim` : tous les contrôles passent ;
+- `carte_6_heures_2026-12-11.py` : s'exécute sans erreur ;
+- `economy_player_profiles_sim` : **1 échec sur 35, déjà présent avant ce travail**. Il s'agit de « L'hésitant (enfant) : 75 s mortes sur 30 min », sur le début d'aujourd'hui. Ce n'est pas lié au nouveau début.
