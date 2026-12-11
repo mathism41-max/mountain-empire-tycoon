@@ -74,6 +74,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
+local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
@@ -82,13 +83,16 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
+local PadBurst = require(script.Parent:WaitForChild("PadBurst"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
+local UpgradeHintRules = require(script.Parent:WaitForChild("UpgradeHintRules"))
 
 local K = CarnetTheme.Colors
 local S = Strings.Refonte
@@ -226,7 +230,15 @@ local edgeIcon: Frame? = nil
 -- n'est pas répliquée.
 -- `pinned` : repère posé depuis l'onglet « Guide » de Ma station (aucun délai : il tient jusqu'à l'arrivée, l'achat ou
 -- le retrait ; un seul repère à la fois, comme « Montrer » qu'il remplace).
-type Focus = { id: string, untilAt: number, fallback: Vector3?, icon: string, seen: boolean, pinned: boolean }
+type Focus = {
+	id: string,
+	untilAt: number,
+	fallback: Vector3?,
+	icon: string,
+	seen: boolean,
+	pinned: boolean,
+	arch: boolean?, -- nouveau début, lot 3 : repère posé sur la suggestion de l'arche (aucune plaque au sol)
+}
 local focus: Focus? = nil
 
 -- ===== Monde =====
@@ -915,7 +927,61 @@ local function guideAllowed(info: RefonteView.PadInfo): boolean
 	return ok and value == true
 end
 
+-- ===== Nouveau début, lot 3 : suggestion de l'arche (Welcome2 à Welcome10, aucune plaque au sol) =====
+
+-- Suggestion répliquée par le serveur sur l'arche (attributs Hint*, CounterService) : c'est la plaque COURANTE de la voie
+-- Chantier (PadService.ArchHint). `position` : pied de l'arche (cible des empreintes) ; `ready` : payable maintenant.
+type ArchHint = { id: string, model: Model, position: Vector3, price: number, ready: boolean }
+local archModel: Model? = nil
+
+local function readArch(model: Model): ArchHint?
+	local hint = UpgradeHintRules.Read(function(name: string): any
+		return model:GetAttribute(name)
+	end)
+	if hint == nil then
+		return nil
+	end
+	return {
+		id = hint.pad,
+		model = model,
+		position = model:GetPivot().Position,
+		price = hint.cents,
+		ready = RefonteView.Number(ATTR.Cents) >= hint.cents,
+	}
+end
+
+local function archHint(): ArchHint?
+	if not NewStartLayout.IsOn() then
+		return nil
+	end
+	local cached = archModel
+	if cached and cached.Parent and cached:GetAttribute("HintPad") ~= nil then
+		return readArch(cached)
+	end
+	archModel = nil
+	local station = StationView.Folder()
+	if station == nil then
+		return nil
+	end
+	for _, child in station:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("HintPad") ~= nil then
+			local owner = child:GetAttribute(PADATTR.OwnerUserId)
+			if owner == nil or owner == player.UserId then
+				archModel = child
+				return readArch(child)
+			end
+		end
+	end
+	return nil
+end
+
+local ARCH_ICON = "WelcomeSign"
+local ARCH_REACHED = 14 -- studs : sous l'arche (passage de 13 m), le repère s'efface
+
 -- Choix de la cible : bouton abordable (chantier d'abord) > client qui attend au guichet > bouton le plus tôt abordable.
+-- Nouveau début (lot 3) : la suggestion de l'arche compte comme le bouton du chantier (elle EST la plaque courante de
+-- la voie Chantier) : empreintes jusqu'à l'arche, bandeau « prochain achat », pas de chevron (la flèche verte de
+-- UI/UpgradeArrows marque déjà l'arche).
 local function chooseTarget(states: { [string]: string }, cents: number, income: number)
 	local ready: PadView? = nil
 	local soonest: PadView? = nil
@@ -937,12 +1003,29 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 			end
 		end
 	end
+	-- Nouveau début : suggestion de l'arche payable = bouton du chantier (passe devant un petit plus) ; trop chère =
+	-- candidate « le plus tôt abordable » comme une plaque.
+	local arch = archHint()
+	local archChosen = false
+	local archReady = false
+	if arch and not OneCueRules.IsBought(fresh.bought, arch.id, clock, BOUGHT_SECONDS) then
+		if arch.ready then
+			if ready == nil or ready.info.lane ~= "Work" then
+				ready, archChosen, archReady = nil, true, true
+			end
+		elseif ready == nil then
+			local eta = RefonteView.EtaSeconds(arch.price, cents, income) or (math.huge / 2)
+			if eta <= soonestEta then
+				soonest, soonestEta, archChosen = nil, eta, true
+			end
+		end
+	end
 	local chosen: PadView? = ready
 	local counterTarget: Vector3? = nil
 	-- Même consigne que Marcel (OneCueRules.CounterFirst) : s'il envoie au comptoir, le guichet passe devant une plaque
 	-- abordable, même joueur déjà sur le tapis (le bandeau dit « Encaisser »).
 	local topic = fresh.topic
-	if chosen == nil or topic == "Counter" then
+	if (chosen == nil and not archReady) or topic == "Counter" then
 		local wait = deps.guideToCounterSeconds or EconomyProgression.Patience.GuideToCounterSeconds
 		local now = RefonteView.ServerNow()
 		local feet = RefonteView.CharacterPosition()
@@ -951,18 +1034,26 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 			local onMat = feet ~= nil and RefonteView.Flat(feet, mat) < MAT_RADIUS
 			local waiting = counter.frontAt > 0 and not counter.staffed
 			local waitedEnough = not onMat and now - counter.frontAt >= wait
-			if OneCueRules.CounterFirst(topic, waiting, waitedEnough, ready ~= nil) then
+			if OneCueRules.CounterFirst(topic, waiting, waitedEnough, ready ~= nil or archReady) then
 				counterTarget = mat
 				break
 			end
 		end
 	end
-	if chosen == nil and counterTarget == nil then
+	if chosen == nil and counterTarget == nil and not archChosen then
 		chosen = soonest
 	end
 	if counterTarget then
 		guideTarget, guideIcon, guidePale = counterTarget, "Counter", false
 		Components.call(deps.hud, "SetNext", { icon = "Counter", name = S.Prompt.Serve, ready = true })
+	elseif archChosen and arch then
+		guideTarget, guideIcon, guidePale = arch.position, ARCH_ICON, not archReady
+		Components.call(deps.hud, "SetNext", {
+			icon = ARCH_ICON,
+			name = Strings.PadName(arch.id),
+			price = arch.price,
+			ready = archReady,
+		})
 	elseif chosen then
 		local info = chosen.info
 		guideTarget, guideIcon, guidePale = info.position, iconFor(info), chosen ~= ready
@@ -978,14 +1069,14 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 	end
 	-- Indice temporisé : 10 s sans achat alors qu'un bouton est abordable.
 	local idle = os.clock() - lastPurchase
-	local hint = ready ~= nil and idle >= HINT_SECONDS
+	local hint = (ready ~= nil or archReady) and idle >= HINT_SECONDS
 	if hint and not hintPlayed then
 		hintPlayed = true
 		Feedback.Play("GuideHint")
 	end
 	drawFootprints(guideTarget, hint)
 	local gui = ensureChevron()
-	if guideTarget and chevronAnchor then
+	if guideTarget and chevronAnchor and not (archChosen and counterTarget == nil) then
 		chevronAnchor.CFrame = CFrame.new(guideTarget + Vector3.new(0, if counterTarget then 6 else 12, 0))
 		gui.Enabled = true
 	else
@@ -1064,6 +1155,23 @@ local function focusTarget(feet: Vector3?): Vector3?
 	local current = focus
 	if current == nil then
 		return nil
+	end
+	-- Nouveau début : repère sur la suggestion de l'arche (« Y aller » de Welcome2 à Welcome10). Fini quand la suggestion
+	-- change (pastille achetée), disparaît (drapeau, fin du Réveil) ou quand le joueur passe sous l'arche.
+	if current.arch then
+		local arch = archHint()
+		local reached = arch ~= nil and feet ~= nil and RefonteView.Flat(feet, arch.position) < ARCH_REACHED
+		if arch == nil or arch.id ~= current.id or reached then
+			focus = nil
+			Components.call(deps.hud, "SetNext", nil)
+			if reached then
+				Feedback.Play("UiConfirm")
+				Components.call(deps.hud, "Toast", Strings.Guide.Arrived)
+			end
+			return nil
+		end
+		guideIcon = current.icon
+		return arch.position
 	end
 	local view = views[current.id]
 	if view then
@@ -1201,12 +1309,17 @@ local function step()
 			local current = focus
 			if current and current.pinned then
 				local view = views[current.id]
+				local arch = if current.arch then archHint() else nil
 				Components.call(deps.hud, "SetNext", {
 					icon = current.icon,
 					name = Strings.Fill(Strings.Guide.Marker, { name = Strings.PadName(current.id) }),
-					price = if view then view.info.price else 0,
-					ready = view ~= nil and states[current.id] == "Ready",
+					price = if arch then arch.price elseif view then view.info.price else 0,
+					ready = if arch then arch.ready else view ~= nil and states[current.id] == "Ready",
 				})
+			end
+			-- Repère sur l'arche : la flèche verte (UI/UpgradeArrows) la marque déjà, pas de chevron en plus.
+			if current and current.arch and chevron then
+				chevron.Enabled = false
 			end
 		end
 		updateEdge(focusAt)
@@ -1302,6 +1415,20 @@ function PadGuide.List(): { GuideEntry }
 			})
 		end
 	end
+	-- Nouveau début : la pastille conseillée de l'arche (Welcome2 à Welcome10) n'a plus de plaque au sol ; elle reste
+	-- dans la liste, « Y aller » mène à l'arche.
+	local arch = archHint()
+	if arch and views[arch.id] == nil then
+		table.insert(list, {
+			id = arch.id,
+			name = Strings.PadName(arch.id),
+			icon = ARCH_ICON,
+			price = arch.price,
+			state = if arch.ready then "Ready" else "TooExpensive",
+			condition = "",
+			position = arch.position,
+		})
+	end
 	return list
 end
 
@@ -1309,6 +1436,20 @@ end
 -- flèche de bord jusqu'à l'arrivée (3 m), l'achat ou le retrait. Renvoie faux si la plaque n'est pas guidable.
 function PadGuide.Pin(padId: string): boolean
 	local view = views[padId]
+	-- Nouveau début : « Y aller » sur la pastille conseillée de l'arche (aucune plaque au sol) -> repère sur l'arche.
+	local arch = if view == nil then archHint() else nil
+	if arch and arch.id == padId then
+		focus = {
+			id = padId,
+			untilAt = math.huge,
+			fallback = arch.position,
+			icon = ARCH_ICON,
+			seen = true,
+			pinned = true,
+			arch = true,
+		}
+		return true
+	end
 	if view == nil or not guideAllowed(view.info) then
 		return false
 	end
@@ -1340,7 +1481,11 @@ end
 -- Position dans le monde d'une plaque répliquée (nil sinon).
 function PadGuide.PadPosition(padId: string): Vector3?
 	local view = views[padId]
-	return if view then view.info.position else nil
+	if view then
+		return view.info.position
+	end
+	local arch = archHint()
+	return if arch and arch.id == padId then arch.position else nil
 end
 
 function PadGuide.Init(dependencies: Deps)
@@ -1431,6 +1576,15 @@ function PadGuide.OnResult(result: any)
 			worldPosition = position,
 			text = if cost > 0 then `-{Format.Money(cost)}` else nil,
 		})
+		-- Nouveau début, lot 3 (DEC-141 point 3, planche 229) : la plaque achetée disparaît dans des étincelles
+		-- (calme : simple éclat vert). Drapeau éteint : rien ne change.
+		if view and NewStartLayout.IsOn() then
+			local info = view.info
+			local ok, err = pcall(PadBurst.Play, info.cframe, info.half, info.model)
+			if not ok then
+				warn(`[PadGuide] étincelles de {info.id} : {err}`)
+			end
+		end
 		-- Lot G2 : un billet part du solde vers la plaque achetée (seulement si elle est à l'écran ; mêmes repères que
 		-- le guichet : point du viewport moins l'encart de Roblox).
 		local camera = Workspace.CurrentCamera

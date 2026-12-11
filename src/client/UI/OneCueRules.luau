@@ -13,7 +13,9 @@
 --   OneCueRules.SecondPass(blocked, voiceShowing): Blocked    -- gardes de la 2e passe (message)
 --   OneCueRules.ClearTop(baseTop, bottoms, gap): number       -- haut du message sous les bandeaux du haut
 --   OneCueRules.FloatTop(float, bands, gap): (number, boolean) -- gain flottant sous les bandeaux (3e essai)
---   OneCueRules.UpgradePrompt(phase): boolean                  -- invite « Améliorer » permise (pas au Réveil)
+--   OneCueRules.UpgradePrompt(phase): boolean                  -- invite « Améliorer » permise (pas au Réveil) ; UI/Refonte
+--                                                               passe par UpgradeHintRules.PromptAllowed (même règle, +
+--                                                               objet suggéré par le serveur, nouveau début lot 3)
 --   OneCueRules.ConfirmKey(keyName): boolean                    -- touche qui valide une carte (Entrée, Croix)
 --   OneCueRules.PhoneNotice(kind, tone): boolean                -- message en petite notification (UI/PhoneNotice)
 --   OneCueRules.PhoneDuration(text): number                     -- 3 à 4 s selon la longueur
