@@ -633,10 +633,11 @@ NS_PROFILES = {  # buy_s : secondes par achat ; speed : facteur de marche ; caro
 NS_PROPOSAL = {
     "start": 1000,                       # Economy.StartingBalance, inchangé (option c écartée)
     # Café 2 500 € inchangé (option b écartée). Buvette = MulledWineStand : 9 000 € pour un nouveau départ (Config :
-    # 30 000 €) ; QUESTION DU CRÉATEUR (prix). Repli sans changement de prix : variante « buvette après le carnet ».
+    # 30 000 €) ; validé par le créateur (DEC-143 point 1). Repli simulé : variante « buvette après le carnet ».
     "pad_prices": {"CafeCrepes": 2500, "Buvette": 9000},
     # Primes (Economy.Objectives) : le café passe de 4 000 à 1 500 € pour un nouveau départ (lissage de la salve) ;
     # les 2 500 € retirés vont à l'embauche de Léa (« Embauche ta 1re employée », nouvel objectif) : total inchangé.
+    # Validé par le créateur (DEC-143 point 2).
     "primes": {"OpenSlope": 500, "LiftOpen": 1000, "RentalCabin": 500, "CafeCrepes": 1500, "HireTickets": 2500},
     # WelcomeRules.OpeningSkiers, déclenchés par Welcome1 au lieu d'OpenTBar ; 4e skieur 38 -> 36 s (creux de 16 s).
     "opening": [6, 14, 22, 36],

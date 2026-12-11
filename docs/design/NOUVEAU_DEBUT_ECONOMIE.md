@@ -1,8 +1,8 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-11 (v1.0)
+Dernière mise à jour : 2026-12-11 (v1.1 : réponses du créateur, DEC-143 ; quartiers par l'arche avec la courbe B, §11)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
-Statut : **proposé**, simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau`, un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Tout reste provisoire tant que le créateur n'a pas validé ce document.
+Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers attendent un recalage de la courbe B (§11, garde-fou `QuartersNeedRenownResplit`).
 
 Simulateur : `py -3 -I -X utf8 tools/validation/economy_onboarding_sim.py` (section 5 « NOUVEAU DÉBUT »). Sa sortie est au §10.
 
@@ -16,7 +16,7 @@ Simulateur : `py -3 -I -X utf8 tools/validation/economy_onboarding_sim.py` (sect
 | 2. Café et guichet | **Option (a)** : aucun prix ne change. Le joueur encaisse d'abord les 4 skieurs de l'ouverture, puis répare le café avec cet argent. Les options (b) et (c) lancent la cinématique à 0:33, après un seul client. |
 | 3. Salve de 2:22 | **Prime du café ramenée de 4 000 à 1 500 €** (nouveau départ seulement). Les 2 500 € retirés vont à l'embauche de Léa, donc le total des primes ne change pas. Résultat : 3 960 € en poche à la fin du carrousel au lieu de 5 930 €, et 2 achats d'affilée au lieu de 4. |
 | 4. Skieurs avant la location | **Ils arrivent avec leurs skis** et paient le forfait seul, comme ceux de l'ouverture. Sinon, 2 skieurs repartent dès la 2e minute. |
-| 5. Quartiers 6 à 10 | Les ouvrir aux **niveaux 48, 51, 54, 57 et 60 de l'arche** (de 4 h 30 à 6 h 16 pour le joueur moyen), **sans % de visiteurs** tant que la courbe B est éteinte. L'économie ne bouge pas, et ces quartiers tombent dans les creux de 4 h à 6 h de la carte des 6 heures. **À trancher avec le créateur.** |
+| 5. Quartiers 6 à 10 | **Décidé (DEC-143)** : niveaux **48, 51, 54, 57 et 60 de l'arche**, **avec** +3, +4, +5, +6 et +7 % de visiteurs, courbe B allumée à la sortie. Simulé au §11 : tels quels, ces % **accélèrent l'argent** ; avec la renommée recalée (ARCHE-R), ils restent dans le saut. Le recalage est le terme 1 de `COURBE_B_TERMES.md`. |
 | Rythme visé par le créateur | Café 0:57, cinématique finie à 2:08, **Léa à 10:55**, **carnet et Fête ×2 à 12:24** (joueur moyen). |
 
 Questions pour le créateur : §9.
@@ -154,19 +154,21 @@ Heures des niveaux de l'arche dans le simulateur long (`economy_v1_content_sim`,
 
 **Si la courbe B est allumée un jour,** il faudra relancer `economy_curve_b_sim.py`. Les % reprendraient leur place dans le saut de renommée, mais ils seraient ouverts par l'arche, et non plus par les paliers.
 
-Ces valeurs ne sont **pas** dans `EconomyNewStart.luau` : c'est une décision du créateur, liée à la question 1 de la carte des 6 heures (la courbe B).
+**Réponse du créateur (DEC-143)** : niveaux 48 à 60 de l'arche, **avec** les % de visiteurs, et courbe B allumée à la sortie. Ces valeurs sont maintenant dans `EconomyNewStart.Quarters` ; la simulation avec la courbe B allumée est au §11.
 
 ## 8. Ce qui est écrit, ce qui reste à faire
 
 | Où | Quoi | Statut |
 |---|---|---|
-| `src/shared/Config/EconomyNewStart.luau` | départ, prix du café et de la buvette, 5 primes, skieurs de l'ouverture et du café, déclencheur, skieurs équipés, ordre, après le carnet | **généré**, `Provisional = true`, lu par rien ; contrôle Config ↔ sim : « identiques » |
+| `src/shared/Config/EconomyNewStart.luau` | départ, prix du café et de la buvette, 5 primes, skieurs de l'ouverture et du café, déclencheur, skieurs équipés, ordre, après le carnet | **généré**, `Provisional = false` depuis DEC-143, lu par rien ; contrôle Config ↔ sim : « identiques » |
+| `src/shared/Config/EconomyNewStart.luau` (2026-12-11, DEC-143) | `Quarters` (niveaux 48 à 60 de l'arche, +3 à +7 %) et garde-fou `QuartersNeedRenownResplit = true` | **généré**, lu par rien ; contrôles N1 à N5 de `economy_newstart_quarters_sim.py` |
 | `tools/validation/economy_onboarding_sim.py` | section 5 : 8 variantes, 3 profils, 17 contrôles ajoutés (45 au total) | **exécuté localement**, tout passe |
 | Lead, lot 4 | brancher `EconomyNewStart` derrière `Features.NewStart` : primes, objectif `HireFirst`, `PadSkiers.CafeCrepes`, `OpeningSkiers`, déclencheur, `NeedsRental`, prix de pose de la buvette, ordre conseillé | à faire |
 | Lead, plan précis §4 | reporter les heures du §2 (`plannedSeconds`) et le déclencheur | à faire (fichier du Lead) |
 | Narration | 1er client du café (réplique facultative) ; prime de Léa (texte de l'objectif) | à faire si retenu |
+| Lead, lot 5 | quartiers déduits des pastilles de l'arche (`Upgrades.WelcomeSign`, 3 lignes) : maisons qui sortent ; % de visiteurs **seulement** quand `QuartersNeedRenownResplit = false` | à faire |
 
-## 9. Questions pour le créateur
+## 9. Questions pour le créateur (répondues : DEC-143, oui aux 3)
 
 1. **Prix de la buvette** pour un nouveau départ : **9 000 €** au lieu de 30 000 €. Elle arrive alors avant Léa, et le carnet tombe à 12:24. Sinon, on garde 30 000 € et elle vient juste après le carnet ; le carnet tombe alors à 11:43, un peu avant « 12-15 min ».
 2. **Prime du café** ramenée de 4 000 à 1 500 €, et **+2 500 € à l'embauche de Léa** (nouvel objectif). Ce n'est pas un prix, mais cela change ce que le joueur reçoit. Le total reste le même.
@@ -268,3 +270,77 @@ Résultat : TOUS LES CONTRÔLES PASSENT (45)
 - `economy_accel_sim` : tous les contrôles passent ;
 - `carte_6_heures_2026-12-11.py` : s'exécute sans erreur ;
 - `economy_player_profiles_sim` : **1 échec sur 35, déjà présent avant ce travail**. Il s'agit de « L'hésitant (enfant) : 75 s mortes sur 30 min », sur le début d'aujourd'hui. Ce n'est pas lié au nouveau début.
+
+## 11. Quartiers par l'arche avec la courbe B allumée (DEC-143)
+
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_newstart_quarters_sim.py` (environ 1 min). Il **réutilise** `economy_curve_b_sim` (même calage, mêmes joueurs) et compte les pastilles de l'arche : Welcome1 à Welcome10, puis les 50 pastilles suivantes des 3 lignes de `Upgrades.WelcomeSign`. Les montants sont en euros du jeu (×100 de DEC-126).
+
+### 11.1 Heures des quartiers et des paliers
+
+| Joueur | Quartiers 6 à 10 (niveaux 48 / 51 / 54 / 57 / 60) | Palier 5 | Palier 6 | Palier 7 |
+|---|---|---|---|---|
+| Rapide | 3 h 50, 4 h 43, 5 h 14, 5 h 40, 5 h 58 | 3 h 02 | 4 h 23 | 6 h 06 |
+| **Moyen** | **4 h 23, 5 h 23, 6 h 00, 6 h 30, 6 h 49** | 3 h 28 | 5 h 01 | 6 h 59 |
+| Prudent | 5 h 09, 6 h 20, 7 h 04, 7 h 39, 8 h 02 | 4 h 04 | 5 h 54 | 8 h 14 |
+| Rapide + boosts | 2 h 27, 2 h 59, 3 h 18, 3 h 34, 3 h 45 | 1 h 57 | 2 h 47 | 3 h 50 |
+
+(Variante conseillée ARCHE-R ; à quelques minutes près, ce sont les mêmes heures dans les deux variantes.)
+
+Pour les 4 joueurs, le quartier 6 sort à la fin du palier 5, et les quartiers 7 à 10 **pendant le palier 6**. Aujourd'hui, la courbe B les attend aux paliers 6 à 10, c'est-à-dire de 5 h à 21 h.
+
+### 11.2 Les % restent-ils dans le saut de renommée ?
+
+**Non, pas avec la courbe B telle qu'elle est écrite.** Aujourd'hui, la renommée du palier p est divisée par les quartiers de ce palier : 1,03 au palier 6, puis 1,07, 1,12, 1,18 et 1,25. Elle suppose donc que le joueur n'a que +7 % de visiteurs au palier 7 ; or, par l'arche, il a déjà les +25 %.
+
+| | Aujourd'hui (quartier au palier) | Arche, courbe B telle quelle | **Arche + renommée recalée (ARCHE-R)** |
+|---|---|---|---|
+| Recette du moyen à 6 h | 1,92 Md€/min | 2,17 Md€/min (+13 %) | 1,85 Md€/min (−4 %) |
+| Recette du moyen de 7 h à 16 h | référence | **+27 à +47 %** | identique |
+| Gagné en tout (moyen) | référence | ×1,29 à 7 h, **×1,77 à 16 h** | identique après 7 h |
+| Paliers 7 à 10 | 6 h 59, 9 h 59, 15 h 59, 20 h 58 | 6 h 50, 9 h 23, 14 h 47, 19 h 29 (jusqu'à 7,6 % plus tôt) | 6 h 59, 9 h 59, 15 h 59, 20 h 58 |
+| Fin du contenu : moyen / rapide / rapide + boosts | 28 h 59 / 25 h 14 / 15 h 37 | 27 h 30 / 23 h 56 / **14 h 49** | 28 h 59 / 25 h 14 / 15 h 37 |
+| Contrôles de la courbe B (mêmes seuils) | tous passent | **4 échecs** : recette ≤ 1,25 × B' (1,67 à 20 h), cumul ≤ 1,15 (1,77), lancement du rapide + boosts ≥ 15 h, plafond 2^53 jamais atteint avant 35 h (atteint à 34 h 46) | tous passent |
+| Sauts vus aux paliers 6 et 7 | ×1,67 et ×1,50 | ×1,62 et ×1,44 | **×1,49 et ×1,34** |
+
+**ARCHE-R** divise la renommée du palier 6 par 1,12 et celle des paliers 7 à 10 par 1,25. Les visiteurs des quartiers sont alors pris dans les sauts des paliers 6 et 7, au lieu de 6 à 10. Chaque quartier amène toujours ses points de visiteurs au moment où il sort (contrôle N5). En échange, le saut du palier 7 tombe à ×1,34 : la règle « renommée seule ≥ ×1,4 » (contrôle 7 de la courbe B) ne tient plus à ce palier.
+
+C'est une modification de la courbe B. Elle n'est **pas** faite : le créateur veut d'abord rediscuter les termes de la courbe B (`COURBE_B_TERMES.md`, terme 1). D'ici là, le garde-fou `EconomyNewStart.QuartersNeedRenownResplit = true` interdit au Lead de brancher les %. Le contrôle N3 vérifie que ce garde-fou reste justifié.
+
+### 11.3 La carte des 6 heures change-t-elle ?
+
+**Oui, mais à cause de la courbe B elle-même, pas des quartiers.** La carte (version 2) a été faite courbe B éteinte. Avec la courbe B, trois choses changent :
+- **les montants** : environ ×4 000 à 6 h (1,9 Md€/min au lieu de 487 k€/min ; 108 Md€ gagnés au lieu de moins de 100 M€) ;
+- **les achats** : environ 100 par heure de 4 h à 7 h, avec les niveaux sans fin, et jamais plus de 2,2 min sans achat pour le moyen. Les trous de 4 h à 6 h de la carte (orange et rouge) se remplissent d'achats, mais pas forcément de grandes nouveautés ;
+- **le palier 6, à 5 h 01**, avec ses nouvelles offres.
+
+Pour les quartiers eux-mêmes (heures du moyen) :
+
+| | Quartiers (moyen) | Dans les 6 premières heures |
+|---|---|---|
+| Courbe B éteinte (carte, §7) | 4 h 30, 5 h 07, 5 h 31, 5 h 55, 6 h 16 | 4 quartiers |
+| Courbe B allumée | 4 h 23, 5 h 23, 6 h 00, 6 h 30, 6 h 49 | 3 quartiers |
+
+Pour le rapide, les 5 quartiers restent dans les 6 h. Pour le prudent, 1 seul. Avec ARCHE-R, l'argent et les paliers ne bougent pas : les quartiers ajoutent 5 nouveautés visibles sans déplacer le reste de la carte.
+
+**À faire** : refaire la carte des 6 heures avec la courbe B allumée, **après** la conversation sur les termes, pour ne pas la refaire deux fois. Limite : le simulateur de la courbe B ne compte ni la radio, ni la Fête au carnet, ni ItemsV7 (la carte v2, si). Ses heures sont donc à ±15 min près.
+
+### 11.4 Sortie (2026-12-11)
+
+```
+=== Contrôles de la courbe B rejoués (mêmes seuils que economy_curve_b_sim) ===
+   AVANT    recette/B' 0.87 (20 h) à 1.23 (1 h 30) ; cumul/B' max 1.13 (8 h) ; sans achat 2.2 / 2.5 min ; fins 28 h 59 / 25 h 14 / 15 h 37 ; écrêtage jamais
+            tout passe
+   ARCHE    recette/B' 0.99 (3 h) à 1.67 (20 h) ; cumul/B' max 1.77 (16 h) ; sans achat 2.1 / 2.5 min ; fins 27 h 30 / 23 h 56 / 14 h 49 ; écrêtage 34 h 46
+            ÉCHECS : 2. recette central / B' entre 0,85 et 1,25 ; 2. cumul <= 1,15 × B' après le palier 5 ; 9. rapide + boosts : contenu >= 15 h ; 6. MA1 : jamais écrêté à MaxCents avant 35 h
+   ARCHE-R  recette/B' 0.87 (20 h) à 1.23 (1 h 30) ; cumul/B' max 1.13 (8 h) ; sans achat 2.2 / 2.5 min ; fins 28 h 59 / 25 h 14 / 15 h 37 ; écrêtage jamais
+            tout passe
+
+Contrôles :
+  OK N1. Config ↔ simulation : EconomyNewStart.Quarters = DEC-143 (niveaux 48/51/54/57/60, +3/+4/+5/+6/+7 %), mêmes % et même ordre que EconomyRenown.Quarters ; niveaux croissants entre 11 et 60 ; arche de 60 pastilles
+  OK N2. EconomyNewStart.Provisional = false (DEC-143)
+  OK N3. garde-fou : QuartersNeedRenownResplit = true tant que EconomyRenown n'est pas recalée ; ARCHE tel quel fait échouer au moins un contrôle de la courbe B (le garde-fou est utile) (… ARCHE tel quel : 4 échec(s))
+  OK N4. ARCHE-R tient la courbe B : paliers 7 à 10 à ±3 % d'AVANT (4 joueurs) et contrôles 2, 3, 6 et 9 de economy_curve_b_sim aux mêmes seuils (écart max 0.0 %)
+  OK N5. chaque quartier se voit : à son ouverture, les clients par skieur montent exactement des points annoncés (ARCHE-R, 4 joueurs, 5 quartiers)
+
+TOUS LES CONTRÔLES PASSENT
+```
