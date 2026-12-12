@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-11 (v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -366,3 +366,91 @@ TOUS LES CONTRÔLES PASSENT
    - Il s'arrête à la fin de la tranche ouverte (un niveau du palier suivant reste fermé), au niveau maximum de la ligne, ou au plus tard après 100 niveaux (borne de sûreté côté serveur).
    - Il n'y a ni remise ni prix groupé : c'est exactement la somme des achats un par un. L'économie ne change donc pas (les joueurs du simulateur achètent déjà chaque niveau dès qu'ils le peuvent). Un seul son et un seul « +x €/min » cumulé à la fin.
    - Les achats passent par les mêmes contrôles que l'achat d'un niveau (prix lu dans la Config, solde, plafond) ; aucune boucle côté client.
+
+## 12. DEC-162 : argent ×2 au début, rythme gardé (2026-12-12)
+
+Constat du test PS5 des cousins : jeu lent, longue attente avant le café. Décision du créateur : « 2 fois plus
+d'argent » au début (« 2 fois plus de visiteurs »), en gardant le rythme des achats ; revoir le prix de départ de
+certains bâtiments, dont le café. Simulation : `tools/validation/economy_onboarding_sim.py`, section « DEC-162 ».
+
+### 12.1 Levier retenu : plus par client (« coup de pouce de l'ouverture »), lu au niveau de l'arche
+
+| Levier étudié | Pour | Contre | Verdict |
+|---|---|---|---|
+| Plus de visiteurs (arrivées ×2) | visible, mot du créateur | avant Léa le joueur sert à la main : 2 fois plus de clients à servir pour le même argent ; un joueur perdu (le cas du test) ne gagne rien de plus ; skieurs en plus à afficher ; pour s'éteindre il faut retirer des skieurs (recul visible) ou affaiblir Welcome6-10 | écarté |
+| Facteur qui s'éteint avec le temps | simple | le compteur « par minute » baisse entre deux achats (réparation : aucun achat qui rapporte) ; le joueur en avance garde le même facteur, donc l'avance se cumule | écarté (variante simulée : carnet 1:11 à 3:00 plus tôt) |
+| **Plus par client, facteur lu au niveau de l'arche** | chaque client servi rapporte 2 fois plus (moins de service à la main pour le même argent) ; le facteur ne baisse qu'à l'achat d'une plaque de l'arche, qui garde au moins +5 % de recette, donc le compteur ne recule jamais ; un joueur en avance a déjà un facteur plus bas (il se corrige seul) ; déduit des pastilles : aucune sauvegarde, aucune horloge | ne passe pas sur les primes ; à brancher par le Lead | **retenu** |
+
+Facteur par niveau de l'arche (0 à 10) : 2,0 ; 2,0 ; 1,9 ; 1,8 ; 1,72 ; 1,65 ; 1,5 ; 1,35 ; 1,2 ; 1,1 ; 1,0 ; et 1 dès le
+carnet. Gain net de chaque plaque de l'arche (arrivées × facteur) : Welcome2 +38 %, W3 +37 %, W4 +6 %, W5 +6 %,
+W6 +14 %, W7 +13 %, W8 +12 %, W9 +15 %, W10 +14 %.
+
+### 12.2 Pourquoi pas ×2 pendant les 10 minutes entières
+
+Les prix de l'arche (DEC-137) et des pastilles de ligne (TBar1-8, caisse, terminal, comptoir du café, skis neufs) ne
+changent pas : une ligne doit rester croissante (Motor : TBar6 7 500 € puis 9 770 €). Seuls 7 bâtiments peuvent prendre
+l'argent en plus. Garder ×2 jusqu'à Welcome5 puis l'éteindre amène le carnet à 9:13-9:22 au lieu de 12:24 (la courbe B
+démarrerait 3 min plus tôt : écart à 1 h), et le rattraper demanderait des bâtiments à 15 000-30 000 € avec des attentes
+de 50 à 90 s. Le réglage retenu donne ×2 jusqu'à Welcome2, puis un retour progressif à ×1 à Welcome10.
+
+### 12.3 Prix de pose du nouveau départ (Config/EconomyNewStart.PadPrices)
+
+| Bâtiment | Avant | DEC-162 | Acheté (moyen) avant -> après | Pourquoi |
+|---|---|---|---|---|
+| Café (CafeCrepes) | 2 500 € | 3 000 € | 0:57 -> 0:43 | 3 clients payés double au lieu de 5 ; cible 0:45-1:00 |
+| Location (RentalCabin) | 800 € | 2 500 € | 2:34 -> 2:17 | payée par l'argent de la cinématique |
+| Buvette (MulledWineStand) | 9 000 € (DEC-143) | 11 500 € | 9:21 -> 5:54 | avancée après le comptoir du café : prend le surplus là où il arrive |
+| Poêle du café (CafeStove) | 4 500 € | 8 500 € | 9:48 -> 8:23 | surplus |
+| Location niveau 2 | 5 500 € | 10 000 € | 10:39 -> 9:32 | surplus |
+| Léa (HireTickets) | 3 000 € | 11 500 € | 10:55 -> 10:12 | reste entre 10 et 12 min (DEC-137 point 8) |
+| 2e guichet (SecondCounter) | 6 000 € | 14 500 € | 11:13 -> 11:18 | surplus |
+
+Ordre : la buvette passe de « après la gare du téléski » à « après le comptoir du café » (Config/EconomyNewStart.Order).
+
+### 12.4 Avant / après (simulation du 2026-12-12)
+
+| | Moyen avant | Moyen après | Rapide avant -> après | Flâneur avant -> après |
+|---|---|---|---|---|
+| Café | 0:57 | 0:43 | 0:56 -> 0:42 | 1:05 -> 0:51 |
+| Cinématique | 1:21 | 1:04 | 1:20 -> 1:03 | 1:29 -> 1:11 |
+| Léa | 10:55 | 10:12 | 10:10 -> 9:29 | 12:53 -> 12:07 |
+| Carnet | 12:24 | 12:16 | 11:43 -> 11:28 | 13:58 -> 13:54 |
+| Recette par minute à 2:00 | 1 153 € | 2 306 € (×2,0) | 2 145 -> 5 597 € | 1 153 -> 2 306 € |
+| à 5:00 | 4 791 € | 7 187 € (×1,5) | 6 033 -> 9 103 € | 3 440 -> 6 278 € |
+| à 10:00 | 10 334 € | 14 701 € (×1,42) | 13 365 -> 14 701 € | 8 770 -> 11 865 € |
+| Recette des clients 0-10 min | 49 520 € | 78 784 € (×1,59) | 57 490 -> 90 771 € | 39 110 -> 59 267 € |
+| Plus longue attente sans achat (0-10 min, cinématique retirée) | 67 s | 45 s | 62 -> 47 s | 54 -> 54 s |
+| Argent au carnet | 2 990 € | 3 719 € | -794 € | -528 € |
+
+Recette par minute = arrivées × dépense d'un client × coup de pouce (ce que le compteur « par minute » devrait montrer).
+La suite ne change pas : carnet à -4 à -15 s, argent au carnet à moins de 800 € près, coup de pouce éteint au carnet ;
+la courbe B part de 12:41 (`economy_curve_b_sim.CARNET_MIN`), inchangée.
+
+### 12.5 Contrôles changés par DEC-162 (economy_onboarding_sim)
+
+- Café : « ±15 s de 0:56, fenêtre 0:45-2:00 » -> « moyen entre 0:40 et 1:00, 3 profils au plus tard 1:00 ».
+- 1er client après le café : « entre 1:00 et 1:30 » -> « entre 0:45 et 1:30 » (il suit le café).
+- Cinématique : « entre 1:10 et 1:40 » -> « entre 1:00 et 1:40 » (elle suit le café ; au plus tard 2:10 inchangé).
+- Salve : « au plus 4 000 € en poche à la fin du carrousel » -> « au plus 4 000 € × coup de pouce (×2 à ce moment) ».
+- Libellé : « mêmes prix sauf la buvette » -> « sauf ceux de PadPrices ».
+- Ajoutés : recette ×1,9 / ×1,4 / ×1,2 à 2, 5 et 10 min et ×1,5 sur 10 min ; jamais plus de 45 s sans achat (moyen),
+  rapide et flâneur jamais pires qu'avant ; coup de pouce décroissant avec +5 % net par plaque de l'arche ; carnet à
+  ±30 s et argent au carnet à ±1 500 € ; aucun prix de ligne dans PadPrices ; Config <-> simulation étendu à tout
+  PadPrices et à WelcomeBoost.
+- Les variantes historiques (a, b1, b2, c, DEC-143) sont rejouées avec les valeurs d'avant DEC-162 (`NS_BEFORE_162`).
+
+### 12.6 À brancher par le Lead (aucune ligne de code écrite par l'agent économie)
+
+1. **Coup de pouce** : facteur = `EconomyNewStart.WelcomeBoost[min(RenownTier.ArchLevel(data), 10) + 1]`, 1 si le carnet
+   est acheté, si `NewStartLayout.IsOn()` est faux, ou si la valeur est invalide. Il multiplie la recette « Customer »
+   (forfait, location, café, buvette) dans VisitorService, jamais les primes ni les recettes hors clients.
+2. Cumul : « le plus fort s'applique » avec la Fête et les boosts (`max(boost, coup de pouce)` dans le multiplicateur
+   de dépense temporaire), pour que la garde earnRate le compte comme le boost actif (sinon un joueur légitime
+   dépasse le seuil : recette ×2 sur la R_ref). Pass ×2 Robux : se cumule (facteur permanent), comme pour la Fête.
+3. **Prix** : appliquer tout `EconomyNewStart.PadPrices` dans `NewStartProgression.build()` (aujourd'hui seule
+   MulledWineStand est lue), clé = identifiant de plaque (MulledWineStand pour la plaque « Buvette ») ; recalculer
+   `holdSeconds` (maintien 0,5 s au-delà de 5 000 €).
+4. Affichage (ui-ux) : le « +N € » de chaque client montre la recette réelle ; une mention discrète du coup de pouce
+   (« Bouche-à-oreille ×2 ») peut accompagner le compteur « par minute » ; à décider par ui-ux.
+5. Test Play à prévoir par la QA : café vers 0:45, compteur par minute qui ne recule jamais à l'achat d'une plaque de
+   l'arche, facteur 1 au carnet.

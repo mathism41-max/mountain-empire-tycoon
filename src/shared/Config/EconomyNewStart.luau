@@ -9,6 +9,8 @@
 -- +2 500 € à l'embauche de Léa, quartiers par l'arche avec leurs % de visiteurs) : plus provisoire.
 -- Quartiers : contrôle Config <-> simulation dans tools/validation/economy_newstart_quarters_sim.py (N1 à N5).
 --
+-- DEC-162 (2026-12-12) : coup de pouce de l'ouverture (WelcomeBoost), prix de 7 bâtiments (PadPrices) et buvette avancée
+-- dans Order. Le Lead doit brancher WelcomeBoost et appliquer TOUT PadPrices (aujourd'hui seule MulledWineStand est lue).
 -- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (section « NOUVEAU DÉBUT » :
 -- ce fichier doit être exactement NS_PROPOSAL). Changer une valeur ici = changer NS_PROPOSAL et relancer le script.
 -- Montants en euros entiers (DEC-126, même unité que Config/Economy) ; durées en secondes.
@@ -22,10 +24,29 @@ local EconomyNewStart = {
 	-- Argent de départ : inchangé (option c du plan écartée, NOUVEAU_DEBUT_ECONOMIE §3).
 	StartingBalance = 1_000,
 
-	-- Prix de pose pour un nouveau départ (les autres plaques gardent leur prix de la Config).
+	-- DEC-162 (test PS5 des cousins, 2026-12-12 : « argent ×2 au début ») : COUP DE POUCE DE L'OUVERTURE. Facteur sur la
+	-- recette de chaque client (raison "Customer" : forfait, location, café, buvette ; jamais les primes), lu au NIVEAU DE
+	-- L'ARCHE (Utilities/RenownTier.ArchLevel : pastilles achetées sur les 3 lignes de Upgrades.WelcomeSign, donc Welcome1
+	-- à Welcome10). Index = niveau de l'arche + 1 : niveau 0 -> 2,0 ... niveau 10 -> 1,0 ; au-delà de 10 et dès que le
+	-- carnet (plaque Notebook) est acheté : 1. Il ne baisse QU'À l'achat d'une plaque de l'arche, et chaque achat garde un
+	-- gain net >= +5 % de recette (arrivées × facteur) : le compteur « par minute » ne recule jamais. Aucun champ de
+	-- sauvegarde (déduit des pastilles), aucun temps. « Le plus fort s'applique » avec la Fête et les boosts (un seul
+	-- multiplicateur de dépense temporaire, compté par la garde earnRate comme le boost actif). Drapeau éteint : 1.
+	-- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (NS_PROPOSAL["welcome"]).
+	WelcomeBoost = { 2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 },
+
+	-- Prix de pose pour un nouveau départ (les autres plaques gardent leur prix de la Config ; aucun prix de l'arche ni
+	-- d'une pastille de ligne ne change : Welcome1-10, TBar1-8, CashRegister, PayTerminal, CafeCounter, NewSkis).
+	-- DEC-162 : les clients paient jusqu'à 2 fois plus au début ; les bâtiments d'après absorbent ce surplus pour garder le
+	-- rythme des achats et le carnet à la même heure (la courbe B démarre au même endroit). Café : 3 clients au lieu de 5.
 	PadPrices = {
-		CafeCrepes = 2_500, -- inchangé (option b écartée)
-		MulledWineStand = 9_000, -- la buvette de droite (Config actuelle 30 000 €) ; validé : DEC-143 point 1
+		CafeCrepes = 3_000, -- 2 500 € (DEC-143) ; acheté vers 0:43 (3 clients payés double)
+		RentalCabin = 2_500, -- 800 € (Config) ; payé par l'argent gagné pendant la cinématique
+		MulledWineStand = 11_500, -- la buvette de droite : 9 000 € (DEC-143 point 1) ; placée après CafeCounter
+		CafeStove = 8_500, -- 4 500 €
+		RentalLevel2 = 10_000, -- 5 500 €
+		HireTickets = 11_500, -- Léa : 3 000 € ; reste entre 10 et 12 min (DEC-137 point 8)
+		SecondCounter = 14_500, -- 6 000 €
 	},
 
 	-- Primes des objectifs pour un nouveau départ (total 6 000 €, le même qu'Economy.Objectives : déplacées, pas
@@ -79,12 +100,12 @@ local EconomyNewStart = {
 		"TBar5",
 		"Welcome7",
 		"CafeCounter",
+		"Buvette", -- DEC-162 : avancée (après la réparation avant) ; elle prend le surplus du coup de pouce
 		"Welcome8",
 		"NewSkis",
 		"TBar7",
 		"TBar8",
 		"TBar6",
-		"Buvette",
 		"CafeStove",
 		"Welcome9",
 		"RentalLevel2",
