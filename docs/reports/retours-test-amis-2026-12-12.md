@@ -89,3 +89,8 @@ Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
 - **Neige jugée peu réaliste** par un adulte qui passait devant l'écran. Piste : matériau et éclairage de la neige.
 - **Traces de pas : à GARDER absolument.** Les joueurs s'amusent avec, l'un d'eux faisait des 8.
 - **Construction :** on a d'abord fait un menu libre, puis on l'a restreint. Mathis pense que c'est bien, mais des retouches viendront avec le village. Objectif de fond : un jeu qui « crée de la créativité » et donne de vrais buts au-delà des plaques.
+
+## Carte sur le pavé tactile (Mathis, 22 h 44)
+- Mathis veut ouvrir la carte avec le clic du pavé tactile de la PS5, comme dans la plupart des jeux. Aujourd'hui elle est sur R3, jugé désagréable.
+- À vérifier sur sa PS5 : Roblox transmet-il cet appui au jeu ? Il arrive probablement comme ButtonSelect, peut-être gardé par Roblox pour la navigation des menus. Si ce n'est pas possible, proposer une flèche de la croix directionnelle.
+- Corriger au passage le guide sur écran gris, qui refuse la touche de la carte (même cause que la touche du guide, voir le diagnostic).
