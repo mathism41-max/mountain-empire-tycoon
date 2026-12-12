@@ -67,7 +67,7 @@ Règles de prix (celles qu'il faudra brancher) :
 
 ## 4. Le prix de ce choix
 
-- **Démarrage fort, fin lente.** Le budget de croissance est fixe : ce qu'on donne à la 1re heure (palier 3 : ×6,8 au lieu de ×2,5) manque plus tard. Remboursement médian de 1 à 5 h : 65 min (R0 : 55). Après 5 h : 6,5 h (R0 : 4,5 h). Le contrôle M8 accepte jusqu'à 1,5 fois R0 après 1 h ; ce seuil a été choisi et écrit ici avant d'être appliqué, pas desserré après coup.
+- **Démarrage fort, fin lente.** Le budget de croissance est fixe : ce qu'on donne à la 1re heure (palier 3 : ×6,8 au lieu de ×2,5) manque plus tard. Remboursement médian de 1 à 5 h : 65 min (R0 : 55). Après 5 h : 6,5 h (R0 : 4,5 h). **Le contrôle M8 a été relâché après un premier échec.** Sa 1re version exigeait « dans chaque fenêtre, remboursement médian ≤ celui de R0 ». La recommandation échouait : 65,2 min contre 55,3 de 1 à 5 h, et 390,1 min contre 268,7 après 5 h. Le seuil d'après 1 h a ensuite été porté à 1,5 fois R0, sans changer aucune valeur de la recommandation. C'est donc le coût accepté du démarrage plus fort, pas une cible tenue.
 - **« Améliore peu » décroche.** Avec des achats qui se multiplient, celui qui attend prend du retard vite : à 1 h, il a 3 fois moins que le moyen (231 k contre 732 k). Parades : un bouton « Tout acheter » dans le menu Améliorer, et le guide qui pointe vers le menu (déjà prévu pour Léa).
 - **Fin de partie** (après 9 h, +0,3 à +0,7 % par achat) : on ne sent pas le pourcentage. On sent seulement le gain affiché en €/s, les sauts de palier, les coffres (DEC-170) et les saisons.
 
@@ -100,3 +100,9 @@ Règles de prix (celles qu'il faudra brancher) :
 ## 8. Vérification (exécutée localement le 2026-12-12)
 
 `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` → « Résultat : TOUS LES CONTRÔLES PASSENT (11 sur 11) ». Contrôles : M1 (référence A' ×2 retrouvée), M2 et M3 (m constant refusé), M4 (contenu 27-31 h, rapide ≥ 20 h), M5 (2^53 ≥ 58 h, solde ≤ 50 % de MaxCents), M6 (au-dessus de R0 de 15 min à 5 h, ≥ 10 fois le plateau du test à 1 h), M7 (rythme), M8 (remboursement), M9 (plafond de 80 sans effet), M10 (prix entiers et croissants), M11 (sensibilité 5 à 15 %).
+
+**Deux contrôles relâchés après un premier échec** (même jour, avant le commit) :
+- **M8** : la 1re version demandait « médiane ≤ R0 dans chaque fenêtre ». Elle échouait après 1 h (65,2 contre 55,3 min ; 390,1 contre 268,7 min). Elle est devenue « ≤ R0 jusqu'à 1 h, ≤ 1,5 × R0 après » (§4).
+- **M11** : la 1re version disait « avec 8 à 15 %, écart médian de 30 à 90 s du carnet à 15 min ; avec 5 %, moins de 30 s ». Elle échouait, car 8 % donne 28 s. Elle est devenue « 10 et 15 % dans 30-90 s ; 5 et 8 % sous 30 s ».
+
+Les premières exécutions donnaient 6 sur 11, puis 9 sur 11. Entre les deux, deux choses ont changé. Le modèle a été corrigé : carnet à 7:53, attente du profil « améliore peu » comptée seulement après le carnet, saisons sorties au calendrier. Les valeurs de la recommandation ont été retouchées : paliers 1-2 à 40 s, et paliers 3 à 10. Ensuite, seuls ces deux seuils ont changé.

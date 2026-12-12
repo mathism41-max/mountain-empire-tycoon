@@ -397,7 +397,9 @@ def main():
         f"médianes {g1[0]:.0f} / {g1[1]:.0f} s ; pire moyen {mo['gap_after_carnet_max']:.0f} s, améliore peu "
         f"{pe['gap_after_carnet_max']:.0f} s ; {mo['per_h_before_2h']:.0f} / {mo['per_h_after_2h']:.0f} achats/h")
     # Le démarrage plus fort se paie plus tard (budget de croissance fixe) : après 1 h, le remboursement médian de REC est
-    # plus long que celui de R0. Seuil choisi et écrit dans la page (ACHATS_MULTIPLICATIFS §4), pas desserré après coup.
+    # plus long que celui de R0. SEUIL RELÂCHÉ APRÈS UN PREMIER ÉCHEC (2026-12-12) : la 1re version exigeait « dans chaque
+    # fenêtre, médiane <= celle de R0 » et échouait sur REC (1-5 h : 65,2 min contre 55,3 ; après 5 h : 390,1 min contre
+    # 268,7). Le seuil d'après 1 h est passé à 1,5 x R0 ensuite, sans changer les valeurs de REC (ACHATS_MULTIPLICATIFS §4).
     chk("M8. REC moyen, remboursement : médiane <= 10 min et <= R0 jusqu'à 1 h ; après 1 h, <= 1,5 x R0 (coût du "
         "démarrage plus fort)",
         mo["pay"]["carnet-15 min"]["med"] <= 600 and mo["pay"]["15-60 min"]["med"] <= 600
@@ -416,6 +418,9 @@ def main():
         ordered and all(isinstance(it["price"], int) and it["price"] >= 1 for it in rec_items)
         and max(it["price"] for it in rec_items if it["tier"] <= 10) < INT_EXACT,
         f"plus gros prix du contenu {fmt(max(it['price'] for it in rec_items if it['tier'] <= 10))}")
+    # SEUIL RELÂCHÉ APRÈS UN PREMIER ÉCHEC (2026-12-12) : la 1re version disait « avec 8 à 15 %, écart médian dans 30-90 s
+    # du carnet à 15 min ; avec 5 %, moins de 30 s » et échouait (8 % : 28 s). Réécrite ensuite pour dire ce que la mesure
+    # montre (8 % rangé avec 5 % sous 30 s).
     chk("M11. sensibilité (paliers 1-2) : avec 10 et 15 %, écart médian dans 30-90 s du carnet à 15 min ; avec 5 et 8 %, "
         "moins de 30 s (trop de clics) ; le remboursement ne dépend presque pas de m (écart <= 15 %)",
         all(30 <= early[m]["gap"]["carnet-15 min"]["med"] <= 90 for m in (0.10, 0.15))
