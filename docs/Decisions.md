@@ -1507,3 +1507,11 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - **Téléski** : une seule plaque au sol, `TBar1`, payable vers 2 min 40. Location 4 750 €, 2e guichet 14 500 € (remplace les 13 000 € de DEC-164). Ensuite, plus aucune plaque autour du téléski : on améliore par le menu Améliorer, à sa guise.
 - **Menu Améliorer de chaque objet**, sur tous les bâtiments : on voit les 3 prochaines améliorations, puis une carte verrouillée « ? ». Chaque achat révèle la suivante avec une petite animation. La fin de partie sera revue plus tard ; priorité aux 15 premières minutes.
 - **Choix des couleurs des bâtiments** : désactivé sur tous les bâtiments. Le code est gardé, rien n'est supprimé.
+
+## DEC-167 — Moments à filmer avant 10 min (2026-12-12, 13 h 59)
+- **Pourboire à paliers** (remplace le simple ×5) : le plus souvent ×5, parfois ×25, très rarement ×120. L'effet grandit à chaque palier : pluie de billets, ralenti, son unique. C'est le 1er gros chiffre filmable, visé dès 2-3 min. Les fréquences sont simulées avant de coder, en vérifiant aussi les temps de remboursement.
+- **Car doré** : de temps en temps, une navette dorée arrive et tous ses passagers paient ×10, bien visible sur la place.
+- **Cap des 100 skieurs** : validé, en plus fort qu'annoncé.
+- **Client pressé** : à détailler avec le créateur avant de coder.
+- **Chamois qui coupe la file, chute comique** : en bonus, pas prioritaires.
+- **Roue de multiplicateurs** : abandonnée (nouveau système, et hasard payant possible).
