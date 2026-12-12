@@ -164,6 +164,9 @@ local function publish(player: Player, daily: DailyData)
 	player:SetAttribute(PATTR.DailyNextDay, daily.nextDay)
 	player:SetAttribute(PATTR.DailyStreak, daily.streak)
 	player:SetAttribute(PATTR.DailyReadyAt, readyAtFor(player, daily))
+	-- Relecture QA du 2026-12-12 : 1er cadeau retenu -> « Bientôt » côté client, sans minuteur (l'heure publiée est
+	-- repoussée sans fin par GiftMomentRules.HeldReadyAt : un compte à rebours bouclerait de 10:00 à 1:00).
+	player:SetAttribute(PATTR.DailyHeld, heldFirst(player, daily))
 	player:SetAttribute(PATTR.DecorsOwed, table.concat(daily.decorsOwed, ","))
 	-- Coffre de glace du prochain cadeau (genre de ChestOddsRequest, « Détails » avant l'ouverture).
 	local floor = DailyRules.IceGift(daily.streak)

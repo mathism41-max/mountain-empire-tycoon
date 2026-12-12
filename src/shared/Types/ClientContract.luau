@@ -219,6 +219,10 @@ local PlayerAttributes = table.freeze({
 	DailyNextDay = "DailyNextDay", -- number : prochain jour du cadeau (1..7)
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
+	-- Relecture QA du 2026-12-12 (DailyGiftService) : boolean, vrai tant que le serveur RETIENT le tout 1er cadeau
+	-- (DEC-155, moment du besoin pas encore venu) ; DailyReadyAt est alors repoussée sans fin et n'est pas un vrai
+	-- minuteur : le client affiche « Bientôt » sans compte à rebours. Faux sinon. Affichage seulement.
+	DailyHeld = "DailyHeld",
 	DecorsOwed = "DecorsOwed", -- string : décorations offertes à poser (genres séparés par des virgules)
 	-- DEC-119 / DEC-120 : string : coffre de glace du PROCHAIN cadeau ("IceEpic" | "IceKey", genre de ChestOddsRequest),
 	-- "" sinon ou si les coffres sont éteints pour le joueur. Sert à montrer « Détails » avant l'ouverture du cadeau.

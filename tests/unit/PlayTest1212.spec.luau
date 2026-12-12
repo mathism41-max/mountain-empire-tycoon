@@ -14,6 +14,8 @@ local MarcelRules = require(Shared.Utilities.MarcelRules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local SpotRules = require(Shared.Utilities.SpotRules)
 local Station = require(Shared.Types.Station)
+local StationModels = require(Shared.Config.StationModels)
+local StationModelsTypes = require(Shared.Types.StationModels)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local VisitorPlaces = require(Shared.Utilities.VisitorPlaces)
 local VisitorTypes = require(Shared.Types.Visitor)
@@ -89,6 +91,23 @@ local function record(id: number, kind: string, spotId: string): BuildingRecord
 		colors = { 0, 0, 0 },
 		fineRot = 0,
 		spot = spotId,
+	}
+end
+
+-- Bâtiment SANS emplacement (ancienne pose libre) au point (x, z) en mètres.
+local function loose(id: number, kind: string, x: number, z: number): BuildingRecord
+	return {
+		id = id,
+		kind = kind :: any,
+		x = x * S,
+		z = z * S,
+		rot = 0,
+		level = 1,
+		paid = 0,
+		gifted = false,
+		colors = { 0, 0, 0 },
+		fineRot = 0,
+		spot = nil,
 	}
 end
 
@@ -251,6 +270,173 @@ return function(test: TestKit.TestFn)
 			end
 			True(ValleyTemplate.Emplacements.Shop_3 ~= nil, "Shop_3 gardé dans le gabarit (identifiants sauvegardés)")
 		end)
+	end)
+
+	-- Relecture QA du 2026-12-12 (défaut 1) : le bâtiment SANS emplacement passe avant celui qui est déjà logé sur un
+	-- emplacement fermé ; avant, le point photo de Shop_3 (id 1) prenait Shop_4, la dernière place libre, et les casiers
+	-- sans emplacement (id 2) étaient remboursés.
+	test("Rattachement : un bâtiment sans emplacement passe avant celui d'un emplacement fermé", function()
+		with(true, function()
+			local photo = record(1, "PhotoSpot", "Shop_3")
+			local lockers = loose(2, "SkiLockers", 10, -40)
+			local buildings = {
+				photo,
+				lockers,
+				record(3, "SkiLockers", "Shop_1"),
+				record(4, "PhotoSpot", "Shop_2"),
+			}
+			local result = SpotRules.Reconcile(buildings)
+			Equal(#result.refunds, 0, "rien de remboursé")
+			Equal(#buildings, 4, "rien de retiré")
+			Equal(lockers.spot, "Shop_4", "le bâtiment sans emplacement prend la dernière place ouverte")
+			Equal(photo.spot, "Shop_3", "le point photo reste sur l'emplacement fermé, faute de place")
+			Equal(#SpotRules.Reconcile(buildings).changes, 0, "2e passage : plus rien ne change")
+		end)
+	end)
+
+	test("Rattachement : la buvette posée sur Shop_3 va sur Shop_N, sa place réservée", function()
+		with(true, function()
+			local wine = record(1, "MulledWineStand", "Shop_3")
+			local buildings = { wine, record(2, "SkiLockers", "Shop_1") }
+			local result = SpotRules.Reconcile(buildings)
+			Equal(#result.refunds, 0, "rien de remboursé")
+			Equal(wine.spot, "Shop_N", "buvette sur la place de la buvette")
+			local shopN = SpotRules.GetSpot("Shop_N") :: any
+			local center = SpotRules.Center(shopN)
+			Equal(wine.x, center.X, "x de Shop_N")
+			Equal(wine.z, center.Y, "z de Shop_N")
+			Equal(wine.rot, shopN.rot, "cran de Shop_N")
+			Equal(#SpotRules.Reconcile(buildings).changes, 0, "2e passage : plus rien ne change")
+			-- Buvette sans emplacement : Shop_N aussi, même avec un Shop ouvert libre.
+			local loneWine = loose(5, "MulledWineStand", 72, -30) -- sur Shop_2 (libre)
+			SpotRules.Reconcile({ loneWine })
+			Equal(loneWine.spot, "Shop_N", "la buvette préfère sa place réservée")
+		end)
+	end)
+
+	test(
+		"Rattachement : location sur Rental_A (fermé) -> Rental ouvert ; repli sur Rental_A faute de place",
+		function()
+			with(true, function()
+				local rental = record(1, "Rental", "Rental_A")
+				local buildings = { rental }
+				local result = SpotRules.Reconcile(buildings)
+				Equal(#result.refunds, 0, "rien de remboursé")
+				True(rental.spot ~= "Rental_A", `sortie de Rental_A ({rental.spot})`)
+				Equal(NewStartLayout.IsSpotDisabled(rental.spot :: string), false, "emplacement ouvert")
+				Equal(#SpotRules.Reconcile(buildings).changes, 0, "2e passage : plus rien ne change")
+				-- Défaut 2 : tous les Rental ouverts pris, une location sans emplacement va sur Rental_A au lieu d'être
+				-- remboursée.
+				local full = {
+					record(1, "Rental", "Rental_B"),
+					record(2, "Rental", "Rental_C"),
+					record(3, "Rental", "Rental_N"),
+				}
+				local extra = loose(4, "Rental", 0, -40)
+				table.insert(full, extra)
+				local again = SpotRules.Reconcile(full)
+				Equal(#again.refunds, 0, "rien de remboursé")
+				Equal(extra.spot, "Rental_A", "repli sur l'emplacement fermé libre")
+				Equal(#SpotRules.Reconcile(full).changes, 0, "2e passage : plus rien ne change")
+			end)
+		end
+	)
+
+	test("Rattachement : repli sur Shop_3 puis Shop_N, remboursé seulement sans aucune place ; idempotent", function()
+		with(true, function()
+			local buildings = {
+				record(1, "SkiLockers", "Shop_1"),
+				record(2, "PhotoSpot", "Shop_2"),
+				record(3, "SkiLockers", "Shop_4"),
+				loose(4, "PhotoSpot", 25, -90), -- près de Shop_3
+				loose(5, "SkiLockers", 25, -90),
+				loose(6, "PhotoSpot", 25, -90),
+			}
+			local result = SpotRules.Reconcile(buildings)
+			Equal(buildings[4].spot, "Shop_3", "1er repli : emplacement fermé libre")
+			Equal(buildings[5].spot, "Shop_N", "2e repli : emplacement réservé libre")
+			Equal(#result.refunds, 1, "un seul remboursé : plus aucune place")
+			Equal(result.refunds[1].id, 6, "le dernier par identifiant")
+			Equal(#buildings, 5, "retiré de la liste")
+			Equal(#SpotRules.Reconcile(buildings).changes, 0, "2e passage : plus rien ne change")
+		end)
+		-- Drapeau éteint : ni emplacement fermé ni réservé, remboursé comme avant.
+		with(false, function()
+			local buildings = {
+				record(1, "SkiLockers", "Shop_1"),
+				record(2, "PhotoSpot", "Shop_2"),
+				record(3, "SkiLockers", "Shop_3"),
+				record(4, "PhotoSpot", "Shop_4"),
+				loose(5, "PhotoSpot", 25, -90),
+			}
+			local result = SpotRules.Reconcile(buildings)
+			Equal(#result.refunds, 1, "ancien début : remboursé faute de place")
+			Equal(#SpotRules.Reconcile(buildings).changes, 0, "2e passage : plus rien ne change")
+		end)
+	end)
+
+	test("Plans des 10 modèles : chaque emplacement ouvert pour son genre, cibles distinctes", function()
+		with(true, function()
+			local kindOfSlot: { [string]: string } = {}
+			for kind, slot in StationModelsTypes.KindToBuilding do
+				kindOfSlot[slot] = kind
+			end
+			Equal(#StationModels.List, 10, "10 plans")
+			for _, spec in StationModels.List do
+				local targets: { [string]: string } = {}
+				for slot in spec.buildings do
+					local kind = kindOfSlot[slot]
+					local spotId = SpotRules.PlanSpot(spec.buildings :: any, slot, kind)
+					if spotId == nil then
+						True(false, `{spec.id}/{slot} : aucun emplacement`)
+						continue
+					end
+					True(SpotRules.GetSpot(spotId) ~= nil, `{spec.id}/{slot} : {spotId} existe`)
+					Equal(NewStartLayout.IsSpotDisabled(spotId), false, `{spec.id}/{slot} : {spotId} ouvert`)
+					if kind ~= nil then
+						Equal(
+							SpotRules.IsOffFor(spotId, kind),
+							false,
+							`{spec.id}/{slot} : {spotId} en service pour {kind}`
+						)
+					end
+					Nil(targets[spotId], `{spec.id} : {spotId} visé par {slot} et {targets[spotId]}`)
+					targets[spotId] = slot
+				end
+			end
+		end)
+	end)
+
+	test("Shop_N : pose et déplacement refusés pour tout autre genre que la buvette", function()
+		with(true, function()
+			local context = {
+				buildings = {},
+				phase = "FreeBuild",
+				stationOpen = true,
+				stars = 99,
+				balance = 1_000_000_000,
+			} :: any
+			for _, kind in { "PhotoSpot", "SkiLockers" } do
+				local ok, why = SpotRules.CheckBuild(context, kind, "Shop_N")
+				Equal(ok, false, `{kind} sur Shop_N`)
+				Equal(why, "SpotInvalid", `{kind} sur Shop_N : SpotInvalid`)
+			end
+			local wineOk = SpotRules.CheckBuild(context, "MulledWineStand", "Shop_N")
+			Equal(wineOk, true, "la buvette se pose sur Shop_N")
+			context.buildings = { record(7, "PhotoSpot", "Shop_1"), record(8, "MulledWineStand", "Shop_2") }
+			local moved, moveWhy = SpotRules.CheckMove(context, 7, "Shop_N")
+			Equal(moved, false)
+			Equal(moveWhy, "SpotInvalid", "point photo vers Shop_N refusé")
+			Equal((SpotRules.CheckMove(context, 8, "Shop_N")), true, "buvette vers Shop_N acceptée")
+		end)
+		with(false, function()
+			Equal(SpotRules.IsOffFor("Shop_3", "PhotoSpot"), false, "drapeau éteint : rien n'est hors service")
+		end)
+	end)
+
+	test("Cadeau : DailyHeld publié dans le contrat client", function()
+		local ClientContract = require(Shared.Types.ClientContract)
+		Equal(ClientContract.PlayerAttributes.DailyHeld, "DailyHeld")
 	end)
 
 	-- ===== 4. Cadeau du jour =====

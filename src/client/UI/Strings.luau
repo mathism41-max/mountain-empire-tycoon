@@ -2554,6 +2554,7 @@ Strings.Refonte = table.freeze({
 		-- Boost épuisé : quand il revient (cadeau du jour qui le contient). Une ligne de 120 px sous la tuile.
 		BoostInGift = "Dans le cadeau",
 		BoostIn = "Dans {time}",
+		BoostSoon = "Bientôt", -- 1er cadeau retenu par le serveur (DailyHeld) : pas de minuteur
 		BoostDay = "Jour {day}", -- précédé du pictogramme cadeau (étiquette d'une ligne, relecture ui-ux constat 7)
 		Hours = "{n} h",
 		Minutes = "{n} min",
@@ -2734,6 +2735,7 @@ Strings.Refonte = table.freeze({
 		Close = "Fermer",
 		Streak = "Série : {n} jours",
 		NextIn = "Prochain cadeau dans {time}",
+		NextSoon = "Prochain cadeau : bientôt", -- 1er cadeau retenu par le serveur (DailyHeld)
 		Party = "Fête · {min} min",
 		Speed = "Vitesse · {min} min",
 		-- Jour avec argent ET boost (DEC-061 : jour 1 = argent + Vitesse ; jour 6 = argent + Fête). Carte de 110 px.

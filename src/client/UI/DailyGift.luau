@@ -393,7 +393,12 @@ local function refresh()
 		claim.Visible = false
 		later.Text = D.Close
 		local left = RefonteView.GiftWait() -- au plus 10 min pendant l'accueil (DEC-110)
-		countdown.Text = if known then Strings.Fill(D.NextIn, { time = RefonteView.Clock(left) }) else ""
+		-- Relecture QA du 2026-12-12 : 1er cadeau retenu par le serveur (DailyHeld) : « bientôt », sans minuteur.
+		if player:GetAttribute(ATTR.DailyHeld) == true then
+			countdown.Text = D.NextSoon
+		else
+			countdown.Text = if known then Strings.Fill(D.NextIn, { time = RefonteView.Clock(left) }) else ""
+		end
 	end
 	local stock = RefonteView.BoostStock()
 	for kind, row in boostRows do
@@ -954,6 +959,7 @@ function DailyGift.Init(dependencies: Deps)
 			ATTR.DailyNextDay,
 			ATTR.DailyStreak,
 			ATTR.DailyReadyAt,
+			ATTR.DailyHeld, -- 1er cadeau retenu : « bientôt » sans minuteur
 			ATTR.BoostStock,
 			ATTR.PartyEndsAt,
 			ATTR.SpeedEndsAt,

@@ -492,6 +492,11 @@ local function emptyBoostText(kind: "Party" | "Speed"): (string, boolean)
 	if offset > 0 then
 		return Strings.Fill(S.Hud.BoostDay, { day = day }), true
 	end
+	-- Relecture QA du 2026-12-12 : 1er cadeau retenu par le serveur (DailyHeld) : « Bientôt », jamais un minuteur
+	-- (l'heure publiée est repoussée sans fin : le compte à rebours bouclait de 10:00 à 1:00).
+	if player:GetAttribute(ATTR.DailyHeld) == true then
+		return S.Hud.BoostSoon, false
+	end
 	local wait = RefonteView.GiftWait() -- au plus 10 min pendant l'accueil (DEC-110)
 	if wait <= 0 then
 		return S.Hud.BoostInGift, false
@@ -1574,6 +1579,7 @@ function RefonteHud.Init(dependencies: Deps)
 			refreshBuildTile() -- test PS5 du 2026-12-12 : Boutique montrée dès que le 1er cadeau est prêt
 		end,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
+		[ATTR.DailyHeld] = refreshBoosts, -- 1er cadeau retenu : « Bientôt » au lieu du minuteur
 		[ATTR.DailyStreak] = function()
 			refreshBoosts() -- DEC-146 : le contenu se lit à la série
 			refreshBuildTile() -- DEC-156 : Boutique montrée après le 1er cadeau
