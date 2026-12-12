@@ -83,6 +83,12 @@ GuideSeenRules.Ids = table.freeze({
 	"Card6",
 	"Card7",
 	"Card8",
+	-- 39-42 : présentation des boutons du HUD quand ils apparaissent au nouveau début (test PS5 du 2026-12-11 : menus
+	-- jamais vus ; Utilities/SpotlightRules, UI/Refonte).
+	"HintTileJournal",
+	"HintTileMap",
+	"HintTileStation",
+	"HintTileBuild",
 })
 
 assert(

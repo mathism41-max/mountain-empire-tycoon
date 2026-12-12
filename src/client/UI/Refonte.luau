@@ -91,6 +91,7 @@ local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Ci
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local GuideUi = require(Shared:WaitForChild("Config"):WaitForChild("GuideUi"))
 local HeritageCinematic = require(Shared:WaitForChild("Config"):WaitForChild("HeritageCinematic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
@@ -130,6 +131,7 @@ local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
@@ -228,6 +230,10 @@ local dailyHeld = false
 local pendingReveals: { string } = {}
 -- Nouveau début : interface qui apparaît bouton par bouton (UI/HudRevealRules ; docs/ui/NOUVEAU_DEBUT_INTERFACE.md §5).
 local hudReveal = HudRevealRules.New()
+-- Boutons apparus AVEC leur animation pendant cette session (nouveau début) : présentés par un écran grisé (aide
+-- HintTile<clé> du projecteur, test PS5 du 2026-12-11). Joueur qui revient : rien (ses boutons étaient déjà là).
+local introducedTiles: { [string]: boolean } = {}
+local TILE_HINTS = table.freeze({ "Journal", "Map", "Station", "Build" })
 local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
@@ -333,10 +339,15 @@ local function chooseKind(): string?
 	-- ouvrable après le Réveil.
 	-- Nouveau début, lot 3 (drapeau NewStart) : l'objet suggéré par le serveur (attribut HintPad, l'arche de Welcome2 à
 	-- Welcome10) garde son invite pendant le Réveil : la consigne n'y est plus une plaque au sol.
+	-- Test PS5 des 2 joueurs (2026-12-11, « Améliorer » et « Acheter » en même temps) : une plaque à acheter proche, au
+	-- moins aussi proche que l'objet, passe d'abord (UpgradeHintRules.YieldToBuy) : pas d'invite « Améliorer ».
 	local building = UpgradePanel.GetOffer()
 	if building then
 		local hinted = NewStartLayout.IsOn() and building.model:GetAttribute("HintPad") ~= nil
-		if UpgradeHintRules.PromptAllowed(RefonteView.Phase(), hinted) then
+		local feet = RefonteView.CharacterPosition()
+		local upgradeDistance = if feet then RefonteView.Flat(feet, building.position) else math.huge
+		local yield = UpgradeHintRules.YieldToBuy(PadGuide.NearestBuyDistance(), upgradeDistance, GuideUi.BuyFirstStuds)
+		if UpgradeHintRules.PromptAllowed(RefonteView.Phase(), hinted) and not yield then
 			return "Upgrade"
 		end
 	end
@@ -931,13 +942,15 @@ local function heritageSeen(): boolean
 end
 
 -- File des nouveautés retenue (réparation, cinématique, calme) : le délai de secours des boutons ne court pas (I-1).
--- File introuvable ou en erreur : libre (le délai court, rien ne reste caché).
+-- Test PS5 et Play du 2026-12-11 (les 3 boutons apparus d'un coup après une période sans entrée) : joueur ABSENT aussi
+-- (aucune entrée depuis NoveltyQueue AbsentSeconds, fenêtre en arrière-plan) : la file est en pause, le délai de secours
+-- ne doit pas courir pendant ce temps. File introuvable ou en erreur : libre (le délai court, rien ne reste caché).
 local function noveltyHeld(): boolean
 	local queue = novelty()
 	if queue == nil then
 		return false
 	end
-	for _, method in { "IsBlocked", "InCalm" } do
+	for _, method in { "IsBlocked", "InCalm", "IsAbsent" } do
 		local fn = queue[method]
 		if typeof(fn) == "function" then
 			local ok, result = pcall(fn)
@@ -952,7 +965,8 @@ end
 -- Nouveau début : le bouton apparaît avec son animation (rebond depuis 60 %, son ; « Réduire les mouvements » : son
 -- seul), sa compagne aussi (la réputation avec la Carte).
 local function revealAnimated(key: string)
-	HudRevealRules.MarkShown(hudReveal, key)
+	HudRevealRules.MarkShown(hudReveal, key, os.clock())
+	introducedTiles[key] = true
 	RefonteHud.SetRevealed(key, true, true)
 	local companion = HudRevealRules.Companions[key]
 	if companion then
@@ -979,8 +993,9 @@ local function tickHudReveal()
 		end
 	end
 	-- Rien ne reste caché indéfiniment : délai de secours expiré (HudRevealRules.ForceSeconds de file libre, plafond
-	-- CeilingSeconds) -> montré quand même, AVEC son animation (QA I-1) ; un seul par passage (pas trois rebonds d'un coup).
-	local overdue = HudRevealRules.Overdue(hudReveal, os.clock())[1]
+	-- CeilingSeconds) -> montré quand même, AVEC son animation (QA I-1). Un par un : au moins ForceSpacingSeconds après
+	-- l'apparition précédente (Play du 2026-12-11 : un par passage de 0,2 s faisait trois rebonds d'un coup).
+	local overdue = HudRevealRules.NextForced(hudReveal, os.clock())
 	if overdue then
 		local index = table.find(pendingReveals, overdue)
 		if index then
@@ -1247,7 +1262,22 @@ function Refonte.Init(dependencies: Deps)
 	})
 	UpgradePanel.Init(common :: any)
 	-- Nouveau début, lot 3 (drapeau NewStart ; éteint : rien n'est créé) : flèche verte au-dessus des objets.
-	UpgradeArrows.Init({ isBlocked = isBlocked, getUiScalePreference = deps.getUiScalePreference })
+	UpgradeArrows.Init({
+		isBlocked = isBlocked,
+		getUiScalePreference = deps.getUiScalePreference,
+		buyDistance = PadGuide.NearestBuyDistance, -- test PS5 du 2026-12-11 : l'achat proche passe d'abord
+	})
+	-- Test PS5 du 2026-12-11 : chaque bouton apparu au nouveau début est présenté une fois (écran grisé sur le bouton,
+	-- une phrase, un appui pour passer ; Controllers/SpotlightController décide du moment et du « déjà vu »). Rien tant
+	-- qu'une fenêtre est ouverte (le bouton n'est pas à l'écran, SpotlightBridge.Visible).
+	for _, key in TILE_HINTS do
+		SpotlightBridge.Track(`HintTile{key}`, function(): GuiObject?
+			if not introducedTiles[key] or RefonteKit.OpenCount() > 0 then
+				return nil
+			end
+			return RefonteHud.TileGui(key)
+		end)
+	end
 	SpotPads.Init(common :: any)
 	-- Arbre v2, lot 1 : moments forts de l'arbre (bannière, vue sur l'endroit) et gestes des signatures B.
 	TreeMoments.Init({

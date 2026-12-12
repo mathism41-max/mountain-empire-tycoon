@@ -109,6 +109,15 @@ function NewStartLayout.VisitorExit(): Vector2
 	return if NewStartLayout.IsOn() then LAYOUT.shuttleStop.pickUp else ValleyTemplate.VisitorExit
 end
 
+-- Test PS5 du 2026-12-11 (passants dans le grand sapin) : obstacles ronds que la marche des visiteurs contourne
+-- (mètres : grand sapin et feu de camp de la place) et marge en plus de leur rayon. Drapeau éteint : nil (inchangé).
+function NewStartLayout.WalkObstacles(): ({ { center: Vector2, radius: number } }?, number)
+	if not NewStartLayout.IsOn() then
+		return nil, 0
+	end
+	return { LAYOUT.plazaTree, LAYOUT.campfire }, NewStart.VisitorClearanceMeters
+end
+
 function NewStartLayout.Alleys(): { Spots.Alley }
 	return if NewStartLayout.IsOn() then LAYOUT.alleys else ValleyTemplate.Alleys
 end

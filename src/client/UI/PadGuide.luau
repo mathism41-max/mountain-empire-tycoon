@@ -16,6 +16,12 @@
 -- - Guidage : cible = bouton abordable (chantier d'abord), sinon guichet où un client attend depuis 10 s sans
 --   personne pour le servir, sinon le bouton abordable le plus tôt (empreintes plus pâles). Recalcul 2 fois par
 --   seconde ; boucle à 10 Hz (maintien, flèche de bord) ; aucune boucle par image.
+-- - Test PS5 des 2 joueurs (2026-12-11, Lead Luau, À RELIRE par ui-ux) : chemin de pas CONTINU jusqu'à la cible
+--   (Utilities/GuideTrailRules, Config/GuideUi.Trail) : pas numérotés depuis la cible (immobiles quand le joueur marche),
+--   fondu d'entrée et de sortie au lieu d'un saut, levés au-dessus du relief rendu du Terrain, vague lumineuse vers la
+--   cible (sauf « Réduire les mouvements »), pool de TrailMax empreintes réutilisées (stepTrail, 10 Hz). Panneaux de
+--   prix -30 % (Config/GuideUi.PadCard). Plaque à acheter la plus proche exposée (NearestBuyDistance) : « Améliorer »
+--   lui cède la place.
 -- - Caché pendant une fenêtre, une cinématique, la construction ou la conduite (deps.isBlocked). Mouvements réduits :
 --   chevron fixe, pièces sans animation.
 -- - Rien n'existe (attributs ou boutons absents, serveur B2 pas branché) : rien n'est affiché, aucune erreur.
@@ -71,6 +77,8 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local GuideTrailRules = require(Shared:WaitForChild("Utilities"):WaitForChild("GuideTrailRules"))
+local GuideUi = require(Shared:WaitForChild("Config"):WaitForChild("GuideUi"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
@@ -113,10 +121,10 @@ local OFFER_RADIUS = 14 -- studs : invite « [Carré] Acheter » face au bouton
 local CARD_MAX_DISTANCE = 100 -- studs : panneau visible jusqu'à 40 m (REFONTE §6)
 local CARD_SIZE = Vector2.new(240, 96) -- pixels de référence 720 (mis à l'échelle de l'écran)
 -- 4e essai du créateur (PS5, 2026-12-10) : « diminuer un petit peu la taille des petites bulles au-dessus des plaques ».
--- Panneau à 75 % de l'échelle de l'écran (-25 %), jamais sous 0,75 (plancher de Components.worldScale : rien ne rétrécit
--- sur un petit écran). Les textes gardent leur plafond en pixels écran (prix 36, nom et état 18) : à 1080p, cadre
--- 270 × 108 px au lieu de 360 × 144, prix et nom aussi gros qu'avant.
-local CARD_SHRINK = 0.75
+-- Test PS5 des 2 joueurs (2026-12-11) : encore trop gros, -30 % : Config/GuideUi.PadCard (échelle de l'écran × 0,525,
+-- plancher 0,55 ; à 1080p, cadre 189 × 76 px au lieu de 270 × 108, prix à 28 px).
+local CARD_SHRINK = GuideUi.PadCard.Shrink
+local CARD_MIN_SCALE = GuideUi.PadCard.MinScale
 local CARD_OFFSET = Vector3.new(0, 8, 0) -- studs au-dessus de la plaque (StudsOffsetWorldSpace)
 local HUD_HYSTERESIS = 12 -- px : un panneau caché par le HUD ne revient qu'une fois bien dégagé (pas de clignotement)
 -- Flèche de bord : demi-taille (84 px) et écarts au HUD en pixels de référence 720 (Utilities/HudLayout).
@@ -126,8 +134,7 @@ local EDGE_LEFT = HudLayout.MarginX + HudLayout.Tile + EDGE_GAP -- colonne d'ic�
 local EDGE_RIGHT = HudLayout.MarginX + HudLayout.BoostLabelWidth + EDGE_GAP -- boosts et leurs étiquettes
 local EDGE_TOP = HudLayout.MarginY + 64 + 40 + EDGE_GAP -- planche (56) + prochain achat (40)
 local EDGE_BOTTOM = HudLayout.MarginY + 72 + 10 + 44 + EDGE_GAP -- solde (72) + skieurs (44)
-local FOOT_STEP = 3.5 -- studs entre deux empreintes
-local FOOT_MAX = 18
+local TRAIL = GuideUi.Trail -- chemin de pas (test PS5 du 2026-12-11) : Utilities/GuideTrailRules
 local CLOSE_ENOUGH = PlazaLoopRules.FootprintsClearMeters * World.StudsPerMeter -- 7,5 studs (3 m) : les empreintes s'effacent, le bouton suffit
 local HINT_SECONDS = 10 -- sans achat alors qu'un bouton est abordable : indice (REFONTE §5)
 local PENDING_SECONDS = 2.5 -- attente de la réponse du serveur
@@ -205,6 +212,7 @@ local holdSoundPlayed = false
 local lastPurchase = os.clock()
 local hintPlayed = false
 local offer: Offer? = nil
+local nearBuy: number? = nil -- distance (studs, à plat) de la plaque à acheter la plus proche ; nil : aucune
 local tickCount = 0
 local cardScale = 1
 -- Consigne toujours à jour (2e essai du créateur, 2026-12-10 : « Cabane de location · 8 € » restait affiché plusieurs
@@ -226,8 +234,25 @@ local guideIcon = "Star"
 local guidePale = false
 local chevron: BillboardGui? = nil
 local chevronAnchor: Part? = nil
-local footprints: { PadModels.Marker } = {}
-local arrowMarker: PadModels.Marker? = nil
+-- Chemin de pas (test PS5 du 2026-12-11, Utilities/GuideTrailRules) : cible voulue (posée 2 fois par seconde par le
+-- choix de la cible), pool d'emplacements (empreintes, puis la flèche de fin), animé à 10 Hz par stepTrail.
+type TrailSlot = {
+	marker: PadModels.Marker?,
+	key: number?,
+	position: Vector2?, -- position à plat posée
+	cframe: CFrame?,
+	alpha: number, -- opacité 0..1 (fondu)
+	written: number, -- dernière transparence écrite
+	groundAt: Vector2?, -- point du dernier rayon vers le sol, hauteur et normale trouvées
+	groundY: number?,
+	normal: Vector3?,
+}
+local trail = {
+	target = nil :: Vector3?,
+	hint = false,
+	slots = {} :: { TrailSlot },
+	arrow = { alpha = 0, written = 1 } :: TrailSlot,
+}
 local edgeGui: ScreenGui? = nil
 local edgeArrow: Frame? = nil
 local edgeIcon: Frame? = nil
@@ -317,9 +342,9 @@ end
 
 -- ===== Panneau flottant d'un bouton (BillboardGui à taille fixe à l'écran, à l'échelle de l'écran) =====
 
--- Échelle du panneau : celle de l'écran (cardScale, qui sert aussi aux marges de la flèche de bord) × 0,75, plancher 0,75.
+-- Échelle du panneau : celle de l'écran (cardScale, qui sert aussi aux marges de la flèche de bord) × Config/GuideUi.
 local function cardSize(): number
-	return math.max(0.75, cardScale * CARD_SHRINK)
+	return math.max(CARD_MIN_SCALE, cardScale * CARD_SHRINK)
 end
 
 local function createView(info: RefonteView.PadInfo): PadView
@@ -686,55 +711,56 @@ local function interactKeyHeld(): boolean
 	return false
 end
 
--- ===== Guidage : empreintes, chevron, flèche de bord =====
+-- ===== Guidage : chemin de pas, chevron, flèche de bord =====
 
-local function groundY(x: number, z: number, fallback: number): number
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
+-- Test PS5 des 2 joueurs (2026-12-11) : « les pas bleus étaient visibles sur 2-3 m puis invisibles, ils laguent, se
+-- téléportent ». Causes et règles : Utilities/GuideTrailRules. Les pas vont maintenant jusqu'à la cible (tour de la
+-- place compris), restent immobiles quand le joueur marche, s'effacent et réapparaissent en fondu, posés au-dessus du
+-- relief RENDU du Terrain ; une vague lumineuse les parcourt vers la cible (« Réduire les mouvements » : sans vague).
+
+local trailParams = RaycastParams.new()
+trailParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- Sol sous (x, z) : hauteur et normale (repli : `fallback`, verticale).
+local function groundAt(x: number, z: number, fallback: number): (number, Vector3)
 	local exclude: { Instance } = { clientFolder() }
 	if player.Character then
 		table.insert(exclude, player.Character)
 	end
-	params.FilterDescendantsInstances = exclude
-	local result = Workspace:Raycast(Vector3.new(x, fallback + 25, z), Vector3.new(0, -80, 0), params)
-	return if result then result.Position.Y else fallback
+	trailParams.FilterDescendantsInstances = exclude
+	local result = Workspace:Raycast(Vector3.new(x, fallback + 25, z), Vector3.new(0, -80, 0), trailParams)
+	if result then
+		return result.Position.Y, result.Normal
+	end
+	return fallback, Vector3.yAxis
 end
 
--- Empreinte n° index (MET_Pad_Footprint_A ou repli Neon), créée une fois puis réutilisée.
-local function footprint(index: number): PadModels.Marker
-	local existing = footprints[index]
+-- Marqueur d'un emplacement (MET_Pad_Footprint_A, MET_Pad_GuideArrow_A ou repli Neon), créé une fois puis réutilisé.
+local function slotMarker(slot: TrailSlot, kind: PadModels.MarkerKind): PadModels.Marker
+	local existing = slot.marker
 	if existing and existing.root.Parent then
 		return existing
 	end
-	local created = PadModels.NewMarker("Footprint", clientFolder())
-	footprints[index] = created
+	local created = PadModels.NewMarker(kind, clientFolder())
+	slot.marker = created
+	slot.written = 1
+	slot.cframe = nil -- marqueur recréé : reposé au prochain passage
 	return created
 end
 
--- Flèche de fin (MET_Pad_GuideArrow_A ou repli Neon) : remplace la dernière empreinte avant la plaque.
-local function arrow(): PadModels.Marker
-	local existing = arrowMarker
-	if existing and existing.root.Parent then
-		return existing
-	end
-	local created = PadModels.NewMarker("Arrow", clientFolder())
-	arrowMarker = created
-	return created
+-- Cible du chemin de pas (nil : les pas s'effacent en fondu). Appelée 2 fois par seconde par le guidage.
+local function drawFootprints(target: Vector3?, hint: boolean)
+	trail.target = target
+	trail.hint = hint
 end
 
--- Cache les empreintes à partir de `from` ; et la flèche, sauf si `keepArrow`.
-local function hideFootprints(from: number, keepArrow: boolean?)
-	for index = from, #footprints do
-		PadModels.SetMarkerTransparency(footprints[index], 1)
-	end
-	if not keepArrow and arrowMarker then
-		PadModels.SetMarkerTransparency(arrowMarker, 1)
-	end
+local function hideFootprints()
+	trail.target = nil
 end
 
--- Nouveau début (DEC-137 point 1, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §1) : sur la place, les empreintes suivent le
--- tour à sens unique (Config/NewStart.PlayerLoop, Utilities/PlazaLoopRules) : elles visent le prochain point de passage
--- au lieu d'aller tout droit. Hors de la place (ou drapeau éteint, vallée inconnue) : la cible, comme avant.
+-- Nouveau début (DEC-137 point 1, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §1) : sur la place, les pas suivent le tour à sens
+-- unique (Config/NewStart.PlayerLoop, Utilities/PlazaLoopRules), point de passage après point de passage jusqu'à la
+-- cible (GuideTrailRules.Chain). Hors de la place (ou drapeau éteint, vallée inconnue) : tout droit vers la cible.
 local plazaLoop, plazaOptions = PlazaLoopRules.Scaled(NewStart.PlayerLoop, World.StudsPerMeter)
 
 local function valleyOrigin(): CFrame?
@@ -746,55 +772,157 @@ local function valleyOrigin(): CFrame?
 	return if typeof(origin) == "CFrame" then origin else nil
 end
 
-local function loopWaypoint(target: Vector3, feet: Vector3): Vector3
-	local loop = plazaLoop
-	if loop == nil or not NewStartLayout.IsOn() then
-		return target
-	end
-	local origin = valleyOrigin()
-	if origin == nil then
-		return target
-	end
-	local from = origin:PointToObjectSpace(feet)
-	local to = origin:PointToObjectSpace(target)
-	local point, route = PlazaLoopRules.Route(loop, Vector2.new(from.X, from.Z), Vector2.new(to.X, to.Z), plazaOptions)
-	if route == "Direct" then
-		return target
-	end
-	return origin:PointToWorldSpace(Vector3.new(point.X, from.Y, point.Y))
+local function flat(point: Vector3): Vector2
+	return Vector2.new(point.X, point.Z)
 end
 
-local function drawFootprints(target: Vector3?, hint: boolean)
-	local feet = RefonteView.CharacterPosition()
-	if target == nil or feet == nil then
-		hideFootprints(1)
+-- Chemin à plat (repère du monde) des pieds à la cible.
+local function trailPath(target: Vector3, feet: Vector3): { Vector2 }
+	local loop = plazaLoop
+	local origin = if loop and NewStartLayout.IsOn() then valleyOrigin() else nil
+	if loop == nil or origin == nil then
+		return { flat(feet), flat(target) }
+	end
+	local goal = origin:PointToObjectSpace(target)
+	local goal2 = Vector2.new(goal.X, goal.Z)
+	local start = origin:PointToObjectSpace(feet)
+	local local2 = GuideTrailRules.Chain(function(from: Vector2): (Vector2, boolean)
+		local point, route = PlazaLoopRules.Route(loop, from, goal2, plazaOptions)
+		return point, route == "Direct"
+	end, Vector2.new(start.X, start.Z), goal2, TRAIL.MaxLegs)
+	local path: { Vector2 } = {}
+	for index, point in local2 do
+		-- Bouts exacts (pas d'arrondi du repère) ; points de passage remis dans le monde.
+		if index == 1 then
+			path[index] = flat(feet)
+		elseif index == #local2 then
+			path[index] = flat(target)
+		else
+			path[index] = flat(origin:PointToWorldSpace(Vector3.new(point.X, start.Y, point.Y)))
+		end
+	end
+	return path
+end
+
+-- Repère au sol d'un pas : pointe vers la cible, posé sur la pente, levé au-dessus du relief rendu. Le sol (un rayon)
+-- est gardé par emplacement tant que le pas ne bouge pas (aucun rayon par tick pour un pas immobile).
+local function stationFrame(
+	slot: TrailSlot,
+	station: GuideTrailRules.Station,
+	position: Vector2,
+	footY: number,
+	isArrow: boolean
+): CFrame
+	local side = Vector3.new(station.direction.X, 0, station.direction.Y):Cross(Vector3.yAxis)
+	local offset = if isArrow then 0 elseif station.key % 2 == 0 then 0.6 else -0.6
+	local spot = Vector2.new(position.X + side.X * offset, position.Y + side.Z * offset)
+	local cached = slot.groundAt
+	if cached == nil or (cached - spot).Magnitude > 0.05 or slot.groundY == nil then
+		local y, normal = groundAt(spot.X, spot.Y, footY - 2.5)
+		slot.groundAt, slot.groundY, slot.normal = spot, y, normal
+	end
+	local y = slot.groundY :: number
+	local normal = slot.normal or Vector3.yAxis
+	local lift = GuideTrailRules.Lift(station.fromStart, TRAIL)
+	local forward = Vector3.new(station.direction.X, 0, station.direction.Y)
+	-- Sur la pente : avant projeté sur le plan du sol (repli : à plat).
+	local along = forward - normal * forward:Dot(normal)
+	if along.Magnitude < 1e-3 or normal.Y < 0.5 then
+		along, normal = forward, Vector3.yAxis
+	end
+	local base = Vector3.new(spot.X, y, spot.Y) + normal * lift
+	return CFrame.lookAt(base, base + along.Unit, normal)
+end
+
+-- Un emplacement à ce tick : fondu, glissement ou nouvelle place (GuideTrailRules.Follow), puis transparence.
+local function stepSlot(
+	slot: TrailSlot,
+	want: GuideTrailRules.Station?,
+	kind: PadModels.MarkerKind,
+	footY: number,
+	base: number,
+	wave: boolean,
+	clock: number
+)
+	local action = GuideTrailRules.Follow(slot :: any, want, TRAIL)
+	if action == "Idle" then
 		return
 	end
-	target = loopWaypoint(target, feet)
-	local flat = Vector3.new(target.X - feet.X, 0, target.Z - feet.Z)
-	local distance = flat.Magnitude
-	if distance < CLOSE_ENOUGH then
-		hideFootprints(1)
-		return
+	local marker = slotMarker(slot, kind)
+	if action == "Follow" and want then
+		local placed = slot.position :: Vector2
+		local gap = (want.position - placed).Magnitude
+		local moved = gap > TRAIL.SnapStuds
+		local nextPosition = if moved then placed:Lerp(want.position, TRAIL.FollowShare) else want.position
+		local frame = stationFrame(slot, want, nextPosition, footY, kind == "Arrow")
+		local current = slot.cframe
+		if
+			current == nil
+			or (current.Position - frame.Position).Magnitude > TRAIL.LiftWriteStuds
+			or current.LookVector:Dot(frame.LookVector) < 0.995
+		then
+			PadModels.PlaceMarker(marker, frame)
+			slot.cframe = frame
+		end
+		slot.position = nextPosition
+		slot.alpha = math.min(1, slot.alpha + TRAIL.FadeStep)
+	elseif action == "FadeOut" then
+		slot.alpha = math.max(0, slot.alpha - TRAIL.FadeStep)
+	elseif action == "Place" and want then
+		local frame = stationFrame(slot, want, want.position, footY, kind == "Arrow")
+		PadModels.PlaceMarker(marker, frame)
+		slot.key, slot.position, slot.cframe = want.key, want.position, frame
+		slot.alpha = TRAIL.FadeStep
+	elseif action == "Release" then
+		slot.key, slot.position, slot.cframe = nil, nil, nil
 	end
-	local direction = flat.Unit
-	local side = direction:Cross(Vector3.yAxis)
-	local count = math.min(FOOT_MAX, math.floor((distance - CLOSE_ENOUGH * 0.5) / FOOT_STEP))
-	local transparency = if hint then 0.05 elseif guidePale then 0.65 else 0.3
-	-- La dernière position est la flèche (centrée, sans quinconce) ; les autres sont des empreintes.
-	local steps = math.max(count - 1, 0)
-	for index = 1, count do
-		local along = 2.5 + (index - 1) * FOOT_STEP
-		local isArrow = index == count
-		local offset = if isArrow then Vector3.zero else side * (if index % 2 == 0 then 0.6 else -0.6)
-		local point = feet + direction * along + offset
-		local y = groundY(point.X, point.Z, feet.Y - 2.5)
-		local base = Vector3.new(point.X, y + 0.05, point.Z)
-		local marker = if isArrow then arrow() else footprint(index)
-		PadModels.PlaceMarker(marker, CFrame.lookAt(base, base + direction))
+	-- Transparence : de 1 (caché) à `base` selon l'opacité, plus claire sur la crête de la vague.
+	local glow = base
+	if wave and want and slot.key == want.key then
+		glow -= TRAIL.WaveBoost * GuideTrailRules.Wave(want.fromEnd, clock, TRAIL)
+	end
+	local transparency = 1 - slot.alpha * (1 - math.clamp(glow, 0, 1))
+	if math.abs(transparency - slot.written) >= 0.01 or (transparency >= 1 and slot.written < 1) then
 		PadModels.SetMarkerTransparency(marker, transparency)
+		slot.written = transparency
 	end
-	hideFootprints(steps + 1, count > 0)
+end
+
+-- 10 Hz : chemin recalculé depuis les pieds (les pas restent où ils sont : numérotés depuis la cible).
+local function stepTrail()
+	local feet = RefonteView.CharacterPosition()
+	local target = trail.target
+	local wanted: { [number]: GuideTrailRules.Station } = {}
+	local arrowWant: GuideTrailRules.Station? = nil
+	local pool = math.max(4, math.floor(TRAIL.TrailMax))
+	if target and feet and (flat(target) - flat(feet)).Magnitude >= CLOSE_ENOUGH then
+		for _, station in GuideTrailRules.Stations(trailPath(target, feet), TRAIL) do
+			if station.key == 0 then
+				arrowWant = station
+			else
+				wanted[station.key % pool + 1] = station
+			end
+		end
+	end
+	local base = if trail.hint
+		then TRAIL.Transparency.Hint
+		elseif guidePale then TRAIL.Transparency.Pale
+		else TRAIL.Transparency.Normal
+	local wave = not Components.reducedMotion()
+	local clock = os.clock()
+	local footY = if feet then feet.Y else 0
+	for index = 1, pool do
+		local slot = trail.slots[index]
+		if slot == nil then
+			if wanted[index] == nil then
+				continue -- jamais servi : rien à créer
+			end
+			slot = { alpha = 0, written = 1 }
+			trail.slots[index] = slot
+		end
+		stepSlot(slot, wanted[index], "Footprint", footY, base, wave, clock)
+	end
+	stepSlot(trail.arrow, arrowWant, "Arrow", footY, base, wave, clock)
 end
 
 local function ensureChevron(): BillboardGui
@@ -942,7 +1070,7 @@ end
 
 local function hideGuide()
 	guideTarget = nil
-	hideFootprints(1)
+	hideFootprints()
 	if chevron then
 		chevron.Enabled = false
 	end
@@ -1255,8 +1383,12 @@ local function step()
 	local underRaw: PadView? = nil
 	local nearest: PadView? = nil
 	local nearestDistance = OFFER_RADIUS
+	-- Doublons (test PS5 du 2026-12-11) : plaque à acheter la plus proche (ouverte, pas achetée) ; l'invite « Améliorer »
+	-- et la flèche verte lui cèdent la place (UpgradeHintRules.YieldToBuy, lu par UI/Refonte et UI/UpgradeArrows).
+	local buyDistance: number? = nil
 	if feet then
-		for _, view in views do
+		local clock = os.clock()
+		for id, view in views do
 			local distance = RefonteView.Flat(feet, view.info.position)
 			if onPlate(view.info.cframe, view.info.half, feet) then
 				underRaw = view
@@ -1264,8 +1396,17 @@ local function step()
 			if not blocked and distance < nearestDistance and view.info.serverState == "Open" then
 				nearest, nearestDistance = view, distance
 			end
+			if
+				not blocked
+				and view.info.serverState == "Open"
+				and not OneCueRules.IsBought(fresh.bought, id, clock, BOUGHT_SECONDS)
+				and (buyDistance == nil or distance < buyDistance)
+			then
+				buyDistance = distance
+			end
 		end
 	end
+	nearBuy = buyDistance
 	local under = if blocked then nil else underRaw
 	-- Réarmement : hors de toute plaque ET loin de l'endroit de la dernière tentative (le bouton acheté peut
 	-- disparaître une image avant que le suivant apparaisse au même endroit) ; touche relâchée.
@@ -1560,6 +1701,12 @@ function PadGuide.Init(dependencies: Deps)
 		local muted = 0
 		while started do
 			local ok, err = xpcall(step, debug.traceback)
+			-- Chemin de pas : animé à chaque tick, même quand step() a rendu la main tôt (fondu de sortie compris).
+			if ok then
+				ok, err = xpcall(stepTrail, debug.traceback)
+			else
+				pcall(stepTrail)
+			end
 			if not ok then
 				local now = os.clock()
 				if now - lastWarn >= 10 then
@@ -1578,6 +1725,12 @@ end
 -- Bouton proposé à l'invite (le plus proche, ouvert), nil sinon.
 function PadGuide.GetOffer(): Offer?
 	return offer
+end
+
+-- Distance à plat (studs) de la plaque à acheter la plus proche (ouverte, pas encore achetée), nil s'il n'y en a pas
+-- ou si l'interface est bloquée. Test PS5 du 2026-12-11 : l'achat passe avant « Améliorer » (UpgradeHintRules.YieldToBuy).
+function PadGuide.NearestBuyDistance(): number?
+	return nearBuy
 end
 
 -- Carré face au bouton : achat immédiat, ou refus clair si trop cher (« Encore 12,40 € »).

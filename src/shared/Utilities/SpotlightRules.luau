@@ -67,6 +67,15 @@ SpotlightRules.Notions = table.freeze({
 	table.freeze({ id = "HintPad", form = "World", delay = FIRST }) :: NotionSpec, -- « Marche sur la plaque »
 	table.freeze({ id = "HintServe", form = "World", delay = FIRST }) :: NotionSpec, -- « Encaisse les clients »
 	table.freeze({ id = "HintHire", form = "World", delay = FIRST }) :: NotionSpec, -- « Embauche Léa »
+	-- Test PS5 des 2 joueurs (2026-12-11, « jamais vu le menu Améliorations ni les onglets ») : les aides d'interface
+	-- n'éclairaient qu'un bouton DANS un menu déjà ouvert (HintUpgrade : fiche ouverte ; HintSkill : arbre affiché) ou
+	-- attendaient le 1er point de compétence (HintSkillOpen). Chaque bouton du HUD qui apparaît au nouveau début
+	-- (UI/HudRevealRules : Quêtes, Carte, Améliorations, puis Construire) est maintenant présenté par un écran grisé, une
+	-- phrase, un appui pour passer, une seule fois (UI/Refonte le demande à l'apparition animée du bouton).
+	table.freeze({ id = "HintTileJournal", form = "Ui", delay = FIRST }) :: NotionSpec, -- « Tes quêtes »
+	table.freeze({ id = "HintTileMap", form = "Ui", delay = FIRST }) :: NotionSpec, -- « La carte »
+	table.freeze({ id = "HintTileStation", form = "Ui", delay = FIRST }) :: NotionSpec, -- « Améliorations »
+	table.freeze({ id = "HintTileBuild", form = "Ui", delay = FIRST }) :: NotionSpec, -- « Construire »
 	table.freeze({ id = "HintUpgrade", form = "Ui", delay = FIRST }) :: NotionSpec, -- « Plus beau = plus de clients »
 	-- 1re compétence en DEUX temps (demande ui-ux) : d'abord l'icône « Ma station » du HUD (8 s), puis, menu ouvert, la
 	-- 1re compétence de l'arbre (3 s : le joueur vient de suivre l'aide). Un clic sur l'icône ne marque que le 1er temps.
