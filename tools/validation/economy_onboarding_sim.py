@@ -46,6 +46,11 @@ NS_BEFORE_163 et contrôles « DEC-163 » (NOUVEAU_DEBUT_ECONOMIE §13).
 Léa vers 6 min (2026-12-12, demande du créateur : « un tout petit peu plus tôt », ni 2:30 ni 10:20) : Léa (HireTickets)
 avancée après le comptoir du café et Welcome8, 7 000 € ; location niveau 2 à 9 500 € ; avant/après contre
 NS_BEFORE_LEA6 et contrôles « Léa vers 6 min » (NOUVEAU_DEBUT_ECONOMIE §13.8).
+
+DEC-165 (2026-12-12, test PS5 du créateur à midi : « 1re amélioration du téléski en plaque vers 2-3 min ») : TBar1
+(« Perches rapprochées », 500 €, débit du téléski +25 %) avancée juste après Welcome2 ; location 5 000 -> 4 750 € et
+2e guichet 13 000 -> 14 500 € (seule combinaison trouvée qui garde les 62 contrôles d'avant) ; avant/après contre
+NS_BEFORE_165 et contrôles « DEC-165 » (NOUVEAU_DEBUT_ECONOMIE §13.9).
 """
 
 from __future__ import annotations
@@ -667,8 +672,14 @@ NS_PROPOSAL = {
     # étape) ; location niveau 2 10 000 -> 9 500 € (garde l'attente devant elle sous 45 s, 49 s sinon) ; 2e guichet
     # 14 500 -> 13 000 € (l'apparence du guichet, LookCounter, proposée 20 s après Léa, s'achète vers 6:16 au lieu de
     # 10:42 : l'attente devant le 2e guichet passait de 44 à 57 s ; 48 s ainsi, carnet toujours après 12:00). §13.8.
-    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 5000, "CafeStove": 8000, "RentalLevel2": 9500,
-                   "HireTickets": 7000, "SecondCounter": 13000},
+    # DEC-165 (2026-12-12, TBar1 avancée après Welcome2) : location 5 000 -> 4 750 € (paie la moitié des 500 € de TBar1
+    # avancée) et 2e guichet 13 000 -> 14 500 € (sa valeur de DEC-162 ; sans lui, le flâneur, qui ne fait plus l'aller-
+    # retour arche -> téléski -> arche, prend son carnet 43 s plus tôt que la référence d'avant DEC-162, tolérance 30 s).
+    # Recherche sur grille (location 4 000-5 750, poêle 7 500-8 750, 2e guichet 13 000-15 000, location niv. 2
+    # 9 000-10 500 ; buvette 11 500 et Léa 7 000 fixées par le créateur, jamais touchées) : seule combinaison qui passe
+    # les 62 contrôles avec TBar1 avant 3:00 pour le joueur qui sert la moitié (NOUVEAU_DEBUT_ECONOMIE §13.9).
+    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 4750, "CafeStove": 8000, "RentalLevel2": 9500,
+                   "HireTickets": 7000, "SecondCounter": 14500},
     # Primes (Economy.Objectives) : le café passe de 4 000 à 1 500 € pour un nouveau départ (lissage de la salve) ;
     # les 2 500 € retirés vont à l'embauche de Léa (« Embauche ta 1re employée », nouvel objectif) : total inchangé.
     # Validé par le créateur (DEC-143 point 2).
@@ -686,12 +697,24 @@ NS_PROPOSAL = {
     # au guichet. Léa vers 6 min (créateur, 2026-12-12) : Léa (HireTickets) passe juste après le comptoir du café et
     # Welcome8 (avancée aussi), avant la buvette ; avant : après le 2e niveau de la location (10:21). §13.8.
     "before_lift": ["OpenSlope", "Welcome1", "CafeCrepes"],
-    "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
+    # DEC-165 : TBar1 (1re amélioration du téléski, plaque au sol à la gare aval) juste après Welcome2 (avant : après
+    # Welcome3, 3:00 pour le moyen, 3:30 pour celui qui sert la moitié).
+    "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "TBar1", "Welcome3", "Welcome4",
               "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Welcome8",
               "HireTickets", "Buvette", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
               "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
     "after_notebook": ["Garage", "GroomerRestart"],   # « dameuse hors du début » (plan §1 point 13)
 }
+# Avant DEC-165 (Config du 2026-12-12 après « Léa vers 6 min », commit 73adde2f) : TBar1 après Welcome3, location
+# 5 000 €, 2e guichet 13 000 €. Figé ici (référence de l'avant/après DEC-165).
+NS_BEFORE_165 = {
+    "pad_prices": {**NS_PROPOSAL["pad_prices"], "RentalCabin": 5000, "SecondCounter": 13000},
+    "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
+              "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Welcome8",
+              "HireTickets", "Buvette", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
+              "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
+}
+assert sorted(NS_BEFORE_165["order"]) == sorted(NS_PROPOSAL["order"])
 # Ordre de DEC-162 et DEC-163 (Config du 2026-12-12 jusqu'à « Léa vers 6 min ») : Léa après le 2e niveau de la location.
 # Figé ici pour que les références historiques ci-dessous ne suivent pas l'ordre retenu.
 NS_ORDER_163 = ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
@@ -722,7 +745,9 @@ NS_BEFORE_163 = {
 # Avant « Léa vers 6 min » (Config du 2026-12-12 après DEC-163, commit c6831e45) : Léa à 11 500 € après le 2e niveau de
 # la location (10:21 pour le joueur qui sert tout, 24:24 pour celui qui ne sert jamais). Le reste = NS_PROPOSAL.
 NS_BEFORE_LEA6 = {
-    "pad_prices": {**NS_PROPOSAL["pad_prices"], "HireTickets": 11500, "RentalLevel2": 10000, "SecondCounter": 14500},
+    # DEC-165 : location figée à 5 000 € (sa valeur de ce moment ; NS_PROPOSAL passe à 4 750 €).
+    "pad_prices": {**NS_PROPOSAL["pad_prices"], "RentalCabin": 5000, "HireTickets": 11500, "RentalLevel2": 10000,
+                   "SecondCounter": 14500},
     "order": NS_ORDER_163,
 }
 
@@ -1411,6 +1436,47 @@ def ns_lea6_checks(pads, chk, prof):
         f"le plus serré après {worst[1]} : {worst[2]:.1f} arrivées/min pour {worst[3]:.1f}/min" if worst else "—")
 
 
+def ns_tbar1_checks(pads, chk, prof):
+    """DEC-165 (créateur, test PS5 de midi, 2026-12-12) : « 1re amélioration du téléski en plaque vers 2-3 min » :
+    TBar1 (Perches rapprochées, 500 €, débit du téléski +25 %) juste après Welcome2. Avant/après contre NS_BEFORE_165."""
+    before = {s: ns_simulate(ns_scenario(pads, serve=s, **NS_BEFORE_165)) for s in NS_SERVES}
+    after = {s: ns_simulate(ns_scenario(pads, serve=s)) for s in NS_SERVES}
+    bp = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_165)) for k in NS_PROFILES}
+    print("\n--- DEC-165 : 1re amélioration du téléski (TBar1) : avant (après Welcome3) / après (après Welcome2) ---")
+    print(f" {'joueur':<8} | {'TBar1':>13} | {'Léa':>13} | {'carnet':>13} | {'+ longue attente 0-10 min':>25}")
+    for s in NS_SERVES:
+        b, a = before[s], after[s]
+        wb, wa = max(ns_waits_open(b)), max(ns_waits_open(a))
+        print(f" {s:<8} | {mmss(b['ev'].get('TBar1')):>5} -> {mmss(a['ev'].get('TBar1')):>5} | "
+              f"{mmss(b['ev'].get('HireTickets')):>5} -> {mmss(a['ev'].get('HireTickets')):>5} | "
+              f"{mmss(b['carnet']):>5} -> {mmss(a['carnet']):>5} | {wb[0]:>4} s -> {wa[0]:>3} s (à {mmss(wa[1])})")
+    print(" Profils (servent tout) : " + " ; ".join(
+        f"{k} TBar1 {mmss(bp[k]['ev'].get('TBar1'))} -> {mmss(prof[k]['ev'].get('TBar1'))}, Léa "
+        f"{mmss(bp[k]['ev'].get('HireTickets'))} -> {mmss(prof[k]['ev'].get('HireTickets'))}, carnet "
+        f"{mmss(bp[k]['carnet'])} -> {mmss(prof[k]['carnet'])}" for k in NS_PROFILES))
+    tm, th = after["tout"]["ev"].get("TBar1"), after["moitié"]["ev"].get("TBar1")
+    tp = {k: prof[k]["ev"].get("TBar1") for k in NS_PROFILES}
+    # Fenêtre du créateur 2:00-3:00 pour le moyen (sert tout ou la moitié) ; rapide et flâneur : ×0,75 de 2:00 et
+    # ×1,25 de 3:00 (1:30-3:45), règle des profils de la skill d'équilibrage.
+    chk("DEC-165 : 1re amélioration du téléski (TBar1) vers 2-3 min : moyen qui sert tout et qui sert la moitié entre "
+        "2:00 et 3:00 ; rapide et flâneur entre 1:30 et 3:45",
+        tm is not None and th is not None and 120 <= tm <= 180 and 120 <= th <= 180
+        and all(v is not None and 90 <= v <= 225 for v in tp.values()),
+        f"tout {mmss(tm)} ; moitié {mmss(th)} ; " + " ; ".join(f"{k} {mmss(v)}" for k, v in tp.items())
+        + f" (avant : tout {mmss(before['tout']['ev'].get('TBar1'))}, moitié "
+        f"{mmss(before['moitié']['ev'].get('TBar1'))})")
+    order = NS_PROPOSAL["order"]
+    first_lift = min(order.index(p) for p in order if p.startswith("TBar"))
+    chk("DEC-165 : TBar1 est la 1re amélioration du téléski de l'ordre, après l'ouverture du téléski (pas avant la "
+        "cinématique)", order[first_lift] == "TBar1" and "TBar1" not in NS_PROPOSAL["before_lift"],
+        f"place {order.index('TBar1') + 1} sur {len(order)}, après {order[order.index('TBar1') - 1]}")
+    dl = {k: prof[k]["ev"]["HireTickets"] - bp[k]["ev"]["HireTickets"] for k in NS_PROFILES}
+    dc = {k: prof[k]["carnet"] - bp[k]["carnet"] for k in NS_PROFILES}
+    chk("DEC-165 : la suite ne change pas : Léa et carnet à ±30 s d'avant DEC-165 (3 profils, servent tout)",
+        all(abs(v) <= 30 for v in dl.values()) and all(abs(v) <= 30 for v in dc.values()),
+        " ; ".join(f"{k} Léa {dl[k]:+d} s, carnet {dc[k]:+d} s" for k in NS_PROFILES))
+
+
 def ns_config_pad_income():
     import re
     path = os.path.join(HERE, "..", "..", "src", "shared", "Config", "EconomyNewStart.luau")
@@ -1547,6 +1613,7 @@ def ns_section(cfg, pads, chk):
     ns_dec162_checks(pads, chk, prof)
     ns_dec163_checks(pads, chk, prof)
     ns_lea6_checks(pads, chk, prof)
+    ns_tbar1_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")
