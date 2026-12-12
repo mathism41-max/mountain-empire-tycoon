@@ -1498,4 +1498,5 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - Encaissement dans une zone invisible élargie autour de la caisse (8,5 studs, serveur 5 m).
 - Écran allégé : une seule bulle de PNJ à la fois ; flèches, panneaux et invites d'amélioration visibles seulement de près.
 - Validé pour demain : 1re amélioration du téléski en plaque vers 2-3 min, puis « Améliorer » en s'approchant de chaque bâtiment, et le bouton du bas retiré ; navette avec de vrais personnages R15, fausse route devant l'arche retirée.
+- Cadeau du jour : le médaillon Boutique s'affiche dès que le 1er cadeau est prêt, pour pouvoir rouvrir la fenêtre (modifie DEC-156 point 5, « cachée jusqu'au 1er cadeau ouvert »).
 - À discuter : €/s qui grimpe beaucoup plus fort (simulation d'abord), plan de « Construire », temps mort vers 11 min.
