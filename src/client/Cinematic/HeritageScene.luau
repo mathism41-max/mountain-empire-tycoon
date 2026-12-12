@@ -42,7 +42,17 @@
 --   retenait la main) ; posée à chaque image, repère Grip dans la paume, mâchoires vers le boulon (Utilities/
 --   HeldItemRules), la main visant le point de prise (à la longueur de la clé du boulon) au lieu du boulon lui-même.
 --
--- API : HeritageScene.Build(ctx, tier, anims): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
+-- Test PS5 du 2026-12-12 (nouveau début, DEC-145 : la cinématique part AVANT que le téléski soit accordé) :
+-- - « les poteaux n'apparaissent pas » : sans téléski, la scène prenait la ligne conseillée de l'ancien début et rien
+--   ne portait de pylône. Elle filme maintenant la ligne FIXE (NewStartLayout.LiftLine) avec une copie LOCALE du téléski
+--   restauré (TrackModels.CreateLift, comme le serveur) ; journal du plan 1 : pylônes présents et visibles ;
+-- - « Steve debout à travers le banc » : banc et guichet posés à l'ancienne place du guichet, le sapin de la place du
+--   nouveau début : place du guichet de NewStartLayout ; Steve âgé ASSIS par l'animation Sit_R15 de l'Art (Config
+--   BenchR15), hanches réelles calées sur Seat_1 seulement si la pose est vraiment assise, repli sur la pose calculée ;
+--   journal du plan 3 : mesure sur les pièces réelles (« Steve assis » ou « Steve PAS assis »).
+--
+-- API : HeritageScene.Build(ctx, tier, anims, standIn?): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
+--   standIn (MET_Debug « HeritageCinematic { standIn = true } ») : copie locale du téléski même si le joueur a le sien.
 --   Scene.cameraAt(t): (CFrame, number)   -- caméra et angle de vue vertical (16/9) du plan à t
 --   Scene.update(t) ; Scene.report(): { string } ; Scene.gameCamera / gameFocus ; Scene.cleanup()
 
@@ -53,15 +63,20 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local Utilities = Shared:WaitForChild("Utilities")
+local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageCinematic = require(Config:WaitForChild("HeritageCinematic"))
-local HeldItemRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeldItemRules"))
-local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
-local R15Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("R15Rules"))
-local RigAccessories = require(Shared:WaitForChild("Utilities"):WaitForChild("RigAccessories"))
-local Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageCinematicRules"))
-local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
+local HeldItemRules = require(Utilities:WaitForChild("HeldItemRules"))
+local HeritageLiftRules = require(Utilities:WaitForChild("HeritageLiftRules"))
+local LiftRules = require(Utilities:WaitForChild("LiftRules"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
+local R15Rules = require(Utilities:WaitForChild("R15Rules"))
+local RigAccessories = require(Utilities:WaitForChild("RigAccessories"))
+local Rules = require(Utilities:WaitForChild("HeritageCinematicRules"))
+local TrackModels = require(Utilities:WaitForChild("TrackModels"))
+local World = require(Config:WaitForChild("World"))
 
 local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 
@@ -163,8 +178,101 @@ local function findLift(ctx: SceneContext): (Vector2, Vector2, Model?)
 	if best then
 		return line[1], line[2], best
 	end
+	-- Test PS5 du 2026-12-12 (DEC-145, nouveau début) : la cinématique part AVANT que le téléski soit accordé ; sa ligne
+	-- est la ligne FIXE (Config/NewStart, la même que LiftService.PlaceOnLine), pas la ligne conseillée de l'ancien début.
+	local fixedBottom, fixedTop = NewStartLayout.LiftLine()
 	local s = ctx.world.studsPerMeter
+	if fixedBottom and fixedTop then
+		return BuildGeometry.SnapPoint(fixedBottom * s), BuildGeometry.SnapPoint(fixedTop * s), nil
+	end
 	return DEFAULT_BOTTOM * s, DEFAULT_TOP * s, nil
+end
+
+-- Guichet du Réveil (plan 3 : banc et guichet fermé), point au sol : place du nouveau début si le drapeau est allumé.
+-- Test PS5 du 2026-12-12 : l'ancienne place (20 ; -60) est le sapin de la place du nouveau début (banc dedans).
+local function counterPoint(ctx: SceneContext): Vector3
+	local spot = NewStartLayout.Spot("Counter")
+	assert(spot, "[Heritage] place Counter absente")
+	return ctx.toWorld(spot.x, spot.z)
+end
+
+-- Copie LOCALE du téléski de Steve restauré (test PS5 du 2026-12-12 : « les poteaux n'apparaissent pas »). Nouveau
+-- début (DEC-145) : la cinématique est jouée juste après la réparation, AVANT que le serveur accorde le téléski (il
+-- l'accorde à la fin) : aucun pylône, aucun câble, aucune lanterne n'existait. Même construction que le serveur
+-- (Utilities/TrackModels.CreateLift, décor restauré `heritage`, pylônes de LiftRules.PylonPositions, sol du client),
+-- posée dans le dossier des accessoires (détruite à la fin par Props.ClearAll) : le vrai téléski accordé ensuite est au
+-- même endroit. Renvoie (modèle ou nil, ligne du journal).
+local function buildStandIn(ctx: SceneContext, bottom: Vector2, top: Vector2): (Model?, string)
+	local world = ctx.world
+	local function heightAt(p: Vector2): number?
+		local flatPoint = world.origin:PointToWorldSpace(Vector3.new(p.X, 0, p.Y))
+		local y = world.groundAt(flatPoint.X, flatPoint.Z)
+		return if typeof(y) == "number" and y == y then y else nil
+	end
+	local bottomHeight, topHeight = heightAt(bottom), heightAt(top)
+	if bottomHeight == nil or topHeight == nil then
+		return nil, "copie locale du téléski impossible : sol de la ligne fixe introuvable"
+	end
+	local flatLength = (top - bottom).Magnitude
+	local rise = topHeight - bottomHeight
+	local lengthMeters = World.StudsToMeters(math.sqrt(flatLength * flatLength + rise * rise))
+	local pylons = LiftRules.PylonPositions(bottom, top, lengthMeters)
+	local pylonHeights: { number } = {}
+	for position, pylon in pylons do
+		local u = position / (#pylons + 1)
+		pylonHeights[position] = heightAt(pylon) or (bottomHeight + rise * u)
+	end
+	local along = top - bottom
+	local sizes = TrackModels.StationSizesFor("TBar")
+	local ok, made = pcall(TrackModels.CreateLift, world.origin, {
+		bottom = bottom,
+		top = top,
+		bottomHeight = bottomHeight,
+		topHeight = topHeight,
+		pylons = pylons,
+		pylonHeights = pylonHeights,
+		bottomLow = (BuildGeometry.HeightRange(LiftRules.StationSamples(bottom, along, sizes.Bottom), heightAt)),
+		topLow = (BuildGeometry.HeightRange(LiftRules.StationSamples(top, along, sizes.Top), heightAt)),
+		chair = false,
+		heritage = true,
+		heightAt = heightAt,
+	})
+	if not ok or typeof(made) ~= "Instance" or not made:IsA("Model") then
+		return nil, `copie locale du téléski impossible : {made}`
+	end
+	local model = made :: Model
+	model.Name = "Prop_HeritageLiftStandIn"
+	model:SetAttribute(LATTR.HeritageRestored, true)
+	model.Parent = Props.Folder()
+	return model, `copie locale du téléski restauré sur la ligne fixe ({#pylons} pylône(s) posés)`
+end
+
+-- Téléski filmé : celui du joueur, sinon (nouveau début, pas encore accordé) la copie locale de la ligne fixe.
+-- `forceStandIn` (MET_Debug « HeritageCinematic { standIn = true } ») : copie locale même si le joueur a son téléski,
+-- le vrai étant alors caché pendant toute la cinématique (`hiddenReal`).
+type LiftChoice = { hiddenReal: Model?, source: string }
+local function chooseLift(ctx: SceneContext, forceStandIn: boolean): (Vector2, Vector2, Model?, LiftChoice)
+	local bottom, top, model = findLift(ctx)
+	local choice: LiftChoice = { hiddenReal = nil, source = "pas de téléski : ligne conseillée" }
+	local fixedBottom, fixedTop = NewStartLayout.LiftLine()
+	if model and forceStandIn then
+		choice.hiddenReal = model
+		model = nil
+		if fixedBottom and fixedTop then
+			local s = ctx.world.studsPerMeter
+			bottom, top = BuildGeometry.SnapPoint(fixedBottom * s), BuildGeometry.SnapPoint(fixedTop * s)
+		end
+	end
+	if model then
+		choice.source = "téléski du joueur"
+		return bottom, top, model, choice
+	end
+	if (fixedBottom and fixedTop) or forceStandIn then
+		local made, line = buildStandIn(ctx, bottom, top)
+		choice.source = line
+		return bottom, top, made, choice
+	end
+	return bottom, top, nil, choice
 end
 
 -- Point au sol d'un point du plan local en STUDS (gares des remontées) : repère de la vallée SANS échelle.
@@ -192,6 +300,142 @@ local function partsOf(root: Instance): { BasePart }
 		end
 	end
 	return list
+end
+
+-- Pylônes du téléski filmé (`Pylon_<n>` de TrackModels) : présents (au moins une pièce chargée) et visibles à l'image
+-- (au moins une pièce opaque, ni cachée par la scène).
+local function countPylons(model: Instance?): (number, number)
+	local present, shown = 0, 0
+	if model == nil then
+		return 0, 0
+	end
+	for _, child in model:GetChildren() do
+		if string.match(child.Name, "^Pylon_%d+$") then
+			local any, visible = false, false
+			for _, part in partsOf(child) do
+				any = true
+				if part.Transparency < 1 and part.LocalTransparencyModifier < 1 then
+					visible = true
+				end
+			end
+			if any then
+				present += 1
+			end
+			if visible then
+				shown += 1
+			end
+		end
+	end
+	return present, shown
+end
+
+-- Mesure d'un personnage assis : milieu des hanches et angle buste / cuisses. `real` : sur les pièces telles que le
+-- moteur les affiche (preuve du journal) ; sinon par la chaîne des articulations (Transform actuels, pivot donné).
+local function seatedMeasure(rig: Rig, pivot: CFrame, real: boolean): (Vector3?, number)
+	local left, right = rig.motors.LeftHip, rig.motors.RightHip
+	local torso, thigh = rig.parts.LowerTorso, rig.parts.LeftUpperLeg
+	if left == nil or right == nil or torso == nil or thigh == nil then
+		return nil, 0
+	end
+	if real then
+		local hips = ((left.Part1 :: BasePart).CFrame * left.C1).Position:Lerp(
+			((right.Part1 :: BasePart).CFrame * right.C1).Position,
+			0.5
+		)
+		return hips, Rules.ThighAngle(torso.CFrame.UpVector, thigh.CFrame.UpVector)
+	end
+	local a = PoseRig.JointPosition(rig, "LeftHip", nil, pivot)
+	local b = PoseRig.JointPosition(rig, "RightHip", nil, pivot)
+	local torsoFrame = PoseRig.PartCFrame(rig, "LowerTorso", nil, pivot)
+	local thighFrame = PoseRig.PartCFrame(rig, "LeftUpperLeg", nil, pivot)
+	if a == nil or b == nil or torsoFrame == nil or thighFrame == nil then
+		return nil, 0
+	end
+	return (a + b) / 2, Rules.ThighAngle(torsoFrame.UpVector, thighFrame.UpVector)
+end
+
+-- ===== Steve âgé assis sur le banc (plan 3) =====
+
+-- Test PS5 du 2026-12-12 (« Steve debout à travers le banc ») : la scène ne vérifiait la pose assise que par le calcul ;
+-- elle est maintenant jouée par l'animation Sit_R15 de l'Art (Config BenchR15) et contrôlée sur les pièces réelles.
+type BenchFit = {
+	seat: Vector3, -- repère Seat_1 du banc (monde)
+	pose: Pose, -- repli : pose assise calculée (PoseRig.SolveSit)
+	pivot: CFrame,
+	calibrated: number,
+	nextAt: number,
+	logged: boolean,
+	source: string,
+}
+
+-- Mode « Anim » : hanches RÉELLES de la pose animée (Transform posés par l'Animator) sur l'assise (Seat_1 + épaisseur
+-- de cuisse, 0,15 stud en arrière du bord), dès que le geste est chargé et VRAIMENT assis (cuisses à MinThighDeg du
+-- buste au moins : un geste pas encore chargé laisse le personnage debout, et poser des hanches debout sur l'assise
+-- donnait exactement « debout à travers le banc »), puis une 2e fois 1 s plus tard (pose stable).
+local function fitBench(item: Actor, fit: BenchFit, t: number)
+	local rig = item.rig
+	if rig == nil or fit.calibrated >= 2 or t < fit.nextAt then
+		return
+	end
+	local track = item.tracks[1]
+	if track == nil or track.Length <= 0 then
+		return
+	end
+	local hips, thighDeg = seatedMeasure(rig, item.pivot, false)
+	if hips == nil or thighDeg < CFG.BenchR15.MinThighDeg then
+		return
+	end
+	local thigh = rig.parts.LeftUpperLeg
+	local lift = if thigh then math.min(thigh.Size.Z, thigh.Size.X) * 0.45 else 0.45
+	local target = fit.seat + Vector3.new(0, lift, 0) - item.pivot.LookVector * 0.15
+	item.pivot = item.pivot + (target - hips)
+	PoseRig.Place(rig, item.pivot)
+	fit.calibrated += 1
+	fit.nextAt = t + 1
+end
+
+-- Plan 3 sans geste assis calé (pas chargé, ou pas assis) : repli sur la pose assise calculée, sous le noir du plan.
+local function benchFallback(item: Actor, fit: BenchFit)
+	for _, track in item.tracks do
+		if track then
+			pcall(function()
+				track:Stop(0)
+			end)
+		end
+	end
+	item.mode = "Pose"
+	item.pivot = fit.pivot
+	item.pose = fit.pose
+	local rig = item.rig
+	if rig then
+		PoseRig.Place(rig, fit.pivot)
+		PoseRig.Apply(rig, fit.pose)
+	end
+	fit.source = "pose calculée, repli : geste Sit_R15 pas chargé ou pas assis"
+end
+
+-- Preuve du plan 3 (journal) : mesure sur les pièces telles que le moteur les affiche.
+local function logBench(item: Actor, fit: BenchFit)
+	local rig = item.rig
+	local hips: Vector3?, thighDeg = nil, 0
+	if rig then
+		hips, thighDeg = seatedMeasure(rig, item.pivot, true)
+	end
+	if hips == nil then
+		warn(`[Heritage] plan 3 : Steve PAS assis : pas un rig R15 ({fit.source})`)
+		return
+	end
+	local above = hips.Y - fit.seat.Y
+	local aside = Vector3.new(hips.X - fit.seat.X, 0, hips.Z - fit.seat.Z).Magnitude
+	local sitting = thighDeg >= CFG.BenchR15.MinThighDeg and above > 0 and above < 1 and aside < 1
+	local line = `[Heritage] plan 3 : Steve {if sitting then "assis" else "PAS assis"} sur le banc ({fit.source}) : `
+		.. `hanches réelles à {string.format("%.2f", above)} stud au-dessus de Seat_1 `
+		.. `({string.format("%.2f", aside)} stud à côté), cuisses à {string.format("%.0f", thighDeg)}° du buste`
+	if sitting then
+		print(line)
+	else
+		warn(line)
+	end
 end
 
 -- ===== Visibilité des accessoires (LocalTransparencyModifier ; détruits à la fin par Props.ClearAll) =====
@@ -397,19 +641,18 @@ end
 
 function HeritageScene.StreamPoints(ctx: SceneContext): { Vector3 }
 	local bottom, top = findLift(ctx)
-	local counter = ValleyTemplate.Spots.Counter
 	local old = Heritage.Specs.OldStation
 	return {
 		liftToWorld(ctx, bottom),
 		liftToWorld(ctx, (bottom + top) / 2),
-		ctx.toWorld(counter.x, counter.z),
+		counterPoint(ctx),
 		ctx.toWorld(old.x, old.z),
 	}
 end
 
 -- ===== Construction =====
 
-function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Scene
+function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean, standIn: boolean?): Scene
 	local world = ctx.world
 	local notes: { string } = {}
 	local function note(line: string)
@@ -424,7 +667,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 
 	-- ----- Repères -----
-	local bottomS, topS, liftModel = findLift(ctx)
+	local bottomS, topS, liftModel, liftChoice = chooseLift(ctx, standIn == true)
 	local realLift = liftModel ~= nil
 	local restored = liftModel ~= nil and liftModel:GetAttribute(LATTR.HeritageRestored) == true
 	local liftFrame = HeritageLiftRules.FrameOf(bottomS, topS)
@@ -445,12 +688,11 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			* CFrame.Angles(0, HeritageLiftRules.CabinYaw, 0)
 	note(
 		if restored
-			then "téléski restauré du joueur : kit posé sur sa poulie, sa cabane et ses lanternes"
+			then `{liftChoice.source} : kit posé sur sa poulie, sa cabane et ses lanternes`
 			elseif realLift then "téléski du joueur pas encore restauré : kit à sa gare aval, câble local"
-			else "pas de téléski : ligne conseillée"
+			else liftChoice.source
 	)
-	local counterSpot = ValleyTemplate.Spots.Counter
-	local counterPos = ground(ctx.toWorld(counterSpot.x, counterSpot.z))
+	local counterPos = ground(counterPoint(ctx))
 	local downhill = flat((world.origin * CFrame.new(0, 0, -10)).Position - world.origin.Position)
 	local counterFoot = CFrame.lookAt(counterPos, counterPos + downhill)
 	local benchFoot = CFrame.new(ground((counterFoot * CFrame.new(4, 0, -4)).Position)) * counterFoot.Rotation
@@ -879,10 +1121,29 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		benchPose, benchPivot = PoseRig.SolveSit(benchRig, benchPose, benchPivot, seat, groundY(seat))
 		local hips = PoseRig.JointPosition(benchRig, "LeftHip", benchPose, benchPivot)
 		note(
-			`Émile âgé assis : hanche à {if hips then string.format("%.2f", hips.Y - seat.Y) else "?"} stud au-dessus de l'assise`
+			`Steve âgé, pose assise CALCULÉE (repli) : hanche à {if hips
+				then string.format("%.2f", hips.Y - seat.Y)
+				else "?"} stud au-dessus de l'assise (calcul, preuve réelle au plan 3)`
 		)
 	end
-	local seated = actor("EmileBench", benchModel, benchRig, benchPivot, benchPose)
+	-- Test PS5 du 2026-12-12 : animation Sit_R15 de l'Art (vraie pose assise R15, DEC-115) ; pose calculée en repli.
+	local seated = actor(
+		"EmileBench",
+		benchModel,
+		benchRig,
+		benchPivot,
+		benchPose,
+		if benchRig then Rules.BenchPlays(CFG.BenchR15, CFG.Animations) else nil
+	)
+	local benchFit: BenchFit = {
+		seat = seat,
+		pose = benchPose,
+		pivot = benchPivot,
+		calibrated = 0,
+		nextAt = 0,
+		logged = false,
+		source = if seated.mode == "Anim" then "animation Sit_R15 de l'Art" else "pose calculée",
+	}
 
 	-- Guichet fermé derrière le banc (plan 3).
 	local booth = Instance.new("Model")
@@ -1162,6 +1423,9 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		if item:IsA("Model") and nameHidden(item.Name) then
 			table.insert(alwaysRoots, item)
 		end
+	end
+	if liftChoice.hiddenReal then
+		table.insert(alwaysRoots, liftChoice.hiddenReal) -- débogage standIn : le vrai téléski, caché tout du long
 	end
 	local alwaysGroup = newGroup(function(): { Instance }
 		local roots = table.clone(alwaysRoots)
@@ -1530,7 +1794,6 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local burst: { [string]: boolean } = {}
 	local lastAnchor = os.clock()
 	local animChecked = false
-	local benchCalibrations = 0
 	local boltCamLive = false
 	local function poseWithBreath(base: Pose, t: number, phase: number): Pose
 		local pose = table.clone(base)
@@ -1632,6 +1895,18 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 				driveAnim(item, t)
 			end
 		end
+		-- Plan 1 (test PS5 du 2026-12-12 : « les poteaux n'apparaissent pas ») : preuve dans le journal.
+		if index == 1 and not burst.pylons and t >= 1 then
+			burst.pylons = true
+			local present, shown = countPylons(liftModel)
+			local line =
+				`[Heritage] plan 1 : {present} pylône(s) présent(s), {shown} visible(s) ({liftChoice.source})`
+			if shown > 0 then
+				print(line)
+			else
+				warn(line)
+			end
+		end
 		if young.mode == "Pose" and young.rig and index <= 3 then
 			local pose = withStroke(poseWithBreath(young.pose, t, 0), Rules.StrokeAngle(CFG.Strokes.EmileBolt, t))
 			PoseRig.Apply(young.rig :: Rig, pose)
@@ -1641,24 +1916,19 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 			local after = if boltPlays then boltPlays[2] else nil
 			placeWrench(young, nil, youngWrench, youngWrenchHead, youngKey, after ~= nil and t >= after.from)
 		end
+		-- Plan 3 (test PS5 du 2026-12-12) : geste assis calé sur Seat_1 sous les plans 1 et 2 ; au plan 3, sans calage
+		-- réussi, repli sur la pose calculée (sous le noir) ; puis preuve sur les pièces réelles dans le journal.
+		if seated.mode == "Anim" and index <= 2 then
+			fitBench(seated, benchFit, t)
+		elseif seated.mode == "Anim" and index >= 3 and benchFit.calibrated == 0 and seated.rig then
+			benchFallback(seated, benchFit)
+		end
 		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then
 			PoseRig.Apply(seated.rig :: Rig, poseWithBreath(seated.pose, t, 1.1))
-		elseif seated.mode == "Anim" and seated.rig and benchCalibrations < 2 and index <= 2 then
-			-- Mode « Anim » : les hanches de la pose animée posées sur l'assise (Transform réels), sous d'autres plans.
-			local due = if benchCalibrations == 0 then 1.0 else 10.0
-			if t >= due then
-				benchCalibrations += 1
-				local rig = seated.rig :: Rig
-				local left = PoseRig.JointPosition(rig, "LeftHip", nil, seated.pivot)
-				local right = PoseRig.JointPosition(rig, "RightHip", nil, seated.pivot)
-				if left and right then
-					local thigh = rig.parts.LeftUpperLeg
-					local lift = if thigh then math.min(thigh.Size.Z, thigh.Size.X) * 0.45 else 0.45
-					local target = seat + Vector3.new(0, lift, 0) - seated.pivot.LookVector * 0.15
-					seated.pivot = seated.pivot + (target - (left + right) / 2)
-					PoseRig.Place(rig, seated.pivot)
-				end
-			end
+		end
+		if index == 3 and not benchFit.logged and t >= shots[3].from + 0.6 then
+			benchFit.logged = true
+			logBench(seated, benchFit)
 		end
 		local pullU = Rules.Ramp(t, CFG.Pull.from, CFG.Pull.to)
 		if leverActor.mode == "Pose" and leverActor.rig and index >= 3 and index <= 5 and #pullPoses > 0 then

@@ -345,7 +345,7 @@ function HeritagePlayer.Begin(ctx: SceneContext, options: Rules.Options, device:
 		local clock = MusicClock.New(percent("audio", "music", 0.8), options.slowAudio)
 		-- Bruitages créés tout de suite : ils se chargent pendant l'attente de la musique (noir, 2 s au plus).
 		local foley = Foley.New(percent("audio", "effects", 0.8), percent("audio", "ambience", 0.8), t0)
-		local scene = HeritageScene.Build(ctx, tier, options.anims)
+		local scene = HeritageScene.Build(ctx, tier, options.anims, options.standIn)
 		local points = HeritageScene.StreamPoints(ctx)
 		for _, shot in CFG.Shots do
 			local cf = scene.cameraAt(shot.from + 0.5)
