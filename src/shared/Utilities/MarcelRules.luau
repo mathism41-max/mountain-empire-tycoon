@@ -73,7 +73,13 @@ export type Input = {
 	-- DEC-163 (absents : pas de N11) :
 	autoShare: boolean?, -- part automatique au guichet allumée (NewStartRules.AutoShare)
 	lastServedAt: number?, -- même horloge que `now` : dernier client servi à la main (nil : aucun cette session)
+	-- Test PS5 du 2026-12-12 (N9 dite sans plaque devant le joueur) : une plaque au sol VISIBLE, ouverte et payable à
+	-- au plus PadNearStuds du joueur (MarcelRules.PadNearby). Absent : `affordable` (comportement d'avant).
+	padNearby: boolean?,
 }
+
+-- Plaque au sol vue par le client (plan du monde, studs) pour MarcelRules.PadNearby.
+export type NearPad = { position: Vector3, open: boolean, price: number, visible: boolean }
 
 export type Memory = {
 	lastAt: number?, -- dernière réplique dite
@@ -99,6 +105,21 @@ MarcelRules.EVENT_GAP = 6 -- s avant une réplique d'événement du nouveau déb
 MarcelRules.SERVE_IDLE = 60 -- DEC-163 : s sans client servi à la main avant N11
 MarcelRules.SERVE_REPEAT = 180 -- DEC-163 : s au moins entre deux N11
 MarcelRules.SkiersPad = "Welcome1"
+MarcelRules.PadNearStuds = 25 -- N9 « la plaque, juste devant toi » : 10 m au plus (World.StudsPerMeter = 2,5)
+
+-- N9 : une plaque au sol visible, ouverte, payable avec `cents`, à au plus PadNearStuds (à plat) de `at` ?
+function MarcelRules.PadNearby(at: Vector3?, pads: { NearPad }, cents: number): boolean
+	if at == nil then
+		return false
+	end
+	for _, pad in pads do
+		local flat = Vector2.new(pad.position.X - at.X, pad.position.Z - at.Z)
+		if pad.open and pad.visible and pad.price <= cents and flat.Magnitude <= MarcelRules.PadNearStuds then
+			return true
+		end
+	end
+	return false
+end
 
 local IDLE_LINES: { LineId } = { "M2", "M3", "M4" }
 
@@ -243,7 +264,10 @@ function MarcelRules.NextNewStart(input: Input, memory: Memory): LineId?
 	elseif input.leaPadVisible and not input.leaHired and not memory.said.M10 then
 		chosen = "M10"
 	elseif now - memory.purchaseAt >= MarcelRules.IDLE then
-		if input.affordable then
+		-- Test PS5 du 2026-12-12 : N9 seulement avec une plaque visible et payable tout près (padNearby) ; une plaque
+		-- payable ailleurs : N10 (« Suis les empreintes bleues »).
+		local near = if input.padNearby ~= nil then input.padNearby else input.affordable
+		if near then
 			if not memory.said.N9 then
 				chosen = "N9"
 			end

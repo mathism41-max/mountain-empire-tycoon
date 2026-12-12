@@ -32,7 +32,7 @@
 --   Onboarding.IsBanner(): boolean         -- carte 4 en bandeau : le guidage au sol peut se montrer
 --   Onboarding.Replay(): boolean           -- revoir (Paramètres, journal) ; s'ouvre dès que le joueur est libre
 --   Onboarding.IsReplayRequested(): boolean -- revoir demandé, pas encore ouvert
---   Onboarding.Interrupt()                 -- cinématique qui démarre : fermé sans « déjà vu », il reviendra
+--   Onboarding.Interrupt()                 -- cinématique qui démarre : fermé ET marqué vu (test PS5 du 2026-12-12)
 --   Onboarding.IsReady(): boolean          -- Init fait (ligne « Revoir la prise en main » visible)
 
 local GuiService = game:GetService("GuiService")
@@ -770,7 +770,7 @@ local function onClosed()
 		swipeConnection = nil
 	end
 	if not finishing then
-		-- Rond (RefonteKit) = « Passer » ; une interruption (cinématique) remet `shownThisSession` à faux avant.
+		-- Rond (RefonteKit) = « Passer » ; une interruption (cinématique) marque vu sans message (Interrupt).
 		sendSeen()
 		if not replay then
 			Notices.Toast(O.SkippedInfo, { key = "OnboardingSkipped", kind = "Info", priority = Notices.Priority.Info })
@@ -1118,16 +1118,18 @@ function Onboarding.Replay(): boolean
 	return true
 end
 
--- Cinématique qui démarre : fermé sans « déjà vu » (il reviendra s'il n'a jamais été vu).
+-- Cinématique qui démarre : le carrousel se ferme. Test PS5 du créateur (2026-12-12 : « le carrousel s'est joué 2
+-- fois ») : avant, l'interruption le fermait SANS « déjà vu » et remettait shownThisSession à faux, donc il repartait
+-- de la carte 1 après la cinématique (la fin de l'accueil à 10:00 de jeu l'ouvre parfois juste avant « L'héritage »).
+-- Comme la bâche du 2026-12-12 : l'état ne revient jamais en arrière. Montré une fois = vu (accusé envoyé, aucun
+-- message) ; « Revoir la prise en main » (Paramètres, journal) reste là pour le rejouer.
 function Onboarding.Interrupt()
 	local win = window
 	if win == nil or not win.isOpen() then
 		return
 	end
-	if not replay then
-		shownThisSession = false
-	end
-	finishing = true -- pas de « déjà vu » ni de message
+	sendSeen() -- sans effet pour un « revoir » (replay) ou un accusé déjà parti
+	finishing = true -- pas de message « Tu peux revoir ces conseils »
 	win.close()
 end
 

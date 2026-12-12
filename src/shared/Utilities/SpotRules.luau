@@ -194,6 +194,43 @@ function SpotRules.FreeSpots(buildings: { Placed }, family: string): { SpotSpec 
 	return list
 end
 
+-- Emplacement d'un modèle de station (StationModelSpec.buildings : famille du modèle -> emplacement) pour la famille
+-- `family`. Test PS5 du 2026-12-12 : les plans 1, 7 et 10 mettent le point photo sur Shop_3 (fermé par le nouveau
+-- début : à 5,8 m de l'apparition, sur l'allée d'arrivée), certains plans la location sur Rental_A (fermé). Un
+-- emplacement fermé est remplacé par l'emplacement OUVERT de même famille le plus proche, non utilisé par le plan et
+-- non réservé à un autre genre (`kind` : genre posé ; Shop_N reste à la buvette). nil : famille absente du plan.
+function SpotRules.PlanSpot(plan: { [string]: string }, family: string, kind: string?): string?
+	local spotId = plan[family]
+	if spotId == nil or not NewStartLayout.IsSpotDisabled(spotId) then
+		return spotId
+	end
+	local closed = SpotRules.GetSpot(spotId)
+	if closed == nil then
+		return spotId
+	end
+	local used: { [string]: boolean } = {}
+	for _, id in plan do
+		used[id] = true
+	end
+	local here = SpotRules.Center(closed)
+	local best: string? = nil
+	local bestDistance = math.huge
+	for _, spot in SpotRules.SpotsOfFamily(closed.family) do
+		local reserved = NewStartLayout.SpotReservedKind(spot.id)
+		if
+			not used[spot.id]
+			and not NewStartLayout.IsSpotDisabled(spot.id)
+			and (reserved == nil or reserved == kind)
+		then
+			local distance = (SpotRules.Center(spot) - here).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = spot.id, distance
+			end
+		end
+	end
+	return best or spotId
+end
+
 -- Famille débloquée pour le MENU (et les plaques d'emplacement) dans cette phase : Réveil = rien ; après le carnet,
 -- les familles du Réveil et du carnet ; l'alpha jamais ici (lots à venir).
 function SpotRules.IsFamilyOpen(family: string, phase: string): boolean
@@ -267,6 +304,11 @@ function SpotRules.CheckBuild(context: BuildContext, kind: unknown, spotId: unkn
 	if spec == nil or spec.placement ~= "Spot" or spot == nil or not SpotRules.Accepts(spot, kind) then
 		return false, "SpotInvalid", price
 	end
+	-- Test PS5 du 2026-12-12 : un emplacement fermé par le nouveau début (Shop_3 sur l'allée d'arrivée, Rental_A sur
+	-- l'allée N3) n'accepte plus aucune pose (FreeSpots ne le proposait déjà plus).
+	if NewStartLayout.IsSpotDisabled(spot.id) then
+		return false, "SpotInvalid", price
+	end
 	local locked = unlockRefusal(context, kind)
 	if locked then
 		return false, locked, price
@@ -313,7 +355,7 @@ function SpotRules.CheckMove(context: BuildContext, id: unknown, spotId: unknown
 	if SpotRules.PlacementOf(record.kind) ~= "Spot" or spot == nil or not SpotRules.Accepts(spot, record.kind) then
 		return false, "SpotInvalid", record
 	end
-	if record.spot == spot.id then
+	if record.spot == spot.id or NewStartLayout.IsSpotDisabled(spot.id) then
 		return false, "SpotInvalid", record
 	end
 	if SpotRules.Occupant(context.buildings, spot.id, record.id) ~= nil then
@@ -536,13 +578,22 @@ function SpotRules.Reconcile(buildings: { BuildingRecord }): ReconcileResult
 	table.sort(ordered, function(a: BuildingRecord, b: BuildingRecord): boolean
 		return a.id < b.id
 	end)
-	-- 1. Emplacements valides déjà tenus (le premier par identifiant garde un doublon).
+	-- 1. Emplacements valides déjà tenus (le premier par identifiant garde un doublon). Test PS5 du 2026-12-12 (point
+	-- photo d'un ancien profil posé sur Shop_3, à 5,8 m de l'apparition, sur l'allée d'arrivée des visiteurs) : un
+	-- emplacement FERMÉ par le nouveau début n'est plus tenu ; son bâtiment va au libre ouvert le plus proche (étape 2),
+	-- et reste où il est si aucun n'est libre (jamais retiré ni remboursé pour cette raison).
 	local claimed: { [string]: boolean } = {}
 	local pending: { BuildingRecord } = {}
+	local onClosed: { [BuildingRecord]: boolean } = {}
 	for _, record in ordered do
 		if SpotRules.PlacementOf(record.kind) == "Spot" then
 			local spot = SpotRules.GetSpot(record.spot)
-			if spot ~= nil and SpotRules.Accepts(spot, record.kind) and not claimed[spot.id] then
+			local closed = spot ~= nil and NewStartLayout.IsSpotDisabled(spot.id)
+			if spot ~= nil and closed and SpotRules.Accepts(spot, record.kind) and not claimed[spot.id] then
+				claimed[spot.id] = true -- gardé s'il n'est pas déplacé (étape 2)
+				onClosed[record] = true
+				table.insert(pending, record)
+			elseif spot ~= nil and SpotRules.Accepts(spot, record.kind) and not claimed[spot.id] then
 				claimed[spot.id] = true
 				if applySpot(record :: any, spot) then
 					table.insert(changes, { id = record.id, kind = record.kind, reason = "Moved", spot = spot.id })
@@ -552,7 +603,8 @@ function SpotRules.Reconcile(buildings: { BuildingRecord }): ReconcileResult
 			end
 		end
 	end
-	-- 2. Sans emplacement (ancienne pose libre, emplacement inconnu, doublon) : libre compatible le plus proche.
+	-- 2. Sans emplacement (ancienne pose libre, emplacement inconnu, doublon, emplacement fermé) : libre compatible
+	-- le plus proche, jamais fermé ni réservé à un autre genre (Shop_N : buvette de la place).
 	local removed: { [BuildingRecord]: boolean } = {}
 	for _, record in pending do
 		local family = KIND_FAMILY[record.kind]
@@ -560,7 +612,12 @@ function SpotRules.Reconcile(buildings: { BuildingRecord }): ReconcileResult
 		local best: SpotSpec? = nil
 		local bestDistance = math.huge
 		for _, spot in SpotRules.SpotsOfFamily(family or "") do
-			if not claimed[spot.id] then
+			local reserved = NewStartLayout.SpotReservedKind(spot.id)
+			if
+				not claimed[spot.id]
+				and not NewStartLayout.IsSpotDisabled(spot.id)
+				and (reserved == nil or reserved == record.kind)
+			then
 				local distance = (SpotRules.Center(spot) - here).Magnitude
 				if distance < bestDistance then
 					best, bestDistance = spot, distance
@@ -569,8 +626,16 @@ function SpotRules.Reconcile(buildings: { BuildingRecord }): ReconcileResult
 		end
 		if best then
 			claimed[best.id] = true
+			if onClosed[record] then
+				claimed[record.spot :: string] = nil
+			end
 			applySpot(record :: any, best)
 			table.insert(changes, { id = record.id, kind = record.kind, reason = "Attached", spot = best.id })
+		elseif onClosed[record] then
+			-- Aucun emplacement ouvert libre : il reste sur l'emplacement fermé (rien ne change).
+			if applySpot(record :: any, SpotRules.GetSpot(record.spot) :: SpotSpec) then
+				table.insert(changes, { id = record.id, kind = record.kind, reason = "Moved", spot = record.spot })
+			end
 		else
 			removed[record] = true
 			table.insert(refunds, record)

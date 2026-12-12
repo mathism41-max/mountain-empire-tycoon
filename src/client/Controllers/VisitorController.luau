@@ -1034,6 +1034,15 @@ local function onSnapshot(payload: unknown)
 	if geo == nil then
 		return
 	end
+	-- Test PS5 du 2026-12-12 : les clients au bout d'une longue file (téléski, guichet) ne sont pas dessinés
+	-- (VisitorPlaces.Shown) : la file s'arrête avant le guichet de Léa et son tapis ; ils restent comptés par le serveur.
+	local drawn: { SnapshotVisitor } = {}
+	for _, visitor in decoded.visitors do
+		if visitor.duration ~= 0 or VisitorPlaces.Shown(geo.places, visitor.stage, visitor.progress) then
+			table.insert(drawn, visitor)
+		end
+	end
+	decoded.visitors = drawn
 	spawnCoin(geo, geo.liftBottom or geo.chairBottom, decoded.passes * geo.passPrice) -- lot 2 : forfait domaine
 	spawnCoin(geo, geo.rentalFront, decoded.rentals * Economy.Prices.Rental)
 	spawnCoin(geo, geo.cafeFront, decoded.cocoas * decoded.cocoaPrice)

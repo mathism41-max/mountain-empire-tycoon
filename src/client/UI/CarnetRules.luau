@@ -190,17 +190,21 @@ end
 -- 1er cadeau n'est pas ouvert (0) ; absent (nil, profil pas encore publié) : comportement d'avant (montré).
 -- Nouveau début (point 5 du 2026-12-11, UI/HudRevealRules) : `revealed` faux = pas encore apparu (caché) ; nil ou vrai :
 -- règles d'avant.
+-- Test PS5 du créateur (2026-12-12 : cadeau ouvert tout seul, fenêtre fermée, plus aucun moyen de la rouvrir) :
+-- `giftReady` vrai (le serveur dit le cadeau prêt, attribut DailyReadyAt passé) montre la Boutique même avant le 1er
+-- cadeau ouvert : son médaillon rouvre la fenêtre « Cadeau du jour ».
 function CarnetRules.MedallionState(
 	key: string,
 	hasHandler: boolean,
 	phase: string?,
 	giftsOpened: number?,
-	revealed: boolean?
+	revealed: boolean?,
+	giftReady: boolean?
 ): MedallionState
 	if not hasHandler or revealed == false then
 		return "Hidden"
 	end
-	if key == "Gift" and giftsOpened ~= nil and giftsOpened < 1 then
+	if key == "Gift" and giftsOpened ~= nil and giftsOpened < 1 and giftReady ~= true then
 		return "Hidden"
 	end
 	if key == "Build" and phase ~= "FreeBuild" then

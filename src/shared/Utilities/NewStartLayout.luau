@@ -262,6 +262,16 @@ function NewStartLayout.EmplacementList(): { Spots.SpotSpec }
 	return if NewStartLayout.IsOn() then NEW_SPOT_LIST else ValleyTemplate.EmplacementList
 end
 
+-- Genre RÉSERVÉ par un emplacement ajouté (Shop_N : buvette de la place), nil sinon ou drapeau éteint : le
+-- rattachement des anciens bâtiments (SpotRules.Reconcile) n'y pose jamais un autre genre.
+function NewStartLayout.SpotReservedKind(spotId: unknown): string?
+	if not NewStartLayout.IsOn() or typeof(spotId) ~= "string" then
+		return nil
+	end
+	local model = NewStart.SpotModels[spotId]
+	return if model then model.kind else nil
+end
+
 -- Modèle de l'Art propre à un emplacement ajouté (buvette de la place), nil sinon ou drapeau éteint.
 function NewStartLayout.SpotModel(spotId: unknown, kind: string): string?
 	if not NewStartLayout.IsOn() or typeof(spotId) ~= "string" then

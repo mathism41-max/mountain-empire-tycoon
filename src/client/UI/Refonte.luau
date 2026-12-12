@@ -906,6 +906,9 @@ local function tickMarcel()
 	local newStart = NewStartLayout.IsOn()
 	local padsVisible: { [string]: boolean } = {}
 	local cafeAffordable, buvetteAffordable = false, false
+	-- Test PS5 du 2026-12-12 (« Ho là ! La plaque, juste devant toi ! » sans plaque visible) : N9 demande une plaque au
+	-- sol VISIBLE (une pièce non transparente), ouverte et payable, à moins de MarcelRules.PadNearStuds du joueur.
+	local nearPads: { MarcelRules.NearPad } = {}
 	if awakening then
 		for _, pad in RefonteView.Pads() do
 			padsVisible[pad.id] = true
@@ -913,6 +916,14 @@ local function tickMarcel()
 				leaPadVisible = true
 			end
 			if pad.serverState == "Open" and pad.price <= cents then
+				local seen = false
+				for _, part in pad.model:GetDescendants() do
+					if part:IsA("BasePart") and part.Transparency < 1 and part.LocalTransparencyModifier < 1 then
+						seen = true
+						break
+					end
+				end
+				table.insert(nearPads, { position = pad.position, open = true, price = pad.price, visible = seen })
 				affordable = true
 				if pad.id == "CafeCrepes" then
 					cafeAffordable = true
@@ -935,6 +946,8 @@ local function tickMarcel()
 		end
 	end
 	local crew = if awakening then RefonteView.Crew().Tickets else nil
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	-- File des nouveautés : une réplique ne fait jamais la queue (Peek) ; refusée, elle est seulement retardée.
 	local line = MarcelRules.Next({
 		now = now,
@@ -958,6 +971,11 @@ local function tickMarcel()
 		-- DEC-163 : « Sers-les au comptoir : ils paient 2,5 fois plus ! » (N11) avec la part automatique au guichet.
 		autoShare = NewStartRules.AutoShare(newStart) ~= nil,
 		lastServedAt = lastHandServeAt,
+		padNearby = MarcelRules.PadNearby(
+			if root and root:IsA("BasePart") then root.Position else nil,
+			nearPads,
+			cents
+		),
 	}, memory)
 	if line then
 		noveltyCall("Begin", `Marcel:{line}`)
@@ -1664,7 +1682,7 @@ function Refonte.Init(dependencies: Deps)
 		PotionsWindow.CloseAll() -- objets à lancer (2026-12-11) : une seule fenêtre à la fois
 		MapBook.Close()
 		OfflineCard.Interrupt() -- revient après la cinématique
-		Onboarding.Interrupt() -- idem (jamais marqué « vu » par une interruption)
+		Onboarding.Interrupt() -- marqué « vu » : jamais rejoué depuis la carte 1 (test PS5 du 2026-12-12)
 		StationMenu.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()

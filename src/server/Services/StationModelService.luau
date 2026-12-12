@@ -40,6 +40,7 @@ local Catalog = require(Shared.Config.Catalog)
 local ClientContract = require(Shared.Types.ClientContract)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local Signal = require(Shared.Utilities.Signal)
 local SpotRules = require(Shared.Utilities.SpotRules)
@@ -488,8 +489,13 @@ local function adoptionMoves(data: any, spec: StationModelSpec): { [number]: str
 			first[family] = record.id
 		end
 	end
+	local kindOf: { [number]: string } = {}
+	for _, record in data.station.buildings do
+		kindOf[record.id] = record.kind
+	end
 	for family, id in first do
-		local spotId = (spec.buildings :: any)[family]
+		-- Test PS5 du 2026-12-12 : emplacement fermé par le nouveau début -> ouvert le plus proche (SpotRules.PlanSpot).
+		local spotId = SpotRules.PlanSpot(spec.buildings :: any, family, kindOf[id])
 		if spotId ~= nil then
 			moves[id] = spotId
 			targets[spotId] = true
@@ -512,7 +518,13 @@ local function adoptionMoves(data: any, spec: StationModelSpec): { [number]: str
 			local family = SpotRules.FamilyOfKind(record.kind)
 			local free: string? = nil
 			for _, spot in if family then SpotRules.SpotsOfFamily(family) else {} do
-				if not taken[spot.id] and SpotRules.Accepts(spot, record.kind) then
+				local reserved = NewStartLayout.SpotReservedKind(spot.id)
+				if
+					not taken[spot.id]
+					and SpotRules.Accepts(spot, record.kind)
+					and not NewStartLayout.IsSpotDisabled(spot.id)
+					and (reserved == nil or reserved == record.kind)
+				then
 					free = spot.id
 					break
 				end
@@ -587,7 +599,7 @@ function StationModelService.BuildKind(player: Player, kind: unknown): (boolean,
 		return false, "Invalid", nil
 	end
 	local models: ModelsData = (profile.Data :: any).models
-	local spotId = (StationModelRules.Spec(models.model).buildings :: any)[family]
+	local spotId = SpotRules.PlanSpot(StationModelRules.Spec(models.model).buildings :: any, family, kind :: string)
 	if spotId == nil then
 		return false, "Locked", nil
 	end
