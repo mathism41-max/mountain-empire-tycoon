@@ -154,6 +154,7 @@ local EXPECTED_SPECS = {
 	"Snow.spec",
 	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint
 	"Snowmobile.spec", -- 2026-12-09 : motoneige du joueur (DEC-097 point 12), service prêt mais éteint
+	"SnowmobileObstacle.spec", -- 2026-12-12 : obstacles de la motoneige sur de vraies pièces (plaque d'apparition, marche franchissable)
 	"SnowmobileFx.spec", -- 2026-12-11 : habillages 3D, effets, sons muets et capacités de la motoneige (exception à DEC-161)
 	"SnowmobileSkins.spec", -- 2026-12-11 : écran des habillages (règle d'équipement, Remote SnowmobileSkinEquip, sous-clé ms)
 	"Spots.spec",

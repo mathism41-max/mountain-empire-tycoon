@@ -73,6 +73,10 @@ export type SnowmobileConfig = {
 	ObstacleHeight: number,
 	ObstacleLowHeight: number,
 	ObstacleHalfWidth: number,
+	-- Bug du 2026-12-11 (motoneige bloquée devant la plaque d'apparition) : une pièce touchée par un rayon n'est un
+	-- obstacle que si son DESSUS dépasse le sol de plus de ObstacleStepHeight studs à l'endroit touché ; plus bas
+	-- (dalle d'une plaque, quai, rails, ballast, plancher), la motoneige passe (Utilities/SnowmobileObstacle).
+	ObstacleStepHeight: number,
 	HalfLength: number, -- studs : demi-longueur du modèle (attribut HalfLength de l'Art : 5,75)
 	-- Places (repère du pivot du modèle ; pivot au sol, avant vers -Z) : repère `Seat` de l'Art, plus la hauteur du
 	-- HumanoidRootPart d'un avatar assis (à vérifier en Play)
@@ -147,6 +151,7 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 	ObstacleHeight = 2.5,
 	ObstacleLowHeight = 0.8,
 	ObstacleHalfWidth = 1.6,
+	ObstacleStepHeight = 1, -- dalle des plaques 0,3 (0,9 au bord aval d'une pente de 15 %) ; poteaux des plaques 1,2
 	HalfLength = 5.75,
 	DriverSeat = Vector3.new(0, 2.55, 0.8),
 	PassengerSeat = Vector3.new(0, 2.75, 2.9),
@@ -219,6 +224,10 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 } :: SnowmobileConfig)
 
 assert(Snowmobile.BaseSpeed * (1 + Snowmobile.MaxSpeedBonus) <= Snowmobile.HardMaxSpeed, "[Config.Snowmobile] plafond")
+assert(
+	Snowmobile.ObstacleStepHeight > 0 and Snowmobile.ObstacleStepHeight < Snowmobile.ObstacleHeight,
+	"[Config.Snowmobile] marche franchissable : sous la rangée haute (murs, façades)"
+)
 assert(Snowmobile.ClimbGrade > Snowmobile.MaxClimbGrade, "[Config.Snowmobile] Grimpe doit monter plus raide")
 assert(
 	Snowmobile.Unlock.Tier >= 1 and math.floor(Snowmobile.Unlock.Tier) == Snowmobile.Unlock.Tier,
