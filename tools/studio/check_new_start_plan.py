@@ -133,6 +133,7 @@ def load_new_start():
     out["disabled_spots"] = set(re.findall(r'"(\w+)"', _block(layout, "disabledSpots")))
     out["disabled_heritage"] = set(re.findall(r'"(\w+)"', _block(layout, "disabledHeritage")))
     out["track_from_level"] = int(re.search(r"trackFromLevel = (\d+)", _block(rest, "Shuttle")).group(1))
+    out["has_train"] = 'size = "RackTrain"' in _block(rest, "Shuttle")
     return out
 
 
@@ -420,7 +421,9 @@ def main():
     check(f"disque libre de {SPAWN_CLEAR_M:.1f} m autour de l'apparition", not near, ", ".join(near))
     print(f"   apparition -> arche {abs(SPAWN[1] - NS['arch_center'][1]):.1f} m ; -> plaque OpenSlope"
           f" {math.dist(SPAWN, NS['open_slope_pad']):.1f} m ; -> plaque skieurs {math.dist(SPAWN, NS['skiers_pad']):.1f} m")
-    print(f"   voie à crémaillère visible dès le niveau {NS['track_from_level']} de l'arche (Config/NewStart.Shuttle)")
+    # Créateur (2026-12-12) : plus de petit train devant l'arche ; le seul train est celui d'en bas (Config/Village).
+    check("aucun palier « petit train » à la navette (Config/NewStart.Shuttle)", not NS["has_train"])
+    print("   voie à crémaillère : jamais montrée (seulement sous un palier RackTrain, ShuttleRules.TrackVisible)")
 
     # 4. Téléski
     print("\n4. Téléski (ligne fixe)")

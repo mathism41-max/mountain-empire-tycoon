@@ -1,5 +1,5 @@
 --!strict
--- ShuttleStopController : navette du nouveau début (lot 1, planche 224) : un véhicule arrive à l'arrêt toutes les 45 s, dépose quelques skieurs et repart ; il grandit avec l'arche (minibus, car au niveau 4, petit train au niveau 9). Propriétaire : lead-luau-developer.
+-- ShuttleStopController : navette du nouveau début (lot 1, planche 224) : un véhicule arrive à l'arrêt toutes les 45 s, dépose quelques skieurs et repart ; il grandit avec l'arche (minibus, puis car au niveau 4 ; plus de petit train devant l'arche depuis le 2026-12-12, créateur : le palier 9 garde le car). Propriétaire : lead-luau-developer.
 --
 -- AFFICHAGE SEULEMENT, CLIENT SEULEMENT : aucune Remote, rien de sauvegardé, le débit de clients ne change pas (les
 -- arrivées restent celles de VisitorService ; les visiteurs eux-mêmes sont dessinés par VisitorController depuis
@@ -7,8 +7,9 @@
 -- Features.NewStart, ou dérogation Studio de MET_Debug « NewStart ») et dans la vallée du joueur ; éteint : rien.
 -- Modèles : ceux de l'Art (MET_Assets.Shuttle.MET_Debut_Shuttle_*, importés le 2026-12-11), sinon véhicules existants
 -- (Config/NewStart.Shuttle.steps[].fallback). Voie à crémaillère (Config/NewStart.Track : 10 tronçons de 7 m tournés le
--- long de X, heurtoir au bout +X) : seulement dès le niveau 9 et si son modèle est importé ; le petit train roule alors
--- sur le dessus des rails (RailTop). Lot 2 : le quai et l'abri sont posés par le SERVEUR (NewStartService, décor fixe).
+-- long de X, heurtoir au bout +X) : seulement sous un palier « petit train » (ShuttleRules.TrackVisible ; aucun depuis le
+-- 2026-12-12, donc jamais). Lot 2 : l'abri est posé par le SERVEUR (NewStartService, décor fixe) ; le quai pavé n'est
+-- plus posé (créateur, 2026-12-12).
 -- Même horaire pour tous les clients (heure du serveur). « Réduire les mouvements » : pas de trajet, le véhicule
 -- apparaît garé puis disparaît ; aucun passager ne descend (les visiteurs arrivent seuls, VisitorController).
 -- Test PS5 du 2026-12-12 midi (DEC-165 ; DEC-115) : les passagers sont les VRAIS personnages R15 des visiteurs
@@ -266,8 +267,8 @@ local function vehicleFrame(valley: Valley, x: number, size: NewStartTypes.Shutt
 	return CFrame.lookAt(at, at + look)
 end
 
--- Hauteur des pieds en (x, z) : Terrain et décor du quai (trottoir surélevé ; la chaussée cachée ne compte pas :
--- CanQuery = false). Une fois par passager, jamais par image.
+-- Hauteur des pieds en (x, z) : Terrain et décor fixe de la place (le quai pavé n'est plus posé : la neige).
+-- Une fois par passager, jamais par image.
 local function standAt(valley: Valley, at: Vector3): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -308,7 +309,7 @@ local function dropSkiers(valley: Valley, pass: Pass, frame: CFrame)
 	local r15Count = if crowd > 0 then crowd elseif R15Rig.Ready() then R15Rig.Count() else 0
 	local looks = ShuttleRules.PassengerLooks(newest, count, r15Count)
 	for k = 1, count do
-		-- 0,8 m entre deux passagers : tous passent entre les bornes de la sortie N1 du quai (x 13,6 à 26,4 m).
+		-- 0,8 m entre deux passagers : 8 au plus tiennent sur 6 m, devant l'entrée des visiteurs (x 21 à 27 m).
 		local spread = (k - (count + 1) / 2) * 0.8 * S
 		local from = standAt(valley, door + frame.LookVector * spread * 0.5)
 		local to = standAt(valley, target + frame.LookVector * spread)

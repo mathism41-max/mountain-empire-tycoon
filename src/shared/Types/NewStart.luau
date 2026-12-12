@@ -136,9 +136,9 @@ export type PlayerLoopSpec = {
 
 -- Lot 1 : navette (affichage seulement, client) : véhicule, voie et rythme.
 export type ShuttleDisplay = {
-	steps: { ShuttleStep }, -- 3 tailles, fromLevel croissant
+	steps: { ShuttleStep }, -- 3 paliers, fromLevel croissant (jamais un RackTrain depuis le 2026-12-12 : car aux niveaux 4 et 9)
 	intervalSeconds: number, -- un passage toutes les 45 s
-	trackFromLevel: number, -- la voie à crémaillère n'apparaît qu'à ce niveau (9 : les bus ne roulent pas sur les rails)
+	trackFromLevel: number, -- voie à crémaillère : à ce niveau ET sous un palier RackTrain seulement (aucun : jamais montrée)
 	trackFrom: Vector2, -- bout de voie au quai (m)
 	trackTo: Vector2,
 	laneZ: number, -- m : voie de la navette le long du quai
@@ -222,7 +222,8 @@ export type ArchLayer =
 	| "PartnerFlags"
 	| "NightGlow"
 
--- Navette de l'arrêt (planche 224 : livrée crème et rouge, sans texte ni marque), qui grandit avec l'arche.
+-- Navette de l'arrêt (planche 224 : livrée crème et rouge, sans texte ni marque), qui grandit avec l'arche. RackTrain
+-- reste dans le contrat (modèle importé) mais n'est plus utilisé : plus de train devant l'arche (créateur, 2026-12-12).
 export type ShuttleSize = "Minibus" | "Coach" | "RackTrain"
 
 -- Seuil d'une taille de navette : `size` dès que le niveau visible de l'arche atteint `fromLevel`.
@@ -253,7 +254,7 @@ export type ArchLookStep = {
 export type ArchLookSpec = {
 	base: { ArchLayer }, -- { "Case9" } : belle dès le début (DEC-139 ; la planche 213 abîmée est abandonnée)
 	levels: { ArchLookStep }, -- 10 niveaux, dans l'ordre Welcome1 à Welcome10
-	shuttle: { ShuttleStep }, -- 3 tailles, fromLevel croissant, la 1re à 0
+	shuttle: { ShuttleStep }, -- 3 paliers, fromLevel croissant, la 1re à 0
 	maxLights: number, -- budget de lumières de l'arche (PS5 et mobile, Art Bible §55.3)
 	villageFromStep: number, -- 11 : les pastilles 11 à 60 font pousser le village (lot 5), pas l'arche
 }

@@ -43,9 +43,11 @@ function ShuttleRules.StepFor(display: ShuttleDisplay, level: number): ShuttleSt
 	return chosen
 end
 
--- Voie à crémaillère visible (Studio Director, 2026-12-11 : seulement avec le petit train, niveau 9).
+-- Voie à crémaillère visible (Studio Director, 2026-12-11 : seulement avec le petit train) : dès trackFromLevel ET si
+-- le palier du moment est un train. Créateur (2026-12-12) : plus de train devant l'arche, aucun palier RackTrain, donc
+-- jamais de rails (des rails sous un car ne voudraient rien dire).
 function ShuttleRules.TrackVisible(display: ShuttleDisplay, level: number): boolean
-	return level >= display.trackFromLevel
+	return level >= display.trackFromLevel and ShuttleRules.StepFor(display, level).size == "RackTrain"
 end
 
 -- Durée d'un trajet (arrivée ou départ), en secondes.

@@ -132,16 +132,20 @@ local NewStart = {
 				fallback = { "Tree/MET_Tree_Coach", "Tree/MET_Tree_ShuttleBus" },
 				seats = 12,
 			},
+			-- Créateur (2026-12-12, après la navette en Play) : plus de petit train devant l'arche (le seul train est celui
+			-- d'en bas, dans la vallée). Le palier du niveau 9 garde le car, avec les 16 places du train (même débit
+			-- montré). Aucun palier ne doit être un train : tests/unit/ShuttleR15.spec (« jamais de train »).
 			{
-				size = "RackTrain",
+				size = "Coach",
 				fromLevel = 9,
-				asset = "Shuttle/MET_Debut_Shuttle_RackTrain",
-				fallback = { "Village/MET_Village_Train_Loco", "Tree/MET_Tree_Coach" },
+				asset = "Shuttle/MET_Debut_Shuttle_Coach",
+				fallback = { "Tree/MET_Tree_Coach", "Tree/MET_Tree_ShuttleBus" },
 				seats = 16,
 			},
 		},
 		intervalSeconds = 45,
-		trackFromLevel = 9, -- Studio Director (2026-12-11) : rails visibles seulement avec le petit train
+		-- Rails seulement sous un palier « RackTrain » (ShuttleRules.TrackVisible) : aucun depuis le 2026-12-12, donc jamais.
+		trackFromLevel = 9,
 		trackFrom = v(-10, -118.2),
 		trackTo = v(60, -118.2),
 		laneZ = -118.2, -- repère `Stop` du quai (MET_Place_ShuttleQuay_A, z local -3 studs)
@@ -270,22 +274,15 @@ local NewStart = {
 	-- ===== Lot 2 : décor fixe de la place et du quai (fiches import-debut-place / -navette, 2026-12-11) =====
 	-- La buvette (MET_Place_Buvette_A) n'est PAS posée ici : c'est un achat (plaque, lot 4 ; prix DEC-143 9 000 €).
 	PlaceDecor = {
-		-- Test PS5 du 2026-12-12 midi (DEC-165, « fausse route devant l'arche ») : la chaussée damée du quai (bande
-		-- bleutée de 40 m qui commence et finit dans la neige) est cachée ; le trottoir, la bordure, la bande jaune et les
-		-- bornes restent (arrêt de la navette). Le trajet de la navette ne la lit pas (sol relevé sur le Terrain seul).
-		{
-			id = "Quay",
-			asset = "Place/MET_Place_ShuttleQuay_A",
-			at = v(20, -117),
-			rot = 0,
-			hiddenParts = { "MET_Place_ShuttleQuay_A_SnowShade" },
-		},
+		-- Créateur (2026-12-12, après la navette en Play ; suite de DEC-165) : le quai MET_Place_ShuttleQuay_A (trottoir
+		-- pavé, bordure, bande jaune, bornes, chaussée) n'est PLUS posé ; l'abri seul sert d'arrêt. Le modèle reste dans
+		-- MET_Assets (rien n'est détruit). L'abri est posé sur la neige à son ancien repère `Shelter` du quai (8 ; -115),
+		-- cran 0 (façade vers la voie, -Z), à la hauteur du sol (BuildGeometry.ObjectCFrame : à niveau, sans pente).
 		{
 			id = "Shelter",
 			asset = "Place/MET_Place_ShuttleShelter_A",
 			at = v(8, -115),
 			rot = 0,
-			onMarker = { decor = "Quay", marker = "Shelter" },
 		},
 		{
 			id = "BigTree",

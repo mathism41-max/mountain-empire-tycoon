@@ -1,5 +1,5 @@
 --!strict
--- ShuttleR15.spec : test PS5 du créateur (2026-12-12 midi, DEC-165). 1. Passagers de la navette du nouveau début en vrais personnages R15 (Utilities/ShuttleRules.PassengerLooks, PassengerStagger, PassengerStep ; Config/NewStart.Shuttle). 2. « Fausse route » devant l'arche : chaussée du quai cachée (Config/NewStart.PlaceDecor, hiddenParts). Propriétaire : lead-luau-developer.
+-- ShuttleR15.spec : test PS5 du créateur (2026-12-12 midi, DEC-165). 1. Passagers de la navette du nouveau début en vrais personnages R15 (Utilities/ShuttleRules.PassengerLooks, PassengerStagger, PassengerStep ; Config/NewStart.Shuttle). 2. Arrêt sans quai pavé (créateur, 2026-12-12 : l'abri seul, Config/NewStart.PlaceDecor). 3. Jamais de petit train devant l'arche (Config/NewStart.Shuttle.steps, ShuttleRules.TrackVisible). Propriétaire : lead-luau-developer.
 -- Écrite le 2026-12-12, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 
@@ -95,24 +95,56 @@ return function(test: TestKit.TestFn)
 		True(not badDone, "pas fini")
 	end)
 
-	test("fausse route : seule la chaussée du quai est cachée, le quai reste (arrêt de la navette)", function()
-		local quay = nil
+	test("arrêt sans quai : le quai pavé n'est plus posé, l'abri seul, sur la neige et à niveau", function()
+		local shelter = nil
 		for _, decor in NewStart.PlaceDecor do
-			if decor.id == "Quay" then
-				quay = decor
+			True(
+				string.find(decor.asset, "ShuttleQuay", 1, true) == nil,
+				`{decor.id} : pas le quai pavé (trottoir, bordure, bande jaune, bornes)`
+			)
+			True(decor.id ~= "Quay", "aucune entrée Quay")
+			Nil(decor.hiddenParts, `{decor.id} : rien de caché`)
+			if decor.id == "Shelter" then
+				shelter = decor
 			end
 		end
-		True(quay ~= nil, "le quai est toujours posé")
-		if quay == nil then
+		True(shelter ~= nil, "l'abri reste (arrêt de la navette)")
+		if shelter == nil then
 			return
 		end
-		local hidden = quay.hiddenParts or {}
-		Equal(#hidden, 1, "une seule pièce cachée")
-		Equal(hidden[1], "MET_Place_ShuttleQuay_A_SnowShade", "la chaussée damée")
-		for _, decor in NewStart.PlaceDecor do
-			if decor.id ~= "Quay" then
-				Nil(decor.hiddenParts, `{decor.id} : rien de caché`)
+		Nil(shelter.onMarker, "posé au sol, pas sur le repère d'un quai disparu")
+		Equal(shelter.asset, "Place/MET_Place_ShuttleShelter_A", "modèle de l'abri")
+		Near(shelter.at.X, 8, 1e-9, "ancien repère Shelter du quai (x)")
+		Near(shelter.at.Y, -115, 1e-9, "ancien repère Shelter du quai (z)")
+		Equal(shelter.rot, 0, "façade vers la voie, comme avant")
+		-- Les passagers descendent toujours au même endroit : l'entrée des visiteurs, à côté de l'abri.
+		local dropOff = NewStart.Layout.shuttleStop.dropOff
+		True((dropOff - shelter.at).Magnitude <= 20, "descente à côté de l'abri (20 m au plus)")
+	end)
+
+	-- Créateur (2026-12-12, après la navette en Play) : plus de petit train devant l'arche ; le seul train est celui
+	-- d'en bas (Config/Village.Train, dans la vallée).
+	test("jamais de train devant l'arche : aucun palier ni modèle de train, pas de rails", function()
+		local coach = ShuttleRules.StepFor(CFG, 4)
+		Equal(coach.size, "Coach", "le car dès le niveau 4")
+		for _, step in CFG.steps do
+			True(step.size ~= "RackTrain", `palier {step.fromLevel} : pas un train`)
+			True(string.find(step.asset, "Train", 1, true) == nil, `palier {step.fromLevel} : modèle {step.asset}`)
+			for _, path in step.fallback or {} do
+				True(string.find(path, "Train", 1, true) == nil, `palier {step.fromLevel} : repli {path}`)
 			end
 		end
+		for level = 0, 10 do
+			True(ShuttleRules.StepFor(CFG, level).size ~= "RackTrain", `niveau {level} : pas de train`)
+			Equal(ShuttleRules.TrackVisible(CFG, level), false, `niveau {level} : pas de rails`)
+		end
+		Equal(NewStart.Arch.shuttle, CFG.steps, "l'arche lit les mêmes paliers")
+		-- Même débit que le train : le palier 9 garde 16 places, même nombre de passagers montrés et même rythme.
+		local top = ShuttleRules.StepFor(CFG, 9)
+		Equal(top.size, "Coach", "le palier du train garde le car")
+		Equal(top.seats, 16, "16 places, comme le petit train")
+		Equal(ShuttleRules.SkiersShown(CFG, top, 60), 16, "60/min × 45 s : 16 montrés au plus, comme avant")
+		Equal(ShuttleRules.SkiersShown(CFG, ShuttleRules.StepFor(CFG, 8), 60), 12, "niveaux 4 à 8 : 12, inchangé")
+		Equal(CFG.intervalSeconds, 45, "un passage toutes les 45 s, inchangé")
 	end)
 end

@@ -23,8 +23,8 @@
 -- d'objectif publiée dans l'attribut Player HireFirstGoal (UI/NewStartGoalUi).
 -- Lot 2 (DEC-143) : objectif HireFirst (« Embauche ta 1re employée », +2 500 €, Utilities/NewStartEconomy) validé à
 -- l'EMBAUCHE d'un 1er employé pendant le Réveil (CrewService.CrewChanged), jamais au chargement (un ancien profil qui
--- avait déjà Léa ne reçoit rien en plus : relevé des embauches au chargement, NewStartRules.HireFirstDue, QA 2026-12-11). Décor fixe de la place et du quai (Config/NewStart.PlaceDecor : quai, abri,
--- grand sapin, feu) posé dans Station/NewStartPlaza de la vallée occupée, vu de tous ; ses couches cachées (abri :
+-- avait déjà Léa ne reçoit rien en plus : relevé des embauches au chargement, NewStartRules.HireFirstDue, QA 2026-12-11). Décor fixe de la place et de l'arrêt (Config/NewStart.PlaceDecor : abri,
+-- grand sapin, feu ; quai pavé retiré le 2026-12-12) posé dans Station/NewStartPlaza de la vallée occupée, vu de tous ; ses couches cachées (abri :
 -- « Decor ») sont montrées par Controllers/ArchController (niveau 7 de l'arche).
 --
 -- API (serveur) :
@@ -382,7 +382,7 @@ local function buildPlaza(player: Player, index: number)
 			continue
 		end
 		model:PivotTo(cframe)
-		-- DEC-165 (test PS5 du 2026-12-12 midi) : pièces cachées, jamais détruites (chaussée du quai).
+		-- DEC-165 (test PS5 du 2026-12-12 midi) : pièces cachées, jamais détruites (Config `hiddenParts` ; aucune aujourd'hui).
 		for _, partName in decor.hiddenParts or {} do
 			local part = model:FindFirstChild(partName, true)
 			if part and part:IsA("BasePart") then
