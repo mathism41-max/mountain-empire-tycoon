@@ -42,6 +42,10 @@ DEC-163 (2026-12-12) : part automatique au guichet (NS_PROPOSAL["auto"] = Config
 l'arrivée, le reste à l'encaissement ; avant Léa, file plafonnée à 12 sans pause des arrivées ; 3 joueurs (sert tout,
 la moitié, jamais) ; €/s par plaque (ns_pad_income = Config/EconomyNewStart.PadIncomePerSecond) ; avant/après contre
 NS_BEFORE_163 et contrôles « DEC-163 » (NOUVEAU_DEBUT_ECONOMIE §13).
+
+Léa vers 6 min (2026-12-12, demande du créateur : « un tout petit peu plus tôt », ni 2:30 ni 10:20) : Léa (HireTickets)
+avancée après le comptoir du café et Welcome8, 7 000 € ; location niveau 2 à 9 500 € ; avant/après contre
+NS_BEFORE_LEA6 et contrôles « Léa vers 6 min » (NOUVEAU_DEBUT_ECONOMIE §13.8).
 """
 
 from __future__ import annotations
@@ -607,8 +611,9 @@ def print_log(res, sc, upto=600):
 #   café, et dans tous les cas à latestSessionSeconds ; OpenTBar est ACCORDÉ à sa fin (prime « Ouvre ta station ») ;
 # - le téléski est fermé avant : les skieurs paient au guichet et attendent à la gare (aucun effet sur l'argent) ;
 # - avant la location : skieurs sans skis « équipés » (forfait seul) ou qui repartent (variante) ;
-# - Léa n'arrive qu'à sa place dans l'ordre conseillé (DEC-137 point 8 : 10-12 min) ; avant elle, patience infinie et
-#   arrivées en pause à 12 (comme aujourd'hui) ; la Fête x2 (300 s) part à l'achat du carnet (Daily.FirstPartyAtNotebook).
+# - Léa n'arrive qu'à sa place dans l'ordre conseillé (DEC-137 point 8 : 10-12 min ; vers 6 min depuis la demande du
+#   créateur du 2026-12-12, §13.8) ; avant elle, file plafonnée à 12 (DEC-163) ; la Fête x2 (300 s) part à l'achat du
+#   carnet (Daily.FirstPartyAtNotebook).
 NS_SPOTS = {  # point où le joueur se tient pour agir (m) ; centres du §2.1, décalés vers la place pour les façades
     "Spawn": (20.0, -98.0), "OpenSlopePad": (20.0, -93.0), "SkiersPad": (8.5, -79.0), "Cafe": (41.0, -60.0),
     "CounterMat": (20.0, -34.0), "Rental": (36.0, -42.0), "LiftBottom": (20.0, -21.0), "Buvette": (-1.0, -60.0),
@@ -658,8 +663,12 @@ NS_PROPOSAL = {
     # DEC-163 : location 2 500 -> 5 000 € (la part automatique arrive avant le service : le joueur qui sert a plus en
     # poche à la fin du carrousel ; salve <= 3 achats, carnet à l'heure) ; poêle 8 500 -> 8 000 € (garde l'attente
     # avant la buvette sous 45 s). Buvette 11 500 € inchangée (DEC-163 point 1).
-    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 5000, "CafeStove": 8000, "RentalLevel2": 10000,
-                   "HireTickets": 11500, "SecondCounter": 14500},
+    # Léa vers 6 min (créateur, 2026-12-12) : Léa 11 500 -> 7 000 € (le plus gros achat depuis le début : une vraie
+    # étape) ; location niveau 2 10 000 -> 9 500 € (garde l'attente devant elle sous 45 s, 49 s sinon) ; 2e guichet
+    # 14 500 -> 13 000 € (l'apparence du guichet, LookCounter, proposée 20 s après Léa, s'achète vers 6:16 au lieu de
+    # 10:42 : l'attente devant le 2e guichet passait de 44 à 57 s ; 48 s ainsi, carnet toujours après 12:00). §13.8.
+    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 5000, "CafeStove": 8000, "RentalLevel2": 9500,
+                   "HireTickets": 7000, "SecondCounter": 13000},
     # Primes (Economy.Objectives) : le café passe de 4 000 à 1 500 € pour un nouveau départ (lissage de la salve) ;
     # les 2 500 € retirés vont à l'embauche de Léa (« Embauche ta 1re employée », nouvel objectif) : total inchangé.
     # Validé par le créateur (DEC-143 point 2).
@@ -674,24 +683,33 @@ NS_PROPOSAL = {
     "trigger": {"servedAfter": 3, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
     "equipped_before_rental": True,    # avant la location, les skieurs arrivent avec leurs skis (forfait seul)
     # Avant la fin de la cinématique, seules les 3 premières plaques existent (« before_lift ») : la Lueur mène ensuite
-    # au guichet. Léa (HireTickets) passe après la buvette, la 2e partie du téléski et le 2e niveau de la location.
+    # au guichet. Léa vers 6 min (créateur, 2026-12-12) : Léa (HireTickets) passe juste après le comptoir du café et
+    # Welcome8 (avancée aussi), avant la buvette ; avant : après le 2e niveau de la location (10:21). §13.8.
     "before_lift": ["OpenSlope", "Welcome1", "CafeCrepes"],
     "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
-              "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Buvette",
-              "Welcome8", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2", "HireTickets",
+              "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Welcome8",
+              "HireTickets", "Buvette", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
               "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
     "after_notebook": ["Garage", "GroomerRestart"],   # « dameuse hors du début » (plan §1 point 13)
 }
+# Ordre de DEC-162 et DEC-163 (Config du 2026-12-12 jusqu'à « Léa vers 6 min ») : Léa après le 2e niveau de la location.
+# Figé ici pour que les références historiques ci-dessous ne suivent pas l'ordre retenu.
+NS_ORDER_163 = ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
+                "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Buvette",
+                "Welcome8", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
+                "HireTickets", "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"]
+assert sorted(NS_ORDER_163) == sorted(NS_PROPOSAL["order"])
 # Avant DEC-162 (Config du 2026-12-11, DEC-143) : référence de l'avant/après et des contrôles « la suite ne change pas ».
 NS_BEFORE_162 = {
     "welcome": None,
     "auto": None,
     "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
     "pad_prices": {"CafeCrepes": 2500, "Buvette": 9000},
-    "order": [p for p in NS_PROPOSAL["order"] if p != "Buvette"][:21] + ["Buvette"]
-    + [p for p in NS_PROPOSAL["order"] if p != "Buvette"][21:],
+    "order": [p for p in NS_ORDER_163 if p != "Buvette"][:21] + ["Buvette"]
+    + [p for p in NS_ORDER_163 if p != "Buvette"][21:],
 }
 assert NS_BEFORE_162["order"][20:22] == ["TBar6", "Buvette"]
+assert NS_BEFORE_162["order"][24:26] == ["RentalLevel2", "HireTickets"]
 # Avant DEC-163 (Config du 2026-12-12 matin, DEC-162) : tout au service, file en pause à 12 avant Léa.
 NS_BEFORE_163 = {
     "auto": None,
@@ -699,6 +717,13 @@ NS_BEFORE_163 = {
                    "HireTickets": 11500, "SecondCounter": 14500},
     "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
     "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
+    "order": NS_ORDER_163,
+}
+# Avant « Léa vers 6 min » (Config du 2026-12-12 après DEC-163, commit c6831e45) : Léa à 11 500 € après le 2e niveau de
+# la location (10:21 pour le joueur qui sert tout, 24:24 pour celui qui ne sert jamais). Le reste = NS_PROPOSAL.
+NS_BEFORE_LEA6 = {
+    "pad_prices": {**NS_PROPOSAL["pad_prices"], "HireTickets": 11500, "RentalLevel2": 10000, "SecondCounter": 14500},
+    "order": NS_ORDER_163,
 }
 
 
@@ -1325,6 +1350,67 @@ def ns_dec163_checks(pads, chk, prof):
             not diff, "identiques" if not diff else f"différent : {diff}")
 
 
+def ns_lea6_checks(pads, chk, prof):
+    """Léa vers 6 min (créateur, 2026-12-12 : « un tout petit peu plus tôt », ni 2:30 ni 10:20) : avant/après contre
+    NS_BEFORE_LEA6 pour les 3 joueurs (profil moyen) et les 3 profils (servent tout)."""
+    before = {s: ns_simulate(ns_scenario(pads, serve=s, **NS_BEFORE_LEA6)) for s in NS_SERVES}
+    after = {s: ns_simulate(ns_scenario(pads, serve=s)) for s in NS_SERVES}
+    bp = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_LEA6)) for k in NS_PROFILES}
+    print("\n--- Léa vers 6 min : avant (Léa 11 500 € après la location niv. 2) / après (7 000 € après Welcome8) ---")
+    print(f" {'joueur':<8} | {'Léa':>13} | {'buvette':>13} | {'carnet':>13} | {'+ longue attente 0-10 min':>25} | "
+          f"{'recette 0-10 min':>19}")
+    for s in NS_SERVES:
+        b, a = before[s], after[s]
+        wb, wa = max(ns_waits_open(b)), max(ns_waits_open(a))
+        print(f" {s:<8} | {mmss(b['ev'].get('HireTickets')):>5} -> {mmss(a['ev'].get('HireTickets')):>5} | "
+              f"{mmss(b['ev'].get('Buvette')):>5} -> {mmss(a['ev'].get('Buvette')):>5} | "
+              f"{mmss(b['carnet']):>5} -> {mmss(a['carnet']):>5} | {wb[0]:>4} s -> {wa[0]:>3} s (à {mmss(wa[1])}) | "
+              f"{sum(m[5] for m in b['minutes'][:10]):>7} -> {sum(m[5] for m in a['minutes'][:10]):>7} €")
+    print(" Profils (servent tout) : " + " ; ".join(
+        f"{k} Léa {mmss(bp[k]['ev'].get('HireTickets'))} -> {mmss(prof[k]['ev'].get('HireTickets'))}, carnet "
+        f"{mmss(bp[k]['carnet'])} -> {mmss(prof[k]['carnet'])}" for k in NS_PROFILES))
+    lm, lh, lj = (after[s]["ev"].get("HireTickets") for s in NS_SERVES)
+    chk("Léa vers 6 min : le joueur qui sert la moitié l'embauche entre 7:00 et 8:00 ; celui qui ne sert jamais avant "
+        "15:00 (puis tout est automatique)", lh is not None and 420 <= lh <= 480 and lj is not None and lj <= 900,
+        f"sert tout {mmss(lm)} ; la moitié {mmss(lh)} ; jamais {mmss(lj)} (avant : "
+        + ", ".join(mmss(before[s]["ev"].get("HireTickets")) for s in NS_SERVES) + ")")
+    dc = {k: prof[k]["carnet"] - bp[k]["carnet"] for k in NS_PROFILES}
+    cash = ([m for _t, p, _pr, m, _a in prof["moyen"]["log"] if p == "Notebook"][0]
+            - [m for _t, p, _pr, m, _a in bp["moyen"]["log"] if p == "Notebook"][0])
+    chk("Léa vers 6 min : la suite ne change pas : carnet à ±60 s d'avant (3 profils, servent tout) et argent au carnet à "
+        "±1 500 € (moyen) : la courbe B part du même endroit",
+        all(abs(v) <= 60 for v in dc.values()) and abs(cash) <= 1500,
+        " ; ".join(f"{k} {dc[k]:+d} s" for k in NS_PROFILES) + f" ; argent au carnet {cash:+d} €")
+    r = prof["moyen"]
+    prices = {pid: price for _t, pid, price, _m, _a in r["log"]}
+    i = NS_PROPOSAL["order"].index("HireTickets")
+    prev = max(prices.get(p, 0) for p in NS_PROPOSAL["order"][:i])
+    lea_t = r["ev"]["HireTickets"]
+    per_min = next((m[5] for m in r["minutes"] if m[0] == lea_t // 60 + 1), None)
+    chk("Léa reste une vraie étape : sa propre plaque, plus chère que toute plaque achetée avant elle",
+        prices["HireTickets"] > prev,
+        f"{prices['HireTickets']} € contre {prev} € au plus avant ; recette des clients de sa minute {per_min} €")
+    # Après l'embauche, plus personne n'attend le joueur : la cadence du guichet (Léa, caisse, terminal, 2e guichet)
+    # doit suivre les arrivées jusqu'au carnet, sinon la file grossit (patience de 60 s après l'embauche).
+    owned, worst = set(), None
+    for _t, pid, _pr, _m, arr in r["log"]:
+        owned.add(pid)
+        if pid == "Notebook":
+            break
+        if "HireTickets" not in owned:
+            continue
+        cap = (LEA_PER_MIN * (2 if "SecondCounter" in owned else 1)
+               * math.prod(COUNTER_EQUIP[p] for p in owned if p in COUNTER_EQUIP))
+        if worst is None or arr / cap > worst[0]:
+            worst = (arr / cap, pid, arr, cap)
+    gb = {k: max(ns_purchase_gaps(v, v["ev"]["LiftOpen"], v["carnet"])) for k, v in (("avant", bp["moyen"]), ("après", r))}
+    chk("Léa vers 6 min : de l'ouverture du téléski au carnet, jamais plus de 60 s sans achat (moyen ; 0-10 min : 45 s, "
+        "contrôle DEC-162)", gb["après"] <= 60, f"plus long {gb['après']} s (avant : {gb['avant']} s)")
+    chk("après Léa : le guichet suit les arrivées jusqu'au carnet (arrivées/min <= cadence, moyen)",
+        worst is not None and worst[0] <= 1.0,
+        f"le plus serré après {worst[1]} : {worst[2]:.1f} arrivées/min pour {worst[3]:.1f}/min" if worst else "—")
+
+
 def ns_config_pad_income():
     import re
     path = os.path.join(HERE, "..", "..", "src", "shared", "Config", "EconomyNewStart.luau")
@@ -1409,8 +1495,12 @@ def ns_section(cfg, pads, chk):
         e["CafeCrepes"] <= 120 and all(v["ev"]["CafeCrepes"] <= 180 for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['ev']['CafeCrepes'])}" for k, v in prof.items()))
     # Profils : temps du central x0,75 (rapide) et x1,25 (prudent), règle de la skill d'équilibrage (DEC-093).
-    chk("créateur : Léa entre 10:00 et 12:00 (moyen) ; entre 7:30 et 15:00 (rapide, flâneur : x0,75 et x1,25)",
-        600 <= e["HireTickets"] <= 720 and all(450 <= v["ev"]["HireTickets"] <= 900 for v in prof.values()),
+    # Créateur, 2026-12-12 : « Léa un tout petit peu plus tôt », cible ~6 min pour le joueur moyen qui sert (remplace
+    # « entre 10:00 et 12:00 » de DEC-137 point 8 ; 2:30 essayé avant, jugé trop tôt). Fenêtre du moyen 5:30-6:30 ;
+    # rapide et flâneur : x0,75 de 5:30 et x1,25 de 6:30 (4:07-8:07).
+    chk("créateur (2026-12-12) : Léa vers 6:00 (moyen entre 5:30 et 6:30) ; entre 4:07 et 8:07 (rapide, flâneur : x0,75 "
+        "et x1,25)",
+        330 <= e["HireTickets"] <= 390 and all(247 <= v["ev"]["HireTickets"] <= 487 for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['ev']['HireTickets'])}" for k, v in prof.items()))
     chk("créateur : carnet et Fête x2 entre 12:00 et 15:00 (moyen) ; entre 9:00 et 18:45 (rapide, flâneur)",
         720 <= r["carnet"] <= 900 and all(v["carnet"] is not None and 540 <= v["carnet"] <= 1125
@@ -1456,6 +1546,7 @@ def ns_section(cfg, pads, chk):
         tot == sum(PROPOSAL["primes"].values()), f"{tot} €")
     ns_dec162_checks(pads, chk, prof)
     ns_dec163_checks(pads, chk, prof)
+    ns_lea6_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")
