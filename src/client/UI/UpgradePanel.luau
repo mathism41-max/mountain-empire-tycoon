@@ -44,6 +44,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
+local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
@@ -244,6 +245,17 @@ local function describe(child: Instance): Target?
 		stepKind = stepKind,
 		stepId = if shared then UpgradeRules.FixtureIds[shared] or id else id,
 	}
+end
+
+-- Objet proposé PENDANT le Réveil du nouveau début : l'objet suggéré par le serveur (attribut HintPad : l'arche) ; DEC-166
+-- (créateur, 2026-12-12) : le téléski aussi, dès sa plaque au sol TBar1 faite (ses autres pastilles ne sont plus des
+-- plaques : menu Améliorer, à sa guise ; Utilities/NewStartProgression.LiftSheetOpen). Affichage seulement.
+local function awakeningOffer(target: Target): boolean
+	if target.model:GetAttribute("HintPad") ~= nil then
+		return true
+	end
+	return target.stepKind == "TBar"
+		and NewStartProgression.LiftSheetOpen(RefonteView.ParseCounts(target.model:GetAttribute(BATTR.Steps)), true)
 end
 
 local function targets(): { Target }
@@ -910,7 +922,8 @@ local function step()
 	-- la nuit aussi (la dameuse part de Ma station > Tableau). Clavier (E), souris et tactile : inchangé.
 	local night = not GroomerSheetRules.GarageOffered(RefonteView.DayIn())
 		and RefonteKit.Device(deps.input) ~= "Gamepad"
-	-- Nouveau début, lot 3 : pendant le Réveil, seul l'objet suggéré par le serveur (attribut HintPad : l'arche) est
+	-- Nouveau début, lot 3 : pendant le Réveil, seul l'objet suggéré par le serveur (attribut HintPad : l'arche ; DEC-166 :
+	-- et le téléski après TBar1, awakeningOffer) est
 	-- proposé, même si un autre bâtiment est plus près (une seule consigne à la fois, UI/UpgradeHintRules).
 	local hintedOnly = RefonteView.Phase() == "Awakening" and NewStartLayout.IsOn()
 	for _, target in targets() do
@@ -918,7 +931,7 @@ local function step()
 		if night and target.kind == GroomerSheetRules.Kind then
 			distance = math.huge
 		end
-		if hintedOnly and target.model:GetAttribute("HintPad") == nil then
+		if hintedOnly and not awakeningOffer(target) then
 			distance = math.huge
 		end
 		-- Test PS5 du 2026-12-12 midi : casiers (genres « de près ») : invite seulement à CloseLabelRules.Studs.
@@ -1032,6 +1045,12 @@ end
 -- Bâtiment améliorable le plus proche (invite « [Carré] Améliorer »), nil sinon.
 function UpgradePanel.GetOffer(): Target?
 	return offer
+end
+
+-- Invite « Améliorer » permise pendant le Réveil du nouveau début (UI/Refonte, UpgradeHintRules.PromptAllowed) : arche
+-- suggérée, ou téléski après TBar1 (DEC-166). Faux hors du nouveau début.
+function UpgradePanel.AwakeningOffer(target: Target): boolean
+	return NewStartLayout.IsOn() and awakeningOffer(target)
 end
 
 -- Bouton choisi à l'ouverture : la ligne CONSEILLÉE par le serveur (attribut HintLine de l'objet, nouveau début, lot 3 :

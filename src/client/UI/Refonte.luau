@@ -354,7 +354,8 @@ local function chooseKind(): string?
 	-- moins aussi proche que l'objet, passe d'abord (UpgradeHintRules.YieldToBuy) : pas d'invite « Améliorer ».
 	local building = UpgradePanel.GetOffer()
 	if building then
-		local hinted = NewStartLayout.IsOn() and building.model:GetAttribute("HintPad") ~= nil
+		-- DEC-166 : le téléski aussi, dès TBar1 faite (UpgradePanel.AwakeningOffer).
+		local hinted = UpgradePanel.AwakeningOffer(building)
 		local feet = RefonteView.CharacterPosition()
 		local upgradeDistance = if feet then RefonteView.Flat(feet, building.position) else math.huge
 		local yield = UpgradeHintRules.YieldToBuy(PadGuide.NearestBuyDistance(), upgradeDistance, GuideUi.BuyFirstStuds)

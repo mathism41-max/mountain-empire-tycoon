@@ -249,6 +249,13 @@ local NewStart = {
 	-- Welcome10 sont des suggestions (« Hint ») : achetées par la fiche de l'arche (UpgradePanel, Remote StepBuy),
 	-- marquées faites par PadService (syncDonePads), même identifiant, même prix, même gain.
 	ArchGroundPads = { "Welcome1" },
+	-- DEC-165 / DEC-166 (créateur, 2026-12-12) : UNE SEULE plaque au sol pour le téléski de Steve, TBar1 « Perches
+	-- rapprochées », vers 2:40, devant la gare aval (Utilities/PadPlaces, objet « TBar »). Toute autre pastille du téléski
+	-- (Step, cible TBar), qu'elle soit dans Config/EconomyNewStart.Order ou non, est COUPÉE du Réveil (jamais de plaque,
+	-- jamais achetée par PadBuy ni PadsUntil : Utilities/NewStartProgression) et s'achète par le menu Améliorer de la
+	-- fiche (Remote StepBuy, UpgradeService.BuyStep), ouvert pendant le Réveil dès que ces plaques sont faites
+	-- (NewStartProgression.LiftSheetOpen, UI/UpgradePanel). Drapeau éteint : sans effet.
+	LiftGroundPads = { "TBar1" },
 	ArchModel = {
 		asset = "Landmarks/MET_Landmark_WelcomeArch_B",
 		layersAttribute = "MET_Layers",

@@ -1500,3 +1500,10 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - Validé pour demain : 1re amélioration du téléski en plaque vers 2-3 min, puis « Améliorer » en s'approchant de chaque bâtiment, et le bouton du bas retiré ; navette avec de vrais personnages R15, fausse route devant l'arche retirée.
 - Cadeau du jour : le médaillon Boutique s'affiche dès que le 1er cadeau est prêt, pour pouvoir rouvrir la fenêtre (modifie DEC-156 point 5, « cachée jusqu'au 1er cadeau ouvert »).
 - À discuter : €/s qui grimpe beaucoup plus fort (simulation d'abord), plan de « Construire », temps mort vers 11 min.
+
+## DEC-166 — Courbe A, téléski, menu Améliorer (2026-12-12, 13 h 27)
+- **Courbe A** (DEC-093, « l'argent qui accélère ») validée : branchement demain par le Lead, avec relecture par un 2e agent. Les 12 premières minutes ne changent pas.
+- **2e guichet après le carnet**, pour supprimer le temps mort vers 11 min.
+- **Téléski** : une seule plaque au sol, `TBar1`, payable vers 2 min 40. Location 4 750 €, 2e guichet 14 500 € (remplace les 13 000 € de DEC-164). Ensuite, plus aucune plaque autour du téléski : on améliore par le menu Améliorer, à sa guise.
+- **Menu Améliorer de chaque objet**, sur tous les bâtiments : on voit les 3 prochaines améliorations, puis une carte verrouillée « ? ». Chaque achat révèle la suivante avec une petite animation. La fin de partie sera revue plus tard ; priorité aux 15 premières minutes.
+- **Choix des couleurs des bâtiments** : désactivé sur tous les bâtiments. Le code est gardé, rien n'est supprimé.

@@ -241,7 +241,11 @@ return function(test: TestKit.TestFn)
 		with(true, function()
 			Equal(NewStartLayout.PadAt("OpenSlope", nil), Vector2.new(20, -93), "OpenSlope devant l'apparition")
 			Equal(NewStartLayout.PadAt("Welcome1", "WelcomeSign"), Vector2.new(5.9, -79), "plaque skieurs")
-			Nil(NewStartLayout.PadAt("TBar1", "TBar"), "autres plaques : règle de PadPlaces")
+			-- DEC-165 : TBar1 EST une plaque au sol, placée par la règle de PadPlaces (devant la gare aval, TBarPad165.spec).
+			Nil(
+				NewStartLayout.PadAt("TBar1", "TBar"),
+				"TBar1 et autres plaques : règle de PadPlaces (aucune place forcée)"
+			)
 			-- Décor de l'accueil : suit le guichet (+22 m en z, sans rotation).
 			local at, yaw = NewStartLayout.ShiftFixed(Vector2.new(17.2, -68.5))
 			Near(at.X, 17.2, 1e-6, "ACC01 x")

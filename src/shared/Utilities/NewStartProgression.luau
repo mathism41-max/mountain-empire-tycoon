@@ -18,10 +18,14 @@
 --   NewStartProgression.LiftGrantDue(input): boolean       -- accorder OpenTBar maintenant ?
 --   NewStartProgression.BoltPending(input): boolean        -- DEC-145 : réparation du téléski proposée (après le café)
 --   NewStartProgression.FallbackDue(input): boolean        -- accord sans accusé (session précédente ; secours coupé)
+--   NewStartProgression.LiftGainPercent(id, on): number    -- DEC-165 : « Téléski +25 % » d'une plaque de débit (0 sinon)
+--   NewStartProgression.IsLiftGroundPad(id, on): boolean   -- DEC-166 : seule plaque au sol du téléski (TBar1)
+--   NewStartProgression.LiftSheetOpen(lines, on): boolean  -- DEC-166 : menu Améliorer du téléski ouvert pendant le Réveil
 
 local EconomyNewStart = require(script.Parent.Parent.Config.EconomyNewStart)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local NewStart = require(script.Parent.Parent.Config.NewStart)
+local PadRules = require(script.Parent.PadRules)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
 type ProgressionConfig = EconomyProgression.ProgressionConfig
@@ -105,6 +109,17 @@ local function moved(spec: PadSpec): PadSpec
 	return table.freeze(copy) :: PadSpec
 end
 
+-- DEC-166 : pastilles du téléski (Step, cible TBar) ; seules celles de NewStart.LiftGroundPads restent au sol.
+local LIFT_GROUND: { [string]: boolean } = {}
+for _, id in NewStart.LiftGroundPads do
+	LIFT_GROUND[id] = true
+end
+table.freeze(LIFT_GROUND)
+
+local function isLiftStep(spec: PadSpec): boolean
+	return spec.effect == "Step" and spec.target == "TBar"
+end
+
 local function build(): ProgressionConfig
 	local byId: { [string]: PadSpec } = {}
 	for _, spec in EconomyProgression.Pads do
@@ -136,6 +151,13 @@ local function build(): ProgressionConfig
 	local disabled: { [string]: boolean } = table.clone(EconomyProgression.DisabledPads or {})
 	for _, id in EconomyNewStart.AfterNotebook do
 		disabled[id] = true -- garage et dameuse : par le menu après le carnet (plan précis §1 point 13)
+	end
+	-- DEC-166 : une seule plaque au sol pour le téléski (NewStart.LiftGroundPads) ; ses autres pastilles sont coupées
+	-- du Réveil, qu'elles soient dans l'ordre ou non (menu Améliorer de la fiche : UpgradeService.BuyStep).
+	for _, spec in pads do
+		if isLiftStep(spec) and not LIFT_GROUND[spec.id] then
+			disabled[spec.id] = true
+		end
 	end
 	local config = table.clone(EconomyProgression) :: any
 	config.Pads = table.freeze(pads)
@@ -211,6 +233,72 @@ function NewStartProgression.FallbackDue(input: FallbackInput): boolean
 		return input.seenAtLoad and not input.fired
 	end
 	return NewStartProgression.GrantFallbackEnabled and input.now - cineAt >= NewStartProgression.GrantFallbackSeconds
+end
+
+-- DEC-165 (test PS5 du créateur, 2026-12-12 midi ; NOUVEAU_DEBUT_ECONOMIE §13.9) : la 1re amélioration du téléski (TBar1,
+-- « Perches rapprochées ») est une PLAQUE AU SOL juste après Welcome2, devant la gare aval (Utilities/PadPlaces, objet
+-- « TBar », mode Front ; exception à DEC-141 point 1, qui ne vaut que pour l'arche). Le téléski n'ajoute aucune recette
+-- (les clients paient au guichet, D11) : au lieu d'un « +X €/s », la plaque montre le gain de DÉBIT de sa pastille,
+-- « Téléski +25 % » (UI/PadGuide). Valeur lue dans la Config (Upgrades.TBar, ligne de la plaque, effet LiftCapacity,
+-- perStep au rang de la plaque sur sa ligne : PadRules.Rank), jamais copiée. 0 : drapeau éteint, plaque inconnue,
+-- pas une pastille de débit du téléski (TBar2 « Motor », arche, bâtiments…), valeur abîmée.
+function NewStartProgression.LiftGainPercent(id: unknown, on: boolean): number
+	if not on then
+		return 0
+	end
+	local spec = NewStartProgression.Spec(id, on)
+	if spec == nil or spec.effect ~= "Step" or spec.target ~= "TBar" or spec.line == nil then
+		return 0
+	end
+	local config = NewStartProgression.Config(on)
+	local target = config.Upgrades.TBar
+	if target == nil then
+		return 0
+	end
+	local line: Refonte.UpgradeLineSpec? = nil
+	for _, candidate in target.lines do
+		if candidate.id == spec.line then
+			line = candidate
+		end
+	end
+	local rank = PadRules.Rank(spec, config)
+	if line == nil or line.effect ~= "LiftCapacity" or rank == nil then
+		return 0
+	end
+	local value = line.perStep[rank]
+	if typeof(value) ~= "number" or value ~= value or value <= 0 or value > 10 then
+		return 0
+	end
+	return math.round(value * 1000) / 10 -- 0,25 -> 25 ; 0,025 -> 2,5
+end
+
+-- DEC-166 : plaque au sol du téléski (TBar1) ? Faux drapeau éteint (toutes les plaques d'aujourd'hui restent).
+function NewStartProgression.IsLiftGroundPad(id: unknown, on: boolean): boolean
+	return on and typeof(id) == "string" and LIFT_GROUND[id] == true
+end
+
+-- DEC-166 : menu Améliorer du téléski proposé PENDANT le Réveil (UI/UpgradePanel ; sinon seule l'arche suggérée l'est) ?
+-- Oui dès que chaque plaque au sol du téléski est faite : pastilles de sa ligne >= son rang (`lines` : attribut Steps du
+-- téléski lu par le client, « Poles=1 » ; un ancien profil qui a déjà Poles 1 l'a donc tout de suite). Avant TBar1, non :
+-- la plaque au sol est la seule consigne. Drapeau éteint : faux (règle d'aujourd'hui inchangée). Affichage seulement :
+-- le serveur revérifie tout achat (StepBuy).
+function NewStartProgression.LiftSheetOpen(lines: { [string]: number }?, on: boolean): boolean
+	if not on then
+		return false
+	end
+	local config = NewStartProgression.Config(on)
+	for _, id in NewStart.LiftGroundPads do
+		local spec = NewStartProgression.Spec(id, on)
+		local rank = if spec then PadRules.Rank(spec, config) else nil
+		if spec == nil or spec.line == nil or rank == nil then
+			continue -- plaque inconnue de la Config : ne bloque pas le menu
+		end
+		local have = if lines then lines[spec.line :: string] else nil
+		if typeof(have) ~= "number" or have < rank then
+			return false
+		end
+	end
+	return true
 end
 
 -- DEC-145 : réparation jouée du téléski de Steve proposée (grand bouton R2 / F à la gare aval de la ligne fixe) ?

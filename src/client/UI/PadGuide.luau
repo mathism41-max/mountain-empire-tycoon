@@ -69,6 +69,7 @@
 -- lignes serrées (prix 32, gain 22, nom et état 18 : même cadre 240 × 96). Valeur : EconomyNewStart.PadIncomePerSecond
 -- [id] (unités par seconde, contrat avec l'agent économie), seulement quand le nouveau début est allumé. Table absente,
 -- entrée absente ou nulle : pas de ligne de gain, mise en page d'avant (prix seul). Plaque verrouillée : gain en gris.
+-- DEC-165 (2026-12-12) : la plaque de débit du téléski (TBar1, au sol devant la gare aval) dit « Téléski +25 % ».
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -357,12 +358,26 @@ local function cardSize(): number
 end
 
 -- DEC-163 : « +0,5 €/s » d'une plaque avant l'achat ; "" (prix seul) si la table, l'entrée ou le nouveau début manque.
+-- DEC-165 : plaque de débit du téléski (TBar1) : « Téléski +25 % » à la place (aucune recette : les clients paient au
+-- guichet) ; valeur de la Config (NewStartProgression.LiftGainPercent), même ligne verte que le gain en €/s.
 local function padGainText(id: string): string
-	if not NewStartLayout.IsOn() then
+	local on = NewStartLayout.IsOn()
+	if not on then
 		return ""
 	end
 	local source = (EconomyNewStart :: any).PadIncomePerSecond
-	return IncomeLineRules.PadGainText(IncomeLineRules.PadGain(source, id))
+	local text = IncomeLineRules.PadGainText(IncomeLineRules.PadGain(source, id))
+	if text ~= "" then
+		return text
+	end
+	local pct = NewStartProgression.LiftGainPercent(id, on)
+	if pct <= 0 then
+		return ""
+	end
+	local shown = if pct % 1 == 0
+		then string.format("%d", pct)
+		else (string.gsub(string.format("%.1f", pct), "%.", ","))
+	return Strings.Fill(Strings.Carnet.Income.LiftGain, { pct = shown })
 end
 
 local function createView(info: RefonteView.PadInfo): PadView
