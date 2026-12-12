@@ -87,9 +87,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local HeritageCinematic = require(Shared:WaitForChild("Config"):WaitForChild("HeritageCinematic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
@@ -157,6 +159,7 @@ local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 
 local TICK = 0.2 -- s : choix de l'invite, état « bloqué »
+local REVEAL_FAILURES_MAX = 10 -- passages (2 s) : tickHudReveal en erreur à la suite -> toute l'interface montrée
 local PAD_FIRST_STUDS = 6 -- invite du sommet présente : le bouton au sol ne passe devant qu'à cette distance
 -- Astuce du sprint (DEC-061).
 local SPRINT_TIP_WALK = 8 -- s de marche continue à la vitesse de base
@@ -924,16 +927,37 @@ end
 
 -- « Heritage » dans les cinématiques vues (écrit par le serveur à la réparation du téléski, avant la cinématique).
 local function heritageSeen(): boolean
-	local text = player:GetAttribute(ATTR.CinematicsSeen)
-	if typeof(text) ~= "string" then
+	return CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))[HeritageCinematic.SeenId] == true
+end
+
+-- File des nouveautés retenue (réparation, cinématique, calme) : le délai de secours des boutons ne court pas (I-1).
+-- File introuvable ou en erreur : libre (le délai court, rien ne reste caché).
+local function noveltyHeld(): boolean
+	local queue = novelty()
+	if queue == nil then
 		return false
 	end
-	for id in string.gmatch(text, "[^,]+") do
-		if id == "Heritage" then
-			return true
+	for _, method in { "IsBlocked", "InCalm" } do
+		local fn = queue[method]
+		if typeof(fn) == "function" then
+			local ok, result = pcall(fn)
+			if ok and result == true then
+				return true
+			end
 		end
 	end
 	return false
+end
+
+-- Nouveau début : le bouton apparaît avec son animation (rebond depuis 60 %, son ; « Réduire les mouvements » : son
+-- seul), sa compagne aussi (la réputation avec la Carte).
+local function revealAnimated(key: string)
+	HudRevealRules.MarkShown(hudReveal, key)
+	RefonteHud.SetRevealed(key, true, true)
+	local companion = HudRevealRules.Companions[key]
+	if companion then
+		RefonteHud.SetRevealed(companion, true, true)
+	end
 end
 
 -- Nouveau début (point 5 du 2026-12-11) : au début, seulement l'argent et Paramètres ; chaque bouton apparaît à son
@@ -947,19 +971,22 @@ local function tickHudReveal()
 		phase = if typeof(phase) == "string" then phase else nil,
 		welcomeOver = player:GetAttribute(ATTR.WelcomeOver) == true,
 		heritageSeen = heritageSeen(),
+		held = noveltyHeld(),
 	})
 	for _, key in wanted do
 		if not table.find(pendingReveals, key) then
 			table.insert(pendingReveals, key)
 		end
 	end
-	-- Rien ne reste caché indéfiniment : montré sans animation après HudRevealRules.ForceSeconds.
-	for _, key in HudRevealRules.Overdue(hudReveal, os.clock()) do
-		HudRevealRules.MarkShown(hudReveal, key)
-		local index = table.find(pendingReveals, key)
+	-- Rien ne reste caché indéfiniment : délai de secours expiré (HudRevealRules.ForceSeconds de file libre, plafond
+	-- CeilingSeconds) -> montré quand même, AVEC son animation (QA I-1) ; un seul par passage (pas trois rebonds d'un coup).
+	local overdue = HudRevealRules.Overdue(hudReveal, os.clock())[1]
+	if overdue then
+		local index = table.find(pendingReveals, overdue)
 		if index then
 			table.remove(pendingReveals, index)
 		end
+		revealAnimated(overdue)
 	end
 	for _, key in HudRevealRules.Keys do
 		RefonteHud.SetRevealed(key, HudRevealRules.Visible(hudReveal, key), false)
@@ -969,19 +996,13 @@ end
 -- Boutons révélés (animation « Nouveau ») : attendent leur tour. Ancien début / joueur qui revient : le bouton est déjà
 -- là (seule l'animation attend) ; nouveau début : il apparaît à son tour (RefonteHud.SetRevealed, animé).
 local function tickReveals()
-	tickHudReveal()
 	local key = pendingReveals[1]
 	if key and noveltyCall("Ask", `Reveal:{key}`) then
 		table.remove(pendingReveals, 1)
 		if HudRevealRules.Visible(hudReveal, key) then
 			RefonteHud.Introduce(key)
 		else
-			HudRevealRules.MarkShown(hudReveal, key)
-			RefonteHud.SetRevealed(key, true, true)
-			local companion = HudRevealRules.Companions[key]
-			if companion then
-				RefonteHud.SetRevealed(companion, true, true)
-			end
+			revealAnimated(key)
 		end
 	end
 end
@@ -1562,7 +1583,27 @@ function Refonte.Init(dependencies: Deps)
 	watchWelcome()
 
 	task.spawn(function()
+		local revealFailures = 0
 		while started do
+			-- Boutons du nouveau début d'abord, dans leur propre pcall (QA I-2) : une erreur ailleurs dans la boucle ne
+			-- laisse jamais un joueur sans boutons. Échecs répétés : tout est montré (filet de dernier recours).
+			local revealOk, revealErr = pcall(tickHudReveal)
+			if revealOk then
+				revealFailures = 0
+			else
+				revealFailures += 1
+				warn(`[Refonte] boutons : {revealErr}`)
+				if revealFailures >= REVEAL_FAILURES_MAX then
+					-- Comme pour un joueur qui revient : décidé, tout montré, plus rien d'animé.
+					hudReveal.decided, hudReveal.returning = true, true
+					hudReveal.newStart = NewStartLayout.IsOn()
+					table.clear(pendingReveals)
+					for _, key in HudRevealRules.Keys do
+						HudRevealRules.MarkShown(hudReveal, key)
+						pcall(RefonteHud.SetRevealed, key, true, false)
+					end
+				end
+			end
 			local ok, err = pcall(function()
 				blockedCache = computeBlocked()
 				syncWindows()

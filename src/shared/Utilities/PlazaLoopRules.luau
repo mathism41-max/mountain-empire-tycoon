@@ -9,6 +9,13 @@
 --   changement par rapport à aujourd'hui : apparition, quai, pistes, village).
 -- - Sens du tour, sauf si le chemin à rebours est au plus `backwardShare` fois le chemin dans le sens du tour
 --   (0 = sens unique strict). Égalité : sens du tour.
+-- - Pli du tour (QA 2026-12-12, I-3) : le retour gare aval -> buvette passe à 5 m du tapis du guichet. Un joueur à
+--   moins de `fold` d'une AUTRE partie du tour (plus loin le long du tour que FOLD_RATIO fois sa distance : pas le
+--   segment voisin d'un coin) se rattache à elle si le chemin est au plus `backwardShare` fois le chemin depuis le
+--   point le plus proche (même règle « 2 fois plus court » que le rebours) : un pas de côté près du guichet n'inverse
+--   plus le sens, et une marche normale le long du tour ne coupe pas les coins.
+-- - À rebours vers une cible proche (au plus `near` en ligne droite) : ligne droite, toujours plus courte (jamais
+--   « remonter le tour » pour une cible à côté). Dans le sens du tour, le détour reste (il contourne le guichet).
 -- - La cible est visée directement si elle est avant le prochain point de passage ; sinon on vise ce point (ou le
 --   suivant s'il est déjà à moins de `reached`).
 -- - Unités libres (mètres ou studs) : `Scaled` met les valeurs de la Config à l'échelle.
@@ -27,14 +34,49 @@ export type Loop = {
 	total: number,
 }
 
-export type Options = { near: number, backwardShare: number, reached: number }
+-- `fold` : absent ou 0 = pas de rattachement à une autre partie du tour (comportement d'avant le 2026-12-12).
+export type Options = { near: number, backwardShare: number, reached: number, fold: number? }
 
 export type Route = "Direct" | "Forward" | "Backward"
 
+type Candidate = { along: number, distance: number }
+
 local PlazaLoopRules = {}
+
+-- Une autre partie du tour compte comme un pli si elle est plus loin LE LONG du tour que ce multiple de sa distance au
+-- joueur (deux segments voisins d'un coin sont proches le long du tour : ce n'est pas un pli).
+local FOLD_RATIO = 3
+
+-- UI/PadGuide : en deçà de cette distance de la cible, les empreintes s'effacent (le bouton suffit). `reachedMeters` de
+-- la Config doit rester au-delà (sinon le point de passage serait « atteint » sans empreinte pour y mener).
+PlazaLoopRules.FootprintsClearMeters = 3
 
 local function finite(value: number): boolean
 	return value == value and value > -math.huge and value < math.huge
+end
+
+-- Projection de `p` sur chaque segment (abscisse 0 <= along < total, distance) ; indice du plus proche.
+local function candidates(loop: Loop, p: Vector2): ({ Candidate }, number)
+	local list: { Candidate } = {}
+	local best = 1
+	local count = #loop.points
+	for index = 1, count do
+		local a = loop.points[index]
+		local b = loop.points[index % count + 1]
+		local segment = b - a
+		local length = segment.Magnitude
+		local t = if length > 0 then math.clamp((p - a):Dot(segment) / (length * length), 0, 1) else 0
+		local closest = a + segment * t
+		local along = loop.starts[index] + t * length
+		if along >= loop.total then
+			along -= loop.total
+		end
+		list[index] = { along = along, distance = (p - closest).Magnitude }
+		if list[index].distance < list[best].distance then
+			best = index
+		end
+	end
+	return list, best
 end
 
 function PlazaLoopRules.Build(points: { Vector2 }): Loop?
@@ -56,25 +98,8 @@ end
 
 -- Abscisse (0 <= along < total) du point du tour le plus proche de `p`, et distance de `p` au tour.
 function PlazaLoopRules.Project(loop: Loop, p: Vector2): (number, number)
-	local bestAlong, bestDistance = 0, math.huge
-	local count = #loop.points
-	for index = 1, count do
-		local a = loop.points[index]
-		local b = loop.points[index % count + 1]
-		local segment = b - a
-		local length = segment.Magnitude
-		local t = if length > 0 then math.clamp((p - a):Dot(segment) / (length * length), 0, 1) else 0
-		local closest = a + segment * t
-		local distance = (p - closest).Magnitude
-		if distance < bestDistance then
-			bestDistance = distance
-			bestAlong = loop.starts[index] + t * length
-		end
-	end
-	if bestAlong >= loop.total then
-		bestAlong -= loop.total
-	end
-	return bestAlong, bestDistance
+	local list, best = candidates(loop, p)
+	return list[best].along, list[best].distance
 end
 
 -- Distance le long du tour, dans le sens du tour, de `from` à `to` (0 <= résultat < total).
@@ -83,21 +108,54 @@ local function ahead(loop: Loop, from: number, to: number): number
 	return if d ~= d then 0 else d
 end
 
+-- Sens et longueur le long du tour de `fromAlong` à `toAlong` (0 : même point, à viser directement).
+local function plan(loop: Loop, fromAlong: number, toAlong: number, share: number): (boolean, number)
+	local forward = ahead(loop, fromAlong, toAlong)
+	local backward = loop.total - forward
+	if forward <= 0 or backward <= 0 then
+		return false, 0
+	end
+	local goBack = share > 0 and backward <= share * forward and backward < forward
+	return goBack, if goBack then backward else forward
+end
+
 -- Point à viser pour aller de `feet` vers `target` en suivant le tour.
 function PlazaLoopRules.Route(loop: Loop, feet: Vector2, target: Vector2, options: Options): (Vector2, Route)
-	local fromAlong, fromDistance = PlazaLoopRules.Project(loop, feet)
+	local list, best = candidates(loop, feet)
+	local fromAlong, fromDistance = list[best].along, list[best].distance
 	local toAlong, toDistance = PlazaLoopRules.Project(loop, target)
 	if fromDistance > options.near or toDistance > options.near then
 		return target, "Direct"
 	end
-	local forward = ahead(loop, fromAlong, toAlong)
-	local backward = loop.total - forward
-	if forward <= 0 or backward <= 0 then
+	local share = math.clamp(if finite(options.backwardShare) then options.backwardShare else 0, 0, 1)
+	local goBack, remaining = plan(loop, fromAlong, toAlong, share)
+	local cost = fromDistance + remaining + toDistance
+	-- Pli du tour (I-3) : une autre partie du tour, tout près, qui fait un chemin au moins 2 fois plus court.
+	local fold = options.fold
+	if fold and finite(fold) and fold > 0 and share > 0 then
+		local bestAlong = fromAlong
+		for index, candidate in list do
+			if index ~= best and candidate.distance <= fold then
+				local gap = ahead(loop, candidate.along, bestAlong)
+				gap = math.min(gap, loop.total - gap)
+				if gap > FOLD_RATIO * candidate.distance then
+					local back, length = plan(loop, candidate.along, toAlong, share)
+					local total = candidate.distance + length + toDistance
+					if total < cost and total <= share * cost then
+						fromAlong, goBack, remaining, cost = candidate.along, back, length, total
+					end
+				end
+			end
+		end
+	end
+	if remaining <= 0 then
 		return target, "Direct"
 	end
-	local share = math.clamp(if finite(options.backwardShare) then options.backwardShare else 0, 0, 1)
-	local goBack = share > 0 and backward <= share * forward and backward < forward
-	local remaining = if goBack then backward else forward
+	-- À rebours vers une cible proche : tout droit (plus court que de remonter le tour).
+	local straight = (target - feet).Magnitude
+	if goBack and straight <= options.near and straight < cost then
+		return target, "Direct"
+	end
 	local count = #loop.points
 	-- Segment du joueur : celui qui commence au point `current`.
 	local current = 1
@@ -134,6 +192,7 @@ function PlazaLoopRules.Scaled(spec: NewStartTypes.PlayerLoopSpec, factor: numbe
 			near = spec.nearMeters * factor,
 			backwardShare = spec.backwardShare,
 			reached = spec.reachedMeters * factor,
+			fold = spec.foldMeters * factor,
 		}
 end
 

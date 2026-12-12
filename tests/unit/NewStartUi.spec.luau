@@ -1,9 +1,10 @@
 --!strict
 -- NewStartUi.spec : nouveau début, chantier du 2026-12-11 (« on monte la note vers 8/10 ») : tour à sens unique de la place (Utilities/PlazaLoopRules, Config/NewStart.PlayerLoop), répliques de Marcel N1 à N10 (Utilities/MarcelRules.NextNewStart), interface qui apparaît bouton par bouton (UI/HudRevealRules, CarnetRules.MedallionState). Propriétaire : lead-luau-developer.
 -- Spécification : docs/ui/NOUVEAU_DEBUT_INTERFACE.md.
--- Écrite le 2026-12-11, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
--- `rojo build` seulement. Le cas du tour est rejoué par un portage Python (scratchpad, même logique). À lancer dans
--- Studio : require(game.ServerStorage.UnitTests.RunAll)().
+-- Écrite le 2026-12-11, complétée le 2026-12-12 (relecture QA : I-1, I-3, I-4, m-9). NON exécutée à la livraison (pas
+-- d'exécuteur Luau hors de Studio) : `stylua --check` et `rojo build` seulement. Les cas du tour sont rejoués par un
+-- portage Python (scratchpad, hors dépôt, même logique). À lancer dans Studio :
+-- require(game.ServerStorage.UnitTests.RunAll)().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -11,9 +12,11 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local MarcelRules = require(ReplicatedStorage.Shared.Utilities.MarcelRules)
 local NewStart = require(ReplicatedStorage.Shared.Config.NewStart)
+local HeritageCinematic = require(ReplicatedStorage.Shared.Config.HeritageCinematic)
 local NoveltyQueue = require(ReplicatedStorage.Shared.Config.NoveltyQueue)
 local PlazaLoopRules = require(ReplicatedStorage.Shared.Utilities.PlazaLoopRules)
 local TestKit = require(script.Parent.TestKit)
+local World = require(ReplicatedStorage.Shared.Config.World)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
@@ -27,8 +30,7 @@ local function clientModule(name: string): any
 	end
 	local found = if folder then folder:FindFirstChild(name) else nil
 	if found == nil or not found:IsA("ModuleScript") then
-		warn(`[NewStartUi.spec] UI/{name} introuvable : tests ignorés (mapper src/client/UI dans test.project.json)`)
-		return nil
+		return nil -- signalé par un test en échec (QA m-9 : jamais sauté en silence)
 	end
 	return (require :: any)(found)
 end
@@ -68,7 +70,11 @@ return function(test: TestKit.TestFn)
 		Equal(#built.points, 7)
 		TestKit.Near(built.total, 153.04, 0.05)
 		True(built.total / 8 <= 21, "≈ 20 s de tour (DEC-137 point 1)")
-		True(options.reached * 2.5 > 7.5, "point atteint au-delà des 3 m où PadGuide efface les pas")
+		local inStuds = select(2, PlazaLoopRules.Scaled(NewStart.PlayerLoop, World.StudsPerMeter))
+		True(
+			inStuds.reached > PlazaLoopRules.FootprintsClearMeters * World.StudsPerMeter,
+			"point atteint au-delà de la distance où PadGuide efface les pas"
+		)
 	end)
 
 	test("Tour : sens du tour (arche -> guichet passe devant le café)", function()
@@ -110,6 +116,95 @@ return function(test: TestKit.TestFn)
 		point, route = PlazaLoopRules.Route(built, v(20, -33), v(44, 300), options)
 		Equal(route, "Direct", "gare amont loin du tour")
 		Nil(PlazaLoopRules.Build({ v(0, 0), v(1, 0) }), "moins de 3 points : pas de tour")
+	end)
+
+	-- QA 2026-12-12 (I-3, I-4) : positions ENTRE les points de passage et à 1-3 m du tour, pas seulement les points
+	-- eux-mêmes. Valeurs attendues rejouées par un portage Python de la même logique (scratchpad, hors dépôt).
+	local CAFE, MAT = v(41, -60), v(20, -34)
+
+	test("Tour : près du guichet, jamais dans le mauvais sens (QA I-3)", function()
+		local built = loop :: PlazaLoopRules.Loop
+		local cases: { { feet: Vector2, target: Vector2, point: Vector2, route: string, label: string } } = {
+			{ feet = v(18, -33), target = CAFE, point = v(28, -33), route = "Backward", label = "(18 ; -33) -> café" },
+			{ feet = v(17, -32), target = CAFE, point = v(28, -33), route = "Backward", label = "(17 ; -32) -> café" },
+			{ feet = v(16, -30), target = CAFE, point = v(28, -33), route = "Backward", label = "(16 ; -30) -> café" },
+			{ feet = v(17, -33), target = CAFE, point = v(28, -33), route = "Backward", label = "3 m à gauche" },
+			{ feet = v(20, -30), target = CAFE, point = v(28, -33), route = "Backward", label = "3 m derrière" },
+			{ feet = v(23, -33), target = CAFE, point = v(28, -33), route = "Backward", label = "3 m à droite" },
+			{ feet = v(17, -32), target = MAT, point = MAT, route = "Direct", label = "(17 ; -32) -> guichet (3 m)" },
+			{ feet = v(12, -40), target = MAT, point = MAT, route = "Direct", label = "(12 ; -40) -> guichet (10 m)" },
+			{ feet = v(20, -36), target = MAT, point = MAT, route = "Direct", label = "devant le tapis" },
+		}
+		for _, case in cases do
+			local point, route = PlazaLoopRules.Route(built, case.feet, case.target, options)
+			Equal(route, case.route, `{case.label} : sens`)
+			Equal(point, case.point, `{case.label} : point visé`)
+		end
+	end)
+
+	test("Tour : à moins de 3 m du guichet, un pas de côté n'inverse jamais le sens", function()
+		local built = loop :: PlazaLoopRules.Loop
+		local counted = 0
+		for dx = -3, 3, 0.5 do
+			for dz = -3, 3, 0.5 do
+				if dx * dx + dz * dz <= 9 then
+					counted += 1
+					local feet = v(20 + dx, -33 + dz)
+					local point, route = PlazaLoopRules.Route(built, feet, CAFE, options)
+					Equal(route, "Backward", `({feet.X} ; {feet.Y}) -> café : à rebours`)
+					True(point == v(28, -33) or point == v(20, -33), `({feet.X} ; {feet.Y}) -> café : vers le passage`)
+					point, route = PlazaLoopRules.Route(built, feet, MAT, options)
+					Equal(route, "Direct", `({feet.X} ; {feet.Y}) -> guichet : tout droit`)
+				end
+			end
+		end
+		True(counted > 100, "balayage effectué")
+	end)
+
+	test("Tour : à 1-3 m du tour, entre deux points, même choix que sur le tour", function()
+		local built = loop :: PlazaLoopRules.Loop
+		local targets = { CAFE, MAT, v(1, -60), v(5.9, -79), v(20, -21) }
+		local count = #built.points
+		local checked = 0
+		for index = 1, count do
+			-- Segments 5 (guichet -> gare) et 6 (gare -> buvette) : le pli lui-même, testé ci-dessus.
+			if index ~= 5 and index ~= 6 then
+				local a = built.points[index]
+				local b = built.points[index % count + 1]
+				local side = Vector2.new(-(b - a).Unit.Y, (b - a).Unit.X)
+				for _, fraction in { 0.25, 0.5, 0.75 } do
+					local onLoop = a + (b - a) * fraction
+					for _, target in targets do
+						local expected, expectedRoute = PlazaLoopRules.Route(built, onLoop, target, options)
+						for _, offset in { -3, -2, -1, 1, 2, 3 } do
+							local feet = onLoop + side * offset
+							local point = PlazaLoopRules.Route(built, feet, target, options)
+							checked += 1
+							Equal(
+								point,
+								expected,
+								`segment {index} à {fraction}, {offset} m -> ({target.X} ; {target.Y}) ({expectedRoute})`
+							)
+						end
+					end
+				end
+			end
+		end
+		True(checked >= 400, "positions testées")
+		-- Quelques valeurs exactes entre les points de passage.
+		local point, route = PlazaLoopRules.Route(built, v(22.95, -67.5), MAT, options)
+		Equal(route, "Forward")
+		Equal(point, v(40, -60), "milieu arche -> café, 2 m à côté : par le café")
+		point, route = PlazaLoopRules.Route(built, v(34, -52), MAT, options)
+		Equal(route, "Forward")
+		Equal(point, v(28, -44), "entre le café et le passage")
+		point, route = PlazaLoopRules.Route(built, v(10, -40), CAFE, options)
+		Equal(route, "Forward", "sur le retour gare -> buvette, loin du guichet : sens du tour")
+		Equal(point, v(1, -60))
+		-- Marche normale du guichet vers la gare : pas de coin coupé vers la buvette.
+		point, route = PlazaLoopRules.Route(built, v(20, -27), v(1, -60), options)
+		Equal(route, "Forward")
+		Equal(point, v(20, -21))
 	end)
 
 	-- ===== 4. Répliques de Marcel du nouveau début =====
@@ -161,6 +256,10 @@ return function(test: TestKit.TestFn)
 	local Reveal = clientModule("HudRevealRules")
 	local Carnet = clientModule("CarnetRules")
 	if Reveal == nil or Carnet == nil then
+		-- QA m-9 : sans les modules de l'interface, la spec ÉCHOUE (les tests de l'interface ne passent pas en silence).
+		test("Interface : modules UI/HudRevealRules et UI/CarnetRules trouvés", function()
+			error("introuvables : mapper src/client/UI (ServerStorage.ClientUI) dans test.project.json")
+		end)
 		return
 	end
 
@@ -217,13 +316,63 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Interface : file bloquée -> montré quand même après ForceSeconds", function()
+	-- Passages de la boucle (1 par seconde) de `from` à `to` inclus.
+	local function run(state: any, from: number, to: number, overrides: { [string]: any })
+		for now = from, to do
+			Reveal.Update(state, revealInput(now, overrides))
+		end
+	end
+
+	test("Interface : file libre -> montré quand même après ForceSeconds de file libre", function()
 		local state = Reveal.New()
 		Reveal.Update(state, revealInput(0))
 		Reveal.Update(state, revealInput(2))
-		Reveal.Update(state, revealInput(10, { welcomeOver = true }))
+		run(state, 10, 10 + Reveal.ForceSeconds - 1, { welcomeOver = true })
 		Equal(#Reveal.Overdue(state, 10 + Reveal.ForceSeconds - 1), 0)
+		run(state, 10 + Reveal.ForceSeconds, 10 + Reveal.ForceSeconds, { welcomeOver = true })
 		Equal(#Reveal.Overdue(state, 10 + Reveal.ForceSeconds), 3)
+	end)
+
+	-- QA 2026-12-12 (I-1) : « Heritage » écrit à T0 = 10 (avant la cinématique) ; cinématique 44 s puis calme 60 s
+	-- (file retenue jusqu'à 114) ; la file donne ensuite un tour par minute : Quêtes, Carte, Améliorations.
+	test("Interface : déroulé normal -> les trois boutons sortent par la file, jamais par le délai (I-1)", function()
+		local heldUntil = 10 + HeritageCinematic.Duration + NoveltyQueue.Calm.Heritage
+		local state = Reveal.New()
+		Reveal.Update(state, revealInput(0))
+		Reveal.Update(state, revealInput(2))
+		run(state, 10, heldUntil - 1, { heritageSeen = true, held = true })
+		local now = heldUntil
+		for _, key in { "Journal", "Map", "Station" } do
+			run(state, now, now, { heritageSeen = true })
+			Equal(#Reveal.Overdue(state, now), 0, `{key} : pas de délai expiré avant son tour`)
+			Equal(Reveal.Pending(state)[1], key, "ordre de la file")
+			Reveal.MarkShown(state, key)
+			run(state, now + 1, now + NoveltyQueue.MinGapSeconds, { heritageSeen = true })
+			now += NoveltyQueue.MinGapSeconds
+		end
+		Equal(#Reveal.Pending(state), 0)
+		-- Sans tour donné (file pleine), Améliorations sort par le délai ForceSeconds après la fin du calme, pas avant.
+		local late = Reveal.New()
+		Reveal.Update(late, revealInput(0))
+		Reveal.Update(late, revealInput(2))
+		run(late, 10, heldUntil - 1, { heritageSeen = true, held = true })
+		run(late, heldUntil, heldUntil + Reveal.ForceSeconds - 2, { heritageSeen = true })
+		Equal(#Reveal.Overdue(late, heldUntil + Reveal.ForceSeconds - 2), 0, "le temps retenu ne compte pas")
+		run(late, heldUntil + Reveal.ForceSeconds - 1, heldUntil + Reveal.ForceSeconds, { heritageSeen = true })
+		Equal(#Reveal.Overdue(late, heldUntil + Reveal.ForceSeconds), 3)
+	end)
+
+	test("Interface : file retenue sans fin -> plafond absolu CeilingSeconds (rien ne reste caché)", function()
+		True(
+			Reveal.CeilingSeconds > HeritageCinematic.Duration + NoveltyQueue.Calm.Heritage + Reveal.ForceSeconds,
+			"plafond au-delà du déroulé normal"
+		)
+		local state = Reveal.New()
+		Reveal.Update(state, revealInput(0))
+		Reveal.Update(state, revealInput(2))
+		run(state, 10, 10 + Reveal.CeilingSeconds - 1, { welcomeOver = true, held = true })
+		Equal(#Reveal.Overdue(state, 10 + Reveal.CeilingSeconds - 1), 0)
+		Equal(#Reveal.Overdue(state, 10 + Reveal.CeilingSeconds), 3)
 	end)
 
 	test("Interface : joueur qui revient ou drapeau éteint -> tout, tout de suite", function()

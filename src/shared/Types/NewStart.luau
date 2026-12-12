@@ -131,6 +131,7 @@ export type PlayerLoopSpec = {
 	nearMeters: number, -- au-delà, joueur ou cible hors du tour : ligne droite
 	backwardShare: number, -- 0..1 : à rebours seulement si ce chemin <= part × chemin dans le sens du tour
 	reachedMeters: number, -- point de passage atteint en deçà
+	foldMeters: number, -- pli du tour : une autre partie du tour à moins de cette distance peut être préférée (0 = non)
 }
 
 -- Lot 1 : navette (affichage seulement, client) : véhicule, voie et rythme.

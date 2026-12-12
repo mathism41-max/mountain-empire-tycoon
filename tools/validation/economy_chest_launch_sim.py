@@ -61,7 +61,7 @@ MAX_CENTS = 9e15  # EconomyRenown.Guards.MaxCents
 LTD_ONE_IN = dict(Pine=25_000, Alpine=12_500, Summit=6_000, Glow=3_000, IceEpic=3_000, IceLeg=3_000)
 LTD_COUNT = 3   # Limited de coffre simulés (0 à 3 non possédés) : leur RETOUR en événement (DEC-161 point 2)
 LTD_LAUNCH = 0  # DEC-161 point 2 : AUCUN Limited de coffre à la sortie (Config/EconomyShop.ChestLimitedIds vide)
-# DEC-161 + exception motoneige du créateur (2026-12-11) : objets tirables de la sortie, par rareté (43).
+# DEC-161 + exception motoneige du créateur (2026-12-11) : objets tirables de la sortie, par rareté (44).
 LAUNCH_ITEMS = [7, 8, 9, 9, 6, 5]
 # Variantes (COFFRES_V7 §5.1 ; EconomyShop.Surprises)
 FROST_ONE_IN, DIAMOND_ONE_IN, LUCK_CAP = 50, 1_000, 2.25
@@ -361,10 +361,10 @@ def main():
           cb == CHEST_MIN, str(cb))
     sv2 = read_py_dict(SHOP_V2_SIM, "SHOP_PRICE_MIN")
     check("K5. economy_shop_v2_sim.SHOP_PRICE_MIN = vitrine (même ancrage)", sv2 == SHOWCASE_MIN, str(sv2))
-    # DEC-161 (2026-12-11) : ItemsPerRarity = objets TIRABLES de la sortie allégée (43 : 7/8/9/9/5/5, exception
+    # DEC-161 (2026-12-11) : ItemsPerRarity = objets TIRABLES de la sortie allégée (44 : 7/8/9/9/6/5, exception
     # motoneige comprise) ; aucun Limited de coffre à la sortie.
     ltd_cfg = re.search(r"ChestLimitedIds\s*=\s*table\.freeze\(\{([^}]*)\}", read(SHOP))
-    check("K6. EconomyShop : sortie allégée, 43 objets de coffre (7 / 8 / 9 / 9 / 5 / 5), chances de chaque coffre sur "
+    check("K6. EconomyShop : sortie allégée, 44 objets de coffre (7 / 8 / 9 / 9 / 6 / 5), chances de chaque coffre sur "
           "10 000 ; ChestLimitedIds vide (DEC-161 point 2)",
           [items[r] for r in RAR] == LAUNCH_ITEMS
           and all(sum(chests[k]["odds"].values()) == 10_000 for k in KINDS)
