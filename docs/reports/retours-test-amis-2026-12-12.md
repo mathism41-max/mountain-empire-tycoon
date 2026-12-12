@@ -80,3 +80,12 @@ Les coffres, les PNJ, le bar.
 6. **Montrer que des skis et véhicules plus rapides existent :** vitesses par rareté visibles dans le coffre, ou un PNJ qui passe très vite.
 
 Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
+
+## Catalogue des coffres et ressenti (Mathis, 22 h 31)
+- **Catalogue consultable** des objets à gagner. Il ne s'affiche qu'une fois la mécanique des coffres comprise : au début, la découverte à l'aveugle reste normale. Le but : que le joueur se dise « je veux cet objet » et se fixe un objectif. Mathis y voit un levier de temps de jeu.
+  - **Existant** (à vérifier en jeu) : la Collection est prévue comme stock (DEC-097), l'historique des 20 dernières ouvertures existe (ChestHistory, depuis le menu des coffres), et la liste de lancement compte environ 47 objets (DEC-153). Je n'ai pas trouvé d'écran catalogue dans le code.
+  - **Version la plus simple proposée :** un bouton « Contenu » dans le menu des coffres (ChestPicker). Il montre, par rareté, les objets de ce coffre : silhouette si l'objet n'est pas obtenu, ce qu'il fait (par exemple la vitesse de la motoneige), et les chances.
+- **Village de départ :** « fait peine à voir ». À débattre avec Mathis, avec la zone du village trop vide.
+- **Neige jugée peu réaliste** par un adulte qui passait devant l'écran. Piste : matériau et éclairage de la neige.
+- **Traces de pas : à GARDER absolument.** Les joueurs s'amusent avec, l'un d'eux faisait des 8.
+- **Construction :** on a d'abord fait un menu libre, puis on l'a restreint. Mathis pense que c'est bien, mais des retouches viendront avec le village. Objectif de fond : un jeu qui « crée de la créativité » et donne de vrais buts au-delà des plaques.
