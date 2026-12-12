@@ -71,6 +71,11 @@ export type VisitorRecord = {
 	ghost: boolean?,
 	-- Arbre v2, SER_SB (service en terrasse) : a déjà commandé au serveur dans une file de remontée (une fois par visite).
 	waiterServed: boolean?,
+	-- Gains par minute (2026-12-12, DEC-162) : forfait (+ location) compté dans `recentCents` quand il arrive au guichet
+	-- (argent en attente d'encaissement), pas, et case de l'anneau de ce comptage. Absents = rien de compté.
+	incomeCents: number?,
+	incomeTick: number?,
+	incomeSlot: number?,
 }
 
 -- Arbre v2 (DEC-074) : groupe d'arrivées livré pendant un pas (navette, car du week-end, car d'Émile).
@@ -91,8 +96,11 @@ export type SimState = {
 	cafeBusy: number,
 	reputation: number, -- 0..100 (copie de travail ; sauvegardée par VisitorService)
 	stars: number, -- paliers atteints (ne redescend jamais)
-	recentCents: { number }, -- revenu clients des 60 derniers pas (anneau)
+	-- Gains de la station des 60 derniers pas (anneau) : compté quand le client PAIE, et au guichet dès qu'il y arrive
+	-- (argent en attente d'encaissement, DEC-162) ; jamais deux fois pour le même client.
+	recentCents: { number },
 	recentIndex: number,
+	incomeShift: number?, -- correction du pas en cours (guichet : + à l'arrivée, − à l'encaissement déjà compté)
 	secondCupAcc: number, -- compteur entier de la 2e tasse (BeautyRules.SecondCupNext), déterministe
 	recentWaits: { number }, -- attentes au téléski des derniers clients servis (au plus Notes.WaitWindow)
 	-- Alpha, lot 2 : file et horloge du télésiège (un siège de Chair.Capacity places toutes les IntervalSeconds).

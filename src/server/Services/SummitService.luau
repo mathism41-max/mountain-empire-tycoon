@@ -28,7 +28,8 @@
 --   refusés "Busy" (horloge serveur, SummitRules.CinematicLocked). Le serveur ne sait pas si la cinématique a été passée.
 -- - Suite VIP (bloc Suite) : compteur de secondes de station OUVERTE (StationService.IsOpen, sa vallée occupée), en
 --   mémoire de session seulement (jamais hors ligne, repart de 0 à chaque session) ; relevé de l'attribut SERVEUR
---   IncomePerMinute (VisitorService) toutes les Vip.SampleSeconds ; au seuil, UN crédit "Customer" de
+--   IncomePerMinute (VisitorService ; DEC-162 : gains au guichet comptés à l'arrivée, même total que l'encaissement
+--   en régime établi, les employés servant la file) toutes les Vip.SampleSeconds ; au seuil, UN crédit "Customer" de
 --   SummitRules.VipPayout (moyenne des 10 relevés, bornée par RenownTier.OfflineRefCap) et l'hôte posé sur la terrasse
 --   (modèle de visiteur P9, repli bloc gris SummitPlaceholder) pendant Vip.GuestSeconds. Aucune Remote.
 -- - Plafond hors ligne : SummitService.OfflineMaxSeconds(player, base) ; OfflineService (lot V1-1, DEC-066) lit

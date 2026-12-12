@@ -469,7 +469,8 @@ function VisitorRules.ChooseLine(state: SimState, env: StationEnv): ("TBar" | "C
 	return nil
 end
 
--- Revenu clients (centimes) des IncomeWindow derniers pas : « €/min » affiché.
+-- Gains de la station (centimes) des IncomeWindow derniers pas : « €/min » affiché. DEC-162 : au guichet, un client
+-- compte dès son arrivée (argent en attente d'encaissement compris), une seule fois ; encaisser ne change rien.
 function VisitorRules.IncomePerMinute(state: SimState): number
 	local total = 0
 	for _, cents in state.recentCents do
@@ -595,6 +596,33 @@ local function rerouteLines(state: SimState, env: StationEnv, report: StepReport
 	end
 end
 
+-- ===== Gains par minute (DEC-162, 2026-12-12) =====
+-- Au guichet, le client compte dans les gains dès qu'il y ARRIVE (forfait + location, × Fête : argent en attente
+-- d'encaissement), qu'il soit encaissé à la main, par un employé, ou pas encore. À l'encaissement, seule la part pas
+-- encore comptée (petits endroits, commerces, cours…) s'ajoute : jamais deux fois. Reparti sans payer : retiré, si
+-- son comptage est encore dans la fenêtre. N'est appelé que pendant un pas (Step).
+local function countAtCounter(state: SimState, env: StationEnv, visitor: VisitorRecord)
+	local cents = VisitorRules.TicketPrice(env, visitor.needsRental)
+	visitor.incomeCents = cents
+	visitor.incomeTick = state.tick
+	visitor.incomeSlot = state.recentIndex
+	state.incomeShift = (state.incomeShift or 0) + cents
+end
+
+local function uncountAtCounter(state: SimState, visitor: VisitorRecord)
+	local cents, at, slot = visitor.incomeCents, visitor.incomeTick, visitor.incomeSlot
+	visitor.incomeCents = nil
+	if cents == nil or at == nil or slot == nil or cents <= 0 then
+		return
+	end
+	local age = state.tick - at
+	if age == 0 then
+		state.incomeShift = (state.incomeShift or 0) - cents
+	elseif age > 0 and age < INCOME_WINDOW and state.recentCents[slot] ~= nil then
+		state.recentCents[slot] = math.max(0, state.recentCents[slot] - cents)
+	end
+end
+
 -- Location ou café démoli pendant que des visiteurs y attendent : la location perdue fait repartir ses clients
 -- (comme sans location) ; le café perdu les fait repartir sans chocolat.
 local function handleRemovedServices(state: SimState, env: StationEnv, report: StepReport)
@@ -603,6 +631,7 @@ local function handleRemovedServices(state: SimState, env: StationEnv, report: S
 		for _, visitor in table.clone(state.ticketQueue) do
 			if visitor.needsRental then
 				removeFrom(state.ticketQueue, visitor)
+				uncountAtCounter(state, visitor)
 				if visitor.ghost then
 					ghostLeaves(state, report, visitor, false)
 				else
@@ -875,7 +904,8 @@ function VisitorRules.ArrivalsPaused(state: SimState, env: StationEnv): boolean
 	return waiting >= pauseAt
 end
 
--- Ajoute une recette hors pas (encaissement à la main) à la seconde la plus récente du revenu « par minute ».
+-- Ajoute une recette hors pas (encaissement à la main, part pas encore comptée au guichet) à la seconde la plus
+-- récente du revenu « par minute ».
 local function addRecent(state: SimState, cents: number)
 	local index = (state.recentIndex - 2) % INCOME_WINDOW + 1
 	state.recentCents[index] += cents
@@ -1140,11 +1170,12 @@ function VisitorRules.BeautyExtras(state: SimState, env: StationEnv, report: Ste
 	return total
 end
 
--- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost).
-local function serveFront(state: SimState, env: StationEnv, report: StepReport): number?
+-- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost). 2e valeur :
+-- part du paiement DÉJÀ comptée dans les gains par minute à son arrivée au guichet (DEC-162 ; 0 sans comptage).
+local function serveFront(state: SimState, env: StationEnv, report: StepReport): (number?, number)
 	local visitor = table.remove(state.ticketQueue, 1)
 	if visitor == nil then
-		return nil
+		return nil, 0
 	end
 	-- B6 (§5.5) : achats aux petits endroits ajoutés au paiement (même crédit « Customer », aucune XP en plus).
 	-- Village (§5.2) : commerces du village au même encaissement. Arbre v2 : buvette et pack de l'arbre.
@@ -1184,19 +1215,22 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 		-- Aucune ligne (remontée démolie entre-temps) : il a payé, il repart sans skier.
 		setStage(visitor, S.WalkOut, V.WalkOutSeconds)
 	end
-	return paid
+	local counted = math.clamp(visitor.incomeCents or 0, 0, paid)
+	visitor.incomeCents = nil
+	return paid, counted
 end
 
 -- Encaissement par le JOUEUR (Remote CounterServe, VisitorService) : sert le premier client de la file s'il existe.
--- Renvoie les centimes payés (à créditer par le service) ou nil si personne n'attend. Compte dans le revenu « par
--- minute » et dans `report` (passes, locations). N'avance pas la simulation.
+-- Renvoie les centimes payés (à créditer par le service) ou nil si personne n'attend. Compte dans `report` (passes,
+-- locations) ; le revenu « par minute » ne reçoit que la part pas encore comptée à l'arrivée au guichet (DEC-162 :
+-- jamais deux fois). N'avance pas la simulation.
 function VisitorRules.ServeTicket(state: SimState, env: StationEnv, report: StepReport): number?
 	if env.counter == nil or not VisitorRules.CanRun(env) then
 		return nil
 	end
-	local paid = serveFront(state, env, report)
-	if paid ~= nil then
-		addRecent(state, paid)
+	local paid, counted = serveFront(state, env, report)
+	if paid ~= nil and paid > counted then
+		addRecent(state, paid - counted)
 	end
 	return paid
 end
@@ -1256,7 +1290,7 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 			report.lost += 1 -- reparti faute de location (agrégé : aucun effet sur la réputation)
 			return
 		end
-		table.insert(state.ticketQueue, {
+		local queued: VisitorRecord = {
 			id = 0,
 			stage = S.TicketQueue,
 			timer = 0,
@@ -1268,7 +1302,9 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 			noCafe = false,
 			counterWait = 0,
 			ghost = true,
-		})
+		}
+		table.insert(state.ticketQueue, queued)
+		countAtCounter(state, env, queued) -- DEC-162 : argent en attente d'encaissement
 		return
 	end
 	local visitor: VisitorRecord = {
@@ -1300,6 +1336,7 @@ local function runCounter(
 		visitor.counterWait = waited
 		if patience > 0 and waited >= patience then
 			removeFrom(state.ticketQueue, visitor)
+			uncountAtCounter(state, visitor) -- DEC-162 : reparti sans payer, il ne compte plus dans les gains
 			report.counterLeft += 1
 			if visitor.ghost then
 				ghostLeaves(state, report, visitor, true)
@@ -1313,9 +1350,10 @@ local function runCounter(
 	state.staffAcc += math.max(0, counter.staffPerMinute) / 60
 	while state.staffAcc >= 1 and #state.ticketQueue > 0 do
 		state.staffAcc -= 1
-		local paid = serveFront(state, env, report)
+		local paid, counted = serveFront(state, env, report)
 		if paid then
 			earned += paid
+			state.incomeShift = (state.incomeShift or 0) - counted -- DEC-162 : déjà compté à l'arrivée au guichet
 			report.servedStaff += 1
 			report.staffCents += paid
 		end
@@ -1701,6 +1739,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 				-- Refonte : au guichet, encaissé par le joueur ou un employé (location comprise).
 				visitor.counterWait = 0
 				enterQueue(visitor, S.TicketQueue, state.ticketQueue)
+				countAtCounter(state, env, visitor) -- DEC-162 : argent en attente d'encaissement
 			elseif visitor.ghost then
 				-- U0-B (U0A-02, QA sécurité) : plus de guichet à la fin de sa marche (mode sans guichet) : l'agrégé repart
 				-- sans payer ni devenir un skieur simulé (pas de facturation, pas de `depart`, plafond simulé respecté).
@@ -1774,9 +1813,12 @@ end
 function VisitorRules.Step(state: SimState, env: StationEnv, report: StepReport)
 	report.steps += 1
 	state.tick += 1
+	state.incomeShift = 0
 	local earned = if VisitorRules.CanRun(env) then runStep(state, env, report) else 0
 	report.earned += earned
-	state.recentCents[state.recentIndex] = earned
+	-- DEC-162 : gains de la seconde = recette créditée + clients arrivés au guichet − encaissements déjà comptés.
+	state.recentCents[state.recentIndex] = math.max(0, earned + (state.incomeShift or 0))
+	state.incomeShift = 0
 	state.recentIndex = state.recentIndex % INCOME_WINDOW + 1
 end
 

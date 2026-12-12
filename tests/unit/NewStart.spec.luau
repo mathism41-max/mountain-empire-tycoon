@@ -913,7 +913,9 @@ return function(test: TestKit.TestFn)
 			VisitorRules.Step(state, env, report)
 		end
 		Equal(#state.ticketQueue, 2, "les 2 clients attendent au guichet (avant Léa : personne ne sert seul)")
-		Equal(report.earned, 0, "rien d'encaissé sans le joueur : IncomePerMinute = 0 tant qu'on ne sert pas")
+		Equal(report.earned, 0, "rien d'encaissé (crédité) sans le joueur")
+		local price = VisitorRules.TicketPrice(env, false)
+		Equal(VisitorRules.IncomePerMinute(state), 2 * price, "DEC-162 : les 2 clients au guichet comptent déjà")
 		Equal(#state.visitors, 2, "patience infinie avant Léa : personne ne repart")
 		local paid = VisitorRules.ServeTicket(state, env, report)
 		Equal(paid, VisitorRules.TicketPrice(env, false), "encaissé au prix du forfait")
@@ -922,7 +924,60 @@ return function(test: TestKit.TestFn)
 		True(VisitorRules.IncomePerMinute(state) > 0, "le revenu par minute bouge")
 		True(VisitorRules.ServeTicket(state, env, report) ~= nil, "2e client encaissé")
 		Equal(VisitorRules.ServeTicket(state, env, report), nil, "file vide : rien")
+		Equal(VisitorRules.IncomePerMinute(state), 2 * price, "DEC-162 : encaisser ne compte pas une 2e fois")
 	end)
+
+	-- Play du 2026-12-12 : « +X €/min » restait à 0 avec 9 skieurs, tant que le joueur n'encaissait pas à la main.
+	test(
+		"DEC-162 : des clients paient au guichet sans encaissement -> gains par minute > 0, comptés une fois",
+		function()
+			local env = beforeLiftEnv()
+			env.counter.arrivalsPerMinute = 6 -- un achat fait venir des clients (navette, accueil)
+			local state = VisitorRules.NewState(50, 0)
+			local report = VisitorRules.NewReport()
+			for _ = 1, 90 do
+				VisitorRules.Step(state, env, report)
+			end
+			True(#state.ticketQueue > 0, "des clients attendent au guichet")
+			Equal(report.earned, 0, "personne n'a encaissé : rien de crédité")
+			local price = VisitorRules.TicketPrice(env, false)
+			local before = VisitorRules.IncomePerMinute(state)
+			True(before > 0, `gains par minute > 0 sans encaissement (lu : {before})`)
+			Equal(before % price, 0, "multiple du forfait (clients équipés)")
+			-- Encaissé à la main : la valeur ne bouge pas (déjà comptée à l'arrivée au guichet).
+			local paid = VisitorRules.ServeTicket(state, env, report)
+			Equal(paid, price, "le 1er client paie le forfait")
+			Equal(VisitorRules.IncomePerMinute(state), before, "pas de double compte à l'encaissement")
+
+			-- Employé qui encaisse : même total que les arrivées, une seule fois.
+			local staffed = beforeLiftEnv()
+			staffed.counter.staffPerMinute = 600
+			local crew = VisitorRules.NewState(50, 0)
+			for id = 1, 3 do
+				table.insert(crew.visitors, walker(id))
+			end
+			local crewReport = VisitorRules.NewReport()
+			for _ = 1, 5 do
+				VisitorRules.Step(crew, staffed, crewReport)
+			end
+			Equal(crewReport.earned, 3 * price, "les 3 clients crédités par l'employé")
+			Equal(VisitorRules.IncomePerMinute(crew), 3 * price, "comptés une seule fois")
+
+			-- Reparti sans payer (patience) : il ne compte plus.
+			local impatient = beforeLiftEnv()
+			impatient.counter.patienceSeconds = 10
+			local gone = VisitorRules.NewState(50, 0)
+			table.insert(gone.visitors, walker(1))
+			local goneReport = VisitorRules.NewReport()
+			VisitorRules.Step(gone, impatient, goneReport)
+			Equal(VisitorRules.IncomePerMinute(gone), price, "compté à l'arrivée au guichet")
+			for _ = 1, 15 do
+				VisitorRules.Step(gone, impatient, goneReport)
+			end
+			Equal(goneReport.counterLeft, 1, "il est reparti sans payer")
+			Equal(VisitorRules.IncomePerMinute(gone), 0, "argent jamais payé retiré des gains")
+		end
+	)
 
 	test(
 		"DEC-145 : café acheté, clients encaissés -> AUCUNE cinématique (ancien déclencheur gardé, coupé)",
