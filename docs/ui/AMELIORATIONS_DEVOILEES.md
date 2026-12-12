@@ -27,4 +27,5 @@ La ligne qui reçoit la pastille dévoilée se retourne : une couverture de papi
 ## Limites connues
 - Affichage seulement : le serveur accepte toujours toute pastille valide.
 - « Tout acheter ×n » achète d'affilée les pastilles payables de SA ligne, y compris celles encore cachées (règle du serveur, `UpgradeService.BuyAll`). Elles deviennent alors visibles puisqu'achetées. Proposition au Lead : un plafond facultatif `max` dans `StepBuyAll` si le créateur veut que « Tout acheter » s'arrête à la carte « ? ».
+- **Point connu, à trancher par le créateur (noté le 2026-12-12)** : « Tout acheter » peut acheter des pastilles encore cachées (au-delà de la carte « ? »). Rien n'est changé en attendant sa décision ; si le créateur veut qu'il s'arrête à la carte « ? », voir la proposition de plafond `max` ci-dessus.
 - Le niveau du bâtiment (« Niveau 2 : x / 12 ») reste affiché tel quel.

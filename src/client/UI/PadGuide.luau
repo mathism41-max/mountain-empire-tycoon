@@ -107,8 +107,10 @@ local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local PadBurst = require(script.Parent:WaitForChild("PadBurst"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local Spotlight = require(script.Parent:WaitForChild("Spotlight"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local SubtitleBar = require(script.Parent:WaitForChild("SubtitleBar"))
 local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
@@ -1538,7 +1540,15 @@ local function step()
 		return
 	end
 	-- DEC-166 : après le carnet (guidage du Réveil fini), la plaque du 2e guichet est guidée une fois, comme « Montrer ».
-	if focus == nil and RefonteView.Phase() ~= "Awakening" and NewStartLayout.IsOn() then
+	-- Relecture UI : jamais pendant un écran grisé (Spotlight) ni un sous-titre (une seule consigne à la fois) ; les 90 s
+	-- ne démarrent qu'ensuite.
+	if
+		focus == nil
+		and RefonteView.Phase() ~= "Awakening"
+		and NewStartLayout.IsOn()
+		and Spotlight.Current() == nil
+		and not SubtitleBar.IsShown()
+	then
 		for id in views do
 			if not tailFocused[id] and NewStartProgression.IsTailPad(id, true) then
 				tailFocused[id] = true
