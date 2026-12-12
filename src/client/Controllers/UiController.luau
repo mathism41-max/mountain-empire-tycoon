@@ -293,6 +293,10 @@ end
 
 -- Customize : nuancier de l'objet visé (mode construction, hors gel).
 function UiController.Customize()
+	-- DEC-166 : couleurs des bâtiments désactivées (Config/Features.BuildingColors) : R3 / C ne fait rien (aucun message).
+	if not CustomizeRules.ColorsEnabled() then
+		return
+	end
 	local screen = palette
 	if screen == nil or paletteOpen() or BuildController.IsPaused() then
 		return
