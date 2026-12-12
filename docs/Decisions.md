@@ -1475,3 +1475,11 @@ Test du nouveau début par 2 joueurs (l'un à l'aise, l'autre en difficulté) : 
 - **Gains par minute** affichés en grand sous l'argent, avec un petit effet satisfaisant quand le compteur augmente.
 - **Village** : finir d'abord ce qui était prévu, puis trancher.
 - **Coffre** : ouverture encore trop courte ; les effets ressemblent à de simples lumières, pas à de vraies lueurs ou auras. Objet invisible : normal pour l'instant. Plus tard : envoyer au créateur une vidéo de l'animation actuelle avec des solutions pour la luminosité.
+
+## DEC-163 — Audit des débuts de 20 jeux Roblox : décisions du créateur (2026-12-12, 6 h 44)
+Suite à l'audit (artifact « Audit des débuts de 20 jeux Roblox ») :
+1. **Buvette à 11 500 €, placée plus tôt (vers 5:54, après le comptoir du café)** : OUI (remplace le prix de DEC-143 point 1).
+2. **Afficher l'argent par seconde là où il le faut** : « +X €/s · prix » sur les plaques avant l'achat, et le compteur sous l'argent en €/s (remplace « skieurs/min » sur les plaques et les « €/min » de DEC-162).
+3. **L'argent rentre tout seul dès la 1re plaque, servir au guichet devient un bonus** : OUI. Petit revenu automatique (ordre de grandeur 30-40 % de la recette), le service à la main rapporte le reste, Léa fait passer à 100 %. Simulateur obligatoire avant intégration.
+4. **Cinématique « L'héritage »** : on GARDE la version complète, pas de version courte.
+Objectif : intégré et vérifié pour la version de test du soir (22 h).
