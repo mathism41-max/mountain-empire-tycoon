@@ -901,9 +901,12 @@ local function refreshBuildTile()
 	-- DEC-156 point 5 : Boutique cachée jusqu'au 1er cadeau ouvert (DailyStreak), puis UNE seule lueur à son apparition.
 	local streak = player:GetAttribute(ATTR.DailyStreak)
 	local opened = if typeof(streak) == "number" then streak else nil
+	-- Test PS5 du 2026-12-12 : cadeau prêt (pas encore ouvert) -> Boutique montrée, pour rouvrir la fenêtre fermée.
+	local giftReady = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
+		and RefonteView.Number(ATTR.DailyReadyAt) <= RefonteView.ServerNow()
 	local moved = false
 	for key, entry in medallions do
-		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened, revealed[key])
+		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened, revealed[key], giftReady)
 		local before = medallionStates[key]
 		if state ~= before then
 			moved = moved or before == nil or (state == "Hidden") ~= (before == "Hidden")
@@ -1566,7 +1569,10 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.PartyEndsAt] = refreshBoosts,
 		[ATTR.SpeedEndsAt] = refreshBoosts,
 		[ATTR.RushEndsAt] = refreshBoosts,
-		[ATTR.DailyReadyAt] = refreshGiftDot,
+		[ATTR.DailyReadyAt] = function()
+			refreshGiftDot()
+			refreshBuildTile() -- test PS5 du 2026-12-12 : Boutique montrée dès que le 1er cadeau est prêt
+		end,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
 		[ATTR.DailyStreak] = function()
 			refreshBoosts() -- DEC-146 : le contenu se lit à la série
@@ -1612,11 +1618,20 @@ function RefonteHud.Init(dependencies: Deps)
 	end
 	-- Minuteurs (boosts, cadeau prêt) : 1 fois par seconde, pas de boucle par image.
 	task.spawn(function()
+		local giftWasReady = false
 		while screen ~= nil do
 			task.wait(1)
 			local ok, err = pcall(function()
 				refreshBoosts()
 				refreshGiftDot()
+				-- Test PS5 du 2026-12-12 : l'heure du cadeau passe sans changer d'attribut -> médaillon Boutique revu au
+				-- passage seulement (CarnetRules.MedallionState, `giftReady`).
+				local readyNow = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
+					and RefonteView.Number(ATTR.DailyReadyAt) <= RefonteView.ServerNow()
+				if readyNow ~= giftWasReady then
+					giftWasReady = readyNow
+					refreshBuildTile()
+				end
 			end)
 			if not ok then
 				warn(`[RefonteHud] {err}`)

@@ -528,6 +528,13 @@ local function stepMoment(player: Player)
 		print(`[DailyGift] {player.UserId} : moment du 1er cadeau (attente {math.floor(state.waited)} s) : prêt`)
 		publish(player, daily)
 		DailyGiftService.FirstGiftReady:Fire(player)
+	elseif not state.ready then
+		-- Test PS5 du 2026-12-12 : encore retenu, l'heure publiée ne doit jamais passer (sinon le client le croit prêt
+		-- et le serveur refuse « NotReady ») : GiftMomentRules.HeldReadyAt.
+		local refreshed = GiftMomentRules.HeldReadyAt(player:GetAttribute(PATTR.DailyReadyAt), os.time())
+		if refreshed ~= nil then
+			player:SetAttribute(PATTR.DailyReadyAt, refreshed)
+		end
 	end
 end
 

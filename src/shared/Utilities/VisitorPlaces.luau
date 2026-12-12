@@ -34,6 +34,7 @@ export type Places = {
 	chairTop: Vector2?,
 	chairAway: Vector2,
 	chairSlope: { Vector2 },
+	liftShown: number?, -- rangs MONTRÉS de la file du téléski (calculé au 1er besoin, VisitorPlaces.Shown)
 }
 
 local S = VisitorTypes.Stages
@@ -43,7 +44,22 @@ local BATTR = ClientContract.BuildingAttributes
 
 local VisitorPlaces = {}
 
-VisitorPlaces.QueueSpacing = 2.4
+-- Test PS5 du créateur (2026-12-12, photo : file du téléski « épaule contre épaule », skis qui se chevauchent, qui
+-- traversait le tapis et la cabane du guichet de Léa). Cause : pas de 2,4 studs pour des skis de 5,2 studs
+-- (Config/CharacterRigs.SkiSize) et file sans fin : la gare aval du nouveau début (20 ; -16) n'est qu'à 18 m du tapis
+-- du guichet (20 ; -34), atteint au 17e rang, la cabane au 20e. Correctif :
+-- - pas de QueueSpacing (2,9) et file du téléski en QUINCONCE (deux colonnes à ±LiftQueueSide) : deux voisins d'une
+--   même colonne sont à 5,8 studs, plus que la longueur des skis ; deux voisins directs sont côte à côte ;
+-- - au plus LiftQueueShownMax rangs montrés, et jamais à moins de QueueClearStuds du guichet ou de son tapis : les
+--   clients en plus restent dans la file du serveur (comptés, servis), seulement pas dessinés (VisitorPlaces.Shown) ;
+-- - file du guichet : au plus TicketQueueShownMax rangs montrés, 1er client à TicketHeadMeters devant le comptoir (côté
+--   client, -Z) ; avant : 2 m, sous l'auvent (1,9 m) et dans l'emprise de la cabane (2,1 m, SkillVisuals.spec).
+VisitorPlaces.QueueSpacing = 2.9
+VisitorPlaces.LiftQueueSide = 1.2
+VisitorPlaces.LiftQueueShownMax = 10
+VisitorPlaces.TicketQueueShownMax = 6
+VisitorPlaces.TicketHeadMeters = 3
+VisitorPlaces.QueueClearStuds = World.MetersToStuds(4)
 
 function VisitorPlaces.Empty(): Places
 	return {
@@ -265,8 +281,9 @@ end
 
 local function liftQueueSpot(places: Places, rank: number): Vector2
 	local bottom = places.liftBottom or NewStartLayout.VisitorEntrance() * World.StudsPerMeter
-	-- File en léger zigzag au-delà de la gare aval.
-	local side = Vector2.new(-places.liftAway.Y, places.liftAway.X) * (if rank % 2 == 0 then 0.6 else -0.6)
+	-- File en quinconce au-delà de la gare aval (deux colonnes : les skis d'une colonne ne se chevauchent plus).
+	local offset = if rank % 2 == 0 then VisitorPlaces.LiftQueueSide else -VisitorPlaces.LiftQueueSide
+	local side = Vector2.new(-places.liftAway.Y, places.liftAway.X) * offset
 	return bottom + places.liftAway * (4 + rank * VisitorPlaces.QueueSpacing) + side
 end
 
@@ -291,8 +308,52 @@ end
 -- Refonte B2 : file du guichet d'Émile (Config/ValleyTemplate.Spots.Counter), vers l'entrée, 1er client au comptoir.
 local function ticketQueueSpot(rank: number): Vector2
 	local counter = NewStartLayout.Spots().Counter -- nouveau début (lot 1) : guichet sur l'axe, (20 ; -38)
-	local front = Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z - 2))
+	local front =
+		Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z - VisitorPlaces.TicketHeadMeters))
 	return front + Vector2.new(0, -1) * (rank * VisitorPlaces.QueueSpacing)
+end
+
+-- Distance (studs) d'un point au segment guichet -> tapis de service (plan local) : la cabane, le tapis et le passage
+-- du joueur entre les deux.
+local function counterDistance(p: Vector2): number
+	local spots = NewStartLayout.Spots()
+	local counter, mat = spots.Counter, spots.CounterMat
+	local a = Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z))
+	local b = Vector2.new(World.MetersToStuds(mat.x), World.MetersToStuds(mat.z))
+	local ab = b - a
+	local length2 = ab:Dot(ab)
+	local t = if length2 > 0 then math.clamp((p - a):Dot(ab) / length2, 0, 1) else 0
+	return (p - (a + ab * t)).Magnitude
+end
+
+-- Nombre de rangs MONTRÉS de la file du téléski : au plus LiftQueueShownMax, et le premier rang qui passerait à moins
+-- de QueueClearStuds du guichet ou de son tapis arrête la file dessinée (gardé sur `places`).
+function VisitorPlaces.LiftQueueShown(places: Places): number
+	local known = places.liftShown
+	if known ~= nil then
+		return known
+	end
+	local count = 0
+	local clear = NewStartLayout.IsOn() -- guichet sur l'axe du téléski au nouveau début ; ancien début : plafond seul
+	while count < VisitorPlaces.LiftQueueShownMax do
+		if clear and counterDistance(liftQueueSpot(places, count)) < VisitorPlaces.QueueClearStuds then
+			break
+		end
+		count += 1
+	end
+	places.liftShown = count
+	return count
+end
+
+-- Le visiteur à l'étape `stage`, au rang `rank` de sa file, est-il dessiné ? Faux seulement pour les clients en plus
+-- au bout d'une longue file (téléski, guichet) : ils restent dans la file du serveur, comptés et servis.
+function VisitorPlaces.Shown(places: Places, stage: number, rank: number): boolean
+	if stage == S.LiftQueue then
+		return rank < VisitorPlaces.LiftQueueShown(places)
+	elseif stage == S.TicketQueue then
+		return rank < VisitorPlaces.TicketQueueShownMax
+	end
+	return true
 end
 
 -- Position locale d'un visiteur (rank : rang dans une file ; t : avancement 0..1 de l'étape minutée ; id : identifiant)

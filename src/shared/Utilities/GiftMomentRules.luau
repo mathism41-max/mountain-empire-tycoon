@@ -92,4 +92,23 @@ function GiftMomentRules.Step(state: State, input: Input, config: EarlyMoments.F
 	return out, false
 end
 
+-- Test PS5 du créateur (2026-12-12 : cadeau du jour ouvert tout seul, « Récupérer » refusé, puis plus moyen de le
+-- rouvrir). Cause : tant que le 1er cadeau est retenu, le serveur publiait DailyReadyAt = (heure de publication +
+-- FallbackSeconds) UNE fois ; 10 min plus tard (carnet pas encore acheté), cette heure était passée : le client le
+-- croyait prêt (DailyRules.ShouldAutoOpen, bouton « Récupérer ») alors que le serveur le retenait encore (« NotReady »).
+-- Règle : tant qu'il est retenu, l'heure publiée reste au moins HeldMarginSeconds dans le futur. Renvoie la nouvelle
+-- heure à publier (UNIX, `now` + FallbackSeconds), ou nil si l'heure publiée tient encore.
+GiftMomentRules.HeldMarginSeconds = 60
+
+function GiftMomentRules.HeldReadyAt(published: unknown, now: number, config: EarlyMoments.FirstGiftMoment?): number?
+	local c = config or EarlyMoments.FirstGift
+	if not finite(now) then
+		return nil
+	end
+	if finite(published) and (published :: number) - now >= GiftMomentRules.HeldMarginSeconds then
+		return nil
+	end
+	return now + math.max(c.FallbackSeconds, GiftMomentRules.HeldMarginSeconds * 2)
+end
+
 return table.freeze(GiftMomentRules)

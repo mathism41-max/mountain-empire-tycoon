@@ -340,7 +340,11 @@ return function(test: TestKit.TestFn)
 		Equal(due({}), false, "café réparé, personne encaissé")
 		Equal(due({ servedSinceCafe = 1, now = 67, playSeconds = 67 }), false, "1er client : pas encore")
 		local served = EconomyNewStart.Cinematic.ServedAfter -- 3 depuis DEC-163
-		Equal(due({ servedSinceCafe = served - 1, now = 75, playSeconds = 75 }), false, "avant le dernier client : pas encore")
+		Equal(
+			due({ servedSinceCafe = served - 1, now = 75, playSeconds = 75 }),
+			false,
+			"avant le dernier client : pas encore"
+		)
 		local ok, reason = due({ servedSinceCafe = served, now = 81, playSeconds = 81 })
 		Equal(ok, true, "2e client : cinématique")
 		Equal(reason, "Served", "raison Served")
@@ -899,11 +903,11 @@ return function(test: TestKit.TestFn)
 			balance = 1_000_000,
 			fromPad = true,
 		} :: any
-		local spotOk, spotWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_3")
+		local spotOk, spotWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_1")
 		True(spotOk, `emplacement par bouton, station fermée : {tostring(spotWhy)}`)
 		spot.fromPad = nil
 		spot.phase = "FreeBuild"
-		local _, freeWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_3")
+		local _, freeWhy = SpotRules.CheckBuild(spot, "MulledWineStand", "Shop_1")
 		Equal(freeWhy, "Locked", "construction libre, station fermée : Locked comme avant")
 	end)
 
