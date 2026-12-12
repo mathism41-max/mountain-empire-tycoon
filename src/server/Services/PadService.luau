@@ -331,7 +331,9 @@ end
 -- Renfort dont la pastille a déjà été achetée par le panneau d'amélioration ou le menu Équipe est marqué fait,
 -- gratuitement (PadRules.MarkDonePads, rang du bouton sur sa ligne). Réveil seulement.
 local function syncDonePads(player: Player, data: any): boolean
-	if not PadRules.IsActive(data.onboarding) then
+	-- DEC-166 : après le carnet, seule la plaque du 2e guichet (NewStartProgression.TailPad) est encore relue.
+	local tail = NewStartProgression.TailPad(data.onboarding, NewStartLayout.IsOn())
+	if not PadRules.IsActive(data.onboarding) and tail == nil then
 		return false
 	end
 	local crew = if typeof(data.crew) == "table" then data.crew else {}
@@ -358,6 +360,12 @@ local function syncDonePads(player: Player, data: any): boolean
 		end
 		return nil
 	end, os.time(), progression())
+	if pads ~= nil and tail ~= nil then
+		-- Réveil fini : rien d'autre que la plaque d'après le carnet n'est inscrit.
+		local only = table.clone(data.onboarding.pads)
+		only[tail.id] = pads[tail.id]
+		pads = if only[tail.id] ~= nil then only else nil
+	end
 	if pads == nil then
 		return false
 	end
@@ -410,6 +418,11 @@ local function publish(player: Player)
 	local onboarding = data.onboarding
 	local config = progression()
 	local visible = PadRules.Visible(onboarding, config)
+	-- DEC-166 : après le carnet, la plaque du 2e guichet (NewStartProgression.TailPad) reste posée jusqu'à son achat.
+	local tail = NewStartProgression.TailPad(onboarding, NewStartLayout.IsOn())
+	if tail then
+		visible = { Work = tail }
+	end
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
 	player:SetAttribute(PATTR.PadsVisible, PadRules.VisibleAttribute(visible))
 	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding, config))
@@ -440,6 +453,14 @@ local function publish(player: Player)
 			wanted[shown.spec.id] = { spec = shown.spec, preview = shown.preview, place = place }
 		else
 			warn(`[Pad] Place introuvable pour le bouton {shown.spec.id}`)
+		end
+	end
+	if tail then
+		local place = placeOf(data, tail)
+		if place then
+			wanted[tail.id] = { spec = tail, preview = false, place = place }
+		else
+			warn(`[Pad] Place introuvable pour le bouton {tail.id}`)
 		end
 	end
 	-- DEC-056 : plaques d'apparence (vide pendant le Réveil et juste après le carnet, LookRules.IsOpen).
@@ -675,8 +696,8 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		publish(player)
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	end
-	local config = progression()
-	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars, config)
+	-- DEC-166 : PadRules.CanBuy, plus la plaque du 2e guichet après le carnet (NewStartProgression.CanBuy).
+	local ok, refusal, spec = NewStartProgression.CanBuy(padId, data.onboarding, data.stars, NewStartLayout.IsOn())
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil
 	end
@@ -931,7 +952,13 @@ function PadService.NextForDebug(player: Player): (PadSpec?, string?)
 	end
 	local data = profile.Data
 	if not PadRules.IsActive(data.onboarding) then
-		return nil, "Phase"
+		-- DEC-166 : après le carnet, le 2e guichet (MET_Debug PadsUntil SecondCounter).
+		local tail = NewStartProgression.TailPad(data.onboarding, NewStartLayout.IsOn())
+		if tail == nil then
+			return nil, "Phase"
+		end
+		local condition = PadRules.Condition(tail, data.onboarding, data.stars)
+		return if condition == "" then tail else nil, if condition == "" then nil else condition
 	end
 	local config = progression()
 	local on = NewStartLayout.IsOn()

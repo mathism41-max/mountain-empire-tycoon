@@ -280,6 +280,10 @@ type Focus = {
 	arch: boolean?, -- nouveau début, lot 3 : repère posé sur la suggestion de l'arche (aucune plaque au sol)
 }
 local focus: Focus? = nil
+-- DEC-166 (Play du 2026-12-12) : plaque d'après le carnet (2e guichet, NewStartProgression.TailPad) déjà guidée une
+-- fois dans la session (comme « Montrer » : jusqu'à 3 m, son achat ou TAIL_FOCUS_SECONDS).
+local tailFocused: { [string]: boolean } = {}
+local TAIL_FOCUS_SECONDS = 90
 
 -- ===== Monde =====
 
@@ -1532,6 +1536,16 @@ local function step()
 	if blocked then
 		hideGuide()
 		return
+	end
+	-- DEC-166 : après le carnet (guidage du Réveil fini), la plaque du 2e guichet est guidée une fois, comme « Montrer ».
+	if focus == nil and RefonteView.Phase() ~= "Awakening" and NewStartLayout.IsOn() then
+		for id in views do
+			if not tailFocused[id] and NewStartProgression.IsTailPad(id, true) then
+				tailFocused[id] = true
+				PadGuide.Focus(id, TAIL_FOCUS_SECONDS)
+				break
+			end
+		end
 	end
 	-- « Montrer » (onglet Village) : guidage vers la plaque demandée, dans toutes les phases.
 	local focusAt = focusTarget(feet)
