@@ -15,6 +15,8 @@
 -- buvette dans Order ; Léa 7 000 €, location niveau 2 9 500 €, 2e guichet 13 000 € (PadPrices).
 -- DEC-165 (test PS5 du créateur, 2026-12-12 midi) : TBar1 (1re amélioration du téléski, 500 €, débit +25 %) avancée
 -- juste après Welcome2, en PLAQUE AU SOL ; location 4 750 €, 2e guichet 14 500 € (NOUVEAU_DEBUT_ECONOMIE §13.9).
+-- DEC-166 (créateur, 2026-12-12 13 h 27) : TBar2 à TBar8 hors de Order (menu de la fiche) ; 2e guichet juste après le
+-- carnet ; aucun prix changé. Le carnet avance de 2:34 (12:12 -> 9:38, joueur moyen) : NOUVEAU_DEBUT_ECONOMIE §13.10.
 -- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (section « NOUVEAU DÉBUT » :
 -- ce fichier doit être exactement NS_PROPOSAL). Changer une valeur ici = changer NS_PROPOSAL et relancer le script.
 -- Montants en euros entiers (DEC-126, même unité que Config/Economy) ; durées en secondes.
@@ -137,31 +139,27 @@ local EconomyNewStart = {
 		"RentalCabin",
 		"Welcome2",
 		"TBar1", -- DEC-165 : 1re amélioration du téléski, PLAQUE AU SOL à la gare aval, vers 2:40 (après Welcome3 avant)
+		-- DEC-166 : TBar1 est la SEULE plaque du téléski. TBar2 à TBar8 (réparation TBar7, TBar8, TBar6 comprise) sont
+		-- retirées ENSEMBLE (rangs de ligne gardés) : menu Améliorer de la fiche, à sa guise (NewStartProgression).
 		"Welcome3",
 		"Welcome4",
-		"TBar2",
-		"TBar3",
 		"Welcome5",
-		"TBar4",
 		"Welcome6",
-		"TBar5",
 		"Welcome7",
 		"CafeCounter",
 		"Welcome8", -- Léa vers 6 min (2026-12-12) : avant la buvette (après elle avant)
 		"HireTickets", -- Léa vers 6 min (créateur, 2026-12-12) : avancée (après RentalLevel2 avant : 10:21 -> 5:55)
 		"Buvette", -- DEC-162 : avancée (après la réparation avant) ; elle prend le surplus du coup de pouce
 		"NewSkis",
-		"TBar7",
-		"TBar8",
-		"TBar6",
 		"CafeStove",
 		"Welcome9",
 		"RentalLevel2",
 		"CashRegister",
-		"SecondCounter",
 		"PayTerminal",
 		"Welcome10",
 		"Notebook",
+		-- DEC-166 : 2e guichet JUSTE APRÈS le carnet (plaque, pendant la Fête x2) : plus de temps mort vers 11 min.
+		"SecondCounter",
 	},
 	-- Après le carnet seulement (« dameuse hors du début », plan précis §1 point 13).
 	AfterNotebook = { "Garage", "GroomerRestart" },

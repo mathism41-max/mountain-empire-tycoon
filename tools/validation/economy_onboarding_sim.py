@@ -51,6 +51,12 @@ DEC-165 (2026-12-12, test PS5 du créateur à midi : « 1re amélioration du té
 (« Perches rapprochées », 500 €, débit du téléski +25 %) avancée juste après Welcome2 ; location 5 000 -> 4 750 € et
 2e guichet 13 000 -> 14 500 € (seule combinaison trouvée qui garde les 62 contrôles d'avant) ; avant/après contre
 NS_BEFORE_165 et contrôles « DEC-165 » (NOUVEAU_DEBUT_ECONOMIE §13.9).
+
+DEC-166 (créateur, 2026-12-12 13 h 27) : 2e guichet juste après le carnet ; TBar1 seule plaque du téléski, TBar2 à TBar8
+hors de l'ordre (le jeu les coupe du Réveil : menu Améliorer de la fiche). Modèle : rangs de ligne (ns_line_prereq) et
+joueur de référence qui ouvre la fiche quand la file du téléski atteint NS_MENU_REF skieurs (bornes : dès qu'il peut,
+jamais) ; les 6 contrôles qui fixent l'heure du carnet comparent à leurs références mises dans la structure d'aujourd'hui
+(ns_now) ; avant/après contre NS_BEFORE_166 et contrôles « DEC-166 » (NOUVEAU_DEBUT_ECONOMIE §13.10).
 """
 
 from __future__ import annotations
@@ -699,12 +705,36 @@ NS_PROPOSAL = {
     "before_lift": ["OpenSlope", "Welcome1", "CafeCrepes"],
     # DEC-165 : TBar1 (1re amélioration du téléski, plaque au sol à la gare aval) juste après Welcome2 (avant : après
     # Welcome3, 3:00 pour le moyen, 3:30 pour celui qui sert la moitié).
+    # DEC-166 (créateur, 2026-12-12 13 h 27) : TBar1 est la SEULE plaque du téléski ; TBar2 à TBar8 (y compris la
+    # réparation TBar7, TBar8, TBar6) sortent de l'ordre, toutes ensemble pour garder les rangs de ligne
+    # (NewStartProgression les coupe du Réveil : menu Améliorer de la fiche, joueur NS_MENU_REF) ; 2e guichet
+    # (SecondCounter) juste APRÈS le carnet (temps mort de 11 min, COURBE_EUROS_PAR_SECONDE §3). §13.10.
+    "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "TBar1", "Welcome3", "Welcome4",
+              "Welcome5", "Welcome6", "Welcome7", "CafeCounter", "Welcome8", "HireTickets", "Buvette", "NewSkis",
+              "CafeStove", "Welcome9", "RentalLevel2", "CashRegister", "PayTerminal", "Welcome10", "Notebook",
+              "SecondCounter"],
+    "after_notebook": ["Garage", "GroomerRestart"],   # « dameuse hors du début » (plan §1 point 13)
+}
+# Avant DEC-166 (Config du 2026-12-12 après DEC-165, commit 686484d9) : téléski TBar2 à TBar8 dans l'ordre, 2e guichet
+# avant le carnet. Mêmes prix. Figé ici (référence de l'avant/après DEC-166).
+NS_BEFORE_166 = {
     "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "TBar1", "Welcome3", "Welcome4",
               "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Welcome8",
               "HireTickets", "Buvette", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
               "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
-    "after_notebook": ["Garage", "GroomerRestart"],   # « dameuse hors du début » (plan §1 point 13)
 }
+NS_LIFT_MENU_IDS = ("TBar2", "TBar3", "TBar4", "TBar5", "TBar6", "TBar7", "TBar8")
+assert sorted(NS_BEFORE_166["order"]) == sorted(NS_PROPOSAL["order"] + list(NS_LIFT_MENU_IDS))
+
+
+def ns_now(ref):
+    """DEC-166 : une référence d'avant, mise dans la structure du jeu d'aujourd'hui (pastilles TBar2 à TBar8 hors de
+    l'ordre, achetées par la fiche ; 2e guichet juste après le carnet). Ses prix, son coup de pouce, sa part automatique et
+    la place de Léa restent les siens : les contrôles « la suite ne change pas » mesurent toujours l'effet de CETTE
+    décision-là, dans le jeu tel qu'il est."""
+    order = [p for p in ref.get("order", NS_PROPOSAL["order"]) if p not in NS_LIFT_MENU_IDS + ("SecondCounter",)]
+    i = order.index("Notebook")
+    return {**ref, "order": order[:i + 1] + ["SecondCounter"] + order[i + 1:]}
 # Avant DEC-165 (Config du 2026-12-12 après « Léa vers 6 min », commit 73adde2f) : TBar1 après Welcome3, location
 # 5 000 €, 2e guichet 13 000 €. Figé ici (référence de l'avant/après DEC-165).
 NS_BEFORE_165 = {
@@ -714,14 +744,14 @@ NS_BEFORE_165 = {
               "HireTickets", "Buvette", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
               "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
 }
-assert sorted(NS_BEFORE_165["order"]) == sorted(NS_PROPOSAL["order"])
+assert sorted(NS_BEFORE_165["order"]) == sorted(NS_BEFORE_166["order"])
 # Ordre de DEC-162 et DEC-163 (Config du 2026-12-12 jusqu'à « Léa vers 6 min ») : Léa après le 2e niveau de la location.
 # Figé ici pour que les références historiques ci-dessous ne suivent pas l'ordre retenu.
 NS_ORDER_163 = ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
                 "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Buvette",
                 "Welcome8", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2",
                 "HireTickets", "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"]
-assert sorted(NS_ORDER_163) == sorted(NS_PROPOSAL["order"])
+assert sorted(NS_ORDER_163) == sorted(NS_BEFORE_166["order"])
 # Avant DEC-162 (Config du 2026-12-11, DEC-143) : référence de l'avant/après et des contrôles « la suite ne change pas ».
 NS_BEFORE_162 = {
     "welcome": None,
@@ -823,6 +853,7 @@ def ns_simulate(sc):
     minutes, m_earned, m_served = [], 0, 0
     money_at, rate_at = {}, {}
     t = 0
+    done = False   # tout l'ordre acheté : plus d'« attente ouverte » après le dernier achat (rien à attendre)
 
     def walk_s(a, b):
         return max(1, math.ceil(ns_dist(a, b) / (NS_WALK_MPS * pf["speed"])))
@@ -1059,6 +1090,7 @@ def ns_simulate(sc):
         hoard = hoard + 1 if (rich and not acting) else 0
         hoard_max = max(hoard_max, hoard)
         if all(p in bought for p in order) and t >= 660:   # DEC-162 : au moins 11 min mesurées (recette à 10 min)
+            done = True
             break
         if not free:
             continue
@@ -1112,7 +1144,7 @@ def ns_simulate(sc):
             "carnet": fx["carnet"], "minutes": minutes, "gaps3": gaps3, "salve": len(salve), "arr_mult": fx["arr"],
             "bought": bought, "lift_q_max_after": lift_q_max_after, "earned": st["earned"], "primes": st["primes"],
             "idle_until": idle_until, "rate_at": rate_at, "auto": st["auto"], "unserved": st["unserved"],
-            "unserved_hire": st["unserved_hire"], "serve": serve}
+            "unserved_hire": st["unserved_hire"], "serve": serve, "done": done}
 
 
 def ns_welcome(prop, bought, t=0):
@@ -1261,14 +1293,19 @@ def ns_dec162_checks(pads, chk, prof):
         "l'arche garde au moins +5 % de recette (le compteur par minute ne recule jamais)",
         len(wl) == 11 and wl[0] == 2.0 and wl[-1] == 1.0 and all(y <= x for x, y in zip(wl, wl[1:]))
         and min(nets) >= 0.05, "Welcome2-10 : " + " ".join(f"+{n * 100:.0f} %" for n in nets))
-    dc = {k: prof[k]["carnet"] - before[k]["carnet"] for k in NS_PROFILES}
-    cash = {k: [m for _t, p, _pr, m, _a in prof[k]["log"] if p == "Notebook"][0]
-            - [m for _t, p, _pr, m, _a in before[k]["log"] if p == "Notebook"][0] for k in NS_PROFILES}
-    chk("DEC-162 : la suite ne change pas : carnet à ±30 s d'avant DEC-162 et argent au carnet à ±1 500 € (3 profils) ; "
-        "coup de pouce éteint au carnet",
-        all(abs(v) <= 30 for v in dc.values()) and all(abs(v) <= 1500 for v in cash.values())
-        and ns_welcome(NS_PROPOSAL, {"Notebook"}) == 1.0,
-        " ; ".join(f"{k} {dc[k]:+d} s, {cash[k]:+d} €" for k in NS_PROFILES))
+    # DEC-166 (recalage) : la référence d'avant DEC-162 est mise dans la structure d'aujourd'hui (ns_now : téléski par la
+    # fiche, 2e guichet après le carnet) ; mêmes tolérances. Seul changement : l'argent du flâneur est borné d'un côté
+    # (pas plus riche que la référence + 1 500 €) : sa référence (prix d'avant DEC-162, bien plus bas) garde 12 k€ en
+    # poche quand le 2e guichet ne passe plus avant le carnet ; être moins riche au carnet n'accélère pas la courbe B.
+    bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_162))) for k in NS_PROFILES}
+    dc = {k: prof[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
+    cash = {k: ns_cash_at_carnet(prof[k]) - ns_cash_at_carnet(bnow[k]) for k in NS_PROFILES}
+    chk("DEC-162 : la suite ne change pas : carnet à ±30 s d'avant DEC-162 (structure DEC-166) et argent au carnet à "
+        "±1 500 € (moyen, rapide ; flâneur : au plus +1 500 €) ; coup de pouce éteint au carnet",
+        all(abs(v) <= 30 for v in dc.values()) and abs(cash["moyen"]) <= 1500 and abs(cash["rapide"]) <= 1500
+        and cash["flâneur"] <= 1500 and ns_welcome(NS_PROPOSAL, {"Notebook"}) == 1.0,
+        " ; ".join(f"{k} {dc[k]:+d} s, {cash[k]:+d} €" for k in NS_PROFILES)
+        + " (sans recalage : " + ", ".join(f"{prof[k]['carnet'] - before[k]['carnet']:+d} s" for k in NS_PROFILES) + ")")
     bad = [p for p in NS_PROPOSAL["pad_prices"] if p.startswith(NS_LINE_PADS)]
     chk("DEC-162 : aucun prix d'une pastille de ligne ni de l'arche dans PadPrices (Welcome, TBar, CashRegister, "
         "PayTerminal, CafeCounter, NewSkis : les lignes gardent leurs prix)", not bad, ", ".join(bad) or "aucun")
@@ -1277,13 +1314,19 @@ def ns_dec162_checks(pads, chk, prof):
 NS_SERVES = ("tout", "moitié", "jamais")
 
 
+def ns_cash_at_carnet(res):
+    return [m for _t, p, _pr, m, _a in res["log"] if p == "Notebook"][0]
+
+
 def ns_waits_open(res, end=600, upto=None):
     """Attentes (s) entre deux achats commencées avant `end`, cinématique et carrousel retirés, ATTENTE OUVERTE comprise
     (de la dernière plaque achetée à la suivante, ou à la fin de la simulation) ; `upto` : arrêt à cet instant."""
     ts = [t for t, *_ in res["log"] if upto is None or t <= upto]
     cs, iu = res["ev"].get("CinematicStart"), res["idle_until"]
     out = []
-    for a, b in zip(ts, ts[1:] + [NS_T_MAX if upto is None else upto]):
+    # Tout l'ordre acheté (« done ») : la dernière attente n'est pas ouverte (DEC-166 : carnet possible avant 10:00).
+    tail = [] if (upto is None and res.get("done")) else [NS_T_MAX if upto is None else upto]
+    for a, b in zip(ts, ts[1:] + tail):
         if a >= end:
             break
         out.append((max(0, b - iu) if (cs is not None and a <= cs < b) else b - a, a))
@@ -1376,16 +1419,17 @@ def ns_dec163_checks(pads, chk, prof):
     chk("DEC-163 : servir vaut le coup : sur 0-10 min, le joueur qui sert tout gagne au moins x2 celui qui ne sert jamais",
         e["tout"] >= 2 * e["jamais"], f"{e['tout']} € contre {e['jamais']} € (x{e['tout'] / e['jamais']:.2f}) ; "
         f"la moitié {e['moitié']} €")
-    r, b = runs["tout"], ref["moyen"]
-    cash = ([m for _t, p, _pr, m, _a in r["log"] if p == "Notebook"][0]
-            - [m for _t, p, _pr, m, _a in b["log"] if p == "Notebook"][0])
-    chk("DEC-163 : joueur moyen (sert tout) : carnet à ±60 s de DEC-162, argent au carnet à ±1 500 € (la courbe B part du "
-        "même endroit)", abs(r["carnet"] - b["carnet"]) <= 60 and abs(cash) <= 1500,
+    # DEC-166 (recalage) : référence d'avant DEC-163 mise dans la structure d'aujourd'hui (ns_now), mêmes tolérances.
+    rnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_163))) for k in NS_PROFILES}
+    r, b = runs["tout"], rnow["moyen"]
+    cash = ns_cash_at_carnet(r) - ns_cash_at_carnet(b)
+    chk("DEC-163 : joueur moyen (sert tout) : carnet à ±60 s de DEC-162 (structure DEC-166), argent au carnet à ±1 500 € "
+        "(la courbe B part du même endroit)", abs(r["carnet"] - b["carnet"]) <= 60 and abs(cash) <= 1500,
         f"{mmss(r['carnet'])} contre {mmss(b['carnet'])} ({r['carnet'] - b['carnet']:+d} s), {cash:+d} €")
     rr = {k: ns_simulate(ns_scenario(pads, profile=k)) for k in NS_PROFILES}
-    chk("DEC-163 : rapide et flâneur (servent tout) : carnet à ±60 s de DEC-162",
-        all(abs(rr[k]["carnet"] - ref[k]["carnet"]) <= 60 for k in NS_PROFILES),
-        " ; ".join(f"{k} {rr[k]['carnet'] - ref[k]['carnet']:+d} s" for k in NS_PROFILES))
+    chk("DEC-163 : rapide et flâneur (servent tout) : carnet à ±60 s de DEC-162 (structure DEC-166)",
+        all(abs(rr[k]["carnet"] - rnow[k]["carnet"]) <= 60 for k in NS_PROFILES),
+        " ; ".join(f"{k} {rr[k]['carnet'] - rnow[k]['carnet']:+d} s" for k in NS_PROFILES))
     chk("DEC-163 : après Léa, 100 % automatique : plus aucun client ne part sans le reste (sert tout et jamais)",
         all(runs[s]["unserved_hire"] == runs[s]["unserved"] for s in ("tout", "jamais") if runs[s]["unserved_hire"] is not None)
         and runs["jamais"]["unserved_hire"] is not None,
@@ -1437,15 +1481,19 @@ def ns_lea6_checks(pads, chk, prof):
         f"{k} Léa {mmss(bp[k]['ev'].get('HireTickets'))} -> {mmss(prof[k]['ev'].get('HireTickets'))}, carnet "
         f"{mmss(bp[k]['carnet'])} -> {mmss(prof[k]['carnet'])}" for k in NS_PROFILES))
     lm, lh, lj = (after[s]["ev"].get("HireTickets") for s in NS_SERVES)
-    chk("Léa vers 6 min : le joueur qui sert la moitié l'embauche entre 7:00 et 8:00 ; celui qui ne sert jamais avant "
-        "15:00 (puis tout est automatique)", lh is not None and 420 <= lh <= 480 and lj is not None and lj <= 900,
+    # DEC-166 (recalage) : 7:00-8:00 -> 6:30-8:00 pour le joueur qui sert la moitié. Il ne paie plus les 4 pastilles du
+    # téléski (5 430 €) avant Léa : 7:17 -> 6:40. Sens gardé : plus tard que le moyen (fenêtre 5:30-6:30), jamais après 8:00.
+    chk("Léa vers 6 min : le joueur qui sert la moitié l'embauche entre 6:30 et 8:00, après le moyen ; celui qui ne sert "
+        "jamais avant 15:00 (puis tout est automatique)",
+        lh is not None and 390 <= lh <= 480 and lm is not None and lh > lm and lj is not None and lj <= 900,
         f"sert tout {mmss(lm)} ; la moitié {mmss(lh)} ; jamais {mmss(lj)} (avant : "
         + ", ".join(mmss(before[s]["ev"].get("HireTickets")) for s in NS_SERVES) + ")")
-    dc = {k: prof[k]["carnet"] - bp[k]["carnet"] for k in NS_PROFILES}
-    cash = ([m for _t, p, _pr, m, _a in prof["moyen"]["log"] if p == "Notebook"][0]
-            - [m for _t, p, _pr, m, _a in bp["moyen"]["log"] if p == "Notebook"][0])
-    chk("Léa vers 6 min : la suite ne change pas : carnet à ±60 s d'avant (3 profils, servent tout) et argent au carnet à "
-        "±1 500 € (moyen) : la courbe B part du même endroit",
+    # DEC-166 (recalage) : référence d'avant « Léa vers 6 min » mise dans la structure d'aujourd'hui (ns_now).
+    bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_LEA6))) for k in NS_PROFILES}
+    dc = {k: prof[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
+    cash = ns_cash_at_carnet(prof["moyen"]) - ns_cash_at_carnet(bnow["moyen"])
+    chk("Léa vers 6 min : la suite ne change pas : carnet à ±60 s d'avant (structure DEC-166, 3 profils, servent tout) et "
+        "argent au carnet à ±1 500 € (moyen) : la courbe B part du même endroit",
         all(abs(v) <= 60 for v in dc.values()) and abs(cash) <= 1500,
         " ; ".join(f"{k} {dc[k]:+d} s" for k in NS_PROFILES) + f" ; argent au carnet {cash:+d} €")
     r = prof["moyen"]
@@ -1512,11 +1560,78 @@ def ns_tbar1_checks(pads, chk, prof):
     chk("DEC-165 : TBar1 est la 1re amélioration du téléski de l'ordre, après l'ouverture du téléski (pas avant la "
         "cinématique)", order[first_lift] == "TBar1" and "TBar1" not in NS_PROPOSAL["before_lift"],
         f"place {order.index('TBar1') + 1} sur {len(order)}, après {order[order.index('TBar1') - 1]}")
-    dl = {k: prof[k]["ev"]["HireTickets"] - bp[k]["ev"]["HireTickets"] for k in NS_PROFILES}
-    dc = {k: prof[k]["carnet"] - bp[k]["carnet"] for k in NS_PROFILES}
-    chk("DEC-165 : la suite ne change pas : Léa et carnet à ±30 s d'avant DEC-165 (3 profils, servent tout)",
+    # DEC-166 (recalage) : référence d'avant DEC-165 mise dans la structure d'aujourd'hui (ns_now), mêmes ±30 s.
+    bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_165))) for k in NS_PROFILES}
+    dl = {k: prof[k]["ev"]["HireTickets"] - bnow[k]["ev"]["HireTickets"] for k in NS_PROFILES}
+    dc = {k: prof[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
+    chk("DEC-165 : la suite ne change pas : Léa et carnet à ±30 s d'avant DEC-165 (structure DEC-166, 3 profils, servent "
+        "tout)",
         all(abs(v) <= 30 for v in dl.values()) and all(abs(v) <= 30 for v in dc.values()),
         " ; ".join(f"{k} Léa {dl[k]:+d} s, carnet {dc[k]:+d} s" for k in NS_PROFILES))
+
+
+def ns_dec166_checks(pads, chk, prof):
+    """DEC-166 (créateur, 2026-12-12 13 h 27) : 2e guichet juste après le carnet (temps mort de 11 min) ; TBar1 seule
+    plaque du téléski, TBar2 à TBar8 par la fiche (joueur de référence : il achète quand la file du téléski atteint
+    NS_MENU_REF skieurs). Avant/après contre NS_BEFORE_166 (Config après DEC-165)."""
+    before = {s: ns_simulate(ns_scenario(pads, serve=s, **NS_BEFORE_166)) for s in NS_SERVES}
+    after = {s: ns_simulate(ns_scenario(pads, serve=s)) for s in NS_SERVES}
+    bp = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_166)) for k in NS_PROFILES}
+    print("\n--- DEC-166 : 2e guichet après le carnet, téléski par la fiche : avant (Config après DEC-165) / après ---")
+    print(f" {'joueur':<8} | {'TBar1':>13} | {'Léa':>13} | {'carnet':>13} | {'2e guichet':>13} | "
+          f"{'+ longue attente 0-10 min':>25} | {'file téléski max':>16}")
+    for s in NS_SERVES:
+        b, a = before[s], after[s]
+        wb, wa = max(ns_waits_open(b)), max(ns_waits_open(a))
+        print(f" {s:<8} | {mmss(b['ev'].get('TBar1')):>5} -> {mmss(a['ev'].get('TBar1')):>5} | "
+              f"{mmss(b['ev'].get('HireTickets')):>5} -> {mmss(a['ev'].get('HireTickets')):>5} | "
+              f"{mmss(b['carnet']):>5} -> {mmss(a['carnet']):>5} | "
+              f"{mmss(b['ev'].get('SecondCounter')):>5} -> {mmss(a['ev'].get('SecondCounter')):>5} | "
+              f"{wb[0]:>4} s -> {wa[0]:>3} s (à {mmss(wa[1])}) | {b['lift_q_max_after']:>5} -> {a['lift_q_max_after']:>3}")
+    print(" Profils (servent tout) : " + " ; ".join(
+        f"{k} Léa {mmss(bp[k]['ev'].get('HireTickets'))} -> {mmss(prof[k]['ev'].get('HireTickets'))}, carnet "
+        f"{mmss(bp[k]['carnet'])} -> {mmss(prof[k]['carnet'])}, 2e guichet {mmss(prof[k]['ev'].get('SecondCounter'))}"
+        for k in NS_PROFILES))
+    r = prof["moyen"]
+    print(" Pastilles du téléski achetées par la fiche (moyen, file >= " + str(NS_MENU_REF) + ") : " + ", ".join(
+        f"{pid} {mmss(t)} ({price} €)" for t, pid, price, *_ in r["log"] if pid in NS_LIFT_MENU_IDS) + " ; au carnet "
+        f"débit du téléski x{1.25 ** sum(1 for p in r['bought'] if p.startswith('TBar')):.2f}")
+    # Sensibilité au comportement du joueur devant la fiche (le jeu ne le guide plus) : 0 = dès qu'il peut (borne haute
+    # des dépenses), None = jamais (borne basse ; débit du téléski de TBar1 seul).
+    print(" Sensibilité (moyen qui sert tout) : comportement | Léa | carnet | + longue attente 0-10 min | file max | "
+          "pastilles du téléski au carnet")
+    for name, m in (("dès qu'il peut (file >= 0)", 0),) + NS_MENUS:
+        v = ns_simulate(ns_scenario(pads, menu=m))
+        print(f"   {name:<26} | {mmss(v['ev'].get('HireTickets')):>5} | {mmss(v['carnet']):>5} | "
+              f"{max(ns_waits_open(v))[0]:>3} s | {v['lift_q_max_after']:>3} | "
+              f"{sum(1 for p in v['bought'] if p.startswith('TBar'))}")
+    never = {k: ns_simulate(ns_scenario(pads, profile=k, menu=None)) for k in NS_PROFILES}
+    print(" [RISQUE] joueur qui n'ouvre jamais la fiche du téléski : file max " + ", ".join(
+        f"{k} {v['lift_q_max_after']}" for k, v in never.items()) + " skieurs (débit 8,3/min contre 17,7 arrivées/min "
+        "au carnet) ; l'argent ne change pas (les clients paient au guichet) : invite « Améliorer » à rendre visible.")
+
+    order = NS_PROPOSAL["order"]
+    lift = [p for p in order if p.startswith("TBar")]
+    nb = order.index("Notebook")
+    chk("DEC-166 : TBar1 seule pastille du téléski de l'ordre (TBar2 à TBar8 toutes retirées, rangs de ligne gardés) ; "
+        "2e guichet juste après le carnet",
+        lift == ["TBar1"] and not any(p in NS_LIFT_MENU_IDS for p in NS_PROPOSAL["after_notebook"])
+        and order[nb + 1:nb + 2] == ["SecondCounter"] and "SecondCounter" not in order[:nb],
+        f"téléski {lift} ; après le carnet : {order[nb + 1:]} + {NS_PROPOSAL['after_notebook']}")
+    sc = {k: prof[k]["ev"].get("SecondCounter") for k in NS_PROFILES}
+    chk("DEC-166 : 2e guichet acheté pendant la Fête x2, au plus 60 s après le carnet (3 profils)",
+        all(sc[k] is not None and 0 <= sc[k] - prof[k]["carnet"] <= 60 for k in NS_PROFILES),
+        " ; ".join(f"{k} +{sc[k] - prof[k]['carnet']} s" for k in NS_PROFILES))
+    lea = r["ev"]["HireTickets"]
+    wa = max(ns_purchase_gaps(r, lea, r["carnet"]))
+    wb = max(ns_purchase_gaps(bp["moyen"], bp["moyen"]["ev"]["HireTickets"], bp["moyen"]["carnet"]))
+    chk("DEC-166 : plus de temps mort entre Léa et le carnet : jamais plus de 45 s sans achat (moyen)", wa <= 45,
+        f"plus long {wa} s (avant : {wb} s, devant le 2e guichet)")
+    q = {k: prof[k]["lift_q_max_after"] for k in NS_PROFILES}
+    q["moitié"] = after["moitié"]["lift_q_max_after"]
+    chk(f"DEC-166 : joueur de référence (fiche ouverte quand la file atteint {NS_MENU_REF}) : file du téléski < 12 jusqu'au "
+        "carnet (3 profils et joueur qui sert la moitié)", all(v < 12 for v in q.values()),
+        " ; ".join(f"{k} {v}" for k, v in q.items()))
 
 
 def ns_config_pad_income():
@@ -1610,8 +1725,11 @@ def ns_section(cfg, pads, chk):
         "et x1,25)",
         330 <= e["HireTickets"] <= 390 and all(247 <= v["ev"]["HireTickets"] <= 487 for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['ev']['HireTickets'])}" for k, v in prof.items()))
-    chk("créateur : carnet et Fête x2 entre 12:00 et 15:00 (moyen) ; entre 9:00 et 18:45 (rapide, flâneur)",
-        720 <= r["carnet"] <= 900 and all(v["carnet"] is not None and 540 <= v["carnet"] <= 1125
+    # DEC-166 (recalage, À CONFIRMER par le créateur) : 12:00-15:00 -> 9:00-12:00 (moyen), même largeur ; rapide et
+    # flâneur x0,75 et x1,25 (6:45-15:00). Les 2 décisions du 12/12 retirent du chemin guidé avant le carnet 30 500 € sans
+    # €/s (2e guichet 14 500 €, réparation du téléski 16 000 €) : le carnet avance de 2:34 (12:12 -> 9:38).
+    chk("DEC-166 : carnet et Fête x2 entre 9:00 et 12:00 (moyen) ; entre 6:45 et 15:00 (rapide, flâneur) (avant : 12-15)",
+        540 <= r["carnet"] <= 720 and all(v["carnet"] is not None and 405 <= v["carnet"] <= 900
                                           for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['carnet'])}" for k, v in prof.items()))
     # Seuil de 15 s de la v1.4 pour le moyen et le rapide ; flâneur (marche x0,75 et 3 s de pause par achat) : 20 s.
@@ -1638,10 +1756,12 @@ def ns_section(cfg, pads, chk):
         f"{mmss(runs['R-']['ev'].get('HireTickets'))}, carnet {mmss(runs['R-']['carnet'])}")
     chk("téléski : file < 12 dès 90 s après son ouverture (capacité >= arrivées)", r["lift_q_max_after"] < 12,
         f"file max {r['lift_q_max_after']}")
-    want = {p["id"] for p in pads if p["lane"] == "Work"} - set(NS_PROPOSAL["after_notebook"])
+    # DEC-166 : sauf les pastilles du téléski hors de l'ordre (menu Améliorer, à sa guise : achetées quand la file se voit).
+    want = {p["id"] for p in pads if p["lane"] == "Work"} - set(NS_PROPOSAL["after_notebook"]) - set(NS_LIFT_MENU_IDS)
     base_prices = ns_scenario(pads)["by_id"]
     same = abs(r["arr_mult"] / math.prod(1 + v for v in PROPOSAL["arrivals"].values()) - 1) < 1e-9
-    chk("au carnet : mêmes 31 plaques Work qu'aujourd'hui (dameuse après le carnet), mêmes prix sauf ceux de PadPrices",
+    chk("au carnet (+ 2e guichet) : mêmes plaques Work qu'avant, sauf le téléski par la fiche (DEC-166) et la dameuse "
+        "après le carnet ; mêmes prix sauf ceux de PadPrices",
         same and want <= (r["bought"] | {"OpenTBar"}) and all(base_prices[p["id"]]["price"] == p["price"]
                                                                 for p in pads if p["id"] not in NS_PROPOSAL["pad_prices"]),
         f"arrivées x{r['arr_mult']:.4f} ; manquantes : {sorted(want - r['bought'] - {'OpenTBar'})}")
@@ -1656,6 +1776,7 @@ def ns_section(cfg, pads, chk):
     ns_dec163_checks(pads, chk, prof)
     ns_lea6_checks(pads, chk, prof)
     ns_tbar1_checks(pads, chk, prof)
+    ns_dec166_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")

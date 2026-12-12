@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-12 (v1.6 : DEC-165, 1re amélioration du téléski en plaque vers 2-3 min, §13.9 ; v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.7 : DEC-166, 2e guichet après le carnet et téléski par la fiche, §13.10 ; v1.6 : DEC-165, 1re amélioration du téléski en plaque vers 2-3 min, §13.9 ; v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -626,9 +626,10 @@ suppose « après la buvette » ou « vers 10 min ».
 Demande (test PS5 du créateur, midi, validée) : « beaucoup d'attente au téléski, et rien ne propose de l'améliorer avant
 tard ». Constat : la 1re amélioration du téléski **existe déjà** dans l'ordre du nouveau début : `TBar1` « Perches
 rapprochées », 500 €, ligne `Poles` de `Upgrades.TBar`, effet `LiftCapacity` +25 % (intervalle 9 s -> 7,2 s, 6,7 -> 8,3
-skieurs montés par minute). Elle tombait à 3:00 (moyen) et 3:30 (joueur qui sert la moitié, celui du test). Le plan du
-nouveau début (`NOUVEAU_DEBUT_PLAN_PRECIS.md` §7) en fait une pastille de la fiche du téléski, pas une plaque au sol : à
-vérifier par le Lead (§ « À coder » ci-dessous).
+skieurs montés par minute). Elle tombait à 3:00 (moyen) et 3:30 (joueur qui sert la moitié, celui du test).
+**Correction (Lead, 2026-12-12)** : `TBar1` était **déjà une plaque au sol** dans le jeu (règle de `PadPlaces`, devant la
+gare aval). Ce n'était pas une pastille de la fiche : la phrase d'origine, tirée du plan précis §7, était fausse. Le Lead
+en a fait la seule plaque du téléski (commit `1fd90560`, `Config/NewStart.LiftGroundPads`).
 
 **Ce qui change (Config/EconomyNewStart)**
 
@@ -639,7 +640,7 @@ vérifier par le Lead (§ « À coder » ci-dessous).
 | PadPrices.SecondCounter | 13 000 € | **14 500 €** (sa valeur de DEC-162) | le flâneur ne fait plus l'aller-retour arche -> téléski -> arche : son carnet passait 43 s plus tôt que la référence (tolérance 30 s) |
 | PadIncomePerSecond | — | inchangé (TBar1 absente = 0) | le téléski n'ajoute aucune recette : les clients paient au guichet (D11) ; afficher un gain en €/s serait faux |
 
-Prix de TBar1 inchangé (500 €) : c'est une pastille de ligne, son prix est celui de `Upgrades.TBar.Poles` (contrôle
+Prix de TBar1 inchangé (500 €) : plaque au sol d'une ligne d'amélioration, son prix est celui de `Upgrades.TBar.Poles` (contrôle
 « aucun prix de pastille de ligne dans PadPrices »). Buvette 11 500 € et Léa 7 000 € : fixés par le créateur, jamais
 touchés.
 
@@ -665,7 +666,7 @@ entre 1:30 et 3:45 (rapide, flâneur) ; TBar1 1re amélioration du téléski de 
 Léa et carnet à ±30 s d'avant DEC-165 (3 profils). Référence figée `NS_BEFORE_165` ; `NS_BEFORE_LEA6` garde la
 location à 5 000 €. Total : **65 contrôles, tous passent** (exécuté localement le 2026-12-12).
 
-**À coder (Lead)** :
+**À coder (Lead)** (fait : commit `1fd90560`, DEC-166 ; voir §13.10) :
 1. `TBar1` doit être une **plaque au sol** dans le nouveau début, à la gare aval du téléski de Steve (exception à
    DEC-141 point 1, validée par DEC-165), comme `Welcome1` pour l'arche (`Config/NewStart.ArchGroundPads`). Vérifier
    qu'elle a une place (`PadPlaces`, `spot = "EmileTBar"` ; la spec `NewStart.spec` dit aujourd'hui
@@ -678,3 +679,102 @@ location à 5 000 €. Total : **65 contrôles, tous passent** (exécuté locale
    (« Téléski +25 % », ou « +1,7 skieur/min au téléski » au moment de l'achat) : choix ui-ux. `TBar2` à `TBar5` restent
    des pastilles de la fiche (flèche « Améliorer »).
 4. Specs Luau (`NewStart.spec`) : relire l'ordre et `PadPrices` dans la Config (aucune valeur copiée) ; à relancer.
+
+### 13.10 DEC-166 : 2e guichet après le carnet, téléski par la fiche (2026-12-12, 13 h 27)
+
+Décisions du créateur (DEC-166) : le 2e guichet passe **après le carnet** (temps mort de 11 min,
+`COURBE_EUROS_PAR_SECONDE.md` §3) ; `TBar1` reste la **seule plaque** du téléski, ensuite on l'améliore « à sa guise » par
+le menu Améliorer. Le Lead a déjà coupé du Réveil **toutes** les pastilles du téléski sauf `TBar1` (commit `1fd90560`,
+`NewStartProgression`, `DisabledPads`), réparation `TBar7`, `TBar8`, `TBar6` comprise. Simulation :
+`economy_onboarding_sim.py`, section « DEC-166 » (référence d'avant : `NS_BEFORE_166`, la Config après DEC-165).
+
+**Ce qui change (Config/EconomyNewStart.Order ; aucun prix changé)**
+
+| Valeur | Avant | Après | Pourquoi |
+|---|---|---|---|
+| Order : `TBar2` à `TBar8` | 7 places (4 entre Welcome4 et Welcome7, la réparation après NewSkis) | **retirées toutes ensemble** | une seule plaque au sol (DEC-166). Retirer seulement `TBar2` à `TBar4` changerait les rangs (`TBar4` passerait après `TBar7`) et casserait `NewStart.spec` (Lead) |
+| Order : `SecondCounter` | entre CashRegister et PayTerminal | **juste après `Notebook`** (plaque, pendant la Fête ×2) | plus de temps mort vers 11 min. Pas dans `AfterNotebook` : le code coupe ces plaques-là (menu seulement) |
+
+Prix inchangés : location 4 750 €, 2e guichet 14 500 € (DEC-166), Léa 7 000 €, buvette 11 500 €, `PadIncomePerSecond`
+(le téléski et le 2e guichet n'y figurent pas).
+
+**Comment le joueur achète le téléski (modèle retenu, dit honnêtement)**
+
+Le jeu ne guide plus vers `TBar2` à `TBar8`. Le simulateur suit les rangs de ligne du jeu (`PadRules.Rank`) et prend comme
+**joueur de référence** celui qui ouvre la fiche quand la **file du téléski se voit (6 skieurs ou plus)** : il achète
+alors la pastille suivante la moins chère, s'il en a les moyens. C'est le plus réaliste des modèles essayés : le créateur
+a lui-même remarqué la file à midi, le guichet n'est qu'à 13 m de la gare, et l'invite « Améliorer » du téléski
+s'affiche en s'approchant dès `TBar1` faite (DEC-165 : invites visibles seulement de près). Le joueur moyen achète ainsi `TBar2` à `TBar5` entre 5:29 et 5:50, juste avant Léa. Débit du téléski au
+carnet : ×3,05, pour 17,7 arrivées par minute. `TBar7`, `TBar8` et `TBar6` (16 000 €) ne servent plus avant le carnet.
+
+| Comportement devant la fiche (moyen qui sert tout) | Léa | Carnet | Plus longue attente 0-10 min | File max | Pastilles du téléski au carnet |
+|---|---|---|---|---|---|
+| Dès qu'il peut | 7:08 | 11:56 | 69 s | 0 | 8 |
+| File ≥ 4 | 5:39 | 9:55 | 60 s | 4 | 6 |
+| **File ≥ 6 (référence)** | **5:34** | **9:38** | **45 s** | **6** | **5** |
+| File ≥ 8 | 5:28 | 9:38 | 44 s | 9 | 5 |
+| Jamais par la fiche | 5:28 | 9:05 | 45 s | **39** | 1 |
+
+**Risque** : le joueur qui n'ouvre jamais la fiche garde le débit de `TBar1` (8,3 skieurs par minute). La file monte à
+36 à 43 skieurs avant le carnet. L'argent ne change pas, car les clients paient au guichet (D11), mais l'attente au
+téléski revient : c'est le reproche du test de midi. L'invite « Améliorer » du téléski doit donc se voir quand la file
+grossit (ui-ux et narration : Marcel, « Ta file déborde : améliore le téléski ! »).
+
+**Avant / après (profil moyen)**
+
+| Joueur | TBar1 | Léa | Carnet | 2e guichet | Plus longue attente 0-10 min | File du téléski max |
+|---|---|---|---|---|---|---|
+| Sert tout | 2:39 | 5:54 → **5:34** | 12:12 → **9:38** | 11:09 → 10:06 | 45 → 45 s | 2 → 6 |
+| Sert la moitié | 2:48 | 7:17 → **6:40** | 13:11 → 11:14 | 12:12 → 11:45 | 49 → 50 s | 3 → 7 |
+| Ne sert jamais | 5:08 | 12:56 → 11:00 | 18:49 → 15:02 | 17:46 → 15:30 | 81 → 114 s (à 9:06) | 1 → 6 |
+
+Profils (servent tout) : rapide Léa 5:07 → 4:29, carnet 11:28 → 8:40 ; flâneur Léa 7:26 → 6:33, carnet 13:28 → 11:19.
+Le 2e guichet s'achète 22 à 29 s après le carnet (3 profils). Entre Léa et le carnet, l'attente la plus longue tombe de
+52 s (devant le 2e guichet) à 45 s.
+
+**Ce que cela change pour le créateur (à lui montrer)** : le carnet arrive **2:34 plus tôt** (12:12 → 9:38). Il attendait
+environ 1 min de plus tôt pour le 2e guichet (11:12). Le reste vient du téléski : le chemin guidé avant le carnet perd
+30 500 € d'achats qui ne rapportaient aucun €/s (2e guichet 14 500 €, réparation 16 000 €). Léa reste vers 6 min (5:34,
+au bord de la fenêtre 5:30-6:30). Remonter le carnet vers 11 min en montant le prix du poêle et de la location niveau 2
+crée des murs de 57 à 75 s : essayé, refusé. Pour retrouver 11-12 min, il faudrait ajouter au chemin guidé des achats
+qui rapportent des €/s (par exemple les pastilles suivantes du café ou de la location). C'est du contenu nouveau, à
+décider par le créateur.
+
+**Recalage des 6 contrôles qui fixent l'heure du carnet** (accord du créateur, DEC-166). Une ligne chacun :
+
+1. « Carnet et Fête ×2 entre 12:00 et 15:00 » → **entre 9:00 et 12:00** (moyen), même largeur de 3 min ; rapide et
+   flâneur ×0,75 et ×1,25 (6:45-15:00). C'est la nouvelle cible issue des 2 décisions, **à confirmer par le créateur**.
+2. DEC-162 « carnet à ±30 s et argent à ±1 500 € » : la référence d'avant DEC-162 est mise dans la structure d'aujourd'hui
+   (`ns_now` : téléski par la fiche, 2e guichet après le carnet). Tolérances inchangées, sauf l'argent du **flâneur**, borné
+   d'un seul côté (au plus +1 500 €). Sa référence, avec les prix bas d'avant DEC-162, garde 12 k€ en poche quand le
+   2e guichet ne passe plus avant le carnet. Être moins riche au carnet (-7 402 €) n'accélère pas la courbe B.
+3. DEC-163 moyen « carnet à ±60 s et argent à ±1 500 € » : même référence `ns_now`, mêmes tolérances (-4 s, +1 201 €).
+4. DEC-163 rapide et flâneur « carnet à ±60 s » : même référence `ns_now`, même tolérance (-9 s, +21 s).
+5. « Léa vers 6 min : la suite ne change pas » (carnet à ±60 s sur 3 profils, argent à ±1 500 €) : même référence
+   `ns_now`, mêmes tolérances (+2 s, -21 s, -34 s ; +678 €).
+6. DEC-165 « Léa et carnet à ±30 s » : même référence `ns_now`, même ±30 s (Léa +6 s, 0 s, -30 s ; carnet -21 s, -7 s,
+   +29 s).
+
+Le sens est gardé : chaque décision passée (DEC-162, DEC-163, Léa vers 6 min, DEC-165) ne déplace toujours pas le carnet
+au-delà de sa tolérance, dans le jeu tel qu'il est maintenant. Sans recalage, ces contrôles mesuraient la décision du
+jour (-2:34), qui est voulue.
+
+**Autres contrôles touchés** :
+- « Léa vers 6 min : le joueur qui sert la moitié entre 7:00 et 8:00 » → **entre 6:30 et 8:00, et après le moyen**. Il ne
+  paie plus les 4 pastilles du téléski (5 430 €) avant Léa : 7:17 → 6:40, plus près des 6 min voulues par le créateur.
+- « Au carnet : mêmes 31 plaques Work » → les mêmes, **sauf les pastilles du téléski achetées par la fiche**. Les
+  arrivées restent identiques (×11,81).
+- Ajoutés (DEC-166) : `TBar1` seule pastille du téléski de l'ordre et 2e guichet juste après le carnet ; 2e guichet acheté
+  au plus 60 s après le carnet (3 profils) ; plus de 45 s sans achat entre Léa et le carnet (moyen) ; file du téléski
+  sous 12 jusqu'au carnet pour le joueur de référence (3 profils, et le joueur qui sert la moitié).
+- Modèle : rangs de ligne (`ns_line_prereq`, sans effet sur les anciens ordres, sorties d'avant identiques) ; « attente
+  ouverte » coupée quand tout l'ordre est acheté (le carnet peut tomber avant 10:00).
+- Total : **69 contrôles, tous passent** (exécuté localement le 2026-12-12).
+
+**À vérifier ou à coder (Lead, ui-ux)** :
+1. `SecondCounter` est maintenant dans `Order` **après** `Notebook`. Il doit rester une plaque, achetable juste après le
+   carnet, et ne pas passer par `AfterNotebook`, que le code coupe. `NewStart.spec` lit l'ordre dans la Config : à
+   relancer.
+2. Invite « Améliorer » du téléski bien visible quand la file grossit (voir **Risque**).
+3. Courbe A (branchée demain) : le palier 1 s'ouvre au carnet, **vers 9:40** et non plus vers 12:40
+   (`ARGENT_QUI_ACCELERE.md` §24, point 11).
