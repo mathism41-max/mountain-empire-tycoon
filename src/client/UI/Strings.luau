@@ -1875,6 +1875,9 @@ Strings.Story = deepFreeze({
 			N8 = "La flèche verte, là-haut : elle fait venir encore plus de skieurs !",
 			N9 = "Ho là ! La plaque, juste devant toi !",
 			N10 = "Suis les empreintes bleues : elles mènent où ça compte.",
+			-- DEC-163 (Studio Director, consigne de l'agent économie) : part automatique au guichet, le joueur ne sert
+			-- plus depuis 60 s (Utilities/MarcelRules.ServeTipDue). 2,5 = 1 / Config/EconomyNewStart.AutoShare (0,4).
+			N11 = "Sers-les au comptoir : ils paient 2,5 fois plus !",
 		},
 		-- Anglais des répliques du nouveau début (même source ; branché quand la langue anglaise le sera).
 		HintEnglish = {
@@ -1888,6 +1891,7 @@ Strings.Story = deepFreeze({
 			N8 = "That green arrow up there brings in even more skiers!",
 			N9 = "Whoa there! The pad, right in front of you!",
 			N10 = "Follow the blue footprints: they lead where it matters.",
+			N11 = "Serve them at the counter: they pay 2.5 times more!",
 		},
 		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
 		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).

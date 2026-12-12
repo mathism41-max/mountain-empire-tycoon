@@ -27,7 +27,8 @@ local OneCueRules = {}
 
 -- Répliques de Marcel qui envoient au guichet (Strings.Story.Marcel.Hint) : M5 « Sers tes skieurs », M6 « Vite, au
 -- guichet », M7 « Quelqu'un attend au guichet », M8 « Ça fait la queue ! Au comptoir ». M10 (embaucher) n'en est pas.
-local COUNTER_LINES = table.freeze({ M5 = true, M6 = true, M7 = true, M8 = true, N4 = true }) -- N4 : nouveau début
+-- N4 : nouveau début ; N11 (DEC-163) : « Sers-les au comptoir : ils paient 2,5 fois plus ! ».
+local COUNTER_LINES = table.freeze({ M5 = true, M6 = true, M7 = true, M8 = true, N4 = true, N11 = true })
 
 export type Blocked = { [string]: boolean }
 -- Gain flottant (« +5,00 € », « +1 XP ») en pixels de l'écran des retours : `y` haut du texte, `anchorTop` haut de

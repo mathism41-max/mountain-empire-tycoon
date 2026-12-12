@@ -74,6 +74,13 @@
 -- DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2.2 ; RIEN ne change si env.beautyTiers est nil) : à l'encaissement,
 --   achats « en plus » par lieu (BeautyExtras : petits endroits, skis de test, chocolat, commerces du village à tour de
 --   rôle), même règle déterministe que les petits endroits, × Fête ; comptés dans report.beautySales / beautyCents.
+-- DEC-163 (part automatique au guichet, NOUVEAU_DEBUT_ECONOMIE §13.1 ; RIEN ne change si env.counter.autoShare est nil) :
+-- - un client qui ARRIVE dans la file du guichet verse tout de suite AutoPaid = ⌊autoShare × TicketPrice + 0,5⌋
+--   (recette du pas, donc crédit « Customer » et gains par minute) ; l'encaissement (joueur ou employé) verse
+--   max(0, recette − AutoPaid), extras compris ; un client reparti sans être servi garde sa part (rien n'est décompté) ;
+-- - avant la 1re embauche (env.counter.queueCap, pauseAt nil) : plus de pause des arrivées ; quand la file dépasse
+--   queueCap, le plus ancien part skier comme un client servi (satisfaction normale, ni LostVisitor ni counterLeft),
+--   sans verser de reste (report.autoLeft).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -408,6 +415,8 @@ function VisitorRules.NewReport(): StepReport
 		queueSaleCents = 0,
 		packs = 0,
 		packCents = 0,
+		autoCents = 0,
+		autoLeft = 0,
 	}
 end
 
@@ -471,6 +480,7 @@ end
 
 -- Gains de la station (centimes) des IncomeWindow derniers pas : « €/min » affiché. DEC-162 : au guichet, un client
 -- compte dès son arrivée (argent en attente d'encaissement compris), une seule fois ; encaisser ne change rien.
+-- DEC-163 (part automatique) : seul l'argent VERSÉ compte : la part à l'arrivée, puis le reste à l'encaissement.
 function VisitorRules.IncomePerMinute(state: SimState): number
 	local total = 0
 	for _, cents in state.recentCents do
@@ -621,6 +631,89 @@ local function uncountAtCounter(state: SimState, visitor: VisitorRecord)
 	elseif age > 0 and age < INCOME_WINDOW and state.recentCents[slot] ~= nil then
 		state.recentCents[slot] = math.max(0, state.recentCents[slot] - cents)
 	end
+end
+
+-- ===== DEC-163 : part automatique au guichet =====
+
+-- Part automatique VALIDE de l'environnement (nombre dans [0, 1]) ; nil = comportement d'avant.
+local function autoShareOf(env: StationEnv): number?
+	local counter = env.counter
+	local share = if counter then counter.autoShare else nil
+	if typeof(share) ~= "number" or share ~= share or share < 0 or share > 1 then
+		return nil
+	end
+	return share
+end
+
+-- Part automatique d'un client qui arrive au guichet (centimes) : ⌊autoShare × TicketPrice + 0,5⌋ (× coup de pouce et
+-- Fête par spendMultiplier) ; 0 sans part automatique.
+function VisitorRules.AutoPaid(env: StationEnv, needsRental: boolean): number
+	local share = autoShareOf(env)
+	if share == nil then
+		return 0
+	end
+	return math.max(0, math.floor(share * VisitorRules.TicketPrice(env, needsRental) + 0.5))
+end
+
+-- Client qui quitte la file du guichet APRÈS avoir payé (encaissé, ou parti skier avec sa part automatique) : présence
+-- agrégée (agrégé ou élève), sinon file de la ligne choisie ; sans ligne (remontée démolie), il repart sans skier.
+local function leaveCounterPaid(
+	state: SimState,
+	env: StationEnv,
+	report: StepReport,
+	visitor: VisitorRecord,
+	aggregated: boolean
+)
+	if aggregated then
+		-- U0-A : un marcheur agrégé visible quitte aussi `visitors` ici (sans effet pour un agrégé invisible).
+		removeFrom(state.visitors, visitor)
+		local counter = env.counter
+		local stay = math.clamp(
+			math.floor(if counter and counter.ghostStaySeconds then counter.ghostStaySeconds else DEFAULT_GHOST_STAY),
+			1,
+			GHOST_RING - 1
+		)
+		local slot = (state.tick + stay) % GHOST_RING + 1
+		state.ghostRing[slot] += 1
+		state.ghostPresent += 1
+	elseif VisitorRules.ChooseLine(state, env) ~= nil then
+		goLift(state, env, report, visitor, false)
+	else
+		setStage(visitor, S.WalkOut, V.WalkOutSeconds)
+	end
+end
+
+-- Avant la 1re embauche (queueCap) : tant que la file dépasse le plafond, le plus ancien part skier avec sa seule part
+-- automatique, comme un client servi (aucun reste, ni LostVisitor ni counterLeft). Sans part automatique : rien.
+local function capCounterQueue(state: SimState, env: StationEnv, report: StepReport)
+	local counter = env.counter
+	local cap = if counter then counter.queueCap else nil
+	if cap == nil or cap ~= cap or autoShareOf(env) == nil then
+		return
+	end
+	local limit = math.max(1, math.floor(cap))
+	while #state.ticketQueue > limit do
+		local visitor = table.remove(state.ticketQueue, 1) :: VisitorRecord
+		uncountAtCounter(state, visitor) -- compté « en attente » (sans part) : il n'a rien versé, il ne compte plus
+		visitor.autoPaid = nil
+		report.autoLeft = (report.autoLeft or 0) + 1
+		leaveCounterPaid(state, env, report, visitor, visitor.ghost == true)
+	end
+end
+
+-- Client qui vient d'entrer dans la file du guichet (déjà inséré). Sans part automatique : compté dans les gains par
+-- minute comme argent en attente (DEC-162). Avec : il verse sa part tout de suite (renvoyée : à ajouter à la recette du
+-- pas, crédit « Customer »), puis la file est plafonnée (queueCap). N'est appelé que pendant un pas (Step).
+local function enterCounter(state: SimState, env: StationEnv, report: StepReport, visitor: VisitorRecord): number
+	if autoShareOf(env) == nil then
+		countAtCounter(state, env, visitor)
+		return 0
+	end
+	local auto = VisitorRules.AutoPaid(env, visitor.needsRental)
+	visitor.autoPaid = auto
+	report.autoCents = (report.autoCents or 0) + auto
+	capCounterQueue(state, env, report)
+	return auto
 end
 
 -- Location ou café démoli pendant que des visiteurs y attendent : la location perdue fait repartir ses clients
@@ -1170,8 +1263,9 @@ function VisitorRules.BeautyExtras(state: SimState, env: StationEnv, report: Ste
 	return total
 end
 
--- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost). 2e valeur :
--- part du paiement DÉJÀ comptée dans les gains par minute à son arrivée au guichet (DEC-162 ; 0 sans comptage).
+-- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost). 1re valeur :
+-- centimes À CRÉDITER maintenant (recette moins la part automatique déjà versée, DEC-163). 2e valeur : part de ce
+-- montant DÉJÀ comptée dans les gains par minute à son arrivée au guichet (DEC-162 ; 0 sans comptage).
 local function serveFront(state: SimState, env: StationEnv, report: StepReport): (number?, number)
 	local visitor = table.remove(state.ticketQueue, 1)
 	if visitor == nil then
@@ -1196,34 +1290,20 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 			visitor.satExtra += SAT.RentalLevel2Bonus
 		end
 	end
-	if visitor.ghost or lesson ~= nil then
-		-- Agrégé, ou élève (simulé : retiré des visiteurs, présent comme un agrégé pendant son cours). U0-A : un
-		-- marcheur agrégé visible quitte aussi `visitors` ici (sans effet pour un agrégé invisible).
-		removeFrom(state.visitors, visitor)
-		local counter = env.counter
-		local stay = math.clamp(
-			math.floor(if counter and counter.ghostStaySeconds then counter.ghostStaySeconds else DEFAULT_GHOST_STAY),
-			1,
-			GHOST_RING - 1
-		)
-		local slot = (state.tick + stay) % GHOST_RING + 1
-		state.ghostRing[slot] += 1
-		state.ghostPresent += 1
-	elseif VisitorRules.ChooseLine(state, env) ~= nil then
-		goLift(state, env, report, visitor, false)
-	else
-		-- Aucune ligne (remontée démolie entre-temps) : il a payé, il repart sans skier.
-		setStage(visitor, S.WalkOut, V.WalkOutSeconds)
-	end
-	local counted = math.clamp(visitor.incomeCents or 0, 0, paid)
+	-- Agrégé, ou élève (simulé : retiré des visiteurs, présent comme un agrégé pendant son cours) ; sinon remontée.
+	leaveCounterPaid(state, env, report, visitor, visitor.ghost == true or lesson ~= nil)
+	-- DEC-163 : la part automatique est déjà versée (à son arrivée) : l'encaissement verse le reste, jamais moins de 0.
+	local due = math.max(0, paid - math.max(0, visitor.autoPaid or 0))
+	visitor.autoPaid = nil
+	local counted = math.clamp(visitor.incomeCents or 0, 0, due)
 	visitor.incomeCents = nil
-	return paid, counted
+	return due, counted
 end
 
 -- Encaissement par le JOUEUR (Remote CounterServe, VisitorService) : sert le premier client de la file s'il existe.
--- Renvoie les centimes payés (à créditer par le service) ou nil si personne n'attend. Compte dans `report` (passes,
--- locations) ; le revenu « par minute » ne reçoit que la part pas encore comptée à l'arrivée au guichet (DEC-162 :
--- jamais deux fois). N'avance pas la simulation.
+-- Renvoie les centimes payés maintenant (à créditer par le service ; DEC-163 : sans la part automatique déjà versée)
+-- ou nil si personne n'attend. Compte dans `report` (passes, locations) ; le revenu « par minute » ne reçoit que la
+-- part pas encore comptée à l'arrivée au guichet (DEC-162 : jamais deux fois). N'avance pas la simulation.
 function VisitorRules.ServeTicket(state: SimState, env: StationEnv, report: StepReport): number?
 	if env.counter == nil or not VisitorRules.CanRun(env) then
 		return nil
@@ -1258,11 +1338,12 @@ function VisitorRules.CounterWalkers(state: SimState): number
 end
 
 -- Nouveau client (simulé si la place le permet, sinon agrégé en mode guichet : marcheur visible jusqu'au guichet
--- tant qu'il y a de la place, U0-A ; ignoré sans guichet).
-local function arrive(state: SimState, env: StationEnv, report: StepReport, maxSimulated: number)
+-- tant qu'il y a de la place, U0-A ; ignoré sans guichet). Renvoie la recette versée tout de suite (DEC-163 : part
+-- automatique d'un agrégé invisible posé directement dans la file ; 0 sinon).
+local function arrive(state: SimState, env: StationEnv, report: StepReport, maxSimulated: number): number
 	local simulated = simulatedCount(state)
 	if simulated >= maxSimulated and env.counter == nil then
-		return
+		return 0
 	end
 	state.arrivals += 1
 	report.arrivals += 1
@@ -1284,11 +1365,11 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 				ghost = true,
 			})
 			state.nextVisitorId = state.nextVisitorId % MAX_VISITOR_ID + 1
-			return
+			return 0
 		end
 		if needsRental and env.rentalLevel <= 0 then
 			report.lost += 1 -- reparti faute de location (agrégé : aucun effet sur la réputation)
-			return
+			return 0
 		end
 		local queued: VisitorRecord = {
 			id = 0,
@@ -1304,8 +1385,8 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 			ghost = true,
 		}
 		table.insert(state.ticketQueue, queued)
-		countAtCounter(state, env, queued) -- DEC-162 : argent en attente d'encaissement
-		return
+		-- DEC-162 : argent en attente d'encaissement ; DEC-163 : part automatique versée, file plafonnée.
+		return enterCounter(state, env, report, queued)
 	end
 	local visitor: VisitorRecord = {
 		id = state.nextVisitorId,
@@ -1320,6 +1401,7 @@ local function arrive(state: SimState, env: StationEnv, report: StepReport, maxS
 	}
 	state.nextVisitorId = state.nextVisitorId % MAX_VISITOR_ID + 1
 	table.insert(state.visitors, visitor)
+	return 0
 end
 
 -- File du guichet pour une seconde : patience (départs sans payer), puis encaissements des employés.
@@ -1350,7 +1432,7 @@ local function runCounter(
 	state.staffAcc += math.max(0, counter.staffPerMinute) / 60
 	while state.staffAcc >= 1 and #state.ticketQueue > 0 do
 		state.staffAcc -= 1
-		local paid, counted = serveFront(state, env, report)
+		local paid, counted = serveFront(state, env, report) -- DEC-163 : `paid` = reste (part automatique déjà versée)
 		if paid then
 			earned += paid
 			state.incomeShift = (state.incomeShift or 0) - counted -- DEC-162 : déjà compté à l'arrivée au guichet
@@ -1590,7 +1672,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 				if debt > 0 then
 					state.arrivalDebt = debt - 1 -- déjà arrivé avec le car d'Émile (regroupement)
 				else
-					arrive(state, env, report, maxSimulated)
+					earned += arrive(state, env, report, maxSimulated)
 					if VisitorRules.ArrivalsPaused(state, env) then
 						break
 					end
@@ -1605,7 +1687,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			do
 				state.groupPending = (state.groupPending or 0) - 1
 				released += 1
-				arrive(state, env, report, maxSimulated)
+				earned += arrive(state, env, report, maxSimulated)
 			end
 		end
 	else
@@ -1739,7 +1821,8 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 				-- Refonte : au guichet, encaissé par le joueur ou un employé (location comprise).
 				visitor.counterWait = 0
 				enterQueue(visitor, S.TicketQueue, state.ticketQueue)
-				countAtCounter(state, env, visitor) -- DEC-162 : argent en attente d'encaissement
+				-- DEC-162 : argent en attente d'encaissement ; DEC-163 : part automatique versée, file plafonnée.
+				earned += enterCounter(state, env, report, visitor)
 			elseif visitor.ghost then
 				-- U0-B (U0A-02, QA sécurité) : plus de guichet à la fin de sa marche (mode sans guichet) : l'agrégé repart
 				-- sans payer ni devenir un skieur simulé (pas de facturation, pas de `depart`, plafond simulé respecté).

@@ -76,6 +76,9 @@ export type VisitorRecord = {
 	incomeCents: number?,
 	incomeTick: number?,
 	incomeSlot: number?,
+	-- DEC-163 (part automatique au guichet, StationEnv.counter.autoShare) : centimes DÉJÀ versés (crédit « Customer » du
+	-- pas) à son arrivée au guichet ; l'encaissement verse max(0, recette − autoPaid). Absent = rien de versé.
+	autoPaid: number?,
 }
 
 -- Arbre v2 (DEC-074) : groupe d'arrivées livré pendant un pas (navette, car du week-end, car d'Émile).
@@ -171,6 +174,12 @@ export type CounterEnv = {
 	arrivalFactor: number?, -- PIS_SB : × 1,20 la nuit (flux et navette ; pas les cars)
 	barExtra: SmallSpotEnv?, -- SER : part de la buvette de l'arbre (points) : achats au café à l'encaissement (café requis)
 	packExtra: SmallSpotEnv?, -- SER_08 : part du pack casque et bâtons (points, parmi les clients qui louent)
+	-- DEC-163 (nouveau début, NOUVEAU_DEBUT_ECONOMIE §13.1 ; nil = comportement d'avant). Calculés par le SERVEUR :
+	-- part de la recette (forfait + location, × spendMultiplier) versée à l'ARRIVÉE au guichet, dans [0, 1] ;
+	autoShare: number?,
+	-- avant la 1re embauche du guichet, à la place de `pauseAt` (qui reste nil) : longueur maximale de la file ; au-delà,
+	-- le plus ancien client part skier avec sa seule part automatique (départ normal). Sans effet sans `autoShare`.
+	queueCap: number?,
 }
 
 -- Village de montagne (DEC-062, docs/design/VILLAGE.md §5, §8 ; VillageService, Utilities/VillageRules.Env) : calculé
@@ -299,6 +308,10 @@ export type StepReport = {
 	queueSaleCents: number,
 	packs: number,
 	packCents: number,
+	-- DEC-163 : parts automatiques versées à l'arrivée au guichet (centimes, comprises dans earned) et clients partis
+	-- skier sans être servis avec leur seule part (file plafonnée avant Léa). Absents (nil) : 0.
+	autoCents: number?,
+	autoLeft: number?,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

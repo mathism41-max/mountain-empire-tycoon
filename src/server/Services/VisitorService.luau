@@ -95,6 +95,12 @@
 --   des commerces du village (part × prix qui remplace, × 1,157 sur la recette à 10 h) et les paliers de beauté
 --   (× 1,042) sont comptés par tools/validation/economy_earnrate_guard_check.py (contrôles 8 et 9) : pire seuil /
 --   recette = 1,55 (1,86 sans eux), toujours > 1 ; la dépense par skieur reste sous D(N).
+-- - DEC-163 (nouveau début, NOUVEAU_DEBUT_ECONOMIE §13.1 ; NewStartRules.AutoShare : drapeau NewStart et valeur
+--   valide, sinon rien ne change) : env.counter.autoShare = Config/EconomyNewStart.AutoShare (0,4). Le client verse sa
+--   part en ARRIVANT au guichet (dans le crédit « Customer » de la seconde), l'encaissement (joueur ou Léa) verse le
+--   reste ; avant la 1re embauche, env.counter.queueCap = Patience.QueueVisibleMax remplace la pause des arrivées
+--   (pauseAt nil) : au-delà, le plus ancien part skier avec sa seule part. Même total par client servi qu'avant : la
+--   garde « earnRate » ne voit pas plus d'argent par client.
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -119,6 +125,7 @@ local PlayerDataTypes = require(Shared.Types.PlayerData)
 local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartRules = require(Shared.Utilities.NewStartRules)
 local PadRules = require(Shared.Utilities.PadRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
@@ -289,6 +296,11 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 		then math.floor(VisitorRules.CafePrice(env.cafeLevel) * (1 + (tree.BarPrice or 0)) + 0.5)
 		else 0
 	local rentalSpec = EconomyProgression.Staff.Rental
+	-- DEC-163 (NOUVEAU_DEBUT_ECONOMIE §13.1) : part automatique au guichet, drapeau NewStart allumé et valeur valide ;
+	-- avant la 1re embauche, la file est plafonnée (queueCap) au lieu de mettre les arrivées en pause (pauseAt nil).
+	-- Drapeau éteint ou valeur invalide : nil, comportement d'avant (pause à 12).
+	local autoShare = NewStartRules.AutoShare(NewStartLayout.IsOn())
+	local queueMax = EconomyProgression.Patience.QueueVisibleMax
 	return {
 		arrivalsPerMinute = flow,
 		shuttlePerMinute = if all > flow then all - flow else nil,
@@ -320,7 +332,9 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 			-- Village (DEC-063) : poste de secours, +10 s sans dépasser 80 s à cause de lui (CrewRules.RescueBonus).
 			villageSeconds = if env.village then env.village.counterPatienceSeconds else nil,
 		}),
-		pauseAt = if everHired then nil else EconomyProgression.Patience.QueueVisibleMax,
+		pauseAt = if everHired or autoShare ~= nil then nil else queueMax,
+		autoShare = autoShare,
+		queueCap = if not everHired and autoShare ~= nil then queueMax else nil,
 		spendMultiplier = BoostService.GetSpendMultiplier(player),
 		-- Arbre v2 (SER_02) : prix de la location × (1 + RentalPrice), plafonné (§2.2).
 		rentalPrice = math.floor(rentalPriceFor(env.rentalLevel, upgrades) * (1 + (tree.RentalPrice or 0)) + 0.5),
@@ -1110,6 +1124,26 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		welcome = BoostService.GetWelcomeDebug(player),
 		counterSpend = if sim.env.counter then sim.env.counter.spendMultiplier else 1,
 		padSeconds = padSecondsOf(profile.Data, sim.startedAt),
+		-- DEC-163 : part automatique (nil = éteinte), plafond de la file avant Léa, file du guichet, part déjà versée par
+		-- le 1er client et reste qu'il versera au service (sans extras), totaux de la simulation (centimes, clients).
+		auto = {
+			share = if sim.env.counter then sim.env.counter.autoShare else nil,
+			queueCap = if sim.env.counter then sim.env.counter.queueCap else nil,
+			pauseAt = if sim.env.counter then sim.env.counter.pauseAt else nil,
+			ticketQueue = #state.ticketQueue,
+			frontAutoPaid = if state.ticketQueue[1] then state.ticketQueue[1].autoPaid or 0 else nil,
+			frontRest = if state.ticketQueue[1]
+				then math.max(
+					0,
+					VisitorRules.TicketPrice(sim.env, state.ticketQueue[1].needsRental)
+						- (state.ticketQueue[1].autoPaid or 0)
+				)
+				else nil,
+			autoCents = sim.totals.autoCents or 0,
+			autoLeft = sim.totals.autoLeft or 0,
+			servedStaff = sim.totals.servedStaff,
+			counterLeft = sim.totals.counterLeft,
+		},
 	}
 end
 
@@ -1291,6 +1325,7 @@ end
 
 -- Refonte B2 : le JOUEUR encaisse le 1er client de la file du guichet (CounterService a vérifié la vallée et la
 -- distance au tapis). Crédit "Customer" immédiat du prix calculé par le serveur (× Fête). nil si personne n'attend.
+-- DEC-163 : avec la part automatique, seul le reste est versé ici (et renvoyé) ; la part l'a été à l'arrivée.
 function VisitorService.ServeTicket(player: Player): number?
 	local sim = sims[player]
 	if sim == nil or not sim.running then
@@ -1351,7 +1386,7 @@ end
 -- U1 (DEC-110 n° 6) : navette « waouh », appelée par EarlyMomentService seulement (aucune entrée client). `count`
 -- clients RÉELS (non empruntés : ils s'ajoutent aux arrivées et paient normalement, D11) mis en attente de groupe,
 -- livrés au pas suivant ; véhicule animé par SkillVisualService (GroupArrived) s'il est posé. Tout ou rien : station
--- ouverte, guichet en mode employés (pauseAt nil : Léa embauchée, accueil fini) et place pour le groupe ENTIER, sinon 0
+-- ouverte, guichet en mode employés (pauseAt et queueCap nil : Léa embauchée, accueil fini) et place pour le groupe ENTIER, sinon 0
 -- (l'appelant réessaie plus tard). Pas d'événement « Group » : l'appelant envoie « ShuttleWow ». Renvoie le nombre accepté.
 function VisitorService.LaunchWowShuttle(player: Player, count: number, vehicle: string): number
 	local sim = sims[player]
@@ -1359,8 +1394,8 @@ function VisitorService.LaunchWowShuttle(player: Player, count: number, vehicle:
 		return 0
 	end
 	local counter = sim.env.counter
-	if counter == nil or counter.pauseAt ~= nil then
-		return 0
+	if counter == nil or counter.pauseAt ~= nil or counter.queueCap ~= nil then
+		return 0 -- DEC-163 : queueCap = avant Léa (part automatique), comme pauseAt
 	end
 	local wanted = math.floor(count)
 	if VisitorRules.GroupRoom(sim.state) < wanted then
@@ -1385,7 +1420,10 @@ function VisitorService.GetCounterView(player: Player): CounterView?
 	return {
 		queue = #queue,
 		frontWait = if front then front.counterWait or 0 else nil,
-		frontPrice = if front then VisitorRules.TicketPrice(sim.env, front.needsRental) else 0,
+		-- DEC-163 : ce que le service rapporte encore (part automatique déjà versée à l'arrivée).
+		frontPrice = if front
+			then math.max(0, VisitorRules.TicketPrice(sim.env, front.needsRental) - (front.autoPaid or 0))
+			else 0,
 		frontWant = if front == nil then "" elseif front.needsRental then "Pack" else "Pass",
 		patience = counter.patienceSeconds,
 		staffCount = CrewRules.StaffCount(crew.Tickets),

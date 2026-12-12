@@ -252,6 +252,7 @@ local EXPECTED_SPECS = {
 	"KidPassCard.spec",
 	"IconsCarnet.spec",
 	"IncomeLine.spec", -- 2026-12-12 : DEC-162, gains par minute sous l'argent (UI/IncomeLineRules, demande ui-ux)
+	"AutoShare.spec", -- 2026-12-12 : DEC-163, part automatique au guichet, file plafonnée avant Léa, conseil N11 de Marcel
 	-- Relecture QA de la sauvegarde du 2026-12-11 : verrou de session (SAV-05), panne DataStore (SAV-02), trace d'un
 	-- profil réécrit (SAV-04), champ non fini (SAV-07).
 	"SessionLock.spec",

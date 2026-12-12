@@ -51,7 +51,9 @@
 --   BoostService.SetArrivalProvider(fn)             -- SEC-02 : OfflineService.GetArrivalDepartedAt (OfflineService.Init)
 --   BoostService.RushCarriedCount(): number         -- SEC-02 : états gardés pour des joueurs partis (diagnostic)
 --   BoostService.RushArrivalGuardCount(): number    -- SEC-02 : arrivées où la garde a posé une attente (diagnostic)
--- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt.
+-- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt,
+-- WelcomeBoost (DEC-163 : coup de pouce de l'ouverture, posé au chargement puis chaque seconde s'il change : achat
+-- d'une plaque de l'arche, carnet ; badge « ×2 » de UI/IncomeLine, affichage seulement).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -239,6 +241,15 @@ function BoostService.GetWelcomeBoost(player: Player): number
 		return 1
 	end
 	return NewStartRules.WelcomeBoostOf(profile.Data, NewStartLayout.IsOn())
+end
+
+-- DEC-163 : attribut WelcomeBoost (badge « ×2 » du HUD), écrit seulement s'il change (chargement, achat d'une plaque
+-- de l'arche, carnet : le facteur ne dépend que du profil, relu chaque seconde par tick).
+local function publishWelcome(player: Player)
+	local factor = BoostService.GetWelcomeBoost(player)
+	if player:GetAttribute(PATTR.WelcomeBoost) ~= factor then
+		player:SetAttribute(PATTR.WelcomeBoost, factor)
+	end
 end
 
 -- DEC-162 : diagnostic du coup de pouce (MET_Debug « Visitors » : champ welcome). Lecture seule ; nil sans profil.
@@ -541,6 +552,7 @@ local function tick()
 		MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", now))
 		checkRushArrival(player)
 		publishRush(player)
+		publishWelcome(player)
 	end
 	purgeRushCarried(now)
 end
@@ -551,6 +563,7 @@ function BoostService.Start()
 	Net.OnServerEvent(Network.Names.BoostActivate, RefonteRequests.Validators.BoostActivate, onBoostActivate)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player, profile: PlayerDataService.Profile)
 		publish(player, profile.Data.boosts)
+		publishWelcome(player) -- DEC-163 : badge « ×2 » dès le chargement
 		if profile.Data.rn then
 			publishEarned(player, profile.Data.rn)
 		end
@@ -562,6 +575,7 @@ function BoostService.Start()
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then
 			publish(player, profile.Data.boosts)
+			publishWelcome(player)
 			if profile.Data.rn then
 				publishEarned(player, profile.Data.rn)
 			end

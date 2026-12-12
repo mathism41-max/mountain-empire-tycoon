@@ -98,6 +98,7 @@ local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
+local NewStartRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartRules"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
@@ -219,6 +220,7 @@ local welcomeEndedNow = false
 local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
 local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
+local lastHandServeAt: number? = nil -- DEC-163 : os.clock() du dernier client servi à la main (conseil N11 de Marcel)
 -- File des nouveautés (DEC-157 point 5, DEC-158 ; Controllers/NoveltyQueue, modification minimale du Lead À RELIRE
 -- par ui-ux) : le carrousel, le cadeau du jour, les répliques de Marcel et la révélation du bouton « Construire »
 -- attendent leur tour (une seule à l'écran, une par minute au plus, rien pendant la réparation, la cinématique ni un
@@ -549,6 +551,9 @@ local function onResult(result: any)
 		return
 	end
 	local owner = OWNERS[result.action]
+	if result.action == "CounterServe" and result.ok == true then
+		lastHandServeAt = os.clock() -- DEC-163 : repère du conseil de Marcel (N11), affichage seulement
+	end
 	if result.action == "BoostActivate" and result.boost == "Rush" then
 		owner = "Upgrade" -- DEC-068 : Coup de feu au guichet (bouton du panneau d'amélioration), pas le cadeau du jour
 	end
@@ -929,6 +934,9 @@ local function tickMarcel()
 		boltPending = player:GetAttribute(ATTR.HeritageBoltPending) == true,
 		welcomeOver = player:GetAttribute(ATTR.WelcomeOver) == true,
 		archArrow = newStart and UpgradeArrows.HintShown(),
+		-- DEC-163 : « Sers-les au comptoir : ils paient 2,5 fois plus ! » (N11) avec la part automatique au guichet.
+		autoShare = NewStartRules.AutoShare(newStart) ~= nil,
+		lastServedAt = lastHandServeAt,
 	}, memory)
 	if line then
 		noveltyCall("Begin", `Marcel:{line}`)

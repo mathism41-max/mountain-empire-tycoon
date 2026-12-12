@@ -39,6 +39,10 @@ local PlayerAttributes = table.freeze({
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
 	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)
 	EarnedBoostEndsAt = "EarnedBoostEndsAt", -- number : os.time() serveur de fin du boost gagné en cours (0 = aucun)
+	-- DEC-162 / DEC-163 (BoostService, au chargement puis à chaque seconde SEULEMENT si la valeur change : achat d'une
+	-- plaque de l'arche, carnet) : number, coup de pouce de l'ouverture du profil (NewStartRules.WelcomeBoostOf : 2,0
+	-- au départ … 1 au carnet ou drapeau NewStart éteint). Affichage seulement : badge « ×2 » du HUD (UI/IncomeLine).
+	WelcomeBoost = "WelcomeBoost",
 	CurrentObjective = "CurrentObjective", -- string : ObjectiveId affiché, "" si tous réussis (ObjectiveService)
 	ObjectivesCompleted = "ObjectivesCompleted", -- number : objectifs de la Config réussis (ObjectiveService)
 	-- string : identifiants des objectifs de la Config réussis, ordre de la Config, « a,b » ; "" si aucun
@@ -49,7 +53,7 @@ local PlayerAttributes = table.freeze({
 	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :
 	Reputation = "Reputation", -- number : réputation 0..100, arrondie au dixième
 	Stars = "Stars", -- number : paliers de réputation atteints 0..5 (DEC-068 : seuils 50, 65, 80, 88, 95) (ne redescend jamais)
-	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES gagnés par la station sur les 60 dernières s simulées (DEC-162 : client compté à son arrivée au guichet, encaissé ou non, une seule fois ; avant facteurs de renommée et de dépense)
+	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES gagnés par la station sur les 60 dernières s simulées (DEC-162 : client compté à son arrivée au guichet, encaissé ou non, une seule fois ; DEC-163, part automatique allumée : seulement l'argent versé, part à l'arrivée puis reste au service ; avant facteurs de renommée et de dépense)
 	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
 	-- Jalon 5 (ConstructionService) :
 	GiftsPending = "GiftsPending", -- number : décorations offertes en attente (la prochaine décoration est gratuite)

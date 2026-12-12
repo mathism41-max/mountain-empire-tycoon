@@ -23,6 +23,10 @@
 --   abordable), N6 (fin de l'accueil pendant la session : téléski accordé après « L'héritage »), N8 (flèche verte de
 --   l'arche, après N6), N7 (plaque de la buvette abordable, après N8) ;
 -- - écart de EVENT_GAP s seulement avant une réplique d'événement (elles accompagnent un geste) ; GAP pour le reste.
+-- - DEC-163 (part automatique au guichet, `autoShare` vrai) : N11 « servir rapporte 2,5 fois plus » quand le joueur n'a
+--   servi aucun client à la main depuis SERVE_IDLE s (depuis la 1re lecture s'il n'a jamais servi) alors qu'un client
+--   attend au guichet depuis plus de WAIT s, Léa pas embauchée ; une fois, puis au plus toutes les SERVE_REPEAT s.
+--   Prioritaire sur M8 / M7 (sinon M8, redite toutes les GAP s quand la file est longue, la cacherait toujours).
 
 export type LineId =
 	"M1"
@@ -44,6 +48,7 @@ export type LineId =
 	| "N8"
 	| "N9"
 	| "N10"
+	| "N11"
 
 export type Input = {
 	now: number, -- secondes (os.clock du client)
@@ -65,6 +70,9 @@ export type Input = {
 	boltPending: boolean?, -- réparation du téléski proposée (attribut HeritageBoltPending)
 	welcomeOver: boolean?, -- attribut WelcomeOver (fin de l'accueil)
 	archArrow: boolean?, -- flèche verte de l'arche à l'écran (UI/UpgradeArrows)
+	-- DEC-163 (absents : pas de N11) :
+	autoShare: boolean?, -- part automatique au guichet allumée (NewStartRules.AutoShare)
+	lastServedAt: number?, -- même horloge que `now` : dernier client servi à la main (nil : aucun cette session)
 }
 
 export type Memory = {
@@ -76,6 +84,9 @@ export type Memory = {
 	-- Nouveau début : plaques vues pendant la session, fin de l'accueil lue au 1er passage (nil : pas encore lue).
 	padsSeenVisible: { [string]: boolean }?,
 	welcomeOverAtStart: boolean?,
+	-- DEC-163 : 1re lecture (repère de « aucun client servi » si le joueur n'a jamais servi) et dernier N11 dit.
+	createdAt: number?,
+	serveTipAt: number?,
 }
 
 local MarcelRules = {}
@@ -85,12 +96,31 @@ MarcelRules.IDLE = 10 -- s sans achat avant un indice
 MarcelRules.WAIT = 10 -- s d'attente d'un client avant M7
 MarcelRules.QUEUE = 3 -- file à partir de laquelle M8
 MarcelRules.EVENT_GAP = 6 -- s avant une réplique d'événement du nouveau début (la précédente a eu le temps d'être lue)
+MarcelRules.SERVE_IDLE = 60 -- DEC-163 : s sans client servi à la main avant N11
+MarcelRules.SERVE_REPEAT = 180 -- DEC-163 : s au moins entre deux N11
 MarcelRules.SkiersPad = "Welcome1"
 
 local IDLE_LINES: { LineId } = { "M2", "M3", "M4" }
 
 function MarcelRules.NewMemory(now: number, padsBought: number): Memory
-	return { lastAt = nil, said = {}, padsSeen = padsBought, purchaseAt = now, idleIndex = 0 }
+	return { lastAt = nil, said = {}, padsSeen = padsBought, purchaseAt = now, idleIndex = 0, createdAt = now }
+end
+
+-- DEC-163 : N11 due maintenant ? (voir l'en-tête) ; ne marque rien.
+function MarcelRules.ServeTipDue(input: Input, memory: Memory): boolean
+	if input.autoShare ~= true or input.leaHired or input.staffed or input.queue < 1 then
+		return false
+	end
+	if not (input.frontWait > MarcelRules.WAIT) then
+		return false
+	end
+	local now = input.now
+	local servedAt = input.lastServedAt or memory.createdAt or now
+	if now - servedAt < MarcelRules.SERVE_IDLE then
+		return false
+	end
+	local tipAt = memory.serveTipAt
+	return tipAt == nil or now - tipAt >= MarcelRules.SERVE_REPEAT
 end
 
 -- Nouveau début : réplique d'événement due (nil : aucune) ; ne marque rien.
@@ -203,6 +233,9 @@ function MarcelRules.NextNewStart(input: Input, memory: Memory): LineId?
 		chosen = event
 	elseif since < MarcelRules.GAP then
 		return nil
+	elseif MarcelRules.ServeTipDue(input, memory) then
+		chosen = "N11"
+		memory.serveTipAt = now
 	elseif not input.leaHired and input.queue >= MarcelRules.QUEUE then
 		chosen = "M8"
 	elseif not input.leaHired and not input.staffed and input.queue >= 1 and input.frontWait > MarcelRules.WAIT then

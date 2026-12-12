@@ -1,7 +1,8 @@
 --!strict
--- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143) ; coup de pouce de l'ouverture (DEC-162, WelcomeBoost). Propriétaire : lead-luau-developer.
+-- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143) ; coup de pouce de l'ouverture (DEC-162, WelcomeBoost) ; part automatique au guichet (DEC-163, AutoShare). Propriétaire : lead-luau-developer.
 --
--- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 2, LatestSecondsAfter = 40, LatestSessionSeconds = 130).
+-- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 3 depuis DEC-163, LatestSecondsAfter = 40,
+-- LatestSessionSeconds = 130).
 -- Utilisé par Services/NewStartService seulement si Utilities/NewStartLayout.IsOn() ; testé par tests/unit/NewStart.spec.
 -- Aucune Instance, aucune horloge lue ici (l'appelant passe `now`).
 
@@ -146,6 +147,19 @@ function NewStartRules.WelcomeBoostOf(data: any, on: boolean): number
 		return 1
 	end
 	return NewStartRules.WelcomeBoost({ on = on, notebook = false, archLevel = RenownTier.ArchLevel(data) })
+end
+
+-- ===== DEC-163 : part automatique au guichet (NOUVEAU_DEBUT_ECONOMIE §13.1) =====
+-- Part de la recette d'un client versée à son ARRIVÉE au guichet (Config/EconomyNewStart.AutoShare), le reste à
+-- l'encaissement. nil (comportement d'avant : tout au service, pause des arrivées à 12 avant Léa) si le drapeau est
+-- éteint ou si la valeur est invalide (pas un nombre, NaN, hors de [0, 1]). Lu par VisitorService (serveur, autorité)
+-- et par l'interface (conseil de Marcel, affichage seulement). `share` : valeur à tester (défaut : la Config).
+function NewStartRules.AutoShare(on: boolean, share: unknown?): number?
+	local value = if share == nil then (EconomyNewStart :: any).AutoShare else share
+	if on ~= true or typeof(value) ~= "number" or value ~= value or value < 0 or value > 1 then
+		return nil
+	end
+	return value
 end
 
 return table.freeze(NewStartRules)
