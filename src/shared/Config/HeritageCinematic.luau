@@ -142,6 +142,12 @@ export type BoltR15Config = {
 	PlayerKeyRise: number,
 	KeyMinAim: number,
 }
+-- Plan 3 (test PS5 du 2026-12-12 : « Steve debout à travers le banc ») : Steve âgé ASSIS par l'animation R15 de l'Art
+-- (Sit_R15, la même que les visiteurs assis : Config/CharacterRigs.Clips.Sit ; bassin non déplacé, cuisses à
+-- l'horizontale, mains sur les cuisses), en boucle de `From` à `To`. La scène pose ses hanches réelles (lues sur les
+-- articulations animées) sur le repère Seat_1 du banc ; si le geste n'est pas chargé ou si ses cuisses font moins de
+-- `MinThighDeg` degrés avec le buste au moment du plan 3, repli : pose assise calculée (PoseRig.SolveSit).
+export type BenchR15Config = { Gesture: string, From: number, To: number, MinThighDeg: number }
 -- Plan 2 (Play du 2026-12-10 : caméra qui cadrait mal Steve) : caméra CALCULÉE sur le modèle réel (racine et tête de
 -- Steve, boulon), plus de coordonnées en dur. Steve de trois quarts face : la caméra est à `Yaws[i]` degrés de l'avant
 -- de Steve (+ : son côté droit, celui de la clé ; essais dans l'ordre jusqu'au premier point de vue dégagé), à
@@ -245,6 +251,7 @@ export type HeritageCinematicConfig = {
 	Tiers: { [TierName]: Tier },
 	Animations: { [string]: Animation },
 	BoltR15: BoltR15Config,
+	BenchR15: BenchR15Config,
 	BoltCamera: BoltCameraConfig,
 	Queue: QueueConfig,
 	Plays: { Play },
@@ -648,6 +655,14 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		EmileYoung_TightenBolt_R15 = { id = "", assetId = 128478092070557, length = 4, from = 0, to = 4 },
 		-- Fiche import-animations-r15-2026-12-10 : publié par le Studio Director (Approved). Ne revient pas au repos.
 		EmileYoung_LeanRiseLookLine_R15 = { id = "", assetId = 92360780603140, length = 4, from = 0, to = 4 },
+		-- 2026-12-12 : Sit_R15 de l'Art (= Config/CharacterRigs.Clips.Sit, contrôlé par HeritageCinematic.spec).
+		EmileOld_Sit_R15 = { id = "", assetId = 96784273433210, length = 4, from = 0, to = 4 },
+	},
+	BenchR15 = {
+		Gesture = "EmileOld_Sit_R15",
+		From = 14.0, -- lancé avant le fondu du plan 3 (15 s), comme l'ancien geste assis (Plays, EmileBench)
+		To = 23.0,
+		MinThighDeg = 45, -- assis : cuisses à 85° du buste dans le geste ; debout : 0°
 	},
 	BoltR15 = {
 		Gesture = "EmileYoung_TightenBolt_R15",

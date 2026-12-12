@@ -67,6 +67,9 @@ export type Options = {
 	replay: boolean, -- revoir (journal d'Émile) : rien n'est envoyé au serveur
 	short: boolean, -- version courte (plans 5 et 6)
 	anims: boolean, -- débogage : animations publiées au lieu des poses tenues
+	-- débogage (2026-12-12) : copie locale du téléski restauré sur la ligne fixe (celle du nouveau début, avant que le
+	-- téléski soit accordé), même si le joueur a déjà son téléski (caché pendant toute la cinématique)
+	standIn: boolean,
 }
 
 -- Lettres d'un sous-titre : times[i] = instant (depuis le début de la frappe) où la i-e lettre apparaît ;
@@ -368,6 +371,25 @@ function Rules.BoltPlays(bolt: HeritageCinematic.BoltR15Config, animations: { [s
 	return plays
 end
 
+-- Calendrier de Steve âgé assis sur le banc (plan 3, 2026-12-12) : animation Sit_R15 de l'Art en boucle de From à To
+-- (avant From : 1re image, déjà assise). nil : geste pas publié (pose assise calculée).
+function Rules.BenchPlays(bench: HeritageCinematic.BenchR15Config, animations: { [string]: Animation }): { Play }?
+	if not Rules.Published(animations, bench.Gesture) or bench.To <= bench.From then
+		return nil
+	end
+	return { { actor = "EmileBench", gesture = bench.Gesture, from = bench.From, to = bench.To, loop = true } }
+end
+
+-- Angle (degrés) entre l'axe du buste (UpVector du bas du torse) et celui d'une cuisse (UpVector du haut de la jambe) :
+-- 0 debout, environ 85 assis. Sert à vérifier qu'un personnage est VRAIMENT assis (pose animée ou calculée).
+function Rules.ThighAngle(torsoUp: Vector3, thighUp: Vector3): number
+	local a, b = torsoUp.Magnitude, thighUp.Magnitude
+	if a < EPS or b < EPS then
+		return 0
+	end
+	return math.deg(math.acos(math.clamp(torsoUp:Dot(thighUp) / (a * b), -1, 1)))
+end
+
 -- Cliquets (son « Ratchet ») qui tomberaient pendant le geste After de Steve (il ne serre plus) : indices tus.
 function Rules.FoleyMuted(
 	foley: { HeritageCinematic.FoleyHit },
@@ -653,6 +675,7 @@ function Rules.ParseOptions(raw: unknown, aspects: { [string]: number }, shotCou
 		replay = false,
 		short = false,
 		anims = false,
+		standIn = false,
 	}
 	if typeof(raw) ~= "table" then
 		return options
@@ -666,6 +689,7 @@ function Rules.ParseOptions(raw: unknown, aspects: { [string]: number }, shotCou
 	options.replay = source.replay == true
 	options.short = source.short == true
 	options.anims = source.anims == true
+	options.standIn = source.standIn == true
 	local aspect = source.aspect
 	if typeof(aspect) == "string" and aspects[aspect] ~= nil then
 		options.aspect = aspects[aspect]

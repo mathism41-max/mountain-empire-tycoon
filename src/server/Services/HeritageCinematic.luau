@@ -356,6 +356,7 @@ function HeritageCinematic.DebugPlay(player: Player, options: { [string]: any }?
 			aspect = if typeof(raw.aspect) == "string" then raw.aspect else nil,
 			short = raw.short == true,
 			anims = raw.anims == true,
+			standIn = raw.standIn == true, -- 2026-12-12 : copie locale du téléski sur la ligne fixe (nouveau début)
 			debug = true,
 		},
 	})

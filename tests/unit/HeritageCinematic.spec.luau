@@ -4,7 +4,8 @@
 -- pistes, 6 plans fixes (au moins 6 s, avancée de 2 studs au plus), transitions au noir ou par voile (1 à 1,5 s, tout
 -- change pendant la tenue), étalonnages, gestes et poses (coup de clé continu), format d'écran, sous-titres (4 lignes
 -- approuvées, frappe, clics, durées), bruitages (calés sur l'image, jamais en retard, rien après la fin), particules,
--- passage, options de débogage, « déjà vu ».
+-- passage, options de débogage, « déjà vu » ; test PS5 du 2026-12-12 : Steve assis (Sit_R15, angle des cuisses),
+-- banc et ligne du téléski aux places du nouveau début.
 -- Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local CinematicShots = require(ReplicatedStorage.Shared.Config.CinematicShots)
 local Cinematics = require(ReplicatedStorage.Shared.Config.Cinematics)
 local CinematicRules = require(ReplicatedStorage.Shared.Utilities.CinematicRules)
 local Config = require(ReplicatedStorage.Shared.Config.HeritageCinematic)
+local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local Rules = require(ReplicatedStorage.Shared.Utilities.HeritageCinematicRules)
 local ShotRules = require(ReplicatedStorage.Shared.Utilities.ShotRules)
 local TestKit = require(script.Parent.TestKit)
@@ -397,6 +399,8 @@ return function(test: TestKit.TestFn)
 		Equal(bad.slowAudio, false)
 		Equal(bad.anims, false)
 		Equal(Rules.ParseOptions(nil, Config.Aspects, count).replay, false)
+		Equal(Rules.ParseOptions({ standIn = true }, Config.Aspects, count).standIn, true, "copie locale du téléski")
+		Equal(Rules.ParseOptions({ standIn = 1 }, Config.Aspects, count).standIn, false)
 	end)
 
 	test(
@@ -704,6 +708,51 @@ return function(test: TestKit.TestFn)
 		for index = 1, queue.Count do
 			local _, appearance = Rules.QueueSlot(queue, index, 2)
 			True(appearance >= 1 and appearance <= 2, "bouclé sur les gabarits prêts")
+		end
+	end)
+	test("Plan 3 (test PS5 du 2026-12-12) : Steve assis par l'animation Sit_R15 de l'Art", function()
+		local bench = Config.BenchR15
+		local entry = Config.Animations[bench.Gesture]
+		True(entry ~= nil, "geste assis déclaré")
+		Equal((entry :: any).assetId, CharacterRigs.Clips.Sit, "même Sit_R15 que les visiteurs assis")
+		local plays = Rules.BenchPlays(bench, Config.Animations)
+		True(plays ~= nil, "publié : calendrier")
+		local list = plays :: { any }
+		Equal(#list, 1)
+		Equal(list[1].actor, "EmileBench")
+		Equal(list[1].loop, true, "boucle de 4 s")
+		-- Lancé avant d'être vu (fondu du plan 3), tenu jusqu'à la fin du plan.
+		local shot3 = Config.Shots[3]
+		True(bench.From <= shot3.from - 0.3 + 1e-6, "assis avant le fondu du plan 3")
+		True(bench.To >= shot3.to - 1e-6, "assis jusqu'à la fin du plan 3")
+		-- Avant son départ : 1re image (déjà assise), jamais une pose debout.
+		local index, at = Rules.GesturePose(list :: any, Config.Animations, 2)
+		Equal(index, 1)
+		Near(at, 0, 1e-6)
+		Nil(Rules.BenchPlays({ Gesture = "Inconnu", From = 14, To = 23, MinThighDeg = 45 }, Config.Animations))
+		-- Angle des cuisses : debout 0°, assis 85-90°, seuil entre les deux.
+		Near(Rules.ThighAngle(Vector3.yAxis, Vector3.yAxis), 0, 1e-6, "debout")
+		Near(Rules.ThighAngle(Vector3.yAxis, Vector3.new(0, 0.087, -0.996)), 85, 0.2, "assis")
+		True(bench.MinThighDeg > 20 and bench.MinThighDeg < 80, "seuil entre debout et assis")
+		Equal(Rules.ThighAngle(Vector3.zero, Vector3.yAxis), 0, "vecteur nul : 0")
+	end)
+
+	test("Plan 3 et ligne du téléski (test PS5 du 2026-12-12) : places du nouveau début", function()
+		local previous = NewStartLayout.GetTestOverride()
+		NewStartLayout.SetTestOverride(true)
+		local ok, err = pcall(function()
+			local counter = NewStartLayout.Spot("Counter")
+			True(counter ~= nil, "guichet du nouveau début")
+			local c = counter :: any
+			-- Le banc (4 studs du guichet) ne tombe plus dans le sapin de la place (ancienne place du guichet).
+			local tree = require(ReplicatedStorage.Shared.Config.NewStart).Layout.plazaTree.center :: Vector2
+			True((Vector2.new(c.x, c.z) - tree).Magnitude > 10, "guichet loin du sapin de la place")
+			local bottom, top = NewStartLayout.LiftLine()
+			True(bottom ~= nil and top ~= nil, "ligne fixe : la cinématique filme le téléski à sa vraie place")
+		end)
+		NewStartLayout.SetTestOverride(previous)
+		if not ok then
+			error(err, 0)
 		end
 	end)
 end

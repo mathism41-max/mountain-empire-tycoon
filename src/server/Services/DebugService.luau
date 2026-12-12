@@ -116,6 +116,8 @@
 --   D:Invoke("HeritageCinematic", { skipAt = 3, slowAudio = true, aspect = "4:3", short = false, anims = false }, cible?)
 --                                                  -> joue « L'héritage d'Émile » sans la quête (rien n'est écrit) ;
 --                                                    { real = true } : chemin réel (déjà vu + sauvegarde, puis ordre)
+--                                                    { standIn = true } : copie locale du téléski restauré sur la
+--                                                    ligne fixe (nouveau début, avant l'accord du téléski)
 --   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
 --   D:Invoke("HeritageBolt", cible?)               -> U1 : dernier boulon serré par la VRAIE Remote (Net.DebugDispatch) :
 --                                                    téléski restauré, lanternes, cinématique (plaque TBar6 requise)
@@ -481,7 +483,7 @@ COMMANDS.Help = function(): Reply
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
-			'HeritageCinematic { skipAt = 1..6, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, anims = true, real = true } [cible]',
+			'HeritageCinematic { skipAt = 1..6, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, anims = true, standIn = true, real = true } [cible]',
 			"HeritagePrepare [cible]",
 			"HeritageBolt [cible]  (VRAIE Remote : réparation jouée, U1)",
 			"RepairLift [cible]  (Studio, DEC-145 : réparation du téléski sans distance -> cinématique -> téléski)",
