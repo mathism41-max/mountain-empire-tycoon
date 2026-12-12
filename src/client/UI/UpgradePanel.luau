@@ -51,6 +51,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CloseLabelRules = require(script.Parent:WaitForChild("CloseLabelRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
@@ -918,6 +919,10 @@ local function step()
 			distance = math.huge
 		end
 		if hintedOnly and target.model:GetAttribute("HintPad") == nil then
+			distance = math.huge
+		end
+		-- Test PS5 du 2026-12-12 midi : casiers (genres « de près ») : invite seulement à CloseLabelRules.Studs.
+		if not CloseLabelRules.Shown(target.kind, distance) then
 			distance = math.huge
 		end
 		if distance < bestDistance then

@@ -49,6 +49,7 @@ local EXPECTED_SPECS = {
 	"BootSequence.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
+	"CalmScreen1212.spec", -- 2026-12-12 midi (ui-ux) : casiers vus de près seulement (12 studs), une seule bulle de visiteur à la fois, 8 s entre deux, aucune pendant une réplique ou un écran grisé
 	"CapabilityRules.spec", -- 2026-12-09 : voie B (plafonds +50 %, égalité en course, garde de vitesse, aucun effet sur l'argent)
 	"Carnet1.spec",
 	"CatalogOrder.spec", -- 2026-12-09 : instantané de l'ordre figé du catalogue, ajout à la fin seulement (QA v6 M3)

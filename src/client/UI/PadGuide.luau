@@ -96,6 +96,7 @@ local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Summi
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CloseLabelRules = require(script.Parent:WaitForChild("CloseLabelRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GuideTargetRules = require(script.Parent:WaitForChild("GuideTargetRules"))
@@ -1493,7 +1494,11 @@ local function step()
 		view.hudHidden = not blocked and behindHud(view)
 		-- Plaque achetée dont le modèle reste un instant : son panneau de prix disparaît tout de suite.
 		local gone = OneCueRules.IsBought(fresh.bought, id, os.clock(), BOUGHT_SECONDS)
-		view.card.Enabled = not blocked and not view.hudHidden and not gone
+		-- Test PS5 du 2026-12-12 midi (« trop de choses à l'écran ») : panneau d'une plaque des casiers (icône d'un genre
+		-- « de près », ex. « Casiers · Bois ») seulement à CloseLabelRules.Studs du joueur (à plat).
+		local close =
+			CloseLabelRules.Shown(iconFor(view.info), if feet then RefonteView.Flat(feet, view.info.position) else nil)
+		view.card.Enabled = not blocked and not view.hudHidden and not gone and close
 	end
 
 	-- Invite « [Carré] Acheter » face au bouton le plus proche.
