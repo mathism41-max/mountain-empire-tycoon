@@ -320,7 +320,11 @@ local function chooseKind(): string?
 	if blockedCache then
 		return nil
 	end
-	if CounterPrompt.GetOffer() then
+	-- Zone d'encaissement élargie (test PS5 du 2026-12-12, UI/ServeZoneRules) : « Encaisser » passe avant tout quand un
+	-- client attend ou sur le tapis ; ailleurs dans la zone sans client, une plaque voisine (ou autre objet) garde son
+	-- invite, et « Encaisser · en attente » ne revient qu'à défaut (fin de la fonction).
+	local serveOffer = CounterPrompt.GetOffer()
+	if serveOffer and (serveOffer.ready or serveOffer.onMat) then
 		return "Serve"
 	end
 	local pad = PadGuide.GetOffer()
@@ -357,6 +361,9 @@ local function chooseKind(): string?
 		if UpgradeHintRules.PromptAllowed(RefonteView.Phase(), hinted) and not yield then
 			return "Upgrade"
 		end
+	end
+	if serveOffer then
+		return "Serve" -- dans la zone, personne à servir et rien d'autre à proposer : « en attente »
 	end
 	return nil
 end

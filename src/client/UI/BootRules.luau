@@ -11,6 +11,9 @@
 --   BootRules.Stage(state): Stage                            -- étiquette de l'étape en cours
 --   BootRules.Step(shown, target, dt): number                -- barre affichée : ne recule jamais, vitesse bornée
 --   BootRules.WarningAutoContinue(elapsed, touched, seconds): boolean
+--   BootRules.WarningStep(visible, dt, maxStep): number       -- temps de lecture : images rendues seulement (gel exclu)
+--   BootRules.WarningAcceptsInput(visible, guard): boolean    -- une pression ne ferme qu'après `guard` s de lecture
+--   BootRules.WarningTimerFill(visible, seconds): number      -- minuteur 1 -> 0 d'après le temps lu
 --   BootRules.SelectTips(defs, flags): { TipDef }            -- filtre par drapeaux (requires / untilOn)
 --   BootRules.OrderTips(defs, seed): { TipDef }              -- mélange déterministe, alterne Astuce / Bientôt / Secret
 --   BootRules.TipSeconds(text): number                       -- temps de lecture d'une astuce (6 à 7 s)
@@ -193,6 +196,31 @@ end
 
 function BootRules.WarningAutoContinue(elapsed: number, touched: boolean, seconds: number): boolean
 	return not touched and (finite(elapsed) or 0) >= seconds
+end
+
+-- Test PS5 du créateur (2026-12-12, midi) : « l'avertissement reste moins d'une seconde ». Depuis le chargement allongé
+-- (2026-12-11), il s'ouvre pendant que la carte se charge derrière : les images gèlent (2 à 3 s sans rendu) alors que
+-- l'horloge avance, et les 3 s étaient écoulées avant d'avoir été VUES. Le temps lu ne compte donc que les images
+-- rendues : chaque image ajoute au plus `maxStep` s (une image gelée de 2 s compte 0,1 s). Temps invalide : rien.
+function BootRules.WarningStep(visible: number, dt: number, maxStep: number): number
+	local v = math.max(0, finite(visible) or 0)
+	local d = math.clamp(finite(dt) or 0, 0, math.max(0, finite(maxStep) or 0))
+	return v + d
+end
+
+-- Une pression (Croix, Entrée, clic sur « Continuer ») ne ferme l'avertissement qu'après `guard` s de lecture : la
+-- pression qui a passé l'écran précédent (ou un appui répété) ne le fait pas disparaître d'un coup.
+function BootRules.WarningAcceptsInput(visible: number, guard: number): boolean
+	return (finite(visible) or 0) >= (finite(guard) or 0)
+end
+
+-- Remplissage du minuteur (1 plein -> 0 vide) d'après le temps lu.
+function BootRules.WarningTimerFill(visible: number, seconds: number): number
+	local s = finite(seconds) or 0
+	if s <= 0 then
+		return 0
+	end
+	return math.clamp(1 - (finite(visible) or 0) / s, 0, 1)
 end
 
 function BootRules.SelectTips(defs: { TipDef }, flags: { [string]: any }): { TipDef }

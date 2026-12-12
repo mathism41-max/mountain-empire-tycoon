@@ -13,8 +13,9 @@
 --   il faut quitter la zone (aucune plaque sous les pieds et loin de l'endroit acheté) pour racheter en marchant, et
 --   relâcher Carré / E pour racheter à la touche (PadRules.NewArming / UpdateArming / Disarm). Le serveur ignore en
 --   plus un 2e achat à moins de 0,4 s (PadService).
--- - Guidage : cible = bouton abordable (chantier d'abord), sinon guichet où un client attend depuis 10 s sans
---   personne pour le servir, sinon le bouton abordable le plus tôt (empreintes plus pâles). Recalcul 2 fois par
+-- - Guidage (UI/GuideTargetRules, test PS5 du 2026-12-12) : cible = bouton PAYABLE (chantier d'abord) ou guichet où
+--   un client attend sans personne pour le servir ; gardée tant qu'elle reste valide ; jamais un bouton trop cher ;
+--   tracé tout droit. Recalcul 2 fois par
 --   seconde ; boucle à 10 Hz (maintien, flèche de bord) ; aucune boucle par image.
 -- - Test PS5 des 2 joueurs (2026-12-11, Lead Luau, À RELIRE par ui-ux) : chemin de pas CONTINU jusqu'à la cible
 --   (Utilities/GuideTrailRules, Config/GuideUi.Trail) : pas numérotés depuis la cible (immobiles quand le joueur marche),
@@ -89,7 +90,6 @@ local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadMode
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
-local NewStart = require(Shared:WaitForChild("Config"):WaitForChild("NewStart"))
 local PlazaLoopRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PlazaLoopRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
@@ -98,6 +98,7 @@ local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GuideTargetRules = require(script.Parent:WaitForChild("GuideTargetRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
@@ -116,13 +117,11 @@ local K = CarnetTheme.Colors
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
-local VATTR = ClientContract.ValleyAttributes
 local make = Components.make
 
 local TICK = 0.1 -- s : maintien, flèche de bord
 local GUIDE_EVERY = 5 -- ticks : recalcul du guidage (2 fois par seconde)
 local PAD_HEIGHT = 8 -- studs : écart vertical toléré
-local MAT_RADIUS = 3 -- studs : joueur « sur le tapis » 4 × 3 d'un guichet (avant : 5 ; le serveur garde 4)
 local OFFER_RADIUS = 14 -- studs : invite « [Carré] Acheter » face au bouton
 local CARD_MAX_DISTANCE = 100 -- studs : panneau visible jusqu'à 40 m (REFONTE §6)
 local CARD_SIZE = Vector2.new(240, 96) -- pixels de référence 720 (mis à l'échelle de l'écran)
@@ -237,6 +236,8 @@ local BOUGHT_SECONDS = 15 -- au-delà, une plaque encore répliquée redevient v
 
 -- Guidage
 local guideTarget: Vector3? = nil
+-- Cible gardée tant qu'elle reste valide (UI/GuideTargetRules : hystérésis, jamais d'aller-retour).
+local guideState: GuideTargetRules.State = { key = nil, invalidSince = nil }
 local guideIcon = "Star"
 local guidePale = false
 local chevron: BillboardGui? = nil
@@ -750,8 +751,8 @@ end
 -- ===== Guidage : chemin de pas, chevron, flèche de bord =====
 
 -- Test PS5 des 2 joueurs (2026-12-11) : « les pas bleus étaient visibles sur 2-3 m puis invisibles, ils laguent, se
--- téléportent ». Causes et règles : Utilities/GuideTrailRules. Les pas vont maintenant jusqu'à la cible (tour de la
--- place compris), restent immobiles quand le joueur marche, s'effacent et réapparaissent en fondu, posés au-dessus du
+-- téléportent ». Causes et règles : Utilities/GuideTrailRules. Les pas vont maintenant jusqu'à la cible (tout droit
+-- depuis le 2026-12-12, plus par le tour de la place), restent immobiles quand le joueur marche, s'effacent et réapparaissent en fondu, posés au-dessus du
 -- relief RENDU du Terrain ; une vague lumineuse les parcourt vers la cible (« Réduire les mouvements » : sans vague).
 
 local trailParams = RaycastParams.new()
@@ -794,50 +795,19 @@ local function hideFootprints()
 	trail.target = nil
 end
 
--- Nouveau début (DEC-137 point 1, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §1) : sur la place, les pas suivent le tour à sens
--- unique (Config/NewStart.PlayerLoop, Utilities/PlazaLoopRules), point de passage après point de passage jusqu'à la
--- cible (GuideTrailRules.Chain). Hors de la place (ou drapeau éteint, vallée inconnue) : tout droit vers la cible.
-local plazaLoop, plazaOptions = PlazaLoopRules.Scaled(NewStart.PlayerLoop, World.StudsPerMeter)
-
-local function valleyOrigin(): CFrame?
-	local index = player:GetAttribute(ATTR.ValleyIndex)
-	local map = if typeof(index) == "number" then Workspace:FindFirstChild(World.MapName) else nil
-	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
-	local valley = if container then container:FindFirstChild(World.ValleyPrefix .. tostring(index)) else nil
-	local origin = if valley then valley:GetAttribute(VATTR.OriginCFrame) else nil
-	return if typeof(origin) == "CFrame" then origin else nil
-end
-
 local function flat(point: Vector3): Vector2
 	return Vector2.new(point.X, point.Z)
 end
 
--- Chemin à plat (repère du monde) des pieds à la cible.
+-- Chemin à plat des pieds à la cible : TOUT DROIT (test PS5 du créateur, 2026-12-12 midi : « les pas font un V à
+-- plusieurs endroits »). Cause : les pas suivaient le tour à sens unique de la place (DEC-137 point 1, Config/NewStart
+-- .PlayerLoop, Utilities/PlazaLoopRules.Route enchaîné par GuideTrailRules.Chain) ; le 1er point de passage du tour
+-- (gare aval du téléski, café, buvette…) n'est pas sur la ligne joueur -> cible, d'où une branche vers ce point puis
+-- une autre vers la cible. Le créateur veut un tracé droit vers ce qui fait avancer : le tour n'est plus utilisé par
+-- les pas. L'effet qu'il aime est gardé : pas numérotés depuis la cible (GuideTrailRules.Stations) qui pivotent et
+-- glissent (Follow) quand il se déplace, vague lumineuse vers la cible.
 local function trailPath(target: Vector3, feet: Vector3): { Vector2 }
-	local loop = plazaLoop
-	local origin = if loop and NewStartLayout.IsOn() then valleyOrigin() else nil
-	if loop == nil or origin == nil then
-		return { flat(feet), flat(target) }
-	end
-	local goal = origin:PointToObjectSpace(target)
-	local goal2 = Vector2.new(goal.X, goal.Z)
-	local start = origin:PointToObjectSpace(feet)
-	local local2 = GuideTrailRules.Chain(function(from: Vector2): (Vector2, boolean)
-		local point, route = PlazaLoopRules.Route(loop, from, goal2, plazaOptions)
-		return point, route == "Direct"
-	end, Vector2.new(start.X, start.Z), goal2, TRAIL.MaxLegs)
-	local path: { Vector2 } = {}
-	for index, point in local2 do
-		-- Bouts exacts (pas d'arrondi du repère) ; points de passage remis dans le monde.
-		if index == 1 then
-			path[index] = flat(feet)
-		elseif index == #local2 then
-			path[index] = flat(target)
-		else
-			path[index] = flat(origin:PointToWorldSpace(Vector3.new(point.X, start.Y, point.Y)))
-		end
-	end
-	return path
+	return { flat(feet), flat(target) }
 end
 
 -- Repère au sol d'un pas : pointe vers la cible, posé sur la pente, levé au-dessus du relief rendu. Le sol (un rayon)
@@ -1181,24 +1151,32 @@ end
 local ARCH_ICON = "WelcomeSign"
 local ARCH_REACHED = 14 -- studs : sous l'arche (passage de 13 m), le repère s'efface
 
--- Choix de la cible : bouton abordable (chantier d'abord) > client qui attend au guichet > bouton le plus tôt abordable.
--- Nouveau début (lot 3) : la suggestion de l'arche compte comme le bouton du chantier (elle EST la plaque courante de
--- la voie Chantier) : empreintes jusqu'à l'arche, bandeau « prochain achat », pas de chevron (la flèche verte de
--- UI/UpgradeArrows marque déjà l'arche).
+-- Choix de la cible (test PS5 du créateur, 2026-12-12 midi : « les pas font un V ») : UI/GuideTargetRules. Les pas ne
+-- vont QUE vers une action utile et payable : plaque payable (chantier d'abord ; la suggestion de l'arche payable compte
+-- comme la plaque du chantier), ou le guichet quand un client attend sans personne pour le servir (Marcel y envoie, ou
+-- rien n'est payable). Plus jamais vers une plaque trop chère (avant : pas pâles vers « la plus tôt abordable », le
+-- téléski au début). Cible GARDÉE tant qu'elle reste valide (hystérésis, grâce de GuideTargetRules.Grace s) : plus
+-- d'aller-retour guichet <-> plaque quand le joueur monte sur le tapis ou entre deux clients. Sans cible : le bandeau
+-- « prochain achat » montre toujours la plaque la plus tôt abordable (et son délai), sans pas ni chevron.
 local function chooseTarget(states: { [string]: string }, cents: number, income: number)
-	local ready: PadView? = nil
+	local clock = os.clock()
+	local where: { [string]: { position: Vector3, icon: string, view: PadView? } } = {}
+	local gone: { [string]: boolean } = {}
+	local payableWork: { string } = {}
+	local payableOther: { string } = {}
 	local soonest: PadView? = nil
 	local soonestEta = math.huge
-	local clock = os.clock()
 	for id, view in views do
-		-- Plaque non guidable, ou déjà achetée (modèle encore là un instant) : jamais une cible (empreintes, flèche,
-		-- prochain achat).
-		local usable = guideAllowed(view.info) and not OneCueRules.IsBought(fresh.bought, id, clock, BOUGHT_SECONDS)
-		local state: string? = if usable then states[id] else nil
+		local key = GuideTargetRules.Key("Pad", id)
+		-- Plaque non guidable, ou déjà achetée (modèle encore là un instant) : jamais une cible.
+		if not guideAllowed(view.info) or OneCueRules.IsBought(fresh.bought, id, clock, BOUGHT_SECONDS) then
+			gone[key] = true
+			continue
+		end
+		where[key] = { position = view.info.position, icon = iconFor(view.info), view = view }
+		local state = states[id]
 		if state == "Ready" or state == "Holding" then
-			if ready == nil or view.info.lane == "Work" then
-				ready = view
-			end
+			table.insert(if view.info.lane == "Work" then payableWork else payableOther, key)
 		elseif state == "TooExpensive" then
 			local eta = RefonteView.EtaSeconds(view.info.price, cents, income) or (math.huge / 2)
 			if eta < soonestEta or (eta == soonestEta and view.info.lane == "Work") then
@@ -1206,81 +1184,106 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 			end
 		end
 	end
-	-- Nouveau début : suggestion de l'arche payable = bouton du chantier (passe devant un petit plus) ; trop chère =
-	-- candidate « le plus tôt abordable » comme une plaque.
+	-- Ordre stable entre deux recalculs (la table `views` n'a pas d'ordre) : seul le 1er choix en dépend.
+	table.sort(payableWork)
+	table.sort(payableOther)
+	-- Nouveau début : suggestion de l'arche (plaque courante de la voie Chantier).
 	local arch = archHint()
-	local archChosen = false
-	local archReady = false
-	if arch and not OneCueRules.IsBought(fresh.bought, arch.id, clock, BOUGHT_SECONDS) then
-		if arch.ready then
-			if ready == nil or ready.info.lane ~= "Work" then
-				ready, archChosen, archReady = nil, true, true
-			end
-		elseif ready == nil then
-			local eta = RefonteView.EtaSeconds(arch.price, cents, income) or (math.huge / 2)
-			if eta <= soonestEta then
-				soonest, soonestEta, archChosen = nil, eta, true
-			end
-		end
-	end
-	local chosen: PadView? = ready
-	local counterTarget: Vector3? = nil
-	-- Même consigne que Marcel (OneCueRules.CounterFirst) : s'il envoie au comptoir, le guichet passe devant une plaque
-	-- abordable, même joueur déjà sur le tapis (le bandeau dit « Encaisser »).
-	local topic = fresh.topic
-	if (chosen == nil and not archReady) or topic == "Counter" then
-		local wait = deps.guideToCounterSeconds or EconomyProgression.Patience.GuideToCounterSeconds
-		local now = RefonteView.ServerNow()
-		local feet = RefonteView.CharacterPosition()
-		for _, counter in RefonteView.Counters() do
-			local mat = counter.mat or counter.position
-			local onMat = feet ~= nil and RefonteView.Flat(feet, mat) < MAT_RADIUS
-			local waiting = counter.frontAt > 0 and not counter.staffed
-			local waitedEnough = not onMat and now - counter.frontAt >= wait
-			if OneCueRules.CounterFirst(topic, waiting, waitedEnough, ready ~= nil or archReady) then
-				counterTarget = mat
-				break
+	local archSoonest = false
+	if arch then
+		local key = GuideTargetRules.Key("Arch", arch.id)
+		if OneCueRules.IsBought(fresh.bought, arch.id, clock, BOUGHT_SECONDS) then
+			gone[key] = true
+		else
+			where[key] = { position = arch.position, icon = ARCH_ICON, view = nil }
+			if arch.ready then
+				table.insert(payableWork, 1, key) -- passe devant un petit plus (comme la plaque du chantier)
+			elseif #payableWork == 0 and #payableOther == 0 then
+				local eta = RefonteView.EtaSeconds(arch.price, cents, income) or (math.huge / 2)
+				if eta <= soonestEta then
+					archSoonest = true
+				end
 			end
 		end
 	end
-	if chosen == nil and counterTarget == nil and not archChosen then
-		chosen = soonest
+	local payable: { string } = payableWork
+	for _, key in payableOther do
+		table.insert(payable, key)
 	end
-	if counterTarget then
-		guideTarget, guideIcon, guidePale = counterTarget, "Counter", false
+	-- Guichet à servir : un client attend et personne ne le sert (plus d'attente de 10 s ni de « hors du tapis » : sur
+	-- le tapis, les pas s'effacent d'eux-mêmes à moins de 3 m).
+	local counterKey: string? = nil
+	for _, counter in RefonteView.Counters() do
+		local key = GuideTargetRules.Key("Counter", counter.post)
+		where[key] = { position = counter.mat or counter.position, icon = "Counter", view = nil }
+		if counterKey == nil and counter.frontAt > 0 and not counter.staffed then
+			counterKey = key
+		end
+	end
+	-- Clé courante disparue du monde (plaque remplacée, guichet absent) : lâchée tout de suite.
+	local current = guideState.key
+	if current and where[current] == nil then
+		gone[current] = true
+	end
+	guideState = GuideTargetRules.Step(guideState, {
+		now = clock,
+		payable = payable,
+		counter = counterKey,
+		marcelCounter = fresh.topic == "Counter",
+		gone = gone,
+		grace = GuideTargetRules.Grace,
+	})
+	local key = guideState.key
+	local spot = if key then where[key] else nil
+	local archReady = arch ~= nil and arch.ready
+	local ready = #payable > 0
+	if key and spot and spot.icon == "Counter" then
+		guideTarget, guideIcon, guidePale = spot.position, "Counter", false
 		Components.call(deps.hud, "SetNext", { icon = "Counter", name = S.Prompt.Serve, ready = true })
-	elseif archChosen and arch then
-		guideTarget, guideIcon, guidePale = arch.position, ARCH_ICON, not archReady
+	elseif key and spot then
+		local view = spot.view
+		local isArch = view == nil and arch ~= nil
+		guideTarget, guideIcon, guidePale = spot.position, spot.icon, false
 		Components.call(deps.hud, "SetNext", {
-			icon = ARCH_ICON,
-			name = Strings.PadName(arch.id),
-			price = arch.price,
-			ready = archReady,
-		})
-	elseif chosen then
-		local info = chosen.info
-		guideTarget, guideIcon, guidePale = info.position, iconFor(info), chosen ~= ready
-		Components.call(deps.hud, "SetNext", {
-			icon = guideIcon,
-			name = Strings.PadName(info.id),
-			price = info.price,
-			ready = chosen == ready,
+			icon = spot.icon,
+			name = Strings.PadName(if view then view.info.id elseif arch then arch.id else ""),
+			price = if view then view.info.price elseif arch then arch.price else 0,
+			ready = if isArch then archReady else true,
 		})
 	else
+		-- Rien d'utile ni de payable : pas de pas ; le bandeau dit quel achat vient ensuite (et quand).
 		guideTarget = nil
-		Components.call(deps.hud, "SetNext", nil)
+		if archSoonest and arch then
+			Components.call(deps.hud, "SetNext", {
+				icon = ARCH_ICON,
+				name = Strings.PadName(arch.id),
+				price = arch.price,
+				ready = false,
+			})
+		elseif soonest then
+			Components.call(deps.hud, "SetNext", {
+				icon = iconFor(soonest.info),
+				name = Strings.PadName(soonest.info.id),
+				price = soonest.info.price,
+				ready = false,
+			})
+		else
+			Components.call(deps.hud, "SetNext", nil)
+		end
 	end
+	local archChosen = key ~= nil and string.sub(key, 1, 5) == "Arch:"
+	local counterChosen = key ~= nil and string.sub(key, 1, 8) == "Counter:"
 	-- Indice temporisé : 10 s sans achat alors qu'un bouton est abordable.
 	local idle = os.clock() - lastPurchase
-	local hint = (ready ~= nil or archReady) and idle >= HINT_SECONDS
+	local hint = ready and idle >= HINT_SECONDS
 	if hint and not hintPlayed then
 		hintPlayed = true
 		Feedback.Play("GuideHint")
 	end
 	drawFootprints(guideTarget, hint)
 	local gui = ensureChevron()
-	if guideTarget and chevronAnchor and not (archChosen and counterTarget == nil) then
-		chevronAnchor.CFrame = CFrame.new(guideTarget + Vector3.new(0, if counterTarget then 6 else 12, 0))
+	if guideTarget and chevronAnchor and not archChosen then
+		chevronAnchor.CFrame = CFrame.new(guideTarget + Vector3.new(0, if counterChosen then 6 else 12, 0))
 		gui.Enabled = true
 	else
 		gui.Enabled = false

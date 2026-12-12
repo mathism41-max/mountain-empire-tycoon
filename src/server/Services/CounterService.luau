@@ -100,7 +100,10 @@ local VisitorService = require(script.Parent.VisitorService)
 
 local CATTR = ClientContract.CounterAttributes
 local BATTR = ClientContract.BuildingAttributes
-local MAT_REACH = World.MetersToStuds(4) -- distance du personnage au centre du tapis (studs, plan local)
+-- Distance du personnage au centre du tapis (studs, plan local). 2026-12-12 (test PS5 du créateur, accord pour cette
+-- seule valeur) : 4 m -> 5 m (12,5 studs) ; zone d'encaissement élargie du client (UI/ServeZoneRules : 8,5 studs, 10
+-- pour en sortir), marge de retard réseau au-dessus. Le côté (joueur ou clients) n'est filtré que par le client.
+local MAT_REACH = World.MetersToStuds(5)
 local SIGN_KEY = "WelcomeSign"
 local SIGN_SHOWN_ATTR = "WelcomeShown" -- panneau d'accueil montré (portique retiré) ; diagnostic
 local ARCH_ATTR = "NewStartArch" -- true : le modèle du genre WelcomeSign est l'arche du nouveau début (lot 2)

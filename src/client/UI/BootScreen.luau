@@ -13,6 +13,9 @@
 --    décidé (avertissement, chargement visible) avant son fondu (Utilities/LoadingVeilRules.BootMayProceed).
 -- 2. Profil lu (attribut CinematicsSeen) : avertissement si « FlashWarning » n'a jamais été vu (3 s, puis la suite
 --    toute seule sauf si le joueur a commencé à choisir) ; « Réduire les flashs » règle Settings.comfort.reduceFlashes.
+--    Test PS5 du 2026-12-12 (midi, « moins d'une seconde ») : les 3 s sont du temps VU (images rendues, une image
+--    gelée par le chargement de la carte compte au plus 0,1 s : BootRules.WarningStep), comptées après un fondu
+--    d'entrée ; fondu de sortie ; une pression ne ferme qu'après 0,75 s de lecture (BootConfig.WarningInputGuard).
 -- 3. Chargement : progression RÉELLE (BootRules.Progress : jeu, profil, réglages, vallée, personnage, station, modèles
 --    annoncés par le serveur, file de ContentProvider) ; jamais 100 % avant HandOff.
 -- 4. HandOff(kind) (Controllers/CinematicController, après le chargement de la station) :
@@ -207,8 +210,18 @@ local catcher: TextButton
 local warnContinue: TextButton
 local warnReduce: TextButton
 local warnBadge: RefonteKit.KeyBadge
-local warnTimer: Frame
-local warnTimerFill: Frame
+-- Avertissement (test PS5 du 2026-12-12, midi) : carte, groupe de fondu (CanvasGroup seulement pendant les fondus :
+-- jamais flou une fois posée), minuteur, temps de lecture VU (BootRules.WarningStep), compte lancé après le fondu.
+-- Regroupés en table (limite de 180 locales de premier niveau, tools/code/check_top_locals.py).
+local warnUi = {
+	card = nil :: Frame?,
+	fader = nil :: CanvasGroup?,
+	timer = nil :: Frame?,
+	fill = nil :: Frame?,
+	visible = 0, -- secondes de lecture vues (images rendues seulement)
+	counting = false, -- fondu d'entrée fini : le temps de lecture compte
+	token = 0, -- fondu en cours (un plus récent annule l'ancien)
+}
 
 -- ===== Petits outils =====
 
@@ -1431,7 +1444,7 @@ local function buildWarning(screen: Components.ScaledScreen)
 		BackgroundTransparency = 1,
 		ZIndex = 6,
 	}, content) :: Frame
-	warnTimer = make("Frame", {
+	local timer = make("Frame", {
 		Name = "Timer",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
@@ -1440,13 +1453,25 @@ local function buildWarning(screen: Components.ScaledScreen)
 		BorderSizePixel = 0,
 		ZIndex = 6,
 	}, timerRow) :: Frame
-	warnTimerFill = make("Frame", {
+	warnUi.timer = timer
+	warnUi.fill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = K.BrassDark,
 		BorderSizePixel = 0,
 		ZIndex = 7,
-	}, warnTimer) :: Frame
+	}, timer) :: Frame
+	-- Groupe de fondu : la carte n'y entre que le temps d'un fondu (une CanvasGroup est rendue en texture, plus floue
+	-- selon la qualité : skill roblox-ui), même place et même échelle que la racine.
+	warnUi.card = card
+	warnUi.fader = make("CanvasGroup", {
+		Name = "Fader",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		GroupTransparency = 1,
+		Visible = false,
+		ZIndex = 5,
+	}, root) :: CanvasGroup
 end
 
 -- ===== Construction des écrans =====
@@ -1800,17 +1825,65 @@ local function fadeVeil(alpha: number, seconds: number): Tween?
 	)
 end
 
+-- Fondu de la carte d'avertissement (test PS5 du 2026-12-12) : la carte passe dans le groupe de fondu le temps du
+-- fondu, puis revient à la racine (entrée) ou y reste transparente (sortie, l'écran est alors coupé). `done` : à la
+-- fin du fondu, sauf si un fondu plus récent l'a remplacé ou si l'écran a été détruit.
+local function fadeWarningCard(show: boolean, done: (() -> ())?)
+	local card, fader = warnUi.card, warnUi.fader
+	warnUi.token += 1
+	local token = warnUi.token
+	if card == nil or fader == nil or card.Parent == nil then
+		if done then
+			done()
+		end
+		return
+	end
+	local root = if card.Parent == fader then fader.Parent else card.Parent
+	if card.Parent ~= fader then
+		fader.GroupTransparency = if show then 1 else 0 -- sinon : repart de l'opacité du fondu interrompu
+	end
+	fader.Visible = true
+	card.Parent = fader
+	local seconds = if calm() then 0.15 elseif show then BootConfig.WarningFadeIn else BootConfig.WarningFadeOut
+	local t = tween(
+		fader,
+		seconds,
+		{ GroupTransparency = if show then 0 else 1 },
+		Enum.EasingStyle.Sine,
+		if show then Enum.EasingDirection.Out else Enum.EasingDirection.In
+	)
+	t.Completed:Connect(function()
+		if token ~= warnUi.token or fader.Parent == nil then
+			return
+		end
+		if show and root then
+			card.Parent = root -- posée : rendu net (hors CanvasGroup)
+			fader.Visible = false
+		end
+		if done then
+			done()
+		end
+	end)
+end
+
 local function closeWarning()
 	if warningResolved then
 		return
 	end
 	warningResolved = true
+	warnUi.counting = false
 	local screen = warningScreen
 	if screen then
 		if GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(screen.gui) then
 			GuiService.SelectedObject = nil
 		end
-		screen.gui.Enabled = false
+		-- Fondu de sortie de la carte, puis l'écran est coupé (plus aucune apparition ni disparition sèche).
+		local gui = screen.gui
+		fadeWarningCard(false, function()
+			if warningResolved and gui.Parent then
+				gui.Enabled = false
+			end
+		end)
 	end
 	if warned then
 		markSeen(BootConfig.WarningId)
@@ -1841,20 +1914,38 @@ local function openWarning()
 	end
 	phase = "Warning"
 	fadeVeil(0.94, 0.25)
+	-- Temps de lecture remis à zéro ; il ne compte qu'une fois le fondu d'entrée fini (BootRules.WarningStep, images
+	-- rendues seulement : la carte se charge derrière et peut geler l'écran).
+	warnUi.visible = 0
+	warnUi.counting = false
+	local fill, timer = warnUi.fill, warnUi.timer
+	if fill then
+		fill.Size = UDim2.fromScale(1, 1)
+	end
+	if timer then
+		timer.Visible = true
+	end
 	local screen = warningScreen
 	if screen then
+		local fader = warnUi.fader
+		if fader then
+			fader.GroupTransparency = 1 -- carte encore invisible quand l'écran s'allume
+		end
 		screen.gui.Enabled = true
 		screen.refresh()
 	end
-	warnTimerFill.Size = UDim2.fromScale(1, 1)
-	warnTimer.Visible = true
-	TweenService:Create(warnTimerFill, TweenInfo.new(BootConfig.WarningSeconds, Enum.EasingStyle.Linear), {
-		Size = UDim2.fromScale(0, 1),
-	}):Play()
 	refreshHint()
-	if device() == "Gamepad" then
-		GuiService.SelectedObject = warnContinue
-	end
+	fadeWarningCard(true, function()
+		if phase ~= "Warning" or warningResolved then
+			return
+		end
+		warnUi.counting = true
+		-- Sélection posée une fois la carte revenue à la racine (un changement de parent la perdrait).
+		if device() == "Gamepad" then
+			warningOpenedAt = os.clock() -- la sélection posée ici ne compte pas comme un choix (SelectionGained)
+			GuiService.SelectedObject = warnContinue
+		end
+	end)
 end
 
 local function touchWarning()
@@ -1862,7 +1953,10 @@ local function touchWarning()
 		return
 	end
 	warningTouched = true
-	warnTimer.Visible = false
+	local timer = warnUi.timer
+	if timer then
+		timer.Visible = false
+	end
 end
 
 -- ===== Fermeture =====
@@ -1905,6 +1999,9 @@ local function cleanup()
 	end
 	backdropGui, art, vignette, content, veilGui, veil, warningScreen = nil, nil, nil, nil, nil, nil, nil
 	scenery, auroraFrame = nil, nil
+	warnUi.card, warnUi.fader, warnUi.timer, warnUi.fill = nil, nil, nil, nil
+	warnUi.counting, warnUi.visible = false, 0
+	warnUi.token += 1 -- fondu en cours : sans suite
 	table.clear(starFrames)
 	table.clear(flakes)
 	table.clear(chairs)
@@ -1967,7 +2064,8 @@ local function update(now: number, dt: number)
 	end
 	if
 		phase == "Warning"
-		and BootRules.WarningAutoContinue(now - warningOpenedAt, warningTouched, BootConfig.WarningSeconds)
+		and warnUi.counting
+		and BootRules.WarningAutoContinue(warnUi.visible, warningTouched, BootConfig.WarningSeconds)
 	then
 		closeWarning()
 	end
@@ -2111,13 +2209,18 @@ local function connectInput()
 				openNews()
 			elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter or key == Enum.KeyCode.Space then
 				if phase == "Warning" then
-					closeWarning()
+					if BootRules.WarningAcceptsInput(warnUi.visible, BootConfig.WarningInputGuard) then
+						closeWarning()
+					end
 				else
 					onAdvance()
 				end
 			elseif key == Enum.KeyCode.ButtonA then
 				if phase == "Warning" then
-					closeWarning() -- rien de choisi (sélection perdue) : Croix = Continuer
+					-- Rien de choisi (sélection perdue) : Croix = Continuer, après la garde de lecture.
+					if BootRules.WarningAcceptsInput(warnUi.visible, BootConfig.WarningInputGuard) then
+						closeWarning()
+					end
 				else
 					onAdvance()
 				end
@@ -2129,6 +2232,10 @@ local function connectInput()
 	table.insert(
 		connections,
 		warnContinue.Activated:Connect(function()
+			-- Garde de lecture (test PS5 du 2026-12-12) : une pression arrivée trop tôt ne ferme pas la carte.
+			if not BootRules.WarningAcceptsInput(warnUi.visible, BootConfig.WarningInputGuard) then
+				return
+			end
 			playSound("UiConfirm", 0.6)
 			closeWarning()
 		end)
@@ -2180,6 +2287,16 @@ local function connectInput()
 	table.insert(
 		connections,
 		RunService.Heartbeat:Connect(function(dt: number)
+			-- Temps de lecture de l'avertissement, à CHAQUE image rendue (gel exclu : BootRules.WarningStep) ; le
+			-- minuteur suit ce temps (plus un Tween sur l'horloge, qui se vidait pendant un gel).
+			if phase == "Warning" and warnUi.counting then
+				warnUi.visible = BootRules.WarningStep(warnUi.visible, dt, BootConfig.WarningMaxFrameStep)
+				local fill = warnUi.fill
+				if fill and not warningTouched then
+					fill.Size =
+						UDim2.fromScale(BootRules.WarningTimerFill(warnUi.visible, BootConfig.WarningSeconds), 1)
+				end
+			end
 			accumulated += dt
 			if accumulated < CONST.TICK then
 				return

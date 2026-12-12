@@ -9,7 +9,8 @@
 --   caisse dont la hauteur monte un peu si l'on enchaîne vite, petite vibration.
 -- - Patience : anneau animé par UN Tween à chaque changement d'attribut (aucune boucle par image) ; 0 = infinie
 --   (barre pleine, fixe). Joueur loin et poste sans employé : la bulle passe en « … ».
--- - Lecture du tapis 5 fois par seconde (distance horizontale au repère MatX / MatZ).
+-- - Lecture du tapis 5 fois par seconde (distance horizontale au repère MatX / MatZ). Zone d'encaissement élargie et
+--   invisible, côté joueur (UI/ServeZoneRules, test PS5 du 2026-12-12) : environ 8,5 studs autour du tapis.
 -- - Employés (ProgressEvent « Coin », 2026-12-07) : petite pièce MUETTE depuis le comptoir (relecture ui-ux constat 9 :
 --   leur montant est cumulé au solde, un « +x € » au plus toutes les 3 s, RefonteHud) ; l'encaissement du joueur garde
 --   son « +5,00 € » immédiat.
@@ -33,6 +34,7 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local ServeZoneRules = require(script.Parent:WaitForChild("ServeZoneRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 
@@ -42,7 +44,6 @@ local S = Strings.Refonte
 local make = Components.make
 
 local TICK = 0.2
-local MAT_RADIUS = 3 -- studs : « sur le tapis » 4 × 3 (avant : 5, invite 3 studs avant le tapis) ; le serveur garde sa marge de 4
 local AWAY_DISTANCE = 45 -- studs : au-delà, la bulle passe en « … » (poste sans employé)
 local CHAIN_SECONDS = 1.5 -- encaissements enchaînés : la hauteur du son monte
 local CHAIN_STEP = 0.03
@@ -57,7 +58,9 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (bulles flottantes)
 }
 
-export type Offer = { post: string, ready: boolean, position: Vector3, staffed: boolean }
+-- `onMat` : debout sur le tapis (l'invite « Encaisser » passe alors avant tout, même sans client) ; sinon le joueur est
+-- dans la zone d'encaissement élargie (UI/ServeZoneRules, test PS5 du 2026-12-12).
+export type Offer = { post: string, ready: boolean, position: Vector3, staffed: boolean, onMat: boolean }
 
 type BubbleView = {
 	anchor: Part,
@@ -78,6 +81,7 @@ local started = false
 local bubbles: { [string]: BubbleView } = {}
 local positions: { [string]: Vector3 } = {}
 local offer: Offer? = nil
+local inZone: { [string]: boolean } = {} -- zone d'encaissement : dedans au tick précédent (hystérésis)
 local chain = 0
 local lastServe = 0
 local bubbleScale = 1
@@ -258,13 +262,20 @@ local function step()
 		end
 		local distance = if feet then RefonteView.Flat(feet, counter.position) else math.huge
 		render(view, counter, not counter.staffed and distance > AWAY_DISTANCE, blocked)
+		-- Zone d'encaissement invisible autour de la caisse, côté joueur (test PS5 du créateur, 2026-12-12 : « pas
+		-- seulement debout sur la palette ») : UI/ServeZoneRules (8,5 studs, 10 pour en sortir ; le serveur accepte 12,5).
 		local mat = counter.mat or counter.position
-		if feet and not blocked and RefonteView.Flat(feet, mat) < MAT_RADIUS then
+		local inside = feet ~= nil
+			and not blocked
+			and ServeZoneRules.Inside(feet, mat, counter.mat and counter.position, inZone[counter.post] == true)
+		inZone[counter.post] = inside
+		if inside and feet and best == nil then
 			best = {
 				post = counter.post,
 				ready = counter.frontAt > 0,
 				position = counter.position,
 				staffed = counter.staffed,
+				onMat = ServeZoneRules.OnMat(feet, mat),
 			}
 		end
 	end
@@ -272,6 +283,7 @@ local function step()
 		if not seen[post] then
 			view.anchor:Destroy()
 			bubbles[post] = nil
+			inZone[post] = nil
 		end
 	end
 	offer = best

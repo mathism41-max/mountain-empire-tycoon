@@ -79,6 +79,14 @@ return table.freeze({
 	WarningId = "FlashWarning",
 	-- Avertissement : 3 s, puis la suite toute seule SAUF si le joueur a commencé à choisir (survol, sélection).
 	WarningSeconds = 3,
+	-- Test PS5 du 2026-12-12 (midi) : l'avertissement « clignotait » (moins d'une seconde à l'écran, la carte se
+	-- chargeait derrière et gelait les images). Les 3 s sont du temps VU (BootRules.WarningStep) : une image compte au
+	-- plus WarningMaxFrameStep s ; le compte part une fois le fondu d'entrée fini. Une pression ne ferme qu'après
+	-- WarningInputGuard s de lecture. Fondus d'entrée et de sortie de la carte (« Réduire les mouvements » : 0,15 s).
+	WarningMaxFrameStep = 0.1,
+	WarningInputGuard = 0.75,
+	WarningFadeIn = 0.4,
+	WarningFadeOut = 0.35,
 	-- Noir de départ (le profil dit s'il faut l'avertissement) : au plus ce temps avant de montrer le chargement.
 	DarkMaxSeconds = 1.2,
 	-- Chargement visible au moins ce temps (titre et 1re astuce lisibles), sauf si le joueur passe (Croix, clic).
