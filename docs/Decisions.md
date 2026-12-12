@@ -1490,3 +1490,12 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - Conséquences : buvette ~6:54 (au lieu de ~6:03), Location niv. 2 9 500 €, 2e guichet 13 000 €, carnet -20 s.
 - À l'embauche : ouverture du menu Améliorations avec son guide.
 - Pas de vitesse de marche en plus ; resserrer la place (option B) sera décidé après le test du 12/12 au soir.
+
+## DEC-165 — Test PS5 du créateur, midi (2026-12-12)
+- Verdict : « on tient vraiment le bon fil ». L'écran de chargement avec astuces est parfait : on n'y touche plus.
+- Une seule unité visible : €/s. Le nombre de skieurs se lit dans Ma station. Au retour, la station est déjà peuplée, sans argent crédité.
+- Pas guides : tout droit vers la prochaine action utile (plaque payable, ou guichet si un client attend). Cela **remplace le tour de la place de DEC-137 pour les pas**. L'effet qui suit les mouvements est gardé.
+- Encaissement dans une zone invisible élargie autour de la caisse (8,5 studs, serveur 5 m).
+- Écran allégé : une seule bulle de PNJ à la fois ; flèches, panneaux et invites d'amélioration visibles seulement de près.
+- Validé pour demain : 1re amélioration du téléski en plaque vers 2-3 min, puis « Améliorer » en s'approchant de chaque bâtiment, et le bouton du bas retiré ; navette avec de vrais personnages R15, fausse route devant l'arche retirée.
+- À discuter : €/s qui grimpe beaucoup plus fort (simulation d'abord), plan de « Construire », temps mort vers 11 min.
