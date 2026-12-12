@@ -152,6 +152,7 @@ class MinutePlayer(CB.Player):
     def run(self, horizon=CB.T_HORIZON, boost_windows=()):
         t_s = t_start = int(CB.CARNET_MIN * 60)
         self.per_min = {}
+        self.gains = []   # (heure, prix, recette ajoutée, famille) de chaque achat : temps de remboursement
         self.finished = None
         self.clipped = 0.0
         self.first_clip = None
@@ -184,6 +185,12 @@ class MinutePlayer(CB.Player):
                 next_mark = k_mark * SAMPLE_STEP
             t_s += CB.DT_S
         return self
+
+
+    def buy(self, o, t):
+        before = self.income()
+        super().buy(o, t)
+        self.gains.append((t, o[1], self.income() - before, o[0]))
 
 
 def run_curve_a():
@@ -313,6 +320,92 @@ def dead_time(ns, prop):
     grow = per_min.get(m0 + 5, 0) / max(1, per_min.get(m0, 1)) if (m0 + 5) in per_min else float("nan")
     waits = [(b[0] - a[0], a[0], b[1]) for a, b in zip(ns["log"], ns["log"][1:]) if a[0] >= lea and b[0] <= ns["carnet"]]
     return rows, spent, flat, grow, m0, max(waits), shown_lea
+
+
+# Repères de l'audit des débuts de 20 jeux (DEC-163), demandés par le créateur le 2026-12-12 : chaque achat se rembourse
+# en ~2 min (25 s pour le tout premier) ; un achat possible toutes les 20 à 40 s pendant les 15 premières minutes.
+TARGET_PAYBACK_S, TARGET_FIRST_S, TARGET_GAP_S = 120, 25, (20, 40)
+
+
+def median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2) if n else float("nan")
+
+
+def ns_paybacks(ns, prop):
+    """Achats payants du nouveau début jusqu'au carnet : (heure min, id, prix €, €/s ajoutés au compteur, coup de pouce
+    compris). Léa, apparence, caisse, terminal, téléski : 0 (aucune recette en plus pour le joueur qui sert)."""
+    owned, rows = [], []
+    for t, pid, price, *_ in ns["log"]:
+        if t > ns["carnet"]:
+            break
+        before = shown_eps(prop, owned)
+        owned.append(pid)
+        if price > 0:
+            rows.append((t / 60.0, pid, price, shown_eps(prop, owned) - before))
+    return rows
+
+
+def targets_audit(ns, pl, w2, shift, cur_after_items):
+    """Écart aux 2 repères pour aujourd'hui, A et A' : remboursement (médian, pire, 1er achat) et écart entre deux achats
+    (médian, pire), de 0 à 15 min (cinématique et carrousel retirés) ; remboursement aussi de 15 à 60 min."""
+    carnet = ns["carnet"] / 60.0
+    ns_rows = ns_paybacks(ns, OB.NS_PROPOSAL)
+    first = ns_rows[0]
+    # Après le carnet. A : recette ajoutée mesurée achat par achat ; A' : même achat, prix divisé par la vitesse du
+    # tronçon (remboursement divisé d'autant ; au palier 3, prix et recette x J). Aujourd'hui : objets de station de la
+    # couche de base (marche de la courbe validée entre deux objets) ; village et apparences non chiffrés.
+    def speed(tau):
+        for a, b, sp in w2.segs:
+            if a <= tau < b:
+                return sp
+        return 1.0
+    post = {"A": [], "A'": [], "aujourd'hui": []}
+    for t, price, gain, _fam in pl.gains:
+        g = eps_of_old_per_min(gain)
+        post["A"].append((t + shift, price, g, 1.0))
+        post["A'"].append((w2.t_of_tau(t) + shift, price, g, speed(t)))
+    prev = CB.CARNET_MIN
+    for d in cur_after_items:
+        if d["src"] in ("UP", "V1", "GC"):
+            g = eps_of_old_per_min(CB.act(d["t"]) - CB.act(prev))
+            post["aujourd'hui"].append((d["t"] + shift, d["old"], g, 1.0))
+            prev = d["t"]
+    out = {}
+    cs, iu = ns["ev"].get("CinematicStart"), ns["idle_until"]
+    for k in ("aujourd'hui", "A", "A'"):
+        pays15, pays60, none15 = [], [], 0
+        for t, _pid, price, g in ns_rows:
+            if g > 0:
+                pays15.append(price / g)
+            else:
+                none15 += 1
+        times = [t for t, *_ in ns_rows]
+        for t, price, g, sp in post[k]:
+            if t > 60:
+                continue
+            if t <= 15:
+                times.append(t)
+            if g > 0:
+                (pays15 if t <= 15 else pays60).append(price / g / sp)
+            elif t <= 15:
+                none15 += 1
+        times = sorted(x for x in times if x <= 15)
+        gaps_s = []
+        for a, b in zip(times, times[1:]):
+            a_s, b_s = a * 60, b * 60
+            if cs is not None and a_s <= cs < b_s:      # cinématique et carrousel retirés
+                gaps_s.append(max(0.0, b_s - iu))
+            else:
+                gaps_s.append(b_s - a_s)
+        gaps_s.append(max(0.0, 15 * 60 - times[-1] * 60))
+        n15 = len(times)
+        out[k] = dict(first=first[2] / first[3], first_id=first[1], pay15_med=median(pays15), pay15_max=max(pays15),
+                      pay60_med=median(pays60), pay60_max=max(pays60) if pays60 else float("nan"), none15=none15,
+                      n15=n15, gap_med=median(gaps_s), gap_max=max(gaps_s),
+                      share_in=sum(1 for x in gaps_s if x <= TARGET_GAP_S[1]) / len(gaps_s))
+    return out, ns_rows
 
 
 def tier_of(pl, tau):
@@ -450,6 +543,32 @@ def main():
           f"{(pl.finished - warp.advance() + shift) / 60:.1f} h (A : {(pl.finished + shift) / 60:.1f} h)")
     print(f" A' : avance finale sur A {w2.advance():.0f} min ; contenu du lancement fini à "
           f"{(pl.finished - w2.advance() + shift) / 60:.1f} h")
+
+    # Repères de l'audit des débuts (DEC-163) : information, aucun seuil (cibles du créateur à trancher).
+    base_items = [d for d in CB.base_schedule()[0] if d["t"] >= CB.CARNET_MIN]
+    aud, ns_rows = targets_audit(ns, pl, w2, shift, base_items)
+    print(f"\n=== Repères de l'audit des débuts (DEC-163) : remboursement ~{TARGET_PAYBACK_S} s (1er achat "
+          f"{TARGET_FIRST_S} s) ; un achat toutes les {TARGET_GAP_S[0]} à {TARGET_GAP_S[1]} s de 0 à 15 min ===")
+    print(f" {'courbe':<12} | {'1er achat':>14} | {'rembours. 0-15 min':>24} | {'15-60 min':>18} | "
+          f"{'achats 0-15':>11} | {'écart 0-15 min médian / pire':>28} | {'écarts <= 40 s':>14}")
+    for k, v in aud.items():
+        print(f" {k:<12} | {v['first']:>5.0f} s ({v['first_id']}) | méd. {v['pay15_med']:>4.0f} s, pire "
+              f"{v['pay15_max'] / 60:>5.1f} min | méd. {v['pay60_med']:>4.0f} s, pire {v['pay60_max'] / 60:>4.1f} min | "
+              f"{v['n15']:>4} ({v['none15']} sans €/s) | {v['gap_med']:>10.0f} s / {v['gap_max']:>4.0f} s | "
+              f"{v['share_in'] * 100:>12.0f} %")
+    fam_pay = {}
+    for t, price, gain, fam in pl.gains:
+        if 15 <= t + shift <= 60 and gain > 0:
+            fam_pay.setdefault("niveaux sans fin" if fam == "sansfin" else "objets uniques", []).append(
+                price / eps_of_old_per_min(gain))
+    jumps_pay = [price / eps_of_old_per_min(gain) for t, price, gain, _f in pl.gains
+                 if any(abs(t - tt) < 1e-9 for p_, tt in pl.tier_at.items() if p_ >= 2) and gain > 0]
+    print(" A, 15-60 min, remboursement médian par famille : " + " ; ".join(
+        f"{k} {median(v):.0f} s ({len(v)} achats)" for k, v in fam_pay.items())
+        + " ; grands achats des paliers : " + ", ".join(f"{x:.0f} s" for x in jumps_pay))
+    slow = sorted(((price / g if g > 0 else math.inf), t, pid, price) for t, pid, price, g in ns_rows)[::-1][:5]
+    print(" Achats du début les plus longs à rembourser (coup de pouce compris) : " + " ; ".join(
+        f"{pid} {price} € à {mmss(t)} : " + (f"{p / 60:.1f} min" if p < math.inf else "sans €/s") for p, t, pid, price in slow))
 
     print("\n=== Contrôles ===")
     # E1. Repères du créateur : le jeu tel qu'il était au test de midi (avant DEC-166, sans décalage).

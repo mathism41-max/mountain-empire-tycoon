@@ -1,6 +1,6 @@
 # Courbe des euros par seconde : aujourd'hui, A, A' et B
 
-Dernière mise à jour : 2026-12-12 (v2 : DEC-166 appliqué au début, proposition A' au §5)
+Dernière mise à jour : 2026-12-12 (v2 : DEC-166 appliqué au début, proposition A' au §5, repères de l'audit des débuts au §6)
 Auteur : game-economy-designer. Statut : A **validée** par le créateur (DEC-166), à brancher par le Lead ; **A' proposée** (aucune valeur changée). Simulation **exécutée localement** le 2026-12-12.
 Demande : DEC-165, « à discuter : €/s qui grimpe beaucoup plus fort (simulation d'abord), temps mort vers 11 min » ; puis, après DEC-166, « après 30 min, A devient trop stable ; monter plus fort vers 45 min, sentir nettement les paliers ».
 Simulateur : `py -3 -I -X utf8 tools/validation/economy_curve_eps_sim.py` (11 contrôles, tous passent). Graphique : `COURBE_EUROS_PAR_SECONDE.png` (même script, avec `--png`, sans `-I`).
@@ -84,3 +84,24 @@ Demande : « après 30 min, A devient trop stable ; plus de pente entre 30 et 60
 - **Modèle** : le même que B (déformation du temps de A : diviser les prix d'un tronçon par s revient à y faire passer le temps s fois plus vite), plus la renommée ×1,30 dès le palier 3. Toutes les heures de A sont décalées au carnet du nouveau début (9:38), comme le jeu le fera : le palier 1 s'ouvre à l'achat du carnet.
 
 **Si le créateur choisit A'** : recalculer `Config/EconomyRenown` (paliers 2 et 3 et prix des paliers 3 et suivants) avec `economy_curve_b_sim.py --write` à partir de ces 3 réglages, puis repasser `economy_accel_sim`, `economy_curve_b_sim` et ce simulateur. C'est le travail de l'agent économie (une passe), avant le branchement du Lead : A et A' se branchent de la même façon.
+
+## 6. Les deux repères de l'audit des débuts (DEC-163) : où on en est
+
+Repères tirés de l'audit des débuts de 20 jeux : **chaque achat se rembourse en 2 min environ** (25 s pour le tout premier), et **un achat possible toutes les 20 à 40 s** pendant les 15 premières minutes. Mesuré par le même simulateur (joueur moyen, cinématique et carrousel retirés ; « se rembourse » = prix ÷ €/s ajoutés, coup de pouce compris).
+
+| | 1er achat | Remboursement 0-15 min (médian / pire) | Remboursement 15-60 min (médian) | Écart entre 2 achats 0-15 min (médian / pire) | Écarts de 40 s au plus |
+|---|---|---|---|---|---|
+| Repère | 25 s | ~2 min | ~2 min | 20 à 40 s | tous |
+| Aujourd'hui | **17 s** | 3 min / 25 min | 26 min (approché) | 14 s / **121 s** | 89 % |
+| A | **17 s** | 7 min / 98 min | 15 min | 6 s / 45 s | 97 % |
+| A' | **17 s** | 7 min / 98 min | 14 min | 6 s / 45 s | 97 % |
+
+**Lecture**
+- **Fréquence : on y est**, et même au-delà : un achat toutes les 6 à 14 s en médiane. Le seul trou est celui d'aujourd'hui entre le carnet et 15 min (121 s) : A le comble (45 s au plus).
+- **1er achat : on y est** (arche, 600 €, remboursée en 17 s).
+- **Remboursement : on est loin**, 7 à 8 fois trop long. Seuls les **grands achats des paliers** sont dans le repère : 65 à 236 s (médiane ~2 min). Les autres achats coûtent 0,3 à 1 min de recette et ne l'augmentent que de 3 % environ : ils se remboursent en 15 min. C'est voulu par la courbe B (beaucoup de petits achats), mais le joueur ne le sent pas.
+- Au début, 17 achats sur 38 n'ajoutent aucun €/s : Léa (pour celui qui sert déjà), apparence, caisse, terminal, pastilles du téléski, 2e guichet. Le café (3 000 € pour +2,2 €/s) se rembourse en 23 min.
+
+**Deux pistes (rien n'est branché ; à simuler avant)**
+1. **Des jalons sur les lignes sans fin** : tous les 10 niveaux d'une ligne, la recette de cette ligne double. Chaque jalon se rembourse alors en 2 à 3 min, et il en tombe un toutes les 3 à 5 min. Pour garder les repères de la courbe B (heures des paliers, 2^53, 29 h), on baisse d'autant le gain des niveaux ordinaires. C'est le principe classique des tycoons (étudié, pas copié). Passe par `economy_curve_b_sim`.
+2. **Montrer le gain de chaque achat du début**, y compris ceux qui ne donnent pas d'€/s. Le Lead le fait déjà pour `TBar1` (« Téléski +25 % »). Il faudrait aussi « Guichet +33 % » pour la caisse et le terminal, ou « +X €/s quand tu ne sers pas » pour Léa. Le café sert surtout à lancer la cinématique : sa plaque peut le dire (« ouvre le téléski ») plutôt que de montrer un « +€/s » faible. Aucun prix ne change, donc le carnet ne bouge pas.
