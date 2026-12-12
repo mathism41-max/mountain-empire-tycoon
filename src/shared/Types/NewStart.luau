@@ -145,6 +145,11 @@ export type ShuttleDisplay = {
 	approachMeters: number, -- m parcourus avant l'arrêt (depuis +X), puis départ vers -X
 	stopSeconds: number, -- arrêt au quai (portes ouvertes)
 	speedMetersPerSecond: number,
+	-- Test PS5 du 2026-12-12 midi (DEC-165) : passagers en vrais personnages R15 (ShuttleRules.PassengerStep).
+	passengersMax: number, -- personnages montrés au plus par passage (budget : autant que les arrivants des cars)
+	passengerWalkSeconds: number, -- marche de la porte à la descente (dropOff)
+	passengerStaggerSeconds: number, -- écart entre deux passagers qui descendent (resserré pour tenir dans l'arrêt)
+	passengerFadeSeconds: number, -- fondu à la porte (sortie) et à la descente (relais aux visiteurs)
 }
 
 -- ===== 2. Étapes des 3 premières minutes (lot 4) =====
@@ -287,6 +292,8 @@ export type PlaceDecor = {
 	onMarker: { decor: string, marker: string }?,
 	lampKind: boolean?, -- genre "Lamp" (LightingController : ampoules sombres le jour, lumières au budget de la vallée)
 	light: { marker: string, range: number, brightness: number }?, -- lumière ajoutée (éteinte, budget)
+	-- Pièces du modèle CACHÉES (Transparency 1, sans collision ni requête ; rien n'est détruit), par nom exact.
+	hiddenParts: { string }?,
 }
 
 -- Lot 11 : chalet dans l'arbre (MET_TreeChalet_*, fiche docs/reports/import-chalet-arbre-2026-12-11.md), nouveau

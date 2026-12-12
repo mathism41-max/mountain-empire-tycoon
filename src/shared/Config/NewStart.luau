@@ -148,6 +148,12 @@ local NewStart = {
 		approachMeters = 70,
 		stopSeconds = 8,
 		speedMetersPerSecond = 9,
+		-- Test PS5 du 2026-12-12 midi (DEC-165) : vrais personnages R15 (gabarits de la foule, même apparence que les
+		-- visiteurs qui arrivent ensuite) ; 8 au plus, comme les arrivants des cars (SkillVisuals.Parking.SkiersShown).
+		passengersMax = 8,
+		passengerWalkSeconds = 2.5,
+		passengerStaggerSeconds = 0.4,
+		passengerFadeSeconds = 0.4,
 	} :: NewStartTypes.ShuttleDisplay,
 	-- Voie à crémaillère (fiche import-debut-navette) : tronçon de 7 m (axe le long de Z local, tourné le long de X),
 	-- heurtoir au bout +X (tampons vers -X), dessus des rails à 0,85 stud (attribut RailTop du tronçon).
@@ -264,7 +270,16 @@ local NewStart = {
 	-- ===== Lot 2 : décor fixe de la place et du quai (fiches import-debut-place / -navette, 2026-12-11) =====
 	-- La buvette (MET_Place_Buvette_A) n'est PAS posée ici : c'est un achat (plaque, lot 4 ; prix DEC-143 9 000 €).
 	PlaceDecor = {
-		{ id = "Quay", asset = "Place/MET_Place_ShuttleQuay_A", at = v(20, -117), rot = 0 },
+		-- Test PS5 du 2026-12-12 midi (DEC-165, « fausse route devant l'arche ») : la chaussée damée du quai (bande
+		-- bleutée de 40 m qui commence et finit dans la neige) est cachée ; le trottoir, la bordure, la bande jaune et les
+		-- bornes restent (arrêt de la navette). Le trajet de la navette ne la lit pas (sol relevé sur le Terrain seul).
+		{
+			id = "Quay",
+			asset = "Place/MET_Place_ShuttleQuay_A",
+			at = v(20, -117),
+			rot = 0,
+			hiddenParts = { "MET_Place_ShuttleQuay_A_SnowShade" },
+		},
 		{
 			id = "Shelter",
 			asset = "Place/MET_Place_ShuttleShelter_A",

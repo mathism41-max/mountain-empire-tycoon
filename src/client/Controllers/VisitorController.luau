@@ -66,6 +66,9 @@
 --   VisitorReply, décidée par Services/VisitorHitService) : bulle prioritaire ReplySeconds s, petit sursaut du corps
 --   (coupé avec « réduire les mouvements ») et pièce « +0,40 € » pour le lanceur seulement. Textes : Strings.TipReplies
 --   de ui-ux s'il existe, sinon textes PROVISOIRES ci-dessous (TIP_REPLY_FALLBACK).
+-- - Navette du nouveau début (test PS5 du 2026-12-12 midi, DEC-165) : VisitorController.NewestArrival() donne le
+--   dernier arrivé (WalkIn au plus petit avancement) et le nombre de gabarits R15 de la foule à la dernière image (0 :
+--   pas de foule R15) ; Controllers/ShuttleStopController en tire l'apparence de ses passagers (ShuttleRules).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -268,6 +271,7 @@ local groundValley = 0
 local groundMissFirst: { [number]: number } = {} -- audit C-03 : premier échec du rayon par case (jamais en cache)
 local groundMissRetry: { [number]: number } = {} -- prochain rayon permis par case
 local crowdStartedAt = os.clock() -- audit C-05 : départ de l'attente des gabarits R15 (remis au Start)
+local crowdR15 = 0 -- DEC-165 : gabarits R15 de la foule à la dernière image (0 : blocs, modèles P9 ou foule cachée)
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -1332,6 +1336,7 @@ local function update(dt: number)
 		return
 	end
 	local r15Count = if crowd == "R15" and R15Rig.Ready() then R15Rig.Count() else 0
+	crowdR15 = r15Count
 	local selected = VisitorRules.SelectVisible(
 		current.visitors,
 		math.min(visibleMax(r15Count > 0, #current.visitors), #figures),
@@ -1687,6 +1692,25 @@ local function onReply(payload: unknown)
 		cents = math.floor(cents),
 		coinShown = false,
 	}
+end
+
+-- Navette du nouveau début (DEC-165) : (identifiant du dernier visiteur arrivé, 0 si aucun ; gabarits R15 de la foule,
+-- 0 si la foule n'est pas en R15). Dernier arrivé = étape WalkIn au plus petit avancement (le plus grand identifiant à
+-- égalité). Lecture seule de l'instantané reçu.
+function VisitorController.NewestArrival(): (number, number)
+	local current = snapshot
+	local newest, newestProgress = 0, math.huge
+	if current then
+		for _, visitor in current.visitors do
+			if
+				visitor.stage == S.WalkIn
+				and (visitor.progress < newestProgress or (visitor.progress == newestProgress and visitor.id > newest))
+			then
+				newest, newestProgress = visitor.id, visitor.progress
+			end
+		end
+	end
+	return newest, crowdR15
 end
 
 -- ===== Cycle de vie =====

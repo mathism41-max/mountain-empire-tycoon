@@ -2,10 +2,12 @@
 -- ShuttleRules : règles PURES de la navette du nouveau début (lot 1, planche 224) : niveau visible de l'arche, taille du véhicule, voie à crémaillère, horaire d'un passage, nombre de skieurs montrés. Propriétaire : lead-luau-developer.
 --
 -- AFFICHAGE SEULEMENT (Controllers/ShuttleStopController) : le débit de clients ne change pas (accumulateur des
--- arrivées de VisitorService, inchangé) ; aucune Remote, rien de sauvegardé. Testé par tests/unit/NewStart.spec.
+-- arrivées de VisitorService, inchangé) ; aucune Remote, rien de sauvegardé. Testé par tests/unit/NewStart.spec et
+-- tests/unit/ShuttleR15.spec (passagers R15).
 -- Unités : mètres du repère local de la vallée, secondes.
 
 local NewStartTypes = require(script.Parent.Parent.Types.NewStart)
+local R15Rules = require(script.Parent.R15Rules)
 
 type ShuttleDisplay = NewStartTypes.ShuttleDisplay
 type ShuttleStep = NewStartTypes.ShuttleStep
@@ -78,6 +80,69 @@ function ShuttleRules.SkiersShown(display: ShuttleDisplay, step: ShuttleStep, pe
 	end
 	local expected = math.floor(perMinute * display.intervalSeconds / 60 + 0.5)
 	return math.clamp(expected, 1, step.seats)
+end
+
+-- ===== Passagers en vrais personnages R15 (test PS5 du 2026-12-12 midi, DEC-165 ; DEC-115) =====
+
+local function finite(x: number): boolean
+	return x == x and x ~= math.huge and x ~= -math.huge
+end
+
+-- Identifiants des visiteurs : 1..MAX_VISITOR_ID puis 1 (Utilities/VisitorRules, MAX_VISITOR_ID, 2 octets).
+ShuttleRules.MaxVisitorId = 65535
+
+-- Apparences (gabarits R15 de la foule, 1..r15Count) des `count` passagers : le k-ième prend celle du visiteur qui
+-- arrivera k-ième après `newestId` (identifiants consécutifs ; R15Rules.AppearanceOf, la règle de VisitorController) :
+-- le passager qui descend a la tête du visiteur dessiné ensuite à la descente. `newestId` 0 : aucun visiteur connu.
+-- Liste vide si aucun gabarit (repli de l'appelant).
+function ShuttleRules.PassengerLooks(newestId: number, count: number, r15Count: number): { number }
+	local looks: { number } = {}
+	if not finite(count) or not finite(r15Count) or r15Count < 1 or count < 1 then
+		return looks
+	end
+	local base = if finite(newestId) then math.max(0, math.floor(newestId)) % ShuttleRules.MaxVisitorId else 0
+	for k = 1, math.floor(count) do
+		local id = (base + k - 1) % ShuttleRules.MaxVisitorId + 1
+		table.insert(looks, R15Rules.AppearanceOf(id, r15Count))
+	end
+	return looks
+end
+
+-- Écart (s) entre deux passagers : passengerStaggerSeconds au plus, resserré pour que le dernier ait fini (marche et
+-- fondu) avant le départ du véhicule.
+function ShuttleRules.PassengerStagger(display: ShuttleDisplay, count: number): number
+	if not finite(count) or count <= 1 then
+		return 0
+	end
+	local room = display.stopSeconds - display.passengerWalkSeconds - display.passengerFadeSeconds
+	return math.clamp(room / (math.floor(count) - 1), 0, display.passengerStaggerSeconds)
+end
+
+-- Pas du passager `index` (1..count), `since` secondes après l'arrêt du véhicule : (avancement 0..1 de la porte à la
+-- descente, nil s'il est encore dans le véhicule ; transparence 0..1 : fondu à la porte puis à la descente, où les
+-- visiteurs prennent le relais ; fini).
+function ShuttleRules.PassengerStep(
+	display: ShuttleDisplay,
+	index: number,
+	count: number,
+	since: number
+): (number?, number, boolean)
+	local walk = math.max(display.passengerWalkSeconds, 0.1)
+	local fade = math.max(display.passengerFadeSeconds, 0)
+	local own = since - (index - 1) * ShuttleRules.PassengerStagger(display, count)
+	if not finite(own) or own < 0 then
+		return nil, 1, false
+	end
+	if own >= walk + fade then
+		return 1, 1, true
+	end
+	local alpha = 0
+	if fade > 0 and own < fade then
+		alpha = 1 - own / fade
+	elseif fade > 0 and own > walk then
+		alpha = (own - walk) / fade
+	end
+	return math.clamp(own / walk, 0, 1), math.clamp(alpha, 0, 1), false
 end
 
 return table.freeze(ShuttleRules)

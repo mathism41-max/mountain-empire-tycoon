@@ -382,6 +382,19 @@ local function buildPlaza(player: Player, index: number)
 			continue
 		end
 		model:PivotTo(cframe)
+		-- DEC-165 (test PS5 du 2026-12-12 midi) : pièces cachées, jamais détruites (chaussée du quai).
+		for _, partName in decor.hiddenParts or {} do
+			local part = model:FindFirstChild(partName, true)
+			if part and part:IsA("BasePart") then
+				part.Transparency = 1
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+				part.CastShadow = false
+			else
+				warn(`[NewStart] décor {decor.id} : pièce {partName} introuvable (rien n'est caché)`)
+			end
+		end
 		if decor.lampKind then
 			model:SetAttribute(BATTR.Kind, "Lamp")
 		end

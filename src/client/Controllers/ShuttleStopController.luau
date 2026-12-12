@@ -10,7 +10,13 @@
 -- long de X, heurtoir au bout +X) : seulement dès le niveau 9 et si son modèle est importé ; le petit train roule alors
 -- sur le dessus des rails (RailTop). Lot 2 : le quai et l'abri sont posés par le SERVEUR (NewStartService, décor fixe).
 -- Même horaire pour tous les clients (heure du serveur). « Réduire les mouvements » : pas de trajet, le véhicule
--- apparaît garé puis disparaît ; les skieurs ne marchent pas.
+-- apparaît garé puis disparaît ; aucun passager ne descend (les visiteurs arrivent seuls, VisitorController).
+-- Test PS5 du 2026-12-12 midi (DEC-165 ; DEC-115) : les passagers sont les VRAIS personnages R15 des visiteurs
+-- (Characters/R15Rig.New, gabarits de la foule, clip Walk, skis cachés), plus les anciens modèles MET_NPC_* (gardés en
+-- repli seulement si aucun gabarit R15 n'est prêt). Apparence = celle des visiteurs qui arrivent ensuite
+-- (ShuttleRules.PassengerLooks, d'après VisitorController.NewestArrival) ; chacun sort de la porte en fondu, marche
+-- jusqu'à la descente (dropOff, entrée des visiteurs) et s'y efface en fondu, où le visiteur prend le relais
+-- (ShuttleRules.PassengerStep : tous ont fini avant le départ du véhicule).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,12 +30,15 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local NewStart = require(Config:WaitForChild("NewStart"))
 local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local NewStartTypes = require(Shared:WaitForChild("Types"):WaitForChild("NewStart"))
+local R15Rules = require(Utilities:WaitForChild("R15Rules"))
 local ShuttleRules = require(Utilities:WaitForChild("ShuttleRules"))
 local World = require(Config:WaitForChild("World"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Components = require(UI:WaitForChild("Components"))
 local Feedback = require(UI:WaitForChild("Feedback"))
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
+local VisitorController = require(script.Parent:WaitForChild("VisitorController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
@@ -39,12 +48,12 @@ local TRACK = NewStart.Track
 local LAYOUT = NewStart.Layout
 local S = World.StudsPerMeter
 local FOLDER_NAME = "MET_ShuttleStop"
-local SKIER_ASSETS = { "Characters/MET_NPC_Tourist_A", "Characters/MET_NPC_Expert_A" }
-local SKIER_WALK_SECONDS = 2.5
+local SKIER_ASSETS = { "Characters/MET_NPC_Tourist_A", "Characters/MET_NPC_Expert_A" } -- repli sans gabarit R15
+local PLAZA_NAME = "NewStartPlaza" -- décor du quai posé par le serveur (Services/NewStartService)
 local CHECK_SECONDS = 0.5 -- contrôle de l'état (drapeau, vallée, niveau) : pas à chaque image
 
 type Valley = { index: number, model: Instance, origin: CFrame }
-type Skier = { model: Model, from: Vector3, to: Vector3 }
+type Skier = { model: Model, rig: R15Rig.Rig?, parts: { BasePart }, from: Vector3, to: Vector3, done: boolean }
 type Pass = {
 	cycle: number,
 	size: NewStartTypes.ShuttleSize,
@@ -257,12 +266,35 @@ local function vehicleFrame(valley: Valley, x: number, size: NewStartTypes.Shutt
 	return CFrame.lookAt(at, at + look)
 end
 
+-- Hauteur des pieds en (x, z) : Terrain et décor du quai (trottoir surélevé ; la chaussée cachée ne compte pas :
+-- CanQuery = false). Une fois par passager, jamais par image.
+local function standAt(valley: Valley, at: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local station = valley.model:FindFirstChild(World.StationName)
+	local plaza = if station then station:FindFirstChild(PLAZA_NAME) else nil
+	params.FilterDescendantsInstances = if plaza then { Workspace.Terrain, plaza } else { Workspace.Terrain }
+	local hit = Workspace:Raycast(Vector3.new(at.X, at.Y + 20, at.Z), Vector3.new(0, -60, 0), params)
+	return if hit then hit.Position else at
+end
+
+-- Passager : vrai personnage R15 (apparence `look`) ; repli : ancien modèle P9, seulement sans gabarit R15.
+local function newPassenger(look: number?, parent: Instance): (Model?, R15Rig.Rig?)
+	local rig = if look then R15Rig.New(look) else nil
+	if rig then
+		R15Rig.RemoveSkis(rig) -- à pied, comme les visiteurs qui arrivent
+		rig.holder.Name = "Passenger_R15"
+		return rig.holder, rig
+	end
+	local asset = firstAsset(SKIER_ASSETS)
+	return if asset then decorCopy(asset, "Passenger", parent) else nil, nil
+end
+
 local function dropSkiers(valley: Valley, pass: Pass, frame: CFrame)
 	pass.dropped = true
-	local asset = firstAsset(SKIER_ASSETS)
 	local parent = folder
-	if asset == nil or parent == nil then
-		return
+	if parent == nil or reducedMotion() then
+		return -- « Réduire les mouvements » : personne ne marche, les visiteurs arrivent seuls
 	end
 	-- Porte : repère Door_1 du modèle de l'Art, sinon le flanc côté station (droite du véhicule).
 	local vehicle = pass.vehicle
@@ -271,13 +303,79 @@ local function dropSkiers(valley: Valley, pass: Pass, frame: CFrame)
 		then marker.WorldPosition
 		else frame.Position + frame.RightVector * 2.5 * S
 	local target = worldAt(valley, LAYOUT.shuttleStop.dropOff)
-	for k = 1, pass.shown do
-		local spread = (k - (pass.shown + 1) / 2) * 1.2 * S
-		local from = door + frame.LookVector * spread * 0.5
-		local to = target + frame.LookVector * spread
-		local skier = decorCopy(asset, `Skier_{k}`, parent)
-		skier:PivotTo(CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z)))
-		table.insert(pass.skiers, { model = skier, from = from, to = to })
+	local count = math.min(pass.shown, CFG.passengersMax)
+	local newest, crowd = VisitorController.NewestArrival()
+	local r15Count = if crowd > 0 then crowd elseif R15Rig.Ready() then R15Rig.Count() else 0
+	local looks = ShuttleRules.PassengerLooks(newest, count, r15Count)
+	for k = 1, count do
+		-- 0,8 m entre deux passagers : tous passent entre les bornes de la sortie N1 du quai (x 13,6 à 26,4 m).
+		local spread = (k - (count + 1) / 2) * 0.8 * S
+		local from = standAt(valley, door + frame.LookVector * spread * 0.5)
+		local to = standAt(valley, target + frame.LookVector * spread)
+		local model, rig = newPassenger(looks[k], parent)
+		if model == nil then
+			return
+		end
+		local parts: { BasePart } = {}
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+				descendant.CanTouch = false
+				descendant.LocalTransparencyModifier = 1 -- encore dans le véhicule
+				table.insert(parts, descendant)
+			end
+		end
+		local facing = CFrame.lookAt(from, Vector3.new(to.X, from.Y, to.Z))
+		if rig then
+			R15Rig.Place(rig, facing, false)
+		else
+			model:PivotTo(facing)
+		end
+		model.Parent = parent
+		table.insert(pass.skiers, { model = model, rig = rig, parts = parts, from = from, to = to, done = false })
+	end
+end
+
+-- Un pas de chaque passager (ShuttleRules.PassengerStep) : sortie en fondu, marche (clip Walk près de la caméra),
+-- effacement en fondu à la descente, puis détruit.
+local function stepSkiers(pass: Pass, since: number)
+	local count = #pass.skiers
+	local walkSeconds = math.max(CFG.passengerWalkSeconds, 0.1)
+	local camera = Workspace.CurrentCamera
+	for k, skier in pass.skiers do
+		if skier.done then
+			continue
+		end
+		local progress, alpha, finished = ShuttleRules.PassengerStep(CFG, k, count, since)
+		if finished then
+			skier.done = true
+			skier.model:Destroy()
+			continue
+		end
+		for _, part in skier.parts do
+			part.LocalTransparencyModifier = alpha
+		end
+		if progress == nil then
+			continue
+		end
+		local at = skier.from:Lerp(skier.to, progress)
+		local facing = CFrame.lookAt(at, Vector3.new(skier.to.X, at.Y, skier.to.Z))
+		local rig = skier.rig
+		if rig then
+			R15Rig.Place(rig, facing, false)
+			local distance = if camera then (at - camera.CFrame.Position).Magnitude else 0
+			if not R15Rules.NpcAnimated(distance, false) then
+				R15Rig.Freeze(rig)
+			elseif progress < 1 then
+				local studsPerSecond = (skier.to - skier.from).Magnitude / walkSeconds
+				R15Rig.Play(rig, "Walk", R15Rules.WalkSpeed(studsPerSecond))
+			else
+				R15Rig.Play(rig, "Idle", 1) -- arrivé : debout le temps du fondu (relais au visiteur)
+			end
+		else
+			skier.model:PivotTo(facing)
+		end
 	end
 end
 
@@ -343,19 +441,15 @@ local function update()
 	if phase == "Stopped" and not pass.dropped then
 		dropSkiers(valley, pass, vehicleFrame(valley, stopX, pass.size))
 	end
-	if pass.dropped then
-		local drive = ShuttleRules.DriveSeconds(CFG)
-		local k = math.clamp((t - drive) / SKIER_WALK_SECONDS, 0, 1)
-		for _, skier in pass.skiers do
-			if k >= 1 or still then
-				-- Arrivé : le figurant s'efface (les vrais visiteurs, dessinés par VisitorController, prennent le relais).
-				if skier.model.Parent ~= nil then
-					skier.model.Parent = nil
-				end
-			else
-				local at = skier.from:Lerp(skier.to, k)
-				skier.model:PivotTo(CFrame.lookAt(at, Vector3.new(skier.to.X, at.Y, skier.to.Z)))
+	if pass.dropped and #pass.skiers > 0 then
+		if still then
+			-- « Réduire les mouvements » activé en cours de route : les passagers s'effacent tout de suite.
+			for _, skier in pass.skiers do
+				skier.model:Destroy()
 			end
+			table.clear(pass.skiers)
+		else
+			stepSkiers(pass, t - ShuttleRules.DriveSeconds(CFG))
 		end
 	end
 end

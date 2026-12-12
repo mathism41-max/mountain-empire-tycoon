@@ -153,6 +153,7 @@ local EXPECTED_SPECS = {
 	"SceneEarnings.spec", -- 2026-12-12 : DEC-163, argent pendant « L'héritage », bilan de la scène, réparation après 2 achats
 	"GainFx.spec", -- 2026-12-12 : effet sur chaque gain (pieces qui volent, regroupement, plafond, mouvements reduits)
 	"Settings.spec",
+	"ShuttleR15.spec", -- 2026-12-12 midi (DEC-165) : passagers de la navette en vrais R15 (apparence des prochains visiteurs, sortie, marche, relais), chaussée du quai cachée
 	"SkillVisuals.spec",
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
 	"SpeedGuard.spec", -- 2026-12-11 : SEC-01, contrôle de vitesse (budget cumulé, montée, saut non annoncé, expulsion)
