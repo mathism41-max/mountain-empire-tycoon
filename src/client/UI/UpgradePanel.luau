@@ -43,6 +43,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
@@ -1051,6 +1052,21 @@ end
 -- suggérée, ou téléski après TBar1 (DEC-166). Faux hors du nouveau début.
 function UpgradePanel.AwakeningOffer(target: Target): boolean
 	return NewStartLayout.IsOn() and awakeningOffer(target)
+end
+
+-- Pièce au-dessus de laquelle flotte l'invite « Améliorer » (UI/Refonte -> WorldPrompt.AnchorAbove). Un téléski ou un
+-- télésiège tient gares, pylônes et câble dans le même modèle : le centre de sa boîte est à mi-ligne, à des centaines
+-- de studs (au-delà de la portée du BillboardGui : invite invisible, constat en Play du 2026-12-12 après TBar1). On
+-- prend donc la gare aval : poulie de Steve (HeritageKit/HeritagePulley), gare de l'Art (BottomStation) ou greybox
+-- (BottomHouse) ; sinon nil (ancrage au pivot = gare aval, TrackModels.CreateLift). Autres objets : le modèle entier.
+function UpgradePanel.AnchorPiece(target: Target): Instance?
+	local model = target.model
+	if model:GetAttribute(LATTR.LiftId) == nil then
+		return model
+	end
+	local kit = model:FindFirstChild(HeritageLiftRules.KitFolder)
+	local pulley = if kit then kit:FindFirstChild(HeritageLiftRules.PulleyName) else nil
+	return pulley or model:FindFirstChild("BottomStation") or model:FindFirstChild("BottomHouse")
 end
 
 -- Bouton choisi à l'ouverture : la ligne CONSEILLÉE par le serveur (attribut HintLine de l'objet, nouveau début, lot 3 :

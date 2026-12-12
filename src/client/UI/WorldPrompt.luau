@@ -99,6 +99,9 @@ local SMALL_TEXT = 18
 local APPEAR = 0.22
 local BREATHE = 0.9
 local NAME = "MET_WorldPrompt"
+-- Portée du BillboardGui : au-delà, Roblox ne le dessine plus. Un point d'ancrage plus loin que cela (DEC-166 : centre de
+-- la boîte d'un téléski, à mi-ligne) est traité comme hors de l'image : l'invite passe en bas de l'écran (DEC-018).
+local MAX_DISTANCE = 160
 
 local WorldPrompt = {}
 
@@ -184,7 +187,7 @@ local function build()
 		Adornee = attachment,
 		AlwaysOnTop = true,
 		LightInfluence = 0,
-		MaxDistance = 160,
+		MaxDistance = MAX_DISTANCE,
 		Size = UDim2.fromOffset(CANVAS.X, CANVAS.Y),
 		SizeOffset = Vector2.new(0, 0.5), -- bas de la toile sur le point d'ancrage : la pointe touche l'objet
 		ResetOnSpawn = false,
@@ -648,7 +651,7 @@ function place(newTarget: boolean)
 		viewport = Vector2.new(camera.ViewportSize.X, camera.ViewportSize.Y - inset.Y)
 		-- Même repère que AbsolutePosition (WorldToScreenPoint retire la barre de Roblox).
 		local point, visible = camera:WorldToScreenPoint(anchor)
-		onScreen = visible and point.Z > 0
+		onScreen = visible and point.Z > 0 and (anchor - camera.CFrame.Position).Magnitude <= MAX_DISTANCE
 		minPoint, maxPoint = WorldPromptRules.Rect(Vector2.new(point.X, point.Y), promptSize())
 	end
 	local margin = if mode == "Screen" then WorldPromptRules.Hysteresis else 0

@@ -461,7 +461,10 @@ local function refreshPrompt()
 				ready = affordable,
 				onPress = Refonte.Interact,
 				id = if building then `Upgrade:{building.id}` else "Upgrade",
-				anchor = if building then WorldPrompt.AnchorAbove(building.model, building.position) else nil,
+				-- Téléski : au-dessus de la gare aval, pas du centre de la ligne (UpgradePanel.AnchorPiece).
+				anchor = if building
+					then WorldPrompt.AnchorAbove(UpgradePanel.AnchorPiece(building), building.position)
+					else nil,
 			})
 		else
 			kind = nil
