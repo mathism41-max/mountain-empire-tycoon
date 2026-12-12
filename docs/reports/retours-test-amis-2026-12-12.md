@@ -70,3 +70,13 @@ Les coffres, les PNJ, le bar.
 - Le début est plus cohérent.
 - La cinématique est émouvante.
 - Les potes sont accros aux coffres.
+
+## Vitesse et véhicules (Mathis, 22 h 27 ; à confirmer avec lui avant de coder les gros points)
+1. **Vitesse à pied :** de petites améliorations modestes dans l'arbre de compétences, sans « Lamborghini » à pied. Retirer le bouton ×2 de test.
+2. **Bonus météo « vent arrière » :** idée validée, pour plus tard.
+3. **Pas de boost de vitesse donné seul** en cadeau. Certains objets de coffre peuvent apporter un bonus.
+4. **Les véhicules sont LE moyen d'aller vite**, avec une vitesse nettement plus grande selon la rareté (Légendaire rapide, Divin très rapide). Même principe pour les skis, trop lents aujourd'hui. Motoneige accessible plus tôt.
+5. **À la sortie d'un coffre**, un message clair : « X ajouté ! Appuie sur … pour l'utiliser ». Ou bien l'objet va directement dans la barre, avec un bouton « Essayer ».
+6. **Montrer que des skis et véhicules plus rapides existent :** vitesses par rareté visibles dans le coffre, ou un PNJ qui passe très vite.
+
+Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
