@@ -118,7 +118,7 @@ return function(test: TestKit.TestFn)
 			local old = before[key]
 			if old then
 				common += 1
-				Near((station.position - old.position).Magnitude, 0, 1e-6, `pas {key} immobile`)
+				Near((station.position - old.position).Magnitude, 0, 1e-3, `pas {key} immobile`) -- float32 des Vector2
 			end
 		end
 		True(common >= T.TrailMax - 2, "presque tous les pas restent")
