@@ -13,6 +13,8 @@
 -- dans Order. Le Lead doit brancher WelcomeBoost et appliquer TOUT PadPrices (aujourd'hui seule MulledWineStand est lue).
 -- Léa vers 6 min (créateur, 2026-12-12, NOUVEAU_DEBUT_ECONOMIE §13.8) : Léa (HireTickets) et Welcome8 avancées avant la
 -- buvette dans Order ; Léa 7 000 €, location niveau 2 9 500 €, 2e guichet 13 000 € (PadPrices).
+-- DEC-165 (test PS5 du créateur, 2026-12-12 midi) : TBar1 (1re amélioration du téléski, 500 €, débit +25 %) avancée
+-- juste après Welcome2, en PLAQUE AU SOL ; location 4 750 €, 2e guichet 14 500 € (NOUVEAU_DEBUT_ECONOMIE §13.9).
 -- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (section « NOUVEAU DÉBUT » :
 -- ce fichier doit être exactement NS_PROPOSAL). Changer une valeur ici = changer NS_PROPOSAL et relancer le script.
 -- Montants en euros entiers (DEC-126, même unité que Config/Economy) ; durées en secondes.
@@ -82,14 +84,16 @@ local EconomyNewStart = {
 	-- rythme des achats et le carnet à la même heure (la courbe B démarre au même endroit). Café : 3 clients au lieu de 5.
 	PadPrices = {
 		CafeCrepes = 3_000, -- 2 500 € (DEC-143) ; acheté vers 0:43 (3 clients payés double)
-		RentalCabin = 5_000, -- 800 € (Config) ; DEC-162 2 500 € ; DEC-163 : la part automatique arrive avant le service
+		RentalCabin = 4_750, -- 800 € (Config) ; DEC-162 2 500 € ; DEC-163 5 000 € (la part automatique arrive avant le
+		-- service) ; DEC-165 4 750 € (paie la moitié de TBar1, avancée juste après Welcome2)
 		MulledWineStand = 11_500, -- la buvette de droite : 9 000 € (DEC-143 point 1) ; placée après CafeCounter
 		CafeStove = 8_000, -- 4 500 € ; DEC-162 8 500 € ; DEC-163 8 000 € (attente avant la buvette < 45 s)
 		RentalLevel2 = 9_500, -- 5 500 € ; DEC-162 10 000 € ; Léa vers 6 min : 9 500 € (attente devant elle < 45 s)
 		-- Léa : 3 000 € ; DEC-162 11 500 € (10-12 min, DEC-137 point 8) ; créateur 2026-12-12 « un tout petit peu plus
 		-- tôt » : 7 000 €, vers 6 min pour le joueur moyen qui sert (le plus gros achat depuis le début : une vraie étape).
 		HireTickets = 7_000,
-		SecondCounter = 13_000, -- 6 000 € ; DEC-162 14 500 € ; Léa vers 6 min : 13 000 € (attente devant lui 57 -> 48 s)
+		SecondCounter = 14_500, -- 6 000 € ; DEC-162 14 500 € ; Léa vers 6 min 13 000 € ; DEC-165 14 500 € (TBar1 avancée :
+		-- sans lui, le flâneur prend son carnet trop tôt ; attente devant lui 48 -> 52 s, NOUVEAU_DEBUT_ECONOMIE §13.9)
 	},
 
 	-- Primes des objectifs pour un nouveau départ (total 6 000 €, le même qu'Economy.Objectives : déplacées, pas
@@ -132,8 +136,8 @@ local EconomyNewStart = {
 		"CafeCrepes",
 		"RentalCabin",
 		"Welcome2",
+		"TBar1", -- DEC-165 : 1re amélioration du téléski, PLAQUE AU SOL à la gare aval, vers 2:40 (après Welcome3 avant)
 		"Welcome3",
-		"TBar1",
 		"Welcome4",
 		"TBar2",
 		"TBar3",

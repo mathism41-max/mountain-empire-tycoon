@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-12 (v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.6 : DEC-165, 1re amélioration du téléski en plaque vers 2-3 min, §13.9 ; v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -620,3 +620,61 @@ Variantes simulées (Léa tout / moitié / jamais ; contrôles en échec) :
 `NewStart.spec` lisent `EconomyNewStart.Order` et `PadPrices` dans la Config (aucune valeur copiée) : à relancer.
 Conseils et répliques liés à Léa (Marcel, carte d'astuce `HintHire`) : à relire par la narration si l'un d'eux
 suppose « après la buvette » ou « vers 10 min ».
+
+### 13.9 DEC-165 : 1re amélioration du téléski en plaque vers 2-3 min (2026-12-12)
+
+Demande (test PS5 du créateur, midi, validée) : « beaucoup d'attente au téléski, et rien ne propose de l'améliorer avant
+tard ». Constat : la 1re amélioration du téléski **existe déjà** dans l'ordre du nouveau début : `TBar1` « Perches
+rapprochées », 500 €, ligne `Poles` de `Upgrades.TBar`, effet `LiftCapacity` +25 % (intervalle 9 s -> 7,2 s, 6,7 -> 8,3
+skieurs montés par minute). Elle tombait à 3:00 (moyen) et 3:30 (joueur qui sert la moitié, celui du test). Le plan du
+nouveau début (`NOUVEAU_DEBUT_PLAN_PRECIS.md` §7) en fait une pastille de la fiche du téléski, pas une plaque au sol : à
+vérifier par le Lead (§ « À coder » ci-dessous).
+
+**Ce qui change (Config/EconomyNewStart)**
+
+| Valeur | Avant | Après | Pourquoi |
+|---|---|---|---|
+| Order : TBar1 | après Welcome3 (7e) | **juste après Welcome2 (6e)** | 2:39 (moyen), 2:48 (moitié) |
+| PadPrices.RentalCabin | 5 000 € | **4 750 €** | paie la moitié de TBar1 avancée ; sans lui, attente de 17 s (rapide) entre 0:08 et 3:00 |
+| PadPrices.SecondCounter | 13 000 € | **14 500 €** (sa valeur de DEC-162) | le flâneur ne fait plus l'aller-retour arche -> téléski -> arche : son carnet passait 43 s plus tôt que la référence (tolérance 30 s) |
+| PadIncomePerSecond | — | inchangé (TBar1 absente = 0) | le téléski n'ajoute aucune recette : les clients paient au guichet (D11) ; afficher un gain en €/s serait faux |
+
+Prix de TBar1 inchangé (500 €) : c'est une pastille de ligne, son prix est celui de `Upgrades.TBar.Poles` (contrôle
+« aucun prix de pastille de ligne dans PadPrices »). Buvette 11 500 € et Léa 7 000 € : fixés par le créateur, jamais
+touchés.
+
+**Recherche** : TBar1 après le café (2:16), après la location (2:24), après Welcome2 (2:39) ; location 4 000 à 5 750 €,
+poêle 7 500 à 8 750 €, 2e guichet 13 000 à 15 000 €, location niv. 2 9 000 à 10 500 €. Après le café ou la location,
+au moins un contrôle échoue toujours (rapide 17-18 s entre 0:08 et 3:00, ou 0-10 min > 45 s, ou carnet du flâneur
+> 30 s plus tôt). **Seule combinaison qui passe tout : celle retenue.** Elle est au bord des seuils : tout changement
+de prix du début doit relancer le simulateur.
+
+**Avant / après (profil moyen)**
+
+| Joueur | TBar1 | Léa | Carnet | Plus longue attente 0-10 min |
+|---|---|---|---|---|
+| Sert tout | 3:00 -> **2:39** | 5:55 -> 5:54 | 12:03 -> 12:12 | 44 -> 45 s (à 9:26) |
+| Sert la moitié | 3:30 -> **2:48** | 7:56 -> 7:17 | 13:36 -> 13:11 | 49 -> 49 s |
+| Ne sert jamais | 6:23 -> 5:08 | 13:09 -> 12:56 | 18:54 -> 18:49 | 81 -> 81 s (0:13, inchangé) |
+
+Profils (servent tout) : rapide TBar1 2:15 -> 1:49 ; flâneur 3:30 -> 3:02. Coût : attente devant le 2e guichet 48 ->
+52 s (moyen, à 10:17) ; c'est le « temps mort vers 11 min » du créateur, traité dans `COURBE_EUROS_PAR_SECONDE.md`.
+
+**Contrôles ajoutés (economy_onboarding_sim)** : TBar1 entre 2:00 et 3:00 (moyen qui sert tout et qui sert la moitié),
+entre 1:30 et 3:45 (rapide, flâneur) ; TBar1 1re amélioration du téléski de l'ordre, après l'ouverture du téléski ;
+Léa et carnet à ±30 s d'avant DEC-165 (3 profils). Référence figée `NS_BEFORE_165` ; `NS_BEFORE_LEA6` garde la
+location à 5 000 €. Total : **65 contrôles, tous passent** (exécuté localement le 2026-12-12).
+
+**À coder (Lead)** :
+1. `TBar1` doit être une **plaque au sol** dans le nouveau début, à la gare aval du téléski de Steve (exception à
+   DEC-141 point 1, validée par DEC-165), comme `Welcome1` pour l'arche (`Config/NewStart.ArchGroundPads`). Vérifier
+   qu'elle a une place (`PadPlaces`, `spot = "EmileTBar"` ; la spec `NewStart.spec` dit aujourd'hui
+   `NewStartLayout.PadAt("TBar1", "TBar") == nil`, « règle de PadPlaces ») et que les pas guides y mènent.
+2. Achat : chemin existant `PadService.applyEffect` (effet `Step`) -> `UpgradeService.BuyStep(player, id du téléski
+   (objectIdFor "TBar"), "Poles", 500)`, 1re pastille de la ligne ; effet `LiftCapacity` +25 % lu par
+   `UpgradeRules.Effect(upgrades, "LiftCapacity")` dans `VisitorService` (cadence du téléski). Rien de nouveau côté
+   serveur, aucun identifiant sauvegardé nouveau.
+3. Plaque : nom « Perches rapprochées » (Strings existante) ; à la place du « +X €/s », un gain de débit
+   (« Téléski +25 % », ou « +1,7 skieur/min au téléski » au moment de l'achat) : choix ui-ux. `TBar2` à `TBar5` restent
+   des pastilles de la fiche (flèche « Améliorer »).
+4. Specs Luau (`NewStart.spec`) : relire l'ordre et `PadPrices` dans la Config (aucune valeur copiée) ; à relancer.
