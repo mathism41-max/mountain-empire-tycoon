@@ -103,3 +103,7 @@ Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
   - **ne pas trop regrouper les onglets**, le menu fusionné est trop long et on s'y perd ;
   - après 1 h, ses potes se trompent encore de menu et ont eu besoin de lui pour avancer.
 - **Objectif :** chaque action importante se trouve seule, en un appui.
+
+## Grand chalet, étape 6 sur 11 (capture d'un pote, 13/12 0 h)
+- Capture : `grand-chalet-etape6-2026-12-12.jpg`. Le haut du chalet est une énorme boîte de bardage bois, plate et sans toit, qui déborde largement du bâtiment. C'est peut-être un étage pas fini (échafaudage visible, toit aux étapes suivantes), mais la taille et le débord paraissent anormaux. À vérifier : modèle de l'étape 6 et échelle.
+- Même capture : 10,8 K €/s au niveau 64, et l'étape suivante (Bain nordique, 2,7 M €) affiche « encore 3:34 ».
