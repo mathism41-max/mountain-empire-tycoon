@@ -31,3 +31,42 @@ Tri : **B** = vrai bug, corrigé directement (règle du 11/12) ; **M** = changem
 
 ## Points positifs
 Les coffres, les PNJ, le bar.
+
+# Test solo de Mathis — 12/12 vers 22 h (partie neuve, 20 min, version publiée ce soir)
+
+## Économie (décisions de Mathis)
+- **Objectif :** €/s à 17 min = 800, alors que Mathis veut **au moins 10 000 €/s à 17 min**, avec des achats remboursés en 2 à 4 min. C'est l'entrée du plan d'économie revu (DEC-169 et DEC-171).
+- **Réglage :** un creux vers 3 min.
+- **Réglage :** encaisser avec Carré prend trop de temps.
+- **Réglage :** les plaques achètent tout de suite. Il faut un temps minimum sur la plaque.
+
+## Bugs
+- **B grave :** un coffre légendaire a débloqué la motoneige chromée, mais elle n'a pas été reçue ni rendue accessible.
+- **B :** sur le guide en écran gris, R3 (carte) ne marche pas ; Croix est obligatoire. Même cause que la touche du guide (diagnostic du 12/12).
+- **B :** la mise en grisé des quêtes ne marche pas bien.
+- **B :** impossible de passer la cinématique de l'arbre.
+- **B :** la plaque de Léa (7 000 €) n'est pas achetable, puis le devient.
+- **B :** la caisse à pièces est posée à côté de la caissière.
+- **B :** dans la cinématique, le calendrier ou panneau traverse le toit, et des lumières flottent sans poteaux.
+- **B :** des skieurs bloquent l'inspection de la clé.
+- **B/M :** on construit le casier à skis sans savoir où il apparaît.
+
+## Interface (décisions de Mathis, avec ui-ux)
+- Les images des plans dans Construire ne correspondent pas au résultat. Montrer le vrai résultat, voire une petite vidéo.
+- L'onglet Équipe n'est jamais présenté. Le mot « aimabilité » est incompréhensible.
+- Niveaux des bâtiments : afficher le gain en €/s, pas « +5 patience ». Montrer le gain en €/s avant chaque amélioration.
+- Mettre en valeur en bleu ce qui fait avancer, comme le panneau d'entrée.
+- Poser un petit carré « Améliorer » devant chaque bâtiment, comme la buvette de Steve, à la place du bouton flottant sur l'arche et de l'écran de la clôture qui s'ouvre de loin.
+- Le menu de vitesse ne sert à rien : le déplacer dans l'arbre de compétences.
+- Même après 1 h, les joueurs ouvrent tous les menus avant de trouver le bon.
+
+## Contenu et ressenti
+- La zone du village est trop vide.
+- D'après les potes, la musique endort trop.
+- Idée : des bulles drôles des PNJ face à la dameuse.
+
+## Points positifs
+- L'ordre de découverte des menus (Quêtes, puis Carte) est parfait.
+- Le début est plus cohérent.
+- La cinématique est émouvante.
+- Les potes sont accros aux coffres.
