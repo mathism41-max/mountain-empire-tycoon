@@ -19,6 +19,11 @@
 --   file unique des nouveautés (Controllers/NoveltyQueue : une nouveauté par minute, calme de 60 s après la
 --   cinématique) ; la réputation apparaît avec la Carte ; Construire apparaît au carnet (phase FreeBuild), jamais
 --   verrouillé avant.
+-- - DEC-164 (Léa vers 6 min, 2026-12-12, ui-ux) : avec input.leaGate (posé par UI/Refonte au nouveau début),
+--   Améliorations n'est PAS voulu à la fin de l'accueil mais à l'embauche de Léa (input.leaHired), où UI/Refonte le
+--   montre tout de suite avec son guide (UI/LeaUpgradeRules) : un seul écran grisé sur ce bouton, celui qui le relie à
+--   Léa. Repli : voulu StationFallbackSeconds après la fin de l'accueil si Léa n'est toujours pas embauchée (il passe
+--   alors par la file, comme avant). Sans leaGate : ordre d'avant (Quêtes, Carte, Améliorations).
 -- - Un bouton voulu mais pas encore montré (la file attend) apparaît quand même, AVEC son animation (rebond, son), après
 --   ForceSeconds de file LIBRE (QA 2026-12-12, I-1) : le temps de la réparation, de la cinématique et des calmes
 --   (input.held) ne compte pas ; le délai part donc de la fin du calme qui suit « L'héritage », pas de l'écriture de
@@ -36,6 +41,7 @@
 --   HudRevealRules.MarkShown(state, key, now?)         -- la file a donné son tour (animation jouée)
 --   HudRevealRules.Overdue(state, now): { string }     -- délai de secours expiré : à montrer (avec l'animation)
 --   HudRevealRules.NextForced(state, now): string?     -- le 1er en retard, s'il est temps (un par un)
+--   HudRevealRules.StationWanted(input, welcomeAt): boolean  -- DEC-164 : Améliorations voulu (Léa ou repli)
 
 export type Input = {
 	now: number,
@@ -45,6 +51,8 @@ export type Input = {
 	welcomeOver: boolean, -- attribut WelcomeOver
 	heritageSeen: boolean, -- « Heritage » dans l'attribut CinematicsSeen
 	held: boolean?, -- file des nouveautés retenue (réparation, cinématique, calme) : le délai de secours ne court pas
+	leaGate: boolean?, -- DEC-164 : Améliorations attend l'embauche de Léa (ou le repli StationFallbackSeconds)
+	leaHired: boolean?, -- Léa embauchée (attribut Crew, « Tickets=1… »)
 }
 
 export type State = {
@@ -58,6 +66,7 @@ export type State = {
 	order: { string },
 	shown: { [string]: boolean },
 	lastShownAt: number?, -- dernière apparition animée (MarkShown avec `now`)
+	welcomeAt: number?, -- 1er passage où l'accueil est fini (repli de leaGate)
 }
 
 local HudRevealRules = {}
@@ -72,6 +81,9 @@ HudRevealRules.CeilingSeconds = 420 -- plafond absolu depuis le moment où il es
 HudRevealRules.DecideSeconds = 1.5 -- attente après le chargement avant de décider « revient » ou « découvre »
 -- Écart minimal entre deux apparitions quand le délai de secours décide (le temps de lire la présentation du bouton).
 HudRevealRules.ForceSpacingSeconds = 25
+-- DEC-164 : avec leaGate, Améliorations est voulu à l'embauche de Léa, au plus tard ce temps après la fin de l'accueil
+-- (accueil vers 1:21, Léa vers 5:55 et 13:09 pour un joueur qui ne sert jamais au guichet : repli vers 9:20).
+HudRevealRules.StationFallbackSeconds = 480
 
 local MANAGED: { [string]: boolean } = {}
 for _, key in HudRevealRules.Keys do
@@ -90,6 +102,7 @@ function HudRevealRules.New(): State
 		order = {},
 		shown = {},
 		lastShownAt = nil,
+		welcomeAt = nil,
 	}
 end
 
@@ -116,6 +129,7 @@ function HudRevealRules.Update(state: State, input: Input): { string }
 		table.clear(state.freeFor)
 		state.lastNow = nil
 		state.lastShownAt = nil
+		state.welcomeAt = nil
 		table.clear(state.order)
 		table.clear(state.shown)
 	end
@@ -151,14 +165,27 @@ function HudRevealRules.Update(state: State, input: Input): { string }
 		end
 	end
 	if startOver(input) then
+		local welcomeAt = state.welcomeAt or input.now
+		state.welcomeAt = welcomeAt
 		for _, key in HudRevealRules.AfterWelcome do
-			want(state, key, input.now, out)
+			if key ~= "Station" or HudRevealRules.StationWanted(input, welcomeAt) then
+				want(state, key, input.now, out)
+			end
 		end
 	end
 	if input.phase == "FreeBuild" then
 		want(state, "Build", input.now, out)
 	end
 	return out
+end
+
+-- DEC-164 : Améliorations voulu maintenant ? Sans leaGate : oui (fin de l'accueil). Avec : à l'embauche de Léa, ou
+-- StationFallbackSeconds après la fin de l'accueil (`welcomeAt`).
+function HudRevealRules.StationWanted(input: Input, welcomeAt: number): boolean
+	if input.leaGate ~= true then
+		return true
+	end
+	return input.leaHired == true or input.now - welcomeAt >= HudRevealRules.StationFallbackSeconds
 end
 
 function HudRevealRules.Visible(state: State, key: string): boolean

@@ -88,6 +88,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
+local GuideSeenRules = require(Shared:WaitForChild("Utilities"):WaitForChild("GuideSeenRules"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
@@ -146,6 +147,8 @@ local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
 local UpgradeArrows = require(script.Parent:WaitForChild("UpgradeArrows"))
 local HudRevealRules = require(script.Parent:WaitForChild("HudRevealRules"))
+local LeaUpgradeRules = require(script.Parent:WaitForChild("LeaUpgradeRules"))
+local Spotlight = require(script.Parent:WaitForChild("Spotlight"))
 local UpgradeHintRules = require(script.Parent:WaitForChild("UpgradeHintRules"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
@@ -236,6 +239,8 @@ local hudReveal = HudRevealRules.New()
 -- HintTile<clé> du projecteur, test PS5 du 2026-12-11). Joueur qui revient : rien (ses boutons étaient déjà là).
 local introducedTiles: { [string]: boolean } = {}
 local TILE_HINTS = table.freeze({ "Journal", "Map", "Station", "Build" })
+-- DEC-164 (ui-ux, 2026-12-12) : à l'embauche de Léa, le bouton Améliorations et son guide (UI/LeaUpgradeRules).
+local leaMoment = LeaUpgradeRules.New()
 local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
@@ -979,6 +984,12 @@ local function noveltyHeld(): boolean
 	return false
 end
 
+-- Léa embauchée (attribut Crew, poste Tickets) : DEC-164.
+local function leaHired(): boolean
+	local tickets = RefonteView.Crew().Tickets
+	return tickets ~= nil and tickets.hired == true
+end
+
 -- Nouveau début : le bouton apparaît avec son animation (rebond depuis 60 %, son ; « Réduire les mouvements » : son
 -- seul), sa compagne aussi (la réputation avec la Carte).
 local function revealAnimated(key: string)
@@ -1003,6 +1014,9 @@ local function tickHudReveal()
 		welcomeOver = player:GetAttribute(ATTR.WelcomeOver) == true,
 		heritageSeen = heritageSeen(),
 		held = noveltyHeld(),
+		-- DEC-164 : Améliorations attend l'embauche de Léa (UI/LeaUpgradeRules le montre alors tout de suite).
+		leaGate = true,
+		leaHired = leaHired(),
 	})
 	for _, key in wanted do
 		if not table.find(pendingReveals, key) then
@@ -1022,6 +1036,52 @@ local function tickHudReveal()
 	end
 	for _, key in HudRevealRules.Keys do
 		RefonteHud.SetRevealed(key, HudRevealRules.Visible(hudReveal, key), false)
+	end
+end
+
+-- DEC-164 (demande du créateur, 2026-12-12) : juste après l'embauche de Léa, le bouton Améliorations apparaît tout de
+-- suite (avant la file des nouveautés, une fois) puis son guide « Léa tient le guichet. Améliore ta station ici ! »
+-- (notion HintTileStation du projecteur : une seule fois par profil, « déjà vu » sauvegardé). Jamais pendant une
+-- cinématique, un autre guide du projecteur, un déblocage ou une fenêtre : on attend la fin. Règles : UI/LeaUpgradeRules.
+local function tickLeaUpgrade()
+	local windowOpen = RefonteKit.OpenCount() > 0 or revealOpen()
+	local event = LeaUpgradeRules.Step(leaMoment, {
+		now = os.clock(),
+		ready = hudReveal.decided,
+		newStart = NewStartLayout.IsOn(),
+		leaHired = leaHired(),
+		busy = playing
+			or windowOpen
+			or Spotlight.Current() ~= nil
+			or Components.call(deps.cinematic, "IsPlaying") == true,
+		windowOpen = windowOpen,
+	})
+	if event == "Armed" then
+		-- Texte relié à Léa, seulement si le guide du bouton n'a jamais été vu (sinon il ne reviendra pas).
+		local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
+		local guides = GuideSeenRules.FromAttribute(player:GetAttribute(ATTR.GuidesSeen))
+		if seen.HintTileStation == nil and guides.HintTileStation == nil then
+			Spotlight.SetTextVariant("HintTileStation", "HintTileStationLea")
+		end
+		return
+	end
+	if event ~= "Show" and event ~= "RevealOnly" then
+		return
+	end
+	local index = table.find(pendingReveals, "Station")
+	if index then
+		table.remove(pendingReveals, index) -- passe avant la file des nouveautés
+	end
+	if not HudRevealRules.Visible(hudReveal, "Station") then
+		if event == "Show" then
+			revealAnimated("Station")
+		else
+			HudRevealRules.MarkShown(hudReveal, "Station", os.clock())
+			RefonteHud.SetRevealed("Station", true, true)
+		end
+	end
+	if event == "Show" then
+		introducedTiles.Station = true -- SpotlightBridge demande alors HintTileStation (s'il n'est pas déjà vu)
 	end
 end
 
@@ -1667,6 +1727,7 @@ function Refonte.Init(dependencies: Deps)
 				tryOfflineCard() -- avant le cadeau du jour (qui attend OfflineCard.IsPending)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
+				tickLeaUpgrade() -- avant tickReveals : Améliorations passe avant la file (DEC-164)
 				tickReveals()
 				tickSprintTip()
 				tickGroomGoal() -- lot U0-B : « Pistes damées n / N » pendant la mission 7.2
@@ -1763,11 +1824,13 @@ function Refonte.ToggleStation()
 		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
 		-- Juste après l'ouverture du village : ouverture sur l'onglet « Village » (« Montrer »).
 		-- Test PS5 du 2026-12-11 : 1re compétence à prendre -> ouverture sur l'Arbre (le guide y trouve son nœud).
+		-- DEC-164 : 1re ouverture après le guide de Léa -> onglet Équipe (Léa et ses qualités à améliorer).
+		local lea = LeaUpgradeRules.TakeOpenTab(leaMoment, os.clock())
 		local first = if SummitUi.TakeStationDot()
 			then "Summit"
 			elseif VillageUi.TakeStationDot() then "Village"
 			elseif SkillTreeView.WantsFirstSkill() then "Tree"
-			else nil
+			else lea
 		StationMenu.Open(first)
 	end
 end

@@ -52,11 +52,23 @@ Répliques d'événement : 6 s au moins après la précédente (elles accompagne
 
 Règles (`UI/HudRevealRules`, appliquées par `UI/Refonte` et `RefonteHud.SetRevealed`) :
 - **Toujours là** : l'argent (et ses skieurs), **Paramètres**.
-- **Nouveau joueur** : au début, rien d'autre. Après l'accueil (« L'héritage » vue, ou `WelcomeOver`) : **Quêtes**, puis **Carte** (avec la plaque de réputation), puis **Améliorations**, chacun à son tour dans la file unique des nouveautés (`Reveal:<clé>` : une nouveauté par minute, 60 s de calme après la cinématique ; Quêtes passe avant le carrousel, DEC-158 « vers 3:00 la 1re quête »). **Construire** apparaît au carnet (phase FreeBuild), jamais verrouillé avant. **Boutique** : après le 1er cadeau (DEC-156, inchangé). Niveau : `LevelVisible` (inchangé).
+- **Nouveau joueur** : au début, rien d'autre. Après l'accueil (« L'héritage » vue, ou `WelcomeOver`) : **Quêtes**, puis **Carte** (avec la plaque de réputation), à son tour ; **Améliorations** attend l'embauche de Léa (DEC-164, §5 bis), repli 480 s après la fin de l'accueil si Léa n'est toujours pas là (`HudRevealRules.StationFallbackSeconds`, par la file comme avant). Tour donné par la file unique des nouveautés (`Reveal:<clé>` : une nouveauté par minute, 60 s de calme après la cinématique ; Quêtes passe avant le carrousel, DEC-158 « vers 3:00 la 1re quête »). **Construire** apparaît au carnet (phase FreeBuild), jamais verrouillé avant. **Boutique** : après le 1er cadeau (DEC-156, inchangé). Niveau : `LevelVisible` (inchangé).
 - Animation d'apparition : rebond depuis 60 % (Back Out, 0,35 s) et son d'ouverture ; « Réduire les mouvements » : apparition directe, son seul.
 - Rien ne reste caché : un bouton voulu apparaît sans animation après 180 s si la file ne lui a pas donné son tour.
 - **Joueur qui revient** (accueil déjà fini au chargement, « L'héritage » déjà vue, ou carnet reçu) et drapeau éteint : **toute l'interface tout de suite**, sans animation, Construire verrouillé comme avant.
 - Décision prise au chargement du profil (`DataState = "Loaded"`) ; avant, les boutons gérés sont cachés (sous l'écran de chargement).
+
+## 5 bis. Le menu Améliorations à l'embauche de Léa (DEC-164, ui-ux, 2026-12-12)
+
+Demande du créateur : « lorsqu'on la débloque [Léa], il faut nous montrer le menu Amélioration ». Léa (7 000 €) arrive vers 5:55, juste après la 1re étoile, avant la buvette.
+Règles (`UI/LeaUpgradeRules`, branchées dans `UI/Refonte.tickLeaUpgrade` ; spec `tests/unit/LeaUpgrade.spec`) :
+- **Déclencheur** : l'attribut `Crew` passe à « Tickets=1 » **pendant la session** (nouveau début allumé). La base est lue quand l'interface est décidée (1,5 s après le chargement) : Léa déjà embauchée au chargement = rien.
+- **Tout de suite** : le bouton Améliorations apparaît avec son rebond (« Réduire les mouvements » : son seul), **avant la file des nouveautés**, une fois. Puis son guide : écran grisé sur le bouton, sa touche (croix haut / N), « **Léa tient le guichet. Améliore ta station ici !** » (`Strings.Spotlight.HintTileStationLea`, anglais dans `English`).
+- **Pas de conflit** : jamais pendant une cinématique, un autre guide du projecteur (y compris celui de la plaque de Léa, rangé au tour suivant), un déblocage ou un coffre à l'écran, ni une fenêtre ouverte : on attend la fin. Le guide lui-même passe par `SpotlightController` (notion `HintTileStation` : 3 s, file des nouveautés non rythmée, « Compris » d'un appui).
+- **Une seule fois par profil** : c'est la notion `HintTileStation` (bit du champ `guides`, `GuideSeenRules`). Comme Améliorations n'apparaît plus avant Léa, il n'y a qu'**un** écran grisé de présentation sur ce bouton. Guide déjà vu : le bouton apparaît, sans guide.
+- **Appui** (Croix sur le bouton éclairé, N, croix haut, clic, toucher) : Ma station s'ouvre sur l'onglet **Équipe** (Léa et ses qualités à améliorer), dans les 90 s après le guide, une fois ; l'Arbre garde la priorité si la 1re compétence est à prendre (guide `HintSkill`).
+- **Embauche depuis une fenêtre** (onglet Équipe) : le joueur connaît déjà le menu : le bouton apparaît à la fermeture, sans guide.
+- **Joueur qui revient** (tous ses boutons déjà là) et qui embauche Léa pendant cette session : guide seulement, s'il ne l'a jamais vu.
 
 Paramètres à la manette : **croix bas** (exploration), P au clavier, engrenage en tactile. **Options / Start est réservé par Roblox** (il ouvre le menu Roblox, constaté le 2026-12-06, `Config/InputActions`) : on ne peut pas s'en servir.
 Les raccourcis (R3 pour la carte, Triangle pour Construire) restent actifs avant l'apparition de leur bouton.
@@ -66,6 +78,7 @@ Les raccourcis (R3 pour la carte, Triangle pour Construire) restent actifs avant
 1. Profil neuf : `MET_Debug:Invoke("TrialProfile", true)`, puis Play. Au début : argent, skieurs et Paramètres seulement (colonne de gauche vide, pas de réputation).
 2. Pas bleus : arche → guichet en passant devant le café ; guichet → café : à rebours (court) ; gare aval → buvette ; buvette → café par l'arche.
 3. Répliques N1, N2 (achat de la plaque skieurs), N4, N3, N5, N6, N8 dans l'ordre du jeu, en bas, sans bouton.
-4. Après « L'héritage » et la minute de calme : Quêtes, puis Carte + réputation, puis Améliorations, une par minute, avec le rebond. « Réduire les mouvements » : sans rebond.
+4. Après « L'héritage » et la minute de calme : Quêtes, puis Carte + réputation, une par minute, avec le rebond ; Améliorations seulement à l'embauche de Léa (point 7). « Réduire les mouvements » : sans rebond.
 5. Clic ou toucher sur l'arche entourée : la fiche de l'arche s'ouvre.
 6. Ancien profil (`TrialProfile false`, Play) : toute l'interface tout de suite.
+7. DEC-164 : profil neuf, `MET_Debug:Invoke("PadsUntil", "Welcome8")` (ou jouer jusque-là), puis acheter **à pied** la plaque « Embaucher Léa » : Quêtes et Carte sont là, pas Améliorations ; à l'achat, Améliorations rebondit tout de suite, puis 3 s après l'écran grisé « Léa tient le guichet. Améliore ta station ici ! » ; Croix : Ma station s'ouvre sur l'onglet Équipe. Rejouer (Stop, Play) : rien. `PadsUntil "HireTickets"` marche aussi (Léa achetée par la commande pendant la session).

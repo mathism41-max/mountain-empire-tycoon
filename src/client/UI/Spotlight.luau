@@ -29,6 +29,7 @@
 --   Spotlight.SetDevice(device)
 --   Spotlight.SkipClicked : Signal<()>
 --   Spotlight.TextOf(id): string
+--   Spotlight.SetTextVariant(id, key?)                               -- DEC-164 : autre texte de Strings.Spotlight
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -97,8 +98,19 @@ local function factor(): number
 	return math.clamp(height / 720, 0.8, 2)
 end
 
+-- DEC-164 (ui-ux, 2026-12-12) : texte d'une aide remplacé par une autre entrée de Strings.Spotlight (ex. le guide du
+-- bouton Améliorations relié à Léa : HintTileStation -> HintTileStationLea). nil : texte normal.
+local variants: { [string]: string } = {}
+
+function Spotlight.SetTextVariant(id: string, key: string?)
+	if key ~= nil and typeof((Strings.Spotlight :: any)[key]) ~= "string" then
+		return
+	end
+	variants[id] = key
+end
+
 function Spotlight.TextOf(id: string): string
-	local value = (Strings.Spotlight :: any)[id]
+	local value = (Strings.Spotlight :: any)[variants[id] or id]
 	return if typeof(value) == "string" then value else ""
 end
 

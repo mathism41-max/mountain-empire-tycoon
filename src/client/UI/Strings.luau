@@ -5326,6 +5326,8 @@ Strings.Spotlight = deepFreeze({
 	HintTileJournal = "Tes quêtes : objectifs et récompenses",
 	HintTileMap = "La carte : toute ta vallée",
 	HintTileStation = "Améliorations : fais grandir ta station",
+	-- DEC-164 (ui-ux, 2026-12-12) : même guide, montré juste après l'embauche de Léa (UI/LeaUpgradeRules) ; 8 mots.
+	HintTileStationLea = "Léa tient le guichet. Améliore ta station ici !",
 	HintTileBuild = "Construire : pistes, remontées, bâtiments",
 	-- 2e essai du créateur (2026-12-10) : « Passer » seul ne disait pas ce qu'il passe. Le bouton n'est montré que
 	-- pendant l'aide (faisceau et bulle, ou écran grisé), jamais pendant le jeu normal.
@@ -5345,6 +5347,7 @@ Strings.Spotlight = deepFreeze({
 		HintTileJournal = "Your quests: goals and rewards",
 		HintTileMap = "The map: your whole valley",
 		HintTileStation = "Upgrades: grow your resort",
+		HintTileStationLea = "Léa runs the ticket booth. Upgrade your resort here!",
 		HintTileBuild = "Build: slopes, lifts, buildings",
 		Skip = "Got it",
 		SkipKeyboard = "Got it (Space)",
