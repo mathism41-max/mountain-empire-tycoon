@@ -11,7 +11,9 @@
 -- - Trajets reconstruits localement depuis les attributs répliqués de la station (gares du téléski, points de la
 --   piste, position et rotation de la location et du café) ; hauteur par rayon vertical sur le Terrain (cache).
 --   Entre deux instantanés, l'avancement d'une étape minutée est extrapolé (durée et TimeScale connus).
--- - Bulles (Strings.Bubbles) : 4 au plus à la fois. Pièces : forfaits à la gare aval, locations devant la location,
+-- - Bulles (Strings.Bubbles) : UNE seule à la fois, au moins 8 s sans bulle entre deux, aucune pendant une réplique
+--   (bande des sous-titres) ni un écran grisé (UI/Spotlight) : règle UI/NpcBubbleRules (test PS5 du 2026-12-12 midi,
+--   « trop de choses à l'écran » ; ui-ux). Pièces : forfaits à la gare aval, locations devant la location,
 --   chocolats devant le café (montant cumulé de la seconde).
 -- - Aucun instantané depuis 3 s (fenêtre fermée, autre vallée, station fermée) : figurants masqués.
 -- - Critère 19c (risque QA R3, 2026-12-06) : un figurant ou une pièce inutilisé est RANGÉ HORS du Workspace
@@ -103,6 +105,9 @@ local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForCh
 local VisitorExtras = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("VisitorExtras"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local NpcBubbleRules = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("NpcBubbleRules"))
+local Spotlight = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Spotlight"))
+local SubtitleBar = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("SubtitleBar"))
 local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
@@ -202,7 +207,7 @@ local VATTR = ClientContract.ValleyAttributes
 
 local FOLDER_NAME = "MET_Visitors"
 local SNAPSHOT_TIMEOUT = 3
-local MAX_BUBBLES = 4
+local bubbleGate = NpcBubbleRules.NewState() -- une seule bulle dans toute la station (UI/NpcBubbleRules)
 local COIN_POOL = 8
 local COIN_SECONDS = 1.8
 local SNAP_DISTANCE = 60
@@ -1374,7 +1379,8 @@ local function update(dt: number)
 		end
 	end
 	inspectorId = inspector
-	local bubbles = 0
+	local bubbleCandidates: { NpcBubbleRules.Candidate } = {}
+	local bubbleBodies: { [number]: any } = {}
 	local elapsed = now - receivedAt
 	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
 	local footprints = groomerFootprints(geo)
@@ -1602,16 +1608,23 @@ local function update(dt: number)
 		figure.position = position
 		noteInside(figure, geo, position, if seated then NO_FOOTPRINTS else footprints)
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil
-		if tipReply ~= nil and now < tipReply.untilClock then
-			bubbleText = tipReply.text -- coffres v7 : la réplique passe avant la bulle habituelle
+		local replying = tipReply ~= nil and now < tipReply.untilClock
+		if replying then
+			bubbleText = (tipReply :: any).text -- coffres v7 : la réplique passe avant la bulle habituelle
 		end
-		if bubbleText and bubbles < MAX_BUBBLES then
-			bubbles += 1
+		if bubbleText then
 			body.bubbleText.Text = bubbleText
-			body.bubble.Enabled = true
+			table.insert(bubbleCandidates, { id = visitor.id, distance = distance, reply = replying })
+			bubbleBodies[visitor.id] = body
 		else
 			body.bubble.Enabled = false
 		end
+	end
+	-- Une seule bulle à la fois (UI/NpcBubbleRules) : jamais pendant une réplique ni un écran grisé.
+	local calm = not SubtitleBar.IsShown() and Spotlight.Current() == nil
+	local chosen = NpcBubbleRules.Step(bubbleGate, now, calm, bubbleCandidates)
+	for id, bubbleBody in bubbleBodies do
+		bubbleBody.bubble.Enabled = id == chosen
 	end
 	for _, figure in free do
 		figure.distance = nil

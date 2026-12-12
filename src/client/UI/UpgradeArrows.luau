@@ -41,6 +41,7 @@ local GuideUi = require(Shared:WaitForChild("Config"):WaitForChild("GuideUi"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CloseLabelRules = require(script.Parent:WaitForChild("CloseLabelRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -465,8 +466,13 @@ local function step()
 		end)
 		local count = if hint == nil and awakening then 0 else UpgradePanel.AffordableCount(target)
 		local state = UpgradeHintRules.ArrowState(hint, count, awakening)
+		local distance = if feet then RefonteView.Flat(feet, target.position) else 0
+		-- Test PS5 du 2026-12-12 midi (« trop de choses à l'écran ») : casiers et autres genres « de près » : flèche
+		-- seulement à CloseLabelRules.Studs du joueur (à plat).
+		if state and not CloseLabelRules.Shown(target.kind, if feet then distance else nil) then
+			state = nil
+		end
 		if state then
-			local distance = if feet then RefonteView.Flat(feet, target.position) else 0
 			wanted[model :: Model] = { state = state, count = count, distance = distance }
 			if state == "Pulse" and distance < pulseDistance then
 				pulseModel, pulseDistance = model :: Model, distance
