@@ -21,6 +21,10 @@
 --   NewStartProgression.LiftGainPercent(id, on): number    -- DEC-165 : « Téléski +25 % » d'une plaque de débit (0 sinon)
 --   NewStartProgression.IsLiftGroundPad(id, on): boolean   -- DEC-166 : seule plaque au sol du téléski (TBar1)
 --   NewStartProgression.LiftSheetOpen(lines, on): boolean  -- DEC-166 : menu Améliorer du téléski ouvert pendant le Réveil
+--   NewStartProgression.TailPads: { string }               -- DEC-166 : plaques de l'ordre après le carnet (2e guichet)
+--   NewStartProgression.IsTailPad(id, on): boolean
+--   NewStartProgression.TailPad(onboarding, on): PadSpec?  -- plaque d'après le carnet à poser (Réveil fini)
+--   NewStartProgression.CanBuy(id, onboarding, stars, on)  -- PadRules.CanBuy + plaque d'après le carnet
 
 local EconomyNewStart = require(script.Parent.Parent.Config.EconomyNewStart)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
@@ -167,8 +171,88 @@ end
 
 local NEW_CONFIG: ProgressionConfig = build()
 
+-- DEC-166 (Play du 2026-12-12) : plaques de EconomyNewStart.Order placées APRÈS le carnet (2e guichet). L'achat du
+-- carnet passe la phase à "FreeBuild" (PadService), ce qui coupait toutes les plaques du Réveil (PadRules.IsActive) :
+-- elles restent posées et achetables, une à la fois dans l'ordre, après le carnet. Les autres plaques d'après le carnet
+-- (AfterNotebook, coupées, hors de l'ordre) ne changent pas.
+local TAIL: { string } = {}
+do
+	local byId: { [string]: PadSpec } = {}
+	for _, spec in NEW_CONFIG.Pads do
+		byId[spec.id] = spec
+	end
+	local afterNotebook = false
+	for _, id in EconomyNewStart.Order do
+		local spec = byId[id]
+		if afterNotebook and spec ~= nil and not PadRules.IsDisabled(spec, NEW_CONFIG) then
+			table.insert(TAIL, id)
+		elseif spec ~= nil and spec.effect == "Notebook" then
+			afterNotebook = true
+		end
+	end
+end
+table.freeze(TAIL)
+NewStartProgression.TailPads = TAIL
+
+local NOTEBOOK_ID: string? = nil
+for _, spec in NEW_CONFIG.Pads do
+	if spec.effect == "Notebook" then
+		NOTEBOOK_ID = spec.id
+		break
+	end
+end
+
 function NewStartProgression.Config(on: boolean): ProgressionConfig
 	return if on then NEW_CONFIG else EconomyProgression
+end
+
+-- Plaque de l'ordre placée après le carnet (DEC-166) ? Faux drapeau éteint.
+function NewStartProgression.IsTailPad(id: unknown, on: boolean): boolean
+	return on and typeof(id) == "string" and table.find(TAIL, id) ~= nil
+end
+
+-- Plaque d'après le carnet à poser maintenant : drapeau allumé, Réveil FINI (PadRules.IsActive faux), carnet acheté ;
+-- la première plaque de TailPads non achetée. nil sinon (pendant le Réveil, PadRules.Shown la pose déjà).
+function NewStartProgression.TailPad(onboarding: Refonte.OnboardingData, on: boolean): PadSpec?
+	if not on or NOTEBOOK_ID == nil or PadRules.IsActive(onboarding, NEW_CONFIG) then
+		return nil
+	end
+	if onboarding.pads[NOTEBOOK_ID :: string] == nil then
+		return nil
+	end
+	for _, id in TAIL do
+		if onboarding.pads[id] == nil then
+			return PadRules.Spec(id, NEW_CONFIG)
+		end
+	end
+	return nil
+end
+
+-- Achat d'une plaque : PadRules.CanBuy, plus la plaque d'après le carnet (refus "Phase" levé pour elle seule ;
+-- "Locked" si sa condition n'est pas remplie, ou si ce n'est pas la prochaine de TailPads).
+function NewStartProgression.CanBuy(
+	id: string,
+	onboarding: Refonte.OnboardingData,
+	stars: number,
+	on: boolean
+): (boolean, string?, PadSpec?)
+	local config = NewStartProgression.Config(on)
+	local ok, refusal, spec = PadRules.CanBuy(id, onboarding, stars, config)
+	if ok or refusal ~= "Phase" or not NewStartProgression.IsTailPad(id, on) then
+		return ok, refusal, spec
+	end
+	local tailSpec = PadRules.Spec(id, config)
+	if onboarding.pads[id] ~= nil then
+		return false, "Owned", tailSpec
+	end
+	local tail = NewStartProgression.TailPad(onboarding, on)
+	if tail == nil then
+		return false, "Phase", tailSpec
+	end
+	if tail.id ~= id or PadRules.Condition(tail, onboarding, stars) ~= "" then
+		return false, "Locked", tailSpec
+	end
+	return true, nil, tail
 end
 
 function NewStartProgression.Spec(id: unknown, on: boolean): PadSpec?

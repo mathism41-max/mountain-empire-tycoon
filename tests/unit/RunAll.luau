@@ -149,6 +149,7 @@ local EXPECTED_SPECS = {
 	"SaveV8.spec",
 	"SerialRules.spec", -- 2026-12-09 : numéros de série des diamants givrés (collection v6, point 4)
 	"SaveV9.spec",
+	"SecondCounter166.spec", -- 2026-12-12 : DEC-166, plaque du 2e guichet posée et achetable après le carnet (seule)
 	"SaveV19.spec", -- 2026-12-09 : schéma v19 (versions par paires, refus d'un serveur plus ancien, longueur de l'ordre figé, historique)
 	"SceneEarnings.spec", -- 2026-12-12 : DEC-163, argent pendant « L'héritage », bilan de la scène, réparation après 2 achats
 	"GainFx.spec", -- 2026-12-12 : effet sur chaque gain (pieces qui volent, regroupement, plafond, mouvements reduits)
