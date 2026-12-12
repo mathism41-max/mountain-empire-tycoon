@@ -1198,13 +1198,20 @@ def ns_waits_open(res, end=600, upto=None):
     return out
 
 
-def ns_pad_income(prop=None):
+NS_PAYBACK_MAX_S = 600   # au-delà de 10 min de remboursement, la plaque montre son prix seul (« +1,1 €/s » décourage)
+
+
+def ns_pad_income(prop=None, prices=None, payback_max=NS_PAYBACK_MAX_S):
     """DEC-163 : €/s qu'ajoute chaque plaque de l'ordre (Config/EconomyNewStart.PadIncomePerSecond), joueur moyen qui
     suit la Lueur, SANS coup de pouce : recette théorique = arrivées/min × dépense d'un client (forfait + moitié des
     clients à la location + part café × prix + part buvette × prix), en euros (unité stockée, UnitsPerEuro = 1) par
     seconde, au dixième. Welcome1 lance la navette (de 0 au débit de base) ; Léa (HireTickets) = la part du guichet qui
     devient automatique, (1 - AutoShare) × recette ; plaques sans recette directe (téléski, guichet, apparence, carnet) :
-    absentes (0)."""
+    absentes (0). Retour du Play (2026-12-12) : avec `prices`, une plaque remboursée en plus de `payback_max` s
+    (prix / gain, sans coup de pouce) est retirée : un « +1,1 €/s » sous 3 000 € dit « ça ne vaut rien ». Effets
+    indirects vérifiés : café (satisfaction +10 contre -5 sans café : 1re étoile plus tôt = prime unique, pas un débit ;
+    étoiles 4 et 5 seulement pour les arrivées) et location (avant elle, les skieurs arrivent équipés : aucun client perdu
+    à rattraper) : aucun gain par seconde en plus."""
     prop = prop or NS_PROPOSAL
     s = {"arr": 0.0, "rental": False, "rp": 300, "pts": 0, "cp": 200, "buv": False}
 
@@ -1234,7 +1241,7 @@ def ns_pad_income(prop=None):
         gain = (rate() - before) / 60
         if pid == "HireTickets" and prop.get("auto") is not None:
             gain = (1 - prop["auto"]) * rate() / 60
-        if gain > 0:
+        if gain > 0 and (prices is None or prices[pid] / gain <= payback_max):
             out[pid] = round(gain, 1)
     return out
 
@@ -1302,7 +1309,11 @@ def ns_dec163_checks(pads, chk, prof):
     print(f" [OBJECTIF {tag}] joueur qui ne sert jamais : un achat toutes les 60 s au plus de 0 à 10 min : {wj10[0]} s à "
           f"{mmss(wj10[1])} (avec 100 % automatique : "
           f"{max(ns_waits_open(ns_simulate(ns_scenario(pads, serve='jamais', auto=1.0))))[0]} s)")
-    inc = ns_pad_income()
+    prices = {k: v["price"] for k, v in ns_scenario(pads)["by_id"].items()}
+    full = ns_pad_income()
+    inc = ns_pad_income(prices=prices)
+    print(" Retirées (remboursement > 10 min sans coup de pouce, prix seul) : " + ", ".join(
+        f"{k} {full[k]:g} €/s pour {prices[k]} € ({prices[k] / full[k] / 60:.0f} min)" for k in full if k not in inc))
     print(" €/s ajoutés par plaque (PadIncomePerSecond, sans coup de pouce) : "
           + ", ".join(f"{k} {v:g}" for k, v in inc.items()))
     cfg_inc = ns_config_pad_income()

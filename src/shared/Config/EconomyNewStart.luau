@@ -51,11 +51,14 @@ local EconomyNewStart = {
 	-- moyen qui suit l'ordre conseillé. Welcome1 lance la navette (0 -> débit de base). HireTickets (Léa) = la part du
 	-- guichet qui devient automatique : (1 - AutoShare) × recette au moment de l'embauche. Plaques sans recette directe
 	-- (téléski TBar*, OpenSlope, caisse, terminal, 2e guichet, apparence, carnet, garage, dameuse) : absentes = 0.
+	-- Retour du Play (2026-12-12) : RETIRÉES les plaques remboursées en plus de 10 min (prix / gain, sans coup de pouce),
+	-- qui montrent leur prix seul : café 1,1 €/s pour 3 000 € (45 min), location 5,4 pour 5 000 € (15 min), buvette
+	-- 14,8 pour 11 500 € (13 min), poêle 7,4 pour 8 000 € (18 min), location niv. 2 5,9 pour 10 000 € (28 min).
+	-- Effets indirects vérifiés, aucun débit en plus : satisfaction du café (1re étoile plus tôt = prime unique), skieurs
+	-- équipés avant la location (aucun client perdu à rattraper).
 	-- Contrôle Config <-> simulation : economy_onboarding_sim (ns_pad_income).
 	PadIncomePerSecond = {
 		Welcome1 = 18.1,
-		CafeCrepes = 1.1,
-		RentalCabin = 5.4,
 		Welcome2 = 11.1,
 		Welcome3 = 16.1,
 		Welcome4 = 5.5,
@@ -63,12 +66,9 @@ local EconomyNewStart = {
 		Welcome6 = 16.4,
 		Welcome7 = 20.7,
 		CafeCounter = 11.8,
-		Buvette = 14.8,
 		Welcome8 = 33,
 		NewSkis = 4.7,
-		CafeStove = 7.4,
 		Welcome9 = 44.6,
-		RentalLevel2 = 5.9,
 		HireTickets = 133.6,
 		Welcome10 = 57.7,
 	},
