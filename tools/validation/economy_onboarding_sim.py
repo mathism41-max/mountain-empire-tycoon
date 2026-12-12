@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import math
 import os
+import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -843,6 +844,10 @@ def ns_simulate(sc):
           "buvette": False, "hired": False, "staff": 0, "equip": 1.0, "cafe_t": None, "look_ready": None,
           "look_done": False, "party_until": -1, "carnet": None, "arch": 0}
     staff_acc = 0.0
+    tips, golden, rng = prop.get("tips"), prop.get("gold"), prop.get("rng")
+    tipst = {"last": -10_000, "any": False}
+    tip_log, served_t, gold_log = [], [], []
+    gold_next = [golden["first_s"] + rng.uniform(-1, 1) * golden["jitter_s"]] if golden else [None]
     lift_open, lift_q, lift_acc, lift_q_max_after = False, 0, 0.0, 0
     lost_rental = 0
     cine_start = cine_end = None
@@ -864,7 +869,7 @@ def ns_simulate(sc):
             st["primes"] += PR[key]
             rewards.append(t)
 
-    def client_value(need):
+    def client_parts(need):
         price = PASS_CENTS + (fx["rental_price"] if (need and fx["rental"]) else 0)
         price += round(fx["cafe_pts"] / 100 * fx["cafe_price"])
         price += round(NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE) if fx["buvette"] else 0
@@ -873,7 +878,64 @@ def ns_simulate(sc):
         mult = ns_welcome(prop, bought, t)
         if t < fx["party_until"]:
             mult = max(mult, 2)
+        return price, mult
+
+    def client_value(need):
+        price, mult = client_parts(need)
         return round(price * mult)
+
+    def tip_bonus(need, gold):
+        """DEC-167 (2026-12-12, §14) : pourboire à paliers et car doré, tirés ICI (côté serveur dans le jeu), au moment où le
+        client est SERVI (joueur ou Léa). « Le plus fort s'applique » : le multiplicateur du client devient
+        max(coup de pouce ou Fête, pourboire, car doré) ; le bonus est la différence avec le client normal. Retourne
+        (bonus, palier du pourboire ou 0)."""
+        if not tips and not gold:
+            return 0, 0
+        price, mult0 = client_parts(need)
+        eff, tier = mult0, 0
+        if gold:
+            eff = max(eff, golden["mult"])
+        if tips and (t - tipst["last"]) >= tips["gap_s"]:
+            u = rng.random()
+            acc_p = 0.0
+            for m, pr in tips["tiers"]:          # du plus rare au plus fréquent
+                acc_p += pr
+                if u < acc_p:
+                    tier = m
+                    break
+            n_served = st["served"] + 1
+            if n_served < tips["first_at"]:
+                tier = 0                          # aucun pourboire avant le K-ième client servi (1er client = 1er moment)
+            elif n_served == tips["first_at"] and not tipst["any"]:
+                tier = max(tier, tips["first_mult"])   # le K-ième client servi donne toujours un pourboire (au moins ×5)
+            # Plafond par palier, en minutes de recette théorique de la station : un palier trop gros pour le moment est
+            # RÉTROGRADÉ au palier du dessous (jamais payé moins que son affichage : « ×25 » = 25 fois le client).
+            for m in sorted(tips.get("caps", {}), reverse=True):
+                if tier == m and round(price * max(eff, m)) - round(price * mult0) > tips["caps"][m] * theo_rate_per_min():
+                    lower = [x for x, _p in tips["tiers"] if x < m]
+                    tier = max(lower) if lower else 0
+            if tier:
+                eff = max(eff, tier)
+                tipst["any"], tipst["last"] = True, t
+        bonus = round(price * eff) - round(price * mult0)
+        return max(0, bonus), tier
+
+    def theo_rate_per_min():
+        spend = (PASS_CENTS + (0.5 * fx["rental_price"] if fx["rental"] else 0) + fx["cafe_pts"] / 100 * fx["cafe_price"]
+                 + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if fx["buvette"] else 0))
+        return (BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend * ns_welcome(prop, bought, t)
+
+    def by_plate_count(bonus):
+        """Combien des prochaines plaques de l'ordre le bonus SEUL achèterait d'un coup (contrôle « pas plus de 2 »)."""
+        n, left = 0, bonus
+        for pid in order:
+            if pid in bought:
+                continue
+            if by_id[pid]["price"] > left:
+                break
+            left -= by_id[pid]["price"]
+            n += 1
+        return n
 
     def credit(amount):
         nonlocal m_earned
@@ -884,10 +946,15 @@ def ns_simulate(sc):
 
     def pay():
         nonlocal lift_q, m_served
-        need, rest, _w = queue.pop(0)
+        need, rest, _w, gold = queue.pop(0)
         # DEC-163 : la part automatique est déjà versée à l'arrivée au guichet ; le service verse le reste (`rest`).
         # Sans part automatique (avant DEC-163) : tout au service, prix calculé à cet instant (comme avant).
-        credit(client_value(need) if rest is None else rest)
+        # DEC-167 : pourboire à paliers / car doré = bonus versé AVEC le service (jamais pour un client qui part sans).
+        bonus, tier = tip_bonus(need, gold)
+        credit((client_value(need) if rest is None else rest) + bonus)
+        if bonus > 0:
+            tip_log.append((t, tier, bonus, gold, round(theo_rate_per_min()), by_plate_count(bonus)))
+        served_t.append(t)
         st["served"] += 1
         m_served += 1
         lift_q += 1
@@ -897,16 +964,16 @@ def ns_simulate(sc):
             if st["after_cafe"] == 1:
                 ev.setdefault("Counter", t)
 
-    def arrive_counter(need):
+    def arrive_counter(need, gold=False):
         # DEC-163 : le client verse la part automatique (AutoShare) en arrivant au guichet ; le reste attend le service.
         if auto is None:
-            queue.append([need, None, 0])
+            queue.append([need, None, 0, gold])
             return
         full = client_value(need)
         part = round(full * auto)
         credit(part)
         st["auto"] += part
-        queue.append([need, full - part, 0])
+        queue.append([need, full - part, 0, gold])
         while not auto_wait and not fx["hired"] and len(queue) > QUEUE_PAUSE:
             leave_unserved(queue[0])
 
@@ -993,6 +1060,16 @@ def ns_simulate(sc):
         log.append((t, pid, p["price"], st["money"], BASE_ARRIVALS * fx["arr"]))
 
     for t in range(0, NS_T_MAX + 1):
+        # DEC-167 : car doré = un groupe de `size` skieurs arrive d'un coup (pris sur les arrivées normales : même nombre
+        # de clients, jamais plus), tous payent le multiplicateur du car (le plus fort s'applique).
+        if golden and gold_next[0] is not None and t >= gold_next[0] and "Welcome1" in bought and t >= idle_until:
+            size = max(golden["size_min"], math.ceil(BASE_ARRIVALS * fx["arr"] / golden["size_div"]))
+            gold_log.append((t, size))
+            acc -= size
+            for _ in range(size):
+                n_arr += 1
+                walking.append([WALK_IN_S, n_arr % 2 == 0 and (fx["rental"] or not prop["equipped_before_rental"]), True])
+            gold_next[0] = t + golden["every_s"] + rng.uniform(-1, 1) * golden["jitter_s"]
         # Arrivées (accumulateur existant), à partir de Welcome1 (navette)
         if "Welcome1" in bought:
             # DEC-163, file plafonnée (auto_wait == 0) : plus de pause des arrivées ; le plus ancien client de la file
@@ -1012,7 +1089,7 @@ def ns_simulate(sc):
                 if w[1] and not fx["rental"]:
                     lost_rental += 1
                 else:
-                    arrive_counter(w[1])
+                    arrive_counter(w[1], len(w) > 2 and w[2])
         # DEC-163 : avant Léa, un client pas servi attend `auto_wait` s puis va skier avec la seule part automatique
         # (il ne bloque pas la file : sinon les arrivées s'arrêtent à 12 pour le joueur qui ne sert jamais). Le compte
         # est suspendu pendant la cinématique et le carrousel (le joueur ne peut pas servir).
@@ -1144,7 +1221,8 @@ def ns_simulate(sc):
             "carnet": fx["carnet"], "minutes": minutes, "gaps3": gaps3, "salve": len(salve), "arr_mult": fx["arr"],
             "bought": bought, "lift_q_max_after": lift_q_max_after, "earned": st["earned"], "primes": st["primes"],
             "idle_until": idle_until, "rate_at": rate_at, "auto": st["auto"], "unserved": st["unserved"],
-            "unserved_hire": st["unserved_hire"], "serve": serve, "done": done}
+            "unserved_hire": st["unserved_hire"], "serve": serve, "done": done, "tip_log": tip_log,
+            "served_t": served_t, "gold_log": gold_log, "t_end": t, "ev_final": dict(ev)}
 
 
 def ns_welcome(prop, bought, t=0):
@@ -1647,6 +1725,219 @@ def ns_config_pad_income():
     return {k: float(v) for k, v in re.findall(r"^\s*([A-Za-z0-9]+)\s*=\s*(\d+(?:\.\d+)?)", m.group(1), re.M)}
 
 
+# ---------------------------------------------------------------------------
+# DEC-167 (2026-12-12) : pourboire à paliers et car doré (NOUVEAU_DEBUT_ECONOMIE §14). VALEURS PROPOSÉES, rien dans la
+# Config. Le hasard est tiré par le SERVEUR au moment où le client est servi, jamais payant (aucun lien avec les Robux) ;
+# ici : random.Random(graine fixe), donc la sortie est reproductible.
+# ---------------------------------------------------------------------------
+NS_TIPS = {
+    # (multiplicateur, chance PAR CLIENT SERVI), du plus rare au plus fréquent ; « le plus fort s'applique » avec le coup de
+    # pouce, la Fête et le car doré (aucun produit des multiplicateurs).
+    "tiers": [(120, 0.0001), (25, 0.0043), (5, 0.02)],
+    "gap_s": 6,                       # au plus un pourboire toutes les 6 s (les effets ne se chevauchent pas)
+    "first_at": 6, "first_mult": 5,   # aucun pourboire avant le 6e client servi ; le 6e en donne toujours un (au moins ×5)
+    # Plafond par palier en minutes de recette théorique de la station (arrivées x dépense x coup de pouce) : un palier
+    # qui vaudrait plus est RÉTROGRADÉ au palier du dessous. ×25 : plus de 1,6 min -> ×5 (avant ~3:00) ; ×120 : plus de
+    # 5 min -> ×25 (jamais avant ~30 min de jeu, à 23,8 skieurs/min).
+    "caps": {25: 1.6, 120: 5.0},
+}
+NS_GOLD = {
+    "mult": 10, "first_s": 480, "every_s": 720, "jitter_s": 45,   # 1er car vers 8:00, puis toutes les 12 min (±45 s)
+    "size_min": 3, "size_div": 5,     # passagers = max(3, arrivées par minute / 5) : ~2 min de recette par car
+}
+NS_SKIERS_10, NS_SKIERS_60 = 14, 52   # skieurs visibles par minute à 10 min et 1 h (ARGENT_QUI_ACCELERE §5.1)
+NS_TIP_SEED = 20261212
+NS_TIP_RUNS = {"moyen": 200, "rapide": 100, "flâneur": 100}
+
+
+def ns_skiers_per_min(t_min):
+    """Skieurs (= clients qui paient au guichet) par minute après le carnet : 14 à 10 min, 52 à 60 min, exponentielle."""
+    return NS_SKIERS_10 * (NS_SKIERS_60 / NS_SKIERS_10) ** ((max(t_min, 10.0) - 10.0) / 50.0)
+
+
+def ns_clients_between(a_min, b_min):
+    """Clients servis entre a et b minutes (modèle de ns_skiers_per_min, intégrale exacte)."""
+    if b_min <= a_min:
+        return 0.0
+    a_min = max(a_min, 10.0)
+    k = math.log(NS_SKIERS_60 / NS_SKIERS_10) / 50.0
+    return (ns_skiers_per_min(b_min) - ns_skiers_per_min(a_min)) / k if b_min > a_min else 0.0
+
+
+def ns_tips_runs(pads, profile, serve, n, tips=NS_TIPS, gold=NS_GOLD, seed=NS_TIP_SEED):
+    return [ns_simulate(ns_scenario(pads, profile=profile, serve=serve, tips=tips, gold=gold,
+                                    rng=random.Random(seed + 7919 * i + 13 * len(profile) + len(serve))))
+            for i in range(n)]
+
+
+def ns_tips_analysis(runs, base):
+    """Statistiques d'un lot de runs avec pourboires et car doré, contre la référence sans eux."""
+    n = len(runs)
+
+    def shift(key):
+        g = (lambda r: r["carnet"]) if key == "carnet" else (lambda r: r["ev"].get(key))
+        return sum(g(r) - g(base) for r in runs) / n
+
+    firsts = sorted(min([x[0] for x in r["tip_log"] if x[1]] or [9999]) for r in runs)
+    # Probabilités sur la durée : dans la simulation + le modèle de skieurs après sa fin (14 -> 52 skieurs/min).
+    p25 = [t for m, t in NS_TIPS["tiers"] if m == 25][0]
+    p120 = [t for m, t in NS_TIPS["tiers"] if m == 120][0]
+    miss25 = sum((0 if any(x[1] == 25 and x[0] <= 900 for x in r["tip_log"]) else
+                  (1 - (p25 + p120)) ** ns_clients_between(r["t_end"] / 60, 15) ) for r in runs) / n
+    # ×120 : verrouillé tant qu'il vaut plus de caps[120] minutes de recette : (119 clients) / skieurs par minute.
+    t120 = 10.0 + 50.0 * math.log(119 / NS_TIPS["caps"][120] / NS_SKIERS_10) / math.log(NS_SKIERS_60 / NS_SKIERS_10)
+    n120 = ns_clients_between(t120, 60)
+    gold_ev = [x for r in runs for x in r["tip_log"] if x[3]]
+    cars = sum(len(r["gold_log"]) for r in runs)
+    tip_ev = [x for r in runs for x in r["tip_log"] if x[1] and not x[3]]
+    earned = sum(r["earned"] for r in runs)
+    bonus = sum(x[2] for r in runs for x in r["tip_log"])
+    return {
+        "n": n, "lea": shift("HireTickets"), "carnet": shift("carnet"), "second": shift("SecondCounter"),
+        "first_med": firsts[n // 2], "first_min": firsts[0], "first_max": firsts[-1],
+        "p25_15": 1 - miss25, "t120": t120, "n120": n120, "p120_60": 1 - (1 - p120) ** n120,
+        "bonus_share": bonus / earned, "uplift": bonus / (earned - bonus), "n5": sum(1 for x in tip_ev if x[1] == 5) / n,
+        "n25": sum(1 for x in tip_ev if x[1] == 25) / n, "n120_sim": sum(1 for x in tip_ev if x[1] == 120),
+        "cars": cars / n, "car_first": sorted(r["gold_log"][0][0] for r in runs if r["gold_log"])[
+            len([1 for r in runs if r["gold_log"]]) // 2] if cars else None,
+        "car_size_first": S_med([r["gold_log"][0][1] for r in runs if r["gold_log"]]) if cars else None,
+        "car_min": (sum(x[2] for x in gold_ev) / max(1, cars)) / max(1, sum(x[4] for x in gold_ev) / max(1, len(gold_ev)))
+        if gold_ev else 0.0,
+        "plates25": max([x[5] for r in runs for x in r["tip_log"] if x[1] == 25 and not x[3]] or [0]),
+        "plates_gold": max([x[5] for r in runs for x in r["tip_log"] if x[3]] or [0]),
+        "tip_bonus_share": sum(x[2] for r in runs for x in r["tip_log"] if not x[3]) / earned,
+        "gold_bonus_share": sum(x[2] for x in gold_ev) / earned,
+    }
+
+
+def S_med(xs):
+    xs = sorted(xs)
+    return xs[len(xs) // 2]
+
+
+def ns_tips_section(pads, chk, prof):
+    print("\n" + "=" * 110)
+    print("=== DEC-167 : pourboire à paliers et car doré (NOUVEAU_DEBUT_ECONOMIE §14), valeurs proposées ===")
+    print("=" * 110)
+    print(f" Pourboire : {', '.join(f'x{m} {p:.4%}' for m, p in NS_TIPS['tiers'])} par client servi ; 6 s d'écart ; "
+          f"1er pourboire (x5) au {NS_TIPS['first_at']}e client servi ; plafonds {NS_TIPS['caps']} min de recette.")
+    print(f" Car doré : x{NS_GOLD['mult']}, 1er vers {mmss(NS_GOLD['first_s'])}, puis toutes les {NS_GOLD['every_s'] // 60} min "
+          f"(+-{NS_GOLD['jitter_s']} s) ; passagers = max({NS_GOLD['size_min']}, arrivées/min / {NS_GOLD['size_div']}) ; "
+          "pris sur les arrivées normales (aucun client en plus).")
+    cases = [("moyen", "tout"), ("moyen", "moitié"), ("rapide", "tout"), ("flâneur", "tout"), ("moyen", "jamais")]
+    base = {c: ns_simulate(ns_scenario(pads, profile=c[0], serve=c[1])) for c in cases}
+    res = {}
+    print(f"\n {'joueur':<16} | {'runs':>4} | {'Léa':>6} | {'carnet':>7} | {'2e guich.':>9} | {'1er pourb.':>10} | "
+          f"{'x5':>4} | {'x25':>4} | {'cars':>4} | {'part':>5} | P(x25 15 min)")
+    for c in cases:
+        runs = ns_tips_runs(pads, c[0], c[1], NS_TIP_RUNS[c[0]] if c[1] != "jamais" else 40)
+        a = ns_tips_analysis(runs, base[c])
+        res[c] = a
+        print(f" {c[0] + ' ' + c[1]:<16} | {a['n']:>4} | {a['lea']:+5.0f}s | {a['carnet']:+6.0f}s | {a['second']:+8.0f}s | "
+              f"{mmss(a['first_med']):>10} | {a['n5']:>4.1f} | {a['n25']:>4.2f} | {a['cars']:>4.1f} | "
+              f"{a['bonus_share']:>5.1%} | {a['p25_15']:>6.1%}")
+    m = res[("moyen", "tout")]
+    print(f"\n Joueur moyen qui sert : 1er pourboire {mmss(m['first_med'])} ; P(au moins un x25 en 15 min) "
+          f"{m['p25_15']:.1%} ; x120 verrouillé jusqu'à {m['t120']:.1f} min de jeu, puis {m['n120']:.0f} clients avant 60 min : "
+          f"P(x120 en 1 h) {m['p120_60']:.1%} (1 chance sur {1 / NS_TIPS['tiers'][0][1]:,.0f} par client).".replace(",", " "))
+    print(f" Car doré : 1er vers {mmss(m['car_first'])}, {m['car_size_first']} passagers au 1er car, "
+          f"{m['car_min']:.1f} min de recette par car (moyenne de la simulation) ; plus gros achat d'un car : "
+          f"{m['plates_gold']} plaque(s) d'un coup. Part des gains : pourboires {m['tip_bonus_share']:.1%}, car "
+          f"{m['gold_bonus_share']:.1%}.")
+    print("\n Ce que rapporte un pourboire EN PLUS du client normal, en euros (et en minutes de recette de la station) :")
+    print("  3 et 10 min : simulation (palier forcé à chaque client, sans plafond, joueur moyen) ; 30 et 60 min : modèle "
+          f"({NS_SKIERS_10} -> {NS_SKIERS_60} skieurs/min ; courbe A' : {NS_EPS_30:.0f} EUR/s à 30 min, "
+          f"{NS_EPS_60:.0f} EUR/s à 60 min)")
+    forced = {}
+    for mult in (5, 25, 120):
+        runs = ns_tips_runs(pads, "moyen", "tout", 30, tips={"tiers": [(mult, 1.0)], "gap_s": 0, "first_at": 1,
+                                                            "first_mult": mult, "caps": {}}, gold=None)
+        forced[mult] = {w: [x for r in runs for x in r["tip_log"] if w * 60 <= x[0] < w * 60 + 60] for w in (3, 10)}
+    rows = {}
+    for mult in (5, 25, 120):
+        row = []
+        for w in (3, 10):
+            ev = forced[mult][w]
+            b = S_med([x[2] for x in ev]) / 100
+            mins = S_med([x[2] / max(1, x[4]) for x in ev])
+            row.append((b, mins))
+        for tmin, eps in ((30, NS_EPS_30), (60, NS_EPS_60)):
+            client = eps * 60 / ns_skiers_per_min(tmin)
+            row.append(((mult - 1) * client, (mult - 1) / ns_skiers_per_min(tmin)))
+        rows[mult] = row
+    print(f"   {'':<6} | {'3 min':>22} | {'10 min':>22} | {'30 min':>22} | {'60 min':>22}")
+    cap = NS_TIPS["caps"]
+    for mult in (5, 25, 120):
+        cells = []
+        for (b, mins), tmin in zip(rows[mult], (3, 10, 30, 60)):
+            lock = " verrouillé" if mult in cap and mins > cap[mult] + 0.05 else ""
+            cells.append(f"{fmt_eur_short(b)} ({mins:.1f} min){lock}")
+        print(f"   x{mult:<5} | " + " | ".join(f"{c:>22}" for c in cells))
+    print("   Le palier verrouillé (au-dessus de son plafond en minutes de recette) est RÉTROGRADÉ au palier du dessous.")
+    print(f"   x120 au plus : {fmt_eur_short(rows[120][2][0])} à 30 min ({rows[120][2][1]:.1f} min de recette), "
+          f"{fmt_eur_short(rows[120][3][0])} à 60 min ({rows[120][3][1]:.1f} min).")
+    res["table"] = rows
+    return base, res
+
+
+NS_EPS_30, NS_EPS_60 = 5_900.0, 133_500.0   # EUR/s du joueur moyen, courbe A' (COURBE_EUROS_PAR_SECONDE §5, non contrôlé ici)
+
+
+def fmt_eur_short(v):
+    for k, suf in ((1e9, " Md"), (1e6, " M"), (1e3, " k")):
+        if v >= k:
+            return f"{v / k:.1f}".replace(".", ",") + suf + " EUR"
+    return f"{v:.0f} EUR"
+
+
+def ns_tips_checks(pads, chk, prof):
+    base, res = ns_tips_section(pads, chk, prof)
+    m, mh, mr, mf, mj = (res[c] for c in (("moyen", "tout"), ("moyen", "moitié"), ("rapide", "tout"),
+                                          ("flâneur", "tout"), ("moyen", "jamais")))
+    chk("DEC-167 : 1er pourboire (x5) vers 2-3 min pour le joueur moyen (entre 2:00 et 3:00), rapide >= 1:30, moitié et "
+        "flâneur <= 4:00", 120 <= m["first_med"] <= 180 and mr["first_med"] >= 90 and mh["first_med"] <= 240
+        and mf["first_med"] <= 240,
+        f"moyen {mmss(m['first_med'])}, rapide {mmss(mr['first_med'])}, moitié {mmss(mh['first_med'])}, flâneur "
+        f"{mmss(mf['first_med'])}")
+    chk("DEC-167 : un x25 dans les 15 premières minutes pour environ un joueur sur deux (45 % à 55 %, joueur moyen)",
+        0.45 <= m["p25_15"] <= 0.55, f"{m['p25_15']:.1%}")
+    chk("DEC-167 : un x120 pour environ 1 joueur sur 10 dans sa 1re heure (8 % à 12 %)", 0.08 <= m["p120_60"] <= 0.12,
+        f"{m['p120_60']:.1%} ; verrouillé avant {m['t120']:.0f} min")
+    rows = res["table"]
+    chk("DEC-167 plafonds : x120 jamais tiré avant 25 min de jeu (0 dans la simulation) et d'au plus 5 min de recette ; x25 d'au "
+        "plus 1,6 min de recette et 4 plaques d'un coup avant le carnet",
+        m["t120"] >= 25 and all(a["n120_sim"] == 0 for a in res.values() if isinstance(a, dict) and "n120_sim" in a)
+        and 119 / ns_skiers_per_min(m["t120"]) <= NS_TIPS["caps"][120] + 1e-6
+        and max(a["plates25"] for a in res.values() if isinstance(a, dict) and "plates25" in a) <= 4,
+        f"x120 débloqué à {m['t120']:.1f} min ({119 / ns_skiers_per_min(m['t120']):.1f} min de recette) ; x25 : "
+        f"{max(a['plates25'] for a in res.values() if isinstance(a, dict) and 'plates25' in a)} plaque(s) au plus")
+    chk("DEC-167 : x120 à 60 min = au plus 3 min de recette et x120 à 30 min = au plus 5,1 min (jamais un saut de palier)",
+        rows[120][3][1] <= 3.0 and rows[120][2][1] <= 5.1, f"30 min {rows[120][2][1]:.2f} min, 60 min {rows[120][3][1]:.2f} min")
+    chk("DEC-167 car doré : 1er car entre 7:15 et 8:45 (médiane) ; au plus 3 min de recette par car ; pas plus de 2 plaques "
+        "d'un coup", 435 <= m["car_first"] <= 525 and m["car_min"] <= 3.0 and m["plates_gold"] <= 2,
+        f"1er car {mmss(m['car_first'])}, {m['car_size_first']} passagers, {m['car_min']:.1f} min de recette, "
+        f"{m['plates_gold']} plaque(s)")
+    chk("DEC-167 effet moyen (joueur moyen qui sert) : Léa au plus 45 s plus tôt, carnet et 2e guichet au plus 90 s plus tôt ; "
+        "carnet rapide jamais avant 6:45 (fenêtre DEC-166)",
+        m["lea"] >= -45 and m["carnet"] >= -90 and m["second"] >= -90 and base[("rapide", "tout")]["carnet"] + mr["carnet"] >= 405,
+        f"Léa {m['lea']:+.0f} s, carnet {m['carnet']:+.0f} s, 2e guichet {m['second']:+.0f} s ; rapide carnet "
+        f"{mmss(base[('rapide', 'tout')]['carnet'] + mr['carnet'])}")
+    chk("DEC-167 : pourboires + car <= 25 % des gains des clients (primes, D11 : minoritaires), 11 premières minutes",
+        all(a["bonus_share"] <= 0.25 for a in (m, mr, mh)),
+        f"moyen {m['bonus_share']:.1%}, rapide {mr['bonus_share']:.1%}, moitié {mh['bonus_share']:.1%}, flâneur "
+        f"{mf['bonus_share']:.1%}")
+    chk("DEC-167 : le joueur qui ne sert jamais n'a aucun pourboire avant Léa (seul un client servi donne un pourboire)",
+        mj["first_med"] >= base[("moyen", "jamais")]["ev"]["HireTickets"] - 1, f"1er pourboire {mmss(mj['first_med'])}, "
+        f"Léa {mmss(base[('moyen', 'jamais')]['ev']['HireTickets'])}")
+    # Les valeurs par défaut ne changent rien : sans pourboire ni car, la simulation donne les mêmes heures qu'avant.
+    r0 = ns_simulate(ns_scenario(pads))
+    chk("DEC-167 : sans pourboire ni car (par défaut) la simulation est inchangée (Léa 5:34, carnet 9:38)",
+        r0["ev"]["HireTickets"] == base[("moyen", "tout")]["ev"]["HireTickets"] and not r0["tip_log"],
+        f"Léa {mmss(r0['ev']['HireTickets'])}, carnet {mmss(r0['carnet'])}")
+    return res
+
+
+
 def ns_section(cfg, pads, chk):
     print("\n" + "=" * 110)
     print("=== NOUVEAU DÉBUT (DEC-137) : OpenSlope, Welcome1, café, guichet, cinématique, téléski ===")
@@ -1777,6 +2068,7 @@ def ns_section(cfg, pads, chk):
     ns_lea6_checks(pads, chk, prof)
     ns_tbar1_checks(pads, chk, prof)
     ns_dec166_checks(pads, chk, prof)
+    ns_tips_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")

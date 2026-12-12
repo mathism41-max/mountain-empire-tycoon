@@ -1,6 +1,6 @@
 # Courbe des euros par seconde : aujourd'hui, A, A' et B
 
-Dernière mise à jour : 2026-12-12 (v2 : DEC-166 appliqué au début, proposition A' au §5, repères de l'audit des débuts au §6)
+Dernière mise à jour : 2026-12-12 (v3 : A' choisie (DEC-168), jalons des lignes sans fin simulés au §7 ; v2 : DEC-166 appliqué au début, proposition A' au §5, repères de l'audit des débuts au §6)
 Auteur : game-economy-designer. Statut : A **validée** par le créateur (DEC-166), à brancher par le Lead ; **A' proposée** (aucune valeur changée). Simulation **exécutée localement** le 2026-12-12.
 Demande : DEC-165, « à discuter : €/s qui grimpe beaucoup plus fort (simulation d'abord), temps mort vers 11 min » ; puis, après DEC-166, « après 30 min, A devient trop stable ; monter plus fort vers 45 min, sentir nettement les paliers ».
 Simulateur : `py -3 -I -X utf8 tools/validation/economy_curve_eps_sim.py` (11 contrôles, tous passent). Graphique : `COURBE_EUROS_PAR_SECONDE.png` (même script, avec `--png`, sans `-I`).
@@ -105,3 +105,77 @@ Repères tirés de l'audit des débuts de 20 jeux : **chaque achat se rembourse 
 **Deux pistes (rien n'est branché ; à simuler avant)**
 1. **Des jalons sur les lignes sans fin** : tous les 10 niveaux d'une ligne, la recette de cette ligne double. Chaque jalon se rembourse alors en 2 à 3 min, et il en tombe un toutes les 3 à 5 min. Pour garder les repères de la courbe B (heures des paliers, 2^53, 29 h), on baisse d'autant le gain des niveaux ordinaires. C'est le principe classique des tycoons (étudié, pas copié). Passe par `economy_curve_b_sim`.
 2. **Montrer le gain de chaque achat du début**, y compris ceux qui ne donnent pas d'€/s. Le Lead le fait déjà pour `TBar1` (« Téléski +25 % »). Il faudrait aussi « Guichet +33 % » pour la caisse et le terminal, ou « +X €/s quand tu ne sers pas » pour Léa. Le café sert surtout à lancer la cinématique : sa plaque peut le dire (« ouvre le téléski ») plutôt que de montrer un « +€/s » faible. Aucun prix ne change, donc le carnet ne bouge pas.
+
+## 7. Baisser le remboursement : les jalons « ×2 tous les 10 niveaux » sur A' (2026-12-12, demande du créateur après DEC-168)
+
+Demande : A' est choisie (DEC-168) et le créateur veut **nettement baisser** le temps de remboursement des achats (cible
+~2 min), en simulant « ×2 tous les 10 niveaux de chaque ligne sans fin ». Les gros achats de fin de partie (grand chalet,
+chalets et hôtels 2 et 3) restent hors cible ; ils tombent tous après 60 min, donc hors de ces mesures.
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_curve_milestones_sim.py` (A' reconstruit comme au §5 ; 7 contrôles,
+environ 75 s). **Simulation seulement : aucune valeur de Config, aucun code.** Statut : **exécuté localement le 2026-12-12**.
+
+### 7.1 Résultat en une phrase
+
+**La cible de 2 min n'est pas atteignable par cette piste, ni par aucun partage des gains entre les achats** : le
+remboursement typique est fixé par la pente de la courbe. Le jalon change *quel* achat se rembourse vite, pas la médiane.
+
+**La borne** (ordre de grandeur) : si le joueur dépense ~45 % de sa recette en achats qui l'augmentent, le remboursement typique
+vaut P ≈ 27 min ÷ ln(G), G étant la croissance de la recette par heure. Pour P = 2 min il faut **G ≈ ×700 000 par heure** ;
+A' fait **×400 par heure** de 15 à 60 min. Au-delà, le contenu du lancement finirait en quelques heures et la limite 2^53
+serait franchie bien avant 58 h. La médiane mesurée (14 min) est plus haute que la borne (4,5 min) parce que plus de la moitié
+des achats ne rapportent rien (apparences, village, styles) et que les sauts de palier portent une grande part de la pente.
+
+### 7.2 Ce que la simulation donne (A', joueur moyen)
+
+Remboursement = prix ÷ recette ajoutée par l'achat, jalon compris. « 0-15 min » = nouveau début (plaques, €/s affichés, coup de
+pouce compris) + achats entre le carnet et 15 min ; les jalons n'existent qu'après le carnet.
+
+| Variante | 0-15 min médian / pire | 15-60 min médian / pire | ≤ 2,5 min (15-60) | Achats/h | Attente max | Paliers 2 à 6 | Contenu fini | 2^53 |
+|---|---|---|---|---|---|---|---|---|
+| **A' (avant)** | 417 s / 98 min | 852 s / 168 min | 3 % | 329 | 70 s | — | 28,1 h | 64,1 h |
+| Règle littérale, brute (toute la ligne ×2) | 417 s / 98 min | 815 s / 155 min | 9 % | 443 | 70 s | p4 à 57:10, p6 à 1:14 h (A' : 78:16 et 4:09 h) | **1,3 h** | recette ×2,7·10¹¹ à 35 h |
+| Règle littérale, recalée | idem | 885 s / 2 555 min | 8 % | 385 | 68 s | −24 % à −36 % | **3,1 h** | recette ×62 à 35 h |
+| Bloc ×2 / 10 niveaux, recalé | idem | 886 s / 5 949 min | 7 % | 361 | 68 s | p4 −12 % (calage impossible) | 27,9 h | 64,1 h |
+| **Bloc ×2 / 5 niveaux, recalé** | idem | **965 s / 164 min** | 6 % | 331 | 68 s | ±0,5 % | 28,3 h | 64,1 h |
+| Bloc ×2 / 3 niveaux, recalé | idem | 947 s / 206 min | 5 % | 320 | 68 s | ±0,5 % | 27,9 h | 64,1 h |
+| Bloc ×2 / 2 niveaux, recalé | idem | 911 s / 190 min | 2 % | 323 | 62 s | ±0,5 % | 28,0 h | 64,1 h |
+
+Le seuil 2^53 est **estimé** à partir du rapport de recette à 35 h contre A' (64,1 h × rapport) : « 64,1 h » signifie rapport = 1,00 ; la
+vérification complète en Studio reste celle de `economy_accel_sim` (contrôle 5).
+
+Deux façons de lire la règle « ×2 tous les 10 niveaux » :
+- **Littérale** (la recette *de la ligne entière* double, achats passés et futurs) : le gain **se compose** (6 lignes, 384 niveaux
+  par ligne à la fin des 10 paliers, donc jusqu'à 38 doublements). Sans recalage, le contenu du lancement finit en **1,3 h**.
+  Recalée (points des niveaux ordinaires réduits jusqu'au plancher), elle n'y arrive pas : les paliers 4 à 6 s'ouvrent 24 à 36 %
+  trop tôt et le contenu finit en 3,1 h. **Cassée sur les 2 garde-fous.**
+- **Par bloc** (les 10 derniers niveaux de la ligne valent ×2 quand on achète le 10e) : gain linéaire, donc recalable.
+  Les paliers restent à ±0,5 % de A et les 3 garde-fous tiennent, sauf le calage du bloc de 10 dans la tranche 3 (un seul jalon par
+  ligne : le palier 4 s'ouvre 12 % trop tôt).
+
+### 7.3 Ce que les jalons font vraiment (bloc ×2 tous les 5 niveaux, retenu)
+
+| 15-60 min | Achats | Remboursement médian |
+|---|---|---|
+| Jalons (le 5e, 10e, 15e... niveau de chaque ligne) | 23 (un toutes les ~2 min) | **264 s (4,4 min)** |
+| Niveaux ordinaires | 209 | 993 s (16,6 min), contre 852 s avant |
+| Tous les achats | 232 | 965 s, contre 852 s |
+
+- Un **gros bond de recette toutes les ~2 min** (le jalon double les 5 derniers niveaux de la ligne) : c'est le ressenti du
+  créateur (« chaque jalon se rembourse en 2 à 3 min », §6 piste 1), à 4,4 min en médiane dans la simulation. Mais comme la somme
+  des gains est fixée par la courbe, **les niveaux ordinaires se remboursent un peu plus lentement** (+17 %).
+- Les 2 gardes-fous « contenu ≥ 27 h » et « 2^53 après 58 h » tiennent (28,3 h et 64,1 h) ; l'attente reste à 68 s (≤ 70 s).
+- De 0 à 15 min rien ne bouge : 417 s en médiane (les plaques d'avant le carnet), les jalons ne commencent qu'au 5e niveau d'une
+  ligne sans fin.
+
+### 7.4 Réglage proposé (rien de branché)
+
+1. **Ne pas promettre 2 min** de remboursement moyen : la pente d'A' (×400 par heure) le permet à 4 à 5 min au mieux, et seulement
+   si tous les achats rapportent. Un tycoon ne tient pas ×700 000 par heure.
+2. **Jalon par bloc ×2 tous les 5 niveaux de chaque ligne sans fin, pendant les 5 premiers paliers** (≈ 3,5 h de jeu), points des
+   niveaux ordinaires recalés par palier (×1,03 ; ×0,42 ; ×0,51 ; ×0,60 ; ×0,17 sur les tranches 1 à 5 : valeurs du simulateur,
+   à régénérer avec `economy_curve_b_sim --write` si on le branche). Au-delà du palier 5 : plus de jalon (la boucle y est déjà
+   lente par construction). Jalon affiché sur la ligne (« dans 3 niveaux : le téléski rapporte ×2 »).
+3. Pour **vraiment** raccourcir le remboursement des **15 premières minutes** : ajouter des achats qui rapportent des €/s avant le
+   carnet (pastilles suivantes du café ou de la location, §6 piste 2) ; c'est du contenu nouveau, à décider par le créateur.
+4. À vérifier en Play par QA avant de brancher : lisibilité du jalon (flèche « Améliorer », gain annoncé) et rythme (un jalon
+   toutes les ~2 min de 15 à 60 min).
