@@ -21,7 +21,7 @@
 --   la pose d'un bâtiment ou d'une décoration) reste dans le HUD.
 -- - Jamais la couleur seule : flèche dessinée + mot (« en hausse »), critère le plus faible = contour + phrase.
 -- - DEC-087 (2026-12-09, docs/ui/BEAUTE_PALIERS_UI.md) : avec les paliers (attributs BeautyTier<Lieu>, BeautyNeed<Lieu>,
---   BeautyEarn<Lieu>), Report donne 4 lieux (+ Village), leurs étoiles, le total en €/min dans le titre, le lieu mis
+--   BeautyEarn<Lieu>), Report donne 4 lieux (+ Village), leurs étoiles, le total en €/s dans le titre, le lieu mis
 --   en avant (UI/BeautyTierRules.Focus) avec sa ligne et ce qu'il lui manque. « Lieu magnifique » n'est plus fêté :
 --   la bannière de palier (UI/BeautyUi) le remplace.
 -- - Corrections du 2026-12-07 (vu en jeu) : « Pas encore de piste » n'apparaît plus deux fois dans la vue complète ;
@@ -65,7 +65,7 @@ local PLACE_ATTR: { [string]: string } = {
 	Rental = ATTR.BeautyRental,
 	Cafe = ATTR.BeautyCafe,
 }
--- DEC-087 : paliers par lieu (Base, Rental, Cafe, Village) : beauté, palier, version qui manque, €/min (attributs du
+-- DEC-087 : paliers par lieu (Base, Rental, Cafe, Village) : beauté, palier, version qui manque, €/s (attributs du
 -- serveur, ClientContract). Clés absentes (serveur sans paliers) : le tableau garde l'affichage d'avant.
 local TIER_PLACES = BeautyTierRules.Places
 local TIER_BEAUTY_ATTR: { [string]: string } = {
@@ -105,13 +105,13 @@ export type Report = {
 	domain: string?, -- « Forfait 5,00 € · Attrait ×1,00 » (nil : pas publié par le serveur)
 	lifts: string?, -- « 1 remontée en service »
 	liftsColor: Color3,
-	beautyTitle: string, -- « Beauté 31 » ; avec les paliers : « Beauté 87 · rapporte ≈ +14 €/min »
+	beautyTitle: string, -- « Beauté 31 » ; avec les paliers : « Beauté 87 · rapporte ≈ +0,2 €/s »
 	-- Lieux (Base, Rental, Cafe, puis Village avec les paliers) : beauté, construit, palier 0..4 et ses étoiles.
-	-- `stars` : « ★★☆☆ », suivi avec les paliers de ce que le lieu rapporte (« ★★☆☆ · ≈ +4 €/min », QA m2).
+	-- `stars` : « ★★☆☆ », suivi avec les paliers de ce que le lieu rapporte (« ★★☆☆ · ≈ +0,1 €/s », QA m2).
 	places: { [string]: { value: number, exists: boolean, tier: number, stars: string } },
 	tiers: boolean, -- paliers publiés par le serveur (DEC-087) : 4 lieux, étoiles, lignes ci-dessous
 	beautyFocus: string?, -- lieu mis en avant (BeautyTierRules.Focus) : contour Lanterne
-	beautyTierLine: string, -- « Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +9 €/min) »
+	beautyTierLine: string, -- « Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +0,2 €/s) »
 	beautyAdvice: string, -- avec les paliers : ce qu'il manque au lieu mis en avant (version, beauté)
 	beautyAdviceColor: Color3,
 	beautyHelp: string, -- v0.2 M3 : « Le village compte pour 25 au plus dans la beauté de la station » ("" : village fermé)
@@ -135,7 +135,9 @@ export type Report = {
 	attract: number?, -- attrait (×1,15) ; nil avec passPrice
 	liftsIdle: boolean, -- au moins une remontée posée à l'arrêt (étiquette d'alerte)
 	beautyHead: string, -- « Beauté 64 »
-	beautyEarn: string, -- « ≈ +14 €/min » quand les paliers rapportent, sinon ""
+	beautyEarn: string, -- « ≈ +0,2 €/s » quand les paliers rapportent, sinon ""
+	-- Créateur (2026-12-12) : le nombre de skieurs quitte le HUD et se lit ici (onglet Station, UI/StationBoardView).
+	skiers: number, -- skieurs présents (attribut SkiersPresent, sinon VisitorCount ; 0 si absent)
 }
 
 local StationPanel = {}
@@ -160,6 +162,15 @@ local summary: StationView.Summary = StationView.Summarize()
 local function num(name: string): number
 	local value = player:GetAttribute(name)
 	return if typeof(value) == "number" and value == value then value else 0
+end
+
+-- Skieurs présents, comme l'ancien cartouche du HUD : SkiersPresent (servis récents + files), sinon VisitorCount.
+local function skiersPresent(): number
+	local value = player:GetAttribute(ATTR.SkiersPresent)
+	if typeof(value) ~= "number" or value ~= value then
+		value = player:GetAttribute(ATTR.VisitorCount)
+	end
+	return if typeof(value) == "number" and value == value and value > 0 then math.floor(value) else 0
 end
 
 local function call(target: any, name: string, ...: any): any
@@ -778,6 +789,7 @@ function StationPanel.Report(): Report
 		liftsIdle = hasDomain and operating < summary.liftCount,
 		beautyHead = beautyHead,
 		beautyEarn = beautyEarn,
+		skiers = skiersPresent(),
 	}
 end
 

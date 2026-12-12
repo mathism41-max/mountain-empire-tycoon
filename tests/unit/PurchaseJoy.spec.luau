@@ -63,8 +63,13 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		Equal(Rules.Gain(379_000_000), "+379 M €/min")
-		Equal(Rules.Gain(5_500), "+5,50 K €/min", "DEC-144 : K dès 1 000 €")
+		-- Créateur (2026-12-12) : une seule unité affichée, €/s ; valeur serveur en unités par minute (÷ 60, arrondi du
+		-- compteur sous l'argent, IncomeLineRules).
+		Equal(Rules.Gain(747_000), "+12,4 K €/s", "court dès 1 000 €/s")
+		Equal(Rules.Gain(5_500), "+92 €/s", "euros entiers dès 10 €/s")
+		Equal(Rules.Gain(42), "+0,7 €/s", "1 décimale sous 10 €/s")
+		Equal(Rules.Income(900), "Recette : 15 €/s")
+		Equal(Rules.Income(0), "", "recette nulle : rien")
 		Equal(Rules.Gain(0), "", "gain nul : rien (l'effet prend le relais)")
 		Equal(Rules.Gain(-5), "")
 		Equal(Rules.Gain("x"), "")
@@ -126,8 +131,8 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		Equal(Rules.BuyAll(12, 41_000_000_000, 2), "12 niveaux · +41,0 Md €/min · 2 ★")
-		Equal(Rules.BuyAll(3, 5_500, 0), "3 niveaux · +5,50 K €/min")
+		Equal(Rules.BuyAll(12, 747_000, 2), "12 niveaux · +12,4 K €/s · 2 ★")
+		Equal(Rules.BuyAll(3, 5_500, 0), "3 niveaux · +92 €/s")
 		local title, text = Rules.Milestone(500, "Summit")
 		Equal(title, "500e achat !")
 		Equal(text, "Coffre du sommet offert")

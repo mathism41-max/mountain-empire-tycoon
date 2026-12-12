@@ -367,10 +367,11 @@ function Strings.StarReached(stars: number): string
 	return `Ta station gagne sa {stars}{if stars == 1 then "re" else "e"} étoile !`
 end
 
--- « ★★☆ · Réputation 52 · 32,00 €/min · 12 skieurs »
-function Strings.StationLine(stars: string, reputation: number, income: string, skiers: number): string
-	local plural = if skiers > 1 then "s" else ""
-	return `{stars} · Réputation {math.floor(reputation + 0.5)} · {income}/min · {skiers} skieur{plural}`
+-- « ★★☆ · Réputation 52 » (ancien HUD MET_Hud). Créateur (2026-12-12) : une seule unité affichée, €/s ; le revenu
+-- (doublon du compteur €/s sous l'argent, UI/IncomeLine) et les skieurs (Ma station, onglet Station) sont retirés.
+-- `_income` et `_skiers` restent dans la signature pour l'appelant (Controllers/HudController, Lead Luau).
+function Strings.StationLine(stars: string, reputation: number, _income: string, _skiers: number): string
+	return `{stars} · Réputation {math.floor(reputation + 0.5)}`
 end
 
 -- Aide de survol : « Location niv. 1 · améliorer : 120,00 € » ou « Café niv. 2 (max) ».
@@ -938,7 +939,8 @@ Strings.Beauty = deepFreeze({
 
 -- DEC-087 : paliers de beauté par lieu (docs/design/BEAUTE_QUI_RAPPORTE.md §2-§3 ; docs/ui/BEAUTE_PALIERS_UI.md).
 -- Textes assemblés par UI/BeautyTierRules (règles pures, testées par BeautyTierUi.spec). Règle du §3 : chaque chiffre
--- de beauté est suivi de ce qu'il fait, en unités du jeu (« clients sur 100 »), et d'un montant en direct (€/min).
+-- de beauté est suivi de ce qu'il fait, en unités du jeu (« clients sur 100 »), et d'un montant en direct (€/s depuis
+-- le 2026-12-12, décision du créateur : une seule unité affichée).
 Strings.BeautyTiers = deepFreeze({
 	-- Palier 1..4 (Config/Economy.Beauty.Tiers : 25, 50, 75, 100).
 	Names = { "Coquet", "Charmant", "Superbe", "Carte postale" },
@@ -951,7 +953,7 @@ Strings.BeautyTiers = deepFreeze({
 		Cafe = "+{n} clients sur 100 prennent un chocolat",
 		Village = "+{n} clients sur 100 font un achat de plus au village",
 	},
-	Earn = "≈ +{amount}/min", -- {amount} : « 900 € », « 40 € » (DEC-126, Format)
+	Earn = "≈ +{amount}/s", -- {amount} PAR SECONDE : « 15 € », « 0,7 € » (UI/IncomeLineRules.PerMinuteAmount)
 	Line = "{place} · {tier} : {effect}",
 	LineEarn = "{place} · {tier} : {effect} ({earn})",
 	LineNone = "{place} : pas encore de palier (Coquet à 25 de beauté)",
@@ -964,7 +966,7 @@ Strings.BeautyTiers = deepFreeze({
 	Max = "{place} : Carte postale, le plus beau palier !",
 	-- Aide de la carte Beauté (v0.2 M3, Economy.Beauty.VillageStationCap) : le village est borné dans la station.
 	VillageCap = "Le village compte pour {cap} au plus dans la beauté de la station",
-	-- Ligne courte d'un lieu (Ma station, à droite de sa jauge ; QA m2) : « ★★☆☆ · ≈ +4 €/min ».
+	-- Ligne courte d'un lieu (Ma station, à droite de sa jauge ; QA m2) : « ★★☆☆ · ≈ +0,1 €/s ».
 	PlaceEarn = "{stars} · {earn}",
 	-- BeautyNeed<Lieu> > 0 : la beauté suffit, il manque la version d'un bâtiment du lieu ({version} : « Bois »,
 	-- « Réaliste », noms de Strings.Refonte.Pads.Look.Versions) ; village : un commerce au niveau {level}.
@@ -976,7 +978,7 @@ Strings.BeautyTiers = deepFreeze({
 		Village = "Monte un commerce du village au niveau {level} pour {tier}",
 	},
 	VersionNames = { [2] = "Bois", [3] = "Réaliste" }, -- = Strings.Refonte.Pads.Look.Versions
-	-- Titre de la carte Beauté (Ma station, onglet Station) quand les paliers rapportent : « Beauté 87 · rapporte ≈ +14 €/min ».
+	-- Titre de la carte Beauté (Ma station, onglet Station) quand les paliers rapportent : « Beauté 87 · rapporte ≈ +0,2 €/s ».
 	Title = "{title} · rapporte {earn}",
 	-- Bannière au gain d'un palier (ProgressEvent « BeautyTier ») : titre « ★★★ Superbe ! », texte « Café : +4 clients… ».
 	BannerTitle = "{stars} {tier} !",
@@ -4270,9 +4272,9 @@ Strings.Carnet = deepFreeze({
 		Journal = "QUÊTES", -- ouvre le journal (missions de l'histoire)
 		Settings = "PARAMÈTRES",
 	},
+	-- Créateur (2026-12-12) : plus de cartouche « N SKIEURS » sous l'argent ; le nombre se lit dans Ma station, onglet
+	-- Station (Strings.MenusV2.Station.SkiersOne / SkiersMany).
 	Tabs = {
-		SkiersOne = "{n} SKIEUR",
-		SkiersMany = "{n} SKIEURS",
 		Reputation = "RÉPUTATION",
 		Xp = "{xp} / {needed} XP",
 		XpUnknown = "XP",
@@ -4939,8 +4941,10 @@ Strings.Banner = deepFreeze({
 -- Montants déjà mis en forme par UI/PurchaseJoyRules (« 37,9 M € »). Aucun compte à rebours, aucun « plus que n
 -- achats » (U9). Longueurs : titre de bandeau 40 caractères au plus, ligne 60 au plus.
 Strings.Joy = deepFreeze({
-	Gain = "+{amount}/min",
-	Income = "Recette : {amount}/min", -- U2 : 4 chiffres pendant 2 s
+	-- Créateur (2026-12-12) : une seule unité affichée, €/s. {amount} PAR SECONDE (UI/IncomeLineRules.PerMinuteAmount :
+	-- « 0,7 € », « 15 € », « 12,4 K € ») ; les valeurs serveur restent en unités par minute.
+	Gain = "+{amount}/s",
+	Income = "Recette : {amount}/s", -- U2 : recette après l'achat pendant 2 s
 	Effects = {
 		Patience = "+{value} s de patience",
 		Seats = "+{value} places",
@@ -4961,7 +4965,7 @@ Strings.Joy = deepFreeze({
 	LineStarTitle = "Nouvelle étoile !",
 	NextStar = "Prochaine étoile dans {n} niveaux",
 	NextStarOne = "Prochaine étoile au prochain niveau",
-	LineShare = "{line} : {amount}/min",
+	LineShare = "{line} : {amount}/s", -- {amount} PAR SECONDE (lineCentsPerMin ÷ 60, IncomeLineRules.PerMinuteAmount)
 	-- Grands paliers de ligne (§3.3) : un élément de décor ajouté au bâtiment, dans cet ordre.
 	Grand = {
 		"fanions",
@@ -5419,6 +5423,10 @@ Strings.MenusV2 = deepFreeze({
 		NoteTitle = "NOTE DE LA STATION",
 		NoNote = "—",
 		Reputation = "Réputation {n}",
+		-- Créateur (2026-12-12) : le nombre de skieurs quitte le HUD ; il se lit ici, en bas de la colonne de la note
+		-- (UI/StationBoardView). « 0 skieur » au singulier (CarnetRules.SkiersKey).
+		SkiersOne = "{n} skieur dans ta station",
+		SkiersMany = "{n} skieurs dans ta station",
 		Pass = "FORFAIT",
 		Attract = "Attrait ×{value}",
 		BeautyEarn = "rapporte {earn}",

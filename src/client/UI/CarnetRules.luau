@@ -135,8 +135,8 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 	-- Argent : centré sur l'écran, milieu aligné sur le médaillon de Paramètres (jamais au-dessus de MIN_TOP).
 	local minX = math.max(settings.x + settings.w, settingsLabel.x + settingsLabel.w) + 16
 	local tab = Z.TabHeight - Z.TabOverlap
-	local moneyTab = Z.MoneyTabHeight - Z.TabOverlap -- cartouche des skieurs, plus haut (2026-12-10)
-	-- DEC-162 (2026-12-12) : ligne des gains par minute sous le cartouche des skieurs (UI/IncomeLine).
+	-- Créateur (2026-12-12) : plus de cartouche sous l'argent ; la ligne des gains par seconde (DEC-162, DEC-163,
+	-- UI/IncomeLine) est posée juste sous la plaque.
 	local income = Z.IncomeGap + Z.IncomeHeight
 	local moneyTop = math.max(MIN_TOP, settings.y + (settings.h - Z.MoneyHeight) / 2)
 	local money = {
@@ -152,16 +152,16 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 	local top = math.max(MIN_TOP, settings.y + (settings.h - Z.PlateHeight) / 2)
 	local stacked = x0 < money.x + money.w + Z.PlateGap
 	if stacked then
-		-- 2e rangée sous l'argent (son cartouche et la ligne des gains, DEC-162), alignée sur le bord droit de la zone sûre.
+		-- 2e rangée sous l'argent (et la ligne des gains, DEC-162), alignée sur le bord droit de la zone sûre.
 		right = refW - Z.SafeX
 		x0 = math.max(right - rightW, minX)
-		top = moneyTop + Z.MoneyHeight + moneyTab + income + Z.BandGap
+		top = moneyTop + Z.MoneyHeight + income + Z.BandGap
 	end
 	local level = { x = x0, y = top, w = Z.LevelWidth, h = Z.PlateHeight }
 	local reputation = { x = x0 + Z.LevelWidth + Z.PlateGap, y = top, w = Z.ReputationWidth, h = Z.PlateHeight }
 	-- La ligne des gains, centrée sous l'argent, ne compte pas pour la colonne gauche (elle est au centre, la colonne au
 	-- bord gauche) : `bandBottom` garde le bas des plaques ; UI/RefonteHud pose la planche du Réveil sous la ligne mesurée.
-	local bottom = math.max(moneyTop + Z.MoneyHeight + moneyTab, top + Z.PlateHeight + tab)
+	local bottom = math.max(moneyTop + Z.MoneyHeight, top + Z.PlateHeight + tab)
 	return {
 		mode = mode,
 		settings = settings,
@@ -266,7 +266,7 @@ function CarnetRules.LabelWidth(text: string): number
 	return math.clamp(letters * 11 + 20, 64, Z.MedallionLabelWidth)
 end
 
--- Cartouche des skieurs : clé de texte au singulier (0 ou 1) ou au pluriel.
+-- Nombre de skieurs (Ma station, onglet Station, depuis le 2026-12-12) : clé de texte au singulier (0 ou 1) ou au pluriel.
 function CarnetRules.SkiersKey(count: number): "SkiersOne" | "SkiersMany"
 	return if num(count) <= 1 then "SkiersOne" else "SkiersMany"
 end
