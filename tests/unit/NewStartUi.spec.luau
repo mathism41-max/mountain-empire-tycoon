@@ -178,13 +178,14 @@ return function(test: TestKit.TestFn)
 						local expected, expectedRoute = PlazaLoopRules.Route(built, onLoop, target, options)
 						for _, offset in { -3, -2, -1, 1, 2, 3 } do
 							local feet = onLoop + side * offset
-							local point = PlazaLoopRules.Route(built, feet, target, options)
+							local point, route = PlazaLoopRules.Route(built, feet, target, options)
 							checked += 1
-							Equal(
-								point,
-								expected,
-								`segment {index} à {fraction}, {offset} m -> ({target.X} ; {target.Y}) ({expectedRoute})`
-							)
+							local label = `segment {index} à {fraction}, {offset} m -> ({target.X} ; {target.Y})`
+							Equal(route, expectedRoute, `{label} : sens`)
+							-- « Direct » vise la cible elle-même : la route suffit. Sinon, même point de passage.
+							if expectedRoute ~= "Direct" then
+								Equal(point, expected, `{label} ({expectedRoute}) : point visé`)
+							end
 						end
 					end
 				end
@@ -205,6 +206,26 @@ return function(test: TestKit.TestFn)
 		point, route = PlazaLoopRules.Route(built, v(20, -27), v(1, -60), options)
 		Equal(route, "Forward")
 		Equal(point, v(20, -21))
+		-- RunAll du 2026-12-12 : cible sur un point de passage (arche, café), à rebours. L'arrondi float32 visait ce
+		-- point (« Backward ») au lieu de la cible ; marge BOUNDARY_SHARE de PlazaLoopRules.
+		local segment1 = (v(40, -60) - v(5.9, -79)).Unit
+		point, route = PlazaLoopRules.Route(
+			built,
+			v(5.9, -79) + (v(40, -60) - v(5.9, -79)) * 0.5 + Vector2.new(-segment1.Y, segment1.X) * -3,
+			v(5.9, -79),
+			options
+		)
+		Equal(route, "Direct", "milieu arche -> café, 3 m à côté, vers l'arche")
+		Equal(point, v(5.9, -79))
+		local segment2 = (v(28, -44) - v(40, -60)).Unit
+		point, route = PlazaLoopRules.Route(
+			built,
+			v(40, -60) + (v(28, -44) - v(40, -60)) * 0.75 + Vector2.new(-segment2.Y, segment2.X) * -3,
+			CAFE,
+			options
+		)
+		Equal(route, "Direct", "café -> passage aux 3/4, 3 m à côté, vers le café")
+		Equal(point, CAFE)
 	end)
 
 	-- ===== 4. Répliques de Marcel du nouveau début =====

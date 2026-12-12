@@ -47,6 +47,10 @@ local PlazaLoopRules = {}
 -- joueur (deux segments voisins d'un coin sont proches le long du tour : ce n'est pas un pli).
 local FOLD_RATIO = 3
 
+-- Part de la longueur du tour sous laquelle un point de passage et la cible comptent comme au même endroit le long du
+-- tour (1e-4 : 1,5 cm sur 153 m ; l'erreur float32 des abscisses est de l'ordre de 1e-5 m).
+local BOUNDARY_SHARE = 1e-4
+
 -- UI/PadGuide : en deçà de cette distance de la cible, les empreintes s'effacent (le bouton suffit). `reachedMeters` de
 -- la Config doit rester au-delà (sinon le point de passage serait « atteint » sans empreinte pour y mener).
 PlazaLoopRules.FootprintsClearMeters = 3
@@ -167,11 +171,15 @@ function PlazaLoopRules.Route(loop: Loop, feet: Vector2, target: Vector2, option
 	end
 	-- Points de passage rencontrés dans le sens choisi (à rebours : le début du segment, puis les précédents ; sinon :
 	-- la fin du segment, puis les suivants) : le premier à plus de `reached`, s'il est avant la cible.
+	-- Cible projetée SUR un point de passage (café, arche) : les deux distances sont égales au calcul près ; les
+	-- Vector2 sont en float32, l'arrondi pouvait viser ce point au lieu de la cible et changer la route selon la
+	-- position des pieds (QA RunAll 2026-12-12). Marge relative : même effet en mètres et en studs.
+	local margin = loop.total * BOUNDARY_SHARE
 	for step = 0, count - 1 do
 		local index = if goBack then (current - 1 - step) % count + 1 else (current + step) % count + 1
 		local at = loop.starts[index]
 		local distance = if goBack then ahead(loop, at, fromAlong) else ahead(loop, fromAlong, at)
-		if distance >= remaining then
+		if distance >= remaining - margin then
 			break -- la cible est avant ce point : on la vise
 		end
 		if distance > options.reached then
