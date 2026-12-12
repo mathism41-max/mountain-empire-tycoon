@@ -38,6 +38,11 @@
 --   HeritageCinematic.RepairForDebug(player): (boolean, string?)  -- Studio : réparation sans contrôle de distance
 --   HeritageCinematic.Repaired : Signal<(Player)>         -- DEC-145 : ordre de la cinématique envoyé après la réparation
 --   HeritageCinematic.DebugProbe(player): boolean          -- Studio seulement (MET_Debug « HeritageProbe »)
+-- DEC-163 (audit des débuts, 2026-12-12) : la scène ne coupe pas l'argent (VisitorService continue : arrivées, part
+-- automatique). Bilan : fenêtre ouverte à l'ordre de la cinématique (Repair, Play ; jamais DebugPlay), crédits comptés
+-- par EconomyService.BalanceChanged, fermée à l'accusé de fin (CinematicService.SeenReceived « Heritage » : finie,
+-- passée, désactivée) ; total > 0 -> ProgressEvent { kind = "SceneEarnings", cents } (affichage :
+-- Controllers/SceneEarningsController). Règles pures : Utilities/SceneEarningsRules (une seule fois, fenêtre de 180 s).
 -- Monde : Play (et DebugPlay, pour la session) passe le téléski de Steve à son état restauré AVANT l'ordre de lancement
 -- (LiftService.RefreshHeritage) : le décor du plan 6 existe dans le monde quand le joueur réapparaît.
 
@@ -56,10 +61,12 @@ local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local OwnedRun = require(Shared.Utilities.OwnedRun)
 local PadRules = require(Shared.Utilities.PadRules)
+local SceneEarningsRules = require(Shared.Utilities.SceneEarningsRules)
 local Signal = require(Shared.Utilities.Signal)
 local World = require(Shared.Config.World)
 
 local CinematicService = require(script.Parent.CinematicService)
+local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
 local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -76,9 +83,30 @@ HeritageCinematic.Repaired = Signal.new() :: Signal.Signal<Player>
 -- de la réparation en cours (OwnedRun), remis à nil dans tous les cas, erreur comprise.
 local repairing: { [Player]: OwnedRun.Token } = {}
 local refusals: { [string]: number } = {}
+-- DEC-163 : argent crédité pendant la scène (de l'ordre à l'accusé de fin), par joueur.
+local sceneWindows: { [Player]: SceneEarningsRules.Window } = {}
 
 local function fire(player: Player, event: { [string]: any })
 	Net.FireClient(Network.Names.ProgressEvent, player, event)
+end
+
+-- Ordre de la cinématique : nouvelle fenêtre (une précédente non fermée est abandonnée, jamais additionnée).
+local function openSceneWindow(player: Player)
+	sceneWindows[player] = SceneEarningsRules.Open(os.clock())
+end
+
+-- Accusé de fin reçu : bilan envoyé une seule fois (fenêtre retirée avant l'envoi), rien pour 0.
+local function closeSceneWindow(player: Player)
+	local window = sceneWindows[player]
+	if window == nil then
+		return
+	end
+	sceneWindows[player] = nil
+	local cents = SceneEarningsRules.Close(window, os.clock())
+	print(`[HeritageCinematic] {player.UserId} : {cents} crédité(s) pendant la scène`)
+	if SceneEarningsRules.ShouldShow(cents) and player.Parent ~= nil then
+		fire(player, { kind = "SceneEarnings", cents = cents })
+	end
 end
 
 local function pendingOf(player: Player): boolean
@@ -136,6 +164,7 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	if player.Parent == nil then
 		return false
 	end
+	openSceneWindow(player)
 	fire(player, { kind = "HeritageCinematic" })
 	return true
 end
@@ -233,6 +262,7 @@ local function repair(player: Player, token: OwnedRun.Token): (boolean, string?)
 	if player.Parent == nil then
 		return true, nil -- réparé et sauvegardé ; la cinématique se revoit depuis le journal
 	end
+	openSceneWindow(player)
 	fire(player, { kind = "HeritageCinematic" })
 	HeritageCinematic.Repaired:Fire(player)
 	return true, nil
@@ -325,6 +355,19 @@ end
 function HeritageCinematic.Init() end
 
 function HeritageCinematic.Start()
+	-- DEC-163 : connectés AVANT tout yield (Start est lancé avant NewStartService, StoryService et WelcomeService) : une
+	-- prime versée par leurs propres écouteurs de l'accusé arrive après la fermeture et n'entre pas dans le bilan.
+	EconomyService.BalanceChanged:Connect(function(player: Player, _balance: number, delta: number, _reason: any)
+		local window = sceneWindows[player]
+		if window then
+			SceneEarningsRules.Add(window, delta, os.clock())
+		end
+	end)
+	CinematicService.SeenReceived:Connect(function(player: Player, id: string)
+		if id == HeritageConfig.SeenId then
+			closeSceneWindow(player)
+		end
+	end)
 	Net.OnServerEvent(Network.Names.HeritageBolt, HeritageBoltRules.ValidBoltArgs, onBolt)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	for _, player in Players:GetPlayers() do
@@ -335,6 +378,7 @@ function HeritageCinematic.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		repairing[player] = nil
+		sceneWindows[player] = nil
 	end)
 end
 

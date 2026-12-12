@@ -682,6 +682,9 @@ export type ProgressEventKind =
 	-- allumer une à une (Utilities/HeritageBoltRules.LampTimes) avant l'ordre « HeritageCinematic ».
 	| "HeritageRepaired"
 	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
+	-- DEC-163 (audit des débuts, 2026-12-12) : cents = argent crédité entre l'ordre de « L'héritage » et l'accusé de fin
+	-- (déjà dans le solde ; Utilities/SceneEarningsRules) : « +X € pendant la scène ». Jamais envoyé pour 0.
+	| "SceneEarnings"
 	-- U1 (Services/EarlyMomentService ; affichage seulement, l'état durable est déjà écrit avant l'envoi) :
 	| "MarcelChest" -- DEC-111 n° 8, DEC-130 §2 : Marcel offre le coffre de bienvenue (glace, déjà ouvert : ChestResult) ; count = 1
 	| "ShuttleWow" -- DEC-110 n° 6 : la grande navette débarque `count` clients d'un coup (rafale de caisse côté client)

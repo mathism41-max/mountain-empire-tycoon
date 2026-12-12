@@ -862,6 +862,9 @@ Strings.Cinematic = deepFreeze({
 		Sub2 = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
 		Sub3 = "Un soir, il a tout arrêté.",
 		Sub4 = "Aujourd'hui, c'est à toi de la faire revivre.",
+		-- DEC-163 (audit des débuts, 2026-12-12 ; ligne accordée au Lead par le Studio Director, À RELIRE par ui-ux) :
+		-- bilan à la fin de la scène (Controllers/SceneEarningsController) ; {amount} = Format.Money (« 350 € »).
+		SceneEarnings = "+{amount} pendant la scène",
 	},
 })
 
@@ -902,6 +905,7 @@ Strings.CinematicEnglish = deepFreeze({
 		Sub2 = "Then, winter after winter, the skiers stopped coming.",
 		Sub3 = "One evening, he shut it all down.",
 		Sub4 = "Today, it's your turn to bring it back to life.",
+		SceneEarnings = "+{amount} during the scene",
 	},
 })
 
