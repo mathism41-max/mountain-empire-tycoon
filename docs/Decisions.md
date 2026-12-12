@@ -1521,3 +1521,13 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - **Remboursement :** il faut nettement baisser le temps de remboursement de chaque achat, pour se rapprocher d'environ 2 min (repère DEC-163). La piste des bonus ×2 tous les 10 niveaux de chaque ligne est d'abord simulée.
 - **Exception :** les gros achats de fin de partie (grand chalet, chalets et hôtels 2 et 3) gardent une attente un peu plus longue.
 - **Carnet à 9 min 38 :** en attente de validation par le créateur.
+
+## DEC-169 — Achats qui multiplient la recette, avec A' (2026-12-12, 17 h 28)
+Constat du test d'environ 1 h avec des amis : les €/s plafonnent vers 6 000 €/s, car la station est pleine à 80 skieurs simulés. Les petits achats ne se sentent pas.
+- **Direction validée par le créateur :** **chaque achat multiplie la recette** (cible indicative : « +10 % €/s » affiché sur la plaque). Les paliers de renommée de A' (DEC-168) donnent les gros sauts par-dessus. Les prix montent aussi de façon exponentielle, pour garder au moins 27 h de contenu et la limite 2^53.
+- **Tout est coordonné :** le joueur doit *sentir* que tout augmente. Les améliorations « plus de skieurs » ne doivent plus être inutiles une fois la station pleine.
+- **Étapes :**
+  1. Simulation complète (13/12 au matin).
+  2. Branchement : prix B, niveaux sans fin, affichage « +x % » ; relecture par un 2e agent.
+  3. Migration des sauvegardes, avec l'accord du créateur à ce moment-là, puis test complet par ses amis.
+- Le ×2 de ce soir (SpendFactor) repassera à 1 une fois ce système branché.
