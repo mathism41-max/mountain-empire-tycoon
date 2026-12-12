@@ -17,6 +17,7 @@ local VisitorTypes = require(script.Parent.Parent.Types.Visitor)
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local DomainRules = require(script.Parent.DomainRules)
 local NewStartLayout = require(script.Parent.NewStartLayout)
+local PathAround = require(script.Parent.PathAround)
 local VisitorMotion = require(script.Parent.VisitorMotion)
 
 -- Lieux de la station dans le plan local de la vallée (nil : objet absent).
@@ -219,6 +220,49 @@ function VisitorPlaces.AlongPath(points: { Vector2 }, t: number): Vector2
 	return points[#points]
 end
 
+-- Test PS5 du 2026-12-11 (passants qui traversaient le grand sapin de la place) : nouveau début, la marche d'arrivée
+-- (navette -> guichet), de départ et de demi-tour contourne le grand sapin et le feu de camp
+-- (NewStartLayout.WalkObstacles, Utilities/PathAround). Cause : WalkIn allait en ligne droite de la navette (24 ; -114)
+-- à la file du guichet (20 ; -43), à moins d'un mètre du centre du sapin (20 ; -60). Trajets gardés en cache (quelques
+-- couples départ-arrivée seulement : appelé à chaque image pour chaque figurant). Drapeau éteint : ligne droite.
+type WalkPath = { from: Vector2, to: Vector2, points: { Vector2 } }
+local WALK_CACHE_MAX = 8
+local walkCache: { WalkPath } = {} -- obstacles fixes (Config/NewStart) : seuls départ et arrivée varient
+
+local function walkPoint(from: Vector2, to: Vector2, t: number): Vector2
+	local discs, margin = NewStartLayout.WalkObstacles()
+	if discs == nil then
+		return lerp2(from, to, t)
+	end
+	local points: { Vector2 }? = nil
+	for _, entry in walkCache do
+		if entry.from == from and entry.to == to then
+			points = entry.points
+			break
+		end
+	end
+	if points == nil then
+		local scaled: { PathAround.Disc } = {}
+		for _, disc in discs do
+			table.insert(
+				scaled,
+				{ center = disc.center * World.StudsPerMeter, radius = disc.radius * World.StudsPerMeter }
+			)
+		end
+		local path = PathAround.Detour({ from, to }, scaled, margin * World.StudsPerMeter)
+		if #walkCache >= WALK_CACHE_MAX then
+			table.remove(walkCache, 1)
+		end
+		table.insert(walkCache, { from = from, to = to, points = path })
+		points = path
+	end
+	local list = points :: { Vector2 }
+	if #list <= 2 then
+		return lerp2(from, to, t)
+	end
+	return VisitorPlaces.AlongPath(list, t)
+end
+
 local function liftQueueSpot(places: Places, rank: number): Vector2
 	local bottom = places.liftBottom or NewStartLayout.VisitorEntrance() * World.StudsPerMeter
 	-- File en léger zigzag au-delà de la gare aval.
@@ -281,7 +325,7 @@ function VisitorPlaces.LocalPosition(
 	end
 	if stage == S.WalkIn then
 		-- Refonte B2 : tout client passe d'abord au guichet (mode guichet du serveur).
-		return lerp2(entrance, ticketQueueSpot(3), t), false
+		return walkPoint(entrance, ticketQueueSpot(3), t), false
 	elseif stage == S.TicketQueue then
 		return ticketQueueSpot(rank), false
 	elseif stage == S.RentalQueue then
@@ -318,10 +362,10 @@ function VisitorPlaces.LocalPosition(
 		local from = places.cafeFront
 			or (if #places.slope > 0 then places.slope[#places.slope] else nil)
 			or liftQueueSpot(places, 0)
-		return lerp2(from, exit, t), false
+		return walkPoint(from, exit, t), false
 	end
 	-- LeaveLost : demi-tour près de l'entrée.
-	return lerp2(entrance + Vector2.new(0, 16), exit, t), false
+	return walkPoint(entrance + Vector2.new(0, 16), exit, t), false
 end
 
 -- Ski : virage en S autour de l'axe de la piste. Renvoie (point, décalage, inclinaison). `total` : longueur du trajet

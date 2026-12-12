@@ -128,6 +128,7 @@ local EXPECTED_SPECS = {
 	"PadPlaces.spec",
 	"PlayFixes1208.spec",
 	"PlayerData.spec",
+	"PlayTest1211.spec", -- 2026-12-12 : test PS5 de 2 joueurs (pas bleus continus, une seule invite, boutons présentés, sapin contourné)
 	"PriseEnMain.spec",
 	"PurchaseJoy.spec", -- 2026-12-09 : retours d'achat (DEC-095, ui-ux)
 	"Quest.spec", -- 2026-12-10 : quêtes du jour et de la semaine (lot G5 ; QA G1 M1, M2, M3, m2 ; réclamation automatique)

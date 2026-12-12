@@ -104,6 +104,12 @@ local NoveltyQueue: Config = {
 		-- l'accueil, Quêtes d'abord (DEC-158 : « vers 3:00 la 1re quête »), avant le carrousel (55) ; Carte et
 		-- Améliorations gardent la famille Reveal (45), une par minute.
 		["Reveal:Journal"] = entry({ priority = 56, paced = true, hold = 3 }),
+		-- Test PS5 du 2026-12-11 : présentation du bouton qui vient d'apparaître (écran grisé, une phrase) : c'est la suite
+		-- de son apparition, pas une nouveauté de plus (ni écart d'une minute, ni calme du carnet pour Construire).
+		HintTileJournal = entry({ priority = 85, paced = false }),
+		HintTileMap = entry({ priority = 85, paced = false }),
+		HintTileStation = entry({ priority = 85, paced = false }),
+		HintTileBuild = entry({ priority = 85, paced = false, calmExempt = { Notebook = true } }),
 		-- Coffre de Marcel (guide obligatoire 4) : réplique puis scène ; 60 s de calme ensuite.
 		MarcelChest = entry({ priority = 80, paced = true, calmAfter = "Chest" }),
 		-- Autres guides du projecteur existants (seulement juste à temps).

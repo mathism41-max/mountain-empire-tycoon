@@ -282,6 +282,13 @@ local Cinematics: CinematicsConfig = deepFreeze({
 		"HintSkill",
 		"HintSkillOpen",
 		"HintCapacity",
+		-- Test PS5 du 2026-12-11 : présentation des boutons du HUD (Quêtes, Carte, Améliorations, Construire). Leur « déjà
+		-- vu » passe par GuideSeen (Utilities/GuideSeenRules) ; listés ici comme toute aide du projecteur (« Revoir les
+		-- aides », Spotlight.spec), jamais écrits dans cinematicsSeen.
+		"HintTileJournal",
+		"HintTileMap",
+		"HintTileStation",
+		"HintTileBuild",
 		-- Kit du début (DEC-110 §1 et §5, Controllers/StartKitController) : trouvailles inspectées, aucun effet de jeu.
 		-- « Revoir les aides » ne les oublie pas (seules les aides du projecteur le sont).
 		"SteveKey",

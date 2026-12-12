@@ -91,6 +91,11 @@ local LAYOUT: NewStartTypes.NewStartLayout = {
 local NewStart = {
 	Layout = LAYOUT,
 
+	-- Test PS5 du 2026-12-11 (passants dans le grand sapin) : la marche d'arrivée et de départ des visiteurs contourne le
+	-- grand sapin (plazaTree) et le feu de camp (campfire) à au moins cette marge de plus que leur rayon (m ; corps d'un
+	-- visiteur et branches basses ; Utilities/VisitorPlaces, Utilities/PathAround).
+	VisitorClearanceMeters = 1.2,
+
 	-- Demi-largeur des allées étroites (m) ; les autres : ValleyTemplate.AlleyHalfWidth.
 	AlleyHalfWidths = { N1b = 2.5, N1c = 2.5, N1d = 2.5, N4a = 2.5, N4b = 2.5 } :: NewStartTypes.AlleyWidths,
 

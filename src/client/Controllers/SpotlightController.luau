@@ -40,6 +40,11 @@
 --   UI/SettingsScreen.SetReplayHints) : Remote HintsReplay (sans argument), le serveur oublie le « déjà vu » des aides et
 --   des guides ; les aides reprennent ici quand aucun des deux attributs n'en contient plus.
 -- - HintCapacity attend en plus la file pleine du téléski (attribut Player LiftQueueFull, VisitorRules.QueueFull).
+-- - Boutons du HUD (test PS5 des 2 joueurs du 2026-12-11, « jamais vu le menu Améliorations ni les onglets ») :
+--   HintTileJournal, HintTileMap, HintTileStation, HintTileBuild, demandés par UI/Refonte (SpotlightBridge) quand le
+--   bouton vient d'apparaître, animé, au nouveau début ; écran grisé sur le bouton, sa touche dessinée (TILE_KEYS), une
+--   phrase (Strings.Spotlight), un appui pour passer. Fait = bouton activé. Cause du défaut : les aides d'interface
+--   existantes n'éclairaient qu'un bouton à l'intérieur d'un menu déjà ouvert.
 --
 -- API :
 --   SpotlightController.Request(id, target: GuiObject): boolean   -- écran : « ce bouton est là » (notion d'interface)
@@ -90,8 +95,24 @@ local GUIDE_SPACING = 4.5 -- s entre deux GuideSeen (seau : 4 jetons, 1 / 4 s)
 local WATCHDOG = SpotlightRules.ExpireAfter + 5 -- s : tout est rangé, même si la boucle s'est arrêtée
 local HIRE_PAD = "HireTickets"
 -- Notions dont le geste fait SEUL est envoyé (il ne se relit pas dans l'état répliqué).
-local PERSIST_SELF: { [string]: boolean } =
-	{ HintServe = true, HintUpgrade = true, HintSkill = true, HintSkillOpen = true, HintCapacity = true }
+local PERSIST_SELF: { [string]: boolean } = {
+	HintServe = true,
+	HintUpgrade = true,
+	HintSkill = true,
+	HintSkillOpen = true,
+	HintCapacity = true,
+	HintTileJournal = true,
+	HintTileMap = true,
+	HintTileStation = true,
+	HintTileBuild = true,
+}
+-- Touche dessinée à côté du bouton présenté (mêmes touches que les médaillons de UI/RefonteHud).
+local TILE_KEYS: { [string]: { keyCode: Enum.KeyCode, letter: string } } = {
+	HintTileJournal = { keyCode = Enum.KeyCode.DPadLeft, letter = "J" },
+	HintTileMap = { keyCode = Enum.KeyCode.ButtonR3, letter = "M" },
+	HintTileStation = { keyCode = Enum.KeyCode.DPadUp, letter = "N" },
+	HintTileBuild = { keyCode = Enum.KeyCode.ButtonY, letter = "B" },
+}
 
 type Target = { position: Vector3?, gui: GuiObject?, keyCode: Enum.KeyCode?, letter: string? }
 type SendEntry = { id: string, ending: string? }
@@ -253,7 +274,12 @@ local function evaluate(): ({ [string]: boolean }, { [string]: boolean }, { [str
 				and not CinematicController.IsPlaying()
 				and not MenuController.IsOpen()
 			if object then
-				targets[spec.id] = { gui = object }
+				local key = TILE_KEYS[spec.id]
+				targets[spec.id] = {
+					gui = object,
+					keyCode = if key then key.keyCode else nil,
+					letter = if key then key.letter else nil,
+				}
 			end
 		end
 	end

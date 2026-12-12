@@ -14,6 +14,9 @@
 --   de son objet. « Réduire les mouvements » (Motion.IsCalm) : ni pulsation ni respiration, contour et halo fixes.
 -- - Cachées quand l'interface est bloquée (fenêtre, cinématique, construction, conduite : deps.isBlocked) et quand
 --   l'invite flottante « [Carré] Améliorer » (UI/WorldPrompt) les couvrirait.
+-- - Une seule invite à la fois (test PS5 des 2 joueurs, 2026-12-11) : une plaque à acheter proche, au moins aussi proche
+--   que l'objet, passe d'abord (deps.buyDistance = PadGuide.NearestBuyDistance, UpgradeHintRules.YieldToBuy,
+--   Config/GuideUi.BuyFirstStuds) : la flèche de cet objet se tait (et son contour s'il pulse).
 -- - Manette : la flèche n'est pas sélectionnable (monde 3D) ; Carré devant l'objet ouvre la fiche (invite Améliorer).
 --   Souris et tactile : toucher la flèche ouvre la fiche (UpgradePanel.OpenModel).
 -- - Contour lumineux (nouveau début, point 3 du 2026-12-11 ; docs/ui/NOUVEAU_DEBUT_INTERFACE.md §3) : cliquer ou
@@ -34,6 +37,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GuideUi = require(Shared:WaitForChild("Config"):WaitForChild("GuideUi"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -78,6 +82,8 @@ local BADGE_TEXT = Color3.fromHex("FFFFFF")
 export type Deps = {
 	isBlocked: () -> boolean,
 	getUiScalePreference: (() -> number)?,
+	-- Distance (studs, à plat) de la plaque à acheter la plus proche, nil : aucune (UI/PadGuide.NearestBuyDistance).
+	buyDistance: (() -> number?)?,
 }
 
 type Piece = { frame: Frame, color: "Fill" | "Edge" }
@@ -434,6 +440,11 @@ local function step()
 	end
 	local blocked = deps.isBlocked()
 	local awakening = RefonteView.Phase() == "Awakening"
+	local buyDistance: number? = nil
+	if deps.buyDistance then
+		local ok, value = pcall(deps.buyDistance)
+		buyDistance = if ok and typeof(value) == "number" then value else nil
+	end
 	local calm = Motion.IsCalm()
 	local feet = RefonteView.CharacterPosition()
 	local newScale = Components.worldScale(deps.getUiScalePreference) * SHRINK
@@ -480,6 +491,7 @@ local function step()
 		wanted[normals[index]] = nil
 	end
 
+	local pulseHidden = false
 	for model, view in views do
 		if wanted[model] == nil or model.Parent == nil then
 			destroyView(view)
@@ -508,9 +520,13 @@ local function step()
 		local text = UpgradeHintRules.BadgeText(want.count)
 		current.badge.Visible = text ~= ""
 		current.badgeText.Text = text
-		current.gui.Enabled = not blocked and not coveredByPrompt(current)
+		local yield = UpgradeHintRules.YieldToBuy(buyDistance, want.distance, GuideUi.BuyFirstStuds)
+		current.gui.Enabled = not blocked and not yield and not coveredByPrompt(current)
+		if yield and model == pulseModel then
+			pulseHidden = true
+		end
 	end
-	setOutline(if blocked then nil else pulseModel, calm)
+	setOutline(if blocked or pulseHidden then nil else pulseModel, calm)
 	firstPass = false
 end
 

@@ -9,6 +9,7 @@
 --   UpgradeHintRules.Badge(count): NotificationBadge         -- { count, text } du contrat
 --   UpgradeHintRules.ArrowState(hint, affordable, awakening): UpgradeHintState?
 --   UpgradeHintRules.PromptAllowed(phase, hinted): boolean   -- invite « Améliorer » (Réveil : seulement l'objet suggéré)
+--   UpgradeHintRules.YieldToBuy(padDistance, upgradeDistance, radius): boolean -- l'achat passe d'abord (PS5 2026-12-11)
 --   UpgradeHintRules.LineIndex(lineIds, hintLine): number?   -- rang de la ligne conseillée dans la fiche
 --   UpgradeHintRules.ArrowLook(state, calm): ArrowLook       -- couleurs et mouvement de la flèche
 --   UpgradeHintRules.BurstLook(calm): BurstLook               -- étincelles d'une plaque achetée
@@ -102,6 +103,21 @@ end
 -- SAUF sur l'objet que le serveur suggère (l'arche de Welcome2 à Welcome10 : la consigne n'est plus une plaque au sol).
 function UpgradeHintRules.PromptAllowed(phase: any, hinted: boolean): boolean
 	return phase ~= "Awakening" or hinted == true
+end
+
+-- Test PS5 des 2 joueurs (2026-12-11) : un cadre « Améliorer » (invite, flèche verte) et un cadre « Acheter » (plaque)
+-- à l'écran en même temps, trop de texte. Une seule invite : une plaque à acheter (ouverte, pas encore achetée) à au plus
+-- `radius` studs du joueur ET au moins aussi proche que l'objet à améliorer passe d'abord ; l'invite « Améliorer » et
+-- la flèche verte de cet objet se taisent. `padDistance` nil : aucune plaque. Distances à plat, en studs (Lead Luau,
+-- À RELIRE par ui-ux ; valeur : Config/GuideUi.BuyFirstStuds).
+function UpgradeHintRules.YieldToBuy(padDistance: number?, upgradeDistance: number, radius: number): boolean
+	if padDistance == nil or not finite(padDistance) or padDistance < 0 then
+		return false
+	end
+	if padDistance > radius then
+		return false
+	end
+	return not finite(upgradeDistance) or padDistance <= upgradeDistance
 end
 
 function UpgradeHintRules.LineIndex(lineIds: { string }, hintLine: any): number?

@@ -5304,6 +5304,12 @@ Strings.Spotlight = deepFreeze({
 	HintSkill = "Choisis ta 1re compétence",
 	HintSkillOpen = "Ouvre Ma station",
 	HintCapacity = "File pleine : ajoute de la capacité",
+	-- Test PS5 du 2026-12-11 (Lead Luau, À RELIRE par ui-ux) : présentation de chaque bouton du HUD quand il apparaît
+	-- au nouveau début (Controllers/SpotlightController, écran grisé sur le bouton, une phrase).
+	HintTileJournal = "Tes quêtes : objectifs et récompenses",
+	HintTileMap = "La carte : toute ta vallée",
+	HintTileStation = "Améliorations : fais grandir ta station",
+	HintTileBuild = "Construire : pistes, remontées, bâtiments",
 	-- 2e essai du créateur (2026-12-10) : « Passer » seul ne disait pas ce qu'il passe. Le bouton n'est montré que
 	-- pendant l'aide (faisceau et bulle, ou écran grisé), jamais pendant le jeu normal.
 	-- 2026-12-11 (PLAN_AIDES §7.0, validé par le créateur ; modification minimale du Lead, À RELIRE par ui-ux) : on
@@ -5319,6 +5325,10 @@ Strings.Spotlight = deepFreeze({
 		HintSkill = "Pick your first skill",
 		HintSkillOpen = "Open My Resort",
 		HintCapacity = "Queue full: add capacity",
+		HintTileJournal = "Your quests: goals and rewards",
+		HintTileMap = "The map: your whole valley",
+		HintTileStation = "Upgrades: grow your resort",
+		HintTileBuild = "Build: slopes, lifts, buildings",
 		Skip = "Got it",
 		SkipKeyboard = "Got it (Space)",
 		SkipTouch = "Tap to continue",

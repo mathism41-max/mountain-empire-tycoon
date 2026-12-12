@@ -24,14 +24,18 @@
 --   (input.held) ne compte pas ; le délai part donc de la fin du calme qui suit « L'héritage », pas de l'écriture de
 --   « Heritage ». Plafond absolu : CeilingSeconds après le moment où il est voulu, quoi qu'il arrive (file bloquée,
 --   calmes à la suite) : rien ne reste caché indéfiniment.
+-- - Toujours un par un (Play du 2026-12-11 : les 3 boutons apparus d'un coup après une période sans entrée) : un bouton
+--   montré par le délai de secours attend au moins ForceSpacingSeconds après l'apparition précédente (NextForced) ; le
+--   joueur absent compte comme « file retenue » (input.held, posé par UI/Refonte).
 --
 -- API :
 --   HudRevealRules.New(): State
 --   HudRevealRules.Update(state, input): { string }   -- clés devenues voulues à ce passage (dans l'ordre de la file)
 --   HudRevealRules.Visible(state, key): boolean        -- le bouton est-il affiché ?
 --   HudRevealRules.Pending(state): { string }          -- voulues, pas encore montrées (ordre de la file)
---   HudRevealRules.MarkShown(state, key)               -- la file a donné son tour (animation jouée)
+--   HudRevealRules.MarkShown(state, key, now?)         -- la file a donné son tour (animation jouée)
 --   HudRevealRules.Overdue(state, now): { string }     -- délai de secours expiré : à montrer (avec l'animation)
+--   HudRevealRules.NextForced(state, now): string?     -- le 1er en retard, s'il est temps (un par un)
 
 export type Input = {
 	now: number,
@@ -53,6 +57,7 @@ export type State = {
 	lastNow: number?,
 	order: { string },
 	shown: { [string]: boolean },
+	lastShownAt: number?, -- dernière apparition animée (MarkShown avec `now`)
 }
 
 local HudRevealRules = {}
@@ -65,6 +70,8 @@ HudRevealRules.Companions = table.freeze({ Map = "Reputation" } :: { [string]: s
 HudRevealRules.ForceSeconds = 180 -- de file libre : au-delà, montré sans attendre son tour (joueur absent, file pleine)
 HudRevealRules.CeilingSeconds = 420 -- plafond absolu depuis le moment où il est voulu (44 s + 60 s + 180 s + marge)
 HudRevealRules.DecideSeconds = 1.5 -- attente après le chargement avant de décider « revient » ou « découvre »
+-- Écart minimal entre deux apparitions quand le délai de secours décide (le temps de lire la présentation du bouton).
+HudRevealRules.ForceSpacingSeconds = 25
 
 local MANAGED: { [string]: boolean } = {}
 for _, key in HudRevealRules.Keys do
@@ -82,6 +89,7 @@ function HudRevealRules.New(): State
 		lastNow = nil,
 		order = {},
 		shown = {},
+		lastShownAt = nil,
 	}
 end
 
@@ -107,6 +115,7 @@ function HudRevealRules.Update(state: State, input: Input): { string }
 		table.clear(state.wantedAt)
 		table.clear(state.freeFor)
 		state.lastNow = nil
+		state.lastShownAt = nil
 		table.clear(state.order)
 		table.clear(state.shown)
 	end
@@ -172,8 +181,11 @@ function HudRevealRules.Pending(state: State): { string }
 	return list
 end
 
-function HudRevealRules.MarkShown(state: State, key: string)
+function HudRevealRules.MarkShown(state: State, key: string, now: number?)
 	state.shown[key] = true
+	if now ~= nil and now == now then
+		state.lastShownAt = now
+	end
 	local companion = HudRevealRules.Companions[key]
 	if companion then
 		state.shown[companion] = true
@@ -194,6 +206,16 @@ function HudRevealRules.Overdue(state: State, now: number): { string }
 		end
 	end
 	return list
+end
+
+-- Bouton à montrer maintenant par le délai de secours : le 1er en retard (ordre de la file), seulement si la dernière
+-- apparition date d'au moins ForceSpacingSeconds (sinon nil : il attend, un par un).
+function HudRevealRules.NextForced(state: State, now: number): string?
+	local last = state.lastShownAt
+	if last ~= nil and now - last < HudRevealRules.ForceSpacingSeconds then
+		return nil
+	end
+	return HudRevealRules.Overdue(state, now)[1]
 end
 
 return HudRevealRules
