@@ -43,7 +43,7 @@ local EconomyNewStart = {
 	-- le ×2 du début vient maintenant de SpendFactor (ci-dessous) et reste ×2 après le carnet. Avant : { 2.0, 2.0, 1.9,
 	-- 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 }. Tant que SpendFactor n'est pas branché, ce tableau à 1 RETIRE le ×2 du
 	-- début : les deux vont ensemble (economy_onboarding_sim, NOUVEAU_DEBUT_ECONOMIE §15).
-	WelcomeBoost = { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 },
+	WelcomeBoost = { 2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 },
 
 	-- Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet », validé) : facteur PERMANENT sur la recette de
 	-- chaque client (raison "Customer" : forfait, location, café, buvette, part automatique comprise ; jamais les primes),

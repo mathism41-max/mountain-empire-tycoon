@@ -670,7 +670,7 @@ NS_PROPOSAL = {
     # le carnet. Il ne baisse qu'à l'achat d'une plaque de l'arche, qui garde un gain net >= +5 % (contrôle DEC-162).
     # Accélération du 2026-12-12 soir (créateur, après le test à 3 : « gagner plus dès le début ») : la baisse du coup de
     # pouce disparaît (×2 reste ×2 jusqu'au carnet puis après lui, voir "spend") ; avant : 2,0 -> 1,0 sur l'arche.
-    "welcome": [1.0] * 11,
+    "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
     # Accélération du 2026-12-12 soir : facteur PERMANENT ×2 sur la recette de chaque client (produit, avant et après le
     # carnet ; la Fête, le coup de pouce, le pourboire et le car doré s'appliquent par-dessus). Config/EconomyNewStart.
     # SpendFactor (champ nouveau, à brancher par le Lead dans CustomerSpend.Factor et CustomerSpend.Permanent).
