@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-12 (v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -454,3 +454,98 @@ la courbe B part de 12:41 (`economy_curve_b_sim.CARNET_MIN`), inchangée.
    (« Bouche-à-oreille ×2 ») peut accompagner le compteur « par minute » ; à décider par ui-ux.
 5. Test Play à prévoir par la QA : café vers 0:45, compteur par minute qui ne recule jamais à l'achat d'une plaque de
    l'arche, facteur 1 au carnet.
+
+## 13. DEC-163 : l'argent rentre tout seul, servir devient un bonus (2026-12-12)
+
+Décision du créateur (DEC-163 point 3) : petit revenu automatique dès la 1re plaque (ordre de grandeur 30 à 40 % de la
+recette), le service à la main rapporte le reste, Léa fait passer à 100 %. Coup de pouce ×2 (DEC-162), buvette à
+11 500 € après le comptoir du café et cinématique complète : gardés. Simulation : `economy_onboarding_sim.py`, section
+« DEC-163 » (3 joueurs : sert tout, sert une demi-minute sur deux, ne sert jamais).
+
+### 13.1 Règle retenue (Config/EconomyNewStart.AutoShare = 0.4)
+
+- Un client qui **arrive** au guichet verse `AutoShare` × sa recette (forfait + location, × coup de pouce ou Fête). Le
+  reste est versé quand il est **encaissé** (joueur ou employé). Un client servi rapporte ×2,5 sa part automatique.
+- Avant Léa, la file **ne met plus les arrivées en pause** : sinon le joueur qui ne sert jamais s'arrête à 12 clients
+  (0 € ensuite). Quand la file dépasse 12 (`Patience.QueueVisibleMax`), le plus ancien part skier avec sa seule part
+  automatique (départ normal, il n'est pas « perdu »).
+- Après Léa : elle sert tout, donc 100 % (aucun client ne part sans le reste dans la simulation).
+- Variante écartée : délai d'attente de 45 s puis départ, avec la pause à 12 gardée : la pause bloque le joueur qui ne
+  sert pas (Léa jamais atteinte en 25 min) et le joueur qui sert perd des clients pendant ses achats.
+
+### 13.2 Trois joueurs (profil moyen)
+
+| | DEC-162 (avant) | Sert tout | Sert la moitié | Ne sert jamais |
+|---|---|---|---|---|
+| Café | 0:43 | 0:40 | 0:54 | 1:34 |
+| Location | 2:17 | 2:17 | 2:26 | 3:49 |
+| Welcome5 | 3:59 | 3:49 | 4:31 | 8:01 |
+| Comptoir du café | 5:10 | 5:18 | 7:00 | 10:49 |
+| Buvette | 5:54 | 6:03 | 8:00 | 13:59 |
+| Léa | 10:12 | 10:21 | 13:27 | 24:24 |
+| Carnet | 12:16 | 12:21 | 15:13 | après 25 min |
+| Recette des clients 0-10 min | 78 784 € | 79 478 € | 45 938 € | 17 330 € |
+| Plus longue attente sans achat, 0-10 min | 45 s | 45 s | 60 s | 81 s (0:13 -> café) |
+
+Rapide et flâneur (servent tout) : carnet +20 s et +3 s. Le joueur qui sert tout gagne ×4,6 celui qui ne sert jamais
+sur les 10 premières minutes ; la courbe B part du même endroit (+5 s, argent au carnet -987 €).
+
+### 13.3 Objectif « un achat toutes les 60 s au plus pour le joueur qui ne sert jamais » : non atteint
+
+Variantes (plus longue attente 0-10 min / Léa / carnet) :
+
+| Part | Sert tout | La moitié | Jamais |
+|---|---|---|---|
+| 30 % | 46 s, 10:22, 12:21 | 52 s, 13:30, 15:12 | 115 s, Léa après 25 min |
+| 35 % | 46 s, 10:22, 12:21 | 54 s, 13:21, 15:05 | 87 s, Léa après 25 min |
+| **40 % (retenue)** | 45 s, 10:21, 12:21 | 60 s, 13:27, 15:13 | 81 s, 24:24 |
+| 50 % | 49 s, 10:21, 12:25 | 59 s, 12:26, 14:16 | 159 s, 19:41, 21:21 |
+| 100 % (servir n'apporte rien) | 75 s | 74 s | 75 s |
+
+Pourquoi : avec 30 à 50 %, le joueur qui ne sert pas gagne 2 à 3 fois moins, donc chaque attente est 2 à 3 fois plus
+longue. Son 1er achat payant (café, 3 000 €) demande 6 clients au lieu de 3 (81 s après Welcome1). Le joueur qui sert,
+lui, doit garder son café vers 0:40-1:00. À 50 % (exactement ×2 pour celui qui sert), il atteint la buvette avant
+10 min et attend 159 s devant ses 11 500 €. Même à 100 %, le mur de la buvette dure 75 s. Les deux demandes (×2 pour
+celui qui sert et 60 s au plus pour celui qui ne sert jamais) ne tiennent donc pas ensemble avec ces prix. **Garde-fou
+retenu à la place** (contrôle) : le joueur qui ne sert jamais achète au moins une plaque toutes les 4 min (le plus long :
+190 s, devant la buvette) et embauche Léa avant 25 min (24:24), puis tout est automatique. Le vrai remède est
+d'apprendre à servir : voir §13.6.
+
+### 13.4 Valeurs changées (Config/EconomyNewStart)
+
+| Valeur | Avant (DEC-162) | DEC-163 | Pourquoi |
+|---|---|---|---|
+| AutoShare | absent (0 %) | 0.4 | haut de la fourchette du créateur ; Léa à 24:24 pour celui qui ne sert jamais (35 % : après 25 min) |
+| PadPrices.RentalCabin | 2 500 € | 5 000 € | la part automatique arrive avant le service : plus d'argent à la fin du carrousel (salve de 4 achats sinon) |
+| PadPrices.CafeStove | 8 500 € | 8 000 € | garde l'attente avant la buvette sous 45 s pour le joueur moyen (50 s sinon) |
+| Cinematic.ServedAfter | 2 | 3 | la part automatique du 3e client de l'ouverture paie le café avant qu'il soit servi : la cinématique partait à 0:53 |
+| PadIncomePerSecond | absent | voir §13.5 | « +X €/s » des plaques (DEC-163 point 2) |
+
+WelcomeBoost, buvette (11 500 €), café (3 000 €), Léa (11 500 €), prix de l'arche et des lignes : inchangés.
+
+### 13.5 PadIncomePerSecond (€/s, unité stockée : MoneyDisplay.UnitsPerEuro = 1)
+
+Gain de recette par seconde, sans coup de pouce, quand chaque client est servi, joueur moyen qui suit l'ordre :
+Welcome1 18,1 (lance la navette) ; CafeCrepes 1,1 ; RentalCabin 5,4 ; Welcome2 11,1 ; Welcome3 16,1 ; Welcome4 5,5 ;
+Welcome5 6,1 ; Welcome6 16,4 ; Welcome7 20,7 ; CafeCounter 11,8 ; Buvette 14,8 ; Welcome8 33 ; NewSkis 4,7 ;
+CafeStove 7,4 ; Welcome9 44,6 ; RentalLevel2 5,9 ; **HireTickets 133,6** ; Welcome10 57,7.
+Léa = la part du guichet qui devient automatique : (1 - 0,4) × recette à l'embauche. Pour un joueur qui sert déjà
+tout, le total ne change pas ; pour celui qui ne sert pas, c'est le vrai gain. Absentes (0) : téléski (TBar*, capacité),
+OpenSlope, caisse, terminal, 2e guichet (débit du guichet), apparence, carnet, garage, dameuse. Avec le coup de pouce, le
+compteur monte jusqu'à 2 fois plus que la valeur affichée (au choix de ui-ux : multiplier par le facteur courant).
+
+### 13.6 À brancher (Lead) et à décider (ui-ux)
+
+Voir le rapport de l'agent économie du 2026-12-12 (consignes détaillées). En bref : part automatique à l'arrivée au
+guichet, reste à l'encaissement, plus de pause des arrivées avant Léa (file plafonnée à 12, le plus ancien part skier),
+`ServedAfter = 3`, compteur €/s = argent réellement versé. Proposition ui-ux et narration : après une minute sans servir,
+Marcel montre le guichet (« Sers-les : ×2,5 ! »).
+
+### 13.7 Contrôles ajoutés (economy_onboarding_sim)
+
+Part dans 30-40 % et ×2 au moins par client servi ; ×2 au moins sur 0-10 min (sert tout contre jamais) ; carnet ±60 s
+de DEC-162 (moyen, rapide, flâneur) et argent au carnet ±1 500 € ; après Léa aucun client sans le reste ; joueur qui ne
+sert jamais : une plaque toutes les 4 min au plus et Léa avant 25 min ; Config ↔ simulation pour AutoShare (dans
+NS_PROPOSAL) et PadIncomePerSecond. L'objectif « 60 s au plus » est imprimé « NON ATTEINT » sans compter comme
+contrôle. Modèle : avec une part automatique, le joueur au guichet part acheter dès qu'il peut (avant : il vidait la
+file). Total : 57 contrôles, tous passent.

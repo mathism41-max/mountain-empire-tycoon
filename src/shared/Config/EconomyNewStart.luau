@@ -35,15 +35,53 @@ local EconomyNewStart = {
 	-- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (NS_PROPOSAL["welcome"]).
 	WelcomeBoost = { 2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 },
 
+	-- DEC-163 (2026-12-12, « l'argent rentre tout seul dès la 1re plaque, servir devient un bonus ») : PART AUTOMATIQUE
+	-- de la recette d'un client au guichet (forfait + location, × coup de pouce et Fête, comme TicketPrice). Elle est
+	-- versée quand le client ARRIVE au guichet, même si personne ne sert ; l'encaissement (joueur ou employé) verse le
+	-- reste (recette - part). Avant la 1re embauche du guichet (Léa) : les arrivées ne sont plus mises en pause par la
+	-- file ; quand la file dépasse Patience.QueueVisibleMax (12), le plus ancien client part skier avec la seule part
+	-- automatique (départ normal, satisfaction normale : il n'est pas « perdu »). Après Léa : elle sert tout, donc 100 %.
+	-- Servir un client rapporte 1 / 0,4 = ×2,5 sa part automatique. Fourchette du créateur : 30 à 40 %.
+	-- Drapeau NewStart éteint : non lu (tout au service, comme avant). Contrôle : economy_onboarding_sim (NS_PROPOSAL["auto"]).
+	AutoShare = 0.4,
+
+	-- DEC-163 : « +X €/s » des plaques avant l'achat. Gain de recette par SECONDE qu'ajoute la plaque à la station, dans
+	-- l'unité stockée du jeu (MoneyDisplay.UnitsPerEuro = 1 : 1 = 1 €), fractions au dixième permises, SANS le coup de
+	-- pouce (WelcomeBoost) : arrivées/min × dépense d'un client, quand chaque client est servi (joueur ou Léa), joueur
+	-- moyen qui suit l'ordre conseillé. Welcome1 lance la navette (0 -> débit de base). HireTickets (Léa) = la part du
+	-- guichet qui devient automatique : (1 - AutoShare) × recette au moment de l'embauche. Plaques sans recette directe
+	-- (téléski TBar*, OpenSlope, caisse, terminal, 2e guichet, apparence, carnet, garage, dameuse) : absentes = 0.
+	-- Contrôle Config <-> simulation : economy_onboarding_sim (ns_pad_income).
+	PadIncomePerSecond = {
+		Welcome1 = 18.1,
+		CafeCrepes = 1.1,
+		RentalCabin = 5.4,
+		Welcome2 = 11.1,
+		Welcome3 = 16.1,
+		Welcome4 = 5.5,
+		Welcome5 = 6.1,
+		Welcome6 = 16.4,
+		Welcome7 = 20.7,
+		CafeCounter = 11.8,
+		Buvette = 14.8,
+		Welcome8 = 33,
+		NewSkis = 4.7,
+		CafeStove = 7.4,
+		Welcome9 = 44.6,
+		RentalLevel2 = 5.9,
+		HireTickets = 133.6,
+		Welcome10 = 57.7,
+	},
+
 	-- Prix de pose pour un nouveau départ (les autres plaques gardent leur prix de la Config ; aucun prix de l'arche ni
 	-- d'une pastille de ligne ne change : Welcome1-10, TBar1-8, CashRegister, PayTerminal, CafeCounter, NewSkis).
 	-- DEC-162 : les clients paient jusqu'à 2 fois plus au début ; les bâtiments d'après absorbent ce surplus pour garder le
 	-- rythme des achats et le carnet à la même heure (la courbe B démarre au même endroit). Café : 3 clients au lieu de 5.
 	PadPrices = {
 		CafeCrepes = 3_000, -- 2 500 € (DEC-143) ; acheté vers 0:43 (3 clients payés double)
-		RentalCabin = 2_500, -- 800 € (Config) ; payé par l'argent gagné pendant la cinématique
+		RentalCabin = 5_000, -- 800 € (Config) ; DEC-162 2 500 € ; DEC-163 : la part automatique arrive avant le service
 		MulledWineStand = 11_500, -- la buvette de droite : 9 000 € (DEC-143 point 1) ; placée après CafeCounter
-		CafeStove = 8_500, -- 4 500 €
+		CafeStove = 8_000, -- 4 500 € ; DEC-162 8 500 € ; DEC-163 8 000 € (attente avant la buvette < 45 s)
 		RentalLevel2 = 10_000, -- 5 500 €
 		HireTickets = 11_500, -- Léa : 3 000 € ; reste entre 10 et 12 min (DEC-137 point 8)
 		SecondCounter = 14_500, -- 6 000 €
@@ -68,10 +106,10 @@ local EconomyNewStart = {
 		CafeCrepes = { 20 },
 	},
 
-	-- Déclencheur de la cinématique (Types/NewStart.CinematicTrigger) : 2e client encaissé après le café, au plus tard
+	-- Déclencheur de la cinématique (Types/NewStart.CinematicTrigger) : 3e client encaissé après le café (DEC-163 ; 2e avant), au plus tard
 	-- 40 s après le café, et dans tous les cas à 2:10 de session.
 	Cinematic = {
-		ServedAfter = 2,
+		ServedAfter = 3, -- DEC-163 : 2 -> 3 (la part automatique du 3e client paie le café avant qu'il soit servi)
 		LatestSecondsAfter = 40,
 		LatestSessionSeconds = 130,
 	},

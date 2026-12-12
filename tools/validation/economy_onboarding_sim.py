@@ -37,6 +37,11 @@ Référence : docs/design/NOUVEAU_DEBUT_ECONOMIE.md.
 DEC-162 (2026-12-12, test PS5 des cousins) : coup de pouce de l'ouverture (facteur sur la recette d'un client, lu au
 niveau de l'arche : NS_PROPOSAL["welcome"] = Config/EconomyNewStart.WelcomeBoost), 7 prix de bâtiments et buvette
 avancée ; avant/après contre NS_BEFORE_162 et contrôles « DEC-162 » (NOUVEAU_DEBUT_ECONOMIE §12).
+
+DEC-163 (2026-12-12) : part automatique au guichet (NS_PROPOSAL["auto"] = Config/EconomyNewStart.AutoShare), versée à
+l'arrivée, le reste à l'encaissement ; avant Léa, file plafonnée à 12 sans pause des arrivées ; 3 joueurs (sert tout,
+la moitié, jamais) ; €/s par plaque (ns_pad_income = Config/EconomyNewStart.PadIncomePerSecond) ; avant/après contre
+NS_BEFORE_163 et contrôles « DEC-163 » (NOUVEAU_DEBUT_ECONOMIE §13).
 """
 
 from __future__ import annotations
@@ -638,13 +643,22 @@ NS_PROFILES = {  # buy_s : secondes par achat ; speed : facteur de marche ; caro
 # de 7 bâtiments et buvette avancée après CafeCounter. NS_BEFORE_162 garde la proposition d'avant pour l'avant/après.
 NS_PROPOSAL = {
     "start": 1000,                       # Economy.StartingBalance, inchangé (option c écartée)
+    # DEC-163 (2026-12-12) : part AUTOMATIQUE de la recette d'un client, versée quand il arrive au guichet, même si
+    # personne ne sert ; le service (joueur ou Léa) verse le reste. Avant Léa, la file ne met plus les arrivées en pause :
+    # quand elle dépasse QUEUE_PAUSE (12), le plus ancien client part skier avec la seule part automatique.
+    # Config/EconomyNewStart.AutoShare.
+    "auto": 0.4,
+    "auto_wait": 0,                      # 0 = file plafonnée (retenu) ; > 0 = délai d'attente (variante écartée)
     # DEC-162 : facteur sur la recette d'un client, par niveau de l'arche 0 à 10 (Welcome1 à Welcome10 achetées) ; 1 dès
     # le carnet. Il ne baisse qu'à l'achat d'une plaque de l'arche, qui garde un gain net >= +5 % (contrôle DEC-162).
     "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
     # Café 2 500 -> 3 000 € (DEC-162 : 3 clients payés double au lieu de 5) ; buvette = MulledWineStand, 9 000 €
     # (DEC-143 point 1) -> 11 500 € (DEC-162) ; location, poêle, location niveau 2, Léa et 2e guichet : surplus du coup
     # de pouce absorbé pour garder le carnet à la même heure. Arche et pastilles de ligne : prix de la Config.
-    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 2500, "CafeStove": 8500, "RentalLevel2": 10000,
+    # DEC-163 : location 2 500 -> 5 000 € (la part automatique arrive avant le service : le joueur qui sert a plus en
+    # poche à la fin du carrousel ; salve <= 3 achats, carnet à l'heure) ; poêle 8 500 -> 8 000 € (garde l'attente
+    # avant la buvette sous 45 s). Buvette 11 500 € inchangée (DEC-163 point 1).
+    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 5000, "CafeStove": 8000, "RentalLevel2": 10000,
                    "HireTickets": 11500, "SecondCounter": 14500},
     # Primes (Economy.Objectives) : le café passe de 4 000 à 1 500 € pour un nouveau départ (lissage de la salve) ;
     # les 2 500 € retirés vont à l'embauche de Léa (« Embauche ta 1re employée », nouvel objectif) : total inchangé.
@@ -655,7 +669,9 @@ NS_PROPOSAL = {
     # WelcomeRules.PadSkiers : Welcome3 inchangé ; + 1 skieur envoyé par la réparation du café (20 s de marche) : le
     # 1er client du café, qui déclenche la cinématique (2e client encaissé après le café).
     "bursts": {"Welcome3": [8], "CafeCrepes": [20]},
-    "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
+    # DEC-163 : 2 -> 3 clients encaissés après le café. La part automatique du 3e client de l'ouverture paie le café avant
+    # qu'il soit servi : il est encaissé APRÈS le café et déclencherait la cinématique 10 s trop tôt (0:53).
+    "trigger": {"servedAfter": 3, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
     "equipped_before_rental": True,    # avant la location, les skieurs arrivent avec leurs skis (forfait seul)
     # Avant la fin de la cinématique, seules les 3 premières plaques existent (« before_lift ») : la Lueur mène ensuite
     # au guichet. Léa (HireTickets) passe après la buvette, la 2e partie du téléski et le 2e niveau de la location.
@@ -669,11 +685,21 @@ NS_PROPOSAL = {
 # Avant DEC-162 (Config du 2026-12-11, DEC-143) : référence de l'avant/après et des contrôles « la suite ne change pas ».
 NS_BEFORE_162 = {
     "welcome": None,
+    "auto": None,
+    "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
     "pad_prices": {"CafeCrepes": 2500, "Buvette": 9000},
     "order": [p for p in NS_PROPOSAL["order"] if p != "Buvette"][:21] + ["Buvette"]
     + [p for p in NS_PROPOSAL["order"] if p != "Buvette"][21:],
 }
 assert NS_BEFORE_162["order"][20:22] == ["TBar6", "Buvette"]
+# Avant DEC-163 (Config du 2026-12-12 matin, DEC-162) : tout au service, file en pause à 12 avant Léa.
+NS_BEFORE_163 = {
+    "auto": None,
+    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 2500, "CafeStove": 8500, "RentalLevel2": 10000,
+                   "HireTickets": 11500, "SecondCounter": 14500},
+    "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
+    "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
+}
 
 
 def ns_dist(a, b):
@@ -683,14 +709,15 @@ def ns_dist(a, b):
 
 def ns_scenario(pads, **over):
     """Scénario du nouveau début : NS_PROPOSAL, éventuellement modifié (variantes a, b, c, location)."""
-    prop = {**NS_PROPOSAL, **{k: v for k, v in over.items() if k != "profile"}}
+    prop = {**NS_PROPOSAL, **{k: v for k, v in over.items() if k not in ("profile", "serve")}}
     by_id = {p["id"]: dict(p) for p in pads}
     by_id["Buvette"] = {"id": "Buvette", "lane": "Work", "effect": "Build", "target": "MulledWineStand", "price": 0}
     by_id["LookCounter"] = {"id": "LookCounter", "lane": "Work", "effect": "Look", "target": "Counter",
                             "price": PROPOSAL["look_cents"]}
     for pid, v in prop["pad_prices"].items():
         by_id[pid]["price"] = v
-    return {"prop": prop, "by_id": by_id, "profile": NS_PROFILES[over.get("profile", "moyen")]}
+    return {"prop": prop, "by_id": by_id, "profile": NS_PROFILES[over.get("profile", "moyen")],
+            "serve": over.get("serve", "tout")}
 
 
 def ns_simulate(sc):
@@ -698,7 +725,11 @@ def ns_simulate(sc):
     order = list(prop["order"]) + list(prop["after_notebook"])
     PR = prop["primes"]
     trig = prop["trigger"]
-    st = {"money": prop["start"], "earned": 0, "primes": 0, "served": 0, "hand": 0, "after_cafe": 0}
+    st = {"money": prop["start"], "earned": 0, "primes": 0, "served": 0, "hand": 0, "after_cafe": 0, "auto": 0,
+          "unserved": 0, "unserved_hire": None}
+    auto = prop.get("auto")                 # DEC-163 : part automatique (None = avant DEC-163)
+    auto_wait = prop.get("auto_wait") or 0  # secondes d'attente d'un client pas servi avant Léa, puis il va skier
+    serve = sc.get("serve", "tout")
     pos = "Spawn"
     bought, log, ev, rewards = set(), [], {}, []
     acc, n_arr, walking, queue = 0.0, 0, [], []
@@ -726,9 +757,7 @@ def ns_simulate(sc):
             st["primes"] += PR[key]
             rewards.append(t)
 
-    def pay():
-        nonlocal lift_q, m_earned, m_served
-        need = queue.pop(0)
+    def client_value(need):
         price = PASS_CENTS + (fx["rental_price"] if (need and fx["rental"]) else 0)
         price += round(fx["cafe_pts"] / 100 * fx["cafe_price"])
         price += round(NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE) if fx["buvette"] else 0
@@ -737,19 +766,59 @@ def ns_simulate(sc):
         mult = ns_welcome(prop, bought, t)
         if t < fx["party_until"]:
             mult = max(mult, 2)
-        price = round(price * mult)
-        st["money"] += price
-        st["earned"] += price
+        return round(price * mult)
+
+    def credit(amount):
+        nonlocal m_earned
+        st["money"] += amount
+        st["earned"] += amount
+        m_earned += amount
+        rewards.append(t)
+
+    def pay():
+        nonlocal lift_q, m_served
+        need, rest, _w = queue.pop(0)
+        # DEC-163 : la part automatique est déjà versée à l'arrivée au guichet ; le service verse le reste (`rest`).
+        # Sans part automatique (avant DEC-163) : tout au service, prix calculé à cet instant (comme avant).
+        credit(client_value(need) if rest is None else rest)
         st["served"] += 1
-        m_earned += price
         m_served += 1
         lift_q += 1
-        rewards.append(t)
         departures.append(None)   # heure fixée à l'ouverture du téléski
         if fx["cafe_t"] is not None:
             st["after_cafe"] += 1
             if st["after_cafe"] == 1:
                 ev.setdefault("Counter", t)
+
+    def arrive_counter(need):
+        # DEC-163 : le client verse la part automatique (AutoShare) en arrivant au guichet ; le reste attend le service.
+        if auto is None:
+            queue.append([need, None, 0])
+            return
+        full = client_value(need)
+        part = round(full * auto)
+        credit(part)
+        st["auto"] += part
+        queue.append([need, full - part, 0])
+        while not auto_wait and not fx["hired"] and len(queue) > QUEUE_PAUSE:
+            leave_unserved(queue[0])
+
+    def leave_unserved(q):
+        # DEC-163 : client pas servi, il va skier avec la seule part automatique (départ normal, pas « perdu »).
+        nonlocal lift_q
+        queue.remove(q)
+        st["unserved"] += 1
+        lift_q += 1
+        departures.append(None)
+
+    def can_serve():
+        # DEC-163 : 3 joueurs. « tout » sert dès qu'il ne va pas acheter (le modèle historique) ; « moitié » sert une
+        # demi-minute sur deux ; « jamais » ne va jamais au guichet (le joueur perdu du test des cousins).
+        if serve == "tout":
+            return True
+        if serve == "jamais":
+            return False
+        return (t // 30) % 2 == 0
 
     def next_item():
         if not fx["look_done"] and fx["look_ready"] is not None and t >= fx["look_ready"]:
@@ -788,6 +857,7 @@ def ns_simulate(sc):
         if pid == "HireTickets":
             fx["hired"], fx["staff"] = True, 1
             fx["look_ready"] = t + NS_LOOK_AFTER_HIRE_S
+            st["unserved_hire"] = st["unserved"]
         if pid == "SecondCounter":
             fx["staff"] = 2
         if pid in COUNTER_EQUIP:
@@ -804,7 +874,9 @@ def ns_simulate(sc):
     for t in range(0, NS_T_MAX + 1):
         # Arrivées (accumulateur existant), à partir de Welcome1 (navette)
         if "Welcome1" in bought:
-            if fx["hired"] or len(queue) + len(walking) < QUEUE_PAUSE:
+            # DEC-163, file plafonnée (auto_wait == 0) : plus de pause des arrivées ; le plus ancien client de la file
+            # part skier avec la seule part automatique quand la file dépasse QUEUE_PAUSE (voir arrive_counter).
+            if fx["hired"] or (auto is not None and not auto_wait) or len(queue) + len(walking) < QUEUE_PAUSE:
                 acc += BASE_ARRIVALS * fx["arr"] / 60
                 while acc >= 1:
                     acc -= 1
@@ -819,7 +891,17 @@ def ns_simulate(sc):
                 if w[1] and not fx["rental"]:
                     lost_rental += 1
                 else:
-                    queue.append(w[1])
+                    arrive_counter(w[1])
+        # DEC-163 : avant Léa, un client pas servi attend `auto_wait` s puis va skier avec la seule part automatique
+        # (il ne bloque pas la file : sinon les arrivées s'arrêtent à 12 pour le joueur qui ne sert jamais). Le compte
+        # est suspendu pendant la cinématique et le carrousel (le joueur ne peut pas servir).
+        if auto is not None and auto_wait and not fx["hired"]:
+            in_cine = cine_start is not None and cine_start <= t < idle_until
+            for q in list(queue):
+                if not in_cine:
+                    q[2] += 1
+                if q[2] >= auto_wait:
+                    leave_unserved(q)
         if fx["hired"]:
             rate = LEA_PER_MIN * fx["staff"] * fx["equip"] / 60
             staff_acc = min(staff_acc + rate, max(1.0, rate))
@@ -902,6 +984,8 @@ def ns_simulate(sc):
                 continue
             if kind == "counter":
                 at_counter, manual_acc = True, 0.0
+        if at_counter and not can_serve():
+            at_counter = False
         if at_counter:
             manual_acc += 1 / PROPOSAL["manual_s"]
             while manual_acc >= 1 and queue:
@@ -910,7 +994,7 @@ def ns_simulate(sc):
                 pay()
             manual_acc = min(manual_acc, 1.0)
             nxt = next_item()
-            if queue and not (fx["hired"] and nxt is not None and by_id[nxt]["price"] <= st["money"]):
+            if queue and not ((fx["hired"] or auto is not None) and nxt is not None and by_id[nxt]["price"] <= st["money"]):
                 continue
             at_counter = False
         nxt = next_item()
@@ -918,6 +1002,8 @@ def ns_simulate(sc):
             task, task_at = ("buy", nxt), t + walk_s(pos, NS_LOC[nxt])   # la Lueur mène à ce qui est payable
             pos = NS_LOC[nxt]
             continue
+        if not can_serve():
+            continue   # il ne sert pas : il attend sur place l'achat suivant
         if queue:
             task, task_at = ("counter", None), t + walk_s(pos, "CounterMat")
             pos = "CounterMat"
@@ -933,7 +1019,8 @@ def ns_simulate(sc):
             "hoard_raw_max": hoard_raw_max,
             "carnet": fx["carnet"], "minutes": minutes, "gaps3": gaps3, "salve": len(salve), "arr_mult": fx["arr"],
             "bought": bought, "lift_q_max_after": lift_q_max_after, "earned": st["earned"], "primes": st["primes"],
-            "idle_until": idle_until, "rate_at": rate_at}
+            "idle_until": idle_until, "rate_at": rate_at, "auto": st["auto"], "unserved": st["unserved"],
+            "unserved_hire": st["unserved_hire"], "serve": serve}
 
 
 def ns_welcome(prop, bought, t=0):
@@ -991,12 +1078,13 @@ def ns_config_values():
     pp = re.search(r"\bPadPrices\s*=\s*\{([^}]*)\}", src)
     pad_prices = ({("Buvette" if k == "MulledWineStand" else k): int(v.replace("_", ""))
                    for k, v in re.findall(r"^\s*([A-Za-z0-9]+)\s*=\s*([\d_]+)", pp.group(1), re.M)} if pp else None)
+    au = re.search(r"\bAutoShare\s*=\s*(\d+(?:\.\d+)?)", src)
     wb = re.search(r"\bWelcomeBoost\s*=\s*\{([^}]*)\}", src)
     welcome = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", wb.group(1))] if wb else None
     bursts = ({k: [int(x) for x in re.findall(r"\d+", v)]
                for k, v in re.findall(r"([A-Za-z0-9]+)\s*=\s*\{([^}]*)\}", ps.group(1))} if ps else None)
     return {"start": num("StartingBalance"),
-            "pad_prices": pad_prices, "welcome": welcome,
+            "pad_prices": pad_prices, "welcome": welcome, "auto": float(au.group(1)) if au else None,
             "primes": {"OpenSlope": num("TraceSlope"), "LiftOpen": num("OpenStation"), "RentalCabin": num("BuildRental"),
                        "CafeCrepes": num("BuildCafe"), "HireTickets": num("HireFirst")},
             "opening": [int(x) for x in re.findall(r"\d+", m.group(1))] if m else None,
@@ -1092,6 +1180,151 @@ def ns_dec162_checks(pads, chk, prof):
     bad = [p for p in NS_PROPOSAL["pad_prices"] if p.startswith(NS_LINE_PADS)]
     chk("DEC-162 : aucun prix d'une pastille de ligne ni de l'arche dans PadPrices (Welcome, TBar, CashRegister, "
         "PayTerminal, CafeCounter, NewSkis : les lignes gardent leurs prix)", not bad, ", ".join(bad) or "aucun")
+
+
+NS_SERVES = ("tout", "moitié", "jamais")
+
+
+def ns_waits_open(res, end=600, upto=None):
+    """Attentes (s) entre deux achats commencées avant `end`, cinématique et carrousel retirés, ATTENTE OUVERTE comprise
+    (de la dernière plaque achetée à la suivante, ou à la fin de la simulation) ; `upto` : arrêt à cet instant."""
+    ts = [t for t, *_ in res["log"] if upto is None or t <= upto]
+    cs, iu = res["ev"].get("CinematicStart"), res["idle_until"]
+    out = []
+    for a, b in zip(ts, ts[1:] + [NS_T_MAX if upto is None else upto]):
+        if a >= end:
+            break
+        out.append((max(0, b - iu) if (cs is not None and a <= cs < b) else b - a, a))
+    return out
+
+
+def ns_pad_income(prop=None):
+    """DEC-163 : €/s qu'ajoute chaque plaque de l'ordre (Config/EconomyNewStart.PadIncomePerSecond), joueur moyen qui
+    suit la Lueur, SANS coup de pouce : recette théorique = arrivées/min × dépense d'un client (forfait + moitié des
+    clients à la location + part café × prix + part buvette × prix), en euros (unité stockée, UnitsPerEuro = 1) par
+    seconde, au dixième. Welcome1 lance la navette (de 0 au débit de base) ; Léa (HireTickets) = la part du guichet qui
+    devient automatique, (1 - AutoShare) × recette ; plaques sans recette directe (téléski, guichet, apparence, carnet) :
+    absentes (0)."""
+    prop = prop or NS_PROPOSAL
+    s = {"arr": 0.0, "rental": False, "rp": 300, "pts": 0, "cp": 200, "buv": False}
+
+    def rate():
+        spend = (PASS_CENTS + (0.5 * s["rp"] if s["rental"] else 0) + s["pts"] / 100 * s["cp"]
+                 + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if s["buv"] else 0))
+        return BASE_ARRIVALS * s["arr"] * spend
+
+    out = {}
+    for pid in prop["order"]:
+        before = rate()
+        if pid == "Welcome1":
+            s["arr"] = 1.0
+        if pid.startswith("Welcome"):
+            s["arr"] *= 1 + PROPOSAL["arrivals"][pid]
+        if pid == "RentalCabin":
+            s["rental"] = True
+        if pid == "NewSkis":
+            s["rp"] = 350
+        if pid == "RentalLevel2":
+            s["rp"] = 400
+        if pid in CAFE:
+            s["pts"] += CAFE[pid][0]
+            s["cp"] = CAFE[pid][1]
+        if pid == "Buvette":
+            s["buv"] = True
+        gain = (rate() - before) / 60
+        if pid == "HireTickets" and prop.get("auto") is not None:
+            gain = (1 - prop["auto"]) * rate() / 60
+        if gain > 0:
+            out[pid] = round(gain, 1)
+    return out
+
+
+def ns_dec163_checks(pads, chk, prof):
+    """DEC-163 (2026-12-12) : l'argent rentre tout seul dès la 1re plaque ; servir au guichet devient un bonus."""
+    a = NS_PROPOSAL["auto"]
+    runs = {s: ns_simulate(ns_scenario(pads, serve=s)) for s in NS_SERVES}
+    ref = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_163)) for k in NS_PROFILES}
+    print("\n--- DEC-163 : part automatique au guichet, 3 joueurs (profil moyen ; avant = DEC-162, tout au service) ---")
+    print(f" part automatique {a:.0%} : un client servi rapporte x{1 / a:.2f} sa part automatique ; avant Léa, la file ne "
+          "met plus les arrivées en pause, au-delà de 12 le plus ancien part skier sans le reste")
+    order = NS_PROPOSAL["order"]
+    tb = {p: t for t, p, *_ in ref["moyen"]["log"]}
+    ts = {s: {p: t for t, p, *_ in r["log"]} for s, r in runs.items()}
+    print(f" {'achat':<14} | {'prix':>7} | {'DEC-162':>7} | {'sert tout':>9} | {'la moitié':>9} | {'jamais':>7}")
+    pa = ns_scenario(pads)["by_id"]
+    for pid in order:
+        print(f" {pid:<14} | {pa[pid]['price']:>5} € | {mmss(tb.get(pid)):>7} | {mmss(ts['tout'].get(pid)):>9} | "
+              f"{mmss(ts['moitié'].get(pid)):>9} | {mmss(ts['jamais'].get(pid)):>7}")
+    for s, r in [("DEC-162", ref["moyen"])] + list(runs.items()):
+        w = max(ns_waits_open(r))
+        print(f" {s:<9} : recette des clients 0-10 min {sum(m[5] for m in r['minutes'][:10]):>6} € ; plus longue attente "
+              f"sans achat (0-10 min, attente ouverte comprise) {w[0]:>3} s à {mmss(w[1])} ; servis {r['served']}, partis "
+              f"sans le reste {r['unserved']} ; Léa {mmss(r['ev'].get('HireTickets'))}, carnet {mmss(r['carnet'])}")
+    # Variantes étudiées (même modèle, profil moyen) : part 30 à 50 %, et délai d'attente de 45 s au lieu de la file plafonnée.
+    print("\n Variantes (profil moyen) : plus longue attente 0-10 min / Léa / carnet pour sert tout | la moitié | jamais")
+    for name, over in (("30 %", dict(auto=0.3)), ("35 %", dict(auto=0.35)), ("40 % (retenue)", {}),
+                       ("50 %", dict(auto=0.5)), ("40 %, délai 45 s (file en pause à 12)", dict(auto_wait=45)),
+                       ("100 % (aucun avantage à servir)", dict(auto=1.0))):
+        cells = []
+        for s in NS_SERVES:
+            r = ns_simulate(ns_scenario(pads, serve=s, **over))
+            cells.append(f"{max(ns_waits_open(r))[0]:>3} s {mmss(r['ev'].get('HireTickets')):>5} {mmss(r['carnet']):>5}")
+        print(f"   {name:<38} : " + " | ".join(cells))
+
+    chk("DEC-163 : part automatique dans la fourchette du créateur (30 à 40 %) ; servir un client rapporte au moins x2 sa "
+        "part automatique", 0.30 <= a <= 0.40 and 1 / a >= 2, f"{a:.0%} : x{1 / a:.2f}")
+    e = {s: sum(m[5] for m in r["minutes"][:10]) for s, r in runs.items()}
+    chk("DEC-163 : servir vaut le coup : sur 0-10 min, le joueur qui sert tout gagne au moins x2 celui qui ne sert jamais",
+        e["tout"] >= 2 * e["jamais"], f"{e['tout']} € contre {e['jamais']} € (x{e['tout'] / e['jamais']:.2f}) ; "
+        f"la moitié {e['moitié']} €")
+    r, b = runs["tout"], ref["moyen"]
+    cash = ([m for _t, p, _pr, m, _a in r["log"] if p == "Notebook"][0]
+            - [m for _t, p, _pr, m, _a in b["log"] if p == "Notebook"][0])
+    chk("DEC-163 : joueur moyen (sert tout) : carnet à ±60 s de DEC-162, argent au carnet à ±1 500 € (la courbe B part du "
+        "même endroit)", abs(r["carnet"] - b["carnet"]) <= 60 and abs(cash) <= 1500,
+        f"{mmss(r['carnet'])} contre {mmss(b['carnet'])} ({r['carnet'] - b['carnet']:+d} s), {cash:+d} €")
+    rr = {k: ns_simulate(ns_scenario(pads, profile=k)) for k in NS_PROFILES}
+    chk("DEC-163 : rapide et flâneur (servent tout) : carnet à ±60 s de DEC-162",
+        all(abs(rr[k]["carnet"] - ref[k]["carnet"]) <= 60 for k in NS_PROFILES),
+        " ; ".join(f"{k} {rr[k]['carnet'] - ref[k]['carnet']:+d} s" for k in NS_PROFILES))
+    chk("DEC-163 : après Léa, 100 % automatique : plus aucun client ne part sans le reste (sert tout et jamais)",
+        all(runs[s]["unserved_hire"] == runs[s]["unserved"] for s in ("tout", "jamais") if runs[s]["unserved_hire"] is not None)
+        and runs["jamais"]["unserved_hire"] is not None,
+        " ; ".join(f"{s} {runs[s]['unserved_hire']} -> {runs[s]['unserved']}" for s in ("tout", "jamais")))
+    lea_j = runs["jamais"]["ev"].get("HireTickets")
+    wj = max(ns_waits_open(runs["jamais"], end=NS_T_MAX, upto=lea_j)) if lea_j else (NS_T_MAX, 0)
+    chk("DEC-163 : le joueur qui ne sert jamais n'est jamais bloqué : il achète au moins une plaque toutes les 4 min et "
+        "embauche Léa (100 % automatique) avant 25 min",
+        lea_j is not None and lea_j <= NS_T_MAX and wj[0] <= 240,
+        f"Léa {mmss(lea_j)} ; plus longue attente avant Léa {wj[0]} s à {mmss(wj[1])}")
+    wj10 = max(ns_waits_open(runs["jamais"]))
+    tag = "atteint" if wj10[0] <= 60 else "NON ATTEINT (à trancher, voir NOUVEAU_DEBUT_ECONOMIE §13)"
+    print(f" [OBJECTIF {tag}] joueur qui ne sert jamais : un achat toutes les 60 s au plus de 0 à 10 min : {wj10[0]} s à "
+          f"{mmss(wj10[1])} (avec 100 % automatique : "
+          f"{max(ns_waits_open(ns_simulate(ns_scenario(pads, serve='jamais', auto=1.0))))[0]} s)")
+    inc = ns_pad_income()
+    print(" €/s ajoutés par plaque (PadIncomePerSecond, sans coup de pouce) : "
+          + ", ".join(f"{k} {v:g}" for k, v in inc.items()))
+    cfg_inc = ns_config_pad_income()
+    if cfg_inc is None:
+        print(" [EN ATTENTE] Config/EconomyNewStart.PadIncomePerSecond absente : valeurs seulement proposées")
+    else:
+        diff = sorted(set(inc) ^ set(cfg_inc)) + [k for k in inc if k in cfg_inc and abs(inc[k] - cfg_inc[k]) > 1e-9]
+        chk("Config ↔ simulation : EconomyNewStart.PadIncomePerSecond = gains simulés (€/s, unité stockée, au dixième)",
+            not diff, "identiques" if not diff else f"différent : {diff}")
+
+
+def ns_config_pad_income():
+    import re
+    path = os.path.join(HERE, "..", "..", "src", "shared", "Config", "EconomyNewStart.luau")
+    try:
+        src = open(path, encoding="utf-8").read()
+    except OSError:
+        return None
+    m = re.search(r"\bPadIncomePerSecond\s*=\s*\{([^}]*)\}", src)
+    if not m:
+        return None
+    return {k: float(v) for k, v in re.findall(r"^\s*([A-Za-z0-9]+)\s*=\s*(\d+(?:\.\d+)?)", m.group(1), re.M)}
 
 
 def ns_section(cfg, pads, chk):
@@ -1211,6 +1444,7 @@ def ns_section(cfg, pads, chk):
     chk("primes du début : même total que la Config (500 + 1 000 + 500 + 4 000 = 6 000 €), seulement déplacées",
         tot == sum(PROPOSAL["primes"].values()), f"{tot} €")
     ns_dec162_checks(pads, chk, prof)
+    ns_dec163_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")
