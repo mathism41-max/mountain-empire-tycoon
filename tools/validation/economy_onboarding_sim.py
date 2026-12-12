@@ -33,6 +33,10 @@ Section 5 (2026-12-11) : NOUVEAU DÉBUT (DEC-137, DEC-139, DEC-140), simulé à 
 la cinématique avant le téléski, Léa à 10-12 min et 3 profils ; contrôle Config <-> simulation de
 src/shared/Config/EconomyNewStart.luau (lu seulement si Features.NewStart). Les fonctions ci-dessus ne changent pas.
 Référence : docs/design/NOUVEAU_DEBUT_ECONOMIE.md.
+
+DEC-162 (2026-12-12, test PS5 des cousins) : coup de pouce de l'ouverture (facteur sur la recette d'un client, lu au
+niveau de l'arche : NS_PROPOSAL["welcome"] = Config/EconomyNewStart.WelcomeBoost), 7 prix de bâtiments et buvette
+avancée ; avant/après contre NS_BEFORE_162 et contrôles « DEC-162 » (NOUVEAU_DEBUT_ECONOMIE §12).
 """
 
 from __future__ import annotations
@@ -630,11 +634,18 @@ NS_PROFILES = {  # buy_s : secondes par achat ; speed : facteur de marche ; caro
     "flâneur": dict(buy_s=5, speed=0.75, carousel=20, cine=NS_CINE_S, think=3),
 }
 # Proposition retenue (NOUVEAU_DEBUT_ECONOMIE.md) : option a, prime du café lissée, skieurs équipés avant la location.
+# DEC-162 (2026-12-12, test PS5 des cousins : « argent ×2 au début ») : coup de pouce de l'ouverture (« welcome »), prix
+# de 7 bâtiments et buvette avancée après CafeCounter. NS_BEFORE_162 garde la proposition d'avant pour l'avant/après.
 NS_PROPOSAL = {
     "start": 1000,                       # Economy.StartingBalance, inchangé (option c écartée)
-    # Café 2 500 € inchangé (option b écartée). Buvette = MulledWineStand : 9 000 € pour un nouveau départ (Config :
-    # 30 000 €) ; validé par le créateur (DEC-143 point 1). Repli simulé : variante « buvette après le carnet ».
-    "pad_prices": {"CafeCrepes": 2500, "Buvette": 9000},
+    # DEC-162 : facteur sur la recette d'un client, par niveau de l'arche 0 à 10 (Welcome1 à Welcome10 achetées) ; 1 dès
+    # le carnet. Il ne baisse qu'à l'achat d'une plaque de l'arche, qui garde un gain net >= +5 % (contrôle DEC-162).
+    "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
+    # Café 2 500 -> 3 000 € (DEC-162 : 3 clients payés double au lieu de 5) ; buvette = MulledWineStand, 9 000 €
+    # (DEC-143 point 1) -> 11 500 € (DEC-162) ; location, poêle, location niveau 2, Léa et 2e guichet : surplus du coup
+    # de pouce absorbé pour garder le carnet à la même heure. Arche et pastilles de ligne : prix de la Config.
+    "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 2500, "CafeStove": 8500, "RentalLevel2": 10000,
+                   "HireTickets": 11500, "SecondCounter": 14500},
     # Primes (Economy.Objectives) : le café passe de 4 000 à 1 500 € pour un nouveau départ (lissage de la salve) ;
     # les 2 500 € retirés vont à l'embauche de Léa (« Embauche ta 1re employée », nouvel objectif) : total inchangé.
     # Validé par le créateur (DEC-143 point 2).
@@ -650,11 +661,19 @@ NS_PROPOSAL = {
     # au guichet. Léa (HireTickets) passe après la buvette, la 2e partie du téléski et le 2e niveau de la location.
     "before_lift": ["OpenSlope", "Welcome1", "CafeCrepes"],
     "order": ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2", "Welcome3", "TBar1", "Welcome4",
-              "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Welcome8",
-              "NewSkis", "TBar7", "TBar8", "TBar6", "Buvette", "CafeStove", "Welcome9", "RentalLevel2", "HireTickets",
+              "TBar2", "TBar3", "Welcome5", "TBar4", "Welcome6", "TBar5", "Welcome7", "CafeCounter", "Buvette",
+              "Welcome8", "NewSkis", "TBar7", "TBar8", "TBar6", "CafeStove", "Welcome9", "RentalLevel2", "HireTickets",
               "CashRegister", "SecondCounter", "PayTerminal", "Welcome10", "Notebook"],
     "after_notebook": ["Garage", "GroomerRestart"],   # « dameuse hors du début » (plan §1 point 13)
 }
+# Avant DEC-162 (Config du 2026-12-11, DEC-143) : référence de l'avant/après et des contrôles « la suite ne change pas ».
+NS_BEFORE_162 = {
+    "welcome": None,
+    "pad_prices": {"CafeCrepes": 2500, "Buvette": 9000},
+    "order": [p for p in NS_PROPOSAL["order"] if p != "Buvette"][:21] + ["Buvette"]
+    + [p for p in NS_PROPOSAL["order"] if p != "Buvette"][21:],
+}
+assert NS_BEFORE_162["order"][20:22] == ["TBar6", "Buvette"]
 
 
 def ns_dist(a, b):
@@ -685,7 +704,7 @@ def ns_simulate(sc):
     acc, n_arr, walking, queue = 0.0, 0, [], []
     fx = {"arr": 1.0, "lift": 1.0, "rental": False, "rental_price": 300, "cafe_pts": 0, "cafe_price": 200,
           "buvette": False, "hired": False, "staff": 0, "equip": 1.0, "cafe_t": None, "look_ready": None,
-          "look_done": False, "party_until": -1, "carnet": None}
+          "look_done": False, "party_until": -1, "carnet": None, "arch": 0}
     staff_acc = 0.0
     lift_open, lift_q, lift_acc, lift_q_max_after = False, 0, 0.0, 0
     lost_rental = 0
@@ -695,7 +714,7 @@ def ns_simulate(sc):
     task, task_at, at_counter, manual_acc = None, 0, False, 0.0
     hoard = hoard_max = hoard_raw = hoard_raw_max = 0   # hoard : joueur libre qui ne VA PAS acheter ; raw : tout compris
     minutes, m_earned, m_served = [], 0, 0
-    money_at = {}
+    money_at, rate_at = {}, {}
     t = 0
 
     def walk_s(a, b):
@@ -713,8 +732,12 @@ def ns_simulate(sc):
         price = PASS_CENTS + (fx["rental_price"] if (need and fx["rental"]) else 0)
         price += round(fx["cafe_pts"] / 100 * fx["cafe_price"])
         price += round(NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE) if fx["buvette"] else 0
+        # DEC-162 : coup de pouce de l'ouverture, facteur sur la recette du client lu au niveau de l'arche (Welcome1 à
+        # Welcome10 achetées) ; « le plus fort s'applique » avec la Fête (un seul multiplicateur de dépense).
+        mult = ns_welcome(prop, bought, t)
         if t < fx["party_until"]:
-            price *= 2
+            mult = max(mult, 2)
+        price = round(price * mult)
         st["money"] += price
         st["earned"] += price
         st["served"] += 1
@@ -743,6 +766,7 @@ def ns_simulate(sc):
         rewards.append(t)
         if pid.startswith("Welcome"):
             fx["arr"] *= 1 + PROPOSAL["arrivals"][pid]
+            fx["arch"] += 1
         if pid.startswith("TBar"):
             fx["lift"] *= 1.25
         if pid == "Welcome1":
@@ -830,6 +854,11 @@ def ns_simulate(sc):
             m_earned = m_served = 0
         if t in (60, 120, 180, 300, 600):
             money_at[t] = st["money"]
+        if t in (120, 300, 600):   # DEC-162 : recette « théorique » par minute (arrivées × dépense d'un client × facteur)
+            spend = (PASS_CENTS + (0.5 * fx["rental_price"] if fx["rental"] else 0) + fx["cafe_pts"] / 100 * fx["cafe_price"]
+                     + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if fx["buvette"] else 0))
+            rate_at[t] = round((BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend
+                               * ns_welcome(prop, bought, t))
         # Cinématique (CinematicTrigger) : elle attend la fin d'un achat en cours, sauf au garde-fou de session
         if cine_start is None:
             ct = fx["cafe_t"]
@@ -857,7 +886,7 @@ def ns_simulate(sc):
         hoard_raw_max = max(hoard_raw_max, hoard_raw)
         hoard = hoard + 1 if (rich and not acting) else 0
         hoard_max = max(hoard_max, hoard)
-        if all(p in bought for p in order):
+        if all(p in bought for p in order) and t >= 660:   # DEC-162 : au moins 11 min mesurées (recette à 10 min)
             break
         if not free:
             continue
@@ -904,7 +933,17 @@ def ns_simulate(sc):
             "hoard_raw_max": hoard_raw_max,
             "carnet": fx["carnet"], "minutes": minutes, "gaps3": gaps3, "salve": len(salve), "arr_mult": fx["arr"],
             "bought": bought, "lift_q_max_after": lift_q_max_after, "earned": st["earned"], "primes": st["primes"],
-            "idle_until": idle_until}
+            "idle_until": idle_until, "rate_at": rate_at}
+
+
+def ns_welcome(prop, bought, t=0):
+    """DEC-162 : coup de pouce de l'ouverture sur la recette d'un client, lu au niveau de l'arche (nombre de plaques
+    Welcome achetées, 0 à 10) ; 1 dès le carnet et sans proposition (avant DEC-162). `t` : inutilisé (aucun temps)."""
+    wb = prop.get("welcome")
+    if not wb or "Notebook" in bought:
+        return 1.0
+    arch = sum(1 for p in bought if p.startswith("Welcome"))
+    return wb[min(arch, len(wb) - 1)]
 
 
 def ns_gaps(rewards, start, end, cine_start, idle_until):
@@ -948,10 +987,16 @@ def ns_config_values():
     m = re.search(r"\bOpeningSkiers\s*=\s*\{([^}]*)\}", src)
     eq = re.search(r"\bEquippedBeforeRental\s*=\s*(true|false)", src)
     ps = re.search(r"\bPadSkiers\s*=\s*\{((?:[^{}]|\{[^{}]*\})*)\}", src)
+    # DEC-162 : tout le bloc PadPrices (MulledWineStand = la plaque « Buvette » de la simulation) et WelcomeBoost.
+    pp = re.search(r"\bPadPrices\s*=\s*\{([^}]*)\}", src)
+    pad_prices = ({("Buvette" if k == "MulledWineStand" else k): int(v.replace("_", ""))
+                   for k, v in re.findall(r"^\s*([A-Za-z0-9]+)\s*=\s*([\d_]+)", pp.group(1), re.M)} if pp else None)
+    wb = re.search(r"\bWelcomeBoost\s*=\s*\{([^}]*)\}", src)
+    welcome = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", wb.group(1))] if wb else None
     bursts = ({k: [int(x) for x in re.findall(r"\d+", v)]
                for k, v in re.findall(r"([A-Za-z0-9]+)\s*=\s*\{([^}]*)\}", ps.group(1))} if ps else None)
     return {"start": num("StartingBalance"),
-            "pad_prices": {"CafeCrepes": num("CafeCrepes"), "Buvette": num("MulledWineStand")},
+            "pad_prices": pad_prices, "welcome": welcome,
             "primes": {"OpenSlope": num("TraceSlope"), "LiftOpen": num("OpenStation"), "RentalCabin": num("BuildRental"),
                        "CafeCrepes": num("BuildCafe"), "HireTickets": num("HireFirst")},
             "opening": [int(x) for x in re.findall(r"\d+", m.group(1))] if m else None,
@@ -964,16 +1009,18 @@ def ns_config_values():
 NS_PLAN_TRIGGER = {"servedAfter": 1, "latestSecondsAfter": 45, "latestSessionSeconds": 130}
 NS_OLD_PRIMES = {**NS_PROPOSAL["primes"], "CafeCrepes": 4000, "HireTickets": 0}
 # Le plan du Lead tel quel : prix et primes d'aujourd'hui, skieurs de l'ouverture d'aujourd'hui, pas de client du café.
-NS_PLAN_BASE = dict(primes=NS_OLD_PRIMES, trigger=NS_PLAN_TRIGGER, opening=[6, 14, 22, 38], bursts={"Welcome3": [8]})
+NS_PLAN_BASE = dict(NS_BEFORE_162, primes=NS_OLD_PRIMES, trigger=NS_PLAN_TRIGGER, opening=[6, 14, 22, 38],
+                    bursts={"Welcome3": [8]})
 NS_ORDER_BUVETTE_LATE = [p for p in NS_PROPOSAL["order"] if p != "Buvette"]
 NS_VARIANTS = [
     ("a", "a  : plan du Lead, prix et primes d'aujourd'hui (café 2 500 €, prime 4 000 €)", dict(NS_PLAN_BASE)),
     ("b1", "b1 : café offert (0 €), sinon comme a",
-     dict(NS_PLAN_BASE, pad_prices={**NS_PROPOSAL["pad_prices"], "CafeCrepes": 0})),
+     dict(NS_PLAN_BASE, pad_prices={**NS_BEFORE_162["pad_prices"], "CafeCrepes": 0})),
     ("b2", "b2 : café à 900 €, sinon comme a",
-     dict(NS_PLAN_BASE, pad_prices={**NS_PROPOSAL["pad_prices"], "CafeCrepes": 900})),
+     dict(NS_PLAN_BASE, pad_prices={**NS_BEFORE_162["pad_prices"], "CafeCrepes": 900})),
     ("c", "c  : départ 2 600 €, sinon comme a", dict(NS_PLAN_BASE, start=2600)),
-    ("R", "RETENUE : a + prime café 1 500 € (2 500 € à Léa) + client du café + 2e client", {}),
+    ("R", "DEC-143 : a + prime café 1 500 € (2 500 € à Léa) + client du café + 2e client", dict(NS_BEFORE_162)),
+    ("D", "RETENUE DEC-162 : DEC-143 + coup de pouce x2 (arche) + 7 prix + buvette avancée", {}),
     ("R0", "retenue sans l'objectif de Léa (prime du café 1 500 €, 2 500 € supprimés)",
      dict(primes={**NS_PROPOSAL["primes"], "HireTickets": 0})),
     ("Rb", "retenue, buvette à 30 000 € après le carnet (repli sans changement de prix)",
@@ -981,6 +1028,70 @@ NS_VARIANTS = [
           pad_prices={**NS_PROPOSAL["pad_prices"], "Buvette": 30000})),
     ("R-", "retenue, mais les skieurs sans skis repartent avant la location", dict(equipped_before_rental=False)),
 ]
+
+
+NS_LINE_PADS = ("Welcome", "TBar", "CashRegister", "PayTerminal", "CafeCounter", "NewSkis")   # pastilles de ligne
+
+
+def ns_waits(res, end=600):
+    """Attentes (s) entre deux achats, du 1er achat à `end`, cinématique et carrousel retirés (DEC-162)."""
+    ts = [t for t, *_ in res["log"]]
+    cs, iu = res["ev"].get("CinematicStart"), res["idle_until"]
+    out = []
+    for a, b in zip(ts, ts[1:]):
+        if a >= end:
+            break
+        out.append((max(0, b - iu) if (cs is not None and a <= cs < b) else b - a, a))
+    return out
+
+
+def ns_dec162_checks(pads, chk, prof):
+    """DEC-162 (test PS5 des cousins, 2026-12-12) : argent x2 au début, rythme des achats gardé, la suite ne change pas."""
+    before = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_162)) for k in NS_PROFILES}
+    r, b = prof["moyen"], before["moyen"]
+    print("\n--- DEC-162 : avant / après (joueur moyen ; recette théorique = arrivées x dépense d'un client x coup de pouce) ---")
+    tb, ta = {p: t for t, p, *_ in b["log"]}, {p: t for t, p, *_ in r["log"]}
+    print(f" {'achat':<14} | {'avant':>6} | {'après':>6} | {'prix avant':>10} | {'prix après':>10}")
+    pb, pa = ns_scenario(pads, **NS_BEFORE_162)["by_id"], ns_scenario(pads)["by_id"]
+    for pid in NS_PROPOSAL["order"]:
+        print(f" {pid:<14} | {mmss(tb.get(pid)):>6} | {mmss(ta.get(pid)):>6} | {pb[pid]['price']:>8} € | "
+              f"{pa[pid]['price']:>8} €")
+    for k in NS_PROFILES:
+        print(f" {k:<8} recette/min à 2:00, 5:00, 10:00 : avant " + ", ".join(f"{before[k]['rate_at'][t]} €" for t in (120, 300, 600))
+              + " -> après " + ", ".join(f"{prof[k]['rate_at'][t]} €" for t in (120, 300, 600))
+              + " | recette des clients 0-10 min : " + f"{sum(m[5] for m in before[k]['minutes'][:10])} € -> "
+              f"{sum(m[5] for m in prof[k]['minutes'][:10])} € | plus longue attente sans achat (0-10 min) "
+              f"{max(ns_waits(before[k]))[0]} s -> {max(ns_waits(prof[k]))[0]} s")
+    ratio = {t: r["rate_at"][t] / b["rate_at"][t] for t in (120, 300, 600)}
+    cum = sum(m[5] for m in r["minutes"][:10]) / sum(m[5] for m in b["minutes"][:10])
+    chk("DEC-162 : recette par minute x1,9 au moins à 2:00, x1,4 à 5:00, x1,2 à 10:00 ; recette des clients des 10 premières "
+        "minutes x1,5 au moins (moyen)",
+        ratio[120] >= 1.9 and ratio[300] >= 1.4 and ratio[600] >= 1.2 and cum >= 1.5,
+        " ; ".join(f"{mmss(t)} x{v:.2f}" for t, v in ratio.items()) + f" ; 0-10 min x{cum:.2f}")
+    w = {k: max(ns_waits(v)) for k, v in prof.items()}
+    wb = {k: max(ns_waits(v)) for k, v in before.items()}
+    chk("DEC-162 : 0-10 min, jamais plus de 45 s sans achat (moyen, cinématique et carrousel retirés) ; rapide et flâneur "
+        "jamais pires qu'avant DEC-162",
+        w["moyen"][0] <= 45 and all(w[k][0] <= wb[k][0] for k in ("rapide", "flâneur")),
+        " ; ".join(f"{k} {w[k][0]} s (à {mmss(w[k][1])} ; avant {wb[k][0]} s)" for k in NS_PROFILES))
+    wl = NS_PROPOSAL["welcome"]
+    arr = [1.0] + [1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in range(1, 11)]
+    nets = [arr[a] * wl[a] / wl[a - 1] - 1 for a in range(2, 11)]
+    chk("DEC-162 : coup de pouce 2 au départ, 1 au niveau 10 de l'arche (et au carnet), jamais en hausse ; chaque plaque de "
+        "l'arche garde au moins +5 % de recette (le compteur par minute ne recule jamais)",
+        len(wl) == 11 and wl[0] == 2.0 and wl[-1] == 1.0 and all(y <= x for x, y in zip(wl, wl[1:]))
+        and min(nets) >= 0.05, "Welcome2-10 : " + " ".join(f"+{n * 100:.0f} %" for n in nets))
+    dc = {k: prof[k]["carnet"] - before[k]["carnet"] for k in NS_PROFILES}
+    cash = {k: [m for _t, p, _pr, m, _a in prof[k]["log"] if p == "Notebook"][0]
+            - [m for _t, p, _pr, m, _a in before[k]["log"] if p == "Notebook"][0] for k in NS_PROFILES}
+    chk("DEC-162 : la suite ne change pas : carnet à ±30 s d'avant DEC-162 et argent au carnet à ±1 500 € (3 profils) ; "
+        "coup de pouce éteint au carnet",
+        all(abs(v) <= 30 for v in dc.values()) and all(abs(v) <= 1500 for v in cash.values())
+        and ns_welcome(NS_PROPOSAL, {"Notebook"}) == 1.0,
+        " ; ".join(f"{k} {dc[k]:+d} s, {cash[k]:+d} €" for k in NS_PROFILES))
+    bad = [p for p in NS_PROPOSAL["pad_prices"] if p.startswith(NS_LINE_PADS)]
+    chk("DEC-162 : aucun prix d'une pastille de ligne ni de l'arche dans PadPrices (Welcome, TBar, CashRegister, "
+        "PayTerminal, CafeCounter, NewSkis : les lignes gardent leurs prix)", not bad, ", ".join(bad) or "aucun")
 
 
 def ns_section(cfg, pads, chk):
@@ -1038,12 +1149,16 @@ def ns_section(cfg, pads, chk):
     chk("§4 : OpenSlope et Welcome1 à ±15 s du plan (0:08, 0:12) et dans leurs fenêtres",
         all(abs(diffs[k]) <= 15 for k in ("OpenSlope", "Welcome1")) and 3 <= e["OpenSlope"] <= 15
         and 8 <= e["Welcome1"] <= 25, f"{mmss(e['OpenSlope'])}, {mmss(e['Welcome1'])}")
-    chk("§4 : café à ±15 s du plan (0:56) et dans sa fenêtre 0:45-2:00", abs(diffs["CafeCrepes"]) <= 15
-        and 45 <= e["CafeCrepes"] <= 120, f"{mmss(e['CafeCrepes'])} (variante a : {mmss(ra['ev']['CafeCrepes'])})")
-    chk("§4 recalé (NOUVEAU_DEBUT_ECONOMIE §2) : 1er client après le café entre 1:00 et 1:30, <= 45 s après le café",
-        60 <= e["Counter"] <= 90 and e["Counter"] - e["CafeCrepes"] <= 45, mmss(e["Counter"]))
-    chk("§4 recalé : cinématique entre 1:10 et 1:40 (au plus tard 2:10), téléski ouvert avant 3:00, 3 profils",
-        70 <= e["CinematicStart"] <= 100 and all(v["ev"]["CinematicStart"] <= 130 and v["ev"]["LiftOpen"] < 180
+    # DEC-162 (2026-12-12) : cible du café « vers 0:45-1:00 » (l'ancienne : ±15 s de 0:56 et 0:45-2:00) ; les heures du
+    # 1er client après le café et de la cinématique avancent avec lui (anciens seuils : 1:00 et 1:10).
+    chk("DEC-162 : café vers 0:45-1:00 (moyen entre 0:40 et 1:00 ; 3 profils au plus tard 1:00)",
+        40 <= e["CafeCrepes"] <= 60 and all(v["ev"]["CafeCrepes"] <= 60 for v in prof.values()),
+        " ; ".join(f"{k} {mmss(v['ev']['CafeCrepes'])}" for k, v in prof.items())
+        + f" (avant DEC-162 : {mmss(runs['R']['ev']['CafeCrepes'])})")
+    chk("§4 recalé (NOUVEAU_DEBUT_ECONOMIE §2, DEC-162) : 1er client après le café entre 0:45 et 1:30, <= 45 s après le café",
+        45 <= e["Counter"] <= 90 and e["Counter"] - e["CafeCrepes"] <= 45, mmss(e["Counter"]))
+    chk("§4 recalé (DEC-162) : cinématique entre 1:00 et 1:40 (au plus tard 2:10), téléski ouvert avant 3:00, 3 profils",
+        60 <= e["CinematicStart"] <= 100 and all(v["ev"]["CinematicStart"] <= 130 and v["ev"]["LiftOpen"] < 180
                                                  for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['ev']['CinematicStart'])}-{mmss(v['ev']['LiftOpen'])}" for k, v in prof.items()))
     chk("créateur : café dans les 2 à 3 premières minutes (moyen au plus tard 2:00 ; 3 profils au plus tard 3:00)",
@@ -1062,8 +1177,10 @@ def ns_section(cfg, pads, chk):
         max(prof["moyen"]["gaps3"]) <= 15 and max(prof["rapide"]["gaps3"]) <= 15 and max(prof["flâneur"]["gaps3"]) <= 20,
         " ; ".join(f"{k} {max(v['gaps3'])} s" for k, v in prof.items()) + f" (variante a : {max(ra['gaps3'])} s)")
     after_c = r["money_at"]["after_carousel"]
-    chk("salve lissée : au plus 4 000 € en poche à la fin du carrousel, au plus 3 achats d'affilée",
-        after_c <= 4000 and r["salve"] <= 3,
+    # DEC-162 : les clients paient double à ce moment (coup de pouce au niveau 1 de l'arche) : seuil 4 000 € x facteur.
+    w_c = NS_PROPOSAL["welcome"][1] if NS_PROPOSAL.get("welcome") else 1.0
+    chk(f"salve lissée : au plus 4 000 € x {w_c:g} (coup de pouce, DEC-162) en poche à la fin du carrousel, au plus 3 "
+        "achats d'affilée", after_c <= 4000 * w_c and r["salve"] <= 3,
         f"{after_c} € et {r['salve']} achats (variante a : {ra['money_at']['after_carousel']} € et {ra['salve']})")
     pg = ns_purchase_gaps(r, e["LiftOpen"], r["carnet"])
     chk("de l'ouverture du téléski au carnet : jamais plus de 90 s sans achat (moyen)", max(pg) <= 90,
@@ -1082,7 +1199,7 @@ def ns_section(cfg, pads, chk):
     want = {p["id"] for p in pads if p["lane"] == "Work"} - set(NS_PROPOSAL["after_notebook"])
     base_prices = ns_scenario(pads)["by_id"]
     same = abs(r["arr_mult"] / math.prod(1 + v for v in PROPOSAL["arrivals"].values()) - 1) < 1e-9
-    chk("au carnet : mêmes 31 plaques Work qu'aujourd'hui (dameuse après le carnet), mêmes prix sauf la buvette",
+    chk("au carnet : mêmes 31 plaques Work qu'aujourd'hui (dameuse après le carnet), mêmes prix sauf ceux de PadPrices",
         same and want <= (r["bought"] | {"OpenTBar"}) and all(base_prices[p["id"]]["price"] == p["price"]
                                                                 for p in pads if p["id"] not in NS_PROPOSAL["pad_prices"]),
         f"arrivées x{r['arr_mult']:.4f} ; manquantes : {sorted(want - r['bought'] - {'OpenTBar'})}")
@@ -1093,6 +1210,7 @@ def ns_section(cfg, pads, chk):
     tot = sum(NS_PROPOSAL["primes"].values())
     chk("primes du début : même total que la Config (500 + 1 000 + 500 + 4 000 = 6 000 €), seulement déplacées",
         tot == sum(PROPOSAL["primes"].values()), f"{tot} €")
+    ns_dec162_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")
