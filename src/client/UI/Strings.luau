@@ -4289,6 +4289,9 @@ Strings.Carnet = deepFreeze({
 		Rate = "+{amount}/s",
 		Gain = "+{amount}/s", -- petit texte qui flotte quand les gains montent
 		PadGain = "+{amount}/s", -- gain d'une plaque avant l'achat, au-dessus du prix (UI/PadGuide, DEC-163)
+		-- DEC-165 : plaque de débit du téléski (TBar1 « Perches rapprochées ») : le téléski n'ajoute aucune recette, la
+		-- plaque dit son gain de débit (NewStartProgression.LiftGainPercent) ; {pct} = « 25 », « 2,5 ».
+		LiftGain = "Téléski +{pct} %",
 		Boost = "×{factor}", -- coup de pouce de l'ouverture collé au compteur (DEC-162) : « ×2 », « ×1,8 »
 	},
 	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).

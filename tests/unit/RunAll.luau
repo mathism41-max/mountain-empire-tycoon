@@ -171,6 +171,7 @@ local EXPECTED_SPECS = {
 	"StoryChapters.spec",
 	"Summit.spec",
 	"SummitLot2.spec",
+	"TBarPad165.spec", -- 2026-12-12 : DEC-165/166, une seule plaque au sol pour le téléski (TBar1, « Téléski +25 % »), menu Améliorer ensuite
 	"Track.spec",
 	"U0BFixes.spec",
 	"U0CFixes.spec",
