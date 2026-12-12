@@ -42,6 +42,7 @@ local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Cu
 local DomainRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
+local Features = require(Config:WaitForChild("Features"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
@@ -326,7 +327,9 @@ local function refreshChip(status: any)
 	-- Ligne 3 : couleurs de l'objet visé (si l'action Customize existe).
 	local customize = chipCustomize
 	local hoverKind = status.hoverKind
-	local recolorable = typeof(hoverKind) == "string"
+	-- DEC-166 : couleurs des bâtiments désactivées (Config/Features.BuildingColors) : plus d'aide « R3 : Couleurs ».
+	local recolorable = Features.BuildingColors
+		and typeof(hoverKind) == "string"
 		and CustomizeRules.CanRecolor(if hoverKind == "Lift" then "TBar" else hoverKind)
 	local label = call(input, "GetLabel", CUSTOMIZE_ACTION, device)
 	local available = recolorable and typeof(label) == "string" and label ~= "?" and device ~= "Touch"

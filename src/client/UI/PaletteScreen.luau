@@ -30,6 +30,7 @@ local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Shared:WaitForChild("Config"):WaitForChild("Buildings"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Customization = require(Shared:WaitForChild("Config"):WaitForChild("Customization"))
+local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features"))
 local CustomizeRules = require(Utilities:WaitForChild("CustomizeRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
@@ -229,6 +230,11 @@ function PaletteScreen.Open(request: { id: number, kind: string }): (boolean, st
 	end
 	if typeof(request) ~= "table" or typeof(request.id) ~= "number" or typeof(request.kind) ~= "string" then
 		return false, Strings.Palette.NoTarget
+	end
+	-- DEC-166 : choix des couleurs des bâtiments désactivé (Config/Features.BuildingColors) : le nuancier ne s'ouvre
+	-- plus, quel que soit le chemin (touche R3 / C en construction, ancienne ligne « Couleurs »).
+	if not Features.BuildingColors then
+		return false, Strings.Palette.Off
 	end
 	if not CustomizeRules.CanRecolor(recolorKind(request.kind)) then
 		return false, Strings.Palette.NotRecolorable

@@ -144,6 +144,7 @@ export type FeaturesConfig = {
 	GiftAnalytics: boolean,
 	Experiments: boolean,
 	InviteFriend: boolean,
+	BuildingColors: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -191,6 +192,11 @@ local Features: FeaturesConfig = table.freeze({
 	-- (1 coffre Commun par jour pour les deux, jamais exigé pour jouer, D1). AUCUN code encore : éteint jusqu'à ce que
 	-- le bouton (fenêtre Roblox d'invitation) et le bonus soient codés, relus (argent, sauvegarde) et vus en Play.
 	InviteFriend = false,
+	-- DEC-166 (créateur, 2026-12-12) : choix des couleurs des bâtiments DÉSACTIVÉ sur tous les bâtiments, code gardé.
+	-- Éteint : la ligne « Couleurs » du menu Améliorer, l'aide « R3 : Couleurs » de la construction et le nuancier
+	-- (UI/PaletteScreen.Open refuse) disparaissent côté client. Les couleurs déjà choisies par d'anciens profils restent
+	-- appliquées (le serveur relit `colors` à chaque création de modèle, rien n'est effacé). true rend l'ancien menu.
+	BuildingColors = false,
 })
 
 return Features

@@ -43,6 +43,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features"))
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
@@ -387,8 +388,12 @@ local function paletteKind(kind: string): string
 	return if kind == "TBar" then "Lift" else kind
 end
 
+-- DEC-166 (créateur, 2026-12-12) : ligne « Couleurs » retirée de tous les bâtiments (Config/Features.BuildingColors) ;
+-- le code reste (drapeau à true : l'ancienne ligne revient).
 local function canColor(kind: string): boolean
-	return deps.onColors ~= nil and CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind)
+	return Features.BuildingColors
+		and deps.onColors ~= nil
+		and CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind)
 end
 
 local function render()

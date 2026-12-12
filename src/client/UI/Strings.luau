@@ -1209,6 +1209,8 @@ Strings.Palette = deepFreeze({
 	Free = "Gratuit",
 	BeautyHint = "1re couleur d'une location, d'un café ou d'une gare : +10 Beauté au lieu",
 	NotRecolorable = "Cet objet ne se recolore pas.",
+	-- DEC-166 : choix des couleurs des bâtiments désactivé (Config/Features.BuildingColors).
+	Off = "Les couleurs des bâtiments ne se choisissent plus.",
 	NoTarget = "Vise ta location, ton café, ton téléski, ton garage, un banc ou un lampadaire.",
 	Unchanged = "Aucune couleur changée.",
 	HintsGamepad = "Croix : choisir  ·  Carré : appliquer  ·  Rond : fermer",
