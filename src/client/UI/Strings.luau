@@ -1867,7 +1867,7 @@ Strings.Story = deepFreeze({
 			-- Utilities/MarcelRules.NextNewStart). Aucune touche nommée ; défilent seules (ligne du bas, UI/SubtitleBar).
 			N1 = "Te voilà, {player} ! Avance sur la plaque : la piste de Steve s'ouvre !",
 			N2 = "Les lanternes s'allument, la navette arrive : voici tes premiers skieurs !",
-			N3 = "La vieille buvette de Steve servait le meilleur chocolat de la vallée !",
+			N3 = "Le vieux café de Steve servait le meilleur chocolat de la vallée !", -- dite au café (QA m-8)
 			N4 = "Ho là ! Un skieur ! Vite au guichet, il veut son forfait !",
 			N5 = "Viens avec moi, {player}. Je vais te montrer la station de Steve.",
 			N6 = "La cloche du téléski… Trente ans que je ne l'avais pas entendue !",
