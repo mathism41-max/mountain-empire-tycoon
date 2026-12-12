@@ -39,7 +39,21 @@ local EconomyNewStart = {
 	-- sauvegarde (déduit des pastilles), aucun temps. « Le plus fort s'applique » avec la Fête et les boosts (un seul
 	-- multiplicateur de dépense temporaire, compté par la garde earnRate comme le boost actif). Drapeau éteint : 1.
 	-- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (NS_PROPOSAL["welcome"]).
-	WelcomeBoost = { 2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 },
+	-- Accélération du 2026-12-12 soir (créateur, après le test à 3 : « gagner plus dès le début ») : la baisse disparaît,
+	-- le ×2 du début vient maintenant de SpendFactor (ci-dessous) et reste ×2 après le carnet. Avant : { 2.0, 2.0, 1.9,
+	-- 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0 }. Tant que SpendFactor n'est pas branché, ce tableau à 1 RETIRE le ×2 du
+	-- début : les deux vont ensemble (economy_onboarding_sim, NOUVEAU_DEBUT_ECONOMIE §15).
+	WelcomeBoost = { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 },
+
+	-- Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet », validé) : facteur PERMANENT sur la recette de
+	-- chaque client (raison "Customer" : forfait, location, café, buvette, part automatique comprise ; jamais les primes),
+	-- avant ET après le carnet, en PRODUIT (pas dans le groupe « le plus fort s'applique » : la Fête, le coup de pouce, le
+	-- pourboire et le car doré s'appliquent par-dessus). Aucun champ de sauvegarde, aucun temps. Compté dans R_ref (garde
+	-- earnRate) comme un facteur permanent, à la manière de la radio. Drapeau NewStart éteint ou valeur hors de [1, 2] : 1.
+	-- À BRANCHER par le Lead (CustomerSpend.Factor et CustomerSpend.Permanent) : non lu avant. Contrôle Config <->
+	-- simulation : economy_onboarding_sim (NS_PROPOSAL["spend"]). Courbe B / A' allumée : à remettre à 1 (ou prix B ×2 et
+	-- nouvelle passe des simulateurs de la courbe), sinon le contenu du lancement passe sous 27 h.
+	SpendFactor = 2,
 
 	-- DEC-163 (2026-12-12, « l'argent rentre tout seul dès la 1re plaque, servir devient un bonus ») : PART AUTOMATIQUE
 	-- de la recette d'un client au guichet (forfait + location, × coup de pouce et Fête, comme TicketPrice). Elle est
@@ -64,20 +78,24 @@ local EconomyNewStart = {
 	-- Effets indirects vérifiés, aucun débit en plus : satisfaction du café (1re étoile plus tôt = prime unique), skieurs
 	-- équipés avant la location (aucun client perdu à rattraper).
 	-- Contrôle Config <-> simulation : economy_onboarding_sim (ns_pad_income).
-	PadIncomePerSecond = {
-		Welcome1 = 18.1,
-		Welcome2 = 11.1,
-		Welcome3 = 16.1,
-		Welcome4 = 5.5,
-		Welcome5 = 6.1,
-		Welcome6 = 16.4,
-		Welcome7 = 20.7,
-		CafeCounter = 11.8,
-		Welcome8 = 29.1, -- 33 avant « Léa vers 6 min » : Welcome8 passe avant la buvette
-		HireTickets = 84.9,
-		NewSkis = 4.7,
-		Welcome9 = 44.6,
-		Welcome10 = 57.7,
+	PadIncomePerSecond = { -- accélération du 12/12 au soir : × SpendFactor (2) ; location, buvette et poêle reviennent
+		-- (remboursées en moins de 10 min) ; valeurs d'avant : Welcome1 18,1 ... Welcome10 57,7, HireTickets 84,9
+		Welcome1 = 36.2,
+		RentalCabin = 10.9,
+		Welcome2 = 22.2,
+		Welcome3 = 32.2,
+		Welcome4 = 11.0,
+		Welcome5 = 12.2,
+		Welcome6 = 32.9,
+		Welcome7 = 41.4,
+		CafeCounter = 23.7,
+		Welcome8 = 58.3,
+		HireTickets = 169.8,
+		Buvette = 37.2, -- identifiant de la plaque de la buvette (HeritagePrompt, offer.id)
+		NewSkis = 9.3,
+		CafeStove = 14.9,
+		Welcome9 = 89.3,
+		Welcome10 = 115.5,
 	},
 
 	-- Prix de pose pour un nouveau départ (les autres plaques gardent leur prix de la Config ; aucun prix de l'arche ni

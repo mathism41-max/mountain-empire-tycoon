@@ -120,7 +120,10 @@ def act_eps(t_min):
 
 def run_newstart(serve="tout"):
     cfg, pads = OB.load()
-    return OB.ns_simulate(OB.ns_scenario(pads, serve=serve))
+    # Accélération du 2026-12-12 soir (SpendFactor x2, coup de pouce recalé) : PAS dans ces courbes. A, B et A' se
+    # branchent avec SpendFactor = 1 (sinon le contenu du lancement passe sous 27 h) : le nouveau début simulé ici reste
+    # celui d'avant ce soir (economy_onboarding_sim.NS_BEFORE_SOIR, carnet 9:38). Le jeu de ce soir : economy_onboarding_sim.
+    return OB.ns_simulate(OB.ns_scenario(pads, serve=serve, **OB.NS_BEFORE_SOIR))
 
 
 def current_curve(ns, shift=0.0):

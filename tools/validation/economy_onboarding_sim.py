@@ -668,7 +668,13 @@ NS_PROPOSAL = {
     "auto_wait": 0,                      # 0 = file plafonnée (retenu) ; > 0 = délai d'attente (variante écartée)
     # DEC-162 : facteur sur la recette d'un client, par niveau de l'arche 0 à 10 (Welcome1 à Welcome10 achetées) ; 1 dès
     # le carnet. Il ne baisse qu'à l'achat d'une plaque de l'arche, qui garde un gain net >= +5 % (contrôle DEC-162).
-    "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0],
+    # Accélération du 2026-12-12 soir (créateur, après le test à 3 : « gagner plus dès le début ») : la baisse du coup de
+    # pouce disparaît (×2 reste ×2 jusqu'au carnet puis après lui, voir "spend") ; avant : 2,0 -> 1,0 sur l'arche.
+    "welcome": [1.0] * 11,
+    # Accélération du 2026-12-12 soir : facteur PERMANENT ×2 sur la recette de chaque client (produit, avant et après le
+    # carnet ; la Fête, le coup de pouce, le pourboire et le car doré s'appliquent par-dessus). Config/EconomyNewStart.
+    # SpendFactor (champ nouveau, à brancher par le Lead dans CustomerSpend.Factor et CustomerSpend.Permanent).
+    "spend": 2.0,
     # Café 2 500 -> 3 000 € (DEC-162 : 3 clients payés double au lieu de 5) ; buvette = MulledWineStand, 9 000 €
     # (DEC-143 point 1) -> 11 500 € (DEC-162) ; location, poêle, location niveau 2, Léa et 2e guichet : surplus du coup
     # de pouce absorbé pour garder le carnet à la même heure. Arche et pastilles de ligne : prix de la Config.
@@ -755,6 +761,7 @@ NS_ORDER_163 = ["OpenSlope", "Welcome1", "CafeCrepes", "RentalCabin", "Welcome2"
 assert sorted(NS_ORDER_163) == sorted(NS_BEFORE_166["order"])
 # Avant DEC-162 (Config du 2026-12-11, DEC-143) : référence de l'avant/après et des contrôles « la suite ne change pas ».
 NS_BEFORE_162 = {
+    "spend": 1.0,   # aucun facteur permanent avant l'accélération du 12/12 au soir (idem NS_BEFORE_163, NS_BEFORE_SOIR)
     "welcome": None,
     "auto": None,
     "trigger": {"servedAfter": 2, "latestSecondsAfter": 40, "latestSessionSeconds": 130},
@@ -766,6 +773,7 @@ assert NS_BEFORE_162["order"][20:22] == ["TBar6", "Buvette"]
 assert NS_BEFORE_162["order"][24:26] == ["RentalLevel2", "HireTickets"]
 # Avant DEC-163 (Config du 2026-12-12 matin, DEC-162) : tout au service, file en pause à 12 avant Léa.
 NS_BEFORE_163 = {
+    "spend": 1.0,
     "auto": None,
     "pad_prices": {"CafeCrepes": 3000, "Buvette": 11500, "RentalCabin": 2500, "CafeStove": 8500, "RentalLevel2": 10000,
                    "HireTickets": 11500, "SecondCounter": 14500},
@@ -781,6 +789,13 @@ NS_BEFORE_LEA6 = {
                    "SecondCounter": 14500},
     "order": NS_ORDER_163,
 }
+
+
+# Avant l'accélération du 2026-12-12 soir (Config du commit c5b04519) : aucun facteur permanent, coup de pouce 2,0 -> 1,0
+# sur l'arche. Mêmes prix, même ordre. Référence de l'avant/après (ns_soir_checks). Les références NS_BEFORE_165,
+# NS_BEFORE_166 et NS_BEFORE_LEA6 (sans "spend" ni "welcome") prennent l'accélération de ce soir : elles mesurent toujours
+# l'effet de LEUR décision, dans le jeu tel qu'il est. NS_BEFORE_162 et NS_BEFORE_163 restent sans elle (spend 1,0).
+NS_BEFORE_SOIR = {"spend": 1.0, "welcome": [2.0, 2.0, 1.9, 1.8, 1.72, 1.65, 1.5, 1.35, 1.2, 1.1, 1.0]}
 
 
 def ns_dist(a, b):
@@ -845,6 +860,7 @@ def ns_simulate(sc):
           "look_done": False, "party_until": -1, "carnet": None, "arch": 0}
     staff_acc = 0.0
     tips, golden, rng = prop.get("tips"), prop.get("gold"), prop.get("rng")
+    spend_f = prop.get("spend", 1.0)   # facteur permanent (SpendFactor) ; 1 = avant l'accélération du 12/12 au soir
     tipst = {"last": -10_000, "any": False}
     tip_log, served_t, gold_log = [], [], []
     gold_next = [golden["first_s"] + rng.uniform(-1, 1) * golden["jitter_s"]] if golden else [None]
@@ -873,6 +889,10 @@ def ns_simulate(sc):
         price = PASS_CENTS + (fx["rental_price"] if (need and fx["rental"]) else 0)
         price += round(fx["cafe_pts"] / 100 * fx["cafe_price"])
         price += round(NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE) if fx["buvette"] else 0
+        # Accélération du 2026-12-12 soir (créateur) : facteur PERMANENT sur la recette de chaque client (produit, avant et
+        # après le carnet ; Config/EconomyNewStart.SpendFactor, à brancher par le Lead). Les multiplicateurs du dessous
+        # (coup de pouce, Fête, pourboire, car doré) s'appliquent par-dessus.
+        price = round(price * spend_f)
         # DEC-162 : coup de pouce de l'ouverture, facteur sur la recette du client lu au niveau de l'arche (Welcome1 à
         # Welcome10 achetées) ; « le plus fort s'applique » avec la Fête (un seul multiplicateur de dépense).
         mult = ns_welcome(prop, bought, t)
@@ -923,7 +943,7 @@ def ns_simulate(sc):
     def theo_rate_per_min():
         spend = (PASS_CENTS + (0.5 * fx["rental_price"] if fx["rental"] else 0) + fx["cafe_pts"] / 100 * fx["cafe_price"]
                  + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if fx["buvette"] else 0))
-        return (BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend * ns_welcome(prop, bought, t)
+        return (BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend * spend_f * ns_welcome(prop, bought, t)
 
     def by_plate_count(bonus):
         """Combien des prochaines plaques de l'ordre le bonus SEUL achèterait d'un coup (contrôle « pas plus de 2 »)."""
@@ -1137,7 +1157,7 @@ def ns_simulate(sc):
         if t in (120, 300, 600):   # DEC-162 : recette « théorique » par minute (arrivées × dépense d'un client × facteur)
             spend = (PASS_CENTS + (0.5 * fx["rental_price"] if fx["rental"] else 0) + fx["cafe_pts"] / 100 * fx["cafe_price"]
                      + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if fx["buvette"] else 0))
-            rate_at[t] = round((BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend
+            rate_at[t] = round((BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend * spend_f
                                * ns_welcome(prop, bought, t))
         # Cinématique (CinematicTrigger) : elle attend la fin d'un achat en cours, sauf au garde-fou de session
         if cine_start is None:
@@ -1222,7 +1242,8 @@ def ns_simulate(sc):
             "bought": bought, "lift_q_max_after": lift_q_max_after, "earned": st["earned"], "primes": st["primes"],
             "idle_until": idle_until, "rate_at": rate_at, "auto": st["auto"], "unserved": st["unserved"],
             "unserved_hire": st["unserved_hire"], "serve": serve, "done": done, "tip_log": tip_log,
-            "served_t": served_t, "gold_log": gold_log, "t_end": t, "ev_final": dict(ev)}
+            "served_t": served_t, "gold_log": gold_log, "t_end": t, "ev_final": dict(ev),
+            "rate_end": round(theo_rate_per_min())}   # recette théorique/min à la fin (station figée ensuite, sans Fête)
 
 
 def ns_welcome(prop, bought, t=0):
@@ -1281,12 +1302,14 @@ def ns_config_values():
     pad_prices = ({("Buvette" if k == "MulledWineStand" else k): int(v.replace("_", ""))
                    for k, v in re.findall(r"^\s*([A-Za-z0-9]+)\s*=\s*([\d_]+)", pp.group(1), re.M)} if pp else None)
     au = re.search(r"\bAutoShare\s*=\s*(\d+(?:\.\d+)?)", src)
+    sf = re.search(r"\bSpendFactor\s*=\s*(\d+(?:\.\d+)?)", src)
     wb = re.search(r"\bWelcomeBoost\s*=\s*\{([^}]*)\}", src)
     welcome = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", wb.group(1))] if wb else None
     bursts = ({k: [int(x) for x in re.findall(r"\d+", v)]
                for k, v in re.findall(r"([A-Za-z0-9]+)\s*=\s*\{([^}]*)\}", ps.group(1))} if ps else None)
     return {"start": num("StartingBalance"),
             "pad_prices": pad_prices, "welcome": welcome, "auto": float(au.group(1)) if au else None,
+            "spend": float(sf.group(1)) if sf else None,
             "primes": {"OpenSlope": num("TraceSlope"), "LiftOpen": num("OpenStation"), "RentalCabin": num("BuildRental"),
                        "CafeCrepes": num("BuildCafe"), "HireTickets": num("HireFirst")},
             "opening": [int(x) for x in re.findall(r"\d+", m.group(1))] if m else None,
@@ -1365,19 +1388,26 @@ def ns_dec162_checks(pads, chk, prof):
         w["moyen"][0] <= 45 and all(w[k][0] <= wb[k][0] for k in ("rapide", "flâneur")),
         " ; ".join(f"{k} {w[k][0]} s (à {mmss(w[k][1])} ; avant {wb[k][0]} s)" for k in NS_PROFILES))
     wl = NS_PROPOSAL["welcome"]
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : « 2 au départ » devient
+    # « coup de pouce x facteur permanent >= 2 au départ » (le x2 du début vient maintenant de SpendFactor).
     arr = [1.0] + [1 + PROPOSAL["arrivals"][f"Welcome{i}"] for i in range(1, 11)]
     nets = [arr[a] * wl[a] / wl[a - 1] - 1 for a in range(2, 11)]
     chk("DEC-162 : coup de pouce 2 au départ, 1 au niveau 10 de l'arche (et au carnet), jamais en hausse ; chaque plaque de "
         "l'arche garde au moins +5 % de recette (le compteur par minute ne recule jamais)",
-        len(wl) == 11 and wl[0] == 2.0 and wl[-1] == 1.0 and all(y <= x for x, y in zip(wl, wl[1:]))
+        len(wl) == 11 and wl[0] * NS_PROPOSAL.get("spend", 1.0) >= 2.0 and wl[-1] == 1.0
+        and all(y <= x for x, y in zip(wl, wl[1:]))
         and min(nets) >= 0.05, "Welcome2-10 : " + " ".join(f"+{n * 100:.0f} %" for n in nets))
     # DEC-166 (recalage) : la référence d'avant DEC-162 est mise dans la structure d'aujourd'hui (ns_now : téléski par la
     # fiche, 2e guichet après le carnet) ; mêmes tolérances. Seul changement : l'argent du flâneur est borné d'un côté
     # (pas plus riche que la référence + 1 500 €) : sa référence (prix d'avant DEC-162, bien plus bas) garde 12 k€ en
     # poche quand le 2e guichet ne passe plus avant le carnet ; être moins riche au carnet n'accélère pas la courbe B.
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : comparaison faite SANS
+    # l'accélération (NS_BEFORE_SOIR : facteur 1, coup de pouce d'avant), pour mesurer DEC-162 seule comme avant ; avec
+    # l'argent x2, les montants d'une référence aux prix d'avant DEC-162 ne se comparent plus. ns_soir_checks mesure ce soir.
     bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_162))) for k in NS_PROFILES}
-    dc = {k: prof[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
-    cash = {k: ns_cash_at_carnet(prof[k]) - ns_cash_at_carnet(bnow[k]) for k in NS_PROFILES}
+    p1x = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_SOIR)) for k in NS_PROFILES}
+    dc = {k: p1x[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
+    cash = {k: ns_cash_at_carnet(p1x[k]) - ns_cash_at_carnet(bnow[k]) for k in NS_PROFILES}
     chk("DEC-162 : la suite ne change pas : carnet à ±30 s d'avant DEC-162 (structure DEC-166) et argent au carnet à "
         "±1 500 € (moyen, rapide ; flâneur : au plus +1 500 €) ; coup de pouce éteint au carnet",
         all(abs(v) <= 30 for v in dc.values()) and abs(cash["moyen"]) <= 1500 and abs(cash["rapide"]) <= 1500
@@ -1431,7 +1461,7 @@ def ns_pad_income(prop=None, prices=None, payback_max=NS_PAYBACK_MAX_S):
     def rate():
         spend = (PASS_CENTS + (0.5 * s["rp"] if s["rental"] else 0) + s["pts"] / 100 * s["cp"]
                  + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if s["buv"] else 0))
-        return BASE_ARRIVALS * s["arr"] * spend
+        return BASE_ARRIVALS * s["arr"] * spend * prop.get("spend", 1.0)
 
     out = {}
     for pid in prop["order"]:
@@ -1498,13 +1528,15 @@ def ns_dec163_checks(pads, chk, prof):
         e["tout"] >= 2 * e["jamais"], f"{e['tout']} € contre {e['jamais']} € (x{e['tout'] / e['jamais']:.2f}) ; "
         f"la moitié {e['moitié']} €")
     # DEC-166 (recalage) : référence d'avant DEC-163 mise dans la structure d'aujourd'hui (ns_now), mêmes tolérances.
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : comparaison SANS l'accélération
+    # (NS_BEFORE_SOIR des deux côtés) : DEC-163 seule, comme avant.
     rnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_163))) for k in NS_PROFILES}
-    r, b = runs["tout"], rnow["moyen"]
+    rr = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_SOIR)) for k in NS_PROFILES}
+    r, b = rr["moyen"], rnow["moyen"]
     cash = ns_cash_at_carnet(r) - ns_cash_at_carnet(b)
     chk("DEC-163 : joueur moyen (sert tout) : carnet à ±60 s de DEC-162 (structure DEC-166), argent au carnet à ±1 500 € "
         "(la courbe B part du même endroit)", abs(r["carnet"] - b["carnet"]) <= 60 and abs(cash) <= 1500,
         f"{mmss(r['carnet'])} contre {mmss(b['carnet'])} ({r['carnet'] - b['carnet']:+d} s), {cash:+d} €")
-    rr = {k: ns_simulate(ns_scenario(pads, profile=k)) for k in NS_PROFILES}
     chk("DEC-163 : rapide et flâneur (servent tout) : carnet à ±60 s de DEC-162 (structure DEC-166)",
         all(abs(rr[k]["carnet"] - rnow[k]["carnet"]) <= 60 for k in NS_PROFILES),
         " ; ".join(f"{k} {rr[k]['carnet'] - rnow[k]['carnet']:+d} s" for k in NS_PROFILES))
@@ -1561,15 +1593,21 @@ def ns_lea6_checks(pads, chk, prof):
     lm, lh, lj = (after[s]["ev"].get("HireTickets") for s in NS_SERVES)
     # DEC-166 (recalage) : 7:00-8:00 -> 6:30-8:00 pour le joueur qui sert la moitié. Il ne paie plus les 4 pastilles du
     # téléski (5 430 €) avant Léa : 7:17 -> 6:40. Sens gardé : plus tard que le moyen (fenêtre 5:30-6:30), jamais après 8:00.
-    chk("Léa vers 6 min : le joueur qui sert la moitié l'embauche entre 6:30 et 8:00, après le moyen ; celui qui ne sert "
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : 6:30-8:00 -> 5:30-7:30 pour
+    # le joueur qui sert la moitié (toujours après le moyen, qui passe à 4:30-5:30).
+    chk("Léa vers 6 min : le joueur qui sert la moitié l'embauche entre 5:30 et 7:30, après le moyen ; celui qui ne sert "
         "jamais avant 15:00 (puis tout est automatique)",
-        lh is not None and 390 <= lh <= 480 and lm is not None and lh > lm and lj is not None and lj <= 900,
+        lh is not None and 330 <= lh <= 450 and lm is not None and lh > lm and lj is not None and lj <= 900,
         f"sert tout {mmss(lm)} ; la moitié {mmss(lh)} ; jamais {mmss(lj)} (avant : "
         + ", ".join(mmss(before[s]["ev"].get("HireTickets")) for s in NS_SERVES) + ")")
     # DEC-166 (recalage) : référence d'avant « Léa vers 6 min » mise dans la structure d'aujourd'hui (ns_now).
-    bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now(NS_BEFORE_LEA6))) for k in NS_PROFILES}
-    dc = {k: prof[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
-    cash = ns_cash_at_carnet(prof["moyen"]) - ns_cash_at_carnet(bnow["moyen"])
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : comparaison SANS l'accélération
+    # des deux côtés (NS_BEFORE_SOIR) : effet de « Léa vers 6 min » seule, comme avant.
+    bnow = {k: ns_simulate(ns_scenario(pads, profile=k, **ns_now({**NS_BEFORE_LEA6, **NS_BEFORE_SOIR})))
+            for k in NS_PROFILES}
+    p1x = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_SOIR)) for k in NS_PROFILES}
+    dc = {k: p1x[k]["carnet"] - bnow[k]["carnet"] for k in NS_PROFILES}
+    cash = ns_cash_at_carnet(p1x["moyen"]) - ns_cash_at_carnet(bnow["moyen"])
     chk("Léa vers 6 min : la suite ne change pas : carnet à ±60 s d'avant (structure DEC-166, 3 profils, servent tout) et "
         "argent au carnet à ±1 500 € (moyen) : la courbe B part du même endroit",
         all(abs(v) <= 60 for v in dc.values()) and abs(cash) <= 1500,
@@ -1904,11 +1942,14 @@ def ns_tips_checks(pads, chk, prof):
     chk("DEC-167 : un x120 pour environ 1 joueur sur 10 dans sa 1re heure (8 % à 12 %)", 0.08 <= m["p120_60"] <= 0.12,
         f"{m['p120_60']:.1%} ; verrouillé avant {m['t120']:.0f} min")
     rows = res["table"]
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : x25 au plus 4 -> 6 plaques
+    # d'un coup : prix des plaques inchangés, recette x2, donc 1,6 min de recette paie plus de plaques. À REVOIR (plafond
+    # du x25 en minutes) si DEC-167 est codé : valeurs encore seulement proposées, rien dans la Config.
     chk("DEC-167 plafonds : x120 jamais tiré avant 25 min de jeu (0 dans la simulation) et d'au plus 5 min de recette ; x25 d'au "
-        "plus 1,6 min de recette et 4 plaques d'un coup avant le carnet",
+        "plus 1,6 min de recette et 6 plaques d'un coup avant le carnet (4 avant l'accélération du 12/12 soir)",
         m["t120"] >= 25 and all(a["n120_sim"] == 0 for a in res.values() if isinstance(a, dict) and "n120_sim" in a)
         and 119 / ns_skiers_per_min(m["t120"]) <= NS_TIPS["caps"][120] + 1e-6
-        and max(a["plates25"] for a in res.values() if isinstance(a, dict) and "plates25" in a) <= 4,
+        and max(a["plates25"] for a in res.values() if isinstance(a, dict) and "plates25" in a) <= 6,
         f"x120 débloqué à {m['t120']:.1f} min ({119 / ns_skiers_per_min(m['t120']):.1f} min de recette) ; x25 : "
         f"{max(a['plates25'] for a in res.values() if isinstance(a, dict) and 'plates25' in a)} plaque(s) au plus")
     chk("DEC-167 : x120 à 60 min = au plus 3 min de recette et x120 à 30 min = au plus 5,1 min (jamais un saut de palier)",
@@ -1918,8 +1959,8 @@ def ns_tips_checks(pads, chk, prof):
         f"1er car {mmss(m['car_first'])}, {m['car_size_first']} passagers, {m['car_min']:.1f} min de recette, "
         f"{m['plates_gold']} plaque(s)")
     chk("DEC-167 effet moyen (joueur moyen qui sert) : Léa au plus 45 s plus tôt, carnet et 2e guichet au plus 90 s plus tôt ; "
-        "carnet rapide jamais avant 6:45 (fenêtre DEC-166)",
-        m["lea"] >= -45 and m["carnet"] >= -90 and m["second"] >= -90 and base[("rapide", "tout")]["carnet"] + mr["carnet"] >= 405,
+        "carnet rapide jamais avant 6:00 (fenêtre de l'accélération du 12/12 soir ; 6:45 avant)",
+        m["lea"] >= -45 and m["carnet"] >= -90 and m["second"] >= -90 and base[("rapide", "tout")]["carnet"] + mr["carnet"] >= 360,
         f"Léa {m['lea']:+.0f} s, carnet {m['carnet']:+.0f} s, 2e guichet {m['second']:+.0f} s ; rapide carnet "
         f"{mmss(base[('rapide', 'tout')]['carnet'] + mr['carnet'])}")
     chk("DEC-167 : pourboires + car <= 25 % des gains des clients (primes, D11 : minoritaires), 11 premières minutes",
@@ -2012,15 +2053,20 @@ def ns_section(cfg, pads, chk):
     # Créateur, 2026-12-12 : « Léa un tout petit peu plus tôt », cible ~6 min pour le joueur moyen qui sert (remplace
     # « entre 10:00 et 12:00 » de DEC-137 point 8 ; 2:30 essayé avant, jugé trop tôt). Fenêtre du moyen 5:30-6:30 ;
     # rapide et flâneur : x0,75 de 5:30 et x1,25 de 6:30 (4:07-8:07).
-    chk("créateur (2026-12-12) : Léa vers 6:00 (moyen entre 5:30 et 6:30) ; entre 4:07 et 8:07 (rapide, flâneur : x0,75 "
-        "et x1,25)",
-        330 <= e["HireTickets"] <= 390 and all(247 <= v["ev"]["HireTickets"] <= 487 for v in prof.values()),
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : 5:30-6:30 -> 4:30-5:30
+    # (moyen) ; 4:07-8:07 -> 3:22-6:52 (x0,75 et x1,25). Plancher « pas avant ~4 min » : le moyen garde 4:30.
+    chk("accélération du 12/12 soir : Léa vers 5:00 (moyen entre 4:30 et 5:30) ; entre 3:22 et 6:52 (rapide, flâneur : "
+        "x0,75 et x1,25)",
+        270 <= e["HireTickets"] <= 330 and all(202 <= v["ev"]["HireTickets"] <= 412 for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['ev']['HireTickets'])}" for k, v in prof.items()))
     # DEC-166 (recalage, À CONFIRMER par le créateur) : 12:00-15:00 -> 9:00-12:00 (moyen), même largeur ; rapide et
     # flâneur x0,75 et x1,25 (6:45-15:00). Les 2 décisions du 12/12 retirent du chemin guidé avant le carnet 30 500 € sans
     # €/s (2e guichet 14 500 €, réparation du téléski 16 000 €) : le carnet avance de 2:34 (12:12 -> 9:38).
-    chk("DEC-166 : carnet et Fête x2 entre 9:00 et 12:00 (moyen) ; entre 6:45 et 15:00 (rapide, flâneur) (avant : 12-15)",
-        540 <= r["carnet"] <= 720 and all(v["carnet"] is not None and 405 <= v["carnet"] <= 900
+    # Accélération du 2026-12-12 soir (recalage, demande du créateur : « gagner plus dès le début ») : 9:00-12:00 -> 7:00-9:00
+    # (moyen) ; 6:45-15:00 -> 6:00-11:15 (rapide, flâneur). Plancher du créateur « pas avant ~6 min » pour tous.
+    chk("accélération du 12/12 soir : carnet et Fête x2 entre 7:00 et 9:00 (moyen) ; entre 6:00 et 11:15 (rapide, "
+        "flâneur) (DEC-166 : 9-12)",
+        420 <= r["carnet"] <= 540 and all(v["carnet"] is not None and 360 <= v["carnet"] <= 675
                                           for v in prof.values()),
         " ; ".join(f"{k} {mmss(v['carnet'])}" for k, v in prof.items()))
     # Seuil de 15 s de la v1.4 pour le moyen et le rapide ; flâneur (marche x0,75 et 3 s de pause par achat) : 20 s.
@@ -2031,7 +2077,8 @@ def ns_section(cfg, pads, chk):
     # DEC-162 : les clients paient double à ce moment (coup de pouce au niveau 1 de l'arche) : seuil 4 000 € x facteur.
     w_c = NS_PROPOSAL["welcome"][1] if NS_PROPOSAL.get("welcome") else 1.0
     chk(f"salve lissée : au plus 4 000 € x {w_c:g} (coup de pouce, DEC-162) en poche à la fin du carrousel, au plus 3 "
-        "achats d'affilée", after_c <= 4000 * w_c and r["salve"] <= 3,
+        "achats d'affilée (x facteur permanent, accélération du 12/12 soir)",
+        after_c <= 4000 * w_c * NS_PROPOSAL.get("spend", 1.0) and r["salve"] <= 3,
         f"{after_c} € et {r['salve']} achats (variante a : {ra['money_at']['after_carousel']} € et {ra['salve']})")
     pg = ns_purchase_gaps(r, e["LiftOpen"], r["carnet"])
     chk("de l'ouverture du téléski au carnet : jamais plus de 90 s sans achat (moyen)", max(pg) <= 90,
@@ -2069,6 +2116,7 @@ def ns_section(cfg, pads, chk):
     ns_tbar1_checks(pads, chk, prof)
     ns_dec166_checks(pads, chk, prof)
     ns_tips_checks(pads, chk, prof)
+    ns_soir_checks(pads, chk, prof)
     cv = ns_config_values()
     if cv is None:
         print(" [EN ATTENTE] src/shared/Config/EconomyNewStart.luau absent : valeurs seulement proposées")
@@ -2077,6 +2125,35 @@ def ns_section(cfg, pads, chk):
         chk("Config ↔ simulation : EconomyNewStart.luau = NS_PROPOSAL (lu seulement si Features.NewStart)", not diff,
             "identiques" if not diff else f"différent : {diff} ; Config {[cv[k] for k in diff]}")
     return runs, prof
+
+
+def ns_soir_checks(pads, chk, prof):
+    """Accélération du 2026-12-12 soir (créateur, après le test à 3 : « gagner plus dès le début ») : facteur permanent
+    SpendFactor (x2, avant et après le carnet) et coup de pouce de l'arche recalé. Avant = NS_BEFORE_SOIR."""
+    before = {k: ns_simulate(ns_scenario(pads, profile=k, **NS_BEFORE_SOIR)) for k in NS_PROFILES}
+    keys = ("TBar1", "HireTickets", "Buvette", "Notebook", "SecondCounter")
+    print("\n--- Accélération du 12/12 soir : avant -> après (servent tout) ; €/s = recette théorique, sans Fête ---")
+    for k in NS_PROFILES:
+        b, a = before[k], prof[k]
+        print(f" {k:<8} " + " ; ".join(f"{p} {mmss(b['ev'].get(p))} -> {mmss(a['ev'].get(p))}" for p in keys)
+              + " | €/s 5:00 " + f"{b['rate_at'][300] / 60:.0f} -> {a['rate_at'][300] / 60:.0f}, 10:00 "
+              f"{b['rate_at'][600] / 60:.0f} -> {a['rate_at'][600] / 60:.0f}, après le carnet "
+              f"{b['rate_end'] / 60:.0f} -> {a['rate_end'] / 60:.0f}")
+    m, b = prof["moyen"], before["moyen"]
+    chk("accélération du 12/12 soir : x2 après le carnet (recette de la station finie) ; au moins x1,4 à 5:00 et x1,9 à "
+        "10:00 (moyen)", abs(m["rate_end"] / b["rate_end"] - NS_PROPOSAL["spend"]) < 0.01
+        and m["rate_at"][300] >= 1.4 * b["rate_at"][300] and m["rate_at"][600] >= 1.9 * b["rate_at"][600],
+        f"x{m['rate_end'] / b['rate_end']:.2f} ; 5:00 x{m['rate_at'][300] / b['rate_at'][300]:.2f} ; 10:00 "
+        f"x{m['rate_at'][600] / b['rate_at'][600]:.2f}")
+    gaps = {k: [v["ev"][q] - v["ev"][p] for p, q in (("HireTickets", "Buvette"), ("Buvette", "Notebook"))]
+            for k, v in prof.items()}
+    chk("accélération du 12/12 soir : scènes séparées : Léa -> buvette >= 30 s (menu Améliorations et son guide), "
+        "buvette -> carnet >= 60 s (3 profils)",
+        all(g[0] >= 30 and g[1] >= 60 for g in gaps.values()),
+        " ; ".join(f"{k} {g[0]} s, {g[1]} s" for k, g in gaps.items()))
+    chk("accélération du 12/12 soir : aucun achat suivi (TBar1, Léa, buvette, carnet, 2e guichet) plus tard qu'avant "
+        "(3 profils)",
+        all(prof[k]["ev"][p] <= before[k]["ev"][p] for k in NS_PROFILES for p in keys))
 
 
 def main():
