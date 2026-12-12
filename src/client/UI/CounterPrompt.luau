@@ -13,6 +13,8 @@
 -- - Employés (ProgressEvent « Coin », 2026-12-07) : petite pièce MUETTE depuis le comptoir (relecture ui-ux constat 9 :
 --   leur montant est cumulé au solde, un « +x € » au plus toutes les 3 s, RefonteHud) ; l'encaissement du joueur garde
 --   son « +5,00 € » immédiat.
+-- - Règle n° 9 de l'audit des débuts (2026-12-12, UI/GainFx) : encaisser = volée de 3 à 6 pièces ; les pièces de Léa
+--   sont regroupées avec la part automatique des clients (au plus une petite pièce toutes les 1,75 s).
 -- - Bulle mise à l'échelle de l'écran (constat 12, Components.worldScale) : lisible sur une télé 1080p.
 -- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 5) : bulle en papier bordé de cuir, prix en
 --   chiffres d'imprimerie à l'encre, file « +4 » en pastille de cuir couleur fil, patience sur rail de papier (vert
@@ -24,7 +26,6 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -339,28 +340,34 @@ function CounterPrompt.Activate()
 	end
 end
 
--- Pièce qui saute du comptoir `post` vers le solde (« +5,00 € » à l'arrivée) ; comptoir hors de l'écran ou inconnu :
--- « +5,00 € » directement sur le solde. `small` : pièce d'un employé (plus petite, muette ; hors de l'écran : rien,
--- son montant apparaît dans le « +x € » cumulé du solde).
-local function flyFromCounter(post: string?, cents: number, small: boolean)
+-- Comptoir `post` à l'écran (pixels AbsolutePosition, au-dessus du comptoir), nil s'il est inconnu ou hors de l'écran.
+-- Sert aussi de départ aux petites pièces automatiques (UI/Refonte -> RefonteHud.SetTrickleOrigin, DEC-163).
+function CounterPrompt.ScreenPoint(post: string?): Vector2?
 	local position = if post then positions[post] else nil
 	local camera = Workspace.CurrentCamera
-	local from: Vector2? = nil
-	if position and camera then
-		local point, onScreen = camera:WorldToViewportPoint(position + Vector3.new(0, 4, 0))
-		if onScreen then
-			local inset = GuiService:GetGuiInset()
-			from = Vector2.new(point.X, point.Y) - inset
-		end
+	if position == nil or camera == nil then
+		return nil
 	end
-	if from and deps.hud then
-		Components.call(deps.hud, "FlyCoin", from, cents, small)
-	elseif not small then
-		Components.call(deps.hud, "Explain", cents)
-		Feedback.Play("CoinLand", {
-			gui = Components.call(deps.hud, "BalanceGui"),
-			text = `+{Format.Money(cents)}`,
-		})
+	local point, onScreen = camera:WorldToViewportPoint(position + Vector3.new(0, 4, 0))
+	if not onScreen then
+		return nil
+	end
+	return Vector2.new(point.X, point.Y) - GuiService:GetGuiInset()
+end
+
+-- Volée de pièces du comptoir `post` vers le solde (UI/GainFx : 3 à 6 pièces, « +5 € », rebond) ; comptoir hors de
+-- l'écran : la volée part du joueur. `small` : argent d'un employé : le comptoir devient le départ de la prochaine
+-- petite pièce automatique (regroupée, muette ; hors de l'écran : départ par défaut).
+local function flyFromCounter(post: string?, cents: number, small: boolean)
+	local from = CounterPrompt.ScreenPoint(post)
+	if small then
+		if from then
+			Components.call(deps.hud, "FlyCoin", from, cents, true)
+		end
+	elseif from then
+		Components.call(deps.hud, "FlyCoin", from, cents, false) -- son de pièce : la caisse a sonné à l'appui (Serve)
+	else
+		Components.call(deps.hud, "CoinBurst", nil, cents)
 	end
 end
 

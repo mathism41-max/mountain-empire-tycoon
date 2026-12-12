@@ -493,7 +493,7 @@ local function onVip(cents: number)
 	end
 	local camera = Workspace.CurrentCamera
 	local from = if camera then Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.3) else Vector2.zero
-	hudCall("FlyCoin", from, cents)
+	hudCall("FlyCoin", from, cents, false, true) -- volée + son de caisse (UI/GainFx, règle n° 9 de l'audit des débuts)
 	hudCall("Info", Strings.Fill(T.Vip, { amount = Format.Money(cents) }), "SummitVip", Notices.Priority.Money, 30) -- famille Argent (U1)
 end
 

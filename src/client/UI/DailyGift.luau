@@ -1096,7 +1096,7 @@ function DailyGift.OnResult(result: any)
 	local cents = if typeof(gift.cents) == "number" then gift.cents else 0
 	if cents > 0 and card then
 		local center = card.frame.AbsolutePosition + card.frame.AbsoluteSize / 2
-		Components.call(deps.hud, "FlyCoin", center, cents, false)
+		Components.call(deps.hud, "FlyCoin", center, cents, false, true) -- volée + son de caisse (UI/GainFx, règle n° 9)
 	end
 	-- Relecture QA S3-5 : ce que le serveur a VRAIMENT fait de la Fête (champ `partyStarted`, DailyRules.BoostReply) ;
 	-- QA 2, S3-12 : réserve pleine, boost activé tout de suite (`partyActivated`) : « Boost activé », pas la réserve.

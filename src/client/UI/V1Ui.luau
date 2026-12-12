@@ -87,6 +87,7 @@ local function announcePrime(id: string)
 		return
 	end
 	Feedback.Play("ObjectiveReward", { gui = hudCall("TileGui", "Station") })
+	hudCall("CoinBurst", nil, objective.reward, { register = true }) -- règle n° 9 (UI/GainFx) : volée vers l'argent
 	hudCall(
 		"Info",
 		Strings.Fill(V.PrimeDone, { text = objective.text, amount = Format.Money(objective.reward) }),
@@ -172,7 +173,8 @@ local function onHotelNight(event: any)
 	if typeof(cents) ~= "number" or cents <= 0 then
 		return
 	end
-	Feedback.Play("CoinLand", { gui = hudCall("TileGui", "Station") })
+	-- Règle n° 9 de l'audit des débuts (UI/GainFx) : volée de pièces vers l'argent, son de caisse, rebond.
+	hudCall("CoinBurst", nil, cents, { register = true })
 	hudCall(
 		"Info",
 		Strings.Fill(V.HotelNight, { amount = RefonteView.MoneyShort(cents) }),
