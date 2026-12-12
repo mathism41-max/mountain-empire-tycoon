@@ -1538,3 +1538,11 @@ Décisions du créateur après le test des amis :
 2. **Moment à filmer :** un pourboire « ×120 » garanti une fois vers 5-8 min. Le montant reste petit, mais l'effet à l'écran est énorme.
 3. **Coffres :** priorité juste après l'économie (DEC-169). Ils sont le cœur de l'amusement : les testeurs étaient « hype », mais avaient parfois l'impression d'avoir fait le tour. Il faut une animation d'ouverture plus spectaculaire, l'envie de viser une meilleure rareté, et vérifier que le coffre de Marcel (EarlyMomentService, vers 10 min) arrive bien à chaque nouveau joueur. Les amis ne semblent pas l'avoir eu.
 4. **Plus tard :** trouver d'autres activités aussi plaisantes que les coffres.
+
+## DEC-171 : pourcentages qui baissent, durée du jeu non fixée (2026-12-12, 18 h 53)
+- **Validé :** gain par achat de +10 % au début, puis un pourcentage qui baisse à chaque palier (docs/design/ACHATS_MULTIPLICATIFS.md), avec les sauts de A' par-dessus.
+- **Durée du jeu :** la cible fixe des 27-28 h n'est plus imposée (elle remplace la contrainte « ≥ 27 h » de DEC-169). La durée découle d'un début réussi, même si elle est plus courte.
+- **Priorité absolue :** le début.
+- **Contenu de fin de jeu, plus tard :** la grande montagne et le sommet, avec le chalet incrusté, à développer pour que la fin prenne du temps.
+- **Pas de pente molle après 5 h :** des gros sauts réguliers, ou une fin de contenu assumée avant ce contenu de fin de jeu.
+- **À faire (13/12) :** l'agent économie propose une version du plan dans ce sens, puis on revoit le plan avec le créateur.
