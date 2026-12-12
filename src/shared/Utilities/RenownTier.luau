@@ -130,30 +130,57 @@ local function afterChaletEffects(data: any): (number, number)
 	return points, pct
 end
 
--- Niveau de l'arche (DEC-143) : pastilles achetées sur TOUTES les lignes du premier panneau d'accueil (genre
--- WelcomeSign, plus petit identifiant), Welcome1 à Welcome10 comprises. 0 sans panneau.
-function RenownTier.ArchLevel(data: any): number
-	if typeof(data) ~= "table" or typeof(data.station) ~= "table" or typeof(data.upgrades) ~= "table" then
-		return 0
+-- Lignes de l'arche (Config/EconomyProgression.Upgrades.WelcomeSign.lines : Ads, Transport, Partners) : seules elles
+-- comptent ; la ligne d'apparence « Look » (LookRules.Line), rangée sous la même clé, n'entre pas dans le niveau.
+local ARCH_LINES: { [string]: boolean } = (function()
+	local out: { [string]: boolean } = {}
+	local target = UpgradeRules.Target(ARCH_KIND)
+	for _, line in if target then target.lines else {} do
+		out[line.id] = true
 	end
-	local best: number? = nil
-	for _, object in data.station.buildings or {} do
-		if object.kind == ARCH_KIND and typeof(object.id) == "number" and (best == nil or object.id < best) then
-			best = object.id
-		end
-	end
-	if best == nil then
-		return 0
-	end
-	local lines = data.upgrades[UpgradeRules.KeyFor(best)]
+	return table.freeze(out)
+end)()
+
+local function archSteps(lines: unknown): number
 	if typeof(lines) ~= "table" then
 		return 0
 	end
 	local total = 0
-	for _, steps in lines do
-		total += count(steps)
+	for line, steps in lines :: { [any]: unknown } do
+		if ARCH_LINES[line] then
+			total += count(steps)
+		end
 	end
 	return total
+end
+
+-- Niveau de l'arche (DEC-143) : pastilles achetées sur les lignes de l'arche (ARCH_LINES), Welcome1 à Welcome10
+-- comprises. 0 sans panneau.
+-- DEC-162 (2026-12-12, correctif) : en jeu, le panneau d'accueil est une INSTALLATION FIXE (UpgradeRules.FixtureIds :
+-- PadService et UpgradeService rangent ses pastilles sous la clé « WelcomeSign », CounterService pose le modèle), pas un
+-- bâtiment de station.buildings : la lecture par bâtiment seule rendait toujours 0. Lu d'abord sous la clé de
+-- l'installation fixe ; repli (max) : premier bâtiment de genre WelcomeSign (plus petit identifiant).
+function RenownTier.ArchLevel(data: any): number
+	if typeof(data) ~= "table" or typeof(data.upgrades) ~= "table" then
+		return 0
+	end
+	local fixtureId = UpgradeRules.FixtureIds[ARCH_KIND]
+	local fixture = if fixtureId then archSteps(data.upgrades[UpgradeRules.KeyFor(fixtureId)]) else 0
+	local best: number? = nil
+	local station = data.station
+	local buildings = if typeof(station) == "table" then station.buildings else nil
+	for _, object in if typeof(buildings) == "table" then buildings else {} do
+		if
+			typeof(object) == "table"
+			and object.kind == ARCH_KIND
+			and typeof(object.id) == "number"
+			and (best == nil or object.id < best)
+		then
+			best = object.id
+		end
+	end
+	local building = if best ~= nil then archSteps(data.upgrades[UpgradeRules.KeyFor(best)]) else 0
+	return math.max(fixture, building)
 end
 
 -- Q : % de visiteurs des quartiers ouverts par l'arche au niveau `archLevel` (somme des Quarters.visitorsPct dont

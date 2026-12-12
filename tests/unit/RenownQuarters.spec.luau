@@ -115,6 +115,15 @@ return function(test: TestKit.TestFn)
 			Equal(RenownTier.ArchLevel(profile(nil)), 0)
 			Equal(RenownTier.ArchLevel({}), 0, "profil sans station")
 			Equal(RenownTier.ArchLevel({ station = { buildings = {}, lifts = {} }, upgrades = {} }), 0, "sans panneau")
+			-- DEC-162 (correctif) : en jeu, le panneau est une installation fixe (clé « WelcomeSign ») ; « Look » exclue.
+			Equal(
+				RenownTier.ArchLevel({
+					station = { buildings = {}, lifts = {} },
+					upgrades = { WelcomeSign = { Ads = 20, Look = 2 } },
+				}),
+				20,
+				"installation fixe"
+			)
 			for _, case in { { 0, 0 }, { 50, 3 }, { 60, 25 } } do
 				local data = profile({ Ads = case[1] })
 				local info = RenownTier.Compute(data)
