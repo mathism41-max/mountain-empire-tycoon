@@ -1531,3 +1531,10 @@ Constat du test d'environ 1 h avec des amis : les €/s plafonnent vers 6 000 �
   2. Branchement : prix B, niveaux sans fin, affichage « +x % » ; relecture par un 2e agent.
   3. Migration des sauvegardes, avec l'accord du créateur à ce moment-là, puis test complet par ses amis.
 - Le ×2 de ce soir (SpendFactor) repassera à 1 une fois ce système branché.
+
+## DEC-170 — Car doré, ×120 garanti, coffres en priorité (2026-12-12, 17 h 51)
+Décisions du créateur après le test des amis :
+1. **Car doré :** le 1er arrive juste après le carnet, comme une récompense. Remplace « vers 9:30 » de DEC-167.
+2. **Moment à filmer :** un pourboire « ×120 » garanti une fois vers 5-8 min. Le montant reste petit, mais l'effet à l'écran est énorme.
+3. **Coffres :** priorité juste après l'économie (DEC-169). Ils sont le cœur de l'amusement : les testeurs étaient « hype », mais avaient parfois l'impression d'avoir fait le tour. Il faut une animation d'ouverture plus spectaculaire, l'envie de viser une meilleure rareté, et vérifier que le coffre de Marcel (EarlyMomentService, vers 10 min) arrive bien à chaque nouveau joueur. Les amis ne semblent pas l'avoir eu.
+4. **Plus tard :** trouver d'autres activités aussi plaisantes que les coffres.
