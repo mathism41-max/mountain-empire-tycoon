@@ -757,17 +757,43 @@ def ns_dist(a, b):
     return math.hypot(x2 - x1, z2 - z1) * NS_DETOUR
 
 
+def ns_line_prereq(pads):
+    """Pastilles d'AVANT sur la même ligne du même objet (PadRules.Rank) : une plaque de rang k achète la k-ième pastille
+    de sa ligne. TBar7 (Poles, rang 3) demande TBar1 et TBar4 ; TBar8 (Cable, 2) demande TBar3 ; TBar6 (Motor, 3)
+    demande TBar2 et TBar5. Pour les ordres où chaque ligne est déjà dans l'ordre de ses rangs, aucun effet."""
+    seen, out = {}, {}
+    for p in pads:
+        if p.get("effect") == "Step" and p.get("line"):
+            key = (p.get("target"), p["line"])
+            out[p["id"]] = list(seen.get(key, []))
+            seen.setdefault(key, []).append(p["id"])
+    return out
+
+
+# DEC-165 suite (créateur, 2026-12-12 13 h 27) : TBar2 à TBar5 ne sont plus dans l'ordre des plaques ; elles restent
+# achetables par la flèche « Améliorer » de la fiche du téléski. Joueur de RÉFÉRENCE : il ouvre la fiche quand la file
+# du téléski se voit (NS_MENU_REF skieurs ou plus qui attendent à la gare aval) et achète la pastille suivante s'il en a
+# les moyens (après TBar1, plaque au sol à la gare, qui lui a montré la fiche). Borne pessimiste : menu = None (jamais
+# par la fiche ; il les paie seulement quand la réparation les demande, rangs de ligne ci-dessus).
+NS_MENU_REF = 6
+NS_MENUS = (("file >= 4", 4), ("file >= 6 (référence)", 6), ("file >= 8", 8), ("jamais par la fiche", None))
+
+
 def ns_scenario(pads, **over):
     """Scénario du nouveau début : NS_PROPOSAL, éventuellement modifié (variantes a, b, c, location)."""
-    prop = {**NS_PROPOSAL, **{k: v for k, v in over.items() if k not in ("profile", "serve")}}
+    prop = {**NS_PROPOSAL, **{k: v for k, v in over.items() if k not in ("profile", "serve", "menu")}}
     by_id = {p["id"]: dict(p) for p in pads}
     by_id["Buvette"] = {"id": "Buvette", "lane": "Work", "effect": "Build", "target": "MulledWineStand", "price": 0}
     by_id["LookCounter"] = {"id": "LookCounter", "lane": "Work", "effect": "Look", "target": "Counter",
                             "price": PROPOSAL["look_cents"]}
     for pid, v in prop["pad_prices"].items():
         by_id[pid]["price"] = v
+    planned = set(prop["order"]) | set(prop["after_notebook"])
+    menu_ids = [p["id"] for p in pads if p.get("effect") == "Step" and p.get("target") == "TBar"
+                and p["id"] not in planned]
     return {"prop": prop, "by_id": by_id, "profile": NS_PROFILES[over.get("profile", "moyen")],
-            "serve": over.get("serve", "tout")}
+            "serve": over.get("serve", "tout"), "menu": over.get("menu", NS_MENU_REF), "menu_ids": menu_ids,
+            "prereq": ns_line_prereq(pads)}
 
 
 def ns_simulate(sc):
@@ -870,12 +896,26 @@ def ns_simulate(sc):
             return False
         return (t // 30) % 2 == 0
 
+    menu, menu_ids, prereq = sc.get("menu"), sc.get("menu_ids", []), sc.get("prereq", {})
+
+    def menu_item():
+        # DEC-165 suite : pastille du téléski hors de l'ordre, achetée par la fiche quand la file se voit.
+        if menu is None or not lift_open or "TBar1" not in bought or lift_q < menu:
+            return None
+        m = next((p for p in menu_ids if p not in bought and all(q in bought for q in prereq.get(p, ()))), None)
+        return m if m is not None and by_id[m]["price"] <= st["money"] else None
+
     def next_item():
         if not fx["look_done"] and fx["look_ready"] is not None and t >= fx["look_ready"]:
             return "LookCounter"
         nxt_ = next((p for p in order if p not in bought), None)
         if nxt_ is not None and "OpenTBar" not in bought and nxt_ not in prop["before_lift"]:
             return None   # avant la cinématique : aucune autre plaque, aucune flèche ; la Lueur mène au guichet
+        m = menu_item()
+        if m is not None:
+            return m
+        if nxt_ is not None:   # rangs de ligne : la pastille d'avant sur la même ligne passe d'abord
+            nxt_ = next((q for q in prereq.get(nxt_, ()) if q not in bought), nxt_)
         return nxt_
 
     def buy(pid):
@@ -1028,7 +1068,9 @@ def ns_simulate(sc):
                 continue
             kind, pid = task
             task = None
-            if kind == "buy" and by_id[pid]["price"] <= st["money"] and pid == next_item():
+            # Un achat par la fiche décidé reste décidé (la file a pu baisser pendant la marche).
+            if kind == "buy" and by_id[pid]["price"] <= st["money"] and pid not in bought and (
+                    pid == next_item() or (pid in menu_ids and all(q in bought for q in prereq.get(pid, ())))):
                 buy(pid)
                 task, task_at = ("done", None), t + pf["buy_s"] + pf["think"]
                 continue
