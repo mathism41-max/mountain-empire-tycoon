@@ -1483,3 +1483,10 @@ Suite à l'audit (artifact « Audit des débuts de 20 jeux Roblox ») :
 3. **L'argent rentre tout seul dès la 1re plaque, servir au guichet devient un bonus** : OUI. Petit revenu automatique (ordre de grandeur 30-40 % de la recette), le service à la main rapporte le reste, Léa fait passer à 100 %. Simulateur obligatoire avant intégration.
 4. **Cinématique « L'héritage »** : on GARDE la version complète, pas de version courte.
 Objectif : intégré et vérifié pour la version de test du soir (22 h).
+
+## DEC-164 — Léa plus tôt, menu Améliorations à l'embauche (2026-12-12, 10 h 14)
+Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entre ~2:30 et ~10 min ; à son déblocage, montrer le menu Améliorations.
+- Léa (HireTickets) : 11 500 € → 7 000 €, placée après CafeCounter et Welcome8, avant la buvette. Simulateur (62 contrôles) : 5:55 (sert tout), 7:56 (la moitié), 13:09 (ne sert jamais). Remplace « Léa 10-12 min » (DEC-137 point 8).
+- Conséquences : buvette ~6:54 (au lieu de ~6:03), Location niv. 2 9 500 €, 2e guichet 13 000 €, carnet -20 s.
+- À l'embauche : ouverture du menu Améliorations avec son guide.
+- Pas de vitesse de marche en plus ; resserrer la place (option B) sera décidé après le test du 12/12 au soir.
