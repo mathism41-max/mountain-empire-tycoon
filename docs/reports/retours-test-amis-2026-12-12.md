@@ -94,3 +94,12 @@ Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
 - Mathis veut ouvrir la carte avec le clic du pavé tactile de la PS5, comme dans la plupart des jeux. Aujourd'hui elle est sur R3, jugé désagréable.
 - À vérifier sur sa PS5 : Roblox transmet-il cet appui au jeu ? Il arrive probablement comme ButtonSelect, peut-être gardé par Roblox pour la navigation des menus. Si ce n'est pas possible, proposer une flèche de la croix directionnelle.
 - Corriger au passage le guide sur écran gris, qui refuse la touche de la carte (même cause que la touche du guide, voir le diagnostic).
+
+## Schéma complet manette et menus (Mathis, 22 h 47) : à préparer pour validation en une fois
+- Faire un tableau unique de la manette PS5 et des menus : qui fait quoi, conflits, propositions. Mathis valide tout d'un coup.
+- **Contraintes de Mathis :**
+  - la carte sur le pavé tactile si c'est possible, sinon ailleurs que sur R3 ;
+  - les gâchettes lui semblent plus intuitives que les flèches, mais R2 et L2 sont déjà prises par les skis et la motoneige ;
+  - **ne pas trop regrouper les onglets**, le menu fusionné est trop long et on s'y perd ;
+  - après 1 h, ses potes se trompent encore de menu et ont eu besoin de lui pour avancer.
+- **Objectif :** chaque action importante se trouve seule, en un appui.
