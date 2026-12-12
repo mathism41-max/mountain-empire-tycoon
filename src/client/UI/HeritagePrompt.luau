@@ -49,6 +49,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Format = require(Utilities:WaitForChild("Format"))
 local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local World = require(Config:WaitForChild("World"))
 
@@ -404,7 +405,9 @@ local function refreshMarker()
 	end
 	local missions = call(deps and deps.story, "GetMissions")
 	local states = call(deps and deps.heritage, "GetStates")
+	-- Nouveau début (DEC-163) : la plaque du café donne son prix ; l'ancien « Réparable : 10 000 € » le contredisait.
 	local show = free()
+		and not NewStartLayout.IsOn()
 		and typeof(missions) == "table"
 		and missions[MARKER_MISSION] == "Open"
 		and typeof(states) == "table"
