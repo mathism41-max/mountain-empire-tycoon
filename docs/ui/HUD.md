@@ -172,3 +172,14 @@ Les joueurs n'avaient pas compris que le jeu consiste à faire monter ses gains.
 - **Place** : la planche du Réveil, les cartes de l'histoire et les notifications passent sous la ligne (`RefonteHud` la compte dans le bas de la bande du haut et dans `Covers`) ; écran étroit ou Taille d'interface 200 % : la 2e rangée réputation-niveau passe dessous (`CarnetRules.TopRow`). Le rebond agrandit le papier, jamais le cadre mesuré : rien ne saute dessous.
 - **Limite connue** : au retour d'un joueur, la fenêtre de 60 s du serveur repart de zéro ; la première minute montre donc plusieurs petites hausses fêtées.
 - Tests : `tests/unit/IncomeLine.spec.luau`.
+
+## 15. Pièces qui volent vers l'argent à chaque gain (2026-12-12, règle n° 9 de l'audit des débuts de 20 jeux, validée par le créateur ; statut `généré`)
+- **Règle** : à chaque gain d'argent visible, le chiffre saute, un son se joue et des pièces volent vers la plaque d'argent. Module `UI/GainFx` (avec état), règles pures `UI/GainFxRules`, relais `RefonteHud.FlyCoin / CoinBurst / Explain / TrickleFrom / SetTrickleOrigin`.
+- **Gros gain** (encaisser, prime d'objectif, prime de Léa, cadeau du jour, VIP du grand chalet, nuit d'hôtel, gains hors ligne, bilan de la cinématique) : volée de 3 à 6 pièces (3 sous 1 000 €, puis une de plus par facteur 10), départs décalés de 0,06 s, arcs et durées un peu différents ; à l'arrivée de la 1re pièce « +x € », son et rebond ; chaque pièce suivante refait rebondir la plaque, sans son. Son : pièce (« CoinLand ») quand la caisse a déjà sonné à l'appui (guichet), sinon caisse (« CoinRegister », le son « Serve » choisi par le créateur, plus doux).
+- **Petits gains automatiques** (part du client à son arrivée DEC-163, Léa, café, buvette) : regroupés. Au plus une petite pièce toutes les 1,75 s, muette, sans message, depuis le guichet s'il est à l'écran (ou le lieu qui vient de vendre), sinon depuis le joueur. Le « +x € » cumulé au solde reste au plus toutes les 3 s, sans son. Le compteur €/s fait le reste.
+- **Filet de sécurité** : une hausse du solde qu'aucune source n'explique dans les 0,5 s est « grosse » si elle vaut au moins 20 s de revenu et au moins 100 €, sinon « petite ». Quêtes de la semaine, pourboires, médailles, trouvailles, remboursements ont donc leur volée sans branchement un à un.
+- **Plafond** : 12 pièces visibles au plus (réserve fixe créée à la demande puis réutilisée, aucune Instance par gain) ; la petite pièce laisse toujours la place d'une volée de 3.
+- **Réduire les mouvements** (Roblox) ou Confort : aucune pièce, seulement la teinte verte et le chiffre au solde.
+- **Cinématique** (HUD caché) : rien ; le bilan de fin de scène (`SceneEarningsController`) s'en charge.
+- **Coffres** : ils ne donnent pas d'argent (éclats, objets) : rien à brancher.
+- Tests : `tests/unit/GainFx.spec.luau`.

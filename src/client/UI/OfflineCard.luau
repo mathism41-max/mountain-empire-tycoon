@@ -26,6 +26,8 @@
 -- Séquence au démarrage (ui-ux, 2026-12-10, docs/ui/DEMARRAGE.md §5) : le montant défile de 0 à la somme (Motion.CountUp)
 -- et une pluie de billets verts (l'icône du HUD) tombe sur la carte pendant ~1,5 s (UI/BootRules.BillRain,
 -- déterministe). « Réduire les mouvements » : montant final tout de suite, aucune pluie.
+-- Règle n° 9 de l'audit des débuts (ui-ux, 2026-12-12, UI/GainFx) : à la fermeture (« Super ! », Rond), les gains
+-- s'envolent de la carte vers l'argent (volée de pièces, son de caisse, rebond ; mouvements réduits : rebond seul).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -63,6 +65,7 @@ local RAIN_BILLS = 14 -- billets de la pluie (DEMARRAGE §5)
 local RAIN_SECONDS = 2.2 -- la couche de pluie disparaît après ce temps
 
 export type Deps = {
+	hud: any?, -- UI/RefonteHud : CoinBurst (volée de pièces vers l'argent à la fermeture)
 	input: any?,
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
@@ -124,6 +127,20 @@ local function build(playerGui: Instance)
 	local win = RefonteKit.Window(created.root, "Offline", Vector2.new(640, 472), {
 		onClose = function()
 			if not interrupted then
+				-- Règle n° 9 de l'audit des débuts (2026-12-12, UI/GainFx) : les gains s'envolent de la carte vers
+				-- l'argent, son de caisse, rebond du solde. L'argent est déjà dans le solde (counted = false) et le
+				-- montant est écrit sur la carte (pas de « +x € »).
+				local card = pending
+				if card and card.cents > 0 and amountLabel.Visible then
+					local center = amountLabel.AbsolutePosition + amountLabel.AbsoluteSize / 2
+					Components.call(
+						deps.hud,
+						"CoinBurst",
+						center,
+						card.cents,
+						{ register = true, counted = false, text = false }
+					)
+				end
 				pending = nil -- vue par le joueur : plus rien en attente (consumed reste vrai toute la session)
 			end
 		end,

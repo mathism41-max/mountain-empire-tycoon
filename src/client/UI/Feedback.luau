@@ -68,6 +68,7 @@ export type EventName =
 	| "UiClose" -- fermeture d'une fenêtre
 	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en vert billet, son Coin discret) : gain d'une action du joueur
 	| "CoinLandAuto" -- même pièce, SANS son : argent qui rentre tout seul (employés, petits endroits, cumul du solde)
+	| "CoinRegister" -- 1re pièce d'une volée de gros gain arrivée (prime, cadeau, hors ligne) : son de caisse (UI/GainFx)
 	| "XpFloat" -- « +14 XP » sous le badge de niveau (silencieux)
 	| "HudPop" -- petit rebond silencieux d'un élément du HUD (message, skieurs)
 
@@ -502,6 +503,11 @@ PROFILES.UiOpen = simple("None", 0, SNOW, 0, "UiOpen", "Interface", 0.5, 0.1, {}
 PROFILES.UiClose = simple("None", 0, SNOW, 0, "UiClose", "Interface", 0.45, 0.1, {})
 PROFILES.CoinLand = simple("Pop", 0.1, MONEY, 0, "Coin", "Effects", 0.35, 0.03, {})
 PROFILES.CoinLandAuto = simple("Pop", 0.1, MONEY, 0, "", "Effects", 0, 0.03, {}) -- 2026-12-08 : muet (gain automatique)
+-- 2026-12-12 (règle n° 9 de l'audit des débuts, UI/GainFx) : volée d'un gros gain sans geste de caisse (prime, cadeau,
+-- hors ligne, gain inconnu) : le son de caisse déjà choisi par le créateur (« Serve », Cash Register), plus doux.
+PROFILES.CoinRegister = simple("Pop", 0.14, MONEY, 0, "Serve", "Effects", 0.6, 0.25, {
+	{ motor = "Small", intensity = 0.25, ms = 50 },
+})
 PROFILES.XpFloat = simple("Pop", 0.08, ICE, 0, "", "Interface", 0, 0.2, {})
 PROFILES.HudPop = simple("Pop", 0.08, SNOW, 0, "", "Interface", 0, 0.1, {})
 
@@ -1045,6 +1051,7 @@ Feedback.Events = table.freeze({
 	"UiClose",
 	"CoinLand",
 	"CoinLandAuto",
+	"CoinRegister",
 	"XpFloat",
 	"HudPop",
 })

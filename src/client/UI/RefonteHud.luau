@@ -65,6 +65,10 @@
 --   (RefonteHud.SetChests, depuis UI/ChestPicker.OnChanged) ; petit « pop » quand un coffre arrive. La tuile de la
 --   Fête (cotillon, « Jour N ») de la colonne droite est retirée : la Fête se lance depuis la Boutique (onglet Cadeau
 --   du jour, « Fête ×2 · Utiliser »). La Vitesse reste à sa place.
+-- - Règle n° 9 de l'audit des débuts (décision du créateur, 2026-12-12 ; docs/ui/HUD.md §15) : à CHAQUE gain, chiffre
+--   qui saute, son et pièces qui volent vers l'argent. Tout passe par UI/GainFx (réserve de 12 pièces, regroupement des
+--   petits gains automatiques, filet de sécurité des gains sans source) ; FlyCoin, Explain, CoinBurst, TrickleFrom et
+--   SetTrickleOrigin ne font que le relayer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -86,6 +90,7 @@ local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GainFx = require(script.Parent:WaitForChild("GainFx"))
 local HudRevealRules = require(script.Parent:WaitForChild("HudRevealRules"))
 local StartMomentSignals = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("StartMomentSignals"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -124,10 +129,6 @@ local BOOST_LABEL_W = HudLayout.BoostLabelWidth
 local BOOST_LABEL_H = HudLayout.BoostLabelHeight
 local BOOST_KINDS: { "Party" | "Speed" } = { "Party", "Speed" }
 local BOOST_WARN_SECONDS = 10 -- dernières secondes d'un boost : anneau et minuteur en Lanterne
--- Gains du solde sans pièce du joueur (revenu, employés, primes…) : un seul « +x € » cumulé au solde, au plus toutes
--- les 3 s (relecture ui-ux constat 9 ; D11 / DEC-041 : pas d'effet « revenu par seconde »). L'attribut Cents arrive
--- AVANT l'événement qui l'explique : la fenêtre laisse le temps à Explain d'arriver.
-local GAIN_SETTLE_SECONDS = 3
 
 export type Deps = {
 	input: any?, -- InputController : GetDevice(), DeviceChanged
@@ -257,9 +258,6 @@ local lastLevel = 0
 local lastSkiers = -1
 local visible = true
 local lastCents: number? = nil -- dernier solde vu depuis le chargement du profil (nil : pas encore chargé)
-local gainPending = 0 -- centimes gagnés pas encore montrés
-local gainExplained = 0 -- centimes déjà montrés par une pièce (FlyCoin, CoinLand du guichet)
-local gainScheduled = false
 
 -- ===== Utilitaires =====
 
@@ -386,24 +384,6 @@ end
 
 -- ===== Solde (montant qui roule, rebond à chaque gain) =====
 
--- Fin de la fenêtre d'attente : la part du gain qu'aucune pièce n'a montrée flotte au solde (« +2,00 € »).
-local function flushGain()
-	gainScheduled = false
-	local rest = gainPending - gainExplained
-	gainPending, gainExplained = 0, 0
-	if rest >= 1 and visible then
-		-- 2026-12-08 : part qu'aucune pièce n'a montrée = argent qui rentre tout seul (employés…) : sans son.
-		Feedback.Play("CoinLandAuto", { gui = balanceFrame, text = `+{Format.Money(math.floor(rest + 0.5))}` })
-	end
-end
-
-local function scheduleGain()
-	if not gainScheduled then
-		gainScheduled = true
-		task.delay(GAIN_SETTLE_SECONDS, flushGain)
-	end
-end
-
 local function refreshBalance()
 	local cents = RefonteView.Number(ATTR.Cents)
 	-- Gain depuis le dernier solde vu (jamais au chargement du profil : on part du solde chargé).
@@ -413,8 +393,8 @@ local function refreshBalance()
 		local before = lastCents
 		lastCents = cents
 		if before ~= nil and cents > before then
-			gainPending += cents - before
-			scheduleGain()
+			-- 2026-12-12 (règle n° 9 de l'audit des débuts) : pièces qui volent, son, rebond (UI/GainFx).
+			GainFx.OnBalanceGain(cents - before)
 		end
 	end
 	-- Lot G2 : le solde défile (UI/Motion.CountUp, Format.Money) depuis la valeur DÉJÀ affichée (jamais de saut si
@@ -1582,6 +1562,20 @@ function RefonteHud.Init(dependencies: Deps)
 	if carnet then
 		carnet.gui.Enabled = true
 	end
+	GainFx.Init({
+		root = function(): GuiObject?
+			return root()
+		end,
+		scale = function(): number
+			return scaled.scale.Scale
+		end,
+		balance = function(): GuiObject?
+			return balanceFrame
+		end,
+		visible = function(): boolean
+			return visible and scaled.gui.Enabled
+		end,
+	})
 	Notices.SetToastView({
 		show = showToast,
 		hide = function()
@@ -2096,53 +2090,38 @@ function RefonteHud.IsHidden(): boolean
 	return current ~= nil and (not visible or not current.gui.Enabled)
 end
 
--- Gain du solde déjà montré par une pièce (guichet, employés, cadeau) : il ne flottera pas une 2e fois au solde.
+-- Gain du solde déjà montré par une volée (guichet, cadeau, bilan) : ni petite pièce, ni « +x € » une 2e fois.
 function RefonteHud.Explain(cents: number)
-	if typeof(cents) ~= "number" or cents ~= cents or cents <= 0 then
-		return
-	end
-	gainExplained += cents
-	scheduleGain()
+	GainFx.Explain(cents)
 end
 
--- Pièce qui saute de `from` (pixels écran absolus) vers le solde, puis « +5,00 € » en Or sous le solde.
--- `small` : pièce d'un employé (plus petite et MUETTE : son montant rejoint le « +x € » cumulé toutes les 3 s au
--- plus, relecture ui-ux constat 9). Lot G2 : le vol passe par UI/Motion.FlyTo (arc, « Réduire les mouvements »).
-function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
-	if not small then
-		RefonteHud.Explain(cents)
-	end
-	local parent = root()
-	if parent == nil or not visible then
+-- Pièce(s) qui volent de `from` (pixels AbsolutePosition) vers le solde (UI/GainFx, règle n° 9 de l'audit des débuts,
+-- 2026-12-12). Gros gain : volée de 3 à 6 pièces, « +x € », rebond ; son de pièce à l'arrivée (le geste a joué la
+-- caisse), son de caisse si `register`. `small` : argent d'un employé (Léa) : `from` devient seulement le départ de la
+-- prochaine petite pièce automatique, regroupée (au plus une toutes les 1,75 s, muette). Mouvements réduits : teinte
+-- et chiffre seulement ; HUD caché (cinématique) : rien.
+function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?, register: boolean?)
+	if small then
+		GainFx.TrickleFrom(from)
 		return
 	end
-	local scale = (screen :: Components.ScaledScreen).scale.Scale
-	local origin = parent.AbsolutePosition
-	local balancePoint = balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2)
-	local target = Motion.ToLocal(balancePoint, origin, scale)
-	local start = Motion.ToLocal(from, origin, scale)
-	local size = if small then 26 else 40
-	local coin = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même billet vert que la plaque d'argent
-		Name = "FlyingCoin",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(start.X, start.Y),
-		Size = UDim2.fromOffset(size, size),
-		ZIndex = 30,
-	})
-	-- Arc : courbe de Bézier quadratique (sommet 160 px au-dessus du point le plus haut), 0,5 s, accélère à la fin.
-	Motion.FlyTo(coin, start, target, {
-		duration = 0.5,
-		arc = 160,
-		onArrive = function()
-			coin:Destroy()
-			-- 2026-12-08 : pièce d'un employé (small) sans son ; son d'encaissement réservé au geste du joueur.
-			if small then
-				Feedback.Play("CoinLandAuto", { gui = balanceFrame })
-			else
-				Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
-			end
-		end,
-	})
+	GainFx.Burst(from, cents, { register = register == true })
+end
+
+-- Volée d'un gros gain (UI/GainFx) depuis `from` (nil : au-dessus du joueur). Options : register (son de caisse),
+-- counted = false (argent déjà dans le solde avant : gains hors ligne), text = false (pas de « +x € »).
+function RefonteHud.CoinBurst(from: Vector2?, cents: number, options: GainFx.BurstOptions?)
+	GainFx.Burst(from, cents, options)
+end
+
+-- Départ par défaut des petites pièces automatiques (Refonte : guichet à l'écran) ; nil : au-dessus du joueur.
+function RefonteHud.SetTrickleOrigin(provider: (() -> Vector2?)?)
+	GainFx.SetTrickleOrigin(provider)
+end
+
+-- Départ de la prochaine petite pièce automatique (café ou buvette qui vient de vendre), pixels AbsolutePosition.
+function RefonteHud.TrickleFrom(from: Vector2?)
+	GainFx.TrickleFrom(from)
 end
 
 -- Lot G2 : achat payé (plaque au sol) : un billet quitte le solde et vole vers l'objet acheté (`to`, pixels écran

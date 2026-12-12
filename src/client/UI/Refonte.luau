@@ -610,10 +610,19 @@ local function showSmallSales(sales: { [any]: any })
 			and cents < math.huge
 			and (owner == nil or owner == player.UserId)
 		then
+			local above = child:GetPivot().Position + Vector3.new(0, 10, 0)
 			Feedback.Play("CoinLandAuto", { -- 2026-12-08 : vente automatique d'un petit endroit, sans son
-				worldPosition = child:GetPivot().Position + Vector3.new(0, 10, 0),
+				worldPosition = above,
 				text = `+{Format.Money(cents)}`,
 			})
+			-- Règle n° 9 (UI/GainFx) : la prochaine petite pièce automatique part de cet endroit s'il est à l'écran.
+			local camera = game:GetService("Workspace").CurrentCamera
+			if camera then
+				local point, onScreen = camera:WorldToViewportPoint(above)
+				if onScreen then
+					RefonteHud.TrickleFrom(Vector2.new(point.X, point.Y) - game:GetService("GuiService"):GetGuiInset())
+				end
+			end
 			sales[spotKind] = nil -- un seul par genre
 		end
 	end
@@ -1225,9 +1234,15 @@ function Refonte.Init(dependencies: Deps)
 	guideExtra.voiceTopic = MarcelLine.Topic
 	PadGuide.Init(guideDeps :: any)
 	CounterPrompt.Init(common :: any)
+	-- Règle n° 9 de l'audit des débuts (2026-12-12, UI/GainFx) : la part automatique des clients (DEC-163) et Léa
+	-- envoient leur petite pièce depuis le guichet quand il est à l'écran (sinon depuis le joueur).
+	RefonteHud.SetTrickleOrigin(function(): Vector2?
+		return CounterPrompt.ScreenPoint("Tickets")
+	end)
 	DailyGift.Init(common :: any)
 	MapBook.Init(common :: any)
 	OfflineCard.Init({
+		hud = RefonteHud, -- volée de pièces vers l'argent au « Super ! » (UI/GainFx)
 		input = deps.input,
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,

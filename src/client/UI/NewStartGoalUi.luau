@@ -71,6 +71,9 @@ end
 local function announceDone()
 	local text, reward = objectiveLine()
 	Feedback.Play("ObjectiveReward", { gui = hudCall("TileGui", "Station") })
+	-- Règle n° 9 de l'audit des débuts (2026-12-12, UI/GainFx) : la prime s'envole du joueur vers l'argent (volée,
+	-- son de caisse, rebond) ; elle est retirée du « +x € » cumulé.
+	hudCall("CoinBurst", nil, reward, { register = true })
 	hudCall(
 		"Info",
 		Strings.Fill(Strings.V1.PrimeDone, { text = text, amount = Format.Money(reward) }),
