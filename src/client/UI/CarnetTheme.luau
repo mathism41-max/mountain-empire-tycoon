@@ -175,22 +175,20 @@ CarnetTheme.Sizes = table.freeze({
 	-- 1080p ; CarnetKit.FillText : réduit seulement si le montant est trop long).
 	MoneyHeight = 68,
 	MoneyText = 52,
-	-- Cartouche des skieurs sous l'argent (« 125 SKIEURS », info n° 2) : 22 -> 34 de haut, texte fixe 26 (au niveau
-	-- des chiffres de la réputation ; le cartouche des autres plaques garde TabHeight).
-	MoneyTabHeight = 34,
-	MoneyTabText = 26,
-	-- Gains par minute sous l'argent (DEC-162, test PS5 des cousins, 2026-12-12) : « +12 €/min » en grand, vert
-	-- (UI/IncomeLine) ; papier bordé de cuir, sous le cartouche des skieurs. Texte 30 = 45 px à 1080p.
+	-- Créateur (2026-12-12) : plus de cartouche « N SKIEURS » sous l'argent (MoneyTabHeight et MoneyTabText retirés) ;
+	-- le nombre de skieurs se lit dans Ma station, onglet Station.
+	-- Gains PAR SECONDE juste sous l'argent (DEC-162 puis DEC-163) : « +2,4 €/s » en grand, vert (UI/IncomeLine) ;
+	-- papier bordé de cuir. Texte 30 = 45 px à 1080p.
 	IncomeHeight = 40,
 	IncomeText = 30,
-	IncomeGap = 4, -- écart entre le cartouche des skieurs et la ligne des gains
+	IncomeGap = 6, -- écart entre la plaque d'argent et la ligne des gains
 	ReputationWidth = 196,
 	LevelWidth = 140,
 	PlateGap = 12,
 	LineHeight = 32, -- ligne fine du Réveil (et de l'objectif long) sous l'argent
 	LineText = 18, -- plancher TV (27 px à 1080p)
 	LineGap = 6, -- écart entre la bande du haut et la ligne fine
-	TabHeight = 22, -- cartouche sous une plaque (« RÉPUTATION », « 21 SKIEURS », « 120 / 300 XP »)
+	TabHeight = 22, -- cartouche sous une plaque (« RÉPUTATION », « 120 / 300 XP »)
 	TabOverlap = 6, -- le cartouche passe sous le bas de la plaque
 	BarHeight = 6, -- petite barre qui se remplit (réputation, niveau)
 	Medallion = 64, -- diamètre d'un médaillon (colonne gauche, Paramètres sur console) ; Play du 2026-12-09 : 54 trop petit

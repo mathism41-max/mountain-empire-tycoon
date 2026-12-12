@@ -1,5 +1,5 @@
 --!strict
--- BeautyTierRules : règles PURES d'affichage des paliers de beauté par lieu (DEC-087) : étoiles, nom du palier, ce que le palier fait acheter, montant en €/min, ce qu'il manque (beauté ou version d'un bâtiment), lieu mis en avant, bannière, suite de l'aperçu de pose. Propriétaire : ui-ux.
+-- BeautyTierRules : règles PURES d'affichage des paliers de beauté par lieu (DEC-087) : étoiles, nom du palier, ce que le palier fait acheter, montant en €/s (créateur, 2026-12-12), ce qu'il manque (beauté ou version d'un bâtiment), lieu mis en avant, bannière, suite de l'aperçu de pose. Propriétaire : ui-ux.
 -- Spécification : docs/design/BEAUTE_QUI_RAPPORTE.md §2-§3 ; docs/ui/BEAUTE_PALIERS_UI.md. Contrat : Types/Beauty,
 -- ClientContract (attributs BeautyTier<Lieu>, BeautyNeed<Lieu>, BeautyEarn<Lieu>, lecture seule).
 -- Aucun service, aucune Instance, aucune lecture d'attribut : l'appelant (UI/StationPanel, UI/BeautyUi,
@@ -13,10 +13,10 @@
 --   BeautyTierRules.Name(tier): string                      -- « Superbe » ("" au palier 0)
 --   BeautyTierRules.Points(tier): number                    -- clients en plus sur 100 (0, 1, 2, 4, 6)
 --   BeautyTierRules.Effect(place, points): string           -- « +4 clients sur 100 prennent un chocolat » ("" si 0)
---   BeautyTierRules.Earn(centsPerMinute): string            -- « ≈ +9 €/min » ("" si rien)
---   BeautyTierRules.Line(state): string                     -- « Café · Superbe : +4 clients … (≈ +9 €/min) »
+--   BeautyTierRules.Earn(centsPerMinute): string            -- « ≈ +0,2 €/s » ("" si rien)
+--   BeautyTierRules.Line(state): string                     -- « Café · Superbe : +4 clients … (≈ +0,2 €/s) »
 --   BeautyTierRules.Advice(state): string                   -- ce qu'il manque pour le palier suivant
---   BeautyTierRules.PlaceEarn(state): string                -- ligne courte d'un lieu « ★★☆☆ · ≈ +4 €/min » (QA m2)
+--   BeautyTierRules.PlaceEarn(state): string                -- ligne courte d'un lieu « ★★☆☆ · ≈ +0,1 €/s » (QA m2)
 --   BeautyTierRules.LookStatus(points, place, opens, tierNow): string? -- plaque Look_* « +4 beauté → Superbe » (QA M4)
 --   BeautyTierRules.Focus(states): PlaceState?              -- lieu à montrer (version qui manque > plus faible > gain)
 --   BeautyTierRules.TotalEarn(states): number               -- centimes par minute, somme des lieux
@@ -28,8 +28,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
-local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
+local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local BEAUTY = Economy.Beauty
@@ -101,23 +101,15 @@ function BeautyTierRules.Effect(place: string, points: any): string
 	return Strings.Fill(template, { n = n })
 end
 
--- DEC-126 (euros entiers) : 900 -> « 900 € », 40 -> « 40 € », 1449 -> « 1 449 € ». Si Config/MoneyDisplay revient à
--- 100 unités par euro : arrondi à l'euro dès 10 € (« 14 € »), au centime en dessous (« 0,40 € »), jamais « ,00 ».
-local function money(cents: number): string
-	local perEuro = Format.UnitsPerEuro
-	local units = math.floor(cents + 0.5)
-	if perEuro > 1 and cents >= 10 * perEuro then
-		units = math.floor(cents / perEuro + 0.5) * perEuro
-	end
-	return Format.MoneyCompact(units)
-end
-
+-- Créateur (2026-12-12) : une seule unité affichée, €/s. La valeur serveur (BeautyEarn<Lieu>) reste en unités par
+-- minute ; l'affichage la divise par 60 avec l'arrondi du compteur sous l'argent (UI/IncomeLineRules) : 900 -> « 15 € »,
+-- 40 -> « 0,7 € », 1449 -> « 24 € ».
 function BeautyTierRules.Earn(centsPerMinute: any): string
 	local cents = finite(centsPerMinute)
 	if cents < 1 then
 		return ""
 	end
-	return Strings.Fill(T.Earn, { amount = money(cents) })
+	return Strings.Fill(T.Earn, { amount = IncomeLineRules.PerMinuteAmount(cents) })
 end
 
 -- Ligne d'un lieu : palier, ce qu'il fait acheter et ce que ça rapporte en ce moment.

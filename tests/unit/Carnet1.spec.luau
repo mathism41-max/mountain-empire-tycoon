@@ -336,8 +336,11 @@ return function(test: TestKit.TestFn)
 			True(typeof(text) == "string" and text ~= "", `étiquette {key}`)
 			True((utf8.len(text) or 99) <= 13, `étiquette {key} : 13 caractères au plus`)
 		end
-		Equal(Strings.Fill(C.Tabs.SkiersMany, { n = 21 }), "21 SKIEURS")
-		Equal(Strings.Fill(C.Tabs.SkiersOne, { n = 1 }), "1 SKIEUR")
+		-- Créateur (2026-12-12) : skieurs retirés du HUD, lus dans Ma station (onglet Station).
+		True(C.Tabs.SkiersMany == nil and C.Tabs.SkiersOne == nil, "plus de cartouche « N SKIEURS »")
+		local St = Strings.MenusV2.Station
+		Equal(Strings.Fill(St.SkiersMany, { n = 21 }), "21 skieurs dans ta station")
+		Equal(Strings.Fill(St.SkiersOne, { n = 1 }), "1 skieur dans ta station")
 		Equal(Strings.Fill(C.Tabs.Xp, { xp = 120, needed = 300 }), "120 / 300 XP")
 		Equal(Strings.Fill(C.Level, { level = 14 }), "NIV. 14")
 		True(#C.BuildLocked <= 120, "raison du verrou : une carte de message")

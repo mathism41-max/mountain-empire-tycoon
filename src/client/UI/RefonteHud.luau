@@ -1,8 +1,8 @@
 --!strict
--- RefonteHud : HUD à icônes de la refonte (maquette b) : colonne d'icônes à gauche, solde et skieurs en bas à gauche, boosts à droite, planche « Réveil de la station » et prochain achat en haut, niveau et barre d'XP, une ligne de message, invite contextuelle en bas. Propriétaire : ui-ux.
+-- RefonteHud : HUD à icônes de la refonte (maquette b) : colonne d'icônes à gauche, solde et gains par seconde en haut au centre, boosts à droite, planche « Réveil de la station » et prochain achat en haut, niveau et barre d'XP, une ligne de message, invite contextuelle en bas. Propriétaire : ui-ux.
 -- Spécification : docs/ui/REFONTE_UI.md §3, §7 ; ARBRE_COMPETENCES_XP.md §7 (badge de niveau, barre d'XP, son LevelUp).
 -- Règles :
--- - Affichage seulement : lit les attributs du joueur (ClientContract.PlayerAttributes : Cents, SkiersPresent, Level,
+-- - Affichage seulement : lit les attributs du joueur (ClientContract.PlayerAttributes : Cents, IncomePerMinute, Level,
 --   Xp, XpNeeded, Stars, Phase, PadsBought, PadsTotal, BoostStock, PartyEndsAt, SpeedEndsAt, DailyReadyAt). Attribut
 --   absent (serveur pas encore branché) : élément caché ou valeur neutre, jamais d'erreur.
 -- - Aucun élément n'est sélectionnable (touches directes, glyphe au coin) ; tactile et souris : les icônes sont des
@@ -10,8 +10,9 @@
 -- - Guidage permanent (retour du créateur, 2026-12-07) : le prochain achat est TOUJOURS écrit sous la planche
 --   pendant le Réveil (icône, nom, prix).
 -- - Pas de boucle par image : un minuteur à 1 Hz (boosts, cadeau) ; animations par Tween.
--- - Pas de revenu par seconde (D11, DEC-041) : on montre les skieurs présents. DEC-162 (2026-12-12) : gains PAR MINUTE
---   en grand sous l'argent (UI/IncomeLine, attribut IncomePerMinute), compris dans le bas de la bande du haut.
+-- - Gains PAR SECONDE en grand sous l'argent (DEC-162 puis DEC-163 ; UI/IncomeLine, attribut IncomePerMinute ÷ 60),
+--   compris dans le bas de la bande du haut. Créateur (2026-12-12) : plus de cartouche « N SKIEURS » ni de « +1 » sous
+--   l'argent ; les skieurs se voient dans le monde, et leur nombre se lit dans Ma station, onglet Station.
 -- - Retour du Studio Director (2026-12-07, corrigé par le Lead Luau) : colonne des boosts dans la zone sûre TV (5 %),
 --   jamais « Gratuit ×0 » (boost épuisé : icône grisée + « Dans 19 h » / « Cadeau jour 6 ») ; tout gain du solde
 --   se voit : pièce du guichet ou des employés (FlyCoin), sinon « +x € » au solde (Explain évite le doublon).
@@ -42,8 +43,8 @@
 --   Progrès, le boost revient. Règles pures : UI/SpeedTileRules.
 -- - Carnet d'Émile, lot 1 (ui-ux, 2026-12-09, DEC-076, docs/ui/STYLE_CARNET_EMILE.md §4) : écran MET_CarnetHud sans
 --   marge (repère de GuiService.TopbarInset) : Paramètres juste après les boutons de Roblox, même taille et même ligne
---   (console : médaillon dans la zone sûre) ; plaques papier-cuir-laiton en haut au centre : argent (pièce de laiton,
---   cartouche « 21 SKIEURS »), réputation (valeur, étoiles, petite barre vers la prochaine étoile, cartouche), niveau
+--   (console : médaillon dans la zone sûre) ; plaques papier-cuir-laiton en haut au centre : argent (pièce de laiton ;
+--   cartouche « 21 SKIEURS » retiré le 2026-12-12), réputation (valeur, étoiles, petite barre vers la prochaine étoile, cartouche), niveau
 --   (« NIV. 14 », petite barre d'XP, cartouche « 120 / 300 XP ») ; colonne gauche de médaillons à étiquette toujours
 --   visible : Cadeaux (Boutique quand elle existera), Construire (verrouillé + raison avant le carnet), Carte (onglet
 --   Guide de Ma station en attendant la carte), Améliorations (Ma station), Quêtes (journal). Mêmes touches qu'avant.
@@ -203,9 +204,6 @@ local toastTop = MARGIN_Y + TOAST_BELOW_BAND
 local balanceFrame: Frame
 local balanceText: TextLabel
 local balanceTarget = 0 -- dernier solde visé par le compteur (centimes) ; la valeur affichée vient de Motion
-local skiersFrame: Frame
-local skiersText: TextLabel
-local skiersDelta: TextLabel
 local boostLabels: { [string]: TextLabel } = {}
 -- Éléments posés par d'autres écrans dans le coin droit (bandeau des soirs, minuteurs des potions) : la pile des petites
 -- notifications (UI/PhoneNotice) passe dessous (RefonteHud.AddPhoneAvoid, 2026-12-11).
@@ -255,7 +253,6 @@ local SERVE_DOTS = 12
 local currentPrompt: Prompt? = nil
 
 local lastLevel = 0
-local lastSkiers = -1
 local visible = true
 local lastCents: number? = nil -- dernier solde vu depuis le chargement du profil (nil : pas encore chargé)
 
@@ -408,26 +405,6 @@ local function refreshBalance()
 		format = Format.Money,
 		duration = if previous == 0 then 0 else nil,
 	})
-end
-
--- ===== Skieurs présents =====
-
-local function refreshSkiers()
-	local value = player:GetAttribute(ATTR.SkiersPresent)
-	if typeof(value) ~= "number" then
-		value = player:GetAttribute(ATTR.VisitorCount)
-	end
-	local count = if typeof(value) == "number" then math.floor(value) else 0
-	skiersText.Text = Strings.Fill((SC.Tabs :: any)[CarnetRules.SkiersKey(count)], { n = count })
-	if lastSkiers >= 0 and count > lastSkiers then
-		skiersDelta.Text = `+{count - lastSkiers}`
-		skiersDelta.Visible = true
-		Feedback.Play("HudPop", { gui = skiersFrame })
-		task.delay(2, function()
-			skiersDelta.Visible = false
-		end)
-	end
-	lastSkiers = count
 end
 
 -- ===== Niveau et XP =====
@@ -1050,13 +1027,12 @@ local function build(playerGui: Instance)
 		end, deps.uiScaleChanged, layoutCarnet)
 	carnet = sheet
 	local croot = sheet.root
-	-- Plaques du haut : argent (cartouche des skieurs), réputation (barre vers la prochaine étoile), niveau (barre d'XP).
+	-- Plaques du haut : argent (sans cartouche depuis le 2026-12-12), réputation (barre vers la prochaine étoile), niveau (barre d'XP).
 	-- 4e essai du créateur (2026-12-10) : argent plus grand, seul au centre ; réputation et niveau en haut à droite.
 	moneyPlate = CarnetKit.Plate(croot, "Money", Z.MoneyWidth, "MoneyCoin", nil, {
 		height = Z.MoneyHeight,
 		text = Z.MoneyText,
-		tabHeight = Z.MoneyTabHeight, -- « 125 SKIEURS » plus gros (info n° 2, test PS5 du 2026-12-10)
-		tabText = Z.MoneyTabText,
+		noTab = true, -- créateur (2026-12-12) : plus de « N SKIEURS » sous l'argent (Ma station, onglet Station)
 	})
 	repPlate =
 		CarnetKit.Plate(croot, "Reputation", Z.ReputationWidth, "Star", { fill = K.RepFill, light = K.RepFillLight })
@@ -1088,31 +1064,10 @@ local function build(playerGui: Instance)
 	balanceText = moneyPlate.value
 	balanceText.Text = Format.Money(0)
 	balanceTarget = 0 -- nouveau texte : le prochain solde lu s'affiche directement
-	skiersFrame = moneyPlate.tab
-	skiersText = moneyPlate.tabText
-	-- Play du 2026-12-10 : chiffre et « 16 SKIEURS » qui remplissent leur plaque (taille fixe, réduite seulement si trop
-	-- long). Largeurs de référence (CarnetKit.Plate) : papier = largeur - 8 ; chiffre après l'icône (6 + (h - 16) + 6)
-	-- et 6 à droite ; texte du cartouche = 74 % de la largeur - 12.
+	-- Play du 2026-12-10 : chiffre qui remplit sa plaque (taille fixe, réduite seulement si trop long). Largeur de
+	-- référence (CarnetKit.Plate) : papier = largeur - 8 ; chiffre après l'icône (6 + (h - 16) + 6) et 6 à droite.
 	CarnetKit.FillText(balanceText, Z.MoneyText, Z.MoneyWidth - 8 - (6 + (Z.MoneyHeight - 16) + 6) - 6, 14)
-	CarnetKit.FillText(skiersText, Z.MoneyTabText, math.floor(Z.MoneyWidth * 0.74) - 12, 14)
-	-- « +3 » à droite du cartouche des skieurs (2 s), sur un petit papier : lisible sur la neige. 2026-12-10 : plus
-	-- dessous (la ligne fine du Réveil y est désormais).
-	skiersDelta = Components.label(moneyPlate.frame, {
-		Name = "Delta",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0.5, math.floor(Z.MoneyWidth * 0.74 / 2) + 6, 1, 0),
-		Size = UDim2.fromOffset(64, 30), -- 2026-12-10 : à la hauteur du cartouche des skieurs agrandi
-		BackgroundColor3 = K.Paper,
-		BackgroundTransparency = 0,
-		FontFace = CarnetTheme.Fonts.Numbers,
-		TextColor3 = K.ForestInk,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-		ZIndex = 3,
-	}, 24)
-	Components.corner(skiersDelta, 0.3)
-	Components.stroke(skiersDelta, K.Leather, 1.5, "Edge")
-	-- DEC-162 (test PS5 des cousins, 2026-12-12) : gains par minute en grand sous l'argent (« +12 €/min », vert, petit
+	-- DEC-162 puis DEC-163 (2026-12-12) : gains PAR SECONDE en grand juste sous l'argent (« +2,4 €/s », vert, petit
 	-- effet quand ils montent ; UI/IncomeLine). Toujours là, comme l'argent : pas dans UI/HudRevealRules. Require local :
 	-- ce module est au bord de la limite des locales de premier niveau (tools/code/check_top_locals.py).
 	require(script.Parent:WaitForChild("IncomeLine")).Mount(moneyPlate.frame)
@@ -1426,7 +1381,7 @@ local function build(playerGui: Instance)
 		avoid = function(): { GuiObject }
 			local list: { GuiObject } =
 				{ moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
-			local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 : gains par minute
+			local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 / DEC-163 : gains par seconde
 			if income and income:IsA("GuiObject") then
 				table.insert(list, income)
 			end
@@ -1595,8 +1550,6 @@ function RefonteHud.Init(dependencies: Deps)
 			refreshBalance()
 			refreshGuide()
 		end,
-		[ATTR.SkiersPresent] = refreshSkiers,
-		[ATTR.VisitorCount] = refreshSkiers,
 		[ATTR.Level] = refreshLevel,
 		[ATTR.LevelVisible] = refreshLevel, -- DEC-110 C : jauge cachée tant qu'il est absent
 		[ATTR.Xp] = refreshLevel,
@@ -1633,7 +1586,6 @@ function RefonteHud.Init(dependencies: Deps)
 	end
 	refreshEarlySpeed() -- avant refreshBoosts : la case du boost « Vitesse » est peut-être prise
 	refreshBalance()
-	refreshSkiers()
 	refreshLevel()
 	lastLevel = RefonteView.Number(ATTR.Level)
 	refreshStars()
@@ -1947,8 +1899,7 @@ local function obstacles(): { GuiObject }
 	local list: { GuiObject } = { board, nextChip, goalChip, toast.frame, starsFrame, levelFrame }
 	if carnetReady then
 		table.insert(list, moneyPlate.frame)
-		table.insert(list, skiersDelta)
-		local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 : gains par minute (UI/IncomeLine)
+		local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 / DEC-163 : gains par seconde (UI/IncomeLine)
 		if income and income:IsA("GuiObject") then
 			table.insert(list, income)
 		end

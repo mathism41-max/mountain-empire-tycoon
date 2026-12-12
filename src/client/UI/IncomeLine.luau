@@ -7,7 +7,7 @@
 --   envoyé au serveur.
 -- - Toujours là, comme l'argent (pas dans UI/HudRevealRules) : « 0 €/s » au tout début, le compteur part de zéro au
 --   premier client qui paie.
--- - Posée sous le cartouche des skieurs de la plaque d'argent (enfant de la plaque : elle la suit partout) ; UI/RefonteHud
+-- - Posée juste sous la plaque d'argent (cartouche des skieurs retiré le 2026-12-12) (enfant de la plaque : elle la suit partout) ; UI/RefonteHud
 --   la compte dans le bas de la bande du haut (planche du Réveil, cartes, notifications dessous) et UI/CarnetRules.TopRow
 --   passe la 2e rangée (réputation, niveau) dessous quand l'écran est étroit.
 -- - Hausse fêtée (IncomeLineRules.Step) : le chiffre défile (UI/Motion.CountUp), petit rebond (UIScale du papier, pas du
@@ -46,7 +46,7 @@ local Z = CarnetTheme.Sizes
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
-local WIDTH = 280 -- entre la plaque (320) et le cartouche des skieurs (236) ; « +999 K €/s » tient en 30
+local WIDTH = 280 -- moins large que la plaque (320) ; « +999 K €/s » tient en 30
 local BADGE_TEXT = 22
 local BADGE_HEIGHT = 28
 local BADGE_SHIFT = 34 -- px : le « +Y €/s » qui flotte part plus à droite quand le badge est là

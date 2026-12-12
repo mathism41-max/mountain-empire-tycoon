@@ -25,6 +25,7 @@
 --   IncomeLineRules.Clean(value): number              -- entier >= 0 (NaN, négatif, absent -> 0)
 --   IncomeLineRules.Text(value): string               -- unités/min -> « 0 €/s », « +0,5 €/s », « +14 €/s », « +12,4 K €/s »
 --   IncomeLineRules.GainText(gain): string            -- unités/min -> « +0,7 €/s » ("" si rien)
+--   IncomeLineRules.PerMinuteAmount(units): string    -- unités/min -> « 0,7 € » (par seconde, sans « /s » ; "" si rien)
 --   IncomeLineRules.RateAmount(eurosPerSecond): string -- « 0 € », « 2,4 € », « 14 € », « 1,25 K € » (arrondi ci-dessus)
 --   IncomeLineRules.PadGain(table, padId): number     -- unités/s d'une plaque (EconomyNewStart.PadIncomePerSecond) ; 0 si absent
 --   IncomeLineRules.PadGainText(unitsPerSecond): string -- « +0,5 €/s » ("" si 0 ou invalide : la plaque montre son prix seul)
@@ -117,6 +118,17 @@ function IncomeLineRules.Text(value: any): string
 		return Strings.Fill(T.Zero, { amount = IncomeLineRules.RateAmount(0) })
 	end
 	return Strings.Fill(T.Rate, { amount = IncomeLineRules.RateAmount(perSecond(amount)) })
+end
+
+-- Montant PAR SECONDE (sans « /s ») d'une valeur serveur en unités par minute (créateur, 2026-12-12 : une seule unité
+-- affichée, €/s) : « 0,7 € », « 15 € », « 12,4 K € » ; "" si rien (nul, négatif, invalide). Utilisé par les autres
+-- règles d'affichage (UI/BeautyTierRules, UI/PurchaseJoyRules) pour que tout le jeu arrondisse comme le compteur.
+function IncomeLineRules.PerMinuteAmount(unitsPerMinute: any): string
+	local amount = IncomeLineRules.Clean(unitsPerMinute)
+	if amount <= 0 then
+		return ""
+	end
+	return IncomeLineRules.RateAmount(perSecond(amount))
 end
 
 function IncomeLineRules.GainText(gain: any): string

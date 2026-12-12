@@ -3,8 +3,10 @@
 -- Passe anti-IA (MENUS_V2 §9, retour du créateur du 2026-12-09) : UNE chose en grand, la note de la station (chiffre
 -- énorme, crème cerné), et UNE phrase « à faire » sur une bande de laiton penchée (couleur d'accent de l'écran) ; le
 -- reste en petit, sans boîte : réputation (flèche dessinée), neige, deux listes Beauté et Service (nom + voyants : un
--- seul signe par donnée), puis un trait de crayon et le détail de la SEULE ligne choisie (valeur, étoiles et €/min,
--- palier, conseil). Forfait (ticket penché) et remontées (étiquette de bagage) en bas.
+-- seul signe par donnée), puis un trait de crayon et le détail de la SEULE ligne choisie (valeur, étoiles et €/s,
+-- palier, conseil). Forfait (ticket penché) et remontées (étiquette de bagage) en bas. Créateur (2026-12-12) : le
+-- nombre de skieurs quitte le HUD et se lit en bas de la colonne de la note (« 21 skieurs dans ta station »), station
+-- notée ou non ; Ma station n'existe qu'avec le bouton Améliorations, avant on voit les skieurs dans le monde.
 -- Inventaire MENUS_V2 §1.1 : aucune information retirée ; valeurs, étoiles et conseils sont derrière la sélection
 -- (manette : croix directionnelle ; souris : survol ; toucher : toucher la ligne). Sans choix : le lieu mis en avant
 -- (avec les paliers), sinon le critère le plus faible.
@@ -76,6 +78,7 @@ local repText: TextLabel
 local repArrow: Components.Arrow
 local closedText: TextLabel
 local snowText: TextLabel
+local skiersText: TextLabel
 local todoStrip: Frame
 local todoText: TextLabel
 local ticket: Frame
@@ -337,6 +340,17 @@ local function buildLeft(parent: Frame)
 		ZIndex = Z + 1,
 	})
 	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 21 }, groomText)
+	-- Skieurs présents (créateur, 2026-12-12) : sous « Damer la piste », écriture du carnet, lisible à 2-3 m (24 px).
+	skiersText = text(parent, {
+		Name = "Skiers",
+		Position = UDim2.fromOffset(6, 424),
+		Size = UDim2.fromOffset(LEFT_W - 6, 40),
+		FontFace = F.Hand,
+		TextScaled = true,
+		TextColor3 = K.Stitch,
+		ZIndex = Z + 1,
+	})
+	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 26 }, skiersText)
 end
 
 local function column(parent: Frame, name: string, x: number): Frame
@@ -590,7 +604,7 @@ renderDetail = function()
 	if entry == nil then
 		return
 	end
-	-- Une ligne : nom, valeur et effet (étoiles, €/min) ; le conseil en 2e ligne seulement sans bouton à l'écran (Play
+	-- Une ligne : nom, valeur et effet (étoiles, €/s) ; le conseil en 2e ligne seulement sans bouton à l'écran (Play
 	-- du 2026-12-10 : la bande « à faire » et « Damer » disent déjà quoi faire).
 	local advice = ""
 	local adviceColor = B.InkSoftLight
@@ -650,6 +664,7 @@ function StationBoardView.Enter()
 		snowText,
 		todoStrip,
 		groomButton,
+		skiersText,
 		columns[1],
 		columns[2],
 		detail,
@@ -687,6 +702,7 @@ function StationBoardView.Refresh()
 	end
 	local report = StationPanel.Report()
 	lastReport = report
+	skiersText.Text = Strings.Fill((S :: any)[CarnetRules.SkiersKey(report.skiers)], { n = report.skiers })
 	if not report.open then
 		-- Station pas encore notée : « — » en grand + phrase ; la bande « à faire » dit quand elle le sera (DEC-018).
 		noteValue.Text = S.NoNote
@@ -723,7 +739,7 @@ function StationBoardView.Refresh()
 	tagText.Text = report.lifts or ""
 	tagText.TextColor3 = if report.liftsIdle then K.RedInk else K.Ink
 
-	-- Beauté : nom + voyants ; valeur, étoiles et €/min dans le détail de la ligne choisie.
+	-- Beauté : nom + voyants ; valeur, étoiles et €/s dans le détail de la ligne choisie.
 	beautyHead.Text = report.beautyHead
 	beautyEarn.Text = if report.beautyEarn ~= "" then Strings.Fill(S.BeautyEarn, { earn = report.beautyEarn }) else ""
 	for _, place in PLACES do

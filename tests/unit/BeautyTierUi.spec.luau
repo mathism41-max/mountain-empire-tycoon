@@ -68,16 +68,19 @@ return function(test: TestKit.TestFn)
 		Equal(R.Points(4), 6, "Carte postale : +6 sur 100 (TierCap)")
 	end)
 
-	test("effet et montant : unités du jeu, €/min arrondis, rien si nul", function()
+	test("effet et montant : unités du jeu, €/s (une seule unité, 2026-12-12), rien si nul", function()
 		Equal(R.Effect("Cafe", 4), "+4 clients sur 100 prennent un chocolat")
 		-- 3e essai du créateur (2026-12-10) : accord après un compteur (Strings.Fill / Strings.Agree).
 		Equal(R.Effect("Rental", 1), "+1 skieur équipé sur 100 loue des skis de test")
 		Equal(R.Effect("Village", 6), "+6 clients sur 100 font un achat de plus au village")
 		Equal(R.Effect("Cafe", 0), "")
 		Equal(R.Effect("Inconnu", 2), "")
-		Equal(R.Earn(900), "≈ +900 €/min", "DEC-126 : euros entiers")
-		Equal(R.Earn(40), "≈ +40 €/min")
-		Equal(R.Earn(1449), "≈ +1 449 €/min", "DEC-126 : plus d'arrondi, le montant exact")
+		-- Valeur serveur en unités PAR MINUTE, affichée par seconde avec l'arrondi du compteur (IncomeLineRules).
+		Equal(R.Earn(900), "≈ +15 €/s", "900 €/min = 15 €/s")
+		Equal(R.Earn(40), "≈ +0,7 €/s", "1 décimale sous 10 €/s")
+		Equal(R.Earn(1449), "≈ +24 €/s", "euros entiers dès 10 €/s")
+		Equal(R.Earn(1), "≈ +0,1 €/s", "un vrai gain ne s'écrit jamais 0")
+		True(string.find(R.Earn(900), "/min", 1, true) == nil, "plus aucun « /min »")
 		Equal(R.Earn(0), "")
 		Equal(R.Earn(0 / 0), "")
 	end)
@@ -85,7 +88,7 @@ return function(test: TestKit.TestFn)
 	test("ligne d'un lieu : palier, ce qu'il fait acheter, montant en direct", function()
 		Equal(
 			R.Line(state("Cafe", 3, 82, 0, 900)),
-			"Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +900 €/min)"
+			"Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +15 €/s)"
 		)
 		Equal(
 			R.Line(state("Base", 2, 55)),
@@ -209,7 +212,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("ligne courte d'un lieu (QA m2) et aide du village (v0.2 M3)", function()
-		Equal(R.PlaceEarn(state("Cafe", 2, 60, 0, 400)), "★★☆☆ · ≈ +400 €/min")
+		Equal(R.PlaceEarn(state("Cafe", 2, 60, 0, 400)), "★★☆☆ · ≈ +6,7 €/s")
 		Equal(R.PlaceEarn(state("Cafe", 2, 60)), "★★☆☆", "ne rapporte rien en ce moment : étoiles seules")
 		Equal(R.VillageCapHelp(), "Le village compte pour 25 au plus dans la beauté de la station")
 	end)

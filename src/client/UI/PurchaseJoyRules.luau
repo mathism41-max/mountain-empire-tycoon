@@ -1,5 +1,5 @@
 --!strict
--- PurchaseJoyRules : règles PURES des retours d'achat « satisfaisants » (DEC-095) : montants courts et précis (ARGENT §6), gain « +x €/min », effet dans son unité, hauteur du « tic » des achats enchaînés, prochaine étoile et prochain grand palier d'une ligne sans fin, résumé « Acheter tout », jalons d'achats, niveau du moment. Propriétaire : ui-ux.
+-- PurchaseJoyRules : règles PURES des retours d'achat « satisfaisants » (DEC-095) : montants courts et précis (ARGENT §6), gain « +x €/s » (une seule unité affichée, créateur 2026-12-12), effet dans son unité, hauteur du « tic » des achats enchaînés, prochaine étoile et prochain grand palier d'une ligne sans fin, résumé « Acheter tout », jalons d'achats, niveau du moment. Propriétaire : ui-ux.
 -- Spécification : docs/design/ACHATS_SATISFAISANTS.md §3, §8 (U1 à U11) ; docs/ui/ACHATS_SATISFAISANTS_UI.md.
 -- Aucun service, aucune Instance : l'appelant (UI/PurchaseJoy) passe les valeurs. Testé par tests/unit/PurchaseJoy.spec.
 -- Le client ne calcule AUCUN gain : chaque montant vient du serveur (événements L1 à L9, §7). Ici, on ne fait que les
@@ -8,7 +8,8 @@
 -- API :
 --   PurchaseJoyRules.MoneyShort(cents): string        -- « 650 € », « 12 450 € », « 1,23 M € », « 25,9 Md € » (vers le bas)
 --   PurchaseJoyRules.MoneyPrecise(cents): string      -- 4 chiffres dès 1 M € : « 25,93 Md € » (U2)
---   PurchaseJoyRules.Gain(cents): string              -- « +37,9 M €/min » ("" si rien)
+--   PurchaseJoyRules.Gain(cents): string              -- unités/min -> « +12,4 K €/s » ("" si rien)
+--   PurchaseJoyRules.Income(cents): string            -- unités/min -> « Recette : 15 €/s » ("" si rien)
 --   PurchaseJoyRules.Effect(effect, value): string    -- « +12 s de patience » ("" si inconnu)
 --   PurchaseJoyRules.TicStep(times, now): (number, { number }) -- demi-tons 0..6 (puis retour à 0) et achats récents
 --   PurchaseJoyRules.Pitch(semitones): number         -- 2^(n/12)
@@ -16,7 +17,7 @@
 --   PurchaseJoyRules.NextGrandAt(level, phase, every?): number  -- niveau du prochain grand palier
 --   PurchaseJoyRules.GrandDecor(n): string            -- élément de décor du grand palier n (1..8, puis en boucle)
 --   PurchaseJoyRules.LineName(id): string
---   PurchaseJoyRules.BuyAll(levels, gain, stars): string        -- « 12 niveaux · +410 M €/min · 2 ★ » (U8)
+--   PurchaseJoyRules.BuyAll(levels, gain, stars): string        -- « 12 niveaux · +12,4 K €/s · 2 ★ » (U8)
 --   PurchaseJoyRules.Milestone(count, chest): (string, string)  -- (« 500e achat ! », « Coffre du sommet offert »)
 --   PurchaseJoyRules.Clean(event): Event?             -- événement nettoyé (nombres finis, entiers) ou nil
 --   PurchaseJoyRules.Moment(event): number            -- 1, 2 ou 3 (celui du serveur s'il est donné)
@@ -25,6 +26,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("Format"))
+local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local J = Strings.Joy
@@ -138,12 +140,23 @@ function PurchaseJoyRules.MoneyPrecise(cents: any): string
 	return money(cents, 4)
 end
 
-function PurchaseJoyRules.Gain(cents: any): string
+-- Gains et recette : valeurs serveur en unités PAR MINUTE, affichées PAR SECONDE avec l'arrondi du compteur sous
+-- l'argent (UI/IncomeLineRules, créateur 2026-12-12 : une seule unité affichée, €/s).
+local function perSecond(template: string, cents: any): string
 	local value = count(cents)
 	if value == nil or value <= 0 then
 		return ""
 	end
-	return fill(J.Gain, { amount = PurchaseJoyRules.MoneyShort(value) })
+	local amount = IncomeLineRules.PerMinuteAmount(value)
+	return if amount == "" then "" else fill(template, { amount = amount })
+end
+
+function PurchaseJoyRules.Gain(cents: any): string
+	return perSecond(J.Gain, cents)
+end
+
+function PurchaseJoyRules.Income(cents: any): string
+	return perSecond(J.Income, cents)
 end
 
 -- Effet dans son unité (achat sans gain de recette, L1) : « +12 s de patience », « Nouveau style ».

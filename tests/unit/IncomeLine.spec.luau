@@ -44,6 +44,10 @@ return function(test: TestKit.TestFn)
 		True(string.find(Rules.Text(75000000), "M", 1, true) ~= nil, "court au-delà du million")
 		Equal(Rules.GainText(42), "+0,7 €/s")
 		Equal(Rules.GainText(0), "", "pas de gain : rien")
+		Equal(Rules.PerMinuteAmount(900), "15 €", "montant par seconde, sans « /s » (autres règles d'affichage)")
+		Equal(Rules.PerMinuteAmount(40), "0,7 €")
+		Equal(Rules.PerMinuteAmount(0), "", "rien : chaîne vide")
+		Equal(Rules.PerMinuteAmount(0 / 0), "")
 		Equal(Rules.RateAmount(2.44), "2,4 €")
 		Equal(Rules.RateAmount(0.04), "0,1 €")
 		Equal(Rules.RateAmount(0 / 0), "0 €")
@@ -171,13 +175,9 @@ return function(test: TestKit.TestFn)
 		local Z = Theme.Sizes
 		local big = Rules.TopRow(1920, 1080, 3, nil)
 		Equal(big.stacked, true)
-		local incomeBottom = big.money.y
-			+ Z.MoneyHeight
-			+ (Z.MoneyTabHeight - Z.TabOverlap)
-			+ Z.IncomeGap
-			+ Z.IncomeHeight
-		True(big.reputation.y >= incomeBottom, "réputation sous les gains par minute")
-		True(big.level.y >= incomeBottom, "niveau sous les gains par minute")
+		local incomeBottom = big.money.y + Z.MoneyHeight + Z.IncomeGap + Z.IncomeHeight
+		True(big.reputation.y >= incomeBottom, "réputation sous les gains par seconde")
+		True(big.level.y >= incomeBottom, "niveau sous les gains par seconde")
 		local tv = Rules.TopRow(1920, 1080, 1.5, nil)
 		Equal(tv.stacked, false, "télé 1080p : réputation et niveau restent en haut à droite")
 	end)

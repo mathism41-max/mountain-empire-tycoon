@@ -1,13 +1,13 @@
 --!strict
--- PurchaseJoy : retours « satisfaisants » de chaque achat (DEC-095) : gain « +x €/min » qui vole jusqu'à l'argent, tic qui monte quand on enchaîne, recette précise 2 s, étoiles et grands paliers des lignes sans fin, gros moments en bandeau, jalons d'achats, « Acheter tout » résumé. Propriétaire : ui-ux.
+-- PurchaseJoy : retours « satisfaisants » de chaque achat (DEC-095) : gain « +x €/s » qui vole jusqu'à l'argent, tic qui monte quand on enchaîne, étoiles et grands paliers des lignes sans fin, gros moments en bandeau, jalons d'achats, « Acheter tout » résumé. Propriétaire : ui-ux.
 -- Spécification : docs/design/ACHATS_SATISFAISANTS.md §1, §3, §8 (U1 à U9) ; docs/ui/ACHATS_SATISFAISANTS_UI.md.
 -- Règles pures : UI/PurchaseJoyRules (testées par tests/unit/PurchaseJoy.spec). Textes : Strings.Joy.
 -- Règles :
 -- - Affichage seulement : chaque montant vient du serveur (ProgressEvent L2 à L9, §7) ; un événement inconnu ou mal
 --   formé est ignoré. Le niveau du moment (1, 2, 3) est celui du serveur (§1), sinon déduit sans jamais grossir.
 -- - Niveau 1 (U1, U5) : tic court qui monte d'un demi-ton par achat des 5 dernières secondes (au plus 6), petite
---   vibration, texte « +x €/min » sous l'objet et qui vole jusqu'à la plaque d'argent ; puis la recette précise
---   (4 chiffres, U2) 2 s sous la plaque si le serveur l'envoie (`incomeCentsPerMin`, proposé au Lead).
+--   vibration, texte « +x €/s » sous l'objet et qui vole jusqu'à la plaque d'argent ; le compteur €/s sous l'argent
+--   (UI/IncomeLine) monte avec son effet ; l'ancienne étiquette « Recette » (U2) est retirée (doublon, créateur 2026-12-12).
 -- - Niveau 2 (U3, U9, part ouverte) : son « Upgrade », message carnet de la file UI/Notices (famille Succès).
 -- - Niveau 3 (U4, U6) : bandeau carnet pleine largeur 3 à 6 s, fanfare courte ; un à la fois, au moins 3 s d'écart,
 --   jamais pendant une cinématique ni pendant un déblocage de rareté (UI/RarityReveal).
@@ -47,7 +47,6 @@ type Banner = { title: string, text: string, seconds: number }
 
 local DISPLAY_ORDER = 16 -- au-dessus du HUD, sous les fenêtres modales (18 et plus)
 local FLY_SECONDS = 0.7
-local INCOME_SECONDS = 2 -- U2 : 4 chiffres pendant 2 s
 local BANNER_GAP = 3 -- s entre deux gros moments (L10, rappel côté client)
 local BANNER_MIN, BANNER_MAX = 3, 6
 local TICK_PULSE = { { motor = "Small", intensity = 0.2, ms = 40 } }
@@ -63,8 +62,6 @@ local PurchaseJoy = {}
 local deps: Deps = {}
 local gui: ScreenGui? = nil
 local root: Frame? = nil
-local incomeChip: TextLabel? = nil
-local incomeToken = 0
 local band: Frame? = nil
 local bandTitle: TextLabel? = nil
 local bandText: TextLabel? = nil
@@ -92,20 +89,8 @@ local function build()
 	screen.gui.Enabled = true
 	gui = screen.gui
 	root = screen.root
-	-- Recette précise (U2) : petite étiquette de papier sous la plaque d'argent (placée à l'affichage).
-	local chip = Components.label(screen.root, {
-		Name = "Income",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(260, 30),
-		BackgroundTransparency = 0,
-		FontFace = F.Numbers,
-		TextColor3 = K.ForestInk,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Visible = false,
-		ZIndex = 5,
-	}, 20)
-	CarnetKit.Cartouche(chip)
-	incomeChip = chip
+	-- Créateur (2026-12-12) : plus d'étiquette « Recette » sous l'argent (U2) : doublon du compteur €/s de
+	-- UI/IncomeLine, qui monte avec son effet au même moment.
 	-- Bandeau des gros moments (U4, U6, U9) : cuir surpiqué, page de papier, titre manuscrit.
 	local frame = make("Frame", {
 		Name = "MomentBand",
@@ -167,29 +152,6 @@ local function plateBottom(): Vector2?
 	return toRoot(object.AbsolutePosition + Vector2.new(object.AbsoluteSize.X / 2, object.AbsoluteSize.Y))
 end
 
-local function showIncome(cents: number?)
-	local chip = incomeChip
-	local at = plateBottom()
-	if chip == nil or cents == nil or cents <= 0 or at == nil then
-		return
-	end
-	incomeToken += 1
-	local token = incomeToken
-	chip.Text = Strings.Fill(J.Income, { amount = PurchaseJoyRules.MoneyPrecise(cents) })
-	chip.Position = UDim2.fromOffset(at.X, at.Y + 30)
-	chip.Visible = true
-	if not Components.reducedMotion() then
-		local scale = (chip:FindFirstChildOfClass("UIScale") or make("UIScale", { Scale = 1 }, chip)) :: UIScale
-		scale.Scale = 1.12
-		Components.tween(scale, 0.2, { Scale = 1 })
-	end
-	task.delay(INCOME_SECONDS, function()
-		if incomeToken == token then
-			chip.Visible = false
-		end
-	end)
-end
-
 -- Point de départ du texte qui vole : l'objet acheté (projeté), sinon le bas du centre de l'écran.
 local function startPoint(position: Vector3?): Vector2
 	local camera = Workspace.CurrentCamera
@@ -207,7 +169,7 @@ local function startPoint(position: Vector3?): Vector2
 	return Vector2.new(640, 520)
 end
 
-local function flyGain(text: string, position: Vector3?, income: number?)
+local function flyGain(text: string, position: Vector3?)
 	local r = root
 	if r == nil or text == "" then
 		return
@@ -230,7 +192,6 @@ local function flyGain(text: string, position: Vector3?, income: number?)
 	if Components.reducedMotion() then
 		task.delay(FLY_SECONDS, function()
 			label:Destroy()
-			showIncome(income)
 		end)
 		return
 	end
@@ -242,7 +203,6 @@ local function flyGain(text: string, position: Vector3?, income: number?)
 		if typeof(plate) == "Instance" and plate:IsA("GuiObject") then
 			Feedback.Play("HudPop", { gui = plate :: GuiObject })
 		end
-		showIncome(income)
 	end)
 end
 
@@ -341,7 +301,7 @@ local function endless(event: PurchaseJoyRules.Event, moment: number)
 	else
 		tick()
 	end
-	flyGain(summary, event.worldPosition, event.income)
+	flyGain(summary, event.worldPosition)
 	if event.worldPosition and summary ~= "" then
 		Feedback.Play("CoinLandAuto", { worldPosition = event.worldPosition, text = summary })
 	end
@@ -354,7 +314,7 @@ local function bought(event: PurchaseJoyRules.Event, moment: number)
 		tick()
 	end
 	if shown ~= "" then
-		flyGain(shown, event.worldPosition, if gainText ~= "" then event.income else nil)
+		flyGain(shown, event.worldPosition)
 		if event.worldPosition then
 			-- U5 : sous l'objet qui sort de la neige, le gain (ou l'effet dans son unité).
 			Feedback.Play("CoinLandAuto", { worldPosition = event.worldPosition, text = shown })
