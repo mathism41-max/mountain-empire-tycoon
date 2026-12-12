@@ -20,9 +20,11 @@
 --   aucun départ depuis un toit, un rocher ou un saut) ; la motoneige apparaît SummonAhead studs devant le personnage
 --   (terrain, zone, aucun obstacle entre les deux), jamais ailleurs.
 -- - Conduite : seulement dans la zone de conduite de SA vallée (Config/Snowmobile.Areas) et sur le terrain ; arrêt
---   devant les objets qui ont une collision (6 rayons du serveur : flancs et centre, en haut et en bas ; terrain et
---   avatars exclus : on traverse les joueurs, comme la dameuse ; RaycastParams créé une fois par balade) ; pente
---   montante bornée (capacité Grimpe : plus raide), y compris sur un long pas (QA m5).
+--   devant les objets qui ont une collision (6 rayons du serveur : flancs et centre, en haut et en bas, qui SUIVENT la
+--   pente du sol ; terrain et avatars exclus : on traverse les joueurs, comme la dameuse ; sonde créée une fois par
+--   balade) ; une pièce dont le dessus reste à ObstacleStepHeight du sol (dalle d'une plaque, quai, rails) est
+--   franchie (Utilities/SnowmobileObstacle, bug du 2026-12-11 : motoneige bloquée devant la plaque d'apparition) ;
+--   pente montante bornée (capacité Grimpe : plus raide), y compris sur un long pas (QA m5).
 -- - Voie B : bonus de vitesse et capacités de l'objet de glisse ÉQUIPÉ à la place "Ride" de la collection et POSSÉDÉ
 --   (SnowmobileRules.RideStatsFor, lu au départ ; QA M3 ; aurore possédée si rien n'est équipé), ou données posées
 --   par SetRideStats (Studio, MET_Debug "SnowmobileStats"), en mode libre seulement ;
@@ -92,6 +94,7 @@ local Ride = require(Shared.Types.Ride)
 local Snowmobile = require(Shared.Config.Snowmobile)
 local SnowmobileFx = require(Shared.Config.SnowmobileFx)
 local SnowmobileFxRules = require(Shared.Utilities.SnowmobileFxRules)
+local SnowmobileObstacle = require(Shared.Utilities.SnowmobileObstacle)
 local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
 local SnowmobileSkinRules = require(Shared.Utilities.SnowmobileSkinRules)
 local Station = require(Shared.Types.Station)
@@ -120,6 +123,9 @@ type Rider = {
 	placedAt: Vector3?, -- dernière position où le serveur a posé le HumanoidRootPart (détection "Moved")
 }
 
+-- Test d'obstacle d'une balade : dernière pièce jugée, dernière qui a bloqué, pas passés sur une marche franchissable.
+type ObstacleReport = { last: SnowmobileObstacle.Hit?, lastBlock: SnowmobileObstacle.Hit?, lowPasses: number }
+
 type Session = {
 	driver: Player,
 	valley: number,
@@ -138,6 +144,7 @@ type Session = {
 	passenger: Player?,
 	seatOpen: boolean, -- le conducteur accepte un passager (DEC-097 point 27)
 	env: SnowmobileRules.Env?, -- monde vu par un pas (créé une fois par balade)
+	obstacles: ObstacleReport, -- dernière pièce jugée par le test d'obstacle (diagnostic)
 	skin: string?, -- habillage posé au départ (lu dans le profil)
 	ability: AbilitySpec?, -- capacité active de l'habillage (nil : aucune)
 	abilityState: AbilityState,
@@ -267,27 +274,24 @@ local function currentCharacters(): { Instance }
 	return characterList
 end
 
-local OBSTACLE_SIDES = { -1, 0, 1 }
+-- Obstacle (pièce AVEC collision, terrain et avatars exclus) entre deux positions locales : Utilities/SnowmobileObstacle
+-- (rayons qui suivent le sol, flancs et centre, à ObstacleHeight et ObstacleLowHeight ; marche franchissable jusqu'à
+-- ObstacleStepHeight : dalle de plaque, quai, rails ; bug du 2026-12-11). Une sonde par balade, refiltrée quand la
+-- liste des personnages change (QA m8). `report` reçoit la dernière pièce jugée (MET_Debug "Snowmobile").
+local function newReport(): ObstacleReport
+	return { last = nil, lastBlock = nil, lowPasses = 0 }
+end
 
--- Obstacle (pièce AVEC collision, terrain et avatars exclus) entre deux positions locales : rayons horizontaux sur les
--- deux flancs et au centre du véhicule, à ObstacleHeight et à ObstacleLowHeight au-dessus du sol (QA m4), jusqu'à
--- HalfLength au-delà de l'arrivée. Un seul RaycastParams par balade, refiltré quand la liste des personnages change.
-local function blockedFn(index: number, origin: CFrame, exclude: { Instance }): (Vector2, Vector2) -> boolean
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = true
+local function blockedFn(
+	index: number,
+	origin: CFrame,
+	exclude: { Instance },
+	report: ObstacleReport?
+): (Vector2, Vector2) -> boolean
+	local heightAt = heightFn(index)
+	local probe = SnowmobileObstacle.NewProbe(Workspace, origin, heightAt, {})
 	local filterVersion = -1
 	return function(from: Vector2, to: Vector2): boolean
-		local delta = to - from
-		local distance = delta.Magnitude
-		if distance < 1e-6 then
-			return false
-		end
-		local dir = delta / distance
-		local ground = ValleyService.ToWorld(index, from)
-		if ground == nil then
-			return true
-		end
 		local list = currentCharacters()
 		if filterVersion ~= characterListVersion then
 			filterVersion = characterListVersion
@@ -295,21 +299,18 @@ local function blockedFn(index: number, origin: CFrame, exclude: { Instance }): 
 			for _, instance in exclude do
 				table.insert(filter, instance)
 			end
-			params.FilterDescendantsInstances = filter
+			SnowmobileObstacle.SetFilter(probe, filter)
 		end
-		local right = Vector2.new(-dir.Y, dir.X)
-		local worldDir = origin:VectorToWorldSpace(Vector3.new(dir.X, 0, dir.Y)) * (distance + Snowmobile.HalfLength)
-		for _, side in OBSTACLE_SIDES do
-			local p = from + right * (side * Snowmobile.ObstacleHalfWidth)
-			local flat = BuildGeometry.ToWorldFlat(origin, p)
-			for _, height in { Snowmobile.ObstacleHeight, Snowmobile.ObstacleLowHeight } do
-				local start = Vector3.new(flat.X, ground.Y + height, flat.Z)
-				if Workspace:Raycast(start, worldDir, params) then
-					return true
-				end
+		local blocked, hit = SnowmobileObstacle.Sweep(probe, from, to)
+		if report and hit then
+			report.last = hit
+			if blocked then
+				report.lastBlock = hit
+			else
+				report.lowPasses += 1
 			end
 		end
-		return false
+		return blocked
 	end
 end
 
@@ -324,7 +325,7 @@ local function envOf(session: Session): SnowmobileRules.Env
 		inArea = function(p: Vector2): boolean
 			return SnowmobileRules.InArea(p, World.StudsPerMeter)
 		end,
-		isBlocked = blockedFn(index, session.origin, { session.model }),
+		isBlocked = blockedFn(index, session.origin, { session.model }, session.obstacles),
 	}
 	session.env = env
 	return env
@@ -727,6 +728,8 @@ local function finish(driver: Player, reason: Ride.EndReason, notify: boolean): 
 		edgeStops = drive.edgeStops,
 		obstacleStops = drive.obstacleStops,
 		climbStops = drive.climbStops,
+		lastObstacle = SnowmobileObstacle.Describe(session.obstacles.lastBlock),
+		lowPasses = session.obstacles.lowPasses,
 	}
 	session.model:Destroy()
 	setState(driver, "")
@@ -736,7 +739,9 @@ local function finish(driver: Player, reason: Ride.EndReason, notify: boolean): 
 	print(
 		`[Snowmobile] Balade de {driver.UserId} terminée ({reason}) : {math.round(drive.traveled)} studs, pas max `
 			.. `{math.round(drive.maxStep * 100) / 100} studs (plafond {SnowmobileRules.MaxStepStuds()}), arrêts : `
-			.. `bord {drive.edgeStops}, obstacle {drive.obstacleStops}, pente {drive.climbStops}`
+			.. `bord {drive.edgeStops}, obstacle {drive.obstacleStops}, pente {drive.climbStops} ; dernier obstacle : `
+			.. `{SnowmobileObstacle.Describe(session.obstacles.lastBlock)} ; pas sur une marche franchissable : `
+			.. `{session.obstacles.lowPasses}`
 	)
 	return true
 end
@@ -885,7 +890,10 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 	if ground == nil or not SnowmobileRules.InArea(point, World.StudsPerMeter) then
 		return false, "OutOfZone"
 	end
-	if blockedFn(index, origin, {})(rootLocal, point) then
+	local summonReport = newReport()
+	if blockedFn(index, origin, {}, summonReport)(rootLocal, point) then
+		local why = SnowmobileObstacle.Describe(summonReport.lastBlock)
+		print(`[Snowmobile] {player.UserId} : départ refusé (Overlap), {why}`)
 		return false, "Overlap"
 	end
 	local source = template()
@@ -916,6 +924,7 @@ function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
 		passenger = nil,
 		seatOpen = true,
 		env = nil,
+		obstacles = newReport(),
 		skin = skin,
 		ability = SnowmobileRules.AbilityOf(skin),
 		abilityState = SnowmobileRules.NewAbilityState(),
@@ -1179,6 +1188,9 @@ function SnowmobileService.GetDebugState(player: Player): { [string]: any }
 		state.maxStep = math.round(drive.maxStep * 100) / 100
 		state.maxStepAllowed = SnowmobileRules.MaxStepStuds()
 		state.lastStop = session.lastStop
+		state.lastObstacle = SnowmobileObstacle.Describe(session.obstacles.lastBlock)
+		state.lastProbed = SnowmobileObstacle.Describe(session.obstacles.last)
+		state.lowPasses = session.obstacles.lowPasses
 		state.passenger = if session.passenger then session.passenger.UserId else 0
 		state.seatOpen = session.seatOpen
 		state.skin = session.skin
