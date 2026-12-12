@@ -1,22 +1,28 @@
 --!strict
--- IncomeLine : gains par minute en grand sous l'argent (« +12 €/min », vert), avec un petit effet satisfaisant quand ils montent (DEC-162, test PS5 des cousins, 2026-12-12). Propriétaire : ui-ux.
+-- IncomeLine : gains en grand sous l'argent, PAR SECONDE (« +2,4 €/s », vert ; DEC-163, avant « €/min » de DEC-162), avec un petit effet satisfaisant quand ils montent et le badge « ×2 » du coup de pouce de l'ouverture (test PS5 des cousins, 2026-12-12). Propriétaire : ui-ux.
 -- Spécification : docs/ui/HUD.md §14. Règles pures : UI/IncomeLineRules (testées par IncomeLine.spec).
 -- Règles :
 -- - Affichage seulement : lit l'attribut serveur IncomePerMinute (ClientContract.PlayerAttributes ; même valeur que la
---   ligne « revenu X €/min » du journal MET_Debug). Aucun calcul côté client, rien n'est envoyé au serveur.
--- - Toujours là, comme l'argent (pas dans UI/HudRevealRules) : « 0 €/min » au tout début, le compteur part de zéro au
+--   ligne « revenu X €/min » du journal MET_Debug), divisé par 60 pour l'affichage (IncomeLineRules.Text). Rien n'est
+--   envoyé au serveur.
+-- - Toujours là, comme l'argent (pas dans UI/HudRevealRules) : « 0 €/s » au tout début, le compteur part de zéro au
 --   premier client qui paie.
 -- - Posée sous le cartouche des skieurs de la plaque d'argent (enfant de la plaque : elle la suit partout) ; UI/RefonteHud
 --   la compte dans le bas de la bande du haut (planche du Réveil, cartes, notifications dessous) et UI/CarnetRules.TopRow
 --   passe la 2e rangée (réputation, niveau) dessous quand l'écran est étroit.
 -- - Hausse fêtée (IncomeLineRules.Step) : le chiffre défile (UI/Motion.CountUp), petit rebond (UIScale du papier, pas du
---   cadre : le bas de la bande ne bouge pas), « +Y €/min » qui monte et s'efface à droite, éclat vert derrière, teinte
+--   cadre : le bas de la bande ne bouge pas), « +Y €/s » qui monte et s'efface à droite, éclat vert derrière, teinte
 --   verte qui s'éteint. Baisse ou petite hausse : mise à jour discrète, sans effet.
 -- - « Réduire les mouvements » (réglage de Roblox) ou Confort du joueur (UI/Motion.IsCalm) : ni défilement, ni rebond,
 --   ni texte qui flotte, ni éclat : valeur directe et fondu de la teinte verte seulement.
 -- - Aucun son (accord du créateur nécessaire pour un son nouveau ; le revenu automatique est muet, UI/Feedback), aucune
 --   vibration (l'effet peut revenir toutes les 2,5 s).
 -- - Pas de boucle par image : signal de l'attribut + tweens (le défilement de Motion.CountUp dure < 1 s).
+-- - Badge « ×2 » (DEC-162, coup de pouce de l'ouverture, IncomeLineRules.BoostText) : étiquette de cuir à chiffres
+--   dorés posée en biais sur le coin droit du papier (elle rebondit avec lui) ; « ×1,8 »… quand le coup de pouce
+--   décroît, absente à ×1. Valeur : attribut joueur ClientContract.PlayerAttributes.WelcomeBoost, lu SEULEMENT si le
+--   contrat déclare cette clé (le client n'a pas le profil : NewStartRules.WelcomeBoostOf est incalculable ici). Sans
+--   la clé ou sans valeur : pas de badge. Apparition : petit « pop » (rien en mouvements réduits).
 --
 -- API :
 --   IncomeLine.Mount(plate: GuiObject)   -- pose la ligne sous `plate` (cadre de la plaque d'argent) et la branche
@@ -40,7 +46,13 @@ local Z = CarnetTheme.Sizes
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
-local WIDTH = 280 -- entre la plaque (320) et le cartouche des skieurs (236) ; « +999 K €/min » tient en 30
+local WIDTH = 280 -- entre la plaque (320) et le cartouche des skieurs (236) ; « +999 K €/s » tient en 30
+local BADGE_TEXT = 22
+local BADGE_HEIGHT = 28
+local BADGE_SHIFT = 34 -- px : le « +Y €/s » qui flotte part plus à droite quand le badge est là
+-- DEC-162 : attribut du coup de pouce de l'ouverture, seulement s'il est déclaré au contrat (à poser par le Lead).
+local BOOST_KEY = (ClientContract.PlayerAttributes :: any).WelcomeBoost
+local BOOST_ATTR: string? = if typeof(BOOST_KEY) == "string" then BOOST_KEY else nil
 local FLOAT_TEXT = 24
 local GAIN_TINT = Color3.fromHex("DCEFC6") -- papier teinté de vert (retour à K.Paper en fondu)
 local GAIN_INK = K.LevelFill -- vert plus vif pendant la hausse (gros texte : 3,9:1 sur le papier), retour à ForestInk
@@ -56,6 +68,9 @@ local pop: UIScale? = nil
 local glow: Frame? = nil
 local floating: TextLabel? = nil
 local connection: RBXScriptConnection? = nil
+local boostConnection: RBXScriptConnection? = nil
+local badge: TextLabel? = nil
+local badgePop: UIScale? = nil
 local state: IncomeLineRules.State = IncomeLineRules.New()
 local active: { Tween } = {}
 
@@ -151,13 +166,14 @@ local function celebrate(change: IncomeLineRules.Change)
 		halo.BackgroundTransparency = 0.45
 		play(halo, look.glowSeconds, { Size = UDim2.new(1, 30, 1, 22), BackgroundTransparency = 1 })
 	end
-	-- « +Y €/min » à droite de la ligne : monte de quelques pixels et s'efface (lisible sur la neige : petit papier).
+	-- « +Y €/s » à droite de la ligne (après le badge « ×2 ») : monte de quelques pixels et s'efface (petit papier).
 	local text = IncomeLineRules.GainText(change.gain)
 	if look.float and look.floatSeconds > 0 and text ~= "" then
+		local shift = if badge and badge.Visible then BADGE_SHIFT else 0
 		local chip = make("TextLabel", {
 			Name = "Gain",
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(1, 10, 0.5, 0),
+			Position = UDim2.new(1, 10 + shift, 0.5, 0),
 			Size = UDim2.fromOffset(0, 28),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = K.Paper,
@@ -173,7 +189,12 @@ local function celebrate(change: IncomeLineRules.Change)
 		Components.corner(chip, 0.3)
 		local edge = Components.stroke(chip, K.Leather, 1.5, "Edge")
 		floating = chip
-		play(chip, look.floatSeconds, { Position = UDim2.new(1, 10, 0.5, -look.floatRise) }, Enum.EasingStyle.Cubic)
+		play(
+			chip,
+			look.floatSeconds,
+			{ Position = UDim2.new(1, 10 + shift, 0.5, -look.floatRise) },
+			Enum.EasingStyle.Cubic
+		)
 		local fadeDelay = look.floatSeconds * 0.45
 		local fade = look.floatSeconds - fadeDelay
 		play(chip, fade, { TextTransparency = 1, BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, fadeDelay)
@@ -193,7 +214,7 @@ local function refresh()
 	end
 	local raw = player:GetAttribute(ATTR.IncomePerMinute)
 	if typeof(raw) ~= "number" and state.shown == nil then
-		return -- serveur pas encore branché : « 0 €/min » reste écrit, la 1re vraie valeur ne sera pas fêtée
+		return -- serveur pas encore branché : « 0 €/s » reste écrit, la 1re vraie valeur ne sera pas fêtée
 	end
 	local nextState, change = IncomeLineRules.Step(state, raw, os.clock())
 	state = nextState
@@ -210,10 +231,39 @@ local function refresh()
 	end
 end
 
+-- Badge « ×2 » du coup de pouce de l'ouverture : texte à jour, caché à ×1, petit « pop » quand il apparaît.
+local function refreshBoost()
+	local chip, chipScale = badge, badgePop
+	if chip == nil or chipScale == nil then
+		return
+	end
+	local raw = if BOOST_ATTR then player:GetAttribute(BOOST_ATTR) else nil
+	local text = IncomeLineRules.BoostText(raw)
+	if text == "" then
+		chip.Visible = false
+		return
+	end
+	local appearing = not chip.Visible
+	chip.Text = text
+	chip.Visible = true
+	if appearing and not Motion.IsCalm() then
+		chipScale.Scale = 0.6
+		TweenService:Create(chipScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	else
+		chipScale.Scale = 1
+	end
+end
+
 function IncomeLine.Mount(plate: GuiObject)
 	if connection then
 		connection:Disconnect()
 		connection = nil
+	end
+	if boostConnection then
+		boostConnection:Disconnect()
+		boostConnection = nil
 	end
 	stopEffects()
 	if holder then
@@ -265,9 +315,36 @@ function IncomeLine.Mount(plate: GuiObject)
 		ZIndex = 3,
 	}, paper) :: TextLabel
 	CarnetKit.FillText(label, Z.IncomeText, WIDTH - 28, 14)
+	-- Badge « ×2 » : étiquette de cuir en biais sur le coin droit du papier (hors du texte centré, qui ne dépasse pas
+	-- ~225 px sur 280) ; or sur cuir (4,5:1, gros chiffres), chiffres 22 (33 px à 1080p). Le badge ne vit qu'au début, quand le texte est court.
+	local chip = make("TextLabel", {
+		Name = "Boost",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -2, 0.5, 0),
+		Size = UDim2.fromOffset(0, BADGE_HEIGHT),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Rotation = -8,
+		BackgroundColor3 = K.Leather,
+		BorderSizePixel = 0,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextSize = BADGE_TEXT,
+		TextColor3 = K.Gold,
+		Text = "",
+		Visible = false,
+		ZIndex = 4,
+	}, paper) :: TextLabel
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, chip)
+	Components.corner(chip, 0.3)
+	Components.stroke(chip, K.Brass, 1.5, "Edge")
+	local chipScale = make("UIScale", { Name = "BoostPop", Scale = 1 }, chip) :: UIScale
 	holder, face, value, pop, glow = frame, paper, label, scale, halo
+	badge, badgePop = chip, chipScale
 	connection = player:GetAttributeChangedSignal(ATTR.IncomePerMinute):Connect(refresh)
-	refresh() -- valeur initiale (un signal ne rejoue pas l'état) : « 0 €/min » si l'attribut n'est pas encore posé
+	refresh() -- valeur initiale (un signal ne rejoue pas l'état) : « 0 €/s » si l'attribut n'est pas encore posé
+	if BOOST_ATTR then
+		boostConnection = player:GetAttributeChangedSignal(BOOST_ATTR):Connect(refreshBoost)
+	end
+	refreshBoost()
 end
 
 function IncomeLine.Gui(): GuiObject?

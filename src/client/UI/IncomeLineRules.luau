@@ -1,14 +1,19 @@
 --!strict
--- IncomeLineRules : règles PURES de la ligne des gains par minute sous l'argent (DEC-162, test PS5 des cousins, 2026-12-12) : texte « +12 €/min », quand fêter une hausse (défilement, rebond, « +Y €/min » qui flotte, éclat vert), regard en « réduire les mouvements ». Propriétaire : ui-ux.
--- Spécification : docs/ui/HUD.md §14. Appliqué par UI/IncomeLine. Testé par tests/unit/IncomeLine.spec.luau.
+-- IncomeLineRules : règles PURES de la ligne des gains sous l'argent (DEC-162, test PS5 des cousins ; affichée PAR SECONDE depuis DEC-163, 2026-12-12) : texte « +2,4 €/s », quand fêter une hausse (défilement, rebond, « +Y €/s » qui flotte, éclat vert), regard en « réduire les mouvements », gain « +X €/s » des plaques avant l'achat, badge « ×2 » du coup de pouce de l'ouverture. Propriétaire : ui-ux.
+-- Spécification : docs/ui/HUD.md §14. Appliqué par UI/IncomeLine et UI/PadGuide. Testé par tests/unit/IncomeLine.spec.luau.
 -- Aucun service Roblox, aucune Instance (Format et Strings seulement).
 --
 -- Valeur lue : attribut serveur IncomePerMinute (ClientContract.PlayerAttributes ; VisitorRules.IncomePerMinute = somme
--- des recettes clients des 60 dernières secondes simulées, en unités d'argent stockées). Aucun calcul côté client.
+-- des recettes clients des 60 dernières secondes simulées, en unités d'argent stockées). Le client ne fait que la
+-- DIVISER par 60 pour l'affichage (DEC-163) : l'état (sommet, seuil, « +Y ») reste en unités par minute.
+--
+-- Arrondi lisible (DEC-163) : sous 10 €/s, 1 décimale (« 2,4 €/s » ; « ,0 » retiré : « 2 €/s ») et jamais « 0 » pour un
+-- gain réel (0,04 €/s s'écrit « 0,1 €/s ») ; à partir de 10 €/s, euros entiers arrondis au plus proche, format court
+-- Format.MoneyShort au-delà (« 850 €/s », « 12,4 K €/s »). Les unités stockées valent des euros (Format.UnitsPerEuro).
 --
 -- Pourquoi un « sommet » : la valeur est une fenêtre glissante de 60 s. Elle monte à chaque client qui paie et redescend
 -- quand un vieux paiement sort de la fenêtre : sans garde-fou, l'effet partirait toutes les secondes. Règles :
--- - On ne fête que le dépassement du dernier sommet fêté (`peak`) d'au moins Threshold(peak) = max(1 €, 5 % du sommet),
+-- - On ne fête que le dépassement du dernier sommet fêté (`peak`) d'au moins Threshold(peak) = max(0,1 €/s, 5 % du sommet),
 --   au plus une fois toutes les CooldownSeconds. Une petite hausse sous le seuil s'affiche sans effet ; elle s'ajoute
 --   aux suivantes (le « +Y » montre toute la hausse depuis le dernier sommet).
 -- - Une baisse s'affiche sans effet. Restée sous le sommet pendant RelaxSeconds, la valeur devient le nouveau sommet
@@ -18,8 +23,12 @@
 --
 -- API :
 --   IncomeLineRules.Clean(value): number              -- entier >= 0 (NaN, négatif, absent -> 0)
---   IncomeLineRules.Text(value): string               -- « 0 €/min », « +850 €/min », « +12,4 K €/min », « +1,25 M €/min »
---   IncomeLineRules.GainText(gain): string            -- « +40 €/min » ("" si rien)
+--   IncomeLineRules.Text(value): string               -- unités/min -> « 0 €/s », « +0,5 €/s », « +14 €/s », « +12,4 K €/s »
+--   IncomeLineRules.GainText(gain): string            -- unités/min -> « +0,7 €/s » ("" si rien)
+--   IncomeLineRules.RateAmount(eurosPerSecond): string -- « 0 € », « 2,4 € », « 14 € », « 1,25 K € » (arrondi ci-dessus)
+--   IncomeLineRules.PadGain(table, padId): number     -- unités/s d'une plaque (EconomyNewStart.PadIncomePerSecond) ; 0 si absent
+--   IncomeLineRules.PadGainText(unitsPerSecond): string -- « +0,5 €/s » ("" si 0 ou invalide : la plaque montre son prix seul)
+--   IncomeLineRules.BoostText(factor): string         -- « ×2 », « ×1,8 » ; "" si pas de coup de pouce (<= 1, invalide)
 --   IncomeLineRules.Threshold(peak): number           -- hausse minimale à fêter
 --   IncomeLineRules.New(): State                      -- état vide (rien encore lu)
 --   IncomeLineRules.Step(state, value, now): (State, Change) -- nouvel état + ce qu'il faut afficher
@@ -34,7 +43,8 @@ local T = Strings.Carnet.Income
 
 local IncomeLineRules = {}
 
-IncomeLineRules.MinGainEuros = 1 -- hausse minimale fêtée, en euros affichés (1 € / min)
+-- Hausse minimale fêtée, en euros PAR MINUTE : 6 €/min = 0,1 €/s, le plus petit pas visible à l'écran (DEC-163).
+IncomeLineRules.MinGainEuros = 6
 IncomeLineRules.MinShare = 0.05 -- ... ou 5 % du sommet, si c'est plus
 IncomeLineRules.CooldownSeconds = 2.5 -- au plus un effet toutes les 2,5 s (les hausses entre deux s'additionnent)
 IncomeLineRules.RelaxSeconds = 20 -- sous le sommet pendant 20 s : la valeur devient le nouveau sommet
@@ -45,7 +55,7 @@ local MAX_SAFE = 2 ^ 53 - 1
 export type State = { shown: number?, peak: number, riseAt: number?, lowSince: number? }
 
 -- First : 1re valeur (sans effet) ; Rise : hausse fêtée ; Quiet : changement sans effet ; Same : rien ne change.
--- `gain` (Rise seulement) : hausse depuis le sommet précédent (« +Y €/min »).
+-- `gain` (Rise seulement) : hausse depuis le sommet précédent (unités par minute ; affiché « +Y €/s »).
 export type Change = { kind: "First" | "Rise" | "Quiet" | "Same", from: number, to: number, gain: number }
 
 -- Regard de l'effet : `count` (le chiffre défile), `bounce` (échelle max du rebond, 1 = aucun), `float` (« +Y » qui
@@ -72,10 +82,41 @@ function IncomeLineRules.Clean(value: any): number
 	return math.floor(value)
 end
 
+local function unitsPerEuro(): number
+	return if typeof(Format.UnitsPerEuro) == "number" and Format.UnitsPerEuro > 0 then Format.UnitsPerEuro else 1
+end
+
+-- Montant affiché d'un débit en euros par seconde (sans « /s ») ; arrondi lisible de DEC-163 (voir l'en-tête).
+function IncomeLineRules.RateAmount(eurosPerSecond: any): string
+	local e = eurosPerSecond
+	if typeof(e) ~= "number" or e ~= e or e <= 0 then
+		return "0 €"
+	end
+	if e >= MAX_SAFE then
+		return Format.MoneyShort(MAX_SAFE)
+	end
+	local tenths = math.floor(e * 10 + 0.5)
+	if tenths < 100 then
+		tenths = math.max(1, tenths) -- un vrai gain ne s'écrit jamais « 0 »
+		local whole, rest = tenths // 10, tenths % 10
+		local digits = if rest == 0 then string.format("%d", whole) else string.format("%d,%d", whole, rest)
+		return digits .. " €"
+	end
+	local euros = math.floor(e + 0.5)
+	return Format.MoneyShort(euros * unitsPerEuro())
+end
+
+-- Unités stockées par minute -> euros par seconde.
+local function perSecond(unitsPerMinute: number): number
+	return unitsPerMinute / 60 / unitsPerEuro()
+end
+
 function IncomeLineRules.Text(value: any): string
 	local amount = IncomeLineRules.Clean(value)
-	local template = if amount > 0 then T.Rate else T.Zero
-	return Strings.Fill(template, { amount = Format.MoneyShort(amount) })
+	if amount <= 0 then
+		return Strings.Fill(T.Zero, { amount = IncomeLineRules.RateAmount(0) })
+	end
+	return Strings.Fill(T.Rate, { amount = IncomeLineRules.RateAmount(perSecond(amount)) })
 end
 
 function IncomeLineRules.GainText(gain: any): string
@@ -83,7 +124,45 @@ function IncomeLineRules.GainText(gain: any): string
 	if amount <= 0 then
 		return ""
 	end
-	return Strings.Fill(T.Gain, { amount = Format.MoneyShort(amount) })
+	return Strings.Fill(T.Gain, { amount = IncomeLineRules.RateAmount(perSecond(amount)) })
+end
+
+-- Gain d'une plaque avant l'achat (DEC-163) : `table` = EconomyNewStart.PadIncomePerSecond (unités stockées par
+-- seconde, fractions acceptées), lue telle quelle. Table absente, entrée absente, nulle ou invalide : 0.
+function IncomeLineRules.PadGain(source: any, padId: any): number
+	if typeof(source) ~= "table" or typeof(padId) ~= "string" then
+		return 0
+	end
+	local ok, value = pcall(function()
+		return source[padId] -- table gelée : une clé absente rend nil, jamais d'erreur ; pcall par prudence
+	end)
+	if not ok or typeof(value) ~= "number" or value ~= value or value <= 0 or value >= MAX_SAFE then
+		return 0
+	end
+	return value
+end
+
+function IncomeLineRules.PadGainText(unitsPerSecond: any): string
+	local units = unitsPerSecond
+	if typeof(units) ~= "number" or units ~= units or units <= 0 then
+		return ""
+	end
+	return Strings.Fill(T.PadGain, { amount = IncomeLineRules.RateAmount(units / unitsPerEuro()) })
+end
+
+-- Badge du coup de pouce de l'ouverture (DEC-162, WelcomeBoost) collé au compteur : 1 décimale, « ,0 » retiré.
+-- Rien sous ×1,05 (arrondi à « ×1 » : pas de badge trompeur) ni au-delà de ×10 (valeur abîmée).
+function IncomeLineRules.BoostText(factor: any): string
+	if typeof(factor) ~= "number" or factor ~= factor or factor > 10 then
+		return ""
+	end
+	local tenths = math.floor(factor * 10 + 0.5)
+	if tenths <= 10 then
+		return ""
+	end
+	local whole, rest = tenths // 10, tenths % 10
+	local text = if rest == 0 then string.format("%d", whole) else string.format("%d,%d", whole, rest)
+	return Strings.Fill(T.Boost, { factor = text })
 end
 
 function IncomeLineRules.Threshold(peak: any): number

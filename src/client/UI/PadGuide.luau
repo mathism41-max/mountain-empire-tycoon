@@ -64,6 +64,10 @@
 -- mot de la ligne d'état et le cadenas), prix à l'encre (prête : sur vert clair), barre sur rail de papier ; flèche de
 -- bord en médaillon de cuir cerclé de laiton à cœur de papier, flèche or foncé ; chevron or cerclé de cuir. Les pas au
 -- sol ne changent pas.
+-- Argent par seconde (DEC-163, 2026-12-12) : sous le prix, « +0,5 €/s » à l'encre verte (gains verts, DEC-112), deux
+-- lignes serrées (prix 32, gain 22, nom et état 18 : même cadre 240 × 96). Valeur : EconomyNewStart.PadIncomePerSecond
+-- [id] (unités par seconde, contrat avec l'agent économie), seulement quand le nouveau début est allumé. Table absente,
+-- entrée absente ou nulle : pas de ligne de gain, mise en page d'avant (prix seul). Plaque verrouillée : gain en gris.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -74,6 +78,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local EconomyNewStart = require(Shared:WaitForChild("Config"):WaitForChild("EconomyNewStart"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
@@ -94,6 +99,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local PadBurst = require(script.Parent:WaitForChild("PadBurst"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -183,6 +189,7 @@ type PadView = {
 	price: TextLabel,
 	name: TextLabel,
 	status: TextLabel,
+	gain: TextLabel?, -- « +0,5 €/s » au-dessus du nom (DEC-163) ; nil : pas de gain connu pour cette plaque
 	fill: Frame,
 	stroke: UIStroke,
 	state: string,
@@ -347,6 +354,15 @@ local function cardSize(): number
 	return math.max(CARD_MIN_SCALE, cardScale * CARD_SHRINK)
 end
 
+-- DEC-163 : « +0,5 €/s » d'une plaque avant l'achat ; "" (prix seul) si la table, l'entrée ou le nouveau début manque.
+local function padGainText(id: string): string
+	if not NewStartLayout.IsOn() then
+		return ""
+	end
+	local source = (EconomyNewStart :: any).PadIncomePerSecond
+	return IncomeLineRules.PadGainText(IncomeLineRules.PadGain(source, id))
+end
+
 local function createView(info: RefonteView.PadInfo): PadView
 	local anchor = invisiblePart("PadAnchor_" .. info.id, info.position)
 	local card = make("BillboardGui", {
@@ -384,29 +400,44 @@ local function createView(info: RefonteView.PadInfo): PadView
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.72, 0.72),
 	})
+	-- DEC-163 : gain par seconde sous le prix (deux lignes serrées) quand la Config le donne ; sinon mise en page d'avant.
+	local gainText = padGainText(info.id)
+	local tight = gainText ~= ""
 	local price = Components.label(panel, {
 		Name = "Price",
-		Position = UDim2.fromOffset(80, 6),
-		Size = UDim2.fromOffset(150, 42),
+		Position = UDim2.fromOffset(80, if tight then 4 else 6),
+		Size = UDim2.fromOffset(150, if tight then 32 else 42),
 		FontFace = CarnetTheme.Fonts.Numbers,
 		TextColor3 = K.Ink,
 		BackgroundColor3 = K.LevelFillLight, -- prête : prix à l'encre sur vert clair (6:1)
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Center,
-	}, 36)
+	}, if tight then 32 else 36)
 	Components.corner(price, 0.25)
+	local gain: TextLabel? = nil
+	if tight then
+		gain = Components.label(panel, {
+			Name = "Gain",
+			Position = UDim2.fromOffset(80, 36),
+			Size = UDim2.fromOffset(150, 22),
+			FontFace = CarnetTheme.Fonts.Numbers,
+			TextColor3 = K.ForestInk, -- gains verts (DEC-112) sur le papier (5,6:1)
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = gainText,
+		}, 22)
+	end
 	local name = Components.label(panel, {
 		Name = "Name",
-		Position = UDim2.fromOffset(80, 50),
-		Size = UDim2.fromOffset(150, 20),
+		Position = UDim2.fromOffset(80, if tight then 58 else 50),
+		Size = UDim2.fromOffset(150, if tight then 18 else 20),
 		FontFace = CarnetTheme.Fonts.Hand,
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 18)
 	local status = Components.label(panel, {
 		Name = "Status",
-		Position = UDim2.fromOffset(80, 70),
-		Size = UDim2.fromOffset(150, 20),
+		Position = UDim2.fromOffset(80, if tight then 76 else 70),
+		Size = UDim2.fromOffset(150, if tight then 18 else 20),
 		FontFace = CarnetTheme.Fonts.BodyBold,
 		TextColor3 = K.GoldInk,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -437,6 +468,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 		price = price,
 		name = name,
 		status = status,
+		gain = gain,
 		fill = fill,
 		stroke = stroke,
 		state = "",
@@ -618,6 +650,10 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 		elseif state == "TooExpensive" then K.InkSoft
 		else K.Ink
 	view.name.TextColor3 = if state == "Locked" then K.LockedInk else K.Ink
+	local gainLabel = view.gain
+	if gainLabel then
+		gainLabel.TextColor3 = if state == "Locked" then K.LockedInk else K.ForestInk
+	end
 	view.stroke.Color = if state == "Ready"
 		then K.LevelFill
 		elseif state == "Holding" then K.GoldDeep
