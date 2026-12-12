@@ -10,7 +10,8 @@
 -- - Guidage permanent (retour du créateur, 2026-12-07) : le prochain achat est TOUJOURS écrit sous la planche
 --   pendant le Réveil (icône, nom, prix).
 -- - Pas de boucle par image : un minuteur à 1 Hz (boosts, cadeau) ; animations par Tween.
--- - Pas de revenu par seconde (D11, DEC-041) : on montre les skieurs présents.
+-- - Pas de revenu par seconde (D11, DEC-041) : on montre les skieurs présents. DEC-162 (2026-12-12) : gains PAR MINUTE
+--   en grand sous l'argent (UI/IncomeLine, attribut IncomePerMinute), compris dans le bas de la bande du haut.
 -- - Retour du Studio Director (2026-12-07, corrigé par le Lead Luau) : colonne des boosts dans la zone sûre TV (5 %),
 --   jamais « Gratuit ×0 » (boost épuisé : icône grisée + « Dans 19 h » / « Cadeau jour 6 ») ; tout gain du solde
 --   se voit : pièce du guichet ou des employés (FlyCoin), sinon « +x € » au solde (Explain évite le doublon).
@@ -865,6 +866,10 @@ local function carnetBottom(): number?
 	end
 	local best: number? = nil
 	local objects: { GuiObject } = { moneyPlate.frame, repPlate.frame, levelPlate.frame }
+	local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 : ligne des gains sous l'argent (UI/IncomeLine)
+	if income and income:IsA("GuiObject") then
+		table.insert(objects, income)
+	end
 	local settings = medallions.Settings
 	if settings and settings.button.Visible then
 		table.insert(objects, settings.button)
@@ -1127,6 +1132,10 @@ local function build(playerGui: Instance)
 	}, 24)
 	Components.corner(skiersDelta, 0.3)
 	Components.stroke(skiersDelta, K.Leather, 1.5, "Edge")
+	-- DEC-162 (test PS5 des cousins, 2026-12-12) : gains par minute en grand sous l'argent (« +12 €/min », vert, petit
+	-- effet quand ils montent ; UI/IncomeLine). Toujours là, comme l'argent : pas dans UI/HudRevealRules. Require local :
+	-- ce module est au bord de la limite des locales de premier niveau (tools/code/check_top_locals.py).
+	require(script.Parent:WaitForChild("IncomeLine")).Mount(moneyPlate.frame)
 
 	-- Paramètres (croix bas / P) : juste après les boutons de Roblox, posé par layoutCarnet.
 	handlers.Settings = deps.onSettings
@@ -1437,6 +1446,10 @@ local function build(playerGui: Instance)
 		avoid = function(): { GuiObject }
 			local list: { GuiObject } =
 				{ moneyPlate.frame, repPlate.frame, levelPlate.frame, board, nextChip, goalChip }
+			local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 : gains par minute
+			if income and income:IsA("GuiObject") then
+				table.insert(list, income)
+			end
 			for _, read in phoneAvoid do
 				local ok, object = pcall(read)
 				if ok and typeof(object) == "Instance" and object:IsA("GuiObject") then
@@ -1941,6 +1954,10 @@ local function obstacles(): { GuiObject }
 	if carnetReady then
 		table.insert(list, moneyPlate.frame)
 		table.insert(list, skiersDelta)
+		local income = moneyPlate.frame:FindFirstChild("Income") -- DEC-162 : gains par minute (UI/IncomeLine)
+		if income and income:IsA("GuiObject") then
+			table.insert(list, income)
+		end
 	end
 	for _, entry in tiles do
 		table.insert(list, entry.button)

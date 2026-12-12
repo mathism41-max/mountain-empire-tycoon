@@ -4270,6 +4270,13 @@ Strings.Carnet = deepFreeze({
 		XpUnknown = "XP",
 	},
 	Level = "NIV. {level}",
+	-- Gains par minute sous l'argent (DEC-162, 2026-12-12 ; UI/IncomeLine) : {amount} = montant court (Format.MoneyShort,
+	-- « 850 € », « 12,4 K € », « 1,25 M € »). Zéro sans « + » : « 0 €/min ».
+	Income = {
+		Zero = "{amount}/min",
+		Rate = "+{amount}/min",
+		Gain = "+{amount}/min", -- petit texte qui flotte quand les gains montent
+	},
 	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).
 	BuildLocked = "Construire s'ouvre avec le carnet de Steve : achète d'abord les boutons au sol.",
 })

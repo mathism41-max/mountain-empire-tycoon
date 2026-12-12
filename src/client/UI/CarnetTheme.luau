@@ -179,6 +179,11 @@ CarnetTheme.Sizes = table.freeze({
 	-- des chiffres de la réputation ; le cartouche des autres plaques garde TabHeight).
 	MoneyTabHeight = 34,
 	MoneyTabText = 26,
+	-- Gains par minute sous l'argent (DEC-162, test PS5 des cousins, 2026-12-12) : « +12 €/min » en grand, vert
+	-- (UI/IncomeLine) ; papier bordé de cuir, sous le cartouche des skieurs. Texte 30 = 45 px à 1080p.
+	IncomeHeight = 40,
+	IncomeText = 30,
+	IncomeGap = 4, -- écart entre le cartouche des skieurs et la ligne des gains
 	ReputationWidth = 196,
 	LevelWidth = 140,
 	PlateGap = 12,
