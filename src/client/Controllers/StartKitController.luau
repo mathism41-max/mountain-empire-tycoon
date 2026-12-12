@@ -913,6 +913,12 @@ local function updateWake(kit: WakeKit, valley: Valley)
 		buildSteps(kit, valley)
 	end
 	local before = kit.state
+	-- Bâche jouée 2 fois (test du 2026-12-11) : au nouveau début, l'ordre des plaques n'est pas celui de
+	-- EconomyProgression (WORK_ORDER de StartKitRules) ; une plaque inconnue en tête de PadsVisible faisait « remonter »
+	-- la bâche, puis la plaque suivante la refaisait tomber. Une fois tombée pendant le Réveil, elle reste tombée.
+	if before ~= nil and before.tarpFallen and not state.tarpFallen and phase == "Awakening" then
+		state.tarpFallen = true
+	end
 	if before == nil then
 		setSignLit(kit, state.signLit)
 		setSignSnow(kit, state.signSnowCleared)
