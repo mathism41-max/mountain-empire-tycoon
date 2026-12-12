@@ -491,14 +491,11 @@ local function layoutHole()
 		bubble.Visible = true
 	end
 	local size = screen.AbsoluteSize
-	local topLeft = target.AbsolutePosition
+	-- Coordonnées de la cible ramenées à l'origine de NOTRE écran (Play du 2026-12-12 : en Studio, un ScreenGui
+	-- IgnoreGuiInset rapporte AbsolutePosition = (0, -58) ; le trou tombait 58 px trop haut, au-dessus du bouton).
+	-- Vaut aussi pour un écran cible qui n'ignore pas l'inset : la différence des origines EST l'inset.
+	local topLeft = target.AbsolutePosition - screen.AbsolutePosition
 	local box = target.AbsoluteSize
-	-- Le trou est relevé de l'inset si l'écran de la cible ne l'ignore pas (notre écran l'ignore).
-	local host = target:FindFirstAncestorWhichIsA("ScreenGui")
-	if host and not host.IgnoreGuiInset then
-		local inset = game:GetService("GuiService"):GetGuiInset()
-		topLeft += inset
-	end
 	local w = math.max(MIN_HOLE, box.X + HOLE_PAD * 2)
 	local h = math.max(MIN_HOLE, box.Y + HOLE_PAD * 2)
 	local cx, cy = topLeft.X + box.X / 2, topLeft.Y + box.Y / 2
