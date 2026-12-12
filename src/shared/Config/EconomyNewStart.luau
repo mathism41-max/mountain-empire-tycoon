@@ -11,6 +11,8 @@
 --
 -- DEC-162 (2026-12-12) : coup de pouce de l'ouverture (WelcomeBoost), prix de 7 bâtiments (PadPrices) et buvette avancée
 -- dans Order. Le Lead doit brancher WelcomeBoost et appliquer TOUT PadPrices (aujourd'hui seule MulledWineStand est lue).
+-- Léa vers 6 min (créateur, 2026-12-12, NOUVEAU_DEBUT_ECONOMIE §13.8) : Léa (HireTickets) et Welcome8 avancées avant la
+-- buvette dans Order ; Léa 7 000 €, location niveau 2 9 500 €, 2e guichet 13 000 € (PadPrices).
 -- Contrôle Config <-> simulation : tools/validation/economy_onboarding_sim.py (section « NOUVEAU DÉBUT » :
 -- ce fichier doit être exactement NS_PROPOSAL). Changer une valeur ici = changer NS_PROPOSAL et relancer le script.
 -- Montants en euros entiers (DEC-126, même unité que Config/Economy) ; durées en secondes.
@@ -49,7 +51,8 @@ local EconomyNewStart = {
 	-- l'unité stockée du jeu (MoneyDisplay.UnitsPerEuro = 1 : 1 = 1 €), fractions au dixième permises, SANS le coup de
 	-- pouce (WelcomeBoost) : arrivées/min × dépense d'un client, quand chaque client est servi (joueur ou Léa), joueur
 	-- moyen qui suit l'ordre conseillé. Welcome1 lance la navette (0 -> débit de base). HireTickets (Léa) = la part du
-	-- guichet qui devient automatique : (1 - AutoShare) × recette au moment de l'embauche. Plaques sans recette directe
+	-- guichet qui devient automatique : (1 - AutoShare) × recette au moment de l'embauche (Léa vers 6 min, après Welcome8 :
+	-- 133,6 -> 84,9 €/s, la recette est plus petite à 5:55 qu'à 10:21). Plaques sans recette directe
 	-- (téléski TBar*, OpenSlope, caisse, terminal, 2e guichet, apparence, carnet, garage, dameuse) : absentes = 0.
 	-- Retour du Play (2026-12-12) : RETIRÉES les plaques remboursées en plus de 10 min (prix / gain, sans coup de pouce),
 	-- qui montrent leur prix seul : café 1,1 €/s pour 3 000 € (45 min), location 5,4 pour 5 000 € (15 min), buvette
@@ -66,10 +69,10 @@ local EconomyNewStart = {
 		Welcome6 = 16.4,
 		Welcome7 = 20.7,
 		CafeCounter = 11.8,
-		Welcome8 = 33,
+		Welcome8 = 29.1, -- 33 avant « Léa vers 6 min » : Welcome8 passe avant la buvette
+		HireTickets = 84.9,
 		NewSkis = 4.7,
 		Welcome9 = 44.6,
-		HireTickets = 133.6,
 		Welcome10 = 57.7,
 	},
 
@@ -82,9 +85,11 @@ local EconomyNewStart = {
 		RentalCabin = 5_000, -- 800 € (Config) ; DEC-162 2 500 € ; DEC-163 : la part automatique arrive avant le service
 		MulledWineStand = 11_500, -- la buvette de droite : 9 000 € (DEC-143 point 1) ; placée après CafeCounter
 		CafeStove = 8_000, -- 4 500 € ; DEC-162 8 500 € ; DEC-163 8 000 € (attente avant la buvette < 45 s)
-		RentalLevel2 = 10_000, -- 5 500 €
-		HireTickets = 11_500, -- Léa : 3 000 € ; reste entre 10 et 12 min (DEC-137 point 8)
-		SecondCounter = 14_500, -- 6 000 €
+		RentalLevel2 = 9_500, -- 5 500 € ; DEC-162 10 000 € ; Léa vers 6 min : 9 500 € (attente devant elle < 45 s)
+		-- Léa : 3 000 € ; DEC-162 11 500 € (10-12 min, DEC-137 point 8) ; créateur 2026-12-12 « un tout petit peu plus
+		-- tôt » : 7 000 €, vers 6 min pour le joueur moyen qui sert (le plus gros achat depuis le début : une vraie étape).
+		HireTickets = 7_000,
+		SecondCounter = 13_000, -- 6 000 € ; DEC-162 14 500 € ; Léa vers 6 min : 13 000 € (attente devant lui 57 -> 48 s)
 	},
 
 	-- Primes des objectifs pour un nouveau départ (total 6 000 €, le même qu'Economy.Objectives : déplacées, pas
@@ -138,8 +143,9 @@ local EconomyNewStart = {
 		"TBar5",
 		"Welcome7",
 		"CafeCounter",
+		"Welcome8", -- Léa vers 6 min (2026-12-12) : avant la buvette (après elle avant)
+		"HireTickets", -- Léa vers 6 min (créateur, 2026-12-12) : avancée (après RentalLevel2 avant : 10:21 -> 5:55)
 		"Buvette", -- DEC-162 : avancée (après la réparation avant) ; elle prend le surplus du coup de pouce
-		"Welcome8",
 		"NewSkis",
 		"TBar7",
 		"TBar8",
@@ -147,7 +153,6 @@ local EconomyNewStart = {
 		"CafeStove",
 		"Welcome9",
 		"RentalLevel2",
-		"HireTickets",
 		"CashRegister",
 		"SecondCounter",
 		"PayTerminal",

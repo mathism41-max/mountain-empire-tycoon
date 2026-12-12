@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-12 (v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -549,3 +549,74 @@ sert jamais : une plaque toutes les 4 min au plus et Léa avant 25 min ; Config 
 NS_PROPOSAL) et PadIncomePerSecond. L'objectif « 60 s au plus » est imprimé « NON ATTEINT » sans compter comme
 contrôle. Modèle : avec une part automatique, le joueur au guichet part acheter dès qu'il peut (avant : il vidait la
 file). Total : 57 contrôles, tous passent.
+
+### 13.8 Léa vers 6 min (demande du créateur, 2026-12-12)
+
+Demande : Léa (HireTickets) « un tout petit peu plus tôt ». Essayé : très tôt (~2:30, trop tôt) puis 10:21 (DEC-163, trop
+tard). Cible : **~6 min pour le joueur moyen qui sert**, 7-8 min pour celui qui sert la moitié, 15 min au plus pour
+celui qui ne sert jamais ; Léa reste une vraie étape. Gardes : un achat au moins toutes les 45 s (moyen), carnet à
+±60 s, courbe B inchangée, tous les simulateurs qui passaient passent encore. Simulation : `economy_onboarding_sim.py`,
+section « Léa vers 6 min » (référence d'avant : `NS_BEFORE_LEA6`).
+
+**Ce qui change (Config/EconomyNewStart)**
+
+| Valeur | Avant | Après | Pourquoi |
+|---|---|---|---|
+| Order : Léa | après RentalLevel2 (26e) | après CafeCounter et Welcome8, avant la buvette (18e) | tombe juste après la 1re étoile (+4 000 € vers 5:38) |
+| Order : Welcome8 | après la buvette | avant Léa | sans elle, mur de 51 à 64 s devant la buvette (Léa + apparence du guichet juste avant) |
+| PadPrices.HireTickets | 11 500 € | **7 000 €** | ≈ 0,8 min de recette à 5:55 ; le plus gros achat depuis le début (location 5 000 €) |
+| PadPrices.RentalLevel2 | 10 000 € | 9 500 € | attente devant elle 49 -> 44 s |
+| PadPrices.SecondCounter | 14 500 € | 13 000 € | l'apparence du guichet (20 s après Léa) part à 6:16 au lieu de 10:42 : attente devant le 2e guichet 57 -> 48 s ; carnet toujours après 12:00 |
+| PadIncomePerSecond.HireTickets | 133,6 €/s | **84,9 €/s** | (1 - 0,4) × recette sans coup de pouce au moment de l'embauche, plus petite à 5:55 |
+| PadIncomePerSecond.Welcome8 | 33 €/s | 29,1 €/s | Welcome8 passe avant la buvette (recette par client plus petite) |
+
+Inchangés : AutoShare 0,4, WelcomeBoost, café 3 000 €, location 5 000 €, buvette 11 500 € (toujours après le comptoir du
+café), poêle 8 000 €, prix de l'arche et des lignes, primes (2 500 € à l'embauche de Léa), cinématique. L'ordre de chaque
+ligne d'amélioration (arche, téléski, café, location, guichet) ne change pas.
+
+**Avant / après (profil moyen ; plus longue attente sans achat de 0 à 10 min, attente ouverte comprise)**
+
+| Joueur | Léa | Buvette | Carnet | Plus longue attente 0-10 min | Recette des clients 0-10 min |
+|---|---|---|---|---|---|
+| Sert tout | 10:21 -> **5:55** | 6:03 -> 6:54 | 12:21 -> 12:03 | 45 -> 44 s | 79 478 -> 78 241 € |
+| Sert la moitié | 13:27 -> **7:56** | 8:00 -> 8:33 | 15:13 -> 13:36 | 60 -> 49 s | 45 938 -> 59 090 € |
+| Ne sert jamais | 24:24 -> **13:09** | 13:59 -> 14:06 | après 25 min -> 18:54 | 81 -> 81 s (0:13 -> café, inchangé) | 17 330 -> 17 330 € |
+
+Profils (servent tout) : rapide Léa 9:45 -> 5:09, carnet 11:48 -> 11:27 ; flâneur Léa 12:03 -> 7:39, carnet 13:57 ->
+13:37. Argent au carnet (moyen) +269 €. Plus longue attente de l'ouverture du téléski au carnet (moyen) : 45 -> 48 s
+(à 10:16, devant le 2e guichet ; 57 s avec l'ancien prix). Le joueur qui ne sert jamais : plus longue attente avant
+Léa 190 -> 113 s.
+
+**Lecture** : Léa arrive au moment où le joueur a le plus d'argent (1re étoile), donc elle ne crée pas de mur. La buvette
+recule de 51 s (6:03 -> 6:54) mais reste après le comptoir du café (DEC-163 point 1) ; avec Léa avant la buvette et
+Welcome8 après, la buvette tombait vers 6:41 mais le joueur rapide attendait 55 à 64 s. Le carnet avance de 18 à 21 s
+(3 profils) : dans ±60 s, et au-dessus de 12:00 pour le moyen ; la courbe B part du même endroit (`CARNET_MIN`
+inchangé, argent au carnet dans ±1 500 €). Après Léa, le guichet suit toujours les arrivées : 14,1 arrivées/min pour
+15/min après Welcome9 (le plus serré), avant la caisse et le 2e guichet.
+
+Variantes simulées (Léa tout / moitié / jamais ; contrôles en échec) :
+
+| Variante | Léa | Échec |
+|---|---|---|
+| Léa juste après Welcome7, 5 000 à 11 500 € | 5:19-5:39 / 6:56-7:19 / 11:17-13:12 | 50-75 s d'attente (moyen), rapide jusqu'à 78 s |
+| Léa après le comptoir, buvette juste après, 6 000-8 000 € | 5:39 / 7:16-7:23 / 12:22-12:56 | 49-55 s (moyen) ou 58-61 s (rapide) |
+| Léa après la buvette, 5 000-11 500 € | 6:30-7:07 / 8:23-9:11 / 15:11-16:46 | trop tard ; jamais > 15 min |
+| Léa après Welcome8 et NewSkis, 7 500-8 500 € | 6:06-6:08 / 8:11-8:14 / 13:27-13:43 | la moitié après 8:00 |
+| **Retenue** : après CafeCounter + Welcome8, 7 000 € | **5:55 / 7:56 / 13:09** | aucun |
+
+**Contrôles changés ou ajoutés (economy_onboarding_sim)**
+
+- Changé : « créateur : Léa entre 10:00 et 12:00 (moyen) ; 7:30-15:00 (rapide, flâneur) » -> « Léa vers 6:00 : moyen
+  entre 5:30 et 6:30 ; rapide et flâneur entre 4:07 et 8:07 (×0,75 et ×1,25) » (remplace DEC-137 point 8 sur ce point).
+- Ajoutés : la moitié entre 7:00 et 8:00 et jamais avant 15:00 ; carnet ±60 s d'avant (3 profils) et argent au carnet
+  ±1 500 € ; Léa plus chère que toute plaque achetée avant elle (« vraie étape ») ; de l'ouverture du téléski au
+  carnet, 60 s au plus sans achat (moyen) ; après Léa, arrivées/min ≤ cadence du guichet jusqu'au carnet.
+- Références historiques figées : `NS_ORDER_163` (ordre de DEC-162 et DEC-163), utilisé par `NS_BEFORE_162`,
+  `NS_BEFORE_163` et `NS_BEFORE_LEA6`, pour que les avant/après de DEC-162 et DEC-163 ne suivent pas le nouvel ordre.
+- Total : 62 contrôles, tous passent.
+
+**À vérifier en Play (QA, ce soir)** : plaque « Embaucher Léa » vers 6:00 après la 1re étoile ; « +84,9 €/s » affiché
+(ou × coup de pouce, choix ui-ux) ; Léa sert seule la file jusqu'au carnet ; la buvette vers 7:00. Les tests Luau
+`NewStart.spec` lisent `EconomyNewStart.Order` et `PadPrices` dans la Config (aucune valeur copiée) : à relancer.
+Conseils et répliques liés à Léa (Marcel, carte d'astuce `HintHire`) : à relire par la narration si l'un d'eux
+suppose « après la buvette » ou « vers 10 min ».
