@@ -1,6 +1,6 @@
 # Nouveau début : économie des 15 premières minutes (DEC-137, DEC-139, DEC-140)
 
-Dernière mise à jour : 2026-12-12 (v1.7 : DEC-166, 2e guichet après le carnet et téléski par la fiche, §13.10 ; v1.6 : DEC-165, 1re amélioration du téléski en plaque vers 2-3 min, §13.9 ; v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
+Dernière mise à jour : 2026-12-12 (v1.8 : DEC-167, pourboire à paliers et car doré, §14 ; v1.7 : DEC-166, 2e guichet après le carnet et téléski par la fiche, §13.10 ; v1.6 : DEC-165, 1re amélioration du téléski en plaque vers 2-3 min, §13.9 ; v1.5 : Léa vers 6 min, demande du créateur, §13.8 ; v1.4 : DEC-163, part automatique au guichet, €/s des plaques, §13 ; v1.3 : DEC-162, coup de pouce de l'ouverture et 7 prix, §12 ; v1.2 : DEC-144, ARCHE-R appliqué, carte des 6 heures courbe B allumée, branchements §11.5 ; v1.1 : DEC-143)
 Auteur : game-economy-designer, relecteur des valeurs de `NOUVEAU_DEBUT_PLAN_PRECIS.md` (§4 et §6).
 Statut : **validé par le créateur** (DEC-143, 2026-12-11 : oui aux 3 questions du §9), simulation **exécutée localement**. Rien n'a changé en jeu : les valeurs sont dans `src/shared/Config/EconomyNewStart.luau` (`Provisional = false`), un module que **rien ne lit** (il sera branché seulement si `Features.NewStart = true`). Les % de visiteurs des quartiers sont prêts à brancher : la courbe B est recalée (DEC-144, ARCHE-R, garde-fou `QuartersNeedRenownResplit = false`, §11).
 
@@ -778,3 +778,102 @@ jour (-2:34), qui est voulue.
 2. Invite « Améliorer » du téléski bien visible quand la file grossit (voir **Risque**).
 3. Courbe A (branchée demain) : le palier 1 s'ouvre au carnet, **vers 9:40** et non plus vers 12:40
    (`ARGENT_QUI_ACCELERE.md` §24, point 11).
+
+## 14. DEC-167 : pourboire à paliers et car doré (2026-12-12)
+
+Demande du créateur (DEC-167) : un pourboire à paliers (le plus souvent ×5, parfois ×25, très rarement ×120) et un car doré
+(tous ses passagers paient ×10). Premier gros chiffre filmable dès 2-3 min. **Simulation seulement : rien n'est dans la
+Config, rien n'est codé.** Simulateur : `economy_onboarding_sim.py`, section « DEC-167 » (200 parties du joueur moyen, 100
+du rapide et du flâneur, graine fixe : sortie reproductible). Statut : **exécuté localement le 2026-12-12**, 79 contrôles
+(69 d'avant + 10), tous passent.
+
+### 14.1 Règles proposées
+
+| Règle | Valeur |
+|---|---|
+| Quand | au moment où le client est **servi** (joueur ou Léa), jamais pour un client qui part sans être servi ; le hasard est tiré par le **serveur**, sans aucun lien avec les Robux (aucun achat ne change une chance) |
+| Chances par client servi | **×5 : 2 %** ; **×25 : 0,43 %** ; **×120 : 0,01 %** (1 sur 10 000) |
+| Premier pourboire | aucun avant le **6e client servi** ; le 6e en donne **toujours un** (au moins ×5) : vers **2:46** pour le joueur moyen |
+| Espacement | au plus un pourboire toutes les 6 s (les effets ne se chevauchent pas) |
+| Avec les autres multiplicateurs | « le plus fort s'applique » (coup de pouce, Fête, car doré) : jamais de produit. Un ×5 sur un client au coup de pouce ×2 vaut donc ×5, pas ×10 |
+| Plafond par palier | en **minutes de recette théorique** de la station : ×25 au plus **1,6 min**, ×120 au plus **5 min**. Un palier trop gros pour le moment est **rétrogradé** au palier du dessous (jamais payé moins que son affichage) |
+| Car doré | ×10 ; 1er car vers **8:00** (±45 s), puis **toutes les 12 min** (±45 s) |
+| Passagers du car | **max(3, arrivées par minute ÷ 5)** : 3 à 8:00, 3 à 14 skieurs/min, 11 à 52 skieurs/min ; ils arrivent d'un coup et sont **pris sur les arrivées normales** (aucun client en plus) |
+
+Le ×120 est donc **verrouillé tant qu'il vaudrait plus de 5 min de recette** : jamais avant ~30 min de jeu. C'est la façon
+de tenir « un ×120 ne doit pas acheter plus de 2 plaques d'un coup au début » : à 3 min, un ×120 vaudrait 843 € (7 min de
+recette, **11 plaques**) ; à 10 min 1,4 k € (8 min). Les plaques du début coûtent 0,3 à 0,7 min de recette chacune : aucun
+plafond raisonnable ne laisse un vrai ×120 avant le carnet.
+
+### 14.2 Ce que rapporte un pourboire en plus du client normal (joueur moyen)
+
+3 et 10 min : simulation (palier forcé à chaque client, sans plafond) ; 30 et 60 min : modèle (14 → 52 skieurs par minute,
+`ARGENT_QUI_ACCELERE` §5.1 ; courbe A' : 5 900 puis 133 500 €/s, `COURBE_EUROS_PAR_SECONDE` §5 ; ces deux valeurs sont
+recopiées, sans contrôle d'égalité).
+
+| Palier | 3 min | 10 min | 30 min | 60 min |
+|---|---|---|---|---|
+| ×5 | 23 € (0,2 min) | 34 € (0,2 min) | 59,8 k € (0,2 min) | 616 k € (0,1 min) |
+| ×25 | 169 € (1,4 min) | 264 € (1,6 min) | 359 k € (1,0 min) | 3,7 M € (0,5 min) |
+| **×120** | (843 €, 7,1 min : verrouillé) | (1,4 k €, 8,1 min : verrouillé) | **1,8 M € (5,0 min)** | **18,3 M € (2,3 min)** |
+
+**Plafond du ×120 : 5 min de recette, soit 1,8 M € à 30 min et 18,3 M € à 60 min.** À 30 min, c'est un ou deux achats
+« d'étape » (1,1 à 4 min chacun) ; à 60 min, moins d'un.
+
+### 14.3 Fréquences obtenues (joueur moyen qui sert)
+
+| Cible du créateur | Résultat |
+|---|---|
+| 1er ×5 vers 2-3 min | **2:46** (rapide 1:47, moitié 3:06, flâneur 3:15) ; il tombe toujours au 6e client |
+| Un ×25 dans les 15 premières minutes pour un joueur sur deux | **48 %** (moitié 43 %, rapide 46 %, flâneur 40 %) |
+| Un ×120 pour 1 joueur sur 10 dans sa 1re heure | **10,2 %** : débloqué à 30,2 min, ~1 075 clients servis avant 60 min |
+| ×5 sur les 11 premières minutes | environ 3 par partie ; ×25 : 0,36 par partie |
+
+Le joueur qui **ne sert jamais** n'a aucun pourboire avant Léa (11:00) : servir à la main reste un bonus (DEC-163), et Léa
+déclenche aussi les pourboires.
+
+### 14.4 Car doré : fréquence et taille
+
+- 1er car vers 8:00, **3 passagers**, **1,7 min de recette** par car ; au plus 2 plaques d'un coup. Ensuite un car toutes
+  les 12 min, de plus en plus gros (11 passagers à 52 skieurs/min) : toujours ~2 min de recette.
+- Pourquoi si petit : ×10 sur un groupe vaut vite beaucoup (12 passagers à 8:00 = 7 min de recette). Avec 3 passagers, le car
+  reste un moment à voir (3 ×10 flottants), pas une ruée vers le carnet.
+- Variantes essayées (joueur moyen, carnet, avec les pourboires) : 1er car à 5:00 avec 4 passagers : −137 s ; à 6:00 : −108
+  à −133 s ; à 7:00 : −95 s ; **à 8:00 : −58 à −61 s (retenu)** ; à 9:00 : −38 s.
+
+### 14.5 Effet moyen sur les horaires (pourboires + car, par rapport à aujourd'hui)
+
+| Joueur | Léa | Carnet | 2e guichet | Part des pourboires et du car dans les gains (0-11 min) |
+|---|---|---|---|---|
+| Moyen, sert tout | 5:34 → **−26 s** | 9:38 → **−61 s** | 10:06 → **−80 s** | 21,7 % (pourboires 8,2 %, car 13,5 %) |
+| Rapide | 4:29 → −5 s | 8:40 → −41 s | 9:09 → −53 s | 20,5 % |
+| Sert la moitié | 6:40 → −8 s | 11:14 → −117 s | 11:45 → −128 s | 22,9 % |
+| Flâneur | 6:33 → −23 s | 11:19 → −106 s | 11:41 → −114 s | 23,7 % |
+| Ne sert jamais | 11:00 → −1 s | 15:02 → −13 s | 15:30 → −13 s | 8,3 % |
+
+Le carnet du joueur moyen passe de 9:38 à **8:37**. **Cela sort de la fenêtre 9:00-12:00 de DEC-166** : les contrôles
+existants mesurent le jeu **sans** pourboire, le nouveau compare à cette référence (au plus 90 s plus tôt). Le rapide tombe à
+7:58 (minimum permis 6:45). Le moitié et le flâneur gagnent 1:45 à 2:00 : leur 2e car tombe avant leur carnet. Si le créateur
+veut garder le carnet vers 9:30, on peut repousser le 1er car à 9:00 (carnet −38 s) ou recaler les prix (§14.6, point 1).
+
+**Temps de remboursement** (repère DEC-163 : environ 2 min) : les pourboires et le car ajoutent en moyenne **+28 %** de recette
+sur les 11 premières minutes (21,7 % des gains). Le remboursement médian du début (7 min pour A', `COURBE_EUROS_PAR_SECONDE`
+§6) devient environ **5,5 min** en espérance (÷ 1,28, calcul, non simulé achat par achat). Un achat peut se rembourser en
+quelques secondes les jours de chance, mais la médiane ne descend pas à 2 min (voir `COURBE_EUROS_PAR_SECONDE` §7 : la
+pente de la courbe fixe le remboursement typique).
+
+### 14.6 Ce qui reste à décider ou à faire
+
+1. **Effet sur la durée du jeu après 15 min (non simulé jusqu'à 60 min, calcul à la main).** Les pourboires valent en moyenne
+   +18 % par client (×5 : +8 %, ×25 : +10 %, ×120 : +1 % après 30 min), le car +15 % (1,8 min de recette toutes les 12 min) :
+   **environ +33 % de recette moyenne** après le carnet. Sans recalage, la courbe A' avance d'autant : le contenu du lancement
+   finirait vers **21 h** au lieu de 28,1 h (estimation), sous la garde des 27 h. À trancher : (a) **recaler** la recette de base
+   d'un client (÷ 1,33) pour que l'espérance reste celle d'A', et garder la variance comme « moment à filmer » (recommandé, une
+   passe de l'agent économie, avant le branchement) ; (b) **accepter** l'avance et monter les prix des paliers de 33 %.
+2. **Lead** : tirage côté serveur à l'encaissement (`Random.new()` serveur, jamais un message du client) ; affichage du montant
+   réellement versé ; le garde earnRate doit tolérer un ×120 (5 min de recette, sous `largeCredit` = 40 × R_ref) ; aucun champ
+   de sauvegarde (le compteur « 6e client » se déduit des clients servis de la session).
+3. **ui-ux et art** : un effet par palier (×5 discret, ×25 pluie de billets, ×120 ralenti et son unique), car doré visible sur la
+   place (3 passagers au début : le car doit se voir sans foule).
+4. Valeurs à reprendre dans une future table `EconomyNewStart.Tips` / `GoldCar` : celles de `NS_TIPS` et `NS_GOLD` du simulateur
+   (plus un contrôle Config ↔ simulation au moment de les écrire).
