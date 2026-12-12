@@ -30,7 +30,13 @@ local S = World.StudsPerMeter
 local TILE_HINTS = { "HintTileJournal", "HintTileMap", "HintTileStation", "HintTileBuild" }
 
 local function clientModule(name: string): any
+	-- ServerStorage.ClientUI (test.project.json), sinon StarterPlayerScripts.Client.UI (place servi par default.project.json).
 	local folder = ServerStorage:FindFirstChild("ClientUI")
+	if folder == nil then
+		local scripts = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
+		local client = if scripts then scripts:FindFirstChild("Client") else nil
+		folder = if client then client:FindFirstChild("UI") else nil
+	end
 	local found = if folder then folder:FindFirstChild(name) else nil
 	if found == nil or not found:IsA("ModuleScript") then
 		warn(`[PlayTest1211.spec] UI/{name} introuvable : tests ignorés (mapper src/client/UI dans test.project.json)`)
