@@ -339,7 +339,9 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(due({}), false, "café réparé, personne encaissé")
 		Equal(due({ servedSinceCafe = 1, now = 67, playSeconds = 67 }), false, "1er client : pas encore")
-		local ok, reason = due({ servedSinceCafe = 2, now = 81, playSeconds = 81 })
+		local served = EconomyNewStart.Cinematic.ServedAfter -- 3 depuis DEC-163
+		Equal(due({ servedSinceCafe = served - 1, now = 75, playSeconds = 75 }), false, "avant le dernier client : pas encore")
+		local ok, reason = due({ servedSinceCafe = served, now = 81, playSeconds = 81 })
 		Equal(ok, true, "2e client : cinématique")
 		Equal(reason, "Served", "raison Served")
 		ok, reason = due({ servedSinceCafe = 1, now = 97, playSeconds = 97 })
@@ -351,7 +353,7 @@ return function(test: TestKit.TestFn)
 		Equal(due({ cafeAt = "none", playSeconds = 129 }), false, "avant 2:10 sans café")
 		Equal(due({ servedSinceCafe = 5, seen = true }), false, "déjà vue : jamais relancée")
 		Equal(due({ servedSinceCafe = 5, awakening = false }), false, "début fini : rien")
-		Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "Config : 2e client")
+		Equal(EconomyNewStart.Cinematic.ServedAfter, 3, "Config : 3e client (DEC-163)")
 		Equal(EconomyNewStart.Cinematic.LatestSecondsAfter, 40, "Config : 40 s")
 		Equal(EconomyNewStart.Cinematic.LatestSessionSeconds, 130, "Config : 2:10")
 	end)
@@ -986,11 +988,11 @@ return function(test: TestKit.TestFn)
 	test(
 		"DEC-145 : café acheté, clients encaissés -> AUCUNE cinématique (ancien déclencheur gardé, coupé)",
 		function()
-			Equal(EconomyNewStart.Cinematic.ServedAfter, 2, "2e client")
+			Equal(EconomyNewStart.Cinematic.ServedAfter, 3, "3e client (DEC-163)")
 			local env = beforeLiftEnv()
 			env.cafeLevel = 1
 			local state = VisitorRules.NewState(50, 0)
-			for id = 1, 3 do
+			for id = 1, 4 do
 				table.insert(state.visitors, walker(id))
 			end
 			local report = VisitorRules.NewReport()
@@ -1003,14 +1005,14 @@ return function(test: TestKit.TestFn)
 			True(VisitorRules.ServeTicket(state, env, report) ~= nil, "client avant le café")
 			Equal((NewStartRules.CinematicDue(input :: any)), false, "avant le café : pas de cinématique")
 			input.cafeAt = 70 -- CafeCrepes acheté (achetable depuis ce correctif)
-			for served = 1, 2 do
+			for served = 1, EconomyNewStart.Cinematic.ServedAfter do
 				True(VisitorRules.ServeTicket(state, env, report) ~= nil, `client {served} après le café`)
 				input.servedSinceCafe = served
 				input.now += 3
 				input.playSeconds += 3
 			end
 			local due, reason = NewStartRules.CinematicDue(input :: any)
-			True(due, "règle gardée : 2e client après le café")
+			True(due, "règle gardée : 3e client après le café")
 			Equal(reason, "Served", "raison Served")
 			-- DEC-145 : le service passe par ClientTrigger : les clients ne lancent plus rien (ni 2e client, ni 40 s, ni 2:10).
 			Equal(NewStartRules.CinematicTrigger, "Bolt", "déclencheur : réparation du téléski")
