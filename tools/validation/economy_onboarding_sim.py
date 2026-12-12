@@ -892,7 +892,7 @@ def ns_simulate(sc):
         # Accélération du 2026-12-12 soir (créateur) : facteur PERMANENT sur la recette de chaque client (produit, avant et
         # après le carnet ; Config/EconomyNewStart.SpendFactor, à brancher par le Lead). Les multiplicateurs du dessous
         # (coup de pouce, Fête, pourboire, car doré) s'appliquent par-dessus.
-        price = round(price * spend_f)
+        price = round(price * spend_f * ns_padmult(prop, bought))   # pad_mult : option C de OPTIONS_ECONOMIE_RAPIDE (1,0 par défaut)
         # DEC-162 : coup de pouce de l'ouverture, facteur sur la recette du client lu au niveau de l'arche (Welcome1 à
         # Welcome10 achetées) ; « le plus fort s'applique » avec la Fête (un seul multiplicateur de dépense).
         mult = ns_welcome(prop, bought, t)
@@ -1158,7 +1158,7 @@ def ns_simulate(sc):
             spend = (PASS_CENTS + (0.5 * fx["rental_price"] if fx["rental"] else 0) + fx["cafe_pts"] / 100 * fx["cafe_price"]
                      + (NS_BUVETTE_SHARE / 100 * NS_BUVETTE_PRICE if fx["buvette"] else 0))
             rate_at[t] = round((BASE_ARRIVALS * fx["arr"] if "Welcome1" in bought else 0) * spend * spend_f
-                               * ns_welcome(prop, bought, t))
+                               * ns_welcome(prop, bought, t) * ns_padmult(prop, bought))
         # Cinématique (CinematicTrigger) : elle attend la fin d'un achat en cours, sauf au garde-fou de session
         if cine_start is None:
             ct = fx["cafe_t"]
@@ -1246,9 +1246,30 @@ def ns_simulate(sc):
             "rate_end": round(theo_rate_per_min())}   # recette théorique/min à la fin (station figée ensuite, sans Fête)
 
 
+def ns_padmult(prop, bought):
+    """Option C (docs/design/OPTIONS_ECONOMIE_RAPIDE.md, simulation seulement) : facteur composé sur la recette d'un client,
+    produit des facteurs de `prop["pad_mult"]` ({identifiant de plaque: facteur}) pour les plaques déjà achetées. Aucun
+    facteur dans NS_PROPOSAL : 1,0, et rien ne change pour les autres scénarios."""
+    pm = prop.get("pad_mult")
+    if not pm:
+        return 1.0
+    out = 1.0
+    for pid in bought:
+        out *= pm.get(pid, 1.0)
+    return out
+
+
 def ns_welcome(prop, bought, t=0):
     """DEC-162 : coup de pouce de l'ouverture sur la recette d'un client, lu au niveau de l'arche (nombre de plaques
     Welcome achetées, 0 à 10) ; 1 dès le carnet et sans proposition (avant DEC-162). `t` : inutilisé (aucun temps)."""
+    wp = prop.get("welcome_pow")   # option B « qui s'éteint » (OPTIONS_ECONOMIE_RAPIDE) : (B0, produit des arrivées de l'arche, bêta)
+    if wp:
+        b0, a_tot, beta = wp
+        arr = 1.0
+        for pid in bought:
+            if pid.startswith("Welcome"):
+                arr *= 1 + PROPOSAL["arrivals"][pid]
+        return min(b0, max(1.0, (a_tot / arr) ** beta)) if arr > 1 else b0
     wb = prop.get("welcome")
     if not wb or "Notebook" in bought:
         return 1.0
