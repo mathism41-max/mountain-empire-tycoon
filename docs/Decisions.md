@@ -1515,3 +1515,9 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - **Client pressé** : à détailler avec le créateur avant de coder.
 - **Chamois qui coupe la file, chute comique** : en bonus, pas prioritaires.
 - **Roue de multiplicateurs** : abandonnée (nouveau système, et hasard payant possible).
+
+## DEC-168 — Courbe A' et remboursement plus court (2026-12-12, 14 h 10)
+- **A'** est retenue à la place de A. Elle est identique à A jusqu'à 30 min. Ensuite, le palier 3 arrive vers 43 min avec un saut ×2 (`COURBE_EUROS_PAR_SECONDE.md` §5). Branchement demain, avec relecture et une passe `economy_curve_b_sim --write`.
+- **Remboursement :** il faut nettement baisser le temps de remboursement de chaque achat, pour se rapprocher d'environ 2 min (repère DEC-163). La piste des bonus ×2 tous les 10 niveaux de chaque ligne est d'abord simulée.
+- **Exception :** les gros achats de fin de partie (grand chalet, chalets et hôtels 2 et 3) gardent une attente un peu plus longue.
+- **Carnet à 9 min 38 :** en attente de validation par le créateur.
