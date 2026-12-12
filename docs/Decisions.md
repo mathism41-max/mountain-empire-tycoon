@@ -1467,3 +1467,11 @@ Le temps libéré va aux animations, effets et sons.
 4. Le bonus « jouer à deux » est gardé avec « inviter un ami ».
 Détail : `docs/design/SORTIE_ALLEGEE.md`.
 - Exception du créateur (2026-12-11, 13:47 UTC) : la motoneige sort au lancement avec 3 habillages (SnowmobFlames Épique, SnowmobChrome Légendaire, SnowmobileAurora Divin) : 43 objets. SnowmobEmber reste en mise à jour. Garde DEC-120 reformulée : au plus 10 % des réguliers ont fini la liste avant la 1re mise à jour (semaine 12 au plus tard).
+
+## DEC-162 — Retours du test PS5 des cousins (2026-12-12, décisions du créateur)
+Test du nouveau début par 2 joueurs (l'un à l'aise, l'autre en difficulté) : jeu jugé lent, ils ne savaient ni quoi faire ni où aller, et n'ont pas vu les menus.
+- **Correctifs directs** (bugs clairs) : pas bleus continus et fluides ; un seul cadre Acheter/Améliorer à la fois ; panneaux des plaques ~30 % plus petits ; écran grisé de présentation pour chaque bouton révélé ; passants qui contournent le grand sapin ; cinématique « L'héritage » : poteaux visibles, Steve assis sur le banc.
+- **Argent du début** : ×2 (« 2 fois plus de visiteurs »), en gardant le rythme des achats ; revoir le prix de départ de certains bâtiments, dont le café. Valeurs fixées par l'agent économie et vérifiées par les simulateurs.
+- **Gains par minute** affichés en grand sous l'argent, avec un petit effet satisfaisant quand le compteur augmente.
+- **Village** : finir d'abord ce qui était prévu, puis trancher.
+- **Coffre** : ouverture encore trop courte ; les effets ressemblent à de simples lumières, pas à de vraies lueurs ou auras. Objet invisible : normal pour l'instant. Plus tard : envoyer au créateur une vidéo de l'animation actuelle avec des solutions pour la luminosité.
