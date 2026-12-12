@@ -12,6 +12,7 @@
 -- géométrie : Turn = rot + fineRot / 15 (BuildGeometry.YawOf accepte un cran fractionnaire).
 
 local Customization = require(script.Parent.Parent.Config.Customization)
+local Features = require(script.Parent.Parent.Config.Features)
 local Limits = require(script.Parent.Parent.Config.Limits)
 
 local PALETTE_SIZE = #Customization.Palette
@@ -52,6 +53,19 @@ end
 -- Genre recolorable (BuildingKind ou "TBar") ?
 function CustomizeRules.CanRecolor(kind: unknown): boolean
 	return typeof(kind) == "string" and Customization.Recolorable[kind] == true
+end
+
+-- DEC-166 : le choix des couleurs est-il ouvert au joueur (drapeau Config/Features.BuildingColors) ? `enabled`
+-- remplace le drapeau (tests : les deux modes sont vérifiés).
+function CustomizeRules.ColorsEnabled(enabled: boolean?): boolean
+	local on = if enabled == nil then Features.BuildingColors else enabled
+	return on == true
+end
+
+-- DEC-166 : le choix des couleurs est-il PROPOSÉ pour cet objet (touche R3 / C, bouton tactile « Couleurs ») ? Faux
+-- quand le drapeau est éteint, quel que soit l'objet. `kind` accepte "Lift" (téléski visé, recoloré comme "TBar").
+function CustomizeRules.ColorsOffered(kind: unknown, enabled: boolean?): boolean
+	return CustomizeRules.ColorsEnabled(enabled) and CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind)
 end
 
 -- Couleurs « touche personnelle » : au moins un emplacement avec une couleur de la PALETTE (une valeur relue hors

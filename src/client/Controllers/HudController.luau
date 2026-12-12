@@ -934,8 +934,8 @@ local function refreshBuild()
 		-- Conduite de la dameuse : l'écran de conduite (UI/GroomerScreen) a ses propres boutons.
 		touchColumn.Visible = status.ready and device == "Touch" and not driving
 	end
-	local recolorable = status.hoverKind ~= nil
-		and CustomizeRules.CanRecolor(if status.hoverKind == "Lift" then "TBar" else status.hoverKind)
+	-- DEC-166 : bouton « Couleurs » caché quand Config/Features.BuildingColors est éteint (ColorsOffered lit le drapeau).
+	local recolorable = status.hoverKind ~= nil and CustomizeRules.ColorsOffered(status.hoverKind)
 	for name, button in touchButtons do
 		if name == "ToggleBuild" then
 			button.Visible = status.mode == "Explore" and not status.blocked
