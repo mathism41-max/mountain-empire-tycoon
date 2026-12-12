@@ -101,6 +101,13 @@
 --   reste ; avant la 1re embauche, env.counter.queueCap = Patience.QueueVisibleMax remplace la pause des arrivées
 --   (pauseAt nil) : au-delà, le plus ancien part skier avec sa seule part. Même total par client servi qu'avant : la
 --   garde « earnRate » ne voit pas plus d'argent par client.
+-- - Retour sur sa station (demande du créateur, 2026-12-12) : un profil qui a déjà accueilli des skieurs
+--   (VisitorRules.ShouldWarmStart) retrouve sa station PEUPLÉE à la 1re seconde ouverte de la session (dans les 120 s) :
+--   VisitorRules.WarmStart (réchauffage de 360 pas, bilan jeté). AUCUN crédit, aucune statistique, réputation et étoiles
+--   inchangées : les gains hors ligne (OfflineService) restent la seule compensation de l'absence ; les skieurs posés ont
+--   déjà payé leur forfait (ils ne le repaient pas) et paient leurs dépenses à venir (café, bar). Guichet vide. Gains
+--   par minute : régime du réchauffage (affichage) ; IncomePerMinute n'est pas publié avant (pas de « 0 » puis hausse
+--   fêtée). Nouveau profil : vide, comme avant.
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -194,6 +201,10 @@ type Sim = {
 	padSkiersPending: { number }?, -- v1.4 : clients d'une plaque à ajouter à la prochaine seconde ouverte
 	queueLongSince: number?, -- U1 (aide « + capacité ») : os.clock() du début de la file longue du téléski
 	startedAt: number, -- os.time() de la création de la simulation (début de session ; clients de l'ouverture, QA m2)
+	-- Retour sur sa station (2026-12-12) : profil qui a déjà accueilli des skieurs, station pas encore peuplée
+	-- (VisitorRules.WarmStart à la 1re seconde ouverte, dans VisitorRules.WarmStartWindow s) ; nil ensuite.
+	warmPending: boolean?,
+	warmPlaced: number?, -- skieurs simulés posés par le réchauffage (diagnostic MET_Debug)
 }
 
 export type CounterView = {
@@ -579,7 +590,11 @@ local function publishAttributes(sim: Sim)
 	local state = sim.state
 	player:SetAttribute(PATTR.Reputation, math.round(state.reputation * 10) / 10)
 	player:SetAttribute(PATTR.Stars, state.stars)
-	player:SetAttribute(PATTR.IncomePerMinute, VisitorRules.IncomePerMinute(state))
+	-- Retour sur sa station : pas de « 0 » avant le réchauffage (la 1re valeur lue par le HUD est le régime, affichée
+	-- sans effet de hausse : UI/IncomeLineRules « First »).
+	if not sim.warmPending then
+		player:SetAttribute(PATTR.IncomePerMinute, VisitorRules.IncomePerMinute(state))
+	end
 	player:SetAttribute(PATTR.VisitorCount, #state.visitors)
 	-- Phase 3 : notes (affichage seulement, NoteRules ; aucun argent).
 	local env = sim.env
@@ -805,11 +820,30 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 		end
 		sim.running = false
 		sim.padSkiersPending = nil -- v1.4 : station fermée, le client de la plaque ne vient pas (comme l'ouverture)
+		-- Retour sur sa station : pas ouverte dans la fenêtre (reconstruction trop longue, station fermée) : rien.
+		if sim.warmPending and not VisitorRules.ShouldWarmStart(1, os.time() - sim.startedAt) then
+			sim.warmPending = nil
+		end
 		publishAttributes(sim)
 		return nil
 	end
 	sim.running = true
 	local state = sim.state
+	-- Retour sur sa station (demande du créateur, 2026-12-12) : à la 1re seconde ouverte d'un profil qui revient, la
+	-- station démarre peuplée comme en régime établi (VisitorRules.WarmStart : bilan jeté, AUCUN crédit ni statistique ;
+	-- les gains hors ligne restent la seule compensation de l'absence). Une fois par session, avant tout le reste.
+	if sim.warmPending then
+		sim.warmPending = nil
+		if VisitorRules.ShouldWarmStart(data.stats.skiersWelcomed, os.time() - sim.startedAt) then
+			local started = os.clock()
+			sim.warmPlaced = VisitorRules.WarmStart(state, env)
+			print(
+				`[Visitor] Retour de {player.UserId} : station peuplée ({sim.warmPlaced} skieurs simulés, `
+					.. `{VisitorRules.Present(state)} présents, {Format.Money(VisitorRules.IncomePerMinute(state))}/min `
+					.. `affichés, aucun crédit) en {math.floor((os.clock() - started) * 10000 + 0.5) / 10} ms`
+			)
+		end
+	end
 	local report: StepReport = VisitorRules.NewReport()
 	-- U1 (ACCUEIL_10_MIN §3.5 point 2) : à l'ouverture (plaque OpenTBar achetée il y a moins d'une minute), 3 skieurs
 	-- équipés déjà en route vers le guichet (6, 14 et 22 s). Une fois par session, à la 1re seconde ouverte.
@@ -1038,6 +1072,8 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		arrivalsShown = 0,
 		arrivalsBaseShown = 0,
 		startedAt = os.time(),
+		-- Retour sur sa station : profil qui a déjà accueilli des skieurs (nouveau profil : vide, comme avant).
+		warmPending = if VisitorRules.ShouldWarmStart(data.stats.skiersWelcomed, 0) then true else nil,
 		padSkiersSent = {},
 		leftAt = 0,
 		groomLoss = GroomerRules.NewLossMeter(),
@@ -1094,6 +1130,7 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 	local income = VisitorRules.IncomePerMinute(state)
 	return {
 		running = sim.running,
+		warmPlaced = sim.warmPlaced, -- retour sur sa station : skieurs simulés posés au réchauffage (nil : aucun)
 		timeScale = timeScale,
 		tick = state.tick,
 		env = table.clone(sim.env),
@@ -1308,6 +1345,7 @@ function VisitorService.ResetProfileForDebug(player: Player): boolean
 		sim.packet = nil
 		sim.padSkiersSent = {} -- v1.4 : profil remis à zéro (Studio) : Welcome3 rachetable, son client renvoyé
 		sim.padSkiersPending = nil
+		sim.warmPending = nil -- profil remis à zéro : la station ne sera plus peuplée au réveil (nouveau profil)
 		publishAttributes(sim)
 	else
 		player:SetAttribute(PATTR.Reputation, data.reputation)

@@ -261,6 +261,7 @@ local EXPECTED_SPECS = {
 	"SessionLock.spec",
 	"SaveBanner.spec", -- 2026-12-11 : bandeau « sauvegarde en attente » (ui-ux)
 	"StartupLoad.spec", -- 2026-12-11 : chargement du début de 20 à 25 s (phases, barre, durée, relais du voile)
+	"WarmStart.spec", -- 2026-12-12 : retour sur sa station peuplée (VisitorRules.WarmStart), nouveau profil vide, aucun crédit
 }
 
 return function(): boolean

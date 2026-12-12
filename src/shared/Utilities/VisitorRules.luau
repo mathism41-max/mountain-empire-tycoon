@@ -81,6 +81,18 @@
 -- - avant la 1re embauche (env.counter.queueCap, pauseAt nil) : plus de pause des arrivées ; quand la file dépasse
 --   queueCap, le plus ancien part skier comme un client servi (satisfaction normale, ni LostVisitor ni counterLeft),
 --   sans verser de reste (report.autoLeft).
+-- Retour sur sa station (demande du créateur, 2026-12-12 : « quand on revient, les skieurs retombent à 0 ») :
+-- - ShouldWarmStart : seulement un profil qui a déjà accueilli des skieurs (stats.skiersWelcomed > 0), dans les
+--   WarmStartWindow premières secondes de la session ; un nouveau profil démarre vide, comme avant ;
+-- - WarmStart : la station déjà ouverte démarre PEUPLÉE comme en régime établi : WarmStartSteps pas de la VRAIE
+--   simulation (mêmes règles, mêmes plafonds MaxSimulated et CounterWalkersMax) sur une copie de l'environnement
+--   (neige copiée, remontées en marche, guichet tenu si personne n'est embauché), bilan JETÉ : aucun argent, aucune
+--   statistique, réputation, étoiles, dette du car d'Émile et groupes en attente remis comme avant. Ne restent que
+--   les clients qui ont DÉJÀ payé leur forfait (file des remontées, remontées, pistes, café, terrasse, sortie) et les
+--   clients agrégés présents ; marcheurs, file du guichet, location et demi-tours sont retirés (le guichet démarre
+--   vide). Les gains par minute (recentCents) gardent les 60 derniers pas du réchauffage : débit plausible tout de
+--   suite, sans rien créditer (affichage seulement). Les dépenses à venir (café, bar, terrasse) sont payées
+--   normalement ; le forfait, jamais une 2e fois.
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -133,11 +145,21 @@ local GROUP_PENDING_MAX = 60
 local GROUP_RELEASE_PER_STEP = 30
 local SHARED_MOVES_MAX = 4
 local SIGNATURE_RULES = EconomyProgression.Tree.SignatureRules
+-- Retour sur sa station (2026-12-12) : pas de réchauffage (6 min : plus que la présence des agrégés, 270 s, et que le
+-- séjour d'un skieur simulé sur une station courante), au plus WARM_START_MAX_STEPS ; fenêtre après l'arrivée du
+-- joueur (reconstruction de la station au chargement) ; débit du guichet tenu pendant le réchauffage quand personne
+-- n'est embauché (le joueur encaisse lui-même en jeu).
+local WARM_START_STEPS = 360
+local WARM_START_MAX_STEPS = 600
+local WARM_START_WINDOW = 120
+local WARM_STAFF_PER_MINUTE = 600
 
 local VisitorRules = {}
 
 VisitorRules.IncomeWindow = INCOME_WINDOW
 VisitorRules.CounterWalkersMax = COUNTER_WALKERS_MAX
+VisitorRules.WarmStartSteps = WARM_START_STEPS
+VisitorRules.WarmStartWindow = WARM_START_WINDOW
 
 -- ===== Valeurs dérivées de la Config =====
 
@@ -1495,6 +1517,93 @@ function VisitorRules.AddOpeningSkiers(state: SimState, seconds: { number }): nu
 		end
 	end
 	return added
+end
+
+-- ===== Retour sur sa station (demande du créateur, 2026-12-12) =====
+
+-- Client qui n'a PAS encore payé son forfait (marche, guichet, location), qui repart (demi-tour), ou marcheur agrégé :
+-- retiré après le réchauffage. Tous les autres l'ont payé pendant le réchauffage (bilan jeté).
+local function beforePass(visitor: VisitorRecord): boolean
+	local stage = visitor.stage
+	return visitor.ghost == true
+		or stage == S.WalkIn
+		or stage == S.TicketQueue
+		or stage == S.RentalQueue
+		or stage == S.Renting
+		or stage == S.LeaveLost
+end
+
+-- Station à peupler au retour : profil qui a déjà accueilli au moins un skieur (un nouveau profil démarre vide), et
+-- seulement dans les WarmStartWindow premières secondes de la session (station reconstruite au chargement). Valeurs
+-- invalides : non.
+function VisitorRules.ShouldWarmStart(skiersWelcomed: unknown, sessionSeconds: unknown): boolean
+	if typeof(skiersWelcomed) ~= "number" or skiersWelcomed ~= skiersWelcomed or skiersWelcomed < 1 then
+		return false
+	end
+	if typeof(sessionSeconds) ~= "number" or sessionSeconds ~= sessionSeconds then
+		return false
+	end
+	return sessionSeconds >= 0 and sessionSeconds <= WARM_START_WINDOW
+end
+
+-- Peuple une station OUVERTE encore vide comme en régime établi (voir l'en-tête) : `steps` pas de la vraie simulation
+-- (défaut WarmStartSteps, au plus WARM_START_MAX_STEPS) sur une copie de l'environnement, bilan jeté. Renvoie le
+-- nombre de skieurs simulés gardés (0 : rien fait : station fermée ou téléski pas encore accordé, état déjà peuplé).
+-- AUCUN argent : rien n'est renvoyé ni crédité ; réputation, étoiles, dette du car d'Émile et groupes en attente sont
+-- remis comme avant ; seule la fenêtre des gains par minute (affichage) garde le régime du réchauffage.
+function VisitorRules.WarmStart(state: SimState, env: StationEnv, steps: number?): number
+	if not env.open or env.liftClosed == true or not VisitorRules.CanRun(env) then
+		return 0
+	end
+	if #state.visitors > 0 or #state.ticketQueue > 0 or state.ghostPresent > 0 then
+		return 0 -- déjà peuplée : jamais deux fois
+	end
+	local wanted = if typeof(steps) == "number" and steps == steps then steps else WARM_START_STEPS
+	local count = math.clamp(math.floor(wanted), 0, WARM_START_MAX_STEPS)
+	if count <= 0 then
+		return 0
+	end
+	-- Copie : la neige de travail de la seconde n'est pas usée ; remontées en marche (une dameuse en route arrêtera la
+	-- file ensuite, comme en jeu) ; guichet sans employé tenu (en jeu, le joueur encaisse lui-même).
+	local warm = table.clone(env)
+	warm.liftsPaused = nil
+	warm.snow = table.clone(env.snow)
+	local chair = env.chair
+	if chair then
+		local chairCopy = table.clone(chair)
+		chairCopy.snow = if chair.snow == env.snow then warm.snow else table.clone(chair.snow)
+		warm.chair = chairCopy
+	end
+	local counter = env.counter
+	if counter and not (counter.staffPerMinute > 0) then
+		local held = table.clone(counter)
+		held.staffPerMinute = WARM_STAFF_PER_MINUTE
+		warm.counter = held
+	end
+	local reputation, stars = state.reputation, state.stars
+	local debt, pending, vehicle = state.arrivalDebt, state.groupPending, state.groupVehicle
+	state.arrivalDebt, state.groupPending = nil, nil -- le car d'Émile et les groupes arrivent ensuite, en vrai
+	local report = VisitorRules.NewReport() -- jeté : ni argent, ni statistique, ni annonce
+	for _ = 1, count do
+		VisitorRules.Step(state, warm, report)
+	end
+	state.reputation, state.stars = reputation, stars
+	state.arrivalDebt, state.groupPending, state.groupVehicle = debt, pending, vehicle
+	-- Guichet vide au retour : ses clients (et leur argent « en attente » du compteur) disparaissent avec les marcheurs.
+	for _, visitor in state.ticketQueue do
+		uncountAtCounter(state, visitor)
+		visitor.autoPaid = nil
+	end
+	table.clear(state.ticketQueue)
+	table.clear(state.rentalQueue)
+	state.rentalBusy = 0
+	state.staffAcc = 0
+	for index = #state.visitors, 1, -1 do
+		if beforePass(state.visitors[index]) then
+			table.remove(state.visitors, index)
+		end
+	end
+	return #state.visitors
 end
 
 -- Skieurs du car d'Émile pas encore repris sur les arrivées (0 = la cloche peut resservir, SignatureRules.RingBell).
