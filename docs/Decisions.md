@@ -1505,5 +1505,5 @@ Demande du créateur : Léa « un tout petit peu plus tôt », juste milieu entr
 - **Courbe A** (DEC-093, « l'argent qui accélère ») validée : branchement demain par le Lead, avec relecture par un 2e agent. Les 12 premières minutes ne changent pas.
 - **2e guichet après le carnet**, pour supprimer le temps mort vers 11 min.
 - **Téléski** : une seule plaque au sol, `TBar1`, payable vers 2 min 40. Location 4 750 €, 2e guichet 14 500 € (remplace les 13 000 € de DEC-164). Ensuite, plus aucune plaque autour du téléski : on améliore par le menu Améliorer, à sa guise.
-- **Menu Améliorer de chaque objet** : les améliorations se dévoilent au fil des achats. Le principe est à valider avec le créateur avant de coder.
+- **Menu Améliorer de chaque objet**, sur tous les bâtiments : on voit les 3 prochaines améliorations, puis une carte verrouillée « ? ». Chaque achat révèle la suivante avec une petite animation. La fin de partie sera revue plus tard ; priorité aux 15 premières minutes.
 - **Choix des couleurs des bâtiments** : désactivé sur tous les bâtiments. Le code est gardé, rien n'est supprimé.
