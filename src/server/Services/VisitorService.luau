@@ -1042,6 +1042,22 @@ end
 
 -- ===== API publique =====
 
+-- DEC-162 (diagnostic) : plaques achetées pendant cette session -> secondes depuis la création de la simulation.
+local function padSecondsOf(data: PlayerData, startedAt: number): { [string]: number }
+	local out: { [string]: number } = {}
+	local onboarding = (data :: any).onboarding
+	local pads = if typeof(onboarding) == "table" then onboarding.pads else nil
+	if typeof(pads) ~= "table" then
+		return out
+	end
+	for id, boughtAt in pads do
+		if typeof(id) == "string" and typeof(boughtAt) == "number" and boughtAt >= startedAt then
+			out[id] = boughtAt - startedAt
+		end
+	end
+	return out
+end
+
 function VisitorService.GetDebugState(player: Player): { [string]: any }?
 	local sim = sims[player]
 	local profile = PlayerDataService.GetProfile(player)
@@ -1089,6 +1105,11 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		cents = profile.Data.cents,
 		totals = table.clone(sim.totals),
 		groomLoss = VisitorService.GetGroomLoss(player), -- DEC-085 (§8.1)
+		-- DEC-162 : coup de pouce de l'ouverture (facteur, niveau de l'arche, multiplicateur appliqué aux clients) et
+		-- secondes entre la création de la simulation (début de session) et l'achat de chaque plaque de CETTE session.
+		welcome = BoostService.GetWelcomeDebug(player),
+		counterSpend = if sim.env.counter then sim.env.counter.spendMultiplier else 1,
+		padSeconds = padSecondsOf(profile.Data, sim.startedAt),
 	}
 end
 

@@ -1,5 +1,5 @@
 --!strict
--- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart (allumé par défaut le 2026-12-11 ; base des tests : ancien début forcé par RunAll), contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone) ; lot 4 : parcours des plaques (NewStartProgression), téléski accordé, file d'avant l'ouverture (VisitorRules, liftClosed), Rental_N et Shop_N, HireFirst réservé, primes affichées. Propriétaire : lead-luau-developer.
+-- NewStart.spec : nouveau début (DEC-137, DEC-139, DEC-140), lots 0 et 1 : drapeau Config/Features.NewStart (allumé par défaut le 2026-12-11 ; base des tests : ancien début forcé par RunAll), contrat Types/NewStart (listes, identifiants sauvegardés) ; lot 1 : drapeau éteint, chaque accesseur de Utilities/NewStartLayout rend les ANCIENNES valeurs ; drapeau forcé (SetTestOverride), positions, zones Lift, ligne fixe, fin de piste, plaques, décors décalés, vestige déplacé ; navette (ShuttleRules), skieurs de l'ouverture et client du café (WelcomeRules), skieurs équipés (VisitorRules.NeedsRentalAt), déclencheur de la cinématique (NewStartRules) ; lot 2 : arche à niveaux (ArchRules), primes DEC-143 (NewStartEconomy), voie et modèles de la navette ; lot 11 : chalet dans l'arbre (NewStartLayout.TreeSpot, V1Rules : sites proposés, boîte InsideZone) ; lot 4 : parcours des plaques (NewStartProgression), téléski accordé, file d'avant l'ouverture (VisitorRules, liftClosed), Rental_N et Shop_N, HireFirst réservé, primes affichées ; DEC-162 : prix de pose (PadPrices) et coup de pouce de l'ouverture (NewStartRules.WelcomeBoost). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -452,7 +452,11 @@ return function(test: TestKit.TestFn)
 		Equal(if hire then hire.reward else nil, EconomyNewStart.Objectives.HireFirst, "HireFirst 2 500 €")
 		Equal(if hire then hire.condition else nil, "StaffHired", "condition")
 		Nil(NewStartEconomy.Objective("TraceSlope", true), "prime inchangée : Config/Economy")
-		Equal(NewStartEconomy.BuvettePrice(true), EconomyNewStart.PadPrices.MulledWineStand, "buvette 9 000 €")
+		Equal(
+			NewStartEconomy.BuvettePrice(true),
+			EconomyNewStart.PadPrices.MulledWineStand,
+			`buvette {EconomyNewStart.PadPrices.MulledWineStand} € (Config)`
+		)
 		local oldCafe = EconomyRules.GetObjective("BuildCafe")
 		Equal(
 			EconomyNewStart.Objectives.BuildCafe + EconomyNewStart.Objectives.HireFirst,
@@ -649,11 +653,11 @@ return function(test: TestKit.TestFn)
 		end
 		local rental = PadRules.Spec("RentalCabin", cfg)
 		Equal(if rental then rental.spot else nil, "Rental_N", "location sur Rental_N")
-		-- Buvette : plaque simple, MulledWineStand sur Shop_N, 9 000 €.
+		-- Buvette : plaque simple, MulledWineStand sur Shop_N, prix de EconomyNewStart.PadPrices.MulledWineStand.
 		local buvette = NewStartProgression.Spec("Buvette", true)
 		True(buvette ~= nil, "plaque Buvette")
 		if buvette then
-			Equal(buvette.price, EconomyNewStart.PadPrices.MulledWineStand, "9 000 €")
+			Equal(buvette.price, EconomyNewStart.PadPrices.MulledWineStand, `{buvette.price} € (Config)`)
 			Equal(buvette.price, NewStartEconomy.BuvettePrice(true), "même prix que NewStartEconomy")
 			Equal(buvette.effect, "Build", "pose")
 			Equal(buvette.target, "MulledWineStand", "genre")
@@ -1138,4 +1142,116 @@ return function(test: TestKit.TestFn)
 			end)
 		end
 	)
+
+	-- DEC-162 (NOUVEAU_DEBUT_ECONOMIE §12.3, §12.6 point 3) : tout PadPrices appliqué par identifiant de plaque.
+	test("DEC-162 : prix de pose du nouveau départ (PadPrices) et maintien de 0,5 s au-delà de 5 000 €", function()
+		local priced: { [string]: boolean } = {}
+		for key, price in EconomyNewStart.PadPrices :: any do
+			local id = if key == NewStartProgression.BuvetteKind then NewStartProgression.BuvettePad else key
+			priced[id] = true
+			local spec = NewStartProgression.Spec(id, true)
+			True(spec ~= nil, `{id} : plaque du nouveau début`)
+			if spec then
+				Equal(spec.price, price, `{id} : prix de PadPrices ({price} €)`)
+				Equal(spec.holdSeconds, if price > 5_000 then 0.5 else 0, `{id} : maintien recalculé`)
+			end
+			local old = PadRules.Spec(id)
+			local off = NewStartProgression.Spec(id, false)
+			if old then
+				Equal(if off then off.price else nil, old.price, `{id} : drapeau éteint, prix de la Config`)
+				Equal(if off then off.holdSeconds else nil, old.holdSeconds, `{id} : drapeau éteint, maintien`)
+			else
+				Nil(off, `{id} : drapeau éteint, pas de plaque`)
+			end
+		end
+		-- Aucune autre plaque ne change de prix (arche, pastilles de ligne : DEC-137 point 4).
+		for _, spec in NewStartProgression.Config(true).Pads do
+			local old = PadRules.Spec(spec.id)
+			if not priced[spec.id] and old then
+				Equal(spec.price, old.price, `{spec.id} : prix inchangé`)
+			end
+		end
+	end)
+
+	-- DEC-162 (§12.1, §12.6 points 1 et 2) : coup de pouce de l'ouverture lu au niveau de l'arche.
+	test("DEC-162 : coup de pouce ×2 au départ, décroissant avec l'arche, 1 au carnet et drapeau éteint", function()
+		local boosts = EconomyNewStart.WelcomeBoost
+		-- Forme du jeu : le panneau d'accueil est une installation fixe (pastilles sous la clé « WelcomeSign », aucun
+		-- bâtiment) ; la ligne d'apparence « Look » rangée sous la même clé ne compte pas dans le niveau de l'arche.
+		local function profile(level: number?, phase: string?): any
+			return {
+				onboarding = if phase then { phase = phase, pads = {} } else nil,
+				station = { buildings = {}, lifts = {} },
+				upgrades = { WelcomeSign = { Ads = level, Look = 2 } },
+			}
+		end
+		local start = NewStartRules.WelcomeBoostOf(profile(nil, "Awakening"), true)
+		Equal(start, boosts[1], "départ : WelcomeBoost[1]")
+		Equal(NewStartRules.ArchLevel(profile(3, "Awakening")), 3, "installation fixe lue, ligne Look exclue")
+		Equal(
+			NewStartRules.ArchLevel({
+				station = { buildings = {} },
+				upgrades = { WelcomeSign = { Ads = 2, Partners = 1 } },
+			}),
+			3,
+			"lignes de l'arche additionnées (Welcome1 à Welcome10 sur plusieurs lignes)"
+		)
+		Near(start, 2, 1e-9, "×2 au départ (DEC-162)")
+		local previous = start
+		for level = 1, 12 do
+			local factor = NewStartRules.WelcomeBoostOf(profile(level, "Awakening"), true)
+			Equal(factor, boosts[math.min(level, 10) + 1], `arche {level} : WelcomeBoost[min(niveau, 10) + 1]`)
+			True(factor <= previous, `arche {level} : jamais en hausse ({factor} <= {previous})`)
+			True(factor >= 1, `arche {level} : jamais sous 1`)
+			previous = factor
+		end
+		True(NewStartRules.WelcomeBoostOf(profile(2, "Awakening"), true) < start, "baisse à l'achat des panneaux")
+		Equal(NewStartRules.WelcomeBoostOf(profile(10, "Awakening"), true), 1, "arche 10 : ×1")
+		Equal(NewStartRules.WelcomeBoostOf(profile(0, "FreeBuild"), true), 1, "carnet acheté : 1")
+		Equal(NewStartRules.WelcomeBoostOf(profile(0, "Awakening"), false), 1, "drapeau éteint : 1")
+		Equal(NewStartRules.WelcomeBoostOf(profile(0, nil), true), 1, "sans onboarding (ancien profil) : 1")
+		Equal(NewStartRules.WelcomeBoostOf(nil, true), 1, "profil absent : 1")
+		Equal(NewStartRules.WelcomeBoost({ on = true, notebook = false, archLevel = 0 / 0 }), 1, "niveau NaN : 1")
+		Equal(NewStartRules.WelcomeBoost({ on = true, notebook = false, archLevel = -3 }), boosts[1], "niveau < 0 : 0")
+
+		-- Recette « Customer » seulement : par le multiplicateur des clients (counter.spendMultiplier = max(Fête,
+		-- boosts, coup de pouce)), donc le forfait payé ET les gains par minute (comptés à l'arrivée au guichet).
+		local function incomeWith(multiplier: number): (number, number)
+			local env = beforeLiftEnv()
+			env.counter.spendMultiplier = multiplier
+			local state = VisitorRules.NewState(50, 0)
+			for id = 1, 2 do
+				table.insert(state.visitors, walker(id))
+			end
+			local report = VisitorRules.NewReport()
+			for _ = 1, 30 do
+				VisitorRules.Step(state, env, report)
+			end
+			return VisitorRules.IncomePerMinute(state), VisitorRules.TicketPrice(env, false)
+		end
+		local plain, plainPrice = incomeWith(1)
+		local boosted, boostedPrice = incomeWith(math.max(1, start))
+		Equal(boostedPrice, math.floor(plainPrice * start + 0.5), "forfait × coup de pouce")
+		Equal(boosted, 2 * boostedPrice, "€/min : les 2 clients au guichet au prix × coup de pouce")
+		Near(boosted, plain * start, 2, "€/min ×2 au départ")
+
+		-- Garde earnRate : le coup de pouce compte comme le boost actif (seuil relevé), sinon un joueur normal la déclenche.
+		local base = { level = 1, treeShare = 0, night = false, rush = false, bus = false }
+		local function threshold(spend: number): number
+			local input = table.clone(base) :: any
+			input.spendMultiplier = spend
+			return EconomyRules.EarnRateThresholdCents(input)
+		end
+		True(threshold(start) > threshold(1), "garde earnRate : seuil relevé par le coup de pouce")
+
+		-- Jamais sur les primes : les primes du nouveau début restent celles de la Config (le facteur n'est lu que par
+		-- BoostService pour la dépense des clients ; ObjectiveService verse Config/EconomyNewStart.Objectives).
+		for id, reward in EconomyNewStart.Objectives :: any do
+			local objective = NewStartEconomy.Objective(id, true) or EconomyRules.GetObjective(id)
+			True(objective ~= nil, `{id} : prime connue`)
+			if objective and NewStartEconomy.Objective(id, true) then
+				Equal(objective.reward, reward, `{id} : prime de la Config, sans coup de pouce`)
+			end
+		end
+	end)
 end

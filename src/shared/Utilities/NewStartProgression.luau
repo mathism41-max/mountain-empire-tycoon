@@ -1,5 +1,5 @@
 --!strict
--- NewStartProgression : parcours des plaques du nouveau début (lot 4, NOUVEAU_DEBUT_ECONOMIE §5, plan précis §4) : ordre conseillé de Config/EconomyNewStart.Order (mêmes identifiants, mêmes prix), téléski ACCORDÉ par la fin de la cinématique (OpenTBar, jamais une plaque au sol), location sur Rental_N, buvette de la place (plaque « Buvette », 9 000 €), garage et dameuse hors du début. Propriétaire : lead-luau-developer.
+-- NewStartProgression : parcours des plaques du nouveau début (lot 4, NOUVEAU_DEBUT_ECONOMIE §5, plan précis §4) : ordre conseillé de Config/EconomyNewStart.Order (mêmes identifiants, mêmes prix), téléski ACCORDÉ par la fin de la cinématique (OpenTBar, jamais une plaque au sol), location sur Rental_N, buvette de la place (plaque « Buvette », prix de EconomyNewStart.PadPrices.MulledWineStand), prix de pose du nouveau départ (DEC-162 : tout PadPrices), garage et dameuse hors du début. Propriétaire : lead-luau-developer.
 --
 -- RÈGLE ABSOLUE : drapeau éteint (`on` faux), Config(on) rend EXACTEMENT Config/EconomyProgression (même table) :
 -- rien ne change pour le joueur ni pour les profils existants. Module PUR : `on` est passé par l'appelant
@@ -53,7 +53,7 @@ NewStartProgression.GrantFallbackEnabled = false
 NewStartProgression.BoltAfterPad = "CafeCrepes"
 
 local OLD_RENTAL_SPOT = "Rental_A"
-local HOLD_ABOVE = 5_000 -- même règle que la Config : maintien de 0,5 s au-delà de 50 €
+local HOLD_ABOVE = 5_000 -- même règle que la Config : maintien de 0,5 s au-delà de 5 000 € (DEC-126 : euros entiers)
 
 local BEFORE_LIFT: { [string]: boolean } = {}
 for _, id in EconomyNewStart.BeforeLift do
@@ -61,9 +61,20 @@ for _, id in EconomyNewStart.BeforeLift do
 end
 table.freeze(BEFORE_LIFT)
 
+-- DEC-162 (NOUVEAU_DEBUT_ECONOMIE §12.3, §12.6 point 3) : prix de pose du nouveau départ, par identifiant de plaque
+-- (Config/EconomyNewStart.PadPrices ; la clé MulledWineStand vaut pour la plaque « Buvette », lue par buvetteSpec).
+-- Prix absent, pas un entier positif fini : prix de la Config. Maintien recalculé : 0,5 s au-delà de HOLD_ABOVE.
+local function newStartPrice(id: string): number?
+	local price = (EconomyNewStart.PadPrices :: any)[id]
+	if typeof(price) ~= "number" or price ~= price or price <= 0 or price == math.huge or price % 1 ~= 0 then
+		return nil
+	end
+	return price
+end
+
 -- Plaque « Buvette » : genre MulledWineStand posé sur Shop_N au prix du nouveau départ (DEC-143 point 1).
 local function buvetteSpec(): PadSpec
-	local price = EconomyNewStart.PadPrices.MulledWineStand
+	local price = newStartPrice(NewStartProgression.BuvetteKind) or EconomyNewStart.PadPrices.MulledWineStand
 	return table.freeze({
 		id = NewStartProgression.BuvettePad,
 		lane = "Work",
@@ -75,13 +86,22 @@ local function buvetteSpec(): PadSpec
 	} :: any) :: PadSpec
 end
 
--- Location et ses pastilles : emplacement Rental_N au lieu de Rental_A (fermé à la pose quand le drapeau est allumé).
+-- Location et ses pastilles : emplacement Rental_N au lieu de Rental_A (fermé à la pose quand le drapeau est allumé) ;
+-- DEC-162 : prix de PadPrices et maintien recalculé.
 local function moved(spec: PadSpec): PadSpec
-	if spec.spot ~= OLD_RENTAL_SPOT then
+	local price = newStartPrice(spec.id)
+	local respot = spec.spot == OLD_RENTAL_SPOT
+	if not respot and (price == nil or price == spec.price) then
 		return spec
 	end
 	local copy = table.clone(spec) :: any
-	copy.spot = NewStartProgression.RentalSpot
+	if respot then
+		copy.spot = NewStartProgression.RentalSpot
+	end
+	if price ~= nil then
+		copy.price = price
+		copy.holdSeconds = if price > HOLD_ABOVE then 0.5 else 0
+	end
 	return table.freeze(copy) :: PadSpec
 end
 

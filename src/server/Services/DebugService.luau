@@ -44,7 +44,8 @@
 --   D:Invoke("LiftRemove", genre?, cible?)         -> LiftService.Remove de SA première remontée (du genre donné)
 --   D:Invoke("Station", cible?)                    -> ouverture, piste et téléski (métriques), écarts de liaison
 -- Jalon 5 (visiteurs, revenus, réputation, améliorations) :
---   D:Invoke("Visitors", cible?)                   -> état agrégé de la simulation (étapes, files, réputation, €/min)
+--   D:Invoke("Visitors", cible?)                   -> état agrégé de la simulation (étapes, files, réputation, €/min ;
+--                                                    DEC-162 : welcome, counterSpend, padSeconds)
 --   D:Invoke("VisitorsReset", cible?)              -> repart d'un état vide (réputation et étoiles conservées)
 --   D:Invoke("VisitorsStep", n, cible?)            -> n pas simulés immédiats (1..3600), bilan exact (déterministe)
 --   D:Invoke("TimeScale", n?)                      -> n pas simulés par seconde réelle (0 = pause .. 20 ; sans n : valeur en cours)

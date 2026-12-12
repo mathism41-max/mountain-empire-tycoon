@@ -1,11 +1,12 @@
 --!strict
--- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143). Propriétaire : lead-luau-developer.
+-- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143) ; coup de pouce de l'ouverture (DEC-162, WelcomeBoost). Propriétaire : lead-luau-developer.
 --
 -- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 2, LatestSecondsAfter = 40, LatestSessionSeconds = 130).
 -- Utilisé par Services/NewStartService seulement si Utilities/NewStartLayout.IsOn() ; testé par tests/unit/NewStart.spec.
 -- Aucune Instance, aucune horloge lue ici (l'appelant passe `now`).
 
 local EconomyNewStart = require(script.Parent.Parent.Config.EconomyNewStart)
+local RenownTier = require(script.Parent.RenownTier)
 
 export type CinematicInput = {
 	seen: boolean, -- « L'héritage » déjà vue (profil) : jamais relancée
@@ -97,6 +98,54 @@ function NewStartRules.HireFirstGoal(input: HireFirstGoalInput): string
 		return "Open"
 	end
 	return ""
+end
+
+-- ===== DEC-162 : coup de pouce de l'ouverture (NOUVEAU_DEBUT_ECONOMIE §12.1, §12.6) =====
+-- Facteur sur la recette de chaque client (raison "Customer" : forfait, location, café, buvette), JAMAIS sur les primes
+-- ni sur les recettes hors clients : BoostService le range dans le groupe des temporaires (max(Fête, boosts, coup de
+-- pouce), jamais le produit), lu par VisitorService (env.counter.spendMultiplier, donc les gains par minute aussi) et par
+-- la garde earnRate (compté comme le boost actif). Le pass ×2 Robux reste un facteur permanent à part (CustomerSpend).
+-- Index = min(niveau de l'arche, 10) + 1 dans Config/EconomyNewStart.WelcomeBoost. 1 si le drapeau est éteint, si le
+-- carnet est acheté (phase « FreeBuild » ; profil sans onboarding : 1 aussi) ou si la valeur est invalide (pas un
+-- nombre, NaN, hors de [1, WELCOME_BOOST_MAX]).
+local WELCOME_BOOST_MAX = 2 -- même borne que la Fête (Economy.Guards.SpendMax : jamais ×3)
+
+export type WelcomeBoostInput = {
+	on: boolean, -- Utilities/NewStartLayout.IsOn()
+	notebook: boolean, -- carnet acheté (fin du Réveil)
+	archLevel: number, -- RenownTier.ArchLevel(profil)
+}
+
+function NewStartRules.WelcomeBoost(input: WelcomeBoostInput): number
+	if input.on ~= true or input.notebook ~= false then
+		return 1
+	end
+	local level = input.archLevel
+	if typeof(level) ~= "number" or level ~= level then
+		return 1
+	end
+	local index = math.clamp(math.floor(level), 0, 10) + 1
+	local value = EconomyNewStart.WelcomeBoost[index]
+	if typeof(value) ~= "number" or value ~= value or value < 1 or value > WELCOME_BOOST_MAX then
+		return 1
+	end
+	return value
+end
+
+-- Niveau de l'arche lu dans un profil (RenownTier.ArchLevel ; diagnostic MET_Debug).
+function NewStartRules.ArchLevel(data: any): number
+	return RenownTier.ArchLevel(data)
+end
+
+-- Même facteur lu dans un profil (PlayerData, `any` : module pur). Seule la phase « Awakening » (Réveil en cours)
+-- l'allume ; tout autre état (carnet acheté, onboarding absent ou abîmé) rend 1.
+function NewStartRules.WelcomeBoostOf(data: any, on: boolean): number
+	local onboarding = if typeof(data) == "table" then data.onboarding else nil
+	local awakening = typeof(onboarding) == "table" and onboarding.phase == "Awakening"
+	if not on or not awakening then
+		return 1
+	end
+	return NewStartRules.WelcomeBoost({ on = on, notebook = false, archLevel = RenownTier.ArchLevel(data) })
 end
 
 return table.freeze(NewStartRules)

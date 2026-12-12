@@ -37,6 +37,8 @@
 --   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon ; v18 : avec le boost gagné ;
 --                                                     -- boutique Robux : avec le ×2 du pack « Pionnier » (groupe)
 --   BoostService.GetOtherMultiplier(player): number   -- le même SANS le ×2 du pack (RobuxShopService)
+--   BoostService.GetWelcomeBoost(player): number      -- DEC-162 : coup de pouce de l'ouverture (déjà compris dans les deux
+--                                                     -- précédents par max, jamais multiplié ; 1 au carnet / drapeau éteint)
 --   BoostService.GrantEarned(player, multiplier, count): number  -- v18 : boosts gagnés ajoutés à la réserve
 --   BoostService.ActivateEarned(player, multiplier): (boolean, string?, number?)  -- v18 : lance un boost gagné
 --   BoostService.IsActive(player, kind): boolean
@@ -59,6 +61,8 @@ local BoostRules = require(Shared.Utilities.BoostRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartRules = require(Shared.Utilities.NewStartRules)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -227,13 +231,44 @@ function BoostService.StartPartyForAdmin(player: Player): number?
 	return endsAt
 end
 
--- Multiplicateur des temporaires SANS le ×2 du pack « Pionnier » (Fête, Coup de feu, boost gagné). RobuxShopService le
--- lit pour savoir si le ×2 du pack s'applique ou attend (RobuxShopRules.BoostApplies).
+-- DEC-162 (NOUVEAU_DEBUT_ECONOMIE §12.6) : coup de pouce de l'ouverture du profil (2,0 au départ, décroissant à
+-- l'achat des plaques de l'arche, 1 au carnet, drapeau NewStart éteint ou profil absent). Lecture seule.
+function BoostService.GetWelcomeBoost(player: Player): number
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return 1
+	end
+	return NewStartRules.WelcomeBoostOf(profile.Data, NewStartLayout.IsOn())
+end
+
+-- DEC-162 : diagnostic du coup de pouce (MET_Debug « Visitors » : champ welcome). Lecture seule ; nil sans profil.
+function BoostService.GetWelcomeDebug(player: Player): { [string]: any }?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local data = profile.Data :: any
+	local onboarding = data.onboarding
+	return {
+		factor = BoostService.GetWelcomeBoost(player),
+		on = NewStartLayout.IsOn(),
+		phase = if typeof(onboarding) == "table" then onboarding.phase else nil,
+		archLevel = NewStartRules.ArchLevel(data),
+		spendMultiplier = BoostService.GetSpendMultiplier(player), -- max(Fête, boosts, coup de pouce) (+ pack)
+	}
+end
+
+-- Multiplicateur des temporaires SANS le ×2 du pack « Pionnier » (Fête, Coup de feu, boost gagné, coup de pouce de
+-- l'ouverture DEC-162). RobuxShopService le lit pour savoir si le ×2 du pack s'applique ou attend
+-- (RobuxShopRules.BoostApplies ; le pack n'est proposé qu'après le carnet, où le coup de pouce vaut 1).
 function BoostService.GetOtherMultiplier(player: Player): number
 	local boosts, data = boostsOf(player)
 	local now = os.time()
 	local party = if boosts then BoostRules.SpendMultiplier(boosts, now) else 1
-	local applied = RushRules.SpendMultiplier(party, rushStates[player], now)
+	-- DEC-162 : « le plus fort s'applique » (max avec la Fête et le Coup de feu, jamais le produit) : la garde earnRate
+	-- le compte comme le boost actif, OfflineService et le cadeau du jour l'excluent de la référence comme la Fête.
+	local applied =
+		math.max(RushRules.SpendMultiplier(party, rushStates[player], now), BoostService.GetWelcomeBoost(player))
 	local rn = if data then data.rn else nil
 	if rn == nil then
 		return applied
