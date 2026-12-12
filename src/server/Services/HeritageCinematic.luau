@@ -357,7 +357,7 @@ function HeritageCinematic.Init() end
 function HeritageCinematic.Start()
 	-- DEC-163 : connectés AVANT tout yield (Start est lancé avant NewStartService, StoryService et WelcomeService) : une
 	-- prime versée par leurs propres écouteurs de l'accusé arrive après la fermeture et n'entre pas dans le bilan.
-	EconomyService.BalanceChanged:Connect(function(player: Player, _balance: number, delta: number, _reason: any)
+	EconomyService.BalanceChanged:Connect(function(player: Player, _balance: number, delta: number, _reason: string)
 		local window = sceneWindows[player]
 		if window then
 			SceneEarningsRules.Add(window, delta, os.clock())
