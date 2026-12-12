@@ -627,6 +627,10 @@ export type EarnRateInput = {
 	-- nil = 1 (formule d'avant, inchangée).
 	permanentFactor: number?,
 	tempFactor: number?,
+	-- Accélération du 2026-12-12 soir (Config/EconomyNewStart.SpendFactor, Services/CustomerSpend.NewStartFactor) :
+	-- facteur permanent du nouveau début, en PRODUIT hors du budget des passes (permanentFactor reste borné à
+	-- Monetization.Budget.Permanent). Borné à [1, 2] ; nil = 1 (formule d'avant, inchangée).
+	newStartFactor: number?,
 }
 
 local function finiteOr(value: number, fallback: number): number
@@ -641,6 +645,11 @@ end
 -- temporaire (affiche × soir) à 2.
 function EconomyRules.PermanentSpendFactor(input: EarnRateInput): number
 	return math.clamp(finiteOr(input.permanentFactor or 1, 1), 1, Monetization.Budget.Permanent)
+end
+
+-- Facteur permanent du nouveau début (borné à [1, 2], invalide -> 1).
+function EconomyRules.NewStartSpendFactor(input: EarnRateInput): number
+	return math.clamp(finiteOr(input.newStartFactor or 1, 1), 1, 2)
 end
 
 function EconomyRules.TempSpendFactor(input: EarnRateInput): number
@@ -659,7 +668,7 @@ function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
 	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax) * EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local permanent = EconomyRules.PermanentSpendFactor(input)
+	local permanent = EconomyRules.PermanentSpendFactor(input) * EconomyRules.NewStartSpendFactor(input)
 	local reference = G.PerLevelCents * level * permanent
 	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
@@ -690,7 +699,7 @@ function EconomyRules.RenownEarnRateThresholdCents(input: EarnRateInput): number
 		* EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local permanent = EconomyRules.PermanentSpendFactor(input)
+	local permanent = EconomyRules.PermanentSpendFactor(input) * EconomyRules.NewStartSpendFactor(input)
 	local reference = EconomyRules.RenownReferenceCents(level, factor) * permanent
 	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * factor * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)

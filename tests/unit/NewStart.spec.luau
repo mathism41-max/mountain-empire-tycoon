@@ -1183,8 +1183,71 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	-- Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet ») : facteur permanent de dépense.
+	test(
+		"SpendFactor : ×2 allumé, 1 éteint, hors de [1, 2] refusé ; garde earnRate hors budget des passes",
+		function()
+			Equal(EconomyNewStart.SpendFactor, 2, "Config : ×2 validé par le créateur pour le soir du 12/12")
+			Equal(NewStartRules.SpendFactor(true), 2, "drapeau NewStart allumé : ×2")
+			Equal(NewStartRules.SpendFactor(false), 1, "drapeau éteint : 1")
+			Equal(NewStartRules.SpendFactor(true, 1.5), 1.5, "valeur dans [1, 2] : lue telle quelle")
+			Equal(NewStartRules.SpendFactor(true, 1), 1, "borne basse 1 acceptée")
+			Equal(NewStartRules.SpendFactor(true, 2.0001), 1, "au-dessus de 2 : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, 3), 1, "×3 : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, 0.5), 1, "sous 1 : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, 0), 1, "0 : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, -2), 1, "négatif : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, 0 / 0), 1, "NaN : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, math.huge), 1, "infini : refusé (1)")
+			Equal(NewStartRules.SpendFactor(true, "2" :: any), 1, "chaîne : refusée (1)")
+			Equal(NewStartRules.SpendFactor(false, 2), 1, "drapeau éteint, valeur valide : 1")
+			Equal(NewStartRules.SpendFactor(nil :: any), 1, "drapeau inconnu : 1")
+
+			-- Garde earnRate : le facteur entre à part (newStartFactor), en produit, hors de la borne des passes.
+			local function input(permanent: number?, newStart: number?, renown: number?): any
+				return {
+					level = 5,
+					treeShare = 0,
+					spendMultiplier = 1,
+					night = false,
+					rush = false,
+					bus = false,
+					renownFactor = renown,
+					permanentFactor = permanent,
+					newStartFactor = newStart,
+				}
+			end
+			Equal(EconomyRules.NewStartSpendFactor(input(nil, nil)), 1, "absent : 1 (formule d'avant)")
+			Equal(EconomyRules.NewStartSpendFactor(input(nil, 2)), 2)
+			Equal(EconomyRules.NewStartSpendFactor(input(nil, 0 / 0)), 1, "NaN : 1")
+			Equal(EconomyRules.NewStartSpendFactor(input(nil, 9)), 2, "borné à 2")
+			Equal(
+				EconomyRules.EarnRateThresholdCents(input(nil, 1)),
+				EconomyRules.EarnRateThresholdCents(input(nil, nil)),
+				"facteur 1 : seuil inchangé"
+			)
+			for _, curve in { 0, 3 } do
+				local renown: number? = if curve == 0 then nil else curve -- 0 : formule d'avant ; 3 : courbe B
+				local passes = 2.2 -- radio × pass ×2 : budget des passes plein
+				local plain = EconomyRules.EarnRateThresholdCents(input(passes, 1, renown))
+				local doubled = EconomyRules.EarnRateThresholdCents(input(passes, 2, renown))
+				local clamped = EconomyRules.EarnRateThresholdCents(input(passes * 2, 1, renown))
+				Equal(
+					clamped,
+					plain,
+					`×2 passé dans permanentFactor : écrêté au budget des passes (courbe {curve})`
+				)
+				True(
+					doubled > plain * 1.5,
+					`pass ×2 + SpendFactor ×2 : seuil relevé hors du budget (courbe {curve})`
+				)
+			end
+		end
+	)
+
 	-- DEC-162 (§12.1, §12.6 points 1 et 2) : coup de pouce de l'ouverture lu au niveau de l'arche.
-	test("DEC-162 : coup de pouce ×2 au départ, décroissant avec l'arche, 1 au carnet et drapeau éteint", function()
+	-- Accélération du 2026-12-12 soir : WelcomeBoost à plat (1,0) ; le ×2 du départ vient de SpendFactor (test suivant).
+	test("DEC-162 : coup de pouce × SpendFactor >= 2 au départ, jamais en hausse, 1 au carnet et éteint", function()
 		local boosts = EconomyNewStart.WelcomeBoost
 		-- Forme du jeu : le panneau d'accueil est une installation fixe (pastilles sous la clé « WelcomeSign », aucun
 		-- bâtiment) ; la ligne d'apparence « Look » rangée sous la même clé ne compte pas dans le niveau de l'arche.
@@ -1206,7 +1269,7 @@ return function(test: TestKit.TestFn)
 			3,
 			"lignes de l'arche additionnées (Welcome1 à Welcome10 sur plusieurs lignes)"
 		)
-		Near(start, 2, 1e-9, "×2 au départ (DEC-162)")
+		True(start * NewStartRules.SpendFactor(true) >= 2 - 1e-9, "×2 au départ : coup de pouce × SpendFactor")
 		local previous = start
 		for level = 1, 12 do
 			local factor = NewStartRules.WelcomeBoostOf(profile(level, "Awakening"), true)
@@ -1215,7 +1278,10 @@ return function(test: TestKit.TestFn)
 			True(factor >= 1, `arche {level} : jamais sous 1`)
 			previous = factor
 		end
-		True(NewStartRules.WelcomeBoostOf(profile(2, "Awakening"), true) < start, "baisse à l'achat des panneaux")
+		True(
+			NewStartRules.WelcomeBoostOf(profile(2, "Awakening"), true) <= start,
+			"jamais en hausse à l'achat des panneaux"
+		)
 		Equal(NewStartRules.WelcomeBoostOf(profile(10, "Awakening"), true), 1, "arche 10 : ×1")
 		Equal(NewStartRules.WelcomeBoostOf(profile(0, "FreeBuild"), true), 1, "carnet acheté : 1")
 		Equal(NewStartRules.WelcomeBoostOf(profile(0, "Awakening"), false), 1, "drapeau éteint : 1")
@@ -1252,7 +1318,7 @@ return function(test: TestKit.TestFn)
 			input.spendMultiplier = spend
 			return EconomyRules.EarnRateThresholdCents(input)
 		end
-		True(threshold(start) > threshold(1), "garde earnRate : seuil relevé par le coup de pouce")
+		True(threshold(start) >= threshold(1), "garde earnRate : seuil relevé par le coup de pouce (égal à ×1)")
 
 		-- Jamais sur les primes : les primes du nouveau début restent celles de la Config (le facteur n'est lu que par
 		-- BoostService pour la dépense des clients ; ObjectiveService verse Config/EconomyNewStart.Objectives).

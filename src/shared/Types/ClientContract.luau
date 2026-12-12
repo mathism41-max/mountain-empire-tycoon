@@ -53,7 +53,7 @@ local PlayerAttributes = table.freeze({
 	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :
 	Reputation = "Reputation", -- number : réputation 0..100, arrondie au dixième
 	Stars = "Stars", -- number : paliers de réputation atteints 0..5 (DEC-068 : seuils 50, 65, 80, 88, 95) (ne redescend jamais)
-	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES gagnés par la station sur les 60 dernières s simulées (DEC-162 : client compté à son arrivée au guichet, encaissé ou non, une seule fois ; DEC-163, part automatique allumée : seulement l'argent versé, part à l'arrivée puis reste au service ; avant facteurs de renommée et de dépense)
+	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES gagnés par la station sur les 60 dernières s simulées (DEC-162 : client compté à son arrivée au guichet, encaissé ou non, une seule fois ; DEC-163, part automatique allumée : seulement l'argent versé, part à l'arrivée puis reste au service ; avant facteurs de renommée et de dépense, SAUF le facteur permanent du nouveau début EconomyNewStart.SpendFactor, compris depuis le 2026-12-12 soir)
 	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
 	-- Jalon 5 (ConstructionService) :
 	GiftsPending = "GiftsPending", -- number : décorations offertes en attente (la prochaine décoration est gratuite)

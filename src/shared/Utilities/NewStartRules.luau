@@ -1,5 +1,5 @@
 --!strict
--- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143) ; coup de pouce de l'ouverture (DEC-162, WelcomeBoost) ; part automatique au guichet (DEC-163, AutoShare). Propriétaire : lead-luau-developer.
+-- NewStartRules : règles PURES du rythme du nouveau début (lot 1, NOUVEAU_DEBUT_ECONOMIE §2) : ancien déclencheur de la cinématique « L'héritage » au 2e client encaissé après la réparation du café (désactivé par DEC-145 : réparation jouée du téléski) ; prime HireFirst (lot 2, DEC-143) ; coup de pouce de l'ouverture (DEC-162, WelcomeBoost) ; part automatique au guichet (DEC-163, AutoShare) ; facteur permanent de dépense (accélération du 2026-12-12 soir, SpendFactor). Propriétaire : lead-luau-developer.
 --
 -- Valeurs : Config/EconomyNewStart.Cinematic (ServedAfter = 3 depuis DEC-163, LatestSecondsAfter = 40,
 -- LatestSessionSeconds = 130).
@@ -160,6 +160,22 @@ function NewStartRules.AutoShare(on: boolean, share: unknown?): number?
 		return nil
 	end
 	return value
+end
+
+-- ===== Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet ») : facteur PERMANENT de dépense =====
+-- Config/EconomyNewStart.SpendFactor : facteur sur la recette de chaque client (raison "Customer"), avant ET après le
+-- carnet, en PRODUIT hors du groupe « le plus fort s'applique » (Fête, coup de pouce, pourboire, car doré par-dessus).
+-- Lu par Services/CustomerSpend (Factor et Permanent) et par VisitorService (affichage des gains). 1 si le drapeau
+-- NewStart est éteint ou si la valeur est invalide (pas un nombre, NaN, hors de [1, SPEND_FACTOR_MAX]).
+-- `value` : valeur à tester (défaut : la Config).
+local SPEND_FACTOR_MAX = 2
+
+function NewStartRules.SpendFactor(on: boolean, value: unknown?): number
+	local factor = if value == nil then (EconomyNewStart :: any).SpendFactor else value
+	if on ~= true or typeof(factor) ~= "number" or factor ~= factor or factor < 1 or factor > SPEND_FACTOR_MAX then
+		return 1
+	end
+	return factor
 end
 
 return table.freeze(NewStartRules)

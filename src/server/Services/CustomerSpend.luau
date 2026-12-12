@@ -10,11 +10,17 @@
 -- - Boutique Robux (DEC-107 D) : pass ×2 argent = facteur PERMANENT en plus de la radio (PassFactor), drapeau RobuxShop.
 -- - Requiert seulement BoostService (limite de cumul), FeatureGate, PlayerDataService, EveningService, RobuxPasses (aucun
 --   cycle : BoostService ne requiert ni CustomerSpend ni VisitorService, vérifié le 2026-12-11).
+-- - Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet ») : NewStartFactor = Config/EconomyNewStart
+--   .SpendFactor (NewStartRules.SpendFactor : drapeau NewStart allumé et valeur dans [1, 2], sinon 1), en PRODUIT dans
+--   Factor et Permanent, hors de la borne de SpendRules et hors du budget des passes (ShopPermanent). ItemsFactor (nuit
+--   d'hôtel, hôte VIP) ne le prend PAS (hors du périmètre validé par l'économie).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local EconomyShop = require(Shared.Config.EconomyShop)
+local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local NewStartRules = require(Shared.Utilities.NewStartRules)
 local RobuxShopRules = require(Shared.Utilities.RobuxShopRules)
 local SpendRules = require(Shared.Utilities.SpendRules)
 
@@ -63,10 +69,22 @@ function CustomerSpend.PassFactor(player: Player): number
 	)
 end
 
--- Facteur PERMANENT (radio × passes) : compté dans R_ref (garde earnRate, primes en minutes de R_ref). La recette de
--- base du pack « Pionnier » n'utilise que la radio (SpendRules.Permanent), jamais les passes (COFFRES_V7 §17.1).
-function CustomerSpend.Permanent(player: Player): number
+-- Accélération du 2026-12-12 soir : facteur permanent du nouveau début (1 drapeau éteint ou valeur invalide).
+function CustomerSpend.NewStartFactor(): number
+	return NewStartRules.SpendFactor(NewStartLayout.IsOn())
+end
+
+-- Facteur permanent de la BOUTIQUE seulement (radio × passes, borné par Monetization.Budget.Permanent) : entrée
+-- `permanentFactor` de la garde earnRate (le facteur du nouveau début y entre à part : `newStartFactor`).
+function CustomerSpend.ShopPermanent(player: Player): number
 	return SpendRules.Permanent(CustomerSpend.OwnsRadio(player)) * CustomerSpend.PassFactor(player)
+end
+
+-- Facteur PERMANENT (radio × passes × nouveau début) : compté dans R_ref (garde earnRate, primes en minutes de R_ref),
+-- les plafonds du pourboire (TipService) et du crédit hors ligne (OfflineService). La recette de base du pack
+-- « Pionnier » n'utilise que la radio (SpendRules.Permanent), jamais les passes (COFFRES_V7 §17.1).
+function CustomerSpend.Permanent(player: Player): number
+	return CustomerSpend.ShopPermanent(player) * CustomerSpend.NewStartFactor()
 end
 
 -- Facteur TEMPORAIRE (affiche × soir) : compté dans le boost actif de la garde, jamais dans R_ref. Limite de cumul
@@ -80,11 +98,14 @@ function CustomerSpend.Temporary(player: Player): number
 	return SpendRules.CapTemporary(raw, BoostService.GetSpendMultiplier(player))
 end
 
--- Facteur appliqué à la recette « Customer » : (radio × affiche × soir, borné à SpendRules.MaxFactor) × passes. Le pass
--- ×2 reste hors de la borne de SpendRules (×2, inchangée) : il a son propre budget (Monetization.Budget.Permanent).
+-- Facteur appliqué à la recette « Customer » : (radio × affiche × soir, borné à SpendRules.MaxFactor) × passes ×
+-- nouveau début. Le pass ×2 reste hors de la borne de SpendRules (×2, inchangée) : il a son propre budget
+-- (Monetization.Budget.Permanent). Le facteur du nouveau début (×2 ce soir) est un produit hors de ces deux bornes.
 function CustomerSpend.Factor(player: Player): number
 	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
-	return SpendRules.Factor(radio, CustomerSpend.Temporary(player)) * CustomerSpend.PassFactor(player)
+	return SpendRules.Factor(radio, CustomerSpend.Temporary(player))
+		* CustomerSpend.PassFactor(player)
+		* CustomerSpend.NewStartFactor()
 end
 
 -- COFFRES_V7 §20.4 (m3) : facteur des recettes « Customer » encaissées hors de VisitorService (nuit d'hôtel :

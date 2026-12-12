@@ -576,6 +576,19 @@ end
 -- clients). Profil v17 : montant inchangé. Entier, arrondi en dessous, borné au plafond du solde.
 -- Coffres v7 et soirs (DEC-101, DEC-105) : × CustomerSpend.Factor (radio, affiche, soir ; 1 drapeaux éteints). C'est
 -- de la recette client (raison "Customer"), jamais une prime : BonusCap n'est pas touché, le taux d'arrivée non plus.
+-- Accélération du 2026-12-12 soir (EconomyNewStart.SpendFactor, ×2) : le facteur est appliqué au CRÉDIT par
+-- renownRevenue (CustomerSpend.Factor). Les montants AFFICHÉS qui sortent de la simulation (IncomePerMinute du HUD,
+-- « +x € » du guichet, pièces des employés, petites ventes) sont multipliés par CE facteur seulement, comme l'était le
+-- coup de pouce de l'ouverture (×2 dans counter.spendMultiplier) : l'affichage reste ce qu'il était avant ce soir
+-- (radio, passes, affiche, soir et renommée n'y sont toujours pas, comme avant). Facteur 1 : montant inchangé.
+local function shownCents(cents: number): number
+	local factor = CustomerSpend.NewStartFactor()
+	if factor == 1 or cents <= 0 then
+		return cents
+	end
+	return math.floor(math.min(cents * factor, Limits.MaxCents))
+end
+
 local function renownRevenue(player: Player, cents: number): number
 	local factor = EconomyService.GetRenownFactor(player)
 	local spend = CustomerSpend.Factor(player)
@@ -593,7 +606,7 @@ local function publishAttributes(sim: Sim)
 	-- Retour sur sa station : pas de « 0 » avant le réchauffage (la 1re valeur lue par le HUD est le régime, affichée
 	-- sans effet de hausse : UI/IncomeLineRules « First »).
 	if not sim.warmPending then
-		player:SetAttribute(PATTR.IncomePerMinute, VisitorRules.IncomePerMinute(state))
+		player:SetAttribute(PATTR.IncomePerMinute, shownCents(VisitorRules.IncomePerMinute(state)))
 	end
 	player:SetAttribute(PATTR.VisitorCount, #state.visitors)
 	-- Phase 3 : notes (affichage seulement, NoteRules ; aucun argent).
@@ -633,6 +646,8 @@ local function publishAttributes(sim: Sim)
 	-- (largeCredit, borne MA5) ; nil pour un profil v17 : formule d'avant.
 	local renownFactor = EconomyService.GetRenownFactor(player)
 	local playerLevel = ProgressService.GetLevel(player) or 1
+	-- Accélération du 12/12 soir : le facteur du nouveau début entre à part (newStartFactor), hors du budget des passes
+	-- (permanentFactor, borné à Monetization.Budget.Permanent) ; R_ref le compte par CustomerSpend.Permanent.
 	local permanentSpend = CustomerSpend.Permanent(player)
 	EconomyService.SetEarnRateThreshold(
 		player,
@@ -644,8 +659,9 @@ local function publishAttributes(sim: Sim)
 			rush = SignatureService.IsLeverActive(player),
 			bus = ProgressService.HasRule(player, "EmileBus"),
 			renownFactor = renownFactor,
-			permanentFactor = permanentSpend,
+			permanentFactor = CustomerSpend.ShopPermanent(player),
 			tempFactor = CustomerSpend.Temporary(player),
+			newStartFactor = CustomerSpend.NewStartFactor(),
 		}),
 		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) * permanentSpend else nil
 	)
@@ -777,12 +793,12 @@ local function announceSmallSales(sim: Sim, report: StepReport)
 	end
 	local sales: { [string]: number } = {}
 	for kind, count in report.smallSales do
-		sales[kind] = count * VisitorRules.SmallSaleCents(sim.env, kind)
+		sales[kind] = shownCents(count * VisitorRules.SmallSaleCents(sim.env, kind))
 	end
 	Net.FireClient(
 		Network.Names.ProgressEvent,
 		sim.player,
-		{ kind = "SmallSales", sales = sales, cents = report.smallCents }
+		{ kind = "SmallSales", sales = sales, cents = shownCents(report.smallCents) }
 	)
 end
 
@@ -952,7 +968,7 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 		Net.FireClient(
 			Network.Names.ProgressEvent,
 			player,
-			{ kind = "Coin", post = "Tickets", cents = report.staffCents, count = report.servedStaff }
+			{ kind = "Coin", post = "Tickets", cents = shownCents(report.staffCents), count = report.servedStaff }
 		)
 	end
 	if report.earned > 0 then
@@ -1149,6 +1165,11 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		reputation = math.round(state.reputation * 100) / 100,
 		stars = state.stars,
 		incomePerMinute = income,
+		-- Accélération du 12/12 soir : facteur du nouveau début, facteur total de la recette client (crédit) et valeur
+		-- publiée dans l'attribut IncomePerMinute (HUD, = incomePerMinute × spendFactor).
+		spendFactor = CustomerSpend.NewStartFactor(),
+		customerFactor = CustomerSpend.Factor(player),
+		incomeShown = shownCents(income),
 		incomeText = `{Format.Money(income)}/min simulée`,
 		skiersWelcomed = profile.Data.stats.skiersWelcomed,
 		chocolatesServed = profile.Data.stats.chocolatesServed,
@@ -1389,7 +1410,7 @@ function VisitorService.ServeTicket(player: Player): number?
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)
-	return paid
+	return shownCents(paid) -- affichage « +x € » (CounterService) : × facteur du nouveau début, comme le HUD
 end
 
 -- ACCUEIL_10_MIN v1.4 (§14) : appelé par PadService APRÈS un achat validé par le serveur (aucune entrée client ici).
