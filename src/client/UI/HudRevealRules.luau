@@ -19,8 +19,11 @@
 --   file unique des nouveautés (Controllers/NoveltyQueue : une nouveauté par minute, calme de 60 s après la
 --   cinématique) ; la réputation apparaît avec la Carte ; Construire apparaît au carnet (phase FreeBuild), jamais
 --   verrouillé avant.
--- - Un bouton voulu mais pas encore montré (la file attend) apparaît quand même après ForceSeconds, sans animation :
---   rien ne reste caché indéfiniment.
+-- - Un bouton voulu mais pas encore montré (la file attend) apparaît quand même, AVEC son animation (rebond, son), après
+--   ForceSeconds de file LIBRE (QA 2026-12-12, I-1) : le temps de la réparation, de la cinématique et des calmes
+--   (input.held) ne compte pas ; le délai part donc de la fin du calme qui suit « L'héritage », pas de l'écriture de
+--   « Heritage ». Plafond absolu : CeilingSeconds après le moment où il est voulu, quoi qu'il arrive (file bloquée,
+--   calmes à la suite) : rien ne reste caché indéfiniment.
 --
 -- API :
 --   HudRevealRules.New(): State
@@ -28,7 +31,7 @@
 --   HudRevealRules.Visible(state, key): boolean        -- le bouton est-il affiché ?
 --   HudRevealRules.Pending(state): { string }          -- voulues, pas encore montrées (ordre de la file)
 --   HudRevealRules.MarkShown(state, key)               -- la file a donné son tour (animation jouée)
---   HudRevealRules.Overdue(state, now): { string }     -- voulues depuis ForceSeconds sans tour : à montrer sans animation
+--   HudRevealRules.Overdue(state, now): { string }     -- délai de secours expiré : à montrer (avec l'animation)
 
 export type Input = {
 	now: number,
@@ -37,6 +40,7 @@ export type Input = {
 	phase: string?, -- attribut Phase ("Awakening" | "FreeBuild")
 	welcomeOver: boolean, -- attribut WelcomeOver
 	heritageSeen: boolean, -- « Heritage » dans l'attribut CinematicsSeen
+	held: boolean?, -- file des nouveautés retenue (réparation, cinématique, calme) : le délai de secours ne court pas
 }
 
 export type State = {
@@ -45,6 +49,8 @@ export type State = {
 	newStart: boolean,
 	returning: boolean,
 	wantedAt: { [string]: number },
+	freeFor: { [string]: number }, -- secondes de file libre depuis que le bouton est voulu
+	lastNow: number?,
 	order: { string },
 	shown: { [string]: boolean },
 }
@@ -56,7 +62,8 @@ HudRevealRules.Keys = table.freeze({ "Journal", "Map", "Station", "Build", "Repu
 HudRevealRules.AfterWelcome = table.freeze({ "Journal", "Map", "Station" })
 -- Montrée en même temps qu'une autre (pas de tour à elle dans la file).
 HudRevealRules.Companions = table.freeze({ Map = "Reputation" } :: { [string]: string })
-HudRevealRules.ForceSeconds = 180 -- au-delà, montré sans attendre la file (joueur absent, file bloquée)
+HudRevealRules.ForceSeconds = 180 -- de file libre : au-delà, montré sans attendre son tour (joueur absent, file pleine)
+HudRevealRules.CeilingSeconds = 420 -- plafond absolu depuis le moment où il est voulu (44 s + 60 s + 180 s + marge)
 HudRevealRules.DecideSeconds = 1.5 -- attente après le chargement avant de décider « revient » ou « découvre »
 
 local MANAGED: { [string]: boolean } = {}
@@ -71,6 +78,8 @@ function HudRevealRules.New(): State
 		newStart = false,
 		returning = false,
 		wantedAt = {},
+		freeFor = {},
+		lastNow = nil,
 		order = {},
 		shown = {},
 	}
@@ -85,6 +94,7 @@ local function want(state: State, key: string, now: number, out: { string })
 		return
 	end
 	state.wantedAt[key] = now
+	state.freeFor[key] = 0
 	table.insert(state.order, key)
 	table.insert(out, key)
 end
@@ -95,6 +105,8 @@ function HudRevealRules.Update(state: State, input: Input): { string }
 	if state.decided and input.newStart ~= state.newStart then
 		state.decided, state.returning, state.loadedAt = false, false, nil
 		table.clear(state.wantedAt)
+		table.clear(state.freeFor)
+		state.lastNow = nil
 		table.clear(state.order)
 		table.clear(state.shown)
 	end
@@ -118,6 +130,16 @@ function HudRevealRules.Update(state: State, input: Input): { string }
 	end
 	if state.returning then
 		return out
+	end
+	-- Délai de secours : seul le temps où la file est libre compte (I-1).
+	local elapsed = math.max(0, input.now - (state.lastNow or input.now))
+	state.lastNow = input.now
+	if not input.held then
+		for key, free in state.freeFor do
+			if not state.shown[key] then
+				state.freeFor[key] = free + elapsed
+			end
+		end
 	end
 	if startOver(input) then
 		for _, key in HudRevealRules.AfterWelcome do
@@ -162,8 +184,13 @@ function HudRevealRules.Overdue(state: State, now: number): { string }
 	local list: { string } = {}
 	for _, key in state.order do
 		local at = state.wantedAt[key]
-		if not state.shown[key] and at ~= nil and now - at >= HudRevealRules.ForceSeconds then
-			table.insert(list, key)
+		if not state.shown[key] and at ~= nil then
+			if
+				(state.freeFor[key] or 0) >= HudRevealRules.ForceSeconds
+				or now - at >= HudRevealRules.CeilingSeconds
+			then
+				table.insert(list, key)
+			end
 		end
 	end
 	return list

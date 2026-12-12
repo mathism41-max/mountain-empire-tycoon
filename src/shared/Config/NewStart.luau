@@ -323,6 +323,10 @@ local NewStart = {
 		-- 36 m à rebours contre 123 m dans le sens ; le simulateur garde le café à 0:57). 0 = sens unique strict.
 		backwardShare = 0.5,
 		reachedMeters = 3.5, -- point de passage atteint : on vise le suivant (au-delà des 3 m où PadGuide efface les pas)
+		-- Pli du tour (QA 2026-12-12, I-3) : le retour gare aval -> buvette passe à 5,3 m du tapis du guichet ; à moins
+		-- de 5 m de cette autre partie du tour, le joueur s'y rattache si le chemin est 2 fois plus court
+		-- (Utilities/PlazaLoopRules). Ne change ni les points ni la longueur du tour.
+		foldMeters = 5,
 	} :: NewStartTypes.PlayerLoopSpec,
 
 	-- ===== Lot 11 : chalet dans l'arbre (fiche import-chalet-arbre-2026-12-11 ; accord d'import du créateur) =====

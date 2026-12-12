@@ -528,6 +528,35 @@ local function onPress(input: InputObject, processed: boolean)
 	end
 end
 
+-- Le rayon (origine, direction de longueur la portée) traverse-t-il la boîte englobante du modèle ? Pièces en
+-- CanQuery = false (décor allégé, checklist de performance) : invisibles aux rayons, mais le clic sur l'objet compte.
+local function rayHitsBox(model: Model, origin: Vector3, direction: Vector3): boolean
+	local ok, frame, size = pcall(model.GetBoundingBox, model)
+	if not ok then
+		return false
+	end
+	local cf, half = frame :: CFrame, (size :: Vector3) / 2
+	local o = cf:PointToObjectSpace(origin)
+	local d = cf:VectorToObjectSpace(direction)
+	local enter, leave = 0, 1
+	for _, axis in { "X", "Y", "Z" } do
+		local start, step, limit = (o :: any)[axis], (d :: any)[axis], (half :: any)[axis]
+		if math.abs(step) < 1e-9 then
+			if math.abs(start) > limit then
+				return false
+			end
+		else
+			local t1, t2 = (-limit - start) / step, (limit - start) / step
+			enter = math.max(enter, math.min(t1, t2))
+			leave = math.min(leave, math.max(t1, t2))
+			if enter > leave then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 local function onPointer(input: InputObject, processed: boolean)
 	local from = pressedAt[input]
 	pressedAt[input] = nil
@@ -540,18 +569,15 @@ local function onPointer(input: InputObject, processed: boolean)
 		return
 	end
 	local ray = camera:ViewportPointToRay(input.Position.X, input.Position.Y)
+	local direction = ray.Direction * CLICK_RANGE
+	-- QA m-7 (2026-12-12) : rayon limité à l'objet entouré (une pièce invisible devant ne l'arrête plus), puis, si ses
+	-- pièces ne répondent pas aux rayons (CanQuery = false), sa boîte englobante.
 	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local exclude: { Instance } = {}
-	if player.Character then
-		table.insert(exclude, player.Character)
-	end
-	if worldFolder then
-		table.insert(exclude, worldFolder)
-	end
-	params.FilterDescendantsInstances = exclude
-	local hit = Workspace:Raycast(ray.Origin, ray.Direction * CLICK_RANGE, params)
-	if hit and hit.Instance:IsDescendantOf(model) and UpgradePanel.OpenModel(model) then
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { model }
+	local hit = Workspace:Raycast(ray.Origin, direction, params)
+	local touched = hit ~= nil or rayHitsBox(model, ray.Origin, direction)
+	if touched and UpgradePanel.OpenModel(model) then
 		Feedback.Play("UiConfirm")
 	end
 end

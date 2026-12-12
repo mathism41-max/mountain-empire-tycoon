@@ -76,6 +76,7 @@ local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyR
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
+local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NoticeRules"))
 local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 
@@ -84,6 +85,7 @@ local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local HudRevealRules = require(script.Parent:WaitForChild("HudRevealRules"))
 local StartMomentSignals = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("StartMomentSignals"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
@@ -188,6 +190,7 @@ local medallions: { [string]: CarnetKit.Medallion } = {}
 local medallionStates: { [string]: CarnetRules.MedallionState } = {}
 -- Nouveau début (UI/HudRevealRules, posé par UI/Refonte) : false = élément pas encore apparu ; nil = montré.
 local revealed: { [string]: boolean } = {}
+local revealPrimed = false
 local handlers: { [string]: (() -> ())? } = {}
 local columnKeys: { string } = {}
 local pinned: { [string]: boolean } = {}
@@ -1030,6 +1033,19 @@ local function lineTrack(parent: Instance, order: number): Frame
 end
 
 local function build(playerGui: Instance)
+	-- QA m-5 (2026-12-12) : nouveau début allumé -> les éléments gérés par UI/HudRevealRules naissent cachés (avant, ils
+	-- naissaient visibles, puis UI/Refonte les cachait jusqu'à la décision, puis les remontrait : clignotement d'un
+	-- ancien profil au chargement). Seulement au 1er montage : un bouton déjà apparu le reste.
+	if not revealPrimed then
+		revealPrimed = true
+		if NewStartLayout.IsOn() then
+			for _, key in HudRevealRules.Keys do
+				if revealed[key] == nil then
+					revealed[key] = false
+				end
+			end
+		end
+	end
 	local created = Components.scaledScreen(
 		playerGui,
 		"MET_RefonteHud",

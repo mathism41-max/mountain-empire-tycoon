@@ -27,8 +27,8 @@ local function clientModule(name: string): any
 	local folder = uiFolder()
 	local found = if folder then folder:FindFirstChild(name) else nil
 	if found == nil or not found:IsA("ModuleScript") then
-		warn(`[ChestOpening.spec] UI/{name} introuvable : tests ignorés (mapper src/client/UI dans test.project.json)`)
-		return nil
+		-- QA m-9 (2026-12-12) : le test ÉCHOUE au lieu de passer sans rien tester.
+		error(`UI/{name} introuvable : mapper src/client/UI (ServerStorage.ClientUI) dans test.project.json`, 2)
 	end
 	return (require :: any)(found)
 end
