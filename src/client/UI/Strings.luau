@@ -2902,6 +2902,15 @@ Strings.Refonte = table.freeze({
 			NotLoaded = "Ta station se charge encore, patiente un instant.",
 		}),
 		LineFull = "Cette ligne est complète.",
+		-- DEC-166 : améliorations dévoilées (UI/UpgradeRevealRules, docs/ui/AMELIORATIONS_DEVOILEES.md) : carte verrouillée
+		-- « ? » (jamais achetable, jamais sous le focus) et bouton d'une ligne commencée dont la suite n'est pas encore visible.
+		Reveal = table.freeze({
+			Mystery = "?",
+			MysteryTitle = "Amélioration à découvrir",
+			MysteryHint = "Achète une amélioration pour la dévoiler.",
+			Waiting = "?",
+			WaitingRefuse = "Achète d'abord une amélioration déjà visible.",
+		}),
 		-- DEC-144 point 4 : « Tout acheter » d'une ligne (Triangle à la manette) et le message du lot acheté.
 		BuyAll = "Tout acheter ×{n}",
 		BuyAllNone = "Tout acheter",

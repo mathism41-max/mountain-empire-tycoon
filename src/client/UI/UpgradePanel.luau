@@ -35,10 +35,17 @@
 -- UNE intention StepBuyAll(objet, ligne) ; le serveur achète au vrai prix de chaque pastille (UpgradeService.BuyAll).
 -- Manette : TRIANGLE sur la ligne choisie (pastille Triangle sur le bouton) ; Croix reste l'achat d'une pastille.
 -- Une seule réponse : un son et un message « n niveaux achetés · prix ».
+-- DEC-166 (créateur, 2026-12-12, docs/ui/AMELIORATIONS_DEVOILEES.md) : améliorations DÉVOILÉES sur tous les objets
+-- (UI/UpgradeRevealRules) : les 3 prochaines pastilles à acheter sont visibles, puis une carte verrouillée « ? »
+-- (cadre, jamais sélectionnable), le reste est caché ; une ligne jamais commencée sans pastille visible n'est pas
+-- listée, une ligne commencée dont la suite n'est pas visible garde ses pastilles et un bouton « ? » (hors focus).
+-- Chaque achat dévoile la suivante : la ligne concernée se retourne (couverture « ? » qui se replie, 0,3 s ; « Réduire
+-- les mouvements » : fondu 0,15 s). Affichage seulement : le serveur accepte tout achat valide.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -59,6 +66,7 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
@@ -66,6 +74,7 @@ local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local UpgradeRevealRules = require(script.Parent:WaitForChild("UpgradeRevealRules"))
 
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
@@ -122,6 +131,10 @@ type Row = {
 	help: string, -- DEC-085 : aide de la ligne (dameuse), "" sinon
 	ready: boolean, -- pastille suivante achetable maintenant (prix payable) : cible des aides du projecteur
 	effectId: string, -- effet de la ligne (Config) : « LiftCapacity » = aide « + capacité »
+	state: UpgradeRevealRules.LineState, -- DEC-166 : Open / Waiting / Done / Hidden (UI/UpgradeRevealRules)
+	cover: Frame, -- DEC-166 : couverture « ? » qui se replie quand la ligne dévoile une pastille
+	coverLabel: TextLabel,
+	flip: Tween?,
 }
 
 local player = Players.LocalPlayer
@@ -151,6 +164,15 @@ local rushWaitText = "" -- « Le Coup de feu est déjà en cours. » / « Pas en
 -- DEC-085 : ligne d'aide de la dameuse (ligne choisie à la manette, sinon la première ligne à compléter).
 local helpFrame: Frame
 local helpText: TextLabel
+-- DEC-166 : carte verrouillée « ? », dernier plan rendu (et son objet) pour savoir ce qu'un achat vient de dévoiler,
+-- et écoute de l'attribut Steps de l'objet ouvert (la réponse du serveur arrive parfois avant la pastille).
+local mysteryCard: Frame
+local lastPlan: UpgradeRevealRules.Plan? = nil
+local lastPlanKey: string? = nil
+local stepsConn: RBXScriptConnection? = nil
+local REVEAL_SECONDS = 0.25
+local REVEAL_DELAY = 0.05
+local REVEAL_CALM_SECONDS = 0.15
 
 -- ===== Lecture de la station =====
 
@@ -344,6 +366,7 @@ end
 
 -- Ligne d'aide : `preferred` (ligne qui vient d'être choisie ou survolée), sinon celle choisie à la manette, sinon la
 -- première ligne qui n'est pas complète.
+local render: () -> ()
 local helpRow: Row? = nil -- dernière ligne choisie ou survolée (dameuse)
 local function refreshHelp(preferred: Row?)
 	local show = isGroomer(current)
@@ -396,7 +419,93 @@ local function canColor(kind: string): boolean
 		and CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind)
 end
 
-local function render()
+-- ===== Améliorations dévoilées (DEC-166) =====
+
+local function slotY(slot: number): number
+	return 16 + (slot - 1) * ROW_H
+end
+
+-- Plan de dévoilement d'un objet : lignes de la Config, pastilles achetées, ligne conseillée par le serveur (arche).
+local function planFor(target: Target, spec: any, lines: { [string]: number }): UpgradeRevealRules.Plan
+	local inputs: { UpgradeRevealRules.LineInput } = {}
+	for _, line in spec.lines do
+		table.insert(inputs, { id = line.id, steps = line.steps })
+	end
+	local hintLine = target.model:GetAttribute("HintLine")
+	local forced = if NewStartLayout.IsOn() and typeof(hintLine) == "string" then hintLine else nil
+	return UpgradeRevealRules.Plan(inputs, lines, forced)
+end
+
+-- 1er bouton de la fiche où le focus peut se poser (lignes listées dans l'ordre, puis niveau, Couleurs, Déplacer).
+local function firstBuyable(): GuiObject?
+	for _, row in rows do
+		if row.frame.Visible and row.buy.Selectable then
+			return row.buy
+		end
+	end
+	if levelUp.Visible and levelUp.Selectable then
+		return levelUp
+	end
+	if colorsButton.Visible then
+		return colorsButton
+	end
+	return if moveButton.Visible then moveButton else nil
+end
+
+local function stopFlip(row: Row)
+	local tween = row.flip
+	row.flip = nil
+	if tween then
+		tween:Cancel()
+	end
+	row.cover.Visible = false
+end
+
+-- La ligne se retourne : sa couverture « ? » (papier) se replie vers le centre et montre la pastille dévoilée. Papier
+-- 1,0× (motion-design) : 0,25 s Quad In après 0,05 s ; calme : fondu 0,15 s. N'empêche jamais la manette.
+local function flip(row: Row)
+	stopFlip(row)
+	local cover, label = row.cover, row.coverLabel
+	cover.Size = UDim2.fromScale(1, 1)
+	cover.BackgroundTransparency = 0
+	label.TextTransparency = 0
+	cover.Visible = true
+	local tween: Tween
+	if Motion.IsCalm() then
+		local info = TweenInfo.new(REVEAL_CALM_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween = TweenService:Create(cover, info, { BackgroundTransparency = 1 })
+		TweenService:Create(label, info, { TextTransparency = 1 }):Play()
+	else
+		local info =
+			TweenInfo.new(REVEAL_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, REVEAL_DELAY)
+		tween = TweenService:Create(cover, info, { Size = UDim2.fromScale(0, 1) })
+	end
+	row.flip = tween
+	tween.Completed:Connect(function()
+		if row.flip == tween then
+			row.flip = nil
+			cover.Visible = false
+		end
+	end)
+	tween:Play()
+end
+
+-- Suit l'attribut Steps de l'objet ouvert (nil : plus rien à suivre).
+local function watch(target: Target?)
+	if stepsConn then
+		stepsConn:Disconnect()
+		stepsConn = nil
+	end
+	if target then
+		stepsConn = target.model:GetAttributeChangedSignal(BATTR.Steps):Connect(function()
+			if current == target and window and window.isOpen() then
+				render()
+			end
+		end)
+	end
+end
+
+function render()
 	local target = current
 	local win = window
 	if target == nil or win == nil then
@@ -422,7 +531,11 @@ local function render()
 		for _, row in rows do
 			row.frame.Visible = false
 			row.buy.Selectable = false
+			row.state = "Hidden"
+			stopFlip(row)
 		end
+		mysteryCard.Visible = false
+		lastPlan, lastPlanKey = nil, nil
 		levelBar.Visible = false
 		levelUp.Visible = false
 		levelUp.Selectable = false
@@ -444,26 +557,40 @@ local function render()
 	local cents = RefonteView.Number(ATTR.Cents)
 	local stars = RefonteView.Number(ATTR.Stars)
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
+	-- DEC-166 : seules les lignes listées par le plan de dévoilement ont une place, serrées vers le haut.
+	local plan = planFor(target, spec, lines)
+	local slot = 0
 	for index, row in rows do
 		local line = spec.lines[index]
-		row.frame.Visible = line ~= nil
-		row.buy.Selectable = line ~= nil
+		local linePlan: UpgradeRevealRules.LinePlan? = if line then plan.lines[index] else nil
+		local state: UpgradeRevealRules.LineState = if linePlan then linePlan.state else "Hidden"
+		local listed = UpgradeRevealRules.Listed(state)
+		row.state = state
+		row.frame.Visible = listed
+		row.buy.Selectable = listed and state ~= "Waiting"
 		row.detail.Visible = false
 		row.gate, row.help = nil, ""
 		row.ready, row.effectId = false, ""
 		row.buyAll.Visible = false
 		if line then
 			row.line = line.id
+		end
+		if not listed then
+			stopFlip(row)
+		end
+		if line and linePlan and listed then
+			slot += 1
+			row.frame.Position = UDim2.fromOffset(0, slotY(slot))
 			row.effectId = line.effect
-			local count = math.clamp(lines[line.id] or 0, 0, #line.steps)
+			local count = linePlan.bought
 			row.name.Text = (U.Lines :: any)[line.id] or line.id
-			StepBar.Set(row.bar, count, #line.steps)
+			StepBar.Set(row.bar, count, linePlan.total)
 			row.effect.Text = (U.Effects :: any)[line.effect] or ""
 			Icons.Set(row.icon, Icons.ForEffect(line.effect))
 			local view = if context then GroomerSheetRules.Row(line.id, context) else nil
 			if view then
 				-- « avant → après » à droite des pastilles (ronds jusqu'à 10 : largeur connue par StepBar.Layout).
-				local slots = StepBar.Layout(#line.steps, BAR_W, BAR_H)
+				local slots = StepBar.Layout(linePlan.total, BAR_W, BAR_H)
 				local last = slots[#slots]
 				local x = BAR_X + (if last then last.x + last.width else 0) + 12
 				row.detail.Position = UDim2.fromOffset(x, 28)
@@ -481,7 +608,11 @@ local function render()
 				discount = discount,
 				playerLevel = playerLevel, -- DEC-085 : portes de niveau du joueur (dameuse)
 			})
-			if refusal == "Cap" then
+			if state == "Waiting" then
+				-- DEC-166 : ligne commencée dont la suite n'est pas encore dévoilée : « ? », hors du focus.
+				row.buy.Text = U.Reveal.Waiting
+				row.buy.BackgroundColor3 = B.Off
+			elseif refusal == "Cap" then
 				row.buy.Text = "✔"
 				row.buy.BackgroundColor3 = B.Off
 			elseif refusal == "Locked" then
@@ -511,6 +642,40 @@ local function render()
 				row.buyAll.AutoButtonColor = levels >= 1
 				row.allBadge.set(RefonteKit.Device(deps.input))
 			end
+		end
+	end
+	-- Carte verrouillée « ? » sous les lignes (jamais sélectionnable), puis Coup de feu / aide de la dameuse.
+	local mysteryShown = plan.mystery ~= nil and slot < MAX_LINES
+	mysteryCard.Visible = mysteryShown
+	if mysteryShown then
+		slot += 1
+		mysteryCard.Position = UDim2.fromOffset(0, slotY(slot))
+	end
+	rushButton.Position = UDim2.fromOffset(0, 16 + slot * ROW_H)
+	helpFrame.Position = rushButton.Position
+	-- Ce qu'un achat vient de dévoiler (même objet que le rendu précédent) : la ligne se retourne.
+	local key = `{target.stepKind}:{target.stepId}`
+	local revealed = if lastPlanKey == key then UpgradeRevealRules.Revealed(lastPlan, plan) else {}
+	lastPlan, lastPlanKey = plan, key
+	local revealedRow: Row? = nil
+	for _, id in revealed do
+		for _, row in rows do
+			if row.frame.Visible and row.line == id then
+				flip(row)
+				revealedRow = revealedRow or row
+			end
+		end
+	end
+	-- Manette jamais perdue : le bouton choisi n'est plus sélectionnable (ligne passée à « ? ») -> ligne dévoilée,
+	-- sinon le 1er bouton de la fiche.
+	for _, row in rows do
+		if GuiService.SelectedObject == row.buy and not (row.frame.Visible and row.buy.Selectable) then
+			local fresh = revealedRow
+			local entry = if fresh and fresh.buy.Selectable then fresh.buy else firstBuyable()
+			if entry then
+				win.select(entry)
+			end
+			break
 		end
 	end
 	refreshHelp()
@@ -549,8 +714,11 @@ local function render()
 		end
 	end
 	-- Le bouton choisi à la manette vient de se griser (niveau acheté) : retour à la 1re ligne.
-	if not levelReady and GuiService.SelectedObject == levelUp and rows[1] and rows[1].buy.Selectable then
-		win.select(rows[1].buy)
+	if not levelReady and GuiService.SelectedObject == levelUp then
+		local entry = firstBuyable()
+		if entry and entry ~= levelUp then
+			win.select(entry)
+		end
 	end
 end
 
@@ -589,6 +757,8 @@ local function buyAllSelected()
 	end
 end
 
+local entryButton: (target: Target) -> GuiObject
+
 local function cycle(direction: number)
 	local list = targets()
 	if #list == 0 or current == nil then
@@ -602,10 +772,12 @@ local function cycle(direction: number)
 	end
 	local nextIndex = ((index - 1 + direction) % #list) + 1
 	current = list[nextIndex]
+	lastPlan, lastPlanKey = nil, nil -- autre objet : rien à dévoiler à l'arrivée
+	watch(current)
 	Feedback.Play("UiTab")
 	render()
-	if window and rows[1] then
-		window.select(rows[1].buy)
+	if window and current then
+		window.select(entryButton(current :: Target))
 	end
 end
 
@@ -625,6 +797,11 @@ local function build(playerGui: Instance)
 		onAlt = buyAllSelected, -- DEC-144 point 4 : Triangle = « Tout acheter » sur la ligne choisie
 		onClose = function()
 			current = nil
+			watch(nil)
+			lastPlan, lastPlanKey = nil, nil
+			for _, row in rows do
+				stopFlip(row)
+			end
 		end,
 	}, true)
 	window = win
@@ -718,6 +895,26 @@ local function build(playerGui: Instance)
 			ZIndex = 25,
 		})
 		CarnetKit.DressKeyBadge(allBadge)
+		-- DEC-166 : couverture « ? » de la ligne (cachée ; se replie quand la ligne dévoile une pastille).
+		local cover = make("Frame", {
+			Name = "RevealCover",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.fromScale(1, 1),
+			ClipsDescendants = true,
+			Visible = false,
+			ZIndex = 27,
+		}, frame) :: Frame
+		CarnetKit.Cartouche(cover, K.PaperEdge, K.PaperLight)
+		local coverLabel = Components.label(cover, {
+			Name = "Mark",
+			Size = UDim2.fromScale(1, 1),
+			FontFace = F.Hand,
+			TextColor3 = K.InkSoft,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = U.Reveal.Mystery,
+			ZIndex = 28,
+		}, 34)
 		local row: Row = {
 			frame = frame,
 			icon = icon,
@@ -733,6 +930,10 @@ local function build(playerGui: Instance)
 			help = "",
 			ready = false,
 			effectId = "",
+			state = "Hidden",
+			cover = cover,
+			coverLabel = coverLabel,
+			flip = nil,
 		}
 		-- Ligne d'aide de la dameuse : suit la ligne choisie (manette) ou survolée (souris).
 		local function follow()
@@ -743,6 +944,12 @@ local function build(playerGui: Instance)
 		buy.SelectionGained:Connect(follow)
 		buy.MouseEnter:Connect(follow)
 		buy.Activated:Connect(function()
+			if row.state == "Waiting" then
+				-- DEC-166 : clic ou toucher sur « ? » : dire quoi faire, sans rien envoyer (DEC-018).
+				Feedback.Play("Refuse", { gui = buy })
+				Components.call(deps.hud, "Refuse", U.Reveal.WaitingRefuse)
+				return
+			end
 			if current and row.line ~= "" then
 				send("StepBuy", (current :: Target).stepId, row.line)
 			end
@@ -752,6 +959,42 @@ local function build(playerGui: Instance)
 		end)
 		rows[index] = row
 	end
+	-- DEC-166 : carte verrouillée « ? » (cadre seul : jamais sélectionnable, la manette la saute).
+	mysteryCard = make("Frame", {
+		Name = "Mystery",
+		Position = UDim2.fromOffset(0, slotY(MAX_LINES)),
+		Size = UDim2.new(1, 0, 0, ROW_H - 8),
+		Visible = false,
+		ZIndex = 22,
+	}, win.body) :: Frame
+	CarnetKit.Cartouche(mysteryCard, K.PaperEdge, K.PaperLight)
+	Components.label(mysteryCard, {
+		Name = "Mark",
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.fromOffset(40, 50),
+		FontFace = F.Hand,
+		TextColor3 = K.InkSoft,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = U.Reveal.Mystery,
+		ZIndex = 23,
+	}, 40)
+	Components.label(mysteryCard, {
+		Name = "Title",
+		Position = UDim2.fromOffset(56, 4),
+		Size = UDim2.new(1, -64, 0, 26),
+		FontFace = F.BodyBold,
+		TextColor3 = K.InkSoft,
+		Text = U.Reveal.MysteryTitle,
+		ZIndex = 23,
+	}, 22)
+	Components.label(mysteryCard, {
+		Name = "Hint",
+		Position = UDim2.fromOffset(56, 30),
+		Size = UDim2.new(1, -64, 0, 24),
+		TextColor3 = K.InkSoft,
+		Text = U.Reveal.MysteryHint,
+		ZIndex = 23,
+	}, 18)
 	-- DEC-085 : ligne d'aide de la dameuse, sous ses 3 lignes (texte seul, jamais sélectionnable).
 	helpFrame = make("Frame", {
 		Name = "GroomerHelp",
@@ -1076,19 +1319,17 @@ end
 
 -- Bouton choisi à l'ouverture : la ligne CONSEILLÉE par le serveur (attribut HintLine de l'objet, nouveau début, lot 3 :
 -- l'arche de Welcome2 à Welcome10), sinon la 1re ligne, sinon « Couleurs » / « Déplacer ».
-local function entryButton(target: Target): GuiObject
+function entryButton(target: Target): GuiObject
 	local hintLine = target.model:GetAttribute("HintLine")
 	if NewStartLayout.IsOn() and typeof(hintLine) == "string" then
 		for _, row in rows do
-			if row.frame.Visible and row.line == hintLine then
+			if row.frame.Visible and row.buy.Selectable and row.line == hintLine then
 				return row.buy
 			end
 		end
 	end
-	return if rows[1] and rows[1].frame.Visible
-		then rows[1].buy
-		elseif colorsButton.Visible then colorsButton
-		else moveButton
+	-- DEC-166 : 1re ligne qui s'achète (une ligne « ? » ne prend jamais le focus).
+	return firstBuyable() or moveButton
 end
 
 local function openOn(target: Target)
@@ -1097,6 +1338,8 @@ local function openOn(target: Target)
 		return
 	end
 	current = target
+	lastPlan, lastPlanKey = nil, nil -- ouverture : rien à dévoiler
+	watch(target)
 	render()
 	win.open(entryButton(target))
 end
@@ -1130,8 +1373,13 @@ function UpgradePanel.AffordableCount(target: Target): number
 	local stars = RefonteView.Number(ATTR.Stars)
 	local playerLevel = RefonteView.Number(ATTR.Level)
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
+	-- DEC-166 : seules les lignes dont la pastille suivante est visible comptent (pas de « 2 » pour une seule visible).
+	local plan = planFor(target, spec, lines)
 	local count = 0
-	for _, line in spec.lines do
+	for index, line in spec.lines do
+		if plan.lines[index].state ~= "Open" then
+			continue
+		end
 		local ok, _, price = UpgradeRules.CheckStep({
 			kind = target.stepKind,
 			line = line.id,

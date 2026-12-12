@@ -179,6 +179,7 @@ local EXPECTED_SPECS = {
 	"U0Speed.spec",
 	"U0Story.spec",
 	"U1Ui2.spec",
+	"UpgradeReveal166.spec", -- 2026-12-12 : DEC-166, améliorations dévoilées du menu Améliorer (3 visibles, carte « ? », ui-ux)
 	"UpgradeHintRules.spec", -- 2026-12-11 : flèche verte du nouveau début, lot 3 (UI/UpgradeHintRules, demande ui-ux)
 	"UpgradeSteps1208.spec",
 	"V1BarCabin.spec",
