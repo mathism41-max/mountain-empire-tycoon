@@ -198,8 +198,11 @@ function EconomyService.SetEarnRateThreshold(player: Player, cents: number, refe
 	local profile = PlayerDataService.GetProfile(player)
 	local rn = if profile then profile.Data.rn else nil
 	-- Achats multiplicatifs (lot 2) : R_ref d'un profil v17 (largeCredit proportionnel), seulement drapeau allumé.
-	if rn == nil and MultPrices.Enabled() and referenceCents ~= nil and referenceCents == referenceCents then
-		multReferences[player] = if referenceCents > 0 then referenceCents else nil
+	-- QA A3 : facteur revenu à 1 (VisitorService envoie nil : ouvreurs démolis) -> référence effacée, le seuil
+	-- largeCredit redescend à Economy.Guards.LargeCreditCents.
+	if rn == nil and MultPrices.Enabled() then
+		local valid = referenceCents ~= nil and referenceCents == referenceCents and referenceCents > 0
+		multReferences[player] = if valid then referenceCents else nil
 	end
 	if rn and referenceCents ~= nil and referenceCents == referenceCents and referenceCents > 0 then
 		references[player] = referenceCents
