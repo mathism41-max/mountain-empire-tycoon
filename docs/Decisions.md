@@ -1564,3 +1564,14 @@ Ce qui suit :
   - On ne revoit ni l'histoire ni les cinématiques.
   - À concevoir : son compteur sauvegardé exige une nouvelle version de schéma, donc l'accord du créateur.
 - **Plus tard (mise à jour) :** une suite de vallées sans fin (« monde infini »), pour ne pas retomber sur le même mur après quelques renaissances.
+
+## DEC-174 — Motoneige arcade : plus de « Grimpe » (2026-12-13, 13 h 47)
+- Le créateur veut une conduite **arcade** : la motoneige monte toutes les pentes, pistes comprises, en ralentissant dans la montée. Les joueurs peuvent même sauter d'une vallée à l'autre.
+- **La capacité « Grimpe » disparaît.** Les objets qui la donnaient la gardent dans leurs données, sans effet, et leur texte ne la mentionne plus. Rien n'est effacé des sauvegardes.
+- **Six effets de conduite validés**, prévus après les bugs du jour :
+  - une gerbe de neige ;
+  - le son du moteur qui suit la vitesse et la montée ;
+  - un champ de vision qui s'élargit avec la vitesse ;
+  - l'inclinaison dans les virages, avec un rebond sur les bosses ;
+  - des vibrations de la manette ;
+  - des traces dans la neige.
