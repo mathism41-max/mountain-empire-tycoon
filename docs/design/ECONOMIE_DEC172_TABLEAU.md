@@ -35,6 +35,32 @@ Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (va
 
 Seuils des contrôles écrits avant l'exécution (`D172` et `DV` dans le simulateur, jamais desserrés) ; les 3 variantes ont été réglées par essais avant de lire les contrôles. R1 échoue forcément pour A et C : lisser change le 1 h ou la fin.
 
+## Variante D : remboursement de 5 min au plus après 1 h (demande du créateur)
+
+**Règle de la variante** : paliers 1 à 4 inchangés (14,6 k €/s à 17 min, 1,4 Md €/s à 1 h). Après 1 h : un achat toutes les 30 s, chaque achat +11 % et remboursé en 4,5 min, un saut ×1,5 à chaque palier (12 achats, ouvreur à 1,5 min de recette). Simulation du joueur moyen ; option `--lisser`, la Config ne change pas.
+
+**Le résultat en une phrase : ce rythme brûle le contenu très vite**, parce que la recette double toutes les 3 minutes environ. Les plafonds d'argent arrivent donc 25 à 40 minutes après 1 h.
+
+| | (a) plafonds actuels (prix 2,5e13, poche 1e14) | (b) plafond relevé à 9e15 | (c) renaissance, 5 boucles sur les plafonds actuels | (c) renaissance sur 9e15 |
+|---|---|---|---|---|
+| Paliers ajoutés après le palier 4 | 3 | 5 | 2 par boucle | 4 par boucle |
+| **Fin du contenu** (moyen) | **1 h 26** | **1 h 41** | 1 boucle = 78 min (8 min de début + 70) ; 5 boucles ≈ **6 h** | boucle de 85 min (93 min la 1re) ; 5 boucles ≈ **7 h 10** |
+| €/s à 1 h / 1 h 30 / 2 h | 1,4 Md / 397 Md / 397 Md (fini) | 1,4 Md / 1,12 Bn / 11,2 Bn (1 Bn = mille milliards) | idem (a) | idem (b) |
+| Écart médian entre achats après 1 h | 28 s | 28 à 32 s | 28 s | 28 à 32 s |
+| Remboursement médian après 1 h | 4,8 min | 4,6 à 4,8 min | 4,8 min | 4,6 à 4,8 min |
+| Multiplicateur par boucle | sans objet | sans objet | **×1,78 au plus** | **×2,18 au plus** |
+| 2^53 sur 5 boucles | sans objet | tient (plus gros prix : 4 % de 2^53) | **tient** : plus gros prix de la boucle 5 = 0,28 % de 2^53 (c'est le plafond 1e14 qui limite) | **tient** : 17,5 % de 2^53 (limite 25 %) |
+| Contrôles de la variante | tous OK | tous OK | OK | OK |
+
+Dans les cas (a) et (b), une fois le contenu fini, la recette ne bouge plus (c'est la valeur de la dernière colonne).
+
+**À propos du multiplicateur de renaissance** : pour garder 5 min de remboursement, les prix doivent monter aussi vite que les gains. Alors **n'importe quel multiplicateur** garde 5 min ; seule la limite d'argent borne sa valeur (×1,78 ou ×2,18 pour 5 boucles). Revers : si les prix suivent, le joueur ne se sent pas plus fort. Si les prix ne suivent pas, le remboursement tombe à 5 ÷ M minutes et les boucles raccourcissent. Une renaissance doit donc offrir autre chose (décors, apparences, titres, nouveau contenu) en plus du chiffre. Hypothèse : le palier 0 (les 8 premières minutes) n'est pas rejoué.
+
+**Mon avis** :
+1. Avec ce rythme, la voie qui donne le plus de temps de jeu est la **renaissance** (6 à 7 h pour 5 boucles) ; relever le plafond à 9e15 ne donne que **15 minutes** de plus (1 h 26 → 1 h 41), parce que la recette double toutes les 3 minutes.
+2. Coût en code : (a) presque rien (des paliers en données, déjà dans le plan) ; (b) une nouvelle version de schéma, `MaxCents` à 9e15, test d'aller-retour JSON, gardes d'argent à revoir, accord du créateur ; (c) un compteur de renaissances sauvegardé (donc une version de schéma), la remise à zéro des achats, l'échelle des prix dans `MultRules.PriceFor`, l'interface, les gardes, plus les tests : environ 2 lots du Lead et 1 d'interface.
+3. Je recommande (c) sur les plafonds actuels : 6 h de jeu, 2^53 respecté, pas de plafond à relever, à condition de donner à la renaissance des récompenses qui se voient. Sinon, la variante A (rampe) garde 3 h 37 sans renaissance.
+
 ## En 3 lignes
 
 1. **Pendant la 1re heure, le joueur moyen achète toutes les 11 à 19 secondes** ; chaque achat se rembourse en 3 à 4 minutes et fait grimper les euros par seconde de plus en plus vite : 14 600 €/s à 17 min, **1,4 milliard €/s à 1 h**.

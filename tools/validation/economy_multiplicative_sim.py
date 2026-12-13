@@ -1148,6 +1148,124 @@ def variant_report(name, spec):
                 per_line=per_line, n_buys=n_buys)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# VARIANTE D (2026-12-13, demande du créateur) : paliers 1 à 4 inchangés (1,4 Md €/s à 1 h) ; ensuite remboursement médian <= 5 min
+# jusqu'à la fin et un achat toutes les 15 à 40 s. Paliers 5 et suivants : J x1,5, un achat toutes les 30 s, remboursement visé 4,5 min
+# (m = 11,1 %), 12 achats, ouvreur 1,5 min de recette. On ajoute des paliers tant que les plafonds du cas tiennent. Cas :
+#   (a) plafonds actuels : prix <= 2,5e13, solde des 4 profils < 1e14 ;
+#   (b) plafond relevé à 9e15 : prix <= 25 % de 2^53, solde <= 50 % de 9e15 (seuils de D4) ;
+#   (c) renaissance : la boucle rejoue les paliers 1 à (4 + k) depuis le carnet ; à la boucle j, TOUS les prix et la recette sont x M^j
+#       (sans quoi le remboursement tombe à 5 / M min) ; 5 boucles ; M doit valoir >= 1,5 pour se sentir ; k = le plus grand qui tient.
+# SEUILS DD FIXÉS LE 2026-12-13 AVANT LES CONTRÔLES (le nombre de paliers par cas est trouvé par essais, les seuils non).
+# ---------------------------------------------------------------------------------------------------------------------
+DD = dict(
+    pay_med_max_s=300.0, gap_med=(15.0, 40.0),   # D-a : médiane de chaque fenêtre de 1 h à la fin <= 5 min ; écart médian 15 à 40 s
+    caps={"a": (2.5e13, 1e14, False), "b": (0.25 * INT_EXACT, 0.5 * MAX_CENTS, True)},   # (prix max, solde max, solde <= au lieu de <)
+    loops=5, m_min=1.5,
+)
+
+
+def spec_d(k):
+    return list(SPEC171[:4]) + [(1.5, round(30.0 / (4.5 * 60.0), 4), 30.0, 12, 1.5)] * k
+
+
+def d_measure(k):
+    cfg = gen_config(tuple(spec_d(k)))
+    items = items_from_cfg(cfg)
+    res = {pn: measure_171(items, pn) for pn in PROFILES171}
+    maxp = max(p for t in cfg["tiers"] for p in [t["opener"]] + t["prices"])
+    wmax = max(o["sim"]["max_w"] for o in res.values())
+    return cfg, items, res, maxp, wmax
+
+
+def d_fits(maxp, wmax, case):
+    pc, wc, le = DD["caps"][case]
+    return maxp <= pc and (wmax <= wc if le else wmax < wc)
+
+
+def main_d():
+    print("\n\n=====================================================================================================")
+    print("VARIANTE D : remboursement <= 5 min et un achat toutes les 15 à 40 s APRÈS 1 h (paliers 1 à 4 inchangés)")
+    print("=====================================================================================================")
+    out = {}
+    for case in ("a", "b"):
+        best = None
+        for k in range(0, 12):
+            cfg, items, res, maxp, wmax = d_measure(k)
+            if k >= 1 and d_fits(maxp, wmax, case):
+                best = k
+        cfg, items, res, maxp, wmax = d_measure(best)
+        mo = res["moyen"]
+        buys, end, pts = mo["sim"]["buys"], mo["end"], mo["sim"]["pts"]
+        print(f"\n--- Cas ({case}) : {best} paliers de plus après le palier 4 ; contenu fini à {hms(end)} (rapide {hms(res['rapide']['end'])}, "
+              f"améliore peu {hms(res['peu']['end'])})")
+        print("   €/s : 17 min " + fmt(mo["eps"][17]) + ", 1 h " + fmt(mo["eps"][60]) + ", 1 h 30 " + fmt(eps_at(pts, 5400))
+              + ", 2 h " + fmt(eps_at(pts, 7200)) + ", fin " + fmt(mo["sim"]["r_end"]))
+        meds = []
+        for lab, a, b in (("1 h-1 h 30", 3600, 5400), ("1 h 30-2 h", 5400, 7200), ("1 h-fin", 3600, end + 1)):
+            ws = [x for x in buys if a <= x[0] < b]
+            gaps = [y[0] - x[0] for x, y in zip(ws, ws[1:])]
+            pays = [x[1] / x[2] for x in ws if x[4] >= 1 and x[2] > 0]
+            if len(ws) >= 3:
+                meds.append((lab, statistics.median(gaps), statistics.median(pays)))
+                print(f"   {lab:<11} {len(ws):>3} achats, écart médian {statistics.median(gaps):>4.0f} s, remboursement médian "
+                      f"{statistics.median(pays) / 60:>4.1f} min")
+        pc, wc, le = DD["caps"][case]
+        ok_pay = all(m[2] <= DD["pay_med_max_s"] for m in meds)
+        ok_gap = all(DD["gap_med"][0] <= m[1] <= DD["gap_med"][1] for m in meds)
+        ok_17 = D172["eps17"][0] <= mo["eps"][17] <= D172["eps17"][1] and D172["eps60"][0] <= mo["eps"][60] <= D172["eps60"][1]
+        n_buys = sum(t["count"] for t in cfg["tiers"])
+        print(f"   plus gros prix {fmt(maxp)} ({maxp / INT_EXACT * 100:.3f} % de 2^53), solde max {fmt(wmax)} ; plafonds du cas : prix {fmt(pc)}, "
+              f"solde {fmt(wc)} ; {n_buys} achats d'après le carnet ({math.ceil(n_buys / D172['lines'])} par ligne sur 6)")
+        print(f"   [{'OK' if ok_pay else 'ÉCHEC'}] D-a remboursement médian <= 5 min dans chaque fenêtre   "
+              f"[{'OK' if ok_gap else 'ÉCHEC'}] D-b écart médian 15 à 40 s   [{'OK' if ok_17 else 'ÉCHEC'}] D-c 17 min et 1 h = cible   "
+              f"[{'OK' if d_fits(maxp, wmax, case) else 'ÉCHEC'}] D-d plafonds du cas   "
+              f"[{'OK' if math.ceil(n_buys / D172['lines']) <= D172['per_line'] else 'ÉCHEC'}] D-e 64 pastilles par ligne")
+        out[case] = best
+    # (c) renaissance : tableau par k et par cas de plafond ; vérification par simulation de 5 boucles mises à l'échelle
+    print("\n--- Cas (c) : renaissance, 5 boucles (de carnet à fin ; palier 0 non rejoué = HYPOTHÈSE), prix et recette x M^j à la boucle j ---")
+    print(f" {'plafonds':<9} | k | durée d'une boucle | prix max boucle 0 | solde max | M max (5 boucles) | 5 boucles | prix max boucle 4 / 2^53")
+    best_c = {}
+    for case in ("a", "b"):
+        pc, wc, _le = DD["caps"][case]
+        for k in range(0, 8):
+            cfg, items, res, maxp, wmax = d_measure(k)
+            mo = res["moyen"]
+            loop_s = mo["end"] - mo["carnet"]
+            m_max = min((pc / maxp) ** (1 / (DD["loops"] - 1)), (wc / wmax) ** (1 / (DD["loops"] - 1)))
+            fits = m_max >= DD["m_min"]
+            if fits:
+                best_c[case] = (k, loop_s, m_max, maxp, wmax)
+            if k in (0, 1, 2, 3, 4, 5, 6):
+                print(f" {'(' + case + ')':<9} | {k} | {loop_s / 60:>11.0f} min | {fmt(maxp):>17} | {fmt(wmax):>9} | x{m_max:>15.2f} | "
+                      f"{DD['loops'] * loop_s / 3600:>6.1f} h | {fmt(maxp * m_max ** 4)} ({maxp * m_max ** 4 / INT_EXACT * 100:.2f} %)"
+                      f"{'  <- M >= 1,5' if fits else ''}")
+    for case, (k, loop_s, m_max, maxp, wmax) in best_c.items():
+        # vérification par simulation : boucles j = 0..4, M = M max arrondi vers le bas à 0,01 ; tout x M^j
+        M_ = math.floor(m_max * 100) / 100
+        cfg, items, res, _mp, _w = d_measure(k)
+        global R_START
+        saved = R_START
+        try:
+            durs, pmax, wm = [], 0, 0.0
+            for j in range(DD["loops"]):
+                sc = M_ ** j
+                R_START = saved * sc
+                it2 = [dict(i, price=i["price"] * sc) for i in items]
+                allp = {pn: measure_171(it2, pn) for pn in PROFILES171}
+                durs.append(allp["moyen"]["end"] - allp["moyen"]["carnet"])
+                pmax = max(pmax, max(i["price"] for i in it2))
+                wm = max(wm, max(o["sim"]["max_w"] for o in allp.values()))
+        finally:
+            R_START = saved
+        pc, wc, le = DD["caps"][case]
+        ok = pmax <= pc and (wm <= wc if le else wm < wc) and max(durs) - min(durs) < 5.0
+        print(f"   [{'OK' if ok else 'ÉCHEC'}] Plafonds ({case}) : k = {k}, M = x{M_:.2f} par renaissance ; boucles simulées de "
+              f"{min(durs) / 60:.0f} à {max(durs) / 60:.0f} min ; prix max (boucle 4) {fmt(pmax)} = {pmax / INT_EXACT * 100:.2f} % de 2^53 ; solde max {fmt(wm)} ; "
+              f"5 boucles = {sum(durs) / 3600:.1f} h de plus que le début")
+    return out
+
+
 def main_lisser():
     print("\n\n=====================================================================================================")
     print("DEC-172 : LISSER LE PASSAGE D'1 H (3 variantes ; la Config EconomyMult.luau n'est PAS touchée)")
@@ -1163,6 +1281,7 @@ def main_lisser():
     for r in rows:
         print(f" {r['name']:<26} | {ok(r['r1'])} | {ok(r['r1_17'])} | {ok(r['r2'])} | {ok(r['r3'])} | {ok(r['v2'])} | {ok(r['v3'])} | "
               f"{ok(r['v4'])} | x{r['gr']:<16.1f} | x{r['pr']:.1f}")
+    main_d()
     return rows
 
 
