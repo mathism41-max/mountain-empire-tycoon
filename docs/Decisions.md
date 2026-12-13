@@ -1581,3 +1581,18 @@ Ce qui suit :
 - **Le principe s'applique à tous les objets** : skis, luges, et plus généralement chaque objet à statistique ou à effet. On arrête les +5 % : chaque rareté doit être nettement plus impressionnante que la précédente, et un objet Légendaire doit rendre le joueur vraiment content. L'échelle détaillée sera tranchée lors d'une discussion avec le créateur.
 - **Coffres :** dans l'interface, ils s'appellent par leur nom de rareté, avec la couleur de la rareté (« Coffre Divin », pas « coffre de l'aurore »). Ce point **remplace** la consigne précédente qui gardait les noms. La forme exacte reste à trancher avec le créateur.
 - **Coffres à vérifier :** à 1 h 30 de jeu, les amis ont ouvert des coffres de l'aurore à environ 1,2 M et attendaient mieux. Il faut revoir leur contenu et leurs chances.
+
+## DEC-176 — Ouverture des coffres : l'effet waouh d'abord (2026-12-13, 14 h 20)
+Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œufs et de cartes. L'effet waouh passe d'abord : notre univers l'habille, sans le brider. Ces règles complètent DEC-160, et le storyboard est à refaire après l'économie.
+1. **Montée par paliers** : la couleur, les effets et le son grossissent à chaque marche.
+2. **Compteur de chance qui grimpe à l'écran**, de « 1 sur 46 » jusqu'à « 1 sur 1 milliard ».
+3. **Changement de monde** pour les très grosses raretés.
+4. **Fausse fin** : l'animation s'arrête, puis repart d'un cran.
+5. **Faux bug** pour un secret ultra-rare, qu'on ne peut pas passer.
+6. **Le joueur choisit** son chemin, par exemple une porte.
+7. **3 ou 4 séquences modèles**, réutilisées avec des réglages différents.
+8. **Les chances sont affichées.**
+
+- **Une animation par rareté**, plus longue à mesure que la rareté monte. Repères tirés des vidéos : environ 18, 24, 37 et 46 s pour le haut de gamme. Les petites raretés restent courtes, avec un bouton Passer.
+- **Un waouh fréquent, sans toucher aux chances Mythique et Divine** : la montée démarre souvent et s'arrête à Rare ou Épique.
+- **Garde-fou** : le troll et le « raté de peu » sont réservés aux coffres GRATUITS gagnés en jeu, jamais aux coffres achetés en Robux.
