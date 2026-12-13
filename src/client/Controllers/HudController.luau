@@ -70,6 +70,7 @@ local Limits = require(Config:WaitForChild("Limits"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local MultDisplayRules = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("MultDisplayRules"))
 local Notices = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Notices"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
@@ -633,6 +634,13 @@ local function numberAttribute(name: string): number
 	return if typeof(value) == "number" and value == value then value else 0
 end
 
+-- DEC-172 lot 5 (point 2) : revenu par minute AFFICHÉ = IncomePerMinute (avant le bonus, ClientContract) × MultFactor
+-- (MultDisplayRules.Scaled, comme UI/RefonteView.Income). Drapeau éteint : attribut absent, valeur inchangée.
+local function incomePerMinute(): number
+	local scaled = MultDisplayRules.Scaled(numberAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
+	return if typeof(scaled) == "number" and scaled == scaled then scaled else 0
+end
+
 -- Ligne sous l'objectif : ce qui manque pour l'acheter et le temps estimé au revenu actuel (€/min des clients),
 -- ou « prêt ! » quand le solde suffit. Vide si l'objectif ne s'achète pas (réputation, chocolats, skieurs).
 local function refreshObjectiveNeed()
@@ -655,7 +663,7 @@ local function refreshObjectiveNeed()
 		return
 	end
 	local text = objectiveText("Missing") .. Format.Money(missing)
-	local minutes = GuideRules.MinutesToAfford(missing, numberAttribute(ATTR.IncomePerMinute))
+	local minutes = GuideRules.MinutesToAfford(missing, incomePerMinute())
 	if minutes then
 		text ..= `  ·  {objectiveText("MinutesPrefix")}{minutes}{objectiveText("MinutesSuffix")}`
 	end
@@ -730,7 +738,7 @@ local function refreshStation()
 			then Strings.StationLine(
 				starText,
 				numberAttribute(ATTR.Reputation),
-				Format.Money(numberAttribute(ATTR.IncomePerMinute)),
+				Format.Money(incomePerMinute()),
 				numberAttribute(ATTR.VisitorCount)
 			)
 			else ""
@@ -1344,7 +1352,10 @@ function HudController.Start()
 		refreshWallet()
 		refreshBuild()
 	end)
-	for _, attribute in { ATTR.Stars, ATTR.Reputation, ATTR.IncomePerMinute, ATTR.VisitorCount, ATTR.DataState } do
+	-- DEC-172 lot 5 (point 2) : MultFactor change le revenu affiché (incomePerMinute).
+	for _, attribute in
+		{ ATTR.Stars, ATTR.Reputation, ATTR.IncomePerMinute, ATTR.MultFactor, ATTR.VisitorCount, ATTR.DataState }
+	do
 		player:GetAttributeChangedSignal(attribute):Connect(refreshStation)
 	end
 	player:GetAttributeChangedSignal(ATTR.GiftsPending):Connect(function()
