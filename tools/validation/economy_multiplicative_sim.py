@@ -633,6 +633,13 @@ SPEC171 = (
     (1.70, 0.020, 110.0, 14, 2.5),  # 8
     (1.70, 0.015, 110.0, 14, 2.5),  # 9 : dernier palier du contenu du lancement
 )
+# PROPOSITION OFFICIELLE (DEC-173, 2026-12-13 : le créateur choisit la variante D, cas (a), plafonds actuels) : paliers 1 à 4 de DEC-171
+# inchangés, puis 3 paliers de 12, 12 et 10 achats (J x1,5, un achat toutes les 30 s, remboursement visé 4,5 min, m 11,1 %, ouvreur 1,5 min de
+# recette). Contenu fini vers 1 h 26 ; la renaissance et la grande montagne viendront plus tard. C'est ce que génère `--write`.
+D_TIER = (1.5, round(30.0 / (4.5 * 60.0), 4), 30.0, 12, 1.5)
+# Le dernier palier compte 10 achats (et non 12) : avec 12, le solde saturait 1e14 seulement 4,2 min après la fin du contenu (R2 exige >= 5 min,
+# seuil écrit avant, jamais desserré) ; avec 10 : 5,2 min. La proposition a été corrigée, pas le seuil.
+SPEC_OFFICIAL = tuple(SPEC171[:4]) + (D_TIER, D_TIER, (D_TIER[0], D_TIER[1], D_TIER[2], 10, D_TIER[4]))
 TIER_DEF171 = {}   # rempli par main_dec171 (heures de début et de fin de chaque palier, joueur moyen)
 
 
@@ -640,7 +647,7 @@ def median_s(xs):
     return statistics.median(xs) if xs else float("nan")
 
 
-def main_dec171(items=None, tag="DEC-171", tables=True):
+def main_dec171(items=None, tag="DEC-171", tables=True, retired=()):
     P = print if tables else (lambda *a, **k: None)
     print("\n\n=====================================================================================================")
     print(f"SCÉNARIO {tag} (cible du créateur : ~10 000 €/s à 17 min, remboursement 2-4 min en 1re heure, fin de contenu assumée)")
@@ -648,6 +655,9 @@ def main_dec171(items=None, tag="DEC-171", tables=True):
     results = []
 
     def chk(name, ok, detail=""):
+        if name.split(".")[0] in retired:   # DEC-173 : cible de durée remplacée par R1 / R2 / D-a à D-e (jamais pour faire passer un échec)
+            print(f" [RETIRÉ] {name.split('.')[0]} : remplacé par DEC-173 (voir R1, R2 et la variante D) ; non compté")
+            return
         results.append(bool(ok))
         print(f" [{'OK' if ok else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
 
@@ -677,11 +687,14 @@ def main_dec171(items=None, tag="DEC-171", tables=True):
         tiers.setdefault(tier, [t, t])[1] = t
     P("\n=== Paliers (joueur moyen) : heure du 1er et du dernier achat ; saut ; +m par achat ; achats ; remboursement d'un achat ===")
     for p, (j, m, gap, n, om) in enumerate(SPEC171, 1):
+        if p not in tiers:
+            continue
         a, b = tiers[p]
         P(f" {p:>2} | {hms(a):>7} -> {hms(b):>7} | x{j:<4} | +{m * 100:>4.1f} % | {n:>3} achats | écart visé {gap:>5.0f} s | "
               f"remboursement visé {gap / m / 60:>5.1f} min")
     gr, js = growth_ok_171(mo), jump_spacing_171(mo)
-    P(f"\n Pente (moyen) : plus petit rapport €/s(t+1 h)/€/s(t) de 1 h à la fin = x{gr:.2f} ; plus long intervalle sans gros "
+    gr_f = math.nan if gr is None else gr
+    P(f"\n Pente (moyen) : plus petit rapport €/s(t+1 h)/€/s(t) de 1 h à la fin = x{gr_f:.2f} ; plus long intervalle sans gros "
           f"saut (>= x{D171['jump_min']}) = {js / 60:.0f} min ; 10 min de recette finale = {mo['price10_frac'] * 100:.2f} % de 2^53")
     p0 = palier0_log()
     P(" Palier 0 (journal achat par achat, option R0, INCHANGÉ) : " + " ; ".join(
@@ -727,7 +740,7 @@ def main_dec171(items=None, tag="DEC-171", tables=True):
     chk("D5. pas de pente molle : moyen, de 1 h à la fin, toute fenêtre de 60 min fait au moins x3 ; un gros saut (>= x1,5) au moins "
         "toutes les 45 min",
         gr is not None and gr >= d["growth_per_h"] and js <= d["jump_every_min"] * 60,
-        f"pire fenêtre x{gr:.2f} ; plus long intervalle sans saut {js / 60:.0f} min")
+        f"pire fenêtre x{gr_f:.2f} ; plus long intervalle sans saut {js / 60:.0f} min")
     chk("D6. fin de contenu assumée : moyen entre 3 h et 6 h ; rapide pas avant 2 h",
         d["end_h"][0] <= mo["end"] / 3600 <= d["end_h"][1] and ra["end"] / 3600 >= d["end_h_fast_min"],
         f"moyen {mo['end'] / 3600:.1f} h, rapide {ra['end'] / 3600:.1f} h, améliore peu {pe['end'] / 3600:.1f} h "
@@ -785,6 +798,11 @@ D172 = dict(
     base_ref_frac=0.5,                # recette de base (sans bonus) par minute <= 50 % de Limits.MaxOfflineRefCents
     vip_share_max=0.05,               # hôte VIP : <= 5 % de la recette (1 min de recette toutes les 40 min = 2,5 %)
 )
+# DEC-173 (2026-12-13, créateur : variante D cas (a)) : la cible de durée change (fin vers 1 h 26 au lieu de 3 h 30) et le rythme d'après 1 h
+# devient « remboursement médian <= 5 min, un achat toutes les 15 à 40 s ». Ces seuils REMPLACENT la fin « 3 h 15-3 h 45 » de R1 (décision du
+# créateur, pas un desserrage pour faire passer) ; ils sont écrits avant l'exécution du lot ; les contrôles D4, D5 et D6 de DEC-171 (fin 3-6 h,
+# pas de pente molle, marge de la mise à jour sur 9e15) sont retirés pour la même raison et remplacés par R1 et R2 (plafonds actuels).
+D173 = dict(end_h=(1.25, 1.667), pay_med_after_s=300.0, gap_med_after=(15.0, 40.0))
 MULT_PATH_PARTS = ("src", "shared", "Config", "EconomyMult.luau")
 
 
@@ -794,9 +812,10 @@ def base_at(n, growth=None, sat=None):
     return growth ** (min(n, sat) / sat)
 
 
-def gen_config(spec=SPEC171):
+def gen_config(spec=None):
     """Config EconomyMult (dict) : par palier, saut J, gain du BONUS calé sur la base, nombre d'achats, prix de l'ouvreur et
     prix de chaque achat. Les prix suivent la recette RÉELLE prévue (base x bonus) : même trajectoire que DEC-171."""
+    spec = SPEC_OFFICIAL if spec is None else spec
     _items0, t, r = pal0_items()
     n_done, tiers = 0, []
     g_sat = BASE_GROWTH ** (1 / BASE_SAT)
@@ -833,7 +852,8 @@ def _num(x):
 def render_config(cfg):
     L = []
     L.append("--!strict")
-    L.append("-- EconomyMult (Config) : achats qui multiplient la recette (DEC-172, option 1 : début ultra rapide, contenu fini vers 3 h 30).")
+    L.append("-- EconomyMult (Config) : achats qui multiplient la recette (DEC-172 option 1, DEC-173 variante D cas (a) : plafonds actuels, contenu fini vers 1 h 25 ;")
+    L.append("-- paliers 1 à 4 de DEC-171, puis 3 paliers de 12, 12 et 10 achats, un achat toutes les 30 s, remboursement visé 4,5 min ; renaissance et grande montagne plus tard).")
     L.append("-- Propriétaire : game-economy-designer (valeurs). GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py --write`")
     L.append("-- (ne pas modifier à la main : le contrôle Config <-> simulation R5 exige que ce fichier soit exactement la sortie du simulateur).")
     L.append("-- LU PAR PERSONNE pour l'instant (lot 1 du plan de branchement : Utilities/MultRules, derrière Features.MultiplicativeBuys).")
@@ -970,7 +990,7 @@ def main_dec172(write):
         print(f" [{'OK' if ok else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
 
     items = items_from_cfg(cfg)
-    r_dec171 = main_dec171(items, tag="DEC-172, recette réelle (base x bonus ; mêmes seuils D1 à D9)", tables=False)
+    r_dec171 = main_dec171(items, tag="DEC-173, recette réelle (base x bonus ; seuils D1 à D9 de DEC-171, sauf D4 D5 D6 retirés)", tables=False, retired=("D4", "D5", "D6"))
     mo = measure_171(items, "moyen")
     ra = measure_171(items, "rapide")
     pe = measure_171(items, "peu")
@@ -992,11 +1012,19 @@ def main_dec172(write):
     d = D172
     print("\n=== Contrôles DEC-172 lot 0 (seuils D172 fixés le 2026-12-13 avant la 1re exécution, jamais desserrés) ===")
     pm = [mo["pay"][w]["med"] for w in ("carnet-17 min", "17-60 min")]
-    chk("R1. recette RÉELLE du moyen = cible DEC-172 : 17 min 13,9 à 15,3 k €/s ; 1 h 1,26 à 1,54 Md €/s ; remboursement médian 2 min 30 à 4 min "
-        "(carnet-17 min et 17-60 min) ; contenu fini entre 3 h 15 et 3 h 45",
+    after = [b for b in mo["sim"]["buys"] if b[0] >= 3600]
+    a_gaps = [y[0] - x[0] for x, y in zip(after, after[1:])]
+    a_pays = [b[1] / b[2] for b in after if b[4] >= 1 and b[2] > 0]
+    a_gap, a_pay = statistics.median(a_gaps), statistics.median(a_pays)
+    d3 = D173
+    chk("R1. recette RÉELLE du moyen = cible DEC-173 (variante D(a)) : 17 min 13,9 à 15,3 k €/s ; 1 h 1,26 à 1,54 Md €/s ; remboursement médian "
+        "2 min 30 à 4 min jusqu'à 1 h ; de 1 h à la fin : remboursement médian <= 5 min et écart médian 15 à 40 s ; contenu fini entre 1 h 15 et 1 h 40",
         d["eps17"][0] <= mo["eps"][17] <= d["eps17"][1] and d["eps60"][0] <= mo["eps"][60] <= d["eps60"][1]
-        and all(d["pay_med_s"][0] <= x <= d["pay_med_s"][1] for x in pm) and d["end_h"][0] <= mo["end"] / 3600 <= d["end_h"][1],
-        f"17 min {fmt(mo['eps'][17])}, 1 h {fmt(mo['eps'][60])}, remboursement {pm[0] / 60:.1f} / {pm[1] / 60:.1f} min, fin {mo['end'] / 3600:.2f} h")
+        and all(d["pay_med_s"][0] <= x <= d["pay_med_s"][1] for x in pm)
+        and a_pay <= d3["pay_med_after_s"] and d3["gap_med_after"][0] <= a_gap <= d3["gap_med_after"][1]
+        and d3["end_h"][0] <= mo["end"] / 3600 <= d3["end_h"][1],
+        f"17 min {fmt(mo['eps'][17])}, 1 h {fmt(mo['eps'][60])}, remboursement {pm[0] / 60:.1f} / {pm[1] / 60:.1f} min ; après 1 h écart {a_gap:.0f} s, "
+        f"remboursement {a_pay / 60:.1f} min ; fin {hms(mo['end'])}")
     maxp = max(p for t in cfg["tiers"] for p in [t["opener"]] + t["prices"])
     wmax = max(o["sim"]["max_w"] for o in all4.values())
     chk("R2. prix <= 2,5e13 (et donc <= 1e14, plafond actuel) ; le solde de chacun des 4 profils reste strictement sous 1e14 ; après la fin du "
@@ -1166,7 +1194,7 @@ DD = dict(
 
 
 def spec_d(k):
-    return list(SPEC171[:4]) + [(1.5, round(30.0 / (4.5 * 60.0), 4), 30.0, 12, 1.5)] * k
+    return list(SPEC171[:4]) + [D_TIER] * k
 
 
 def d_measure(k):
@@ -1270,7 +1298,7 @@ def main_lisser():
     print("\n\n=====================================================================================================")
     print("DEC-172 : LISSER LE PASSAGE D'1 H (3 variantes ; la Config EconomyMult.luau n'est PAS touchée)")
     print("=====================================================================================================")
-    rows = [variant_report("ACTUEL (DEC-171, Config)", SPEC171)] + [variant_report(k, v) for k, v in VARIANTS.items()]
+    rows = [variant_report("DEC-171 (ancienne Config)", SPEC171)] + [variant_report(k, v) for k, v in VARIANTS.items()]
     ok = lambda b: "OK   " if b else "ÉCHEC"  # noqa: E731
     print("\n=== Contrôles par variante (seuils DV et D172 fixés avant) ===")
     print(" R1 = cible d'origine complète (17 min, 1 h, remboursement, fin 3 h 15-3 h 45) ; R1-17 = 17 min et son remboursement seuls ;")

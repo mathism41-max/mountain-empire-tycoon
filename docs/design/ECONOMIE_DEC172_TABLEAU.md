@@ -3,6 +3,34 @@
 Dernière mise à jour : 2026-12-13. Auteur : game-economy-designer. Statut : **simulation exécutée localement** (aucune valeur n'est encore dans le jeu).
 Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (valeurs : `src/shared/Config/EconomyMult.luau`) ; les variantes ci-dessous : option `--lisser` (la Config ne change pas, pas de `--write`).
 
+**Version retenue : D(a)** (DEC-173, choix du créateur du 2026-12-13) : plafonds d'argent actuels, un achat toutes les 30 s et remboursé en 4,5 min après 1 h, **contenu fini vers 1 h 25**. La renaissance et la grande montagne viendront plus tard. Config générée : `src/shared/Config/EconomyMult.luau` (7 paliers : les 4 de DEC-171, puis 3 paliers de 12, 12 et 10 achats ; contrôle R5 vert). `SpendFactor` reste à 2. Les sections « Lisser le passage d'1 h » et « Variante D » plus bas sont l'historique du choix ; le grand tableau « moment par moment » plus bas est celui de l'ancienne version (3 h 30).
+
+## Version retenue D(a) : le joueur moyen, de 5 min à 1 h 25
+
+1. **Jusqu'à 1 h, rien ne change** : 14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, un achat toutes les 11 à 19 s, remboursé en 3 à 4,7 min.
+2. **Après 1 h, le rythme reste rapide** : un achat toutes les 30 s environ, remboursé en 5 min au plus (4,8 min en médiane), mais **chaque achat double presque la recette toutes les 3 minutes** : en 25 minutes, de 1,4 Md à 322 Md €/s.
+3. **Tout est acheté à 1 h 25** (joueur moyen ; 1 h 08 pour le rapide, 1 h 40 pour celui qui améliore peu) ; après, il n'y a plus rien à acheter, jusqu'à la renaissance ou la grande montagne.
+
+Estimations de la simulation (joueur glouton parfait) ; mêmes unités que plus bas (Md = milliard, Bn = mille milliards). « Entre deux achats » : moyenne sur ±30 s jusqu'à 10 min, ±1 min après. Les objets précis à acheter ne sont pas encore attribués : on donne le palier.
+
+| Moment | €/s | En poche | Entre deux achats | Remboursement | Ce qu'on achète | Moment marquant |
+|---|---|---|---|---|---|---|
+| **5 min** | 283 | 1,1 k | 12 s | non calculé (plaques) | Plaques du début (arche, comptoir du café) : 2,6 k à 3,7 k | Léa arrive vers 6 min |
+| **10 min** | 2,14 k | 20,8 k | 18 s | 2,9 min | Palier 1 (carnet à 7:50) : 29 k à 43 k | Le carnet double la recette (×2,08) |
+| **17 min** | **14,6 k** | 49 k | 16 s | 2,7 min | Palier 2 s'ouvre à 16:09 ; achats de 171 k à 665 k | **Cible : 14 600 €/s à 17 min** |
+| **20 min** | 37,8 k | 214 k | 19 s | 3,2 min | Palier 2 : 525 k à 921 k | « Tout acheter » devient utile |
+| **30 min** | 861 k | 3,4 M | 18 s | 3,7 min | Palier 3 (ouvert à 25:18) : 10,7 M à 18,9 M | Le million par seconde est proche |
+| **40 min** | 8,8 M | 57 M | 11 s | 3,0 min | Palier 4 s'ouvre à 39:32 ; achats de 85 M à 421 M | Le palier le plus long : 100 achats |
+| **50 min** | 144 M | 1,65 Md | 14 s | 3,9 min | Palier 4 : 1,6 Md à 2,6 Md | ×16 en 10 minutes |
+| **1 h** | **1,4 Md** | 9,2 Md | 17 s | 4,7 min | Palier 4, fin : 19 Md à 27 Md | Dernier achat du palier 4 à 1:03 |
+| **1 h 10** | 11,4 Md | 364 Md | 36 s | 5,3 min* | Palier 5 (ouvert à 1:04) : 350 Md à 466 Md | Le rythme tombe à 30 s : gros achats +11 % |
+| **1 h 20** | 112 Md | 1,9 Bn | 26 s | 3,8 min | Palier 7 s'ouvre à 1:19 (ouvreur 6,7 Bn) ; achats de 2,75 Bn | Dernier palier |
+| **1 h 25** | **322 Md** | 0 | 37 s | 5,4 min* | Palier 7, derniers achats : 9,2 Bn à 10,6 Bn | **Tout est acheté à 1:24:45** (le moyen) |
+
+\* Fenêtres courtes autour d'un palier : la médiane de tout le temps après 1 h est de 4,8 min (limite 5 min). Plus gros prix : 1,06e13, solde maximal 37 % de 1e14 ; le solde atteint 1e14 environ 5 min après la fin du contenu s'il n'y a plus rien à acheter.
+
+**Ce qui a été réglé pour faire tenir les contrôles** : le dernier palier compte 10 achats au lieu de 12. Avec 12, le solde saturait le plafond de 1e14 seulement 4,2 min après la fin (seuil : 5 min, écrit avant). C'est la proposition qui a bougé, jamais le seuil. Les contrôles D4, D5 et D6 de DEC-171 (fin à 3-6 h, pas de pente molle, marge sur 9e15) sont retirés : ils décrivaient l'ancienne cible (DEC-173). Restent en échec comme avant : D7b (« améliore peu » à 11,7 % du moyen à 1 h) et D8 (creux du palier 0 à 2:00).
+
 ## Lisser le passage d'1 h (3 variantes, en attente du choix du créateur)
 
 **Le problème** (valeurs actuelles, joueur moyen) : un achat toutes les 16 s et un remboursement de 3,6 min avant 1 h, puis un achat toutes les 100 à 120 s et un remboursement de 25 à 90 min après. L'écart saute ×6,5 et le remboursement ×10,6 d'une demi-heure à l'autre. La cible de 17 min (14,6 k €/s) est gardée dans les 3 variantes (paliers 1 et 2 inchangés). Tout est estimé par simulation.
@@ -61,7 +89,7 @@ Dans les cas (a) et (b), une fois le contenu fini, la recette ne bouge plus (c'e
 2. Coût en code : (a) presque rien (des paliers en données, déjà dans le plan) ; (b) une nouvelle version de schéma, `MaxCents` à 9e15, test d'aller-retour JSON, gardes d'argent à revoir, accord du créateur ; (c) un compteur de renaissances sauvegardé (donc une version de schéma), la remise à zéro des achats, l'échelle des prix dans `MultRules.PriceFor`, l'interface, les gardes, plus les tests : environ 2 lots du Lead et 1 d'interface.
 3. Je recommande (c) sur les plafonds actuels : 6 h de jeu, 2^53 respecté, pas de plafond à relever, à condition de donner à la renaissance des récompenses qui se voient. Sinon, la variante A (rampe) garde 3 h 37 sans renaissance.
 
-## En 3 lignes
+## En 3 lignes (ancienne version DEC-171)
 
 1. **Pendant la 1re heure, le joueur moyen achète toutes les 11 à 19 secondes** ; chaque achat se rembourse en 3 à 4 minutes et fait grimper les euros par seconde de plus en plus vite : 14 600 €/s à 17 min, **1,4 milliard €/s à 1 h**.
 2. **Après 1 h, il n'y a plus que 5 gros paliers** (un toutes les 30 minutes) avec des petits achats toutes les 2 minutes à peu près ; les achats se remboursent en 1 à 2 heures.
@@ -75,7 +103,7 @@ Dans les cas (a) et (b), une fois le contenu fini, la recette ne bouge plus (c'e
 - « Ce qu'on achète » : avant le carnet, ce sont les **plaques** de l'ordre conseillé (`EconomyNewStart.Order`). Après le carnet, le tableau dit le **palier** et le nombre d'**achats** ; **quel objet précis** (quelle amélioration, quel bâtiment) correspond à chaque achat n'est pas encore décidé : c'est le travail suivant (voir « Ce qui manque »).
 - Calage : la recette réelle du jeu monte aussi avec les arrivées de skieurs (environ ×12 entre le carnet et le plateau). Les gains des achats ont été réduits d'autant pour que le total retombe sur la cible. Cette croissance de ×12 est une **hypothèse** : à mesurer en jeu.
 
-## Le tableau
+## Le tableau de l'ancienne version DEC-171 (3 h 30, remplacée par D(a))
 
 | Moment | €/s | En poche | Entre deux achats | Remboursement | Ce qu'on achète | Moment marquant |
 |---|---|---|---|---|---|---|
