@@ -1,7 +1,39 @@
 # Économie DEC-172 : le joueur moyen, moment par moment
 
 Dernière mise à jour : 2026-12-13. Auteur : game-economy-designer. Statut : **simulation exécutée localement** (aucune valeur n'est encore dans le jeu).
-Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (valeurs : `src/shared/Config/EconomyMult.luau`).
+Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (valeurs : `src/shared/Config/EconomyMult.luau`) ; les variantes ci-dessous : option `--lisser` (la Config ne change pas, pas de `--write`).
+
+## Lisser le passage d'1 h (3 variantes, en attente du choix du créateur)
+
+**Le problème** (valeurs actuelles, joueur moyen) : un achat toutes les 16 s et un remboursement de 3,6 min avant 1 h, puis un achat toutes les 100 à 120 s et un remboursement de 25 à 90 min après. L'écart saute ×6,5 et le remboursement ×10,6 d'une demi-heure à l'autre. La cible de 17 min (14,6 k €/s) est gardée dans les 3 variantes (paliers 1 et 2 inchangés). Tout est estimé par simulation.
+
+**Une règle qu'on ne peut pas contourner** : la recette ne peut pas dépasser 2,5e13 € par achat ni 1e14 € en poche. Si l'on rembourse vite, on arrive vite au bout du contenu ; si l'on veut un contenu long, il faut des remboursements longs. Lisser veut donc dire : soit des remboursements qui s'allongent doucement, soit un contenu plus court.
+
+| | Actuel | **A, rampe** | **B, petits gains** | **C, gros achats** |
+|---|---|---|---|---|
+| €/s à 17 min | 14,6 k | 14,6 k | 14,6 k | 14,6 k |
+| €/s à 1 h | 1,4 Md | **51,5 M** | 1,4 Md | 1,4 Md |
+| €/s à 1 h 30 | 6,4 Md | 469 M | 6,5 Md | 30,4 Md |
+| €/s à 2 h | 15,7 Md | 2,25 Md | 23,8 Md | 128 Md |
+| Écart médian entre achats : 0-1 h / 1-1 h 30 / 1 h 30-2 h / 2 h-fin | 16 / 98 / 120 / 115 s | 20 / 40 / 60 / 91 s | 16 / 38 / 40 / 40 s | 16 / 86 / 147 s / fini |
+| Remboursement médian : mêmes fenêtres | 3,6 / 25 / 66 / 90 min | 4,2 / 15 / 25 / 52 min | 3,6 / 53 / 65 / 94 min | 3,6 / 8 / 11 min / fini |
+| Fin du contenu (moyen) | 3 h 31 | 3 h 37 | 3 h 17 | **1 h 47** |
+| Marge sous 2^53 (10 min de recette finale) | ×85 | ×262 | ×102 | ×117 |
+| Solde max des 4 profils / 1e14 | 50 % | 13 % | 23 % | 36 % |
+| Pire saut d'un écart à l'autre / du remboursement | ×6,5 / ×10,6 | **×1,4 / ×1,9** | ×2,3 / **×11,6** | **×5,9** / ×2,0 |
+| R1 (cible d'origine complète) | OK | ÉCHEC (1 h) | OK | ÉCHEC (fin) |
+| R2 (prix et solde) / R3 (64 pastilles par ligne) | OK / OK | OK / OK | OK / OK | OK / OK |
+| Pas de cassure (V2) | ÉCHEC | **OK** | ÉCHEC | ÉCHEC |
+
+**A, rampe** : les écarts passent doucement de 15 s à 90 s et les remboursements de 4 à 60 min, du palier 3 au palier 9. Plus de marche, mais le joueur gagne moins vite : 51 M €/s à 1 h au lieu de 1,4 Md. Le contenu dure à peu près pareil (3 h 37) et la recette finale est plus basse (57 Md €/s), donc la mise à jour garde plus de marge.
+
+**B, petits gains** : on garde un achat toutes les 40 s après 1 h, mais chaque achat rapporte 3 fois moins (1,2 % au lieu de 3,5 % au palier 5). L'écart ne saute plus, **le remboursement saute toujours** (3,6 puis 53 min) : le joueur ne voit pas de marche dans le rythme mais voit le prix monter sans que ça rapporte. 374 achats d'après le carnet (contre 264) : à la limite des lignes (63 par ligne sur 6).
+
+**C, gros achats** : après 1 h, 15 achats seulement mais de +15 à +25 %, remboursés en 8 à 12 min. Le remboursement est lisse, **mais le contenu est fini à 1 h 47** et le grand écart (16 s puis 86 s) reste. Seule la montagne en mise à jour la rallongerait.
+
+**Ma recommandation : A.** C'est la seule variante qui passe le contrôle « pas de cassure », avec les mêmes marges de sécurité et le même nombre de lignes. Le prix à payer est assumé : le premier palier de 1 h est moins spectaculaire (51 M €/s au lieu de 1,4 Md), c'est le 17 min (14,6 k €/s) qui reste la vitrine. Si le créateur tient aux 1,4 Md à 1 h, la seule voie est B, avec sa marche de remboursement.
+
+Seuils des contrôles écrits avant l'exécution (`D172` et `DV` dans le simulateur, jamais desserrés) ; les 3 variantes ont été réglées par essais avant de lire les contrôles. R1 échoue forcément pour A et C : lisser change le 1 h ou la fin.
 
 ## En 3 lignes
 

@@ -1,7 +1,7 @@
 """Achats qui multiplient la recette (DEC-169, étape 1 : SIMULATION SEULEMENT ; ni la Config ni le code ne changent).
 
 Propriétaire : game-economy-designer. Page pour le créateur : docs/design/ACHATS_MULTIPLICATIFS.md.
-Usage (depuis la racine du dépôt) : py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v] [--write]
+Usage (depuis la racine du dépôt) : py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v] [--write] [--lisser]
 Python 3 standard, déterministe, quelques secondes. Lit des Config en lecture seule (EconomyAlpha, Limits, EconomySummit) ;
 `--write` (DEC-172, lot 0) écrit SEULEMENT src/shared/Config/EconomyMult.luau, figée, lue par personne pour l'instant ;
 sans `--write`, le contrôle R5 vérifie que ce fichier est exactement la sortie du simulateur.
@@ -1052,10 +1052,126 @@ def main_dec172(write):
     return res + r_dec171
 
 
+# =====================================================================================================================
+# DEC-172 (2026-12-13) : « LISSER LE PASSAGE D'1 H » (demande du créateur : un achat toutes les 15 s jusqu'à 1 h puis toutes les
+# 2 min avec un remboursement de 61 min est une cassure). 3 VARIANTES simulées avec le même modèle que la Config (calage sur la
+# base x12 en 85 achats) ; `--lisser` les lance ; AUCUNE n'écrit la Config (EconomyMult.luau ne change qu'après le choix du créateur).
+# Paliers 1 et 2 INCHANGÉS : la cible de 17 min est gardée. Une spec = (J, m réel visé, écart s, achats, minutes de l'ouvreur) ;
+# m réel = écart / remboursement visé.
+# SEUILS DV FIXÉS LE 2026-12-13 AVANT L'EXÉCUTION DES CONTRÔLES (après des essais de réglage des variantes, sans lire de contrôle) ;
+# jamais desserrés. R1 (cible complète d'origine : 1 h et fin à 3 h 15-3 h 45), R2 et R3 sont ceux de main_dec172, inchangés ;
+# lisser contredit forcément R1 si le 1 h change : cet échec est GARDÉ et lisible.
+# =====================================================================================================================
+DV = dict(
+    win_s=900.0, min_buys=3,          # fenêtres de 15 min de 17 min à la fin du contenu (au moins 3 achats pour compter)
+    gap_ratio_max=2.5,                # V2 : l'écart médian entre achats de deux fenêtres voisines ne fait jamais plus de x2,5
+    pay_ratio_max=3.0,                # V2 : le remboursement médian de deux fenêtres voisines ne fait jamais plus de x3
+    end_h=(2.5, 6.0),                 # V3 : contenu fini entre 2 h 30 et 6 h (moyen), rapide pas avant 2 h
+    end_fast_min_h=2.0,
+    gap_max_s=180.0,                  # V4 : jamais plus de 3 min sans achat (moyen) du carnet à la fin
+)
+
+
+def _v(j, gap, payback_min, n, open_min=2.5):
+    return (j, round(gap / (payback_min * 60.0), 4), gap, n, open_min)
+
+
+_HEAD = SPEC171[:2]
+VARIANTS = {
+    # A : rampe. Écart 15, 25, 40, 60, 90, 90, 90 s et remboursement visé 4, 8, 15, 25, 40, 61, 61 min aux paliers 3 à 9.
+    "A rampe": list(_HEAD) + [
+        (2.0, round(15 / 240, 4), 15, 40, 1.5), _v(1.67, 25, 8, 50, 1.5), _v(1.6, 40, 15, 40), _v(1.6, 60, 25, 28),
+        _v(1.6, 90, 40, 20), _v(1.7, 90, 61, 20), _v(1.7, 90, 61, 20)],
+    # B : rythme rapide gardé après 1 h : un achat toutes les 40 s, 36 achats par palier, m 4 fois plus petits, J réguliers.
+    "B petits m": list(SPEC171[:4]) + [
+        _v(1.6, 40, 57, 36), _v(1.6, 40, 67, 36), _v(1.6, 40, 77, 36), _v(1.7, 40, 92, 36), _v(1.7, 40, 122, 36)],
+    # C : après 1 h, peu d'achats mais gros (+15 à +25 %, remboursés en 8 à 12 min), J réguliers de x1,3.
+    "C gros achats": list(SPEC171[:4]) + [
+        _v(1.3, 90, 10, 4), _v(1.3, 120, 10, 3), _v(1.3, 132, 11, 3), _v(1.3, 144, 12, 3), _v(1.3, 150, 12.5, 2)],
+}
+
+
+def window_series(buys, a, b):
+    """[(début, achats, écart médian s, remboursement médian s)] par fenêtres de 15 min entre a et b (sans fenêtre vide)."""
+    out, t = [], a
+    while t < b:
+        ws = [x for x in buys if t <= x[0] < t + DV["win_s"]]
+        gaps = [y[0] - x[0] for x, y in zip(ws, ws[1:])]
+        pays = [x[1] / x[2] for x in ws if x[4] >= 1 and x[2] > 0]
+        if len(ws) >= DV["min_buys"]:
+            out.append((t, len(ws), statistics.median(gaps), statistics.median(pays)))
+        t += DV["win_s"]
+    return out
+
+
+def variant_report(name, spec):
+    cfg = gen_config(tuple(spec))
+    items = items_from_cfg(cfg)
+    res = {pn: measure_171(items, pn) for pn in PROFILES171}
+    mo = res["moyen"]
+    buys, end, pts = mo["sim"]["buys"], mo["end"], mo["sim"]["pts"]
+    print(f"\n--- Variante {name} : fin du contenu {end / 3600:.2f} h (rapide {res['rapide']['end'] / 3600:.2f} h, "
+          f"améliore peu {res['peu']['end'] / 3600:.2f} h), {sum(1 for b in buys if b[4] >= 1)} achats d'après le carnet")
+    print("   €/s : 17 min " + fmt(mo["eps"][17]) + ", 1 h " + fmt(mo["eps"][60]) + ", 1 h 30 " + fmt(eps_at(pts, 5400))
+          + ", 2 h " + fmt(eps_at(pts, 7200)) + ", fin " + fmt(mo["sim"]["r_end"]))
+    for lab, a, b in (("0-1 h", mo["carnet"], 3600), ("1-1 h 30", 3600, 5400), ("1 h 30-2 h", 5400, 7200), ("2 h-fin", 7200, end + 1)):
+        ws = [x for x in buys if a <= x[0] < b]
+        gaps = [y[0] - x[0] for x, y in zip(ws, ws[1:])]
+        pays = [x[1] / x[2] for x in ws if x[4] >= 1 and x[2] > 0]
+        if gaps:
+            print(f"   {lab:<10} {len(ws):>3} achats, écart médian {statistics.median(gaps):>5.0f} s, remboursement médian "
+                  f"{statistics.median(pays) / 60:>5.1f} min")
+        else:
+            print(f"   {lab:<10} (contenu fini)")
+    maxp = max(p for t in cfg["tiers"] for p in [t["opener"]] + t["prices"])
+    wmax = max(o["sim"]["max_w"] for o in res.values())
+    m53 = INT_EXACT / (600 * mo["sim"]["r_end"])
+    print(f"   marges : 2^53 / (10 min de recette finale) = x{m53:.0f} ; plus gros prix {fmt(maxp)} ({maxp / INT_EXACT * 100:.2f} % de 2^53, "
+          f"{maxp / 1e14 * 100:.0f} % de 1e14) ; solde max des 4 profils {fmt(wmax)} ({wmax / 1e14 * 100:.0f} % de 1e14)")
+    d = D172
+    pm = [mo["pay"][w]["med"] for w in ("carnet-17 min", "17-60 min")]
+    r1 = (d["eps17"][0] <= mo["eps"][17] <= d["eps17"][1] and d["eps60"][0] <= mo["eps"][60] <= d["eps60"][1]
+          and all(d["pay_med_s"][0] <= x <= d["pay_med_s"][1] for x in pm) and d["end_h"][0] <= end / 3600 <= d["end_h"][1])
+    r1_17 = d["eps17"][0] <= mo["eps"][17] <= d["eps17"][1] and d["pay_med_s"][0] <= pm[0] <= d["pay_med_s"][1]
+    r2 = maxp <= d["price_max"] and wmax < d["legacy_max"] and mo["idle_sat_s_legacy"] >= d["idle_sat_s"]
+    n_buys = sum(t["count"] for t in cfg["tiers"])
+    per_line = math.ceil(n_buys / d["lines"])
+    r3 = per_line <= d["per_line"] and batch_stress(items, 45.0) <= d["batch_max"]
+    ser = window_series(buys, 17 * 60.0, end)
+    gr = max((b[2] / a[2] for a, b in zip(ser, ser[1:])), default=0.0)
+    pr = max((b[3] / a[3] for a, b in zip(ser, ser[1:])), default=0.0)
+    gmax = max(gaps_between(buys, mo["carnet"], end) or [0])
+    v2 = gr <= DV["gap_ratio_max"] and pr <= DV["pay_ratio_max"]
+    v3 = DV["end_h"][0] <= end / 3600 <= DV["end_h"][1] and res["rapide"]["end"] / 3600 >= DV["end_fast_min_h"]
+    v4 = gmax <= DV["gap_max_s"]
+    return dict(name=name, r1=r1, r1_17=r1_17, r2=r2, r3=r3, v2=v2, v3=v3, v4=v4, gr=gr, pr=pr, gmax=gmax,
+                per_line=per_line, n_buys=n_buys)
+
+
+def main_lisser():
+    print("\n\n=====================================================================================================")
+    print("DEC-172 : LISSER LE PASSAGE D'1 H (3 variantes ; la Config EconomyMult.luau n'est PAS touchée)")
+    print("=====================================================================================================")
+    rows = [variant_report("ACTUEL (DEC-171, Config)", SPEC171)] + [variant_report(k, v) for k, v in VARIANTS.items()]
+    ok = lambda b: "OK   " if b else "ÉCHEC"  # noqa: E731
+    print("\n=== Contrôles par variante (seuils DV et D172 fixés avant) ===")
+    print(" R1 = cible d'origine complète (17 min, 1 h, remboursement, fin 3 h 15-3 h 45) ; R1-17 = 17 min et son remboursement seuls ;")
+    print(" R2 = prix <= 2,5e13, solde < 1e14, saturation >= 5 min ; R3 = <= 64 pastilles par ligne (6 lignes), lot <= 200 ;")
+    print(" V2 = pas de cassure (fenêtres de 15 min, écart x2,5 au plus, remboursement x3 au plus) ; V3 = fin entre 2 h 30 et 6 h ;")
+    print(" V4 = jamais plus de 180 s sans achat")
+    print(f" {'variante':<26} | R1    | R1-17 | R2    | R3    | V2    | V3    | V4    | pire saut d'écart | pire saut de remboursement")
+    for r in rows:
+        print(f" {r['name']:<26} | {ok(r['r1'])} | {ok(r['r1_17'])} | {ok(r['r2'])} | {ok(r['r3'])} | {ok(r['v2'])} | {ok(r['v3'])} | "
+              f"{ok(r['v4'])} | x{r['gr']:<16.1f} | x{r['pr']:.1f}")
+    return rows
+
+
 def main():
     ok169 = main_dec169() == 0
     r171 = main_dec171()
     r172 = main_dec172("--write" in sys.argv)
+    if "--lisser" in sys.argv:
+        main_lisser()      # variantes de lissage : information, ne change ni la Config ni le code de sortie
     return 0 if ok169 and all(r171) and all(r172) else 1
 
 
