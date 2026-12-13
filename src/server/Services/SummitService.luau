@@ -236,7 +236,13 @@ local function placeAsset(path: string, name: string, cframe: CFrame): Model?
 end
 
 -- Bloc de secours (§6.2) : boîtes grises de la bonne taille, sans collision, en attendant l'import de l'Art.
-local function placeholderModel(name: string, boxes: { Summit.SummitBox }, cframe: CFrame, interior: boolean): Model
+local function placeholderModel(
+	name: string,
+	boxes: { Summit.SummitBox },
+	cframe: CFrame,
+	interior: boolean,
+	solid: boolean?
+): Model
 	local model = Instance.new("Model")
 	model.Name = name
 	for k, entry in boxes do
@@ -246,8 +252,11 @@ local function placeholderModel(name: string, boxes: { Summit.SummitBox }, cfram
 			-- 2026-12-08 (test PS5, bloc 7/11) : un bloc acheté sans modèle importé restait gris et transparent, comme
 			-- un aperçu. Il est maintenant plein (bois), en attendant les modèles de l'Art (blocs 4 à 11).
 			Transparency = 0,
-			CanCollide = false,
-			CanQuery = false,
+			-- 2026-12-13 (tests des amis : on traversait les blocs 4 à 11, la caméra aussi) : les blocs de secours du grand
+			-- chalet sont SOLIDES (collision et caméra) en attendant les modèles de l'Art ; rustine validée par le créateur.
+			-- Les autres boîtes de secours (temporaires, hôte VIP) restent sans collision.
+			CanCollide = solid == true,
+			CanQuery = solid == true,
 			CastShadow = not interior,
 		})
 	end
@@ -580,7 +589,7 @@ local function placeBlock(session: Session, index: number, chalet: CFrame, appea
 	local name = `Block_{block.id}`
 	local model = placeAsset(geometry.asset, name, chalet)
 	if model == nil then
-		model = placeholderModel(name, geometry.placeholder, chalet, geometry.interior)
+		model = placeholderModel(name, geometry.placeholder, chalet, geometry.interior, true)
 	end
 	local m = model :: Model
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -947,6 +956,8 @@ function SummitService.Buy(
 	end
 	-- Personnages hors de l'emprise du bloc, puis le bloc apparaît (effet joué par les clients).
 	eject(chalet, geometry.clear)
+	-- Bloc de secours solide (2026-12-13) : personne ne doit rester pris dans son volume.
+	eject(chalet, geometry.placeholder)
 	placeBlock(session, index, chalet, Workspace:GetServerTimeNow())
 	syncTemporaries(session, marked, chalet)
 	syncPlates(player, session, marked)
