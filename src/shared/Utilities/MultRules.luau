@@ -8,10 +8,11 @@
 --   sauvegardé en plus ; démolir ou retirer un objet retire son bonus au calcul suivant.
 -- - Paliers consécutifs (comme RenownTier) : le palier p est ouvert si son ouvreur est possédé ET les paliers 1..p-1 le
 --   sont. Ouvreur absent de la Config : palier FERMÉ (fermé par défaut). Un achat d'un palier encore fermé ne compte pas.
--- - Facteur = produit des Jump des paliers ouverts × produit des (1 + Gain) des achats possédés de ces paliers, borné à
---   [1, MAX_FACTOR], jamais NaN ni infini (Jump <= 1 ou Gain < 0 ou non fini : ignorés).
--- - Configuration injectable (tests) ; par défaut Config/EconomyMult. Sans Opener ni Keys (Config du 2026-12-13) :
---   facteur 1 pour tout profil.
+-- - Facteur = produit des Jump des paliers ouverts × produit des (1 + Gains[clé]) des achats possédés de ces paliers
+--   (Gain du palier si la clé n'a pas de valeur propre), borné à [1, MAX_FACTOR], jamais NaN ni infini (Jump <= 1, gain
+--   négatif ou non fini : ignorés).
+-- - Configuration injectable (tests) ; par défaut Config/EconomyMult (Version 2, lot 0 bis : Opener, Keys, Gains). Un
+--   palier sans Opener reste fermé.
 --
 -- API (pure) :
 --   MultRules.OwnsKey(data, key): boolean
@@ -184,8 +185,15 @@ local function jumpOf(spec: MultTierSpec): number
 	return if finite(spec.Jump) and spec.Jump > 1 then spec.Jump else 1
 end
 
-local function gainOf(spec: MultTierSpec): number
-	return if finite(spec.Gain) and spec.Gain >= 0 then 1 + spec.Gain else 1
+-- Bonus pur d'un achat (lot 0 bis, Config Version 2) : Gains[clé] s'il existe, sinon Gain du palier (repli) ; nil si
+-- la valeur est invalide (non finie ou négative : l'achat ne compte alors pour rien).
+local function bonusOf(spec: MultTierSpec, key: string): number?
+	local gains = spec.Gains
+	local value: unknown = if typeof(gains) == "table" then (gains :: any)[key] else nil
+	if value == nil then
+		value = spec.Gain
+	end
+	return if finite(value) and (value :: number) >= 0 then value :: number else nil
 end
 
 -- Palier ouvert, facteur borné et nombre d'achats comptés.
@@ -198,11 +206,10 @@ function MultRules.Compute(data: any, config: EconomyMultConfig?): MultInfo
 			break
 		end
 		factor *= jumpOf(spec)
-		local step = gainOf(spec)
 		for _, key in spec.Keys or {} do
 			if MultRules.OwnsKey(data, key) then
 				owned += 1
-				factor *= step
+				factor *= 1 + (bonusOf(spec, key) or 0)
 			end
 		end
 		if factor >= MAX_FACTOR then
@@ -235,14 +242,8 @@ function MultRules.Slot(key: string, config: EconomyMultConfig?): MultSlot?
 				if price == nil then
 					return nil
 				end
-				local step = gainOf(spec)
-				return {
-					tier = spec.Tier,
-					index = index,
-					price = price,
-					multiplier = step,
-					bonus = if step > 1 then spec.Gain else 0,
-				}
+				local bonus = bonusOf(spec, key) or 0
+				return { tier = spec.Tier, index = index, price = price, multiplier = 1 + bonus, bonus = bonus }
 			end
 		end
 	end

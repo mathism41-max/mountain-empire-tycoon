@@ -88,14 +88,53 @@ local function profile(): any
 end
 
 return function(test: TestKit.TestFn)
-	test("Config réelle : drapeau éteint, aucun ouvreur ni clé, facteur 1 pour tout profil", function()
-		Equal(Features.MultiplicativeBuys, false, "drapeau")
-		local data = profile()
-		data.onboarding.phase = "FreeBuild"
-		data.upgrades.o7.Sections = 3
-		Equal(MultRules.TierOf(data), 0, "palier")
-		Equal(MultRules.Factor(data), 1, "facteur")
-		Equal(MultRules.PriceFor("CARNET"), nil, "aucun prix attribué")
+	test(
+		"Config réelle (Version 2) : drapeau éteint ; les sections du télésiège ouvrent les paliers 1 à 3",
+		function()
+			Equal(Features.MultiplicativeBuys, false, "drapeau")
+			local cfg = (EconomyMult :: any) :: Config
+			local data = profile()
+			data.onboarding.phase = "FreeBuild"
+			Equal(MultRules.TierOf(data), 0, "carnet seul : palier 0 (le carnet n'ouvre rien)")
+			Equal(MultRules.Factor(data), 1, "facteur sans ouvreur")
+			data.upgrades.o7.Sections = 1
+			Equal(MultRules.TierOf(data), 1, "1re section")
+			Near(MultRules.Factor(data), cfg.Tiers[1].Jump, 1e-9, "saut du palier 1")
+			data.upgrades.o7.Sections = 3
+			Equal(MultRules.TierOf(data), 3, "3e section")
+			Near(MultRules.Factor(data), cfg.Tiers[1].Jump * cfg.Tiers[2].Jump * cfg.Tiers[3].Jump, 1e-9, "trois sauts")
+			data.upgrades.WelcomeSign.Ads = 5
+			local gain = (cfg.Tiers[1].Gains :: any)["UP:WelcomeSign/Ads#5"] :: number
+			Near(
+				MultRules.Factor(data),
+				cfg.Tiers[1].Jump * cfg.Tiers[2].Jump * cfg.Tiers[3].Jump * (1 + gain),
+				1e-9,
+				"gain propre de la clé"
+			)
+			Equal(MultRules.PriceFor("UP:Chair/Sections#1"), cfg.Tiers[1].OpenerPrice, "prix de l'ouvreur")
+			Equal(MultRules.PriceFor("CARNET"), nil, "le carnet reste hors échelle")
+		end
+	)
+
+	test("Config réelle : chaque clé a un préfixe connu, un gain >= 0, et n'apparaît qu'une fois", function()
+		local cfg = (EconomyMult :: any) :: Config
+		local prefixes = { UP = true, LVL = true, CREW = true, BUILD = true, V1 = true, GC = true, AC = true }
+		prefixes.VIL, prefixes.VLV, prefixes.LOT = true, true, true
+		local seen: { [string]: boolean } = {}
+		for _, tier in cfg.Tiers do
+			local keys = tier.Keys or {}
+			Equal(#keys, #tier.Prices, `clés alignées sur les prix, palier {tier.Tier}`)
+			for _, key in { tier.Opener :: string, table.unpack(keys) } do
+				local prefix = string.match(key, "^(%u+%d?):")
+				True(prefix ~= nil and prefixes[prefix :: string] == true, `préfixe de {key}`)
+				True(not seen[key], `clé unique : {key}`)
+				seen[key] = true
+			end
+			for _, key in keys do
+				local value = (tier.Gains or {})[key]
+				True(value ~= nil and value == value and value >= 0, `gain de {key}`)
+			end
+		end
 	end)
 
 	test("Config réelle : prix entiers, croissants par palier, <= MaxPrice <= 2,5e13, ouvreurs croissants", function()
@@ -219,6 +258,24 @@ return function(test: TestKit.TestFn)
 			1e-9,
 			"Jump < 1, Gain infini"
 		)
+	end)
+
+	test("Gains par clé (lot 0 bis) : gain propre, repli sur Gain, valeur invalide ignorée", function()
+		local data = profile()
+		data.onboarding.phase = "FreeBuild"
+		data.upgrades.WelcomeSign.Ads = 5
+		local gains: { [string]: number } = { ["UP:WelcomeSign/Ads#5"] = 0.5 }
+		local cfg = config({ [1] = { Gains = gains } })
+		Near(MultRules.Factor(data, cfg), 2 * 1.5, 1e-9, "gain propre")
+		local slot = MultRules.Slot("UP:WelcomeSign/Ads#5", cfg)
+		True(slot ~= nil and slot.bonus == 0.5 and slot.multiplier == 1.5, "slot : bonus exact")
+		Equal(MultRules.Gain(1_000, "UP:WelcomeSign/Ads#5", cfg), 500, "gain affiché")
+		table.insert(data.station.buildings, { id = 9, kind = "PhotoSpot", level = 1 })
+		Near(MultRules.Factor(data, cfg), 2 * 1.5 * 1.1, 1e-9, "clé absente de Gains : Gain du palier")
+		for _, bad in { 0 / 0, -0.5, math.huge } do
+			local broken = config({ [1] = { Gains = { ["UP:WelcomeSign/Ads#5"] = bad } } })
+			Near(MultRules.Factor(data, broken), 2 * 1.1, 1e-9, `gain invalide {bad}`)
+		end
 	end)
 
 	test("PriceFor et Slot : ouvreur, achat, clé inconnue", function()

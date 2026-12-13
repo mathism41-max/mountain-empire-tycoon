@@ -278,16 +278,19 @@ def state_counts(owned):
 
 def revenue(owned, t_s=1e9):
     """Recette de BASE par minute (EUR stockés), décomposée."""
-    n = state_counts(owned)
+    # Parcours TRIÉ (déterministe, comme le simulateur de l'économie) : les plaques de commerce d'un même bâtiment
+    # s'écrasent, le résultat dépendait de l'ordre d'itération du set `owned` (signalé au lot 0 bis, 13/12).
+    ordered = sorted(owned)
+    n = state_counts(ordered)
     chair = n.get("Chair/Sections", 0) >= 3
     arr_up = prod_line(n, "WelcomeSign/Ads") * prod_line(n, "WelcomeSign/Transport") * prod_line(n, "WelcomeSign/Partners")
     attract = HYP["attract_carnet"] + (HYP["chair_attract"] if chair else 0)
     attract += HYP["slope2"] if "Build/Slope2" in owned else 0
     attract += HYP["slope3"] if "Build/Slope3" in owned else 0
-    vil_pct = sum(BY_KEY[k]["eff"].get("VillagePct", 0) for k in owned if k.startswith("Village/"))
+    vil_pct = sum(BY_KEY[k]["eff"].get("VillagePct", 0) for k in ordered if k.startswith("Village/"))
     hotel_arr = 1.0
     nights = 0.0
-    for k in owned:
+    for k in ordered:
         h = BY_KEY[k]["eff"].get("Hotel")
         if h:
             nights += h[0]
@@ -310,7 +313,7 @@ def revenue(owned, t_s=1e9):
         if f"Build/{kind}" in owned:
             small += min(100, sp["SharePoints"] + common) / 100 * sp["PriceCents"]
     shops = {}
-    for k in owned:
+    for k in ordered:
         e = BY_KEY[k]["eff"]
         if "Shop" in e:
             b, sh, pc = e["Shop"]
@@ -335,7 +338,7 @@ def revenue(owned, t_s=1e9):
     lessons = students * school[2]
     altbar = HYP["altbar_skiers"] * 0.25 * 450 if (chair and "V1/AltBar2" in owned) else 0.0
     vip = 1.0 + (1 / 40 if "GC/Suite" in owned else 0)
-    looks = sum(1 for k in owned if k.startswith("Look/"))
+    looks = sum(1 for k in ordered if k.startswith("Look/"))
     beauty = 1 + 0.038 * looks / max(1, sum(1 for it in items if it["fam"] == "Look"))
     clients = (0.4 * T * A + S * (0.6 * T + small + shop_val) + lessons + HYP["cafe_per_min"] + altbar) * vip * beauty
     # €/min montrés au joueur, en BASE : recette client x SpendFactor (2) + nuits d'hôtel (hors SpendFactor, ItemsFactor).

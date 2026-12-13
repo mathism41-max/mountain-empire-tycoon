@@ -24,13 +24,16 @@
 export type MultTierSpec = {
 	Tier: number, -- 1..n, consécutifs
 	Jump: number, -- saut de l'ouvreur sur toute la recette (> 1)
-	Gain: number, -- bonus SEUL de chaque achat du palier (recette × (1 + Gain)) ; >= 0
+	Gain: number, -- bonus SEUL typique du palier (valeur de repli d'une clé absente de Gains) ; >= 0
 	RealGain: number, -- gain visible visé, base du jeu comprise (information, jamais lu pour l'argent)
 	Purchases: number, -- = #Prices
 	OpenerPrice: number, -- prix de l'ouvreur (euros entiers, DEC-126)
 	Prices: { number }, -- prix des achats du palier, croissants, entiers, <= MaxPrice
 	Opener: string?, -- clé d'achat de l'ouvreur
 	Keys: { string }?, -- clés d'achat alignées sur Prices (Keys[i] coûte Prices[i])
+	-- Lot 0 bis (Config Version 2) : bonus SEUL de chaque clé (recette × (1 + Gains[clé])), calé objet par objet sur la
+	-- croissance de la base du jeu ; >= 0. Clé absente : Gain du palier.
+	Gains: { [string]: number }?,
 }
 
 export type EconomyMultConfig = {

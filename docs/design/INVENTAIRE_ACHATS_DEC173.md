@@ -32,6 +32,8 @@ Régime établi, débits par minute, écrit d'après le code lu le 2026-12-13 : 
 - 544 €/s au carnet, contre 480 €/s pris par l'économie ;
 - 5,0 k €/s à 1 h dans le jeu actuel, contre environ 6 k €/s mesurés au test des amis (l'arbre et la Fête ne sont pas comptés).
 
+**Mise à jour du 13/12 (après le lot 0 bis)** : `revenue()` parcourt désormais `owned` trié (avant, les plaques de commerce d'un même bâtiment s'écrasaient selon l'ordre du set). Résultat : « tout acheté » donne x37,4 au lieu de x37,0 ; le reste de la courbe ne bouge pas à la précision des tableaux.
+
 **Limites :**
 - les ordres d'achat sont des stratégies simulées, pas le comportement d'un joueur réel ;
 - les apparences sont toutes supposées branchées.
