@@ -1596,3 +1596,13 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - **Une animation par rareté**, plus longue à mesure que la rareté monte. Repères tirés des vidéos : environ 18, 24, 37 et 46 s pour le haut de gamme. Les petites raretés restent courtes, avec un bouton Passer.
 - **Un waouh fréquent, sans toucher aux chances Mythique et Divine** : la montée démarre souvent et s'arrête à Rare ou Épique.
 - **Garde-fou** : le troll et le « raté de peu » sont réservés aux coffres GRATUITS gagnés en jeu, jamais aux coffres achetés en Robux.
+
+## DEC-177 — ElevenLabs autorisé pour les sons (2026-12-13, 16 h 31)
+- Le créateur lève l'interdiction de DEC-159 (« jamais ElevenLabs ni générateur IA ») et le « pas de clé API » de D7, pour ElevenLabs uniquement. Les sons et bruitages pourront être générés par l'API, en 2 ou 3 variantes par son.
+- **Conditions :**
+  - le créateur écoute chaque son avant qu'il entre dans le jeu ;
+  - la règle de DEC-159 tient toujours : chaque son est propre et colle à ce qu'on voit (hiver, glace, ski, l'objet montré) ;
+  - la clé ne va jamais dans le chat ni dans le dépôt : elle reste dans un fichier secret ignoré par git, ou dans une variable d'environnement sur le PC du créateur ;
+  - le plan ElevenLabs doit autoriser l'usage commercial ;
+  - une limite de crédits est fixée sur le compte.
+- **Ordre :** branchement après l'économie. On commence par les sons des coffres par rareté (montée, compteur de chance, silence, explosion), puis l'encaissement, les achats, la motoneige, les menus, les pas, la réparation et la navette.
