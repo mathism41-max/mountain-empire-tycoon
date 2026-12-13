@@ -1546,3 +1546,13 @@ Décisions du créateur après le test des amis :
 - **Contenu de fin de jeu, plus tard :** la grande montagne et le sommet, avec le chalet incrusté, à développer pour que la fin prenne du temps.
 - **Pas de pente molle après 5 h :** des gros sauts réguliers, ou une fin de contenu assumée avant ce contenu de fin de jeu.
 - **À faire (13/12) :** l'agent économie propose une version du plan dans ce sens, puis on revoit le plan avec le créateur.
+
+## DEC-172 — Option 1 : début ultra rapide, contenu fini vers 3 h 30 (2026-12-13, 12 h 12)
+Le créateur choisit le scénario DEC-171 de `docs/design/ACHATS_MULTIPLICATIFS.md` (section « Version DEC-171 ») : environ 14,6 k €/s à 17 min pour le joueur moyen, achats remboursés en 3 min environ pendant la 1re heure, un achat toutes les 15 à 20 s. Le contenu actuel se finit vers 3 h 30 ; la grande montagne arrive ensuite en mise à jour.
+
+Ce qui suit :
+- un plan de branchement par le Lead ;
+- un bouton « Tout acheter » obligatoire ;
+- le creux du palier 0 (vers 3 min) à vérifier en Play ;
+- la migration de sauvegarde avec l'accord du créateur au moment voulu ;
+- une relecture par un 2e agent (argent).
