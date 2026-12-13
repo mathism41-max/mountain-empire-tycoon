@@ -1,5 +1,5 @@
 --!strict
--- CustomerSpend : facteurs de la recette « Customer » du catalogue v7 et des soirs (radio, affiche, soir ; DEC-101, DEC-105), lus par VisitorService à chaque crédit, par la nuit d'hôtel et l'hôte VIP du sommet (ItemsFactor, m3) et par la garde earnRate. Propriétaire : lead-luau-developer.
+-- CustomerSpend : facteurs de la recette « Customer » du catalogue v7 et des soirs (radio, affiche, soir ; DEC-101, DEC-105), lus par VisitorService à chaque crédit, par la nuit d'hôtel et l'hôte VIP du sommet (ApplyItems, m3) et par la garde earnRate. Propriétaire : lead-luau-developer.
 --
 -- - Lecture seule : ne crédite rien, n'écrit rien. VisitorService multiplie SA recette client (raison "Customer") par
 --   Factor(joueur) ; la garde earnRate reçoit Permanent (dans R_ref) et Temporary (dans le boost actif).
@@ -12,12 +12,13 @@
 --   cycle : BoostService ne requiert ni CustomerSpend ni VisitorService, vérifié le 2026-12-11).
 -- - Accélération du 2026-12-12 soir (créateur : « ×2 après le carnet ») : NewStartFactor = Config/EconomyNewStart
 --   .SpendFactor (NewStartRules.SpendFactor : drapeau NewStart allumé et valeur dans [1, 2], sinon 1), en PRODUIT dans
---   Factor et Permanent, hors de la borne de SpendRules et hors du budget des passes (ShopPermanent). ItemsFactor (nuit
+--   Factor et Permanent, hors de la borne de SpendRules et hors du budget des passes (ShopPermanent). ApplyItems (nuit
 --   d'hôtel, hôte VIP) ne le prend PAS (hors du périmètre validé par l'économie).
 -- - Achats multiplicatifs (DEC-172, DEC-173 D(a), lot 2) : MultFactor = EconomyService.GetMultFactor (1 drapeau
 --   Features.MultiplicativeBuys éteint). Il multiplie la recette client (VisitorService, MultRules.CustomerCredit) et,
---   décision de l'économie (EconomyMult.Items.NightAndVipUseBonus), la nuit d'hôtel et l'hôte VIP (ItemsFactor,
---   ApplyItems). Il n'entre NI dans Factor (attribut SpendFactor du joueur), NI dans Permanent : le crédit hors ligne
+--   décision de l'économie (EconomyMult.Items.NightAndVipUseBonus), la nuit d'hôtel et l'hôte VIP (ApplyItems ;
+--   QA R4 : l'ancien ItemsFactor, appelé nulle part, est retiré). Il n'entre NI dans Factor (attribut SpendFactor
+--   du joueur), NI dans Permanent : le crédit hors ligne
 --   (plafond Limits.MaxOfflineRefCents) et le pourboire restent calculés AVANT le bonus.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -116,26 +117,15 @@ function CustomerSpend.Factor(player: Player): number
 		* CustomerSpend.NewStartFactor()
 end
 
--- COFFRES_V7 §20.4 (m3) : facteur des recettes « Customer » encaissées hors de VisitorService (nuit d'hôtel :
--- V1Service ; hôte VIP du sommet : SummitService) : radio × affiche × soir, borné (SpendRules.Factor). Les passes
--- Robux (PassFactor) n'y entrent PAS : leur extension à ces recettes n'est pas décidée (à trancher par l'économie).
--- Lot 2 (DEC-172/173) : y compris le facteur des achats multiplicatifs (1 drapeau éteint : valeur d'avant). Ce facteur
--- dépasse la borne de SpendRules.Apply : appliquer par CustomerSpend.ApplyItems, jamais par SpendRules.Apply.
-function CustomerSpend.ItemsFactor(player: Player): number
-	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
-	local factor = SpendRules.Factor(radio, CustomerSpend.Temporary(player))
-	local mult = CustomerSpend.MultFactor(player)
-	return if mult > 1 then factor * mult else factor
-end
-
 -- Achats multiplicatifs (lot 2) : facteur de recette du profil (>= 1) ; 1 drapeau éteint.
 function CustomerSpend.MultFactor(player: Player): number
 	return EconomyService.GetMultFactor(player)
 end
 
--- Montant d'une recette « Customer » encaissée hors de VisitorService (nuit d'hôtel, hôte VIP) : radio × affiche × soir
--- (SpendRules.Apply, borné comme avant), puis × achats multiplicatifs (MultRules.ApplyFactor). Drapeau éteint :
--- exactement SpendRules.Apply(cents, ItemsFactor) d'avant.
+-- Montant d'une recette « Customer » encaissée hors de VisitorService (nuit d'hôtel : V1Service ; hôte VIP du sommet :
+-- SummitService ; COFFRES_V7 §20.4 m3) : radio × affiche × soir (SpendRules.Apply, borné comme avant ; les passes Robux
+-- n'y entrent PAS, à trancher par l'économie), puis × achats multiplicatifs (MultRules.ApplyFactor). Drapeau éteint :
+-- exactement le SpendRules.Apply(cents, radio × affiche × soir) d'avant.
 function CustomerSpend.ApplyItems(player: Player, cents: number): number
 	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
 	local applied = SpendRules.Apply(cents, SpendRules.Factor(radio, CustomerSpend.Temporary(player)))
