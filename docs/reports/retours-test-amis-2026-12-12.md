@@ -107,3 +107,19 @@ Principe de Mathis : un ajout que personne ne découvre ne sert à rien.
 ## Grand chalet, étape 6 sur 11 (capture d'un pote, 13/12 0 h)
 - Capture : `grand-chalet-etape6-2026-12-12.jpg`. Le haut du chalet est une énorme boîte de bardage bois, plate et sans toit, qui déborde largement du bâtiment. C'est peut-être un étage pas fini (échafaudage visible, toit aux étapes suivantes), mais la taille et le débord paraissent anormaux. À vérifier : modèle de l'étape 6 et échelle.
 - Même capture : 10,8 K €/s au niveau 64, et l'étape suivante (Bain nordique, 2,7 M €) affiche « encore 3:34 ».
+
+## Formulaires des testeurs (5 réponses, 12-13/12 ; Vic a joué la version du matin)
+Notes : 7, 7, 7, 7, 4 sur 10. Tous ont joué à la manette. La plupart ont compris quoi faire « au bout d'un moment ».
+
+- **Argent :** 4 testeurs sur 5 le trouvent trop lent (« j'attendais »). La raison d'arrêter la plus citée est « attendre l'argent », puis « ne pas savoir quoi faire ».
+- **Achats :** jugés « bof » par les 2 réponses du 1er formulaire, pas assez satisfaisants (sons, effets).
+- **Interface :** confuse ou moyenne. Icônes en partie coupées, menus et textes qui se chevauchent, un bouton ou texte resté bloqué à l'écran. Wolck demande une autre police, « moins design IA ».
+- **Bugs :** personnage coincé (2 fois), un bug bloquant (Matthias), un bug de décoration (Wolck), « trop d'objets partout mal placés » (Axel).
+- **Sons et musique :** notés 1 sur 5 par Matthias et Axel. Effets 2 à 4, animations 2 à 4, graphismes 3 à 4, vibrations 3 à 4.
+- **Coffre de Marcel :** pas reçu (Vic, version du matin) ou reçu sans comprendre pourquoi (Matthias, Axel). Ça confirme le point à vérifier.
+- **Cadeau du jour :** pas vu, ou vu « sans rien changer ».
+- **Histoire :** ignorée par les 2 réponses qui en parlent.
+- **Ce qu'ils ont aimé :** voir l'argent monter, voir la station grandir et évoluer, acheter et construire, les coffres, les skieurs, les graphismes. Envie de coffres : 4 à 5 sur 5.
+- **Envies :** du multijoueur, avec une compétition pour être meilleur que les autres (Matthias, Axel) ; remplir la map ; personnaliser la buvette ; des « brainrots » (Wolck).
+- **Robux :** le VIP (2 réponses) et un pack de départ (1). Décision du créateur, rien à faire sans son accord.
+- **Rejouer :** 3 testeurs rejoueraient demain, mais seulement 2 sur 5 conseilleraient le jeu sans hésiter.
