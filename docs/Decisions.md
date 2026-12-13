@@ -1575,3 +1575,9 @@ Ce qui suit :
   - l'inclinaison dans les virages, avec un rebond sur les bosses ;
   - des vibrations de la manette ;
   - des traces dans la neige.
+
+## DEC-175 — Chaque rareté doit se sentir ; coffres nommés par leur rareté (2026-12-13, 13 h 51)
+- **Vitesses de la motoneige validées :** Commune 60, Rare 70, Épique 80, Légendaire 95, Mythique 110, Divine 125 (studs/s, ≈ km/h). 125 est le plafond, car au-delà le décor ne s'affiche plus à temps sur PS5. Les effets de conduite (DEC-174) augmentent avec la rareté.
+- **Le principe s'applique à tous les objets** : skis, luges, et plus généralement chaque objet à statistique ou à effet. On arrête les +5 % : chaque rareté doit être nettement plus impressionnante que la précédente, et un objet Légendaire doit rendre le joueur vraiment content. L'échelle détaillée sera tranchée lors d'une discussion avec le créateur.
+- **Coffres :** dans l'interface, ils s'appellent par leur nom de rareté, avec la couleur de la rareté (« Coffre Divin », pas « coffre de l'aurore »). Ce point **remplace** la consigne précédente qui gardait les noms. La forme exacte reste à trancher avec le créateur.
+- **Coffres à vérifier :** à 1 h 30 de jeu, les amis ont ouvert des coffres de l'aurore à environ 1,2 M et attendaient mieux. Il faut revoir leur contenu et leurs chances.
