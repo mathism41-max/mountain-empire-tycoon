@@ -111,8 +111,11 @@ end
 -- profil sans courbe B (la courbe B écrête déjà tout). "Pack" : argent d'un achat Robux (pack « Pionnier », ou 2e reçu
 -- compensé, DEC-121) : un refus empêcherait d'accorder le reçu, que Roblox renverrait à chaque session. Le joueur au
 -- plafond ne perd que ce qui dépasse (anomalie "balanceCap"). "Pack" n'est ni recette ni prime (CountsAsEarned faux).
+-- QA A2 (DEC-172, décision du Studio Director, réversible, 2026-12-13) : "Customer" aussi. Le solde sature environ
+-- 10 min après la fin du contenu (BRANCHEMENT_DEC172 §0) : la recette client est rognée jusqu'au plafond au lieu d'être
+-- refusée en entier (le solde atteint exactement Limits.MaxCents, l'anomalie « balanceCap » n'est notée qu'une fois).
 function EconomyRules.ClipsAtCap(reason: EconomyTypes.CreditReason): boolean
-	return reason == "Pack"
+	return reason == "Pack" or reason == "Customer"
 end
 
 -- Crédit écrêté : (nouveau solde, centimes réellement crédités, écrêté ?). Montant invalide : (solde, 0, false) ;

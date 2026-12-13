@@ -729,7 +729,9 @@ return function(test: TestKit.TestFn)
 		"m-1 : l'argent d'un achat Robux (Pack) est écrêté au plafond, jamais refusé (courbe A comprise)",
 		function()
 			Equal(EconomyRules.ClipsAtCap("Pack"), true)
-			for _, reason in { "Customer", "Quest", "Vip", "Offline", "Refund", "Debug", "DailyGift" } :: { any } do
+			-- QA A2 (DEC-172, 2026-12-13) : la recette client est rognée au plafond, plus refusée en entier.
+			Equal(EconomyRules.ClipsAtCap("Customer"), true)
+			for _, reason in { "Quest", "Vip", "Offline", "Refund", "Debug", "DailyGift" } :: { any } do
 				Equal(EconomyRules.ClipsAtCap(reason), false, reason)
 			end
 			Equal(EconomyRules.CountsAsEarned("Pack"), false, "Pack : ni recette ni prime (classement, garde earnRate)")

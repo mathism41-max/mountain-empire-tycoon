@@ -17,7 +17,7 @@
 -- - Anomalies (journalisées, un warn par joueur et par type, crédit NON bloqué) : "largeCredit" (crédit unique
 --   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > seuil du joueur sur une fenêtre de 60 s :
 --   EconomyRules.EarnRateThresholdCents, proportionnel au niveau depuis le 2026-12-09, jamais sous
---   Guards.EarnedPerMinuteWarnCents ; StoryFind compte aussi, GDD v1.4 §11.3), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
+--   Guards.EarnedPerMinuteWarnCents ; StoryFind compte aussi, GDD v1.4 §11.3), "balanceCap" (crédit refusé ou rogné au plafond ; QA A2 : recette client rognée, notée une fois par session), "debugOutsideStudio" (refusé),
 --   "reservedReason" (Credit public appelé avec "Starting" ou "Objective" : refusé, E2-04).
 -- - E2-04 : Credit PUBLIC n'accepte que "Customer", "Refund" et "Debug" (EconomyRules.IsPublicCreditReason).
 --   "Starting" n'est versé que par onProfileLoaded (drapeau startingBalanceGranted) ; "Objective" que par la
@@ -119,6 +119,15 @@ local renownFactors: { [Player]: number } = {}
 local multCache: { [Player]: { info: MultTypes.MultInfo, at: number, dirty: boolean } } = {}
 -- Achats multiplicatifs, profil v17 : R_ref (centimes / min) posé avec le seuil, pour largeCredit.
 local multReferences: { [Player]: number } = {}
+-- QA A2 : anomalie « balanceCap » notée UNE fois par session (le solde au plafond la déclencherait à chaque seconde).
+local capNoted: { [Player]: boolean } = {}
+
+local function noteCap(player: Player, record: () -> ())
+	if not capNoted[player] then
+		capNoted[player] = true
+		record()
+	end
+end
 
 local function markMultDirty(player: Player)
 	local entry = multCache[player]
@@ -241,27 +250,38 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		local clipped
 		newBalance, credited, clipped = RenownRules.ClipCredit(data.cents, cents, Limits.MaxCents)
 		if clipped then
-			recordAnomaly(
-				profile.UserId,
-				"balanceCap",
-				`crédit {reason} de {cents} écrêté à {credited} (solde {data.cents}, plafond {Limits.MaxCents})`
-			)
+			noteCap(player, function()
+				recordAnomaly(
+					profile.UserId,
+					"balanceCap",
+					`crédit {reason} de {cents} écrêté à {credited} (solde {data.cents}, plafond {Limits.MaxCents})`
+				)
+			end)
 		end
 	else
 		local ok, applied, refusal = EconomyRules.ApplyCredit(data.cents, cents)
 		if not ok and refusal == "Cap" and EconomyRules.ClipsAtCap(reason) then
 			-- Relecture QA m-1 : argent d'un achat Robux, jamais refusé au plafond (le reçu doit pouvoir être accordé).
+			-- QA A2 : recette client aussi, rognée jusqu'au plafond.
 			local clippedBalance, clippedCents = EconomyRules.ClipCredit(data.cents, cents)
-			recordAnomaly(
-				profile.UserId,
-				"balanceCap",
-				`crédit {reason} de {cents} écrêté à {clippedCents} (solde {data.cents}, plafond {Limits.MaxCents})`
-			)
+			noteCap(player, function()
+				recordAnomaly(
+					profile.UserId,
+					"balanceCap",
+					`crédit {reason} de {cents} écrêté à {clippedCents} (solde {data.cents}, plafond {Limits.MaxCents})`
+				)
+			end)
 			ok, applied, credited = true, clippedBalance, clippedCents
 		end
 		if not ok then
 			if refusal == "Cap" then
-				recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {cents} refusé (solde {data.cents})`)
+				noteCap(player, function()
+					recordAnomaly(
+						profile.UserId,
+						"balanceCap",
+						`crédit {reason} de {cents} refusé (solde {data.cents})`
+					)
+				end)
 			end
 			return false
 		end
@@ -302,7 +322,7 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		if rn then
 			stats.totalEarned, rn.rest.total = RenownRules.AddEarned(stats.totalEarned, rn.rest.total, credited)
 		else
-			stats.totalEarned += cents
+			stats.totalEarned += credited -- QA A2 : montant RÉELLEMENT crédité (= cents sauf recette rognée au plafond)
 		end
 		-- V1-G : la prime du Guide (bornée par la Config, une fois par niveau) n'alimente pas la garde « gains par
 		-- minute » : 4 500 € d'un coup n'est pas un signe d'abus.
@@ -319,9 +339,9 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 			stats.bonusEarned, rn.rest.bonus = RenownRules.AddEarned(stats.bonusEarned, rn.rest.bonus, credited)
 		end
 	elseif reason == "Customer" then
-		stats.customerEarned += cents
+		stats.customerEarned += credited
 	elseif EconomyRules.CountsAsBonus(reason) then
-		stats.bonusEarned += cents
+		stats.bonusEarned += credited
 	end
 	publish(player, newBalance, credited, reason)
 	if rn then
@@ -675,6 +695,7 @@ function EconomyService.Start()
 		renownFactors[player] = nil
 		multCache[player] = nil
 		multReferences[player] = nil
+		capNoted[player] = nil
 		warnedAnomalies[player.UserId] = nil
 	end)
 	-- Rattrapage : profils déjà chargés avant cette connexion (ordre des Start non garanti).
