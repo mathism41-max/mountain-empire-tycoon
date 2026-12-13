@@ -556,11 +556,13 @@ return function(test: TestKit.TestFn)
 		"E3-04 + E4-03 + DEC-054 : prix payé maximal = max(plafond historique, prix actuel, plafond calculé)",
 		function()
 			local ceilings = Economy.RefundCeilings :: any
+			-- QA A1 (DEC-172, 2026-12-13) : le plafond des prix de l'échelle compte toujours (drapeau éteint compris).
 			local function expected(kind: string, key: string, level: number): number
 				return math.max(
 					ceilings[key] or 0,
 					EconomyRules.FullPrice(kind, level) :: number,
-					EconomyRules.PaidCeiling(kind, level) :: number
+					EconomyRules.PaidCeiling(kind, level) :: number,
+					EconomyRules.MultPaidCeiling(kind, level) or 0
 				)
 			end
 			Equal(EconomyRules.MaxPaid("Rental", 1), expected("Rental", "Rental", 1), "borne du genre au niveau 1")

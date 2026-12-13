@@ -417,7 +417,12 @@ return function(test: TestKit.TestFn)
 			True(computed >= EconomyAlpha.Chair.Cost, "plafond calculé >= prix de pose")
 			Equal(
 				EconomyRules.MaxPaid("Chair", 1),
-				math.max((Economy.RefundCeilings :: any).Chair or 0, EconomyAlpha.Chair.Cost, computed)
+				math.max(
+					(Economy.RefundCeilings :: any).Chair or 0,
+					EconomyAlpha.Chair.Cost,
+					computed,
+					EconomyRules.MultPaidCeiling("Chair", 1) or 0 -- QA A1 (DEC-172) : toujours compté
+				)
 			)
 		end
 	)

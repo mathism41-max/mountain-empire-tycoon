@@ -385,7 +385,12 @@ return function(test: TestKit.TestFn)
 			local cost = (EconomyProgression.SmallSpots :: any)[kind].Cost
 			local ceiling = cost + lookSteps(kind)
 			Equal(EconomyRules.PaidCeiling(kind), ceiling, `{kind} : un niveau, apparence (DEC-056), aucun bouton`)
-			Equal(EconomyRules.MaxPaid(kind, 1), math.max(ceilings[kind] or 0, ceiling), kind)
+			-- QA A1 (DEC-172) : plafond des prix de l'échelle compris, drapeau éteint ou allumé.
+			Equal(
+				EconomyRules.MaxPaid(kind, 1),
+				math.max(ceilings[kind] or 0, ceiling, EconomyRules.MultPaidCeiling(kind) or 0),
+				kind
+			)
 			True(ceilings[kind] ~= nil, `{kind} : plafond historique`)
 		end
 		True(ceilings.Chair ~= nil, "télésiège : plafond historique")

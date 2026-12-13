@@ -266,6 +266,37 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	-- QA A1 (2026-12-13) : allumer, éteindre puis rallumer le drapeau ne rogne aucun prix payé au chargement
+	-- (EconomyRules.ClampPaid, appliqué par ConstructionService et LiftService) et ne baisse aucun remboursement.
+	test("A1 : drapeau allumé -> éteint -> rallumé : aucun prix payé rogné, aucune perte", function()
+		for _, kind in PAID_KINDS do
+			for _, level in { 1, 2, 3, 4 } do
+				-- Payé le plus haut possible aux prix de l'échelle (drapeau allumé) : tout acheté à ce niveau.
+				local paid: number = 0
+				MultPrices.WithEnabled(true, function()
+					paid = EconomyRules.MultPaidCeiling(kind, level) :: number
+				end)
+				True(paid > 0, `{kind} niv. {level} : plafond de l'échelle`)
+				for step, on in { true, false, true } do
+					MultPrices.WithEnabled(on, function()
+						local fixed, corrected = EconomyRules.ClampPaid(kind, level, paid)
+						Equal(corrected, false, `{kind} niv. {level}, étape {step} : rien de rogné`)
+						Equal(fixed, paid, `{kind} niv. {level}, étape {step} : payé gardé`)
+						Equal(EconomyRules.RefundFor(kind, level, fixed, false), paid, "remboursé en entier")
+					end)
+				end
+				-- Toujours une borne : au-delà du plafond, la sauvegarde abîmée est rognée, drapeau éteint ou allumé.
+				for _, on in { false, true } do
+					MultPrices.WithEnabled(on, function()
+						local bound = EconomyRules.MaxPaid(kind, level) :: number
+						local fixed, corrected = EconomyRules.ClampPaid(kind, level, bound + 1)
+						True(corrected and fixed == bound, `{kind} niv. {level} : payé abîmé rogné`)
+					end)
+				end
+			end
+		end
+	end)
+
 	test("pas de boucle démolir puis racheter rentable (petits endroits de l'échelle)", function()
 		for _, on in { false, true } do
 			MultPrices.WithEnabled(on, function()

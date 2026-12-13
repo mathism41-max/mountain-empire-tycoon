@@ -447,7 +447,8 @@ function EconomyRules.RenownPaidCeiling(kind: unknown, level: number?): number?
 end
 
 -- DEC-172 / DEC-173 (lot 3) : même plafond avec, pour chaque chemin, le plus haut du prix d'avant et du prix de l'échelle.
--- MaxPaid ne le lit que drapeau Features.MultiplicativeBuys allumé.
+-- QA A1 (2026-12-13) : MaxPaid le lit drapeau allumé OU éteint (éteindre le drapeau ne rogne jamais un `paid` payé aux
+-- prix de l'échelle).
 function EconomyRules.MultPaidCeiling(kind: unknown, level: number?): number?
 	return ceilingIn(MULT_PAID_CEILINGS, kind, level)
 end
@@ -475,10 +476,11 @@ function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 	if RenownRules.Enabled and EconomyRenown.Refunds.CeilingIsRenownPrice then
 		computed = math.max(computed, EconomyRules.RenownPaidCeiling(kind, levelNumber) or 0)
 	end
-	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle payés (drapeau allumé) : la borne monte, ne baisse jamais (E4-03).
-	if MultPrices.Enabled() then
-		computed = math.max(computed, EconomyRules.MultPaidCeiling(kind, levelNumber) or 0)
-	end
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle payés : la borne monte, ne baisse jamais (E4-03). QA A1 : SANS
+	-- condition de drapeau. Sinon, éteindre le drapeau rognait au chargement (ConstructionService, LiftService) le `paid`
+	-- payé aux prix de l'échelle, et la sauvegarde gardait la perte. Borne anti-corruption seulement : le remboursement
+	-- reste `paid`, aucun gain possible.
+	computed = math.max(computed, EconomyRules.MultPaidCeiling(kind, levelNumber) or 0)
 	local key = CEILING_KEYS[kind :: string]
 	local ceiling = if key then (Economy.RefundCeilings :: any)[key] :: number? else nil
 	return EconomyRules.RefundBound(ceiling, math.max(current, computed))
