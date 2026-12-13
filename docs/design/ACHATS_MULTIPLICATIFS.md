@@ -1,8 +1,80 @@
-# Achats qui multiplient la recette (DEC-169, étape 1)
+# Achats qui multiplient la recette (DEC-169, étape 1 ; mise à jour DEC-171 du 2026-12-13)
 
-Dernière mise à jour : 2026-12-12 (soir). Auteur : game-economy-designer.
+Dernière mise à jour : 2026-12-13. Auteur : game-economy-designer.
 Statut : **simulation exécutée localement**. Aucune valeur de Config, aucun code changé.
-Simulateur : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v]` (11 contrôles, tous passent, moins d'1 s).
+Simulateur : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v]` (moins d'1 s). Il contient deux scénarios : la version DEC-169 d'hier (11 contrôles, 11 sur 11) et la **version DEC-171** (10 contrôles, **8 sur 10**, deux échecs gardés et expliqués ci-dessous).
+
+## Version DEC-171 (13/12) : ce que dit la nouvelle cible
+
+**En 5 lignes (pour le créateur)**
+
+1. **Cible tenue au début :** le joueur moyen fait **14,6 k €/s à 17 min** (3,8 k dans la version d'hier, 800 dans le jeu actuel) et **1,4 Md €/s à 1 h**. Chaque achat de la 1re heure se rembourse en **3,0 à 3,7 min** (médiane ; le pire fait 5,5 min).
+2. **Le prix :** rembourser en 3 min veut dire que la recette est multipliée par 2,7 toutes les 3 min. Cela consomme la limite 2^53 en un peu plus de 3 heures. **« 2 à 4 min » et « 27 h de contenu » sont incompatibles ; on garde le début.** Le contenu du lancement finit à **3 h 30** (moyen), 2 h 50 (rapide), 4 h 10 (améliore peu).
+3. **Après 1 h :** 5 grands sauts réguliers (×1,6 à ×1,7, toutes les ~30 min), plus de petits achats (+3,5 % qui baissent à +1,5 %), remboursement 1 à 2 h. Il n'y a **aucune pente molle** : la recette fait au moins ×3,9 par heure jusqu'à la fin, puis **plus rien à acheter** (fin assumée). La grande montagne et le sommet viendront en mise à jour : la recette finale (176 Md €/s) laisse **×14 de marge** avant la limite.
+4. **Rythme :** un achat toutes les 15 à 20 s la 1re heure, soit **178 achats** (69 hier). À la manette, **le bouton « Tout acheter » devient obligatoire** : sans lui, le joueur « améliore peu » tombe à 0,05 % du moyen à 1 h.
+5. **Deux cibles non tenues** (honnêtement) : « améliore peu » fait 5,7 k €/s à 17 min (×7 le jeu actuel) mais **12 % du moyen à 1 h** (seuil 15 %, impossible : les écarts s'accumulent à chaque achat) ; et le **creux du palier 0** (94 s d'attente entre 0:32 et 2:06) ne vient pas d'un prix, voir la fin de cette section.
+
+**Les 3 profils** (€/s affichés ; Fête, boosts, pourboires et car doré non comptés ; « 5 h » = la recette finale, le contenu étant fini)
+
+| Profil | 3 min | 5 min | 10 min | 17 min | 30 min | 1 h | 2 h | 5 h | Carnet | Contenu fini |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Moyen** | 115 | 283 | 2,14 k | **14,6 k** | 861 k | 1,4 Md | 15,7 Md | 176 Md | 7:50 | **3 h 31** |
+| **Rapide** | 189 | 556 | 5,21 k | 62,8 k | 5,0 M | 6,3 Md | 44,7 Md | 221 Md | 6:20 | 2 h 49 |
+| **Améliore peu** (avec « Tout acheter ») | 82 | 168 | 1,13 k | 5,71 k | 198 k | 164 M | 10,2 Md | 150 Md | 9:10 | 4 h 08 |
+| Améliore peu (sans « Tout acheter ») | 82 | 168 | 408 | 1,82 k | 12,4 k | 732 k | 184 M | 71,6 Md | 10:55 | 5 h 32 |
+
+| Profil | Remboursement médian / pire : carnet-17 min · 17-60 min · 1-5 h | Écart médian entre achats (mêmes fenêtres) | Achats la 1re heure | Heure de 2^53 |
+|---|---|---|---|---|
+| Moyen | 3,0 / 4,6 · 3,7 / 5,5 · 70 / 159 min | 18 · 15 · 113 s | 178 | jamais atteinte par un prix (le plus gros : 0,28 % de 2^53) ; le solde sature `MaxCents` à **17,7 h** si le joueur ne dépense plus après la fin |
+| Rapide | 2,4 / 3,7 · 3,1 / 41,8 · 62 / 127 min | 15 · 12 · 96 s | 195 | 14,2 h (même sens) |
+| Améliore peu | 3,6 / 5,2 · 4,1 / 6,5 · 68 / 187 min | 22 · 17 · 117 s | 144 | 20,8 h (même sens) |
+
+(Le « pire » du rapide à 41,8 min vient de ce qu'il entre dans le palier 5 avant 1 h. Palier 0, inchangé : médiane 1,7 min, pire 12,3 min pour les plaques qui rapportent.)
+
+**Valeurs recommandées (DEC-171)** : palier 0 inchangé ; ensuite, par palier : saut d'entrée J, gain par achat m, nombre d'achats, écart visé entre achats (le remboursement visé = écart ÷ m). L'ouvreur coûte 1,5 min de recette (paliers 1 à 4), 2,5 min (paliers 5 à 9) ; les prix d'un palier suivent la recette comme dans la version DEC-169 (règles de prix du §2 ci-dessous).
+
+| Palier | Début → fin (moyen) | Saut J | + par achat | Achats | Écart | Remboursement visé |
+|---|---|---|---|---|---|---|
+| 1 (carnet) | 7:50 → 14:39 | ×2,08 | **10 %** | 21 | 19 s | 3,2 min |
+| 2 | 16:09 → 23:48 | ×1,48 | **10 %** | 24 | 19 s | 3,2 min |
+| 3 | 25:18 → 38:02 | ×2 | **8 %** | 40 | 19 s | 3,9 min |
+| 4 | 39:32 → 1:03 | ×1,67 | **6 %** | 100 | 14 s | 3,9 min |
+| 5 | 1:05 → 1:34 | ×1,6 | 3,5 % | 14 | 120 s | 57 min |
+| 6 | 1:36 → 2:05 | ×1,6 | 3 % | 14 | 120 s | 67 min |
+| 7 | 2:07 → 2:34 | ×1,6 | 2,5 % | 14 | 115 s | 77 min |
+| 8 | 2:37 → 3:03 | ×1,7 | 2 % | 14 | 110 s | 92 min |
+| 9 | 3:05 → 3:31 | ×1,7 | 1,5 % | 14 | 110 s | 122 min |
+
+**Les 10 contrôles DEC-171** (seuils écrits dans `D171` le 13/12 **avant** la 1re exécution, jamais desserrés) : D1 17 min OK ; D2 remboursement OK ; D3 rythme OK ; D4 2^53 avec marge OK ; D5 pente OK ; D6 fin de contenu OK ; D7a « améliore peu » en absolu OK ; **D7b ÉCHEC** (11,7 % au lieu de 15 %) ; **D8 ÉCHEC** (94 s au lieu de 30 s) ; D9 prix OK. Après la 1re exécution complète, seule la **proposition** a bougé (jamais un seuil) : les sauts des paliers 7 à 9 sont passés de ×1,7 / ×1,8 / ×1,9 à ×1,6 / ×1,7 / ×1,7, parce que la recette finale du rapide dépassait la marge ×10 (277 Md contre 250 Md maximum). Le contrôle D7 a été **coupé en deux** (D7a absolu, D7b relatif) sans changer ses seuils, pour que l'échec de D7b se lise seul.
+
+**Ce qui est impossible ou non tenu, et pourquoi**
+- **« 2 à 4 min » + longue durée.** Le remboursement d'un achat glouton vaut (écart) ÷ m, et la recette s'élève de ×e (2,7) en un remboursement. De la 17e à la 60e minute, la recette est multipliée par 96 000 (11,5 fois « ×2,7 »). Il reste ×126 de croissance de 1 h à la fin du contenu, avec ×14 de marge gardée pour l'endgame : cela ne fait que 2 h 30 de plus. Garder 2-4 min plus d'une heure n'est pas possible avec 2^53 ; allonger le contenu passe par un début plus lent, que la cible interdit.
+- **« Améliore peu » ≥ 15 % du moyen à 1 h.** Avec 85 % d'efficacité, 45 s entre deux visites et 2 fois le prix en réserve, le retard se compose à chaque achat : meilleur résultat trouvé en faisant varier le remboursement des paliers 1 à 4 de 3,2 à 4 min : 9,8 à 12,4 %. Un remboursement plus lent aide un peu, mais il faudrait renoncer aux 10 000 €/s à 17 min (7,4 k seulement). En absolu, ce joueur fait quand même ×7 le jeu actuel à 17 min (5,7 k contre 800). **« Tout acheter » est la parade** : sans lui, 1,8 k à 17 min et 0,05 % du moyen à 1 h.
+- **Creux du palier 0.** Le journal achat par achat du palier 0 (inchangé) montre **94 s sans achat de 0:32 à 2:06** (moyen), avant la location à 4 750 €. Ce n'est pas un prix : faire varier le prix de la location de 2 500 à 4 750 € ne déplace pas son heure d'achat (2:06). Le modèle ne reproduit pas le creux « vers 3 min » du test solo (de 2:00 à 5:30, aucun autre écart ne dépasse 20 s) : la cause est à chercher en jeu (trajet, cinématique, attente de service), pas dans ces tables. À vérifier en Play par le Lead avant tout nouveau réglage du palier 0 (accord du créateur : DEC-166 dit que les 12 premières minutes ne changent pas).
+
+**Ce qui change par rapport à hier (13/12 contre 12/12)**
+
+| | Hier (DEC-169) | DEC-171 |
+|---|---|---|
+| €/s à 17 min (moyen) | 3,8 k | **14,6 k** |
+| €/s à 1 h | 732 k | **1,4 Md** |
+| Remboursement médian carnet-17 min / 17-60 min | 5,7 / 7,9 min | **3,0 / 3,7 min** |
+| Achats la 1re heure | 69 | **178** |
+| m des paliers 3 et 4 | 6 % et 3,5 % | **8 % et 6 %** (le remboursement ÷ rythme impose des m élevés) |
+| Contenu fini | 28 h (imposé) | **3 h 30** (découle du début) |
+| Après 1 h | achats toutes les 85 à 131 s, remboursement médian 65 min puis 6,5 h, contenu jusqu'à 28 h | 5 gros sauts réguliers, remboursement 1 à 2 h, **fin de contenu à 3 h 30** |
+| 2^53 | 61,8 h (prix de 10 min de recette) | plus gros prix 0,28 % de 2^53 ; recette finale 14 fois sous la limite |
+| Boutons à prévoir | « Tout acheter » conseillé | **« Tout acheter » obligatoire** (178 achats la 1re heure) |
+| Seuils | 11 contrôles, 2 relâchés après échec | 10 contrôles, **rien de relâché**, 2 échecs gardés |
+
+**Questions pour le créateur (DEC-171)**
+1. Accepter un contenu qui finit à **3 h 30** (moyen), l'endgame arrivant en mise à jour ? Sinon, ralentir la 1re heure (un remboursement de 5 à 6 min allongerait le jeu, mais le 17 min tomberait sous 10 k).
+2. Faire de « Tout acheter » (par menu et sur la plaque) un élément de départ, plutôt qu'une option.
+3. Laisser le creux du palier 0 (0:32 à 2:06) à vérifier en jeu avant de toucher aux 12 premières minutes ?
+
+Les sections 1 à 8 ci-dessous sont **la version d'hier (DEC-169)**, gardée pour comparer ; ses valeurs sont remplacées par celles de DEC-171 si le créateur valide.
+
+---
 
 ## En bref (pour le créateur)
 
