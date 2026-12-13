@@ -41,6 +41,13 @@
 -- listée, une ligne commencée dont la suite n'est pas visible garde ses pastilles et un bouton « ? » (hors focus).
 -- Chaque achat dévoile la suivante : la ligne concernée se retourne (couverture « ? » qui se replie, 0,3 s ; « Réduire
 -- les mouvements » : fondu 0,15 s). Affichage seulement : le serveur accepte tout achat valide.
+-- DEC-172 / DEC-173 (lot 5, docs/ui/HUD.md §14.6) : drapeau Features.MultiplicativeBuys allumé ET carnet reçu, une ligne
+-- dont la pastille suivante multiplie la recette (UI/MultDisplayRules) dit « +X €/s · +x % » à la place de son effet
+-- (prix sur le bouton, juste à droite) ; le nom se resserre (150 au lieu de 200) pour laisser la place. À l'achat d'une
+-- pastille, une étiquette « +x % » (UI/MultPop) monte du bouton. Clés « UP:<genre>/<ligne>#<n> » : premier objet du
+-- genre seulement (MultRules ne compte que lui) ; un 2e téléski garde l'affichage d'avant. Prix du niveau suivant :
+-- celui du serveur (installation fixe : UpgradeRules.FixtureLevelPrice ; sinon « LVL:<genre>#<n> »). Drapeau éteint :
+-- rien ne change (mêmes positions, mêmes textes, mêmes prix).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -52,6 +59,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
 local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features"))
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
@@ -67,6 +75,8 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
+local MultPop = require(script.Parent:WaitForChild("MultPop"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
@@ -133,6 +143,8 @@ type Row = {
 	effectId: string, -- effet de la ligne (Config) : « LiftCapacity » = aide « + capacité »
 	state: UpgradeRevealRules.LineState, -- DEC-166 : Open / Waiting / Done / Hidden (UI/UpgradeRevealRules)
 	cover: Frame, -- DEC-166 : couverture « ? » qui se replie quand la ligne dévoile une pastille
+	multOn: boolean, -- lot 5 : « +X €/s · +x % » affiché (nom resserré, effet élargi)
+	multPct: string, -- lot 5 : « 6,2 » de la pastille suivante ("" : rien), pour l'étiquette de l'achat
 	coverLabel: TextLabel,
 	flip: Tween?,
 }
@@ -173,6 +185,8 @@ local stepsConn: RBXScriptConnection? = nil
 local REVEAL_SECONDS = 0.25
 local REVEAL_DELAY = 0.05
 local REVEAL_CALM_SECONDS = 0.15
+-- Lot 5 (DEC-172) : « +x % » de la pastille envoyée, par ligne, lu à la réponse StepBuy.
+local sentPct: { [string]: string } = {}
 
 -- ===== Lecture de la station =====
 
@@ -490,6 +504,52 @@ local function flip(row: Row)
 	tween:Play()
 end
 
+-- ===== Achats qui multiplient la recette (DEC-172 / DEC-173, lot 5) =====
+
+-- Ligne 1 de la carte : mise en page d'avant (nom 200, effet 134 à droite) ou « +X €/s · +x % » (nom 150, effet 184).
+local NAME_W, NAME_W_MULT = 200, 150
+local EFFECT_X, EFFECT_X_MULT = BAR_X + 204, BAR_X + 154
+local EFFECT_RIGHT = BAR_X + BAR_W + 76
+
+local function setMultLayout(row: Row, on: boolean)
+	if row.multOn == on then
+		return
+	end
+	row.multOn = on
+	row.name.Size = UDim2.fromOffset(if on then NAME_W_MULT else NAME_W, 26)
+	local x = if on then EFFECT_X_MULT else EFFECT_X
+	row.effect.Position = UDim2.fromOffset(x, 4)
+	row.effect.Size = UDim2.fromOffset(EFFECT_RIGHT - x, 26)
+end
+
+-- Contexte de l'affichage pour l'objet ouvert : nil (rien de neuf : drapeau éteint, avant le carnet, MultTier absent,
+-- ou objet qui n'est pas le PREMIER de son genre, seul compté par MultRules), sinon palier et recette affichée.
+type MultView = { tier: number, income: number }
+
+local function multViewFor(target: Target): MultView?
+	local tier = player:GetAttribute(ATTR.MultTier)
+	if not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
+		return nil
+	end
+	if UpgradeRules.FixtureIds[target.stepKind] == nil then
+		for _, other in targets() do
+			if other.stepKind == target.stepKind and other.id < target.id then
+				return nil
+			end
+		end
+	end
+	return { tier = tier :: number, income = RefonteView.Income() }
+end
+
+-- Prix du niveau suivant, comme le serveur (lot 3) : installation fixe (guichet) par UpgradeRules.FixtureLevelPrice
+-- (UpgradeService.BuyLevel), autre objet par « LVL:<genre>#<n> » (EconomyRules.UpgradeCost). Drapeau éteint : fiche.
+local function levelPriceOf(target: Target, nextLevel: any, level: number): number
+	if UpgradeRules.FixtureIds[target.stepKind] ~= nil then
+		return UpgradeRules.FixtureLevelPrice(target.stepKind, nextLevel, level)
+	end
+	return MultPrices.PriceOr(MultPrices.LevelKey(target.kind, nextLevel.level), nextLevel.price)
+end
+
 -- Suit l'attribut Steps de l'objet ouvert (nil : plus rien à suivre).
 local function watch(target: Target?)
 	if stepsConn then
@@ -559,6 +619,7 @@ function render()
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
 	-- DEC-166 : seules les lignes listées par le plan de dévoilement ont une place, serrées vers le haut.
 	local plan = planFor(target, spec, lines)
+	local mult = multViewFor(target) -- lot 5 : nil drapeau éteint (rien ne change)
 	local slot = 0
 	for index, row in rows do
 		local line = spec.lines[index]
@@ -572,6 +633,8 @@ function render()
 		row.gate, row.help = nil, ""
 		row.ready, row.effectId = false, ""
 		row.buyAll.Visible = false
+		row.multPct = ""
+		local multText = ""
 		if line then
 			row.line = line.id
 		end
@@ -626,6 +689,14 @@ function render()
 				row.buy.Text = RefonteView.MoneyShort(price)
 				row.buy.BackgroundColor3 = if cents >= price then B.Go else B.Off
 				row.ready = cents >= price
+				if mult then
+					-- Lot 5 : « +X €/s · +x % » de la pastille suivante (prix juste à droite, sur le bouton).
+					multText, row.multPct = MultDisplayRules.Line(
+						mult.income,
+						MultDisplayRules.StepKey(target.stepKind, line.id, count + 1),
+						mult.tier
+					)
+				end
 				-- DEC-144 point 4 : pastilles payables d'affilée (même règle que le serveur, affichage seulement).
 				local levels = UpgradeRules.PlanBuyAll({
 					kind = target.stepKind,
@@ -642,6 +713,11 @@ function render()
 				row.buyAll.AutoButtonColor = levels >= 1
 				row.allBadge.set(RefonteKit.Device(deps.input))
 			end
+		end
+		-- Lot 5 : « +X €/s · +x % » à la place de l'effet ; sinon mise en page et texte d'avant (posé plus haut).
+		setMultLayout(row, multText ~= "")
+		if multText ~= "" then
+			row.effect.Text = multText
 		end
 	end
 	-- Carte verrouillée « ? » sous les lignes (jamais sélectionnable), puis Coup de feu / aide de la dameuse.
@@ -704,9 +780,11 @@ function render()
 			Components.tween(fill, 0.25, { Size = UDim2.fromScale(share, 1) })
 		end
 		if full then
+			-- Lot 5 : prix lu comme le serveur (drapeau éteint : nextLevel.price, inchangé).
+			local levelPrice = levelPriceOf(target, nextLevel, level)
 			levelUp.Text =
-				`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(nextLevel.price)}`
-			levelUp.BackgroundColor3 = if cents >= nextLevel.price then B.Primary else B.Off
+				`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(levelPrice)}`
+			levelUp.BackgroundColor3 = if cents >= levelPrice then B.Primary else B.Off
 		else
 			levelNeed = Strings.LevelNeed(nextLevel.stepsRequired - done, nextLevel.level)
 			levelUp.Text = `🔒 {levelNeed}`
@@ -802,6 +880,8 @@ local function build(playerGui: Instance)
 			for _, row in rows do
 				stopFlip(row)
 			end
+			MultPop.Clear() -- lot 5 : aucune étiquette « +x % » ne survit à la fenêtre
+			table.clear(sentPct)
 		end,
 	}, true)
 	window = win
@@ -934,6 +1014,8 @@ local function build(playerGui: Instance)
 			cover = cover,
 			coverLabel = coverLabel,
 			flip = nil,
+			multOn = false,
+			multPct = "",
 		}
 		-- Ligne d'aide de la dameuse : suit la ligne choisie (manette) ou survolée (souris).
 		local function follow()
@@ -951,6 +1033,7 @@ local function build(playerGui: Instance)
 				return
 			end
 			if current and row.line ~= "" then
+				sentPct[row.line] = row.multPct -- lot 5 : « +x % » de CETTE pastille (le rendu suivant passe à la suivante)
 				send("StepBuy", (current :: Target).stepId, row.line)
 			end
 		end)
@@ -1469,7 +1552,13 @@ function UpgradePanel.OnResult(result: any)
 				end
 			end
 			Feedback.Play("Upgrade", { gui = if row then row.buy else nil })
+			-- Lot 5 : étiquette « +x % » qui monte du bouton (rien drapeau éteint : sentPct reste vide).
+			local pct = if typeof(result.line) == "string" then sentPct[result.line] else nil
+			if row and pct and pct ~= "" then
+				MultPop.Play(row.frame, pct, UDim2.new(1, -8 - BUY_W / 2, 0, 0))
+			end
 		end
+		table.clear(sentPct)
 	else
 		Feedback.Play("Refuse")
 		Components.call(deps.hud, "Refuse", refusalText(result))

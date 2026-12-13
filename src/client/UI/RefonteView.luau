@@ -18,6 +18,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -267,9 +268,12 @@ function RefonteView.Skills(): { [string]: boolean }
 	return set
 end
 
--- Revenu en centimes / min (attribut IncomePerMinute du serveur).
+-- Revenu en centimes / min (attribut IncomePerMinute du serveur), tel qu'il est AFFICHÉ : DEC-172 / DEC-173 (lot 5),
+-- × attribut MultFactor (UI/MultDisplayRules.Scaled ; absent drapeau éteint : valeur inchangée). Sert aux « encore 18 s ».
 function RefonteView.Income(): number
-	return RefonteView.Number(ATTR.IncomePerMinute)
+	local scaled =
+		MultDisplayRules.Scaled(RefonteView.Number(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
+	return if typeof(scaled) == "number" then scaled else 0
 end
 
 -- ===== Monde : boutons au sol et comptoirs du joueur =====

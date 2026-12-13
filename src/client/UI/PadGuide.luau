@@ -70,6 +70,11 @@
 -- [id] (unités par seconde, contrat avec l'agent économie), seulement quand le nouveau début est allumé. Table absente,
 -- entrée absente ou nulle : pas de ligne de gain, mise en page d'avant (prix seul). Plaque verrouillée : gain en gris.
 -- DEC-165 (2026-12-12) : la plaque de débit du téléski (TBar1, au sol devant la gare aval) dit « Téléski +25 % ».
+-- DEC-172 / DEC-173 (lot 5, docs/ui/HUD.md §14.6) : drapeau Features.MultiplicativeBuys allumé ET carnet reçu, une
+-- plaque dont l'achat multiplie la recette (V1, grand chalet, après-chalet, village, lotissements, niveaux des commerces :
+-- UI/MultDisplayRules.KeyForPad) dit « +X €/s · +x % » sous son prix, dans la ligne verte du gain (mise en page serrée,
+-- comme DEC-163). Gain = € par seconde affichés (× MultFactor) × m, arrondi vers le bas. Les « encore 18 s » comptent
+-- aussi le facteur (RefonteView.Income). Drapeau éteint ou avant le carnet : panneau d'avant (PadIncomePerSecond).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -91,6 +96,7 @@ local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadMode
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local NewStartProgression = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartProgression"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local PlazaLoopRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PlazaLoopRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
@@ -103,6 +109,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GuideTargetRules = require(script.Parent:WaitForChild("GuideTargetRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local OneCueRules = require(script.Parent:WaitForChild("OneCueRules"))
 local PadBurst = require(script.Parent:WaitForChild("PadBurst"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -192,7 +199,10 @@ type PadView = {
 	price: TextLabel,
 	name: TextLabel,
 	status: TextLabel,
-	gain: TextLabel?, -- « +0,5 €/s » au-dessus du nom (DEC-163) ; nil : pas de gain connu pour cette plaque
+	gain: TextLabel?, -- « +0,5 €/s » au-dessus du nom (DEC-163) ; caché (mise en page d'avant) sans gain à dire
+	staticGain: string, -- DEC-163 / DEC-165 : gain fixe avant le carnet ("" : aucun)
+	multKey: string?, -- lot 5 : clé d'achat (Types/Mult) de la plaque, nil : jamais de « +x % »
+	tight: boolean, -- mise en page serrée (prix + ligne de gain) appliquée
 	fill: Frame,
 	stroke: UIStroke,
 	state: string,
@@ -424,6 +434,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 		Size = UDim2.fromScale(0.72, 0.72),
 	})
 	-- DEC-163 : gain par seconde sous le prix (deux lignes serrées) quand la Config le donne ; sinon mise en page d'avant.
+	-- Lot 5 : la ligne de gain existe toujours (cachée sans gain) : « +X €/s · +x % » peut apparaître après le carnet.
 	local gainText = padGainText(info.id)
 	local tight = gainText ~= ""
 	local price = Components.label(panel, {
@@ -437,18 +448,16 @@ local function createView(info: RefonteView.PadInfo): PadView
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, if tight then 32 else 36)
 	Components.corner(price, 0.25)
-	local gain: TextLabel? = nil
-	if tight then
-		gain = Components.label(panel, {
-			Name = "Gain",
-			Position = UDim2.fromOffset(80, 36),
-			Size = UDim2.fromOffset(150, 22),
-			FontFace = CarnetTheme.Fonts.Numbers,
-			TextColor3 = K.ForestInk, -- gains verts (DEC-112) sur le papier (5,6:1)
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = gainText,
-		}, 22)
-	end
+	local gain = Components.label(panel, {
+		Name = "Gain",
+		Position = UDim2.fromOffset(80, 36),
+		Size = UDim2.fromOffset(150, 22),
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextColor3 = K.ForestInk, -- gains verts (DEC-112) sur le papier (5,6:1)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = gainText,
+		Visible = tight,
+	}, 22)
 	local name = Components.label(panel, {
 		Name = "Name",
 		Position = UDim2.fromOffset(80, if tight then 58 else 50),
@@ -492,6 +501,9 @@ local function createView(info: RefonteView.PadInfo): PadView
 		name = name,
 		status = status,
 		gain = gain,
+		staticGain = gainText,
+		multKey = MultDisplayRules.KeyForPad(info.id),
+		tight = tight,
 		fill = fill,
 		stroke = stroke,
 		state = "",
@@ -629,10 +641,51 @@ local function lookStatus(info: RefonteView.PadInfo): string?
 	return BeautyTierRules.LookStatus(points, place, info.model:GetAttribute(PADATTR.LookOpensTier), tierNow)
 end
 
+-- Lot 5 : mise en page serrée (prix 32 + ligne de gain 22) ou d'avant (prix 36 seul) ; mêmes valeurs que createView.
+local function setTight(view: PadView, tight: boolean)
+	if view.tight == tight then
+		return
+	end
+	view.tight = tight
+	view.price.Position = UDim2.fromOffset(80, if tight then 4 else 6)
+	view.price.Size = UDim2.fromOffset(150, if tight then 32 else 42)
+	local cap = view.price:FindFirstChildOfClass("UITextSizeConstraint")
+	if cap then
+		cap.MaxTextSize = if tight then 32 else 36
+	end
+	view.name.Position = UDim2.fromOffset(80, if tight then 58 else 50)
+	view.name.Size = UDim2.fromOffset(150, if tight then 18 else 20)
+	view.status.Position = UDim2.fromOffset(80, if tight then 76 else 70)
+	view.status.Size = UDim2.fromOffset(150, if tight then 18 else 20)
+	if view.gain then
+		view.gain.Visible = tight
+	end
+end
+
+-- Lot 5 : palier publié par le serveur si l'affichage « +x % » est actif (drapeau allumé, carnet reçu), nil sinon.
+-- Lu une fois par tick (step) pour tous les panneaux.
+local multTier: number? = nil
+
+local function readMultTier(): number?
+	local tier = player:GetAttribute(ATTR.MultTier)
+	if not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
+		return nil
+	end
+	return tier :: number
+end
+
 -- Met à jour un panneau ; renvoie l'état d'affichage (Locked, TooExpensive, Ready, Holding). `rearm` : le joueur est
 -- sur ce bouton mais la marche est désarmée (bouton apparu sous ses pieds) : « Carré ou fais un pas ».
 local function renderView(view: PadView, cents: number, income: number, holding: number?, rearm: boolean): string
 	local info = view.info
+	-- Lot 5 : « +X €/s · +x % » après le carnet (clé reconnue, palier ouvert) ; sinon le gain fixe d'avant.
+	local gainText = view.staticGain
+	if multTier ~= nil and view.multKey ~= nil and info.price > 0 then
+		local line = MultDisplayRules.Line(income, view.multKey, multTier)
+		if line ~= "" then
+			gainText = line
+		end
+	end
 	local state: string = RefonteView.PadClientState(info.serverState, info.price, cents)
 	if holding and state == "Ready" then
 		state = "Holding"
@@ -660,11 +713,15 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	else
 		status = S.Pads.Hold
 	end
-	local key = `{state}|{priceText}|{status}|{holding or 0}`
+	local key = `{state}|{priceText}|{status}|{holding or 0}|{gainText}`
 	if key == view.shown then
 		return state
 	end
 	view.shown = key
+	setTight(view, gainText ~= "")
+	if view.gain then
+		view.gain.Text = gainText
+	end
 	view.price.Text = priceText
 	view.status.Text = status
 	view.price.BackgroundTransparency = if state == "Ready" or state == "Holding" then 0 else 1
@@ -1430,6 +1487,7 @@ local function step()
 	local blocked = deps.isBlocked()
 	local cents = RefonteView.Number(ATTR.Cents)
 	local income = RefonteView.Income()
+	multTier = readMultTier() -- lot 5 : nil drapeau éteint ou avant le carnet
 	local feet = RefonteView.CharacterPosition()
 	-- Panneaux flottants à l'échelle de l'écran (constat 12) : recalcul seulement si le facteur change.
 	local scale = Components.worldScale(deps.getUiScalePreference)

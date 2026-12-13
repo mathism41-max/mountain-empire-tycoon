@@ -4312,6 +4312,12 @@ Strings.Carnet = deepFreeze({
 		-- plaque dit son gain de débit (NewStartProgression.LiftGainPercent) ; {pct} = « 25 », « 2,5 ».
 		LiftGain = "Téléski +{pct} %",
 		Boost = "×{factor}", -- coup de pouce de l'ouverture collé au compteur (DEC-162) : « ×2 », « ×1,8 »
+		-- DEC-172 / DEC-173 (lot 5, UI/MultDisplayRules) : après le carnet, gain d'un achat qui multiplie la recette, sur la
+		-- carte d'amélioration et la plaque (le prix reste sur le bouton ou le panneau) ; {amount} = « 32 € », « 1,2 K € »,
+		-- {pct} = « 6,2 », « 103 ». MultPct : gain trop petit pour s'écrire en €/s. MultPop : étiquette qui monte à l'achat.
+		MultLine = "+{amount}/s · +{pct} %",
+		MultPct = "+{pct} %",
+		MultPop = "+{pct} %",
 	},
 	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).
 	BuildLocked = "Construire s'ouvre avec le carnet de Steve : achète d'abord les boutons au sol.",

@@ -4,7 +4,8 @@
 -- Règles :
 -- - Affichage seulement : lit l'attribut serveur IncomePerMinute (ClientContract.PlayerAttributes ; même valeur que la
 --   ligne « revenu X €/min » du journal MET_Debug), divisé par 60 pour l'affichage (IncomeLineRules.Text). Rien n'est
---   envoyé au serveur.
+--   envoyé au serveur. DEC-172 / DEC-173 (lot 5) : multiplié par l'attribut MultFactor (UI/MultDisplayRules.Scaled ;
+--   absent drapeau éteint : valeur inchangée) ; un achat qui change le facteur relance l'affichage (hausse fêtée).
 -- - Toujours là, comme l'argent (pas dans UI/HudRevealRules) : « 0 €/s » au tout début, le compteur part de zéro au
 --   premier client qui paie.
 -- - Posée juste sous la plaque d'argent (cartouche des skieurs retiré le 2026-12-12) (enfant de la plaque : elle la suit partout) ; UI/RefonteHud
@@ -39,6 +40,7 @@ local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 
 local K = CarnetTheme.Colors
@@ -68,6 +70,7 @@ local pop: UIScale? = nil
 local glow: Frame? = nil
 local floating: TextLabel? = nil
 local connection: RBXScriptConnection? = nil
+local multConnection: RBXScriptConnection? = nil
 local boostConnection: RBXScriptConnection? = nil
 local badge: TextLabel? = nil
 local badgePop: UIScale? = nil
@@ -212,7 +215,9 @@ local function refresh()
 	if value == nil then
 		return
 	end
-	local raw = player:GetAttribute(ATTR.IncomePerMinute)
+	-- DEC-172 / DEC-173 (lot 5) : € par seconde affichés = IncomePerMinute × MultFactor. Drapeau éteint : MultFactor
+	-- n'est jamais posé, Scaled rend la valeur telle quelle (rien ne change).
+	local raw = MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
 	if typeof(raw) ~= "number" and state.shown == nil then
 		return -- serveur pas encore branché : « 0 €/s » reste écrit, la 1re vraie valeur ne sera pas fêtée
 	end
@@ -264,6 +269,10 @@ function IncomeLine.Mount(plate: GuiObject)
 	if boostConnection then
 		boostConnection:Disconnect()
 		boostConnection = nil
+	end
+	if multConnection then
+		multConnection:Disconnect()
+		multConnection = nil
 	end
 	stopEffects()
 	if holder then
@@ -340,6 +349,7 @@ function IncomeLine.Mount(plate: GuiObject)
 	holder, face, value, pop, glow = frame, paper, label, scale, halo
 	badge, badgePop = chip, chipScale
 	connection = player:GetAttributeChangedSignal(ATTR.IncomePerMinute):Connect(refresh)
+	multConnection = player:GetAttributeChangedSignal(ATTR.MultFactor):Connect(refresh) -- lot 5 : un achat fait monter
 	refresh() -- valeur initiale (un signal ne rejoue pas l'état) : « 0 €/s » si l'attribut n'est pas encore posé
 	if BOOST_ATTR then
 		boostConnection = player:GetAttributeChangedSignal(BOOST_ATTR):Connect(refreshBoost)

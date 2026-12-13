@@ -511,10 +511,11 @@ local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites:
 		return
 	end
 	local spec = plate.spec
+	local price = VillageRules.PlatePrice(spec) -- DEC-172 / DEC-173 (lot 5) : prix du serveur (éteint : spec.price)
 	card.frame.Visible = true
 	Icons.Set(card.icon, VillageText.IconFor(spec))
 	card.name.Text = VillageText.Name(spec, true)
-	card.price.Text = RefonteView.MoneyShort(spec.price)
+	card.price.Text = RefonteView.MoneyShort(price)
 	card.step.Text = if twoSites
 		then V.TwoSites
 		elseif spec.steps > 1 then Strings.Fill(V.Step, { step = spec.step, steps = spec.steps })
@@ -522,14 +523,14 @@ local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites:
 	local effect = VillageText.Effect(spec, true)
 	card.effect.Visible = effect ~= ""
 	card.effect.Text = if effect ~= "" then `★ {effect}` else ""
-	local ready = cents >= spec.price
+	local ready = cents >= price
 	card.status.Text = if ready
 		then V.Ready
-		else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(spec.price - cents) })
+		else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(price - cents) })
 	card.status.TextColor3 = if ready then C.Pine else C.Snow
 	card.stroke.Color = if ready then C.Pine else C.Wood
 	card.fill.BackgroundColor3 = if ready then C.Pine else C.Gold
-	card.fill.Size = UDim2.fromScale(if spec.price > 0 then math.clamp(cents / spec.price, 0, 1) else 1, 1)
+	card.fill.Size = UDim2.fromScale(if price > 0 then math.clamp(cents / price, 0, 1) else 1, 1)
 end
 
 -- Lotissement ouvert à l'achat (DEC-068) : même carte que les plaques (nom, prix, étape, effet, état, épargne).
@@ -542,18 +543,19 @@ local function renderLotCard(card: OfferCard, n: number, cents: number)
 	card.frame.Visible = true
 	Icons.Set(card.icon, VillageText.LotIcon())
 	card.name.Text = VillageText.LotName(n, true)
-	card.price.Text = RefonteView.MoneyShort(spec.price)
+	local price = VillageRules.LotPrice(n) or spec.price -- DEC-172 / DEC-173 (lot 5) : prix du serveur
+	card.price.Text = RefonteView.MoneyShort(price)
 	card.step.Text = Strings.Fill(V.LotStep, { n = n, total = VillageText.LotsTotal() })
 	card.effect.Visible = true
 	card.effect.Text = `★ {VillageText.LotEffect(spec)}`
-	local ready = cents >= spec.price
+	local ready = cents >= price
 	card.status.Text = if ready
 		then V.Ready
-		else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(spec.price - cents) })
+		else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(price - cents) })
 	card.status.TextColor3 = if ready then C.Pine else C.Snow
 	card.stroke.Color = if ready then C.Pine else C.Wood
 	card.fill.BackgroundColor3 = if ready then C.Pine else C.Gold
-	card.fill.Size = UDim2.fromScale(if spec.price > 0 then math.clamp(cents / spec.price, 0, 1) else 1, 1)
+	card.fill.Size = UDim2.fromScale(if price > 0 then math.clamp(cents / price, 0, 1) else 1, 1)
 end
 
 -- Carte de détail de la case `index` : nom, icône, prix, effet ; état (achetée, ouverte, fermée et ce qui l'ouvre).
@@ -572,7 +574,7 @@ local function renderDetail(
 		if spec == nil then
 			return state
 		end
-		price = spec.price
+		price = VillageRules.PlatePrice(spec) -- DEC-172 / DEC-173 (lot 5)
 		Icons.Set(detail.icon, VillageText.IconFor(spec))
 		detail.name.Text = VillageText.Name(spec, true)
 		local place = Strings.Fill(D.Plate, { n = index, total = PLATE_COUNT })
@@ -599,7 +601,7 @@ local function renderDetail(
 		if spec == nil then
 			return state
 		end
-		price = spec.price
+		price = VillageRules.LotPrice(n) or spec.price -- DEC-172 / DEC-173 (lot 5)
 		Icons.Set(detail.icon, VillageText.LotIcon())
 		detail.name.Text = VillageText.LotName(n, true)
 		detailPlace.Text = Strings.Fill(V.LotStep, { n = n, total = VillageText.LotsTotal() })

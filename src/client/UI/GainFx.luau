@@ -32,6 +32,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GainFxRules = require(script.Parent:WaitForChild("GainFxRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 
 export type Host = {
 	root: () -> GuiObject?, -- cadre du HUD sous son UIScale (repère des pièces)
@@ -86,7 +87,9 @@ local function mode(): GainFxRules.Mode
 end
 
 local function incomePerSecond(): number
-	local value = player:GetAttribute(ATTR.IncomePerMinute)
+	-- DEC-172 / DEC-173 (lot 5) : € par seconde AFFICHÉS (× MultFactor ; drapeau éteint : valeur inchangée).
+	local value =
+		MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
 	return if typeof(value) == "number" and value == value then value / 60 else 0
 end
 

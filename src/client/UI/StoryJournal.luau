@@ -472,7 +472,7 @@ local function fillSummit(frame: Instance)
 			box,
 			Strings.Fill(T.JournalNext, {
 				name = if typeof(name) == "string" then name else upcoming.block.id,
-				price = Format.Money(upcoming.block.price),
+				price = Format.Money(SummitRules.BlockPrice(upcoming.index)), -- DEC-172 lot 5 : prix du serveur
 			}),
 			20,
 			K.Ink
@@ -518,10 +518,10 @@ local function fillVillage(frame: Instance)
 		if nextLot and lot then
 			text(
 				box,
-				Strings.Fill(
-					V.JournalLotNext,
-					{ name = VillageText.LotName(nextLot, true), price = Format.Money(lot.price) }
-				),
+				Strings.Fill(V.JournalLotNext, {
+					name = VillageText.LotName(nextLot, true),
+					price = Format.Money(VillageRules.LotPrice(nextLot) or lot.price), -- DEC-172 lot 5
+				}),
 				20,
 				K.Ink
 			)
@@ -535,7 +535,7 @@ local function fillVillage(frame: Instance)
 			box,
 			Strings.Fill(V.JournalNext, {
 				name = VillageText.Name(upcoming.spec, true),
-				price = Format.Money(upcoming.spec.price),
+				price = Format.Money(VillageRules.PlatePrice(upcoming.spec)), -- DEC-172 lot 5 : prix du serveur
 			}),
 			20,
 			K.Ink
