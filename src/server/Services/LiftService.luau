@@ -319,8 +319,11 @@ local function attachModel(player: Player, index: number, state: BuiltState, rec
 	end
 end
 
-local function refundOf(record: LiftRecord): number
-	return EconomyRules.RefundFor(record.kind, record.level, record.paid, false)
+-- QA R1 (DEC-172) : prix de reconstruction (UpgradeService.ReplacementCents), démolition seulement ; nil drapeau éteint.
+local refundCap: ((Player, any) -> number?)? = nil
+
+local function refundOf(record: LiftRecord, replacement: number?): number
+	return EconomyRules.RefundFor(record.kind, record.level, record.paid, false, replacement)
 end
 
 -- ===== API publique =====
@@ -462,7 +465,8 @@ function LiftService.Remove(player: Player, id: unknown): (boolean, ActionError?
 		return false, "Invalid", nil, nil
 	end
 	-- E3-01 : retiré AVANT le crédit, remis en place si le crédit est refusé.
-	local refund = refundOf(record)
+	-- QA R1 : jamais plus que le prix de reconstruction du moment (drapeau allumé ; nil sinon).
+	local refund = refundOf(record, if refundCap then refundCap(player, record) else nil)
 	local removed, failure = StationLedger.RemoveThenRefund(lifts, record, refund, function(amount: number): boolean
 		return EconomyService.Credit(player, amount, "Refund")
 	end)
@@ -982,6 +986,11 @@ end
 local function forget(player: Player)
 	built[player] = nil
 	heritagePreview[player] = nil
+end
+
+-- QA R1 (DEC-172) : posé par UpgradeService.Start (prix de reconstruction du moment, nil drapeau éteint).
+function LiftService.SetRefundCap(cap: (Player, any) -> number?)
+	refundCap = cap
 end
 
 function LiftService.Init() end

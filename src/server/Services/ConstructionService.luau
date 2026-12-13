@@ -966,7 +966,8 @@ function ConstructionService.Remove(player: Player, id: unknown): (boolean, Acti
 		return false, "Invalid", nil, nil
 	end
 	-- E3-01 : retiré AVANT le crédit, remis en place si le crédit est refusé (StationLedger).
-	local refund = ConstructionRules.RefundFor(record)
+	-- QA R1 : jamais plus que le prix de reconstruction du moment (drapeau allumé ; nil sinon).
+	local refund = ConstructionRules.RefundFor(record, if refundCap then refundCap(player, record) else nil)
 	local removed, failure = StationLedger.RemoveThenRefund(buildings, record, refund, function(amount: number): boolean
 		return EconomyService.Credit(player, amount, "Refund")
 	end)
@@ -1208,9 +1209,16 @@ end
 type FixtureUpgrade = (Player, unknown) -> (boolean, ActionError?, number?, string?, number?)
 
 local fixtureUpgrade: FixtureUpgrade? = nil
+local refundCap: ((Player, any) -> number?)? = nil
 
 function ConstructionService.SetFixtureUpgrade(handler: FixtureUpgrade)
 	fixtureUpgrade = handler
+end
+
+-- QA R1 (DEC-172) : prix de reconstruction d'un objet (UpgradeService.ReplacementCents, posé à son Start : il connaît
+-- les pastilles et la remise de l'arbre) ; nil drapeau éteint. Borne le remboursement d'une DÉMOLITION seulement.
+function ConstructionService.SetRefundCap(cap: (Player, any) -> number?)
+	refundCap = cap
 end
 
 -- Chemin unique de la Remote BuildUpgrade (et de MET_Debug "Upgrade") : bâtiment de SA station, sinon téléski.

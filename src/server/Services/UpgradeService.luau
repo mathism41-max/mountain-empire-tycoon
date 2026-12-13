@@ -69,6 +69,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -81,6 +82,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local MultRules = require(Shared.Utilities.MultRules)
 local LiftService = require(script.Parent.LiftService)
 local PlayEvents = require(script.Parent.PlayEvents)
@@ -784,10 +786,34 @@ local function prune(player: Player)
 	end
 end
 
+-- QA R1 (DEC-172) : prix de reconstruction de l'objet `record` (bâtiment ou remontée de SA station) au prix du moment :
+-- pose, niveaux, pastilles possédées remisées par l'arbre, apparence (EconomyRules.MultReplacementCents). nil drapeau
+-- MultiplicativeBuys éteint (remboursement d'avant) ou profil absent. Borne le remboursement d'une démolition.
+function UpgradeService.ReplacementCents(player: Player, record: any): number?
+	if not MultPrices.Enabled() then
+		return nil
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or typeof(record) ~= "table" or typeof(record.id) ~= "number" then
+		return nil
+	end
+	local totals = ProgressService.GetTreeTotals(player)
+	return EconomyRules.MultReplacementCents(
+		record.kind,
+		record.level,
+		profile.Data.upgrades[UpgradeRules.KeyFor(record.id)],
+		function(family: any): number
+			return UpgradeRules.Discount(family, totals)
+		end
+	)
+end
+
 function UpgradeService.Init() end
 
 function UpgradeService.Start()
 	ConstructionService.SetFixtureUpgrade(UpgradeService.BuyLevel)
+	ConstructionService.SetRefundCap(UpgradeService.ReplacementCents)
+	LiftService.SetRefundCap(UpgradeService.ReplacementCents)
 	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
 	Net.OnServerEvent(Network.Names.StepBuyAll, RefonteRequests.Validators.StepBuyAll, onStepBuyAll)
 	-- DEC-172 §4 : pression refusée par le débit (1 toutes les 3 s) -> réponse "Cooldown" (la jauge se vide proprement).

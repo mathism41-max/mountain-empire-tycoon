@@ -384,8 +384,12 @@ end
 -- E3-04 : le prix payé est d'abord borné (EconomyRules.ClampPaid : max(plafond historique du genre, prix actuel),
 -- règle E4-03).
 -- `kind` : BuildingKind, "Slope" ou "TBar".
-function ConstructionRules.RefundFor(record: { kind: string, level: number, paid: number, gifted: boolean }): number
-	return EconomyRules.RefundFor(record.kind, record.level, record.paid, record.gifted)
+-- QA R1 (DEC-172) : `replacement` = prix de reconstruction au prix du moment (drapeau allumé), nil sinon.
+function ConstructionRules.RefundFor(
+	record: { kind: string, level: number, paid: number, gifted: boolean },
+	replacement: number?
+): number
+	return EconomyRules.RefundFor(record.kind, record.level, record.paid, record.gifted, replacement)
 end
 
 -- Correctif QA E3-06 : le point visé est-il à portée du personnage ? `from` = position locale du personnage

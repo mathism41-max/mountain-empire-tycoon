@@ -9,9 +9,11 @@ local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local Buildings = require(Shared.Config.Buildings)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local EconomyMult = require(Shared.Config.EconomyMult)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomySummit = require(Shared.Config.EconomySummit)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
+local LookRules = require(Shared.Utilities.LookRules)
 local MultPrices = require(Shared.Utilities.MultPrices)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
 local SpotRules = require(Shared.Utilities.SpotRules)
@@ -295,6 +297,120 @@ return function(test: TestKit.TestFn)
 				end
 			end
 		end
+	end)
+
+	-- QA R1 (2026-12-13) : un objet payé aux prix d'AVANT (drapeau éteint), démoli puis racheté une fois le drapeau
+	-- allumé, ne rapporte rien (stand de vin chaud : 30 000 payés, 19 500 à l'échelle) ; le remboursement reste <= payé.
+	-- Rachat calculé par les VRAIES règles d'achat (SpotRules.BuildPrice, UpgradeCost, CheckStep), pas par la borne.
+	test("R1 : payé drapeau éteint, démoli et racheté drapeau allumé : aucun gain, remboursé <= payé", function()
+		Equal(LookRules.Line, "Look", "ligne d'apparence lue par EconomyRules.MultReplacementCents")
+		local kinds = table.clone(PAID_KINDS)
+		for _, kind in Buildings.SpotOrder do
+			if table.find(kinds, kind) == nil then
+				table.insert(kinds, kind)
+			end
+		end
+		-- Pose : prix de l'emplacement (SpotRules, petits endroits de l'échelle), sinon prix catalogue (aucune clé BUILD:).
+		local function buildPrice(kind: string): number
+			return if table.find(Buildings.SpotOrder, kind) ~= nil
+				then SpotRules.BuildPrice(kind)
+				else EconomyRules.FullPrice(kind, 1) :: number
+		end
+		local function lookPrice(kind: string): number
+			for _, look in EconomyProgression.Looks.Targets do
+				if look.scope == "Object" and table.find(look.kinds or {}, kind) ~= nil then
+					return look.steps[1]
+				end
+			end
+			return 0
+		end
+		-- (prix payé d'un objet tout acheté au niveau `level`, pastilles par ligne) aux prix du moment, remise `d`.
+		local function purchase(kind: string, level: number, d: number): (number, { [string]: number })
+			local total = buildPrice(kind)
+			for reached = 2, level do
+				total += EconomyRules.UpgradeCost(kind, reached - 1) or 0
+			end
+			local lines: { [string]: number } = {}
+			local target = UpgradeRules.ObjectStepRefusal(kind) == nil and UpgradeRules.Target(kind) or nil
+			if target then
+				for _, line in target.lines do
+					local current = 0
+					while true do
+						local ok, _, price, nextSteps = UpgradeRules.CheckStep({
+							kind = kind,
+							line = line.id,
+							current = current,
+							level = HIGH,
+							stars = HIGH,
+							discount = d,
+							playerLevel = HIGH,
+						})
+						if not ok or price == nil or nextSteps == nil then
+							break
+						end
+						total += price
+						current = nextSteps
+					end
+					lines[line.id] = current
+				end
+			end
+			local look = lookPrice(kind)
+			if look > 0 then
+				lines[LookRules.Line] = 1
+				total += look
+			end
+			return total, lines
+		end
+		local checked = 0
+		for _, kind in kinds do
+			for _, level in { 1, 2 } do
+				for _, d in { 0, 0.3 } do
+					local paidBefore: number, lines: { [string]: number } = 0, {}
+					MultPrices.WithEnabled(false, function()
+						paidBefore, lines = purchase(kind, level, d)
+					end)
+					MultPrices.WithEnabled(false, function()
+						-- Drapeau éteint : le serveur ne passe aucun prix de reconstruction (UpgradeService.ReplacementCents).
+						Equal(
+							EconomyRules.RefundFor(kind, level, paidBefore, false, nil),
+							EconomyRules.ClampPaid(kind, level, paidBefore),
+							`{kind} : éteint, comme avant`
+						)
+					end)
+					MultPrices.WithEnabled(true, function()
+						local rebuy = purchase(kind, level, d)
+						local replacement = EconomyRules.MultReplacementCents(kind, level, lines, function(): number
+							return d
+						end) :: number
+						Equal(replacement, rebuy, `{kind} niv. {level} remise {d} : reconstruction = rachat réel`)
+						local refund = EconomyRules.RefundFor(kind, level, paidBefore, false, replacement)
+						True(refund <= paidBefore, `{kind} : remboursé {refund} <= payé {paidBefore}`)
+						True(refund - rebuy <= 0, `{kind} niv. {level} : démolir + racheter ne rapporte rien`)
+						checked += 1
+					end)
+				end
+			end
+		end
+		True(checked >= 4 * #kinds, "tous les genres vérifiés")
+		-- Le cas de la relecture : 30 000 payés, 19 500 à l'échelle -> remboursé 19 500, gain 0 (+10 500 avant).
+		local paidWine: number = 0
+		MultPrices.WithEnabled(false, function()
+			paidWine = SpotRules.BuildPrice("MulledWineStand")
+		end)
+		MultPrices.WithEnabled(true, function()
+			local now = SpotRules.BuildPrice("MulledWineStand")
+			True(now < paidWine, "l'échelle est moins chère que l'ancien prix (cas R1)")
+			local cap = EconomyRules.MultReplacementCents("MulledWineStand", 1, {}, function(): number
+				return 0
+			end)
+			Equal(
+				EconomyRules.RefundFor("MulledWineStand", 1, paidWine, false, cap),
+				now,
+				"remboursé au prix de rachat"
+			)
+			-- Objet payé à l'échelle : remboursé en entier (le prix de reconstruction n'est jamais sous le payé).
+			Equal(EconomyRules.RefundFor("MulledWineStand", 1, now, false, cap), now, "payé à l'échelle : en entier")
+		end)
 	end)
 
 	test("pas de boucle démolir puis racheter rentable (petits endroits de l'échelle)", function()

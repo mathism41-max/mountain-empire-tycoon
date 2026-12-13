@@ -510,6 +510,58 @@ function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
 	return MultPrices.PriceOr(MultPrices.LevelKey(kind :: string, level + 1), listed)
 end
 
+-- QA R1 (DEC-172) : ligne d'apparence sauvegardée dans `upgrades` (= LookRules.Line, contrôlé par MultPrices.spec ;
+-- LookRules n'est pas requis ici : il tire la géométrie des emplacements).
+local LOOK_LINE = "Look"
+
+-- QA R1 (DEC-172) : prix de RECONSTRUCTION d'un objet de station au prix du MOMENT (drapeau allumé : prix de l'échelle
+-- s'il existe) : pose (MultPrices « BUILD: », sinon catalogue), niveaux 2..`level` (UpgradeCost), pastilles possédées
+-- de chaque ligne (`lines`, prix remisé comme CheckStep : remise `discountOf(famille)`), pastilles d'apparence
+-- (Config Looks, portée Object). Ce qu'il faudrait payer pour retrouver le même objet. nil si genre inconnu.
+function EconomyRules.MultReplacementCents(
+	kind: unknown,
+	level: unknown,
+	lines: { [string]: number }?,
+	discountOf: (family: any) -> number
+): number?
+	local costs = if typeof(kind) == "string" then LEVEL_COSTS[kind] else nil
+	if costs == nil then
+		return nil
+	end
+	local kindName = kind :: string
+	local total = MultPrices.PriceOr(MultPrices.BuildKey(kindName), costs[1])
+	local levelNumber = if typeof(level) == "number" and level == level then math.floor(level) else 1
+	for reached = 2, math.clamp(levelNumber, 1, #costs) do
+		total += EconomyRules.UpgradeCost(kindName, reached - 1) or costs[reached]
+	end
+	if typeof(lines) ~= "table" then
+		return total
+	end
+	local target = objectTarget(kindName)
+	for lineId, count in lines do
+		local owned = if typeof(count) == "number" and count == count then math.max(0, math.floor(count)) else 0
+		if lineId == LOOK_LINE then
+			for _, look in EconomyProgression.Looks.Targets do
+				if look.scope == "Object" and table.find(look.kinds or {}, kindName) ~= nil then
+					for index = 1, math.min(owned, #look.steps) do
+						total += look.steps[index]
+					end
+				end
+			end
+		elseif target then
+			local line = UpgradeRules.Line(target, lineId)
+			if line then
+				local discount = discountOf(target.family)
+				for index = 1, math.min(owned, #line.steps) do
+					local listed = MultPrices.PriceOr(MultPrices.StepKey(kindName, lineId, index), line.steps[index])
+					total += UpgradeRules.Discounted(listed, discount)
+				end
+			end
+		end
+	end
+	return total
+end
+
 -- Prix payé borné dans [0, bound] (entier). Renvoie (valeur bornée, corrigée ?). Pure (testée avec des bornes
 -- quelconques : règle E4-03 après une baisse de prix).
 function EconomyRules.ClampToBound(paid: unknown, bound: number): (number, boolean)
@@ -529,8 +581,21 @@ end
 -- Remboursement d'une démolition (GDD §5) : DemolishRefundPercent (100 %) du prix payé, améliorations comprises ;
 -- objet offert : GiftedRefundPercent (0 %). Prix payé borné par ClampPaid (E3-04). Entier, arrondi au centime
 -- inférieur, jamais négatif.
-function EconomyRules.RefundFor(kind: unknown, level: unknown, paid: unknown, gifted: boolean): number
+-- QA R1 (DEC-172, 2026-12-13) : `replacement` (facultatif, drapeau allumé seulement : MultReplacementCents) = prix de
+-- reconstruction de l'objet aux prix du moment. Le remboursement ne dépasse ni le payé ni ce prix : un objet payé aux
+-- prix d'avant, plus chers que ceux de l'échelle (stand de vin chaud : 30 000 contre 19 500), ne rapporte rien quand on
+-- le démolit puis le rachète. nil (drapeau éteint) : calcul d'avant, au centime près.
+function EconomyRules.RefundFor(
+	kind: unknown,
+	level: unknown,
+	paid: unknown,
+	gifted: boolean,
+	replacement: number?
+): number
 	local base = EconomyRules.ClampPaid(kind, level, paid)
+	if typeof(replacement) == "number" and replacement == replacement and replacement >= 0 then
+		base = math.min(base, math.floor(replacement))
+	end
 	local percent = if gifted then Economy.GiftedRefundPercent else Economy.DemolishRefundPercent
 	-- m1 (courbe B) : floor(base × percent / 100) sans produit intermédiaire au-delà de 2^53 (exact, mêmes valeurs).
 	return math.max(0, RenownRules.MulDivFloor(base, math.max(0, math.floor(percent)), 100))
