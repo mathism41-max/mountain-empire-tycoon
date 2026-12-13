@@ -51,7 +51,8 @@ local function oldThreshold(input: EconomyRules.EarnRateInput, rawPart: boolean?
 	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
 end
 
--- Toutes les combinaisons d'entrées de la garde (5 760), `extra` ajouté à chacune.
+-- Toutes les combinaisons d'entrées de la garde : 5 niveaux × 3 parts d'arbre × 2 dépenses × 8 (nuit, pointe, car) ×
+-- 3 facteurs de boutique × 2 temporaires × 2 nouveaux débuts = 2 880, `extra` ajouté à chacune.
 local function eachInput(extra: { [string]: any }, body: (EconomyRules.EarnRateInput) -> ())
 	for _, level in { 1, 7, 30, 100, 9_999 } do
 		for _, tree in { 0, 0.5, 1 } do
@@ -136,10 +137,11 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(MultRules.ApplyFactor(13_500, 2.5), 33_750)
 		Equal(MultRules.ApplyFactor(13_500, 1e12), Limits.MaxCents, "borné")
-		Equal(MultRules.ApplyFactor(0 / 0, 2), MultRules.ApplyFactor(0 / 0, 2), "montant NaN rendu tel quel")
+		local nan = MultRules.ApplyFactor(0 / 0, 2)
+		True(nan ~= nan, "montant NaN rendu tel quel (NaN ~= NaN : comparé par x ~= x)")
 	end)
 
-	test("garde earnRate : multFactor absent ou 1 = formule d'avant, au centime près (5 760 entrées)", function()
+	test("garde earnRate : multFactor absent ou 1 = formule d'avant, au centime près (2 880 entrées)", function()
 		local count = 0
 		eachInput({}, function(input)
 			local expected = oldThreshold(input)
@@ -152,7 +154,7 @@ return function(test: TestKit.TestFn)
 			Equal(EconomyRules.EarnRateThresholdCents(invalid), expected, "NaN")
 			count += 1
 		end)
-		Equal(count, 5_760)
+		Equal(count, 2_880, "5 × 3 × 2 × 8 × 3 × 2 × 2")
 	end)
 
 	test("garde earnRate avec achats : le seuil suit le facteur, fini, <= 2^53 - 1", function()

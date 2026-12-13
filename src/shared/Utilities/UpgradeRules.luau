@@ -149,11 +149,12 @@ end
 
 -- DEC-172 / DEC-173 (lot 3) : borne de la sauvegarde (= RefonteSave.Schema.MaxStepsPerLine, contrôlé par
 -- MultPrices.spec) : une ligne garde au plus 64 pastilles ; la 65e est refusée "Cap" ici (sinon le chargement suivant
--- la rognerait à 64 après l'avoir fait payer).
+-- la rognerait à 64 après l'avoir fait payer). Appliquée SEULEMENT drapeau Features.MultiplicativeBuys allumé : éteint,
+-- comportement d'avant (aucune ligne de la Config ne dépasse 30 pastilles ; BuyAll.spec garde sa ligne de test de 150).
 UpgradeRules.MaxStepsPerLine = 64
 
 -- Pastille suivante d'une ligne : (accepté, refus, prix remisé, pastilles après l'achat).
--- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine ou 64 pastilles), "Locked" (niveau du
+-- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine ; 64 pastilles drapeau allumé), "Locked" (niveau du
 -- bâtiment, étoiles ou, DEC-085, niveau du joueur sous la porte de la pastille ; niveau du joueur absent = sous la porte).
 -- DEC-172 / DEC-173 (lot 3) : Config par défaut et Features.MultiplicativeBuys allumé : prix de l'échelle
 -- (MultPrices, clé « UP:<genre>/<ligne>#<n> ») s'il existe, puis la remise de l'arbre ; éteint : prix d'avant.
@@ -167,7 +168,7 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 		return false, "Invalid", nil, nil
 	end
 	local current = math.max(0, math.floor(context.current))
-	if current >= #line.steps or current >= UpgradeRules.MaxStepsPerLine then
+	if current >= #line.steps or (MultPrices.Enabled() and current >= UpgradeRules.MaxStepsPerLine) then
 		return false, "Cap", nil, nil
 	end
 	local listed = line.steps[current + 1]

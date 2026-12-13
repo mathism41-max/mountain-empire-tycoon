@@ -182,30 +182,38 @@ return function(test: TestKit.TestFn)
 		end)
 	end)
 
-	test("65e pastille refusée (la sauvegarde garde 64 pastilles par ligne) ; la 64e passe", function()
-		Equal(UpgradeRules.MaxStepsPerLine, RefonteSave.Schema.MaxStepsPerLine, "même borne que la sauvegarde")
-		local steps = table.create(70, 10)
-		local config: any = {
-			Upgrades = { Test = { family = "Services", levels = {}, lines = { { id = "Long", steps = steps } } } },
-		}
-		local function check(current: number): (boolean, string?)
-			local ok, refusal = UpgradeRules.CheckStep({
-				kind = "Test",
-				line = "Long",
-				current = current,
-				level = 1,
-				stars = 0,
-				discount = 0,
-				playerLevel = 1,
-			}, config)
-			return ok, refusal
+	test(
+		"drapeau allumé : 65e pastille refusée (la sauvegarde garde 64) ; la 64e passe ; éteint : comme avant",
+		function()
+			Equal(UpgradeRules.MaxStepsPerLine, RefonteSave.Schema.MaxStepsPerLine, "même borne que la sauvegarde")
+			local steps = table.create(70, 10)
+			local config: any = {
+				Upgrades = { Test = { family = "Services", levels = {}, lines = { { id = "Long", steps = steps } } } },
+			}
+			local function check(current: number): (boolean, string?)
+				local ok, refusal = UpgradeRules.CheckStep({
+					kind = "Test",
+					line = "Long",
+					current = current,
+					level = 1,
+					stars = 0,
+					discount = 0,
+					playerLevel = 1,
+				}, config)
+				return ok, refusal
+			end
+			MultPrices.WithEnabled(false, function()
+				True((check(64)), "éteint : 65e pastille acceptée, comme avant le lot 3")
+			end)
+			MultPrices.WithEnabled(true, function()
+				True((check(63)), "64e pastille")
+				local ok, refusal = check(64)
+				True(not ok and refusal == "Cap", "65e pastille : Cap")
+				ok, refusal = check(1_000)
+				True(not ok and refusal == "Cap", "au-delà : Cap")
+			end)
 		end
-		True((check(63)), "64e pastille")
-		local ok, refusal = check(64)
-		True(not ok and refusal == "Cap", "65e pastille : Cap")
-		ok, refusal = check(1_000)
-		True(not ok and refusal == "Cap", "au-delà : Cap")
-	end)
+	)
 
 	test("remboursement : jamais au-dessus du payé (drapeau éteint ou allumé, payé abîmé)", function()
 		for _, on in { false, true } do
