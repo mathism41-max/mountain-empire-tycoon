@@ -87,6 +87,7 @@ local ChairLine = require(Shared.Utilities.ChairLine)
 local LookRules = require(Shared.Utilities.LookRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local Snowball = require(Shared.Config.Snowball)
@@ -513,7 +514,12 @@ function LiftService.Upgrade(player: Player, id: unknown): (boolean, ActionError
 	if record == nil or state.metrics[record.id] == nil then
 		return false, "Invalid", nil, record
 	end
-	local cost = EconomyRules.UpgradeCost(record.kind, record.level)
+	-- DEC-172 (lot 5, point 1) : 2e remontée du genre : prix d'avant (le bonus « LVL: » ne compte que la première).
+	local cost = EconomyRules.UpgradeCost(
+		record.kind,
+		record.level,
+		not MultRules.IsFirstOfKind(profile.Data, record.kind, record.id)
+	)
 	if cost == nil then
 		return false, "Cap", nil, record
 	end

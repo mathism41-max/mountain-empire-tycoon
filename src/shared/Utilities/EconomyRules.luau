@@ -494,7 +494,9 @@ end
 -- piste), si le niveau suivant n'existe pas dans la Config ou dépasse Limits.MaxLevel. La barre de pastilles d'un
 -- niveau du panneau est vérifiée par le service (LiftService.Upgrade, UpgradeRules.NextLevel). Après l'amélioration,
 -- paid = FullPrice(kind, level + 1) <= MaxPaid (E3-04).
-function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
+-- DEC-172 (lot 5, point 1) : `secondary` = objet qui n'est pas le premier de son genre : prix d'avant (le bonus « LVL: »
+-- ne compte que le premier objet, MultRules).
+function EconomyRules.UpgradeCost(kind: unknown, level: unknown, secondary: boolean?): number?
 	local costs = if typeof(kind) == "string" and kind ~= "Slope" then LEVEL_COSTS[kind] else nil
 	if costs == nil or typeof(level) ~= "number" or level ~= level or math.floor(level) ~= level or level < 1 then
 		return nil
@@ -507,6 +509,9 @@ function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
 		return nil
 	end
 	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« LVL:<genre>#<niveau> ») drapeau allumé ; éteint : Config.
+	if secondary == true then
+		return listed
+	end
 	return MultPrices.PriceOr(MultPrices.LevelKey(kind :: string, level + 1), listed)
 end
 
@@ -518,21 +523,24 @@ local LOOK_LINE = "Look"
 -- s'il existe) : pose (MultPrices « BUILD: », sinon catalogue), niveaux 2..`level` (UpgradeCost), pastilles possédées
 -- de chaque ligne (`lines`, prix remisé comme CheckStep : remise `discountOf(famille)`), pastilles d'apparence
 -- (Config Looks, portée Object). Ce qu'il faudrait payer pour retrouver le même objet. nil si genre inconnu.
+-- `secondary` (lot 5, point 1) : l'objet rebâti ne serait pas le premier de son genre (il en reste un autre) : prix
+-- d'avant partout (pose, niveaux, pastilles), comme ses achats.
 function EconomyRules.MultReplacementCents(
 	kind: unknown,
 	level: unknown,
 	lines: { [string]: number }?,
-	discountOf: (family: any) -> number
+	discountOf: (family: any) -> number,
+	secondary: boolean?
 ): number?
 	local costs = if typeof(kind) == "string" then LEVEL_COSTS[kind] else nil
 	if costs == nil then
 		return nil
 	end
 	local kindName = kind :: string
-	local total = MultPrices.PriceOr(MultPrices.BuildKey(kindName), costs[1])
+	local total = if secondary == true then costs[1] else MultPrices.PriceOr(MultPrices.BuildKey(kindName), costs[1])
 	local levelNumber = if typeof(level) == "number" and level == level then math.floor(level) else 1
 	for reached = 2, math.clamp(levelNumber, 1, #costs) do
-		total += EconomyRules.UpgradeCost(kindName, reached - 1) or costs[reached]
+		total += EconomyRules.UpgradeCost(kindName, reached - 1, secondary) or costs[reached]
 	end
 	if typeof(lines) ~= "table" then
 		return total
@@ -553,7 +561,9 @@ function EconomyRules.MultReplacementCents(
 			if line then
 				local discount = discountOf(target.family)
 				for index = 1, math.min(owned, #line.steps) do
-					local listed = MultPrices.PriceOr(MultPrices.StepKey(kindName, lineId, index), line.steps[index])
+					local listed = if secondary == true
+						then line.steps[index]
+						else MultPrices.PriceOr(MultPrices.StepKey(kindName, lineId, index), line.steps[index])
 					total += UpgradeRules.Discounted(listed, discount)
 				end
 			end

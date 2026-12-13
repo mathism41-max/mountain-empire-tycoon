@@ -163,6 +163,7 @@ local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
 local MultPrices = require(Shared.Utilities.MultPrices)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local Network = require(Shared.Types.Network)
@@ -1030,7 +1031,14 @@ local function upgrade(
 	if state.quarantine ~= nil then
 		return false, "Maintenance", nil, record
 	end
-	local cost = if record.gifted then nil else EconomyRules.UpgradeCost(record.kind, record.level)
+	-- DEC-172 (lot 5, point 1) : 2e bâtiment du genre : prix d'avant (le bonus « LVL: » ne compte que le premier).
+	local cost = if record.gifted
+		then nil
+		else EconomyRules.UpgradeCost(
+			record.kind,
+			record.level,
+			not MultRules.IsFirstOfKind(profile.Data, record.kind, record.id)
+		)
 	-- Refonte B2 : bouton au sol (« Agrandir la location », « Poêle ») : prix du bouton, même niveau suivant.
 	if cost ~= nil and padPrice ~= nil then
 		cost = padPrice

@@ -15,6 +15,7 @@ local EconomySummit = require(Shared.Config.EconomySummit)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
 local LookRules = require(Shared.Utilities.LookRules)
 local MultPrices = require(Shared.Utilities.MultPrices)
+local MultRules = require(Shared.Utilities.MultRules)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
 local SpotRules = require(Shared.Utilities.SpotRules)
 local SummitRules = require(Shared.Utilities.SummitRules)
@@ -410,6 +411,76 @@ return function(test: TestKit.TestFn)
 			)
 			-- Objet payé à l'échelle : remboursé en entier (le prix de reconstruction n'est jamais sous le payé).
 			Equal(EconomyRules.RefundFor("MulledWineStand", 1, now, false, cap), now, "payé à l'échelle : en entier")
+		end)
+	end)
+
+	-- Lot 5, point 1 (Studio Director, 2026-12-13) : le bonus « UP: » / « LVL: » ne compte que le PREMIER objet du genre
+	-- (MultRules) ; un 2e téléski paie donc le prix d'avant, jamais le prix de l'échelle sans bonus.
+	test("point 1 : 2e objet du genre : prix d'avant (pastilles, niveaux, reconstruction)", function()
+		local data = {
+			station = {
+				buildings = { { id = 4, kind = "Rental" } },
+				lifts = { { id = 9, kind = "TBar" }, { id = 3, kind = "TBar" } },
+			},
+		}
+		True(MultRules.IsFirstOfKind(data, "TBar", 3), "plus petit identifiant : premier")
+		True(not MultRules.IsFirstOfKind(data, "TBar", 9), "2e téléski")
+		True(MultRules.IsFirstOfKind(data, "Rental", 4))
+		True(not MultRules.IsFirstOfKind(data, "Rental", 99), "objet absent")
+		True(not MultRules.IsFirstOfKind(nil, "TBar", 3), "profil absent")
+		True(MultRules.HasOtherOfKind(data, "TBar", 3))
+		True(not MultRules.HasOtherOfKind(data, "Rental", 4), "seule location")
+		local checked = 0
+		for _, key in allKeys() do
+			local kind, line, n = string.match(key, "^UP:(%w+)/(%w+)#(%d+)$")
+			local target = if kind then UpgradeRules.Target(kind) else nil
+			if kind and line and n and target and UpgradeRules.FixtureIds[kind] == nil then
+				local function price(on: boolean, secondary: boolean?): number?
+					local out: number? = nil
+					MultPrices.WithEnabled(on, function()
+						local _, _, p = UpgradeRules.CheckStep({
+							kind = kind :: string,
+							line = line :: string,
+							current = (tonumber(n) :: number) - 1,
+							level = HIGH,
+							stars = HIGH,
+							discount = 0,
+							playerLevel = HIGH,
+							secondary = secondary,
+						})
+						out = p
+					end)
+					return out
+				end
+				Equal(price(true, nil), MultPrices.Lookup(key), `{key} : premier objet, prix de l'échelle`)
+				Equal(price(true, true), price(false, nil), `{key} : 2e objet, prix d'avant`)
+				Equal(price(false, true), price(false, nil), `{key} : drapeau éteint, inchangé`)
+				checked += 1
+			end
+		end
+		True(checked > 0, "clés de pastilles d'objets vérifiées")
+		MultPrices.WithEnabled(true, function()
+			local ladder = EconomyRules.UpgradeCost("TBar", 1)
+			Equal(ladder, MultPrices.Lookup("LVL:TBar#2"), "1er téléski : niveau 2 au prix de l'échelle")
+			local before: number? = nil
+			MultPrices.WithEnabled(false, function()
+				before = EconomyRules.UpgradeCost("TBar", 1)
+			end)
+			Equal(EconomyRules.UpgradeCost("TBar", 1, true), before, "2e téléski : niveau 2 au prix d'avant")
+			-- Reconstruction quand il reste un autre téléski : prix d'avant, comme le rachat.
+			local lines = { Poles = 2 }
+			local zero = function(): number
+				return 0
+			end
+			local asSecond = EconomyRules.MultReplacementCents("TBar", 2, lines, zero, true) :: number
+			local rebuy = (EconomyRules.FullPrice("TBar", 1) :: number) + (before :: number)
+			local target = UpgradeRules.Target("TBar") :: any
+			for _, line in target.lines do
+				if line.id == "Poles" then
+					rebuy += UpgradeRules.Discounted(line.steps[1], 0) + UpgradeRules.Discounted(line.steps[2], 0)
+				end
+			end
+			Equal(asSecond, rebuy, "reconstruction d'un 2e téléski = rachat au prix d'avant")
 		end)
 	end)
 

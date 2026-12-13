@@ -36,6 +36,9 @@ export type StepContext = {
 	-- DEC-085 : niveau du JOUEUR, lu par les lignes à porte (`playerLevels`). Absent : une ligne à porte est refusée
 	-- "Locked" (fermé par défaut ; le serveur passe toujours ProgressService.GetLevel).
 	playerLevel: number?,
+	-- DEC-172 (lot 5, point 1) : objet qui n'est PAS le premier de son genre (MultRules.IsFirstOfKind) : prix d'avant
+	-- (le bonus « UP: » ne compte que le premier objet). Absent : premier objet (installations fixes, affichage).
+	secondary: boolean?,
 }
 
 local UpgradeRules = {}
@@ -172,7 +175,7 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 		return false, "Cap", nil, nil
 	end
 	local listed = line.steps[current + 1]
-	if config == nil and MultPrices.Enabled() then
+	if config == nil and MultPrices.Enabled() and context.secondary ~= true then
 		listed = MultPrices.PriceOr(MultPrices.StepKey(context.kind, line.id, current + 1), listed)
 	end
 	local price = UpgradeRules.Discounted(listed, context.discount)

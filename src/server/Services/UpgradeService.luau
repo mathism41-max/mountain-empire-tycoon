@@ -258,6 +258,8 @@ function UpgradeService.BuyStep(
 		stars = data.stars,
 		discount = if target then UpgradeRules.Discount(target.family, ProgressService.GetTreeTotals(player)) else 0,
 		playerLevel = ProgressService.GetLevel(player), -- DEC-085 : portes de la dameuse (niveau du joueur)
+		-- DEC-172 (lot 5, point 1) : 2e objet du genre : prix d'avant (le bonus ne compte que le premier).
+		secondary = record ~= nil and not MultRules.IsFirstOfKind(data, objectKind, objectId),
 	})
 	if ok and objectKind == "Chair" and line == "Seats" and (lines.Sections or 0) < 3 then
 		ok, refusal = false, "Locked"
@@ -367,6 +369,7 @@ local function eachStationLine(
 					stars = data.stars,
 					discount = discount,
 					playerLevel = playerLevel,
+					secondary = not MultRules.IsFirstOfKind(data, kind, record.id), -- DEC-172 lot 5, point 1
 				})
 			end
 		end
@@ -798,13 +801,15 @@ function UpgradeService.ReplacementCents(player: Player, record: any): number?
 		return nil
 	end
 	local totals = ProgressService.GetTreeTotals(player)
+	-- Lot 5, point 1 : rebâti alors qu'il reste un autre objet du genre, il ne serait pas le premier : prix d'avant.
 	return EconomyRules.MultReplacementCents(
 		record.kind,
 		record.level,
 		profile.Data.upgrades[UpgradeRules.KeyFor(record.id)],
 		function(family: any): number
 			return UpgradeRules.Discount(family, totals)
-		end
+		end,
+		MultRules.HasOtherOfKind(profile.Data, record.kind, record.id)
 	)
 end
 

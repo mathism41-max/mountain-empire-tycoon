@@ -112,6 +112,34 @@ for index, id in AfterChalet.Order do
 	CHALET_INDEX[id] = index
 end
 
+-- Lot 5 (point 1 du Studio Director, 2026-12-13) : l'objet `id` est-il le PREMIER de son genre (plus petit identifiant
+-- parmi bâtiments et remontées) ? Seul le premier porte les clés « UP: » et « LVL: » du bonus : les autres objets du
+-- genre paient le prix d'avant (UpgradeRules.CheckStep `secondary`, EconomyRules.UpgradeCost).
+function MultRules.IsFirstOfKind(data: any, kind: unknown, id: unknown): boolean
+	if typeof(data) ~= "table" or typeof(kind) ~= "string" or typeof(id) ~= "number" then
+		return false
+	end
+	local object = firstObject(data, kind)
+	return object ~= nil and object.id == id
+end
+
+-- Autre objet du genre `kind` que `id` dans la station ? (prix de reconstruction : l'objet rebâti après une
+-- démolition ne serait pas le premier s'il en reste un autre).
+function MultRules.HasOtherOfKind(data: any, kind: unknown, id: unknown): boolean
+	if typeof(data) ~= "table" or typeof(kind) ~= "string" then
+		return false
+	end
+	local station = tableOr(data.station)
+	for _, list in { tableOr(station.buildings), tableOr(station.lifts) } do
+		for _, object in list do
+			if typeof(object) == "table" and object.kind == kind and object.id ~= id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- La clé d'achat `key` (Types/Mult) est-elle possédée par ce profil ? Clé inconnue ou mal formée : false.
 function MultRules.OwnsKey(data: any, key: string): boolean
 	if typeof(data) ~= "table" or typeof(key) ~= "string" then
