@@ -539,7 +539,15 @@ return function(test: TestKit.TestFn)
 		-- DEC-054 : la borne du niveau 2 couvre aussi les pastilles achetables à ce niveau (ligne Gear) ; elle ne descend
 		-- jamais sous le plafond historique (16 500) ni sous le prix payé de cet enchaînement.
 		local rentalBound = EconomyRules.MaxPaid("Rental", 2) :: number
-		Equal(rentalBound, math.max(Economy.RefundCeilings.Rental, EconomyRules.PaidCeiling("Rental", 2) :: number))
+		-- QA A1 (2026-12-13) : MaxPaid lit aussi le plafond des prix de l'échelle (DEC-172), drapeau allumé ou éteint.
+		Equal(
+			rentalBound,
+			math.max(
+				Economy.RefundCeilings.Rental,
+				EconomyRules.PaidCeiling("Rental", 2) :: number,
+				EconomyRules.MultPaidCeiling("Rental", 2) or 0
+			)
+		)
 		True(rentalBound >= record.paid, "borne de remboursement du niveau 2 >= prix payé")
 		local refused = { level = 1, paid = 10_000 }
 		local okRefused, refusalRefused = StationLedger.UpgradeThenPay(refused, 15_000, function(): boolean
