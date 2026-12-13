@@ -1,8 +1,10 @@
 """Achats qui multiplient la recette (DEC-169, étape 1 : SIMULATION SEULEMENT ; ni la Config ni le code ne changent).
 
 Propriétaire : game-economy-designer. Page pour le créateur : docs/design/ACHATS_MULTIPLICATIFS.md.
-Usage (depuis la racine du dépôt) : py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v]
-Python 3 standard, déterministe, quelques secondes. Ne lit ni n'écrit aucune Config.
+Usage (depuis la racine du dépôt) : py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v] [--write]
+Python 3 standard, déterministe, quelques secondes. Lit des Config en lecture seule (EconomyAlpha, Limits, EconomySummit) ;
+`--write` (DEC-172, lot 0) écrit SEULEMENT src/shared/Config/EconomyMult.luau, figée, lue par personne pour l'instant ;
+sans `--write`, le contrôle R5 vérifie que ce fichier est exactement la sortie du simulateur.
 
 Demande (test d'1 h des amis, 12/12) : les €/s plafonnent vers 6 000 €/s après ~1 h (station pleine : 80 skieurs
 simulés, EconomyAlpha.Visitors.MaxSimulated) et les petits achats ne se sentent pas. Direction validée : CHAQUE achat
@@ -491,8 +493,8 @@ LABEL171 = {"moyen": "moyen", "rapide": "rapide", "peu": "améliore peu (Tout ac
             "peu_sans_lot": "améliore peu (sans Tout acheter)"}
 
 
-def build_171(spec):
-    """Catalogue prévu pour le joueur central : palier 0 résumé (inchangé), puis les paliers de `spec`."""
+def pal0_items():
+    """Palier 0 résumé (inchangé, DEC-166) : renvoie (achats, heure prévue, recette prévue) à la fin du palier 0."""
     items, t, r = [], T0_START_S, R_START
     for dur, growth, gap in T0_SEGS:
         n = max(1, round(dur / gap))
@@ -501,6 +503,12 @@ def build_171(spec):
             items.append(dict(tier=0, kind="plaque", price=sig3(gap * r), mult=1 + m, t_plan=t + gap))
             t += gap
             r *= 1 + m
+    return items, t, r
+
+
+def build_171(spec):
+    """Catalogue prévu pour le joueur central : palier 0 résumé (inchangé), puis les paliers de `spec`."""
+    items, t, r = pal0_items()
     for p, (jump, m, gap, n, open_min) in enumerate(spec, 1):
         wait = OPENER_S if p == 1 else open_min * 60.0
         items.append(dict(tier=p, kind="ouvreur", price=sig3(wait * r), mult=jump, t_plan=t + wait))
@@ -556,6 +564,7 @@ def measure_171(items, pname):
         o["gap"][name] = stats(gaps_between(buys, a2, b2))
     o["max_price"] = max(b[1] for b in buys)
     o["idle_sat_s"] = (MAX_CENTS - sim["w_end"]) / sim["r_end"]
+    o["idle_sat_s_legacy"] = (1e14 - sim["w_end"]) / sim["r_end"]      # plafond du schéma 23 (RenownRules.LegacyMaxCents)
     o["sat_h"] = (end + o["idle_sat_s"]) / 3600
     o["price10_frac"] = 600 * sim["r_end"] / INT_EXACT
     return o
@@ -631,9 +640,10 @@ def median_s(xs):
     return statistics.median(xs) if xs else float("nan")
 
 
-def main_dec171():
+def main_dec171(items=None, tag="DEC-171", tables=True):
+    P = print if tables else (lambda *a, **k: None)
     print("\n\n=====================================================================================================")
-    print("SCÉNARIO DEC-171 (cible du créateur : ~10 000 €/s à 17 min, remboursement 2-4 min en 1re heure, fin de contenu assumée)")
+    print(f"SCÉNARIO {tag} (cible du créateur : ~10 000 €/s à 17 min, remboursement 2-4 min en 1re heure, fin de contenu assumée)")
     print("=====================================================================================================")
     results = []
 
@@ -641,46 +651,46 @@ def main_dec171():
         results.append(bool(ok))
         print(f" [{'OK' if ok else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
 
-    items = build_171(SPEC171)
+    items = build_171(SPEC171) if items is None else items
     res = {pn: measure_171(items, pn) for pn in PROFILES171}
     mo, ra, pe, pl = res["moyen"], res["rapide"], res["peu"], res["peu_sans_lot"]
 
-    print("\n=== €/s affichés (Fête, boosts, pourboires et car doré exclus) ; « fin » = fin de contenu ===")
-    print(f" {'profil':<34} | " + " | ".join(f"{(str(mk) + ' min') if mk < 60 else (str(mk // 60) + ' h'):>7}" for mk in MARKS171)
+    P("\n=== €/s affichés (Fête, boosts, pourboires et car doré exclus) ; « fin » = fin de contenu ===")
+    P(f" {'profil':<34} | " + " | ".join(f"{(str(mk) + ' min') if mk < 60 else (str(mk // 60) + ' h'):>7}" for mk in MARKS171)
           + " | contenu fini | recette finale | carnet | 2^53 (solde, si on ne dépense plus)")
     for pn, o in res.items():
-        print(f" {LABEL171[pn]:<34} | " + " | ".join(f"{fmt(o['eps'][mk]):>7}" for mk in MARKS171)
+        P(f" {LABEL171[pn]:<34} | " + " | ".join(f"{fmt(o['eps'][mk]):>7}" for mk in MARKS171)
               + f" | {o['end'] / 3600:>9.2f} h | {fmt(o['sim']['r_end']):>14} | {hms(o['carnet']):>6} | {o['sat_h']:.1f} h")
-    print("\n=== Remboursement (prix / €/s ajoutés ; ouvreurs compris) et écart entre achats, après le carnet ===")
+    P("\n=== Remboursement (prix / €/s ajoutés ; ouvreurs compris) et écart entre achats, après le carnet ===")
     for pn, o in res.items():
-        print(f" {LABEL171[pn]}")
+        P(f" {LABEL171[pn]}")
         for name, _a, _b in W171:
             pb, gp = o["pay"][name], o["gap"][name]
             if pb["n"] == 0:
-                print(f"   {name:<14} (plus de contenu)")
+                P(f"   {name:<14} (plus de contenu)")
                 continue
-            print(f"   {name:<14} remboursement méd. {pb['med'] / 60:>6.1f} min, pire {pb['worst'] / 60:>7.1f} min | écart méd. "
+            P(f"   {name:<14} remboursement méd. {pb['med'] / 60:>6.1f} min, pire {pb['worst'] / 60:>7.1f} min | écart méd. "
                   f"{gp['med']:>4.0f} s, pire {gp['worst']:>4.0f} s | {pb['n']} achats")
     # paliers : début et fin (moyen)
     tiers = {}
     for t, _pr, _g, _r, tier, _k, _m in mo["sim"]["buys"]:
         tiers.setdefault(tier, [t, t])[1] = t
-    print("\n=== Paliers (joueur moyen) : heure du 1er et du dernier achat ; saut ; +m par achat ; achats ; remboursement d'un achat ===")
+    P("\n=== Paliers (joueur moyen) : heure du 1er et du dernier achat ; saut ; +m par achat ; achats ; remboursement d'un achat ===")
     for p, (j, m, gap, n, om) in enumerate(SPEC171, 1):
         a, b = tiers[p]
-        print(f" {p:>2} | {hms(a):>7} -> {hms(b):>7} | x{j:<4} | +{m * 100:>4.1f} % | {n:>3} achats | écart visé {gap:>5.0f} s | "
+        P(f" {p:>2} | {hms(a):>7} -> {hms(b):>7} | x{j:<4} | +{m * 100:>4.1f} % | {n:>3} achats | écart visé {gap:>5.0f} s | "
               f"remboursement visé {gap / m / 60:>5.1f} min")
     gr, js = growth_ok_171(mo), jump_spacing_171(mo)
-    print(f"\n Pente (moyen) : plus petit rapport €/s(t+1 h)/€/s(t) de 1 h à la fin = x{gr:.2f} ; plus long intervalle sans gros "
+    P(f"\n Pente (moyen) : plus petit rapport €/s(t+1 h)/€/s(t) de 1 h à la fin = x{gr:.2f} ; plus long intervalle sans gros "
           f"saut (>= x{D171['jump_min']}) = {js / 60:.0f} min ; 10 min de recette finale = {mo['price10_frac'] * 100:.2f} % de 2^53")
     p0 = palier0_log()
-    print(" Palier 0 (journal achat par achat, option R0, INCHANGÉ) : " + " ; ".join(
+    P(" Palier 0 (journal achat par achat, option R0, INCHANGÉ) : " + " ; ".join(
         f"{LABEL[pn] if pn in LABEL else pn} : écart max 2:00-5:30 {v['win_max']:.0f} s, plus long écart {v['longest'][0]:.0f} s (à "
         f"{hms(v['longest'][1])}), remboursement des plaques qui rapportent méd. {v['pay_med'] / 60:.1f} min / pire "
         f"{v['pay_worst'] / 60:.1f} min, carnet {hms(v['carnet'])}" for pn, v in p0.items()))
 
     d = D171
-    print("\n=== Contrôles DEC-171 (seuils fixés le 2026-12-13 avant la 1re exécution, jamais desserrés) ===")
+    print(f"\n=== Contrôles {tag} (seuils fixés le 2026-12-13 avant la 1re exécution, jamais desserrés) ===")
     chk("D1. cible 17 min : moyen entre 10 000 et 30 000 €/s ; rapide >= 10 000",
         d["eps17"][0] <= mo["eps"][17] <= d["eps17"][1] and ra["eps"][17] >= d["eps17"][0],
         f"moyen {fmt(mo['eps'][17])}, rapide {fmt(ra['eps'][17])}, améliore peu {fmt(pe['eps'][17])} (jeu actuel : 800)")
@@ -740,15 +750,313 @@ def main_dec171():
         ordered and all(isinstance(it["price"], int) and it["price"] >= 1 for it in items)
         and all(g > 0 for _t, _p, g, _r, tier, _k, _m in mo["sim"]["buys"] if tier >= 1),
         f"{sum(1 for it in items if it['tier'] >= 1)} achats d'après le carnet")
-    print(f"\nRésultat DEC-171 : {'TOUS LES CONTRÔLES PASSENT' if all(results) else 'AU MOINS UN CONTRÔLE ÉCHOUE'} "
+    print(f"\nRésultat {tag} : {'TOUS LES CONTRÔLES PASSENT' if all(results) else 'AU MOINS UN CONTRÔLE ÉCHOUE'} "
           f"({sum(results)} sur {len(results)})")
     return results
+
+
+
+# =====================================================================================================================
+# DEC-172 (2026-12-13), LOT 0 du plan de branchement (docs/design/BRANCHEMENT_DEC172.md) : CALAGE SUR LA VRAIE BASE.
+# Dans le jeu, la recette client monte aussi avec les arrivées et la dépense (EconomyAlpha, plafond 80 skieurs) : environ
+# x12 entre le carnet et le plateau (test des amis : 480 -> 6 000 €/s). Le bonus multiplicatif s'applique PAR-DESSUS cette
+# base. Calage : pour chaque achat « achat » d'un palier, gain du bonus = (1 + gain réel visé DEC-171) / (croissance de
+# la base apportée par CET achat) - 1 ; la recette RÉELLE (base x bonus) suit alors la trajectoire de la cible DEC-172.
+# Les ouvreurs (sauts J) ne portent pas la base. SpendFactor (x2, EconomyNewStart) RESTE à 2 en permanence : la recette de
+# départ du palier 0 (480 €/s au carnet) le contient déjà ; le retirer au carnet ferait reculer la recette de moitié.
+# Hypothèse de calage (à vérifier en Play par le Lead) : base x12, plateau de 80 skieurs atteint après BASE_SAT achats
+# d'après le carnet (= fin du palier 3 du moyen, 85 achats), croissance géométrique par achat.
+# SEUILS D172 FIXÉS LE 2026-12-13 AVANT LA 1re EXÉCUTION, jamais desserrés.
+# =====================================================================================================================
+BASE_GROWTH, BASE_SAT = 12.0, 85
+D172 = dict(
+    eps17=(13_900.0, 15_300.0),       # cible DEC-172 ~14,6 k €/s à 17 min (moyen), +-5 %, RECETTE RÉELLE (base x bonus)
+    eps60=(1.26e9, 1.54e9),           # ~1,4 Md €/s à 1 h, +-10 %
+    pay_med_s=(150.0, 240.0),         # remboursement médian du moyen, carnet-17 min ET 17-60 min : 2 min 30 à 4 min (cible ~3 min)
+    end_h=(3.25, 3.75),               # contenu fini vers 3 h 30 (moyen), +-15 min
+    price_max=2.5e13,                 # plus gros prix <= 2,5e13 (Lead) ; jamais au-dessus du plafond actuel de l'argent
+    legacy_max=1e14,                  # RenownRules.LegacyMaxCents (schéma 23) : le solde de chaque profil reste STRICTEMENT dessous
+    idle_sat_s=300.0,                 # après la fin du contenu, le solde met >= 5 min à saturer 1e14 (moyen)
+    lines=6, per_line=64,             # 6 lignes d'amélioration, RefonteSave.Schema.MaxStepsPerLine = 64
+    batch_max=200,                    # « Tout acheter » de la station : au plus 200 achats par pression (lot 4)
+    hotel1_share=(0.01, 0.15),        # nuit d'hôtel niv. 1 avec le bonus / recette d'un cycle de 20 min, base saturée
+    hotel12_share=(0.05, 0.40),       # niveaux 1 + 2 ensemble
+    hotel_noF_max=0.001,              # SANS le bonus, à 1 h : moins de 0,1 % (prouve que ItemsFactor doit le contenir)
+    base_ref_frac=0.5,                # recette de base (sans bonus) par minute <= 50 % de Limits.MaxOfflineRefCents
+    vip_share_max=0.05,               # hôte VIP : <= 5 % de la recette (1 min de recette toutes les 40 min = 2,5 %)
+)
+MULT_PATH_PARTS = ("src", "shared", "Config", "EconomyMult.luau")
+
+
+def base_at(n, growth=None, sat=None):
+    growth = BASE_GROWTH if growth is None else growth
+    sat = BASE_SAT if sat is None else sat
+    return growth ** (min(n, sat) / sat)
+
+
+def gen_config(spec=SPEC171):
+    """Config EconomyMult (dict) : par palier, saut J, gain du BONUS calé sur la base, nombre d'achats, prix de l'ouvreur et
+    prix de chaque achat. Les prix suivent la recette RÉELLE prévue (base x bonus) : même trajectoire que DEC-171."""
+    _items0, t, r = pal0_items()
+    n_done, tiers = 0, []
+    g_sat = BASE_GROWTH ** (1 / BASE_SAT)
+    for p, (jump, m_real, gap, n, open_min) in enumerate(spec, 1):
+        if n_done + n <= BASE_SAT:
+            g = g_sat
+        elif n_done >= BASE_SAT:
+            g = 1.0
+        else:
+            raise ValueError("BASE_SAT doit tomber sur une fin de palier")
+        gain = round((1 + m_real) / g - 1, 5)
+        wait = OPENER_S if p == 1 else open_min * 60.0
+        opener = sig3(wait * r)
+        t += wait
+        r *= jump
+        ramp = min(jump, 2.1)
+        prices = []
+        for i in range(n):
+            gp = gap * ramp ** (-0.5 + i / max(1, n - 1))
+            prices.append(sig3(gp * r))
+            t += gp
+            r *= (1 + gain) * g
+        n_done += n
+        tiers.append(dict(tier=p, jump=jump, gain=gain, real=m_real, count=n, opener=opener, prices=prices))
+    return dict(base_growth=BASE_GROWTH, base_sat=BASE_SAT, tiers=tiers)
+
+
+def _num(x):
+    if isinstance(x, int):
+        return f"{x:_}"
+    return repr(float(x))
+
+
+def render_config(cfg):
+    L = []
+    L.append("--!strict")
+    L.append("-- EconomyMult (Config) : achats qui multiplient la recette (DEC-172, option 1 : début ultra rapide, contenu fini vers 3 h 30).")
+    L.append("-- Propriétaire : game-economy-designer (valeurs). GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py --write`")
+    L.append("-- (ne pas modifier à la main : le contrôle Config <-> simulation R5 exige que ce fichier soit exactement la sortie du simulateur).")
+    L.append("-- LU PAR PERSONNE pour l'instant (lot 1 du plan de branchement : Utilities/MultRules, derrière Features.MultiplicativeBuys).")
+    L.append("--")
+    L.append("-- Modèle : la recette client = base du jeu (arrivées x dépense, plafond de 80 skieurs : environ x12 entre le carnet et le plateau)")
+    L.append("-- x produit des bonus. Un palier s'ouvre par son OUVREUR (saut Jump sur toute la recette), puis chaque ACHAT du palier multiplie la")
+    L.append("-- recette par 1 + Gain (le BONUS seul ; le gain réel visible par le joueur, base comprise, est RealGain : DEC-171). Prix en unités")
+    L.append("-- stockées du jeu (euros entiers, DEC-126), arrondis à 3 chiffres significatifs, dans l'ordre d'achat du palier (croissants).")
+    L.append("-- Le palier 0 (avant le carnet) n'est PAS ici : il garde EconomyNewStart. EconomyNewStart.SpendFactor RESTE à 2, en permanence :")
+    L.append("-- la recette de départ (480 €/s au carnet) le contient déjà ; ne pas le retirer au carnet.")
+    L.append("-- Nuit d'hôtel et hôte VIP du sommet : le bonus (produit des Jump et des 1 + Gain possédés) entre dans ItemsFactor ; l'attribut")
+    L.append("-- IncomePerMinute (référence du VIP et du hors ligne, plafond Limits.MaxOfflineRefCents) reste AVANT le bonus.")
+    L.append("-- Hypothèse de calage (à vérifier en Play) : Base.Growth x12, atteint après Base.SaturationPurchases achats d'après le carnet.")
+    L.append("")
+    L.append("local EconomyMult = {")
+    L.append("\tVersion = 1,")
+    L.append(f"\tBase = {{ Growth = {_num(int(cfg['base_growth']))}, SaturationPurchases = {cfg['base_sat']} }},")
+    L.append("\tMaxPrice = 25_000_000_000_000, -- plafond de contrôle (2,5e13 < LegacyMaxCents 1e14 / 2) ; MaxStepsPerLine = 64 (RefonteSave)")
+    L.append("\tItems = { NightAndVipUseBonus = true, IncomePerMinuteExcludesBonus = true },")
+    L.append("\tTiers = {")
+    for t in cfg["tiers"]:
+        L.append("\t\t{")
+        L.append(f"\t\t\tTier = {t['tier']},")
+        L.append(f"\t\t\tJump = {_num(t['jump'])},")
+        L.append(f"\t\t\tGain = {_num(t['gain'])},")
+        L.append(f"\t\t\tRealGain = {_num(t['real'])},")
+        L.append(f"\t\t\tPurchases = {t['count']},")
+        L.append(f"\t\t\tOpenerPrice = {_num(t['opener'])},")
+        L.append("\t\t\tPrices = {")
+        pr = t["prices"]
+        for i in range(0, len(pr), 6):
+            L.append("\t\t\t\t" + ", ".join(_num(x) for x in pr[i:i + 6]) + ",")
+        L.append("\t\t\t},")
+        L.append("\t\t},")
+    L.append("\t},")
+    L.append("}")
+    L.append("")
+    L.append("-- Contrôles de forme au chargement (un échec casse le require).")
+    L.append("local previousPrice = 0")
+    L.append("for _, tier in EconomyMult.Tiers do")
+    L.append("\tassert(#tier.Prices == tier.Purchases, \"[Config.EconomyMult] nombre de prix\")")
+    L.append("\tassert(tier.Jump > 1 and tier.Gain > 0, \"[Config.EconomyMult] saut ou gain\")")
+    L.append("\tassert(tier.OpenerPrice >= previousPrice, \"[Config.EconomyMult] ouvreur décroissant\")")
+    L.append("\tpreviousPrice = tier.OpenerPrice")
+    L.append("\tlocal last = 0")
+    L.append("\tfor _, price in tier.Prices do")
+    L.append("\t\tassert(price >= last and price <= EconomyMult.MaxPrice and math.floor(price) == price, \"[Config.EconomyMult] prix\")")
+    L.append("\t\tlast = price")
+    L.append("\tend")
+    L.append("end")
+    L.append("")
+    L.append("local function deepFreeze<T>(value: T): T")
+    L.append("\tif typeof(value) == \"table\" and not table.isfrozen(value :: any) then")
+    L.append("\t\tfor _, item in value :: any do")
+    L.append("\t\t\tdeepFreeze(item)")
+    L.append("\t\tend")
+    L.append("\t\ttable.freeze(value :: any)")
+    L.append("\tend")
+    L.append("\treturn value")
+    L.append("end")
+    L.append("")
+    L.append("return deepFreeze(EconomyMult)")
+    return "\n".join(L) + "\n"
+
+
+def mult_path():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return os.path.join(root, *MULT_PATH_PARTS)
+
+
+def items_from_cfg(cfg, growth=None, sat=None, raw_m=False):
+    """Catalogue ÉVALUÉ comme le jeu : prix et bonus lus dans la Config, base du jeu appliquée par-dessus (mult = bonus x
+    croissance de la base de cet achat). raw_m : variante SANS calage (gain visé DEC-171 pris comme bonus)."""
+    items, _t, _r = pal0_items()
+    n = 0
+    for t in cfg["tiers"]:
+        items.append(dict(tier=t["tier"], kind="ouvreur", price=t["opener"], mult=t["jump"], t_plan=0.0, base=1.0))
+        for price in t["prices"]:
+            n += 1
+            b = base_at(n, growth, sat) / base_at(n - 1, growth, sat)
+            bonus = 1 + (t["real"] if raw_m else t["gain"])
+            items.append(dict(tier=t["tier"], kind="achat", price=price, mult=bonus * b, t_plan=0.0, base=b))
+    return items
+
+
+def batch_stress(items, visit_s, eff=0.85):
+    """Pire lot de « Tout acheter » : un joueur (efficacité 0,85) qui ne passe qu'une fois toutes les `visit_s` secondes et achète
+    d'un coup tout ce qu'il peut, dans l'ordre du catalogue. Renvoie le plus gros nombre d'achats d'une visite (d'après le carnet)."""
+    t, w, r, i, best = T0_START_S, 0.0, R_START * eff, 0, 0
+    while i < len(items) and t < 6 * 3600:
+        w += r * visit_s
+        t += visit_s
+        k = 0
+        while i < len(items) and items[i]["price"] <= w:
+            w -= items[i]["price"]
+            r *= items[i]["mult"]
+            if items[i]["tier"] >= 1:
+                k += 1
+            i += 1
+        best = max(best, k)
+    return best
+
+
+def luau_ints(text, pattern, group=1):
+    import re
+    m = re.search(pattern, text, re.S)
+    if not m:
+        raise ValueError("motif introuvable : " + pattern[:60])
+    return float(m.group(group).replace("_", ""))
+
+
+def main_dec172(write):
+    import os
+    print("\n\n=====================================================================================================")
+    print("DEC-172, LOT 0 : CALAGE SUR LA VRAIE BASE (recette réelle = base du jeu x bonus des achats) ; Config EconomyMult.luau")
+    print("=====================================================================================================")
+    cfg = gen_config()
+    text = render_config(cfg)
+    path = mult_path()
+    if write:
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        print(f" --write : {os.path.relpath(path)} écrit ({len(text)} caractères)")
+    print(f" Base du jeu (hypothèse de calage) : x{BASE_GROWTH:g} en {BASE_SAT} achats d'après le carnet ; SpendFactor = 2 gardé (compris dans les 480 €/s du carnet)")
+    print(" palier | saut | gain du bonus | gain réel visé | achats | ouvreur | 1er achat -> dernier")
+    for t in cfg["tiers"]:
+        print(f" {t['tier']:>6} | x{t['jump']:<4} | {t['gain'] * 100:>8.3f} % | {t['real'] * 100:>9.1f} % | {t['count']:>6} | {fmt(t['opener']):>7} | "
+              f"{fmt(t['prices'][0])} -> {fmt(t['prices'][-1])}")
+    res = []
+
+    def chk(name, ok, detail=""):
+        res.append(bool(ok))
+        print(f" [{'OK' if ok else 'ÉCHEC'}] {name}" + (f" : {detail}" if detail else ""))
+
+    items = items_from_cfg(cfg)
+    r_dec171 = main_dec171(items, tag="DEC-172, recette réelle (base x bonus ; mêmes seuils D1 à D9)", tables=False)
+    mo = measure_171(items, "moyen")
+    ra = measure_171(items, "rapide")
+    pe = measure_171(items, "peu")
+    pl = measure_171(items, "peu_sans_lot")
+    all4 = {pn: measure_171(items, pn) for pn in PROFILES171}
+
+    # sensibilité (information, aucun seuil) : la base réelle n'est pas celle du calage
+    print("\n=== Sensibilité (INFORMATION, aucun seuil) : Config inchangée, base réelle différente de l'hypothèse (moyen) ===")
+    print(f" {'cas':<42} | 17 min | 1 h | contenu fini")
+    cases = [("calage (x12 en 85 achats)", None, None), ("base x8 en 85", 8.0, 85), ("base x16 en 85", 16.0, 85),
+             ("base x12, plateau en 40 achats", 12.0, 40), ("base x12, plateau en 120 achats", 12.0, 120),
+             ("base x1 (rien ne monte hors bonus)", 1.0, 85)]
+    for lab, g, sa in cases:
+        o = measure_171(items_from_cfg(cfg, g, sa), "moyen")
+        print(f" {lab:<42} | {fmt(o['eps'][17]):>6} | {fmt(o['eps'][60]):>4} | {o['end'] / 3600:.2f} h")
+    o = measure_171(items_from_cfg(cfg, raw_m=True), "moyen")
+    print(f" {'SANS calage (gain DEC-171 pris tel quel)':<42} | {fmt(o['eps'][17]):>6} | {fmt(o['eps'][60]):>4} | {o['end'] / 3600:.2f} h")
+
+    d = D172
+    print("\n=== Contrôles DEC-172 lot 0 (seuils D172 fixés le 2026-12-13 avant la 1re exécution, jamais desserrés) ===")
+    pm = [mo["pay"][w]["med"] for w in ("carnet-17 min", "17-60 min")]
+    chk("R1. recette RÉELLE du moyen = cible DEC-172 : 17 min 13,9 à 15,3 k €/s ; 1 h 1,26 à 1,54 Md €/s ; remboursement médian 2 min 30 à 4 min "
+        "(carnet-17 min et 17-60 min) ; contenu fini entre 3 h 15 et 3 h 45",
+        d["eps17"][0] <= mo["eps"][17] <= d["eps17"][1] and d["eps60"][0] <= mo["eps"][60] <= d["eps60"][1]
+        and all(d["pay_med_s"][0] <= x <= d["pay_med_s"][1] for x in pm) and d["end_h"][0] <= mo["end"] / 3600 <= d["end_h"][1],
+        f"17 min {fmt(mo['eps'][17])}, 1 h {fmt(mo['eps'][60])}, remboursement {pm[0] / 60:.1f} / {pm[1] / 60:.1f} min, fin {mo['end'] / 3600:.2f} h")
+    maxp = max(p for t in cfg["tiers"] for p in [t["opener"]] + t["prices"])
+    wmax = max(o["sim"]["max_w"] for o in all4.values())
+    chk("R2. prix <= 2,5e13 (et donc <= 1e14, plafond actuel) ; le solde de chacun des 4 profils reste strictement sous 1e14 ; après la fin du "
+        "contenu, le solde du moyen met >= 5 min à saturer 1e14",
+        maxp <= d["price_max"] and maxp <= d["legacy_max"] and wmax < d["legacy_max"] and mo["idle_sat_s_legacy"] >= d["idle_sat_s"],
+        f"plus gros prix {fmt(maxp)}, solde max {fmt(wmax)} ({wmax / d['legacy_max'] * 100:.0f} % de 1e14), saturation {mo['idle_sat_s_legacy'] / 60:.1f} min après la fin")
+    n_buys = sum(t["count"] for t in cfg["tiers"])
+    per_line = math.ceil(n_buys / d["lines"])
+    batch = batch_stress(items, 45.0)
+    batch_info = {v: batch_stress(items, v) for v in (120.0, 300.0)}
+    chk("R3. pastilles : <= 64 par ligne (6 lignes, achats répartis également) ; « Tout acheter » <= 200 achats par pression pour un joueur qui passe toutes les 45 s (il achète tout ce qu'il peut, dans l'ordre)",
+        per_line <= d["per_line"] and batch <= d["batch_max"],
+        f"{n_buys} achats d'après le carnet = {per_line} par ligne sur 6 ; plus gros lot en une visite : {batch} (visites toutes les 45 s) ; "
+        f"information : {batch_info[120.0]} (toutes les 2 min), {batch_info[300.0]} (toutes les 5 min)")
+    # hôtel et VIP
+    cfgA = open(os.path.join(os.path.dirname(path), "EconomyAlpha.luau"), encoding="utf-8").read()
+    lim = open(os.path.join(os.path.dirname(path), "Limits.luau"), encoding="utf-8").read()
+    summ = open(os.path.join(os.path.dirname(path), "EconomySummit.luau"), encoding="utf-8").read()
+    h1 = (luau_ints(cfgA, r"\bHotel = \{\s*UnlockSkiers = 6_000.*?Rooms = (\d+),"), luau_ints(cfgA, r"\bHotel = \{\s*UnlockSkiers = 6_000.*?NightCents = ([\d_]+),"),
+          luau_ints(cfgA, r"\bHotel = \{\s*UnlockSkiers = 6_000.*?Occupancy = ([\d.]+),"))
+    h2 = (luau_ints(cfgA, r"\bHotelL2 = \{.*?Rooms = (\d+),"), luau_ints(cfgA, r"\bHotelL2 = \{.*?NightCents = ([\d_]+),"),
+          luau_ints(cfgA, r"\bHotelL2 = \{.*?Occupancy = ([\d.]+),"))
+    cycle = luau_ints(cfgA, r"DaySeconds = (\d+) \* 60") * 60 + luau_ints(cfgA, r"NightSeconds = (\d+) \* 60") * 60
+    n1, n2 = h1[0] * h1[1] * h1[2], h2[0] * h2[1] * h2[2]
+    r_unit = next(b[3] for b in mo["sim"]["buys"] if b[4] == 1)          # recette au carnet, avant l'ouvreur (SpendFactor compris)
+    b_sat = base_at(10 ** 6)
+    s1 = n1 / (cycle * r_unit * b_sat)                                       # avec le bonus : F se simplifie
+    s12 = (n1 + n2) / (cycle * r_unit * b_sat)
+    r_1h = mo["eps"][60]
+    s_noF = n1 / (cycle * r_1h)
+    chk("R4a. nuit d'hôtel (niv. 1 ; niv. 1 + 2) multipliée par le bonus : part de la recette d'un cycle de 20 min entre 1 et 15 % (5 et 40 %), "
+        "base saturée ; SANS le bonus, à 1 h, moins de 0,1 %",
+        d["hotel1_share"][0] <= s1 <= d["hotel1_share"][1] and d["hotel12_share"][0] <= s12 <= d["hotel12_share"][1] and s_noF < d["hotel_noF_max"],
+        f"avec : {s1 * 100:.1f} % ({s12 * 100:.1f} % niv. 1 + 2) ; sans : {s_noF * 100:.5f} % à 1 h ; nuit niv. 1 {fmt(n1)} par aube, recette de base {fmt(r_unit * b_sat)} €/s")
+    cap = luau_ints(lim, r"MaxOfflineRefCents = ([\d_]+),")
+    base_min = r_unit * b_sat * 60.0
+    vip = luau_ints(summ, r"Vip = \{ EverySeconds = ([\d_]+) \* 60.*?\}") if False else None
+    ev = luau_ints(summ, r"Vip = \{ EverySeconds = (\d+) \* 60,")
+    rm = luau_ints(summ, r"Vip = \{ EverySeconds = \d+ \* 60, RefMinutes = (\d+),")
+    vip_share = rm * 60.0 / (ev * 60.0)
+    chk("R4b. hôte VIP et hors ligne : la référence IncomePerMinute (AVANT le bonus) reste <= 50 % de Limits.MaxOfflineRefCents (sinon le plafond rogne "
+        "le VIP) ; le VIP vaut <= 5 % de la recette (RefMinutes / EverySeconds)",
+        base_min <= d["base_ref_frac"] * cap and vip_share <= d["vip_share_max"],
+        f"base {fmt(base_min)} par minute pour un plafond de {fmt(cap)} ({base_min / cap * 100:.0f} %) ; VIP {vip_share * 100:.1f} % de la recette")
+    on_disk = ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", newline="") as f:
+            on_disk = f.read().replace("\r\n", "\n")
+    chk("R5. Config <-> simulation : src/shared/Config/EconomyMult.luau est EXACTEMENT la sortie de gen_config (relancer avec --write après tout "
+        "changement de la proposition)", on_disk == text,
+        f"{len(on_disk)} caractères lus, {len(text)} attendus" if on_disk != text else f"{len(text)} caractères identiques ; {sum(1 for x in cfg['tiers'])} paliers, {n_buys} achats")
+    print(f"\nRésultat DEC-172 lot 0 : {'TOUS LES CONTRÔLES PASSENT' if all(res) else 'AU MOINS UN CONTRÔLE ÉCHOUE'} ({sum(res)} sur {len(res)})")
+    return res + r_dec171
 
 
 def main():
     ok169 = main_dec169() == 0
     r171 = main_dec171()
-    return 0 if ok169 and all(r171) else 1
+    r172 = main_dec172("--write" in sys.argv)
+    return 0 if ok169 and all(r171) and all(r172) else 1
 
 
 if __name__ == "__main__":

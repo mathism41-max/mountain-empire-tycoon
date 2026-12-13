@@ -72,6 +72,15 @@ Simulateur : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-
 2. Faire de « Tout acheter » (par menu et sur la plaque) un élément de départ, plutôt qu'une option.
 3. Laisser le creux du palier 0 (0:32 à 2:06) à vérifier en jeu avant de toucher aux 12 premières minutes ?
 
+## Lot 0 de DEC-172 (13/12) : calage sur la vraie base, Config `EconomyMult.luau`
+
+- **Problème** : dans le jeu, la recette monte aussi avec les arrivées (×12 du carnet au plateau). Pris tels quels, les gains DEC-171 donneraient 803 k €/s à 17 min et un contenu fini en 34 min (simulé).
+- **Calage** : le gain du bonus de chaque achat = (1 + gain visé) / (croissance de la base apportée par cet achat) − 1 : 6,83 % aux paliers 1 et 2, 4,89 % au palier 3, puis le gain DEC-171 inchangé (6 %, 3,5 %, 3 %, 2,5 %, 2 %, 1,5 %). La recette réelle (base × bonus) retombe sur la cible : 14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, fin à 3 h 31, remboursement 3,0 / 3,7 min.
+- **SpendFactor** : **reste à 2**, en permanence (les 480 €/s du carnet le contiennent déjà ; le retirer au carnet ferait reculer la recette de moitié). Aucun code à changer pour lui.
+- **Nuit d'hôtel et hôte VIP** : le bonus entre dans `ItemsFactor` ; `IncomePerMinute` reste avant le bonus (sinon le plafond `MaxOfflineRefCents` rognerait le VIP). Sans le bonus, la nuit d'hôtel vaudrait 0,00002 % de la recette à 1 h.
+- **Contrôles** : 6 de plus (R1 à R5, seuils `D172` écrits avant la 1re exécution) + D1 à D9 rejoués sur la recette réelle (mêmes 2 échecs gardés : D7b, D8). Sensibilité (information) : si le plateau de la base arrive en 40 achats au lieu de 85, 17 min = 924 k €/s ; en 120 achats, 6,2 k €/s : **la courbe réelle de la base doit être mesurée en jeu** avant l'allumage.
+- Tableau pour le créateur : `docs/design/ECONOMIE_DEC172_TABLEAU.md`.
+
 Les sections 1 à 8 ci-dessous sont **la version d'hier (DEC-169)**, gardée pour comparer ; ses valeurs sont remplacées par celles de DEC-171 si le créateur valide.
 
 ---
