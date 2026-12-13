@@ -128,7 +128,7 @@ function MultRules.OwnsKey(data: any, key: string): boolean
 		local object = if kind then firstObject(data, kind) else nil
 		return object ~= nil and count(object.level) >= (tonumber(n) :: number)
 	elseif prefix == "CREW" then
-		local post, what = string.match(rest, "^(%w+)/(%w+)$")
+		local post, what = string.match(rest, "^(%w+)/(%w+)")
 		local record = if post then tableOr(tableOr(data.crew)[post]) else {}
 		if what == "Hire" then
 			return record.hired == true
