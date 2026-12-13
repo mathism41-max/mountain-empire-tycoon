@@ -11,21 +11,32 @@ Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (va
 2. **Après 1 h, le rythme reste rapide** : un achat toutes les 30 s environ, remboursé en 5 min au plus (4,8 min en médiane), mais **chaque achat double presque la recette toutes les 3 minutes** : en 25 minutes, de 1,4 Md à 322 Md €/s.
 3. **Tout est acheté à 1 h 25** (joueur moyen ; 1 h 08 pour le rapide, 1 h 40 pour celui qui améliore peu) ; après, il n'y a plus rien à acheter, jusqu'à la renaissance ou la grande montagne.
 
-Estimations de la simulation (joueur glouton parfait) ; mêmes unités que plus bas (Md = milliard, Bn = mille milliards). « Entre deux achats » : moyenne sur ±30 s jusqu'à 10 min, ±1 min après. Les objets précis à acheter ne sont pas encore attribués : on donne le palier.
+## Lot 0 bis (13/12) : les vrais objets, et ce qui a été décidé
 
-| Moment | €/s | En poche | Entre deux achats | Remboursement | Ce qu'on achète | Moment marquant |
+Le Lead a mesuré la vraie base du jeu : elle monte de **x37** du carnet à « tout acheté » (pas x12), mais seuls 187 achats sur 437 la font monter ; 250 n'ont aucun effet de base. Le générateur donne donc **un objet réel à chaque rang** de l'échelle de prix D(a) et règle son bonus objet par objet : bonus = (gain visé / croissance de base de l'objet) - 1, jamais négatif. Un objet qui fait déjà monter la recette de 12 % n'ajoute presque rien en bonus ; un objet sans effet de base porte tout le bonus. Résultat : 14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, fin à 1:24:42, comme avant.
+
+1. **Ouvreurs** : palier 1 = 1re section du télésiège (`UP:Chair/Sections#1`), palier 2 = 2e section (`#2`), palier 3 = 3e section (`#3`), palier 4 = fondation du gros oeuvre (`GC:Ground`), palier 5 = toit (`GC:Roof`), palier 6 = salon (`GC:Lounge`), palier 7 = suite (`GC:Suite`). **Deux changements par rapport à la proposition du Lead** : le palier 2 s'ouvre par la 2e section et non la 3e (la 3e porte à elle seule x1,77 de base : le saut du palier 2 serait inférieur à 1) ; le palier 4 s'ouvre par `GC:Ground` et non par la porte du village (`VIL:Gate` demande 1 000 clients ; le joueur moyen n'en a que ~790 à 39 min). La porte du village devient un achat du palier 4, `GC:Found` et `GC:Frame` des achats du palier 3.
+2. **16 objets à portes de 15 k à 65 k clients** (12 niveaux de commerces du village, école et hôtel niveau 2) : **hors échelle**, ni clé ni bonus, prix et portes inchangés. Un joueur n'y arrive pas en 1 h 25. Un cas reste possible : **15 de ces objets font monter la base de x1,33 au total** s'ils sont achetés après la fin à leur prix actuel (le seizième ne la fait pas monter). C'est un petit cadeau de fin de partie, pas un trou (contrôle R8).
+3. **Apparences (2 versions pour 24 cibles) et styles de l'après-chalet** : **pas de clé**, donc pas de bonus ; ils restent cosmétiques et achetables hors échelle. Même chose pour les constructions libres de pistes et la dameuse. Le +3,8 % de beauté de ces objets n'est pas compensé.
+4. **Carnet** : reste **gratuit** et sans bonus propre ; le palier 1 s'ouvre à 7:50 quand le joueur achète la 1re section du télésiège (43,2 k).
+5. **Hôtel** (3 flocons du Guide, 6 000 clients) : placé au palier 6, jamais avant 1:10:00.
+6. **À signaler au Lead** : (a) le bonus affiché dans l'interface est celui de la clé (`Gains`) ; pour un objet qui monte aussi la base, l'effet réel est plus fort que le bonus (le panneau d'accueil du début donne +12 % de base et 0 % de bonus). (b) Le test R4b (la recette de base avant bonus doit rester sous 50 % du plafond hors ligne `MaxOfflineRefCents`, 1,5 M par minute) **passe pour l'échelle** (595 k, 40 %), mais si un joueur achète aussi les 15 objets à portes, la base complète fait 1,08 M par minute (72 % du plafond ; 36 % avec un plafond de 3 M). Pas de blocage aujourd'hui ; à décider par le Lead avant d'ouvrir les 16 objets (fichier `Limits.luau`). (c) `base_curve_dec173.revenue` donne un résultat qui dépend de l'ordre d'itération de `owned` (plaques de commerce qui s'écrasent) : à trier côté Lead.
+
+Estimations de la simulation (joueur glouton parfait) ; mêmes unités que plus bas (Md = milliard, Bn = mille milliards). « Entre deux achats » : moyenne sur ±30 s jusqu'à 10 min, ±1 min après. Depuis le lot 0 bis (13/12) chaque rang a un objet réel de l'inventaire du Lead (voir la section suivante).
+
+| Moment | €/s | En poche | Entre deux achats | Remboursement | Ce qu'on achète (objets réels depuis le lot 0 bis) | Moment marquant |
 |---|---|---|---|---|---|---|
 | **5 min** | 283 | 1,1 k | 12 s | non calculé (plaques) | Plaques du début (arche, comptoir du café) : 2,6 k à 3,7 k | Léa arrive vers 6 min |
-| **10 min** | 2,14 k | 20,8 k | 18 s | 2,9 min | Palier 1 (carnet à 7:50) : 29 k à 43 k | Le carnet double la recette (×2,08) |
-| **17 min** | **14,6 k** | 49 k | 16 s | 2,7 min | Palier 2 s'ouvre à 16:09 ; achats de 171 k à 665 k | **Cible : 14 600 €/s à 17 min** |
-| **20 min** | 37,8 k | 214 k | 19 s | 3,2 min | Palier 2 : 525 k à 921 k | « Tout acheter » devient utile |
-| **30 min** | 861 k | 3,4 M | 18 s | 3,7 min | Palier 3 (ouvert à 25:18) : 10,7 M à 18,9 M | Le million par seconde est proche |
-| **40 min** | 8,8 M | 57 M | 11 s | 3,0 min | Palier 4 s'ouvre à 39:32 ; achats de 85 M à 421 M | Le palier le plus long : 100 achats |
-| **50 min** | 144 M | 1,65 Md | 14 s | 3,9 min | Palier 4 : 1,6 Md à 2,6 Md | ×16 en 10 minutes |
-| **1 h** | **1,4 Md** | 9,2 Md | 17 s | 4,7 min | Palier 4, fin : 19 Md à 27 Md | Dernier achat du palier 4 à 1:03 |
-| **1 h 10** | 11,4 Md | 364 Md | 36 s | 5,3 min* | Palier 5 (ouvert à 1:04) : 350 Md à 466 Md | Le rythme tombe à 30 s : gros achats +11 % |
-| **1 h 20** | 112 Md | 1,9 Bn | 26 s | 3,8 min | Palier 7 s'ouvre à 1:19 (ouvreur 6,7 Bn) ; achats de 2,75 Bn | Dernier palier |
-| **1 h 25** | **322 Md** | 0 | 37 s | 5,4 min* | Palier 7, derniers achats : 9,2 Bn à 10,6 Bn | **Tout est acheté à 1:24:45** (le moyen) |
+| **10 min** | 2,25 k | 31,8 k | 17 s | 3,6 min | Palier 1 (ouvert à 7:50 par **la 1re section du télésiège**, 43,2 k) : panneaux d'accueil, vin chaud, casiers, spot photo, location, petits décors ; 29 k à 43 k | Le télésiège commence à tourner : la recette double (x2,08) |
+| **17 min** | **14,6 k** | 134 k | 16 s | 2,8 min | Palier 2 (ouvert à 16:03 par **la 2e section**, 665 k) : 171 k à 665 k | **Cible : 14 600 €/s à 17 min** |
+| **20 min** | 37,8 k | 433 k | 19 s | 3,2 min | Palier 2 : 525 k à 921 k | « Tout acheter » devient utile |
+| **30 min** | 861 k | 8,4 M | 18 s | 3,8 min | Palier 3 (ouvert à 25:12 par **la 3e section**, 9,7 M ; puis les fondations, la charpente du grand chalet) : 11,8 M à 18,9 M | Le télésiège complet attire x1,8 de skieurs |
+| **40 min** | 9,3 M | 12 M | 11 s | 3,0 min | Palier 4 (ouvert à 39:26 par **le gros oeuvre du chalet**, 421 M) : places, plaques du village, personnel, 85 M à 421 M | Le palier le plus long : 100 achats |
+| **50 min** | 153 M | 481 M | 14 s | 3,9 min | Palier 4 : 1,6 Md à 2,6 Md (village, bar d'altitude, école, cafés, remontées) | x16 en 10 minutes |
+| **1 h** | **1,4 Md** | 17 Md | 17 s | 4,8 min | Palier 4, fin : 20 Md à 29 Md | Dernier achat du palier 4 à 1:03 |
+| **1 h 10** | 11,4 Md | 404 Md | 32 s | 4,9 min | Palier 5 (ouvert à 1:04 par **le toit du chalet**, 239 Md) : guichet, spa, cheminées ; palier 6 (**le salon**, 1,27 Bn) : verrière, hôtel | Le rythme tombe à 30 s : gros achats +8 à +11 % |
+| **1 h 20** | 112 Md | 2,3 Bn | 35 s | 4,5 min | Palier 7 (ouvert à 1:19 par **la suite du chalet**, 6,7 Bn) : refuge puis lac, 2,75 Bn à 10,6 Bn | Dernier palier |
+| **1 h 25** | **322 Md** | 5,8 Bn | 35 s | 4,8 min | Palier 7, derniers achats : 9,2 Bn à 10,6 Bn | **Tout est acheté à 1:24:42** (le moyen) |
 
 \* Fenêtres courtes autour d'un palier : la médiane de tout le temps après 1 h est de 4,8 min (limite 5 min). Plus gros prix : 1,06e13, solde maximal 37 % de 1e14 ; le solde atteint 1e14 environ 5 min après la fin du contenu s'il n'y a plus rien à acheter.
 
