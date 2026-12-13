@@ -222,7 +222,13 @@ function SummitController.GetInfo(): Info
 	for _, entry in SummitRules.Visible(gc) do
 		table.insert(
 			plates,
-			{ padId = entry.padId, block = entry.block.id, price = entry.block.price, kind = entry.kind }
+			-- DEC-172 / DEC-173 (lot 3) : prix d'achat (échelle drapeau allumé, Config sinon), comme le serveur.
+			{
+				padId = entry.padId,
+				block = entry.block.id,
+				price = SummitRules.BlockPrice(entry.index),
+				kind = entry.kind,
+			}
 		)
 	end
 	local cheapestPlate = SummitRules.Cheapest(gc)
@@ -244,7 +250,7 @@ function SummitController.GetInfo(): Info
 			then {
 				padId = cheapestPlate.padId,
 				block = cheapestPlate.block.id,
-				price = cheapestPlate.block.price,
+				price = SummitRules.BlockPrice(cheapestPlate.index),
 				kind = cheapestPlate.kind,
 			}
 			else nil,
