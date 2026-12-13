@@ -58,8 +58,10 @@ export type SnowmobileConfig = {
 	Gravity: number, -- effet de la pente : Gravity × sinus de la pente (ralentit en montée, pousse en descente)
 	HardMaxSpeed: number, -- plafond absolu, bonus compris (jamais dépassé)
 	MaxSpeedBonus: number, -- bonus de glisse maximal (Divine : +25 %, DEC-097 point 15)
-	MaxClimbGrade: number, -- pente montante maximale SANS la capacité Grimpe (village : Grand-Rue <= 13 %)
-	ClimbGrade: number, -- pente montante maximale AVEC Grimpe (pistes 26 %, flancs des crêtes)
+	-- DEC-174 (2026-12-13) : conduite arcade, plus de capacité Grimpe : TOUTES les motoneiges montent jusqu'à ClimbGrade
+	-- (pistes 26 %, flancs des crêtes), en ralentissant ; au-delà (mur, falaise), arrêt « Climb ».
+	ClimbGrade: number, -- pente montante maximale de toutes les motoneiges (dénivelé / distance)
+	UphillSpeedLoss: number, -- en montée, vitesse de pointe × (1 − UphillSpeedLoss × sinus de la pente)
 	TurnRateDegrees: number, -- virage, stick à fond, à pleine vitesse de virage
 	TurnFullSpeed: number, -- studs/s : au-dessous, le virage diminue (à l'arrêt, on ne tourne pas)
 	ProbeStuds: number, -- distance de mesure de la pente devant et derrière (inclinaison du modèle)
@@ -139,8 +141,8 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 	Gravity = 50,
 	HardMaxSpeed = 80,
 	MaxSpeedBonus = 0.25,
-	MaxClimbGrade = 0.15,
-	ClimbGrade = 0.9,
+	ClimbGrade = 0.9, -- DEC-174 : la valeur qu'avait la capacité Grimpe, pour toutes
+	UphillSpeedLoss = 0.5, -- piste de 26 % : ≈ −12 % de vitesse de pointe ; 90 % : ≈ −33 %
 	TurnRateDegrees = 100,
 	TurnFullSpeed = 15,
 	ProbeStuds = 6,
@@ -228,7 +230,15 @@ assert(
 	Snowmobile.ObstacleStepHeight > 0 and Snowmobile.ObstacleStepHeight < Snowmobile.ObstacleHeight,
 	"[Config.Snowmobile] marche franchissable : sous la rangée haute (murs, façades)"
 )
-assert(Snowmobile.ClimbGrade > Snowmobile.MaxClimbGrade, "[Config.Snowmobile] Grimpe doit monter plus raide")
+-- DEC-174 : remplace « Grimpe doit monter plus raide » (MaxClimbGrade retiré avec la capacité).
+assert(
+	Snowmobile.ClimbGrade >= 0.26 and Snowmobile.ClimbGrade < 1,
+	"[Config.Snowmobile] DEC-174 : toute motoneige monte les pistes (26 %), jamais un mur (< 100 %)"
+)
+assert(
+	Snowmobile.UphillSpeedLoss >= 0 and Snowmobile.UphillSpeedLoss < 1,
+	"[Config.Snowmobile] DEC-174 : la montée ralentit sans jamais arrêter (0 <= UphillSpeedLoss < 1)"
+)
 assert(
 	Snowmobile.Unlock.Tier >= 1 and math.floor(Snowmobile.Unlock.Tier) == Snowmobile.Unlock.Tier,
 	"[Config.Snowmobile] Unlock.Tier : palier entier >= 1 (jamais pendant le Réveil)"

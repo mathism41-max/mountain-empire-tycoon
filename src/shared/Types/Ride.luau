@@ -18,7 +18,8 @@
 
 -- Capacité générique d'un objet de glisse. Liste FERMÉE (une capacité inconnue est ignorée, jamais une erreur) :
 -- "Passenger" : un ami peut monter derrière le conducteur ;
--- "Climb"     : la motoneige remonte les pentes raides (sans remontée mécanique).
+-- "Climb"     : SANS EFFET depuis DEC-174 (toutes les motoneiges montent les pentes) ; gardée dans les données des
+--               objets et des sauvegardes, rien n'est effacé.
 export type RideAbility = "Passenger" | "Climb"
 
 -- Données de glisse d'un objet (forme publiée, à recopier par la Config des objets). speedBonus : fraction ajoutée à la

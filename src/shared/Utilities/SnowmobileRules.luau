@@ -164,10 +164,11 @@ function SnowmobileRules.MaxSpeed(effect: RideEffect, config: Config?): number
 	return math.min(c.BaseSpeed * multiplier, c.HardMaxSpeed)
 end
 
--- Pente montante maximale (dénivelé / distance) : ClimbGrade avec Grimpe, MaxClimbGrade sinon.
-function SnowmobileRules.ClimbLimit(effect: RideEffect, config: Config?): number
+-- Pente montante maximale (dénivelé / distance). DEC-174 : ClimbGrade pour TOUTES les motoneiges ; la capacité
+-- « Climb » (effect.climb) reste lue dans les données, sans effet.
+function SnowmobileRules.ClimbLimit(_effect: RideEffect, config: Config?): number
 	local c = config or Snowmobile
-	return if effect.climb then c.ClimbGrade else c.MaxClimbGrade
+	return c.ClimbGrade
 end
 
 -- ===== Déblocage =====
@@ -513,6 +514,7 @@ function SnowmobileRules.Step(
 	if kick > 0 and v >= 0 then
 		v += kick -- poussée vers l'avant (bornée ci-dessous à maxForward)
 	end
+	local before = v
 	-- Gâchettes : avant (accélère, ou freine en marche arrière), arrière (freine, puis recule), aucune (ralentit).
 	if throttle > 0 then
 		v = if v < 0 then math.min(0, v + c.Brake * dt) else v + c.Accel * throttle * dt
@@ -528,6 +530,14 @@ function SnowmobileRules.Step(
 	if throttle ~= 0 or math.abs(v) > 0.5 then
 		local sine = grade / math.sqrt(1 + grade * grade)
 		v -= c.Gravity * sine * dt
+	end
+	-- DEC-174 (arcade) : en montée, la vitesse de pointe baisse avec la pente. Au-dessus de cette pointe, la vitesse ne
+	-- fait que baisser (pente, plus le ralentissement sans gâchette) jusqu'à elle : en douceur, jamais d'un coup.
+	if grade > 0 and v > 0 then
+		local uphillMax = maxForward * (1 - c.UphillSpeedLoss * grade / math.sqrt(1 + grade * grade))
+		if v > uphillMax then
+			v = math.max(uphillMax, math.min(v, before) - c.Coast * dt)
+		end
 	end
 	v = math.clamp(v, -c.ReverseSpeed, maxForward)
 	-- Grimpe : en avant dans une montée plus raide que la limite, ou en arrière dans une descente aussi raide : arrêt.

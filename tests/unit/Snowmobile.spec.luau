@@ -252,28 +252,63 @@ return function(test: TestKit.TestFn)
 		Equal(parked.pos, Vector2.new(5, 5), "immobile")
 	end)
 
-	test("pente montante : arrêt « Climb » sans Grimpe, passe avec Grimpe", function()
-		local uphill: SnowmobileRules.Env = {
-			heightAt = function(p: Vector2): number?
-				return -p.Y * 0.3 -- pente de 30 % en montant vers -Z
-			end,
-			inArea = function(_p: Vector2): boolean
-				return true
-			end,
-		}
-		Near(SnowmobileRules.Grade(uphill.heightAt, Vector2.zero, Vector2.new(0, -1)), 0.3, 1e-9)
-		local base = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
-		local stop = drive(base, 0, 2, 1, 0, NONE, uphill)
-		Equal(stop, "Climb", "trop raide sans Grimpe")
-		True(base.climbStops > 0)
-		Near(base.pos.Y, 0, 1e-6, "n'a pas monté")
-		local climb = SnowmobileRules.Effective({ speedBonus = 0, abilities = { "Climb" } }, false)
-		local climber = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
-		drive(climber, 0, 2, 1, 0, climb, uphill)
-		Equal(climber.climbStops, 0, "Grimpe : passe")
-		True(climber.pos.Y < -5, "a monté")
-		True(Snowmobile.MaxClimbGrade < Snowmobile.ClimbGrade)
-	end)
+	-- DEC-174 (2026-12-13) : plus de capacité Grimpe : TOUTES les motoneiges montent jusqu'à ClimbGrade (0,9), en
+	-- ralentissant ; au-delà, arrêt « Climb » pour toutes. Ce test vérifiait l'inverse (arrêt sans Grimpe à 30 %).
+	test(
+		"DEC-174 : pente de 30 % montée sans capacité, en ralentissant ; mur au-delà de ClimbGrade : arrêt « Climb »",
+		function()
+			local uphill: SnowmobileRules.Env = {
+				heightAt = function(p: Vector2): number?
+					return -p.Y * 0.3 -- pente de 30 % en montant vers -Z
+				end,
+				inArea = function(_p: Vector2): boolean
+					return true
+				end,
+			}
+			Near(SnowmobileRules.Grade(uphill.heightAt, Vector2.zero, Vector2.new(0, -1)), 0.3, 1e-9)
+			local base = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			local stop = drive(base, 0, 2, 1, 0, NONE, uphill)
+			Equal(stop, nil, "sans capacité : monte")
+			Equal(base.climbStops, 0)
+			True(base.pos.Y < -5, "a monté")
+			-- La capacité « Climb » est gardée dans les données, sans effet : même trajet au centième près.
+			local climb = SnowmobileRules.Effective({ speedBonus = 0, abilities = { "Climb" } }, false)
+			local climber = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			drive(climber, 0, 2, 1, 0, climb, uphill)
+			Near(climber.pos.Y, base.pos.Y, 1e-9, "Climb : sans effet")
+			-- Ralentit : vitesse de pointe en montée = BaseSpeed × (1 − UphillSpeedLoss × sinus), sous celle du plat.
+			local sine = 0.3 / math.sqrt(1 + 0.3 * 0.3)
+			local uphillMax = Snowmobile.BaseSpeed * (1 - Snowmobile.UphillSpeedLoss * sine)
+			local long = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			drive(long, 0, 10, 1, 0, NONE, uphill)
+			Near(long.speed, uphillMax, 1e-6, "pointe de la montée atteinte, jamais dépassée")
+			True(long.speed < Snowmobile.BaseSpeed - 5, "plus lente qu'à plat")
+			-- Arrivée lancée dans la montée : la vitesse baisse en douceur (jamais d'un coup), sans s'arrêter.
+			local fast = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+			fast.speed = Snowmobile.BaseSpeed
+			SnowmobileRules.Intent(fast, 0, 1, 0)
+			SnowmobileRules.Step(fast, FRAME, FRAME, NONE, uphill)
+			True(fast.speed < Snowmobile.BaseSpeed and fast.speed > Snowmobile.BaseSpeed - 2, "baisse douce")
+			-- Mur plus raide que ClimbGrade (120 %) : arrêt « Climb » pour toutes, capacité ou non.
+			local wall: SnowmobileRules.Env = {
+				heightAt = function(p: Vector2): number?
+					return -p.Y * 1.2
+				end,
+				inArea = function(_p: Vector2): boolean
+					return true
+				end,
+			}
+			for _, effect in { NONE, climb } do
+				local d = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+				d.speed = 30 -- arrive lancée au pied du mur
+				SnowmobileRules.Intent(d, 0, 1, 0)
+				Equal(SnowmobileRules.Step(d, FRAME, FRAME, effect, wall), "Climb", "mur : arrêt")
+				Equal(d.speed, 0)
+				Equal(d.pos, Vector2.zero, "n'a pas monté le mur")
+			end
+			True(Snowmobile.ClimbGrade >= 0.26 and Snowmobile.ClimbGrade < 1.2)
+		end
+	)
 
 	test("virage : proportionnel à la vitesse, à droite = +X en regardant -Z, nul à l'arrêt", function()
 		local right = SnowmobileRules.TurnRight(Vector2.new(0, -1), math.pi / 2)
@@ -428,9 +463,10 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("m5 : un long pas ne franchit pas une marche trop raide au-delà de la mesure de pente", function()
+		-- DEC-174 : marche de 20 sur un pas de 15 studs (133 % > ClimbGrade) ; celle de 10 (67 %) se monte désormais.
 		local step: SnowmobileRules.Env = {
 			heightAt = function(p: Vector2): number?
-				return if p.Y < -(Snowmobile.ProbeStuds + 2) then 10 else 0
+				return if p.Y < -(Snowmobile.ProbeStuds + 2) then 20 else 0
 			end,
 			inArea = function(_p: Vector2): boolean
 				return true
@@ -440,13 +476,17 @@ return function(test: TestKit.TestFn)
 		d.speed = 60
 		SnowmobileRules.Intent(d, 0, 1, 0)
 		local stop = SnowmobileRules.Step(d, 0, Snowmobile.MaxStepSeconds, NONE, step)
-		Equal(stop, "Climb", "pas de 15 studs sur une marche de 10 : arrêt")
+		Equal(stop, "Climb", "pas de 15 studs sur une marche de 20 : arrêt")
 		Equal(d.pos, Vector2.zero, "n'a pas sauté la marche")
 		local climb = SnowmobileRules.Effective({ speedBonus = 0, abilities = { "Climb" } }, false)
 		local c = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
 		c.speed = 60
 		SnowmobileRules.Intent(c, 0, 1, 0)
-		Nil(SnowmobileRules.Step(c, 0, Snowmobile.MaxStepSeconds, climb, step), "Grimpe : passe")
+		Equal(
+			SnowmobileRules.Step(c, 0, Snowmobile.MaxStepSeconds, climb, step),
+			"Climb",
+			"Climb : sans effet (DEC-174)"
+		)
 		True(Snowmobile.ObstacleLowHeight < Snowmobile.ObstacleHeight, "m4 : rangée basse sous la rangée haute")
 	end)
 
@@ -823,8 +863,10 @@ return function(test: TestKit.TestFn)
 		Equal(after(nil, 0 / 0, "Climb"), "Climb", "NaN : inchangé")
 		Equal(after(nil, 0, ""), "")
 		Equal(ClientContract.PlayerAttributes.SnowmobileBlocked, "SnowmobileBlocked")
-		-- Cause du « s'arrête toute seule en montée » : sans Grimpe, la limite de pente est sous celle des pistes.
+		-- « S'arrête toute seule en montée » (tests du 12/12) : DEC-174, toutes les motoneiges montent les pistes (26 %).
 		local plain = SnowmobileRules.Effective(nil, false)
-		True(SnowmobileRules.ClimbLimit(plain) < 0.26, "pistes (26 %) trop raides sans Grimpe : message obligatoire")
+		True(SnowmobileRules.ClimbLimit(plain) > 0.26, "pistes (26 %) montées sans capacité")
+		local climb = SnowmobileRules.Effective({ speedBonus = 0, abilities = { "Climb" } }, false)
+		Equal(SnowmobileRules.ClimbLimit(plain), SnowmobileRules.ClimbLimit(climb), "Climb : sans effet")
 	end)
 end
