@@ -330,7 +330,10 @@ function HeritagePlayer.Begin(ctx: SceneContext, options: Rules.Options, device:
 	CinematicOverlay.Mount(playerGui)
 	CinematicOverlay.SetVisible(true)
 	CinematicOverlay.SetCover(0)
-	local skipLabel = (Strings :: any).Cinematic.Skip
+	-- Manette et clavier : la touche se MAINTIENT (Step, SkipHoldSeconds) ; l'indice le dit (tests du 12/12 : « Passer »
+	-- et un appui court sans effet = « impossible de passer »). Tactile : le bouton passe au premier appui.
+	local cinematicStrings = (Strings :: any).Cinematic
+	local skipLabel = if device == "Touch" then cinematicStrings.Skip else cinematicStrings.SkipHold
 	SequencePlayer.SetSkipHint(device, if typeof(skipLabel) == "string" then skipLabel else "Passer")
 	local ui = UiHider.Begin({ OVERLAY_NAME, FX_NAME }, ctx.world.valley)
 	local hider = PlayerHider.Begin()

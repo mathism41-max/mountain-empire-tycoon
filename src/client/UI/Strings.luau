@@ -796,6 +796,10 @@ Strings.Onboarding = deepFreeze({
 -- premier niveau) ; sous-tables pour les cinématiques d'histoire du chapitre 1 (CHAPITRE_01_HERITAGE.md §6).
 Strings.Cinematic = deepFreeze({
 	Skip = "Passer",
+	-- 2026-12-13 (tests du 12/12 « impossible de passer la cinématique ») : « L'héritage » se passe en MAINTENANT la
+	-- touche (HeritagePlayer, SkipHoldSeconds) ; l'indice disait « Passer » et un appui court ne faisait rien. Texte
+	-- PROVISOIRE du Lead, ui-ux à relire.
+	SkipHold = "Maintenir pour passer",
 	SkipHintPrefix = "Passer : ",
 	KeyGamepad = "Croix",
 	KeyKeyboard = "Espace",
