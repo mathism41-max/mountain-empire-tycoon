@@ -145,6 +145,7 @@ export type FeaturesConfig = {
 	Experiments: boolean,
 	InviteFriend: boolean,
 	BuildingColors: boolean,
+	MultiplicativeBuys: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -197,6 +198,11 @@ local Features: FeaturesConfig = table.freeze({
 	-- (UI/PaletteScreen.Open refuse) disparaissent côté client. Les couleurs déjà choisies par d'anciens profils restent
 	-- appliquées (le serveur relit `colors` à chaque création de modèle, rien n'est effacé). true rend l'ancien menu.
 	BuildingColors = false,
+	-- DEC-172 / DEC-173 (lot 1 de docs/design/BRANCHEMENT_DEC172.md, 2026-12-13) : achats qui multiplient la recette
+	-- (Utilities/MultRules, Config/EconomyMult). ÉTEINT : personne ne lit MultRules, l'économie reste celle d'aujourd'hui.
+	-- S'allume au lot 6 seulement, après les lots 2 et 3 (recette, prix), leur relecture QA (argent) et un Play ; sur le
+	-- place publié : accord du créateur.
+	MultiplicativeBuys = false,
 })
 
 return Features
