@@ -791,4 +791,40 @@ return function(test: TestKit.TestFn)
 			Equal((ClientContract.SnowmobileAttributes :: any)[name], name)
 		end
 	end)
+
+	-- Tests du 12/12 : motoneige chromée gagnée au coffre « jamais reçue » (débloquée, mais rien ne le disait).
+	test("Guidage : réplique « ta motoneige t'attend » (déblocage, arrivée, une fois par profil)", function()
+		local due = SnowmobileRules.ReadyLineDue
+		True(due(false, true, false, false), "débloquée pendant la session : dite")
+		True(due(false, true, true, false), "débloquée pendant la session : dite même si déjà vue")
+		True(due(nil, true, false, false), "déjà prête à l'arrivée, jamais vue : dite")
+		True(not due(nil, true, true, false), "déjà prête à l'arrivée, déjà vue : rien")
+		True(not due(true, true, false, false), "rien de neuf")
+		True(not due(nil, false, false, false), "pas prête : rien")
+		True(not due(false, false, false, false), "toujours pas prête : rien")
+		True(not due(false, true, false, true), "déjà montée dessus : rien")
+		-- La chromée débloque bien la motoneige (habillage "SkinSnowmob"), sans palier.
+		True(SnowmobileRules.IsUnlockedFor(0, { owned = { SnowmobChrome = true } }), "chromée possédée")
+		True(not SnowmobileRules.IsUnlockedFor(0, { owned = {} }), "rien possédé, palier 0")
+		local GuideSeenRules = require(ReplicatedStorage.Shared.Utilities.GuideSeenRules)
+		True(GuideSeenRules.IsGuide("GuideSnowmobile"), "guide sauvegardé")
+		Equal(GuideSeenRules.IndexOf("GuideSnowmobile"), 43, "ajouté à la fin (ordre figé)")
+		Equal(GuideSeenRules.IndexOf("HintTileBuild"), 42, "rangs précédents inchangés")
+	end)
+
+	test("Guidage : arrêt forcé publié au conducteur (SnowmobileBlocked)", function()
+		local after = SnowmobileRules.BlockedAfterStep
+		Equal(after("Climb", 0, ""), "Climb")
+		Equal(after("Edge", 0, "Climb"), "Edge")
+		Equal(after("Obstacle", 0, ""), "Obstacle")
+		Equal(after(nil, 0.4, "Climb"), "Climb", "presque à l'arrêt : gardé (pas de clignotement)")
+		Equal(after(nil, 12, "Climb"), "", "roule de nouveau : effacé")
+		Equal(after(nil, -5, "Obstacle"), "", "marche arrière : effacé")
+		Equal(after(nil, 0 / 0, "Climb"), "Climb", "NaN : inchangé")
+		Equal(after(nil, 0, ""), "")
+		Equal(ClientContract.PlayerAttributes.SnowmobileBlocked, "SnowmobileBlocked")
+		-- Cause du « s'arrête toute seule en montée » : sans Grimpe, la limite de pente est sous celle des pistes.
+		local plain = SnowmobileRules.Effective(nil, false)
+		True(SnowmobileRules.ClimbLimit(plain) < 0.26, "pistes (26 %) trop raides sans Grimpe : message obligatoire")
+	end)
 end

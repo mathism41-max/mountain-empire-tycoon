@@ -1871,6 +1871,10 @@ Strings.Story = deepFreeze({
 			-- U1 (DEC-111 n° 8, Services/EarlyMomentService) : Marcel offre le 1er coffre vers 18 min de jeu (texte PROVISOIRE,
 			-- ui-ux et narration à relire).
 			MarcelChest = "Tiens, {player}, un coffre de glace de la remise de Steve. Il est pour toi : voyons ce qu'il cache !",
+			-- 2026-12-13 (tests du 12/12 : motoneige gagnée au coffre « jamais reçue », on ne sait pas la sortir) :
+			-- Controllers/SnowmobileController, {key} = touche « Prendre la motoneige » (Rond / H). Texte PROVISOIRE du
+			-- Lead, ui-ux et narration à relire.
+			SnowmobileReady = "Ta motoneige t'attend, {player} ! {key} pour la sortir, où que tu sois dans ta vallée.",
 			-- Nouveau début (DEC-137 ; docs/narrative/NOUVEAU_DEBUT_TEXTES.md §2 v2, narrative-designer ; choix :
 			-- Utilities/MarcelRules.NextNewStart). Aucune touche nommée ; défilent seules (ligne du bas, UI/SubtitleBar).
 			N1 = "Te voilà, {player} ! Avance sur la plaque : la piste de Steve s'ouvre !",

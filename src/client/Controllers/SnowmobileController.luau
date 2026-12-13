@@ -18,6 +18,11 @@
 --   et du passager sont reposés LOCALEMENT sur les sièges de la copie à chaque image, juste avant la caméra
 --   (affichage seulement : le serveur garde la vraie position, rien n'est envoyé). Effets et sons de chaque copie :
 --   Controllers/SnowmobileFxController (Attach à la création de la copie, Detach avant sa destruction).
+-- - Guidage (2026-12-13, tests du 12/12 : motoneige chromée gagnée au coffre « jamais reçue », « on ne sait ni la
+--   sortir ni la ressortir », « elle s'arrête toute seule en montée ») : réplique de Marcel avec la touche (Rond / H)
+--   au déblocage pendant la session, ou à l'arrivée si le guide GuideSnowmobile n'a jamais été vu
+--   (SnowmobileRules.ReadyLineDue) ; arrêt forcé du serveur (attribut SnowmobileBlocked : pente trop raide, bord de
+--   la zone, obstacle) dit en un message, au plus toutes les BLOCKED_NOTICE_GAP s.
 -- - Textes : UI/Strings.Snowmobile (ui-ux) s'il existe, repli local sinon. Écran de conduite (vitesse, boutons
 --   tactiles) : à faire par l'ui-ux à partir de GetStatus / StateChanged.
 --
@@ -54,12 +59,15 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
+local GuideSeenRules = require(Utilities:WaitForChild("GuideSeenRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Ride = require(Types:WaitForChild("Ride"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local Snowmobile = require(Config:WaitForChild("Snowmobile"))
+local SnowmobileRules = require(Utilities:WaitForChild("SnowmobileRules"))
 
+local MarcelLine = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("MarcelLine"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
@@ -100,6 +108,11 @@ local STATUS_TICK = 0.25 -- s : relecture du décompte de la capacité pendant l
 local FRESH_SECONDS = 2 -- s : une copie créée si vite après l'apparition du modèle = démarrage (son)
 local SKIN_MENU_GRACE = 0.35 -- s : après la fermeture de l'écran des habillages, Rond / Triangle / Carré ignorés
 local SKIN_SEND_GAP = 0.4 -- s : écart minimal entre deux choix envoyés (le seau du serveur reste l'autorité)
+-- Guidage (2026-12-13, tests du 12/12) : réplique de Marcel « ta motoneige t'attend » (SnowmobileRules.ReadyLineDue).
+local READY_GUIDE = "GuideSnowmobile" -- Utilities/GuideSeenRules.Ids
+local READY_SETTLE = 8 -- s après DataState « Loaded » : le serveur publie SnowmobileReady faux puis vrai à l'arrivée
+local READY_REMIND_DELAY = 40 -- s de plus quand elle est déjà prête à l'arrivée (après la cinématique d'arrivée)
+local BLOCKED_NOTICE_GAP = 4 -- s entre deux messages d'arrêt forcé (pente, bord, obstacle)
 
 -- Textes de REPLI (définitifs : UI/Strings.Snowmobile de l'ui-ux, mêmes clés).
 local FALLBACK: { [string]: string } = table.freeze({
@@ -116,6 +129,10 @@ local FALLBACK: { [string]: string } = table.freeze({
 	Race = "Course en cours : la motoneige attendra.",
 	AbilityCooldown = "Encore {seconds} s avant de recommencer.",
 	AbilityNone = "Cette motoneige n'a pas de capacité.",
+	-- 2026-12-13 (tests du 12/12 « elle s'arrête toute seule en montée ») : attribut SnowmobileBlocked.
+	BlockedClimb = "Trop raide pour ta motoneige : prends la pente en biais.",
+	BlockedEdge = "Bout de la zone de conduite : fais demi-tour.",
+	BlockedObstacle = "Quelque chose bloque ta motoneige devant toi.",
 })
 
 local SnowmobileController = {}
@@ -138,6 +155,11 @@ local statusAt = 0
 local skinMenuOpen = false
 local skinMenuClosedAt = -math.huge
 local skinSentAt = -math.huge
+local readyBaseline: boolean? = nil -- SnowmobileReady relevé une fois la session posée
+local readyWatching = false
+local readyLineSaid = false
+local riddenThisSession = false
+local blockedNoticeAt = -math.huge
 
 -- Écran des habillages ouvert, ou fermé à l'instant (le Rond qui l'a fermé ne doit pas faire descendre).
 local function skinMenuBlocks(): boolean
@@ -569,7 +591,84 @@ end
 
 local function onStateChanged()
 	setRiding(state() ~= "")
+	if riding then
+		riddenThisSession = true
+	end
 	publishIfChanged()
+end
+
+-- ===== Guidage (2026-12-13, tests du 12/12) =====
+
+-- Arrêt forcé (attribut SnowmobileBlocked posé par le serveur) : dit pourquoi, au plus tous les BLOCKED_NOTICE_GAP s.
+local function onBlocked()
+	local value = player:GetAttribute(ATTR.SnowmobileBlocked)
+	if typeof(value) ~= "string" or value == "" or state() ~= "Driving" then
+		return
+	end
+	local now = os.clock()
+	if now - blockedNoticeAt < BLOCKED_NOTICE_GAP then
+		return
+	end
+	blockedNoticeAt = now
+	message(text(`Blocked{value}`), "info")
+end
+
+local function readyGuideSeen(): boolean
+	return GuideSeenRules.FromAttribute(player:GetAttribute(ATTR.GuidesSeen))[READY_GUIDE] ~= nil
+end
+
+-- Réplique de Marcel avec la touche (Rond / H), une fois par session ; « déjà vu » envoyé par la file des guides de
+-- SpotlightController (requis ici, à l'usage : pas de boucle de require au chargement). Tactile : aucune touche pour
+-- sortir la motoneige, rien n'est dit.
+local function sayReadyLine()
+	if readyLineSaid then
+		return
+	end
+	readyLineSaid = true
+	local device = InputController.GetDevice()
+	if device == "Touch" then
+		return
+	end
+	MarcelLine.Show("SnowmobileReady", { key = InputController.GetLabel("SnowmobileSummon", device) })
+	local ok, err = pcall(function()
+		local spotlight = require(script.Parent:WaitForChild("SpotlightController")) :: any
+		spotlight.MarkGuideSeen(READY_GUIDE, "Finished")
+	end)
+	if not ok then
+		warn(`[Snowmobile] guide {READY_GUIDE} non marqué vu : {err}`)
+	end
+end
+
+local function checkReadyLine()
+	if not readyWatching or readyLineSaid then
+		return
+	end
+	local now = player:GetAttribute(ATTR.SnowmobileReady) == true
+	if SnowmobileRules.ReadyLineDue(readyBaseline, now, readyGuideSeen(), riddenThisSession) then
+		sayReadyLine()
+	end
+	readyBaseline = now
+end
+
+-- Relevé de départ une fois le profil chargé et la session posée ; déjà prête : la réplique attend READY_REMIND_DELAY
+-- (arrivée, cinématique) puis vérifie de nouveau (pas montée entre-temps, guide toujours pas vu).
+local function watchReady()
+	task.spawn(function()
+		while player:GetAttribute(ATTR.DataState) ~= "Loaded" do
+			player:GetAttributeChangedSignal(ATTR.DataState):Wait()
+		end
+		task.wait(READY_SETTLE)
+		local first = player:GetAttribute(ATTR.SnowmobileReady) == true
+		readyBaseline = first
+		readyWatching = true
+		if SnowmobileRules.ReadyLineDue(nil, first, readyGuideSeen(), riddenThisSession) then
+			task.wait(READY_REMIND_DELAY)
+			local still = player:GetAttribute(ATTR.SnowmobileReady) == true
+			if SnowmobileRules.ReadyLineDue(nil, still, readyGuideSeen(), riddenThisSession) then
+				sayReadyLine()
+			end
+		end
+	end)
 end
 
 local function onActionResult(payload: unknown)
@@ -654,7 +753,12 @@ function SnowmobileController.Start()
 	end
 	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
 	player:GetAttributeChangedSignal(ATTR.SnowmobileState):Connect(onStateChanged)
-	player:GetAttributeChangedSignal(ATTR.SnowmobileReady):Connect(publishIfChanged)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileReady):Connect(function()
+		publishIfChanged()
+		checkReadyLine()
+	end)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileBlocked):Connect(onBlocked)
+	watchReady()
 	player:GetAttributeChangedSignal(ATTR.SnowmobileSpeed):Connect(publishIfChanged)
 	CollectionService:GetInstanceAddedSignal(Ride.Tag):Connect(addSmoother)
 	CollectionService:GetInstanceRemovedSignal(Ride.Tag):Connect(function(instance: Instance)

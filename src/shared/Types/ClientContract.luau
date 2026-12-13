@@ -313,6 +313,9 @@ local PlayerAttributes = table.freeze({
 	SnowmobileReady = "SnowmobileReady", -- boolean : « Prendre la motoneige » possible (drapeau allumé ET débloquée)
 	SnowmobileState = "SnowmobileState", -- string : "" (à pied) | "Driving" | "Passenger" (Types/Ride.RideState)
 	SnowmobileSpeed = "SnowmobileSpeed", -- number : vitesse du serveur (studs/s, entier, signée) pendant la conduite
+	-- string : dernier arrêt forcé du conducteur, "Climb" (pente trop raide) | "Edge" (bord de la zone) | "Obstacle",
+	-- "" quand elle roule (2026-12-13, tests du 12/12 « elle s'arrête toute seule » ; SnowmobileRules.BlockedAfterStep)
+	SnowmobileBlocked = "SnowmobileBlocked",
 	-- Écran des habillages (2026-12-11, Utilities/SnowmobileSkinRules.Publish ; lecture : UI/SnowmobileUi) :
 	SnowmobileSkinChoice = "SnowmobileSkinChoice", -- string : choix sauvegardé ("" automatique, "Origin", identifiant)
 	SnowmobileSkinActive = "SnowmobileSkinActive", -- string : habillage posé au PROCHAIN départ ("Origin" si aucun)

@@ -89,6 +89,9 @@ GuideSeenRules.Ids = table.freeze({
 	"HintTileMap",
 	"HintTileStation",
 	"HintTileBuild",
+	-- 43 (2026-12-13, tests du 12/12) : réplique de Marcel « ta motoneige t'attend » (Controllers/SnowmobileController,
+	-- SnowmobileRules.ReadyLineDue) : dite une fois par profil, et toujours au déblocage pendant une session.
+	"GuideSnowmobile",
 })
 
 assert(

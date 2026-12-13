@@ -558,6 +558,7 @@ local function setState(player: Player, state: RideState)
 		player:SetAttribute(PATTR.SnowmobileState, state)
 		if state == "" then
 			player:SetAttribute(PATTR.SnowmobileSpeed, 0)
+			player:SetAttribute(PATTR.SnowmobileBlocked, "")
 		end
 	end
 end
@@ -787,6 +788,17 @@ local function update(session: Session, now: number)
 	session.lastStep = now
 	local stop = SnowmobileRules.Step(session.drive, now, dt, session.effect, envOf(session))
 	session.lastStop = stop or session.lastStop
+	-- Tests du 12/12 (« elle s'arrête toute seule en montée ») : l'arrêt forcé est publié au conducteur, qui dit
+	-- pourquoi (pente trop raide, bord de la zone, obstacle). Effacé dès qu'elle roule de nouveau.
+	local blockedBefore = driver:GetAttribute(PATTR.SnowmobileBlocked)
+	local blocked = SnowmobileRules.BlockedAfterStep(
+		stop,
+		session.drive.speed,
+		if typeof(blockedBefore) == "string" then blockedBefore else ""
+	)
+	if blocked ~= blockedBefore then
+		driver:SetAttribute(PATTR.SnowmobileBlocked, blocked)
+	end
 	session.model:PivotTo(poseOf(session))
 	for _, rider in session.riders do
 		placeRider(session, rider)

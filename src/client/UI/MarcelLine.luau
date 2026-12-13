@@ -69,10 +69,14 @@ function MarcelLine.SetGate(fn: (() -> boolean)?)
 	end
 end
 
-function MarcelLine.Show(id: string)
+-- `values` (2026-12-13, facultatif) : autres « {clé} » à remplir (ex. { key = "Rond" } : touche de la motoneige).
+function MarcelLine.Show(id: string, values: { [string]: string | number }?)
 	local line = body(id)
 	if not started or line == nil then
 		return
+	end
+	if values then
+		line = Strings.Fill(line, values)
 	end
 	Notices.Voice(line, {
 		key = `Marcel:{id}`,

@@ -591,4 +591,34 @@ function SnowmobileRules.MaxStepStuds(config: Config?): number
 	return c.HardMaxSpeed * c.MaxStepSeconds
 end
 
+-- ===== Guidage (tests du 12/12 : motoneige gagnée au coffre « jamais reçue », « on ne sait pas la sortir ») =====
+
+-- Réplique de Marcel « ta motoneige t'attend, Rond pour la sortir » (Controllers/SnowmobileController) : à dire
+-- maintenant ? `before` : SnowmobileReady relevé une fois la session posée (nil : 1er relevé) ; `now` : valeur
+-- actuelle ; `seen` : guide « GuideSnowmobile » déjà vu (Utilities/GuideSeenRules) ; `ridden` : balade déjà faite.
+-- Débloquée PENDANT la session (coffre, palier 3) : toujours dite. Déjà prête au 1er relevé : dite si jamais vue.
+function SnowmobileRules.ReadyLineDue(before: boolean?, now: boolean, seen: boolean, ridden: boolean): boolean
+	if not now or ridden then
+		return false
+	end
+	if before == false then
+		return true
+	end
+	return before == nil and not seen
+end
+
+-- Arrêt forcé publié au conducteur (attribut Player SnowmobileBlocked) : valeur après un pas de conduite.
+-- `stop` : résultat de Step ; `speed` : vitesse après le pas ; `current` : valeur publiée. Un arrêt la pose ; elle
+-- n'est effacée ("") que quand la motoneige roule de nouveau (plus de ReleaseSpeed studs/s), pour ne pas clignoter.
+SnowmobileRules.BlockedReleaseSpeed = 1
+function SnowmobileRules.BlockedAfterStep(stop: StepStop?, speed: number, current: string): string
+	if stop ~= nil then
+		return stop
+	end
+	if speed == speed and math.abs(speed) > SnowmobileRules.BlockedReleaseSpeed then
+		return ""
+	end
+	return current
+end
+
 return table.freeze(SnowmobileRules)
