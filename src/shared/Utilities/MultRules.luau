@@ -22,6 +22,10 @@
 --   MultRules.Slot(key, config?): MultSlot?            -- place d'une clé (palier, rang, prix, multiplicateur)
 --   MultRules.PriceFor(key, config?): number?          -- prix de la Config (nil : clé inconnue)
 --   MultRules.Gain(revenue, key, config?): number      -- € par seconde ajoutés par cet achat (affichage, arrondi bas)
+--   MultRules.CustomerCredit(cents, renown?, spend, mult): number -- lot 2 : crédit client (VisitorService)
+--   MultRules.ApplyFactor(cents, mult): number         -- lot 2 : nuit d'hôtel, hôte VIP, « +x € » affichés
+-- Lot 2 : le serveur lit le facteur par EconomyService.GetMultFactor (cache) ; l'interrupteur et les prix sont dans
+-- Utilities/MultPrices (sans dépendance : lu par les règles de prix, lot 3).
 
 local AfterChalet = require(script.Parent.Parent.Config.AfterChalet)
 local AfterChaletRules = require(script.Parent.AfterChaletRules)
@@ -272,6 +276,28 @@ function MultRules.Gain(revenue: number, key: string, config: EconomyMultConfig?
 		return 0
 	end
 	return math.min(math.floor(gain), Limits.MaxCents)
+end
+
+-- Lot 2 : crédit « Customer » de VisitorService : recette × renommée (nil en v17) × dépense (CustomerSpend.Factor) ×
+-- achats multiplicatifs, entier arrondi en dessous, borné à Limits.MaxCents. `mult` = 1 (drapeau éteint) : EXACTEMENT
+-- le calcul d'avant (mêmes opérations, même ordre : valeurs au centime près, MultRules.spec).
+function MultRules.CustomerCredit(cents: number, renownFactor: number?, spend: number, mult: number): number
+	if finite(mult) and mult > 1 and cents > 0 then
+		return math.floor(math.min(cents * (renownFactor or 1) * spend * mult, Limits.MaxCents))
+	end
+	if (renownFactor == nil and spend == 1) or cents <= 0 then
+		return cents
+	end
+	return math.floor(math.min(cents * (renownFactor or 1) * spend, Limits.MaxCents))
+end
+
+-- Lot 2 : facteur des achats appliqué à un montant déjà calculé (nuit d'hôtel, hôte VIP, « +x € » affichés), arrondi en
+-- dessous, borné à Limits.MaxCents. `mult` <= 1 ou invalide, montant <= 0 ou invalide : montant rendu tel quel.
+function MultRules.ApplyFactor(cents: number, mult: number): number
+	if not (finite(mult) and mult > 1) or not finite(cents) or cents <= 0 then
+		return cents
+	end
+	return math.floor(math.min(cents * mult, Limits.MaxCents))
 end
 
 return table.freeze(MultRules)

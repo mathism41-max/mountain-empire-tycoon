@@ -63,7 +63,6 @@ local V1 = require(Shared.Types.V1)
 local V1Look = require(Shared.Config.V1Look)
 local V1Rules = require(Shared.Utilities.V1Rules)
 local SnowGuideRules = require(Shared.Utilities.SnowGuideRules)
-local SpendRules = require(Shared.Utilities.SpendRules)
 local V1Save = require(Shared.Utilities.V1Save)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
@@ -1091,7 +1090,8 @@ local function payNight(player: Player, dayIndex: number): number
 	-- Note de l'aube (GuideService : 0 avant la 1re visite -> occupation minimale) ; require à l'appel (aucun cycle).
 	local flakes = require(script.Parent.GuideService).GetFlakes(player) or 0
 	-- COFFRES_V7 §20.4 (m3) : radio, affiche et soir s'appliquent aussi à la nuit d'hôtel (1 drapeaux éteints).
-	local cents = SpendRules.Apply(V1Rules.HotelNightCents(hotel, flakes), CustomerSpend.ItemsFactor(player))
+	-- Lot 2 (DEC-172/173) : × achats multiplicatifs (drapeau éteint : SpendRules.Apply d'avant, inchangé).
+	local cents = CustomerSpend.ApplyItems(player, V1Rules.HotelNightCents(hotel, flakes))
 	if cents <= 0 then
 		return 0
 	end

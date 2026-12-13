@@ -125,6 +125,7 @@ local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NoteRules = require(Shared.Utilities.NoteRules)
@@ -589,13 +590,22 @@ local function shownCents(cents: number): number
 	return math.floor(math.min(cents * factor, Limits.MaxCents))
 end
 
+-- DEC-172 / DEC-173 (lot 2) : × facteur des achats multiplicatifs (CustomerSpend.MultFactor ; 1 drapeau éteint : calcul
+-- d'avant, MultRules.CustomerCredit). Les « +x € » affichés (shownCredit) le comptent aussi ; l'attribut IncomePerMinute
+-- (HUD, référence de l'hôte VIP et du hors ligne, plafond Limits.MaxOfflineRefCents) reste AVANT lui (décision de
+-- l'économie, EconomyMult.Items.IncomePerMinuteExcludesBonus) : l'interface le multiplie par l'attribut MultFactor.
 local function renownRevenue(player: Player, cents: number): number
-	local factor = EconomyService.GetRenownFactor(player)
-	local spend = CustomerSpend.Factor(player)
-	if (factor == nil and spend == 1) or cents <= 0 then
-		return cents
-	end
-	return math.floor(math.min(cents * (factor or 1) * spend, Limits.MaxCents))
+	return MultRules.CustomerCredit(
+		cents,
+		EconomyService.GetRenownFactor(player),
+		CustomerSpend.Factor(player),
+		CustomerSpend.MultFactor(player)
+	)
+end
+
+-- « +x € » affichés au-dessus des comptoirs et des petits endroits : shownCents × achats multiplicatifs (lot 2).
+local function shownCredit(player: Player, cents: number): number
+	return MultRules.ApplyFactor(shownCents(cents), CustomerSpend.MultFactor(player))
 end
 
 local function publishAttributes(sim: Sim)
@@ -649,6 +659,14 @@ local function publishAttributes(sim: Sim)
 	-- Accélération du 12/12 soir : le facteur du nouveau début entre à part (newStartFactor), hors du budget des passes
 	-- (permanentFactor, borné à Monetization.Budget.Permanent) ; R_ref le compte par CustomerSpend.Permanent.
 	local permanentSpend = CustomerSpend.Permanent(player)
+	-- DEC-172 / DEC-173 (lot 2) : facteur des achats dans la garde (nil drapeau éteint : formule d'avant) ; profil v17 :
+	-- R_ref × achats transmis pour largeCredit (EconomyService, MultLargeCreditCents).
+	local multFactor = CustomerSpend.MultFactor(player)
+	local multInput = if multFactor > 1 then multFactor else nil
+	local reference = if renownFactor
+		then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) * permanentSpend * (multInput or 1)
+		elseif multInput then EconomyRules.MultReferenceCents(playerLevel, multInput) * permanentSpend
+		else nil
 	EconomyService.SetEarnRateThreshold(
 		player,
 		EconomyRules.EarnRateThresholdCents({
@@ -662,8 +680,9 @@ local function publishAttributes(sim: Sim)
 			permanentFactor = CustomerSpend.ShopPermanent(player),
 			tempFactor = CustomerSpend.Temporary(player),
 			newStartFactor = CustomerSpend.NewStartFactor(),
+			multFactor = multInput,
 		}),
-		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) * permanentSpend else nil
+		reference
 	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- DEC-087 : recette des paliers de beauté par lieu, centimes par minute (5 dernières minutes ; affichage seulement).
@@ -793,12 +812,12 @@ local function announceSmallSales(sim: Sim, report: StepReport)
 	end
 	local sales: { [string]: number } = {}
 	for kind, count in report.smallSales do
-		sales[kind] = shownCents(count * VisitorRules.SmallSaleCents(sim.env, kind))
+		sales[kind] = shownCredit(sim.player, count * VisitorRules.SmallSaleCents(sim.env, kind))
 	end
 	Net.FireClient(
 		Network.Names.ProgressEvent,
 		sim.player,
-		{ kind = "SmallSales", sales = sales, cents = shownCents(report.smallCents) }
+		{ kind = "SmallSales", sales = sales, cents = shownCredit(sim.player, report.smallCents) }
 	)
 end
 
@@ -965,11 +984,12 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	end
 	-- Pièce discrète depuis le comptoir (REFONTE_UI §6 bis) : un seul message regroupé par passage (≈ 1 par seconde).
 	if report.staffCents > 0 then
-		Net.FireClient(
-			Network.Names.ProgressEvent,
-			player,
-			{ kind = "Coin", post = "Tickets", cents = shownCents(report.staffCents), count = report.servedStaff }
-		)
+		Net.FireClient(Network.Names.ProgressEvent, player, {
+			kind = "Coin",
+			post = "Tickets",
+			cents = shownCredit(player, report.staffCents),
+			count = report.servedStaff,
+		})
 	end
 	if report.earned > 0 then
 		ProgressService.Refresh(player)
@@ -1144,6 +1164,7 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		end
 	end
 	local income = VisitorRules.IncomePerMinute(state)
+	local multInfo = EconomyService.GetMultInfo(player)
 	return {
 		running = sim.running,
 		warmPlaced = sim.warmPlaced, -- retour sur sa station : skieurs simulés posés au réchauffage (nil : aucun)
@@ -1169,6 +1190,11 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		-- publiée dans l'attribut IncomePerMinute (HUD, = incomePerMinute × spendFactor).
 		spendFactor = CustomerSpend.NewStartFactor(),
 		customerFactor = CustomerSpend.Factor(player),
+		-- DEC-172 / DEC-173 (lot 2) : facteur des achats multiplicatifs (1 drapeau éteint), palier (nil éteint) ; le crédit
+		-- client = recette × customerFactor × multFactor. incomeShown reste AVANT le bonus (attribut IncomePerMinute).
+		multFactor = CustomerSpend.MultFactor(player),
+		multTier = if multInfo then multInfo.tier else nil,
+		multOwned = if multInfo then multInfo.owned else nil,
 		incomeShown = shownCents(income),
 		incomeText = `{Format.Money(income)}/min simulée`,
 		skiersWelcomed = profile.Data.stats.skiersWelcomed,
@@ -1410,7 +1436,7 @@ function VisitorService.ServeTicket(player: Player): number?
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)
-	return shownCents(paid) -- affichage « +x € » (CounterService) : × facteur du nouveau début, comme le HUD
+	return shownCredit(player, paid) -- « +x € » (CounterService) : × nouveau début (comme le HUD) × achats (lot 2)
 end
 
 -- ACCUEIL_10_MIN v1.4 (§14) : appelé par PadService APRÈS un achat validé par le serveur (aucune entrée client ici).

@@ -50,6 +50,15 @@
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   EconomyService.RefreshRenown(player)                   -- courbe B : palier et facteur recalculés (attributs)
 --   EconomyService.GetRenownFactor(player): number?        -- courbe B : facteur de recette client (nil en v17)
+--   EconomyService.GetMultFactor(player): number           -- DEC-172/173 : facteur des achats multiplicatifs (1 éteint)
+--   EconomyService.GetMultInfo(player): MultInfo?           -- idem, palier et achats comptés (MET_Debug) ; nil éteint
+--
+-- Achats multiplicatifs (DEC-172, DEC-173 D(a), lot 2 ; Features.MultiplicativeBuys, MultPrices.Enabled) : facteur déduit
+-- du profil (MultRules.Compute), gardé en cache, recalculé à la lecture après un débit ou un remboursement (l'objet est
+-- inscrit avant le débit : le facteur suivant le compte) et au plus tard toutes les MULT_STALE_SECONDS (démolition
+-- d'un objet offert, sans argent). Attributs MultTier et MultFactor (affichage, lot 5). Drapeau éteint : facteur 1,
+-- aucun calcul, aucun attribut, seuil largeCredit d'avant. Allumé, profil v17 : largeCredit = MultLargeCreditCents(R_ref)
+-- (R_ref posé par VisitorService avec le seuil earnRate).
 --
 -- Courbe B (DEC-093, ARGENT_QUI_ACCELERE §22 et §26.2 ; SEULEMENT pour un profil v18, `rn` présent, c.-à-d.
 -- EconomyRenown.Enabled = true au chargement ; un profil v17 suit exactement le chemin d'avant) :
@@ -72,6 +81,9 @@ local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomyTypes = require(Shared.Types.Economy)
 local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
+local MultPrices = require(Shared.Utilities.MultPrices)
+local MultRules = require(Shared.Utilities.MultRules)
+local MultTypes = require(Shared.Types.Mult)
 local RenownRules = require(Shared.Utilities.RenownRules)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local Signal = require(Shared.Utilities.Signal)
@@ -83,6 +95,8 @@ type DebitReason = EconomyTypes.DebitReason
 type MoneyReason = EconomyTypes.MoneyReason
 
 local EARN_WINDOW_SECONDS = 60
+-- Achats multiplicatifs : âge maximal du facteur en cache (démolition sans remboursement, changement hors argent).
+local MULT_STALE_SECONDS = 5
 local IS_STUDIO = RunService:IsStudio()
 
 local ATTR = ClientContract.PlayerAttributes
@@ -101,6 +115,17 @@ local thresholds: { [Player]: number } = {}
 local references: { [Player]: number } = {}
 -- Courbe B : facteur de recette client (RenownTier.Compute), recalculé par RefreshRenown ; absent pour un profil v17.
 local renownFactors: { [Player]: number } = {}
+-- Achats multiplicatifs (lot 2) : facteur en cache (MultRules.Compute), marqué après un débit ou un remboursement.
+local multCache: { [Player]: { info: MultTypes.MultInfo, at: number, dirty: boolean } } = {}
+-- Achats multiplicatifs, profil v17 : R_ref (centimes / min) posé avec le seuil, pour largeCredit.
+local multReferences: { [Player]: number } = {}
+
+local function markMultDirty(player: Player)
+	local entry = multCache[player]
+	if entry then
+		entry.dirty = true
+	end
+end
 
 local function recordAnomaly(userId: number, kind: string, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -163,6 +188,10 @@ function EconomyService.SetEarnRateThreshold(player: Player, cents: number, refe
 	thresholds[player] = cents
 	local profile = PlayerDataService.GetProfile(player)
 	local rn = if profile then profile.Data.rn else nil
+	-- Achats multiplicatifs (lot 2) : R_ref d'un profil v17 (largeCredit proportionnel), seulement drapeau allumé.
+	if rn == nil and MultPrices.Enabled() and referenceCents ~= nil and referenceCents == referenceCents then
+		multReferences[player] = if referenceCents > 0 then referenceCents else nil
+	end
 	if rn and referenceCents ~= nil and referenceCents == referenceCents and referenceCents > 0 then
 		references[player] = referenceCents
 		if not RenownRules.RefPlausible(referenceCents, rn.tier) then
@@ -238,8 +267,10 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		end
 		newBalance = applied
 	end
+	local multRef = if rn == nil and MultPrices.Enabled() then multReferences[player] else nil
 	local largeCreditCents = if rn
 		then RenownRules.LargeCreditCents(references[player] or 0)
+		elseif multRef then EconomyRules.MultLargeCreditCents(multRef)
 		else Economy.Guards.LargeCreditCents
 	-- Gains hors ligne : montant borné par leurs propres règles (OfflineRules : référence <= Limits.MaxOfflineRefCents,
 	-- 25 %, 2 h 30 au plus), versé une fois par chargement ; il dépasse toujours ce seuil, sans être une anomalie.
@@ -295,6 +326,9 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 	publish(player, newBalance, credited, reason)
 	if rn then
 		player:SetAttribute(ATTR.ReserveFull, newBalance >= Limits.MaxCents)
+	end
+	if reason == "Refund" then
+		markMultDirty(player) -- démolition remboursée : un objet en moins, facteur relu au prochain encaissement
 	end
 	return true
 end
@@ -502,6 +536,7 @@ function EconomyService.TryDebit(player: Player, cents: number, reason: DebitRea
 		data.stats.totalSpent = math.min(data.stats.totalSpent + cents, RenownRules.MaxSafe)
 	end
 	publish(player, newBalance, -cents, reason)
+	markMultDirty(player) -- achat : l'objet est déjà inscrit (état avant argent), facteur relu au prochain encaissement
 	if data.rn then
 		player:SetAttribute(ATTR.ReserveFull, false)
 		-- m4 : un achat peut ouvrir un palier ; l'objet acheté est inscrit dans le même pas synchrone que le débit (avant
@@ -574,6 +609,39 @@ function EconomyService.GetRenownFactor(player: Player): number?
 	return factor
 end
 
+-- Achats multiplicatifs (lot 2) : facteur recalculé d'après le profil (MultRules.Compute), attributs MultTier et
+-- MultFactor. nil (et cache vidé) si le drapeau est éteint ou le profil absent.
+function EconomyService.RefreshMult(player: Player): MultTypes.MultInfo?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not MultPrices.Enabled() then
+		multCache[player] = nil
+		return nil
+	end
+	local info = MultRules.Compute(profile.Data)
+	multCache[player] = { info = info, at = os.clock(), dirty = false }
+	player:SetAttribute(ATTR.MultTier, info.tier)
+	player:SetAttribute(ATTR.MultFactor, info.factor)
+	return info
+end
+
+-- Palier, facteur et achats comptés (MET_Debug) ; cache relu s'il est marqué ou trop vieux. nil drapeau éteint.
+function EconomyService.GetMultInfo(player: Player): MultTypes.MultInfo?
+	if not MultPrices.Enabled() then
+		return nil
+	end
+	local entry = multCache[player]
+	if entry == nil or entry.dirty or os.clock() - entry.at >= MULT_STALE_SECONDS then
+		return EconomyService.RefreshMult(player)
+	end
+	return entry.info
+end
+
+-- Facteur de recette des achats multiplicatifs (>= 1, jamais NaN) ; 1 drapeau éteint ou profil absent.
+function EconomyService.GetMultFactor(player: Player): number
+	local info = EconomyService.GetMultInfo(player)
+	return if info then info.factor else 1
+end
+
 -- ===== Cycle de vie =====
 
 -- Au chargement : solde de départ (une fois par sauvegarde) puis attribut Cents. Idempotent (appelé par
@@ -593,6 +661,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	end
 	player:SetAttribute(ATTR.Cents, data.cents)
 	EconomyService.RefreshRenown(player)
+	EconomyService.RefreshMult(player)
 end
 
 function EconomyService.Init() end
@@ -604,6 +673,8 @@ function EconomyService.Start()
 		thresholds[player] = nil
 		references[player] = nil
 		renownFactors[player] = nil
+		multCache[player] = nil
+		multReferences[player] = nil
 		warnedAnomalies[player.UserId] = nil
 	end)
 	-- Rattrapage : profils déjà chargés avant cette connexion (ordre des Start non garanti).

@@ -36,6 +36,12 @@ local PlayerAttributes = table.freeze({
 	-- niveau 48 de l'arche),
 	-- fiche du palier et annonce « s'éveillent » (ui-ux). Déjà compris dans RenownFactor : affichage seulement.
 	RenownQuarterPct = "RenownQuarterPct",
+	-- DEC-172 / DEC-173 (lot 2, EconomyService.RefreshMult ; posés SEULEMENT drapeau Features.MultiplicativeBuys allumé) :
+	-- palier des achats multiplicatifs (0..7, MultRules.TierOf) et facteur de recette (>= 1 : produit des sauts et des
+	-- bonus possédés, MultRules.Compute). IncomePerMinute reste AVANT ce facteur : € par seconde réels affichés =
+	-- IncomePerMinute / 60 × MultFactor (ui-ux, lot 5). Affichage seulement.
+	MultTier = "MultTier",
+	MultFactor = "MultFactor",
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
 	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)
 	EarnedBoostEndsAt = "EarnedBoostEndsAt", -- number : os.time() serveur de fin du boost gagné en cours (0 = aucun)

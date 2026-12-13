@@ -631,6 +631,10 @@ export type EarnRateInput = {
 	-- facteur permanent du nouveau début, en PRODUIT hors du budget des passes (permanentFactor reste borné à
 	-- Monetization.Budget.Permanent). Borné à [1, 2] ; nil = 1 (formule d'avant, inchangée).
 	newStartFactor: number?,
+	-- DEC-172 / DEC-173 (lot 2) : facteur des achats multiplicatifs (MultRules.Compute, EconomyService.GetMultFactor),
+	-- en PRODUIT de la référence et de la dépense, comme toute recette client. Borné à [1, 1e12] ; nil ou 1 = formule
+	-- d'avant, au centime près (drapeau Features.MultiplicativeBuys éteint : jamais transmis).
+	multFactor: number?,
 }
 
 local function finiteOr(value: number, fallback: number): number
@@ -656,6 +660,41 @@ function EconomyRules.TempSpendFactor(input: EarnRateInput): number
 	return math.clamp(finiteOr(input.tempFactor or 1, 1), 1, 2)
 end
 
+-- DEC-172 / DEC-173 : facteur des achats multiplicatifs, borné à [1, 1e12] (invalide -> 1).
+local MULT_MAX = 1e12
+function EconomyRules.MultSpendFactor(input: EarnRateInput): number
+	return math.clamp(finiteOr(input.multFactor or 1, 1), 1, MULT_MAX)
+end
+
+-- Facteur permanent complet de la garde : boutique × nouveau début, puis × achats multiplicatifs SEULEMENT s'il dépasse
+-- 1 (sinon le produit d'avant est rendu tel quel : mêmes flottants, même seuil au centime près).
+local function permanentOf(input: EarnRateInput): number
+	local permanent = EconomyRules.PermanentSpendFactor(input) * EconomyRules.NewStartSpendFactor(input)
+	local mult = EconomyRules.MultSpendFactor(input)
+	return if mult > 1 then permanent * mult else permanent
+end
+
+-- DEC-172 / DEC-173 (lot 2) : référence R_ref (centimes / min) d'un profil v17 quand les achats multiplicatifs sont
+-- allumés : R(N) × facteur des achats (même hypothèse que RenownReferenceCents). Sert à largeCredit (MultLargeCredit).
+function EconomyRules.MultReferenceCents(level: number, multFactor: number): number
+	local G = Economy.Guards.EarnRate
+	local n = math.clamp(math.floor(finiteOr(level, 1)), 1, 10_000)
+	local factor = math.clamp(finiteOr(multFactor, 1), 1, MULT_MAX)
+	return math.min(G.PerLevelCents * n * factor, RenownRules.MaxSafe)
+end
+
+-- Seuil « largeCredit » d'un profil v17, achats multiplicatifs allumés : max(seuil fixe d'avant, LargeCreditMinutes
+-- (40, valeur de l'économie pour la courbe B) × R_ref). Un remboursement de démolition ou une recette de plusieurs
+-- minutes reste sous le seuil ; R_ref invalide -> seuil fixe d'avant.
+function EconomyRules.MultLargeCreditCents(referenceCents: number): number
+	local ref = finiteOr(referenceCents, 0)
+	if ref <= 0 then
+		return Economy.Guards.LargeCreditCents
+	end
+	local minutes = EconomyRenown.Guards.LargeCreditMinutes
+	return math.max(Economy.Guards.LargeCreditCents, math.floor(math.min(minutes * ref, RenownRules.MaxSafe)))
+end
+
 -- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous le plancher (Guards.EarnedPerMinuteWarnCents),
 -- entrées invalides bornées.
 function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
@@ -668,11 +707,13 @@ function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
 	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax) * EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local permanent = EconomyRules.PermanentSpendFactor(input) * EconomyRules.NewStartSpendFactor(input)
+	local permanent = permanentOf(input)
 	local reference = G.PerLevelCents * level * permanent
 	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
-	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
+	-- Achats multiplicatifs (lot 2) : seuil borné à 2^53 - 1 (entier exact, jamais l'infini) ; sans eux, jamais atteint.
+	local threshold = math.min(G.Margin * peak + G.PrimesCents, RenownRules.MaxSafe)
+	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(threshold + 0.5))
 end
 
 -- Référence R_ref (centimes / min) de la garde en courbe B : R(N) de la formule d'avant × facteur de recette du profil.
@@ -699,7 +740,7 @@ function EconomyRules.RenownEarnRateThresholdCents(input: EarnRateInput): number
 		* EconomyRules.TempSpendFactor(input)
 	local nu = if input.night == true then G.NightFactor else 1
 	local h = if input.rush == true then G.RushFactor else 1
-	local permanent = EconomyRules.PermanentSpendFactor(input) * EconomyRules.NewStartSpendFactor(input)
+	local permanent = permanentOf(input)
 	local reference = EconomyRules.RenownReferenceCents(level, factor) * permanent
 	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * factor * permanent
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)

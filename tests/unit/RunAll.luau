@@ -270,6 +270,7 @@ local EXPECTED_SPECS = {
 	"WarmStart.spec", -- 2026-12-12 : retour sur sa station peuplée (VisitorRules.WarmStart), nouveau profil vide, aucun crédit
 	"PlayTest1212.spec", -- 2026-12-12 : test PS5 du créateur (files hors du guichet, point photo, cadeau, Marcel N9)
 	"MultRules.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 1, achats qui multiplient la recette (règles pures, drapeau éteint)
+	"MultIncome.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 2, recette et gardes × facteur ; éteint = calculs d'avant
 }
 
 return function(): boolean
