@@ -49,7 +49,7 @@
 -- celui du serveur (installation fixe : UpgradeRules.FixtureLevelPrice ; sinon « LVL:<genre>#<n> »). Drapeau éteint :
 -- rien ne change (mêmes positions, mêmes textes, mêmes prix).
 -- DEC-172 §4 (lot 4) : « Tout acheter (station) » (une intention StationBuyAll, sans argument ; une seule réponse), visible
--- après le carnet (phase « FreeBuild »), drapeau allumé ou non (prix du moment). Bouton en tête de la fenêtre, au-dessus
+-- après le carnet (phase « FreeBuild »), drapeau Features.MultiplicativeBuys ALLUMÉ seulement (éteint : rien ne change). Bouton en tête de la fenêtre, au-dessus
 -- des lignes (la fenêtre grandit de 52) ; PC et mobile : clic ou toucher. Manette : TRIANGLE MAINTENU 0,6 s, jauge de 12
 -- points autour de la pastille Triangle (« Réduire les mouvements » : texte « Garde Triangle appuyé… » à la place) ;
 -- relâché avant : « Tout acheter » de la ligne choisie (DEC-144). Avant le carnet, Triangle agit à la pression comme
@@ -592,7 +592,9 @@ local function refreshStation()
 	if win == nil or stationButton == nil then
 		return
 	end
-	local show = RefonteView.Phase() == "FreeBuild"
+	-- Version du soir (créateur) : bouton ET maintien de Triangle derrière Features.MultiplicativeBuys ; éteint, la
+	-- fenêtre ne grandit pas et Triangle agit à la pression (triangleDown -> buyAllSelected), comme avant.
+	local show = MultPrices.Enabled() and RefonteView.Phase() == "FreeBuild"
 	stationBadge.set(RefonteKit.Device(deps.input))
 	if show == stationShown then
 		return
@@ -931,7 +933,7 @@ end
 -- Triangle enfoncé, fenêtre ouverte. Avant le carnet : « Tout acheter » de la ligne tout de suite (comme avant).
 -- Après : maintien de STATION_HOLD s (jauge, ou texte en « Réduire les mouvements ») ; relâché avant : la ligne.
 local function triangleDown()
-	if not stationShown then
+	if not stationShown or not MultPrices.Enabled() then
 		buyAllSelected()
 		return
 	end
