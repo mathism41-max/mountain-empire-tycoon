@@ -44,6 +44,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
 local Features = require(Config:WaitForChild("Features"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local SpotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SpotRules"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
@@ -197,8 +198,10 @@ local function entryState(kind: string, open: boolean, cents: number?, status: a
 	if spec.category == "Decor" and num(ATTR.GiftsPending) > 0 then
 		return Strings.Visitors.Gift, C.Gold, false
 	end
-	local affordable = cents ~= nil and cents >= spec.cost
-	return Format.Money(spec.cost), if affordable then C.Snow else C.SignalText, false
+	-- DEC-172 (point 3) : prix de pose du serveur (SpotRules.BuildPrice = ConstructionRules : échelle drapeau allumé).
+	local price = SpotRules.BuildPrice(kind)
+	local affordable = cents ~= nil and cents >= price
+	return Format.Money(price), if affordable then C.Snow else C.SignalText, false
 end
 
 -- Fait défiler pour garder l'entrée choisie au centre.

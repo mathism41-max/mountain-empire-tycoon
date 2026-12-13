@@ -273,9 +273,13 @@ function SpotPads.OpenOffer()
 	end
 	local cents = RefonteView.Number(ATTR.Cents)
 	local kinds = table.clone(current.kinds)
+	-- DEC-172 (point 3) : prix de pose lu par la règle du serveur (SpotRules.BuildPrice : échelle drapeau allumé).
+	local function priceOf(kind: string): number
+		return if Buildings.Specs[kind] then SpotRules.BuildPrice(kind) else 0
+	end
 	table.sort(kinds, function(a: string, b: string): boolean
-		local okA = (Buildings.Specs[a] and Buildings.Specs[a].cost or 0) <= cents
-		local okB = (Buildings.Specs[b] and Buildings.Specs[b].cost or 0) <= cents
+		local okA = priceOf(a) <= cents
+		local okB = priceOf(b) <= cents
 		if okA ~= okB then
 			return okA
 		end
@@ -283,8 +287,7 @@ function SpotPads.OpenOffer()
 	end)
 	local entries = {}
 	for _, kind in kinds do
-		local spec = Buildings.Specs[kind]
-		local price = if spec then spec.cost else 0
+		local price = priceOf(kind)
 		table.insert(entries, {
 			text = `{displayName(kind)} · {RefonteView.MoneyShort(price)}`,
 			color = if cents >= price then GO else OFF,
