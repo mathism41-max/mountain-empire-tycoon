@@ -48,11 +48,21 @@
 -- genre seulement (MultRules ne compte que lui) ; un 2e téléski garde l'affichage d'avant. Prix du niveau suivant :
 -- celui du serveur (installation fixe : UpgradeRules.FixtureLevelPrice ; sinon « LVL:<genre>#<n> »). Drapeau éteint :
 -- rien ne change (mêmes positions, mêmes textes, mêmes prix).
+-- DEC-172 §4 (lot 4) : « Tout acheter (station) » (une intention StationBuyAll, sans argument ; une seule réponse), visible
+-- après le carnet (phase « FreeBuild »), drapeau allumé ou non (prix du moment). Bouton en tête de la fenêtre, au-dessus
+-- des lignes (la fenêtre grandit de 52) ; PC et mobile : clic ou toucher. Manette : TRIANGLE MAINTENU 0,6 s, jauge de 12
+-- points autour de la pastille Triangle (« Réduire les mouvements » : texte « Garde Triangle appuyé… » à la place) ;
+-- relâché avant : « Tout acheter » de la ligne choisie (DEC-144). Avant le carnet, Triangle agit à la pression comme
+-- avant. Réponse : un son, un message (« 37 améliorations achetées · 1,2 M € »), une étiquette « +x % » (hausse de
+-- MultFactor, drapeau allumé). Refus : texte clair par erreur (Strings.Refonte.Upgrades.Station.Errors).
+-- DEC-172 (lot 5, point 1) : objet qui n'est pas le premier de son genre (`secondary`) : CheckStep, PlanBuyAll et le
+-- niveau suivant au prix d'avant, comme le serveur.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -105,6 +115,11 @@ local ROW_H = 66
 local PANEL_W = 580
 local BAR_X, BAR_W, BAR_H = 56, 262, 16
 local BUY_W = 130
+-- DEC-172 §4 : « Tout acheter (station) » en tête (hauteur ajoutée à la fenêtre), maintien de Triangle à la manette.
+local BASE_H = 40 + MAX_LINES * ROW_H + 212
+local STATION_H = 52
+local STATION_HOLD = 0.6
+local RING_DOTS = 12
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
@@ -187,6 +202,15 @@ local REVEAL_DELAY = 0.05
 local REVEAL_CALM_SECONDS = 0.15
 -- Lot 5 (DEC-172) : « +x % » de la pastille envoyée, par ligne, lu à la réponse StepBuy.
 local sentPct: { [string]: string } = {}
+-- DEC-172 §4 : bouton de la station, jauge de maintien (points autour de la pastille Triangle), état du maintien.
+local stationButton: TextButton
+local stationBadge: RefonteKit.KeyBadge
+local stationDots: { Frame } = {}
+local stationShown = false
+local holdToken = 0
+local holding = false
+local holdValue: NumberValue? = nil
+local stationFactor: number? = nil -- MultFactor au moment de l'envoi (hausse montée par l'étiquette « +x % »)
 
 -- ===== Lecture de la station =====
 
@@ -526,28 +550,68 @@ end
 -- ou objet qui n'est pas le PREMIER de son genre, seul compté par MultRules), sinon palier et recette affichée.
 type MultView = { tier: number, income: number }
 
-local function multViewFor(target: Target): MultView?
-	local tier = player:GetAttribute(ATTR.MultTier)
-	if not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
-		return nil
+-- DEC-172 (lot 5, point 1) : l'objet n'est PAS le premier de son genre (MultRules.IsFirstOfKind côté serveur : plus
+-- petit identifiant parmi les bâtiments et remontées du genre) ; installation fixe (guichet, petits endroits) : jamais.
+local function isSecondary(target: Target): boolean
+	if UpgradeRules.FixtureIds[target.stepKind] ~= nil then
+		return false
 	end
-	if UpgradeRules.FixtureIds[target.stepKind] == nil then
-		for _, other in targets() do
-			if other.stepKind == target.stepKind and other.id < target.id then
-				return nil
-			end
+	for _, other in targets() do
+		if other.kind == target.kind and other.id < target.id then
+			return true
 		end
+	end
+	return false
+end
+
+local function multViewFor(target: Target, secondary: boolean): MultView?
+	local tier = player:GetAttribute(ATTR.MultTier)
+	if secondary or not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
+		return nil
 	end
 	return { tier = tier :: number, income = RefonteView.Income() }
 end
 
 -- Prix du niveau suivant, comme le serveur (lot 3) : installation fixe (guichet) par UpgradeRules.FixtureLevelPrice
 -- (UpgradeService.BuyLevel), autre objet par « LVL:<genre>#<n> » (EconomyRules.UpgradeCost). Drapeau éteint : fiche.
-local function levelPriceOf(target: Target, nextLevel: any, level: number): number
+local function levelPriceOf(target: Target, nextLevel: any, level: number, secondary: boolean): number
 	if UpgradeRules.FixtureIds[target.stepKind] ~= nil then
 		return UpgradeRules.FixtureLevelPrice(target.stepKind, nextLevel, level)
 	end
+	if secondary then
+		return nextLevel.price -- 2e objet du genre : prix d'avant (EconomyRules.UpgradeCost(…, secondary))
+	end
 	return MultPrices.PriceOr(MultPrices.LevelKey(target.kind, nextLevel.level), nextLevel.price)
+end
+
+-- ===== « Tout acheter » de la station (DEC-172 §4, lot 4) =====
+
+-- Bouton visible après le carnet : la fenêtre grandit de STATION_H et le corps descend d'autant (rien ne bouge avant).
+local function refreshStation()
+	local win = window
+	if win == nil or stationButton == nil then
+		return
+	end
+	local show = RefonteView.Phase() == "FreeBuild"
+	stationBadge.set(RefonteKit.Device(deps.input))
+	if show == stationShown then
+		return
+	end
+	stationShown = show
+	stationButton.Visible = show
+	win.frame.Size = UDim2.fromOffset(PANEL_W, BASE_H + (if show then STATION_H else 0))
+	win.body.Position = UDim2.fromOffset(20, 40 + (if show then STATION_H else 0))
+	win.body.Size = UDim2.new(1, -40, 1, -56 - (if show then STATION_H else 0))
+end
+
+-- Jauge du maintien : `share` (0..1) des points allumés autour de la pastille Triangle.
+local function paintDots(share: number)
+	local lit = math.floor(math.clamp(share, 0, 1) * RING_DOTS + 0.5)
+	for index, dot in stationDots do
+		local on = index <= lit
+		dot.BackgroundColor3 = if on then K.LevelFill else K.PaperShade
+		dot.BackgroundTransparency = if on then 0 else 0.35
+	end
 end
 
 -- Suit l'attribut Steps de l'objet ouvert (nil : plus rien à suivre).
@@ -571,6 +635,7 @@ function render()
 	if target == nil or win == nil then
 		return
 	end
+	refreshStation()
 	moveButton.Visible = SpotPads.CanMove(target.kind)
 	moveButton.Selectable = moveButton.Visible
 	colorsButton.Visible = canColor(paletteKind(target.kind))
@@ -619,7 +684,9 @@ function render()
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
 	-- DEC-166 : seules les lignes listées par le plan de dévoilement ont une place, serrées vers le haut.
 	local plan = planFor(target, spec, lines)
-	local mult = multViewFor(target) -- lot 5 : nil drapeau éteint (rien ne change)
+	-- Lot 5, point 1 : 2e objet du genre (prix d'avant) ; calculé drapeau allumé seulement (sans effet éteint).
+	local secondary = MultPrices.Enabled() and isSecondary(target)
+	local mult = multViewFor(target, secondary) -- lot 5 : nil drapeau éteint (rien ne change)
 	local slot = 0
 	for index, row in rows do
 		local line = spec.lines[index]
@@ -670,6 +737,7 @@ function render()
 				stars = stars,
 				discount = discount,
 				playerLevel = playerLevel, -- DEC-085 : portes de niveau du joueur (dameuse)
+				secondary = secondary,
 			})
 			if state == "Waiting" then
 				-- DEC-166 : ligne commencée dont la suite n'est pas encore dévoilée : « ? », hors du focus.
@@ -706,6 +774,7 @@ function render()
 					stars = stars,
 					discount = discount,
 					playerLevel = playerLevel,
+					secondary = secondary,
 				}, cents)
 				row.buyAll.Visible = true
 				row.buyAll.Text = if levels >= 1 then Strings.Fill(U.BuyAll, { n = levels }) else U.BuyAllNone
@@ -781,7 +850,7 @@ function render()
 		end
 		if full then
 			-- Lot 5 : prix lu comme le serveur (drapeau éteint : nextLevel.price, inchangé).
-			local levelPrice = levelPriceOf(target, nextLevel, level)
+			local levelPrice = levelPriceOf(target, nextLevel, level, secondary)
 			levelUp.Text =
 				`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(levelPrice)}`
 			levelUp.BackgroundColor3 = if cents >= levelPrice then B.Primary else B.Off
@@ -835,6 +904,69 @@ local function buyAllSelected()
 	end
 end
 
+-- DEC-172 §4 : une intention StationBuyAll (sans argument) ; le facteur d'avant sert à l'étiquette « +x % ».
+local function stationBuy()
+	if current == nil or not stationShown then
+		return
+	end
+	local factor = player:GetAttribute(ATTR.MultFactor)
+	stationFactor = if typeof(factor) == "number" and factor == factor then factor else nil
+	send("StationBuyAll")
+end
+
+-- Fin du maintien (relâché, déclenché, fenêtre fermée) : jauge vidée, texte d'origine.
+local function stopHold()
+	holding = false
+	holdToken += 1
+	if holdValue then
+		holdValue:Destroy()
+		holdValue = nil
+	end
+	paintDots(0)
+	if stationButton then
+		stationButton.Text = U.Station.Button
+	end
+end
+
+-- Triangle enfoncé, fenêtre ouverte. Avant le carnet : « Tout acheter » de la ligne tout de suite (comme avant).
+-- Après : maintien de STATION_HOLD s (jauge, ou texte en « Réduire les mouvements ») ; relâché avant : la ligne.
+local function triangleDown()
+	if not stationShown then
+		buyAllSelected()
+		return
+	end
+	stopHold()
+	holding = true
+	local token = holdToken
+	if Motion.IsCalm() then
+		stationButton.Text = U.Station.Hold
+	else
+		local value = Instance.new("NumberValue")
+		holdValue = value
+		value.Changed:Connect(function(share: number)
+			if holdToken == token then
+				paintDots(share)
+			end
+		end)
+		-- Barre de progression : linéaire (motion-design : seul cas où « Linear » convient).
+		TweenService:Create(value, TweenInfo.new(STATION_HOLD, Enum.EasingStyle.Linear), { Value = 1 }):Play()
+	end
+	task.delay(STATION_HOLD, function()
+		if holdToken == token and holding then
+			stopHold()
+			stationBuy()
+		end
+	end)
+end
+
+local function triangleUp()
+	if not holding then
+		return
+	end
+	stopHold()
+	buyAllSelected() -- appui court : « Tout acheter » de la ligne choisie (DEC-144)
+end
+
 local entryButton: (target: Target) -> GuiObject
 
 local function cycle(direction: number)
@@ -872,7 +1004,7 @@ local function build(playerGui: Instance)
 	screen.gui.Enabled = true
 	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(PANEL_W, 40 + MAX_LINES * ROW_H + 212), {
 		onTab = cycle,
-		onAlt = buyAllSelected, -- DEC-144 point 4 : Triangle = « Tout acheter » sur la ligne choisie
+		-- Triangle : géré ici (appui court = ligne, DEC-144 ; maintien 0,6 s = station, DEC-172 §4), pas par onAlt.
 		onClose = function()
 			current = nil
 			watch(nil)
@@ -882,10 +1014,56 @@ local function build(playerGui: Instance)
 			end
 			MultPop.Clear() -- lot 5 : aucune étiquette « +x % » ne survit à la fenêtre
 			table.clear(sentPct)
+			stopHold()
 		end,
 	}, true)
 	window = win
 	CarnetKit.DressWindow(win)
+	-- DEC-172 §4 : « Tout acheter (station) » en tête, au-dessus du corps (caché avant le carnet : refreshStation).
+	stationButton = RefonteKit.Button(win.frame, U.Station.Button, B.Go, {
+		Name = "StationBuyAll",
+		Position = UDim2.fromOffset(20, 44),
+		Size = UDim2.new(1, -40, 0, STATION_H - 8),
+		Visible = false,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(stationButton, false)
+	stationButton.Selectable = false -- manette : Triangle maintenu (la croix reste sur les lignes)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 48) }, stationButton)
+	stationBadge = RefonteKit.KeyBadge(stationButton, Enum.KeyCode.ButtonY, nil, {
+		Name = "Key",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, -24, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
+		ZIndex = 26,
+	})
+	CarnetKit.DressKeyBadge(stationBadge)
+	for index = 1, RING_DOTS do
+		local angle = (index - 1) / RING_DOTS * 2 * math.pi - math.pi / 2
+		local dot = make("Frame", {
+			Name = `Hold{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, math.cos(angle) * 17, 0.5, math.sin(angle) * 17),
+			Size = UDim2.fromOffset(5, 5),
+			BackgroundColor3 = K.PaperShade,
+			BackgroundTransparency = 0.35,
+			BorderSizePixel = 0,
+			ZIndex = 25,
+		}, stationBadge.frame) :: Frame
+		Components.corner(dot, 0.5)
+		table.insert(stationDots, dot)
+	end
+	stationButton.Activated:Connect(stationBuy)
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.ButtonY and win.isOpen() then
+			triangleDown()
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		if input.KeyCode == Enum.KeyCode.ButtonY then
+			triangleUp()
+		end
+	end)
 	for index = 1, MAX_LINES do
 		local frame = make("Frame", {
 			Name = `Line{index}`,
@@ -1456,6 +1634,7 @@ function UpgradePanel.AffordableCount(target: Target): number
 	local stars = RefonteView.Number(ATTR.Stars)
 	local playerLevel = RefonteView.Number(ATTR.Level)
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
+	local secondary = MultPrices.Enabled() and isSecondary(target) -- DEC-172 lot 5, point 1 (prix d'avant)
 	-- DEC-166 : seules les lignes dont la pastille suivante est visible comptent (pas de « 2 » pour une seule visible).
 	local plan = planFor(target, spec, lines)
 	local count = 0
@@ -1471,6 +1650,7 @@ function UpgradePanel.AffordableCount(target: Target): number
 			stars = stars,
 			discount = discount,
 			playerLevel = playerLevel,
+			secondary = secondary,
 		})
 		if ok and price and cents >= price then
 			count += 1
@@ -1520,6 +1700,41 @@ function UpgradePanel.OnResult(result: any)
 			Components.call(deps.hud, "Refuse", text)
 		end
 		task.delay(0.15, refreshRush)
+		return
+	end
+	if result.action == "StationBuyAll" then
+		-- DEC-172 §4 : UNE réponse par pression : un son, un message, une étiquette « +x % » (hausse de MultFactor).
+		local S = U.Station
+		local cost = if typeof(result.cost) == "number" then result.cost else 0
+		if result.ok then
+			local bought = if typeof(result.bought) == "number" then result.bought else 0
+			local template = if result.reason == "Funds"
+				then S.DoneFunds
+				elseif result.reason == "Max" then S.DoneMax
+				else S.Done
+			Feedback.Play("Upgrade", { gui = stationButton })
+			Components.call(deps.hud, "Toast", Strings.Fill(template, { n = bought, price = Format.MoneyShort(cost) }))
+			local before = stationFactor
+			task.delay(0.35, function() -- l'attribut MultFactor suit la réponse de quelques instants
+				local after = player:GetAttribute(ATTR.MultFactor)
+				if before and before > 0 and typeof(after) == "number" and after > before and stationButton.Visible then
+					local pct = MultDisplayRules.PercentText(after / before - 1)
+					MultPop.Play(stationButton, pct, UDim2.new(0.5, 0, 0, 4))
+				end
+			end)
+		else
+			local code = if typeof(result.error) == "string" then result.error else ""
+			local text = (S.Errors :: any)[code]
+			if code == "Funds" then
+				text = if cost > 0
+					then Strings.Fill(S.Errors.Funds, { price = Format.MoneyShort(cost) })
+					else S.Errors.FundsUnknown
+			end
+			Feedback.Play("Refuse", { gui = stationButton })
+			Components.call(deps.hud, "Refuse", if typeof(text) == "string" then text else Strings.RefonteError(code))
+		end
+		stationFactor = nil
+		task.delay(0.15, render)
 		return
 	end
 	if window == nil or not window.isOpen() then

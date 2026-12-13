@@ -2923,6 +2923,26 @@ Strings.Refonte = table.freeze({
 		BuyAll = "Tout acheter ×{n}",
 		BuyAllNone = "Tout acheter",
 		BuyAllDone = "{n} niveaux achetés · {price}",
+		-- DEC-172 §4 (lot 4, UI/UpgradePanel) : « Tout acheter » de TOUTE la station (après le carnet). Manette : Triangle
+		-- maintenu 0,6 s (appui court = ligne choisie) ; PC et mobile : le bouton. Une seule réponse du serveur.
+		Station = table.freeze({
+			Button = "Tout acheter (station)",
+			Hold = "Garde Triangle appuyé…", -- « Réduire les mouvements » : remplace la jauge pendant le maintien
+			Done = "{n} améliorations achetées · {price}",
+			DoneFunds = "{n} améliorations achetées · {price} · plus assez d'argent pour la suite",
+			DoneMax = "{n} améliorations achetées · {price} · appuie encore pour continuer",
+			Errors = table.freeze({
+				NotLoaded = "Ta station se charge encore, patiente un instant.",
+				NotOwner = "« Tout acheter » marche dans ta propre vallée.",
+				Phase = "« Tout acheter » s'ouvre avec le carnet de Steve.",
+				Busy = "Attends la fin de la scène pour tout acheter.",
+				Maintenance = "La station est en maintenance : réessaie dans un instant.",
+				Funds = "Pas assez d'argent : la moins chère coûte {price}.",
+				FundsUnknown = "Pas assez d'argent pour une amélioration.",
+				Cap = "Tout est déjà acheté : construis ou monte un niveau pour en ouvrir d'autres.",
+				Cooldown = "Un instant : réessaie dans 3 secondes.",
+			}),
+		}),
 		-- Compteur des lignes de plus de 10 pastilles (UI/StepBar).
 		StepCount = "{count} / {total}",
 		Max = "Au maximum",
