@@ -42,6 +42,10 @@ local HOLD_SECONDS = 120 -- attente maximale de la fin d'une cinématique
 local DING_GAP = 0.12 -- s entre deux sons d'un même encaissement regroupé
 local MARCEL_CHEST_MAX_WAIT = 300 -- s : au-delà, le coffre de Marcel est montré quand même (garde-fou)
 local MARCEL_CHEST_POLL = 0.25
+-- Tests du 12/12 (coffre de Marcel « reçu sans comprendre pourquoi ») : la scène du coffre attend que la réplique de
+-- Marcel soit à l'écran depuis MARCEL_LINE_LEAD s (avant : place souvent donnée tout de suite, attente relâchée avant les
+-- ICE_SETTLE s de ChestController -> coffre ouvert comme un coffre ordinaire, réplique après, place jamais rendue).
+local MARCEL_LINE_LEAD = 2.5
 
 local EarlyMomentController = {}
 
@@ -81,11 +85,21 @@ local function onMarcelChest()
 		if not NoveltyQueue.IsCurrent("MarcelChest") then
 			NoveltyQueue.Begin("MarcelChest") -- garde-fou atteint : montré quand même, la place est tenue
 		end
-		marcelChestWaiting = false
-		whenFree(function()
+		-- La réplique d'abord (après une cinématique, HOLD_SECONDS au plus), puis la scène du coffre : l'attente n'est
+		-- relâchée qu'ensuite, quoi qu'il arrive à la réplique (ChestController ouvre alors la scène de Marcel).
+		local deadlineFree = os.clock() + HOLD_SECONDS
+		while CinematicController.IsPlaying() and os.clock() < deadlineFree do
+			task.wait(0.5)
+		end
+		local ok, err = pcall(function()
 			Feedback.Play("Gift")
 			MarcelLine.Show("MarcelChest")
 		end)
+		if not ok then
+			warn(`[EarlyMoment] {err}`)
+		end
+		task.wait(MARCEL_LINE_LEAD)
+		marcelChestWaiting = false
 	end)
 end
 
