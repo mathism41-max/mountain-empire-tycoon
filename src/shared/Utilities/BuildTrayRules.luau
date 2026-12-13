@@ -266,7 +266,7 @@ function BuildTrayRules.BuildCards(input: TrayInput): { Card }
 								family = family,
 								state = "Soon",
 								action = "None",
-								price = spec.cost,
+								price = SpotRules.BuildPrice(kind),
 								recommended = false,
 								freeSpots = free,
 								condition = condition,
@@ -276,7 +276,9 @@ function BuildTrayRules.BuildCards(input: TrayInput): { Card }
 						not SpotRules.AtCap(input.buildings, kind)
 						and #SpotRules.BuildableKinds(context, family) > 0
 					then
-						local state: CardState = if input.cents >= spec.cost then "Available" else "TooExpensive"
+						local state: CardState = if input.cents >= SpotRules.BuildPrice(kind)
+							then "Available"
+							else "TooExpensive"
 						table.insert(cards, {
 							id = kind,
 							tab = "Build",
@@ -284,7 +286,7 @@ function BuildTrayRules.BuildCards(input: TrayInput): { Card }
 							family = family,
 							state = state,
 							action = "Spot",
-							price = spec.cost,
+							price = SpotRules.BuildPrice(kind),
 							recommended = false,
 							freeSpots = free,
 						})
@@ -425,7 +427,7 @@ function BuildTrayRules.DecorCards(input: TrayInput): { Card }
 		local count = countKind(input.buildings, kind)
 		local condition = lockCondition(input, kind)
 		local gift = input.giftsPending > 0 and spec.category == "Decor" -- comme BuildController (isGift)
-		local price = if gift then 0 else spec.cost
+		local price = if gift then 0 else SpotRules.BuildPrice(kind)
 		if condition ~= nil then
 			if soon == nil then
 				soon = {
@@ -434,7 +436,7 @@ function BuildTrayRules.DecorCards(input: TrayInput): { Card }
 					kind = kind,
 					state = "Soon",
 					action = "None",
-					price = spec.cost,
+					price = SpotRules.BuildPrice(kind),
 					recommended = false,
 					freeSpots = 0,
 					condition = condition,
@@ -447,7 +449,7 @@ function BuildTrayRules.DecorCards(input: TrayInput): { Card }
 				kind = kind,
 				state = "Built",
 				action = "None",
-				price = spec.cost,
+				price = SpotRules.BuildPrice(kind),
 				recommended = false,
 				freeSpots = 0,
 			})

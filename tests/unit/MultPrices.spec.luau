@@ -1,0 +1,280 @@
+--!strict
+-- MultPrices.spec : lot 3 de DEC-172 / DEC-173 (prix) : chaque clé de Config/EconomyMult est lue par la bonne règle de prix (pastille, niveau, poste, petit endroit, plaques V1, grand chalet, village, lotissement, après-chalet) drapeau allumé ; éteint, prix d'avant ; remboursement jamais au-dessus du payé, pas de boucle démolir-racheter rentable, 65e pastille refusée. Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local AfterChalet = require(Shared.Config.AfterChalet)
+local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
+local Buildings = require(Shared.Config.Buildings)
+local CrewRules = require(Shared.Utilities.CrewRules)
+local EconomyMult = require(Shared.Config.EconomyMult)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
+local EconomySummit = require(Shared.Config.EconomySummit)
+local EconomyVillage = require(Shared.Config.EconomyVillage)
+local MultPrices = require(Shared.Utilities.MultPrices)
+local RefonteSave = require(Shared.Utilities.RefonteSave)
+local SpotRules = require(Shared.Utilities.SpotRules)
+local SummitRules = require(Shared.Utilities.SummitRules)
+local TestKit = require(script.Parent.TestKit)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local V1Rules = require(Shared.Utilities.V1Rules)
+local VillageRules = require(Shared.Utilities.VillageRules)
+
+local Equal, True = TestKit.Equal, TestKit.True
+
+local HIGH = 1e6 -- niveau, étoiles, niveau du joueur : toutes les portes ouvertes
+
+-- Toutes les clés de la Config (ouvreurs compris), dans l'ordre.
+local function allKeys(): { string }
+	local keys: { string } = {}
+	for _, tier in (EconomyMult :: any).Tiers do
+		table.insert(keys, tier.Opener)
+		for _, key in tier.Keys do
+			table.insert(keys, key)
+		end
+	end
+	return keys
+end
+
+local function stepPrice(kind: string, line: string, n: number): (number?, string?)
+	local target = UpgradeRules.Target(kind)
+	if target == nil then
+		return nil, "genre"
+	end
+	local ok, refusal, price = UpgradeRules.CheckStep({
+		kind = kind,
+		line = line,
+		current = n - 1,
+		level = HIGH,
+		stars = HIGH,
+		discount = 0,
+		playerLevel = HIGH,
+	})
+	return if ok then price else nil, refusal
+end
+
+local function counterLevelPrice(kind: string, n: number): number?
+	local target = UpgradeRules.Target(kind)
+	for _, spec in if target then target.levels else {} do
+		if spec.level == n + 1 then
+			return UpgradeRules.FixtureLevelPrice(kind, spec, n)
+		end
+	end
+	return nil
+end
+
+local function blockIndex(id: string): number?
+	for index, block in EconomySummit.Blocks do
+		if block.id == id then
+			return index
+		end
+	end
+	return nil
+end
+
+local function plateSpec(id: string): any
+	for _, spec in EconomyVillage.Plates do
+		if spec.id == id then
+			return spec
+		end
+	end
+	return nil
+end
+
+-- Prix qu'une vraie règle du jeu demande pour la clé `key` (nil : clé non reliée ; message pour l'échec).
+local function rulePrice(key: string): (number?, string)
+	local prefix, rest = string.match(key, "^(%u+%d?):(.+)$")
+	if prefix == "UP" then
+		local kind, line, n = string.match(rest :: string, "^(%w+)/(%w+)#(%d+)$")
+		if kind == nil or line == nil or n == nil then
+			return nil, "forme UP"
+		end
+		if line == UpgradeRules.LevelLine then
+			return counterLevelPrice(kind, tonumber(n) :: number), "niveau d'installation"
+		end
+		local price, refusal = stepPrice(kind, line, tonumber(n) :: number)
+		return price, `pastille ({refusal})`
+	elseif prefix == "LVL" then
+		local kind, n = string.match(rest :: string, "^(%w+)#(%d+)$")
+		return EconomyRules.UpgradeCost(kind, (tonumber(n) :: number) - 1), "niveau d'objet"
+	elseif prefix == "CREW" then
+		local post, what = string.match(rest :: string, "^(%w+)/(%w+)")
+		if what == "Hire" then
+			return CrewRules.HirePrice(post :: string, {}), "embauche"
+		end
+		local trait, n = string.match(rest :: string, "^%w+/(%w+)#(%d+)$")
+		local record = { hired = true, paid = 0, traits = { [trait :: string] = (tonumber(n) :: number) - 1 } }
+		local ok, refusal, price = CrewRules.CheckTrain(post :: string, trait :: string, record :: any, {})
+		return if ok then price else nil, `qualité ({refusal})`
+	elseif prefix == "BUILD" then
+		return if Buildings.Specs[rest :: string] then SpotRules.BuildPrice(rest :: string) else nil, "construction"
+	elseif prefix == "V1" then
+		return V1Rules.PlatePrice(rest :: string), "plaque V1"
+	elseif prefix == "GC" then
+		local index = blockIndex(rest :: string)
+		return if index then SummitRules.BlockPrice(index) else nil, "bloc du grand chalet"
+	elseif prefix == "VIL" then
+		local spec = plateSpec(rest :: string)
+		return if spec then VillageRules.PlatePrice(spec) else nil, "plaque du village"
+	elseif prefix == "LOT" then
+		return VillageRules.LotPrice(tonumber(rest)), "lotissement"
+	elseif prefix == "AC" then
+		local chalet, n = string.match(rest :: string, "^(%a+)#(%d+)$")
+		local index = table.find(AfterChalet.Order, chalet)
+		return if index then AfterChaletRules.Price(index, tonumber(n) :: number) else nil, "après-chalet"
+	end
+	return nil, `préfixe sans règle de prix : {prefix}`
+end
+
+-- Genres d'objets dont le prix payé (`paid`) est remboursé à la démolition.
+local PAID_KINDS = { "Rental", "Cafe", "TBar", "Chair", "PhotoSpot", "SkiLockers", "KidsSledRun", "MulledWineStand" }
+
+return function(test: TestKit.TestFn)
+	test("drapeau éteint : chaque clé garde le prix d'avant (règles de prix au centime près)", function()
+		Equal(MultPrices.Enabled(), false, "drapeau")
+		for _, key in allKeys() do
+			Equal(MultPrices.PriceOr(key, 1_234), 1_234, key)
+			local price, what = rulePrice(key)
+			True(price ~= nil, `{key} : {what}`)
+			local kind, line, n = string.match(key, "^UP:(%w+)/(%w+)#(%d+)$")
+			local target = if kind then UpgradeRules.Target(kind) else nil
+			local spec = if target and line then UpgradeRules.Line(target, line) else nil
+			if spec then
+				Equal(price, UpgradeRules.Discounted(spec.steps[tonumber(n) :: number], 0), `{key} : prix de la fiche`)
+			end
+		end
+		Equal(
+			EconomyRules.UpgradeCost("TBar", 1),
+			EconomyRules.FullPrice("TBar", 2) - EconomyRules.FullPrice("TBar", 1)
+		)
+		for _, kind in Buildings.SpotOrder do
+			Equal(SpotRules.BuildPrice(kind), Buildings.Specs[kind].cost, kind)
+		end
+		for index, block in EconomySummit.Blocks do
+			Equal(SummitRules.BlockPrice(index), block.price, block.id)
+		end
+		for _, spec in EconomyVillage.Plates do
+			Equal(VillageRules.PlatePrice(spec), spec.price, spec.id)
+		end
+	end)
+
+	test("drapeau allumé : chaque clé de la Config est demandée à son prix par la règle du jeu", function()
+		MultPrices.WithEnabled(true, function()
+			local count = 0
+			for _, key in allKeys() do
+				local price, what = rulePrice(key)
+				Equal(price, MultPrices.Lookup(key), `{key} : {what}`)
+				count += 1
+			end
+			Equal(count, 219 + 7, "219 achats et 7 ouvreurs")
+		end)
+	end)
+
+	test("drapeau allumé : objets hors échelle (pastilles sans clé, styles) gardent leur prix", function()
+		MultPrices.WithEnabled(true, function()
+			local price = stepPrice("WelcomeSign", "Ads", 1)
+			local target = UpgradeRules.Target("WelcomeSign") :: any
+			local ads = UpgradeRules.Line(target, "Ads") :: any
+			Equal(price, UpgradeRules.Discounted(ads.steps[1], 0), "Ads#1 (Réveil)")
+			Equal(MultPrices.PriceOr("LOOK:Cafe#2", 77), 77, "apparence")
+			Equal(MultPrices.PriceOr("CARNET", 0), 0, "carnet")
+		end)
+	end)
+
+	test("65e pastille refusée (la sauvegarde garde 64 pastilles par ligne) ; la 64e passe", function()
+		Equal(UpgradeRules.MaxStepsPerLine, RefonteSave.Schema.MaxStepsPerLine, "même borne que la sauvegarde")
+		local steps = table.create(70, 10)
+		local config: any = {
+			Upgrades = { Test = { family = "Services", levels = {}, lines = { { id = "Long", steps = steps } } } },
+		}
+		local function check(current: number): (boolean, string?)
+			local ok, refusal = UpgradeRules.CheckStep({
+				kind = "Test",
+				line = "Long",
+				current = current,
+				level = 1,
+				stars = 0,
+				discount = 0,
+				playerLevel = 1,
+			}, config)
+			return ok, refusal
+		end
+		True((check(63)), "64e pastille")
+		local ok, refusal = check(64)
+		True(not ok and refusal == "Cap", "65e pastille : Cap")
+		ok, refusal = check(1_000)
+		True(not ok and refusal == "Cap", "au-delà : Cap")
+	end)
+
+	test("remboursement : jamais au-dessus du payé (drapeau éteint ou allumé, payé abîmé)", function()
+		for _, on in { false, true } do
+			MultPrices.WithEnabled(on, function()
+				for _, kind in PAID_KINDS do
+					for _, level in { 1, 2, 4 } do
+						for _, paid in { 0, 1, 999, 1e6, 4.2e9, 1e13, 2 ^ 53 } do
+							local refund = EconomyRules.RefundFor(kind, level, paid, false)
+							True(refund >= 0 and refund <= paid, `{kind} niv. {level} payé {paid} : {refund}`)
+							Equal(EconomyRules.RefundFor(kind, level, paid, true), 0, "objet offert")
+						end
+						Equal(EconomyRules.RefundFor(kind, level, 0 / 0, false), 0, "payé NaN")
+						Equal(EconomyRules.RefundFor(kind, level, -5, false), 0, "payé négatif")
+					end
+				end
+			end)
+		end
+	end)
+
+	test(
+		"drapeau allumé : un objet acheté aux prix de l'échelle est remboursé en entier (plafond relevé)",
+		function()
+			MultPrices.WithEnabled(true, function()
+				for _, kind in PAID_KINDS do
+					local raised = 0
+					for _, key in allKeys() do
+						local k = string.match(key, "^UP:(%w+)/")
+							or string.match(key, "^LVL:(%w+)#")
+							or string.match(key, "^BUILD:(%w+)$")
+						if k == kind then
+							local before: number? = nil
+							MultPrices.WithEnabled(false, function()
+								before = rulePrice(key)
+							end)
+							raised += math.max(0, (MultPrices.Lookup(key) :: number) - (before :: number))
+						end
+					end
+					local top = 99 -- borné au plus haut niveau défini (toutes les lignes comprises)
+					local ceilingBefore = EconomyRules.PaidCeiling(kind, top) :: number
+					local maxPaid = EconomyRules.MaxPaid(kind, top) :: number
+					True(maxPaid >= ceilingBefore + raised * (1 - 1e-12), `{kind} : plafond relevé de {raised}`)
+					local paid = ceilingBefore + raised
+					Equal(
+						EconomyRules.RefundFor(kind, top, paid, false),
+						math.floor(paid),
+						`{kind} : remboursé en entier`
+					)
+				end
+			end)
+		end
+	)
+
+	test("pas de boucle démolir puis racheter rentable (petits endroits de l'échelle)", function()
+		for _, on in { false, true } do
+			MultPrices.WithEnabled(on, function()
+				for _, kind in Buildings.SpotOrder do
+					local price = SpotRules.BuildPrice(kind)
+					local refund = EconomyRules.RefundFor(kind, 1, price, false)
+					True(refund <= price, `{kind} : remboursé {refund} <= payé {price}`)
+					-- Racheter coûte le même prix : un tour démolir + racheter ne rapporte jamais d'argent.
+					True(refund - SpotRules.BuildPrice(kind) <= 0, `{kind} : tour non rentable`)
+				end
+			end)
+		end
+		-- Payé à l'échelle puis drapeau éteint (retour en arrière) : remboursé au plus le payé.
+		local price: number = 0
+		MultPrices.WithEnabled(true, function()
+			price = SpotRules.BuildPrice("MulledWineStand")
+		end)
+		True(EconomyRules.RefundFor("MulledWineStand", 1, price, false) <= price, "drapeau éteint après coup")
+	end)
+end

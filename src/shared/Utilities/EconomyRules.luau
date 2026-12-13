@@ -11,6 +11,7 @@ local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Monetization = require(script.Parent.Parent.Config.Monetization)
+local MultPrices = require(script.Parent.MultPrices)
 local RenownRules = require(script.Parent.RenownRules)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 
@@ -270,9 +271,15 @@ type PriceOf = {
 	level: (kind: string, level: number, current: number) -> number,
 	step: (kind: string, line: string, index: number, current: number) -> number,
 	look: (lookId: string, index: number, current: number) -> number,
+	build: (kind: string, current: number) -> number, -- DEC-172 / DEC-173 : prix de pose (catalogue)
 }
 
+local function samePrice(_kind: string, current: number): number
+	return current
+end
+
 local CURRENT_PRICES: PriceOf = {
+	build = samePrice,
 	level = function(_kind: string, _level: number, current: number): number
 		return current
 	end,
@@ -287,6 +294,7 @@ local CURRENT_PRICES: PriceOf = {
 local RENOWN_UPGRADES = EconomyRenown.Upgrades :: { [string]: { [number]: number } }
 local RENOWN_LOOKS = EconomyRenown.Looks :: { [string]: { number } }
 local RENOWN_PRICES: PriceOf = {
+	build = samePrice,
 	level = function(kind: string, level: number, current: number): number
 		local entry = RENOWN_UPGRADES[`{kind}/Level{level}`]
 		return if entry and entry[1] then entry[1] else current
@@ -304,13 +312,36 @@ local RENOWN_PRICES: PriceOf = {
 	end,
 }
 
+-- DEC-172 / DEC-173 (lot 3) : plafond avec le plus haut de chaque chemin, prix d'avant OU prix de l'échelle
+-- (Config/EconomyMult, MultPrices.Lookup, drapeau ignoré ici : MaxPaid ne s'en sert que drapeau allumé). Un objet payé en
+-- partie aux prix d'hier, en partie à ceux de l'échelle, reste sous ce plafond : jamais rogné au chargement.
+local function withMult(current: number, key: string): number
+	local listed = MultPrices.Lookup(key)
+	return if listed ~= nil and listed > current then listed else current
+end
+
+local MULT_PRICES: PriceOf = {
+	level = function(kind: string, level: number, current: number): number
+		return withMult(current, MultPrices.LevelKey(kind, level))
+	end,
+	step = function(kind: string, line: string, index: number, current: number): number
+		return withMult(current, MultPrices.StepKey(kind, line, index))
+	end,
+	look = function(_lookId: string, _index: number, current: number): number
+		return current
+	end,
+	build = function(kind: string, current: number): number
+		return withMult(current, MultPrices.BuildKey(kind))
+	end,
+}
+
 -- genre -> plafond par niveau (indice 1..niveau le plus haut défini), avec les prix `price`.
 local function buildCeilings(price: PriceOf): { [string]: { number } }
 	local ceilings: { [string]: { number } } = {}
 	for kind, costs in LEVEL_COSTS do
 		local target = objectTarget(kind)
 		-- Pose.
-		local build = costs[1]
+		local build = price.build(kind, costs[1])
 		-- Niveaux 2..n : prix le plus haut des chemins.
 		local levelPrices: { [number]: number } = {}
 		local topLevel = #costs
@@ -391,6 +422,7 @@ end
 
 local PAID_CEILINGS = buildCeilings(CURRENT_PRICES)
 local RENOWN_PAID_CEILINGS = table.freeze(buildCeilings(RENOWN_PRICES))
+local MULT_PAID_CEILINGS = table.freeze(buildCeilings(MULT_PRICES))
 table.freeze(PAID_CEILINGS)
 
 -- S6-01 / DEC-054 : plafond calculé du prix payé au niveau `level` (voir PAID_CEILINGS) ; `level` absent : niveau le
@@ -412,6 +444,12 @@ end
 -- migration v17 -> v18 (prix payé = min(floor(paid × F), ce plafond)) et à MaxPaid quand la courbe B est active.
 function EconomyRules.RenownPaidCeiling(kind: unknown, level: number?): number?
 	return ceilingIn(RENOWN_PAID_CEILINGS, kind, level)
+end
+
+-- DEC-172 / DEC-173 (lot 3) : même plafond avec, pour chaque chemin, le plus haut du prix d'avant et du prix de l'échelle.
+-- MaxPaid ne le lit que drapeau Features.MultiplicativeBuys allumé.
+function EconomyRules.MultPaidCeiling(kind: unknown, level: number?): number?
+	return ceilingIn(MULT_PAID_CEILINGS, kind, level)
 end
 
 -- Règle E4-03 (GDD v1.2 §5) : borne appliquée à `paid` = max(plafond historique du genre, prix actuel). Pure.
@@ -437,6 +475,10 @@ function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 	if RenownRules.Enabled and EconomyRenown.Refunds.CeilingIsRenownPrice then
 		computed = math.max(computed, EconomyRules.RenownPaidCeiling(kind, levelNumber) or 0)
 	end
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle payés (drapeau allumé) : la borne monte, ne baisse jamais (E4-03).
+	if MultPrices.Enabled() then
+		computed = math.max(computed, EconomyRules.MultPaidCeiling(kind, levelNumber) or 0)
+	end
 	local key = CEILING_KEYS[kind :: string]
 	local ceiling = if key then (Economy.RefundCeilings :: any)[key] :: number? else nil
 	return EconomyRules.RefundBound(ceiling, math.max(current, computed))
@@ -455,7 +497,12 @@ function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
 	if level + 1 > Limits.MaxLevel then
 		return nil
 	end
-	return costs[level + 1]
+	local listed = costs[level + 1]
+	if listed == nil then
+		return nil
+	end
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« LVL:<genre>#<niveau> ») drapeau allumé ; éteint : Config.
+	return MultPrices.PriceOr(MultPrices.LevelKey(kind :: string, level + 1), listed)
 end
 
 -- Prix payé borné dans [0, bound] (entier). Renvoie (valeur bornée, corrigée ?). Pure (testée avec des bornes

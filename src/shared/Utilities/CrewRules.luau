@@ -5,6 +5,7 @@
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local EconomyVillage = require(script.Parent.Parent.Config.EconomyVillage)
+local MultPrices = require(script.Parent.MultPrices)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 
@@ -67,12 +68,14 @@ function CrewRules.IsOpen(post: string, context: OpenContext, config: Progressio
 end
 
 -- Prix d'embauche remisé (HireDiscount de l'arbre, plafonné), arrondi à 0,10 €. nil si poste inconnu.
+-- DEC-172 / DEC-173 (lot 3) : Config par défaut, drapeau allumé : prix de l'échelle (« CREW:<poste>/Hire ») s'il existe.
 function CrewRules.HirePrice(post: string, totals: { [string]: number }, config: ProgressionConfig?): number?
 	local spec = (config or DEFAULT).Staff[post]
 	if spec == nil then
 		return nil
 	end
-	return UpgradeRules.Discounted(spec.HireCost, totals.HireDiscount or 0)
+	local listed = if config == nil then MultPrices.PriceOr(MultPrices.HireKey(post), spec.HireCost) else spec.HireCost
+	return UpgradeRules.Discounted(listed, totals.HireDiscount or 0)
 end
 
 local function stepsOf(spec: Refonte.StaffPostConfig, trait: string): { number }?
@@ -107,7 +110,12 @@ function CrewRules.CheckTrain(
 	if current >= #steps then
 		return false, "Cap", nil, nil
 	end
-	return true, nil, UpgradeRules.Discounted(steps[current + 1], totals.StaffUpgradeDiscount or 0), current + 1
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« CREW:<poste>/<qualité>#<n> ») drapeau allumé, Config par défaut.
+	local listed = steps[current + 1]
+	if config == nil then
+		listed = MultPrices.PriceOr(MultPrices.TraitKey(post, trait, current + 1), listed)
+	end
+	return true, nil, UpgradeRules.Discounted(listed, totals.StaffUpgradeDiscount or 0), current + 1
 end
 
 -- Employés au poste : 1 + Renfort si embauché, 0 sinon.

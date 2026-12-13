@@ -19,6 +19,7 @@
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
 type ProgressionConfig = EconomyProgression.ProgressionConfig
@@ -146,9 +147,16 @@ function UpgradeRules.Discounted(price: number, discount: number): number
 	return math.max(10, math.floor(raw / 10 + 0.5) * 10)
 end
 
+-- DEC-172 / DEC-173 (lot 3) : borne de la sauvegarde (= RefonteSave.Schema.MaxStepsPerLine, contrôlé par
+-- MultPrices.spec) : une ligne garde au plus 64 pastilles ; la 65e est refusée "Cap" ici (sinon le chargement suivant
+-- la rognerait à 64 après l'avoir fait payer).
+UpgradeRules.MaxStepsPerLine = 64
+
 -- Pastille suivante d'une ligne : (accepté, refus, prix remisé, pastilles après l'achat).
--- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine), "Locked" (niveau du bâtiment, étoiles
--- ou, DEC-085, niveau du joueur sous la porte de la pastille ; niveau du joueur absent = sous la porte).
+-- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine ou 64 pastilles), "Locked" (niveau du
+-- bâtiment, étoiles ou, DEC-085, niveau du joueur sous la porte de la pastille ; niveau du joueur absent = sous la porte).
+-- DEC-172 / DEC-173 (lot 3) : Config par défaut et Features.MultiplicativeBuys allumé : prix de l'échelle
+-- (MultPrices, clé « UP:<genre>/<ligne>#<n> ») s'il existe, puis la remise de l'arbre ; éteint : prix d'avant.
 function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?): (boolean, string?, number?, number?)
 	local target = UpgradeRules.Target(context.kind, config)
 	if target == nil then
@@ -159,10 +167,14 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 		return false, "Invalid", nil, nil
 	end
 	local current = math.max(0, math.floor(context.current))
-	if current >= #line.steps then
+	if current >= #line.steps or current >= UpgradeRules.MaxStepsPerLine then
 		return false, "Cap", nil, nil
 	end
-	local price = UpgradeRules.Discounted(line.steps[current + 1], context.discount)
+	local listed = line.steps[current + 1]
+	if config == nil and MultPrices.Enabled() then
+		listed = MultPrices.PriceOr(MultPrices.StepKey(context.kind, line.id, current + 1), listed)
+	end
+	local price = UpgradeRules.Discounted(listed, context.discount)
 	if
 		(line.minLevel ~= nil and context.level < line.minLevel) or (line.stars ~= nil and context.stars < line.stars)
 	then
@@ -270,6 +282,12 @@ end
 -- DEC-068 : niveau d'une INSTALLATION FIXE (guichet d'Émile) = 1 + niveaux achetés, ligne "Level" de sa clé du champ
 -- `upgrades` (comme la ligne "Look" : aucun champ de sauvegarde de plus), borné par les niveaux de la fiche Config.
 UpgradeRules.LevelLine = "Level"
+
+-- DEC-172 / DEC-173 (lot 3) : prix du niveau suivant d'une installation fixe (guichet) : fiche `spec` de la Config, ou
+-- prix de l'échelle (clé « UP:<genre>/Level#<niveau actuel> » : niveaux achetés APRÈS l'achat) drapeau allumé.
+function UpgradeRules.FixtureLevelPrice(kind: string, spec: Refonte.UpgradeLevelSpec, level: number): number
+	return MultPrices.PriceOr(MultPrices.StepKey(kind, UpgradeRules.LevelLine, level), spec.price)
+end
 
 function UpgradeRules.FixtureLevel(target: UpgradeTargetSpec, lines: { [string]: number }?): number
 	local bought = if lines then lines[UpgradeRules.LevelLine] else nil

@@ -20,6 +20,7 @@
 local AfterChalet = require(script.Parent.Parent.Config.AfterChalet)
 local AfterChaletModels = require(script.Parent.Parent.Config.AfterChaletModels)
 local EconomyAfterChalet = require(script.Parent.Parent.Config.EconomyAfterChalet)
+local MultPrices = require(script.Parent.MultPrices)
 
 export type Side = "Ext" | "Int"
 export type Plate = { padId: string, chalet: number, piece: number, price: number }
@@ -166,9 +167,15 @@ function AfterChaletRules.Unlocked(ac: number, chalet: number, summitComplete: b
 	return false
 end
 
+-- DEC-172 / DEC-173 (lot 3) : drapeau allumé, prix de l'échelle (« AC:<chalet>#<morceau> ») s'il existe. Les styles
+-- (StylePrice) restent hors échelle.
 function AfterChaletRules.Price(chalet: number, piece: number): number?
 	local id = ORDER[chalet]
-	return if id then EconomyAfterChalet.Chalets[id].pieces[piece] else nil
+	local price = if id then EconomyAfterChalet.Chalets[id].pieces[piece] else nil
+	if price == nil then
+		return nil
+	end
+	return MultPrices.PriceOr(`AC:{id}#{piece}`, price)
 end
 
 -- ===== Plaques (« Refuge_<n> », « Lake_<n> », achetées par la Remote PadBuy) =====

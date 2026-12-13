@@ -271,6 +271,7 @@ local EXPECTED_SPECS = {
 	"PlayTest1212.spec", -- 2026-12-12 : test PS5 du créateur (files hors du guichet, point photo, cadeau, Marcel N9)
 	"MultRules.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 1, achats qui multiplient la recette (règles pures, drapeau éteint)
 	"MultIncome.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 2, recette et gardes × facteur ; éteint = calculs d'avant
+	"MultPrices.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 3, prix de l'échelle par clé, remboursements, 65e pastille
 }
 
 return function(): boolean

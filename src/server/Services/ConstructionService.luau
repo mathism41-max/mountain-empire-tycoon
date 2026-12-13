@@ -162,6 +162,7 @@ local LookRules = require(Shared.Utilities.LookRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local Net = require(Shared.Net)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local Network = require(Shared.Types.Network)
@@ -414,10 +415,11 @@ local function place(
 	end
 	-- Jalon 5 : décoration offerte en attente -> pose gratuite (fonds non vérifiés), marquée gifted.
 	local useGift = priceOverride == nil and restored == nil and spec.category == "Decor" and data.giftsPending > 0
+	-- DEC-172 / DEC-173 (lot 3) : prix catalogue de l'échelle (« BUILD:<genre> ») drapeau allumé ; éteint : fiche.
 	local price = if priceOverride ~= nil
 		then priceOverride
 		elseif useGift or landmark or restored ~= nil then 0
-		else spec.cost
+		else MultPrices.PriceOr(MultPrices.BuildKey(spec.kind), spec.cost)
 	-- Réparation d'un vestige : fonds contrôlés au prix de la réparation (CheckPlacement lit le prix du catalogue).
 	if priceOverride ~= nil and data.cents < priceOverride then
 		return false, "Funds", nil, priceOverride

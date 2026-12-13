@@ -385,7 +385,8 @@ function UpgradeService.BuyLevel(player: Player, objectId: unknown): (boolean, A
 	if nextLevel == nil then
 		return false, "Cap", nil, kind, level
 	end
-	local price = nextLevel.price
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« UP:<genre>/Level#<n> ») drapeau allumé ; éteint : fiche Config.
+	local price = UpgradeRules.FixtureLevelPrice(kind, nextLevel, level)
 	if not full then
 		return false, "Locked", price, kind, level
 	end

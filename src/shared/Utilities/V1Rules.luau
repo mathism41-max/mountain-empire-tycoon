@@ -20,6 +20,7 @@
 
 local Config = script.Parent.Parent.Config
 local EconomyAlpha = require(Config.EconomyAlpha)
+local MultPrices = require(script.Parent.MultPrices)
 local V1 = require(script.Parent.Parent.Types.V1)
 local SnowGuideRules = require(script.Parent.SnowGuideRules)
 local V1Save = require(script.Parent.V1Save)
@@ -91,6 +92,13 @@ function V1Rules.StepConfig(plate: string): V1StepConfig?
 	local step = V1.PlateStep[plate]
 	local config = if building then V1Rules.Config(building) else nil
 	return if config and step then config.Steps[step] else nil
+end
+
+-- DEC-172 / DEC-173 (lot 3) : prix d'achat d'une plaque (« V1:<plaque> » de l'échelle drapeau allumé, sinon la Config) ;
+-- nil si la plaque est inconnue.
+function V1Rules.PlatePrice(plate: string): number?
+	local stepConfig = V1Rules.StepConfig(plate)
+	return if stepConfig then MultPrices.PriceOr(`V1:{plate}`, stepConfig.Price) else nil
 end
 
 function V1Rules.HasPlate(v1: number, plate: V1PlateId): boolean
@@ -297,7 +305,7 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 				building = building,
 				step = owned + 1,
 				site = site,
-				price = stepConfig.Price,
+				price = V1Rules.PlatePrice(stepConfig.Plate :: string) :: number, -- DEC-172 / DEC-173 (lot 3)
 				state = if open then "Open" else "Locked",
 				condition = condition,
 			})
@@ -326,7 +334,8 @@ function V1Rules.CheckBuy(
 	if look == nil or stepConfig == nil or site > look.sites then
 		return false, "Invalid", nil, nil, nil
 	end
-	local price = stepConfig.Price
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« V1:<plaque> ») drapeau allumé ; éteint : prix de la Config.
+	local price = V1Rules.PlatePrice(plate) :: number
 	local owned = V1Rules.StepsOwned(v1, building)
 	if (step > 1 and owned >= 1 or baseBuilding(building) ~= nil) and site ~= V1Rules.SiteOf(v1, building) then
 		return false, "Invalid", price, nil, nil

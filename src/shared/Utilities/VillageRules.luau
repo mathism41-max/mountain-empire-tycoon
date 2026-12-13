@@ -24,6 +24,7 @@
 -- (anomalie lotOrphan).
 
 local EconomyVillage = require(script.Parent.Parent.Config.EconomyVillage)
+local MultPrices = require(script.Parent.MultPrices)
 
 type PlateSpec = EconomyVillage.VillagePlateSpec
 
@@ -324,11 +325,16 @@ function VillageRules.Visible(vg: number): { Plate }
 	return list
 end
 
+-- DEC-172 / DEC-173 (lot 3) : prix d'achat d'une plaque (« VIL:<plaque> » de l'échelle drapeau allumé, sinon la Config).
+function VillageRules.PlatePrice(spec: PlateSpec): number
+	return MultPrices.PriceOr(`VIL:{spec.id}`, spec.price)
+end
+
 -- Plaque la moins chère parmi les visibles (« Montrer »), nil si aucune.
 function VillageRules.Cheapest(vg: number): Plate?
 	local best: Plate? = nil
 	for _, entry in VillageRules.Visible(vg) do
-		if best == nil or entry.spec.price < best.spec.price then
+		if best == nil or VillageRules.PlatePrice(entry.spec) < VillageRules.PlatePrice(best.spec) then
 			best = entry
 		end
 	end
@@ -349,14 +355,15 @@ function VillageRules.CheckBuy(
 		return false, "Invalid", nil, nil
 	end
 	local i = index :: number
+	local price = VillageRules.PlatePrice(spec) -- DEC-172 / DEC-173 (lot 3)
 	if not VillageRules.IsOpen(vg) then
-		return false, "Locked", spec.price, nil
+		return false, "Locked", price, nil
 	end
 	if VillageRules.Has(vg, i) then
-		return false, "Owned", spec.price, nil
+		return false, "Owned", price, nil
 	end
 	if not VillageRules.PreviousOwned(vg, i) then
-		return false, "Locked", spec.price, nil
+		return false, "Locked", price, nil
 	end
 	local shown = false
 	for _, entry in VillageRules.Visible(vg) do
@@ -365,12 +372,12 @@ function VillageRules.CheckBuy(
 		end
 	end
 	if not shown then
-		return false, "Locked", spec.price, nil
+		return false, "Locked", price, nil
 	end
-	if typeof(cents) ~= "number" or cents ~= cents or cents < spec.price then
-		return false, "Funds", spec.price, site :: number
+	if typeof(cents) ~= "number" or cents ~= cents or cents < price then
+		return false, "Funds", price, site :: number
 	end
-	return true, nil, spec.price, site :: number
+	return true, nil, price, site :: number
 end
 
 -- Déplacement gratuit d'un grand bâtiment (§3.2 point 7, VillageMove) : bâtiment 1..5, site 1..2, 1re étape possédée,
@@ -393,6 +400,13 @@ end
 
 function VillageRules.Lot(n: unknown): LotSpec?
 	return if isInteger(n, 1, LOT_COUNT) then LOTS[n :: number] else nil
+end
+
+-- DEC-172 / DEC-173 (lot 3) : prix d'achat du lotissement n (« LOT:<n> » de l'échelle drapeau allumé, sinon la Config) ;
+-- nil si n est inconnu.
+function VillageRules.LotPrice(n: unknown): number?
+	local spec = VillageRules.Lot(n)
+	return if spec then MultPrices.PriceOr(`LOT:{n}`, spec.price) else nil
 end
 
 -- Village complet : les 25 plaques sont achetées (condition d'ouverture du 1er lotissement).
@@ -483,16 +497,17 @@ function VillageRules.CheckBuyLot(vg: number, vl: number, n: unknown, cents: unk
 		return false, "Invalid", nil
 	end
 	local lot = n :: number
+	local price = VillageRules.LotPrice(lot) :: number -- DEC-172 / DEC-173 (lot 3)
 	if hasBit(vl, lot) then
-		return false, "Owned", spec.price
+		return false, "Owned", price
 	end
 	if VillageRules.NextLot(vg, vl) ~= lot then
-		return false, "Locked", spec.price
+		return false, "Locked", price
 	end
-	if typeof(cents) ~= "number" or cents ~= cents or cents < spec.price then
-		return false, "Funds", spec.price
+	if typeof(cents) ~= "number" or cents ~= cents or cents < price then
+		return false, "Funds", price
 	end
-	return true, nil, spec.price
+	return true, nil, price
 end
 
 -- Assainissement de `vl` au chargement : (vl, problèmes). `raw` nil : 0 sans problème. Illisible -> 0 ("type") ;

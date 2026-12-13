@@ -12,6 +12,7 @@ local CustomizeRules = require(script.Parent.CustomizeRules)
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local HeritageRules = require(script.Parent.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local NewStartLayout = require(script.Parent.NewStartLayout)
 local Spots = require(script.Parent.Parent.Types.Spots)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -297,8 +298,17 @@ function SpotRules.AtCap(buildings: { Placed }, kind: string): boolean
 end
 
 -- Prix d'une construction (centimes) : prix imposé (bouton) ou fiche.
+-- DEC-172 / DEC-173 (lot 3) : drapeau allumé, prix de l'échelle (« BUILD:<genre> ») au lieu du prix de la fiche ; un
+-- bouton au sol garde son prix (palier 0, Réveil : prix inchangés). Éteint : prix d'avant.
+function SpotRules.BuildPrice(kind: string): number
+	return MultPrices.PriceOr(MultPrices.BuildKey(kind), Buildings.Specs[kind].cost)
+end
+
 local function priceOf(context: BuildContext, kind: string): number
-	return if context.price ~= nil then context.price else Buildings.Specs[kind].cost
+	if context.price ~= nil then
+		return context.price
+	end
+	return SpotRules.BuildPrice(kind)
 end
 
 -- Déblocage d'un genre (sans l'emplacement) : Phase, Locked. Le Réveil ne passe que par les boutons (fromPad).
@@ -448,7 +458,7 @@ function SpotRules.PlaqueOffers(context: BuildContext): { PlaqueOffer }
 		if #kinds > 0 and SpotRules.Occupant(context.buildings, spot.id) == nil then
 			local cheapest = math.huge
 			for _, kind in kinds do
-				cheapest = math.min(cheapest, Buildings.Specs[kind].cost)
+				cheapest = math.min(cheapest, SpotRules.BuildPrice(kind))
 			end
 			table.insert(offers, { spot = spot, kinds = kinds, price = cheapest })
 		end

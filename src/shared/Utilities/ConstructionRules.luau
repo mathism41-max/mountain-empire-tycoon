@@ -11,6 +11,7 @@ local BuildGeometry = require(script.Parent.BuildGeometry)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local EconomyRules = require(script.Parent.EconomyRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local Station = require(script.Parent.Parent.Types.Station)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -332,48 +333,50 @@ function ConstructionRules.CheckPlacement(
 		return false, "Invalid", nil
 	end
 	local spec = Buildings.Specs[kind :: string]
+	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« BUILD:<genre> ») drapeau allumé ; éteint : prix de la fiche.
+	local cost = MultPrices.PriceOr(MultPrices.BuildKey(spec.kind), spec.cost)
 	local p = Vector2.new(x :: number, z :: number)
 	local r = CustomizeRules.Turn(rot :: number, fineRot :: number?)
 	if spec.requiresOpen and not context.stationOpen and context.fromPad ~= true then
-		return false, "Locked", spec.cost
+		return false, "Locked", cost
 	end
 	if ConstructionRules.IsStarLocked(spec.kind, context.stars) then
-		return false, "Locked", spec.cost
+		return false, "Locked", cost
 	end
 	if ConstructionRules.AtCap(context.buildings, spec.kind) then
-		return false, "Cap", spec.cost
+		return false, "Cap", cost
 	end
 	if not ConstructionRules.InZone(context.zones, spec.kind, p, r) then
-		return false, "OutOfZone", spec.cost
+		return false, "OutOfZone", cost
 	end
 	local spawn = context.spawnPoint
 	if spawn ~= nil and ConstructionRules.TouchesSpawn(spec.kind, p, r, spawn) then
-		return false, "SpawnArea", spec.cost
+		return false, "SpawnArea", cost
 	end
 	if ConstructionRules.FindOverlap(context.buildings, spec.kind, p, r, nil) ~= nil then
-		return false, "Overlap", spec.cost
+		return false, "Overlap", cost
 	end
 	local avatars = context.avatars
 	if avatars ~= nil and ConstructionRules.CoversAvatar(spec.kind, p, r, avatars) then
-		return false, "OnAvatar", spec.cost
+		return false, "OnAvatar", cost
 	end
 	if context.checkReach and not ConstructionRules.WithinReach(context.reachFrom, { p }) then
-		return false, "TooFar", spec.cost
+		return false, "TooFar", cost
 	end
 	local heightAt = context.heightAt
 	if heightAt ~= nil then
 		local footing = ConstructionRules.MeasureFooting(spec.kind, p, r, heightAt)
 		if footing == nil then
-			return false, "OutOfZone", spec.cost
+			return false, "OutOfZone", cost
 		end
 		if footing.drop > World.MaxFootingDrop then
-			return false, "TooSteep", spec.cost
+			return false, "TooSteep", cost
 		end
 	end
-	if context.balance ~= nil and spec.cost > context.balance then
-		return false, "Funds", spec.cost
+	if context.balance ~= nil and cost > context.balance then
+		return false, "Funds", cost
 	end
-	return true, nil, spec.cost
+	return true, nil, cost
 end
 
 -- Remboursement d'une démolition (GDD §5) : DemolishRefundPercent (100 %) du prix payé, améliorations

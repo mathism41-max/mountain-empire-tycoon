@@ -15,6 +15,7 @@
 -- GARDÉ (on ne retire jamais un achat) et signalé ("orphan", anomalie summitOrphan) ; jamais de remboursement.
 
 local EconomySummit = require(script.Parent.Parent.Config.EconomySummit)
+local MultPrices = require(script.Parent.MultPrices)
 local Summit = require(script.Parent.Parent.Config.Summit)
 
 type BlockSpec = EconomySummit.SummitBlockSpec
@@ -312,11 +313,18 @@ function SummitRules.Visible(gc: number): { Plate }
 	return list
 end
 
+-- DEC-172 / DEC-173 (lot 3) : prix d'achat du bloc `index` (« GC:<bloc> » de l'échelle drapeau allumé, sinon la
+-- Config). Le choix de l'aménagement visible (Visible) garde l'ordre des prix de la Config.
+function SummitRules.BlockPrice(index: number): number
+	local block = EconomySummit.Blocks[index]
+	return MultPrices.PriceOr(`GC:{block.id}`, block.price)
+end
+
 -- Plaque la moins chère parmi les visibles (ligne d'objectif du HUD), nil si aucune.
 function SummitRules.Cheapest(gc: number): Plate?
 	local best: Plate? = nil
 	for _, entry in SummitRules.Visible(gc) do
-		if best == nil or entry.block.price < best.block.price then
+		if best == nil or SummitRules.BlockPrice(entry.index) < SummitRules.BlockPrice(best.index) then
 			best = entry
 		end
 	end
@@ -336,21 +344,21 @@ function SummitRules.CheckBuy(
 		return false, "Invalid", nil, nil
 	end
 	local i = index :: number
-	local block = EconomySummit.Blocks[i]
+	local price = SummitRules.BlockPrice(i) -- DEC-172 / DEC-173 (lot 3)
 	local state = SummitRules.Decode(gc)
 	if not state.discovered then
-		return false, "Locked", block.price, nil
+		return false, "Locked", price, nil
 	end
 	if hasBit(state.mask, i) then
-		return false, "Owned", block.price, nil
+		return false, "Owned", price, nil
 	end
 	if not SummitRules.RequiresMet(gc, i) then
-		return false, "Locked", block.price, nil
+		return false, "Locked", price, nil
 	end
 	local chosen: number
 	if state.mask == 0 then
 		if not isInteger(site, 1, #Summit.Sites) then
-			return false, "Invalid", block.price, nil
+			return false, "Invalid", price, nil
 		end
 		chosen = site :: number
 	else
@@ -363,12 +371,12 @@ function SummitRules.CheckBuy(
 		end
 	end
 	if not shown then
-		return false, "Locked", block.price, nil
+		return false, "Locked", price, nil
 	end
-	if typeof(cents) ~= "number" or cents < block.price then
-		return false, "Funds", block.price, chosen
+	if typeof(cents) ~= "number" or cents < price then
+		return false, "Funds", price, chosen
 	end
-	return true, nil, block.price, chosen
+	return true, nil, price, chosen
 end
 
 -- ===== Découverte et indice de Marcel =====
