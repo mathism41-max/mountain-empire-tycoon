@@ -28,6 +28,8 @@
 --   SpotlightRules.Pick(states, eligible): string?          -- aide à montrer (une seule)
 --   SpotlightRules.Ending(event): "Finished" | "Skipped" | nil  -- 2e argument de CinematicSeen (mesure)
 --   SpotlightRules.Persist(event, shownFor, persistSelf): (boolean, ending?)  -- « déjà vu » à envoyer au serveur ?
+--   SpotlightRules.TileKeys[id]: TileKey?                    -- bouton du HUD présenté : action et touches dessinées
+--   SpotlightRules.TileKeyNames(id): { string }              -- touches liées pendant l'aide (vide hors HintTile*)
 
 export type Form = "World" | "Ui"
 export type NotionSpec = {
@@ -193,6 +195,35 @@ function SpotlightRules.Persist(
 		return seen, nil
 	end
 	return false, nil
+end
+
+-- ===== Boutons du HUD présentés sur écran grisé (HintTile*) =====
+-- Bug des tests du 12/12 (« seule la Croix marche ») : la sélection de manette posée sur le bouton envoyait la croix
+-- directionnelle et R3 dans la navigation d'interface ; la touche DESSINÉE à côté du bouton ne faisait rien. Depuis le
+-- 2026-12-13, pour ces aides, la sélection n'est plus posée : la touche dessinée, Croix et la lettre du clavier sont
+-- liées au contexte « SpotlightUi » (action SpotlightTileKey) et font l'action du bouton (`action`, même action que
+-- dans le contexte Explore de Config/InputActions, contrôlé par tests/unit/Spotlight.spec).
+export type TileKey = {
+	action: "ToggleJournal" | "ToggleMap" | "ToggleStationPanel" | "ToggleBuild",
+	gamepad: string, -- nom de Enum.KeyCode (touche dessinée à côté du bouton)
+	keyboard: string, -- nom de Enum.KeyCode (lettre dessinée au clavier)
+}
+
+SpotlightRules.TileKeys = table.freeze({
+	HintTileJournal = table.freeze({ action = "ToggleJournal", gamepad = "DPadLeft", keyboard = "J" }) :: TileKey,
+	HintTileMap = table.freeze({ action = "ToggleMap", gamepad = "ButtonR3", keyboard = "M" }) :: TileKey,
+	HintTileStation = table.freeze({ action = "ToggleStationPanel", gamepad = "DPadUp", keyboard = "N" }) :: TileKey,
+	HintTileBuild = table.freeze({ action = "ToggleBuild", gamepad = "ButtonY", keyboard = "B" }) :: TileKey,
+}) :: { [string]: TileKey }
+
+-- Touches qui font l'action d'un bouton présenté (`id` : HintTile*) : touche dessinée, Croix, lettre du clavier.
+-- Liste vide pour toute autre aide (sélection de manette inchangée : Croix active le bouton éclairé).
+function SpotlightRules.TileKeyNames(id: string): { string }
+	local tile = SpotlightRules.TileKeys[id]
+	if tile == nil then
+		return {}
+	end
+	return { tile.gamepad, "ButtonA", tile.keyboard }
 end
 
 -- Une seule aide à la fois : une notion n'a le droit d'avancer vers « Shown » que si aucune autre n'est à l'écran.

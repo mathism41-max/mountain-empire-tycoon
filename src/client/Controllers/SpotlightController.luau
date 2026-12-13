@@ -45,6 +45,10 @@
 --   bouton vient d'apparaître, animé, au nouveau début ; écran grisé sur le bouton, sa touche dessinée (TILE_KEYS), une
 --   phrase (Strings.Spotlight), un appui pour passer. Fait = bouton activé. Cause du défaut : les aides d'interface
 --   existantes n'éclairaient qu'un bouton à l'intérieur d'un menu déjà ouvert.
+-- - Tests du 12/12 (« écran gris : seule la Croix marche », R3 et la croix directionnelle sans effet) : la sélection de
+--   manette posée sur le bouton du HUD envoyait ces touches dans la navigation d'interface. Depuis le 2026-12-13, pour
+--   les HintTile*, plus de sélection : la touche dessinée, Croix et la lettre sont liées à SpotlightTileKey (contexte
+--   SpotlightUi, Sink) et relaient l'action du bouton (SpotlightRules.TileKeys, InputAction:Fire).
 --
 -- API :
 --   SpotlightController.Request(id, target: GuiObject): boolean   -- écran : « ce bouton est là » (notion d'interface)
@@ -106,13 +110,17 @@ local PERSIST_SELF: { [string]: boolean } = {
 	HintTileStation = true,
 	HintTileBuild = true,
 }
--- Touche dessinée à côté du bouton présenté (mêmes touches que les médaillons de UI/RefonteHud).
-local TILE_KEYS: { [string]: { keyCode: Enum.KeyCode, letter: string } } = {
-	HintTileJournal = { keyCode = Enum.KeyCode.DPadLeft, letter = "J" },
-	HintTileMap = { keyCode = Enum.KeyCode.ButtonR3, letter = "M" },
-	HintTileStation = { keyCode = Enum.KeyCode.DPadUp, letter = "N" },
-	HintTileBuild = { keyCode = Enum.KeyCode.ButtonY, letter = "B" },
-}
+-- Touche dessinée à côté du bouton présenté (mêmes touches que les médaillons de UI/RefonteHud), lue dans
+-- Utilities/SpotlightRules.TileKeys (2026-12-13 : la même table lie ces touches pendant l'aide).
+local TILE_KEYS: { [string]: { keyCode: Enum.KeyCode, letter: string } } = {}
+for tileId, tile in SpotlightRules.TileKeys do
+	local okKey, keyCode = pcall(function(): any
+		return (Enum.KeyCode :: any)[tile.gamepad]
+	end)
+	if okKey and typeof(keyCode) == "EnumItem" then
+		TILE_KEYS[tileId] = { keyCode = keyCode :: Enum.KeyCode, letter = tile.keyboard }
+	end
+end
 
 type Target = { position: Vector3?, gui: GuiObject?, keyCode: Enum.KeyCode?, letter: string? }
 type SendEntry = { id: string, ending: string? }
@@ -341,8 +349,13 @@ end
 -- ===== Affichage =====
 
 -- "World" : Croix / Espace / Entrée passent (Sink) ; "Ui" : Espace / Entrée seulement (Croix active le bouton
--- sélectionné) ; nil : rien n'est pris.
-local function setSkipContext(mode: ("World" | "Ui")?)
+-- sélectionné) ; nil : rien n'est pris. `tileId` (2026-12-13) : bouton du HUD présenté (HintTile*) : sa touche
+-- dessinée, Croix et sa lettre sont liées à SpotlightTileKey (Utilities/SpotlightRules.TileKeyNames) ; sinon retirées.
+local function setSkipContext(mode: ("World" | "Ui")?, tileId: string?)
+	InputController.SetRuntimeKeys(
+		"SpotlightTileKey",
+		if mode == "Ui" and tileId ~= nil then SpotlightRules.TileKeyNames(tileId) else {}
+	)
 	InputController.SetContext("Spotlight", mode == "World")
 	InputController.SetContext("SpotlightUi", mode == "Ui")
 	if mode == nil then
@@ -376,11 +389,18 @@ local function show(id: string, target: Target)
 	local gui = target.gui
 	if spec.form == "Ui" and gui then
 		Spotlight.ShowUi(id, gui, target.keyCode, target.letter)
-		if InputController.GetDevice() == "Gamepad" then
+		-- Bouton du HUD présenté (2026-12-13) : AUCUNE sélection de manette (elle envoyait la croix directionnelle et R3
+		-- dans la navigation d'interface : seule la Croix marchait) ; ses touches sont liées par setSkipContext.
+		local tile = SpotlightRules.TileKeys[id] ~= nil
+		if InputController.GetDevice() == "Gamepad" and not tile then
 			GuiService.SelectedObject = gui
 		end
 		shownGui = gui
-		setSkipContext(if gui:IsA("GuiButton") then "Ui" else "World")
+		if tile then
+			setSkipContext("Ui", id)
+		else
+			setSkipContext(if gui:IsA("GuiButton") then "Ui" else "World")
+		end
 	elseif target.position then
 		Spotlight.ShowWorld(id, target.position, target.keyCode, target.letter)
 		shownGui = nil
@@ -547,7 +567,12 @@ local function tick()
 				end
 			end
 			-- Manette : la sélection reste sur le bouton éclairé (seul le trou répond).
-			if gui and InputController.GetDevice() == "Gamepad" and shownPhase == "Shown" then
+			if
+				gui
+				and InputController.GetDevice() == "Gamepad"
+				and shownPhase == "Shown"
+				and SpotlightRules.TileKeys[id] == nil
+			then
 				if GuiService.SelectedObject ~= gui then
 					GuiService.SelectedObject = gui
 				end
@@ -678,6 +703,34 @@ function SpotlightController.Start()
 		else
 			warn(`[Spotlight] Action {name} absente (Config/InputActions)`)
 		end
+	end
+	-- 2026-12-13 : touche dessinée, Croix ou lettre d'un bouton du HUD présenté : geste fait, touches rendues tout de
+	-- suite, puis l'action du bouton (même action que dans le contexte Explore : la carte s'ouvre sur R3, etc.).
+	local tileAction = InputController.GetAction("SpotlightTileKey")
+	if tileAction then
+		tileAction.Pressed:Connect(function()
+			local id = shown
+			local tile = if id then SpotlightRules.TileKeys[id] else nil
+			if id == nil or tile == nil or shownPhase ~= "Shown" then
+				return
+			end
+			requestDone[id] = true
+			setSkipContext(nil)
+			local forward = InputController.GetAction(tile.action)
+			if forward then
+				task.defer(function()
+					local okFire, errFire = pcall(function()
+						forward:Fire(true)
+						forward:Fire(false)
+					end)
+					if not okFire then
+						warn(`[Spotlight] {tile.action} non relayée : {errFire}`)
+					end
+				end)
+			end
+		end)
+	else
+		warn("[Spotlight] Action SpotlightTileKey absente (Config/InputActions)")
 	end
 	local ok, err = pcall(Net.OnClientEvent, Network.Names.ActionResult, function(result: unknown)
 		if typeof(result) == "table" and (result :: any).action == "CounterServe" and (result :: any).ok == true then

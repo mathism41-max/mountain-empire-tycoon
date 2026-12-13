@@ -268,4 +268,55 @@ return function(test: TestKit.TestFn)
 			Equal(uiKeys["KeyboardMouse:Return"], "SpotlightSkipKeys")
 		end
 	)
+
+	-- Tests du 12/12 (« écran gris : seule la Croix marche ») : la touche dessinée d'un bouton du HUD présenté fait
+	-- l'action du bouton. Les touches de SpotlightRules.TileKeys doivent être CELLES de l'action dans le contexte Explore.
+	test("Spotlight : boutons du HUD présentés, touche dessinée = touche de l'action Explore", function()
+		local contexts: { [string]: InputActions.ContextSpec } = {}
+		for _, context in InputActions.Contexts do
+			contexts[context.name] = context
+		end
+		local explore, ui = contexts.Explore, contexts.SpotlightUi
+		assert(explore and ui, "contextes Explore et SpotlightUi")
+		local exploreKeys: { [string]: { [string]: boolean } } = {}
+		for _, action in explore.actions do
+			local keys: { [string]: boolean } = {}
+			for _, binding in action.bindings do
+				if binding.key then
+					keys[binding.key] = true
+				end
+			end
+			exploreKeys[action.name] = keys
+		end
+		local tiles = 0
+		for _, notion in SpotlightRules.Notions do
+			local tile = SpotlightRules.TileKeys[notion.id]
+			if string.sub(notion.id, 1, 8) == "HintTile" then
+				assert(tile, `{notion.id} : touches du bouton`)
+				tiles += 1
+				local keys = exploreKeys[tile.action]
+				assert(keys, `{notion.id} : action {tile.action} dans Explore`)
+				True(keys[tile.gamepad] == true, `{notion.id} : {tile.gamepad} lié à {tile.action}`)
+				True(keys[tile.keyboard] == true, `{notion.id} : {tile.keyboard} lié à {tile.action}`)
+				local names = SpotlightRules.TileKeyNames(notion.id)
+				True(table.find(names, tile.gamepad) ~= nil, "touche dessinée liée pendant l'aide")
+				True(table.find(names, "ButtonA") ~= nil, "Croix fait toujours l'action")
+				True(table.find(names, tile.keyboard) ~= nil, "lettre du clavier liée")
+			else
+				Nil(tile, `{notion.id} : pas un bouton du HUD`)
+				Equal(#SpotlightRules.TileKeyNames(notion.id), 0, `{notion.id} : rien de lié`)
+			end
+		end
+		Equal(tiles, 4, "Quêtes, Carte, Améliorations, Construire")
+		-- Action sans liaison fixe dans SpotlightUi (posées en cours de jeu, retirées à la fermeture).
+		local found = false
+		for _, action in ui.actions do
+			if action.name == "SpotlightTileKey" then
+				found = true
+				Equal(#action.bindings, 0, "aucune liaison fixe")
+				Equal(action.type, "Bool")
+			end
+		end
+		True(found, "action SpotlightTileKey dans SpotlightUi")
+	end)
 end

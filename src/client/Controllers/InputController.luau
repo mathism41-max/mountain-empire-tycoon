@@ -15,6 +15,7 @@
 --   InputController.IsContextEnabled(name): boolean   -- (StartKitController : pas d'« Inspecter » sous une autre invite)
 --   InputController.GetState(name): any                  -- Bool : boolean ; Direction1D : number ; Direction2D : Vector2
 --   InputController.BindUIButton(name, button): boolean  -- bouton tactile du HUD lié à une action (InputBinding.UIButton)
+--   InputController.SetRuntimeKeys(name, keyNames)       -- liaisons posées en cours de jeu (vide : retirées)
 --   InputController.GetDevice(): Device                  -- "Gamepad" | "KeyboardMouse" | "Touch"
 --   InputController.DeviceChanged : Signal<(Device)>
 --   InputController.GetLabel(name, device): string       -- touches liées, en texte (aides du HUD)
@@ -280,6 +281,34 @@ function InputController.BindUIButton(name: InputActions.ActionName, button: Gui
 		warn(`[Input] Bouton tactile {button.Name} non lié à {name} : {err}`)
 	end
 	return ok
+end
+
+-- Liaisons posées en cours de jeu sur une action (2026-12-13, SpotlightController : touches du bouton présenté) :
+-- remplace les liaisons « Run » précédentes de l'action par `keyNames` (noms de Enum.KeyCode ; un nom inconnu est
+-- ignoré) ; liste vide = toutes retirées. Les liaisons de Config/InputActions ne sont jamais touchées.
+local runtimeBindings: { [string]: { InputBinding } } = {}
+
+function InputController.SetRuntimeKeys(name: InputActions.ActionName, keyNames: { string })
+	for _, binding in runtimeBindings[name] or {} do
+		binding:Destroy()
+	end
+	runtimeBindings[name] = nil
+	local action = actions[name]
+	if action == nil or #keyNames == 0 then
+		return
+	end
+	local created: { InputBinding } = {}
+	for index, keyName in keyNames do
+		local keyCode = resolveKeyCode(keyName)
+		if keyCode ~= nil then
+			local binding = Instance.new("InputBinding")
+			binding.Name = `{name}_Run_{index}`
+			binding.KeyCode = keyCode
+			binding.Parent = action
+			table.insert(created, binding)
+		end
+	end
+	runtimeBindings[name] = created
 end
 
 function InputController.GetDevice(): Device

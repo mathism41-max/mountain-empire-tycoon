@@ -202,6 +202,7 @@ export type ActionName =
 	| "RepairHold"
 	| "SpotlightSkip"
 	| "SpotlightSkipKeys"
+	| "SpotlightTileKey"
 	| "Inspect"
 	| "KidPassInspect"
 	| "KidPassClose"
@@ -667,6 +668,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "KeyboardMouse", key = "Space" },
 						{ device = "KeyboardMouse", key = "Return" },
 					},
+				},
+				{
+					-- 2026-12-13 (tests du 12/12, « seule la Croix marche ») : bouton du HUD présenté (HintTile*). AUCUNE
+					-- liaison fixe : Controllers/SpotlightController lie à l'affichage la touche dessinée, Croix et la
+					-- lettre du clavier (Utilities/SpotlightRules.TileKeyNames, InputController.SetRuntimeKeys) et les
+					-- retire à la fermeture ; l'appui fait l'action du bouton (ToggleMap, ToggleJournal…).
+					name = "SpotlightTileKey",
+					type = "Bool",
+					bindings = {},
 				},
 			},
 		},
