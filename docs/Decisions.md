@@ -1556,3 +1556,11 @@ Ce qui suit :
 - le creux du palier 0 (vers 3 min) à vérifier en Play ;
 - la migration de sauvegarde avec l'accord du créateur au moment voulu ;
 - une relecture par un 2e agent (argent).
+
+## DEC-173 — Variante D, puis la renaissance (2026-12-13, 12 h 38)
+- **Test du 14/12 au soir : la variante D**, sur les plafonds actuels (docs/design/ECONOMIE_DEC172_TABLEAU.md, section « Variante D », cas a). Elle reprend les paliers 1 à 4 de DEC-172 : 14,6 k €/s à 17 min et 1,4 Md €/s à 1 h. Ensuite, un achat toutes les 30 s environ, remboursé en 5 min au plus, et le contenu se finit vers 1 h 26. Elle remplace le reste de DEC-172 (paliers 5 à 9).
+- **Juste après : la renaissance.**
+  - Le créateur la voit comme « une 2e vallée » où tout va vite, avec un multiplicateur qu'on sent. Elle prévoit environ 70 min par boucle, des achats remboursés en moins de 5 min, et des récompenses visibles à chaque boucle (décors, titres, objets).
+  - On ne revoit ni l'histoire ni les cinématiques.
+  - À concevoir : son compteur sauvegardé exige une nouvelle version de schéma, donc l'accord du créateur.
+- **Plus tard (mise à jour) :** une suite de vallées sans fin (« monde infini »), pour ne pas retomber sur le même mur après quelques renaissances.
