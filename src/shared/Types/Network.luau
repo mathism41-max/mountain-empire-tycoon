@@ -69,6 +69,7 @@ export type RemoteName =
 	| "PadBuy"
 	| "StepBuy"
 	| "StepBuyAll"
+	| "StationBuyAll"
 	| "PostHire"
 	| "PostTrain"
 	| "CounterServe"
@@ -667,6 +668,16 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : acheter toutes les pastilles payables d'une ligne d'amélioration",
 	},
+	-- DEC-172 §4 (lot 4) : AUCUN argument. Le SERVEUR achète les pastilles de TOUTE la station (améliorations seulement,
+	-- jamais les plaques de nouveaux bâtiments), de la moins chère à la plus chère, une par une par le chemin de StepBuy
+	-- (vrais prix du moment, mêmes contrôles), au plus 200 (UpgradeRules.StationBuyMax), arrêt dès que le solde ne suffit
+	-- plus. Après le carnet seulement. 1 jeton, 1 toutes les 3 s. Une réponse ActionResult (bought, cost total, reason).
+	StationBuyAll = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 1 / 3 }),
+		description = "Client -> serveur : acheter toutes les améliorations payables de la station",
+	},
 	-- Client -> serveur : (post: "Tickets" | "Rental" | "Bar") embaucher l'employé d'un poste.
 	PostHire = {
 		kind = "RemoteEvent",
@@ -1195,6 +1206,7 @@ local NAMES = table.freeze({
 	PadBuy = "PadBuy" :: RemoteName,
 	StepBuy = "StepBuy" :: RemoteName,
 	StepBuyAll = "StepBuyAll" :: RemoteName,
+	StationBuyAll = "StationBuyAll" :: RemoteName,
 	PostHire = "PostHire" :: RemoteName,
 	PostTrain = "PostTrain" :: RemoteName,
 	CounterServe = "CounterServe" :: RemoteName,

@@ -227,6 +227,99 @@ function UpgradeRules.PlanBuyAll(
 	end
 end
 
+-- DEC-172 §4 (lot 4) : « Tout acheter » de la STATION (intention StationBuyAll, UpgradeService.BuyAllStation). Borne de
+-- sûreté côté serveur : au plus StationBuyMax pastilles par pression.
+UpgradeRules.StationBuyMax = 200
+
+-- Une ligne candidate : objet `id`, ligne `line`, prix des pastilles SUIVANTES dans l'ordre (StationLinePrices).
+export type StationLine = { id: number, line: string, prices: { number } }
+export type StationPick = { id: number, line: string, price: number }
+
+local function stationPrice(value: unknown): number?
+	if typeof(value) ~= "number" or value ~= value or value < 0 or value == math.huge or value ~= math.floor(value) then
+		return nil
+	end
+	return value
+end
+
+-- Prix des pastilles suivantes d'UNE ligne (CheckStep : prix du moment, drapeau allumé ou non, portes, plafond), tant
+-- que leur somme tient dans `cents`, plus la PREMIÈRE qui ne tient plus (pour l'arrêt "Funds" et son prix) ; au plus
+-- StationBuyMax. Le reste de la ligne ne peut pas entrer dans un plan au même solde : inutile de le lire.
+function UpgradeRules.StationLinePrices(context: StepContext, cents: number, config: ProgressionConfig?): { number }
+	local balance = if typeof(cents) == "number" and cents == cents then math.max(0, cents) else 0
+	local prices: { number } = {}
+	local step = table.clone(context)
+	local spent = 0
+	while #prices < UpgradeRules.StationBuyMax do
+		local ok, _, price, nextSteps = UpgradeRules.CheckStep(step, config)
+		local valid = if ok then stationPrice(price) else nil
+		if valid == nil or nextSteps == nil then
+			break
+		end
+		table.insert(prices, valid)
+		spent += valid
+		if spent > balance then
+			break
+		end
+		step.current = nextSteps
+	end
+	return prices
+end
+
+-- Plan PUR de la station : à chaque tour, la pastille de TÊTE la moins chère de toutes les lignes (une ligne s'achète
+-- dans l'ordre ; égalité : plus petit `id`, puis nom de ligne : déterministe). Arrêt : "Funds" dès que la moins chère
+-- dépasse le solde restant (aucune autre ne passerait ; 4e valeur = son prix), "Max" après `maxBuys` (StationBuyMax au
+-- plus, par défaut), "Done" quand plus rien n'est à acheter. Prix abîmé (NaN, infini, négatif, non entier) : la ligne
+-- s'arrête là. Renvoie (achats dans l'ordre, total, raison, prix refusé). Le serveur refait chaque achat par BuyStep.
+function UpgradeRules.PlanStation(
+	lines: { StationLine },
+	cents: number,
+	maxBuys: number?
+): ({ StationPick }, number, string, number?)
+	local wanted = if typeof(maxBuys) == "number" and maxBuys == maxBuys then maxBuys else UpgradeRules.StationBuyMax
+	local cap = math.clamp(math.floor(wanted), 0, UpgradeRules.StationBuyMax)
+	local balance = if typeof(cents) == "number" and cents == cents then math.max(0, cents) else 0
+	local heads: { number } = table.create(#lines, 1)
+	local picks: { StationPick } = {}
+	local total = 0
+	while true do
+		if #picks >= cap then
+			return picks, total, "Max", nil
+		end
+		local best: number? = nil
+		local bestPrice = 0
+		for index, entry in lines do
+			local price = if typeof(entry) == "table" and typeof(entry.prices) == "table"
+				then stationPrice(entry.prices[heads[index]])
+				else nil
+			if price == nil then
+				continue
+			end
+			local current = if best then lines[best] else nil
+			if
+				current == nil
+				or price < bestPrice
+				or (
+					price == bestPrice
+					and (entry.id < current.id or (entry.id == current.id and entry.line < current.line))
+				)
+			then
+				best, bestPrice = index, price
+			end
+		end
+		if best == nil then
+			return picks, total, "Done", nil
+		end
+		if bestPrice > balance then
+			return picks, total, "Funds", bestPrice
+		end
+		balance -= bestPrice
+		total += bestPrice
+		table.insert(picks, { id = lines[best].id, line = lines[best].line, price = bestPrice })
+		heads[best] += 1
+	end
+end
+
 -- Pastilles comptées pour la barre « Niveau n : x / N » d'un objet (lignes countsForLevel), plafonnées par ligne.
 function UpgradeRules.LevelSteps(target: UpgradeTargetSpec, lines: { [string]: number }): number
 	local count = 0

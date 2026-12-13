@@ -272,6 +272,7 @@ local EXPECTED_SPECS = {
 	"MultRules.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 1, achats qui multiplient la recette (règles pures, drapeau éteint)
 	"MultIncome.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 2, recette et gardes × facteur ; éteint = calculs d'avant
 	"MultPrices.spec", -- 2026-12-13 : DEC-172 / DEC-173 lot 3, prix de l'échelle par clé, remboursements, 65e pastille
+	"StationBuyAll.spec", -- 2026-12-13 : DEC-172 §4 lot 4, « Tout acheter » de la station (UpgradeRules.PlanStation)
 }
 
 return function(): boolean

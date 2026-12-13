@@ -106,6 +106,8 @@ local Analytics: AnalyticsConfig = table.freeze({
 		"GroupGiftGiven",
 		"OfflineReturn",
 		"ExperimentSeen",
+		-- DEC-172 §4 (lot 4) : « Tout acheter » de la station ; valeur = pastilles achetées, champ = raison de l'arrêt.
+		"StationBuyAll",
 	}),
 })
 

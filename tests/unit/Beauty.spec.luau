@@ -532,6 +532,7 @@ return function(test: TestKit.TestFn)
 				PadBuy = true,
 				StepBuy = true,
 				StepBuyAll = true, -- DEC-144 point 4 : objet et ligne seulement (UpgradeService.BuyAll)
+				StationBuyAll = true, -- DEC-172 §4 (lot 4) : aucun argument (UpgradeService.BuyAllStation)
 				PostHire = true,
 				PostTrain = true,
 				CounterServe = true,

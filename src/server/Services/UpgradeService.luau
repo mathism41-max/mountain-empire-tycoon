@@ -49,7 +49,19 @@
 --   Types/Network) : BuyStep répété sur CETTE ligne seulement (mêmes contrôles, vrai prix de chaque pastille, aucune
 --   remise de lot : même argent que les achats un par un), arrêt au premier refus ("Funds", "Cap", "Locked" = fin de la
 --   tranche ouverte…) ou après UpgradeRules.BuyAllMax (100) pastilles ; une seule réponse ActionResult (bought, cost).
--- Remote : StepBuy, StepBuyAll. Attribut de bâtiment : Steps.
+-- - DEC-172 §4 (lot 4) : intention StationBuyAll() SANS argument (débit : 1 jeton, 1 toutes les 3 s, Types/Network ;
+--   pression trop tôt : réponse "Cooldown"). UpgradeService.BuyAllStation : améliorations de TOUTE la station (les
+--   lignes de StepOptions : bâtiments et remontées posés ; jamais les plaques de nouveaux bâtiments, décision du
+--   créateur), plan pur UpgradeRules.PlanStation (moins chère d'abord, au plus StationBuyMax = 200, arrêt dès que le
+--   solde ne suffit plus), puis chaque pastille par BuyStep (vrais prix du moment, drapeau MultiplicativeBuys allumé ou
+--   non, portes, état avant argent, XP, quêtes ; débit atomique TryDebit : jamais de solde négatif). Refus avant tout
+--   achat : "NotLoaded", "NotOwner", "Phase" (Réveil : carnet non acheté, MultRules.OwnsKey "CARNET"), "Busy"
+--   (cinématique déclarée, SnowballService.IsInCinematic), "Maintenance". StepsChanged et attributs Steps REGROUPÉS :
+--   un par objet, à la fin (pas 200 reconstructions de modèles). Une seule réponse ActionResult (bought, cost, reason,
+--   xp). Analytics : TelemetryService.Gift "StationBuyAll" (pastilles, raison) ; compteurs GetStationBuyStats.
+--   UpgradeService.BuyAllStation(player): (bought, total, reason, xp, refusedPrice?)
+--   UpgradeService.GetStationBuyStats(): { presses, bought, spent, refusals }
+-- Remote : StepBuy, StepBuyAll, StationBuyAll. Attribut de bâtiment : Steps.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -69,10 +81,13 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local LiftService = require(script.Parent.LiftService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local SnowballService = require(script.Parent.SnowballService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type ActionError = any
@@ -84,6 +99,11 @@ local UpgradeService = {}
 UpgradeService.StepsChanged = Signal.new() :: Signal.Signal<Player, string>
 
 local cache: { [Player]: { [string]: number } } = {}
+
+-- DEC-172 §4 : achats regroupés de BuyAllStation (clé -> objet) : BuyStep n'y publie ni attribut ni StepsChanged.
+type BatchEntry = { objectId: number, record: any, shared: boolean }
+local batches: { [Player]: { [string]: BatchEntry } } = {}
+local stationStats = { presses = 0, bought = 0, spent = 0, refusals = {} :: { [string]: number } }
 
 -- Objet de la station (bâtiment ou remontée) : (fiche, genre).
 local function findObject(data: any, id: number): (any, string?)
@@ -281,14 +301,21 @@ function UpgradeService.BuyStep(
 		return false, "Funds", cost, nil, nil
 	end
 	cache[player] = nil
-	if record then
+	local sharedFixture = fixture == "SmallSpots" or fixture == "Groomer"
+	local batch = batches[player]
+	if batch then
+		-- DEC-172 §4 : publication et signal à la fin de BuyAllStation (flushBatch), un par objet.
+		batch[key] = { objectId = objectId, record = record, shared = sharedFixture }
+	elseif record then
 		publishSteps(player, objectId, record, newLines)
 	end
 	PlayerDataService.MarkDirty(player)
-	if fixture == "SmallSpots" or fixture == "Groomer" then
-		refreshSharedSteps(player) -- DEC-085 : aussi l'attribut Steps du garage (pastilles de la dameuse)
+	if batch == nil then
+		if sharedFixture then
+			refreshSharedSteps(player) -- DEC-085 : aussi l'attribut Steps du garage (pastilles de la dameuse)
+		end
+		UpgradeService.StepsChanged:Fire(player, key)
 	end
-	UpgradeService.StepsChanged:Fire(player, key)
 	local xp = ProgressService.Refresh(player)
 	-- Lot G1 : pastille payée (QUETES_V2 QJ04, QJ09). QA G1 M1 : une pastille d'OBJET (ajoutée à `paid`, remboursée à la
 	-- démolition) ne compte que si elle fait monter un record (ProgressService.FreshCount) : la racheter après une
@@ -305,14 +332,14 @@ end
 -- Pastilles achetables maintenant sur les bâtiments et remontées POSÉS (pas les installations fixes, réglées depuis leur
 -- panneau), au prix remisé : { kind, line, price }. Mêmes règles que BuyStep (sauf l'argent). Lecture seule (carte
 -- « Bon retour », Utilities/NextActionRules).
-function UpgradeService.StepOptions(player: Player): { { kind: string, line: string, price: number } }
-	local options: { { kind: string, line: string, price: number } } = {}
-	local profile = PlayerDataService.GetProfile(player)
-	-- QA m6 : profil en quarantaine -> aucune pastille conseillée (BuyStep la refuserait : "Maintenance").
-	if profile == nil or ConstructionService.IsInMaintenance(player) then
-		return options
-	end
-	local data = profile.Data
+-- Lignes d'amélioration des bâtiments et remontées POSÉS (pas les installations fixes), avec leur contexte CheckStep ;
+-- `visit(id, kind, line, context)` pour chacune. Ligne « Seats » du télésiège sautée sans ses 3 sections (règle de
+-- BuyStep). Sert à StepOptions et à BuyAllStation (DEC-172 §4) : une seule liste des pastilles de la station.
+local function eachStationLine(
+	player: Player,
+	data: any,
+	visit: (id: number, kind: string, line: string, context: UpgradeRules.StepContext) -> ()
+)
 	local treeTotals = ProgressService.GetTreeTotals(player)
 	local playerLevel = ProgressService.GetLevel(player)
 	for _, list in { data.station.buildings, data.station.lifts } :: { { any } } do
@@ -327,7 +354,10 @@ function UpgradeService.StepOptions(player: Player): { { kind: string, line: str
 			local lines = data.upgrades[UpgradeRules.KeyFor(record.id)] or {}
 			local discount = UpgradeRules.Discount(target.family, treeTotals)
 			for _, line in target.lines do
-				local ok, _, price = UpgradeRules.CheckStep({
+				if kind == "Chair" and line.id == "Seats" and (lines.Sections or 0) < 3 then
+					continue
+				end
+				visit(record.id, kind, line.id, {
 					kind = kind,
 					line = line.id,
 					current = lines[line.id] or 0,
@@ -336,15 +366,24 @@ function UpgradeService.StepOptions(player: Player): { { kind: string, line: str
 					discount = discount,
 					playerLevel = playerLevel,
 				})
-				if ok and kind == "Chair" and line.id == "Seats" and (lines.Sections or 0) < 3 then
-					ok = false
-				end
-				if ok and price ~= nil then
-					table.insert(options, { kind = kind, line = line.id, price = price })
-				end
 			end
 		end
 	end
+end
+
+function UpgradeService.StepOptions(player: Player): { { kind: string, line: string, price: number } }
+	local options: { { kind: string, line: string, price: number } } = {}
+	local profile = PlayerDataService.GetProfile(player)
+	-- QA m6 : profil en quarantaine -> aucune pastille conseillée (BuyStep la refuserait : "Maintenance").
+	if profile == nil or ConstructionService.IsInMaintenance(player) then
+		return options
+	end
+	eachStationLine(player, profile.Data, function(_id, kind, line, context)
+		local ok, _, price = UpgradeRules.CheckStep(context)
+		if ok and price ~= nil then
+			table.insert(options, { kind = kind, line = line, price = price })
+		end
+	end)
 	return options
 end
 
@@ -562,6 +601,144 @@ local function onStepBuyAll(player: Player, objectIdArg: unknown, lineArg: unkno
 	)
 end
 
+-- DEC-172 §4 : publie les achats regroupés de BuyAllStation : attribut Steps (et prix payé) une fois par objet, lignes
+-- communes une fois, puis StepsChanged une fois par clé (ordre des clés trié : déterministe).
+local function flushBatch(player: Player, batch: { [string]: BatchEntry })
+	local keys: { string } = {}
+	for key in batch do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	local profile = PlayerDataService.GetProfile(player)
+	local shared = false
+	for _, key in keys do
+		local entry = batch[key]
+		if entry.record and profile then
+			publishSteps(player, entry.objectId, entry.record, profile.Data.upgrades[key] or {})
+		end
+		shared = shared or entry.shared
+	end
+	if shared then
+		refreshSharedSteps(player)
+	end
+	for _, key in keys do
+		UpgradeService.StepsChanged:Fire(player, key)
+	end
+end
+
+local function countStation(reason: string, bought: number, total: number)
+	stationStats.presses += 1
+	stationStats.bought += bought
+	stationStats.spent += total
+	stationStats.refusals[reason] = (stationStats.refusals[reason] or 0) + 1
+end
+
+-- DEC-172 §4 (lot 4) : « Tout acheter » de la station. Renvoie (pastilles achetées, total débité, raison, XP cumulée,
+-- prix de la pastille la moins chère refusée faute d'argent). Raisons de refus avant tout achat : "NotLoaded",
+-- "NotOwner", "Phase", "Busy", "Maintenance" ; arrêts : "Funds", "Max", "Done", ou "Invalid" (erreur imprévue, achats
+-- déjà faits gardés et publiés).
+function UpgradeService.BuyAllStation(player: Player): (number, number, string, number, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	local refusal: string? = nil
+	if profile == nil then
+		refusal = "NotLoaded"
+	elseif ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		refusal = "NotOwner"
+	elseif not MultRules.OwnsKey(profile.Data, "CARNET") then
+		refusal = "Phase" -- Réveil : le bouton n'existe qu'après le carnet
+	elseif SnowballService.IsInCinematic(player) then
+		refusal = "Busy"
+	elseif ConstructionService.IsInMaintenance(player) then
+		refusal = "Maintenance"
+	end
+	if refusal ~= nil or profile == nil then
+		local reason = refusal or "NotLoaded"
+		countStation(reason, 0, 0)
+		return 0, 0, reason, 0, nil
+	end
+	local data = profile.Data
+	local cents = data.cents
+	local lines: { UpgradeRules.StationLine } = {}
+	eachStationLine(player, data, function(id, _kind, line, context)
+		local prices = UpgradeRules.StationLinePrices(context, cents)
+		if #prices > 0 then
+			table.insert(lines, { id = id, line = line, prices = prices })
+		end
+	end)
+	local plan, _, stop, refusedPrice = UpgradeRules.PlanStation(lines, cents, UpgradeRules.StationBuyMax)
+	local bought, total, xpTotal = 0, 0, 0
+	local batch: { [string]: BatchEntry } = {}
+	batches[player] = batch
+	local ok, err = pcall(function()
+		local dead: { [string]: boolean } = {}
+		for _, pick in plan do
+			local lineKey = `{pick.id}/{pick.line}`
+			if dead[lineKey] then
+				continue -- pastille précédente de la même ligne refusée : la suite de la ligne ne s'achète pas
+			end
+			local done, why, cost, _, xp = UpgradeService.BuyStep(player, pick.id, pick.line, nil)
+			if done then
+				bought += 1
+				total += cost or 0
+				xpTotal += xp or 0
+			elseif why == "Funds" then
+				stop, refusedPrice = "Funds", cost
+				break
+			else
+				dead[lineKey] = true
+			end
+		end
+	end)
+	batches[player] = nil
+	flushBatch(player, batch)
+	if not ok then
+		stop = "Invalid"
+		task.spawn(error, `[UpgradeService] BuyAllStation : {err}`, 0) -- erreur visible en console, réponse quand même
+	end
+	countStation(stop, bought, total)
+	TelemetryService.Gift(player, "StationBuyAll", bought, stop)
+	return bought, total, stop, xpTotal, refusedPrice
+end
+
+function UpgradeService.GetStationBuyStats(): {
+	presses: number,
+	bought: number,
+	spent: number,
+	refusals: { [string]: number },
+}
+	return {
+		presses = stationStats.presses,
+		bought = stationStats.bought,
+		spent = stationStats.spent,
+		refusals = table.clone(stationStats.refusals),
+	}
+end
+
+local function replyStation(player: Player, bought: number, total: number, reason: string, xp: number, refused: number?)
+	local errorCode: string? = nil
+	if bought == 0 then
+		errorCode = if reason == "Done" then "Cap" elseif reason == "Max" then "Cap" else reason
+	end
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{
+			action = "StationBuyAll",
+			ok = bought > 0,
+			error = errorCode :: ActionError,
+			cost = if bought > 0 then total else refused,
+			xp = xp,
+			bought = bought,
+			reason = reason,
+		} :: ClientContract.ActionResult
+	)
+end
+
+local function onStationBuyAll(player: Player)
+	local bought, total, reason, xp, refused = UpgradeService.BuyAllStation(player)
+	replyStation(player, bought, total, reason, xp, refused)
+end
+
 local function onStepBuy(player: Player, objectIdArg: unknown, lineArg: unknown)
 	local objectId = objectIdArg :: number -- schéma déjà vérifié par Net (RefonteRequests)
 	local line = lineArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
@@ -613,6 +790,20 @@ function UpgradeService.Start()
 	ConstructionService.SetFixtureUpgrade(UpgradeService.BuyLevel)
 	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
 	Net.OnServerEvent(Network.Names.StepBuyAll, RefonteRequests.Validators.StepBuyAll, onStepBuyAll)
+	-- DEC-172 §4 : pression refusée par le débit (1 toutes les 3 s) -> réponse "Cooldown" (la jauge se vide proprement).
+	Net.OnServerEvent(
+		Network.Names.StationBuyAll,
+		RefonteRequests.Validators.StationBuyAll,
+		onStationBuyAll,
+		function(player: Player)
+			stationStats.refusals.Cooldown = (stationStats.refusals.Cooldown or 0) + 1
+			Net.FireClient(
+				Network.Names.ActionResult,
+				player,
+				{ action = "StationBuyAll", ok = false, error = "Cooldown", bought = 0 } :: ClientContract.ActionResult
+			)
+		end
+	)
 	ConstructionService.BuildingsChanged:Connect(function(player: Player)
 		prune(player)
 		refreshSharedSteps(player)
@@ -620,6 +811,7 @@ function UpgradeService.Start()
 	LiftService.LiftsChanged:Connect(prune)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		cache[player] = nil
+		batches[player] = nil
 	end)
 end
 

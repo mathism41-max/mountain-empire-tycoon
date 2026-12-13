@@ -23,6 +23,11 @@
 --   StepBuyAll(objectId, line) DEC-144 point 4 : StepBuy répété par le serveur sur CETTE ligne (mêmes contrôles, vrai
 --                            prix de chaque pastille, sans remise de lot) tant qu'il réussit, au plus
 --                            UpgradeRules.BuyAllMax (100) ; arrêt au premier refus (fonds, ligne pleine, tranche fermée).
+--   StationBuyAll()          DEC-172 §4 (lot 4) : AUCUN argument. Profil chargé ("NotLoaded") ; vallée occupée par le
+--                            joueur ("NotOwner") ; carnet acheté (Réveil : "Phase") ; pas de cinématique déclarée
+--                            ("Busy") ; quarantaine ("Maintenance"). Pastilles de toute la station (UpgradeService
+--                            .BuyAllStation), moins chère d'abord, chacune par BuyStep, au plus UpgradeRules.StationBuyMax
+--                            (200), arrêt dès que le solde ne suffit plus. Jamais les plaques de nouveaux bâtiments.
 --   PostHire(post)           poste ouvert (Rental : location niv. 2 ; Bar : comptoir réparé ; sinon "Locked") ; pas
 --                            déjà embauché ("Owned") ; prix × (1 − HireDiscount) ("Funds") ; XP Build (record par poste).
 --                            1re embauche : la patience du guichet passe de « infinie » à 60 s (Patience).
@@ -95,6 +100,8 @@ local VALIDATORS: { [string]: Validator } = {
 	StepBuy = stepTarget,
 	-- DEC-144 point 4 : « Tout acheter » : même schéma (objet, ligne), aucun nombre de pastilles ni montant du client.
 	StepBuyAll = stepTarget,
+	-- DEC-172 §4 (lot 4) : « Tout acheter » de la station : aucun argument (ni objet, ni nombre, ni montant).
+	StationBuyAll = noArgument,
 	PostHire = postOnly,
 	PostTrain = function(...: unknown): boolean
 		if count(...) ~= 2 then

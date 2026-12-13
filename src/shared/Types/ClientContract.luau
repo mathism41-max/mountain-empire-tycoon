@@ -721,6 +721,7 @@ export type ActionKind =
 	| "PadBuy"
 	| "StepBuy"
 	| "StepBuyAll" -- DEC-144 point 4 : « Tout acheter » sur une ligne (une intention, UpgradeService.BuyAll)
+	| "StationBuyAll" -- DEC-172 §4 (lot 4) : « Tout acheter » de la station (UpgradeService.BuyAllStation)
 	| "PostHire"
 	| "PostTrain"
 	| "CounterServe"
@@ -807,6 +808,11 @@ export type ActionResult = {
 	steps: number?, -- StepBuy / PostTrain : pastilles de la ligne après l'achat
 	-- StepBuyAll (DEC-144 point 4) : pastilles achetées par cette intention (0 si refus) ; `cost` = total débité ;
 	-- `reason` = raison de l'arrêt ("Funds", "Cap", "Locked", "Max" = borne de 100, …) ; `xp` = XP cumulée.
+	-- StationBuyAll (DEC-172 §4, lot 4) : UNE réponse par pression. `bought` = pastilles achetées sur toute la station ;
+	-- ok = bought > 0 ; `cost` = total débité (ok) ou prix de la pastille la moins chère refusée (error = "Funds") ;
+	-- `xp` = XP cumulée ; `reason` = arrêt : "Funds" (solde), "Max" (200, UpgradeRules.StationBuyMax), "Done" (tout ce
+	-- qui était ouvert est acheté). Refus (bought = 0) : error = "NotLoaded" | "NotOwner" | "Phase" (Réveil, avant le
+	-- carnet) | "Busy" (cinématique) | "Maintenance" | "Funds" | "Cap" (rien à acheter) | "Cooldown" (1 pression / 3 s).
 	bought: number?,
 	post: Refonte.StaffPost?, -- PostHire, PostTrain, CounterServe
 	paid: number?, -- CounterServe : CENTIMES payés par le client servi (Fête comprise)
