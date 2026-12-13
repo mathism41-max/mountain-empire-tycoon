@@ -1605,4 +1605,6 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
   - la clé ne va jamais dans le chat ni dans le dépôt : elle reste dans un fichier secret ignoré par git, ou dans une variable d'environnement sur le PC du créateur ;
   - le plan ElevenLabs doit autoriser l'usage commercial ;
   - une limite de crédits est fixée sur le compte.
+- **Bruitages seulement (créateur, 16 h 44) :** jamais la musique de fond. La musique sera choisie ensemble plus tard : la plupart des testeurs trouvent l'actuelle « endormie », sans vouloir pour autant un rythme entraînant. Il faut un juste milieu.
+- **Les sons des coffres viennent après le nouveau storyboard** (DEC-176), pour se caler sur son rythme.
 - **Ordre :** branchement après l'économie. On commence par les sons des coffres par rareté (montée, compteur de chance, silence, explosion), puis l'encaissement, les achats, la motoneige, les menus, les pas, la réparation et la navette.
