@@ -30,6 +30,7 @@
 --   IncomeLineRules.PadGain(table, padId): number     -- unités/s d'une plaque (EconomyNewStart.PadIncomePerSecond) ; 0 si absent
 --   IncomeLineRules.PadGainText(unitsPerSecond): string -- « +0,5 €/s » ("" si 0 ou invalide : la plaque montre son prix seul)
 --   IncomeLineRules.BoostText(factor): string         -- « ×2 », « ×1,8 » ; "" si pas de coup de pouce (<= 1, invalide)
+--   IncomeLineRules.PartyText(endsAt, now, factor): string -- « Fête ×2 · 4:32 » pendant une Fête ; "" sinon
 --   IncomeLineRules.Threshold(peak): number           -- hausse minimale à fêter
 --   IncomeLineRules.New(): State                      -- état vide (rien encore lu)
 --   IncomeLineRules.Step(state, value, now): (State, Change) -- nouvel état + ce qu'il faut afficher
@@ -164,6 +165,22 @@ end
 
 -- Badge du coup de pouce de l'ouverture (DEC-162, WelcomeBoost) collé au compteur : 1 décimale, « ,0 » retiré.
 -- Rien sous ×1,05 (arrondi à « ×1 » : pas de badge trompeur) ni au-delà de ×10 (valeur abîmée).
+-- Test PS5 du 14/12 : badge de la Fête (attribut PartyEndsAt, heure serveur) : « Fête ×2 · 4:32 », "" si aucune Fête
+-- (fin absente, invalide ou passée) ou facteur invalide. Le temps restant est arrondi à la seconde supérieure.
+function IncomeLineRules.PartyText(endsAt: any, now: number, factor: any): string
+	if typeof(endsAt) ~= "number" or endsAt ~= endsAt or typeof(now) ~= "number" or now ~= now or endsAt <= now then
+		return ""
+	end
+	local boost = IncomeLineRules.BoostText(factor)
+	if boost == "" then
+		return ""
+	end
+	local left = math.min(math.ceil(endsAt - now), 99 * 60 + 59)
+	local time = string.format("%d:%02d", left // 60, left % 60)
+	local text = string.gsub(boost, "^×", "")
+	return Strings.Fill(T.Party, { factor = text, time = time })
+end
+
 function IncomeLineRules.BoostText(factor: any): string
 	if typeof(factor) ~= "number" or factor ~= factor or factor > 10 then
 		return ""

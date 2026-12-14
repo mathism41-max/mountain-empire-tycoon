@@ -48,6 +48,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Summit = require(Config:WaitForChild("Summit"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -219,7 +220,7 @@ end
 function SummitController.GetInfo(): Info
 	local gc = SummitController.GetState()
 	local plates: { PlateInfo } = {}
-	for _, entry in SummitRules.Visible(gc) do
+	for _, entry in SummitRules.Visible(gc, MultPrices.ClientOpenTier(player)) do
 		table.insert(
 			plates,
 			-- DEC-172 / DEC-173 (lot 3) : prix d'achat (échelle drapeau allumé, Config sinon), comme le serveur.
@@ -231,7 +232,7 @@ function SummitController.GetInfo(): Info
 			}
 		)
 	end
-	local cheapestPlate = SummitRules.Cheapest(gc)
+	local cheapestPlate = SummitRules.Cheapest(gc, MultPrices.ClientOpenTier(player))
 	local vipAt = player:GetAttribute(PATTR.SummitVipAt)
 	return {
 		discovered = SummitRules.IsDiscovered(gc),

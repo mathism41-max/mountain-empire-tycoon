@@ -23,11 +23,13 @@
 --                                              -- « VillageLevel » (DEC-087 : niveaux des commerces)
 --   VillageUi.TakeStationDot(): boolean        -- vrai une fois après l'ouverture (Ma station s'ouvre sur Village)
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EconomyVillage = require(Shared:WaitForChild("Config"):WaitForChild("EconomyVillage"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
@@ -98,7 +100,7 @@ end
 
 -- Plaque ouverte d'index `index` (1er emplacement si le bâtiment en a 2), nil si elle n'est pas ouverte à l'achat.
 local function openPlate(vg: number, index: number): VillageRules.Plate?
-	for _, entry in VillageRules.Visible(vg) do
+	for _, entry in VillageRules.Visible(vg, MultPrices.ClientOpenTier(Players.LocalPlayer)) do
 		if entry.index == index then
 			return entry
 		end
@@ -110,7 +112,9 @@ end
 -- dans la barre des 25 cases de l'onglet Village (UI/VillageView) si elle est ouverte à l'achat.
 function VillageUi.Show(index: number?)
 	local vg = VillageText.Vg()
-	local plate = if index then openPlate(vg, index) else VillageRules.Cheapest(vg)
+	local plate = if index
+		then openPlate(vg, index)
+		else VillageRules.Cheapest(vg, MultPrices.ClientOpenTier(Players.LocalPlayer))
 	if index and plate == nil then
 		Feedback.Play("Refuse")
 		hudCall("Refuse", V.Detail.NotOpen)
@@ -118,7 +122,7 @@ function VillageUi.Show(index: number?)
 	end
 	if plate == nil then
 		-- Village complet : le lotissement ouvert à l'achat (DEC-068), sa plaque est unique.
-		local lot = VillageRules.NextLot(vg, VillageText.Vl())
+		local lot = VillageRules.NextLot(vg, VillageText.Vl(), MultPrices.ClientOpenTier(Players.LocalPlayer))
 		if lot then
 			showLot(lot)
 			return

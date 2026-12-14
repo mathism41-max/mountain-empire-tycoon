@@ -35,6 +35,8 @@ local TweenService = game:GetService("TweenService")
 
 local ClientContract =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types"):WaitForChild("ClientContract"))
+local EconomyProgression =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("EconomyProgression"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -72,6 +74,8 @@ local floating: TextLabel? = nil
 local connection: RBXScriptConnection? = nil
 local multConnection: RBXScriptConnection? = nil
 local boostConnection: RBXScriptConnection? = nil
+local partyConnection: RBXScriptConnection? = nil -- test PS5 du 14/12 : badge « Fête ×2 · 4:32 »
+local partyTicker = 0 -- numéro du montage : l'horloge d'un ancien montage s'arrête d'elle-même
 local badge: TextLabel? = nil
 local badgePop: UIScale? = nil
 local state: IncomeLineRules.State = IncomeLineRules.New()
@@ -242,8 +246,17 @@ local function refreshBoost()
 	if chip == nil or chipScale == nil then
 		return
 	end
-	local raw = if BOOST_ATTR then player:GetAttribute(BOOST_ATTR) else nil
-	local text = IncomeLineRules.BoostText(raw)
+	-- Test PS5 du 14/12 : la Fête (×2 comptée dans les €/s, VisitorRules.TicketPrice) passe avant le coup de pouce ; sa
+	-- fin fait baisser les €/s, le badge le dit avant.
+	local text = IncomeLineRules.PartyText(
+		player:GetAttribute(ATTR.PartyEndsAt),
+		workspace:GetServerTimeNow(),
+		EconomyProgression.Boosts.Party.Multiplier
+	)
+	if text == "" then
+		local raw = if BOOST_ATTR then player:GetAttribute(BOOST_ATTR) else nil
+		text = IncomeLineRules.BoostText(raw)
+	end
 	if text == "" then
 		chip.Visible = false
 		return
@@ -269,6 +282,10 @@ function IncomeLine.Mount(plate: GuiObject)
 	if boostConnection then
 		boostConnection:Disconnect()
 		boostConnection = nil
+	end
+	if partyConnection then
+		partyConnection:Disconnect()
+		partyConnection = nil
 	end
 	if multConnection then
 		multConnection:Disconnect()
@@ -354,7 +371,19 @@ function IncomeLine.Mount(plate: GuiObject)
 	if BOOST_ATTR then
 		boostConnection = player:GetAttributeChangedSignal(BOOST_ATTR):Connect(refreshBoost)
 	end
+	partyConnection = player:GetAttributeChangedSignal(ATTR.PartyEndsAt):Connect(refreshBoost)
 	refreshBoost()
+	-- Temps restant de la Fête : une mise à jour par seconde tant que ce montage vit (texte seulement, aucun mouvement).
+	partyTicker += 1
+	local ticket = partyTicker
+	task.spawn(function()
+		while partyTicker == ticket and holder ~= nil and holder.Parent ~= nil do
+			task.wait(1)
+			if partyTicker == ticket then
+				refreshBoost()
+			end
+		end
+	end)
 end
 
 function IncomeLine.Gui(): GuiObject?

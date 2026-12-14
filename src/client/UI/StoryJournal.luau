@@ -61,6 +61,7 @@ local NewStartEconomy = require(Shared:WaitForChild("Utilities"):WaitForChild("N
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Story = require(Config:WaitForChild("Story"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
@@ -465,7 +466,7 @@ local function fillSummit(frame: Instance)
 		text(box, T.Done, 20, K.ForestInk)
 		return
 	end
-	local upcoming = SummitRules.Cheapest(gc)
+	local upcoming = SummitRules.Cheapest(gc, MultPrices.ClientOpenTier(player))
 	if upcoming then
 		local name = (T.Blocks :: any)[upcoming.block.id]
 		text(
@@ -513,7 +514,7 @@ local function fillVillage(frame: Instance)
 			if owned >= lotsTotal then K.ForestInk else K.GoldInk,
 			true
 		)
-		local nextLot = VillageRules.NextLot(vg, vl)
+		local nextLot = VillageRules.NextLot(vg, vl, MultPrices.ClientOpenTier(player))
 		local lot = if nextLot then VillageRules.Lot(nextLot) else nil
 		if nextLot and lot then
 			text(
@@ -529,7 +530,7 @@ local function fillVillage(frame: Instance)
 		end
 		return
 	end
-	local upcoming = VillageRules.Cheapest(vg)
+	local upcoming = VillageRules.Cheapest(vg, MultPrices.ClientOpenTier(player))
 	if upcoming then
 		text(
 			box,

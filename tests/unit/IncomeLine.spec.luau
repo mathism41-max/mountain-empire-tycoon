@@ -25,6 +25,21 @@ local function clientModule(name: string): any
 end
 
 return function(test: TestKit.TestFn)
+	test("PartyText : badge « Fête ×2 · m:ss » pendant la Fête seulement (test PS5 du 14/12)", function()
+		local Rules = clientModule("IncomeLineRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.PartyText(1_000 + 272, 1_000, 2), "Fête ×2 · 4:32")
+		Equal(Rules.PartyText(1_000 + 0.2, 1_000, 2), "Fête ×2 · 0:01", "seconde entamée arrondie au-dessus")
+		Equal(Rules.PartyText(1_000, 1_000, 2), "", "Fête finie")
+		Equal(Rules.PartyText(0, 1_000, 2), "", "aucune Fête (attribut à 0)")
+		Equal(Rules.PartyText(nil, 1_000, 2), "", "attribut absent")
+		Equal(Rules.PartyText(0 / 0, 1_000, 2), "", "NaN")
+		Equal(Rules.PartyText(2_000, 1_000, 1), "", "facteur ×1 : rien à dire")
+		Equal(Rules.PartyText(1e12, 1_000, 2), "Fête ×2 · 99:59", "plafond d'affichage")
+	end)
+
 	test("Text : 0 €/s au début, +X €/s ensuite (DEC-163), valeurs méfiantes", function()
 		local Rules = clientModule("IncomeLineRules")
 		if Rules == nil then

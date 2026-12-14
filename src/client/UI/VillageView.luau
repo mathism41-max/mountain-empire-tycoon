@@ -20,12 +20,14 @@
 --   plaques Station/Pad_Village_N<n> répliquées. On achète toujours sur place (plaque devant le commerce).
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyVillage = require(Shared:WaitForChild("Config"):WaitForChild("EconomyVillage"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -205,7 +207,7 @@ end
 -- Plaques ouvertes à l'achat : index -> nombre d'emplacements montrés (2 pour une 1re étape à 2 emplacements).
 local function openSites(vg: number): { [number]: number }
 	local sites: { [number]: number } = {}
-	for _, plate in VillageRules.Visible(vg) do
+	for _, plate in VillageRules.Visible(vg, MultPrices.ClientOpenTier(Players.LocalPlayer)) do
 		sites[plate.index] = (sites[plate.index] or 0) + 1
 	end
 	return sites
@@ -222,7 +224,9 @@ local function cellState(index: number, vg: number, vl: number, sites: { [number
 	if VillageRules.HasLot(vl, n) then
 		return "Owned"
 	end
-	return if VillageRules.NextLot(vg, vl) == n then "Open" else "Locked"
+	return if VillageRules.NextLot(vg, vl, MultPrices.ClientOpenTier(Players.LocalPlayer)) == n
+		then "Open"
+		else "Locked"
 end
 
 local function setFocus(index: number?)
@@ -569,12 +573,14 @@ local function renderDetail(
 	local D = V.Detail
 	local state = cellState(index, vg, vl, sites)
 	local price, reason = 0, ""
+	local key = "" -- clé de l'échelle (test PS5 du 14/12 : palier fermé, aucun prix montré)
 	if index <= PLATE_COUNT then
 		local spec = VillageRules.Plate(index)
 		if spec == nil then
 			return state
 		end
 		price = VillageRules.PlatePrice(spec) -- DEC-172 / DEC-173 (lot 5)
+		key = `VIL:{spec.id}`
 		Icons.Set(detail.icon, VillageText.IconFor(spec))
 		detail.name.Text = VillageText.Name(spec, true)
 		local place = Strings.Fill(D.Plate, { n = index, total = PLATE_COUNT })
@@ -602,6 +608,7 @@ local function renderDetail(
 			return state
 		end
 		price = VillageRules.LotPrice(n) or spec.price -- DEC-172 / DEC-173 (lot 5)
+		key = `LOT:{n}`
 		Icons.Set(detail.icon, VillageText.LotIcon())
 		detail.name.Text = VillageText.LotName(n, true)
 		detailPlace.Text = Strings.Fill(V.LotStep, { n = n, total = VillageText.LotsTotal() })
@@ -612,7 +619,8 @@ local function renderDetail(
 				else Strings.Fill(D.LotAfterVillage, { total = PLATE_COUNT })
 		end
 	end
-	detail.price.Text = RefonteView.MoneyShort(price)
+	local tierClosed = state ~= "Owned" and not MultPrices.Sellable(key, MultPrices.ClientOpenTier(Players.LocalPlayer))
+	detail.price.Text = if tierClosed then "" else RefonteView.MoneyShort(price)
 	local ready = state == "Open" and cents >= price
 	if state == "Owned" then
 		detail.step.Text = D.Owned
@@ -678,7 +686,7 @@ function VillageView.Refresh()
 	summary.Text = if count > 0 then Strings.Fill(V.Summary, { pct = pct, shops = shops }) else V.SummaryNone
 	-- Village complet : « Lotissements : 2 / 6 · +1 % de clients » prend la place du résumé (DEC-068).
 	local lotsTotal = VillageText.LotsTotal()
-	local nextLot = VillageRules.NextLot(vg, vl)
+	local nextLot = VillageRules.NextLot(vg, vl, MultPrices.ClientOpenTier(Players.LocalPlayer))
 	if complete then
 		summary.Text = Strings.Fill(
 			V.LotsSummary,
@@ -715,7 +723,7 @@ function VillageView.Refresh()
 	-- Achats ouverts : une carte par plaque (une 1re étape à 2 emplacements montre 2 plaques, 1 seule carte).
 	local offers: { VillageRules.Plate } = {}
 	local sites: { [number]: number } = {}
-	for _, plate in VillageRules.Visible(vg) do
+	for _, plate in VillageRules.Visible(vg, MultPrices.ClientOpenTier(Players.LocalPlayer)) do
 		sites[plate.index] = (sites[plate.index] or 0) + 1
 		if sites[plate.index] == 1 then
 			table.insert(offers, plate)

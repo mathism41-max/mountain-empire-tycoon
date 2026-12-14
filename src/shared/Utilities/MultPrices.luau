@@ -66,6 +66,20 @@ function MultPrices.Sellable(key: string, openTier: number?): boolean
 	return need == nil or (openTier == openTier and openTier >= need)
 end
 
+-- Affichage d'une ligne de pastilles (test PS5 du 14/12) : dernière pastille montrée = plus grand n <= `total` tel que les
+-- pastilles `current` + 1 .. n de la ligne soient toutes vendables au palier `openTier` (au moins `current`). `openTier`
+-- nil ou drapeau éteint : `total` (rien ne change).
+function MultPrices.SellableSteps(kind: string, line: string, current: number, total: number, openTier: number?): number
+	if openTier == nil or not MultPrices.Enabled() then
+		return total
+	end
+	local last = math.max(0, math.floor(current))
+	while last < total and MultPrices.Sellable(MultPrices.StepKey(kind, line, last + 1), openTier) do
+		last += 1
+	end
+	return last
+end
+
 -- Client : palier ouvert lu dans l'attribut MultTier (EconomyService). nil drapeau éteint (aucun filtre) ; attribut absent
 -- ou abîmé : 0 (fermé par défaut : seules les clés du palier 0, c'est-à-dire le carnet, restent visibles).
 function MultPrices.TierFromAttribute(value: unknown): number?
@@ -76,6 +90,14 @@ function MultPrices.TierFromAttribute(value: unknown): number?
 		return 0
 	end
 	return math.floor(value)
+end
+
+-- Client : palier ouvert du joueur (attribut « MultTier » = ClientContract.PlayerAttributes.MultTier, contrôlé par
+-- MultTierLock.spec), pour les listes de plaques et de pastilles. nil drapeau éteint.
+MultPrices.TierAttribute = "MultTier"
+
+function MultPrices.ClientOpenTier(player: Player): number?
+	return MultPrices.TierFromAttribute(player:GetAttribute(MultPrices.TierAttribute))
 end
 
 -- Prix à débiter : celui de l'échelle (drapeau allumé, clé connue) ou `current` (le prix d'avant, inchangé).

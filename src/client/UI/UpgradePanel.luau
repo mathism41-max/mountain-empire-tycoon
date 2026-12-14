@@ -564,6 +564,23 @@ local function isSecondary(target: Target): boolean
 	return false
 end
 
+-- Test PS5 du 14/12 (option A cachée) : palier ouvert (attribut MultTier) pour filtrer les clés de l'échelle ; nil drapeau
+-- éteint ou 2e objet du genre (prix d'avant, hors échelle) : aucun filtre.
+local function openTierFor(secondary: boolean): number?
+	if secondary then
+		return nil
+	end
+	return MultPrices.TierFromAttribute(player:GetAttribute(ATTR.MultTier))
+end
+
+-- Clé de l'échelle du niveau suivant (comme levelPriceOf) : installation fixe « UP:<genre>/Level#<n> », sinon « LVL: ».
+local function levelKeyOf(target: Target, nextLevel: any, level: number): string
+	if UpgradeRules.FixtureIds[target.stepKind] ~= nil then
+		return MultPrices.StepKey(target.stepKind, UpgradeRules.LevelLine, level)
+	end
+	return MultPrices.LevelKey(target.kind, nextLevel.level)
+end
+
 local function multViewFor(target: Target, secondary: boolean): MultView?
 	local tier = player:GetAttribute(ATTR.MultTier)
 	if secondary or not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
@@ -689,12 +706,24 @@ function render()
 	-- Lot 5, point 1 : 2e objet du genre (prix d'avant) ; calculé drapeau allumé seulement (sans effet éteint).
 	local secondary = MultPrices.Enabled() and isSecondary(target)
 	local mult = multViewFor(target, secondary) -- lot 5 : nil drapeau éteint (rien ne change)
+	local openTier = openTierFor(secondary) -- test PS5 du 14/12 : clés d'un palier fermé cachées
 	local slot = 0
 	for index, row in rows do
 		local line = spec.lines[index]
 		local linePlan: UpgradeRevealRules.LinePlan? = if line then plan.lines[index] else nil
 		local state: UpgradeRevealRules.LineState = if linePlan then linePlan.state else "Hidden"
 		local listed = UpgradeRevealRules.Listed(state)
+		-- Test PS5 du 14/12 (option A cachée) : aucune pastille achetable au palier ouvert (même pas la suivante d'une
+		-- ligne vide) : ligne masquée.
+		if
+			listed
+			and line
+			and linePlan
+			and MultPrices.SellableSteps(target.stepKind, line.id, linePlan.bought, linePlan.total, openTier) <= linePlan.bought
+			and linePlan.bought == 0
+		then
+			listed = false
+		end
 		row.state = state
 		row.frame.Visible = listed
 		row.buy.Selectable = listed and state ~= "Waiting"
@@ -716,7 +745,10 @@ function render()
 			row.effectId = line.effect
 			local count = linePlan.bought
 			row.name.Text = (U.Lines :: any)[line.id] or line.id
-			StepBar.Set(row.bar, count, linePlan.total)
+			-- Test PS5 du 14/12 : la ligne s'arrête à la dernière pastille achetable au palier ouvert.
+			local shownTotal = MultPrices.SellableSteps(target.stepKind, line.id, count, linePlan.total, openTier)
+			local tierFull = shownTotal <= count and shownTotal < linePlan.total
+			StepBar.Set(row.bar, count, shownTotal)
 			row.effect.Text = (U.Effects :: any)[line.effect] or ""
 			Icons.Set(row.icon, Icons.ForEffect(line.effect))
 			local view = if context then GroomerSheetRules.Row(line.id, context) else nil
@@ -740,12 +772,14 @@ function render()
 				discount = discount,
 				playerLevel = playerLevel, -- DEC-085 : portes de niveau du joueur (dameuse)
 				secondary = secondary,
+				openTier = openTier,
 			})
 			if state == "Waiting" then
 				-- DEC-166 : ligne commencée dont la suite n'est pas encore dévoilée : « ? », hors du focus.
 				row.buy.Text = U.Reveal.Waiting
 				row.buy.BackgroundColor3 = B.Off
-			elseif refusal == "Cap" then
+			elseif refusal == "Cap" or tierFull then
+				-- Test PS5 du 14/12 : « complet pour l'instant » (suite dans un palier pas encore ouvert) comme une ligne pleine.
 				row.buy.Text = "✔"
 				row.buy.BackgroundColor3 = B.Off
 			elseif refusal == "Locked" then
@@ -777,6 +811,7 @@ function render()
 					discount = discount,
 					playerLevel = playerLevel,
 					secondary = secondary,
+					openTier = openTier,
 				}, cents)
 				row.buyAll.Visible = true
 				row.buyAll.Text = if levels >= 1 then Strings.Fill(U.BuyAll, { n = levels }) else U.BuyAllNone
@@ -830,6 +865,10 @@ function render()
 	-- suivant : doré quand la barre est pleine, sinon grisé avec ce qu'il reste à faire (DEC-018 : ne jamais bloquer
 	-- sans dire quoi faire). Le serveur refuse « Locked » si la barre n'est pas pleine (niv. 3 et plus).
 	local nextLevel, full = UpgradeRules.NextLevel(spec, lines, level)
+	-- Test PS5 du 14/12 (option A cachée) : niveau suivant d'un palier fermé : barre et bouton cachés.
+	if nextLevel ~= nil and not MultPrices.Sellable(levelKeyOf(target, nextLevel, level), openTier) then
+		nextLevel = nil
+	end
 	levelBar.Visible = nextLevel ~= nil
 	levelUp.Visible = nextLevel ~= nil
 	levelReady = nextLevel ~= nil and full
@@ -1653,6 +1692,7 @@ function UpgradePanel.AffordableCount(target: Target): number
 			discount = discount,
 			playerLevel = playerLevel,
 			secondary = secondary,
+			openTier = openTierFor(secondary), -- test PS5 du 14/12 : palier fermé, pas compté
 		})
 		if ok and price and cents >= price then
 			count += 1

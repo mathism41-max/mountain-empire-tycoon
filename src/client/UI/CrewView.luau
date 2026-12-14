@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CrewRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CrewRules"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local Refonte = require(Shared:WaitForChild("Types"):WaitForChild("Refonte"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
@@ -282,13 +283,18 @@ function CrewView.Refresh()
 	local tree = totals()
 	local context = openContext()
 	local cents = RefonteView.Number(ATTR.Cents)
+	-- Test PS5 du 14/12 (option A cachée) : embauches et qualités de l'échelle d'un palier fermé ni vendues ni montrées.
+	local openTier = MultPrices.TierFromAttribute(RefonteView.Number(ATTR.MultTier))
 	for _, post in POSTS do
 		local card = cards[post]
 		local entry = crew[post]
 		local hired = entry ~= nil and entry.hired
-		local open = hired or CrewRules.IsOpen(post, context)
+		local open = hired
+			or (CrewRules.IsOpen(post, context) and MultPrices.Sellable(MultPrices.HireKey(post), openTier))
 		card.lock.Visible = not open
-		card.lock.Text = `🔒 {(K.Locked :: any)[post] or K.Soon}`
+		-- Palier fermé (poste ouvert sinon) : « bientôt », jamais la condition d'ouverture ni un prix.
+		local tierClosed = not hired and not MultPrices.Sellable(MultPrices.HireKey(post), openTier)
+		card.lock.Text = if tierClosed then `🔒 {K.Soon}` else `🔒 {(K.Locked :: any)[post] or K.Soon}`
 		card.hire.Visible = open and not hired
 		card.help.Visible = open and not hired
 		card.traitBox.Visible = hired
@@ -316,10 +322,15 @@ function CrewView.Refresh()
 					elseif trait == "Kindness" then spec.KindnessSteps
 					else spec.ExtraSteps
 				local current = record.traits[trait] or 0
-				StepBar.Set(row.bar, current, #steps)
+				-- Test PS5 du 14/12 : la barre s'arrête à la dernière qualité achetable au palier ouvert.
+				local shown = current
+				while shown < #steps and MultPrices.Sellable(MultPrices.TraitKey(post, trait, shown + 1), openTier) do
+					shown += 1
+				end
+				StepBar.Set(row.bar, current, shown)
 				local ok, _, price = CrewRules.CheckTrain(post, trait, record, tree)
 				row.buy.Selectable = true
-				if ok and price then
+				if ok and price and shown > current then
 					row.buy.Text = RefonteView.MoneyShort(price)
 					row.buy.BackgroundColor3 = if cents >= price then C.Pine else C.Locked
 				else
