@@ -759,10 +759,13 @@ def main_dec171(items=None, tag="DEC-171", tables=True, retired=()):
         f"écart max {p0['moyen']['win_max']:.0f} s (le plus long écart du palier 0, {p0['moyen']['longest'][0]:.0f} s, finit à "
         f"{hms(p0['moyen']['longest'][1])}) ; le modèle ne reproduit pas le creux vu en jeu : voir la page")
     ordered = all(a["price"] <= b["price"] for a, b in zip(items, items[1:]) if a["tier"] == b["tier"] and a["kind"] == b["kind"] == "achat")
-    chk("D9. prix entiers >= 1, croissants dans chaque palier ; chaque achat d'après le carnet ajoute des €/s",
-        ordered and all(isinstance(it["price"], int) and it["price"] >= 1 for it in items)
+    free = [it for it in items if it.get("free")]
+    free_ok = all(it["tier"] == 1 and it["kind"] == "ouvreur" and it["price"] == 0 for it in free) and len(free) <= 1
+    chk("D9. prix entiers >= 1 (seule exception : l'ouvreur gratuit du palier 1, le carnet, prix 0, au plus un), croissants dans chaque palier ; "
+        "chaque achat d'après le carnet ajoute des €/s",
+        ordered and free_ok and all(isinstance(it["price"], int) and (it["price"] >= 1 or it.get("free")) for it in items)
         and all(g > 0 for _t, _p, g, _r, tier, _k, _m in mo["sim"]["buys"] if tier >= 1),
-        f"{sum(1 for it in items if it['tier'] >= 1)} achats d'après le carnet")
+        f"{sum(1 for it in items if it['tier'] >= 1)} achats d'après le carnet ; {len(free)} ouvreur gratuit")
     print(f"\nRésultat {tag} : {'TOUS LES CONTRÔLES PASSENT' if all(results) else 'AU MOINS UN CONTRÔLE ÉCHOUE'} "
           f"({sum(results)} sur {len(results)})")
     return results
@@ -856,7 +859,7 @@ def render_config_legacy(cfg):
     L.append("-- paliers 1 à 4 de DEC-171, puis 3 paliers de 12, 12 et 10 achats, un achat toutes les 30 s, remboursement visé 4,5 min ; renaissance et grande montagne plus tard).")
     L.append("-- Propriétaire : game-economy-designer (valeurs). GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py --write`")
     L.append("-- (ne pas modifier à la main : le contrôle Config <-> simulation R5 exige que ce fichier soit exactement la sortie du simulateur).")
-    L.append("-- LU PAR PERSONNE pour l'instant (lot 1 du plan de branchement : Utilities/MultRules, derrière Features.MultiplicativeBuys).")
+    L.append("-- Lu par Utilities/MultRules et Utilities/MultPrices (prix de l'échelle seulement drapeau Features.MultiplicativeBuys allumé).")
     L.append("--")
     L.append("-- Modèle : la recette client = base du jeu (arrivées x dépense, plafond de 80 skieurs : environ x12 entre le carnet et le plateau)")
     L.append("-- x produit des bonus. Un palier s'ouvre par son OUVREUR (saut Jump sur toute la recette), puis chaque ACHAT du palier multiplie la")
@@ -1003,12 +1006,12 @@ MUST_BY_TIER = {3: ["GC/Found", "GC/Frame"], 4: ["GC/Floors", "GC/Terrace"], 5: 
                 7: [f"AC/Refuge/piece{j}" for j in range(1, 8)] + [f"AC/Lake/piece{j}" for j in range(1, 4)]}
 _BC = None
 _MARG = None
-# VARIANTE « chaîne » (option --chaine, demande du Studio Director du 2026-12-14, option A) : le VRAI chemin du télésiège. Dans le jeu, le télésiège ne se
+# PROPOSITION OFFICIELLE « chaîne » (DEC-178, option A choisie par le créateur le 2026-12-14) : le VRAI chemin du télésiège. Dans le jeu, le télésiège ne se
 # pose qu'après une 2e piste (objectif Welcome100Skiers, puis tracé ~8 000 ; DomainRules.LiftRefusal), coûte 120 000 de pose (EconomyAlpha.Chair.Cost,
 # lu par MultRules sous « LVL:Chair#1 » : une remontée posée a level = 1 ; « BUILD:Chair » ne marcherait pas, il ne lit que les bâtiments), puis viennent
 # ses Sections. Le palier 1 s'ouvre donc par CARNET (gratuit, saut à la fin du Réveil) ; la 2e piste est un achat HORS échelle (construction libre :
 # aucune clé, prix réel) qui fait monter la base ; pose et Sections#1 sont des achats du palier 1, la pose au rang dont le prix de l'échelle atteint les 120 000.
-_CHAIN = False
+_CHAIN = True      # OFFICIEL depuis DEC-178 (2026-12-14, 9 h 09) : option A, chemin réel du télésiège ; False = ancienne proposition du lot 0 bis (option B, information)
 CHAIN_FLOOR = {"Lift/ChairPose": 120_000, "Chair/Sections#1": 0}     # prix de l'échelle minimal au rang où l'objet est placé (le prix réel du jeu)
 CHAIN_MUST_P1 = ["Lift/ChairPose", "Chair/Sections#1"]
 _CHAIN_SAVED: dict = {}
@@ -1107,7 +1110,7 @@ def plan_ladder(spec):
             wait = 0.0                                   # CARNET : gratuit, saut dès la fin du Réveil
             if CHAIN_P1_GAP:
                 gap = CHAIN_P1_GAP                       # la gratuité du carnet avance tout de 90 s : l'écart du palier 1 la reprend (voir CHAIN_P1_GAP)
-        opener = sig3(wait * r)
+        opener = sig3(wait * r) if wait > 0 else 0       # CARNET : gratuit (OpenerPrice = 0)
         t += wait
         t_open, r_in = t, r
         r *= jump
@@ -1320,7 +1323,11 @@ def render_objects(cfg):
     L.append("-- multiplicateur réel du palier ; Jump de l'ouvreur = saut du plan / g de l'ouvreur. Prix : unités stockées du jeu (euros entiers, DEC-126),")
     L.append("-- 3 chiffres significatifs, croissants dans le palier. Les objets absents de Keys (portes de 15 k à 65 k clients, apparences, styles de")
     L.append("-- l'après-chalet, pistes, dameuse) gardent leur prix et ne portent aucun bonus.")
-    L.append("-- Le palier 0 n'est PAS ici (EconomyNewStart) ; le carnet reste gratuit et sans Jump ; EconomyNewStart.SpendFactor RESTE à 2 (compris dans les")
+    L.append("-- DEC-178 (2026-12-14, option A, chemin réel du télésiège) : le palier 1 s'ouvre par CARNET (gratuit, OpenerPrice 0, fin du Réveil) ; la 2e piste")
+    L.append("-- (~8 000, objectif Welcome100Skiers, construction libre : AUCUNE clé) fait monter la base et entre dans le Jump du palier 1 ; la pose du télésiège")
+    L.append("-- est la clé LVL:Chair#1 (une remontée posée a level = 1 ; BUILD:Chair ne lit que les bâtiments), puis Chair/Sections#1 (achat du palier 1), #2 (ouvreur")
+    L.append("-- du palier 2), #3 (ouvreur du palier 3).")
+    L.append("-- Le palier 0 n'est PAS ici (EconomyNewStart) ; EconomyNewStart.SpendFactor RESTE à 2 (compris dans les")
     L.append("-- 544 €/s de base du carnet). Nuit d'hôtel et hôte VIP : le bonus entre dans ItemsFactor ; IncomePerMinute reste AVANT le bonus.")
     L.append("")
     L.append("local EconomyMult = {")
@@ -1396,7 +1403,8 @@ def items_from_objects(cfg, base_pow=1.0, raw=False):
     """Catalogue ÉVALUÉ comme le jeu : prix et bonus de la Config, base du jeu (g de chaque objet, ^base_pow) par-dessus."""
     items, _t, _r = pal0_items()
     for t in cfg["tiers"]:
-        items.append(dict(tier=t["tier"], kind="ouvreur", price=t["opener"], mult=t["jump"] * t["g_open"] ** base_pow, t_plan=0.0))
+        items.append(dict(tier=t["tier"], kind="ouvreur", price=t["opener"], mult=t["jump"] * t["g_open"] ** base_pow, t_plan=0.0,
+                          free=(t["opener"] == 0)))
         for e in t.get("extras", []):
             items.append(dict(tier=t["tier"], kind="achat", price=e["price"], mult=e["g"] ** base_pow, t_plan=0.0))
         for k, price, g in zip(t["keys"], t["prices"], t["g"]):
@@ -1907,42 +1915,29 @@ def option_b_line(slope2_g):
     return t_open, o["eps"][17], o["eps"][60], o["end"]
 
 
-def main_chaine():
-    """Variante A (option --chaine) : P1 s'ouvre par CARNET, la 2e piste et la pose du télésiège entrent dans l'ordre jouable. Ne change rien."""
-    global _CHAIN
+def chain_info():
+    """Chemin réel du télésiège (DEC-178, option A) : ouvertures des paliers et chiffrage de l'option B écartée. Information, aucun seuil."""
     print("\n\n=====================================================================================================")
-    print("VARIANTE « CHAÎNE » (option A) : CARNET ouvre le palier 1 ; 2e piste (8 000, hors échelle), pose du télésiège 120 000 (LVL:Chair#1), Sections#1..3")
+    print("DEC-178, OPTION A : CARNET ouvre le palier 1 ; 2e piste (8 000, hors échelle), pose du télésiège (LVL:Chair#1), Sections#1..3")
     print("=====================================================================================================")
-    _CHAIN = True
-    try:
-        res = main_dec172(False, variant=True)
-        cfg = gen_objects()
-        t1 = cfg["tiers"][0]
-        print(f"\n P1 : ouvreur {t1['opener_key']} prix {t1['opener']} Jump {t1['jump']} ; 2e piste {t1['extras'][0]['price']} base x{t1['extras'][0]['g']:.3f} ; "
-              f"{[(k, t1['prices'][i]) for i, k in enumerate(t1['keys']) if k in ('LVL:Chair#1', 'UP:Chair/Sections#1')]}")
-        for t in cfg["tiers"][:3]:
-            print(f"   palier {t['tier']} ouvert à {hms(t['t_open'])} (plan) par {t['opener_key']}")
-        o = measure_171(items_from_objects(cfg), "moyen")
-        buys = o["sim"]["buys"]
-        first = {}
-        for b in buys:
-            first.setdefault(b[4], b[0])
-        print(" ouvertures réelles (simulation, moyen) : " + ", ".join(f"P{k} {hms(v)}" for k, v in sorted(first.items()) if k >= 1))
-        t_b, e17_b, e60_b, end_b = option_b_line(t1['extras'][0]['g'])
-        print(f" OPTION B (ouvreur P1 = Sections#1 après le vrai chemin, prix 43,2 k) : P1 s'ouvre à {hms(t_b)} ; 17 min {fmt(e17_b)} €/s ; 1 h {fmt(e60_b)} ; fin {hms(end_b)}")
-    finally:
-        _CHAIN = False
-        chain_patch(False)
-    return res
+    cfg = gen_objects()
+    t1 = cfg["tiers"][0]
+    print(f" P1 : ouvreur {t1['opener_key']} prix {t1['opener']} Jump {t1['jump']} ; 2e piste {t1['extras'][0]['price']} base x{t1['extras'][0]['g']:.3f} ; "
+          f"{[(k, t1['prices'][i]) for i, k in enumerate(t1['keys']) if k in ('LVL:Chair#1', 'UP:Chair/Sections#1')]}")
+    o = measure_171(items_from_objects(cfg), "moyen")
+    first = {}
+    for b in o["sim"]["buys"]:
+        first.setdefault(b[4], b[0])
+    print(" ouvertures réelles (simulation, moyen) : " + ", ".join(f"P{k} {hms(v)}" for k, v in sorted(first.items()) if k >= 1))
+    t_b, e17_b, e60_b, end_b = option_b_line(t1['extras'][0]['g'])
+    print(f" OPTION B écartée (ouvreur P1 = Sections#1 après le vrai chemin, prix 43,2 k) : P1 s'ouvre à {hms(t_b)} ; 17 min {fmt(e17_b)} €/s ; 1 h {fmt(e60_b)} ; fin {hms(end_b)}")
 
 
 def main():
-    if "--chaine" in sys.argv:
-        main_chaine()      # variante : information, ne change ni la Config ni le code de sortie
-        return 0
     ok169 = main_dec169() == 0
     r171 = main_dec171()
     r172 = main_dec172("--write" in sys.argv)
+    chain_info()
     if "--lisser" in sys.argv:
         main_lisser()      # variantes de lissage : information, ne change ni la Config ni le code de sortie
     return 0 if ok169 and all(r171) and all(r172) else 1

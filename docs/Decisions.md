@@ -1608,3 +1608,8 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - **Bruitages seulement (créateur, 16 h 44) :** jamais la musique de fond. La musique sera choisie ensemble plus tard : la plupart des testeurs trouvent l'actuelle « endormie », sans vouloir pour autant un rythme entraînant. Il faut un juste milieu.
 - **Les sons des coffres viennent après le nouveau storyboard** (DEC-176), pour se caler sur son rythme.
 - **Ordre :** branchement après l'économie. On commence par les sons des coffres par rareté (montée, compteur de chance, silence, explosion), puis l'encaissement, les achats, la motoneige, les menus, les pas, la réparation et la navette.
+
+## DEC-178 — Économie : le carnet ouvre le palier 1, avec le vrai chemin du télésiège (2026-12-14, 9 h 09)
+- Le créateur choisit l'option A : dans le jeu, le télésiège ne se pose qu'après une 2e piste (objectif « Accueille 100 skieurs »), puis 120 000 de pose, puis ses sections ; le palier 1 de l'économie s'ouvre donc par le carnet (gratuit), pas par la 1re section.
+- Cibles de DEC-173 inchangées (14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, fin vers 1 h 25) ; `EconomyMult.luau` régénéré par le simulateur (R1 à R9 et R5 passent). Détail : `docs/design/ECONOMIE_DEC172_TABLEAU.md`.
+- Suite pour le Lead : la pose du télésiège doit lire le prix de la clé `LVL:Chair#1` (voir le rapport du game-economy-designer) ; option B écartée (palier 1 à 11:06, 6,1 k €/s à 17 min).
