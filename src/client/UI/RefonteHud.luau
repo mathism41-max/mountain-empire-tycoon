@@ -1098,7 +1098,7 @@ local function build(playerGui: Instance)
 		-- 2026-12-10 (créateur) : « Boutique » (cadeau du jour + coffres), même touche qu'avant.
 		Gift = { icon = "Boutique", pad = Enum.KeyCode.DPadRight, letter = "R" },
 		Build = { icon = "Build", pad = Enum.KeyCode.ButtonY, letter = "B" },
-		Map = { icon = "Map", pad = Enum.KeyCode.ButtonR3, letter = "M" },
+		Map = { icon = "Map", pad = Enum.KeyCode.ButtonSelect, letter = "M" }, -- DEC-179 : pavé tactile
 		Station = { icon = "Station", pad = Enum.KeyCode.DPadUp, letter = "N" },
 		Journal = { icon = "Journal", pad = Enum.KeyCode.DPadLeft, letter = "J" },
 	}

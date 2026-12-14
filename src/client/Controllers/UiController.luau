@@ -114,6 +114,7 @@ local RELEASE_KEYS_GAMEPAD = {
 	Enum.KeyCode.ButtonB,
 	Enum.KeyCode.ButtonX,
 	Enum.KeyCode.ButtonR3,
+	Enum.KeyCode.ButtonSelect, -- ToggleMap (pavé tactile, DEC-179)
 	Enum.KeyCode.DPadLeft, -- ToggleJournal
 	Enum.KeyCode.DPadRight, -- ToggleRewards
 	Enum.KeyCode.DPadUp, -- ToggleStationPanel (Ma station)
@@ -876,6 +877,23 @@ function UiController.Start()
 	bindAction("HeritageAction", activateHeritage)
 	bindAction("Interact", interact)
 	bindAction("ToggleRewards", toggleRewards)
+	-- DEC-179 (2026-12-14) : R3 = vue 1re / 3e personne. Le pavé tactile (ButtonSelect) ouvre la Carte : la navigation
+	-- automatique de Roblox par Select est coupée (sinon l'appui lance aussi le mode de sélection d'interface).
+	GuiService.AutoSelectGuiEnabled = false
+	local viewAction = InputController.GetAction("ViewToggle")
+	if viewAction then
+		viewAction.Pressed:Connect(function()
+			local player = Players.LocalPlayer
+			if player.CameraMode == Enum.CameraMode.LockFirstPerson then
+				player.CameraMode = Enum.CameraMode.Classic
+				player.CameraMinZoomDistance = 0.5
+			else
+				player.CameraMode = Enum.CameraMode.LockFirstPerson
+			end
+		end)
+	else
+		warn("[Ui] Action ViewToggle absente (Config/InputActions)")
+	end
 	-- 2026-12-10 (créateur) : pour le compte admin, R3 maintenu 1 s ouvre le menu admin (AdminController) ; la Carte
 	-- s'ouvre alors au relâchement d'un appui court. Les autres joueurs : ouverture à l'appui, comme avant.
 	local mapAction = InputController.GetAction("ToggleMap")

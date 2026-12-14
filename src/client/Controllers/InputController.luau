@@ -60,6 +60,7 @@ local GAMEPAD_LABELS: { [string]: string } = {
 	ButtonR2 = "R2",
 	ButtonL3 = "L3",
 	ButtonR3 = "R3", -- phase 3 : Customize (nuancier)
+	ButtonSelect = "pavé tactile", -- DEC-179 : Carte
 	DPadLeft = Strings.KeyNames.DPadLeft,
 	DPadRight = Strings.KeyNames.DPadRight,
 	DPadUp = Strings.KeyNames.DPadUp,

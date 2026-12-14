@@ -211,7 +211,7 @@ export type TileKey = {
 
 SpotlightRules.TileKeys = table.freeze({
 	HintTileJournal = table.freeze({ action = "ToggleJournal", gamepad = "DPadLeft", keyboard = "J" }) :: TileKey,
-	HintTileMap = table.freeze({ action = "ToggleMap", gamepad = "ButtonR3", keyboard = "M" }) :: TileKey,
+	HintTileMap = table.freeze({ action = "ToggleMap", gamepad = "ButtonSelect", keyboard = "M" }) :: TileKey, -- DEC-179
 	HintTileStation = table.freeze({ action = "ToggleStationPanel", gamepad = "DPadUp", keyboard = "N" }) :: TileKey,
 	HintTileBuild = table.freeze({ action = "ToggleBuild", gamepad = "ButtonY", keyboard = "B" }) :: TileKey,
 }) :: { [string]: TileKey }

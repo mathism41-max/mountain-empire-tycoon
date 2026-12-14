@@ -92,19 +92,22 @@ return function(test: TestKit.TestFn)
 		True(R.PhoneRoom(114, 164, 60, 8, 956, 1216, { { left = 956, right = 1216, top = 46 } }))
 	end)
 
-	test("Carte : R3 / M en exploration, la construction garde R3 (nuancier)", function()
+	test("Carte : pavé tactile / M en exploration (DEC-179), R3 = vue, la construction garde R3 (nuancier)", function()
 		local context, keys = find("ToggleMap")
 		Equal(context, "Explore")
-		True(keys["Gamepad:ButtonR3"], "clic du stick droit")
+		True(keys["Gamepad:ButtonSelect"], "pavé tactile (DEC-179)")
 		True(keys["KeyboardMouse:M"], "M (QWERTY)")
 		True(keys["KeyboardMouse:Semicolon"], "touche M de l'AZERTY")
 		Nil(keys["Gamepad:ButtonL3"], "L3 reste libre (DEC-071)")
-		Nil(keys["Gamepad:ButtonSelect"], "Select / pavé tactile réservé à Roblox")
+		Nil(keys["Gamepad:ButtonR3"], "R3 = vue 1re / 3e personne (DEC-179)")
+		local viewContext, view = find("ViewToggle")
+		Equal(viewContext, "Explore")
+		True(view["Gamepad:ButtonR3"], "R3 : vue")
 		-- Aucune autre action d'exploration des joueurs sur R3, M ou « ; » (le menu admin du créateur est à part).
 		for _, ctx in InputActions.Contexts do
 			if ctx.name == "Explore" or ctx.name == "Heritage" or ctx.name == "Interact" then
 				for _, action in ctx.actions do
-					if action.name ~= "ToggleMap" and action.name ~= "AdminMenu" then
+					if action.name ~= "ToggleMap" and action.name ~= "AdminMenu" and action.name ~= "ViewToggle" then
 						for _, binding in action.bindings do
 							local id = `{binding.device}:{binding.key}`
 							True(not keys[id], `{ctx.name}.{action.name} utilise aussi {id}`)

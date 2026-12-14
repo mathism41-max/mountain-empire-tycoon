@@ -167,6 +167,7 @@ export type ActionName =
 	| "Interact"
 	| "ToggleRewards"
 	| "ToggleMap"
+	| "ViewToggle"
 	| "TrayConfirm"
 	| "TrayBack"
 	| "TrayClose"
@@ -324,9 +325,19 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "ToggleMap",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit : seul bouton libre pour les joueurs
+						-- DEC-179 (2026-12-14, créateur) : la Carte passe sur le pavé tactile (ButtonSelect sur PS5) ; R3 = vue.
+						{ device = "Gamepad", key = "ButtonSelect" },
 						{ device = "KeyboardMouse", key = "M" }, -- M en QWERTY (touche « , » en AZERTY)
 						{ device = "KeyboardMouse", key = "Semicolon" }, -- touche M de l'AZERTY (position du « ; » QWERTY)
+					},
+				},
+				{
+					-- DEC-179 (2026-12-14, créateur) : vue 1re / 3e personne (UiController.toggleView), exploration
+					-- seulement (le contexte Build garde R3 pour Customize). Clavier : la molette suffit.
+					name = "ViewToggle",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
 					},
 				},
 				{
