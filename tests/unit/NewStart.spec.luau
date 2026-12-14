@@ -792,6 +792,15 @@ return function(test: TestKit.TestFn)
 				Equal(shop.family, "Shop", "famille")
 				Equal(Vector2.new(shop.x, shop.z), Vector2.new(-7, -60), "(−7 ; −60)")
 				Equal(shop.rot, 18, "cran 18 (façade vers la place)")
+				-- Test PS5 du 2026-12-14 : plaque d'achat de la buvette DEVANT la façade (côté place, +X), hors de
+				-- l'emprise ; la sortie des avatars au-delà de la plaque.
+				Equal(NewStartLayout.WorkPlateStuds, PadRules.Side.Work, "dalle de chantier")
+				local spm = ValleyTemplate.SpotStudsPerMeter
+				local facadeX = shop.x + shop.size.Y / 2 / spm
+				local plateHalf = PadRules.Side.Work / 2 / spm
+				True(shop.plaque.X - plateHalf > facadeX, `plaque hors de l'emprise (bord {shop.plaque.X - plateHalf})`)
+				Near(shop.plaque.Y, shop.z, 1e-6, "plaque dans l'axe de la buvette")
+				True(shop.exit.X > shop.plaque.X + plateHalf, "sortie au-delà de la plaque")
 			end
 			Equal(#NewStartLayout.EmplacementList(), #ValleyTemplate.EmplacementList + 2, "2 emplacements ajoutés")
 			True(NewStartLayout.Emplacement("Shop_1") == ValleyTemplate.Emplacements.Shop_1, "gabarit gardé")

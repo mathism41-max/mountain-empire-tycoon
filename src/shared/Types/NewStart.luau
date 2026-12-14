@@ -322,7 +322,17 @@ export type TreeChaletSpec = {
 
 -- Lot 4 : emplacement AJOUTÉ par le nouveau début (Rental_N, Shop_N), mètres du repère local ; `size` en studs (L le long
 -- de la façade × P), `rot` = cran. Identifiant SAUVEGARDÉ (champ `spot` d'un bâtiment) : ne jamais le renommer.
-export type ExtraEmplacement = { id: string, family: string, at: Vector2, rot: number, size: Vector2 }
+-- `plaqueAhead` (test PS5 du 2026-12-14, buvette) : plaque d'achat SORTIE de l'emprise, posée devant la façade, son bord
+-- à `plaqueAhead` mètres de la façade (le modèle de l'Art remplit l'emprise : la plaque habituelle, 4 studs en retrait
+-- de la façade, se retrouvait sous le comptoir, « derrière le stand »). nil : règle du gabarit.
+export type ExtraEmplacement = {
+	id: string,
+	family: string,
+	at: Vector2,
+	rot: number,
+	size: Vector2,
+	plaqueAhead: number?,
+}
 
 -- Lot 4 : modèle propre à un emplacement ajouté (buvette de la place : MET_Place_Buvette_A pour le genre MulledWineStand).
 export type SpotModel = { kind: string, asset: string }

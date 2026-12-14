@@ -214,11 +214,29 @@ end
 -- Même calcul que le gabarit (Config/ValleyTemplate) : plaque à 4 studs du bord de façade, sortie 3 m devant.
 local PLAQUE_HALF_STUDS = 4
 local EXIT_METERS = 3
+NewStartLayout.WorkPlateStuds = 8 -- côté de la dalle de chantier (= PadRules.Side.Work, sans require : pas de boucle)
 
 local function extraSpot(spec: NewStartTypes.ExtraEmplacement): Spots.SpotSpec
 	local spm = ValleyTemplate.SpotStudsPerMeter
 	local facade = ValleyTemplate.FacadeOf(spec.rot)
 	local halfDepth = spec.size.Y / 2 / spm
+	local ahead = spec.plaqueAhead
+	if ahead ~= nil then
+		-- Plaque sortie de l'emprise, devant la façade (dalle de chantier, PadRules.Side.Work ; NewStart.spec vérifie
+		-- l'égalité) ; sortie au-delà.
+		local plateHalf = NewStartLayout.WorkPlateStuds / 2 / spm
+		return table.freeze({
+			id = spec.id,
+			family = spec.family :: any,
+			x = spec.at.X,
+			z = spec.at.Y,
+			rot = spec.rot,
+			size = spec.size,
+			place = "Front" :: Spots.SpotPlace,
+			plaque = spec.at + facade * (halfDepth + ahead + plateHalf),
+			exit = spec.at + facade * (halfDepth + ahead + 2 * plateHalf + 1),
+		})
+	end
 	return table.freeze({
 		id = spec.id,
 		family = spec.family :: any,

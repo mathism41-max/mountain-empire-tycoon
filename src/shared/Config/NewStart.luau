@@ -317,7 +317,8 @@ local NewStart = {
 	-- (L le long de la façade × P), `rot` = cran.
 	Emplacements = {
 		{ id = "Rental_N", family = "Rental", at = v(36, -36), rot = 0, size = v(32, 26) },
-		{ id = "Shop_N", family = "Shop", at = v(-7, -60), rot = 18, size = v(26, 18) },
+		-- Test PS5 du 2026-12-14 : plaque d'achat devant la buvette, côté place (elle était sous le comptoir).
+		{ id = "Shop_N", family = "Shop", at = v(-7, -60), rot = 18, size = v(26, 18), plaqueAhead = 0.4 },
 	} :: { NewStartTypes.ExtraEmplacement },
 	-- Modèle propre à un emplacement ajouté (genre attendu, chemin dans MET_Assets).
 	SpotModels = {
