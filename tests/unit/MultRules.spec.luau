@@ -144,8 +144,9 @@ return function(test: TestKit.TestFn)
 			local keys = tier.Keys or {}
 			Equal(#keys, #tier.Prices, `clés alignées sur les prix, palier {tier.Tier}`)
 			for _, key in { tier.Opener :: string, table.unpack(keys) } do
+				-- DEC-178 : « CARNET » (ouvreur gratuit du palier 1) est la seule clé sans préfixe.
 				local prefix = string.match(key, "^(%u+%d?):")
-				True(prefix ~= nil and prefixes[prefix :: string] == true, `préfixe de {key}`)
+				True(key == "CARNET" or (prefix ~= nil and prefixes[prefix :: string] == true), `préfixe de {key}`)
 				True(not seen[key], `clé unique : {key}`)
 				seen[key] = true
 			end
