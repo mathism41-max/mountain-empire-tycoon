@@ -202,11 +202,16 @@ function AfterChaletRules.IsPadId(padId: unknown): boolean
 end
 
 -- Plaques visibles : le prochain morceau de chaque chalet débloqué.
-function AfterChaletRules.Visible(ac: number, summitComplete: boolean): { Plate }
+-- `openTier` : test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre).
+function AfterChaletRules.Visible(ac: number, summitComplete: boolean, openTier: number?): { Plate }
 	local plates: { Plate } = {}
 	for chalet = 1, CHALET_COUNT do
 		local piece = AfterChaletRules.NextPiece(ac, chalet)
-		if piece and AfterChaletRules.Unlocked(ac, chalet, summitComplete) then
+		if
+			piece
+			and AfterChaletRules.Unlocked(ac, chalet, summitComplete)
+			and MultPrices.Sellable(`AC:{ORDER[chalet]}#{piece}`, openTier)
+		then
 			table.insert(plates, {
 				padId = AfterChaletRules.PadId(chalet, piece),
 				chalet = chalet,
@@ -224,7 +229,8 @@ function AfterChaletRules.CheckBuy(
 	chaletArg: unknown,
 	pieceArg: unknown,
 	summitComplete: boolean,
-	cents: number
+	cents: number,
+	openTier: number? -- test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre)
 ): (boolean, string?, number?)
 	if not isInteger(chaletArg, 1, CHALET_COUNT) then
 		return false, "Invalid", nil
@@ -234,6 +240,9 @@ function AfterChaletRules.CheckBuy(
 		return false, "Invalid", nil
 	end
 	local piece = pieceArg :: number
+	if not MultPrices.Sellable(`AC:{ORDER[chalet]}#{piece}`, openTier) then
+		return false, "Locked", nil
+	end
 	local price = AfterChaletRules.Price(chalet, piece) :: number
 	if AfterChaletRules.Has(ac, chalet, piece) then
 		return false, "Owned", price

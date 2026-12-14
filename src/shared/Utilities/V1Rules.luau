@@ -260,7 +260,13 @@ end
 -- étape suivante de chaque bâtiment non fini ; 1re étape : une par site ; ensuite le site retenu. Bâtiment verrouillé :
 -- plaques grises (Locked) seulement dès previewShare × UnlockSkiers clients (et si sa condition `Needs` est remplie ou
 -- seule manque la condition de clients… sinon rien : on ne montre pas un bâtiment encore lointain).
-function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo }): { V1VisiblePlate }
+-- `openTier` : test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre).
+function V1Rules.Visible(
+	v1: number,
+	ctx: V1Context,
+	looks: { [string]: LookInfo },
+	openTier: number?
+): { V1VisiblePlate }
 	local out: { V1VisiblePlate } = {}
 	for _, building in BUILDINGS do
 		local look = looks[building]
@@ -273,6 +279,9 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 		local base = baseBuilding(building)
 		-- Lot V1-6 : l'agrandissement n'a de plaque que sur le site retenu, une fois le bâtiment de base commencé.
 		if stepConfig == nil or (base ~= nil and V1Rules.StepsOwned(v1, base) < 1) then
+			continue
+		end
+		if not MultPrices.Sellable(`V1:{stepConfig.Plate}`, openTier) then
 			continue
 		end
 		local condition = V1Rules.Condition(v1, building, ctx)
@@ -321,11 +330,15 @@ function V1Rules.CheckBuy(
 	v1: number,
 	padId: unknown,
 	ctx: V1Context,
-	looks: { [string]: LookInfo }
+	looks: { [string]: LookInfo },
+	openTier: number? -- test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre)
 ): (boolean, string?, number?, V1PlateId?, number?)
 	local plate, site = V1Rules.ParsePadId(padId)
 	if plate == nil or site == nil then
 		return false, "Invalid", nil, nil, nil
+	end
+	if not MultPrices.Sellable(`V1:{plate}`, openTier) then
+		return false, "Locked", nil, nil, nil
 	end
 	local building = V1.PlateBuilding[plate]
 	local step = V1.PlateStep[plate]

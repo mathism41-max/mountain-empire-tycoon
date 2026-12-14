@@ -421,6 +421,17 @@ local function place(
 		then priceOverride
 		elseif useGift or landmark or restored ~= nil then 0
 		else MultPrices.PriceOr(MultPrices.BuildKey(spec.kind), spec.cost)
+	-- Test PS5 du 14/12 (option A cachée) : bâtiment de l'échelle (« BUILD:<genre> ») d'un palier fermé : refusé (hors
+	-- bouton au sol, cadeau, repère et réparation, qui ont leur propre prix).
+	if
+		priceOverride == nil
+		and not useGift
+		and not landmark
+		and restored == nil
+		and not MultRules.Sellable(data, MultPrices.BuildKey(spec.kind))
+	then
+		return false, "Locked", nil, nil
+	end
 	-- Réparation d'un vestige : fonds contrôlés au prix de la réparation (CheckPlacement lit le prix du catalogue).
 	if priceOverride ~= nil and data.cents < priceOverride then
 		return false, "Funds", nil, priceOverride
@@ -1045,6 +1056,15 @@ local function upgrade(
 	end
 	if cost == nil then
 		return false, "Cap", nil, record
+	end
+	-- Test PS5 du 14/12 (option A cachée) : niveau de l'échelle d'un palier fermé (premier bâtiment du genre, hors
+	-- bouton au sol) : refusé.
+	if
+		padPrice == nil
+		and MultRules.IsFirstOfKind(profile.Data, record.kind, record.id)
+		and not MultRules.Sellable(profile.Data, `LVL:{record.kind}#{record.level + 1}`)
+	then
+		return false, "Locked", nil, record
 	end
 	local price: number = cost
 	if profile.Data.cents < price then

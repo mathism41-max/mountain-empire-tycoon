@@ -25,6 +25,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local CrewRules = require(Shared.Utilities.CrewRules)
+local MultPrices = require(Shared.Utilities.MultPrices)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
@@ -91,7 +93,11 @@ function CrewService.HireOptions(player: Player): { { post: string, price: numbe
 	local context = openContext(player, data)
 	local totals = ProgressService.GetTreeTotals(player)
 	for _, post in CrewRules.PostOrder do
-		if not CrewRules.IsHired(data.crew[post]) and CrewRules.IsOpen(post, context) then
+		if
+			not CrewRules.IsHired(data.crew[post])
+			and CrewRules.IsOpen(post, context)
+			and MultRules.Sellable(data, MultPrices.HireKey(post)) -- test PS5 du 14/12 : palier fermé, pas proposé
+		then
 			local price = CrewRules.HirePrice(post, totals)
 			if price ~= nil then
 				table.insert(options, { post = post, price = price })
@@ -115,6 +121,10 @@ function CrewService.Hire(player: Player, post: string, padPrice: number?): (boo
 	end
 	-- Un bouton au sol (padPrice) suit l'ordre du Réveil : la condition d'ouverture est celle du bouton.
 	if padPrice == nil and not CrewRules.IsOpen(post, openContext(player, data)) then
+		return false, "Locked", nil, nil
+	end
+	-- Test PS5 du 14/12 (option A cachée) : embauche de l'échelle d'un palier fermé : refusée (hors bouton au sol).
+	if padPrice == nil and not MultRules.Sellable(data, MultPrices.HireKey(post)) then
 		return false, "Locked", nil, nil
 	end
 	local price = padPrice or CrewRules.HirePrice(post, ProgressService.GetTreeTotals(player))
@@ -157,6 +167,10 @@ function CrewService.Train(
 		CrewRules.CheckTrain(post, trait, current, ProgressService.GetTreeTotals(player))
 	if not ok or price == nil or nextSteps == nil or current == nil then
 		return false, refusal or "Invalid", price, nil, nil
+	end
+	-- Test PS5 du 14/12 (option A cachée) : qualité de l'échelle d'un palier fermé : refusée (hors bouton au sol).
+	if padPrice == nil and not MultRules.Sellable(data, MultPrices.TraitKey(post, trait, nextSteps)) then
+		return false, "Locked", nil, nil, nil
 	end
 	local cost: number = padPrice or price
 	if data.cents < cost then

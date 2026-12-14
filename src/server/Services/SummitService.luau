@@ -59,6 +59,7 @@ local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomySummit = require(Shared.Config.EconomySummit)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
@@ -647,7 +648,9 @@ end
 local function syncPlates(player: Player, session: Session, gc: number)
 	local station = ValleyService.GetStationFolder(session.index)
 	local wanted: { [string]: SummitRules.Plate } = {}
-	for _, entry in SummitRules.Visible(gc) do
+	local data = profileData(player)
+	-- Test PS5 du 14/12 (option A cachée) : blocs d'un palier fermé ni posés ni vendus.
+	for _, entry in SummitRules.Visible(gc, if data then MultRules.OpenTier(data) else nil) do
 		wanted[entry.padId] = entry
 	end
 	for padId, model in session.plates do
@@ -918,8 +921,13 @@ function SummitService.Buy(
 		return false, "Busy", nil, nil
 	end
 	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
-	local ok, refusal, price, site =
-		SummitRules.CheckBuy(data.gc, blockArg, siteArg, ChestBonusService.CouponBalance(player, data.cents))
+	local ok, refusal, price, site = SummitRules.CheckBuy(
+		data.gc,
+		blockArg,
+		siteArg,
+		ChestBonusService.CouponBalance(player, data.cents),
+		MultRules.OpenTier(data) -- test PS5 du 14/12 : palier fermé refusé "Locked"
+	)
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -1492,6 +1500,14 @@ function SummitService.Init()
 end
 
 function SummitService.Start()
+	-- Test PS5 du 14/12 (option A cachée) : un palier qui s'ouvre montre les blocs de ses clés.
+	EconomyService.MultTierChanged:Connect(function(player: Player)
+		local session = sessions[player]
+		local data = profileData(player)
+		if session and data then
+			syncPlates(player, session, data.gc)
+		end
+	end)
 	Net.OnServerEvent(Network.Names.SummitBuy, SummitRequests.Validators.SummitBuy, onBuy)
 	Net.OnServerEvent(Network.Names.SummitTravel, SummitRequests.Validators.SummitTravel, onTravel)
 	Net.OnServerEvent(Network.Names.SummitMove, SummitRequests.Validators.SummitMove, onMove)

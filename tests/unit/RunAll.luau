@@ -275,6 +275,7 @@ local EXPECTED_SPECS = {
 	"StationBuyAll.spec", -- 2026-12-13 : DEC-172 §4 lot 4, « Tout acheter » de la station (UpgradeRules.PlanStation)
 	"MultDisplay.spec", -- 2026-12-13 : DEC-172 lot 5, UI/MultDisplayRules (Scaled, PercentText, KeyForPad)
 	"MultNoDrop.spec", -- 2026-12-14 : test PS5, aucun achat ne baisse le facteur ni la base du guichet ; fin de Fête
+	"MultTierLock.spec", -- 2026-12-14 : option A cachée, clé d'un palier fermé ni vendue ni affichée
 }
 
 return function(): boolean

@@ -104,6 +104,9 @@ local ATTR = ClientContract.PlayerAttributes
 local EconomyService = {}
 
 EconomyService.BalanceChanged = Signal.new() :: Signal.Signal<Player, number, number, MoneyReason>
+-- Test PS5 du 14/12 (option A cachée) : palier des achats multiplicatifs CHANGÉ (joueur, nouveau palier). Les services des
+-- plaques (village, sommet, V1, après-chalet) remettent alors leurs plaques à jour (clés du palier qui s'ouvre).
+EconomyService.MultTierChanged = Signal.new() :: Signal.Signal<Player, number>
 
 local anomalies: { [string]: number } = {}
 local warnedAnomalies: { [number]: { [string]: boolean } } = {}
@@ -641,9 +644,13 @@ function EconomyService.RefreshMult(player: Player): MultTypes.MultInfo?
 		return nil
 	end
 	local info = MultRules.Compute(profile.Data)
+	local previous = multCache[player]
 	multCache[player] = { info = info, at = os.clock(), dirty = false }
 	player:SetAttribute(ATTR.MultTier, info.tier)
 	player:SetAttribute(ATTR.MultFactor, info.factor)
+	if previous ~= nil and previous.info.tier ~= info.tier then
+		EconomyService.MultTierChanged:Fire(player, info.tier)
+	end
 	return info
 end
 

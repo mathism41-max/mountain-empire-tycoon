@@ -278,15 +278,18 @@ end
 
 -- Plaques visibles (spec §4.1) : rien avant la découverte ; avant le 1er bloc, la fondation sur CHAQUE emplacement ;
 -- ensuite, au plus 2 : le prochain bloc du gros œuvre (ordre de la Config) et l'aménagement ouvert le moins cher.
-function SummitRules.Visible(gc: number): { Plate }
+-- `openTier` : test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre).
+function SummitRules.Visible(gc: number, openTier: number?): { Plate }
 	local state = SummitRules.Decode(gc)
 	local list: { Plate } = {}
 	if not state.discovered then
 		return list
 	end
 	if state.mask == 0 then
-		for site = 1, #Summit.Sites do
-			table.insert(list, plate(1, "Spine", site))
+		if MultPrices.Sellable(`GC:{EconomySummit.Blocks[1].id}`, openTier) then
+			for site = 1, #Summit.Sites do
+				table.insert(list, plate(1, "Spine", site))
+			end
 		end
 		return list
 	end
@@ -294,7 +297,11 @@ function SummitRules.Visible(gc: number): { Plate }
 	local spine: number? = nil
 	local annex: number? = nil
 	for index, block in EconomySummit.Blocks do
-		if not hasBit(state.mask, index) and SummitRules.RequiresMet(gc, index) then
+		if
+			not hasBit(state.mask, index)
+			and SummitRules.RequiresMet(gc, index)
+			and MultPrices.Sellable(`GC:{block.id}`, openTier)
+		then
 			if block.spine then
 				if spine == nil then
 					spine = index
@@ -321,9 +328,9 @@ function SummitRules.BlockPrice(index: number): number
 end
 
 -- Plaque la moins chère parmi les visibles (ligne d'objectif du HUD), nil si aucune.
-function SummitRules.Cheapest(gc: number): Plate?
+function SummitRules.Cheapest(gc: number, openTier: number?): Plate?
 	local best: Plate? = nil
-	for _, entry in SummitRules.Visible(gc) do
+	for _, entry in SummitRules.Visible(gc, openTier) do
 		if best == nil or SummitRules.BlockPrice(entry.index) < SummitRules.BlockPrice(best.index) then
 			best = entry
 		end
@@ -338,12 +345,16 @@ function SummitRules.CheckBuy(
 	gc: number,
 	index: unknown,
 	site: unknown,
-	cents: number
+	cents: number,
+	openTier: number? -- test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre)
 ): (boolean, string?, number?, number?)
 	if not isInteger(index, 1, BLOCK_COUNT) then
 		return false, "Invalid", nil, nil
 	end
 	local i = index :: number
+	if not MultPrices.Sellable(`GC:{EconomySummit.Blocks[i].id}`, openTier) then
+		return false, "Locked", nil, nil
+	end
 	local price = SummitRules.BlockPrice(i) -- DEC-172 / DEC-173 (lot 3)
 	local state = SummitRules.Decode(gc)
 	if not state.discovered then
@@ -365,7 +376,7 @@ function SummitRules.CheckBuy(
 		chosen = if state.siteB then 2 else 1
 	end
 	local shown = false
-	for _, entry in SummitRules.Visible(gc) do
+	for _, entry in SummitRules.Visible(gc, openTier) do
 		if entry.index == i and entry.site == chosen then
 			shown = true
 		end

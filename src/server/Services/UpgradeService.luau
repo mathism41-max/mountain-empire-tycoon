@@ -260,6 +260,9 @@ function UpgradeService.BuyStep(
 		playerLevel = ProgressService.GetLevel(player), -- DEC-085 : portes de la dameuse (niveau du joueur)
 		-- DEC-172 (lot 5, point 1) : 2e objet du genre : prix d'avant (le bonus ne compte que le premier).
 		secondary = record ~= nil and not MultRules.IsFirstOfKind(data, objectKind, objectId),
+		-- Test PS5 du 14/12 (option A cachée) : pastille de l'échelle d'un palier fermé refusée "Locked". Plaque du
+		-- Réveil (padPrice) : prix et ordre propres, jamais filtrée.
+		openTier = if padPrice == nil then MultRules.OpenTier(data) else nil,
 	})
 	if ok and objectKind == "Chair" and line == "Seats" and (lines.Sections or 0) < 3 then
 		ok, refusal = false, "Locked"
@@ -370,6 +373,7 @@ local function eachStationLine(
 					discount = discount,
 					playerLevel = playerLevel,
 					secondary = not MultRules.IsFirstOfKind(data, kind, record.id), -- DEC-172 lot 5, point 1
+					openTier = MultRules.OpenTier(data), -- test PS5 du 14/12 : palier fermé, ni proposée ni achetée
 				})
 			end
 		end
@@ -430,6 +434,10 @@ function UpgradeService.BuyLevel(player: Player, objectId: unknown): (boolean, A
 		return false, "Cap", nil, kind, level
 	end
 	-- DEC-172 / DEC-173 (lot 3) : prix de l'échelle (« UP:<genre>/Level#<n> ») drapeau allumé ; éteint : fiche Config.
+	-- Test PS5 du 14/12 (option A cachée) : niveau de l'échelle (« UP:<genre>/Level#<n> ») d'un palier fermé : refusé.
+	if not MultRules.Sellable(data, MultPrices.StepKey(kind, UpgradeRules.LevelLine, level)) then
+		return false, "Locked", nil, kind, level
+	end
 	local price = UpgradeRules.FixtureLevelPrice(kind, nextLevel, level)
 	if not full then
 		return false, "Locked", price, kind, level

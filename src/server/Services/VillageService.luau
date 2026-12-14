@@ -68,6 +68,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
 local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
@@ -781,12 +782,14 @@ end
 local function syncPlates(player: Player, session: Session, vg: number)
 	local station = ValleyService.GetStationFolder(session.index)
 	local wanted: { [string]: VillageRules.Plate } = {}
-	for _, entry in VillageRules.Visible(vg) do
+	local data = profileData(player)
+	-- Test PS5 du 14/12 (option A cachée) : plaques d'un palier fermé ni posées ni vendues.
+	local openTier = if data then MultRules.OpenTier(data) else nil
+	for _, entry in VillageRules.Visible(vg, openTier) do
 		wanted[entry.padId] = entry
 	end
 	-- DEC-068 : plaque du lotissement ouvert (une seule, après les 25 plaques du village).
-	local data = profileData(player)
-	local nextLot = if data then VillageRules.NextLot(vg, data.vl) else nil
+	local nextLot = if data then VillageRules.NextLot(vg, data.vl, openTier) else nil
 	local lotPadId = if nextLot then VillageRules.LotPadId(nextLot) else nil
 	-- DEC-087 : plaques de niveau (état et condition mis à jour sur place quand le N-ième client arrive).
 	local levels: { [string]: VillageLevelRules.LevelPlate } = {}
@@ -1032,8 +1035,13 @@ local function buy(
 		return false, "Busy", nil, nil
 	end
 	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
-	local ok, refusal, price, site =
-		VillageRules.CheckBuy(data.vg, plateArg, siteArg, ChestBonusService.CouponBalance(player, data.cents))
+	local ok, refusal, price, site = VillageRules.CheckBuy(
+		data.vg,
+		plateArg,
+		siteArg,
+		ChestBonusService.CouponBalance(player, data.cents),
+		MultRules.OpenTier(data) -- test PS5 du 14/12 : palier fermé refusé "Locked"
+	)
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
 	end
@@ -1123,7 +1131,7 @@ local function buyLot(player: Player, n: number, skipReach: boolean?): (boolean,
 	if isLocked(player) then
 		return false, "Busy", nil, nil
 	end
-	local ok, refusal, price = VillageRules.CheckBuyLot(data.vg, data.vl, n, data.cents)
+	local ok, refusal, price = VillageRules.CheckBuyLot(data.vg, data.vl, n, data.cents, MultRules.OpenTier(data))
 	if not ok or price == nil then
 		return false, refusal, price, nil
 	end
@@ -1630,6 +1638,14 @@ function VillageService.Start()
 			end
 		end
 	end
+	-- Test PS5 du 14/12 (option A cachée) : un palier qui s'ouvre montre les plaques de ses clés.
+	EconomyService.MultTierChanged:Connect(function(player: Player)
+		local session = sessions[player]
+		local data = profileData(player)
+		if session and data then
+			syncPlates(player, session, data.vg)
+		end
+	end)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publish(player)
 		-- Vallée occupée avant le chargement du profil : bâtiments et plaques posés maintenant.

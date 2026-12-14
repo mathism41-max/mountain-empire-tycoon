@@ -45,6 +45,7 @@ local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyAfterChalet = require(Shared.Config.EconomyAfterChalet)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
@@ -619,7 +620,10 @@ end
 local function syncPlates(player: Player, session: Session, ac: number)
 	local station = ValleyService.GetStationFolder(session.index)
 	local wanted: { [string]: AfterChaletRules.Plate } = {}
-	for _, entry in AfterChaletRules.Visible(ac, session.summitComplete) do
+	local data = profileData(player)
+	-- Test PS5 du 14/12 (option A cachée) : morceaux d'un palier fermé ni posés ni vendus.
+	local openTier = if data then MultRules.OpenTier(data) else nil
+	for _, entry in AfterChaletRules.Visible(ac, session.summitComplete, openTier) do
 		wanted[entry.padId] = entry
 	end
 	for padId, model in session.plates do
@@ -714,7 +718,8 @@ function AfterChaletService.Buy(
 		return false, "Maintenance", nil, nil
 	end
 	local summitComplete = SummitRules.IsComplete(data.gc)
-	local ok, refusal, price = AfterChaletRules.CheckBuy(data.ac, chaletArg, pieceArg, summitComplete, data.cents)
+	local ok, refusal, price =
+		AfterChaletRules.CheckBuy(data.ac, chaletArg, pieceArg, summitComplete, data.cents, MultRules.OpenTier(data))
 	if not ok or price == nil then
 		return false, refusal, price, nil
 	end
@@ -1118,6 +1123,14 @@ function AfterChaletService.Init()
 end
 
 function AfterChaletService.Start()
+	-- Test PS5 du 14/12 (option A cachée) : un palier qui s'ouvre montre les morceaux de ses clés.
+	EconomyService.MultTierChanged:Connect(function(player: Player)
+		local session = sessions[player]
+		local data = profileData(player)
+		if session and data then
+			syncPlates(player, session, data.ac)
+		end
+	end)
 	Net.OnServerEvent(Network.Names.ChaletStyle, AfterChaletRequests.Validators.ChaletStyle, onChaletStyle)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publish(player)

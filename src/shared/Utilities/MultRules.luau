@@ -24,6 +24,8 @@
 --   MultRules.Gain(revenue, key, config?): number      -- € par seconde ajoutés par cet achat (affichage, arrondi bas)
 --   MultRules.CustomerCredit(cents, renown?, spend, mult): number -- lot 2 : crédit client (VisitorService)
 --   MultRules.ApplyFactor(cents, mult): number         -- lot 2 : nuit d'hôtel, hôte VIP, « +x € » affichés
+--   MultRules.OpenTier(data): number?                  -- test PS5 14/12 : palier ouvert (nil drapeau éteint)
+--   MultRules.Sellable(data, key): boolean             -- test PS5 14/12 : clé d'un palier fermé ni vendue ni montrée
 -- Lot 2 : le serveur lit le facteur par EconomyService.GetMultFactor (cache) ; l'interrupteur et les prix sont dans
 -- Utilities/MultPrices (sans dépendance : lu par les règles de prix, lot 3).
 
@@ -31,6 +33,7 @@ local AfterChalet = require(script.Parent.Parent.Config.AfterChalet)
 local AfterChaletRules = require(script.Parent.AfterChaletRules)
 local EconomyMult = require(script.Parent.Parent.Config.EconomyMult)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local MultTypes = require(script.Parent.Parent.Types.Mult)
 local SummitRules = require(script.Parent.SummitRules)
 local UpgradeRules = require(script.Parent.UpgradeRules)
@@ -252,6 +255,21 @@ function MultRules.Compute(data: any, config: EconomyMultConfig?): MultInfo
 		factor = 1
 	end
 	return { tier = tier, factor = math.min(factor, MAX_FACTOR), owned = owned }
+end
+
+-- Test PS5 du 14/12 (option A cachée, créateur) : palier ouvert à passer aux règles de prix et de plaques (`openTier`) ;
+-- nil drapeau éteint (aucun filtre : comportement d'avant).
+function MultRules.OpenTier(data: any): number?
+	if not MultPrices.Enabled() then
+		return nil
+	end
+	return MultRules.TierOf(data)
+end
+
+-- La clé `key` peut-elle être vendue (et montrée) à ce profil ? Faux seulement drapeau allumé, clé de l'échelle et palier
+-- pas encore ouvert (MultPrices.Sellable : ouvreur du palier p -> palier p - 1 ouvert ; achat du palier p -> palier p).
+function MultRules.Sellable(data: any, key: string): boolean
+	return MultPrices.Sellable(key, MultRules.OpenTier(data))
 end
 
 function MultRules.Factor(data: any, config: EconomyMultConfig?): number

@@ -7,6 +7,8 @@
 -- - PriceOr(clé, prix d'avant) : prix de Config/EconomyMult si le drapeau est allumé ET la clé y figure (ouvreur ou
 --   achat), sinon le prix d'avant. Les clés suivent Types/Mult (StepKey, LevelKey...). Le client ne fixe jamais un prix :
 --   le serveur relit ce module à chaque achat.
+-- - Sellable(clé, palier ouvert) : test PS5 du 14/12, option A cachée (clé d'un palier fermé ni vendue ni affichée) ;
+--   SaleTier, TierFromAttribute (client). Une seule règle : les règles de prix et les services la lisent toutes ici.
 -- - PlaceOr(genre, prix d'avant) : prix de pose (« BUILD:<genre> » ou « LVL:<genre>#1 », DEC-178), mêmes règles.
 -- - WithEnabled(on, corps) : TESTS seulement. Corps SYNCHRONE (aucun yield : rien d'autre ne tourne pendant le corps),
 --   valeur rendue même si le corps échoue (l'erreur est relancée).
@@ -17,15 +19,21 @@ local Features = require(script.Parent.Parent.Config.Features)
 local MultPrices = {}
 
 local PRICES: { [string]: number } = {}
+-- Test PS5 du 14/12 (option A cachée, créateur) : palier qu'il faut avoir OUVERT pour acheter la clé. Ouvreur du palier p :
+-- p - 1 ; achat du palier p : p. Clé hors échelle : absente (jamais verrouillée par cette règle).
+local SALE_TIER: { [string]: number } = {}
 for _, tier in (EconomyMult :: any).Tiers do
 	if typeof(tier.Opener) == "string" then
 		PRICES[tier.Opener] = tier.OpenerPrice
+		SALE_TIER[tier.Opener] = tier.Tier - 1
 	end
 	for index, key in tier.Keys or {} do
 		PRICES[key] = tier.Prices[index]
+		SALE_TIER[key] = tier.Tier
 	end
 end
 table.freeze(PRICES)
+table.freeze(SALE_TIER)
 
 local override: boolean? = nil
 
@@ -39,6 +47,35 @@ end
 -- Prix de la Config pour cette clé, quel que soit le drapeau ; nil : clé hors échelle.
 function MultPrices.Lookup(key: string): number?
 	return PRICES[key]
+end
+
+-- Test PS5 du 14/12 (option A cachée) : palier à ouvrir pour vendre `key` (ouvreur du palier p : p - 1 ; achat : p) ; nil
+-- hors échelle.
+function MultPrices.SaleTier(key: string): number?
+	return SALE_TIER[key]
+end
+
+-- Test PS5 du 14/12 (option A cachée, créateur) : une clé de l'échelle dont le palier n'est pas ouvert n'est NI vendue NI
+-- affichée. `openTier` = palier ouvert du joueur (serveur : MultRules.OpenTier(profil) ; client : TierFromAttribute de
+-- l'attribut MultTier). Vrai : drapeau éteint, `openTier` nil (appelant d'avant), clé hors échelle, ou palier atteint.
+function MultPrices.Sellable(key: string, openTier: number?): boolean
+	if openTier == nil or not MultPrices.Enabled() then
+		return true
+	end
+	local need = SALE_TIER[key]
+	return need == nil or (openTier == openTier and openTier >= need)
+end
+
+-- Client : palier ouvert lu dans l'attribut MultTier (EconomyService). nil drapeau éteint (aucun filtre) ; attribut absent
+-- ou abîmé : 0 (fermé par défaut : seules les clés du palier 0, c'est-à-dire le carnet, restent visibles).
+function MultPrices.TierFromAttribute(value: unknown): number?
+	if not MultPrices.Enabled() then
+		return nil
+	end
+	if typeof(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
+		return 0
+	end
+	return math.floor(value)
 end
 
 -- Prix à débiter : celui de l'échelle (drapeau allumé, clé connue) ou `current` (le prix d'avant, inchangé).

@@ -53,6 +53,7 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
 local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NewStart = require(Shared.Config.NewStart)
@@ -694,7 +695,9 @@ end
 -- ===== Plaques (Station/Pad_V1_<…>, lues par le client comme les autres plaques) =====
 
 local function visibleOf(data: any): { V1VisiblePlate }
-	return V1Rules.Visible(v1Of(data), contextOf(data), lookInfo())
+	-- Test PS5 du 14/12 (option A cachée) : plaques d'un palier fermé ni posées ni vendues (clé de visibilité relue
+	-- chaque seconde : un palier qui s'ouvre les fait apparaître).
+	return V1Rules.Visible(v1Of(data), contextOf(data), lookInfo(), MultRules.OpenTier(data))
 end
 
 local function keyOf(list: { V1VisiblePlate }): string
@@ -850,7 +853,7 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	-- DEC-136 point 2 : bon de −20 % des coffres (ÉTEINT au lancement : prix et solde inchangés).
 	local ctx = contextOf(data)
 	ctx.cents = ChestBonusService.CouponBalance(player, ctx.cents)
-	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, ctx, lookInfo())
+	local ok, refusal, price, plate, site = V1Rules.CheckBuy(before, padId, ctx, lookInfo(), MultRules.OpenTier(data))
 	if not ok or price == nil or plate == nil or site == nil then
 		return false, refusal, price, nil
 	end

@@ -39,6 +39,9 @@ export type StepContext = {
 	-- DEC-172 (lot 5, point 1) : objet qui n'est PAS le premier de son genre (MultRules.IsFirstOfKind) : prix d'avant
 	-- (le bonus « UP: » ne compte que le premier objet). Absent : premier objet (installations fixes, affichage).
 	secondary: boolean?,
+	-- Test PS5 du 14/12 (option A cachée) : palier ouvert du joueur (MultRules.OpenTier / MultPrices.TierFromAttribute).
+	-- Pastille de l'échelle d'un palier fermé : refus "Locked" SANS prix (ni vendue ni affichée). nil : aucun filtre.
+	openTier: number?,
 }
 
 local UpgradeRules = {}
@@ -176,7 +179,11 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 	end
 	local listed = line.steps[current + 1]
 	if config == nil and MultPrices.Enabled() and context.secondary ~= true then
-		listed = MultPrices.PriceOr(MultPrices.StepKey(context.kind, line.id, current + 1), listed)
+		local key = MultPrices.StepKey(context.kind, line.id, current + 1)
+		if not MultPrices.Sellable(key, context.openTier) then
+			return false, "Locked", nil, nil -- test PS5 du 14/12 : palier fermé, aucun prix montré
+		end
+		listed = MultPrices.PriceOr(key, listed)
 	end
 	local price = UpgradeRules.Discounted(listed, context.discount)
 	if

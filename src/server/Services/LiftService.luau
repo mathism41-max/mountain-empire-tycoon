@@ -87,6 +87,7 @@ local ChairLine = require(Shared.Utilities.ChairLine)
 local LookRules = require(Shared.Utilities.LookRules)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local MultRules = require(Shared.Utilities.MultRules)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
@@ -364,6 +365,15 @@ local function placeLift(
 	local data = profile.Data
 	local station = data.station
 	local tbars, chairs = DomainRules.CountKinds(station.lifts)
+	-- Test PS5 du 14/12 (option A cachée) : pose de la PREMIÈRE remontée du genre (« LVL:<genre>#1 ») d'un palier fermé :
+	-- refusée (hors bouton au sol, prix propre).
+	if
+		padPrice == nil
+		and not DomainRules.HasLiftOfKind(kind, tbars, chairs)
+		and not MultRules.Sellable(data, MultPrices.LevelKey(kind, 1))
+	then
+		return false, "Locked", nil, nil, nil
+	end
 	local ok, refusal, metrics, cost = LiftRules.Check({
 		zones = ValleyService.GetZones(index, "Lift"),
 		liftCount = #station.lifts,
@@ -524,6 +534,14 @@ function LiftService.Upgrade(player: Player, id: unknown): (boolean, ActionError
 	)
 	if cost == nil then
 		return false, "Cap", nil, record
+	end
+	-- Test PS5 du 14/12 (option A cachée) : niveau de l'échelle (« LVL:<genre>#<n> ») d'un palier fermé : refusé, pour
+	-- la PREMIÈRE remontée du genre seulement (les autres paient le prix d'avant, hors échelle).
+	if
+		MultRules.IsFirstOfKind(profile.Data, record.kind, record.id)
+		and not MultRules.Sellable(profile.Data, `LVL:{record.kind}#{record.level + 1}`)
+	then
+		return false, "Locked", nil, record
 	end
 	local price: number = cost
 	-- DEC-064 : niveaux 3 et 4 du téléski (panneau d'amélioration) : barre de pastilles pleine exigée ICI (le client ne

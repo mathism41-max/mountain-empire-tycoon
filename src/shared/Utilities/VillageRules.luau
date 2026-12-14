@@ -288,7 +288,8 @@ end
 -- précédente est possédée, dans l'ordre de la Config, au plus OpenOffers achats et MaxPlates plaques (une 1re étape à
 -- 2 emplacements en montre une sur A et une sur B ; une offre qui ferait dépasser MaxPlates est sautée, la suivante
 -- est prise : jamais plus de 4 plaques, même si le joueur n'a pas suivi l'ordre).
-function VillageRules.Visible(vg: number): { Plate }
+-- `openTier` : test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre).
+function VillageRules.Visible(vg: number, openTier: number?): { Plate }
 	local list: { Plate } = {}
 	local state = VillageRules.Decode(vg)
 	if not state.open then
@@ -299,7 +300,11 @@ function VillageRules.Visible(vg: number): { Plate }
 		if offers >= EconomyVillage.OpenOffers then
 			break
 		end
-		if not hasBit(state.mask, index) and VillageRules.PreviousOwned(vg, index) then
+		if
+			not hasBit(state.mask, index)
+			and VillageRules.PreviousOwned(vg, index)
+			and MultPrices.Sellable(`VIL:{spec.id}`, openTier)
+		then
 			local twoSites = spec.step == 1 and TWO_SITE_RANK[spec.building] ~= nil
 			local need = if twoSites then 2 else 1
 			if plates + need <= EconomyVillage.MaxPlates then
@@ -331,9 +336,9 @@ function VillageRules.PlatePrice(spec: PlateSpec): number
 end
 
 -- Plaque la moins chère parmi les visibles (« Montrer »), nil si aucune.
-function VillageRules.Cheapest(vg: number): Plate?
+function VillageRules.Cheapest(vg: number, openTier: number?): Plate?
 	local best: Plate? = nil
-	for _, entry in VillageRules.Visible(vg) do
+	for _, entry in VillageRules.Visible(vg, openTier) do
 		if best == nil or VillageRules.PlatePrice(entry.spec) < VillageRules.PlatePrice(best.spec) then
 			best = entry
 		end
@@ -348,13 +353,17 @@ function VillageRules.CheckBuy(
 	vg: number,
 	index: unknown,
 	site: unknown,
-	cents: unknown
+	cents: unknown,
+	openTier: number? -- test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre)
 ): (boolean, string?, number?, number?)
 	local spec = VillageRules.Plate(index)
 	if spec == nil or not isInteger(site, 1, 2) then
 		return false, "Invalid", nil, nil
 	end
 	local i = index :: number
+	if not MultPrices.Sellable(`VIL:{spec.id}`, openTier) then
+		return false, "Locked", nil, nil
+	end
 	local price = VillageRules.PlatePrice(spec) -- DEC-172 / DEC-173 (lot 3)
 	if not VillageRules.IsOpen(vg) then
 		return false, "Locked", price, nil
@@ -366,7 +375,7 @@ function VillageRules.CheckBuy(
 		return false, "Locked", price, nil
 	end
 	local shown = false
-	for _, entry in VillageRules.Visible(vg) do
+	for _, entry in VillageRules.Visible(vg, openTier) do
 		if entry.index == i and entry.site == site then
 			shown = true
 		end
@@ -460,13 +469,14 @@ function VillageRules.LotArrivalsPct(vl: number): number
 end
 
 -- Le lotissement ouvert à l'achat : village complet, puis le 1er non possédé dont les précédents le sont tous ; nil sinon.
-function VillageRules.NextLot(vg: number, vl: number): number?
+-- `openTier` : test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre) (le lotissement suivant d'un palier fermé : nil).
+function VillageRules.NextLot(vg: number, vl: number, openTier: number?): number?
 	if not VillageRules.VillageComplete(vg) or not isInteger(vl, 0, VL_LIMIT - 1) then
 		return nil
 	end
 	for n = 1, LOT_COUNT do
 		if not hasBit(vl, n) then
-			return n
+			return if MultPrices.Sellable(`LOT:{n}`, openTier) then n else nil
 		end
 	end
 	return nil
@@ -491,17 +501,26 @@ end
 
 -- Achat d'un lotissement. Refus dans l'ordre : "Invalid" (numéro), "Owned", "Locked" (village incomplet, ou lotissement
 -- précédent manquant), "Funds". Renvoie (ok, refus, prix).
-function VillageRules.CheckBuyLot(vg: number, vl: number, n: unknown, cents: unknown): (boolean, string?, number?)
+function VillageRules.CheckBuyLot(
+	vg: number,
+	vl: number,
+	n: unknown,
+	cents: unknown,
+	openTier: number? -- test PS5 du 14/12 (option A cachée) : clé de l'échelle d'un palier fermé ni montrée ni vendue (MultPrices.Sellable ; nil : aucun filtre)
+): (boolean, string?, number?)
 	local spec = VillageRules.Lot(n)
 	if spec == nil or not isInteger(vl, 0, VL_LIMIT - 1) then
 		return false, "Invalid", nil
 	end
 	local lot = n :: number
+	if not MultPrices.Sellable(`LOT:{lot}`, openTier) then
+		return false, "Locked", nil
+	end
 	local price = VillageRules.LotPrice(lot) :: number -- DEC-172 / DEC-173 (lot 3)
 	if hasBit(vl, lot) then
 		return false, "Owned", price
 	end
-	if VillageRules.NextLot(vg, vl) ~= lot then
+	if VillageRules.NextLot(vg, vl, openTier) ~= lot then
 		return false, "Locked", price
 	end
 	if typeof(cents) ~= "number" or cents ~= cents or cents < price then
