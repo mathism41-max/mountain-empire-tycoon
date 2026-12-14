@@ -1,6 +1,6 @@
 # Économie DEC-172 : le joueur moyen, moment par moment
 
-Dernière mise à jour : 2026-12-13. Auteur : game-economy-designer. Statut : **simulation exécutée localement** (aucune valeur n'est encore dans le jeu).
+Dernière mise à jour : 2026-12-14. Auteur : game-economy-designer. Statut : **simulation exécutée localement** (aucune valeur n'est encore dans le jeu).
 Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py` (valeurs : `src/shared/Config/EconomyMult.luau`) ; les variantes ci-dessous : option `--lisser` (la Config ne change pas, pas de `--write`).
 
 **Version retenue : D(a)** (DEC-173, choix du créateur du 2026-12-13) : plafonds d'argent actuels, un achat toutes les 30 s et remboursé en 4,5 min après 1 h, **contenu fini vers 1 h 25**. La renaissance et la grande montagne viendront plus tard. Config générée : `src/shared/Config/EconomyMult.luau` (7 paliers : les 4 de DEC-171, puis 3 paliers de 12, 12 et 10 achats ; contrôle R5 vert). `SpendFactor` reste à 2. Les sections « Lisser le passage d'1 h » et « Variante D » plus bas sont l'historique du choix ; le grand tableau « moment par moment » plus bas est celui de l'ancienne version (3 h 30).
@@ -21,6 +21,19 @@ Le Lead a mesuré la vraie base du jeu : elle monte de **x37** du carnet à « t
 4. **Carnet** : reste **gratuit** et sans bonus propre ; le palier 1 s'ouvre à 7:50 quand le joueur achète la 1re section du télésiège (43,2 k).
 5. **Hôtel** (3 flocons du Guide, 6 000 clients) : placé au palier 6, jamais avant 1:10:00.
 6. **À signaler au Lead** : (a) le bonus affiché dans l'interface est celui de la clé (`Gains`) ; pour un objet qui monte aussi la base, l'effet réel est plus fort que le bonus (le panneau d'accueil du début donne +12 % de base et 0 % de bonus). (b) Le test R4b (la recette de base avant bonus doit rester sous 50 % du plafond hors ligne `MaxOfflineRefCents`, 1,5 M par minute) **passe pour l'échelle** (595 k, 40 %), mais si un joueur achète aussi les 15 objets à portes, la base complète fait 1,08 M par minute (72 % du plafond ; 36 % avec un plafond de 3 M). Pas de blocage aujourd'hui ; à décider par le Lead avant d'ouvrir les 16 objets (fichier `Limits.luau`). (c) `base_curve_dec173.revenue` donne un résultat qui dépend de l'ordre d'itération de `owned` (plaques de commerce qui s'écrasent) : à trier côté Lead.
+
+## Le vrai chemin du télésiège : options A et B (14/12, simulation, rien d'écrit dans la Config)
+
+Dans le jeu, le télésiège ne se pose qu'après une **2e piste** (objectif « Accueille 100 skieurs », puis tracé à environ 8 000), coûte **120 000** de pose, et seulement ensuite viennent ses 3 sections. La Config écrite le 13/12 (ouvreur du palier 1 = 1re section à 7:50) est donc inatteignable. Commande : `py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py --chaine` (ne change ni la Config ni le code de sortie).
+
+**Option A (recommandée) : le carnet ouvre le palier 1, comme dans le tableau vu par le créateur.**
+1. Le carnet (gratuit, fin du Réveil) donne le saut à 6:20. Juste après : la 2e piste (8 000, achat hors échelle, sans clé : base x1,26) ; le palier 1 devient 21 achats dont la **pose du télésiège au rang à 129 000** (le prix réel est 120 000) puis la **1re section au rang à 147 000** ; la 2e section ouvre le palier 2 à 16:02 (665 k), la 3e le palier 3 à 25:11. Atteignable : le 100e skieur arrive avant le carnet et le palier 2 s'ouvre à la même heure qu'avant (16:03).
+2. Ce qui change dans le palier 1 : le saut tombe à x1,56 (la 2e piste apporte déjà x1,26 de base) et l'écart entre achats passe de 19 s à 22,6 s, parce que le carnet gratuit avançait tout de 90 s (sans ce réglage : 23,4 k €/s à 17 min). Remboursement médian du palier 1 : 3,9 min (limite 4).
+3. Résultat, joueur moyen : **14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, fin à 1:24:34, remboursement 4,8 min après 1 h, un achat toutes les 28 s**. R1 à R4, R6 à R9 passent (9 sur 9), aucun seuil desserré ; D7b et D8 de DEC-171 échouaient déjà.
+
+**Option B (une ligne) : le palier 1 s'ouvre par la 1re section (43,2 k) après le vrai chemin.** Il s'ouvre alors à **11:06** et le joueur n'a que **6,1 k €/s à 17 min** (1 h : 694 M €/s, fin 1:27:57) : la pose à 120 000 avant tout bonus coûte plus de 3 minutes. Cible de 17 min manquée : non retenue.
+
+**Ce que la Config devra écrire pour A** : `Opener = "CARNET"` (lu par MultRules : fin du Réveil), pose du télésiège sous `LVL:Chair#1` (MultRules lit `level >= 1` du premier télésiège ; **`BUILD:Chair` ne marcherait pas** : il ne lit que les bâtiments, pas les remontées), `UP:Chair/Sections#1` achat du palier 1. La 2e piste n'a pas de clé (construction libre) ; sa base entre dans le saut. `OpenerPrice` du palier 1 = 0 (le simulateur met 1 pour la règle D9). Limites : la 3e piste (+0,21 de base, construction libre, après le télésiège) n'est pas modélisée ; le gain de la 2e piste (+0,36) vient de l'inventaire du Lead, pas mesuré en jeu.
 
 Estimations de la simulation (joueur glouton parfait) ; mêmes unités que plus bas (Md = milliard, Bn = mille milliards). « Entre deux achats » : moyenne sur ±30 s jusqu'à 10 min, ±1 min après. Depuis le lot 0 bis (13/12) chaque rang a un objet réel de l'inventaire du Lead (voir la section suivante).
 

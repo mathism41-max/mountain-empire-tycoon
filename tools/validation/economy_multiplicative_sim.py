@@ -1003,6 +1003,34 @@ MUST_BY_TIER = {3: ["GC/Found", "GC/Frame"], 4: ["GC/Floors", "GC/Terrace"], 5: 
                 7: [f"AC/Refuge/piece{j}" for j in range(1, 8)] + [f"AC/Lake/piece{j}" for j in range(1, 4)]}
 _BC = None
 _MARG = None
+# VARIANTE « chaîne » (option --chaine, demande du Studio Director du 2026-12-14, option A) : le VRAI chemin du télésiège. Dans le jeu, le télésiège ne se
+# pose qu'après une 2e piste (objectif Welcome100Skiers, puis tracé ~8 000 ; DomainRules.LiftRefusal), coûte 120 000 de pose (EconomyAlpha.Chair.Cost,
+# lu par MultRules sous « LVL:Chair#1 » : une remontée posée a level = 1 ; « BUILD:Chair » ne marcherait pas, il ne lit que les bâtiments), puis viennent
+# ses Sections. Le palier 1 s'ouvre donc par CARNET (gratuit, saut à la fin du Réveil) ; la 2e piste est un achat HORS échelle (construction libre :
+# aucune clé, prix réel) qui fait monter la base ; pose et Sections#1 sont des achats du palier 1, la pose au rang dont le prix de l'échelle atteint les 120 000.
+_CHAIN = False
+CHAIN_FLOOR = {"Lift/ChairPose": 120_000, "Chair/Sections#1": 0}     # prix de l'échelle minimal au rang où l'objet est placé (le prix réel du jeu)
+CHAIN_MUST_P1 = ["Lift/ChairPose", "Chair/Sections#1"]
+_CHAIN_SAVED: dict = {}
+CHAIN_P1_GAP = 22.6   # écart visé du palier 1 en variante chaîne (D(a) : 19 s) : la gratuité du carnet avance tout de ~90 s, ce réglage les reprend (17 min et 1 h inchangés)
+
+
+def chain_patch(on):
+    """Corrige à chaud l'inventaire du Lead (base_curve_dec173) pour le vrai chemin du télésiège ; `on=False` restaure."""
+    bc = _bc()
+    BY = bc.BY_KEY
+    if on and not _CHAIN_SAVED:
+        _CHAIN_SAVED["slope2"] = BY["Build/Slope2"]["req"]
+        _CHAIN_SAVED["sec1"] = BY["Chair/Sections#1"]["req"]
+        BY["Build/Slope2"]["req"] = lambda s_: s_["clients"] >= 100                       # objectif Welcome100Skiers
+        BY["Lift/ChairPose"] = dict(key="Lift/ChairPose", fam="Lift", price=120_000, eff={}, req=lambda s_: s_["n"].get("Build/Slope2", 0) >= 1,
+                                    elig="oui", note="pose du télésiège (EconomyAlpha.Chair.Cost), après la 2e piste")
+        BY["Chair/Sections#1"]["req"] = lambda s_: s_["n"].get("Lift/ChairPose", 0) >= 1
+    elif not on and _CHAIN_SAVED:
+        BY["Build/Slope2"]["req"] = _CHAIN_SAVED["slope2"]
+        BY["Chair/Sections#1"]["req"] = _CHAIN_SAVED["sec1"]
+        BY.pop("Lift/ChairPose", None)
+        _CHAIN_SAVED.clear()
 # objets dont l'effet sur la base dépend de la foule (guichet saturé) : leur g mesuré vaut 1,09 à 1,30 en fin de palier 4 mais ~1 plus tôt ;
 # placés en tête du palier 5 (l'ouvreur absorbe le saut) pour que la recette ne dévie pas du plan en fin de palier 4.
 LATE_G = {f"Staff/Tickets/{t}#{n}" for t, ns in (("Speed", (1, 2, 3)), ("Extra", (1, 2))) for n in ns}
@@ -1041,6 +1069,10 @@ def _bc():
 
 def mult_key(k):
     """Clé de Types/Mult d'un objet de l'inventaire du Lead (base_curve_dec173)."""
+    if k == "CARNET":
+        return "CARNET"
+    if k == "Lift/ChairPose":
+        return "LVL:Chair#1"
     if k.startswith("Counter/Level"):
         return f"UP:Counter/Level#{int(k[len('Counter/Level'):]) - 1}"
     if k.startswith("TBar/Level"):
@@ -1071,6 +1103,10 @@ def plan_ladder(spec):
     out = []
     for p, (jump, m, gap, n, open_min) in enumerate(spec, 1):
         wait = OPENER_S if p == 1 else open_min * 60.0
+        if _CHAIN and p == 1:
+            wait = 0.0                                   # CARNET : gratuit, saut dès la fin du Réveil
+            if CHAIN_P1_GAP:
+                gap = CHAIN_P1_GAP                       # la gratuité du carnet avance tout de 90 s : l'écart du palier 1 la reprend (voir CHAIN_P1_GAP)
         opener = sig3(wait * r)
         t += wait
         t_open, r_in = t, r
@@ -1091,17 +1127,24 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
     """Un objet réel par rang : renvoie (ordre par palier [(clé inventaire)], g par clé, avertissements). Ordre jouable : le moins cher d'abord
     parmi les achats ouverts (conditions de la Config reprises du modèle du Lead), avec les ouvreurs en tête de palier et quelques objets imposés."""
     bc = _bc()
+    chain_patch(False)
     BY = bc.BY_KEY
     global _MARG
-    if _MARG is None:
+    if _MARG is None:                                   # croissances de base mesurées sur l'inventaire du Lead tel quel (sans la variante)
         _o, log, _cl = bc.simulate(bc.cheapest)
         _MARG = {key: after / before for _t, key, _p, before, after in log}
+    chain_patch(_CHAIN)
     marg = _MARG
     gated = {k for k in BY if k.startswith("VillageLevel/") or k.startswith(("V1/SchoolL2", "V1/HotelL2"))}
     excluded = {k for k, it in BY.items() if it["fam"] in ("Slope", "Look", "Groomer") or "/exterior" in k or "/interior" in k or k in gated}
     pool = [k for k in BY if k not in excluded]
-    openers = set(LAD_OPENERS.values())
-    must = {k for ks in MUST_BY_TIER.values() for k in ks}
+    lad_op = dict(LAD_OPENERS)
+    must_by = {p_: list(v) for p_, v in MUST_BY_TIER.items()}
+    if _CHAIN:
+        lad_op[1] = "CARNET"
+        must_by[1] = list(CHAIN_MUST_P1)
+    openers = set(lad_op.values())
+    must = {k for ks in must_by.values() for k in ks}
     movers = {k for k in pool if marg.get(k, 1.0) > 1.0005} - openers
     # prioritaires : les objets qui font monter la base ET ceux qui ouvrent la suite d'une chaîne (plaques du village sans effet, école, hôtel)
     movers |= {k for k in pool if BY[k]["fam"] in ("Village", "VillageLot", "V1")} - openers
@@ -1109,14 +1152,15 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
     # ordre jouable
     owned, order, g, warn = _OrdSet(), [], {}, []
     n = 0
-    t_prev, clients = None, 0.0
+    t_prev, clients = (T0_START_S if _CHAIN else None), 0.0       # variante : les clients du Réveil comptent pour les portes (100 skieurs)
     chair_t = 1e18
+    extras = {}
     for tl in ladder:
         p = tl["tier"]
         t_op, t_list = (tl["t_open"], tl["times"]) if times is None else times[p - 1]
-        seq = [(LAD_OPENERS[p], t_op)] + [(None, tt) for tt in t_list]
+        seq = [(lad_op[p], t_op)] + [(None, tt) for tt in t_list]
         tier_keys = []
-        must_left = [k for k in MUST_BY_TIER.get(p, [])]
+        must_left = [k for k in must_by.get(p, [])]
         for slot, (fixed, tt) in enumerate(seq):
             rv = bc.revenue(owned)
             if t_prev is not None:
@@ -1130,7 +1174,9 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
                       vil_next=len(vil_plates), vil_done=len(vil_plates) == len(bc.plates),
                       shop_built=lambda b, owned=owned: any(BY[k]["eff"].get("Shop", (None,))[0] == b for k in owned),
                       ac_done=lambda c, owned=owned: all(k in owned for k in BY if k.startswith(f"AC/{c}/piece")))
-            if fixed is not None:
+            if fixed == "CARNET":
+                pick = fixed
+            elif fixed is not None:
                 pick = fixed
                 if slot == 0 and not BY[pick]["req"](st):
                     warn.append(f"ouvreur {pick} P{p} : conditions non remplies à {hms(tt)} (clients {clients:.0f})")
@@ -1138,7 +1184,8 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
                 cands = [k for k in chosen if k not in owned and BY[k]["req"](st)
                          and not (k.startswith("V1/Hotel") and tt < D173B["hotel_min_s"])
                          and not (k.startswith("AC/") and p < 7)
-                         and not (k in LATE_G and p < 5)]
+                         and not (k in LATE_G and p < 5)
+                         and not (_CHAIN and k in CHAIN_FLOOR and tl["prices"][slot - 1] < max(CHAIN_FLOOR[k], 0))]
                 due = sorted((k for k in must_left if k in cands), key=lambda k: (BY[k]["price"], k))
                 mv = sorted((k for k in cands if k in movers and k not in must),
                             key=lambda k: (marg.get(k, 1.0) < D173B["big_g"] and k not in LATE_G, BY[k]["price"], k))
@@ -1154,6 +1201,18 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
                     pick = min(cands, key=lambda k: (BY[k]["price"], k))
                 else:
                     raise ValueError(f"palier {p}, rang {slot} ({hms(tt)}, clients {clients:.0f}) : aucun objet disponible")
+            if pick == "CARNET":
+                g[pick] = 1.0
+                tier_keys.append(pick)
+                if _CHAIN and p == 1:                      # 2e piste : achat réel hors échelle, juste après le carnet
+                    st2 = dict(st, clients=clients * gate_scale)
+                    if not BY["Build/Slope2"]["req"](st2):
+                        warn.append(f"2e piste : moins de 100 clients au carnet ({clients:.0f})")
+                    base_rev = bc.revenue(owned)["total"]
+                    owned.add("Build/Slope2")
+                    extras.setdefault(p, []).append(dict(key="Build/Slope2", price=BY["Build/Slope2"]["price"],
+                                                         g=bc.revenue(owned)["total"] / base_rev))
+                continue
             after = bc.revenue(owned.with_(pick))["total"]
             g[pick] = after / rv["total"]
             owned.add(pick)
@@ -1165,7 +1224,7 @@ def assign_objects(ladder, times=None, gate_scale=1.0):
         order.append(tier_keys)
     left = chosen - owned
     return dict(order=order, g=g, warn=warn, excluded=excluded, movers=movers, pool=pool, marg=marg, gated=gated, clients=clients,
-                left=left, left_movers=sorted(left & movers))
+                left=left, left_movers=sorted(left & movers), extras=extras)
 
 
 def _tiers_from_asg(ladder, asg):
@@ -1180,6 +1239,9 @@ def _tiers_from_asg(ladder, asg):
         p = tl["tier"]
         n = tl["count"]
         gl = [LOG(asg["g"][k]) for k in keys]            # rang 0 = ouvreur
+        ex = asg.get("extras", {}).get(p, [])
+        gl_ex = sum(LOG(e["g"]) for e in ex)             # achats hors échelle juste après l'ouvreur : leur base entre dans le saut du palier
+        gl[0] += gl_ex
         fl = [max(x, LOG(1 + D173B["min_step"] * tl["real"])) for x in gl]   # chaque achat ajoute au moins 75 % du gain visé du palier (pas d'achat « mort », remboursement <= 6 min)
         step = LOG(1 + tl["real"])
         plan = [cum_plan + LOG(tl["jump_plan"]) + i * step for i in range(n + 1)]
@@ -1193,6 +1255,7 @@ def _tiers_from_asg(ladder, asg):
             real[i] = max(real[i - 1] + fl[i], min(plan[i], U[i]))
         jump = round(math.exp(real[0] - cum_real - gl[0]), 4)
         real[0] = cum_real + gl[0] + LOG(jump)
+        gl[0] -= gl_ex
         gains, forced = {}, 0
         prev = real[0]
         dev = 0.0
@@ -1207,7 +1270,7 @@ def _tiers_from_asg(ladder, asg):
         mid = statistics.median(gains.values())
         tiers.append(dict(tier=p, jump=jump, gain=round(max(mid, 0.001), 5), real=tl["real"], count=n, opener=tl["opener"],
                           prices=tl["prices"], opener_key=mult_key(keys[0]), keys=[mult_key(k) for k in keys[1:]], gains=gains,
-                          g_open=math.exp(gl[0]), g=[math.exp(x) for x in gl[1:]], x=1 + mid, plan_cum=math.exp(cum_plan),
+                          g_open=math.exp(gl[0]), g=[math.exp(x) for x in gl[1:]], x=1 + mid, plan_cum=math.exp(cum_plan), extras=ex,
                           real_cum=math.exp(cum_real), t_open=tl["t_open"], times=tl["times"], inv_keys=keys, dev_max=dev, forced=forced))
     bc = _bc()
     full = bc.revenue(_OrdSet(bc.BY_KEY))["total"] / bc.R0
@@ -1229,9 +1292,10 @@ def gen_objects(spec=None, gate_scale=1.0):
         buys = sim["buys"][pre_n:]
         new_times, i = [], 0
         for t in cfg["tiers"]:
-            seg = [b[0] for b in buys[i: i + 1 + t["count"]]]
-            new_times.append((seg[0], seg[1:]))
-            i += 1 + t["count"]
+            ne = len(t.get("extras", []))
+            seg = [b[0] for b in buys[i: i + 1 + ne + t["count"]]]
+            new_times.append((seg[0], seg[1 + ne:]))
+            i += 1 + ne + t["count"]
         if times is not None and all(abs(a[0] - b[0]) < 1.0 and all(abs(x - y) < 1.0 for x, y in zip(a[1], b[1])) for a, b in zip(times, new_times)):
             break
         if gate_scale == 1.0 and not verify_gates(cfg, sim["buys"], pre_n) and times is not None:
@@ -1333,6 +1397,8 @@ def items_from_objects(cfg, base_pow=1.0, raw=False):
     items, _t, _r = pal0_items()
     for t in cfg["tiers"]:
         items.append(dict(tier=t["tier"], kind="ouvreur", price=t["opener"], mult=t["jump"] * t["g_open"] ** base_pow, t_plan=0.0))
+        for e in t.get("extras", []):
+            items.append(dict(tier=t["tier"], kind="achat", price=e["price"], mult=e["g"] ** base_pow, t_plan=0.0))
         for k, price, g in zip(t["keys"], t["prices"], t["g"]):
             bonus = 1 + (t["real"] if raw else t["gains"][k])
             items.append(dict(tier=t["tier"], kind="achat", price=price, mult=bonus * g ** base_pow, t_plan=0.0))
@@ -1347,7 +1413,9 @@ def verify_gates(cfg, buys, pre_n):
     owned, bad, clients, t_prev, chair_t = _OrdSet(), [], 0.0, None, 1e18
     seq = []
     for t in cfg["tiers"]:
-        seq += t["inv_keys"]
+        seq += t["inv_keys"][:1] + [e["key"] for e in t.get("extras", [])] + t["inv_keys"][1:]
+    if _CHAIN:
+        t_prev = T0_START_S
     for k, b in zip(seq, buys[pre_n:]):
         tt = b[0]
         rv = bc.revenue(owned)
@@ -1362,6 +1430,8 @@ def verify_gates(cfg, buys, pre_n):
                   vil_next=len(vil_plates), vil_done=len(vil_plates) == len(bc.plates),
                   shop_built=lambda bb, owned=owned: any(BY[x]["eff"].get("Shop", (None,))[0] == bb for x in owned),
                   ac_done=lambda c, owned=owned: all(x in owned for x in BY if x.startswith(f"AC/{c}/piece")))
+        if k == "CARNET":
+            continue
         if not BY[k]["req"](st):
             bad.append(f"{k} à {hms(tt)} (clients {clients:.0f})")
         if k.startswith("V1/Hotel") and tt < D173B["hotel_min_s"]:
@@ -1376,7 +1446,7 @@ def outside_growth(cfg):
     """Objets qui font monter la base et ne sont pas dans l'échelle : nombre et base ajoutée s'ils sont achetés après la fin."""
     bc = _bc()
     asg = cfg["asg"]
-    inside = {k for t in cfg["tiers"] for k in t["inv_keys"]}
+    inside = {k for t in cfg["tiers"] for k in t["inv_keys"] if k != "CARNET"} | {e["key"] for t in cfg["tiers"] for e in t.get("extras", [])}
     out_all = {k for k in asg["movers"] | {k for k in asg["gated"] if asg["marg"].get(k, 1.0) > 1.0005} if k not in inside}
     gated = {k for k in out_all if k in asg["gated"]}
     base = bc.revenue(_OrdSet(inside))["total"]
@@ -1386,7 +1456,7 @@ def outside_growth(cfg):
 
 def check_keys(cfg):
     import re as _re
-    pat = _re.compile(r"^(UP:[A-Za-z]+/[A-Za-z]+#\d+|LVL:[A-Za-z]+#\d+|CREW:[A-Za-z]+/(Hire|[A-Za-z]+#\d+)|BUILD:[A-Za-z]+|V1:\w+|GC:\w+|AC:(Refuge|Lake)#\d+|VIL:\w+|VLV:\w+|LOT:\d+)$")
+    pat = _re.compile(r"^(CARNET|UP:[A-Za-z]+/[A-Za-z]+#\d+|LVL:[A-Za-z]+#\d+|CREW:[A-Za-z]+/(Hire|[A-Za-z]+#\d+)|BUILD:[A-Za-z]+|V1:\w+|GC:\w+|AC:(Refuge|Lake)#\d+|VIL:\w+|VLV:\w+|LOT:\d+)$")
     errs, seen = [], set()
     lines = {}
     for t in cfg["tiers"]:
@@ -1414,7 +1484,7 @@ def check_keys(cfg):
     return errs
 
 
-def main_dec172(write):
+def main_dec172(write, variant=False):
     import os
     print("\n\n=====================================================================================================")
     print("DEC-172, LOT 0 : CALAGE SUR LA VRAIE BASE (recette réelle = base du jeu x bonus des achats) ; Config EconomyMult.luau")
@@ -1530,6 +1600,9 @@ def main_dec172(write):
         cum_plan *= tl["jump_plan"]
         acc *= items[idx]["mult"]
         idx += 1
+        for _e in t.get("extras", []):
+            acc *= items[idx]["mult"]
+            idx += 1
         for i in range(1, t["count"] + 1):
             acc *= items[idx]["mult"]
             idx += 1
@@ -1564,6 +1637,10 @@ def main_dec172(write):
         o2 = measure_171(items_from_objects(c2), "moyen")
         print(f" {F:>3.0f} | {og['n']:>3} (dont {og['n_gated']} portes de 15 k à 65 k) | x{og['growth']:.2f} | {hms(o2['end'])}")
     on_disk = ""
+    if variant:
+        print(" [--] R5. Config <-> simulation : non applicable à la variante (rien n'est écrit, `EconomyMult.luau` ne change pas)")
+        print(f"\nRésultat variante chaîne : {'TOUS LES CONTRÔLES PASSENT' if all(res) else 'AU MOINS UN CONTRÔLE ÉCHOUE'} ({sum(res)} sur {len(res)})")
+        return res + r_dec171
     if os.path.exists(path):
         with open(path, encoding="utf-8", newline="") as f:
             on_disk = f.read().replace("\r\n", "\n")
@@ -1807,7 +1884,62 @@ def main_lisser():
     return rows
 
 
+def option_b_line(slope2_g):
+    """Option B en une ligne : l'ouvreur du palier 1 reste Sections#1 (43,2 k, saut de D(a)), mais APRÈS le vrai chemin : 2e piste (8 000) puis pose du
+    télésiège (120 000 au vrai prix). Échelle D(a) inchangée (écart de 19 s) ; le saut est divisé par la base de la 2e piste, qui arrive avant lui."""
+    global _CHAIN
+    saved = _CHAIN
+    _CHAIN = False
+    try:
+        cfg = gen_objects()
+    finally:
+        _CHAIN = saved
+    items, _t, _r = pal0_items()
+    t1 = cfg["tiers"][0]
+    items.append(dict(tier=0, kind="plaque", price=8000, mult=slope2_g, t_plan=0.0))
+    items.append(dict(tier=0, kind="plaque", price=120_000, mult=1.0001, t_plan=0.0))
+    first = items_from_objects(cfg)[len(pal0_items()[0]):]
+    first[0] = dict(first[0], mult=first[0]["mult"] / slope2_g)
+    items += first
+    sim = simulate_171(items, PROFILES171["moyen"])
+    t_open = next(b[0] for b in sim["buys"] if b[4] == 1)
+    o = measure_171(items, "moyen")
+    return t_open, o["eps"][17], o["eps"][60], o["end"]
+
+
+def main_chaine():
+    """Variante A (option --chaine) : P1 s'ouvre par CARNET, la 2e piste et la pose du télésiège entrent dans l'ordre jouable. Ne change rien."""
+    global _CHAIN
+    print("\n\n=====================================================================================================")
+    print("VARIANTE « CHAÎNE » (option A) : CARNET ouvre le palier 1 ; 2e piste (8 000, hors échelle), pose du télésiège 120 000 (LVL:Chair#1), Sections#1..3")
+    print("=====================================================================================================")
+    _CHAIN = True
+    try:
+        res = main_dec172(False, variant=True)
+        cfg = gen_objects()
+        t1 = cfg["tiers"][0]
+        print(f"\n P1 : ouvreur {t1['opener_key']} prix {t1['opener']} Jump {t1['jump']} ; 2e piste {t1['extras'][0]['price']} base x{t1['extras'][0]['g']:.3f} ; "
+              f"{[(k, t1['prices'][i]) for i, k in enumerate(t1['keys']) if k in ('LVL:Chair#1', 'UP:Chair/Sections#1')]}")
+        for t in cfg["tiers"][:3]:
+            print(f"   palier {t['tier']} ouvert à {hms(t['t_open'])} (plan) par {t['opener_key']}")
+        o = measure_171(items_from_objects(cfg), "moyen")
+        buys = o["sim"]["buys"]
+        first = {}
+        for b in buys:
+            first.setdefault(b[4], b[0])
+        print(" ouvertures réelles (simulation, moyen) : " + ", ".join(f"P{k} {hms(v)}" for k, v in sorted(first.items()) if k >= 1))
+        t_b, e17_b, e60_b, end_b = option_b_line(t1['extras'][0]['g'])
+        print(f" OPTION B (ouvreur P1 = Sections#1 après le vrai chemin, prix 43,2 k) : P1 s'ouvre à {hms(t_b)} ; 17 min {fmt(e17_b)} €/s ; 1 h {fmt(e60_b)} ; fin {hms(end_b)}")
+    finally:
+        _CHAIN = False
+        chain_patch(False)
+    return res
+
+
 def main():
+    if "--chaine" in sys.argv:
+        main_chaine()      # variante : information, ne change ni la Config ni le code de sortie
+        return 0
     ok169 = main_dec169() == 0
     r171 = main_dec171()
     r172 = main_dec172("--write" in sys.argv)
