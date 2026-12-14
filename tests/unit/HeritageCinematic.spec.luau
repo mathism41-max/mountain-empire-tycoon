@@ -18,6 +18,7 @@ local CinematicRules = require(ReplicatedStorage.Shared.Utilities.CinematicRules
 local Config = require(ReplicatedStorage.Shared.Config.HeritageCinematic)
 local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local Rules = require(ReplicatedStorage.Shared.Utilities.HeritageCinematicRules)
+local StartKit = require(ReplicatedStorage.Shared.Config.StartKit)
 local ShotRules = require(ReplicatedStorage.Shared.Utilities.ShotRules)
 local TestKit = require(script.Parent.TestKit)
 
@@ -703,6 +704,22 @@ return function(test: TestKit.TestFn)
 				)
 				True(gapZ >= 2.4, "au moins l'écart d'avant")
 			end
+		end
+		-- Test PS5 du 2026-12-14 : la clé à inspecter (caisse de StartKit.KeyCrate) n'est cachée par aucun skieur au
+		-- plan 1. Repère du kit : x = -x du repère de la ligne (StartKit), z identique (vers l'amont).
+		local crate = StartKit.KeyCrate
+		local cam = Vector2.new(Config.WideCamera.From.X, Config.WideCamera.From.Z)
+		local keyAt = Vector2.new(-crate.x, crate.z)
+		local sight = keyAt - cam
+		for index = 1, queue.Count do
+			local offset = Rules.QueueSlot(queue, index, #looks)
+			local rel = Vector2.new(offset.X, offset.Z) - cam
+			local along = rel:Dot(sight.Unit)
+			local off = math.abs(sight.Unit.X * rel.Y - sight.Unit.Y * rel.X)
+			True(
+				along < 0 or along > sight.Magnitude or off >= 2,
+				`skieur {index} hors de la vue de la clé ({off} studs)`
+			)
 		end
 		-- Moins de gabarits prêts que voulu : bouclé, jamais hors limites.
 		for index = 1, queue.Count do

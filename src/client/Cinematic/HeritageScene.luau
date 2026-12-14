@@ -1593,7 +1593,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean, stan
 	local cams: { Cam } = {}
 	-- Plan 1 (Studio Director, v2.1) : plan large FIXE depuis l'aval, la file de skieurs mène à la poulie et à Émile
 	-- jeune ; le kit est toujours visible au plan 1 (le vrai téléski fait partie des constructions, cachées au passé).
-	cams[1] = fixed(kitFoot, Vector3.new(-13, 7.5, -30), Vector3.new(0, 3, 2), shots[1].fov or 50)
+	cams[1] = fixed(kitFoot, CFG.WideCamera.From, CFG.WideCamera.Look, shots[1].fov or 50)
 	note("plan 1 : plan large fixe depuis l'aval (kit, skieurs, Émile jeune)")
 	-- Plan 2 (Play du 2026-12-10 : Steve regardait hors du cadre) : caméra CALCULÉE sur Steve réel (avant de sa racine,
 	-- position de sa tête, boulon) : trois quarts face, côté de la clé d'abord, mains sur le boulon et regard dans le

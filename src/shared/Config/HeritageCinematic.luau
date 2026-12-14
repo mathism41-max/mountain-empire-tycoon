@@ -181,6 +181,9 @@ export type QueueConfig = {
 	Stagger: number,
 	Phase: number,
 }
+-- Plan 1 : caméra large FIXE, dans le repère du kit (LookVector vers l'aval : -Z = aval, +X = gauche de la ligne vue
+-- depuis l'aval). `From` = place de la caméra, `Look` = point regardé (studs).
+export type WideCameraConfig = { From: Vector3, Look: Vector3 }
 -- Calendrier du mode « Anim » : l'acteur joue le geste de `from` à `to` à vitesse naturelle (to - from = longueur de la
 -- fenêtre) ; `pingpong` : aller-retour ; `hold` : pose tenue (temps de l'animation). Avant sa 1re entrée, 1re pose.
 export type Play = {
@@ -254,6 +257,7 @@ export type HeritageCinematicConfig = {
 	BenchR15: BenchR15Config,
 	BoltCamera: BoltCameraConfig,
 	Queue: QueueConfig,
+	WideCamera: WideCameraConfig,
 	Plays: { Play },
 	ActorModes: { [string]: ActorMode },
 	Poses: { [string]: PoseDef },
@@ -689,15 +693,20 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		MinFov = 26,
 		MaxFov = 45,
 	},
+	-- Test PS5 du 2026-12-14 : la clé de Steve à inspecter (caisse de Config/StartKit.KeyCrate, à gauche de la ligne)
+	-- était cachée par les 3e et 4e skieurs, sur la ligne de vue du plan 1 (elle croise l'axe vers 18 studs en aval).
+	-- File de 3 skieurs, plus serrée et plus près de la ligne : tous à plus de 2 studs de cette ligne de vue
+	-- (HeritageCinematic.spec). Le 1er garde sa place (8 studs en aval de la poulie).
 	Queue = {
-		Count = 4,
-		Appearances = { 1, 2, 4, 6 },
+		Count = 3,
+		Appearances = { 1, 2, 4 },
 		Clip = "Queue",
-		First = Vector3.new(2.5, 0, -8),
-		Step = 3.4,
+		First = Vector3.new(2, 0, -8),
+		Step = 2.6,
 		Stagger = 1.4,
 		Phase = 0.9,
 	},
+	WideCamera = { From = Vector3.new(-13, 7.5, -30), Look = Vector3.new(0, 3, 2) },
 	-- Mode « Anim » : chaque piste démarre AVANT le fondu de son plan (0,3 s au moins), à vitesse naturelle.
 	Plays = {
 		{ actor = "EmileBolt", gesture = "EmileYoung_TightenBolt", from = 7.0, to = 15.5, pingpong = true },
