@@ -59,7 +59,20 @@
 --   UiController.RefonteMounted : Signal<()>
 --   UiController.IsBoardShown(): boolean       -- ancien panneau de la station demandé par l'onglet « Tableau »
 --   UiController.BoardChanged : Signal<(boolean)>
+--   UiController.ResyncWindows()               -- relit tout de suite l'état « fenêtre ouverte » (gel « Refonte »)
+--
+-- Filets du test PS5 du 2026-12-14 (blocage après le coffre de Marcel, point noir à l'écran) :
+-- - Le gel « Refonte » n'était relu qu'aux FRONTS (WindowChanged, qui ne suit que les fenêtres RefonteKit, ou après
+--   une touche). Refonte.IsWindowOpen compte AUSSI la scène d'un coffre (UI/ChestOpening, UI/RarityReveal) : une
+--   relecture pendant la scène (Carré pressé, fenêtre fermée) posait le gel, et plus rien ne le relisait à la fin ;
+--   comme la croix refuse tout pendant un gel (crossAllowed) et que le contexte Interact est coupé, le joueur restait
+--   figé sans aucun bouton. L'état est maintenant relu RESYNC_SECONDS (niveau, plus seulement les fronts).
+-- - Sélection manette laissée sur un objet invisible (écran éteint, objet caché) : retirée (le stick pilotait une
+--   interface invisible au lieu du personnage). Jamais pendant une cinématique ni un masquage (UiHider).
+-- - Curseur virtuel de la manette (rond sombre de Roblox, GamepadService) : le jeu ne l'allume jamais ; éteint dès
+--   qu'il s'allume (hors menu de Roblox), et plus seulement quand aucune fenêtre n'est ouverte (UI/Refonte).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -95,6 +108,7 @@ local REFONTE_REASON = "Refonte" -- fenêtre de la refonte ouverte (gel)
 local PHASE_REASON = "Awakening" -- construction bloquée pendant le Réveil (boutons au sol)
 local REFONTE_CONTRACT = { "Init", "Interact", "ToggleRewards", "ToggleStation", "IsWindowOpen", "GetInteractTarget" }
 local RELEASE_TIMEOUT = 1.5 -- s : levée du gel forcée même si une touche reste tenue
+local RESYNC_SECONDS = 0.25 -- s : relecture de l'état « fenêtre ouverte », de la sélection et du curseur virtuel
 local RELEASE_KEYS_GAMEPAD = {
 	Enum.KeyCode.ButtonA,
 	Enum.KeyCode.ButtonB,
@@ -626,6 +640,118 @@ function UiController.IsRefonteMounted(): boolean
 	return refonte ~= nil
 end
 
+function UiController.ResyncWindows()
+	if refonte ~= nil then
+		syncRefonteWindow()
+	end
+end
+
+-- ===== Filets (test PS5 du 2026-12-14) =====
+
+-- Objet réellement à l'écran : visible jusqu'à son écran, et l'écran allumé.
+local function shownOnScreen(object: Instance): boolean
+	local node: Instance? = object
+	while node ~= nil do
+		if node:IsA("GuiObject") and not node.Visible then
+			return false
+		end
+		if node:IsA("LayerCollector") then
+			return node.Enabled
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+local hiderModule: any = false -- false : pas encore cherché ; nil : introuvable
+
+local function hiding(): boolean
+	if hiderModule == false then
+		hiderModule = nil
+		local client = script.Parent.Parent
+		local cinematic = client:FindFirstChild("Cinematic")
+		local heritage = if cinematic then cinematic:FindFirstChild("Heritage") else nil
+		local module = if heritage then heritage:FindFirstChild("UiHider") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, value = pcall(require, module)
+			hiderModule = if ok then value else nil
+		end
+	end
+	local module = hiderModule
+	if module == nil then
+		return false
+	end
+	local ok, depth = pcall(module.Depth)
+	return ok and typeof(depth) == "number" and depth > 0
+end
+
+-- Sélection manette sur un objet invisible : retirée (sinon le stick et la Croix pilotent une interface cachée).
+-- Seulement quand AUCUN écran du jeu n'est ouvert (fenêtre, scène de coffre, menu, nuancier, journal), et si l'objet
+-- est resté caché sur deux relectures de suite (jamais pendant l'ouverture animée d'un écran).
+local hiddenSelection: Instance? = nil
+local hiddenSelectionWarnings = 0
+local function clearHiddenSelection()
+	local selected = GuiService.SelectedObject
+	local busy = selected == nil
+		or CinematicController.IsPlaying()
+		or hiding()
+		or refonteWindowOpen()
+		or MenuController.IsOpen()
+		or paletteOpen()
+		or journalOpen()
+	if busy or shownOnScreen(selected :: GuiObject) then
+		hiddenSelection = nil
+		return
+	end
+	if hiddenSelection ~= selected then
+		hiddenSelection = selected -- 1re relecture : on attend la suivante
+		return
+	end
+	hiddenSelection = nil
+	GuiService.SelectedObject = nil
+	if hiddenSelectionWarnings < 5 then
+		hiddenSelectionWarnings += 1
+		warn(`[Ui] sélection manette sur un objet caché retirée : {(selected :: GuiObject):GetFullName()}`)
+	end
+end
+
+-- Curseur virtuel de la manette : éteint dès qu'il est allumé (hors menu de Roblox, qui garde sa propre navigation).
+local function releaseGamepadCursor()
+	local service = (game :: any):GetService("GamepadService")
+	if service.GamepadCursorEnabled ~= true or GuiService.MenuIsOpen then
+		return
+	end
+	service:DisableGamepadCursor()
+end
+
+local function watchSafetyNets()
+	local okService, service = pcall(function(): any
+		return (game :: any):GetService("GamepadService")
+	end)
+	if okService and service then
+		pcall(function()
+			service:GetPropertyChangedSignal("GamepadCursorEnabled"):Connect(function()
+				task.defer(function()
+					pcall(releaseGamepadCursor)
+				end)
+			end)
+		end)
+	end
+	task.spawn(function()
+		local warned = false
+		while true do
+			task.wait(RESYNC_SECONDS)
+			for _, net in { UiController.ResyncWindows, clearHiddenSelection, releaseGamepadCursor } do
+				local ok, err = pcall(net)
+				if not ok and not warned then
+					warned = true
+					warn(`[Ui] filets de l'interface : {err}`)
+				end
+			end
+		end
+	end)
+end
+
 function UiController.IsBoardShown(): boolean
 	return boardShown
 end
@@ -725,6 +851,7 @@ function UiController.Start()
 
 	-- Refonte (étape B4) : HUD à icônes, invites, fenêtres ; en dernier (l'ancien HUD reste si elle échoue).
 	mountRefonte()
+	watchSafetyNets() -- test PS5 du 2026-12-14 : gel « Refonte » relu en continu, sélection cachée, curseur virtuel
 	-- Invite « Chausser » des skis d'Émile : contexte Interact (Carré / E) tant qu'elle est proposée.
 	SkiController.PromptChanged:Connect(function(_on: boolean)
 		syncInteractContext()

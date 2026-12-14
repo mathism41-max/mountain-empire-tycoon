@@ -1843,6 +1843,25 @@ function ChestArenaController.IsPlaying(): boolean
 	return p ~= nil and p.outcome == nil
 end
 
+-- Filet (test PS5 du 2026-12-14, blocage après le coffre de Marcel) : si AUCUNE scène ne joue, tout ce que l'arène a
+-- pu prendre est rendu (gel « ChestArena », invites, contrôles du PlayerModule ; seule l'arène les coupe). Idempotent,
+-- sans effet pendant une scène (elle rend tout elle-même). Appelé par ChestController après chaque ouverture.
+-- Renvoie vrai si le filet a pu passer.
+function ChestArenaController.EnsureReleased(): boolean
+	if ChestArenaController.IsPlaying() then
+		return false
+	end
+	setPaused(false)
+	pcall(PromptGate.Set, PAUSE_REASON, false)
+	local controls = controlModule()
+	if controls then
+		pcall(function()
+			controls:Enable()
+		end)
+	end
+	return true
+end
+
 function ChestArenaController.IsRevealed(): boolean
 	local p = current
 	return p ~= nil and p.outcome == nil and p.revealed and p.index >= #p.queue

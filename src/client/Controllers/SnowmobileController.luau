@@ -589,10 +589,13 @@ local function setRiding(active: boolean)
 	boardTarget = 0
 end
 
+local markReadyGuideSeen: () -> () -- défini plus bas (Guidage)
+
 local function onStateChanged()
 	setRiding(state() ~= "")
-	if riding then
+	if riding and not riddenThisSession then
 		riddenThisSession = true
+		markReadyGuideSeen() -- test PS5 du 2026-12-14 : « vu » à la 1re balade, plus à la réplique
 	end
 	publishIfChanged()
 end
@@ -617,9 +620,26 @@ local function readyGuideSeen(): boolean
 	return GuideSeenRules.FromAttribute(player:GetAttribute(ATTR.GuidesSeen))[READY_GUIDE] ~= nil
 end
 
--- Réplique de Marcel avec la touche (Rond / H), une fois par session ; « déjà vu » envoyé par la file des guides de
--- SpotlightController (requis ici, à l'usage : pas de boucle de require au chargement). Tactile : aucune touche pour
--- sortir la motoneige, rien n'est dit.
+-- « Déjà vu » envoyé par la file des guides de SpotlightController (requis ici, à l'usage : pas de boucle de require au
+-- chargement). Test PS5 du 2026-12-14 (motoneige chromée du coffre de Marcel « introuvable » après une relance) : la
+-- réplique avait été marquée vue en entrant dans la file, alors qu'elle n'avait jamais été lue (scène du coffre, gel) ;
+-- le guide n'est plus marqué vu qu'à la PREMIÈRE BALADE : tant que le joueur n'est jamais monté, Marcel le redit à
+-- chaque session (une fois, après l'arrivée).
+markReadyGuideSeen = function()
+	if readyGuideSeen() then
+		return
+	end
+	local ok, err = pcall(function()
+		local spotlight = require(script.Parent:WaitForChild("SpotlightController")) :: any
+		spotlight.MarkGuideSeen(READY_GUIDE, "Finished")
+	end)
+	if not ok then
+		warn(`[Snowmobile] guide {READY_GUIDE} non marqué vu : {err}`)
+	end
+end
+
+-- Réplique de Marcel avec la touche (Rond / H), une fois par session. Tactile : aucune touche pour sortir la
+-- motoneige, rien n'est dit.
 local function sayReadyLine()
 	if readyLineSaid then
 		return
@@ -630,13 +650,6 @@ local function sayReadyLine()
 		return
 	end
 	MarcelLine.Show("SnowmobileReady", { key = InputController.GetLabel("SnowmobileSummon", device) })
-	local ok, err = pcall(function()
-		local spotlight = require(script.Parent:WaitForChild("SpotlightController")) :: any
-		spotlight.MarkGuideSeen(READY_GUIDE, "Finished")
-	end)
-	if not ok then
-		warn(`[Snowmobile] guide {READY_GUIDE} non marqué vu : {err}`)
-	end
 end
 
 local function checkReadyLine()

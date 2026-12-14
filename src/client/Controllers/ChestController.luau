@@ -54,6 +54,7 @@ local ChestPicker = require(UI:WaitForChild("ChestPicker"))
 local Notices = require(UI:WaitForChild("Notices"))
 local PotionsWindow = require(UI:WaitForChild("PotionsWindow"))
 local RarityBeam = require(UI:WaitForChild("RarityBeam"))
+local RarityReveal = require(UI:WaitForChild("RarityReveal"))
 local Strings = require(UI:WaitForChild("Strings"))
 
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -187,6 +188,60 @@ local function noveltyFinish(id: string)
 	end
 end
 
+-- Filet de fin de scène (test PS5 du 2026-12-14 : personnage figé et boutons sans effet après le coffre de Marcel).
+-- Après CHAQUE ouverture (fermée, passée, en erreur ou jamais lancée), dès que plus rien du coffre n'est à l'écran
+-- (UI/ChestOpening, UI/RarityReveal, arène) : l'arène rend ce qu'elle a pu garder (EnsureReleased) et l'état « fenêtre
+-- ouverte » est relu tout de suite (UiController.ResyncWindows : gel « Refonte » levé). Au-delà de SCENE_GUARD_MAX s,
+-- l'arène est fermée de force. Idempotent : plusieurs filets en même temps ne gênent pas.
+local SCENE_GUARD_STEP = 0.5
+local SCENE_GUARD_MAX = 300 -- s : bien au-delà du filet de UI/ChestOpening (RevealHoldMax + 90 s)
+
+local function sceneOnScreen(arena: any?): boolean
+	if ChestOpening.IsOpen() or RarityReveal.IsOpen() then
+		return true
+	end
+	return arena ~= nil and arena.IsPlaying() == true
+end
+
+local function releaseNow(arena: any?)
+	if arena and typeof(arena.EnsureReleased) == "function" then
+		call("ChestArenaController.EnsureReleased", arena.EnsureReleased)
+	end
+	local ui = sibling("UiController")
+	if ui and typeof(ui.ResyncWindows) == "function" then
+		call("UiController.ResyncWindows", ui.ResyncWindows)
+	end
+end
+
+-- La scène peut attendre son tour (fenêtre ouverte, course : UI/ChestOpening la garde en file) : le filet attend
+-- d'abord qu'elle commence (SCENE_GUARD_MAX s au plus), puis qu'elle finisse (SCENE_GUARD_MAX s au plus).
+local function waitScene(arena: any?, wanted: boolean, seconds: number): boolean
+	local deadline = os.clock() + seconds
+	while os.clock() < deadline do
+		local ok, onScreen = pcall(sceneOnScreen, arena)
+		if not ok or onScreen == wanted then
+			return true
+		end
+		task.wait(SCENE_GUARD_STEP)
+	end
+	return false
+end
+
+local function guardScene()
+	task.spawn(function()
+		local arena = sibling("ChestArenaController")
+		task.wait(SCENE_GUARD_STEP)
+		if waitScene(arena, true, SCENE_GUARD_MAX) and not waitScene(arena, false, SCENE_GUARD_MAX) then
+			warn("[Chest] scène du coffre sans fin : arène fermée de force, contrôles rendus")
+			if arena and typeof(arena.Close) == "function" then
+				call("ChestArenaController.Close", arena.Close)
+			end
+			task.wait(2)
+		end
+		releaseNow(arena)
+	end)
+end
+
 local function onResult(payload: unknown)
 	if typeof(payload) ~= "table" or typeof((payload :: any).results) ~= "table" then
 		return
@@ -208,14 +263,20 @@ local function onResult(payload: unknown)
 		end
 	end
 	local marcelChest = false
+	local closed = false
 	local function play()
-		call("ChestOpening.Play", ChestOpening.Play, {
+		local ok, err = pcall(ChestOpening.Play, {
 			kind = if typeof(batch.kind) == "string" then batch.kind else nil,
 			results = cards,
 			pityCounters = if typeof(batch.pityCounters) == "table" then batch.pityCounters else nil,
 			ice = if typeof(batch.ice) == "string" then batch.ice else nil,
 		}, {
 			onClosed = function()
+				if closed then
+					return
+				end
+				closed = true
+				releaseNow(sibling("ChestArenaController")) -- filet : contrôles et gel « Refonte » rendus
 				if marcelChest then
 					noveltyFinish("MarcelChest") -- place rendue, calme « Chest » (Config/NoveltyQueue)
 				end
@@ -231,6 +292,20 @@ local function onResult(payload: unknown)
 				call("PotionsWindow.OfferFromChest", PotionsWindow.OfferFromChest, batch.bonuses, cards)
 			end,
 		})
+		if not ok then
+			-- La scène n'a jamais commencé : la place de la file des nouveautés est rendue quand même (sinon plus
+			-- aucune nouveauté ne passe), les contrôles aussi. L'objet est déjà écrit par le serveur.
+			warn(`[Chest] ChestOpening.Play : {err}`)
+			if not closed then
+				closed = true
+				if marcelChest then
+					noveltyFinish("MarcelChest")
+				end
+			end
+			releaseNow(sibling("ChestArenaController"))
+			return
+		end
+		guardScene()
 	end
 	if typeof(batch.ice) ~= "string" then
 		play()
