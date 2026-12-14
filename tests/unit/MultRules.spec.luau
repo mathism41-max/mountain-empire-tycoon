@@ -1,5 +1,5 @@
 --!strict
--- MultRules.spec : achats qui multiplient la recette (DEC-172, DEC-173, lot 1 de docs/design/BRANCHEMENT_DEC172.md) : clés d'achat déduites du profil, paliers consécutifs, facteur borné sans NaN, prix et gain affiché ; Config/EconomyMult réelle sans effet tant qu'elle n'a ni Opener ni Keys. Propriétaire : lead-luau-developer.
+-- MultRules.spec : achats qui multiplient la recette (DEC-172, DEC-173, lot 1 de docs/design/BRANCHEMENT_DEC172.md) : clés d'achat déduites du profil, paliers consécutifs, facteur borné sans NaN, prix et gain affiché ; Config/EconomyMult réelle (DEC-178 : le carnet ouvre le palier 1). Propriétaire : lead-luau-developer.
 -- Règles pures seulement (aucun service ne lit MultRules : Features.MultiplicativeBuys = false).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -89,30 +89,49 @@ end
 
 return function(test: TestKit.TestFn)
 	test(
-		"Config réelle (Version 2) : drapeau éteint ; les sections du télésiège ouvrent les paliers 1 à 3",
+		"Config réelle (DEC-178) : drapeau éteint ; le carnet ouvre le palier 1, pose et 1re section en sont des achats, sections 2 et 3 ouvrent les paliers 2 et 3",
 		function()
 			Equal(Features.MultiplicativeBuys, false, "drapeau")
 			local cfg = (EconomyMult :: any) :: Config
-			local data = profile()
-			data.onboarding.phase = "FreeBuild"
-			Equal(MultRules.TierOf(data), 0, "carnet seul : palier 0 (le carnet n'ouvre rien)")
-			Equal(MultRules.Factor(data), 1, "facteur sans ouvreur")
-			data.upgrades.o7.Sections = 1
-			Equal(MultRules.TierOf(data), 1, "1re section")
-			Near(MultRules.Factor(data), cfg.Tiers[1].Jump, 1e-9, "saut du palier 1")
-			data.upgrades.o7.Sections = 3
-			Equal(MultRules.TierOf(data), 3, "3e section")
-			Near(MultRules.Factor(data), cfg.Tiers[1].Jump * cfg.Tiers[2].Jump * cfg.Tiers[3].Jump, 1e-9, "trois sauts")
-			data.upgrades.WelcomeSign.Ads = 5
-			local gain = (cfg.Tiers[1].Gains :: any)["UP:WelcomeSign/Ads#5"] :: number
-			Near(
-				MultRules.Factor(data),
-				cfg.Tiers[1].Jump * cfg.Tiers[2].Jump * cfg.Tiers[3].Jump * (1 + gain),
-				1e-9,
-				"gain propre de la clé"
+			local tier1 = cfg.Tiers[1]
+			Equal(tier1.Opener, "CARNET", "ouvreur du palier 1")
+			Equal(tier1.OpenerPrice, 0, "carnet gratuit (D9 adapté)")
+			local gains = tier1.Gains :: any
+			local pose = table.find(tier1.Keys :: { string }, "LVL:Chair#1")
+			local section = table.find(tier1.Keys :: { string }, "UP:Chair/Sections#1")
+			True(
+				pose ~= nil and section ~= nil and pose < section,
+				"pose du télésiège puis 1re section, au palier 1"
 			)
-			Equal(MultRules.PriceFor("UP:Chair/Sections#1"), cfg.Tiers[1].OpenerPrice, "prix de l'ouvreur")
-			Equal(MultRules.PriceFor("CARNET"), nil, "le carnet reste hors échelle")
+			-- Profil : un télésiège posé (niveau 1, aucune section).
+			local data = profile()
+			Equal(MultRules.TierOf(data), 0, "Réveil : palier 0")
+			Equal(MultRules.Factor(data), 1, "Réveil : palier fermé, la pose du télésiège ne compte pas")
+			data.onboarding.phase = "FreeBuild"
+			Equal(MultRules.TierOf(data), 1, "carnet seul : palier 1")
+			local poseGain = 1 + gains["LVL:Chair#1"] :: number
+			Near(MultRules.Factor(data), tier1.Jump * poseGain, 1e-9, "saut du palier 1 et pose du télésiège")
+			data.upgrades.o7.Sections = 1
+			Equal(MultRules.TierOf(data), 1, "1re section : achat du palier 1, pas un ouvreur")
+			local sectionGain = 1 + gains["UP:Chair/Sections#1"] :: number
+			local opened = tier1.Jump * poseGain * sectionGain
+			Near(MultRules.Factor(data), opened, 1e-9, "gain de la 1re section")
+			data.upgrades.o7.Sections = 2
+			Equal(MultRules.TierOf(data), 2, "2e section : palier 2")
+			Near(MultRules.Factor(data), opened * cfg.Tiers[2].Jump, 1e-9, "saut du palier 2")
+			data.upgrades.o7.Sections = 3
+			Equal(MultRules.TierOf(data), 3, "3e section : palier 3")
+			local three = opened * cfg.Tiers[2].Jump * cfg.Tiers[3].Jump
+			Near(MultRules.Factor(data), three, 1e-9, "trois sauts")
+			data.upgrades.WelcomeSign.Ads = 5
+			local ads = gains["UP:WelcomeSign/Ads#5"] :: number
+			Near(MultRules.Factor(data), three * (1 + ads), 1e-9, "gain propre de la clé")
+			-- Prix : carnet 0 (gratuit), pose et 1re section à leur rang du palier 1, sections 2 et 3 au prix d'ouvreur.
+			Equal(MultRules.PriceFor("CARNET"), 0, "carnet : ouvreur gratuit")
+			Equal(MultRules.PriceFor("LVL:Chair#1"), tier1.Prices[pose :: number], "pose du télésiège : son rang")
+			Equal(MultRules.PriceFor("UP:Chair/Sections#1"), tier1.Prices[section :: number], "1re section : son rang")
+			Equal(MultRules.PriceFor("UP:Chair/Sections#2"), cfg.Tiers[2].OpenerPrice, "2e section : ouvreur")
+			Equal(MultRules.PriceFor("UP:Chair/Sections#3"), cfg.Tiers[3].OpenerPrice, "3e section : ouvreur")
 		end
 	)
 

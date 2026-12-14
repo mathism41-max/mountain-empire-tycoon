@@ -371,6 +371,8 @@ local function placeLift(
 		maxLifts = DomainRules.MaxLifts(),
 		unlockRefusal = DomainRules.LiftRefusal(kind, #station.slopes, tbars, chairs),
 		others = station.lifts :: { any },
+		-- DEC-178 : seule la première remontée du genre paie le prix de l'échelle (« LVL:<genre>#1 »).
+		secondary = DomainRules.HasLiftOfKind(kind, tbars, chairs),
 		-- Liaison exigée seulement pour la première remontée (le télésiège précède souvent sa piste).
 		slopes = if DomainRules.LiftNeedsLink(#station.lifts) then station.slopes :: { any } else {},
 		heightAt = heightFn(index),

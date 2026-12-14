@@ -333,8 +333,9 @@ local MULT_PRICES: PriceOf = {
 	look = function(_lookId: string, _index: number, current: number): number
 		return current
 	end,
+	-- DEC-178 : pose au prix de l'échelle « BUILD:<genre> » (bâtiments) ou « LVL:<genre>#1 » (pose du télésiège).
 	build = function(kind: string, current: number): number
-		return withMult(current, MultPrices.BuildKey(kind))
+		return withMult(withMult(current, MultPrices.BuildKey(kind)), MultPrices.LevelKey(kind, 1))
 	end,
 }
 
@@ -520,7 +521,7 @@ end
 local LOOK_LINE = "Look"
 
 -- QA R1 (DEC-172) : prix de RECONSTRUCTION d'un objet de station au prix du MOMENT (drapeau allumé : prix de l'échelle
--- s'il existe) : pose (MultPrices « BUILD: », sinon catalogue), niveaux 2..`level` (UpgradeCost), pastilles possédées
+-- s'il existe) : pose (MultPrices.PlaceOr : « BUILD: » ou « LVL:<genre>#1 », sinon catalogue), niveaux 2..`level` (UpgradeCost), pastilles possédées
 -- de chaque ligne (`lines`, prix remisé comme CheckStep : remise `discountOf(famille)`), pastilles d'apparence
 -- (Config Looks, portée Object). Ce qu'il faudrait payer pour retrouver le même objet. nil si genre inconnu.
 -- `secondary` (lot 5, point 1) : l'objet rebâti ne serait pas le premier de son genre (il en reste un autre) : prix
@@ -537,7 +538,8 @@ function EconomyRules.MultReplacementCents(
 		return nil
 	end
 	local kindName = kind :: string
-	local total = if secondary == true then costs[1] else MultPrices.PriceOr(MultPrices.BuildKey(kindName), costs[1])
+	-- DEC-178 : pose « BUILD:<genre> » ou « LVL:<genre>#1 » (télésiège), comme SpotRules.BuildPrice et DomainRules.LiftPlaceCost.
+	local total = if secondary == true then costs[1] else MultPrices.PlaceOr(kindName, costs[1])
 	local levelNumber = if typeof(level) == "number" and level == level then math.floor(level) else 1
 	for reached = 2, math.clamp(levelNumber, 1, #costs) do
 		total += EconomyRules.UpgradeCost(kindName, reached - 1, secondary) or costs[reached]

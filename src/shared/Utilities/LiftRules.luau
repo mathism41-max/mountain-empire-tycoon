@@ -35,7 +35,7 @@ export type LiftMetrics = {
 	lengthMeters: number, -- distance 3D entre les gares
 	riseMeters: number, -- dénivelé
 	pylons: { Vector2 }, -- positions des pylônes intermédiaires (plan local)
-	cost: number, -- centimes (prix niv. 1 du genre : Economy.Lift.Cost, EconomyAlpha.Chair.Cost)
+	cost: number, -- centimes (prix de pose : DomainRules.LiftPlaceCost ; drapeau éteint Economy.Lift.Cost, EconomyAlpha.Chair.Cost)
 	kind: string, -- genre mesuré ("TBar" | "Chair")
 }
 
@@ -53,6 +53,8 @@ export type LiftContext = {
 	maxLifts: number?, -- plafond de remontées de SA station (DomainRules.MaxLifts / RebuildMaxLifts)
 	unlockRefusal: ActionError?, -- refus de plafond ou de déblocage (DomainRules.LiftRefusal), rendu à la place de Cap
 	others: { { bottom: Vector2, top: Vector2 } }?, -- autres remontées (séparation : refus "Overlap")
+	-- DEC-178 : une remontée du même genre existe déjà (DomainRules.HasLiftOfKind) : prix de pose d'avant, pas l'échelle.
+	secondary: boolean?,
 }
 
 local LIFT = Economy.Lift
@@ -136,7 +138,8 @@ function LiftRules.Evaluate(
 	if spec == nil then
 		return false, "Invalid", nil, nil
 	end
-	local cost = spec.cost
+	-- DEC-178 : prix de pose (échelle « LVL:<genre>#1 » pour la première du genre, drapeau allumé ; sinon LiftSpec).
+	local cost = DomainRules.LiftPlaceCost(kind, context.secondary) or spec.cost
 	if
 		not isFiniteIn(first.X, Limits.CoordinateLimit)
 		or not isFiniteIn(first.Y, Limits.CoordinateLimit)

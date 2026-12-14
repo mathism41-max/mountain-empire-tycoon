@@ -7,6 +7,7 @@
 -- - PriceOr(clé, prix d'avant) : prix de Config/EconomyMult si le drapeau est allumé ET la clé y figure (ouvreur ou
 --   achat), sinon le prix d'avant. Les clés suivent Types/Mult (StepKey, LevelKey...). Le client ne fixe jamais un prix :
 --   le serveur relit ce module à chaque achat.
+-- - PlaceOr(genre, prix d'avant) : prix de pose (« BUILD:<genre> » ou « LVL:<genre>#1 », DEC-178), mêmes règles.
 -- - WithEnabled(on, corps) : TESTS seulement. Corps SYNCHRONE (aucun yield : rien d'autre ne tourne pendant le corps),
 --   valeur rendue même si le corps échoue (l'erreur est relancée).
 
@@ -46,6 +47,18 @@ function MultPrices.PriceOr(key: string, current: number): number
 		return current
 	end
 	local price = PRICES[key]
+	return if price ~= nil then price else current
+end
+
+-- DEC-178 : prix de POSE d'un objet de genre `kind` (`current` = prix d'avant) : clé « BUILD:<genre> » (bâtiments) ou
+-- « LVL:<genre>#1 » (remontées : une remontée posée a level = 1, MultRules lit `level >= 1` ; pose du télésiège).
+-- Drapeau éteint ou aucune clé : `current`. L'appelant passe le prix d'avant pour un objet qui n'est pas le premier
+-- de son genre (le bonus « LVL: » ne compte que le premier, lot 5 point 1).
+function MultPrices.PlaceOr(kind: string, current: number): number
+	if not MultPrices.Enabled() then
+		return current
+	end
+	local price = PRICES[`BUILD:{kind}`] or PRICES[`LVL:{kind}#1`]
 	return if price ~= nil then price else current
 end
 

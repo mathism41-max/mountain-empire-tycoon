@@ -1114,8 +1114,8 @@ local function refreshBuild()
 			setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, "Lift"), COLORS.Error)
 		elseif status.kind == "Chair" then
 			-- Alpha, lot 2 : télésiège (gare du bas, puis longueur et prix du télésiège).
-			local chairSpec = DomainRules.LiftSpec("Chair")
-			local chairCost = if chairSpec then chairSpec.cost else Economy.Lift.Cost
+			-- DEC-178 : prix de pose du serveur (échelle « LVL:Chair#1 » pour le premier télésiège, drapeau allumé).
+			local chairCost = DomainRules.LiftPlaceCost("Chair", (status.chairCount or 0) > 0) or Economy.Lift.Cost
 			if track.placedPoints == 0 then
 				setText("BuildStatus", `{Strings.Track.ChairBottom} · {Format.Money(chairCost)}`, COLORS.Success)
 			else

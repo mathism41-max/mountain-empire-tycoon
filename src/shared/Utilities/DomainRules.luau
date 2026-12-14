@@ -24,6 +24,7 @@ local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Features = require(script.Parent.Parent.Config.Features)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local Station = require(script.Parent.Parent.Types.Station)
 local StationRules = require(script.Parent.StationRules)
 
@@ -100,6 +101,29 @@ end
 -- nil pour un genre inconnu.
 function DomainRules.LiftSpec(kind: unknown): LiftSpec?
 	return if typeof(kind) == "string" then LIFT_SPECS[kind] else nil
+end
+
+-- DEC-178 : prix de POSE d'une remontée de genre `kind` (serveur LiftRules.Evaluate ET affichage client). Drapeau
+-- MultiplicativeBuys allumé : prix de l'échelle « LVL:<genre>#1 » (pose du télésiège : achat du palier 1) pour la PREMIÈRE
+-- remontée du genre ; `secondary` (il y en a déjà une) : prix d'avant (le bonus « LVL: » ne compte que la première,
+-- comme EconomyRules.UpgradeCost). Drapeau éteint : LiftSpec(kind).cost, au centime près. nil : genre inconnu.
+function DomainRules.LiftPlaceCost(kind: unknown, secondary: boolean?): number?
+	local spec = DomainRules.LiftSpec(kind)
+	if spec == nil then
+		return nil
+	end
+	if secondary == true then
+		return spec.cost
+	end
+	return MultPrices.PlaceOr(kind :: string, spec.cost)
+end
+
+-- Une remontée du genre `kind` est-elle déjà posée (comptes de CountKinds) ? La suivante n'est alors pas la première.
+function DomainRules.HasLiftOfKind(kind: unknown, tbars: number, chairs: number): boolean
+	if kind == "Chair" then
+		return chairs > 0
+	end
+	return kind == "TBar" and tbars > 0
 end
 
 -- Nombre de téléskis et de télésièges d'une liste de remontées (genre inconnu : ignoré).

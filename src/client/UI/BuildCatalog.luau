@@ -57,8 +57,6 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local ATTR = ClientContract.PlayerAttributes
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength)
-local CHAIR_SPEC = DomainRules.LiftSpec("Chair")
-local CHAIR_COST = if CHAIR_SPEC then CHAIR_SPEC.cost else 0
 local CELL_WIDTH = 0.135 -- part de la largeur de la barre (≈ 7 entrées visibles, comme l'ancien catalogue)
 local HEADER_WIDTH = 0.085
 local GAP = 0.008 -- écart entre deux cases (part de la fenêtre)
@@ -166,7 +164,15 @@ local function entryState(kind: string, open: boolean, cents: number?, status: a
 		elseif refusal ~= nil then
 			return needShort(need), C.Frost, true
 		end
-		local cost = if kind == "Slope" then SLOPE_MIN_COST elseif kind == "Chair" then CHAIR_COST else Economy.Lift.Cost
+		-- DEC-178 : prix de pose du serveur (DomainRules.LiftPlaceCost : échelle « LVL:<genre>#1 » pour la première
+		-- remontée du genre, drapeau allumé ; sinon prix d'avant).
+		local liftKind = if kind == "Chair" then "Chair" else "TBar"
+		local chairs = if status and typeof(status.chairCount) == "number" then status.chairCount else 0
+		local lifts = if status and typeof(status.liftCount) == "number" then status.liftCount else summary.liftCount
+		local secondary = DomainRules.HasLiftOfKind(liftKind, math.max(0, lifts - chairs), chairs)
+		local cost = if kind == "Slope"
+			then SLOPE_MIN_COST
+			else DomainRules.LiftPlaceCost(liftKind, secondary) or Economy.Lift.Cost
 		local affordable = cents ~= nil and cents >= cost
 		local text = if kind == "Slope" then Strings.Track.PriceFrom .. Format.Money(cost) else Format.Money(cost)
 		return text, if affordable then C.Snow else C.SignalText, false

@@ -456,9 +456,14 @@ local function liftRefusal(entry: string): (string?, string?)
 	return DomainRules.LiftRefusal(liftKindOf(entry), #placedSlopes, placedTBars, placedChairs)
 end
 
+-- DEC-178 : une remontée de ce genre est déjà posée (la suivante paie le prix de pose d'avant, comme le serveur).
+local function liftSecondary(entry: string): boolean
+	return DomainRules.HasLiftOfKind(liftKindOf(entry), placedTBars, placedChairs)
+end
+
+-- Prix de pose affiché (DomainRules.LiftPlaceCost : échelle « LVL:<genre>#1 » drapeau allumé, même règle que le serveur).
 local function liftCostOf(entry: string): number
-	local spec = DomainRules.LiftSpec(liftKindOf(entry))
-	return if spec then spec.cost else Economy.Lift.Cost
+	return DomainRules.LiftPlaceCost(liftKindOf(entry), liftSecondary(entry)) or Economy.Lift.Cost
 end
 
 local function category(): Category
@@ -1454,6 +1459,7 @@ local function liftContext(current: ValleyView): LiftRules.LiftContext
 		maxLifts = DomainRules.MaxLifts(),
 		unlockRefusal = (liftRefusal(kind())) :: any,
 		others = placedLifts,
+		secondary = liftSecondary(kind()), -- DEC-178 : prix de pose (comme le serveur)
 		-- Lot 2 : liaison à une piste exigée seulement pour la première remontée (comme le serveur).
 		slopes = if DomainRules.LiftNeedsLink(#placedLifts) then placedSlopes else {},
 		heightAt = function(p: Vector2): number?

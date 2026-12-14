@@ -1,5 +1,5 @@
 --!strict
--- MultPrices.spec : lot 3 de DEC-172 / DEC-173 (prix) : chaque clé de Config/EconomyMult est lue par la bonne règle de prix (pastille, niveau, poste, petit endroit, plaques V1, grand chalet, village, lotissement, après-chalet) drapeau allumé ; éteint, prix d'avant ; remboursement jamais au-dessus du payé, pas de boucle démolir-racheter rentable, 65e pastille refusée. Propriétaire : lead-luau-developer.
+-- MultPrices.spec : lot 3 de DEC-172 / DEC-173 (prix) : chaque clé de Config/EconomyMult est lue par la bonne règle de prix (pastille, niveau, poste, petit endroit, plaques V1, grand chalet, village, lotissement, après-chalet) drapeau allumé ; éteint, prix d'avant ; pose du télésiège « LVL:Chair#1 » (DEC-178) ; remboursement jamais au-dessus du payé, pas de boucle démolir-racheter rentable, 65e pastille refusée. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,11 +8,14 @@ local AfterChalet = require(Shared.Config.AfterChalet)
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local Buildings = require(Shared.Config.Buildings)
 local CrewRules = require(Shared.Utilities.CrewRules)
+local DomainRules = require(Shared.Utilities.DomainRules)
+local Economy = require(Shared.Config.Economy)
 local EconomyMult = require(Shared.Config.EconomyMult)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomySummit = require(Shared.Config.EconomySummit)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
+local LiftRules = require(Shared.Utilities.LiftRules)
 local LookRules = require(Shared.Utilities.LookRules)
 local MultPrices = require(Shared.Utilities.MultPrices)
 local MultRules = require(Shared.Utilities.MultRules)
@@ -87,6 +90,10 @@ end
 
 -- Prix qu'une vraie règle du jeu demande pour la clé `key` (nil : clé non reliée ; message pour l'échec).
 local function rulePrice(key: string): (number?, string)
+	-- DEC-178 : le carnet ouvre le palier 1 à la fin du Réveil ; ce n'est pas un achat : aucune règle de prix, 0.
+	if key == "CARNET" then
+		return 0, "ouvreur gratuit (fin du Réveil)"
+	end
 	local prefix, rest = string.match(key, "^(%u+%d?):(.+)$")
 	if prefix == "UP" then
 		local kind, line, n = string.match(rest :: string, "^(%w+)/(%w+)#(%d+)$")
@@ -100,6 +107,10 @@ local function rulePrice(key: string): (number?, string)
 		return price, `pastille ({refusal})`
 	elseif prefix == "LVL" then
 		local kind, n = string.match(rest :: string, "^(%w+)#(%d+)$")
+		if tonumber(n) == 1 then
+			-- DEC-178 : « LVL:<genre>#1 » = POSE d'une remontée (LiftService : LiftRules.Evaluate, DomainRules.LiftPlaceCost).
+			return DomainRules.LiftPlaceCost(kind), "pose de remontée"
+		end
 		return EconomyRules.UpgradeCost(kind, (tonumber(n) :: number) - 1), "niveau d'objet"
 	elseif prefix == "CREW" then
 		local post, what = string.match(rest :: string, "^(%w+)/(%w+)")
@@ -168,6 +179,8 @@ return function(test: TestKit.TestFn)
 			for _, key in allKeys() do
 				local price, what = rulePrice(key)
 				Equal(price, MultPrices.Lookup(key), `{key} : {what}`)
+				-- D9 adapté (DEC-178) : le prix 0 n'est admis que pour le carnet.
+				True(key == "CARNET" or (price :: number) > 0, `{key} : prix > 0`)
 				count += 1
 			end
 			Equal(count, 219 + 7, "219 achats et 7 ouvreurs")
@@ -311,11 +324,13 @@ return function(test: TestKit.TestFn)
 				table.insert(kinds, kind)
 			end
 		end
-		-- Pose : prix de l'emplacement (SpotRules, petits endroits de l'échelle), sinon prix catalogue (aucune clé BUILD:).
+		-- Pose : prix de l'emplacement (SpotRules, petits endroits de l'échelle), d'une remontée (DomainRules.LiftPlaceCost,
+		-- « LVL:Chair#1 » depuis DEC-178, premier du genre), sinon prix catalogue (aucune clé BUILD:).
 		local function buildPrice(kind: string): number
-			return if table.find(Buildings.SpotOrder, kind) ~= nil
-				then SpotRules.BuildPrice(kind)
-				else EconomyRules.FullPrice(kind, 1) :: number
+			if table.find(Buildings.SpotOrder, kind) ~= nil then
+				return SpotRules.BuildPrice(kind)
+			end
+			return DomainRules.LiftPlaceCost(kind) or EconomyRules.FullPrice(kind, 1) :: number
 		end
 		local function lookPrice(kind: string): number
 			for _, look in EconomyProgression.Looks.Targets do
@@ -483,6 +498,73 @@ return function(test: TestKit.TestFn)
 			Equal(asSecond, rebuy, "reconstruction d'un 2e téléski = rachat au prix d'avant")
 		end)
 	end)
+
+	-- DEC-178 : pose du télésiège = achat « LVL:Chair#1 » du palier 1 (premier télésiège seulement), lue par la même règle
+	-- que le serveur (LiftRules.Evaluate -> DomainRules.LiftPlaceCost) ; remboursement R1 cohérent.
+	test(
+		"DEC-178 : pose du télésiège au prix de l'échelle (premier seulement), remboursement <= payé et <= rachat",
+		function()
+			local spec = DomainRules.LiftSpec("Chair") :: DomainRules.LiftSpec
+			local ladder = MultPrices.Lookup("LVL:Chair#1") :: number
+			True(ladder ~= nil and ladder ~= spec.cost, "clé de pose présente, prix différent du catalogue")
+			Equal(EconomyRules.FullPrice("Chair", 1), spec.cost, "catalogue = LiftSpec")
+			-- Prix que LiftRules.Evaluate rend (refus « Invalid » sur deux gares confondues : prix rendu quand même).
+			local function evaluated(kind: string, secondary: boolean?): number?
+				local _, refusal, _, cost = LiftRules.Evaluate({
+					zones = {},
+					liftCount = 0,
+					slopes = {},
+					heightAt = function(_: Vector2): number?
+						return 0
+					end,
+					kind = kind,
+					secondary = secondary,
+				}, Vector2.zero, Vector2.zero, false)
+				Equal(refusal, "Invalid", "deux gares confondues")
+				return cost
+			end
+			MultPrices.WithEnabled(false, function()
+				Equal(DomainRules.LiftPlaceCost("Chair"), spec.cost, "éteint : prix d'avant")
+				Equal(evaluated("Chair"), spec.cost, "éteint : LiftRules")
+				Equal(evaluated("TBar"), Economy.Lift.Cost, "éteint : téléski inchangé")
+				Equal(MultPrices.PlaceOr("Chair", 5), 5, "éteint : PlaceOr rend le prix d'avant")
+			end)
+			MultPrices.WithEnabled(true, function()
+				Equal(DomainRules.LiftPlaceCost("Chair"), ladder, "allumé : premier télésiège à l'échelle")
+				Equal(DomainRules.LiftPlaceCost("Chair", true), spec.cost, "allumé : 2e télésiège au prix d'avant")
+				Equal(evaluated("Chair"), ladder, "allumé : LiftRules (serveur et aperçu)")
+				Equal(evaluated("Chair", true), spec.cost, "allumé : LiftRules, 2e télésiège")
+				Equal(evaluated("TBar"), Economy.Lift.Cost, "allumé : téléski sans clé de pose, inchangé")
+				Equal(DomainRules.LiftPlaceCost("Gondola"), nil, "genre inconnu")
+				-- Plafond : le payé à l'échelle n'est jamais rogné au chargement (ClampPaid, drapeau allumé ou éteint).
+				for _, on in { true, false } do
+					MultPrices.WithEnabled(on, function()
+						local fixed, corrected = EconomyRules.ClampPaid("Chair", 1, ladder)
+						True(not corrected and fixed == ladder, `payé {ladder} gardé (drapeau {on})`)
+					end)
+				end
+				-- Remboursement (R1) : seul télésiège -> reconstruction au prix de l'échelle, remboursé en entier ; s'il en
+				-- reste un autre -> reconstruction au prix d'avant, remboursé au plus ce prix (jamais plus que le rachat).
+				local zero = function(): number
+					return 0
+				end
+				local alone = EconomyRules.MultReplacementCents("Chair", 1, {}, zero) :: number
+				Equal(alone, ladder, "reconstruction du seul télésiège = pose à l'échelle")
+				Equal(EconomyRules.RefundFor("Chair", 1, ladder, false, alone), ladder, "remboursé en entier")
+				local withOther = EconomyRules.MultReplacementCents("Chair", 1, {}, zero, true) :: number
+				Equal(withOther, spec.cost, "reconstruction avec un autre télésiège = prix d'avant")
+				local refund = EconomyRules.RefundFor("Chair", 1, ladder, false, withOther)
+				True(refund <= withOther and refund <= ladder, `remboursé {refund} <= rachat {withOther}`)
+				-- Payé avant l'échelle (drapeau éteint) puis démoli drapeau allumé : jamais plus que le payé.
+				Equal(
+					EconomyRules.RefundFor("Chair", 1, spec.cost, false, alone),
+					spec.cost,
+					"payé d'avant : remboursé tel quel"
+				)
+				Equal(EconomyRules.RefundFor("Chair", 1, ladder, true, alone), 0, "télésiège offert")
+			end)
+		end
+	)
 
 	test("pas de boucle démolir puis racheter rentable (petits endroits de l'échelle)", function()
 		for _, on in { false, true } do
