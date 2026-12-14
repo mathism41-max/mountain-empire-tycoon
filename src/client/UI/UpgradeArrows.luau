@@ -5,6 +5,9 @@
 --
 -- Règles :
 -- - Drapeau Features.NewStart éteint (Utilities/NewStartLayout.IsOn) : rien n'est créé (tout ce qui existe est retiré).
+-- - DEC-179 (test du 14/12 matin ; modification du Lead à la demande du Studio Director, à relire : ui-ux) : flèches,
+--   pastilles rouges et contour RETIRÉS (UpgradeArrows.Enabled = false : rien n'est créé, comme drapeau éteint). Les
+--   hologrammes des futurs emplacements (UI/SpotPads) et l'invite « [Carré] Améliorer » ne sont pas touchés.
 -- - Affichage et intention seulement : la flèche dit ce que le serveur suggère (Hint*) ou ce que la fiche affiche déjà
 --   (pastilles payables, UpgradePanel.AffordableCount) ; l'achat passe par la fiche (StepBuy), le serveur décide.
 -- - Une seule consigne au Réveil : seules les flèches suggérées par le serveur (l'arche de Welcome2 à Welcome10).
@@ -114,6 +117,8 @@ type View = {
 local player = Players.LocalPlayer
 
 local UpgradeArrows = {}
+
+UpgradeArrows.Enabled = false -- DEC-179 : flèches d'amélioration retirées (voir l'en-tête)
 
 local deps: Deps
 local started = false
@@ -432,7 +437,7 @@ local function coveredByPrompt(view: View): boolean
 end
 
 local function step()
-	if not NewStartLayout.IsOn() then
+	if not UpgradeArrows.Enabled or not NewStartLayout.IsOn() then
 		if next(views) ~= nil or highlightModel ~= nil then
 			clearAll()
 		end
