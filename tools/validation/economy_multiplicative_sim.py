@@ -2,6 +2,7 @@
 
 Propriétaire : game-economy-designer. Page pour le créateur : docs/design/ACHATS_MULTIPLICATIFS.md.
 Usage (depuis la racine du dépôt) : py -3 -I -X utf8 tools/validation/economy_multiplicative_sim.py [-v] [--write] [--lisser]
+       [--export-trajectoire <fichier.csv>] (achats du joueur moyen jusqu'à 25 min, information ; n'exécute que l'export)
 Python 3 standard, déterministe, quelques secondes. Lit des Config en lecture seule (EconomyAlpha, Limits, EconomySummit) ;
 `--write` (DEC-172, lot 0) écrit SEULEMENT src/shared/Config/EconomyMult.luau, figée, lue par personne pour l'instant ;
 sans `--write`, le contrôle R5 vérifie que ce fichier est exactement la sortie du simulateur.
@@ -1933,7 +1934,73 @@ def chain_info():
     print(f" OPTION B écartée (ouvreur P1 = Sections#1 après le vrai chemin, prix 43,2 k) : P1 s'ouvre à {hms(t_b)} ; 17 min {fmt(e17_b)} €/s ; 1 h {fmt(e60_b)} ; fin {hms(end_b)}")
 
 
+def export_trajectoire(path, horizon_s=25 * 60):
+    """`--export-trajectoire <fichier.csv>` (2026-12-14, écart PS5 : ~5 k €/s à 17 min contre 14,6 k simulés) : une ligne par achat du joueur
+    MOYEN de la proposition officielle (variante A, DEC-178), du début à `horizon_s`. Information seulement : aucune valeur, aucun contrôle changé.
+    Colonnes : t_s ; cle (clé de l'échelle Types/Mult, ou nom hors échelle) ; prix (unités stockées du jeu = euros entiers, ex-centimes, DEC-126) ;
+    palier ; type ; mult_factor (produit des Jump et 1 + Gains après l'achat) ; bonus (facteur de bonus de CET achat) ; g_base (croissance de la
+    base du modèle due à CET achat) ; base_eps (base du modèle base_curve_dec173, €/s, avant MultFactor, SpendFactor 2 compris) ; eps_affiches
+    (€/s du simulateur après l'achat) ; A, C, S (clients/min) ; T (ticket par client) ; petits_par_client et part_petits (part de la base due
+    aux petits endroits) ; attract ; arr_up (produit des pastilles d'arrivée). Palier 0 : résumé en 2 tronçons du simulateur (pas les plaques
+    réelles : voir economy_fast_options_sim), base = €/s affichés, composantes vides (le modèle ne décrit que l'état au carnet)."""
+    import csv
+    cfg = gen_objects()
+    items = items_from_objects(cfg)
+    sim = simulate_171(items, PROFILES171["moyen"])
+    pre_n = len(pal0_items()[0])
+    bc = _bc()
+    small_keys = {f"Build/{k}" for k in bc.P["SmallSpots"]}
+    seq = []
+    for t in cfg["tiers"]:
+        seq.append((t["inv_keys"][0], "ouvreur", t))
+        seq += [(e["key"], "hors_echelle", t) for e in t.get("extras", [])]
+        seq += [(k, "achat", t) for k in t["inv_keys"][1:]]
+    head = ["t_s", "cle", "prix", "palier", "type", "famille", "mult_factor", "bonus", "g_base", "base_eps", "eps_affiches",
+            "A_min", "C_min", "S_min", "T", "petits_par_client", "part_petits", "attract", "arr_up"]
+    rows = []
+    for i, b in enumerate(sim["buys"][:pre_n]):
+        if b[0] > horizon_s:
+            break
+        eps = b[3] + b[2]
+        rows.append([f"{b[0]:.1f}", f"Reveil/resume#{i + 1:02d}", b[1], 0, "plaque_resume", "Reveil", "1", "1", f"{b[6]:.5f}",
+                     f"{eps:.1f}", f"{eps:.1f}"] + [""] * 8)
+    owned, mf = _OrdSet(), 1.0
+    prev_base = bc.revenue(owned)["total"] / 60.0
+    for (k, kind, t), b in zip(seq, sim["buys"][pre_n:]):
+        if b[0] > horizon_s:
+            break
+        bonus = 1.0
+        if kind == "ouvreur":
+            bonus = t["jump"]
+        elif kind == "achat":
+            bonus = 1 + t["gains"][mult_key(k)]
+        mf *= bonus
+        if k != "CARNET":
+            owned.add(k)
+        rv = bc.revenue(owned)
+        base = rv["total"] / 60.0
+        no_small = bc.revenue(_OrdSet(set(owned) - small_keys))["total"] / 60.0
+        name = mult_key(k) if kind != "hors_echelle" else {"Build/Slope2": "2e piste (Build/Slope2)"}.get(k, k)
+        fam = "Carnet" if k == "CARNET" else bc.BY_KEY[k]["fam"]
+        rows.append([f"{b[0]:.1f}", name, b[1], t["tier"], kind, fam, f"{mf:.5f}", f"{bonus:.5f}", f"{base / prev_base:.5f}", f"{base:.1f}",
+                     f"{b[3] + b[2]:.1f}", f"{rv['A']:.2f}", f"{rv['C']:.2f}", f"{rv['S']:.2f}", f"{rv['T']:.1f}", f"{rv['small']:.1f}",
+                     f"{1 - no_small / base:.4f}", f"{rv['attract']:.3f}", f"{rv['arr_up']:.4f}"])
+        prev_base = base
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        w.writerows(rows)
+    print(f"trajectoire (variante A, joueur moyen, jusqu'à {hms(horizon_s)}) : {len(rows)} achats écrits dans {path}")
+    return 0
+
+
 def main():
+    if "--export-trajectoire" in sys.argv:
+        i = sys.argv.index("--export-trajectoire")
+        if i + 1 >= len(sys.argv):
+            print("usage : --export-trajectoire <fichier.csv>")
+            return 2
+        return export_trajectoire(sys.argv[i + 1])
     ok169 = main_dec169() == 0
     r171 = main_dec171()
     r172 = main_dec172("--write" in sys.argv)
