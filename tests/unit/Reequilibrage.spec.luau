@@ -9,6 +9,7 @@ local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
@@ -576,62 +577,65 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("sauvegarde : aucune migration ; profils d'avant et d'après relus tels quels, bornes du schéma", function()
-		local schema = RefonteSave.Schema
-		for kind, target in EconomyProgression.Upgrades do
-			True(#target.lines + 1 <= schema.MaxLinesPerObject, `{kind} : lignes + « Look » <= 16`)
-			for _, line in target.lines do
-				True(#line.steps <= schema.MaxStepsPerLine, `{kind}.{line.id} <= 64 pastilles`)
-			end
-		end
-		-- Profil _DEV d'avant DEC-064 (lignes pleines à l'ancienne longueur) puis profil au maximum d'après.
-		local function record(full: boolean): { [string]: any }
-			local fields = RefonteSave.Defaults()
-			local objectIds: { [string]: number } = { TBar = 11, Chair = 12, Rental = 13, Cafe = 14 }
-			local upgrades: Refonte.UpgradeData = { o11 = { Look = 2 } }
-			for _, row in ANNEX do
-				local key = if UpgradeRules.FixtureIds[row.kind] then row.kind else `o{objectIds[row.kind]}`
-				local lines = upgrades[key] or {}
-				lines[row.line] = if full then #row.prices else row.before
-				upgrades[key] = lines
-			end
-			fields.upgrades = upgrades
-			fields.crew = {
-				Tickets = {
-					hired = true,
-					paid = 123_450,
-					traits = { Speed = if full then 11 else 5, Kindness = if full then 12 else 5, Extra = 3 },
-				},
-			}
-			return RefonteSave.Encode(fields) :: any
-		end
-		for _, full in { false, true } do
-			local encoded = record(full)
-			local decoded, fixes = RefonteSave.Decode(encoded)
-			Equal(
-				#fixes,
-				0,
-				if full then "profil au maximum : aucune correction" else "profil d'avant : aucune correction"
-			)
-			local again = RefonteSave.Encode(decoded) :: any
-			for key, lines in encoded.upgrades do
-				for line, count in lines do
-					Equal(again.upgrades[key][line], count, `{key}.{line} relu à l'identique`)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			local schema = RefonteSave.Schema
+			for kind, target in EconomyProgression.Upgrades do
+				True(#target.lines + 1 <= schema.MaxLinesPerObject, `{kind} : lignes + « Look » <= 16`)
+				for _, line in target.lines do
+					True(#line.steps <= schema.MaxStepsPerLine, `{kind}.{line.id} <= 64 pastilles`)
 				end
 			end
-			Equal(decoded.crew.Tickets.traits.Kindness, if full then 12 else 5)
-		end
-		-- Une pastille d'avant reste valide : CheckStep propose la suivante, au prix de l'annexe.
-		local ok, _, price, nextSteps = UpgradeRules.CheckStep({
-			kind = "WelcomeSign",
-			line = "Ads",
-			current = 5,
-			level = 1,
-			stars = 0,
-			discount = 0,
-		})
-		True(ok)
-		Equal(price, 14720, "6e publicité : 147,20 €")
-		Equal(nextSteps, 6)
+			-- Profil _DEV d'avant DEC-064 (lignes pleines à l'ancienne longueur) puis profil au maximum d'après.
+			local function record(full: boolean): { [string]: any }
+				local fields = RefonteSave.Defaults()
+				local objectIds: { [string]: number } = { TBar = 11, Chair = 12, Rental = 13, Cafe = 14 }
+				local upgrades: Refonte.UpgradeData = { o11 = { Look = 2 } }
+				for _, row in ANNEX do
+					local key = if UpgradeRules.FixtureIds[row.kind] then row.kind else `o{objectIds[row.kind]}`
+					local lines = upgrades[key] or {}
+					lines[row.line] = if full then #row.prices else row.before
+					upgrades[key] = lines
+				end
+				fields.upgrades = upgrades
+				fields.crew = {
+					Tickets = {
+						hired = true,
+						paid = 123_450,
+						traits = { Speed = if full then 11 else 5, Kindness = if full then 12 else 5, Extra = 3 },
+					},
+				}
+				return RefonteSave.Encode(fields) :: any
+			end
+			for _, full in { false, true } do
+				local encoded = record(full)
+				local decoded, fixes = RefonteSave.Decode(encoded)
+				Equal(
+					#fixes,
+					0,
+					if full then "profil au maximum : aucune correction" else "profil d'avant : aucune correction"
+				)
+				local again = RefonteSave.Encode(decoded) :: any
+				for key, lines in encoded.upgrades do
+					for line, count in lines do
+						Equal(again.upgrades[key][line], count, `{key}.{line} relu à l'identique`)
+					end
+				end
+				Equal(decoded.crew.Tickets.traits.Kindness, if full then 12 else 5)
+			end
+			-- Une pastille d'avant reste valide : CheckStep propose la suivante, au prix de l'annexe.
+			local ok, _, price, nextSteps = UpgradeRules.CheckStep({
+				kind = "WelcomeSign",
+				line = "Ads",
+				current = 5,
+				level = 1,
+				stars = 0,
+				discount = 0,
+			})
+			True(ok)
+			Equal(price, 14720, "6e publicité : 147,20 €")
+			Equal(nextSteps, 6)
+		end)
 	end)
 
 	test("interface : pastilles jusqu'à 10, compteur « 12 / 20 » au-delà (Format.Steps)", function()

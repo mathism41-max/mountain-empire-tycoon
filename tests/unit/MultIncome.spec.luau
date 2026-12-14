@@ -86,18 +86,26 @@ local function eachInput(extra: { [string]: any }, body: (EconomyRules.EarnRateI
 end
 
 return function(test: TestKit.TestFn)
-	test("drapeau éteint par défaut ; WithEnabled rend la valeur d'avant, même après une erreur", function()
-		Equal(Features.MultiplicativeBuys, false, "Config")
-		Equal(MultPrices.Enabled(), false, "interrupteur")
-		MultPrices.WithEnabled(true, function()
-			Equal(MultPrices.Enabled(), true, "forcé")
-		end)
-		Equal(MultPrices.Enabled(), false, "rendu")
-		local ok = pcall(MultPrices.WithEnabled, true, function()
-			error("échec voulu")
-		end)
-		True(not ok, "l'erreur remonte")
-		Equal(MultPrices.Enabled(), false, "rendu après l'erreur")
+	-- DEC-178 : le drapeau est allumé dans le dépôt ; ce test ne suppose plus sa valeur, il vérifie que l'interrupteur
+	-- suit la Config et que WithEnabled rend toujours la valeur d'avant (dans les deux sens).
+	test("interrupteur = drapeau de la Config ; WithEnabled rend la valeur d'avant, même après une erreur", function()
+		local configured = Features.MultiplicativeBuys == true
+		Equal(MultPrices.Enabled(), configured, "interrupteur = Config")
+		for _, forced in { true, false } do
+			MultPrices.WithEnabled(forced, function()
+				Equal(MultPrices.Enabled(), forced, `forcé {forced}`)
+				MultPrices.WithEnabled(not forced, function()
+					Equal(MultPrices.Enabled(), not forced, "imbriqué")
+				end)
+				Equal(MultPrices.Enabled(), forced, "rendu après l'imbriqué")
+			end)
+			Equal(MultPrices.Enabled(), configured, `rendu après forcé {forced}`)
+			local ok = pcall(MultPrices.WithEnabled, forced, function()
+				error("échec voulu")
+			end)
+			True(not ok, "l'erreur remonte")
+			Equal(MultPrices.Enabled(), configured, "rendu après l'erreur")
+		end
 	end)
 
 	test("crédit client : facteur 1 (drapeau éteint) = calcul d'avant, au centime près", function()

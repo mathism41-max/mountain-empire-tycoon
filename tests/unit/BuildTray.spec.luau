@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildTrayRules = require(ReplicatedStorage.Shared.Utilities.BuildTrayRules)
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local SlopeRules = require(ReplicatedStorage.Shared.Utilities.SlopeRules)
 local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local TestKit = require(script.Parent.TestKit)
@@ -69,25 +70,28 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("critère 3 : le conseillé sur l'emplacement conseillé = 3 pressions (Triangle, Croix, Croix)", function()
-		local tray = BuildTrayRules.Build(input(10_000), nil)
-		Equal(tray.openTab, "Build")
-		Equal(tray.openIndex, 1)
-		local first = tray.tabs.Build[1]
-		True(first.recommended, "carte conseillée en tête")
-		Equal(first.kind, "PhotoSpot", "1re mission du carnet : le point photo")
-		local open = indexOfTab(tray.openTab)
-		local spots = SpotRules.FreeSpots(carnetStation(), first.family :: string)
-		Equal(
-			BuildTrayRules.Presses({
-				openTab = open,
-				tab = open,
-				card = 1,
-				cardCount = #tray.tabs.Build,
-				spot = 1,
-				spotCount = #spots,
-			}),
-			3
-		)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			local tray = BuildTrayRules.Build(input(10_000), nil)
+			Equal(tray.openTab, "Build")
+			Equal(tray.openIndex, 1)
+			local first = tray.tabs.Build[1]
+			True(first.recommended, "carte conseillée en tête")
+			Equal(first.kind, "PhotoSpot", "1re mission du carnet : le point photo")
+			local open = indexOfTab(tray.openTab)
+			local spots = SpotRules.FreeSpots(carnetStation(), first.family :: string)
+			Equal(
+				BuildTrayRules.Presses({
+					openTab = open,
+					tab = open,
+					card = 1,
+					cardCount = #tray.tabs.Build,
+					spot = 1,
+					spotCount = #spots,
+				}),
+				3
+			)
+		end)
 	end)
 
 	test(
@@ -122,35 +126,38 @@ return function(test: TestKit.TestFn)
 	test(
 		"critère 2 : ordre des cartes (conseillé, disponibles, trop chers, construits, une seule Bientôt)",
 		function()
-			local cards = BuildTrayRules.BuildCards(input(5_000)) -- 50 € : casiers (40 €) seulement
-			local rank: { [string]: number } = { Available = 1, TooExpensive = 2, Built = 3, Soon = 4 }
-			local soonCount = 0
-			for index, card in cards do
-				if card.state == "Soon" then
-					soonCount += 1
-					Equal(index, #cards, "Bientôt en dernier")
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				local cards = BuildTrayRules.BuildCards(input(5_000)) -- 50 € : casiers (40 €) seulement
+				local rank: { [string]: number } = { Available = 1, TooExpensive = 2, Built = 3, Soon = 4 }
+				local soonCount = 0
+				for index, card in cards do
+					if card.state == "Soon" then
+						soonCount += 1
+						Equal(index, #cards, "Bientôt en dernier")
+					end
+					if index > 2 then
+						True(rank[cards[index - 1].state] <= rank[card.state], `ordre en {index}`)
+					end
 				end
-				if index > 2 then
-					True(rank[cards[index - 1].state] <= rank[card.state], `ordre en {index}`)
+				Equal(soonCount, 1, "une seule carte Bientôt")
+				Equal(cards[1].kind, "SkiLockers", "le seul abordable est conseillé")
+				True(cards[1].recommended)
+				local built = 0
+				for _, card in cards do
+					if card.state == "Built" then
+						built += 1
+						Equal(card.action, "Move")
+						Equal(card.price, 0, "déplacer est gratuit")
+						True(card.moveId ~= nil, "objet à déplacer")
+					end
 				end
-			end
-			Equal(soonCount, 1, "une seule carte Bientôt")
-			Equal(cards[1].kind, "SkiLockers", "le seul abordable est conseillé")
-			True(cards[1].recommended)
-			local built = 0
-			for _, card in cards do
-				if card.state == "Built" then
-					built += 1
-					Equal(card.action, "Move")
-					Equal(card.price, 0, "déplacer est gratuit")
-					True(card.moveId ~= nil, "objet à déplacer")
-				end
-			end
-			Equal(built, 2, "location et garage : Construit · Déplacer")
-			-- Sans argent : aucun conseillé, les commerces sont « trop chers ».
-			local poor = BuildTrayRules.BuildCards(input(0))
-			True(not poor[1].recommended)
-			Equal(poor[1].state, "TooExpensive")
+				Equal(built, 2, "location et garage : Construit · Déplacer")
+				-- Sans argent : aucun conseillé, les commerces sont « trop chers ».
+				local poor = BuildTrayRules.BuildCards(input(0))
+				True(not poor[1].recommended)
+				Equal(poor[1].state, "TooExpensive")
+			end)
 		end
 	)
 

@@ -145,32 +145,39 @@ end
 local PAID_KINDS = { "Rental", "Cafe", "TBar", "Chair", "PhotoSpot", "SkiLockers", "KidsSledRun", "MulledWineStand" }
 
 return function(test: TestKit.TestFn)
+	-- DEC-178 : drapeau allumé dans le dépôt ; ce test force l'état éteint (retour en arrière possible par la Config).
 	test("drapeau éteint : chaque clé garde le prix d'avant (règles de prix au centime près)", function()
-		Equal(MultPrices.Enabled(), false, "drapeau")
-		for _, key in allKeys() do
-			Equal(MultPrices.PriceOr(key, 1_234), 1_234, key)
-			local price, what = rulePrice(key)
-			True(price ~= nil, `{key} : {what}`)
-			local kind, line, n = string.match(key, "^UP:(%w+)/(%w+)#(%d+)$")
-			local target = if kind then UpgradeRules.Target(kind) else nil
-			local spec = if target and line then UpgradeRules.Line(target, line) else nil
-			if spec then
-				Equal(price, UpgradeRules.Discounted(spec.steps[tonumber(n) :: number], 0), `{key} : prix de la fiche`)
+		MultPrices.WithEnabled(false, function()
+			Equal(MultPrices.Enabled(), false, "forcé éteint")
+			for _, key in allKeys() do
+				Equal(MultPrices.PriceOr(key, 1_234), 1_234, key)
+				local price, what = rulePrice(key)
+				True(price ~= nil, `{key} : {what}`)
+				local kind, line, n = string.match(key, "^UP:(%w+)/(%w+)#(%d+)$")
+				local target = if kind then UpgradeRules.Target(kind) else nil
+				local spec = if target and line then UpgradeRules.Line(target, line) else nil
+				if spec then
+					Equal(
+						price,
+						UpgradeRules.Discounted(spec.steps[tonumber(n) :: number], 0),
+						`{key} : prix de la fiche`
+					)
+				end
 			end
-		end
-		Equal(
-			EconomyRules.UpgradeCost("TBar", 1),
-			EconomyRules.FullPrice("TBar", 2) - EconomyRules.FullPrice("TBar", 1)
-		)
-		for _, kind in Buildings.SpotOrder do
-			Equal(SpotRules.BuildPrice(kind), Buildings.Specs[kind].cost, kind)
-		end
-		for index, block in EconomySummit.Blocks do
-			Equal(SummitRules.BlockPrice(index), block.price, block.id)
-		end
-		for _, spec in EconomyVillage.Plates do
-			Equal(VillageRules.PlatePrice(spec), spec.price, spec.id)
-		end
+			Equal(
+				EconomyRules.UpgradeCost("TBar", 1),
+				EconomyRules.FullPrice("TBar", 2) - EconomyRules.FullPrice("TBar", 1)
+			)
+			for _, kind in Buildings.SpotOrder do
+				Equal(SpotRules.BuildPrice(kind), Buildings.Specs[kind].cost, kind)
+			end
+			for index, block in EconomySummit.Blocks do
+				Equal(SummitRules.BlockPrice(index), block.price, block.id)
+			end
+			for _, spec in EconomyVillage.Plates do
+				Equal(VillageRules.PlatePrice(spec), spec.price, spec.id)
+			end
+		end)
 	end)
 
 	test("drapeau allumé : chaque clé de la Config est demandée à son prix par la règle du jeu", function()
@@ -583,6 +590,8 @@ return function(test: TestKit.TestFn)
 		MultPrices.WithEnabled(true, function()
 			price = SpotRules.BuildPrice("MulledWineStand")
 		end)
-		True(EconomyRules.RefundFor("MulledWineStand", 1, price, false) <= price, "drapeau éteint après coup")
+		MultPrices.WithEnabled(false, function()
+			True(EconomyRules.RefundFor("MulledWineStand", 1, price, false) <= price, "drapeau éteint après coup")
+		end)
 	end)
 end

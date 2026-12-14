@@ -17,6 +17,7 @@ local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Guard = require(ReplicatedStorage.Shared.Utilities.Guard)
 local LiftRules = require(ReplicatedStorage.Shared.Utilities.LiftRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local SlopeRules = require(ReplicatedStorage.Shared.Utilities.SlopeRules)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
@@ -560,19 +561,22 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("amélioration : prix du niveau 2 (Config) ; décoration, piste et niveau maximal -> nil", function()
-		Equal(EconomyRules.UpgradeCost("Rental", 1), Economy.Rental.Level2Cost)
-		Equal(EconomyRules.UpgradeCost("Cafe", 1), Economy.Cafe.Level2Cost)
-		Equal(EconomyRules.UpgradeCost("TBar", 1), Economy.Lift.Level2Cost)
-		Nil(EconomyRules.UpgradeCost("Rental", 2), "location : aucun niveau 3 dans la Config")
-		Nil(EconomyRules.UpgradeCost("Bench", 1), "décoration")
-		Nil(EconomyRules.UpgradeCost("Slope", 1), "piste")
-		Nil(EconomyRules.UpgradeCost("Rental", 0))
-		Nil(EconomyRules.UpgradeCost("Rental", 1.5))
-		Nil(EconomyRules.UpgradeCost("Inconnu", 1))
-		True(
-			(EconomyRules.MaxPaid("TBar", 2) :: number) >= Economy.Lift.Cost + Economy.Lift.Level2Cost,
-			"borne du téléski niv. 2 >= prix complet (DEC-054 : pastilles en plus)"
-		)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			Equal(EconomyRules.UpgradeCost("Rental", 1), Economy.Rental.Level2Cost)
+			Equal(EconomyRules.UpgradeCost("Cafe", 1), Economy.Cafe.Level2Cost)
+			Equal(EconomyRules.UpgradeCost("TBar", 1), Economy.Lift.Level2Cost)
+			Nil(EconomyRules.UpgradeCost("Rental", 2), "location : aucun niveau 3 dans la Config")
+			Nil(EconomyRules.UpgradeCost("Bench", 1), "décoration")
+			Nil(EconomyRules.UpgradeCost("Slope", 1), "piste")
+			Nil(EconomyRules.UpgradeCost("Rental", 0))
+			Nil(EconomyRules.UpgradeCost("Rental", 1.5))
+			Nil(EconomyRules.UpgradeCost("Inconnu", 1))
+			True(
+				(EconomyRules.MaxPaid("TBar", 2) :: number) >= Economy.Lift.Cost + Economy.Lift.Level2Cost,
+				"borne du téléski niv. 2 >= prix complet (DEC-054 : pastilles en plus)"
+			)
+		end)
 	end)
 
 	test("portée E3-06 sur une ligne : distance au point le plus proche du tracé", function()

@@ -13,6 +13,7 @@ local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiftRules = require(ReplicatedStorage.Shared.Utilities.LiftRules)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local SlopeRules = require(ReplicatedStorage.Shared.Utilities.SlopeRules)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
 local TestKit = require(script.Parent.TestKit)
@@ -353,20 +354,27 @@ return function(test: TestKit.TestFn)
 	test(
 		"télésiège : 2e couloir, 150 à 400 m, 1 200 € ; le même tracé est trop long pour un téléski",
 		function()
-			local bottom, top = v(-125, 15), v(-125, 380)
-			local ok, refusal, metrics, cost =
-				LiftRules.Evaluate(liftContext({ kind = "Chair", liftCount = 1, maxLifts = 2 }), bottom, top, true)
-			True(ok, `refus : {refusal}`)
-			local m = metrics :: LiftRules.LiftMetrics
-			Equal(m.kind, "Chair")
-			True(m.lengthMeters > Economy.Lift.MaxLength and m.lengthMeters <= EconomyAlpha.Chair.MaxLength, "longueur")
-			Equal(cost, EconomyAlpha.Chair.Cost)
-			local _, tbarRefusal = LiftRules.Evaluate(liftContext({ maxLifts = 2 }), bottom, top, true)
-			Equal(tbarRefusal, "TooLong")
-			local _, shortRefusal = LiftRules.Evaluate(liftContext({ kind = "Chair" }), v(-125, 15), v(-125, 130), true)
-			Equal(shortRefusal, "TooShort")
-			local _, unknown = LiftRules.Evaluate(liftContext({ kind = "Gondola" }), bottom, top, true)
-			Equal(unknown, "Invalid")
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				local bottom, top = v(-125, 15), v(-125, 380)
+				local ok, refusal, metrics, cost =
+					LiftRules.Evaluate(liftContext({ kind = "Chair", liftCount = 1, maxLifts = 2 }), bottom, top, true)
+				True(ok, `refus : {refusal}`)
+				local m = metrics :: LiftRules.LiftMetrics
+				Equal(m.kind, "Chair")
+				True(
+					m.lengthMeters > Economy.Lift.MaxLength and m.lengthMeters <= EconomyAlpha.Chair.MaxLength,
+					"longueur"
+				)
+				Equal(cost, EconomyAlpha.Chair.Cost)
+				local _, tbarRefusal = LiftRules.Evaluate(liftContext({ maxLifts = 2 }), bottom, top, true)
+				Equal(tbarRefusal, "TooLong")
+				local _, shortRefusal =
+					LiftRules.Evaluate(liftContext({ kind = "Chair" }), v(-125, 15), v(-125, 130), true)
+				Equal(shortRefusal, "TooShort")
+				local _, unknown = LiftRules.Evaluate(liftContext({ kind = "Gondola" }), bottom, top, true)
+				Equal(unknown, "Invalid")
+			end)
 		end
 	)
 

@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Shared
 local DomainRules = require(Shared.Utilities.DomainRules)
 local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local EconomyConfig = require(Shared.Config.Economy)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local V1Look = require(Shared.Config.V1Look)
 local V1Rules = require(Shared.Utilities.V1Rules)
 local V1Save = require(Shared.Utilities.V1Save)
@@ -95,29 +96,32 @@ return function(test: TestKit.TestFn)
 	test(
 		"V1Rules.Visible : grise dès 3 000 clients ; après le 6 000e, grise tant que le Guide < 3 flocons",
 		function()
-			Equal(#V1Rules.Visible(0, ctx(2_999, 3), LOOKS), 0, "rien avant la moitié du déblocage")
-			local early = V1Rules.Visible(0, ctx(3_000, 0), LOOKS)
-			Equal(#early, 2, "une plaque par site")
-			Equal(early[1].state, "Locked")
-			Equal(early[1].condition, "Clients6000")
-			Equal(early[1].padId, "V1_Hotel1_A")
-			Equal(early[2].padId, "V1_Hotel1_B")
-			local waiting = V1Rules.Visible(0, ctx(6_000, 2), LOOKS)
-			Equal(#waiting, 2)
-			Equal(waiting[1].state, "Locked", "6 000e client sans 3 flocons : encore grise")
-			Equal(waiting[1].condition, "NeedsGuideFlakes3", "« 3 flocons du Guide »")
-			local sooner = V1Rules.Visible(0, ctx(100, 3), LOOKS)
-			Equal(#sooner, 0, "3 flocons mais trop peu de clients : rien de montré")
-			local open = V1Rules.Visible(0, ctx(6_000, 3), LOOKS)
-			Equal(open[1].state, "Open")
-			Equal(open[1].condition, "")
-			Equal(open[1].price, 350_000)
-			local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "Hotel1"), "Hotel", 2)
-			local next2 = V1Rules.Visible(v1, ctx(6_000, 3), LOOKS)
-			Equal(#next2, 1)
-			Equal(next2[1].padId, "V1_Hotel2_B", "ensuite seulement sur le site retenu")
-			Equal(next2[1].price, 500_000)
-			Equal(#V1Rules.Visible(withPlates(0, HOTEL), ctx(6_000, 3), LOOKS), 0, "hôtel fini : plus de plaque")
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				Equal(#V1Rules.Visible(0, ctx(2_999, 3), LOOKS), 0, "rien avant la moitié du déblocage")
+				local early = V1Rules.Visible(0, ctx(3_000, 0), LOOKS)
+				Equal(#early, 2, "une plaque par site")
+				Equal(early[1].state, "Locked")
+				Equal(early[1].condition, "Clients6000")
+				Equal(early[1].padId, "V1_Hotel1_A")
+				Equal(early[2].padId, "V1_Hotel1_B")
+				local waiting = V1Rules.Visible(0, ctx(6_000, 2), LOOKS)
+				Equal(#waiting, 2)
+				Equal(waiting[1].state, "Locked", "6 000e client sans 3 flocons : encore grise")
+				Equal(waiting[1].condition, "NeedsGuideFlakes3", "« 3 flocons du Guide »")
+				local sooner = V1Rules.Visible(0, ctx(100, 3), LOOKS)
+				Equal(#sooner, 0, "3 flocons mais trop peu de clients : rien de montré")
+				local open = V1Rules.Visible(0, ctx(6_000, 3), LOOKS)
+				Equal(open[1].state, "Open")
+				Equal(open[1].condition, "")
+				Equal(open[1].price, 350_000)
+				local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "Hotel1"), "Hotel", 2)
+				local next2 = V1Rules.Visible(v1, ctx(6_000, 3), LOOKS)
+				Equal(#next2, 1)
+				Equal(next2[1].padId, "V1_Hotel2_B", "ensuite seulement sur le site retenu")
+				Equal(next2[1].price, 500_000)
+				Equal(#V1Rules.Visible(withPlates(0, HOTEL), ctx(6_000, 3), LOOKS), 0, "hôtel fini : plus de plaque")
+			end)
 		end
 	)
 
@@ -133,32 +137,35 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("V1Rules.CheckBuy : ordre Invalid, Owned, Locked (clients, Guide), Funds ; prix de la Config", function()
-		local function refusal(v1: number, padId: any, c: any): string?
-			local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
-			return why
-		end
-		local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "Hotel1"), "Hotel", 2)
-		Equal(refusal(0, "V1_Hotel1_C", ctx(6_000, 3)), "Invalid", "site C inexistant pour l'hôtel")
-		Equal(refusal(v1, "V1_Hotel2_A", ctx(6_000, 3)), "Invalid", "autre site que celui du départ")
-		Equal(refusal(v1, "V1_Hotel1_B", ctx(6_000, 3)), "Owned")
-		Equal(refusal(0, "V1_Hotel2_A", ctx(6_000, 3)), "Locked", "étape précédente manquante")
-		Equal(refusal(0, "V1_Hotel1_A", ctx(5_999, 3)), "Locked", "clients insuffisants")
-		Equal(
-			refusal(0, "V1_Hotel1_A", ctx(6_000, 2)),
-			"Locked",
-			"Guide à 2 flocons seulement : requête forgée refusée"
-		)
-		Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, nil)), "Locked", "jamais noté")
-		Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 3, 349_999)), "Funds")
-		Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 3, 0 / 0)), "Funds", "argent NaN")
-		local ok, why, price, plate, site = V1Rules.CheckBuy(v1, "V1_Hotel2_B", ctx(6_000, 5, 500_000), LOOKS)
-		True(ok)
-		Nil(why)
-		Equal(price, 500_000)
-		Equal(plate, "Hotel2")
-		Equal(site, 2)
-		-- Les flocons s'obtiennent une fois : une note qui redescend ne referme pas la plaque (meilleur niveau).
-		Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 4)), nil)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			local function refusal(v1: number, padId: any, c: any): string?
+				local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
+				return why
+			end
+			local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "Hotel1"), "Hotel", 2)
+			Equal(refusal(0, "V1_Hotel1_C", ctx(6_000, 3)), "Invalid", "site C inexistant pour l'hôtel")
+			Equal(refusal(v1, "V1_Hotel2_A", ctx(6_000, 3)), "Invalid", "autre site que celui du départ")
+			Equal(refusal(v1, "V1_Hotel1_B", ctx(6_000, 3)), "Owned")
+			Equal(refusal(0, "V1_Hotel2_A", ctx(6_000, 3)), "Locked", "étape précédente manquante")
+			Equal(refusal(0, "V1_Hotel1_A", ctx(5_999, 3)), "Locked", "clients insuffisants")
+			Equal(
+				refusal(0, "V1_Hotel1_A", ctx(6_000, 2)),
+				"Locked",
+				"Guide à 2 flocons seulement : requête forgée refusée"
+			)
+			Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, nil)), "Locked", "jamais noté")
+			Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 3, 349_999)), "Funds")
+			Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 3, 0 / 0)), "Funds", "argent NaN")
+			local ok, why, price, plate, site = V1Rules.CheckBuy(v1, "V1_Hotel2_B", ctx(6_000, 5, 500_000), LOOKS)
+			True(ok)
+			Nil(why)
+			Equal(price, 500_000)
+			Equal(plate, "Hotel2")
+			Equal(site, 2)
+			-- Les flocons s'obtiennent une fois : une note qui redescend ne referme pas la plaque (meilleur niveau).
+			Equal(refusal(0, "V1_Hotel1_A", ctx(6_000, 4)), nil)
+		end)
 	end)
 
 	-- ===== Effets =====

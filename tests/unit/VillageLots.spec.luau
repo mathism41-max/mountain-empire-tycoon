@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local EconomyVillage = require(Shared.Config.EconomyVillage)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local PlayerData = require(Shared.Types.PlayerData)
 local TestKit = require(script.Parent.TestKit)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
@@ -129,36 +130,39 @@ return function(test: TestKit.TestFn)
 	test(
 		"achat : refus Invalid, Owned, Locked (village incomplet, ordre), Funds, puis succès au prix de la Config",
 		function()
-			for _, bad in { 0, 7, 1.5, -1, "1", true } :: { any } do
-				local ok, refusal = VillageRules.CheckBuyLot(FULL, 0, bad, 1e12)
-				Equal(ok, false)
-				Equal(refusal, "Invalid", tostring(bad))
-			end
-			local _, invalidVl = VillageRules.CheckBuyLot(FULL, -1, 1, 1e12)
-			Equal(invalidVl, "Invalid", "vl illisible")
-			local _, owned = VillageRules.CheckBuyLot(FULL, 1, 1, 1e12)
-			Equal(owned, "Owned")
-			local _, locked, lockedPrice = VillageRules.CheckBuyLot(VillageRules.WithOpen(0), 0, 1, 1e12)
-			Equal(locked, "Locked", "village incomplet")
-			Equal(lockedPrice, PRICES[1])
-			local _, order = VillageRules.CheckBuyLot(FULL, 0, 2, 1e12)
-			Equal(order, "Locked", "le lotissement 2 avant le 1")
-			local _, order3 = VillageRules.CheckBuyLot(FULL, 1, 3, 1e12)
-			Equal(order3, "Locked", "le 3 avant le 2")
-			for _, cents in { 0, PRICES[1] - 1, 0 / 0, "x" } :: { any } do
-				local ok, refusal, price = VillageRules.CheckBuyLot(FULL, 0, 1, cents)
-				Equal(ok, false)
-				Equal(refusal, "Funds", tostring(cents))
-				Equal(price, PRICES[1])
-			end
-			local vl = 0
-			for n = 1, 6 do
-				local ok, refusal, price = VillageRules.CheckBuyLot(FULL, vl, n, PRICES[n])
-				Equal(ok, true, `achat du lot {n}`)
-				Nil(refusal)
-				Equal(price, PRICES[n], "prix lu dans la Config")
-				vl = VillageRules.WithLot(vl, n)
-			end
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				for _, bad in { 0, 7, 1.5, -1, "1", true } :: { any } do
+					local ok, refusal = VillageRules.CheckBuyLot(FULL, 0, bad, 1e12)
+					Equal(ok, false)
+					Equal(refusal, "Invalid", tostring(bad))
+				end
+				local _, invalidVl = VillageRules.CheckBuyLot(FULL, -1, 1, 1e12)
+				Equal(invalidVl, "Invalid", "vl illisible")
+				local _, owned = VillageRules.CheckBuyLot(FULL, 1, 1, 1e12)
+				Equal(owned, "Owned")
+				local _, locked, lockedPrice = VillageRules.CheckBuyLot(VillageRules.WithOpen(0), 0, 1, 1e12)
+				Equal(locked, "Locked", "village incomplet")
+				Equal(lockedPrice, PRICES[1])
+				local _, order = VillageRules.CheckBuyLot(FULL, 0, 2, 1e12)
+				Equal(order, "Locked", "le lotissement 2 avant le 1")
+				local _, order3 = VillageRules.CheckBuyLot(FULL, 1, 3, 1e12)
+				Equal(order3, "Locked", "le 3 avant le 2")
+				for _, cents in { 0, PRICES[1] - 1, 0 / 0, "x" } :: { any } do
+					local ok, refusal, price = VillageRules.CheckBuyLot(FULL, 0, 1, cents)
+					Equal(ok, false)
+					Equal(refusal, "Funds", tostring(cents))
+					Equal(price, PRICES[1])
+				end
+				local vl = 0
+				for n = 1, 6 do
+					local ok, refusal, price = VillageRules.CheckBuyLot(FULL, vl, n, PRICES[n])
+					Equal(ok, true, `achat du lot {n}`)
+					Nil(refusal)
+					Equal(price, PRICES[n], "prix lu dans la Config")
+					vl = VillageRules.WithLot(vl, n)
+				end
+			end)
 		end
 	)
 

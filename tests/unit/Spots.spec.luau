@@ -11,6 +11,7 @@ local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageRules = require(ReplicatedStorage.Shared.Utilities.HeritageRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiftRules = require(ReplicatedStorage.Shared.Utilities.LiftRules)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local Spots = require(ReplicatedStorage.Shared.Types.Spots)
@@ -244,39 +245,46 @@ return function(test: TestKit.TestFn)
 	-- ===== BuildAtSpot (CONSTRUCTION_ENCADREE §5.2) =====
 
 	test("BuildAtSpot : ordre des refus Invalid, Phase, SpotInvalid, Locked, Cap, SpotTaken, Funds", function()
-		Equal(refusal(context(), "PhotoSpot", "Shop_1"), "ok")
-		Equal(refusal(context(), "Hotel", "Shop_1"), "Invalid", "genre hors catalogue")
-		Equal(refusal(context(), "PhotoSpot", "Shop_12"), "Invalid", "identifiant mal formé")
-		Equal(refusal(context(), "PhotoSpot", 3), "Invalid")
-		Equal(refusal(context({ phase = "Awakening" }), "PhotoSpot", "Shop_1"), "Phase", "critère 6 : avant le carnet")
-		Equal(refusal(context(), "Tree", "Shop_1"), "SpotInvalid", "décor")
-		Equal(refusal(context(), "Cafe", "Shop_1"), "SpotInvalid", "café : place fixe")
-		Equal(refusal(context(), "PhotoSpot", "Shop_9"), "SpotInvalid", "emplacement inconnu")
-		Equal(refusal(context(), "PhotoSpot", "Sled_A"), "SpotInvalid", "autre famille")
-		Equal(refusal(context({ stationOpen = false }), "PhotoSpot", "Shop_1"), "Locked")
-		Equal(refusal(context(), "Groomer", "Groomer_B"), "Locked", "garage : 2 étoiles")
-		Equal(refusal(context({ stars = 2 }), "Groomer", "Groomer_B"), "ok")
-		local built = context({ buildings = { onSpot(1, "Rental", "Rental_A"), onSpot(2, "PhotoSpot", "Shop_2") } })
-		Equal(refusal(built, "PhotoSpot", "Shop_1"), "Cap", "1 point photo")
-		Equal(refusal(context(), "Rental", "Rental_B"), "Cap", "1 location : elle se déplace")
-		Equal(refusal(built, "SkiLockers", "Shop_2"), "SpotTaken", "critère 6 : emplacement pris")
-		Equal(refusal(context({ balance = 100 }), "PhotoSpot", "Shop_1"), "Funds")
-		-- Critère 7 : prix = Config, jamais celui du client.
-		local ok, _, price = SpotRules.CheckBuild(context(), "MulledWineStand", "Shop_3")
-		True(ok)
-		Equal(price, Buildings.Specs.MulledWineStand.cost)
-		-- Familles de l'alpha : genres absents du catalogue -> Invalid avant tout.
-		Equal(refusal(context(), "SkiSchool", "School_A"), "Invalid")
-		-- Plafond de la famille des commerces : 3 sur 4 emplacements.
-		local three = context({
-			buildings = {
-				onSpot(2, "PhotoSpot", "Shop_1"),
-				onSpot(3, "SkiLockers", "Shop_2"),
-				onSpot(4, "MulledWineStand", "Shop_3"),
-			},
-		})
-		True(SpotRules.AtCap(three.buildings, "PhotoSpot"))
-		Equal(#SpotRules.BuildableKinds(three, "Shop"), 0, "plus de commerce constructible")
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			Equal(refusal(context(), "PhotoSpot", "Shop_1"), "ok")
+			Equal(refusal(context(), "Hotel", "Shop_1"), "Invalid", "genre hors catalogue")
+			Equal(refusal(context(), "PhotoSpot", "Shop_12"), "Invalid", "identifiant mal formé")
+			Equal(refusal(context(), "PhotoSpot", 3), "Invalid")
+			Equal(
+				refusal(context({ phase = "Awakening" }), "PhotoSpot", "Shop_1"),
+				"Phase",
+				"critère 6 : avant le carnet"
+			)
+			Equal(refusal(context(), "Tree", "Shop_1"), "SpotInvalid", "décor")
+			Equal(refusal(context(), "Cafe", "Shop_1"), "SpotInvalid", "café : place fixe")
+			Equal(refusal(context(), "PhotoSpot", "Shop_9"), "SpotInvalid", "emplacement inconnu")
+			Equal(refusal(context(), "PhotoSpot", "Sled_A"), "SpotInvalid", "autre famille")
+			Equal(refusal(context({ stationOpen = false }), "PhotoSpot", "Shop_1"), "Locked")
+			Equal(refusal(context(), "Groomer", "Groomer_B"), "Locked", "garage : 2 étoiles")
+			Equal(refusal(context({ stars = 2 }), "Groomer", "Groomer_B"), "ok")
+			local built = context({ buildings = { onSpot(1, "Rental", "Rental_A"), onSpot(2, "PhotoSpot", "Shop_2") } })
+			Equal(refusal(built, "PhotoSpot", "Shop_1"), "Cap", "1 point photo")
+			Equal(refusal(context(), "Rental", "Rental_B"), "Cap", "1 location : elle se déplace")
+			Equal(refusal(built, "SkiLockers", "Shop_2"), "SpotTaken", "critère 6 : emplacement pris")
+			Equal(refusal(context({ balance = 100 }), "PhotoSpot", "Shop_1"), "Funds")
+			-- Critère 7 : prix = Config, jamais celui du client.
+			local ok, _, price = SpotRules.CheckBuild(context(), "MulledWineStand", "Shop_3")
+			True(ok)
+			Equal(price, Buildings.Specs.MulledWineStand.cost)
+			-- Familles de l'alpha : genres absents du catalogue -> Invalid avant tout.
+			Equal(refusal(context(), "SkiSchool", "School_A"), "Invalid")
+			-- Plafond de la famille des commerces : 3 sur 4 emplacements.
+			local three = context({
+				buildings = {
+					onSpot(2, "PhotoSpot", "Shop_1"),
+					onSpot(3, "SkiLockers", "Shop_2"),
+					onSpot(4, "MulledWineStand", "Shop_3"),
+				},
+			})
+			True(SpotRules.AtCap(three.buildings, "PhotoSpot"))
+			Equal(#SpotRules.BuildableKinds(three, "Shop"), 0, "plus de commerce constructible")
+		end)
 	end)
 
 	test("bouton du Réveil : location sur Rental_A et garage sur Groomer_A au prix du bouton", function()

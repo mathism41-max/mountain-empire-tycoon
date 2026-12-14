@@ -1,13 +1,12 @@
 --!strict
 -- MultRules.spec : achats qui multiplient la recette (DEC-172, DEC-173, lot 1 de docs/design/BRANCHEMENT_DEC172.md) : clés d'achat déduites du profil, paliers consécutifs, facteur borné sans NaN, prix et gain affiché ; Config/EconomyMult réelle (DEC-178 : le carnet ouvre le palier 1). Propriétaire : lead-luau-developer.
--- Règles pures seulement (aucun service ne lit MultRules : Features.MultiplicativeBuys = false).
+-- Règles pures seulement : indépendantes de Features.MultiplicativeBuys (les services les appellent drapeau allumé).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local EconomyMult = require(Shared.Config.EconomyMult)
-local Features = require(Shared.Config.Features)
 local MultRules = require(Shared.Utilities.MultRules)
 local MultTypes = require(Shared.Types.Mult)
 local SummitRules = require(Shared.Utilities.SummitRules)
@@ -89,9 +88,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test(
-		"Config réelle (DEC-178) : drapeau éteint ; le carnet ouvre le palier 1, pose et 1re section en sont des achats, sections 2 et 3 ouvrent les paliers 2 et 3",
+		"Config réelle (DEC-178) : le carnet ouvre le palier 1, pose et 1re section en sont des achats, sections 2 et 3 ouvrent les paliers 2 et 3",
 		function()
-			Equal(Features.MultiplicativeBuys, false, "drapeau")
+			-- MultRules est pur : il lit la Config quel que soit le drapeau (l'interrupteur est testé par MultIncome.spec).
 			local cfg = (EconomyMult :: any) :: Config
 			local tier1 = cfg.Tiers[1]
 			Equal(tier1.Opener, "CARNET", "ouvreur du palier 1")

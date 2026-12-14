@@ -17,6 +17,7 @@ local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local EconomySummit = require(Shared.Config.EconomySummit)
 local EconomyTypes = require(Shared.Types.Economy)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local Network = require(Shared.Types.Network)
 local PlayerData = require(Shared.Types.PlayerData)
 local SummitRules = require(Shared.Utilities.SummitRules)
@@ -52,35 +53,40 @@ return function(test: TestKit.TestFn)
 	-- ===== Config =====
 
 	test("Config : gelées, 2 chalets (7 et 6 morceaux), prix provisoires en centimes, style 1 gratuit", function()
-		True(table.isfrozen(AfterChalet) and table.isfrozen(EconomyAfterChalet) and table.isfrozen(AfterChaletModels))
-		Equal(table.concat(AfterChalet.Order, ","), "Refuge,Lake")
-		Equal(R.ChaletCount, 2)
-		Equal(R.PieceCount(REFUGE), 7)
-		Equal(R.PieceCount(LAKE), 6)
-		Equal(R.PieceCount(3), 0)
-		Equal(EconomyAfterChalet.Provisional, true, "prix à confirmer par game-economy-designer")
-		for _, id in AfterChalet.Order do
-			local economy = EconomyAfterChalet.Chalets[id]
-			local models = AfterChaletModels[id]
-			Equal(#economy.pieces, #models.pieces, `{id} : un prix par morceau`)
-			for piece, price in economy.pieces do
-				True(price > 0 and price % 1 == 0, `{id} morceau {piece} : centimes entiers > 0`)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			True(
+				table.isfrozen(AfterChalet) and table.isfrozen(EconomyAfterChalet) and table.isfrozen(AfterChaletModels)
+			)
+			Equal(table.concat(AfterChalet.Order, ","), "Refuge,Lake")
+			Equal(R.ChaletCount, 2)
+			Equal(R.PieceCount(REFUGE), 7)
+			Equal(R.PieceCount(LAKE), 6)
+			Equal(R.PieceCount(3), 0)
+			Equal(EconomyAfterChalet.Provisional, true, "prix à confirmer par game-economy-designer")
+			for _, id in AfterChalet.Order do
+				local economy = EconomyAfterChalet.Chalets[id]
+				local models = AfterChaletModels[id]
+				Equal(#economy.pieces, #models.pieces, `{id} : un prix par morceau`)
+				for piece, price in economy.pieces do
+					True(price > 0 and price % 1 == 0, `{id} morceau {piece} : centimes entiers > 0`)
+				end
+				for _, list in { economy.exterior, economy.interior } do
+					Equal(#list, 3)
+					Equal(list[1], 0, `{id} : style 1 gratuit`)
+					True(list[2] > 0 and list[3] > 0, `{id} : styles 2 et 3 payants`)
+				end
+				True(models.exterior[1].free and models.interior[1].free)
+				for _, name in models.pieces do
+					True(string.sub(name, 1, 4) == "MET_", `{name} : nom de modèle MET_*`)
+				end
 			end
-			for _, list in { economy.exterior, economy.interior } do
-				Equal(#list, 3)
-				Equal(list[1], 0, `{id} : style 1 gratuit`)
-				True(list[2] > 0 and list[3] > 0, `{id} : styles 2 et 3 payants`)
-			end
-			True(models.exterior[1].free and models.interior[1].free)
-			for _, name in models.pieces do
-				True(string.sub(name, 1, 4) == "MET_", `{name} : nom de modèle MET_*`)
-			end
-		end
-		-- Liste v3 (euros x 100) : refuge 50 000 € -> 100 000 €, lac 150 000 € -> 220 000 €.
-		Equal(R.Price(REFUGE, 1), 5_000_000)
-		Equal(R.Price(REFUGE, 7), 10_000_000)
-		Equal(R.Price(LAKE, 1), 15_000_000)
-		Equal(R.Price(LAKE, 6), 22_000_000)
+			-- Liste v3 (euros x 100) : refuge 50 000 € -> 100 000 €, lac 150 000 € -> 220 000 €.
+			Equal(R.Price(REFUGE, 1), 5_000_000)
+			Equal(R.Price(REFUGE, 7), 10_000_000)
+			Equal(R.Price(LAKE, 1), 15_000_000)
+			Equal(R.Price(LAKE, 6), 22_000_000)
+		end)
 	end)
 
 	test("Config : emplacements (terrasse à -10 m, de part et d'autre du village), repères et plaques", function()
@@ -195,25 +201,28 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("CheckBuy : ordre, déblocage, déjà possédé, fonds, arguments invalides", function()
-		local rich = 10 ^ 12
-		for _, bad in { { 0, 1 }, { 3, 1 }, { 1.5, 1 }, { "1", 1 }, { 1, 0 }, { 1, 8 }, { 2, 7 }, { 1, 0 / 0 } } do
-			local ok, refusal = R.CheckBuy(0, bad[1], bad[2], true, rich)
+		-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+		MultPrices.WithEnabled(false, function()
+			local rich = 10 ^ 12
+			for _, bad in { { 0, 1 }, { 3, 1 }, { 1.5, 1 }, { "1", 1 }, { 1, 0 }, { 1, 8 }, { 2, 7 }, { 1, 0 / 0 } } do
+				local ok, refusal = R.CheckBuy(0, bad[1], bad[2], true, rich)
+				Equal(ok, false)
+				Equal(refusal, "Invalid", `{tostring(bad[1])}, {tostring(bad[2])}`)
+			end
+			local ok, refusal, price = R.CheckBuy(0, REFUGE, 1, false, rich)
 			Equal(ok, false)
-			Equal(refusal, "Invalid", `{tostring(bad[1])}, {tostring(bad[2])}`)
-		end
-		local ok, refusal, price = R.CheckBuy(0, REFUGE, 1, false, rich)
-		Equal(ok, false)
-		Equal(refusal, "Locked", "grand chalet inachevé")
-		Equal(price, R.Price(REFUGE, 1))
-		Equal(select(2, R.CheckBuy(0, REFUGE, 2, true, rich)), "Locked", "morceau 2 avant le 1")
-		Equal(select(2, R.CheckBuy(R.WithPiece(0, REFUGE, 1), REFUGE, 1, true, rich)), "Owned")
-		Equal(select(2, R.CheckBuy(0, LAKE, 1, true, rich)), "Locked", "lac avant le refuge complet")
-		Equal(select(2, R.CheckBuy(0, REFUGE, 1, true, R.Price(REFUGE, 1) - 1)), "Funds")
-		local okBuy, none, cost = R.CheckBuy(0, REFUGE, 1, true, R.Price(REFUGE, 1))
-		True(okBuy)
-		Nil(none)
-		Equal(cost, R.Price(REFUGE, 1))
-		True((R.CheckBuy(refugeDone(), LAKE, 1, false, rich)), "le lac ne dépend que du refuge")
+			Equal(refusal, "Locked", "grand chalet inachevé")
+			Equal(price, R.Price(REFUGE, 1))
+			Equal(select(2, R.CheckBuy(0, REFUGE, 2, true, rich)), "Locked", "morceau 2 avant le 1")
+			Equal(select(2, R.CheckBuy(R.WithPiece(0, REFUGE, 1), REFUGE, 1, true, rich)), "Owned")
+			Equal(select(2, R.CheckBuy(0, LAKE, 1, true, rich)), "Locked", "lac avant le refuge complet")
+			Equal(select(2, R.CheckBuy(0, REFUGE, 1, true, R.Price(REFUGE, 1) - 1)), "Funds")
+			local okBuy, none, cost = R.CheckBuy(0, REFUGE, 1, true, R.Price(REFUGE, 1))
+			True(okBuy)
+			Nil(none)
+			Equal(cost, R.Price(REFUGE, 1))
+			True((R.CheckBuy(refugeDone(), LAKE, 1, false, rich)), "le lac ne dépend que du refuge")
+		end)
 	end)
 
 	-- ===== Styles =====

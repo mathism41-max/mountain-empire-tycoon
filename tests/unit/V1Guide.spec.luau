@@ -11,6 +11,7 @@ local AlphaSave = require(Shared.Utilities.AlphaSave)
 local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomyTypes = require(Shared.Types.Economy)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local Network = require(Shared.Types.Network)
 local SnowGuideRules = require(Shared.Utilities.SnowGuideRules)
 local V1 = require(Shared.Types.V1)
@@ -332,33 +333,36 @@ return function(test: TestKit.TestFn)
 	test(
 		"7. plaque 1 de l'hôtel grise (« GuideFlakes3 ») si meilleur < 3, même après le 6 000e client ; achat refusé",
 		function()
-			Equal(EconomyAlpha.V1.Hotel.Needs, "GuideFlakes3")
-			Equal(SnowGuideRules.FlakesNeed("GuideFlakes3"), 3)
-			Nil(SnowGuideRules.FlakesNeed("Chairlift"))
-			local ctx2 = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9, guideBest = 2 }
-			Equal(V1Rules.Condition(0, "Hotel", ctx2), "NeedsGuideFlakes3")
-			False(V1Rules.IsUnlocked(0, "Hotel", ctx2))
-			local visible = V1Rules.Visible(0, ctx2, HOTEL_LOOKS)
-			Equal(#visible, 2, "une plaque grise par site")
-			Equal(visible[1].plate, "Hotel1")
-			Equal(visible[1].state, "Locked")
-			Equal(visible[1].condition, "NeedsGuideFlakes3")
-			local ok, refusal = V1Rules.CheckBuy(0, "V1_Hotel1_A", ctx2, HOTEL_LOOKS)
-			False(ok)
-			Equal(refusal, "Locked", "requête forgée refusée (aucun débit : CheckBuy avant TryDebit)")
-			local noGuide = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9 }
-			Equal(V1Rules.Condition(0, "Hotel", noGuide), "NeedsGuideFlakes3", "guideBest absent = 0")
-			local ready = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9, guideBest = 3 }
-			Equal(V1Rules.Condition(0, "Hotel", ready), "")
-			local okReady = V1Rules.CheckBuy(0, "V1_Hotel1_A", ready, HOTEL_LOOKS)
-			True(okReady, "3 flocons et 6 000 clients : achat accepté")
-			local early = { skiersWelcomed = 5_999, chairlift = true, cents = 1e9, guideBest = 5 }
-			Equal(V1Rules.Condition(0, "Hotel", early), "Clients6000", "les clients d'abord")
-			-- Les autres conditions cachent encore un bâtiment lointain (comportement du lot V1-2 inchangé).
-			local bar = V1Rules.Visible(0, { skiersWelcomed = 4_000, chairlift = false, cents = 0 }, {
-				AltBar = { sites = 3, previewShare = 0.5 },
-			})
-			Equal(#bar, 0, "bar sans télésiège : caché")
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				Equal(EconomyAlpha.V1.Hotel.Needs, "GuideFlakes3")
+				Equal(SnowGuideRules.FlakesNeed("GuideFlakes3"), 3)
+				Nil(SnowGuideRules.FlakesNeed("Chairlift"))
+				local ctx2 = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9, guideBest = 2 }
+				Equal(V1Rules.Condition(0, "Hotel", ctx2), "NeedsGuideFlakes3")
+				False(V1Rules.IsUnlocked(0, "Hotel", ctx2))
+				local visible = V1Rules.Visible(0, ctx2, HOTEL_LOOKS)
+				Equal(#visible, 2, "une plaque grise par site")
+				Equal(visible[1].plate, "Hotel1")
+				Equal(visible[1].state, "Locked")
+				Equal(visible[1].condition, "NeedsGuideFlakes3")
+				local ok, refusal = V1Rules.CheckBuy(0, "V1_Hotel1_A", ctx2, HOTEL_LOOKS)
+				False(ok)
+				Equal(refusal, "Locked", "requête forgée refusée (aucun débit : CheckBuy avant TryDebit)")
+				local noGuide = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9 }
+				Equal(V1Rules.Condition(0, "Hotel", noGuide), "NeedsGuideFlakes3", "guideBest absent = 0")
+				local ready = { skiersWelcomed = 6_000, chairlift = true, cents = 1e9, guideBest = 3 }
+				Equal(V1Rules.Condition(0, "Hotel", ready), "")
+				local okReady = V1Rules.CheckBuy(0, "V1_Hotel1_A", ready, HOTEL_LOOKS)
+				True(okReady, "3 flocons et 6 000 clients : achat accepté")
+				local early = { skiersWelcomed = 5_999, chairlift = true, cents = 1e9, guideBest = 5 }
+				Equal(V1Rules.Condition(0, "Hotel", early), "Clients6000", "les clients d'abord")
+				-- Les autres conditions cachent encore un bâtiment lointain (comportement du lot V1-2 inchangé).
+				local bar = V1Rules.Visible(0, { skiersWelcomed = 4_000, chairlift = false, cents = 0 }, {
+					AltBar = { sites = 3, previewShare = 0.5 },
+				})
+				Equal(#bar, 0, "bar sans télésiège : caché")
+			end)
 		end
 	)
 

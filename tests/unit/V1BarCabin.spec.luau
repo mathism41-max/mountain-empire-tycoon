@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local EconomyAlpha = require(Shared.Config.EconomyAlpha)
 local EconomyConfig = require(Shared.Config.Economy)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local V1Look = require(Shared.Config.V1Look)
 local V1Rules = require(Shared.Utilities.V1Rules)
 local V1Save = require(Shared.Utilities.V1Save)
@@ -120,51 +121,58 @@ return function(test: TestKit.TestFn)
 	test(
 		"V1Rules.Visible : bar grise dès 2 000 clients avec télésiège, ouverte à 4 000, 3 sites puis le site retenu",
 		function()
-			Equal(
-				#V1Rules.Visible(0, ctx(5_000, false), LOOKS),
-				0,
-				"sans télésiège : rien (bâtiment encore lointain)"
-			)
-			Equal(#V1Rules.Visible(0, ctx(1_999, true), LOOKS), 0, "avant la moitié du déblocage")
-			local grey = V1Rules.Visible(0, ctx(2_000, true), LOOKS)
-			Equal(#grey, 3, "une plaque par site")
-			Equal(grey[1].state, "Locked")
-			Equal(grey[1].condition, "Clients4000")
-			Equal(grey[1].padId, "V1_AltBar1_A")
-			Equal(grey[3].padId, "V1_AltBar1_C")
-			local open = V1Rules.Visible(0, ctx(4_000, true), LOOKS)
-			Equal(open[1].state, "Open")
-			Equal(open[1].price, 120_000)
-			local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "AltBar1"), "AltBar", 3)
-			local next2 = V1Rules.Visible(v1, ctx(4_000, true), LOOKS)
-			Equal(#next2, 1)
-			Equal(next2[1].padId, "V1_AltBar2_C")
-			Equal(next2[1].price, 180_000)
-			Equal(#V1Rules.Visible(withPlates(0, BAR), ctx(4_000, true), LOOKS), 0, "bar ouvert : plus de plaque")
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				Equal(
+					#V1Rules.Visible(0, ctx(5_000, false), LOOKS),
+					0,
+					"sans télésiège : rien (bâtiment encore lointain)"
+				)
+				Equal(#V1Rules.Visible(0, ctx(1_999, true), LOOKS), 0, "avant la moitié du déblocage")
+				local grey = V1Rules.Visible(0, ctx(2_000, true), LOOKS)
+				Equal(#grey, 3, "une plaque par site")
+				Equal(grey[1].state, "Locked")
+				Equal(grey[1].condition, "Clients4000")
+				Equal(grey[1].padId, "V1_AltBar1_A")
+				Equal(grey[3].padId, "V1_AltBar1_C")
+				local open = V1Rules.Visible(0, ctx(4_000, true), LOOKS)
+				Equal(open[1].state, "Open")
+				Equal(open[1].price, 120_000)
+				local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "AltBar1"), "AltBar", 3)
+				local next2 = V1Rules.Visible(v1, ctx(4_000, true), LOOKS)
+				Equal(#next2, 1)
+				Equal(next2[1].padId, "V1_AltBar2_C")
+				Equal(next2[1].price, 180_000)
+				Equal(#V1Rules.Visible(withPlates(0, BAR), ctx(4_000, true), LOOKS), 0, "bar ouvert : plus de plaque")
+			end)
 		end
 	)
 
 	test(
 		"V1Rules.CheckBuy : bar refusé sans télésiège ou avant 4 000 clients, achat au prix de la Config",
 		function()
-			local function refusal(v1: number, padId: any, c: any): string?
-				local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
-				return why
-			end
-			Equal(refusal(0, "V1_AltBar1_D", ctx(4_000, true)), "Invalid")
-			Equal(refusal(0, "V1_AltBar1_A", ctx(4_000, false)), "Locked", "télésiège absent")
-			Equal(refusal(0, "V1_AltBar1_A", ctx(3_999, true)), "Locked", "clients insuffisants")
-			Equal(refusal(0, "V1_AltBar2_A", ctx(4_000, true)), "Locked", "étape précédente manquante")
-			Equal(refusal(0, "V1_AltBar1_B", ctx(4_000, true, 119_999)), "Funds")
-			local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "AltBar1"), "AltBar", 2)
-			Equal(refusal(v1, "V1_AltBar2_A", ctx(4_000, true)), "Invalid", "autre site que celui du départ")
-			Equal(refusal(v1, "V1_AltBar1_B", ctx(4_000, true)), "Owned")
-			local ok, why, price, plate, site = V1Rules.CheckBuy(v1, "V1_AltBar2_B", ctx(4_000, true, 180_000), LOOKS)
-			True(ok)
-			Nil(why)
-			Equal(price, 180_000)
-			Equal(plate, "AltBar2")
-			Equal(site, 2)
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				local function refusal(v1: number, padId: any, c: any): string?
+					local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
+					return why
+				end
+				Equal(refusal(0, "V1_AltBar1_D", ctx(4_000, true)), "Invalid")
+				Equal(refusal(0, "V1_AltBar1_A", ctx(4_000, false)), "Locked", "télésiège absent")
+				Equal(refusal(0, "V1_AltBar1_A", ctx(3_999, true)), "Locked", "clients insuffisants")
+				Equal(refusal(0, "V1_AltBar2_A", ctx(4_000, true)), "Locked", "étape précédente manquante")
+				Equal(refusal(0, "V1_AltBar1_B", ctx(4_000, true, 119_999)), "Funds")
+				local v1 = V1Rules.WithSite(V1Rules.WithPlate(0, "AltBar1"), "AltBar", 2)
+				Equal(refusal(v1, "V1_AltBar2_A", ctx(4_000, true)), "Invalid", "autre site que celui du départ")
+				Equal(refusal(v1, "V1_AltBar1_B", ctx(4_000, true)), "Owned")
+				local ok, why, price, plate, site =
+					V1Rules.CheckBuy(v1, "V1_AltBar2_B", ctx(4_000, true, 180_000), LOOKS)
+				True(ok)
+				Nil(why)
+				Equal(price, 180_000)
+				Equal(plate, "AltBar2")
+				Equal(site, 2)
+			end)
 		end
 	)
 
@@ -173,33 +181,40 @@ return function(test: TestKit.TestFn)
 	test(
 		"V1Rules : cabane grise « NeedsSchoolOpen » dès l'école commencée, ouverte une fois l'école finie",
 		function()
-			Equal(#V1Rules.Visible(0, ctx(10_000, false), LOOKS), 0, "école pas commencée : rien")
-			local started = V1Rules.Visible(V1Rules.WithPlate(0, "School1"), ctx(10_000, false), LOOKS)
-			Equal(#started, 3)
-			Equal(started[1].state, "Locked")
-			Equal(started[1].condition, "NeedsSchoolOpen", "« Ouvre ton école de ski »")
-			Equal(started[1].padId, "V1_Treehouse1_A")
-			Equal(started[3].padId, "V1_Treehouse1_C")
-			local school = withPlates(0, SCHOOL)
-			local open = V1Rules.Visible(school, ctx(10_000, false), LOOKS)
-			Equal(open[1].state, "Open")
-			Equal(open[1].price, 200_000)
-			local function refusal(v1: number, padId: any, c: any): string?
-				local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
-				return why
-			end
-			Equal(
-				refusal(V1Rules.WithPlate(0, "School1"), "V1_Treehouse1_A", ctx(10_000, false)),
-				"Locked",
-				"requête forgée"
-			)
-			Equal(refusal(school, "V1_Treehouse1_A", ctx(0, false, 199_999)), "Funds")
-			Equal(refusal(school, "V1_Treehouse1_C", ctx(0, false, 200_000)), nil, "aucun nombre de clients demandé")
-			local cabin = V1Rules.WithSite(withPlates(school, { "Treehouse1" }), "Treehouse", 3)
-			local next2 = V1Rules.Visible(cabin, ctx(10_000, false), LOOKS)
-			Equal(#next2, 1)
-			Equal(next2[1].padId, "V1_Treehouse2_C")
-			Equal(next2[1].price, 300_000)
+			-- DEC-178 : règles d'avant l'échelle multiplicative (prix, bornes) : drapeau MultiplicativeBuys forcé éteint.
+			MultPrices.WithEnabled(false, function()
+				Equal(#V1Rules.Visible(0, ctx(10_000, false), LOOKS), 0, "école pas commencée : rien")
+				local started = V1Rules.Visible(V1Rules.WithPlate(0, "School1"), ctx(10_000, false), LOOKS)
+				Equal(#started, 3)
+				Equal(started[1].state, "Locked")
+				Equal(started[1].condition, "NeedsSchoolOpen", "« Ouvre ton école de ski »")
+				Equal(started[1].padId, "V1_Treehouse1_A")
+				Equal(started[3].padId, "V1_Treehouse1_C")
+				local school = withPlates(0, SCHOOL)
+				local open = V1Rules.Visible(school, ctx(10_000, false), LOOKS)
+				Equal(open[1].state, "Open")
+				Equal(open[1].price, 200_000)
+				local function refusal(v1: number, padId: any, c: any): string?
+					local _, why = V1Rules.CheckBuy(v1, padId, c, LOOKS)
+					return why
+				end
+				Equal(
+					refusal(V1Rules.WithPlate(0, "School1"), "V1_Treehouse1_A", ctx(10_000, false)),
+					"Locked",
+					"requête forgée"
+				)
+				Equal(refusal(school, "V1_Treehouse1_A", ctx(0, false, 199_999)), "Funds")
+				Equal(
+					refusal(school, "V1_Treehouse1_C", ctx(0, false, 200_000)),
+					nil,
+					"aucun nombre de clients demandé"
+				)
+				local cabin = V1Rules.WithSite(withPlates(school, { "Treehouse1" }), "Treehouse", 3)
+				local next2 = V1Rules.Visible(cabin, ctx(10_000, false), LOOKS)
+				Equal(#next2, 1)
+				Equal(next2[1].padId, "V1_Treehouse2_C")
+				Equal(next2[1].price, 300_000)
+			end)
 		end
 	)
 
