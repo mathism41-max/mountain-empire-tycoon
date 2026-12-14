@@ -1613,3 +1613,9 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - Le créateur choisit l'option A : dans le jeu, le télésiège ne se pose qu'après une 2e piste (objectif « Accueille 100 skieurs »), puis 120 000 de pose, puis ses sections ; le palier 1 de l'économie s'ouvre donc par le carnet (gratuit), pas par la 1re section.
 - Cibles de DEC-173 inchangées (14,6 k €/s à 17 min, 1,4 Md €/s à 1 h, fin vers 1 h 25) ; `EconomyMult.luau` régénéré par le simulateur (R1 à R9 et R5 passent). Détail : `docs/design/ECONOMIE_DEC172_TABLEAU.md`.
 - Suite pour le Lead : la pose du télésiège doit lire le prix de la clé `LVL:Chair#1` (voir le rapport du game-economy-designer) ; option B écartée (palier 1 à 11:06, 6,1 k €/s à 17 min).
+
+## DEC-179 — Retours du test du 14/12 matin : achats cachés, encaissement automatique, interface allégée (2026-12-14, 10 h 10)
+- Achats d'un palier pas encore ouvert (économie multiplicative) : **cachés** jusqu'à leur palier, ni vendus ni affichés (bug du « Confort de la file » vendu 2 Md à 17 min). Plus tard : discuter d'un « très gros achat » montré à l'avance, jamais dans un menu où il faut attendre des heures.
+- Encaissement : automatique quand le joueur se tient derrière le guichet (geste de la main à chaque client, vibration, son à refaire avec ElevenLabs). Aucun ralentissement si le joueur reste immobile : farmer derrière le guichet est voulu.
+- Flèches d'amélioration au-dessus des bâtiments retirées ; hologrammes des futurs emplacements gardés. Carte sur le pavé tactile (à vérifier sur PS5), R3 = vue 1re/3e personne.
+- À discuter avant tout travail : cinématique (expressions de Marcel, plan final vu de haut), refonte du plan et du village. Audit du 15 : l'effet « je n'ai pas farmé pour rien » des jeux d'entraînement Roblox.
