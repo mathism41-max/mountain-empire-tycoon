@@ -104,6 +104,7 @@ local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
+local AutoServeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("AutoServeRules"))
 
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local BuildMenuRules = require(script.Parent:WaitForChild("BuildMenuRules"))
@@ -323,7 +324,9 @@ local function chooseKind(): string?
 	-- Zone d'encaissement élargie (test PS5 du 2026-12-12, UI/ServeZoneRules) : « Encaisser » passe avant tout quand un
 	-- client attend ou sur le tapis ; ailleurs dans la zone sans client, une plaque voisine (ou autre objet) garde son
 	-- invite, et « Encaisser · en attente » ne revient qu'à défaut (fin de la fonction).
-	local serveOffer = CounterPrompt.GetOffer()
+	-- DEC-179 (Lead, 2026-12-14) : encaissement automatique derrière le guichet (Services/CounterService) : plus
+	-- d'invite « Encaisser » ni de Carré / E ; les bulles des clients (UI/CounterPrompt) restent.
+	local serveOffer = if AutoServeRules.Enabled then nil else CounterPrompt.GetOffer()
 	if serveOffer and (serveOffer.ready or serveOffer.onMat) then
 		return "Serve"
 	end

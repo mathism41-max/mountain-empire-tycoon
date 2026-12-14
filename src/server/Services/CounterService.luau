@@ -12,6 +12,13 @@
 --   B) : un client toutes les 2,5 s (WelcomeRules.HandServe, horloge SERVEUR) ; un appui trop tôt est GARDÉ (un seul)
 --   et servi dès que l'anneau est plein : jamais perdu, jamais doublé. Le joueur s'AJOUTE à Léa (point 4) : les
 --   encaissements des employés continuent dans la simulation, le sien prend le client suivant de la file.
+-- - DEC-179 (test du 14/12 matin, correction du créateur le même jour) : encaissement AUTOMATIQUE. Plus aucune touche :
+--   tant que le personnage se tient dans la zone derrière le guichet (Utilities/AutoServeRules.Inside, position du
+--   SERVEUR, côté joueur), un client est servi toutes les 2,5 s ; immobile (moins de 2 studs) plus de 150 s : toutes
+--   les 5 s, jusqu'au prochain déplacement. Boucle du serveur (AutoServeRules.Tick) ; même service qu'avant
+--   (ServeTicket, XP, compteurs, ActionResult « CounterServe » qui déclenche le geste et la vibration côté client,
+--   Controllers/AutoServeController). La Remote CounterServe reste déclarée mais n'est plus acceptée
+--   (AutoServeRules.Enabled) : le client n'envoie rien. Diagnostic : attribut AutoServeSlow du guichet.
 -- - Attributs du comptoir (ClientContract.CounterAttributes) écrits seulement s'ils changent (1 fois par seconde).
 -- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
 --   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
@@ -85,6 +92,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
+local AutoServeRules = require(Shared.Utilities.AutoServeRules)
 
 local CharacterRigService = require(script.Parent.CharacterRigService)
 local CrewService = require(script.Parent.CrewService)
@@ -859,26 +867,18 @@ end
 local lastServeAt: { [Player]: number } = {} -- os.clock() du dernier encaissement à la main accepté
 local heldServe: { [Player]: boolean } = {} -- un appui trop tôt, servi à la fin de l'anneau
 
-local function serveByHand(player: Player)
-	local state = built[player]
-	if state == nil or not ValleyService.IsOccupiedBy(player) then
-		return
-	end
-	-- S2-1 / S2-2 (QA du lot 8a37d72) : position fiable exigée (pas d'attente : les appuis se répètent, la cadence
-	-- n'est vérifiée qu'ici).
-	local here = ValleyService.GetCharacterLocal(player)
-	if
-		here == nil
-		or not MovementService.IsPositionTrusted(player)
-		or (here - studs(NewStartLayout.Spots().CounterMat)).Magnitude > MAT_REACH
-	then
-		return
-	end
+local autoInside: { [Player]: boolean } = {} -- DEC-179 : dans la zone au dernier pas (hystérésis)
+local autoIdle: { [Player]: AutoServeRules.Idle } = {} -- DEC-179 : repère d'immobilité dans la zone
+local autoEmptyUntil: { [Player]: number } = {} -- DEC-179 : file vide au dernier essai -> prochain essai à cette heure
+local EMPTY_RETRY = 0.5 -- s : un client arrivé dans une file vide est servi au plus 0,5 s plus tard
+
+-- Un client servi (zone et cadence déjà vérifiées) ; false : personne au comptoir (aucune réponse, aucun son).
+local function serveOne(player: Player, nextSlot: (number?) -> number): boolean
 	local paid = VisitorService.ServeTicket(player)
 	if paid == nil then
-		return -- personne au comptoir : aucune réponse (REFONTE §6 bis)
+		return false -- personne au comptoir : aucune réponse (REFONTE §6 bis)
 	end
-	lastServeAt[player] = WelcomeRules.HandServeSlot(lastServeAt[player], os.clock())
+	lastServeAt[player] = nextSlot(lastServeAt[player])
 	local xp = ProgressService.AwardFixed(player, "ClientManual")
 	PadService.CountServedByHand(player)
 	NewStartService.OnServedByHand(player) -- nouveau début (lot 1) : 2e client après le café -> cinématique
@@ -895,12 +895,74 @@ local function serveByHand(player: Player)
 		} :: ClientContract.ActionResult
 	)
 	refresh()
+	return true
+end
+
+local function serveByHand(player: Player)
+	local state = built[player]
+	if state == nil or not ValleyService.IsOccupiedBy(player) then
+		return
+	end
+	-- S2-1 / S2-2 (QA du lot 8a37d72) : position fiable exigée (pas d'attente : les appuis se répètent, la cadence
+	-- n'est vérifiée qu'ici).
+	local here = ValleyService.GetCharacterLocal(player)
+	if
+		here == nil
+		or not MovementService.IsPositionTrusted(player)
+		or (here - studs(NewStartLayout.Spots().CounterMat)).Magnitude > MAT_REACH
+	then
+		return
+	end
+	serveOne(player, function(lastAt: number?): number
+		return WelcomeRules.HandServeSlot(lastAt, os.clock())
+	end)
+end
+
+local function forgetAuto(player: Player)
+	autoInside[player] = nil
+	autoIdle[player] = nil
+	autoEmptyUntil[player] = nil
+end
+
+-- DEC-179 : un pas de l'encaissement automatique (zone, immobilité et cadence décidées ici, position du SERVEUR).
+local function autoStep(player: Player, state: Built, now: number)
+	local feet = if ValleyService.IsOccupiedBy(player) then ValleyService.GetCharacterLocal(player) else nil
+	if feet == nil or not MovementService.IsPositionTrusted(player) then
+		forgetAuto(player)
+		return
+	end
+	local spots = NewStartLayout.Spots()
+	if not AutoServeRules.Inside(feet, studs(spots.CounterMat), studs(spots.Counter), autoInside[player] == true) then
+		forgetAuto(player)
+		setIfChanged(state.counter, "AutoServeSlow", false)
+		return
+	end
+	autoInside[player] = true
+	local idle = AutoServeRules.Track(autoIdle[player], feet, now)
+	autoIdle[player] = idle
+	local interval = AutoServeRules.Interval(idle, now)
+	setIfChanged(state.counter, "AutoServeSlow", interval > AutoServeRules.Seconds)
+	if AutoServeRules.Due(lastServeAt[player], now, interval) and now >= (autoEmptyUntil[player] or 0) then
+		local served = serveOne(player, function(lastAt: number?): number
+			return AutoServeRules.Slot(lastAt, now, interval)
+		end)
+		autoEmptyUntil[player] = if served then nil else now + EMPTY_RETRY
+	end
+end
+
+local function autoServeAll()
+	local now = os.clock()
+	for player, state in built do
+		if player.Parent ~= nil and state.counter.Parent ~= nil then
+			autoStep(player, state, now)
+		end
+	end
 end
 
 local function onCounterServe(player: Player, postArg: unknown)
 	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
-	if post ~= "Tickets" then
-		return
+	if post ~= "Tickets" or AutoServeRules.Enabled then
+		return -- DEC-179 : encaissement automatique, aucune touche acceptée (cadence et ralentissement côté serveur)
 	end
 	-- QA M1 : un appui déjà gardé -> celui-ci est ignoré ; l'appui gardé revérifie la cadence au moment de servir.
 	local decision, wait = WelcomeRules.HandServeDecision(lastServeAt[player], os.clock(), heldServe[player] == true)
@@ -929,6 +991,7 @@ function CounterService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastServeAt[player] = nil
 		heldServe[player] = nil
+		forgetAuto(player)
 	end)
 	UpgradeService.StepsChanged:Connect(function(player: Player, key: string)
 		local state = built[player]
@@ -1008,6 +1071,19 @@ function CounterService.Start()
 			end
 		end
 	end)
+	if AutoServeRules.Enabled then
+		task.spawn(function()
+			local warned = 0
+			while true do
+				task.wait(AutoServeRules.Tick)
+				local ok, err = pcall(autoServeAll)
+				if not ok and warned < 5 then
+					warned += 1
+					warn(`[Counter] encaissement automatique : {err}`)
+				end
+			end
+		end)
+	end
 end
 
 return CounterService
