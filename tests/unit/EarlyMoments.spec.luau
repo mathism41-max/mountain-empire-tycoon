@@ -101,6 +101,33 @@ return function(test: TestKit.TestFn)
 		)
 	end)
 
+	test("EarlyMoments : coffre de bienvenue perdu (bit posé, aucun coffre de glace ouvert) rendu une fois", function()
+		local bit = EarlyMomentRules.ChestBit
+		local function entry(kind: string): { [string]: any }
+			return { at = 1, kind = kind, item = "PalTit", variant = "Normal", serial = 0 }
+		end
+		local lost = EarlyMomentRules.ChestLost
+		-- Test PS5 du 2026-12-14 : profil réel du créateur : bit posé ET une entrée "Glow" -> donné, rien à rendre.
+		True(not lost(bit, { entry("Glow") }, 20, "Glow"), "coffre de glace ouvert : jamais de doublon")
+		True(not lost(0, {}, 20, "Glow"), "bit absent : c'est le chemin normal (Due), pas un coffre perdu")
+		True(lost(bit, {}, 20, "Glow"), "bit posé, historique vide : perdu")
+		True(lost(bit, { entry("Pine"), entry("Alpine") }, 20, "Glow"), "autres coffres seulement : perdu")
+		local full: { any } = {}
+		for _ = 1, 20 do
+			table.insert(full, entry("Pine"))
+		end
+		True(not lost(bit, full, 20, "Glow"), "historique plein : une ouverture a pu en sortir, rien n'est rendu")
+		True(not lost(bit, { 42 :: any }, 20, "Glow"), "entrée illisible : prudence")
+		True(not lost(bit, nil, 20, "Glow"), "historique absent : rien")
+		-- Due : le coffre perdu repasse par le chemin normal (mêmes gardes : calme, coffres allumés, 10:00).
+		Equal(EarlyMomentRules.Due(input({ flags = bit, chestLost = true })), "Chest", "rendu")
+		Nil(EarlyMomentRules.Due(input({ flags = bit, chestLost = false })), "pas perdu : jamais rejoué")
+		Nil(EarlyMomentRules.Due(input({ flags = bit, chestLost = true, chestsOn = false })), "coffres éteints")
+		Nil(EarlyMomentRules.Due(input({ flags = bit, chestLost = true, welcomeOver = false })), "accueil en cours")
+		-- Une fois rendu, l'entrée "Glow" écrite par OpenIce rend la règle fausse (idempotent).
+		True(not lost(EarlyMomentRules.With(bit, "Chest"), { entry("Glow") }, 20, "Glow"), "après le rendu : fini")
+	end)
+
 	test("EarlyMoments : jamais pendant la grande réparation ni sa cinématique", function()
 		Nil(EarlyMomentRules.Due(input({ welcomeOver = false })), "accueil en cours")
 		Nil(EarlyMomentRules.Due(input({ heritageSeenAt = 10000 - 30 })), "cinématique vue il y a 30 s")

@@ -13,6 +13,10 @@
 --   pitié, sans objet secret, aucun argent, D11 ; résultat écrit et ChestResult envoyé sans yield). OpenIce puis le bit
 --   dans le même pas synchrone : jamais deux coffres. Refus (coffres éteints, profil absent) : il attend, réessayé dans
 --   CHEST_RETRY_SECONDS, la navette n'est pas retenue. Profil qui a déjà le bit (ancien coffre en pin) : rien.
+--   Test PS5 du 2026-12-14 : une ERREUR d'OpenIce ne marque le coffre donné que si le lot a été écrit (tables
+--   history / owned remplacées) ; sinon nouvel essai. Bit posé sans aucun coffre de glace dans l'historique
+--   (EarlyMomentRules.ChestLost, ancienne règle « erreur = marqué donné ») : le coffre est rendu une fois, par le même
+--   chemin (réplique de Marcel et scène comprises).
 -- - Navette : VisitorService.LaunchWowShuttle (clients RÉELS qui paient normalement, tout ou rien ; véhicule existant).
 -- - Jamais pendant la grande réparation ni sa cinématique (EarlyMomentRules.Calm), jamais dans les 20 premières
 --   secondes d'une session, 3 min de jeu au moins entre les deux moments. Les autres cinématiques : le client fait
@@ -31,6 +35,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local CinematicRules = require(Shared.Utilities.CinematicRules)
+local CollectionSave = require(Shared.Utilities.CollectionSave)
 local EarlyMomentRules = require(Shared.Utilities.EarlyMomentRules)
 local EarlyMoments = require(Shared.Config.EarlyMoments)
 local HeritageCinematicConfig = require(Shared.Config.HeritageCinematic)
@@ -46,6 +51,7 @@ local VisitorService = require(script.Parent.VisitorService)
 local WelcomeService = require(script.Parent.WelcomeService)
 
 local CHEST_RETRY_SECONDS = 60 -- réserve pleine : nouvel essai du coffre au plus tôt dans 60 s
+local ICE_KIND = "Glow" -- genre écrit dans l'historique par ChestService.OpenIce (coffre de Marcel, cadeaux du jour)
 local MAX_DEBUG_OFFSET = 1000 * 3600
 
 type State = {
@@ -71,6 +77,14 @@ local function stateOf(player: Player): State
 	return state :: State
 end
 
+-- Test PS5 du 2026-12-14 : coffre de bienvenue marqué donné sans avoir été ouvert (ancienne règle « erreur = marqué
+-- donné ») -> rendu une fois, par le chemin normal (EarlyMomentRules.ChestLost : jamais de doublon).
+local function chestLost(data: any): boolean
+	local collection = data.collection
+	local history = if typeof(collection) == "table" then collection.history else nil
+	return EarlyMomentRules.ChestLost(data.onboarding.moments, history, CollectionSave.HistoryMax, ICE_KIND)
+end
+
 local function inputFor(player: Player, data: any, state: State): EarlyMomentRules.Input?
 	local played = PlayerDataService.GetPlayTime(player)
 	if played == nil then
@@ -87,6 +101,7 @@ local function inputFor(player: Player, data: any, state: State): EarlyMomentRul
 		now = os.time(),
 		chestsOn = FeatureGate.IsOn("Chests", player) and os.clock() >= state.chestRetryAt,
 		lastMomentPlayed = state.lastMomentPlayed,
+		chestLost = chestLost(data),
 	}
 end
 
@@ -102,10 +117,27 @@ local function giveChest(player: Player, data: any, state: State, played: number
 	-- QA 2026-12-10 (D1) : une erreur APRÈS l'écriture du lot (annonce, sac, rayon) ne doit jamais redonner le coffre
 	-- chaque seconde : en cas d'erreur, le moment est marqué fait quand même (au pire un coffre perdu, jamais doublé).
 	-- DEC-155 / DEC-156 : Légendaire ou mieux, et jamais un objet déjà possédé (premiers coffres sans doublon).
+	-- Test PS5 du 2026-12-14 : l'erreur ne marque plus le coffre donné à l'aveugle. OpenIce remplace TOUJOURS
+	-- collection.history et collection.owned par de nouvelles tables quand il écrit le lot (ChestOpenRules.Batch,
+	-- CollectionSave.PushHistory) : tables changées = objet écrit -> marqué donné (jamais doublé) ; inchangées = rien
+	-- n'a été écrit -> nouvel essai dans CHEST_RETRY_SECONDS (jamais perdu).
+	local collection = data.collection
+	local historyBefore = if typeof(collection) == "table" then collection.history else nil
+	local ownedBefore = if typeof(collection) == "table" then collection.owned else nil
+	local wasLost = chestLost(data)
 	local called, ok, err = pcall(ChestService.OpenIce, player, floor, EarlyMoments.Chest.NoDuplicate)
 	if not called then
-		markDone(player, data, state, "Chest", played)
-		warn(`[EarlyMoment] {player.UserId} : erreur à l'ouverture du coffre de bienvenue, marqué donné : {ok}`)
+		local after = data.collection
+		local written = typeof(after) == "table" and (after.history ~= historyBefore or after.owned ~= ownedBefore)
+		if written then
+			markDone(player, data, state, "Chest", played)
+			warn(
+				`[EarlyMoment] {player.UserId} : erreur APRÈS l'écriture du coffre de bienvenue, marqué donné : {ok}`
+			)
+		else
+			state.chestRetryAt = os.clock() + CHEST_RETRY_SECONDS
+			warn(`[EarlyMoment] {player.UserId} : erreur AVANT l'écriture du coffre de bienvenue, nouvel essai : {ok}`)
+		end
 		return
 	end
 	if not ok then
@@ -118,7 +150,10 @@ local function giveChest(player: Player, data: any, state: State, played: number
 	markDone(player, data, state, "Chest", played)
 	Net.FireClient(Network.Names.ProgressEvent, player, { kind = "MarcelChest", count = 1 })
 	EarlyMomentService.MarcelChestGiven:Fire(player)
-	print(`[EarlyMoment] {player.UserId} : coffre de bienvenue (glace, {floor}) à {math.floor(played)} s de jeu`)
+	print(
+		`[EarlyMoment] {player.UserId} : coffre de bienvenue (glace, {floor}) à {math.floor(played)} s de jeu`
+			.. (if wasLost then " (RENDU : marqué donné sans coffre ouvert)" else "")
+	)
 end
 
 local function launchShuttle(player: Player, data: any, state: State, played: number)
@@ -172,6 +207,7 @@ function EarlyMomentService.GetDebugState(player: Player): { [string]: any }?
 		played = if input then math.floor(input.played) else nil,
 		playOffset = state.playOffset,
 		chestGiven = EarlyMomentRules.Has(data.onboarding.moments, "Chest"),
+		chestLost = chestLost(data),
 		shuttleDone = EarlyMomentRules.Has(data.onboarding.moments, "Shuttle"),
 		calm = if input then EarlyMomentRules.Calm(input) else false,
 		chestsOn = FeatureGate.IsOn("Chests", player),

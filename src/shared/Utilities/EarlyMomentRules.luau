@@ -30,6 +30,7 @@ export type Input = {
 	chestsOn: boolean, -- coffres allumés pour ce joueur (FeatureGate « Chests ») ET pas d'échec récent (réserve pleine) :
 	-- faux, le coffre attend sans retenir la navette
 	lastMomentPlayed: number?, -- temps de jeu du moment précédent de CETTE session (nil : aucun)
+	chestLost: boolean?, -- bit « coffre donné » posé sans coffre ouvert (EarlyMomentRules.ChestLost) : rendu une fois
 }
 
 local EarlyMomentRules = {}
@@ -83,7 +84,8 @@ function EarlyMomentRules.Due(input: Input): Moment?
 		return nil
 	end
 	local flags = EarlyMomentRules.Clean(input.flags)
-	if input.chestsOn and not EarlyMomentRules.Has(flags, "Chest") and played >= EarlyMoments.Chest.AtSeconds then
+	local chestOwed = not EarlyMomentRules.Has(flags, "Chest") or input.chestLost == true
+	if input.chestsOn and chestOwed and played >= EarlyMoments.Chest.AtSeconds then
 		return "Chest"
 	end
 	local shuttle = EarlyMoments.Shuttle
@@ -96,6 +98,26 @@ function EarlyMomentRules.Due(input: Input): Moment?
 		return "Shuttle"
 	end
 	return nil
+end
+
+-- Coffre de bienvenue PERDU (test PS5 du 2026-12-14) ? Avant ce jour, une erreur pendant l'ouverture marquait le coffre
+-- donné quand même (« au pire un coffre perdu, jamais doublé », QA D1). Un coffre de Marcel réellement ouvert écrit
+-- toujours une entrée de genre `iceKind` ("Glow") dans l'historique des ouvertures (CollectionSave, HistoryMax entrées
+-- au plus). Perdu = bit posé, AUCUNE entrée de ce genre, et historique pas plein (plein : une ouverture a pu en sortir,
+-- on ne sait pas -> rien). Un coffre de glace du cadeau du jour compte aussi comme preuve : jamais de doublon, au pire
+-- un coffre perdu non rendu. Le coffre rendu écrit une entrée "Glow" : la règle redevient fausse (idempotent).
+function EarlyMomentRules.ChestLost(flags: unknown, history: unknown, historyMax: number, iceKind: string): boolean
+	if not EarlyMomentRules.Has(flags, "Chest") or typeof(history) ~= "table" then
+		return false
+	end
+	local count = 0
+	for _, entry in history :: { any } do
+		count += 1
+		if typeof(entry) ~= "table" or entry.kind == iceKind then
+			return false -- entrée illisible : prudence, rien n'est rendu
+		end
+	end
+	return count < historyMax
 end
 
 -- ===== Client : rafale de caisse de la navette (affichage seulement) =====
