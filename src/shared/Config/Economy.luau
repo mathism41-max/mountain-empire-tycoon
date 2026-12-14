@@ -261,6 +261,9 @@ export type StoryFindsConfig = {
 	EarlyOpenSeconds: number, -- avant N secondes de station ouverte cumulées :
 	EarlyCapCents: number, -- ... au plus N centimes par trouvaille
 	MaxBonusShare: number, -- plafond D11 : primes (objectifs + trouvailles) / argent gagné à vie, trouvaille comprise
+	-- Test PS5 du 14/12 (créateur, économie multiplicative allumée seulement) : trouvaille d'argent = au moins N secondes
+	-- des €/s affichés SANS la Fête (EconomyRules.IncomePerSecondRef) ; l'ancien montant reste le plancher.
+	DisplayedIncomeSeconds: number,
 }
 
 -- GDD v1.4 §11.4 (E3) : rythme de l'histoire.
@@ -720,6 +723,7 @@ local Economy: EconomyConfig = deepFreeze({
 		EarlyOpenSeconds = 1_500, -- 25 min de station ouverte cumulée
 		EarlyCapCents = 500, -- au plus 5 € par trouvaille avant
 		MaxBonusShare = 0.35, -- plafond D11
+		DisplayedIncomeSeconds = 30, -- test PS5 du 14/12 : « +500 » à 4 k €/s (plafond des 25 premières minutes)
 	},
 
 	Story = {

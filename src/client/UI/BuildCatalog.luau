@@ -84,6 +84,12 @@ local chipHeritage: TextLabel? = nil
 local chipNeed: TextLabel? = nil
 local cells: { [string]: Cell } = {}
 local lastSelected = ""
+-- Test PS5 du 14/12 (option A cachée, Lead) : cases dans l'ordre (en-têtes compris) et entrées cachées par
+-- BuildController.IsHidden (palier fermé de l'échelle) ; la toile est recalculée quand cet ensemble change.
+type Placed = { item: GuiObject, width: number, kind: string?, category: string }
+local placed: { Placed } = {}
+local hiddenKey = ""
+local relayout: (build: any) -> ()
 local summary: StationView.Summary = StationView.Summarize()
 
 local function call(target: any, name: string, ...: any): any
@@ -374,6 +380,7 @@ function BuildCatalog.Refresh()
 	local open = player:GetAttribute(ATTR.StationOpen) == true
 	local centsValue = player:GetAttribute(ATTR.Cents)
 	local cents = if typeof(centsValue) == "number" then centsValue else nil
+	relayout(current.build)
 	for kind, cell in cells do
 		local text, color, dimmed = entryState(kind, open, cents, status)
 		cell.price.Text = text
@@ -389,6 +396,55 @@ function BuildCatalog.Refresh()
 		task.defer(scrollTo, status.kind)
 	end
 	refreshChip(status)
+end
+
+-- Place les cases visibles (entrées non cachées, en-têtes d'une catégorie qui en a encore une) en fractions de la toile.
+-- Test PS5 du 14/12 : une entrée d'un palier fermé n'est ni montrée ni grisée (BuildController.IsHidden).
+relayout = function(build: any)
+	local frame = scroll
+	if frame == nil then
+		return
+	end
+	local hidden: { [string]: boolean } = {}
+	local keys: { string } = {}
+	local shownIn: { [string]: boolean } = {}
+	for _, entry in placed do
+		if entry.kind ~= nil then
+			local isHidden = call(build, "IsHidden", entry.kind) == true
+			hidden[entry.kind] = isHidden
+			if isHidden then
+				table.insert(keys, entry.kind)
+			else
+				shownIn[entry.category] = true
+			end
+		end
+	end
+	local key = table.concat(keys, ",")
+	if key == hiddenKey and frame.CanvasSize.X.Scale > 0 then
+		return
+	end
+	hiddenKey = key
+	local visible: { Placed } = {}
+	for _, entry in placed do
+		local show = if entry.kind ~= nil then not hidden[entry.kind] else shownIn[entry.category] == true
+		entry.item.Visible = show
+		if show then
+			table.insert(visible, entry)
+		end
+	end
+	local total = EDGE * 2 + math.max(#visible - 1, 0) * GAP
+	for _, entry in visible do
+		total += entry.width
+	end
+	total = math.max(total, 1)
+	local x = EDGE
+	for _, entry in visible do
+		entry.item.AnchorPoint = Vector2.new(0, 0.5)
+		entry.item.Position = UDim2.fromScale(x / total, 0.5)
+		entry.item.Size = UDim2.fromScale(entry.width / total, 0.95)
+		x += entry.width + GAP
+	end
+	frame.CanvasSize = UDim2.fromScale(total, 1)
 end
 
 -- ===== Construction =====
@@ -548,8 +604,9 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 			and typeof(dependencies.build.AllEntries) == "table"
 		then dependencies.build.AllEntries
 		else {}
-	-- Cases dans l'ordre, avec leur largeur en part de la fenêtre.
-	local placed: { { item: GuiObject, width: number } } = {}
+	-- Cases dans l'ordre, avec leur largeur en part de la fenêtre (placées par relayout).
+	table.clear(placed)
+	hiddenKey = ""
 	local order = 0
 	local lastCategory = ""
 	for _, kind in entries do
@@ -557,26 +614,18 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 		if category ~= lastCategory then
 			lastCategory = category
 			order += 1
-			table.insert(placed, { item = headerCell(frame, category, order), width = HEADER_WIDTH })
+			table.insert(
+				placed,
+				{ item = headerCell(frame, category, order), width = HEADER_WIDTH, kind = nil, category = category }
+			)
 		end
 		order += 1
 		local cell = entryCell(frame, kind, order, dependencies.build)
 		cells[kind] = cell
-		table.insert(placed, { item = cell.button, width = CELL_WIDTH })
+		table.insert(placed, { item = cell.button, width = CELL_WIDTH, kind = kind, category = category })
 	end
-	local total = EDGE * 2 + math.max(#placed - 1, 0) * GAP
-	for _, entry in placed do
-		total += entry.width
-	end
-	total = math.max(total, 1)
-	local x = EDGE
-	for _, entry in placed do
-		entry.item.AnchorPoint = Vector2.new(0, 0.5)
-		entry.item.Position = UDim2.fromScale(x / total, 0.5)
-		entry.item.Size = UDim2.fromScale(entry.width / total, 0.95)
-		x += entry.width + GAP
-	end
-	frame.CanvasSize = UDim2.fromScale(total, 1)
+	frame.CanvasSize = UDim2.fromScale(0, 1) -- 0 : relayout place tout au premier passage
+	relayout(dependencies.build)
 	chip = buildChip(bar)
 	CarnetKit.DressLive(bar) -- carnet : barre, cases et bulle en papier et cuir (défauts de l'ancienne charte)
 

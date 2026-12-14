@@ -27,6 +27,72 @@ for _, objective in Economy.Objectives do
 end
 table.freeze(OBJECTIVES_BY_ID)
 
+-- ===== Revenu de référence affiché (test PS5 du 14/12) =====
+
+-- €/s affichés SANS la Fête, en centimes par seconde : IncomePerMinute / 60 × MultFactor / partShare, borné à
+-- [0, Limits.MaxCents]. `partyShare` = multiplicateur de dépense avec la Fête / sans elle (1 hors Fête). Entrée
+-- invalide (NaN, négatif, infini, non nombre) : 0 ; facteur ou part invalides : 1.
+function EconomyRules.IncomePerSecondRef(incomePerMinute: unknown, multFactor: unknown, partyShare: unknown): number
+	local income = if typeof(incomePerMinute) == "number"
+			and incomePerMinute == incomePerMinute
+			and incomePerMinute > 0
+			and incomePerMinute < math.huge
+		then incomePerMinute
+		else 0
+	local factor = if typeof(multFactor) == "number"
+			and multFactor == multFactor
+			and multFactor >= 1
+			and multFactor < math.huge
+		then multFactor
+		else 1
+	local share = if typeof(partyShare) == "number"
+			and partyShare == partyShare
+			and partyShare >= 1
+			and partyShare < math.huge
+		then partyShare
+		else 1
+	return math.clamp(income / 60 * factor / share, 0, Limits.MaxCents)
+end
+
+-- État par joueur de la référence (serveur, non sauvegardé) : dernière valeur relevée hors Fête (`clean`), fin de la
+-- dernière seconde vue sous Fête (`partyAt`, nil jamais) et sa part (`share`).
+export type IncomeRefState = { clean: number, partyAt: number?, share: number }
+
+-- Fenêtre de IncomePerMinute (VisitorRules : somme des 60 derniers pas d'une seconde) : une Fête finie y reste 60 s.
+EconomyRules.IncomeRefWindowSeconds = 60
+
+function EconomyRules.NewIncomeRef(): IncomeRefState
+	return { clean = 0, partyAt = nil, share = 1 }
+end
+
+-- Une seconde de la référence : (valeur, nouvel état). Hors Fête et fenêtre propre : valeur relevée = `clean`. Sous
+-- Fête ou moins de 60 s après : max(`clean`, valeur divisée par la part de la Fête) (la fenêtre mêle des secondes avec
+-- et sans Fête : jamais au-dessus de la valeur sans Fête la plus haute connue, jamais sous la dernière propre).
+function EconomyRules.IncomeRefStep(
+	state: IncomeRefState,
+	incomePerMinute: unknown,
+	multFactor: unknown,
+	partyShare: unknown,
+	now: number
+): (number, IncomeRefState)
+	local share = if typeof(partyShare) == "number"
+			and partyShare == partyShare
+			and partyShare > 1
+		then partyShare
+		else 1
+	local partyAt, lastShare = state.partyAt, state.share
+	if share > 1 then
+		partyAt, lastShare = now, math.max(share, 1)
+	end
+	local dirty = partyAt ~= nil and now - partyAt < EconomyRules.IncomeRefWindowSeconds
+	if not dirty then
+		local value = EconomyRules.IncomePerSecondRef(incomePerMinute, multFactor, 1)
+		return value, { clean = value, partyAt = partyAt, share = 1 }
+	end
+	local value = math.max(state.clean, EconomyRules.IncomePerSecondRef(incomePerMinute, multFactor, lastShare))
+	return value, { clean = state.clean, partyAt = partyAt, share = lastShare }
+end
+
 -- ===== Argent =====
 
 -- Montant d'un mouvement : entier strictement positif, fini, au plus Limits.MaxCents.

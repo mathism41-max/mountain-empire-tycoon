@@ -52,6 +52,8 @@
 --   EconomyService.GetRenownFactor(player): number?        -- courbe B : facteur de recette client (nil en v17)
 --   EconomyService.GetMultFactor(player): number           -- DEC-172/173 : facteur des achats multiplicatifs (1 éteint)
 --   EconomyService.GetMultInfo(player): MultInfo?           -- idem, palier et achats comptés (MET_Debug) ; nil éteint
+--   EconomyService.IncomePerSecondRef(player): number       -- test PS5 14/12 : €/s affichés sans la Fête (centimes / s)
+--   EconomyService.SetPartyShareProvider(fn)                -- BoostService : part de la Fête dans la dépense (>= 1)
 --
 -- Achats multiplicatifs (DEC-172, DEC-173 D(a), lot 2 ; Features.MultiplicativeBuys, MultPrices.Enabled) : facteur déduit
 -- du profil (MultRules.Compute), gardé en cache, recalculé à la lecture après un débit ou un remboursement (l'objet est
@@ -122,6 +124,10 @@ local renownFactors: { [Player]: number } = {}
 local multCache: { [Player]: { info: MultTypes.MultInfo, at: number, dirty: boolean } } = {}
 -- Achats multiplicatifs, profil v17 : R_ref (centimes / min) posé avec le seuil, pour largeCredit.
 local multReferences: { [Player]: number } = {}
+-- Test PS5 du 14/12 : référence « €/s affichés sans la Fête » relevée chaque seconde (EconomyRules.IncomeRefStep).
+local incomeRefs: { [Player]: EconomyRules.IncomeRefState } = {}
+local incomeRefValues: { [Player]: number } = {}
+local partyShareOf: ((Player) -> number)? = nil
 -- QA A2 : anomalie « balanceCap » notée UNE fois par session (le solde au plafond la déclencherait à chaque seconde).
 local capNoted: { [Player]: boolean } = {}
 
@@ -672,6 +678,38 @@ function EconomyService.GetMultFactor(player: Player): number
 	return if info then info.factor else 1
 end
 
+-- ===== Référence « €/s affichés » (test PS5 du 14/12) =====
+
+-- BoostService (Start) : multiplicateur de dépense avec la Fête / sans elle (1 hors Fête). Sans fournisseur : 1.
+function EconomyService.SetPartyShareProvider(provider: (Player) -> number)
+	partyShareOf = provider
+end
+
+local function stepIncomeRef(player: Player, now: number): number
+	local share = 1
+	local provider = partyShareOf
+	if provider then
+		local ok, value = pcall(provider, player)
+		share = if ok and typeof(value) == "number" then value else 1
+	end
+	local value, state = EconomyRules.IncomeRefStep(
+		incomeRefs[player] or EconomyRules.NewIncomeRef(),
+		player:GetAttribute(ATTR.IncomePerMinute),
+		EconomyService.GetMultFactor(player),
+		share,
+		now
+	)
+	incomeRefs[player] = state
+	incomeRefValues[player] = value
+	return value
+end
+
+-- €/s affichés (IncomePerMinute / 60 × MultFactor) SANS la Fête, en centimes par seconde, bornés à Limits.MaxCents.
+-- Lu par la trouvaille de Steve (StoryService). Valeur de la dernière seconde relevée, sinon relevée maintenant.
+function EconomyService.IncomePerSecondRef(player: Player): number
+	return incomeRefValues[player] or stepIncomeRef(player, os.time())
+end
+
 -- ===== Cycle de vie =====
 
 -- Au chargement : solde de départ (une fois par sauvegarde) puis attribut Cents. Idempotent (appelé par
@@ -705,6 +743,8 @@ function EconomyService.Start()
 		renownFactors[player] = nil
 		multCache[player] = nil
 		multReferences[player] = nil
+		incomeRefs[player] = nil
+		incomeRefValues[player] = nil
 		capNoted[player] = nil
 		warnedAnomalies[player.UserId] = nil
 	end)
@@ -715,6 +755,21 @@ function EconomyService.Start()
 			onProfileLoaded(player, profile)
 		end
 	end
+	-- Test PS5 du 14/12 : une relève par seconde de la référence « €/s affichés sans la Fête » (fenêtre de 60 s).
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local now = os.time()
+			for _, player in Players:GetPlayers() do
+				if player.Parent ~= nil and PlayerDataService.GetProfile(player) ~= nil then
+					local ok, err = pcall(stepIncomeRef, player, now)
+					if not ok then
+						warn(`[Economy] référence €/s ({player.UserId}) : {err}`)
+					end
+				end
+			end
+		end
+	end)
 end
 
 return EconomyService

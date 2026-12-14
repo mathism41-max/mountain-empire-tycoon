@@ -41,6 +41,13 @@
 --   StoryService.GetSnapshot(player): { [string]: any }?            -- MET_Debug
 --   StoryService.CompleteForDebug(player, missionId): (boolean, string?) -- Studio : réussit la mission (trouvaille tirée)
 --   StoryService.ResetProfileForDebug(player): boolean               -- Studio : histoire et secondes ouvertes à zéro
+--   StoryService.SetPartyHooks(has, grant)                           -- BoostService (Start) : Fête du joueur
+--
+-- Test PS5 du 14/12 (créateur) :
+-- - Trouvaille d'argent (économie multiplicative allumée) : au moins Economy.StoryFinds.DisplayedIncomeSeconds des €/s
+--   affichés sans la Fête (EconomyService.IncomePerSecondRef) ; l'ancien montant reste le plancher, plafond D11 gardé.
+-- - Mission à Fête (fait « Party », 6.2c et 7.3) ouverte, ou retrouvée ouverte après une reconnexion, sans aucune Fête
+--   (ni en réserve ni en cours) : une Fête offerte, une seule par mission (story.parties, sauvegardé).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +60,7 @@ local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local Signal = require(Shared.Utilities.Signal)
 local Story = require(Shared.Config.Story)
 local StoryFacts = require(Shared.Utilities.StoryFacts)
@@ -101,6 +109,9 @@ StoryService.MissionCompleted = Signal.new() :: Signal.Signal<Player, string, Fi
 local sessions: { [Player]: Session } = {}
 local random = Random.new()
 local payStoryFind: ((Player, number) -> boolean)? = nil
+-- Test PS5 du 14/12 : Fête du joueur (BoostService.HasParty, BoostService.Grant), branchée par BoostService.Start.
+local partyHas: ((Player) -> boolean)? = nil
+local partyGrant: ((Player) -> boolean)? = nil
 
 local function newSession(): Session
 	return {
@@ -165,6 +176,8 @@ local function complete(player: Player, profile: PlayerDataService.Profile, sess
 		openSeconds = data.stats.openSeconds,
 		customerEarned = RenownRules.EarnedCents(data, "customerEarned"),
 		bonusEarned = RenownRules.EarnedCents(data, "bonusEarned"),
+		-- Test PS5 du 14/12 : 30 s des €/s affichés sans la Fête au moins (économie multiplicative allumée seulement).
+		incomePerSecond = if MultPrices.Enabled() then EconomyService.IncomePerSecondRef(player) else nil,
 	})
 	local paid = false
 	if draw.money then
@@ -250,6 +263,25 @@ local function evaluate(player: Player)
 	end
 	-- U0-C (U0B-02) : attente d'une mission réussie dans ce passage retirée tout de suite (pas au battement suivant).
 	StoryRules.PruneWaits(profile.Data.story)
+	-- Test PS5 du 14/12 : mission à Fête ouverte (ou retrouvée ouverte à la reconnexion) sans aucune Fête : une offerte,
+	-- une seule par mission. Notée AVANT le don (un don réentrant ne repasse pas), retirée si le don est refusé.
+	local has, grant = partyHas, partyGrant
+	if session.ready and has and grant then
+		local due = StoryRules.PartyGrantDue(profile.Data.story, states, has(player))
+		if due ~= nil then
+			StoryRules.MarkPartyGiven(profile.Data.story, due, input.now)
+			local ok, result = pcall(grant, player)
+			if not (ok and result == true) then
+				local parties = profile.Data.story.parties
+				if parties then
+					parties[due] = nil
+				end
+				local why = if ok then "refusée" else tostring(result)
+				warn(`[Story] Fête de la mission {due} non donnée à {player.UserId} : {why}`)
+			end
+			PlayerDataService.MarkDirty(player)
+		end
+	end
 	for _, id in Story.Order do
 		if states[id] == "Open" then
 			if session.opened[id] == nil then
@@ -348,6 +380,12 @@ local function tickPlayer(player: Player)
 end
 
 -- ===== API publique =====
+
+-- Test PS5 du 14/12 : branchement de BoostService (Start) : `has` = Fête en réserve ou en cours ; `grant` = une Fête
+-- ajoutée (vrai si donnée).
+function StoryService.SetPartyHooks(has: (Player) -> boolean, grant: (Player) -> boolean)
+	partyHas, partyGrant = has, grant
+end
 
 function StoryService.GetStates(player: Player): { [string]: MissionState }?
 	local session = sessions[player]

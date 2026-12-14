@@ -51,6 +51,10 @@
 --   BoostService.SetArrivalProvider(fn)             -- SEC-02 : OfflineService.GetArrivalDepartedAt (OfflineService.Init)
 --   BoostService.RushCarriedCount(): number         -- SEC-02 : états gardés pour des joueurs partis (diagnostic)
 --   BoostService.RushArrivalGuardCount(): number    -- SEC-02 : arrivées où la garde a posé une attente (diagnostic)
+--   BoostService.HasParty(player): boolean          -- test PS5 14/12 : Fête en réserve ou en cours
+--   BoostService.PartyShare(player): number         -- test PS5 14/12 : dépense avec la Fête / sans elle (>= 1)
+-- Branchements (Start, test PS5 du 14/12) : EconomyService.SetPartyShareProvider (référence « €/s affichés sans la
+-- Fête ») et StoryService.SetPartyHooks (une Fête offerte par mission à Fête si le joueur n'en a aucune).
 -- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt,
 -- WelcomeBoost (DEC-163 : coup de pouce de l'ouverture, posé au chargement puis chaque seconde s'il change : achat
 -- d'une plaque de l'arche, carnet ; badge « ×2 » de UI/IncomeLine, affichage seulement).
@@ -72,12 +76,14 @@ local RenownRules = require(Shared.Utilities.RenownRules)
 local RobuxShopRules = require(Shared.Utilities.RobuxShopRules)
 local RushRules = require(Shared.Utilities.RushRules)
 
+local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local MovementService = require(script.Parent.MovementService)
 local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local RobuxPasses = require(script.Parent.RobuxPasses)
+local StoryService = require(script.Parent.StoryService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type BoostData = Refonte.BoostData
@@ -272,10 +278,11 @@ end
 -- Multiplicateur des temporaires SANS le ×2 du pack « Pionnier » (Fête, Coup de feu, boost gagné, coup de pouce de
 -- l'ouverture DEC-162). RobuxShopService le lit pour savoir si le ×2 du pack s'applique ou attend
 -- (RobuxShopRules.BoostApplies ; le pack n'est proposé qu'après le carnet, où le coup de pouce vaut 1).
-function BoostService.GetOtherMultiplier(player: Player): number
+-- `withoutParty` (test PS5 du 14/12) : même calcul, la Fête comptée à 1 (part de la Fête : PartyShare).
+function BoostService.GetOtherMultiplier(player: Player, withoutParty: boolean?): number
 	local boosts, data = boostsOf(player)
 	local now = os.time()
-	local party = if boosts then BoostRules.SpendMultiplier(boosts, now) else 1
+	local party = if boosts and not withoutParty then BoostRules.SpendMultiplier(boosts, now) else 1
 	-- DEC-162 : « le plus fort s'applique » (max avec la Fête et le Coup de feu, jamais le produit) : la garde earnRate
 	-- le compte comme le boost actif, OfflineService et le cadeau du jour l'excluent de la référence comme la Fête.
 	local applied =
@@ -292,8 +299,8 @@ end
 -- s'il est versé, qu'il reste des secondes et qu'aucun autre ne vaut autant), jamais le produit. Lu par VisitorService
 -- (recette, garde earnRate : compté comme boost actif) et OfflineService (référence hors ligne sans aucun boost).
 -- Drapeau RobuxShop éteint : sans effet.
-function BoostService.GetSpendMultiplier(player: Player): number
-	local other = BoostService.GetOtherMultiplier(player)
+function BoostService.GetSpendMultiplier(player: Player, withoutParty: boolean?): number
+	local other = BoostService.GetOtherMultiplier(player, withoutParty)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or not FeatureGate.IsOn("RobuxShop", player) then
 		return other
@@ -557,10 +564,35 @@ local function tick()
 	purgeRushCarried(now)
 end
 
+-- Test PS5 du 14/12 : part de la Fête dans la dépense des clients (avec / sans elle, >= 1 ; 1 hors Fête).
+function BoostService.PartyShare(player: Player): number
+	local with = BoostService.GetSpendMultiplier(player)
+	local without = BoostService.GetSpendMultiplier(player, true)
+	if with ~= with or without ~= without or without <= 0 or with <= without then
+		return 1
+	end
+	return with / without
+end
+
+-- Test PS5 du 14/12 : le joueur a-t-il une Fête (en réserve ou en cours) ? Faux sans profil.
+function BoostService.HasParty(player: Player): boolean
+	local boosts = boostsOf(player)
+	if boosts == nil then
+		return false
+	end
+	return (boosts.stock.Party or 0) > 0 or BoostRules.IsActive(boosts, "Party", os.time())
+end
+
 function BoostService.Init() end
 
 function BoostService.Start()
 	Net.OnServerEvent(Network.Names.BoostActivate, RefonteRequests.Validators.BoostActivate, onBoostActivate)
+	-- Test PS5 du 14/12 : référence « €/s affichés sans la Fête » et Fête offerte par une mission à Fête.
+	EconomyService.SetPartyShareProvider(BoostService.PartyShare)
+	StoryService.SetPartyHooks(BoostService.HasParty, function(player: Player): boolean
+		local given = BoostService.Grant(player, "Party", 1)
+		return given > 0
+	end)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player, profile: PlayerDataService.Profile)
 		publish(player, profile.Data.boosts)
 		publishWelcome(player) -- DEC-163 : badge « ×2 » dès le chargement

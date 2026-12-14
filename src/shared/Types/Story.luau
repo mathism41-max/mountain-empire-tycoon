@@ -102,6 +102,10 @@ export type StoryData = {
 	-- seconde de jeu tant qu'elles sont ouvertes (StoryRules.TickWaits). Sauvegardé avec l'autosauvegarde (comme
 	-- stats.openSeconds) : l'attente reprend où elle en était après une reconnexion. Retiré dès la réussite.
 	waits: { [string]: number },
+	-- Test PS5 du 14/12 (créateur) : missions à Fête (fait « Party ») EN COURS -> os.time() de la Fête offerte au joueur
+	-- qui n'en avait aucune (StoryRules.PartyGrantDue) : une seule par mission, même après une reconnexion. Retiré dès
+	-- la réussite. Facultatif (profils et tests d'avant).
+	parties: { [string]: number }?,
 }
 
 -- Forme sur disque (compacte) : d = done, f = { [mission] = { cents, souvenir, at } }, p = pity, n = souvenirs,
@@ -113,6 +117,7 @@ export type EncodedStory = {
 	n: number,
 	g: { [string]: number }?,
 	w: { [string]: number }?,
+	pa: { [string]: number }?, -- test PS5 du 14/12 : Fêtes offertes par les missions en cours (StoryData.parties)
 }
 
 -- Résultat du tirage (StoryRules.DrawFind). capped : raison pour laquelle le montant a été réduit ou annulé

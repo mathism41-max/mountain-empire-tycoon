@@ -302,6 +302,9 @@ K.slopeRemoveLimiter = require(Shared:WaitForChild("Utilities"):WaitForChild("Ra
 	K.SLOPE_REMOVE_RATE.refillPerSecond * 0.9
 )
 
+-- Test PS5 du 14/12 (option A cachée) : entrées d'un palier fermé de l'échelle cachées (dans K : limite des locales).
+K.MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
+
 local BuildController = {}
 
 BuildController.Entries = K.ENTRIES
@@ -2391,8 +2394,34 @@ function BuildController.ErrorText(code: string?, cost: number?, forKind: string
 	return errorText(code, cost, forKind)
 end
 
+-- Test PS5 du 14/12 (option A cachée, même règle que le serveur) : entrée du catalogue cachée, ni vendue ni montrée :
+-- PREMIÈRE remontée du genre (« LVL:<genre>#1 », LiftService) ou bâtiment (« BUILD:<genre> », ConstructionService)
+-- d'un palier fermé. Jamais : piste, repère, décor offert en attente, drapeau éteint.
+function BuildController.IsHidden(entry: string): boolean
+	local M = K.MultPrices
+	if not M.Enabled() then
+		return false
+	end
+	local openTier = M.ClientOpenTier(player)
+	if entry == "Lift" or entry == "Chair" then
+		local placed = if entry == "Chair" then placedChairs else placedTBars
+		return placed <= 0 and not M.Sellable(M.LevelKey(if entry == "Chair" then "Chair" else "TBar", 1), openTier)
+	end
+	local spec = Buildings.Specs[entry]
+	if spec == nil or spec.category == "Landmark" then
+		return false
+	end
+	if spec.category == "Decor" then
+		local gifts = player:GetAttribute(K.ATTR.GiftsPending)
+		if typeof(gifts) == "number" and gifts > 0 then
+			return false
+		end
+	end
+	return not M.Sellable(M.BuildKey(entry), openTier)
+end
+
 function BuildController.SelectKind(wanted: string)
-	if menuOpen then
+	if menuOpen or BuildController.IsHidden(wanted) then
 		return
 	end
 	for index, candidate in K.ALL_ENTRIES do
@@ -2593,19 +2622,31 @@ local function connectActions()
 		end
 		return true
 	end
+	-- Test PS5 du 14/12 : les entrées cachées (BuildController.IsHidden) sont sautées ; tout caché : rien ne bouge.
+	local function visibleStep(delta: number)
+		-- Même départ qu'avant (au-delà de la liste : Préc. -> dernière entrée, Suiv. -> première).
+		local index = if kindIndex > K.CYCLE_COUNT
+			then (if delta < 0 then K.CYCLE_COUNT + 1 else K.CYCLE_COUNT)
+			else math.max(kindIndex, 1)
+		for _ = 1, K.CYCLE_COUNT do
+			index = (index - 1 + delta) % K.CYCLE_COUNT + 1
+			if not BuildController.IsHidden(K.ALL_ENTRIES[index]) then
+				selectIndex(index)
+				return
+			end
+		end
+	end
 	onPressed("SelectPrev", function()
 		if guidedStep(-1) then
 			return
 		end
-		selectIndex(
-			if kindIndex <= 1 then K.CYCLE_COUNT elseif kindIndex > K.CYCLE_COUNT then K.CYCLE_COUNT else kindIndex - 1
-		)
+		visibleStep(-1)
 	end)
 	onPressed("SelectNext", function()
 		if guidedStep(1) then
 			return
 		end
-		selectIndex(if kindIndex >= K.CYCLE_COUNT then 1 else kindIndex + 1)
+		visibleStep(1)
 	end)
 	onPressed("Upgrade", sendUpgrade)
 	onPressed("Remove", function()

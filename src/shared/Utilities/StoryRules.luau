@@ -49,6 +49,9 @@ export type FindInput = {
 	openSeconds: number, -- secondes de station ouverte cumulées (stats.openSeconds)
 	customerEarned: number, -- centimes gagnés à vie auprès des clients (stats.customerEarned)
 	bonusEarned: number, -- centimes gagnés à vie en primes et trouvailles (stats.bonusEarned)
+	-- Test PS5 du 14/12 : €/s affichés sans la Fête (centimes / s, EconomyRules.IncomePerSecondRef) ; nil : économie
+	-- multiplicative éteinte, montant d'avant.
+	incomePerSecond: number?,
 }
 
 local FINDS = Economy.StoryFinds
@@ -254,6 +257,42 @@ end
 -- Retire de `story.waits` les entrées des missions réussies, inconnues ou sans attente (table de travail du service).
 -- U0-C (U0B-02) : appelée aussi par StoryService.evaluate juste après les réussites (comme SyncGains pour `g`) :
 -- l'entrée d'une mission réussie ne reste plus jusqu'au battement suivant. Renvoie true si quelque chose a changé.
+-- ===== Fête offerte par une mission (test PS5 du 14/12) =====
+
+local function needsParty(id: string): boolean
+	local spec = Story.Missions[id]
+	for _, condition in (if spec then spec.facts else nil) or {} do
+		if condition.fact == "Party" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Mission à Fête EN COURS (fait « Party ») pour laquelle le joueur doit recevoir une Fête maintenant : il n'en a
+-- aucune (`hasParty` faux : ni en réserve ni en cours) et cette mission ne lui en a pas encore donné. nil sinon.
+-- Lu à l'ouverture de la mission et à chaque évaluation (reconnexion comprise) : la mission ne bloque jamais faute
+-- de Fête ; une seule Fête offerte par mission.
+function StoryRules.PartyGrantDue(story: StoryData, states: { [string]: MissionState }, hasParty: boolean): string?
+	if hasParty then
+		return nil
+	end
+	local given = story.parties or {}
+	for _, id in Story.Order do
+		if states[id] == "Open" and story.done[id] == nil and given[id] == nil and needsParty(id) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Note la Fête offerte par `id` (table de travail du service).
+function StoryRules.MarkPartyGiven(story: StoryData, id: string, now: number)
+	local given = story.parties or {}
+	given[id] = math.max(0, math.floor(now))
+	story.parties = given
+end
+
 function StoryRules.PruneWaits(story: StoryData): boolean
 	local waits = story.waits
 	local changed = false
@@ -424,6 +463,17 @@ local function roundDown(cents: number): number
 end
 
 -- Tirage d'une trouvaille (GDD §11.3). Pur et déterministe pour un `roll` donné.
+-- Test PS5 du 14/12 (créateur ; économie multiplicative allumée) : montant d'une trouvaille d'argent = au moins
+-- DisplayedIncomeSeconds des €/s affichés sans la Fête (`incomePerSecond`, centimes / s, EconomyRules.IncomePerSecondRef),
+-- arrondi en dessous ; l'ancien montant (`oldCents`, plafonds compris) reste le plancher. nil / invalide : ancien montant.
+function StoryRules.DisplayedFloor(oldCents: number, incomePerSecond: number?): number
+	if incomePerSecond == nil or incomePerSecond ~= incomePerSecond or incomePerSecond <= 0 then
+		return oldCents
+	end
+	local shown = roundDown(math.min(incomePerSecond * FINDS.DisplayedIncomeSeconds, Limits.MaxCents))
+	return math.max(oldCents, shown)
+end
+
 function StoryRules.DrawFind(input: FindInput): FindDraw
 	local pity = math.max(0, math.floor(input.pity))
 	local function souvenir(reason: string): FindDraw
@@ -438,6 +488,12 @@ function StoryRules.DrawFind(input: FindInput): FindDraw
 	if input.openSeconds < FINDS.EarlyOpenSeconds and amount > FINDS.EarlyCapCents then
 		amount = FINDS.EarlyCapCents
 		capped = "early"
+	end
+	-- Test PS5 du 14/12 : 30 s des €/s affichés au moins (plancher : le montant d'avant, plafond D11 ci-dessous gardé).
+	local floored = StoryRules.DisplayedFloor(amount, input.incomePerSecond)
+	if floored > amount then
+		amount = floored
+		capped = nil
 	end
 	local cap = roundDown(StoryRules.BonusCap(input.customerEarned, input.bonusEarned))
 	if amount > cap then
@@ -553,6 +609,19 @@ function StoryRules.Sanitize(raw: unknown): (StoryData, number)
 			invalid += 1
 		end
 	end
+	-- Test PS5 du 14/12 : Fêtes offertes (champ facultatif) : missions à Fête connues et pas encore réussies.
+	if source.pa ~= nil and typeof(source.pa) ~= "table" then
+		invalid += 1
+	end
+	for key, value in (if typeof(source.pa) == "table" then source.pa else {}) :: { [any]: any } do
+		if typeof(key) == "string" and needsParty(key) and data.done[key] == nil and isInteger(value, 0, INT_MAX) then
+			local given = data.parties or {}
+			given[key] = value
+			data.parties = given
+		else
+			invalid += 1
+		end
+	end
 	return data, invalid
 end
 
@@ -580,6 +649,7 @@ function StoryRules.Encode(data: StoryData): EncodedStory
 	end
 	encoded.g = pending(data.gains)
 	encoded.w = pending(data.waits)
+	encoded.pa = pending(data.parties)
 	return encoded
 end
 
