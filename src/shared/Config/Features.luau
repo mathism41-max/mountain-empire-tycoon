@@ -199,10 +199,10 @@ local Features: FeaturesConfig = table.freeze({
 	-- appliquées (le serveur relit `colors` à chaque création de modèle, rien n'est effacé). true rend l'ancien menu.
 	BuildingColors = false,
 	-- DEC-172 / DEC-173 (lot 1 de docs/design/BRANCHEMENT_DEC172.md, 2026-12-13) : achats qui multiplient la recette
-	-- (Utilities/MultRules, Config/EconomyMult). ÉTEINT : personne ne lit MultRules, l'économie reste celle d'aujourd'hui.
-	-- S'allume au lot 6 seulement, après les lots 2 et 3 (recette, prix), leur relecture QA (argent) et un Play ; sur le
-	-- place publié : accord du créateur.
-	MultiplicativeBuys = false,
+	-- (Utilities/MultRules, Config/EconomyMult). Éteint : économie d'avant, au centime près (MultPrices.Enabled).
+	-- ALLUMÉ le 2026-12-14 (DEC-178, demande du Studio Director pour le test du soir), après les lots 2 à 5, la relecture QA
+	-- (argent) et un Play (carnet -> palier 1 x1,5608, pose du télésiège 129 000) ; sur le place publié : accord du créateur.
+	MultiplicativeBuys = true,
 })
 
 return Features
