@@ -275,6 +275,20 @@
 --                                                    la clé trial_<UserId>_<n> (player_<UserId> ni lu ni écrit, session
 --                                                    nil). false : repère éteint, déconnexion si essai ; au Play suivant,
 --                                                    vrai profil. nil : lecture (essai ?, clé chargée)
+-- Mesure de la base, achat par achat (2026-12-14, Services/MeasureDebug ; Studio ET profil d'essai seulement) :
+--   D:Invoke("MeasureBase", liste, opts?, cible?) -> rejoue la liste d'achats (table de clés de Types/Mult, ou TEXTE CSV
+--                                                    collé tel quel : docs/design/trajectoire_A_25min.csv) par les VRAIS
+--                                                    chemins du serveur (UpgradeService, ConstructionService, LiftService
+--                                                    .PlaceOnLine, CrewService, PadService.BuyForDebug pour V1/GC/AC/VIL/
+--                                                    VLV/LOT, PadsUntil pour CARNET) en créditant le prix manquant
+--                                                    ("Debug"), puis VisitorsStep (opts.steps = 600 pas de chauffe,
+--                                                    opts.window = 120 pas mesurés, TimeScale 0 pendant la mesure) ;
+--                                                    { rows = { { key, ok, refusal, base, factor, shown, … } }, csv } et
+--                                                    une ligne « [Measure] » CSV par achat. Hors échelle dans la même liste :
+--                                                    "PADS:<bouton|n|Notebook>", "SLOPE:x1,z1,…", "OBJ:<id>", "STEP:<n>" ;
+--                                                    "Slope2" -> "Skipped" (à tracer avant : "Slope"). Refusé si la session
+--                                                    n'est pas un profil d'essai (TrialProfileRules) : player_<UserId>
+--                                                    n'est jamais écrit.
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
@@ -359,6 +373,7 @@ local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
+local MeasureDebug = require(script.Parent.MeasureDebug)
 local QuestService = require(script.Parent.QuestService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local StationModelDebug = require(script.Parent.StationModelDebug)
@@ -3622,6 +3637,8 @@ LeaderboardService.RegisterDebug(COMMANDS, resolvePlayer, noPlayer)
 -- DEC-148 : notifications et groupe (Community, CommunityTest, CommunityPoll), tests A/B (Experiments).
 CommunityService.Register(COMMANDS, resolvePlayer, noPlayer)
 ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- 2026-12-14 : mesure de la base, achat par achat (MeasureBase ; Studio et profil d'essai seulement).
+MeasureDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3676,6 +3693,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in ExperimentService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in MeasureDebug.Help do
 				table.insert(reply.commands, line)
 			end
 		end
