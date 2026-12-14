@@ -15,3 +15,13 @@ Statut : exécuté localement (Play Studio), commande `D:Invoke("MeasureBase", l
 
 ## Données brutes
 Relancer `D:Invoke("MeasureBase", liste)` en Play (profil d essai) : une ligne `[Measure]` par achat dans le journal.
+
+## Test du soir de Mathis (14/12, 20h40) : à traiter EN PREMIER au recalage du 15/12
+1. BLOQUANT : quête « Fais fondre la file : améliore le téléski » active alors que Perches, Moteur, Câble sont cachés (« ? »). Règle : une quête ne demande jamais un achat caché (ou l'achat demandé passe au palier ouvert).
+2. Menus sans rien à acheter (« Amélioration à découvrir » seulement) : PhotoSpot, MulledWineStand, Location niv. 2, Buvette niv. 2, Guichet niv. 1. Règle : au moins un achat visible et achetable par menu ouvert. Noms anglais PhotoSpot / MulledWineStand à traduire.
+3. Plaque de Léa visible mais pas achetable.
+4. Panneau à enlever (à côté du grand panneau d'entrée) invisible, mais son bouton « enlever » s'affiche.
+5. Calendrier posé en plein milieu du guichet.
+6. Formulaire : argent trop lent, ne sait pas toujours quoi améliorer, €/s qui baissent, prix bizarres. Note 4/10 (« un peu mieux »). A plu : encaissement auto. Coffre de Marcel, carte (pavé tactile), R3 : OK.
+Petits bâtiments mal placés : chantier refonte du village (pas demain).
+Photos : 9 pièces jointes du fil (project files).
