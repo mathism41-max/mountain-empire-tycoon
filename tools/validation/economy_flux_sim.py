@@ -614,6 +614,12 @@ def main_cfg(write):
     nc = simulate_cfg(cfg, 8.0, 1.0, chalet=False)
     ok.append(("F10 sans le chalet, le contenu hors chalet s'achète quand même (moyen, < 2 h)",
                len([b for b in nc["buys"] if b[3] >= 1]) >= sum(t["count"] for t in cfg["tiers"]) - 10 or nc["end"] is not None))
+    # DEC-185 (liste de nuit du 15/12, Mathis) : hors ligne = 10 % des €/s, 2 h puis +30 min par palier dès le 4, 4 h au plus
+    # (Config/EconomyOffline). Une absence pleine vaut entre 10 et 30 min de jeu actif : utile sans remplacer le jeu.
+    off = [(tc["tier"], min(7200 + max(0, tc["tier"] - 3) * 1800, 14400)) for tc in cfg["tiers"]]
+    mins = [0.10 * sec / 60 for _t, sec in off]
+    print("hors ligne (absence pleine, en minutes de jeu actif) : " + ", ".join(f"palier {t} {m:.0f} min" for (t, _s), m in zip(off, mins)))
+    ok.append(("F11 hors ligne : une absence pleine vaut 10 à 30 min de jeu actif (DEC-185)", all(10 <= m <= 30 for m in mins)))
     for name, good in ok:
         print(f" [{'OK' if good else 'ÉCHEC'}] {name}")
     return 0 if all(g for _n, g in ok) else 1

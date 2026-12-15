@@ -30,6 +30,7 @@
 local AfterChaletRules = require(script.Parent.AfterChaletRules)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
+local EconomyOffline = require(script.Parent.Parent.Config.EconomyOffline)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Monetization = require(script.Parent.Parent.Config.Monetization)
 local RenownRules = require(script.Parent.RenownRules)
@@ -129,6 +130,28 @@ function OfflineRules.MaxSecondsFor(data: any, c: OfflineConfig?): number
 		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
 		+ OfflineRules.NightWatchSeconds(RenownTier.TierOf(data), cfg)
 	return math.min(total, cfg.AbsoluteMaxSeconds)
+end
+
+-- DEC-185 : absence comptée au plus avec l'économie multiplicative (Config/EconomyOffline) : 2 h, +30 min par palier
+-- d'achats à partir du palier 4, 4 h au plus. `tier` : palier ouvert (MultRules.OpenTier).
+function OfflineRules.MultMaxSeconds(tier: number): number
+	local cfg = EconomyOffline
+	local t = if isFinite(tier) then math.floor(tier) else 0
+	local extra = math.max(0, t - cfg.FromTier + 1) * cfg.PerTierSeconds
+	return math.min(cfg.BaseSeconds + extra, cfg.MaxSeconds)
+end
+
+-- DEC-185 : réglage hors ligne de l'économie multiplicative : taux fixe (10 %, aucun bonus par poste), taux plein sur
+-- toute l'absence comptée (pas d'heures de nuit). Même forme qu'EconomyAlpha.Offline (passée en `c` à Settle).
+function OfflineRules.MultConfig(): OfflineConfig
+	local cfg = table.clone(EconomyAlpha.Offline) :: any
+	cfg.Rate = EconomyOffline.Rate
+	cfg.PerRole = 0
+	cfg.MaxRate = EconomyOffline.Rate
+	cfg.MaxSeconds = EconomyOffline.BaseSeconds
+	cfg.FullRateSeconds = EconomyOffline.MaxSeconds
+	cfg.AbsoluteMaxSeconds = EconomyOffline.MaxSeconds
+	return cfg
 end
 
 -- Plafond d'un crédit (centimes) pour un palier et un facteur permanent (pass ×2, radio ; borné à [1,

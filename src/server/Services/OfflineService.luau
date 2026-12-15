@@ -59,6 +59,7 @@ local PlayerData = require(Shared.Types.PlayerData)
 local Refonte = require(Shared.Types.Refonte)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local MultPrices = require(Shared.Utilities.MultPrices)
+local MultRules = require(Shared.Utilities.MultRules)
 
 -- DEC-183 (Play du 15/12 : 5,6 M € pour 15 min d'absence à 3,4 Md €/s) : avec les achats multiplicatifs, la référence
 -- hors ligne suit la VRAIE recette mesurée (fenêtre des encaissements clients, temporaires ôtés) ; les plafonds de
@@ -70,6 +71,18 @@ local function refCapOf(data: any): number
 		return MULT_REF_CAP
 	end
 	return RenownTier.OfflineRefCap(data)
+end
+
+-- DEC-185 : économie multiplicative : 10 % des €/s, 2 h puis jusqu'à 4 h (Config/EconomyOffline) ; sinon DEC-107 J.
+local function maxSecondsOf(data: any): number
+	if MultPrices.Enabled() then
+		return OfflineRules.MultMaxSeconds(MultRules.OpenTier(data) or 0)
+	end
+	return OfflineRules.MaxSecondsFor(data)
+end
+
+local function configOf(): any
+	return if MultPrices.Enabled() then OfflineRules.MultConfig() else nil
 end
 local V1 = require(Shared.Types.V1)
 
@@ -126,13 +139,20 @@ local function settle(player: Player, data: PlayerData.PlayerData, now: number):
 	-- DEC-107 J : 2 h à 8 h (Veilleur de nuit par palier, grand chalet, chalets 2 et 3), heures de nuit, rien avant le
 	-- carnet, crédit plafonné à une fraction du palier (courbe B seulement) × facteur permanent (radio × pass ×2 :
 	-- CustomerSpend.Permanent ; possession du pass attendue avant le règlement, relecture QA M3).
-	local maxSeconds = OfflineRules.MaxSecondsFor(data)
+	local maxSeconds = maxSecondsOf(data)
 	local creditCap = if MultPrices.Enabled()
 		then nil
 		else OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
 	-- Relecture QA MA6 : plafond de la référence = garde-fou actuel (profil v17) ou plafond du palier (profil v18).
-	local result, consumed =
-		OfflineRules.Settle(data.away, now, maxSeconds, nil, refCapOf(data), creditCap, OfflineRules.EligibleFor(data))
+	local result, consumed = OfflineRules.Settle(
+		data.away,
+		now,
+		maxSeconds,
+		configOf(),
+		refCapOf(data),
+		creditCap,
+		OfflineRules.EligibleFor(data)
+	)
 	data.away = consumed
 	local cents = math.min(result.cents, math.max(0, Limits.MaxCents - data.cents))
 	local pay = payOffline
@@ -215,11 +235,10 @@ end
 local function onBalanceChanged(player: Player, _balance: number, delta: number, reason: string)
 	local entry = tracked[player]
 	if entry and reason == "Customer" and delta > 0 then
-		entry.pending += OfflineRules.BaseCustomer(
-			delta,
-			BoostService.GetSpendMultiplier(player),
-			CustomerSpend.Temporary(player)
-		)
+		-- DEC-185 : pas de doublement Robux hors ligne : le pass x2 est ôté de la référence (économie multiplicative).
+		local temporary = CustomerSpend.Temporary(player)
+			* (if MultPrices.Enabled() then CustomerSpend.PassFactor(player) else 1)
+		entry.pending += OfflineRules.BaseCustomer(delta, BoostService.GetSpendMultiplier(player), temporary)
 	end
 end
 
@@ -250,7 +269,7 @@ local function tick(count: number)
 					OfflineRules.EligibleFor(profile.Data),
 					open,
 					away.refCents,
-					OfflineRules.MaxSecondsFor(profile.Data)
+					maxSecondsOf(profile.Data)
 				)
 				if player:GetAttribute(PATTR.OfflineBoxSeconds) ~= box then
 					player:SetAttribute(PATTR.OfflineBoxSeconds, box)
