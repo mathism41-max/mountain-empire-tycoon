@@ -349,7 +349,7 @@ def build_cfg(cfg=None):
 HEADER = (
     "-- DEC-181 / DEC-183 (2026-12-15, Mathis) : GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_flux_sim.py --write` (le contrôle R5\n"
     "-- d'economy_multiplicative_sim compare à cette sortie). €/s = BASE (clients servis/min x dépense, plafonnée par le guichet) x MULTIPLICATEUR.\n"
-    "-- DEC-183 : le bonus garanti d'un achat (Gains[clé]) MONTE d'un achat à l'autre (+4,5 % au 1er, +12 % au dernier, jamais en baisse) ;\n"
+    "-- DEC-183 : le bonus garanti d'un achat (Gains[clé]) MONTE d'un achat à l'autre (+4,5 % au 1er, +8,8 % au dernier, jamais en baisse) ;\n"
     "-- les paliers 4 à 7 n'ont plus d'ouvreur : ils s'ouvrent quand OpenShare de leurs achats hors chalet (clés GC: et AC: exclues) du palier\n"
     "-- d'avant sont faits, et leur saut Jump est offert à l'ouverture. Les 4 étages du grand chalet (Chalet) multiplient la recette par\n"
     "-- Multiplier chacun, vendus à partir de SaleTier ; ils ne bloquent plus rien.\n"
