@@ -203,6 +203,8 @@ type Sim = {
 	padSkiersSent: { [string]: boolean }, -- v1.4 : plaques dont les clients ont déjà été envoyés (cette session)
 	padSkiersPending: { number }?, -- v1.4 : clients d'une plaque à ajouter à la prochaine seconde ouverte
 	queueLongSince: number?, -- U1 (aide « + capacité ») : os.clock() du début de la file longue du téléski
+	incomeShown: number?, -- DEC-181 : dernier IncomePerMinute publié (lissé, VisitorRules.SmoothedIncome)
+	incomeShownAt: number?, -- os.clock() de cette publication
 	startedAt: number, -- os.time() de la création de la simulation (début de session ; clients de l'ouverture, QA m2)
 	-- Retour sur sa station (2026-12-12) : profil qui a déjà accueilli des skieurs, station pas encore peuplée
 	-- (VisitorRules.WarmStart à la 1re seconde ouverte, dans VisitorRules.WarmStartWindow s) ; nil ensuite.
@@ -281,6 +283,10 @@ local function smallSpotsEnv(
 	return list
 end
 
+-- DEC-181 : clients/min encaissés par le joueur derrière le guichet (CounterService.autoStep, 0 hors de la zone). Ils
+-- s'ajoutent au débit de Léa pour plafonner les arrivées : farmer derrière le guichet reste payant (DEC-179).
+local playerServeRate: { [Player]: number } = {}
+
 -- Refonte : environnement du guichet (débits, patience, prix), lu à chaque seconde.
 local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string]: boolean }): VisitorTypes.CounterEnv
 	local upgrades = UpgradeService.GetTotals(player)
@@ -308,8 +314,8 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 		tree.CounterHelper -- ACC_06 : le saisonnier (0,30 caissier, seulement si le guichet est tenu)
 	)
 	-- DEC-181 (recalage du 15/12) : jamais plus d'arrivées que le guichet ne peut en servir (file géante, réputation qui baisse,
-	-- €/s qui descendent après un achat). Seulement économie multiplicative allumée et guichet tenu (Léa embauchée).
-	if everHired and MultPrices.Enabled() then
+	-- €/s qui descendent après un achat). Seulement économie multiplicative allumée et guichet tenu (Léa en poste).
+	if staffPerMinute > 0 and MultPrices.Enabled() then
 		flow, all = VisitorRules.CapArrivalsToCounter(flow, all, staffPerMinute + (playerServeRate[player] or 0))
 	end
 	local vehicles: { string } = {}
@@ -371,9 +377,6 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 end
 
 local sims: { [Player]: Sim } = {}
--- DEC-181 : clients/min encaissés par le joueur derrière le guichet (CounterService.autoStep, 0 hors de la zone). Ils
--- s'ajoutent au débit de Léa pour plafonner les arrivées : farmer derrière le guichet reste payant (DEC-179).
-local playerServeRate: { [Player]: number } = {}
 local anomalies: { [string]: number } = {}
 local warned: { [string]: boolean } = {}
 local timeScale = 1
@@ -627,7 +630,13 @@ local function publishAttributes(sim: Sim)
 	-- Retour sur sa station : pas de « 0 » avant le réchauffage (la 1re valeur lue par le HUD est le régime, affichée
 	-- sans effet de hausse : UI/IncomeLineRules « First »).
 	if not sim.warmPending then
-		player:SetAttribute(PATTR.IncomePerMinute, shownCents(VisitorRules.IncomePerMinute(state)))
+		-- DEC-181 : la fenêtre glissante de 60 s tremble (±5 % d'un client à l'autre) : publiée lissée (monte tout de
+		-- suite, ne redescend que lentement), pour qu'un achat ne semble jamais faire baisser les €/s.
+		local now = os.clock()
+		local raw = shownCents(VisitorRules.IncomePerMinute(state))
+		local smoothed = VisitorRules.SmoothedIncome(sim.incomeShown, raw, now - (sim.incomeShownAt or now))
+		sim.incomeShown, sim.incomeShownAt = smoothed, now
+		player:SetAttribute(PATTR.IncomePerMinute, math.floor(smoothed))
 	end
 	player:SetAttribute(PATTR.VisitorCount, #state.visitors)
 	-- Phase 3 : notes (affichage seulement, NoteRules ; aucun argent).
@@ -1413,6 +1422,7 @@ function VisitorService.ResetProfileForDebug(player: Player): boolean
 		sim.packet = nil
 		sim.padSkiersSent = {} -- v1.4 : profil remis à zéro (Studio) : Welcome3 rachetable, son client renvoyé
 		sim.padSkiersPending = nil
+		sim.incomeShown = nil -- DEC-181 : pas de lissage depuis l ancien profil
 		sim.warmPending = nil -- profil remis à zéro : la station ne sera plus peuplée au réveil (nouveau profil)
 		publishAttributes(sim)
 	else

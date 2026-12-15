@@ -309,4 +309,18 @@ return function(test: TestKit.TestFn)
 			True(has["UP:TBar/Motor#4"] == true, "Moteur #4 du téléski au palier 1")
 		end
 	)
+
+	test(
+		"DEC-181 : €/s affichés lissés : une hausse passe tout de suite, une baisse seulement lentement",
+		function()
+			Equal(VisitorRules.SmoothedIncome(nil, 600, 1), 600)
+			Equal(VisitorRules.SmoothedIncome(500, 600, 1), 600)
+			local dip = VisitorRules.SmoothedIncome(600, 540, 1)
+			True(dip > 590 and dip < 600, `tremblement de -10 % : {dip}`)
+			local long = VisitorRules.SmoothedIncome(600, 300, 600)
+			Equal(long, 300)
+			Equal(VisitorRules.SmoothedIncome(600, 0 / 0, 1) <= 600, true)
+			Equal(VisitorRules.SmoothedIncome(0 / 0, 400, 1), 400)
+		end
+	)
 end

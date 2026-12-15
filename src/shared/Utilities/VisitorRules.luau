@@ -189,6 +189,19 @@ function VisitorRules.CapArrivalsToCounter(flow: number, all: number, counterRat
 	return math.max(0, flow * scale), counterRate
 end
 
+-- DEC-181 : revenu « par minute » AFFICHÉ, lissé. Une hausse passe tout de suite ; une baisse ne fait descendre
+-- l'affichage que de SmoothDropPerSecond par seconde au plus (une vraie baisse durable passe en une minute ou deux, le
+-- tremblement d'un client à l'autre ne se voit plus). `previous` nil ou invalide : `raw`. Jamais négatif.
+VisitorRules.SmoothDropPerSecond = 0.005
+function VisitorRules.SmoothedIncome(previous: number?, raw: number, dtSeconds: number): number
+	local value = if raw == raw and raw > 0 then raw else 0
+	if previous == nil or previous ~= previous or previous <= value or previous == math.huge then
+		return value
+	end
+	local dt = if dtSeconds == dtSeconds and dtSeconds > 0 then math.min(dtSeconds, 3600) else 0
+	return math.max(value, previous * (1 - VisitorRules.SmoothDropPerSecond) ^ dt)
+end
+
 function VisitorRules.ArrivalsPerMinute(reputation: number): number
 	return V.ArrivalBasePerMinute + V.ArrivalPerReputation * reputation
 end
