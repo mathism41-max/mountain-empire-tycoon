@@ -163,8 +163,12 @@ return function(test: TestKit.TestFn)
 		for index, tier in cfg.Tiers do
 			Equal(tier.Tier, index, "paliers consécutifs")
 			Equal(#tier.Prices, tier.Purchases, `nombre de prix, palier {index}`)
-			True(tier.OpenerPrice >= previousOpener, `ouvreur croissant, palier {index}`)
-			previousOpener = tier.OpenerPrice
+			if tier.Opener then -- DEC-183 : paliers 4 à 7 ouverts par la part d'achats (pas d'ouvreur, OpenerPrice 0)
+				True(tier.OpenerPrice >= previousOpener, `ouvreur croissant, palier {index}`)
+				previousOpener = tier.OpenerPrice
+			else
+				True(typeof(tier.OpenShare) == "number" and tier.OpenShare > 0, `part d'ouverture, palier {index}`)
+			end
 			local last = 0
 			for _, price in tier.Prices do
 				True(price == math.floor(price) and price >= last and price <= cfg.MaxPrice, `prix, palier {index}`)

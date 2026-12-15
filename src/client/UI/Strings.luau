@@ -2627,6 +2627,8 @@ Strings.Refonte = table.freeze({
 		KeyName = table.freeze({ Gamepad = "Carré", KeyboardMouse = "E", Touch = "Acheter" }),
 		-- Modèles des conditions V1 sans texte propre (Strings.PadCondition) : « 6 000 clients », « 4 flocons du Guide ».
 		ClientsCount = "{n} clients",
+		-- DEC-183 (Play du 15/12) : verrou par clients avec la progression du joueur : « 1 200 / 1 500 clients ».
+		ClientsProgress = "{have} / {n} clients",
 		GuideFlakes = "{n} flocons du Guide",
 		-- Clients<n> : plaque V1 grise jusqu'au n-ième client accueilli (Types/V1.V1Condition, CONTENU_V1 §3.2).
 		Condition = table.freeze({
@@ -4218,6 +4220,19 @@ end
 -- Texte court d'une plaque grise (ligne d'état) : « 1 500 clients », « 3 flocons du Guide », « Bientôt » (inconnue).
 function Strings.PadCondition(condition: string?): string
 	local conditions = Strings.Refonte.Pads.Condition
+	-- DEC-183 : verrou par clients : progression lue sur l'attribut SkiersWelcomed du joueur local (serveur).
+	local needed = if condition then string.match(condition, "^Clients(%d+)$") else nil
+	local localPlayer = game:GetService("Players").LocalPlayer
+	local have = if needed and localPlayer then localPlayer:GetAttribute("SkiersWelcomed") else nil
+	if needed and typeof(have) == "number" and have == have and have >= 0 then
+		return Strings.Fill(
+			Strings.Refonte.Pads.ClientsProgress,
+			{
+				have = groupDigits(tostring(math.min(math.floor(have), tonumber(needed) :: number))),
+				n = groupDigits(needed),
+			}
+		)
+	end
 	local own = if condition then (conditions :: any)[condition] else nil
 	if typeof(own) == "string" then
 		return own

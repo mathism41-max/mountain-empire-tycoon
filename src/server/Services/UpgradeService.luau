@@ -810,15 +810,18 @@ function UpgradeService.ReplacementCents(player: Player, record: any): number?
 	end
 	local totals = ProgressService.GetTreeTotals(player)
 	-- Lot 5, point 1 : rebâti alors qu'il reste un autre objet du genre, il ne serait pas le premier : prix d'avant.
-	return EconomyRules.MultReplacementCents(
-		record.kind,
-		record.level,
-		profile.Data.upgrades[UpgradeRules.KeyFor(record.id)],
-		function(family: any): number
-			return UpgradeRules.Discount(family, totals)
-		end,
-		MultRules.HasOtherOfKind(profile.Data, record.kind, record.id)
-	)
+	-- DEC-183 : SANS le plancher de prix (un remboursement ne doit jamais dépasser ce qui a été payé).
+	return MultPrices.Unfloored(function(): number?
+		return EconomyRules.MultReplacementCents(
+			record.kind,
+			record.level,
+			profile.Data.upgrades[UpgradeRules.KeyFor(record.id)],
+			function(family: any): number
+				return UpgradeRules.Discount(family, totals)
+			end,
+			MultRules.HasOtherOfKind(profile.Data, record.kind, record.id)
+		)
+	end)
 end
 
 function UpgradeService.Init() end

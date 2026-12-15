@@ -14,6 +14,7 @@
 -- niveau. Ouverte quand stats.skiersWelcomed >= unlockClients (et le prérequis). Une plaque à la fois par commerce.
 
 local EconomyVillage = require(script.Parent.Parent.Config.EconomyVillage)
+local MultPrices = require(script.Parent.MultPrices)
 local ValleyTemplate = require(script.Parent.Parent.Config.ValleyTemplate)
 local Village = require(script.Parent.Parent.Config.Village)
 local VillageLevelsTypes = require(script.Parent.Parent.Types.VillageLevels)
@@ -258,7 +259,7 @@ function VillageLevelRules.Visible(vg: number, vn: number, welcomed: number): { 
 				id = spec.id,
 				building = building,
 				padId = VillageLevelRules.PadId(index),
-				price = spec.price,
+				price = MultPrices.Floored(spec.price), -- DEC-183 : verrou par clients, prix sur la courbe
 				state = state,
 				condition = condition,
 			})
@@ -290,20 +291,21 @@ function VillageLevelRules.CheckBuy(
 		return false, "Invalid", nil
 	end
 	local i = index :: number
+	local price = MultPrices.Floored(spec.price) -- DEC-183 : prix du niveau actuel
 	if VillageLevelRules.Has(vn, i) then
-		return false, "Owned", spec.price
+		return false, "Owned", price
 	end
 	if VillageLevelRules.NextOf(vn, spec.building) ~= i then
-		return false, "Locked", spec.price
+		return false, "Locked", price
 	end
 	local count = if typeof(welcomed) == "number" then welcomed :: number else 0
 	if VillageLevelRules.Condition(vg, vn, i, count) ~= "" then
-		return false, "Locked", spec.price
+		return false, "Locked", price
 	end
-	if typeof(cents) ~= "number" or cents ~= cents or cents < spec.price then
-		return false, "Funds", spec.price
+	if typeof(cents) ~= "number" or cents ~= cents or cents < price then
+		return false, "Funds", price
 	end
-	return true, nil, spec.price
+	return true, nil, price
 end
 
 -- ===== Effets =====

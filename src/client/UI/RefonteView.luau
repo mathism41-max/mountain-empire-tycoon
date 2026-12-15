@@ -27,6 +27,18 @@ local PATTR = ClientContract.PadAttributes
 local CATTR = ClientContract.CounterAttributes
 local WATTR = ClientContract.WorldAttributes
 
+-- DEC-183 : plancher de prix du joueur local (attribut MultFloor du serveur) : les règles de prix partagées affichent le même
+-- prix que celui que le serveur débitera.
+do
+	local localPlayer = Players.LocalPlayer
+	if localPlayer then
+		MultPrices.SetDefaultFloor(localPlayer:GetAttribute(ATTR.MultFloor))
+		localPlayer:GetAttributeChangedSignal(ATTR.MultFloor):Connect(function()
+			MultPrices.SetDefaultFloor(localPlayer:GetAttribute(ATTR.MultFloor))
+		end)
+	end
+end
+
 local player = Players.LocalPlayer
 
 local RefonteView = {}

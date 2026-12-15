@@ -195,20 +195,31 @@ return function(test: TestKit.TestFn)
 		function()
 			local data = profile()
 			Equal(MultRules.Factor(data), 1, "avant le carnet : facteur 1")
-			local expected, previous, keys = 1, 1, 0
-			for _, tier in (EconomyMult :: any).Tiers do
-				grant(data, tier.Opener)
-				expected *= tier.Jump
+			local expected, previous, keys, opened = 1, 1, 0, 0
+			local tiers = (EconomyMult :: any).Tiers
+			-- DEC-183 : un palier sans ouvreur s'ouvre de lui-même (part d'achats) : son saut entre dans le produit attendu.
+			local function catchUp()
+				local tier = MultRules.Compute(data).tier
+				while opened < tier do
+					opened += 1
+					expected *= tiers[opened].Jump
+				end
+			end
+			for _, tier in tiers do
+				if tier.Opener then
+					grant(data, tier.Opener)
+				end
+				catchUp()
 				local info = MultRules.Compute(data)
-				Equal(info.tier, tier.Tier, `ouvreur {tier.Opener} : palier ouvert`)
-				True(info.factor > previous, `ouvreur {tier.Opener} : le facteur monte`)
-				True(close(info.factor, math.min(expected, MultRules.MaxFactor)), `ouvreur {tier.Opener} : saut exact`)
+				Equal(info.tier, tier.Tier, `palier {tier.Tier} ouvert`)
+				True(close(info.factor, math.min(expected, MultRules.MaxFactor)), `palier {tier.Tier} : saut exact`)
 				previous = info.factor
 				for _, key in tier.Keys do
 					grant(data, key)
 					True(MultRules.OwnsKey(data, key), `{key} : possédée après l'achat`)
 					keys += 1
 					expected *= 1 + tier.Gains[key]
+					catchUp()
 					local factor = MultRules.Factor(data)
 					True(
 						factor >= previous,
@@ -288,14 +299,50 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("DEC-181 : aucun achat de l'échelle à +0 %, un seul bonus par palier", function()
+	test("DEC-183 : grand chalet à part (x1,5 par étage), plancher de prix = rang atteint dans le palier ouvert", function()
+		local data = profile()
+		local tiers = (EconomyMult :: any).Tiers
+		Equal(MultRules.Compute(data).floor, 0, "palier 0 : aucun plancher")
+		grant(data, "CARNET")
+		Equal(MultRules.Compute(data).floor, tiers[1].Prices[1], "début du palier 1 : 1er prix")
+		for i = 1, 5 do
+			grant(data, tiers[1].Keys[i])
+		end
+		Equal(MultRules.Compute(data).floor, tiers[1].Prices[5], "5 achats : 5e prix")
+		-- Tout le reste de l'échelle hors chalet : les paliers 4 à 7 s'ouvrent sans aucun étage du chalet.
+		for _, tier in tiers do
+			if tier.Opener then
+				grant(data, tier.Opener)
+			end
+			for _, key in tier.Keys do
+				if string.sub(key, 1, 3) ~= "GC:" and string.sub(key, 1, 3) ~= "AC:" then
+					grant(data, key)
+				end
+			end
+		end
+		True(MultRules.Compute(data).tier >= 6, "sans le chalet, les paliers s'ouvrent quand même (6 au moins)")
+		local floors = (EconomyMult :: any).Chalet
+		True(#floors == 4, "4 étages")
+		grant(data, "GC:Found")
+		grant(data, "GC:Frame")
+		local before = MultRules.Factor(data)
+		grant(data, floors[1].Key)
+		True(math.abs(MultRules.Factor(data) / before - floors[1].Multiplier) < 1e-9, "1er étage : x1,5 exact")
+		local slot = MultRules.Slot(floors[1].Key)
+		True(slot ~= nil and math.abs((slot :: any).bonus - 0.5) < 1e-9, "Slot du 1er étage : +50 %")
+	end)
+
+	test("DEC-183 : aucun achat de l'échelle à +0 %, bonus jamais en baisse d'un achat à l'autre", function()
+		local previous = 0
 		for _, tier in EconomyMult.Tiers do
 			for _, key in tier.Keys do
 				local gain = tier.Gains[key]
 				True(gain >= 0.03, `palier {tier.Tier} {key} : +{gain * 100} %`)
-				True(math.abs(gain - tier.Gain) < 1e-9, `palier {tier.Tier} {key} : bonus différent du palier`)
+				True(gain >= previous, `palier {tier.Tier} {key} : bonus en baisse ({gain} < {previous})`)
+				previous = gain
 			end
 		end
+		True(previous >= 0.08, "dernier achat : au moins +8 %")
 	end)
 
 	test(

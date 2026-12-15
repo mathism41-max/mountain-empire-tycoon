@@ -30,6 +30,9 @@ export type MultTierSpec = {
 	OpenerPrice: number, -- prix de l'ouvreur (euros entiers, DEC-126)
 	Prices: { number }, -- prix des achats du palier, croissants, entiers, <= MaxPrice
 	Opener: string?, -- clé d'achat de l'ouvreur
+	-- DEC-183 : palier SANS ouvreur, ouvert quand cette part (0..1] des achats hors chalet (clés GC: et AC: exclues) du palier
+	-- d'avant est possédée ; Jump est alors offert à l'ouverture.
+	OpenShare: number?,
 	Keys: { string }?, -- clés d'achat alignées sur Prices (Keys[i] coûte Prices[i])
 	-- Lot 0 bis (Config Version 2) : bonus SEUL de chaque clé (recette × (1 + Gains[clé])), calé objet par objet sur la
 	-- croissance de la base du jeu ; >= 0. Clé absente : Gain du palier.
@@ -42,6 +45,15 @@ export type EconomyMultConfig = {
 	MaxPrice: number,
 	Items: { NightAndVipUseBonus: boolean, IncomePerMinuteExcludesBonus: boolean },
 	Tiers: { MultTierSpec },
+	-- DEC-183 : étages du grand chalet, achats à part (×Multiplier chacun quand possédé), vendus à partir de SaleTier.
+	Chalet: { MultChaletSpec }?,
+}
+
+export type MultChaletSpec = {
+	Key: string,
+	Price: number,
+	Multiplier: number,
+	SaleTier: number,
 }
 
 -- Place d'une clé dans la Config : palier, rang (0 = ouvreur, 1..Purchases = achat), prix, multiplicateur de recette
@@ -60,6 +72,7 @@ export type MultInfo = {
 	tier: number, -- dernier palier d'une suite consécutive d'ouvreurs possédés (0 au départ)
 	factor: number, -- produit des Jump ouverts × produit des (1 + Gain) des achats possédés des paliers ouverts, [1, 1e12]
 	owned: number, -- achats possédés comptés (ouvreurs non compris)
+	floor: number, -- DEC-183 : plancher de prix (prix de l'échelle au rang actuel du palier ouvert ; 0 palier 0)
 }
 
 return {}

@@ -35,7 +35,9 @@ local HIGH = 1e6 -- niveau, étoiles, niveau du joueur : toutes les portes ouver
 local function allKeys(): { string }
 	local keys: { string } = {}
 	for _, tier in (EconomyMult :: any).Tiers do
-		table.insert(keys, tier.Opener)
+		if tier.Opener then
+			table.insert(keys, tier.Opener)
+		end
 		for _, key in tier.Keys do
 			table.insert(keys, key)
 		end
@@ -180,6 +182,27 @@ return function(test: TestKit.TestFn)
 		end)
 	end)
 
+	test("DEC-183 : plancher de prix (prix du niveau actuel), jamais pour un cadeau ni un remboursement", function()
+		MultPrices.WithEnabled(true, function()
+			MultPrices.BindFloor(1_000_000)
+			Equal(MultPrices.Floored(2_000), 1_000_000, "achat laissé derrière : prix du niveau actuel")
+			Equal(MultPrices.Floored(5_000_000), 5_000_000, "plus cher que le plancher : inchangé")
+			Equal(MultPrices.Floored(0), 0, "cadeau : 0")
+			Equal(MultPrices.PriceOr("CLE:Inconnue", 500), 1_000_000, "objet hors échelle : au plancher")
+			Equal(MultPrices.Unfloored(function()
+				return MultPrices.PriceOr("CLE:Inconnue", 500)
+			end), 500, "remboursement : sans plancher")
+			Equal(MultPrices.Floored(2_000), 1_000_000, "plancher rendu après Unfloored")
+			MultPrices.BindFloor(nil)
+			Equal(MultPrices.Floored(2_000), 2_000, "aucun plancher : prix d'avant")
+		end)
+		MultPrices.WithEnabled(false, function()
+			MultPrices.BindFloor(1_000_000)
+			Equal(MultPrices.Floored(2_000), 2_000, "drapeau éteint : prix d'avant")
+			MultPrices.BindFloor(nil)
+		end)
+	end)
+
 	test("drapeau allumé : chaque clé de la Config est demandée à son prix par la règle du jeu", function()
 		MultPrices.WithEnabled(true, function()
 			local count = 0
@@ -190,7 +213,7 @@ return function(test: TestKit.TestFn)
 				True(key == "CARNET" or (price :: number) > 0, `{key} : prix > 0`)
 				count += 1
 			end
-			Equal(count, 219 + 7, "219 achats et 7 ouvreurs")
+			Equal(count, 219 + 3, "219 achats et 3 ouvreurs (DEC-183 : paliers 4 à 7 sans ouvreur)")
 		end)
 	end)
 

@@ -83,6 +83,7 @@ local NewStartProgression = require(Shared.Utilities.NewStartProgression)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local LookRules = require(Shared.Utilities.LookRules)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local PadRules = require(Shared.Utilities.PadRules)
 local QuestRules = require(Shared.Utilities.QuestRules)
@@ -242,7 +243,7 @@ local function makePlaque(
 	model:SetAttribute(PADATTR.PadId, spec.id)
 	model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(PADATTR.Lane, spec.lane)
-	model:SetAttribute(PADATTR.Price, spec.price)
+	model:SetAttribute(PADATTR.Price, MultPrices.Floored(spec.price)) -- DEC-183 (relu à chaque publish)
 	model:SetAttribute(PADATTR.HoldSeconds, spec.holdSeconds)
 	model:SetAttribute(PADATTR.Icon, spec.target or spec.post or spec.effect)
 	model:SetAttribute(PADATTR.Size, PadRules.Side[kind])
@@ -493,11 +494,13 @@ local function publish(player: Player)
 			end
 		end
 		if plaque and not plaque.preview and spec then
+			plaque.model:SetAttribute(PADATTR.Price, MultPrices.Floored(spec.price)) -- DEC-183 : plancher qui monte
 			local condition = PadRules.Condition(spec, onboarding, data.stars)
 			plaque.model:SetAttribute(PADATTR.Condition, condition)
 			plaque.model:SetAttribute(PADATTR.State, if condition == "" then "Open" else "Locked")
 		end
 		if plaque and look then
+			plaque.model:SetAttribute(PADATTR.Price, look.offer.price) -- DEC-183 : prix d'apparence au plancher (LookRules)
 			updateLookEffect(player, plaque, look.offer)
 		end
 	end
@@ -697,10 +700,14 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 	end
 	-- DEC-166 : PadRules.CanBuy, plus la plaque du 2e guichet après le carnet (NewStartProgression.CanBuy).
-	local ok, refusal, spec = NewStartProgression.CanBuy(padId, data.onboarding, data.stars, NewStartLayout.IsOn())
-	if not ok or spec == nil then
-		return false, refusal, if spec then spec.price else nil, nil
+	local ok, refusal, listedSpec =
+		NewStartProgression.CanBuy(padId, data.onboarding, data.stars, NewStartLayout.IsOn())
+	if not ok or listedSpec == nil then
+		return false, refusal, if listedSpec then MultPrices.Floored(listedSpec.price) else nil, nil
 	end
+	-- DEC-183 : plaque restée derrière (2e guichet...) : jamais sous le prix du niveau actuel (plancher du joueur).
+	local spec = table.clone(listedSpec)
+	spec.price = MultPrices.Floored(listedSpec.price)
 	-- Lot 4 : OpenTBar est ACCORDÉ par la fin de la cinématique (PadService.GrantLift), jamais acheté, même en Studio ;
 	-- avant lui, seules les plaques d'avant le téléski s'achètent (la voie Small attend aussi).
 	if not NewStartProgression.Placeable(padId, data.onboarding.pads, NewStartLayout.IsOn()) then

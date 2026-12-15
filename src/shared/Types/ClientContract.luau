@@ -42,6 +42,7 @@ local PlayerAttributes = table.freeze({
 	-- IncomePerMinute / 60 × MultFactor (ui-ux, lot 5). Affichage seulement.
 	MultTier = "MultTier",
 	MultFactor = "MultFactor",
+	MultFloor = "MultFloor", -- number : DEC-183, plancher de prix du joueur (MultRules.Compute().floor), lu par MultPrices
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
 	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)
 	EarnedBoostEndsAt = "EarnedBoostEndsAt", -- number : os.time() serveur de fin du boost gagné en cours (0 = aucun)

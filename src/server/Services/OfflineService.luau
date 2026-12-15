@@ -58,6 +58,19 @@ local OfflineRules = require(Shared.Utilities.OfflineRules)
 local PlayerData = require(Shared.Types.PlayerData)
 local Refonte = require(Shared.Types.Refonte)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local MultPrices = require(Shared.Utilities.MultPrices)
+
+-- DEC-183 (Play du 15/12 : 5,6 M € pour 15 min d'absence à 3,4 Md €/s) : avec les achats multiplicatifs, la référence
+-- hors ligne suit la VRAIE recette mesurée (fenêtre des encaissements clients, temporaires ôtés) ; les plafonds de
+-- l'ancienne courbe B (1,5 M €/min) ne s'appliquent plus. Garde-fou : 8 h d'absence ne dépassent jamais Limits.MaxCents.
+local MULT_REF_CAP = math.floor(Limits.MaxCents / (8 * 60))
+
+local function refCapOf(data: any): number
+	if MultPrices.Enabled() then
+		return MULT_REF_CAP
+	end
+	return RenownTier.OfflineRefCap(data)
+end
 local V1 = require(Shared.Types.V1)
 
 local BoostService = require(script.Parent.BoostService)
@@ -114,17 +127,12 @@ local function settle(player: Player, data: PlayerData.PlayerData, now: number):
 	-- carnet, crédit plafonné à une fraction du palier (courbe B seulement) × facteur permanent (radio × pass ×2 :
 	-- CustomerSpend.Permanent ; possession du pass attendue avant le règlement, relecture QA M3).
 	local maxSeconds = OfflineRules.MaxSecondsFor(data)
-	local creditCap = OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
+	local creditCap = if MultPrices.Enabled()
+		then nil
+		else OfflineRules.CreditCapFor(data, CustomerSpend.Permanent(player))
 	-- Relecture QA MA6 : plafond de la référence = garde-fou actuel (profil v17) ou plafond du palier (profil v18).
-	local result, consumed = OfflineRules.Settle(
-		data.away,
-		now,
-		maxSeconds,
-		nil,
-		RenownTier.OfflineRefCap(data),
-		creditCap,
-		OfflineRules.EligibleFor(data)
-	)
+	local result, consumed =
+		OfflineRules.Settle(data.away, now, maxSeconds, nil, refCapOf(data), creditCap, OfflineRules.EligibleFor(data))
 	data.away = consumed
 	local cents = math.min(result.cents, math.max(0, Limits.MaxCents - data.cents))
 	local pay = payOffline
@@ -232,7 +240,7 @@ local function tick(count: number)
 		away.wasOpen = open
 		away.roles = hiredPosts(profile.Data.crew)
 		if count % REFERENCE_EVERY == 0 then
-			local ref = OfflineRules.Reference(entry.window, RenownTier.OfflineRefCap(profile.Data))
+			local ref = OfflineRules.Reference(entry.window, refCapOf(profile.Data))
 			if ref ~= nil then
 				away.refCents = ref
 			end
@@ -302,7 +310,7 @@ function OfflineService.GetReference(player: Player): number?
 	if entry == nil then
 		return nil
 	end
-	return OfflineRules.Reference(entry.window, if profile then RenownTier.OfflineRefCap(profile.Data) else nil)
+	return OfflineRules.Reference(entry.window, if profile then refCapOf(profile.Data) else nil)
 end
 
 -- MET_Debug "OfflineSimulate" (Studio seulement) : règle une absence simulée de `seconds` avec la référence et les
@@ -320,7 +328,7 @@ function OfflineService.SimulateAbsenceForDebug(player: Player, seconds: number)
 	away.wasOpen = true
 	away.teleport = false
 	away.roles = hiredPosts(profile.Data.crew)
-	local ref = OfflineRules.Reference(entry.window, RenownTier.OfflineRefCap(profile.Data))
+	local ref = OfflineRules.Reference(entry.window, refCapOf(profile.Data))
 	if ref ~= nil then
 		away.refCents = ref
 	end

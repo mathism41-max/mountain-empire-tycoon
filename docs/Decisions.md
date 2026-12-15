@@ -1641,3 +1641,12 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - **Télésiège** : l'aperçu de pose montre directement sa ligne fixe EmileChair ; un appui le pose là (avant : pose libre ailleurs, puis apparition de l'autre côté).
 - **Montants (demande du créateur)** : tout montant affiché est abrégé, une décimale au plus (« 2,5 K € », « 1,4 M € », « 3,2 Md € », puis Bn, Bd ; anglais K, M, B, T). Remplace les 3 chiffres de DEC-144 point 2. `Format.Money` = `MoneyShort` ; le montant exact reste dans `Format.MoneyExact`.
 - Plaque d'apparence : « Look seulement » devient « Apparence seulement ».
+
+## DEC-183 — Prix du niveau actuel, bonus qui monte, grand chalet en rêve (2026-12-15, validé par le créateur)
+- **Achat laissé derrière** : il coûte le prix du niveau actuel (plancher = prix du rang atteint dans le palier ouvert, attribut `MultFloor`, `MultPrices.Floored`), garde son bonus, prix affiché tel quel (pas d'animation de hausse). Vaut aussi pour le 2e guichet, les apparences et les plaques de niveau du village. Un cadeau (prix 0) reste à 0 ; un remboursement ne compte jamais le plancher (`MultPrices.Unfloored`).
+- **Bonus** : chaque achat de l'échelle rapporte un peu plus que le précédent, jamais moins : +4,5 % → +5,8 % (paliers 1-3), puis +5,8 % → +8,8 % (paliers 4-7). Les +14 % visés ne tiennent pas dans le plan D(a) (le palier 4 a ~90 achats) : fin à +8,8 %, dit au créateur.
+- **Paliers 4 à 7** : plus d'ouvreur, ils s'ouvrent à 80 % des achats du palier précédent (hors chalet, `OpenShare`) ; nombre d'achats rééquilibré (24, 25, 41, 90, 14, 15, 10).
+- **Grand chalet** (accord du créateur, mémoire chalet-reve) : il ne bloque plus rien ; 4 étages (`Chalet` : rez-de-chaussée, toit, salon, suite) à ×1,5 chacun sur toute la recette, vendus aux paliers 3, 4, 5, 7, prix = 3 min de recette au moment prévu ; 1er étage vers 25-32 min (F9). Aucune mission n'en dépend.
+- **Verrous par clients** : gardés, prix sur la courbe, progression écrite « 2 419 / 20 000 clients » (Guide, plaques, Village).
+- **Gains hors ligne** : la référence suit la vraie recette (plus le plafond de l'ancienne courbe B : 4,5 M pour 15 min devient ~430 M au même moment).
+- Simulateur `economy_flux_sim.py` : F1 à F10 OK (tolérances F1, F2, F3, F5 élargies, F7 à F10 ajoutés). Tests : 2649 réussis, 0 échec.

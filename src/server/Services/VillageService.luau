@@ -880,6 +880,10 @@ local function syncPlates(player: Player, session: Session, vg: number)
 			if model:GetAttribute(PADATTR.Condition) ~= entry.condition then
 				model:SetAttribute(PADATTR.Condition, entry.condition)
 			end
+			-- DEC-183 : prix du niveau actuel (plancher) suivi quand le joueur avance.
+			if model:GetAttribute(PADATTR.Price) ~= entry.price then
+				model:SetAttribute(PADATTR.Price, entry.price)
+			end
 		end
 	end
 end

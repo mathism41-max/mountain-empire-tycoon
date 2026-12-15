@@ -202,17 +202,62 @@ function MultRules.OwnsKey(data: any, key: string): boolean
 	return false
 end
 
--- Palier : dernier palier d'une suite CONSÉCUTIVE d'ouvreurs possédés (0 au départ ou sans ouvreur dans la Config).
+-- DEC-183 : une clé du grand chalet ou de l'après-chalet ne compte pas dans la part qui ouvre le palier suivant (le chalet ne
+-- bloque plus rien).
+local function countsForShare(key: string): boolean
+	local prefix = string.sub(key, 1, 3)
+	return prefix ~= "GC:" and prefix ~= "AC:"
+end
+
+-- Part (0..1) des achats hors chalet de `spec` que le profil possède ; 1 si le palier n'en a aucun.
+local function ownedShare(data: any, spec: MultTierSpec): number
+	local total, owned = 0, 0
+	for _, key in spec.Keys or {} do
+		if countsForShare(key) then
+			total += 1
+			if MultRules.OwnsKey(data, key) then
+				owned += 1
+			end
+		end
+	end
+	return if total == 0 then 1 else owned / total
+end
+
+-- Palier : dernier palier d'une suite CONSÉCUTIVE de paliers ouverts (0 au départ). Un palier s'ouvre par son ouvreur
+-- possédé ou, sans ouvreur (DEC-183), quand OpenShare des achats hors chalet du palier d'avant sont possédés.
 function MultRules.TierOf(data: any, config: EconomyMultConfig?): number
 	local tier = 0
+	local previous: MultTierSpec? = nil
 	for _, spec in (config or DEFAULT).Tiers do
 		local opener = spec.Opener
-		if opener == nil or not MultRules.OwnsKey(data, opener) then
+		local open
+		if opener ~= nil then
+			open = MultRules.OwnsKey(data, opener)
+		else
+			local share = spec.OpenShare
+			open = previous ~= nil
+				and finite(share)
+				and (share :: number) > 0
+				and ownedShare(data, previous) >= (share :: number)
+		end
+		if not open then
 			break
 		end
 		tier = spec.Tier
+		previous = spec
 	end
 	return tier
+end
+
+-- DEC-183 : multiplicateur des étages du grand chalet possédés (produit des Multiplier valides).
+local function chaletFactor(data: any, source: EconomyMultConfig): number
+	local factor = 1
+	for _, floor in source.Chalet or {} do
+		if finite(floor.Multiplier) and floor.Multiplier > 1 and MultRules.OwnsKey(data, floor.Key) then
+			factor *= floor.Multiplier
+		end
+	end
+	return factor
 end
 
 -- Multiplicateur valide d'un saut (> 1, fini) ou d'un bonus (1 + Gain, Gain >= 0 fini) ; 1 sinon.
@@ -235,26 +280,35 @@ end
 function MultRules.Compute(data: any, config: EconomyMultConfig?): MultInfo
 	local source = config or DEFAULT
 	local tier = MultRules.TierOf(data, source)
-	local factor, owned = 1, 0
+	local factor, owned, floor = 1, 0, 0
 	for _, spec in source.Tiers do
 		if spec.Tier > tier then
 			break
 		end
 		factor *= jumpOf(spec)
+		local ownedHere = 0
 		for _, key in spec.Keys or {} do
 			if MultRules.OwnsKey(data, key) then
 				owned += 1
+				ownedHere += 1
 				factor *= 1 + (bonusOf(spec, key) or 0)
 			end
+		end
+		if spec.Tier == tier then
+			-- DEC-183 : plancher = prix de l'échelle au rang atteint dans le palier ouvert (1er prix au début du palier).
+			local prices = spec.Prices or {}
+			local price = prices[math.clamp(ownedHere, 1, math.max(1, #prices))]
+			floor = if finite(price) and (price :: number) > 0 then math.floor(price :: number) else 0
 		end
 		if factor >= MAX_FACTOR then
 			factor = MAX_FACTOR
 		end
 	end
+	factor *= chaletFactor(data, source)
 	if not finite(factor) or factor < 1 then
 		factor = 1
 	end
-	return { tier = tier, factor = math.min(factor, MAX_FACTOR), owned = owned }
+	return { tier = tier, factor = math.min(factor, MAX_FACTOR), owned = owned, floor = floor }
 end
 
 -- Test PS5 du 14/12 (option A cachée, créateur) : palier ouvert à passer aux règles de prix et de plaques (`openTier`) ;
@@ -281,7 +335,14 @@ function MultRules.Slot(key: string, config: EconomyMultConfig?): MultSlot?
 	if typeof(key) ~= "string" then
 		return nil
 	end
-	for _, spec in (config or DEFAULT).Tiers do
+	local source = config or DEFAULT
+	for _, floor in source.Chalet or {} do
+		if floor.Key == key then
+			local mult = if finite(floor.Multiplier) and floor.Multiplier > 1 then floor.Multiplier else 1
+			return { tier = floor.SaleTier, index = 0, price = floor.Price, multiplier = mult, bonus = mult - 1 }
+		end
+	end
+	for _, spec in source.Tiers do
 		if spec.Opener == key then
 			local jump = jumpOf(spec)
 			return { tier = spec.Tier, index = 0, price = spec.OpenerPrice, multiplier = jump, bonus = jump - 1 }

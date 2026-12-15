@@ -111,14 +111,12 @@ return function(test: TestKit.TestFn)
 		Equal(step.n, 2)
 		Equal(R.For(ctx({ tier = 2, hasChair = true })).n, 3)
 	end)
-	test("palier 3 : rez-de-chaussée du grand chalet", function()
+	test("palier 3 : plus de prochaine étape imposée (DEC-183 : le grand chalet ne bloque plus)", function()
 		local R = rules()
 		if R == nil then
 			return
 		end
-		local step = R.For(ctx({ tier = 3, hasChair = true }))
-		Equal(step.action, "Pad")
-		Equal(step.block, "Ground")
+		Equal(R.For(ctx({ tier = 3, hasChair = true })), nil)
 	end)
 	test("dernier palier : rien", function()
 		local R = rules()

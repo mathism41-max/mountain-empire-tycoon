@@ -32,10 +32,71 @@ for _, tier in (EconomyMult :: any).Tiers do
 		SALE_TIER[key] = tier.Tier
 	end
 end
+-- DEC-183 : étages du grand chalet (achats à part, vendus à partir de SaleTier).
+for _, floor in (EconomyMult :: any).Chalet or {} do
+	PRICES[floor.Key] = floor.Price
+	SALE_TIER[floor.Key] = floor.SaleTier
+end
 table.freeze(PRICES)
 table.freeze(SALE_TIER)
 
 local override: boolean? = nil
+
+-- DEC-183 (2026-12-15, Mathis) : « prix du niveau actuel ». Un achat laissé derrière (ou un objet hors échelle : 2e guichet,
+-- apparences, bâtiments à clients) ne coûte jamais moins que le PLANCHER du joueur = prix de l'échelle à son rang actuel
+-- (MultRules.FloorCents, attribut joueur MultFloor posé par EconomyService, lu par le serveur ET le client : même prix
+-- affiché et débité). Le plancher est lié au FIL d'exécution (coroutine) qui calcule le prix : PlayerDataService.GetProfile
+-- le pose pour le joueur lu (serveur) ; le client pose un plancher par défaut (un seul joueur). Aucun plancher : prix d'avant.
+-- Un prix 0 (cadeau) reste 0. Les remboursements se calculent SANS plancher (Unfloored).
+local floors: { [thread]: number | false } = setmetatable({} :: any, { __mode = "k" })
+local defaultFloor: number? = nil
+
+local function validFloor(value: unknown): number?
+	if typeof(value) == "number" and value == value and value > 0 and value < math.huge then
+		return math.floor(value)
+	end
+	return nil
+end
+
+-- Serveur : plancher du joueur dont le profil vient d'être lu, pour le fil courant (nil : aucun plancher).
+function MultPrices.BindFloor(cents: unknown)
+	floors[coroutine.running()] = validFloor(cents) or false
+end
+
+-- Client : plancher du joueur local (attribut MultFloor), utilisé quand le fil n'en a pas.
+function MultPrices.SetDefaultFloor(cents: unknown)
+	defaultFloor = validFloor(cents)
+end
+
+function MultPrices.CurrentFloor(): number?
+	local bound = floors[coroutine.running()]
+	if bound == false then
+		return nil
+	end
+	return bound or defaultFloor
+end
+
+-- Prix relevé au plancher (drapeau allumé, prix > 0) ; sinon `price` tel quel.
+function MultPrices.Floored(price: number): number
+	if not MultPrices.Enabled() or typeof(price) ~= "number" or price ~= price or price <= 0 then
+		return price
+	end
+	local floor = MultPrices.CurrentFloor()
+	return if floor ~= nil and floor > price then floor else price
+end
+
+-- Corps SANS plancher (remboursements, prix de reconstruction) ; synchrone ou non, le plancher du fil est rendu après.
+function MultPrices.Unfloored<T>(body: () -> T): T
+	local co = coroutine.running()
+	local previous = floors[co]
+	floors[co] = false
+	local ok, result = pcall(body)
+	floors[co] = previous
+	if not ok then
+		error(result, 0)
+	end
+	return result
+end
 
 function MultPrices.Enabled(): boolean
 	if override ~= nil then
@@ -106,7 +167,7 @@ function MultPrices.PriceOr(key: string, current: number): number
 		return current
 	end
 	local price = PRICES[key]
-	return if price ~= nil then price else current
+	return MultPrices.Floored(if price ~= nil then price else current)
 end
 
 -- DEC-178 : prix de POSE d'un objet de genre `kind` (`current` = prix d'avant) : clé « BUILD:<genre> » (bâtiments) ou
@@ -118,7 +179,7 @@ function MultPrices.PlaceOr(kind: string, current: number): number
 		return current
 	end
 	local price = PRICES[`BUILD:{kind}`] or PRICES[`LVL:{kind}#1`]
-	return if price ~= nil then price else current
+	return MultPrices.Floored(if price ~= nil then price else current)
 end
 
 -- Clés (Types/Mult). n = rang de l'achat (la n-ième pastille, le niveau n, la n-ième qualité).

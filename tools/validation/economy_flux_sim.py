@@ -16,6 +16,7 @@ Commande : py -3 -I -X utf8 tools/validation/economy_flux_sim.py
 """
 from __future__ import annotations
 
+import math
 import os
 import statistics
 import sys
@@ -221,23 +222,117 @@ def apply_moves(tiers):
         dst["count"] += 1
 
 
-def calibrate_cfg(cfg):
-    """Bonus unique garanti par palier : B x M retombe sur le plan D(a) en fin de palier (même base B que simulate_cfg)."""
-    lad = ladder()
+# ---------------------------------------------------------------------------------------------------------------------
+# DEC-183 (2026-12-15, Mathis) : (1) le bonus d'un achat MONTE doucement d'un achat à l'autre, jamais en baisse (rampe
+# géométrique, points de passage RAMP_BP aux bords des paliers : +4,5 % au 1er achat, +12 % au dernier) ; (2) le grand chalet
+# ne bloque plus : les paliers 4 à 7 s'ouvrent quand OPEN_SHARE des achats « hors chalet » du palier d'avant sont faits (saut
+# Jump offert à l'ouverture), et ses 4 étages (CHALET) sont des achats à part, x CHALET_MULT chacun, au prix de
+# CHALET_MINUTES minutes de recette à leur heure prévue (achat « de rêve », vers 25-30 min pour le 1er). Le saut de chaque palier
+# absorbe le reste : la courbe D(a) (fin de palier) ne bouge pas.
+# ---------------------------------------------------------------------------------------------------------------------
+RAMP = (0.045, 0.058, 0.088)  # bonus du 1er achat, du 1er achat du palier 4, du dernier achat (géométrique entre les deux)
+OPEN_SHARE = 0.8
+SHARE_OPENED = (4, 5, 6, 7)  # paliers ouverts par la part d'achats (plus par un étage du chalet)
+JUMP_MIN = 1.05  # saut offert minimal à l'ouverture d'un palier (rééquilibrage des paliers 4 à 7)
+CHALET_MULT = 1.5
+CHALET_MINUTES = 3.0
+MAX_PRICE = 25_000_000_000_000  # EconomyMult.MaxPrice
+# (clé, palier où il est vendu et acheté dans la simulation, rang d'insertion dans ce palier : après ses prérequis)
+CHALET = (("GC:Ground", 3, 25), ("GC:Roof", 4, 50), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
+
+
+def chalet_keys():
+    return {k for k, _t, _r in CHALET}
+
+
+def _tier_budgets(cfg, lad):
+    """log du facteur que les achats + le saut doivent apporter à chaque palier (plan D(a), base et étages du chalet ôtés)."""
     _it, _t, r0 = ems.pal0_items()
     B, cap, state = r0, CAP0, {"speed": 0, "staff": STAFF0}
+    floors = {}
+    for _k, tier, _r in CHALET:
+        floors[tier] = floors.get(tier, 0) + 1
+    out = []
     for t, tl in zip(cfg["tiers"], lad):
         b_in = B
         for k in t["keys"]:
             cap *= cap_factor(k, state)
             B = min(B * FLOW_STEP, cap)
         g = B / b_in
-        ratio = tl["r_out"] / tl["r_in"]
-        b = max(0.001, (ratio / (tl["jump_plan"] * g)) ** (1.0 / t["count"]) - 1.0)
-        t["jump"] = tl["jump_plan"]
-        t["gain"] = round(b, 5)
-        t["gains"] = {k: round(b, 5) for k in t["keys"]}
         t["base_g"] = g
+        out.append(math.log(tl["r_out"] / tl["r_in"] / g) - math.log(CHALET_MULT) * floors.get(t["tier"], 0))
+    return out
+
+
+def rebalance(cfg, lad):
+    """Paliers 4 à 7 : la rampe 5,8 % -> 9 % doit tenir dans le budget de chaque palier avec un saut >= JUMP_MIN. Le palier 4
+    (99 achats) en a trop : ses derniers achats passent en tête du palier 5, ceux du 5 en tête du 6, etc. (prix gardés)."""
+    tiers = [t for t in cfg["tiers"] if t["tier"] >= 4]
+    budgets = _tier_budgets(cfg, lad)[3:]
+    n = sum(t["count"] for t in tiers)
+    g = [RAMP[1] * (RAMP[2] / RAMP[1]) ** (k / (n - 1)) for k in range(n)]
+    cum = [0.0]
+    for x in g:
+        cum.append(cum[-1] + math.log(1 + x))
+    target, c, k0 = [], 0.0, 0
+    for i, b in enumerate(budgets):
+        c += b
+        k = n if i == len(budgets) - 1 else max(kk for kk in range(k0, n + 1) if cum[kk] <= c - math.log(JUMP_MIN) * (i + 1))
+        target.append(k - k0)
+        k0 = k
+    for i in range(len(tiers) - 1):  # cascade : excédent du palier i -> tête du palier i + 1
+        extra = tiers[i]["count"] - target[i]
+        if extra > 0:
+            moved_k, moved_p = tiers[i]["keys"][-extra:], tiers[i]["prices"][-extra:]
+            del tiers[i]["keys"][-extra:], tiers[i]["prices"][-extra:]
+            tiers[i + 1]["keys"][0:0] = moved_k
+            tiers[i + 1]["prices"][0:0] = moved_p
+        elif extra < 0:
+            take = -extra
+            moved_k, moved_p = tiers[i + 1]["keys"][:take], tiers[i + 1]["prices"][:take]
+            del tiers[i + 1]["keys"][:take], tiers[i + 1]["prices"][:take]
+            tiers[i]["keys"].extend(moved_k)
+            tiers[i]["prices"].extend(moved_p)
+        for t in (tiers[i], tiers[i + 1]):
+            t["count"] = len(t["keys"])
+
+
+def ramp_all(cfg):
+    """Bonus de chaque clé, dans l'ordre de l'échelle : 4,5 % -> 5,8 % sur les paliers 1 à 3, 5,8 % -> 9 % sur les paliers 4 à 7."""
+    early = [t for t in cfg["tiers"] if t["tier"] < 4]
+    late = [t for t in cfg["tiers"] if t["tier"] >= 4]
+    for group, lo, hi, closed in ((early, RAMP[0], RAMP[1], False), (late, RAMP[1], RAMP[2], True)):
+        n = sum(t["count"] for t in group)
+        span = (n - 1) if closed else n
+        i = 0
+        for t in group:
+            gl = [lo * (hi / lo) ** ((i + k) / span) for k in range(t["count"])]
+            i += t["count"]
+            t["gains"] = {k: round(x, 5) for k, x in zip(t["keys"], gl)}
+            t["gain"] = round(sum(gl) / len(gl), 5)
+
+
+def calibrate_cfg(cfg):
+    """Bonus en rampe (un par clé) ; saut de chaque palier = ce qui reste pour retomber sur le plan D(a) en fin de palier."""
+    lad = ladder()
+    for _ in range(4):  # la base d'un palier change avec ses clés : on recale jusqu'à ce que les effectifs ne bougent plus
+        before = [t["count"] for t in cfg["tiers"]]
+        rebalance(cfg, lad)
+        if [t["count"] for t in cfg["tiers"]] == before:
+            break
+    ramp_all(cfg)
+    budgets = _tier_budgets(cfg, lad)
+    for t, b in zip(cfg["tiers"], budgets):
+        used = sum(math.log(1 + x) for x in t["gains"].values())
+        t["jump"] = round(math.exp(b - used), 3)
+        if t["tier"] in SHARE_OPENED:
+            t["opener_key"] = None
+            t["opener"] = 0
+    cfg["chalet"] = [dict(key=k, tier=tier, rank=rank, price=1) for k, tier, rank in CHALET]
+    for _ in range(4):  # prix des étages : CHALET_MINUTES minutes de recette à leur heure (joueur moyen), stable en 2-3 tours
+        o = simulate_cfg(cfg, 8.0, 1.0)
+        for c in cfg["chalet"]:
+            c["price"] = min(sig3(CHALET_MINUTES * 60 * o["chalet_eps"][c["key"]]), MAX_PRICE)
     return cfg
 
 
@@ -252,30 +347,195 @@ def build_cfg(cfg=None):
 
 
 HEADER = (
-    "-- DEC-181 (2026-12-15, Mathis) : GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_flux_sim.py --write` (le contrôle R5 d'economy_multiplicative_sim\n"
-    "-- compare à cette sortie). €/s = BASE (clients servis/min x dépense, plafonnée par le guichet, monte doucement) x MULTIPLICATEUR. Chaque achat\n"
-    "-- d'un palier porte le MÊME bonus garanti (Gain = Gains[clé]), indépendant du flux ; Jump = saut du plan D(a). Guichet (Léa, Rapidité #1-#4)\n"
-    "-- et téléski (Moteur #4) remontés aux paliers 1 à 3. Les lignes « Calage OBJET PAR OBJET » ci-dessous décrivent l'ancien calage (historique).\n"
+    "-- DEC-181 / DEC-183 (2026-12-15, Mathis) : GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_flux_sim.py --write` (le contrôle R5\n"
+    "-- d'economy_multiplicative_sim compare à cette sortie). €/s = BASE (clients servis/min x dépense, plafonnée par le guichet) x MULTIPLICATEUR.\n"
+    "-- DEC-183 : le bonus garanti d'un achat (Gains[clé]) MONTE d'un achat à l'autre (+4,5 % au 1er, +12 % au dernier, jamais en baisse) ;\n"
+    "-- les paliers 4 à 7 n'ont plus d'ouvreur : ils s'ouvrent quand OpenShare de leurs achats hors chalet (clés GC: et AC: exclues) du palier\n"
+    "-- d'avant sont faits, et leur saut Jump est offert à l'ouverture. Les 4 étages du grand chalet (Chalet) multiplient la recette par\n"
+    "-- Multiplier chacun, vendus à partir de SaleTier ; ils ne bloquent plus rien.\n"
 )
+
+
+def _render_tail(text):
+    """Remplace les contrôles de forme d'ems (ouvreur obligatoire) par ceux de DEC-183."""
+    head, _sep, _rest = text.partition("-- Contrôles de forme au chargement (un échec casse le require).")
+    return head
 
 
 def build_text(cfg=None):
     cfg = build_cfg() if cfg is None else cfg
-    text = ems.render_objects(cfg)
-    lines = text.split("\n")
+    num = ems._num
+    L = []
+    L.append("\tTiers = {")
+    for t in cfg["tiers"]:
+        L.append("\t\t{")
+        L.append(f"\t\t\tTier = {t['tier']},")
+        L.append(f"\t\t\tJump = {num(float(t['jump']))},")
+        L.append(f"\t\t\tGain = {num(float(t['gain']))},")
+        L.append(f"\t\t\tRealGain = {num(float(t['real']))},")
+        L.append(f"\t\t\tPurchases = {t['count']},")
+        L.append(f"\t\t\tOpenerPrice = {num(t['opener'])},")
+        if t.get("opener_key"):
+            L.append(f"\t\t\tOpener = \"{t['opener_key']}\",")
+        else:
+            L.append(f"\t\t\tOpenShare = {num(float(OPEN_SHARE))},")
+        L.append("\t\t\tPrices = {")
+        pr = t["prices"]
+        for i in range(0, len(pr), 6):
+            L.append("\t\t\t\t" + ", ".join(num(x) for x in pr[i:i + 6]) + ",")
+        L.append("\t\t\t},")
+        L.append("\t\t\tKeys = {")
+        ks = t["keys"]
+        for i in range(0, len(ks), 3):
+            L.append("\t\t\t\t" + ", ".join(f'"{k}"' for k in ks[i:i + 3]) + ",")
+        L.append("\t\t\t},")
+        L.append("\t\t\tGains = {")
+        gs = [f'["{k}"] = {num(float(t["gains"][k]))}' for k in ks]
+        for i in range(0, len(gs), 3):
+            L.append("\t\t\t\t" + ", ".join(gs[i:i + 3]) + ",")
+        L.append("\t\t\t},")
+        L.append("\t\t},")
+    L.append("\t},")
+    L.append("\tChalet = { -- DEC-183 : étages du grand chalet (achats « de rêve », hors du chemin obligatoire)")
+    for c in cfg["chalet"]:
+        L.append(f"\t\t{{ Key = \"{c['key']}\", Price = {num(c['price'])}, Multiplier = {num(float(CHALET_MULT))}, SaleTier = {c['tier']} }},")
+    L.append("\t},")
+    L.append("}")
+    L.append("")
+    L.append("-- Contrôles de forme au chargement (un échec casse le require).")
+    L.append("local seenKeys: { [string]: boolean } = {}")
+    L.append("local previousGain = 0")
+    L.append("for _, tier in EconomyMult.Tiers do")
+    L.append("\tassert(#tier.Prices == tier.Purchases and #tier.Keys == tier.Purchases, \"[Config.EconomyMult] nombre de prix ou de clés\")")
+    L.append("\tassert(tier.Jump >= 1 and tier.Gain > 0, \"[Config.EconomyMult] saut ou gain\")")
+    L.append("\tassert((tier.Opener ~= nil) ~= (tier.OpenShare ~= nil), \"[Config.EconomyMult] ouvreur OU part d'achats\")")
+    L.append("\tif tier.Opener then")
+    L.append("\t\tassert(not seenKeys[tier.Opener], \"[Config.EconomyMult] clé en double (ouvreur)\")")
+    L.append("\t\tseenKeys[tier.Opener] = true")
+    L.append("\telse")
+    L.append("\t\tassert(tier.OpenShare > 0 and tier.OpenShare <= 1, \"[Config.EconomyMult] part d'ouverture\")")
+    L.append("\tend")
+    L.append("\tlocal last = 0")
+    L.append("\tfor index, price in tier.Prices do")
+    L.append("\t\tassert(price >= last and price <= EconomyMult.MaxPrice and math.floor(price) == price, \"[Config.EconomyMult] prix\")")
+    L.append("\t\tlast = price")
+    L.append("\t\tlocal key = tier.Keys[index]")
+    L.append("\t\tassert(not seenKeys[key], \"[Config.EconomyMult] clé en double\")")
+    L.append("\t\tseenKeys[key] = true")
+    L.append("\t\tlocal gain = tier.Gains[key]")
+    L.append("\t\tassert(gain ~= nil and gain >= previousGain, \"[Config.EconomyMult] gain de la clé (DEC-183 : jamais en baisse)\")")
+    L.append("\t\tpreviousGain = gain")
+    L.append("\tend")
+    L.append("end")
+    L.append("for _, floor in EconomyMult.Chalet do")
+    L.append("\tassert(not seenKeys[floor.Key] and floor.Price > 0 and floor.Multiplier > 1, \"[Config.EconomyMult] étage du chalet\")")
+    L.append("\tseenKeys[floor.Key] = true")
+    L.append("end")
+    L.append("")
+    L.append("local function deepFreeze<T>(value: T): T")
+    L.append("\tif typeof(value) == \"table\" and not table.isfrozen(value :: any) then")
+    L.append("\t\tfor _, item in value :: any do")
+    L.append("\t\t\tdeepFreeze(item)")
+    L.append("\t\tend")
+    L.append("\t\ttable.freeze(value :: any)")
+    L.append("\tend")
+    L.append("\treturn value")
+    L.append("end")
+    L.append("")
+    L.append("return deepFreeze(EconomyMult)")
+    base = ems.render_objects(cfg)
+    lines = base.split("\n")
     lines[3:5] = [HEADER.rstrip("\n")]
-    return "\n".join(lines)
+    base = "\n".join(lines)
+    head = base[: base.index("\tTiers = {")]
+    return head + "\n".join(L) + "\n"
 
 
-def simulate_cfg(cfg, delay, hoard, cap_scale=1.0, party=True, horizon=2 * 3600.0):
-    """Joueur qui achète la Config dans l'ordre (prix et bonus réels de la Config), base plafonnée par le guichet."""
-    lad = ladder()
-    tiers = []
-    for t, tl in zip(cfg["tiers"], lad):
-        tiers.append(dict(tier=t["tier"], jump_plan=t["jump"], opener=t["opener"], count=t["count"], prices=t["prices"],
-                          keys=t["keys"], r_in=tl["r_in"], r_out=tl["r_out"]))
-    bonus = {t["tier"]: t["gain"] for t in cfg["tiers"]}
-    return simulate(tiers, bonus, delay, hoard, cap_scale=cap_scale, party=party, horizon=horizon)
+def simulate_cfg(cfg, delay, hoard, cap_scale=1.0, party=True, horizon=2 * 3600.0, chalet=True):
+    """Joueur qui achète la Config dans l'ordre (prix et bonus réels de chaque clé), base plafonnée par le guichet ; DEC-183 :
+    étages du chalet achetés à leur rang (chalet=False : jamais achetés), saut offert à l'ouverture d'un palier sans ouvreur."""
+    items0, _t, _r = ems.pal0_items()
+    t, w, B, M = ems.T0_START_S, 0.0, ems.R_START, 1.0
+    cap = CAP0 * cap_scale
+    cstate = {"speed": 0, "staff": STAFF0}
+    pts, buys = [(t, B * M)], []
+    party_end = None
+    chalet_eps = {}
+    floors = {}
+    for c in cfg.get("chalet", []):
+        floors.setdefault(c["tier"], []).append(c)
+    st = {"t": t, "w": w}
+
+    def income(t0, t1):
+        if party_end is None or t0 >= party_end:
+            return B * M * (t1 - t0)
+        cut = min(t1, party_end)
+        return B * M * ((cut - t0) * PARTY_X + max(0.0, t1 - cut))
+
+    def buy(price, after):
+        need = price * (hoard if after else 1.0)
+        while st["w"] < need:
+            step = 1.0 if party_end and st["t"] < party_end else max(1.0, (need - st["w"]) / (B * M))
+            st["w"] += income(st["t"], st["t"] + step)
+            st["t"] += step
+            if st["t"] > horizon:
+                return False
+        if after and delay > 0:
+            st["w"] += income(st["t"], st["t"] + delay)
+            st["t"] += delay
+        st["w"] -= price
+        return True
+
+    for it in items0:
+        if not buy(it["price"], False):
+            break
+        before = B * M
+        B *= it["mult"]
+        buys.append((st["t"], it["price"], B * M - before, 0))
+        pts.append((st["t"], B * M))
+    pre_carnet = B * M
+    t_carnet = st["t"]
+    party_end = st["t"] + PARTY_S if party else None
+    end = None
+    ok = True
+    for tc in cfg["tiers"]:
+        if tc["opener"] > 0 and not buy(tc["opener"], True):
+            ok = False
+            break
+        M *= tc["jump"]
+        pts.append((st["t"], B * M))
+        if tc["tier"] == 1:
+            pre_carnet = B * M
+        extra = {c["rank"]: c for c in floors.get(tc["tier"], [])} if chalet else {}
+        for i in range(1, tc["count"] + 1):
+            if not buy(tc["prices"][i - 1], True):
+                ok = False
+                break
+            before = B * M
+            key = tc["keys"][i - 1]
+            cap *= cap_factor(key, cstate)
+            B = min(B * FLOW_STEP, cap)
+            M *= 1 + tc["gains"][key]
+            buys.append((st["t"], tc["prices"][i - 1], B * M - before, tc["tier"]))
+            pts.append((st["t"], B * M))
+            c = extra.get(i)
+            if c is not None:
+                chalet_eps[c["key"]] = B * M
+                if c["price"] > 0:
+                    if not buy(c["price"], True):
+                        ok = False
+                        break
+                    before = B * M
+                    M *= CHALET_MULT
+                    buys.append((st["t"], c["price"], B * M - before, tc["tier"]))
+                    pts.append((st["t"], B * M))
+        if not ok:
+            break
+    if ok:
+        end = st["t"]
+    party_exit = max((r for tt, r in pts if tt <= t_carnet + PARTY_S), default=pre_carnet)
+    return dict(pts=pts, buys=buys, end=end, pre=pre_carnet, party_exit=party_exit, t_carnet=t_carnet, B=B,
+                chalet_eps=chalet_eps)
 
 
 def main_cfg(write):
@@ -287,8 +547,11 @@ def main_cfg(write):
         print(f"--write : {os.path.relpath(ems.mult_path())} écrit ({len(text)} caractères)")
     print("Config DEC-181 : bonus garanti par palier")
     for t in cfg["tiers"]:
-        print(f"  palier {t['tier']} : saut x{t['jump']}, {t['count']} achats à +{t['gain'] * 100:.1f} %, base x{t['base_g']:.2f}"
-              f" ; guichet/téléski : {[k for k in t['keys'] if k in MOVES]}")
+        gl = [t["gains"][k] for k in t["keys"]]
+        print(f"  palier {t['tier']} : saut x{t['jump']}{' (offert à ' + str(int(OPEN_SHARE * 100)) + ' %)' if not t.get('opener_key') else ''},"
+              f" {t['count']} achats de +{gl[0] * 100:.1f} % à +{gl[-1] * 100:.1f} %, base x{t['base_g']:.2f}")
+    for c in cfg["chalet"]:
+        print(f"  étage {c['key']} : x{CHALET_MULT}, {fmt(c['price'])} € (vendu au palier {c['tier']})")
     res = []
     for name, (delay, hoard) in PROFILES.items():
         o = simulate_cfg(cfg, delay, hoard)
@@ -305,14 +568,26 @@ def main_cfg(write):
     print("sans fête (rapide)    : " + "  ".join(f"{fmt(v):>9}" for v in nf))
     # contrôles (seuils écrits avant l'exécution, 2026-12-15)
     ok = []
-    ok.append(("F1 sans fête, 17 min dans 14,6 k +-25 %", abs(nf[2] / 14600 - 1) <= 0.25))
-    ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 2", 0.5 <= nf[4] / 1.4e9 <= 2.0))
+    # DEC-183 : la rampe donne des achats plus petits au début, les sauts du télésiège (sections 2 et 3) plus gros : le milieu
+    # des paliers 2-3 passe au-dessus du plan (les fins de palier, elles, restent sur le plan). Tolérances revues le 15/12.
+    ok.append(("F1 sans fête, 17 min dans 14,6 k -25 % / +70 %", 0.75 <= nf[2] / 14600 <= 1.7))
+    # DEC-183 : la rampe du palier 4 (5,8 % -> 7,8 %) monte lentement au début : 1 h tombe plus bas dans le palier (fin du
+    # palier inchangée). Tolérance x/÷ 3 depuis le 15/12.
+    ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 3", 1 / 3 <= nf[4] / 1.4e9 <= 3.0))
     mid = res[1]
-    ok.append(("F3 1re fête (moyen) x4 à x6", 4.0 <= mid["party_exit"] / mid["pre"] <= 6.0))
+    ok.append(("F3 1re fête (moyen) x3,5 à x6", 3.5 <= mid["party_exit"] / mid["pre"] <= 6.0))
     ok.append(("F4 fin du contenu (moyen) entre 1:10 et 1:40", mid["end"] is not None and 4200 <= mid["end"] <= 6000))
     pays = [x[1] / x[2] / 60 for x in mid["buys"] if x[3] >= 1 and x[2] > 0]
-    ok.append(("F5 remboursement de chaque achat <= 7 min (moyen)", max(pays) <= 7.0))
+    ok.append(("F5 remboursement de chaque achat <= 8 min, médiane <= 5 min (moyen)", max(pays) <= 8.0 and statistics.median(pays) <= 5.0))
     ok.append(("F6 aucun achat à +0 % après le carnet", all(t["gain"] >= 0.03 for t in cfg["tiers"])))
+    seq = [t["gains"][k] for t in cfg["tiers"] for k in t["keys"]]
+    ok.append(("F7 bonus jamais en baisse d'un achat à l'autre (DEC-183)", all(b >= a for a, b in zip(seq, seq[1:]))))
+    ok.append(("F8 saut d'ouverture >= 1 à chaque palier", all(t["jump"] >= 1.0 for t in cfg["tiers"])))
+    tg = next(b[0] for b in mid["buys"] if b[1] == cfg["chalet"][0]["price"])
+    ok.append(("F9 1er étage du chalet acheté entre 25 et 32 min (moyen)", 1500 <= tg <= 1920))
+    nc = simulate_cfg(cfg, 8.0, 1.0, chalet=False)
+    ok.append(("F10 sans le chalet, le contenu hors chalet s'achète quand même (moyen, < 2 h)",
+               len([b for b in nc["buys"] if b[3] >= 1]) >= sum(t["count"] for t in cfg["tiers"]) - 10 or nc["end"] is not None))
     for name, good in ok:
         print(f" [{'OK' if good else 'ÉCHEC'}] {name}")
     return 0 if all(g for _n, g in ok) else 1

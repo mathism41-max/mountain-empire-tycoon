@@ -111,6 +111,7 @@ local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
 local Limits = require(Shared.Config.Limits)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local AlphaSave = require(Shared.Utilities.AlphaSave)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
 local RefonteSave = require(Shared.Utilities.RefonteSave)
@@ -1222,6 +1223,8 @@ function PlayerDataService.GetProfile(player: Player): Profile?
 	if state == nil or state.removing or state.released or state.lockLost then
 		return nil
 	end
+	-- DEC-183 : le fil qui lit ce profil calcule ses prix au plancher de CE joueur (MultPrices, attribut MultFloor).
+	MultPrices.BindFloor(player:GetAttribute(ATTR.MultFloor))
 	return state.profile
 end
 

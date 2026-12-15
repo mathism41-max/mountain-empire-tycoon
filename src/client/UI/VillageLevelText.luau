@@ -157,6 +157,12 @@ function VillageLevelText.Summary(vn: number, pads: { PadView }): string
 	end
 	if nextClients then
 		values.clients = groupDigits(nextClients :: number)
+		-- DEC-183 : progression du joueur (« 32 000 / 50 000 clients »), attribut SkiersWelcomed du serveur.
+		local localPlayer = game:GetService("Players").LocalPlayer
+		local have = if localPlayer then localPlayer:GetAttribute("SkiersWelcomed") else nil
+		if typeof(have) == "number" and have == have and have >= 0 then
+			values.clients = `{groupDigits(math.min(math.floor(have), nextClients :: number))} / {values.clients}`
+		end
 		return Strings.Fill(L.SummaryNext, values)
 	end
 	return if owned > 0 then Strings.Fill(L.Summary, values) else ""

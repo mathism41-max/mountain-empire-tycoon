@@ -118,7 +118,7 @@ local function track(player: Player)
 	end
 	local state: PlayerState = { plaques = {}, connections = {} }
 	states[player] = state
-	for _, name in { PATTR.Phase, PATTR.StationOpen, PATTR.Stars } do
+	for _, name in { PATTR.Phase, PATTR.StationOpen, PATTR.Stars, PATTR.MultFloor } do
 		table.insert(
 			state.connections,
 			player:GetAttributeChangedSignal(name):Connect(function()

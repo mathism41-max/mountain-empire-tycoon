@@ -25,6 +25,7 @@
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local CustomizeRules = require(script.Parent.CustomizeRules)
+local MultPrices = require(script.Parent.MultPrices)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local NewStartLayout = require(script.Parent.NewStartLayout)
 local PadPlaces = require(script.Parent.PadPlaces)
@@ -330,7 +331,7 @@ local function offerFor(
 		target = target,
 		key = key,
 		version = version,
-		price = target.steps[count + 1],
+		price = MultPrices.Floored(target.steps[count + 1]), -- DEC-183 : jamais sous le prix du niveau actuel
 		objectId = objectId,
 		anchor = anchor,
 		ids = ids,

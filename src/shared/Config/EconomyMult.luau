@@ -1,10 +1,12 @@
 --!strict
 -- EconomyMult (Config) : achats qui multiplient la recette (DEC-172 option 1, DEC-173 variante D cas (a) : plafonds actuels, contenu fini vers 1 h 25 ;
 -- paliers 1 à 4 de DEC-171, puis 3 paliers de 12, 12 et 10 achats, un achat toutes les 30 s, remboursement visé 4,5 min ; renaissance et grande montagne plus tard).
--- DEC-181 (2026-12-15, Mathis) : GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_flux_sim.py --write` (le contrôle R5 d'economy_multiplicative_sim
--- compare à cette sortie). €/s = BASE (clients servis/min x dépense, plafonnée par le guichet, monte doucement) x MULTIPLICATEUR. Chaque achat
--- d'un palier porte le MÊME bonus garanti (Gain = Gains[clé]), indépendant du flux ; Jump = saut du plan D(a). Guichet (Léa, Rapidité #1-#4)
--- et téléski (Moteur #4) remontés aux paliers 1 à 3. Les lignes « Calage OBJET PAR OBJET » ci-dessous décrivent l'ancien calage (historique).
+-- DEC-181 / DEC-183 (2026-12-15, Mathis) : GÉNÉRÉ par `py -3 -I -X utf8 tools/validation/economy_flux_sim.py --write` (le contrôle R5
+-- d'economy_multiplicative_sim compare à cette sortie). €/s = BASE (clients servis/min x dépense, plafonnée par le guichet) x MULTIPLICATEUR.
+-- DEC-183 : le bonus garanti d'un achat (Gains[clé]) MONTE d'un achat à l'autre (+4,5 % au 1er, +12 % au dernier, jamais en baisse) ;
+-- les paliers 4 à 7 n'ont plus d'ouvreur : ils s'ouvrent quand OpenShare de leurs achats hors chalet (clés GC: et AC: exclues) du palier
+-- d'avant sont faits, et leur saut Jump est offert à l'ouverture. Les 4 étages du grand chalet (Chalet) multiplient la recette par
+-- Multiplier chacun, vendus à partir de SaleTier ; ils ne bloquent plus rien.
 -- LU PAR PERSONNE pour l'instant (lot 1 : Utilities/MultRules, derrière Features.MultiplicativeBuys).
 --
 -- Modèle : recette client = base du jeu (arrivées x dépense) x produit des bonus. Un palier s'ouvre par son OUVREUR (clé Opener, saut Jump
@@ -29,8 +31,8 @@ local EconomyMult = {
 	Tiers = {
 		{
 			Tier = 1,
-			Jump = 2.08,
-			Gain = 0.04517,
+			Jump = 2.018,
+			Gain = 0.04649,
 			RealGain = 0.1,
 			Purchases = 24,
 			OpenerPrice = 0,
@@ -52,20 +54,20 @@ local EconomyMult = {
 				"UP:Rental/Gear#4", "UP:SmallSpots/Common#4", "UP:WelcomeSign/Ads#7",
 			},
 			Gains = {
-				["UP:WelcomeSign/Ads#5"] = 0.04517, ["UP:WelcomeSign/Transport#5"] = 0.04517, ["CREW:Tickets/Speed#1"] = 0.04517,
-				["UP:WelcomeSign/Partners#3"] = 0.04517, ["BUILD:MulledWineStand"] = 0.04517, ["UP:WelcomeSign/Partners#4"] = 0.04517,
-				["UP:WelcomeSign/Partners#5"] = 0.04517, ["UP:TBar/Motor#4"] = 0.04517, ["BUILD:SkiLockers"] = 0.04517,
-				["BUILD:PhotoSpot"] = 0.04517, ["UP:Rental/Gear#1"] = 0.04517, ["UP:SmallSpots/Common#1"] = 0.04517,
-				["BUILD:KidsSledRun"] = 0.04517, ["CREW:Tickets/Speed#2"] = 0.04517, ["UP:Rental/Gear#2"] = 0.04517,
-				["UP:SmallSpots/Common#2"] = 0.04517, ["UP:Rental/Gear#3"] = 0.04517, ["UP:SmallSpots/Common#3"] = 0.04517,
-				["UP:WelcomeSign/Ads#6"] = 0.04517, ["LVL:Chair#1"] = 0.04517, ["UP:Chair/Sections#1"] = 0.04517,
-				["UP:Rental/Gear#4"] = 0.04517, ["UP:SmallSpots/Common#4"] = 0.04517, ["UP:WelcomeSign/Ads#7"] = 0.04517,
+				["UP:WelcomeSign/Ads#5"] = 0.045, ["UP:WelcomeSign/Transport#5"] = 0.04513, ["CREW:Tickets/Speed#1"] = 0.04525,
+				["UP:WelcomeSign/Partners#3"] = 0.04538, ["BUILD:MulledWineStand"] = 0.04551, ["UP:WelcomeSign/Partners#4"] = 0.04564,
+				["UP:WelcomeSign/Partners#5"] = 0.04577, ["UP:TBar/Motor#4"] = 0.0459, ["BUILD:SkiLockers"] = 0.04603,
+				["BUILD:PhotoSpot"] = 0.04616, ["UP:Rental/Gear#1"] = 0.04629, ["UP:SmallSpots/Common#1"] = 0.04642,
+				["BUILD:KidsSledRun"] = 0.04655, ["CREW:Tickets/Speed#2"] = 0.04668, ["UP:Rental/Gear#2"] = 0.04681,
+				["UP:SmallSpots/Common#2"] = 0.04694, ["UP:Rental/Gear#3"] = 0.04708, ["UP:SmallSpots/Common#3"] = 0.04721,
+				["UP:WelcomeSign/Ads#6"] = 0.04734, ["LVL:Chair#1"] = 0.04748, ["UP:Chair/Sections#1"] = 0.04761,
+				["UP:Rental/Gear#4"] = 0.04775, ["UP:SmallSpots/Common#4"] = 0.04788, ["UP:WelcomeSign/Ads#7"] = 0.04802,
 			},
 		},
 		{
 			Tier = 2,
-			Jump = 1.48,
-			Gain = 0.07409,
+			Jump = 2.62,
+			Gain = 0.04982,
 			RealGain = 0.1,
 			Purchases = 25,
 			OpenerPrice = 665_000,
@@ -89,21 +91,21 @@ local EconomyMult = {
 				"UP:WelcomeSign/Partners#7",
 			},
 			Gains = {
-				["UP:WelcomeSign/Transport#6"] = 0.07409, ["UP:Rental/Gear#5"] = 0.07409, ["UP:WelcomeSign/Ads#8"] = 0.07409,
-				["UP:SmallSpots/Common#5"] = 0.07409, ["UP:WelcomeSign/Transport#7"] = 0.07409, ["UP:Rental/Gear#6"] = 0.07409,
-				["UP:WelcomeSign/Ads#9"] = 0.07409, ["CREW:Tickets/Speed#3"] = 0.07409, ["UP:SmallSpots/Common#6"] = 0.07409,
-				["UP:Rental/Gear#7"] = 0.07409, ["UP:WelcomeSign/Transport#8"] = 0.07409, ["UP:Rental/Gear#8"] = 0.07409,
-				["UP:WelcomeSign/Ads#10"] = 0.07409, ["UP:WelcomeSign/Transport#9"] = 0.07409, ["UP:SmallSpots/Common#7"] = 0.07409,
-				["UP:Rental/Gear#9"] = 0.07409, ["UP:WelcomeSign/Ads#11"] = 0.07409, ["UP:Rental/Gear#10"] = 0.07409,
-				["UP:WelcomeSign/Transport#10"] = 0.07409, ["UP:SmallSpots/Common#8"] = 0.07409, ["UP:WelcomeSign/Partners#6"] = 0.07409,
-				["UP:Rental/Gear#11"] = 0.07409, ["UP:WelcomeSign/Ads#12"] = 0.07409, ["UP:WelcomeSign/Transport#11"] = 0.07409,
-				["UP:WelcomeSign/Partners#7"] = 0.07409,
+				["UP:WelcomeSign/Transport#6"] = 0.04815, ["UP:Rental/Gear#5"] = 0.04829, ["UP:WelcomeSign/Ads#8"] = 0.04842,
+				["UP:SmallSpots/Common#5"] = 0.04856, ["UP:WelcomeSign/Transport#7"] = 0.0487, ["UP:Rental/Gear#6"] = 0.04883,
+				["UP:WelcomeSign/Ads#9"] = 0.04897, ["CREW:Tickets/Speed#3"] = 0.04911, ["UP:SmallSpots/Common#6"] = 0.04925,
+				["UP:Rental/Gear#7"] = 0.04939, ["UP:WelcomeSign/Transport#8"] = 0.04953, ["UP:Rental/Gear#8"] = 0.04967,
+				["UP:WelcomeSign/Ads#10"] = 0.04981, ["UP:WelcomeSign/Transport#9"] = 0.04995, ["UP:SmallSpots/Common#7"] = 0.05009,
+				["UP:Rental/Gear#9"] = 0.05023, ["UP:WelcomeSign/Ads#11"] = 0.05037, ["UP:Rental/Gear#10"] = 0.05052,
+				["UP:WelcomeSign/Transport#10"] = 0.05066, ["UP:SmallSpots/Common#8"] = 0.0508, ["UP:WelcomeSign/Partners#6"] = 0.05094,
+				["UP:Rental/Gear#11"] = 0.05109, ["UP:WelcomeSign/Ads#12"] = 0.05123, ["UP:WelcomeSign/Transport#11"] = 0.05138,
+				["UP:WelcomeSign/Partners#7"] = 0.05152,
 			},
 		},
 		{
 			Tier = 3,
-			Jump = 2.0,
-			Gain = 0.07447,
+			Jump = 2.856,
+			Gain = 0.0547,
 			RealGain = 0.08,
 			Purchases = 41,
 			OpenerPrice = 9_690_000,
@@ -134,30 +136,30 @@ local EconomyMult = {
 				"VIL:Station3", "VIL:Lodge3",
 			},
 			Gains = {
-				["VIL:Gate"] = 0.07447, ["VIL:Station1"] = 0.07447, ["VIL:Shop1"] = 0.07447,
-				["VIL:Lodge1"] = 0.07447, ["VIL:Cafe"] = 0.07447, ["VIL:Rescue"] = 0.07447,
-				["VIL:Fountain"] = 0.07447, ["UP:Rental/Gear#12"] = 0.07447, ["GC:Found"] = 0.07447,
-				["GC:Frame"] = 0.07447, ["UP:SmallSpots/Common#9"] = 0.07447, ["CREW:Tickets/Speed#4"] = 0.07447,
-				["UP:WelcomeSign/Partners#8"] = 0.07447, ["VIL:Station2"] = 0.07447, ["UP:Rental/Gear#13"] = 0.07447,
-				["UP:WelcomeSign/Transport#12"] = 0.07447, ["UP:WelcomeSign/Ads#13"] = 0.07447, ["UP:WelcomeSign/Partners#9"] = 0.07447,
-				["VIL:Rink1"] = 0.07447, ["UP:Rental/Gear#14"] = 0.07447, ["UP:SmallSpots/Common#10"] = 0.07447,
-				["VIL:Lodge2"] = 0.07447, ["V1:School1"] = 0.07447, ["UP:WelcomeSign/Transport#13"] = 0.07447,
-				["UP:WelcomeSign/Partners#10"] = 0.07447, ["UP:WelcomeSign/Ads#14"] = 0.07447, ["UP:Rental/Gear#15"] = 0.07447,
-				["VIL:Shop2"] = 0.07447, ["VIL:XmasTree"] = 0.07447, ["UP:SmallSpots/Common#11"] = 0.07447,
-				["UP:WelcomeSign/Partners#11"] = 0.07447, ["UP:Rental/Gear#16"] = 0.07447, ["UP:WelcomeSign/Transport#14"] = 0.07447,
-				["VIL:Resto1"] = 0.07447, ["UP:WelcomeSign/Ads#15"] = 0.07447, ["UP:WelcomeSign/Partners#12"] = 0.07447,
-				["UP:Rental/Gear#17"] = 0.07447, ["UP:SmallSpots/Common#12"] = 0.07447, ["V1:School2"] = 0.07447,
-				["VIL:Station3"] = 0.07447, ["VIL:Lodge3"] = 0.07447,
+				["VIL:Gate"] = 0.05167, ["VIL:Station1"] = 0.05181, ["VIL:Shop1"] = 0.05196,
+				["VIL:Lodge1"] = 0.05211, ["VIL:Cafe"] = 0.05225, ["VIL:Rescue"] = 0.0524,
+				["VIL:Fountain"] = 0.05255, ["UP:Rental/Gear#12"] = 0.0527, ["GC:Found"] = 0.05285,
+				["GC:Frame"] = 0.053, ["UP:SmallSpots/Common#9"] = 0.05315, ["CREW:Tickets/Speed#4"] = 0.0533,
+				["UP:WelcomeSign/Partners#8"] = 0.05345, ["VIL:Station2"] = 0.0536, ["UP:Rental/Gear#13"] = 0.05375,
+				["UP:WelcomeSign/Transport#12"] = 0.0539, ["UP:WelcomeSign/Ads#13"] = 0.05405, ["UP:WelcomeSign/Partners#9"] = 0.0542,
+				["VIL:Rink1"] = 0.05436, ["UP:Rental/Gear#14"] = 0.05451, ["UP:SmallSpots/Common#10"] = 0.05467,
+				["VIL:Lodge2"] = 0.05482, ["V1:School1"] = 0.05497, ["UP:WelcomeSign/Transport#13"] = 0.05513,
+				["UP:WelcomeSign/Partners#10"] = 0.05529, ["UP:WelcomeSign/Ads#14"] = 0.05544, ["UP:Rental/Gear#15"] = 0.0556,
+				["VIL:Shop2"] = 0.05575, ["VIL:XmasTree"] = 0.05591, ["UP:SmallSpots/Common#11"] = 0.05607,
+				["UP:WelcomeSign/Partners#11"] = 0.05623, ["UP:Rental/Gear#16"] = 0.05639, ["UP:WelcomeSign/Transport#14"] = 0.05655,
+				["VIL:Resto1"] = 0.05671, ["UP:WelcomeSign/Ads#15"] = 0.05687, ["UP:WelcomeSign/Partners#12"] = 0.05703,
+				["UP:Rental/Gear#17"] = 0.05719, ["UP:SmallSpots/Common#12"] = 0.05735, ["V1:School2"] = 0.05751,
+				["VIL:Station3"] = 0.05767, ["VIL:Lodge3"] = 0.05784,
 			},
 		},
 		{
 			Tier = 4,
-			Jump = 1.67,
-			Gain = 0.06062,
+			Jump = 1.078,
+			Gain = 0.06729,
 			RealGain = 0.06,
-			Purchases = 99,
-			OpenerPrice = 421_000_000,
-			Opener = "GC:Ground",
+			Purchases = 90,
+			OpenerPrice = 0,
+			OpenShare = 0.8,
 			Prices = {
 				84_700_000, 90_200_000, 96_100_000, 102_000_000, 109_000_000, 116_000_000,
 				124_000_000, 132_000_000, 141_000_000, 150_000_000, 160_000_000, 170_000_000,
@@ -174,8 +176,6 @@ local EconomyMult = {
 				8_160_000_000, 9_260_000_000, 9_870_000_000, 10_500_000_000, 11_200_000_000, 11_900_000_000,
 				12_700_000_000, 13_600_000_000, 14_400_000_000, 15_400_000_000, 16_400_000_000, 17_500_000_000,
 				18_600_000_000, 19_800_000_000, 21_100_000_000, 22_500_000_000, 24_000_000_000, 25_600_000_000,
-				27_200_000_000, 29_000_000_000, 30_900_000_000, 33_000_000_000, 35_100_000_000, 37_400_000_000,
-				39_900_000_000, 42_500_000_000, 45_300_000_000,
 			},
 			Keys = {
 				"GC:Terrace", "GC:Floors", "UP:WelcomeSign/Partners#13",
@@ -208,102 +208,104 @@ local EconomyMult = {
 				"UP:TBar/Poles#4", "CREW:Bar/Kindness#4", "CREW:Tickets/Kindness#4",
 				"CREW:Bar/Speed#3", "UP:Cafe/Terrace#4", "UP:TBar/Motor#5",
 				"UP:Counter/QueueComfort#4", "UP:TBar/HeatedStation#4", "UP:Counter/Level#1",
-				"LVL:TBar#2", "UP:Chair/Seats#2", "CREW:Rental/Kindness#4",
-				"CREW:Rental/Speed#3", "CREW:Bar/Speed#4", "UP:Cafe/Terrace#5",
-				"UP:TBar/Cable#4", "CREW:Bar/Extra#2", "UP:TBar/Poles#5",
 			},
 			Gains = {
-				["GC:Terrace"] = 0.06062, ["GC:Floors"] = 0.06062, ["UP:WelcomeSign/Partners#13"] = 0.06062,
-				["UP:WelcomeSign/Transport#15"] = 0.06062, ["UP:Rental/Gear#18"] = 0.06062, ["VIL:Inn1"] = 0.06062,
-				["UP:WelcomeSign/Ads#16"] = 0.06062, ["VIL:Bandstand"] = 0.06062, ["UP:SmallSpots/Common#13"] = 0.06062,
-				["UP:WelcomeSign/Partners#14"] = 0.06062, ["VIL:Resto2"] = 0.06062, ["UP:Rental/Gear#19"] = 0.06062,
-				["V1:School3"] = 0.06062, ["V1:Treehouse1"] = 0.06062, ["V1:Treehouse2"] = 0.06062,
-				["VIL:Shop3"] = 0.06062, ["UP:WelcomeSign/Transport#16"] = 0.06062, ["VIL:Inn2"] = 0.06062,
-				["UP:WelcomeSign/Partners#15"] = 0.06062, ["UP:WelcomeSign/Ads#17"] = 0.06062, ["VIL:Rink2"] = 0.06062,
-				["UP:SmallSpots/Common#14"] = 0.06062, ["UP:Rental/Gear#20"] = 0.06062, ["VIL:StreetLights"] = 0.06062,
-				["UP:WelcomeSign/Partners#16"] = 0.06062, ["UP:WelcomeSign/Transport#17"] = 0.06062, ["VIL:Igloo1"] = 0.06062,
-				["UP:Rental/Gear#21"] = 0.06062, ["VIL:Igloo2"] = 0.06062, ["VIL:Inn3"] = 0.06062,
-				["UP:SmallSpots/Common#15"] = 0.06062, ["UP:WelcomeSign/Ads#18"] = 0.06062, ["UP:WelcomeSign/Partners#17"] = 0.06062,
-				["UP:Rental/Gear#22"] = 0.06062, ["UP:WelcomeSign/Transport#18"] = 0.06062, ["UP:WelcomeSign/Partners#18"] = 0.06062,
-				["UP:SmallSpots/Common#16"] = 0.06062, ["UP:Rental/Gear#23"] = 0.06062, ["UP:WelcomeSign/Ads#19"] = 0.06062,
-				["UP:WelcomeSign/Partners#19"] = 0.06062, ["UP:WelcomeSign/Transport#19"] = 0.06062, ["LOT:1"] = 0.06062,
-				["UP:Rental/Gear#24"] = 0.06062, ["UP:WelcomeSign/Partners#20"] = 0.06062, ["UP:WelcomeSign/Ads#20"] = 0.06062,
-				["UP:WelcomeSign/Transport#20"] = 0.06062, ["LOT:2"] = 0.06062, ["LOT:3"] = 0.06062,
-				["LOT:4"] = 0.06062, ["LOT:5"] = 0.06062, ["LOT:6"] = 0.06062,
-				["UP:Counter/QueueComfort#1"] = 0.06062, ["CREW:Tickets/Kindness#1"] = 0.06062, ["UP:TBar/HeatedStation#1"] = 0.06062,
-				["CREW:Bar/Hire"] = 0.06062, ["CREW:Bar/Kindness#1"] = 0.06062, ["V1:AltBar1"] = 0.06062,
-				["V1:AltBar2"] = 0.06062, ["UP:Cafe/Terrace#1"] = 0.06062, ["UP:Counter/QueueComfort#2"] = 0.06062,
-				["CREW:Bar/Kindness#2"] = 0.06062, ["CREW:Rental/Hire"] = 0.06062, ["CREW:Rental/Kindness#1"] = 0.06062,
-				["CREW:Tickets/Kindness#2"] = 0.06062, ["UP:TBar/HeatedStation#2"] = 0.06062, ["UP:Cafe/Terrace#2"] = 0.06062,
-				["CREW:Bar/Speed#1"] = 0.06062, ["CREW:Rental/Kindness#2"] = 0.06062, ["UP:Counter/QueueComfort#3"] = 0.06062,
-				["CREW:Bar/Kindness#3"] = 0.06062, ["CREW:Rental/Speed#1"] = 0.06062, ["CREW:Tickets/Kindness#3"] = 0.06062,
-				["UP:TBar/HeatedStation#3"] = 0.06062, ["UP:Cafe/Terrace#3"] = 0.06062, ["CREW:Bar/Speed#2"] = 0.06062,
-				["CREW:Bar/Extra#1"] = 0.06062, ["CREW:Rental/Kindness#3"] = 0.06062, ["UP:Chair/Seats#1"] = 0.06062,
-				["CREW:Rental/Extra#1"] = 0.06062, ["CREW:Rental/Speed#2"] = 0.06062, ["UP:TBar/Cable#3"] = 0.06062,
-				["UP:TBar/Poles#4"] = 0.06062, ["CREW:Bar/Kindness#4"] = 0.06062, ["CREW:Tickets/Kindness#4"] = 0.06062,
-				["CREW:Bar/Speed#3"] = 0.06062, ["UP:Cafe/Terrace#4"] = 0.06062, ["UP:TBar/Motor#5"] = 0.06062,
-				["UP:Counter/QueueComfort#4"] = 0.06062, ["UP:TBar/HeatedStation#4"] = 0.06062, ["UP:Counter/Level#1"] = 0.06062,
-				["LVL:TBar#2"] = 0.06062, ["UP:Chair/Seats#2"] = 0.06062, ["CREW:Rental/Kindness#4"] = 0.06062,
-				["CREW:Rental/Speed#3"] = 0.06062, ["CREW:Bar/Speed#4"] = 0.06062, ["UP:Cafe/Terrace#5"] = 0.06062,
-				["UP:TBar/Cable#4"] = 0.06062, ["CREW:Bar/Extra#2"] = 0.06062, ["UP:TBar/Poles#5"] = 0.06062,
+				["GC:Terrace"] = 0.058, ["GC:Floors"] = 0.05819, ["UP:WelcomeSign/Partners#13"] = 0.05838,
+				["UP:WelcomeSign/Transport#15"] = 0.05857, ["UP:Rental/Gear#18"] = 0.05876, ["VIL:Inn1"] = 0.05895,
+				["UP:WelcomeSign/Ads#16"] = 0.05914, ["VIL:Bandstand"] = 0.05934, ["UP:SmallSpots/Common#13"] = 0.05953,
+				["UP:WelcomeSign/Partners#14"] = 0.05973, ["VIL:Resto2"] = 0.05992, ["UP:Rental/Gear#19"] = 0.06012,
+				["V1:School3"] = 0.06031, ["V1:Treehouse1"] = 0.06051, ["V1:Treehouse2"] = 0.06071,
+				["VIL:Shop3"] = 0.0609, ["UP:WelcomeSign/Transport#16"] = 0.0611, ["VIL:Inn2"] = 0.0613,
+				["UP:WelcomeSign/Partners#15"] = 0.0615, ["UP:WelcomeSign/Ads#17"] = 0.0617, ["VIL:Rink2"] = 0.0619,
+				["UP:SmallSpots/Common#14"] = 0.06211, ["UP:Rental/Gear#20"] = 0.06231, ["VIL:StreetLights"] = 0.06251,
+				["UP:WelcomeSign/Partners#16"] = 0.06272, ["UP:WelcomeSign/Transport#17"] = 0.06292, ["VIL:Igloo1"] = 0.06313,
+				["UP:Rental/Gear#21"] = 0.06333, ["VIL:Igloo2"] = 0.06354, ["VIL:Inn3"] = 0.06375,
+				["UP:SmallSpots/Common#15"] = 0.06395, ["UP:WelcomeSign/Ads#18"] = 0.06416, ["UP:WelcomeSign/Partners#17"] = 0.06437,
+				["UP:Rental/Gear#22"] = 0.06458, ["UP:WelcomeSign/Transport#18"] = 0.06479, ["UP:WelcomeSign/Partners#18"] = 0.065,
+				["UP:SmallSpots/Common#16"] = 0.06522, ["UP:Rental/Gear#23"] = 0.06543, ["UP:WelcomeSign/Ads#19"] = 0.06564,
+				["UP:WelcomeSign/Partners#19"] = 0.06586, ["UP:WelcomeSign/Transport#19"] = 0.06607, ["LOT:1"] = 0.06629,
+				["UP:Rental/Gear#24"] = 0.0665, ["UP:WelcomeSign/Partners#20"] = 0.06672, ["UP:WelcomeSign/Ads#20"] = 0.06694,
+				["UP:WelcomeSign/Transport#20"] = 0.06716, ["LOT:2"] = 0.06737, ["LOT:3"] = 0.06759,
+				["LOT:4"] = 0.06781, ["LOT:5"] = 0.06804, ["LOT:6"] = 0.06826,
+				["UP:Counter/QueueComfort#1"] = 0.06848, ["CREW:Tickets/Kindness#1"] = 0.0687, ["UP:TBar/HeatedStation#1"] = 0.06893,
+				["CREW:Bar/Hire"] = 0.06915, ["CREW:Bar/Kindness#1"] = 0.06938, ["V1:AltBar1"] = 0.0696,
+				["V1:AltBar2"] = 0.06983, ["UP:Cafe/Terrace#1"] = 0.07006, ["UP:Counter/QueueComfort#2"] = 0.07029,
+				["CREW:Bar/Kindness#2"] = 0.07052, ["CREW:Rental/Hire"] = 0.07075, ["CREW:Rental/Kindness#1"] = 0.07098,
+				["CREW:Tickets/Kindness#2"] = 0.07121, ["UP:TBar/HeatedStation#2"] = 0.07144, ["UP:Cafe/Terrace#2"] = 0.07168,
+				["CREW:Bar/Speed#1"] = 0.07191, ["CREW:Rental/Kindness#2"] = 0.07214, ["UP:Counter/QueueComfort#3"] = 0.07238,
+				["CREW:Bar/Kindness#3"] = 0.07262, ["CREW:Rental/Speed#1"] = 0.07285, ["CREW:Tickets/Kindness#3"] = 0.07309,
+				["UP:TBar/HeatedStation#3"] = 0.07333, ["UP:Cafe/Terrace#3"] = 0.07357, ["CREW:Bar/Speed#2"] = 0.07381,
+				["CREW:Bar/Extra#1"] = 0.07405, ["CREW:Rental/Kindness#3"] = 0.07429, ["UP:Chair/Seats#1"] = 0.07453,
+				["CREW:Rental/Extra#1"] = 0.07478, ["CREW:Rental/Speed#2"] = 0.07502, ["UP:TBar/Cable#3"] = 0.07526,
+				["UP:TBar/Poles#4"] = 0.07551, ["CREW:Bar/Kindness#4"] = 0.07576, ["CREW:Tickets/Kindness#4"] = 0.076,
+				["CREW:Bar/Speed#3"] = 0.07625, ["UP:Cafe/Terrace#4"] = 0.0765, ["UP:TBar/Motor#5"] = 0.07675,
+				["UP:Counter/QueueComfort#4"] = 0.077, ["UP:TBar/HeatedStation#4"] = 0.07725, ["UP:Counter/Level#1"] = 0.0775,
 			},
 		},
 		{
 			Tier = 5,
-			Jump = 1.5,
-			Gain = 0.13725,
+			Jump = 1.08,
+			Gain = 0.07943,
 			RealGain = 0.1111,
-			Purchases = 8,
-			OpenerPrice = 239_000_000_000,
-			Opener = "GC:Roof",
+			Purchases = 14,
+			OpenerPrice = 0,
+			OpenShare = 0.8,
 			Prices = {
-				97_400_000_000, 112_000_000_000, 172_000_000_000, 229_000_000_000, 264_000_000_000, 304_000_000_000,
-				350_000_000_000, 466_000_000_000,
+				27_200_000_000, 29_000_000_000, 30_900_000_000, 33_000_000_000, 35_100_000_000, 37_400_000_000,
+				39_900_000_000, 42_500_000_000, 45_300_000_000, 97_400_000_000, 112_000_000_000, 172_000_000_000,
+				229_000_000_000, 264_000_000_000,
 			},
 			Keys = {
+				"LVL:TBar#2", "UP:Chair/Seats#2", "CREW:Rental/Kindness#4",
+				"CREW:Rental/Speed#3", "CREW:Bar/Speed#4", "UP:Cafe/Terrace#5",
+				"UP:TBar/Cable#4", "CREW:Bar/Extra#2", "UP:TBar/Poles#5",
 				"GC:Spa", "GC:Chimneys", "CREW:Tickets/Extra#2",
-				"UP:Chair/Seats#3", "CREW:Bar/Kindness#5", "CREW:Tickets/Kindness#5",
-				"UP:TBar/Motor#6", "UP:Counter/QueueComfort#5",
+				"UP:Chair/Seats#3", "CREW:Bar/Kindness#5",
 			},
 			Gains = {
-				["GC:Spa"] = 0.13725, ["GC:Chimneys"] = 0.13725, ["CREW:Tickets/Extra#2"] = 0.13725,
-				["UP:Chair/Seats#3"] = 0.13725, ["CREW:Bar/Kindness#5"] = 0.13725, ["CREW:Tickets/Kindness#5"] = 0.13725,
-				["UP:TBar/Motor#6"] = 0.13725, ["UP:Counter/QueueComfort#5"] = 0.13725,
+				["LVL:TBar#2"] = 0.07776, ["UP:Chair/Seats#2"] = 0.07801, ["CREW:Rental/Kindness#4"] = 0.07826,
+				["CREW:Rental/Speed#3"] = 0.07852, ["CREW:Bar/Speed#4"] = 0.07878, ["UP:Cafe/Terrace#5"] = 0.07903,
+				["UP:TBar/Cable#4"] = 0.07929, ["CREW:Bar/Extra#2"] = 0.07955, ["UP:TBar/Poles#5"] = 0.07981,
+				["GC:Spa"] = 0.08007, ["GC:Chimneys"] = 0.08033, ["CREW:Tickets/Extra#2"] = 0.08059,
+				["UP:Chair/Seats#3"] = 0.08085, ["CREW:Bar/Kindness#5"] = 0.08112,
 			},
 		},
 		{
 			Tier = 6,
-			Jump = 1.5,
-			Gain = 0.08588,
+			Jump = 1.08,
+			Gain = 0.08327,
 			RealGain = 0.1111,
-			Purchases = 12,
-			OpenerPrice = 1_270_000_000_000,
-			Opener = "GC:Lounge",
+			Purchases = 15,
+			OpenerPrice = 0,
+			OpenShare = 0.8,
 			Prices = {
-				517_000_000_000, 596_000_000_000, 688_000_000_000, 793_000_000_000, 914_000_000_000, 1_050_000_000_000,
-				1_210_000_000_000, 1_400_000_000_000, 1_610_000_000_000, 1_860_000_000_000, 2_150_000_000_000, 2_470_000_000_000,
+				304_000_000_000, 350_000_000_000, 466_000_000_000, 517_000_000_000, 596_000_000_000, 688_000_000_000,
+				793_000_000_000, 914_000_000_000, 1_050_000_000_000, 1_210_000_000_000, 1_400_000_000_000, 1_610_000_000_000,
+				1_860_000_000_000, 2_150_000_000_000, 2_470_000_000_000,
 			},
 			Keys = {
+				"CREW:Tickets/Kindness#5", "UP:TBar/Motor#6", "UP:Counter/QueueComfort#5",
 				"V1:Hotel1", "V1:Hotel2", "V1:Hotel3",
 				"GC:Glass", "UP:TBar/HeatedStation#5", "CREW:Rental/Extra#2",
 				"CREW:Tickets/Extra#3", "CREW:Rental/Speed#4", "CREW:Rental/Kindness#5",
 				"UP:Chair/Seats#4", "UP:Cafe/Terrace#6", "CREW:Bar/Speed#5",
 			},
 			Gains = {
-				["V1:Hotel1"] = 0.08588, ["V1:Hotel2"] = 0.08588, ["V1:Hotel3"] = 0.08588,
-				["GC:Glass"] = 0.08588, ["UP:TBar/HeatedStation#5"] = 0.08588, ["CREW:Rental/Extra#2"] = 0.08588,
-				["CREW:Tickets/Extra#3"] = 0.08588, ["CREW:Rental/Speed#4"] = 0.08588, ["CREW:Rental/Kindness#5"] = 0.08588,
-				["UP:Chair/Seats#4"] = 0.08588, ["UP:Cafe/Terrace#6"] = 0.08588, ["CREW:Bar/Speed#5"] = 0.08588,
+				["CREW:Tickets/Kindness#5"] = 0.08138, ["UP:TBar/Motor#6"] = 0.08165, ["UP:Counter/QueueComfort#5"] = 0.08192,
+				["V1:Hotel1"] = 0.08218, ["V1:Hotel2"] = 0.08245, ["V1:Hotel3"] = 0.08272,
+				["GC:Glass"] = 0.08299, ["UP:TBar/HeatedStation#5"] = 0.08326, ["CREW:Rental/Extra#2"] = 0.08353,
+				["CREW:Tickets/Extra#3"] = 0.0838, ["CREW:Rental/Speed#4"] = 0.08408, ["CREW:Rental/Kindness#5"] = 0.08435,
+				["UP:Chair/Seats#4"] = 0.08463, ["UP:Cafe/Terrace#6"] = 0.0849, ["CREW:Bar/Speed#5"] = 0.08518,
 			},
 		},
 		{
 			Tier = 7,
-			Jump = 1.5,
-			Gain = 0.1111,
+			Jump = 1.248,
+			Gain = 0.08672,
 			RealGain = 0.1111,
 			Purchases = 10,
-			OpenerPrice = 6_730_000_000_000,
-			Opener = "GC:Suite",
+			OpenerPrice = 0,
+			OpenShare = 0.8,
 			Prices = {
 				2_750_000_000_000, 3_190_000_000_000, 3_710_000_000_000, 4_310_000_000_000, 5_010_000_000_000, 5_830_000_000_000,
 				6_770_000_000_000, 7_870_000_000_000, 9_150_000_000_000, 10_600_000_000_000,
@@ -315,25 +317,34 @@ local EconomyMult = {
 				"AC:Lake#3",
 			},
 			Gains = {
-				["AC:Refuge#1"] = 0.1111, ["AC:Refuge#2"] = 0.1111, ["AC:Refuge#3"] = 0.1111,
-				["AC:Refuge#4"] = 0.1111, ["AC:Refuge#5"] = 0.1111, ["AC:Refuge#6"] = 0.1111,
-				["AC:Refuge#7"] = 0.1111, ["AC:Lake#1"] = 0.1111, ["AC:Lake#2"] = 0.1111,
-				["AC:Lake#3"] = 0.1111,
+				["AC:Refuge#1"] = 0.08546, ["AC:Refuge#2"] = 0.08574, ["AC:Refuge#3"] = 0.08602,
+				["AC:Refuge#4"] = 0.0863, ["AC:Refuge#5"] = 0.08658, ["AC:Refuge#6"] = 0.08686,
+				["AC:Refuge#7"] = 0.08714, ["AC:Lake#1"] = 0.08743, ["AC:Lake#2"] = 0.08771,
+				["AC:Lake#3"] = 0.088,
 			},
 		},
+	},
+	Chalet = { -- DEC-183 : étages du grand chalet (achats « de rêve », hors du chemin obligatoire)
+		{ Key = "GC:Ground", Price = 233_000_000, Multiplier = 1.5, SaleTier = 3 },
+		{ Key = "GC:Roof", Price = 19_200_000_000, Multiplier = 1.5, SaleTier = 4 },
+		{ Key = "GC:Lounge", Price = 1_500_000_000_000, Multiplier = 1.5, SaleTier = 5 },
+		{ Key = "GC:Suite", Price = 25_000_000_000_000, Multiplier = 1.5, SaleTier = 7 },
 	},
 }
 
 -- Contrôles de forme au chargement (un échec casse le require).
-local previousPrice = 0
 local seenKeys: { [string]: boolean } = {}
+local previousGain = 0
 for _, tier in EconomyMult.Tiers do
 	assert(#tier.Prices == tier.Purchases and #tier.Keys == tier.Purchases, "[Config.EconomyMult] nombre de prix ou de clés")
-	assert(tier.Jump > 1 and tier.Gain > 0, "[Config.EconomyMult] saut ou gain")
-	assert(tier.OpenerPrice >= previousPrice, "[Config.EconomyMult] ouvreur décroissant")
-	previousPrice = tier.OpenerPrice
-	assert(not seenKeys[tier.Opener], "[Config.EconomyMult] clé en double (ouvreur)")
-	seenKeys[tier.Opener] = true
+	assert(tier.Jump >= 1 and tier.Gain > 0, "[Config.EconomyMult] saut ou gain")
+	assert((tier.Opener ~= nil) ~= (tier.OpenShare ~= nil), "[Config.EconomyMult] ouvreur OU part d'achats")
+	if tier.Opener then
+		assert(not seenKeys[tier.Opener], "[Config.EconomyMult] clé en double (ouvreur)")
+		seenKeys[tier.Opener] = true
+	else
+		assert(tier.OpenShare > 0 and tier.OpenShare <= 1, "[Config.EconomyMult] part d'ouverture")
+	end
 	local last = 0
 	for index, price in tier.Prices do
 		assert(price >= last and price <= EconomyMult.MaxPrice and math.floor(price) == price, "[Config.EconomyMult] prix")
@@ -341,8 +352,14 @@ for _, tier in EconomyMult.Tiers do
 		local key = tier.Keys[index]
 		assert(not seenKeys[key], "[Config.EconomyMult] clé en double")
 		seenKeys[key] = true
-		assert(tier.Gains[key] ~= nil and tier.Gains[key] >= 0, "[Config.EconomyMult] gain de la clé")
+		local gain = tier.Gains[key]
+		assert(gain ~= nil and gain >= previousGain, "[Config.EconomyMult] gain de la clé (DEC-183 : jamais en baisse)")
+		previousGain = gain
 	end
+end
+for _, floor in EconomyMult.Chalet do
+	assert(not seenKeys[floor.Key] and floor.Price > 0 and floor.Multiplier > 1, "[Config.EconomyMult] étage du chalet")
+	seenKeys[floor.Key] = true
 end
 
 local function deepFreeze<T>(value: T): T
