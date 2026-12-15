@@ -1500,6 +1500,10 @@ def main_dec172(write, variant=False):
     print("=====================================================================================================")
     cfg = gen_objects()
     text = render_objects(cfg)
+    # DEC-181 (2026-12-15) : la Config écrite est celle d'economy_flux_sim (bonus garantis par palier, guichet et téléski au début) ;
+    # R5 compare à SA sortie, --write passe par lui. Les contrôles ci-dessous restent ceux de l'ancien calage (historique).
+    import economy_flux_sim as _flux
+    text = _flux.build_text(_flux.build_cfg(cfg))
     path = mult_path()
     if write:
         with open(path, "w", encoding="utf-8", newline="\n") as f:

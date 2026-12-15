@@ -175,6 +175,20 @@ function VisitorRules.ClampReputation(value: number): number
 end
 
 -- GDD : (2 + 0,04 x réputation) visiteurs par minute.
+-- DEC-181 (2026-12-15) : arrivées (`flow` au fil de l'eau, `all` = flow + navettes) ramenées au débit du guichet
+-- `counterRate` (clients/min) : la part au-delà ne vient pas. Les navettes perdent leur part au prorata. Débit nul ou
+-- invalide : rien ne change (guichet pas encore tenu). Renvoie (flow, all), jamais négatifs.
+function VisitorRules.CapArrivalsToCounter(flow: number, all: number, counterRate: number): (number, number)
+	if not (counterRate == counterRate and counterRate > 0 and counterRate < math.huge) then
+		return flow, all
+	end
+	if all <= counterRate or all <= 0 then
+		return flow, all
+	end
+	local scale = counterRate / all
+	return math.max(0, flow * scale), counterRate
+end
+
 function VisitorRules.ArrivalsPerMinute(reputation: number): number
 	return V.ArrivalBasePerMinute + V.ArrivalPerReputation * reputation
 end

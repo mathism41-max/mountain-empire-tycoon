@@ -269,4 +269,44 @@ return function(test: TestKit.TestFn)
 			True(math.abs(party / after - 2) < 0.02, `Fête : ×{party / after} au lieu de ×2`)
 		end
 	)
+
+	-- DEC-181 (recalage du 15/12, Mathis) : arrivées plafonnées au guichet, bonus garantis, guichet et téléski au palier 1.
+	test(
+		"DEC-181 : arrivées ramenées au débit du guichet, navettes au prorata, guichet pas tenu : rien ne change",
+		function()
+			local flow, all = VisitorRules.CapArrivalsToCounter(40, 50, 25)
+			True(math.abs(all - 25) < 1e-9 and math.abs(flow - 20) < 1e-9, `plafond : {flow} / {all}`)
+			flow, all = VisitorRules.CapArrivalsToCounter(10, 12, 25)
+			Equal(flow, 10)
+			Equal(all, 12)
+			flow, all = VisitorRules.CapArrivalsToCounter(40, 50, 0)
+			Equal(flow, 40)
+			Equal(all, 50)
+			flow, all = VisitorRules.CapArrivalsToCounter(40, 50, 0 / 0)
+			Equal(all, 50)
+		end
+	)
+
+	test("DEC-181 : aucun achat de l'échelle à +0 %, un seul bonus par palier", function()
+		for _, tier in EconomyMult.Tiers do
+			for _, key in tier.Keys do
+				local gain = tier.Gains[key]
+				True(gain >= 0.03, `palier {tier.Tier} {key} : +{gain * 100} %`)
+				True(math.abs(gain - tier.Gain) < 1e-9, `palier {tier.Tier} {key} : bonus différent du palier`)
+			end
+		end
+	end)
+
+	test(
+		"DEC-181 : une amélioration du guichet (Rapidité de Léa) et du téléski (Moteur) dès le palier 1",
+		function()
+			local first = EconomyMult.Tiers[1]
+			local has: { [string]: boolean } = {}
+			for _, key in first.Keys do
+				has[key] = true
+			end
+			True(has["CREW:Tickets/Speed#1"] == true, "Rapidité #1 de Léa au palier 1")
+			True(has["UP:TBar/Motor#4"] == true, "Moteur #4 du téléski au palier 1")
+		end
+	)
 end

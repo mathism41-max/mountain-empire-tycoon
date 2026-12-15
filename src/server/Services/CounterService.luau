@@ -919,6 +919,9 @@ local function serveByHand(player: Player)
 end
 
 local function forgetAuto(player: Player)
+	if autoInside[player] then
+		VisitorService.SetPlayerServeRate(player, 0)
+	end
 	autoInside[player] = nil
 	autoIdle[player] = nil
 	autoEmptyUntil[player] = nil
@@ -941,6 +944,7 @@ local function autoStep(player: Player, state: Built, now: number)
 	local idle = AutoServeRules.Track(autoIdle[player], feet, now)
 	autoIdle[player] = idle
 	local interval = AutoServeRules.Interval(idle, now)
+	VisitorService.SetPlayerServeRate(player, 60 / interval) -- DEC-181 : plafond des arrivées = Léa + le joueur
 	setIfChanged(state.counter, "AutoServeSlow", interval > AutoServeRules.Seconds)
 	if AutoServeRules.Due(lastServeAt[player], now, interval) and now >= (autoEmptyUntil[player] or 0) then
 		local served = serveOne(player, function(lastAt: number?): number

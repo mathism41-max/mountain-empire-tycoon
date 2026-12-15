@@ -47,6 +47,7 @@
 --
 -- API publique (serveur seulement) :
 --   VisitorService.GetDebugState(player): { [string]: any }?   -- état agrégé (MET_Debug "Visitors")
+--   VisitorService.SetPlayerServeRate(player, n)               -- DEC-181 : clients/min encaissés par le joueur (CounterService)
 --   VisitorService.SetTimeScale(n): (boolean, number)           -- Studio ; renvoie (accepté, valeur en cours)
 --   VisitorService.GetTimeScale(): number
 --   VisitorService.SetReputation(player, value): boolean        -- Studio (MET_Debug "Reputation")
@@ -125,6 +126,7 @@ local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
+local MultPrices = require(Shared.Utilities.MultPrices)
 local MultRules = require(Shared.Utilities.MultRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -297,6 +299,19 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 	local upgradeArrivals = UpgradeRules.Effect(upgrades, "Arrivals")
 	local flow = UpgradeRules.ArrivalsPerMinute(upgradeArrivals, flowTree, env.attract or 1)
 	local all = UpgradeRules.ArrivalsPerMinute(upgradeArrivals, flowTree + shuttleTree, env.attract or 1)
+	local staffPerMinute = CrewRules.PostRate(
+		"Tickets",
+		tickets,
+		UpgradeRules.Effect(upgrades, "CounterSpeed"),
+		tree.StaffSpeed or 0,
+		nil,
+		tree.CounterHelper -- ACC_06 : le saisonnier (0,30 caissier, seulement si le guichet est tenu)
+	)
+	-- DEC-181 (recalage du 15/12) : jamais plus d'arrivées que le guichet ne peut en servir (file géante, réputation qui baisse,
+	-- €/s qui descendent après un achat). Seulement économie multiplicative allumée et guichet tenu (Léa embauchée).
+	if everHired and MultPrices.Enabled() then
+		flow, all = VisitorRules.CapArrivalsToCounter(flow, all, staffPerMinute + (playerServeRate[player] or 0))
+	end
 	local vehicles: { string } = {}
 	if SkillTreeRules.HasRule(skills, "ClubShuttle") then
 		table.insert(vehicles, "ClubShuttle")
@@ -327,14 +342,7 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 				and rentalSpec.OfferPrice
 			then { kind = "_TreePack", sharePoints = tree.RentalPackShare, priceCents = rentalSpec.OfferPrice }
 			else nil,
-		staffPerMinute = CrewRules.PostRate(
-			"Tickets",
-			tickets,
-			UpgradeRules.Effect(upgrades, "CounterSpeed"),
-			tree.StaffSpeed or 0,
-			nil,
-			tree.CounterHelper -- ACC_06 : le saisonnier (0,30 caissier, seulement si le guichet est tenu)
-		),
+		staffPerMinute = staffPerMinute,
 		patienceSeconds = CrewRules.CounterPatience({
 			everHired = everHired,
 			neverLeaves = neverLeaves,
@@ -363,6 +371,9 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 end
 
 local sims: { [Player]: Sim } = {}
+-- DEC-181 : clients/min encaissés par le joueur derrière le guichet (CounterService.autoStep, 0 hors de la zone). Ils
+-- s'ajoutent au débit de Léa pour plafonner les arrivées : farmer derrière le guichet reste payant (DEC-179).
+local playerServeRate: { [Player]: number } = {}
 local anomalies: { [string]: number } = {}
 local warned: { [string]: boolean } = {}
 local timeScale = 1
@@ -1123,6 +1134,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 end
 
 local function onPlayerRemoving(player: Player)
+	playerServeRate[player] = nil
 	sims[player] = nil
 end
 
@@ -1142,6 +1154,15 @@ local function padSecondsOf(data: PlayerData, startedAt: number): { [string]: nu
 		end
 	end
 	return out
+end
+
+-- DEC-181 : débit d'encaissement du joueur (clients/min) annoncé par CounterService ; nombre invalide ou <= 0 : efface.
+function VisitorService.SetPlayerServeRate(player: Player, perMinute: number)
+	playerServeRate[player] = if perMinute == perMinute
+			and perMinute > 0
+			and perMinute < math.huge
+		then perMinute
+		else nil
 end
 
 function VisitorService.GetDebugState(player: Player): { [string]: any }?
