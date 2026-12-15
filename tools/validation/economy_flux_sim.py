@@ -240,7 +240,9 @@ MAX_PRICE = 25_000_000_000_000  # EconomyMult.MaxPrice
 # (clé, palier où il est vendu et acheté dans la simulation, rang d'insertion dans ce palier : après ses prérequis)
 # DEC-183 (relecture du 15/12) : le toit passe du rang 50 au rang 25 du palier 4 : le x1,5 tombe au milieu du palier 4 (le
 # creux 30 min -> 1 h disparaît, F2 revient dans x/÷ 2).
-CHALET = (("GC:Ground", 3, 25), ("GC:Roof", 4, 25), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
+# DEC-184 : rez-de-chaussée au rang 20 du palier 3 et toit au rang 15 du palier 4 (le palier 3 s'ouvre un peu plus tard).
+CHALET = (("GC:Ground", 3, 20), ("GC:Roof", 4, 15), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
+CARRY_2_TO_3 = 1.5  # DEC-184 : saut déplacé du palier 2 vers le palier 3 (réglé pour retrouver la vitesse publiée)
 PAYBACK_MAX_MIN = 6.9  # aucun achat de l'échelle ne demande plus de 7 min de recette pour se rembourser (F5, joueur moyen)
 
 
@@ -331,6 +333,10 @@ def calibrate_cfg(cfg):
         if t["tier"] in SHARE_OPENED:
             t["opener_key"] = None
             t["opener"] = 0
+    # DEC-184 : une part du saut du palier 2 passe au palier 3 (début aussi lent que la version publiée, 17 min ~13,6 k €/s).
+    tiers = {t["tier"]: t for t in cfg["tiers"]}
+    tiers[2]["jump"] = round(tiers[2]["jump"] / CARRY_2_TO_3, 3)
+    tiers[3]["jump"] = round(tiers[3]["jump"] * CARRY_2_TO_3, 3)
     cfg["chalet"] = [dict(key=k, tier=tier, rank=rank, price=1) for k, tier, rank in CHALET]
     for _ in range(6):  # prix des étages : CHALET_MINUTES minutes de recette à leur heure (joueur moyen), stable en 2-3 tours
         o = simulate_cfg(cfg, 8.0, 1.0)
@@ -590,9 +596,8 @@ def main_cfg(write):
     print("sans fête (rapide)    : " + "  ".join(f"{fmt(v):>9}" for v in nf))
     # contrôles (seuils écrits avant l'exécution, 2026-12-15)
     ok = []
-    # DEC-183 : la rampe donne des achats plus petits au début, les sauts du télésiège (sections 2 et 3) plus gros : le milieu
-    # des paliers 2-3 passe au-dessus du plan (les fins de palier, elles, restent sur le plan). Tolérances revues le 15/12.
-    ok.append(("F1 sans fête, 17 min dans 14,6 k -25 % / +70 %", 0.75 <= nf[2] / 14600 <= 1.7))
+    # DEC-184 (Mathis, 15/12 20 h 37) : début à la vitesse de la version publiée : tolérance d'origine rétablie.
+    ok.append(("F1 sans fête, 17 min dans 14,6 k +-25 %", abs(nf[2] / 14600 - 1) <= 0.25))
     # DEC-183 : tolérance d'origine (x/÷ 2) rétablie le 15/12 : le toit du chalet (x1,5) au milieu du palier 4 comble le creux.
     ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 2", 0.5 <= nf[4] / 1.4e9 <= 2.0))
     mid = res[1]

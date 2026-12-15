@@ -66,7 +66,7 @@ local EconomyMult = {
 		},
 		{
 			Tier = 2,
-			Jump = 2.62,
+			Jump = 1.747,
 			Gain = 0.04982,
 			RealGain = 0.1,
 			Purchases = 25,
@@ -75,9 +75,9 @@ local EconomyMult = {
 			Prices = {
 				171_000, 191_000, 214_000, 239_000, 268_000, 300_000,
 				335_000, 354_000, 375_000, 420_000, 469_000, 525_000,
-				588_000, 658_000, 736_000, 823_000, 921_000, 1_030_000,
-				1_150_000, 1_290_000, 1_440_000, 1_620_000, 1_810_000, 2_020_000,
-				2_180_000,
+				588_000, 658_000, 736_000, 823_000, 921_000, 1_010_000,
+				1_060_000, 1_120_000, 1_180_000, 1_240_000, 1_310_000, 1_380_000,
+				1_460_000,
 			},
 			Keys = {
 				"UP:WelcomeSign/Transport#6", "UP:Rental/Gear#5", "UP:WelcomeSign/Ads#8",
@@ -104,7 +104,7 @@ local EconomyMult = {
 		},
 		{
 			Tier = 3,
-			Jump = 2.856,
+			Jump = 4.284,
 			Gain = 0.0547,
 			RealGain = 0.08,
 			Purchases = 41,
@@ -325,8 +325,8 @@ local EconomyMult = {
 		},
 	},
 	Chalet = { -- DEC-183 : étages du grand chalet (achats « de rêve », hors du chemin obligatoire)
-		{ Key = "GC:Ground", Price = 233_000_000, Multiplier = 1.5, SaleTier = 3 },
-		{ Key = "GC:Roof", Price = 3_930_000_000, Multiplier = 1.5, SaleTier = 4 },
+		{ Key = "GC:Ground", Price = 178_000_000, Multiplier = 1.5, SaleTier = 3 },
+		{ Key = "GC:Roof", Price = 2_160_000_000, Multiplier = 1.5, SaleTier = 4 },
 		{ Key = "GC:Lounge", Price = 1_500_000_000_000, Multiplier = 1.5, SaleTier = 5 },
 		{ Key = "GC:Suite", Price = 25_000_000_000_000, Multiplier = 1.5, SaleTier = 7 },
 	},

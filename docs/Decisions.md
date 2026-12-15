@@ -1650,3 +1650,10 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - **Verrous par clients** : gardés, prix sur la courbe, progression écrite « 2 419 / 20 000 clients » (Guide, plaques, Village).
 - **Gains hors ligne** : la référence suit la vraie recette (plus le plafond de l'ancienne courbe B : 4,5 M pour 15 min devient ~430 M au même moment).
 - Simulateur `economy_flux_sim.py` : F1 à F10 OK. Relecture du 15/12 : F2 (1 h) et F5 (7 min) remis à leurs seuils d'origine : toit du chalet au milieu du palier 4 (rang 25, 3,93 Md €) et prix de fin de palier ramenés à 7 min de remboursement au plus (`cap_paybacks`). Restent élargis, à présenter au créateur : F1 (17 min : début ~2x plus rapide, +58 % sans fête) et F3 (1re fête x3,8 au lieu de x4 mini). Joueur moyen : 17 min 66 k, 1 h 2,1 Md €/s, fin 1 h 23. Tests : 2649 réussis, 0 échec.
+
+## DEC-184 — Début à la vitesse de la version publiée (2026-12-15, 20 h 37, choix du créateur sur une carte)
+Rémi et un autre testeur trouvent la version publiée (9826a821) déjà un peu trop rapide au début. Choix de Mathis : « Annuler le 2×, même vitesse » ; le réglage fin viendra après les chantiers.
+- Le saut du palier 2 (section 2 du télésiège) passe de ×2,62 à ×1,75, et celui du palier 3 (section 3) de ×2,86 à ×4,28 (`CARRY_2_TO_3` = 1,5) ; les bonus en rampe de DEC-183 ne changent pas (jamais en baisse).
+- Rez-de-chaussée du chalet au rang 20 du palier 3 (178 M €), toit au rang 15 du palier 4 (2,16 Md €).
+- Joueur rapide sans fête : 14,1 k €/s à 17 min (version publiée 13,6 k) ; joueur moyen : 30,8 k (publiée 33,1 k), 1 h 1,47 Md, fin 1 h 24. Vers 30 min : 0,99 M €/s (publiée 1,59 M), un peu plus lent.
+- Simulateur : F1 à F10 OK, F1 remis à ±25 % (seuil d'origine). Seul écart encore élargi : F3 (1re fête ×3,8 au lieu de ×4 au moins). Tests : 2649 réussis, 0 échec.
