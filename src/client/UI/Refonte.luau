@@ -1301,6 +1301,11 @@ function Refonte.Init(dependencies: Deps)
 		guideAllows = function(padId: string, position: Vector3): boolean
 			return Components.call(summit, "GuideAllows", padId, position) == true
 		end,
+		-- DEC-181 : « Y aller » d'un menu d'amélioration bloqué (UI/UpgradePanel, UI/NextStepRules).
+		openStationTab = function(tabName: string)
+			StationMenu.Open(tabName)
+		end,
+		onBuild = deps.onBuild,
 	}
 	RefonteHud.Init({
 		input = deps.input,

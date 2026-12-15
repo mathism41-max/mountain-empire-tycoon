@@ -87,6 +87,8 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local MultPop = require(script.Parent:WaitForChild("MultPop"))
+local NextStepRules = require(script.Parent:WaitForChild("NextStepRules"))
+local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
@@ -129,6 +131,8 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 	onColors: ((id: number, kind: string) -> boolean)?, -- B6 : nuancier de l'objet (UiController.OpenColors)
+	openStationTab: ((tabName: string) -> ())?, -- DEC-181 : « Y aller » vers Ma station (onglet Équipe)
+	onBuild: (() -> ())?, -- DEC-181 : « Y aller » vers la construction (poser le télésiège)
 }
 
 -- `stepKind` / `stepId` : cible des pastilles (le bâtiment lui-même, ou l'installation fixe partagée d'un petit endroit).
@@ -194,6 +198,8 @@ local helpText: TextLabel
 -- DEC-166 : carte verrouillée « ? », dernier plan rendu (et son objet) pour savoir ce qu'un achat vient de dévoiler,
 -- et écoute de l'attribut Steps de l'objet ouvert (la réponse du serveur arrive parfois avant la pastille).
 local mysteryCard: Frame
+local nextGo: TextButton -- DEC-181 : « Y aller » de la carte « Pour aller plus loin » (menu bloqué seulement)
+local nextStep: NextStepRules.Step? = nil -- étape affichée (nil : carte « ? » d'avant)
 local lastPlan: UpgradeRevealRules.Plan? = nil
 local lastPlanKey: string? = nil
 local stepsConn: RBXScriptConnection? = nil
@@ -484,6 +490,9 @@ local function firstBuyable(): GuiObject?
 	if levelUp.Visible and levelUp.Selectable then
 		return levelUp
 	end
+	if nextGo and nextGo.Visible then
+		return nextGo
+	end
 	if colorsButton.Visible then
 		return colorsButton
 	end
@@ -648,6 +657,128 @@ local function watch(target: Target?)
 	end
 end
 
+-- DEC-181 : « Y aller » ouvre Ma station ou la construction un peu après la fermeture du menu (sinon refusé : fenêtre
+-- encore comptée ouverte).
+local NEXT_STEP_DELAY = 0.4
+
+-- DEC-181 : étape « Pour aller plus loin » d'un menu bloqué (nil : aucune).
+local function nextStepFor(target: Target, openTier: number?): NextStepRules.Step?
+	local crew = RefonteView.Crew().Tickets
+	local hasChair = false
+	for _, other in targets() do
+		if other.kind == "Chair" then
+			hasChair = true
+			break
+		end
+	end
+	return NextStepRules.For({
+		tier = openTier,
+		kind = target.kind,
+		hasChair = hasChair,
+		leaHired = crew ~= nil and crew.hired,
+		leaSpeed = if crew then crew.Speed else 0,
+		sellable = function(key: string): boolean
+			return MultPrices.Sellable(key, openTier)
+		end,
+	})
+end
+
+local function summitPad(block: string): string?
+	for _, entry in PadGuide.List() do
+		if string.match(entry.id, "^Summit_" .. block .. "_") then
+			return entry.id
+		end
+	end
+	return nil
+end
+
+local function nextStepText(step: NextStepRules.Step): string
+	local N = U.NextStep
+	if step.action == "Crew" then
+		return N.Crew
+	elseif step.action == "Build" then
+		return N.Build
+	elseif step.action == "Chair" then
+		return Strings.Fill(N.Chair, { n = step.n or 2 })
+	elseif step.action == "Pad" and step.block then
+		local blocks = (Strings.Summit :: any).Blocks
+		return Strings.Fill(N.Pad, { name = if blocks then blocks[step.block] or step.block else step.block })
+	end
+	return N.Other
+end
+
+-- Habille la carte sous les lignes : « Pour aller plus loin » (étape) ou la carte « ? » d'avant (nil).
+local function setNextCard(step: NextStepRules.Step?)
+	local mark = mysteryCard:FindFirstChild("Mark") :: TextLabel?
+	local title = mysteryCard:FindFirstChild("Title") :: TextLabel?
+	local hint = mysteryCard:FindFirstChild("Hint") :: TextLabel?
+	if mark == nil or title == nil or hint == nil then
+		return
+	end
+	if step then
+		mark.Text = U.NextStep.Mark
+		title.Text = U.NextStep.Title
+		hint.Text = nextStepText(step)
+		hint.Size = UDim2.new(1, -(64 + 150), 0, 24)
+	else
+		mark.Text = U.Reveal.Mystery
+		title.Text = U.Reveal.MysteryTitle
+		hint.Text = U.Reveal.MysteryHint
+		hint.Size = UDim2.new(1, -64, 0, 24)
+	end
+end
+
+-- « Y aller » : Équipe de Ma station, construction, repère sur le télésiège ou sur la plaque du bloc du chalet.
+local function goNextStep()
+	local step = nextStep
+	if step == nil then
+		return
+	end
+	local done = false
+	if step.action == "Crew" and deps.openStationTab then
+		local openTab = deps.openStationTab
+		UpgradePanel.Close()
+		-- Après la fermeture (le blocage des fenêtres se relit au battement suivant de Refonte).
+		task.delay(NEXT_STEP_DELAY, function()
+			openTab("Crew")
+		end)
+		done = true
+	elseif step.action == "Build" and deps.onBuild then
+		local openBuild = deps.onBuild
+		UpgradePanel.Close()
+		task.delay(NEXT_STEP_DELAY, openBuild)
+		done = true
+	elseif step.action == "Chair" then
+		for _, other in targets() do
+			if other.kind == "Chair" then
+				done = PadGuide.PinPoint(
+					"NextStep:Chair",
+					(U.Kinds :: any).Chair or "Télésiège",
+					other.position,
+					"Lift"
+				)
+				break
+			end
+		end
+	elseif step.action == "Pad" and step.block then
+		local padId = summitPad(step.block)
+		done = padId ~= nil and PadGuide.Pin(padId)
+		if not done then
+			Feedback.Play("Refuse", { gui = nextGo })
+			Components.call(deps.hud, "Refuse", U.NextStep.Summit)
+			return
+		end
+	end
+	if done then
+		Feedback.Play("UiConfirm")
+		if step.action == "Chair" or step.action == "Pad" then
+			UpgradePanel.Close()
+		end
+	else
+		Feedback.Play("Refuse", { gui = nextGo })
+	end
+end
+
 function render()
 	local target = current
 	local win = window
@@ -708,6 +839,7 @@ function render()
 	local mult = multViewFor(target, secondary) -- lot 5 : nil drapeau éteint (rien ne change)
 	local openTier = openTierFor(secondary) -- test PS5 du 14/12 : clés d'un palier fermé cachées
 	local slot = 0
+	local buyableRows = 0
 	for index, row in rows do
 		local line = spec.lines[index]
 		local linePlan: UpgradeRevealRules.LinePlan? = if line then plan.lines[index] else nil
@@ -790,6 +922,7 @@ function render()
 					else "🔒 " .. Strings.Fill(Strings.Refonte.Crew.Level, { level = line.minLevel or 2 })
 				row.buy.BackgroundColor3 = B.Off
 			elseif ok and price then
+				buyableRows += 1 -- DEC-181 : au moins une pastille achetable (au palier ouvert)
 				row.buy.Text = RefonteView.MoneyShort(price)
 				row.buy.BackgroundColor3 = if cents >= price then B.Go else B.Off
 				row.ready = cents >= price
@@ -826,9 +959,21 @@ function render()
 			row.effect.Text = multText
 		end
 	end
-	-- Carte verrouillée « ? » sous les lignes (jamais sélectionnable), puis Coup de feu / aide de la dameuse.
-	local mysteryShown = plan.mystery ~= nil and slot < MAX_LINES
+	-- DEC-181 (décision 3 du créateur) : rien d'achetable au palier ouvert (ni pastille ni niveau) : la carte devient
+	-- « Pour aller plus loin : … » avec « Y aller » (une seule étape, UI/NextStepRules). Sinon, carte « ? » d'avant.
+	local blocked = MultPrices.Enabled() and openTier ~= nil and not secondary and buyableRows == 0
+	if blocked then
+		local nl, nlFull = UpgradeRules.NextLevel(spec, lines, level)
+		if nl ~= nil and nlFull and MultPrices.Sellable(levelKeyOf(target, nl, level), openTier) then
+			blocked = false
+		end
+	end
+	nextStep = if blocked then nextStepFor(target, openTier) else nil
+	setNextCard(nextStep)
+	local mysteryShown = (plan.mystery ~= nil or nextStep ~= nil) and slot < MAX_LINES
 	mysteryCard.Visible = mysteryShown
+	nextGo.Visible = mysteryShown and nextStep ~= nil
+	nextGo.Selectable = nextGo.Visible
 	if mysteryShown then
 		slot += 1
 		mysteryCard.Position = UDim2.fromOffset(0, slotY(slot))
@@ -1297,6 +1442,18 @@ local function build(playerGui: Instance)
 		Text = U.Reveal.MysteryHint,
 		ZIndex = 23,
 	}, 18)
+	-- DEC-181 : « Y aller » de la carte « Pour aller plus loin » (menu bloqué seulement).
+	nextGo = RefonteKit.Button(mysteryCard, U.NextStep.Go, B.Go, {
+		Name = "NextGo",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(140, 44),
+		Visible = false,
+		Selectable = false,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(nextGo, false)
+	nextGo.Activated:Connect(goNextStep)
 	-- DEC-085 : ligne d'aide de la dameuse, sous ses 3 lignes (texte seul, jamais sélectionnable).
 	helpFrame = make("Frame", {
 		Name = "GroomerHelp",

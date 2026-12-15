@@ -1624,3 +1624,12 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - Application de DEC-179 aux objectifs : un objectif dont l'achat est encore caché (palier pas ouvert) est **en attente** (`Utilities/ObjectiveGate`) : il n'est pas affiché, et il ne bloque pas une mission qui a d'autres étapes. Il revient tout seul à l'ouverture de son palier, prime toujours gagnable une fois.
 - Concerné aujourd'hui : « Fais fondre la file : améliore le téléski » (niveau 2 du téléski, palier 4) : la mission 1.2 se termine avec le café et la 1re étoile. Aussi : école, bar d'altitude, hôtel (une mission faite seulement d'un objectif en attente attend).
 - Le vrai remède (une amélioration du téléski dès le palier 1) reste dans le recalage de l'économie, chantier séparé.
+
+## DEC-181 — Économie : €/s = base × multiplicateur (2026-12-15, validé par le créateur)
+- **Règle** : €/s = base (clients servis par minute × dépense) × multiplicateur (sauts de palier × bonus de chaque achat). La base monte lentement ; chaque achat donne un bonus **garanti** de son palier (+4,5 % au palier 1, puis +6 à +14 %), sans dépendre du flux : chaque achat se sent tout de suite. Généré par `tools/validation/economy_flux_sim.py --write` (contrôles F1 à F6 ; R5 du simulateur DEC-172 passe).
+- **Cause corrigée** : l'ancien calcul supposait une base qui grimpe toute seule, donc les 6 premiers achats du palier 1 donnaient +0 %, et le guichet de Léa saturait à 26,5 clients/min.
+- **Dès le palier 1** : Rapidité de Léa #1 à #4 (guichet, onglet Équipe) et Moteur #4 du téléski.
+- **Arrivées plafonnées au guichet** dès que Léa est en poste (débit de Léa + débit du joueur derrière le guichet) : la file ne déborde plus, la réputation reste stable. Mesuré en Play : arrivées = servis, file ≤ 1.
+- **HUD** : seulement les €/s, lissés (montent tout de suite, ne baissent que de 0,5 %/s). Skieurs/min, record (de la session) et total accueilli depuis le début se lisent dans Ma station, onglet Station (attribut `SkiersWelcomed`).
+- **Menu bloqué voulu** : quand rien n'est achetable au palier ouvert, le menu affiche UNE étape « Pour aller plus loin » et un bouton « Y aller » (Ma station Équipe, construction, repère du télésiège ou de la plaque du grand chalet ; `UI/NextStepRules`). Jamais de « Y aller » ailleurs.
+- Mesures (joueur moyen simulé) : 4,5 k / 33 k / 1,6 M / 2,1 Md €/s à 10 / 17 / 30 / 60 min, fin vers 1 h 22, 1re Fête ×4,1.

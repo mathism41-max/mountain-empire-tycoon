@@ -2919,6 +2919,19 @@ Strings.Refonte = table.freeze({
 			Waiting = "?",
 			WaitingRefuse = "Achète d'abord une amélioration déjà visible.",
 		}),
+		-- DEC-181 (2026-12-15) : menu bloqué (rien à acheter au palier ouvert) : UNE seule étape et « Y aller »
+		-- (UI/NextStepRules). Jamais ailleurs.
+		NextStep = table.freeze({
+			Mark = "→",
+			Title = "Pour aller plus loin",
+			Crew = "améliore la rapidité de Léa (Ma station, Équipe)",
+			Build = "pose le télésiège (après une 2e piste)",
+			Chair = "ajoute la section {n} du télésiège",
+			Pad = "construis « {name} » au grand chalet",
+			Other = "continue d'améliorer ta station",
+			Go = "Y aller",
+			Summit = "Le grand chalet se construit au sommet : monte le découvrir.",
+		}),
 		-- DEC-144 point 4 : « Tout acheter » d'une ligne (Triangle à la manette) et le message du lot acheté.
 		BuyAll = "Tout acheter ×{n}",
 		BuyAllNone = "Tout acheter",
@@ -5479,6 +5492,8 @@ Strings.MenusV2 = deepFreeze({
 		-- (UI/StationBoardView). « 0 skieur » au singulier (CarnetRules.SkiersKey).
 		SkiersOne = "{n} skieur dans ta station",
 		SkiersMany = "{n} skieurs dans ta station",
+		-- DEC-181 (décision 2 du créateur, 2026-12-15) : les compteurs quittent le HUD (€/s seulement) et se lisent ici.
+		SkiersStats = "{rate} skieurs/min · record {best}\n{total} skieurs accueillis depuis le début",
 		Pass = "FORFAIT",
 		Attract = "Attrait ×{value}",
 		BeautyEarn = "rapporte {earn}",

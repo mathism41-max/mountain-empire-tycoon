@@ -290,6 +290,8 @@ type Focus = {
 	seen: boolean,
 	pinned: boolean,
 	arch: boolean?, -- nouveau début, lot 3 : repère posé sur la suggestion de l'arche (aucune plaque au sol)
+	point: boolean?, -- DEC-181 : repère sur un objet de la station (« Y aller » d'un menu bloqué), sans plaque
+	name: string?, -- DEC-181 : nom écrit sur la planche « prochain achat » pour un repère `point`
 }
 local focus: Focus? = nil
 -- DEC-166 (Play du 2026-12-12) : plaque d'après le carnet (2e guichet, NewStartProgression.TailPad) déjà guidée une
@@ -1458,6 +1460,21 @@ local function focusTarget(feet: Vector3?): Vector3?
 		guideIcon = current.icon
 		return arch.position
 	end
+	-- DEC-181 : repère sur un objet (télésiège…) : fini à l'arrivée (CLOSE_ENOUGH) ou retiré à la main.
+	if current.point then
+		local spot = current.fallback
+		if spot == nil or (feet ~= nil and RefonteView.Flat(feet, spot) < CLOSE_ENOUGH) then
+			focus = nil
+			Components.call(deps.hud, "SetNext", nil)
+			if spot ~= nil then
+				Feedback.Play("UiConfirm")
+				Components.call(deps.hud, "Toast", Strings.Guide.Arrived)
+			end
+			return nil
+		end
+		guideIcon = current.icon
+		return spot
+	end
 	local view = views[current.id]
 	if view then
 		current.seen = true
@@ -1633,8 +1650,8 @@ local function step()
 				local arch = if current.arch then archHint() else nil
 				Components.call(deps.hud, "SetNext", {
 					icon = current.icon,
-					name = Strings.Fill(Strings.Guide.Marker, { name = Strings.PadName(current.id) }),
-					price = if arch then arch.price elseif view then view.info.price else 0,
+					name = Strings.Fill(Strings.Guide.Marker, { name = current.name or Strings.PadName(current.id) }),
+					price = if arch then arch.price elseif view then view.info.price elseif current.point then nil else 0,
 					ready = if arch then arch.ready else view ~= nil and states[current.id] == "Ready",
 				})
 			end
@@ -1788,6 +1805,25 @@ function PadGuide.Pin(padId: string): boolean
 		icon = iconFor(view.info),
 		seen = true,
 		pinned = true,
+	}
+	return true
+end
+
+-- DEC-181 : repère sur un point du monde (objet de la station sans plaque : télésiège…), avec son nom pour la planche
+-- « prochain achat ». Remplace tout repère en cours ; se retire à l'arrivée (3 m) ou par « Retirer le repère ».
+function PadGuide.PinPoint(id: string, name: string, position: Vector3, icon: string?): boolean
+	if typeof(position) ~= "Vector3" then
+		return false
+	end
+	focus = {
+		id = id,
+		untilAt = math.huge,
+		fallback = position,
+		icon = icon or ARCH_ICON,
+		seen = true,
+		pinned = true,
+		point = true,
+		name = name,
 	}
 	return true
 end

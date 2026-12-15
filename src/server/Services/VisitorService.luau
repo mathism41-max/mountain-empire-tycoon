@@ -944,6 +944,9 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	data.stars = math.max(data.stars, state.stars)
 	local stats = data.stats
 	stats.skiersWelcomed = math.min(INT_MAX, stats.skiersWelcomed + report.arrivals)
+	if report.arrivals > 0 then
+		player:SetAttribute(PATTR.SkiersWelcomed, stats.skiersWelcomed) -- DEC-181 : statistique de Ma station
+	end
 	stats.chocolatesServed = math.min(INT_MAX, stats.chocolatesServed + report.cocoas) -- 2es tasses comprises
 	-- Lot G1 (DEC-089) : arrivées (de nuit, pendant une Fête), chocolats, locations, élèves, achats au village comptés
 	-- pour les quêtes et les visiteurs légendaires (Services/PlayEvents ; aucune quête tant que le drapeau est éteint).
@@ -1138,6 +1141,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	-- QA M1 : dette du car d'Émile gardée au départ (quitter et revenir ne l'efface plus).
 	VisitorRules.SetArrivalDebt(sim.state, SignatureService.TakeCarriedDebt(player))
 	sims[player] = sim
+	player:SetAttribute(PATTR.SkiersWelcomed, data.stats.skiersWelcomed) -- DEC-181 : statistique de Ma station
 	checkObjectives(player, data)
 	publishAttributes(sim)
 end
@@ -1414,6 +1418,7 @@ function VisitorService.ResetProfileForDebug(player: Player): boolean
 	data.stars = 0
 	data.stats.skiersWelcomed = 0
 	data.stats.chocolatesServed = 0
+	player:SetAttribute(PATTR.SkiersWelcomed, 0)
 	local sim = sims[player]
 	if sim then
 		resetState(sim, data)

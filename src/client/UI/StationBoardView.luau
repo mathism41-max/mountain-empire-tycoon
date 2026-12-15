@@ -30,6 +30,11 @@ local StationPanel = require(script.Parent:WaitForChild("StationPanel"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
+local Players = game:GetService("Players")
+local ClientContract = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"):WaitForChild("ClientContract")
+)
+
 export type Deps = {
 	onGroom: (() -> ())?, -- ferme la fenêtre puis demande le départ de la dameuse
 }
@@ -44,6 +49,21 @@ type Row = {
 }
 
 local StationBoardView = {}
+
+-- DEC-181 : « 12,4 » (un chiffre après la virgule) et « 15 230 » (espace entre les milliers).
+local function decimal(value: number): string
+	return (string.gsub(string.format("%.1f", math.floor(value * 10 + 0.5) / 10), "%.", ","))
+end
+
+local function count(value: number): string
+	local digits = tostring(math.max(0, math.floor(value)))
+	local head = #digits % 3
+	local parts = if head > 0 then { string.sub(digits, 1, head) } else {}
+	for index = head + 1, #digits, 3 do
+		table.insert(parts, string.sub(digits, index, index + 2))
+	end
+	return table.concat(parts, " ")
+end
 
 local K = CarnetTheme.Colors
 local B = CarnetTheme.Board
@@ -79,6 +99,8 @@ local repArrow: Components.Arrow
 local closedText: TextLabel
 local snowText: TextLabel
 local skiersText: TextLabel
+local statsText: TextLabel -- DEC-181 : skieurs/min, record de la session, total depuis le début
+local bestRate = 0 -- record de skieurs/min vu pendant cette session (pas sauvegardé)
 local todoStrip: Frame
 local todoText: TextLabel
 local ticket: Frame
@@ -351,6 +373,16 @@ local function buildLeft(parent: Frame)
 		ZIndex = Z + 1,
 	})
 	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 26 }, skiersText)
+	statsText = text(parent, {
+		Name = "SkiersStats",
+		Position = UDim2.fromOffset(6, 464),
+		Size = UDim2.fromOffset(LEFT_W - 6, 48),
+		TextScaled = true,
+		TextWrapped = true,
+		TextColor3 = B.InkSoftLight,
+		ZIndex = Z + 1,
+	})
+	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 20 }, statsText)
 end
 
 local function column(parent: Frame, name: string, x: number): Frame
@@ -703,6 +735,15 @@ function StationBoardView.Refresh()
 	local report = StationPanel.Report()
 	lastReport = report
 	skiersText.Text = Strings.Fill((S :: any)[CarnetRules.SkiersKey(report.skiers)], { n = report.skiers })
+	local rate = Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.ArrivalsPerMinute)
+	rate = if typeof(rate) == "number" and rate == rate and rate > 0 then rate else 0
+	bestRate = math.max(bestRate, rate)
+	local total = Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.SkiersWelcomed)
+	statsText.Text = Strings.Fill(S.SkiersStats, {
+		rate = decimal(rate),
+		best = decimal(bestRate),
+		total = count(if typeof(total) == "number" then total else 0),
+	})
 	if not report.open then
 		-- Station pas encore notée : « — » en grand + phrase ; la bande « à faire » dit quand elle le sera (DEC-018).
 		noteValue.Text = S.NoNote
