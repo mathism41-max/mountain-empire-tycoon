@@ -326,6 +326,25 @@ function RefonteKit.Window(
 		Size = UDim2.new(1, -40, 1, -56),
 		ZIndex = 22,
 	}, frame) :: Frame
+	-- Croix de fermeture (Play PC du 15/12 : guichet et arche impossibles à fermer à la souris). Pas sélectionnable à la
+	-- manette : Rond ferme déjà, la sélection reste dans le contenu.
+	local closeButton = make("TextButton", {
+		Name = "CloseX",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = C.SignRed,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		FontFace = Theme.Fonts.Bold,
+		Text = "X",
+		TextColor3 = C.Snow,
+		TextSize = 28,
+		Selectable = false,
+		ZIndex = 26,
+	}, frame) :: TextButton
+	Components.corner(closeButton, 0.5)
+	closeButton:SetAttribute(Components.BlocksPointer, true)
 	local isOpen = false
 	local inputConnection: RBXScriptConnection? = nil
 	local previousSelection: GuiObject? = nil
@@ -377,6 +396,7 @@ function RefonteKit.Window(
 			callbacks.onClose()
 		end
 	end
+	closeButton.Activated:Connect(close)
 	local function onInput(input: InputObject, processed: boolean)
 		if not isOpen then
 			return
