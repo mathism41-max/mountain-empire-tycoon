@@ -295,7 +295,7 @@ local function sceneBeauty(parent: Frame): Scene
 		BackgroundTransparency = 1,
 		ZIndex = 24,
 	}, frame) :: Frame
-	local gauge = Components.gauge(gaugeHolder, Strings.Beauty.Title, 1, 0.3)
+	local gauge = Components.gauge(gaugeHolder, O.Scene.GainGauge, 1, 0.3) -- DEC-185 : plus de jauge « Beauté »
 	carnetGauge(gauge)
 	local gain = text(frame, O.Scene.BeautyGain, 22, K.ForestInk, {
 		Position = UDim2.fromOffset(362, 100),

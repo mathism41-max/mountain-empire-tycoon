@@ -72,6 +72,8 @@ local function stepsOf(id: string): { number }
 end
 
 return function(test: TestKit.TestFn)
+	-- DEC-185 : ces tests vérifient DEC-056 (apparences à acheter) : mode « aspect final » éteint le temps de la spec.
+	local finalBefore = LookRules.SetFinalLooks(false)
 	-- ===== Config (prix du game-economy-designer) =====
 
 	test(
@@ -508,5 +510,20 @@ return function(test: TestKit.TestFn)
 			True(model:FindFirstChild("Groomer") ~= nil, `garage v{version} : dameuse garée (réaliste)`)
 			model:Destroy()
 		end
+	end)
+
+	LookRules.SetFinalLooks(finalBefore)
+
+	test("DEC-185 : aspect final d'office : version 3, aucune plaque proposée ni vendue", function()
+		local before = LookRules.SetFinalLooks(true)
+		local ok, err = pcall(function()
+			Equal(LookRules.Version({}, "o1"), LookRules.MaxVersion, "aspect final sans achat")
+			local context = { open = true, objects = {}, upgrades = {} } :: any
+			Equal(#LookRules.Offers(context), 0, "aucune offre")
+			local accepted, reason = LookRules.Check(context, "Look_Visitors_2")
+			True(accepted == false and reason == "Phase", "achat refusé")
+		end)
+		LookRules.SetFinalLooks(before)
+		assert(ok, err)
 	end)
 end

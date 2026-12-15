@@ -33,6 +33,7 @@ local function assets(list: { string }): (path: string) -> boolean
 end
 
 return function(test: TestKit.TestFn)
+	local finalBefore = LookRules.SetFinalLooks(false) -- DEC-185 : tests de DEC-056
 	-- ===== Config =====
 
 	test("Config : 4 archétypes avec leur modèle P9, Léa au guichet, blocs en qualité basse", function()
@@ -230,4 +231,5 @@ return function(test: TestKit.TestFn)
 			Nil(CharacterLooks.RigOf(nil))
 		end
 	)
+	LookRules.SetFinalLooks(finalBefore)
 end

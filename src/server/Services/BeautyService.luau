@@ -60,6 +60,7 @@ local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local Features = require(Shared.Config.Features)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -258,6 +259,11 @@ function BeautyService.Recompute(player: Player): BeautyResult?
 		looks = LookRules.BeautyItems(data.upgrades, objects)
 	end
 	local result = BeautyRules.WithVillage(BeautyRules.Compute(decorations, anchors, nil, looks), villagePoints[player])
+	if Features.FinalLooks then
+		-- DEC-185 : beauté retirée : 0 partout, aucun palier (aucun achat « en plus », aucun terme Beauté), aucune bannière.
+		result = emptyResult()
+		looks = {}
+	end
 	local previous = results[player]
 	results[player] = result
 	revisions[player] = (revisions[player] or 0) + 1

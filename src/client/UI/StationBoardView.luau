@@ -34,6 +34,8 @@ local Players = game:GetService("Players")
 local ClientContract = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Types"):WaitForChild("ClientContract")
 )
+local Features =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Features"))
 
 export type Deps = {
 	onGroom: (() -> ())?, -- ferme la fenêtre puis demande le départ de la dameuse
@@ -422,6 +424,7 @@ end
 
 local function buildLists(parent: Frame)
 	local beauty = column(parent, "Beauty", LIST_X)
+	beauty.Visible = not Features.FinalLooks -- DEC-185 : beauté retirée, colonne cachée
 	local head = make("Frame", {
 		Name = "Head",
 		BackgroundTransparency = 1,

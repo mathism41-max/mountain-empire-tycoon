@@ -730,8 +730,8 @@ Strings.Onboarding = deepFreeze({
 	SkippedInfo = "Tu peux revoir ces conseils : Paramètres › Interface.",
 	Cards = {
 		{
-			Title = "Plus beau, plus de monde",
-			Text = "Améliore un bâtiment : il gagne en beauté, et ta station attire plus de skieurs.",
+			Title = "Améliore, gagne plus",
+			Text = "Améliore un bâtiment : il rapporte plus d'€/s et attire plus de skieurs.",
 			Where = "{key} Améliorer, devant un bâtiment",
 			WhereKey = "Upgrade",
 		},
@@ -764,7 +764,8 @@ Strings.Onboarding = deepFreeze({
 	-- Mini-scènes (vraies briques du jeu : icônes, pastilles, jauge, badge de niveau).
 	Scene = {
 		LevelTwo = "Niv. 2",
-		BeautyGain = "+30 beauté",
+		BeautyGain = "+ €/s", -- DEC-185 : beauté retirée (avant : « +30 beauté »)
+		GainGauge = "Recette",
 		Ads = "Publicité · + skieurs",
 		Cable = "Câble · + capacité",
 		Waiting = "Trop d'attente !",
@@ -4225,13 +4226,10 @@ function Strings.PadCondition(condition: string?): string
 	local localPlayer = game:GetService("Players").LocalPlayer
 	local have = if needed and localPlayer then localPlayer:GetAttribute("SkiersWelcomed") else nil
 	if needed and typeof(have) == "number" and have == have and have >= 0 then
-		return Strings.Fill(
-			Strings.Refonte.Pads.ClientsProgress,
-			{
-				have = groupDigits(tostring(math.min(math.floor(have), tonumber(needed) :: number))),
-				n = groupDigits(needed),
-			}
-		)
+		return Strings.Fill(Strings.Refonte.Pads.ClientsProgress, {
+			have = groupDigits(tostring(math.min(math.floor(have), tonumber(needed) :: number))),
+			n = groupDigits(needed),
+		})
 	end
 	local own = if condition then (conditions :: any)[condition] else nil
 	if typeof(own) == "string" then

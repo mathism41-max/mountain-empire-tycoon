@@ -27,6 +27,7 @@ local Buildings = require(script.Parent.Parent.Config.Buildings)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local MultPrices = require(script.Parent.MultPrices)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local Features = require(script.Parent.Parent.Config.Features)
 local NewStartLayout = require(script.Parent.NewStartLayout)
 local PadPlaces = require(script.Parent.PadPlaces)
 local PadRules = require(script.Parent.PadRules)
@@ -86,6 +87,8 @@ local S = World.StudsPerMeter
 
 LookRules.Line = "Look" -- ligne sauvegardée dans `upgrades`
 LookRules.MaxVersion = 3
+-- DEC-185 : aspect final d'office (Config/Features.FinalLooks) ; les tests de DEC-056 l'éteignent (SetFinalLooks).
+local finalLooks = Features.FinalLooks
 LookRules.PadPrefix = "Look_"
 -- Secondes après l'achat du carnet avant la 1re plaque d'apparence (cinématique du carnet : 8 s).
 LookRules.OpenDelaySeconds = 10
@@ -166,7 +169,17 @@ function LookRules.Count(upgrades: UpgradeData, key: string): number
 	return math.clamp(math.floor(value), 0, LookRules.MaxVersion - 1)
 end
 
+-- Tests seulement : bascule le mode « aspect final » ; renvoie la valeur d'avant (à remettre en fin de test).
+function LookRules.SetFinalLooks(on: boolean): boolean
+	local before = finalLooks
+	finalLooks = on
+	return before
+end
+
 function LookRules.Version(upgrades: UpgradeData, key: string): number
+	if finalLooks then
+		return LookRules.MaxVersion -- DEC-185 : aspect final tout de suite
+	end
 	return 1 + LookRules.Count(upgrades, key)
 end
 
@@ -342,8 +355,8 @@ end
 -- Rien si fermé.
 function LookRules.Offers(context: OfferContext): { LookOffer }
 	local offers: { LookOffer } = {}
-	if not context.open then
-		return offers
+	if not context.open or finalLooks then
+		return offers -- DEC-185 : aucune plaque d'apparence (aspect final d'office)
 	end
 	local sorted = table.clone(context.objects)
 	table.sort(sorted, function(a: LookObject, b: LookObject): boolean
@@ -461,8 +474,8 @@ function LookRules.Check(
 	padId: unknown,
 	shown: { [string]: boolean }?
 ): (boolean, string?, LookOffer?)
-	if not context.open then
-		return false, "Phase", nil
+	if not context.open or finalLooks then
+		return false, "Phase", nil -- DEC-185 : plus d'apparence à acheter
 	end
 	local targetId, version, objectId = LookRules.ParsePadId(padId)
 	if targetId == nil or version == nil then

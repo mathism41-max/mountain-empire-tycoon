@@ -146,6 +146,7 @@ export type FeaturesConfig = {
 	InviteFriend: boolean,
 	BuildingColors: boolean,
 	MultiplicativeBuys: boolean,
+	FinalLooks: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -203,6 +204,11 @@ local Features: FeaturesConfig = table.freeze({
 	-- ALLUMÉ le 2026-12-14 (DEC-178, demande du Studio Director pour le test du soir), après les lots 2 à 5, la relecture QA
 	-- (argent) et un Play (carnet -> palier 1 x1,5608, pose du télésiège 129 000) ; sur le place publié : accord du créateur.
 	MultiplicativeBuys = true,
+	-- DEC-185 (liste de nuit du 2026-12-15, validée par le créateur) : plus de beauté à acheter. Allumé : chaque bâtiment
+	-- et chaque remontée a DIRECTEMENT son aspect final (LookRules.Version = MaxVersion), aucune plaque d'apparence n'est
+	-- proposée ni vendue, la beauté disparaît de l'écran (carte d'accueil, bannières de palier, colonne de Ma station,
+	-- points du catalogue). Les achats d'apparence déjà faits restent sauvegardés ; rien n'est effacé. false : DEC-056.
+	FinalLooks = true,
 })
 
 return Features

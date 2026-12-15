@@ -295,7 +295,7 @@ local function refreshChip(status: any)
 		return
 	end
 	if chipBeauty then
-		chipBeauty.Visible = true
+		chipBeauty.Visible = not Features.FinalLooks -- DEC-185 : beauté retirée
 	end
 	if chipRotation then
 		chipRotation.Visible = true
@@ -510,7 +510,7 @@ local function entryCell(parent: Instance, kind: string, order: number, build: a
 		Size = UDim2.fromScale(0.9, 0.22),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = C.Glacier,
-		Text = if points then `+{points}{Strings.Beauty.PointsSuffix}` else "",
+		Text = if points and not Features.FinalLooks then `+{points}{Strings.Beauty.PointsSuffix}` else "", -- DEC-185
 	}, 18)
 	button.Activated:Connect(function()
 		call(build, "SelectKind", kind)
