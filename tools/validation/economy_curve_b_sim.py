@@ -239,9 +239,12 @@ def money_short_k(euros: int, lang: str = "fr") -> str:
     for base, suf in (SHORT_K_FR if lang == "fr" else SHORT_K_EN):
         if n >= base:
             whole = n // base
-            dec = 2 if whole < 10 else (1 if whole < 100 else 0)
+            dec = 1 if whole < 100 else 0  # créateur, 15/12 : une décimale au plus, décimale nulle retirée
             v = n * 10 ** dec // base  # entier exact, arrondi vers le bas
-            txt = str(v) if dec == 0 else f"{v // 10 ** dec}{',' if lang == 'fr' else '.'}{v % 10 ** dec:0{dec}d}"
+            if dec == 0 or v % 10 == 0:
+                txt = str(v // 10 ** dec)
+            else:
+                txt = f"{v // 10}{',' if lang == 'fr' else '.'}{v % 10}"
             return f"{sign}{txt} {suf} €" if lang == "fr" else f"{sign}€{txt}{suf}"
     return f"{sign}{n} €" if lang == "fr" else f"{sign}€{n}"
 
@@ -1389,15 +1392,15 @@ def main():
     check("11. affichage court : au plus 9 caractères avant « € », jamais « e+ », arrondi vers le bas aux bornes",
           all(len(x.replace(" €", "")) <= 9 and "e+" not in x for x in fr) and got == bounds,
           " | ".join(fr) + " ; bornes : " + " | ".join(f"{got[k]}" for k in bounds))
-    kb = {650: "650 €", 999: "999 €", 1_000: "1,00 K €", 4_529: "4,52 K €", 12_450: "12,4 K €", 999_999: "999 K €",
-          1_000_000: "1,00 M €", 9_999_999: "9,99 M €", 987_654_321: "987 M €", 1_250_000_000: "1,25 Md €",
-          4_200_000_000_000: "4,20 Bn €", 999_999_999_999_999: "999 Bn €", 9_000_000_000_000_000: "9,00 Bd €",
-          -1_500: "-1,50 K €"}
+    kb = {650: "650 €", 999: "999 €", 1_000: "1 K €", 2_500: "2,5 K €", 4_529: "4,5 K €", 12_450: "12,4 K €",
+          999_999: "999 K €", 1_000_000: "1 M €", 9_999_999: "9,9 M €", 987_654_321: "987 M €",
+          1_250_000_000: "1,2 Md €", 4_200_000_000_000: "4,2 Bn €", 999_999_999_999_999: "999 Bn €",
+          9_000_000_000_000_000: "9 Bd €", -1_500: "-1,5 K €"}
     kgot = {k: money_short_k(k) for k in kb}
     ken = [money_short_k(k, "en") for k in (12_450, 1_250_000_000, 4_200_000_000_000)]
-    check("11b. DEC-144 point 2 : format court K, M, Md, Bn (puis Bd) ; 3 chiffres significatifs, arrondi vers le bas, "
+    check("11b. DEC-144 point 2 (créateur, 15/12 : une décimale au plus) : format court K, M, Md, Bn (puis Bd), arrondi vers le bas, "
           "au plus 4 chiffres avant le suffixe ; anglais K, M, B, T",
-          kgot == kb and ken == ["€12.4K", "€1.25B", "€4.20T"]
+          kgot == kb and ken == ["€12.4K", "€1.2B", "€4.2T"]
           and all(len(x.split(" ")[0].replace(",", "").lstrip("-")) <= 4 for x in kgot.values()),
           " | ".join(kgot.values()) + " ; en : " + " | ".join(ken))
     check(f"12. m9 : calage des points d'affluence convergé (écart log < {CALIB_TOL} en {CALIB_ITERS} itérations au plus)",

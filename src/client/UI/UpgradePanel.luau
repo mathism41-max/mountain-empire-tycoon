@@ -469,16 +469,7 @@ local function slotY(slot: number): number
 	return 16 + (slot - 1) * ROW_H
 end
 
--- Plan de dévoilement d'un objet : lignes de la Config, pastilles achetées, ligne conseillée par le serveur (arche).
-local function planFor(target: Target, spec: any, lines: { [string]: number }): UpgradeRevealRules.Plan
-	local inputs: { UpgradeRevealRules.LineInput } = {}
-	for _, line in spec.lines do
-		table.insert(inputs, { id = line.id, steps = line.steps })
-	end
-	local hintLine = target.model:GetAttribute("HintLine")
-	local forced = if NewStartLayout.IsOn() and typeof(hintLine) == "string" then hintLine else nil
-	return UpgradeRevealRules.Plan(inputs, lines, forced)
-end
+local planFor: (target: Target, spec: any, lines: { [string]: number }) -> UpgradeRevealRules.Plan
 
 -- 1er bouton de la fiche où le focus peut se poser (lignes listées dans l'ordre, puis niveau, Couleurs, Déplacer).
 local function firstBuyable(): GuiObject?
@@ -580,6 +571,18 @@ local function openTierFor(secondary: boolean): number?
 		return nil
 	end
 	return MultPrices.TierFromAttribute(player:GetAttribute(ATTR.MultTier))
+end
+
+-- Plan de dévoilement d'un objet : lignes de la Config, pastilles achetées, ligne conseillée par le serveur (arche).
+-- Test du 15/12 (blocage de la section 2) : seules les pastilles VENDABLES au palier ouvert entrent dans la file. Avant,
+-- des pastilles d'un palier fermé (cachées) prenaient les 3 places visibles et la vraie suite (l'ouvreur du palier
+-- suivant) restait « ? » : plus rien à acheter nulle part.
+planFor = function(target: Target, spec: any, lines: { [string]: number }): UpgradeRevealRules.Plan
+	local openTier = openTierFor(MultPrices.Enabled() and isSecondary(target))
+	local inputs = UpgradeRevealRules.TierInputs(target.stepKind, spec.lines, lines, openTier)
+	local hintLine = target.model:GetAttribute("HintLine")
+	local forced = if NewStartLayout.IsOn() and typeof(hintLine) == "string" then hintLine else nil
+	return UpgradeRevealRules.Plan(inputs, lines, forced)
 end
 
 -- Clé de l'échelle du niveau suivant (comme levelPriceOf) : installation fixe « UP:<genre>/Level#<n> », sinon « LVL: ».

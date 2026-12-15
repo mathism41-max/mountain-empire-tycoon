@@ -1634,3 +1634,10 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - **Menu bloqué voulu** : quand rien n'est achetable au palier ouvert, le menu affiche UNE étape « Pour aller plus loin » et un bouton « Y aller » (Ma station Équipe, construction, repère du télésiège ou de la plaque du grand chalet ; `UI/NextStepRules`). Jamais de « Y aller » ailleurs.
 - Mesures (joueur moyen simulé) : 4,5 k / 33 k / 1,6 M / 2,1 Md €/s à 10 / 17 / 30 / 60 min, fin vers 1 h 22, 1re Fête ×4,1.
 - **Bulles « +x € » (oui du créateur, 15/12)** : les pièces au-dessus des skieurs (forfait, location, chocolat) montrent la vraie somme (× nouveau début × achats, attribut `CoinFactor`) ; les petites ventes sont regroupées, une bulle par bâtiment toutes les 4 s au plus.
+
+## DEC-182 — Retours du Play du 15/12 : blocages, clé de Steve, montants courts (2026-12-15, créateur)
+- **Blocage de la section 2 du télésiège (bug)** : la fiche Améliorer remplissait ses 3 places visibles avec des pastilles d'un palier fermé (cachées), et la vraie suite restait « ? ». La file ne prend plus que les pastilles vendables au palier ouvert (`UpgradeRevealRules.TierInputs`). Test anti cul-de-sac (`NextStep.spec`) : chaque pastille de l'échelle est visible au palier où elle se vend.
+- **Clé de Steve (« EXACTEMENT » du créateur)** : tant que la clé reste à trouver, pas de grand bouton de réparation et le guidage au sol mène à la clé ; l'inspecter lance directement la réparation et la cinématique. Caisse déplacée hors du chemin des skieurs (`StartKit.KeyCrate`, à côté de la gare, en amont).
+- **Télésiège** : l'aperçu de pose montre directement sa ligne fixe EmileChair ; un appui le pose là (avant : pose libre ailleurs, puis apparition de l'autre côté).
+- **Montants (demande du créateur)** : tout montant affiché est abrégé, une décimale au plus (« 2,5 K € », « 1,4 M € », « 3,2 Md € », puis Bn, Bd ; anglais K, M, B, T). Remplace les 3 chiffres de DEC-144 point 2. `Format.Money` = `MoneyShort` ; le montant exact reste dans `Format.MoneyExact`.
+- Plaque d'apparence : « Look seulement » devient « Apparence seulement ».

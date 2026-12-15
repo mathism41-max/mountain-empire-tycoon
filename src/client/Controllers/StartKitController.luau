@@ -1558,6 +1558,10 @@ function StartKitController._Inspect(item: Find)
 		end
 		closeup = nil
 		InputController.SetContext("Inspect", false)
+		-- 15/12 : clé trouvée pendant que le téléski attend sa réparation -> la réparation part tout de suite.
+		if item.kind == "Key" then
+			HeritageBoltController.RepairFromKey()
+		end
 	end)
 end
 
@@ -2052,6 +2056,15 @@ function StartKitController.Init() end
 function StartKitController.Start()
 	buildPrompt()
 	buildLine()
+	-- 15/12 : le grand bouton de réparation attend que la clé de Steve (posée, pas encore trouvée) soit inspectée.
+	HeritageBoltController.SetKeyGate(function(): Vector3?
+		local item = finds[StartKitRules.KeyId]
+		if item == nil then
+			return nil
+		end
+		local inspecting = closeup ~= nil and closeup.id == StartKitRules.KeyId
+		return if inspecting or not isFound(StartKitRules.KeyId, seenSet()) then item.focus else nil
+	end)
 	local action = InputController.GetAction("Inspect")
 	if action then
 		action.Pressed:Connect(function()

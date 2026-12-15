@@ -201,8 +201,8 @@ return function(test: TestKit.TestFn)
 		Equal(R.LookStatus(4, "Cafe", 3, 2), "+4 beauté → Superbe")
 		Equal(R.LookStatus(4, "Cafe", 2, 1), "+4 beauté → Charmant")
 		Equal(R.LookStatus(4, "Cafe", 4, 3), "+4 → Carte postale", "plus de 20 caractères : forme serrée")
-		Equal(R.LookStatus(4, "", 0, nil), "Look seulement", "hors des lieux")
-		Equal(R.LookStatus(4, "Cafe", 0, 4), "Look seulement", "lieu déjà Carte postale")
+		Equal(R.LookStatus(4, "", 0, nil), "Apparence seulement", "hors des lieux")
+		Equal(R.LookStatus(4, "Cafe", 0, 4), "Apparence seulement", "lieu déjà Carte postale")
 		Nil(R.LookStatus(4, "Cafe", 0, 1), "le palier ne bouge pas encore : « +4 beauté » d'avant")
 		Nil(R.LookStatus(4, nil, nil, nil), "serveur sans LookOpensTier")
 		for tier = 1, 4 do
@@ -296,7 +296,7 @@ return function(test: TestKit.TestFn)
 					{ index = 3, state = "Open", condition = "", price = 350000 },
 					{ index = 6, state = "Locked", condition = "Clients55000", price = 350000 },
 				}),
-				"Commerces : niveaux 1 / 12 · prête : Sport : auvent (350 000 €)"
+				"Commerces : niveaux 1 / 12 · prête : Sport : auvent (350 K €)"
 			)
 			Equal(L.Summary(1, {}), "Commerces : niveaux 1 / 12")
 			Equal(L.Summary(4095, {}), "Commerces : niveaux 12 / 12, tous au niveau 3")

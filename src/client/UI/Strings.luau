@@ -999,7 +999,7 @@ Strings.BeautyTiers = deepFreeze({
 	Look = {
 		Opens = "+{points} beauté → {tier}",
 		OpensTight = "+{points} → {tier}", -- repli si la ligne dépasse 20 caractères (« +4 → Carte postale »)
-		Only = "Look seulement",
+		Only = "Apparence seulement",
 	},
 })
 

@@ -29,9 +29,12 @@ return table.freeze({
 	}),
 	-- Clé de Steve, sur une caisse à outils devant le moteur : à gauche de la ligne, en aval de la gare (la cabane du
 	-- levier est en (-17 ; -5), les lanternes à droite), sur le chemin de la plaque « Ouvrir le téléski ».
-	KeyCrate = table.freeze({ from = "Lift", x = -9, z = -10, yaw = 20 }) :: Place,
-	-- Repli (§1) : clé jamais ramassée au moment de la grande réparation -> elle attend au pied de la gare aval.
-	KeyFallback = table.freeze({ from = "Lift", x = -5, z = -3, yaw = 0 }) :: Place,
+	-- Test du 15/12 : déplacée hors du chemin des skieurs (ils arrivent par l'aval, file au pied de la gare) : à côté de
+	-- la gare, côté gauche, un peu en amont, là où personne ne s'arrête.
+	KeyCrate = table.freeze({ from = "Lift", x = -8, z = 10, yaw = 20 }) :: Place,
+	-- Repli (§1) : clé jamais ramassée au moment de la grande réparation -> elle attend au même endroit (avant : au pied
+	-- de la gare, en pleine file des skieurs).
+	KeyFallback = table.freeze({ from = "Lift", x = -8, z = 10, yaw = 0 }) :: Place,
 	CrateFallbackSize = Vector3.new(2.4, 2.2, 1.8), -- caisse en pièces simples si le modèle manque
 	-- Enseigne de la station : portique derrière le panneau d'accueil (côté station), face vers les arrivants (-Z).
 	Sign = table.freeze({ from = "WelcomeSign", x = 0, z = 16, yaw = 0 }) :: Place,

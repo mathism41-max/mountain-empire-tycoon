@@ -103,6 +103,7 @@ local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Econ
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local LiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("LiftRules"))
+local ChairLine = require(Shared:WaitForChild("Utilities"):WaitForChild("ChairLine"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
@@ -1582,6 +1583,12 @@ end
 
 -- Téléski conseillé pour la piste posée (calculé une fois par piste ; nouvel essai si le terrain manquait).
 local function liftSuggestionFor(current: ValleyView): { bottom: Vector2, top: Vector2 }?
+	-- Test du 15/12 (Mathis) : le télésiège ne se pose QUE sur sa ligne fixe EmileChair (le serveur l'y met toujours) :
+	-- l'aperçu montre directement cette ligne, et un appui la pose. Avant : pose gare par gare ailleurs, puis il
+	-- apparaissait sur la ligne, de l'autre côté de la vallée.
+	if kind() == "Chair" then
+		return { bottom = ChairLine.Bottom(), top = ChairLine.Top() }
+	end
 	local slope = placedSlopes[1]
 	if slope == nil or #placedLifts > 0 or #slope.points < 2 then
 		return nil
@@ -1605,6 +1612,7 @@ local function updateLiftSuggestion(current: ValleyView, suggestion: { bottom: V
 	destroyGhost()
 	local key = table.concat({
 		"Suggest",
+		kind(),
 		tostring(suggestion.bottom),
 		tostring(suggestion.top),
 		tostring(cents()),
@@ -1615,8 +1623,11 @@ local function updateLiftSuggestion(current: ValleyView, suggestion: { bottom: V
 		return
 	end
 	st.evaluationKey = key
-	local ok, refusal, metrics, price =
-		LiftRules.Evaluate(liftContext(current), suggestion.bottom, suggestion.top, true)
+	local context = liftContext(current)
+	if kind() == "Chair" then
+		context.checkReach = false -- ligne fixe : le serveur ne demande pas la portée (LiftService.PlaceOnLine)
+	end
+	local ok, refusal, metrics, price = LiftRules.Evaluate(context, suggestion.bottom, suggestion.top, true)
 	valid, reason, actionCost = ok, refusal, price or liftCostOf(kind())
 	trackStatus = {
 		category = "Lift",
@@ -1860,7 +1871,7 @@ local function avatarsKey(current: ValleyView): string
 end
 
 local function updateTarget(current: ValleyView)
-	local suggestion = st.liftSuggestion
+	local suggestion = if kind() == "Chair" then liftSuggestionFor(current) else st.liftSuggestion
 	if suggestedMode and suggestion then
 		target = nil
 		updateLiftSuggestion(current, suggestion)
@@ -2048,10 +2059,10 @@ local function step(dt: number)
 	end
 	updateCamera(current, dt)
 	updateRotateHold()
-	suggestedMode = kind() == "Lift" -- téléski seulement (le télésiège se pose gare par gare)
-		and not advanced
+	-- Téléski : ligne conseillée pour la 1re remontée ; télésiège (15/12) : toujours sa ligne fixe EmileChair.
+	suggestedMode = not advanced
 		and liftBottom == nil
-		and #placedLifts == 0
+		and (kind() == "Chair" or (kind() == "Lift" and #placedLifts == 0))
 		and liftSuggestionFor(current) ~= nil
 	updateGuideTrail(current)
 	updateTarget(current)
@@ -2222,7 +2233,8 @@ end
 
 -- Téléski conseillé : une pression (Croix ou R1) envoie LiftPlace avec les gares conseillées.
 local function placeSuggestedLift()
-	local suggestion = st.liftSuggestion
+	local chair = kind() == "Chair"
+	local suggestion = if chair then { bottom = ChairLine.Bottom(), top = ChairLine.Top() } else st.liftSuggestion
 	if mode ~= "Build" or not suggestedMode or suggestion == nil then
 		return
 	end
@@ -2231,18 +2243,29 @@ local function placeSuggestedLift()
 		return
 	end
 	if not valid then
-		message(errorText(reason, actionCost, "Lift"), "error")
+		message(errorText(reason, actionCost, if chair then "Chair" else "Lift"), "error")
 		return
 	end
 	st.pendingUntil = os.clock() + K.PENDING_TIMEOUT
-	st.lastLiftKind = "TBar"
-	Net.FireServer(
-		Network.Names.LiftPlace,
-		suggestion.bottom.X,
-		suggestion.bottom.Y,
-		suggestion.top.X,
-		suggestion.top.Y
-	)
+	st.lastLiftKind = if chair then "Chair" else "TBar"
+	if chair then
+		Net.FireServer(
+			Network.Names.LiftPlace,
+			suggestion.bottom.X,
+			suggestion.bottom.Y,
+			suggestion.top.X,
+			suggestion.top.Y,
+			"Chair"
+		)
+	else
+		Net.FireServer(
+			Network.Names.LiftPlace,
+			suggestion.bottom.X,
+			suggestion.bottom.Y,
+			suggestion.top.X,
+			suggestion.top.Y
+		)
+	end
 	publishIfChanged()
 end
 

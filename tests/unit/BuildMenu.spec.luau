@@ -188,8 +188,8 @@ return function(test: TestKit.TestFn)
 				return
 			end
 			True(
-				string.find(Rules.AutoLabel({ cost = 4600, slots = 12 }), "4 600 €", 1, true) ~= nil,
-				"« · 4 600 € » (DEC-126)"
+				string.find(Rules.AutoLabel({ cost = 4600, slots = 12 }), "4,6 K €", 1, true) ~= nil,
+				"« · 4,6 K € » (montant court, 15/12)"
 			)
 			Equal(Rules.AutoLabel({ cost = 0, slots = 3 }), "Décorer pour moi · gratuit")
 			Equal(Rules.AutoLabel({ cost = 0, slots = 0 }), "Tout est déjà décoré")

@@ -18,6 +18,10 @@
 --   "Hidden"  : jamais commencée et rien de visible (ligne absente de la fiche).
 -- Affichage seulement : le serveur accepte toujours tout achat valide (UpgradeService) ; rien n'est envoyé ici.
 
+local MultPrices = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("MultPrices")
+)
+
 local UpgradeRevealRules = {}
 
 UpgradeRevealRules.VisibleCount = 3
@@ -128,6 +132,30 @@ function UpgradeRevealRules.Plan(
 		mystery = mystery,
 		hidden = remaining - #visible - (if mystery then 1 else 0),
 	}
+end
+
+-- Test du 15/12 (blocage de la section 2 du télésiège) : entrées de Plan limitées aux pastilles VENDABLES au palier
+-- ouvert (MultPrices.SellableSteps). Sans ce filtre, des pastilles d'un palier fermé (cachées par UpgradePanel) prenaient
+-- les places visibles et la vraie suite restait « ? ». `openTier` nil (économie éteinte, objet secondaire) : tout.
+function UpgradeRevealRules.TierInputs(
+	kind: string,
+	specLines: { { id: string, steps: { number } } },
+	counts: { [string]: number }?,
+	openTier: number?
+): { LineInput }
+	local inputs: { LineInput } = {}
+	for _, line in specLines do
+		local steps = line.steps
+		if openTier ~= nil then
+			local have = whole(if counts then counts[line.id] else 0, #steps)
+			local shown = MultPrices.SellableSteps(kind, line.id, have, #steps, openTier)
+			if shown < #steps then
+				steps = table.move(line.steps, 1, shown, 1, {})
+			end
+		end
+		table.insert(inputs, { id = line.id, steps = steps })
+	end
+	return inputs
 end
 
 function UpgradeRevealRules.SlotKey(slot: Slot): string

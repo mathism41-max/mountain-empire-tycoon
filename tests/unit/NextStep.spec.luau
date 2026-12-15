@@ -7,9 +7,29 @@
 local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EconomyMult = require(ReplicatedStorage.Shared.Config.EconomyMult)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local TestKit = require(script.Parent.TestKit)
+local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
 
 local Equal, True = TestKit.Equal, TestKit.True
+
+local function uiModule(name: string): any
+	local folder = ServerStorage:FindFirstChild("ClientUI")
+	if folder == nil then
+		local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+		local client = if scripts then scripts:FindFirstChild("Client") else nil
+		folder = if client then client:FindFirstChild("UI") else nil
+	end
+	local found = if folder then folder:FindFirstChild(name) else nil
+	if found == nil or not found:IsA("ModuleScript") then
+		warn(`[NextStep.spec] UI/{name} introuvable : tests ignorés`)
+		return nil
+	end
+	return (require :: any)(found)
+end
 
 local function rules(): any
 	local folder = ServerStorage:FindFirstChild("ClientUI")
@@ -106,5 +126,52 @@ return function(test: TestKit.TestFn)
 			return
 		end
 		True(R.For(ctx({ tier = 7, hasChair = true })) == nil, "pas d'étape après le dernier palier")
+	end)
+	-- Test du 15/12 (Mathis bloqué) : chaque pastille de l'échelle (UP:<objet>/<ligne>#n), au palier où elle se vend, ligne
+	-- achetée jusqu'à n - 1 et autres lignes de l'objet À ZÉRO (le pire cas : leurs pastilles moins chères d'un palier
+	-- fermé), doit être VISIBLE dans la fiche Améliorer (UI/UpgradeRevealRules), pas « ? ». Sinon : cul-de-sac.
+	test("aucun cul-de-sac : chaque pastille de l'échelle est visible au palier où elle se vend", function()
+		local Reveal = uiModule("UpgradeRevealRules")
+		if Reveal == nil then
+			return
+		end
+		MultPrices.WithEnabled(true, function()
+			local checked = 0
+			for _, tier in (EconomyMult :: any).Tiers do
+				local keys = table.clone(tier.Keys or {})
+				if typeof(tier.Opener) == "string" then
+					table.insert(keys, tier.Opener)
+				end
+				for _, key in keys do
+					local kind, lineId, n = string.match(key, "^UP:([%w_]+)/([%w_]+)#(%d+)$")
+					local spec = if kind then UpgradeRules.Target(kind) else nil
+					if spec == nil or lineId == nil or n == nil then
+						continue
+					end
+					local step = tonumber(n) :: number
+					local sale = MultPrices.SaleTier(key) :: number
+					local counts = { [lineId] = step - 1 }
+					local inputs = Reveal.TierInputs(kind, spec.lines, counts, sale)
+					local plan = Reveal.Plan(inputs, counts, nil)
+					local seen = false
+					for _, slot in plan.visible do
+						if slot.line == lineId and slot.step == step then
+							seen = true
+						end
+					end
+					-- Visible, ou d'autres pastilles VENDABLES devant elle (achetables maintenant : pas un cul-de-sac).
+					True(seen or #plan.visible >= Reveal.VisibleCount, `{key} : cachée au palier {sale} (cul-de-sac)`)
+					for _, slot in plan.visible do
+						local slotKey = MultPrices.StepKey(kind, slot.line, slot.step)
+						True(
+							MultPrices.Sellable(slotKey, sale),
+							`{key} : {slotKey} visible mais pas vendable au palier {sale}`
+						)
+					end
+					checked += 1
+				end
+			end
+			True(checked > 10, `pastilles contrôlées : {checked}`)
+		end)
 	end)
 end

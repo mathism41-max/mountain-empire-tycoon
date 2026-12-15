@@ -27,6 +27,7 @@
 --
 -- API :
 --   HeritageBoltController.IsFree(): boolean   -- joueur libre dehors (aussi pour Controllers/SpotlightController)
+--   HeritageBoltController.SetKeyGate(gate) / RepairFromKey()  -- 15/12 : la clé de Steve d'abord, puis réparation
 --   HeritageBoltController.GetBoltSpot(): Vector3?  -- 2026-12-10 : pied de la gare aval tant que la réparation attend
 --     (nil sinon) ; pour le guidage au sol (UI/PadGuide, par les dépendances de Refonte : `bolt`).
 -- Studio : MET_Debug « HeritageBolt » / « HeritageBoltReset ».
@@ -328,6 +329,19 @@ end
 
 -- Dernier pied de gare aval mesuré pendant l'attente de la réparation (GetBoltSpot) ; nil hors attente.
 local boltSpot: Vector3? = nil
+-- Test du 15/12 (Mathis, « EXACTEMENT ») : tant que la clé de Steve reste à trouver, pas de grand bouton (son rayon de
+-- 45 studs passait devant l'invite « Inspecter » de la clé) ; inspecter la clé lance la réparation (RepairFromKey).
+-- Renvoie la position de la clé tant qu'elle reste à trouver (ou qu'on l'inspecte), nil sinon.
+local keyGate: (() -> Vector3?)? = nil
+
+local function keyWaiting(): Vector3?
+	local gate = keyGate
+	if gate == nil then
+		return nil
+	end
+	local ok, spot = pcall(gate)
+	return if ok and typeof(spot) == "Vector3" then spot else nil
+end
 
 local function poll()
 	local pending = player:GetAttribute(ATTR.HeritageBoltPending) == true
@@ -372,7 +386,11 @@ local function poll()
 			end
 		end
 	end
-	applyOffer(HeritageBoltRules.Offer(pending, free, distance), markerAt)
+	local nextOffer = HeritageBoltRules.Offer(pending, free, distance)
+	if nextOffer == "Button" and keyWaiting() ~= nil then
+		nextOffer = "Marker"
+	end
+	applyOffer(nextOffer, markerAt)
 end
 
 -- ===== Lanternes (après la réparation acceptée) =====
@@ -530,7 +548,29 @@ end
 
 -- Pied de la gare aval du téléski de Steve tant que la réparation attend le dernier boulon (nil sinon).
 function HeritageBoltController.GetBoltSpot(): Vector3?
-	return if player:GetAttribute(ATTR.HeritageBoltPending) == true then boltSpot else nil
+	if player:GetAttribute(ATTR.HeritageBoltPending) ~= true then
+		return nil
+	end
+	-- 15/12 : tant que la clé de Steve attend, le guidage au sol mène à la clé (l'inspecter lance la réparation).
+	return keyWaiting() or boltSpot
+end
+
+-- Position de la clé de Steve tant qu'elle reste à trouver ou qu'on l'inspecte (Controllers/StartKitController), nil
+-- sinon : le grand bouton attend la clé, et le guidage au sol mène à elle.
+function HeritageBoltController.SetKeyGate(gate: (() -> Vector3?)?)
+	keyGate = gate
+end
+
+-- Clé de Steve inspectée pendant que la réparation attend : la réparation part tout de suite (une seule action), même
+-- intention que le maintien du grand bouton. Le serveur vérifie l'attente ; sans réponse, le grand bouton revient.
+function HeritageBoltController.RepairFromKey()
+	if player:GetAttribute(ATTR.HeritageBoltPending) ~= true or sentAt ~= nil then
+		return
+	end
+	Feedback.PlayPulses({ { motor = "Large", intensity = 1, ms = 180 } }, 1)
+	Feedback.PlayTone("Upgrade", 0.9, 1)
+	sentAt = os.clock()
+	Net.FireServer(Network.Names.HeritageBolt)
 end
 
 -- ===== Cycle de vie =====
