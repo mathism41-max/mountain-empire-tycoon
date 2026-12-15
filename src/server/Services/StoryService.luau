@@ -60,6 +60,7 @@ local Format = require(Shared.Utilities.Format)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local ObjectiveGate = require(Shared.Utilities.ObjectiveGate)
 local MultPrices = require(Shared.Utilities.MultPrices)
 local Signal = require(Shared.Utilities.Signal)
 local Story = require(Shared.Config.Story)
@@ -140,6 +141,7 @@ local function inputOf(profile: PlayerDataService.Profile, session: Session?): S
 		-- U0-B (P1) : nuit lue sur l'horloge du cycle (décalage admin / DayCycleSkip compris), comme le ciel.
 		facts = StoryFacts.Of(data, now, now + DayCycleService.GetOffset()),
 		opened = if session then session.opened else {},
+		deferred = ObjectiveGate.Deferred(data),
 	}
 end
 

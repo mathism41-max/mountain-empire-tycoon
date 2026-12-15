@@ -736,9 +736,13 @@ function EconomyRules.CompleteObjective(
 end
 
 -- Objectif affiché : le premier de la liste (ordre de la Config) qui n'est pas réussi ; nil si tous le sont.
-function EconomyRules.CurrentObjective(completed: { [string]: number }): ObjectiveSpec?
+-- `deferred` (optionnel, Utilities/ObjectiveGate.Deferred) : objectifs en attente (achat encore caché), sautés.
+function EconomyRules.CurrentObjective(
+	completed: { [string]: number },
+	deferred: { [string]: boolean }?
+): ObjectiveSpec?
 	for _, objective in Economy.Objectives do
-		if completed[objective.id] == nil then
+		if completed[objective.id] == nil and not (deferred ~= nil and deferred[objective.id] == true) then
 			return objective
 		end
 	end

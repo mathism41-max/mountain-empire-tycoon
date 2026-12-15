@@ -39,6 +39,9 @@ export type EvalInput = {
 	pads: { [string]: number }?, -- onboarding.pads (ouverture du chapitre 2)
 	facts: Facts?, -- grandeurs du profil (Utilities/StoryFacts.Of)
 	opened: { [string]: OpenSnapshot }?, -- missions vues « en cours » dans la session (attentes, skieurs)
+	-- Objectifs en attente (achat encore caché, Utilities/ObjectiveGate.Deferred) : ne bloquent pas une mission qui a
+	-- d'autres étapes ; une mission faite seulement d'objectifs en attente attend. Absent : comme avant.
+	deferred: { [string]: boolean }?,
 }
 
 -- Entrée du tirage d'une trouvaille.
@@ -212,10 +215,19 @@ function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 	if spec == nil or spec.ack ~= nil then
 		return false
 	end
-	for _, objective in spec.objectives or {} do
+	local objectives = spec.objectives or {}
+	local waiting = 0
+	for _, objective in objectives do
 		if input.objectives[objective] == nil then
-			return false
+			if input.deferred ~= nil and input.deferred[objective] == true then
+				waiting += 1
+			else
+				return false
+			end
 		end
+	end
+	if #objectives > 0 and waiting == #objectives then
+		return false
 	end
 	for _, vestige in spec.clearVestiges or {} do
 		if input.heritage[vestige] ~= CLEARED then

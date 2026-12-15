@@ -21,7 +21,7 @@
 --     Nouveau début (DEC-143) : primes de Utilities/NewStartEconomy (café 1 500 €, HireFirst 2 500 € par NewStartService).
 --   ObjectiveService.IsCompleted(player, objectiveId): boolean
 --   ObjectiveService.GetCompleted(player): { [string]: number }?   -- copie id -> os.time(), nil si non chargé
---   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché, nil si tous réussis
+--   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché (hors attente ObjectiveGate), nil si aucun
 --   ObjectiveService.ResetProfileForDebug(player): boolean          -- MET_Debug "ResetProfile" (Studio, store _DEV)
 -- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number), ObjectivesDone
 -- (string « a,b » : objectifs réussis dans l'ordre de la Config, PHASE3_UI_HISTOIRE §7 point 7).
@@ -36,6 +36,7 @@ local EconomyTypes = require(Shared.Types.Economy)
 local Format = require(Shared.Utilities.Format)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local ObjectiveGate = require(Shared.Utilities.ObjectiveGate)
 local Signal = require(Shared.Utilities.Signal)
 
 local EconomyService = require(script.Parent.EconomyService)
@@ -53,8 +54,14 @@ local payObjective: ((Player, number) -> boolean)? = nil
 
 ObjectiveService.ObjectiveCompleted = Signal.new() :: Signal.Signal<Player, ObjectiveId, number>
 
+-- Objectifs en attente (achat encore caché, ObjectiveGate) : jamais affichés tant que leur palier est fermé.
+local function deferredOf(player: Player): { [string]: boolean }
+	local profile = PlayerDataService.GetProfile(player)
+	return ObjectiveGate.Deferred(if profile then profile.Data else nil)
+end
+
 local function publish(player: Player, completed: { [string]: number })
-	local current = EconomyRules.CurrentObjective(completed)
+	local current = EconomyRules.CurrentObjective(completed, deferredOf(player))
 	player:SetAttribute(ATTR.CurrentObjective, if current then current.id else "")
 	player:SetAttribute(ATTR.ObjectivesCompleted, EconomyRules.CompletedCount(completed))
 	player:SetAttribute(ATTR.ObjectivesDone, EconomyRules.CompletedList(completed))
@@ -115,7 +122,8 @@ function ObjectiveService.GetCurrent(player: Player): ObjectiveId?
 	if profile == nil then
 		return nil
 	end
-	local current = EconomyRules.CurrentObjective(profile.Data.objectivesCompleted)
+	local current =
+		EconomyRules.CurrentObjective(profile.Data.objectivesCompleted, ObjectiveGate.Deferred(profile.Data))
 	return if current then current.id else nil
 end
 
@@ -148,6 +156,13 @@ end
 
 function ObjectiveService.Start()
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	-- Palier ouvert : un objectif en attente (ObjectiveGate) peut redevenir l'objectif affiché.
+	EconomyService.MultTierChanged:Connect(function(player: Player)
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			publish(player, profile.Data.objectivesCompleted)
+		end
+	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then

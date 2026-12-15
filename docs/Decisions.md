@@ -1619,3 +1619,8 @@ Le créateur a tranché, d'après 4 vidéos de référence de jeux Roblox d'œuf
 - Encaissement : automatique quand le joueur se tient derrière le guichet (geste de la main à chaque client, vibration, son à refaire avec ElevenLabs). Aucun ralentissement si le joueur reste immobile : farmer derrière le guichet est voulu.
 - Flèches d'amélioration au-dessus des bâtiments retirées ; hologrammes des futurs emplacements gardés. Carte sur le pavé tactile (à vérifier sur PS5), R3 = vue 1re/3e personne.
 - À discuter avant tout travail : cinématique (expressions de Marcel, plan final vu de haut), refonte du plan et du village. Audit du 15 : l'effet « je n'ai pas farmé pour rien » des jeux d'entraînement Roblox.
+
+## DEC-180 — Une quête ne demande jamais un achat caché (2026-12-15, correctif du test du soir du 14/12)
+- Application de DEC-179 aux objectifs : un objectif dont l'achat est encore caché (palier pas ouvert) est **en attente** (`Utilities/ObjectiveGate`) : il n'est pas affiché, et il ne bloque pas une mission qui a d'autres étapes. Il revient tout seul à l'ouverture de son palier, prime toujours gagnable une fois.
+- Concerné aujourd'hui : « Fais fondre la file : améliore le téléski » (niveau 2 du téléski, palier 4) : la mission 1.2 se termine avec le café et la 1re étoile. Aussi : école, bar d'altitude, hôtel (une mission faite seulement d'un objectif en attente attend).
+- Le vrai remède (une amélioration du téléski dès le palier 1) reste dans le recalage de l'économie, chantier séparé.

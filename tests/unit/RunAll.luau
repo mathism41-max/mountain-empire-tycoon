@@ -279,6 +279,7 @@ local EXPECTED_SPECS = {
 	"MultTierLock.spec", -- 2026-12-14 : option A cachée, clé d'un palier fermé ni vendue ni affichée
 	"PS5Lot1412.spec", -- 2026-12-14 : €/s affichés sans Fête, trouvaille de Steve, Fête offerte, catalogue Bâtir
 	"MeasureKeys.spec", -- 2026-12-14 : liste d'achats de MET_Debug « MeasureBase » (clés, inventaire du simulateur, CSV collé)
+	"ObjectiveGate.spec", -- 2026-12-15 : une quête ne demande jamais un achat caché (objectif en attente)
 }
 
 return function(): boolean
