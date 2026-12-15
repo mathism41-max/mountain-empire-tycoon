@@ -99,8 +99,7 @@ local repArrow: Components.Arrow
 local closedText: TextLabel
 local snowText: TextLabel
 local skiersText: TextLabel
-local statsText: TextLabel -- DEC-181 : skieurs/min, record de la session, total depuis le début
-local bestRate = 0 -- record de skieurs/min vu pendant cette session (pas sauvegardé)
+local statsText: TextLabel -- DEC-181 : skieurs/min, record (sauvegardé), total depuis le début
 local todoStrip: Frame
 local todoText: TextLabel
 local ticket: Frame
@@ -737,7 +736,8 @@ function StationBoardView.Refresh()
 	skiersText.Text = Strings.Fill((S :: any)[CarnetRules.SkiersKey(report.skiers)], { n = report.skiers })
 	local rate = Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.ArrivalsPerMinute)
 	rate = if typeof(rate) == "number" and rate == rate and rate > 0 then rate else 0
-	bestRate = math.max(bestRate, rate)
+	local best = Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.SkiersPerMinuteBest)
+	local bestRate = math.max(rate, if typeof(best) == "number" and best == best then best else 0)
 	local total = Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.SkiersWelcomed)
 	statsText.Text = Strings.Fill(S.SkiersStats, {
 		rate = decimal(rate),

@@ -648,6 +648,45 @@ local function showSmallSales(sales: { [any]: any })
 	end
 end
 
+-- DEC-181 (créateur, 2026-12-15) : les petites ventes sont regroupées par bâtiment : une bulle toutes les
+-- SMALL_SALES_GROUP secondes au plus, avec la somme depuis la précédente (fini les « +300 € » à 7 k €/s).
+local SMALL_SALES_GROUP = 4
+local pendingSales: { [string]: number } = {}
+local lastSaleBubble: { [string]: number } = {}
+local saleFlushQueued: { [string]: boolean } = {}
+
+local function flushSale(spotKind: string)
+	saleFlushQueued[spotKind] = nil
+	local cents = pendingSales[spotKind]
+	pendingSales[spotKind] = nil
+	if cents == nil or cents <= 0 then
+		return
+	end
+	lastSaleBubble[spotKind] = os.clock()
+	showSmallSales({ [spotKind] = cents })
+end
+
+local function groupSmallSales(sales: { [any]: any })
+	for spotKind, cents in sales do
+		if
+			typeof(spotKind) == "string"
+			and typeof(cents) == "number"
+			and cents == cents
+			and cents > 0
+			and cents < math.huge
+		then
+			pendingSales[spotKind] = (pendingSales[spotKind] or 0) + cents
+			local wait = SMALL_SALES_GROUP - (os.clock() - (lastSaleBubble[spotKind] or -math.huge))
+			if wait <= 0 then
+				flushSale(spotKind)
+			elseif not saleFlushQueued[spotKind] then
+				saleFlushQueued[spotKind] = true
+				task.delay(wait, flushSale, spotKind)
+			end
+		end
+	end
+end
+
 local function onProgress(event: any)
 	if typeof(event) ~= "table" then
 		return
@@ -674,7 +713,7 @@ local function onProgress(event: any)
 	elseif kind == "Left" then
 		RefonteHud.Info(S.Hud.Left, "Left", INFO, INFO_WAIT)
 	elseif kind == "SmallSales" and typeof(event.sales) == "table" then
-		showSmallSales(table.clone(event.sales))
+		groupSmallSales(event.sales)
 	elseif kind == "Coin" and typeof(event.cents) == "number" then
 		-- Argent encaissé par les employés (regroupé par le serveur) : petite pièce depuis le comptoir + montant.
 		CounterPrompt.StaffCoin(if typeof(event.post) == "string" then event.post else nil, event.cents)

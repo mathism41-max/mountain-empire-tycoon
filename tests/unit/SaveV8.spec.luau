@@ -416,6 +416,9 @@ return function(test: TestKit.TestFn)
 		Equal(data.schemaVersion, 23)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
+		-- DEC-181 : stats.bestArrivalsTenths est AJOUTÉ (0) à un ancien profil : seul ajout permis, rien d'autre ne change.
+		Equal(encoded.stats.bestArrivalsTenths, 0)
+		encoded.stats.bestArrivalsTenths = nil
 		for key, value in record do
 			if key ~= "schemaVersion" then
 				SameDeep(encoded[key], value, `v7.{key}`)

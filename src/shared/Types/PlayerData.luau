@@ -98,6 +98,9 @@ export type Stats = {
 	customerEarned: number, -- CENTIMES gagnés à vie auprès des clients (EconomyService, raison Customer)
 	bonusEarned: number, -- CENTIMES gagnés à vie en primes d'objectif et trouvailles (EconomyService, Objective + StoryFind)
 	openSeconds: number, -- secondes de station ouverte cumulées (StoryService)
+	-- DEC-181 (créateur, 2026-12-15) : record de skieurs/min, en DIXIÈMES entiers (394 = 39,4), lu dans Ma station.
+	-- Absent d'un profil plus ancien : 0 sans correction (ajout sans changement de version).
+	bestArrivalsTenths: number,
 }
 
 -- Ensemble des objectifs réussis : identifiant -> os.time() de réussite. Présence = réussi (prime déjà versée).
@@ -1030,6 +1033,7 @@ function PlayerData.Default(now: number): PlayerData
 			customerEarned = 0,
 			bonusEarned = 0,
 			openSeconds = 0,
+			bestArrivalsTenths = 0,
 		},
 		objectivesCompleted = {},
 		reputation = Economy.Reputation.Start,
@@ -1487,6 +1491,7 @@ local function reconcile(
 			customerEarned = stat("customerEarned"),
 			bonusEarned = stat("bonusEarned"),
 			openSeconds = stat("openSeconds"),
+			bestArrivalsTenths = stat("bestArrivalsTenths"),
 		},
 		objectivesCompleted = sanitizeObjectives(raw.objectivesCompleted, corrections),
 		reputation = reputation,

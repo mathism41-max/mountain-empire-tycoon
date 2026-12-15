@@ -979,10 +979,16 @@ end
 
 -- ===== Pièces flottantes =====
 
-local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
+local function spawnCoin(geo: Geometry, at: Vector2?, cents: number, exact: boolean?)
 	-- Pendant une cinématique (Feedback.IsSuppressed), aucune pièce flottante « +3,00 € ».
 	if at == nil or cents <= 0 or Feedback.IsSuppressed() then
 		return
+	end
+	-- DEC-181 : × facteur publié par le serveur (nouveau début × achats) : la vraie somme, pas le prix de base.
+	-- `exact` : somme déjà versée par le serveur (pourboire), sans facteur.
+	local factor = if exact then nil else Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.CoinFactor)
+	if typeof(factor) == "number" and factor == factor and factor > 1 and factor < math.huge then
+		cents = math.floor(cents * factor + 0.5)
 	end
 	for _, coin in coins do
 		if not coin.active then
@@ -1576,7 +1582,7 @@ local function update(dt: number)
 			end
 			if tipReply.cents > 0 and not tipReply.coinShown then
 				tipReply.coinShown = true
-				spawnCoin(geo, p, tipReply.cents)
+				spawnCoin(geo, p, tipReply.cents, true)
 			end
 		end
 		showFigure(figure)

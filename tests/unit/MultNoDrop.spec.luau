@@ -13,6 +13,7 @@ local AfterChalet = require(Shared.Config.AfterChalet)
 local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local EconomyMult = require(Shared.Config.EconomyMult)
 local MultRules = require(Shared.Utilities.MultRules)
+local PlayerData = require(Shared.Types.PlayerData)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
@@ -323,4 +324,24 @@ return function(test: TestKit.TestFn)
 			Equal(VisitorRules.SmoothedIncome(0 / 0, 400, 1), 400)
 		end
 	)
+	test("DEC-181 : record de skieurs/min sauvegardé, absent d'un ancien profil = 0 sans correction", function()
+		local now = 1_800_000_000
+		local fresh = PlayerData.Default(now)
+		Equal(fresh.stats.bestArrivalsTenths, 0)
+		local encoded = PlayerData.Encode(fresh) :: any
+		encoded.stats.bestArrivalsTenths = nil -- profil enregistré avant DEC-181
+		local old, err, _, corrections = PlayerData.Migrate(encoded, now)
+		Equal(err, nil)
+		assert(old, "profil attendu")
+		Equal(old.stats.bestArrivalsTenths, 0)
+		Equal(#corrections, 0, "aucune correction pour un champ absent")
+		encoded.stats.bestArrivalsTenths = 394
+		local kept = PlayerData.Migrate(encoded, now)
+		assert(kept, "profil attendu")
+		Equal(kept.stats.bestArrivalsTenths, 394, "le record relu tel quel")
+		encoded.stats.bestArrivalsTenths = -5
+		local fixed = PlayerData.Migrate(encoded, now)
+		assert(fixed, "profil attendu")
+		Equal(fixed.stats.bestArrivalsTenths, 0, "valeur invalide bornée")
+	end)
 end

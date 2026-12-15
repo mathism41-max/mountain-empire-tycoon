@@ -669,6 +669,22 @@ local function publishAttributes(sim: Sim)
 	-- Même débit SANS la nocturne : le message « Nouveau : x skieurs/min » ne suit que les vraies hausses.
 	local baseline = if sim.running then VisitorRules.ArrivalsShown(env, state.stars, false) else 0
 	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
+	-- DEC-181 : les pièces « +x € » des skieurs (forfait, location, chocolat ; VisitorController) montrent la vraie somme,
+	-- comme les « +x € » des comptoirs (shownCredit) : même facteur, affichage seulement.
+	local coinFactor = CustomerSpend.NewStartFactor() * math.max(1, CustomerSpend.MultFactor(player))
+	player:SetAttribute(PATTR.CoinFactor, math.floor(coinFactor * 1000 + 0.5) / 1000)
+	-- DEC-181 : record de skieurs/min gardé dans la sauvegarde (Ma station ; pas pendant le réchauffage du retour).
+	if sim.running and not sim.warmPending then
+		local profile = PlayerDataService.GetProfile(player)
+		local stats = if profile then profile.Data.stats else nil
+		if stats then
+			local tenths = math.floor(perMinute * 10 + 0.5)
+			if tenths == tenths and tenths > (stats.bestArrivalsTenths or 0) and tenths < INT_MAX then
+				stats.bestArrivalsTenths = tenths
+			end
+			player:SetAttribute(PATTR.SkiersPerMinuteBest, (stats.bestArrivalsTenths or 0) / 10)
+		end
+	end
 	-- Garde « earnRate » d'EconomyService (§4 ter) : seuil du joueur à cette seconde, chaque facteur seulement s'il est
 	-- vrai maintenant (Fête en cours, nocturne qui joue, Heure de pointe, car d'Émile acquis).
 	local counter = env.counter
