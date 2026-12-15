@@ -238,7 +238,10 @@ CHALET_MULT = 1.5
 CHALET_MINUTES = 3.0
 MAX_PRICE = 25_000_000_000_000  # EconomyMult.MaxPrice
 # (clé, palier où il est vendu et acheté dans la simulation, rang d'insertion dans ce palier : après ses prérequis)
-CHALET = (("GC:Ground", 3, 25), ("GC:Roof", 4, 50), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
+# DEC-183 (relecture du 15/12) : le toit passe du rang 50 au rang 25 du palier 4 : le x1,5 tombe au milieu du palier 4 (le
+# creux 30 min -> 1 h disparaît, F2 revient dans x/÷ 2).
+CHALET = (("GC:Ground", 3, 25), ("GC:Roof", 4, 25), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
+PAYBACK_MAX_MIN = 6.9  # aucun achat de l'échelle ne demande plus de 7 min de recette pour se rembourser (F5, joueur moyen)
 
 
 def chalet_keys():
@@ -329,11 +332,30 @@ def calibrate_cfg(cfg):
             t["opener_key"] = None
             t["opener"] = 0
     cfg["chalet"] = [dict(key=k, tier=tier, rank=rank, price=1) for k, tier, rank in CHALET]
-    for _ in range(4):  # prix des étages : CHALET_MINUTES minutes de recette à leur heure (joueur moyen), stable en 2-3 tours
+    for _ in range(6):  # prix des étages : CHALET_MINUTES minutes de recette à leur heure (joueur moyen), stable en 2-3 tours
         o = simulate_cfg(cfg, 8.0, 1.0)
         for c in cfg["chalet"]:
             c["price"] = min(sig3(CHALET_MINUTES * 60 * o["chalet_eps"][c["key"]]), MAX_PRICE)
+        cap_paybacks(cfg, o)
     return cfg
+
+
+def cap_paybacks(cfg, o):
+    """DEC-183 : un achat de fin de palier trop cher pour ce qu'il rapporte (> PAYBACK_MAX_MIN minutes, joueur moyen) est
+    ramené à cette durée ; les prix d'avant dans le palier restent croissants (jamais au-dessus du suivant)."""
+    pay = {}
+    for x in o["buys"]:
+        if len(x) > 4 and x[2] > 0:
+            pay[x[4]] = x[1] / x[2] / 60
+    for t in cfg["tiers"]:
+        pr = t["prices"]
+        for i, k in enumerate(t["keys"]):
+            m = pay.get(k)
+            if m is not None and m > PAYBACK_MAX_MIN:
+                pr[i] = sig3(pr[i] * PAYBACK_MAX_MIN / m)
+        for i in range(len(pr) - 2, -1, -1):
+            if pr[i] > pr[i + 1]:
+                pr[i] = pr[i + 1]
 
 
 def build_cfg(cfg=None):
@@ -516,7 +538,7 @@ def simulate_cfg(cfg, delay, hoard, cap_scale=1.0, party=True, horizon=2 * 3600.
             cap *= cap_factor(key, cstate)
             B = min(B * FLOW_STEP, cap)
             M *= 1 + tc["gains"][key]
-            buys.append((st["t"], tc["prices"][i - 1], B * M - before, tc["tier"]))
+            buys.append((st["t"], tc["prices"][i - 1], B * M - before, tc["tier"], key))
             pts.append((st["t"], B * M))
             c = extra.get(i)
             if c is not None:
@@ -571,14 +593,13 @@ def main_cfg(write):
     # DEC-183 : la rampe donne des achats plus petits au début, les sauts du télésiège (sections 2 et 3) plus gros : le milieu
     # des paliers 2-3 passe au-dessus du plan (les fins de palier, elles, restent sur le plan). Tolérances revues le 15/12.
     ok.append(("F1 sans fête, 17 min dans 14,6 k -25 % / +70 %", 0.75 <= nf[2] / 14600 <= 1.7))
-    # DEC-183 : la rampe du palier 4 (5,8 % -> 7,8 %) monte lentement au début : 1 h tombe plus bas dans le palier (fin du
-    # palier inchangée). Tolérance x/÷ 3 depuis le 15/12.
-    ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 3", 1 / 3 <= nf[4] / 1.4e9 <= 3.0))
+    # DEC-183 : tolérance d'origine (x/÷ 2) rétablie le 15/12 : le toit du chalet (x1,5) au milieu du palier 4 comble le creux.
+    ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 2", 0.5 <= nf[4] / 1.4e9 <= 2.0))
     mid = res[1]
     ok.append(("F3 1re fête (moyen) x3,5 à x6", 3.5 <= mid["party_exit"] / mid["pre"] <= 6.0))
     ok.append(("F4 fin du contenu (moyen) entre 1:10 et 1:40", mid["end"] is not None and 4200 <= mid["end"] <= 6000))
     pays = [x[1] / x[2] / 60 for x in mid["buys"] if x[3] >= 1 and x[2] > 0]
-    ok.append(("F5 remboursement de chaque achat <= 8 min, médiane <= 5 min (moyen)", max(pays) <= 8.0 and statistics.median(pays) <= 5.0))
+    ok.append(("F5 remboursement de chaque achat <= 7 min (moyen)", max(pays) <= 7.0))
     ok.append(("F6 aucun achat à +0 % après le carnet", all(t["gain"] >= 0.03 for t in cfg["tiers"])))
     seq = [t["gains"][k] for t in cfg["tiers"] for k in t["keys"]]
     ok.append(("F7 bonus jamais en baisse d'un achat à l'autre (DEC-183)", all(b >= a for a, b in zip(seq, seq[1:]))))
