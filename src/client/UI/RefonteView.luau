@@ -19,6 +19,7 @@ local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules
 
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
+local MultPrices = require(Shared:WaitForChild("Utilities"):WaitForChild("MultPrices"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -274,6 +275,19 @@ function RefonteView.Income(): number
 	local scaled =
 		MultDisplayRules.Scaled(RefonteView.Number(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
 	return if typeof(scaled) == "number" then scaled else 0
+end
+
+-- 15/12 (Play du créateur : « on ne voit que le prix ») : « +X €/s · +x % » d'une clé d'achat (Types/Mult), comme sur
+-- les plaques (UI/PadGuide) : "" si le drapeau est éteint, avant le carnet, ou si la clé ne compte pas à l'achat.
+function RefonteView.MultGainLine(key: string?): string
+	if key == nil then
+		return ""
+	end
+	local tier = player:GetAttribute(ATTR.MultTier)
+	if not MultDisplayRules.Active(MultPrices.Enabled(), RefonteView.Phase(), tier) then
+		return ""
+	end
+	return (MultDisplayRules.Line(RefonteView.Income(), key, tier))
 end
 
 -- ===== Monde : boutons au sol et comptoirs du joueur =====

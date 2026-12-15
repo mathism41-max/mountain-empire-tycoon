@@ -281,19 +281,30 @@ end
 -- Prix d'un coffre en euros du jeu (centimes) pour un joueur au palier de renommée `tier` (COFFRES_V7 §21.3). Courbe B
 -- éteinte : prix de la Config (palier 0, inchangés) ; allumée : sig2(ShopMinutes.Chests[genre] × refStartCents du
 -- palier). nil si le genre est inconnu.
-function ChestRules.PriceCents(kind: ChestKind, tier: number): number?
+function ChestRules.PriceCents(kind: ChestKind, tier: number, incomePerMinute: number?): number?
 	local spec = ChestRules.Spec(kind)
 	if spec == nil then
 		return nil
 	end
-	if not RenownRules.Enabled then
-		return spec.price
-	end
 	local minutes = (EconomyRenown.ShopMinutes.Chests :: { [string]: number })[kind]
-	if typeof(minutes) ~= "number" or minutes ~= minutes or minutes <= 0 then
-		return spec.price
+	local validMinutes = typeof(minutes) == "number" and minutes == minutes and minutes > 0
+	local base = if RenownRules.Enabled and validMinutes
+		then RenownRules.ShopPriceCents(minutes, tier)
+		else spec.price
+	-- 15/12 (Play du créateur : coffre à 50 K € avec 20 Md € en poche) : jamais moins que ses minutes de VRAIE
+	-- recette (`incomePerMinute`, multiplicateur compris), même courbe B éteinte.
+	if
+		validMinutes
+		and typeof(incomePerMinute) == "number"
+		and incomePerMinute == incomePerMinute
+		and incomePerMinute > 0
+	then
+		local raw = minutes * incomePerMinute
+		local magnitude = 10 ^ (math.floor(math.log10(raw)) - 1)
+		local rounded = math.floor(math.floor(raw / magnitude + 0.5) * magnitude + 0.5)
+		base = math.max(base, math.min(rounded, 2 ^ 53 - 1))
 	end
-	return RenownRules.ShopPriceCents(minutes, tier)
+	return base
 end
 
 -- v7 (COFFRES_V7 §5.1, SOIREES §4.1) : multiplicateurs (givré, diamant) de la chance de variantes. Sources ADDITIONNÉES

@@ -24,6 +24,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -279,7 +280,11 @@ function GuideView.Refresh()
 				{ amount = RefonteView.MoneyShort(entry.price - cents) }
 			)
 			else Strings.PadCondition(entry.condition)
-		row.status.Text = `{price} · {word}`
+		-- 15/12 (Play du créateur : « on ne voit que le prix ») : gain en €/s de la plaque, comme sur la plaque au sol.
+		local gain = if entry.state == "Locked"
+			then ""
+			else RefonteView.MultGainLine(MultDisplayRules.KeyForPad(entry.id))
+		row.status.Text = if gain ~= "" then `{price} · {gain} · {word}` else `{price} · {word}`
 		row.status.TextColor3 = if entry.state == "Ready" then C.Pine else C.Frost
 		local meters = metersTo(entry.position)
 		row.distance.Text = if meters then Strings.Fill(G.Distance, { meters = meters }) else ""

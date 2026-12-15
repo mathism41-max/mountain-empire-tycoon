@@ -86,6 +86,7 @@ local ChestOddsRules = require(Shared.Utilities.ChestOddsRules)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local ChestRules = require(Shared.Utilities.ChestRules)
 local ClientContract = require(Shared.Types.ClientContract)
+local ATTR = ClientContract.PlayerAttributes
 local Limits = require(Shared.Config.Limits)
 local LiveRequests = require(Shared.Utilities.LiveRequests)
 local Net = require(Shared.Net)
@@ -191,12 +192,24 @@ end
 
 -- Prix d'un coffre en € du jeu (centimes) pour ce joueur : palier de renommée du profil (courbe B) ; prix de la Config
 -- tant que la courbe B est éteinte. nil : profil absent ou genre inconnu. Lu par Buy (ChestBuy) et la vitrine.
+-- 15/12 : recette actuelle (centimes / min) multiplicateur compris, d'après les attributs posés par le SERVEUR
+-- (VisitorService : IncomePerMinute, avant le multiplicateur ; EconomyService : MultFactor). nil : rien de lisible.
+local function currentIncome(player: Player): number?
+	local base = player:GetAttribute(ATTR.IncomePerMinute)
+	if typeof(base) ~= "number" or base ~= base or base <= 0 then
+		return nil
+	end
+	local factor = player:GetAttribute(ATTR.MultFactor)
+	local f = if typeof(factor) == "number" and factor == factor and factor >= 1 then factor else 1
+	return math.min(base * f, 2 ^ 53 - 1)
+end
+
 function ChestService.PriceFor(player: Player, kind: Chest.ChestKind): number?
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return nil
 	end
-	return ChestRules.PriceCents(kind, RenownTier.TierOf(profile.Data))
+	return ChestRules.PriceCents(kind, RenownTier.TierOf(profile.Data), currentIncome(player))
 end
 
 local function refuse(player: Player, reason: string, err: string, action: ClientContract.ActionKind?)
@@ -209,13 +222,13 @@ local function refuse(player: Player, reason: string, err: string, action: Clien
 end
 
 -- DEC-123 : prix des coffres EN VENTE pour ce joueur (palier du profil, ChestUnlock atteint). Affichage seulement.
-local function shopPrices(data: any): { [string]: number }
+local function shopPrices(data: any, income: number?): { [string]: number }
 	local prices: { [string]: number } = {}
 	local tier = RenownTier.TierOf(data)
 	local skiers = data.stats.skiersWelcomed
 	local hotelDone = V1Rules.IsDone(data.v1, "Hotel")
 	for _, kind in Chest.ChestKindList do
-		local cents = ChestRules.PriceCents(kind, tier)
+		local cents = ChestRules.PriceCents(kind, tier, income)
 		if cents ~= nil and ChestBuyRules.ForSale(kind, skiers, hotelDone) then
 			prices[kind] = cents
 		end
@@ -238,7 +251,7 @@ local function pickerState(player: Player): Chest.PickerState?
 		globe = false,
 		luck = LuckService.For(player),
 	})
-	state.prices = shopPrices(data)
+	state.prices = shopPrices(data, currentIncome(player))
 	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
 	return state
 end

@@ -509,6 +509,16 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 	end
 end
 
+-- 15/12 (Play du créateur) : le gain en €/s de la plaque passe devant son effet (« +2,1 M €/s · +7,4 % · +5 beauté… »).
+local function withGain(effect: string, spec: any): string
+	local id = if spec and typeof(spec.id) == "string" then spec.id else nil
+	local gain = RefonteView.MultGainLine(if id then `VIL:{id}` else nil)
+	if gain == "" then
+		return effect
+	end
+	return if effect ~= "" then `{gain} · {effect}` else gain
+end
+
 local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites: boolean, cents: number)
 	if plate == nil then
 		card.frame.Visible = false
@@ -524,7 +534,7 @@ local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites:
 		then V.TwoSites
 		elseif spec.steps > 1 then Strings.Fill(V.Step, { step = spec.step, steps = spec.steps })
 		else ""
-	local effect = VillageText.Effect(spec, true)
+	local effect = withGain(VillageText.Effect(spec, true), spec)
 	card.effect.Visible = effect ~= ""
 	card.effect.Text = if effect ~= "" then `★ {effect}` else ""
 	local ready = cents >= price
@@ -591,7 +601,7 @@ local function renderDetail(
 			place ..= ` · {V.TwoSites}`
 		end
 		detailPlace.Text = place
-		local effect = VillageText.Effect(spec, true)
+		local effect = withGain(VillageText.Effect(spec, true), spec)
 		detail.effect.Text = if effect ~= "" then `★ {effect}` else ""
 		if state == "Locked" then
 			if VillageRules.PreviousOwned(vg, index) then

@@ -535,6 +535,10 @@ return function(test: TestKit.TestFn)
 				end
 			end
 			Nil(ChestRules.PriceCents("Golden" :: any, 0))
+			-- 15/12 : jamais moins que ses minutes de vraie recette (Pine 0,83 min de 12 M €/min = 10 M €).
+			Equal(ChestRules.PriceCents("Pine", 5, 12_000_000), 10_000_000)
+			Equal(ChestRules.PriceCents("Glow", 5, 12_000_000), 240_000_000)
+			Equal(ChestRules.PriceCents("Pine", 5, 1), ChestRules.PriceCents("Pine", 5), "petite recette : prix de base")
 			-- Courbe B (COFFRES_V7 §21.2) : palier 2 = 2 500 / 7 500 / 22 000 / 60 000 €.
 			local minutes = EconomyRenown.ShopMinutes.Chests
 			Equal(RenownRules.ShopPriceCents(minutes.Pine, 2), 250_000)

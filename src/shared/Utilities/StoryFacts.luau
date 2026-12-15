@@ -92,6 +92,17 @@ end
 -- réelle `now` (fin de Fête et jour UTC sont sauvegardés en os.time()).
 function StoryFacts.Of(data: PlayerData.PlayerData, now: number, cycleNow: number?): Facts
 	local benches, lights = 0, 0
+	-- 15/12 (Play du créateur : « Le banc des habitués » ne se validait pas) : depuis DEC-098, un banc se pose sur un
+	-- emplacement « Bench » des modèles de station (`models.decor`), plus dans `station.buildings`. Le rang 1
+	-- (Bench1, banc du Réveil) ne compte pas : la mission demande un AUTRE banc du front de neige.
+	local benchSlots = if data.models and data.models.decor then data.models.decor[BENCH] else nil
+	if benchSlots then
+		for rank, entry in benchSlots do
+			if rank > 1 and entry.base > 0 then
+				benches += 1
+			end
+		end
+	end
 	for _, building in data.station.buildings do
 		if building.kind == BENCH then
 			benches += 1

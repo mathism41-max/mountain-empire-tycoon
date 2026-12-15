@@ -1438,6 +1438,8 @@ local function onPlate(frame: CFrame, half: number, feet: Vector3): boolean
 end
 
 -- Cible de « Montrer » (nil : aucune, ou guidage terminé : délai écoulé, plaque achetée ou disparue, joueur à 3 m).
+local PIN_STREAM_SAFE = 200 -- studs : en deçà, une plaque absente est vraiment partie (StreamingMinRadius 64)
+
 local function focusTarget(feet: Vector3?): Vector3?
 	local current = focus
 	if current == nil then
@@ -1478,12 +1480,26 @@ local function focusTarget(feet: Vector3?): Vector3?
 	local view = views[current.id]
 	if view then
 		current.seen = true
+		-- 15/12 (Play du créateur : « Y aller » sans pas) : une plaque lointaine sort du streaming et son panneau
+		-- disparaît ; le repère posé garde sa dernière position connue et les pas continuent d'y mener.
+		if current.pinned then
+			current.fallback = view.info.position
+		end
 	end
 	local target = if view then view.info.position else current.fallback
 	local reached = view ~= nil and feet ~= nil and RefonteView.Flat(feet, view.info.position) < CLOSE_ENOUGH
 	-- Plaque du sommet redevenue non guidable (secret, D9) : le repère se retire sans rien dire.
 	local forbidden = current.pinned and view ~= nil and not guideAllowed(view.info)
-	if os.clock() > current.untilAt or (current.seen and view == nil) or reached or target == nil or forbidden then
+	-- Panneau disparu : vraie disparition (achetée, retirée) seulement si le joueur est assez près pour que la plaque
+	-- soit forcément chargée ; plus loin, c'est le streaming : le repère reste.
+	local gone = current.seen
+		and view == nil
+		and (
+			not current.pinned
+			or current.fallback == nil
+			or (feet ~= nil and RefonteView.Flat(feet, current.fallback :: Vector3) < PIN_STREAM_SAFE)
+		)
+	if os.clock() > current.untilAt or gone or reached or target == nil or forbidden then
 		focus = nil
 		if current.pinned then
 			Components.call(deps.hud, "SetNext", nil)

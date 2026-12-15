@@ -183,12 +183,12 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"TC-SEC-R-02 : sauts de 130 studs toutes les 0,5 s -> Jump dès le premier (à froid et réserve pleine)",
+		"TC-SEC-R-02 : sauts de 190 studs (TeleportStuds 180 depuis le 15/12) toutes les 0,5 s -> Jump dès le premier (à froid et réserve pleine)",
 		function()
-			local cold = run(SpeedGuardRules.New(), rep({ h = 130, speed = 20 }, 3))
+			local cold = run(SpeedGuardRules.New(), rep({ h = 190, speed = 20 }, 3))
 			Equal(cold[1], "Jump")
 			local guard, now = warmGuard()
-			local warm = run(guard, rep({ h = 130, speed = 20 }, 3), now)
+			local warm = run(guard, rep({ h = 190, speed = 20 }, 3), now)
 			Equal(warm[1], "Jump")
 			True(SpeedGuardRules.PullsBack("Jump"), "drapeau PullOnJump : ramené")
 			True(
@@ -196,7 +196,7 @@ return function(test: TestKit.TestFn)
 				"drapeau coupé : base reprise"
 			)
 			-- Saut vertical (vol instantané) de plus de TeleportStuds.
-			Equal(run(SpeedGuardRules.New(), { { h = 0, r = 150, speed = 20 } })[1], "Jump")
+			Equal(run(SpeedGuardRules.New(), { { h = 0, r = 200, speed = 20 } })[1], "Jump")
 		end
 	)
 

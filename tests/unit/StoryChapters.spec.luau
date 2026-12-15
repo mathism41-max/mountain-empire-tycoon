@@ -287,6 +287,20 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("StoryFacts : un banc posé sur un emplacement du front de neige compte (hors Bench1, 15/12)", function()
+		local data = PlayerData.Default(NOW - 100)
+		local filled = { object = 0, base = 1, pinned = false }
+		local empty = { object = 0, base = 0, pinned = false }
+		data.models.decor.Bench = { filled }
+		Equal(StoryFacts.Of(data, NOW).Benches, 0, "Bench1 (banc du Réveil) seul : la mission attend un autre banc")
+		data.models.decor.Bench = { filled, empty, filled }
+		Equal(
+			StoryFacts.Of(data, NOW).Benches,
+			1,
+			"un 2e emplacement de banc rempli valide « Le banc des habitués »"
+		)
+	end)
+
 	test("StoryFacts : nuit du cycle commun (DayCycleRules)", function()
 		local data = PlayerData.Default(NOW - 100)
 		local seenDay, seenNight = false, false
