@@ -2630,6 +2630,8 @@ Strings.Refonte = table.freeze({
 		ClientsCount = "{n} clients",
 		-- DEC-183 (Play du 15/12) : verrou par clients avec la progression du joueur : « 1 200 / 1 500 clients ».
 		ClientsProgress = "{have} / {n} clients",
+		-- DEC-185 : ce que rapporte une plaque sans gain en €/s (renfort, confort), à la place du gain.
+		Effects = table.freeze({ SecondCounter = "Moins d'attente au guichet" }),
 		GuideFlakes = "{n} flocons du Guide",
 		-- Clients<n> : plaque V1 grise jusqu'au n-ième client accueilli (Types/V1.V1Condition, CONTENU_V1 §3.2).
 		Condition = table.freeze({

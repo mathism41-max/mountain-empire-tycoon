@@ -699,21 +699,19 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	local villageEffect = if state == "TooExpensive" or state == "Ready"
 		then VillageText.PadEffect(info.id) or lookStatus(info)
 		else nil
+	-- DEC-185 (liste de nuit du 2026-12-15, demande du créateur) : la plaque dit seulement ce que c'est (nom) et ce que
+	-- ça rapporte (€/s) ; verrouillée : ce qui manque. Plus de « dans 1:20 », « Prête » ni d'effet en plus du gain. L'effet
+	-- du village ne s'affiche que s'il n'y a aucun gain en €/s à montrer. Les consignes d'achat (maintenir, recommencer)
+	-- restent : elles répondent à un geste du joueur.
 	if state == "Locked" then
 		status = conditionText(info.condition)
-	elseif state == "TooExpensive" then
-		local eta = RefonteView.EtaSeconds(info.price, cents, income)
-		status = if villageEffect
-			then villageEffect
-			elseif eta then Strings.Fill(S.Pads.Eta, { time = RefonteView.Clock(eta) })
-			else S.Pads.EtaUnknown
-	elseif state == "Ready" then
-		local beauty = Strings.LookBeauty(info.id, EconomyProgression.Looks.BeautyPerVersion)
-		status = if rearm
-			then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() })
-			else villageEffect or beauty or S.Pads.Ready
-	else
+		gainText = ""
+	elseif state == "Holding" then
 		status = S.Pads.Hold
+	elseif state == "Ready" and rearm then
+		status = Strings.Fill(S.Pads.StepOff, { key = buyKeyName() })
+	elseif gainText == "" then
+		status = villageEffect or (S.Pads.Effects :: any)[info.id] or ""
 	end
 	local key = `{state}|{priceText}|{status}|{holding or 0}|{gainText}`
 	if key == view.shown then
