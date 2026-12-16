@@ -4824,12 +4824,16 @@ end
 -- (ECONOMIE_BOUTIQUE_V2 §2.8 : aucun « plus que », aucun point d'exclamation, jamais à côté d'un bouton d'achat).
 -- Longueurs : ligne de garantie 44 caractères au plus, messages 60 au plus, boutons 18 au plus.
 Strings.Chest = deepFreeze({
+	-- DEC-188 / DEC-189 (16/12) : un seul coffre (identifiant Pine) ; les anciens genres ne se gagnent plus qu'en
+	-- cadeau (quêtes, cadeau du jour) et gardent leurs meilleures chances.
 	Kinds = {
-		Pine = "Coffre en pin",
-		Alpine = "Coffre alpin",
-		Summit = "Coffre du sommet",
-		Glow = "Coffre de l'aurore",
+		Pine = "Coffre de la station",
+		Alpine = "Coffre cadeau (bon)",
+		Summit = "Coffre cadeau (très bon)",
+		Glow = "Coffre cadeau (excellent)",
 	},
+	-- DEC-189 : passage d'un palier de la vallée (ChestState.upgrade : la chance Légendaire monte).
+	Upgraded = "Coffre amélioré ! Légendaire : {pct}",
 	PityIn = "{rarity} garanti dans {n} coffres", -- « Divin garanti dans 12 coffres » (exemple du créateur)
 	PityNext = "{rarity} garanti au prochain coffre",
 	OrBetter = "{rarity} ou mieux",

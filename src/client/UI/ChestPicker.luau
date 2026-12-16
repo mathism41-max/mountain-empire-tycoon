@@ -938,6 +938,20 @@ function ChestPicker.SetData(value: any)
 	if typeof(value) ~= "table" or typeof(value.stock) ~= "table" then
 		return
 	end
+	-- DEC-189 : la chance Légendaire du coffre unique a monté (nouveau palier de la vallée) : on l'annonce.
+	local before = data and data.upgrade
+	local after = (value :: any).upgrade
+	local toast = deps and deps.toast
+	if
+		toast
+		and typeof(before) == "table"
+		and typeof(after) == "table"
+		and typeof(before.now) == "number"
+		and typeof(after.now) == "number"
+		and after.now > before.now
+	then
+		pcall(toast, Strings.Fill(C.Upgraded, { pct = ChestOddsRules.Pct(after.now / 100) }))
+	end
 	data = value :: Data
 	if built and window.isOpen() then
 		ChestPicker.Open(focused) -- relit les réserves et les compteurs (même coffre choisi)
