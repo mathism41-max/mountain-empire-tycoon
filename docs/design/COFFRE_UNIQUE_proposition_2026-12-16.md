@@ -79,3 +79,18 @@ comptent tous). Au palier 0, environ la moitié des joueurs l'atteignent avant d
 5. Garantie au 30e : d'accord ?
 
 Après accord : vérification au simulateur (`tools/validation/economy_chest_launch_sim.py` à reprendre), puis code.
+
+## 4. Comparaison avec d'autres jeux Roblox (recherche du 16/12, chiffres de guides et wikis, pas officiels)
+| Jeu | Chance « Légendaire » ou équivalent | Plus haut | Garantie |
+|---|---|---|---|
+| Adopt Me (œuf normal) | 3 % (1,5 % œuf fissuré ou royal) | — | Royal : Uncommon minimum |
+| Bee Swarm (gelée royale) | ~3 % | Mythique 1 sur 25 000 | aucune |
+| Pet Simulator 99 (œuf Robux) | Huge 0,7 à 1,25 % | Titanic 0,05 % | aucune |
+| Anime Defenders (invocations) | Mythique ~0,25 % | Secret | Légendaire au 50e, Mythique au 400e |
+| **Nous (palier 0)** | **2,4 %** | **Divin 0,1 %** | **Légendaire au 30e** |
+
+Verdict : **dans la norme**, plutôt généreux par la garantie. Ces jeux font ouvrir des centaines d'œufs (ouverture
+automatique, par 3), d'où leurs raretés extrêmes ; chez nous on ouvre bien moins de coffres, donc il ne faut pas
+descendre plus bas. Proposition gardée telle quelle.
+Sources : allthings.how (Adopt Me), bee-swarm-simulator.fandom.com (Royal Jelly), twinfinite / sportskeeda (PS99),
+gamezebo (Anime Defenders pity).
