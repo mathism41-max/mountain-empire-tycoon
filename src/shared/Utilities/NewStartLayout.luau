@@ -97,6 +97,12 @@ function NewStartLayout.Spots(): { [string]: Spot }
 	return if NewStartLayout.IsOn() then NEW_SPOTS else ValleyTemplate.Spots
 end
 
+-- Test du 16/12 (Mathis : « Dégager » proposé sur un portique invisible) : vestige d'Émile non posé au nouveau début
+-- (Layout.disabledHeritage, ex. le portique StationSign remplacé par l'arche) ; jamais proposé à l'action.
+function NewStartLayout.HeritageDisabled(id: string): boolean
+	return NewStartLayout.IsOn() and table.find(LAYOUT.disabledHeritage, id) ~= nil
+end
+
 function NewStartLayout.Spot(name: string): Spot?
 	return NewStartLayout.Spots()[name]
 end

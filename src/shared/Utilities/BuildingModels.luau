@@ -999,13 +999,16 @@ end
 -- existant ; rien au niveau 1. `at` (monde) : position du panneau ; par défaut, au-dessus de la boîte du modèle.
 -- Greybox provisoire (une Part + un SurfaceGui), remplacé par l'Art.
 local BADGE_NAME = "LevelBadge"
+local SHOW_LEVEL_BADGE = false
 
 function BuildingModels.AddLevelBadge(model: Model, level: number, at: Vector3?)
 	local existing = model:FindFirstChild(BADGE_NAME)
 	if existing then
 		existing:Destroy()
 	end
-	if level < 2 then
+	-- Test du 16/12 (Mathis) : plus de pancarte « NIV. n » au-dessus des bâtiments (le niveau se lit dans le menu) ;
+	-- l'ancienne est retirée, rien n'est reposé. La suite est gardée, désactivée (règle : désactiver, pas supprimer).
+	if level < 2 or SHOW_LEVEL_BADGE ~= true then
 		return
 	end
 	local position = at

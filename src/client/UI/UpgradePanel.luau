@@ -921,8 +921,14 @@ function render()
 				local gate = if view and view.gated then view.gate else nil
 				row.buy.Text = if gate
 					then GroomerSheetRules.GateButton(gate)
-					elseif line.stars and stars < line.stars then "🔒 " .. string.rep("★", line.stars)
-					else "🔒 " .. Strings.Fill(Strings.Refonte.Crew.Level, { level = line.minLevel or 2 })
+					elseif line.stars and stars < line.stars then "🔒 " .. string.rep("★", line.stars)				-- Test du 16/12 (Mathis : « même moi je sais pas ce que c'est ») : « 🔒 Niv. 2 » ne disait ni
+				-- quoi ni comment. Bâtiment trop bas : « 🔒 Bâtiment niv. n » ; palier pas encore ouvert (aucun
+				-- prix) : « 🔒 Plus tard » (l'étape à faire est dans « Pour aller plus loin » quand rien n'est achetable).
+
+					elseif
+						line.minLevel and price ~= nil
+					then "🔒 " .. Strings.Fill(U.LockedBuilding, { level = line.minLevel })
+					else "🔒 " .. U.LockedLater
 				row.buy.BackgroundColor3 = B.Off
 			elseif ok and price then
 				buyableRows += 1 -- DEC-181 : au moins une pastille achetable (au palier ouvert)

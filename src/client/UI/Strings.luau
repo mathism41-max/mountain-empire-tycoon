@@ -2964,8 +2964,11 @@ Strings.Refonte = table.freeze({
 		-- Compteur des lignes de plus de 10 pastilles (UI/StepBar).
 		StepCount = "{count} / {total}",
 		Max = "Au maximum",
-		Locked = "Niveau {level} requis",
+		Locked = "Monte d'abord ce bâtiment au niveau {level}.",
 		LockedStars = "{stars} requis",
+		-- Test du 16/12 : boutons verrouillés lisibles (UI/UpgradePanel) au lieu de « 🔒 Niv. 2 ».
+		LockedBuilding = "Bâtiment niv. {level}",
+		LockedLater = "Plus tard",
 		Kinds = table.freeze({
 			WelcomeSign = "Faire venir du monde",
 			TBar = "Téléski de Steve",

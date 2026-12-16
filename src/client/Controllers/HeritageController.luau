@@ -28,6 +28,7 @@ local Heritage = require(Config:WaitForChild("Heritage"))
 local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
 local HeritageTypes = require(Types:WaitForChild("Heritage"))
 local Limits = require(Config:WaitForChild("Limits"))
+local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
@@ -84,7 +85,11 @@ function HeritageController.Nearest(): Target?
 	local best: Target? = nil
 	for _, id in Heritage.Order do
 		local spec = Heritage.Specs[id]
-		if states[id] == "Ruin" and (spec.clearable or spec.repair ~= nil) then
+		if
+			states[id] == "Ruin"
+			and (spec.clearable or spec.repair ~= nil)
+			and not NewStartLayout.HeritageDisabled(id)
+		then
 			local distance =
 				BuildGeometry.DistanceToRect(from, HeritageRules.Center(spec), spec.size, HeritageRules.Yaw(spec))
 			local reach = if spec.clearReach then World.MetersToStuds(spec.clearReach) else Limits.MaxBuildReach
